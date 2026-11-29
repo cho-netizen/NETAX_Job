@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-11-29 12:44 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-11-29 12:47 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -63045,6 +63045,13 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   body.lay-cover-big .nxai-talk-ic{ font-size:64px; }
   body.lay-cover-big .nxai-talk-md{ position:static; order:3; }
   body.lay-cover-big .nxai-talk-ic{ order:1; } body.lay-cover-big .nxai-talk-mic .nxai-talk-st{ order:2; font-size:14px; }
+  /* [2026.11.29 워치] 워치(body.nx-watch)는 금색 칸이 작아 아래 「소리로 답함」 꼬리표가 안내 글과 겹쳤다 — 꼬리표를 글 아래 차례로 넣고 마이크·글을 조금 작게 */
+  body.nx-watch .nxai-talk-mic{ gap:3px; padding:4px 6px 18px; }
+  body.nx-watch .nxai-talk-ic{ order:1; font-size:28px; }
+  body.nx-watch .nxai-talk-mic .nxai-talk-st{ order:2; font-size:13px; line-height:1.3; }
+  body.nx-watch .nxai-talk-md{ position:static; order:3; font-size:12px; }
+  /* 워치는 좁아 양옆 밀기 표시(고객 → · ← 소리/글)가 안내 글을 덮는다 — 안내 글이 떠 있는 동안(듣는 중 취소 단추 위 「↑ 밀면 요약」 포함) 밀기 표시를 숨긴다(밀기는 그대로 된다) */
+  body.nx-watch:has(#nxAiTalkSt:not(:empty)) .nx-cv-hint{ display:none !important; }
   body.lay-cover-big .nxai-talk-cancel{ max-width:360px; align-self:center; width:100%; }
 
   /* ===== 공통 ===== */
@@ -66090,7 +66097,8 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
           if (intent.kind === 'folder') return callGas('nx_cmd_folder_check', { caseId: k.id }).then(function(r){
             if (!r || r.success === false) throw new Error((r && (r.message || r.error)) || '폴더 연결을 확인하지 못했습니다.');
             var fix = { label: '폴더 만들기·다시 잇기', run: function(){ return callGas('ensure_case_folder', { id: k.id }).then(function(x){ if (x && x.success === false) throw new Error(x.message || '폴더를 잇지 못했습니다.'); nxAiCaseCache = null; return nxAiRunLocal_({ kind: 'folder', caseObj: Object.assign({}, k, { 폴더ID: (x && (x.folderId || x.폴더ID)) || k.폴더ID }) }, nm); }); } };
-            if (!r.linked) return { say: '사건 폴더가 연결되어 있지 않습니다. 펼친 화면에서 이어 주세요.', md: '**' + nm + '** — 사건 폴더가 **연결되어 있지 않습니다.** 아래 단추로 만들거나 다시 이을 수 있습니다.', note: '[⚡명령] ' + nm + ' 폴더 없음', choices: [fix] };
+            if (!r.linked) return { say: '사건 폴더가 연결되어 있지 않습니다. ' + (typeof nxAiIsWatch_ === 'function' && nxAiIsWatch_() ? '휴대폰이나 PC에서 이어 주세요.' : '펼친 화면에서 이어 주세요.'), // [2026.11.29 워치] 워치는 펼칠 화면이 없다
+              md: '**' + nm + '** — 사건 폴더가 **연결되어 있지 않습니다.** 아래 단추로 만들거나 다시 이을 수 있습니다.', note: '[⚡명령] ' + nm + ' 폴더 없음', choices: [fix] };
             // 사건 줄에 적힌 폴더가 지워졌거나 휴지통이면 「만들기·잇기」는 그 번호를 그대로 둔다(work_ensureCaseFolder) — 사건 목록에서 폴더를 다시 정하시게
             if (r.broken || r.trashed) return { md: '**' + nm + '** — 사건 줄에 폴더가 적혀 있지만 **열리지 않습니다**' + (r.trashed ? '(휴지통에 있음)' : '') + (r.message ? ' — ' + r.message : '') + '. 사건 목록에서 이 사건의 폴더를 다시 정해 주세요.', note: '[⚡명령] ' + nm + ' 폴더 열리지 않음', choices: [{ label: '사건 목록에서 열기', run: function(){ nxAiOpenJobView_('workmanage', k.id); return null; } }] };
             return { say: '사건 폴더는 잘 연결되어 있고, 파일은 ' + r.files + '개입니다.', md: '**' + nm + '** — 사건 폴더가 정상으로 연결되어 있습니다.\n\n' + nxAiMdTable_(['항목', '내용'], [['폴더', r.name], ['파일', r.files + '개'], ['하위 폴더', r.folders + '개' + (r.subs && r.subs.length ? ' (' + r.subs.join(', ') + ')' : '')]])
@@ -70750,6 +70758,16 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   // ============================================================
   var nxAiTalk_ = { state: 'idle', rec: null, watch: null, seq: 0, sayRun: 0, sayAt: 0, lastSay: null, rest: null, notes: null }; // [2026.11.28] 문장 단위 읽기·이어서·먼저 알림
   // 답변 방식 — 'voice'(핵심만 한두 문장으로 줄여 소리로) / 'text'(글자 답을 화면에, 읽지 않음). 이 기기에 기억.
+  // [2026.11.29 워치] 세무사님 "일단 두군데 고치고 커푸배하라" — 워치는 플립 커버화면과 같은 말하기 화면이지만 화면이 아주 작고 크롬이 없다.
+  //  워치로 보는 때: 갤럭시워치 기종(SM-R…·SM-L…)이거나, 손가락 기기에서 창 짧은 쪽 240 미만·거의 정사각(플립 커버는 짧은 쪽 330 넘음).
+  function nxAiIsWatch_(){
+    try {
+      if (window.nxDeviceModel && /^SM-[RL]d/i.test(window.nxDeviceModel)) return true;
+      var touch = window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
+      var a = Math.min(window.innerWidth, window.innerHeight), b = Math.max(window.innerWidth, window.innerHeight);
+      return !!touch && a > 0 && a < 240 && b / a <= 1.3;
+    } catch (e) { return false; }
+  }
   function nxAiTalkMode_(){ return nxAiLs_('nxAiTalkMode') === 'text' ? 'text' : 'voice'; }
   // [2026.11.27 플립 보완 G2] 지금 방식을 작은 아이콘(🔊/📝) 대신 글자로 늘 보인다 — 왼쪽 밀기로 말 없이 글 답으로 바뀌어
   //  「말로 대답하라」 해도 글로만 답하던 일(11-27). 밀기는 그대로 두고 바뀔 때 화면 가운데 큰 글자 + 소리로 알린다.
@@ -70821,6 +70839,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     if (state === 'busy') nxAiTalkBeat_on_(status || '생각 중'); else nxAiTalkBeat_off_();
     var mic = nxAiEl_('nxAiTalkMic'), st = nxAiEl_('nxAiTalkSt');
     if (!mic) return;
+    try { document.body.classList.toggle('nx-watch', !!window.nxCover && nxAiIsWatch_()); } catch (e) {} // [2026.11.29 워치] 워치 모양(꼬리표 겹침 막기)
     mic.className = 'nxai-talk-mic' + (state === 'idle' ? '' : ' ' + state);
     nxAiEl_('nxAiTalkIc').textContent = state === 'speak' ? '⏹' : (state === 'busy' ? '⏳' : '🎤');
     st.textContent = status || { idle: '', listen: '듣는 중', busy: '생각 중…', speak: '읽는 중 — 누르면 멈춤' }[state];
@@ -70885,7 +70904,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   function nxAiTalkListen_(auto, opts){
     opts = opts || {};
     var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR){ nxAiTalkSet_('idle', '이 브라우저는 음성 인식을 지원하지 않습니다 — 크롬으로 열어 주세요.'); return; }
+    if (!SR){ nxAiTalkSet_('idle', nxAiIsWatch_() ? '이 워치는 음성 인식이 안 됩니다. 휴대폰을 쓰세요.' : '이 브라우저는 음성 인식을 지원하지 않습니다 — 크롬으로 열어 주세요.'); return; } // [2026.11.29 워치] 워치엔 크롬이 없다
     if (nxAiAbort){ nxAiTalkSet_('busy'); return; }
     try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) {}
     nxAiTalkStopRec_();
@@ -71060,7 +71079,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
         if (mySeq === nxAiTalk_.seq) nxAiTalkAnswer_(text, nxAiTalkReplyText_(aiBefore, t), prev, mySeq);
       } else if (Date.now() - started > 180000){
         clearInterval(nxAiTalk_.watch);
-        nxAiTalkSet_('idle', '답이 너무 오래 걸립니다 — 화면을 펼쳐 확인해 주세요.');
+        nxAiTalkSet_('idle', nxAiIsWatch_() ? '답이 너무 오래 걸립니다. 휴대폰에서 보세요.' : '답이 너무 오래 걸립니다 — 화면을 펼쳐 확인해 주세요.'); // [2026.11.29 워치] 워치는 펼칠 화면이 없다(세무사님 "그것도 고치고 커푸배하라")
       }
     }, 500);
   }
@@ -71080,7 +71099,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       sents.some(function(x, i){ if (/[?]$|까요\.?$|습니까\.?$/.test(x)){ qi = i; return true; } return false; });
       if (qi >= 0 && qi < 5) cut = qi + 1;
       nxAiTalk_.rest = sents.slice(cut);
-      sents = sents.slice(0, cut).concat(['나머지는 화면에 있습니다.']);
+      sents = sents.slice(0, cut).concat([nxAiIsWatch_() ? '나머지는 휴대폰이나 PC에서 이어 보실 수 있습니다.' : '나머지는 화면에 있습니다.']); // [2026.11.29 워치] 워치 화면은 너무 작아 같은 대화를 휴대폰·PC 「이어 열기」로 본다
     }
     nxAiTalkSpeakList_(sents, 0);
   }
@@ -71594,6 +71613,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     var coverChanged = !!window.nxCover !== cover;
     window.nxCover = cover;
     document.body.classList.toggle('lay-cover', cover);
+    try { document.body.classList.toggle('nx-watch', cover && typeof nxAiIsWatch_ === 'function' && nxAiIsWatch_()); } catch (e) {} // [2026.11.29 워치] 워치 모양 — 처음 열 때부터(aichat.html nxAiIsWatch_)
     // [2026.11.28] 큰 창의 플립 화면(태블릿 팝업·태블릿 말하기 메뉴) — 짧은 쪽이 플립 커버화면보다 크면 글자를 키우고 가운데로 모은다(style.html lay-cover-big)
     document.body.classList.toggle('lay-cover-big', cover && Math.min(window.innerWidth, window.innerHeight) > 480);
     if (coverChanged && typeof nxFontZoomApply_ === 'function') nxFontZoomApply_(); // 위에서 글자 크기를 정할 땐 커버 여부가 바뀌기 전이었다
