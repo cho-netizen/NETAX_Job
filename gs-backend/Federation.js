@@ -672,7 +672,7 @@ function commSeamList_() {
     { 길: '서류 저절로 정리(1분 틱 → 넥스 창 뒤 일 → 채팅 GAS 줄·사건 자료 칸, 넥스 doc_organize tidy_*)', fn: function () {
       if (typeof atRun_ !== 'function' || typeof atScreenJob_ !== 'function' || typeof atSplitDone_ !== 'function') return 'AutoTidy.js가 이 판에 없음(clasp push 필요)';
       if (String(cpPrereadTick).indexOf('atRun_') === -1) return '1분 틱이 저절로 정리를 부르지 않음';
-      if (String(caseProc_).indexOf('autoTidyJob') === -1 || String(caseProc_).indexOf('autoTidySplitDone') === -1) return '서버 입구에 넥스 창 뒤 일(autoTidyJob·autoTidySplitDone)이 없음';
+      var cpSrc = String(typeof caseProc0_ === 'function' ? caseProc0_ : caseProc_); if (cpSrc.indexOf('autoTidyJob') === -1 || cpSrc.indexOf('autoTidySplitDone') === -1) return '서버 입구에 넥스 창 뒤 일(autoTidyJob·autoTidySplitDone)이 없음';
       if (String(caseProcAiExec_).indexOf('tidy_undo') === -1) return '넥스 doc_organize에 저절로 정리 되돌리기(tidy_undo)가 없음';
       const scr = atProps_(AT_SCREEN_PROP_), old = Object.keys(scr).filter(function (k) { return Date.now() - scr[k] > 3 * 864e5; }).length;
       return old ? '넥스 창이 사흘 넘게 처리하지 못한 사건 ' + old + '개(펴기·나누기 남음) — 넥스 창을 열면 처리됨' : '';
