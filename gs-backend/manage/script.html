@@ -146,6 +146,7 @@
     var coverChanged = !!window.nxCover !== cover;
     window.nxCover = cover;
     document.body.classList.toggle('lay-cover', cover);
+    try { document.body.classList.toggle('nx-watch', cover && typeof nxAiIsWatch_ === 'function' && nxAiIsWatch_()); } catch (e) {} // [2026.11.29 워치] 워치 모양 — 처음 열 때부터(aichat.html nxAiIsWatch_)
     // [2026.11.28] 큰 창의 플립 화면(태블릿 팝업·태블릿 말하기 메뉴) — 짧은 쪽이 플립 커버화면보다 크면 글자를 키우고 가운데로 모은다(style.html lay-cover-big)
     document.body.classList.toggle('lay-cover-big', cover && Math.min(window.innerWidth, window.innerHeight) > 480);
     if (coverChanged && typeof nxFontZoomApply_ === 'function') nxFontZoomApply_(); // 위에서 글자 크기를 정할 땐 커버 여부가 바뀌기 전이었다
