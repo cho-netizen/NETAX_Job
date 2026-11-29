@@ -670,6 +670,9 @@ function commSeamList_() {
       if (typeof nxJob_create_ !== 'function' || String(nxJob_run_).indexOf('tg_jobDone_') === -1) return '넥스 일감이 끝나도 봇으로 답하지 않음(NexJob.js)';
       if (String(buildContextSystemPrompt).indexOf('ctx.telegram') === -1) return '넥스 지시문에 [텔레그램 창구]가 없음';
       if (String(tg_handleUpdate_).indexOf('tg_nexAsk_') === -1 || String(tg_handleUpdate_).indexOf('tg_transcribe_') === -1) return '봇이 넥스 질문·음성 메시지를 받지 않음';
+      // [2026-11-30 미니앱] 봇 단추 → 텔레그램 안 넥스 화면 → 서명 확인 로그인
+      if (typeof tg_webappLogin_ !== 'function' || typeof MANAGE_APP_HTTP_FUNCS_ === 'undefined' || !MANAGE_APP_HTTP_FUNCS_.manageApp_tgLogin) return '미니앱 로그인 입구가 이 판에 없음';
+      if (String(tg_send_).indexOf('web_app') === -1) return '봇 단추가 미니앱으로 열리지 않음';
       const p = PropertiesService.getScriptProperties();
       if (!p.getProperty('TG_BOT_TOKEN')) return ''; // 아직 봇을 잇지 않음 — 알림은 지금처럼 문자(끊김 아님)
       return p.getProperty('TG_CHAT_ID') ? '' : '봇 열쇠는 있는데 대화방이 이어지지 않음(설정 › 기본 › 텔레그램 알림 봇 「대화방 잇기」)';

@@ -13462,7 +13462,7 @@ function notifyOwner_(level, text, caseId) {
     const to = PropertiesService.getScriptProperties().getProperty('NX_REMINDER_PHONE') || BOOKING_OWNER_PHONE;
     // [2026.10.22 2차] 알림에서 바로 답하기 — 문자 끝 짧은 주소를 누르면 확인/보류/나중에(job.netax.kr/m/?a=번호)
     let nid = ''; try { nid = notifyLogAdd_(text, caseId); } catch (e) { nid = ''; }
-    if (tgOn) { const tr = tg_sendUrgent_(text, nid); if (tr.ok) return; }
+    if (tgOn) { const tr = tg_sendUrgent_(text, nid, caseId); if (tr.ok) return; }
     const link = nid ? ' job.netax.kr/m/?a=' + nid : '';
     const r = booking_sendSMS(to, '[NX] ' + text + link);
     if (r && r.success) return;
@@ -14401,6 +14401,8 @@ function manageApp_verifySessionToken_(token) {
 const MANAGE_APP_HTTP_FUNCS_ = {
   manageApp_checkPassword: function (a) { return manageApp_checkPasswordThrottled_(a[0]); },
   manageApp_deviceLogin: function (a) { return manageApp_deviceLogin(a[0]); }, // [2026.10.22] 지문 로그인(기기 열쇠 → 로그인 표)
+  // [2026.11.30 미니앱] 텔레그램 안에서 연 넥스 화면 — 텔레그램이 서명한 실행 값이 맞고 세무사님일 때만 로그인 표(Telegram.js)
+  manageApp_tgLogin: function (a) { return typeof tg_webappLogin_ === 'function' ? tg_webappLogin_(a[0]) : { ok: false, message: '비밀번호로 들어와 주세요.' }; },
   manageApp_getRptAdminCode: function (a) { return manageApp_getRptAdminCode(a[0]); },
   manageApp_changePassword: function (a) { return manageApp_changePassword(a[0], a[1]); },
   manageApp_call: function (a) { return manageApp_call(a[0], a[1], a[2]); },

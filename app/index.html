@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-11-29 14:55 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-11-29 15:38 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -59910,6 +59910,7 @@ function rwAiApplyEdit_(id, content){
         // [2026-11-29 2~5단계] 그룹·주제·지금 사건·음성 받아쓰기 상태
         var where = r.group ? ('그룹 — 주제 ' + (r.topicWork ? '업무 ✅' : '업무 ⚠ 아직(업무 주제에서 /work)') + ' · ' + (r.topicSys ? '시스템 ✅' : '시스템 ⚠ 아직(시스템 주제에서 /sys)')) : '1:1 대화방';
         st.innerHTML = '✅ <b>' + h(r.bot) + '</b>에 이어짐 — 알림이 텔레그램으로 갑니다. (' + h(where) + ')<br>' + hook
+          + '<br>글의 [넥스에서 열기] 단추: ' + (r.group ? '브라우저로 열립니다(그룹 — 텔레그램 안에서 여는 것은 1:1 대화방에서만)' : '텔레그램 안에서 비밀번호 없이 그 사건 화면이 뜹니다 — 아래 「시험 알림」 글에서 눌러 보실 수 있습니다') // [2026.11.30 미니앱]
           + '<br>봇에서 「도움」을 보내면 시킬 수 있는 말이 나옵니다' + (r.curCase ? ' · 지금 사건: ' + h(r.curCase) : '')
           + '<br>음성 메시지 받아쓰기: ' + (r.voice ? '켜짐' : '꺼짐(받아쓰기 키가 무료 등급 — 워치·키보드 받아쓰기 글은 됨)')
           + (r.jobs ? '<br>넥스가 처리 중인 봇 질문 ' + r.jobs + '건' : '')
@@ -72900,9 +72901,29 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
 
     var savedToken = null;
     try{ savedToken = sessionStorage.getItem(STORAGE_KEY); }catch(e){}
+    // [2026.11.30 미니앱] 세무사님 「미니앱를 권장대로 만들로 커푸배하라」 — 봇 글의 [넥스에서 열기]로 텔레그램 안에서 열리면,
+    //  텔레그램이 주소 뒤(#tgWebAppData=…)에 붙여 준 서명된 실행 값을 서버가 확인해(Telegram.js tg_webappLogin_) 비밀번호 없이 들어간다.
+    //  바깥 스크립트는 싣지 않는다. 실행 값은 읽은 뒤 주소에서 지운다. 서명이 안 맞거나 세무사님이 아니면 비밀번호 창 그대로.
+    var tgInit = '';
+    try {
+      var tgM = /(?:^|[#&])tgWebAppData=([^&]*)/.exec(location.hash || '');
+      if (tgM){
+        tgInit = decodeURIComponent(tgM[1].replace(/\+/g, '%20'));
+        history.replaceState(history.state, '', location.pathname + location.search);
+        try { document.documentElement.classList.add('nx-in-telegram'); } catch (e2) {}
+        // 텔레그램 창을 끝까지 펼친다(텔레그램 앱이 주는 통로가 있을 때만)
+        try { if (window.TelegramWebviewProxy && TelegramWebviewProxy.postEvent){ TelegramWebviewProxy.postEvent('web_app_ready', '""'); TelegramWebviewProxy.postEvent('web_app_expand', '""'); } } catch (e3) {}
+      }
+    } catch (e1) { tgInit = ''; }
     if (savedToken){
       manageAppSessionToken_ = savedToken;
       enterApp();
+    } else if (tgInit){
+      err.textContent = '텔레그램으로 들어가는 중…';
+      google.script.run.withSuccessHandler(function(r){
+        if (r && r.ok && r.token){ manageAppSessionToken_ = r.token; try{ sessionStorage.setItem(STORAGE_KEY, r.token); }catch(e){} err.textContent = ''; enterApp(); return; }
+        err.textContent = (r && r.message) || '비밀번호로 들어와 주세요.'; input.focus();
+      }).withFailureHandler(function(){ err.textContent = '텔레그램으로 들어오지 못했습니다. 비밀번호로 들어와 주세요.'; input.focus(); }).manageApp_tgLogin(tgInit);
     } else if ((function(){ try { return localStorage.getItem('nxWatchTok'); } catch (e) { return null; } })()){
       // [2026.10.22] 워치 — 세무사님 "120년으로 하라": 이 기기를 워치로 기억해 두었으면 비밀번호 없이 바로 들어간다(12시간 표가 끝나도 다시 받음)
       err.textContent = '들어가는 중…';
@@ -72938,6 +72959,21 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
 
 
 
+  // [2026.11.30 미니앱] 주소의 c(사건 번호)·v(화면 이름) — 봇 글의 [넥스에서 열기] 단추가 붙여 보낸다(Telegram.js tg_openUrl_).
+  //  들어온 뒤 한 번만 그 사건의 사건 작업 화면(또는 그 화면)으로 옮기고, 주소에서는 지운다(새로 고침 때 다시 옮겨 가지 않게).
+  //  비밀번호로 들어온 브라우저에서도 같다(그룹 대화방의 단추는 브라우저로 열린다).
+  function nxDeepLink_(){
+    var c = '', v = '';
+    try {
+      var q = new URLSearchParams(location.search); c = q.get('c') || ''; v = q.get('v') || '';
+      if (!c && !v) return;
+      q.delete('c'); q.delete('v'); var rest = q.toString();
+      history.replaceState(history.state, '', location.pathname + (rest ? '?' + rest : '') + location.hash);
+    } catch (e) { return; }
+    if (!/^[\w.\-]{1,80}$/.test(c)) c = '';
+    if (c && typeof goToCaseHandling_ === 'function'){ goToCaseHandling_(c); return; }
+    if (/^(booking|workmanage|collections|clientmanage|casehandling)$/.test(v) && typeof goToView_ === 'function') goToView_(v);
+  }
   function enterApp(){
     document.getElementById('loginGate').classList.add('hidden');
     document.getElementById('appRoot').classList.add('shown');
@@ -72955,6 +72991,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       if (typeof initDashboard === 'function') initDashboard();
       setTimeout(nxOutboxResume_, 3000); // [2026.11.03] 보낼 함에 남은 것 다시 보내기
       setTimeout(nxPlaceOffer_, 2500); // [2026.10.22] 이어 보기 띠
+      setTimeout(nxDeepLink_, 700); // [2026.11.30 미니앱] 봇 단추가 붙여 보낸 사건·화면으로
       if (typeof initAiSidebar === 'function') initAiSidebar();
       // 작업관리 "새 사건" 폼의 고객명 자동완성(clientNameOptions)이 처음부터 채워져 있도록,
       // 고객관리 화면을 열지 않아도 미리 한 번 받아온다(client-manage.js 원본과 동일한 이유).

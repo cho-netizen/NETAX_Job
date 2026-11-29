@@ -90,7 +90,7 @@ function tg_send_(text, opt) {
   // [4단계] 그룹 주제 — opt.thread(받은 말의 주제에 답)가 먼저, 없으면 opt.topic('work'|'sys')로 적어 둔 주제
   var thread = opt.thread || (opt.topic === 'sys' ? tg_props_().getProperty(TG_TOPIC_SYS_PROP_) : opt.topic === 'work' ? tg_props_().getProperty(TG_TOPIC_WORK_PROP_) : '');
   if (thread && /^-/.test(chat)) body.message_thread_id = Number(thread);
-  if (opt.buttons) body.reply_markup = { inline_keyboard: opt.buttons.map(function (row) { return row.map(function (b) { return b.url ? { text: b.text, url: b.url } : { text: b.text, callback_data: String(b.data).slice(0, 64) }; }); }) };
+  if (opt.buttons) body.reply_markup = { inline_keyboard: opt.buttons.map(function (row) { return row.map(function (b) { return b.app ? (/^-/.test(chat) ? { text: b.text, url: b.app } : { text: b.text, web_app: { url: b.app } }) : b.url ? { text: b.text, url: b.url } : { text: b.text, callback_data: String(b.data).slice(0, 64) }; }); }) };
   var r = tg_api_('sendMessage', body);
   if (!r.ok) { tg_failLog_('보내기', r.error); return { ok: false, error: r.error }; }
   return { ok: true, mid: r.result && r.result.message_id };
@@ -112,9 +112,11 @@ function ownerAlert_(text, smsFallback, opt) {
 
 // ① 급한 알림 — [확인][보류][나중에] 단추. nid = 알림 기록 번호(notifyLogAdd_)
 function tg_naButtons_(nid) { return [[{ text: '확인', data: 'na|' + nid + '|확인' }, { text: '보류', data: 'na|' + nid + '|보류' }, { text: '나중에', data: 'na|' + nid + '|나중에' }]]; }
-function tg_sendUrgent_(text, nid) {
-  var r = tg_send_('🔔 ' + text, { buttons: nid ? tg_naButtons_(nid) : null, topic: 'work' });
-  if (r.ok && nid) tg_pendingAdd_({ nid: nid, mid: r.mid, at: Date.now(), text: String(text).slice(0, 200), re: 0 });
+function tg_sendUrgent_(text, nid, caseId) {
+  // [미니앱] 사건이 딸린 알림이면 단추 아래 줄에 [넥스에서 열기] — 그 사건 화면이 바로 뜬다
+  var open = caseId ? [tg_openBtn_(caseId)] : null;
+  var r = tg_send_('🔔 ' + text, { buttons: nid ? tg_naButtons_(nid).concat(open ? [open] : []) : (open ? [open] : null), topic: 'work' });
+  if (r.ok && nid) tg_pendingAdd_({ nid: nid, mid: r.mid, at: Date.now(), text: String(text).slice(0, 200), re: 0, c: caseId ? String(caseId) : '' });
   return r;
 }
 function tg_pending_() { try { return JSON.parse(tg_props_().getProperty(TG_PENDING_PROP_) || '[]'); } catch (e) { return []; } }
@@ -137,8 +139,8 @@ function tg_remindTick_() {
     if (now - x.at > TG_PENDING_KEEP_MS_) { changed = true; return; }
     if (!x.re && now - x.at >= TG_REMIND_MS_) {
       tg_api_('editMessageReplyMarkup', { chat_id: tg_props_().getProperty(TG_CHAT_PROP_), message_id: x.mid, reply_markup: { inline_keyboard: [] } }); // 앞 글의 단추는 걷고
-      var r = tg_send_('🔁 다시 알림 — ' + x.text, { buttons: tg_naButtons_(x.nid), topic: 'work' });                                                 // 새 글에 다시 붙인다
-      if (r.ok) { keep.push({ nid: x.nid, mid: r.mid, at: x.at, text: x.text, re: 1 }); changed = true; return; }
+      var r = tg_send_('🔁 다시 알림 — ' + x.text, { buttons: tg_naButtons_(x.nid).concat(x.c ? [[tg_openBtn_(x.c)]] : []), topic: 'work' });                                                 // 새 글에 다시 붙인다
+      if (r.ok) { keep.push({ nid: x.nid, mid: r.mid, at: x.at, text: x.text, re: 1, c: x.c || '' }); changed = true; return; }
     }
     keep.push(x);
   });
@@ -147,6 +149,59 @@ function tg_remindTick_() {
 function tg_markAnswered_(mid, text, status, at) {
   if (!mid) return;
   tg_api_('editMessageText', { chat_id: tg_props_().getProperty(TG_CHAT_PROP_), message_id: mid, text: tg_filter_('🔔 ' + text + '\n— ' + status + ' (' + (at ? String(at).slice(5) : tg_now_()) + ')').slice(0, 3900), reply_markup: { inline_keyboard: [] } });
+}
+
+// ---------- 미니앱(넥스 화면을 텔레그램 안에서) ----------
+// [2026-11-30] 세무사님 「미니앱를 권장대로 만들로 커푸배하라」 — 봇 글의 [넥스에서 열기]를 텔레그램 미니앱 단추로.
+//  누르면 텔레그램 안에서 넥스 화면(job.netax.kr/app/)이 뜨고, 텔레그램이 서명해 준 실행 값(initData)을 서버가 확인해
+//  비밀번호 없이 로그인 표를 준다. 주소의 c(사건)·v(화면)로 그 알림의 사건 화면이 바로 열린다.
+//  · 미니앱 단추는 봇과의 1:1 대화방에서만 된다(텔레그램 규격) — 그룹이면 지금처럼 브라우저로 연다(비밀번호 로그인).
+//  · 로그인 표는 ① 서명이 이 봇 열쇠로 맞고 ② 10분 안에 연 것이고 ③ 연 사람이 세무사님(TG_OWNER_ID)일 때만.
+var TG_APP_URL_ = 'https://job.netax.kr/app/';
+var TG_INITDATA_MAX_AGE_S_ = 600;
+function tg_openUrl_(caseId, view) {
+  var q = [];
+  if (caseId) q.push('c=' + encodeURIComponent(String(caseId)));
+  if (view) q.push('v=' + encodeURIComponent(String(view)));
+  return TG_APP_URL_ + (q.length ? '?' + q.join('&') : '');
+}
+function tg_openBtn_(caseId, view, label) { return { text: label || '넥스에서 열기', app: tg_openUrl_(caseId, view) }; }
+function tg_hex_(bytes) { return bytes.map(function (b) { return (b < 0 ? b + 256 : b).toString(16).padStart(2, '0'); }).join(''); }
+// 텔레그램 실행 값(initData) 서명 확인 — 텔레그램 규격: 열쇠 = HMAC_SHA256(봇 열쇠, 'WebAppData'), 서명 = HMAC_SHA256(hash 뺀 칸을 이름순 key=value 줄바꿈으로 이은 글, 열쇠)
+function tg_initDataCheck_(initData) {
+  var token = tg_props_().getProperty(TG_TOKEN_PROP_);
+  if (!token) return { ok: false, why: '봇 열쇠 없음' };
+  var raw = String(initData || '');
+  if (!raw || raw.length > 4096) return { ok: false, why: '실행 값 없음' };
+  var kv = {}, bad = false;
+  raw.split('&').forEach(function (part) {
+    var i = part.indexOf('='); if (i < 1) return;
+    try { kv[decodeURIComponent(part.slice(0, i))] = decodeURIComponent(part.slice(i + 1).replace(/\+/g, '%20')); } catch (e) { bad = true; }
+  });
+  if (bad || !kv.hash || !kv.auth_date || !kv.user) return { ok: false, why: '실행 값 모양이 다름' };
+  var dcs = Object.keys(kv).filter(function (k) { return k !== 'hash'; }).sort().map(function (k) { return k + '=' + kv[k]; }).join('\n');
+  var bytes = function (s) { return Utilities.newBlob(s).getBytes(); };
+  var secret = Utilities.computeHmacSha256Signature(bytes(token), bytes('WebAppData'));
+  var want = tg_hex_(Utilities.computeHmacSha256Signature(bytes(dcs), secret)), got = String(kv.hash).toLowerCase();
+  var diff = want.length ^ got.length; for (var j = 0; j < want.length; j++) diff |= want.charCodeAt(j) ^ (got.charCodeAt(j) || 0);
+  if (diff !== 0) return { ok: false, why: '서명이 맞지 않음' };
+  var age = Date.now() / 1000 - Number(kv.auth_date);
+  if (!(age > -60 && age < TG_INITDATA_MAX_AGE_S_)) return { ok: false, why: '연 지 오래됨' };
+  var user = null; try { user = JSON.parse(kv.user); } catch (e) { user = null; }
+  if (!user || !user.id) return { ok: false, why: '사람 번호 없음' };
+  return { ok: true, userId: String(user.id) };
+}
+// 미니앱 로그인 — 화면(script.html 로그인 관문)이 주소 뒤 실행 값을 보내면 세무사님일 때만 로그인 표(12시간)를 준다.
+function tg_webappLogin_(initData) {
+  var no = { ok: false, message: '텔레그램으로 들어오지 못했습니다. 비밀번호로 들어와 주세요.' };
+  try {
+    var c = tg_initDataCheck_(initData);
+    if (!c.ok) { if (c.why === '서명이 맞지 않음') tg_failLog_('미니앱 로그인', c.why); return no; }
+    var p = tg_props_(), chat = String(p.getProperty(TG_CHAT_PROP_) || ''), owner = String(p.getProperty(TG_OWNER_PROP_) || '') || (/^-/.test(chat) ? '' : chat);
+    if (!owner || c.userId !== owner) { tg_failLog_('미니앱 로그인', '세무사님이 아닌 사람이 엶'); return no; }
+    var token = manageApp_issueSessionToken_();
+    return token ? { ok: true, token: token } : { ok: false, message: '로그인 표를 만들지 못했습니다.' };
+  } catch (e) { return no; }
 }
 
 // ---------- 받는 길 ----------
@@ -331,7 +386,7 @@ function tg_runOnCase_(job, c) {
     var log = Array.isArray(c.작업일지) ? c.작업일지.map(function (x) { return typeof x === 'string' ? x : [x.date || x.날짜, x.text || x.내용].filter(Boolean).join(' '); }) : String(c.작업일지 || '').split(/\n+/);
     log = log.map(function (s) { return String(s).trim(); }).filter(Boolean).slice(-3);
     return { text: '📁 ' + name + '\n상태 ' + (c.상태 || '-') + (c.법정일 ? ' · 법정일 ' + c.법정일 : '') + (log.length ? '\n최근: ' + log.map(function (s) { return s.slice(0, 60); }).join(' / ') : ''),
-      buttons: [[{ text: '넥스에서 열기', url: 'https://job.netax.kr/app/' }]], note: { caseId: String(c.id), name: name, q: '상태' } };
+      buttons: [[tg_openBtn_(c.id)]], note: { caseId: String(c.id), name: name, q: '상태' } };
   }
   if (job.k === 'memo' || job.k === 'doc') {
     var t = String(job.text || '').trim();
@@ -350,7 +405,8 @@ function tg_runCmd_(cmd) {
       + '· 오늘 — 오늘 예약·법정일·기한 지난 것\n· 마감 — 14일 안 마감·기한 지남\n· 예약 — 승인 대기·앞으로 확정\n· 진행 — 진행 중 사건\n'
       + '· 상태 홍길동 — 그 사건 상태·최근 작업\n· 사건 홍길동 양도 — 지금 사건으로(그다음부터 이름 없이)\n· 일반 — 지금 사건 풀기\n'
       + '· 메모 오늘 통화함 — 지금 사건 작업일지에(적기 전에 여쭘)\n· 홍길동 서류 받았음 — 작업일지에 서류 받음 한 줄\n'
-      + '· 그 밖의 말 — 넥스에게 맡기고 끝나면 여기로 답(넥스 호출만큼 비용)\n· 음성 메시지도 받아써서 같은 차례로' };
+      + '· 그 밖의 말 — 넥스에게 맡기고 끝나면 여기로 답(넥스 호출만큼 비용)\n· 음성 메시지도 받아써서 같은 차례로\n'
+      + '· 글 아래 [넥스에서 열기] — 텔레그램 안에서 비밀번호 없이 그 사건 화면(1:1 대화방. 그룹은 브라우저로)' };
   }
   if (cmd.k === 'general') { tg_props_().deleteProperty(TG_CUR_PROP_); return { text: '💬 지금 사건을 풀었습니다 — 질문은 넥스 일반 대화로 갑니다.' }; }
   if (cmd.k === 'case') return tg_withCase_({ k: 'case' }, cmd.arg);
@@ -389,7 +445,7 @@ function tg_runCmd_(cmd) {
     var up = b2.filter(function (b) { return b.status === '확정' && b.reservedDate >= today; }).sort(function (a, b) { return String(a.reservedDate + a.reservedTime).localeCompare(String(b.reservedDate + b.reservedTime)); });
     return { text: '예약 승인 대기 ' + wt.length + '건' + (wt.length ? '\n' + wt.slice(0, 6).map(function (b) { return '· ' + b.name + ' ' + String(b.reservedDate || '').slice(5) + ' ' + (b.reservedTime || ''); }).join('\n') : '')
       + '\n앞으로 확정 ' + up.length + '건' + (up.length ? '\n' + up.slice(0, 8).map(function (b) { return '· ' + String(b.reservedDate).slice(5) + ' ' + b.reservedTime + ' ' + b.name; }).join('\n') : ''),
-      buttons: wt.length ? [[{ text: '넥스에서 승인하기', url: 'https://job.netax.kr/app/' }]] : null, note: { caseId: '', name: '', q: '예약' } };
+      buttons: wt.length ? [[tg_openBtn_('', 'booking', '넥스에서 승인하기')]] : null, note: { caseId: '', name: '', q: '예약' } };
   }
   return null;
 }
@@ -467,7 +523,7 @@ function tg_jobDone_(job) {
     var reply = String(job.reply || '').replace(/\n{3,}/g, '\n\n').trim();
     if (reply.length > 1500) reply = reply.slice(0, 1500) + ' …(넥스 화면에서 이어 보기)';
     var screenOnly = (job.actions || []).filter(function (a) { return a && /^(edit_document|diagram_mermaid|navigate_to|open_view|confirm_action|preview_reload)$/.test(a.type); }).length;
-    tg_send_('🤖 ' + reply + (screenOnly ? '\n\n(화면에서 할 일 ' + screenOnly + '건은 넥스 화면에서 다시 시켜 주세요)' : ''), { thread: th, buttons: [[{ text: '넥스에서 열기', url: 'https://job.netax.kr/app/' }]] });
+    tg_send_('🤖 ' + reply + (screenOnly ? '\n\n(화면에서 할 일 ' + screenOnly + '건은 넥스 화면에서 다시 시켜 주세요)' : ''), { thread: th, buttons: [[tg_openBtn_(job.caseId || '')]] });
   } else {
     tg_send_('⚠ 넥스가 일하다 멈췄습니다: ' + String(job.error || job.status).slice(0, 200) + ' — 넥스 화면에서 「이어서」로 이어 가실 수 있습니다.', { thread: th });
   }
@@ -477,7 +533,7 @@ function tg_jobDone_(job) {
 function tg_jobUnseen_(job) {
   if (!job || (job.base && job.base.tg) || !tg_ready_()) return;
   var head = String(job.status === 'done' ? (job.reply || '') : ('멈춤 — ' + (job.error || job.status))).split('\n').filter(Boolean)[0] || '';
-  tg_send_('🤖 넥스 일이 끝났습니다(창이 닫혀 있어 대화에 넣어 두었습니다)\n물음: ' + String(job.q || '').slice(0, 60) + '\n' + head.slice(0, 160), { topic: 'work', buttons: [[{ text: '넥스에서 열기', url: 'https://job.netax.kr/app/' }]] });
+  tg_send_('🤖 넥스 일이 끝났습니다(창이 닫혀 있어 대화에 넣어 두었습니다)\n물음: ' + String(job.q || '').slice(0, 60) + '\n' + head.slice(0, 160), { topic: 'work', buttons: [[tg_openBtn_(job.caseId || '')]] });
 }
 
 // ---------- 4단계: 그룹 주제(업무·시스템) ----------
@@ -572,7 +628,7 @@ function tg_setHook_() {
 }
 function tg_test_() {
   if (!tg_ready_()) return { success: false, message: '봇 열쇠·대화방이 아직 이어지지 않았습니다.' };
-  var r = tg_send_('🧪 시험 알림 (' + tg_now_() + ') — 아래 단추를 하나 눌러 보세요. 넥스가 받으면 이 글이 바뀝니다.', { buttons: [[{ text: '확인', data: 'tst|' + Date.now() + '|확인' }, { text: '보류', data: 'tst|' + Date.now() + '|보류' }]] });
+  var r = tg_send_('🧪 시험 알림 (' + tg_now_() + ') — 아래 단추를 하나 눌러 보세요. 넥스가 받으면 이 글이 바뀝니다.', { buttons: [[{ text: '확인', data: 'tst|' + Date.now() + '|확인' }, { text: '보류', data: 'tst|' + Date.now() + '|보류' }], [tg_openBtn_('')]] });
   return r.ok ? { success: true, message: '봇으로 시험 알림을 보냈습니다. 단추를 눌러 글이 바뀌면 받는 길도 됩니다.' } : { success: false, message: '보내지 못했습니다: ' + r.error };
 }
 function tg_disconnect_() {
