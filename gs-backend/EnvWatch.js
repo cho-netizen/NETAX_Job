@@ -328,6 +328,15 @@ function envTechCheck_() {
     } catch (e) { out.push({ 수준: '경고', 항목: '🌐 바깥 조회 점검 실패: ' + (e && e.message || e) }); }
     CP_SECURED_LOG_ = keep;
   }
+  // [2026-11-29] 텔레그램 알림 봇 — 이어 두었는데 열쇠가 막혔거나 받는 길이 오류를 내면(알림이 문자로 돌아가거나 단추가 안 먹음) 밤에 알림
+  if (props.getProperty('TG_BOT_TOKEN') && props.getProperty('TG_CHAT_ID') && typeof tg_status_ === 'function') {
+    try {
+      var tgs = tg_status_();
+      if (!tgs.botOk) out.push({ 수준: '경고', 항목: '텔레그램 알림 봇 열쇠가 맞지 않음(' + (tgs.botError || '') + ') — 알림이 문자로 돌아감' });
+      else if (!tgs.hook) out.push({ 수준: '주의', 항목: '텔레그램 알림 봇 받는 길이 걸려 있지 않음 — 단추를 눌러도 넥스가 못 받음(설정 › 기본 › 텔레그램 알림 봇 「받는 길 다시 걸기」)' });
+      else if (tgs.hookError) out.push({ 수준: '주의', 항목: '텔레그램 알림 봇 받는 길 오류: ' + tgs.hookError + (tgs.hookPending ? ' · 못 받은 것 ' + tgs.hookPending : '') });
+    } catch (e) { out.push({ 수준: '주의', 항목: '텔레그램 알림 봇 점검 실패: ' + (e && e.message || e) }); }
+  }
   // [2026.10.22] 세무사님 "권장대로 하고, 모두 완료한 다음에 일괄 배포하라" — 바깥 프로그램 중 감시가 없던 셋(문자·환율·깃허브)
   // 문자(SOLAPI): 예약 알림·마감 알림·고객 문자가 이 열쇠로 나간다. 열쇠·발신번호 확인 + 잔액 조회(조회만, 문자 안 보냄)
   var sk = props.getProperty('SOLAPI_API_KEY'), ss = props.getProperty('SOLAPI_API_SECRET');
@@ -383,6 +392,9 @@ var ENV_KEY_CATALOG_ = [
   { k: 'SOLAPI_API_KEY', use: '문자 보내기(솔라피) 열쇠', url: 'https://console.solapi.com/credentials', bad: '문자 서비스\\(SOLAPI\\)' },
   { k: 'SOLAPI_API_SECRET', use: '문자 보내기(솔라피) 비밀 열쇠', url: 'https://console.solapi.com/credentials', bad: '문자 서비스\\(SOLAPI\\)' },
   { k: 'SOLAPI_SENDER_PHONE', use: '문자 발신번호', url: 'https://console.solapi.com/senderids', bad: '문자 서비스\\(SOLAPI\\) 열쇠·발신번호' },
+  { k: 'TG_BOT_TOKEN', use: '텔레그램 알림 봇(세무사님 알림 — 없으면 문자)', url: 'https://t.me/BotFather', bad: '텔레그램 알림 봇', opt: 1, live: 'telegram' }, // [2026-11-29] Telegram.js
+  { k: 'TG_CHAT_ID', use: '텔레그램 알림 받는 대화방', bad: '텔레그램 알림 봇', opt: 1, sys: 1 },
+  { k: 'TG_HOOK_SECRET', use: '텔레그램 받는 길 비밀 표', bad: '텔레그램 알림 봇', opt: 1, sys: 1 },
   { k: 'GH_TOKEN', use: '📥 수정 반영·✅ 승인·🗳 수정안', url: 'https://github.com/settings/personal-access-tokens', bad: '깃허브 열쇠\\(GH_TOKEN\\)', live: 'gh' },
   { k: 'NAVER_REFRESH_TOKEN', use: '네이버 블로그 자동 발행', url: '', bad: '네이버 블로그', opt: 1, exp: 'NAVER_TOKEN_EXPIRES_AT', guess: 1, nos: 1, how: '보고서들 › 네이버 블로그 다시 로그인' },
   { k: 'GOOGLE_BLOG_REFRESH_TOKEN', use: '구글 블로그 자동 발행', url: '', bad: '구글 블로그', opt: 1, nos: 1, how: '보고서들 › 구글 블로그 다시 로그인' },
@@ -458,6 +470,7 @@ function envKeySet_(body) {
   var props = PropertiesService.getScriptProperties(), old = props.getProperty(name), r = null, ok = true;
   if (c.live === 'anthropic') { r = envFetch_('https://api.anthropic.com/v1/models?limit=1', { headers: { 'x-api-key': val, 'anthropic-version': '2023-06-01' } }); ok = r.code === 200; }
   else if (c.live === 'gemini') { r = envFetch_('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1&key=' + encodeURIComponent(val)); ok = r.code === 200; }
+  else if (c.live === 'telegram') { var tgm = typeof tg_api_ === 'function' ? tg_api_('getMe', {}, val) : { ok: false, code: 0 }; r = { code: tgm.ok ? 200 : (tgm.code || 0) }; ok = !!tgm.ok; } // [2026-11-29] 봇 열쇠 확인(글은 안 보냄)
   else if (c.live === 'law') { r = envFetch_('https://www.law.go.kr/DRF/lawSearch.do?OC=' + encodeURIComponent(val) + '&target=eflaw&type=XML&display=1&query=' + encodeURIComponent('소득세법')); ok = r.code === 200 && /<law/.test(r.text); }
   if (!ok) return { success: false, error: '시험 호출이 실패해 넣지 않았습니다(응답 ' + (r && r.code) + ') — 이전 열쇠 그대로' + (old ? '' : '(없음)') };
   props.setProperty(name, val);
