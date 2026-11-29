@@ -133,6 +133,7 @@
         <button type="button" role="menuitem" data-fab="nxPresentBtn">🖥 고객에게 보여주기</button>
       </div>
     </div>
+    <div class="nxai-pv-tidy" id="nxAiPvTidy" hidden></div>
     <div class="nxai-pv-files" id="nxAiPvFiles"><div class="nxai-muted">사건 화면을 열면(또는 넥스에게 사건 이름을 말하면) 그 사건 폴더의 자료가 여기 보입니다.</div></div>
     <div class="nxai-pv-view" id="nxAiPvView" hidden>
       <div class="nxai-pv-viewhead">
@@ -450,6 +451,23 @@
      — 파일만 열렸으면 「미리보기」 탭만(pv-viewonly). nxAiPvCaseGate_가 정한다. */
   .nxai.mode-tab.pv-nocase .nxai-preview, .nxai.mode-tab.pv-nocase #nxAiPvShow, .nxai.pv-nocase #nxAiPhoneTabs [data-ph="files"]{ display:none !important; }
   .nxai.pv-viewonly #nxAiPvTabFiles{ display:none; }
+  /* [2026.11.29 저절로 정리] 오른쪽 사건 자료 칸 맨 위 한 줄·표, 파일 목록 🧹, 채팅 GAS 줄 */
+  .nxai-pv-tidy{ margin:6px 8px 0; border:1px solid #f3d19c; background:#fff7e6; border-radius:8px; font-size:12.5px; color:#3f3f46; }
+  .nxai-pv-tidy:has(+ .nxai-pv-files[hidden]), .nxai.pv-viewonly .nxai-pv-tidy{ display:none; }
+  .nxai-tidy-head{ display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:5px 8px; cursor:pointer; }
+  .nxai-tidy-msg{ color:#92400e; }
+  .nxai-tidy-more{ margin-left:auto; color:#2563eb; font-weight:600; }
+  .nxai-tidy-wrap{ overflow-x:auto; border-top:1px solid #f3d19c; }
+  .nxai-tidy-table{ border-collapse:collapse; width:100%; white-space:nowrap; font-size:12px; }
+  .nxai-tidy-table th{ text-align:left; padding:3px 6px; background:#fdf1d8; font-weight:600; }
+  .nxai-tidy-table td{ padding:3px 6px; border-top:1px solid #f6e3bd; vertical-align:middle; }
+  .nxai-tidy-table td.w{ max-width:280px; overflow-x:auto; }
+  .nxai-tidy-table tr.off td{ color:#9ca3af; }
+  .nxai-tidy-table .nxai-btn{ padding:1px 7px; font-size:12px; }
+  .nxai-tidy-foot{ padding:4px 8px 6px; color:#6b7280; font-size:11.5px; }
+  .nxai-tidy-mark{ font-size:11px; margin:0 2px; cursor:help; opacity:.8; }
+  .nxai-msg.nxai-gasline{ align-self:stretch; max-width:none; background:#f1f5f9; border-left:3px solid #94a3b8; color:#334155; border-radius:4px; padding:5px 9px; font-size:12.5px; box-shadow:none; cursor:pointer; }
+  .nxai-msg.nxai-gasline a{ color:#2563eb; cursor:pointer; margin-left:6px; text-decoration:underline; }
   /* 미리보기 아래 배치(위치 전환 아이콘 또는 태블릿 기본) — 숨기기/열기 버튼은 90도 돌려 위아래를 가리킨다 */
   .nxai.pv-at-bottom .nxai-preview{ width:auto; min-width:0; max-width:none; height:38%; min-height:160px; border-left:none; border-top:1px solid var(--line); }
   .nxai.pv-at-bottom #nxAiPvToggle, .nxai.pv-at-bottom #nxAiPvShow{ transform:rotate(90deg); }
@@ -1082,6 +1100,7 @@
   function nxAiPvSyncCase_(c){
     nxAiPvDropOtherCase_();
     nxAiPvCaseGate_();
+    try { NXAI_TIDY_.sync(); } catch (e) {} // [2026.11.29] 저절로 정리 한 줄·채팅 GAS 줄 — 이 사건으로
     var box = nxAiEl_('nxAiPvFiles');
     if (!nxAiConv.caseId){ nxAiPvRenderEmpty_(); return Promise.resolve(); }
     var convAt = nxAiConv;
@@ -1204,6 +1223,179 @@
     try { nxAiPvHideProposal_(); } catch (e) {}
     try { var pc = nxAiEl_('nxAiPvContent'); if (pc) pc.innerHTML = '<div class="nxai-muted">사건이 바뀌어 미리보기를 닫았습니다.</div>'; } catch (e) {}
   }
+  // [2026.11.29 저절로 정리 넷째 판] 세무사님 「서류탭을 내가 들어갈 일이 있나?」 / 「나는 채팅창이 뜨고 오른쪽에 창을 두고 보고 작업하는 것이 대부분이다」 → 「권장대로 하고 커푸배하라」
+  //  (총괄관리자/_기록/서류_저절로_이름나누기_계획서_20261128.html 넷째 판 4·5절)
+  //  ① 뒤 일 — 이 화면(job)이 열려 있는 동안 3분마다 서버에 「남은 화면 일」을 묻고 모든 사건의 남은 사진 펴기·「제출자료」 묶음 나누기를 한 건씩(PC·태블릿만, 넥스가 답하는 중·입력 중엔 쉼).
+  //     한 건은 한 창에만(서버 AUTOTIDY_CLAIM). 펴기·쪽 떼기는 위 NXAI_PDFDOC_와 같은 도구
+  //  ② 오른쪽 「사건 자료」 칸 맨 위 한 줄(#nxAiPvTidy) → 누르면 표(되돌리기·합칠지 모름·나눌지 모름) / 파일 목록의 🧹(원래 이름)
+  //  ③ 넥스 사건 대화의 GAS 줄 — 그 사건 대화에서 지난번 띄운 뒤(sv.tidyChatAt) 새로 정리된 것이 있으면 한 줄(넥스를 부르지 않음, 0원)
+  var NXAI_TIDY_ = (function(){
+    var st = { caseId: null, data: null, open: false, running: false, msg: '', winId: 'w' + Math.random().toString(36).slice(2, 8) };
+    function tok(){ try { return !!sessionStorage.getItem('nxManageSessionToken'); } catch (e) { return false; } }
+    function isPhone(){ try { return Math.min(screen.width || 0, screen.height || 0) < 700 && (navigator.maxTouchPoints || 0) > 0; } catch (e) { return false; } }
+    function esc(s){ return nxAiEsc_(s); }
+    function when(iso){ var d = new Date(iso); if (isNaN(d)) return ''; return (d.getMonth() + 1) + '-' + d.getDate() + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+    function sumText(s, withWait){
+      var p = [];
+      if (s.photo) p.push('사진 ' + s.photoPages + '장 → PDF ' + s.photo + '개');
+      if (s.rename) p.push('이름 바꿈 ' + s.rename);
+      if (s.split) p.push('PDF 나눔 ' + s.split + '(서류 ' + s.splitDocs + '개)');
+      if (s.unsure) p.push('합칠지 모름 ' + s.unsure);
+      if (s.splitUnsure) p.push('나눌지 모름 ' + s.splitUnsure);
+      if (withWait && (s.waiting || s.flatWait)) p.push('펴기·나누기 남음 ' + ((s.waiting || 0) + (s.flatWait || 0)));
+      return p.join(' · ');
+    }
+    // 지금 대화의 사건 상태 받기 → 칸 한 줄·🧹·채팅 줄
+    function sync(){
+      var caseId = nxAiConv && nxAiConv.caseId, bar = document.getElementById('nxAiPvTidy');
+      if (!bar) return;
+      if (!caseId || !tok()){ st.caseId = null; st.data = null; bar.hidden = true; bar.innerHTML = ''; return; }
+      if (st.caseId !== caseId){ st.caseId = caseId; st.data = null; st.open = false; bar.hidden = true; bar.innerHTML = ''; }
+      callGas('case_proc', { caseId: caseId, step: 'autoTidyStatus' }).then(function(r){
+        if (!nxAiConv || nxAiConv.caseId !== caseId || !r || r.error || !r.ok) return;
+        st.data = r; render(); marks(); chatLine(caseId, r);
+      }).catch(function(){});
+    }
+    function render(){
+      var bar = document.getElementById('nxAiPvTidy'), r = st.data; if (!bar) return;
+      if (!r){ bar.hidden = true; return; }
+      var s = r.sum || {}, line = sumText(s, true), undone = (r.items || []).filter(function(x){ return x.undone; }).length;
+      if (!line && !undone){ bar.hidden = true; bar.innerHTML = ''; return; }
+      bar.hidden = false;
+      var html = '<div class="nxai-tidy-head" role="button" tabindex="0" title="GAS가 저절로 한 정리 — 눌러서 자세히·되돌리기"><span>🧹 <b>저절로 정리</b> — ' + esc(line || '되돌린 것만 있음') + '</span>'
+        + (st.msg ? '<span class="nxai-tidy-msg">' + esc(st.msg) + '</span>' : '') + '<span class="nxai-tidy-more">' + (st.open ? '접기' : '›') + '</span></div>';
+      if (st.open){
+        var shown = {};
+        html += '<div class="nxai-tidy-wrap"><table class="nxai-tidy-table"><tr><th>언제</th><th>한 일</th><th>바뀐 것</th><th></th></tr>';
+        (r.items || []).forEach(function(x, i){
+          var what = '', kind = { photo: '사진→PDF', rename: '이름 바꿈', split: 'PDF 나눔', 'split-unsure': '나눌지 모름' }[x.kind] || x.kind;
+          if (x.kind === 'photo') what = (x.src || []).length + '장 → ' + esc(x.name || '');
+          else if (x.kind === 'rename') what = esc(x.old || '') + ' → ' + esc(x.name || '');
+          else if (x.kind === 'split') what = esc(x.name || '') + ' → 서류 ' + (x.parts || []).length + '개(원본은 _나누기전 폴더)';
+          else if (x.kind === 'split-unsure') what = esc(x.name || '') + ' — ' + esc(((x.why || []).join(' · ')) || '나눌 자리가 분명하지 않음') + ', 그대로 둠';
+          var act = '';
+          if (x.undone) act = '<span class="nxai-muted">' + (x.mergedInto ? '한 PDF로 합침' : '되돌림') + '</span>';
+          else {
+            if (x.kind === 'photo' || x.kind === 'rename' || x.kind === 'split') act += '<button type="button" class="nxai-btn" data-tu="' + i + '">되돌리기</button>';
+            var uk = x.unsure ? (x.unsure.ids || []).join(',') : '';
+            if (x.kind === 'photo' && x.unsure && !x.unsureDone && !shown[uk] && (shown[uk] = 1)) act += ' <button type="button" class="nxai-btn" data-tm="' + i + '" title="' + esc((x.unsure.names || []).join(' · ')) + '">함께 받은 사진과 한 PDF로</button> <button type="button" class="nxai-btn" data-tk="' + i + '">따로 두기</button>';
+            if (x.kind === 'split-unsure' && !x.unsureDone) act += '<button type="button" class="nxai-btn" data-ts="' + i + '" title="' + esc((x.secs || []).map(function(q){ return q.pages + ' ' + q.label; }).join(' / ')) + '">짐작한 자리대로 나누기</button> <button type="button" class="nxai-btn" data-tk="' + i + '">그대로 두기</button>';
+            else if (x.kind === 'split-unsure' && x.unsureDone) act = '<span class="nxai-muted">' + (x.unsureDone === 'split' ? '나누기로 함' : '그대로 둠') + '</span>';
+          }
+          html += '<tr' + (x.undone ? ' class="off"' : '') + '><td>' + when(x.at) + '</td><td>' + kind + '</td><td class="w">' + what + '</td><td>' + act + '</td></tr>';
+        });
+        var sw = r.switches || {};
+        html += '</table></div><div class="nxai-tidy-foot">사진→PDF ' + (sw.photo ? '켬' : '끔') + ' · 이름 바꾸기 ' + (sw.rename ? '켬' : '끔') + ' · 나누기 ' + (sw.split ? '켬' : '끔') + ' — 설정 › 정비도구 › 서류 글자인식·사건 정리 「저절로 정리」. 넥스에게 「되돌려」라고 말씀하셔도 됩니다.</div>';
+      }
+      bar.innerHTML = html;
+      var head = bar.querySelector('.nxai-tidy-head');
+      var tg = function(){ st.open = !st.open; render(); };
+      head.addEventListener('click', tg); head.addEventListener('keydown', function(e){ if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); tg(); } });
+      bar.querySelectorAll('[data-tu]').forEach(function(b){ b.addEventListener('click', function(){ undo(r.items[+b.getAttribute('data-tu')], b); }); });
+      bar.querySelectorAll('[data-tm]').forEach(function(b){ b.addEventListener('click', function(){ merge(r.items[+b.getAttribute('data-tm')], b); }); });
+      bar.querySelectorAll('[data-tk]').forEach(function(b){ b.addEventListener('click', function(){ keep(r.items[+b.getAttribute('data-tk')], b); }); });
+      bar.querySelectorAll('[data-ts]').forEach(function(b){ b.addEventListener('click', function(){ splitNow(r.items[+b.getAttribute('data-ts')], b); }); });
+    }
+    function after(msg){ nxAiToast_(msg); sync(); if (nxAiPvFolder && nxAiPvFolder.folderId) nxAiPvNavigate_({ folderId: nxAiPvFolder.folderId }); }
+    function undo(x, b){
+      if (!x) return;
+      var id = x.kind === 'photo' ? x.pdfId : x.kind === 'split' ? x.orig : x.id;
+      var msg = x.kind === 'photo' ? '「' + (x.name || '') + '」을 휴지통으로 보내고 원본 사진 ' + (x.src || []).length + '장을 제자리로 돌려 놓습니다.' : x.kind === 'rename' ? '「' + (x.name || '') + '」 이름을 「' + (x.old || '') + '」로 되돌립니다.' : '나눈 PDF ' + (x.parts || []).length + '개를 휴지통으로 보내고 원본 묶음 「' + (x.name || '') + '」을 제자리로 돌려 놓습니다.';
+      nxAiConfirm_(msg + ' 진행할까요?').then(function(ok){
+        if (!ok) return; b.disabled = true;
+        callGas('case_proc', { caseId: st.caseId, step: 'autoTidyUndo', kind: x.kind, id: id }).then(function(u){
+          if (!u || u.error) throw new Error((u && u.error) || '응답 없음');
+          after('되돌렸습니다');
+        }).catch(function(e){ b.disabled = false; nxAiToast_('되돌리지 못했습니다: ' + nxErrText_(e)); });
+      });
+    }
+    function merge(x, b){
+      var items = (st.data && st.data.items) || [], ids = (x && x.unsure && x.unsure.ids) || [];
+      var recs = items.filter(function(y){ return y.kind === 'photo' && !y.undone && (y.src || []).some(function(s){ return ids.indexOf(s.id) !== -1; }); });
+      recs.sort(function(a, c){ return ids.indexOf(a.src[0].id) - ids.indexOf(c.src[0].id); });
+      if (recs.length < 2){ nxAiToast_('함께 받은 사진 PDF가 하나뿐이라 합칠 것이 없습니다'); return; }
+      nxAiConfirm_('따로 만든 PDF ' + recs.length + '개(' + recs.map(function(y){ return y.name; }).join(', ') + ')를 원본 사진으로 한 PDF로 다시 만듭니다(따로 만든 PDF는 휴지통). 진행할까요?').then(function(ok){
+        if (!ok) return; b.disabled = true;
+        callGas('case_proc', { caseId: st.caseId, step: 'autoTidyMerge', pdfIds: recs.map(function(y){ return y.pdfId; }), recPdfId: x.pdfId }).then(function(u){
+          if (!u || u.error) throw new Error((u && u.error) || '응답 없음');
+          after('한 PDF로 만들었습니다: ' + (u.name || ''));
+        }).catch(function(e){ b.disabled = false; nxAiToast_('합치지 못했습니다: ' + nxErrText_(e)); });
+      });
+    }
+    function keep(x, b){
+      if (!x) return; b.disabled = true;
+      callGas('case_proc', { caseId: st.caseId, step: 'autoTidyMerge', keep: true, recPdfId: x.kind === 'split-unsure' ? x.orig : x.pdfId }).then(function(){ sync(); }).catch(function(){ b.disabled = false; });
+    }
+    function splitNow(x, b){
+      if (!x) return;
+      nxAiConfirm_('「' + (x.name || '') + '」을 짐작한 자리대로 서류마다 PDF로 나눕니다(원본은 「_나누기전」 폴더에, 되돌릴 수 있음). 진행할까요?').then(function(ok){
+        if (!ok) return; b.disabled = true;
+        callGas('case_proc', { caseId: st.caseId, step: 'autoTidyMerge', split: true, orig: x.orig }).then(function(u){
+          if (!u || u.error) throw new Error((u && u.error) || '응답 없음');
+          nxAiToast_('나누기를 맡겼습니다 — 잠시 뒤 나뉩니다'); sync(); setTimeout(work, 1500);
+        }).catch(function(e){ b.disabled = false; nxAiToast_('맡기지 못했습니다: ' + nxErrText_(e)); });
+      });
+    }
+    // 파일 목록의 🧹 — 저절로 이름을 바꿨거나 만든 파일(마우스를 올리면·꾹 누르면 원래 이름)
+    function marks(){
+      var mk = (st.data && st.data.marks) || {}, box = document.getElementById('nxAiPvFiles'); if (!box) return;
+      box.querySelectorAll('.nxai-file[data-fid]').forEach(function(row){
+        var t = mk[row.getAttribute('data-fid')], old = row.querySelector('.nxai-tidy-mark');
+        if (!t){ if (old) old.remove(); return; }
+        if (old){ old.title = t; return; }
+        var sp = document.createElement('span'); sp.className = 'nxai-tidy-mark'; sp.textContent = '🧹'; sp.title = t;
+        var n = row.querySelector('.n'); if (n) n.insertAdjacentElement('afterend', sp); else row.appendChild(sp);
+      });
+    }
+    // 채팅 GAS 줄(㉪) — 지난번 띄운 뒤 새로 정리된 것이 있으면 한 줄. 넥스가 답하는 중엔 다음에
+    function chatLine(caseId, r){
+      var f = r.fresh || {}, txt = sumText(f, false);
+      if (!txt || !f.last || !nxAiConv || nxAiConv.caseId !== caseId || nxAiAbort) return;
+      if (st.lastLine === caseId + f.last) return; st.lastLine = caseId + f.last;
+      var want = (f.unsure || f.splitUnsure) ? ' — 사건 자료 칸 맨 위 「저절로 정리」에서 정해 주세요' : '';
+      nxAiConv.messages.push({ role: 'assistant', content: '🧹 GAS 저절로 정리(' + when(f.last) + ') — ' + txt + want, preread: true, gasTidy: true });
+      nxAiRenderConversation_();
+      nxAiScheduleSave_();
+      callGas('case_proc', { caseId: caseId, step: 'autoTidySeen', at: f.last }).catch(function(){});
+    }
+    // ① 뒤 일
+    async function work(){
+      if (st.running || !tok() || isPhone()) return;
+      if (typeof NXAI_PDFDOC_ === 'undefined') return;
+      st.running = true; var touched = {}, did = 0;
+      try {
+        for (var n = 0; n < 6; n++){
+          if (nxAiAbort) break;
+          var inp = document.getElementById('nxAiInput'); if (inp && document.activeElement === inp && String(inp.value || '').trim()) break; // 입력하시는 중
+          var r = await callGas('case_proc', { caseId: 'screen', step: 'autoTidyJob', who: st.winId });
+          if (!r || !r.ok) break;
+          if (!r.job){ if (r.again) continue; break; }
+          var jb = r.job, ok = false, why = '';
+          try {
+            if (jb.kind === 'flat'){
+              st.msg = '사진 펴는 중'; if (st.caseId === jb.caseId) render();
+              var flat = {};
+              for (var j = 0; j < (jb.src || []).length; j++){ try { var fp = await NXAI_PDFDOC_.flatPhoto(jb.src[j].id, jb.src[j].name, false); if (fp && fp.b64) flat[jb.src[j].id] = fp.b64; } catch (e) {} }
+              var u = await callGas('case_proc', { caseId: jb.caseId, step: 'pdfReflat', pdfId: jb.pdfId, flat: flat });
+              ok = !!(u && u.ok); if (!ok) why = (u && u.error) || '응답 없음';
+            } else if (jb.kind === 'split'){
+              st.msg = 'PDF 나누는 중'; if (st.caseId === jb.caseId) render();
+              await NXAI_PDFDOC_.autoSplit(jb); ok = true;
+            }
+          } catch (e) { ok = false; why = nxErrText_(e); }
+          try { await callGas('case_proc', { caseId: 'screen', step: 'autoTidyJobDone', key: jb.key, ok: ok, why: why }); } catch (e) {}
+          touched[jb.caseId] = 1; if (ok) did++;
+        }
+      } catch (e) {}
+      finally { st.running = false; st.msg = ''; }
+      if (nxAiConv && nxAiConv.caseId && touched[nxAiConv.caseId]){ sync(); if (nxAiPvFolder && nxAiPvFolder.folderId) nxAiPvNavigate_({ folderId: nxAiPvFolder.folderId }); }
+      else if (did) render();
+    }
+    function tick(){ try { if (tok()){ work(); if (nxAiConv && nxAiConv.caseId) sync(); } } catch (e) {} }
+    setTimeout(tick, 30000);
+    setInterval(tick, 180000);
+    return { sync: sync, marks: marks, open: function(){ st.open = true; render(); var b = document.getElementById('nxAiPvTidy'); if (b && b.scrollIntoView) b.scrollIntoView({ block: 'nearest' }); if (typeof nxAiPvShowTab_ === 'function') nxAiPvShowTab_('files'); }, work: work, _st: st };
+  })();
   function nxAiPvRenderEmpty_(){
     nxAiPvFolder = null;
     nxAiEl_('nxAiPvFiles').innerHTML = '<div class="nxai-muted">사건 화면을 열면(또는 넥스에게 사건 이름을 말하면) 그 사건 폴더의 자료가 여기 보입니다.</div>';
@@ -1298,6 +1490,7 @@
   function nxAiPvFileRow_(f, role, tag){
     var row = document.createElement('div');
     row.className = 'nxai-file';
+    if (f && f.id) row.setAttribute('data-fid', f.id); // [2026.11.29] 저절로 정리 🧹 자리
     var when = role === 'report' ? String(f.modifiedDate || '').slice(5, 10) : ''; // yyyy.MM.dd → MM.dd
     row.innerHTML = '<span>' + nxAiFileIcon_(f) + '</span><span class="n" title="' + nxAiEsc_(f.name) + '">' + nxAiEsc_(f.name) + '</span>'
       + (tag ? '<span class="t" title="' + nxAiEsc_(tag) + '">' + nxAiEsc_(tag) + '</span>' : '')
@@ -1425,6 +1618,7 @@
     if (filedHidden.length) evList.insertAdjacentHTML('beforeend', '<div class="nxai-muted" style="margin:0 4px 6px">📁 양도코리아(이미 낸 신고서 보관) — 처리에 쓰지 않아 숨김</div>');
     folders.forEach(function(f){ evList.appendChild(nxAiPvFolderRow_(f, path)); });
     files.forEach(function(f){ evList.appendChild(nxAiPvFileRow_(f, inCase ? 'evidence' : '', '')); });
+    try { NXAI_TIDY_.marks(); } catch (e) {} // [2026.11.29] 저절로 바꾼 파일 🧹
     if (!folders.length && !files.length){
       evList.insertAdjacentHTML('beforeend', '<div class="nxai-muted">' + (atCaseRoot ? '증빙이 아직 없습니다 — 서류 탭에서 올립니다.' : '빈 폴더입니다.') + '</div>');
     }
@@ -1808,6 +2002,7 @@
       var text = typeof m.content === 'string' ? m.content : '';
       var el = nxAiAppendBubble_(m.role === 'assistant' ? 'assistant' : 'user', text);
       if (m.divider){ el.className = 'nxai-msg nxai-divider'; el.textContent = text; }
+      else if (m.gasTidy){ el.className = 'nxai-msg nxai-gasline'; el.textContent = text; var tl = document.createElement('a'); tl.textContent = '자세히'; tl.addEventListener('click', function(){ try { NXAI_TIDY_.open(); } catch (e) {} }); el.appendChild(tl); } // [2026.11.29] GAS 저절로 정리 줄 — 세무사님↔넥스 말과 구분
       else if (m.role === 'assistant'){ el.innerHTML = '<div class="nxai-md">' + (m.preread || text.indexOf('[⚡') === 0 ? nxAiMd_(text) : nxAiReplyHtml_(text)) + '</div>'; } // [2026.11.28 채팅 기조] 내부 글자 거르기·긴 답 접기
       if (ref) el._nxMsgRef = m; else el.classList.add('nxai-arch');
       // [2026.11.27 넥스 일감] 화면이 없는 사이 멈춘 일감을 서버가 대화에 적어 둔 줄 — 그 자리에서 「이어서 하기」
@@ -6492,6 +6687,35 @@
       } catch (e) { line(res, '⚠ 만들지 못함: ' + errText(e), true); }
       finally { go.disabled = false; }
     }
+    // [2026.11.29 저절로 정리 넷째 판] 「제출자료」 묶음 PDF를 뒤에서 나누기 — 위 묶음 PDF 나누기와 같은 쪽 글·같은 짐작·같은 쪽 떼기, 미리 보기·확인 창 없이.
+    //  자신 있는 자리만 서버가 넘겨준다(autoTidySplitPlan — 아니면 나누지 않고 「나눌지 모름」). 원본 묶음은 서버가 「_나누기전」으로(autoTidySplitDone)
+    async function autoSplit(job){
+      if (typeof PDFLib === 'undefined') throw new Error('PDF 도구가 아직 준비되지 않음');
+      var fb = await callGas('readFileBinary', { fileId: job.fileId });
+      if (!fb || fb.error || !fb.base64) throw new Error((fb && fb.error) || 'PDF를 불러오지 못함');
+      var bytes = b64ToBytes(fb.base64);
+      var texts = await bundleTexts({ caseId: job.caseId }, { id: job.fileId, name: job.name }, bytes, function(){});
+      var r = await callGas('case_proc', { caseId: job.caseId, step: 'autoTidySplitPlan', fileId: job.fileId, texts: texts });
+      if (!r || r.error || !r.ok) throw new Error((r && r.error) || '나눌 자리 응답 없음');
+      if (!r.sure) return { ok: true, skipped: r.unsure ? 'unsure' : r.none ? 'none' : 'gone' };
+      var src = await PDFLib.PDFDocument.load(bytes, { ignoreEncryption: true }), parts = [];
+      for (var i = 0; i < r.sections.length; i++){
+        var s = r.sections[i];
+        var d = await PDFLib.PDFDocument.create(), cp = await d.copyPages(src, s.pages.map(function(p){ return p - 1; }));
+        cp.forEach(function(p){ d.addPage(p); });
+        var nm = String(s.name || ('서류_' + s.pagesLabel)).trim().replace(/[\\/:*?"<>|]/g, ' '); if (!/\.pdf$/i.test(nm)) nm += '.pdf';
+        var up = await callGas('uploadFile', { folderId: r.folderId, name: nm, mimeType: 'application/pdf', base64Data: bytesToB64(await d.save()) });
+        if (!up || up.error || !up.id){
+          // 반쯤 올린 채 멈추면 같은 서류가 두 번 읽힌다 — 이번에 올린 것을 기록에 걸어 되돌리기로 휴지통에 보낸다
+          if (parts.length){ try { await callGas('case_proc', { caseId: job.caseId, step: 'bundleSaved', orig: job.fileId, parts: parts }); await callGas('case_proc', { caseId: job.caseId, step: 'bundleUndo', orig: job.fileId }); } catch (e) {} }
+          throw new Error((up && up.error) || '나눈 PDF 저장 실패');
+        }
+        parts.push({ id: up.id, name: up.name || nm, pages: s.pages });
+      }
+      var dn = await callGas('case_proc', { caseId: job.caseId, step: 'autoTidySplitDone', orig: job.fileId, parts: parts });
+      if (!dn || dn.error) throw new Error((dn && dn.error) || '나눈 기록 실패');
+      return { ok: true, parts: parts.length };
+    }
     // ---------- ④ 파일 이름 정리 ----------
     //  세무사님: "적절한 파일명 부여하기". 이름만 봐선 모르는 파일(카톡·숫자·스캐너 일련·웹 기본 이름)에 읽은 내용으로 "서류종류_사람_날짜" 제안(renamePlan — 고객 폴더 안 바뀜)
     //  → 고칠 수 있는 이름 칸·체크 → [선택한 것 이름 바꾸기](renameApply — 확인창 뒤, 30개씩) → [↩ 모두 되돌리기](renameUndo). 서류 종류를 모르면 제안하지 않음
@@ -6573,7 +6797,7 @@
         d.appendChild(go); [a, b, c2, d].forEach(function(x){ tr.appendChild(x); }); tb.appendChild(tr);
       });
     }
-    return { openConv: openConv, openSubmit: openSubmit, openBundle: openBundle, openRename: openRename, openTidy: openTidy };
+    return { openConv: openConv, openSubmit: openSubmit, openBundle: openBundle, openRename: openRename, openTidy: openTidy, flatPhoto: flatPhoto, autoSplit: autoSplit }; // [2026.11.29 저절로 정리 넷째 판] job 화면이 뒤에서 남은 펴기·「제출자료」 나누기에 같은 도구를 씀(NXAI_TIDY_)
   })();
   // 4단계 실제 계산 — 세액계산 화면(계산엔진)을 이 사건으로 열어 계산하고, 결과가 나오면 사건에 저장한다.
   // 입력이 이미 다 있으면 [세액 계산]만 누르고(토큰 0), 모자라면 화면의 [자동계산](서류로 채우기 → 빈 칸은 화면이 직접 물음)을 쓴다.
@@ -7426,6 +7650,7 @@
       if (!b || !b._nxMsgRef || e.target.closest('button, a, input, textarea, select, label')) return;
       // [2026.10.14] 사건처리 카드 안을 누를 때 "메시지를 복사했습니다"가 뜨며 클립보드를 덮어쓰던 문제 — 카드 말풍선은 누름 복사 제외(우클릭 메뉴 복사는 그대로)
       if (b.querySelector('.nxai-cp-steps')) return;
+      if (b._nxMsgRef.gasTidy){ try { NXAI_TIDY_.open(); } catch (err) {} return; } // [2026.11.29] GAS 저절로 정리 줄 — 누르면 오른쪽 칸 표(복사 아님)
       var sel = window.getSelection(); if (sel && sel.toString().length) return;
       if (b._nxMsgRef.role === 'assistant') nxAiCopy_(b._nxMsgRef); else nxAiRefill_(b._nxMsgRef);
     });
