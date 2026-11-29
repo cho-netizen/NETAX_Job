@@ -207,7 +207,10 @@ function tg_webappLogin_(initData) {
 // ---------- 받는 길 ----------
 // doPost가 텔레그램 갱신(update_id)을 받으면 여기로. 주소의 비밀 표가 맞고 세무사님 대화방일 때만 처리한다.
 function tg_webhook_(e, body) {
-  var out = ContentService.createTextOutput('ok');
+  // [2026-11-30] 세무사님 「아무 대답도 하지 않는다?」 — 글자 응답(ContentService)은 구글이 302(다른 주소로)로 돌려주는데 텔레그램은 따라가지 않고
+  //  「실패」로 센다. 그래서 같은 말을 되풀이 보내다 뒤에 온 말을 점점 미뤘다(11-30 00:58·01:00 말이 서버에 닿지 않음 — 운영 주소로 재어 302 확인).
+  //  화면 응답(HtmlService)은 302 없이 바로 답하므로 받는 길 응답만 이 모양으로 한다.
+  var out = HtmlService.createHtmlOutput('ok');
   try {
     var p = tg_props_(), secret = p.getProperty(TG_SECRET_PROP_);
     if (!secret || !e || !e.parameter || e.parameter.tg !== secret) return out;

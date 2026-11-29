@@ -665,6 +665,8 @@ function commSeamList_() {
       if (String(notifyOwner_).indexOf('tg_sendUrgent_') === -1) return '급한 알림이 봇으로 가지 않음';
       if (String(sendDailyDeadlineDigest).indexOf('tg_send_') === -1) return '아침 9시 알림이 봇으로 가지 않음';
       if (String(doPost).indexOf('tg_webhook_') === -1) return '서버 입구가 텔레그램 단추를 받지 않음';
+      // [2026-11-30] 받는 길 응답이 글자 응답이면 구글이 302로 돌려주고 텔레그램은 실패로 세어 뒤 말을 미룬다 — 화면 응답이어야 한다
+      if (String(tg_webhook_).indexOf('HtmlService.createHtmlOutput') === -1) return '받는 길 응답이 302로 나가는 모양(텔레그램이 실패로 셈)';
       if (String(tg_handleUpdate_).indexOf('notifyAnswer_') === -1) return '단추 답이 알림 기록(notifyAnswer_)으로 가지 않음';
       // [2026-11-29 2~5단계] 봇에서 넥스에게 맡긴 일이 봇으로 돌아오는 길·봇 창구 지시문
       if (typeof nxJob_create_ !== 'function' || String(nxJob_run_).indexOf('tg_jobDone_') === -1) return '넥스 일감이 끝나도 봇으로 답하지 않음(NexJob.js)';
