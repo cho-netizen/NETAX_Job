@@ -668,6 +668,15 @@ function commSeamList_() {
       if (typeof tcUnzip_ !== 'function') return '압축 풀기 함수(tcUnzip_)가 없음(서류 읽기와 같은 함수여야 함)';
       return '';
     } },
+    // [2026.11.29] 세무사님 「나는 채팅창이 뜨고 오른쪽에 창을 두고 보고 작업하는 것이 대부분이다」 — 저절로 정리: 1분 틱 → 넥스 창이 뒤에서 펴기·나누기 → 채팅 GAS 줄·오른쪽 칸 → 넥스도 같은 되돌리기
+    { 길: '서류 저절로 정리(1분 틱 → 넥스 창 뒤 일 → 채팅 GAS 줄·사건 자료 칸, 넥스 doc_organize tidy_*)', fn: function () {
+      if (typeof atRun_ !== 'function' || typeof atScreenJob_ !== 'function' || typeof atSplitDone_ !== 'function') return 'AutoTidy.js가 이 판에 없음(clasp push 필요)';
+      if (String(cpPrereadTick).indexOf('atRun_') === -1) return '1분 틱이 저절로 정리를 부르지 않음';
+      if (String(caseProc_).indexOf('autoTidyJob') === -1 || String(caseProc_).indexOf('autoTidySplitDone') === -1) return '서버 입구에 넥스 창 뒤 일(autoTidyJob·autoTidySplitDone)이 없음';
+      if (String(caseProcAiExec_).indexOf('tidy_undo') === -1) return '넥스 doc_organize에 저절로 정리 되돌리기(tidy_undo)가 없음';
+      const scr = atProps_(AT_SCREEN_PROP_), old = Object.keys(scr).filter(function (k) { return Date.now() - scr[k] > 3 * 864e5; }).length;
+      return old ? '넥스 창이 사흘 넘게 처리하지 못한 사건 ' + old + '개(펴기·나누기 남음) — 넥스 창을 열면 처리됨' : '';
+    } },
     // [2026-11-27] 세무사님 「그래야 넥스가 위임,해임을 처리할 수 있다」 — 넥스 poa_form = 보고서 탭 「위임장 만들기」 = 같은 서버(Poa.js), 장부 「세무대리 위임」, 규정서식 그리개
     { 길: '세무조사 위임장·위임해지(넥스 poa_form·보고서 탭 단추 → Poa.js → 사건 「보고서」 md·장부 poa.*)', fn: function () {
       if (typeof poa_dispatch_ !== 'function' || typeof poaNexTool_ !== 'function') return 'Poa.js가 이 판에 없음(clasp push 필요)';

@@ -23819,6 +23819,10 @@ function cpWatchCase_(c, opt) {
     if (first) return;
     const o = fp0[f.id];
     const own = cpNexWroteSame_(sv0, f); // [2026.10.30 비용] 넥스가 저장한 그 판이면 넥스는 이미 안다 — 미리 읽기 대상에서 뺀다(장부 다시 모으기는 그대로)
+    // [2026.11.28 저절로 정리] 저절로 정리가 이름만 바꾼 판·넥스가 이미 본 사진으로 만든 PDF — 내용이 같으니 넥스를 다시 깨우지 않는다(이름 바뀜은 「옮김」으로)
+    const tidyOwn = !!(sv0.tidyOwn && Number(sv0.tidyOwn[f.id]) === (Number(f.modified) || 0));
+    if (tidyOwn && o && o.s === (Number(f.size) || 0)) { if (o.n !== f.name || o.d !== (f.dir || '')) changes.push({ at: now, kind: '옮김', id: f.id, name: f.name, dir: f.dir || '', m: Number(f.modified) || 0, nexSeen: true, from: (o.d ? o.d + '/' : '') + o.n, by: 'GAS 정리' }); return; }
+    if (tidyOwn && !o) { changes.push({ at: now, kind: '새', id: f.id, name: f.name, dir: f.dir || '', m: Number(f.modified) || 0, nexSeen: true, by: 'GAS 정리' }); return; }
     if (!o) changes.push({ at: now, kind: '새', id: f.id, name: f.name, dir: f.dir || '', m: Number(f.modified) || 0, nexSeen: own, by: own ? '넥스' : undefined });
     else if (o.m !== (Number(f.modified) || 0) || o.s !== (Number(f.size) || 0)) changes.push({ at: now, kind: '바뀜', id: f.id, name: f.name, dir: f.dir || '', m: Number(f.modified) || 0, nexSeen: own, by: own ? '넥스' : undefined });
     else if (o.n !== f.name || o.d !== (f.dir || '')) changes.push({ at: now, kind: '옮김', id: f.id, name: f.name, dir: f.dir || '', m: Number(f.modified) || 0, nexSeen: true, from: (o.d ? o.d + '/' : '') + o.n });
@@ -24326,7 +24330,7 @@ function cpPrereadTick() { // 시간 트리거가 부르는 이름(끝에 _ 없�
   const nxJobT0 = Date.now();
   try { if (typeof nxJob_tick_ === 'function') nxJob_tick_(120000); } catch (e) { try { console.log('[넥스 일감] 오류: ' + (e && e.message || e)); } catch (e2) {} }
   const started = Date.now(), DEADLINE = Math.max(20000, 270000 - (started - nxJobT0)), props = PropertiesService.getScriptProperties(); // 넥스 일감이 쓴 시간만큼 이 틱의 나머지 일을 줄임(한 실행 6분 안)
-  let read = 0, seen = 0, names = [], memFolders = {}, memWrote = 0, touched = {}, watch = null, health = null; // [2026.10.28 감시] touched = 이번 틱에 파일이 바뀐 사건 폴더
+  let read = 0, seen = 0, names = [], memFolders = {}, memWrote = 0, touched = {}, watch = null, health = null, tidy = null; // [2026.10.28 감시] touched = 이번 틱에 파일이 바뀐 사건 폴더
   try {
     const root = getDefaultFolder(); if (!root) return;
     const rootId = root.getId();
@@ -24343,6 +24347,7 @@ function cpPrereadTick() { // 시간 트리거가 부르는 이름(끝에 _ 없�
       if (!/pdf|^image\//.test(mt)) return true;
       if (!cpPrereadInCases_(f, rootId)) return true;
       seen++;
+      try { if (typeof atNote_ === 'function') atNote_(f); } catch (e) {} // [2026.11.28 저절로 정리] 이 폴더를 정리 줄에(조용해지면 사진→PDF·이름·나누기)
       const key = 'cpp37_' + f.getId() + '_' + f.getLastUpdated().getTime();
       if (cache.get(key)) return true; // 이미 해석까지 기억돼 있음
       try { caseProcParsed_({ id: f.getId(), name: name, mimeType: mt, modified: f.getLastUpdated().getTime(), dir: '' }, cache, true); read++; names.push(name); } catch (e) {}
@@ -24359,6 +24364,8 @@ function cpPrereadTick() { // 시간 트리거가 부르는 이름(끝에 _ 없�
     while (it.hasNext() && n < 200) { n++; if (one(it.next()) === false) break; }
     // [2026.10.27 T6 3단계] 읽은 서류의 사건 폴더에 _글자기억.json(글자 기억 사본) — 화면 직결 Cloud Run이 그 사건 폴더만 읽어 글자를 쓰게(업무관리자 기억 폴더는 공유하지 않음). 남은 시간 안에서만
     Object.keys(memFolders).forEach(function (fid) { if (Date.now() - started > DEADLINE) return; try { if (t6OcrMemWrite_(memFolders[fid]).written) memWrote++; } catch (e) {} });
+    // [2026.11.28 저절로 정리] 조용해진 폴더 — 사진→서류별 PDF·뜻 없는 이름 바꾸기·「제출자료」 묶음 PDF 나누기 맡김(서류 변동 대조보다 먼저 — 정리가 바꾼 것도 이번 틱 대조에 들어가게)
+    try { if (typeof atRun_ === 'function') { const al = atRun_(started, DEADLINE); if (al.length) { tidy = al; try { console.log('[저절로 정리] ' + al.join(' / ')); } catch (e2) {} } } } catch (e) { tidy = ['오류: ' + String(e && e.message || e).slice(0, 100)]; }
     // [2026.10.28 감시] 바뀐 사건 폴더의 지문 대조 → 서류 변동 기록 → 넥스 깨우기(진행 중·스위치 켬·낮)
     try { watch = cpWatchTick_(touched, started, DEADLINE); } catch (e) { watch = { error: String(e && e.message || e).slice(0, 120) }; }
     // [2026.10.28 속도 ⓓ] 시험 서비스(Cloud Run) 깨워 두기 — 1분마다 /health 한 번(토큰 없음, 응답 안 기다림). 콜드 스타트(재배포 직후 첫 호출 10초+)로 직결이 12초를 넘겨 GAS로 되돌아가는 것을 막는다. 비용: 요청당 수 ms 과금 — 하루 1,440번이라도 원 단위 안
@@ -24368,7 +24375,7 @@ function cpPrereadTick() { // 시간 트리거가 부르는 이름(끝에 _ 없�
   } catch (e) { try { console.log('[미리 읽기] 오류: ' + (e && e.message || e)); } catch (e2) {} }
   finally {
     // [2026.10.23 속도 특단조치 T1] 마지막 틱 기록 — 트리거가 실제로 도는지를 화면(사건처리 step 'preread')에서 확인할 수 있게. 콘솔 로그는 아무도 보지 않았다
-    try { props.setProperty('cp_preread_last', JSON.stringify({ at: caseProcNow_(), ms: Date.now() - started, read: read, seen: seen, memWrote: memWrote, names: names.slice(0, 8), watch: watch ? { cases: watch.cases, changes: watch.changes, woke: watch.woke, deferred: watch.deferred, lines: (watch.lines || []).slice(0, 5), error: watch.error } : null, health: health })); } catch (e3) {}
+    try { props.setProperty('cp_preread_last', JSON.stringify({ at: caseProcNow_(), ms: Date.now() - started, read: read, seen: seen, memWrote: memWrote, names: names.slice(0, 8), watch: watch ? { cases: watch.cases, changes: watch.changes, woke: watch.woke, deferred: watch.deferred, lines: (watch.lines || []).slice(0, 5), error: watch.error } : null, health: health, tidy: tidy ? tidy.slice(0, 5) : null })); } catch (e3) {}
     lock.releaseLock();
   }
   return { ok: true, read: read, seen: seen };
@@ -24782,6 +24789,8 @@ function tcJoinCands_(files) {
     if ((m = /^(.*?)\s*\(Page\s*(\d+)\)$/i.exec(b))) return { k: d + '|page|' + m[1], no: Number(m[2]), w: 2, how: '이름의 (PageN)' };
     // 카카오톡 사진 묶음 — 서로 다른 서류를 한꺼번에 보낸 것이 많다(원본 대조: 거의 틀림)
     if ((m = /^KakaoTalk_(?:Photo_)?(\d{4}-\d\d-\d\d-\d\d-\d\d)-\d\d_(\d+)_?$/i.exec(b))) return { k: d + '|kakao|' + m[1], no: Number(m[2]), w: -1, how: '카카오톡 한 번에 보낸 사진 순번' };
+    // [2026.11.28 저절로 정리] PC 카톡으로 저장한 사진 — KakaoTalk_20260309_110528067.jpg, _01, _02 …(같은 시각 = 한 번에 받은 묶음, 번호 없는 것이 첫 장)
+    if ((m = /^KakaoTalk_(\d{8}_\d{6,9})(?:_(\d{1,3}))?$/i.exec(b))) return { k: d + '|kakao|' + m[1], no: m[2] ? Number(m[2]) + 1 : 0, w: -1, how: '카카오톡 한 번에 받은 사진 순번' };
     if (/\d-\d{1,3}$/.test(b)) return null; // 000-0·교로리 000-00 같은 지번 — 쪽 번호가 아님
     if ((m = /^(.*?\D)[ _-]?(\d{1,2})$/.exec(b)) && m[1].replace(/[\s_\-]/g, '').length >= 2) return { k: d + '|tail|' + m[1].replace(/[\s_\-]+$/, ''), no: Number(m[2]), w: 0, how: '같은 이름 + 끝 번호', base: m[1].replace(/[\s_\-]+$/, '') };
     return null;
@@ -24795,6 +24804,17 @@ function tcJoinCands_(files) {
   const all = (files || []).filter(function (f) { return /pdf|^image\//.test(String(f.mimeType || 'image/')); });
   const groups = {};
   all.forEach(function (f) { const r = fam(f); if (r) (groups[r.k] = groups[r.k] || []).push({ f: f, r: r }); });
+  // [2026.11.28 저절로 정리 — 계획서 3절 2] 카톡 묶음은 고객이 서로 다른 서류를 한꺼번에 보낸 것이 많다 — 서류 종류(제목)가 읽히는 장에서 새 서류가 시작한다고 보고
+  //  묶음을 그 자리마다 끊는다(뒤 장에 새 제목이 나오면 거기서 새 서류). 끊은 토막마다 아래 근거를 따로 센다
+  const ownTitle = function (t) { return /(?:^|\n)\s*[가-힣()\s]{0,16}(?:증\s*명\s*서|확\s*인\s*서|계\s*약\s*서|영\s*수\s*증|명\s*세\s*서|신\s*청\s*서|신\s*고\s*서|등\s*본|초\s*본|대\s*장|통\s*지\s*서|고\s*지\s*서|내\s*역\s*서|증\s*서|협\s*의\s*서|각\s*서|차\s*용\s*증|진\s*단\s*서)\s*(?:\n|$)/.test(String(t || '').slice(0, 260)); };
+  Object.keys(groups).forEach(function (k) {
+    if (k.indexOf('|kakao|') === -1) return;
+    const g = groups[k].sort(function (a, b) { return a.r.no - b.r.no; }), runs = [];
+    g.forEach(function (x, i) { const starts = i === 0 || !!x.f.type || ownTitle(x.f.text); if (starts) runs.push([x]); else runs[runs.length - 1].push(x); });
+    if (runs.length < 2) return;
+    delete groups[k];
+    runs.forEach(function (run, j) { if (run.length >= 2) groups[k + '#' + j] = run; });
+  });
   const out = [];
   Object.keys(groups).forEach(function (k) {
     let g = groups[k].sort(function (a, b) { return a.r.no - b.r.no; });
@@ -24830,6 +24850,8 @@ function tcJoinCands_(files) {
     else if (dn.filter(Boolean).length >= 2 && dn.filter(Boolean).some(function (v) { return v !== dn.filter(Boolean)[0]; })) { score -= 2; why.push('문서번호가 서로 다름 — 다른 서류'); }
     const types = g.map(function (x) { return x.f.type || ''; }), typed = types.filter(String);
     if (typed.length && typed.every(function (y) { return y === typed[0]; }) && typed.length < g.length) { score++; why.push('첫 장만 서류 종류가 정해지고 나머지는 같은 종류이거나 미정(' + typed[0] + ')'); }
+    // [2026.11.28 저절로 정리] 카톡 묶음 토막 — 앞 장은 서류 종류가 읽히고 뒤 장들은 제목 없이 글만 이어지면 앞 장의 다음 쪽(끝 표시가 중간에 있으면 아님)
+    if (k.indexOf('|kakao|') !== -1 && types[0] && types.slice(1).every(function (y) { return !y; }) && t.slice(1).every(function (x) { return x.replace(/[^가-힣0-9]/g, '').length >= 30 && !ownTitle(x); }) && !t.slice(1, -1).some(function (x) { return /이\s*하\s*여\s*백|다\s*음\s*장\s*없\s*음|-\s*끝\s*-|\(끝\)/.test(x.slice(-400)); })) { score += 2; why.push('카톡 묶음에서 첫 장만 제목(' + types[0] + ')이 읽히고 뒤 장은 제목 없이 이어지는 글'); }
     // 장마다 같은 종류가 따로 정해짐 = 장마다 서류 첫머리(고객S 계약서 12건·송금증 4건) — 쪽 번호 근거가 없으면 따로 서류로 봄
     if (typed.length === g.length && typed.every(function (y) { return y === typed[0]; }) && !/쪽 번호\(/.test(why.join())) { score -= 2; why.push('장마다 서류 종류(' + typed[0] + ')가 따로 정해짐 — 같은 종류의 다른 서류일 수 있음'); }
     if (g.some(function (x, i) { return i && x.r.no - g[i - 1].r.no > 1; })) { score--; why.push('번호가 건너뜀(' + g.map(function (x) { return x.r.no; }).join(',') + ')'); }
@@ -25499,7 +25521,7 @@ function caseProcBundlePlan_(c, body) {
     let nm = tcPdfConvName_(c, { name: s.title + '.pdf', modified: mod }, [s.text], pt) || s.title;
     if (used[nm]) nm += '_' + tcPagesLabel_(s.pages).replace(/쪽$/, '쪽'); used[nm] = 1;
     const cm = marks['sec' + i];
-    return { no: i + 1, pages: s.pages, pagesLabel: tcPagesLabel_(s.pages), title: s.title, label: caseProcScanName_(pt) || s.title, name: nm + '.pdf', shared: s.shared, copyOf: cm ? cm.keepName : '', copyWhy: cm ? cm.why : '' };
+    return { no: i + 1, pages: s.pages, pagesLabel: tcPagesLabel_(s.pages), title: s.title, label: caseProcScanName_(pt) || s.title, name: nm + '.pdf', why: s.why || '', shared: s.shared, copyOf: cm ? cm.keepName : '', copyWhy: cm ? cm.why : '' };
   });
   return { ok: true, name: name, n: texts.length, sections: out };
 }
@@ -25538,6 +25560,9 @@ function tcPdfConvQueue_(fileId) {
     let cur = parent, inCase = false;
     for (let k = 0; k < 6 && cur; k++) { if (/^\s*고객사건\s*$/.test(cur.getName())) { inCase = true; break; } const ps = cur.getParents(); cur = ps.hasNext() ? ps.next() : null; }
     if (!inCase) return false;
+    // [2026.11.28 저절로 정리 — 계획서 3절 1] 90초 뒤 바로 바꾸면 글자를 아직 안 읽어 몇 장이 한 서류인지 근거 없이 장마다 따로 됐다 —
+    //  이제는 1분 틱이 글자를 읽은 뒤 폴더째 바꾼다(드라이브에 바로 넣은 사진도 같은 길). 여기서는 먼저 읽을 줄에만 넣는다. 스위치를 끄면 바꾸지 않음
+    if (typeof atNote_ === 'function') { try { cpPrereadQueue_(fileId); } catch (e) {} if (atOn_('photo')) atNote_(f); return true; }
     const lock = LockService.getScriptLock(); lock.waitLock(10000);
     try {
       const props = PropertiesService.getScriptProperties();
@@ -28461,13 +28486,19 @@ function caseProc0_(body) {
   if (body.step === 'record') { const sv0 = caseProcLoad_(caseId) || {}; return { ok: true, record: t6RecordForReader_(sv0), decisions: sv0.decisions || {}, at: caseProcNow_() }; }
   // [2026.10.22 작업 기록부] 화면에서 직접 쓴 GAS 도구(서식 출력·검토서 고침 등)를 기록부에 한 줄
   if (body.step === 'log') { caseProcLog_(caseId, { by: caseProcWho_('', body.by), what: String(body.what || '').slice(0, 40), detail: String(body.detail || '').slice(0, 240) }); return { ok: true }; }
+  // [2026.11.28 저절로 정리] 스위치 보기·바꾸기 — 사건과 무관(설정 화면이 caseId 'settings'로 부름)
+  if (body.step === 'autoTidySwitch') return atSetSwitch_(body);
+  if (body.step === 'autoTidyGet') return { ok: true, switches: atSwitches_() };
+  // [2026.11.29 넷째 판] 넥스 창이 뒤에서 하는 일(펴기·나누기) — 여러 사건을 오가므로 사건과 무관(화면이 caseId 'screen'으로 부름)
+  if (body.step === 'autoTidyJob') return atScreenJob_(body);
+  if (body.step === 'autoTidyJobDone') return atScreenJobDone_(body);
   const sheet = work_getSheet_();
   const col = work_colMap_(work_values_(sheet)[0]); // [2026.10.23 속도 ㅅ6차] 시트 메모(한 실행에 한 번)
   const found = work_findCaseRow_(sheet, col, caseId);
   if (!found) return { error: '사건을 찾지 못했습니다.' };
   const c = work_readRow_(col, found.row);
   // [2026.10.23 속도 ㅅ7차] 폴더 훑기 메모 — 파일을 만드는 단계에서는 끄고 비운다(만든 파일이 다음 훑기에 보이게)
-  CP_FILES_MEMO_ON_ = !/^(evidence|read|savePdf|pdfApply|pdfUndo|pdfReflat|bundleSaved|bundleUndo|splitSaved|submitSave|renameApply|renameUndo|scanSaved)$/.test(String(body.step || ''));
+  CP_FILES_MEMO_ON_ = !/^(evidence|read|savePdf|pdfApply|pdfUndo|pdfReflat|bundleSaved|bundleUndo|splitSaved|submitSave|renameApply|renameUndo|scanSaved|autoTidyUndo|autoTidyMerge|autoTidySplitDone)$/.test(String(body.step || ''));
   if (!CP_FILES_MEMO_ON_) CP_FILES_MEMO_ = {};
   // [2026.10.18 정밀분석 원인3] 세목 칸이 "불복" 등인 경정청구·수정신고 — 폴더 서류의 당초 신고 세목으로 이 실행 동안만 처리(작업관리 칸은 그대로, 고객AJ)
   try { const rt = caseProcRouteTax_(c); if (rt) { c._세목작업관리 = c.세목; c.세목 = rt; } } catch (e) {}
@@ -28512,6 +28543,13 @@ function caseProc0_(body) {
     if (body.step === 'pdfApply') return caseProcPdfApply_(c, body);
     if (body.step === 'pdfUndo') return caseProcPdfUndo_(c, body);
     if (body.step === 'pdfReflat') return caseProcPdfReflat_(c, body); // 자동 변환 PDF를 화면이 편 쪽으로 다시 쓰기
+    // [2026.11.28 저절로 정리] 서류 탭 「저절로 정리」 한 줄·표·되돌리기·「합칠지 모름」 답·스위치(AutoTidy.js)
+    if (body.step === 'autoTidyStatus') return atStatus_(c);
+    if (body.step === 'autoTidyUndo') return atUndo_(c, body);
+    if (body.step === 'autoTidyMerge') return atUnsureAnswer_(c, body);
+    if (body.step === 'autoTidySplitPlan') return atSplitPlan_(c, body); // [2026.11.29] 넥스 창이 쪽 글을 모아 보냄 → 나눌 자리·자신 있는지
+    if (body.step === 'autoTidySplitDone') return atSplitDone_(c, body); // 쪽을 떼어 올린 뒤 — 기록·원본 「_나누기전」
+    if (body.step === 'autoTidySeen') return atChatSeen_(c, body); // 채팅 GAS 줄을 띄움
     // 묶음만 남은 지난 사건 — 제출용 묶음 PDF를 문서별 PDF로(후보 → 그림 쪽 글자인식 → 미리 보기 → 화면이 나눠 올림 → 기록·되돌리기)
     // 뜻 없는 파일 이름 → 서류종류_사람_날짜 제안(미리 보기 → 승인 → 바꾸기·되돌리기)
     if (body.step === 'renamePlan') return caseProcRenamePlan_(c);
