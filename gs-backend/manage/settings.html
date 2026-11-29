@@ -69,6 +69,80 @@
       if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', paint); else setTimeout(paint, 0);
     })();
     </script>
+    <!-- [2026-11-29] 텔레그램 알림 봇 — 세무사님 「우선 현재 시스템에서 내 휴대폰문자로 알림보내는 것을 봇으로 전환해야 하는 것 부터 반영해야 하는 것 아닌가?」 → 「권장대로 하자」
+         계획서 총괄관리자/_기록/텔레그램봇_계획서_20261129.html 8절 0·1단계. 봇을 잇기 전에는 알림이 지금처럼 문자로 간다. -->
+    <div class="card" data-sttab="1" id="stTgCard">
+      <h3>텔레그램 알림 봇</h3>
+      <div id="stTgState" style="font-size:13px; margin-bottom:8px; line-height:1.55;">확인하려면 이 칸이 보일 때 불러옵니다…</div>
+      <form id="stTgKeyRow" style="display:none; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:8px;" autocomplete="off">
+        <input type="password" id="stTgKey" placeholder="BotFather가 준 봇 열쇠" autocomplete="new-password" style="flex:1 1 220px; min-width:0;">
+        <button type="submit" class="ghost-btn" id="stTgKeySave">열쇠 넣기</button>
+      </form>
+      <div id="stTgBtns" style="display:none; flex-wrap:wrap; gap:8px;">
+        <button type="button" class="ghost-btn" id="stTgConnect">대화방 잇기</button>
+        <button type="button" class="ghost-btn" id="stTgTest">시험 알림</button>
+        <button type="button" class="ghost-btn" id="stTgHook">받는 길 다시 걸기</button>
+        <button type="button" class="ghost-btn" id="stTgOff">끊기</button>
+      </div>
+      <div class="nx-help">봇을 이으면 지금 휴대폰 문자로 받으시는 알림 넷(급한 알림·아침 9시 알림·새 상담신청·예약 확정)이 텔레그램으로 옵니다. 급한 알림에는 [확인][보류][나중에] 단추가 붙고, 30분 안에 안 누르시면 한 번 더 옵니다. 봇 보내기가 실패하면 그 알림만 지금처럼 문자로 갑니다. 고객 이름은 그대로 실리고 전화번호·주민번호·계좌·금액은 빠집니다.</div>
+    </div>
+    <script>
+    (function(){
+      var card = document.getElementById('stTgCard'), st = document.getElementById('stTgState'), keyRow = document.getElementById('stTgKeyRow'), btns = document.getElementById('stTgBtns');
+      var h = function(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+      var lastAt = 0, busy = false;
+      function showBtn(id, on){ document.getElementById(id).style.display = on ? '' : 'none'; }
+      function paint(r){
+        if (!r || r.success === false){ st.textContent = '불러오지 못했습니다' + (r && r.message ? ': ' + r.message : ''); return; }
+        if (!r.token){
+          st.innerHTML = '봇이 아직 이어지지 않았습니다 — 알림은 지금처럼 <b>문자</b>로 갑니다.<br>① 텔레그램에서 <b>@BotFather</b> 대화방을 열고 <b>/newbot</b> → 봇 이름 → 사용자명(끝이 bot)을 정합니다.<br>② 받은 봇 열쇠를 아래 칸에 넣습니다.';
+          keyRow.style.display = 'flex'; btns.style.display = 'none'; return;
+        }
+        keyRow.style.display = 'none'; btns.style.display = 'flex';
+        if (!r.botOk){
+          st.innerHTML = '⚠ 봇 열쇠가 맞지 않습니다(' + h(r.botError) + ') — 알림은 문자로 갑니다. 새 열쇠를 아래 칸에 넣으세요.';
+          keyRow.style.display = 'flex'; showBtn('stTgConnect', false); showBtn('stTgTest', false); showBtn('stTgHook', false); showBtn('stTgOff', true); return;
+        }
+        if (!r.chat){
+          st.innerHTML = '봇 <b>' + h(r.bot) + '</b> 확인됨.<br>③ 텔레그램에서 <b>' + h(r.bot) + '</b> 대화방을 열고 <b>시작</b>을 누른 뒤, 아래 <b>대화방 잇기</b>를 누르세요.';
+          showBtn('stTgConnect', true); showBtn('stTgTest', false); showBtn('stTgHook', false); showBtn('stTgOff', false); return;
+        }
+        var hook = r.hook ? (r.hookError ? '⚠ 받는 길 오류: ' + h(r.hookError) : '✅ 받는 길 걸림') : '⚠ 받는 길이 걸려 있지 않음 — 단추를 눌러도 넥스가 못 받습니다';
+        st.innerHTML = '✅ <b>' + h(r.bot) + '</b>에 이어짐 — 알림이 텔레그램으로 갑니다.<br>' + hook
+          + (r.pending ? '<br>단추를 아직 안 누르신 급한 알림 ' + r.pending + '건' : '')
+          + (r.lastButton ? '<br>마지막으로 받은 시험 단추: ' + h(r.lastButton) : '');
+        showBtn('stTgConnect', false); showBtn('stTgTest', true); showBtn('stTgHook', !r.hook || !!r.hookError); showBtn('stTgOff', true);
+      }
+      function load(force){
+        var tok = ''; try { tok = sessionStorage.getItem('nxManageSessionToken') || ''; } catch (e) {}
+        if (!tok || busy || (!force && Date.now() - lastAt < 60000)) return; // 로그인 전에는 서버를 부르지 않는다
+        busy = true; lastAt = Date.now(); st.textContent = '불러오는 중…';
+        callGas('tg_status', {}).then(function(r){ busy = false; paint(r); }).catch(function(e){ busy = false; st.textContent = '불러오지 못했습니다: ' + nxErrText_(e); });
+      }
+      function act(action, doneMsg, confirmMsg){
+        if (confirmMsg && !nxConfirmGate_('stTg_' + action, confirmMsg)) return;
+        st.textContent = '처리하는 중…';
+        callGas(action, {}).then(function(r){ toast((r && r.message) || doneMsg); load(true); }).catch(function(e){ toast('하지 못했습니다: ' + nxErrText_(e)); load(true); });
+      }
+      keyRow.addEventListener('submit', function(e){
+        e.preventDefault();
+        var v = document.getElementById('stTgKey').value.trim();
+        if (!v){ toast('봇 열쇠를 넣으세요.'); return; }
+        st.textContent = '열쇠를 확인하는 중…';
+        callGas('key_set', { name: 'TG_BOT_TOKEN', value: v }).then(function(r){
+          document.getElementById('stTgKey').value = '';
+          if (r && r.success) { toast('봇 열쇠를 넣었습니다.'); load(true); }
+          else { st.textContent = '넣지 못했습니다: ' + ((r && (r.error || r.message)) || ''); }
+        }).catch(function(e){ document.getElementById('stTgKey').value = ''; st.textContent = '넣지 못했습니다: ' + nxErrText_(e); });
+      });
+      document.getElementById('stTgConnect').addEventListener('click', function(){ act('tg_connect', '대화방을 이었습니다.'); });
+      document.getElementById('stTgTest').addEventListener('click', function(){ act('tg_test', '시험 알림을 보냈습니다.'); });
+      document.getElementById('stTgHook').addEventListener('click', function(){ act('tg_hook', '받는 길을 다시 걸었습니다.'); });
+      document.getElementById('stTgOff').addEventListener('click', function(){ act('tg_disconnect', '봇을 끊었습니다.', '텔레그램 알림 봇을 끊을까요?\n알림은 다시 휴대폰 문자로 갑니다.'); });
+      // 이 칸이 화면에 보일 때 불러온다(설정 › 기본 탭을 열 때)
+      if ('IntersectionObserver' in window) new IntersectionObserver(function(es){ es.forEach(function(x){ if (x.isIntersecting) load(false); }); }).observe(card);
+    })();
+    </script>
     <!-- [2026.10.08] work.netax.kr 설정 창에서 옮겨온 항목 — AI 관련 설정(강도·온도 등)은 대화하다
          바로 바꾸도록 AI 화면의 ⚙(Alt+S)에 두고, 앱 전체에 걸리는 것만 여기 둔다. 둘 다 이 기기에만 기억. -->
     <div class="card" data-sttab="1">

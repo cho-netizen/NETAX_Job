@@ -5559,6 +5559,10 @@ function dispatchClientAction0_(body) {
   if (body.action === 'listGeneralMemos') {
     return jsonResponse(handleListGeneralMemos(body));
   }
+  // [2026-11-29] 텔레그램 알림 봇(Telegram.js) — 설정 › 기본 › 텔레그램 알림 봇 칸
+  if (body.action === 'tg_status' || body.action === 'tg_connect' || body.action === 'tg_hook' || body.action === 'tg_test' || body.action === 'tg_disconnect') {
+    return jsonResponse(tg_doPost_(body));
+  }
   // [2026-11-25] 현금영수증 사진 문자(ReceiptSms.js) — 「1 상담사건」 영수증 목록·준비·보내기
   if (body.action === 'receipt_sms_list' || body.action === 'receipt_sms_prepare' || body.action === 'receipt_sms_send' || body.action === 'receipt_sms_status') { // [2026-11-26] status = 도착 결과(ReceiptSmsTrack.js)
     return jsonResponse(receiptSms_doPost_(body));
@@ -5672,6 +5676,11 @@ function doPost(e) {
     // 쓸 수 없으므로, 그 화면은 같은 서버함수(manageApp_*)를 이 입구로 부른다(manage/gasbridge.html).
     // 허용 함수만 받고, 각 함수가 자체적으로 비밀번호·세션토큰을 검사하므로 _key(API_SECRET)는
     // 요구하지 않는다(API_SECRET을 공개 화면 코드에 넣지 않기 위함).
+    // [2026-11-29] 텔레그램 봇 받는 길(Telegram.js) — 텔레그램이 보내는 갱신(update_id). 주소의 비밀 표(?tg=)가 맞고
+    //  세무사님 대화방일 때만 처리한다(단추 [확인][보류][나중에] = 알림에서 바로 답하기와 같은 처리).
+    if (body.update_id != null && e.parameter && e.parameter.tg && typeof tg_webhook_ === 'function') {
+      return tg_webhook_(e, body);
+    }
     if (body.__manage) {
       return jsonResponse(manageApp_dispatchHttpOnce_(body.__manage, body.__rid));
     }
@@ -13356,7 +13365,9 @@ function sendDailyDeadlineDigest() {
   const apiSecret = props.getProperty('SOLAPI_API_SECRET');
   const senderPhone = props.getProperty('SOLAPI_SENDER_PHONE');
   const targetPhone = props.getProperty('NX_REMINDER_PHONE') || BOOKING_OWNER_PHONE; // [2026.10.22] 없으면 예약 알림 번호
-  if (!apiKey || !apiSecret || !senderPhone || !targetPhone) { smsFailLog_('아침 알림 문자', '문자 서비스 설정이 없어 아침 알림을 못 보냄'); return; }
+  // [2026-11-29 텔레그램 봇] 봇이 이어져 있으면 봇으로 보내므로 문자 설정이 없어도 그만두지 않는다(문자는 봇 실패 때의 예비)
+  const tgOn = typeof tg_ready_ === 'function' && tg_ready_();
+  if (!tgOn && (!apiKey || !apiSecret || !senderPhone || !targetPhone)) { smsFailLog_('아침 알림 문자', '문자 서비스 설정이 없어 아침 알림을 못 보냄'); return; }
 
   // [2026.10.22] 마감은 사건 목록(법정일)에서 — 예전 출처(_NX_전체일지.json)는 9/12 이후 갱신이 없어 대시보드에서도 뺀 자료였다.
   const todayStr = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
@@ -13376,6 +13387,12 @@ function sendDailyDeadlineDigest() {
   if (dls.length) msg += '7일 안 기한(판정, ' + dls.length + '건):' + String.fromCharCode(10) + dls.slice(0, 6).join(String.fromCharCode(10)) + String.fromCharCode(10); // [2026.11.04 혼자 도는 ③]
   if (queued.length) msg += '그 밖에(' + queued.length + '건):\n' + queued.slice(-8).map(function (t) { return '· ' + t.slice(0, 80); }).join('\n');
 
+  // [2026-11-29 텔레그램 봇] 계획서 5-3 ② — 봇 먼저, 실패하면 지금처럼 문자
+  if (tgOn) { const tr = tg_send_(msg); if (tr.ok) return; }
+  if (!apiKey || !apiSecret || !senderPhone || !targetPhone) { // 봇도 문자도 안 됨 — 꺼낸 묶음을 되돌려 놓아 다음 아침에 다시
+    try { withLock_(5000, function () { let q = []; try { q = JSON.parse(props.getProperty(NOTIFY_DIGEST_PROP_) || '[]'); } catch (e) { q = []; } props.setProperty(NOTIFY_DIGEST_PROP_, JSON.stringify(queued.concat(q).slice(-30))); }); } catch (e) {}
+    smsFailLog_('아침 알림', '봇 보내기가 실패했고 문자 서비스 설정도 없어 아침 알림을 못 보냄'); return;
+  }
   try {
     sendSolapiSms_(apiKey, apiSecret, senderPhone, targetPhone, msg.slice(0, 1900));
   } catch (err) {
@@ -13431,12 +13448,18 @@ const NOTIFY_DIGEST_PROP_ = 'NX_DIGEST_QUEUE';
 function notifyOwner_(level, text, caseId) {
   text = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 300);
   if (!text) return;
+  // [2026-11-29 텔레그램 봇] 계획서 5-3 — 봇이 이어져 있으면 봇 먼저(급한 것은 단추, 보통은 소리 없이), 봇이 실패하면 지금처럼 문자·묶음
+  const tgOn = typeof tg_ready_ === 'function' && tg_ready_();
   if (level === 'urgent') {
     const to = PropertiesService.getScriptProperties().getProperty('NX_REMINDER_PHONE') || BOOKING_OWNER_PHONE;
     // [2026.10.22 2차] 알림에서 바로 답하기 — 문자 끝 짧은 주소를 누르면 확인/보류/나중에(job.netax.kr/m/?a=번호)
-    let link = ''; try { link = ' job.netax.kr/m/?a=' + notifyLogAdd_(text, caseId); } catch (e) { link = ''; }
+    let nid = ''; try { nid = notifyLogAdd_(text, caseId); } catch (e) { nid = ''; }
+    if (tgOn) { const tr = tg_sendUrgent_(text, nid); if (tr.ok) return; }
+    const link = nid ? ' job.netax.kr/m/?a=' + nid : '';
     const r = booking_sendSMS(to, '[NX] ' + text + link);
     if (r && r.success) return;
+  } else if (tgOn) {
+    try { tg_send_('· ' + text, { silent: true }); } catch (e) {} // 보통 알림 — 그때그때 소리 없이(아침 9시 묶음에도 그대로 들어감)
   }
   try {
     withLockStrict_(5000, function () {
@@ -14768,8 +14791,10 @@ function booking_createApplication(body) {
     // 인젝션 방지를 위해 쓰기 전에 sanitizeForSheetCell_로 무력화한다.
     sheet.getRange(newRowIndex, 1, 1, 14).setValues([[new Date(), sanitizeForSheetCell_(name), phoneTrimmed, sanitizeForSheetCell_(type), sanitizeForSheetCell_((statuses || []).join(', ')), sanitizeForSheetCell_(situation), date, time, 'netax.kr', '신청', '', event.getId(), '', sanitizeForSheetCell_(field || '')]]);
 
-    const ownerMsg = `[새 상담신청] ${name} (${phoneTrimmed})\n${date} ${time}\n상황: ${situation}`;
-    booking_sendSMS(BOOKING_OWNER_PHONE, ownerMsg);
+    // [2026-11-29 텔레그램 봇] 계획서 5-3 ③ — 봇 먼저, 실패하면 문자. 세무사님 「예약상황에 전화번호는 필요없다」 → 전화번호 뺌(이름은 그대로)
+    const ownerMsg = `[새 상담신청] ${name}\n${date} ${time}\n상황: ${situation}`;
+    if (typeof ownerAlert_ === 'function') ownerAlert_(ownerMsg, function () { return booking_sendSMS(BOOKING_OWNER_PHONE, ownerMsg); });
+    else booking_sendSMS(BOOKING_OWNER_PHONE, ownerMsg);
 
     return { success: true, eventId: event.getId() };
   });
@@ -15194,8 +15219,10 @@ function booking_finalizeApproval(rowIndex, eventId, phone, reservedDate, reserv
   const customerName = sheet.getRange(rowIndex, 2).getValue();
   booking_smsLater_(phone, message, customerName + '님 예약 확정 문자');
 
-  const ownerMsg = `[확정] ${customerName} (${phone})\n${reservedDate} ${reservedTime}`;
-  booking_smsLater_(BOOKING_OWNER_PHONE, ownerMsg, customerName + '님 확정 알림(세무사님께)');
+  // [2026-11-29 텔레그램 봇] 계획서 5-3 ④ — 봇 먼저, 실패하면 지금처럼 뒤에서 문자. 전화번호 뺌(이름은 그대로)
+  const ownerMsg = `[확정] ${customerName}\n${reservedDate} ${reservedTime}`;
+  if (typeof ownerAlert_ === 'function') ownerAlert_(ownerMsg, function () { return booking_smsLater_(BOOKING_OWNER_PHONE, ownerMsg, customerName + '님 확정 알림(세무사님께)'); });
+  else booking_smsLater_(BOOKING_OWNER_PHONE, ownerMsg, customerName + '님 확정 알림(세무사님께)');
 }
 
 // [2026.09 버그수정] 승인/거절 둘 다 지금 시트에 저장된 실제 상태를 확인하지 않고 무조건
@@ -24325,6 +24352,7 @@ function cpPrereadTick() { // 시간 트리거가 부르는 이름(끝에 _ 없�
   try { if (runCache.get('cp_preread_run')) return; runCache.put('cp_preread_run', String(Date.now()), 300); } catch (e) {}
   const lock = { releaseLock: function () { try { runCache.remove('cp_preread_run'); } catch (e) {} } };
   try { if (typeof bgqDrain_ === 'function') bgqDrain_(20000); } catch (e) {} // 뒤에서 할 일(달력·문자 등)도 이 1분 틱에서 함께 처리 — 트리거를 못 걸었을 때의 안전망
+  try { if (typeof tg_remindTick_ === 'function') tg_remindTick_(); } catch (e) { try { console.log('[텔레그램 다시 알림] 오류: ' + (e && e.message || e)); } catch (e2) {} } // [2026-11-29] 급한 알림 단추를 30분 안 누르시면 봇으로 한 번 더 — 기다리는 것이 없으면 속성 한 번 읽고 끝
   try { if (typeof receiptSms_trackTick_ === 'function') receiptSms_trackTick_(20000); } catch (e) { try { console.log('[영수증 문자 도착 확인] 오류: ' + (e && e.message || e)); } catch (e2) {} } // [2026-11-26] 영수증 사진 문자 도착 결과 묻기 — 「확인 중」이 없으면 속성 한 번 읽고 끝
   // [2026.11.27 넥스 일감] 화면이 다음 묶음을 부르지 못한(화면 꺼짐·창 닫음·통신 끊김) 넥스 일을 이어 돌리고, 화면이 안 받아 간 답은 대화에 넣는다 — 일감이 없으면 속성 한 번 읽고 끝
   const nxJobT0 = Date.now();
