@@ -13364,49 +13364,12 @@ function toGeminiContents(messages) {
  * 스크립트 속성에 SOLAPI_API_KEY / SOLAPI_API_SECRET / SOLAPI_SENDER_PHONE / NX_REMINDER_PHONE
  * 4개가 모두 설정돼 있어야 실제로 발송된다(하나라도 없으면 조용히 아무 것도 안 함).
  * ⚠️ 이 함수 자체는 매일 자동으로 실행되지 않는다 — 아래 installDailyReminderTrigger()를
- * Apps Script 편집기에서 "실행" 버튼으로 한 번 눌러줘야 매일 오전 9시 트리거가 걸린다.
+ * Apps Script 편집기에서 "실행" 버튼으로 한 번 눌러줘야 매일 아침 트리거가 걸린다(지금은 밤 점검이 저절로 건다 — 아침 8시, Briefing.js).
  */
 function sendDailyDeadlineDigest() {
-  const props = PropertiesService.getScriptProperties();
-  const apiKey = props.getProperty('SOLAPI_API_KEY');
-  const apiSecret = props.getProperty('SOLAPI_API_SECRET');
-  const senderPhone = props.getProperty('SOLAPI_SENDER_PHONE');
-  const targetPhone = props.getProperty('NX_REMINDER_PHONE') || BOOKING_OWNER_PHONE; // [2026.10.22] 없으면 예약 알림 번호
-  // [2026-11-29 텔레그램 봇] 봇이 이어져 있으면 봇으로 보내므로 문자 설정이 없어도 그만두지 않는다(문자는 봇 실패 때의 예비)
-  const tgOn = typeof tg_ready_ === 'function' && tg_ready_();
-  if (!tgOn && (!apiKey || !apiSecret || !senderPhone || !targetPhone)) { smsFailLog_('아침 알림 문자', '문자 서비스 설정이 없어 아침 알림을 못 보냄'); return; }
-
-  // [2026.10.22] 마감은 사건 목록(법정일)에서 — 예전 출처(_NX_전체일지.json)는 9/12 이후 갱신이 없어 대시보드에서도 뺀 자료였다.
-  const todayStr = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
-  const in3 = Utilities.formatDate(new Date(Date.now() + 3 * 86400000), 'Asia/Seoul', 'yyyy-MM-dd');
-  let cases = [];
-  try { const r = work_getCases({}); const o = r && r.getContent ? JSON.parse(r.getContent()) : r; cases = (o && o.cases) || []; } catch (e) { cases = []; }
-  const open = cases.filter(function (c) { return c.상태 !== '완료' && c.상태 !== '보류' && c.법정일; });
-  const overdue = open.filter(function (c) { return c.법정일 < todayStr; });
-  const soon = open.filter(function (c) { return c.법정일 >= todayStr && c.법정일 <= in3; }).sort(function (a, b) { return String(a.법정일).localeCompare(String(b.법정일)); });
-  const queued = notifyDigestTake_();
-  let dls = []; try { dls = typeof awDeadlineLines_ === 'function' ? awDeadlineLines_(7) : []; } catch (e) { dls = []; } // [2026.11.04 혼자 도는 ③] 판정이 셈한 기한 7일 안
-  if (!overdue.length && !soon.length && !queued.length && !dls.length) return; // 알릴 게 없으면 문자 안 보냄
-
-  let msg = '[NX 아침알림 ' + todayStr.slice(5) + ']\n';
-  if (soon.length) msg += '3일 안 마감(' + soon.length + '건):\n' + soon.slice(0, 5).map(function (c) { return '· ' + String(c.법정일).slice(5) + ' ' + String(c.사건명 || c.고객명 || '').slice(0, 30); }).join('\n') + '\n';
-  if (overdue.length) msg += '기한 지남(' + overdue.length + '건):\n' + overdue.slice(0, 5).map(function (c) { return '· ' + String(c.법정일).slice(5) + ' ' + String(c.사건명 || c.고객명 || '').slice(0, 30); }).join('\n') + '\n';
-  if (dls.length) msg += '7일 안 기한(판정, ' + dls.length + '건):' + String.fromCharCode(10) + dls.slice(0, 6).join(String.fromCharCode(10)) + String.fromCharCode(10); // [2026.11.04 혼자 도는 ③]
-  if (queued.length) msg += '그 밖에(' + queued.length + '건):\n' + queued.slice(-8).map(function (t) { return '· ' + t.slice(0, 80); }).join('\n');
-
-  // [2026-11-29 텔레그램 봇] 계획서 5-3 ② — 봇 먼저, 실패하면 지금처럼 문자
-  if (tgOn) { const tr = tg_send_(msg, { topic: 'work' }); if (tr.ok) return; }
-  if (!apiKey || !apiSecret || !senderPhone || !targetPhone) { // 봇도 문자도 안 됨 — 꺼낸 묶음을 되돌려 놓아 다음 아침에 다시
-    try { withLock_(5000, function () { let q = []; try { q = JSON.parse(props.getProperty(NOTIFY_DIGEST_PROP_) || '[]'); } catch (e) { q = []; } props.setProperty(NOTIFY_DIGEST_PROP_, JSON.stringify(queued.concat(q).slice(-30))); }); } catch (e) {}
-    smsFailLog_('아침 알림', '봇 보내기가 실패했고 문자 서비스 설정도 없어 아침 알림을 못 보냄'); return;
-  }
-  try {
-    sendSolapiSms_(apiKey, apiSecret, senderPhone, targetPhone, msg.slice(0, 1900));
-  } catch (err) {
-    // 문자 발송 실패는 조용히 로그만 남김(트리거 실행이라 사용자에게 바로 안 보임)
-    console.error('마감알림 SMS 발송 실패: ' + err.message);
-    smsFailLog_('마감 알림 문자(세무사님께)', err.message);
-  }
+  // [2026-11-30 아침 브리핑] 세무사님 「매일아침 야간점검보고와 당일의 할일과 일정을 한꺼번에 브리핑받고 싶다」 — 마감만 싣던 아침알림을
+  //  밤 점검·오늘 할 일·오늘 일정·마감 한 통으로 넓혔다. 모으고 보내는 일은 Briefing.js(brfSendMorning_)가 한다. 예약 실행 이름은 그대로 둔다.
+  return brfSendMorning_();
 }
 
 // [2026.10.22] 문자 실패가 서버 로그(console)에만 남아 아무도 몰랐다(예약 들어온 문자가 안 와도 모름) — 세무사님 "권장대로 하고…".
@@ -13440,12 +13403,12 @@ function sendSolapiSms_(apiKey, apiSecret, from, to, text) {
 
 /**
  * 최초 1회만: Apps Script 편집기에서 이 함수를 선택하고 "실행" 버튼을 눌러주세요.
- * 이후 매일 오전 9시에 sendDailyDeadlineDigest()가 자동으로 실행됩니다.
+ * 이후 매일 아침 8시(Briefing.js BRF_HOUR_)에 sendDailyDeadlineDigest()가 자동으로 실행됩니다.
  * (같은 이름의 트리거가 이미 있으면 중복 설치되지 않도록 먼저 지우고 새로 만듭니다.)
  */
 /**
  * 최초 1회만: Apps Script 편집기에서 이 함수를 선택하고 "실행" 버튼을 눌러주세요.
- * 이후 매일 오전 9시에 sendDailyDeadlineDigest()가 자동으로 실행됩니다.
+ * 이후 매일 아침 8시(Briefing.js BRF_HOUR_)에 sendDailyDeadlineDigest()가 자동으로 실행됩니다.
  * (같은 이름의 트리거가 이미 있으면 중복 설치되지 않도록 먼저 지우고 새로 만듭니다.)
  */
 // [2026.10.22] 알림 한 통로 — 세무사님 "권장순서대로 하고 배포는 일괄배포하라"(기기 3종 검토 A-2).
@@ -13615,13 +13578,15 @@ function placeSave_(body) {
 }
 function placeGet_() { try { return { success: true, place: JSON.parse(PropertiesService.getScriptProperties().getProperty(PLACE_PROP_) || 'null') }; } catch (e) { return { success: true, place: null }; } }
 function ensureDailyReminderTrigger_() {
-  if (!ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'sendDailyDeadlineDigest'; })) installDailyReminderTrigger();
+  // [2026-11-30 아침 브리핑] 없을 때뿐 아니라 시각이 정한 시각(아침 8시)과 다를 때도 다시 건다(Briefing.js)
+  brfEnsureTrigger_();
 }
 function installDailyReminderTrigger() {
   ScriptApp.getProjectTriggers().forEach(function (t) {
     if (t.getHandlerFunction() === 'sendDailyDeadlineDigest') ScriptApp.deleteTrigger(t);
   });
-  ScriptApp.newTrigger('sendDailyDeadlineDigest').timeBased().everyDays(1).atHour(9).create();
+  ScriptApp.newTrigger('sendDailyDeadlineDigest').timeBased().everyDays(1).atHour(BRF_HOUR_).create();
+  PropertiesService.getScriptProperties().setProperty(BRF_HOUR_PROP_, String(BRF_HOUR_)); // [2026-11-30] 아침 8시
 }
 
 /**

@@ -335,6 +335,7 @@ function tg_reply_(r, thread) {
 var TG_CMDS_ = [
   { k: 'help', names: ['도움', '명령', '목록', 'help'] },
   { k: 'today', names: ['오늘', 'today'] },
+  { k: 'brief', names: ['브리핑', '아침브리핑', '보고'] }, // [2026-11-30] 아침 브리핑을 지금 기준으로 다시
   { k: 'deadline', names: ['마감', '기한'] },
   { k: 'bookings', names: ['예약'] },
   { k: 'active', names: ['진행', '진행사건'] },
@@ -424,7 +425,7 @@ function tg_runCmd_(cmd) {
   if (cmd.k === 'help') {
     var cur = tg_cur_();
     return { text: '넥스 봇에서 쓰는 말' + (cur && cur.name ? ' (지금 사건: ' + cur.name + ')' : '') + '\n'
-      + '· 오늘 — 오늘 예약·법정일·기한 지난 것\n· 마감 — 14일 안 마감·기한 지남\n· 예약 — 승인 대기·앞으로 확정\n· 진행 — 진행 중 사건\n'
+      + '· 브리핑 — 밤 점검·오늘 할 일·오늘 일정·마감 한꺼번에(매일 아침 8시에 저절로 옴)\n· 오늘 — 오늘 예약·법정일·기한 지난 것\n· 마감 — 14일 안 마감·기한 지남\n· 예약 — 승인 대기·앞으로 확정\n· 진행 — 진행 중 사건\n'
       + '· 상태 홍길동 — 그 사건 상태·최근 작업\n· 사건 홍길동 양도 — 지금 사건으로(그다음부터 이름 없이)\n· 일반 — 지금 사건 풀기\n'
       + '· 메모 오늘 통화함 — 지금 사건 작업일지에(적기 전에 여쭘)\n· 홍길동 서류 받았음 — 작업일지에 서류 받음 한 줄\n'
       + '· 그 밖의 말 — 넥스에게 맡기고 끝나면 여기로 답(넥스 호출만큼 비용)\n· 음성 메시지도 받아써서 같은 차례로\n'
@@ -439,6 +440,10 @@ function tg_runCmd_(cmd) {
     var what = cmd.arg.replace(/^.*?서류\s*(를|을)?\s*받(았|음|아)\S*\s*/, '').trim();
     var job = { k: 'doc', text: '서류 받음' + (what ? ': ' + what : '') + ' (' + cmd.arg + ')' };
     return list.length ? tg_withCase_(job, before) : tg_withCase_(job, '');
+  }
+  if (cmd.k === 'brief') { // [2026-11-30] 아침 브리핑(밤 점검·오늘 할 일·오늘 일정·마감)을 지금 기준으로 — 알림 묶음은 꺼내지 않고 보기만
+    var bf = brfBuild_({ take: false });
+    return { text: bf.text, buttons: [[tg_openBtn_('')]], note: { caseId: '', name: '', q: '브리핑' } };
   }
   if (cmd.k === 'today') {
     var bks = tg_bookings_(), cs = tg_cases_();
@@ -641,7 +646,7 @@ function tg_connect_() {
   if (String(found.id) !== oldChat) { p.deleteProperty(TG_TOPIC_WORK_PROP_); p.deleteProperty(TG_TOPIC_SYS_PROP_); } // 대화방이 바뀌면 주제 번호는 새로
   var h = tg_setHook_();
   var group = found.type !== 'private';
-  tg_send_('넥스 봇에 이어졌습니다. 급한 알림·아침 9시 알림·상담신청·예약 확정이 문자 대신 여기로 오고, 「도움」으로 시킬 수 있는 말을 보실 수 있습니다.'
+  tg_send_('넥스 봇에 이어졌습니다. 급한 알림·아침 8시 브리핑·상담신청·예약 확정이 문자 대신 여기로 오고, 「도움」으로 시킬 수 있는 말을 보실 수 있습니다.'
     + (group ? '\n그룹 주제를 쓰시려면 「업무」 주제에서 /work, 「시스템」 주제에서 /sys를 한 번씩 보내 주세요(봇이 그룹 관리자여야 일반 말도 받습니다).' : ''));
   return { success: true, message: (group ? '그룹(' + (found.title || '') + ')' : '대화방(' + (found.first_name || '') + ')') + '을 이었습니다.' + (h.ok ? '' : ' 받는 길 걸기 실패: ' + h.error) };
 }

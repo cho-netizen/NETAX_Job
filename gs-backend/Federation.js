@@ -663,7 +663,10 @@ function commSeamList_() {
     { 길: '텔레그램 봇(알림 → 봇·단추 → 알림 기록 · 봇 명령·메모 → 작업일지·넥스 대화 · 봇 질문 → 넥스 일감 → 봇 답 · 음성 → 받아쓰기)', fn: function () {
       if (typeof tg_webhook_ !== 'function' || typeof ownerAlert_ !== 'function') return 'Telegram.js가 이 판에 없음(clasp push 필요)';
       if (String(notifyOwner_).indexOf('tg_sendUrgent_') === -1) return '급한 알림이 봇으로 가지 않음';
-      if (String(sendDailyDeadlineDigest).indexOf('tg_send_') === -1) return '아침 9시 알림이 봇으로 가지 않음';
+      // [2026-11-30 아침 브리핑] 아침 예약 실행 → Briefing.js가 밤 점검·할 일·일정·마감을 모아 봇으로
+      if (typeof brfSendMorning_ !== 'function' || String(sendDailyDeadlineDigest).indexOf('brfSendMorning_') === -1) return '아침 브리핑이 이 판에 없음(Briefing.js)';
+      if (String(brfSendMorning_).indexOf('tg_send_') === -1) return '아침 브리핑이 봇으로 가지 않음';
+      if (String(tg_runCmd_).indexOf('brfBuild_') === -1) return '봇 「브리핑」 명령이 없음';
       if (String(doPost).indexOf('tg_webhook_') === -1) return '서버 입구가 텔레그램 단추를 받지 않음';
       // [2026-11-30] 받는 길 응답이 글자 응답이면 구글이 302로 돌려주고 텔레그램은 실패로 세어 뒤 말을 미룬다 — 화면 응답이어야 한다
       if (String(tg_webhook_).indexOf('HtmlService.createHtmlOutput') === -1) return '받는 길 응답이 302로 나가는 모양(텔레그램이 실패로 셈)';
@@ -771,7 +774,7 @@ function commSeamList_() {
       if (String(runNightlyChiefManager).indexOf('awNightly_') === -1) return '새벽 2시 묶음이 혼자 도는 점검을 안 부름';
       if (String(custUploadNote_).indexOf('awPortalUploaded_') === -1) return '고객창구 업로드가 읽기 줄에 안 넣음';
       if (String(envWatchLaws_).indexOf('awLawImpact_') === -1) return '환경 감시가 영향 사건을 안 찾음';
-      if (String(sendDailyDeadlineDigest).indexOf('awDeadlineLines_') === -1) return '아침 문자에 판정 기한 줄이 없음';
+      if (typeof brfDeadline_ !== 'function' || String(brfDeadline_).indexOf('awDeadlineLines_') === -1) return '아침 브리핑에 판정 기한 줄이 없음'; // [2026-11-30] 아침알림 본체가 Briefing.js로 옮겨 감
       if (String(commStatus_).indexOf('autoNotices') === -1) return '대시보드로 가는 알림 칸이 없음';
       const d = awDeadlinesFromResult_({ 묶음: '시험', 신고기한: '2026-12-31', 안쪽: { 납부기한: '2027-01-31', 잠정: true }, 기한: [{ 이름: '청구', 마감: '2026-11-30' }] });
       if (d.length !== 3 || !d.some(function (x) { return x.이름 === '납부기한' && x.잠정; })) return '판정 결과에서 기한 뽑기가 다름(' + d.length + '개)';
