@@ -10995,7 +10995,7 @@ function tcPendingConfirmOk_(what){
 function openPrintFormWindow_(title, bodyHtml){
   if (!tcPendingConfirmOk_('신고서를 출력할')) return;
   const win = window.open('', '_blank');
-  if (!win){ nxAlert_('팝업이 차단되었습니다. 브라우저의 팝업 차단을 해제한 뒤 다시 시도하세요.'); return; }
+  if (!win){ if (typeof nxInTelegram_ === 'function' && nxInTelegram_()) nxTgNo_('서식 인쇄 창이', '브라우저나 넥스 앱에서 해 주세요.'); else nxAlert_('팝업이 차단되었습니다. 브라우저의 팝업 차단을 해제한 뒤 다시 시도하세요.'); return; }
   win.document.write(printFormDocHtml_(title, bodyHtml));
   win.document.close();
 }

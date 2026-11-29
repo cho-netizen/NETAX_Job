@@ -96,7 +96,7 @@
   }
   function nxCcSay_(){
     var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR){ nxCcPick_(null, '이 브라우저는 음성 인식이 안 됩니다 — 크롬으로 열어 주세요.'); return; }
+    if (!SR){ nxCcPick_(null, (typeof nxInTelegram_ === 'function' && nxInTelegram_()) ? '텔레그램 안에서는 음성 인식이 안 됩니다 — 아래에서 고르거나 넥스 앱에서 쓰세요.' : '이 브라우저는 음성 인식이 안 됩니다 — 크롬으로 열어 주세요.'); return; }
     var b = nxCcEl_('ccSay'); if (b){ b.textContent = '듣는 중… 고객 이름을 말씀하세요'; b.classList.remove('gold'); b.style.background = '#b3261e'; }
     var rec = new SR(); rec.lang = 'ko-KR'; rec.interimResults = false; rec.maxAlternatives = 3;
     var heard = [];

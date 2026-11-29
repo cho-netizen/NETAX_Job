@@ -114,12 +114,13 @@
         var where = r.group ? ('그룹 — 주제 ' + (r.topicWork ? '업무 ✅' : '업무 ⚠ 아직(업무 주제에서 /work)') + ' · ' + (r.topicSys ? '시스템 ✅' : '시스템 ⚠ 아직(시스템 주제에서 /sys)')) : '1:1 대화방';
         st.innerHTML = '✅ <b>' + h(r.bot) + '</b>에 이어짐 — 알림이 텔레그램으로 갑니다. (' + h(where) + ')<br>' + hook
           + '<br>글의 [넥스에서 열기] 단추: ' + (r.group ? '브라우저로 열립니다(그룹 — 텔레그램 안에서 여는 것은 1:1 대화방에서만)' : '텔레그램 안에서 비밀번호 없이 그 사건 화면이 뜹니다 — 아래 「시험 알림」 글에서 눌러 보실 수 있습니다') // [2026.11.30 미니앱]
+          + '<br>대화방 글 입력칸 옆 「넥스 열기」 단추: ' + (r.group ? '그룹에는 달 수 없습니다(1:1 대화방에서만)' : r.menu === 'on' ? '달림 — 누르면 텔레그램 안에서 넥스가 열립니다' : r.menu === 'fail' ? '⚠ 달지 못했습니다 — 「받는 길 다시 걸기」를 누르면 다시 답니다' : '곧 달립니다(1분 안)')
           + '<br>봇에서 「도움」을 보내면 시킬 수 있는 말이 나옵니다' + (r.curCase ? ' · 지금 사건: ' + h(r.curCase) : '')
           + '<br>음성 메시지 받아쓰기: ' + (r.voice ? '켜짐' : '꺼짐(받아쓰기 키가 무료 등급 — 워치·키보드 받아쓰기 글은 됨)')
           + (r.jobs ? '<br>넥스가 처리 중인 봇 질문 ' + r.jobs + '건' : '')
           + (r.pending ? '<br>단추를 아직 안 누르신 급한 알림 ' + r.pending + '건' : '')
           + (r.lastButton ? '<br>마지막으로 받은 시험 단추: ' + h(r.lastButton) : '');
-        showBtn('stTgConnect', false); showBtn('stTgTest', true); showBtn('stTgHook', !r.hook || !!r.hookError); showBtn('stTgOff', true);
+        showBtn('stTgConnect', false); showBtn('stTgTest', true); showBtn('stTgHook', !r.hook || !!r.hookError || r.menu === 'fail'); showBtn('stTgOff', true); // 넥스 열기 단추를 못 달았을 때도 다시 걸기 단추를 보인다
       }
       function load(force){
         var tok = ''; try { tok = sessionStorage.getItem('nxManageSessionToken') || ''; } catch (e) {}

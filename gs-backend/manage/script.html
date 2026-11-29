@@ -1361,11 +1361,10 @@
       if (tgM){
         tgInit = decodeURIComponent(tgM[1].replace(/\+/g, '%20'));
         history.replaceState(history.state, '', location.pathname + location.search);
-        try { document.documentElement.classList.add('nx-in-telegram'); } catch (e2) {}
-        // 텔레그램 창을 끝까지 펼친다(텔레그램 앱이 주는 통로가 있을 때만)
-        try { if (window.TelegramWebviewProxy && TelegramWebviewProxy.postEvent){ TelegramWebviewProxy.postEvent('web_app_ready', '""'); TelegramWebviewProxy.postEvent('web_app_expand', '""'); } } catch (e3) {}
+        try { sessionStorage.setItem('nxInTg', '1'); } catch (e2) {}
       }
     } catch (e1) { tgInit = ''; }
+    try { if (nxInTelegram_()) nxTgEnter_(); } catch (e4) {} // 텔레그램 안 창 채비(끝까지 펴기·쓸어 닫기 막기·안 되는 단추 알림) — 새로 고침 뒤에도
     if (savedToken){
       manageAppSessionToken_ = savedToken;
       enterApp();
@@ -1409,6 +1408,68 @@
   })();
 
 
+
+  // ===== [2026.11.30] 텔레그램 안 창 — 세무사님 「넥스열기 단추도 만들고 나머지는 권장대로 하자」(점검서 ㉡㉢) =====
+  //  텔레그램 안 창은 기기 기능 몇 가지가 안 된다(총괄관리자/_기록/텔레그램_문_기능차이_점검서_20261130.html).
+  //  ㉡ 안 되는 단추(인쇄·기기로 내려받기·말로 시키기·구글 로그인이 필요한 틀)를 누르면 조용히 죽지 않고 까닭과 다른 길을 알린다.
+  //  ㉢ 세로로 쓸다가 창이 닫히지 않게 하고, 저장 안 한 것(녹음 중·보고서·세액계산·사건 카드)이 있을 때만 닫기 전에 텔레그램이 묻게 한다.
+  function nxInTelegram_(){
+    try { return document.documentElement.classList.contains('nx-in-telegram') || sessionStorage.getItem('nxInTg') === '1'; } catch (e) { return false; }
+  }
+  // 텔레그램 앱이 주는 통로로 알리기(통로가 있을 때만 — 앱 안 창·윈도 텔레그램·텔레그램 웹)
+  function nxTgPost_(type, data){
+    var d = (data === undefined) ? '' : data;
+    try {
+      if (window.TelegramWebviewProxy && TelegramWebviewProxy.postEvent){ TelegramWebviewProxy.postEvent(type, JSON.stringify(d)); return true; }
+      if (window.external && ('notify' in window.external)){ window.external.notify(JSON.stringify({ eventType: type, eventData: d })); return true; }
+      if (window.parent && window.parent !== window){ window.parent.postMessage(JSON.stringify({ eventType: type, eventData: d }), 'https://web.telegram.org'); return true; }
+    } catch (e) {}
+    return false;
+  }
+  function nxTgNo_(what, instead){
+    var m = '텔레그램 안에서는 ' + what + ' 안 됩니다 — ' + (instead || '브라우저(job.netax.kr)나 넥스 앱에서 해 주세요.');
+    try { toast(m); } catch (e) { try { alert(m); } catch (e2) {} }
+    return m;
+  }
+  // 구글 로그인이 있어야 보이는 틀 자리 — 틀 대신 까닭과 [브라우저에서 열기](바깥 브라우저에는 구글 로그인이 있다)
+  function nxTgFrameAlt_(url, what){
+    return '<div class="nx-tg-alt" style="padding:18px 14px; line-height:1.7;">' + '<b>' + (what || '이 파일') + '</b> — 구글 로그인이 있어야 보이는데, 텔레그램 안에는 구글 로그인이 없어 여기서는 열 수 없습니다.<br>'
+      + '<a href="' + String(url).replace(/"/g, '&quot;') + '" target="_blank" rel="noopener" style="display:inline-block; margin-top:10px; padding:8px 14px; border:1px solid currentColor; border-radius:8px; text-decoration:none; font-weight:700;">브라우저에서 열기</a></div>';
+  }
+  // 저장 안 한 것이 있나 — 화면마다 닫기 경고가 보던 것과 같은 잣대
+  function nxTgDirty_(){
+    try { if (typeof nxCm_ !== 'undefined' && nxCm_ && (nxCm_.st === 'rec' || nxCm_.st === 'paused')) return true; } catch (e) {}
+    try { var rw = document.getElementById('view-reportwriter'); if (rw && rw.classList.contains('active') && typeof rwHasUnsavedDriveChanges_ === 'function' && rwHasUnsavedDriveChanges_()) return true; } catch (e) {}
+    try { if (window.tcDirty_) return true; } catch (e) {}
+    try { if ((typeof wcHasUnsaved_ === 'function' && wcHasUnsaved_()) || (typeof clHasUnsaved_ === 'function' && clHasUnsaved_())) return true; } catch (e) {}
+    return false;
+  }
+  var nxTgEntered_ = false;
+  function nxTgEnter_(){
+    if (nxTgEntered_) return; nxTgEntered_ = true;
+    try { document.documentElement.classList.add('nx-in-telegram'); sessionStorage.setItem('nxInTg', '1'); } catch (e) {}
+    nxTgPost_('web_app_ready'); nxTgPost_('web_app_expand');
+    nxTgPost_('web_app_setup_swipe_behavior', { allow_vertical_swipe: false }); // ㉢ 세로로 쓸다가 닫히지 않게(닫기는 ✕로)
+    // ㉡ 인쇄 — 안 되는 것을 알린다
+    try { window.print = function(){ nxTgNo_('인쇄가', 'PDF로 저장한 뒤 브라우저에서 인쇄해 주세요.'); }; } catch (e) {}
+    // ㉡ 기기로 내려받기 — 코드가 만들어 누르는 내려받기 링크와 화면에 있는 내려받기 링크
+    try {
+      var ac = HTMLAnchorElement.prototype.click;
+      HTMLAnchorElement.prototype.click = function(){ if (this.hasAttribute('download')){ nxTgNo_('기기로 내려받기가'); return; } return ac.apply(this, arguments); };
+    } catch (e) {}
+    document.addEventListener('click', function(e){
+      var a = (e.target && e.target.closest) ? e.target.closest('a[download]') : null;
+      if (a){ e.preventDefault(); e.stopPropagation(); nxTgNo_('기기로 내려받기가'); }
+    }, true);
+    // ㉡ 법령 참고 폴더 틀(구글 로그인 필요)
+    try {
+      var lf = document.getElementById('lawrefFrame');
+      if (lf){ var fid = (/[?&]id=([\w-]+)/.exec(lf.getAttribute('src') || '') || [])[1]; if (fid) lf.outerHTML = nxTgFrameAlt_('https://drive.google.com/drive/folders/' + fid, '법령 참고 폴더'); }
+    } catch (e) {}
+    // ㉢ 닫기 물음 — 저장 안 한 것이 있을 때만 켜고, 없어지면 끈다
+    var last = null;
+    setInterval(function(){ var d = nxTgDirty_(); if (d !== last){ last = d; nxTgPost_('web_app_setup_closing_behavior', { need_confirmation: d }); } }, 2000);
+  }
 
   // [2026.11.30 미니앱] 주소의 c(사건 번호)·v(화면 이름) — 봇 글의 [넥스에서 열기] 단추가 붙여 보낸다(Telegram.js tg_openUrl_).
   //  들어온 뒤 한 번만 그 사건의 사건 작업 화면(또는 그 화면)으로 옮기고, 주소에서는 지운다(새로 고침 때 다시 옮겨 가지 않게).

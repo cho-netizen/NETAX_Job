@@ -1763,12 +1763,13 @@
       content.innerHTML = '<div class="nxai-muted">불러오는 중…</div>';
       return callGas('readFileBinary', { fileId: f.id }).then(function(res){
         if (nxAiPreviewFile.id !== f.id) return;
-        if (!res || res.error || !res.base64){ content.innerHTML = '<iframe src="' + nxAiDrivePreviewUrl_(f) + '" allow="autoplay"></iframe>'; return; }
+        if (!res || res.error || !res.base64){ content.innerHTML = (typeof nxInTelegram_ === 'function' && nxInTelegram_()) ? nxTgFrameAlt_(nxAiDrivePreviewUrl_(f).replace(/\/preview$/, '/view')) : '<iframe src="' + nxAiDrivePreviewUrl_(f) + '" allow="autoplay"></iframe>'; return; }
         content.innerHTML = '<img alt="" src="data:' + (res.mimeType || f.mimeType) + ';base64,' + res.base64 + '">';
       });
     }
     // PDF·구글문서·시트·그 밖의 파일 — 구글 드라이브 자체 미리보기. 안 보이면 "↗ 새 창"으로.
-    content.innerHTML = '<iframe src="' + nxAiDrivePreviewUrl_(f) + '" allow="autoplay"></iframe>';
+    // [2026.11.30] 텔레그램 안 창에는 구글 로그인이 없어 이 틀이 「권한 필요」로 뜬다 — 틀 대신 까닭과 [브라우저에서 열기]
+    content.innerHTML = (typeof nxInTelegram_ === 'function' && nxInTelegram_()) ? nxTgFrameAlt_(nxAiDrivePreviewUrl_(f).replace(/\/preview$/, '/view')) : '<iframe src="' + nxAiDrivePreviewUrl_(f) + '" allow="autoplay"></iframe>';
     return Promise.resolve();
   }
   // [2026.10.20] 텍스트 파일 보기 전용(pre) ↔ 편집(textarea) 전환 — 증빙관리 파일보기의 ✏ 편집·💾 저장·취소와 같은 흐름
@@ -8111,7 +8112,7 @@
   function nxAiTalkListen_(auto, opts){
     opts = opts || {};
     var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR){ nxAiTalkSet_('idle', nxAiIsWatch_() ? '이 워치는 음성 인식이 안 됩니다. 휴대폰을 쓰세요.' : '이 브라우저는 음성 인식을 지원하지 않습니다 — 크롬으로 열어 주세요.'); return; } // [2026.11.29 워치] 워치엔 크롬이 없다
+    if (!SR){ nxAiTalkSet_('idle', nxAiIsWatch_() ? '이 워치는 음성 인식이 안 됩니다. 휴대폰을 쓰세요.' : (typeof nxInTelegram_ === 'function' && nxInTelegram_()) ? '텔레그램 안에서는 음성 인식이 안 됩니다. 봇에 음성 메시지를 보내거나 넥스 앱에서 쓰세요.' : '이 브라우저는 음성 인식을 지원하지 않습니다 — 크롬으로 열어 주세요.'); return; } // [2026.11.29 워치] 워치엔 크롬이 없다
     if (nxAiAbort){ nxAiTalkSet_('busy'); return; }
     try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) {}
     nxAiTalkStopRec_();

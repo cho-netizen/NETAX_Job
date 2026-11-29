@@ -422,12 +422,15 @@
   // ---------- 구글 문서·시트 / 드라이브 미리보기(창 안) ----------
   function viewGoogle_(c, f){
     var mt = String(f.mimeType || ''), base = mt.indexOf('spreadsheet') !== -1 ? 'spreadsheets' : (mt.indexOf('presentation') !== -1 ? 'presentation' : 'document');
+    // [2026.11.30] 텔레그램 안 창에는 구글 로그인이 없다 — 틀 대신 까닭과 [브라우저에서 열기]
+    if (typeof nxInTelegram_ === 'function' && nxInTelegram_()){ c.body.innerHTML = nxTgFrameAlt_('https://docs.google.com/' + base + '/d/' + encodeURIComponent(f.id) + '/edit', '구글 문서·시트'); return; }
     c.body.innerHTML = '<iframe class="nxfv-frame" src="https://docs.google.com/' + base + '/d/' + encodeURIComponent(f.id) + '/preview"></iframe>';
     var a = document.createElement('a'); a.className = 'nxfv-btn'; a.href = 'https://docs.google.com/' + base + '/d/' + encodeURIComponent(f.id) + '/edit'; a.target = '_blank'; a.rel = 'noopener'; a.textContent = '↗ 구글에서 고치기'; a.title = '고치기는 구글 창에서만 됩니다(구글이 다른 창 안에 넣지 못하게 막음)'; a.style.textDecoration = 'none'; a.style.lineHeight = '28px';
     addT_(c, a);
   }
   function viewDrive_(c, f, note){
     c.body.className = 'nxfv-body';
+    if (typeof nxInTelegram_ === 'function' && nxInTelegram_()){ c.body.innerHTML = (note ? '<div class="nxfv-note">' + note + '</div>' : '') + nxTgFrameAlt_('https://drive.google.com/file/d/' + encodeURIComponent(f.id) + '/view'); return; } // [2026.11.30] 텔레그램 안 창
     c.body.innerHTML = (note ? '<div class="nxfv-note">' + note + '</div>' : '') + '<iframe class="nxfv-frame" style="height:' + (note ? 'calc(100% - 30px)' : '100%') + '" allow="autoplay" src="https://drive.google.com/file/d/' + encodeURIComponent(f.id) + '/preview"></iframe>';
   }
 
@@ -541,6 +544,7 @@
       .catch(function(e){ if (/너무 큽니다|15MB/.test(e.message)) window.open('https://drive.google.com/uc?export=download&id=' + encodeURIComponent(f.id), '_blank', 'noopener'); else say('내려받지 못했습니다: ' + e.message); });
   };
   FV.printBytes = function(bytes, name, mime){
+    if (typeof nxInTelegram_ === 'function' && nxInTelegram_()){ nxTgNo_('인쇄가', '브라우저나 넥스 앱에서 인쇄해 주세요.'); return; } // [2026.11.30] 텔레그램 안 창
     var blob = new Blob([bytes], { type: mime });
     if (FV.dev() !== 'PC'){
       try { var file = new File([blob], name || '문서', { type: mime }); if (navigator.canShare && navigator.canShare({ files: [file] })){ navigator.share({ files: [file], title: name }).catch(function(){}); return; } } catch (e) {}
@@ -552,6 +556,7 @@
     setTimeout(function(){ ifr.remove(); URL.revokeObjectURL(url); }, 120000);
   };
   FV.printHtml = function(title, html){
+    if (typeof nxInTelegram_ === 'function' && nxInTelegram_()){ nxTgNo_('인쇄가', '브라우저나 넥스 앱에서 인쇄해 주세요.'); return; } // [2026.11.30] 텔레그램 안 창
     var ifr = document.createElement('iframe'); ifr.style.cssText = 'position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0;'; document.body.appendChild(ifr);
     var d = ifr.contentDocument; d.open(); d.write('<!doctype html><meta charset="utf-8"><title>' + esc(title) + '</title><style>@page{margin:0} body{margin:0} .nxfv-page{page-break-after:always;width:100%!important} svg{width:100%;height:auto}</style>' + html); d.close();
     setTimeout(function(){ try { ifr.contentWindow.focus(); ifr.contentWindow.print(); } catch (e) {} setTimeout(function(){ ifr.remove(); }, 60000); }, 400);

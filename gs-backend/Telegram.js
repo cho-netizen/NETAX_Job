@@ -131,6 +131,7 @@ function tg_pendingDrop_(nid) {
 // 1분 틱 — 30분 안에 단추를 안 누르신 급한 알림을 한 번 더. 다른 길(문자 주소·화면)로 답하셨으면 단추를 걷고 답을 적어 둔다.
 function tg_remindTick_() {
   if (!tg_ready_()) return;
+  try { tg_menuEnsure_(); } catch (e) {} // 늘 떠 있는 「넥스 열기」 단추 — 아직 안 달았으면 한 번
   var a = tg_pending_(); if (!a.length) return;
   var now = Date.now(), keep = [], changed = false;
   a.forEach(function (x) {
@@ -164,6 +165,24 @@ function tg_openUrl_(caseId, view) {
   if (caseId) q.push('c=' + encodeURIComponent(String(caseId)));
   if (view) q.push('v=' + encodeURIComponent(String(view)));
   return TG_APP_URL_ + (q.length ? '?' + q.join('&') : '');
+}
+// [2026-11-30] 세무사님 「넥스열기 단추도 만들고 나머지는 권장대로 하자」 — 봇 대화방 글 입력칸 옆에 늘 떠 있는 「넥스 열기」 단추(텔레그램 메뉴 단추).
+//  봇 글이 없어도 누르면 텔레그램 안에서 넥스가 열린다(오늘 화면). 1:1 대화방에서만 되는 규격이라 그룹이면 달지 않는다.
+//  1분 틱이 한 번 달고 적어 둔다(대화방이 바뀌면 다시). 못 달면 적어 두고 되풀이하지 않는다 — 「대화방 잇기」·「받는 길 다시 걸기」 때 다시 해 본다.
+var TG_MENU_PROP_ = 'TG_MENU_SET';
+function tg_menuEnsure_(force) {
+  var p = tg_props_(), chat = String(p.getProperty(TG_CHAT_PROP_) || '');
+  if (!chat || /^-/.test(chat) || !p.getProperty(TG_TOKEN_PROP_)) return;
+  var was = String(p.getProperty(TG_MENU_PROP_) || '');
+  if (!force && (was === chat || was === 'fail:' + chat)) return;
+  var r = tg_api_('setChatMenuButton', { chat_id: chat, menu_button: { type: 'web_app', text: '넥스 열기', web_app: { url: TG_APP_URL_ } } });
+  p.setProperty(TG_MENU_PROP_, r.ok ? chat : 'fail:' + chat);
+  if (!r.ok) tg_failLog_('넥스 열기 단추', r.error);
+}
+function tg_menuOff_() {
+  var p = tg_props_(), chat = String(p.getProperty(TG_CHAT_PROP_) || '');
+  if (chat && !/^-/.test(chat) && p.getProperty(TG_TOKEN_PROP_)) tg_api_('setChatMenuButton', { chat_id: chat, menu_button: { type: 'default' } });
+  p.deleteProperty(TG_MENU_PROP_);
 }
 function tg_openBtn_(caseId, view, label) { return { text: label || '넥스에서 열기', app: tg_openUrl_(caseId, view) }; }
 function tg_hex_(bytes) { return bytes.map(function (b) { return (b < 0 ? b + 256 : b).toString(16).padStart(2, '0'); }).join(''); }
@@ -582,6 +601,8 @@ function tg_status_() {
   var out = { success: true, token: !!token, chat: !!chatId, pending: tg_pending_().length, lastButton: p.getProperty('TG_LAST_BUTTON') || '',
     group: /^-/.test(chatId), topicWork: !!p.getProperty(TG_TOPIC_WORK_PROP_), topicSys: !!p.getProperty(TG_TOPIC_SYS_PROP_), curCase: cur && cur.name ? cur.name : '', jobs: tg_jobs_().length,
     voice: typeof geminiClientDataAllowed_ === 'function' ? geminiClientDataAllowed_() : false };
+  var menuWas = String(p.getProperty(TG_MENU_PROP_) || '');
+  out.menu = menuWas && menuWas === chatId ? 'on' : /^fail:/.test(menuWas) ? 'fail' : ''; // 늘 떠 있는 「넥스 열기」 단추
   if (!token) return out;
   var me = tg_api_('getMe', {});
   out.botOk = me.ok; out.bot = me.ok ? ('@' + me.result.username) : ''; out.botError = me.ok ? '' : me.error;
@@ -627,6 +648,7 @@ function tg_connect_() {
 function tg_setHook_() {
   var p = tg_props_(), sec = p.getProperty(TG_SECRET_PROP_);
   if (!sec) { sec = Utilities.getUuid().replace(/-/g, ''); p.setProperty(TG_SECRET_PROP_, sec); }
+  try { tg_menuEnsure_(true); } catch (e) {} // 받는 길을 걸 때(대화방 잇기·다시 걸기) 「넥스 열기」 단추도 다시 단다
   return tg_api_('setWebhook', { url: tg_hookUrl_(sec), allowed_updates: ['message', 'edited_message', 'callback_query'], drop_pending_updates: true });
 }
 function tg_test_() {
@@ -636,6 +658,7 @@ function tg_test_() {
 }
 function tg_disconnect_() {
   var p = tg_props_();
+  try { tg_menuOff_(); } catch (e) {} // 「넥스 열기」 단추 걷기(끊으면 그 길로 들어올 수도 없음)
   if (p.getProperty(TG_TOKEN_PROP_)) tg_api_('deleteWebhook', { drop_pending_updates: true });
   [TG_CHAT_PROP_, TG_PENDING_PROP_, TG_OWNER_PROP_, TG_TOPIC_WORK_PROP_, TG_TOPIC_SYS_PROP_, TG_CUR_PROP_].forEach(function (k) { p.deleteProperty(k); });
   return { success: true, message: '봇을 끊었습니다. 알림은 다시 문자로 갑니다(봇 열쇠는 열쇠 관리에 남아 있음).' };

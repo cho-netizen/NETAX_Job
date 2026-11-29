@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-11-29 15:38 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-11-29 16:39 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -2097,12 +2097,15 @@
   // ---------- 구글 문서·시트 / 드라이브 미리보기(창 안) ----------
   function viewGoogle_(c, f){
     var mt = String(f.mimeType || ''), base = mt.indexOf('spreadsheet') !== -1 ? 'spreadsheets' : (mt.indexOf('presentation') !== -1 ? 'presentation' : 'document');
+    // [2026.11.30] 텔레그램 안 창에는 구글 로그인이 없다 — 틀 대신 까닭과 [브라우저에서 열기]
+    if (typeof nxInTelegram_ === 'function' && nxInTelegram_()){ c.body.innerHTML = nxTgFrameAlt_('https://docs.google.com/' + base + '/d/' + encodeURIComponent(f.id) + '/edit', '구글 문서·시트'); return; }
     c.body.innerHTML = '<iframe class="nxfv-frame" src="https://docs.google.com/' + base + '/d/' + encodeURIComponent(f.id) + '/preview"></iframe>';
     var a = document.createElement('a'); a.className = 'nxfv-btn'; a.href = 'https://docs.google.com/' + base + '/d/' + encodeURIComponent(f.id) + '/edit'; a.target = '_blank'; a.rel = 'noopener'; a.textContent = '↗ 구글에서 고치기'; a.title = '고치기는 구글 창에서만 됩니다(구글이 다른 창 안에 넣지 못하게 막음)'; a.style.textDecoration = 'none'; a.style.lineHeight = '28px';
     addT_(c, a);
   }
   function viewDrive_(c, f, note){
     c.body.className = 'nxfv-body';
+    if (typeof nxInTelegram_ === 'function' && nxInTelegram_()){ c.body.innerHTML = (note ? '<div class="nxfv-note">' + note + '</div>' : '') + nxTgFrameAlt_('https://drive.google.com/file/d/' + encodeURIComponent(f.id) + '/view'); return; } // [2026.11.30] 텔레그램 안 창
     c.body.innerHTML = (note ? '<div class="nxfv-note">' + note + '</div>' : '') + '<iframe class="nxfv-frame" style="height:' + (note ? 'calc(100% - 30px)' : '100%') + '" allow="autoplay" src="https://drive.google.com/file/d/' + encodeURIComponent(f.id) + '/preview"></iframe>';
   }
 
@@ -2216,6 +2219,7 @@
       .catch(function(e){ if (/너무 큽니다|15MB/.test(e.message)) window.open('https://drive.google.com/uc?export=download&id=' + encodeURIComponent(f.id), '_blank', 'noopener'); else say('내려받지 못했습니다: ' + e.message); });
   };
   FV.printBytes = function(bytes, name, mime){
+    if (typeof nxInTelegram_ === 'function' && nxInTelegram_()){ nxTgNo_('인쇄가', '브라우저나 넥스 앱에서 인쇄해 주세요.'); return; } // [2026.11.30] 텔레그램 안 창
     var blob = new Blob([bytes], { type: mime });
     if (FV.dev() !== 'PC'){
       try { var file = new File([blob], name || '문서', { type: mime }); if (navigator.canShare && navigator.canShare({ files: [file] })){ navigator.share({ files: [file], title: name }).catch(function(){}); return; } } catch (e) {}
@@ -2227,6 +2231,7 @@
     setTimeout(function(){ ifr.remove(); URL.revokeObjectURL(url); }, 120000);
   };
   FV.printHtml = function(title, html){
+    if (typeof nxInTelegram_ === 'function' && nxInTelegram_()){ nxTgNo_('인쇄가', '브라우저나 넥스 앱에서 인쇄해 주세요.'); return; } // [2026.11.30] 텔레그램 안 창
     var ifr = document.createElement('iframe'); ifr.style.cssText = 'position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0;'; document.body.appendChild(ifr);
     var d = ifr.contentDocument; d.open(); d.write('<!doctype html><meta charset="utf-8"><title>' + esc(title) + '</title><style>@page{margin:0} body{margin:0} .nxfv-page{page-break-after:always;width:100%!important} svg{width:100%;height:auto}</style>' + html); d.close();
     setTimeout(function(){ try { ifr.contentWindow.focus(); ifr.contentWindow.print(); } catch (e) {} setTimeout(function(){ ifr.remove(); }, 60000); }, 400);
@@ -4115,7 +4120,7 @@ async function nxMdRender(out, src, opts){
 //  브라우저 정책에서 조용히 실패할 수 있어, 작성관리 「↗」와 같이 완성본을 파일 주소(Blob)로 만들어 새 창을 그 주소로 보내는 방식으로 바꿨다.
 function nxMdOpenWindow(title, src, opts){
   const w = window.open('', '_blank');
-  if (!w) { if (typeof toast === 'function') toast('팝업이 막혀 새 창을 열지 못했습니다 — 주소창 오른쪽의 팝업 허용을 눌러 주세요.'); return; }
+  if (!w) { if (typeof nxInTelegram_ === 'function' && nxInTelegram_()) nxTgNo_('인쇄용 새 창이', 'PDF로 저장하거나 브라우저에서 해 주세요.'); else if (typeof toast === 'function') toast('팝업이 막혀 새 창을 열지 못했습니다 — 주소창 오른쪽의 팝업 허용을 눌러 주세요.'); return; }
   const urls = [];
   const send = function(html){
     try {
@@ -5769,7 +5774,7 @@ function nxMdOpenWindow(title, src, opts){
   }
   function nxCmSay_(){
     var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR){ nxCmRenderPick_(null, '이 브라우저는 음성 인식이 안 됩니다 — 크롬으로 열어 주세요.'); return; }
+    if (!SR){ nxCmRenderPick_(null, (typeof nxInTelegram_ === 'function' && nxInTelegram_()) ? '텔레그램 안에서는 음성 인식이 안 됩니다 — 아래에서 고르거나 넥스 앱에서 쓰세요.' : '이 브라우저는 음성 인식이 안 됩니다 — 크롬으로 열어 주세요.'); return; }
     var btn = nxCmEl_('cmSay'); if (btn){ btn.textContent = '듣는 중… 고객 이름을 말씀하세요'; btn.classList.remove('gold'); btn.classList.add('red'); }
     var rec = new SR(); rec.lang = 'ko-KR'; rec.interimResults = false; rec.maxAlternatives = 3;
     var heard = [];
@@ -6109,7 +6114,7 @@ function nxMdOpenWindow(title, src, opts){
   }
   function nxCcSay_(){
     var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR){ nxCcPick_(null, '이 브라우저는 음성 인식이 안 됩니다 — 크롬으로 열어 주세요.'); return; }
+    if (!SR){ nxCcPick_(null, (typeof nxInTelegram_ === 'function' && nxInTelegram_()) ? '텔레그램 안에서는 음성 인식이 안 됩니다 — 아래에서 고르거나 넥스 앱에서 쓰세요.' : '이 브라우저는 음성 인식이 안 됩니다 — 크롬으로 열어 주세요.'); return; }
     var b = nxCcEl_('ccSay'); if (b){ b.textContent = '듣는 중… 고객 이름을 말씀하세요'; b.classList.remove('gold'); b.style.background = '#b3261e'; }
     var rec = new SR(); rec.lang = 'ko-KR'; rec.interimResults = false; rec.maxAlternatives = 3;
     var heard = [];
@@ -43066,7 +43071,7 @@ function tcPendingConfirmOk_(what){
 function openPrintFormWindow_(title, bodyHtml){
   if (!tcPendingConfirmOk_('신고서를 출력할')) return;
   const win = window.open('', '_blank');
-  if (!win){ nxAlert_('팝업이 차단되었습니다. 브라우저의 팝업 차단을 해제한 뒤 다시 시도하세요.'); return; }
+  if (!win){ if (typeof nxInTelegram_ === 'function' && nxInTelegram_()) nxTgNo_('서식 인쇄 창이', '브라우저나 넥스 앱에서 해 주세요.'); else nxAlert_('팝업이 차단되었습니다. 브라우저의 팝업 차단을 해제한 뒤 다시 시도하세요.'); return; }
   win.document.write(printFormDocHtml_(title, bodyHtml));
   win.document.close();
 }
@@ -59911,12 +59916,13 @@ function rwAiApplyEdit_(id, content){
         var where = r.group ? ('그룹 — 주제 ' + (r.topicWork ? '업무 ✅' : '업무 ⚠ 아직(업무 주제에서 /work)') + ' · ' + (r.topicSys ? '시스템 ✅' : '시스템 ⚠ 아직(시스템 주제에서 /sys)')) : '1:1 대화방';
         st.innerHTML = '✅ <b>' + h(r.bot) + '</b>에 이어짐 — 알림이 텔레그램으로 갑니다. (' + h(where) + ')<br>' + hook
           + '<br>글의 [넥스에서 열기] 단추: ' + (r.group ? '브라우저로 열립니다(그룹 — 텔레그램 안에서 여는 것은 1:1 대화방에서만)' : '텔레그램 안에서 비밀번호 없이 그 사건 화면이 뜹니다 — 아래 「시험 알림」 글에서 눌러 보실 수 있습니다') // [2026.11.30 미니앱]
+          + '<br>대화방 글 입력칸 옆 「넥스 열기」 단추: ' + (r.group ? '그룹에는 달 수 없습니다(1:1 대화방에서만)' : r.menu === 'on' ? '달림 — 누르면 텔레그램 안에서 넥스가 열립니다' : r.menu === 'fail' ? '⚠ 달지 못했습니다 — 「받는 길 다시 걸기」를 누르면 다시 답니다' : '곧 달립니다(1분 안)')
           + '<br>봇에서 「도움」을 보내면 시킬 수 있는 말이 나옵니다' + (r.curCase ? ' · 지금 사건: ' + h(r.curCase) : '')
           + '<br>음성 메시지 받아쓰기: ' + (r.voice ? '켜짐' : '꺼짐(받아쓰기 키가 무료 등급 — 워치·키보드 받아쓰기 글은 됨)')
           + (r.jobs ? '<br>넥스가 처리 중인 봇 질문 ' + r.jobs + '건' : '')
           + (r.pending ? '<br>단추를 아직 안 누르신 급한 알림 ' + r.pending + '건' : '')
           + (r.lastButton ? '<br>마지막으로 받은 시험 단추: ' + h(r.lastButton) : '');
-        showBtn('stTgConnect', false); showBtn('stTgTest', true); showBtn('stTgHook', !r.hook || !!r.hookError); showBtn('stTgOff', true);
+        showBtn('stTgConnect', false); showBtn('stTgTest', true); showBtn('stTgHook', !r.hook || !!r.hookError || r.menu === 'fail'); showBtn('stTgOff', true); // 넥스 열기 단추를 못 달았을 때도 다시 걸기 단추를 보인다
       }
       function load(force){
         var tok = ''; try { tok = sessionStorage.getItem('nxManageSessionToken') || ''; } catch (e) {}
@@ -64638,12 +64644,13 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       content.innerHTML = '<div class="nxai-muted">불러오는 중…</div>';
       return callGas('readFileBinary', { fileId: f.id }).then(function(res){
         if (nxAiPreviewFile.id !== f.id) return;
-        if (!res || res.error || !res.base64){ content.innerHTML = '<iframe src="' + nxAiDrivePreviewUrl_(f) + '" allow="autoplay"></iframe>'; return; }
+        if (!res || res.error || !res.base64){ content.innerHTML = (typeof nxInTelegram_ === 'function' && nxInTelegram_()) ? nxTgFrameAlt_(nxAiDrivePreviewUrl_(f).replace(/\/preview$/, '/view')) : '<iframe src="' + nxAiDrivePreviewUrl_(f) + '" allow="autoplay"></iframe>'; return; }
         content.innerHTML = '<img alt="" src="data:' + (res.mimeType || f.mimeType) + ';base64,' + res.base64 + '">';
       });
     }
     // PDF·구글문서·시트·그 밖의 파일 — 구글 드라이브 자체 미리보기. 안 보이면 "↗ 새 창"으로.
-    content.innerHTML = '<iframe src="' + nxAiDrivePreviewUrl_(f) + '" allow="autoplay"></iframe>';
+    // [2026.11.30] 텔레그램 안 창에는 구글 로그인이 없어 이 틀이 「권한 필요」로 뜬다 — 틀 대신 까닭과 [브라우저에서 열기]
+    content.innerHTML = (typeof nxInTelegram_ === 'function' && nxInTelegram_()) ? nxTgFrameAlt_(nxAiDrivePreviewUrl_(f).replace(/\/preview$/, '/view')) : '<iframe src="' + nxAiDrivePreviewUrl_(f) + '" allow="autoplay"></iframe>';
     return Promise.resolve();
   }
   // [2026.10.20] 텍스트 파일 보기 전용(pre) ↔ 편집(textarea) 전환 — 증빙관리 파일보기의 ✏ 편집·💾 저장·취소와 같은 흐름
@@ -70986,7 +70993,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   function nxAiTalkListen_(auto, opts){
     opts = opts || {};
     var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR){ nxAiTalkSet_('idle', nxAiIsWatch_() ? '이 워치는 음성 인식이 안 됩니다. 휴대폰을 쓰세요.' : '이 브라우저는 음성 인식을 지원하지 않습니다 — 크롬으로 열어 주세요.'); return; } // [2026.11.29 워치] 워치엔 크롬이 없다
+    if (!SR){ nxAiTalkSet_('idle', nxAiIsWatch_() ? '이 워치는 음성 인식이 안 됩니다. 휴대폰을 쓰세요.' : (typeof nxInTelegram_ === 'function' && nxInTelegram_()) ? '텔레그램 안에서는 음성 인식이 안 됩니다. 봇에 음성 메시지를 보내거나 넥스 앱에서 쓰세요.' : '이 브라우저는 음성 인식을 지원하지 않습니다 — 크롬으로 열어 주세요.'); return; } // [2026.11.29 워치] 워치엔 크롬이 없다
     if (nxAiAbort){ nxAiTalkSet_('busy'); return; }
     try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) {}
     nxAiTalkStopRec_();
@@ -72910,11 +72917,10 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       if (tgM){
         tgInit = decodeURIComponent(tgM[1].replace(/\+/g, '%20'));
         history.replaceState(history.state, '', location.pathname + location.search);
-        try { document.documentElement.classList.add('nx-in-telegram'); } catch (e2) {}
-        // 텔레그램 창을 끝까지 펼친다(텔레그램 앱이 주는 통로가 있을 때만)
-        try { if (window.TelegramWebviewProxy && TelegramWebviewProxy.postEvent){ TelegramWebviewProxy.postEvent('web_app_ready', '""'); TelegramWebviewProxy.postEvent('web_app_expand', '""'); } } catch (e3) {}
+        try { sessionStorage.setItem('nxInTg', '1'); } catch (e2) {}
       }
     } catch (e1) { tgInit = ''; }
+    try { if (nxInTelegram_()) nxTgEnter_(); } catch (e4) {} // 텔레그램 안 창 채비(끝까지 펴기·쓸어 닫기 막기·안 되는 단추 알림) — 새로 고침 뒤에도
     if (savedToken){
       manageAppSessionToken_ = savedToken;
       enterApp();
@@ -72958,6 +72964,68 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   })();
 
 
+
+  // ===== [2026.11.30] 텔레그램 안 창 — 세무사님 「넥스열기 단추도 만들고 나머지는 권장대로 하자」(점검서 ㉡㉢) =====
+  //  텔레그램 안 창은 기기 기능 몇 가지가 안 된다(총괄관리자/_기록/텔레그램_문_기능차이_점검서_20261130.html).
+  //  ㉡ 안 되는 단추(인쇄·기기로 내려받기·말로 시키기·구글 로그인이 필요한 틀)를 누르면 조용히 죽지 않고 까닭과 다른 길을 알린다.
+  //  ㉢ 세로로 쓸다가 창이 닫히지 않게 하고, 저장 안 한 것(녹음 중·보고서·세액계산·사건 카드)이 있을 때만 닫기 전에 텔레그램이 묻게 한다.
+  function nxInTelegram_(){
+    try { return document.documentElement.classList.contains('nx-in-telegram') || sessionStorage.getItem('nxInTg') === '1'; } catch (e) { return false; }
+  }
+  // 텔레그램 앱이 주는 통로로 알리기(통로가 있을 때만 — 앱 안 창·윈도 텔레그램·텔레그램 웹)
+  function nxTgPost_(type, data){
+    var d = (data === undefined) ? '' : data;
+    try {
+      if (window.TelegramWebviewProxy && TelegramWebviewProxy.postEvent){ TelegramWebviewProxy.postEvent(type, JSON.stringify(d)); return true; }
+      if (window.external && ('notify' in window.external)){ window.external.notify(JSON.stringify({ eventType: type, eventData: d })); return true; }
+      if (window.parent && window.parent !== window){ window.parent.postMessage(JSON.stringify({ eventType: type, eventData: d }), 'https://web.telegram.org'); return true; }
+    } catch (e) {}
+    return false;
+  }
+  function nxTgNo_(what, instead){
+    var m = '텔레그램 안에서는 ' + what + ' 안 됩니다 — ' + (instead || '브라우저(job.netax.kr)나 넥스 앱에서 해 주세요.');
+    try { toast(m); } catch (e) { try { alert(m); } catch (e2) {} }
+    return m;
+  }
+  // 구글 로그인이 있어야 보이는 틀 자리 — 틀 대신 까닭과 [브라우저에서 열기](바깥 브라우저에는 구글 로그인이 있다)
+  function nxTgFrameAlt_(url, what){
+    return '<div class="nx-tg-alt" style="padding:18px 14px; line-height:1.7;">' + '<b>' + (what || '이 파일') + '</b> — 구글 로그인이 있어야 보이는데, 텔레그램 안에는 구글 로그인이 없어 여기서는 열 수 없습니다.<br>'
+      + '<a href="' + String(url).replace(/"/g, '&quot;') + '" target="_blank" rel="noopener" style="display:inline-block; margin-top:10px; padding:8px 14px; border:1px solid currentColor; border-radius:8px; text-decoration:none; font-weight:700;">브라우저에서 열기</a></div>';
+  }
+  // 저장 안 한 것이 있나 — 화면마다 닫기 경고가 보던 것과 같은 잣대
+  function nxTgDirty_(){
+    try { if (typeof nxCm_ !== 'undefined' && nxCm_ && (nxCm_.st === 'rec' || nxCm_.st === 'paused')) return true; } catch (e) {}
+    try { var rw = document.getElementById('view-reportwriter'); if (rw && rw.classList.contains('active') && typeof rwHasUnsavedDriveChanges_ === 'function' && rwHasUnsavedDriveChanges_()) return true; } catch (e) {}
+    try { if (window.tcDirty_) return true; } catch (e) {}
+    try { if ((typeof wcHasUnsaved_ === 'function' && wcHasUnsaved_()) || (typeof clHasUnsaved_ === 'function' && clHasUnsaved_())) return true; } catch (e) {}
+    return false;
+  }
+  var nxTgEntered_ = false;
+  function nxTgEnter_(){
+    if (nxTgEntered_) return; nxTgEntered_ = true;
+    try { document.documentElement.classList.add('nx-in-telegram'); sessionStorage.setItem('nxInTg', '1'); } catch (e) {}
+    nxTgPost_('web_app_ready'); nxTgPost_('web_app_expand');
+    nxTgPost_('web_app_setup_swipe_behavior', { allow_vertical_swipe: false }); // ㉢ 세로로 쓸다가 닫히지 않게(닫기는 ✕로)
+    // ㉡ 인쇄 — 안 되는 것을 알린다
+    try { window.print = function(){ nxTgNo_('인쇄가', 'PDF로 저장한 뒤 브라우저에서 인쇄해 주세요.'); }; } catch (e) {}
+    // ㉡ 기기로 내려받기 — 코드가 만들어 누르는 내려받기 링크와 화면에 있는 내려받기 링크
+    try {
+      var ac = HTMLAnchorElement.prototype.click;
+      HTMLAnchorElement.prototype.click = function(){ if (this.hasAttribute('download')){ nxTgNo_('기기로 내려받기가'); return; } return ac.apply(this, arguments); };
+    } catch (e) {}
+    document.addEventListener('click', function(e){
+      var a = (e.target && e.target.closest) ? e.target.closest('a[download]') : null;
+      if (a){ e.preventDefault(); e.stopPropagation(); nxTgNo_('기기로 내려받기가'); }
+    }, true);
+    // ㉡ 법령 참고 폴더 틀(구글 로그인 필요)
+    try {
+      var lf = document.getElementById('lawrefFrame');
+      if (lf){ var fid = (/[?&]id=([\w-]+)/.exec(lf.getAttribute('src') || '') || [])[1]; if (fid) lf.outerHTML = nxTgFrameAlt_('https://drive.google.com/drive/folders/' + fid, '법령 참고 폴더'); }
+    } catch (e) {}
+    // ㉢ 닫기 물음 — 저장 안 한 것이 있을 때만 켜고, 없어지면 끈다
+    var last = null;
+    setInterval(function(){ var d = nxTgDirty_(); if (d !== last){ last = d; nxTgPost_('web_app_setup_closing_behavior', { need_confirmation: d }); } }, 2000);
+  }
 
   // [2026.11.30 미니앱] 주소의 c(사건 번호)·v(화면 이름) — 봇 글의 [넥스에서 열기] 단추가 붙여 보낸다(Telegram.js tg_openUrl_).
   //  들어온 뒤 한 번만 그 사건의 사건 작업 화면(또는 그 화면)으로 옮기고, 주소에서는 지운다(새로 고침 때 다시 옮겨 가지 않게).

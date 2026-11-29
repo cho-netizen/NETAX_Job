@@ -1743,7 +1743,7 @@ async function nxMdRender(out, src, opts){
 //  브라우저 정책에서 조용히 실패할 수 있어, 작성관리 「↗」와 같이 완성본을 파일 주소(Blob)로 만들어 새 창을 그 주소로 보내는 방식으로 바꿨다.
 function nxMdOpenWindow(title, src, opts){
   const w = window.open('', '_blank');
-  if (!w) { if (typeof toast === 'function') toast('팝업이 막혀 새 창을 열지 못했습니다 — 주소창 오른쪽의 팝업 허용을 눌러 주세요.'); return; }
+  if (!w) { if (typeof nxInTelegram_ === 'function' && nxInTelegram_()) nxTgNo_('인쇄용 새 창이', 'PDF로 저장하거나 브라우저에서 해 주세요.'); else if (typeof toast === 'function') toast('팝업이 막혀 새 창을 열지 못했습니다 — 주소창 오른쪽의 팝업 허용을 눌러 주세요.'); return; }
   const urls = [];
   const send = function(html){
     try {
