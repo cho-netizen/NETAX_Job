@@ -647,6 +647,12 @@ function envWatchForReport_() {
 // 새벽 4시 전용 실행(시간 트리거) — 감시 후 개선 후보 보고서를 다시 만든다(2시 묶음이 만든 보고서에 이 결과를 덧붙이려고)
 function runEnvWatchNightly() {
   try { runEnvWatch_({ budgetMs: 200000 }); } catch (e) { console.error('환경 감시 실패: ' + (e && e.message)); }
+  // [2026-11-29 텔레그램 4단계] 밤 감시 경고를 시스템 주제로 소리 없이(경고가 있을 때만, 다섯 줄까지)
+  try {
+    var w = typeof envWatchLast_ === 'function' ? envWatchLast_() : null, its = (w && w.tech && w.tech.items) || [];
+    var bad = its.filter(function (x) { return x.수준 === '경고'; });
+    if (bad.length && typeof tg_sys_ === 'function') tg_sys_('밤 감시 경고 ' + bad.length + '건\n' + bad.slice(0, 5).map(function (x) { return '· ' + String(x.항목).slice(0, 120); }).join('\n'));
+  } catch (e) {}
   try { buildImprovementReport_(); } catch (e) { console.error('개선 후보 보고서 실패: ' + (e && e.message)); }
   try { CacheService.getScriptCache().remove('dsc_ver_getNightlyStatus'); } catch (e) {}
 }

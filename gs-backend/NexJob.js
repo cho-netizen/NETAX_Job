@@ -64,6 +64,12 @@ function nxJob_openSet_(id, on) {
 
 // 맡기기 — 같은 번호로 다시 오면(통신이 끊겨 화면이 다시 보냄) 새로 만들지 않고 이어 돌린다
 function nxJob_start_(body) {
+  const made = nxJob_create_(body);
+  if (made && made.error) return made;
+  return nxJob_run_(made.id, 'screen', NXJOB_CHUNK_MS_);
+}
+// [2026-11-29 텔레그램 봇 3단계] 만들기만(돌리지 않음) — 텔레그램 받는 길은 오래 붙잡으면 안 돼 일감만 만들고, 돌리기는 예약 실행·1분 틱이 한다(Telegram.js tg_nexAsk_)
+function nxJob_create_(body) {
   const id = nxJob_cleanId_(body.jobId);
   if (!id) return { error: '일감 번호가 없습니다.' };
   if (!Array.isArray(body.messages) || !body.messages.length) return { error: '메시지가 비어 있습니다.' };
@@ -80,7 +86,7 @@ function nxJob_start_(body) {
   });
   if (made && made.error) return made;
   nxJob_openSet_(id, true);
-  return nxJob_run_(id, 'screen', NXJOB_CHUNK_MS_);
+  return { id: id };
 }
 
 // 이어 돌리기 — 다른 실행이 쥐고 있으면 기다리지 않고 진행만 돌려준다(busy)
@@ -137,6 +143,7 @@ function nxJob_run_(id, who, budgetMs) {
   } finally {
     job.lease = null;
     if (job.status !== 'run') { job.endedMs = Date.now(); nxJob_logPaid_(job); }
+    if (job.status !== 'run' && typeof tg_jobDone_ === 'function') { try { tg_jobDone_(job); } catch (eTg) { console.error('텔레그램 답 보내기 실패: ' + eTg.message); } } // [2026-11-29] 봇이 맡긴 일이면 봇으로 답(job.tgSent로 한 번만)
     try { nxJob_save_(job); } catch (e2) { console.error('넥스 일감 저장 실패: ' + e2.message); }
   }
   return nxJob_snap_(job);
@@ -252,6 +259,7 @@ function nxJob_tick_(budgetMs) {
       try {
         nxJob_appendToConv_(job); // 대화 저장이 안에서 잠근다(잠금을 겹쳐 쥐지 않음)
         withLock_(10000, function () { const j2 = nxJob_load_(id); if (j2) { j2.appended = true; nxJob_save_(j2); } });
+        if (typeof tg_jobUnseen_ === 'function') { try { tg_jobUnseen_(job); } catch (eTg) {} } // [2026-11-29] 화면이 못 받아 간 넥스 일 — 봇으로 「끝났습니다」(봇이 맡긴 일은 이미 답함)
         nxJob_openSet_(id, false);
       } catch (e) { console.error('넥스 일감 대화 넣기 실패: ' + e.message); }
     }

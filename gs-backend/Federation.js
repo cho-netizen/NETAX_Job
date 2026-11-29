@@ -660,12 +660,16 @@ function commSeamList_() {
       return (p.getProperty('SOLAPI_API_KEY') && p.getProperty('SOLAPI_SENDER_PHONE')) ? '' : '솔라피 열쇠·발신번호 없음';
     } },
     // [2026-11-29] 세무사님 「내 휴대폰문자로 알림보내는 것을 봇으로 전환」 — 시스템 → 세무사님 알림이 봇으로, 단추 답이 알림 기록으로(봇 실패 때만 문자)
-    { 길: '텔레그램 알림 봇(급한 알림·아침 9시·상담신청·예약 확정 → 봇, 단추 [확인][보류][나중에] → 알림 기록)', fn: function () {
+    { 길: '텔레그램 봇(알림 → 봇·단추 → 알림 기록 · 봇 명령·메모 → 작업일지·넥스 대화 · 봇 질문 → 넥스 일감 → 봇 답 · 음성 → 받아쓰기)', fn: function () {
       if (typeof tg_webhook_ !== 'function' || typeof ownerAlert_ !== 'function') return 'Telegram.js가 이 판에 없음(clasp push 필요)';
       if (String(notifyOwner_).indexOf('tg_sendUrgent_') === -1) return '급한 알림이 봇으로 가지 않음';
       if (String(sendDailyDeadlineDigest).indexOf('tg_send_') === -1) return '아침 9시 알림이 봇으로 가지 않음';
       if (String(doPost).indexOf('tg_webhook_') === -1) return '서버 입구가 텔레그램 단추를 받지 않음';
       if (String(tg_handleUpdate_).indexOf('notifyAnswer_') === -1) return '단추 답이 알림 기록(notifyAnswer_)으로 가지 않음';
+      // [2026-11-29 2~5단계] 봇에서 넥스에게 맡긴 일이 봇으로 돌아오는 길·봇 창구 지시문
+      if (typeof nxJob_create_ !== 'function' || String(nxJob_run_).indexOf('tg_jobDone_') === -1) return '넥스 일감이 끝나도 봇으로 답하지 않음(NexJob.js)';
+      if (String(buildContextSystemPrompt).indexOf('ctx.telegram') === -1) return '넥스 지시문에 [텔레그램 창구]가 없음';
+      if (String(tg_handleUpdate_).indexOf('tg_nexAsk_') === -1 || String(tg_handleUpdate_).indexOf('tg_transcribe_') === -1) return '봇이 넥스 질문·음성 메시지를 받지 않음';
       const p = PropertiesService.getScriptProperties();
       if (!p.getProperty('TG_BOT_TOKEN')) return ''; // 아직 봇을 잇지 않음 — 알림은 지금처럼 문자(끊김 아님)
       return p.getProperty('TG_CHAT_ID') ? '' : '봇 열쇠는 있는데 대화방이 이어지지 않음(설정 › 기본 › 텔레그램 알림 봇 「대화방 잇기」)';

@@ -5911,7 +5911,14 @@ function buildContextSystemPrompt(basePrompt, body) {
   // [2026.10.08] job AI탭 — 같은 AI 화면이 넓은 "AI탭"(ctx.aiPanel==='tab')과 좁은 사이드바를
   // 오간다. 간결 답변 규칙은 사이드바일 때만 적용하고, AI탭에서는 work.netax.kr 채팅과 같이
   // 충분히 분석해서 답하게 한다. 대화에 연결된 사건이 있으면 그 사건을 알려준다.
-  if (ctx.currentView) {
+  // [2026-11-29 텔레그램 봇 3단계] 봇이 맡긴 일 — 작은 휴대폰·워치·접은 플립의 텔레그램으로 읽는다. 화면 단추가 필요한 일은 넥스 화면으로 넘긴다.
+  if (ctx.telegram) {
+    dynamicExtra += '\n\n[텔레그램 창구] 세무사님은 텔레그램 봇(휴대폰·워치·접은 플립)으로 묻고, 답도 텔레그램으로 읽는다. [채팅 답] 규칙에 더해:'
+      + '\n① 답은 세 줄 이내, 첫 줄에 결론. 표·제목·굵은 글씨·긴 근거는 쓰지 않는다(필요하면 파일에 두고 "넥스 화면에서 보세요").'
+      + '\n② 화면에서 확인·단추가 필요한 일(수정안 저장·실행 카드·고객에게 문자·지우기·배포)은 하지 말고 "넥스 화면에서 열어 주세요"로 끝낸다. 조회·계산 저장·파일 저장은 해도 된다.'
+      + '\n③ 고객 주민번호·전화번호·계좌번호·금액은 텔레그램 글에서 지워진다 — 금액은 "약 3억"처럼 어림으로 말하고 정확한 값은 파일에.'
+      + '\n④ 받아쓰기(음성)로 온 말은 이름·지번이 틀렸을 수 있다 — 무엇을 바꾸기 전에 들은 대로 복창하고 맞는지 묻는다.';
+  } else if (ctx.currentView) {
     if (ctx.aiPanel === 'tab') {
       // [2026.11.28 채팅 기조] 예전 "필요한 만큼 충분히 분석해서 답하라"가 분석을 채팅에 펼치게 했다 — 분석은 충분히, 채팅은 [채팅 답]대로.
       dynamicExtra += '\n\n[현재 화면] 사용자는 업무 관리 앱(job)의 AI탭(전체 화면 대화)에서 묻고 있다. 분석은 필요한 만큼 충분히 하되, 채팅 답은 [채팅 답] 규칙대로 쓴다.';
@@ -13388,7 +13395,7 @@ function sendDailyDeadlineDigest() {
   if (queued.length) msg += '그 밖에(' + queued.length + '건):\n' + queued.slice(-8).map(function (t) { return '· ' + t.slice(0, 80); }).join('\n');
 
   // [2026-11-29 텔레그램 봇] 계획서 5-3 ② — 봇 먼저, 실패하면 지금처럼 문자
-  if (tgOn) { const tr = tg_send_(msg); if (tr.ok) return; }
+  if (tgOn) { const tr = tg_send_(msg, { topic: 'work' }); if (tr.ok) return; }
   if (!apiKey || !apiSecret || !senderPhone || !targetPhone) { // 봇도 문자도 안 됨 — 꺼낸 묶음을 되돌려 놓아 다음 아침에 다시
     try { withLock_(5000, function () { let q = []; try { q = JSON.parse(props.getProperty(NOTIFY_DIGEST_PROP_) || '[]'); } catch (e) { q = []; } props.setProperty(NOTIFY_DIGEST_PROP_, JSON.stringify(queued.concat(q).slice(-30))); }); } catch (e) {}
     smsFailLog_('아침 알림', '봇 보내기가 실패했고 문자 서비스 설정도 없어 아침 알림을 못 보냄'); return;
@@ -13406,6 +13413,7 @@ function sendDailyDeadlineDigest() {
 //  실패를 오류 기록에 남겨 job 🐞·주간 개선 보고서에 뜨게 한다(받는 번호는 적지 않음).
 function smsFailLog_(where, msg) {
   try { ai_logBug({ entry: { kind: 'server', where: '문자 실패 · ' + where, message: String(msg || '').replace(/01[016789]-?\d{3,4}-?\d{4}/g, '[전화]').slice(0, 300) } }); } catch (e) {}
+  try { if (typeof tg_sys_ === 'function') tg_sys_('문자 실패 · ' + where + ' — ' + String(msg || '').slice(0, 160)); } catch (e) {} // [2026-11-29 텔레그램 4단계] 시스템 주제로 소리 없이
   // 문자가 안 되니 아침 알림 묶음에 한 줄(그것도 실패하면 대시보드 🐞에만 남음)
   try { withLock_(5000, function () { const p = PropertiesService.getScriptProperties(); let q = []; try { q = JSON.parse(p.getProperty(NOTIFY_DIGEST_PROP_) || '[]'); } catch (e) { q = []; } q.push(Utilities.formatDate(new Date(), 'Asia/Seoul', 'MM-dd HH:mm') + ' 문자 실패: ' + where); p.setProperty(NOTIFY_DIGEST_PROP_, JSON.stringify(q.slice(-30))); }); } catch (e) {}
 }
@@ -13459,7 +13467,9 @@ function notifyOwner_(level, text, caseId) {
     const r = booking_sendSMS(to, '[NX] ' + text + link);
     if (r && r.success) return;
   } else if (tgOn) {
-    try { tg_send_('· ' + text, { silent: true }); } catch (e) {} // 보통 알림 — 그때그때 소리 없이(아침 9시 묶음에도 그대로 들어감)
+    // 보통 알림 — 그때그때 소리 없이(아침 9시 묶음에도 그대로 들어감). [4단계] 'digest'(넥스 긴급 신고 등)는 시스템 주제, 그 밖은 업무 주제.
+    //  「나중에」로 미루신 것은 세무사님이 방금 누르신 일이라 다시 알리지 않는다(9시 묶음에만).
+    if (!/^\(나중에로 미룸\)/.test(text)) { try { tg_send_('· ' + text, { silent: true, topic: level === 'digest' ? 'sys' : 'work' }); } catch (e) {} }
   }
   try {
     withLockStrict_(5000, function () {
