@@ -683,6 +683,18 @@ function commSeamList_() {
       if (!p.getProperty('TG_BOT_TOKEN')) return ''; // 아직 봇을 잇지 않음 — 알림은 지금처럼 문자(끊김 아님)
       return p.getProperty('TG_CHAT_ID') ? '' : '봇 열쇠는 있는데 대화방이 이어지지 않음(설정 › 기본 › 텔레그램 알림 봇 「대화방 잇기」)';
     } },
+    // [2026-11-30] 세무사님 「카카오채널을 완전히 없애서 넥스시스템자체로」 — 고객 ↔ 세무사님 대화방. 파일은 조용히 사건에, 대화는 세무사님이(기계가 고객 말에 답하지 않음)
+    { 길: '이음챗(고객 글·파일 → 대화방·사건 제출자료·봇 알림 · 세무사님 화면/봇 답장 → 고객 대화방·알림 문자 · 받은 파일 확인 글은 틱이 모아서 한 번)', fn: function () {
+      if (typeof eumApi_ !== 'function' || typeof eumAdmin_ !== 'function') return 'EumChat.js가 이 판에 없음(clasp push 필요)';
+      if (PUBLIC_ACTIONS_.indexOf('eum_send') === -1 || PUBLIC_ACTIONS_.indexOf('eum_admin') !== -1) return '공개 입구 목록이 어긋남(고객 입구가 없거나 세무사님 입구가 공개로 열림)';
+      if (String(dispatchClientAction0_).indexOf('eumApi_') === -1 || String(dispatchClientAction0_).indexOf('eumAdmin_') === -1) return '서버 입구가 이음챗을 받지 않음';
+      if (String(cpPrereadTick).indexOf('eumTick_') === -1) return '1분 틱이 이음챗(확인 글·알림 문자)을 돌리지 않음';
+      if (String(tg_handleUpdate_).indexOf('eumTgReply_') === -1 || String(tg_handleUpdate_).indexOf('eumTgPick_') === -1) return '봇 답장·「어느 사건?」 단추가 이음챗으로 가지 않음';
+      if (String(eumSend_).indexOf('nxChatRound_') !== -1 || String(eumSend_).indexOf('nxJob_create_') !== -1) return '고객 말이 넥스(AI)로 저절로 넘어가는 길이 생김 — 이중구조 어긋남';
+      const p = PropertiesService.getScriptProperties();
+      if (!p.getProperty('PUBLIC_PAGE_KEY')) return '공개 화면 열쇠가 없어 고객 화면이 서버에 닿지 못함';
+      return (p.getProperty('SOLAPI_API_KEY') && p.getProperty('SOLAPI_SENDER_PHONE')) ? '' : '솔라피 열쇠·발신번호 없음(확인 숫자·알림 문자를 못 보냄)';
+    } },
     // [2026-11-27] 세무사님 「넥스시스템만으로도 완전한 독립적인 업무처리」 — 보기 창·압축·메일 첨부·달력이 화면과 넥스에 같은 입구로
     { 길: '넥스 독립 업무처리(메일 첨부 → 사건 폴더·압축 풀기·파일 보기 창 — 넥스 카드 mail_attach_save·zip_unzip·file_view, 조회 mail_read)', fn: function () {
       if (typeof sf_dispatch_ !== 'function') return 'Standalone.js가 이 판에 없음(clasp push 필요)';

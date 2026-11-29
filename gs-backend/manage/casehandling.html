@@ -1566,9 +1566,26 @@
     return saved;
   }
 
+  // [2026.11.30 이음챗] 이 사건에 이어진 분들(의뢰인·공동 의뢰인·상속인)의 고객 대화방 — 이름·역할·새 글 수, 누르면 그 방이 열린다.
+  //  고객창구 연결 여부와 상관없이 고객창구 칸 바로 위에 한 줄로 둔다(들어온 분이 없으면 그 사실만).
+  function chEumLine_(c, box){
+    var line = document.getElementById('chEumLine');
+    if (!line){ line = document.createElement('div'); line.id = 'chEumLine'; line.style.cssText = 'display:flex; flex-wrap:wrap; gap:6px 8px; align-items:center; font-size:12.5px; color:var(--sub); margin-bottom:8px;'; box.parentNode.insertBefore(line, box); }
+    line.setAttribute('data-case', c.id); line.textContent = '고객 대화(이음챗) 확인 중…';
+    callGas('eum_admin', { op: 'forCase', caseId: c.id }).then(function(er){
+      if (line.getAttribute('data-case') !== String(c.id)) return; // 그사이 다른 사건으로 바뀜
+      var rooms = (er && er.rooms) || [];
+      if (!rooms.length){ line.textContent = '고객 대화(이음챗) — 아직 들어온 분이 없습니다.'; return; }
+      line.innerHTML = '<span>고객 대화(이음챗)</span>' + rooms.map(function(r){
+        return '<button type="button" class="ghost-btn sm" data-eum="' + escapeHtml(r.pid) + '" title="이 대화방 열기">💬 ' + escapeHtml(r.name) + '(' + escapeHtml(r.role) + ')' + (r.unread ? ' <b style="color:var(--danger);">새 글 ' + r.unread + '</b>' : '') + '</button>';
+      }).join('');
+      Array.prototype.forEach.call(line.querySelectorAll('[data-eum]'), function(b){ b.addEventListener('click', function(){ if (typeof nxEumOpenRoom_ === 'function') nxEumOpenRoom_(b.getAttribute('data-eum')); }); });
+    }).catch(function(){ if (line.getAttribute('data-case') === String(c.id)) line.textContent = '고객 대화(이음챗)를 불러오지 못했습니다.'; });
+  }
   function chInitMyPortal_(c){
     var box = document.getElementById('chMyPortalBody');
     if (!box) return;
+    chEumLine_(c, box);
 
     if (!c.my_report_id){
       // [2026.09 버그수정] "다운로드 허용/차단" 선택지가 있었지만, 실제로 서버 어디에도 그
@@ -1623,7 +1640,6 @@
         return;
       }
       var mc = res.case;
-      var url = 'https://netax.kr/my/?report_id=' + mc.report_id;
       var checklist = mc.checklist || [];
       var status = mc.submission_status || {};
       var rows = checklist.map(function(item){
@@ -1634,12 +1650,8 @@
       var extra = status._extra || [];
       box.innerHTML =
         '<div class="nx-l3" style="margin-top:0;">고객창구</div>' +
-        '<div class="tb-row" style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:10px;">' +
-        '<code style="background:var(--panel); padding:3px 8px; border-radius:6px; font-weight:700; font-size:14px; letter-spacing:0.5px; color:var(--navy);">' + escapeHtml(mc.report_id) + '</code>' +
-        '<button type="button" id="chMyCopyLinkBtn" class="ghost-btn sm"><span class="btn-ic">🔗</span><span class="btn-tx"> 링크복사</span></button>' +
-        '<button type="button" id="chMySendSmsBtn" class="ghost-btn sm"><span class="btn-ic">📱</span><span class="btn-tx"> 문자로 전달</span></button>' +
-        (mc.has_password ? '' : '<span style="font-size:11px; color:var(--danger); border:1px solid var(--danger); border-radius:10px; padding:1px 7px;">비밀번호 미설정</span>') +
-        '</div>' +
+        // [2026.11.30 이음챗] 세무사님 「아예 없애자」 — 고객창구 주소를 문자로 보내던 「링크복사」·「문자로 전달」과 접속코드·비밀번호 표시를 걷음.
+        //  고객은 홈페이지 「이음챗」으로 들어온다(주소를 보내 누르게 하지 않는다). 이 사건에 이어진 분들의 대화방은 아래 줄에서 연다.
         '<div style="font-size:12px; color:var(--sub); margin-bottom:6px;">체크리스트 제출현황</div>' +
         (rows || '<div class="log-empty">체크리스트가 없습니다.</div>') +
         (extra.length ? '<div style="font-size:12px; color:var(--sub); margin-top:8px;">기타 제출 ' + extra.length + '건: ' + escapeHtml(extra.map(function(f){ return f.fileName; }).join(', ')) + '</div>' : '') +
@@ -1648,22 +1660,6 @@
         '<button type="button" id="chMyAddItemBtn" class="save-btn">추가</button>' +
         '</div>';
 
-      document.getElementById('chMyCopyLinkBtn').addEventListener('click', function(){
-        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(function(){ showToast('링크를 복사했습니다.', 'success'); });
-        else showToast(url, 'success');
-      });
-      document.getElementById('chMySendSmsBtn').addEventListener('click', function(){
-        nxConfirm_(c.고객명 + '님께 고객창구 주소와 접근번호를 문자로 보낼까요?').then(function(ok){
-          if (!ok) return;
-          var btn = document.getElementById('chMySendSmsBtn');
-          btn.disabled = true; btn.textContent = '전송 중…';
-          callGas('send_my_portal_sms', { caseId: c.id }).then(function(res){
-            btn.disabled = false; btn.textContent = '문자로 전달';
-            if (res.success === false){ showToast(res.message || '전송 실패', 'error'); return; }
-            showToast('문자를 전송했습니다.', 'success');
-          }).catch(function(err){ btn.disabled = false; btn.textContent = '문자로 전달'; showToast('전송 중 오류: ' + nxErrText_(err), 'error'); });
-        });
-      });
       document.getElementById('chMyAddItemBtn').addEventListener('click', function(){
         var label = document.getElementById('chMyNewItem').value.trim();
         if (!label){ showToast('자료명을 입력해주세요.', 'warning'); return; }

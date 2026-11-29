@@ -4699,7 +4699,6 @@ const JOB_PROPOSE_ACTIONS_ = {
   mail_attach_save: { gas: 'sf_mail_save', label: '메일 첨부를 사건 폴더에 넣기', required: ['messageId'] },
   zip_unzip: { gas: 'sf_unzip_to_folder', label: '압축(zip)을 같은 폴더 「압축풀기_이름」에 풀기', required: ['fileId'] },
   file_view: { gas: 'client:fileView', label: '파일을 넥스시스템 안 보기 창으로 열기', required: ['fileId'] },
-  portal_sms: { gas: 'send_my_portal_sms', label: '고객창구(my.netax.kr) 안내문자 발송', required: ['caseId'] },
   checklist_mark: { gas: 'admin_set_checklist_status', label: '증빙 체크리스트 확보 표시 변경', required: ['caseId', 'item'] },
   // [2026.11.12 2차 ② 계획서 ①(세무사님 "권장대로")] 신고서식 PDF — 서식은 화면이 그려 PDF로 만드는 구조라 넥스가 서버에서 못 만든다. 넥스가 계산·대조까지 끝내고 카드를 띄우면 세무사님 [실행] 한 번에 화면이 세액계산 화면을 열어 필수 서식 PDF를 보고서_내부에 저장(사건처리 상자 '서식 대조'와 같은 길)
   print_pdf: { gas: 'client:printPdf', label: '신고서식 PDF를 사건 폴더(보고서)에 저장', required: ['caseId'] },
@@ -4877,7 +4876,7 @@ const JOB_AI_TOOLS_ = [
     name: 'job_propose_action',
     description: '되돌리기 어려운 job 작업을 사용자에게 "제안"한다 — 실행하지 않는다. 화면에 [실행] 버튼이 뜨고 사용자가 눌러야 실제로 실행된다. 반드시 summary에 무엇을 하는지 한두 문장으로 쓰고, 답변에서도 "제안을 띄웠으니 확인 후 실행을 누르라"고 안내하라(이미 했다고 말하지 마라). '
       + 'action별 params: booking_approve{rowIndex,eventId,phone,reservedDate,reservedTime} / booking_reject{rowIndex,phone} / booking_link_case{rowIndex,caseId} / booking_cancel{rowIndex} — 값은 job_lookup(bookings) 결과 그대로. '
-      + 'client_sms{고객ID,message,caseId(선택: 이 문자가 걸린 사건 — 사건 처리일지에도 남음)}(고객ID는 list_clients로 확인; 보낸 문자는 상담 기록에 남고, 세무사님이 카드에서 글을 고쳐 보낼 수 있다) / portal_sms{caseId}(고객창구 접속 안내문자) / checklist_mark{caseId,item,submitted(기본 true, false면 확보 표시 해제)}(item은 job_lookup checklist의 항목명 그대로) / '
+      + 'client_sms{고객ID,message,caseId(선택: 이 문자가 걸린 사건 — 사건 처리일지에도 남음)}(고객ID는 list_clients로 확인; 보낸 문자는 상담 기록에 남고, 세무사님이 카드에서 글을 고쳐 보낼 수 있다) /checklist_mark{caseId,item,submitted(기본 true, false면 확보 표시 해제)}(item은 job_lookup checklist의 항목명 그대로) / '
       + 'case_update{id, 바꿀 항목들…}(작업관리 사건 필드: 상태·법정일·처리방향·처리대상·개요·사건개요(JSON 문자열) 등; 폴더ID·고객ID 등 연결정보는 못 바꿈) / '
       + 'memo_save{content}(메모 저장 창을 열어 사용자가 저장 위치를 고름) / blog_naver{content}·blog_google{content}(블로그 글 전문 — 공개 발행이므로 내용을 summary에 요약) / '
       + 'receipt_sms{fileId(선택),고객명(선택)}(「1 상담사건」 폴더의 현금영수증 PDF를 고객에게 사진 문자로 보내는 창 — fileId를 주면 그 영수증 미리 보기로 바로 열림. 보내는 순간 수금관리에 적히고 받는 번호는 고객관리에 남는다. 단순 상담 고객에게 영수증을 보내 달라시면 이것) / '
@@ -5563,6 +5562,13 @@ function dispatchClientAction0_(body) {
   if (body.action === 'tg_status' || body.action === 'tg_connect' || body.action === 'tg_hook' || body.action === 'tg_test' || body.action === 'tg_disconnect') {
     return jsonResponse(tg_doPost_(body));
   }
+  // [2026-11-30 이음챗] 고객 대화방(EumChat.js) — eum_otp~eum_file은 고객 화면(공개 화면 열쇠 + 휴대폰 확인·기기표), eum_admin은 세무사님 화면(로그인 표)
+  if (body.action === 'eum_otp' || body.action === 'eum_verify' || body.action === 'eum_read' || body.action === 'eum_send' || body.action === 'eum_upload' || body.action === 'eum_file') {
+    return jsonResponse(eumApi_(body));
+  }
+  if (body.action === 'eum_admin') { // 공개 화면 열쇠로는 닿지 않는다(PUBLIC_ACTIONS_에 없음) — API_SECRET·로그인 표를 지난 호출만 여기까지 온다
+    return jsonResponse(eumAdmin_(body));
+  }
   // [2026-11-25] 현금영수증 사진 문자(ReceiptSms.js) — 「1 상담사건」 영수증 목록·준비·보내기
   if (body.action === 'receipt_sms_list' || body.action === 'receipt_sms_prepare' || body.action === 'receipt_sms_send' || body.action === 'receipt_sms_status') { // [2026-11-26] status = 도착 결과(ReceiptSmsTrack.js)
     return jsonResponse(receiptSms_doPost_(body));
@@ -5656,6 +5662,7 @@ function kakao_handleOpenBuilderSkill_(e, body) {
 //  netax.kr 예약: apply / my.netax.kr 고객 포털: login·get_checklist_status·upload_file·get_report_list·get_report_file(고객 비밀번호 검사)
 //  rpt.netax.kr 보고서 열람: report_access(보고서 비밀번호 검사) / desk.netax.kr: listAll(읽기)·편집 7개(DESK_EDIT_PASSWORD 검사)
 const PUBLIC_ACTIONS_ = ['apply', 'login', 'get_checklist_status', 'upload_file', 'get_report_list', 'get_report_file', 'report_access',
+  'eum_otp', 'eum_verify', 'eum_read', 'eum_send', 'eum_upload', 'eum_file', // [2026-11-30 이음챗] 고객 대화방(netax.kr/chat/) — 휴대폰 확인 숫자·기기표를 EumChat.js가 따로 검사한다
   'listAll', 'addFolder', 'deleteFolder', 'addLink', 'deleteLink', 'reorderFolders', 'reorderLinks', 'moveLink'];
 
 function doPost(e) {
@@ -22416,6 +22423,9 @@ function work_getCaseSubfolders(params) {
 // 클라이언트로 절대 내려주지 않고 서버 안에서만 조회·발송한다(work_ 사건엔 전화번호가 없어
 // 고객관리(client_)에서 고객ID로 찾는다).
 function work_sendMyPortalSms(params) {
+  // [2026.11.30 이음챗] 세무사님 「아예 없애자」 — 고객창구 주소를 문자로 보내는 길을 닫는다(화면 단추·넥스 제안 길도 걷음).
+  //  옛 화면·옛 판이 불러도 주소 문자는 나가지 않는다. 고객은 홈페이지 「이음챗」으로 들어온다.
+  if (true) return { success: false, message: '고객창구 안내 문자는 없앴습니다(2026-11-30). 고객은 홈페이지 맨 위 「이음챗」으로 들어옵니다.' };
   const caseId = String(params.caseId || '').trim();
   if (!caseId) return { success: false, message: 'caseId가 필요합니다.' };
 
@@ -24330,6 +24340,7 @@ function cpPrereadTick() { // 시간 트리거가 부르는 이름(끝에 _ 없�
   const lock = { releaseLock: function () { try { runCache.remove('cp_preread_run'); } catch (e) {} } };
   try { if (typeof bgqDrain_ === 'function') bgqDrain_(20000); } catch (e) {} // 뒤에서 할 일(달력·문자 등)도 이 1분 틱에서 함께 처리 — 트리거를 못 걸었을 때의 안전망
   try { if (typeof tg_remindTick_ === 'function') tg_remindTick_(); } catch (e) { try { console.log('[텔레그램 다시 알림] 오류: ' + (e && e.message || e)); } catch (e2) {} } // [2026-11-29] 급한 알림 단추를 30분 안 누르시면 봇으로 한 번 더 — 기다리는 것이 없으면 속성 한 번 읽고 끝
+  try { if (typeof eumTick_ === 'function') eumTick_(); } catch (e) { try { console.log('[이음챗 틱] 오류: ' + (e && e.message || e)); } catch (e2) {} } // [2026-11-30] 이음챗 — 고객 파일 묶음 알림·받은 파일 확인 글(10분 조용하면)·고객 알림 문자(3분 묶음). 방이 없으면 시트 한 번 읽고 끝
   try { if (typeof receiptSms_trackTick_ === 'function') receiptSms_trackTick_(20000); } catch (e) { try { console.log('[영수증 문자 도착 확인] 오류: ' + (e && e.message || e)); } catch (e2) {} } // [2026-11-26] 영수증 사진 문자 도착 결과 묻기 — 「확인 중」이 없으면 속성 한 번 읽고 끝
   // [2026.11.27 넥스 일감] 화면이 다음 묶음을 부르지 못한(화면 꺼짐·창 닫음·통신 끊김) 넥스 일을 이어 돌리고, 화면이 안 받아 간 답은 대화에 넣는다 — 일감이 없으면 속성 한 번 읽고 끝
   const nxJobT0 = Date.now();

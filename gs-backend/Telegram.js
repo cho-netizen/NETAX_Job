@@ -295,6 +295,12 @@ function tg_handleUpdate_(u) {
       if (w && w.success) tg_convNote_(memo.caseId, memo.name, '메모 ' + memo.text, done);
       return { memo: w && w.success ? 'saved' : 'fail' };
     }
+    if (parts[0] === 'ec') { // [2026-11-30 이음챗] 「어느 사건입니까?」 단추 — 받은 자리에 둔 고객 파일을 고른 사건의 제출자료로
+      var er = typeof eumTgPick_ === 'function' ? eumTgPick_(parts[1], parts[2]) : { ok: false, text: '이음챗이 없습니다' };
+      tg_api_('answerCallbackQuery', { callback_query_id: cq.id, text: er.text, show_alert: !er.ok });
+      if (er.ok) tg_api_('editMessageText', { chat_id: chat, message_id: cq.message.message_id, text: tg_filter_(String(cq.message.text || '').split('\n어느 사건입니까?').join('') + '\n✅ ' + er.text), reply_markup: { inline_keyboard: [] } });
+      return { eum: er.ok };
+    }
     tg_api_('answerCallbackQuery', { callback_query_id: cq.id });
     return { ignored: true };
   }
@@ -317,6 +323,12 @@ function tg_handleUpdate_(u) {
     tg_send_('방금 보내신 ' + (heard ? '음성' : '글') + '에 주민번호·전화번호·계좌·금액이 들어 있어 이 대화방에서 지웠습니다. 내용은 넥스가 받아 그대로 처리합니다.', { thread: mThread, silent: true });
   }
   if (heard) tg_send_('🎤 받아쓴 글: ' + text, { thread: mThread, silent: true });
+  // [2026-11-30 이음챗] 고객 글 알림에 「답장」으로 쓰신 말은 그 고객 대화방으로 간다(답장이 아닌 말은 아래 평소 차례 — 고객에게 가지 않는다).
+  //  나간 뒤 누구에게 갔는지 한 줄 — 넥스에게 한 말이 고객에게 가는 사고를 눈으로 막는다. 고친 글(edited)은 다시 보내지 않는다.
+  if (u.message && m.reply_to_message && m.reply_to_message.message_id && typeof eumTgReply_ === 'function') {
+    var eu = null; try { eu = eumTgReply_(m.reply_to_message.message_id, text); } catch (e) { eu = { ok: false, error: String(e && e.message || e) }; }
+    if (eu) { tg_send_(eu.ok ? '✅ ' + eu.name + ' 님께 보냈습니다' : '⚠ 고객께 보내지 못했습니다: ' + eu.error, { thread: mThread, silent: true }); return { eum: eu.ok ? 'sent' : 'fail' }; }
+  }
   if (/^\/start\b/.test(text)) { tg_send_('넥스 봇에 이어져 있습니다. 알림이 여기로 오고, 짧은 지시(「도움」으로 목록)와 넥스 질문도 여기서 하실 수 있습니다.', { thread: mThread }); return { start: true }; }
   var cmd = tg_parseCmd_(text);
   if (cmd && (cmd.k === 'work' || cmd.k === 'sys')) return tg_setTopic_(cmd.k, m);
