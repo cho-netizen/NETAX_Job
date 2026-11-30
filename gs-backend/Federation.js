@@ -704,6 +704,9 @@ function commSeamList_() {
       if (String(eumRoomFor_).indexOf('eumRoomNamed_') === -1) return '이음챗 — 번호만 맞으면 대화방이 열림(이름까지 견주는 줄이 빠짐 — 옛 번호를 받은 남이 들어올 수 있음)';
       if (String(eumTickSms_).indexOf('eumRoomCur_') === -1 || typeof eumAdmDropPhone_ !== 'function') return '이음챗 — 알림 문자가 지금 쓰는 번호로 가지 않거나 옛 번호를 떼는 길이 없음';
       if (String(eumAuth_).indexOf('EUM_IDLE_DAYS_') === -1) return '이음챗 — 오래 안 연 기기도 본인 확인 없이 열림(마지막으로 연 때를 따지는 줄이 빠짐)';
+      // [2026-12-01] 세무사님이 먼저 여는 방 — 입구가 있고, 고객이 아직 안 들어온 방의 문자에는 글 앞부분이 실리지 않으며, 고객이 들어오면 그 표시가 지워지는지
+      if (typeof eumAdmOpen_ !== 'function' || String(eumAdmin_).indexOf("'open'") === -1) return '이음챗 — 세무사님이 고객 방을 먼저 여는 입구가 없음';
+      if (String(eumTickSms_).indexOf('m.pre') === -1 || String(eumRoomFor_).indexOf('m.pre') === -1) return '이음챗 — 세무사님이 연 방(고객 아직 안 들어옴)의 알림 문자에 글 앞부분이 실리거나, 고객이 들어와도 그 표시가 남음';
       const p = PropertiesService.getScriptProperties();
       if (!p.getProperty('PUBLIC_PAGE_KEY')) return '공개 화면 열쇠가 없어 고객 화면이 서버에 닿지 못함';
       return (p.getProperty('SOLAPI_API_KEY') && p.getProperty('SOLAPI_SENDER_PHONE')) ? '' : '솔라피 열쇠·발신번호 없음(인증번호·알림 문자를 못 보냄)';
