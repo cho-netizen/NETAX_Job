@@ -26,7 +26,7 @@
   button.ec-chip{ cursor:pointer; font:inherit; font-size:11.5px; }
   .ec-top{ flex:none; display:flex; flex-wrap:wrap; gap:6px 8px; align-items:center; padding:7px 12px; border-bottom:1px solid var(--line); }
   .ec-top .who{ font-weight:700; }
-  .ec-top .ph{ font-size:12.5px; color:var(--sub); }
+  .ec-top .ph{ font:inherit; font-size:12.5px; color:var(--sub); background:none; border:0; border-bottom:1px dotted var(--sub); padding:0 0 1px; cursor:pointer; white-space:nowrap; }   /* [2026-11-30] 번호를 누르면 이 방의 번호 창(옛 번호 떼기·새 번호 더하기) */
   .ec-top .sp{ flex:1; }
   @media (max-width:420px){ .ec-top{ gap:6px 5px; } }   /* [2026-11-30] 휴대폰 폭 — 윗줄 단추 셋(대답 초안·예약 잡기·확인 끊기)이 한 줄에 들어가게 */
   .ec-newbar{ flex:none; display:flex; flex-wrap:wrap; gap:6px 8px; align-items:center; padding:7px 12px; background:#FFF7E0; color:#6B5310; font-size:13px; border-bottom:1px solid var(--line); }
@@ -53,6 +53,10 @@
   .ec-sheet h3{ margin:0 0 8px; font-size:15px; }
   .ec-sheet .it{ display:flex; gap:8px; align-items:center; width:100%; text-align:left; background:none; border:0; border-top:1px solid var(--line); padding:9px 2px; cursor:pointer; color:inherit; font:inherit; font-size:13.5px; }
   .ec-sheet .it:first-of-type{ border-top:0; }
+  .ec-sheet .ln{ display:flex; gap:8px; align-items:center; border-top:1px solid var(--line); padding:7px 2px; font-size:13.5px; }   /* 누르는 줄이 아닌 줄(번호 한 줄 + 오른쪽 단추) */
+  .ec-sheet .ln:first-child{ border-top:0; }
+  .ec-sheet .ln .g{ flex:1; min-width:0; }
+  .ec-sheet .row input[type=text]{ flex:1; min-width:0; width:auto; margin:0; }
   .ec-sheet .it .g{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .ec-sheet input[type=text], .ec-sheet textarea, .ec-sheet select{ width:100%; box-sizing:border-box; font:inherit; font-size:13.5px; padding:7px 9px; border:1px solid var(--line); border-radius:7px; background:var(--bg,#fff); color:inherit; margin:4px 0; }
   .ec-sheet .row{ display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
@@ -200,7 +204,8 @@
   function ecCaseName_(id){ return (EC_.data && EC_.data.caseNames && EC_.data.caseNames[id]) || ''; }
   function ecDrawRoom_(){
     var d = EC_.data, rm = d.room, top = ecEl_('ecTop');
-    top.innerHTML = '<button type="button" class="ghost-btn sm ec-back" id="ecBack2">목록</button><span class="who">' + ecEsc_(rm.name) + '</span><span class="ph">' + ecEsc_(rm.phone) + '</span>' +
+    top.innerHTML = '<button type="button" class="ghost-btn sm ec-back" id="ecBack2">목록</button><span class="who">' + ecEsc_(rm.name) + '</span>' +
+      '<button type="button" class="ph" id="ecPh" title="이 대화방에 붙은 번호 — 고객이 쓰지 않는 옛 번호를 떼거나 새 번호를 더합니다">' + ecEsc_(rm.phone || '번호 없음') + ((rm.phones || []).length > 1 ? ' 외 ' + (rm.phones.length - 1) : '') + '</button>' +   // [2026-11-30 옛 번호 구멍 막기] 지금 쓰는 번호 하나만 보이고, 누르면 번호 창
       d.cases.map(function(c){ return '<button type="button" class="ec-chip" data-case="' + ecEsc_(c.id) + '" title="이 사건 열기">' + ecEsc_(c.name) + '</button>'; }).join('') +
       '<span class="sp"></span>' +   // [2026-11-30] 「고객 화면」 전환 단추는 걷음(실제 고객 화면과 같지 않아서 — 세무사님)
       '<button type="button" class="ghost-btn sm" id="ecQuick" title="자주 쓰는 답을 써 두었다가 골라 입력칸에 넣습니다(보내기 전에 고칠 수 있음)">대답 초안</button>' +   // [2026-11-30] 입력칸 옆 「자주 쓰는 답」을 윗줄로 옮기고 이름을 「대답 초안」으로 — 입력칸이 좁아지던 것
@@ -210,12 +215,21 @@
     ecEl_('ecQuick').addEventListener('click', ecShowQuick_);
     ecEl_('ecMoBook').addEventListener('click', ecBookFor_);
     ecEl_('ecMoCut').addEventListener('click', ecCutFor_);
+    ecEl_('ecPh').addEventListener('click', ecShowPhones_);
     Array.prototype.forEach.call(top.querySelectorAll('[data-case]'), function(b){ b.addEventListener('click', function(){ if (typeof goToCaseHandling_ === 'function') goToCaseHandling_(b.getAttribute('data-case')); }); });
     var nb = ecEl_('ecNewBar');
     if (rm.isNew){
       nb.hidden = false;
-      nb.innerHTML = '<span>새 문의 — 고객관리에 없는 번호입니다' + (rm.typed ? '(적은 이름: ' + ecEsc_(rm.typed) + ')' : '') + '.</span><button type="button" class="ghost-btn sm" id="ecLinkNew">새 고객으로 올리기</button><button type="button" class="ghost-btn sm" id="ecLinkSame">이미 있는 고객 본인</button>';
+      // [2026-11-30 옛 번호 구멍 막기] 들어올 때 이름까지 맞아야 기존 방이 열린다 — 같은 번호인데 이름이 달라 방이 갈린 경우를 여기서 알리고, 같은 분이면 바로 합치게 한다
+      var dup = rm.dup || {}, dr = (dup.rooms || [])[0], was = (dup.was || [])[0], dc = was ? null : dup.client, typed = rm.typed ? '(적은 이름: ' + ecEsc_(rm.typed) + ')' : '', hint = '';
+      if (!dr && was) hint = '<span>새 문의 — 「' + ecEsc_(was) + '」 님 대화방에서 떼어 두신 옛 번호로 들어온 분입니다' + typed + '. 그 번호를 새로 받은 다른 분일 수 있습니다.</span>';   // 바로 잇는 단추를 두지 않는다 — 떼어 두신 번호이므로
+      else if (dr) hint ='<span>새 문의 — 같은 번호로 「' + ecEsc_(dr.name) + '」 님 대화방이 이미 있습니다' + typed + '. 같은 분이면</span><button type="button" class="ghost-btn sm" id="ecDupRoom">그 방과 합치기</button>';
+      else if (dc) hint = '<span>새 문의 — 이 번호는 고객관리에 「' + ecEsc_(dc.name) + '」 님 번호로 적혀 있습니다' + typed + '. 본인이 맞으면</span><button type="button" class="ghost-btn sm" id="ecDupCl">그분으로 잇기</button>';
+      else hint = '<span>새 문의 — 고객관리에 없는 번호입니다' + typed + '.</span>';
+      nb.innerHTML = hint + '<button type="button" class="ghost-btn sm" id="ecLinkNew">새 고객으로 올리기</button><button type="button" class="ghost-btn sm" id="ecLinkSame">이미 있는 고객 본인</button>';
       ecEl_('ecLinkNew').addEventListener('click', ecLinkNew_); ecEl_('ecLinkSame').addEventListener('click', ecLinkSame_);
+      if (dr) ecEl_('ecDupRoom').addEventListener('click', function(){ ecMergeInto_(dr); });
+      else if (dc) ecEl_('ecDupCl').addEventListener('click', function(){ ecLinkSameGo_(dc.id, dc.name); });
     } else { nb.hidden = true; nb.innerHTML = ''; }
     ecEl_('ecBar').hidden = false; ecFabPad_();
     var list = ecEl_('ecList'), html = '', day = '';
@@ -296,15 +310,49 @@
         box.innerHTML = list.length ? list.map(function(c){ return '<button type="button" class="it" data-id="' + ecEsc_(c.id) + '" data-nm="' + ecEsc_(c.성명) + '"><span class="g">' + ecEsc_(c.성명) + '</span><span class="ec-meta">' + ecEsc_(c.전화번호 || '') + '</span></button>'; }).join('') : '<div class="ec-empty">찾는 고객이 없습니다.</div>';
         Array.prototype.forEach.call(box.querySelectorAll('.it'), function(b){ b.addEventListener('click', function(){
           var nm = b.getAttribute('data-nm'), id = b.getAttribute('data-id'); ecCloseSheet_();
-          nxConfirm_('이 대화방을 「' + nm + '」 님 본인의 것으로 잇습니다. 이 번호가 그분 전화번호에 더해지고, 그분 대화방이 따로 있으면 하나로 합칩니다. 가족·다른 분이면 「새 고객으로 올리기」를 쓰세요.').then(function(ok){
-            if (!ok) return;
-            ecAdm_('link', { pid: EC_.pid, mode: 'same', clientId: id }).then(function(r){ showToast(r.merged ? '그분 대화방으로 합쳤습니다.' : '그분 대화방으로 이었습니다.', 'success'); EC_.pid = r.pid; ecLoadRooms_(true); ecLoadRoom_(r.pid, false); }).catch(function(e){ showToast(nxErrText_(e), 'error'); });
-          });
+          ecLinkSameGo_(id, nm);
         }); });
       });
     };
     q.addEventListener('input', function(){ clearTimeout(timer); timer = setTimeout(find, 400); });
     setTimeout(function(){ q.focus(); }, 50);
+  }
+  function ecLinkSameGo_(id, nm){
+    nxConfirm_('이 대화방을 「' + nm + '」 님 본인의 것으로 잇습니다. 이 번호가 그분 전화번호에 더해지고, 그분 대화방이 따로 있으면 하나로 합칩니다. 가족·다른 분이면 「새 고객으로 올리기」를 쓰세요.').then(function(ok){
+      if (!ok) return;
+      ecAdm_('link', { pid: EC_.pid, mode: 'same', clientId: id }).then(function(r){ showToast(r.merged ? '그분 대화방으로 합쳤습니다.' : '그분 대화방으로 이었습니다.', 'success'); EC_.pid = r.pid; ecLoadRooms_(true); ecLoadRoom_(r.pid, false); }).catch(function(e){ showToast(nxErrText_(e), 'error'); });
+    });
+  }
+  // [2026-11-30 옛 번호 구멍 막기] 같은 번호인데 이름을 달리 적어 갈린 방 — 같은 분이면 원래 방과 합친다(다음부터는 그 이름으로 들어와도 원래 방)
+  function ecMergeInto_(dr){
+    var pid = EC_.pid;
+    nxConfirm_('이 대화방의 글을 「' + dr.name + '」 님 대화방으로 옮겨 하나로 합칩니다. 같은 분이 이름을 달리 적고 들어오신 때만 누르세요. 가족·다른 분이면 「새 고객으로 올리기」를 쓰세요.').then(function(ok){
+      if (!ok) return;
+      ecAdm_('merge', { pid: pid, into: dr.pid }).then(function(r){ showToast('「' + dr.name + '」 님 대화방으로 합쳤습니다.', 'success'); EC_.pid = r.pid; ecLoadRooms_(true); ecLoadRoom_(r.pid, false); }).catch(function(e){ showToast(nxErrText_(e), 'error'); });
+    });
+  }
+  // [2026-11-30 옛 번호 구멍 막기] 이 대화방의 번호 — 옛 번호 떼기 · 고객이 알려 온 새 번호 더하기(더한 번호가 알림 문자 받는 번호)
+  function ecShowPhones_(){
+    var rm = EC_.data.room, pid = EC_.pid, ps = rm.phones || [];
+    ecSheet_('<h3>' + ecEsc_(rm.name) + ' 님 대화방의 번호</h3><div id="ecPhList">' +
+      (ps.length ? ps.map(function(p){ return '<div class="ln"><span class="g">' + ecEsc_(p.n) + (p.cur ? ' <span class="ec-meta">알림 문자 받는 번호</span>' : '') + '</span><button type="button" class="ghost-btn sm" data-drop="' + ecEsc_(p.n) + '" title="고객이 이제 쓰지 않는 번호 — 이 번호로는 이 방에 들어올 수 없게 됩니다">떼기</button></div>'; }).join('')
+                 : '<div class="ec-empty">붙은 번호가 없어 알림 문자가 가지 않습니다.</div>') +
+      '</div><label>고객이 알려 온 새 번호</label><div class="row" style="margin-top:4px"><input type="text" id="ecPhNew" inputmode="tel" maxlength="13" placeholder="010-0000-0000"><button type="button" class="save-btn" id="ecPhAdd">더하기</button></div>' + EC_CLOSE_);
+    var done = function(msg){ ecCloseSheet_(); showToast(msg, 'success'); ecLoadRooms_(true); ecLoadRoom_(pid, true); };
+    Array.prototype.forEach.call(ecEl_('ecPhList').querySelectorAll('[data-drop]'), function(b){ b.addEventListener('click', function(){
+      var n = b.getAttribute('data-drop'); ecCloseSheet_();
+      nxConfirm_(n + ' 번호를 ' + rm.name + ' 님 대화방에서 뗍니다. 이 번호로는 이 방에 들어올 수 없고 알림 문자도 가지 않습니다. 대화와 고객관리의 전화번호는 그대로 둡니다.').then(function(ok){
+        if (!ok) return;
+        ecAdm_('dropPhone', { pid: pid, phone: n }).then(function(r){ done(r.left ? '번호를 뗐습니다.' : '번호를 뗐습니다 — 붙은 번호가 없어 알림 문자가 가지 않습니다.'); }).catch(function(e){ showToast(nxErrText_(e), 'error'); });
+      });
+    }); });
+    var add = function(){
+      var v = ecEl_('ecPhNew').value.trim(); if (!v){ showToast('새 번호를 적어 주세요.', 'warning'); return; }
+      ecEl_('ecPhAdd').disabled = true;
+      ecAdm_('addPhone', { pid: pid, phone: v }).then(function(){ done('번호를 더했습니다 — 알림 문자가 이 번호로 갑니다.'); }).catch(function(e){ var a = ecEl_('ecPhAdd'); if (a) a.disabled = false; showToast(nxErrText_(e), 'error'); });
+    };
+    ecEl_('ecPhAdd').addEventListener('click', add);
+    ecEl_('ecPhNew').addEventListener('keydown', function(e){ if (e.key === 'Enter' && !e.isComposing){ e.preventDefault(); add(); } });
   }
   // 대화방 윗줄 「예약 잡기」·「확인 끊기」([2026-11-30] 「⋯」 창을 걷고 단추 둘을 밖으로 — 하는 일은 그대로)
   function ecBookFor_(){

@@ -700,6 +700,10 @@ function commSeamList_() {
       if (String(eumLooseRenameOne_).indexOf('nxChatRound_') !== -1 || String(eumLooseRenameOne_).indexOf('UrlFetchApp') !== -1) return '받은 파일 이름 고치기가 바깥으로 보내는 길을 탐 — GAS만 써야 함';
       if (String(tg_handleUpdate_).indexOf('eumTgReply_') === -1 || String(tg_handleUpdate_).indexOf('eumTgPick_') === -1) return '봇 답장·「어느 사건?」 단추가 이음챗으로 가지 않음';
       if (String(eumSend_).indexOf('nxChatRound_') !== -1 || String(eumSend_).indexOf('nxJob_create_') !== -1) return '고객 말이 넥스(AI)로 저절로 넘어가는 길이 생김 — 이중구조 어긋남';
+      // [2026-11-30 옛 번호 구멍 막기] 번호만 맞으면 방이 열리거나, 알림 문자가 맨 앞(옛) 번호로 가는 판으로 되돌아가면 알린다
+      if (String(eumRoomFor_).indexOf('eumRoomNamed_') === -1) return '이음챗 — 번호만 맞으면 대화방이 열림(이름까지 견주는 줄이 빠짐 — 옛 번호를 받은 남이 들어올 수 있음)';
+      if (String(eumTickSms_).indexOf('eumRoomCur_') === -1 || typeof eumAdmDropPhone_ !== 'function') return '이음챗 — 알림 문자가 지금 쓰는 번호로 가지 않거나 옛 번호를 떼는 길이 없음';
+      if (String(eumAuth_).indexOf('EUM_IDLE_DAYS_') === -1) return '이음챗 — 오래 안 연 기기도 본인 확인 없이 열림(마지막으로 연 때를 따지는 줄이 빠짐)';
       const p = PropertiesService.getScriptProperties();
       if (!p.getProperty('PUBLIC_PAGE_KEY')) return '공개 화면 열쇠가 없어 고객 화면이 서버에 닿지 못함';
       return (p.getProperty('SOLAPI_API_KEY') && p.getProperty('SOLAPI_SENDER_PHONE')) ? '' : '솔라피 열쇠·발신번호 없음(인증번호·알림 문자를 못 보냄)';
