@@ -373,6 +373,8 @@
       '<span style="margin-left:auto; display:inline-flex; gap:6px;">' +
       '<button type="button" id="ccSaveClient" class="save-btn">저장</button>' +
       '<button type="button" id="ccSendSms" class="ghost-btn" title="이 고객에게 문자를 보냅니다(현금영수증 등 파일 링크를 메시지에 붙여넣어 같이 보낼 수 있습니다)">문자</button>' +
+      '<button type="button" id="ccEumOpen" class="ghost-btn" title="이 고객의 이음챗 대화방을 엽니다 — 아직 방이 없으면 이 이름·번호로 먼저 엽니다(고객은 홈페이지 이음챗에서 같은 이름·번호로 본인 확인을 하면 이 방으로 들어옵니다)">이음챗</button>' + // [2026-12-01] 세무사님이 고객 방을 먼저 연다
+
       '<button type="button" id="ccDeleteClient" class="btn danger" title="삭제">삭제</button>' +
       '</span></div>' +
       '<div class="nx-form-row">' +
@@ -442,6 +444,9 @@
       ccLocalUpsert_(upRow, false);
     });
 
+    container.querySelector('#ccEumOpen').addEventListener('click', function(){
+      if (typeof nxEumOpenClient_ === 'function') nxEumOpenClient_(c.id, c.성명 || '', this);
+    });
     container.querySelector('#ccSendSms').addEventListener('click', function(){
       openClientSmsModal_(c);
     });

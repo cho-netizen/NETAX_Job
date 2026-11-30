@@ -156,7 +156,7 @@ function eumOtpVerify_(b) {
 //   같은 분이 이름을 달리 적어 방이 갈린 것이면 세무사님이 넥스 화면에서 합치신다(eumAdmMerge_·eumAdmLink_).
 function eumRoomFor_(digits, typedName) {
   var R = eumRows_(EUM_R_, EUM_RH_), now = eumNow_(), room = null, key = eumNameKey_(typedName);
-  var use = function (r, changed) { var m = eumRoomMemo_(r); if (changed || String(m.cur || '') !== digits) { m.cur = digits; r.메모 = JSON.stringify(m); eumPut_(R.sh, EUM_RH_, r); } return r; }; // 방금 확인한 번호가 「지금 쓰는 번호」
+  var use = function (r, changed) { var m = eumRoomMemo_(r), pre = !!m.pre; if (pre) delete m.pre; if (changed || pre || String(m.cur || '') !== digits) { m.cur = digits; r.메모 = JSON.stringify(m); eumPut_(R.sh, EUM_RH_, r); } return r; }; // 방금 확인한 번호가 「지금 쓰는 번호」 · [2026-12-01] 세무사님이 먼저 연 방(pre)에 처음 들어오면 그 표시를 지운다 — 그 뒤 알림 문자는 보통 문자로
   R.rows.forEach(function (r) { if (!room && eumRoomPhones_(r).indexOf(digits) !== -1 && eumRoomNamed_(r, key)) room = r; });
   if (room) return use(room, false);
   var cl = eumClientByPhone_(digits, key); // 고객관리에 이 번호가 본인 번호로 적혀 있고 이름도 같은 고객
@@ -362,6 +362,8 @@ function eumAdmin_(body) {
     if (op === 'quick') return eumAdmQuick_(body);
     if (op === 'stats') return eumStats_();
     if (op === 'forCase') return eumAdmForCase_(body);
+    if (op === 'open') return eumAdmOpen_(body);
+    if (op === 'findClient') return eumAdmFindClient_(body);
     return { success: false, error: '알 수 없는 요청입니다.' };
   } catch (e) { return { success: false, error: String(e && e.message || e) }; }
 }
@@ -370,7 +372,7 @@ function eumAdmRooms_() {
   var list = R.rows.map(function (r) {
     var m = eumRoomMemo_(r), cs = eumCasesOf_(r.고객ID, all);
     return { pid: r.pid, name: String(r.이름 || ''), phone: eumPhoneMask_(eumRoomCur_(r, m)), clientId: String(r.고객ID || ''), isNew: !r.고객ID, at: Number(r.마지막때 || 0), unread: Number(r.세무사안읽음 || 0),
-      last: m.last || null, cases: cs.own.map(eumCaseBrief_), hold: (m.tell || []).length ? 1 : 0 };
+      last: m.last || null, cases: cs.own.map(eumCaseBrief_), hold: (m.tell || []).length ? 1 : 0, pre: m.pre ? 1 : 0 };
   }).sort(function (a, b) { return b.at - a.at; });
   return { success: true, rooms: list };
 }
@@ -393,7 +395,7 @@ function eumAdmRoom_(b) {
     var dc = eumClientByPhone_(cur);
     if (dr.length || was.length || dc) dup = { rooms: dr, was: was, client: dc ? { id: dc.id, name: dc.name } : null };
   }
-  return { success: true, room: { pid: pid, name: String(rr.room.이름 || ''), phone: eumPhoneFmt_(cur), phones: eumRoomPhones_(rr.room).map(function (d) { return { n: eumPhoneFmt_(d), cur: d === cur }; }), clientId: String(rr.room.고객ID || ''), isNew: !rr.room.고객ID, typed: m.typed || '', seen: eumSeenOf_(pid, m), dup: dup },
+  return { success: true, room: { pid: pid, name: String(rr.room.이름 || ''), phone: eumPhoneFmt_(cur), phones: eumRoomPhones_(rr.room).map(function (d) { return { n: eumPhoneFmt_(d), cur: d === cur }; }), clientId: String(rr.room.고객ID || ''), isNew: !rr.room.고객ID, typed: m.typed || '', seen: eumSeenOf_(pid, m), dup: dup, pre: m.pre ? 1 : 0 },
     cases: cs.own.map(eumCaseBrief_), others: cs.other.map(eumCaseBrief_), caseNames: names, list: list,
     caseFolders: (function () { var o = {}; cs.own.forEach(function (c) { if (c.폴더ID) o[String(c.id)] = String(c.폴더ID); }); return o; })(),
     consultFolderId: (function () { try { return getConsultSharedFolder_().getId(); } catch (e) { return ''; } })() };
@@ -408,8 +410,72 @@ function eumAdmForCase_(b) {
   if (ov.상속인ID) ids[String(ov.상속인ID)] = ids[String(ov.상속인ID)] || '상속인';
   (ov.상속인추가ID목록 || []).forEach(function (i) { ids[String(i)] = ids[String(i)] || '상속인'; });
   var R = eumRows_(EUM_R_, EUM_RH_);
-  var rooms = R.rows.filter(function (r) { return r.고객ID && ids[String(r.고객ID)]; }).map(function (r) { var m = eumRoomMemo_(r); return { pid: r.pid, name: String(r.이름 || ''), role: ids[String(r.고객ID)], at: Number(r.마지막때 || 0), unread: Number(r.세무사안읽음 || 0), last: m.last || null }; });
-  return { success: true, rooms: rooms.sort(function (a, b) { return b.at - a.at; }) };
+  var rooms = R.rows.filter(function (r) { return r.고객ID && ids[String(r.고객ID)]; }).map(function (r) { var m = eumRoomMemo_(r); return { pid: r.pid, name: String(r.이름 || ''), role: ids[String(r.고객ID)], at: Number(r.마지막때 || 0), unread: Number(r.세무사안읽음 || 0), last: m.last || null, pre: m.pre ? 1 : 0 }; });
+  // [2026-12-01 세무사님 「내가 직접 고객방을 만들 수 있는 계획서를 만들어라」 → 「권장대로 만들고」] 아직 방이 없는 분도 이름·역할로 돌려준다 — 화면이 「방 열기」 단추를 단다
+  var has = {}; R.rows.forEach(function (x) { if (x.고객ID && ids[String(x.고객ID)]) has[String(x.고객ID)] = 1; });
+  var info = eumClientInfo_(Object.keys(ids).filter(function (id) { return !has[id]; }));
+  var absent = Object.keys(ids).filter(function (id) { return !has[id] && info[id]; }).map(function (id) { return { clientId: id, name: info[id].name, role: ids[id], hasPhone: !!info[id].mobile }; });
+  return { success: true, rooms: rooms.sort(function (a, b) { return b.at - a.at; }), absent: absent };
+}
+// 고객관리에서 여러 분의 이름·휴대폰(첫 휴대폰 번호)을 한 번에 — 시트를 한 번만 읽는다
+function eumClientInfo_(ids) {
+  var out = {}; if (!ids || !ids.length) return out; var want = {}; ids.forEach(function (i) { want[String(i)] = 1; });
+  try {
+    var d = client_getSheets_().clients.getDataRange().getValues(), col = client_colMap_(d[0], CLIENT_HEADERS);
+    for (var i = 1; i < d.length; i++) { var id = String(d[i][col.id] || ''); if (!want[id]) continue;
+      out[id] = { name: String(d[i][col.성명] || '').trim(), mobile: client_splitPhoneNumbers_(d[i][col.전화번호]).map(eumDigits_).filter(eumPhoneOk_)[0] || '' }; }
+  } catch (e) {}
+  return out;
+}
+// ── 세무사님이 고객 방을 먼저 연다 ─────────────────────────
+// [2026-12-01 세무사님 「그럼 이음챗은 고객만 개설할 수 있나? 내가 직접 고객방을 개설할 수 있나?」 → 「내가 직접 고객방을 만들 수 있는 계획서를 만들어라」 → 「권장대로 만들고 커푸배하라」]
+//   계획서 총괄관리자/_기록/이음챗_세무사님이방열기_계획서_20261201.html. 고객이 들어오는 길(eumRoomFor_)은 그대로 — 고객이 나중에 같은 이름·번호로 본인 확인을 하면 이 방으로 들어온다.
+//   1인 1방: 그 고객(고객관리 번호)의 방이나 같은 번호·같은 이름의 방이 있으면 그 방을 돌려준다(새로 만들지 않음).
+//   떼어 두신 번호로는 열지 않는다(옛 번호 구멍 막기). 같은 번호·다른 이름의 방이 있으면 따로 열고 알린다(가족이 휴대폰 하나를 같이 씀).
+//   방을 여는 것만으로는 문자를 보내지 않는다(㉢) — 첫 글을 쓰셔야 3분 뒤 알림 문자. 고객이 아직 안 들어온 방(pre)의 문자에는 글 앞부분을 싣지 않는다(㉡, eumTickSms_).
+function eumAdmOpen_(b) {
+  var cl = b.clientId ? eumClientById_(String(b.clientId)) : null;
+  if (b.clientId && !cl) return { success: false, error: '고객관리에서 그분을 찾지 못했습니다.' };
+  var name = cl ? cl.name : String(b.name || '').trim().slice(0, 20);
+  var d = eumDigits_(b.phone || '');
+  if (!d && cl) d = client_splitPhoneNumbers_(cl.phone).map(eumDigits_).filter(eumPhoneOk_)[0] || '';
+  if (eumNameKey_(name).length < 2) return { success: false, error: '이름을 적어 주세요.' };
+  if (!d && cl) return { success: true, needPhone: true, name: name, message: name + ' 님은 고객관리에 휴대폰 번호가 없습니다. 번호를 적어 방을 여세요.' }; // 잘못이 아니라 「번호를 더 적어야 함」 — 화면이 이름을 채운 「방 열기」 창으로 넘긴다(오류로 돌려주면 화면 공용 부르기가 오류 알림만 띄우고 끝남)
+  if (!eumPhoneOk_(d)) return { success: false, error: '휴대폰 번호를 다시 확인해 주세요(010으로 시작하는 휴대폰 번호).' };
+  var key = eumNameKey_(name);
+  return withLockStrict_(10000, function () {
+    var R = eumRows_(EUM_R_, EUM_RH_), now = eumNow_(), hit = null;
+    if (cl) R.rows.forEach(function (r) { if (!hit && String(r.고객ID || '') === cl.id) hit = r; });
+    if (!hit) R.rows.forEach(function (r) { if (!hit && eumRoomPhones_(r).indexOf(d) !== -1 && eumRoomNamed_(r, key)) hit = r; });
+    if (hit) return { success: true, pid: hit.pid, name: String(hit.이름 || ''), existed: true };
+    var off = R.rows.filter(function (r) { return (eumRoomMemo_(r).off || []).map(String).indexOf(d) !== -1; });
+    if (off.length) return { success: false, error: '그 번호는 「' + String(off[0].이름 || '') + '」 님 대화방에서 떼어 두신 번호입니다. 다른 번호로 여세요.' };
+    var same = R.rows.filter(function (r) { return eumRoomPhones_(r).indexOf(d) !== -1; }).map(function (r) { return String(r.이름 || ''); });
+    if (!cl) cl = eumClientByPhone_(d, key); // 고객관리에 이 번호·이 이름의 고객이 있으면 그분으로 잇는다
+    if (cl) R.rows.forEach(function (r) { if (!hit && String(r.고객ID || '') === cl.id) hit = r; });
+    if (hit) return { success: true, pid: hit.pid, name: String(hit.이름 || ''), existed: true };
+    var room = { pid: eumId_('r'), 이름: cl ? cl.name : name, 휴대폰: eumPhoneFmt_(d), 고객ID: cl ? cl.id : '', 만든때: now, 마지막때: now, 고객안읽음: 0, 세무사안읽음: 0, 상태: cl ? '고객' : '새 문의', 메모: JSON.stringify({ cur: d, pre: 1, byT: now }) };
+    eumAdd_(R.sh, EUM_RH_, room);
+    try { eumCount_('open'); } catch (e) {}
+    return { success: true, pid: room.pid, name: room.이름, existed: false, isNew: !room.고객ID, samePhone: same };
+  });
+}
+// 「방 열기」 창의 고객관리 찾기 — 이름 일부나 번호 일부로, 12분까지
+function eumAdmFindClient_(b) {
+  var q = String(b.q || '').trim(), qd = eumDigits_(q), qk = eumNameKey_(q);
+  if (qk.length < 1 && qd.length < 3) return { success: true, list: [] };
+  var out = [];
+  try {
+    var d = client_getSheets_().clients.getDataRange().getValues(), col = client_colMap_(d[0], CLIENT_HEADERS), rooms = {};
+    eumRows_(EUM_R_, EUM_RH_).rows.forEach(function (r) { if (r.고객ID) rooms[String(r.고객ID)] = 1; });
+    for (var i = 1; i < d.length && out.length < 12; i++) {
+      var id = String(d[i][col.id] || ''), nm = String(d[i][col.성명] || '').trim(); if (!id || !nm) continue;
+      var nums = client_splitPhoneNumbers_(d[i][col.전화번호]).map(eumDigits_), mob = nums.filter(eumPhoneOk_)[0] || '';
+      var byName = qk && eumNameKey_(nm).indexOf(qk) !== -1, byNum = qd.length >= 3 && nums.some(function (n) { return n.indexOf(qd) !== -1; });
+      if (byName || byNum) out.push({ id: id, name: nm, phone: mob ? eumPhoneFmt_(mob) : '', hasRoom: !!rooms[id] });
+    }
+  } catch (e) { return { success: false, error: '고객관리를 읽지 못했습니다.' }; }
+  return { success: true, list: out };
 }
 // 세무사님 글 — 고객 대화방에 뜨고, 3분 뒤(그사이 더 쓰시면 묶어서) 알림 문자가 간다. 기다리던 「받은 파일 확인 글」은 걷는다(세무사님 답과 겹치지 않게).
 function eumAdmReply_(b) {
@@ -756,9 +822,12 @@ function eumTickSms_(pid) {
   var hour = Number(Utilities.formatDate(new Date(now), 'Asia/Seoul', 'H'));
   if (hour >= 21 || hour < 8) return false;
   var head = eumSmsScrub_(m.smsText || '답을 남겼습니다'), cut = head.length > 28 ? head.slice(0, 28) + '…' : head;
+  // [2026-12-01] 세무사님이 먼저 연 방에 고객이 아직 안 들어왔으면(pre) — 이분은 이음챗을 모르고, 적으신 번호도 아직 확인 전이다.
+  //   글 앞부분은 싣지 않고 들어오는 길만 알린다. 누를 주소는 넣지 않는다(11-30 「문자로 받은 주소로 대화방이 열리도록 하는 것은 거부감이 크다」).
   var digits = eumRoomCur_(x.room, m); // [2026-11-30 옛 번호 구멍 막기] 맨 앞(옛) 번호가 아니라 지금 쓰는 번호로 — 옛 번호를 받은 남에게 글 앞머리가 가지 않게
   if (!digits) { clear(); return false; } // 번호를 모두 떼어 둔 방 — 보낼 곳이 없다
-  var r = booking_sendSMS(digits, '[이음세무컨설팅] ' + cut + ' — 홈페이지 이음챗');
+  var who = String(x.room.이름 || '').replace(/[^가-힣A-Za-z ]/g, '').trim().slice(0, 10);
+  var r = booking_sendSMS(digits, m.pre ? '[이음세무컨설팅] ' + (who ? who + '님, ' : '') + '세무사가 이음챗에 글을 남겼습니다. 홈페이지 맨 위 「이음챗」에서 성함과 이 번호로 확인하시면 보실 수 있습니다.' : '[이음세무컨설팅] ' + cut + ' — 홈페이지 이음챗');
   clear();
   if (r && r.success !== false) { try { eumCount_('sms'); } catch (e) {} return true; }
   return false;
@@ -773,5 +842,6 @@ function eumStats_() {
   var p = PropertiesService.getScriptProperties(), now = new Date(), months = [];
   for (var i = 0; i < 3; i++) { var d = new Date(now.getFullYear(), now.getMonth() - i, 1), k = Utilities.formatDate(d, 'Asia/Seoul', 'yyyyMM'); var o = eumJson_(p.getProperty('EUM_N_' + k), {}); months.push({ month: k, 고객글: Number(o.in || 0), 고객파일: Number(o.file || 0), 세무사님글: Number(o.out || 0), 세무사님파일: Number(o.ofile || 0), 알림문자: Number(o.sms || 0), 확인문자: Number(o.otp || 0) }); }
   var R = eumRows_(EUM_R_, EUM_RH_);
-  return { success: true, rooms: R.rows.length, newRooms: R.rows.filter(function (r) { return !r.고객ID; }).length, months: months };
+  var byT = R.rows.filter(function (r) { return !!eumRoomMemo_(r).byT; });
+  return { success: true, rooms: R.rows.length, newRooms: R.rows.filter(function (r) { return !r.고객ID; }).length, openedByT: byT.length, preRooms: byT.filter(function (r) { return !!eumRoomMemo_(r).pre; }).length, months: months };
 }

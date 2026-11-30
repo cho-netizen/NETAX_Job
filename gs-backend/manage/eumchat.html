@@ -22,6 +22,11 @@
   .ec-badge{ flex:none; min-width:18px; height:18px; border-radius:9px; background:var(--danger,#c0392b); color:#fff; font-size:11.5px; line-height:18px; text-align:center; padding:0 5px; }
   .ec-chip{ flex:none; font-size:11.5px; border:1px solid var(--line); border-radius:9px; padding:0 7px; color:var(--sub); white-space:nowrap; max-width:150px; overflow:hidden; text-overflow:ellipsis; background:var(--bg,#fff); }
   .ec-chip.new{ border-color:#C8A244; color:#7d5d12; }
+  .ec-chip.pre{ border-style:dashed; border-color:#C8A244; color:#7d5d12; }   /* [2026-12-01] 세무사님이 먼저 연 방 — 고객이 아직 안 들어옴 */
+  .ec-oplist{ display:flex; flex-direction:column; gap:4px; margin:6px 0 4px; max-height:180px; overflow:auto; }
+  .ec-oplist button{ text-align:left; font:inherit; font-size:13px; border:1px solid var(--line); border-radius:6px; padding:5px 8px; background:var(--bg,#fff); cursor:pointer; display:flex; gap:8px; align-items:center; }
+  .ec-oplist button.on{ border-color:var(--accent,#2563eb); box-shadow:0 0 0 1px var(--accent,#2563eb) inset; }
+  .ec-oplist .g{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .ec-chip.hold{ border-color:var(--danger,#c0392b); color:var(--danger,#c0392b); cursor:pointer; }
   button.ec-chip{ cursor:pointer; font:inherit; font-size:11.5px; }
   .ec-top{ flex:none; display:flex; flex-wrap:wrap; gap:6px 8px; align-items:center; padding:7px 12px; border-bottom:1px solid var(--line); }
@@ -66,6 +71,9 @@
   #view-eumchat .ec-head button{ flex:none; white-space:nowrap; }
   @media (max-width:374px){ #view-eumchat .ec-head{ gap:4px !important; } #view-eumchat .ec-head button{ padding-left:7px; padding-right:7px; } }
   @media (max-width:340px){ #view-eumchat .ec-head h2 .ec-ic{ display:none; } }
+  /* [2026-12-01] 맨 위에 「방 열기」가 늘어 휴대폰 폭에서 제목 글자가 밀려 안 보이던 것 — 좁으면 그림을 빼고 단추 안쪽 여백을 줄여 한 줄에 제목까지 */
+  @media (max-width:420px){ #view-eumchat .ec-head h2 .ec-ic{ display:none; } #view-eumchat .ec-head{ gap:4px !important; padding-left:14px !important; padding-right:14px !important; } #view-eumchat .ec-head button{ padding-left:6px !important; padding-right:6px !important; } }
+  @media (max-width:340px){ #view-eumchat .ec-head{ padding-left:10px !important; padding-right:10px !important; } #view-eumchat .ec-head button{ padding-left:4px !important; padding-right:4px !important; } }
   /* [2026-11-30] 이 화면의 단추·한 줄 입력칸은 높이 하나 — 작은 단추 24·큰 단추 30·입력칸 41로 제각각이던 것. 앱 공통 높이(--ctl-h)에 작은 단추 높이(--ctl-h-sm)를 맞춘다 */
   #view-eumchat{ --ctl-h-sm: var(--ctl-h, 30px); }
   #view-eumchat .ec-sheet input[type=text], #view-eumchat .ec-sheet select{ height:var(--ctl-h, 30px); padding-top:0; padding-bottom:0; box-sizing:border-box; }
@@ -85,6 +93,7 @@
   <div class="view-head ec-head" style="display:flex; align-items:center; gap:6px;">
     <h2><span class="ec-ic">💬 </span>이음챗</h2>
     <span style="flex:1"></span>
+    <button type="button" class="ghost-btn sm" id="ecOpenBtn" title="고객 대화방을 세무사님이 먼저 엽니다 — 고객은 홈페이지 이음챗에서 같은 이름·번호로 본인 확인을 하면 이 방으로 들어옵니다">방 열기</button>
     <button type="button" class="ghost-btn sm" id="ecReload" title="새 글 확인">↻</button>
     <button type="button" class="ghost-btn sm" id="ecQr" title="고객이 휴대폰으로 찍어 들어오는 그림">QR 보이기</button>
     <button type="button" class="ghost-btn sm" id="ecStats" title="이음챗이 얼마나 쓰이는지">쓰임</button>
@@ -125,6 +134,7 @@
     if (!EC_.loaded){
       EC_.loaded = true;
       ecEl_('ecReload').addEventListener('click', function(){ ecLoadRooms_(false); if (EC_.pid) ecLoadRoom_(EC_.pid, false); });
+      ecEl_('ecOpenBtn').addEventListener('click', function(){ ecShowOpen_(); });
       ecEl_('ecQr').addEventListener('click', ecShowQr_);
       ecEl_('ecStats').addEventListener('click', ecShowStats_);
       ecEl_('ecBack').addEventListener('click', function(){ ecEl_('ecWrap').classList.remove('open'); });
@@ -146,7 +156,8 @@
     }
     ecEl_('ecWrap').classList.toggle('narrow', ecEl_('ecWrap').clientWidth < 680);
     var want = window.nxEumWant_ || ''; window.nxEumWant_ = '';
-    ecLoadRooms_(false).then(function(){ if (want) ecOpen_(want); else if (EC_.pid) ecLoadRoom_(EC_.pid, true); });
+    var openFor = window.nxEumOpenWant_ || null; window.nxEumOpenWant_ = null; // 사건 화면·고객관리에서 「방 열기」를 눌렀는데 휴대폰 번호가 없던 분 — 이름을 채운 「방 열기」 창을 띄운다
+    ecLoadRooms_(false).then(function(){ if (want) ecOpen_(want); else if (EC_.pid) ecLoadRoom_(EC_.pid, true); if (openFor) ecShowOpen_(openFor); });
   }
 
   // 오른쪽 아래 떠 있는 단추(도움말·건의·메모 등)가 「보내기」를 덮지 않게 — 겹치는 만큼만 입력 줄 오른쪽을 비운다
@@ -169,9 +180,10 @@
   }
   function ecDrawRooms_(){
     var box = ecEl_('ecRooms');
-    if (!EC_.rooms.length){ box.innerHTML = '<div class="ec-empty">아직 들어온 고객이 없습니다.<br>고객은 홈페이지 맨 위 「이음챗」으로 들어옵니다.</div>'; return; }
+    if (!EC_.rooms.length){ box.innerHTML = '<div class="ec-empty">아직 들어온 고객이 없습니다.<br>고객은 홈페이지 맨 위 「이음챗」으로 들어옵니다.<br>맨 위 「방 열기」로 먼저 여실 수도 있습니다.</div>'; return; }
     box.innerHTML = EC_.rooms.map(function(r){
       var tag = r.isNew ? '<span class="ec-chip new">새 문의</span>' : r.cases.length === 1 ? '<span class="ec-chip" title="' + ecEsc_(r.cases[0].name) + '">' + ecEsc_(r.cases[0].name) + '</span>' : r.cases.length > 1 ? '<span class="ec-chip">사건 ' + r.cases.length + '건</span>' : '';
+      if (r.pre) tag += '<span class="ec-chip pre" title="세무사님이 먼저 연 방 — 고객이 아직 이음챗에 들어오지 않았습니다">아직 안 들어옴</span>';
       var last = r.last ? (r.last.w === 't' ? '나: ' : '') + r.last.t : '';
       return '<button type="button" class="ec-room' + (r.pid === EC_.pid ? ' on' : '') + '" data-pid="' + ecEsc_(r.pid) + '">' +
         '<div class="r1"><span class="nm">' + ecEsc_(r.name || '(이름 없음)') + '</span>' + tag + '<span class="tm">' + ecWhen_(r.at) + '</span></div>' +
@@ -206,6 +218,7 @@
     var d = EC_.data, rm = d.room, top = ecEl_('ecTop');
     top.innerHTML = '<button type="button" class="ghost-btn sm ec-back" id="ecBack2">목록</button><span class="who">' + ecEsc_(rm.name) + '</span>' +
       '<button type="button" class="ph" id="ecPh" title="이 대화방에 붙은 번호 — 고객이 쓰지 않는 옛 번호를 떼거나 새 번호를 더합니다">' + ecEsc_(rm.phone || '번호 없음') + ((rm.phones || []).length > 1 ? ' 외 ' + (rm.phones.length - 1) : '') + '</button>' +   // [2026-11-30 옛 번호 구멍 막기] 지금 쓰는 번호 하나만 보이고, 누르면 번호 창
+      (rm.pre ? '<span class="ec-chip pre" title="세무사님이 먼저 연 방 — 고객이 홈페이지 이음챗에서 이 이름·번호로 본인 확인을 하면 이 방으로 들어옵니다">아직 안 들어옴</span>' : '') +
       d.cases.map(function(c){ return '<button type="button" class="ec-chip" data-case="' + ecEsc_(c.id) + '" title="이 사건 열기">' + ecEsc_(c.name) + '</button>'; }).join('') +
       '<span class="sp"></span>' +   // [2026-11-30] 「고객 화면」 전환 단추는 걷음(실제 고객 화면과 같지 않아서 — 세무사님)
       '<button type="button" class="ghost-btn sm" id="ecQuick" title="자주 쓰는 답을 써 두었다가 골라 입력칸에 넣습니다(보내기 전에 고칠 수 있음)">대답 초안</button>' +   // [2026-11-30] 입력칸 옆 「자주 쓰는 답」을 윗줄로 옮기고 이름을 「대답 초안」으로 — 입력칸이 좁아지던 것
@@ -233,7 +246,7 @@
     } else { nb.hidden = true; nb.innerHTML = ''; }
     ecEl_('ecBar').hidden = false; ecFabPad_();
     var list = ecEl_('ecList'), html = '', day = '';
-    if (!d.list.length) html = '<div class="ec-empty">아직 주고받은 글이 없습니다.</div>';
+    if (!d.list.length) html = '<div class="ec-empty">아직 주고받은 글이 없습니다.' + (rm.pre ? '<br>첫 글을 쓰시면 3분 뒤 고객에게 「홈페이지 이음챗에서 확인하시라」는 문자가 갑니다(글 내용은 싣지 않음).' : '') + '</div>';
     d.list.forEach(function(m){
       var dd = ecDay_(m.at); if (dd !== day){ day = dd; html += '<div class="ec-day">' + dd + '</div>'; }
       if (m.who === 's'){ html += '<div class="ec-row s"><div class="ec-bub">' + ecEsc_(m.text) + '</div></div>'; return; }
@@ -266,7 +279,8 @@
   function ecSheet_(html, kind){ ecEl_('ecSheet').innerHTML = html; ecEl_('ecVeil').hidden = false; EC_.sheet = kind || ''; ecHeadSync_(); var c = ecEl_('ecSheetClose'); if (c) c.addEventListener('click', ecCloseSheet_); }
   function ecCloseSheet_(){ ecEl_('ecVeil').hidden = true; ecEl_('ecSheet').innerHTML = ''; EC_.sheet = ''; ecHeadSync_(); }
   function ecHeadSync_(){
-    var q = ecEl_('ecQr'), s = ecEl_('ecStats');
+    var q = ecEl_('ecQr'), s = ecEl_('ecStats'), o = ecEl_('ecOpenBtn');
+    if (o) { o.textContent = EC_.sheet === 'open' ? '감추기' : '방 열기'; }
     if (q) { q.textContent = EC_.sheet === 'qr' ? 'QR 감추기' : 'QR 보이기'; q.title = EC_.sheet === 'qr' ? 'QR 그림을 닫습니다' : '고객이 휴대폰으로 찍어 들어오는 그림'; }
     if (s) { s.textContent = EC_.sheet === 'stats' ? '감추기' : '쓰임'; s.title = EC_.sheet === 'stats' ? '쓰임 표를 닫습니다' : '이음챗이 얼마나 쓰이는지'; }
   }
@@ -421,10 +435,69 @@
     if (EC_.sheet === 'stats') { ecCloseSheet_(); return; }
     ecAdm_('stats', {}).then(function(r){
       // [2026-11-30] 머리 두 줄 — 윗줄 고객/넥스/문자, 아랫줄 글·파일/글·파일/알림·확인(한 줄에 여섯 이름을 넣으면 좁은 화면에서 서로 겹침)
-      ecSheet_('<h3>이음챗 쓰임</h3><div class="ec-meta" style="margin-bottom:6px">대화방 ' + r.rooms + '개(새 문의 ' + r.newRooms + '개)</div><table class="ec-tbl g2"><thead><tr><th rowspan="2" class="mo">달</th><th colspan="2" class="gl">고객</th><th colspan="2" class="gl">넥스</th><th colspan="2" class="gl">문자</th></tr><tr><th class="gl">글</th><th>파일</th><th class="gl">글</th><th>파일</th><th class="gl">알림</th><th>확인</th></tr></thead><tbody>' +
+      ecSheet_('<h3>이음챗 쓰임</h3><div class="ec-meta" style="margin-bottom:6px">대화방 ' + r.rooms + '개(새 문의 ' + r.newRooms + '개' + (r.openedByT ? ' · 세무사님이 연 방 ' + r.openedByT + '개, 그중 아직 안 들어옴 ' + Number(r.preRooms || 0) + '개' : '') + ')</div><table class="ec-tbl g2"><thead><tr><th rowspan="2" class="mo">달</th><th colspan="2" class="gl">고객</th><th colspan="2" class="gl">넥스</th><th colspan="2" class="gl">문자</th></tr><tr><th class="gl">글</th><th>파일</th><th class="gl">글</th><th>파일</th><th class="gl">알림</th><th>확인</th></tr></thead><tbody>' +
         (r.months || []).map(function(m){ return '<tr><td>' + ecEsc_(String(m.month).slice(0, 4) + '-' + String(m.month).slice(4)) + '</td><td class="gl">' + Number(m.고객글 || 0) + '</td><td>' + Number(m.고객파일 || 0) + '</td><td class="gl">' + Number(m.세무사님글 || 0) + '</td><td>' + Number(m.세무사님파일 || 0) + '</td><td class="gl">' + Number(m.알림문자 || 0) + '</td><td>' + Number(m.확인문자 || 0) + '</td></tr>'; }).join('') + '</tbody></table>', 'stats');
     }).catch(function(e){ showToast(nxErrText_(e), 'error'); });
   }
   // 사건 화면의 「고객 대화」 줄이 부르는 길 — 그 방을 바로 연다
   function nxEumOpenRoom_(pid){ window.nxEumWant_ = pid; if (typeof goToView_ === 'function') goToView_('eumchat'); }
+
+  // ── 세무사님이 고객 방을 먼저 연다(2026-12-01) ─────────────────
+  // [세무사님 「그럼 이음챗은 고객만 개설할 수 있나? 내가 직접 고객방을 개설할 수 있나?」 → 계획서 → 「권장대로 만들고 커푸배하라」]
+  //   이음챗 화면 맨 위 「방 열기」·사건 화면 「고객 대화」 줄·고객관리 카드 「이음챗」 세 곳이 같은 서버 입구(eum_admin open) 하나를 부른다.
+  //   방을 여는 것만으로는 문자가 가지 않는다 — 첫 글을 쓰시면 3분 뒤(고객이 아직 안 들어온 방은 글 내용 없이 들어오는 길만) 문자.
+  function ecShowOpen_(pre){
+    if (EC_.sheet === 'open' && !pre) { ecCloseSheet_(); return; }
+    pre = pre || {};
+    var pick = { id: pre.clientId || '', name: pre.name || '' };
+    ecSheet_('<h3>고객 대화방 열기</h3>' +
+      '<label>고객관리에서 찾기</label><div class="row" style="margin-top:4px"><input type="text" id="ecOpQ" maxlength="20" style="max-width:none" placeholder="이름이나 번호 일부"></div><div class="ec-oplist" id="ecOpList"></div>' +
+      '<label>이름</label><div class="row" style="margin-top:4px"><input type="text" id="ecOpName" maxlength="20" style="max-width:none" placeholder="고객 성함"></div>' +
+      '<label>휴대폰</label><div class="row" style="margin-top:4px"><input type="text" id="ecOpPh" inputmode="tel" maxlength="13" placeholder="010-0000-0000"></div>' +
+      '<div class="ec-meta" style="margin:8px 0 6px; white-space:normal; line-height:1.5;">고객이 홈페이지 이음챗에서 <b>이 이름과 이 번호</b>로 본인 확인을 하면 이 방으로 들어옵니다. 방을 여는 것만으로는 문자가 가지 않습니다.</div>' +
+      '<div class="row"><button type="button" class="save-btn" id="ecOpGo">열기</button></div>', 'open');
+    var q = ecEl_('ecOpQ'), nm = ecEl_('ecOpName'), ph = ecEl_('ecOpPh'), list = ecEl_('ecOpList'), timer = null, seq = 0;
+    nm.value = pick.name; if (pre.phone) ph.value = pre.phone;
+    var draw = function(rows){
+      list.innerHTML = rows.length ? rows.map(function(c){ return '<button type="button" data-cid="' + ecEsc_(c.id) + '" data-nm="' + ecEsc_(c.name) + '" data-ph="' + ecEsc_(c.phone) + '"' + (c.id === pick.id ? ' class="on"' : '') + '><span class="g">' + ecEsc_(c.name) + ' · ' + ecEsc_(c.phone || '휴대폰 없음') + '</span>' + (c.hasRoom ? '<span class="ec-chip">방 있음</span>' : '') + '</button>'; }).join('') : '<div class="ec-meta" style="white-space:normal">찾은 고객이 없습니다. 이름·번호를 아래에 직접 적으세요.</div>';
+      Array.prototype.forEach.call(list.querySelectorAll('[data-cid]'), function(b){ b.addEventListener('click', function(){
+        pick = { id: b.getAttribute('data-cid'), name: b.getAttribute('data-nm') };
+        nm.value = pick.name; ph.value = b.getAttribute('data-ph') || '';
+        Array.prototype.forEach.call(list.querySelectorAll('[data-cid]'), function(x){ x.classList.toggle('on', x === b); });
+        (ph.value ? ecEl_('ecOpGo') : ph).focus();
+      }); });
+    };
+    q.addEventListener('input', function(){
+      clearTimeout(timer); var v = q.value.trim(), my = ++seq;
+      if (!v){ list.innerHTML = ''; return; }
+      timer = setTimeout(function(){ ecAdm_('findClient', { q: v }, true).then(function(r){ if (my === seq) draw(r.list || []); }).catch(function(){}); }, 300);
+    });
+    nm.addEventListener('input', function(){ if (pick.id && nm.value.trim() !== pick.name) { pick = { id: '', name: '' }; Array.prototype.forEach.call(list.querySelectorAll('.on'), function(x){ x.classList.remove('on'); }); } }); // 이름을 고치시면 고객관리 고객과의 짝은 푼다(서버가 번호·이름으로 다시 찾음)
+    var go = function(){
+      var n = nm.value.trim(), p = ph.value.trim();
+      if (!n){ showToast('이름을 적어 주세요.', 'warning'); nm.focus(); return; }
+      if (!p){ showToast('휴대폰 번호를 적어 주세요.', 'warning'); ph.focus(); return; }
+      var btn = ecEl_('ecOpGo'); btn.disabled = true;
+      ecAdm_('open', { clientId: pick.id, name: n, phone: p }).then(function(r){ ecCloseSheet_(); ecOpenDone_(r); }).catch(function(e){ var b = ecEl_('ecOpGo'); if (b) b.disabled = false; showToast(nxErrText_(e), 'error'); });
+    };
+    ecEl_('ecOpGo').addEventListener('click', go);
+    [q, nm, ph].forEach(function(el){ el.addEventListener('keydown', function(e){ if (e.key === 'Enter' && !e.isComposing && el !== q){ e.preventDefault(); go(); } }); });
+    (pick.name ? ph : q).focus();
+  }
+  function ecOpenDone_(r){
+    if (!r || !r.pid){ showToast((r && r.message) || '대화방을 열지 못했습니다.', 'warning'); return Promise.resolve(); }
+    showToast(r.existed ? r.name + ' 님 대화방이 이미 있어 그 방을 엽니다.' : (r.samePhone && r.samePhone.length ? r.name + ' 님 대화방을 열었습니다 — 같은 번호로 「' + r.samePhone.join('·') + '」 님 방도 따로 있습니다.' : r.name + ' 님 대화방을 열었습니다.'), 'success');
+    return ecLoadRooms_(true).then(function(){ return ecOpen_(r.pid); });
+  }
+  // 사건 화면 「고객 대화」 줄·고객관리 카드 「이음챗」이 부르는 길 — 그 고객 방을 열거나(없으면 먼저 만들고) 이음챗 화면에서 보여 준다.
+  //   고객관리에 휴대폰 번호가 없는 분은 이름을 채운 「방 열기」 창으로 보낸다(번호만 적으시면 됨).
+  function nxEumOpenClient_(clientId, name, btn){
+    if (btn) btn.disabled = true;
+    return callGas('eum_admin', { op: 'open', clientId: clientId }).then(function(r){
+      if (btn) btn.disabled = false;
+      if (r && r.needPhone){ showToast((r.name || name || '이 분') + ' 님은 고객관리에 휴대폰 번호가 없습니다. 번호를 적어 방을 여세요.', 'warning'); window.nxEumOpenWant_ = { clientId: clientId, name: r.name || name || '' }; if (typeof goToView_ === 'function') goToView_('eumchat'); return; }
+      if (r && r.success && r.pid){ if (!r.existed) showToast((r.name || name) + ' 님 대화방을 열었습니다.', 'success'); nxEumOpenRoom_(r.pid); return; }
+      showToast((r && r.error) || '대화방을 열지 못했습니다.', 'error');
+    }).catch(function(e){ if (btn) btn.disabled = false; showToast(nxErrText_(e), 'error'); });
+  }
 </script>
