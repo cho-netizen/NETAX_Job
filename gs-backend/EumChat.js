@@ -394,7 +394,7 @@ function eumAdmReply_(b) {
     eumPut_(x.sh, EUM_RH_, x.room);
     return { msg: msg, room: x.room };
   });
-  try { eumCount_('out'); } catch (e) {}
+  try { if (text) eumCount_('out'); if (files.length) eumCount_('ofile', files.length); } catch (e) {} // [2026-11-30] 글과 파일을 따로 센다(쓰임 표 「넥스 글/파일」) — 그 전 달치는 파일만 보낸 것도 글로 세어져 있음
   return { success: true, id: out.msg.mid, at: out.msg.때, name: String(out.room.이름 || '') };
 }
 function eumAdmSendFile_(b) {
@@ -671,13 +671,13 @@ function eumTickSms_(pid) {
 }
 
 // ── 쓰이는지 세기 ────────────────────────────────────────
-function eumCount_(kind) {
+function eumCount_(kind, n) {
   var p = PropertiesService.getScriptProperties(), key = 'EUM_N_' + Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyyMM');
-  var o = eumJson_(p.getProperty(key), {}); o[kind] = Number(o[kind] || 0) + 1; p.setProperty(key, JSON.stringify(o));
+  var o = eumJson_(p.getProperty(key), {}); o[kind] = Number(o[kind] || 0) + (Number(n) > 0 ? Number(n) : 1); p.setProperty(key, JSON.stringify(o));
 }
 function eumStats_() {
   var p = PropertiesService.getScriptProperties(), now = new Date(), months = [];
-  for (var i = 0; i < 3; i++) { var d = new Date(now.getFullYear(), now.getMonth() - i, 1), k = Utilities.formatDate(d, 'Asia/Seoul', 'yyyyMM'); var o = eumJson_(p.getProperty('EUM_N_' + k), {}); months.push({ month: k, 고객글: Number(o.in || 0), 고객파일: Number(o.file || 0), 세무사님글: Number(o.out || 0), 알림문자: Number(o.sms || 0), 확인문자: Number(o.otp || 0) }); }
+  for (var i = 0; i < 3; i++) { var d = new Date(now.getFullYear(), now.getMonth() - i, 1), k = Utilities.formatDate(d, 'Asia/Seoul', 'yyyyMM'); var o = eumJson_(p.getProperty('EUM_N_' + k), {}); months.push({ month: k, 고객글: Number(o.in || 0), 고객파일: Number(o.file || 0), 세무사님글: Number(o.out || 0), 세무사님파일: Number(o.ofile || 0), 알림문자: Number(o.sms || 0), 확인문자: Number(o.otp || 0) }); }
   var R = eumRows_(EUM_R_, EUM_RH_);
   return { success: true, rooms: R.rows.length, newRooms: R.rows.filter(function (r) { return !r.고객ID; }).length, months: months };
 }
