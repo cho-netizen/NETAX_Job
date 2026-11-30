@@ -229,6 +229,8 @@ function eumSend_(au, b) {
     return { msg: msg, room: x.room, own: own };
   });
   try { eumCount_('in'); } catch (e) {}
+  // [2026-11-30] 파일을 보낸 바로 뒤의 말이 봇에 먼저 뜨던 것(파일 알림은 틱이 묶어서 늦게 보냄) — 아직 알리지 않은 파일 묶음이 있으면 그것부터 알리고 말을 알린다
+  try { if ((eumRoomMemo_(out.room).tell || []).length) eumTickTell_(au.pid); } catch (e) { try { console.error('이음챗 파일 알림 먼저: ' + (e && e.message || e)); } catch (e2) {} }
   try { eumTellText_(out.room, out.msg, out.own); } catch (e) { try { console.error('이음챗 봇 알림: ' + (e && e.message || e)); } catch (e2) {} }
   return { ok: true, id: out.msg.mid, at: out.msg.때 };
 }
