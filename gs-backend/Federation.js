@@ -695,6 +695,9 @@ function commSeamList_() {
       if (PUBLIC_ACTIONS_.indexOf('eum_send') === -1 || PUBLIC_ACTIONS_.indexOf('eum_admin') !== -1) return '공개 입구 목록이 어긋남(고객 입구가 없거나 세무사님 입구가 공개로 열림)';
       if (String(dispatchClientAction0_).indexOf('eumApi_') === -1 || String(dispatchClientAction0_).indexOf('eumAdmin_') === -1) return '서버 입구가 이음챗을 받지 않음';
       if (String(cpPrereadTick).indexOf('eumTick_') === -1) return '1분 틱이 이음챗(확인 글·알림 문자)을 돌리지 않음';
+      // [2026-11-30] 사건 폴더 밖에 받은 파일도 내용을 읽어 이름을 고침 — 틱이 안 부르거나 올릴 때 줄(rn)에 안 세우면 「그 밖의 PDF 1건」으로만 나간다
+      if (typeof eumLooseTick_ !== 'function' || String(cpPrereadTick).indexOf('eumLooseTick_') === -1 || String(eumUpload_).indexOf('m.rn') === -1) return '사건에 이어지지 않은 분의 파일을 읽어 이름 고치는 길이 끊김';
+      if (String(eumLooseRenameOne_).indexOf('nxChatRound_') !== -1 || String(eumLooseRenameOne_).indexOf('UrlFetchApp') !== -1) return '받은 파일 이름 고치기가 바깥으로 보내는 길을 탐 — GAS만 써야 함';
       if (String(tg_handleUpdate_).indexOf('eumTgReply_') === -1 || String(tg_handleUpdate_).indexOf('eumTgPick_') === -1) return '봇 답장·「어느 사건?」 단추가 이음챗으로 가지 않음';
       if (String(eumSend_).indexOf('nxChatRound_') !== -1 || String(eumSend_).indexOf('nxJob_create_') !== -1) return '고객 말이 넥스(AI)로 저절로 넘어가는 길이 생김 — 이중구조 어긋남';
       const p = PropertiesService.getScriptProperties();

@@ -292,6 +292,7 @@ function eumUpload_(au, b) {
     var m = eumRoomMemo_(x.room);
     m.tell = (m.tell || []); if (m.tell.indexOf(msg.mid) === -1) m.tell.push(msg.mid); m.tellLast = now;
     m.ack = (m.ack || []); if (m.ack.indexOf(msg.mid) === -1) m.ack.push(msg.mid); if (!m.ackFirst) m.ackFirst = now; m.ackLast = now;
+    if (!inCase) { m.rn = (m.rn || []); if (m.rn.indexOf(msg.mid) === -1) m.rn.push(msg.mid); } // 사건 폴더 밖에 받은 파일 — 틱이 내용을 읽어 이름을 고친다(eumLooseTick_)
     m.last = { w: 'c', t: '📎 ' + name }; m.seen = now;
     x.room.메모 = JSON.stringify(m); x.room.마지막때 = now; x.room.세무사안읽음 = Number(x.room.세무사안읽음 || 0) + (msg.때 === now ? 1 : 0);
     eumPut_(x.sh, EUM_RH_, x.room);
@@ -348,7 +349,8 @@ function eumAdmRooms_() {
   }).sort(function (a, b) { return b.at - a.at; });
   return { success: true, rooms: list };
 }
-function eumAdmMsg_(m) { return { id: m.mid, at: Number(m.때), who: m.누가, text: String(m.글 || ''), files: eumJson_(m.파일, []), caseId: String(m.사건ID || ''), mark: String(m.표시 || '') }; }
+// 세무사님 화면에는 내용을 읽어 고친 이름(f.nm)으로 — 고객 화면(eumPub_)은 고객이 보낸 이름 그대로
+function eumAdmMsg_(m) { return { id: m.mid, at: Number(m.때), who: m.누가, text: String(m.글 || ''), files: eumJson_(m.파일, []).map(function (f) { if (f && f.nm) { f.was = String(f.name || ''); f.name = String(f.nm); } return f; }), caseId: String(m.사건ID || ''), mark: String(m.표시 || '') }; }
 function eumAdmRoom_(b) {
   var pid = String(b.pid || ''), rr = eumRoom_(pid); if (!rr) return { success: false, error: '그 대화방을 찾지 못했습니다.' };
   var M = eumRows_(EUM_M_, EUM_MH_), all = eumCases_(), cs = eumCasesOf_(rr.room.고객ID, all);
@@ -507,14 +509,20 @@ function eumTgPick_(mid, caseId) { var r = eumAdmTag_({ id: mid, caseId: caseId 
 function eumCountFiles_(files) { var img = 0, pdf = 0, etc = 0; files.forEach(function (f) { var k = eumFileKind_(f); if (k === 'img') img++; else if (k === 'pdf') pdf++; else etc++; }); var a = []; if (img) a.push('사진 ' + img + '장'); if (pdf) a.push('PDF ' + pdf + '건'); if (etc) a.push('파일 ' + etc + '건'); return a.join('·'); }
 // 받은 파일의 서류 이름 — 저절로 정리가 붙인 이름·묶은 PDF 이름을 쓰고, 뜻 없는 이름은 「사진 n장」으로만(틀린 서류 이름을 대지 않는다)
 function eumDocNames_(files, caseId) {
-  var tidy = {}; // 원본 사진 번호 → 묶인 PDF 이름
-  try { if (caseId) { var sv = caseProcLoad_(caseId) || {}; (sv.autoTidy || []).forEach(function (rec) { if (rec && rec.kind === 'photo' && rec.name) (rec.src || []).forEach(function (s) { tidy[String(s.id)] = String(rec.name); }); }); } } catch (e) {}
+  var tidy = {}, ren = {}; // 원본 사진 번호 → 묶인 PDF 이름 / 저절로 정리가 내용을 읽어 고친 이름(파일 번호 → 새 이름)
+  try { if (caseId) { var sv = caseProcLoad_(caseId) || {}; (sv.autoTidy || []).forEach(function (rec) { if (!rec) return; if (rec.kind === 'photo' && rec.name) (rec.src || []).forEach(function (s) { tidy[String(s.id)] = String(rec.name); }); else if (rec.kind === 'rename' && rec.id && rec.name) ren[String(rec.id)] = String(rec.name); }); } } catch (e) {}
   var named = {}, order = [], loose = [];
   files.forEach(function (f) {
     var nm = tidy[String(f.fid)] || '';
-    if (!nm) { try { nm = DriveApp.getFileById(String(f.fid)).getName(); } catch (e) { nm = String(f.name || ''); } }
-    var base = String(nm).replace(/\.[A-Za-z0-9]{2,5}$/, '').replace(/\(\d+쪽\)$/, '').replace(/[_\-\s]*\(?\d{1,3}\)?$/, '').replace(/_보정$/, '').trim();
-    var serial = false; try { serial = caseProcScanSerial_(nm); } catch (e) { serial = /^(kakaotalk|img|dsc|pxl|photo|image|screenshot|scan)/i.test(nm); }
+    if (!nm) { try { nm = DriveApp.getFileById(String(f.fid)).getName(); } catch (e) { nm = String(f.nm || f.name || ''); } }
+    // [2026-11-30] 내용을 읽어 붙인 이름(「서류종류_대상_사람_날짜」 — 묶은 PDF·저절로 정리·사건 밖 받은 자리)은 확인 글에 서류 종류만 적는다. 날짜 숫자가 잘려 「…_20261」처럼 나가던 것도 함께 바로잡음
+    var ours = !!tidy[String(f.fid)] || (f.nm && nm === String(f.nm)) || ren[String(f.fid)] === nm;
+    var stem = String(nm).replace(/\.[A-Za-z0-9]{2,5}$/, '');
+    var base = ours ? stem.split('_')[0].trim() : stem.replace(/\(\d+쪽\)$/, '').replace(/[_\-\s]*\d{8}$/, '').replace(/[_\-\s]*\(?\d{1,3}\)?$/, '').replace(/_보정$/, '').trim();
+    var serial = false;
+    if (ours) serial = /^(사진|스캔|이미지|문서)$/.test(base); // 종류를 몰라 「사진_촬영일」로 묶인 것
+    else { try { serial = caseProcScanSerial_(nm) || (typeof tcBlandName_ === 'function' && tcBlandName_(nm)); } catch (e) { serial = /^(kakaotalk|img|dsc|pxl|photo|image|screenshot|scan)/i.test(nm); } }
+    if (!serial && /^(사진|스캔|캡처|캡쳐|이미지|문서|파일|첨부)$/.test(base)) serial = true; // 「스캔_1」처럼 기본 낱말뿐인 이름은 서류 이름으로 적지 않는다
     if (!base || serial || !/[가-힣]{2,}/.test(base)) { loose.push(f); return; }
     if (tidy[String(f.fid)]) { if (!named[base]) { named[base] = 1; order.push(base); } return; } // 여러 장이 한 PDF로 묶였으면 한 번만
     if (!named[base]) { named[base] = 0; order.push(base); } named[base]++;
@@ -582,6 +590,69 @@ function eumTickAck_(pid) {
     y.room.메모 = JSON.stringify(mm); eumPut_(y.sh, EUM_RH_, y.room);
   });
   return true;
+}
+// ── 사건 폴더 밖에 받은 파일 — 내용을 읽어 이름 고치기 ─────────────
+// [2026-11-30] 세무사님 「내용을 읽어보고 파일명을 고쳐서 관리하면서 응답을 해야 하는 거 아닌가?」 → 「맞다 고치고 커푸배하라」
+//  사건 「제출자료」로 들어간 파일은 저절로 정리(AutoTidy.js)가 읽고 이름을 고친다. 사건에 이어지지 않은 분(처음 오신 분·사건 없는 분·사건이 여럿이라 받아 둔 것)의 파일은
+//  「1 상담사건/이음챗」·「이음챗 받은 자리」에 있어 그 정리가 닿지 않았다 — 여기서 같은 규칙(tcBlandName_·tcRenameSuggest_)으로 읽어 고친다.
+//  뜻 없는 이름의 사진·PDF만, 서류 종류를 알 때만(모르면 그대로). 옛 이름은 파일 설명 칸과 글 기록(f.name)에 남고, 새 이름은 f.nm. 사진 묶기·PDF 나누기는 하지 않는다. GAS만(0원).
+//  1분 틱이 넥스 일감 뒤에 부른다(쓴 시간만큼 그 틱의 나머지 일이 줄어듦). 방마다 메모 rn = 아직 볼 글 번호.
+function eumLooseTick_(ms) {
+  var R = eumRows_(EUM_R_, EUM_RH_); if (!R.rows.length) return { n: 0 };
+  var pids = R.rows.filter(function (r) { return (eumRoomMemo_(r).rn || []).length; }).map(function (r) { return r.pid; });
+  if (!pids.length) return { n: 0 };
+  var until = Date.now() + (Number(ms) || 30000), n = 0;
+  for (var i = 0; i < pids.length; i++) {
+    if (Date.now() > until) break;
+    try { n += eumLooseRename_(pids[i], until); } catch (e) { try { console.error('이음챗 이름 고치기 ' + pids[i] + ': ' + (e && e.message || e)); } catch (e2) {} }
+  }
+  return { n: n };
+}
+function eumLooseOpen_(g) { return !g.사건ID && eumJson_(g.파일, []).some(function (f) { return !f.nm && Number(f.rd || 0) < 2 && eumFileKind_(f) !== 'file'; }); }
+function eumLooseRename_(pid, until) {
+  var x = eumRoom_(pid); if (!x) return 0;
+  var mids = (eumRoomMemo_(x.room).rn || []).slice(); if (!mids.length) return 0;
+  var M = eumRows_(EUM_M_, EUM_MH_), todo = [];
+  M.rows.forEach(function (g) {
+    if (mids.indexOf(g.mid) === -1 || g.사건ID) return; // 그사이 사건으로 옮겨졌으면 저절로 정리 몫
+    eumJson_(g.파일, []).forEach(function (f) { if (!f.nm && Number(f.rd || 0) < 2 && eumFileKind_(f) !== 'file') todo.push(String(f.fid)); });
+  });
+  var res = {}, n = 0;
+  for (var i = 0; i < todo.length; i++) {
+    if (Date.now() > until) break; // 남은 것은 다음 틱에
+    var r = null; try { r = eumLooseRenameOne_(todo[i], x.room); } catch (e) { r = { nm: '', done: false }; }
+    res[todo[i]] = r; if (r.nm) n++;
+  }
+  withLockStrict_(8000, function () {
+    var M2 = eumRows_(EUM_M_, EUM_MH_), open = {};
+    M2.rows.forEach(function (g) {
+      if (mids.indexOf(g.mid) === -1) return;
+      var arr = eumJson_(g.파일, []), ch = false;
+      arr.forEach(function (f) { var r = res[String(f.fid)]; if (!r) return; f.rd = r.done ? 2 : Number(f.rd || 0) + 1; if (r.nm) f.nm = r.nm; ch = true; });
+      if (ch) { g.파일 = JSON.stringify(arr); eumPut_(M2.sh, EUM_MH_, g); }
+      if (eumLooseOpen_(g)) open[g.mid] = 1;
+    });
+    var y = eumRoom_(pid); if (!y) return; var mm = eumRoomMemo_(y.room);
+    mm.rn = (mm.rn || []).filter(function (i) { return open[i]; }); if (!mm.rn.length) delete mm.rn;
+    y.room.메모 = JSON.stringify(mm); eumPut_(y.sh, EUM_RH_, y.room);
+  });
+  return n;
+}
+// 파일 하나 — {nm: 새 이름(안 바꿨으면 ''), done: 더 볼 것 없음}. 글이 아직 안 읽혔거나 종류를 모르면 한 번 더 본다(done false)
+function eumLooseRenameOne_(fid, room) {
+  var df = DriveApp.getFileById(fid), name = String(df.getName() || '');
+  if (!tcBlandName_(name)) return { nm: '', done: true }; // 고객이 뜻 있는 이름을 붙여 보낸 것은 그대로
+  var f = { id: fid, name: name, mimeType: String(df.getMimeType() || ''), modified: df.getLastUpdated().getTime(), dir: '' };
+  var text = ''; try { text = String(tc_docText_(f) || ''); } catch (e) { text = ''; }
+  var s = tcRenameSuggest_({ 사건명: String(room.이름 || '') }, f, text); // 사람은 서류의 성명이 이 방의 분일 때만 이름에 넣는다
+  if (!s || !s.name || s.name === name) return { nm: '', done: false };
+  var nn = String(s.name), ext = (/\.[A-Za-z0-9]{2,5}$/.exec(nn) || [''])[0], stem = ext ? nn.slice(0, -ext.length) : nn;
+  try { var ps = df.getParents(); if (ps.hasNext()) { var folder = ps.next(), k = 1; while (k < 30 && folder.getFilesByName(nn).hasNext()) { k++; nn = stem + ' (' + k + ')' + ext; } } } catch (e) {}
+  var m0 = df.getLastUpdated().getTime();
+  try { var d0 = String(df.getDescription() || ''); if (!/원래 이름:/.test(d0)) df.setDescription(('원래 이름: ' + name + (d0 ? ' · ' + d0 : '')).slice(0, 900)); } catch (e) {}
+  df.setName(nn);
+  try { var m1 = DriveApp.getFileById(fid).getLastUpdated().getTime(); if (m1 !== m0) tcMemCarry_(fid, m0, m1); } catch (e) {} // 글자 기억을 새 수정시각으로 옮김(다시 읽지 않게)
+  return { nm: nn, done: true };
 }
 // 고객 알림 문자 — 세무사님 글 앞머리 그대로, 주소 없이. 이미 보셨으면 안 보냄, 밤 9시~아침 8시에는 아침으로 미룸.
 function eumTickSms_(pid) {
