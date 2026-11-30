@@ -1939,7 +1939,7 @@
         page.drawImage(embedded, { x: 0, y: 0, width: embedded.width, height: embedded.height });
       }
       var pdfBytes = await outDoc.save();
-      var pdfName = '필기메모_' + new Date().toISOString().slice(0,16).replace(/[-:T]/g, '') + '.pdf';
+      var pdfName = '필기메모_' + new Date(Date.now() + 9 * 3600000).toISOString().slice(0,16).replace(/[-:T]/g, '') + '.pdf';   // [2026-12-01] 한국 시각으로(세계 표준시라 9시간 이르게 찍히던 것 — 스캔 도구 파일 이름과 같은 결함)
       return { name: pdfName, mimeType: 'application/pdf', base64Data: uint8ToBase64(pdfBytes) };
     };
     window.memoHandReset_ = function(){
