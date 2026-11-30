@@ -3188,18 +3188,14 @@
       return nxAiFindCases_(text).then(function(found){
         if (!found.list.length) return null;
         return pickCase(found, function(c){
-          if (!c.my_report_id) return { md: '**' + c.사건명 + '** — 아직 고객창구(my.netax.kr)에 연결되지 않아 체크리스트가 없습니다.', note: '[⚡바로 처리] ' + c.사건명 + ' 체크리스트 없음' };
-          return callGas('admin_get_case', { report_id: c.my_report_id }).then(function(res){
-            var cs = res && res.case ? res.case : {};
-            var items = cs.checklist || [], st = cs.submission_status || {};
-            var name = function(it){ return typeof it === 'string' ? it : (it && (it.item || it.name || it.label)) || ''; };
-            var done = items.filter(function(it){ return st[name(it)]; });
-            var md = '**' + c.사건명 + '** 체크리스트 — ' + done.length + '/' + items.length + ' 확보\n\n'
-              + items.map(function(it){ var n = name(it); return (st[n] ? '- ✅ ' : '- ⬜ ') + n; }).join('\n');
-            var miss = items.filter(function(it){ return !st[name(it)]; });
-            var say = '받을 서류 ' + nxAiSayCnt_(items.length) + '가지 중 ' + nxAiSayCnt_(done.length) + '가지가 들어왔습니다.' + (miss.length ? ' 아직 없는 것은 ' + name(miss[0]) + (miss.length > 1 ? ' 등 ' + nxAiSayCnt_(miss.length) + '가지입니다.' : '입니다.') : '');
-            return { say: say, md: md, note: '[⚡바로 처리] ' + c.사건명 + ' 체크리스트 ' + done.length + '/' + items.length + ' 확보' };
-          });
+          // [2026.11.30 옛 고객창구 걷음] 고객창구 체크리스트 대신 그 사건의 요청자료(서류 화면 증빙)로 답한다
+          var items = (c.증빙목록 || []).filter(function(e){ return e && e.source === 'requested' && !e.제안; });
+          if (!items.length) return { md: '**' + c.사건명 + '** — 요청자료가 아직 없습니다(서류 화면의 증빙에서 적습니다).', note: '[⚡바로 처리] ' + c.사건명 + ' 요청자료 없음' };
+          var done = items.filter(function(e){ return e.status === '확보됨'; }), miss = items.filter(function(e){ return e.status !== '확보됨'; });
+          var md = '**' + c.사건명 + '** 요청자료 — ' + done.length + '/' + items.length + ' 확보\n\n'
+            + items.map(function(e){ return (e.status === '확보됨' ? '- ✅ ' : '- ⬜ ') + (e.label || ''); }).join('\n');
+          var say = '받을 서류 ' + nxAiSayCnt_(items.length) + '가지 중 ' + nxAiSayCnt_(done.length) + '가지가 들어왔습니다.' + (miss.length ? ' 아직 없는 것은 ' + (miss[0].label || '') + (miss.length > 1 ? ' 등 ' + nxAiSayCnt_(miss.length) + '가지입니다.' : '입니다.') : '');
+          return { say: say, md: md, note: '[⚡바로 처리] ' + c.사건명 + ' 요청자료 ' + done.length + '/' + items.length + ' 확보' };
         }, '체크리스트');
       });
     }
@@ -3388,7 +3384,7 @@
     { id: 'today', name: '오늘', alias: [], says: ['오늘 할 일', '오늘 예약', '오늘 마감', '오늘 업무'], kind: 'gas', run: 'today', need: '', desc: '오늘 할 일·예약·마감' },
     { id: 'bookings', name: '예약', alias: [], says: ['예약 보여', '예약 목록', '예약 현황', '예약 대기'], kind: 'gas', run: 'bookings', need: '', desc: '예약 목록(승인 대기·앞으로 확정)' },
     { id: 'logs', name: '수금', alias: ['입금', '상담기록'], says: ['수금 내역', '수금 기록', '입금 내역', '상담 기록'], kind: 'gas', run: 'logs', need: 'client', desc: '고객 수금·상담 기록과 합계' },
-    { id: 'checklist', name: '체크리스트', alias: ['제출현황', '증빙현황'], says: ['제출 현황', '증빙 현황'], kind: 'gas', run: 'checklist', need: 'case', desc: '고객 창구 증빙 제출 현황' },
+    { id: 'checklist', name: '체크리스트', alias: ['제출현황', '증빙현황'], says: ['제출 현황', '증빙 현황'], kind: 'gas', run: 'checklist', need: 'case', desc: '요청자료(받을 서류) 확보 현황' },
     { id: 'contact', name: '연락처', alias: ['전화번호', '고객정보'], says: ['연락처', '전화번호', '휴대폰 번호', '고객 정보'], kind: 'gas', run: 'client_info', need: 'client', desc: '고객 연락처·주소·관련 사건' },
     { id: 'status', name: '상태', alias: ['진행상황'], says: ['진행 상황', '진행 상태', '사건 상태'], kind: 'gas', run: 'case_status', need: 'case', desc: '사건 진행 상태·최근 작업일지' },
     { id: 'deadline', name: '마감', alias: ['기한'], says: ['마감 임박', '기한 지난', '마감 보여'], kind: 'gas', run: 'deadlines', need: '', desc: '마감 임박·기한 지난 사건' },
@@ -4473,7 +4469,6 @@
           if (ok){ st.decisions[qi.it.id] = { d: 'done', at: nxAiTodayStr_(), text: qi.it.text, note: '답 반영: ' + qi.shown }; }
           else { st.decisions[qi.it.id] = null; fails.push('Q' + (qi.it.q || '') + ' 「' + (qi.payload.label || '') + '」: ' + ((x.r && (x.r.error || x.r.message)) || '반영 실패')); }
           nxAiCpUpdateItem_(st, qi.it);
-          if (ok && qi.payload.target === 'evMark' && x.r.my_report_id) callGas('admin_set_checklist_status', { report_id: x.r.my_report_id, item: qi.payload.label, submitted: true }).catch(function(){});
         }
       });
       if (fails.length) nxAiToast_('반영하지 못한 답 ' + fails.length + '개 — ' + fails.join(' / ').slice(0, 200) + ' — [확인]으로 다시 해 주세요.');
@@ -5506,7 +5501,6 @@
       return st.run('apply', Object.assign({ target: target, value: value, src: src || '세무사님 확인', label: ask.label || '' }, extra || {})).then(function(r){
         if (!r || !r.ok) throw new Error((r && (r.error || r.message)) || '반영 실패');
         nxAiToast_('반영했습니다 — ' + (r.message || ''));
-        if (target === 'evMark' && r.my_report_id) callGas('admin_set_checklist_status', { report_id: r.my_report_id, item: ask.label, submitted: true }).catch(function(){});
         // [2026.10.22 시험가동] 단추를 기다리는 동안(st.paused)엔 답한 질문을 바로 닫고 다음 질문에 답하시게 한다 — 칸 다시 맞추기(서버 약 90초)는
         //  답이 멈춘 뒤 한 번만(nxAiCpPausedRefresh_). 예전엔 답 하나마다 2분 넘게 기다려야 다음 질문을 누를 수 있었다
         if (st.paused || st.waiting){ st.decisions[it.id] = { d: 'done', at: nxAiTodayStr_(), text: it.text, note: '답 반영: ' + nxAiCpValueText_(value).slice(0, 80) }; if (/^(base|case:)/.test(String(target))) st.prNeedBasic = true; nxAiCpUpdateItem_(st, it); nxAiCpPausedRefresh_(st, refreshKeys); return; } // [2026.10.22 묶음 ㄱ3] 답한 줄만 뺀다 · [속도 S2] 기준일·사건 칸 답일 때만 ①도 다시 · [2026.10.23 ㅅ12차 — 점검표 143] 넥스가 묻는 중(waiting)에도 답을 모아 한 번만 맞춘다

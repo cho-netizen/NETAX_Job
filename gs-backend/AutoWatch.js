@@ -82,11 +82,11 @@ function awNoticeSeen_(body) { // 화면 [확인]: id 하나 또는 all
   return { ok: true, left: awNoticeList_().length };
 }
 
-// ---------- ① 고객창구 업로드 → 바로 읽기 줄 ----------
+// ---------- ① 고객이 보낸 서류(이음챗) → 바로 읽기 줄 ----------
 function awPortalUploaded_(wc, fileId) {
   if (!fileId) return;
   try { cpPrereadQueue_(fileId); } catch (e) {}
-  if (wc && wc.id) { try { cpFlowQueueAdd_(wc.id, '고객창구 업로드', 'read'); } catch (e) {} }
+  if (wc && wc.id) { try { cpFlowQueueAdd_(wc.id, '고객이 보낸 서류', 'read'); } catch (e) {} }
 }
 
 // ---------- ② 법령 개정 → 영향 받는 진행 사건 ----------

@@ -64,9 +64,9 @@
       <h3>대기중인 상담신청</h3>
       <div id="dashBookings"><div class="spinner">불러오는 중…</div></div>
     </div>
-    <!-- [2026.10.18 탭연결 14번] 고객이 고객창구(my.netax.kr)로 자료를 올려도 알림이 없어, 사건마다 증빙확보·작업관리를 열어 봐야 했다 -->
+    <!-- [2026.11.30] 세무사님이 아직 안 읽은 이음챗 방(새 글·어느 사건인지 못 정한 파일) — 없으면 카드가 숨는다. 예전 「고객 올린 자료」(옛 고객창구 체크리스트) 자리 -->
     <div class="card">
-      <h3>고객 올린 자료</h3>
+      <h3>이음챗 새 글</h3>
       <div id="dashUploads"><div class="spinner">불러오는 중…</div></div>
     </div>
     <div class="card">
@@ -433,50 +433,27 @@
     if (typeof goToView_ === 'function') goToView_('collections');
   });
 
-  // [2026.10.18 탭연결 14번] 고객창구 제출 중 아직 확인(확보완료) 안 한 것 — 체크리스트 항목은 증빙확보 요청자료가 '확보됨'이
-  // 아닌 것만, 체크리스트 밖 "기타 제출"은 최근 14일 것만. 줄을 누르면 그 사건 증빙확보로 가서 확인 후 [확보완료]를 누른다.
+  // [2026.11.30 옛 고객창구 걷음] 예전엔 고객창구 체크리스트 제출 중 확인 안 한 것을 보였다. 고객 쪽 문이 이음챗 하나가 되어,
+  //  세무사님이 아직 안 읽은 이음챗 방(새 글·어느 사건인지 못 정한 파일)을 보인다. 없으면 카드가 숨고, 줄을 누르면 그 방이 열린다.
   function loadDashUploads_(){
     var box = document.getElementById('dashUploads');
-    Promise.all([dashCases_(), callGas('admin_list', { module: 'my' })]).then(function(rs){
-      var cases = (rs[0] && rs[0].cases) || [];
-      var byReport = {};
-      ((rs[1] && rs[1].cases) || []).forEach(function(mc){ byReport[mc.report_id] = mc; });
-      var since = Date.now() - 14 * 86400000;
-      var rows = [];
-      cases.forEach(function(c){
-        if (!c.my_report_id || c.상태 === '완료') return;
-        var mc = byReport[c.my_report_id];
-        if (!mc) return;
-        var st = mc.submission_status || {};
-        var gotLabels = {};
-        (c.증빙목록 || []).forEach(function(e){ if (e.status === '확보됨') gotLabels[e.label || ''] = 1; });
-        var items = [], latest = '';
-        Object.keys(st).forEach(function(k){
-          if (k === '_extra') return;
-          var s = st[k];
-          if (!s || !s.submitted || gotLabels[k]) return;
-          items.push(k);
-          if (String(s.uploadedAt || '') > latest) latest = String(s.uploadedAt || '');
-        });
-        var extra = (Array.isArray(st._extra) ? st._extra : []).filter(function(x){ return x && x.uploadedAt && new Date(x.uploadedAt).getTime() >= since; });
-        extra.forEach(function(x){ if (String(x.uploadedAt) > latest) latest = String(x.uploadedAt); });
-        if (!items.length && !extra.length) return;
-        rows.push({ c: c, items: items, extra: extra.length, latest: latest });
-      });
+    callGas('eum_admin', { op: 'rooms' }).then(function(res){
+      var rows = ((res && res.rooms) || []).filter(function(r){ return r && (r.unread > 0 || r.hold); });
       dashCardShow_(box, rows.length > 0);
       if (!rows.length){ box.innerHTML = ''; return; }
-      rows.sort(function(a, b){ return b.latest.localeCompare(a.latest); });
-      box.innerHTML = '<table class="list-table"><tr><th>올린 날</th><th>사건명</th><th>자료</th></tr>' + rows.map(function(r){
-        var what = r.items.slice(0, 3).join(', ') + (r.items.length > 3 ? ' 외 ' + (r.items.length - 3) + '건' : '') + (r.extra ? (r.items.length ? ' · ' : '') + '기타 제출 ' + r.extra + '개' : '');
-        return '<tr data-up-case="' + esc(r.c.id) + '" style="cursor:pointer;" title="눌러서 이 사건 서류 탭에서 확인"><td style="white-space:nowrap;">' + esc(String(r.latest).slice(0, 10)) + '</td><td>' + '<span class="nx-cut" style="max-width:220px;" title="' + esc(r.c.사건명 || '') + '">' + esc(r.c.사건명 || '') + '</span>' + '</td><td>' + esc(what) + '</td></tr>';
+      var two = function(n){ return ('0' + n).slice(-2); };
+      box.innerHTML = '<table class="list-table"><tr><th>때</th><th>고객</th><th>내용</th></tr>' + rows.slice(0, 12).map(function(r){
+        var d = r.at ? new Date(r.at) : null;
+        var when = d ? two(d.getMonth() + 1) + '-' + two(d.getDate()) + ' ' + two(d.getHours()) + ':' + two(d.getMinutes()) : '';
+        var what = (r.unread ? '새 글 ' + r.unread : '') + (r.hold ? (r.unread ? ' · ' : '') + '받은 파일 — 어느 사건인지 정하기' : '');
+        return '<tr data-eum-room="' + esc(r.pid) + '" style="cursor:pointer;" title="눌러서 이 대화방 열기"><td style="white-space:nowrap;">' + esc(when) + '</td><td>' + '<span class="nx-cut" style="max-width:220px;" title="' + esc(r.name || '') + '">' + esc(r.name || '') + (r.isNew ? ' (새 문의)' : '') + '</span>' + '</td><td>' + esc(what) + '</td></tr>';
       }).join('') + '</table>';
-    }).catch(function(e){ box.innerHTML = '<div class="empty-row">오류: ' + esc(e && e.message ? e.message : e) + '</div>'; });
+    }).catch(function(){ dashCardShow_(box, false); box.innerHTML = ''; });
   }
   document.getElementById('dashUploads').addEventListener('click', function(e){
-    var tr = e.target.closest('tr[data-up-case]');
+    var tr = e.target.closest('tr[data-eum-room]');
     if (!tr) return;
-    var caseId = tr.getAttribute('data-up-case');
-    if (typeof nxCaseJump_ === 'function') nxCaseJump_('docs', caseId);
+    if (typeof nxEumOpenRoom_ === 'function') nxEumOpenRoom_(tr.getAttribute('data-eum-room'));
   });
 
   function loadDashBookings(){
@@ -1311,7 +1288,7 @@
         html += row('❓ <b>개발자 질문</b> ' + esc(q.title) + (q.body ? '<div style="font-size:12px; color:var(--sub); white-space:pre-wrap;">' + esc(String(q.body).slice(0, 400)) + '</div>' : '') + '<div style="margin-top:4px;"><button type="button" class="ghost-btn sm" data-dashqans="' + esc(q.id) + '">답하기</button></div>');
       });
       var ups = r.uploads || [];
-      if (ups.length) html += row('<details><summary style="cursor:pointer;"><b>📥 고객이 보낸 서류 ' + ups.length + '건</b>(최근 7일, 고객창구·카카오) — 사건 서류 탭에서 확인</summary>'
+      if (ups.length) html += row('<details><summary style="cursor:pointer;"><b>📥 고객이 보낸 서류 ' + ups.length + '건</b>(최근 7일, 이음챗·카카오) — 사건 서류 탭에서 확인</summary>'
         + ups.slice(0, 15).map(function(u){ return '<div style="font-size:12px; color:var(--sub); padding-top:2px;">' + esc(String(u.at).slice(5)) + ' · ' + esc(u.경로 || '') + ' · ' + esc(u.사건 || u.rid || '') + ' — ' + esc((u.항목 ? u.항목 + ': ' : '') + (u.파일 || '')) + (u.caseId ? '' : ' (연결된 사건 없음)') + '</div>'; }).join('') + '</details>');
       var kes = r.kakaoErrors || [];
       if (kes.length) html += row('<details><summary style="cursor:pointer; color:#b3261e;"><b>⚠ 카카오 상담봇 오류 ' + kes.length + '건</b>(최근 7일) — 파일 저장 실패면 고객에게 다시 받아야 합니다</summary>'

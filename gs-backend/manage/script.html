@@ -2146,7 +2146,7 @@
     if (!c) return Promise.resolve(null);
     if (c.폴더ID) return Promise.resolve(c);
     if (String(c.업무유형 || '') !== '상담'){
-      // 상담이 아닌데 폴더가 없는 옛 사건 — 업무유형은 그대로 두고 폴더만 만든다(처리개요 고객창구 [연결]과 같은 ensure_case_folder)
+      // 상담이 아닌데 폴더가 없는 옛 사건 — 업무유형은 그대로 두고 폴더만 만든다(ensure_case_folder)
       return callGas('ensure_case_folder', { id: c.id }).then(function(r){
         if (!r || r.success === false || !r.folderId){ showToast((r && r.message) || '사건 폴더를 만들지 못했습니다.'); return null; }
         c.폴더ID = r.folderId;
@@ -2161,7 +2161,7 @@
       title: '업무유형 정하기',
       // purpose는 조사까지 붙여 받는다(예: '메모를', '문서를', '상담 녹음을') — 기본 '증빙을'
       message: '"' + (c.사건명 || '이 사건') + '"은(는) 상담 사건이라 아직 사건 폴더가 없습니다.\n\n' +
-        (purpose || '증빙을') + ' 올리려면 이 사건의 업무유형을 골라 주세요. 고르면 업무유형이 바뀌고(사건명도 함께), 사건 폴더가 만들어지며 고객창구(my.netax.kr)도 연결됩니다.\n\n' +
+        (purpose || '증빙을') + ' 올리려면 이 사건의 업무유형을 골라 주세요. 고르면 업무유형이 바뀌고(사건명도 함께), 사건 폴더가 만들어집니다.\n\n' +
         '· 신고 — 신고서를 작성하는 사건(법정기한 자동 계산)\n· 자문 — 검토서·보고서를 작성하는 사건',
       buttons: buttons
     }).then(function(upType){

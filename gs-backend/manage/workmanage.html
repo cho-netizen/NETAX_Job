@@ -249,7 +249,6 @@
   var workShowingNewForm = false;
   var wcViews_ = null; // [2026-11-14] 세 가지 보기 도우미(nxSplitViews_) — 이 파일 맨 아래에서 만든다
   var workManageLoaded = false;
-  var workMyPortalByReportId = {}; // report_id -> my.netax.kr 케이스(체크리스트·제출현황) — 현황 배지 표시용
 
   function initWorkManage(){
     if (workManageLoaded) return;
@@ -386,16 +385,6 @@
     }).catch(function(){
       workCaseList.innerHTML = '<div class="log-empty">불러오지 못했습니다.</div>';
     });
-    // my.netax.kr 연결·제출현황 배지용 — 실패해도 목록 자체는 정상 동작해야 하므로 별도·조용히 시도.
-    callGas('admin_list', { module: 'my' }).then(function(res){
-      workMyPortalByReportId = {};
-      (res.cases || []).forEach(function(c){ workMyPortalByReportId[c.report_id] = c; });
-      renderWorkCaseList();
-      if (workSelectedCaseId){
-        var still2 = workCases.filter(function(c){ return c.id === workSelectedCaseId; })[0];
-        if (still2 && !wcIsTyping_() && !wcHasUnsaved_()) renderWorkCaseDetail(still2); // [2026-11-14 전수조사] 쓰는 중·고친 값이 있으면 덮지 않는다
-      }
-    }).catch(function(){});
   }
 
   function workProgress(caseObj){
@@ -408,21 +397,6 @@
       });
     })(caseObj.하위업무);
     return { total: total, done: done };
-  }
-
-  // my.netax.kr 연결·체크리스트 제출현황을 짧은 문구로 — 작업관리는 현황만 보여주는 화면이라
-  // (실제 연결·항목추가는 사건처리 화면에서) 여기서는 읽기전용 배지만 붙인다.
-  // [2026.09 버그수정] "🔗 포털연결됨"/"🔗 포털 0/1"처럼 아이콘 뒤에 또 "포털"을 반복해서
-  // 굳이 안 적어도 되는 글자가 붙어있었다 — 아이콘 자체가 이미 "포털 연결"을 뜻하므로,
-  // 연결만 됐으면 아이콘만, 제출현황이 있으면 숫자만 최대한 짧게 붙인다.
-  function workMyPortalBadgeText_(c){
-    if (!c.my_report_id) return '';
-    var mc = workMyPortalByReportId[c.my_report_id];
-    if (!mc) return ' · 🔗';
-    var checklist = mc.checklist || [];
-    var status = mc.submission_status || {};
-    var done = checklist.filter(function(item){ return status[item] && status[item].submitted; }).length;
-    return checklist.length ? (' · 🔗 ' + done + '/' + checklist.length) : ' · 🔗';
   }
 
   function renderWorkCaseList(){
@@ -494,7 +468,7 @@
         '<div class="log-date"' + (overdue ? ' style="color:#b3261e; font-weight:700;" title="기한 지남"' : dateStyle) + '>' + escapeHtml(c.법정일 ? fmtDateShort_(c.법정일) : noDeadlineText) + '</div>' +
         '<div class="log-text"><b>' + escapeHtml(custName || '(고객명 없음)') + '</b>' + (subBits.length ? ' <span style="color:var(--sub);">' + subBits.join(' ') + '</span>' : '') +
         '<div style="color:var(--sub); font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">' + escapeHtml(WORK_SEMOK_LABELS[c.세목] || c.세목 || '') + (c.업무유형 ? ' · ' + escapeHtml(c.업무유형) : '') + ' · ' + escapeHtml(c.상태 || '') +
-        (prog.total ? (' · 하위업무 ' + prog.done + '/' + prog.total) : '') + workMyPortalBadgeText_(c) + '</div></div>';
+        (prog.total ? (' · 하위업무 ' + prog.done + '/' + prog.total) : '') + '</div></div>';
       row.setAttribute('data-ms-id', String(c.id)); // [2026-11-14] 카드만 보기의 ◀ ▶ 넘기는 순서 = 이 목록 순서
       row.addEventListener('click', function(){ wcOpenCase_(c.id); });
       workCaseList.appendChild(row);
@@ -662,7 +636,7 @@
       var tmpRow_ = nxCaseCreateLater_(payload, { onDone: function(res){ wcAfterCreate_(res); } });
       workSelectedCaseId = payload.id;
       renderWorkCaseList(); renderWorkCaseDetail(nxFindCase_(payload.id) || tmpRow_);
-      showToast('사건을 등록했습니다 — 폴더·고객창구는 뒤에서 만듭니다.', 'success');
+      showToast('사건을 등록했습니다 — 폴더는 뒤에서 만듭니다.', 'success');
       function wcAfterCreate_(res){
         if (res.case && String(workSelectedCaseId) === String(res.case.id) && !workShowingNewForm && typeof wcIsTyping_ === 'function' && !wcIsTyping_() && !wcHasUnsaved_()) { renderWorkCaseList(); renderWorkCaseDetail(nxFindCase_(res.case.id) || res.case); }
         // [2026.09 버그수정] 동명이인인데 전화번호가 달라 새 고객으로 등록된 경우, 서버가
@@ -738,7 +712,6 @@
       '<label id="wcEditBaseDateWrap" class="nx-fl"><span id="wcEditBaseDateLabel">기준일</span> <input type="date" id="wcEditBaseDate" value="' + escapeHtml(c.기준일 || '') + '"></label>' +
       // 완료 상태에서는 이름표가 "완료일"(아래 onEditUptypeChange 참고). 자동계산 유형도 직접 고칠 수 있게 늘 보인다(2026.09.18).
       '<label id="wcEditManualDeadlineLabel" class="nx-fl" style="font-weight:600; color:var(--ink);"><span id="wcEditManualDeadlineText">' + escapeHtml(isCompleted ? '완료일' : workDeadlineFieldLabel_(c.업무유형)) + '</span> <input type="date" id="wcEditManualDeadline" value="' + escapeHtml(c.법정일 || '') + '"></label>' +
-      (workMyPortalBadgeText_(c) ? ' <span class="nx-fl">' + escapeHtml(workMyPortalBadgeText_(c).replace(/^ · /, '')) + '</span>' : '') +
       '</div>' +
       '<div style="margin-bottom:14px;">' +
       // [2026.11.14 ㉤] 「진행메모/처리내용」 → 「의뢰 요약」(서버·넥스가 의뢰 내용으로 읽는 칸). 처리 계획·결과는 아래 「작업일지에 적기」로(이미 적힌 글은 그대로)
@@ -976,7 +949,7 @@
       if (!sub || sub.error || !sub.reportFolderId) return;
       return callGas('listFolder', { folderId: sub.reportFolderId }).then(function(res){
         var hasHtml = !res.error && (res.files || []).some(function(f){ return /\.html?$/i.test(f.name); });
-        if (!hasHtml) warnings.push('고객에게 발행된 보고서(.html)가 아직 없습니다.');
+        if (!hasHtml) warnings.push('보고서 완성본(.html)이 아직 없습니다.');
       });
     }).catch(function(){});
     return Promise.all([payCheck, repCheck]).then(function(){ return warnings; });

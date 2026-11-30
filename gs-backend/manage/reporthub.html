@@ -223,7 +223,7 @@
 
     // [2026.09.17 신규] "보고서 모음 정비" → [2026.11.14 넓힘] 세무사님 "모든 보고서는 보고서명 정식 명명규칙에 따르도록" / "보고서폴더로 합치자" / "권장대로 하라"
     //  ① 폴더 합치기: 사건마다 「보고서_내부」를 「보고서」로 이름만 바꾸고 「보고서_외부」 파일을 그 안으로(폴더 ID 그대로, 빈 옛 폴더는 휴지통)
-    //  ② 파일 정리: 미리 보기(옛 이름 → 새 이름 · 옛 자리 → 「보고서」) — 종류·세부명칭은 줄마다 고치고, 고른 줄만 적용. 고객 창구에 새로 보이게 되는 줄은 표시.
+    //  ② 파일 정리: 미리 보기(옛 이름 → 새 이름 · 옛 자리 → 「보고서」) — 종류·세부명칭은 줄마다 고치고, 고른 줄만 적용.
     //  같은 사건에 같은 새 이름이 둘 이상이면 고르지 않은 채로 둔다(9-17 "내용이 다르면 사람이 직접 세부명칭을 정해야 한다"). 적용·합치기마다 옮긴 목록을 남기고 되돌릴 수 있다.
     function rhOpenFilenameCleanupModal_(){
       var overlay = document.createElement('div');
@@ -280,7 +280,6 @@
               var flag = [];
               if (r.collide) flag.push('<span style="color:#b42318;">겹침</span>');
               if (r.check) flag.push('<span style="color:#b35900;">확인</span>');
-              if (r.customerVisible && r.oldDir !== '보고서_외부') flag.push('<span style="color:#1a56b3;" title="옮기면 고객 창구(my.netax.kr)에 새로 보입니다">고객 창구에 보이게 됨</span>');
               var lock = !!r.pairOf;
               return '<tr data-row="' + esc(r.rowId) + '" style="border-bottom:1px solid var(--line);">' +
                 '<td style="' + TD + '"><input type="checkbox" data-k="pick"' + (r.pick ? ' checked' : '') + (lock ? ' disabled title="원본 .md 줄을 따라갑니다"' : '') + '></td>' +

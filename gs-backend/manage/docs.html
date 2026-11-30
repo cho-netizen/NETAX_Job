@@ -398,8 +398,8 @@
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
-<!-- 스캔(원근보정·자동인식·문서구분) 공용 도구 — my.netax.kr 고객창구의 자료제출함과 동일한
-     코드를 netax.kr에서 그대로 불러 쓴다(중복 이식 대신 공용 모듈로 분리, 2026.09). -->
+<!-- 스캔(원근보정·자동인식·문서구분) 공용 도구 — netax.kr에 둔 공용 모듈을 그대로 불러 쓴다(2026.09).
+     함께 쓰던 옛 고객창구 자료제출함은 2026-11-30 이음챗으로 바뀌며 걷었다. -->
 <script src="https://netax.kr/shared/scan-tool.js"></script>
 <!-- [2026.10.19 3번] 4.0.379 pdf.min.js는 cdnjs에 없어(404 — 4.x는 .mjs만) pdfjsLib가 늘 비어 있었다. 같은 API의 3.11.174 UMD 판으로 -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
@@ -875,12 +875,6 @@
       // (loadWorkCases가 채우는 workCases)는 갱신되지 않아, 증빙관리에서 증빙을 추가해도
       // 작업관리의 완료조건 판정(checkCompletionReadiness_)이 옛 증빙목록으로 판단했다.
       if (typeof loadWorkCases === 'function') loadWorkCases();
-      if (c.my_report_id){
-        callGas('admin_get_case', { report_id: c.my_report_id }).then(function(res2){
-          if (res2.success === false) return;
-          docsRenderEvidenceList_(c, 'requested', 'docsEvListRequested', (res2.case && res2.case.submission_status) || {});
-        }).catch(function(){});
-      }
       return res;
     }).catch(function(err){ showToast('저장 중 오류: ' + nxErrText_(err), 'error'); throw err; });
   }
@@ -889,13 +883,10 @@
     var entry = Object.assign({ id: 'ev_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6) }, entryPartial);
     var newList = (c.증빙목록 || []).concat([entry]);
     var saved = docsSaveEvidence_(c, newList);
-    if (entryPartial.source === 'requested' && c.my_report_id){
-      callGas('admin_add_checklist_item', { report_id: c.my_report_id, item: entryPartial.label }).catch(function(){});
-    }
     return saved;
   }
 
-  function docsRenderEvidenceList_(c, source, containerId, submissionStatus){
+  function docsRenderEvidenceList_(c, source, containerId){
     var box = document.getElementById(containerId);
     if (!box) return;
     // [2026.11.27] 접힌 증빙 칸 제목의 건수도 같이 새로(추가·삭제 뒤 「아직 없음」이 남던 것)
@@ -907,18 +898,14 @@
       var row = document.createElement('div');
       row.className = 'log-entry';
       var got = entry.status === '확보됨';
-      // [2026.09 버그수정] my.netax.kr에서 고객이 이미 올렸는데 여기(증빙목록)엔 반영이
-      // 안 돼 "미확보"로 남아있는 경우를 놓치지 않도록 안내를 덧붙인다.
-      var sub = (!got && submissionStatus) ? submissionStatus[entry.label || ''] : null;
       row.innerHTML =
         '<div class="log-date" style="color:' + (got ? 'var(--navy)' : 'var(--sub)') + ';">' + escapeHtml(entry.status || '') + '</div>' +
-        '<div class="log-text"><b>' + escapeHtml(entry.label || '') + '</b>' + (entry.제안 ? ' <span style="color:#7a5c14; font-size:11.5px; font-weight:700;" title="장부·규칙이 올린 제안 — 아직 고객 창구에는 안 보임">제안(' + escapeHtml(entry.제안) + ')</span>' : '') +
+        '<div class="log-text"><b>' + escapeHtml(entry.label || '') + '</b>' + (entry.제안 ? ' <span style="color:#7a5c14; font-size:11.5px; font-weight:700;" title="장부·규칙이 올린 제안 — 「요청으로 넣기」를 누르면 요청자료가 됩니다">제안(' + escapeHtml(entry.제안) + ')</span>' : '') +
         (entry.note ? '<br><span style="color:var(--sub); font-size:12.5px;">' + escapeHtml(entry.note) + '</span>' : '') +
-        (sub && sub.submitted ? '<br><span style="color:#7a5c14; font-size:12.5px; font-weight:600;">📤 고객이 이미 제출함(' + escapeHtml(sub.fileName || '') + (sub.uploadedAt ? ', ' + escapeHtml(String(sub.uploadedAt).slice(0, 10)) : '') + ') — 확인 후 확보완료로 표시하세요</span>' : '') +
         '</div>' +
         (source !== 'auto' ? '<button type="button" class="ghost-btn docsEvToggleBtn sm">' + (got ? '미확보로' : '확보완료') + '</button>' : '') +
         (source === 'requested' ? '<button type="button" class="ghost-btn docsEvRenameBtn sm">이름변경</button>' : '') +
-        (source === 'requested' && entry.제안 && c.my_report_id ? '<button type="button" class="ghost-btn docsEvShowBtn sm" title="고객 창구(my.netax.kr) 체크리스트에 올립니다">고객에게 보이기</button>' : '') + // [2026.11.12 계획서 ②]
+        (source === 'requested' && entry.제안 ? '<button type="button" class="ghost-btn docsEvShowBtn sm" title="제안 표시를 떼고 요청자료로 둡니다 — 고객에게는 이음챗으로 말씀하십니다">요청으로 넣기</button>' : '') + // [2026.11.12 계획서 ② → 11.30 고객창구 걷음]
         '<span class="log-del" title="삭제">✕</span>';
       if (source !== 'auto'){
         row.querySelector('.docsEvToggleBtn').addEventListener('click', function(){
@@ -928,28 +915,18 @@
             return Object.assign({}, e, { status: nowGot ? '확보됨' : '미확보', 확보일: nowGot ? nxLocalDateStr_() : e.확보일 });
           });
           docsSaveEvidence_(c, newList);
-          // [2026.09 버그수정] 요청자료를 회계사가 여기서 확보완료/미확보로 바꾸면, 고객이
-          // my.netax.kr에서 보는 체크리스트에도 같이 반영한다 — 안 그러면 회계사가 직접
-          // 구한 자료도 고객 화면엔 계속 "미제출"로 남아 고객이 괜히 또 챙겨 올릴 수 있다.
-          if (source === 'requested' && c.my_report_id && entry.label && !entry.제안){
-            callGas('admin_set_checklist_status', { report_id: c.my_report_id, item: entry.label, submitted: nowGot }).catch(function(){});
-          }
         });
       }
       // [2026.09 버그수정] 요청자료 이름을 오타 등으로 고치고 싶을 때 지금까진 지우고
       // 새로 추가하는 수밖에 없었는데, 그러면 고객이 이미 올린 파일의 제출상태(옛 이름으로
       // 연결됨)와 연결이 끊겨 "이미 제출함" 안내가 조용히 사라졌다 — 제출상태까지 같이
       // 옮겨주는 이름변경을 추가한다.
-      // [2026.11.12 계획서 ②] 제안 줄을 고객 창구 체크리스트에 올리고 제안 표시를 뗀다
+      // [2026.11.30 옛 고객창구 걷음] 제안 줄을 요청자료로 받아들인다(제안 표시만 뗀다 — 예전엔 고객 창구 체크리스트에 올렸다)
       var showBtn = row.querySelector('.docsEvShowBtn');
       if (showBtn){
         showBtn.addEventListener('click', function(){
-          showBtn.disabled = true; showBtn.textContent = '올리는 중…';
-          callGas('admin_add_checklist_item', { report_id: c.my_report_id, item: entry.label }).then(function(r){
-            if (r && r.success === false){ showToast(r.message || '고객 창구에 올리지 못했습니다', 'error'); showBtn.disabled = false; showBtn.textContent = '고객에게 보이기'; return; }
-            var newList = (c.증빙목록 || []).map(function(e){ if (e.id !== entry.id) return e; var x = Object.assign({}, e); delete x.제안; delete x.제안때; x.고객표시일 = nxLocalDateStr_(); return x; });
-            docsSaveEvidence_(c, newList); showToast('「' + (entry.label || '') + '」을 고객 창구 체크리스트에 올렸습니다.', 'success');
-          }).catch(function(e){ showToast('고객 창구에 올리지 못했습니다: ' + nxErrText_(e), 'error'); showBtn.disabled = false; showBtn.textContent = '고객에게 보이기'; });
+          var newList = (c.증빙목록 || []).map(function(e){ if (e.id !== entry.id) return e; var x = Object.assign({}, e); delete x.제안; delete x.제안때; return x; });
+          docsSaveEvidence_(c, newList); showToast('「' + (entry.label || '') + '」을 요청자료로 넣었습니다.', 'success');
         });
       }
       if (source === 'requested'){
@@ -958,27 +935,18 @@
           if (newLabel === null) return;
           newLabel = newLabel.trim();
           if (!newLabel || newLabel === entry.label) return;
-          var oldLabel = entry.label;
           var newList = (c.증빙목록 || []).map(function(e){
             return e.id === entry.id ? Object.assign({}, e, { label: newLabel }) : e;
           });
           docsSaveEvidence_(c, newList);
-          if (c.my_report_id && oldLabel){
-            callGas('admin_rename_checklist_item', { report_id: c.my_report_id, old_item: oldLabel, new_item: newLabel }).catch(function(){});
-          }
           });
         });
       }
       row.querySelector('.log-del').addEventListener('click', function(){
-        // [2026.11.01] 기본서(닐슨 5 실수 막기) — 지우면 고객창구 점검표에서도 함께 빠지므로 한 번 묻는다
-        nxConfirm_('「' + (entry.label || '이 항목') + '」을 목록에서 지울까요?' + (source === 'requested' && c.my_report_id ? '\n고객창구(my.netax.kr) 점검표에서도 함께 빠집니다.' : ''), '지우기').then(function(ok){ if (!ok) return;
+        // [2026.11.01] 기본서(닐슨 5 실수 막기) — 지우기 전에 한 번 묻는다
+        nxConfirm_('「' + (entry.label || '이 항목') + '」을 목록에서 지울까요?', '지우기').then(function(ok){ if (!ok) return;
         var newList = (c.증빙목록 || []).filter(function(e){ return e.id !== entry.id; });
         docsSaveEvidence_(c, newList);
-        // [2026.09 버그수정] 요청자료를 지워도 my.netax.kr 쪽 체크리스트엔 지저분한 옛 항목이
-        // 그대로 남아있었다 — 같이 지운다.
-        if (source === 'requested' && c.my_report_id && entry.label && !entry.제안){
-          callGas('admin_remove_checklist_item', { report_id: c.my_report_id, item: entry.label }).catch(function(){});
-        }
         });
       });
       box.appendChild(row);
@@ -1071,7 +1039,7 @@
       '<div id="docsEvListManual"></div>' +
       '</div>' +
       '<div>' +
-      '<div style="font-size:12px; font-weight:600; color:var(--sub); margin-bottom:6px;">요청자료 <span class="tc-x" title="고객에게 요청 — 고객창구에 연결돼 있으면 그 체크리스트에도 자동 반영">(고객에게 요청 — 고객창구에 연결돼 있으면 그 체크리스트에도 자동 반영)</span></div>' +
+      '<div style="font-size:12px; font-weight:600; color:var(--sub); margin-bottom:6px;">요청자료 <span class="tc-x" title="고객에게 받을 자료 — 고객에게는 이음챗으로 말씀하시고, 받으면 확보완료로 표시합니다">(고객에게 받을 자료)</span></div>' +
       '<div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">' +
       '<input title="예: 매매계약서" type="text" id="docsEvReqLabel" placeholder="요청할 자료명" style="flex:1; min-width:140px;">' +
       '<input title="메모" type="text" id="docsEvReqNote" placeholder="메모(선택)" style="flex:1; min-width:140px;">' +
@@ -1083,19 +1051,6 @@
     docsRenderEvidenceList_(c, 'auto', 'docsEvListAuto');
     docsRenderEvidenceList_(c, 'manual', 'docsEvListManual');
     docsRenderEvidenceList_(c, 'requested', 'docsEvListRequested');
-    // [2026.09 버그수정] 증빙목록(여기, 회계사가 수동으로만 확보/미확보를 바꾸는 곳)과
-    // my.netax.kr의 제출상태(고객이 실제로 올렸는지, 완전히 다른 시트)가 서로 동기화되지
-    // 않아서, 고객이 이미 올렸는데도 여기선 계속 "미확보"로 남아있는 문제가 있었다. 두
-    // 저장소를 하나로 합치는 대신(위험도가 큼), "요청자료" 목록을 그릴 때 my포털 제출현황을
-    // 같이 조회해서 이미 제출된 항목에 안내를 띄우는 방식으로 최소 침습적으로 연결한다 —
-    // 확보 여부 확정은 여전히 회계사가 확인 버튼을 눌러야 한다(고객이 엉뚱한 파일을 올렸을
-    // 수도 있으므로 자동으로 확보됨 처리하지 않음).
-    if (c.my_report_id){
-      callGas('admin_get_case', { report_id: c.my_report_id }).then(function(res){
-        if (res.success === false) return;
-        docsRenderEvidenceList_(c, 'requested', 'docsEvListRequested', (res.case && res.case.submission_status) || {});
-      }).catch(function(){});
-    }
 
     document.getElementById('docsEvAutoAddrBtn').addEventListener('click', function(){
       if (typeof openAddressSearchModal_ !== 'function'){ showToast('주소검색 기능을 불러오지 못했습니다.', 'error'); return; }
@@ -2001,8 +1956,7 @@
 
   // ============================================================
   // 스캔 — netax.kr/shared/scan-tool.js(공용 스캔 도구)를 그대로 불러 쓴다. 원근보정·자동인식·
-  // "문서 구분" 로직은 my.netax.kr 고객창구의 자료제출함과 완전히 같은 코드를 공유한다
-  // (중복 이식이 아님 — 여기서 고치면 고객창구에도 동시에 반영된다).
+  // "문서 구분" 로직이 그 안에 있다(함께 쓰던 옛 고객창구 자료제출함은 2026-11-30 걷음).
   // ============================================================
   function docsOpenScanModal_(initialFiles){
     NetaxScan.open({

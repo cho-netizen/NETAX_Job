@@ -898,7 +898,7 @@
             btn.disabled = true;
             callGas('client_merge_clients', { keepId: keepId, mergeIds: mergeIds }).then(function(res){
               if (res.success === false){ showToast(res.message || '합치기 실패', 'error'); btn.disabled = false; return; }
-              showToast('사건 ' + res.movedCases + '건, 자문내역 ' + res.movedLogs + '건, 사건별 관계자 등록 ' + (res.movedPartyLinks || 0) + '건을 옮기고(my.netax.kr ' + res.movedMyPages + '건 표시명도 정리) 고객 ' + res.deletedClients + '명을 합쳤습니다.', 'success');
+              showToast('사건 ' + res.movedCases + '건, 자문내역 ' + res.movedLogs + '건, 사건별 관계자 등록 ' + (res.movedPartyLinks || 0) + '건을 옮기고 고객 ' + res.deletedClients + '명을 합쳤습니다.', 'success');
               loadClients();
               load();
               if (typeof loadWorkCases === 'function') loadWorkCases();

@@ -472,15 +472,15 @@ function commSeamList_() {
   var need = function (have, list, where) { var miss = list.filter(function (n) { return have.indexOf(n) === -1; }); return miss.length ? where + '에 없음: ' + miss.join(', ') : ''; };
   var seamList = [
     // [2026.11.14 보고서 정식 이름·한 폴더] 세무사님 "모든 보고서는 보고서명 정식 명명규칙에 따르도록" / "보고서폴더로 합치자" — 보고서 탭·넥스 저장 두 길·고객 창구·밤 갱신이 같은 함수(Code.js reportSaveTarget_)를 거친다
-    { 길: '보고서 정식 이름·「보고서」 한 폴더(보고서 탭 uploadFile · 넥스 save_file_to_folder/export_to_google_doc → nxCaseReportTarget_ · 고객 창구 외부보고서 .html만)', fn: function () {
+    { 길: '보고서 정식 이름·「보고서」 한 폴더(보고서 탭 uploadFile · 넥스 save_file_to_folder/export_to_google_doc → nxCaseReportTarget_ · 발행본은 외부보고서 .html만)', fn: function () {
       if (typeof reportCanonName_ !== 'function' || typeof reportSaveTarget_ !== 'function' || typeof reportIsCustomerVisible_ !== 'function') return '정식 이름 함수가 이 판에 없음';
       if (typeof nxCaseReportTarget_ !== 'function') return '넥스 저장이 정식 이름 함수를 거치지 않음';
       const a = reportCanonName_({ kind: '개별검토서', detail: '자경감면' }); if (!a.ok || a.name !== '개별검토서_자경감면.md') return '개별검토서 이름이 다름: ' + (a.name || a.error);
       const b = reportCanonName_({ kind: 'advisory', name: '검토보고서.md' }); if (!b.ok || b.name !== '자문보고서.md') return '자문보고서 이름이 다름: ' + (b.name || b.error);
       if (!reportCanonName_({ kind: 'review_specific' }).needDetail) return '세부명칭 없는 개별검토서를 받아 줌';
       const c = reportCanonName_({ kind: 'review', detail: '김소라 20261114', dropNames: ['김소라'] }); if (!c.ok || c.name !== '종합검토서.md') return '사건명·날짜가 이름에 남음: ' + c.name;
-      if (reportIsCustomerVisible_('종합검토서.html') || reportIsCustomerVisible_('개별검토서_비과세.html') || reportIsCustomerVisible_('자문보고서.md')) return '내부보고서·원본이 고객 창구에 보임';
-      if (!reportIsCustomerVisible_('자문보고서.html') || !reportIsCustomerVisible_('검토조서_양도.html')) return '외부보고서 발행본이 고객 창구에 안 보임';
+      if (reportIsCustomerVisible_('종합검토서.html') || reportIsCustomerVisible_('개별검토서_비과세.html') || reportIsCustomerVisible_('자문보고서.md')) return '내부보고서·원본이 발행본으로 읽힘';
+      if (!reportIsCustomerVisible_('자문보고서.html') || !reportIsCustomerVisible_('검토조서_양도.html')) return '외부보고서 발행본이 발행본으로 안 읽힘';
       if (WORK_SUBFOLDER_INTERNAL_REPORT !== REPORT_FOLDER_NAME_ || MY_SUBFOLDER_REPORT !== REPORT_FOLDER_NAME_) return '보고서 폴더가 하나가 아님';
       const sv = (typeof DRIVE_TOOLS !== 'undefined' ? DRIVE_TOOLS : []).filter(function (t) { return t.name === 'save_file_to_folder'; })[0];
       if (!sv || !sv.input_schema.properties.reportKind) return '넥스 저장 도구에 reportKind 칸이 없음';
@@ -636,9 +636,15 @@ function commSeamList_() {
     // [2026.10.22] Claude 세션이 쓴 확인조치사항 판단 대기 ↔ 절세 아이템 [확인 필요] 표시 — 밤 분류 검사가 노하우 화면·개선 후보 보고서로 올린다(KnowHow.js knhClsNightly_)
     { 길: '확인조치사항 판단 대기 ↔ 아이템 표시(분류 검사) → 노하우 화면·보고서', fn: function () { if (typeof knhClsNightly_ !== 'function') return '분류 검사가 이 판에 없음'; return followupFile_() ? '' : '확인조치사항 파일을 못 찾음'; } },
     // 고객·바깥 프로그램 ↔ job(2026-10-22 "다른 프로그램 다른 어플과의 소통")
-    { 길: '고객 제출(my.netax.kr) → 사건 처리일지·대시보드', fn: function () { return typeof custUploadNote_ === 'function' && Array.isArray(custUploadsRecent_(7)) ? '' : '고객 제출 알림이 이 판에 없음'; } },
-    // [2026.11.04 ⑩-2] 장부 받을 서류(받는 곳 고객) ↔ 고객창구 점검표 — 올리기·「고객 받음」 표시
-    { 길: '장부 받을 서류 ↔ 고객창구 점검표(올림·고객 받음)', fn: function () { if (typeof portalSyncCase_ !== 'function' || !BGQ_HANDLERS_.portal_sync) return '고객창구 점검표 맞추기가 이 판에 없음'; if (String(ledgerFromCaseWrite_).indexOf('portal_sync') === -1) return '받을 서류가 바뀌어도 고객창구에 안 올라감'; if (String(custUploadNote_).indexOf('portal_sync') === -1) return '고객이 올려도 장부에 「고객 받음」이 안 붙음'; return ''; } },
+    { 길: '고객이 보낸 서류(이음챗·카카오 제출 기록표) → 대시보드', fn: function () { return typeof custUploadsRecent_ === 'function' && Array.isArray(custUploadsRecent_(7)) ? '' : '고객이 보낸 서류 목록이 이 판에 없음'; } },
+    // [2026.11.30 옛 고객창구 걷음] 고객 쪽 문은 이음챗 하나 — 옛 고객 입구가 다시 열리거나, 주소 든 고객 문자가 되살아나면 알린다
+    { 길: '옛 고객창구 걷음(고객 입구 닫힘 · 주소 든 고객 문자 없음 · 점검표 맞추기 없음)', fn: function () {
+      var open = ['login', 'get_checklist_status', 'upload_file', 'get_report_list', 'get_report_file'].filter(function (a) { return PUBLIC_ACTIONS_.indexOf(a) !== -1; });
+      if (open.length) return '옛 고객창구 고객 입구가 열려 있음: ' + open.join(', ');
+      if (typeof my_handleLogin === 'function' || typeof my_handleUploadFile === 'function' || typeof work_sendMyPortalSms === 'function' || typeof portalSyncCase_ === 'function') return '걷은 옛 고객창구 함수가 이 판에 다시 있음';
+      if (/netax\.kr\/my\//.test(String(BGQ_HANDLERS_.report_notice)) || /booking_sendSMS/.test(String(BGQ_HANDLERS_.report_notice))) return '발행 때 고객에게 주소 든 문자가 나감';
+      return '';
+    } },
     { 길: '사건 만들기 길 하나(예약·고객·사건 목록·의뢰메모·넥스 → 줄·달력·장부·폴더)', fn: function () { if (!BGQ_HANDLERS_.case_ledger) return '새 사건 장부 첫 칸 뒷일이 이 판에 없음'; if (String(work_createCase).indexOf('work_createCaseFull_') === -1) return '사건 만들기 입구가 관문을 안 지남'; if (String(work_createCaseFull_).indexOf('case_ledger') === -1) return '새 사건이 장부에 안 닿음'; if (String(toolCreateWorkCase).indexOf('work_createCase') === -1) return '넥스 사건 만들기가 다른 길'; return ''; } },
     { 길: '문자 발송 실패 → 오류 기록(🐞)', fn: function () { return typeof smsFailLog_ === 'function' ? '' : '문자 실패 기록이 이 판에 없음'; } },
     // [2026.11.27 넥스 일감] 세무사님 「스마트폰에서 넥스에게 일 시키고 계속 화면만 지켜보는 사람이 어디 있겠나?」 — 넥스 단계는 서버가 붙잡고 끝까지(화면은 맡기고 묻기만), 화면이 없으면 1분 틱이 이어 감
@@ -693,7 +699,7 @@ function commSeamList_() {
       if (String(eumSend_).indexOf('nxChatRound_') !== -1 || String(eumSend_).indexOf('nxJob_create_') !== -1) return '고객 말이 넥스(AI)로 저절로 넘어가는 길이 생김 — 이중구조 어긋남';
       const p = PropertiesService.getScriptProperties();
       if (!p.getProperty('PUBLIC_PAGE_KEY')) return '공개 화면 열쇠가 없어 고객 화면이 서버에 닿지 못함';
-      return (p.getProperty('SOLAPI_API_KEY') && p.getProperty('SOLAPI_SENDER_PHONE')) ? '' : '솔라피 열쇠·발신번호 없음(확인 숫자·알림 문자를 못 보냄)';
+      return (p.getProperty('SOLAPI_API_KEY') && p.getProperty('SOLAPI_SENDER_PHONE')) ? '' : '솔라피 열쇠·발신번호 없음(인증번호·알림 문자를 못 보냄)';
     } },
     // [2026-11-27] 세무사님 「넥스시스템만으로도 완전한 독립적인 업무처리」 — 보기 창·압축·메일 첨부·달력이 화면과 넥스에 같은 입구로
     { 길: '넥스 독립 업무처리(메일 첨부 → 사건 폴더·압축 풀기·파일 보기 창 — 넥스 카드 mail_attach_save·zip_unzip·file_view, 조회 mail_read)', fn: function () {
@@ -781,10 +787,10 @@ function commSeamList_() {
     // [2026.10.28] 세무사님 원문: "ai는 포괄적으로 파일에 접근할 수 있어야 하지만 gas는 구체적으로 필요한 것만 콕 집어서 알려주어야 한다" — 넥스 읽기(어떤 파일이든)와 GAS 체크 목록은 다른 길
     // [2026.10.28] 세무사님 원문: "사건폴더의 모든 파일을 모니터링해서 추가 변경된 것을 미리 읽도록 해야 한다"
     // [2026.11.04 혼자 도는 기능 확대 1순위] 고객창구 업로드 → 바로 읽기 줄 / 환경 감시 → 영향 사건 / 밤 점검(기한·미수·멈춘 사건·공유 정리) → 대시보드 「답하실 것」·아침 문자
-    { 길: '혼자 도는 점검(AutoWatch) → 「답하실 것」(고객창구 업로드 → 미리 읽기 줄 · 법령 개정 → 영향 사건 · 밤 2시 기한·미수·멈춘 사건·공유 정리 → 대시보드 알림·아침 문자)', fn: function () {
+    { 길: '혼자 도는 점검(AutoWatch) → 「답하실 것」(고객이 보낸 서류 → 미리 읽기 줄 · 법령 개정 → 영향 사건 · 밤 2시 기한·미수·멈춘 사건·공유 정리 → 대시보드 알림·아침 문자)', fn: function () {
       if (typeof awNoticeAdd_ !== 'function' || typeof awNoticeSeen_ !== 'function' || typeof awLawImpact_ !== 'function' || typeof awNightly_ !== 'function' || typeof awDeadlinesFromResult_ !== 'function' || typeof awPortalUploaded_ !== 'function') return '혼자 도는 점검 함수(AutoWatch.js)가 이 판에 없음';
       if (String(runNightlyChiefManager).indexOf('awNightly_') === -1) return '새벽 2시 묶음이 혼자 도는 점검을 안 부름';
-      if (String(custUploadNote_).indexOf('awPortalUploaded_') === -1) return '고객창구 업로드가 읽기 줄에 안 넣음';
+      if (typeof eumFiledToCase_ !== 'function' || String(eumFiledToCase_).indexOf('awPortalUploaded_') === -1) return '이음챗으로 받은 서류가 읽기 줄에 안 들어감';
       if (String(envWatchLaws_).indexOf('awLawImpact_') === -1) return '환경 감시가 영향 사건을 안 찾음';
       if (typeof brfDeadline_ !== 'function' || String(brfDeadline_).indexOf('awDeadlineLines_') === -1) return '아침 브리핑에 판정 기한 줄이 없음'; // [2026-11-30] 아침알림 본체가 Briefing.js로 옮겨 감
       if (String(commStatus_).indexOf('autoNotices') === -1) return '대시보드로 가는 알림 칸이 없음';

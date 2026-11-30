@@ -109,12 +109,12 @@ function eumOtpRequest_(b) {
   if (name.length < 2) return { ok: false, message: '이름을 적어 주세요.' };
   if (!eumPhoneOk_(d)) return { ok: false, message: '휴대폰 번호를 다시 확인해 주세요.' };
   // 남의 번호로 문자를 마구 보내게 하는 장난 막기 — 번호마다·기기마다·전체 하루 횟수
-  if (eumBump_('eum_on_' + d, 86400) > 5) return { ok: false, message: '오늘은 이 번호로 숫자를 더 보낼 수 없습니다. 내일 다시 해 주세요.' };
+  if (eumBump_('eum_on_' + d, 86400) > 5) return { ok: false, message: '오늘은 이 번호로 인증번호를 더 보낼 수 없습니다. 내일 다시 해 주세요.' };
   if (b.did && eumBump_('eum_od_' + eumHash_(b.did).slice(0, 20), 86400) > 10) return { ok: false, message: '오늘은 더 보낼 수 없습니다. 내일 다시 해 주세요.' };
-  if (eumBump_('eum_oa', 86400) > 300) { try { tg_sys_('이음챗 — 오늘 확인 숫자 요청이 300번을 넘어 막았습니다(장난 의심).'); } catch (e) {} return { ok: false, message: '지금은 확인 숫자를 보낼 수 없습니다. 잠시 뒤 다시 해 주세요.' }; }
+  if (eumBump_('eum_oa', 86400) > 300) { try { tg_sys_('이음챗 — 오늘 인증번호 요청이 300번을 넘어 막았습니다(장난 의심).'); } catch (e) {} return { ok: false, message: '지금은 인증번호를 보낼 수 없습니다. 잠시 뒤 다시 해 주세요.' }; }
   var code = String(Math.floor(100000 + Math.random() * 900000));
   CacheService.getScriptCache().put('eum_otp_' + d, JSON.stringify({ code: code, name: name, tries: 0 }), 300);
-  var r = booking_sendSMS(d, '[이음세무컨설팅] 확인 숫자 ' + code + ' (5분 안에 넣어 주세요)');
+  var r = booking_sendSMS(d, '[이음세무컨설팅] 인증번호 ' + code + ' (5분 안에 입력해 주세요)'); // [2026-11-30] 「확인 숫자」→「인증번호」 — 누구나 아는 말로(세무사님 "<확인 숫자 받기>는 무엇인가?")
   if (!r || r.success === false) return { ok: false, message: '문자를 보내지 못했습니다. 잠시 뒤 다시 해 주세요.' };
   try { eumCount_('otp'); } catch (e) {}
   return { ok: true };
@@ -122,12 +122,12 @@ function eumOtpRequest_(b) {
 function eumOtpVerify_(b) {
   var d = eumDigits_(b.phone), code = eumDigits_(b.code), cache = CacheService.getScriptCache();
   var o = eumJson_(cache.get('eum_otp_' + d), null);
-  if (!o) return { ok: false, message: '숫자의 시간이 지났습니다. 다시 받아 주세요.' };
+  if (!o) return { ok: false, message: '인증번호의 시간이 지났습니다. 다시 받아 주세요.' };
   if (o.code !== code) {
     o.tries = Number(o.tries || 0) + 1;
-    if (o.tries >= 5) { cache.remove('eum_otp_' + d); return { ok: false, message: '여러 번 틀려 숫자를 지웠습니다. 다시 받아 주세요.' }; }
+    if (o.tries >= 5) { cache.remove('eum_otp_' + d); return { ok: false, message: '여러 번 틀려 인증번호를 지웠습니다. 다시 받아 주세요.' }; }
     cache.put('eum_otp_' + d, JSON.stringify(o), 300);
-    return { ok: false, message: '숫자가 맞지 않습니다.' };
+    return { ok: false, message: '인증번호가 맞지 않습니다.' };
   }
   cache.remove('eum_otp_' + d);
   var token = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
@@ -260,11 +260,10 @@ function eumLooseFolder_(room, hold) {
   return getOrCreateSubfolder_(base, eumSafeName_(String(room.이름 || '이름없음')) + '_' + eumDigits_(String(room.휴대폰 || '').split(',')[0]).slice(-4));
 }
 function eumCaseUploadFolder_(c) { return my_getOrCreateSubfolder_(DriveApp.getFolderById(String(c.폴더ID)), MY_SUBFOLDER_UPLOAD); }
-// 사건 폴더에 들어간 고객 파일 — 제출 기록표 한 줄 + 미리 읽기 줄(고객 창구로 받을 때와 같은 뒷일. 문자 알림은 봇이 따로 하므로 여기서 안 보냄)
+// 사건 폴더에 들어간 고객 파일 — 제출 기록표 한 줄 + 미리 읽기 줄(알림은 봇이 따로 하므로 여기서 안 보냄)
 function eumFiledToCase_(c, fileId, fileName) {
   try { var sh = SpreadsheetApp.openById(MY_SHEET_ID).getSheetByName(MY_SHEET_SUB_LOG); if (sh && c.my_report_id) sh.appendRow([String(c.my_report_id), fileName, '(이음챗 제출)', new Date()]); } catch (e) {}
   try { if (typeof awPortalUploaded_ === 'function') awPortalUploaded_(c, fileId); } catch (e) {}
-  try { bgEnqueue_('portal_sync', { caseId: c.id }, 'portal_sync_' + c.id, '이음챗으로 서류 받음'); } catch (e) {}
 }
 function eumUpload_(au, b) {
   var name = eumSafeName_(b.name), b64 = String(b.b64 || '');

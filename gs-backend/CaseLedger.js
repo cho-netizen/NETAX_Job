@@ -2224,7 +2224,6 @@ function ledgerFromCaseWrite_(c, params, by) {
       });
     }
     // [2026.11.04 ⑩-2] 받을 서류가 바뀌면 고객창구 점검표도 뒤에서 맞춘다(1분 안)
-    if (out.ev && typeof bgEnqueue_ === 'function') { try { bgEnqueue_('portal_sync', { caseId: c.id }, 'portal_sync_' + c.id, '장부 받을 서류 바뀜'); } catch (e) {} }
     return out;
   });
 }

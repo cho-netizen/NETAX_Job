@@ -1479,7 +1479,7 @@ let MY_SHEET_ID = '1-rHNUuds5QxmH9OoLpfIejnlPmNnlyuHGWTLZCM3XU4';
 
 const MY_SHEET_SUB_LOG = 'SubmissionLog';
 
-// 고객이 보낸 서류 목록 — 고객창구(my.netax.kr)와 카카오 봇(NETAX_Kakao)이 함께 쓰는 제출 기록표(SubmissionLog: 접속코드·파일·항목·시각)를 읽는다.
+// 고객이 보낸 서류 목록 — 이음챗(2026-11-30부터, 옛 고객창구 줄도 남아 있음)과 카카오 봇(NETAX_Kakao)이 함께 쓰는 제출 기록표(SubmissionLog: 접속코드·파일·항목·시각)를 읽는다.
 //  rid(접속코드)를 주면 그 사건 것만. 사건 연결은 사건 목록의 my_report_id로.
 function custUploadsRecent_(days, rid) {
   const since = Date.now() - (days || 7) * 86400000, want = String(rid || '').trim().toUpperCase();

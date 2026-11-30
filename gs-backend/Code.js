@@ -4525,8 +4525,10 @@ function job_lookup_(input) {
     if (!input.caseId) return { error: 'checklist는 caseId(작업관리 사건ID)가 필요합니다.' };
     const c = job_findCase_(input.caseId);
     if (!c) return { error: '사건을 찾을 수 없습니다: ' + input.caseId };
-    if (!c.my_report_id) return { error: '이 사건은 아직 고객창구(my.netax.kr)에 연결되지 않아 체크리스트가 없습니다.' };
-    return job_execAction_('admin_get_case', { report_id: c.my_report_id });
+    // [2026.11.30 옛 고객창구 걷음] 고객창구 체크리스트 대신 그 사건의 요청자료(서류 화면 증빙 — 고객에게 받을 서류)와 확보 여부
+    const reqList = (Array.isArray(c.증빙목록) ? c.증빙목록 : []).filter(function (e) { return e && e.source === 'requested'; });
+    return { success: true, 사건명: c.사건명, 요청자료: reqList.map(function (e) { return { 자료: String(e.label || ''), 상태: String(e.status || '미확보'), 제안: e.제안 ? String(e.제안) : '', 메모: String(e.note || '') }; }),
+      안내: '요청자료는 세무사님 쪽 목록이다(고객 화면에는 없다 — 고객에게는 세무사님이 이음챗으로 말씀하신다). 확보 표시는 세무사님이 서류 화면에서 한다.' };
   }
   if (kind === 'memos') return job_trimList_(job_execAction_('listGeneralMemos', {}), 60);
   if (kind === 'case_log') {
@@ -4699,7 +4701,6 @@ const JOB_PROPOSE_ACTIONS_ = {
   mail_attach_save: { gas: 'sf_mail_save', label: '메일 첨부를 사건 폴더에 넣기', required: ['messageId'] },
   zip_unzip: { gas: 'sf_unzip_to_folder', label: '압축(zip)을 같은 폴더 「압축풀기_이름」에 풀기', required: ['fileId'] },
   file_view: { gas: 'client:fileView', label: '파일을 넥스시스템 안 보기 창으로 열기', required: ['fileId'] },
-  checklist_mark: { gas: 'admin_set_checklist_status', label: '증빙 체크리스트 확보 표시 변경', required: ['caseId', 'item'] },
   // [2026.11.12 2차 ② 계획서 ①(세무사님 "권장대로")] 신고서식 PDF — 서식은 화면이 그려 PDF로 만드는 구조라 넥스가 서버에서 못 만든다. 넥스가 계산·대조까지 끝내고 카드를 띄우면 세무사님 [실행] 한 번에 화면이 세액계산 화면을 열어 필수 서식 PDF를 보고서_내부에 저장(사건처리 상자 '서식 대조'와 같은 길)
   print_pdf: { gas: 'client:printPdf', label: '신고서식 PDF를 사건 폴더(보고서)에 저장', required: ['caseId'] },
   case_update: { gas: 'work_update_case', label: '사건 정보 수정', required: ['id'] },
@@ -4739,11 +4740,6 @@ function job_buildProposal_(input) {
   if (missing.length) return { error: '필요한 값이 빠졌습니다: ' + missing.join(', ') + ' — job_lookup으로 먼저 확인하라.' };
   let payload = params;
   if (input.action === 'case_update') payload = Object.assign({}, params, { _by: '넥스' }); // [2026.10.29 쓰는 문 하나] 세무사님이 [실행]을 누른 넥스 제안 — 장부에 넥스 값으로
-  if (input.action === 'checklist_mark') {
-    const c = job_findCase_(params.caseId);
-    if (!c || !c.my_report_id) return { error: '이 사건은 고객창구에 연결되지 않아 체크리스트가 없습니다.' };
-    payload = { report_id: c.my_report_id, item: params.item, submitted: params.submitted !== false };
-  }
   // [2026.11.12 2차 ② 계획서 ①] 서식 PDF — 저장된 계산이 있어야 제안이 선다(카드 글은 서버가 만든다)
   if (input.action === 'print_pdf') {
     const c = job_findCase_(params.caseId);
@@ -4848,7 +4844,7 @@ function job_buildProposal_(input) {
 const JOB_AI_TOOLS_ = [
   {
     name: 'job_lookup',
-    description: 'job 화면의 자료를 조회한다(읽기 전용, 바로 실행). kind: bookings=상담 예약 목록(승인·거절 제안에 필요한 rowIndex 등 포함), booking_link_review=사건에 안 이은 확정 예약과 같은 건일 수 있는 사건 짝(근거: 전화번호 같음·이름 같음 — 이름만 같으면 동명이인일 수 있어 세무사님께 여쭌다), booking_case_candidates=예약 한 줄(rowIndex)의 후보 사건과 최근 사건 — 잇기는 booking_link_case, 같은 건 아님은 booking_dismiss_candidate, 결과(상담완료·노쇼·취소·일정변경)는 booking_result로 제안, consult_logs=고객 상담·자문·수금 기록(search=고객명으로 좁히기), checklist=사건의 고객창구 증빙 체크리스트(caseId 필요), memos=일반메모 목록, case_log=전체 사건 처리일지, reports=사무소 기존 보고서 모음(📚 — 자문보고서·종합검토서·검토서 등; search 낱말로 사건명·파일 이름 좁히기, 본문은 read_drive_file(fileId) — 보고서를 쓸 때 같은 세목·종류 1~2개를 본보기로), bug_log=job 오류 자동기록(최근 100건), '
+    description: 'job 화면의 자료를 조회한다(읽기 전용, 바로 실행). kind: bookings=상담 예약 목록(승인·거절 제안에 필요한 rowIndex 등 포함), booking_link_review=사건에 안 이은 확정 예약과 같은 건일 수 있는 사건 짝(근거: 전화번호 같음·이름 같음 — 이름만 같으면 동명이인일 수 있어 세무사님께 여쭌다), booking_case_candidates=예약 한 줄(rowIndex)의 후보 사건과 최근 사건 — 잇기는 booking_link_case, 같은 건 아님은 booking_dismiss_candidate, 결과(상담완료·노쇼·취소·일정변경)는 booking_result로 제안, consult_logs=고객 상담·자문·수금 기록(search=고객명으로 좁히기), checklist=사건의 요청자료(고객에게 받을 서류)와 확보 여부(caseId 필요), memos=일반메모 목록, case_log=전체 사건 처리일지, reports=사무소 기존 보고서 모음(📚 — 자문보고서·종합검토서·검토서 등; search 낱말로 사건명·파일 이름 좁히기, 본문은 read_drive_file(fileId) — 보고서를 쓸 때 같은 세목·종류 1~2개를 본보기로), bug_log=job 오류 자동기록(최근 100건), '
       + 'caseproc=사건처리 상태(caseId 필요 — 남은 질문·넣을 칸·후보와 출처·AI 판단 값·지난 사건 지휘에서 넥스가 한 보고·판단·여쭌 것. "이 사건 처리하자" 뒤 세무사님이 질문·값·이유를 물으면 먼저 이것을 본다), '
       + 'ai_review=AI 판단이 쌓인 모습(주제별 판단 수·세무사님이 고친 비율·GAS 규칙 후보·빠진 도구), '
       + 'law_decisions=AI 회의 법령 안건(search=쟁점 낱말) — 상태 "결정"은 세무사님 결론이라 그대로 따르고, "판단 대기"·"보류"면 그 쟁점을 단정하지 말고 판단 대기 중이라고 밝힌다. 세법 판단을 답하기 전에 같은 쟁점이 있는지 먼저 본다. 사건·고객 목록 자체는 list_work_cases·list_clients를 써라. '
@@ -4876,7 +4872,7 @@ const JOB_AI_TOOLS_ = [
     name: 'job_propose_action',
     description: '되돌리기 어려운 job 작업을 사용자에게 "제안"한다 — 실행하지 않는다. 화면에 [실행] 버튼이 뜨고 사용자가 눌러야 실제로 실행된다. 반드시 summary에 무엇을 하는지 한두 문장으로 쓰고, 답변에서도 "제안을 띄웠으니 확인 후 실행을 누르라"고 안내하라(이미 했다고 말하지 마라). '
       + 'action별 params: booking_approve{rowIndex,eventId,phone,reservedDate,reservedTime} / booking_reject{rowIndex,phone} / booking_link_case{rowIndex,caseId} / booking_cancel{rowIndex} — 값은 job_lookup(bookings) 결과 그대로. '
-      + 'client_sms{고객ID,message,caseId(선택: 이 문자가 걸린 사건 — 사건 처리일지에도 남음)}(고객ID는 list_clients로 확인; 보낸 문자는 상담 기록에 남고, 세무사님이 카드에서 글을 고쳐 보낼 수 있다) /checklist_mark{caseId,item,submitted(기본 true, false면 확보 표시 해제)}(item은 job_lookup checklist의 항목명 그대로) / '
+      + 'client_sms{고객ID,message,caseId(선택: 이 문자가 걸린 사건 — 사건 처리일지에도 남음)}(고객ID는 list_clients로 확인; 보낸 문자는 상담 기록에 남고, 세무사님이 카드에서 글을 고쳐 보낼 수 있다) / '
       + 'case_update{id, 바꿀 항목들…}(작업관리 사건 필드: 상태·법정일·처리방향·처리대상·개요·사건개요(JSON 문자열) 등; 폴더ID·고객ID 등 연결정보는 못 바꿈) / '
       + 'memo_save{content}(메모 저장 창을 열어 사용자가 저장 위치를 고름) / blog_naver{content}·blog_google{content}(블로그 글 전문 — 공개 발행이므로 내용을 summary에 요약) / '
       + 'receipt_sms{fileId(선택),고객명(선택)}(「1 상담사건」 폴더의 현금영수증 PDF를 고객에게 사진 문자로 보내는 창 — fileId를 주면 그 영수증 미리 보기로 바로 열림. 보내는 순간 수금관리에 적히고 받는 번호는 고객관리에 남는다. 단순 상담 고객에게 영수증을 보내 달라시면 이것) / '
@@ -5197,19 +5193,17 @@ function dispatchClientAction0_(body) {
     return jsonResponse(report_doPost(body));
   }
 
-  // [2026.08] my 모듈 — my.netax.kr(고객 통합 페이지) 이관
-  // [2026.09 버그수정] admin_set_checklist_status가 이 whitelist에 빠져 있었다 — my_doPost의
-  // switch문엔 이미 등록돼 있었지만 정작 여기서 걸러져 dispatchClientAction_가 my_doPost까지
-  // 아예 넘겨주지 않아서, "증빙확보에서 확보완료로 표시하면 my.netax.kr 체크리스트에도 반영"
-  // 기능이 처음부터 한 번도 실제로 동작하지 않고 있었다(사건개요 관련 감사에서도 못 잡아낸
-  // 라우팅 누락 — 코드 교차 확인 중 발견). 이번에 새로 추가한 이름변경/삭제 액션도 같이 등록.
-  const MY_ACTIONS = ['admin_create_case', 'login', 'get_checklist_status', 'upload_file', 'get_report_list', 'get_report_file', 'admin_add_checklist_item', 'admin_get_case', 'admin_set_checklist_status', 'admin_rename_checklist_item', 'admin_remove_checklist_item'];
+  // [2026.08] my 모듈 — 옛 고객창구(my.netax.kr).
+  // [2026.11.30 옛 고객창구 걷음] 고객 쪽 문이 이음챗(netax.kr/chat/) 하나가 되어 고객 입구(login·get_checklist_status·upload_file·get_report_list·get_report_file)와
+  //  체크리스트 관리 입구(admin_add/get/set/rename/remove)를 걷었다. 남은 것은 사건마다 접속코드 줄을 만드는 admin_create_case 하나 —
+  //  접속코드는 이제 고객이 쓰는 번호가 아니라 제출 기록표(이음챗·카카오로 받은 서류)와 카카오 사용자 잇기가 쓰는 사건 열쇠다.
+  const MY_ACTIONS = ['admin_create_case'];
   if (MY_ACTIONS.indexOf(body.action) !== -1) {
     return jsonResponse(my_doPost(body));
   }
 
   // [2026.08] work 모듈 — 작업관리(사건별 세부업무 트리 + 법정기한 자동계산 + 캘린더 연동) 신규
-  const WORK_ACTIONS = ['work_get_cases', 'work_create_case', 'work_update_case', 'work_delete_case', 'work_add_subtask', 'work_update_subtask', 'work_delete_subtask', 'send_my_portal_sms', 'get_case_subfolders', 'ensure_case_folder', 'work_audit_case_folder_names', 'work_audit_unlinked_case_folders', 'work_link_case_folder', 'work_reassign_case_folder', 'work_fix_completion_after_receipt', 'work_backfill_receipt_case_links', 'work_plan_report_filename_cleanup', 'work_apply_report_filename_cleanup', 'work_apply_report_folder_merge', 'work_undo_report_cleanup', 'migrate_report_template_names', 'work_resync_all_calendars', 'work_apply_receipt_only_case_cleanup', 'work_backfill_party_client_ids', 'work_plan_std_subfolders', 'work_apply_std_subfolders'];
+  const WORK_ACTIONS = ['work_get_cases', 'work_create_case', 'work_update_case', 'work_delete_case', 'work_add_subtask', 'work_update_subtask', 'work_delete_subtask', 'get_case_subfolders', 'ensure_case_folder', 'work_audit_case_folder_names', 'work_audit_unlinked_case_folders', 'work_link_case_folder', 'work_reassign_case_folder', 'work_fix_completion_after_receipt', 'work_backfill_receipt_case_links', 'work_plan_report_filename_cleanup', 'work_apply_report_filename_cleanup', 'work_apply_report_folder_merge', 'work_undo_report_cleanup', 'migrate_report_template_names', 'work_resync_all_calendars', 'work_apply_receipt_only_case_cleanup', 'work_backfill_party_client_ids', 'work_plan_std_subfolders', 'work_apply_std_subfolders'];
   if (WORK_ACTIONS.indexOf(body.action) !== -1) {
     return jsonResponse(work_doPost(body));
   }
@@ -5661,7 +5655,7 @@ function kakao_handleOpenBuilderSkill_(e, body) {
 // [2026.10.19 보안] 공개 화면용 열쇠(PUBLIC_PAGE_KEY)로 열리는 동작 — 공개 저장소의 화면들이 실제로 부르는 것만.
 //  netax.kr 예약: apply / my.netax.kr 고객 포털: login·get_checklist_status·upload_file·get_report_list·get_report_file(고객 비밀번호 검사)
 //  rpt.netax.kr 보고서 열람: report_access(보고서 비밀번호 검사) / desk.netax.kr: listAll(읽기)·편집 7개(DESK_EDIT_PASSWORD 검사)
-const PUBLIC_ACTIONS_ = ['apply', 'login', 'get_checklist_status', 'upload_file', 'get_report_list', 'get_report_file', 'report_access',
+const PUBLIC_ACTIONS_ = ['apply', 'report_access', // [2026.11.30] 옛 고객창구 고객 입구 다섯(login·get_checklist_status·upload_file·get_report_list·get_report_file)은 걷음
   'eum_otp', 'eum_verify', 'eum_read', 'eum_send', 'eum_upload', 'eum_file', // [2026-11-30 이음챗] 고객 대화방(netax.kr/chat/) — 휴대폰 확인 숫자·기기표를 EumChat.js가 따로 검사한다
   'listAll', 'addFolder', 'deleteFolder', 'addLink', 'deleteLink', 'reorderFolders', 'reorderLinks', 'moveLink'];
 
@@ -7096,8 +7090,7 @@ function rh_maybeUpdateReportIndexForUpload_(body, file) {
       kind: REPORT_FOLDER_NAME_, // [2026.11.14] 폴더는 「보고서」 하나 — 발행 여부는 이름(외부보고서)+.html로
       published: !!body.reportMeta.published && reportIsCustomerVisible_(file.getName())
     });
-    // [2026.11.04 화면정비 ⑦] 발행이면 고객 알림 문자(뒤에서, 같은 문서는 한 번)
-    if (body.reportMeta.published && body.reportMeta.caseId && typeof bgEnqueue_ === 'function') bgEnqueue_('report_notice', { caseId: String(body.reportMeta.caseId), fileId: file.getId() }, 'report_notice_' + file.getId(), '발행 문서 고객 알림 · ' + String(body.reportMeta.사건명 || '').slice(0, 40));
+    // [2026.11.30 옛 고객창구 걷음] 발행 때 고객에게 가던 「고객창구에 새 문서 + 주소」 문자는 없앴다 — 고객에게는 세무사님이 이음챗 📎 파일 보내기로 보낸다
   } catch (idxErr) {
     console.error('보고서 인덱스 갱신 실패: ' + idxErr.message);
   }
@@ -7162,7 +7155,7 @@ function handleUploadFile(body) {
   if (body.reportMeta && typeof reportCanonName_ === 'function') {
     const rk = body.reportMeta.docType ? reportKindOf_(body.reportMeta.docType) : null;
     if (rk) { const cn = reportCanonName_({ kind: rk.code, name: body.name, detail: body.reportMeta.detail }); if (cn.error) return { error: cn.error }; body.name = cn.name; }
-    if (body.reportMeta.published && !reportIsCustomerVisible_(body.name)) return { error: '「' + body.name + '」은 외부보고서(자문·신고·진행·요약보고서·검토조서·불복청구서·번역서) 정식 이름의 발행본이 아니라 고객 창구에 보이지 않습니다 — 정식 이름으로 저장한 뒤 발행해 주세요.' };
+    if (body.reportMeta.published && !reportIsCustomerVisible_(body.name)) return { error: '「' + body.name + '」은 외부보고서(자문·신고·진행·요약보고서·검토조서·불복청구서·번역서) 정식 이름의 발행본이 아닙니다 — 정식 이름으로 저장한 뒤 발행해 주세요.' };
   }
 
   try {
@@ -14579,7 +14572,7 @@ const MANAGE_APP_RPT_ADMIN_ACTIONS_ = ['admin_list', 'clear_password', 'delete_r
 // [2026.09] my 모듈(my.netax.kr)의 관리자 전용 액션들 — report 모듈과 완전히 다른 스크립트
 // 속성(ADMIN_CODE, RPT_ADMIN_CODE와는 다른 값)을 쓴다. admin_list는 report/my 두 모듈이
 // action 이름을 공유하는 특이 케이스라(body.module로 구분) 아래서 따로 처리한다.
-const MANAGE_APP_MY_ADMIN_ACTIONS_ = ['admin_create_case', 'admin_add_checklist_item', 'admin_get_case', 'admin_set_checklist_status', 'admin_rename_checklist_item', 'admin_remove_checklist_item'];
+const MANAGE_APP_MY_ADMIN_ACTIONS_ = ['admin_create_case']; // [2026.11.30] 체크리스트 관리 입구는 옛 고객창구와 함께 걷음
 
 // [2026.09] manage 앱의 모든 화면이 fetch 대신 google.script.run으로 호출하는 단일 진입점.
 // doPost의 action-dispatch 로직(dispatchClientAction_)을 그대로 재사용한다.
@@ -16096,37 +16089,6 @@ function my_isValidAdminCode(inputCode) {
   return String(inputCode).toLowerCase() === String(stored).toLowerCase();
 }
 
-function my_withAuth_(params, callback) {
-  const reportId = String(params.report_id || '').trim();
-  const passwordHash = params.password_hash || '';
-  if (!reportId || !passwordHash) {
-    return { success: false, message: 'report_id와 password_hash가 필요합니다.' };
-  }
-
-  const ss = SpreadsheetApp.openById(MY_SHEET_ID);
-  const sheet = ss.getSheetByName(MY_SHEET_CASES);
-  const data = sheet.getDataRange().getValues();
-  const headers = data[0];
-  const col = my_colMap_(headers);
-
-  let row = null, rowIndex = -1;
-  for (let i = 1; i < data.length; i++) {
-    if (String(data[i][col.report_id]).trim() === reportId) { row = data[i]; rowIndex = i + 1; break; }
-  }
-  if (!row) return { success: false, message: '존재하지 않는 report_id입니다.' };
-
-  const expiry = new Date(row[col.만료일]);
-  expiry.setHours(0, 0, 0, 0);
-  const today = new Date(); today.setHours(0, 0, 0, 0);
-  if (today > expiry) return { success: false, message: '이용 기간이 만료되었습니다.' };
-
-  const storedHash = String(row[col.비밀번호해시]).trim();
-  if (!storedHash || passwordHash !== storedHash) {
-    return { success: false, message: '인증에 실패했습니다.' };
-  }
-
-  return callback(params, { ss, sheet, data, headers, col, row, rowIndex });
-}
 
 function my_colMap_(headers) {
   const map = {};
@@ -16136,104 +16098,9 @@ function my_colMap_(headers) {
   return map;
 }
 
-function my_handleLogin(params) {
-  const reportId = String(params.report_id || '').trim();
-  const passwordHash = params.password_hash || '';
-  if (!reportId) return { success: false, message: 'report_id가 필요합니다.' };
 
-  const lock = LockService.getScriptLock();
-  try { lock.waitLock(10000); } catch (err) {
-    return { success: false, message: '동시 접속이 많아 처리가 지연되고 있습니다. 잠시 후 다시 시도해주세요.' };
-  }
 
-  try {
-    const ss = SpreadsheetApp.openById(MY_SHEET_ID);
-    const sheet = ss.getSheetByName(MY_SHEET_CASES);
-    const data = sheet.getDataRange().getValues();
-    const headers = data[0];
-    const col = my_colMap_(headers);
-
-    let row = null, rowIndex = -1;
-    for (let i = 1; i < data.length; i++) {
-      if (String(data[i][col.report_id]).trim() === reportId) { row = data[i]; rowIndex = i + 1; break; }
-    }
-    if (!row) return { success: false, message: '존재하지 않는 report_id입니다.' };
-
-    const expiry = new Date(row[col.만료일]);
-    expiry.setHours(0, 0, 0, 0);
-    const today = new Date(); today.setHours(0, 0, 0, 0);
-    if (today > expiry) return { success: false, message: '이용 기간이 만료되었습니다.' };
-
-    const storedHash = String(row[col.비밀번호해시]).trim();
-    const hasPassword = storedHash.length > 0;
-
-    if (!hasPassword) {
-      if (!passwordHash) {
-        return { success: false, needs_setup: true, customer_name: row[col.고객명], message: '최초 접속입니다. 비밀번호를 설정해주세요.' };
-      }
-      sheet.getRange(rowIndex, col.비밀번호해시 + 1).setValue(passwordHash);
-      SpreadsheetApp.flush();
-    } else {
-      if (!passwordHash) {
-        return { success: false, needs_login: true, customer_name: row[col.고객명], message: '비밀번호를 입력해주세요.' };
-      }
-      if (passwordHash !== storedHash) {
-        return { success: false, message: '비밀번호가 일치하지 않습니다.' };
-      }
-    }
-
-    let checklist = [];
-    try { checklist = JSON.parse(row[col.체크리스트] || '[]'); } catch (e2) { checklist = []; }
-    let status = {};
-    try { status = JSON.parse(row[col.제출상태] || '{}'); } catch (e3) { status = {}; }
-
-    return {
-      success: true,
-      customer_name: row[col.고객명],
-      case_name: row[col.사건명],
-      checklist: checklist,
-      submission_status: status
-    };
-  } finally {
-    lock.releaseLock();
-  }
-}
-
-function my_handleGetChecklistStatus(params, ctx) {
-  let checklist = [];
-  try { checklist = JSON.parse(ctx.row[ctx.col.체크리스트] || '[]'); } catch (e) { checklist = []; }
-  let status = {};
-  try { status = JSON.parse(ctx.row[ctx.col.제출상태] || '{}'); } catch (e2) { status = {}; }
-  return { success: true, checklist: checklist, submission_status: status };
-}
-
-// [2026.10.22] 세무사님 "권장대로 하고, 모두 완료한 다음에 일괄 배포하라" — 고객이 my.netax.kr로 서류를 올려도 세무사님·넥스가 몰랐다
-//  (폴더 저장 + SubmissionLog 한 줄뿐, SubmissionLog는 아무도 안 읽음). 올라오면 ① 그 사건 작업일지에 "[고객 제출]" 한 줄(넥스 사건처리 조회의
-//  최근 처리일지로 보임) ② 대시보드 "📥 고객이 보낸 서류"와 넥스 사건처리 조회(고객제출) — 제출 기록표를 읽음(카카오 봇이 받은 파일 포함).
-//  업로드 자체는 이 기록이 실패해도 성공으로 둔다.
-function my_handleUploadFile(params, ctx) {
-  const r = my_handleUploadFileCore_(params, ctx);
-  if (r && r.success) { try { custUploadNote_(Object.assign({}, params, { _fileId: r._fileId }), ctx); } catch (e) { try { ai_logBug({ entry: { kind: 'server', where: '고객 제출 알림', message: String(e && e.message || e).slice(0, 200) } }); } catch (x) {} } }
-  return r;
-}
-function custUploadNote_(params, ctx) {
-  const rid = String(params.report_id || '').trim(), fileName = String(params.filename || '제출파일').trim(), item = String(params.checklist_item || '').trim();
-  let wc = null;
-  try {
-    const d = work_getSheet_().getDataRange().getValues(), ci = d[0].indexOf('my_report_id'), ii = d[0].indexOf('id');
-    for (let i = 1; i < d.length && ci >= 0; i++) if (String(d[i][ci]).trim().toUpperCase() === rid.toUpperCase()) { wc = job_findCase_(d[i][ii]); break; }
-  } catch (e) {}
-  const now = new Date(), text = '[고객 제출] ' + (item ? item + ' — ' : '') + fileName + ' (고객창구 업로드 → 제출자료 폴더)';
-  // [2026.11.04 ⑩-2] 고객이 낸 줄을 장부 받을 서류에 「고객 받음」으로(뒤에서 1분 안)
-  if (wc) { try { bgEnqueue_('portal_sync', { caseId: wc.id }, 'portal_sync_' + wc.id, '고객창구로 서류 받음'); } catch (e) {} }
-  try { if (typeof awPortalUploaded_ === 'function') awPortalUploaded_(wc, params._fileId); } catch (e) {} // [2026.11.04 혼자 도는 ①] 올린 파일을 바로 미리 읽기 줄·한 바퀴 줄에
-  if (wc) work_updateCase({ id: wc.id, 작업일지: (Array.isArray(wc.작업일지) ? wc.작업일지 : []).concat([{ id: 'log_' + now.getTime(), date: Utilities.formatDate(now, 'Asia/Seoul', 'yyyy-MM-dd'), text: text.slice(0, 200), dueDate: '' }]) });
-  // [2026.10.22] 알림 한 통로 — 고객이 서류를 보내면 바로 문자(휴대폰·워치). 여러 장을 연달아 올리면 사건당 10분에 한 번만.
-  const ck = 'cust_up_sms_' + (wc ? wc.id : rid);
-  const cache = CacheService.getScriptCache();
-  if (!cache.get(ck)) { cache.put(ck, '1', 600); notifyOwner_('urgent', '고객 서류 도착 — ' + (wc ? String(wc.사건명 || wc.고객명 || '') : '접속코드 ' + rid) + ': ' + (item ? item + ' ' : '') + fileName, wc ? wc.id : ''); }
-}
-// 고객이 보낸 서류 목록 — 고객창구(my.netax.kr)와 카카오 봇(NETAX_Kakao)이 함께 쓰는 제출 기록표(SubmissionLog: 접속코드·파일·항목·시각)를 읽는다.
+// 고객이 보낸 서류 목록 — 이음챗(2026-11-30부터, 옛 고객창구 줄도 남아 있음)과 카카오 봇(NETAX_Kakao)이 함께 쓰는 제출 기록표(SubmissionLog: 접속코드·파일·항목·시각)를 읽는다.
 //  rid(접속코드)를 주면 그 사건 것만. 사건 연결은 사건 목록의 my_report_id로.
 function custUploadsRecent_(days, rid) {
   const since = Date.now() - (days || 7) * 86400000, want = String(rid || '').trim().toUpperCase();
@@ -16253,102 +16120,8 @@ function custUploadsRecent_(days, rid) {
   }
   return out;
 }
-function my_handleUploadFileCore_(params, ctx) {
-  const base64Data = params.base64_data || '';
-  const fileName = String(params.filename || '제출파일').trim();
-  const mimeType = params.mime_type || 'application/pdf';
-  const checklistItem = String(params.checklist_item || '').trim();
 
-  if (!base64Data) return { success: false, message: '업로드할 파일 데이터가 없습니다.' };
 
-  const lock = LockService.getScriptLock();
-  try { lock.waitLock(15000); } catch (err) {
-    return { success: false, message: '다른 저장 작업이 진행 중입니다. 잠시 후 다시 시도해주세요.' };
-  }
-
-  try {
-    const folderId = ctx.row[ctx.col.폴더ID];
-    if (!folderId) return { success: false, message: '케이스 폴더가 설정되어 있지 않습니다.' };
-
-    const caseFolder = DriveApp.getFolderById(folderId);
-    const uploadFolder = my_getOrCreateSubfolder_(caseFolder, MY_SUBFOLDER_UPLOAD);
-
-    const blob = Utilities.newBlob(Utilities.base64Decode(base64Data), mimeType, fileName);
-    const madeFile = uploadFolder.createFile(blob); // [2026.11.04 혼자 도는 ①] 파일 ID를 돌려줘 바로 읽기 줄에 넣는다
-
-    let status = {};
-    try { status = JSON.parse(ctx.row[ctx.col.제출상태] || '{}'); } catch (e) { status = {}; }
-    if (checklistItem) {
-      status[checklistItem] = { submitted: true, fileName: fileName, uploadedAt: new Date().toISOString() };
-    } else {
-      if (!Array.isArray(status._extra)) status._extra = [];
-      status._extra.push({ fileName: fileName, uploadedAt: new Date().toISOString() });
-    }
-    ctx.sheet.getRange(ctx.rowIndex, ctx.col.제출상태 + 1).setValue(JSON.stringify(status));
-    SpreadsheetApp.flush();
-
-    const logSheet = ctx.ss.getSheetByName(MY_SHEET_SUB_LOG);
-    logSheet.appendRow([params.report_id, fileName, checklistItem || '(기타제출)', new Date()]);
-
-    return { success: true, submission_status: status, _fileId: madeFile.getId() };
-  } catch (err) {
-    // [2026.09 버그수정] 사건 폴더가 드라이브에서 지워지는 등 예상 못한 오류가 나면 예전엔
-    // 영어 기술 메시지가 그대로 고객 화면에 노출됐다 — 고객에게는 친절한 안내만 보여준다.
-    console.log('my_handleUploadFile 오류: ' + err.message);
-    return { success: false, message: '자료를 업로드하지 못했습니다. 잠시 후 다시 시도하시거나 담당 세무사에게 문의해주세요.' };
-  } finally {
-    lock.releaseLock();
-  }
-}
-
-function my_handleGetReportList(params, ctx) {
-  const folderId = ctx.row[ctx.col.폴더ID];
-  if (!folderId) return { success: true, reports: [] };
-
-  // [2026.09 버그수정] 폴더가 드라이브에서 지워지는 등 예상 못한 오류가 나면 예전엔 영어
-  // 기술 메시지가 그대로 고객 화면에 노출됐다 — 고객에게는 친절한 안내만 보여준다.
-  try {
-    const caseFolder = DriveApp.getFolderById(folderId);
-    const reports = [];
-// [2026.11.14] 「보고서」 하나 — 고객에게는 외부보고서 정식 이름 .html만
-    my_reportFoldersForCustomer_(caseFolder).forEach(function (reportFolder) {
-      const files = reportFolder.getFiles();
-      while (files.hasNext()) {
-        const f = files.next();
-        if (reportIsCustomerVisible_(f.getName()) && !f.isTrashed()) reports.push({ id: f.getId(), name: f.getName(), updated: f.getLastUpdated().toISOString() });
-      }
-    });
-    reports.sort(function (a, b) { return new Date(b.updated) - new Date(a.updated); });
-    return { success: true, reports: reports };
-  } catch (err) {
-    console.log('my_handleGetReportList 오류: ' + err.message);
-    return { success: false, message: '보고서 목록을 불러오지 못했습니다. 담당 세무사에게 문의해주세요.' };
-  }
-}
-
-function my_handleGetReportFile(params, ctx) {
-  const folderId = ctx.row[ctx.col.폴더ID];
-  const fileId = String(params.file_id || '').trim();
-  if (!folderId || !fileId) return { success: false, message: '파일 정보가 부족합니다.' };
-
-  try {
-    const caseFolder = DriveApp.getFolderById(folderId);
-    let belongs = false;
-    my_reportFoldersForCustomer_(caseFolder).forEach(function (reportFolder) {
-      if (belongs) return;
-      const files = reportFolder.getFiles();
-      while (files.hasNext()) { const f = files.next(); if (f.getId() === fileId) { belongs = reportIsCustomerVisible_(f.getName()); break; } } // [2026.11.14] 외부보고서 .html만
-    });
-    if (!belongs) return { success: false, message: '이 케이스에 속한 보고서가 아닙니다.' };
-
-    const file = DriveApp.getFileById(fileId);
-    const content = file.getBlob().getDataAsString('UTF-8');
-    return { success: true, html: content, name: file.getName() };
-  } catch (err) {
-    console.log('my_handleGetReportFile 오류: ' + err.message);
-    return { success: false, message: '보고서를 불러오지 못했습니다. 담당 세무사에게 문의해주세요.' };
-  }
-}
 
 function my_handleAdminCreateCase(params) {
   if (!my_isValidAdminCode(params.admin_code || '')) {
@@ -16489,228 +16262,11 @@ function my_handleAdminList(adminCode) {
   return { success: true, cases: cases };
 }
 
-// [2026.09] 4단계 — 사건처리 화면이 연결된 my.netax.kr 케이스 하나만 빠르게 조회할 때 씀
-// (my_handleAdminList는 전체 케이스를 다 가져와야 해서 사건 하나 보려고 매번 쓰기엔 낭비).
-function my_handleAdminGetCase(params) {
-  if (!my_isValidAdminCode(params.admin_code || '')) {
-    return { success: false, message: '관리자 코드가 올바르지 않습니다.' };
-  }
-  const reportId = String(params.report_id || '').trim();
-  if (!reportId) return { success: false, message: 'report_id가 필요합니다.' };
-  const ss = SpreadsheetApp.openById(MY_SHEET_ID);
-  const sheet = ss.getSheetByName(MY_SHEET_CASES);
-  const data = sheet.getDataRange().getValues();
-  const headers = data[0];
-  const col = my_colMap_(headers);
-  for (let i = 1; i < data.length; i++) {
-    const row = data[i];
-    if (String(row[col.report_id]).trim() === reportId) {
-      let checklist = [];
-      try { checklist = JSON.parse(row[col.체크리스트] || '[]'); } catch (e) { checklist = []; }
-      let status = {};
-      try { status = JSON.parse(row[col.제출상태] || '{}'); } catch (e) { status = {}; }
-      return {
-        success: true,
-        case: {
-          name: row[col.고객명], case_name: row[col.사건명], report_id: row[col.report_id],
-          issued: row[col.발급일], expiry: row[col.만료일],
-          has_password: String(row[col.비밀번호해시]).trim().length > 0,
-          checklist: checklist, submission_status: status
-        }
-      };
-    }
-  }
-  return { success: false, message: '연결된 my.netax.kr 케이스를 찾을 수 없습니다(삭제되었을 수 있습니다).' };
-}
 
-function my_handleAdminAddChecklistItem(params) {
-  if (!my_isValidAdminCode(params.admin_code || '')) {
-    return { success: false, message: '관리자 코드가 올바르지 않습니다.' };
-  }
-  const reportId = String(params.report_id || '').trim();
-  const newItem = String(params.item || '').trim();
-  if (!reportId || !newItem) {
-    return { success: false, message: 'report_id와 item이 필요합니다.' };
-  }
 
-  const lock = LockService.getScriptLock();
-  try { lock.waitLock(10000); } catch (err) {
-    return { success: false, message: '처리가 지연되고 있습니다. 잠시 후 다시 시도해주세요.' };
-  }
 
-  try {
-    const ss = SpreadsheetApp.openById(MY_SHEET_ID);
-    const sheet = ss.getSheetByName(MY_SHEET_CASES);
-    const data = sheet.getDataRange().getValues();
-    const headers = data[0];
-    const col = my_colMap_(headers);
 
-    let rowIndex = -1;
-    let row = null;
-    for (let i = 1; i < data.length; i++) {
-      if (String(data[i][col.report_id]).trim() === reportId) { row = data[i]; rowIndex = i + 1; break; }
-    }
-    if (!row) return { success: false, message: '존재하지 않는 report_id입니다.' };
 
-    let checklist = [];
-    try { checklist = JSON.parse(row[col.체크리스트] || '[]'); } catch (e) { checklist = []; }
-
-    if (checklist.indexOf(newItem) === -1) {
-      checklist.push(newItem);
-      sheet.getRange(rowIndex, col.체크리스트 + 1).setValue(JSON.stringify(checklist));
-      SpreadsheetApp.flush();
-    }
-
-    return { success: true, checklist: checklist };
-  } finally {
-    lock.releaseLock();
-  }
-}
-
-// [2026.09 버그수정] 요청자료 항목명을 나중에 고치거나(오타 수정 등) 지울 방법이 이 체크리스트
-// 쪽엔 전혀 없었다 — docs.html에서 항목을 지워도 my.netax.kr의 체크리스트엔 지저분한 옛
-// 항목이 그대로 남고, 라벨을 고치면(사실상 삭제+새로추가) 이미 고객이 제출한 파일의 제출상태
-// (같은 문자열 키로 연결됨)와 연결이 끊겨서 "이미 제출함" 안내가 조용히 사라졌다. 이름을
-// 바꿀 때 제출상태도 같이 옮겨주는 전용 액션을 추가한다.
-function my_handleAdminRenameChecklistItem(params) {
-  if (!my_isValidAdminCode(params.admin_code || '')) {
-    return { success: false, message: '관리자 코드가 올바르지 않습니다.' };
-  }
-  const reportId = String(params.report_id || '').trim();
-  const oldItem = String(params.old_item || '').trim();
-  const newItem = String(params.new_item || '').trim();
-  if (!reportId || !oldItem || !newItem) {
-    return { success: false, message: 'report_id, old_item, new_item이 필요합니다.' };
-  }
-  const lock = LockService.getScriptLock();
-  try { lock.waitLock(10000); } catch (err) {
-    return { success: false, message: '처리가 지연되고 있습니다. 잠시 후 다시 시도해주세요.' };
-  }
-  try {
-    const ss = SpreadsheetApp.openById(MY_SHEET_ID);
-    const sheet = ss.getSheetByName(MY_SHEET_CASES);
-    const data = sheet.getDataRange().getValues();
-    const col = my_colMap_(data[0]);
-    let rowIndex = -1, row = null;
-    for (let i = 1; i < data.length; i++) {
-      if (String(data[i][col.report_id]).trim() === reportId) { row = data[i]; rowIndex = i + 1; break; }
-    }
-    if (!row) return { success: false, message: '존재하지 않는 report_id입니다.' };
-
-    let checklist = [];
-    try { checklist = JSON.parse(row[col.체크리스트] || '[]'); } catch (e) { checklist = []; }
-    const idx = checklist.indexOf(oldItem);
-    if (idx !== -1) checklist[idx] = newItem;
-    else if (checklist.indexOf(newItem) === -1) checklist.push(newItem);
-    sheet.getRange(rowIndex, col.체크리스트 + 1).setValue(JSON.stringify(checklist));
-
-    let status = {};
-    try { status = JSON.parse(row[col.제출상태] || '{}'); } catch (e) { status = {}; }
-    if (status[oldItem] !== undefined) {
-      status[newItem] = status[oldItem];
-      delete status[oldItem];
-      sheet.getRange(rowIndex, col.제출상태 + 1).setValue(JSON.stringify(status));
-    }
-    SpreadsheetApp.flush();
-    return { success: true, checklist: checklist, submission_status: status };
-  } finally {
-    lock.releaseLock();
-  }
-}
-
-function my_handleAdminRemoveChecklistItem(params) {
-  if (!my_isValidAdminCode(params.admin_code || '')) {
-    return { success: false, message: '관리자 코드가 올바르지 않습니다.' };
-  }
-  const reportId = String(params.report_id || '').trim();
-  const item = String(params.item || '').trim();
-  if (!reportId || !item) return { success: false, message: 'report_id와 item이 필요합니다.' };
-  const lock = LockService.getScriptLock();
-  try { lock.waitLock(10000); } catch (err) {
-    return { success: false, message: '처리가 지연되고 있습니다. 잠시 후 다시 시도해주세요.' };
-  }
-  try {
-    const ss = SpreadsheetApp.openById(MY_SHEET_ID);
-    const sheet = ss.getSheetByName(MY_SHEET_CASES);
-    const data = sheet.getDataRange().getValues();
-    const col = my_colMap_(data[0]);
-    let rowIndex = -1, row = null;
-    for (let i = 1; i < data.length; i++) {
-      if (String(data[i][col.report_id]).trim() === reportId) { row = data[i]; rowIndex = i + 1; break; }
-    }
-    if (!row) return { success: false, message: '존재하지 않는 report_id입니다.' };
-
-    let checklist = [];
-    try { checklist = JSON.parse(row[col.체크리스트] || '[]'); } catch (e) { checklist = []; }
-    checklist = checklist.filter(function (x) { return x !== item; });
-    sheet.getRange(rowIndex, col.체크리스트 + 1).setValue(JSON.stringify(checklist));
-
-    let status = {};
-    try { status = JSON.parse(row[col.제출상태] || '{}'); } catch (e) { status = {}; }
-    if (status[item] !== undefined) {
-      delete status[item];
-      sheet.getRange(rowIndex, col.제출상태 + 1).setValue(JSON.stringify(status));
-    }
-    SpreadsheetApp.flush();
-    return { success: true, checklist: checklist, submission_status: status };
-  } finally {
-    lock.releaseLock();
-  }
-}
-
-// [2026.09] 증빙확보(docs.html)에서 회계사가 요청자료를 "확보완료"로 표시하면 — 고객이
-// my.netax.kr로 올린 게 아니라 회계사가 직접 구했더라도(등기부등본 발급 등) — 고객이
-// 보는 체크리스트에도 완료로 반영해서, 이미 처리된 항목을 고객이 다시 챙겨 올리지 않게
-// 한다. 반대로 "미확보로" 되돌리면 여기서도 되돌린다. 파일은 실제로 없으므로(회계사가
-// 직접 구한 경우) fileName을 "(세무사 확인)"으로 표시해 고객 업로드와 구분한다.
-function my_handleAdminSetChecklistStatus(params) {
-  if (!my_isValidAdminCode(params.admin_code || '')) {
-    return { success: false, message: '관리자 코드가 올바르지 않습니다.' };
-  }
-  const reportId = String(params.report_id || '').trim();
-  const item = String(params.item || '').trim();
-  if (!reportId || !item) return { success: false, message: 'report_id와 item이 필요합니다.' };
-
-  const lock = LockService.getScriptLock();
-  try { lock.waitLock(10000); } catch (err) {
-    return { success: false, message: '처리가 지연되고 있습니다. 잠시 후 다시 시도해주세요.' };
-  }
-  try {
-    const ss = SpreadsheetApp.openById(MY_SHEET_ID);
-    const sheet = ss.getSheetByName(MY_SHEET_CASES);
-    const data = sheet.getDataRange().getValues();
-    const headers = data[0];
-    const col = my_colMap_(headers);
-    let rowIndex = -1, row = null;
-    for (let i = 1; i < data.length; i++) {
-      if (String(data[i][col.report_id]).trim() === reportId) { row = data[i]; rowIndex = i + 1; break; }
-    }
-    if (!row) return { success: false, message: '존재하지 않는 report_id입니다.' };
-
-    let status = {};
-    try { status = JSON.parse(row[col.제출상태] || '{}'); } catch (e) { status = {}; }
-    if (params.submitted) {
-      status[item] = { submitted: true, fileName: '(세무사 확인)', uploadedAt: new Date().toISOString() };
-    } else {
-      delete status[item];
-    }
-    sheet.getRange(rowIndex, col.제출상태 + 1).setValue(JSON.stringify(status));
-    SpreadsheetApp.flush();
-    return { success: true, submission_status: status };
-  } finally {
-    lock.releaseLock();
-  }
-}
-
-// [2026.11.14] 고객 창구가 볼 보고서 폴더(「보고서」 + 남은 옛 「보고서_외부」)
-function my_reportFoldersForCustomer_(caseFolder) {
-  const out = [], seen = {};
-  const add = function (f) { if (f && !seen[f.getId()]) { seen[f.getId()] = 1; out.push(f); } };
-  add(reportFolderOf_(caseFolder, false));
-  const it = caseFolder.getFoldersByName(REPORT_FOLDER_OLD_NAMES_[1]); if (it.hasNext()) add(it.next());
-  if (!out.length) add(reportFolderOf_(caseFolder, true));
-  return out;
-}
 function my_getOrCreateSubfolder_(parentFolder, name) {
 // [2026.11.14] 「보고서」는 합치기 전 「보고서_내부」(같은 폴더)를 먼저 찾는다
   if (name === REPORT_FOLDER_NAME_ && typeof reportFolderOf_ === 'function') return reportFolderOf_(parentFolder, true);
@@ -16738,16 +16294,6 @@ function my_generateReportId_(sheet, col) {
 function my_doPost(body) {
   switch (body.action) {
     case 'admin_create_case': return my_handleAdminCreateCase(body);
-    case 'login': return custGuard_('my', body, my_handleLogin);
-    case 'get_checklist_status': return custGuard_('my', body, function (b) { return my_withAuth_(b, my_handleGetChecklistStatus); });
-    case 'upload_file': return custGuard_('my', body, function (b) { return my_withAuth_(b, my_handleUploadFile); });
-    case 'get_report_list': return custGuard_('my', body, function (b) { return my_withAuth_(b, my_handleGetReportList); });
-    case 'get_report_file': return custGuard_('my', body, function (b) { return my_withAuth_(b, my_handleGetReportFile); });
-    case 'admin_add_checklist_item': return my_handleAdminAddChecklistItem(body);
-    case 'admin_get_case': return my_handleAdminGetCase(body);
-    case 'admin_set_checklist_status': return my_handleAdminSetChecklistStatus(body);
-    case 'admin_rename_checklist_item': return my_handleAdminRenameChecklistItem(body);
-    case 'admin_remove_checklist_item': return my_handleAdminRemoveChecklistItem(body);
     default: return { success: false, message: '알 수 없는 action: ' + body.action };
   }
 }
@@ -21132,7 +20678,7 @@ function work_createCase0_(params) {
     const caseObj = work_readRow_(col, newRow);
     const calendarOk = work_calLater_(caseObj, '[]'); // [2026.11.03] 달력은 뒤에서(날짜가 하나라도 있을 때만)
     const result = { success: true, case: caseObj };
-    if (folderLater) { bgEnqueue_('case_folder', reqLater_ ? { caseId: id, req: reqLater_ } : { caseId: id, seed: true }, 'case_folder_' + id, '사건 ' + 사건명.slice(0, 40) + ' 폴더·고객창구'); result.folderPending = true; }
+    if (folderLater) { bgEnqueue_('case_folder', reqLater_ ? { caseId: id, req: reqLater_ } : { caseId: id, seed: true }, 'case_folder_' + id, '사건 ' + 사건명.slice(0, 40) + ' 폴더'); result.folderPending = true; }
     if (clientMatch && clientMatch.nameConflict) {
       result.warning = '"' + 고객명 + '" 이름의 고객이 이미 있지만 전화번호가 달라 다른 사람으로 보고 새 고객으로 등록했습니다. 동명이인이 맞는지 고객 화면에서 확인해주세요.';
     }
@@ -21481,7 +21027,7 @@ function work_updateCase0_(params) {
     let folderPendingU = false;
     if (upType !== '상담' && !row[col.폴더ID] && row[col.사건명] && params.폴더바로 !== true) {
       // [2026.11.03 전수조사 다시] 상담→자문·신고로 바뀐 저장의 폴더·고객창구 만들기는 뒤에서(BgQueue.js case_folder). 바로 폴더가 필요한 길(증빙 올리기 nxOpenCaseDocs_)은 폴더바로:true
-      bgEnqueue_('case_folder', { caseId: params.id }, 'case_folder_' + params.id, '사건 ' + String(row[col.사건명]).slice(0, 40) + ' 폴더·고객창구');
+      bgEnqueue_('case_folder', { caseId: params.id }, 'case_folder_' + params.id, '사건 ' + String(row[col.사건명]).slice(0, 40) + ' 폴더');
       folderPendingU = true;
     } else if (upType !== '상담' && !row[col.폴더ID] && row[col.사건명]) {
       const newFolderId = work_getOrCreateCaseFolder_(row[col.사건명], upType);
@@ -21841,7 +21387,6 @@ function work_doPost(body) {
     case 'work_add_subtask': return work_addSubtask(body);
     case 'work_update_subtask': return work_updateSubtask(body);
     case 'work_delete_subtask': return work_deleteSubtask(body);
-    case 'send_my_portal_sms': return work_sendMyPortalSms(body);
     case 'get_case_subfolders': return work_getCaseSubfolders(body);
     case 'ensure_case_folder': return work_ensureCaseFolder(body);
     case 'work_audit_case_folder_names': return work_auditCaseFolderNames(body);
@@ -22419,46 +21964,6 @@ function work_getCaseSubfolders(params) {
   }
 }
 
-// [2026.09] 5단계 — my.netax.kr 주소+접속코드를 고객 휴대폰으로 문자 발송. 전화번호는
-// 클라이언트로 절대 내려주지 않고 서버 안에서만 조회·발송한다(work_ 사건엔 전화번호가 없어
-// 고객관리(client_)에서 고객ID로 찾는다).
-function work_sendMyPortalSms(params) {
-  // [2026.11.30 이음챗] 세무사님 「아예 없애자」 — 고객창구 주소를 문자로 보내는 길을 닫는다(화면 단추·넥스 제안 길도 걷음).
-  //  옛 화면·옛 판이 불러도 주소 문자는 나가지 않는다. 고객은 홈페이지 「이음챗」으로 들어온다.
-  if (true) return { success: false, message: '고객창구 안내 문자는 없앴습니다(2026-11-30). 고객은 홈페이지 맨 위 「이음챗」으로 들어옵니다.' };
-  const caseId = String(params.caseId || '').trim();
-  if (!caseId) return { success: false, message: 'caseId가 필요합니다.' };
-
-  const sheet = work_getSheet_();
-  const col = work_colMap_(sheet.getDataRange().getValues()[0]);
-  const found = work_findCaseRow_(sheet, col, caseId);
-  if (!found) return { success: false, message: '사건을 찾을 수 없습니다.' };
-  const caseObj = work_readRow_(col, found.row);
-  if (!caseObj.my_report_id) return { success: false, message: '아직 고객창구에 연결되지 않았습니다.' };
-
-  let phone = '';
-  const 고객ID = String(caseObj.고객ID || '').trim();
-  if (고객ID) {
-    const sheets = client_getSheets_();
-    const data = sheets.clients.getDataRange().getValues();
-    const ccol = client_colMap_(data[0], CLIENT_HEADERS);
-    for (let i = 1; i < data.length; i++) {
-      if (String(data[i][ccol.id]).trim() === 고객ID) { phone = String(data[i][ccol.전화번호] || '').trim(); break; }
-    }
-  }
-  if (!phone) return { success: false, message: '연락처를 찾을 수 없습니다(고객관리에 전화번호를 등록해주세요).' };
-
-  // [2026.09] 링크에 report_id를 쿼리로 넣어두면 고객창구(NETAX/my/index.html)이 접속코드
-  // 입력칸을 자동으로 채워준다 — 고객이 직접 타이핑하지 않아도 됨.
-  // my.netax.kr을 홈페이지(netax.kr/my/)로 흡수 — 고객이 이미 아는 홈페이지 주소 하나로
-  // 안내하기 위함(전자명함·상담신청과 같은 nav 버튼으로도 들어올 수 있게 됨).
-  const message = '이음세무컨설팅 고객창구을 안내드립니다.\nhttps://netax.kr/my/?report_id=' + caseObj.my_report_id;
-  const smsResult = booking_sendSMS(phone, message);
-  if (!smsResult || smsResult.success === false) {
-    return { success: false, message: '문자 발송에 실패했습니다' + (smsResult && smsResult.message ? ': ' + smsResult.message : '') + '. 고객이 안내를 못 받았을 수 있으니 직접 전달해주세요.' };
-  }
-  return { success: true };
-}
 
 // ---- AI 채팅(넥스) 도구 연동 — DRIVE_TOOLS의 list_work_cases 등에서 호출됨 ----
 // AI는 사건의 내부 id(UUID)를 모르므로, caseId가 없으면 고객명/사건명(부분일치, 없으면 지금
