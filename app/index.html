@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-11-30 15:46 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-11-30 16:02 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -2253,7 +2253,7 @@
       var w = new z.ZipWriter(new z.BlobWriter('application/zip'), { useWebWorkers: false }), used = {}, seq = Promise.resolve(), n = 0;
       files.forEach(function(f){ seq = seq.then(function(){ return FV.readBin(f).then(function(u){ var nm = f.name; var k = 2; while (used[nm]){ nm = f.name.replace(/(\.[^.]+)?$/, '(' + k + ')$1'); k++; } used[nm] = 1; n++; return w.add(nm, new z.Uint8ArrayReader(u)); }).catch(function(){ }); }); });
       return seq.then(function(){ return w.close(); }).then(function(blob){
-        var name = zipName || ('묶음_' + new Date().toISOString().slice(2, 16).replace(/[-:T]/g, '') + '.zip');
+        var name = zipName || ('묶음_' + new Date(Date.now() + 9 * 3600000).toISOString().slice(2, 16).replace(/[-:T]/g, '') + '.zip');   // [2026-12-01] 한국 시각으로(세계 표준시라 9시간 이르게 찍히던 것)
         var tail = big.length ? ' · 15MB 넘는 ' + big.length + '개는 빠짐(그 파일은 하나씩 ⬇)' : '';
         if (!toFolderId){ FV.saveBlob(blob, name); say(n + '개를 「' + name + '」로 묶어 내려받았습니다' + tail); return; }
         return blob.arrayBuffer().then(function(ab){ return callGas('uploadFile', { folderId: toFolderId, name: name, mimeType: 'application/zip', base64Data: bytesToB64_(new Uint8Array(ab)), noPreread: true }); }).then(function(res){
@@ -57716,7 +57716,7 @@ function rwAiApplyEdit_(id, content){
         page.drawImage(embedded, { x: 0, y: 0, width: embedded.width, height: embedded.height });
       }
       var pdfBytes = await outDoc.save();
-      var pdfName = '필기메모_' + new Date().toISOString().slice(0,16).replace(/[-:T]/g, '') + '.pdf';
+      var pdfName = '필기메모_' + new Date(Date.now() + 9 * 3600000).toISOString().slice(0,16).replace(/[-:T]/g, '') + '.pdf';   // [2026-12-01] 한국 시각으로(세계 표준시라 9시간 이르게 찍히던 것 — 스캔 도구 파일 이름과 같은 결함)
       return { name: pdfName, mimeType: 'application/pdf', base64Data: uint8ToBase64(pdfBytes) };
     };
     window.memoHandReset_ = function(){
