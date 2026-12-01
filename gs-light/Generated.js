@@ -3605,7 +3605,7 @@ function eumSeenOf_(pid, memo) {
 //  지금처럼 서버에도 보낸다(아래 mid 받기·두 번 온 것 거르기). 출입증(파이어베이스 로그인 표)은 작은 클라우드 서버(cloudrun-eum,
 //  netax-eum-token)가 작은 관리 서버(gs-light)의 eum_fbok·fbok에 물어보고 내준다 — 열쇠 파일 없이 구글이 서명.
 //  EUM_FB_MODE_: 'test' = 세무사님 휴대폰 번호가 붙은 방만 · 'all' = 모든 방 · '' = 끔(화면은 지금 길 그대로).
-var EUM_FB_MODE_ = 'test';
+var EUM_FB_MODE_ = 'all'; // [2026-12-01] 세무사님 「모든 고객방으로 넓히고 커푸배하라」 — 세무사님 번호 방 시험 뒤 모든 방
 
 function eumMidOk_(m) { return typeof m === 'string' && /^m[a-z0-9]{8,20}$/.test(m); }
 
