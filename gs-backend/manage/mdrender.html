@@ -512,6 +512,54 @@
   .doc-form.nx-md-view{ overflow-x:auto; padding:6px 0; }
   @page nxform{ size:A4; margin:0; }
 
+  /* =========================================================
+     테마 6 : 수임계약서 (사무소와 고객이 맺는 업무 위임 계약서)
+     [2026-12-01] 세무사님 「제안서 처럼 수임계약서 서식을 만들자」 / 「서식만 만들고 실제 작성은 내가 하거나 넥스에게 시킬 것이다」 /
+       양식 하나 + 업무 고르기 「권장대로 하자」. 양식: 드라이브 보고서템플릿 수임계약서.md(저장소 templates/보고서).
+     md는 ## 당사자 / ## 제○조 (제목) / ## 맺음 / ## 작성일 / ## 위임자(갑) / ## 수임자(을) — nxContractHtml_이 계약서 모양으로 짠다.
+     표는 항 글 둘째 줄 자리(5mm)에 들여 쓰고, 금액 칸은 손으로 적을 수 있게 넓힌다(세무사님 「표가 들여쓰기가 되어 있지 않다」).
+     ========================================================= */
+  .doc-contract{
+    background:#fff; max-width:210mm; margin:0 auto; padding:22mm 20mm 20mm 20mm;
+    box-shadow:0 0 14px rgba(0,0,0,0.18);
+    font-family:'Batang','바탕','Noto Serif KR',serif;
+    font-size:10.8pt; line-height:1.75; color:#000; word-break:keep-all;
+  }
+  .doc-contract.nx-md-view{ max-width:none; margin:0; padding:6px 14px 14px; box-shadow:none; }
+  .doc-contract h1{ text-align:center; font-size:20pt; letter-spacing:.35em; margin:0 0 9mm; font-family:'Malgun Gothic','Noto Sans KR',sans-serif; }
+  .doc-contract .ct-parties{ border:0.8pt solid #000; padding:3mm 5mm; margin:0 0 5mm; }
+  .doc-contract .ct-parties b{ display:inline-block; width:30mm; }
+  .doc-contract h2{ font-size:11pt; margin:5mm 0 1.2mm; font-family:'Malgun Gothic','Noto Sans KR',sans-serif; }
+  .doc-contract p{ margin:0 0 1.2mm; text-align:justify; }
+  .doc-contract p.ct-hang{ padding-left:5mm; text-indent:-5mm; }
+  .doc-contract p.ct-it{ padding-left:10mm; text-indent:-5mm; }
+  .doc-contract table{ border-collapse:collapse; width:calc(100% - 5mm); margin:1.5mm 0 2mm 5mm; font-size:10pt; }
+  .doc-contract th, .doc-contract td{ border:0.7pt solid #000; padding:1.2mm 2.5mm; vertical-align:middle; }
+  .doc-contract th{ background:#f0f0f0; font-weight:700; text-align:center; }
+  .doc-contract td.ct-k{ text-align:center; white-space:nowrap; width:24mm; }
+  .doc-contract td.ct-amt{ width:48mm; text-align:right; white-space:nowrap; height:9mm; }
+  .doc-contract .ct-closing{ margin-top:7mm; }
+  .doc-contract .ct-date{ text-align:center; margin:9mm 0 8mm; font-size:11.5pt; letter-spacing:.05em; }
+  .doc-contract .ct-sigs{ display:flex; gap:8mm; }
+  .doc-contract .ct-sig{ flex:1; border-top:1pt solid #000; padding-top:2mm; }
+  .doc-contract .ct-st{ font-weight:700; font-family:'Malgun Gothic','Noto Sans KR',sans-serif; margin-bottom:1.5mm; }
+  .doc-contract .ct-sr{ display:flex; font-size:10pt; line-height:1.9; }
+  .doc-contract .ct-sk{ width:27mm; flex:none; }
+  .doc-contract .ct-sv{ flex:1; }
+  .doc-contract .ct-seal{ margin-left:4mm; color:#555; }
+  .doc-contract .ct-need{ background:#fff4c2; color:#7a5c14; font-family:'Malgun Gothic',sans-serif; font-size:9pt; padding:0 1mm; border-radius:1mm; }
+  /* 휴대폰 폭 — 종이 여백·넓은 금액 칸을 줄여 표가 칸 밖으로 넘지 않게(인쇄 모양은 그대로) */
+  @media screen and (max-width:600px){
+    .doc-contract{ padding:6mm 4mm; }
+    .doc-contract h1{ font-size:16pt; letter-spacing:.15em; }
+    .doc-contract table{ width:100%; margin-left:0; }
+    .doc-contract td.ct-amt{ width:auto; white-space:normal; }
+    .doc-contract td.ct-k{ width:auto; }
+    .doc-contract .ct-parties b{ width:auto; margin-right:2mm; }
+    .doc-contract .ct-sigs{ flex-direction:column; gap:4mm; }
+  }
+  .doc-contract .ct-raw{ background:#fff4e5; border:1px solid #C8A244; color:#7a5c14; padding:2mm 3mm; margin:0 0 5mm; font-family:'Malgun Gothic',sans-serif; font-size:9.5pt; }
+
   /* ---------- 공통 : 페이지분리 ---------- */
   .doc-appeal .doc-pagebreak, .doc-memo .doc-pagebreak, .doc-translation .doc-pagebreak, .doc-advisory .doc-pagebreak, .doc-filing .doc-pagebreak, .doc-progress .doc-pagebreak, .doc-reference .doc-pagebreak, .doc-summary .doc-pagebreak{
     break-before:page; page-break-before:always;
@@ -531,7 +579,8 @@
 
   /* 인쇄 — 보고서 테마 여백·페이지분리·용지(작성관리 인쇄와 완성본 인쇄 공용) */
   @media print{
-    .doc-appeal, .doc-memo, .doc-translation, .doc-advisory, .doc-filing, .doc-progress, .doc-reference, .doc-summary{box-shadow:none; margin:0; max-width:none; padding:0;}
+    .doc-appeal, .doc-memo, .doc-translation, .doc-advisory, .doc-filing, .doc-progress, .doc-reference, .doc-summary, .doc-contract{box-shadow:none; margin:0; max-width:none; padding:0;}
+    .doc-contract .ct-need{ background:none; }
     /* [2026.09] 레터헤드가 있는 테마(doc-advisory/doc-filing/doc-progress)는 화면 미리보기에서
        부모의 좌우 padding(18mm)만큼 음수 마진으로 가장자리까지 채우는 방식인데, 인쇄 모드는
        그 padding을 0으로 초기화하므로(실제 여백은 @page margin이 담당) 음수 마진 값도 같이
@@ -811,7 +860,7 @@
 
 <script>
 // 문서 종류 → 테마 클래스 / 파일 이름 → 문서 종류 (작성관리와 공용)
-const THEME_CLASS = { appeal: 'doc-appeal', memo: 'doc-memo', translation: 'doc-translation', advisory: 'doc-advisory', filing: 'doc-filing', progress: 'doc-progress', reference: 'doc-reference', summary: 'doc-summary', form: 'doc-form' };
+const THEME_CLASS = { appeal: 'doc-appeal', memo: 'doc-memo', translation: 'doc-translation', advisory: 'doc-advisory', filing: 'doc-filing', progress: 'doc-progress', reference: 'doc-reference', summary: 'doc-summary', form: 'doc-form', contract: 'doc-contract' };
 
 // 문서유형별 기본 인쇄 테마 — 내부(검토서)는 모양이 하나로 통일돼도 되지만, 외부로 나가는
 // 5종은 목적·수요자가 다 다르므로 각각 별도 테마를 쓴다(2026.09, 하나씩 만드는 중 —
@@ -819,7 +868,8 @@ const THEME_CLASS = { appeal: 'doc-appeal', memo: 'doc-memo', translation: 'doc-
 const RW_DOC_TYPE_THEME_ = {
   review: 'memo', review_specific: 'memo', advisory: 'advisory', filing: 'filing',
   reference: 'reference', progress: 'progress', appeal_petition: 'appeal', audit_opinion: 'appeal', explanation: 'appeal', refund_claim: 'appeal', summary: 'summary', translation: 'translation',
-  poa: 'form', poa_revoke: 'form' // [2026-11-27] 세무조사 위임장·위임해지 — 규정서식 모양
+  poa: 'form', poa_revoke: 'form', // [2026-11-27] 세무조사 위임장·위임해지 — 규정서식 모양
+  contract: 'contract' // [2026-12-01] 수임계약서 — 계약서 모양(테마 6)
 };
 
 // [2026.09] 드라이브에서 파일을 열 때(예: 다른 화면에서 fileId로 바로 이 문서를 열었을 때)
@@ -831,6 +881,7 @@ function rwGuessDocTypeFromFilename_(name){
   const base0 = String(name).replace(/^.*[\\/]/, '');
   if (/^위임해지/.test(base0)) return 'poa_revoke';
   if (/^위임장/.test(base0)) return 'poa';
+  if (/^수임\s*계약서/.test(base0)) return 'contract'; // [2026-12-01] 수임계약서 — 업무 이름(불복 등)이 뒤에 붙어도 계약서
   // [2026.09.17 재설계] "검토서"만으로는 종합/개별 중 어느 쪽인지 알 수 없어졌다 — 이름에
   // 명확히 "종합검토서"/"개별검토서"라고 돼 있을 때만 자동 추정하고, 옛날식으로 그냥
   // "검토서"만 있으면 사람이 rwAskDocTypeForFile_에서 직접 고르게 null을 돌려준다.
@@ -878,6 +929,81 @@ const NX_FORM_DEFS_ = {
     attach: '', foot2: '', foot1: false
   }
 };
+// ============================================================
+// [2026-12-01] 수임계약서 그리개 — 세무사님 「제안서 처럼 수임계약서 서식을 만들자」 / 「서식만 만들고 실제 작성은 내가 하거나 넥스에게 시킬 것이다」
+//  양식(드라이브 보고서템플릿 수임계약서.md)은 공통 조항 + 업무 넷(「<!-- 업무:○○ 시작 --> … 끝 -->」). 보고서 탭·넥스가 업무 하나만 남긴다.
+//  md: # 제목 / ## 당사자(- 위임자(갑): / - 수임자(을):) / ## 제○조 (제목) / ## 맺음 / ## 작성일 / ## 위임자(갑) / ## 수임자(을)
+//  ①…⑳ 줄 = 항(둘째 줄 들여쓰기), 「1. 」 줄 = 호, 표는 항 글 자리로 들여 쓰고 「금액」 칸은 손으로 적을 만큼 넓힌다.
+//  계약서로 읽을 수 없는 md면 null — 부르는 쪽은 보통 보고서 모양으로 그린다.
+// ============================================================
+function nxContractIs_(src){
+  const s = String(src || '');
+  const c = /<!--\s*서식\s*[:：]([^>]*)-->/.exec(s);
+  if (c) return /수임\s*계약서/.test(c[1]);
+  const h = /^\s*#\s+(.+)$/m.exec(s.replace(/<!--[\s\S]*?-->/g, ''));
+  return !!(h && /수임\s*계약서/.test(h[1]));
+}
+function nxContractHtml_(src){
+  if (!nxContractIs_(src)) return null;
+  const raw = String(src || '');
+  const unpicked = /<!--\s*업무\s*[:：]/.test(raw); // 업무를 고르지 않은 양식 그대로
+  const lines = raw.replace(/<!--[\s\S]*?-->/g, '').split(/\r?\n/);
+  const esc = nxMdEsc_;
+  const inl = function(t){ return esc(t).replace(/⚠\[확인필요:\s*([^\]]+)\]/g, '<span class="ct-need">$1</span>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>'); };
+  let titles = [], sec = [], cur = null;
+  lines.forEach(function(ln){
+    if (/^#\s+/.test(ln)) { titles.push(ln.replace(/^#\s+/, '').trim()); return; }
+    if (/^##\s+/.test(ln)) { cur = { h: ln.replace(/^##\s+/, '').trim(), body: [] }; sec.push(cur); return; }
+    if (cur) cur.body.push(ln);
+  });
+  if (!sec.length) return null;
+  const kv = function(body){ const o = {}; body.forEach(function(l){ const m = /^\s*-\s*([^:：]+)[:：]\s*(.*)$/.exec(l); if (m) o[m[1].trim()] = m[2]; }); return o; };
+  const get = function(h){ return sec.filter(function(x){ return x.h.replace(/\s+/g, '') === h; })[0]; };
+  function block(body){
+    let html = '', i = 0;
+    while (i < body.length) {
+      const l = body[i];
+      if (!l.trim()) { i++; continue; }
+      if (/^\s*\|/.test(l)) {
+        const rows = []; while (i < body.length && /^\s*\|/.test(body[i])) { rows.push(body[i]); i++; }
+        const cells = function(r){ return r.trim().replace(/^\||\|$/g, '').split('|').map(function(c){ return c.trim(); }); };
+        const hd = cells(rows[0]);
+        const bd = rows.slice(1).filter(function(r){ return !/^\s*\|[\s:|-]+\|\s*$/.test(r); }).map(cells);
+        html += '<table><tr>' + hd.map(function(c){ return '<th>' + inl(c) + '</th>'; }).join('') + '</tr>'
+          + bd.map(function(r){ return '<tr>' + r.map(function(c, j){ return '<td' + (j === 0 ? ' class="ct-k"' : (hd[j] === '금액' ? ' class="ct-amt"' : '')) + '>' + inl(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table>';
+        continue;
+      }
+      if (/^\d+\.\s/.test(l)) { html += '<p class="ct-it">' + inl(l) + '</p>'; i++; continue; }
+      if (/^[①-⑳]/.test(l)) { html += '<p class="ct-hang">' + inl(l) + '</p>'; i++; continue; }
+      if (/^\s*-\s/.test(l)) { html += '<p class="ct-hang">' + inl(l.replace(/^\s*-\s*/, '· ')) + '</p>'; i++; continue; }
+      html += '<p>' + inl(l) + '</p>'; i++;
+    }
+    return html;
+  }
+  let out = '';
+  if (unpicked) out += '<div class="ct-raw">업무를 고르지 않은 양식 그대로입니다 — 보고서 탭 「수임계약서 만들기」에서 업무를 고르면 그 업무 문장만 남습니다.</div>';
+  out += '<h1>' + esc(titles[0] || '수임계약서') + '</h1>';
+  const party = get('당사자');
+  if (party) {
+    const p = kv(party.body);
+    out += '<div class="ct-parties"><div><b>위 임 자 (갑)</b> : ' + inl(p['위임자(갑)'] || '') + '</div><div><b>수 임 자 (을)</b> : ' + inl(p['수임자(을)'] || '') + '</div></div>';
+    out += block(party.body.filter(function(l){ return !/^\s*-\s/.test(l); }));
+  }
+  sec.forEach(function(x){
+    const m = /^(제\s*\d+\s*조)\s*[(（]\s*(.+?)\s*[)）]\s*$/.exec(x.h);
+    if (m) { out += '<h2>' + esc(m[1].replace(/\s+/g, '') + ' 【' + m[2] + '】') + '</h2>' + block(x.body); return; }
+    const k = x.h.replace(/\s+/g, '');
+    if (k === '당사자' || k === '맺음' || k === '작성일' || /^위임자/.test(k) || /^수임자/.test(k)) return;
+    out += '<h2>' + esc(x.h) + '</h2>' + block(x.body); // 정해진 이름이 아닌 절도 빠뜨리지 않고 그린다
+  });
+  const close = get('맺음'); if (close) out += '<div class="ct-closing">' + block(close.body) + '</div>';
+  const dt = get('작성일'); if (dt) out += '<div class="ct-date">' + inl(kv(dt.body)['작성일'] || '') + '</div>';
+  const A = sec.filter(function(x){ return /^위임자/.test(x.h.replace(/\s+/g, '')); })[0];
+  const B = sec.filter(function(x){ return /^수임자/.test(x.h.replace(/\s+/g, '')); })[0];
+  const sig = function(ttl, o){ return '<div class="ct-sig"><div class="ct-st">' + ttl + '</div>' + Object.keys(o).map(function(k){ return '<div class="ct-sr"><span class="ct-sk">' + esc(k) + '</span><span class="ct-sv">' + inl(o[k]) + (k === '성명' ? '<span class="ct-seal">(서명 또는 인)</span>' : '') + '</span></div>'; }).join('') + '</div>'; };
+  if (A || B) out += '<div class="ct-sigs">' + (A ? sig('위임자 (갑)', kv(A.body)) : '') + (B ? sig('수임자 (을)', kv(B.body)) : '') + '</div>';
+  return out;
+}
 // md에서 서식 종류 읽기 — 머리 주석(<!-- 서식: … 13-1 / 위임해지 -->) 또는 첫 제목(# 위임해지 / # 위임장)
 function nxFormKindOf_(src){
   const s = String(src || '');
@@ -1685,6 +1811,17 @@ async function nxMdRender(out, src, opts){
       out.innerHTML = rwPurify_(fh);
       nxFormZoom_(out);
       return { ok: true, form: true };
+    }
+    opts = Object.assign({}, opts, { theme: 'memo' });
+  }
+  // [2026-12-01] 수임계약서 — 계약서 모양 그리개(nxContractHtml_). 계약서로 못 읽는 글이면 검토서 모양으로 그린다.
+  if (opts.theme === 'contract' || (!opts.theme && nxContractIs_(src))) {
+    let ch = null;
+    try { ch = nxContractHtml_(src); } catch (err) { console.error('[수임계약서 그리기 오류]', err); }
+    if (ch) {
+      out.className = 'doc-contract' + (opts.extraClass ? ' ' + opts.extraClass : '');
+      out.innerHTML = rwPurify_(ch);
+      return { ok: true, contract: true };
     }
     opts = Object.assign({}, opts, { theme: 'memo' });
   }

@@ -326,7 +326,7 @@ const DRIVE_TOOLS = [
       properties: {
         path: { type: 'array', items: { type: 'string' }, description: '저장할 폴더의 경로(최상위부터). 생략하면 지금 사용자가 보고 있는 폴더에 저장된다.' },
         name: { type: 'string', description: '파일 이름(확장자 포함). 보고서는 정식 이름(예: "종합검토서.md", "개별검토서_자경감면.md", "자문보고서.md") — reportKind를 주면 GAS가 맞춰 준다' },
-        reportKind: { type: 'string', enum: ['종합검토서', '개별검토서', '자문보고서', '신고보고서', '진행보고서', '요약보고서', '검토조서', '불복청구서', '조사의견서', '소명서', '경정청구서', '번역서', '위임장', '위임해지'], description: '보고서면 그 종류(사건이 연결된 대화에서) — 주면 GAS가 정식 이름 <보고서명칭_세부명칭>으로 사건 폴더 「보고서」에 저장한다. 내부보고서=종합검토서·개별검토서(사무소 안), 외부보고서=나머지(고객·세무서에 냄). 보고서가 아닌 글(서류 정리표·메모)이면 비운다.' },
+        reportKind: { type: 'string', enum: ['종합검토서', '개별검토서', '자문보고서', '신고보고서', '진행보고서', '요약보고서', '검토조서', '불복청구서', '조사의견서', '소명서', '경정청구서', '번역서', '위임장', '위임해지', '수임계약서'], description: '보고서면 그 종류(사건이 연결된 대화에서) — 수임계약서는 read_drive_file로 업무관리자/보고서템플릿/수임계약서.md를 먼저 읽어, 업무 묶음(「업무:세무조사·불복청구·신고대리·세무자문 시작~끝」 표시) 가운데 이 사건 업무 하나만 남기고 표시는 지운 뒤 ⚠ 칸만 채운다(조항 문구는 바꾸지 않음, 정해지지 않은 금액·비율은 빈칸 그대로 — 지어내지 않음), reportDetail은 업무 이름 — 주면 GAS가 정식 이름 <보고서명칭_세부명칭>으로 사건 폴더 「보고서」에 저장한다. 내부보고서=종합검토서·개별검토서(사무소 안), 외부보고서=나머지(고객·세무서에 냄). 보고서가 아닌 글(서류 정리표·메모)이면 비운다.' },
         reportDetail: { type: 'string', description: '보고서 세부명칭(쟁점을 짧게, 예: 자경감면) — 개별검토서는 꼭, 다른 종류는 같은 종류가 둘 이상일 때만. 사건명·고객명·날짜는 넣지 않는다.' },
         content: { type: 'string', description: '파일에 저장할 내용 전체(마크다운 또는 일반 텍스트). 일부만 주지 말고 완성된 전체 내용을 줘야 한다.' },
         overwrite: { type: 'boolean', description: '세무서 제출용 검토조서(검토조서.md·검토조서_쟁점.md)를 같은 이름으로 갱신할 때만 true — 세무사님이 그 검토조서를 고치라고 하셨을 때만. 그 밖의 파일에는 쓰지 않는다.' }
@@ -342,7 +342,7 @@ const DRIVE_TOOLS = [
       properties: {
         path: { type: 'array', items: { type: 'string' }, description: '저장할 폴더의 경로(최상위부터). 생략하면 지금 사용자가 보고 있는 폴더.' },
         title: { type: 'string', description: '문서 제목(보고서면 reportKind에 따라 GAS가 정식 이름으로 맞춘다)' },
-        reportKind: { type: 'string', enum: ['종합검토서', '개별검토서', '자문보고서', '신고보고서', '진행보고서', '요약보고서', '검토조서', '불복청구서', '조사의견서', '소명서', '경정청구서', '번역서', '위임장', '위임해지'], description: '보고서면 그 종류(사건이 연결된 대화에서) — 주면 GAS가 정식 이름 <보고서명칭_세부명칭>으로 사건 폴더 「보고서」에 저장한다. 내부보고서=종합검토서·개별검토서(사무소 안), 외부보고서=나머지(고객·세무서에 냄). 보고서가 아닌 글(서류 정리표·메모)이면 비운다.' },
+        reportKind: { type: 'string', enum: ['종합검토서', '개별검토서', '자문보고서', '신고보고서', '진행보고서', '요약보고서', '검토조서', '불복청구서', '조사의견서', '소명서', '경정청구서', '번역서', '위임장', '위임해지', '수임계약서'], description: '보고서면 그 종류(사건이 연결된 대화에서) — 수임계약서는 read_drive_file로 업무관리자/보고서템플릿/수임계약서.md를 먼저 읽어, 업무 묶음(「업무:세무조사·불복청구·신고대리·세무자문 시작~끝」 표시) 가운데 이 사건 업무 하나만 남기고 표시는 지운 뒤 ⚠ 칸만 채운다(조항 문구는 바꾸지 않음, 정해지지 않은 금액·비율은 빈칸 그대로 — 지어내지 않음), reportDetail은 업무 이름 — 주면 GAS가 정식 이름 <보고서명칭_세부명칭>으로 사건 폴더 「보고서」에 저장한다. 내부보고서=종합검토서·개별검토서(사무소 안), 외부보고서=나머지(고객·세무서에 냄). 보고서가 아닌 글(서류 정리표·메모)이면 비운다.' },
         reportDetail: { type: 'string', description: '보고서 세부명칭(쟁점을 짧게, 예: 자경감면) — 개별검토서는 꼭, 다른 종류는 같은 종류가 둘 이상일 때만. 사건명·고객명·날짜는 넣지 않는다.' },
         content: { type: 'string', description: '마크다운 형식 내용 전체(# 제목, ## 소제목, **굵게**, - 목록 지원)' }
       },
@@ -18355,10 +18355,12 @@ const RW_DOCTYPE_FILENAME_LABELS_BY_CODE_ = {
   advisory: '자문보고서', filing: '신고보고서', reference: '참고보고서',
   progress: '진행보고서', appeal_petition: '불복청구서', summary: '요약보고서', translation: '번역서',
   audit_opinion: '조사의견서', explanation: '소명서', refund_claim: '경정청구서', // [2026-11-27 ⑥]
-  poa: '위임장', poa_revoke: '위임해지' // [2026-11-27] 세무조사 위임장·위임해지(Poa.js)
+  poa: '위임장', poa_revoke: '위임해지', // [2026-11-27] 세무조사 위임장·위임해지(Poa.js)
+  contract: '수임계약서' // [2026-12-01] 수임계약서
 };
 function rw_guessDocTypeFromContent_(content) {
   const head = String(content || '').slice(0, 800);
+  if (/수임\s*계약서/.test(head)) return 'contract'; // [2026-12-01] 수임계약서 — 업무 문장(불복·조사 등)보다 먼저
   if (/경정\s*청구서/.test(head)) return 'refund_claim'; // [2026-11-27 ⑥] 불복 낱말보다 먼저
   if (/세무\s*조사\s*의견서|조사\s*의견서/.test(head)) return 'audit_opinion';
   if (/^#\s*소명서|소명서\b/.test(head)) return 'explanation';
@@ -20281,7 +20283,9 @@ const REPORT_KINDS_ = [
   { code: 'translation', label: '번역서', use: '외부', detail: '선택' },
   // [2026-11-27] 세무조사 위임장·위임해지 — 조사사무처리규정 별지 제13호·제13-1호(Poa.js가 칸을 채워 만듦, 화면이 규정서식 모양으로 그림). 세무서 제출용
   { code: 'poa', label: '위임장', use: '외부', detail: '선택' },
-  { code: 'poa_revoke', label: '위임해지', use: '외부', detail: '선택' }
+  { code: 'poa_revoke', label: '위임해지', use: '외부', detail: '선택' },
+  // [2026-12-01] 수임계약서 — 사무소와 고객이 맺는 업무 위임 계약서(양식 하나 + 업무 넷, 세부명칭 = 업무 이름). 고객과 2통 작성
+  { code: 'contract', label: '수임계약서', use: '외부', detail: '선택' }
 ];
 // 종류 찾기 — 코드('review')·명칭('종합검토서')·파일 이름('개별검토서_자경감면.md') 무엇을 줘도 된다. 파일 이름은 정식 이름일 때만 알아본다.
 function reportKindOf_(x) {
@@ -20310,6 +20314,7 @@ function reportGuessKindFromName_(name) {
   if (/경정\s*청구서/.test(base)) add('refund_claim');
   if (/^위임\s*해지/.test(base)) add('poa_revoke'); // [2026-11-27] 이름 맨 앞일 때만(다른 서류 이름 속 「상속인 위임장」 등은 아님)
   else if (/^위임장/.test(base)) add('poa');
+  if (/^수임\s*계약서/.test(base)) add('contract'); // [2026-12-01] 이름 맨 앞일 때만
   if (/번역서/.test(base)) add('translation');
   const reportish = hits.length > 0 || /(검토|보고서|자문|의견서|청구서)/.test(base);
   return { kind: hits.length === 1 ? reportKindOf_(hits[0]) : null, reportish: reportish };

@@ -746,6 +746,16 @@ function commSeamList_() {
       const scr = atProps_(AT_SCREEN_PROP_), old = Object.keys(scr).filter(function (k) { return Date.now() - scr[k] > 3 * 864e5; }).length;
       return old ? '넥스 창이 사흘 넘게 처리하지 못한 사건 ' + old + '개(펴기·나누기 남음) — 넥스 창을 열면 처리됨' : '';
     } },
+    // [2026-12-01] 세무사님 「서식만 만들고 실제 작성은 내가 하거나 넥스에게 시킬 것이다」 — 수임계약서 양식 하나(업무 넷) = 보고서 탭 「수임계약서 만들기」 = 넥스 save_file_to_folder reportKind 수임계약서
+    { 길: '수임계약서(보고서 탭·넥스 저장 → 사건 「보고서」 수임계약서_업무.md, 양식 = 보고서템플릿 수임계약서.md)', fn: function () {
+      if (!reportKindOf_('수임계약서') || !reportKindOf_('수임계약서_세무조사.md')) return '보고서 종류표에 수임계약서 없음';
+      if (JSON.stringify(typeof DRIVE_TOOLS !== 'undefined' ? DRIVE_TOOLS : []).indexOf('수임계약서') === -1) return '넥스 저장 도구 종류에 수임계약서 없음';
+      const f = getReportTemplateFolder_(); if (!f) return '보고서템플릿 폴더를 찾지 못함';
+      const it = f.getFilesByName('수임계약서.md'); if (!it.hasNext()) return '보고서템플릿에 수임계약서.md 양식 없음(넥스가 읽을 양식)';
+      const t = it.next().getBlob().getDataAsString('UTF-8');
+      const miss = ['세무조사', '불복청구', '신고대리', '세무자문'].filter(function (w) { return t.indexOf('업무:' + w + ' 시작') === -1; });
+      return miss.length ? '수임계약서 양식에 업무 묶음 없음: ' + miss.join('·') : '';
+    } },
     // [2026-11-27] 세무사님 「그래야 넥스가 위임,해임을 처리할 수 있다」 — 넥스 poa_form = 보고서 탭 「위임장 만들기」 = 같은 서버(Poa.js), 장부 「세무대리 위임」, 규정서식 그리개
     { 길: '세무조사 위임장·위임해지(넥스 poa_form·보고서 탭 단추 → Poa.js → 사건 「보고서」 md·장부 poa.*)', fn: function () {
       if (typeof poa_dispatch_ !== 'function' || typeof poaNexTool_ !== 'function') return 'Poa.js가 이 판에 없음(clasp push 필요)';

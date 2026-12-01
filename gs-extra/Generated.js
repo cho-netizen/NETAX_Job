@@ -596,7 +596,9 @@ const REPORT_KINDS_ = [
   { code: 'translation', label: '번역서', use: '외부', detail: '선택' },
   // [2026-11-27] 세무조사 위임장·위임해지 — 조사사무처리규정 별지 제13호·제13-1호(Poa.js가 칸을 채워 만듦, 화면이 규정서식 모양으로 그림). 세무서 제출용
   { code: 'poa', label: '위임장', use: '외부', detail: '선택' },
-  { code: 'poa_revoke', label: '위임해지', use: '외부', detail: '선택' }
+  { code: 'poa_revoke', label: '위임해지', use: '외부', detail: '선택' },
+  // [2026-12-01] 수임계약서 — 사무소와 고객이 맺는 업무 위임 계약서(양식 하나 + 업무 넷, 세부명칭 = 업무 이름). 고객과 2통 작성
+  { code: 'contract', label: '수임계약서', use: '외부', detail: '선택' }
 ];
 
 // 종류 찾기 — 코드('review')·명칭('종합검토서')·파일 이름('개별검토서_자경감면.md') 무엇을 줘도 된다. 파일 이름은 정식 이름일 때만 알아본다.
