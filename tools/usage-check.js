@@ -163,11 +163,15 @@ for (const [mins, want] of [[248, '정상'], [256, '주의'], [328, '경고'], [
   ok(/uwAddRun_\('아침 브리핑'/.test(code), '아침 브리핑 걸린 시간');
   ok(/uwRunNightly_\(\)/.test(uw.slice(uw.indexOf('function runEnvWatchNightly()'))), '밤 감시가 몫 재기를 부름');
   ok(/uwBrief_\(today, yest\)/.test(brf), '아침 브리핑이 몫 줄을 읽음');
-  ok(/uw_\(status\|run\|set\)/.test(code) && /kind === 'usage'/.test(code) && /'eumchat', 'usage'\]/.test(code), '서버 입구·넥스 조회 갈래');
+  // 배포 직후 점검(화면 연결)은 서버 입구를 「body.action === '이름'」 글자 그대로 센다 — 묶음 식이면 「끊김」 헛경고(12-01 @1494)
+  ok(/body\.action === 'uw_status'/.test(code) && /body\.action === 'uw_run'/.test(code) && /body\.action === 'uw_set'/.test(code) && /kind === 'usage'/.test(code) && /'eumchat', 'usage'\]/.test(code), '서버 입구(글자 그대로)·넥스 조회 갈래');
+  // 새벽 2시 묶음은 배포 점검이 본문 글자(awNightly_)를 읽으므로 감싸지 않고 본문 안에서 셈
+  const night = code.slice(code.indexOf('function runNightlyChiefManager()'), code.indexOf('function runNightlyChiefManager()') + 6000);
+  ok(night.indexOf('awNightly_') !== -1 && night.indexOf("uwAddRun_('밤 점검(2시)'") !== -1 && !/function runNightlyChiefManagerBody_/.test(code), '새벽 2시 묶음 본문 안에서 셈');
   ok((code.match(/uwCount_\('molit'\)/g) || []).length === 2, '실거래가 호출 두 곳 모두 셈');
   // 감싼 이름과 본체가 하나씩만(같은 이름 함수가 두 번이면 뒤 것이 이김)
   const all = fs.readdirSync(path.join(root, 'gs-backend')).filter(f => /\.js$/.test(f)).map(f => fs.readFileSync(path.join(root, 'gs-backend', f), 'utf8')).join('\n');
-  for (const n of ['runNightlyChiefManager', 'booking_checkCalendarSync', 'cpOcrBatchTick', 'nrNightTick', 'bgqRunSoon', 'tgJobKick', 'aiFederationNightly', 'runSysAuditAiNightly', 'runSysAuditAiRetry', 'runEnvWatchNightly']) {
+  for (const n of ['booking_checkCalendarSync', 'cpOcrBatchTick', 'nrNightTick', 'bgqRunSoon', 'tgJobKick', 'aiFederationNightly', 'runSysAuditAiNightly', 'runSysAuditAiRetry', 'runEnvWatchNightly']) {
     const w = (all.match(new RegExp('^function ' + n + '\\(', 'gm')) || []).length, bd = (all.match(new RegExp('^function ' + n + 'Body_\\(', 'gm')) || []).length;
     ok(w === 1 && bd === 1, n + ' 감싼 이름 ' + w + '·본체 ' + bd);
   }
