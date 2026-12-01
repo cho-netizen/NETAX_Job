@@ -1,6 +1,6 @@
 // 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/*.js, 생성: tools/build-light.js
-// 조회 시작점: work_getCases, client_getClients, client_getConsultLogs, booking_getBookings, jsonResponse, todoList_, ledgerView_, ledgerFlowBrief_, work_findCaseRow_, work_values_, caseProcRouteTax_, CP_SHEET_MEMO_ON_, eumAuth_, eumRead_, eumFastSend_, eumWait_, eumAdmLight_
-// 포함한 최상위 선언 328개 (시트 쓰기가 들어 있는 것: getOrCreateSubfolder_, client_ensureSheet_, work_getSheet_, ocrFileText_, tcOcrStoreFolder_, tcOcrBlob_, tcBlobText_, tcPptxText_, tc_docText_, eumSheet_, eumAdd_, eumSeenTouch_)
+// 조회 시작점: work_getCases, client_getClients, client_getConsultLogs, booking_getBookings, jsonResponse, todoList_, ledgerView_, ledgerFlowBrief_, work_findCaseRow_, work_values_, caseProcRouteTax_, CP_SHEET_MEMO_ON_, eumAuth_, eumRead_, eumFastSend_, eumWait_, eumAdmLight_, eumFbCheck_
+// 포함한 최상위 선언 334개 (시트 쓰기가 들어 있는 것: getOrCreateSubfolder_, client_ensureSheet_, work_getSheet_, ocrFileText_, tcOcrStoreFolder_, tcOcrBlob_, tcBlobText_, tcPptxText_, tc_docText_, eumSheet_, eumAdd_, eumSeenTouch_)
 
 function akReadCase_(caseId) {
   const sheet = work_getSheet_(), col = work_colMap_(sheet.getDataRange().getValues()[0]);
@@ -1437,6 +1437,8 @@ function notifyLog_() { try { return JSON.parse(lightProps_().getProperty(NOTIFY
 const IMPROVEMENT_TRACKING_FILE = '_개선요구사항_처리기록.json';
 
 const BOOKING_SHEET_ID = '1HMMKMd0bp7kjK7Z8oSMJy2TSXFKB0EUC1XCIjSsfrmQ';
+
+const BOOKING_OWNER_PHONE = '01050419639';
 
 // ===== 신청 목록 조회 =====
 function booking_getBookings() {
@@ -3574,6 +3576,36 @@ function eumSeenOf_(pid, memo) {
   return t;
 }
 
+// ── [2026-12-01 파이어베이스 실시간] ─────────────────────────
+//  세무사님 「이 본 세션에서는 일단 권장대로 구현하고 커푸배하라」(계획서 이음챗_파이어베이스_실시간_계획서_20261201 — ㉠ 다 ㉡ ① ㉢ 방마다 200개 ㉣ 시험부터).
+//  화면이 구글 파이어베이스(Firestore)에 글을 바로 쓰고 서로 듣는다(0.3~0.5초). 시트가 장부인 것은 그대로 — 화면은 같은 글 번호(mid)로
+//  지금처럼 서버에도 보낸다(아래 mid 받기·두 번 온 것 거르기). 출입증(파이어베이스 로그인 표)은 작은 클라우드 서버(cloudrun-eum,
+//  netax-eum-token)가 작은 관리 서버(gs-light)의 eum_fbok·fbok에 물어보고 내준다 — 열쇠 파일 없이 구글이 서명.
+//  EUM_FB_MODE_: 'test' = 세무사님 휴대폰 번호가 붙은 방만 · 'all' = 모든 방 · '' = 끔(화면은 지금 길 그대로).
+var EUM_FB_MODE_ = 'test';
+
+function eumMidOk_(m) { return typeof m === 'string' && /^m[a-z0-9]{8,20}$/.test(m); }
+
+// 같은 글 번호가 이미 시트에 있나 — 맨 끝 60줄만 본다(다시 보내기·작은 서버→job 서버 넘김은 몇 초 안에 온다)
+function eumMidSeen_(mid) {
+  var sh = eumSheet_(EUM_M_, EUM_MH_), n = sh.getLastRow(); if (n < 2) return false;
+  var k = Math.min(60, n - 1), v = sh.getRange(n - k + 1, 1, k, 1).getValues();
+  for (var i = 0; i < v.length; i++) if (String(v[i][0]) === mid) return true;
+  return false;
+}
+
+function eumFbOk_(room) {
+  if (EUM_FB_MODE_ === 'all') return true;
+  if (EUM_FB_MODE_ !== 'test' || !room) return false;
+  try { return eumRoomPhones_(room).indexOf(eumDigits_(BOOKING_OWNER_PHONE)) !== -1; } catch (e) { return false; } // 표시 하나 때문에 방 읽기가 멈추지 않게
+}
+
+// 고객 기기표 → 이 방이 실시간 길을 쓰나(출입증 서버가 부름)
+function eumFbCheck_(au) {
+  var rr = eumRoom_(au.pid); if (!rr) return { ok: false, auth: false };
+  return { ok: true, pid: au.pid, fb: eumFbOk_(rr.room) ? 1 : 0 };
+}
+
 // [2026-12-01] 고객 화면 빠른 길 — 세무사님 「이음챗은 즉시 반영되어야지 지금처럼 진행중 상태가 오래 지속되면 사용할 수가 없다」 /
 //   「고객화면에서 느리면 절대로 용납할 수 없는 거다」. job 서버(9.36MB)는 부를 때마다 5~10초(운영 실측) — 고객의 읽기·보내기는
 //   작은 관리 서버(gs-light, 1.6~2초)가 답한다(gs-light/Light.js light_eum_). 관리 서버는 글 한 줄만 붙이고(appendRow — 잠금 없이도 안전한
@@ -3583,7 +3615,9 @@ function eumFastSend_(au, b) {
   var text = String(b.text || '').replace(/\r/g, '').trim().slice(0, EUM_MAX_TEXT_);
   if (!text) return { ok: false, message: '적을 말이 없습니다.' };
   if (eumBump_('eum_rl_' + au.pid, 60) > 20) return { ok: false, message: '잠시 뒤 다시 보내 주세요.' };
-  var now = eumNow_(), msg = { mid: eumId_('m'), pid: au.pid, 때: now, 누가: 'c', 글: text, 파일: '[]', 사건ID: '', 봇글: '', 표시: 'fast' };
+  var mid = eumMidOk_(b.mid) ? b.mid : eumId_('m'); // [2026-12-01 파이어베이스] 화면이 정한 글 번호 — 실시간 저장소의 글과 시트 줄이 같은 번호
+  if (eumMidOk_(b.mid) && eumMidSeen_(mid)) return { ok: true, id: mid, at: eumNow_(), dup: 1 }; // 다시 보내기로 두 번 온 것
+  var now = eumNow_(), msg = { mid: mid, pid: au.pid, 때: now, 누가: 'c', 글: text, 파일: '[]', 사건ID: '', 봇글: '', 표시: 'fast' };
   eumAdd_(eumSheet_(EUM_M_, EUM_MH_), EUM_MH_, msg);
   eumVerBump_(au.pid); // [2026-12-01 최고 속도] 이 방을 기다리는 화면(세무사님 이음챗)을 곧바로 깨운다
   return { ok: true, id: msg.mid, at: now, after: 1 };
@@ -3640,7 +3674,9 @@ function eumAdmFastReply_(b) {
   var pid = String(b.pid || ''), text = String(b.text || '').replace(/\r/g, '').trim().slice(0, 4000);
   if (!text) return { success: false, error: '보낼 말이 없습니다.' };
   var rr = eumRoom_(pid); if (!rr) return { success: false, error: '그 대화방을 찾지 못했습니다.' };
-  var now = eumNow_(), msg = { mid: eumId_('m'), pid: pid, 때: now, 누가: 't', 글: text, 파일: '[]', 사건ID: String(b.caseId || ''), 봇글: '', 표시: 'fastT' };
+  var mid = eumMidOk_(b.mid) ? b.mid : eumId_('m'); // [2026-12-01 파이어베이스] 화면이 정한 글 번호
+  if (eumMidOk_(b.mid) && eumMidSeen_(mid)) return { success: true, id: mid, at: eumNow_(), name: String(rr.room.이름 || ''), dup: 1 };
+  var now = eumNow_(), msg = { mid: mid, pid: pid, 때: now, 누가: 't', 글: text, 파일: '[]', 사건ID: String(b.caseId || ''), 봇글: '', 표시: 'fastT' };
   eumAdd_(eumSheet_(EUM_M_, EUM_MH_), EUM_MH_, msg);
   eumVerBump_(pid); // 이 방을 기다리는 고객 화면을 곧바로 깨운다
   return { success: true, id: msg.mid, at: now, name: String(rr.room.이름 || ''), after: 1 };
@@ -3653,6 +3689,7 @@ function eumAdmLight_(b) {
   if (op === 'room') return eumAdmRoomCore_(b);
   if (op === 'wait') return eumAdmWait_(b);
   if (op === 'reply') return eumAdmFastReply_(b);
+  if (op === 'fbok') return { success: true, mode: EUM_FB_MODE_ }; // [2026-12-01 파이어베이스] 출입증 서버가 세무사님 로그인 표를 확인할 때(로그인 표는 light_eumAdm_가 이미 봄)
   return { success: false, fallback: true, error: '작은 서버가 받지 않는 요청' };
 }
 
@@ -3663,7 +3700,7 @@ function eumAdmRooms_() {
   var list = R.rows.map(function (r) {
     var m = eumRoomMemo_(r), cs = eumCasesOf_(r.고객ID, all);
     var o = { pid: r.pid, name: String(r.이름 || ''), phone: eumPhoneMask_(eumRoomCur_(r, m)), clientId: String(r.고객ID || ''), isNew: !r.고객ID, at: Number(r.마지막때 || 0), unread: Number(r.세무사안읽음 || 0),
-      last: m.last || null, cases: cs.own.map(eumCaseBrief_), hold: (m.tell || []).length ? 1 : 0, pre: m.pre ? 1 : 0, wait: m.wait ? Number(m.wait) : 0 };
+      last: m.last || null, fb: eumFbOk_(r) ? 1 : 0, cases: cs.own.map(eumCaseBrief_), hold: (m.tell || []).length ? 1 : 0, pre: m.pre ? 1 : 0, wait: m.wait ? Number(m.wait) : 0 };
     (fresh[r.pid] || []).sort(function (a, b) { return Number(a.때) - Number(b.때); }).forEach(function (g) {
       var t = Number(g.때); if (t > o.at) o.at = t; o.last = { w: g.누가, t: String(g.글 || '').slice(0, 60) };
       if (g.누가 === 'c') { o.unread++; if (!o.wait) o.wait = t; } else { o.unread = 0; o.wait = 0; }
@@ -3693,7 +3730,7 @@ function eumAdmRoomCore_(b) {
     var dc = eumClientByPhone_(cur);
     if (dr.length || was.length || dc) dup = { rooms: dr, was: was, client: dc ? { id: dc.id, name: dc.name } : null };
   }
-  return { success: true, room: { pid: pid, name: String(rr.room.이름 || ''), phone: eumPhoneFmt_(cur), phones: eumRoomPhones_(rr.room).map(function (d) { return { n: eumPhoneFmt_(d), cur: d === cur }; }), clientId: String(rr.room.고객ID || ''), isNew: !rr.room.고객ID, typed: m.typed || '', seen: eumSeenOf_(pid, m), dup: dup, pre: m.pre ? 1 : 0, invAt: Number(m.invAt || 0), invDue: m.inv && m.smsDue ? Number(m.smsDue) : 0, wait: m.wait ? Number(m.wait) : 0, group: eumRoomGroup_(cs.own) },
+  return { success: true, room: { pid: pid, fb: eumFbOk_(rr.room) ? 1 : 0, name: String(rr.room.이름 || ''), phone: eumPhoneFmt_(cur), phones: eumRoomPhones_(rr.room).map(function (d) { return { n: eumPhoneFmt_(d), cur: d === cur }; }), clientId: String(rr.room.고객ID || ''), isNew: !rr.room.고객ID, typed: m.typed || '', seen: eumSeenOf_(pid, m), dup: dup, pre: m.pre ? 1 : 0, invAt: Number(m.invAt || 0), invDue: m.inv && m.smsDue ? Number(m.smsDue) : 0, wait: m.wait ? Number(m.wait) : 0, group: eumRoomGroup_(cs.own) },
     cases: cs.own.map(eumCaseBrief_), others: cs.other.map(eumCaseBrief_), caseNames: names, list: list, signs: eumSignStates_(pid),
     caseFolders: (function () { var o = {}; cs.own.forEach(function (c) { if (c.폴더ID) o[String(c.id)] = String(c.폴더ID); }); return o; })(),
     unreadWas: Number(rr.room.세무사안읽음 || 0) };

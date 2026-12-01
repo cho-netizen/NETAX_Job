@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-01 13:33 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-01 13:43 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -59826,12 +59826,14 @@ function rwAiApplyEdit_(id, content){
       //  이제 작은 서버에 「새 글이 오면 알려 달라」고 물어 두고(최대 20초 잡고 있다가 오는 순간 답함) 답을 받자마자 다시 묻는다 — ecWait_.
       //  이 타이머는 화면이 다시 보일 때 기다림을 되살리고, 작은 서버가 안 될 때만 15초마다 조용히(진행 막대 없이) job 서버에 묻는다.
       EC_.timer = setInterval(function(){
+        if (ECF_.on) { var st = null; try { st = sessionStorage.getItem('nxManageSessionToken'); } catch (e) {} if (!st) ecFbStop_(); } // 넥스에서 나가시면 실시간 길도 닫는다
         if (!ecLive_()) return;
         if (Date.now() >= EC_.lightOffUntil) { if (!EC_.waiting) ecWait_(); return; }
         if (EC_.busy || !ecEl_('ecVeil').hidden || Date.now() - EC_.lastFull < 15000) return;
         EC_.lastFull = Date.now(); ecLoadRooms_(true); if (EC_.pid) ecLoadRoom_(EC_.pid, true);
       }, 3000);
       document.addEventListener('visibilitychange', function(){ if (ecLive_() && !EC_.waiting) ecWait_(); });
+      ecFbStart_(); // [2026-12-01 파이어베이스 실시간]
       ecAdm_('consultFolder', {}, true).then(function(r){ EC_.consultFolderId = r.id || ''; }).catch(function(){}); // 작은 서버는 드라이브를 못 봐 상담 폴더 번호는 job 서버에 한 번만
     }
     ecEl_('ecWrap').classList.toggle('narrow', ecEl_('ecWrap').clientWidth < 680);
@@ -59918,7 +59920,11 @@ function rwAiApplyEdit_(id, content){
       var pend = (EC_.pend[pid] || []).filter(function(m){ return !r.list.some(function(x){ return x.id === m.id; }); }); EC_.pend[pid] = pend;
       if (pend.length) r.list = r.list.concat(pend);
       var had = EC_.data ? EC_.data.list.length : -1, list = ecEl_('ecList'), stick = had < 0 || list.scrollHeight - list.scrollTop - list.clientHeight < 80;
+      // 실시간으로 먼저 뜬 고객 글(아직 서버 줄에 없는 것)은 남긴다
+      var live = ((EC_.data && EC_.data.room && EC_.data.room.pid === pid && EC_.data.list) || []).filter(function(m){ return m.live && !r.list.some(function(x){ return x.id === m.id; }); });
+      if (live.length) r.list = r.list.concat(live).sort(function(a, b){ return a.at - b.at; });
       EC_.data = r; ecDrawRoom_(); if (stick || r.list.length !== had) list.scrollTop = list.scrollHeight;
+      ecFbRoom_(pid, r.room && r.room.fb);
       if (r.unreadWas > 0 && r.fast) ecAdm_('seen', { pid: pid }, true).catch(function(){}); // 작은 서버는 방 줄을 쓰지 않는다 — 안읽음 걷기는 job 서버가 뒤에서
       var row = EC_.rooms.filter(function(x){ return x.pid === pid; })[0]; if (row && row.unread){ row.unread = 0; ecDrawRooms_(); }
     }).catch(function(e){ EC_.busy = false; if (!quiet) ecEl_('ecList').innerHTML = '<div class="ec-empty">' + ecEsc_(nxErrText_(e)) + '</div>'; });
@@ -60050,14 +60056,15 @@ function rwAiApplyEdit_(id, content){
     if (EC_.cust) return; // 고객 화면은 보기만
     var ta = ecEl_('ecText'), t = ta.value.trim(); if (!t || !EC_.pid || !EC_.data) return;
     var pid = EC_.pid, own = (EC_.data && EC_.data.cases) || [];
-    var m = { id: 'L' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: Date.now(), who: 't', text: t, files: [], caseId: own.length === 1 ? own[0].id : '', mark: '', sending: true };
+    var m = { id: ecMid_(), at: Date.now(), who: 't', text: t, files: [], caseId: own.length === 1 ? own[0].id : '', mark: '', sending: true };
     ta.value = ''; ta.style.height = 'auto'; delete EC_.drafts[pid];
     (EC_.pend[pid] = EC_.pend[pid] || []).push(m); EC_.data.list.push(m); ecDrawRoom_(); var l = ecEl_('ecList'); l.scrollTop = l.scrollHeight;
     ecPush_(pid, m);
   }
   function ecPush_(pid, m){
     m.sending = true; m.fail = false;
-    var data = { pid: pid, text: m.text, caseId: m.caseId };
+    var data = { pid: pid, text: m.text, caseId: m.caseId, mid: m.id };
+    ecFbPut_(pid, m); // [2026-12-01 파이어베이스] 고객 화면에 곧바로(0.3~0.5초) — 장부(시트)는 아래 서버가 같은 글 번호로
     var done = function(r){
       m.sending = false; if (r && r.id) m.id = r.id; if (r && r.at) m.at = r.at;
       EC_.pend[pid] = (EC_.pend[pid] || []).filter(function(x){ return x !== m; });
@@ -60069,6 +60076,70 @@ function rwAiApplyEdit_(id, content){
     ecLight_('reply', data).then(done, function(){ return ecAdm_('reply', data, true).then(done); }).catch(function(e){
       m.sending = false; m.fail = true; if (pid === EC_.pid) ecDrawRoom_(); showToast('보내지 못했습니다: ' + nxErrText_(e), 'error');
     });
+  }
+
+  // ── [2026-12-01 파이어베이스 실시간] 세무사님 「권장대로 구현하라」 ───────────────
+  //  출입증 서버가 로그인 표를 확인하고 내준 출입증으로 파이어베이스(Firestore)에 들어가, 방 머리(rooms)와 지금 연 방의 글을 듣는다.
+  //  고객 글은 오는 순간 그 방에 뜨고(목록은 작은 서버로 다시 읽음), 내 글은 같은 번호로 파이어베이스에도 써 고객 화면에 곧바로.
+  //  시험 기간에는 서버가 실시간 길을 쓰는 방에만 fb:1을 붙인다(세무사님 휴대폰 번호의 방). 안 되면 지금 길(새 글 기다려 받기) 그대로.
+  //  파이어베이스 연결 설정(공개 값)은 코드에 두지 않고 출입증과 함께 받는다(r.config).
+  var EC_FB_ = { tokenUrl: 'https://netax-eum-token-721297467805.asia-northeast3.run.app/token', sdk: 'https://www.gstatic.com/firebasejs/10.14.1/' };
+  var ECF_ = { on: false, busy: false, db: null, rooms: null, pid: '', msgs: null, t0: 0 };
+  function ecMid_(){ var r = ''; while (r.length < 6) r += Math.random().toString(36).slice(2); return 'm' + Date.now().toString(36) + r.slice(0, 6); }
+  function ecFbScript_(src){ return new Promise(function(ok, no){ var e = document.createElement('script'); e.src = src; e.onload = ok; e.onerror = no; document.head.appendChild(e); }); }
+  function ecFbStart_(){
+    var tok = null; try { tok = sessionStorage.getItem('nxManageSessionToken'); } catch (e) {}
+    if (ECF_.on || ECF_.busy || !tok || typeof fetch !== 'function') return;
+    ECF_.busy = true;
+    fetch(EC_FB_.tokenUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ kind: 't', s: tok }) }).then(function(r){ return r.json(); }).then(function(r){
+      if (!r || !r.ok || !r.fb || !r.token || !r.config) throw 0;
+      var b = EC_FB_.sdk, load = window.firebase && firebase.firestore ? Promise.resolve() : ecFbScript_(b + 'firebase-app-compat.js').then(function(){ return Promise.all([ecFbScript_(b + 'firebase-auth-compat.js'), ecFbScript_(b + 'firebase-firestore-compat.js')]); });
+      return load.then(function(){
+        var app = firebase.apps.length ? firebase.app() : firebase.initializeApp(r.config);
+        var au = firebase.auth(app); // 출입증은 이 창 안에만(기기에 남기지 않음 — 넥스 로그아웃 뒤 남지 않게)
+        return au.setPersistence(firebase.auth.Auth.Persistence.NONE).then(function(){ return au.signInWithCustomToken(r.token); }).then(function(){
+          ECF_.db = firebase.firestore(app); ECF_.on = true; ECF_.t0 = Date.now();
+          ECF_.rooms = ECF_.db.collection('rooms').orderBy('at', 'desc').limit(30).onSnapshot(function(snap){
+            var bump = false;
+            snap.docChanges().forEach(function(ch){ var d = ch.doc.data(); if (d.w === 'c' && Number(d.at) > ECF_.t0) bump = true; });
+            if (bump) ecLoadRooms_(true); // 목록(마지막 글·안읽음)은 작은 서버로 다시 — 연 방의 글은 아래 ecFbRoom_이 곧바로
+          }, function(){ ecFbStop_(); });
+          if (EC_.pid && EC_.data && EC_.data.room) ecFbRoom_(EC_.pid, EC_.data.room.fb);
+        });
+      });
+    }).catch(function(){}).then(function(){ ECF_.busy = false; });
+  }
+  function ecFbRoom_(pid, fb){
+    if (!ECF_.on || !ECF_.db) return;
+    if (ECF_.pid === pid && ECF_.msgs) return;
+    if (ECF_.msgs) { try { ECF_.msgs(); } catch (e) {} ECF_.msgs = null; ECF_.pid = ''; }
+    if (!fb) return;
+    ECF_.pid = pid;
+    ECF_.msgs = ECF_.db.collection('rooms').doc(pid).collection('msgs').where('at', '>', Date.now() - 120000).orderBy('at').onSnapshot(function(snap){
+      if (pid !== EC_.pid || !EC_.data) return;
+      var got = 0;
+      snap.docChanges().forEach(function(ch){
+        if (ch.type !== 'added') return; var d = ch.doc.data(), id = ch.doc.id;
+        if (d.w !== 'c' || EC_.data.list.some(function(x){ return x.id === id; })) return;
+        EC_.data.list.push({ id: id, at: Number(d.at) || Date.now(), who: 'c', text: String(d.t || ''), files: [], caseId: '', mark: '', live: true }); got++;
+      });
+      if (!got) return;
+      var l = ecEl_('ecList'), stick = l.scrollHeight - l.scrollTop - l.clientHeight < 80;
+      EC_.data.list.sort(function(a, b){ return a.at - b.at; }); ecDrawRoom_(); if (stick) l.scrollTop = l.scrollHeight;
+    }, function(){ ECF_.msgs = null; ECF_.pid = ''; });
+  }
+  function ecFbPut_(pid, m){
+    var rm = EC_.data && EC_.data.room; if (!ECF_.on || !ECF_.db || !m.text || !rm || rm.pid !== pid || !rm.fb) return;
+    try {
+      var at = Date.now(), room = ECF_.db.collection('rooms').doc(pid);
+      room.collection('msgs').doc(m.id).set({ w: 't', t: m.text, at: at }).catch(function(){});
+      room.set({ at: at, w: 't' }).catch(function(){});
+    } catch (e) {}
+  }
+  function ecFbStop_(){
+    if (ECF_.rooms) { try { ECF_.rooms(); } catch (e) {} } if (ECF_.msgs) { try { ECF_.msgs(); } catch (e) {} }
+    ECF_.rooms = ECF_.msgs = null; ECF_.on = false; ECF_.db = null; ECF_.pid = '';
+    try { if (window.firebase && firebase.apps.length) firebase.auth().signOut().catch(function(){}); } catch (e) {}
   }
 
   // ── 작은 창 ───────────────────────────────────────────

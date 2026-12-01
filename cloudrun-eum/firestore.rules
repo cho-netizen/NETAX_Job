@@ -1,0 +1,29 @@
+rules_version = '2';
+// [2026-12-01] 이음챗 실시간 저장소 규칙 — 계획서 이음챗_파이어베이스_실시간_계획서_20261201.
+//  출입증(cloudrun-eum/server.js)에 새긴 것만 믿는다: 고객 = pid(그 방 하나), 세무사님 = adm.
+//  글은 새로 쓰기만(고치기·지우기 없음 — 지우기는 출입증 서버가 관리자 권한으로 오래된 것만).
+//  rooms/{pid} = 방 머리(마지막 글 때·누가) — 세무사님 목록이 듣는다. rooms/{pid}/msgs/{mid} = 글(mid는 시트 글 번호와 같음).
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function adm() { return request.auth != null && request.auth.token.adm == true; }
+    function me(pid) { return request.auth != null && request.auth.token.pid == pid; }
+    match /rooms/{pid} {
+      allow read: if adm() || me(pid);
+      allow create, update: if (adm() || me(pid))
+        && request.resource.data.keys().hasOnly(['at', 'w'])
+        && request.resource.data.at is int
+        && request.resource.data.w in ['c', 't'];
+      allow delete: if false;
+      match /msgs/{mid} {
+        allow read: if adm() || me(pid);
+        allow create: if ((adm() && request.resource.data.w == 't') || (me(pid) && request.resource.data.w == 'c'))
+          && mid.matches('m[a-z0-9]{8,20}')
+          && request.resource.data.keys().hasOnly(['w', 't', 'at'])
+          && request.resource.data.t is string
+          && request.resource.data.t.size() > 0 && request.resource.data.t.size() <= 4000
+          && request.resource.data.at is int;
+        allow update, delete: if false;
+      }
+    }
+  }
+}

@@ -727,6 +727,8 @@ function commSeamList_() {
       // [2026-12-01 최고 속도] 새 글 기다려 받기 · 세무사님 글 빠른 길(작은 서버) — 작은 서버가 붙인 글은 캐시 번호로 기다리는 화면을 깨우고, 방 줄 마무리는 job 서버(replyAfter·1분 틱)가 한다
       if (typeof eumWait_ !== 'function' || typeof eumAdmLight_ !== 'function' || String(eumFastSend_).indexOf('eumVerBump_') === -1 || String(eumAdmFastReply_).indexOf('eumVerBump_') === -1) return '이음챗 — 새 글 기다려 받기 길이 없거나 보낸 글이 기다리는 화면을 깨우지 않음(상대 글이 늦게 뜸)';
       if (String(eumTick_).indexOf('eumFastFinishT_') === -1 || String(eumAdmin_).indexOf("'replyAfter'") === -1) return '이음챗 — 작은 서버로 보낸 세무사님 글의 마무리(알림 문자 때·안읽음·답 기다림 걷기)를 하는 길이 없음';
+      // [2026-12-01 파이어베이스 실시간] 화면이 정한 글 번호로 시트에 한 번만 붙이고(실시간 저장소의 글과 같은 번호), 출입증 서버가 묻는 확인 길이 있어야
+      if (typeof eumMidSeen_ !== 'function' || typeof eumFbCheck_ !== 'function' || String(eumFastSend_).indexOf('eumMidSeen_') === -1 || String(eumAdmFastReply_).indexOf('eumMidSeen_') === -1 || String(eumAdmLight_).indexOf("'fbok'") === -1) return '이음챗 — 실시간 길(파이어베이스)의 글 번호 맞추기나 출입증 확인 길이 없음(같은 글이 두 번 보이거나 실시간 길이 안 켜짐)';
       const p = PropertiesService.getScriptProperties();
       if (!p.getProperty('PUBLIC_PAGE_KEY')) return '공개 화면 열쇠가 없어 고객 화면이 서버에 닿지 못함';
       return (p.getProperty('SOLAPI_API_KEY') && p.getProperty('SOLAPI_SENDER_PHONE')) ? '' : '솔라피 열쇠·발신번호 없음(인증번호·알림 문자를 못 보냄)';
