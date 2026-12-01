@@ -715,6 +715,17 @@ function commSeamList_() {
       return (p.getProperty('SOLAPI_API_KEY') && p.getProperty('SOLAPI_SENDER_PHONE')) ? '' : '솔라피 열쇠·발신번호 없음(인증번호·알림 문자를 못 보냄)';
     } },
     // [2026-12-01] 세무사님 「다. 세무사님 손이 줄게 (넥스·GAS 잇기) 는 모두 구현하자」·「대답 초안은 업무별로」·「서류 요청을 이음챗 글로」 — EumWork.js
+    // [2026-12-01] 세무사님 「싸인을 해서 보내주고 싸인한 것을 받는 것을 해결할 수 있는 방법」 → 「권장대로 만들어라」 — 수임계약서·위임장을 이음챗에서 손가락 서명(EumSign.js)
+    { 길: '서명 받기(보고서 탭 「서명 받기」 → 고객 이음챗 「서명할 문서」 → 서명·서명 기록 → 사건 「보고서」 서명본 · 위임장은 장부 서명일)', fn: function () {
+      if (typeof eumAdmSignReq_ !== 'function' || typeof eumSignPut_ !== 'function' || typeof eumSignDone_ !== 'function') return 'EumSign.js가 이 판에 없음(clasp push 필요)';
+      if (PUBLIC_ACTIONS_.indexOf('eum_sign_put') === -1 || PUBLIC_ACTIONS_.indexOf('eum_sign_done') === -1 || PUBLIC_ACTIONS_.indexOf('eum_sign_get') === -1) return '고객 서명 입구가 공개 목록에 없음 — 고객이 서명을 못 보냄';
+      if (String(dispatchClientAction0_).indexOf('eum_sign_put') === -1 || String(eumApi_).indexOf('eumSignPut_') === -1) return '서버 입구가 서명을 받지 않음';
+      if (String(eumAdmin_).indexOf('eumAdmSignReq_') === -1) return '세무사님 화면의 「서명 받기」가 서버에 닿지 않음';
+      if (String(eumSignGet_).indexOf('eumDobGate_') === -1 || String(eumFile_).indexOf('eumDobGate_') === -1) return '서명할 문서·보낸 파일 열기에 생년월일 문이 빠짐';
+      if (String(eumSignDone_).indexOf('poaSigned_') === -1 || typeof poaSigned_ !== 'function') return '위임장 서명본이 장부(서명일)로 가지 않음';
+      if ([eumSignGet_, eumSignPut_, eumSignDone_, eumAdmSignReq_].some(function (f) { var t = String(f); return t.indexOf('UrlFetchApp') !== -1 || t.indexOf('nxChatRound_') !== -1; })) return '서명 길이 바깥 서비스·넥스(AI)를 부름 — 0원·고객 서류 바깥 전송 금지';
+      return '';
+    } },
     { 길: '이음챗 ↔ 넥스·GAS(넥스 읽기 eumchat·초안 카드 eum_draft·상담 요약 eum_summary · 받은 서류 → 요청자료 받음 · 답 기다림 → 봇·브리핑 · 처리일지 · 업무별 대답 초안·서류 요청 글)', fn: function () {
       if (typeof eumNexLookup_ !== 'function' || typeof eumEvMark_ !== 'function') return 'EumWork.js가 이 판에 없음(clasp push 필요)';
       if (String(job_lookup_).indexOf("'eumchat'") === -1) return '넥스 조회에 eumchat 없음 — 넥스가 이음챗을 못 읽음';
