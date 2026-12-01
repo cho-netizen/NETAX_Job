@@ -70,6 +70,41 @@
   .ec-sheet .it .g{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .ec-sheet input[type=text], .ec-sheet textarea, .ec-sheet select{ width:100%; box-sizing:border-box; font:inherit; font-size:13.5px; padding:7px 9px; border:1px solid var(--line); border-radius:7px; background:var(--bg,#fff); color:inherit; margin:4px 0; }
   .ec-sheet .row{ display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+  /* [2026-12-01] 「고객 화면」 — 고객 휴대폰(netax.kr/chat) 대화 모양 그대로(그 화면의 색·말풍선·서명 카드·「열기」를 옮겨 옴). 보기 전용.
+     세무사님 「헐 넥스화면과 고객화면의 전환기능을 없앴더니 여기서 답답하구나」 → 「종전처럼 넥스화면과 고객화면의 전환버튼을 두는 것이 좋아 보이는데?」 → 「그렇게 만들고 커푸배하라」
+     (11-30에 걷은 옛 전환은 좌우만 뒤집은 흉내였음 — 이번 것은 고객 화면 코드의 모양·문구를 그대로 씀. 고객 화면을 고치면 여기도 같이 맞출 것) */
+  .ec-list.cust{ background:#E7E4DC; padding:0; }
+  .cu-app{ max-width:375px; min-height:100%; margin:0 auto; box-sizing:border-box; background:#F8F6F2; padding:0 12px 8px; box-shadow:0 0 0 1px #E3DFD6; font-family:'Noto Sans KR','Malgun Gothic',-apple-system,BlinkMacSystemFont,sans-serif; color:#22293A; font-size:16px; line-height:1.5; }
+  .cu-hd{ position:sticky; top:0; z-index:1; margin:0 -12px 4px; background:#ECDAB8; border-bottom:2px solid #C8A244; color:#0D1B3D; text-align:center; padding:6px 10px 5px; line-height:1.3; }
+  .cu-hd b{ display:block; font-family:'Noto Serif KR',serif; font-size:17px; letter-spacing:.04em; }
+  .cu-hd span{ font-size:12.5px; color:#6B5310; }
+  .cu-day{ display:table; margin:14px auto 8px; background:#F6EDD6; color:#6B5310; padding:2px 13px; border-radius:11px; font-size:12px; text-align:center; }
+  .cu-row{ display:flex; flex-direction:column; margin:6px 0; }
+  .cu-row.me{ align-items:flex-end; }
+  .cu-row.tax{ align-items:flex-start; }
+  .cu-row.sys{ align-items:center; margin:10px 0; }
+  .cu-bub{ max-width:82%; padding:9px 12px; border-radius:16px; white-space:pre-wrap; word-break:keep-all; overflow-wrap:anywhere; font-size:16px; }
+  .cu-row.me .cu-bub{ background:#0D1B3D; color:#fff; border-bottom-right-radius:5px; }
+  .cu-row.tax .cu-bub{ background:#fff; border:1px solid #E9DBB2; border-left:3px solid #C8A244; border-bottom-left-radius:5px; }
+  .cu-row.sys .cu-bub{ max-width:92%; background:#F6EDD6; color:#6B5310; border:1px solid #E9DBB2; font-size:13.5px; border-radius:12px; padding:7px 13px; text-align:center; }
+  .cu-bub a{ color:inherit; text-decoration:underline; }
+  .cu-who{ font-size:12px; color:#8F6A18; font-weight:700; margin:8px 4px 2px; }
+  .cu-meta{ font-size:11.5px; color:#7A8194; margin:2px 5px 0; white-space:nowrap; }
+  .cu-file{ display:flex; align-items:center; gap:8px; padding:0; min-width:0; min-height:1.5em; }
+  .cu-file + .cu-file{ border-top:1px solid rgba(255,255,255,.18); margin-top:6px; padding-top:6px; }
+  .cu-row.tax .cu-file + .cu-file{ border-top:1px solid #E3DFD6; }
+  .cu-file .ic{ flex:none; width:30px; height:22px; border-radius:6px; background:rgba(255,255,255,.16); display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:700; }
+  .cu-row.tax .cu-file .ic{ background:#F6EDD6; color:#8F6A18; }
+  .cu-file .nm{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:14.5px; }
+  .cu-file .bt, .cu-sign .bt{ flex:none; display:inline-flex; align-items:center; border:1px solid #B08A2A; background:#F3E3B8; color:#0D1B3D; border-radius:8px; height:30px; margin:-3px 0; padding:0 10px; font-size:13.5px; font-weight:500; cursor:default; }
+  .cu-sign{ margin-top:8px; padding:9px 10px; border:1.5px solid #C8A244; border-radius:10px; background:#FFFBF0; display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; }
+  .cu-sign .sn{ flex:1 1 150px; font-weight:700; color:#0D1B3D; font-size:15px; }
+  .cu-sign .ss{ flex:0 0 100%; font-size:13px; color:#6B5310; }
+  .cu-sign .bt{ height:36px; margin:0; padding:0 14px; font-size:14.5px; font-weight:700; }
+  .cu-sign.done{ border-color:#2C6E49; background:#F1F8F3; } .cu-sign.done .ss{ color:#2C6E49; }
+  .cu-sign.off{ border-color:#E3DFD6; background:#F4F2ED; } .cu-sign.off .sn{ color:#7A8194; text-decoration:line-through; }
+  .cu-empty{ text-align:center; color:#6B5310; font-size:14.5px; padding:40px 20px; }
+  .ec-top .ec-mode.on{ background:#0D1B3D; color:#fff; border-color:#0D1B3D; }
   /* [2026-11-30] 맨 위 줄은 늘 한 줄 — 단추가 둘째 줄로 넘어가 잘리지 않게(좁으면 제목 쪽이 줄어듦) */
   #view-eumchat .ec-head{ flex-wrap:nowrap; }
   #view-eumchat .ec-head h2{ min-width:0; white-space:nowrap; overflow:hidden; }
@@ -230,12 +265,14 @@
       d.cases.map(function(c){ return '<button type="button" class="ec-chip" data-case="' + ecEsc_(c.id) + '" title="이 사건 열기">' + ecEsc_(c.name) + '</button>'; }).join('') +
       (rm.wait ? '<span class="ec-chip wait" title="고객 글에 아직 답하지 않으셨습니다">답 기다림 ' + ecAgo_(rm.wait) + '</span><button type="button" class="ghost-btn sm" id="ecNoReply" title="이 글에는 답하지 않아도 됩니다 — 기다림 표시와 다시 알림만 걷습니다(고객에게는 아무것도 가지 않음)">답 안 해도 됨</button>' : '') +   // [2026-12-01 다3]
       '<span class="sp"></span>' +
+      '<button type="button" class="ghost-btn sm ec-mode' + (EC_.cust ? ' on' : '') + '" id="ecMode" title="' + (EC_.cust ? '세무사님 화면으로 돌아갑니다' : '이 고객 휴대폰에 보이는 모양 그대로 봅니다(서명 카드·파일 「열기」 포함, 보기만)') + '">' + (EC_.cust ? '넥스 화면' : '고객 화면') + '</button>' +   // [2026-12-01] 세무사님 「종전처럼 넥스화면과 고객화면의 전환버튼을 두는 것이 좋아 보이는데?」 → 「그렇게 만들고 커푸배하라」
       '<button type="button" class="ghost-btn sm" id="ecNewCase" title="이 고객의 새 사건을 이 자리에서 만듭니다(새 문의 방이면 고객관리에도 올림) — 사건 없이 받아 둔 파일은 옮길지 여쭙니다">사건 만들기</button>' +   // [2026-12-01] 세무사님 「이음챗에서 바로 고객사건을 만들수 있도록 하자」
       '<button type="button" class="ghost-btn sm" id="ecDocReq" title="이 고객 사건의 요청자료를 골라 서류를 보내 달라는 글을 입력칸에 넣습니다(보내기는 직접)">서류 요청</button>' +   // [2026-12-01 나1] 세무사님 「서류 요청을 이음챗 글로. 이것도 구현하자」   // [2026-11-30] 「고객 화면」 전환 단추는 걷음(실제 고객 화면과 같지 않아서 — 세무사님)
       '<button type="button" class="ghost-btn sm" id="ecQuick" title="자주 쓰는 답을 써 두었다가 골라 입력칸에 넣습니다(보내기 전에 고칠 수 있음)">대답 초안</button>' +   // [2026-11-30] 입력칸 옆 「자주 쓰는 답」을 윗줄로 옮기고 이름을 「대답 초안」으로 — 입력칸이 좁아지던 것
       '<button type="button" class="ghost-btn sm" id="ecMoBook" title="예약·상담 화면을 열고 이 고객의 이름·번호를 넣어 둡니다">예약 잡기</button>' +
       '<button type="button" class="ghost-btn sm" id="ecMoCut" title="이 고객이 다음에 들어올 때 휴대폰 확인(인증번호)을 다시 하게 합니다 — 대화는 그대로 남습니다">확인 끊기</button>';   // [2026-11-30] 「⋯」 창 안에 있던 둘을 밖으로 꺼냄
     ecEl_('ecBack2').addEventListener('click', function(){ ecEl_('ecWrap').classList.remove('open'); });
+    ecEl_('ecMode').addEventListener('click', function(){ EC_.cust = !EC_.cust; ecDrawRoom_(); var l = ecEl_('ecList'); l.scrollTop = l.scrollHeight; });
     ecEl_('ecQuick').addEventListener('click', function(){ ecShowQuick_(); });
     ecEl_('ecDocReq').addEventListener('click', ecShowDocReq_);
     ecEl_('ecNewCase').addEventListener('click', ecShowNewCase_);
@@ -265,6 +302,9 @@
       else if (dc) ecEl_('ecDupCl').addEventListener('click', function(){ ecLinkSameGo_(dc.id, dc.name); });
     } else { nb.hidden = true; nb.innerHTML = ''; }
     ecEl_('ecBar').hidden = false; ecFabPad_();
+    ecCustLock_();
+    if (EC_.cust){ nb.hidden = true; var lc = ecEl_('ecList'); lc.classList.add('cust'); lc.innerHTML = ecCustHtml_(d); return; }
+    ecEl_('ecList').classList.remove('cust');
     var list = ecEl_('ecList'), html = '', day = '';
     if (!d.list.length) html = '<div class="ec-empty">아직 주고받은 글이 없습니다.' + (rm.pre ? '<br>고객이 아직 들어오지 않았습니다 — ' + (rm.invAt ? '안내 문자를 ' + ecAgo_(rm.invAt) + ' 전 보냈습니다.' : (rm.invDue ? '안내 문자가 아침 8시 뒤에 갑니다.' : '맨 위 「안내 문자 보내기」로 들어오는 길을 알리세요.')) + '<br>글을 남겨 두시면 들어오자마자 봅니다.' : '') + '</div>';
     d.list.forEach(function(m){
@@ -293,7 +333,47 @@
         ecAdm_('signCancel', { sid: b.getAttribute('data-signcancel') }).then(function(){ return ecLoadRoom_(EC_.pid, true); }).catch(function(e){ showToast('거두지 못했습니다: ' + nxErrText_(e), 'error'); }); });
     }); });
   }
+  // [2026-12-01] 「고객 화면」 — 고객 휴대폰(netax.kr/chat의 draw·signCard)과 같은 모양·문구로 그 방 대화를 그린다(보기만).
+  //  세무사님께만 보이는 줄(사건 꼬리표·「제출자료에 넣음」·서명 상태 줄·고객이 마지막으로 본 때)은 넣지 않는다. 파일 이름은 고객이 보는 이름(고치기 전 이름).
+  function ecCustLock_(){
+    var on = !!EC_.cust, ta = ecEl_('ecText');
+    ta.disabled = on; ecEl_('ecSend').disabled = on; ecEl_('ecClip').disabled = on;
+    ecEl_('ecSend').style.opacity = on ? '0.45' : ''; ecEl_('ecClip').style.opacity = on ? '0.45' : '';
+    ta.placeholder = on ? '고객 화면 보기 중' : '고객에게 보낼 말';
+  }
+  function ecCustHtml_(d){
+    var two = function(n){ return (n < 10 ? '0' : '') + n; };
+    var hm = function(t){ var x = new Date(t), h = x.getHours(); return (h < 12 ? '오전 ' : '오후 ') + (h % 12 || 12) + ':' + two(x.getMinutes()); };
+    var ymd = function(t){ var x = new Date(t); return x.getFullYear() + '년 ' + (x.getMonth() + 1) + '월 ' + x.getDate() + '일 ' + '일월화수목금토'.charAt(x.getDay()) + '요일'; };
+    var link = function(s){ return ecEsc_(s).replace(/(https?:\/\/[^\s<>"']+)/g, '<a>$1</a>'); };
+    var hd = '<div class="cu-hd"><b>이음챗</b><span>' + ecEsc_(d.room.name || '') + ' 님 휴대폰에 보이는 모양(휴대폰 폭) · 보기만</span></div>';
+    if (!d.list.length) return '<div class="cu-app">' + hd + '<div class="cu-empty">하실 말씀을 적거나, 아래 「파일 제출」·「촬영 제출」로 서류를 보내 주세요.</div></div>';
+    var html = '<div class="cu-app">' + hd, day = '', prev = '';
+    d.list.forEach(function(m){
+      var dd = ymd(m.at); if (dd !== day){ day = dd; html += '<div class="cu-day">' + dd + '</div>'; prev = ''; }
+      var who = m.who === 'c' ? 'me' : m.who === 's' ? 'sys' : 'tax';
+      if (who === 'sys'){ html += '<div class="cu-row sys"><div class="cu-bub">' + ecEsc_(m.text) + '</div></div>'; prev = 'sys'; return; }
+      if (who === 'tax' && prev !== 'tax') html += '<div class="cu-who">이음세무컨설팅 세무사</div>';
+      var b = (m.files || []).map(function(f){
+        var nm = f.was || f.name || '';
+        return '<div class="cu-file"><span class="ic">' + ecKind_({ name: nm, mime: f.mime }) + '</span><span class="nm">' + ecEsc_(nm) + '</span>' + (who === 'tax' ? '<span class="bt">열기</span>' : '') + '</div>';
+      }).join('');
+      if (m.text) b += '<div>' + link(m.text) + '</div>';
+      if (who === 'tax' && /^sign:/.test(m.mark || '')){
+        var sg = (d.signs || {})[m.mark.slice(5)] || {}, st = sg.state || '요청';
+        b += '<div class="cu-sign' + (st === '끝' ? ' done' : st === '거둠' ? ' off' : '') + '"><span class="sn">✍ ' + ecEsc_(sg.doc || '서명할 문서') + '</span>' +
+          (st === '요청' ? '<span class="bt">서명하기</span><div class="ss">내용을 끝까지 보신 뒤 서명해 주세요.</div>'
+          : st === '서명함' ? '<span class="bt">마무리하기</span><div class="ss">서명은 전달되었습니다. 서명본을 만드는 중입니다.</div>'
+          : st === '끝' ? '<span class="bt">서명본 보기</span><div class="ss">서명을 마쳤습니다 · ' + (sg.doneAt ? ymd(sg.doneAt) + ' ' + hm(sg.doneAt) : '') + '</div>'
+          : '<div class="ss">세무사가 거둔 요청입니다.</div>') + '</div>';
+      }
+      html += '<div class="cu-row ' + who + '"><div class="cu-bub">' + b + '</div><div class="cu-meta">' + (who === 'me' ? '전달됨 · ' : '') + hm(m.at) + '</div></div>';
+      prev = who;
+    });
+    return html + '</div>';
+  }
   function ecSend_(){
+    if (EC_.cust) return; // 고객 화면은 보기만
     var ta = ecEl_('ecText'), t = ta.value.trim(); if (!t || !EC_.pid) return;
     var btn = ecEl_('ecSend'); btn.disabled = true;
     var own = (EC_.data && EC_.data.cases) || [];
