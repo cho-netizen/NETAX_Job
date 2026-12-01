@@ -202,9 +202,11 @@ function nxFindJudgment_(input) {
     if (hint && c.무리 && c.무리.indexOf(hint.replace(/세$/, '')) !== -1) s += 1;
     return { c: c, s: s };
   }).filter(function (x) { return x.s > 0; }).sort(function (a, b) { return b.s - a.s; }).slice(0, 10);
-  var out = scored.map(function (x) {
+  var out = scored.map(function (x, idx) {
     var c = x.c;
-    return { 묶음: c.묶음, 이름: c.이름, 별칭: (c.별칭 || []).slice(0, 6), 무리: c.무리, 근거: (c.근거 || []).slice(0, 4),
+    // [2026-12-01 짐 줄이기 ㉠] judge_tax_relief 도구 설명에서 뺀 묶음별 칸 설명을 맞는 앞 세 묶음에 붙여 준다(Code.js JUDGE_FACTS_GUIDE_)
+    var guide = idx < 3 && typeof judgeFactsGuideFor_ === 'function' ? judgeFactsGuideFor_([c.묶음, c.이름].concat(c.별칭 || [])) : '';
+    return { 묶음: c.묶음, 이름: c.이름, 별칭: (c.별칭 || []).slice(0, 6), 무리: c.무리, 근거: (c.근거 || []).slice(0, 4), 칸설명: guide || undefined,
       넣을칸: (c.칸 || []).slice(0, 14).map(function (k) { return k && k.이름 ? k.이름 + (k.종류 ? '(' + k.종류 + ')' : '') : String(k); }),
       부르는법: c.따로창 ? 'judge_tax_relief group=「' + c.묶음 + '」(계산기 카드 물건·세대로 돎)' : 'judge_tax_relief group=「' + c.묶음 + '」 facts={넣을칸…}' };
   });
