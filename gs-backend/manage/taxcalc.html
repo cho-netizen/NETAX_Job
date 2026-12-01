@@ -6677,7 +6677,7 @@ function renderTransferPane(){
     // 뺀다. 독립 계산기는 결과를 "위 일반 양도세 계산기에 양도차익으로 대신 입력하세요"라고
     // 안내할 뿐 자동 반영이 안 되는 구식 구조였다.
     // [2026.09.23 삭제] 수도권밖미분양(u9)·인구감소지역(pd)·농어촌주택(rh) 1세대1주택 특례
-    // 독립 계산기 3개도 삭제 — 위 "1세대1주택 비과세 전제" 체크박스 옆 "🔍 특정주택 제외 판정"
+    // 독립 계산기 3개도 삭제 — 위 "1세대1주택 비과세 전제" 체크박스 옆 「특정주택 제외 판정」
     // 인라인 모달(openTaxReliefJudgeModal_ — 2026.11.01 종합판정 창)로 흡수했다. 통과하면 그 체크박스를 대신
     // 체크해준다(세액계산 자체는 원래도 안 하던 순수 판정 도구라 이 방식이 자연스럽다).
     // [2026.09.23 삭제] 구조조정대상부동산(§43)·장기임대주택등(§97계열)·국가양도산지(§85의10)
@@ -6709,7 +6709,7 @@ function renderTransferPane(){
         '<div id="taxCalcPublicRentalHousingLandResult"></div>' +
       '</div>' +
     // [2026.09.23 삭제] 산업단지 이주택지 세율특례(ic) 독립 계산기도 삭제 — 위 자산카드의
-    // "조정대상지역" 체크박스 옆 "🔍 산업단지 이주택지 중과배제 판정" 인라인 모달로 흡수했다
+    // "조정대상지역" 체크박스 옆 「산업단지 이주택지 중과배제 판정」 인라인 모달로 흡수했다
     // (판정 통과시 그 체크박스를 대신 꺼준다).
       '<div id="trSpecialCase-mr" style="display:none;">' +
         '<div class="taxcalc-result-note" style="margin:6px 0;">2022.12.31 적용기한 만료 — 과거 거래용. 신고기한 종료일+3년부터 5년간 균분납부 스케줄</div>' +
@@ -13806,7 +13806,7 @@ function renderRegistrationLicenseResult(r){
 // 자산의 "일반건물" 평가방법(computeValuationAssetValue)이 이미 같은 엔진으로 인라인 계산을
 // 갖추고 있어 중복이었다. 유일하게 인라인 계산이 없던 "환산취득가액용 취득당시/양도당시
 // 기준시가"(순수 숫자 입력칸) 2곳은 openBuildingStandardPriceModal_ 모달(위, openFairMarketValueRecognitionModal_
-// 옆)로 대체했다 — 그 두 필드 옆 "🧮 건물기준시가 계산" 버튼 참고.
+// 옆)로 대체했다 — 그 두 필드 옆 「건물기준시가 계산」 단추 참고.
 
 // [2026.09 신규] 세무사님 지적 — 취득세도 취득내역(취득가액 등)이 입력되면 취득비용 내역에
 // 자동으로 채워져야 하는 것 아니냐는 질문. 취득세는 다주택 중과·조정대상지역·각종 감면 등
@@ -16993,7 +16993,7 @@ function initTaxCalc(){
 }
 
 // ============================================================
-// 사건 연결 — 사건처리 화면(casehandling.html)의 "🧮 세액계산 열기" 버튼에서 goToTaxCalc_로
+// 사건 연결 — 사건처리 화면(casehandling.html)의 「세액계산 열기」 단추에서 goToTaxCalc_로
 // 넘어오면 그 사건이 바로 선택되고, 좌측 메뉴에서 세액계산을 직접 눌러 들어오면 사건 미선택
 // 상태로 시작한다(둘 다 지원). work_get_cases는 이 화면에서 독립적으로 불러온다
 // (lawsearch.html/casehandling.html과 같은 이유 — 이 화면만 먼저 열어도 동작해야 함).
@@ -18352,7 +18352,7 @@ function tcLedgerDiffCheck_(tab){
   }).catch(function(){});
 }
 
-// 사건처리 카드의 "🧮 세액계산 열기" 버튼에서 호출 — goToLawSearch_/goToCaseHandling_과 같은
+// 사건처리 카드의 「세액계산 열기」 단추에서 호출 — goToLawSearch_/goToCaseHandling_과 같은
 // 패턴(goToView_가 showView를 태워 initTaxCalc를 자동으로 한 번 더 부르지만, lawsearch·
 // casehandling도 마찬가지로 그 뒤에 preselectId로 자기 목록을 다시 불러온다).
 // [2026.09 버그수정] 실사용 감사 지적 — script.html의 showView()는 'taxcalc'로 전환할 때마다

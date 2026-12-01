@@ -2128,7 +2128,7 @@
     if (view === 'lawsearch' && typeof goToLawSearch_ === 'function'){ goToLawSearch_(caseId); return; }
     if (view === 'reports' && typeof goToReports_ === 'function'){ goToReports_(caseId); return; } // 탭연결 9번 — 그 사건을 고른 채 열람관리 등록 칸을 연다
     if (view === 'docs'){
-      // 증빙확보는 사건 폴더ID로 연다(처리개요의 📁 증빙확보 버튼과 같은 방식 — 기본위치 이동과 겹치지 않게 docsLoaded 먼저)
+      // 증빙확보는 사건 폴더ID로 연다(처리개요의 「증빙확보에서 열기」와 같은 방식 — 기본위치 이동과 겹치지 않게 docsLoaded 먼저)
       // [2026.10.18 탭연결 1번] 폴더가 없는 상담 사건이면 막다른 안내 대신 업무유형을 물어 폴더를 만든 뒤 연다(nxOpenCaseDocs_)
       callGas('work_get_cases', {}).then(function(res){
         var c = ((res && res.cases) || []).filter(function(x){ return x.id === caseId; })[0];
@@ -2185,7 +2185,7 @@
       });
     });
   }
-  // 사건의 증빙확보(사건 폴더)를 연다 — 처리개요 📁 증빙확보·📝 메모, "↪ 이 사건 다른 화면", 증빙확보 사건 고르기, AI가 같이 쓴다.
+  // 사건의 증빙확보(사건 폴더)를 연다 — 처리개요 「증빙확보에서 열기」·메모, "↪ 이 사건 다른 화면", 증빙확보 사건 고르기, AI가 같이 쓴다.
   // 폴더 없는 상담 사건이면 nxEnsureCaseFolder_로 업무유형을 먼저 묻는다. onReady(c)는 폴더가 생긴 뒤 화면이 자기 정보를 고칠 때 쓴다.
   function nxOpenCaseDocs_(c, onReady){
     if (!c) return;
@@ -2461,7 +2461,7 @@
     var row = afterEl.parentNode; if (!row || !row.parentNode) return;
     var nx = row.nextElementSibling;
     if (nx && nx.classList && nx.classList.contains('nx-ledger-strip')) { nx._getCaseId = getCaseId; nx._view = fromView; return; }
-    // [2026.10.31] 처리개요에선 띠를 📍 사건 현황 칸 맨 위로 옮겨 한 칸으로 보인다 — 옮겨 간 띠가 있으면 새로 만들지 않는다
+    // [2026.10.31] 처리개요에선 띠를 「사건 현황」 칸 맨 위로 옮겨 한 칸으로 보인다 — 옮겨 간 띠가 있으면 새로 만들지 않는다
     var same = NX_LG_.strips.filter(function(s){ return s._homeRow === row && document.body.contains(s); })[0];
     if (same) { same._getCaseId = getCaseId; same._view = fromView; return; }
     var el = document.createElement('div');
@@ -2625,7 +2625,7 @@
   // ============================================================
   // [2026.10.28] ✍ 개선 건의 — 어느 화면에서든 수시로. 세무사님 원문: "하던 창을 닫고 작성해야 하는데, 작업중에 그렇게 할 수는
   // 없지 않은가? 나중에 기재하려고 하다 보면 잊어버리거나 실상을 제대로 적을 수가 없게 된다. 화면 어디서라도 수시로 기재할 수 있도록 하자"
-  // 예전엔 설정 🐞 카드 "✍ 개선요구사항 적기"에서만 적을 수 있었다(settings.html). 이제 오른쪽 아래 ✍ 단추·Alt+Q·설정 버튼이 모두
+  // 예전엔 설정 › 운영·반영 탭 「운영 버전·오류 기록」 카드의 옛 단추 「개선요구사항 적기」에서만 적을 수 있었다(settings.html). 이제 오른쪽 아래 ✍ 단추·Alt+Q·설정 버튼이 모두
   // 같은 창(nxSuggestOpen_)을 띄운다. 저장은 그대로 서버 improve_request_add(총괄관리자 개선요구사항.md → 개선 후보 → 요청 번호 R…).
   // "실상"이 남도록 지금 탭·사건명·세액계산 세목을 자동으로 같이 보낸다(화면 입력 값은 고객 정보라 보내지 않음).
   // ============================================================

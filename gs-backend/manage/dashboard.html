@@ -96,7 +96,7 @@
     </div>
     <!-- [2026.10.31] 세무사님 "대시보드에서 개선요구와 지침템플릿제안을 확인조치사항앞으로 옮기자" — 할일 아래에서 확인조치사항 바로 앞으로 -->
     <!-- [2026.10.20] 세무사님 "개선요구사항을 언제 조치하고 지우나? 계속 누적관리하나?" → "그렇게 하라"(원장은 누적, 할 일은 끝날 때까지, 화면엔 남은 것만 앞에).
-         설정 🐞 ✍로 적은 요청 중 끝나지 않은 것(접수·재오픈·반영됨)을 한 줄로 보이고, 누르면 목록(끝난 것은 접힘). 자료는 설정 🤝 📝 요청 상태와 같다(Federation.js commStatus_). -->
+         ✍ 개선 건의로 적은 요청 중 끝나지 않은 것(접수·재오픈·반영됨)을 한 줄로 보이고, 누르면 목록(끝난 것은 접힘). 자료는 서버 Federation.js commStatus_. -->
     <!-- [2026.11.01 화면구조 개편 ③] 세무사님 "권장안대로 하마" — 확인조치사항·야간 점검(개발자 일)은 설정 › 시스템 관리로 옮김(dashMoveDevCards_). 그 카드 맨 위에 있던
          "세무사님이 하실 일"(개발자 질문·법령 판단 결정·고객이 보낸 서류·카카오 오류)만 여기 남긴다 — 할 것이 없으면 카드째 숨김 -->
     <!-- [2026.11.12] 세무사님 "합쳐라" — 「답하실 것」(시스템이 올린 것)과 확인조치사항(Claude가 올린 것)을 이 카드 하나로. 시스템 묶음(#dashAskSys)은 알림이 없으면 숨고, 확인조치사항 묶음(#dashFollowCard)은 dashMoveDevCards_가 이 카드 안으로 옮긴다(법령 판단 기록은 그 끝에 접힘). 카드는 늘 보임. -->
@@ -108,7 +108,7 @@
       <h3 style="margin-bottom:0;"><button type="button" id="dashImproveHead" style="all:unset; cursor:pointer; display:block; width:100%;">개선요구 <span id="dashImproveSum" style="font-size:12.5px; font-weight:600; color:var(--sub);">불러오는 중…</span> <span id="dashImproveArrow" style="float:right; font-size:12px; color:var(--sub);">▾</span></button></h3>
       <div id="dashImproveList" style="display:none; margin-top:8px;"></div>
     </div>
-    <!-- [2026.10.20] 📚 지침·템플릿 정비 — 밤 판정(고칠 것·폐기 후보·빈칸·[확인 필요] 보완 대기)과 주간 루틴 제안 대기 수 한 줄. 누르면 설정 🧭 정비 판정으로(manage/knowhow.html).
+    <!-- [2026.10.20] 지침·템플릿 정비 — 밤 판정(고칠 것·폐기 후보·빈칸·[확인 필요] 보완 대기)과 주간 루틴 제안 대기 수 한 줄. 누르면 설정 › 시스템 관리 탭 「지침·템플릿 정비 판정」으로(manage/knowhow.html).
          [2026-11-12] 이름을 "제안"에서 "정비"로 — 세무사님 "지침템플릿제안을 클릭하면 무지많이 나오는데" → 보여 주던 것이 제안(0건)이 아니라 밤 판정 결과였다. -->
     <!-- [2026-11-12] 카드 없앰 — 세무사님 "모두 처리하는 것이 우선이고, 내가 직접 처리해야 할 일이라면 <답해야할 것>처럼 관리해야 하는 것 아닌가?": 판정 목록은 Claude·주간 루틴 몫(설정 › 시스템 관리), 세무사님 결정은 밤 판정이 확인조치사항 「결정할 것」에 올려 「답하실 것」 카드로(KnowHow.js knhRaiseDecisions_) -->
     <!-- [2026.10.31] 세무사님 "확인조치사항 … 위치를 야간자동점검상태 앞으로 옮겨라" — 할일 아래에서 야간 자동점검 바로 앞으로 -->
@@ -157,7 +157,7 @@
          결과가 뭐였는지를 대시보드에서 바로 확인한다. -->
     <div class="card" id="dashNightlyCard">
       <h3>야간 자동점검 상태</h3>
-      <!-- [2026.10.20] 운영 버전 한 줄 — 세무사님 "잘난 너만 알면 되냐? 나도 알 수 있어야지"(자세한 내역은 설정 🐞 카드) -->
+      <!-- [2026.10.20] 운영 버전 한 줄 — 세무사님 "잘난 너만 알면 되냐? 나도 알 수 있어야지"(자세한 내역은 설정 › 운영·반영 탭 「운영 버전·오류 기록」 카드) -->
       <a href="#" id="dashDeployLine" style="display:block; font-size:12.5px; padding:4px 0 6px; border-bottom:1px solid var(--line); color:inherit; text-decoration:none;" title="눌러서 설정 › 운영·반영 탭 「운영 버전·오류 기록」 카드 보기">운영 버전 확인 중…</a>
       <div id="dashRoutineLine" style="font-size:12.5px; padding:4px 0 6px; border-bottom:1px solid var(--line);"></div>
       <div id="dashNightlyStatus"><div class="spinner">불러오는 중…</div></div>
@@ -167,8 +167,8 @@
       <h3>밖으로 나간 일<span class="nx-l-sub" style="font-weight:400; font-size:12px; margin-left:6px;">최근 7일 · 많은 순</span></h3>
       <div id="dashExtList" style="font-size:12.5px;"></div>
     </div>
-    <!-- [2026.10.31] 세무사님 "권장안대로" — "🤝 새 기능·개발자 소통·AI 회의" 카드 없앰: 세무사님이 하실 일(개발자 질문·법령 판단 대기 결정·고객 서류·카카오 오류)은
-         📋 확인조치사항 카드 맨 위로, 주간 개발자 실행·최근 바뀐 기능은 🌙 카드 운영 버전 줄 아래 한두 줄로, 반영 확인·긴급 요청은 🛠 개선요구 카드(원래 거기서 처리) -->
+    <!-- [2026.10.31] 세무사님 "권장안대로" — "새 기능·개발자 소통·AI 회의" 카드 없앰: 세무사님이 하실 일(개발자 질문·법령 판단 대기 결정·고객 서류·카카오 오류)은
+         「답하실 것」 카드로, 주간 개발자 실행·최근 바뀐 기능은 「야간 자동점검 상태」 카드 운영 버전 줄 아래 한두 줄로, 반영 확인·긴급 요청은 「개선요구」 카드(원래 거기서 처리) -->
     <!-- [2026.10.20] "📋 사건 경과·마감 현황" 카드 제거 — 세무사님 "사건경과 마감현황도 실제 내용과 다른데"·"중복이면 정리하자".
          옛 증빙관리 경과지 모음(_NX_전체일지.json, 9/12 이후 갱신 없음)을 읽어 실제 사건 진행(사건 기록)과 달랐다 — 마감은 "⏰ 마감임박 작업" 카드가 본다. -->
   </div>
@@ -233,7 +233,7 @@
     dashMeasureLoad_();
   }
 
-  // [2026.10.08] 대시보드가 다 뜨는 데 실제로 몇 초 걸리는지 기록(설정 → 🐞 오류 기록에 "perf"로 남음) —
+  // [2026.10.08] 대시보드가 다 뜨는 데 실제로 몇 초 걸리는지 기록(설정 › 운영·반영 탭 「운영 버전·오류 기록」 카드에 "perf"로 남음) —
   // 요청 8개를 묶어 보내는 개선을 할지, 실제 job 화면의 실측값으로 판단하기 위함. 이 기기에서 처음 연 1번만.
   var dashLoadMeasured_ = false;
   function dashMeasureLoad_(){
@@ -956,7 +956,7 @@
     }
   });
 
-  // [2026.10.20] 📋 확인조치사항 — 원본 파일(0 NETAX/_확인조치사항.md)을 서버(Followup.js)가 읽어 절별로 준다.
+  // [2026.10.20] 확인조치사항(대시보드 「답하실 것」 카드) — 원본 파일(0 NETAX/_확인조치사항.md)을 서버(Followup.js)가 읽어 절별로 준다.
   // 체크·고치기·추가는 서버가 저장 직전 최신 파일에서 그 줄만 바꾸고, 바뀐 뒤의 목록을 다시 돌려준다(그대로 다시 그림).
   var dashFollow_ = { items: {}, open: {}, doneOpen: false, answeredOpen: false, sec: '', draft: {} }; // draft: 답 칸을 닫아도 쓰던 글을 남긴다(항목 글 기준)
   function dashFollowMd_(s){
@@ -1151,7 +1151,7 @@
     if (it) dashFollowAnswerSave_(row, it);
   });
 
-  // [2026.10.20] 🛠 개선요구 — 끝나지 않은 요청 전부(오래된 순)·며칠째. 반영됨은 👍 잘 됨 / ↩ 다시 고쳐 주세요(설정 📝 요청 상태와 같은 서버 함수).
+  // [2026.10.20] 「개선요구」 카드 — 끝나지 않은 요청 전부(오래된 순)·며칠째. 반영됨은 「잘 됨 — 끝」 / 「내용 보태기」(Federation.js 같은 서버 함수).
   var dashImprove_ = { open: false };
   var DASH_IMPROVE_COLOR_ = { '접수': 'var(--sub)', '고침': '#7a5c14', '반영됨': '#0D1B3D', '확인완료': 'var(--success)', '재오픈': '#b3261e' };
   var DASH_IMPROVE_BG_ = { '접수': 'rgba(120,130,150,0.06)', '고침': 'rgba(111,66,193,0.07)', '반영됨': 'rgba(31,111,235,0.07)', '확인완료': 'rgba(31,122,77,0.06)', '재오픈': 'rgba(168,50,50,0.07)' };
@@ -1242,10 +1242,10 @@
   // 돌았는지 확인 — 트리거 자체가 통째로 실패하면 오늘 날짜 파일이 하나도 안 생기므로,
   // 그 사실만으로도 "어젯밤 안 돌았다"를 알 수 있다(구글 Apps Script 트리거 화면까지 직접
   // 안 들어가도 여기서 바로 보임).
-  // [2026.10.31] 세무사님 "권장안대로" — 소통 카드를 없애고 둘로 나눔(같은 comm_status 한 번만 받아 🛠 개선요구 카드와 함께 씀):
-  //  ① 세무사님이 하실 일 → 📋 확인조치사항 카드 맨 위(dashFedStatus): 개발자 질문(그 자리에서 답하기)·법령 판단 대기 결정·고객이 보낸 서류·카카오 오류
-  //  ② 주간 개발자 실행·최근 바뀐 기능 → 🌙 카드 운영 버전 줄 아래 한두 줄(dashRoutineLine)
-  //  반영 확인·🚨 긴급 요청은 🛠 개선요구 카드가 원래 처리한다(겹쳐 보이지 않게 여기서는 뺌).
+  // [2026.10.31] 세무사님 "권장안대로" — 소통 카드를 없애고 둘로 나눔(같은 comm_status 한 번만 받아 「개선요구」 카드와 함께 씀):
+  //  ① 세무사님이 하실 일 → 「답하실 것」 카드(dashFedStatus): 개발자 질문(그 자리에서 답하기)·법령 판단 대기 결정·고객이 보낸 서류·카카오 오류
+  //  ② 주간 개발자 실행·최근 바뀐 기능 → 「야간 자동점검 상태」 카드 운영 버전 줄 아래 한두 줄(dashRoutineLine)
+  //  반영 확인·🚨 긴급 요청은 「개선요구」 카드가 원래 처리한다(겹쳐 보이지 않게 여기서는 뺌).
   // [2026.11.01 화면구조 개편 ③] 개발자 일 카드 둘을 설정 › 시스템 관리(탭 ②) 맨 아래로 옮긴다 — 카드 노드를 통째로 옮기므로 단추 배선(getElementById로 직접 붙임)은 그대로.
   //  불러오기도 그대로(대시보드를 열 때 함께 받음 — 대시보드가 첫 화면이라 설정을 열 때는 이미 채워져 있다)
   // [2026.11.12] 세무사님 "설정-시스템관리가 너무 지저분하다" — 카드 7장을 셋으로: ① 「세무사님이 하실 일」(= 이 확인조치사항 카드, 맨 위 — 법령 판단 기록은 그 안에 접힘)
@@ -1323,7 +1323,7 @@
         if (n && askCard) askCard.hidden = false;
         if (n) box.insertAdjacentHTML('afterbegin', row('⚖️ <b style="color:#b3261e;">법령 판단 대기 — 세무사님 결정 필요 ' + n + '건</b> <a href="#" data-dashgo="settings" data-dashgo-card="stFedCard">설정 → 시스템 관리 → 법령 판단 대기</a>', true));
       }).catch(function(){});
-      // 🌙 카드 한두 줄
+      // 「야간 자동점검 상태」 카드 한두 줄
       var rt = r.routine || {}, rl = rt.last, parts = [];
       if (rt.missing) parts.push('<span style="color:#b3261e;">⚠ 이번 주 개발자 실행 기록 없음' + (rl ? '(마지막 ' + esc(String(rl.date).slice(5)) + ')' : '') + '</span>');
       else if (rl) parts.push('🛠 개발자 실행 ' + esc(String(rl.date).slice(5)) + ' — ' + (rl.status === 'error' ? '⚠ 멈춤' : rl.status === 'none' ? '후보 없음' : '고침 ' + (rl.fixed || []).length + '건 · 넘김 ' + (rl.skipped || []).length + '건') + (/^https:\/\/github\.com\//.test(String(rl.pr || '')) ? ' <a href="' + esc(rl.pr) + '" target="_blank" rel="noopener">수정안</a>' : ''));
@@ -1403,8 +1403,8 @@
     if (typeof goToView_ === 'function') goToView_(t.dataset.dashgo); else if (typeof showView === 'function') showView(t.dataset.dashgo);
     setTimeout(function(){ var c = document.getElementById('stFedCard'); if (c) c.scrollIntoView({ behavior: 'smooth' }); }, 300);
   });
-  // [2026.10.20] "운영 @1185 · 오늘 18:52 반영 · 점검 정상" — 반영이 진행 중이면 단계·경과 시간(📥·✅·↩·PC clasp 모두, Code.js deployJobStatus_).
-  //  진행 중일 때만 10초마다 다시 본다. 누르면 설정 🐞 카드(운영 버전·최근 반영 내역)로.
+  // [2026.10.20] "운영 @1185 · 오늘 18:52 반영 · 점검 정상" — 반영이 진행 중이면 단계·경과 시간(「수정 반영」·✅·↩·PC clasp 모두, Code.js deployJobStatus_).
+  //  진행 중일 때만 10초마다 다시 본다. 누르면 설정 › 운영·반영 탭 「운영 버전·오류 기록」 카드(운영 버전·최근 반영 내역)로.
   var dashDeployTimer = null, dashDeployLive = false;
   function loadDashDeployLine_(){
     clearTimeout(dashDeployTimer);

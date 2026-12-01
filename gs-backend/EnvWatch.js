@@ -2,7 +2,7 @@
 // [2026.10.13] 환경 감시 — 세법·예규판례·연례 고시·기술 환경 변화에 job이 스스로 적응하기 위한 "야간 감시"(토큰 0)
 // 세무사님 판단: 시스템 존속은 "법령~예규판례 변경과 도구 최신기술에 얼마나 신속정확하게 적응하느냐"에 달렸다.
 // 원칙: 감시·수집은 매일/매주 밤 job이 무료 API·공개 페이지로(토큰 0), 판단·수정은 주간 웹 Claude Code 루틴(구독)이 PR로,
-//       반영은 세무사님 Merge 후 📥. 결과는 개선 후보 보고서(_개선후보.json)의 laws·precedents·calendar·tech·capabilities 항목.
+//       반영은 세무사님 Merge 후 「수정 반영」. 결과는 개선 후보 보고서(_개선후보.json)의 laws·precedents·calendar·tech·capabilities 항목.
 // 상태(직전 법령 판·조문 지문·마지막으로 본 날짜)는 개선 후보 보고서와 같은 폴더의 _환경감시상태.json에 둔다.
 // =========================================================
 var ENV_WATCH_LAWS_ = ['소득세법', '소득세법 시행령', '소득세법 시행규칙', '상속세 및 증여세법', '상속세 및 증여세법 시행령', '상속세 및 증여세법 시행규칙',
@@ -307,7 +307,7 @@ function envTechCheck_() {
   ['BUILDING_HUB_API_KEY', 'JUSO_API_KEY', 'VWORLD_API_KEY', 'NTS_API_KEY'].forEach(function (k) { if (!props.getProperty(k)) out.push({ 수준: '주의', 항목: k + ' 없음 — 해당 조회 도구가 동작하지 않음' }); });
   if (!props.getProperty('KAKAO_REST_API_KEY')) out.push({ 수준: '참고', 항목: '카카오 REST API 키(KAKAO_REST_API_KEY) 없음 — 도로명주소 안내시스템이 못 찾는 소재지의 2차 주소검색을 건너뜀(카카오 디벨로퍼스에서 무료 발급)' });
   // [2026.10.28 🌐 바깥 조회] 브이월드 토지대장·토지이용계획 API가 실제로 답하는지 — 고정 지번(서울 중구 태평로1가 31, 서울시청)으로 1건씩. 오퍼레이션·응답 칸 이름을
-  //  공식 문서로 못 박지 못해(개발자 사례로 정함) 배포마다 여기서 실제 호출로 확인한다 — 틀리면 🐞 카드에 바로 보인다
+  //  공식 문서로 못 박지 못해(개발자 사례로 정함) 배포마다 여기서 실제 호출로 확인한다 — 틀리면 설정 › 운영·반영 탭 「운영 버전·오류 기록」 카드에 바로 보인다
   if (props.getProperty('VWORLD_API_KEY') && typeof cpLandLedger_ === 'function') {
     var geo0 = { pnu: '1114010300100310000', jibun: '서울특별시 중구 태평로1가 31(배포 점검용)', bdNm: '', dong: '', ho: '' };
     var keep = CP_SECURED_LOG_; CP_SECURED_LOG_ = []; // 점검 조회는 확보자료로 남기지 않는다
@@ -356,7 +356,7 @@ function envTechCheck_() {
   }
   // 환율(한국은행 ECOS): 열쇠가 없으면 견본 열쇠('sample', 자료 제한)로 조용히 돌던 것
   if (!props.getProperty('ECOS_API_KEY')) out.push({ 수준: '주의', 항목: '환율 열쇠(ECOS_API_KEY) 없음 — 견본 열쇠로 자료가 제한됨(조견표 환율 조회)' });
-  // 깃허브 열쇠: 📥 수정 반영·✅ 승인·🗳 수정안 목록이 쓴다
+  // 깃허브 열쇠: 「수정 반영」·「승인·반영」·「수정안」 단추가 쓴다
   var gt = props.getProperty('GH_TOKEN');
   if (!gt) out.push({ 수준: '주의', 항목: '깃허브 열쇠(GH_TOKEN) 없음 — 「수정안」 목록·✅ 승인이 동작하지 않음' });
   else {
@@ -423,7 +423,7 @@ function envKeyLastOk_(props) {
 // 밤 감시 덧붙임 — 다른 점검이 이미 이 열쇠를 말했으면 같은 말을 두 번 하지 않는다
 function envKeyNightly_(props, out) {
   var all = props.getProperties(), last = envKeyLastOk_(props), now = new Date().toISOString(), said = out.map(function (x) { return x.항목; }).join('\n');
-  // [2026.11.12] 접근권한 계획서(10-31) "끊기거나 만료 30일 전이면 대시보드에 한 줄" — 세무사님 "모두 권장대로": 어젯밤 점검 카드 말고도 대시보드 「답하실 것」 자동 알림(🔑 열쇠)에 한 줄(같은 열쇠는 한 번만, 문자는 안 보냄)
+  // [2026.11.12] 접근권한 계획서(10-31) "끊기거나 만료 30일 전이면 대시보드에 한 줄" — 세무사님 "모두 권장대로": 어젯밤 점검 카드 말고도 대시보드 「답하실 것」 자동 알림(열쇠)에 한 줄(같은 열쇠는 한 번만, 문자는 안 보냄)
   var tell = function (txt, key) { try { if (typeof awNoticeAdd_ === 'function') awNoticeAdd_('열쇠', txt, '', '열쇠:' + key, false); } catch (e) {} };
   ENV_KEY_CATALOG_.forEach(function (c) {
     var has = !!all[c.k], hit = c.bad && new RegExp(c.bad).test(said);

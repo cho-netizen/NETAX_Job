@@ -1,6 +1,6 @@
 // SysAudit.js — [2026.10.20] 시스템 자기점검 정상화. 세무사님 "이 점검에 고가ai가 필요한가?" → 조정 세션 제안 "ㅇㅋ":
-//   ① 매일 밤 규칙 점검(AI 없이 0원) ② 지침이 바뀐 날만 무료 AI(제미니) 뜻 점검 ③ 세법 해석이 필요한 모순은 지금처럼 🧾 버튼으로만 고가 AI.
-//   결과는 🧭 시스템 관리 "점검 결과"(manage/sysadmin.html), 안 돌았으면 "⚠ 점검 안 됨(이유)".
+//   ① 매일 밤 규칙 점검(AI 없이 0원) ② 지침이 바뀐 날만 무료 AI(제미니) 뜻 점검 ③ 세법 해석이 필요한 모순은 지금처럼 「유료 AI 점검」 단추로만 고가 AI.
+//   결과는 설정 › 시스템 관리 탭 「규칙·AI 점검」(manage/sysadmin.html), 안 돌았으면 "⚠ 점검 안 됨(이유)".
 // 왜: 예전 야간 "시스템 자기점검"은 지침이 바뀌면 "바뀜"만 적고 실제 점검은 한 번도 안 돌았는데, 대시보드는 리포트 파일만 있으면 ✅였다.
 // 그래서 여기서는 "실제로 몇 개를 봤고 무엇을 찾았는지"를 숫자로 남기고, 못 본 것(법령 정비본 없음·AI 한도 초과 등)은 못 봤다고 적는다.
 //
@@ -460,7 +460,7 @@ function sysAuditRunAi_(files, changedNames, opts) {
   if (!changedNames.length) { r.status = '안 함 — 지난 AI 점검 이후 바뀐 지침 없음(0원)'; return r; }
   var gem = (typeof AI_REGISTRY_ !== 'undefined' ? AI_REGISTRY_ : []).filter(function (e) { return e.provider === 'gemini' && e.clientData === false; })[0];
   if (!gem) { r.status = '못 함 — 무료 AI(제미니) 연결을 코드에서 찾지 못함'; r.deferred = changedNames.slice(); return r; }
-  if (!aiHasKey_(gem)) { r.status = '못 함 — 제미니 무료 키(GEMINI_API_KEY)가 없음. 설정 🤝 카드 🔑에서 넣으면 다음 밤부터 점검(유료로 바꾸지 않음)'; r.deferred = changedNames.slice(); return r; }
+  if (!aiHasKey_(gem)) { r.status = '못 함 — 제미니 무료 키(GEMINI_API_KEY)가 없음. 설정 › 개발자 시험 탭 「위원 상태」의 「넣기」로 넣으면 다음 밤부터 점검(유료로 바꾸지 않음)'; r.deferred = changedNames.slice(); return r; }
   var byName = {}, sendText = {};
   files.forEach(function (f) {
     byName[f.name] = f;
@@ -504,8 +504,8 @@ function sysAuditRunAi_(files, changedNames, opts) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// 실행 — ① 규칙 점검: 새벽 2시 묶음(runNightlySystemAudit, force 아님)·🧭 화면 "지금 규칙 점검". 1분 안팎.
-//        ② 무료 AI 점검: 새벽 3시 별도 트리거(runSysAuditAiNightly) — 새벽 2시 묶음의 6분 한도를 잡아먹지 않게 따로 돈다. 🧭 화면 버튼으로도.
+// 실행 — ① 규칙 점검: 새벽 2시 묶음(runNightlySystemAudit, force 아님)·설정 › 시스템 관리 탭 단추. 1분 안팎.
+//        ② 무료 AI 점검: 새벽 3시 별도 트리거(runSysAuditAiNightly) — 새벽 2시 묶음의 6분 한도를 잡아먹지 않게 따로 돈다. 설정 › 시스템 관리 탭 단추으로도.
 // ---------------------------------------------------------------------------------------------
 function sysAuditNow_() { return Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm'); }
 function sysAuditSave_(folder, result) {
@@ -671,7 +671,7 @@ function sysAuditReportMd_(r) {
   return md;
 }
 
-// 🧭 시스템 관리 화면 — 마지막 점검 결과
+// 설정 › 시스템 관리 탭 — 마지막 점검 결과
 function sysAuditResult_() {
   var folder = sysAuditReportFolder_();
   if (!folder) return { error: '총괄관리자 폴더가 설정되지 않았습니다(CHIEF_MANAGER_FOLDER_ID).' };
@@ -684,7 +684,7 @@ function sysAuditStale_(r) {
   var y = Utilities.formatDate(new Date(Date.now() - 86400000), 'Asia/Seoul', 'yyyy-MM-dd');
   return r.at.slice(0, 10) >= y ? '' : '마지막 점검이 ' + r.at + ' — 새벽 작업이 그 뒤로 돌지 않았습니다.';
 }
-// 🧭 화면 버튼 — 스크립트 잠금(withLock_)은 쓰지 않는다: 1분 넘게 잡고 있으면 그동안 다른 저장이 막힌다. 대신 "점검 중" 표시로 겹쳐 돌지 않게만.
+// 설정 › 시스템 관리 탭 단추 — 스크립트 잠금(withLock_)은 쓰지 않는다: 1분 넘게 잡고 있으면 그동안 다른 저장이 막힌다. 대신 "점검 중" 표시로 겹쳐 돌지 않게만.
 function sysAuditGuard_(kind, fn) {
   var p = PropertiesService.getScriptProperties(), k = 'SYS_AUDIT_BUSY_' + kind, v = +(p.getProperty(k) || 0);
   if (v && Date.now() - v < 6 * 60000) return { success: false, error: '이미 점검 중입니다(' + Math.round((Date.now() - v) / 1000) + '초째) — 끝난 뒤 🔄으로 결과를 보세요.' };
@@ -795,7 +795,7 @@ function sysAuditPathCheck_(paths, files) {
   return { paths: paths.map(function (p) { return { key: p.key, label: p.label, toolCount: p.tools.length, promptChars: String(p.prompt || '').length }; }), problems: probs };
 }
 
-// ② 기능 목록 — 화면·서버 목록은 깃허브 main(job.netax.kr/app이 서빙하는 원본이자 📥의 원본)에서 읽는다.
+// ② 기능 목록 — 화면·서버 목록은 깃허브 main(job.netax.kr/app이 서빙하는 원본이자 「수정 반영」의 원본)에서 읽는다.
 function sysAuditFeatureList_() {
   var snap = { at: sysAuditNow_(), tools: {}, screen: null, server: null, warn: [] };
   sysAuditPathData_().forEach(function (p) { snap.tools[p.key] = p.tools.map(function (t) { return t.name; }).filter(function (n, i, a) { return a.indexOf(n) === i; }).sort(); });

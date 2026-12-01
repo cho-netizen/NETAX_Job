@@ -1,4 +1,4 @@
-<!-- [2026.10.19] 🤝 AI 회의 사이드바 — 앱(job.netax.kr/app)에만 들어간다(tools/build-app.js가 lawsearch.html 자리 표시에 끼움). 서버 10MB 한도. -->
+<!-- [2026.10.19] AI 회의 사이드바 — 앱(job.netax.kr/app)에만 들어간다(tools/build-app.js가 lawsearch.html 자리 표시에 끼움). 서버 10MB 한도. -->
 <style>
   #maiPanel{ position:fixed; top:0; right:0; width:min(640px, 100vw); height:100vh; height:100dvh; /* [2026.11.11] 폰 주소창만큼 아래가 잘리지 않게 */ background:var(--panel, #fff); border-left:1px solid var(--line, #ddd); box-shadow:-6px 0 18px rgba(0,0,0,.12); z-index:950; display:flex; flex-direction:column; font-size:13px; }
   #maiPanel .mai-head{ display:flex; align-items:center; gap:8px; padding:10px 12px; border-bottom:1px solid var(--line, #ddd); }
@@ -20,7 +20,7 @@
 </style>
 <script>
   // ============================================================
-  // [2026.10.19 재편] 🤝 AI 회의 사이드바 — 세무사님 "이 방향으로 수정하자"(AI 연합체를 회의 틀 하나로, 돌지 않는 것은 삭제).
+  // [2026.10.19 재편] AI 회의 사이드바 — 세무사님 "이 방향으로 수정하자"(AI 연합체를 회의 틀 하나로, 돌지 않는 것은 삭제).
   //  위원 = Gemini API(무료 등급 키)·OpenRouter(키를 넣으면 추가) — 서버 ai_ask_slots(Federation.js), 고객 자료는 서버가 막음. 회장 결론은 조정 세션(Claude)이 판단 대기 파일에 저장.
   //  웹 AI 복사·붙여넣기 칸과 유료 칸 토글은 삭제(2026-10-19). 답 칸에 직접 붙여 넣는 것은 그대로 됨.
   //  - 법령 쪽(mode 'law'): 답에서 결론(가/나)·근거 조문·판례·예규 번호를 규칙으로 뽑고(토큰 0) 법제처에 실제로 있는지 확인(실재 ✔ / 못 찾음 ⚠ / 확인 못 함 ?).
@@ -121,11 +121,11 @@
     var sheet = maiSheet_();
     var html = '<div class="mai-note">' + (mai_.mode === 'law' ? '위원 AI가 질문지에 답하면 결론·근거를 뽑아 근거가 법제처에 실제로 있는지 확인합니다. 회장(Claude)이 결론을 내고, 결론이 안 난 것만 세무사님이 고릅니다(엔진은 자동으로 고치지 않음).' : '위원 AI의 답을 결론끼리 비교합니다.') + '</div>';
     html += '<div class="mai-sec">질문지 <span class="mai-chip">' + sheet.length.toLocaleString() + '자</span></div><pre class="mai-sheet">' + maiEsc_(sheet) + '</pre>';
-    // 위원 칸 — 키가 있으면 켜짐(무료 등급, 0원). 키가 없으면 설정 🤝 → 👥 위원 상태에서 넣음
+    // 위원 칸 — 키가 있으면 켜짐(무료 등급, 0원). 키가 없으면 설정 › 개발자 시험 탭 「위원 상태」에서 넣음
     html += '<div class="mai-sec">위원</div>' + (mai_.api.length ? mai_.api.map(function(x){
       var can = x.status === '사용 가능';
       return '<div class="mai-slot"><div class="mai-row"><label><input type="checkbox" data-maion="' + maiEsc_(x.id) + '"' + (mai_.on[x.id] ? ' checked' : '') + (can ? '' : ' disabled') + '> <b>' + maiEsc_(x.name) + '</b></label>' +
-        '<span class="mai-chip">무료 등급 · 오늘 ' + (x.usedToday || 0) + '번</span><span class="mai-note">' + maiEsc_(can ? '' : x.status + ' — 설정 🤝 → 👥 위원 상태') + '</span></div>' + maiAnsBox_(x) + '</div>';
+        '<span class="mai-chip">무료 등급 · 오늘 ' + (x.usedToday || 0) + '번</span><span class="mai-note">' + maiEsc_(can ? '' : x.status + ' — 설정 › 개발자 시험 탭 「위원 상태」') + '</span></div>' + maiAnsBox_(x) + '</div>';
     }).join('') + '<button type="button" class="ghost-btn" data-mai="api">위원에게 묻기</button>' : '<div class="mai-note">위원 명단을 받지 못했습니다.</div>');
     // 위원 칸에 없는 저장된 답(예전 회의·다른 이름) — 읽기만
     var extra = Object.keys(mai_.ans).filter(function(id){ return id.charAt(0) !== '_' && !mai_.api.some(function(x){ return x.id === id; }) && mai_.ans[id].text; });
@@ -255,7 +255,7 @@
     if (d.mai === 'close'){ document.getElementById('maiPanel').style.display = 'none'; if (mai_.onClose) mai_.onClose(); return; }
     if (d.mai === 'api'){
       var ids = Object.keys(mai_.on).filter(function(k){ return mai_.on[k]; });
-      if (!ids.length) return maiToast_('켠 위원이 없습니다 — 설정 🤝 → 👥 위원 상태에서 키를 확인해 주세요.');
+      if (!ids.length) return maiToast_('켠 위원이 없습니다 — 설정 › 개발자 시험 탭 「위원 상태」에서 키를 확인해 주세요.');
       return Promise.resolve(true).then(function(){
         t.disabled = true; t.textContent = '🤝 위원이 답하는 중…';
         return callGas('ai_ask_slots', { ids: ids, head: mai_.head, law: mai_.law }).then(function(r){

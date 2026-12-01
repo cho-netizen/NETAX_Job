@@ -1,5 +1,5 @@
 // =========================================================
-// [2026.10.14] 🧪 정답지 점검(토큰 0) — "이 사건 처리하자"를 고치고 브라우저로 하나씩 확인하던 핑퐁을 없애려고 만든 회귀시험.
+// [2026.10.14] 정답지 점검(토큰 0) — "이 사건 처리하자"를 고치고 브라우저로 하나씩 확인하던 핑퐁을 없애려고 만든 회귀시험.
 // 사건 폴더의 _정답지.json(세무사님이 확인한 정답 — 저장소에는 절대 넣지 않음, 고객 자료)과, 사이드바가 도는 것과 같은 서버 단계
 // (기본 → 증빙 → 처리개요)와 세액계산 화면 엔진(taxcalc-engine.html을 서버에서 그대로 실행)의 결과를 칸별로 대조한다.
 // AI 호출 없음. 결과는 총괄관리자/_정답지점검 폴더([2026.10.20] 업무관리자에서 옮김 — 지침이 아닌 점검 기록) _정답지점검결과.json에 저장하고, 실패는 개선 후보 보고서(buildImprovementReport_)에 올라간다.
@@ -438,7 +438,7 @@ function akSaveSt_(props, st) {
   props.setProperty(AK_STATE_PROP_, JSON.stringify(st));
   return true;
 }
-// 🧪 정답지 점검 실행 — {caseId?, reset?}. 사건이 많거나 처음 읽는 서류가 많으면 more:true(화면이 이어서 다시 부름)
+// 정답지 점검 실행 — {caseId?, reset?}. 사건이 많거나 처음 읽는 서류가 많으면 more:true(화면이 이어서 다시 부름)
 function answerKeyRun_(body) {
   body = body || {};
   const props = PropertiesService.getScriptProperties();
@@ -455,7 +455,7 @@ function answerKeyRun_(body) {
   }
   // [2026.10.16] 한 번에 하나만 — 화면이 연결 끊김으로 다시 부를 때 앞선 실행이 아직 돌고 있으면 겹쳐 같은 사건을 처리했다
   // [2026.10.16] 공용 스크립트 잠금(LockService)은 쓰지 않는다 — 점검이 사건 하나를 몇 분씩 처리하는 동안 잠금을 쥐어,
-  //  세무사님의 일반 저장(withLock_)과 📥 수정 반영까지 "다른 저장 작업이 진행 중"으로 25분간 막혔다(2026-10-16 새벽).
+  //  세무사님의 일반 저장(withLock_)과 「수정 반영」 단추까지 "다른 저장 작업이 진행 중"으로 25분간 막혔다(2026-10-16 새벽).
   //  점검끼리만 겹치지 않게 캐시 표시(7분 뒤 자동 해제 — 서버 실행 한도 6분보다 길게)로 대신한다.
   const akCache = CacheService.getScriptCache(), AK_RUN_FLAG = 'ak_running';
   const akFlag = akCache.get(AK_RUN_FLAG);
@@ -499,7 +499,7 @@ function answerKeyRun_(body) {
       try { akArchiveMd_(folder, result); } catch (e) { result.archiveError = String(e && e.message || e); }
       const it = folder.getFilesByName(AK_RESULT_NAME_);
       // [2026.10.16] 사건 하나만 점검(caseId)한 결과로 전체 결과 파일을 덮어쓰지 않는다 — 그 사건 줄만 바꿔 끼운다
-      //  (2026-10-16 새벽: 고객A 1건 점검이 27건 결과를 덮어써 설정 🐞 카드와 오프라인 재현기의 파일 대응표가 1건만 남았다)
+      //  (2026-10-16 새벽: 고객A 1건 점검이 27건 결과를 덮어써 설정 › 운영·반영 탭 「운영 버전·오류 기록」 카드와 오프라인 재현기의 파일 대응표가 1건만 남았다)
       if (st.only && it.hasNext()) {
         const file = it.next();
         let prev = null; try { prev = JSON.parse(file.getBlob().getDataAsString('UTF-8')); } catch (e) {}
@@ -755,7 +755,7 @@ function answerKeyDraft_(body) {
   return { ok: true, made: made, more: more };
 }
 
-// [2026.10.15] 🧪 결과를 총괄관리자/_정답지점검/_정답지점검_보관.md([2026.10.20] 업무관리자에서 옮김) 한 파일에 회차로 이어 붙인다(세무사님 지시: 사건별·회차별 파일 말고 통합 보관).
+// [2026.10.15] 정답지 점검 결과를 총괄관리자/_정답지점검/_정답지점검_보관.md([2026.10.20] 업무관리자에서 옮김) 한 파일에 회차로 이어 붙인다(세무사님 지시: 사건별·회차별 파일 말고 통합 보관).
 // 형식: "## 회차: 규칙판 (일시, 통과 n/m)" + 목차 + 사건별 상세(칸 대조표·계산 입력값·서류 분류·증빙 메모·질문). 앞 회차는 건드리지 않는다.
 const AK_ARCHIVE_NAME_ = '_정답지점검_보관.md';
 function akArchiveMd_(folder, result) {

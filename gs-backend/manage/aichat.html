@@ -141,7 +141,7 @@
         <span class="nxai-pv-aisees" id="nxAiPvAiSees" hidden title="이 칸에 열린 문서는 다음 질문 때 AI에게 함께 전달됩니다 — '이 문서 고쳐줘'라고 하면 수정안이 이 칸에 뜹니다">🤖 AI가 함께 봄</span>
         <span class="nxai-spacer"></span>
         <!-- [2026.10.20] 세무사님 "검토서와 보고서는 편집할 수 있는 원본파일이 열리는데, 증빙관리에서 처럼 두가지 방법으로 볼 수 있어야" —
-             증빙관리 파일보기와 같게: 누르면 먼저 보기 전용, 텍스트(md 등)는 ✏ 편집으로 고치기, PDF·사진은 🛠 파일관리(PDF관리·스캔)로 -->
+             증빙관리 파일보기와 같게: 누르면 먼저 보기 전용, 텍스트(md 등)는 ✏ 편집으로 고치기, PDF·사진은 「파일관리」(PDF관리·스캔)로 -->
         <button type="button" class="nxai-btn" id="nxAiPvEdit" hidden title="이 파일을 고칠 수 있게 엽니다">편집</button>
         <button type="button" class="nxai-btn" id="nxAiPvManage" hidden>파일관리</button>
         <!-- [2026.10.20] 세무사님 승인("추천대로 하마") — .md는 작성관리 편집창에서 바로 열기 -->
@@ -1437,7 +1437,7 @@
   // 이어서 "ai탭을 증빙과 보고서의 2개 창으로 나누고, 증빙창은 그냥 증빙들을 볼 수 있게만 하고(미리보기까지 가능하도록) 보고서창은
   // 보고서작업이 가능하도록 하자. 그리고 보고서들은 증빙창에 보이지 않게 하자. 여기서 보고서창에 보이는 파일을 보고서파일에 국한하지 말고
   // 모든 md파일로 하면 보다 쉬워질 것이다", "그래 접었다 펴는 기능을 넣자".
-  //  · 나눔 기준은 하나: 사건 폴더(하위 폴더 포함)의 모든 .md = 📝 보고서창, 나머지 파일 전부 = 📂 증빙창(서식 인쇄물 PDF 등 계산 결과도 증빙창).
+  //  · 나눔 기준은 하나: 사건 폴더(하위 폴더 포함)의 모든 .md = 보고서 창, 나머지 파일 전부 = 증빙 창(서식 인쇄물 PDF 등 계산 결과도 증빙창).
   //    서버의 서류 종류 판별·발생문서 구분은 쓰지 않는다.
   //  · 보고서창(위): 사건 폴더 전체의 .md 목록 — 열면 보고서 모양(nxMdRender), ✏ 원본 편집, ✍ 작성관리에서 열기, AI가 열린 문서를 알고 수정안.
   //    _로 시작하는 폴더(_이전판 등) 안이나 _로 시작하는 .md는 "보관·시스템"으로 접어 둔다.
@@ -1717,7 +1717,7 @@
 
   // 파일 하나를 미리보기 칸에 연다. 텍스트 파일은 그 자리에서 고쳐서 저장할 수 있고, AI에게도
   // 지금 내용(liveContent)이 함께 전달돼 "이 문서 고쳐줘"에 수정안(apply_document_edit)을 낼 수 있다.
-  // opts.role: 'report'(보고서창 .md)·'evidence'(증빙창 — 보기 전용: ✏ 편집·🛠 파일관리 없음)·''(그 밖)
+  // opts.role: 'report'(보고서창 .md)·'evidence'(증빙창 — 보기 전용: ✏ 편집·「파일관리」 없음)·''(그 밖)
   function nxAiOpenPreview_(f, opts){
     opts = opts || {};
     if (nxAiMode !== 'tab'){
@@ -1749,7 +1749,7 @@
     var kind = nxAiFileKind_(f);
     // [2026.10.20] AI에게 함께 가는 문서인지 표시 — 글 파일은 내용(liveContent), PDF·사진은 파일 자체가 다음 질문에 실린다
     nxAiEl_('nxAiPvAiSees').hidden = !(kind === 'text' || kind === 'pdf' || kind === 'image');
-    // [2026.10.20] 증빙관리처럼 두 가지 방법 — 텍스트는 ✏ 편집, PDF·사진은 🛠 파일관리(증빙관리의 PDF관리·스캔 함수를 그대로 부름)
+    // [2026.10.20] 증빙관리처럼 두 가지 방법 — 텍스트는 ✏ 편집, PDF·사진은 「파일관리」(증빙관리의 PDF관리·스캔 함수를 그대로 부름)
     nxAiEl_('nxAiPvEdit').hidden = true;
     nxAiEl_('nxAiPvOpenRw').hidden = !(/\.md$/i.test(f.name || '') && typeof goToReportWriter_ === 'function');
     var mg = nxAiEl_('nxAiPvManage');
@@ -4480,7 +4480,7 @@
     if (!open.length) return nxAiCpFlushAnswers_(st).then(function(){ return st.waiting ? st.resume() : null; });
     return Promise.resolve();
   }
-  // [2026.10.27 T6 3단계] 시험 서비스 토큰·주소 — GAS 'readerToken'으로 한 번 받아 50분 기억(직결 꺼짐이면 5분 기억). 설정 🧪 화면도 같이 쓴다(window.nxAiCpReaderToken_)
+  // [2026.10.27 T6 3단계] 시험 서비스 토큰·주소 — GAS 'readerToken'으로 한 번 받아 50분 기억(직결 꺼짐이면 5분 기억). 설정 › 개발자 시험 탭 「빠른 읽기 서버·AI 위원 연결」 카드도 같이 쓴다(window.nxAiCpReaderToken_)
   var NXAI_RT_ = null;
   var NXAI_RT_P_ = null; // 지금 받으러 간 요청 { caseId, p } — 같은 사건이면 두 번 안 부르고 그 약속을 같이 기다린다
   // opts.forCase=true(처리개요에서 사건을 열 때): 기억된 토큰이 다른 사건 것이면 이 사건으로 서버를 한 번 부른다 — [2026.10.27 T6 4단계] 서버가 그때 그 사건 폴더를 시험 서비스에 공유하므로(사건처리 때만 공유), 토큰이 기억돼 있다고 건너뛰면 공유가 안 걸린다(가상양도20 확인에서 발견)
@@ -4503,7 +4503,7 @@
     return p;
   }
   window.nxAiCpReaderToken_ = nxAiCpReaderToken_;
-  window.nxAiCpReaderTokenReset_ = function(){ NXAI_RT_ = null; }; // 설정 🐞 "⚡ 직결 전환"가 바꾼 뒤 토큰 기억을 비운다
+  window.nxAiCpReaderTokenReset_ = function(){ NXAI_RT_ = null; }; // 설정 › 개발자 시험 탭 「빠른 읽기 서버·AI 위원 연결」 카드 「직결 전환」 단추가 바꾼 뒤 토큰 기억을 비운다
   function nxAiCpFlushAnswers_(st){
     if (st.applyReadP) return st.applyReadP.then(function(){ return nxAiCpFlushAnswers_(st); }, function(){ return nxAiCpFlushAnswers_(st); }); // [T6 3단계] 직결 읽기의 저장이 끝난 뒤에 답을 보낸다
     if (st.ansBusy){ st.ansAgain = true; return st.ansBusy; }
@@ -6135,7 +6135,7 @@
   //  사건처리 결과 아래 두 단추로 여는 패널(사건처리 거품 안 .nxai-cp-tools — 아래 결정 줄은 답할 때마다 다시 그려지므로 따로 둠).
   //  ① 📄 사진→PDF 정리: 미리 보기(case_proc pdfPlan — 고객 폴더 안 바뀜) → 묶음마다 적용 체크·이름 고치기·약함 묶음은 객관식 질문
   //     → [선택한 것 적용](pdfApply — 확인창 뒤, 6묶음씩, 서버가 시간 넘겨 남긴 것만 다시) → 결과마다 [되돌리기](pdfUndo — PDF는 휴지통, 사진은 원래 폴더로)
-  //     🔧 원근보정 = 사진 하나를 판독 나쁜 사진 보정(NXAI_SCAN_)과 같은 보정으로 "<이름>_보정.pdf" 저장(원본 그대로, scanSaved로 짝 기록)
+  //     원근보정 = 사진 하나를 판독 나쁜 사진 보정(NXAI_SCAN_)과 같은 보정으로 "<이름>_보정.pdf" 저장(원본 그대로, scanSaved로 짝 기록)
   //  ② 📦 신고제출 묶음: 사건 폴더의 PDF를 골라 순서 정하기 → [묶음 계획](submitPlan) → [만들기] = 화면이 pdf-lib로 합쳐 submitSave(_신고제출 폴더, 원래 PDF는 그대로)
   //  서버는 단추를 눌렀을 때만 부른다(로그인 전 호출 없음).
   // ============================================================
@@ -6201,7 +6201,7 @@
       out.why = '폄(' + (det.real || []).map(function(s){ return FLAT_SIDE_[s] || s; }).join('·') + ' 가장자리 잘라냄' + (w.enhanced ? ', 명암 정리' : '') + ')';
       return out;
     }
-    // 🪄 미리 보기 — 펴기 전/후 작은 그림(고객 폴더 안 바뀜)
+    // 미리 보기 — 펴기 전/후 작은 그림(고객 폴더 안 바뀜)
     async function flatPreview(g, i, out){
       out.hidden = false; out.className = 'nxai-cp-line'; out.textContent = '🪄 「' + g.names[i] + '」 펴기 미리 보기 중…';
       try {
@@ -6252,7 +6252,7 @@
       }, 'primary');
       acts.appendChild(go);
     }
-    // 🔧 사진 하나 원근보정 → 같은 폴더에 "<이름>_보정.pdf"(원본 사진은 그대로)
+    // 사진 하나 원근보정 → 같은 폴더에 "<이름>_보정.pdf"(원본 사진은 그대로)
     async function fixPhoto(st, g, i, out){
       var id = g.ids[i], nm = g.names[i];
       out.hidden = false; out.className = 'nxai-cp-line';
@@ -6355,7 +6355,7 @@
       var td5 = el('td');
       td5.appendChild(document.createTextNode('약 ' + (g.estMB != null ? g.estMB : '?') + 'MB · ' + (g.pages || g.ids.length) + '쪽'));
       if ((g.shrink || []).length) td5.appendChild(el('div', 'nxai-cp-sum', '축소본으로 담음 ' + g.shrink.length + '장: ' + g.shrink.join(', ')));
-      // 🔧 원근보정(사진마다)
+      // 원근보정(사진마다)
       var td6 = el('td'), fixOut = el('div', 'nxai-cp-line'); fixOut.hidden = true;
       g.ids.forEach(function(id, i){
         var b = btn('🔧' + (g.ids.length > 1 ? ' ' + (i + 1) + '쪽' : ''), function(){
@@ -7842,7 +7842,7 @@
     nxAiEl_('nxAiGemBtn').addEventListener('click', function(){ nxAiAskGemManual_(); });
     nxAiEl_('nxAiBothBtn').addEventListener('click', nxAiAskBoth_);
     nxAiEl_('nxAiStrategyBtn').addEventListener('click', nxAiStrategyReview_);
-    // [2026.11.12] 채팅창 🛠 개선 후보 처리 단추는 뺐다 — 대시보드 🛠 개선요구 카드(🚨 긴급)·월요일 자동 루틴과 중복(세무사님 "지우자")
+    // [2026.11.12] 채팅창 「개선 후보 처리」 단추는 뺐다 — 대시보드 「개선요구」 카드(🚨 긴급)·월요일 자동 루틴과 중복(세무사님 "지우자")
     nxAiEl_('nxAiClearBtn').addEventListener('click', function(){ var i = nxAiEl_('nxAiInput'); i.value = ''; i.style.height = 'auto'; i.focus(); });
     (function(){
       var sel = nxAiEl_('nxAiGemTurns');

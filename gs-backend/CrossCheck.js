@@ -7,7 +7,7 @@
 //  AI 판단은 모두 기록(ai_logPaid_ kind 'cx')해서, 여러 사건에서 반복·일관·무수정인 것만 나중에 GAS 규칙으로 옮긴다(cxAiReport_).
 //  설계: netax-inventory/maps/설계_2번.md 3장. 사실 모양: maps/두세션_공통_20261018.md 3절.
 //  비용: 사건 폴더를 통째로 보내지 않고 "쟁점 묶음"(사건 요약 + 쟁점에 물린 사실·출처 원문 앞뒤 + 후보 + 못 푼 이유 + 계산기 칸의 쓰임)만 보낸다.
-//  재현기·🧪 점검기(akSandbox_)에서는 CX_AI_DRY_ = true — 실제로 부르지 않고 "AI에게 물을 질문 목록"과 글자 수만 남긴다.
+//  재현기·정답지 점검기(akSandbox_)에서는 CX_AI_DRY_ = true — 실제로 부르지 않고 "AI에게 물을 질문 목록"과 글자 수만 남긴다.
 // =========================================================
 var CX_AI_DRY_ = false;   // true면 AI를 부르지 않는다(점검·재현기)
 var CX_AI_NOAI_ = false;  // [2026.10.22 넥스가 주인] 화면이 noAi로 부른 사건처리 단계 — GAS 안에서 AI를 부르지 않고 못 푼 쟁점은 넥스에게(caseProcTimed_가 켬)
@@ -34,7 +34,7 @@ function cxMask_(s) {
     })
     .replace(/((?:계좌|통장|입금|출금|번호|account|acct)[^\d\n]{0,12})(\d{3})\d{7,13}(?!\d)/gi, function (m, a, b) { return a + b + '*'.repeat(m.length - a.length - 3); });
 }
-var CX_LAST_ = null;      // 이 실행의 쟁점 기록 — 🧪 점검기가 결과에 싣는다
+var CX_LAST_ = null;      // 이 실행의 쟁점 기록 — 정답지 점검기가 결과에 싣는다
 var CX_IN_ = false;       // 다시 들어오지 않게
 
 // 쟁점 종류 → 모델 등급. 값은 모델 ID가 아니라 등급 이름 — 실제 ID는 그때의 LIGHT_MODEL(Code.js 69줄)과 스크립트 속성 CX_GEMINI_MODEL에서 고른다.
@@ -417,7 +417,7 @@ function cxFolderChars_(c) {
 //  · 보내는 것은 쟁점 묶음뿐(사건 폴더 통째 아님). 보내기 직전 이 한 곳(cxCallAi_ 첫 줄)에서 cxMask_로 다시 가린다(묶음 만들 때 이미 가렸어도 한 번 더)
 //  · 사건당 모델마다 한 번 + "더 볼 것"이 있으면 한 번 더(쟁점당 최대 2번), 같은 글이면 6시간 캐시, 같은 쟁점·같은 사실이면 다시 묻지 않음(sv.cxAi.asked)
 //  · 모델은 기존 모델 표에서 쟁점 종류별로(cxModelFor_: LIGHT_MODEL=하이쿠, 표기 대조만 속성 CX_GEMINI_MODEL의 제미니 2.5 계열). 불확실하면 비싼 모델로 올리지 않고 사용자에게
-//  · 🧪 점검기·재현기(CX_AI_DRY_)에서는 보내지 않고 보낼 묶음만 기록
+//  · 정답지 점검기·재현기(CX_AI_DRY_)에서는 보내지 않고 보낼 묶음만 기록
 function cxAiOn_() {
   if (CX_AI_DRY_ || CX_AI_NOAI_) return false;
   try { return String(PropertiesService.getScriptProperties().getProperty('CX_AI_AUTO') || '') === '켜기'; } catch (e) { return false; }

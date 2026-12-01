@@ -1,7 +1,7 @@
 // [2026.10.28] 개선요구사항(요청 번호 R…)을 PC Claude가 대화에서 고쳤을 때 처리 내역을 남긴다 — 세무사님 "각각 어떻게 처리되었는지 확인할 수도 없다".
-//   node tools/request-done.js R2610271435 "어느 칸이든 값 고치기·되돌리기 도구를 넣음"            ← 고침(배포 대기): 다음 배포(mark-deployed·📥) 때 "반영됨"으로 바뀜
+//   node tools/request-done.js R2610271435 "어느 칸이든 값 고치기·되돌리기 도구를 넣음"            ← 고침(배포 대기): 다음 배포(mark-deployed·「수정 반영」) 때 "반영됨"으로 바뀜
 //   node tools/request-done.js R… "내용" --commit ddbe944 --deployed --ver 1271                  ← 이미 운영에 있는 것 소급 기록(바로 "반영됨")
-//   --commit 없으면 지금 HEAD 짧은 sha. 결과는 대시보드 🛠 개선요구 카드·설정 📝 요청 상태에서 요청을 펼치면 보인다.
+//   --commit 없으면 지금 HEAD 짧은 sha. 결과는 대시보드 「개선요구」 카드에서 요청을 펼치면 보인다.
 const { execSync } = require('child_process');
 const { key: KEY, gas: GAS } = require('./nx-secret.js').loadNxSecret();
 const args = process.argv.slice(2);

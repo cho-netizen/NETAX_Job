@@ -1313,7 +1313,7 @@ function finRvSafe_(c, folder, st, opt) {
   try { return finRvRun_(c, folder, st, opt); }
   catch (e) { return { error: '2단계 검토 실패: ' + String(e && e.message || e).slice(0, 200) }; }
 }
-// 💰 창·넥스가 읽는 2단계 요약(보관 파일에서 — 시트를 열지 않음)
+// 「💰 금융거래」 창·넥스가 읽는 2단계 요약(보관 파일에서 — 시트를 열지 않음)
 function finRvSummaryOf_(folder) {
   var U = finRvLoad_(folder).U; if (!U.sum) return null;
   return Object.assign({}, U.sum, { at: U.at ? Utilities.formatDate(new Date(U.at), 'Asia/Seoul', 'yyyy-MM-dd HH:mm') : '', 판: U.ver || '', 보고서: U.rpFile ? { name: '보고서/' + (U.rpName || FIN_RP_NAME_), url: 'https://drive.google.com/file/d/' + U.rpFile + '/view' } : null });

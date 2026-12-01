@@ -1,9 +1,9 @@
-// [2026.10.09] PC에서 clasp push/deploy 후 git push까지 마쳤을 때 실행 — job의 📥 수정 반영 버튼이
+// [2026.10.09] PC에서 clasp push/deploy 후 git push까지 마쳤을 때 실행 — job의 「수정 반영」 단추가
 // "지금 운영 = 깃허브 main 최신"으로 알게 한다(안 하면 이미 반영된 커밋이 "반영 대기 N건"으로 보임).
 //   node tools/mark-deployed.js                 ← 끝: 기준 맞춤 + 배포 직후 점검 + 반영 기록(버전·커밋·요약)
 //   node tools/mark-deployed.js --msg "요약"     ← 반영 기록에 남길 한 줄(없으면 main 최신 커밋 제목)
 //   node tools/mark-deployed.js --start "요약"   ← [2026.10.20] clasp push 전에: job 화면에 "PC에서 올리는 중"을 띄운다 · [2026.11.04] 그 전에 회귀 세 가지 자동(실패면 멈춤, --skip-regress)
-// [2026.10.20] 세무사님 "잘난 너만 알면 되냐? 나도 알 수 있어야지" — PC 배포도 대시보드·설정 🐞 카드의 반영 기록·진행 중 표시에 나오게.
+// [2026.10.20] 세무사님 "잘난 너만 알면 되냐? 나도 알 수 있어야지" — PC 배포도 대시보드·설정 › 운영·반영 탭 「운영 버전·오류 기록」 카드의 반영 기록·진행 중 표시에 나오게.
 // 주의: 반드시 clasp deploy와 git push가 둘 다 끝난 뒤에만 실행할 것(운영과 main이 실제로 같을 때). --start는 그 전에.
 const { execSync } = require('child_process');
 // [2026.10.19 보안] 열쇠는 저장소 밖 개인 파일(tools/nx-secret.js 설명)에서 — 공개 저장소의 NETAX_Work/config.js는 더 이상 안 읽는다

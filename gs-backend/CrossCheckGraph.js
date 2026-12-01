@@ -189,7 +189,7 @@ function cxGraphCheck_(cc, r, facts, rec, applyOne) {
     r.items.push(caseProcItem_(iid, 'check', '🧮 교차검증 — 「' + fd.label + '」 지금 값 ' + fd.cur + '이(가) 서류와 다릅니다. ' + (decided != null && g.status === '판정됨' ? '판정: ' + decided + '(' + g.rule + ')' : g.why || '') + ' — 물린 판단: ' + (CXG_DEPS_[fd.kind] || []).join('·'),
       { mode: 'choose', target: fd.target, input: 'text', label: fd.label, cands: cands }));
   });
-  // [2026.10.29] 대상(자산·사람)으로 묶은 칸이 서류 묶음과 어떻게 이어졌는지 사건 장부 바탕(kb.links)에 — 세무사님이 📒에서 확인
+  // [2026.10.29] 대상(자산·사람)으로 묶은 칸이 서류 묶음과 어떻게 이어졌는지 사건 장부 바탕(kb.links)에 — 세무사님이 「사실(장부)」 화면에서 확인
   try {
     if (typeof ledgerKbLink_ === 'function') cxgCalcFields_(cc).forEach(function (fd) {
       const g = by[fd.subject + '#' + fd.kind];

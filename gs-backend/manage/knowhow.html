@@ -1,12 +1,12 @@
 <!-- ============================================================
      [2026.10.20] 시스템 관리 안 📚 지침·템플릿 정비 — 세무사님 "지침서·검토서·보고서·의뢰서 템플릿이 노하우의 최종 결정체…
      지속적으로 만들도록 하는 장치를 마련하라", "기존 파일을 점검하여 수정할 것은 수정하고 폐기할 것은 폐기하고 새로 만들 것은 만들어야 한다".
-     서버는 KnowHow.js(knh_* 동작). 이 파일은 settings.html의 🧭 카드(#stSysAdminCard) 안, 파일 목록(#stSysAdminBody) 위에 제 구획을 스스로 끼운다
+     서버는 KnowHow.js(knh_* 동작). 이 파일은 settings.html의 「지침 파일」 카드(#stSysAdminCard) 안, 파일 목록(#stSysAdminBody) 위에 제 구획을 스스로 끼운다
      (sysadmin.html을 고치는 다른 작업과 겹치지 않게). 대시보드 카드는 2026-11-12에 없앰.
-       - 📚 제안 대기: 주간 루틴 초안(📥 반영 때 드라이브 "_제안함"으로 들어옴)·AI 사이드바 제안. 👁 보기(공용 렌더러)·차이 보기 →
+       - 「지침·템플릿 제안 대기」: 주간 루틴 초안(「수정 반영」 때 드라이브 "_제안함"으로 들어옴)·AI 사이드바 제안. 👁 보기(공용 렌더러)·차이 보기 →
          ✅ 채택(이전 판 "_이전판") / ✏ 작성관리에서 고친 뒤 채택 / ✖ 반려(사유 → 다음 루틴이 읽음), 폐기 제안은 ✅ 폐기("_폐기"로 옮김) / ✖ 유지.
        - 📊 업무별 보유 현황: 업무(세목×업무유형)별 지침·의뢰서·보고서 템플릿 유무, 마지막 정비일, 상태 — 빈칸 = 다음 작성 대상.
-       - 🔎 파일별 판정: 현행 / 수정 필요 / 폐기 후보와 이유(밤마다 0원 규칙으로).
+       - 파일별 판정: 현행 / 수정 필요 / 폐기 후보와 이유(밤마다 0원 규칙으로).
      서버에는 올리지 않는다(.claspignore).
      ============================================================ -->
 <style>
@@ -56,7 +56,7 @@
   function body_(){
     var b = document.getElementById('stKnhBody');
     if (b) return b;
-    var slot = document.getElementById('stKnhSlot'); // [2026.10.31] 🔎 지침 점검 카드(settings.html) 안 자리
+    var slot = document.getElementById('stKnhSlot'); // [2026.10.31] 「어젯밤 점검」 카드(settings.html) 안 자리
     if (!slot) return null;
     b = document.createElement('div'); b.id = 'stKnhBody';
     slot.appendChild(b);
@@ -332,7 +332,7 @@
     }
   });
 
-  // [2026.10.22] 개정 확인 결론 기록 — 이 화면과 절세플랜 📚 아이템의 ⚠ 상자가 같이 쓴다(KnowHow.js knh_law_confirm)
+  // [2026.10.22] 개정 확인 결론 기록 — 이 화면과 절세플랜 「절세 아이템」의 ⚠ 상자가 같이 쓴다(KnowHow.js knh_law_confirm)
   window.nxKnhLawConfirm_ = function(v, to){
     var label = v.법령 + ' §' + v.jo + '(' + v.시행일 + (v.구분 === '시행예정' ? ' 시행 예정' : ' 시행') + ')';
     var ask = to === '' ? nxConfirm_(label + ' 확인 기록을 지울까요? 다시 "확인 전"으로 돌아갑니다.', '기록 지우기').then(function(ok){ return ok ? '' : null; })

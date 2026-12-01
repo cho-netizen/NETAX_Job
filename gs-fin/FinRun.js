@@ -55,7 +55,7 @@ function finPwSet_(body) {
   if (pw) P.setProperty(finPwKey_(id), pw.slice(0, 100)); else P.deleteProperty(finPwKey_(id));
   return { ok: true, 암호있음: !!pw };
 }
-// 💰 창(결과 보기)·넥스 도구 — 자동으로 합친 결과와 파일마다 어떻게 다뤘는지(읽음·읽어 보고 거래내역이면 넣음·안 읽음 까닭). 합치라는 명령은 없다
+// 「💰 금융거래」 창(결과 보기)·넥스 도구 — 자동으로 합친 결과와 파일마다 어떻게 다뤘는지(읽음·읽어 보고 거래내역이면 넣음·안 읽음 까닭). 합치라는 명령은 없다
 function finMergeList_(body) {
   var c = finCase_(body.caseId), folder = DriveApp.getFolderById(c.폴더ID), files = finFolderFiles_(folder), st = finStateLoad_(folder);
   var pw = finPwGet_(body.caseId), sig = finSig_(pw), picks = {}; finAutoPick_(files).forEach(function (p) { picks[p.f.id] = p; });
@@ -171,7 +171,7 @@ function finMergeAutoRun_(body) {
   var rv = finRvSafe_(c, folder, st, { force: true }); // [2026.11.24] 2단계 — 1단계가 시트를 새로 썼으니 2단계 칸·탭을 다시(보관된 세무사님 칸을 되살림)
   return { ok: true, done: true, 검토: rv, 시트: sheet, 계좌수: merged.accts.length, 거래줄: merged.rows.length, 확인수: merged.checks.length, 새서식: merged.newFormats.length };
 }
-// 지난 결과 — 💰 창(결과 보기)·넥스 도구가 진행 파일에서 그대로 읽는다
+// 지난 결과 — 「💰 금융거래」 창(결과 보기)·넥스 도구가 진행 파일에서 그대로 읽는다
 function finLastOf_(sheet, merged, by) {
   return { at: new Date().toISOString(), by: by, url: sheet.url, name: sheet.name, rows: merged.rows.length, accounts: merged.accts.length, 겹친줄: merged.dups.length,
     계좌: merged.accts.map(finAcctSummary_), 확인: merged.checks.slice(0, 200), 확인수: merged.checks.length, 새서식: merged.newFormats };

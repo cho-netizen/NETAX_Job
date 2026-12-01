@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-01 22:13 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-01 22:15 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -80,7 +80,7 @@
     // 저장·수정과 비밀값이 필요한 일은 전부 job 서버. 작은 서버가 오류·이상한 답·12초 무응답이면 같은 요청을 그대로 job 서버로
     // 보낸다(조회라 두 번 해도 안전) — 그래서 작은 서버가 멈춰도 예전처럼 동작한다. 로그인 만료 판단도 언제나 job 서버가 한다.
     // 두 번 연달아 실패하면 그 화면에서는 그 서버를 끈다. 조회마다 한 번, 뒤에서 job 서버 답과 똑같은지 비교해 다르면 오류 기록에
-    // 남기고 그 서버를 끈다(SHADOW_CHECK). 작은 서버 코드는 📥로 바뀌지 않고 PC에서 clasp로만 올라가므로(gs-light/README.md),
+    // 남기고 그 서버를 끈다(SHADOW_CHECK). 작은 서버 코드는 「수정 반영」으로 바뀌지 않고 PC에서 clasp로만 올라가므로(gs-light/README.md),
     // Code.js의 조회 함수가 바뀌었는데 작은 서버를 안 올렸어도 이 비교가 잡아 job 서버로 돌아간다 — 끄지 말 것.
     var SIDE_SERVERS = [
       { name: '관리 서버', url: 'https://script.google.com/macros/s/AKfycbxnruhEVQURJupt1eM7K8Iyn_EDDwSJ6mcmdvQhGqxF7rxB1VLxZkxJMi5jAYuj8e9woQ/exec',
@@ -4594,7 +4594,7 @@ function nxMdOpenWindow(title, src, opts){
     </div>
     <!-- [2026.10.31] 세무사님 "대시보드에서 개선요구와 지침템플릿제안을 확인조치사항앞으로 옮기자" — 할일 아래에서 확인조치사항 바로 앞으로 -->
     <!-- [2026.10.20] 세무사님 "개선요구사항을 언제 조치하고 지우나? 계속 누적관리하나?" → "그렇게 하라"(원장은 누적, 할 일은 끝날 때까지, 화면엔 남은 것만 앞에).
-         설정 🐞 ✍로 적은 요청 중 끝나지 않은 것(접수·재오픈·반영됨)을 한 줄로 보이고, 누르면 목록(끝난 것은 접힘). 자료는 설정 🤝 📝 요청 상태와 같다(Federation.js commStatus_). -->
+         ✍ 개선 건의로 적은 요청 중 끝나지 않은 것(접수·재오픈·반영됨)을 한 줄로 보이고, 누르면 목록(끝난 것은 접힘). 자료는 서버 Federation.js commStatus_. -->
     <!-- [2026.11.01 화면구조 개편 ③] 세무사님 "권장안대로 하마" — 확인조치사항·야간 점검(개발자 일)은 설정 › 시스템 관리로 옮김(dashMoveDevCards_). 그 카드 맨 위에 있던
          "세무사님이 하실 일"(개발자 질문·법령 판단 결정·고객이 보낸 서류·카카오 오류)만 여기 남긴다 — 할 것이 없으면 카드째 숨김 -->
     <!-- [2026.11.12] 세무사님 "합쳐라" — 「답하실 것」(시스템이 올린 것)과 확인조치사항(Claude가 올린 것)을 이 카드 하나로. 시스템 묶음(#dashAskSys)은 알림이 없으면 숨고, 확인조치사항 묶음(#dashFollowCard)은 dashMoveDevCards_가 이 카드 안으로 옮긴다(법령 판단 기록은 그 끝에 접힘). 카드는 늘 보임. -->
@@ -4606,7 +4606,7 @@ function nxMdOpenWindow(title, src, opts){
       <h3 style="margin-bottom:0;"><button type="button" id="dashImproveHead" style="all:unset; cursor:pointer; display:block; width:100%;">개선요구 <span id="dashImproveSum" style="font-size:12.5px; font-weight:600; color:var(--sub);">불러오는 중…</span> <span id="dashImproveArrow" style="float:right; font-size:12px; color:var(--sub);">▾</span></button></h3>
       <div id="dashImproveList" style="display:none; margin-top:8px;"></div>
     </div>
-    <!-- [2026.10.20] 📚 지침·템플릿 정비 — 밤 판정(고칠 것·폐기 후보·빈칸·[확인 필요] 보완 대기)과 주간 루틴 제안 대기 수 한 줄. 누르면 설정 🧭 정비 판정으로(manage/knowhow.html).
+    <!-- [2026.10.20] 지침·템플릿 정비 — 밤 판정(고칠 것·폐기 후보·빈칸·[확인 필요] 보완 대기)과 주간 루틴 제안 대기 수 한 줄. 누르면 설정 › 시스템 관리 탭 「지침·템플릿 정비 판정」으로(manage/knowhow.html).
          [2026-11-12] 이름을 "제안"에서 "정비"로 — 세무사님 "지침템플릿제안을 클릭하면 무지많이 나오는데" → 보여 주던 것이 제안(0건)이 아니라 밤 판정 결과였다. -->
     <!-- [2026-11-12] 카드 없앰 — 세무사님 "모두 처리하는 것이 우선이고, 내가 직접 처리해야 할 일이라면 <답해야할 것>처럼 관리해야 하는 것 아닌가?": 판정 목록은 Claude·주간 루틴 몫(설정 › 시스템 관리), 세무사님 결정은 밤 판정이 확인조치사항 「결정할 것」에 올려 「답하실 것」 카드로(KnowHow.js knhRaiseDecisions_) -->
     <!-- [2026.10.31] 세무사님 "확인조치사항 … 위치를 야간자동점검상태 앞으로 옮겨라" — 할일 아래에서 야간 자동점검 바로 앞으로 -->
@@ -4655,7 +4655,7 @@ function nxMdOpenWindow(title, src, opts){
          결과가 뭐였는지를 대시보드에서 바로 확인한다. -->
     <div class="card" id="dashNightlyCard">
       <h3>야간 자동점검 상태</h3>
-      <!-- [2026.10.20] 운영 버전 한 줄 — 세무사님 "잘난 너만 알면 되냐? 나도 알 수 있어야지"(자세한 내역은 설정 🐞 카드) -->
+      <!-- [2026.10.20] 운영 버전 한 줄 — 세무사님 "잘난 너만 알면 되냐? 나도 알 수 있어야지"(자세한 내역은 설정 › 운영·반영 탭 「운영 버전·오류 기록」 카드) -->
       <a href="#" id="dashDeployLine" style="display:block; font-size:12.5px; padding:4px 0 6px; border-bottom:1px solid var(--line); color:inherit; text-decoration:none;" title="눌러서 설정 › 운영·반영 탭 「운영 버전·오류 기록」 카드 보기">운영 버전 확인 중…</a>
       <div id="dashRoutineLine" style="font-size:12.5px; padding:4px 0 6px; border-bottom:1px solid var(--line);"></div>
       <div id="dashNightlyStatus"><div class="spinner">불러오는 중…</div></div>
@@ -4665,8 +4665,8 @@ function nxMdOpenWindow(title, src, opts){
       <h3>밖으로 나간 일<span class="nx-l-sub" style="font-weight:400; font-size:12px; margin-left:6px;">최근 7일 · 많은 순</span></h3>
       <div id="dashExtList" style="font-size:12.5px;"></div>
     </div>
-    <!-- [2026.10.31] 세무사님 "권장안대로" — "🤝 새 기능·개발자 소통·AI 회의" 카드 없앰: 세무사님이 하실 일(개발자 질문·법령 판단 대기 결정·고객 서류·카카오 오류)은
-         📋 확인조치사항 카드 맨 위로, 주간 개발자 실행·최근 바뀐 기능은 🌙 카드 운영 버전 줄 아래 한두 줄로, 반영 확인·긴급 요청은 🛠 개선요구 카드(원래 거기서 처리) -->
+    <!-- [2026.10.31] 세무사님 "권장안대로" — "새 기능·개발자 소통·AI 회의" 카드 없앰: 세무사님이 하실 일(개발자 질문·법령 판단 대기 결정·고객 서류·카카오 오류)은
+         「답하실 것」 카드로, 주간 개발자 실행·최근 바뀐 기능은 「야간 자동점검 상태」 카드 운영 버전 줄 아래 한두 줄로, 반영 확인·긴급 요청은 「개선요구」 카드(원래 거기서 처리) -->
     <!-- [2026.10.20] "📋 사건 경과·마감 현황" 카드 제거 — 세무사님 "사건경과 마감현황도 실제 내용과 다른데"·"중복이면 정리하자".
          옛 증빙관리 경과지 모음(_NX_전체일지.json, 9/12 이후 갱신 없음)을 읽어 실제 사건 진행(사건 기록)과 달랐다 — 마감은 "⏰ 마감임박 작업" 카드가 본다. -->
   </div>
@@ -4731,7 +4731,7 @@ function nxMdOpenWindow(title, src, opts){
     dashMeasureLoad_();
   }
 
-  // [2026.10.08] 대시보드가 다 뜨는 데 실제로 몇 초 걸리는지 기록(설정 → 🐞 오류 기록에 "perf"로 남음) —
+  // [2026.10.08] 대시보드가 다 뜨는 데 실제로 몇 초 걸리는지 기록(설정 › 운영·반영 탭 「운영 버전·오류 기록」 카드에 "perf"로 남음) —
   // 요청 8개를 묶어 보내는 개선을 할지, 실제 job 화면의 실측값으로 판단하기 위함. 이 기기에서 처음 연 1번만.
   var dashLoadMeasured_ = false;
   function dashMeasureLoad_(){
@@ -5454,7 +5454,7 @@ function nxMdOpenWindow(title, src, opts){
     }
   });
 
-  // [2026.10.20] 📋 확인조치사항 — 원본 파일(0 NETAX/_확인조치사항.md)을 서버(Followup.js)가 읽어 절별로 준다.
+  // [2026.10.20] 확인조치사항(대시보드 「답하실 것」 카드) — 원본 파일(0 NETAX/_확인조치사항.md)을 서버(Followup.js)가 읽어 절별로 준다.
   // 체크·고치기·추가는 서버가 저장 직전 최신 파일에서 그 줄만 바꾸고, 바뀐 뒤의 목록을 다시 돌려준다(그대로 다시 그림).
   var dashFollow_ = { items: {}, open: {}, doneOpen: false, answeredOpen: false, sec: '', draft: {} }; // draft: 답 칸을 닫아도 쓰던 글을 남긴다(항목 글 기준)
   function dashFollowMd_(s){
@@ -5649,7 +5649,7 @@ function nxMdOpenWindow(title, src, opts){
     if (it) dashFollowAnswerSave_(row, it);
   });
 
-  // [2026.10.20] 🛠 개선요구 — 끝나지 않은 요청 전부(오래된 순)·며칠째. 반영됨은 👍 잘 됨 / ↩ 다시 고쳐 주세요(설정 📝 요청 상태와 같은 서버 함수).
+  // [2026.10.20] 「개선요구」 카드 — 끝나지 않은 요청 전부(오래된 순)·며칠째. 반영됨은 「잘 됨 — 끝」 / 「내용 보태기」(Federation.js 같은 서버 함수).
   var dashImprove_ = { open: false };
   var DASH_IMPROVE_COLOR_ = { '접수': 'var(--sub)', '고침': '#7a5c14', '반영됨': '#0D1B3D', '확인완료': 'var(--success)', '재오픈': '#b3261e' };
   var DASH_IMPROVE_BG_ = { '접수': 'rgba(120,130,150,0.06)', '고침': 'rgba(111,66,193,0.07)', '반영됨': 'rgba(31,111,235,0.07)', '확인완료': 'rgba(31,122,77,0.06)', '재오픈': 'rgba(168,50,50,0.07)' };
@@ -5740,10 +5740,10 @@ function nxMdOpenWindow(title, src, opts){
   // 돌았는지 확인 — 트리거 자체가 통째로 실패하면 오늘 날짜 파일이 하나도 안 생기므로,
   // 그 사실만으로도 "어젯밤 안 돌았다"를 알 수 있다(구글 Apps Script 트리거 화면까지 직접
   // 안 들어가도 여기서 바로 보임).
-  // [2026.10.31] 세무사님 "권장안대로" — 소통 카드를 없애고 둘로 나눔(같은 comm_status 한 번만 받아 🛠 개선요구 카드와 함께 씀):
-  //  ① 세무사님이 하실 일 → 📋 확인조치사항 카드 맨 위(dashFedStatus): 개발자 질문(그 자리에서 답하기)·법령 판단 대기 결정·고객이 보낸 서류·카카오 오류
-  //  ② 주간 개발자 실행·최근 바뀐 기능 → 🌙 카드 운영 버전 줄 아래 한두 줄(dashRoutineLine)
-  //  반영 확인·🚨 긴급 요청은 🛠 개선요구 카드가 원래 처리한다(겹쳐 보이지 않게 여기서는 뺌).
+  // [2026.10.31] 세무사님 "권장안대로" — 소통 카드를 없애고 둘로 나눔(같은 comm_status 한 번만 받아 「개선요구」 카드와 함께 씀):
+  //  ① 세무사님이 하실 일 → 「답하실 것」 카드(dashFedStatus): 개발자 질문(그 자리에서 답하기)·법령 판단 대기 결정·고객이 보낸 서류·카카오 오류
+  //  ② 주간 개발자 실행·최근 바뀐 기능 → 「야간 자동점검 상태」 카드 운영 버전 줄 아래 한두 줄(dashRoutineLine)
+  //  반영 확인·🚨 긴급 요청은 「개선요구」 카드가 원래 처리한다(겹쳐 보이지 않게 여기서는 뺌).
   // [2026.11.01 화면구조 개편 ③] 개발자 일 카드 둘을 설정 › 시스템 관리(탭 ②) 맨 아래로 옮긴다 — 카드 노드를 통째로 옮기므로 단추 배선(getElementById로 직접 붙임)은 그대로.
   //  불러오기도 그대로(대시보드를 열 때 함께 받음 — 대시보드가 첫 화면이라 설정을 열 때는 이미 채워져 있다)
   // [2026.11.12] 세무사님 "설정-시스템관리가 너무 지저분하다" — 카드 7장을 셋으로: ① 「세무사님이 하실 일」(= 이 확인조치사항 카드, 맨 위 — 법령 판단 기록은 그 안에 접힘)
@@ -5821,7 +5821,7 @@ function nxMdOpenWindow(title, src, opts){
         if (n && askCard) askCard.hidden = false;
         if (n) box.insertAdjacentHTML('afterbegin', row('⚖️ <b style="color:#b3261e;">법령 판단 대기 — 세무사님 결정 필요 ' + n + '건</b> <a href="#" data-dashgo="settings" data-dashgo-card="stFedCard">설정 → 시스템 관리 → 법령 판단 대기</a>', true));
       }).catch(function(){});
-      // 🌙 카드 한두 줄
+      // 「야간 자동점검 상태」 카드 한두 줄
       var rt = r.routine || {}, rl = rt.last, parts = [];
       if (rt.missing) parts.push('<span style="color:#b3261e;">⚠ 이번 주 개발자 실행 기록 없음' + (rl ? '(마지막 ' + esc(String(rl.date).slice(5)) + ')' : '') + '</span>');
       else if (rl) parts.push('🛠 개발자 실행 ' + esc(String(rl.date).slice(5)) + ' — ' + (rl.status === 'error' ? '⚠ 멈춤' : rl.status === 'none' ? '후보 없음' : '고침 ' + (rl.fixed || []).length + '건 · 넘김 ' + (rl.skipped || []).length + '건') + (/^https:\/\/github\.com\//.test(String(rl.pr || '')) ? ' <a href="' + esc(rl.pr) + '" target="_blank" rel="noopener">수정안</a>' : ''));
@@ -5901,8 +5901,8 @@ function nxMdOpenWindow(title, src, opts){
     if (typeof goToView_ === 'function') goToView_(t.dataset.dashgo); else if (typeof showView === 'function') showView(t.dataset.dashgo);
     setTimeout(function(){ var c = document.getElementById('stFedCard'); if (c) c.scrollIntoView({ behavior: 'smooth' }); }, 300);
   });
-  // [2026.10.20] "운영 @1185 · 오늘 18:52 반영 · 점검 정상" — 반영이 진행 중이면 단계·경과 시간(📥·✅·↩·PC clasp 모두, Code.js deployJobStatus_).
-  //  진행 중일 때만 10초마다 다시 본다. 누르면 설정 🐞 카드(운영 버전·최근 반영 내역)로.
+  // [2026.10.20] "운영 @1185 · 오늘 18:52 반영 · 점검 정상" — 반영이 진행 중이면 단계·경과 시간(「수정 반영」·✅·↩·PC clasp 모두, Code.js deployJobStatus_).
+  //  진행 중일 때만 10초마다 다시 본다. 누르면 설정 › 운영·반영 탭 「운영 버전·오류 기록」 카드(운영 버전·최근 반영 내역)로.
   var dashDeployTimer = null, dashDeployLive = false;
   function loadDashDeployLine_(){
     clearTimeout(dashDeployTimer);
@@ -7371,7 +7371,7 @@ function nxMdOpenWindow(title, src, opts){
   }
 
   // [2026.09.19 정비도구 재정비] 사건관리·고객관리·수금관리·증빙관리에 흩어져 있던 1회성
-  // 정비도구를 전부 설정 화면 하나로 모으기로 하면서, 이 화면 툴바에 있던 "🛠 정비도구"
+  // 정비도구를 전부 설정 화면 하나로 모으기로 하면서, 이 화면 툴바에 있던 "정비도구"
   // 드롭다운(완료일 보정류 4개+캘린더 재동기화+서류없는사건정리+관계자고객등록)을 없앴다.
   // 실제 로직은 그대로 이 파일에 남기고(사건 데이터를 다루는 함수라 여기 있는 게 자연스러움),
   // 버튼만 설정 화면으로 옮겨 이 함수들을 그대로 호출한다 — openFixCompletionDatesModal_ 등
@@ -8686,7 +8686,7 @@ function nxMdOpenWindow(title, src, opts){
       var labelSuffix = groups.length > 1 ? ' — ' + escapeHtml(chTransferGroupLabel_(group, list, gi)) : '';
       // [2026.09 버그수정] 물건이 여러 건인 그룹은 이 칸에 "계약 전체 금액"이 들어가고, 저장 시
       // 그 값이 그룹에 속한 모든 물건에 그대로 복제된다(정확한 물건별 몫은 세액계산 화면에서
-      // 기준시가로 안분— "🧮 계약 안분" 버튼). 실사용 감사에서 이 사실을 모르고 그대로 합산하면
+      // 기준시가로 안분— 「계약 안분」 단추). 실사용 감사에서 이 사실을 모르고 그대로 합산하면
       // 양도소득이 물건 수만큼 부풀려질 수 있다는 지적이 있어 안내를 명확히 한다.
       var groupHint = group.members.length > 1 ? '<div style="font-size:11px; color:var(--sub); margin-top:2px;">계약 전체 금액입니다 — 세액계산 화면에서 물건별로 안분해야 합니다</div>' : '';
       return '<div class="chTransferGroupRow" data-members="' + group.members.join(',') + '">' +
@@ -8994,7 +8994,7 @@ function nxMdOpenWindow(title, src, opts){
     renderChBody_();
   });
 
-  // [2026.10.31] 세무사님 "사건현황 : 상단의 사건장부와는 무슨 차이가 있는 것인이 위치는 맞는 것인지" → "권장안대로": 📒 장부 띠와 📍 사건 현황을 맨 위 한 칸으로 —
+  // [2026.10.31] 세무사님 "사건현황 : 상단의 사건장부와는 무슨 차이가 있는 것인이 위치는 맞는 것인지" → "권장안대로": 📒 장부 띠와 「사건 현황」을 맨 위 한 칸으로 —
   //  장부 수 → 서류 쪽 사실(GAS) → 🤖 넥스 줄(색으로 갈림). 띠는 공용(script.html)이라, 본문을 다시 그리기 전에 제자리(사건 고르는 줄 아래)로 돌려놓고 그린 뒤 칸 안으로 옮긴다.
   function chStripPark_(){
     var st = chBodyEl.querySelector('.nx-ledger-strip');
@@ -9250,7 +9250,7 @@ function nxMdOpenWindow(title, src, opts){
     document.getElementById('chTaxCalcOpenBtn').addEventListener('click', function(){
       if (typeof goToTaxCalc_ === 'function') goToTaxCalc_(c.id);
     });
-    // [2026.09] 예전엔 카드 안 "📁 보고서 폴더 열기"가 구글드라이브를 새 탭으로 열었는데,
+    // [2026.09] 예전엔 카드 안 "보고서 폴더 열기"(지운 단추)가 구글드라이브를 새 탭으로 열었는데,
     // [2026.09 버그수정] "문서작성은 일반문서가 아니라 보고서 작성인데, 카드 제목을 누르면
     // 증빙확보(파일탐색기) 화면이 그대로 열린다"는 지적 — 예전엔 chEvOpenDocsBtn과 같은 패턴으로
     // "보고서" 하위폴더를 증빙확보에서 탐색만 하게 했는데, 그러면 상위·새폴더·업로드·PDF관리·스캔
@@ -9546,7 +9546,7 @@ function nxMdOpenWindow(title, src, opts){
   // 법령예규판례 검색·첨부 UI는 별도 탭(lawsearch.html)으로 옮겼다 — "사건처리=대시보드,
   // 실제 작업은 각 처리 화면에서"라는 원칙에 맞춰 여기는 요약+이동 버튼만 남긴다.
 
-  // 작업관리 사건 상세화면의 "🧭 이 사건 처리하기" 버튼에서 호출 — 사건처리 화면으로 이동하고
+  // 작업관리 사건 상세화면의 「이 사건 처리하기」 단추에서 호출 — 사건처리 화면으로 이동하고
   // 그 사건을 바로 골라준다.
   function goToCaseHandling_(caseId){
     if (typeof goToView_ === 'function') goToView_('casehandling');
@@ -9940,7 +9940,7 @@ function nxMdOpenWindow(title, src, opts){
         var m = f.name.match(/^(.*)\.html?$/i);
         if (m) publishedByBase[m[1]] = f;
       });
-      // [2026.09] "📁 보고서 폴더 열기"(구글드라이브 새 탭) 링크는 카드 제목 버튼(chDocsWriterOpenBtn,
+      // [2026.09] "보고서 폴더 열기"(지운 단추)(구글드라이브 새 탭) 링크는 카드 제목 버튼(chDocsWriterOpenBtn,
       // 증빙확보 화면 안에서 이 폴더로 바로 이동)으로 흡수했으므로 여기선 뺀다 — 작성관리
       // (report-writer)도 work.netax.kr이 아니라 이 앱 안의 네이티브 화면(reportwriter.html)이라
       // <a href> 대신 버튼 + goToReportWriter_ 호출을 쓴다. saveFolderId(내부보고서 폴더ID)를
@@ -10485,7 +10485,7 @@ function nxMdOpenWindow(title, src, opts){
             if (O.length) th6 += '<div style="margin-top:8px;"><b class="nx-l3" style="display:inline-block; margin:6px 6px 4px 0;">물건별</b>' + tbl(['물건', '판정', '이어진 자문'], O.map(function(o){ return '<tr>' + cell(o.이름, 220) + cell((o.판정 || []).join(' · ') || '—', 260) + cell((o.자문 || []).join(' · ') || o.빈곳, 360, (o.자문 || []).length ? '' : ' color:var(--sub);') + '</tr>'; }).join('')) + '</div>';
             th6 += '</div>';
           })();
-          // [2026.10.30 근거 확인 — 세무사님 "4번 시험사건에 내가 일일이 그런 걸 확인할 시간이 없다"] 보고서·근거 칸의 조문·판례·심판례를 원문과 대조한 표(GAS, 0원) — 넥스 보고서 저장 때 자동, 🔎로 다시
+          // [2026.10.30 근거 확인 — 세무사님 "4번 시험사건에 내가 일일이 그런 걸 확인할 시간이 없다"] 보고서·근거 칸의 조문·판례·심판례를 원문과 대조한 표(GAS, 0원) — 넥스 보고서 저장 때 자동, 「근거 확인」 단추로 다시
           (function(){
             var lines = [];
             (A.보고서 || []).forEach(function(x){ if (x.근거확인) lines.push({ 이름: '보고서 ' + x.제목, c: x.근거확인 }); });
@@ -10542,7 +10542,7 @@ function nxMdOpenWindow(title, src, opts){
             b.disabled = true; call({ step: 'ledgerObjDrop', id: b.getAttribute('data-ob-drop') }).then(function(res){ if (res) reload(); else b.disabled = false; }); }); });
           Array.prototype.forEach.call(body.querySelectorAll('button[data-ob-sell]'), function(b){ b.addEventListener('click', function(){ b.disabled = true; call({ step: 'ledgerObjSell', id: b.getAttribute('data-ob-sell') }).then(function(res){ if (res) reload(); else b.disabled = false; }); }); });
         }
-        // [2026.11.01 복잡사건] 👪 가족 탭 — 열 때 불러와 그림(사람·지난 이전·합산·시간줄·빈칸·같은 고객 사건) + 적기·잇기 계산·미래 계획
+        // [2026.11.01 복잡사건] 가족 탭 — 열 때 불러와 그림(사람·지난 이전·합산·시간줄·빈칸·같은 고객 사건) + 적기·잇기 계산·미래 계획
         var famBox = document.getElementById('chFamBox'), famLoaded = false;
         var FAM_KINDS = ['증여', '부담부증여', '양도', '상속', '빌림', '갚음', '매매', '재산분할', '그밖'], FAM_RELS = ['배우자', '직계존속', '직계비속', '기타친족', '기타'];
         var famWon = function(n){ n = Number(n || 0); return n ? n.toLocaleString('ko-KR') : ''; };
@@ -10791,7 +10791,7 @@ function nxMdOpenWindow(title, src, opts){
       }).catch(function(e){ body.innerHTML = '<div class="log-empty">정한 값을 읽지 못했습니다: ' + esc(e && e.message || e) + '</div>'; });
     });
 
-    // 🔎 판단 재료 — [2026.10.31] 날것 글 덩어리 대신 표로(보기만 — 서버는 기록부에 줄을 남기지 않는다)
+    // 「판단 재료」 탭 — [2026.10.31] 날것 글 덩어리 대신 표로(보기만 — 서버는 기록부에 줄을 남기지 않는다)
     document.getElementById('chGasFactsBtn').addEventListener('click', function(){
       if (!tokOk()) return;
       body.innerHTML = '<div class="log-empty">서류에서 모은 판단 재료를 정리하는 중…</div>';
@@ -10827,7 +10827,7 @@ function nxMdOpenWindow(title, src, opts){
 </script>
 
       <!-- [2026.10.19 조견표 체계] 세무사님 말씀 — "서식관리도 조견표와 마찬가지로 법령탭속에 하위탭으로" — 법령조회를 "법령정보"로 바꾸고
-     하위 탭 [📜 법령][📄 서식][📋 조견표]. 법령 탭은 예전 법령조회 그대로(사건 첨부), 서식·조견표는 사건 없이 본다. 설계: netax-inventory/maps/설계_조견표체계.md -->
+     하위 탭 「법령」「서식」「조견표」. 법령 탭은 예전 법령조회 그대로(사건 첨부), 서식·조견표는 사건 없이 본다. 설계: netax-inventory/maps/설계_조견표체계.md -->
 <style>
   /* [2026.10.31] 법령·서식·조견표·세제개편 탭 모양은 공통 하위 탭(style.html .nx-tab) */
   .lsi-chips{ display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; align-items:center; }
@@ -10878,7 +10878,7 @@ function nxMdOpenWindow(title, src, opts){
         <div id="lsiDbBody"></div>
       </div>
 
-      <!-- [2026.10.19] ⚖️ 법령정보 → 📜 법령 탭 "🤝 판단 대기" 카드 — 앱에만(tools/build-app.js가 lawsearch.html 자리 표시에 끼움). 서버 10MB 한도. -->
+      <!-- [2026.10.19] 「⚖️ 법령·서식」 › 「법령」 탭 「법령 판단 대기」 카드 — 앱에만(tools/build-app.js가 lawsearch.html 자리 표시에 끼움). 서버 10MB 한도. -->
 <div class="card" id="jwCard">
   <h3>법령 판단 대기</h3>
   <div class="nx-help" style="margin-bottom:8px;">법령·서식을 정비하며 바로 확인되지 않은 쟁점(⚖️ 법령 안건)입니다. 위원(Gemini API)이 같은 질문지(쟁점·선택지·서식 칸 해설·조문 원문)에 답하고, 근거가 법제처에 실제로 있는지(✔/⚠) 확인한 뒤 회장(Claude)이 결론을 냅니다. 결론이 안 난 것(🙋 결정 필요)만 세무사님이 고릅니다. 엔진은 자동으로 고치지 않습니다.</div>
@@ -10891,7 +10891,7 @@ function nxMdOpenWindow(title, src, opts){
 </div>
 <script>
   // ============================================================
-  // [2026.10.19] 판단 대기 쟁점 → 질문지 → 🤝 AI 회의 사이드바(app-only/multiai.html). 세무사님 말씀(원문):
+  // [2026.10.19] 판단 대기 쟁점 → 질문지 → AI 회의 사이드바(app-only/multiai.html). 세무사님 말씀(원문):
   //  "법령을 정비하고 서식을 정비하면서 수정할 내용 중 바로 확인이 되지 않는 것이 있었지? 이것을 설정탭의 ai연합체 기능을 보완하여 해결해 보자."
   //  쟁점 목록 = 드라이브 업무관리자/법령/_판단대기.json(서버 ai_judge_get·ai_judge_save, Federation.js). 만듦: netax-inventory/maps/법령도구/판단대기_만들기.js
   //  질문지는 화면이 만든다(토큰 0): 쟁점 설명·선택지 + 서식 칸 해설(LSI_FORM_MAPS_) + 답 형식 + 정비본 조문 원문(law_lookup_article, 관계법령 모양).
@@ -10922,7 +10922,7 @@ function nxMdOpenWindow(title, src, opts){
       jwDoc_ = r.doc; jwRender_(box, filter);
     }).catch(function(e){ box.textContent = '불러오지 못했습니다: ' + (e && e.message || e); });
   }
-  // 설정 🤝 AI 회의 카드도 같은 표를 쓴다(그 카드 상자에 그림)
+  // 「법령 판단 기록」 묶음도 같은 표를 쓴다(그 상자에 그림)
   function jwRenderInto_(box, filter){ return jwLoad_(box, filter); }
   function jwRender_(box, filter){
     box = box || document.getElementById('jwList');
@@ -11437,7 +11437,7 @@ function nxMdOpenWindow(title, src, opts){
 
 <script>
   // ============================================================
-  // [2026.10.19 조견표 체계] 법령정보 하위 탭 — [📜 법령][📄 서식][📋 조견표]
+  // [2026.10.19 조견표 체계] 「⚖️ 법령·서식」 하위 탭 — 「법령」「서식」「조견표」
   //  세무사님 말씀(원문): "세무서식도 세법해석이 함축적으로 녹아들어 있다는 점을 중요하게 생각한다면 서식관리도 조견표와
   //  마찬가지로 법령탭속에 하위탭으로 구성해야 하지 않을까?" — 셋이 서로 이어진다:
   //   조문 → 그 조문을 해석한 서식 칸 / 서식 칸 → 그 칸을 채우는 조견표·계산기 칸 / 조견표 행 → 근거 조문·서식 칸.
@@ -12308,7 +12308,7 @@ function nxMdOpenWindow(title, src, opts){
 </style>
 <script>
   // ============================================================
-  // [2026.10.19 법령 정비본] [📜 법령] 탭 — 법령 원문을 법령정보시스템 모양으로 보기·복사.
+  // [2026.10.19 법령 정비본] 「법령」 탭 — 법령 원문을 법령정보시스템 모양으로 보기·복사.
   //  세무사님 말씀(원문): "내가 처음에 구상했던 것은 법령파일을 md파일로 만들어서 문서작성할때 처럼 법령정보시스템 모양으로 보여주는 것이었다.
   //  그렇게 하면 원본문서를 다른 곳으로 복사하여 인용하기도 좋고, 보기도 좋겠다는 생각이었지."
   //  자료: 드라이브 업무관리자/법령/_본문(서버 law_db_toc·law_lookup_article이 읽음 — 본문은 서버 코드에 없음). 판(시행일)을 고르면 그때 법령.
@@ -12369,7 +12369,7 @@ function nxMdOpenWindow(title, src, opts){
       if (then) then(); else if (lsiDb_.art) lsiDbShow_(lsiDb_.art);
     }).catch(function(e){ box.innerHTML = '<div class="lsi-note">차례를 읽지 못했습니다: ' + lsiEsc_(e && e.message || e) + '</div>'; });
   }
-  // [2026.10.20] 📜 부칙 — 서버 law_lookup_article(articleNo '부칙', 그 판 시행일). 이월과세 증여자 사망처럼 "언제부터 적용하는가"를 보는 곳
+  // [2026.10.20] 부칙 보기 — 서버 law_lookup_article(articleNo '부칙', 그 판 시행일). 이월과세 증여자 사망처럼 "언제부터 적용하는가"를 보는 곳
   function lsiDbBuchik_(){
     var doc = document.getElementById('lsiDbDoc'), l = lsiDb_.law, p = l.판.filter(function(x){ return x.판 === lsiDb_.ver; })[0];
     doc.innerHTML = '<div class="lsi-note">부칙을 읽는 중…</div>';
@@ -12602,7 +12602,7 @@ function nxMdOpenWindow(title, src, opts){
       doc.querySelectorAll('[data-lsidbatt]').forEach(function(b){ b.addEventListener('click', function(e){ e.stopPropagation(); var c = cites[+b.dataset.lsidbatt]; lsiDbAttach_(c.a, c.h, meta); }); });
     }).catch(function(e){ doc.innerHTML = '<div class="lsi-note">조문을 읽지 못했습니다: ' + lsiEsc_(e && e.message || e) + '</div>'; });
   }
-  // [2026.10.19] 📎 사건에 첨부 — 세무사님 "사건에 연결한 상태에서 법령검색을 하여 저장하기를 하면 그 이후에 어떻게 활용하는지에 대한 대책이 별로 없어"
+  // [2026.10.19] 사건에 첨부 — 세무사님 "사건에 연결한 상태에서 법령검색을 하여 저장하기를 하면 그 이후에 어떻게 활용하는지에 대한 대책이 별로 없어"
   //  위 "사건을 선택하세요"에서 고른 사건에, 그 사건 기준일 판의 그 조(또는 항) 원문·판·쓸 곳을 저장한다(category 'statute').
   //  관련법령 파일(→ 쓰인 곳 "직접 첨부"), 검토서 근거, AI 지휘가 이 항목을 읽는다.
   function lsiDbAttach_(a, h, meta){
@@ -12648,7 +12648,7 @@ function nxMdOpenWindow(title, src, opts){
   });
 </script>
 
-<!-- [2026.10.19] 🤝 AI 회의 사이드바 — 앱(job.netax.kr/app)에만 들어간다(tools/build-app.js가 lawsearch.html 자리 표시에 끼움). 서버 10MB 한도. -->
+<!-- [2026.10.19] AI 회의 사이드바 — 앱(job.netax.kr/app)에만 들어간다(tools/build-app.js가 lawsearch.html 자리 표시에 끼움). 서버 10MB 한도. -->
 <style>
   #maiPanel{ position:fixed; top:0; right:0; width:min(640px, 100vw); height:100vh; height:100dvh; /* [2026.11.11] 폰 주소창만큼 아래가 잘리지 않게 */ background:var(--panel, #fff); border-left:1px solid var(--line, #ddd); box-shadow:-6px 0 18px rgba(0,0,0,.12); z-index:950; display:flex; flex-direction:column; font-size:13px; }
   #maiPanel .mai-head{ display:flex; align-items:center; gap:8px; padding:10px 12px; border-bottom:1px solid var(--line, #ddd); }
@@ -12670,7 +12670,7 @@ function nxMdOpenWindow(title, src, opts){
 </style>
 <script>
   // ============================================================
-  // [2026.10.19 재편] 🤝 AI 회의 사이드바 — 세무사님 "이 방향으로 수정하자"(AI 연합체를 회의 틀 하나로, 돌지 않는 것은 삭제).
+  // [2026.10.19 재편] AI 회의 사이드바 — 세무사님 "이 방향으로 수정하자"(AI 연합체를 회의 틀 하나로, 돌지 않는 것은 삭제).
   //  위원 = Gemini API(무료 등급 키)·OpenRouter(키를 넣으면 추가) — 서버 ai_ask_slots(Federation.js), 고객 자료는 서버가 막음. 회장 결론은 조정 세션(Claude)이 판단 대기 파일에 저장.
   //  웹 AI 복사·붙여넣기 칸과 유료 칸 토글은 삭제(2026-10-19). 답 칸에 직접 붙여 넣는 것은 그대로 됨.
   //  - 법령 쪽(mode 'law'): 답에서 결론(가/나)·근거 조문·판례·예규 번호를 규칙으로 뽑고(토큰 0) 법제처에 실제로 있는지 확인(실재 ✔ / 못 찾음 ⚠ / 확인 못 함 ?).
@@ -12771,11 +12771,11 @@ function nxMdOpenWindow(title, src, opts){
     var sheet = maiSheet_();
     var html = '<div class="mai-note">' + (mai_.mode === 'law' ? '위원 AI가 질문지에 답하면 결론·근거를 뽑아 근거가 법제처에 실제로 있는지 확인합니다. 회장(Claude)이 결론을 내고, 결론이 안 난 것만 세무사님이 고릅니다(엔진은 자동으로 고치지 않음).' : '위원 AI의 답을 결론끼리 비교합니다.') + '</div>';
     html += '<div class="mai-sec">질문지 <span class="mai-chip">' + sheet.length.toLocaleString() + '자</span></div><pre class="mai-sheet">' + maiEsc_(sheet) + '</pre>';
-    // 위원 칸 — 키가 있으면 켜짐(무료 등급, 0원). 키가 없으면 설정 🤝 → 👥 위원 상태에서 넣음
+    // 위원 칸 — 키가 있으면 켜짐(무료 등급, 0원). 키가 없으면 설정 › 개발자 시험 탭 「위원 상태」에서 넣음
     html += '<div class="mai-sec">위원</div>' + (mai_.api.length ? mai_.api.map(function(x){
       var can = x.status === '사용 가능';
       return '<div class="mai-slot"><div class="mai-row"><label><input type="checkbox" data-maion="' + maiEsc_(x.id) + '"' + (mai_.on[x.id] ? ' checked' : '') + (can ? '' : ' disabled') + '> <b>' + maiEsc_(x.name) + '</b></label>' +
-        '<span class="mai-chip">무료 등급 · 오늘 ' + (x.usedToday || 0) + '번</span><span class="mai-note">' + maiEsc_(can ? '' : x.status + ' — 설정 🤝 → 👥 위원 상태') + '</span></div>' + maiAnsBox_(x) + '</div>';
+        '<span class="mai-chip">무료 등급 · 오늘 ' + (x.usedToday || 0) + '번</span><span class="mai-note">' + maiEsc_(can ? '' : x.status + ' — 설정 › 개발자 시험 탭 「위원 상태」') + '</span></div>' + maiAnsBox_(x) + '</div>';
     }).join('') + '<button type="button" class="ghost-btn" data-mai="api">위원에게 묻기</button>' : '<div class="mai-note">위원 명단을 받지 못했습니다.</div>');
     // 위원 칸에 없는 저장된 답(예전 회의·다른 이름) — 읽기만
     var extra = Object.keys(mai_.ans).filter(function(id){ return id.charAt(0) !== '_' && !mai_.api.some(function(x){ return x.id === id; }) && mai_.ans[id].text; });
@@ -12905,7 +12905,7 @@ function nxMdOpenWindow(title, src, opts){
     if (d.mai === 'close'){ document.getElementById('maiPanel').style.display = 'none'; if (mai_.onClose) mai_.onClose(); return; }
     if (d.mai === 'api'){
       var ids = Object.keys(mai_.on).filter(function(k){ return mai_.on[k]; });
-      if (!ids.length) return maiToast_('켠 위원이 없습니다 — 설정 🤝 → 👥 위원 상태에서 키를 확인해 주세요.');
+      if (!ids.length) return maiToast_('켠 위원이 없습니다 — 설정 › 개발자 시험 탭 「위원 상태」에서 키를 확인해 주세요.');
       return Promise.resolve(true).then(function(){
         t.disabled = true; t.textContent = '🤝 위원이 답하는 중…';
         return callGas('ai_ask_slots', { ids: ids, head: mai_.head, law: mai_.law }).then(function(r){
@@ -14037,7 +14037,7 @@ function nxMdOpenWindow(title, src, opts){
     });
   }
 
-  // ---- 고객정보 빠른보기 팝업 (작업관리 사건 상세의 👤 버튼에서 호출) ----
+  // ---- 고객정보 빠른보기 팝업 (사건 목록 사건 카드의 👤 단추에서 호출) ----
   // [2026.09 리팩터] 예전엔 별도 DOM 없이 메인 목록의 #clientDetail 노드를 그대로 모달 안으로
   // 옮겼다가 닫을 때 되돌리는 방식이라, 메인 목록에 저장 안 한 수정 내용이 있는 상태에서 이
   // 팝업으로 다른 고객을 열면 노드가 통째로 덮어써져 조용히 사라졌다(실사용 감사 지적, 심각도
@@ -17196,7 +17196,7 @@ function nxMdOpenWindow(title, src, opts){
   var sigPlaceViewportScale = 1.5; // pdf.js 렌더링 배율(포인트 단위를 화면 px로 확대해서 그림)
 
   async function openSignaturePlacement(entry, idx){
-    if (!pdfMgrSignatureBytes){ toast('먼저 "🖋 서명 관리"로 서명을 등록하세요.'); return; }
+    if (!pdfMgrSignatureBytes){ toast('먼저 「서명 관리」로 서명을 등록하세요.'); return; }
     if (!entry.pdfjsDoc){ toast('이 파일은 미리보기를 지원하지 않습니다.'); return; }
     sigPlaceEntryIdx = idx;
     sigPlaceOriginalEntry = entry;
@@ -17654,7 +17654,7 @@ function nxMdOpenWindow(title, src, opts){
     navigator.clipboard.writeText(md).then(function(){ toast('마크다운 표를 클립보드에 복사했습니다.'); }).catch(function(){ toast('복사에 실패했습니다.'); });
   });
 
-  // ---- 📅 세법 기한계산 — date-fns로 "그 달 말일부터 N개월" 신고기한을 계산 (참고용) ----
+  // ---- 세법 기한계산 — date-fns로 "그 달 말일부터 N개월" 신고기한을 계산 (참고용) ----
   document.getElementById('docsBtnCalcDeadlineRun').addEventListener('click', function(){
     var baseVal = document.getElementById('docsCalcDeadlineBaseDate').value;
     if (!baseVal){ toast('기준일을 먼저 선택하세요.'); return; }
@@ -38937,7 +38937,7 @@ function renderTransferPane(){
     // 뺀다. 독립 계산기는 결과를 "위 일반 양도세 계산기에 양도차익으로 대신 입력하세요"라고
     // 안내할 뿐 자동 반영이 안 되는 구식 구조였다.
     // [2026.09.23 삭제] 수도권밖미분양(u9)·인구감소지역(pd)·농어촌주택(rh) 1세대1주택 특례
-    // 독립 계산기 3개도 삭제 — 위 "1세대1주택 비과세 전제" 체크박스 옆 "🔍 특정주택 제외 판정"
+    // 독립 계산기 3개도 삭제 — 위 "1세대1주택 비과세 전제" 체크박스 옆 「특정주택 제외 판정」
     // 인라인 모달(openTaxReliefJudgeModal_ — 2026.11.01 종합판정 창)로 흡수했다. 통과하면 그 체크박스를 대신
     // 체크해준다(세액계산 자체는 원래도 안 하던 순수 판정 도구라 이 방식이 자연스럽다).
     // [2026.09.23 삭제] 구조조정대상부동산(§43)·장기임대주택등(§97계열)·국가양도산지(§85의10)
@@ -38969,7 +38969,7 @@ function renderTransferPane(){
         '<div id="taxCalcPublicRentalHousingLandResult"></div>' +
       '</div>' +
     // [2026.09.23 삭제] 산업단지 이주택지 세율특례(ic) 독립 계산기도 삭제 — 위 자산카드의
-    // "조정대상지역" 체크박스 옆 "🔍 산업단지 이주택지 중과배제 판정" 인라인 모달로 흡수했다
+    // "조정대상지역" 체크박스 옆 「산업단지 이주택지 중과배제 판정」 인라인 모달로 흡수했다
     // (판정 통과시 그 체크박스를 대신 꺼준다).
       '<div id="trSpecialCase-mr" style="display:none;">' +
         '<div class="taxcalc-result-note" style="margin:6px 0;">2022.12.31 적용기한 만료 — 과거 거래용. 신고기한 종료일+3년부터 5년간 균분납부 스케줄</div>' +
@@ -46066,7 +46066,7 @@ function renderRegistrationLicenseResult(r){
 // 자산의 "일반건물" 평가방법(computeValuationAssetValue)이 이미 같은 엔진으로 인라인 계산을
 // 갖추고 있어 중복이었다. 유일하게 인라인 계산이 없던 "환산취득가액용 취득당시/양도당시
 // 기준시가"(순수 숫자 입력칸) 2곳은 openBuildingStandardPriceModal_ 모달(위, openFairMarketValueRecognitionModal_
-// 옆)로 대체했다 — 그 두 필드 옆 "🧮 건물기준시가 계산" 버튼 참고.
+// 옆)로 대체했다 — 그 두 필드 옆 「건물기준시가 계산」 단추 참고.
 
 // [2026.09 신규] 세무사님 지적 — 취득세도 취득내역(취득가액 등)이 입력되면 취득비용 내역에
 // 자동으로 채워져야 하는 것 아니냐는 질문. 취득세는 다주택 중과·조정대상지역·각종 감면 등
@@ -49253,7 +49253,7 @@ function initTaxCalc(){
 }
 
 // ============================================================
-// 사건 연결 — 사건처리 화면(casehandling.html)의 "🧮 세액계산 열기" 버튼에서 goToTaxCalc_로
+// 사건 연결 — 사건처리 화면(casehandling.html)의 「세액계산 열기」 단추에서 goToTaxCalc_로
 // 넘어오면 그 사건이 바로 선택되고, 좌측 메뉴에서 세액계산을 직접 눌러 들어오면 사건 미선택
 // 상태로 시작한다(둘 다 지원). work_get_cases는 이 화면에서 독립적으로 불러온다
 // (lawsearch.html/casehandling.html과 같은 이유 — 이 화면만 먼저 열어도 동작해야 함).
@@ -50612,7 +50612,7 @@ function tcLedgerDiffCheck_(tab){
   }).catch(function(){});
 }
 
-// 사건처리 카드의 "🧮 세액계산 열기" 버튼에서 호출 — goToLawSearch_/goToCaseHandling_과 같은
+// 사건처리 카드의 「세액계산 열기」 단추에서 호출 — goToLawSearch_/goToCaseHandling_과 같은
 // 패턴(goToView_가 showView를 태워 initTaxCalc를 자동으로 한 번 더 부르지만, lawsearch·
 // casehandling도 마찬가지로 그 뒤에 preselectId로 자기 목록을 다시 불러온다).
 // [2026.09 버그수정] 실사용 감사 지적 — script.html의 showView()는 'taxcalc'로 전환할 때마다
@@ -51787,7 +51787,7 @@ document.addEventListener('click', function(e){ var x = e.target.closest && e.ta
 })();
 
 // ============================================================
-// [2026.10.21] 📚 절세 아이템 — 세무사님 원문: "자주물어볼 것이 예견는 것을 정형화하거나 복잡한 것을 미리 정리해 두거나 관심갈만한 주요이슈를 미리 정리해 두는 용도이다."
+// [2026.10.21] 「절세 아이템」 — 세무사님 원문: "자주물어볼 것이 예견는 것을 정형화하거나 복잡한 것을 미리 정리해 두거나 관심갈만한 주요이슈를 미리 정리해 두는 용도이다."
 //  · 아이템 한 건 = 드라이브 0 NETAX\업무관리자\절세\<세목 폴더(양도·상속·증여·공통 등)>\<제목>.md. 세무사님이 직접 고칠 수 있게 파일로 둔다(✏ 고치기 = 증빙관리 원본 편집과 같은 uploadFile 입구).
 //  · 업무관리자 맨 위가 아니라 하위 폴더라 AI 지침 목록(list_business_managers, 맨 위만)에 섞이지 않는다.
 //  · 파일 안 머리 줄 "> 비교 계산: <유형키>"가 있으면 [🧮 이 내용으로 비교 계산] 버튼을 붙인다(유형키 = 비교 계산의 spouse·valuation·comp·split·joint·prior·burden·gen·loan).
@@ -52005,7 +52005,7 @@ document.addEventListener('click', function(e){ var x = e.target.closest && e.ta
       if (ix.엇갈림) bits.push('반대 취지·해석 엇갈림 ' + ix.엇갈림 + '곳');
       if ((ix.변동 || []).length) bits.push('시간에 따라 바뀌는 내용: ' + ix.변동.join(', ') + (ix.기준일 ? ' (기준일 ' + ix.기준일 + ')' : ''));
       if (bits.length) info += '<div class="tpi-note" style="margin:0 0 6px;">' + esc_(bits.join(' · ')) + '</div>';
-      // [2026.10.22] 개정 때문이면 그 자리에서 확인 결론을 기록(🧭 📚 "확인할 법령 개정"과 같은 기록 — 한 번 누르면 그 조문을 인용한 지침·템플릿·아이템 전부에 적용)
+      // [2026.10.22] 개정 때문이면 그 자리에서 확인 결론을 기록(설정 › 시스템 관리 탭 「확인할 법령 개정」과 같은 기록 — 한 번 누르면 그 조문을 인용한 지침·템플릿·아이템 전부에 적용)
       var lawBtns = (cu && cu.법령 || []).map(function(v, i){
         return '<div class="tpi-note" style="margin:3px 0;">' + esc_(v.법령 + ' §' + v.jo + ' ' + v.시행일 + (v.구분 === '시행예정' ? ' 시행 예정' : ' 시행')) + (v.확인 === '있음' ? ' — 확인: 실질 변경 있음' : '') +
           ' <button type="button" class="tp-btn ghost" data-tpi-law="' + i + '" data-v="없음">실질 변경 없음</button> <button type="button" class="tp-btn ghost" data-tpi-law="' + i + '" data-v="있음">⚠ 실질 변경 있음</button></div>';
@@ -52984,7 +52984,7 @@ async function rwLoadFileById_(fileId, loadOpts){
     if (data.folderId) doc.folderId = data.folderId; // [2026.11.13] 이 파일이 든 폴더(.html 발행본도) — PDF를 원본과 같은 폴더에 저장
   } else {
     let docType = rwGuessDocTypeFromFilename_(name);
-    // [2026.10.20] 설정 🧭 시스템 관리에서 연 지침 파일(마스터 프로필 등)은 보고서가 아니라 문서유형을 묻지 않는다(기본 모양)
+    // [2026.10.20] 설정 › 시스템 관리 탭에서 연 지침 파일(마스터 프로필 등)은 보고서가 아니라 문서유형을 묻지 않는다(기본 모양)
     // [2026.11.27] 의뢰서(의뢰서_○○)는 보고서가 아니라 문서유형을 묻지 않는다(기본 모양)
     if (!docType && !(loadOpts && loadOpts.noDocTypeAsk) && !/^의뢰서[_ ]/.test(name)) docType = await rwAskDocTypeForFile_(rawName);
     const theme = docType ? (RW_DOC_TYPE_THEME_[docType] || 'memo') : 'memo';
@@ -54707,7 +54707,7 @@ function updateSaveToDriveButton(){
 }
 
 // [2026.09] 이 버튼은 이제 "내부보고서" 폴더에 원본(.md)만 저장한다 — 검토서든, 아직 고객에게
-// 안 낸 외부보고서 초안이든 전부 여기 있다가, "📤 고객에게 발행"을 눌러야만 그 순간의 완성본
+// 안 낸 외부보고서 초안이든 전부 여기 있다가, 「📤 발행」을 눌러야만 그 순간의 완성본
 // (.html)이 고객이 보는 "보고서" 폴더로 나간다(publishToCustomer 참고). "파일에서 불러오기"로
 // 연 순수 HTML 문서(format:'html', 렌더링 구분이 없는 문서)는 예전처럼 파일 하나만 그대로
 // 덮어쓴다.
@@ -54784,7 +54784,7 @@ async function saveToDrive(){
     if (rwIdxCase_) body.reportMeta = { caseId: rwIdxCase_.id, 고객명: rwIdxCase_.고객명, 사건명: rwIdxCase_.사건명, published: false, docType: d.docType || '' };
     const data = await callGas('uploadFile', body);
     if (data && data.error) throw new Error(data.error);
-    // [2026.10.20] 시스템 지침 파일(설정 🧭 시스템 관리)은 서버가 직전 판을 같은 폴더 _이전판에 보관한다(SysAdmin.js)
+    // [2026.10.20] 시스템 지침 파일(설정 › 시스템 관리 탭)은 서버가 직전 판을 같은 폴더 _이전판에 보관한다(SysAdmin.js)
     flashSaveState(data && data.systemFile && data.backedUp ? '드라이브에 저장됨 — 직전 판은 같은 폴더 _이전판에 보관' : '드라이브에 저장됨');
     // [2026.09 신규] 방금 저장한 내용을 스냅샷으로 남겨둔다 — rwHasUnsavedDriveChanges_가
     // "그 뒤로 또 고쳤는지"를 판단하는 기준이 된다(창 닫기/화면 이동 경고용).
@@ -56666,7 +56666,7 @@ function rwAiApplyEdit_(id, content){
       <!-- [2026.11.14 메모 한 창] 세무사님 "<의뢰 메모> 탭을 <메모>로 변경하고, 일반메모와 필기메모를 하나의 창으로 전환하는 방법은 없나?" → "권장대로 하자"
      (계획서 docs/_기록/의뢰메모_하나로_계획서_20261114.html). 11-01 화면 개편 때 필기메모를 메뉴에서 빼 떠 있는 ✍ 단추로만 들어가게 하면서
      예전 메뉴의 「일반메모 ↔ 필기메모」 오가기가 없어졌고, 「의뢰 메모」 안에 고객 메모·일반메모·사건개요·의뢰서 네 갈래가 단추 전환으로 섞였다.
-     → 「메모」 한 창 안에서 ⌨ 글 / ✍ 손글씨 탭으로 바꿔 쓰고, 저장 단추는 두 탭 공통 둘(「사건에 넣기」「일반메모로 저장」).
+     → 「메모」 한 창 안에서 「글」/「손」 전환 단추로 바꿔 쓰고, 저장 단추는 두 탭 공통 둘(「사건에 넣기」「일반메모로 저장」).
      옛 화면 이름 'memo-hand'(떠 있는 ✍·폰 현장 도구·넥스)는 script.html goToView_/showView가 이 창의 손글씨 탭으로 잇는다. -->
 <div class="view" id="view-memo-text">
   <div class="view-head"><h2>메모</h2></div>
@@ -58727,7 +58727,7 @@ function rwAiApplyEdit_(id, content){
     }
   });
 
-  // ---- 「메모」 한 창 — ⌨ 글 / ✍ 손글씨 탭 (세무사님 11-14 "일반메모와 필기메모를 하나의 창으로 전환") ----
+  // ---- 「메모」 한 창 — 「글」/「손」 전환 (세무사님 11-14 "일반메모와 필기메모를 하나의 창으로 전환") ----
   //  탭을 바꿔도 적던 글·그리던 그림은 그대로(손글씨 그림판은 숨은 동안 크기를 다시 재지 않는다 — memoHandFit_)
   var memoTab_ = 'text';
   function memoSetTab_(t){
@@ -59143,7 +59143,7 @@ function rwAiApplyEdit_(id, content){
     </div>
   </div>
 
-  <!-- [2026.10.13] 🐶 쇼츠 — 순돌이의 세무상식. 보고서 → 쇼츠 대본, 편별 진행(대본·녹음·영상·게시)과 파일을 한곳에.
+  <!-- [2026.10.13] 「쇼츠」 탭 — 순돌이의 세무상식. 보고서 → 쇼츠 대본, 편별 진행(대본·녹음·영상·게시)과 파일을 한곳에.
        파일은 드라이브 0 NETAX/콘텐츠/쇼츠/(편마다 폴더, _기준그림 폴더에 순돌이 원본 그림) -->
   <div id="rhPaneShorts" class="rh-pane" style="display:none;">
     <div class="memo-toolbar tb-row" style="border-top:none; flex-wrap:wrap;">
@@ -59493,7 +59493,7 @@ function rwAiApplyEdit_(id, content){
       }
     }
 
-    // ---- 🐶 쇼츠 ----
+    // ---- 「쇼츠」 탭 ----
     var rhShortsLoaded_ = false, rhShortsData_ = null, rhShortsUploadTarget_ = null;
     function rhShortsDriveFile_(id){ return 'https://drive.google.com/file/d/' + id + '/view'; }
     function rhLoadShorts_(){
@@ -59510,7 +59510,7 @@ function rwAiApplyEdit_(id, content){
           (ref ? '<button type="button" class="ghost-btn rhShortsUp" data-folder="' + ref.folderId + '" data-kind="그림"><span class="btn-tx">그림 올리기</span></button> <a class="ghost-btn" href="' + ref.url + '" target="_blank" rel="noopener">📂 열기</a>' : '') +
           '</div>';
         if (res.docs && res.docs.length) html += '<div style="margin-bottom:10px; font-size:12.5px; color:var(--sub);">📄 공통 문서: ' + res.docs.map(function(d){ return '<a href="' + rhShortsDriveFile_(d.id) + '" target="_blank" rel="noopener">' + esc(d.name) + '</a>'; }).join(' · ') + '</div>';
-        if (!res.episodes.length) html += '<div class="empty-row">아직 편이 없습니다. 위에서 보고서를 골라 "🐶 대본 만들기"를 누르거나 "＋ 빈 편"으로 시작하세요.</div>';
+        if (!res.episodes.length) html += '<div class="empty-row">아직 편이 없습니다. 위에서 보고서를 골라 「대본 만들기」를 누르거나 "＋ 빈 편"으로 시작하세요.</div>';
         else {
           html += '<table class="list-table"><tr><th>편</th><th>진행</th><th>단계</th><th></th></tr>';
           res.episodes.forEach(function(e){
@@ -61455,7 +61455,7 @@ function rwAiApplyEdit_(id, content){
 <div class="view nx-tree" id="view-settings">
   <div class="view-head"><h2>설정</h2></div>
   <!-- [2026.10.31] 세무사님 "너무 복잡해 져서 … 기능별로 구분하여 하위탭을 만들어야 하는지 검토하라" → "권장안대로": 다섯 하위 탭.
-       ① 기본 ② 시스템 관리(어젯밤 점검·지침 파일 — 11-12; 세무사님이 하실 일은 대시보드 「답하실 것」으로) ③ 운영·반영(운영 버전·📥·🗳·🔑·↩·🩺·오류 기록·개선 후보·열쇠·바로가기) ④ 정비도구 ⑤ 개발자 시험(접힘) -->
+       ① 기본 ② 시스템 관리(어젯밤 점검·지침 파일 — 11-12; 세무사님이 하실 일은 대시보드 「답하실 것」으로) ③ 운영·반영(운영 버전·수정 반영·수정안·깃허브 열쇠·되돌리기·자가점검·오류 기록·개선 후보·열쇠·바로가기) ④ 정비도구 ⑤ 개발자 시험(접힘) -->
   <!-- [2026.10.31] 세무사님 "하위탭명에 번호를 붙인 것은 대체 이유가 뭔가?" — 탭 차례에 뜻이 없어 번호를 뗌, 모양은 공통 하위 탭(style.html .nx-tab) -->
   <div id="stTabs" class="nx-tabbar" style="padding:0 14px;">
     <button type="button" class="nx-tab" data-sttab="1">기본</button>
@@ -61815,9 +61815,9 @@ function rwAiApplyEdit_(id, content){
       });
     })();
     </script>
-    <!-- [2026.10.20] 🧭 시스템 관리 — 내용은 manage/sysadmin.html이 채운다(자리만 여기) -->
+    <!-- [2026.10.20] 설정 › 시스템 관리 탭 — 내용은 manage/sysadmin.html이 채운다(자리만 여기) -->
     <!-- [2026.10.31] 세무사님 "하위탭의 탭명이 그대로 내용에 유지되고 있어 중복" — 탭 ② 안 첫 카드 이름이 또 "시스템 관리"였다.
-         하는 일대로 셋으로 나눔: 📄 지침 파일(목록·보기·편집) / 🔎 지침 점검(점검 결과·정비 판정·제안) / 법령 판단 대기.
+         하는 일대로 셋으로 나눔: 「지침 파일」(목록·보기·편집) / 「어젯밤 점검」(점검 결과·정비 판정·제안) / 법령 판단 대기.
          내용은 sysadmin.html(파일 목록·점검 결과)·knowhow.html(정비 판정·제안)이 채운다 — 두 카드 모두 .sa-scope -->
     <!-- [2026.11.12] 세무사님 "설정-시스템관리가 너무 지저분하다 … 분류만 다시 한다는 것인가? 처리는 하지 않고?" → 확인조치사항 112건을 처리해 세무사님 몫만 남기고, 탭 ②는 카드 셋으로:
          ① (11-12 세무사님 "합쳐라" — 확인조치사항 카드는 대시보드 「답하실 것」 안으로, 법령 판단 기록도 그 안에 접힘) ② 어젯밤 점검(운영 버전·야간 점검 줄 + 규칙·AI 점검 + 지침·템플릿 정비, 묶음마다 접힘)
@@ -61879,11 +61879,11 @@ function rwAiApplyEdit_(id, content){
       </div>
       <div class="st-out-slot"><div id="stBugList" class="settings-tool-desc">불러오기를 누르면 최근 기록이 보입니다.</div></div>
     </div>
-    <!-- [2026.10.19] 🤝 AI 회의 · 개발자 소통 — 세무사님 "이 방향으로 수정하자"(AI 연합체를 회의 틀 하나로, 돌지 않는 것은 삭제).
-         안건 두 종류: ⚖️ 법령(판단 대기 — 회장 Claude=조정 세션), 🛠 시스템(개선 후보 보고서 — 회장=주간 정비 루틴). 위원 = Gemini API(무료 등급)·OpenRouter.
-         회의 기록 표는 앱 전용(app-only/judgewait.html — 법령 탭 "🤝 판단 대기"와 같은 표). 서버: Federation.js. 설명: docs/ai-federation.md -->
-    <!-- [2026.10.31] "🤝 AI 회의 · 개발자 소통" → "⚖️ 법령 판단 대기"(세무사님 "권장안대로"). 지운 단추: 🛠 시스템 안건(돌지 않음)·📝 요청 상태(대시보드 🛠 개선요구 카드와 같음)·
-         ❓ 개발자 질문(대시보드 📋 확인조치사항 카드 맨 위에서 답함). 👥 위원 상태는 ⑤ 개발자 시험으로(10-22 "기능은 지우지 않는다") -->
+    <!-- [2026.10.19] AI 회의 · 개발자 소통(옛 카드) — 세무사님 "이 방향으로 수정하자"(AI 연합체를 회의 틀 하나로, 돌지 않는 것은 삭제).
+         안건 두 종류: 법령 안건(판단 대기 — 회장 Claude=조정 세션), 시스템 안건(개선 후보 보고서 — 회장=주간 정비 루틴). 위원 = Gemini API(무료 등급)·OpenRouter.
+         회의 기록 표는 앱 전용(app-only/judgewait.html — 「법령」 탭 「법령 판단 대기」 카드와 같은 표). 서버: Federation.js. 설명: docs/ai-federation.md -->
+    <!-- [2026.10.31] "AI 회의 · 개발자 소통" 카드 → "법령 판단 대기"(세무사님 "권장안대로"). 지운 단추: 시스템 안건(돌지 않음)·요청 상태(대시보드 「개선요구」 카드와 같음)·
+         개발자 질문(대시보드 「답하실 것」 카드에서 답함). 「위원 상태」 단추는 개발자 시험 탭으로(10-22 "기능은 지우지 않는다") -->
     <!-- [2026.11.12] 카드 → 접힘 묶음. dashboard.html dashMoveDevCards_가 「세무사님이 하실 일」(확인조치사항) 카드 끝에 넣는다 — 결정할 것은 그 카드 「결정할 것」 절 한 곳에만. -->
     <details class="kh-sec" data-sttab="2" id="stFedCard" style="margin-top:10px;">
       <summary class="nx-l3">법령 판단 기록 — 회장(Claude) 결론·세무사님 결정</summary>
@@ -62286,8 +62286,8 @@ function rwAiApplyEdit_(id, content){
   // [2026.09.19 신규] 사건관리·고객관리·수금관리·증빙관리 각 화면 툴바에 흩어져 있던 1회성
   // 정비도구를 여기 한 군데로 모았다.
   // [2026.10.28 정비도구 재점검] 실제 자료(고객·사건 시트, 드라이브 고객사건 폴더)로 세어 "해당 0건"으로 끝난 4개(🧾 서류 없는
-  // 사건 정리·👥 관계자 고객등록 일괄·🏷 사건명 점검·🔗 미연결 폴더 찾기)를 화면·핸들러까지 지웠다(세무사님 "정리 진행"). 남은 6개 중
-  // 📂 폴더 점검(48건)·🔢 숫자 이름(3명)은 한 번 처리하면 끝나는 것이라 처리 뒤 같은 방식으로 뺄 후보. 서버 함수는 모두 남겨 두었다. 실제 로직(모달·함수)은 각 도구가 다루는 데이터와
+  // 사건 정리·관계자 고객등록 일괄·사건명 점검·미연결 폴더 찾기)를 화면·핸들러까지 지웠다(세무사님 "정리 진행"). 남은 6개 중
+  // 「하위폴더 점검」(48건)·「숫자 이름 정리」(3명)은 한 번 처리하면 끝나는 것이라 처리 뒤 같은 방식으로 뺄 후보. 서버 함수는 모두 남겨 두었다. 실제 로직(모달·함수)은 각 도구가 다루는 데이터와
   // 가까운 원래 파일(workmanage.html/clientmanage.html/collections.html/docs.html)에 그대로
   // 남아있다 — 이 앱은 모든 화면의 HTML+스크립트를 한 페이지에 같이 그려두는 구조라 그
   // 함수들을 여기서도 이름으로 그대로 호출할 수 있다(고객관리의 👤 빠른보기가 사건관리에서
@@ -62309,7 +62309,7 @@ function rwAiApplyEdit_(id, content){
     wire('stBtnClientScanCaseFiles', runClientScanCaseFiles_);
     wire('stBtnClientDeleteNumericNames', function(){ openClientDeleteNumericNamesModal_(); });
   }
-  // [2026.10.19] 📂 하위폴더 점검 — 미리 보기(없는 사건 목록) → 고른 것만 [만들기]. 이미 있는 사건 폴더에 일괄로 만들지 않기 위한 도구.
+  // [2026.10.19] 「하위폴더 점검」 단추 — 미리 보기(없는 사건 목록) → 고른 것만 [만들기]. 이미 있는 사건 폴더에 일괄로 만들지 않기 위한 도구.
   function settingsOpenStdSubfoldersModal_(){
     var overlay = document.createElement('div');
     overlay.className = 'modal-overlay';
@@ -62432,8 +62432,8 @@ function rwAiApplyEdit_(id, content){
         }).join('');
       }).catch(function(err){ bugList.textContent = '자가점검을 실행하지 못했습니다: ' + (err && err.message ? err.message : err); });
     });
-    // [2026.10.31] 세무사님 "권장안대로" — 지운 단추: 🧪 정답지 점검·정답지 초안(10-29 정답지 잣대 버림), 🧪 시험 서비스 비교·_글자기억.json 만들기(시험 단계 끝), ✍ 개선요구사항 적기(대시보드 🛠 개선요구 카드로 옮김). 서버 기능은 그대로
-    // [2026.10.18 1번 세션 — 최대 수집] 🔤 서버 글자인식 일괄 — 기억에 없는 서류만 무료 글자인식(사건 저장·정리 없음). 서버가 4분 30초마다 끊고 진행을 기억하므로 화면은 이어서 거듭 부른다
+    // [2026.10.31] 세무사님 "권장안대로" — 지운 단추: 정답지 점검·정답지 초안(10-29 정답지 잣대 버림), 시험 서비스 비교·_글자기억.json 만들기(시험 단계 끝), ✍ 개선요구사항 적기(대시보드 「개선요구」 카드로 옮김). 서버 기능은 그대로
+    // [2026.10.18 1번 세션 — 최대 수집] 「일괄 읽기」 단추(서버 글자인식 일괄) — 기억에 없는 서류만 무료 글자인식(사건 저장·정리 없음). 서버가 4분 30초마다 끊고 진행을 기억하므로 화면은 이어서 거듭 부른다
     function ocrbRender_(r, title){
       var s = (r && r.sum) || {}, cs = (r && r.cases) || {}, cell = 'padding:3px 6px;border-top:1px solid var(--line);vertical-align:top;';
       var names = Object.keys(cs).sort(function(a, b){ return (cs[b].읽을것 || 0) - (cs[a].읽을것 || 0); });
@@ -62600,7 +62600,7 @@ function rwAiApplyEdit_(id, content){
         }).catch(function(err){ out.textContent = '성적을 모으지 못했습니다: ' + (err && err.message ? err.message : err); });
       });
     })();
-    // [2026.10.27 T6 4단계] 🧪 공유 정리 — 서버 t6_share_status(목록·점검) / t6_share_cleanup(완료·없는 사건의 공유 거두기). 세무사님도 직접 누른다
+    // [2026.10.27 T6 4단계] 「공유 정리」 단추 — 서버 t6_share_status(목록·점검) / t6_share_cleanup(완료·없는 사건의 공유 거두기). 세무사님도 직접 누른다
     (function(){
       var b = document.getElementById('stBtnT6Share'); if (!b) return;
       b.addEventListener('click', function(){
@@ -62712,7 +62712,7 @@ function rwAiApplyEdit_(id, content){
         }).catch(function(err){ bugList.textContent = '점검 중 오류: ' + (err && err.message ? err.message : err); });
       });
     });
-    // [2026.10.09] 📥 수정 반영 — 깃허브 main(승인된 수정)을 job 자신이 받아 배포한다(Code.js gh_deployApply_).
+    // [2026.10.09] 「수정 반영」 단추 — 깃허브 main(승인된 수정)을 job 자신이 받아 배포한다(Code.js gh_deployApply_).
     document.getElementById('stBtnGhDeploy').addEventListener('click', function(){
       if (djBusy_()) return;
       bugList.textContent = '📥 깃허브 확인 중…';
@@ -62729,7 +62729,7 @@ function rwAiApplyEdit_(id, content){
         });
       }).catch(function(err){ bugList.textContent = '확인 중 오류: ' + (err && err.message ? err.message : err); });
     });
-    // [2026.10.20] 🗳 승인 대기 수정안 — 깃허브 사이트에 가지 않고 여기서 보고 승인·반려(Code.js gh_prList_/gh_prMerge_/gh_prClose_)
+    // [2026.10.20] 「수정안」 단추 — 깃허브 사이트에 가지 않고 여기서 보고 승인·반려(Code.js gh_prList_/gh_prMerge_/gh_prClose_)
     function loadGhPrs_(){
       bugList.textContent = '🗳 깃허브 수정안 확인 중…';
       callGas('gh_pr_list', { fresh: true }).then(function(r){
@@ -62790,7 +62790,7 @@ function rwAiApplyEdit_(id, content){
         }).catch(function(err){ bugList.textContent = '열쇠 저장 중 오류: ' + (err && err.message ? err.message : err); });
       });
     });
-    // [2026.10.20] 반영 작업(📥 수정 반영·✅ 승인·반영·↩ 되돌리기) — 세무사님 "승인반영을 눌렀는데 계속 대기중이다".
+    // [2026.10.20] 반영 작업(「수정 반영」·「승인·반영」·「되돌리기」 단추) — 세무사님 "승인반영을 눌렀는데 계속 대기중이다".
     //  예전엔 한 요청이 반영·점검을 다 끝낼 때까지(2~4분) 기다리다 화면이 끊겼다. 이제 서버에 "시작"만 요청하고(Code.js deployJobStart_),
     //  4초마다 deploy_job_status로 단계·경과 시간을 본다. 새 버전이 확인되면 바로 "반영 완료 @NNNN", 점검이 끝나면 점검 결과.
     //  3분이 지나도 교체가 안 끝나면(또는 점검이 5분 넘게 안 끝나면) "지연 또는 실패"와 확인 방법을 보인다. 진행 중엔 같은 버튼을 막는다.
@@ -62927,7 +62927,7 @@ function rwAiApplyEdit_(id, content){
     //  그사이 받은 새 로그인 표를 화면이 만료로 읽고 지웠다(11-17 오전 워치 열쇠 자동 로그인 되풀이)
     var nxAfterLoginOr_ = function(fn){ if (typeof window.nxWhenLoggedIn_ === 'function') window.nxWhenLoggedIn_(fn); else fn(); };
     nxAfterLoginOr_(function(){ loadDeployInfo_(true); });
-    // [2026.10.13 자가치유] 배포 직후 자동 점검 결과를 그려 주는 도우미 — 📥 반영·↩ 되돌리기 결과와 불러오기에서 함께 쓴다
+    // [2026.10.13 자가치유] 배포 직후 자동 점검 결과를 그려 주는 도우미 — 「수정 반영」·「되돌리기」 결과와 불러오기에서 함께 쓴다
     function deployCheckHtml_(chk){
       if (!chk) return '';
       var bad = (chk.items || []).filter(function(x){ return !x.ok; });
@@ -63191,7 +63191,7 @@ function rwAiApplyEdit_(id, content){
     });
   }
 
-  // ---------------- [2026.10.20] 🔎 점검 결과 — 서버 sysaudit_result(SysAudit.js 점검결과_최신.json) ----------------
+  // ---------------- [2026.10.20] 「규칙·AI 점검」 결과 — 서버 sysaudit_result(SysAudit.js 점검결과_최신.json) ----------------
   //   ① 규칙 점검(0원, 새벽 2시) ② 무료 AI 점검(제미니, 지침이 바뀐 날만 새벽 3시) ③ 🧾 유료 점검은 "세법 판단 필요" 항목만 골라 버튼으로.
   //   찾은 것을 누르면 그 파일을 줄 번호와 함께 열어 그 줄을 노랗게 보여 준다.
   var saAudit_ = { html: '', data: null, busy: false };
@@ -63421,12 +63421,12 @@ function rwAiApplyEdit_(id, content){
       <!-- ============================================================
      [2026.10.20] 시스템 관리 안 📚 지침·템플릿 정비 — 세무사님 "지침서·검토서·보고서·의뢰서 템플릿이 노하우의 최종 결정체…
      지속적으로 만들도록 하는 장치를 마련하라", "기존 파일을 점검하여 수정할 것은 수정하고 폐기할 것은 폐기하고 새로 만들 것은 만들어야 한다".
-     서버는 KnowHow.js(knh_* 동작). 이 파일은 settings.html의 🧭 카드(#stSysAdminCard) 안, 파일 목록(#stSysAdminBody) 위에 제 구획을 스스로 끼운다
+     서버는 KnowHow.js(knh_* 동작). 이 파일은 settings.html의 「지침 파일」 카드(#stSysAdminCard) 안, 파일 목록(#stSysAdminBody) 위에 제 구획을 스스로 끼운다
      (sysadmin.html을 고치는 다른 작업과 겹치지 않게). 대시보드 카드는 2026-11-12에 없앰.
-       - 📚 제안 대기: 주간 루틴 초안(📥 반영 때 드라이브 "_제안함"으로 들어옴)·AI 사이드바 제안. 👁 보기(공용 렌더러)·차이 보기 →
+       - 「지침·템플릿 제안 대기」: 주간 루틴 초안(「수정 반영」 때 드라이브 "_제안함"으로 들어옴)·AI 사이드바 제안. 👁 보기(공용 렌더러)·차이 보기 →
          ✅ 채택(이전 판 "_이전판") / ✏ 작성관리에서 고친 뒤 채택 / ✖ 반려(사유 → 다음 루틴이 읽음), 폐기 제안은 ✅ 폐기("_폐기"로 옮김) / ✖ 유지.
        - 📊 업무별 보유 현황: 업무(세목×업무유형)별 지침·의뢰서·보고서 템플릿 유무, 마지막 정비일, 상태 — 빈칸 = 다음 작성 대상.
-       - 🔎 파일별 판정: 현행 / 수정 필요 / 폐기 후보와 이유(밤마다 0원 규칙으로).
+       - 파일별 판정: 현행 / 수정 필요 / 폐기 후보와 이유(밤마다 0원 규칙으로).
      서버에는 올리지 않는다(.claspignore).
      ============================================================ -->
 <style>
@@ -63476,7 +63476,7 @@ function rwAiApplyEdit_(id, content){
   function body_(){
     var b = document.getElementById('stKnhBody');
     if (b) return b;
-    var slot = document.getElementById('stKnhSlot'); // [2026.10.31] 🔎 지침 점검 카드(settings.html) 안 자리
+    var slot = document.getElementById('stKnhSlot'); // [2026.10.31] 「어젯밤 점검」 카드(settings.html) 안 자리
     if (!slot) return null;
     b = document.createElement('div'); b.id = 'stKnhBody';
     slot.appendChild(b);
@@ -63752,7 +63752,7 @@ function rwAiApplyEdit_(id, content){
     }
   });
 
-  // [2026.10.22] 개정 확인 결론 기록 — 이 화면과 절세플랜 📚 아이템의 ⚠ 상자가 같이 쓴다(KnowHow.js knh_law_confirm)
+  // [2026.10.22] 개정 확인 결론 기록 — 이 화면과 절세플랜 「절세 아이템」의 ⚠ 상자가 같이 쓴다(KnowHow.js knh_law_confirm)
   window.nxKnhLawConfirm_ = function(v, to){
     var label = v.법령 + ' §' + v.jo + '(' + v.시행일 + (v.구분 === '시행예정' ? ' 시행 예정' : ' 시행') + ')';
     var ask = to === '' ? nxConfirm_(label + ' 확인 기록을 지울까요? 다시 "확인 전"으로 돌아갑니다.', '기록 지우기').then(function(ok){ return ok ? '' : null; })
@@ -64825,7 +64825,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
         <span class="nxai-pv-aisees" id="nxAiPvAiSees" hidden title="이 칸에 열린 문서는 다음 질문 때 AI에게 함께 전달됩니다 — '이 문서 고쳐줘'라고 하면 수정안이 이 칸에 뜹니다">🤖 AI가 함께 봄</span>
         <span class="nxai-spacer"></span>
         <!-- [2026.10.20] 세무사님 "검토서와 보고서는 편집할 수 있는 원본파일이 열리는데, 증빙관리에서 처럼 두가지 방법으로 볼 수 있어야" —
-             증빙관리 파일보기와 같게: 누르면 먼저 보기 전용, 텍스트(md 등)는 ✏ 편집으로 고치기, PDF·사진은 🛠 파일관리(PDF관리·스캔)로 -->
+             증빙관리 파일보기와 같게: 누르면 먼저 보기 전용, 텍스트(md 등)는 ✏ 편집으로 고치기, PDF·사진은 「파일관리」(PDF관리·스캔)로 -->
         <button type="button" class="nxai-btn" id="nxAiPvEdit" hidden title="이 파일을 고칠 수 있게 엽니다">편집</button>
         <button type="button" class="nxai-btn" id="nxAiPvManage" hidden>파일관리</button>
         <!-- [2026.10.20] 세무사님 승인("추천대로 하마") — .md는 작성관리 편집창에서 바로 열기 -->
@@ -66121,7 +66121,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   // 이어서 "ai탭을 증빙과 보고서의 2개 창으로 나누고, 증빙창은 그냥 증빙들을 볼 수 있게만 하고(미리보기까지 가능하도록) 보고서창은
   // 보고서작업이 가능하도록 하자. 그리고 보고서들은 증빙창에 보이지 않게 하자. 여기서 보고서창에 보이는 파일을 보고서파일에 국한하지 말고
   // 모든 md파일로 하면 보다 쉬워질 것이다", "그래 접었다 펴는 기능을 넣자".
-  //  · 나눔 기준은 하나: 사건 폴더(하위 폴더 포함)의 모든 .md = 📝 보고서창, 나머지 파일 전부 = 📂 증빙창(서식 인쇄물 PDF 등 계산 결과도 증빙창).
+  //  · 나눔 기준은 하나: 사건 폴더(하위 폴더 포함)의 모든 .md = 보고서 창, 나머지 파일 전부 = 증빙 창(서식 인쇄물 PDF 등 계산 결과도 증빙창).
   //    서버의 서류 종류 판별·발생문서 구분은 쓰지 않는다.
   //  · 보고서창(위): 사건 폴더 전체의 .md 목록 — 열면 보고서 모양(nxMdRender), ✏ 원본 편집, ✍ 작성관리에서 열기, AI가 열린 문서를 알고 수정안.
   //    _로 시작하는 폴더(_이전판 등) 안이나 _로 시작하는 .md는 "보관·시스템"으로 접어 둔다.
@@ -66401,7 +66401,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
 
   // 파일 하나를 미리보기 칸에 연다. 텍스트 파일은 그 자리에서 고쳐서 저장할 수 있고, AI에게도
   // 지금 내용(liveContent)이 함께 전달돼 "이 문서 고쳐줘"에 수정안(apply_document_edit)을 낼 수 있다.
-  // opts.role: 'report'(보고서창 .md)·'evidence'(증빙창 — 보기 전용: ✏ 편집·🛠 파일관리 없음)·''(그 밖)
+  // opts.role: 'report'(보고서창 .md)·'evidence'(증빙창 — 보기 전용: ✏ 편집·「파일관리」 없음)·''(그 밖)
   function nxAiOpenPreview_(f, opts){
     opts = opts || {};
     if (nxAiMode !== 'tab'){
@@ -66433,7 +66433,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     var kind = nxAiFileKind_(f);
     // [2026.10.20] AI에게 함께 가는 문서인지 표시 — 글 파일은 내용(liveContent), PDF·사진은 파일 자체가 다음 질문에 실린다
     nxAiEl_('nxAiPvAiSees').hidden = !(kind === 'text' || kind === 'pdf' || kind === 'image');
-    // [2026.10.20] 증빙관리처럼 두 가지 방법 — 텍스트는 ✏ 편집, PDF·사진은 🛠 파일관리(증빙관리의 PDF관리·스캔 함수를 그대로 부름)
+    // [2026.10.20] 증빙관리처럼 두 가지 방법 — 텍스트는 ✏ 편집, PDF·사진은 「파일관리」(증빙관리의 PDF관리·스캔 함수를 그대로 부름)
     nxAiEl_('nxAiPvEdit').hidden = true;
     nxAiEl_('nxAiPvOpenRw').hidden = !(/\.md$/i.test(f.name || '') && typeof goToReportWriter_ === 'function');
     var mg = nxAiEl_('nxAiPvManage');
@@ -69164,7 +69164,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     if (!open.length) return nxAiCpFlushAnswers_(st).then(function(){ return st.waiting ? st.resume() : null; });
     return Promise.resolve();
   }
-  // [2026.10.27 T6 3단계] 시험 서비스 토큰·주소 — GAS 'readerToken'으로 한 번 받아 50분 기억(직결 꺼짐이면 5분 기억). 설정 🧪 화면도 같이 쓴다(window.nxAiCpReaderToken_)
+  // [2026.10.27 T6 3단계] 시험 서비스 토큰·주소 — GAS 'readerToken'으로 한 번 받아 50분 기억(직결 꺼짐이면 5분 기억). 설정 › 개발자 시험 탭 「빠른 읽기 서버·AI 위원 연결」 카드도 같이 쓴다(window.nxAiCpReaderToken_)
   var NXAI_RT_ = null;
   var NXAI_RT_P_ = null; // 지금 받으러 간 요청 { caseId, p } — 같은 사건이면 두 번 안 부르고 그 약속을 같이 기다린다
   // opts.forCase=true(처리개요에서 사건을 열 때): 기억된 토큰이 다른 사건 것이면 이 사건으로 서버를 한 번 부른다 — [2026.10.27 T6 4단계] 서버가 그때 그 사건 폴더를 시험 서비스에 공유하므로(사건처리 때만 공유), 토큰이 기억돼 있다고 건너뛰면 공유가 안 걸린다(가상양도20 확인에서 발견)
@@ -69187,7 +69187,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     return p;
   }
   window.nxAiCpReaderToken_ = nxAiCpReaderToken_;
-  window.nxAiCpReaderTokenReset_ = function(){ NXAI_RT_ = null; }; // 설정 🐞 "⚡ 직결 전환"가 바꾼 뒤 토큰 기억을 비운다
+  window.nxAiCpReaderTokenReset_ = function(){ NXAI_RT_ = null; }; // 설정 › 개발자 시험 탭 「빠른 읽기 서버·AI 위원 연결」 카드 「직결 전환」 단추가 바꾼 뒤 토큰 기억을 비운다
   function nxAiCpFlushAnswers_(st){
     if (st.applyReadP) return st.applyReadP.then(function(){ return nxAiCpFlushAnswers_(st); }, function(){ return nxAiCpFlushAnswers_(st); }); // [T6 3단계] 직결 읽기의 저장이 끝난 뒤에 답을 보낸다
     if (st.ansBusy){ st.ansAgain = true; return st.ansBusy; }
@@ -70819,7 +70819,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   //  사건처리 결과 아래 두 단추로 여는 패널(사건처리 거품 안 .nxai-cp-tools — 아래 결정 줄은 답할 때마다 다시 그려지므로 따로 둠).
   //  ① 📄 사진→PDF 정리: 미리 보기(case_proc pdfPlan — 고객 폴더 안 바뀜) → 묶음마다 적용 체크·이름 고치기·약함 묶음은 객관식 질문
   //     → [선택한 것 적용](pdfApply — 확인창 뒤, 6묶음씩, 서버가 시간 넘겨 남긴 것만 다시) → 결과마다 [되돌리기](pdfUndo — PDF는 휴지통, 사진은 원래 폴더로)
-  //     🔧 원근보정 = 사진 하나를 판독 나쁜 사진 보정(NXAI_SCAN_)과 같은 보정으로 "<이름>_보정.pdf" 저장(원본 그대로, scanSaved로 짝 기록)
+  //     원근보정 = 사진 하나를 판독 나쁜 사진 보정(NXAI_SCAN_)과 같은 보정으로 "<이름>_보정.pdf" 저장(원본 그대로, scanSaved로 짝 기록)
   //  ② 📦 신고제출 묶음: 사건 폴더의 PDF를 골라 순서 정하기 → [묶음 계획](submitPlan) → [만들기] = 화면이 pdf-lib로 합쳐 submitSave(_신고제출 폴더, 원래 PDF는 그대로)
   //  서버는 단추를 눌렀을 때만 부른다(로그인 전 호출 없음).
   // ============================================================
@@ -70885,7 +70885,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       out.why = '폄(' + (det.real || []).map(function(s){ return FLAT_SIDE_[s] || s; }).join('·') + ' 가장자리 잘라냄' + (w.enhanced ? ', 명암 정리' : '') + ')';
       return out;
     }
-    // 🪄 미리 보기 — 펴기 전/후 작은 그림(고객 폴더 안 바뀜)
+    // 미리 보기 — 펴기 전/후 작은 그림(고객 폴더 안 바뀜)
     async function flatPreview(g, i, out){
       out.hidden = false; out.className = 'nxai-cp-line'; out.textContent = '🪄 「' + g.names[i] + '」 펴기 미리 보기 중…';
       try {
@@ -70936,7 +70936,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       }, 'primary');
       acts.appendChild(go);
     }
-    // 🔧 사진 하나 원근보정 → 같은 폴더에 "<이름>_보정.pdf"(원본 사진은 그대로)
+    // 사진 하나 원근보정 → 같은 폴더에 "<이름>_보정.pdf"(원본 사진은 그대로)
     async function fixPhoto(st, g, i, out){
       var id = g.ids[i], nm = g.names[i];
       out.hidden = false; out.className = 'nxai-cp-line';
@@ -71039,7 +71039,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       var td5 = el('td');
       td5.appendChild(document.createTextNode('약 ' + (g.estMB != null ? g.estMB : '?') + 'MB · ' + (g.pages || g.ids.length) + '쪽'));
       if ((g.shrink || []).length) td5.appendChild(el('div', 'nxai-cp-sum', '축소본으로 담음 ' + g.shrink.length + '장: ' + g.shrink.join(', ')));
-      // 🔧 원근보정(사진마다)
+      // 원근보정(사진마다)
       var td6 = el('td'), fixOut = el('div', 'nxai-cp-line'); fixOut.hidden = true;
       g.ids.forEach(function(id, i){
         var b = btn('🔧' + (g.ids.length > 1 ? ' ' + (i + 1) + '쪽' : ''), function(){
@@ -72526,7 +72526,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     nxAiEl_('nxAiGemBtn').addEventListener('click', function(){ nxAiAskGemManual_(); });
     nxAiEl_('nxAiBothBtn').addEventListener('click', nxAiAskBoth_);
     nxAiEl_('nxAiStrategyBtn').addEventListener('click', nxAiStrategyReview_);
-    // [2026.11.12] 채팅창 🛠 개선 후보 처리 단추는 뺐다 — 대시보드 🛠 개선요구 카드(🚨 긴급)·월요일 자동 루틴과 중복(세무사님 "지우자")
+    // [2026.11.12] 채팅창 「개선 후보 처리」 단추는 뺐다 — 대시보드 「개선요구」 카드(🚨 긴급)·월요일 자동 루틴과 중복(세무사님 "지우자")
     nxAiEl_('nxAiClearBtn').addEventListener('click', function(){ var i = nxAiEl_('nxAiInput'); i.value = ''; i.style.height = 'auto'; i.focus(); });
     (function(){
       var sel = nxAiEl_('nxAiGemTurns');
@@ -75543,7 +75543,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     if (view === 'lawsearch' && typeof goToLawSearch_ === 'function'){ goToLawSearch_(caseId); return; }
     if (view === 'reports' && typeof goToReports_ === 'function'){ goToReports_(caseId); return; } // 탭연결 9번 — 그 사건을 고른 채 열람관리 등록 칸을 연다
     if (view === 'docs'){
-      // 증빙확보는 사건 폴더ID로 연다(처리개요의 📁 증빙확보 버튼과 같은 방식 — 기본위치 이동과 겹치지 않게 docsLoaded 먼저)
+      // 증빙확보는 사건 폴더ID로 연다(처리개요의 「증빙확보에서 열기」와 같은 방식 — 기본위치 이동과 겹치지 않게 docsLoaded 먼저)
       // [2026.10.18 탭연결 1번] 폴더가 없는 상담 사건이면 막다른 안내 대신 업무유형을 물어 폴더를 만든 뒤 연다(nxOpenCaseDocs_)
       callGas('work_get_cases', {}).then(function(res){
         var c = ((res && res.cases) || []).filter(function(x){ return x.id === caseId; })[0];
@@ -75600,7 +75600,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       });
     });
   }
-  // 사건의 증빙확보(사건 폴더)를 연다 — 처리개요 📁 증빙확보·📝 메모, "↪ 이 사건 다른 화면", 증빙확보 사건 고르기, AI가 같이 쓴다.
+  // 사건의 증빙확보(사건 폴더)를 연다 — 처리개요 「증빙확보에서 열기」·메모, "↪ 이 사건 다른 화면", 증빙확보 사건 고르기, AI가 같이 쓴다.
   // 폴더 없는 상담 사건이면 nxEnsureCaseFolder_로 업무유형을 먼저 묻는다. onReady(c)는 폴더가 생긴 뒤 화면이 자기 정보를 고칠 때 쓴다.
   function nxOpenCaseDocs_(c, onReady){
     if (!c) return;
@@ -75876,7 +75876,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     var row = afterEl.parentNode; if (!row || !row.parentNode) return;
     var nx = row.nextElementSibling;
     if (nx && nx.classList && nx.classList.contains('nx-ledger-strip')) { nx._getCaseId = getCaseId; nx._view = fromView; return; }
-    // [2026.10.31] 처리개요에선 띠를 📍 사건 현황 칸 맨 위로 옮겨 한 칸으로 보인다 — 옮겨 간 띠가 있으면 새로 만들지 않는다
+    // [2026.10.31] 처리개요에선 띠를 「사건 현황」 칸 맨 위로 옮겨 한 칸으로 보인다 — 옮겨 간 띠가 있으면 새로 만들지 않는다
     var same = NX_LG_.strips.filter(function(s){ return s._homeRow === row && document.body.contains(s); })[0];
     if (same) { same._getCaseId = getCaseId; same._view = fromView; return; }
     var el = document.createElement('div');
@@ -76040,7 +76040,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   // ============================================================
   // [2026.10.28] ✍ 개선 건의 — 어느 화면에서든 수시로. 세무사님 원문: "하던 창을 닫고 작성해야 하는데, 작업중에 그렇게 할 수는
   // 없지 않은가? 나중에 기재하려고 하다 보면 잊어버리거나 실상을 제대로 적을 수가 없게 된다. 화면 어디서라도 수시로 기재할 수 있도록 하자"
-  // 예전엔 설정 🐞 카드 "✍ 개선요구사항 적기"에서만 적을 수 있었다(settings.html). 이제 오른쪽 아래 ✍ 단추·Alt+Q·설정 버튼이 모두
+  // 예전엔 설정 › 운영·반영 탭 「운영 버전·오류 기록」 카드의 옛 단추 「개선요구사항 적기」에서만 적을 수 있었다(settings.html). 이제 오른쪽 아래 ✍ 단추·Alt+Q·설정 버튼이 모두
   // 같은 창(nxSuggestOpen_)을 띄운다. 저장은 그대로 서버 improve_request_add(총괄관리자 개선요구사항.md → 개선 후보 → 요청 번호 R…).
   // "실상"이 남도록 지금 탭·사건명·세액계산 세목을 자동으로 같이 보낸다(화면 입력 값은 고객 정보라 보내지 않음).
   // ============================================================

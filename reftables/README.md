@@ -1,6 +1,6 @@
 # 조견표·서식 칸 지도 자료 (reftables/)
 
-법령정보 탭([📄 서식][📋 조견표])이 쓰는 자료입니다. 이 폴더의 JSON을 고친 뒤 `node tools/build-reftables.js` → `node tools/build-app.js`를 돌리면 화면 파일(gs-backend/manage/lawsearch.html)에 들어갑니다(새 서버 파일 없음 — 📥 반영 가능). 초안은 netax-inventory/maps/조견표/에서 만들고 원문 대조가 끝나면 여기로 옮깁니다. 설계: netax-inventory/maps/설계_조견표체계.md
+법령정보 탭([📄 서식][📋 조견표])이 쓰는 자료입니다. 이 폴더의 JSON을 고친 뒤 `node tools/build-reftables.js` → `node tools/build-app.js`를 돌리면 화면 파일(gs-backend/manage/lawsearch.html)에 들어갑니다(새 서버 파일 없음 — 「수정 반영」 가능). 초안은 netax-inventory/maps/조견표/에서 만들고 원문 대조가 끝나면 여기로 옮깁니다. 설계: netax-inventory/maps/설계_조견표체계.md
 
 
 ## 조견표 한 장 — `<번호>.json` (예: 1부-03.json)

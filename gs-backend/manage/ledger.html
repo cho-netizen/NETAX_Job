@@ -491,7 +491,7 @@
             if (O.length) th6 += '<div style="margin-top:8px;"><b class="nx-l3" style="display:inline-block; margin:6px 6px 4px 0;">물건별</b>' + tbl(['물건', '판정', '이어진 자문'], O.map(function(o){ return '<tr>' + cell(o.이름, 220) + cell((o.판정 || []).join(' · ') || '—', 260) + cell((o.자문 || []).join(' · ') || o.빈곳, 360, (o.자문 || []).length ? '' : ' color:var(--sub);') + '</tr>'; }).join('')) + '</div>';
             th6 += '</div>';
           })();
-          // [2026.10.30 근거 확인 — 세무사님 "4번 시험사건에 내가 일일이 그런 걸 확인할 시간이 없다"] 보고서·근거 칸의 조문·판례·심판례를 원문과 대조한 표(GAS, 0원) — 넥스 보고서 저장 때 자동, 🔎로 다시
+          // [2026.10.30 근거 확인 — 세무사님 "4번 시험사건에 내가 일일이 그런 걸 확인할 시간이 없다"] 보고서·근거 칸의 조문·판례·심판례를 원문과 대조한 표(GAS, 0원) — 넥스 보고서 저장 때 자동, 「근거 확인」 단추로 다시
           (function(){
             var lines = [];
             (A.보고서 || []).forEach(function(x){ if (x.근거확인) lines.push({ 이름: '보고서 ' + x.제목, c: x.근거확인 }); });
@@ -548,7 +548,7 @@
             b.disabled = true; call({ step: 'ledgerObjDrop', id: b.getAttribute('data-ob-drop') }).then(function(res){ if (res) reload(); else b.disabled = false; }); }); });
           Array.prototype.forEach.call(body.querySelectorAll('button[data-ob-sell]'), function(b){ b.addEventListener('click', function(){ b.disabled = true; call({ step: 'ledgerObjSell', id: b.getAttribute('data-ob-sell') }).then(function(res){ if (res) reload(); else b.disabled = false; }); }); });
         }
-        // [2026.11.01 복잡사건] 👪 가족 탭 — 열 때 불러와 그림(사람·지난 이전·합산·시간줄·빈칸·같은 고객 사건) + 적기·잇기 계산·미래 계획
+        // [2026.11.01 복잡사건] 가족 탭 — 열 때 불러와 그림(사람·지난 이전·합산·시간줄·빈칸·같은 고객 사건) + 적기·잇기 계산·미래 계획
         var famBox = document.getElementById('chFamBox'), famLoaded = false;
         var FAM_KINDS = ['증여', '부담부증여', '양도', '상속', '빌림', '갚음', '매매', '재산분할', '그밖'], FAM_RELS = ['배우자', '직계존속', '직계비속', '기타친족', '기타'];
         var famWon = function(n){ n = Number(n || 0); return n ? n.toLocaleString('ko-KR') : ''; };
@@ -797,7 +797,7 @@
       }).catch(function(e){ body.innerHTML = '<div class="log-empty">정한 값을 읽지 못했습니다: ' + esc(e && e.message || e) + '</div>'; });
     });
 
-    // 🔎 판단 재료 — [2026.10.31] 날것 글 덩어리 대신 표로(보기만 — 서버는 기록부에 줄을 남기지 않는다)
+    // 「판단 재료」 탭 — [2026.10.31] 날것 글 덩어리 대신 표로(보기만 — 서버는 기록부에 줄을 남기지 않는다)
     document.getElementById('chGasFactsBtn').addEventListener('click', function(){
       if (!tokOk()) return;
       body.innerHTML = '<div class="log-empty">서류에서 모은 판단 재료를 정리하는 중…</div>';

@@ -10,8 +10,8 @@
 //     템플릿은 같은 함수에 템플릿 본문을 넣어 돌린다(그 파일이 서버에 없으면 이 부분만 건너뛰고 "자기점검 결과 없음"으로 적는다).
 //  ② 주간 웹 Claude Code 루틴(구독): 개선 후보 보고서의 knowhow(knhForReport_)를 읽어 신규·수정 초안·폐기 제안을
 //     gs-backend/knowhow/ 아래 파일 + _index.txt 한 줄로 PR에 올린다(루틴은 드라이브에 직접 못 씀).
-//  ③ 세무사님이 PR 승인 → 📥 반영 때 gh_deployApply_가 knhSyncFromGithub_로 그 제안 파일을 드라이브 각 폴더의 "_제안함"에 넣는다(바로 쓰이지 않음).
-//  ④ 🧭 시스템 관리 "📚 제안 대기"(manage/knowhow.html)에서 보기·차이 보기 → ✅ 채택(이전 판은 "_이전판") / ✏ 작성관리에서 고쳐서 채택 / ✖ 반려(사유 → 다음 루틴이 읽음),
+//  ③ 세무사님이 PR 승인 → 「수정 반영」 때 gh_deployApply_가 knhSyncFromGithub_로 그 제안 파일을 드라이브 각 폴더의 "_제안함"에 넣는다(바로 쓰이지 않음).
+//  ④ 설정 › 시스템 관리 탭 「지침·템플릿 제안 대기」(manage/knowhow.html)에서 보기·차이 보기 → ✅ 채택(이전 판은 "_이전판") / ✏ 작성관리에서 고쳐서 채택 / ✖ 반려(사유 → 다음 루틴이 읽음),
 //     폐기 제안은 ✅ 폐기(지우지 않고 그 폴더 "_폐기"로 옮김) / ✖ 유지. 처리한 제안 파일은 "_제안함/_처리됨"으로 옮긴다(지우지 않음).
 // 저장: 총괄관리자/_지침정비/ — 정비판정_최신.json(판정·현황판), _정비상태.json(법령 개정 누적·본 사건), _제안목록.json(제안 원장), _제안결정기록.json(결정)
 // 순수 함수(knhCoverage_·knhJudge_·knhParseIndex_·knhMask_·knhChangeRatio_)는 드라이브를 모른다 — tools/knowhow-check.js가 node에서 실제 드라이브 목록으로 같은 함수를 돌린다.
@@ -694,7 +694,7 @@ function knhDecide_(body) {
   });
 }
 
-// 📥 반영 때(gh_deployApply_) — 저장소 gs-backend/knowhow/_index.txt의 새 제안을 드라이브 각 폴더 "_제안함"에 넣는다. 원장에 있는 id는 다시 넣지 않는다.
+// 「수정 반영」 때(gh_deployApply_) — 저장소 gs-backend/knowhow/_index.txt의 새 제안을 드라이브 각 폴더 "_제안함"에 넣는다. 원장에 있는 id는 다시 넣지 않는다.
 function knhSyncFromGithub_(sha) {
   var out = { 넣음: [], 건너뜀: 0, 오류: [] };
   var idx = UrlFetchApp.fetch('https://raw.githubusercontent.com/' + GH_REPO_ + '/' + sha + '/gs-backend/knowhow/_index.txt', { muteHttpExceptions: true });
@@ -935,7 +935,7 @@ function knhLawLabel_(c) { return c.법령 + ' §' + c.jo + '(' + c.시행일 + 
 var KNH_LAW_CONFIRM_ = '_개정확인.json';
 function knhLawConfirmKey_(c) { return String(c.key || '') + '|' + String(c.jo || '') + '|' + String(c.시행일 || ''); }
 function knhLawConfirmMap_(list) { var o = {}; (list || []).forEach(function (x) { o[knhLawConfirmKey_(x)] = x; }); return o; }
-// 화면(🧭 📚)용 — 확인할 개정 목록: 지금 판정에서 걸린 지침·템플릿 수, 절세 아이템 수, 확인 결론. 걸린 것도 확인한 것도 없는 개정은 싣지 않는다.
+// 화면(설정 › 시스템 관리 탭 「확인할 법령 개정」)용 — 확인할 개정 목록: 지금 판정에서 걸린 지침·템플릿 수, 절세 아이템 수, 확인 결론. 걸린 것도 확인한 것도 없는 개정은 싣지 않는다.
 function knhLawReview_(r) {
   var lc = [], cf = {}, tax = null;
   try { lc = (knhReadJson_(KNH_STATE_, {}) || {}).lawChanges || []; } catch (e) { }
@@ -949,7 +949,7 @@ function knhLawReview_(r) {
     return { key: c.key, jo: c.jo, 법령: c.법령, 시행일: c.시행일, 구분: c.구분, 제목: c.제목 || '', 감지일: c.감지일, 문서: docs, 절세: items, 확인: x ? { 결론: x.결론, 메모: x.메모 || '', at: x.at } : null };
   }).filter(function (v) { return v.문서.length || v.절세 || v.확인; });
 }
-// 개정 확인 결론 기록(사람이 원문을 대조한 뒤 🧭 📚·절세 아이템 칸에서 누름) — 결론 '없음'|'있음', ''이면 기록을 지운다
+// 개정 확인 결론 기록(사람이 원문을 대조한 뒤 설정 › 시스템 관리 탭 「확인할 법령 개정」·절세 아이템 칸에서 누름) — 결론 '없음'|'있음', ''이면 기록을 지운다
 function knhLawConfirm_(body) {
   var c = { key: String(body && body.key || ''), jo: String(body && body.jo || ''), 시행일: String(body && body.시행일 || '') };
   var 결론 = String(body && body.결론 || ''), 메모 = String(body && body.메모 || '').trim().slice(0, 300);
@@ -1238,7 +1238,7 @@ function knhTplStampDesc_(copyFile, tplFile) {
 // 규칙(업무관리자\절세\_작성기준.md, Claude작업원칙 L2_taxlaw 3절 "표시는 한 쟁점에 하나뿐"): [확인 필요] → 근거로 결론 나면 표시를 지운다 /
 //  근거끼리 부딪히거나 엔진과 다르면 확인조치사항에 올리고 같은 자리 표시를 "[판단 대기 — 확인조치사항 💡 절]"로 바꾼다. 같은 쟁점이 두 상태에 동시에 있으면 분류 오류.
 // 밤(knhIdxNightly_ 끝, 토큰 0)에 확인조치사항의 미결(- [ ]) 항목마다, 그 항목이 가리키는 아이템·지침에 같은 쟁점 낱말이 든 [확인 필요] 줄이 남았는지 본다.
-// 파일 내용은 고치지 않는다(표시만) — 결과는 총괄관리자\_지침정비\분류점검_최신.json → 🧭 시스템 관리 노하우 화면 한 구역·개선 후보 보고서 한 줄.
+// 파일 내용은 고치지 않는다(표시만) — 결과는 총괄관리자\_지침정비\분류점검_최신.json → 설정 › 시스템 관리 탭 한 구역·개선 후보 보고서 한 줄.
 // 헛잡힘 줄이기(10-22 "낱말만으로 세어 6건이라 했다가 실제 2건"):
 //  ① 낱말은 그 항목 글에서만 — 한 항목이 파일 여럿을 가리키면("양도 65 …, 증여 33 …") 그 파일 번호 뒤 글토막만 그 파일에 쓴다.
 //  ② 낱말마다 드묾 무게 = ln(전체 파일 수 ÷ 그 낱말이 나오는 파일 수). 일반 낱말 목록과 무게 1.5 미만(대략 파일 다섯 중 하나 넘게 나오는 말)은 버린다.
