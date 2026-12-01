@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-01 06:21 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-01 06:33 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -65773,7 +65773,11 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   var NXAI_SHOW_RECENT_ = 40;
   function nxAiRenderConversation_(){
     var body = nxAiEl_('nxAiBody');
-    Array.prototype.slice.call(body.querySelectorAll('.nxai-msg, .nxai-history-hint, .nxai-more')).forEach(function(n){ n.remove(); });
+    // [2026-12-01] 세무사님 「넥스는 왜 아직도 위임장 만들다가 멈춰버렸지?」 — 넥스가 일하는 사이 대화를 다시 그리면(저장 거절 뒤 서버 판 합치기 등)
+    //  진행 중인 말풍선까지 지워져, 답이 떨어져 나간 말풍선에 그려지고 화면에는 안 보였다(답은 대화 기록에만 남음).
+    //  진행 중인 말풍선(_nxPending)은 지우지 않고 다시 그린 뒤 맨 끝에 다시 붙인다.
+    var pendingBubbles = Array.prototype.slice.call(body.querySelectorAll('.nxai-msg')).filter(function(n){ return nxAiAbort && n._nxPending && n._nxPendingConv === nxAiConv; }); // 넥스가 아직 일하는 동안만
+    Array.prototype.slice.call(body.querySelectorAll('.nxai-msg, .nxai-history-hint, .nxai-more')).forEach(function(n){ if (pendingBubbles.indexOf(n) === -1) n.remove(); });
     var msgs = nxAiConv.messages, from = nxAiConv._showAll ? 0 : Math.max(0, msgs.length - NXAI_SHOW_RECENT_);
     nxAiEl_('nxAiEmpty').hidden = msgs.length > 0;
     var more = function(label, fn){ var b = document.createElement('button'); b.type = 'button'; b.className = 'nxai-btn nxai-more'; b.textContent = label; b.addEventListener('click', fn); body.appendChild(b); };
@@ -65803,6 +65807,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     };
     if (from === 0 && nxAiConv._arch) nxAiConv._arch.forEach(function(m){ draw(m, false); });
     msgs.slice(from).forEach(function(m){ draw(m, true); });
+    pendingBubbles.forEach(function(n){ body.appendChild(n); }); // 진행 중인 넥스 말풍선은 맨 끝에 그대로
     nxAiRefreshTitle_();
     nxAiScrollBottom_(true);
     nxAiJobResumeWatch_();
@@ -66578,6 +66583,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   // 일감 하나를 끝(답·멈춤)까지 따라간다 — start가 있으면 먼저 맡기고, 없으면 이미 맡긴 일감을 이어 본다
   function nxAiJobDrive_(jobId, start, opts){
     var t0 = Date.now(), last = null, netFail = 0, needStart = !!start, bubble = opts.thinkingBubble;
+    if (bubble){ bubble._nxPending = true; bubble._nxPendingConv = opts.conv || nxAiConv; } // [2026-12-01] 대화를 다시 그려도 이 말풍선은 남긴다(nxAiRenderConversation_)
     var note = '';
     var show = function(){ if (bubble && bubble.isConnected) bubble.textContent = nxAiJobLabel_(last) + ' · ' + Math.round((Date.now() - t0) / 1000) + '초' + note; };
     var tick = setInterval(function(){ if (!bubble || !bubble.isConnected){ clearInterval(tick); return; } show(); }, 1000);
@@ -66732,9 +66738,20 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
         //  답 상태(s.appended)에 함께 오므로 알리기는 뒤에서 보낸다(서버는 1분 안에 안 받아 간 답만 대화에 넣으므로 그사이 겹칠 일 없음).
         var reply = s.reply || '이번 요청에 답변을 받지 못했습니다. 다시 한 번 보내주세요.';
         nxAiJobCall_('nexjob_ack', { id: jobId }).catch(function(){ return null; });
+        var bub = opts.thinkingBubble;
+        if (bub) bub._nxPending = false;
         opts.onDone(reply, s.actions || [], s.usage || null, { jobId: jobId, appended: !!s.appended });
+        // [2026-12-01] 그래도 말풍선이 화면에서 떨어져 있었으면(다른 길로 다시 그려짐) 답이 든 대화를 다시 그려 답을 보인다
+        if (bub && !bub.isConnected && conv === nxAiConv) nxAiRenderConversation_();
+        // [2026-12-01] 세무사님 「어라 보고서에 위임장이 안 보이는데?」 — 사건 자료 칸 보고서 목록은 처음 훑은 것을 계속 써서,
+        //  넥스가 위임장 도구처럼 서버에서 직접 만든 파일은 안 보였다. 도구를 쓴 답이 끝나면 목록을 새로 훑는다.
+        if ((s.toolN || 0) > 0 && conv === nxAiConv && conv.caseFolderId && nxAiPvFolder && nxAiPvFolder.folderId){
+          nxAiPvReports = null;
+          nxAiPvNavigate_({ folderId: nxAiPvFolder.folderId });
+        }
         return;
       }
+      if (opts.thinkingBubble) opts.thinkingBubble._nxPending = false; // [2026-12-01] 멈춘 말풍선은 다시 그릴 때 남기지 않음(대화 기록의 「이어서 하기」 줄로 보임)
       var why = s.status === 'stopped' ? '멈췄습니다' : ('일하다 멈췄습니다: ' + (s.error || '알 수 없는 오류'));
       nxAiJobReg_(conv.id, null);
       opts.onError('⚠ 넥스가 ' + why + ' — 지금까지 ' + (s.round || 0) + '단계·도구 ' + (s.toolN || 0) + '번. 질문과 한 일은 서버에 남아 있습니다.', function(o2){

@@ -778,6 +778,10 @@ function commSeamList_() {
       if (typeof NR_READ_TOOLS_ !== 'undefined' && NR_READ_TOOLS_.test('poa_form')) return 'poa_form은 파일·장부에 쓰는 도구라 밤 넥스 읽기 도구에 넣지 않음';
       if (!reportKindOf_('위임장') || !reportKindOf_('위임해지')) return '보고서 종류표에 위임장·위임해지 없음';
       if (TAX_AGENT_SETTINGS_KEYS_.indexOf('taxAgentAddr') === -1) return '설정 세무대리인 정보에 사업장 주소 칸 없음';
+      // [2026-12-01] 세무사님 「간단한 것 아닌가?」 — 도구 결과가 넥스에게 {"ok":true}로만 가서 넥스가 파일 목록·읽기로 두 번 더 오갔다.
+      //  위임장·금융거래(bank_merge·bank_note)처럼 사건처리 모양이 아닌 결과도 칸이 넘어가는지 본다.
+      var sumT = caseProcAiSummarize_('poa_form', { ok: true, name: '위임장.md', 확인할칸: ['조사기간'], 상태: { 상태: '위임 중' }, 안내: '저장했습니다' });
+      if (sumT.indexOf('조사기간') === -1 || sumT.indexOf('위임 중') === -1) return '도구 결과 요약이 위임장 결과 칸을 버림 — 넥스가 {"ok":true}만 받음';
       return '';
     } },
     // [2026-11-26] 세무사님 "도착 결과를 확인할 수 있게 하자" — 보낸 메시지 번호 → 1분 틱이 솔라피에 결과 묻기 → 영수증 목록·상담 기록·실패는 「답하실 것」+아침 묶음
