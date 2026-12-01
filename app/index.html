@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-01 07:59 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-01 08:18 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -55266,6 +55266,42 @@ async function rwSignPrefill_(d, c, kind){
   await persist(); await render();
   return filled;
 }
+// [2026-12-01 세무사님 「고치고 커푸배하라」] 미리 채운 뒤에도 「⚠ 확인필요」가 남은 칸 가운데 고객이 서명 화면에서 적지 않는 칸
+//  (세무대리인 칸·명단, 조사 내용, 계약서 을·본문 등) — 그대로 두면 ⚠ 글자가 서명본 PDF에 찍혀 나간다.
+//  고객이 적는 칸은 위임장·위임해지 「위임자」 절, 계약서 「위임자(갑)」 절뿐. 돌려주는 것: [{ i:줄 번호, label }]
+function rwSignLeftover_(md, kind){
+  const form = kind === 'poa' || kind === 'poa_revoke';
+  const custSec = form ? '위임자' : '위임자(갑)';
+  // 숨은 설명 주석(여러 줄 포함)은 인쇄되지 않으므로 빼고 본다 — 줄 번호는 그대로 두려고 줄바꿈만 남김
+  const lines = String(md || '').replace(/<!--[\s\S]*?-->/g, function(m){ return m.replace(/[^\n]/g, ''); }).split(/\r?\n/); const out = [];
+  let sec = '', head = null;
+  for (let i = 0; i < lines.length; i++) {
+    const ln = lines[i];
+    if (/^#{1,6}\s/.test(ln)) { sec = ln.replace(/^#+\s*/, '').trim(); head = null; continue; }
+    if (/^\s*<!--/.test(ln)) continue; // 머리 설명 주석(「⚠ 칸은 채운 뒤 지웁니다」)은 인쇄되지 않는다
+    const ai = /✍️?\[AI 작성|\[세무사님 작성/.test(ln); // 써 넣을 글 자리 표시 — 누구 칸이든 고객이 적지 않는다
+    if (!ai && sec.replace(/\s+/g, '') === custSec.replace(/\s+/g, '')) continue;
+    if (/^\s*\|/.test(ln)) {
+      const cells = ln.split('|');
+      if (/^\s*\|[\s:|-]+\|\s*$/.test(ln)) continue; // 표 구분 줄
+      if (!head) { head = cells; continue; }        // 표 머리 줄
+      cells.forEach(function(c, j){ if (/⚠|✍️?\[AI 작성|\[세무사님 작성/.test(c)) out.push({ i: i, label: (sec ? sec + ' ' : '') + String(head[j] || '').trim() }); });
+      continue;
+    }
+    head = null;
+    if (!ai && !/⚠/.test(ln)) continue;
+    const m = /^\s*-\s*([^:：]+)[:：]/.exec(ln);
+    out.push({ i: i, label: (sec ? sec + ' ' : '') + (m ? m[1].trim() : ln.replace(/⚠\s*\[[^\]]*\]/g, '').trim().slice(0, 20)) });
+  }
+  return out;
+}
+// 남은 ⚠ 표시만 지운다(칸은 빈 칸으로) — 세무사님이 「비운 채 보내기」를 고르셨을 때
+function rwSignClearMarks_(md, idxs){
+  const eol = /\r\n/.test(md) ? '\r\n' : '\n';
+  const lines = String(md || '').split(/\r?\n/);
+  idxs.forEach(function(i){ lines[i] = lines[i].replace(/⚠\s*\[[^\]]*\]/g, '').replace(/⚠\s*확인\s*필요[^|]*/g, '').replace(/✍️?\[(?:AI|세무사님) 작성[^\]]*\]/g, '').replace(/\[세무사님 작성[^\]]*\]/g, '').replace(/⚠/g, '').replace(/[ \t]+$/, ''); });
+  return lines.join(eol);
+}
 // 규정서식 — 쪽마다 A4 한 장(rwFormPdf_와 같은 길), 위임자 「인」 둘레가 서명 자리
 async function rwSignPackForm_(){
   const src = document.getElementById('renderOut');
@@ -55405,6 +55441,20 @@ async function rwSignRequest_(){
     if (kind === 'contract') { try { seal = await callGas('eum_admin', { op: 'seal' }); } catch (e) { seal = null; } }
     if (kind === 'contract' && !(seal && seal.b64) && !(await nxConfirm_('도장 그림을 읽지 못했습니다' + (seal && seal.none ? '(설정에서 「없음」으로 두심)' : '') + '. 을 자리를 비워 둔 채 보낼까요?\n(설정 › 기본 › 세무대리인 정보의 「도장 그림」에서 고를 수 있습니다)', '도장'))) return;
     const filled = await rwSignPrefill_(d, c, kind);
+    // [2026-12-01 세무사님 「고치고 커푸배하라」] 고객이 적지 않는 칸에 ⚠가 남았으면 ⚠ 글자가 서명본에 찍힌다 — 보내기 전에 알리고 고르게 함
+    {
+      const mdCur = (document.getElementById('mdInput') || {}).value || d.md || '';
+      const left = rwSignLeftover_(mdCur, kind);
+      if (left.length) {
+        const names = left.map(function(x){ return x.label; }).filter(function(v, i, a){ return a.indexOf(v) === i; });
+        const agent = names.some(function(n){ return /세무대리인/.test(n); });
+        const pick = await nxDialog_({ title: '아직 채우지 못한 칸', message: '아래 칸은 「⚠ 확인필요」가 남아 있고, 고객이 서명 화면에서 적는 칸이 아닙니다. 그대로 보내면 ⚠ 글자가 서명본에 찍힙니다.\n\n· ' + names.join('\n· ') + (agent ? '\n\n세무대리인 칸은 설정 › 기본 › 세무대리인 정보에 넣어 두시면 다음부터 저절로 채워집니다.' : '') + '\n\n「그만두기」를 누르면 문서에서 직접 채운 뒤 다시 누르실 수 있습니다.', buttons: [{ label: '빈 칸으로 두고 보내기', value: 'clear', className: 'save-btn' }, { label: '그만두기', value: '', className: 'ghost-btn', isCancel: true }] });
+        if (pick !== 'clear') { showToast('서명 요청을 보내지 않았습니다 — ⚠ 칸을 채운 뒤 다시 누르세요' + (filled.length ? '(먼저 채운 칸은 문서에 남아 있습니다)' : '') + '.', 'info'); return; }
+        d.md = rwSignClearMarks_(mdCur, left.map(function(x){ return x.i; }));
+        const mi = document.getElementById('mdInput'); if (mi) mi.value = d.md;
+        await persist(); await render();
+      }
+    }
     // [2026-12-01 세무사님 「서명받을때 원본에도 저장되도록 하라」] 채운 값(·저장 안 한 고침)을 드라이브 원본에 먼저 저장 — 고객에게 가는 판과 원본이 같게
     let saved = '';
     const mdNow = (document.getElementById('mdInput') || {}).value || d.md || '';
@@ -55468,7 +55518,7 @@ document.getElementById('dlPrintPdf').addEventListener('click', () => {
 });
 document.getElementById('dlSign').addEventListener('click', () => {
   document.getElementById('downloadPopup').classList.remove('show');
-  if (!rwLeftMarksOk_('서명 요청')) return;
+  // [2026-12-01] 빈칸 표시 묻기는 rwSignRequest_ 안에서 — 미리 채우기 뒤에 남은 칸만, 칸 이름과 함께(위임자 칸은 고객이 적으므로 묻지 않음)
   rwSignRequest_();
 });
 
