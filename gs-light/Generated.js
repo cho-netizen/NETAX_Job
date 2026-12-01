@@ -3542,7 +3542,7 @@ function eumSignLabel_(doc) { var d = String(doc || '').replace(/\.[a-z]+$/i, ''
 // 방 하나의 서명 요청 상태 — 고객 화면·세무사님 화면이 「서명할 문서」 글을 그릴 때 쓴다
 function eumSignStates_(pid) {
   var out = {};
-  try { eumRows_(EUM_S_, EUM_SH_).rows.forEach(function (r) { if (r.pid === pid) out[r.sid] = { doc: eumSignLabel_(r.문서), state: String(r.상태 || ''), at: Number(r.만든때 || 0), signedAt: Number(r.서명때 || 0), doneAt: Number(r.끝때 || 0), file: String(r.서명본ID || ''), opened: Number(eumJson_(r.기록, {}).openedLast || 0), openedN: Number(eumJson_(r.기록, {}).openedN || 0), dobFail: Number(eumJson_(r.기록, {}).dobFailN || 0) }; }); } catch (e) {}
+  try { eumRows_(EUM_S_, EUM_SH_).rows.forEach(function (r) { if (r.pid === pid) out[r.sid] = { doc: eumSignLabel_(r.문서), state: String(r.상태 || ''), at: Number(r.만든때 || 0), signedAt: Number(r.서명때 || 0), doneAt: Number(r.끝때 || 0), file: String(r.서명본ID || ''), src: String(r.원본ID || ''), opened: Number(eumJson_(r.기록, {}).openedLast || 0), openedN: Number(eumJson_(r.기록, {}).openedN || 0), dobFail: Number(eumJson_(r.기록, {}).dobFailN || 0) }; }); } catch (e) {}
   return out;
 }
 
