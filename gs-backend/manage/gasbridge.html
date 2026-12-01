@@ -47,7 +47,7 @@
     // 저장·수정과 비밀값이 필요한 일은 전부 job 서버. 작은 서버가 오류·이상한 답·12초 무응답이면 같은 요청을 그대로 job 서버로
     // 보낸다(조회라 두 번 해도 안전) — 그래서 작은 서버가 멈춰도 예전처럼 동작한다. 로그인 만료 판단도 언제나 job 서버가 한다.
     // 두 번 연달아 실패하면 그 화면에서는 그 서버를 끈다. 조회마다 한 번, 뒤에서 job 서버 답과 똑같은지 비교해 다르면 오류 기록에
-    // 남기고 그 서버를 끈다(SHADOW_CHECK). 작은 서버 코드는 📥로 바뀌지 않고 PC에서 clasp로만 올라가므로(gs-light/README.md),
+    // 남기고 그 서버를 끈다(SHADOW_CHECK). 작은 서버 코드는 「수정 반영」으로 바뀌지 않고 PC에서 clasp로만 올라가므로(gs-light/README.md),
     // Code.js의 조회 함수가 바뀌었는데 작은 서버를 안 올렸어도 이 비교가 잡아 job 서버로 돌아간다 — 끄지 말 것.
     var SIDE_SERVERS = [
       { name: '관리 서버', url: 'https://script.google.com/macros/s/AKfycbxnruhEVQURJupt1eM7K8Iyn_EDDwSJ6mcmdvQhGqxF7rxB1VLxZkxJMi5jAYuj8e9woQ/exec',

@@ -381,7 +381,7 @@
       var labelSuffix = groups.length > 1 ? ' — ' + escapeHtml(chTransferGroupLabel_(group, list, gi)) : '';
       // [2026.09 버그수정] 물건이 여러 건인 그룹은 이 칸에 "계약 전체 금액"이 들어가고, 저장 시
       // 그 값이 그룹에 속한 모든 물건에 그대로 복제된다(정확한 물건별 몫은 세액계산 화면에서
-      // 기준시가로 안분— "🧮 계약 안분" 버튼). 실사용 감사에서 이 사실을 모르고 그대로 합산하면
+      // 기준시가로 안분— 「계약 안분」 단추). 실사용 감사에서 이 사실을 모르고 그대로 합산하면
       // 양도소득이 물건 수만큼 부풀려질 수 있다는 지적이 있어 안내를 명확히 한다.
       var groupHint = group.members.length > 1 ? '<div style="font-size:11px; color:var(--sub); margin-top:2px;">계약 전체 금액입니다 — 세액계산 화면에서 물건별로 안분해야 합니다</div>' : '';
       return '<div class="chTransferGroupRow" data-members="' + group.members.join(',') + '">' +
@@ -689,7 +689,7 @@
     renderChBody_();
   });
 
-  // [2026.10.31] 세무사님 "사건현황 : 상단의 사건장부와는 무슨 차이가 있는 것인이 위치는 맞는 것인지" → "권장안대로": 📒 장부 띠와 📍 사건 현황을 맨 위 한 칸으로 —
+  // [2026.10.31] 세무사님 "사건현황 : 상단의 사건장부와는 무슨 차이가 있는 것인이 위치는 맞는 것인지" → "권장안대로": 📒 장부 띠와 「사건 현황」을 맨 위 한 칸으로 —
   //  장부 수 → 서류 쪽 사실(GAS) → 🤖 넥스 줄(색으로 갈림). 띠는 공용(script.html)이라, 본문을 다시 그리기 전에 제자리(사건 고르는 줄 아래)로 돌려놓고 그린 뒤 칸 안으로 옮긴다.
   function chStripPark_(){
     var st = chBodyEl.querySelector('.nx-ledger-strip');
@@ -945,7 +945,7 @@
     document.getElementById('chTaxCalcOpenBtn').addEventListener('click', function(){
       if (typeof goToTaxCalc_ === 'function') goToTaxCalc_(c.id);
     });
-    // [2026.09] 예전엔 카드 안 "📁 보고서 폴더 열기"가 구글드라이브를 새 탭으로 열었는데,
+    // [2026.09] 예전엔 카드 안 "보고서 폴더 열기"(지운 단추)가 구글드라이브를 새 탭으로 열었는데,
     // [2026.09 버그수정] "문서작성은 일반문서가 아니라 보고서 작성인데, 카드 제목을 누르면
     // 증빙확보(파일탐색기) 화면이 그대로 열린다"는 지적 — 예전엔 chEvOpenDocsBtn과 같은 패턴으로
     // "보고서" 하위폴더를 증빙확보에서 탐색만 하게 했는데, 그러면 상위·새폴더·업로드·PDF관리·스캔
@@ -1241,7 +1241,7 @@
   // 법령예규판례 검색·첨부 UI는 별도 탭(lawsearch.html)으로 옮겼다 — "사건처리=대시보드,
   // 실제 작업은 각 처리 화면에서"라는 원칙에 맞춰 여기는 요약+이동 버튼만 남긴다.
 
-  // 작업관리 사건 상세화면의 "🧭 이 사건 처리하기" 버튼에서 호출 — 사건처리 화면으로 이동하고
+  // 작업관리 사건 상세화면의 「이 사건 처리하기」 단추에서 호출 — 사건처리 화면으로 이동하고
   // 그 사건을 바로 골라준다.
   function goToCaseHandling_(caseId){
     if (typeof goToView_ === 'function') goToView_('casehandling');
@@ -1635,7 +1635,7 @@
         var m = f.name.match(/^(.*)\.html?$/i);
         if (m) publishedByBase[m[1]] = f;
       });
-      // [2026.09] "📁 보고서 폴더 열기"(구글드라이브 새 탭) 링크는 카드 제목 버튼(chDocsWriterOpenBtn,
+      // [2026.09] "보고서 폴더 열기"(지운 단추)(구글드라이브 새 탭) 링크는 카드 제목 버튼(chDocsWriterOpenBtn,
       // 증빙확보 화면 안에서 이 폴더로 바로 이동)으로 흡수했으므로 여기선 뺀다 — 작성관리
       // (report-writer)도 work.netax.kr이 아니라 이 앱 안의 네이티브 화면(reportwriter.html)이라
       // <a href> 대신 버튼 + goToReportWriter_ 호출을 쓴다. saveFolderId(내부보고서 폴더ID)를

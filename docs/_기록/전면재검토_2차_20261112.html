@@ -36,7 +36,7 @@ small{color:#555}
 <h3>2-1. 세무사님은 화면에서 할 수 있는데 넥스 길이 없던 것 → 고침</h3>
 <table><tr><th>#</th><th>무엇</th><th>어디(화면)</th><th>근거 원문</th><th>고침</th></tr>
 <tr><td class="n">G1</td><td>서류 정리 — 뜻 없는 이름 바꾸기·여러 장 사진 묶음 후보·신고 제출 묶음 계획</td><td>처리개요 📂 서류 정리</td><td>10-18 "문서 나누기, 합치기, 파일명 부여"</td><td class="ok">사건 도구 <code>doc_organize</code>(rename_plan·rename_apply·scan_cands·submit_plan) — 화면과 같은 서버 함수. 나누기·묶음 PDF 저장은 화면(pdf-lib)만 되므로 계획만 돌려주고 안내. 이름 바꾸기 기록에 「누가」 남김.</td></tr>
-<tr><td class="n">G3</td><td>후속 할 일(대시보드 📋 확인조치사항) 보기·더하기</td><td>대시보드</td><td>일하는 법 8절 "받을 일로 남긴다 — 다음에 부르실 때 넥스가 먼저 본다" — 받칠 도구가 없었음</td><td class="ok"><code>job_lookup kind=followup</code>(보기) + <code>followup_note</code>(한 줄 더하기, 「[넥스]」 표시). 완료·고치기는 세무사님 화면에서.</td></tr>
+<tr><td class="n">G3</td><td>후속 할 일(대시보드 「답하실 것」 카드의 확인조치사항) 보기·더하기</td><td>대시보드</td><td>일하는 법 8절 "받을 일로 남긴다 — 다음에 부르실 때 넥스가 먼저 본다" — 받칠 도구가 없었음</td><td class="ok"><code>job_lookup kind=followup</code>(보기) + <code>followup_note</code>(한 줄 더하기, 「[넥스]」 표시). 완료·고치기는 세무사님 화면에서.</td></tr>
 <tr><td class="n">G4</td><td>오늘 할 일 묶음(마감·지남·오늘 예약·넥스 질문 남은 사건)</td><td>대시보드</td><td>공통원칙 "넥스는 세무사님이 하시는 일을 알고 있어야"</td><td class="ok"><code>job_lookup kind=todo</code></td></tr>
 <tr><td class="n">G5</td><td>상담 받은함(사건에 안 옮긴 상담내용·녹음)</td><td>처리개요</td><td>같은 뜻</td><td class="ok"><code>job_lookup kind=consult_inbox</code>(보기만 — 옮기기는 고객 자료 이동이라 화면)</td></tr>
 <tr><td class="n">G6</td><td>환율 조회(국외자산 양도·취득가액)</td><td>세액계산</td><td>계산 도구 전부 대행</td><td class="ok">기본 도구 <code>lookup_exchange_rate</code>(한국은행, 화면과 같은 함수)</td></tr>
@@ -58,7 +58,7 @@ small{color:#555}
 
 <h2>3. 관점② 지시문·도구 규격 ↔ 공통원칙·일하는 법</h2>
 <table><tr><th>#</th><th>찾은 것</th><th>판정</th><th>고침</th></tr>
-<tr><td class="n">F1</td><td><b>case_ledger 입력 규격 빠짐(중대)</b> — 코드(ledgerToolRun_)는 do 31갈래를 받는데 규격(enum)은 23개. 빠진 8개: advice·advice_view·taxes·cite·check_refs·corp·share·holdings. 지시문은 그중 advice·taxes·cite·check_refs를 쓰라고 함. 속성(item·title·text·status·calc·refs·links·taxes·corp·share)과 설명도 없었음.</td><td class="bad">넥스가 자문 장부 적기·세목 열기·저장본 인용·근거 확인을 부르기 어려운 상태(모델은 규격을 따름). 원인: 11-04 뒤 코드와 화면 📒 ⑥ 자문은 늘었는데 넥스 규격을 안 고침.</td><td class="ok">규격(enum 31·속성·설명) 보강. 검문 ⑤ 신설 — 코드가 받는 do·지시문/설명이 쓰는 do·규격의 do 세 곳을 대조해 하나라도 어긋나면 🚫.</td></tr>
+<tr><td class="n">F1</td><td><b>case_ledger 입력 규격 빠짐(중대)</b> — 코드(ledgerToolRun_)는 do 31갈래를 받는데 규격(enum)은 23개. 빠진 8개: advice·advice_view·taxes·cite·check_refs·corp·share·holdings. 지시문은 그중 advice·taxes·cite·check_refs를 쓰라고 함. 속성(item·title·text·status·calc·refs·links·taxes·corp·share)과 설명도 없었음.</td><td class="bad">넥스가 자문 장부 적기·세목 열기·저장본 인용·근거 확인을 부르기 어려운 상태(모델은 규격을 따름). 원인: 11-04 뒤 코드와 「사실(장부)」 화면 「자문」 탭은 늘었는데 넥스 규격을 안 고침.</td><td class="ok">규격(enum 31·속성·설명) 보강. 검문 ⑤ 신설 — 코드가 받는 do·지시문/설명이 쓰는 do·규격의 do 세 곳을 대조해 하나라도 어긋나면 🚫.</td></tr>
 <tr><td class="n">F2</td><td>상수/변수 표(CASEPROC_AI_TOOL_ROLES_)에 1차에서 지운 도구 7줄(docs_read·doc_text·value_set·tax_calc·ask_user·save_draft·report_tool_gap) 남아 있음</td><td class="mid">군더더기(1차 ③ 누락)</td><td class="ok">걷음, doc_organize 줄 더함</td></tr>
 <tr><td class="n">F3</td><td>지시문(사건 대화 10,950자) ↔ 공통원칙·일하는 법 7장 모순</td><td class="ok">못 찾음 — "정해진 순서는 없다"와 [파일 읽기] 절차(목록→읽기→체크→읽기)는 읽는 순서라 모순 아님</td><td>—</td></tr>
 <tr><td class="n">F4</td><td>일하는 법 가족법인 3절 "지방세는 범위 밖(판단하지 않고 범위 밖이라고만)" ↔ 계산 도구에 취득세·등록면허세·재산세 도구 3개가 이미 있음</td><td class="q">세무사님 결정 거리 — 범위 밖으로 정하신 뒤 지우라는 말씀은 없었음</td><td>7절 ③</td></tr>

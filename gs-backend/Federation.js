@@ -1,13 +1,13 @@
 // Federation.js — AI 회의(2026-10-19 재편)·개발자↔사용자 소통·세액 2중 검증. 설명: docs/ai-federation.md
 // =========================================================
 // [2026.10.19] AI 연합체 → "AI 회의" 하나로 재편 — 세무사님 "이 방향으로 수정하자"(돌지 않는 것은 숨김이 아니라 삭제).
-//  회의 틀 하나에 안건 두 종류: ⚖️ 법령 안건(판단 대기 — 회장 Claude=조정 세션), 🛠 시스템 안건(개선 후보 보고서·개정 감시 — 회장=주간 정비 루틴).
+//  회의 틀 하나에 안건 두 종류: 법령 안건(판단 대기 — 회장 Claude=조정 세션), 시스템 안건(개선 후보 보고서·개정 감시 — 회장=주간 정비 루틴).
 //  위원 = Gemini API(무료 등급 키, GEMINI_API_KEY). 키를 넣으면 위원이 늘어나는 자리 = OpenRouter 칸 하나.
 //  지운 것: 무료 AI 3곳 다수결, AI 자문단 자동 수집·웹 AI 수동 붙여넣기(기록 파일 _AI자문.json은 남김), 웹 AI(B 등급) 명단, 키 없는 무료 칸·대기 항목.
 //  고객 자료는 무료 등급(위원)으로 보내지 않는다 — aiLooksClientData_로 기계적으로 막음.
 // =========================================================
 var AI_SPECIALTIES_ = ['세법판단', '전략', '문서작성', '요약', '분류추출', '번역', '일반지식', '코딩·기술', '웹검색', '긴문서', '이미지생성', '영상생성', '음성합성', '자막', '편집'];
-// keyProp: 스크립트 속성 이름(세무사님이 설정 🤝 카드 🔑에서 직접 넣음 — Claude는 계정·키를 만들거나 넣지 않음)
+// keyProp: 스크립트 속성 이름(세무사님이 설정 › 개발자 시험 탭 「위원 상태」의 「넣기」로 직접 넣음 — Claude는 계정·키를 만들거나 넣지 않음)
 // dailyFree: 무료 일일 요청 한도(보수적으로 잡음 — 실제 한도는 각 서비스 안내 확인), clientData: 고객 자료 허용
 var AI_REGISTRY_ = [
   // ---- Claude API(유료 — 고객 자료 허용, 데이터 학습 미사용 약관). AI 탭·전략 검토·세액 2중 검증 등 기존 배차 ----
@@ -192,7 +192,7 @@ function aiNightlyHealth_() {
 
 
 // ---- 개발자↔사용자 소통 ----
-// ① 최근 바뀐 기능(📥 반영·PC 배포 때 기록) — job AI 지시문과 대시보드 "새 기능" 카드에 쓴다
+// ① 최근 바뀐 기능(「수정 반영」·PC 배포 때 기록) — job AI 지시문과 대시보드 "새 기능" 카드에 쓴다
 function commRecordChanges_(fromSha) {
   try {
     var feed = gh_feed_(), idx = fromSha ? feed.map(function (x) { return x.sha; }).indexOf(fromSha) : -1;
@@ -287,8 +287,8 @@ function commRequestsAll_() {
 }
 function commRequestsSave_(st) { writeFileOverwrite_(st.folder, IMPROVEMENT_TRACKING_FILE, JSON.stringify(st.tracking), 'application/json'); }
 // [2026.10.28] 처리 내역 — 세무사님 "처리가 되었으면서 거기에 남아있는것도 이해가 되지 않고, 각각 어떻게 처리되었는지 확인할 수도 없다".
-//  요청마다 history[{at, who, what, commit, ver}]를 쌓아 화면(대시보드 개선요구 카드·설정 📝 요청 상태)에서 펼쳐 본다. 어느 길로 고쳐졌든 한 줄은 남는다:
-//  ① 주간 루틴 수정안·커밋 제목 [요청#R…] → 📥·PC 배포 때 commSetRequestStatus_  ② PC Claude가 대화에서 고침 → tools/request-done.js(comm_request_done)
+//  요청마다 history[{at, who, what, commit, ver}]를 쌓아 화면(대시보드 「개선요구」 카드)에서 펼쳐 본다. 어느 길로 고쳐졌든 한 줄은 남는다:
+//  ① 주간 루틴 수정안·커밋 제목 [요청#R…] → 「수정 반영」·PC 배포 때 commSetRequestStatus_  ② PC Claude가 대화에서 고침 → tools/request-done.js(comm_request_done)
 //  ③ 배포(deployRecord_) 때 commAfterDeploy_가 "고침(배포 대기)"을 "반영됨"으로 바꾸고 운영 판 번호를 붙임  ④ 세무사님 👍 확인 / ↩ 다시 요구(commRequestConfirm_)
 function commHistPush_(x, who, what, commit, ver) {
   x.history = (x.history || []).concat([{ at: Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm'), who: String(who || '').slice(0, 40), what: String(what || '').slice(0, 600), commit: String(commit || '').slice(0, 12), ver: ver ? String(ver) : '' }]).slice(-30);
@@ -318,7 +318,7 @@ function commRequestDone_(body) {
     return { success: true, status: x.status };
   });
 }
-// 배포(📥·PC) 기록 때 — "고침(배포 대기)"은 "반영됨"으로, 운영 판 번호 없는 반영됨엔 판 번호를
+// 배포(「수정 반영」·PC) 기록 때 — "고침(배포 대기)"은 "반영됨"으로, 운영 판 번호 없는 반영됨엔 판 번호를
 function commAfterDeploy_(ver, sha) {
   var st = commRequestsLoad_();
   if (!st.folder) return;
@@ -461,8 +461,8 @@ function commDevAnswer_(body) {
   return { success: true };
 }
 // ⑥ [2026.10.22] 소통 이음매 점검 — 세무사님 "시스템 변경시 소통점검이 보안점검처럼 항상 이루지도록 하는 대책을 마련하라"
-//  배포 직후 점검(Code.js deploySmoke_)이 배포마다(PC·📥·↩) 자동으로 부른다. 토큰 0 — AI를 부르지 않고 "말이 오가는 길"이 살아 있는지만 본다.
-//  새 AI 경로·도구·소통 길을 만들면 여기 한 줄을 더한다(Claude작업원칙 L2_comm.md). 끊긴 길은 오류 기록 → 주간 개선 보고서·🐞 카드에 뜬다.
+//  배포 직후 점검(Code.js deploySmoke_)이 배포마다(PC·「수정 반영」·「되돌리기」) 자동으로 부른다. 토큰 0 — AI를 부르지 않고 "말이 오가는 길"이 살아 있는지만 본다.
+//  새 AI 경로·도구·소통 길을 만들면 여기 한 줄을 더한다(Claude작업원칙 L2_comm.md). 끊긴 길은 오류 기록 → 주간 개선 보고서·설정 › 운영·반영 탭 「운영 버전·오류 기록」 카드에 뜬다.
 var COMM_SEAM_TEST_SAID_ = '소통점검시험말씀', COMM_SEAM_TEST_CHAT_ = '소통점검시험대화';
 function commSeamList_() {
   var toolNames = function (arr) { return (arr || []).map(function (t) { return t && t.name; }); };
@@ -500,13 +500,13 @@ function commSeamList_() {
     { 길: '넥스 서식 PDF 제안 카드 → 화면(client:printPdf) · 장부 받을 서류 → 증빙목록 제안(11-12 계획서 ①②)', fn: function () { var p = typeof JOB_PROPOSE_ACTIONS_ !== 'undefined' ? JOB_PROPOSE_ACTIONS_.print_pdf : null; if (!p || p.gas !== 'client:printPdf') return '제안 종류 print_pdf 없음'; if (typeof ledgerEvProposeFromAsk_ !== 'function') return '장부 질문 → 증빙목록 제안 함수 없음'; return ''; } },
     { 길: '넥스 → 대시보드 할 일·상담 받은함·서류 정리·환율(11-12 넥스 길)', fn: function () { var miss = need(lookupKinds(), ['followup', 'todo', 'consult_inbox'], 'job_lookup kind'); if (miss) return miss; var ct = chatTools(); if (ct.indexOf('followup_note') === -1 || ct.indexOf('lookup_exchange_rate') === -1) return '대화창 도구에 followup_note 또는 lookup_exchange_rate 없음'; if (leadTools().indexOf('doc_organize') === -1) return '사건 도구에 doc_organize 없음'; if (typeof followupChange_ !== 'function' || typeof consult_inboxList_ !== 'function' || typeof handleLookupExchangeRate !== 'function') return '받칠 서버 함수가 없음'; return ''; } },
     // [2026.11.12] 건전세정 사례 모음 — 세무사님 화면(🧾 건전세정 탭·사건 머리줄 「건전세정 사례로」)과 넥스 도구 tax_gap_case가 같은 서버 함수(TaxGap.js)·같은 폴더를 본다
-    // [2026.11.20] 금융거래 원시파일 한 파일로 합치기 — 1분 틱이 저절로 합치고(finAutoRun_), 세무사님 화면(💰 결과 보기)과 넥스 도구 bank_merge는 같은 금융거래 서버(gs-fin)에서 결과를 읽는다(FinProxy.js)
+    // [2026.11.20] 금융거래 원시파일 한 파일로 합치기 — 1분 틱이 저절로 합치고(finAutoRun_), 세무사님 화면(「💰 금융거래」 창)과 넥스 도구 bank_merge는 같은 금융거래 서버(gs-fin)에서 결과를 읽는다(FinProxy.js)
     { 길: '1분 틱 저절로 → 금융거래 합치기 서버 · 넥스·화면 결과 읽기(bank_merge·💰, 11-20)', fn: function () { if (leadTools().indexOf('bank_merge') === -1) return '사건 대화 도구에 bank_merge 없음'; if (typeof finProxyNex_ !== 'function' || typeof finAutoRun_ !== 'function') return 'FinProxy.js 없음'; if (String(cpWatchTick_).indexOf('finAutoRun_') === -1) return '1분 틱(cpWatchTick_)이 금융거래 자동 합치기를 부르지 않음'; if (!FIN_SERVER_URL_) return '금융거래 서버 주소 없음(첫 배포 전)'; var r = UrlFetchApp.fetch(FIN_SERVER_URL_, { muteHttpExceptions: true }); var j = null; try { j = JSON.parse(r.getContentText()); } catch (e) {} return j && j.server === 'job-fin' ? '' : '금융거래 서버가 답하지 않음(HTTP ' + r.getResponseCode() + ')'; } },
     // [2026.11.25] 넥스가 금융 시트에 쓰는 길 — 세무사님이 넥스를 부르셨을 때만(bank_note → 금융거래 서버 fin_nex_note → 다시 셈). 밤·자동 넥스 도구 목록(NR_READ_TOOLS_)에는 넣지 않는다
     { 길: '넥스 → 금융거래 분석 보태기(bank_note, 부르실 때만, 11-25)', fn: function () { if (leadTools().indexOf('bank_note') === -1) return '사건 대화 도구에 bank_note 없음'; if (typeof finProxyNexNote_ !== 'function') return 'FinProxy.js finProxyNexNote_ 없음'; if (typeof NR_READ_TOOLS_ !== 'undefined' && NR_READ_TOOLS_.test('bank_note')) return '밤·자동 넥스가 bank_note를 쓸 수 있음(부르실 때만이어야 함)'; return ''; } },
     // [2026.11.27] 상속 사건 「이 사건 처리하자」 → 넥스가 맨 먼저 금융거래 여쭐 것 채우기(bank_note) → 개별검토서_금융거래 읽기 → 종합검토서 반영(세무사님 11-27)
     { 길: '상속 사건 처리 → 넥스 금융거래 먼저(bank_note → 개별검토서_금융거래 → 종합검토서, 11-27)', fn: function () { if (typeof nxCaseChatGuide_ !== 'function') return 'AiLeadLive.js nxCaseChatGuide_ 없음'; var g = nxCaseChatGuide_('x'); if (g.indexOf('[상속 사건 — 금융거래 먼저]') === -1) return '사건 지시문에 상속 금융거래 순서 없음'; var t = typeof nxCaseChatToolNames_ === 'function' ? nxCaseChatToolNames_() : leadTools(); var miss = ['bank_merge', 'bank_note', 'file_read', 'report_parts'].filter(function (n) { return t.indexOf(n) === -1; }); return miss.length ? '사건 대화 도구에 ' + miss.join('·') + ' 없음' : ''; } },
-    // [2026.11.24] 금융거래 2단계 — 1분 틱이 1단계를 본 뒤 금융거래 서버가 같은 시트에 사전증여·추정상속 선제 검토를 더하고(finRvRun_), 바뀌면 사건 기록부에 한 줄 → 넥스 bank_merge·💰 창이 요약을 읽고 밤 검토서 갱신도 읽는다
+    // [2026.11.24] 금융거래 2단계 — 1분 틱이 1단계를 본 뒤 금융거래 서버가 같은 시트에 사전증여·추정상속 선제 검토를 더하고(finRvRun_), 바뀌면 사건 기록부에 한 줄 → 넥스 bank_merge·「💰 금융거래」 창이 요약을 읽고 밤 검토서 갱신도 읽는다
     { 길: '금융거래 2단계 — 1분 틱 → 금융거래 서버 추려내기(짚을 곳 A~D·§15·§13) → 사건 기록부 한 줄 · 넥스 bank_merge·💰 요약 · 밤 검토서 갱신(11-24)', fn: function () { if (typeof finReviewLine_ !== 'function') return 'FinProxy.js finReviewLine_ 없음'; if (String(finAutoRun_).indexOf('finReviewLine_') === -1) return '1분 틱이 2단계 결과를 기록하지 않음'; if (String(finProxyNex_).indexOf('검토') === -1) return '넥스 bank_merge가 2단계 요약을 안 돌려줌'; if (typeof NR_READ_TOOLS_ !== 'undefined' && !NR_READ_TOOLS_.test('bank_merge')) return '밤 검토서 갱신이 bank_merge를 못 씀'; var t = finReviewLine_({ changed: true, 요약: { 짚을곳: { A: 1, B: 0, C: 0, D: 0, 남은것: 1 }, 상속개시일: '', 추정상속: [] } }); return /짚을 곳 A1/.test(t) ? '' : '2단계 기록 줄 모양 이상'; } },
     // [2026.11.25] 금융거래 3단계 — 금융거래 서버가 증감분석·분석대상자·자체 학습 뒤 사건 폴더 「보고서/개별검토서_금융거래.md」의 GAS 칸을 채우고, 밤 내부검토서 갱신(넥스)이 같은 파일의 의견 문단을 다듬는다(GAS 칸은 넥스가 손대지 않는 문단으로 잡힘)
     { 길: '금융거래 3단계 — 금융거래 서버 보고서 GAS 칸(개별검토서_금융거래.md) → 밤 내부검토서 갱신(넥스) 의견 문단(11-25)', fn: function () { if (typeof NR_REVIEW_RE_ === 'undefined' || !NR_REVIEW_RE_.test('개별검토서_금융거래.md')) return '밤 내부검토서 갱신이 개별검토서_금융거래.md를 안 봄'; if (typeof finProxyNex_ !== 'function') return 'FinProxy.js finProxyNex_ 없음'; return ''; } },
@@ -556,7 +556,7 @@ function commSeamList_() {
     // [2026.10.28 시정 2단계] 질문·결정은 장부 줄 — 저장 입구(caseProcLoad_·caseProcPatch_)가 장부에서 붙이고 떼며, 직결 서비스는 장부를 받아 돌고 돌려준다(t6RecordForReader_ → t6MergeLedger_)
     { 길: 'GAS 물음 → 넥스 차례(미리 읽기 틱이 넥스를 먼저 깨움, 진행 사건만) → 못 정한 것만 세무사님 차례(묶음)', fn: function () { if (typeof ledgerQGroup_ !== 'function' || typeof ledgerQTurnOf_ !== 'function') return '장부 차례·묶음 함수가 이 판에 없음'; if (typeof cpNexQuestionWake_ !== 'function' || typeof cpNexQEnqueue_ !== 'function') return '넥스 물음 풀기(선처리)가 없음'; if (typeof awQuestionsNightly_ !== 'function') return '밤 점검 줄 세우기가 없음'; var q = ledgerQRead_('__seam_check__'); return Array.isArray(q.remaining) ? '' : '장부 질문 읽기가 차례를 싣지 않음'; } }, // [2026.11.12 넥스 질문 정리 ⑥]
     { 길: '질문·결정 = 장부 한 곳(화면·넥스·직결 서비스·점검기 같은 길)', fn: function () { if (typeof ledgerQWrite_ !== 'function' || typeof ledgerQRead_ !== 'function') return '장부 질문 함수가 이 판에 없음'; if (typeof caseProcQHydrate_ !== 'function' || typeof caseProcQSplit_ !== 'function') return '저장 입구가 장부로 잇지 않음'; if (typeof t6MergeLedger_ !== 'function') return '직결 서비스 장부 합치기 없음'; var sp = caseProcQSplit_({ remaining: [1], decisions: { a: 1 }, x: 1 }); return (!('remaining' in sp.file) && !('decisions' in sp.file) && sp.file.x === 1) ? '' : '저장 파일에 질문·결정이 남음'; } },
-    // [2026.10.29] 사건 장부의 바탕 — 서류 사실·서류끼리 맞대기·칸으로 간 길이 교차검증(처리개요)·직결 서비스·화면 「🔄 서류 사실 다시 모으기」에서 장부 짝 파일로, 화면 📒 ①②③으로 세무사님께
+    // [2026.10.29] 사건 장부의 바탕 — 서류 사실·서류끼리 맞대기·칸으로 간 길이 교차검증(처리개요)·직결 서비스·「사실(장부)」 화면 「서류 사실 다시 모으기」 단추에서 장부 짝 파일로, 「사실(장부)」 화면 ①②③으로 세무사님께
     { 길: '사건 흐름 한 바퀴(의뢰서 가설 → 사건개요 → 확보할 증빙 → 질문) ← 폴더 변동·세무사님 화면 저장·답·넥스 가설 → 장부·화면(⓪ 사건 흐름)', fn: function () { if (typeof caseFlowRound_ !== 'function' || typeof ledgerFromCaseWrite_ !== 'function' || typeof ledgerHypPut_ !== 'function' || typeof ledgerFlowView_ !== 'function') return '사건 흐름 층·한 바퀴 함수가 이 판에 없음'; if (typeof cpFlowQueueAdd_ !== 'function' || typeof cpFlowQueueRun_ !== 'function') return '한 바퀴 줄(폴더 변동·화면 저장·답 → 틱)이 없음'; if (typeof ledgerFlowBrief_ !== 'function') return '사건 화면마다 맨 위 장부 띠가 부르는 입구(ledgerFlow)가 없음'; if (typeof caseProcGraspMore_ !== 'function') return '의뢰서에서 물건·거래·쟁점 뽑기가 없음'; var L = { rows: {}, log: [], ov: {}, hyp: { claims: [{ f: '상대방', v: '홍길동', srcs: ['의뢰서.md'], by: 'GAS' }] } }; ledgerOvFromHypInner_(L); if (!(L.ov['ov.상대방'] && L.ov['ov.상대방'].state === '가설')) return '가설이 사건개요 층에 「가설」로 서지 않음'; var got = []; caseProcGraspMore_('서울특별시 강남구 대치동 316 아파트 양도. 1세대1주택 비과세 검토', { 세목: 'transfer' }, function (f, v) { got.push(f); }, 'x'); return got.indexOf('쟁점') !== -1 && got.indexOf('물건') !== -1 ? '' : '의뢰서 글에서 쟁점·물건을 못 뽑음'; } },
     // [2026.10.29 넥스 1~4] 세무사님 "ai가 처리할때는 사건장부 속의 정보를 적재적소에 제대로 활용하지 못하고 있다는 것인가?" → "그래라" — 장부 → 넥스(지휘·대화창) 길과, 중요한 순간 GAS → 넥스 → 세무사님 길
     // [2026.10.31 세 길 합치기 3] 넥스가 칸에 값을 넣는 세 길(질문 답·확정 칸 고치기·장부 적기)이 모두 ledgerNexGate_ 문을 지나는지, 서류 근거가 원문 대조로 걸리는지
@@ -585,7 +585,7 @@ function commSeamList_() {
       if (String(nxCaseChatGuide_('x')).indexOf('잠정치') === -1) return '사건을 맡은 넥스 지시문에 잠정치 방식이 없음';
       return '';
     } },
-    // [2026.10.30 근거 확인 — 세무사님 "4번 시험사건에 내가 일일이 그런 걸 확인할 시간이 없다"] 보고서 저장 → GAS 근거 대조 → 보고서 끝 표·넥스에게 [근거 확인]·장부 보고서 칸 → 📒 ⑥ 🔎
+    // [2026.10.30 근거 확인 — 세무사님 "4번 시험사건에 내가 일일이 그런 걸 확인할 시간이 없다"] 보고서 저장 → GAS 근거 대조 → 보고서 끝 표·넥스에게 [근거 확인]·장부 보고서 칸 → 「사실(장부)」 화면 「자문」 탭 「근거 확인」
     // [2026.10.30 고침] GAS는 넥스 글을 바꾸지 않는다 — 대조 결과는 넥스에게 돌려주고 장부에만(세무사님 "일방통행식 일만")
     { 길: '넥스 보고서 저장(넥스 글 그대로) → 근거 대조(조문·판례·심판례, GAS) → 넥스에게 결과·넥스가 고침·장부 ⑥ 자문 · 세무사님 🔎 근거 확인', fn: function () {
       if (typeof citeCheck_ !== 'function' || typeof citeNexNote_ !== 'function' || typeof citeLedgerMark_ !== 'function' || typeof ledgerCiteRun_ !== 'function') return '근거 대조 도구(CiteCheck.js)가 이 판에 없음';
@@ -596,8 +596,8 @@ function commSeamList_() {
       if (String(nxCaseChatGuide_('x')).indexOf('예상 반박과 대응') === -1) return '넥스 지시문에 근거 확인·예상 반박 규칙이 없음';
       return '';
     } },
-    // [2026.10.30 복합 자문 — 세무사님 "권하는 안대로"] 새 사건 개요 → 의뢰서·넥스 요약 / 문의 장부·함께 보는 세목 → 세무사님 📒 ⑥·넥스 두 입구 / 보고서 저장 → 넥스에게만 문의 답 현황
-    { 길: '새 복합 자문 사건 → 복합 자문 의뢰서 · 새 사건 개요 → 넥스 장부 요약 · 문의 칸·함께 보는 세목(세무사님 📒 ⑥ = 넥스 do=advice·do=taxes) → 세목별 장부 계산 → 보고서 저장 때 넥스에게 문의 답 현황', fn: function () {
+    // [2026.10.30 복합 자문 — 세무사님 "권하는 안대로"] 새 사건 개요 → 의뢰서·넥스 요약 / 문의 장부·함께 보는 세목 → 세무사님 「사실(장부)」 화면 「자문」 탭·넥스 두 입구 / 보고서 저장 → 넥스에게만 문의 답 현황
+    { 길: '새 복합 자문 사건 → 복합 자문 의뢰서 · 새 사건 개요 → 넥스 장부 요약 · 문의 칸·함께 보는 세목(세무사님 「사실(장부)」 화면 「자문」 탭 = 넥스 do=advice·do=taxes) → 세목별 장부 계산 → 보고서 저장 때 넥스에게 문의 답 현황', fn: function () {
       if (typeof work_intakeTaxCount_ !== 'function' || String(typeof work_createCase0_ === 'function' ? work_createCase0_ : '').indexOf("['복합자문']") === -1) return '새 복합 자문 사건에 복합 자문 의뢰서(의뢰서_복합자문)가 골라지지 않음';
       if (String(ledgerNexBrief_).indexOf('의뢰개요') === -1) return '넥스 장부 요약에 새 사건 개요가 없음';
       if (typeof ledgerTaxesSet_ !== 'function' || typeof ledgerInqStatus_ !== 'function' || !LEDGER_ADV_KINDS_['문의']) return '함께 보는 세목·문의 칸이 이 판에 없음';
@@ -1244,7 +1244,7 @@ function kakaoErrorsRecent_(days) {
 }
 // ⑤ 대시보드·설정 카드용 한 번에 받기
 function commStatus_() {
-  // [2026.10.20] 끝나지 않은 요청은 개수 제한 없이 전부(오래된 순), 확인완료는 최근 15건 — 대시보드 🛠 개선요구 카드·설정 📝 요청 상태가 같은 자료를 본다
+  // [2026.10.20] 끝나지 않은 요청은 개수 제한 없이 전부(오래된 순), 확인완료는 최근 15건 — 대시보드 「개선요구」 카드가 이 자료를 본다
   var ra = commRequestsAll_(), reqs = ra.open.concat(ra.done);
     return { success: true, changes: commRecentChanges_().slice(0, 12), requests: reqs, openRequests: ra.open, doneRequests: ra.done,
     oldestDays: ra.open.length ? ra.open[0].days : 0, urgent: ra.open.filter(function (r) { return r.urgent && /접수|재오픈/.test(r.status); }).length,
@@ -1303,7 +1303,7 @@ function commRoutineLog_() {
   var pcTodo = last ? (last.skipped || []).filter(function (s) { return s && s.pc; }) : [];
   return { last: last, recent: arr.slice(-6).reverse(), weekStart: mondayStr, missing: pastMon10 && !thisWeek.length, pcTodo: pcTodo };
 }
-// 🔑 OpenRouter 키 넣기(세무사님이 직접 입력 — 값은 되돌려 주지 않음)
+// OpenRouter 키 넣기(「위원 상태」 목록의 「넣기」 단추)(세무사님이 직접 입력 — 값은 되돌려 주지 않음)
 var AI_KEY_NAMES_ = ['OPENROUTER_API_KEY'];
 function aiSetKey_(body) {
   var name = String(body && body.name || ''), value = String(body && body.value || '').trim();

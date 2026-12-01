@@ -872,7 +872,7 @@ async function rwLoadFileById_(fileId, loadOpts){
     if (data.folderId) doc.folderId = data.folderId; // [2026.11.13] 이 파일이 든 폴더(.html 발행본도) — PDF를 원본과 같은 폴더에 저장
   } else {
     let docType = rwGuessDocTypeFromFilename_(name);
-    // [2026.10.20] 설정 🧭 시스템 관리에서 연 지침 파일(마스터 프로필 등)은 보고서가 아니라 문서유형을 묻지 않는다(기본 모양)
+    // [2026.10.20] 설정 › 시스템 관리 탭에서 연 지침 파일(마스터 프로필 등)은 보고서가 아니라 문서유형을 묻지 않는다(기본 모양)
     // [2026.11.27] 의뢰서(의뢰서_○○)는 보고서가 아니라 문서유형을 묻지 않는다(기본 모양)
     if (!docType && !(loadOpts && loadOpts.noDocTypeAsk) && !/^의뢰서[_ ]/.test(name)) docType = await rwAskDocTypeForFile_(rawName);
     const theme = docType ? (RW_DOC_TYPE_THEME_[docType] || 'memo') : 'memo';
@@ -2590,7 +2590,7 @@ function updateSaveToDriveButton(){
 }
 
 // [2026.09] 이 버튼은 이제 "내부보고서" 폴더에 원본(.md)만 저장한다 — 검토서든, 아직 고객에게
-// 안 낸 외부보고서 초안이든 전부 여기 있다가, "📤 고객에게 발행"을 눌러야만 그 순간의 완성본
+// 안 낸 외부보고서 초안이든 전부 여기 있다가, 「📤 발행」을 눌러야만 그 순간의 완성본
 // (.html)이 고객이 보는 "보고서" 폴더로 나간다(publishToCustomer 참고). "파일에서 불러오기"로
 // 연 순수 HTML 문서(format:'html', 렌더링 구분이 없는 문서)는 예전처럼 파일 하나만 그대로
 // 덮어쓴다.
@@ -2667,7 +2667,7 @@ async function saveToDrive(){
     if (rwIdxCase_) body.reportMeta = { caseId: rwIdxCase_.id, 고객명: rwIdxCase_.고객명, 사건명: rwIdxCase_.사건명, published: false, docType: d.docType || '' };
     const data = await callGas('uploadFile', body);
     if (data && data.error) throw new Error(data.error);
-    // [2026.10.20] 시스템 지침 파일(설정 🧭 시스템 관리)은 서버가 직전 판을 같은 폴더 _이전판에 보관한다(SysAdmin.js)
+    // [2026.10.20] 시스템 지침 파일(설정 › 시스템 관리 탭)은 서버가 직전 판을 같은 폴더 _이전판에 보관한다(SysAdmin.js)
     flashSaveState(data && data.systemFile && data.backedUp ? '드라이브에 저장됨 — 직전 판은 같은 폴더 _이전판에 보관' : '드라이브에 저장됨');
     // [2026.09 신규] 방금 저장한 내용을 스냅샷으로 남겨둔다 — rwHasUnsavedDriveChanges_가
     // "그 뒤로 또 고쳤는지"를 판단하는 기준이 된다(창 닫기/화면 이동 경고용).

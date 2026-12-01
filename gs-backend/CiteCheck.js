@@ -6,7 +6,7 @@
 //   그래도 남으면 ❌ 표시한 채 저장·알림.
 // 실측(10-30): 국가법령정보센터 번호 찾기로 대법원 판례·조세심판원 결정은 찾아진다(밤샘 넥스 인용 6건 모두 실재). 국세청 예규(서면·사전·재산세과 등)는
 //   그곳에 없어 자동 확인 못 함 → ❓로 정직하게 표시(국세법령정보시스템에서 확인).
-// 같은 도구를 세무사님 화면(📒 ⑥ 자문 🔎 근거 확인)·넥스(case_ledger do=check_refs)·넥스 보고서 저장(자동)이 함께 쓴다.
+// 같은 도구를 세무사님 화면(「사실(장부)」 화면 「자문」 탭 「근거 확인」 단추)·넥스(case_ledger do=check_refs)·넥스 보고서 저장(자동)이 함께 쓴다.
 // ============================================================
 var CITE_TABLE_MARK_ = '## 근거 확인표 (GAS 자동 대조';
 var CITE_REMOTE_MAX_ = 20;   // 판례·심판례 번호 찾기 한도(한 번 확인에) — 넘으면 ❓
@@ -177,7 +177,7 @@ function citeNexNote_(res) {
     + (cases.length ? '\n판례·심판례 결론: ' + cases.map(function (x) { return x.근거 + ' ' + x.결론; }).join(' / ').slice(0, 600) + ' — 각 결론이 보고서 주장 방향과 맞는지 보고, 반대 결론을 유리한 근거처럼 쓴 곳은 고쳐라.' : '');
 }
 
-// 장부 보고서 칸에 확인 결과를 남긴다(세무사님 화면 📒 ⑥ 자문에 보임)
+// 장부 보고서 칸에 확인 결과를 남긴다(세무사님 화면 「사실(장부)」 화면 「자문」 탭에 보임)
 function citeLedgerMark_(c, advId, res) {
   if (!c || !advId || !res || !res.items) return;
   try {
@@ -192,7 +192,7 @@ function citeLedgerMark_(c, advId, res) {
   } catch (e) { }
 }
 
-// 📒 ⑥ 자문 🔎 근거 확인 · 넥스 case_ledger do=check_refs — 장부의 보고서 파일과 근거 항목을 모두 다시 대조
+// 「사실(장부)」 화면 「자문」 탭 「근거 확인」 단추 · 넥스 case_ledger do=check_refs — 장부의 보고서 파일과 근거 항목을 모두 다시 대조
 function ledgerCiteRun_(c, body, who) {
   body = body || {};
   const lists = ledgerAdvList_(ledgerLoad_(c.id)), done = [];

@@ -1,4 +1,4 @@
-// [2026.10.20] 설정 🧭 시스템 관리 — 세무사님 "장기계획이나 마스터파일 등 시스템이 참고해야 할 파일을 내가 직접 보고서작성처럼
+// [2026.10.20] 설정 › 시스템 관리 탭 — 세무사님 "장기계획이나 마스터파일 등 시스템이 참고해야 할 파일을 내가 직접 보고서작성처럼
 // 만들고 수정하고 조회할 수 있어야 하는 거 아닌가?". 예전엔 이 파일들이 드라이브 여기저기에 있어 직접 찾아 열어야만 볼 수 있었다.
 // 화면은 manage/sysadmin.html(설정 카드). 여기서는 ① 목록(어디 있고, 시스템이 어디에 쓰고, 언제 고쳤나) ② 새 업무관리자 지침 만들기
 // ③ 작성관리에서 이 파일을 저장할 때 직전 판을 같은 폴더 "_이전판"에 보관(aiSaveBackupPrev_ 재사용 — Code.js handleUploadFile이 부름)만 한다.
@@ -19,7 +19,7 @@ var SYSADMIN_USES_ = {
   // toolListBusinessManagers(이름 + 첫 줄) → toolLoadBusinessManager(전체), 야간점검 toolAuditBusinessManagers
   bm: 'AI가 질문을 받으면 업무관리자 목록(파일 이름 + 첫 줄)을 보고, 관련 있는 지침을 골라 전체를 불러 읽습니다. 그래서 첫 줄은 "이 파일이 다루는 것 한 줄"이어야 합니다. '
     + '새벽 자기점검이 관리자들끼리 모순·중복이 없는지 봅니다.',
-  // Followup.js followupGet_/followupChange_ — 대시보드 📋 카드
+  // Followup.js followupGet_/followupChange_ — 대시보드 「답하실 것」 카드
   followup: '오늘 화면 「답하실 것」 카드의 「확인조치사항」 묶음의 원본입니다. 작업하던 Claude 세션들이 세무사님이 확인·결정하실 일을 "- [ ]" 줄로 적어 둡니다. 체크·고치기·추가는 설정 › 시스템 관리의 확인조치사항 카드에서 하세요.',
   // processImprovementRequests(새벽) — 지난번 처리한 글자 수 뒤에 늘어난 부분만 새 요청으로 기록, 개선 후보 보고서가 읽음
   improve: '오른쪽 아래 💬 단추(개선 건의 적기, Alt+Q)가 끝에 덧붙이는 파일입니다. 서버가 "지난번에 처리한 글자 수" 뒤에 늘어난 부분만 새 요청으로 가려내 개선 후보 보고서(웹 Claude Code 주간 점검)에 올립니다. '
@@ -150,7 +150,7 @@ function sysAdminList_() {
     items = items.concat(bms);
   } else warn.push('업무관리자 폴더가 설정되어 있지 않습니다(스크립트 속성 BUSINESS_MANAGER_FOLDER_ID).');
 
-  // [2026.10.31] 확인조치사항은 목록에서 뺌 — 세무사님 "권장안대로": 세무사님 결정은 대시보드 📋 확인조치사항 카드 한 곳에서(같은 파일을 두 화면에서 보이던 중복)
+  // [2026.10.31] 확인조치사항은 목록에서 뺌 — 세무사님 "권장안대로": 세무사님 결정은 대시보드 「답하실 것」 카드 한 곳에서(같은 파일을 두 화면에서 보이던 중복)
 
   return { success: true, items: items, warn: warn, canCreateBm: !!bmFolder };
 }

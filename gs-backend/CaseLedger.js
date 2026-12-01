@@ -79,7 +79,7 @@ function ledgerFile_(caseId, create) {
 }
 // [2026.10.29 장부 하나로] 세무사님 "칸장부와 바탕장부가 분리되어 있으면 정보의 질이 떨어질 수 있고 중복관리의 문제만 생기는 것이 아닌가?" / "처음부터 그랬어야지"
 //  서류 사실·서류끼리 맞대기·폴더 파일 장부(kb)를 칸(rows)과 같은 파일 하나에 두고 같은 잠금 안에서 함께 쓴다. 칸마다 그 값을 말한 서류 사실 번호(fx)를 쓸 때마다 다시 잇는다
-//  kbFrom: 예전 짝 파일(<사건ID>.바탕.json)을 옮겨 왔는지 — '없음'이면 옮길 것이 없다(새 장부·🧪 점검기 모래상자)
+//  kbFrom: 예전 짝 파일(<사건ID>.바탕.json)을 옮겨 왔는지 — '없음'이면 옮길 것이 없다(새 장부·정답지 점검기 모래상자)
 function ledgerEmpty_(caseId) { return { caseId: String(caseId || ''), rows: {}, log: [], at: '', kbFrom: '없음' }; }
 // 한 실행 안의 읽기 메모 — 사건 처리 저장 파일을 불러올 때마다(질문·결정을 장부에서 붙임) 드라이브를 다시 읽지 않게. 쓰기(ledgerMutate_)는 잠금 안에서 늘 새로 읽고, 쓴 뒤 메모를 바꾼다
 var LEDGER_MEMO_ = {};
@@ -1668,7 +1668,7 @@ function ledgerToolRun_(input, by) {
   else if (d === 'advice_view') r = { ok: true, 자문: ledgerAdvBrief_(c) }; // 자문 장부 보기(읽기만)
   else if (d === 'cite') { const ce = typeof caseProcCalcCite_ === 'function' ? caseProcCalcCite_(c, input.id) : null; r = ce ? Object.assign({ ok: true }, ce) : { ok: false, error: '그 계산 저장본이 이 사건에 없음: ' + (input.id || '') }; } // [2026.10.30] 저장본 하나 인용(입력·결과 — 보고서 숫자의 원천)
   else if (d === 'judge') r = ledgerJudgeRun_(c, input, who); // [2026.11.01 종합판정 ①] 비과세·공제·감면 종합판정(지금은 1세대1주택) — 화면 「판정」·judge_tax_relief와 같은 함수
-  else if (d === 'check_refs') r = ledgerCiteRun_(c, input, who); // [2026.10.30 근거 확인 — 세무사님 "권하는 안대로"] 보고서·근거 칸의 조문·판례·심판례를 원문과 대조(📒 ⑥ 🔎와 같은 함수)
+  else if (d === 'check_refs') r = ledgerCiteRun_(c, input, who); // [2026.10.30 근거 확인 — 세무사님 "권하는 안대로"] 보고서·근거 칸의 조문·판례·심판례를 원문과 대조(「사실(장부)」 화면 「근거 확인」과 같은 함수)
   // [2026.11.01 물건 장부] 물건 목록 보기·더하기/고치기·지우기·양도 자산으로 보내기(📒 물건 탭과 같은 함수)
   else if (d === 'objects') r = ledgerObjList_(c);
   else if (d === 'object') r = ledgerObjSet_(c, input, kind === '세무사님' ? '세무사님' : '넥스');
@@ -1726,18 +1726,18 @@ function ledgerApi_(c, body) {
     case 'ledger': return ledgerView_(c);
     case 'ledgerAsk': return ledgerAsk_(c.id, Object.assign({}, body, { by: body.by || who }));
     case 'ledgerCalc': return ledgerCalcRun_(c, { by: body.by || who, name: body.name, over: body.over, why: body.why, chainFrom: body.chainFrom, chainHeir: body.chainHeir, chainShare: body.chainShare, priorPaidTax: body.priorPaidTax /* [2026-11-12 3차 ②] 경정청구 당초 낸 세액 — 예전엔 이 입구가 넘기지 않아 돌려받을 세액 줄이 안 나왔다 */, tax: body.tax ? ledgerTaxCode_(body.tax) || String(body.tax) : '' });
-    case 'ledgerTaxes': return ledgerTaxesSet_(c, body, body.by || who); // [2026.10.30 복합 자문] 📒 ⑥ 함께 보는 세목 — 넥스 case_ledger do=taxes와 같은 함수
+    case 'ledgerTaxes': return ledgerTaxesSet_(c, body, body.by || who); // [2026.10.30 복합 자문] 「사실(장부)」 화면 「자문」 탭 함께 보는 세목 — 넥스 case_ledger do=taxes와 같은 함수
     case 'ledgerLookup': return ledgerLookup_(c, body, body.by || who); // [2026.10.29 계획서 3판] 📒 ⑤ 도구 — 넥스 case_ledger와 같은 함수
     case 'ledgerEstimate': return ledgerEstimate_(c, body, body.by || who);
     case 'ledgerCompare': return ledgerCompare_(c, body, body.by || who);
-    case 'ledgerAdvice': return ledgerAdvPut_(c, body, body.by || who); // [2026.10.30 2단계] 📒 ⑥ 자문 — 넥스 case_ledger do=advice와 같은 함수
+    case 'ledgerAdvice': return ledgerAdvPut_(c, body, body.by || who); // [2026.10.30 2단계] 「사실(장부)」 화면 「자문」 탭 — 넥스 case_ledger do=advice와 같은 함수
     case 'ledgerAdviceView': return { ok: true, 자문: ledgerAdvBrief_(c) };
-    case 'ledgerCite': return ledgerCiteRun_(c, body, body.by || who); // [2026.10.30] 📒 ⑥ 🔎 근거 확인 — 넥스 case_ledger do=check_refs와 같은 함수
+    case 'ledgerCite': return ledgerCiteRun_(c, body, body.by || who); // [2026.10.30] 「사실(장부)」 화면 「자문」 탭 「근거 확인」 — 넥스 case_ledger do=check_refs와 같은 함수
     case 'ledgerObjects': return ledgerObjList_(c); // [2026.11.01 물건 장부] 📒 물건 탭 — 넥스 case_ledger do=objects·object·object_drop·object_sell과 같은 함수
     case 'ledgerObjSet': return ledgerObjSet_(c, body, body.by || who);
     case 'ledgerObjDrop': return ledgerObjDrop_(c, body, body.by || who);
     case 'ledgerObjSell': return ledgerObjSell_(c, body, body.by || who);
-    // [2026.11.01 복잡사건] 👪 가족 탭 — 넥스 case_ledger do=family·person·transfer·family_drop·chain·plan과 같은 함수(FamilyMap.js)
+    // [2026.11.01 복잡사건] 가족 탭 — 넥스 case_ledger do=family·person·transfer·family_drop·chain·plan과 같은 함수(FamilyMap.js)
     case 'ledgerFamily': return famView_(c);
     case 'ledgerFamPerson': return famPersonSet_(c, body, body.by || who);
     case 'ledgerFamTransfer': return famTransferSet_(c, body, body.by || who);
@@ -1819,7 +1819,7 @@ function ledgerKbOfferInner_(L, kbFacts) {
   return added;
 }
 // [2026.10.29 장부 하나로] 바탕(kb)은 칸 장부 파일 안 L.kb — 따로 두던 짝 파일(<사건ID>.바탕.json)은 처음 쓸 때 한 번 옮겨 오고 더는 쓰지 않는다.
-//  ledgerKbLoad_·ledgerKbStore_는 이름만 남긴 입구(직결 서비스·t6MergeLedger_가 부름) — 둘 다 칸 장부(ledgerLoad_·ledgerMutate_)를 거친다. 🧪 모래상자는 칸 장부만 바꿔 끼우면 바탕도 같이 메모리로 간다
+//  ledgerKbLoad_·ledgerKbStore_는 이름만 남긴 입구(직결 서비스·t6MergeLedger_가 부름) — 둘 다 칸 장부(ledgerLoad_·ledgerMutate_)를 거친다. 정답지 점검기 모래상자는 칸 장부만 바꿔 끼우면 바탕도 같이 메모리로 간다
 function ledgerKbOldFile_(caseId) {
   try { const it = ledgerFolder_().getFilesByName(String(caseId).replace(/[^\w-]/g, '_') + '.바탕.json'); return it.hasNext() ? it.next() : null; } catch (e) { return null; }
 }
@@ -2135,7 +2135,7 @@ function ledgerKbLink_(rec, o) {
     d: o.d == null ? '' : String(o.d).slice(0, 80), rule: String(o.rule || ''), why: String(o.why || '').slice(0, 200),
     vals: vals.slice(0, 6).map(function (x) { return { v: String(x.v).slice(0, 80), n: x.n || 0, src: String(x.src || '').slice(0, 200) }; }) });
 }
-// 📒 화면 「🔄 서류 사실 다시 모으기」 — 칸 값은 건드리지 않고 폴더 파일 장부·서류 사실·서류끼리 맞대기만 지금 서류로 다시(칸으로 간 길은 다음 처리개요 때 갱신)
+// 「사실(장부)」 화면 「서류 사실 다시 모으기」 단추 — 칸 값은 건드리지 않고 폴더 파일 장부·서류 사실·서류끼리 맞대기만 지금 서류로 다시(칸으로 간 길은 다음 처리개요 때 갱신)
 //  [2026.10.29] 사건 폴더 감시(cpWatchCase_)가 새 파일·바뀐 파일·없어진 파일을 알아채면 그 자리에서도 부른다(opt.what = 무엇 때문에 — 장부 기록에 남음)
 function ledgerKbBuild_(c, opt) {
   opt = opt || {};
@@ -2816,14 +2816,14 @@ function ledgerPubRows_(L) {
 // [2026.10.30 2단계] 자문 장부 — 쟁점·대안·근거·위험·권고·보고서 (전체 설계도 3층 "더할 것")
 // 세무사님 원문(10-29): "도구는 충분한데 왜 도구를 활용하여 고급 자문을 할 수 없냐고?" / "신고사건은 극히 일부분이다" / (10-30) "기존 보고서 모음을 참고하라"
 //  자문의 뼈대(무엇이 쟁점이고, 어떤 대안을 어떤 계산 저장본으로 견주었고, 근거·위험은 무엇이며, 무엇을 권했고, 어느 보고서로 냈는지)를 사실과 같은 장부 한 곳(L.adv)에 둔다.
-//  넥스(case_ledger do=advice)·세무사님 화면(📒 ⑥ 자문)이 같은 함수로 읽고 쓴다. 세무사님이 적은 항목은 넥스가 바꾸지 못한다(칸 장부와 같은 주인 순서).
+//  넥스(case_ledger do=advice)·세무사님 화면(「사실(장부)」 화면 「자문」 탭)이 같은 함수로 읽고 쓴다. 세무사님이 적은 항목은 넥스가 바꾸지 못한다(칸 장부와 같은 주인 순서).
 //  숫자는 여기 적지 않고 계산 저장본 id(calc)로만 잇는다 — 보고서는 저장본에서 인용(암산 금지).
 // ============================================================
 // ============================================================
 // [2026.10.30 복합 자문 — 세무사님 "권하는 안대로"(총괄관리자\복합자문사건_개선_계획서_20261030.md)]
 // 세무사님 원문(10-30): "자문사건으로서 문의사항이 양도 상속 증여 모든 세목에 걸쳐서 질문이 10개이상 되는 복합 사건은 어떻게 처리되는지 점검하라" → "돌리지 말고 개선안을 마련하라" → "권하는 안대로"
 //  사건 하나 = 주 세목(폴더 이름·신고용, 그대로) + 함께 보는 세목(L.taxes). 장부 칸 이름은 세목별로 이미 갈려 있다(c·a = 양도, g = 증여, i = 상속).
-//  함께 보는 세목은 세무사님(📒 ⑥ 자문)과 넥스(case_ledger do=taxes)가 같은 함수로 정한다 — 세무사님이 정하신 목록은 넥스가 바꾸지 못한다.
+//  함께 보는 세목은 세무사님(「사실(장부)」 화면 「자문」 탭)과 넥스(case_ledger do=taxes)가 같은 함수로 정한다 — 세무사님이 정하신 목록은 넥스가 바꾸지 못한다.
 // ============================================================
 var LEDGER_TAX_CODES_ = ['transfer', 'gift', 'inheritance'];
 function ledgerPathTax_(path) { const s = String(path || ''); return /^(c|a)\d*\./.test(s) ? 'transfer' : /^g\d*\./.test(s) ? 'gift' : /^i\d*\./.test(s) ? 'inheritance' : ''; }
@@ -2920,11 +2920,11 @@ function ledgerAdvBrief_(c, L, full) {
   Object.keys(lists).forEach(function (k) { out[k] = lists[k].map(function (x) { const o = { id: x.id, 제목: x.title, 상태: x.status || '', 누가: x.by || '' }; if (x.no) o.번호 = x.no; if (x.tax && x.tax.length) o.세목 = x.tax.map(function (t) { return (typeof CASEPROC_TAX_LABEL_ !== 'undefined' && CASEPROC_TAX_LABEL_[t]) || t; }); if (x.answer) o.답 = String(x.answer).slice(0, 300); if (x.text) o.내용 = String(x.text).slice(0, 300); if (x.calc && x.calc.length) o.저장본 = x.calc.map(cite); if (x.refs && x.refs.length) o.근거 = x.refs; if (x.links && x.links.length) { o.이음 = x.links; o.이음풀이 = x.links.map(function (id) { const e = calcs.filter(function (y) { return y && String(y.id) === String(id); })[0]; return e ? { id: id, 종류: '계산', 이름: e.안 ? e.안.이름 : '기본 저장본' } : rz(id); }); } if (x.file) o.파일 = x.file; if (x.cite) o.근거확인 = { 때: x.cite.at, 수: x.cite.수, 없음: x.cite.bad || [], 목록: citeBriefList_(x.cite.items, full) }; return o; }); });
   // [2026.10.30] 근거 칸 전체 대조 결과(🔎 근거 확인) — 화면·넥스가 같은 것을 본다
   try { const bc = ((L || ledgerLoad_(c.id)).adv || {}).basisCite; if (bc) out.근거칸확인 = { 때: bc.at, 수: bc.수, 목록: citeBriefList_(bc.items, full) }; } catch (e) { }
-  // [2026.10.30 복합 자문] 주 세목·함께 보는 세목과 문의 답 현황 — 화면(📒 ⑥)·넥스가 같은 것을 본다
+  // [2026.10.30 복합 자문] 주 세목·함께 보는 세목과 문의 답 현황 — 화면(「사실(장부)」 화면 「자문」 탭)·넥스가 같은 것을 본다
   try { const L1 = L || ledgerLoad_(c.id), lb = function (t) { return (typeof CASEPROC_TAX_LABEL_ !== 'undefined' && CASEPROC_TAX_LABEL_[t]) || t; }, tx = L1.taxes || {};
     out.세목 = { 주: lb(c.세목), 함께: (tx.list || []).map(lb), 코드: ledgerTaxes_(c, L1), 누가: tx.by || '', 때: tx.at || '' };
     out.문의현황 = ledgerInqStatus_(L1); } catch (e) { }
-  // [2026.11.02 쪼개 처리 ②·⑤·⑦] 물건별 모아 보기 · 쟁점별 처리 점검(쟁점·대안 상태 셈 포함) — 화면(📒 ⑥)·넥스가 같은 것을 본다
+  // [2026.11.02 쪼개 처리 ②·⑤·⑦] 물건별 모아 보기 · 쟁점별 처리 점검(쟁점·대안 상태 셈 포함) — 화면(「사실(장부)」 화면 「자문」 탭)·넥스가 같은 것을 본다
   try { out.물건별 = ledgerAdvByObject_(L0, lists); } catch (e) { out.물건별 = { 오류: e.message }; }
   try { out.처리점검 = ledgerAdvGaps_(lists); } catch (e) { out.처리점검 = { 오류: e.message }; }
   return out;

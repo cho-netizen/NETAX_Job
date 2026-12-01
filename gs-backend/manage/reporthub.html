@@ -75,7 +75,7 @@
     </div>
   </div>
 
-  <!-- [2026.10.13] 🐶 쇼츠 — 순돌이의 세무상식. 보고서 → 쇼츠 대본, 편별 진행(대본·녹음·영상·게시)과 파일을 한곳에.
+  <!-- [2026.10.13] 「쇼츠」 탭 — 순돌이의 세무상식. 보고서 → 쇼츠 대본, 편별 진행(대본·녹음·영상·게시)과 파일을 한곳에.
        파일은 드라이브 0 NETAX/콘텐츠/쇼츠/(편마다 폴더, _기준그림 폴더에 순돌이 원본 그림) -->
   <div id="rhPaneShorts" class="rh-pane" style="display:none;">
     <div class="memo-toolbar tb-row" style="border-top:none; flex-wrap:wrap;">
@@ -425,7 +425,7 @@
       }
     }
 
-    // ---- 🐶 쇼츠 ----
+    // ---- 「쇼츠」 탭 ----
     var rhShortsLoaded_ = false, rhShortsData_ = null, rhShortsUploadTarget_ = null;
     function rhShortsDriveFile_(id){ return 'https://drive.google.com/file/d/' + id + '/view'; }
     function rhLoadShorts_(){
@@ -442,7 +442,7 @@
           (ref ? '<button type="button" class="ghost-btn rhShortsUp" data-folder="' + ref.folderId + '" data-kind="그림"><span class="btn-tx">그림 올리기</span></button> <a class="ghost-btn" href="' + ref.url + '" target="_blank" rel="noopener">📂 열기</a>' : '') +
           '</div>';
         if (res.docs && res.docs.length) html += '<div style="margin-bottom:10px; font-size:12.5px; color:var(--sub);">📄 공통 문서: ' + res.docs.map(function(d){ return '<a href="' + rhShortsDriveFile_(d.id) + '" target="_blank" rel="noopener">' + esc(d.name) + '</a>'; }).join(' · ') + '</div>';
-        if (!res.episodes.length) html += '<div class="empty-row">아직 편이 없습니다. 위에서 보고서를 골라 "🐶 대본 만들기"를 누르거나 "＋ 빈 편"으로 시작하세요.</div>';
+        if (!res.episodes.length) html += '<div class="empty-row">아직 편이 없습니다. 위에서 보고서를 골라 「대본 만들기」를 누르거나 "＋ 빈 편"으로 시작하세요.</div>';
         else {
           html += '<table class="list-table"><tr><th>편</th><th>진행</th><th>단계</th><th></th></tr>';
           res.episodes.forEach(function(e){

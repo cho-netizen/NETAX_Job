@@ -1,4 +1,4 @@
-<!-- [2026.10.19] ⚖️ 법령정보 → 📜 법령 탭 "🤝 판단 대기" 카드 — 앱에만(tools/build-app.js가 lawsearch.html 자리 표시에 끼움). 서버 10MB 한도. -->
+<!-- [2026.10.19] 「⚖️ 법령·서식」 › 「법령」 탭 「법령 판단 대기」 카드 — 앱에만(tools/build-app.js가 lawsearch.html 자리 표시에 끼움). 서버 10MB 한도. -->
 <div class="card" id="jwCard">
   <h3>법령 판단 대기</h3>
   <div class="nx-help" style="margin-bottom:8px;">법령·서식을 정비하며 바로 확인되지 않은 쟁점(⚖️ 법령 안건)입니다. 위원(Gemini API)이 같은 질문지(쟁점·선택지·서식 칸 해설·조문 원문)에 답하고, 근거가 법제처에 실제로 있는지(✔/⚠) 확인한 뒤 회장(Claude)이 결론을 냅니다. 결론이 안 난 것(🙋 결정 필요)만 세무사님이 고릅니다. 엔진은 자동으로 고치지 않습니다.</div>
@@ -11,7 +11,7 @@
 </div>
 <script>
   // ============================================================
-  // [2026.10.19] 판단 대기 쟁점 → 질문지 → 🤝 AI 회의 사이드바(app-only/multiai.html). 세무사님 말씀(원문):
+  // [2026.10.19] 판단 대기 쟁점 → 질문지 → AI 회의 사이드바(app-only/multiai.html). 세무사님 말씀(원문):
   //  "법령을 정비하고 서식을 정비하면서 수정할 내용 중 바로 확인이 되지 않는 것이 있었지? 이것을 설정탭의 ai연합체 기능을 보완하여 해결해 보자."
   //  쟁점 목록 = 드라이브 업무관리자/법령/_판단대기.json(서버 ai_judge_get·ai_judge_save, Federation.js). 만듦: netax-inventory/maps/법령도구/판단대기_만들기.js
   //  질문지는 화면이 만든다(토큰 0): 쟁점 설명·선택지 + 서식 칸 해설(LSI_FORM_MAPS_) + 답 형식 + 정비본 조문 원문(law_lookup_article, 관계법령 모양).
@@ -42,7 +42,7 @@
       jwDoc_ = r.doc; jwRender_(box, filter);
     }).catch(function(e){ box.textContent = '불러오지 못했습니다: ' + (e && e.message || e); });
   }
-  // 설정 🤝 AI 회의 카드도 같은 표를 쓴다(그 카드 상자에 그림)
+  // 「법령 판단 기록」 묶음도 같은 표를 쓴다(그 상자에 그림)
   function jwRenderInto_(box, filter){ return jwLoad_(box, filter); }
   function jwRender_(box, filter){
     box = box || document.getElementById('jwList');

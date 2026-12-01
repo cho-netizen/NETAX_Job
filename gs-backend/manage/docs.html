@@ -2487,7 +2487,7 @@
   var sigPlaceViewportScale = 1.5; // pdf.js 렌더링 배율(포인트 단위를 화면 px로 확대해서 그림)
 
   async function openSignaturePlacement(entry, idx){
-    if (!pdfMgrSignatureBytes){ toast('먼저 "🖋 서명 관리"로 서명을 등록하세요.'); return; }
+    if (!pdfMgrSignatureBytes){ toast('먼저 「서명 관리」로 서명을 등록하세요.'); return; }
     if (!entry.pdfjsDoc){ toast('이 파일은 미리보기를 지원하지 않습니다.'); return; }
     sigPlaceEntryIdx = idx;
     sigPlaceOriginalEntry = entry;
@@ -2945,7 +2945,7 @@
     navigator.clipboard.writeText(md).then(function(){ toast('마크다운 표를 클립보드에 복사했습니다.'); }).catch(function(){ toast('복사에 실패했습니다.'); });
   });
 
-  // ---- 📅 세법 기한계산 — date-fns로 "그 달 말일부터 N개월" 신고기한을 계산 (참고용) ----
+  // ---- 세법 기한계산 — date-fns로 "그 달 말일부터 N개월" 신고기한을 계산 (참고용) ----
   document.getElementById('docsBtnCalcDeadlineRun').addEventListener('click', function(){
     var baseVal = document.getElementById('docsCalcDeadlineBaseDate').value;
     if (!baseVal){ toast('기준일을 먼저 선택하세요.'); return; }

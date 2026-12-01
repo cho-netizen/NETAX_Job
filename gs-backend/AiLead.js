@@ -470,7 +470,7 @@ function caseProcAiExec_(caseId, name, input) {
     }
     else if (name === 'bank_merge') r = typeof finProxyNex_ === 'function' ? finProxyNex_(caseId, input) : { error: '금융거래 합치기 길이 이 판에 없음' };
     else if (name === 'poa_form') r = typeof poaNexTool_ === 'function' ? poaNexTool_(caseId, input) : { error: '위임장 길이 이 판에 없음' }; // [2026-11-27] 세무조사 위임장·위임해지(Poa.js — 화면 보고서 탭 단추와 같은 서버)
-    else if (name === 'bank_note') r =typeof finProxyNexNote_ === 'function' ? finProxyNexNote_(caseId, input) : { error: '금융거래 넥스 쓰기 길이 이 판에 없음' }; // [2026.11.25] 세무사님이 부르신 넥스만 // [2026.11.20] 화면 💰과 같은 서버
+    else if (name === 'bank_note') r =typeof finProxyNexNote_ === 'function' ? finProxyNexNote_(caseId, input) : { error: '금융거래 넥스 쓰기 길이 이 판에 없음' }; // [2026.11.25] 세무사님이 부르신 넥스만 // [2026.11.20] 화면 「💰 금융거래」 창과 같은 서버
     else if (name === 'form_needs') r = typeof formNeeds_ === 'function' ? formNeeds_(caseId, input) : { error: '서식 도구가 이 판에 없음' }; // [2026.10.19 B-5]
     else if (name === 'doc_facts') {
       const c = akReadCase_(caseId);
