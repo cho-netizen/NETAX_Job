@@ -23436,6 +23436,8 @@ function cpWatchCase_(c, opt) {
     }
   });
   if (changes.length) caseProcHypTextsForget_(c.id); // [2026.10.28 속도 B] 메모·의뢰서가 바뀌었을 수 있다
+  // [2026.12.01] 저절로 정리 줄 — 감시가 찾은 새·바뀜·옮겨 온 사진·PDF의 폴더(처음 대조면 뜻 없는 이름 폴더). 수정 시각이 옛 파일(스캔·PC에서 넣음)도 정리되게
+  try { if (typeof atWatchNote_ === 'function' && (first || changes.length)) atWatchNote_(c, files, changes, first); } catch (e) {}
   // [2026.11.13 5차 라] 폴더에 없는 파일의 장부 줄 — 실사건 장부에 옮기거나 이름이 바뀐 파일 셋의 줄이 남아 넥스가 "파일이 없어 못 읽음"을 세무사님께 넘겼다
   try { if (files.length && typeof ledgerDocGone_ === 'function') { const gn = ledgerDocGone_(c.id, files, changes.filter(function (x) { return x.kind === '옮김'; })); if (gn && gn.n && String(c.상태 || '') !== '완료') cpFlowQueueAdd_(c.id, '폴더에 없는 파일 줄 ' + gn.n + '개 정리 — 지금 이름으로 다시 읽기', 'read'); } } catch (e) {}
   // [2026.10.29] 세무사님 "사건폴더내 파일이 변경된 사실을 인지했을때 바로 업데이트하는 것으로 당장 수정하라" — 변동을 알아챈 그 자리에서 사건 장부(파일 장부·서류 사실·맞대기·칸↔사실 잇기·후보)를
@@ -23848,6 +23850,7 @@ function cpWatchTick_(touched, started, DEADLINE) {
     out.cases++;
     let w = null; try { w = cpWatchCase_(c, { deadlineAt: started + DEADLINE - 60000 }); } catch (e) { w = null; } // 장부 갱신은 남은 시간이 1분 넘을 때만(모자라면 다음 틱)
     if (!w || !w.ok) return;
+    if (touched[fid] === 'sweep' && !(w.changes || []).length) return; // [2026.12.01] 돌아가며 본 사건에 바뀐 것이 없으면 넥스를 깨우지 않는다(비용 0)
     out.changes += (w.changes || []).length;
     if ((w.changes || []).length) try { if (typeof finAutoNote_ === 'function') finAutoNote_(c); } catch (e) {} // [2026.11.20] 상속 사건 금융거래 합치기는 저절로(FinProxy.js)
     if (w.ledger) { out.ledger = (out.ledger || 0) + 1; out.lines.push(String(c.사건명 || c.id) + ': 장부 ' + (w.ledger.deferred ? '갱신 미룸(시간)' : w.ledger.ok ? '바로 갱신 — 서류 사실 ' + ((w.ledger.sum && w.ledger.sum.사실) || 0) + '건' : '갱신 못 함')); }
@@ -23962,6 +23965,16 @@ function cpPrereadTick() { // 시간 트리거가 부르는 이름(끝에 _ 없�
     const it = DriveApp.searchFiles("modifiedDate > '" + iso + "' and trashed = false and mimeType != 'application/vnd.google-apps.folder'"); // [2026.10.28 감시] 모든 파일
     let n = 0;
     while (it.hasNext() && n < 200) { n++; if (one(it.next()) === false) break; }
+    // [2026.12.01] ②-2 지난 틱 이후 「새로 만들어진」 파일 — 스캐너·PC에서 넣은 파일은 수정 시각이 옛 시각(스캔한 때)이라 위 검색에 안 걸렸다(한 사건 「제출자료」 9개가 감시·저절로 정리에서 빠진 원인)
+    try {
+      if (typeof Drive !== 'undefined' && Drive.Files && Date.now() - started < DEADLINE) {
+        const rc = Drive.Files.list({ q: "createdTime > '" + iso + "' and trashed = false and mimeType != 'application/vnd.google-apps.folder'", pageSize: 200, fields: 'files(id,modifiedTime)' });
+        const cf = (rc && rc.files) || [];
+        for (let k = 0; k < cf.length; k++) { if (Date.parse(cf[k].modifiedTime || '') > since) continue; /* 위 검색에서 이미 봄 */ try { if (one(DriveApp.getFileById(cf[k].id)) === false) break; } catch (e) {} }
+      }
+    } catch (e) { try { console.log('[미리 읽기] 만든 시각 검색 실패: ' + (e && e.message || e)); } catch (e2) {} }
+    // [2026.12.01] 진행 사건 하나를 돌아가며 감시 — 다른 곳에서 옮겨 넣어 두 시각 모두 옛 파일도 지문 대조(→ 서류 변동·저절로 정리)에 걸리게
+    try { if (typeof atSweepPick_ === 'function' && Date.now() - started < DEADLINE - 60000) { const sw = atSweepPick_(); if (sw && !touched[sw]) touched[sw] = 'sweep'; } } catch (e) {}
     // [2026.10.27 T6 3단계] 읽은 서류의 사건 폴더에 _글자기억.json(글자 기억 사본) — 화면 직결 Cloud Run이 그 사건 폴더만 읽어 글자를 쓰게(업무관리자 기억 폴더는 공유하지 않음). 남은 시간 안에서만
     Object.keys(memFolders).forEach(function (fid) { if (Date.now() - started > DEADLINE) return; try { if (t6OcrMemWrite_(memFolders[fid]).written) memWrote++; } catch (e) {} });
     // [2026.11.28 저절로 정리] 조용해진 폴더 — 사진→서류별 PDF·뜻 없는 이름 바꾸기·「제출자료」 묶음 PDF 나누기 맡김(서류 변동 대조보다 먼저 — 정리가 바꾼 것도 이번 틱 대조에 들어가게)

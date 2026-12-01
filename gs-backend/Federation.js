@@ -769,6 +769,16 @@ function commSeamList_() {
       const scr = atProps_(AT_SCREEN_PROP_), old = Object.keys(scr).filter(function (k) { return Date.now() - scr[k] > 3 * 864e5; }).length;
       return old ? '넥스 창이 사흘 넘게 처리하지 못한 사건 ' + old + '개(펴기·나누기 남음) — 넥스 창을 열면 처리됨' : '';
     } },
+    // [2026.12.01] 세무사님 「한 사건의 제출자료 폴더를 봐라 … 전혀 정리가 되어 있지 않다」 — 수정 시각이 옛 파일(스캔·PC에서 넣음)도 정리 줄에 오르게
+    { 길: '저절로 정리 줄에 오르는 길(만든 시각 검색·서류 변동 감시·진행 사건 돌아보기·배포 뒤 한 번 훑기)', fn: function () {
+      if (typeof atWatchNote_ !== 'function' || typeof atSweepPick_ !== 'function' || typeof atBackfillRun_ !== 'function') return '정리 줄에 올리는 함수가 이 판에 없음(clasp push 필요)';
+      const tk = String(cpPrereadTick); if (tk.indexOf('createdTime') === -1) return '1분 틱이 「만든 시각」으로 찾지 않음 — 스캔·PC에서 넣은 파일이 빠짐';
+      if (tk.indexOf('atSweepPick_') === -1) return '1분 틱이 진행 사건을 돌아가며 보지 않음';
+      if (String(cpWatchCase_).indexOf('atWatchNote_') === -1) return '서류 변동 감시가 찾은 새 파일을 정리 줄에 안 넘김';
+      if (String(atRun_).indexOf('atBackfillRun_') === -1) return '배포 뒤 한 번 훑기를 안 부름';
+      if (String(cpWatchTick_).indexOf("'sweep'") === -1) return '돌아보기만 한 사건에서도 넥스를 깨울 수 있음(비용)';
+      return '';
+    } },
     // [2026-12-01] 세무사님 「서식만 만들고 실제 작성은 내가 하거나 넥스에게 시킬 것이다」 — 수임계약서 양식 하나(업무 넷) = 보고서 탭 「수임계약서 만들기」 = 넥스 save_file_to_folder reportKind 수임계약서
     { 길: '수임계약서(보고서 탭·넥스 저장 → 사건 「보고서」 수임계약서_업무.md, 양식 = 보고서템플릿 수임계약서.md)', fn: function () {
       if (!reportKindOf_('수임계약서') || !reportKindOf_('수임계약서_세무조사.md')) return '보고서 종류표에 수임계약서 없음';

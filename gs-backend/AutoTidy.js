@@ -49,6 +49,92 @@ function atNote_(file) {
   } catch (e) {}
 }
 
+// [2026.12.01] 정리 줄에 올리는 길 넓힘 — 세무사님 「한 사건의 제출자료 폴더를 봐라. 파일을 자동으로 정리하는 기능을 구현했다고 하지 않았나? 전혀 정리가 되어 있지 않다」
+//  → 원인 보고 → 「일단 고치고 커푸배하라」.
+//  까닭: 줄에 올리는 길이 1분 틱의 「수정 시각 검색」에 걸린 파일 하나뿐이었다. 스캐너·PC에서 넣은 파일은 수정 시각이 스캔한 때(옛 시각)라
+//  검색에 걸리지 않았다(한 사건 「제출자료」 9개 — 16:22~17:03 스캔, 17:23 들어옴, 정리 기록 0). 서류 변동 감시(지문 대조)는 그 9개를 「새」로 알아챘지만 정리 줄에 넘기지 않았다.
+//  이제 줄에 오르는 길: ① 1분 틱 수정 시각 검색(예전 그대로) ② 1분 틱 「만든 시각」 검색(cpPrereadTick) ③ 서류 변동 감시가 찾은 새·바뀜·옮겨 온 사진·PDF의 폴더(atWatchNote_)
+//   ④ 감시가 처음 보는 사건의 뜻 없는 이름 사진·PDF·「제출자료」 PDF 폴더(atWatchNote_ first) ⑤ 진행 사건을 하나씩 돌아가며 감시(atSweepPick_ — 옮겨 넣어 두 시각 모두 옛 파일)
+//   ⑥ 배포 뒤 한 번, 진행 사건에 이미 들어와 정리 안 된 폴더(atBackfillRun_).
+var AT_BACKFILL_PROP_ = 'AUTOTIDY_BACKFILL_20261201', AT_SWEEP_PROP_ = 'AUTOTIDY_SWEEP';
+var AT_MEDIA_RE_ = /\.(pdf|jpe?g|png|heic|heif|webp|bmp|tiff?|gif)$/i;
+function atNoteFolderIds_(ids, at) {
+  if (!ids || !ids.length) return 0;
+  if (!atOn_('photo') && !atOn_('rename') && !atOn_('split')) return 0;
+  const props = PropertiesService.getScriptProperties();
+  let q = {}; try { q = JSON.parse(props.getProperty(AT_PENDING_PROP_) || '{}') || {}; } catch (e) { q = {}; }
+  let n = 0;
+  ids.forEach(function (fid) { fid = String(fid || '').trim(); if (!fid) return; if (!q[fid]) n++; q[fid] = Math.max(Number(q[fid]) || 0, Number(at) || Date.now()); });
+  const ks = Object.keys(q); if (ks.length > 80) ks.sort(function (a, b) { return q[a] - q[b]; }).slice(0, ks.length - 80).forEach(function (k) { delete q[k]; });
+  props.setProperty(AT_PENDING_PROP_, JSON.stringify(q));
+  return n;
+}
+function atFolderOfFile_(fileId) { try { const ps = DriveApp.getFileById(fileId).getParents(); return ps.hasNext() ? ps.next().getId() : ''; } catch (e) { return ''; } }
+// 사건 폴더 안 경로(dir)와 파일 이름으로 — 정리 대상 후보인가(사진·PDF, 밑줄 폴더·파일 아님). 끝 판정은 atProcessFolder_가 한다
+function atCandidate_(name, dir) {
+  const n = String(name || ''), d = String(dir || '');
+  if (!AT_MEDIA_RE_.test(n) || /^_|^~\$/.test(n)) return false;
+  if (d.split('/').some(function (s) { return /^_/.test(String(s).trim()); })) return false;
+  return true;
+}
+function atNeedsTidy_(name, dir) { // 처음 보는 폴더·이미 들어와 있던 파일 — 뜻 없는 이름이거나 「제출자료」 안 PDF(묶음일 수 있음)만
+  if (!atCandidate_(name, dir)) return false;
+  const segs = String(dir || '').split('/').map(function (s) { return String(s).trim(); });
+  return (typeof tcBlandName_ === 'function' && tcBlandName_(name)) || (segs.indexOf(AT_SPLIT_DIR_) !== -1 && /\.pdf$/i.test(String(name)));
+}
+// 서류 변동 감시(cpWatchCase_)가 부른다 — changes는 이번 대조의 변동, first면 처음 대조(files 전부를 봄). 완료 사건은 손대지 않음
+function atWatchNote_(c, files, changes, first) {
+  try {
+    if (!c || String(c.상태 || '') === '완료') return 0;
+    const byDir = {};
+    if (first) (files || []).forEach(function (f) { if (f && f.id && atNeedsTidy_(f.name, f.dir) && !byDir[f.dir || '']) byDir[f.dir || ''] = f.id; });
+    (changes || []).forEach(function (x) {
+      if (!x || !x.id || x.by === 'GAS 정리' || !/^(새|바뀜|옮김)$/.test(String(x.kind))) return;
+      if (!atCandidate_(x.name, x.dir) || byDir[x.dir || '']) return;
+      byDir[x.dir || ''] = x.id;
+    });
+    const ids = Object.keys(byDir).map(function (d) { return atFolderOfFile_(byDir[d]); }).filter(String);
+    return atNoteFolderIds_(ids);
+  } catch (e) { return 0; }
+}
+function atActiveCases_() {
+  return (typeof awCases_ === 'function' ? awCases_() : []).filter(function (c) { return String(c.상태 || '') === '진행' && !(typeof awVirtual_ === 'function' && awVirtual_(c)) && String(c.폴더ID || '').trim(); });
+}
+// 1분 틱 — 진행 사건 하나를 돌아가며 감시 대상(touched)에 넣는다. 옮겨 넣어 수정·만든 시각이 모두 옛 파일도 몇십 분 안에 지문 대조에 걸리게
+function atSweepPick_() {
+  try {
+    const props = PropertiesService.getScriptProperties(), cs = atActiveCases_(); if (!cs.length) return '';
+    const last = String(props.getProperty(AT_SWEEP_PROP_) || '');
+    const ids = cs.map(function (c) { return String(c.id); }), i = ids.indexOf(last), c = cs[(i + 1) % cs.length];
+    props.setProperty(AT_SWEEP_PROP_, String(c.id));
+    return String(c.폴더ID).trim();
+  } catch (e) { return ''; }
+}
+// 배포 뒤 한 번 — 진행 사건마다 기록부 지문(fileFp)에 있는 뜻 없는 이름 사진·PDF·「제출자료」 PDF의 폴더를 줄에. 틱마다 조금씩(남은 사건은 속성에)
+function atBackfillRun_(started, DEADLINE) {
+  const props = PropertiesService.getScriptProperties();
+  let st = {}; try { st = JSON.parse(props.getProperty(AT_BACKFILL_PROP_) || '{}') || {}; } catch (e) { st = {}; }
+  if (st.done) return '';
+  if (!atOn_('photo') && !atOn_('rename') && !atOn_('split')) return '';
+  if (!Array.isArray(st.left)) st.left = atActiveCases_().map(function (c) { return String(c.id); });
+  let q = {}; try { q = JSON.parse(props.getProperty(AT_PENDING_PROP_) || '{}') || {}; } catch (e) { q = {}; }
+  const t0 = Date.now(), put = [];
+  while (st.left.length && Date.now() - t0 < 20000 && Date.now() - started < DEADLINE - 120000 && Object.keys(q).length + put.length < 60) {
+    const id = st.left.shift();
+    try {
+      const sv = caseProcLoad_(id) || {}, fp = sv.fileFp || {}, byDir = {};
+      const tried = {}; (sv.renames || []).forEach(function (r) { tried[r.id] = 1; }); (sv.autoTidy || []).forEach(function (r) { (r.src || []).forEach(function (s) { tried[s.id] = 1; }); if (r.pdfId) tried[r.pdfId] = 1; if (r.id) tried[r.id] = 1; if (r.orig) tried[r.orig] = 1; });
+      Object.keys(sv.scanSplits || {}).forEach(function (k) { tried[k] = 1; }); Object.keys(sv.autoSplitSkip || {}).forEach(function (k) { tried[k] = 1; }); Object.keys(sv.autoSplitQ || {}).forEach(function (k) { tried[k] = 1; });
+      Object.keys(fp).forEach(function (fid) { const o = fp[fid] || {}; if (tried[fid] || byDir[o.d || ''] || !atNeedsTidy_(o.n, o.d)) return; byDir[o.d || ''] = fid; });
+      Object.keys(byDir).forEach(function (d) { const fo = atFolderOfFile_(byDir[d]); if (fo && !q[fo]) put.push(fo); });
+    } catch (e) {}
+  }
+  if (put.length) atNoteFolderIds_(put, Date.now() - AT_QUIET_MS_);
+  if (!st.left.length) st = { done: true, at: new Date().toISOString() };
+  props.setProperty(AT_BACKFILL_PROP_, JSON.stringify(st));
+  return put.length ? '이미 들어와 있던 폴더 ' + put.length + '곳 줄에' : '';
+}
+
 // 폴더 → {caseFolder, names(사건 폴더 아래 경로 이름들), c(사건 행)} | {skip: 까닭}
 function atFolderInfo_(folder, rootId) {
   const names = []; let cur = folder, caseFolder = null;
@@ -76,6 +162,7 @@ function atFolderInfo_(folder, rootId) {
 // 틱 끝머리 — 조용해진 폴더부터 정리. 남은 시간이 모자라면 다음 틱으로 넘긴다
 function atRun_(started, DEADLINE) {
   const props = PropertiesService.getScriptProperties(), lines = [];
+  try { const bf = atBackfillRun_(started, DEADLINE); if (bf) lines.push(bf); } catch (e) {} // [2026.12.01] 배포 뒤 한 번 — 이미 들어와 정리 안 된 폴더
   let q = {}; try { q = JSON.parse(props.getProperty(AT_PENDING_PROP_) || '{}') || {}; } catch (e) { q = {}; }
   const ready = Object.keys(q).filter(function (k) { return Date.now() - q[k] >= AT_QUIET_MS_; }).sort(function (a, b) { return q[a] - q[b]; });
   if (!ready.length) return lines;
