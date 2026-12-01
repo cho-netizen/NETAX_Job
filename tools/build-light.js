@@ -22,7 +22,9 @@ const TARGETS = {
   'gs-light': ['work_getCases', 'client_getClients', 'client_getConsultLogs', 'booking_getBookings', 'jsonResponse',
     'todoList_', 'ledgerView_', 'ledgerFlowBrief_', 'work_findCaseRow_', 'work_values_', 'caseProcRouteTax_', 'CP_SHEET_MEMO_ON_',
     // [2026-12-01] 이음챗 고객 화면 빠른 길 — 읽기·보내기(gs-light/Light.js light_eum_)
-    'eumAuth_', 'eumRead_', 'eumFastSend_'],
+    'eumAuth_', 'eumRead_', 'eumFastSend_',
+    // [2026-12-01 최고 속도] 새 글 기다려 받기(고객·세무사님) · 세무사님 이음챗 읽기·글 빠른 길(gs-light/Light.js light_eumAdm_)
+    'eumWait_', 'eumAdmLight_'],
   // 부가서비스 서버 — 폴더 보기·메모·보고서 모음·서식(템플릿) 화면의 조회(비밀값·저장이 필요 없는 것만, gs-extra/README.md)
   // 판정 서버 — 판정 묶음 계산만(사실 받아 결과 돌려줌, 시트·장부 안 씀). 엔진은 manage/taxcalc-engine.html 사본(tools/build-judge.js)
   'gs-judge': ['JUDGE_MORE_', 'jsonResponse'],

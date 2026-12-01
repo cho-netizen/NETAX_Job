@@ -829,7 +829,10 @@
   function nxRunAfterLogin_(){ var q = nxAfterLogin_.splice(0); q.forEach(function(fn){ try { fn(); } catch (e) {} }); }
 
   function callGasRaw_(action, payload){
-    var nxQuiet = !!(payload && payload._ob); // 보낼 함 저장은 뒤에서 — 단추를 막거나 위 진행 막대를 켜지 않는다(아래 띠 「저장 중」이 대신 알림)
+    // 보낼 함 저장(_ob)은 뒤에서 — 단추를 막거나 위 진행 막대를 켜지 않는다(아래 띠 「저장 중」이 대신 알림)
+    // [2026-12-01] _bg = 화면이 혼자 부르는 뒤 일(이음챗 새 글 확인·마무리 등) — 세무사님 「이음챗이 열려있을때 아무 채팅도 하지 않는데 진행중 표시가 계속」:
+    //  이음챗 화면이 20초마다 새 글을 job 서버(한 번에 5~10초)에 물으면서 위 진행 막대를 켜, 막대가 거의 늘 켜져 있었다. 뒤 일은 막대·기다림 띠·단추 막기를 하지 않는다
+    var nxQuiet = !!(payload && (payload._ob || payload._bg));
     if (!nxQuiet) callGasProgress_(1);
     var nxDone = action === 'ai_log_bug' ? function(){} : nxRecentCallStart_(action);
     var nxBtn = nxQuiet ? null : nxBusyTake_(action);

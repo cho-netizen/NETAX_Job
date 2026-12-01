@@ -78,7 +78,9 @@ function doPost(e) {
   //  고객의 새 글 읽기·글 보내기만 여기서 답한다(기기표는 시트 「이음챗_기기」로 검사 — job 서버와 같은 함수 eumAuth_).
   //  보낸 글의 마무리(방 줄·사건 꼬리표·봇 알림)는 고객 화면이 곧바로 job 서버 eum_after를 부르고, 놓치면 job 1분 틱이 한다.
   //  여기서 못 하면 { fallback:true } — 고객 화면이 같은 요청을 job 서버로 다시 보낸다.
-  if (body && (body.action === 'eum_read' || body.action === 'eum_send')) return jsonResponse(light_eum_(body));
+  if (body && (body.action === 'eum_read' || body.action === 'eum_send' || body.action === 'eum_wait')) return jsonResponse(light_eum_(body));
+  // [2026-12-01 최고 속도] 세무사님 이음챗 화면 — 목록·방 읽기, 새 글 기다려 받기, 글 빠른 길(로그인 표 확인 뒤). 그 밖은 화면이 job 서버로
+  if (body && body.__eumAdm) return jsonResponse(light_eumAdm_(body.__eumAdm));
   const items = Array.isArray(body.__manageBatch) ? body.__manageBatch.slice(0, 30) : null;
   if (!items) return jsonResponse({ error: '허용되지 않은 요청입니다.' });
   return jsonResponse({ __results: items.map(light_dispatch_) });
@@ -135,11 +137,25 @@ function light_eum_(body) {
   try {
     var au = eumAuth_(body.token);
     if (!au) return { ok: false, auth: false, message: '다시 확인이 필요합니다.' };
-    var r = body.action === 'eum_read' ? eumRead_(au, body) : eumFastSend_(au, body);
+    var r = body.action === 'eum_read' ? eumRead_(au, body) : body.action === 'eum_wait' ? eumWait_(au, body) : eumFastSend_(au, body);
     if (r && typeof r === 'object') r.fast = 1;
     return r;
   } catch (e) {
     try { console.error('이음챗 빠른 길: ' + (e && e.message || e)); } catch (e2) {}
     return { ok: false, fallback: true };
+  }
+}
+
+// [2026-12-01 최고 속도] 세무사님 이음챗 화면의 빠른 길 — 로그인 표(job 서버에 한 번 물어 6시간 기억)를 지난 호출만.
+//  여기서 못 하면 { fallback:true } — 화면이 같은 일을 job 서버로 다시 한다(eumchat.html ecLight_).
+function light_eumAdm_(b) {
+  try {
+    if (!b || !light_tokenOk_(b.token)) return { success: false, fallback: true, error: 'LIGHT_TOKEN_UNCHECKED' };
+    var r = eumAdmLight_(b);
+    if (r && typeof r === 'object') r.fast = 1;
+    return JSON.parse(JSON.stringify(r));
+  } catch (e) {
+    try { console.error('이음챗 세무사님 빠른 길: ' + (e && e.message || e)); } catch (e2) {}
+    return { success: false, fallback: true, error: String(e && e.message || e).slice(0, 200) };
   }
 }

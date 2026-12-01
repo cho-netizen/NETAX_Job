@@ -302,6 +302,7 @@ function eumFastSend_(au, b) {
   if (eumBump_('eum_rl_' + au.pid, 60) > 20) return { ok: false, message: '잠시 뒤 다시 보내 주세요.' };
   var now = eumNow_(), msg = { mid: eumId_('m'), pid: au.pid, 때: now, 누가: 'c', 글: text, 파일: '[]', 사건ID: '', 봇글: '', 표시: 'fast' };
   eumAdd_(eumSheet_(EUM_M_, EUM_MH_), EUM_MH_, msg);
+  eumVerBump_(au.pid); // [2026-12-01 최고 속도] 이 방을 기다리는 화면(세무사님 이음챗)을 곧바로 깨운다
   return { ok: true, id: msg.mid, at: now, after: 1 };
 }
 // job 서버 쪽 마무리 — 「표시 fast」 글을 eumSend_가 하던 대로(사건 꼬리표·방 줄·쓰임·봇 알림). 같은 글을 두 번 하지 않게 잠금 안에서 표시를 지운다.
@@ -334,6 +335,92 @@ function eumFastFinish_(pid) {
     out.msgs.forEach(function (m) { try { eumTellText_(out.room, m, own); } catch (e) { try { console.error('이음챗 봇 알림(빠른 길): ' + (e && e.message || e)); } catch (e2) {} } });
   });
   return done;
+}
+// ── [2026-12-01 최고 속도] 새 글 기다려 받기 · 세무사님 글 빠른 길 ─────────────────────────────
+//  세무사님 「카카오채널을 대체하려면 고객이 카카오채널과 같은 속도감을 느껴야 하는데 버벅거리고 작동이 멈춘 것으로 오해하는 일이
+//  생기면 절대 안된다 … 최고의 속도를 발휘할 수 있는 방안을 마련하라」.
+//  예전: 화면이 몇 초마다 「새 글 있나?」를 물었다(고객 2.5~8초, 세무사님 20초 + 한 번에 2~10초) — 상대 글이 뜨기까지 길게는 20초 넘게.
+//  이제: 작은 서버(gs-light)가 화면의 물음을 받아 새 글이 올 때까지 최대 20초 잡고 있다가, 오는 순간 돌려준다(기다려 받기).
+//   · 작은 서버가 붙인 글(고객 글·세무사님 글)은 캐시 번호(eum_v_방·eum_v_all)를 바꿔 0.25초 안에 깨운다.
+//   · job 서버가 붙인 글(파일·서명·확인 글·봇 답장)은 글 시트 끝 30줄을 2초마다 봐서 깨운다.
+//  화면은 답을 받자마자 다시 기다린다 — 상대 글이 뜨는 데는 대개 작은 서버를 여닫는 시간(1~2초)만 든다.
+var EUM_WAIT_MS_ = 20000;
+function eumVerBump_(pid) { try { var o = { eum_v_all: String(eumNow_()) }; if (pid) o['eum_v_' + pid] = o.eum_v_all; CacheService.getScriptCache().putAll(o, 21600); } catch (e) {} }
+// 글 시트 끝 30줄에서 때 > after인 글(pid가 있으면 그 방만)의 가장 늦은 때 — 없으면 0
+function eumTail_(after, pid) {
+  var sh = eumSheet_(EUM_M_, EUM_MH_), n = sh.getLastRow(); if (n < 2) return 0;
+  var k = Math.min(30, n - 1), v = sh.getRange(n - k + 1, 1, k, 3).getValues(), hit = 0;
+  for (var i = 0; i < v.length; i++) { var t = Number(v[i][2]) || 0; if (v[i][0] && t > after && (!pid || String(v[i][1]) === pid) && t > hit) hit = t; }
+  return hit;
+}
+function eumWaitLoop_(key, v0, after, pid, ms) {
+  var c = CacheService.getScriptCache(), until = eumNow_() + Math.min(Math.max(Number(ms) || EUM_WAIT_MS_, 1000), 25000), lastTail = 0, why = '';
+  while (true) {
+    if ((c.get(key) || '') !== String(v0 || '')) { why = 'v'; break; }
+    if (eumNow_() - lastTail >= 2000) { lastTail = eumNow_(); if (eumTail_(after, pid)) { why = 'tail'; break; } }
+    if (eumNow_() >= until) break;
+    Utilities.sleep(250);
+  }
+  var vEnd = c.get(key) || ''; if (!why && vEnd !== String(v0 || '')) why = 'v'; // 마지막 순간에 바뀐 것도 놓치지 않게
+  return { why: why, v: vEnd };
+}
+// 고객 화면 — 새 글이 오면(또는 20초가 지나면) 읽기 답(eumRead_)을 그대로 돌려준다
+function eumWait_(au, b) {
+  var t0 = eumNow_(), w = eumWaitLoop_('eum_v_' + au.pid, b.v, Number(b.after || 0), au.pid, b.ms);
+  var r = eumRead_(au, b); if (r && typeof r === 'object') { r.v = w.v; r.waited = eumNow_() - t0; }
+  return r;
+}
+// 세무사님 이음챗 화면 — 어느 방이든 새 글이 오면 changed:1(화면이 목록·열린 방을 작은 서버로 다시 읽음). mark = 지금까지 붙은 가장 늦은 글 때(다음 기다림의 기준)
+function eumAdmWait_(b) {
+  var after = Number(b.after || 0), w = eumWaitLoop_('eum_v_all', b.v, after, '', b.ms), last = eumTail_(0, '');
+  return { success: true, changed: (w.why || last > after) ? 1 : 0, v: w.v, mark: Math.max(after, last) };
+}
+// 세무사님 글 빠른 길(작은 서버) — 글 한 줄만 붙이고(appendRow) 「표시 fastT」를 남긴다. 방 줄(마지막 글·알림 문자 때·안읽음·답 기다림 걷기)은
+//  화면이 곧바로 job 서버 replyAfter로(→ eumFastFinishT_), 놓치면 1분 틱이 마저 한다. 파일 보내기는 지금처럼 job 서버(eumAdmReply_).
+function eumAdmFastReply_(b) {
+  var pid = String(b.pid || ''), text = String(b.text || '').replace(/\r/g, '').trim().slice(0, 4000);
+  if (!text) return { success: false, error: '보낼 말이 없습니다.' };
+  var rr = eumRoom_(pid); if (!rr) return { success: false, error: '그 대화방을 찾지 못했습니다.' };
+  var now = eumNow_(), msg = { mid: eumId_('m'), pid: pid, 때: now, 누가: 't', 글: text, 파일: '[]', 사건ID: String(b.caseId || ''), 봇글: '', 표시: 'fastT' };
+  eumAdd_(eumSheet_(EUM_M_, EUM_MH_), EUM_MH_, msg);
+  eumVerBump_(pid); // 이 방을 기다리는 고객 화면을 곧바로 깨운다
+  return { success: true, id: msg.mid, at: now, name: String(rr.room.이름 || ''), after: 1 };
+}
+// job 서버 쪽 마무리 — eumAdmReply_가 하던 방 줄 고침을 「표시 fastT」 글마다(같은 글을 두 번 하지 않게 잠금 안에서 표시를 지운다)
+function eumFastFinishT_(pid) {
+  var pending = eumRows_(EUM_M_, EUM_MH_).rows.filter(function (m) { return m.표시 === 'fastT' && m.누가 === 't' && (!pid || m.pid === pid); });
+  if (!pending.length) return 0;
+  var cfg = eumCfg_(), byPid = {}, done = 0;
+  pending.forEach(function (m) { (byPid[m.pid] = byPid[m.pid] || []).push(m.mid); });
+  Object.keys(byPid).forEach(function (p) {
+    var n = withLockStrict_(10000, function () {
+      var M = eumRows_(EUM_M_, EUM_MH_), mine = M.rows.filter(function (m) { return m.pid === p && m.표시 === 'fastT' && m.누가 === 't' && byPid[p].indexOf(m.mid) !== -1; });
+      if (!mine.length) return 0;
+      var x = eumRoom_(p); if (!x) return 0;
+      mine.sort(function (a, c) { return Number(a.때) - Number(c.때); });
+      mine.forEach(function (m) { m.표시 = ''; eumPut_(M.sh, EUM_MH_, m); });
+      var last = mine[mine.length - 1], mm = eumRoomMemo_(x.room), lt = Number(last.때);
+      mm.last = { w: 't', t: String(last.글 || '').slice(0, 60) };
+      if (!mm.smsDue) mm.smsDue = Number(mine[0].때) + cfg.smsWait * 60000;
+      mm.smsText = String(last.글 || ''); mm.smsAt = lt;
+      mm.ack = []; mm.ackFirst = 0; mm.ackLast = 0;
+      delete mm.wait; delete mm.waitTold;
+      x.room.메모 = JSON.stringify(mm); x.room.마지막때 = Math.max(Number(x.room.마지막때 || 0), lt); x.room.고객안읽음 = Number(x.room.고객안읽음 || 0) + mine.length; x.room.세무사안읽음 = 0;
+      eumPut_(x.sh, EUM_RH_, x.room);
+      return mine.length;
+    });
+    if (n) { done += n; try { eumCount_('out', n); } catch (e) {} }
+  });
+  return done;
+}
+// 작은 서버가 받는 세무사님 이음챗 입구(gs-light/Light.js light_eumAdm_) — 읽기 둘·기다려 받기·글 빠른 길만. 그 밖은 화면이 job 서버로
+function eumAdmLight_(b) {
+  var op = String(b.op || '');
+  if (op === 'rooms') return eumAdmRooms_();
+  if (op === 'room') return eumAdmRoomCore_(b);
+  if (op === 'wait') return eumAdmWait_(b);
+  if (op === 'reply') return eumAdmFastReply_(b);
+  return { success: false, fallback: true, error: '작은 서버가 받지 않는 요청' };
 }
 // 봇으로 세무사님께 — 고객의 말은 곧바로(파일은 틱이 묶어서)
 function eumRoomTag_(room, own) { return own && own.length === 1 ? eumCaseLabel_(own[0]) : own && own.length > 1 ? '사건 ' + own.length + '건' : (room.고객ID ? '진행 사건 없음' : '새 문의 ' + eumPhoneMask_(eumRoomCur_(room))); }
@@ -421,6 +508,10 @@ function eumAdmin_(body) {
     if (op === 'rooms') return eumAdmRooms_();
     if (op === 'room') return eumAdmRoom_(body);
     if (op === 'reply') return eumAdmReply_(body);
+    // [2026-12-01 최고 속도] 작은 서버(gs-light)가 붙인 세무사님 글의 마무리 · 안읽음 걷기 · 상담 폴더 번호(작은 서버는 드라이브를 못 씀)
+    if (op === 'replyAfter') return { success: true, n: eumFastFinishT_(String(body.pid || '')) };
+    if (op === 'seen') return eumAdmSeen_(body);
+    if (op === 'consultFolder') { try { return { success: true, id: getConsultSharedFolder_().getId() }; } catch (e) { return { success: true, id: '' }; } }
     if (op === 'sendFile') return eumAdmSendFile_(body);
     if (op === 'sendUpload') return eumAdmSendUpload_(body);
     if (op === 'tag') return eumAdmTag_(body);
@@ -454,20 +545,39 @@ function eumAdmin_(body) {
 }
 function eumAdmRooms_() {
   var R = eumRows_(EUM_R_, EUM_RH_), all = eumCases_();
+  // [2026-12-01 최고 속도] 작은 서버가 막 붙인 글(표시 fast·fastT — 방 줄 마무리는 job 서버가 뒤에서)도 목록에 곧바로 — 마지막 글·안읽음·때
+  var fresh = {}; try { eumRows_(EUM_M_, EUM_MH_).rows.forEach(function (g) { if ((g.표시 === 'fast' && g.누가 === 'c') || (g.표시 === 'fastT' && g.누가 === 't')) (fresh[g.pid] = fresh[g.pid] || []).push(g); }); } catch (e) {}
   var list = R.rows.map(function (r) {
     var m = eumRoomMemo_(r), cs = eumCasesOf_(r.고객ID, all);
-    return { pid: r.pid, name: String(r.이름 || ''), phone: eumPhoneMask_(eumRoomCur_(r, m)), clientId: String(r.고객ID || ''), isNew: !r.고객ID, at: Number(r.마지막때 || 0), unread: Number(r.세무사안읽음 || 0),
+    var o = { pid: r.pid, name: String(r.이름 || ''), phone: eumPhoneMask_(eumRoomCur_(r, m)), clientId: String(r.고객ID || ''), isNew: !r.고객ID, at: Number(r.마지막때 || 0), unread: Number(r.세무사안읽음 || 0),
       last: m.last || null, cases: cs.own.map(eumCaseBrief_), hold: (m.tell || []).length ? 1 : 0, pre: m.pre ? 1 : 0, wait: m.wait ? Number(m.wait) : 0 };
+    (fresh[r.pid] || []).sort(function (a, b) { return Number(a.때) - Number(b.때); }).forEach(function (g) {
+      var t = Number(g.때); if (t > o.at) o.at = t; o.last = { w: g.누가, t: String(g.글 || '').slice(0, 60) };
+      if (g.누가 === 'c') { o.unread++; if (!o.wait) o.wait = t; } else { o.unread = 0; o.wait = 0; }
+    });
+    return o;
   }).sort(function (a, b) { return b.at - a.at; });
   return { success: true, rooms: list };
 }
 // 세무사님 화면에는 내용을 읽어 고친 이름(f.nm)으로 — 고객 화면(eumPub_)은 고객이 보낸 이름 그대로
 function eumAdmMsg_(m) { return { id: m.mid, at: Number(m.때), who: m.누가, text: String(m.글 || ''), files: eumJson_(m.파일, []).map(function (f) { if (f && f.nm) { f.was = String(f.name || ''); f.name = String(f.nm); } return f; }), caseId: String(m.사건ID || ''), mark: String(m.표시 || '') }; }
 function eumAdmRoom_(b) {
+  var r = eumAdmRoomCore_(b); if (!r || !r.success) return r;
+  if (r.unreadWas > 0) eumAdmSeen_(b);
+  r.consultFolderId = (function () { try { return getConsultSharedFolder_().getId(); } catch (e) { return ''; } })();
+  return r;
+}
+// 세무사님이 방을 보셨음 — 안읽음 걷기(작은 서버는 잠금이 따로라 방 줄을 쓰지 않는다 — 화면이 뒤에서 job 서버의 이것을 부른다)
+function eumAdmSeen_(b) {
+  var pid = String(b.pid || '');
+  try { withLockStrict_(5000, function () { var x = eumRoom_(pid); if (x && Number(x.room.세무사안읽음 || 0) > 0) { x.room.세무사안읽음 = 0; eumPut_(x.sh, EUM_RH_, x.room); } }); } catch (e) {}
+  return { success: true };
+}
+// [2026-12-01 최고 속도] 방 하나 읽기 — 쓰기·드라이브 없이(작은 서버도 같은 함수로 같은 답). unreadWas = 읽기 전 안읽음 수
+function eumAdmRoomCore_(b) {
   var pid = String(b.pid || ''), rr = eumRoom_(pid); if (!rr) return { success: false, error: '그 대화방을 찾지 못했습니다.' };
   var M = eumRows_(EUM_M_, EUM_MH_), all = eumCases_(), cs = eumCasesOf_(rr.room.고객ID, all);
   var list = M.rows.filter(function (m) { return m.pid === pid; }).sort(function (x, y) { return Number(x.때) - Number(y.때); }).map(eumAdmMsg_);
-  if (Number(rr.room.세무사안읽음 || 0) > 0) { try { withLockStrict_(5000, function () { var x = eumRoom_(pid); if (x) { x.room.세무사안읽음 = 0; eumPut_(x.sh, EUM_RH_, x.room); } }); } catch (e) {} }
   var names = {}; all.forEach(function (c) { names[String(c.id)] = eumCaseLabel_(c); });
   var m = eumRoomMemo_(rr.room), cur = eumRoomCur_(rr.room, m);
   // [2026-11-30 옛 번호 구멍 막기] phone = 지금 쓰는 번호 하나, phones = 이 방에 붙은 번호 모두(떼기·더하기 창) /
@@ -483,7 +593,7 @@ function eumAdmRoom_(b) {
   return { success: true, room: { pid: pid, name: String(rr.room.이름 || ''), phone: eumPhoneFmt_(cur), phones: eumRoomPhones_(rr.room).map(function (d) { return { n: eumPhoneFmt_(d), cur: d === cur }; }), clientId: String(rr.room.고객ID || ''), isNew: !rr.room.고객ID, typed: m.typed || '', seen: eumSeenOf_(pid, m), dup: dup, pre: m.pre ? 1 : 0, invAt: Number(m.invAt || 0), invDue: m.inv && m.smsDue ? Number(m.smsDue) : 0, wait: m.wait ? Number(m.wait) : 0, group: eumRoomGroup_(cs.own) },
     cases: cs.own.map(eumCaseBrief_), others: cs.other.map(eumCaseBrief_), caseNames: names, list: list, signs: eumSignStates_(pid),
     caseFolders: (function () { var o = {}; cs.own.forEach(function (c) { if (c.폴더ID) o[String(c.id)] = String(c.폴더ID); }); return o; })(),
-    consultFolderId: (function () { try { return getConsultSharedFolder_().getId(); } catch (e) { return ''; } })() };
+    unreadWas: Number(rr.room.세무사안읽음 || 0) };
 }
 // 사건 화면의 「고객 대화」 칸 — 그 사건에 이어진 분들의 방
 function eumAdmForCase_(b) {
@@ -858,6 +968,7 @@ function eumDocBases_(files, caseId) {
 function eumSmsScrub_(s) { return String(s || '').replace(/\d{6}\s*-\s*[1-4]\d{6}/g, '******-*******').replace(/\d{3,6}-\d{2,6}-\d{3,8}(-\d{1,4})?/g, function (x) { return /^01\d-/.test(x) ? x : '***-***'; }).replace(/\s+/g, ' ').trim(); }
 function eumTick_() {
   try { eumFastFinish_(''); } catch (e) { try { console.error('이음챗 빠른 길 마무리(틱): ' + (e && e.message || e)); } catch (e2) {} } // [2026-12-01] 고객 화면이 eum_after를 못 부르고 닫힌 때
+  try { eumFastFinishT_(''); } catch (e) { try { console.error('이음챗 빠른 길 마무리(세무사님 글·틱): ' + (e && e.message || e)); } catch (e2) {} } // [2026-12-01 최고 속도] 세무사님 화면이 replyAfter를 못 부른 때
   var R = eumRows_(EUM_R_, EUM_RH_); if (!R.rows.length) return { n: 0 };
   var cfg = eumCfg_(), now = eumNow_(), due = [];
   R.rows.forEach(function (r) {

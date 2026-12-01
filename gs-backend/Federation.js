@@ -714,6 +714,9 @@ function commSeamList_() {
       // [2026-12-01] 옛 메모 칸을 지우는 줄(delete mm.smsText)은 남아 있으므로, 문자 보내는 줄에 smsText가 실리는지만 본다(지우는 줄까지 세면 헛경고)
       if (/booking_sendSMS\([^;]*smsText/.test(String(eumTickSms_)) || String(eumTickSms_).indexOf('netax.kr/chat 에서') === -1 || String(eumTickSms_).indexOf('남겼습니다. netax.kr/chat') === -1 || String(eumRoomFor_).indexOf('m.pre') === -1) return '이음챗 — 알림 문자에 세무사님 글 앞부분이 실리거나 바로 가는 주소가 빠짐, 또는 고객이 들어와도 「아직 안 들어옴」 표시가 남음';
       if (typeof eumDayBump_ !== 'function' || String(eumOtpRequest_).indexOf('eumDayBump_') === -1) return '이음챗 — 인증번호 하루 횟수가 날짜 없이(6시간짜리 캐시로) 세어짐';
+      // [2026-12-01 최고 속도] 새 글 기다려 받기 · 세무사님 글 빠른 길(작은 서버) — 작은 서버가 붙인 글은 캐시 번호로 기다리는 화면을 깨우고, 방 줄 마무리는 job 서버(replyAfter·1분 틱)가 한다
+      if (typeof eumWait_ !== 'function' || typeof eumAdmLight_ !== 'function' || String(eumFastSend_).indexOf('eumVerBump_') === -1 || String(eumAdmFastReply_).indexOf('eumVerBump_') === -1) return '이음챗 — 새 글 기다려 받기 길이 없거나 보낸 글이 기다리는 화면을 깨우지 않음(상대 글이 늦게 뜸)';
+      if (String(eumTick_).indexOf('eumFastFinishT_') === -1 || String(eumAdmin_).indexOf("'replyAfter'") === -1) return '이음챗 — 작은 서버로 보낸 세무사님 글의 마무리(알림 문자 때·안읽음·답 기다림 걷기)를 하는 길이 없음';
       const p = PropertiesService.getScriptProperties();
       if (!p.getProperty('PUBLIC_PAGE_KEY')) return '공개 화면 열쇠가 없어 고객 화면이 서버에 닿지 못함';
       return (p.getProperty('SOLAPI_API_KEY') && p.getProperty('SOLAPI_SENDER_PHONE')) ? '' : '솔라피 열쇠·발신번호 없음(인증번호·알림 문자를 못 보냄)';
