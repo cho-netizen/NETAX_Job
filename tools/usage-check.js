@@ -158,7 +158,7 @@ for (const [mins, want] of [[248, '정상'], [256, '주의'], [328, '경고'], [
 // 12) 이어진 자리(본문 글) — 고치기 전 판이면 여기서 잡힘
 {
   const code = fs.readFileSync(path.join(root, 'gs-backend/Code.js'), 'utf8'), uw = fs.readFileSync(path.join(root, 'gs-backend/UsageWatch.js'), 'utf8'), brf = fs.readFileSync(path.join(root, 'gs-backend/Briefing.js'), 'utf8');
-  const tick = code.slice(code.indexOf('function cpPrereadTick()'), code.indexOf('function cpPrereadTick()') + 9000);
+  const tickAt = code.indexOf('function cpPrereadTick()'); const tick = code.slice(tickAt, code.indexOf('\nfunction ', tickAt + 10)); // 본문 끝(다음 함수)까지 — 길이를 정해 자르면 틱이 길어질 때 헛실패(12-01)
   ok(/uwAddRun_\('1분 틱'/.test(tick) && /uwPollLight_\(\)/.test(tick), '1분 틱이 걸린 시간·동시 수를 셈');
   ok(/uwAddRun_\('아침 브리핑'/.test(code), '아침 브리핑 걸린 시간');
   ok(/uwRunNightly_\(\)/.test(uw.slice(uw.indexOf('function runEnvWatchNightly()'))), '밤 감시가 몫 재기를 부름');
