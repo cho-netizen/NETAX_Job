@@ -74,6 +74,11 @@ function doGet(e) {
 function doPost(e) {
   let body;
   try { body = JSON.parse(e.postData.contents); } catch (err) { return jsonResponse({ error: '요청 형식 오류' }); }
+  // [2026-12-01] 이음챗 고객 화면 빠른 길 — 세무사님 「고객화면에서 느리면 절대로 용납할 수 없는 거다」. job 서버는 부를 때마다 5~10초라
+  //  고객의 새 글 읽기·글 보내기만 여기서 답한다(기기표는 시트 「이음챗_기기」로 검사 — job 서버와 같은 함수 eumAuth_).
+  //  보낸 글의 마무리(방 줄·사건 꼬리표·봇 알림)는 고객 화면이 곧바로 job 서버 eum_after를 부르고, 놓치면 job 1분 틱이 한다.
+  //  여기서 못 하면 { fallback:true } — 고객 화면이 같은 요청을 job 서버로 다시 보낸다.
+  if (body && (body.action === 'eum_read' || body.action === 'eum_send')) return jsonResponse(light_eum_(body));
   const items = Array.isArray(body.__manageBatch) ? body.__manageBatch.slice(0, 30) : null;
   if (!items) return jsonResponse({ error: '허용되지 않은 요청입니다.' });
   return jsonResponse({ __results: items.map(light_dispatch_) });
@@ -123,4 +128,18 @@ function light_tokenOk_(token) {
     if (sec > 60) cache.put(key, '1', sec);
   }
   return ok;
+}
+
+// [2026-12-01] 이음챗 고객 읽기·보내기(위 doPost). 공개 입구 — 기기표(휴대폰 확인 뒤 받은 표)가 맞아야만 그 방 글을 준다.
+function light_eum_(body) {
+  try {
+    var au = eumAuth_(body.token);
+    if (!au) return { ok: false, auth: false, message: '다시 확인이 필요합니다.' };
+    var r = body.action === 'eum_read' ? eumRead_(au, body) : eumFastSend_(au, body);
+    if (r && typeof r === 'object') r.fast = 1;
+    return r;
+  } catch (e) {
+    try { console.error('이음챗 빠른 길: ' + (e && e.message || e)); } catch (e2) {}
+    return { ok: false, fallback: true };
+  }
 }

@@ -27,7 +27,7 @@ function eumSignRow_(sid) { var S = eumRows_(EUM_S_, EUM_SH_), row = null; S.row
 // 방 하나의 서명 요청 상태 — 고객 화면·세무사님 화면이 「서명할 문서」 글을 그릴 때 쓴다
 function eumSignStates_(pid) {
   var out = {};
-  try { eumRows_(EUM_S_, EUM_SH_).rows.forEach(function (r) { if (r.pid === pid) out[r.sid] = { doc: eumSignLabel_(r.문서), state: String(r.상태 || ''), at: Number(r.만든때 || 0), signedAt: Number(r.서명때 || 0), doneAt: Number(r.끝때 || 0), file: String(r.서명본ID || '') }; }); } catch (e) {}
+  try { eumRows_(EUM_S_, EUM_SH_).rows.forEach(function (r) { if (r.pid === pid) out[r.sid] = { doc: eumSignLabel_(r.문서), state: String(r.상태 || ''), at: Number(r.만든때 || 0), signedAt: Number(r.서명때 || 0), doneAt: Number(r.끝때 || 0), file: String(r.서명본ID || ''), opened: Number(eumJson_(r.기록, {}).openedLast || 0), openedN: Number(eumJson_(r.기록, {}).openedN || 0), dobFail: Number(eumJson_(r.기록, {}).dobFailN || 0) }; }); } catch (e) {}
   return out;
 }
 function eumSignCase_(caseId) { var c = null; eumCases_().forEach(function (x) { if (String(x.id) === String(caseId)) c = x; }); return c; }
@@ -162,6 +162,18 @@ function eumDobGate_(au, rr, b) {
 }
 function eumSignAudit_(row) { var g = eumJson_(row.기록, {}); return { sid: row.sid, doc: eumSignLabel_(row.문서), hash: g.hash || '', at: Number(row.서명때 || 0), when: row.서명때 ? eumSignWhen_(row.서명때) : '', sentWhen: eumSignWhen_(row.만든때), name: g.name || '', phone: g.phone || '', dev: g.dev || '', pages: Number(g.pages || 0), fields: Array.isArray(g.fields) ? g.fields : [] }; }
 // 서명할 문서 보기 — 쪽 그림·서명 자리(서명함이면 서명 그림·기록도 — 「마무리」 다시 만들기)
+// 서명 요청 줄 기록에 고객 쪽 일을 남긴다 — opened(처음 연 때·마지막 연 때·연 횟수) / dobFail(생년월일 틀린 횟수·때). 못 적어도 서명은 막지 않는다
+function eumSignNote_(sid, kind) {
+  try {
+    withLockStrict_(5000, function () {
+      var x = eumSignRow_(sid); if (!x) return;
+      var g = eumJson_(x.row.기록, {}), now = eumNow_();
+      if (kind === 'opened') { if (!g.openedAt) g.openedAt = now; g.openedLast = now; g.openedN = Number(g.openedN || 0) + 1; }
+      else if (kind === 'dobFail') { g.dobFailN = Number(g.dobFailN || 0) + 1; g.dobFailLast = now; }
+      x.row.기록 = JSON.stringify(g); eumPut_(x.sh, EUM_SH_, x.row);
+    });
+  } catch (e) { try { console.error('서명 기록: ' + (e && e.message || e)); } catch (e2) {} }
+}
 function eumSignGet_(au, b) {
   var rr = eumRoom_(au.pid); if (!rr) return { ok: false, auth: false, message: '다시 확인이 필요합니다.' };
   var x = eumSignRow_(String(b.sid || ''));
@@ -169,8 +181,10 @@ function eumSignGet_(au, b) {
   var st = String(x.row.상태 || '');
   if (st === EUM_SIGN_STATES_.cancel) return { ok: false, state: st, message: '세무사가 거둔 요청입니다. 새로 온 요청을 열어 주세요.' };
   if (st === EUM_SIGN_STATES_.done) return { ok: true, state: st, doc: eumSignLabel_(x.row.문서), audit: eumSignAudit_(x.row) };
-  var gate = eumDobGate_(au, rr, b); if (gate) return gate;
-  var pages = eumJson_(x.row.쪽ID, []).map(function (id) { return Utilities.base64Encode(DriveApp.getFileById(String(id)).getBlob().getBytes()); });
+  var gate = eumDobGate_(au, rr, b);
+  if (gate) { if (gate.needDob && b.dob) eumSignNote_(x.row.sid, 'dobFail'); return gate; }
+  if (st === EUM_SIGN_STATES_.req) eumSignNote_(x.row.sid, 'opened'); // [2026-12-01] 세무사님 「어떻게 보냈는지 전혀 알 수가 없다」 — 고객이 서명 화면을 연 때를 남김
+  var pages =eumJson_(x.row.쪽ID, []).map(function (id) { return Utilities.base64Encode(DriveApp.getFileById(String(id)).getBlob().getBytes()); });
   var out = { ok: true, state: st, doc: eumSignLabel_(x.row.문서), pages: pages, spots: eumJson_(x.row.자리, []), w: 210, h: 297 };
   if (st === EUM_SIGN_STATES_.signed) { out.audit = eumSignAudit_(x.row); try { out.sig = Utilities.base64Encode(DriveApp.getFileById(String(x.row.서명ID)).getBlob().getBytes()); } catch (e) { out.sig = ''; } }
   return out;

@@ -1,6 +1,6 @@
 // 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/*.js, 생성: tools/build-light.js
-// 조회 시작점: work_getCases, client_getClients, client_getConsultLogs, booking_getBookings, jsonResponse, todoList_, ledgerView_, ledgerFlowBrief_, work_findCaseRow_, work_values_, caseProcRouteTax_, CP_SHEET_MEMO_ON_
-// 포함한 최상위 선언 270개 (시트 쓰기가 들어 있는 것: getOrCreateSubfolder_, client_ensureSheet_, work_getSheet_, ocrFileText_, tcOcrStoreFolder_, tcOcrBlob_, tcBlobText_, tcPptxText_, tc_docText_)
+// 조회 시작점: work_getCases, client_getClients, client_getConsultLogs, booking_getBookings, jsonResponse, todoList_, ledgerView_, ledgerFlowBrief_, work_findCaseRow_, work_values_, caseProcRouteTax_, CP_SHEET_MEMO_ON_, eumAuth_, eumRead_, eumFastSend_
+// 포함한 최상위 선언 301개 (시트 쓰기가 들어 있는 것: getOrCreateSubfolder_, client_ensureSheet_, work_getSheet_, ocrFileText_, tcOcrStoreFolder_, tcOcrBlob_, tcBlobText_, tcPptxText_, tc_docText_, eumSheet_, eumAdd_, eumSeenTouch_)
 
 function akReadCase_(caseId) {
   const sheet = work_getSheet_(), col = work_colMap_(sheet.getDataRange().getValues()[0]);
@@ -1258,6 +1258,15 @@ function withLock_(waitMs, fn) {
     try { CacheService.getScriptCache().remove('nx_lock_holder'); } catch (e) {}
     lock.releaseLock();
   }
+}
+
+// [2026.11.12 박영랑 사건] 잠금을 못 얻으면 예외를 던지는 판 — 돌려주는 값을 보지 않고 "하고 끝" 식으로 부르는 자리용.
+//  withLock_는 잠금 실패를 { error }로 돌려주기만 해서, 결과를 안 보는 호출(뒷일 case_folder의 폴더ID 적기 등)은 실패를 "잘 끝남"으로
+//  넘겼다 — 박영랑 사건의 폴더·고객창구는 만들어졌는데 사건 줄에 폴더ID가 안 적혀 채팅창에 폴더가 뜨지 않았고 실패 목록에도 안 남음.
+function withLockStrict_(waitMs, fn) {
+  const r = withLock_(waitMs, function () { return { __ok: true, v: fn() }; });
+  if (!r || r.__ok !== true) { const why = (r && r.error) || '저장 잠금을 얻지 못했습니다.'; console.error('withLockStrict_: ' + why); throw new Error(why); }
+  return r.v;
 }
 
 const BUSINESS_MANAGER_FOLDER_ID_PROPERTY = 'BUSINESS_MANAGER_FOLDER_ID';
@@ -3370,6 +3379,172 @@ function cpOutsidePropsFromOv_(c) {
 
 // [2026.10.23 ㅌ7] 처리개요 칸의 한국어 이름 — 질문 카드에 코드 이름(giftAmount)이 그대로 보였다(가상증여9, 모든 노출 글은 한국어)
 const CXG_OV_KO_ = { giftAmount: '증여재산가액', giftDebtAssumed: '인수채무액(부담부증여)', giftDebtProven: '인수채무 객관적 입증 서류(§47③ 단서)', giftPriorAmount: '10년 내 같은 증여자 증여 합산액', giftPriorPaidTax: '기증여분 증여 당시 산출세액', giftPriorDeductionUsed: '기증여분 증여재산공제 사용액', giftAppraisalFee: '감정평가수수료', giftDate: '증여일', 기준일: '기준일' };
+
+// ============================================================
+// [2026-11-30 이음챗] 고객 대화방 — 세무사님 「카카오채널을 완전히 없애서 넥스시스템자체로 해결하는 방안」 → 「권장대로 만들고 커푸배하라」
+//  계획서: 총괄관리자/_기록/카카오채널_대체_계획서_20261130.html
+//  뼈대(세무사님 말씀 그대로)
+//   · 이중구조 — 「파일만 확보하고 대화는 나에게 맡기는」: 파일은 넥스가 조용히 사건에 넣고, 대화는 세무사님이 하신다.
+//     고객의 말에 기계가 답하지 않는다. 저절로 나가는 것은 「받은 파일 확인 글」 하나뿐(충분히 기다렸다가 모두 합쳐 한 번).
+//   · 1인 1방 — 한 사람에게 방 하나, 한 방에는 그분과 세무사님 둘뿐.
+//   · 홈페이지는 아무나, 대화방은 자격(휴대폰 번호 확인 한 번)을 갖춘 분만. 문자로 주소를 보내 누르게 하지 않는다.
+//   · 대화는 사람에, 서류와 기록은 사건에 — 글·파일마다 사건 꼬리표(고객 눈에는 안 보임).
+//  저장: 고객 창구 시트(MY_SHEET_ID)에 탭 셋 — 「이음챗_방」·「이음챗_글」·「이음챗_기기」. 숫자 6자리는 캐시(5분).
+//  입구: 고객 화면(홈페이지 /chat/)은 공개 화면 열쇠로 eum_* (PUBLIC_ACTIONS_), 세무사님 화면은 로그인 표로 eum_admin.
+// ============================================================
+var EUM_R_ = '이음챗_방', EUM_M_ = '이음챗_글', EUM_D_ = '이음챗_기기';
+
+var EUM_RH_ = ['pid', '이름', '휴대폰', '고객ID', '만든때', '마지막때', '고객안읽음', '세무사안읽음', '상태', '메모'];
+
+var EUM_MH_ = ['mid', 'pid', '때', '누가', '글', '파일', '사건ID', '봇글', '표시'];
+
+var EUM_DH_ = ['표', 'pid', '만든때', '만료때', '기기', '생일확인때', '본때'];
+
+var EUM_MAX_TEXT_ = 2000, EUM_MAX_B64_ = 14 * 1024 * 1024; // 글 2,000자 · 파일 한 개 약 10MB
+
+function eumNow_() { return Date.now(); }
+
+function eumRand_() { return Math.random().toString(36).slice(2, 8); }
+
+function eumId_(p) { return p + eumNow_().toString(36) + eumRand_().slice(0, 4); }
+
+function eumHash_(s) { return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(s), Utilities.Charset.UTF_8)).slice(0, 43); }
+
+function eumJson_(s, d) { try { var o = JSON.parse(String(s || '')); return o == null ? d : o; } catch (e) { return d; } }
+
+// ── 시트 ──────────────────────────────────────────────
+var EUM_SS_MEMO_ = null;
+
+function eumSS_() { if (!EUM_SS_MEMO_) EUM_SS_MEMO_ = SpreadsheetApp.openById(MY_SHEET_ID); return EUM_SS_MEMO_; }
+
+function eumSheet_(name, head) {
+  var ss = eumSS_(), sh = ss.getSheetByName(name);
+  if (!sh) { sh = ss.insertSheet(name); sh.getRange(1, 1, 1, head.length).setValues([head]); sh.setFrozenRows(1); }
+  return sh;
+}
+
+// 줄을 이름표 달린 것으로 읽는다(_r = 시트 줄 번호)
+function eumRows_(name, head) {
+  var sh = eumSheet_(name, head), n = sh.getLastRow();
+  if (n < 2) return { sh: sh, rows: [] };
+  var v = sh.getRange(2, 1, n - 1, head.length).getValues(), rows = [];
+  for (var i = 0; i < v.length; i++) { if (!v[i][0]) continue; var o = { _r: i + 2 }; for (var k = 0; k < head.length; k++) o[head[k]] = v[i][k]; rows.push(o); }
+  return { sh: sh, rows: rows };
+}
+
+function eumRowArr_(head, o) { return head.map(function (h) { var x = o[h]; return x == null ? '' : (typeof x === 'object' ? JSON.stringify(x) : x); }); }
+
+function eumAdd_(sh, head, o) { sh.appendRow(eumRowArr_(head, o)); }
+
+// ── 휴대폰 확인(자격) ────────────────────────────────────
+// 구글 캐시는 최대 6시간(21600초)까지만 기억한다 — 더 길게 적어도 6시간. 그래서 「하루」 횟수는 아래 eumDayBump_로 센다.
+function eumBump_(key, sec) { var c = CacheService.getScriptCache(), n = Number(c.get(key) || 0) + 1; c.put(key, String(n), Math.min(Number(sec) || 600, 21600)); return n; }
+
+// [2026-11-30 세무사님 "마지막챗으로 부터 상당한 기간이 지난 경우에도 본인확인을 다시해야 하는 것 아닌가?"]
+//   기억해 둔 확인(기기표)은 그 기기로 이음챗을 마지막으로 연 때부터 EUM_IDLE_DAYS_일까지만 쓴다 — 오래 안 열었으면 본인 확인(이름·번호·인증번호)을 다시.
+//   그사이 번호나 기기의 주인이 바뀌었을 수 있어서다. 쓰는 동안에는 「본때」가 새로워져 끊기지 않는다(만든 뒤 1년 한도는 그대로).
+var EUM_IDLE_DAYS_ = 30; // [2026-12-01 세무사님 "90일은 너무 길다. 30일로 하자"]
+
+// 기기표 → 방 번호(캐시 5분)
+function eumAuth_(token) {
+  if (!token || typeof token !== 'string' || token.length < 40 || token.length > 100) return null;
+  var h = eumHash_(token), cache = CacheService.getScriptCache(), hit = cache.get('eum_tk_' + h);
+  if (hit) { var p = hit.split('|'); return { pid: p[0], dobAt: Number(p[1] || 0), hash: h }; }
+  var D = eumRows_(EUM_D_, EUM_DH_), now = eumNow_(), dev = null;
+  D.rows.forEach(function (r) { if (!dev && r.표 === h && Number(r.만료때 || 0) > now && Number(r.본때 || r.만든때 || 0) > now - EUM_IDLE_DAYS_ * 86400000) dev = r; });
+  if (!dev) return null;
+  cache.put('eum_tk_' + h, dev.pid + '|' + Number(dev.생일확인때 || 0), 300);
+  return { pid: String(dev.pid), dobAt: Number(dev.생일확인때 || 0), hash: h };
+}
+
+function eumRoom_(pid) { var R = eumRows_(EUM_R_, EUM_RH_), room = null; R.rows.forEach(function (r) { if (r.pid === pid) room = r; }); return room ? { sh: R.sh, room: room } : null; }
+
+function eumFileKind_(f) { var n = String(f.name || ''), m = String(f.mime || ''); return /^image\//.test(m) || /\.(jpe?g|png|gif|webp|heic|heif|bmp|tiff?)$/i.test(n) ? 'img' : (/pdf/.test(m) || /\.pdf$/i.test(n)) ? 'pdf' : 'file'; }
+
+// 고객에게 보이는 글 모양 — 사건 꼬리표·드라이브 번호 같은 안쪽 것은 싣지 않는다
+function eumPub_(m) {
+  var files = eumJson_(m.파일, []), give = m.누가 === 't', sg = /^sign:(\S+)/.exec(String(m.표시 || ''));
+  var o = { id: m.mid, at: Number(m.때), who: m.누가 === 'c' ? 'me' : m.누가 === 's' ? 'sys' : 'tax', text: String(m.글 || ''),
+    files: files.map(function (f, i) { return { name: String(f.name || ''), kind: eumFileKind_(f), get: give ? i : -1 }; }) };
+  if (sg && give) o.sign = sg[1]; // [2026-12-01] 「서명할 문서」 글 — 상태는 읽기 답의 signs로
+  return o;
+}
+
+function eumRead_(au, b) {
+  var M = eumRows_(EUM_M_, EUM_MH_), after = Number(b.after || 0), rr = eumRoom_(au.pid);
+  if (!rr) return { ok: false, auth: false, message: '다시 확인이 필요합니다.' };
+  var list = M.rows.filter(function (m) { return m.pid === au.pid && Number(m.때) > after; }).sort(function (x, y) { return Number(x.때) - Number(y.때); }).slice(-300).map(eumPub_);
+  eumSeenTouch_(au);
+  if (Number(b.app) === 1) eumAppSeen_(au.pid);
+  var signs = list.some(function (m) { return m.sign; }) || Number(b.signs) === 1 ? eumSignStates_(au.pid) : undefined; // [2026-12-01] 서명 요청 상태(앞서 받은 글의 상태가 바뀐 것도 화면이 알게 — 화면이 서명 글을 들고 있으면 signs:1)
+  return { ok: true, name: String(rr.room.이름 || ''), list: list, now: eumNow_(), signs: signs };
+}
+
+// [2026-12-01] 바탕화면 이음챗(앱)으로 들어온 고객 수 — 쓰임 표 「앱」 칸(계획서 이음챗_앱설치_계획서_20261201 ㉣).
+//   그달 처음 앱으로 연 방만 센다. 읽기는 몇 초마다 오므로 방마다 6시간에 한 번만 속성을 본다.
+function eumAppSeen_(pid) {
+  try {
+    var c = CacheService.getScriptCache(), ck = 'eum_app_' + pid; if (c.get(ck)) return; c.put(ck, '1', 21600);
+    var ym = Utilities.formatDate(new Date(eumNow_()), 'Asia/Seoul', 'yyyyMM');
+    withLockStrict_(5000, function () {
+      var p = lightProps_(), pk = 'EUM_APP_' + ym, o = eumJson_(p.getProperty(pk), {});
+      o.p = o.p || []; if (o.p.indexOf(pid) !== -1) return; o.p.push(pid); p.setProperty(pk, JSON.stringify(o));
+    });
+  } catch (e) {}
+}
+
+// 고객이 본 때 — 그 기기 줄의 「본때」 한 칸만 고친다(1분에 한 번). 방 줄을 통째로 다시 쓰지 않아 다른 저장과 부딪히지 않는다.
+//  알림 문자를 「이미 보셨으면 안 보냄」으로 가르는 데 쓴다.
+function eumSeenTouch_(au) {
+  try {
+    var cache = CacheService.getScriptCache(), k = 'eum_seen_' + au.hash.slice(0, 24);
+    if (cache.get(k)) return; cache.put(k, '1', 60);
+    var sh = eumSheet_(EUM_D_, EUM_DH_), n = sh.getLastRow(); if (n < 2) return;
+    var col = sh.getRange(2, 1, n - 1, 1).getValues();
+    for (var i = 0; i < col.length; i++) if (col[i][0] === au.hash) { sh.getRange(i + 2, EUM_DH_.indexOf('본때') + 1).setValue(eumNow_()); return; }
+  } catch (e) {}
+}
+
+// [2026-12-01] 고객 화면 빠른 길 — 세무사님 「이음챗은 즉시 반영되어야지 지금처럼 진행중 상태가 오래 지속되면 사용할 수가 없다」 /
+//   「고객화면에서 느리면 절대로 용납할 수 없는 거다」. job 서버(9.36MB)는 부를 때마다 5~10초(운영 실측) — 고객의 읽기·보내기는
+//   작은 관리 서버(gs-light, 1.6~2초)가 답한다(gs-light/Light.js light_eum_). 관리 서버는 글 한 줄만 붙이고(appendRow — 잠금 없이도 안전한
+//   붙이기) 「표시 fast」를 남긴다. 방 줄(마지막 글·안읽음·답 기다림)·사건 꼬리표·봇 알림은 job 서버가 이어서 한다:
+//   고객 화면이 보낸 직후 기다리지 않고 eum_after를 한 번 부르고(→ eumFastFinish_), 놓치면 1분 틱이 마저 한다.
+function eumFastSend_(au, b) {
+  var text = String(b.text || '').replace(/\r/g, '').trim().slice(0, EUM_MAX_TEXT_);
+  if (!text) return { ok: false, message: '적을 말이 없습니다.' };
+  if (eumBump_('eum_rl_' + au.pid, 60) > 20) return { ok: false, message: '잠시 뒤 다시 보내 주세요.' };
+  var now = eumNow_(), msg = { mid: eumId_('m'), pid: au.pid, 때: now, 누가: 'c', 글: text, 파일: '[]', 사건ID: '', 봇글: '', 표시: 'fast' };
+  eumAdd_(eumSheet_(EUM_M_, EUM_MH_), EUM_MH_, msg);
+  return { ok: true, id: msg.mid, at: now, after: 1 };
+}
+
+// [2026-12-01] 이음챗 서명 받기 — 수임계약서·위임장을 고객이 이음챗에서 손가락으로 서명
+//  세무사님 원문: 「넥스시스템에 수임계약서와 위임장 서식을 구현했다. 이것을 서명을 해야 하는데, 싸인을 해서 보내주고 싸인한 것을 받는 것을 해결할 수 있는 방법이 있는지 검토해 주라」
+//   → 검토 답(길 셋 — ① 종이+이음챗 촬영 ② 이음챗 손가락 서명 ③ 바깥 전자계약 서비스) → 「권장대로 만들어라」(② 만들고 ① 그대로 둠·수임계약서 전자서명 동의 조항·도장 그림 등록)
+//  근거: 전자서명법 §3①(전자적 형태라는 이유만으로 서명·날인의 효력을 부인하지 않음)·②(당사자 약정으로 전자서명을 고르면 서명·날인의 효력).
+//  흐름:
+//   1) 세무사님 보고서 탭 「서명 받기」 — 화면이 문서를 쪽 그림(A4)으로 굳히고 서명 자리(mm)를 재서 보낸다(op signReq).
+//      을(세무사님) 자리에는 설정의 도장 그림을 화면이 미리 찍는다. 원본 PDF·쪽 그림은 사건 「보고서/_서명기록」에, 고객 방에는 「서명할 문서」 글.
+//   2) 고객 이음챗 — 이미 휴대폰 인증번호로 들어온 분만(eumAuth_). 생년월일이 고객관리에 있으면 6자리를 한 번 더(보낸 파일 열기와 같은 문).
+//      쪽을 끝까지 보고 「내용 확인·전자서명 동의」 체크 → 서명 그림을 보냄(eum_sign_put) → 서버가 때·번호·기기·원본 고유값을 적어 돌려줌.
+//   3) 고객 화면이 쪽 그림 + 서명 + 「서명 기록」 쪽으로 서명본 PDF를 만들어 보냄(eum_sign_done) → 사건 「보고서」에 「○○_서명본.pdf」.
+//      도중에 끊겨도 서명은 서버에 남아 있어, 다음에 방을 열면 고객 화면이 「마무리」로 다시 만든다.
+//  0원 — 바깥 서비스·AI를 부르지 않는다. 시스템은 세무서에 아무것도 보내지 않는다(위임장 제출은 세무사님).
+
+var EUM_S_ = '이음챗_서명';
+
+var EUM_SH_ = ['sid', 'pid', '사건ID', '문서', '종류', '상태', '만든때', '서명때', '끝때', '원본ID', '쪽ID', '자리', '서명ID', '서명본ID', '기록'];
+
+// 문서 이름(수임계약서_세무조사·위임장 등)에서 고객에게 보일 이름
+function eumSignLabel_(doc) { var d = String(doc || '').replace(/\.[a-z]+$/i, ''); var head = d.split('_')[0]; return head || d || '문서'; }
+
+// 방 하나의 서명 요청 상태 — 고객 화면·세무사님 화면이 「서명할 문서」 글을 그릴 때 쓴다
+function eumSignStates_(pid) {
+  var out = {};
+  try { eumRows_(EUM_S_, EUM_SH_).rows.forEach(function (r) { if (r.pid === pid) out[r.sid] = { doc: eumSignLabel_(r.문서), state: String(r.상태 || ''), at: Number(r.만든때 || 0), signedAt: Number(r.서명때 || 0), doneAt: Number(r.끝때 || 0), file: String(r.서명본ID || ''), opened: Number(eumJson_(r.기록, {}).openedLast || 0), openedN: Number(eumJson_(r.기록, {}).openedN || 0), dobFail: Number(eumJson_(r.기록, {}).dobFailN || 0) }; }); } catch (e) {}
+  return out;
+}
 
 // [2026.11.01 복잡사건 ①②③④⑥] 고객(가족) 지도 — 세무사님 "고쳐라"(점검서 넥스_복잡사건_능력점검_20261101 4절 방향 1~4·6)
 //  원인: 사건 장부 뼈대 = 계산기 칸(한 사건 = 거래 한 건)이라 가족 전체·지난 이전·시간줄을 둘 곳이 없었다.

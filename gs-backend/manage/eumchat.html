@@ -320,7 +320,7 @@
       } else if (m.mark === 'tg'){ html += '<div class="ec-under" style="justify-content:flex-end"><span>텔레그램 답장으로 보냄</span></div>'; }
       else if (/^sign:/.test(m.mark || '')){ // [2026-12-01] 서명 받기(보고서 탭 「✍ 서명 받기」) — 그 요청이 지금 어디까지 왔나
         var sg = (d.signs || {})[m.mark.slice(5)] || {}, st = sg.state || '';
-        var stx = st === '끝' ? '✍ ' + (sg.doc || '') + ' 서명본 받음 ' + ecWhen_(sg.doneAt) : st === '서명함' ? '✍ 서명함 — 고객 화면이 서명본을 마무리하는 중' : st === '거둠' ? '거둔 서명 요청' : '✍ ' + (sg.doc || '') + ' 서명 기다림';
+        var stx = st === '끝' ? '✍ ' + (sg.doc || '') + ' 서명본 받음 ' + ecWhen_(sg.doneAt) : st === '서명함' ? '✍ 서명함 — 고객 화면이 서명본을 마무리하는 중' : st === '거둠' ? '거둔 서명 요청' : '✍ ' + (sg.doc || '') + ' 서명 기다림 · ' + (sg.opened ? '고객이 열어 봄 ' + ecWhen_(sg.opened) + (new Date(sg.opened).toDateString() === new Date().toDateString() ? '' : ' ' + ecHm_(sg.opened)) + (sg.openedN > 1 ? '(' + sg.openedN + '번)' : '') + ' — 아직 서명 전' : '고객이 아직 안 열어 봄') + (sg.dobFail ? ' · 생년월일 틀림 ' + sg.dobFail + '번' : ''); // [2026-12-01] 세무사님 「어떻게 보냈는지 전혀 알 수가 없다」
         html += '<div class="ec-under" style="justify-content:flex-end"><span>' + ecEsc_(stx) + '</span>' + (st === '끝' && sg.file ? '<a class="ec-chip" data-fid="' + ecEsc_(sg.file) + '" title="서명본 PDF 열어 보기">서명본 열기</a>' : '') + (st === '요청' ? '<button type="button" class="ec-chip" data-signcancel="' + ecEsc_(m.mark.slice(5)) + '" title="고객이 서명하기 전에 이 요청을 거둡니다">요청 거두기</button>' : '') + '</div>';
       }
     });

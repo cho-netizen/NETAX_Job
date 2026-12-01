@@ -5607,7 +5607,7 @@ function dispatchClientAction0_(body) {
     return jsonResponse(tg_doPost_(body));
   }
   // [2026-11-30 이음챗] 고객 대화방(EumChat.js) — eum_otp~eum_file은 고객 화면(공개 화면 열쇠 + 휴대폰 확인·기기표), eum_admin은 세무사님 화면(로그인 표)
-  if (body.action === 'eum_otp' || body.action === 'eum_verify' || body.action === 'eum_read' || body.action === 'eum_send' || body.action === 'eum_upload' || body.action === 'eum_file' || body.action === 'eum_sign_get' || body.action === 'eum_sign_put' || body.action === 'eum_sign_done') { // [2026-12-01] eum_sign_* = 서명 받기(EumSign.js)
+  if (body.action === 'eum_otp' || body.action === 'eum_verify' || body.action === 'eum_read' || body.action === 'eum_send' || body.action === 'eum_after' || body.action === 'eum_upload' || body.action === 'eum_file' || body.action === 'eum_sign_get' || body.action === 'eum_sign_put' || body.action === 'eum_sign_done') { // [2026-12-01] eum_sign_* = 서명 받기(EumSign.js)
     return jsonResponse(eumApi_(body));
   }
   if (body.action === 'eum_admin') { // 공개 화면 열쇠로는 닿지 않는다(PUBLIC_ACTIONS_에 없음) — API_SECRET·로그인 표를 지난 호출만 여기까지 온다
@@ -5706,7 +5706,7 @@ function kakao_handleOpenBuilderSkill_(e, body) {
 //  netax.kr 예약: apply / my.netax.kr 고객 포털: login·get_checklist_status·upload_file·get_report_list·get_report_file(고객 비밀번호 검사)
 //  rpt.netax.kr 보고서 열람: report_access(보고서 비밀번호 검사) / desk.netax.kr: listAll(읽기)·편집 7개(DESK_EDIT_PASSWORD 검사)
 const PUBLIC_ACTIONS_ = ['apply', 'report_access', // [2026.11.30] 옛 고객창구 고객 입구 다섯(login·get_checklist_status·upload_file·get_report_list·get_report_file)은 걷음
-  'eum_otp', 'eum_verify', 'eum_read', 'eum_send', 'eum_upload', 'eum_file', 'eum_sign_get', 'eum_sign_put', 'eum_sign_done', // [2026-11-30 이음챗] 고객 대화방(netax.kr/chat/) — 휴대폰 확인 숫자·기기표를 EumChat.js가 따로 검사한다
+  'eum_otp', 'eum_verify', 'eum_read', 'eum_send', 'eum_after', 'eum_upload', 'eum_file', 'eum_sign_get', 'eum_sign_put', 'eum_sign_done', // [2026-11-30 이음챗] 고객 대화방(netax.kr/chat/) — 휴대폰 확인 숫자·기기표를 EumChat.js가 따로 검사한다
   'listAll', 'addFolder', 'deleteFolder', 'addLink', 'deleteLink', 'reorderFolders', 'reorderLinks', 'moveLink'];
 
 function doPost(e) {

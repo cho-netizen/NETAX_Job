@@ -20,7 +20,9 @@ const TARGETS = {
   // 관리 서버 — 관리 메뉴가 화면을 열 때마다 기다리는 조회
   // [2026-11-13 job 서버 나누기] 오늘 할 일·장부 보기·장부 띠도 여기서(docs/_기록/job서버_나누기_계획서_20261113.html) — 쓰기는 하지 않는다(아래 LIGHT_READONLY_)
   'gs-light': ['work_getCases', 'client_getClients', 'client_getConsultLogs', 'booking_getBookings', 'jsonResponse',
-    'todoList_', 'ledgerView_', 'ledgerFlowBrief_', 'work_findCaseRow_', 'work_values_', 'caseProcRouteTax_', 'CP_SHEET_MEMO_ON_'],
+    'todoList_', 'ledgerView_', 'ledgerFlowBrief_', 'work_findCaseRow_', 'work_values_', 'caseProcRouteTax_', 'CP_SHEET_MEMO_ON_',
+    // [2026-12-01] 이음챗 고객 화면 빠른 길 — 읽기·보내기(gs-light/Light.js light_eum_)
+    'eumAuth_', 'eumRead_', 'eumFastSend_'],
   // 부가서비스 서버 — 폴더 보기·메모·보고서 모음·서식(템플릿) 화면의 조회(비밀값·저장이 필요 없는 것만, gs-extra/README.md)
   // 판정 서버 — 판정 묶음 계산만(사실 받아 결과 돌려줌, 시트·장부 안 씀). 엔진은 manage/taxcalc-engine.html 사본(tools/build-judge.js)
   'gs-judge': ['JUDGE_MORE_', 'jsonResponse'],

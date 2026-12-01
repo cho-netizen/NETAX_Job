@@ -209,6 +209,7 @@ function eumApi_(body) {
     if (!au) return { ok: false, auth: false, message: '다시 확인이 필요합니다.' };
     if (a === 'eum_read') return eumRead_(au, body);
     if (a === 'eum_send') return eumSend_(au, body);
+    if (a === 'eum_after') { var nf = 0; try { nf = eumFastFinish_(au.pid); } catch (e) { try { console.error('이음챗 빠른 길 마무리: ' + (e && e.message || e)); } catch (e2) {} } return { ok: true, n: nf }; } // [2026-12-01] 빠른 길(gs-light)로 보낸 글의 마무리
     if (a === 'eum_upload') return eumUpload_(au, body);
     if (a === 'eum_file') return eumFile_(au, body);
     // [2026-12-01] 서명 받기(EumSign.js) — 서명할 문서 보기·서명 보내기·서명본 보내기
@@ -289,6 +290,50 @@ function eumSend_(au, b) {
   try { if ((eumRoomMemo_(out.room).tell || []).length) eumTickTell_(au.pid); } catch (e) { try { console.error('이음챗 파일 알림 먼저: ' + (e && e.message || e)); } catch (e2) {} }
   try { eumTellText_(out.room, out.msg, out.own); } catch (e) { try { console.error('이음챗 봇 알림: ' + (e && e.message || e)); } catch (e2) {} }
   return { ok: true, id: out.msg.mid, at: out.msg.때 };
+}
+// [2026-12-01] 고객 화면 빠른 길 — 세무사님 「이음챗은 즉시 반영되어야지 지금처럼 진행중 상태가 오래 지속되면 사용할 수가 없다」 /
+//   「고객화면에서 느리면 절대로 용납할 수 없는 거다」. job 서버(9.36MB)는 부를 때마다 5~10초(운영 실측) — 고객의 읽기·보내기는
+//   작은 관리 서버(gs-light, 1.6~2초)가 답한다(gs-light/Light.js light_eum_). 관리 서버는 글 한 줄만 붙이고(appendRow — 잠금 없이도 안전한
+//   붙이기) 「표시 fast」를 남긴다. 방 줄(마지막 글·안읽음·답 기다림)·사건 꼬리표·봇 알림은 job 서버가 이어서 한다:
+//   고객 화면이 보낸 직후 기다리지 않고 eum_after를 한 번 부르고(→ eumFastFinish_), 놓치면 1분 틱이 마저 한다.
+function eumFastSend_(au, b) {
+  var text = String(b.text || '').replace(/\r/g, '').trim().slice(0, EUM_MAX_TEXT_);
+  if (!text) return { ok: false, message: '적을 말이 없습니다.' };
+  if (eumBump_('eum_rl_' + au.pid, 60) > 20) return { ok: false, message: '잠시 뒤 다시 보내 주세요.' };
+  var now = eumNow_(), msg = { mid: eumId_('m'), pid: au.pid, 때: now, 누가: 'c', 글: text, 파일: '[]', 사건ID: '', 봇글: '', 표시: 'fast' };
+  eumAdd_(eumSheet_(EUM_M_, EUM_MH_), EUM_MH_, msg);
+  return { ok: true, id: msg.mid, at: now, after: 1 };
+}
+// job 서버 쪽 마무리 — 「표시 fast」 글을 eumSend_가 하던 대로(사건 꼬리표·방 줄·쓰임·봇 알림). 같은 글을 두 번 하지 않게 잠금 안에서 표시를 지운다.
+function eumFastFinish_(pid) {
+  var pending = eumRows_(EUM_M_, EUM_MH_).rows.filter(function (m) { return m.표시 === 'fast' && m.누가 === 'c' && (!pid || m.pid === pid); });
+  if (!pending.length) return 0;
+  var all = eumCases_(), byPid = {};
+  pending.forEach(function (m) { (byPid[m.pid] = byPid[m.pid] || []).push(m.mid); });
+  var done = 0;
+  Object.keys(byPid).forEach(function (p) {
+    var r0 = eumRoom_(p); if (!r0) return;
+    var own = eumCasesOf_(r0.room.고객ID, all).own;
+    var out = withLockStrict_(10000, function () {
+      var M = eumRows_(EUM_M_, EUM_MH_), mine = M.rows.filter(function (m) { return m.pid === p && m.표시 === 'fast' && m.누가 === 'c' && byPid[p].indexOf(m.mid) !== -1; });
+      if (!mine.length) return null;
+      var x = eumRoom_(p); if (!x) return null;
+      mine.sort(function (a, c) { return Number(a.때) - Number(c.때); });
+      mine.forEach(function (m) { m.표시 = ''; if (own.length === 1 && !String(m.사건ID || '')) m.사건ID = String(own[0].id); eumPut_(M.sh, EUM_MH_, m); });
+      var last = mine[mine.length - 1], mm = eumRoomMemo_(x.room);
+      mm.last = { w: 'c', t: String(last.글 || '').slice(0, 60) }; mm.seen = Math.max(Number(mm.seen || 0), Number(last.때));
+      if (!mm.wait) { mm.wait = Number(mine[0].때); delete mm.waitTold; }
+      x.room.메모 = JSON.stringify(mm); x.room.마지막때 = Math.max(Number(x.room.마지막때 || 0), Number(last.때)); x.room.세무사안읽음 = Number(x.room.세무사안읽음 || 0) + mine.length;
+      eumPut_(x.sh, EUM_RH_, x.room);
+      return { room: x.room, msgs: mine };
+    });
+    if (!out) return;
+    done += out.msgs.length;
+    try { eumCount_('in', out.msgs.length); } catch (e) {}
+    try { if ((eumRoomMemo_(out.room).tell || []).length) eumTickTell_(p); } catch (e) {}
+    out.msgs.forEach(function (m) { try { eumTellText_(out.room, m, own); } catch (e) { try { console.error('이음챗 봇 알림(빠른 길): ' + (e && e.message || e)); } catch (e2) {} } });
+  });
+  return done;
 }
 // 봇으로 세무사님께 — 고객의 말은 곧바로(파일은 틱이 묶어서)
 function eumRoomTag_(room, own) { return own && own.length === 1 ? eumCaseLabel_(own[0]) : own && own.length > 1 ? '사건 ' + own.length + '건' : (room.고객ID ? '진행 사건 없음' : '새 문의 ' + eumPhoneMask_(eumRoomCur_(room))); }
@@ -812,6 +857,7 @@ function eumDocBases_(files, caseId) {
 }
 function eumSmsScrub_(s) { return String(s || '').replace(/\d{6}\s*-\s*[1-4]\d{6}/g, '******-*******').replace(/\d{3,6}-\d{2,6}-\d{3,8}(-\d{1,4})?/g, function (x) { return /^01\d-/.test(x) ? x : '***-***'; }).replace(/\s+/g, ' ').trim(); }
 function eumTick_() {
+  try { eumFastFinish_(''); } catch (e) { try { console.error('이음챗 빠른 길 마무리(틱): ' + (e && e.message || e)); } catch (e2) {} } // [2026-12-01] 고객 화면이 eum_after를 못 부르고 닫힌 때
   var R = eumRows_(EUM_R_, EUM_RH_); if (!R.rows.length) return { n: 0 };
   var cfg = eumCfg_(), now = eumNow_(), due = [];
   R.rows.forEach(function (r) {
