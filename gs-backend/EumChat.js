@@ -113,15 +113,28 @@ function eumCaseLabel_(c) { return String(c.사건명 || c.고객명 || ''); }
 function eumCaseBrief_(c) { return { id: String(c.id), name: eumCaseLabel_(c) }; }
 
 // ── 휴대폰 확인(자격) ────────────────────────────────────
-function eumBump_(key, sec) { var c = CacheService.getScriptCache(), n = Number(c.get(key) || 0) + 1; c.put(key, String(n), sec); return n; }
+// 구글 캐시는 최대 6시간(21600초)까지만 기억한다 — 더 길게 적어도 6시간. 그래서 「하루」 횟수는 아래 eumDayBump_로 센다.
+function eumBump_(key, sec) { var c = CacheService.getScriptCache(), n = Number(c.get(key) || 0) + 1; c.put(key, String(n), Math.min(Number(sec) || 600, 21600)); return n; }
+// [2026-12-01] 하루 횟수 — 스크립트 속성에 한국 날짜와 함께 둔다(날이 바뀌면 처음부터). 캐시에 86400초로 넣던 것은 실제로는 6시간마다
+//   다시 세어질 수 있었다(검토 중 찾음 · 세무사님 「모두 고치고 커푸배하라」). 묶음(on 번호 / od 기기 / oa 전체 / ul 방 올리기)마다 속성 하나.
+function eumDayBump_(group, key) {
+  var day = Utilities.formatDate(new Date(eumNow_()), 'Asia/Seoul', 'yyyyMMdd'), n = 0;
+  withLockStrict_(5000, function () {
+    var p = PropertiesService.getScriptProperties(), pk = 'EUM_DAY_' + group, o = eumJson_(p.getProperty(pk), {});
+    if (o.day !== day) o = { day: day, n: {} };
+    o.n = o.n || {}; n = o.n[key] = Number(o.n[key] || 0) + 1;
+    p.setProperty(pk, JSON.stringify(o));
+  });
+  return n;
+}
 function eumOtpRequest_(b) {
   var d = eumDigits_(b.phone), name = String(b.name || '').trim().slice(0, 20);
   if (name.length < 2) return { ok: false, message: '이름을 적어 주세요.' };
   if (!eumPhoneOk_(d)) return { ok: false, message: '휴대폰 번호를 다시 확인해 주세요.' };
   // 남의 번호로 문자를 마구 보내게 하는 장난 막기 — 번호마다·기기마다·전체 하루 횟수
-  if (eumBump_('eum_on_' + d, 86400) > 5) return { ok: false, message: '오늘은 이 번호로 인증번호를 더 보낼 수 없습니다. 내일 다시 해 주세요.' };
-  if (b.did && eumBump_('eum_od_' + eumHash_(b.did).slice(0, 20), 86400) > 10) return { ok: false, message: '오늘은 더 보낼 수 없습니다. 내일 다시 해 주세요.' };
-  if (eumBump_('eum_oa', 86400) > 300) { try { tg_sys_('이음챗 — 오늘 인증번호 요청이 300번을 넘어 막았습니다(장난 의심).'); } catch (e) {} return { ok: false, message: '지금은 인증번호를 보낼 수 없습니다. 잠시 뒤 다시 해 주세요.' }; }
+  if (eumDayBump_('on', d) > 5) return { ok: false, message: '오늘은 이 번호로 인증번호를 더 보낼 수 없습니다. 내일 다시 해 주세요.' };
+  if (b.did && eumDayBump_('od', eumHash_(b.did).slice(0, 20)) > 10) return { ok: false, message: '오늘은 더 보낼 수 없습니다. 내일 다시 해 주세요.' };
+  if (eumDayBump_('oa', 'all') > 300) { try { tg_sys_('이음챗 — 오늘 인증번호 요청이 300번을 넘어 막았습니다(장난 의심).'); } catch (e) {} return { ok: false, message: '지금은 인증번호를 보낼 수 없습니다. 잠시 뒤 다시 해 주세요.' }; }
   var code = String(Math.floor(100000 + Math.random() * 900000));
   CacheService.getScriptCache().put('eum_otp_' + d, JSON.stringify({ code: code, name: name, tries: 0 }), 300);
   var r = booking_sendSMS(d, '[이음세무컨설팅] 인증번호 ' + code + ' (5분 안에 입력해 주세요)'); // [2026-11-30] 「확인 숫자」→「인증번호」 — 누구나 아는 말로(세무사님 "<확인 숫자 받기>는 무엇인가?")
@@ -216,7 +229,20 @@ function eumRead_(au, b) {
   if (!rr) return { ok: false, auth: false, message: '다시 확인이 필요합니다.' };
   var list = M.rows.filter(function (m) { return m.pid === au.pid && Number(m.때) > after; }).sort(function (x, y) { return Number(x.때) - Number(y.때); }).slice(-300).map(eumPub_);
   eumSeenTouch_(au);
+  if (Number(b.app) === 1) eumAppSeen_(au.pid);
   return { ok: true, name: String(rr.room.이름 || ''), list: list, now: eumNow_() };
+}
+// [2026-12-01] 바탕화면 이음챗(앱)으로 들어온 고객 수 — 쓰임 표 「앱」 칸(계획서 이음챗_앱설치_계획서_20261201 ㉣).
+//   그달 처음 앱으로 연 방만 센다. 읽기는 몇 초마다 오므로 방마다 6시간에 한 번만 속성을 본다.
+function eumAppSeen_(pid) {
+  try {
+    var c = CacheService.getScriptCache(), ck = 'eum_app_' + pid; if (c.get(ck)) return; c.put(ck, '1', 21600);
+    var ym = Utilities.formatDate(new Date(eumNow_()), 'Asia/Seoul', 'yyyyMM');
+    withLockStrict_(5000, function () {
+      var p = PropertiesService.getScriptProperties(), pk = 'EUM_APP_' + ym, o = eumJson_(p.getProperty(pk), {});
+      o.p = o.p || []; if (o.p.indexOf(pid) !== -1) return; o.p.push(pid); p.setProperty(pk, JSON.stringify(o));
+    });
+  } catch (e) {}
 }
 // 고객이 본 때 — 그 기기 줄의 「본때」 한 칸만 고친다(1분에 한 번). 방 줄을 통째로 다시 쓰지 않아 다른 저장과 부딪히지 않는다.
 //  알림 문자를 「이미 보셨으면 안 보냄」으로 가르는 데 쓴다.
@@ -295,7 +321,7 @@ function eumUpload_(au, b) {
   if (!b64) return { ok: false, message: '파일이 비어 있습니다.' };
   if (b64.length > EUM_MAX_B64_) return { ok: false, message: '파일이 너무 큽니다(한 개 10MB까지).' };
   if (!EUM_OK_EXT_.test(name)) return { ok: false, message: '이 종류의 파일은 받을 수 없습니다.' };
-  if (eumBump_('eum_ul_' + au.pid, 86400) > 150) return { ok: false, message: '오늘은 더 보낼 수 없습니다. 내일 다시 보내 주세요.' };
+  if (eumDayBump_('ul', au.pid) > 150) return { ok: false, message: '오늘은 더 보낼 수 없습니다. 내일 다시 보내 주세요.' };
   var rr = eumRoom_(au.pid); if (!rr) return { ok: false, auth: false, message: '다시 확인이 필요합니다.' };
   var own = eumCasesOf_(rr.room.고객ID).own, hold = own.length > 1;
   var folder = own.length === 1 && own[0].폴더ID ? eumCaseUploadFolder_(own[0]) : eumLooseFolder_(rr.room, hold);
@@ -831,7 +857,10 @@ function eumLooseRenameOne_(fid, room) {
   try { var m1 = DriveApp.getFileById(fid).getLastUpdated().getTime(); if (m1 !== m0) tcMemCarry_(fid, m0, m1); } catch (e) {} // 글자 기억을 새 수정시각으로 옮김(다시 읽지 않게)
   return { nm: nn, done: true };
 }
-// 고객 알림 문자 — 세무사님 글 앞머리 그대로, 주소 없이. 이미 보셨으면 안 보냄, 밤 9시~아침 8시에는 아침으로 미룸.
+// 고객 알림 문자 — 이미 보셨으면 안 보냄, 밤 9시~아침 8시에는 아침으로 미룸.
+// [2026-12-01] 세무사님이 정하신 한 줄로(들어온 적 있는 분·없는 분 같은 글): 「[이음세무컨설팅]에서 ○○○님께 이음챗에 글을 남겼습니다. netax.kr/chat 에서 확인하실 수 있습니다.」
+//   글 앞부분은 싣지 않는다(세무 내용이 잠금 화면·문자 기록에 남지 않게). 「netax.kr/chat 에서」는 띄어 쓴다 — 붙이면 휴대폰이 「에서」까지 주소로 잡는다.
+//   누구에게나 같은 사무소 주소이고 들어와도 본인 확인을 거친다(고객마다 다른 주소로 방이 저절로 열리는 것과는 다름).
 function eumTickSms_(pid) {
   var x = eumRoom_(pid); if (!x) return false;
   var m = eumRoomMemo_(x.room), now = eumNow_();
@@ -839,13 +868,10 @@ function eumTickSms_(pid) {
   if (eumSeenOf_(pid, m) >= Number(m.smsAt || 0)) { clear(); return false; }
   var hour = Number(Utilities.formatDate(new Date(now), 'Asia/Seoul', 'H'));
   if (hour >= 21 || hour < 8) return false;
-  var head = eumSmsScrub_(m.smsText || '답을 남겼습니다'), cut = head.length > 28 ? head.slice(0, 28) + '…' : head;
-  // [2026-12-01] 세무사님이 먼저 연 방에 고객이 아직 안 들어왔으면(pre) — 이분은 이음챗을 모르고, 적으신 번호도 아직 확인 전이다.
-  //   글 앞부분은 싣지 않고 들어오는 길만 알린다. 누를 주소는 넣지 않는다(11-30 「문자로 받은 주소로 대화방이 열리도록 하는 것은 거부감이 크다」).
   var digits = eumRoomCur_(x.room, m); // [2026-11-30 옛 번호 구멍 막기] 맨 앞(옛) 번호가 아니라 지금 쓰는 번호로 — 옛 번호를 받은 남에게 글 앞머리가 가지 않게
   if (!digits) { clear(); return false; } // 번호를 모두 떼어 둔 방 — 보낼 곳이 없다
   var who = String(x.room.이름 || '').replace(/[^가-힣A-Za-z ]/g, '').trim().slice(0, 10);
-  var r = booking_sendSMS(digits, m.pre ? '[이음세무컨설팅] ' + (who ? who + '님, ' : '') + '세무사가 이음챗에 글을 남겼습니다. 홈페이지 맨 위 「이음챗」에서 성함과 이 번호로 확인하시면 보실 수 있습니다.' : '[이음세무컨설팅] ' + cut + ' — 홈페이지 이음챗');
+  var r = booking_sendSMS(digits, '[이음세무컨설팅]에서 ' + (who ? who + '님께 ' : '') + '이음챗에 글을 남겼습니다. netax.kr/chat 에서 확인하실 수 있습니다.');
   clear();
   if (r && r.success !== false) { try { eumCount_('sms'); } catch (e) {} return true; }
   return false;
@@ -858,7 +884,7 @@ function eumCount_(kind, n) {
 }
 function eumStats_() {
   var p = PropertiesService.getScriptProperties(), now = new Date(), months = [];
-  for (var i = 0; i < 3; i++) { var d = new Date(now.getFullYear(), now.getMonth() - i, 1), k = Utilities.formatDate(d, 'Asia/Seoul', 'yyyyMM'); var o = eumJson_(p.getProperty('EUM_N_' + k), {}); months.push({ month: k, 고객글: Number(o.in || 0), 고객파일: Number(o.file || 0), 세무사님글: Number(o.out || 0), 세무사님파일: Number(o.ofile || 0), 알림문자: Number(o.sms || 0), 확인문자: Number(o.otp || 0) }); }
+  for (var i = 0; i < 3; i++) { var d = new Date(now.getFullYear(), now.getMonth() - i, 1), k = Utilities.formatDate(d, 'Asia/Seoul', 'yyyyMM'); var o = eumJson_(p.getProperty('EUM_N_' + k), {}); months.push({ month: k, 고객글: Number(o.in || 0), 고객파일: Number(o.file || 0), 세무사님글: Number(o.out || 0), 세무사님파일: Number(o.ofile || 0), 알림문자: Number(o.sms || 0), 확인문자: Number(o.otp || 0), 앱으로들어옴: (eumJson_(p.getProperty('EUM_APP_' + k), {}).p || []).length }); }
   var R = eumRows_(EUM_R_, EUM_RH_);
   var byT = R.rows.filter(function (r) { return !!eumRoomMemo_(r).byT; });
   return { success: true, rooms: R.rows.length, newRooms: R.rows.filter(function (r) { return !r.고객ID; }).length, openedByT: byT.length, preRooms: byT.filter(function (r) { return !!eumRoomMemo_(r).pre; }).length, months: months };
