@@ -3484,7 +3484,7 @@ async function rwSignRequest_(){
   const c = rwGetSelectedCase_();
   if (!c) { showToast('위 사건 칸에서 사건을 먼저 고르세요 — 서명본이 그 사건 「보고서」에 저장됩니다.', 'warning'); return; }
   if (typeof html2canvas === 'undefined' || typeof window.jspdf === 'undefined') { showToast('PDF 생성 라이브러리를 불러오지 못했습니다.', 'error'); return; }
-  const base = String(d.driveBaseName_ || d.name || '문서').replace(/\.(md|html?|htm|pdf|docx?)$/i, '');
+  let base = String(d.driveBaseName_ || d.name || '문서').replace(/\.(md|html?|htm|pdf|docx?)$/i, '');
   const label = base.split('_')[0] || base;
   let rooms = [], absent = [];
   try { const r = await callGas('eum_admin', { op: 'forCase', caseId: c.id }); rooms = (r && r.rooms) || []; absent = (r && r.absent) || []; }
@@ -3499,13 +3499,24 @@ async function rwSignRequest_(){
     if (pick == null || pick < 0) return;
     room = rooms[pick];
   }
-  if (!(await nxConfirm_('「' + label + '」을 ' + room.name + ' 님 이음챗으로 보내 서명을 받을까요?\n\n· 고객은 이음챗에서 내용을 끝까지 보고 손가락으로 서명합니다(휴대폰 인증번호로 들어온 분만).\n· 서명본 PDF(끝에 서명 기록 쪽)는 이 사건 「보고서」에 「' + base + '_서명본.pdf」로 저장됩니다.' + (kind === 'contract' ? '\n· 을(수임자) 자리에는 설정의 도장 그림이 찍힙니다.' : '') + (kind === 'contract' ? '\n· 위임자(갑) 칸이 비어 있으면 고객관리의 값으로 먼저 채우고, 그래도 빈 칸은 고객이 서명 화면에서 적습니다.' : '\n· 세무대리인 칸·명단은 사무실 정보(설정)로, 위임자 칸은 고객관리의 값으로 먼저 채우고, 그래도 빈 위임자 칸은 고객이 서명 화면에서 적습니다.') + '\n· 같은 문서로 보낸 서명 전 요청이 있으면 거두고 새로 보냅니다.', '서명 받기'))) return;
+  if (!(await nxConfirm_('「' + label + '」을 ' + room.name + ' 님 이음챗으로 보내 서명을 받을까요?\n\n· 고객은 이음챗에서 내용을 끝까지 보고 손가락으로 서명합니다(휴대폰 인증번호로 들어온 분만).\n· 서명본 PDF(끝에 서명 기록 쪽)는 이 사건 「보고서」에 「' + base + '_서명본.pdf」로 저장됩니다.' + (kind === 'contract' ? '\n· 을(수임자) 자리에는 설정의 도장 그림이 찍힙니다.' : '') + (kind === 'contract' ? '\n· 위임자(갑) 칸이 비어 있으면 고객관리의 값으로 먼저 채우고, 그래도 빈 칸은 고객이 서명 화면에서 적습니다.' : '\n· 세무대리인 칸·명단은 사무실 정보(설정)로, 위임자 칸은 고객관리의 값으로 먼저 채우고, 그래도 빈 위임자 칸은 고객이 서명 화면에서 적습니다.') + '\n· 채운 값은 보내기 전에 드라이브 원본에도 저장합니다.\n· 같은 문서로 보낸 서명 전 요청이 있으면 거두고 새로 보냅니다.', '서명 받기'))) return;
   showToast('서명할 문서를 만드는 중…', 'info');
   try {
     let seal = null;
     if (kind === 'contract') { try { seal = await callGas('eum_admin', { op: 'seal' }); } catch (e) { seal = null; } }
     if (kind === 'contract' && !(seal && seal.b64) && !(await nxConfirm_('도장 그림을 읽지 못했습니다' + (seal && seal.none ? '(설정에서 「없음」으로 두심)' : '') + '. 을 자리를 비워 둔 채 보낼까요?\n(설정 › 기본 › 세무대리인 정보의 「도장 그림」에서 고를 수 있습니다)', '도장'))) return;
     const filled = await rwSignPrefill_(d, c, kind);
+    // [2026-12-01 세무사님 「서명받을때 원본에도 저장되도록 하라」] 채운 값(·저장 안 한 고침)을 드라이브 원본에 먼저 저장 — 고객에게 가는 판과 원본이 같게
+    let saved = '';
+    const mdNow = (document.getElementById('mdInput') || {}).value || d.md || '';
+    if (currentDriveFileId_() || pendingSaveFolderId) {
+      if (mdNow !== d.rwDriveSaved_) {
+        await saveToDrive();
+        saved = d.rwDriveSaved_ === mdNow ? 'ok' : 'fail';
+        if (d.driveBaseName_) base = String(d.driveBaseName_).replace(/\.(md|html?|htm|pdf|docx?)$/i, '');
+      } else saved = 'same';
+    } else saved = 'none';
+    if (saved === 'fail' && !(await nxConfirm_('원본(드라이브)에 저장하지 못했습니다(이름 고르기를 취소했거나 저장 오류). 원본은 그대로 두고 서명 요청만 보낼까요?', '원본 저장'))) return;
     const pack = kind === 'contract' ? await rwSignPackContract_(seal) : await rwSignPackForm_();
     const asks = pack.spots.filter(function(s){ return s.k === 'text'; }).map(function(s){ return s.label; });
     if (!pack.pages.length) throw new Error('쪽 그림을 만들지 못했습니다');
@@ -3515,7 +3526,7 @@ async function rwSignRequest_(){
     pack.pages.forEach(function(u, i){ if (i) pdf.addPage(); pdf.addImage(u, 'JPEG', 0, 0, 210, 297); });
     const res = await callGas('eum_admin', { op: 'signReq', pid: room.pid, caseId: c.id, doc: base, kind: kind, pdf: rwArrayBufferToBase64_(pdf.output('arraybuffer')), pages: pack.pages.map(rwSignB64_), spots: pack.spots });
     if (!res || res.success === false) throw new Error((res && res.error) || '서명 요청을 보내지 못했습니다');
-    showToast(room.name + ' 님 이음챗으로 「' + label + '」 서명 요청을 보냈습니다(' + pack.pages.length + '쪽)' + (filled.length ? ' · 먼저 채운 칸: ' + filled.join('·') : '') + (asks.length ? ' · 고객이 서명 화면에서 적을 칸: ' + asks.join('·') : '') + (res.dropped ? ' — 앞서 보낸 서명 전 요청 ' + res.dropped + '건은 거뒀습니다' : '') + '. 서명하시면 봇으로 알려 드리고 서명본이 「보고서」에 들어옵니다.', 'success');
+    showToast(room.name + ' 님 이음챗으로 「' + label + '」 서명 요청을 보냈습니다(' + pack.pages.length + '쪽)' + (filled.length ? ' · 먼저 채운 칸: ' + filled.join('·') : '') + (saved === 'ok' ? ' · 원본(드라이브)에도 저장했습니다' : saved === 'none' ? ' · 이 문서는 드라이브 원본이 없어 원본 저장은 못 했습니다' : saved === 'fail' ? ' · 원본 저장은 못 했습니다(💾로 저장하세요)' : '') + (asks.length ? ' · 고객이 서명 화면에서 적을 칸: ' + asks.join('·') : '') + (res.dropped ? ' — 앞서 보낸 서명 전 요청 ' + res.dropped + '건은 거뒀습니다' : '') + '. 서명하시면 봇으로 알려 드리고 서명본이 「보고서」에 들어옵니다.', 'success');
   } catch (err) {
     showToast('서명 요청 실패: ' + nxErrText_(err), 'error');
   }
