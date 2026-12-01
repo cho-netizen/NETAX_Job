@@ -645,7 +645,7 @@ function envWatchForReport_() {
     count: head.length - notWork };
 }
 // 새벽 4시 전용 실행(시간 트리거) — 감시 후 개선 후보 보고서를 다시 만든다(2시 묶음이 만든 보고서에 이 결과를 덧붙이려고)
-function runEnvWatchNightly() {
+function runEnvWatchNightlyBody_() {
   try { runEnvWatch_({ budgetMs: 200000 }); } catch (e) { console.error('환경 감시 실패: ' + (e && e.message)); }
   // [2026-11-29 텔레그램 4단계] 밤 감시 경고를 시스템 주제로 소리 없이(경고가 있을 때만, 다섯 줄까지)
   try {

@@ -4635,6 +4635,7 @@ function job_lookup_(input) {
   // [2026-11-27 독립 업무처리 D1] 메일 본문·첨부 목록·보낸 사람으로 찾은 사건 후보 — 화면 대시보드 메일 보기 창과 같은 함수(sfMailGet_)
   // [2026-12-01 이음챗 다1] 고객 대화방 읽기 — 목록(조건 없음) 또는 pid·caseId·search(이름)로 한 분의 대화(EumWork.js). 보내는 길은 없다
   if (kind === 'eumchat') return typeof eumNexLookup_ === 'function' ? eumNexLookup_(input) : { error: '이 판에 없음' };
+  if (kind === 'usage') return typeof uwNexLookup_ === 'function' ? uwNexLookup_() : { error: '이 판에 없음' }; // [2026-12-01 📊 무료 몫]
   if (kind === 'mail_read') {
     if (!input.threadId) return { error: 'threadId가 필요합니다 — search_emails 결과의 id' };
     const r = typeof sfMailGet_ === 'function' ? sfMailGet_({ threadId: input.threadId }) : { error: '이 판에 없음' };
@@ -4896,11 +4897,11 @@ const JOB_AI_TOOLS_ = [
       + 'ai_review=AI 판단이 쌓인 모습(주제별 판단 수·세무사님이 고친 비율·GAS 규칙 후보·빠진 도구), '
       + 'law_decisions=AI 회의 법령 안건(search=쟁점 낱말) — 상태 "결정"은 세무사님 결론이라 그대로 따르고, "판단 대기"·"보류"면 그 쟁점을 단정하지 말고 판단 대기 중이라고 밝힌다. 세법 판단을 답하기 전에 같은 쟁점이 있는지 먼저 본다. 사건·고객 목록 자체는 list_work_cases·list_clients를 써라. '
       + 'case_files=사건 폴더의 모든 파일 목록(caseId 필요; 하위 폴더·산출물·보관·예규·메모까지, 폴더·크기·수정일·종류·GAS체크 표시; dir=폴더 이름, search=파일 이름 낱말로 좁히기), file_read=사건 폴더 파일 한 개의 글 읽기(caseId·file=파일 이름 또는 폴더/파일; page=쪽(예 "3" 또는 "2-4", 쪽 나눔이 있을 때), start=시작 글자 위치, find=찾을 낱말, len=길이; 글자 기억·드라이브 글자층에서, 토큰 0). 너는 세무사님 대리인이라 체크 목록과 무관하게 어떤 파일이든 읽는다 — 쟁점이 생기면 폴더의 관련예규·검토 메모·지침부터 직접 읽어라. 읽을 파일 체크 목록(caseproc_scope)은 GAS(서류 읽기·칸 채우기·직결)가 읽을 파일을 콕 집어 주는 것이지 네 읽기 범위가 아니다. '
-      + 'followup=대시보드 📋 확인조치사항(후속 할 일 — 세무사님·Claude·넥스가 적은 미결 항목, search=낱말로 좁히기; 사후관리 기한·받을 일은 followup_note로 더한다), todo=오늘 할 일 묶음(법정일 마감·지남·오늘 예약·넥스 질문 남은 사건·고객 서류·확인 요청 수), consult_inbox=상담 받은함(사건에 아직 안 옮긴 상담내용·녹음 묶음 — 옮기기는 화면 처리개요에서). eumchat=이음챗 고객 대화방(조건 없이 부르면 방 목록 — 이름·사건·마지막 글·답 기다림 / pid·caseId·search=이름을 주면 그 분의 대화 원문·받은 파일 이름; 읽기만, 고객에게 보내는 길은 없다 — 답 초안은 eum_draft 카드로 세무사님 입력칸에).',
+      + 'followup=대시보드 📋 확인조치사항(후속 할 일 — 세무사님·Claude·넥스가 적은 미결 항목, search=낱말로 좁히기; 사후관리 기한·받을 일은 followup_note로 더한다), todo=오늘 할 일 묶음(법정일 마감·지남·오늘 예약·넥스 질문 남은 사건·고객 서류·확인 요청 수), consult_inbox=상담 받은함(사건에 아직 안 옮긴 상담내용·녹음 묶음 — 옮기기는 화면 처리개요에서). eumchat=이음챗 고객 대화방(조건 없이 부르면 방 목록 — 이름·사건·마지막 글·답 기다림 / pid·caseId·search=이름을 주면 그 분의 대화 원문·받은 파일 이름; 읽기만, 고객에게 보내는 길은 없다 — 답 초안은 eum_draft 카드로 세무사님 입력칸에), usage=📊 무료 몫·여유(바깥 서비스마다 쓴 양·몫·남은 몫·30일 흐름·더 얹을 수 있는 크기 — 세무사님이 「몫 어때?」·「○○ 기능 얹어도 되나?」 물으시면 먼저 본다, 0원).',
     input_schema: {
       type: 'object',
       properties: {
-        kind: { type: 'string', enum: ['bookings', 'consult_logs', 'checklist', 'memos', 'case_log', 'reports', 'bug_log', 'caseproc', 'ledger', 'ai_review', 'law_decisions', 'case_files', 'file_read', 'booking_link_review', 'booking_case_candidates', 'followup', 'todo', 'consult_inbox', 'mail_read', 'eumchat'] }, // [2026-11-27] mail_read = 메일 한 묶음 본문·첨부·맞는 사건 후보(threadId — 받은 메일 목록은 search_emails) // [2026.11.12 2차 ①] 대시보드 📋 확인조치사항(후속 할 일)·할 일·상담 받은함도 넥스가 본다
+        kind: { type: 'string', enum: ['bookings', 'consult_logs', 'checklist', 'memos', 'case_log', 'reports', 'bug_log', 'caseproc', 'ledger', 'ai_review', 'law_decisions', 'case_files', 'file_read', 'booking_link_review', 'booking_case_candidates', 'followup', 'todo', 'consult_inbox', 'mail_read', 'eumchat', 'usage'] }, // [2026-11-27] mail_read = 메일 한 묶음 본문·첨부·맞는 사건 후보(threadId — 받은 메일 목록은 search_emails) // [2026.11.12 2차 ①] 대시보드 📋 확인조치사항(후속 할 일)·할 일·상담 받은함도 넥스가 본다
         rowIndex: { type: 'number', description: 'booking_case_candidates일 때 예약 줄 번호(bookings의 rowIndex)' },
         threadId: { type: 'string', description: 'mail_read일 때 메일 묶음 id(search_emails 결과의 id) — 본문·첨부 목록·보낸 사람으로 찾은 사건 후보를 돌려준다' },
         caseId: { type: 'string', description: 'checklist·caseproc·case_files·file_read일 때 작업관리 사건ID · eumchat일 때 그 사건에 이어진 분들의 대화(선택)' },
@@ -5376,6 +5377,8 @@ function dispatchClientAction0_(body) {
   // [2026.11.14 밤 내부검토서 갱신] 쓰는 흔적(화면 10분마다) · 설정 › 시스템 관리 카드(목록·고르기·한 사건 지금 돌려 보기)
   if (body.action === 'nx_ping') return jsonResponse({ ok: true });
   if (body.action === 'nr_status') { nrEnsureTrigger_(); return jsonResponse(nrStatus_()); }
+  // [2026-12-01 📊 무료 몫] 설정 › 시스템 관리 — 지금 표·지금 재기·월 예산과 몫 적기(UsageWatch.js, 0원)
+  if ((body.action === 'uw_status' || body.action === 'uw_run' || body.action === 'uw_set') && typeof uwDispatch_ === 'function') return jsonResponse(uwDispatch_(body));
   if (body.action === 'nr_run_case') { const c = akReadCase_(String(body.caseId || '')); if (!c) return jsonResponse({ ok: false, error: '사건을 찾지 못함' }); const ids = nrCaseReviews_(c).map(function (x) { return x.fileId; }); return jsonResponse(ids.length ? Object.assign({ ok: true }, nrReviewCase_(c, ids, Date.now() + 300000)) : { ok: false, error: '이 사건 「보고서」 폴더에 내부 검토서가 없음' }); }
   if (body.action === 'bg_failed_act') return jsonResponse(bgqFailedAct_(body)); // [2026.11.03] 뒤에서 할 일 실패 — 다시 하기·지우기(대시보드 「답하실 것」)
   if (body.action === 'comm_request_confirm') return jsonResponse(commRequestConfirm_(body));
@@ -7587,6 +7590,7 @@ function toolLookupRealEstatePrice(propertyType, lawdCode, dealYearMonth) {
     + '&numOfRows=100&pageNo=1';
 
   try {
+    try { if (typeof uwCount_ === 'function') uwCount_('molit'); } catch (e) {} // [2026-12-01 무료 몫] 공공데이터포털 하루 몫(개발 계정 1만 건)
     const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
     if (res.getResponseCode() !== 200) {
       return { error: 'API 호출 실패 (status ' + res.getResponseCode() + ')' };
@@ -13442,7 +13446,8 @@ function toGeminiContents(messages) {
 function sendDailyDeadlineDigest() {
   // [2026-11-30 아침 브리핑] 세무사님 「매일아침 야간점검보고와 당일의 할일과 일정을 한꺼번에 브리핑받고 싶다」 — 마감만 싣던 아침알림을
   //  밤 점검·오늘 할 일·오늘 일정·마감 한 통으로 넓혔다. 모으고 보내는 일은 Briefing.js(brfSendMorning_)가 한다. 예약 실행 이름은 그대로 둔다.
-  return brfSendMorning_();
+  const uwT0 = Date.now(); // [2026-12-01 무료 몫] 걸린 시간을 하루 합에
+  try { return brfSendMorning_(); } finally { try { uwAddRun_('아침 브리핑', Date.now() - uwT0); } catch (e) {} }
 }
 
 // [2026.10.22] 문자 실패가 서버 로그(console)에만 남아 아무도 몰랐다(예약 들어온 문자가 안 와도 모름) — 세무사님 "권장대로 하고…".
@@ -14123,7 +14128,7 @@ function generateDailyBriefing_() {
  */
 var NX_NIGHT_T0_ = 0; // [2026.11.13 5차 재점검 C] 새벽 2시 묶음이 시작한 때 — 맨 끝 단계(장부 건강표)가 구글 실행 한도 6분 안에서만 돌게
 function runNightlyChiefManager() {
-  NX_NIGHT_T0_ = Date.now();
+  NX_NIGHT_T0_ = Date.now(); const uwT0 = NX_NIGHT_T0_; // [2026-12-01 무료 몫] 걸린 시간은 끝에서 하루 합에(배포 점검이 이 본문 글자를 읽어 감싸지 않음)
   try { runNightlySystemAudit(); } catch (err) { console.error('야간 점검 실패: ' + err.message); }
   try { processImprovementRequests(); } catch (err) { console.error('개선요구사항 처리 실패: ' + err.message); }
   // [2026.10.09] 템플릿 점검(Sonnet)은 야간 자동 실행을 멈추고 "템플릿다듬기" 화면 버튼으로만 돈다 —
@@ -14161,6 +14166,7 @@ function runNightlyChiefManager() {
   try { rh_rebuildReportIndexFull_(); } catch (err) { console.error('보고서 인덱스 재구성 실패: ' + err.message); }
   // [2026.11.04 혼자 도는 ③④⑤⑥] 법정기한 모으기·미수·멈춘 사건·완료 사건 공유 정리 — AutoWatch.js, 결과는 대시보드 「답하실 것」
   try { if (typeof awNightly_ === 'function') awNightly_(); } catch (err) { console.error('혼자 도는 점검 실패: ' + err.message); }
+  try { if (typeof uwAddRun_ === 'function') uwAddRun_('밤 점검(2시)', Date.now() - uwT0); } catch (e) {}
 }
 
 /**
@@ -15348,7 +15354,7 @@ function booking_cancelConfirmed(body) {
 // =========================================================
 // 캘린더 수동 색상 변경 감지 (시간기반 트리거) — booking 모듈
 // =========================================================
-function booking_checkCalendarSync() {
+function booking_checkCalendarSyncBody_() {
   // [2026.10.28] 세무사님 "아직도 승인대기상태이다 어찌된것인가?" — 트리거가 돌았는지·일정 색을 무엇으로 읽었는지 아무 데도 남지 않아
   // 원인을 볼 수 없었다. 실행마다 예약 시트의 '동기화기록' 탭에 한 줄(시각 · 본 줄 · 색 · 한 일 · 오류)을 남긴다(최근 300줄만 둠).
   const seen = [];
@@ -23071,7 +23077,7 @@ function ocrbTrigger_(body) {
   if (body && body.on) ScriptApp.newTrigger('cpOcrBatchTick').timeBased().everyMinutes(5).create();
   return { ok: true, trigger: !!(body && body.on) };
 }
-function cpOcrBatchTick() { // 시간 트리거가 부르는 이름(끝에 _가 없어야 트리거가 부를 수 있음)
+function cpOcrBatchTickBody_() { // 시간 트리거가 부르는 이름(끝에 _가 없어야 트리거가 부를 수 있음)
   const fo = tcOcrStoreFolder_(); const st = fo ? ocrbLoad_(fo) : null;
   if (!st || st.phase === 'done') { try { ocrbTrigger_({ on: false }); } catch (e) {} return; }
   cpOcrBatch_({ cont: true, _trigger: true });
@@ -23914,6 +23920,7 @@ function t6PrereadRead_(c, why, budgetMs) {
   return r;
 }
 function cpPrereadTick() { // 시간 트리거가 부르는 이름(끝에 _ 없음)
+  const uwT0 = Date.now(); // [2026-12-01 무료 몫] 예약 실행 하루 6시간 몫 — 이 틱이 하루 1,440번이라 걸린 시간을 하루 합에 더한다(끝 finally)
   try { if (CacheService.getScriptCache().get('cp_evid_busy')) return; } catch (e) {} // [2026.10.23 속도 ㅅ6차] 화면의 ② 서류 읽기가 도는 중이면 이번 틱은 쉰다(같은 파일 동시 글자인식 방지)
   // [2026.11.03] 세무사님 "권장안대로 하자"(저장 기다림 전수조사 ⑤) — 예전엔 시스템 하나뿐인 저장 잠금을 틱 내내(최대 4분 30초) 쥐어,
   //  그동안 화면의 모든 저장이 "다른 저장 작업이 진행 중"으로 막히거나 기다렸다. 앞 틱과 겹치지 않게 하는 것은 따로 표시(캐시)로 하고,
@@ -23977,6 +23984,8 @@ function cpPrereadTick() { // 시간 트리거가 부르는 이름(끝에 _ 없�
     // [2026.10.23 속도 특단조치 T1] 마지막 틱 기록 — 트리거가 실제로 도는지를 화면(사건처리 step 'preread')에서 확인할 수 있게. 콘솔 로그는 아무도 보지 않았다
     try { props.setProperty('cp_preread_last', JSON.stringify({ at: caseProcNow_(), ms: Date.now() - started, read: read, seen: seen, memWrote: memWrote, names: names.slice(0, 8), watch: watch ? { cases: watch.cases, changes: watch.changes, woke: watch.woke, deferred: watch.deferred, lines: (watch.lines || []).slice(0, 5), error: watch.error } : null, health: health, tidy: tidy ? tidy.slice(0, 5) : null })); } catch (e3) {}
     lock.releaseLock();
+    try { if (typeof uwPollLight_ === 'function') uwPollLight_(); } catch (e) {} // 30분마다 — 관리 서버 이음챗 기다려 받기 동시 수
+    try { if (typeof uwAddRun_ === 'function') uwAddRun_('1분 틱', Date.now() - uwT0); } catch (e) {}
   }
   return { ok: true, read: read, seen: seen };
 }
@@ -49346,6 +49355,7 @@ function cpRealMonth_(type, lawd, ym, umd, jibun) { // 기억은 그 단지(읍�
   const out = [];
   try {
     for (let pg = 1; pg <= 5; pg++) {
+      try { if (typeof uwCount_ === 'function') uwCount_('molit'); } catch (e) {} // [2026-12-01 무료 몫]
       const res = UrlFetchApp.fetch(REAL_ESTATE_ENDPOINTS[type] + '?serviceKey=' + apiKey + '&LAWD_CD=' + lawd + '&DEAL_YMD=' + ym + '&numOfRows=1000&pageNo=' + pg, { muteHttpExceptions: true });
       if (res.getResponseCode() !== 200) return { error: '실거래가 조회 실패(status ' + res.getResponseCode() + ')' };
       const items = parseXmlItems(res.getContentText('UTF-8'));

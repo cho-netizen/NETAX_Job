@@ -508,7 +508,7 @@ function nrReviewCase_(c, fileIds, deadlineAt) {
   return { saved: saved.length, line: line, keep: files.filter(function (x) { return result[x.id] && result[x.id].keep; }).map(function (x) { return x.name + ' — ' + result[x.id].keep; }), changes: ch.length, won: won, rounds: rounds, calls: calls, error: err || undefined, ms: Date.now() - t0 };
 }
 // ── 밤 틱(30분마다) — 01~05시 일하고, 05~08시 사이 첫 틱에 아침 보고
-function nrNightTick() { // 시간 트리거가 부르는 이름(끝에 _ 없음)
+function nrNightTickBody_() { // 시간 트리거가 부르는 이름(끝에 _ 없음)
   const h = nrHour_(); if (h < NR_START_H_ || h >= NR_REPORT_END_H_) return;
   const ch = CacheService.getScriptCache(); try { if (ch.get('nr_run')) return; ch.put('nr_run', '1', 330); } catch (e) {}
   try { nrTick_(h, {}); } finally { try { ch.remove('nr_run'); } catch (e) {} }

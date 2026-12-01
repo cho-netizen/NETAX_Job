@@ -545,7 +545,7 @@ function tg_kickSoon_() {
   } catch (e) { console.log('텔레그램 넥스 일감 바로 돌리기 못 걸음(1분 틱이 이어 감): ' + (e && e.message)); }
 }
 // 트리거가 부르는 이름(끝에 _ 없음) — 봇이 맡긴 일감을 돌린다. 못 끝낸 것은 1분 틱(nxJob_tick_)이 이어 간다.
-function tgJobKick() {
+function tgJobKickBody_() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'tgJobKick') { try { ScriptApp.deleteTrigger(t); } catch (e) {} } });
   var t0 = Date.now();
   tg_jobs_().forEach(function (id) {

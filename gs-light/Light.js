@@ -71,7 +71,41 @@ function doGet(e) {
   return jsonResponse({ status: 'ok', server: 'job-light' });
 }
 
+// [2026-12-01 📊 무료 몫] 세무사님 「무료 용량에 여유가 있을 경우 다른 기능까지 추가로 반영할 지 여부도 판단해야」 — 앱스스크립트 동시 실행은 사무소 계정 한 몫 30개.
+//  이음챗 「새 글 기다려 받기」는 열린 화면마다 이 서버 실행 하나를 20초씩 붙잡으므로, 시작·끝에 「지금 몇 개」를 세어 하루 가장 많던 수를 캐시에 둔다
+//  (이 서버는 속성을 못 씀). job 1분 틱이 30분마다 __uwStats로 받아 적는다 — 숫자만, 고객 자료 없음.
 function doPost(e) {
+  var b0 = null; try { b0 = JSON.parse(e.postData.contents); } catch (err) { b0 = null; }
+  if (b0 && b0.__uwStats) return jsonResponse(light_uwStats_());
+  var isWait = !!(b0 && (b0.action === 'eum_wait' || (b0.__eumAdm && b0.__eumAdm.op === 'wait')));
+  if (!isWait) return light_doPostCore_(e);
+  var k = light_uwBegin_();
+  try { return light_doPostCore_(e); } finally { light_uwEnd_(k); }
+}
+function light_uwYmd_() { return Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyyMMdd'); }
+function light_uwMap_(c) { var m = {}; try { m = JSON.parse(c.get('uw_cmap') || '{}') || {}; } catch (e) { m = {}; } var now = Date.now(); Object.keys(m).forEach(function (k) { if (m[k] < now) delete m[k]; }); return m; }
+function light_uwBegin_() {
+  var lock = LockService.getScriptLock(); if (!lock.tryLock(400)) return null;
+  try {
+    var c = CacheService.getScriptCache(), m = light_uwMap_(c), id = Utilities.getUuid().slice(0, 8);
+    m[id] = Date.now() + 30000; c.put('uw_cmap', JSON.stringify(m), 300);
+    var dk = 'uw_cday_' + light_uwYmd_(), d = {}; try { d = JSON.parse(c.get(dk) || '{}') || {}; } catch (e) { d = {}; }
+    d.n = (d.n || 0) + 1; d.max = Math.max(d.max || 0, Object.keys(m).length); c.put(dk, JSON.stringify(d), 21600);
+    return id;
+  } catch (e) { return null; } finally { lock.releaseLock(); }
+}
+function light_uwEnd_(id) {
+  if (!id) return;
+  var lock = LockService.getScriptLock(); if (!lock.tryLock(400)) return;
+  try { var c = CacheService.getScriptCache(), m = light_uwMap_(c); delete m[id]; c.put('uw_cmap', JSON.stringify(m), 300); } catch (e) {} finally { lock.releaseLock(); }
+}
+function light_uwStats_() {
+  var c = CacheService.getScriptCache(), days = {}, now = new Date();
+  [0, 1].forEach(function (back) { var ymd = Utilities.formatDate(new Date(now.getTime() - back * 86400000), 'Asia/Seoul', 'yyyyMMdd'); try { var d = JSON.parse(c.get('uw_cday_' + ymd) || 'null'); if (d) days[ymd] = { max: Number(d.max) || 0, n: Number(d.n) || 0 }; } catch (e) {} });
+  return { ok: true, now: Object.keys(light_uwMap_(c)).length, days: days };
+}
+
+function light_doPostCore_(e) {
   let body;
   try { body = JSON.parse(e.postData.contents); } catch (err) { return jsonResponse({ error: '요청 형식 오류' }); }
   // [2026-12-01] 이음챗 고객 화면 빠른 길 — 세무사님 「고객화면에서 느리면 절대로 용납할 수 없는 거다」. job 서버는 부를 때마다 5~10초라
