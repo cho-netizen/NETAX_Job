@@ -4527,7 +4527,7 @@ function job_lookup_(input) {
     if (!c) return { error: '사건을 찾을 수 없습니다: ' + input.caseId };
     // [2026.11.30 옛 고객창구 걷음] 고객창구 체크리스트 대신 그 사건의 요청자료(서류 화면 증빙 — 고객에게 받을 서류)와 확보 여부
     const reqList = (Array.isArray(c.증빙목록) ? c.증빙목록 : []).filter(function (e) { return e && e.source === 'requested'; });
-    return { success: true, 사건명: c.사건명, 요청자료: reqList.map(function (e) { return { 자료: String(e.label || ''), 상태: String(e.status || '미확보'), 제안: e.제안 ? String(e.제안) : '', 메모: String(e.note || '') }; }),
+    return { success: true, 사건명: c.사건명, 요청자료: reqList.map(function (e) { return { 자료: String(e.label || ''), 상태: String(e.status || '미확보'), 제안: e.제안 ? String(e.제안) : '', 메모: String(e.note || ''), 받음: e.받음 ? (e.받음.via || '') + ' ' + (e.받음.at || '') + ' ' + (e.받음.doc || '') : '' }; }), // [2026-12-01 다2] 받음 = 이음챗으로 들어온 서류가 이 요청자료와 맞음(확보 표시는 세무사님)
       안내: '요청자료는 세무사님 쪽 목록이다(고객 화면에는 없다 — 고객에게는 세무사님이 이음챗으로 말씀하신다). 확보 표시는 세무사님이 서류 화면에서 한다.' };
   }
   if (kind === 'memos') return job_trimList_(job_execAction_('listGeneralMemos', {}), 60);
@@ -4602,6 +4602,8 @@ function job_lookup_(input) {
   if (kind === 'law_decisions') return typeof aiJudgeForNex_ === 'function' ? aiJudgeForNex_(input.search || '', input.세목 || '') : { error: '이 판에 없음' };
   // [2026.11.12 2차 전면 재검토 ①] 세무사님 화면에만 있던 셋 — 대시보드 📋 확인조치사항(Followup.js)·할 일 묶음(todoList_)·상담 받은함(Consult.js). 공통원칙 "세무사님만 할 수 있는 화면 동작이 있으면 넥스 대행이 덜 된 것"
   // [2026-11-27 독립 업무처리 D1] 메일 본문·첨부 목록·보낸 사람으로 찾은 사건 후보 — 화면 대시보드 메일 보기 창과 같은 함수(sfMailGet_)
+  // [2026-12-01 이음챗 다1] 고객 대화방 읽기 — 목록(조건 없음) 또는 pid·caseId·search(이름)로 한 분의 대화(EumWork.js). 보내는 길은 없다
+  if (kind === 'eumchat') return typeof eumNexLookup_ === 'function' ? eumNexLookup_(input) : { error: '이 판에 없음' };
   if (kind === 'mail_read') {
     if (!input.threadId) return { error: 'threadId가 필요합니다 — search_emails 결과의 id' };
     const r = typeof sfMailGet_ === 'function' ? sfMailGet_({ threadId: input.threadId }) : { error: '이 판에 없음' };
@@ -4696,6 +4698,9 @@ const JOB_PROPOSE_ACTIONS_ = {
   booking_dismiss_candidate: { gas: 'booking_dismiss_candidate', label: '예약의 연결 후보에서 이 사건 빼기(같은 건 아님)', required: ['rowIndex', 'caseId'] },
   client_sms: { gas: 'client_send_sms', label: '고객에게 문자 발송', required: ['고객ID', 'message'] },
   // [2026-11-25] 현금영수증 사진 문자 — 그림은 화면이 PDF에서 만들므로 [실행]은 미리 보기 창을 연다(보내기는 세무사님이 그 창에서). receiptsms.html·ReceiptSms.js
+  // [2026-12-01 이음챗 다1·다4] 넥스는 이음챗을 읽고(job_lookup eumchat) 초안을 세무사님 입력칸에 넣는 카드만 — 고객에게 보내는 길은 넥스에게 없다(이중구조·㉥). 상담 요약은 의뢰서에(세무사님 [실행])
+  eum_draft: { gas: 'client:eumDraft', label: '이음챗 답 초안을 그 고객 대화방 입력칸에 넣기(보내기는 세무사님)', required: ['pid', 'text'] },
+  eum_summary: { gas: 'eum_admin', label: '이음챗 대화 상담 요약을 사건 의뢰서 맨 앞에 남기기', required: ['caseId', 'summary'] },
   receipt_sms: { gas: 'client:receiptSms', label: '현금영수증 사진 문자 창 열기(보내기는 세무사님이 미리 보기에서)', required: [] },
   // [2026-11-27 독립 업무처리] 화면 도구와 같은 입구 — 메일 첨부를 사건 폴더에·압축을 같은 폴더 「압축풀기_이름」에·파일을 시스템 안 보기 창으로(Standalone.js·fileview.html)
   mail_attach_save: { gas: 'sf_mail_save', label: '메일 첨부를 사건 폴더에 넣기', required: ['messageId'] },
@@ -4739,6 +4744,17 @@ function job_buildProposal_(input) {
   const missing = spec.required.filter(function (k) { return params[k] === undefined || params[k] === null || params[k] === ''; });
   if (missing.length) return { error: '필요한 값이 빠졌습니다: ' + missing.join(', ') + ' — job_lookup으로 먼저 확인하라.' };
   let payload = params;
+  // [2026-12-01 이음챗] 카드가 부르는 길을 서버가 정한다 — eum_summary는 의뢰서에 남기는 op 하나만(넥스가 다른 op(보내기 등)를 끼울 수 없게), eum_draft는 화면 입력칸까지만
+  if (input.action === 'eum_summary') {
+    const c = job_findCase_(params.caseId);
+    if (!c) return { error: '사건을 찾을 수 없습니다: ' + params.caseId };
+    const sm = String(params.summary || '').trim().slice(0, 6000);
+    return { action: { type: 'confirm_action', label: spec.label, summary: (c.사건명 || c.고객명 || '') + ' 의뢰서 맨 앞에 이음챗 상담기록' + (params.range ? '(' + String(params.range).slice(0, 40) + ')' : '') + '을 남깁니다:\n' + sm.slice(0, 400) + (sm.length > 400 ? '…' : ''), gasAction: spec.gas, payload: { op: 'summary', caseId: c.id, summary: sm, range: String(params.range || '').slice(0, 40) }, kind: input.action, caseId: c.id } };
+  }
+  if (input.action === 'eum_draft') {
+    const tx = String(params.text || '').trim().slice(0, 4000);
+    return { action: { type: 'confirm_action', label: spec.label, summary: '이음챗 입력칸에 넣을 초안(보내지 않음):\n' + tx.slice(0, 500) + (tx.length > 500 ? '…' : ''), gasAction: spec.gas, payload: { pid: String(params.pid), text: tx }, kind: input.action } };
+  }
   if (input.action === 'case_update') payload = Object.assign({}, params, { _by: '넥스' }); // [2026.10.29 쓰는 문 하나] 세무사님이 [실행]을 누른 넥스 제안 — 장부에 넥스 값으로
   // [2026.11.12 2차 ② 계획서 ①] 서식 PDF — 저장된 계산이 있어야 제안이 선다(카드 글은 서버가 만든다)
   if (input.action === 'print_pdf') {
@@ -4849,15 +4865,16 @@ const JOB_AI_TOOLS_ = [
       + 'ai_review=AI 판단이 쌓인 모습(주제별 판단 수·세무사님이 고친 비율·GAS 규칙 후보·빠진 도구), '
       + 'law_decisions=AI 회의 법령 안건(search=쟁점 낱말) — 상태 "결정"은 세무사님 결론이라 그대로 따르고, "판단 대기"·"보류"면 그 쟁점을 단정하지 말고 판단 대기 중이라고 밝힌다. 세법 판단을 답하기 전에 같은 쟁점이 있는지 먼저 본다. 사건·고객 목록 자체는 list_work_cases·list_clients를 써라. '
       + 'case_files=사건 폴더의 모든 파일 목록(caseId 필요; 하위 폴더·산출물·보관·예규·메모까지, 폴더·크기·수정일·종류·GAS체크 표시; dir=폴더 이름, search=파일 이름 낱말로 좁히기), file_read=사건 폴더 파일 한 개의 글 읽기(caseId·file=파일 이름 또는 폴더/파일; page=쪽(예 "3" 또는 "2-4", 쪽 나눔이 있을 때), start=시작 글자 위치, find=찾을 낱말, len=길이; 글자 기억·드라이브 글자층에서, 토큰 0). 너는 세무사님 대리인이라 체크 목록과 무관하게 어떤 파일이든 읽는다 — 쟁점이 생기면 폴더의 관련예규·검토 메모·지침부터 직접 읽어라. 읽을 파일 체크 목록(caseproc_scope)은 GAS(서류 읽기·칸 채우기·직결)가 읽을 파일을 콕 집어 주는 것이지 네 읽기 범위가 아니다. '
-      + 'followup=대시보드 📋 확인조치사항(후속 할 일 — 세무사님·Claude·넥스가 적은 미결 항목, search=낱말로 좁히기; 사후관리 기한·받을 일은 followup_note로 더한다), todo=오늘 할 일 묶음(법정일 마감·지남·오늘 예약·넥스 질문 남은 사건·고객 서류·확인 요청 수), consult_inbox=상담 받은함(사건에 아직 안 옮긴 상담내용·녹음 묶음 — 옮기기는 화면 처리개요에서).',
+      + 'followup=대시보드 📋 확인조치사항(후속 할 일 — 세무사님·Claude·넥스가 적은 미결 항목, search=낱말로 좁히기; 사후관리 기한·받을 일은 followup_note로 더한다), todo=오늘 할 일 묶음(법정일 마감·지남·오늘 예약·넥스 질문 남은 사건·고객 서류·확인 요청 수), consult_inbox=상담 받은함(사건에 아직 안 옮긴 상담내용·녹음 묶음 — 옮기기는 화면 처리개요에서). eumchat=이음챗 고객 대화방(조건 없이 부르면 방 목록 — 이름·사건·마지막 글·답 기다림 / pid·caseId·search=이름을 주면 그 분의 대화 원문·받은 파일 이름; 읽기만, 고객에게 보내는 길은 없다 — 답 초안은 eum_draft 카드로 세무사님 입력칸에).',
     input_schema: {
       type: 'object',
       properties: {
-        kind: { type: 'string', enum: ['bookings', 'consult_logs', 'checklist', 'memos', 'case_log', 'reports', 'bug_log', 'caseproc', 'ledger', 'ai_review', 'law_decisions', 'case_files', 'file_read', 'booking_link_review', 'booking_case_candidates', 'followup', 'todo', 'consult_inbox', 'mail_read'] }, // [2026-11-27] mail_read = 메일 한 묶음 본문·첨부·맞는 사건 후보(threadId — 받은 메일 목록은 search_emails) // [2026.11.12 2차 ①] 대시보드 📋 확인조치사항(후속 할 일)·할 일·상담 받은함도 넥스가 본다
+        kind: { type: 'string', enum: ['bookings', 'consult_logs', 'checklist', 'memos', 'case_log', 'reports', 'bug_log', 'caseproc', 'ledger', 'ai_review', 'law_decisions', 'case_files', 'file_read', 'booking_link_review', 'booking_case_candidates', 'followup', 'todo', 'consult_inbox', 'mail_read', 'eumchat'] }, // [2026-11-27] mail_read = 메일 한 묶음 본문·첨부·맞는 사건 후보(threadId — 받은 메일 목록은 search_emails) // [2026.11.12 2차 ①] 대시보드 📋 확인조치사항(후속 할 일)·할 일·상담 받은함도 넥스가 본다
         rowIndex: { type: 'number', description: 'booking_case_candidates일 때 예약 줄 번호(bookings의 rowIndex)' },
         threadId: { type: 'string', description: 'mail_read일 때 메일 묶음 id(search_emails 결과의 id) — 본문·첨부 목록·보낸 사람으로 찾은 사건 후보를 돌려준다' },
-        caseId: { type: 'string', description: 'checklist·caseproc·case_files·file_read일 때 작업관리 사건ID' },
-        search: { type: 'string', description: 'consult_logs일 때 고객명, law_decisions일 때 쟁점 낱말, case_files일 때 파일 이름 낱말(선택)' },
+        caseId: { type: 'string', description: 'checklist·caseproc·case_files·file_read일 때 작업관리 사건ID · eumchat일 때 그 사건에 이어진 분들의 대화(선택)' },
+        pid: { type: 'string', description: 'eumchat일 때 대화방 번호(선택 — 목록에서 본 pid)' },
+        search: { type: 'string', description: 'eumchat일 때 고객 이름, consult_logs일 때 고객명, law_decisions일 때 쟁점 낱말, case_files일 때 파일 이름 낱말(선택)' },
         dir: { type: 'string', description: 'case_files일 때 폴더 이름으로 좁히기(선택)' },
         file: { type: 'string', description: 'file_read일 때 읽을 파일 이름(또는 폴더/파일 이름)' },
         page: { type: 'string', description: 'file_read일 때 쪽(예 "3", "2-4") — 쪽 나눔이 있는 글자 기억일 때(선택)' },
@@ -4875,6 +4892,8 @@ const JOB_AI_TOOLS_ = [
       + 'client_sms{고객ID,message,caseId(선택: 이 문자가 걸린 사건 — 사건 처리일지에도 남음)}(고객ID는 list_clients로 확인; 보낸 문자는 상담 기록에 남고, 세무사님이 카드에서 글을 고쳐 보낼 수 있다) / '
       + 'case_update{id, 바꿀 항목들…}(작업관리 사건 필드: 상태·법정일·처리방향·처리대상·개요·사건개요(JSON 문자열) 등; 폴더ID·고객ID 등 연결정보는 못 바꿈) / '
       + 'memo_save{content}(메모 저장 창을 열어 사용자가 저장 위치를 고름) / blog_naver{content}·blog_google{content}(블로그 글 전문 — 공개 발행이므로 내용을 summary에 요약) / '
+      + 'eum_draft{pid, text}(이음챗 고객 대화방 입력칸에 네가 쓴 답 초안을 넣는다 — 보내기는 세무사님이 고쳐서 누르신다. 고객에게 바로 보내는 길은 없다. pid는 job_lookup kind=eumchat으로 먼저 본다) / '
+      + 'eum_summary{caseId, summary, range(선택: 「11-28~12-01」처럼 요약한 대화 기간)}(이음챗 대화를 상담 요약으로 정리해 달라시면 — 그 사건 의뢰서 맨 앞 「## 상담기록(날짜 · 이음챗)」에 남긴다. 대화는 job_lookup kind=eumchat caseId로 읽고, 대화에 없는 사실을 덧붙이지 않는다) / '
       + 'receipt_sms{fileId(선택),고객명(선택)}(「1 상담사건」 폴더의 현금영수증 PDF를 고객에게 사진 문자로 보내는 창 — fileId를 주면 그 영수증 미리 보기로 바로 열림. 보내는 순간 수금관리에 적히고 받는 번호는 고객관리에 남는다. 단순 상담 고객에게 영수증을 보내 달라시면 이것) / '
       + 'mail_attach_save{messageId, indexes(선택: 첨부 번호 목록, 없으면 전부), caseId 또는 folderId}(메일 첨부를 사건 폴더에 넣음 — messageId·첨부 번호·맞는 사건 후보는 job_lookup kind=mail_read로 먼저 본다) / '
       + 'zip_unzip{fileId, names(선택: 풀 안 파일 이름들)}(사건 폴더의 zip을 같은 폴더 「압축풀기_이름」에 풂 — 서류 읽기도 그 폴더를 읽는다. 비밀번호 압축은 세무사님이 보기 창에서 비밀번호를 넣어 푼다) / '

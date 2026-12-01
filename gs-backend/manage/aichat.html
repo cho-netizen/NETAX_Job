@@ -2268,6 +2268,13 @@
         finish('파일을 보기 창으로 열었습니다.', true);
         return;
       }
+      // [2026-12-01 이음챗 다1] 넥스 카드 eum_draft — 그 고객 대화방을 열고 초안을 입력칸에(보내기는 세무사님이 고쳐서)
+      if (a.gasAction === 'client:eumDraft'){
+        var edp = a.payload || {};
+        if (typeof nxEumDraft_ !== 'function' || !nxEumDraft_(edp.pid, edp.text)){ finish('이음챗 화면을 열지 못했습니다 — 화면을 새로고침한 뒤 다시 눌러 주세요.', false); return; }
+        finish('이음챗 대화방 입력칸에 초안을 넣었습니다 — 고쳐서 [보내기]를 누르세요(아직 보내지 않았습니다).', true);
+        return;
+      }
       if (a.gasAction === 'client:memoSave'){
         if (typeof openSaveDialog === 'function'){ openSaveDialog((a.payload && a.payload.content) || '', null); finish('메모 저장 창을 열었습니다 — 저장 위치를 골라 저장하세요.', true); }
         else finish('메모 저장 창을 열 수 없습니다.', false);

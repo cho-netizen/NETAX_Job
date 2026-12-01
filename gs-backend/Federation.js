@@ -711,6 +711,23 @@ function commSeamList_() {
       if (!p.getProperty('PUBLIC_PAGE_KEY')) return '공개 화면 열쇠가 없어 고객 화면이 서버에 닿지 못함';
       return (p.getProperty('SOLAPI_API_KEY') && p.getProperty('SOLAPI_SENDER_PHONE')) ? '' : '솔라피 열쇠·발신번호 없음(인증번호·알림 문자를 못 보냄)';
     } },
+    // [2026-12-01] 세무사님 「다. 세무사님 손이 줄게 (넥스·GAS 잇기) 는 모두 구현하자」·「대답 초안은 업무별로」·「서류 요청을 이음챗 글로」 — EumWork.js
+    { 길: '이음챗 ↔ 넥스·GAS(넥스 읽기 eumchat·초안 카드 eum_draft·상담 요약 eum_summary · 받은 서류 → 요청자료 받음 · 답 기다림 → 봇·브리핑 · 처리일지 · 업무별 대답 초안·서류 요청 글)', fn: function () {
+      if (typeof eumNexLookup_ !== 'function' || typeof eumEvMark_ !== 'function') return 'EumWork.js가 이 판에 없음(clasp push 필요)';
+      if (String(job_lookup_).indexOf("'eumchat'") === -1) return '넥스 조회에 eumchat 없음 — 넥스가 이음챗을 못 읽음';
+      if (typeof JOB_PROPOSE_ACTIONS_ === 'undefined' || !JOB_PROPOSE_ACTIONS_.eum_draft || String(JOB_PROPOSE_ACTIONS_.eum_draft.gas).indexOf('client:') !== 0) return '넥스 초안 카드(eum_draft)가 없거나 화면 입력칸이 아닌 서버로 감 — 넥스가 고객에게 바로 보내는 길이 생길 수 있음';
+      if (String(job_buildProposal_).indexOf("op: 'summary'") === -1) return '넥스 상담 요약 카드가 op를 서버가 정하지 않음 — 넥스가 다른 이음챗 일(보내기)을 끼울 수 있음';
+      if (Object.keys(JOB_PROPOSE_ACTIONS_).some(function (k) { return JOB_PROPOSE_ACTIONS_[k].gas === 'eum_admin' && k !== 'eum_summary'; })) return '넥스 카드에 이음챗 서버 입구를 여는 길이 더 생김(보내기 길일 수 있음)';
+      if (typeof NR_READ_TOOLS_ !== 'undefined' && NR_READ_TOOLS_.test('job_lookup')) return '밤 넥스 읽기 도구에 job_lookup(이음챗 읽기 포함)이 들어감 — ㉥ 밤 넥스에게는 안 줌';
+      if (String(eumTickAck_).indexOf('eumEvMark_') === -1) return '이음챗으로 받은 서류가 요청자료 「받음」 표시로 이어지지 않음';
+      if (String(eumEvMark_).indexOf("'확보됨'") !== -1) return '받음 표시가 요청자료를 「확보됨」으로 바꿈 — 확보 완료는 세무사님이 누르셔야 함(㉦)';
+      if (String(eumTick_).indexOf('eumTickWait_') === -1 || String(eumSend_).indexOf('m.wait') === -1 || String(eumAdmReply_).indexOf('m.wait') === -1) return '이음챗 답 기다림 알림이 이어지지 않음(고객 글 → 기다림 → 3시간 봇 → 답하면 걷힘)';
+      if (String(brfTodo_).indexOf('eumBriefLine_') === -1) return '아침 브리핑에 이음챗 답 기다림 줄이 없음';
+      var miss = ['docReq', 'noReply', 'toLog', 'summary'].filter(function (op) { return String(eumAdmin_).indexOf("'" + op + "'") === -1; });
+      if (miss.length) return '이음챗 세무사님 입구에 없는 일: ' + miss.join('·');
+      if (String(eumTickWait_).indexOf('booking_sendSMS') !== -1 || String(eumAdmToLog_).indexOf('booking_sendSMS') !== -1) return '세무사님 손 줄이기 길이 고객에게 문자를 보냄 — 고객에게 나가는 것은 세무사님 [보내기]뿐이어야 함';
+      return '';
+    } },
     // [2026-11-27] 세무사님 「넥스시스템만으로도 완전한 독립적인 업무처리」 — 보기 창·압축·메일 첨부·달력이 화면과 넥스에 같은 입구로
     { 길: '넥스 독립 업무처리(메일 첨부 → 사건 폴더·압축 풀기·파일 보기 창 — 넥스 카드 mail_attach_save·zip_unzip·file_view, 조회 mail_read)', fn: function () {
       if (typeof sf_dispatch_ !== 'function') return 'Standalone.js가 이 판에 없음(clasp push 필요)';

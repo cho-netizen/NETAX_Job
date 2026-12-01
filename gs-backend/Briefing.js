@@ -101,6 +101,8 @@ function brfTodo_(today, cases) {
   });
   if (subs.length > 8) lines.push('· … 사건 하위업무 그 밖 ' + (subs.length - 8) + '건');
   n += subs.length;
+  // [2026-12-01 이음챗 다3] 고객 글에 답을 기다리는 방(밤에 온 글은 여기에만 — 텔레그램 다시 알림은 낮에 온 글만, EumWork.js)
+  try { var ew = typeof eumBriefLine_ === 'function' ? eumBriefLine_() : null; if (ew) { lines.push(ew.text); n += ew.n; } } catch (e) { lines.push('· 이음챗 답 기다림을 읽지 못함: ' + brfErr_(e)); }
   return { head: '📌 오늘 할 일' + (n ? ' ' + n + '건' : ' — 없음'), lines: lines, n: n, quiet: !n && !lines.length };
 }
 
