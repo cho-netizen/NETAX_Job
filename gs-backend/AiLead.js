@@ -121,6 +121,20 @@ function caseProcAiSummarize_(name, r) {
     ['needCalc', 'needPdf', 'blocked', 'readOnly', 'ok'].forEach(function (k) { if (r[k] !== undefined) o[k] = r[k]; });
     return o;
   };
+  // [2026-12-01] 사건처리 모양(case·needs·files·docTypes·lines·items·loop)이 아닌 결과는 그 칸을 그대로 줄여 넘긴다.
+  //  세무사님 12-01 「넥스에게 위임장을 작성하라고 시켰는데, 왜 그리 오래 걸리고 토큰을 많이 사용하는가? 간단한 것 아닌가?」 → 「가는 고치고」
+  //  — 위 build는 아는 칸만 남겨 poa_form(채운 칸·비운 칸·파일 이름)·bank_merge·bank_note 결과가 넥스에게 {"ok":true}로만 가서,
+  //  넥스가 무엇이 됐는지 보러 파일 목록·파일 읽기로 두 번 더 오갔다(12-01 위임장 한 장 5번 왕복·약 1,390원).
+  if (r && !r.error && typeof r === 'object' && !Array.isArray(r) && !['case', 'needs', 'files', 'docTypes', 'lines', 'items', 'loop', 'more'].some(function (k) { return r[k] !== undefined; })) {
+    const capG = CASEPROC_AI_SUM_MAX_ * 2;
+    const steps = [[8, 80, 3, 300], [5, 60, 3, 200], [3, 40, 2, 120], [2, 30, 2, 80]];
+    let g = '';
+    for (let i = 0; i < steps.length; i++) {
+      g = caseProcAiMask_(JSON.stringify(caseProcAiTrimN_(r, 0, steps[i][0], steps[i][1], steps[i][2], steps[i][3])));
+      if (g.length <= capG) break;
+    }
+    return g.length > capG ? g.slice(0, capG) + '…(잘림)' : g;
+  }
   try { if (r && Array.isArray(r.items) && r.items.length && typeof cxAskOrder_ === 'function') r = Object.assign({}, r, { items: cxAskOrder_(r.items, (r.case && r.case.세목) || '') }); } catch (e) {}
   let nl = 10, ni = 20, s = '';
   const cap = name === 'calc_fill' ? CASEPROC_AI_SUM_MAX_ * 2 : CASEPROC_AI_SUM_MAX_; // 칸 채우기는 판단의 출발점이라 두 배까지
@@ -130,6 +144,15 @@ function caseProcAiSummarize_(name, r) {
     nl = Math.max(2, Math.floor(nl * 0.6)); ni = Math.max(3, Math.floor(ni * 0.6));
   }
   return s;
+}
+
+// [2026-12-01] caseProcAiTrimObj_와 같은 줄이기를 크기 조절해 가며 — 맨 위 칸의 글(안내 등)은 topN자까지, 그 아래는 strN자
+function caseProcAiTrimN_(v, d, arrN, strN, maxD, topN) {
+  if (v == null || typeof v === 'number' || typeof v === 'boolean') return v;
+  if (typeof v === 'string') return caseProcAiCut_(v, d <= 1 ? topN : strN);
+  if (d >= maxD) return '…';
+  if (Array.isArray(v)) { const a = v.slice(0, arrN).map(function (x) { return caseProcAiTrimN_(x, d + 1, arrN, strN, maxD, topN); }); if (v.length > arrN) a.push('… 외 ' + (v.length - arrN) + '줄'); return a; }
+  const o = {}; Object.keys(v).slice(0, 30).forEach(function (k) { if (/^(raw|text|글자|원문|ocr|fileId|folderId)$/i.test(k)) return; if (v[k] === '' || v[k] === undefined) return; o[k] = caseProcAiTrimN_(v[k], d + 1, arrN, strN, maxD, topN); }); return o;
 }
 
 // 정리 결과 객체를 짧게 — 배열은 앞 8줄, 글은 80자, 깊이 3까지
