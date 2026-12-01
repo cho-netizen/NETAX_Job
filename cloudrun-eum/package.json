@@ -1,0 +1,10 @@
+{
+  "name": "netax-eum-token",
+  "version": "0.1.0",
+  "description": "이음챗 출입증 서버 — 작은 관리 서버에 표를 확인하고 파이어베이스 출입증(custom token)을 내준다",
+  "private": true,
+  "main": "server.js",
+  "engines": { "node": ">=20" },
+  "scripts": { "start": "node server.js" },
+  "dependencies": { "firebase-admin": "^12.7.0" }
+}
