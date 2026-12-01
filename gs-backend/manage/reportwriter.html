@@ -299,7 +299,8 @@
       <button id="addPoaRevokeOpt" title="세무조사 위임해지(조사사무처리규정 별지 제13-1호) — 앞서 낸 위임장의 조사·대리인을 이어 씀">위임해지 만들기</button>
       <button id="addContractOpt" title="사무소와 고객이 맺는 수임계약서 — 업무(신고·장부·조사·불복·자문 24가지)를 고르면 그 업무 조항만 남은 양식이 열립니다">수임계약서 만들기</button>
       <button id="addProposalOpt" title="수임 전에 고객에게 드리는 용역 제안서 — 업무를 고르면 그 업무의 범위·보수·일정 문장이 들어간 양식이 열립니다(수임계약서와 같은 업무 문장)">제안서 만들기</button>
-      <button id="addSformOpt" title="관청에 내는 서식 — 불복·경정 청구서(위임장 칸 포함), 조세심판원 대리인 선임서, 상속 조회 위임장, 사업자등록 위임장란, 해명자료, 국세증명 위임장 등(원본 서식 칸 그대로)">위임 서식 만들기</button>
+      <button id="addSformOpt" title="관청에 내는 서식 — 불복·경정 청구서(위임장 칸 포함)·기한연장·연부연납·환급·평가 신청·세무조사 연기·고충민원·정보공개·사업자등록 서식, 상속 조회 위임장, 해명자료, 국세증명 위임장 등(원본 서식 칸 그대로)">관청 서식 만들기</button>
+      <button id="addClientFormOpt" title="의뢰인과 쓰는 서식 — 보수견적서·상담확인서·개인정보 동의서·자료요청서·자료수령증·사실확인서·보수청구서·업무완료확인서 등과 거래 계약서(주식양도양수·포괄양수도·현물출자·금전소비대차·증여·상속재산분할협의서·의사록)">의뢰인 서식 만들기</button>
       <button id="addTranslationOpt">번역서 만들기</button>
       <button id="addSummaryOpt">요약보고서 만들기</button>
       <button id="addBlankOpt">빈 문서 만들기</button>
@@ -322,7 +323,7 @@
       <button id="dlHtml" title="HTML 완성본 — 「보고서」 폴더에 두면 발행본(완성본)으로 읽혀, 📤 발행 또는 다른 폴더 고르기를 여쭙니다">HTML로 저장</button>
       <button id="dlPdf" title="화면에 보이는 그대로 PDF 파일로 바로 저장(인쇄 대화상자 없이) — 여백 없이, 링크로 화면에서 볼 때용">보기용 PDF(여백 없음)</button>
       <button id="dlPrintPdf" title="세무서 제출·인쇄용 — A4 여백(위 30·좌우 25·아래 25mm)을 두고, 글줄이 잘리지 않게 쪽을 나눠 PDF로 바로 저장">인쇄용 PDF(A4 여백)</button>
-      <button id="dlSign" title="수임계약서·위임장·위임해지·관청 서식을 고객 이음챗으로 보내 손가락 서명을 받습니다 — 서명본 PDF는 이 사건 「보고서」에 저장(을 자리에는 설정의 도장이 찍힘)">✍ 이음챗으로 서명 받기</button>
+      <button id="dlSign" title="수임계약서·위임장·위임해지·관청 서식·의뢰인 서식을 고객 이음챗으로 보내 손가락 서명을 받습니다 — 서명본 PDF는 이 사건 「보고서」에 저장(을 자리에는 설정의 도장이 찍힘)">✍ 이음챗으로 서명 받기</button>
       <button id="dlPrint" title="종이로 인쇄(브라우저 인쇄 창) — 여기서 「PDF로 저장」을 고르면 브라우저가 PC 폴더를 묻습니다. 사건 폴더에 PDF로 남기려면 위 「인쇄용 PDF」를 쓰세요">종이 인쇄</button>
     </div>
   </div>
@@ -1683,19 +1684,24 @@ function rwShapeContract_(md, o){
 function addProposalDoc(){ createNewDoc('proposal'); }
 // [2026-12-02] 관청 서식 — 세무사님 「업무별 위임장은 관련규정상 조금씩 다를 수 있으므로 각각 확인해야 한다」. 서식 목록 = mdrender.html NX_SFORMS_
 //  사건 업무유형·세목에 맞는 서식을 먼저(굵게), 나머지는 묶음별로. 세무조사 위임장·위임해지는 따로(「위임장 만들기」 — 장부 기록이 있는 길)
-function addSformDoc(){ createNewDoc('sform'); }
+// [2026-12-02] 세무사님 「관청서식이라고 부르는 것인가?」 → 계획서 ㉠ 이름 「관청 서식」 하나로 · 「관청서식과 계약서식(의뢰인과의 서비스제공에 필요한 서식)을 모두 망라하여」 → 의뢰인 서식(side:'client')은 따로 단추
+let rwSformSide_ = 'office';
+function addSformDoc(){ rwSformSide_ = 'office'; createNewDoc('sform'); }
+function addClientFormDoc(){ rwSformSide_ = 'client'; createNewDoc('sform'); }
 async function rwAskSform_(c){
+  const side = rwSformSide_ === 'client' ? 'client' : 'office', ttl = side === 'client' ? '의뢰인 서식' : '관청 서식';
+  const LIST = NX_SFORMS_.filter(function(f){ return (f.side || 'office') === side; });
   const key = String((c && c.업무유형) || '') + ' ' + String((c && ((typeof WORK_SEMOK_LABELS !== 'undefined' && WORK_SEMOK_LABELS[c.세목]) || c.세목)) || '') + ' ' + String((c && c.사건명) || '');
-  const hits = NX_SFORMS_.filter(function(f){ return f.up && f.up.test(key); });
-  const groups = []; NX_SFORMS_.forEach(function(f){ if (groups.indexOf(f.group) === -1) groups.push(f.group); });
+  const hits = LIST.filter(function(f){ return f.up && f.up.test(key); });
+  const groups = []; LIST.forEach(function(f){ if (groups.indexOf(f.group) === -1) groups.push(f.group); });
   for (let n = 0; n < 20; n++) {
     const items = hits.map(function(f){ return { label: f.label, value: '=' + f.label, hint: f.src, hi: true }; }).concat(groups.map(function(g){
-      return { label: g + ' ▸', value: g, hint: NX_SFORMS_.filter(function(f){ return f.group === g; }).map(function(f){ return f.label; }).join(' · ') };
+      return { label: g + ' ▸', value: g, hint: LIST.filter(function(f){ return f.group === g; }).map(function(f){ return f.label; }).join(' · ') };
     }));
-    const v = await rwPickOne_('위임 서식 — 어떤 서식입니까?', items, false);
+    const v = await rwPickOne_(ttl + ' — 어떤 서식입니까?', items, false);
     if (!v) return null;
     if (v.charAt(0) === '=') return v.slice(1);
-    const w = await rwPickOne_('위임 서식 — ' + v, NX_SFORMS_.filter(function(f){ return f.group === v; }).map(function(f){ return { label: f.label, value: f.label, hint: f.src, hi: hits.indexOf(f) !== -1 }; }), true);
+    const w = await rwPickOne_(ttl + ' — ' + v, LIST.filter(function(f){ return f.group === v; }).map(function(f){ return { label: f.label, value: f.label, hint: f.src, hi: hits.indexOf(f) !== -1 }; }), true);
     if (!w) return null;
     if (w !== '__back') return w;
   }
@@ -2432,7 +2438,7 @@ document.getElementById('addAppealOpt').addEventListener('click', () => {
   document.getElementById('addPopup').classList.remove('show');
   addAppealDoc();
 });
-[['addAuditOpinionOpt', addAuditOpinionDoc], ['addExplanationOpt', addExplanationDoc], ['addRefundClaimOpt', addRefundClaimDoc], ['addPoaOpt', addPoaDoc], ['addPoaRevokeOpt', addPoaRevokeDoc], ['addContractOpt', addContractDoc], ['addProposalOpt', addProposalDoc], ['addSformOpt', addSformDoc]].forEach(function(p){ // [2026-11-27 ⑥]
+[['addAuditOpinionOpt', addAuditOpinionDoc], ['addExplanationOpt', addExplanationDoc], ['addRefundClaimOpt', addRefundClaimDoc], ['addPoaOpt', addPoaDoc], ['addPoaRevokeOpt', addPoaRevokeDoc], ['addContractOpt', addContractDoc], ['addProposalOpt', addProposalDoc], ['addSformOpt', addSformDoc], ['addClientFormOpt', addClientFormDoc]].forEach(function(p){ // [2026-11-27 ⑥]
   document.getElementById(p[0]).addEventListener('click', () => { document.getElementById('addPopup').classList.remove('show'); p[1](); });
 });
 document.getElementById('addTranslationOpt').addEventListener('click', () => {
@@ -3677,7 +3683,7 @@ async function rwSignRequest_(){
   const d = getSelected(); if (!d) return;
   const src = document.getElementById('renderOut');
   const kind = rwSignKind_(d, src);
-  if (!kind) { showToast('서명 받기는 수임계약서·위임장·위임해지·관청 서식에서만 씁니다(미리보기가 계약서·서식 모양일 때).', 'warning'); return; }
+  if (!kind) { showToast('서명 받기는 수임계약서·위임장·위임해지·관청 서식·의뢰인 서식에서만 씁니다(미리보기가 계약서·서식 모양일 때).', 'warning'); return; }
   const c = rwGetSelectedCase_();
   if (!c) { showToast('위 사건 칸에서 사건을 먼저 고르세요 — 서명본이 그 사건 「보고서」에 저장됩니다.', 'warning'); return; }
   if (typeof html2canvas === 'undefined' || typeof window.jspdf === 'undefined') { showToast('PDF 생성 라이브러리를 불러오지 못했습니다.', 'error'); return; }
@@ -3696,7 +3702,7 @@ async function rwSignRequest_(){
     if (pick == null || pick < 0) return;
     room = rooms[pick];
   }
-  if (!(await nxConfirm_('「' + label + '」을 ' + room.name + ' 님 이음챗으로 보내 서명을 받을까요?\n\n· 고객은 이음챗에서 내용을 끝까지 보고 손가락으로 서명합니다(휴대폰 인증번호로 들어온 분만).\n· 서명본 PDF(끝에 서명 기록 쪽)는 이 사건 「보고서」에 「' + base + '_서명본.pdf」로 저장됩니다.' + (kind === 'contract' ? '\n· 을(수임자) 자리에는 설정의 도장 그림이 찍힙니다.' : '') + (kind === 'contract' ? '\n· 위임자(갑) 칸이 비어 있으면 고객관리의 값으로 먼저 채우고, 그래도 빈 칸은 고객이 서명 화면에서 적습니다.' : kind === 'sform' ? '\n· 고객 서명 자리는 서식의 신청인·청구인·위임자 「(서명 또는 인)」 자리입니다(관청 서식 — 칸은 만들 때 고객관리·설정 값으로 채웠습니다).' : '\n· 세무대리인 칸·명단은 사무실 정보(설정)로, 위임자 칸은 고객관리의 값으로 먼저 채우고, 그래도 빈 위임자 칸은 고객이 서명 화면에서 적습니다.') + '\n· 채운 값은 보내기 전에 드라이브 원본에도 저장합니다.\n· 같은 문서로 보낸 서명 전 요청이 있으면 거두고 새로 보냅니다.', '서명 받기'))) return;
+  if (!(await nxConfirm_('「' + label + '」을 ' + room.name + ' 님 이음챗으로 보내 서명을 받을까요?\n\n· 고객은 이음챗에서 내용을 끝까지 보고 손가락으로 서명합니다(휴대폰 인증번호로 들어온 분만).\n· 서명본 PDF(끝에 서명 기록 쪽)는 이 사건 「보고서」에 「' + base + '_서명본.pdf」로 저장됩니다.' + (kind === 'contract' ? '\n· 을(수임자) 자리에는 설정의 도장 그림이 찍힙니다.' : '') + (kind === 'contract' ? '\n· 위임자(갑) 칸이 비어 있으면 고객관리의 값으로 먼저 채우고, 그래도 빈 칸은 고객이 서명 화면에서 적습니다.' : kind === 'sform' ? '\n· 고객 서명 자리는 서식의 신청인·청구인·위임자 「(서명 또는 인)」 자리입니다(관청·의뢰인 서식 — 칸은 만들 때 고객관리·설정 값으로 채웠습니다).' : '\n· 세무대리인 칸·명단은 사무실 정보(설정)로, 위임자 칸은 고객관리의 값으로 먼저 채우고, 그래도 빈 위임자 칸은 고객이 서명 화면에서 적습니다.') + '\n· 채운 값은 보내기 전에 드라이브 원본에도 저장합니다.\n· 같은 문서로 보낸 서명 전 요청이 있으면 거두고 새로 보냅니다.', '서명 받기'))) return;
   showToast('서명할 문서를 만드는 중…', 'info');
   try {
     let seal = null;

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-01 16:47 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-01 22:13 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -3297,7 +3297,63 @@ const NX_SFORMS_ = [
   { label: '해명자료_법인', group: '해명·소명', src: '법인세 사무처리규정 별지 제14호', up: /해명|소명/ },
   { label: '해명자료_상속증여', group: '해명·소명', src: '상속세 및 증여세 사무처리규정 별지 제30호', up: /해명|소명|자금출처/ },
   { label: '국세증명발급위임장', group: '공통', src: '국세청 민원사무처리규정 별지 제1호(뒤쪽 위임장)', up: null },
-  { label: '일반위임장', group: '공통', src: '사무소 서식 — 규정 서식이 없는 일', up: /해명|소명|자금출처/ }
+  { label: '일반위임장', group: '공통', src: '사무소 서식 — 규정 서식이 없는 일', up: /해명|소명|자금출처/ },
+  { label: '기한연장승인신청서', group: '신고·납부', src: '국세기본법 시행규칙 별지 제1호 — 신고·납부 등 기한연장 승인', up: null },
+  { label: '가산세감면등신청서', group: '신고·납부', src: '국세기본법 시행규칙 별지 제17호 — 가산세 감면·부과예외', up: null },
+  { label: '납부기한등연장신청서', group: '신고·납부', src: '국세징수법 시행규칙 별지 제14호 — 납부기한등 연장', up: null },
+  { label: '납부고지유예신청서', group: '신고·납부', src: '국세징수법 시행규칙 별지 제15호 — 납부고지 유예', up: null },
+  { label: '연부연납허가신청서', group: '신고·납부', src: '상속세 및 증여세법 시행규칙 별지 제11호·부표 연부연납세액 계산명세', up: /상속|증여/ },
+  { label: '물납신청서', group: '신고·납부', src: '상속세 및 증여세법 시행규칙 별지 제13호 — 상속세 물납(변경, 철회)', up: /상속/ },
+  { label: '양도소득세분할납부신청서', group: '신고·납부', src: '조세특례제한법 시행규칙 별지 제56호 — 시설 이전 양도세 분할납부', up: /양도/ },
+  { label: '상속인대표자신고서', group: '신고·납부', src: '국세기본법 시행규칙 별지 제8호 — 상속인 대표자 신고', up: /상속/ },
+  { label: '납세관리인신고서', group: '신고·납부', src: '국세기본법 시행규칙 별지 제43호 — 납세관리인 설정·변경·해임', up: null },
+  { label: '송달장소신고서', group: '신고·납부', src: '국세기본법 시행규칙 별지 제3호 — 송달장소(변경) 신고', up: null },
+  { label: '국세환급금신청서', group: '환급', src: '국세기본법 시행규칙 [별지 제20호서식] <신설 2004.3.11>', up: /경정|불복|환급/ },
+  { label: '계좌개설신고서', group: '환급', src: '국세기본법 시행규칙 [별지 제22호서식] <개정 2021. 3. 16.>', up: /경정|불복|환급/ },
+  { label: '국세환급금충당청구서', group: '환급', src: '국세기본법 시행규칙 [별지 제19호의2서식] <개정 2021. 3. 16.>', up: /경정|불복|환급/ },
+  { label: '국세환급금양도요구서', group: '환급', src: '국세기본법 시행규칙 [별지 제24호의2서식] <개정 2023. 3. 20.>', up: /경정|불복|환급/ },
+  { label: '물납재산환급신청서', group: '환급', src: '국세기본법 시행규칙 [별지 제25호서식] <개정 2021. 10. 28.>', up: /상속|물납|환급/ },
+  { label: '주택가격평가신청서', group: '평가·확인', src: '상속세 및 증여세 사무처리규정 [별지 제1호 서식] <2024. 5. 20. 개정>', up: /상속|증여/ },
+  { label: '토지가격평가신청서', group: '평가·확인', src: '상속세 및 증여세 사무처리규정 [별지 제3호 서식] <2021. 10. 12. 개정>', up: /상속|증여/ },
+  { label: '명의신탁주식실제소유자확인신청서', group: '평가·확인', src: '상속세 및 증여세 사무처리규정 [별지 제24호 서식] (2018.7.10.개정)', up: /증여|명의신탁/ },
+  { label: '양도신고확인서발급신청서', group: '평가·확인', src: '소득세법 시행규칙 [별지 제88호서식] <개정 2026. 3. 20.>', up: /양도/ },
+  { label: '비거주자양도소득세확인신청서', group: '평가·확인', src: '소득세법 시행규칙 [별지 제29호의3서식] <개정 2023. 3. 20.>', up: /양도/ },
+  { label: '세무조사연기신청서', group: '세무조사', src: '국세기본법 시행규칙 [별지 제55호서식] <개정 2019. 3. 20.>', up: /조사/ },
+  { label: '권리보호심의요청서', group: '세무조사', src: '국세기본법 시행규칙 [별지 제56호의6서식] <개정 2023. 3. 20.>', up: /조사/ },
+  { label: '권리보호요청서', group: '세무조사', src: '납세자보호사무처리규정 [별지 제31호 서식] (시행 2026. 6. 19. 규정)', up: /조사/ },
+  { label: '조기결정신청서', group: '세무조사', src: '국세기본법 시행규칙 [별지 제56호의5서식] <개정 2026. 3. 20.>', up: /조사|과세전|과세적부/ },
+  { label: '납세자보호위원회의견진술신청서', group: '세무조사', src: '국세기본법 시행규칙 [별지 제56호의8서식] <개정 2023. 3. 20.>', up: /조사/ },
+  { label: '항변서', group: '불복', src: '국세심사사무처리규정 [별지 제32호 서식] <개정 2020.10.5.>', up: /이의|심사|심판|과세적부|과세전/ },
+  { label: '심사청구취하서', group: '불복', src: '국세심사사무처리규정 [별지 제34호 서식] <신설 2021.11.15.>', up: /이의|심사|심판|과세적부|과세전/ },
+  { label: '심사심판참가신청서', group: '불복', src: '국세기본법 시행규칙 [별지 제25호의6서식] <개정 2011.4.11>', up: /이의|심사|심판|과세적부|과세전/ },
+  { label: '심사심판결정경정신청서', group: '불복', src: '국세기본법 시행규칙 [별지 제31호의2서식] <개정 2008.5.1>', up: /이의|심사|심판|과세적부|과세전/ },
+  { label: '의견진술신청서', group: '불복', src: '국세기본법 시행규칙 [별지 제26호서식] <개정 2024. 3. 22.>', up: /이의|심사|심판|과세적부|과세전/ },
+  { label: '고충민원신청서', group: '민원·정보', src: '납세자보호사무처리규정 [별지 제4호 서식] (시행 2026. 6. 19. 규정)', up: null },
+  { label: '정보공개청구서', group: '민원·정보', src: '공공기관의 정보공개에 관한 법률 시행규칙 [별지 제1호의2서식] <개정 2024. 9. 13.>', up: null },
+  { label: '정보공개위임장', group: '민원·정보', src: '공공기관의 정보공개에 관한 법률 시행규칙 [별지 제8호서식] <개정 2014.5.28>', up: null },
+  { label: '사업자등록정정신고서', group: '사업자등록', src: '부가가치세법 시행규칙 별지 제11호서식(개정 2024. 3. 22.) — 부표 뺌', up: /사업자등록|정정|개업|기장|가족법인|법인전환|법인설립/ },
+  { label: '휴업폐업신고서', group: '사업자등록', src: '부가가치세법 시행규칙 별지 제9호서식(개정 2026. 3. 20.)', up: /폐업|휴업|청산|법인전환|기장|사업자등록/ },
+  { label: '법인설립신고및사업자등록신청서', group: '사업자등록', src: '법인세법 시행규칙 별지 제73호서식(개정 2026. 3. 20.)', up: /법인설립|가족법인|법인전환|개업|사업자등록|기장/ },
+  { label: '사업자등록신청서(개인)', group: '사업자등록', src: '부가가치세법 시행규칙 별지 제4호서식(개정 2026. 3. 20.) — 부표 뺌', up: /개업|사업자등록|창업|기장|폐업|휴업/ },
+  { label: '보수견적서', group: '수임 전', side: 'client', src: '사무소 서식(보수 금액은 세무사님이 적음)', up: null },
+  { label: '상담확인서', group: '수임 전', side: 'client', src: '사무소 서식', up: /상담|자문/ },
+  { label: '개인정보수집이용동의서', group: '수임 때', side: 'client', src: '사무소 서식 — 개인정보 보호법 제15조·제17조·제22조·제24조', up: null },
+  { label: '홈택스수임동의안내문', group: '수임 때', side: 'client', src: '사무소 서식(서명 없음)', up: /신고|기장|부가|종합소득|법인세|성실|사업장현황/ },
+  { label: '자료요청서', group: '진행 중', side: 'client', src: '사무소 서식(서명 없음)', up: null },
+  { label: '자료수령증', group: '진행 중', side: 'client', src: '사무소 서식', up: null },
+  { label: '사실확인서', group: '진행 중', side: 'client', src: '사무소 서식', up: /소명|해명|불복|조사|경정|자금출처/ },
+  { label: '업무범위변경합의서', group: '진행 중', side: 'client', src: '사무소 서식 — 수임계약서 덧붙임', up: null },
+  { label: '보수청구서', group: '끝날 때', side: 'client', src: '사무소 서식(입금 계좌 칸은 세무사님이 적음)', up: null },
+  { label: '업무완료확인서', group: '끝날 때', side: 'client', src: '사무소 서식', up: null },
+  { label: '자료반환확인서', group: '끝날 때', side: 'client', src: '사무소 서식', up: null },
+  { label: '수임해지통지서', group: '끝날 때', side: 'client', src: '사무소 서식 — 수임계약서 제11조', up: /해지/ },
+  { label: '주식양도양수계약서', group: '거래 계약서', side: 'client', src: '사무소 서식(주식양도양수계약서 및 거래사실확인서)', up: /주식|가족법인|가업/ },
+  { label: '사업포괄양수도계약서', group: '거래 계약서', side: 'client', src: '사무소 서식(사업포괄양수도계약서) — 부가가치세법 제10조제9항제2호', up: /포괄|양수도|법인전환|가족법인/ },
+  { label: '현물출자계약서', group: '거래 계약서', side: 'client', src: '사무소 서식(사업포괄현물출자계약서) — 조세특례제한법 제32조', up: /현물출자|법인전환|가족법인/ },
+  { label: '금전소비대차계약서', group: '거래 계약서', side: 'client', src: '사무소 서식(금전차용증서) — 민법 제598조, 상증법 제41조의4', up: /차입|대여|차용|소비대차|자금출처/ },
+  { label: '증여계약서', group: '거래 계약서', side: 'client', src: '사무소 서식(부동산증여계약서) — 민법 제554조·제555조', up: /증여/ },
+  { label: '상속재산분할협의서', group: '거래 계약서', side: 'client', src: '민법 제1013조 — 상속인 전원 서명날인', up: /상속/ },
+  { label: '주주총회의사록', group: '거래 계약서', side: 'client', src: '사무소 서식(주주총회의사록) — 상법 제373조', up: /가족법인|가업|법인|주주총회/ }
 ];
 function nxSformLabelOf_(name){
   const base = String(name || '').replace(/^.*[\\/]/, '').replace(/\.(md|html?|htm|pdf|docx?)$/i, '');
@@ -3589,7 +3645,7 @@ function nxSformInl_(t){
 }
 function nxSformTable_(rows){
   const cells = function(r){ return r.trim().replace(/^\||\|$/g, '').split('|').map(function(c){ return c.trim(); }); };
-  const grid = rows.filter(function(r){ return !/^\s*\|[\s:|-]+\|\s*$/.test(r); }).map(cells);
+  const grid = rows.filter(function(r){ return !/^\s*\|(?=.*-)[\s:|-]+\|\s*$/.test(r); }).map(cells); // [2026-12-02] 칸이 모두 빈 줄(|  |  |)은 구분 줄이 아님 — 「-」가 있어야 구분 줄
   if (!grid.length) return '';
   const W = Math.max.apply(null, grid.map(function(r){ return r.length; }));
   // 칸마다 { t, rs, cs, skip } — 「<」는 왼쪽(가로), 「^」는 위(세로)로 합친다
@@ -3627,7 +3683,7 @@ function nxSformHtml_(src){
       const groups = [[]];
       while (i < lines.length && /^\s*\|/.test(lines[i])) {
         const r = lines[i], g = groups[groups.length - 1];
-        if (/^\s*\|[\s:|-]+\|\s*$/.test(r) && g.length > 1) groups.push([g.pop()]);
+        if (/^\s*\|(?=.*-)[\s:|-]+\|\s*$/.test(r) && g.length > 1) groups.push([g.pop()]);
         groups[groups.length - 1].push(r); i++;
       }
       groups.forEach(function(g){ cur += nxSformTable_(g); });
@@ -52353,7 +52409,8 @@ document.addEventListener('click', function(e){ var x = e.target.closest && e.ta
       <button id="addPoaRevokeOpt" title="세무조사 위임해지(조사사무처리규정 별지 제13-1호) — 앞서 낸 위임장의 조사·대리인을 이어 씀">위임해지 만들기</button>
       <button id="addContractOpt" title="사무소와 고객이 맺는 수임계약서 — 업무(신고·장부·조사·불복·자문 24가지)를 고르면 그 업무 조항만 남은 양식이 열립니다">수임계약서 만들기</button>
       <button id="addProposalOpt" title="수임 전에 고객에게 드리는 용역 제안서 — 업무를 고르면 그 업무의 범위·보수·일정 문장이 들어간 양식이 열립니다(수임계약서와 같은 업무 문장)">제안서 만들기</button>
-      <button id="addSformOpt" title="관청에 내는 서식 — 불복·경정 청구서(위임장 칸 포함), 조세심판원 대리인 선임서, 상속 조회 위임장, 사업자등록 위임장란, 해명자료, 국세증명 위임장 등(원본 서식 칸 그대로)">위임 서식 만들기</button>
+      <button id="addSformOpt" title="관청에 내는 서식 — 불복·경정 청구서(위임장 칸 포함)·기한연장·연부연납·환급·평가 신청·세무조사 연기·고충민원·정보공개·사업자등록 서식, 상속 조회 위임장, 해명자료, 국세증명 위임장 등(원본 서식 칸 그대로)">관청 서식 만들기</button>
+      <button id="addClientFormOpt" title="의뢰인과 쓰는 서식 — 보수견적서·상담확인서·개인정보 동의서·자료요청서·자료수령증·사실확인서·보수청구서·업무완료확인서 등과 거래 계약서(주식양도양수·포괄양수도·현물출자·금전소비대차·증여·상속재산분할협의서·의사록)">의뢰인 서식 만들기</button>
       <button id="addTranslationOpt">번역서 만들기</button>
       <button id="addSummaryOpt">요약보고서 만들기</button>
       <button id="addBlankOpt">빈 문서 만들기</button>
@@ -52377,7 +52434,7 @@ document.addEventListener('click', function(e){ var x = e.target.closest && e.ta
       <button id="dlHtml" title="HTML 완성본 — 「보고서」 폴더에 두면 발행본(완성본)으로 읽혀, 📤 발행 또는 다른 폴더 고르기를 여쭙니다">HTML로 저장</button>
       <button id="dlPdf" title="화면에 보이는 그대로 PDF 파일로 바로 저장(인쇄 대화상자 없이) — 여백 없이, 링크로 화면에서 볼 때용">보기용 PDF(여백 없음)</button>
       <button id="dlPrintPdf" title="세무서 제출·인쇄용 — A4 여백(위 30·좌우 25·아래 25mm)을 두고, 글줄이 잘리지 않게 쪽을 나눠 PDF로 바로 저장">인쇄용 PDF(A4 여백)</button>
-      <button id="dlSign" title="수임계약서·위임장·위임해지·관청 서식을 고객 이음챗으로 보내 손가락 서명을 받습니다 — 서명본 PDF는 이 사건 「보고서」에 저장(을 자리에는 설정의 도장이 찍힘)">✍ 이음챗으로 서명 받기</button>
+      <button id="dlSign" title="수임계약서·위임장·위임해지·관청 서식·의뢰인 서식을 고객 이음챗으로 보내 손가락 서명을 받습니다 — 서명본 PDF는 이 사건 「보고서」에 저장(을 자리에는 설정의 도장이 찍힘)">✍ 이음챗으로 서명 받기</button>
       <button id="dlPrint" title="종이로 인쇄(브라우저 인쇄 창) — 여기서 「PDF로 저장」을 고르면 브라우저가 PC 폴더를 묻습니다. 사건 폴더에 PDF로 남기려면 위 「인쇄용 PDF」를 쓰세요">종이 인쇄</button>
     </div>
   </div>
@@ -53738,19 +53795,24 @@ function rwShapeContract_(md, o){
 function addProposalDoc(){ createNewDoc('proposal'); }
 // [2026-12-02] 관청 서식 — 세무사님 「업무별 위임장은 관련규정상 조금씩 다를 수 있으므로 각각 확인해야 한다」. 서식 목록 = mdrender.html NX_SFORMS_
 //  사건 업무유형·세목에 맞는 서식을 먼저(굵게), 나머지는 묶음별로. 세무조사 위임장·위임해지는 따로(「위임장 만들기」 — 장부 기록이 있는 길)
-function addSformDoc(){ createNewDoc('sform'); }
+// [2026-12-02] 세무사님 「관청서식이라고 부르는 것인가?」 → 계획서 ㉠ 이름 「관청 서식」 하나로 · 「관청서식과 계약서식(의뢰인과의 서비스제공에 필요한 서식)을 모두 망라하여」 → 의뢰인 서식(side:'client')은 따로 단추
+let rwSformSide_ = 'office';
+function addSformDoc(){ rwSformSide_ = 'office'; createNewDoc('sform'); }
+function addClientFormDoc(){ rwSformSide_ = 'client'; createNewDoc('sform'); }
 async function rwAskSform_(c){
+  const side = rwSformSide_ === 'client' ? 'client' : 'office', ttl = side === 'client' ? '의뢰인 서식' : '관청 서식';
+  const LIST = NX_SFORMS_.filter(function(f){ return (f.side || 'office') === side; });
   const key = String((c && c.업무유형) || '') + ' ' + String((c && ((typeof WORK_SEMOK_LABELS !== 'undefined' && WORK_SEMOK_LABELS[c.세목]) || c.세목)) || '') + ' ' + String((c && c.사건명) || '');
-  const hits = NX_SFORMS_.filter(function(f){ return f.up && f.up.test(key); });
-  const groups = []; NX_SFORMS_.forEach(function(f){ if (groups.indexOf(f.group) === -1) groups.push(f.group); });
+  const hits = LIST.filter(function(f){ return f.up && f.up.test(key); });
+  const groups = []; LIST.forEach(function(f){ if (groups.indexOf(f.group) === -1) groups.push(f.group); });
   for (let n = 0; n < 20; n++) {
     const items = hits.map(function(f){ return { label: f.label, value: '=' + f.label, hint: f.src, hi: true }; }).concat(groups.map(function(g){
-      return { label: g + ' ▸', value: g, hint: NX_SFORMS_.filter(function(f){ return f.group === g; }).map(function(f){ return f.label; }).join(' · ') };
+      return { label: g + ' ▸', value: g, hint: LIST.filter(function(f){ return f.group === g; }).map(function(f){ return f.label; }).join(' · ') };
     }));
-    const v = await rwPickOne_('위임 서식 — 어떤 서식입니까?', items, false);
+    const v = await rwPickOne_(ttl + ' — 어떤 서식입니까?', items, false);
     if (!v) return null;
     if (v.charAt(0) === '=') return v.slice(1);
-    const w = await rwPickOne_('위임 서식 — ' + v, NX_SFORMS_.filter(function(f){ return f.group === v; }).map(function(f){ return { label: f.label, value: f.label, hint: f.src, hi: hits.indexOf(f) !== -1 }; }), true);
+    const w = await rwPickOne_(ttl + ' — ' + v, LIST.filter(function(f){ return f.group === v; }).map(function(f){ return { label: f.label, value: f.label, hint: f.src, hi: hits.indexOf(f) !== -1 }; }), true);
     if (!w) return null;
     if (w !== '__back') return w;
   }
@@ -54487,7 +54549,7 @@ document.getElementById('addAppealOpt').addEventListener('click', () => {
   document.getElementById('addPopup').classList.remove('show');
   addAppealDoc();
 });
-[['addAuditOpinionOpt', addAuditOpinionDoc], ['addExplanationOpt', addExplanationDoc], ['addRefundClaimOpt', addRefundClaimDoc], ['addPoaOpt', addPoaDoc], ['addPoaRevokeOpt', addPoaRevokeDoc], ['addContractOpt', addContractDoc], ['addProposalOpt', addProposalDoc], ['addSformOpt', addSformDoc]].forEach(function(p){ // [2026-11-27 ⑥]
+[['addAuditOpinionOpt', addAuditOpinionDoc], ['addExplanationOpt', addExplanationDoc], ['addRefundClaimOpt', addRefundClaimDoc], ['addPoaOpt', addPoaDoc], ['addPoaRevokeOpt', addPoaRevokeDoc], ['addContractOpt', addContractDoc], ['addProposalOpt', addProposalDoc], ['addSformOpt', addSformDoc], ['addClientFormOpt', addClientFormDoc]].forEach(function(p){ // [2026-11-27 ⑥]
   document.getElementById(p[0]).addEventListener('click', () => { document.getElementById('addPopup').classList.remove('show'); p[1](); });
 });
 document.getElementById('addTranslationOpt').addEventListener('click', () => {
@@ -55732,7 +55794,7 @@ async function rwSignRequest_(){
   const d = getSelected(); if (!d) return;
   const src = document.getElementById('renderOut');
   const kind = rwSignKind_(d, src);
-  if (!kind) { showToast('서명 받기는 수임계약서·위임장·위임해지·관청 서식에서만 씁니다(미리보기가 계약서·서식 모양일 때).', 'warning'); return; }
+  if (!kind) { showToast('서명 받기는 수임계약서·위임장·위임해지·관청 서식·의뢰인 서식에서만 씁니다(미리보기가 계약서·서식 모양일 때).', 'warning'); return; }
   const c = rwGetSelectedCase_();
   if (!c) { showToast('위 사건 칸에서 사건을 먼저 고르세요 — 서명본이 그 사건 「보고서」에 저장됩니다.', 'warning'); return; }
   if (typeof html2canvas === 'undefined' || typeof window.jspdf === 'undefined') { showToast('PDF 생성 라이브러리를 불러오지 못했습니다.', 'error'); return; }
@@ -55751,7 +55813,7 @@ async function rwSignRequest_(){
     if (pick == null || pick < 0) return;
     room = rooms[pick];
   }
-  if (!(await nxConfirm_('「' + label + '」을 ' + room.name + ' 님 이음챗으로 보내 서명을 받을까요?\n\n· 고객은 이음챗에서 내용을 끝까지 보고 손가락으로 서명합니다(휴대폰 인증번호로 들어온 분만).\n· 서명본 PDF(끝에 서명 기록 쪽)는 이 사건 「보고서」에 「' + base + '_서명본.pdf」로 저장됩니다.' + (kind === 'contract' ? '\n· 을(수임자) 자리에는 설정의 도장 그림이 찍힙니다.' : '') + (kind === 'contract' ? '\n· 위임자(갑) 칸이 비어 있으면 고객관리의 값으로 먼저 채우고, 그래도 빈 칸은 고객이 서명 화면에서 적습니다.' : kind === 'sform' ? '\n· 고객 서명 자리는 서식의 신청인·청구인·위임자 「(서명 또는 인)」 자리입니다(관청 서식 — 칸은 만들 때 고객관리·설정 값으로 채웠습니다).' : '\n· 세무대리인 칸·명단은 사무실 정보(설정)로, 위임자 칸은 고객관리의 값으로 먼저 채우고, 그래도 빈 위임자 칸은 고객이 서명 화면에서 적습니다.') + '\n· 채운 값은 보내기 전에 드라이브 원본에도 저장합니다.\n· 같은 문서로 보낸 서명 전 요청이 있으면 거두고 새로 보냅니다.', '서명 받기'))) return;
+  if (!(await nxConfirm_('「' + label + '」을 ' + room.name + ' 님 이음챗으로 보내 서명을 받을까요?\n\n· 고객은 이음챗에서 내용을 끝까지 보고 손가락으로 서명합니다(휴대폰 인증번호로 들어온 분만).\n· 서명본 PDF(끝에 서명 기록 쪽)는 이 사건 「보고서」에 「' + base + '_서명본.pdf」로 저장됩니다.' + (kind === 'contract' ? '\n· 을(수임자) 자리에는 설정의 도장 그림이 찍힙니다.' : '') + (kind === 'contract' ? '\n· 위임자(갑) 칸이 비어 있으면 고객관리의 값으로 먼저 채우고, 그래도 빈 칸은 고객이 서명 화면에서 적습니다.' : kind === 'sform' ? '\n· 고객 서명 자리는 서식의 신청인·청구인·위임자 「(서명 또는 인)」 자리입니다(관청·의뢰인 서식 — 칸은 만들 때 고객관리·설정 값으로 채웠습니다).' : '\n· 세무대리인 칸·명단은 사무실 정보(설정)로, 위임자 칸은 고객관리의 값으로 먼저 채우고, 그래도 빈 위임자 칸은 고객이 서명 화면에서 적습니다.') + '\n· 채운 값은 보내기 전에 드라이브 원본에도 저장합니다.\n· 같은 문서로 보낸 서명 전 요청이 있으면 거두고 새로 보냅니다.', '서명 받기'))) return;
   showToast('서명할 문서를 만드는 중…', 'info');
   try {
     let seal = null;
@@ -63969,7 +64031,9 @@ function rwAiApplyEdit_(id, content){
       <p><b>① 만들기</b> — 사건 작업에서 사건을 고르고 <b>보고서</b> 탭 → 왼쪽 위 <b>＋</b>.</p>
       <ul>
         <li><b>위임장 만들기 / 위임해지 만들기</b>: 누르면 곧바로 사건 「보고서」 폴더에 위임장.md(위임해지.md)로 저장되고 열립니다(이미 있으면 세부명칭을 묻습니다). 세무대리인 칸·명단은 설정 › 기본 › 세무대리인 정보(비면 사무실 값 — 조종호·이음세무컨설팅·112-36-31504·사업장 주소·세무사), 위임자 칸은 고객관리(주소·주민번호 앞 7자리·성명), 조사관서·세목·조사과·전화는 사건 폴더의 세무조사 사전통지서에서 채웁니다. 넥스 창에 「위임장 만들어」라고 하셔도 같습니다.</li>
-        <li><b>수임계약서 만들기</b>: 업무(세무조사·불복청구·신고대리·세무자문)를 고르면 그 업무 조항만 남은 양식이 열립니다. 💾로 저장하면 「보고서」 폴더에 수임계약서_업무.md. 갑(위임자) 칸은 ④ 서명 받기 때 채우고, 수임료 같은 금액은 세무사님이 적습니다.</li>
+        <li><b>수임계약서 만들기 / 제안서 만들기</b>: 업무(신고·장부·조사·소명·불복·경정·자문·가족법인·가업승계 24가지)를 고르면 그 업무 조항만 남은 양식이 열립니다. 💾로 저장하면 「보고서」 폴더에 수임계약서_업무.md(용역제안서_업무.md). 갑(위임자) 칸은 ④ 서명 받기 때 채우고, 수임료 같은 금액은 세무사님이 적습니다.</li>
+        <li><b>관청 서식 만들기</b>: 관청에 내는 서식(불복·경정 청구서, 기한연장·연부연납·물납·환급·평가 신청, 세무조사 연기·권리보호, 고충민원·정보공개, 사업자등록, 상속 조회 위임장, 해명자료 등)을 원본 칸 그대로 엽니다. 사건 업무에 맞는 서식이 맨 위에 굵게, 나머지는 묶음을 눌러 고릅니다. 고객·세무대리인 칸은 고객관리·설정 값으로 먼저 채웁니다.</li>
+        <li><b>의뢰인 서식 만들기</b>: 고객과 쓰는 서식 — 수임 전(보수견적서·상담확인서)·수임 때(개인정보 동의서·홈택스 수임동의 안내문)·진행 중(자료요청서·자료수령증·사실확인서·업무범위변경합의서)·끝날 때(보수청구서·업무완료확인서·자료반환확인서·수임해지통지서)와 거래 계약서(주식양도양수·포괄양수도·현물출자·금전소비대차·증여·상속재산분할협의서·의사록). 고객 서명 자리가 있는 서식은 ④ 서명 받기로 이음챗 서명을 받습니다.</li>
         <li>채울 값을 못 찾은 칸은 노란 <b>⚠[확인필요: …]</b>로 남습니다.</li>
       </ul>
       <p><b>② 내용 확인·고치기</b> — 왼쪽 글을 고치고 💾. 노란 칸은 누가 채우는지가 다릅니다:</p>

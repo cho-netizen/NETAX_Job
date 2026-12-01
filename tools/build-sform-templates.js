@@ -318,8 +318,34 @@ F['일반위임장'] = head('일반 위임장(사무소 양식) — 규정에 �
   + '| **위임자** | **주 소** | ' + N('고객 주소') + ' |\n|---|---|---|\n| ^ | **상 호** |  |\n| ^ | **사업자등록번호 · 주민등록번호** | ' + N('고객 등록번호') + ' |\n| ^ | **성 명** | ' + N('고객 성명') + ' {서명} |\n'
   + '※ 붙임: 위임자 인감증명서(또는 신분증 사본) 1부\n';
 
+// [2026-12-02] 둘째 묶음 — 세무사님 「관청서식과 계약서식(의뢰인과의 서비스제공에 필요한 서식)을 모두 망라하여 필요한 서식을 미리 준비해 두자는 것이다」 → 「권장대로 하자 만들고 커푸배하라」
+//  (계획서 총괄관리자/_기록/관청서식_계약서식_완비_계획서_20261202.html) — 묶음마다 tools/sform-parts/<묶음>.js 가
+//  module.exports = function (K) { return { F: { 이름: md, … }, meta: [ { label, group, side, src, up }, … ] }; } 로 내놓는다.
+//  K = { N, OFF, DATE, head } (위 도우미 그대로). meta는 화면 mdrender.html NX_SFORMS_ 줄과 같은 내용.
+const PARTS = path.join(__dirname, 'sform-parts');
+const K = { N: N, OFF: OFF, DATE: DATE, head: head };
+const META = [];
+if (fs.existsSync(PARTS)) fs.readdirSync(PARTS).filter(function (f) { return /\.js$/.test(f); }).sort().forEach(function (f) {
+  const r = require(path.join(PARTS, f))(K);
+  Object.keys(r.F).forEach(function (n) { if (F[n]) throw new Error('같은 서식 이름 두 번: ' + n); F[n] = r.F[n]; });
+  (r.meta || []).forEach(function (m) { META.push(m); });
+});
 const outDir = path.join(__dirname, '..', 'gs-backend', 'templates', '보고서');
 const names = Object.keys(F);
 names.forEach(function (n) { fs.writeFileSync(path.join(outDir, n + '.md'), F[n]); });
 console.log('관청 서식 ' + names.length + '장: ' + names.join(', '));
-module.exports = { NAMES: names };
+// 이름 목록 맞대기 — 화면 NX_SFORMS_·서버 REPORT_SFORM_LABELS_에 빠진 이름·남는 이름이 있으면 알림(배포 전에 고침)
+(function () {
+  const root = path.join(__dirname, '..', 'gs-backend');
+  const code = fs.readFileSync(path.join(root, 'Code.js'), 'utf8');
+  const mr = fs.readFileSync(path.join(root, 'manage', 'mdrender.html'), 'utf8');
+  const cm = /const REPORT_SFORM_LABELS_ = \[([^\]]*)\]/.exec(code);
+  const serverNames = cm ? (cm[1].match(/'([^']+)'/g) || []).map(function (x) { return x.slice(1, -1); }) : [];
+  const mb = /const NX_SFORMS_ = \[([\s\S]*?)\n\];/.exec(mr);
+  const screenNames = mb ? (mb[1].match(/label: '([^']+)'/g) || []).map(function (x) { return x.slice(8, -1); }) : [];
+  const diff = function (a, b) { return a.filter(function (x) { return b.indexOf(x) === -1; }); };
+  const bad = [['서버 목록에 없음', diff(names, serverNames)], ['화면 목록에 없음', diff(names, screenNames)], ['양식 없는 서버 이름', diff(serverNames, names)], ['양식 없는 화면 이름', diff(screenNames, names)]].filter(function (x) { return x[1].length; });
+  bad.forEach(function (x) { console.log('⚠ ' + x[0] + ': ' + x[1].join(', ')); });
+  if (bad.length) process.exitCode = 1;
+})();
+module.exports = { NAMES: names, META: META };
