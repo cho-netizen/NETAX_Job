@@ -5378,7 +5378,7 @@ function dispatchClientAction0_(body) {
   if (body.action === 'nx_ping') return jsonResponse({ ok: true });
   if (body.action === 'nr_status') { nrEnsureTrigger_(); return jsonResponse(nrStatus_()); }
   // [2026-12-01 📊 무료 몫] 설정 › 시스템 관리 — 지금 표·지금 재기·월 예산과 몫 적기(UsageWatch.js, 0원)
-  if (/^uw_(status|run|set)$/.test(String(body.action)) && typeof uwDispatch_ === 'function') return jsonResponse(uwDispatch_(body));
+  if ((body.action === 'uw_status' || body.action === 'uw_run' || body.action === 'uw_set') && typeof uwDispatch_ === 'function') return jsonResponse(uwDispatch_(body));
   if (body.action === 'nr_run_case') { const c = akReadCase_(String(body.caseId || '')); if (!c) return jsonResponse({ ok: false, error: '사건을 찾지 못함' }); const ids = nrCaseReviews_(c).map(function (x) { return x.fileId; }); return jsonResponse(ids.length ? Object.assign({ ok: true }, nrReviewCase_(c, ids, Date.now() + 300000)) : { ok: false, error: '이 사건 「보고서」 폴더에 내부 검토서가 없음' }); }
   if (body.action === 'bg_failed_act') return jsonResponse(bgqFailedAct_(body)); // [2026.11.03] 뒤에서 할 일 실패 — 다시 하기·지우기(대시보드 「답하실 것」)
   if (body.action === 'comm_request_confirm') return jsonResponse(commRequestConfirm_(body));
@@ -14127,8 +14127,8 @@ function generateDailyBriefing_() {
  * 새벽 트리거가 실제로 부르는 진입함수 — 점검, 개선요구사항 처리 등을 순서대로 실행한다([2026.10.20] 오늘의 요약 생성은 중단).
  */
 var NX_NIGHT_T0_ = 0; // [2026.11.13 5차 재점검 C] 새벽 2시 묶음이 시작한 때 — 맨 끝 단계(장부 건강표)가 구글 실행 한도 6분 안에서만 돌게
-function runNightlyChiefManagerBody_() {
-  NX_NIGHT_T0_ = Date.now();
+function runNightlyChiefManager() {
+  NX_NIGHT_T0_ = Date.now(); const uwT0 = NX_NIGHT_T0_; // [2026-12-01 무료 몫] 걸린 시간은 끝에서 하루 합에(배포 점검이 이 본문 글자를 읽어 감싸지 않음)
   try { runNightlySystemAudit(); } catch (err) { console.error('야간 점검 실패: ' + err.message); }
   try { processImprovementRequests(); } catch (err) { console.error('개선요구사항 처리 실패: ' + err.message); }
   // [2026.10.09] 템플릿 점검(Sonnet)은 야간 자동 실행을 멈추고 "템플릿다듬기" 화면 버튼으로만 돈다 —
@@ -14166,6 +14166,7 @@ function runNightlyChiefManagerBody_() {
   try { rh_rebuildReportIndexFull_(); } catch (err) { console.error('보고서 인덱스 재구성 실패: ' + err.message); }
   // [2026.11.04 혼자 도는 ③④⑤⑥] 법정기한 모으기·미수·멈춘 사건·완료 사건 공유 정리 — AutoWatch.js, 결과는 대시보드 「답하실 것」
   try { if (typeof awNightly_ === 'function') awNightly_(); } catch (err) { console.error('혼자 도는 점검 실패: ' + err.message); }
+  try { if (typeof uwAddRun_ === 'function') uwAddRun_('밤 점검(2시)', Date.now() - uwT0); } catch (e) {}
 }
 
 /**

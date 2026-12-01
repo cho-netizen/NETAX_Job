@@ -337,8 +337,7 @@ function uwNexLookup_() {
 }
 
 // ---------- 예약 실행 이름 그대로 감싸기(본체는 이름 끝 Body_) — 걸린 시간을 「오늘 합계」에 ----------
-// 1분 틱(cpPrereadTick)·아침 브리핑(sendDailyDeadlineDigest)은 배포 점검이 본문 글자를 읽으므로 본문 안에서 직접 더한다(Code.js).
-function runNightlyChiefManager() { return uwTimed_('밤 점검(2시)', runNightlyChiefManagerBody_, this, arguments); }
+// 1분 틱(cpPrereadTick)·아침 브리핑(sendDailyDeadlineDigest)·새벽 2시 묶음(runNightlyChiefManager)은 배포 점검이 본문 글자를 읽으므로 본문 안에서 직접 더한다(Code.js).
 function booking_checkCalendarSync() { return uwTimed_('달력 맞추기', booking_checkCalendarSyncBody_, this, arguments); }
 function cpOcrBatchTick() { return uwTimed_('글자인식 묶음', cpOcrBatchTickBody_, this, arguments); }
 function nrNightTick() { return uwTimed_('밤 검토서', nrNightTickBody_, this, arguments); }
