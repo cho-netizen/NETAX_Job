@@ -70,7 +70,7 @@
     var html = '';
     // ① 제안 대기
     html += '<details class="kh-sec" id="khSecPend"' + (pend.length ? ' open' : '') + '><summary class="nx-l3">지침·템플릿 제안 대기 ' + pend.length + '건</summary><div class="kh-in nx-in">'
-      + '<div class="nx-help">매주 월요일 루틴이 초안을 만들고, 📥 반영 때 각 폴더 「_제안함」에 들어옵니다. 바로 쓰이지 않습니다 — 보고 채택해야 실제 지침·템플릿이 됩니다.</div>';
+      + '<div class="nx-help">매주 월요일 루틴이 초안을 만들고, 「수정 반영」 때 각 폴더 「_제안함」에 들어옵니다. 바로 쓰이지 않습니다 — 보고 채택해야 실제 지침·템플릿이 됩니다.</div>';
     if (!pend.length) html += '<div class="kh-note">대기 중인 제안이 없습니다.</div>';
     pend.forEach(function(p, i){
       html += '<div class="kh-row"><span class="kh-badge ' + (KH_ACT_[p.작업] || '') + '">' + esc_(p.작업) + '</span><span class="kh-t">' + esc_(p.종류) + ' · ' + esc_(String(p.대상 || '').replace(/\.(md|txt)$/i, '')) + '</span>'
@@ -272,7 +272,7 @@
         try { localStorage.setItem('khEdited_' + p.id, '1'); } catch (er) {}
         close();
         goToReportWriter_('', { fileId: detail.fileId, noDocTypeAsk: true });
-        toast_('제안 초안을 열었습니다 — 고쳐 💾 저장한 뒤 설정 🧭 📚 제안 대기에서 ✅ 채택을 누르세요.');
+        toast_('제안 초안을 열었습니다 — 고쳐 💾 저장한 뒤 설정 › 시스템 관리 탭 「어젯밤 점검」 카드의 「지침·템플릿 제안 대기」에서 ✅ 채택을 누르세요.');
       }
     });
     callGas('knh_proposal', { id: p.id }).then(function(res){

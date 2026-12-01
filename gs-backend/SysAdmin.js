@@ -20,9 +20,9 @@ var SYSADMIN_USES_ = {
   bm: 'AI가 질문을 받으면 업무관리자 목록(파일 이름 + 첫 줄)을 보고, 관련 있는 지침을 골라 전체를 불러 읽습니다. 그래서 첫 줄은 "이 파일이 다루는 것 한 줄"이어야 합니다. '
     + '새벽 자기점검이 관리자들끼리 모순·중복이 없는지 봅니다.',
   // Followup.js followupGet_/followupChange_ — 대시보드 📋 카드
-  followup: '설정 › 시스템 관리 📋 확인조치사항 카드의 원본입니다. 작업하던 Claude 세션들이 세무사님이 확인·결정하실 일을 "- [ ]" 줄로 적어 둡니다. 체크·고치기·추가는 설정 › 시스템 관리의 확인조치사항 카드에서 하세요.',
+  followup: '오늘 화면 「답하실 것」 카드의 「확인조치사항」 묶음의 원본입니다. 작업하던 Claude 세션들이 세무사님이 확인·결정하실 일을 "- [ ]" 줄로 적어 둡니다. 체크·고치기·추가는 설정 › 시스템 관리의 확인조치사항 카드에서 하세요.',
   // processImprovementRequests(새벽) — 지난번 처리한 글자 수 뒤에 늘어난 부분만 새 요청으로 기록, 개선 후보 보고서가 읽음
-  improve: '설정 🐞 카드의 ✍ 개선요구사항 적기가 끝에 덧붙이는 파일입니다. 서버가 "지난번에 처리한 글자 수" 뒤에 늘어난 부분만 새 요청으로 가려내 개선 후보 보고서(웹 Claude Code 주간 점검)에 올립니다. '
+  improve: '오른쪽 아래 💬 단추(개선 건의 적기, Alt+Q)가 끝에 덧붙이는 파일입니다. 서버가 "지난번에 처리한 글자 수" 뒤에 늘어난 부분만 새 요청으로 가려내 개선 후보 보고서(웹 Claude Code 주간 점검)에 올립니다. '
     + '중간을 고치면 새 요청 구분이 틀어지므로 여기서는 보기만 합니다 — 새 요청은 ✍ 버튼으로 적으세요.'
 };
 
@@ -221,7 +221,7 @@ function sysAdminBeforeSave_(file, body) {
   var kind = '';
   try { kind = sysAdminKindOf_(file); } catch (e) { return null; }
   if (!kind) return null;
-  if (kind === 'improve') return { error: '개선요구사항.md는 서버가 글자 수로 새 요청을 가려내는 파일이라 고쳐 저장하지 않습니다 — 새 요청은 설정 🐞 카드의 ✍ 개선요구사항 적기로 적어 주세요.' };
+  if (kind === 'improve') return { error: '개선요구사항.md는 서버가 글자 수로 새 요청을 가려내는 파일이라 고쳐 저장하지 않습니다 — 새 요청은 오른쪽 아래 💬 단추(개선 건의 적기, Alt+Q)로 적어 주세요.' };
   if (body) delete body.reportMeta;
   var backedUp = false;
   try {

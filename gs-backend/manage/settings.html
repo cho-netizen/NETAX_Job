@@ -434,7 +434,7 @@
         <button type="button" class="ghost-btn" id="stBtnBugClear">기록 비우기</button>
         <button type="button" class="ghost-btn" id="stBtnSaveTimes" title="저장할 때마다 걸린 시간 — 서버 안에서 걸린 시간(최근 6시간)과 이 기기에서 잰 왕복 시간(최근 100건), 뒤에서 할 일 남은 수">저장 걸린 시간</button>
         <button type="button" class="ghost-btn" id="stBtnSelfCheck" title="세액계산 엔진 정답 사례·사건/고객/예약/AI대화 읽기를 지금 점검합니다(AI 비용 0, 매일 밤 자동으로도 돔)">자가점검</button>
-        <button type="button" class="ghost-btn" id="stBtnImprove" title="최근 7일 오류·유료 AI 질문·자가점검·화면 속도를 모아 고칠 거리를 정리합니다(AI 비용 0, 매일 밤 자동으로도 돔). 고치는 건 웹 Claude Code(매주 월요일 아침 자동, 급하면 오늘 화면 🛠 개선요구 카드의 🚨 긴급)">개선 후보</button>
+        <button type="button" class="ghost-btn" id="stBtnImprove" title="최근 7일 오류·유료 AI 질문·자가점검·화면 속도를 모아 고칠 거리를 정리합니다(AI 비용 0, 매일 밤 자동으로도 돔). 고치는 건 웹 Claude Code(매주 월요일 아침 자동, 급하면 오늘 화면 「개선요구」 카드의 🚨 긴급)">개선 후보</button>
         <button type="button" class="ghost-btn" id="stBtnGhPrs" title="주간 루틴(웹 Claude Code)이 깃허브에 올린 수정안을 여기서 보고 ✅ 승인·반영 또는 ✖ 반려합니다 — 깃허브 사이트에 가지 않아도 됩니다">수정안</button>
         <button type="button" class="ghost-btn" id="stBtnGhToken" title="승인·반려에 필요한 깃허브 열쇠(저장소 NETAX_Job 하나만, Contents·Pull requests 쓰기)를 넣습니다. 비워서 저장하면 지웁니다">깃허브 열쇠</button>
         <button type="button" class="ghost-btn" id="stBtnGhDeploy" title="웹 Claude Code가 깃허브에 올리고 세무사님이 승인(Merge)한 수정을 job에 반영합니다">수정 반영</button>
@@ -1261,7 +1261,7 @@
         if (!r){ bugList.textContent = '보고서를 받지 못했습니다.'; return; }
         bugList.innerHTML = '<div style="margin-bottom:4px;"><b>' + (r.candidateCount ? '🛠 개선 후보 ' + r.candidateCount + '건' : '✅ 개선할 거리 없음') + '</b> · ' + escapeHtml(r.period + ' · ' + r.generatedAt) + '</div>'
           + (r.headline || []).map(function(h){ return '<div style="padding:3px 0; border-top:1px solid var(--line);">' + escapeHtml(h) + '</div>'; }).join('')
-          + '<div style="padding:3px 0; border-top:1px solid var(--line); color:var(--sub);">유료 AI ' + (r.paid ? r.paid.totalKrw : 0) + '원(7일) · 고치기는 웹 Claude Code가 매주 월요일 아침 자동(급하면 오늘 화면 🛠 개선요구 카드에서 🚨 긴급으로 적기) → 🗳 승인 대기 수정안에서 ✅ 승인·반영</div>';
+          + '<div style="padding:3px 0; border-top:1px solid var(--line); color:var(--sub);">유료 AI ' + (r.paid ? r.paid.totalKrw : 0) + '원(7일) · 고치기는 웹 Claude Code가 매주 월요일 아침 자동(급하면 오늘 화면 「개선요구」 카드에서 🚨 긴급으로 적기) → 「수정안」 단추에서 ✅ 승인·반영</div>';
       }).catch(function(err){ bugList.textContent = '개선 후보를 만들지 못했습니다: ' + (err && err.message ? err.message : err); });
     });
     // [2026.10.09 토큰0] 🧾 지침 점검 — 밤에는 "지침 바뀜"만 표시하고, 유료 AI 점검은 이 버튼으로만
@@ -1299,7 +1299,7 @@
         if (!r || !r.success){ bugList.textContent = '수정안을 확인하지 못했습니다: ' + ((r && r.error) || ''); return; }
         if (!r.count){ bugList.innerHTML = '<b>✅ 승인 대기 수정안이 없습니다.</b>'; return; }
         bugList.innerHTML = '<div style="margin-bottom:4px;"><b>🗳 승인 대기 수정안 ' + r.count + '건</b>'
-          + (r.hasToken ? '' : ' · <span style="color:var(--danger,#b3261e);">승인·반려하려면 먼저 🔑 깃허브 열쇠를 넣어 주세요</span>') + '</div>'
+          + (r.hasToken ? '' : ' · <span style="color:var(--danger,#b3261e);">승인·반려하려면 먼저 「깃허브 열쇠」 단추로 열쇠를 넣어 주세요</span>') + '</div>'
           + r.prs.map(function(p){
             return '<div style="padding:6px 0; border-top:1px solid var(--line);">'
               + '<div><b>#' + p.number + ' ' + escapeHtml(p.title) + '</b> · ' + escapeHtml(p.at) + '</div>'
@@ -1320,7 +1320,7 @@
       if (mb){
         if (djBusy_()) return;
         var n = mb.getAttribute('data-n');
-        nxConfirm_('✅ 수정안 #' + n + ' "' + mb.getAttribute('data-title') + '"을 승인할까요?\n\n승인하면 깃허브에 합쳐지고, 이어서 📥 수정 반영으로 job이 새 버전으로 바뀝니다. 이상하면 ↩ 되돌리기로 돌아갈 수 있습니다.').then(function(ok){
+        nxConfirm_('✅ 수정안 #' + n + ' "' + mb.getAttribute('data-title') + '"을 승인할까요?\n\n승인하면 깃허브에 합쳐지고, 이어서 「수정 반영」으로 job이 새 버전으로 바뀝니다. 이상하면 ↩ 되돌리기로 돌아갈 수 있습니다.').then(function(ok){
           if (!ok) return;
           bugList.textContent = '✅ 승인(깃허브 합치기) 중…';
           callGas('gh_pr_merge', { number: Number(n) }).then(function(r){
@@ -1349,7 +1349,7 @@
         bugList.textContent = '🔑 열쇠 확인 중…';
         callGas('gh_set_token', { token: String(tok || '') }).then(function(r){
           if (!r || !r.success){ bugList.textContent = '열쇠를 저장하지 못했습니다: ' + ((r && r.error) || ''); return; }
-          bugList.textContent = r.cleared ? '🔑 저장된 열쇠를 지웠습니다.' : (r.canWrite ? '✅ 열쇠를 저장했습니다 — 이제 🗳 승인 대기 수정안에서 승인·반려할 수 있습니다.' : '⚠ 열쇠는 저장했지만 쓰기 권한이 없어 보입니다 — Contents·Pull requests를 "읽기와 쓰기"로 다시 만들어 주세요.');
+          bugList.textContent = r.cleared ? '🔑 저장된 열쇠를 지웠습니다.' : (r.canWrite ? '✅ 열쇠를 저장했습니다 — 이제 「수정안」 단추에서 승인·반려할 수 있습니다.' : '⚠ 열쇠는 저장했지만 쓰기 권한이 없어 보입니다 — Contents·Pull requests를 "읽기와 쓰기"로 다시 만들어 주세요.');
         }).catch(function(err){ bugList.textContent = '열쇠 저장 중 오류: ' + (err && err.message ? err.message : err); });
       });
     });
@@ -1505,7 +1505,7 @@
     });
     document.getElementById('stBtnRollback').addEventListener('click', function(){
       if (djBusy_()) return;
-      nxConfirm_('↩ 바로 앞 버전으로 되돌릴까요?\n\njob 주소는 그대로이고, 1분쯤 뒤 이전 화면·기능으로 돌아갑니다. 되돌린 뒤 자동으로 점검합니다. 다시 최신으로 올리려면 📥 수정 반영을 누르면 됩니다.').then(function(ok){
+      nxConfirm_('↩ 바로 앞 버전으로 되돌릴까요?\n\njob 주소는 그대로이고, 1분쯤 뒤 이전 화면·기능으로 돌아갑니다. 되돌린 뒤 자동으로 점검합니다. 다시 최신으로 올리려면 「수정 반영」을 누르면 됩니다.').then(function(ok){
         if (!ok) return;
         djStart_('rollback', {});
       });
