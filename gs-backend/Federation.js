@@ -471,6 +471,16 @@ function commSeamList_() {
   var lookupKinds = function () { var j = (typeof JOB_AI_TOOLS_ !== 'undefined' ? JOB_AI_TOOLS_ : []).filter(function (t) { return t.name === 'job_lookup'; })[0]; return (j && j.input_schema && j.input_schema.properties && j.input_schema.properties.kind && j.input_schema.properties.kind.enum) || []; };
   var need = function (have, list, where) { var miss = list.filter(function (n) { return have.indexOf(n) === -1; }); return miss.length ? where + '에 없음: ' + miss.join(', ') : ''; };
   var seamList = [
+    // [2026-12-01 📊 무료 몫] 세무사님 「무료 용량에 여유가 있을 경우 다른 기능까지 추가로 반영할 지 여부도 판단해야」 — 밤 감시가 몫을 재고, 1분 틱·예약 실행이 걸린 시간을 더하고, 아침 브리핑·설정 표·넥스 조회(usage)가 같은 결과를 읽는다
+    { 길: '무료 몫 지켜보기(밤 감시 → 몫 재기 → 아침 브리핑·텔레그램·설정 「📊 무료 몫」·넥스 job_lookup usage, 1분 틱·예약 실행 → 하루 합)', fn: function () {
+      if (typeof uwMeasure_ !== 'function' || typeof uwRunNightly_ !== 'function' || typeof uwBrief_ !== 'function' || typeof uwNexLookup_ !== 'function') return '무료 몫 함수가 이 판에 없음';
+      if (String(runEnvWatchNightly).indexOf('uwRunNightly_') === -1) return '밤 감시가 무료 몫을 재지 않음';
+      if (String(cpPrereadTick).indexOf('uwAddRun_') === -1) return '1분 틱이 걸린 시간을 더하지 않음(예약 실행 6시간 몫을 못 셈)';
+      if (typeof brfNight_ === 'function' && String(brfNight_).indexOf('uwBrief_') === -1) return '아침 브리핑에 무료 몫 줄이 없음';
+      var lk = lookupKinds(); if (lk.length && lk.indexOf('usage') === -1) return '넥스 조회에 usage 갈래가 없음';
+      var r = uwLast_(); if (r && r.d && (Date.now() - new Date(uwDash_(r.d) + 'T00:00:00+09:00').getTime()) > 2.5 * 86400000) return '무료 몫을 이틀 넘게 재지 않음(마지막 ' + r.at + ')';
+      return '';
+    } },
     // [2026.11.14 보고서 정식 이름·한 폴더] 세무사님 "모든 보고서는 보고서명 정식 명명규칙에 따르도록" / "보고서폴더로 합치자" — 보고서 탭·넥스 저장 두 길·고객 창구·밤 갱신이 같은 함수(Code.js reportSaveTarget_)를 거친다
     { 길: '보고서 정식 이름·「보고서」 한 폴더(보고서 탭 uploadFile · 넥스 save_file_to_folder/export_to_google_doc → nxCaseReportTarget_ · 발행본은 외부보고서 .html만)', fn: function () {
       if (typeof reportCanonName_ !== 'function' || typeof reportSaveTarget_ !== 'function' || typeof reportIsCustomerVisible_ !== 'function') return '정식 이름 함수가 이 판에 없음';
@@ -1309,7 +1319,7 @@ function aiCrossCheck_(body) {
 
 // ---- 야간 실행(새벽 5시, 따로 도는 트리거) — 밤 묶음(runNightlyChiefManager, 6분 제한)을 늘리지 않으려고 분리 ----
 // 위원 API 상태 점검(매일, 0원) → 개선 후보 보고서 다시 만들기. [2026.10.19] AI 자문단 자동 수집은 삭제(트리거 이름은 운영에 걸려 있어 그대로).
-function aiFederationNightly() {
+function aiFederationNightlyBody_() {
   try { aiNightlyHealth_(); } catch (e) { console.error('무료 AI 상태 점검 실패: ' + e.message); }
   try { buildImprovementReport_(); } catch (e) { console.error('개선 후보 보고서 실패: ' + e.message); }
 }

@@ -47,6 +47,10 @@ function brfNight_(today, yest) {
     if (errs.length) errs.forEach(function (k) { bad.push('· ⚠ 혼자 도는 점검(' + k.replace(/오류$/, '') + '): ' + String(aw[k]).slice(0, 80)); });
     else okN++;
   }
+  // ②-2 [2026-12-01 📊 무료 몫] 70% 넘은 몫·몫 오류만 한 줄씩(㉠), 모두 괜찮으면 「점검 n가지 정상」에 한 가지로 — 매달 1일엔 「이번 달 여유」(㉨)
+  try {
+    if (typeof uwBrief_ === 'function') { var uw = uwBrief_(today, yest); bad = bad.concat(uw.bad); if (!uw.bad.length) okN++; extra = extra.concat(uw.extra); }
+  } catch (e) { bad.push('· ⚠ 📊 무료 몫: ' + brfErr_(e)); }
   // ③ 밤사이(어제 저녁 6시 뒤) 새로 생긴 알림 — 종류별 건수, 밤 검토서 갱신은 두 줄까지 풀어서
   var notices = typeof awNoticeList_ === 'function' ? awNoticeList_() : [];
   var fresh = notices.filter(function (x) { return x && String(x.at || '') >= yest + ' 18:00'; });

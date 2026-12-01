@@ -598,11 +598,11 @@ function sysAuditAiNightly_(opts) {
 }
 
 // 새벽 3시 트리거 진입점(트리거는 함수 이름으로 부르므로 이름 끝에 _ 없음)
-function runSysAuditAiNightly() {
+function runSysAuditAiNightlyBody_() {
   try { sysAuditAiNightly_({ trigger: '새벽 3시' }); } catch (err) { console.error('무료 AI 지침 점검 실패: ' + err.message); }
 }
 // [2026.11.01] 새벽 5시 다시 — 3시 점검이 제미니 붐빔 등으로 못 돌았을 때만 한 번 더(돌았으면 아무것도 안 함, 무료 그대로)
-function runSysAuditAiRetry() {
+function runSysAuditAiRetryBody_() {
   try {
     var folder = sysAuditReportFolder_(); if (!folder) return;
     var ai = (sysAuditReadJson_(folder, SYS_AUDIT_RESULT_FILE_) || {}).ai || {};
