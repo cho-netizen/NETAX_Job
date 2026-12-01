@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-01 09:38 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-01 09:56 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -59883,6 +59883,7 @@ function rwAiApplyEdit_(id, content){
       d.cases.map(function(c){ return '<button type="button" class="ec-chip" data-case="' + ecEsc_(c.id) + '" title="이 사건 열기">' + ecEsc_(c.name) + '</button>'; }).join('') +
       (rm.wait ? '<span class="ec-chip wait" title="고객 글에 아직 답하지 않으셨습니다">답 기다림 ' + ecAgo_(rm.wait) + '</span><button type="button" class="ghost-btn sm" id="ecNoReply" title="이 글에는 답하지 않아도 됩니다 — 기다림 표시와 다시 알림만 걷습니다(고객에게는 아무것도 가지 않음)">답 안 해도 됨</button>' : '') +   // [2026-12-01 다3]
       '<span class="sp"></span>' +
+      '<button type="button" class="ghost-btn sm" id="ecNewWin" title="이 대화방을 따로 창으로 엽니다 — 이 창에서는 보고서·사건 화면을 보며 답할 수 있습니다">새 창</button>' + // [2026-12-01] 세무사님 「이음챗을 새창으로 열기하면 어떤가?」
       '<button type="button" class="ghost-btn sm ec-mode' + (EC_.cust ? ' on' : '') + '" id="ecMode" title="' + (EC_.cust ? '세무사님 화면으로 돌아갑니다' : '이 고객 휴대폰에 보이는 모양 그대로 봅니다(서명 카드·파일 「열기」 포함, 보기만)') + '">' + (EC_.cust ? '넥스 화면' : '고객 화면') + '</button>' +   // [2026-12-01] 세무사님 「종전처럼 넥스화면과 고객화면의 전환버튼을 두는 것이 좋아 보이는데?」 → 「그렇게 만들고 커푸배하라」
       '<button type="button" class="ghost-btn sm" id="ecNewCase" title="이 고객의 새 사건을 이 자리에서 만듭니다(새 문의 방이면 고객관리에도 올림) — 사건 없이 받아 둔 파일은 옮길지 여쭙니다">사건 만들기</button>' +   // [2026-12-01] 세무사님 「이음챗에서 바로 고객사건을 만들수 있도록 하자」
       '<button type="button" class="ghost-btn sm" id="ecDocReq" title="이 고객 사건의 요청자료를 골라 서류를 보내 달라는 글을 입력칸에 넣습니다(보내기는 직접)">서류 요청</button>' +   // [2026-12-01 나1] 세무사님 「서류 요청을 이음챗 글로. 이것도 구현하자」   // [2026-11-30] 「고객 화면」 전환 단추는 걷음(실제 고객 화면과 같지 않아서 — 세무사님)
@@ -59891,6 +59892,7 @@ function rwAiApplyEdit_(id, content){
       '<button type="button" class="ghost-btn sm" id="ecMoCut" title="이 고객이 다음에 들어올 때 휴대폰 확인(인증번호)을 다시 하게 합니다 — 대화는 그대로 남습니다">확인 끊기</button>';   // [2026-11-30] 「⋯」 창 안에 있던 둘을 밖으로 꺼냄
     ecEl_('ecBack2').addEventListener('click', function(){ ecEl_('ecWrap').classList.remove('open'); });
     ecEl_('ecMode').addEventListener('click', function(){ EC_.cust = !EC_.cust; ecDrawRoom_(); var l = ecEl_('ecList'); l.scrollTop = l.scrollHeight; });
+    ecEl_('ecNewWin').addEventListener('click', function(){ var w = window.open(location.pathname + '?v=eumchat:' + encodeURIComponent(EC_.pid), 'nxEum_' + EC_.pid, 'width=560,height=900'); if (!w) showToast('새 창이 막혔습니다 — 브라우저 주소줄의 팝업 허용을 눌러 주세요.', 'error'); else { try { w.focus(); } catch (e) {} } });
     ecEl_('ecQuick').addEventListener('click', function(){ ecShowQuick_(); });
     ecEl_('ecDocReq').addEventListener('click', ecShowDocReq_);
     ecEl_('ecNewCase').addEventListener('click', ecShowNewCase_);
@@ -59939,7 +59941,7 @@ function rwAiApplyEdit_(id, content){
       else if (/^sign:/.test(m.mark || '')){ // [2026-12-01] 서명 받기(보고서 탭 「✍ 서명 받기」) — 그 요청이 지금 어디까지 왔나
         var sg = (d.signs || {})[m.mark.slice(5)] || {}, st = sg.state || '';
         var stx = st === '끝' ? '✍ ' + (sg.doc || '') + ' 서명본 받음 ' + ecWhen_(sg.doneAt) : st === '서명함' ? '✍ 서명함 — 고객 화면이 서명본을 마무리하는 중' : st === '거둠' ? '거둔 서명 요청' : '✍ ' + (sg.doc || '') + ' 서명 기다림 · ' + (sg.opened ? '고객이 열어 봄 ' + ecWhen_(sg.opened) + (new Date(sg.opened).toDateString() === new Date().toDateString() ? '' : ' ' + ecHm_(sg.opened)) + (sg.openedN > 1 ? '(' + sg.openedN + '번)' : '') + ' — 아직 서명 전' : '고객이 아직 안 열어 봄') + (sg.dobFail ? ' · 생년월일 틀림 ' + sg.dobFail + '번' : ''); // [2026-12-01] 세무사님 「어떻게 보냈는지 전혀 알 수가 없다」
-        html += '<div class="ec-under" style="justify-content:flex-end"><span>' + ecEsc_(stx) + '</span>' + (st === '끝' && sg.file ? '<a class="ec-chip" data-fid="' + ecEsc_(sg.file) + '" title="서명본 PDF 열어 보기">서명본 열기</a>' : '') + (st === '요청' ? '<button type="button" class="ec-chip" data-signcancel="' + ecEsc_(m.mark.slice(5)) + '" title="고객이 서명하기 전에 이 요청을 거둡니다">요청 거두기</button>' : '') + '</div>';
+        html += '<div class="ec-under" style="justify-content:flex-end"><span>' + ecEsc_(stx) + '</span>' + (sg.src ? '<a class="ec-chip" data-fid="' + ecEsc_(sg.src) + '" title="고객에게 보낸 그대로의 문서(PDF)">보낸 문서</a>' : '') /* [2026-12-01] 세무사님 「계약서 수정요청이 들어왔는데 계약서를 볼 방법이 없구나」 */ + (st === '끝' && sg.file ? '<a class="ec-chip" data-fid="' + ecEsc_(sg.file) + '" title="서명본 PDF 열어 보기">서명본 열기</a>' : '') + (st === '요청' ? '<button type="button" class="ec-chip" data-signcancel="' + ecEsc_(m.mark.slice(5)) + '" title="고객이 서명하기 전에 이 요청을 거둡니다">요청 거두기</button>' : '') + '</div>';
       }
     });
     if (d.room.seen) html += '<div class="ec-day">고객이 마지막으로 본 때 ' + ecWhen_(d.room.seen) + ' ' + (new Date(d.room.seen).toDateString() === new Date().toDateString() ? '' : ecHm_(d.room.seen)) + '</div>';
