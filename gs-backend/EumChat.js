@@ -389,6 +389,7 @@ function eumAdmin_(body) {
     if (op === 'forCase') return eumAdmForCase_(body);
     if (op === 'open') return eumAdmOpen_(body);
     if (op === 'findClient') return eumAdmFindClient_(body);
+    if (op === 'invite') return eumAdmInvite_(body);
     // [2026-12-01] 세무사님 손 줄이기(EumWork.js) — 서류 요청 글·답 안 해도 됨·처리일지에 남기기·넥스 상담 요약을 의뢰서에
     if (op === 'docReq') return eumAdmDocReq_(body);
     if (op === 'noReply') return eumAdmNoReply_(body);
@@ -432,7 +433,7 @@ function eumAdmRoom_(b) {
     var dc = eumClientByPhone_(cur);
     if (dr.length || was.length || dc) dup = { rooms: dr, was: was, client: dc ? { id: dc.id, name: dc.name } : null };
   }
-  return { success: true, room: { pid: pid, name: String(rr.room.이름 || ''), phone: eumPhoneFmt_(cur), phones: eumRoomPhones_(rr.room).map(function (d) { return { n: eumPhoneFmt_(d), cur: d === cur }; }), clientId: String(rr.room.고객ID || ''), isNew: !rr.room.고객ID, typed: m.typed || '', seen: eumSeenOf_(pid, m), dup: dup, pre: m.pre ? 1 : 0, wait: m.wait ? Number(m.wait) : 0, group: eumRoomGroup_(cs.own) },
+  return { success: true, room: { pid: pid, name: String(rr.room.이름 || ''), phone: eumPhoneFmt_(cur), phones: eumRoomPhones_(rr.room).map(function (d) { return { n: eumPhoneFmt_(d), cur: d === cur }; }), clientId: String(rr.room.고객ID || ''), isNew: !rr.room.고객ID, typed: m.typed || '', seen: eumSeenOf_(pid, m), dup: dup, pre: m.pre ? 1 : 0, invAt: Number(m.invAt || 0), invDue: m.inv && m.smsDue ? Number(m.smsDue) : 0, wait: m.wait ? Number(m.wait) : 0, group: eumRoomGroup_(cs.own) },
     cases: cs.own.map(eumCaseBrief_), others: cs.other.map(eumCaseBrief_), caseNames: names, list: list, signs: eumSignStates_(pid),
     caseFolders: (function () { var o = {}; cs.own.forEach(function (c) { if (c.폴더ID) o[String(c.id)] = String(c.폴더ID); }); return o; })(),
     consultFolderId: (function () { try { return getConsultSharedFolder_().getId(); } catch (e) { return ''; } })() };
@@ -469,7 +470,9 @@ function eumClientInfo_(ids) {
 //   계획서 총괄관리자/_기록/이음챗_세무사님이방열기_계획서_20261201.html. 고객이 들어오는 길(eumRoomFor_)은 그대로 — 고객이 나중에 같은 이름·번호로 본인 확인을 하면 이 방으로 들어온다.
 //   1인 1방: 그 고객(고객관리 번호)의 방이나 같은 번호·같은 이름의 방이 있으면 그 방을 돌려준다(새로 만들지 않음).
 //   떼어 두신 번호로는 열지 않는다(옛 번호 구멍 막기). 같은 번호·다른 이름의 방이 있으면 따로 열고 알린다(가족이 휴대폰 하나를 같이 씀).
-//   방을 여는 것만으로는 문자를 보내지 않는다(㉢) — 첫 글을 쓰셔야 3분 뒤 알림 문자. 고객이 아직 안 들어온 방(pre)의 문자에는 글 앞부분을 싣지 않는다(㉡, eumTickSms_).
+//   [2026-12-01 바로잡음] 세무사님 「방 열면 안내문자를 자동으로 보내도록 하자」 / 「의뢰인이 방을 열면 먼저 말을 할 것이니까 관계없데, 직권으로 방을 열면 자동으로 안내문자를 보내서 들어오도록 해야지」
+//   — 처음 계획서 ㉢(방 열기만으로는 문자 없음)은 직권으로 여는 목적(고객이 들어오게)을 빠뜨린 것. 직권으로 연 방은 열자마자 안내 문자 한 통(밤 9시~아침 8시면 아침에).
+//   이미 있던 방이라도 고객이 아직 안 들어왔고 안내 문자를 보낸 적이 없으면 그때 보낸다(바로잡기 전에 연 방). 고객이 연 방은 손대지 않는다.
 function eumAdmOpen_(b) {
   var cl = b.clientId ? eumClientById_(String(b.clientId)) : null;
   if (b.clientId && !cl) return { success: false, error: '고객관리에서 그분을 찾지 못했습니다.' };
@@ -480,22 +483,56 @@ function eumAdmOpen_(b) {
   if (!d && cl) return { success: true, needPhone: true, name: name, message: name + ' 님은 고객관리에 휴대폰 번호가 없습니다. 번호를 적어 방을 여세요.' }; // 잘못이 아니라 「번호를 더 적어야 함」 — 화면이 이름을 채운 「방 열기」 창으로 넘긴다(오류로 돌려주면 화면 공용 부르기가 오류 알림만 띄우고 끝남)
   if (!eumPhoneOk_(d)) return { success: false, error: '휴대폰 번호를 다시 확인해 주세요(010으로 시작하는 휴대폰 번호).' };
   var key = eumNameKey_(name);
-  return withLockStrict_(10000, function () {
+  var res = withLockStrict_(10000, function () {
     var R = eumRows_(EUM_R_, EUM_RH_), now = eumNow_(), hit = null;
     if (cl) R.rows.forEach(function (r) { if (!hit && String(r.고객ID || '') === cl.id) hit = r; });
     if (!hit) R.rows.forEach(function (r) { if (!hit && eumRoomPhones_(r).indexOf(d) !== -1 && eumRoomNamed_(r, key)) hit = r; });
-    if (hit) return { success: true, pid: hit.pid, name: String(hit.이름 || ''), existed: true };
+    if (hit) return eumOpenHit_(hit);
     var off = R.rows.filter(function (r) { return (eumRoomMemo_(r).off || []).map(String).indexOf(d) !== -1; });
     if (off.length) return { success: false, error: '그 번호는 「' + String(off[0].이름 || '') + '」 님 대화방에서 떼어 두신 번호입니다. 다른 번호로 여세요.' };
     var same = R.rows.filter(function (r) { return eumRoomPhones_(r).indexOf(d) !== -1; }).map(function (r) { return String(r.이름 || ''); });
     if (!cl) cl = eumClientByPhone_(d, key); // 고객관리에 이 번호·이 이름의 고객이 있으면 그분으로 잇는다
     if (cl) R.rows.forEach(function (r) { if (!hit && String(r.고객ID || '') === cl.id) hit = r; });
-    if (hit) return { success: true, pid: hit.pid, name: String(hit.이름 || ''), existed: true };
+    if (hit) return eumOpenHit_(hit);
     var room = { pid: eumId_('r'), 이름: cl ? cl.name : name, 휴대폰: eumPhoneFmt_(d), 고객ID: cl ? cl.id : '', 만든때: now, 마지막때: now, 고객안읽음: 0, 세무사안읽음: 0, 상태: cl ? '고객' : '새 문의', 메모: JSON.stringify({ cur: d, pre: 1, byT: now }) };
     eumAdd_(R.sh, EUM_RH_, room);
     try { eumCount_('open'); } catch (e) {}
-    return { success: true, pid: room.pid, name: room.이름, existed: false, isNew: !room.고객ID, samePhone: same };
+    return { success: true, pid: room.pid, name: room.이름, existed: false, isNew: !room.고객ID, samePhone: same, _inv: true };
   });
+  if (res && res.success && res.pid) {
+    if (res._inv) { var iv = eumInvite_(res.pid); res.invite = iv.inv; res.invAt = iv.at || 0; }
+    delete res._inv;
+  }
+  return res;
+}
+// 있던 방을 돌려줄 때 — 고객이 아직 안 들어왔고 안내 문자를 보낸 적도 걸어 둔 적도 없으면 보낸다(바로잡기 전에 연 방)
+function eumOpenHit_(hit) {
+  var m = eumRoomMemo_(hit);
+  return { success: true, pid: hit.pid, name: String(hit.이름 || ''), existed: true, pre: m.pre ? 1 : 0, invAt: Number(m.invAt || 0), _inv: !!m.pre && !m.invAt && !m.inv };
+}
+// 안내 문자 — 고객이 아직 안 들어온 방(pre)에만. 문자 길(smsDue)에 「안내」 표시를 걸고 곧바로 보내 본다.
+//   밤 9시~아침 8시면 걸어만 두고 1분 틱이 아침에 보낸다. 그사이 고객이 들어오면 안 나간다(본 것으로 셈).
+//   돌려줌: inv = 'sent' 보냄 · 'later' 아침에 · 'fail' 못 보냄(방 머리 「안내 문자」로 다시) · 'in' 이미 들어옴
+function eumInvite_(pid) {
+  var now = eumNow_(), pre = false;
+  withLockStrict_(5000, function () {
+    var x = eumRoom_(pid); if (!x) throw new Error('그 대화방을 찾지 못했습니다.');
+    var m = eumRoomMemo_(x.room); pre = !!m.pre; if (!pre) return;
+    m.inv = 1; m.smsDue = now; m.smsAt = now;
+    x.room.메모 = JSON.stringify(m); eumPut_(x.sh, EUM_RH_, x.room);
+  });
+  if (!pre) return { inv: 'in' };
+  var hour = Number(Utilities.formatDate(new Date(now), 'Asia/Seoul', 'H'));
+  if (hour >= 21 || hour < 8) return { inv: 'later' };
+  if (eumTickSms_(pid)) { var y = eumRoom_(pid); return { inv: 'sent', at: y ? Number(eumRoomMemo_(y.room).invAt || 0) : now }; }
+  return { inv: 'fail' };
+}
+// 방 머리 「안내 문자」 단추 — 다시 보내기
+function eumAdmInvite_(b) {
+  var pid = String(b.pid || ''); if (!eumRoom_(pid)) return { success: false, error: '그 대화방을 찾지 못했습니다.' };
+  var iv = eumInvite_(pid);
+  if (iv.inv === 'in') return { success: false, error: '고객이 이미 이 방에 들어왔습니다 — 안내 문자는 필요 없습니다.' };
+  return { success: true, invite: iv.inv, invAt: iv.at || 0 };
 }
 // 「방 열기」 창의 고객관리 찾기 — 이름 일부나 번호 일부로, 12분까지
 function eumAdmFindClient_(b) {
@@ -869,16 +906,22 @@ function eumLooseRenameOne_(fid, room) {
 function eumTickSms_(pid) {
   var x = eumRoom_(pid); if (!x) return false;
   var m = eumRoomMemo_(x.room), now = eumNow_();
-  var clear = function () { withLockStrict_(5000, function () { var y = eumRoom_(pid); if (!y) return; var mm = eumRoomMemo_(y.room); delete mm.smsDue; delete mm.smsText; delete mm.smsAt; y.room.메모 = JSON.stringify(mm); eumPut_(y.sh, EUM_RH_, y.room); }); };
+  var clear = function (invSent) { withLockStrict_(5000, function () { var y = eumRoom_(pid); if (!y) return; var mm = eumRoomMemo_(y.room); delete mm.smsDue; delete mm.smsText; delete mm.smsAt; delete mm.inv; if (invSent) mm.invAt = eumNow_(); y.room.메모 = JSON.stringify(mm); eumPut_(y.sh, EUM_RH_, y.room); }); };
   if (eumSeenOf_(pid, m) >= Number(m.smsAt || 0)) { clear(); return false; }
   var hour = Number(Utilities.formatDate(new Date(now), 'Asia/Seoul', 'H'));
   if (hour >= 21 || hour < 8) return false;
   var digits = eumRoomCur_(x.room, m); // [2026-11-30 옛 번호 구멍 막기] 맨 앞(옛) 번호가 아니라 지금 쓰는 번호로 — 옛 번호를 받은 남에게 글 앞머리가 가지 않게
   if (!digits) { clear(); return false; } // 번호를 모두 떼어 둔 방 — 보낼 곳이 없다
   var who = String(x.room.이름 || '').replace(/[^가-힣A-Za-z ]/g, '').trim().slice(0, 10);
-  var r = booking_sendSMS(digits, '[이음세무컨설팅]에서 ' + (who ? who + '님께 ' : '') + '이음챗에 글을 남겼습니다. netax.kr/chat 에서 확인하실 수 있습니다.');
-  clear();
-  if (r && r.success !== false) { try { eumCount_('sms'); } catch (e) {} return true; }
+  // [2026-12-01] 직권으로 연 방의 안내 문자(inv) — 아직 들어오지 않은 분께 들어오는 길을 알린다(그사이 쓰신 글이 있어도 이 한 통으로 — 들어오면 바로 보임)
+  var inv = !!m.inv && !!m.pre;
+  var text = inv ? '[이음세무컨설팅]에서 ' + (who ? who + '님과 ' : '') + '이야기 나눌 이음챗 방을 열었습니다. netax.kr/chat 에서 성함과 이 휴대폰 번호로 들어오실 수 있습니다.'
+    : '[이음세무컨설팅]에서 ' + (who ? who + '님께 ' : '') + '이음챗에 글을 남겼습니다. netax.kr/chat 에서 확인하실 수 있습니다.';
+  var r = booking_sendSMS(digits, text);
+  var ok = !!(r && r.success !== false);
+  // 못 보냈으면 걸어 두지 않는다(같은 문자를 틱마다 되풀이하지 않게) — 방 머리 「안내 문자」 단추로 다시
+  clear(inv && ok);
+  if (ok) { try { eumCount_('sms'); if (inv) eumCount_('invite'); } catch (e) {} return true; }
   return false;
 }
 

@@ -706,6 +706,8 @@ function commSeamList_() {
       if (String(eumAuth_).indexOf('EUM_IDLE_DAYS_') === -1) return '이음챗 — 오래 안 연 기기도 본인 확인 없이 열림(마지막으로 연 때를 따지는 줄이 빠짐)';
       // [2026-12-01] 세무사님이 먼저 여는 방 — 입구가 있고, 고객이 아직 안 들어온 방의 문자에는 글 앞부분이 실리지 않으며, 고객이 들어오면 그 표시가 지워지는지
       if (typeof eumAdmOpen_ !== 'function' || String(eumAdmin_).indexOf("'open'") === -1) return '이음챗 — 세무사님이 고객 방을 먼저 여는 입구가 없음';
+      // [2026-12-01] 세무사님 「직권으로 방을 열면 자동으로 안내문자를 보내서 들어오도록 해야지」 — 여는 길이 안내 문자를 부르고, 문자 길이 안내 문자를 고르는지
+      if (typeof eumInvite_ !== 'function' || String(eumAdmOpen_).indexOf('eumInvite_') === -1 || String(eumTickSms_).indexOf('m.inv') === -1 || String(eumAdmin_).indexOf("'invite'") === -1) return '이음챗 — 직권으로 연 방에 안내 문자가 가지 않음(고객이 들어오는 길을 모름)';
       // [2026-12-01] 알림 문자는 세무사님이 정하신 한 줄 하나(글 앞부분 없이, netax.kr/chat 뒤를 띄어 씀) — 글 앞부분을 싣는 판으로 되돌아가면 알린다
       // [2026-12-01] 옛 메모 칸을 지우는 줄(delete mm.smsText)은 남아 있으므로, 문자 보내는 줄에 smsText가 실리는지만 본다(지우는 줄까지 세면 헛경고)
       if (/booking_sendSMS\([^;]*smsText/.test(String(eumTickSms_)) || String(eumTickSms_).indexOf('netax.kr/chat 에서') === -1 || String(eumRoomFor_).indexOf('m.pre') === -1) return '이음챗 — 알림 문자에 세무사님 글 앞부분이 실리거나 바로 가는 주소가 빠짐, 또는 고객이 들어와도 「아직 안 들어옴」 표시가 남음';
@@ -782,6 +784,19 @@ function commSeamList_() {
       //  위임장·금융거래(bank_merge·bank_note)처럼 사건처리 모양이 아닌 결과도 칸이 넘어가는지 본다.
       var sumT = caseProcAiSummarize_('poa_form', { ok: true, name: '위임장.md', 확인할칸: ['조사기간'], 상태: { 상태: '위임 중' }, 안내: '저장했습니다' });
       if (sumT.indexOf('조사기간') === -1 || sumT.indexOf('위임 중') === -1) return '도구 결과 요약이 위임장 결과 칸을 버림 — 넥스가 {"ok":true}만 받음';
+      return '';
+    } },
+    // [2026-12-01 짐 줄이기 ㉡㉢] 계산기는 이름만 두고 도구 찾기로 싣는다 — 찾는 도구가 빠지면 넥스가 계산기를 못 찾아 암산할 수 있다.
+    //  AI 서버가 도구 찾기·1시간 받아 두기를 거절하면 Code.js가 6시간 예전 방식으로 돌리고 그 까닭을 nx_toolsearch_off에 남긴다 — 그때는 여기서 알린다.
+    { 길: '넥스 계산기 도구 찾기(이름만 둔 계산기 → 도구 찾기로 실음, 거절되면 예전 방식)', fn: function () {
+      var off = ''; try { off = CacheService.getScriptCache().get('nx_toolsearch_off') || ''; } catch (e) { }
+      if (off) return 'AI 서버가 도구 찾기·1시간 받아 두기를 거절해 6시간 예전 방식(계산기 처음부터 실음)으로 돌고 있음: ' + off.slice(0, 120);
+      var pt = callClaude({ __probe: SYS_AUDIT_PROBE_, context: {}, messages: [{ role: 'user', content: 'x' }] }, DEFAULT_MODEL, {}, {}, 1000, { static: '', dynamic: '' }, '');
+      var ts = (pt && pt.probeTools) || [];
+      if (!ts.some(function (t) { return t.name === 'tool_search_tool_bm25'; })) return '도구 찾기가 넥스 도구 목록에 없음';
+      var def = ts.filter(function (t) { return t.defer; }).map(function (t) { return t.name; });
+      if (def.indexOf('calculate_transfer_tax') === -1 || def.indexOf('calculate_inheritance_tax') === -1) return '계산기가 이름만 둔 목록에 없음 — 넥스가 찾아도 못 실음';
+      if (def.some(function (n) { return !TAX_TOOL_TO_CATEGORY_[n]; })) return '계산기 아닌 도구가 이름만 둔 목록에 들어감';
       return '';
     } },
     // [2026-11-26] 세무사님 "도착 결과를 확인할 수 있게 하자" — 보낸 메시지 번호 → 1분 틱이 솔라피에 결과 묻기 → 영수증 목록·상담 기록·실패는 「답하실 것」+아침 묶음

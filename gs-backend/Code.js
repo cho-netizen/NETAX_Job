@@ -221,7 +221,7 @@ const TAX_TOOL_TO_CATEGORY_ = (function () {
 //  → ② 화면이 열람한 분야를 대화에 기억해 문맥(context.browsedCategories)으로 보내면 그대로 연다(같은 대화에선 다시 열람할 필요 없음)
 //  → ③ 사건이 연결된 대화는 그 사건 세목의 계산기 분야를 처음부터 연다(양도 사건 → 양도소득세 분야 — 열람 단계 없이 바로 계산)
 var BROWSE_CATS_BY_TAX_ = { transfer: ['transfer'], gift: ['gift_basic', 'gift_deemed', 'valuation'], inheritance: ['inheritance', 'valuation'] }; // [2026.11.04 한 길] 증여는 의제·평가 계산기까지, 상속은 평가까지 처음부터 연다
-function browsedTaxCategories_(messages, body) {
+function browsedTaxCategories_(messages, body, msgOnly) {
   const cats = new Set();
   (messages || []).forEach(function (m) {
     if (m && m.role === 'assistant' && Array.isArray(m.content)) {
@@ -232,6 +232,7 @@ function browsedTaxCategories_(messages, body) {
       });
     }
   });
+  if (msgOnly) return cats; // [2026.12.01 ㉡] 도구 찾기를 쓸 때는 이번 요청에서 넥스가 직접 연 분야만 펼친다 — 나머지는 이름만 두고 찾아서 싣는다
   const ctx = (body && body.context) || {};
   (Array.isArray(ctx.browsedCategories) ? ctx.browsedCategories : []).forEach(function (k) { if (TAX_TOOL_CATEGORIES_[k]) cats.add(String(k)); });
   try {
@@ -3919,6 +3920,36 @@ const DRIVE_TOOLS = [
     }
   }
 ];
+
+// [2026-12-01 짐 줄이기 ㉠] 세무사님 「권장대로 만들고 커푸배하라」(넥스_한번싣는짐_줄이기_계획서_20261201.html)
+//  judge_tax_relief의 facts 설명(판정 묶음 백여 개의 사실 칸 목록, 약 4만 7천 자)이 넥스를 부를 때마다 실리는 짐의 19%였다.
+//  글은 그대로 여기(JUDGE_FACTS_GUIDE_)에 두고, 도구 설명에는 짧은 안내만 — 넥스가 find_judgment로 묶음을 찾으면 그 묶음의 칸 설명을 돌려준다.
+var JUDGE_FACTS_GUIDE_ = (function () {
+  var t = DRIVE_TOOLS.filter(function (x) { return x.name === 'judge_tax_relief'; })[0];
+  var f = t && t.input_schema && t.input_schema.properties && t.input_schema.properties.facts;
+  if (!f) return '';
+  var g = String(f.description || '');
+  f.description = '1세대1주택 밖 묶음의 사실(모르면 비움 — 지어 넣지 말 것). 묶음마다 넣을 칸 이름과 뜻은 find_judgment 결과의 「칸설명」·「넣을칸」에 있다 — 먼저 find_judgment로 묶음을 찾고 그 칸 이름 그대로 넣는다.';
+  return g;
+})();
+// 묶음 이름(또는 별칭)으로 JUDGE_FACTS_GUIDE_에서 그 묶음 칸 설명 한 토막을 꺼낸다
+function judgeFactsGuideFor_(names) {
+  var g = JUDGE_FACTS_GUIDE_ || '';
+  if (!g) return '';
+  var body = g.replace(/^[^:]*facts\([^)]*\):\s*/, '');
+  var esc = function (s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); };
+  // 묶음 토막은 「 / 이름(근거…」, 「; 이름(근거…」, 「, 이름(법 §…」, 「 / 이름 = 칸…」 꼴로 이어 적혀 있다
+  var NEXT = /(\s\/\s|;\s|\s·\s)(?=[가-힣A-Za-z0-9·]{2,24}(\(| = ))|,\s(?=[가-힣A-Za-z0-9·]{2,24}\((상증법|소득세법|조특법|국세기본법|국세징수법|민법|지방세법|법인세법|부가가치세법|신탁법|상법|소득령|상증령|조특령))/;
+  for (var i = 0; i < (names || []).length; i++) {
+    var nm = String(names[i] || '').trim();
+    if (nm.length < 2) continue;
+    var m = new RegExp('(^|\\s\\/\\s|;\\s|,\\s|\\s·\\s)' + esc(nm) + '(\\(| = )').exec(body);
+    if (!m) continue;
+    var start = m.index + m[1].length, rest = body.slice(start + nm.length), n = NEXT.exec(rest);
+    return body.slice(start, start + nm.length + (n ? n.index : rest.length)).slice(0, 2500);
+  }
+  return '';
+}
 
 // [2026.10.08] 이월과세 도구는 화면 엔진(calculateTransferTaxWithCarryoverJS)이 입력 전체를
 // calculateTransferTaxSingleJS에 그대로 넘기므로 calculate_transfer_tax의 모든 항목이 그대로 통한다.
@@ -11389,7 +11420,12 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
   // 기본 도구(BASIC_TOOL_NAMES_) + 이번 턴 안에서 이미 browse_tax_calculators로 열람된
   // 분야의 계산기만 포함한다 — 모델 종류와 무관하게 동일하게 적용(Haiku도 이제 세금 계산을
   // 할 수 있다, 필요한 분야 하나만 열람하는 한 20만 토큰 한도를 넘길 일이 없음).
-  const browsedCats = browsedTaxCategories_(body.messages, body); // [2026.11.04] 대화가 기억한 열람 분야 + 연결된 사건 세목 분야도 연다
+  // [2026.12.01 ㉡ 세무사님 「권장대로 만들고 커푸배하라」 — 넥스_한번싣는짐_줄이기_계획서 ㉡ (가)] 계산기 설명(약 8.5만 자)을 처음부터 싣지 않고
+  //  Claude의 도구 찾기(tool search)로 이름만 두었다가 넥스가 계산할 때 찾아 싣는다. 찾는 길이 늘 열려 있어 11-04 「암산」 걱정(계산기가 안 보여 머리로 셈)이 덜하다.
+  //  AI 서버가 이 기능을 거절하면(400) 아래 오류 자리에서 6시간 끄고 예전 방식(대화가 연 분야·사건 세목 분야를 처음부터 엶)으로 한 번 더 보낸다.
+  let toolSearchOn_ = !body.forceWrapUp && !body.__noToolSearch;
+  try { if (toolSearchOn_ && CacheService.getScriptCache().get('nx_toolsearch_off')) toolSearchOn_ = false; } catch (e) { }
+  const browsedCats = browsedTaxCategories_(body.messages, body, toolSearchOn_); // [2026.11.04] 대화가 기억한 열람 분야 + 연결된 사건 세목 분야도 연다(도구 찾기를 쓸 때는 이번 요청에서 연 분야만)
   const isJobPanel_ = !!(body.context && body.context.aiPanel);
   const tools = DRIVE_TOOLS.filter(function (t) {
     // [2026.10.08] job 화면(AI탭·사이드바)에서는 담당자(업무관리자) 도구를 쓰지 않는다 — job에서 없앤 기능.
@@ -11426,9 +11462,20 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
   // 매번 달라져도 이 앞부분은 캐시가 깨지지 않게 한다. DRIVE_TOOLS 원본 객체를 직접
   // 건드리면 다음 요청에도 그 값이 남을 수 있으니(전역 배열 공유), 얕은 복사본을 만들어서
   // 그 위에만 표시한다.
+  // [2026.12.01 ㉡] 도구 찾기 — 찾는 도구는 캐시 경계 앞(늘 같은 자리)에, 펼치지 않은 계산기는 맨 끝에 이름만(defer_loading)
+  const deferredCalc_ = [];
+  if (toolSearchOn_) {
+    tools.push({ type: 'tool_search_tool_bm25_20251119', name: 'tool_search_tool_bm25' });
+    const shown_ = {}; tools.forEach(function (t) { shown_[t.name] = 1; });
+    DRIVE_TOOLS.forEach(function (t) { if (TAX_TOOL_TO_CATEGORY_[t.name] && !shown_[t.name]) deferredCalc_.push(Object.assign({}, t, { defer_loading: true })); });
+  }
+  // [2026.12.01 ㉢] 바뀌지 않는 앞부분(도구 설명·고정 지시)은 1시간 받아 둔다(5분 대신) — 5~60분 뒤 다시 물으실 때 새로 싣지 않는다.
+  //  1시간 경계는 5분 경계(대화 끝)보다 앞에 있어야 한다 — 도구 → 지시문 → 대화 차례라 그대로 맞다.
+  const CACHE_1H_ = toolSearchOn_ ? { type: 'ephemeral', ttl: '1h' } : { type: 'ephemeral' };
+  if (payload.system && payload.system[0]) payload.system[0] = Object.assign({}, payload.system[0], { cache_control: CACHE_1H_ });
   if (tools.length) {
     const lastIdx = tools.length - 1;
-    tools[lastIdx] = Object.assign({}, tools[lastIdx], { cache_control: { type: 'ephemeral' } });
+    tools[lastIdx] = Object.assign({}, tools[lastIdx], { cache_control: CACHE_1H_ });
   }
 
   // 문서수정·관계도수정·폴더이동 도구 — 열려 있는 화면 상태(body.context)에 맞춰서만 추가된다.
@@ -11447,12 +11494,13 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
     try { nxCaseChatTools_(tools.map(function (t) { return t.name; })).forEach(function (t) { tools.push(t); }); } catch (e) { console.log('사건 도구 붙이기 실패: ' + e.message); }
   }
 
+  deferredCalc_.forEach(function (t) { tools.push(t); }); // [2026.12.01 ㉡] 이름만 둔 계산기는 맨 끝(사건 도구 뒤) — 앞 짐을 흔들지 않는다
   // [2026.08] 클라이언트가 도구 왕복 라운드 상한에 도달했을 때 보내는 플래그 — 도구 자체를
   // 아예 안 줘서, 모델이 지금까지 대화 내용만으로 텍스트로 마무리하게 강제한다.
   payload.tools = body.forceWrapUp ? [] : tools;
   // [2026.10.20] 시스템 자기점검(SysAudit.js)이 "이 경로에서 실제로 켜진 도구"를 그대로 알아내는 입구 — API는 부르지 않는다.
   // 서버 안의 객체(SYS_AUDIT_PROBE_)와 같은 것일 때만 열리므로 바깥 요청(JSON)으로는 열 수 없다.
-  if (body.__probe && typeof SYS_AUDIT_PROBE_ !== 'undefined' && body.__probe === SYS_AUDIT_PROBE_) return { probeTools: tools.map(function (t) { return { name: t.name, description: String(t.description || '') }; }) };
+  if (body.__probe && typeof SYS_AUDIT_PROBE_ !== 'undefined' && body.__probe === SYS_AUDIT_PROBE_) return { probeTools: tools.map(function (t) { return { name: t.name, description: String(t.description || ''), defer: !!t.defer_loading }; }) };
 
   const options = {
     method: 'post',
@@ -11519,6 +11567,12 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
 
   if (status !== 200) {
     const errMsg = (result && result.error && result.error.message) ? result.error.message : ('Claude API 오류 (status ' + status + ')');
+    // [2026.12.01 ㉡㉢] AI 서버가 도구 찾기·1시간 받아 두기를 거절하면 6시간 끄고 예전 방식으로 한 번 더 — 넥스가 멈추지 않게
+    if (toolSearchOn_ && status === 400 && /defer_loading|tool_search|tool search|ttl|cache_control|tool_reference/i.test(errMsg)) {
+      try { CacheService.getScriptCache().put('nx_toolsearch_off', errMsg.slice(0, 200), 21600); } catch (e) { }
+      console.log('도구 찾기·1시간 받아 두기 거절 — 예전 방식으로 다시: ' + errMsg);
+      return callClaude(Object.assign({}, body, { __noToolSearch: true }), model, cfg, effort, maxTokens, systemPrompt, apiKey);
+    }
     return { error: errMsg };
   }
 

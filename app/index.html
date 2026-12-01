@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-01 06:52 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-01 07:59 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -59793,7 +59793,8 @@ function rwAiApplyEdit_(id, content){
     var d = EC_.data, rm = d.room, top = ecEl_('ecTop');
     top.innerHTML = '<button type="button" class="ghost-btn sm ec-back" id="ecBack2">목록</button><span class="who">' + ecEsc_(rm.name) + '</span>' +
       '<button type="button" class="ph" id="ecPh" title="이 대화방에 붙은 번호 — 고객이 쓰지 않는 옛 번호를 떼거나 새 번호를 더합니다">' + ecEsc_(rm.phone || '번호 없음') + ((rm.phones || []).length > 1 ? ' 외 ' + (rm.phones.length - 1) : '') + '</button>' +   // [2026-11-30 옛 번호 구멍 막기] 지금 쓰는 번호 하나만 보이고, 누르면 번호 창
-      (rm.pre ? '<span class="ec-chip pre" title="세무사님이 먼저 연 방 — 고객이 홈페이지 이음챗에서 이 이름·번호로 본인 확인을 하면 이 방으로 들어옵니다">아직 안 들어옴</span>' : '') +
+      (rm.pre ? '<span class="ec-chip pre" title="세무사님이 먼저 연 방 — 고객이 홈페이지 이음챗에서 이 이름·번호로 본인 확인을 하면 이 방으로 들어옵니다">아직 안 들어옴</span>' +
+        '<button type="button" class="ghost-btn sm" id="ecInvite" title="' + (rm.invAt ? '안내 문자를 ' + ecAgo_(rm.invAt) + ' 전 보냈습니다 — 누르면 다시 보냅니다' : (rm.invDue ? '안내 문자가 아침 8시 뒤에 갑니다 — 누르면 지금 보냅니다(밤이면 그대로 아침에)' : '안내 문자를 아직 보내지 않았습니다 — 누르면 보냅니다')) + '">' + (rm.invAt ? '안내 문자 ' + ecAgo_(rm.invAt) + ' 전' : (rm.invDue ? '안내 문자 아침에' : '안내 문자 보내기')) + '</button>' : '') +   // [2026-12-01] 직권으로 연 방 — 들어오는 길을 알리는 안내 문자
       d.cases.map(function(c){ return '<button type="button" class="ec-chip" data-case="' + ecEsc_(c.id) + '" title="이 사건 열기">' + ecEsc_(c.name) + '</button>'; }).join('') +
       (rm.wait ? '<span class="ec-chip wait" title="고객 글에 아직 답하지 않으셨습니다">답 기다림 ' + ecAgo_(rm.wait) + '</span><button type="button" class="ghost-btn sm" id="ecNoReply" title="이 글에는 답하지 않아도 됩니다 — 기다림 표시와 다시 알림만 걷습니다(고객에게는 아무것도 가지 않음)">답 안 해도 됨</button>' : '') +   // [2026-12-01 다3]
       '<span class="sp"></span>' +
@@ -59804,6 +59805,12 @@ function rwAiApplyEdit_(id, content){
     ecEl_('ecBack2').addEventListener('click', function(){ ecEl_('ecWrap').classList.remove('open'); });
     ecEl_('ecQuick').addEventListener('click', function(){ ecShowQuick_(); });
     ecEl_('ecDocReq').addEventListener('click', ecShowDocReq_);
+    if (ecEl_('ecInvite')) ecEl_('ecInvite').addEventListener('click', function(){
+      var pid = EC_.pid, rr = EC_.data && EC_.data.room || {}, b = this;
+      var go = function(){ b.disabled = true; ecAdm_('invite', { pid: pid }).then(function(r){ showToast(nxEumInvTxt_(r).trim() || '안내 문자를 걸어 두었습니다.', r.invite === 'fail' ? 'warning' : 'success'); ecLoadRoom_(pid, true); }).catch(function(e){ b.disabled = false; showToast(nxErrText_(e), 'error'); }); };
+      if (!rr.invAt) { go(); return; }
+      nxConfirm_('안내 문자를 ' + ecAgo_(rr.invAt) + ' 전 보냈습니다. 한 번 더 보낼까요?', '안내 문자').then(function(ok){ if (ok) go(); });
+    });
     if (ecEl_('ecNoReply')) ecEl_('ecNoReply').addEventListener('click', function(){ var pid = EC_.pid; ecAdm_('noReply', { pid: pid }).then(function(){ showToast('기다림 표시를 걷었습니다.', 'success'); ecLoadRoom_(pid, true); ecLoadRooms_(true); }).catch(function(e){ showToast(nxErrText_(e), 'error'); }); });
     ecEl_('ecMoBook').addEventListener('click', ecBookFor_);
     ecEl_('ecMoCut').addEventListener('click', ecCutFor_);
@@ -59825,7 +59832,7 @@ function rwAiApplyEdit_(id, content){
     } else { nb.hidden = true; nb.innerHTML = ''; }
     ecEl_('ecBar').hidden = false; ecFabPad_();
     var list = ecEl_('ecList'), html = '', day = '';
-    if (!d.list.length) html = '<div class="ec-empty">아직 주고받은 글이 없습니다.' + (rm.pre ? '<br>첫 글을 쓰시면 3분 뒤 고객에게 「홈페이지 이음챗에서 확인하시라」는 문자가 갑니다(글 내용은 싣지 않음).' : '') + '</div>';
+    if (!d.list.length) html = '<div class="ec-empty">아직 주고받은 글이 없습니다.' + (rm.pre ? '<br>고객이 아직 들어오지 않았습니다 — ' + (rm.invAt ? '안내 문자를 ' + ecAgo_(rm.invAt) + ' 전 보냈습니다.' : (rm.invDue ? '안내 문자가 아침 8시 뒤에 갑니다.' : '맨 위 「안내 문자 보내기」로 들어오는 길을 알리세요.')) + '<br>글을 남겨 두시면 들어오자마자 봅니다.' : '') + '</div>';
     d.list.forEach(function(m){
       var dd = ecDay_(m.at); if (dd !== day){ day = dd; html += '<div class="ec-day">' + dd + '</div>'; }
       if (m.who === 's'){ html += '<div class="ec-row s"><div class="ec-bub">' + ecEsc_(m.text) + '</div></div>'; return; }
@@ -60084,7 +60091,8 @@ function rwAiApplyEdit_(id, content){
   // ── 세무사님이 고객 방을 먼저 연다(2026-12-01) ─────────────────
   // [세무사님 「그럼 이음챗은 고객만 개설할 수 있나? 내가 직접 고객방을 개설할 수 있나?」 → 계획서 → 「권장대로 만들고 커푸배하라」]
   //   이음챗 화면 맨 위 「방 열기」·사건 화면 「고객 대화」 줄·고객관리 카드 「이음챗」 세 곳이 같은 서버 입구(eum_admin open) 하나를 부른다.
-  //   방을 여는 것만으로는 문자가 가지 않는다 — 첫 글을 쓰시면 3분 뒤(고객이 아직 안 들어온 방은 글 내용 없이 들어오는 길만) 문자.
+  //   [2026-12-01 바로잡음] 세무사님 「직권으로 방을 열면 자동으로 안내문자를 보내서 들어오도록 해야지」 — 방을 열면 곧바로 안내 문자 한 통(밤이면 아침에).
+  //   방 머리 「안내 문자」 단추로 보낸 때를 보고 다시 보낼 수 있다(고객이 들어오기 전까지).
   function ecShowOpen_(pre){
     if (EC_.sheet === 'open' && !pre) { ecCloseSheet_(); return; }
     pre = pre || {};
@@ -60093,7 +60101,7 @@ function rwAiApplyEdit_(id, content){
       '<label>고객관리에서 찾기</label><div class="row" style="margin-top:4px"><input type="text" id="ecOpQ" maxlength="20" style="max-width:none" placeholder="이름이나 번호 일부"></div><div class="ec-oplist" id="ecOpList"></div>' +
       '<label>이름</label><div class="row" style="margin-top:4px"><input type="text" id="ecOpName" maxlength="20" style="max-width:none" placeholder="고객 성함"></div>' +
       '<label>휴대폰</label><div class="row" style="margin-top:4px"><input type="text" id="ecOpPh" inputmode="tel" maxlength="13" placeholder="010-0000-0000"></div>' +
-      '<div class="ec-meta" style="margin:8px 0 6px; white-space:normal; line-height:1.5;">고객이 홈페이지 이음챗에서 <b>이 이름과 이 번호</b>로 본인 확인을 하면 이 방으로 들어옵니다. 방을 여는 것만으로는 문자가 가지 않습니다.</div>' +
+      '<div class="ec-meta" style="margin:8px 0 6px; white-space:normal; line-height:1.5;">방을 열면 이 번호로 「netax.kr/chat 에서 성함과 이 휴대폰 번호로 들어오시라」는 안내 문자가 곧바로 갑니다(밤 9시~아침 8시면 아침에). 고객이 <b>이 이름과 이 번호</b>로 본인 확인을 하면 이 방으로 들어옵니다.</div>' +
       '<div class="row"><button type="button" class="save-btn" id="ecOpGo">열기</button></div>', 'open');
     var q = ecEl_('ecOpQ'), nm = ecEl_('ecOpName'), ph = ecEl_('ecOpPh'), list = ecEl_('ecOpList'), timer = null, seq = 0;
     nm.value = pick.name; if (pre.phone) ph.value = pre.phone;
@@ -60123,9 +60131,19 @@ function rwAiApplyEdit_(id, content){
     [q, nm, ph].forEach(function(el){ el.addEventListener('keydown', function(e){ if (e.key === 'Enter' && !e.isComposing && el !== q){ e.preventDefault(); go(); } }); });
     (pick.name ? ph : q).focus();
   }
+  // 방 열기 결과의 안내 문자 한 마디 — 서버 invite: sent 보냄 · later 아침에 · fail 못 보냄
+  function nxEumInvTxt_(r){
+    if (!r) return '';
+    if (r.invite === 'sent') return ' 안내 문자를 보냈습니다.';
+    if (r.invite === 'later') return ' 안내 문자는 아침 8시 뒤에 갑니다.';
+    if (r.invite === 'fail') return ' 안내 문자를 보내지 못했습니다 — 방 머리 「안내 문자」로 다시 보내세요.';
+    if (r.existed && r.pre && r.invAt) return ' 안내 문자는 ' + ecAgo_(r.invAt) + ' 전 보냈습니다.';
+    return '';
+  }
+  window.nxEumInvTxt_ = nxEumInvTxt_;
   function ecOpenDone_(r){
     if (!r || !r.pid){ showToast((r && r.message) || '대화방을 열지 못했습니다.', 'warning'); return Promise.resolve(); }
-    showToast(r.existed ? r.name + ' 님 대화방이 이미 있어 그 방을 엽니다.' : (r.samePhone && r.samePhone.length ? r.name + ' 님 대화방을 열었습니다 — 같은 번호로 「' + r.samePhone.join('·') + '」 님 방도 따로 있습니다.' : r.name + ' 님 대화방을 열었습니다.'), 'success');
+    showToast((r.existed ? r.name + ' 님 대화방이 이미 있어 그 방을 엽니다.' : (r.samePhone && r.samePhone.length ? r.name + ' 님 대화방을 열었습니다 — 같은 번호로 「' + r.samePhone.join('·') + '」 님 방도 따로 있습니다.' : r.name + ' 님 대화방을 열었습니다.')) + nxEumInvTxt_(r), r.invite === 'fail' ? 'warning' : 'success');
     return ecLoadRooms_(true).then(function(){ return ecOpen_(r.pid); });
   }
   // 사건 화면 「고객 대화」 줄·고객관리 카드 「이음챗」이 부르는 길 — 그 고객 방을 열거나(없으면 먼저 만들고) 이음챗 화면에서 보여 준다.
@@ -60135,7 +60153,7 @@ function rwAiApplyEdit_(id, content){
     return callGas('eum_admin', { op: 'open', clientId: clientId }).then(function(r){
       if (btn) btn.disabled = false;
       if (r && r.needPhone){ showToast((r.name || name || '이 분') + ' 님은 고객관리에 휴대폰 번호가 없습니다. 번호를 적어 방을 여세요.', 'warning'); window.nxEumOpenWant_ = { clientId: clientId, name: r.name || name || '' }; if (typeof goToView_ === 'function') goToView_('eumchat'); return; }
-      if (r && r.success && r.pid){ if (!r.existed) showToast((r.name || name) + ' 님 대화방을 열었습니다.', 'success'); nxEumOpenRoom_(r.pid); return; }
+      if (r && r.success && r.pid){ var iv = nxEumInvTxt_(r); if (!r.existed || r.invite) showToast((r.existed ? (r.name || name) + ' 님 대화방입니다.' : (r.name || name) + ' 님 대화방을 열었습니다.') + iv, r.invite === 'fail' ? 'warning' : 'success'); nxEumOpenRoom_(r.pid); return; }
       showToast((r && r.error) || '대화방을 열지 못했습니다.', 'error');
     }).catch(function(e){ if (btn) btn.disabled = false; showToast(nxErrText_(e), 'error'); });
   }
@@ -63247,7 +63265,7 @@ function rwAiApplyEdit_(id, content){
         <li><b>고객이 보낸 파일</b>: 맡기신 사건이 하나면 그 사건 「제출자료」에 바로 들어갑니다. 사건이 여럿이면 받아만 두고 글 아래 <b>어느 사건? 고르기</b>(텔레그램에서는 단추)로 정합니다.</li>
         <li><b>고객에게 저절로 나가는 글은 하나뿐</b>입니다 — 파일을 받고 10분 조용하면 「보내 주신 ○○ 잘 받았습니다」. 그사이 세무사님이 답하시면 나가지 않습니다.</li>
         <li><b>알림 문자</b>: 세무사님 글은 3분 뒤(더 쓰시면 묶어서) 글 앞머리와 함께 문자로 알립니다. 고객이 보고 있으면 안 보내고, 밤 9시~아침 8시 글은 아침에 보냅니다. 문자에 주소는 넣지 않습니다.</li>
-        <li><b>방을 먼저 열려면</b>: 이음챗 화면 맨 위 「방 열기」(고객관리에서 찾거나 이름·휴대폰을 적음), 사건 화면 「고객 대화(이음챗)」 줄의 「○○ 방 열기」, 고객관리 카드의 「이음챗」 — 셋 다 같습니다. 그 고객 방이 이미 있으면 그 방이 열립니다. 고객은 홈페이지 이음챗에서 <b>같은 이름과 같은 번호</b>로 본인 확인을 하면 이 방으로 들어와 남겨 두신 글을 봅니다. 방을 여는 것만으로는 문자가 가지 않고, 첫 글을 쓰시면 3분 뒤 「홈페이지 이음챗에서 확인하시라」는 문자가 갑니다(고객이 들어오기 전에는 글 내용을 싣지 않음 — 번호가 틀렸을 때 남에게 새지 않게). 고객이 들어오기 전에는 목록에 「아직 안 들어옴」이 붙습니다.</li>
+        <li><b>방을 먼저 열려면</b>: 이음챗 화면 맨 위 「방 열기」(고객관리에서 찾거나 이름·휴대폰을 적음), 사건 화면 「고객 대화(이음챗)」 줄의 「○○ 방 열기」, 고객관리 카드의 「이음챗」 — 셋 다 같습니다. 그 고객 방이 이미 있으면 그 방이 열립니다. 고객은 홈페이지 이음챗에서 <b>같은 이름과 같은 번호</b>로 본인 확인을 하면 이 방으로 들어와 남겨 두신 글을 봅니다. 방을 열면 곧바로 그 번호로 「netax.kr/chat 에서 성함과 이 휴대폰 번호로 들어오시라」는 <b>안내 문자</b>가 갑니다(밤 9시~아침 8시면 아침 8시 뒤에). 고객이 들어오기 전에는 목록에 「아직 안 들어옴」이 붙고, 방 머리 「안내 문자」 단추에 보낸 때가 보이며 눌러 다시 보낼 수 있습니다. 그사이 쓰신 글은 들어오자마자 봅니다.</li>
         <li><b>새 문의</b>: 고객관리에 없는 번호이거나, 번호는 같은데 이름을 달리 적고 들어온 분입니다. 「새 고객으로 올리기」(가족이면 그 사건의 공동 의뢰인으로 잇기) 또는 「이미 있는 고객 본인」. 같은 번호의 방·고객이 이미 있으면 그 줄에 알려 주고, 같은 분이면 「그 방과 합치기」·「그분으로 잇기」로 바로 합칩니다.</li>
         <li><b>본인 확인</b>: 번호만 맞아서는 그 방이 열리지 않고 <b>이름까지 맞아야</b> 열립니다(해지한 번호를 다른 사람이 받아도 지난 대화를 못 봅니다). 30일 동안 이음챗을 열지 않은 기기는 본인 확인을 다시 합니다.</li>
         <li><b>고객이 번호를 바꾸면</b>: 대화방 윗줄의 <b>번호</b>를 누릅니다 — 「고객이 알려 온 새 번호」를 더하고, 쓰지 않는 옛 번호는 「떼기」. 알림 문자는 마지막으로 확인(또는 더한) 번호로 갑니다. 고객관리의 전화번호는 바뀌지 않습니다.</li>
@@ -64440,7 +64458,14 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   // 처음엔 저장 한도(200개)를 그대로 보내서, 대화가 길어질수록 질문 1번에 드는 토큰이 work보다 커졌다.
   var NXAI_REQUEST_MAX_MESSAGES = 60;
   function nxAiTrimForRequest_(msgs){
+    // [2026-12-01 짐 줄이기 ㉣] 세무사님 「권장대로 만들고 커푸배하라」 — 넥스 미리 읽기·물음 풀기·중요한 순간·GAS 저절로 정리 같은 자동 알림은
+    //  넥스에게 최근 3개만 싣는다(조주형 사건은 지난 대화 59개 중 31개가 자동 알림이었다). 화면·대화 기록에는 그대로 둔다.
+    //  알림 속 사실은 장부·검토서에 있고 넥스는 필요하면 장부로 본다. [⚡ 사건 처리] 요약 줄은 자동 알림이 아니라 그대로 싣는다.
+    //  최근 말 묶음(NXAI_REQUEST_MAX_MESSAGES)을 먼저 자른 뒤 그 안에서 거른다 — 먼저 거르면 더 오래된 긴 말이 딸려 들어와 오히려 늘었다(시험에서 찾음).
     var out = msgs.slice(-NXAI_REQUEST_MAX_MESSAGES);
+    var autoIdx = [];
+    out.forEach(function(m, i){ if (m && (m.preread || m.gasTidy)) autoIdx.push(i); });
+    if (autoIdx.length > 3){ var drop = {}; autoIdx.slice(0, autoIdx.length - 3).forEach(function(i){ drop[i] = 1; }); out = out.filter(function(m, i){ return !drop[i]; }); }
     // API는 첫 메시지가 사용자 발화여야 한다 — 잘린 앞부분이 AI 답변으로 시작하면 하나 더 뺀다.
     while (out.length && out[0].role !== 'user') out.shift();
     return out;
@@ -66961,6 +66986,29 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
         }, '자동계산');
       });
     }
+    // [2026-12-01 짐 줄이기 ㉤] 「위임장 만들어」·「위임해지 만들어」 — 넥스를 거치지 않고 GAS가 바로(0원·몇 초). 보고서 탭 「위임장 만들기」와 같은 서버(Poa.js poa_make).
+    //  세무사님(12-01) 「넥스에게 위임장을 작성하라고 시켰는데, 왜 그리 오래 걸리고 토큰을 많이 사용하는가? 간단한 것 아닌가?」 → 「권장대로 만들고 커푸배하라」
+    if (intent.kind === 'poa' || intent.kind === 'poarevoke'){
+      var rv = intent.kind === 'poarevoke', plabel = rv ? '위임해지' : '위임장';
+      return nxAiFindCases_(text).then(function(found){
+        if (!found.list.length) return null;
+        return pickCase(found, function(c){
+          return callGas('poa_make', { caseId: c.id, revoke: rv }).then(function(r){
+            var openIt = function(fid, nm){ return { label: '📄 ' + nm + ' 열기', run: function(){ nxAiOpenPreview_({ id: fid, name: nm, mimeType: 'text/plain' }); return null; } }; }; // 결과 글(채울 칸)은 그대로 두고 미리보기만 연다
+            if (r && r.exists) return { md: '**' + (c.사건명 || c.고객명) + '** 사건 「보고서」 폴더에 **' + r.name + '**이(가) 이미 있어 덮어쓰지 않았습니다. 같은 사건에 조사가 둘 이상이면 보고서 탭 「' + plabel + ' 만들기」에서 세부명칭을 적어 새로 만드세요.',
+              say: plabel + '이 이미 있어서 새로 만들지 않았습니다.', note: '[⚡바로 처리] ' + plabel + ' 이미 있음 — ' + r.name, choices: r.fileId ? [openIt(r.fileId, r.name)] : [] };
+            if (!r || !r.ok) throw new Error((r && (r.error || r.message)) || (plabel + '을(를) 만들지 못했습니다'));
+            if (nxAiConv.caseFolderId && nxAiPvFolder && nxAiPvFolder.folderId){ nxAiPvReports = null; nxAiPvNavigate_({ folderId: nxAiPvFolder.folderId }); } // 사건 자료 칸 보고서 목록 새로
+            var need = r.확인할칸 || [];
+            var md = '**' + (c.사건명 || c.고객명) + '** — ' + (r.안내 || (plabel + '을 「보고서」 폴더에 저장했습니다.'))
+              + (need.length ? '\n\n**채울 칸(노란 ⚠)**\n' + need.map(function(x){ return '- ' + x; }).join('\n') : '')
+              + ((r.알림 || []).length ? '\n\n' + r.알림.map(function(x){ return '- ' + x; }).join('\n') : '');
+            return { md: md, say: plabel + '을 보고서 폴더에 저장했습니다.' + (need.length ? ' 채울 칸이 ' + nxAiSayCnt_(need.length) + '곳 있습니다.' : ''),
+              note: '[⚡바로 처리] ' + plabel + ' 만들기 — ' + r.name + (need.length ? ', 채울 칸 ' + need.length : ''), choices: r.fileId ? [openIt(r.fileId, r.name)] : [] };
+          });
+        }, plabel + ' 만들기');
+      });
+    }
     if (intent.kind === 'bookings'){
       return callGas('list_bookings', {}).then(function(res){
         if (!res || !Array.isArray(res.bookings)) throw new Error('예약 목록을 받지 못했습니다 — 잠시 후 다시 시도하세요.');
@@ -67230,9 +67278,12 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       pats: [/(금융|통장|계좌|거래\s*내역|통합\s*(파일|시트))/, /(여쭐|확인\s*[·,]?\s*결정|확인할|결정할|정할|정하실|노란\s*칸|빈\s*칸|짚을|판단할|모르는\s*것|넥스로\s*채우)/, /(채워|채우|보완|메워|정해|답해|답을\s*(달|적|넣)|적어|결정해|처리해|해결해|넣어|마저)/],
       kind: 'nex', run: 'nex', need: 'case', desc: '금융거래 시트 「여쭐 것」을 넥스가 차례대로 채움(보라 「넥스 · 」, 세무사님 확정 전 잠정)',
       steps: '① bank_merge로 이 사건 금융거래 검토 요약을 읽는다(검토.여쭐것목록: 열쇠·무엇·지금답·누가·근거·곳). ② 사건 폴더의 지난 보고서(보고서 폴더 전부)와 서류(가족관계증명서·사망진단서·기본증명서·계약서·차용증·의뢰 메모)를 읽는다. ③ 여쭐것목록을 위에서부터 차례대로 따라가 항목마다 답과 근거(서류·글)를 정해 bank_note answers[{key: 열쇠, value, basis}]로 한꺼번에 적는다 — 세무사님 말씀 뒤에 탭 이름(짚을 곳·성격 모름 글자·분석대상자·묶음·사건 기준)이 있으면 그 탭 항목만. ④ 근거를 못 찾은 항목은 적지 말고 묶어서 세무사님께 여쭌다. ⑤ 끝나면 채팅에 「여쭐 것 ○곳 중 ○곳 적음(보라, 잠정) · 넥스도 모르는 것 ○곳」 한 줄과, 확정은 시트 「여쭐 것」 탭 「확정」 네모라고 알린다. 상속인·특수관계(갈래)는 넥스 답도 잠정이고 세무사님 확정으로만 정해진다. 세무사님 값(검정)은 바꾸지 않는다.' },
+    // [2026-12-01 짐 줄이기 ㉤] 위임장·위임해지 — 넥스 없이 GAS가 바로(0원). 말로 「위임장 만들어」·「위임장도 작성하여 보고서폴더에 저장하라」도 같은 일
+    { id: 'poa', name: '위임장', alias: ['위임장만들기'], says: ['위임장 만들', '위임장을 만들', '위임장도 만들', '위임장 작성', '위임장을 작성', '위임장도 작성'], kind: 'gas', run: 'poa', need: 'case', desc: '세무조사 위임장 만들기 — 「보고서」 폴더에 저장(보고서 탭 「위임장 만들기」와 같음)' },
+    { id: 'poarevoke', name: '위임해지', alias: ['위임해지만들기'], says: ['위임해지 만들', '위임해지를 만들', '위임해지 작성', '위임해지를 작성', '위임해지서'], kind: 'gas', run: 'poarevoke', need: 'case', desc: '세무조사 위임해지 만들기 — 「보고서」 폴더에 저장' },
     { id: 'nex', name: '넥스', alias: [], says: [], kind: 'nex', run: 'nexdirect', need: '', desc: '바로 처리 짐작 없이 뒤의 말을 그대로 넥스에게' }
   ];
-  var NXAI_CMD_KIND_ID_ = { open: 'open', today: 'today', bookings: 'bookings', logs: 'logs', checklist: 'checklist', client_info: 'contact', case_status: 'status', deadlines: 'deadline', active: 'active', autocalc: 'autocalc', caseproc: 'proc' };
+  var NXAI_CMD_KIND_ID_ = { open: 'open', today: 'today', bookings: 'bookings', logs: 'logs', checklist: 'checklist', client_info: 'contact', case_status: 'status', deadlines: 'deadline', active: 'active', autocalc: 'autocalc', caseproc: 'proc', poa: 'poa', poarevoke: 'poarevoke' };
   var NXAI_CMD_PREFIX_DEFAULT_ = ['명령', '명령어'];
   // 음성 인식이 「명령」을 잘못 적는 꼴 — 약속어가 「명령」일 때만 함께 받는다
   var NXAI_CMD_PREFIX_HEARD_ = { '명령': ['명녕', '멍령', '명영', '명령요'] };
