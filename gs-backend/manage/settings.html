@@ -717,6 +717,32 @@
   }
   // [2026.10.06 신규, 재검토114] 세무대리인 정보 입력칸 — settingsPwBody와 같은 패턴(화면을
   // 열 때만 DOM에 채워 넣음, 값은 callGas로 서버 PropertiesService에 저장/로드).
+  // [2026-12-01] 도장 그림 칸 — 서버 EumSign.js(eum_admin seal·sealSet)
+  function settingsRenderSeal_(){
+    var box = document.getElementById('setSealBox'), nm = document.getElementById('setSealName'), msg = document.getElementById('setSealMsg');
+    if (!box) return;
+    var show = function(res){
+      if (res && res.b64) { box.innerHTML = ''; var im = document.createElement('img'); im.src = 'data:' + (res.mime || 'image/png') + ';base64,' + res.b64; im.alt = '도장'; im.style.cssText = 'max-width:52px; max-height:52px;'; box.appendChild(im); nm.textContent = res.name || ''; }
+      else { box.innerHTML = '<span style="font-size:11px; color:var(--sub);">없음</span>'; nm.textContent = '찍지 않음 — 을 자리를 비워 둡니다'; }
+    };
+    var say = function(t, bad){ msg.style.color = bad ? 'var(--danger)' : 'var(--success)'; msg.textContent = t || ''; };
+    var run = function(body, done){
+      ['setBtnSealSet', 'setBtnSealReset', 'setBtnSealNone'].forEach(function(id){ document.getElementById(id).disabled = true; });
+      callGas('eum_admin', body).then(function(res){
+        if (res && res.success === false) { say(res.error || '바꾸지 못했습니다', true); return; }
+        show(res); if (done) say(done);
+      }).catch(function(err){ say('오류: ' + (err && err.message ? err.message : err), true); })
+        .then(function(){ ['setBtnSealSet', 'setBtnSealReset', 'setBtnSealNone'].forEach(function(id){ var b = document.getElementById(id); if (b) b.disabled = false; }); });
+    };
+    callGas('eum_admin', { op: 'seal' }).then(function(res){ if (res && res.success === false) { box.innerHTML = '<span style="font-size:11px; color:var(--danger);">못 읽음</span>'; say(res.error, true); } else show(res); })
+      .catch(function(err){ box.innerHTML = ''; say('도장 그림을 읽지 못했습니다: ' + (err && err.message ? err.message : err), true); });
+    document.getElementById('setBtnSealSet').addEventListener('click', function(){
+      var v = document.getElementById('setSealFile').value.trim(); if (!v) { say('드라이브 파일 주소를 붙여 넣어 주세요.', true); return; }
+      run({ op: 'sealSet', fileId: v }, '도장 그림을 바꿨습니다.');
+    });
+    document.getElementById('setBtnSealReset').addEventListener('click', function(){ run({ op: 'sealSet', reset: true }, '기본 도장으로 되돌렸습니다.'); });
+    document.getElementById('setBtnSealNone').addEventListener('click', function(){ run({ op: 'sealSet', clear: true }, '도장을 찍지 않습니다.'); });
+  }
   function settingsRenderTaxAgentForm_(){
     var body = document.getElementById('settingsTaxAgentBody');
     body.innerHTML =
@@ -751,7 +777,19 @@
       '</div>' +
       '<div style="font-size:12px; color:var(--sub);">대표자 주민등록번호는 저장하지 않습니다 — 양도 전자신고 파일을 만들 때만 받고 지웁니다.</div>' +
       '<div id="setTaxAgentMsg" style="font-size:12px; min-height:16px;"></div>' +
+      // [2026-12-01] 서명 받기(보고서 탭 「✍ 서명 받기」) — 수임계약서 을(수임자) 자리에 찍을 도장 그림. 그림은 드라이브에서 그때그때 읽음(공개 저장소에 두지 않음)
+      '<div style="display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; border-top:1px solid var(--line, #e3e3e3); padding-top:8px;">' +
+      '<div style="font-size:12px; color:var(--sub); width:100%;">도장 그림 <span class="tc-x">이음챗으로 서명을 받을 때 수임계약서 을(수임자) 자리에 찍힙니다 — 바탕이 투명한 PNG가 좋습니다</span></div>' +
+      '<div id="setSealBox" style="width:58px; height:58px; border:1px solid var(--line, #ddd); border-radius:6px; display:flex; align-items:center; justify-content:center; background:#fff; flex:none;"><span style="font-size:11px; color:var(--sub);">읽는 중</span></div>' +
+      '<div id="setSealName" style="font-size:12px; color:var(--sub); min-width:120px;"></div>' +
+      '<input type="text" id="setSealFile" style="flex:1 1 220px; min-width:0;" placeholder="다른 그림: 드라이브 파일 주소(링크)를 붙여 넣기">' +
+      '<button type="button" id="setBtnSealSet" class="ghost-btn">바꾸기</button>' +
+      '<button type="button" id="setBtnSealReset" class="ghost-btn" title="세무사님 인장(도장_조종호(서명용).png)으로 되돌림">기본 도장</button>' +
+      '<button type="button" id="setBtnSealNone" class="ghost-btn" title="을 자리를 비워 두고 따로 날인">찍지 않음</button>' +
+      '</div>' +
+      '<div id="setSealMsg" style="font-size:12px; min-height:16px;"></div>' +
       '</div>';
+    settingsRenderSeal_();
     callGas('get_tax_agent_settings').then(function(res){
       if (!res) return;
       document.getElementById('setTaxAgentName').value = res.taxAgentName || '';

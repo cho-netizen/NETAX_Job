@@ -320,6 +320,7 @@
       <button id="dlHtml" title="HTML 완성본 — 「보고서」 폴더에 두면 발행본(완성본)으로 읽혀, 📤 발행 또는 다른 폴더 고르기를 여쭙니다">HTML로 저장</button>
       <button id="dlPdf" title="화면에 보이는 그대로 PDF 파일로 바로 저장(인쇄 대화상자 없이) — 여백 없이, 링크로 화면에서 볼 때용">보기용 PDF(여백 없음)</button>
       <button id="dlPrintPdf" title="세무서 제출·인쇄용 — A4 여백(위 30·좌우 25·아래 25mm)을 두고, 글줄이 잘리지 않게 쪽을 나눠 PDF로 바로 저장">인쇄용 PDF(A4 여백)</button>
+      <button id="dlSign" title="수임계약서·위임장·위임해지를 고객 이음챗으로 보내 손가락 서명을 받습니다 — 서명본 PDF는 이 사건 「보고서」에 저장(을 자리에는 설정의 도장이 찍힘)">✍ 이음챗으로 서명 받기</button>
       <button id="dlPrint" title="종이로 인쇄(브라우저 인쇄 창) — 여기서 「PDF로 저장」을 고르면 브라우저가 PC 폴더를 묻습니다. 사건 폴더에 PDF로 남기려면 위 「인쇄용 PDF」를 쓰세요">종이 인쇄</button>
     </div>
   </div>
@@ -3315,6 +3316,184 @@ async function downloadAsPrintPdf(){
   }
 }
 
+// [2026-12-01] 서명 받기 — 세무사님 「싸인을 해서 보내주고 싸인한 것을 받는 것을 해결할 수 있는 방법이 있는지 검토해 주라」 → 「권장대로 만들어라」
+//  문서를 인쇄용 PDF와 같은 모양의 쪽 그림(A4)으로 굳히고, 고객이 서명할 자리(mm)를 재서 이음챗으로 보낸다(서버 EumSign.js).
+//  수임계약서: 갑(위임자) 「(서명 또는 인)」 자리가 고객 서명 자리, 을(수임자) 자리에는 설정의 도장 그림을 미리 찍는다.
+//  위임장·위임해지(규정서식): 위임자 「인」 자리가 고객 서명 자리(세무대리인 서명란은 서식에 없음).
+const RW_SIGN_SPOT_MM_ = { ct: { w: 34, h: 11 }, form: { w: 30, h: 12 } }; // 서명 자리 — 높으면 윗줄·아랫줄 글자를 덮는다(시험 사본에서 생년월일 줄에 닿아 15→11)
+function rwSignKind_(d, src){
+  if (src && src.classList.contains('doc-form')) return /^위임해지/.test(String(d && (d.driveBaseName_ || d.name) || '').replace(/\s+/g, '')) ? 'poa_revoke' : 'poa';
+  if (src && src.classList.contains('doc-contract')) return 'contract';
+  return '';
+}
+function rwSignB64_(dataUrl){ return String(dataUrl || '').split(',')[1] || ''; }
+// 고객이 적을 칸인가 — 비었거나 「⚠ 확인필요」가 남은 칸
+function rwSignBlank_(t){ const x = String(t || '').replace(/\u00a0/g, ' ').trim(); return !x || /⚠|확인\s*필요/.test(x); }
+// [2026-12-01 세무사님 「권장대로 하자」] 수임계약서 갑 칸 — 고객관리에 있는 값(성명·생년월일·주소·연락처)을 빈 칸에 먼저 채운다(문서에 그대로 남음).
+//  채운 칸 이름 목록을 돌려준다. 그래도 빈 칸은 고객이 서명 화면에서 적는다.
+async function rwSignPrefill_(d, c){
+  let pf = null; try { pf = await callGas('eum_admin', { op: 'signPrefill', caseId: c.id }); } catch (e) { pf = null; }
+  if (!pf || pf.none || pf.success === false) return [];
+  const want = { '성명': pf.name, '생년월일': pf.birth, '주소': pf.addr, '연락처': pf.phone };
+  const src0 = String(d.md || ''), eol = /\r\n/.test(src0) ? '\r\n' : '\n'; // 줄 끝 \r가 남으면 아래 「.*$」가 맞지 않아 아무 칸도 못 채운다(시험에서 찾음)
+  const lines = src0.split(/\r?\n/); let inGap = false; const filled = [];
+  for (let i = 0; i < lines.length; i++) {
+    if (/^##\s/.test(lines[i])) { inGap = /^##\s*위임자\s*\(?\s*갑/.test(lines[i]); continue; }
+    if (!inGap) continue;
+    const m = /^(\s*-\s*)([^:：]+)([:：])(.*)$/.exec(lines[i]); if (!m) continue;
+    const key = m[2].trim(), val = want[key];
+    if (val && rwSignBlank_(m[4])) { lines[i] = m[1] + m[2] + m[3] + ' ' + val; filled.push(key); }
+  }
+  if (!filled.length) return [];
+  const mdInput = document.getElementById('mdInput');
+  d.md = lines.join(eol); if (mdInput) mdInput.value = d.md;
+  await persist(); await render();
+  return filled;
+}
+// 규정서식 — 쪽마다 A4 한 장(rwFormPdf_와 같은 길), 위임자 「인」 둘레가 서명 자리
+async function rwSignPackForm_(){
+  const src = document.getElementById('renderOut');
+  const pages = src.querySelectorAll('.nxf-page');
+  const holder = document.createElement('div');
+  holder.style.cssText = 'position:absolute; left:0; top:0; z-index:-1; pointer-events:none; background:#fff;';
+  const wrap = document.createElement('div'); wrap.className = 'doc-form'; holder.appendChild(wrap);
+  document.body.appendChild(holder);
+  const out = { pages: [], spots: [] };
+  try {
+    try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch (e) {}
+    for (let i = 0; i < pages.length; i++) {
+      const pg = pages[i].cloneNode(true);
+      pg.style.boxShadow = 'none'; pg.style.margin = '0'; pg.style.zoom = '';
+      wrap.innerHTML = ''; wrap.appendChild(pg);
+      const pr = pg.getBoundingClientRect(), mm = pr.width / 210;
+      pg.querySelectorAll('.nxf-seal').forEach(function(s){
+        const r = s.getBoundingClientRect(), S = RW_SIGN_SPOT_MM_.form;
+        const cx = (r.left + r.width / 2 - pr.left) / mm, cy = (r.top + r.height / 2 - pr.top) / mm;
+        out.spots.push({ p: i, x: Math.max(0, cx - S.w / 2), y: Math.max(0, cy - S.h / 2), w: S.w, h: S.h, k: 'sign' });
+      });
+      // 위임자 칸 가운데 비었거나 ⚠ 칸 — 고객이 서명 화면에서 적는다(그 자리는 비워서 굳힘)
+      pg.querySelectorAll('.nxf-who > div').forEach(function(row){
+        const v = row.querySelector('.nxf-v'); if (!v || !/⚠|확인\s*필요/.test(v.textContent)) return; // 규정서식은 「⚠ 확인필요」 칸만 — 빈 칸(개인의 법인명 등)은 비어 있는 게 맞다
+        const label = String(row.textContent.split(/[:：]/)[0] || '').replace(/\s+/g, ' ').trim();
+        v.innerHTML = '&nbsp;';
+        const rr = row.getBoundingClientRect(), vr = v.getBoundingClientRect(), seal = row.querySelector('.nxf-seal');
+        const right = seal ? seal.getBoundingClientRect().left - 1 : rr.right;
+        out.spots.push({ p: i, x: (vr.left - pr.left) / mm, y: (rr.top - pr.top) / mm - 0.5, w: Math.max(20, (right - vr.left) / mm), h: Math.max(5, rr.height / mm + 1), k: 'text', label: label });
+      });
+      const cv = await html2canvas(pg, { scale: 2, useCORS: true, backgroundColor: '#ffffff', scrollY: -window.scrollY, scrollX: -window.scrollX });
+      out.pages.push(cv.toDataURL('image/jpeg', 0.88));
+    }
+  } finally { holder.remove(); }
+  return out;
+}
+// 수임계약서 — 인쇄용 PDF(downloadAsPrintPdf)와 같은 여백·쪽 나눔. 을 자리에 도장, 갑 자리가 서명 자리
+async function rwSignPackContract_(seal){
+  const src = document.getElementById('renderOut');
+  const M = RW_PRINT_PDF_MARGIN_MM_, PW = 210, PH = 297;
+  const CW = PW - M.left - M.right, CH = PH - M.top - M.bottom;
+  const holder = document.createElement('div');
+  holder.style.cssText = 'position:absolute; left:0; top:0; z-index:-1; pointer-events:none; background:#fff;';
+  const doc = src.cloneNode(true);
+  doc.removeAttribute('id'); doc.classList.add('nx-pdfprint');
+  doc.style.boxShadow = 'none'; doc.style.margin = '0'; doc.style.maxWidth = 'none'; doc.style.padding = '0';
+  doc.style.width = CW + 'mm'; doc.style.background = '#fff';
+  holder.appendChild(doc);
+  document.body.appendChild(holder);
+  const out = { pages: [], spots: [] };
+  try {
+    const sigs = doc.querySelectorAll('.ct-sig');
+    const gap = sigs[0] && sigs[0].querySelector('.ct-seal'), eul = sigs[1] && sigs[1].querySelector('.ct-seal');
+    if (!gap) throw new Error('갑(위임자) 서명란을 찾지 못했습니다 — 수임계약서 끝의 「위임자(갑)」 칸을 확인하세요');
+    // 갑 칸 가운데 비었거나 ⚠ 칸 — 고객이 서명 화면에서 적는다(그 자리는 비워서 굳힘). 성명 줄은 서명란 앞까지
+    const textRows = [];
+    sigs[0].querySelectorAll('.ct-sr').forEach(function(row){
+      const k = row.querySelector('.ct-sk'), v = row.querySelector('.ct-sv'); if (!k || !v) return;
+      const seal = v.querySelector('.ct-seal'), raw = seal ? v.textContent.replace(seal.textContent, '') : v.textContent;
+      if (!rwSignBlank_(raw)) return;
+      Array.prototype.slice.call(v.childNodes).forEach(function(n){ if (n !== seal) v.removeChild(n); });
+      if (seal) v.insertBefore(document.createTextNode('\u00a0'), seal); else v.innerHTML = '&nbsp;';
+      textRows.push({ v: v, seal: seal, label: k.textContent.replace(/\s+/g, ' ').trim() });
+    });
+    if (eul && seal && seal.b64) { // 을 자리에 도장 — 글자 「(서명 또는 인)」 위에 겹쳐 찍는다
+      eul.style.position = 'relative';
+      const im = document.createElement('img');
+      im.src = 'data:' + (seal.mime || 'image/png') + ';base64,' + seal.b64;
+      im.style.cssText = 'position:absolute; left:50%; top:50%; width:16mm; height:16mm; object-fit:contain; transform:translate(-50%,-50%); pointer-events:none;';
+      eul.appendChild(im);
+      await new Promise(function(res){ if (im.complete) res(); else { im.onload = res; im.onerror = res; } });
+    }
+    try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch (e) {}
+    const box = doc.getBoundingClientRect(), pxPerMm = box.width / CW;
+    const cuts = rwPdfPageCuts_(doc, CH * pxPerMm);
+    const gr = gap.getBoundingClientRect(), gy = gr.top + gr.height / 2 - box.top, gx = gr.left + gr.width / 2 - box.left;
+    let gp = 0; while (gp < cuts.length - 2 && gy >= cuts[gp + 1]) gp++;
+    const S = RW_SIGN_SPOT_MM_.ct;
+    out.spots.push({ p: gp, x: Math.min(PW - S.w, Math.max(0, M.left + gx / pxPerMm - S.w / 2)), y: Math.max(0, M.top + (gy - cuts[gp]) / pxPerMm - S.h / 2), w: S.w, h: S.h, k: 'sign' });
+    textRows.forEach(function(t){
+      const vr = t.v.getBoundingClientRect(), right = t.seal ? t.seal.getBoundingClientRect().left - 2 : vr.right;
+      const ty = vr.top - box.top; let tp = 0; while (tp < cuts.length - 2 && ty >= cuts[tp + 1]) tp++;
+      out.spots.push({ p: tp, x: M.left + (vr.left - box.left) / pxPerMm, y: M.top + (ty - cuts[tp]) / pxPerMm - 0.5, w: Math.max(20, (right - vr.left) / pxPerMm), h: Math.max(5, vr.height / pxPerMm + 1), k: 'text', label: t.label });
+    });
+    const canvas = await html2canvas(doc, { scale: 2, useCORS: true, backgroundColor: '#ffffff', windowHeight: Math.ceil(box.height) + 50, scrollY: -window.scrollY, scrollX: -window.scrollX });
+    const sc = canvas.height / box.height, n = cuts.length - 1;
+    for (let i = 0; i < n; i++) {
+      const a = cuts[i], b = cuts[i + 1], hPx = Math.max(1, Math.round((b - a) * sc));
+      const pc = document.createElement('canvas'); // A4 한 장 그림 — 여백까지 흰 바탕으로
+      const k = canvas.width / CW; pc.width = Math.round(PW * k); pc.height = Math.round(PH * k);
+      const ctx = pc.getContext('2d');
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, pc.width, pc.height);
+      ctx.drawImage(canvas, 0, Math.round(a * sc), canvas.width, hPx, Math.round(M.left * k), Math.round(M.top * k), canvas.width, hPx);
+      if (n > 1) { ctx.fillStyle = '#787878'; ctx.font = Math.round(3.2 * k) + 'px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('- ' + (i + 1) + ' -', pc.width / 2, Math.round((PH - 12) * k)); }
+      out.pages.push(pc.toDataURL('image/jpeg', 0.88));
+    }
+  } finally { holder.remove(); }
+  return out;
+}
+async function rwSignRequest_(){
+  const d = getSelected(); if (!d) return;
+  const src = document.getElementById('renderOut');
+  const kind = rwSignKind_(d, src);
+  if (!kind) { showToast('서명 받기는 수임계약서·위임장·위임해지에서만 씁니다(미리보기가 계약서·규정서식 모양일 때).', 'warning'); return; }
+  const c = rwGetSelectedCase_();
+  if (!c) { showToast('위 사건 칸에서 사건을 먼저 고르세요 — 서명본이 그 사건 「보고서」에 저장됩니다.', 'warning'); return; }
+  if (typeof html2canvas === 'undefined' || typeof window.jspdf === 'undefined') { showToast('PDF 생성 라이브러리를 불러오지 못했습니다.', 'error'); return; }
+  const base = String(d.driveBaseName_ || d.name || '문서').replace(/\.(md|html?|htm|pdf|docx?)$/i, '');
+  const label = base.split('_')[0] || base;
+  let rooms = [], absent = [];
+  try { const r = await callGas('eum_admin', { op: 'forCase', caseId: c.id }); rooms = (r && r.rooms) || []; absent = (r && r.absent) || []; }
+  catch (e) { showToast('이음챗 방을 읽지 못했습니다: ' + nxErrText_(e), 'error'); return; }
+  if (!rooms.length) {
+    showToast('이 사건 고객의 이음챗 방이 없습니다' + (absent.length ? '(' + absent.map(function(a){ return a.name; }).join('·') + ' 님)' : '') + ' — 이음챗 화면 「방 열기」나 사건 화면 「고객 대화」에서 방을 먼저 여세요.', 'warning');
+    return;
+  }
+  let room = rooms[0];
+  if (rooms.length > 1) {
+    const pick = await nxDialog_({ title: '서명 받을 분', message: '「' + label + '」에 서명하실 분을 고르세요.', buttons: rooms.map(function(r, i){ return { label: r.name + ' (' + r.role + ')', value: i, className: 'save-btn' }; }).concat([{ label: '취소', value: -1, className: 'ghost-btn', isCancel: true }]) });
+    if (pick == null || pick < 0) return;
+    room = rooms[pick];
+  }
+  if (!(await nxConfirm_('「' + label + '」을 ' + room.name + ' 님 이음챗으로 보내 서명을 받을까요?\n\n· 고객은 이음챗에서 내용을 끝까지 보고 손가락으로 서명합니다(휴대폰 인증번호로 들어온 분만).\n· 서명본 PDF(끝에 서명 기록 쪽)는 이 사건 「보고서」에 「' + base + '_서명본.pdf」로 저장됩니다.' + (kind === 'contract' ? '\n· 을(수임자) 자리에는 설정의 도장 그림이 찍힙니다.' : '') + (kind === 'contract' ? '\n· 위임자(갑) 칸이 비어 있으면 고객관리의 값으로 먼저 채우고, 그래도 빈 칸은 고객이 서명 화면에서 적습니다.' : '\n· ⚠ 표시가 남은 위임자 칸은 고객이 서명 화면에서 적습니다.') + '\n· 같은 문서로 보낸 서명 전 요청이 있으면 거두고 새로 보냅니다.', '서명 받기'))) return;
+  showToast('서명할 문서를 만드는 중…', 'info');
+  try {
+    let seal = null;
+    if (kind === 'contract') { try { seal = await callGas('eum_admin', { op: 'seal' }); } catch (e) { seal = null; } }
+    if (kind === 'contract' && !(seal && seal.b64) && !(await nxConfirm_('도장 그림을 읽지 못했습니다' + (seal && seal.none ? '(설정에서 「없음」으로 두심)' : '') + '. 을 자리를 비워 둔 채 보낼까요?\n(설정 › 기본 › 세무대리인 정보의 「도장 그림」에서 고를 수 있습니다)', '도장'))) return;
+    const filled = kind === 'contract' ? await rwSignPrefill_(d, c) : [];
+    const pack = kind === 'contract' ? await rwSignPackContract_(seal) : await rwSignPackForm_();
+    const asks = pack.spots.filter(function(s){ return s.k === 'text'; }).map(function(s){ return s.label; });
+    if (!pack.pages.length) throw new Error('쪽 그림을 만들지 못했습니다');
+    if (!pack.spots.length) throw new Error('서명 자리를 찾지 못했습니다');
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF('p', 'mm', 'a4');
+    pack.pages.forEach(function(u, i){ if (i) pdf.addPage(); pdf.addImage(u, 'JPEG', 0, 0, 210, 297); });
+    const res = await callGas('eum_admin', { op: 'signReq', pid: room.pid, caseId: c.id, doc: base, kind: kind, pdf: rwArrayBufferToBase64_(pdf.output('arraybuffer')), pages: pack.pages.map(rwSignB64_), spots: pack.spots });
+    if (!res || res.success === false) throw new Error((res && res.error) || '서명 요청을 보내지 못했습니다');
+    showToast(room.name + ' 님 이음챗으로 「' + label + '」 서명 요청을 보냈습니다(' + pack.pages.length + '쪽)' + (filled.length ? ' · 고객관리에서 채운 칸: ' + filled.join('·') : '') + (asks.length ? ' · 고객이 서명 화면에서 적을 칸: ' + asks.join('·') : '') + (res.dropped ? ' — 앞서 보낸 서명 전 요청 ' + res.dropped + '건은 거뒀습니다' : '') + '. 서명하시면 봇으로 알려 드리고 서명본이 「보고서」에 들어옵니다.', 'success');
+  } catch (err) {
+    showToast('서명 요청 실패: ' + nxErrText_(err), 'error');
+  }
+}
+
 function openInNewWindow(){
   if (!getSelected()) return;
   const html = buildStandaloneHtml(true); // true: "편집기로 돌아가기" 버튼 포함 (다운로드용과 구분)
@@ -3349,6 +3528,11 @@ document.getElementById('dlPrintPdf').addEventListener('click', () => {
   document.getElementById('downloadPopup').classList.remove('show');
   if (!rwLeftMarksOk_('파일로 저장')) return;
   downloadAsPrintPdf();
+});
+document.getElementById('dlSign').addEventListener('click', () => {
+  document.getElementById('downloadPopup').classList.remove('show');
+  if (!rwLeftMarksOk_('서명 요청')) return;
+  rwSignRequest_();
 });
 
 // 툴바가 화면 폭에 따라 한 줄/두 줄로 바뀌므로, 미리보기 플로팅 컨트롤(확대축소・전체화면)이

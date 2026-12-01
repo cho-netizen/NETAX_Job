@@ -32,7 +32,10 @@ var POA_LEDGER_ = {
   submit: { path: 'poa.submitDate', label: '세무대리 위임 — 위임장 제출일' },
   revoke: { path: 'poa.revokeDate', label: '세무대리 위임 — 해지일' },
   revokeFile: { path: 'poa.revokeFile', label: '세무대리 위임 — 위임해지 파일' },
-  revokeSubmit: { path: 'poa.revokeSubmitDate', label: '세무대리 위임 — 위임해지 제출일' }
+  revokeSubmit: { path: 'poa.revokeSubmitDate', label: '세무대리 위임 — 위임해지 제출일' },
+  // [2026-12-01] 이음챗 서명 받기(EumSign.js) — 고객이 서명본을 보낸 날
+  sign: { path: 'poa.signDate', label: '세무대리 위임 — 위임장 고객 서명일(이음챗)' },
+  revokeSign: { path: 'poa.revokeSignDate', label: '세무대리 위임 — 위임해지 고객 서명일(이음챗)' }
 };
 
 function poaToday_() { return Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd'); }
@@ -141,10 +144,10 @@ function poaStatus_(caseId, fresh) {
   var g = function (k) { var r = rows[POA_LEDGER_[k].path]; return r && r.v !== undefined && r.v !== null ? String(r.v) : ''; };
   var st = g('revoke') ? '해지됨' : g('grant') ? '위임 중' : '없음';
   var todo = '';
-  if (st === '위임 중' && !g('submit')) todo = '위임장 서명·제출';
-  if (st === '해지됨' && !g('revokeSubmit')) todo = '위임해지 서명·제출';
+  if (st === '위임 중' && !g('submit')) todo = g('sign') ? '위임장 제출(고객 서명본 받음)' : '위임장 서명·제출';
+  if (st === '해지됨' && !g('revokeSubmit')) todo = g('revokeSign') ? '위임해지 제출(고객 서명본 받음)' : '위임해지 서명·제출';
   return { ok: true, 상태: st, 조사관서: g('office'), 조사세목: g('tax'), 조사시작일: g('start'), 조사종료일: g('end'), 세무대리인: g('agent'),
-    위임일: g('grant'), 위임장: g('file'), 위임장제출일: g('submit'), 해지일: g('revoke'), 위임해지: g('revokeFile'), 위임해지제출일: g('revokeSubmit'), 할일: todo };
+    위임일: g('grant'), 위임장: g('file'), 위임장제출일: g('submit'), 해지일: g('revoke'), 위임해지: g('revokeFile'), 위임해지제출일: g('revokeSubmit'), 위임장서명일: g('sign'), 위임해지서명일: g('revokeSign'), 할일: todo };
 }
 
 // 칸 값 → md(규정 문장은 화면 그리개가 씀 — 여기서는 칸만)
@@ -252,6 +255,12 @@ function poaSubmitted_(caseId, opts) {
   var r = ledgerSet_(caseId, { path: POA_LEDGER_[k].path, value: date, kind: '세무사님', by: '세무사님', label: POA_LEDGER_[k].label, why: '「제출했음」' });
   if (!r || r.ok === false) return { ok: false, error: (r && (r.error || r.message)) || '장부에 적지 못했습니다.' };
   return { ok: true, 상태: poaStatus_(caseId) };
+}
+
+// [2026-12-01] 고객이 이음챗에서 위임장(위임해지)에 서명해 서명본이 「보고서」에 들어왔을 때 — 장부에 서명일(GAS 기록). 제출은 그대로 세무사님
+function poaSigned_(caseId, revoke, fileName) {
+  var k = revoke ? 'revokeSign' : 'sign';
+  return ledgerSet_(caseId, { path: POA_LEDGER_[k].path, value: poaToday_(), kind: '규칙', by: 'GAS', label: POA_LEDGER_[k].label, why: '이음챗 서명본 ' + String(fileName || '') });
 }
 
 // 넥스 도구 poa_form — do: make(위임장) | revoke(위임해지) | status | submitted(세무사님이 제출했다고 하셨을 때만)

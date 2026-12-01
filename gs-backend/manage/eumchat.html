@@ -269,11 +269,20 @@
         var note = (m.files || []).length ? (hold ? '받은 자리에 둠' : nm ? '「' + nm + '」 제출자료에 넣음' : '「1 상담사건/이음챗」에 받아 둠') : '';
         html += '<div class="ec-under"><button type="button" class="ec-chip' + (hold ? ' hold' : '') + '" data-tag="' + ecEsc_(m.id) + '" title="어느 사건의 글인지 바꾸기">' + ecEsc_(hold ? '어느 사건? 고르기' : nm || '사건 없음') + '</button>' + (note ? '<span>' + ecEsc_(note) + '</span>' : '') + '</div>';
       } else if (m.mark === 'tg'){ html += '<div class="ec-under" style="justify-content:flex-end"><span>텔레그램 답장으로 보냄</span></div>'; }
+      else if (/^sign:/.test(m.mark || '')){ // [2026-12-01] 서명 받기(보고서 탭 「✍ 서명 받기」) — 그 요청이 지금 어디까지 왔나
+        var sg = (d.signs || {})[m.mark.slice(5)] || {}, st = sg.state || '';
+        var stx = st === '끝' ? '✍ ' + (sg.doc || '') + ' 서명본 받음 ' + ecWhen_(sg.doneAt) : st === '서명함' ? '✍ 서명함 — 고객 화면이 서명본을 마무리하는 중' : st === '거둠' ? '거둔 서명 요청' : '✍ ' + (sg.doc || '') + ' 서명 기다림';
+        html += '<div class="ec-under" style="justify-content:flex-end"><span>' + ecEsc_(stx) + '</span>' + (st === '끝' && sg.file ? '<a class="ec-chip" data-fid="' + ecEsc_(sg.file) + '" title="서명본 PDF 열어 보기">서명본 열기</a>' : '') + (st === '요청' ? '<button type="button" class="ec-chip" data-signcancel="' + ecEsc_(m.mark.slice(5)) + '" title="고객이 서명하기 전에 이 요청을 거둡니다">요청 거두기</button>' : '') + '</div>';
+      }
     });
     if (d.room.seen) html += '<div class="ec-day">고객이 마지막으로 본 때 ' + ecWhen_(d.room.seen) + ' ' + (new Date(d.room.seen).toDateString() === new Date().toDateString() ? '' : ecHm_(d.room.seen)) + '</div>';
     list.innerHTML = html;
     Array.prototype.forEach.call(list.querySelectorAll('[data-fid]'), function(a){ a.addEventListener('click', function(){ window.open('https://drive.google.com/file/d/' + a.getAttribute('data-fid') + '/view', '_blank'); }); });
     Array.prototype.forEach.call(list.querySelectorAll('[data-tag]'), function(b){ b.addEventListener('click', function(){ ecShowTag_(b.getAttribute('data-tag')); }); });
+    Array.prototype.forEach.call(list.querySelectorAll('[data-signcancel]'), function(b){ b.addEventListener('click', function(){
+      nxConfirm_('이 서명 요청을 거둘까요? 고객 화면에는 「거둔 요청」으로 보입니다.', '서명 요청').then(function(ok){ if (!ok) return;
+        ecAdm_('signCancel', { sid: b.getAttribute('data-signcancel') }).then(function(){ return ecLoadRoom_(EC_.pid, true); }).catch(function(e){ showToast('거두지 못했습니다: ' + nxErrText_(e), 'error'); }); });
+    }); });
   }
   function ecSend_(){
     var ta = ecEl_('ecText'), t = ta.value.trim(); if (!t || !EC_.pid) return;
