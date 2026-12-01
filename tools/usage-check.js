@@ -1,0 +1,176 @@
+// [2026-12-01 📊 무료 몫] UsageWatch.js·Light.js 동시 수 세기 흉내 시험 — node tools/usage-check.js
+// 구글 서비스(속성·캐시·드라이브·바깥 호출·잠금)를 흉내 내고, 몫 재기·수준(70%·90%)·흐름·알림 한 번·아침 브리핑 줄·설정 저장을 본다.
+const fs = require('fs'), vm = require('vm'), path = require('path');
+const root = path.join(__dirname, '..');
+let pass = 0, fail = 0;
+const ok = (c, m) => { if (c) pass++; else { fail++; console.log('✗ ' + m); } };
+
+function makeEnv(opt) {
+  opt = opt || {};
+  const props = Object.assign({}, opt.props || {}), cache = {}, files = {}, sent = [], notices = [];
+  let now = opt.now || new Date('2026-12-02T04:00:00+09:00');
+  const pad = n => String(n).padStart(2, '0');
+  const kst = d => new Date(d.getTime() + 9 * 3600e3);
+  const fmt = (d, tz, f) => { const k = kst(d); const Y = k.getUTCFullYear(), M = pad(k.getUTCMonth() + 1), D = pad(k.getUTCDate()), h = pad(k.getUTCHours()), m = pad(k.getUTCMinutes());
+    return f.replace('yyyy', Y).replace('MM', M).replace('dd', D).replace('HH', h).replace('mm', m).replace(/^d$/, String(k.getUTCDate())); };
+  const RealDate = Date;
+  class FakeDate extends RealDate { constructor(...a) { if (!a.length) super(now.getTime()); else super(...a); } static now() { return now.getTime(); } }
+  const ctx = {
+    Date: FakeDate, JSON, Math, Number, String, Object, Array, RegExp, console: { log() {}, error() {} },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: k => (k in props ? props[k] : null), setProperty: (k, v) => { props[k] = String(v); }, deleteProperty: k => { delete props[k]; }, getProperties: () => Object.assign({}, props) }) },
+    CacheService: { getScriptCache: () => ({ get: k => (k in cache ? cache[k] : null), put: (k, v) => { cache[k] = String(v); }, remove: k => { delete cache[k]; } }) },
+    LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) },
+    Utilities: { formatDate: fmt, getUuid: () => Math.random().toString(16).slice(2) + 'abcdef', newBlob: s => ({ getBytes: () => Buffer.from(String(s)) }), computeHmacSha256Signature: () => [1, 2, 3] },
+    DriveApp: { getStorageUsed: () => { if (opt.driveThrow) throw new Error('드라이브 막힘'); return opt.driveUsed != null ? opt.driveUsed : 14e9; }, getStorageLimit: () => opt.driveLimit != null ? opt.driveLimit : 30 * 1073741824 },
+    ScriptApp: { getProjectTriggers: () => new Array(opt.triggers || 9).fill({}), getScriptId: () => 'S', getOAuthToken: () => 'T' },
+    UrlFetchApp: { fetch: (url) => {
+      const res = (code, body) => ({ getResponseCode: () => code, getContentText: () => JSON.stringify(body) });
+      if (/github/.test(url)) return res(200, { resources: { core: { limit: 5000, remaining: 4900 } } });
+      if (/solapi/.test(url)) return res(200, { balance: opt.balance != null ? opt.balance : 20000, point: 0 });
+      if (/versions/.test(url)) return res(200, { versions: new Array(opt.versions || 40).fill({}) });
+      if (/AKfycbxnru/.test(url)) return res(200, { ok: true, days: opt.lightDays || {} });
+      return res(404, {});
+    } },
+    envReadJson_: (n, d) => (n in files ? JSON.parse(files[n]) : d), envWriteJson_: (n, o) => { files[n] = JSON.stringify(o); },
+    ai_bugLogFile_: () => ({ getBlob: () => ({ getDataAsString: () => JSON.stringify(opt.bugs || []) }) }),
+    aiUsage_: () => opt.aiUse || {}, AI_REGISTRY_: [{ id: 'gemini-free', provider: 'gemini' }, { id: 'claude', provider: 'anthropic' }],
+    awNoticeAdd_: (k, t, c, key) => { if (notices.some(n => n.key === key)) return false; notices.push({ k, t, key }); return true; },
+    tg_sys_: t => sent.push(t)
+  };
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(root, 'gs-backend/UsageWatch.js'), 'utf8'), ctx);
+  return { ctx, props, cache, files, sent, notices, setNow: d => { now = d; } };
+}
+
+// 1) 예약 실행 하루 합 — 이름마다, 오류가 나도 더함
+{
+  const E = makeEnv({ now: new Date('2026-12-01T10:00:00+09:00') });
+  E.ctx.uwAddRun_('1분 틱', 10000); E.ctx.uwAddRun_('1분 틱', 20000);
+  let threw = false; try { E.ctx.uwTimed_('달력 맞추기', () => { throw new Error('x'); }, null, []); } catch (e) { threw = true; }
+  ok(threw, '감싼 본체 오류는 그대로 던져야 함');
+  ok(E.props['UW_RT_20261201_1분 틱'] === '[2,30000,20000]', '1분 틱 하루 합: ' + E.props['UW_RT_20261201_1분 틱']);
+  ok(JSON.parse(E.props['UW_RT_20261201_달력 맞추기'])[0] === 1, '오류 난 실행도 셈');
+  E.ctx.uwCount_('molit'); E.ctx.uwCount_('molit');
+  ok(E.props['UW_CT_20261201_molit'] === '2', '실거래가 셈');
+}
+// 2) 수준 — 69% 정상 · 71% 주의 · 91% 경고 · 100% 경고 (예약 실행 6시간 = 360분)
+for (const [mins, want] of [[248, '정상'], [256, '주의'], [328, '경고'], [360, '경고']]) {
+  const E = makeEnv({ props: { 'UW_RT_20261201_1분 틱': JSON.stringify([1440, mins * 60000, 60000]) } });
+  const r = E.ctx.uwMeasure_();
+  const it = r.items.find(x => x.id === 'gas_runtime');
+  ok(it.level === want, mins + '분 → ' + want + ' 이어야 하는데 ' + it.level + '(' + it.pct + '%)');
+  if (mins === 248) ok(/하루 112분 더/.test(it.moreText) && /한 번 4\.6초까지/.test(it.moreText), '더 얹을 크기 글: ' + it.moreText);
+}
+// 3) 재기 한 곳이 실패해도 나머지는 돎 — 「읽지 못함」
+{
+  const E = makeEnv({ driveThrow: true, props: { BIG: 'x'.repeat(3000) } });
+  const r = E.ctx.uwMeasure_();
+  const d = r.items.find(x => x.id === 'drive');
+  ok(d && d.level === '모름' && /읽지 못함/.test(d.note), '드라이브 실패는 읽지 못함 줄');
+  ok(r.items.some(x => x.id === 'gas_props' && x.used > 0), '드라이브가 실패해도 속성 크기는 잼');
+  ok(r.errors.length === 1, '오류 하나만 적힘: ' + r.errors.join('/'));
+}
+// 4) 흐름 30일 — 드라이브가 날마다 0.2GiB 늘면 「언제 참」을 손셈과 맞춤
+{
+  const hist = []; for (let i = 29; i >= 1; i--) { const d = new Date(Date.parse('2026-12-02T12:00:00+09:00') - i * 86400e3); const k = new Date(d.getTime() + 9 * 3600e3); hist.push({ d: k.toISOString().slice(0, 10).replace(/-/g, ''), v: { drive: Math.round((20 - i * 0.2) * 10) / 10 } }); }
+  const E = makeEnv({ driveUsed: 20 * 1073741824, driveLimit: 30 * 1073741824 });
+  E.files['_무료몫기록.json'] = JSON.stringify(hist);
+  const r = E.ctx.uwMeasure_();
+  const d = r.items.find(x => x.id === 'drive');
+  ok(d.left === 10 && Math.abs(d.perDay - 0.2) < 0.01, '드라이브 남은 몫 10·날마다 0.2: ' + d.left + '/' + d.perDay);
+  ok(d.fullIn === 50, '이 빠르기면 50일 뒤 참: ' + d.fullIn);
+  ok(JSON.parse(E.files['_무료몫기록.json']).length === 30, '기록이 하루 한 줄 더해짐');
+  const r2 = E.ctx.uwMeasure_();
+  ok(JSON.parse(E.files['_무료몫기록.json']).length === 30, '같은 날 다시 재도 줄이 늘지 않음');
+}
+// 5) 밤 알림 — 경고만, 같은 날 대시보드 알림은 한 번
+{
+  const E = makeEnv({ props: { 'UW_RT_20261201_1분 틱': JSON.stringify([1440, 340 * 60000, 60000]), SOLAPI_API_KEY: 'k', SOLAPI_API_SECRET: 's' }, balance: 2000 });
+  E.ctx.uwRunNightly_();
+  ok(E.sent.length === 1 && /예약 실행/.test(E.sent[0]) && /문자/.test(E.sent[0]), '텔레그램 경고 한 통에 예약 실행·문자: ' + E.sent.join('|'));
+  const n1 = E.notices.length; E.ctx.uwRunNightly_();
+  ok(E.notices.length === n1 && n1 >= 2, '같은 날 알림은 다시 안 쌓임(' + n1 + ')');
+  const E2 = makeEnv({ props: { 'UW_RT_20261201_1분 틱': JSON.stringify([1440, 100 * 60000, 1000]) } });
+  E2.ctx.uwRunNightly_();
+  ok(E2.sent.length === 0, '모두 괜찮으면 텔레그램 안 감');
+}
+// 6) 아침 브리핑 — 안 돌았으면 경고 줄, 주의는 △ 줄, 매달 1일 여유 요약
+{
+  const E = makeEnv();
+  let b = E.ctx.uwBrief_('2026-12-02', '2026-12-01');
+  ok(b.bad.length === 1 && /돌지 않음/.test(b.bad[0]), '안 돌았으면 경고 줄');
+  E.props['UW_RT_20261201_1분 틱'] = JSON.stringify([1440, 260 * 60000, 1000]);
+  E.ctx.uwMeasure_();
+  b = E.ctx.uwBrief_('2026-12-02', '2026-12-01');
+  ok(b.bad.some(x => /△/.test(x) && /예약 실행/.test(x)), '72%는 △ 한 줄: ' + b.bad.join('|'));
+  ok(b.extra.length === 0, '1일이 아니면 여유 요약 없음');
+  const E1 = makeEnv({ now: new Date('2027-01-01T04:00:00+09:00') });
+  E1.ctx.uwMeasure_();
+  b = E1.ctx.uwBrief_('2027-01-01', '2026-12-31');
+  ok(b.extra.length === 1 && /이번 달 여유/.test(b.extra[0]) && /큼:/.test(b.extra[0]), '1일 여유 요약: ' + b.extra.join('|'));
+}
+// 7) 설정 — 월 예산·몫 적기·지우기, 예산 넘을 빠르기면 주의
+{
+  const E = makeEnv({ props: { 'AI_USAGE_2026-12': JSON.stringify({ 'claude-sonnet-5': { n: 3, usd: 10 } }), 'AI_USAGE_2026-11': JSON.stringify({ 'claude-sonnet-5': { n: 9, usd: 50 }, 'gemini-2.5-flash': { n: 9, usd: 99 } }) } });
+  let r = E.ctx.uwMeasure_(), ai = r.items.find(x => x.id === 'ai_month');
+  ok(ai.used === 14000 && ai.extra.propose === 110000, '넥스 이번 달 14,000원·제안 11만 원(제미니 값은 안 셈): ' + ai.used + '/' + ai.extra.propose);
+  E.ctx.uwSetSave_({ budgetKrw: '50,000', quotas: { gemini: '500', molit: '' }, manual: { drive: { used: '', quota: '100' }, cloudrun: { used: '', quota: '' } } });
+  const s = JSON.parse(E.props.UW_SET);
+  ok(s.budgetKrw === 50000 && s.quotas.gemini === 500 && !('molit' in s.quotas) && s.manual.drive.quota === 100 && !s.manual.cloudrun, '설정 저장: ' + E.props.UW_SET);
+  r = E.ctx.uwMeasure_(); ai = r.items.find(x => x.id === 'ai_month');
+  ok(ai.level === '정상', '2일엔 빠르기를 견주지 않음(70% 아래면 정상): ' + ai.level + ' / ' + ai.note);
+  ok(r.items.find(x => x.id === 'drive').quota === 100, '적은 드라이브 몫을 씀');
+  { const E9 = makeEnv({ now: new Date('2026-12-10T04:00:00+09:00'), props: { UW_SET: JSON.stringify({ budgetKrw: 50000 }), 'AI_USAGE_2026-12': JSON.stringify({ 'claude-x': { n: 1, usd: 20000 / 1400 } }) } }); const a9 = E9.ctx.uwMeasure_().items.find(x => x.id === 'ai_month'); ok(a9.level === '주의' && a9.pct === 40, '10일에 2만 원(40%)이어도 이 달 빠르기 6.2만 원 > 예산 → 주의: ' + a9.level + ' ' + a9.pct); }
+  E.ctx.uwSetSave_({ budgetKrw: '' }); ok(!('budgetKrw' in JSON.parse(E.props.UW_SET)), '예산 지우기');
+}
+// 8) 몫 오류 문구 — 오류 기록에서 서비스별로
+{
+  const E = makeEnv({ bugs: [{ at: '2026-12-01 10:00:00', message: 'Service using too much computer time for one day' }, { at: '2026-12-01 11:00:00', message: 'RESOURCE_EXHAUSTED gemini' }, { at: '2026-12-01 12:00:00', message: '보통 오류' }, { at: '2026-11-30 12:00:00', message: 'LIMITED' }] });
+  const r = E.ctx.uwMeasure_(), q = r.items.find(x => x.id === 'quota_errs');
+  ok(q.used === 2 && /앱스스크립트 1/.test(q.note) && /제미니 1/.test(q.note) && q.level === '주의', '몫 오류 2건: ' + q.note);
+}
+// 9) 관리 서버 동시 수 — 받아 적고, 오늘·어제 중 큰 값
+{
+  const E = makeEnv({ lightDays: { '20261201': { max: 7, n: 300 }, '20261202': { max: 3, n: 10 } } });
+  const r = E.ctx.uwMeasure_(), c = r.items.find(x => x.id === 'gas_conc');
+  ok(c.used === 7 && c.pct === 23.3 && /어제 7개/.test(c.note), '동시 수 7/30: ' + c.used + ' ' + c.note);
+  ok(E.props['UW_CT_20261201_lightMax'] === '7', '어제 가장 많던 수를 속성에');
+}
+// 10) 지난 날 센 속성은 지움(오늘·어제만)
+{
+  const E = makeEnv({ props: { 'UW_RT_20261125_1분 틱': '[1,1,1]', 'UW_CT_20261125_molit': '5', 'UW_RT_20261201_1분 틱': '[1,1,1]' } });
+  E.ctx.uwMeasure_();
+  ok(!('UW_RT_20261125_1분 틱' in E.props) && !('UW_CT_20261125_molit' in E.props) && ('UW_RT_20261201_1분 틱' in E.props), '지난 날 속성 지움');
+}
+// 11) 관리 서버(gs-light) 기다려 받기 동시 수
+{
+  const cache = {}, ctx = { JSON, Math, Date, Object, Number, String, Array, CacheService: { getScriptCache: () => ({ get: k => cache[k] || null, put: (k, v) => { cache[k] = String(v); } }) }, LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) },
+    Utilities: { getUuid: () => Math.random().toString(16).slice(2, 12), formatDate: (d) => { const k = new Date(d.getTime() + 9 * 3600e3); return k.toISOString().slice(0, 10).replace(/-/g, ''); } } };
+  const src = fs.readFileSync(path.join(root, 'gs-light/Light.js'), 'utf8');
+  const pick = n => { const i = src.indexOf('function ' + n + '('); let d = 0, j = src.indexOf('{', i); for (; j < src.length; j++) { if (src[j] === '{') d++; else if (src[j] === '}') { d--; if (!d) break; } } return src.slice(i, j + 1); };
+  vm.createContext(ctx); vm.runInContext(['light_uwYmd_', 'light_uwMap_', 'light_uwBegin_', 'light_uwEnd_', 'light_uwStats_'].map(pick).join('\n'), ctx);
+  const a = ctx.light_uwBegin_(), b = ctx.light_uwBegin_(), c = ctx.light_uwBegin_();
+  ctx.light_uwEnd_(a); ctx.light_uwBegin_();
+  const st = ctx.light_uwStats_(), today = Object.keys(st.days)[0];
+  ok(st.now === 3 && st.days[today].max === 3 && st.days[today].n === 4, '동시 3·가장 많을 때 3·기다림 4: ' + JSON.stringify(st));
+  ok(/b0 && b0.__uwStats/.test(src) && /light_doPostCore_\(e\)/.test(src), '입구가 숫자 묻기와 기다림 세기를 거침');
+}
+// 12) 이어진 자리(본문 글) — 고치기 전 판이면 여기서 잡힘
+{
+  const code = fs.readFileSync(path.join(root, 'gs-backend/Code.js'), 'utf8'), uw = fs.readFileSync(path.join(root, 'gs-backend/UsageWatch.js'), 'utf8'), brf = fs.readFileSync(path.join(root, 'gs-backend/Briefing.js'), 'utf8');
+  const tick = code.slice(code.indexOf('function cpPrereadTick()'), code.indexOf('function cpPrereadTick()') + 9000);
+  ok(/uwAddRun_\('1분 틱'/.test(tick) && /uwPollLight_\(\)/.test(tick), '1분 틱이 걸린 시간·동시 수를 셈');
+  ok(/uwAddRun_\('아침 브리핑'/.test(code), '아침 브리핑 걸린 시간');
+  ok(/uwRunNightly_\(\)/.test(uw.slice(uw.indexOf('function runEnvWatchNightly()'))), '밤 감시가 몫 재기를 부름');
+  ok(/uwBrief_\(today, yest\)/.test(brf), '아침 브리핑이 몫 줄을 읽음');
+  ok(/uw_\(status\|run\|set\)/.test(code) && /kind === 'usage'/.test(code) && /'eumchat', 'usage'\]/.test(code), '서버 입구·넥스 조회 갈래');
+  ok((code.match(/uwCount_\('molit'\)/g) || []).length === 2, '실거래가 호출 두 곳 모두 셈');
+  // 감싼 이름과 본체가 하나씩만(같은 이름 함수가 두 번이면 뒤 것이 이김)
+  const all = fs.readdirSync(path.join(root, 'gs-backend')).filter(f => /\.js$/.test(f)).map(f => fs.readFileSync(path.join(root, 'gs-backend', f), 'utf8')).join('\n');
+  for (const n of ['runNightlyChiefManager', 'booking_checkCalendarSync', 'cpOcrBatchTick', 'nrNightTick', 'bgqRunSoon', 'tgJobKick', 'aiFederationNightly', 'runSysAuditAiNightly', 'runSysAuditAiRetry', 'runEnvWatchNightly']) {
+    const w = (all.match(new RegExp('^function ' + n + '\\(', 'gm')) || []).length, bd = (all.match(new RegExp('^function ' + n + 'Body_\\(', 'gm')) || []).length;
+    ok(w === 1 && bd === 1, n + ' 감싼 이름 ' + w + '·본체 ' + bd);
+  }
+}
+console.log((fail ? '✗ ' : '✓ ') + '무료 몫 시험 ' + pass + ' 통과' + (fail ? ' · ' + fail + ' 실패' : ''));
+process.exit(fail ? 1 : 0);

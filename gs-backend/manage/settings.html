@@ -407,6 +407,13 @@
       <div style="display:flex; flex-wrap:wrap; gap:6px;"><button type="button" class="ghost-btn" id="stBtnReplyStat">성적 보기</button></div>
       <div id="stReplyStatOut" style="margin-top:8px;"></div>
     </div>
+    <!-- [2026-12-01 📊 무료 몫] 세무사님 「무료 용량에 여유가 있을 경우 다른 기능까지 추가로 반영할 지 여부도 판단해야 하기 때문이다」 — 서비스마다 남은 몫·흐름·더 얹을 크기, 70%·90% 알림 -->
+    <div class="card" data-sttab="2" id="stUsageCard">
+      <h3>📊 무료 몫</h3>
+      <div class="nx-help">넥스가 기대는 바깥 서비스(구글 앱스스크립트·드라이브·클라우드, 넥스·제미니, 문자, 공공데이터포털, 깃허브)의 무료 몫을 밤 4시에 잽니다(비용 0). 새 기능을 더 얹을지 정하실 때 「남은 몫」과 「더 얹을 수 있는 크기」를 보십시오. 70%를 넘으면 아침 브리핑에 한 줄, 90%를 넘거나 몫 오류가 나면 텔레그램으로 바로 알립니다.</div>
+      <div style="display:flex; flex-wrap:wrap; gap:6px;"><button type="button" class="ghost-btn" id="stBtnUsage">표 보기</button><button type="button" class="ghost-btn" id="stBtnUsageRun" title="밤을 기다리지 않고 지금 한 번 잽니다(비용 0, 30초 안팎)">지금 재기</button></div>
+      <div id="stUsageOut" style="margin-top:8px;"></div>
+    </div>
     <div class="card sa-scope" data-sttab="2" id="stSysAdminCard">
       <h3>지침 파일</h3>
       <div class="nx-help">AI와 새벽 자기점검이 읽는 지침 파일들입니다. 눌러서 보고, 보고서 탭에서 고치고, 새 업무관리자 지침을 만들 수 있습니다. 고쳐 저장하면 직전 판이 같은 폴더 「_이전판」에 보관됩니다.</div>
@@ -1083,6 +1090,61 @@
         }).catch(function(err){ out.textContent = '밤 검토서 갱신 대상을 불러오지 못했습니다: ' + (err && err.message ? err.message : err); });
       };
       b.addEventListener('click', draw);
+    })();
+    // [2026-12-01 📊 무료 몫] 서버 uw_status(지금 표)·uw_run(지금 재기)·uw_set(월 예산·몫 적기) — UsageWatch.js, 비용 0
+    (function(){
+      var b = document.getElementById('stBtnUsage'), br = document.getElementById('stBtnUsageRun'), out = document.getElementById('stUsageOut'); if (!b || !br || !out) return;
+      var E = function(s){ return escapeHtml(String(s == null ? '' : s)); };
+      var num = function(v){ return v == null || v === '' ? '—' : (typeof v === 'number' ? v.toLocaleString('ko-KR') : String(v)); };
+      var lvColor = { '경고': '#b3261e', '주의': '#a35a00', '정상': '#1f6b3f', '모름': 'var(--muted)' };
+      var cell = function(s, w, extra){ var t = String(s == null ? '' : s); return '<td title="' + E(t) + '" style="width:' + w + 'px; max-width:' + w + 'px; white-space:nowrap; overflow-x:auto; padding:3px 6px; border-bottom:1px solid var(--line);' + (extra || '') + '">' + E(t) + '</td>'; };
+      var draw = function(st){
+        var r = st && st.result, set = (st && st.set) || {};
+        if (!r) { out.innerHTML = '<div style="font-size:12.5px;">아직 잰 적이 없습니다 — 「지금 재기」를 눌러 주십시오(밤 4시에도 저절로 잽니다).</div>'; return; }
+        var its = r.items || [];
+        var big = its.filter(function(x){ return x.room === '큼'; }).map(function(x){ return x.name.replace(/\(.*$/, ''); });
+        var tight = its.filter(function(x){ return x.room === '적음' || x.level === '경고'; }).map(function(x){ return x.name.replace(/\(.*$/, ''); });
+        var head = '<div style="font-size:12.5px; margin:2px 0 6px;">잰 때 ' + E(r.at) + ' · <b style="color:#1f6b3f;">여유 큼</b> ' + E(big.join(', ') || '없음') + ' · <b style="color:#b3261e;">빠듯</b> ' + E(tight.join(', ') || '없음') + (r.errors && r.errors.length ? ' · <span style="color:#b3261e;">읽지 못한 곳 ' + r.errors.length + '</span>' : '') + '</div>';
+        var cols = [['서비스', 230], ['쓴 양', 90], ['몫', 80], ['%', 56], ['남은 몫', 80], ['흐름', 220], ['더 얹을 수 있는 크기', 260], ['여유', 70], ['넘으면 멈추는 것', 240], ['메모', 320]];
+        var th = '<tr>' + cols.map(function(c){ return '<th style="width:' + c[1] + 'px; text-align:left; white-space:nowrap; padding:3px 6px; border-bottom:1px solid var(--line); background:var(--bg2, #f4efe3);">' + c[0] + '</th>'; }).join('') + '</tr>';
+        var rows = its.map(function(x){
+          var u = x.unit ? ' ' + x.unit : '', lv = x.level || '모름';
+          return '<tr>' + cell((lv === '경고' ? '⚠ ' : lv === '주의' ? '△ ' : '') + x.name, 230, 'color:' + (lvColor[lv] || 'inherit') + '; font-weight:' + (lv === '경고' || lv === '주의' ? 'bold' : 'normal') + ';')
+            + cell(x.used == null ? (x.extra && x.extra.balance != null ? num(Math.round(x.extra.balance)) + '원' : '모름') : num(x.used) + u, 90) + cell(x.quota == null ? '—' : num(x.quota) + u, 80)
+            + cell(x.pct == null ? '—' : x.pct + '%', 56, 'text-align:right;') + cell(x.left == null ? '—' : num(x.left) + u, 80)
+            + cell(x.trend || '', 220) + cell(x.moreText || '', 260) + cell(x.room || '', 70) + cell(x.stops || '', 240) + cell(x.note || '', 320) + '</tr>';
+        }).join('');
+        var q = set.quotas || {}, man = set.manual || {}, ai = its.filter(function(x){ return x.id === 'ai_month'; })[0] || {}, prop = ai.extra && ai.extra.propose;
+        var inp = function(id, val, ph, w){ return '<input type="text" inputmode="decimal" id="' + id + '" value="' + E(val == null ? '' : val) + '" placeholder="' + E(ph || '') + '" style="width:' + (w || 110) + 'px;">'; };
+        var form = '<form id="stUsageForm" style="margin-top:10px; font-size:12.5px; display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center;">'
+          + '<label>넥스 월 예산(원) ' + inp('stUwBudget', set.budgetKrw, prop ? '제안 ' + prop.toLocaleString('ko-KR') : '', 120) + '</label>'
+          + '<label>제미니 하루 몫(번) ' + inp('stUwGemini', q.gemini, 'AI Studio 값') + '</label>'
+          + '<label>실거래가 하루 몫(건) ' + inp('stUwMolit', q.molit, '10000') + '</label>'
+          + '<label>드라이브 몫(GiB) ' + inp('stUwDrive', man.drive && man.drive.quota, '요금제') + '</label>'
+          + '<label>직결 이번 달 요청(만 번) ' + inp('stUwRun', man.cloudrun && man.cloudrun.used, '결제 화면') + '</label>'
+          + '<button type="submit" class="ghost-btn sm">적고 다시 재기</button></form>'
+          + '<div style="font-size:11.5px; color:var(--muted); margin-top:4px;">빈 칸은 모르는 값으로 둡니다. 예산은 Anthropic 콘솔(platform.claude.com › 설정 › 지출 한도)에도 같은 값으로 걸어 두시면 그 위로는 넥스가 멈춥니다. 예약 실행 시간은 사람마다 하루 6시간을 job·관리·부가·판정·금융 서버가 함께 쓰고, 표의 값은 job 서버 몫입니다.</div>';
+        out.innerHTML = head + '<div style="overflow-x:auto; max-width:100%; border:1px solid var(--line); border-radius:6px;"><table style="border-collapse:collapse; table-layout:fixed; font-size:12.5px; width:max-content;">' + th + rows + '</table></div>' + form;
+        document.getElementById('stUsageForm').addEventListener('submit', function(ev){
+          ev.preventDefault();
+          var v = function(id){ return document.getElementById(id).value.trim(); };
+          out.insertAdjacentHTML('afterbegin', '<div style="font-size:12px;">적고 다시 재는 중…</div>');
+          callGas('uw_set', { budgetKrw: v('stUwBudget'), quotas: { gemini: v('stUwGemini'), molit: v('stUwMolit') }, manual: { drive: { used: '', quota: v('stUwDrive') }, cloudrun: { used: v('stUwRun'), quota: '' } } }).then(function(r2){
+            if (!r2 || r2.ok === false) throw new Error((r2 && r2.error) || '응답 없음');
+            showToast('적었습니다', 'info'); draw(r2);
+          }).catch(function(err){ showToast('적지 못했습니다: ' + (err && err.message ? err.message : err), 'error'); });
+        });
+      };
+      var load = function(act, msg){
+        out.textContent = msg;
+        callGas(act, {}).then(function(r){
+          if (!r || r.ok === false) throw new Error((r && r.error) || '응답 없음');
+          if (act === 'uw_run') return callGas('uw_status', {}).then(draw);
+          draw(r);
+        }).catch(function(err){ out.textContent = '무료 몫을 불러오지 못했습니다: ' + (err && err.message ? err.message : err); });
+      };
+      b.addEventListener('click', function(){ load('uw_status', '📊 무료 몫을 불러오는 중…'); });
+      br.addEventListener('click', function(){ load('uw_run', '📊 지금 재는 중(비용 0, 30초 안팎)…'); });
     })();
     // [2026.11.28 채팅 기조 8절 ⑥] 💬 넥스 답 성적 — 서버 ai_reply_stats(2주 안에 바뀐 대화의 지난 7일 새 답 stat만 모음, 0원)
     (function(){

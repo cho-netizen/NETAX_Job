@@ -185,7 +185,7 @@ function bgqKick_() {
 }
 
 // 트리거가 부르는 이름(끝에 _ 없음)
-function bgqRunSoon() {
+function bgqRunSoonBody_() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'bgqRunSoon') { try { ScriptApp.deleteTrigger(t); } catch (e) {} } });
   try { CacheService.getScriptCache().remove('bgq_kick'); } catch (e) {}
   const left = bgqDrain_(240000);
