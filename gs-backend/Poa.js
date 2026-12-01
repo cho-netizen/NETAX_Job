@@ -125,15 +125,18 @@ function poaClient_(c) {
   return out;
 }
 
-// 세무대리인(설정 › 세무대리인 정보)
+// [2026-12-01 세무사님 「위임장에 사무실정보는 미리 채워라」] 사무실 정보 — 수임계약서 양식 을(수임자) 칸과 같은 값.
+//  설정 › 세무대리인 정보가 비어 있으면 이 값으로 채운다(전화번호·생년월일은 설정에만 있음).
+var POA_OFFICE_ = { name: '조종호', firm: '이음세무컨설팅', bizNo: '112-36-31504', addr: '경기도 안양시 동안구 시민대로 273, 효성인텔리안 215호', qual: '세무사' };
+// 세무대리인(설정 › 세무대리인 정보, 빈 칸은 사무실 정보)
 function poaAgent_() {
   var s = {}; try { s = getTaxAgentSettings_() || {}; } catch (e) { s = {}; }
   var birth = String(s.taxAgentBirth || '').replace(/[^\d]/g, '');
   return {
-    name: String(s.taxAgentName || '').trim(), phone: String(s.taxAgentPhone || '').trim(),
+    name: String(s.taxAgentName || '').trim() || POA_OFFICE_.name, phone: String(s.taxAgentPhone || '').trim(),
     birth: birth.length === 8 ? birth.slice(0, 4) + '.' + birth.slice(4, 6) + '.' + birth.slice(6) : String(s.taxAgentBirth || '').trim(),
-    bizNo: String(s.taxAgentBizNo || '').trim(), addr: String(s.taxAgentAddr || '').trim(),
-    firm: String(s.taxAgentFirm || '').trim(), qual: String(s.taxAgentQual || '').trim() || '세무사'
+    bizNo: String(s.taxAgentBizNo || '').trim() || POA_OFFICE_.bizNo, addr: String(s.taxAgentAddr || '').trim() || POA_OFFICE_.addr,
+    firm: String(s.taxAgentFirm || '').trim() || POA_OFFICE_.firm, qual: String(s.taxAgentQual || '').trim() || POA_OFFICE_.qual
   };
 }
 

@@ -145,6 +145,9 @@ ok(r.ok && /^위임장_서명본_\d{8}-\d{4}\.pdf$/.test(r.name), '같은 이름
 // 6-2) 고객이 적을 칸(갑 빈 칸) — 세무사님 「권장대로 하자」: 고객관리 값 먼저, 그래도 빈 칸은 고객이
 r = adm('signPrefill', { caseId: 'C1' });
 ok(r.success && r.name === '홍길동' && r.birth === '1970.03.15' && r.phone === '010-1234-5678', '고객관리에서 갑 칸 값(성명·생년월일·연락처) ' + JSON.stringify(r));
+// 위임장(세무사님 「위임장도 계약서처럼」 / 「위임장에 사무실정보는 미리 채워라」): 위임자 등록번호는 앞 6자리·뒤 첫 자리까지, 세무대리인은 설정이 비면 사무실 정보
+ok(/^700315-[12]\*{6}$/.test(r.regNo || ''), '위임자 사업자(주민)등록번호 가림 ' + r.regNo);
+ok(r.agent && r.agent.firm === '이음세무컨설팅' && r.agent.name === '조종호' && r.agent.bizNo === '112-36-31504' && /시민대로 273/.test(r.agent.addr) && r.agent.qual === '세무사', '설정이 비어도 세무대리인 칸은 사무실 정보 ' + JSON.stringify(r.agent));
 const s5 = adm('signReq', { pid: 'r1', caseId: 'C1', doc: '수임계약서_신고대리', kind: 'contract', pdf: pdf, pages: [jpg], spots: [{ p: 0, x: 120, y: 200, w: 36, h: 15, k: 'sign' }, { p: 0, x: 40, y: 210, w: 60, h: 6, k: 'text', label: '주소' }] });
 ok(s5.success, '적을 칸이 든 요청');
 ok(adm('signReq', { pid: 'r1', caseId: 'C1', doc: 'x', pdf: pdf, pages: [jpg], spots: [{ p: 0, x: 40, y: 210, w: 60, h: 6, k: 'text', label: '주소' }] }).success === false, '서명 자리 없이 적을 칸만이면 거절');

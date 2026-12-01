@@ -3331,18 +3331,35 @@ function rwSignB64_(dataUrl){ return String(dataUrl || '').split(',')[1] || ''; 
 function rwSignBlank_(t){ const x = String(t || '').replace(/\u00a0/g, ' ').trim(); return !x || /⚠|확인\s*필요/.test(x); }
 // [2026-12-01 세무사님 「권장대로 하자」] 수임계약서 갑 칸 — 고객관리에 있는 값(성명·생년월일·주소·연락처)을 빈 칸에 먼저 채운다(문서에 그대로 남음).
 //  채운 칸 이름 목록을 돌려준다. 그래도 빈 칸은 고객이 서명 화면에서 적는다.
-async function rwSignPrefill_(d, c){
+// [2026-12-01 세무사님 「위임장도 계약서처럼 구현하라」 / 「위임장에 사무실정보는 미리 채워라」] 위임장·위임해지 — 위임자 칸은 고객관리, 세무대리인 칸·명단은 사무실 정보로
+async function rwSignPrefill_(d, c, kind){
   let pf = null; try { pf = await callGas('eum_admin', { op: 'signPrefill', caseId: c.id }); } catch (e) { pf = null; }
-  if (!pf || pf.none || pf.success === false) return [];
-  const want = { '성명': pf.name, '생년월일': pf.birth, '주소': pf.addr, '연락처': pf.phone };
+  if (!pf || pf.success === false) return [];
+  const cl = pf.none ? {} : pf, ag = pf.agent || {};
+  const form = kind === 'poa' || kind === 'poa_revoke';
+  // 절(## 제목)마다 채울 칸 — 값이 있고 칸이 비었거나 ⚠일 때만
+  const want = form ? {
+    '위임자': { '사업장소재지(주소)': cl.addr, '사업자(주민)등록번호': cl.regNo, '대표자(성명)': cl.name },
+    '세무대리인': { '성명': ag.name, '전화번호': ag.phone, '생년월일': ag.birth, '사업자등록번호': ag.bizNo, '사업장소재지(주소)': ag.addr, '자격': ag.qual }
+  } : { '위임자(갑)': { '성명': cl.name, '생년월일': cl.birth, '주소': cl.addr, '연락처': cl.phone } };
   const src0 = String(d.md || ''), eol = /\r\n/.test(src0) ? '\r\n' : '\n'; // 줄 끝 \r가 남으면 아래 「.*$」가 맞지 않아 아무 칸도 못 채운다(시험에서 찾음)
-  const lines = src0.split(/\r?\n/); let inGap = false; const filled = [];
+  const lines = src0.split(/\r?\n/); let sec = null, inList = false; const filled = [];
   for (let i = 0; i < lines.length; i++) {
-    if (/^##\s/.test(lines[i])) { inGap = /^##\s*위임자\s*\(?\s*갑/.test(lines[i]); continue; }
-    if (!inGap) continue;
+    if (/^##\s/.test(lines[i])) {
+      const h = lines[i].replace(/^##\s*/, '').replace(/\s+/g, '').trim();
+      sec = Object.keys(want).find(function(k){ return k.replace(/\s+/g, '') === h; }) || null;
+      inList = form && h === '세무대리인명단'; continue;
+    }
+    if (inList && /^\s*\|/.test(lines[i]) && /⚠|확인\s*필요/.test(lines[i])) { // 명단 한 줄: | 순번 | 소속 | 직위 | 성명 | 생년월일 | 자격 |
+      const cells = lines[i].split('|'), put = { 2: ag.firm, 4: ag.name, 5: ag.birth, 6: ag.qual };
+      let n = 0; Object.keys(put).forEach(function(j){ if (put[j] && cells[j] !== undefined && rwSignBlank_(cells[j])) { cells[j] = ' ' + put[j] + ' '; n++; } });
+      if (n) { lines[i] = cells.join('|'); filled.push('세무대리인 명단'); }
+      continue;
+    }
+    if (!sec) continue;
     const m = /^(\s*-\s*)([^:：]+)([:：])(.*)$/.exec(lines[i]); if (!m) continue;
-    const key = m[2].trim(), val = want[key];
-    if (val && rwSignBlank_(m[4])) { lines[i] = m[1] + m[2] + m[3] + ' ' + val; filled.push(key); }
+    const key = m[2].trim(), val = want[sec][key];
+    if (val && rwSignBlank_(m[4])) { lines[i] = m[1] + m[2] + m[3] + ' ' + val; filled.push((form && sec === '세무대리인' ? '세무대리인 ' : '') + key); }
   }
   if (!filled.length) return [];
   const mdInput = document.getElementById('mdInput');
@@ -3373,8 +3390,10 @@ async function rwSignPackForm_(){
       });
       // 위임자 칸 가운데 비었거나 ⚠ 칸 — 고객이 서명 화면에서 적는다(그 자리는 비워서 굳힘)
       pg.querySelectorAll('.nxf-who > div').forEach(function(row){
-        const v = row.querySelector('.nxf-v'); if (!v || !/⚠|확인\s*필요/.test(v.textContent)) return; // 규정서식은 「⚠ 확인필요」 칸만 — 빈 칸(개인의 법인명 등)은 비어 있는 게 맞다
+        // 계약서처럼 — 비었거나 ⚠ 칸은 고객이 적는다. 다만 법인명(상호)은 개인이면 비어 있는 게 맞아 묻지 않는다
+        const v = row.querySelector('.nxf-v'); if (!v) return;
         const label = String(row.textContent.split(/[:：]/)[0] || '').replace(/\s+/g, ' ').trim();
+        if (/^법인명/.test(label.replace(/\s+/g, '')) ? !/⚠|확인\s*필요/.test(v.textContent) : !rwSignBlank_(v.textContent)) return;
         v.innerHTML = '&nbsp;';
         const rr = row.getBoundingClientRect(), vr = v.getBoundingClientRect(), seal = row.querySelector('.nxf-seal');
         const right = seal ? seal.getBoundingClientRect().left - 1 : rr.right;
@@ -3428,7 +3447,15 @@ async function rwSignPackContract_(seal){
     const gr = gap.getBoundingClientRect(), gy = gr.top + gr.height / 2 - box.top, gx = gr.left + gr.width / 2 - box.left;
     let gp = 0; while (gp < cuts.length - 2 && gy >= cuts[gp + 1]) gp++;
     const S = RW_SIGN_SPOT_MM_.ct;
-    out.spots.push({ p: gp, x: Math.min(PW - S.w, Math.max(0, M.left + gx / pxPerMm - S.w / 2)), y: Math.max(0, M.top + (gy - cuts[gp]) / pxPerMm - S.h / 2), w: S.w, h: S.h, k: 'sign' });
+    // [2026-12-01] 서명 자리는 갑 칸 안에서 성명 글자 뒤부터 — 「(서명 또는 인)」을 가운데로 두되 성명(홍길동)을 덮지 않고 칸 오른쪽을 넘지 않게
+    let gL = M.left + gx / pxPerMm - S.w / 2, gR = gL + S.w;
+    const colR = M.left + (sigs[0].getBoundingClientRect().right - box.left) / pxPerMm;
+    if (gR > colR) { gL -= gR - colR; gR = colR; }
+    const gv = gap.parentNode, nameEnd = (function(){
+      try { const rg = document.createRange(); rg.setStart(gv, 0); rg.setEndBefore(gap); const rr = rg.getBoundingClientRect(); return rr.width ? M.left + (rr.right - box.left) / pxPerMm + 1 : 0; } catch (e) { return 0; }
+    })();
+    if (nameEnd && gL < nameEnd) gL = Math.min(nameEnd, gR - 18);
+    out.spots.push({ p: gp, x: Math.max(0, gL), y: Math.max(0, M.top + (gy - cuts[gp]) / pxPerMm - S.h / 2), w: Math.max(18, gR - Math.max(0, gL)), h: S.h, k: 'sign' });
     textRows.forEach(function(t){
       const vr = t.v.getBoundingClientRect(), right = t.seal ? t.seal.getBoundingClientRect().left - 2 : vr.right;
       const ty = vr.top - box.top; let tp = 0; while (tp < cuts.length - 2 && ty >= cuts[tp + 1]) tp++;
@@ -3472,13 +3499,13 @@ async function rwSignRequest_(){
     if (pick == null || pick < 0) return;
     room = rooms[pick];
   }
-  if (!(await nxConfirm_('「' + label + '」을 ' + room.name + ' 님 이음챗으로 보내 서명을 받을까요?\n\n· 고객은 이음챗에서 내용을 끝까지 보고 손가락으로 서명합니다(휴대폰 인증번호로 들어온 분만).\n· 서명본 PDF(끝에 서명 기록 쪽)는 이 사건 「보고서」에 「' + base + '_서명본.pdf」로 저장됩니다.' + (kind === 'contract' ? '\n· 을(수임자) 자리에는 설정의 도장 그림이 찍힙니다.' : '') + (kind === 'contract' ? '\n· 위임자(갑) 칸이 비어 있으면 고객관리의 값으로 먼저 채우고, 그래도 빈 칸은 고객이 서명 화면에서 적습니다.' : '\n· ⚠ 표시가 남은 위임자 칸은 고객이 서명 화면에서 적습니다.') + '\n· 같은 문서로 보낸 서명 전 요청이 있으면 거두고 새로 보냅니다.', '서명 받기'))) return;
+  if (!(await nxConfirm_('「' + label + '」을 ' + room.name + ' 님 이음챗으로 보내 서명을 받을까요?\n\n· 고객은 이음챗에서 내용을 끝까지 보고 손가락으로 서명합니다(휴대폰 인증번호로 들어온 분만).\n· 서명본 PDF(끝에 서명 기록 쪽)는 이 사건 「보고서」에 「' + base + '_서명본.pdf」로 저장됩니다.' + (kind === 'contract' ? '\n· 을(수임자) 자리에는 설정의 도장 그림이 찍힙니다.' : '') + (kind === 'contract' ? '\n· 위임자(갑) 칸이 비어 있으면 고객관리의 값으로 먼저 채우고, 그래도 빈 칸은 고객이 서명 화면에서 적습니다.' : '\n· 세무대리인 칸·명단은 사무실 정보(설정)로, 위임자 칸은 고객관리의 값으로 먼저 채우고, 그래도 빈 위임자 칸은 고객이 서명 화면에서 적습니다.') + '\n· 같은 문서로 보낸 서명 전 요청이 있으면 거두고 새로 보냅니다.', '서명 받기'))) return;
   showToast('서명할 문서를 만드는 중…', 'info');
   try {
     let seal = null;
     if (kind === 'contract') { try { seal = await callGas('eum_admin', { op: 'seal' }); } catch (e) { seal = null; } }
     if (kind === 'contract' && !(seal && seal.b64) && !(await nxConfirm_('도장 그림을 읽지 못했습니다' + (seal && seal.none ? '(설정에서 「없음」으로 두심)' : '') + '. 을 자리를 비워 둔 채 보낼까요?\n(설정 › 기본 › 세무대리인 정보의 「도장 그림」에서 고를 수 있습니다)', '도장'))) return;
-    const filled = kind === 'contract' ? await rwSignPrefill_(d, c) : [];
+    const filled = await rwSignPrefill_(d, c, kind);
     const pack = kind === 'contract' ? await rwSignPackContract_(seal) : await rwSignPackForm_();
     const asks = pack.spots.filter(function(s){ return s.k === 'text'; }).map(function(s){ return s.label; });
     if (!pack.pages.length) throw new Error('쪽 그림을 만들지 못했습니다');
@@ -3488,7 +3515,7 @@ async function rwSignRequest_(){
     pack.pages.forEach(function(u, i){ if (i) pdf.addPage(); pdf.addImage(u, 'JPEG', 0, 0, 210, 297); });
     const res = await callGas('eum_admin', { op: 'signReq', pid: room.pid, caseId: c.id, doc: base, kind: kind, pdf: rwArrayBufferToBase64_(pdf.output('arraybuffer')), pages: pack.pages.map(rwSignB64_), spots: pack.spots });
     if (!res || res.success === false) throw new Error((res && res.error) || '서명 요청을 보내지 못했습니다');
-    showToast(room.name + ' 님 이음챗으로 「' + label + '」 서명 요청을 보냈습니다(' + pack.pages.length + '쪽)' + (filled.length ? ' · 고객관리에서 채운 칸: ' + filled.join('·') : '') + (asks.length ? ' · 고객이 서명 화면에서 적을 칸: ' + asks.join('·') : '') + (res.dropped ? ' — 앞서 보낸 서명 전 요청 ' + res.dropped + '건은 거뒀습니다' : '') + '. 서명하시면 봇으로 알려 드리고 서명본이 「보고서」에 들어옵니다.', 'success');
+    showToast(room.name + ' 님 이음챗으로 「' + label + '」 서명 요청을 보냈습니다(' + pack.pages.length + '쪽)' + (filled.length ? ' · 먼저 채운 칸: ' + filled.join('·') : '') + (asks.length ? ' · 고객이 서명 화면에서 적을 칸: ' + asks.join('·') : '') + (res.dropped ? ' — 앞서 보낸 서명 전 요청 ' + res.dropped + '건은 거뒀습니다' : '') + '. 서명하시면 봇으로 알려 드리고 서명본이 「보고서」에 들어옵니다.', 'success');
   } catch (err) {
     showToast('서명 요청 실패: ' + nxErrText_(err), 'error');
   }

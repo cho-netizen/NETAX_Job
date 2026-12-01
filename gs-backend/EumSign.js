@@ -41,6 +41,12 @@ function eumSignB64Ok_(s, max) { s = String(s || ''); return s && s.length <= ma
 // [2026-12-01] 갑(위임자) 칸 채울 값 — 세무사님 「계약서에 보니까 이름옆에 싸인란만 있는 것이 아니라 생년월일, 주소, 연락처 기재하는 곳도 있는데?」 / 「서명외에는 서식에 모두 기재해 놓아야 하는 거지?」 → 권장안 「권장대로 하자」:
 //  고객관리에 있는 값은 「서명 받기」 때 화면이 계약서에 미리 채우고(이 함수), 그래도 빈 칸은 고객이 서명 화면에서 적는다(자리 kind 'text').
 function eumAdmSignPrefill_(b) {
+  // 사무실(세무대리인) 정보 — 위임장 세무대리인 칸·명단(설정 › 세무대리인 정보, 빈 칸은 수임계약서 을 칸과 같은 사무실 정보)
+  var ag = null; try { ag = typeof poaAgent_ === 'function' ? poaAgent_() : null; } catch (e) { ag = null; }
+  var r0 = eumAdmSignPrefill0_(b); if (ag) r0.agent = ag;
+  return r0;
+}
+function eumAdmSignPrefill0_(b) {
   var c = eumSignCase_(b.caseId); if (!c || !c.고객ID) return { success: true, none: true };
   try {
     var d = client_getSheets_().clients.getDataRange().getValues(), col = client_colMap_(d[0], CLIENT_HEADERS);
@@ -50,7 +56,10 @@ function eumAdmSignPrefill_(b) {
       var birth = '';
       if (rrn.length >= 7) { var g = Number(rrn.charAt(6)), cent = (g === 1 || g === 2 || g === 5 || g === 6) ? '19' : (g === 3 || g === 4 || g === 7 || g === 8) ? '20' : (g === 9 || g === 0) ? '18' : ''; if (cent) birth = cent + rrn.slice(0, 2) + '.' + rrn.slice(2, 4) + '.' + rrn.slice(4, 6); }
       var mob = client_splitPhoneNumbers_(d[i][col.전화번호]).map(eumDigits_).filter(eumPhoneOk_)[0] || '';
-      return { success: true, name: String(d[i][col.성명] || '').trim(), birth: birth, addr: col.주소 !== undefined ? String(d[i][col.주소] || '').trim() : '', phone: mob ? eumPhoneFmt_(mob) : '' };
+      // 위임장(규정서식) 위임자 칸 — 사업자면 사업자등록번호, 개인이면 주민번호 앞 6자리와 뒤 첫 자리까지(Poa.js ㉢과 같은 가림)
+      var rrnMask = rrn.length >= 7 ? rrn.slice(0, 6) + '-' + rrn.charAt(6) + '******' : '';
+      var bizNo = col.사업자번호 !== undefined ? String(d[i][col.사업자번호] || '').trim() : '';
+      return { success: true, name: String(d[i][col.성명] || '').trim(), birth: birth, addr: col.주소 !== undefined ? String(d[i][col.주소] || '').trim() : '', phone: mob ? eumPhoneFmt_(mob) : '', regNo: bizNo || rrnMask };
     }
   } catch (e) { return { success: false, error: '고객관리를 읽지 못했습니다.' }; }
   return { success: true, none: true };
