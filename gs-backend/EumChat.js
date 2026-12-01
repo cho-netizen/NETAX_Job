@@ -390,6 +390,8 @@ function eumAdmin_(body) {
     if (op === 'open') return eumAdmOpen_(body);
     if (op === 'findClient') return eumAdmFindClient_(body);
     if (op === 'invite') return eumAdmInvite_(body);
+    if (op === 'adopt') return eumAdmAdopt_(body);
+    if (op === 'caseCheck') return eumAdmCaseCheck_(body);
     // [2026-12-01] 세무사님 손 줄이기(EumWork.js) — 서류 요청 글·답 안 해도 됨·처리일지에 남기기·넥스 상담 요약을 의뢰서에
     if (op === 'docReq') return eumAdmDocReq_(body);
     if (op === 'noReply') return eumAdmNoReply_(body);
@@ -526,6 +528,42 @@ function eumInvite_(pid) {
   if (hour >= 21 || hour < 8) return { inv: 'later' };
   if (eumTickSms_(pid)) { var y = eumRoom_(pid); return { inv: 'sent', at: y ? Number(eumRoomMemo_(y.room).invAt || 0) : now }; }
   return { inv: 'fail' };
+}
+// 이음챗에서 만든 사건으로 이 방의 사건 없는 글을 옮긴다(2026-12-01 세무사님 「이음챗에서 바로 고객사건을 만들수 있도록 하자」)
+//   사건 꼬리표 붙이기(eumAdmTag_)와 같은 길 — 고객이 보낸 파일은 「1 상담사건/이음챗」에서 그 사건 「제출자료」로 옮기고, 글에는 그 사건 꼬리표.
+//   화면이 옮길 파일 목록을 먼저 보여 드리고 세무사님이 「옮기기」를 누르셨을 때만 부른다(고객 파일 옮기기는 미리 보기 → 승인 → 적용).
+function eumAdmAdopt_(b) {
+  var pid = String(b.pid || ''), caseId = String(b.caseId || '');
+  var rr = eumRoom_(pid); if (!rr) return { success: false, error: '그 대화방을 찾지 못했습니다.' };
+  var c = null; eumCases_().forEach(function (x) { if (String(x.id) === caseId) c = x; });
+  if (!c) return { success: false, error: '그 사건을 찾지 못했습니다.' };
+  if (!c.폴더ID) return { success: false, error: '사건 폴더를 아직 만드는 중입니다. 잠시 뒤 다시 누르세요.' };
+  if (!rr.room.고객ID || !eumCasesOf_(rr.room.고객ID).own.some(function (x) { return String(x.id) === caseId; })) return { success: false, error: '이 방 고객의 사건이 아닙니다(공동 의뢰인 사건 포함).' };
+  var mids = eumRows_(EUM_M_, EUM_MH_).rows.filter(function (m) { return m.pid === pid && !String(m.사건ID || ''); }).map(function (m) { return m.mid; });
+  var moved = 0, tagged = 0;
+  mids.forEach(function (mid) { var r = eumAdmTag_({ id: mid, caseId: caseId }); if (r && r.success !== false) { tagged++; moved += Number(r.moved || 0); } });
+  return { success: true, moved: moved, tagged: tagged };
+}
+// 「사건 만들기」 창을 열 때 — 이미 있는 사건을 먼저 보여 드린다(세무사님 「이미 사건이 만들어져 있는 것을 깜빡하고 클릭하면 어찌되느냐고?」 — 겹친 사건 막기)
+//   own: 이 방 고객의 진행 중 사건 / cand: 새 문의 방이면 고객관리에서 같은 이름이나 같은 번호인 분과 그분의 진행 중 사건
+function eumAdmCaseCheck_(b) {
+  var rr = eumRoom_(String(b.pid || '')); if (!rr) return { success: false, error: '그 대화방을 찾지 못했습니다.' };
+  var all = eumCases_(), brief = function (c) { return { id: String(c.id), name: eumCaseLabel_(c) }; };
+  if (rr.room.고객ID) return { success: true, own: eumCasesOf_(rr.room.고객ID, all).own.map(brief), cand: [] };
+  var m = eumRoomMemo_(rr.room), key = eumNameKey_(rr.room.이름), typed = eumNameKey_(m.typed || ''), phones = eumRoomPhones_(rr.room), cand = [];
+  try {
+    var d = client_getSheets_().clients.getDataRange().getValues(), col = client_colMap_(d[0], CLIENT_HEADERS);
+    for (var i = 1; i < d.length && cand.length < 8; i++) {
+      var id = String(d[i][col.id] || ''), nm = String(d[i][col.성명] || '').trim(); if (!id || !nm) continue;
+      var nums = client_splitPhoneNumbers_(d[i][col.전화번호]).map(eumDigits_), nk = eumNameKey_(nm);
+      var byPhone = phones.some(function (p) { return nums.indexOf(p) !== -1; }), byName = nk && (nk === key || (typed && nk === typed));
+      if (!byPhone && !byName) continue;
+      var mob = nums.filter(eumPhoneOk_)[0] || '';
+      cand.push({ clientId: id, name: nm, phone: mob ? eumPhoneFmt_(mob) : '', why: byPhone ? '같은 번호' : '같은 이름', cases: eumCasesOf_(id, all).own.map(brief) });
+    }
+  } catch (e) { return { success: false, error: '고객관리를 읽지 못했습니다.' }; }
+  cand.sort(function (a, b2) { return (b2.why === '같은 번호') - (a.why === '같은 번호') || b2.cases.length - a.cases.length; });
+  return { success: true, own: [], cand: cand };
 }
 // 방 머리 「안내 문자」 단추 — 다시 보내기
 function eumAdmInvite_(b) {
