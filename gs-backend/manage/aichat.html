@@ -3033,6 +3033,8 @@
   function nxAiDetectLocal_(text){
     var t = String(text || '').trim();
     if (!t || t.length > 60) return null;
+    // [2026.11.30 개선 루틴] "듣고 있나"·"들리나"처럼 넥스가 듣고 있는지만 묻는 말은 0원으로 바로 답한다(지난 7일 유료 AI로 3번 감)
+    if (/^(넥스\s*(야|아)?\s*[,.]?\s*)?(지금\s*)?(듣고\s*(있(나|니|냐|어|어요|습니까|으세요|는\s*거\s*(야|지|맞아)))|내\s*말\s*(들려|들리)\S*|(잘\s*)?들려|들리(나|니|냐|세요|십니까|는\s*지|는가)|거기\s*있(나|니|냐|어))\s*[?？.!~…]*$/.test(t)) return { kind: 'listening' };
     // "○○ 수금 얼마 받았어?"는 판단이 아니라 합계 조회 — "얼마"만 보고 유료 AI로 보내지 않는다(2026-10-09).
     var judgeT = /(수금|입금)/.test(t) ? t.replace(/얼마(나|를)?/g, '') : t;
     judgeT = judgeT.replace(/설명서/g, ''); // "사용설명서 열어줘"의 '설명'은 판단 요청이 아니다
@@ -3211,6 +3213,9 @@
           + (upSorted.length ? ' 가장 가까운 것은 ' + nxAiSayDate_(upSorted[0].reservedDate) + ' ' + nxAiSayTime_(upSorted[0].reservedTime) + ' ' + upSorted[0].name + ' 님입니다.' : '');
         return { say: say, md: md, note: '[⚡바로 처리] 예약 조회 — 승인 대기 ' + waiting.length + '건, 앞으로 확정 ' + upcoming.length + '건' };
       });
+    }
+    if (intent.kind === 'listening'){
+      return Promise.resolve({ say: '네, 듣고 있습니다. 말씀하세요.', md: '네, 듣고 있습니다. 말씀하세요.', note: '[⚡바로 처리] 듣고 있는지 확인 — 0원' });
     }
     if (intent.kind === 'unpaid'){
       return Promise.resolve({ md: 'job은 사건마다 **받을 금액(보수·수임료 약정액)을 따로 기록하지 않아** 미수금은 계산할 수 없습니다 — 유료 AI에게 물어도 같은 자료로는 답이 나오지 않습니다.\n\n지금 볼 수 있는 것: 받은 돈은 **수금** 화면이나 "○○ 수금 내역", 기간 합계는 "이번 달 수금 얼마"로 바로 조회됩니다. 미수금 관리가 필요하시면 설정 🐞 카드의 ✍ 개선요구사항에 적어 주세요(사건에 약정 보수 칸을 넣는 기능).',

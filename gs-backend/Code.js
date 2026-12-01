@@ -20824,8 +20824,23 @@ function work_updateCase0_(params) {
   return withLock_(8000, function () {
     const sheet = work_getSheet_();
     const col = work_colMap_(work_values_(sheet)[0]); // [2026.10.23 속도 ㅅ6차] 사건처리 실행 안에선 시트 메모(아래 setValues는 found.row 배열을 제자리에서 고치므로 메모도 같이 바뀐다)
-    const found = work_findCaseRow_(sheet, col, params.id);
+    let found = work_findCaseRow_(sheet, col, params.id);
     if (!found) return { success: false, message: '존재하지 않는 사건입니다.' };
+    // [2026.11.30 개선 루틴 — 긴급 요청 R2611271219] 사건처리 실행 안의 시트 메모는 실행 처음에 읽은 행이다. 실행이 몇 분 이어지는 사이
+    //  다른 실행(넥스 대화의 calc_scenario 등)이 이 행에 계산 저장본을 덧붙여도, 메모 행을 고쳐 통째로 다시 쓰면 그 저장본이 사라졌다
+    //  ("경우(안) 계산 저장" 기록은 있는데 저장본이 없음). 잠금을 쥔 지금 이 한 행만 시트에서 새로 읽어 메모 행을 바꾼 뒤 고친다(한 행이라 빠름).
+    if (CP_SHEET_MEMO_ON_) {
+      try {
+        let fresh = sheet.getRange(found.rowIndex, 1, 1, found.row.length).getValues()[0];
+        if (String(fresh[col.id]).trim() !== String(params.id).trim()) { // 그 사이 행이 늘거나 지워져 자리가 바뀜 — 메모를 버리고 다시 찾는다
+          work_valuesDirty_();
+          found = work_findCaseRow_(sheet, col, params.id);
+          if (!found) return { success: false, message: '존재하지 않는 사건입니다.' };
+          fresh = found.row;
+        }
+        for (let k = 0; k < fresh.length; k++) found.row[k] = fresh[k];
+      } catch (eFresh) { console.log('사건 행 새로 읽기 실패(메모 행으로 저장): ' + (eFresh && eFresh.message || eFresh)); }
+    }
 
     const row = found.row;
     let calSigBefore; try { calSigBefore = work_calSig_(work_readRow_(col, row.slice())); } catch (e) { calSigBefore = undefined; } // [2026.11.03] 달력은 날짜가 바뀐 저장일 때만
