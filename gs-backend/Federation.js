@@ -708,6 +708,8 @@ function commSeamList_() {
       if (typeof eumAdmOpen_ !== 'function' || String(eumAdmin_).indexOf("'open'") === -1) return '이음챗 — 세무사님이 고객 방을 먼저 여는 입구가 없음';
       // [2026-12-01] 세무사님 「직권으로 방을 열면 자동으로 안내문자를 보내서 들어오도록 해야지」 — 여는 길이 안내 문자를 부르고, 문자 길이 안내 문자를 고르는지
       if (typeof eumInvite_ !== 'function' || String(eumAdmOpen_).indexOf('eumInvite_') === -1 || String(eumTickSms_).indexOf('m.inv') === -1 || String(eumAdmin_).indexOf("'invite'") === -1) return '이음챗 — 직권으로 연 방에 안내 문자가 가지 않음(고객이 들어오는 길을 모름)';
+      // [2026-12-01] 세무사님 「이음챗에서 바로 고객사건을 만들수 있도록 하자」 — 사건 없이 받아 둔 글·파일을 새 사건으로 옮기는 입구
+      if (typeof eumAdmAdopt_ !== 'function' || String(eumAdmin_).indexOf("'adopt'") === -1 || String(eumAdmAdopt_).indexOf('eumAdmTag_') === -1 || typeof eumAdmCaseCheck_ !== 'function' || String(eumAdmin_).indexOf("'caseCheck'") === -1) return '이음챗 — 이음챗에서 만든 사건으로 받아 둔 파일을 옮기는 입구, 또는 이미 있는 사건을 먼저 보이는 입구(겹친 사건 막기)가 없음';
       // [2026-12-01] 알림 문자는 세무사님이 정하신 한 줄 하나(글 앞부분 없이, netax.kr/chat 뒤를 띄어 씀) — 글 앞부분을 싣는 판으로 되돌아가면 알린다
       // [2026-12-01] 옛 메모 칸을 지우는 줄(delete mm.smsText)은 남아 있으므로, 문자 보내는 줄에 smsText가 실리는지만 본다(지우는 줄까지 세면 헛경고)
       if (/booking_sendSMS\([^;]*smsText/.test(String(eumTickSms_)) || String(eumTickSms_).indexOf('netax.kr/chat 에서') === -1 || String(eumRoomFor_).indexOf('m.pre') === -1) return '이음챗 — 알림 문자에 세무사님 글 앞부분이 실리거나 바로 가는 주소가 빠짐, 또는 고객이 들어와도 「아직 안 들어옴」 표시가 남음';
