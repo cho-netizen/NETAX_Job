@@ -200,7 +200,7 @@
       + '<div class="sa-view-bar">'
       + (it.editable ? '<button type="button" class="save-btn" data-sa-v="edit">보고서 탭에서 편집</button>' : '')
       + (it.url ? '<a class="ghost-btn" href="' + saEsc_(it.url) + '" target="_blank" rel="noopener" style="text-decoration:none;">드라이브에서 열기 ↗</a>' : '')
-      + '<span class="sa-view-note">' + (it.editable ? '편집창에서 💾 저장하면 직전 판이 같은 폴더 「_이전판」에 보관됩니다.' : (it.key === 'improve' ? '보기 전용 — 새 요청은 🐞 카드의 ✍ 개선요구사항 적기로.' : '보기 전용 — 고치기는 이 화면 아래 📋 확인조치사항 카드에서.')) + '</span>'
+      + '<span class="sa-view-note">' + (it.editable ? '편집창에서 💾 저장하면 직전 판이 같은 폴더 「_이전판」에 보관됩니다.' : (it.key === 'improve' ? '보기 전용 — 새 요청은 오른쪽 아래 💬 단추(개선 건의 적기, Alt+Q)로.' : '보기 전용 — 고치기는 오늘 화면 「답하실 것」 카드의 「확인조치사항」 묶음에서.')) + '</span>'
       + '</div>'
       + '<div class="sa-view-body" id="saViewBody"><div class="settings-tool-desc" style="padding:14px;">불러오는 중…</div></div>'
       + '</div>';

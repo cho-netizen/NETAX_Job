@@ -358,10 +358,10 @@ function envTechCheck_() {
   if (!props.getProperty('ECOS_API_KEY')) out.push({ 수준: '주의', 항목: '환율 열쇠(ECOS_API_KEY) 없음 — 견본 열쇠로 자료가 제한됨(조견표 환율 조회)' });
   // 깃허브 열쇠: 📥 수정 반영·✅ 승인·🗳 수정안 목록이 쓴다
   var gt = props.getProperty('GH_TOKEN');
-  if (!gt) out.push({ 수준: '주의', 항목: '깃허브 열쇠(GH_TOKEN) 없음 — ✅ 승인·🗳 수정안 목록이 동작하지 않음' });
+  if (!gt) out.push({ 수준: '주의', 항목: '깃허브 열쇠(GH_TOKEN) 없음 — 「수정안」 목록·✅ 승인이 동작하지 않음' });
   else {
     var gr = envFetch_('https://api.github.com/rate_limit', { headers: { Authorization: 'Bearer ' + gt, 'User-Agent': 'netax-job' } });
-    if (gr.code === 401) out.push({ 수준: '경고', 항목: '깃허브 열쇠(GH_TOKEN) 만료·무효 — ✅ 승인·🗳 수정안 목록이 멈춤(설정 🐞 카드에서 새 열쇠)' });
+    if (gr.code === 401) out.push({ 수준: '경고', 항목: '깃허브 열쇠(GH_TOKEN) 만료·무효 — 「수정안」 목록·✅ 승인이 멈춤(설정 › 운영·반영 탭 「운영 버전·오류 기록」 카드의 「깃허브 열쇠」 단추로 새 열쇠)' });
   }
   // 네이버 블로그 토큰
   var nx = Number(props.getProperty('NAVER_TOKEN_EXPIRES_AT') || 0), nrt = props.getProperty('NAVER_REFRESH_TOKEN');
@@ -395,7 +395,7 @@ var ENV_KEY_CATALOG_ = [
   { k: 'TG_BOT_TOKEN', use: '텔레그램 알림 봇(세무사님 알림 — 없으면 문자)', url: 'https://t.me/BotFather', bad: '텔레그램 알림 봇', opt: 1, live: 'telegram' }, // [2026-11-29] Telegram.js
   { k: 'TG_CHAT_ID', use: '텔레그램 알림 받는 대화방', bad: '텔레그램 알림 봇', opt: 1, sys: 1 },
   { k: 'TG_HOOK_SECRET', use: '텔레그램 받는 길 비밀 표', bad: '텔레그램 알림 봇', opt: 1, sys: 1 },
-  { k: 'GH_TOKEN', use: '📥 수정 반영·✅ 승인·🗳 수정안', url: 'https://github.com/settings/personal-access-tokens', bad: '깃허브 열쇠\\(GH_TOKEN\\)', live: 'gh' },
+  { k: 'GH_TOKEN', use: '「수정 반영」·「수정안」(✅ 승인)', url: 'https://github.com/settings/personal-access-tokens', bad: '깃허브 열쇠\\(GH_TOKEN\\)', live: 'gh' },
   { k: 'NAVER_REFRESH_TOKEN', use: '네이버 블로그 자동 발행', url: '', bad: '네이버 블로그', opt: 1, exp: 'NAVER_TOKEN_EXPIRES_AT', guess: 1, nos: 1, how: '보고서들 › 네이버 블로그 다시 로그인' },
   { k: 'GOOGLE_BLOG_REFRESH_TOKEN', use: '구글 블로그 자동 발행', url: '', bad: '구글 블로그', opt: 1, nos: 1, how: '보고서들 › 구글 블로그 다시 로그인' },
   { k: 'GOOGLE_BIZ_REFRESH_TOKEN', use: '구글 비즈니스 프로필', url: '', bad: '구글 비즈니스', opt: 1, nos: 1, how: 'API 접근 승인 대기' },

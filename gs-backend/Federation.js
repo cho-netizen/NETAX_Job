@@ -297,7 +297,7 @@ function commSetRequestStatus_(idMap, status) {
   var st = commRequestsLoad_();
   if (!st.folder) return;
   var now = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm'), hit = false;
-  st.tracking.entries.forEach(function (x) { if (idMap[x.id] && x.status !== '확인완료') { x.status = status; x.statusAt = now; x.commit = idMap[x.id]; commHistPush_(x, '개발자 수정안', '커밋 제목에 [요청#' + x.id + '] — 📥 반영됨', idMap[x.id], ''); hit = true; } });
+  st.tracking.entries.forEach(function (x) { if (idMap[x.id] && x.status !== '확인완료') { x.status = status; x.statusAt = now; x.commit = idMap[x.id]; commHistPush_(x, '개발자 수정안', '커밋 제목에 [요청#' + x.id + '] — 「수정 반영」으로 반영됨', idMap[x.id], ''); hit = true; } });
   if (hit) commRequestsSave_(st);
 }
 // PC Claude(대화 세션)가 요청을 고쳤을 때 — tools/request-done.js. deployed=true면 이미 운영에 있는 것(소급 기록), 아니면 "고침(배포 대기)" → 다음 배포 때 반영됨
@@ -387,7 +387,7 @@ function commReportGap_(input) {
     try {
       var add = improve_addRequest_({ text: '🚨 긴급 — 넥스 신고(세액·신고 결과 오류): ' + e.want + (e.blocker ? ' / 막힌 이유: ' + e.blocker : '') + (e.area ? ' / 분야: ' + e.area : '') });
       try { if (typeof notifyOwner_ === 'function') notifyOwner_('digest', '넥스 긴급 신고(세액·신고 결과 오류) — ' + e.want.slice(0, 80)); } catch (x) {} // [2026.10.22] 손목·휴대폰으로 바로 → [2026.10.31] 세무사님 "권장안대로": 개선요구 🚨 긴급(대시보드 오늘 줄)과 겹쳐 '답할 알림'에서 빼고 아침 묶음 문자 한 줄로 — 고칠 사람은 개발 쪽
-      res.message += add && add.success ? ' 세액·신고 결과 오류라 개선요구사항에 🚨 긴급으로도 올렸다 — 사용자에게 "긴급으로 올렸다"고 알리고, 고쳐지기 전까지 그 결과는 손으로 검산하라고 말하라.' : ' (긴급 등록은 실패 — 사용자에게 설정 🐞 카드에서 직접 적어 달라고 말하라.)';
+      res.message += add && add.success ? ' 세액·신고 결과 오류라 개선요구사항에 🚨 긴급으로도 올렸다 — 사용자에게 "긴급으로 올렸다"고 알리고, 고쳐지기 전까지 그 결과는 손으로 검산하라고 말하라.' : ' (긴급 등록은 실패 — 사용자에게 오른쪽 아래 💬 단추(개선 건의 적기, Alt+Q)로 직접 적어 달라고 말하라.)';
     } catch (x) { res.message += ' (긴급 등록 실패: ' + String(x && x.message || x).slice(0, 80) + ')'; }
   }
   return res;
@@ -527,7 +527,7 @@ function commSeamList_() {
     // [2026.10.30 예약 결과 관리] 예약 결과 적기·기존 사건 잇기·연결 후보 — 세무사님 화면(예약관리)과 넥스가 같은 서버 입구, 사건 만들기 관문이 후보를 돌려줌
     { 길: '예약 결과·사건 연결 — 화면·넥스 같은 입구, 사건 만들기 관문에서 예약 후보', fn: function () { if (typeof booking_setResult !== 'function' || typeof booking_candidatesForCase_ !== 'function') return '예약 결과 함수가 이 판에 없음'; var p = typeof JOB_PROPOSE_ACTIONS_ !== 'undefined' ? Object.keys(JOB_PROPOSE_ACTIONS_) : []; var m = need(p, ['booking_result', 'booking_link_case', 'booking_dismiss_candidate'], '넥스 제안') || need(lookupKinds(), ['booking_link_review', 'booking_case_candidates'], '조회 종류'); if (m) return m; return String(work_createCaseFull_).indexOf('booking_candidatesForCase_') === -1 ? '사건 만들기 관문에 예약 후보 찾기가 빠짐' : ''; } },
     // [2026.10.30] 세무서 제출용 검토조서 — 화면(✍ 문서작성 "검토조서 만들기")과 넥스(report_parts do=template label 검토조서)가 같은 틀을 받고, 넥스 사건 지침에 검토조서 규칙이 있는지
-    { 길: '검토조서 — 화면·넥스 같은 틀(보고서템플릿 검토조서), 넥스 지침에 작성 규칙', fn: function () { if (typeof NX_CASE_REPORT_TOOL_ === 'undefined' || NX_CASE_REPORT_TOOL_.description.indexOf('검토조서') === -1) return '넥스 보고서 도구에 검토조서 틀 이름이 없음'; if (typeof nxCaseChatGuide_ !== 'function' || String(nxCaseChatGuide_).indexOf('[검토조서') === -1) return '넥스 사건 지침에 검토조서 규칙이 없음'; if (typeof KNH_REPORT_LABELS_ !== 'undefined' && KNH_REPORT_LABELS_.indexOf('검토조서') === -1) return '보고서 틀 이름 목록에 검토조서가 없음'; var r = handleGetReportTemplate({ label: '검토조서' }); return r && r.found ? '' : '보고서템플릿 폴더에 검토조서 틀이 없음(📥 반영 때 저장소 틀이 만들어짐)'; } },
+    { 길: '검토조서 — 화면·넥스 같은 틀(보고서템플릿 검토조서), 넥스 지침에 작성 규칙', fn: function () { if (typeof NX_CASE_REPORT_TOOL_ === 'undefined' || NX_CASE_REPORT_TOOL_.description.indexOf('검토조서') === -1) return '넥스 보고서 도구에 검토조서 틀 이름이 없음'; if (typeof nxCaseChatGuide_ !== 'function' || String(nxCaseChatGuide_).indexOf('[검토조서') === -1) return '넥스 사건 지침에 검토조서 규칙이 없음'; if (typeof KNH_REPORT_LABELS_ !== 'undefined' && KNH_REPORT_LABELS_.indexOf('검토조서') === -1) return '보고서 틀 이름 목록에 검토조서가 없음'; var r = handleGetReportTemplate({ label: '검토조서' }); return r && r.found ? '' : '보고서템플릿 폴더에 검토조서 틀이 없음(「수정 반영」 때 저장소 틀이 만들어짐)'; } },
     // [2026.10.31 J] 넥스 도구 카드 — 사건 대화에서 넥스가 부른 도구·실패·부족 신고가 그 사건 장부에 남고, 화면 📒(장부 펼치기·띠)과 넥스 장부 요약이 같은 것을 본다
     { 길: '넥스 도구 카드 — 장부 기록 → 화면 📒·넥스 장부 요약', fn: function () { if (typeof ledgerToolLogPut_ !== 'function' || typeof ledgerToolCard_ !== 'function') return '도구 카드 함수가 이 판에 없음'; var k = ledgerToolCard_({ toolLog: [{ at: 'x', tool: 'seam', ok: false, why: 'w', gap: 'g' }] }); return k && k.부름 === 1 && k.실패 === 1 && k.모자람.length === 1 ? '' : '도구 카드 집계가 틀림'; } },
     // [2026.10.31 H] 업무별 일하는 법 — 사건을 맡은 넥스 일하는 방식에 업무별 지침(넥스_일하는법_○○)을 먼저 읽는 줄이 있는지
@@ -656,7 +656,7 @@ function commSeamList_() {
       return '';
     } },
     { 길: '사건 만들기 길 하나(예약·고객·사건 목록·의뢰메모·넥스 → 줄·달력·장부·폴더)', fn: function () { if (!BGQ_HANDLERS_.case_ledger) return '새 사건 장부 첫 칸 뒷일이 이 판에 없음'; if (String(work_createCase).indexOf('work_createCaseFull_') === -1) return '사건 만들기 입구가 관문을 안 지남'; if (String(work_createCaseFull_).indexOf('case_ledger') === -1) return '새 사건이 장부에 안 닿음'; if (String(toolCreateWorkCase).indexOf('work_createCase') === -1) return '넥스 사건 만들기가 다른 길'; return ''; } },
-    { 길: '문자 발송 실패 → 오류 기록(🐞)', fn: function () { return typeof smsFailLog_ === 'function' ? '' : '문자 실패 기록이 이 판에 없음'; } },
+    { 길: '문자 발송 실패 → 오류 기록(운영 버전·오류 기록 카드)', fn: function () { return typeof smsFailLog_ === 'function' ? '' : '문자 실패 기록이 이 판에 없음'; } },
     // [2026.11.27 넥스 일감] 세무사님 「스마트폰에서 넥스에게 일 시키고 계속 화면만 지켜보는 사람이 어디 있겠나?」 — 넥스 단계는 서버가 붙잡고 끝까지(화면은 맡기고 묻기만), 화면이 없으면 1분 틱이 이어 감
     { 길: '넥스 일감(화면 nexjob_start/run/poll → 서버 nxChatRound_ 단계마다 저장 → 1분 틱 nxJob_tick_ → 대화에 답 넣기)', fn: function () {
       if (typeof nxJob_start_ !== 'function' || typeof nxJob_tick_ !== 'function') return 'NexJob.js가 이 판에 없음(clasp push 필요)';

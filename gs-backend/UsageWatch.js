@@ -231,7 +231,7 @@ function uwMeasure_() {
   });
   safe('github', function () {
     var g = uwGh_(); if (!g) return { id: 'github', group: 'AI·문자·공공', name: '깃허브 호출(시간당)', unit: '번/시간', level: '모름', note: '열쇠 없음 또는 읽지 못함' };
-    return { id: 'github', group: 'AI·문자·공공', name: '깃허브 호출(시간당)', unit: '번/시간', quota: g.limit, used: g.limit - g.remaining, stops: '📥 수정 반영·✅ 승인', more: function (l) { return l == null ? '' : '이 시간 ' + Math.floor(l) + '번 더'; } };
+    return { id: 'github', group: 'AI·문자·공공', name: '깃허브 호출(시간당)', unit: '번/시간', quota: g.limit, used: g.limit - g.remaining, stops: '「수정 반영」·✅ 승인', more: function (l) { return l == null ? '' : '이 시간 ' + Math.floor(l) + '번 더'; } };
   });
   safe('quota_errs', function () {
     var e = uwQuotaErrs_(uwDash_(yest)), te = uwQuotaErrs_(uwDash_(today)); if (!e) return null;

@@ -158,7 +158,7 @@
     <div class="card" id="dashNightlyCard">
       <h3>야간 자동점검 상태</h3>
       <!-- [2026.10.20] 운영 버전 한 줄 — 세무사님 "잘난 너만 알면 되냐? 나도 알 수 있어야지"(자세한 내역은 설정 🐞 카드) -->
-      <a href="#" id="dashDeployLine" style="display:block; font-size:12.5px; padding:4px 0 6px; border-bottom:1px solid var(--line); color:inherit; text-decoration:none;" title="눌러서 설정 🐞 카드의 반영 내역 보기">운영 버전 확인 중…</a>
+      <a href="#" id="dashDeployLine" style="display:block; font-size:12.5px; padding:4px 0 6px; border-bottom:1px solid var(--line); color:inherit; text-decoration:none;" title="눌러서 설정 › 운영·반영 탭 「운영 버전·오류 기록」 카드 보기">운영 버전 확인 중…</a>
       <div id="dashRoutineLine" style="font-size:12.5px; padding:4px 0 6px; border-bottom:1px solid var(--line);"></div>
       <div id="dashNightlyStatus"><div class="spinner">불러오는 중…</div></div>
     </div>
@@ -1454,7 +1454,7 @@
           + '</div>';
       });
       if (!res.allOk){
-        html = '<div class="empty-row" style="color:#b3261e; margin-bottom:6px;">⚠ 확인이 필요한 항목이 있습니다 — 자가점검 이상은 설정 → 🐞 오류 기록에 자세히 남아 있고, Claude Code에게 "오류 기록 확인해줘"라고 하면 됩니다.</div>' + html;
+        html = '<div class="empty-row" style="color:#b3261e; margin-bottom:6px;">⚠ 확인이 필요한 항목이 있습니다 — 자가점검 이상은 설정 › 운영·반영 탭 「운영 버전·오류 기록」 카드에 자세히 남아 있고, Claude Code에게 "오류 기록 확인해줘"라고 하면 됩니다.</div>' + html;
       }
       box.innerHTML = html;
     }).catch(function(e){ document.getElementById('dashNightlyStatus').innerHTML = '<div class="empty-row">오류: '+esc(e.message)+'</div>'; });

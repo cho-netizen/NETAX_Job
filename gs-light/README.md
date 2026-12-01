@@ -23,7 +23,7 @@
 - `Light.js` — 입구(doPost/doGet), 로그인 확인, 조회 4가지 연결.
 - `appsscript.json` — 권한은 시트 읽기와 외부 호출 두 가지뿐.
 
-## 고쳤을 때 올리는 법 (PC에서, 📥로는 안 올라감)
+## 고쳤을 때 올리는 법 (PC에서, 「수정 반영」으로는 안 올라감)
 `gs-backend/Code.js`의 조회 함수(`work_getCases`·`work_readRow_`·`client_getClients` 등)를 고쳤거나 `Light.js`를 고쳤으면, `NETAX_Job` 폴더에서:
 
 ```bat
