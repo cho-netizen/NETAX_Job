@@ -1,6 +1,6 @@
 // 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/*.js, 생성: tools/build-light.js
 // 조회 시작점: handleListFolder, handleGetNetaxRootPath, handleListCaseTemplates, handleGetCaseTemplateContent, handleListGeneralMemos, handleListAllReports, handleGetLatestTemplateReview, jsonResponse
-// 포함한 최상위 선언 54개 (시트 쓰기가 들어 있는 것: ai_convFolder_, getOrCreateSubfolder_, work_getSheet_)
+// 포함한 최상위 선언 55개 (시트 쓰기가 들어 있는 것: ai_convFolder_, getOrCreateSubfolder_, work_getSheet_)
 
 // [2026.08] 예전엔 여기(서버)에 도구 왕복 루프 상한(MAX_TOOL_LOOPS)과 Apps Script 실행시간
 // 상한(약 6분)에 대비한 시간 예산(TOOL_LOOP_TIME_BUDGET_MS)이 있었다. 이제 루프 자체를 클라이언트
@@ -581,6 +581,9 @@ function work_colMap_(headers) {
   return map;
 }
 
+// [2026-12-02] 관청 서식(서식표) 이름 — 화면 mdrender.html NX_SFORMS_와 같은 목록(양식 = 보고서템플릿의 같은 이름 .md)
+const REPORT_SFORM_LABELS_ = ['과세전적부심사청구서', '과세전적부심사청구서(국세청장)', '이의신청서', '심사청구서', '조세심판청구서', '대리인선임변경해임서', '지방세과세전적부심사청구서', '지방세이의신청서', '지방세심판청구서', '결정경정청구서', '지방세경정청구서', '사전증여재산확인신청서', '안심상속위임장', '상속인금융거래조회위임장', '사업자등록위임장(법인)', '사업자등록위임장(개인)', '사업자등록신청내용확인서', '해명자료_상속증여', '해명자료_양도', '해명자료_소득', '해명자료_부가', '해명자료_법인', '국세증명발급위임장', '일반위임장'];
+
 const REPORT_KINDS_ = [
   { code: 'review', label: '종합검토서', use: '내부', detail: '선택' },
   { code: 'review_specific', label: '개별검토서', use: '내부', detail: '필수' },
@@ -598,8 +601,11 @@ const REPORT_KINDS_ = [
   { code: 'poa', label: '위임장', use: '외부', detail: '선택' },
   { code: 'poa_revoke', label: '위임해지', use: '외부', detail: '선택' },
   // [2026-12-01] 수임계약서 — 사무소와 고객이 맺는 업무 위임 계약서(양식 하나 + 업무 넷, 세부명칭 = 업무 이름). 고객과 2통 작성
-  { code: 'contract', label: '수임계약서', use: '외부', detail: '선택' }
-];
+  { code: 'contract', label: '수임계약서', use: '외부', detail: '선택' },
+  // [2026-12-02] 세무사님 「업무별 수임계약서와 제안서 서식을 모두 만들라」 / 「업무별 위임장은 관련규정상 조금씩 다를 수 있으므로 각각 확인해야 한다」 → 「권장대로 만들고 커푸배하라」
+  //  용역제안서(수임 전 제안서 — 업무 묶음은 수임계약서와 같음) · 관청 서식(서식표 — 불복·경정 청구서, 상속 조회 위임장, 사업자등록 위임장란, 해명자료 등. 이름 = 서식 이름 그대로)
+  { code: 'proposal', label: '용역제안서', use: '외부', detail: '선택' }
+].concat(REPORT_SFORM_LABELS_.map(function (l) { return { code: 'sform', label: l, use: '외부', detail: '선택' }; }));
 
 // 종류 찾기 — 코드('review')·명칭('종합검토서')·파일 이름('개별검토서_자경감면.md') 무엇을 줘도 된다. 파일 이름은 정식 이름일 때만 알아본다.
 function reportKindOf_(x) {

@@ -511,6 +511,25 @@
   /* 좁은 보기 칸(AI탭·증빙확보) — 쪽을 그대로 두고 칸 안에서 가로로 넘김 */
   .doc-form.nx-md-view{ overflow-x:auto; padding:6px 0; }
   @page nxform{ size:A4; margin:0; }
+  /* [2026-12-02] 서식표 — 관청 서식(청구서·신청서·위임장 등)을 원본의 칸·문장·차례 그대로 표로 그린다(위 규정서식처럼 mm 자리를 재지 않고 표 짜임으로).
+     세무사님 「내가 취급하는 모든 업무의 수임계약서와 규정상의 위임장을 모두 md서식으로 구현하라」 / 「업무별 위임장은 관련규정상 조금씩 다를 수 있으므로 각각 확인해야 한다」
+     (계획서 총괄관리자/_기록/업무별_수임계약서_제안서_위임장_계획서_20261202.html, 「권장대로 만들고 커푸배하라」). 쪽 = .nxf-page(위 규정서식과 같은 A4 쪽 — PDF·인쇄·서명 받기가 같은 길) */
+  .doc-sform .sf-page{ height:297mm; padding:13mm 15mm 10mm; font-family:'Malgun Gothic','Noto Sans KR',sans-serif; font-size:9.3pt; line-height:1.45; color:#000; }
+  .doc-sform .sf-src{ font-size:.84em; margin:0 0 1.2mm; }
+  .doc-sform .sf-ttl{ text-align:center; font-size:1.83em; font-weight:700; margin:1mm 0 2.2mm; letter-spacing:.06em; }
+  .doc-sform table.sf-t{ width:100%; border-collapse:collapse; margin:0 0 1.6mm; border-top:1.1pt solid #000; border-bottom:1.1pt solid #000; }
+  .doc-sform table.sf-t td{ border:0.6pt solid #000; padding:1mm 1.4mm; vertical-align:middle; word-break:keep-all; overflow-wrap:anywhere; }
+  .doc-sform table.sf-t tr:first-child td{ border-top:none; } .doc-sform table.sf-t tr:last-child td{ border-bottom:none; }
+  .doc-sform table.sf-t td:first-child{ border-left:none; } .doc-sform table.sf-t td:last-child{ border-right:none; }
+  .doc-sform table.sf-t td.sf-k{ background:#f2f2f2; text-align:center; font-weight:400; }
+  .doc-sform .sf-bar{ background:#e6e6e6; border-top:1.1pt solid #000; border-bottom:0.6pt solid #000; text-align:center; font-weight:700; padding:0.8mm 0; margin:1.6mm 0 0; letter-spacing:.3em; }
+  .doc-sform .sf-p{ margin:1.2mm 0; text-align:justify; }
+  .doc-sform .sf-r{ text-align:right; margin:1.4mm 0; }
+  .doc-sform .sf-to{ font-size:1.34em; font-weight:700; margin:2mm 0 2mm 2mm; }
+  .doc-sform .sf-note{ font-size:.89em; margin:0.8mm 0; padding-left:3.4mm; text-indent:-3.4mm; }
+  .doc-sform .sf-sign{ display:inline-block; min-width:22mm; text-align:right; color:#555; font-size:.91em; }
+  .doc-sform .sf-gap{ height:3mm; }
+  .doc-sform .nxf-need{ font-size:.91em; } .doc-sform table.sf-t + table.sf-t{ margin-top:-1.6mm; border-top:none; }
 
   /* =========================================================
      테마 6 : 수임계약서 (사무소와 고객이 맺는 업무 위임 계약서)
@@ -869,8 +888,43 @@ const RW_DOC_TYPE_THEME_ = {
   review: 'memo', review_specific: 'memo', advisory: 'advisory', filing: 'filing',
   reference: 'reference', progress: 'progress', appeal_petition: 'appeal', audit_opinion: 'appeal', explanation: 'appeal', refund_claim: 'appeal', summary: 'summary', translation: 'translation',
   poa: 'form', poa_revoke: 'form', // [2026-11-27] 세무조사 위임장·위임해지 — 규정서식 모양
-  contract: 'contract' // [2026-12-01] 수임계약서 — 계약서 모양(테마 6)
+  contract: 'contract', // [2026-12-01] 수임계약서 — 계약서 모양(테마 6)
+  proposal: 'advisory', sform: 'form' // [2026-12-02] 용역제안서(자문보고서 모양) · 관청 서식(서식표 그리개 — 머리 주석으로 가림)
 };
+// [2026-12-02] 관청 서식(서식표) 목록 — 세무사님 「업무별 위임장은 관련규정상 조금씩 다를 수 있으므로 각각 확인해야 한다」
+//  label = 파일 이름·양식 이름(보고서템플릿 label.md, 저장소 gs-backend/templates/보고서), src = 근거 서식, up = 이 서식을 먼저 보일 사건 업무유형·세목 낱말
+//  서버 Code.js REPORT_SFORM_LABELS_·양식 만드는 도구 tools/build-sform-templates.js와 같은 목록(배포 점검이 맞대 봄)
+const NX_SFORMS_ = [
+  { label: '과세전적부심사청구서', group: '불복', src: '국세기본법 시행규칙 별지 제56호의3 — 위임장 칸 포함', up: /과세적부|과세전/ },
+  { label: '과세전적부심사청구서(국세청장)', group: '불복', src: '국세기본법 시행규칙 별지 제56호의4 — 국세청장에게', up: /과세적부|과세전/ },
+  { label: '이의신청서', group: '불복', src: '국세기본법 시행규칙 별지 제32호 — 위임장 칸 포함', up: /이의/ },
+  { label: '심사청구서', group: '불복', src: '국세기본법 시행규칙 별지 제29호 — 위임장 칸 포함', up: /심사/ },
+  { label: '조세심판청구서', group: '불복', src: '국세기본법 시행규칙 별지 제35호 — 위임장 칸 포함', up: /심판/ },
+  { label: '대리인선임변경해임서', group: '불복', src: '조세심판원 운영규정 별지 제2호 — 청구 뒤 대리인 추가·변경·해임', up: /심판/ },
+  { label: '지방세과세전적부심사청구서', group: '불복', src: '지방세기본법 시행규칙 별지 제53호', up: /과세적부|과세전/ },
+  { label: '지방세이의신청서', group: '불복', src: '지방세기본법 시행규칙 별지 제56호', up: /이의/ },
+  { label: '지방세심판청구서', group: '불복', src: '지방세기본법 시행규칙 별지 제59호', up: /심판/ },
+  { label: '결정경정청구서', group: '경정', src: '국세기본법 시행규칙 별지 제16호의2 — 위임장 칸 포함', up: /경정/ },
+  { label: '지방세경정청구서', group: '경정', src: '지방세기본법 시행규칙 별지 제14호 — 위임받은 자 칸', up: /경정/ },
+  { label: '사전증여재산확인신청서', group: '상속', src: '상속세 및 증여세 사무처리규정 별지 제33호 + 부표 상속인 위임장', up: /상속/ },
+  { label: '안심상속위임장', group: '상속', src: '행정안전부예규 재산조회 통합처리 기준 별지 제5호', up: /상속/ },
+  { label: '상속인금융거래조회위임장', group: '상속', src: '금융감독원 양식', up: /상속/ },
+  { label: '사업자등록위임장(법인)', group: '사업자등록', src: '법인세법 시행규칙 별지 제73호 위임장란', up: /가족법인|법인전환|현물출자|법인설립/ },
+  { label: '사업자등록위임장(개인)', group: '사업자등록', src: '부가가치세법 시행규칙 별지 제4호 위임장란', up: /개업|사업자등록/ },
+  { label: '사업자등록신청내용확인서', group: '사업자등록', src: '부가가치세 사무처리규정 별지 제4호 — 세무사 확인', up: /가족법인|법인전환|현물출자|법인설립|사업자등록/ },
+  { label: '해명자료_양도', group: '해명·소명', src: '양도소득세 사무처리규정 별지 제2호1', up: /해명|소명|자금출처/ },
+  { label: '해명자료_소득', group: '해명·소명', src: '소득세 사무처리규정 별지 제4-6호', up: /해명|소명/ },
+  { label: '해명자료_부가', group: '해명·소명', src: '부가가치세 사무처리규정 별지 제15호', up: /해명|소명/ },
+  { label: '해명자료_법인', group: '해명·소명', src: '법인세 사무처리규정 별지 제14호', up: /해명|소명/ },
+  { label: '해명자료_상속증여', group: '해명·소명', src: '상속세 및 증여세 사무처리규정 별지 제30호', up: /해명|소명|자금출처/ },
+  { label: '국세증명발급위임장', group: '공통', src: '국세청 민원사무처리규정 별지 제1호(뒤쪽 위임장)', up: null },
+  { label: '일반위임장', group: '공통', src: '사무소 서식 — 규정 서식이 없는 일', up: /해명|소명|자금출처/ }
+];
+function nxSformLabelOf_(name){
+  const base = String(name || '').replace(/^.*[\\/]/, '').replace(/\.(md|html?|htm|pdf|docx?)$/i, '');
+  const hit = NX_SFORMS_.filter(function(f){ return base === f.label || base.indexOf(f.label + '_') === 0; }).sort(function(a, b){ return b.label.length - a.label.length; })[0];
+  return hit ? hit.label : '';
+}
 
 // [2026.09] 드라이브에서 파일을 열 때(예: 다른 화면에서 fileId로 바로 이 문서를 열었을 때)
 // 파일명으로 문서유형을 자동 추정한다 — 이 시스템이 만든 문서는 이름이 "자문보고서_홍길동"처럼
@@ -882,6 +936,8 @@ function rwGuessDocTypeFromFilename_(name){
   if (/^위임해지/.test(base0)) return 'poa_revoke';
   if (/^위임장/.test(base0)) return 'poa';
   if (/^수임\s*계약서/.test(base0)) return 'contract'; // [2026-12-01] 수임계약서 — 업무 이름(불복 등)이 뒤에 붙어도 계약서
+  if (/^용역\s*제안서/.test(base0)) return 'proposal'; // [2026-12-02] 용역제안서
+  if (nxSformLabelOf_(base0)) return 'sform'; // [2026-12-02] 관청 서식(이의신청서·조세심판청구서 등) — 아래 「청구서」·「위임장」 판정보다 먼저
   // [2026.09.17 재설계] "검토서"만으로는 종합/개별 중 어느 쪽인지 알 수 없어졌다 — 이름에
   // 명확히 "종합검토서"/"개별검토서"라고 돼 있을 때만 자동 추정하고, 옛날식으로 그냥
   // "검토서"만 있으면 사람이 rwAskDocTypeForFile_에서 직접 고르게 null을 돌려준다.
@@ -1000,7 +1056,7 @@ function nxContractHtml_(src){
   const dt = get('작성일'); if (dt) out += '<div class="ct-date">' + inl(kv(dt.body)['작성일'] || '') + '</div>';
   const A = sec.filter(function(x){ return /^위임자/.test(x.h.replace(/\s+/g, '')); })[0];
   const B = sec.filter(function(x){ return /^수임자/.test(x.h.replace(/\s+/g, '')); })[0];
-  const sig = function(ttl, o){ return '<div class="ct-sig"><div class="ct-st">' + ttl + '</div>' + Object.keys(o).map(function(k){ return '<div class="ct-sr"><span class="ct-sk">' + esc(k) + '</span><span class="ct-sv">' + inl(o[k]) + (k === '성명' ? '<span class="ct-seal">(서명 또는 인)</span>' : '') + '</span></div>'; }).join('') + '</div>'; };
+  const sig = function(ttl, o){ return '<div class="ct-sig"><div class="ct-st">' + ttl + '</div>' + Object.keys(o).map(function(k){ return '<div class="ct-sr"><span class="ct-sk">' + esc(k) + '</span><span class="ct-sv">' + inl(o[k]) + ((k === '성명' || k === '대표자') ? '<span class="ct-seal">(서명 또는 인)</span>' : '') + '</span></div>'; }).join('') + '</div>'; };
   if (A || B) out += '<div class="ct-sigs">' + (A ? sig('위임자 (갑)', kv(A.body)) : '') + (B ? sig('수임자 (을)', kv(B.body)) : '') + '</div>';
   return out;
 }
@@ -1110,10 +1166,22 @@ function nxFormHtml_(src){
 
 // 보기 칸이 쪽(A4 210mm)보다 좁으면 쪽을 칸 너비에 맞춰 줄여 보인다(작성관리 미리보기·AI탭 보기 칸). 칸 너비가 바뀌면 다시 맞춤.
 //  인쇄·PDF는 늘 원래 크기(@media print에서 zoom 1, rwFormPdf_는 사본의 zoom을 걷음).
+// [2026-12-02] 서식표 쪽이 A4를 넘으면 글자를 조금씩 줄여 한 쪽에 들게 한다(쪽은 넘친 부분을 잘라 감추므로 — 값이 길게 들어간 칸 대비). 보이지 않는 칸이면 보일 때 다시
+function nxSformFit_(out){
+  out.querySelectorAll('.sf-page').forEach(function(p){
+    if (!p.clientHeight) return;
+    // 내용 아래 끝(쪽 안 자리) + 아래 여백이 쪽 높이를 넘는지 — 쪽에 배율(zoom)이 걸려 있어도 같은 비율이라 그대로 견준다
+    const over = function(){ let b = 0; for (let k = 0; k < p.children.length; k++) { const c = p.children[k]; b = Math.max(b, c.offsetTop + c.offsetHeight); } return b + parseFloat(getComputedStyle(p).paddingBottom || '0') > p.clientHeight; };
+    let fs = 9.3; p.style.fontSize = '';
+    while (over() && fs > 6.6) { fs = Math.round((fs - 0.2) * 10) / 10; p.style.fontSize = fs + 'pt'; }
+    p.dataset.sfFit = '1';
+  });
+}
 function nxFormZoom_(out){
   const PW = 793.7; // 210mm
   const fit = function(){
     const w = out.clientWidth, pages = out.querySelectorAll('.nxf-page');
+    if (out.classList.contains('doc-sform') && out.querySelector('.sf-page:not([data-sf-fit])')) nxSformFit_(out);
     const z = w && w < PW + 8 ? Math.max(0.3, (w - 8) / PW) : 1;
     pages.forEach(function(p){ p.style.zoom = z === 1 ? '' : z.toFixed(3); });
   };
@@ -1122,6 +1190,82 @@ function nxFormZoom_(out){
     out.__nxFormRO = new ResizeObserver(function(){ if (out.classList.contains('doc-form')) fit(); });
     out.__nxFormRO.observe(out);
   }
+}
+// ============================================================
+// [2026-12-02] 서식표 그리개 — 관청 서식(불복·경정 청구서, 조세심판원 대리인 선임서, 상속 조회 위임장, 사업자등록 위임장란, 해명자료, 국세증명 위임장, 일반 위임장)
+//  세무사님 「업무별 위임장은 관련규정상 조금씩 다를 수 있으므로 각각 확인해야 한다」 — 칸 이름·인쇄 문장·차례는 원본(법제처 등) 그대로 md에 적고, 여기서는 모양만 짠다.
+//  머리 주석 <!-- 서식표: 근거 서식 이름 --> 이 있으면 이 그리개. md 짜임:
+//   > 첫 줄 = 근거 표시(■ ○○법 시행규칙 [별지 제○호서식] <개정 …>) · # 제목 · ## 띠 제목(예: 위 임 장) · ### ○○ 귀하
+//   | 표 | — 칸 「^」 = 위 칸과 합침, 「<」 = 왼쪽 칸과 합침, **글** = 이름 칸(회색), <br> = 칸 안 줄바꿈. 표 머리 줄도 그냥 첫 줄로 그린다(구분 줄은 무시)
+//   >> 글 = 오른쪽 맞춤(날짜·서명 줄) · ※ 글 = 작은 안내 · === = 다음 쪽 · 빈 줄 둘 = 작은 띄움
+//   {서명} = 「(서명 또는 인)」 + 고객 서명 자리(이음챗 서명 받기가 여기를 서명 자리로 씀). 그냥 「(서명 또는 인)」은 서명 자리가 아님(세무사 쪽 등)
+//   ⚠[확인필요: 칸] = 노란 표시(아직 안 채운 칸)
+// ============================================================
+function nxSformIs_(src){ return /<!--\s*서식표\s*[:：]/.test(String(src || '')); }
+function nxSformInl_(t){
+  return nxMdEsc_(t).replace(/&lt;br\s*\/?&gt;/gi, '<br>')
+    .replace(/⚠\[확인필요:\s*([^\]]+)\]/g, '<span class="nxf-need">$1</span>')
+    .replace(/\{서명\}/g, '<span class="sf-sign">(서명 또는 인)</span>')
+    .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+}
+function nxSformTable_(rows){
+  const cells = function(r){ return r.trim().replace(/^\||\|$/g, '').split('|').map(function(c){ return c.trim(); }); };
+  const grid = rows.filter(function(r){ return !/^\s*\|[\s:|-]+\|\s*$/.test(r); }).map(cells);
+  if (!grid.length) return '';
+  const W = Math.max.apply(null, grid.map(function(r){ return r.length; }));
+  // 칸마다 { t, rs, cs, skip } — 「<」는 왼쪽(가로), 「^」는 위(세로)로 합친다
+  const G = grid.map(function(r){ const a = []; for (let j = 0; j < W; j++) a.push({ t: r[j] == null ? '' : r[j], rs: 1, cs: 1, skip: false }); return a; });
+  //  여러 칸을 가로로 합친 칸을 세로로도 합칠 때는 그 아래 줄의 칸마다 「^」를 적는다(한 줄에 한 번만 늘림).
+  for (let i = 0; i < G.length; i++) for (let j = 0; j < W; j++) {
+    const c = G[i][j];
+    if (c.t === '<' && j > 0) { const l = G[i][j - 1]; const o = l.own || l; o.cs++; c.skip = true; c.own = o; continue; }
+    if (c.t === '^' && i > 0) { const up = G[i - 1][j]; const o = up.own || up; if (o.rsRow !== i) { o.rs++; o.rsRow = i; } c.skip = true; c.own = o; continue; }
+  }
+  let h = '<table class="sf-t">';
+  G.forEach(function(r){
+    h += '<tr>';
+    r.forEach(function(c){
+      if (c.skip) return;
+      const lab = /^\*\*[\s\S]*\*\*$/.test(c.t);
+      const txt = lab ? c.t.replace(/^\*\*|\*\*$/g, '') : c.t;
+      h += '<td' + (lab ? ' class="sf-k"' : '') + (c.cs > 1 ? ' colspan="' + c.cs + '"' : '') + (c.rs > 1 ? ' rowspan="' + c.rs + '"' : '') + '>' + nxSformInl_(txt) + '</td>';
+    });
+    h += '</tr>';
+  });
+  return h + '</table>';
+}
+function nxSformHtml_(src){
+  if (!nxSformIs_(src)) return null;
+  const lines = String(src || '').replace(/<!--[\s\S]*?-->/g, '').replace(/\r/g, '').split('\n');
+  const pages = []; let cur = '', blank = 0, i = 0;
+  while (i < lines.length) {
+    const l = lines[i];
+    if (/^\s*$/.test(l)) { blank++; if (blank === 2 && cur) cur += '<div class="sf-gap"></div>'; i++; continue; }
+    blank = 0;
+    if (/^\s*===\s*$/.test(l)) { pages.push(cur); cur = ''; i++; continue; }
+    // 이어진 표 줄 묶음 안에서 「|---|」 줄이 다시 나오면 그 바로 앞 줄부터 새 표(칸 수가 다른 표를 붙여 씀)
+    if (/^\s*\|/.test(l)) {
+      const groups = [[]];
+      while (i < lines.length && /^\s*\|/.test(lines[i])) {
+        const r = lines[i], g = groups[groups.length - 1];
+        if (/^\s*\|[\s:|-]+\|\s*$/.test(r) && g.length > 1) groups.push([g.pop()]);
+        groups[groups.length - 1].push(r); i++;
+      }
+      groups.forEach(function(g){ cur += nxSformTable_(g); });
+      continue;
+    }
+    let m;
+    if ((m = /^>>\s?(.*)$/.exec(l))) cur += '<div class="sf-r">' + nxSformInl_(m[1]) + '</div>';
+    else if ((m = /^>\s?(.*)$/.exec(l))) cur += '<div class="sf-src">' + nxSformInl_(m[1]) + '</div>';
+    else if ((m = /^###\s+(.*)$/.exec(l))) cur += '<div class="sf-to">' + nxSformInl_(m[1]) + '</div>';
+    else if ((m = /^##\s+(.*)$/.exec(l))) cur += '<div class="sf-bar">' + nxSformInl_(m[1]) + '</div>';
+    else if ((m = /^#\s+(.*)$/.exec(l))) cur += '<div class="sf-ttl">' + nxSformInl_(m[1]) + '</div>';
+    else if (/^\s*[※*]\s/.test(l)) cur += '<div class="sf-note">' + nxSformInl_(l.trim()) + '</div>';
+    else cur += '<div class="sf-p">' + nxSformInl_(l.trim()) + '</div>';
+    i++;
+  }
+  pages.push(cur);
+  return pages.filter(function(p){ return p; }).map(function(p){ return '<div class="nxf-page sf-page">' + p + '</div>'; }).join('');
 }
 
 // ---------- 렌더링 ----------
@@ -1803,6 +1947,17 @@ async function nxMdRender(out, src, opts){
   src = String(src == null ? '' : src);
   const rich = opts.rich !== false;
   // [2026-11-27] 규정서식(위임장·위임해지) — 칸을 서식 자리에 놓는 그리개로. 칸을 못 읽는 글이면 검토서 모양으로 그린다.
+  // [2026-12-02] 서식표(관청 서식 — 머리 주석 <!-- 서식표: … -->)는 무슨 테마로 불러도 서식표 그리개로(이름이 「…위임장」이라 규정서식으로 잘못 가지 않게 먼저 본다)
+  if (nxSformIs_(src)) {
+    let sh = null;
+    try { sh = nxSformHtml_(src); } catch (err) { console.error('[서식표 그리기 오류]', err); }
+    if (sh) {
+      out.className = 'doc-form doc-sform' + (opts.extraClass ? ' ' + opts.extraClass : '');
+      out.innerHTML = rwPurify_(sh);
+      nxFormZoom_(out);
+      return { ok: true, form: true, sform: true };
+    }
+  }
   if (opts.theme === 'form' || (!opts.theme && nxFormKindOf_(src))) {
     let fh = null;
     try { fh = nxFormHtml_(src); } catch (err) { console.error('[규정서식 그리기 오류]', err); }

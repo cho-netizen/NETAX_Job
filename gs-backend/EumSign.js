@@ -64,7 +64,7 @@ function eumAdmSignPrefill0_(b) {
   } catch (e) { return { success: false, error: '고객관리를 읽지 못했습니다.' }; }
   return { success: true, none: true };
 }
-// 서명 요청 — b: { pid, caseId, doc(저장 이름 바탕 예: 수임계약서_세무조사), kind(contract|poa|poa_revoke), pdf(b64), pages[b64 jpeg],
+// 서명 요청 — b: { pid, caseId, doc(저장 이름 바탕 예: 수임계약서_세무조사), kind(contract|poa|poa_revoke|sform), pdf(b64), pages[b64 jpeg],
 //   spots[{p,x,y,w,h} mm, k:'sign'|'text', label(적을 칸 이름 — text만)], text? }
 function eumAdmSignReq_(b) {
   var pid = String(b.pid || ''), rr = eumRoom_(pid);
@@ -80,7 +80,7 @@ function eumAdmSignReq_(b) {
     .filter(function (s) { return s.p >= 0 && s.p < pages.length && s.x >= 0 && s.y >= 0 && s.w > 3 && s.h > 3 && s.x + s.w <= 211 && s.y + s.h <= 298; });
   if (!spots.some(function (s) { return s.k === 'sign'; })) return { success: false, error: '고객이 서명할 자리를 찾지 못했습니다(서명란이 있는 문서인지 보세요).' };
   if (spots.filter(function (s) { return s.k === 'text'; }).length > 12) return { success: false, error: '고객이 적을 칸이 너무 많습니다 — 아는 값은 먼저 채워 주세요.' };
-  var kind = /^(contract|poa|poa_revoke)$/.test(String(b.kind || '')) ? String(b.kind) : 'contract';
+  var kind = /^(contract|poa|poa_revoke|sform)$/.test(String(b.kind || '')) ? String(b.kind) : 'contract'; // [2026-12-02] sform = 관청 서식(서식표 — 불복·경정 청구서 위임장 칸, 상속 조회 위임장 등)
   // 같은 방·같은 문서에 아직 서명 안 한 요청이 있으면 그것은 거두고 새로(고친 판으로 다시 보낼 때)
   var F = eumSignFolders_(c), sid = eumId_('s'), now = eumNow_();
   var pdfBytes = Utilities.base64Decode(pdf);

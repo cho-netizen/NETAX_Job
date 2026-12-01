@@ -796,8 +796,28 @@ function commSeamList_() {
       const f = getReportTemplateFolder_(); if (!f) return '보고서템플릿 폴더를 찾지 못함';
       const it = f.getFilesByName('수임계약서.md'); if (!it.hasNext()) return '보고서템플릿에 수임계약서.md 양식 없음(넥스가 읽을 양식)';
       const t = it.next().getBlob().getDataAsString('UTF-8');
-      const miss = ['세무조사', '불복청구', '신고대리', '세무자문'].filter(function (w) { return t.indexOf('업무:' + w + ' 시작') === -1; });
+      // [2026-12-02] 업무 24가지(세무사님 「업무별 수임계약서와 제안서 서식을 모두 만들라」) — 화면 reportwriter.html RW_CONTRACT_WORKS_ 와 같은 이름
+      const miss = CONTRACT_WORK_KEYS_.filter(function (w) { return t.indexOf('업무:' + w + ' 시작') === -1; });
+      if (t.indexOf('갑:법인 시작') === -1) miss.push('갑 법인 칸');
       return miss.length ? '수임계약서 양식에 업무 묶음 없음: ' + miss.join('·') : '';
+    } },
+    // [2026-12-02] 세무사님 「업무별 수임계약서와 제안서 서식을 모두 만들라」 — 용역제안서(보고서 탭 「제안서 만들기」·넥스 저장 reportKind 용역제안서, 양식 = 보고서템플릿 용역제안서.md, 업무 묶음은 계약서와 같음)
+    { 길: '용역제안서(보고서 탭·넥스 저장 → 사건 「보고서」 용역제안서_업무.md, 양식 = 보고서템플릿 용역제안서.md)', fn: function () {
+      if (!reportKindOf_('용역제안서') || !reportKindOf_('용역제안서_기장대리.md')) return '보고서 종류표에 용역제안서 없음';
+      if (JSON.stringify(typeof DRIVE_TOOLS !== 'undefined' ? DRIVE_TOOLS : []).indexOf('용역제안서') === -1) return '넥스 저장 도구 종류에 용역제안서 없음';
+      const f = getReportTemplateFolder_(); if (!f) return '보고서템플릿 폴더를 찾지 못함';
+      const it = f.getFilesByName('용역제안서.md'); if (!it.hasNext()) return '보고서템플릿에 용역제안서.md 양식 없음';
+      const t = it.next().getBlob().getDataAsString('UTF-8');
+      const miss = CONTRACT_WORK_KEYS_.filter(function (w) { return t.indexOf('업무:' + w + ' 시작') === -1; });
+      return miss.length ? '용역제안서 양식에 업무 묶음 없음: ' + miss.join('·') : '';
+    } },
+    // [2026-12-02] 세무사님 「업무별 위임장은 관련규정상 조금씩 다를 수 있으므로 각각 확인해야 한다」 — 관청 서식(서식표) 23장: 보고서 탭 「위임 서식 만들기」 → 양식 = 보고서템플릿 같은 이름 .md, 서명 받기 종류 sform
+    { 길: '관청 서식(보고서 탭 「위임 서식 만들기」 → 사건 「보고서」, 양식 = 보고서템플릿 서식 이름 .md, 이음챗 서명 받기)', fn: function () {
+      const f = getReportTemplateFolder_(); if (!f) return '보고서템플릿 폴더를 찾지 못함';
+      const miss = REPORT_SFORM_LABELS_.filter(function (l) { return !reportKindOf_(l) || !f.getFilesByName(l + '.md').hasNext(); });
+      if (miss.length) return '관청 서식 양식 없음: ' + miss.join('·');
+      if (String(eumAdmSignReq_).indexOf('sform') === -1) return '서명 받기가 관청 서식(sform)을 받지 않음';
+      return '';
     } },
     // [2026-11-27] 세무사님 「그래야 넥스가 위임,해임을 처리할 수 있다」 — 넥스 poa_form = 보고서 탭 「위임장 만들기」 = 같은 서버(Poa.js), 장부 「세무대리 위임」, 규정서식 그리개
     { 길: '세무조사 위임장·위임해지(넥스 poa_form·보고서 탭 단추 → Poa.js → 사건 「보고서」 md·장부 poa.*)', fn: function () {

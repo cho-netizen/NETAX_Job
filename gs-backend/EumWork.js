@@ -51,13 +51,19 @@ function eumQuickNorm_(x) {
   var o = { g: g, t: String(x && x.t || '').slice(0, 30), x: String(x && x.x || '').slice(0, 1500) }; if (x && x.d) o.d = 1; return o;
 }
 // 읽기 — 처음 한 번만 기본 초안을 더한다(세무사님이 지우신 기본 초안은 다시 넣지 않음). 예전 글(갈래 없음)은 「공통」
+// [2026-12-02] 나중에 더한 기본 초안 — 이미 한 번 채운 운영에도 한 번만 더한다(지우시면 다시 안 넣음). 계획서 ㉤ 「홈택스 수임동의 안내」
+//  (세무사님 「신고 장부쪽은 홈택스 수임동의를 받아서 처리한다」 → 「권장대로 만들고 커푸배하라」)
+var EUM_QUICK_ADD2_ = [
+  { g: '공통', t: '홈택스 수임동의', x: '홈택스에서 세무대리인 수임동의 요청을 보냈습니다. 홈택스(손택스)에서 저희 사무소(이음세무컨설팅 세무사 조종호)의 요청을 확인하시고 「동의」를 눌러 주세요. 동의가 끝나야 신고에 필요한 자료를 저희가 홈택스에서 볼 수 있습니다. 업무를 마치면 수임은 해지해 드립니다.' }
+];
 function eumQuickRead_() {
   var p = PropertiesService.getScriptProperties();
   var list = (eumJson_(p.getProperty(EUM_QUICK_PROP_), []) || []).map(eumQuickNorm_).filter(function (x) { return x.t && x.x; });
-  if (!p.getProperty(EUM_QUICK_SEED_PROP_)) {
+  var seed1 = !p.getProperty(EUM_QUICK_SEED_PROP_), seed2 = !p.getProperty(EUM_QUICK_SEED_PROP_ + '_2');
+  if (seed1 || seed2) {
     var have = {}; list.forEach(function (x) { have[x.g + '|' + x.t] = 1; });
-    EUM_QUICK_DEFAULT_.forEach(function (d) { if (!have[d.g + '|' + d.t]) list.push({ g: d.g, t: d.t, x: d.x, d: 1 }); });
-    p.setProperty(EUM_QUICK_PROP_, JSON.stringify(list)); p.setProperty(EUM_QUICK_SEED_PROP_, '1');
+    (seed1 ? EUM_QUICK_DEFAULT_ : []).concat(EUM_QUICK_ADD2_).forEach(function (d) { if (!have[d.g + '|' + d.t]) { list.push({ g: d.g, t: d.t, x: d.x, d: 1 }); have[d.g + '|' + d.t] = 1; } });
+    p.setProperty(EUM_QUICK_PROP_, JSON.stringify(list)); p.setProperty(EUM_QUICK_SEED_PROP_, '1'); p.setProperty(EUM_QUICK_SEED_PROP_ + '_2', '1');
   }
   return list;
 }
