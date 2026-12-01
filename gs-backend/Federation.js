@@ -786,6 +786,19 @@ function commSeamList_() {
       if (sumT.indexOf('조사기간') === -1 || sumT.indexOf('위임 중') === -1) return '도구 결과 요약이 위임장 결과 칸을 버림 — 넥스가 {"ok":true}만 받음';
       return '';
     } },
+    // [2026-12-01 짐 줄이기 ㉡㉢] 계산기는 이름만 두고 도구 찾기로 싣는다 — 찾는 도구가 빠지면 넥스가 계산기를 못 찾아 암산할 수 있다.
+    //  AI 서버가 도구 찾기·1시간 받아 두기를 거절하면 Code.js가 6시간 예전 방식으로 돌리고 그 까닭을 nx_toolsearch_off에 남긴다 — 그때는 여기서 알린다.
+    { 길: '넥스 계산기 도구 찾기(이름만 둔 계산기 → 도구 찾기로 실음, 거절되면 예전 방식)', fn: function () {
+      var off = ''; try { off = CacheService.getScriptCache().get('nx_toolsearch_off') || ''; } catch (e) { }
+      if (off) return 'AI 서버가 도구 찾기·1시간 받아 두기를 거절해 6시간 예전 방식(계산기 처음부터 실음)으로 돌고 있음: ' + off.slice(0, 120);
+      var pt = callClaude({ __probe: SYS_AUDIT_PROBE_, context: {}, messages: [{ role: 'user', content: 'x' }] }, DEFAULT_MODEL, {}, {}, 1000, { static: '', dynamic: '' }, '');
+      var ts = (pt && pt.probeTools) || [];
+      if (!ts.some(function (t) { return t.name === 'tool_search_tool_bm25'; })) return '도구 찾기가 넥스 도구 목록에 없음';
+      var def = ts.filter(function (t) { return t.defer; }).map(function (t) { return t.name; });
+      if (def.indexOf('calculate_transfer_tax') === -1 || def.indexOf('calculate_inheritance_tax') === -1) return '계산기가 이름만 둔 목록에 없음 — 넥스가 찾아도 못 실음';
+      if (def.some(function (n) { return !TAX_TOOL_TO_CATEGORY_[n]; })) return '계산기 아닌 도구가 이름만 둔 목록에 들어감';
+      return '';
+    } },
     // [2026-11-26] 세무사님 "도착 결과를 확인할 수 있게 하자" — 보낸 메시지 번호 → 1분 틱이 솔라피에 결과 묻기 → 영수증 목록·상담 기록·실패는 「답하실 것」+아침 묶음
     { 길: '영수증 문자 도착 확인(1분 틱 → 솔라피 결과 → 목록·상담 기록·실패 알림)', fn: function () {
       if (typeof receiptSms_trackTick_ !== 'function') return 'ReceiptSmsTrack.js가 이 판에 없음(clasp push 필요)';
