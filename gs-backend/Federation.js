@@ -700,7 +700,8 @@ function commSeamList_() {
       if (String(tg_webhook_).indexOf('HtmlService.createHtmlOutput') === -1) return '받는 길 응답이 302로 나가는 모양(텔레그램이 실패로 셈)';
       if (String(tg_handleUpdate_).indexOf('notifyAnswer_') === -1) return '단추 답이 알림 기록(notifyAnswer_)으로 가지 않음';
       // [2026-11-29 2~5단계] 봇에서 넥스에게 맡긴 일이 봇으로 돌아오는 길·봇 창구 지시문
-      if (typeof nxJob_create_ !== 'function' || String(nxJob_run_).indexOf('tg_jobDone_') === -1) return '넥스 일감이 끝나도 봇으로 답하지 않음(NexJob.js)';
+      // [2026-12-02 넥스 대화 Cloud Run] 봇 답은 마무리 함수(nxJob_end_)로 옮김 — 지금 길(nxJob_run_)과 Cloud Run 길이 같이 부른다
+      if (typeof nxJob_create_ !== 'function' || !(String(nxJob_run_).indexOf('tg_jobDone_') !== -1 || (typeof nxJob_end_ === 'function' && String(nxJob_end_).indexOf('tg_jobDone_') !== -1 && String(nxJob_run_).indexOf('nxJob_end_') !== -1))) return '넥스 일감이 끝나도 봇으로 답하지 않음(NexJob.js)';
       if (String(buildContextSystemPrompt).indexOf('ctx.telegram') === -1) return '넥스 지시문에 [텔레그램 창구]가 없음';
       if (String(tg_handleUpdate_).indexOf('tg_nexAsk_') === -1 || String(tg_handleUpdate_).indexOf('tg_transcribe_') === -1) return '봇이 넥스 질문·음성 메시지를 받지 않음';
       // [2026-11-30 미니앱] 봇 단추 → 텔레그램 안 넥스 화면 → 서명 확인 로그인
