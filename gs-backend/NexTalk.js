@@ -13,7 +13,7 @@ const NXTALK_AUD_ = 'https://job.netax.kr/nxtalk';                // ID 토큰�
 const NXTALK_LEASE_MS_ = 12 * 60000;                              // Cloud Run이 쥔 일감 — 단계마다 늘림. 죽으면 이만큼 뒤 1분 틱이 이어 감
 // 서울(2등급) 값 — cloud.google.com/run/pricing 12-02 읽음(요청할 때만 셈하는 방식, 일하는 시간). 무료 몫은 1등급 값으로 친 금액만큼 깎아 줌
 const NXTALK_PRICE_ = { cpu: 0.0000336, mem: 0.0000035, egressGiB: 0.19, freeCpuUsd: 180000 * 0.000024, freeMemUsd: 360000 * 0.0000025, egressCapUsd: 1, guard: 0.9 };
-const NXTALK_SIZE_ = { talk: { cpu: 0.25, mem: 0.5 }, reader: { cpu: 1, mem: 1 } }; // ㉠ 넥스 대화 0.25 vCPU·512MiB · 사건 직결 1 vCPU·1GiB(cloudrun/README.md)
+const NXTALK_SIZE_ = { talk: { cpu: 0.25, mem: 0.5 }, reader: { cpu: 1, mem: 1 }, eum: { cpu: 1, mem: 0.25 } }; // ㉠ 넥스 대화 0.25 vCPU·512MiB · 사건 직결 1 vCPU·1GiB(cloudrun/README.md) · 이음챗 출입증 서버 1 vCPU·256MiB(12-02 파이어베이스 지킴이 때 더함)
 
 function nxTalk_cfg_() {
   const p = PropertiesService.getScriptProperties();
@@ -28,7 +28,7 @@ function nxTalk_useGet_(ym) {
 }
 // 쓴 몫 더하기 — who: 'talk' | 'reader', d: { sec, n, bytes } (서비스가 지난번 알린 뒤 쓴 만큼)
 function nxTalk_useAdd_(who, d) {
-  if (!d || !(who === 'talk' || who === 'reader')) return;
+  if (!d || !(who === 'talk' || who === 'reader' || who === 'eum')) return;
   const sec = Math.max(0, Math.min(86400, Number(d.sec) || 0)), n = Math.max(0, Math.min(1e6, Number(d.n) || 0)), bytes = Math.max(0, Math.min(5e9, Number(d.bytes) || 0));
   if (!sec && !n && !bytes) return;
   const ym = nxTalk_ym_();
@@ -41,14 +41,14 @@ function nxTalk_useAdd_(who, d) {
 // 그달 쓴 몫을 돈으로 — 무료 몫 대비 몇 %
 function nxTalk_spend_(u) {
   u = u || nxTalk_useGet_();
-  const P = NXTALK_PRICE_, S = NXTALK_SIZE_, t = u.talk || {}, r = u.reader || {};
-  const cpuUsd = (+t.sec || 0) * S.talk.cpu * P.cpu + (+r.sec || 0) * S.reader.cpu * P.cpu;
-  const memUsd = (+t.sec || 0) * S.talk.mem * P.mem + (+r.sec || 0) * S.reader.mem * P.mem;
+  const P = NXTALK_PRICE_, S = NXTALK_SIZE_, t = u.talk || {}, r = u.reader || {}, eu = u.eum || {};
+  const cpuUsd = (+t.sec || 0) * S.talk.cpu * P.cpu + (+r.sec || 0) * S.reader.cpu * P.cpu + (+eu.sec || 0) * S.eum.cpu * P.cpu;
+  const memUsd = (+t.sec || 0) * S.talk.mem * P.mem + (+r.sec || 0) * S.reader.mem * P.mem + (+eu.sec || 0) * S.eum.mem * P.mem;
   const egUsd = (+t.bytes || 0) / 1073741824 * P.egressGiB;
   const cpuPct = cpuUsd / P.freeCpuUsd * 100, memPct = memUsd / P.freeMemUsd * 100, egPct = egUsd / P.egressCapUsd * 100;
   const r1 = function (x) { return Math.round(x * 10) / 10; };
   return { cpuUsd: cpuUsd, memUsd: memUsd, egUsd: egUsd, cpuPct: r1(cpuPct), memPct: r1(memPct), egPct: r1(egPct), maxPct: r1(Math.max(cpuPct, memPct, egPct)),
-    talkSec: Math.round(+t.sec || 0), readerSec: Math.round(+r.sec || 0), talkN: +t.n || 0, bytes: +t.bytes || 0 };
+    talkSec: Math.round(+t.sec || 0), readerSec: Math.round(+r.sec || 0), eumSec: Math.round(+eu.sec || 0), talkN: +t.n || 0, bytes: +t.bytes || 0 };
 }
 function nxTalk_guard_() {
   const s = nxTalk_spend_();
@@ -189,8 +189,46 @@ function nxTalk_readerUse_(text) {
 function nxTalk_uwItem_() {
   const s = nxTalk_spend_(), g = nxTalk_guard_(), cfg = nxTalk_cfg_();
   const krw = function (usd) { return Math.round(usd * 1450).toLocaleString() + '원'; };
-  return { id: 'cloudrun_free', group: '드라이브·클라우드', name: 'Cloud Run 무료 몫(넥스 대화·직결, 이번 달)', unit: '%', quota: 100, used: s.maxPct,
+  return { id: 'cloudrun_free', group: '드라이브·클라우드', name: 'Cloud Run 무료 몫(넥스 대화·직결·이음챗 출입증, 이번 달)', unit: '%', quota: 100, used: s.maxPct,
     stops: '90%에서 넥스 대화를 지금 길로 돌림(돈 안 나감) · 직결은 멈추지 않음',
-    note: '넥스 대화 ' + Math.round(s.talkSec / 60) + '분·' + s.talkN + '번 · 직결 ' + Math.round(s.readerSec / 60) + '분 · 계산 ' + s.cpuPct + '%·메모리 ' + s.memPct + '% · 전송 ' + krw(s.egUsd) + '(상한 1달러의 ' + s.egPct + '%)' + (cfg.on ? '' : ' · 새 길 꺼짐') + (g.ok ? '' : ' · ' + g.why),
+    note: '넥스 대화 ' + Math.round(s.talkSec / 60) + '분·' + s.talkN + '번 · 직결 ' + Math.round(s.readerSec / 60) + '분 · 이음챗 출입증 ' + Math.round(s.eumSec / 60) + '분 · 계산 ' + s.cpuPct + '%·메모리 ' + s.memPct + '% · 전송 ' + krw(s.egUsd) + '(상한 1달러의 ' + s.egPct + '%)' + (cfg.on ? '' : ' · 새 길 꺼짐') + (g.ok ? '' : ' · ' + g.why),
     more: function (l) { return l == null ? '' : '넥스 대화 약 ' + Math.floor(l / 100 * NXTALK_PRICE_.freeCpuUsd / (NXTALK_SIZE_.talk.cpu * NXTALK_PRICE_.cpu) / 3600) + '시간 더(직결이 안 쓴다면)'; } };
+}
+
+// ── [2026-12-02 파이어베이스 무료 몫 지킴이] 세무사님 「권장대로 만들고 커푸배」(검토 ㉠ 만든다 ㉡ 하루 90% ㉢ 열린 화면도 옮김) ──
+//  파이어베이스 읽기는 고객 휴대폰이 구글에 직접 하므로 여기서 셀 수 없다 — 이음챗 출입증 서버(cloudrun-eum)가 구글 사용량 기록을 읽고
+//  90%면 스위치(ctl/fb)를 스스로 끈다(새 출입증 fb:0·열린 화면 듣기 멈춤 → 지금 길). 여기는 10분마다 그 숫자를 받아 적고(무료 몫 카드)
+//  닫힌 날 한 번 텔레그램, 출입증 서버가 Cloud Run에서 쓴 시간을 넥스 대화 지킴이 칸(eum)에 더한다.
+const EUMFS_URL_DEFAULT_ = 'https://netax-eum-token-721297467805.asia-northeast3.run.app';
+const EUMFS_PROP_ = 'EUMFS_USE';
+function eumFs_tick_(force) {
+  const p = PropertiesService.getScriptProperties();
+  if (!force && Number(Utilities.formatDate(new Date(), 'Asia/Seoul', 'm')) % 10 !== 0) return { skip: '10분마다' };
+  const url = String(p.getProperty('EUMFS_URL') || EUMFS_URL_DEFAULT_).trim().replace(/\/+$/, '');
+  let j = null;
+  try { j = JSON.parse(UrlFetchApp.fetch(url + '/fsuse', { method: 'get', muteHttpExceptions: true }).getContentText()); }
+  catch (e) { j = { ok: false, error: String(e && e.message || e).slice(0, 100) }; }
+  if (j && j.use) nxTalk_useAdd_('eum', j.use);
+  const prev = eumFs_get_(), now = Date.now();
+  const rec = j && j.ok ? { at: now, day: j.day, reads: +j.reads || 0, writes: +j.writes || 0, deletes: +j.deletes || 0, pct: +j.pct || 0, off: !!j.off }
+    : Object.assign({}, prev || {}, { errAt: now, error: String(j && j.error || '답 없음').slice(0, 120) });
+  p.setProperty(EUMFS_PROP_, JSON.stringify(rec));
+  if (j && j.ok && j.off) { // 닫힌 날 한 번만 알림(시스템 주제)
+    const k = 'EUMFS_CLOSED_' + j.day;
+    if (!p.getProperty(k)) { p.setProperty(k, '1'); if (typeof tg_sys_ === 'function') tg_sys_('이음챗 실시간 길(파이어베이스)을 닫았습니다 — 하루 무료 몫 ' + j.pct + '%(읽기 ' + j.reads + '·쓰기 ' + j.writes + '·지우기 ' + j.deletes + '). 고객·넥스 화면은 지금 길로 그대로 주고받고, 서울 저녁 5시쯤 몫이 다시 채워지면 저절로 다시 엽니다(돈 안 나감).'); }
+  }
+  return rec;
+}
+function eumFs_get_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty(EUMFS_PROP_) || 'null'); } catch (e) { return null; } }
+// 설정 › 시스템 관리 탭 「📊 무료 몫」 카드의 파이어베이스 줄(UsageWatch.js) — 받아 적은 값이 없으면 null(옛 고정값 줄)
+function eumFs_uwItem_() {
+  const r = eumFs_get_(); if (!r) return null;
+  const fresh = r.at && Date.now() - r.at < 3 * 3600000;
+  const t = function (ms) { return ms ? Utilities.formatDate(new Date(ms), 'Asia/Seoul', 'MM-dd HH:mm') : '-'; };
+  return { id: 'firestore', group: '드라이브·클라우드', name: '파이어베이스 저장소(이음챗 실시간, 오늘 몫)', unit: '%', quota: 100, used: r.at ? r.pct : null,
+    level: !r.at ? '모름' : (r.off ? '경고' : null),
+    stops: '90%에서 이음챗 실시간 길을 닫음 — 화면은 지금 길로(돈 안 나감) · 서울 저녁 5시쯤 다시 엶',
+    note: (r.at ? '미국 서부 날짜 ' + r.day + ' · 읽기 ' + r.reads.toLocaleString() + '/50,000 · 쓰기 ' + r.writes.toLocaleString() + '/20,000 · 지우기 ' + r.deletes.toLocaleString() + '/20,000 · 잰 때 ' + t(r.at) : '아직 못 잼')
+      + (r.off ? ' · 지금 닫힘' : '') + (r.error ?' · 마지막으로 못 잼(' + t(r.errAt) + '): ' + r.error : '') + (r.at && !fresh ? ' · 3시간 넘게 못 잼' : ''),
+    more: function (l) { return l == null || !r.at ? '' : '오늘 읽기 약 ' + Math.max(0, Math.floor((50000 * 0.9) - r.reads)).toLocaleString() + '번 더(닫히는 선까지)'; } };
 }

@@ -7,6 +7,11 @@ service cloud.firestore {
   match /databases/{db}/documents {
     function adm() { return request.auth != null && request.auth.token.adm == true; }
     function me(pid) { return request.auth != null && request.auth.token.pid == pid; }
+    // [2026-12-02] 무료 몫 지킴이 스위치(ctl/fb) — 출입증을 받은 화면은 읽기만, 쓰기는 출입증 서버(관리자 권한)만
+    match /ctl/{doc} {
+      allow read: if request.auth != null && (request.auth.token.adm == true || request.auth.token.pid is string);
+      allow write: if false;
+    }
     match /rooms/{pid} {
       allow read: if adm() || me(pid);
       allow create, update: if (adm() || me(pid))
