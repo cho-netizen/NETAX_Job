@@ -78,6 +78,20 @@ function eumClientByPhone_(digits, nameKey) {
     return hit.length === 1 ? hit[0] : null;
   } catch (e) { return null; }
 }
+// [2026-12-02] 이름이 같고 고객관리 휴대폰 칸이 빈 고객(최대 5) — 「방 열기」에서 번호로 못 찾았을 때 「그분으로 이을까요」 후보
+function eumNoPhoneSameName_(nameKey) {
+  if (!nameKey) return [];
+  try {
+    var cs = client_getSheets_().clients, d = cs.getDataRange().getValues(), col = client_colMap_(d[0], CLIENT_HEADERS), out = [];
+    for (var i = 1; i < d.length && out.length < 5; i++) {
+      var id = String(d[i][col.id] || ''); if (!id) continue;
+      if (eumNameKey_(String(d[i][col.성명] || '')) !== nameKey) continue;
+      if (client_splitPhoneNumbers_(d[i][col.전화번호]).map(eumDigits_).filter(eumPhoneOk_).length) continue; // 휴대폰이 있는 같은 이름은 다른 분일 수 있다 — 묻지 않는다
+      out.push({ id: id, name: String(d[i][col.성명] || '').trim() });
+    }
+    return out;
+  } catch (e) { return []; }
+}
 function eumClientById_(id) {
   if (!id) return null;
   try {
@@ -672,11 +686,18 @@ function eumAdmOpen_(b) {
   if (eumNameKey_(name).length < 2) return { success: false, error: '이름을 적어 주세요.' };
   if (!d && cl) return { success: true, needPhone: true, name: name, message: name + ' 님은 고객관리에 휴대폰 번호가 없습니다. 번호를 적어 방을 여세요.' }; // 잘못이 아니라 「번호를 더 적어야 함」 — 화면이 이름을 채운 「방 열기」 창으로 넘긴다(오류로 돌려주면 화면 공용 부르기가 오류 알림만 띄우고 끝남)
   if (!eumPhoneOk_(d)) return { success: false, error: '휴대폰 번호를 다시 확인해 주세요(010으로 시작하는 휴대폰 번호).' };
-  var key = eumNameKey_(name);
+  var key = eumNameKey_(name), ask = null, linkPid = '';
+  // [2026-12-02 세무사님 「그 빈틈도 고치고 커푸배하라」] 고객관리에 휴대폰 번호가 없는 고객은 이름·번호를 적어 방을 열면 새 문의 방이 되어
+  //  사건에 이어지지 않았다(실사건 — 방 고객 칸 빈 채). 같은 이름이면서 번호 칸이 빈 고객관리 고객이 있으면 열기 전에 「그분으로 이을까요」를
+  //  여쭙고(askLink), 고르시면 clientId로 다시 부른다 — 그때 번호를 고객관리에도 적는다. 이미 열린 새 문의 방도 같은 길로 그분에게 잇는다.
   var res = withLockStrict_(10000, function () {
     var R = eumRows_(EUM_R_, EUM_RH_), now = eumNow_(), hit = null;
     if (cl) R.rows.forEach(function (r) { if (!hit && String(r.고객ID || '') === cl.id) hit = r; });
     if (!hit) R.rows.forEach(function (r) { if (!hit && eumRoomPhones_(r).indexOf(d) !== -1 && eumRoomNamed_(r, key)) hit = r; });
+    if (hit && !String(hit.고객ID || '')) {
+      if (cl) { linkPid = hit.pid; return { pend: 1 }; }   // 고르신 고객으로 그 새 문의 방을 잇는다(잠금 밖에서 eumAdmLink_)
+      if (!b.noLink) { ask = eumNoPhoneSameName_(key); if (ask.length) return { pend: 1 }; }
+    }
     if (hit) return eumOpenHit_(hit);
     var off = R.rows.filter(function (r) { return (eumRoomMemo_(r).off || []).map(String).indexOf(d) !== -1; });
     if (off.length) return { success: false, error: '그 번호는 「' + String(off[0].이름 || '') + '」 님 대화방에서 떼어 두신 번호입니다. 다른 번호로 여세요.' };
@@ -684,11 +705,24 @@ function eumAdmOpen_(b) {
     if (!cl) cl = eumClientByPhone_(d, key); // 고객관리에 이 번호·이 이름의 고객이 있으면 그분으로 잇는다
     if (cl) R.rows.forEach(function (r) { if (!hit && String(r.고객ID || '') === cl.id) hit = r; });
     if (hit) return eumOpenHit_(hit);
+    if (!cl && !b.noLink) { ask = eumNoPhoneSameName_(key); if (ask.length) return { pend: 1 }; }
     var room = { pid: eumId_('r'), 이름: cl ? cl.name : name, 휴대폰: eumPhoneFmt_(d), 고객ID: cl ? cl.id : '', 만든때: now, 마지막때: now, 고객안읽음: 0, 세무사안읽음: 0, 상태: cl ? '고객' : '새 문의', 메모: JSON.stringify({ cur: d, pre: 1, byT: now }) };
     eumAdd_(R.sh, EUM_RH_, room);
+    // 고객관리에 번호가 없던 분이면 이 번호를 고객관리에도 적는다(다음부터 이름·번호로 바로 찾힘)
+    if (cl && cl._sh && !client_splitPhoneNumbers_(cl.phone).map(eumDigits_).filter(eumPhoneOk_).length) { try { cl._sh.getRange(cl._row, cl._col.전화번호 + 1).setNumberFormat('@').setValue((cl.phone ? cl.phone + ', ' : '') + eumPhoneFmt_(d)); } catch (e) {} }
     try { eumCount_('open'); } catch (e) {}
     return { success: true, pid: room.pid, name: room.이름, existed: false, isNew: !room.고객ID, samePhone: same, _inv: true };
   });
+  if (ask && ask.length) {
+    var all = eumCases_();
+    return { success: true, askLink: ask.map(function (a) { return { id: a.id, name: a.name, cases: eumCasesOf_(a.id, all).own.map(eumCaseLabel_).slice(0, 3) }; }), name: name, phone: eumPhoneFmt_(d) };
+  }
+  if (linkPid) {
+    var lk = eumAdmLink_({ pid: linkPid, mode: 'same', clientId: cl.id }); // 고객관리 번호 채우기·그분 방이 따로 있으면 합치기·받아 둔 글과 파일을 사건으로 — 「그분으로 잇기」와 같은 길
+    if (!lk || !lk.success) return lk || { success: false, error: '그분으로 잇지 못했습니다.' };
+    var xr = eumRoom_(lk.pid); res = xr ? eumOpenHit_(xr.room) : { success: true, pid: lk.pid, name: cl.name, existed: true };
+    res.linked = 1; if (lk.moved) res.moved = lk.moved; if (lk.merged) res.merged = 1;
+  }
   if (res && res.success && res.pid) {
     if (res._inv) { var iv = eumInvite_(res.pid); res.invite = iv.inv; res.invAt = iv.at || 0; }
     delete res._inv;

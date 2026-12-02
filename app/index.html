@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-02 06:12 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-02 07:03 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -60911,7 +60911,7 @@ function rwAiApplyEdit_(id, content){
       if (!n){ showToast('이름을 적어 주세요.', 'warning'); nm.focus(); return; }
       if (!p){ showToast('휴대폰 번호를 적어 주세요.', 'warning'); ph.focus(); return; }
       var btn = ecEl_('ecOpGo'); btn.disabled = true;
-      ecAdm_('open', { clientId: pick.id, name: n, phone: p }).then(function(r){ ecCloseSheet_(); ecOpenDone_(r); }).catch(function(e){ var b = ecEl_('ecOpGo'); if (b) b.disabled = false; showToast(nxErrText_(e), 'error'); });
+      ecAdm_('open', { clientId: pick.id, name: n, phone: p }).then(function(r){ if (r && r.askLink) { ecAskLink_(r, n, p); return; } ecCloseSheet_(); ecOpenDone_(r); }).catch(function(e){ var b = ecEl_('ecOpGo'); if (b) b.disabled = false; showToast(nxErrText_(e), 'error'); });
     };
     ecEl_('ecOpGo').addEventListener('click', go);
     [q, nm, ph].forEach(function(el){ el.addEventListener('keydown', function(e){ if (e.key === 'Enter' && !e.isComposing && el !== q){ e.preventDefault(); go(); } }); });
@@ -60927,8 +60927,20 @@ function rwAiApplyEdit_(id, content){
     return '';
   }
   window.nxEumInvTxt_ = nxEumInvTxt_;
+  // [2026-12-02 세무사님 「그 빈틈도 고치고 커푸배하라」] 적으신 번호로는 고객관리에서 못 찾았는데, 같은 이름이면서 휴대폰 칸이 빈 고객이 있을 때 —
+  //  그분으로 이으면 이 번호를 고객관리에도 적고, 그분 사건에 대화방이 이어진다. 다른 분이면 새 문의 방으로 연다.
+  function ecAskLink_(r, n, p){
+    var go = function(arg, btn){ Array.prototype.forEach.call(document.querySelectorAll('#ecSheet button'), function(x){ x.disabled = true; }); ecAdm_('open', arg).then(function(r2){ ecCloseSheet_(); ecOpenDone_(r2); }).catch(function(e){ Array.prototype.forEach.call(document.querySelectorAll('#ecSheet button'), function(x){ x.disabled = false; }); showToast(nxErrText_(e), 'error'); }); };
+    ecSheet_('<h3>고객관리의 같은 이름 분</h3>' +
+      '<div class="ec-meta" style="white-space:normal; line-height:1.5; margin-bottom:8px;">' + ecEsc_(p) + ' 번호는 고객관리에 없습니다. 고객관리에 휴대폰 번호 없이 「' + ecEsc_(n) + '」 님이 있습니다. 같은 분이면 그분으로 이으세요 — 이 번호를 고객관리에도 적고, 그분 사건에 대화방이 이어집니다.</div>' +
+      r.askLink.map(function(c){ return '<div class="row" style="margin:4px 0"><button type="button" class="save-btn" data-ask="' + ecEsc_(c.id) + '">「' + ecEsc_(c.name) + '」 님으로 잇기' + (c.cases && c.cases.length ? ' — ' + ecEsc_(c.cases.join(', ')) : ' — 진행 사건 없음') + '</button></div>'; }).join('') +
+      '<div class="row" style="margin-top:8px"><button type="button" class="ghost-btn" id="ecAskNo">다른 분 — 새 문의로 열기</button></div>', 'open');
+    Array.prototype.forEach.call(document.querySelectorAll('#ecSheet [data-ask]'), function(b){ b.addEventListener('click', function(){ go({ clientId: b.getAttribute('data-ask'), name: n, phone: p }, b); }); });
+    ecEl_('ecAskNo').addEventListener('click', function(){ go({ name: n, phone: p, noLink: 1 }); });
+  }
   function ecOpenDone_(r){
     if (!r || !r.pid){ showToast((r && r.message) || '대화방을 열지 못했습니다.', 'warning'); return Promise.resolve(); }
+    if (r.linked){ showToast(r.name + ' 님으로 대화방을 이었습니다' + (r.moved ? ' — 받아 둔 파일·글 ' + r.moved + '개를 그 사건으로 옮겼습니다.' : '.') + nxEumInvTxt_(r), 'success'); return ecLoadRooms_(true).then(function(){ return ecOpen_(r.pid); }); }
     showToast((r.existed ? r.name + ' 님 대화방이 이미 있어 그 방을 엽니다.' : (r.samePhone && r.samePhone.length ? r.name + ' 님 대화방을 열었습니다 — 같은 번호로 「' + r.samePhone.join('·') + '」 님 방도 따로 있습니다.' : r.name + ' 님 대화방을 열었습니다.')) + nxEumInvTxt_(r), r.invite === 'fail' ? 'warning' : 'success');
     return ecLoadRooms_(true).then(function(){ return ecOpen_(r.pid); });
   }
