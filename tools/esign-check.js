@@ -160,6 +160,25 @@ ok(r.ok && r.audit.fields.length === 1 && r.audit.fields[0].label === '주소' &
 r = api('eum_sign_get', { sid: s5.sid });
 ok(r.state === '서명함' && r.audit.fields[0].value === '경기도 안양시 시민대로 1', '마무리 다시 만들 때 적은 값도 돌려줌');
 
+// 6-3) 고를 자리({동의}) — 세무사님 「권장대로 하고 커푸배하라」(2026-12-02): 고객이 항목마다 동의/동의하지 않음을 고른다
+const opt2 = [{ t: '동의합니다', x: 40, y: 100, w: 25, h: 5, bx: 41, by: 101, bs: 3 }, { t: '동의하지 않습니다', x: 70, y: 100, w: 32, h: 5, bx: 71, by: 101, bs: 3 }];
+const s6 = adm('signReq', { pid: 'r1', caseId: 'C1', doc: '개인정보수집이용동의서', kind: 'sform', pdf: pdf, pages: [jpg], spots: [
+  { p: 0, x: 120, y: 120, w: 30, h: 12, k: 'sign' },
+  { p: 0, x: 39, y: 99, w: 64, h: 7, k: 'pick', label: '개인정보 수집·이용', opts: opt2 },
+  { p: 0, x: 39, y: 140, w: 64, h: 7, k: 'pick', label: '개인정보 제3자 제공', opts: opt2 },
+  { p: 0, x: 39, y: 160, w: 64, h: 7, k: 'pick', label: '하나뿐', opts: opt2.slice(0, 1) } ] });
+ok(s6.success, '고를 자리가 든 요청');
+r = api('eum_sign_get', { sid: s6.sid });
+ok(r.ok && r.spots.length === 3 && r.spots[1].k === 'pick' && r.spots[1].opts.length === 2 && r.spots[1].opts[1].t === '동의하지 않습니다', '고객 화면에 고를 자리·고를 것 둘(고를 것 하나뿐인 자리는 버림)');
+r = api('eum_sign_put', { sid: s6.sid, sig: png, agree: true, picks: { 1: 0 } });
+ok(r.ok === false && /제3자 제공/.test(r.message), '하나라도 안 고르면 서명 안 받음 — ' + (r.message || ''));
+r = api('eum_sign_put', { sid: s6.sid, sig: png, agree: true, picks: { 1: 0, 2: 5 } });
+ok(r.ok === false, '없는 고를 것 번호는 거절');
+r = api('eum_sign_put', { sid: s6.sid, sig: png, agree: true, picks: { 1: 0, 2: 1 } });
+ok(r.ok && r.audit.picks.length === 2 && r.audit.picks[0].value === '동의합니다' && r.audit.picks[1].value === '동의하지 않습니다' && r.audit.picks[1].o === 1, '고른 것이 서명 기록에 ' + JSON.stringify(r.audit && r.audit.picks));
+r = api('eum_sign_get', { sid: s6.sid });
+ok(r.state === '서명함' && r.audit.picks[1].label === '개인정보 제3자 제공', '마무리 다시 만들 때 고른 것도 돌려줌');
+
 // 7) 도장
 ok(ctx.eumSealFid_() === ctx.EUM_SEAL_DEFAULT_FID_, '도장 기본 = 세무사님 인장 파일');
 ctx.eumAdmin_({ op: 'sealSet', clear: true });

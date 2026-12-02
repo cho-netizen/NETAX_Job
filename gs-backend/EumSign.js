@@ -65,7 +65,7 @@ function eumAdmSignPrefill0_(b) {
   return { success: true, none: true };
 }
 // 서명 요청 — b: { pid, caseId, doc(저장 이름 바탕 예: 수임계약서_세무조사), kind(contract|poa|poa_revoke|sform), pdf(b64), pages[b64 jpeg],
-//   spots[{p,x,y,w,h} mm, k:'sign'|'text', label(적을 칸 이름 — text만)], text? }
+//   spots[{p,x,y,w,h} mm, k:'sign'|'text'|'pick', label(적을·고를 칸 이름), opts(pick만 — 고를 것 t·누르는 칸·표시 네모 bx·by·bs)], text? }
 function eumAdmSignReq_(b) {
   var pid = String(b.pid || ''), rr = eumRoom_(pid);
   if (!rr) return { success: false, error: '그 대화방을 찾지 못했습니다.' };
@@ -76,10 +76,18 @@ function eumAdmSignReq_(b) {
   if (!pages.length || pages.length > EUM_SIGN_MAX_PAGES_) return { success: false, error: '쪽 그림이 없거나 너무 많습니다.' };
   for (var i = 0; i < pages.length; i++) if (!eumSignB64Ok_(pages[i], EUM_SIGN_MAX_PAGE_B64_)) return { success: false, error: (i + 1) + '쪽 그림을 받지 못했습니다.' };
   var pdf = eumSignB64Ok_(b.pdf, EUM_SIGN_MAX_PDF_B64_); if (!pdf) return { success: false, error: '원본 PDF를 받지 못했습니다.' };
-  var spots = (Array.isArray(b.spots) ? b.spots : []).map(function (s) { var o = { p: Math.floor(Number(s.p)), x: Number(s.x), y: Number(s.y), w: Number(s.w), h: Number(s.h), k: s.k === 'text' ? 'text' : 'sign' }; if (o.k === 'text') o.label = String(s.label || '').replace(/\s+/g, ' ').trim().slice(0, 20) || '적을 칸'; return o; })
-    .filter(function (s) { return s.p >= 0 && s.p < pages.length && s.x >= 0 && s.y >= 0 && s.w > 3 && s.h > 3 && s.x + s.w <= 211 && s.y + s.h <= 298; });
+  var spots = (Array.isArray(b.spots) ? b.spots : []).map(function (s) { var o = { p: Math.floor(Number(s.p)), x: Number(s.x), y: Number(s.y), w: Number(s.w), h: Number(s.h), k: s.k === 'text' ? 'text' : s.k === 'pick' ? 'pick' : 'sign' }; if (o.k === 'text') o.label = String(s.label || '').replace(/\s+/g, ' ').trim().slice(0, 20) || '적을 칸';
+    // [2026-12-02] 고를 자리({동의}) — 고를 것마다 누르는 칸·표시 찍을 네모. 고를 것은 2~4개
+    if (o.k === 'pick') {
+      o.label = String(s.label || '').replace(/\s+/g, ' ').trim().slice(0, 30) || '고를 칸';
+      o.opts = (Array.isArray(s.opts) ? s.opts : []).slice(0, 4).map(function (q) { q = q || {}; return { t: String(q.t || '').replace(/\s+/g, ' ').trim().slice(0, 20), x: Number(q.x), y: Number(q.y), w: Number(q.w), h: Number(q.h), bx: Number(q.bx), by: Number(q.by), bs: Number(q.bs) }; })
+        .filter(function (q) { return q.t && [q.x, q.y, q.w, q.h, q.bx, q.by, q.bs].every(function (v) { return isFinite(v); }); });
+    }
+    return o; })
+    .filter(function (s) { return s.p >= 0 && s.p < pages.length && s.x >= 0 && s.y >= 0 && s.w > 3 && s.h > 3 && s.x + s.w <= 211 && s.y + s.h <= 298 && (s.k !== 'pick' || s.opts.length >= 2); });
   if (!spots.some(function (s) { return s.k === 'sign'; })) return { success: false, error: '고객이 서명할 자리를 찾지 못했습니다(서명란이 있는 문서인지 보세요).' };
   if (spots.filter(function (s) { return s.k === 'text'; }).length > 12) return { success: false, error: '고객이 적을 칸이 너무 많습니다 — 아는 값은 먼저 채워 주세요.' };
+  if (spots.filter(function (s) { return s.k === 'pick'; }).length > 12) return { success: false, error: '고객이 고를 칸이 너무 많습니다.' };
   var kind = /^(contract|poa|poa_revoke|sform)$/.test(String(b.kind || '')) ? String(b.kind) : 'contract'; // [2026-12-02] sform = 관청 서식(서식표 — 불복·경정 청구서 위임장 칸, 상속 조회 위임장 등)
   // 같은 방·같은 문서에 아직 서명 안 한 요청이 있으면 그것은 거두고 새로(고친 판으로 다시 보낼 때)
   var F = eumSignFolders_(c), sid = eumId_('s'), now = eumNow_();
@@ -160,7 +168,7 @@ function eumDobGate_(au, rr, b) {
   try { withLockStrict_(5000, function () { var D = eumRows_(EUM_D_, EUM_DH_); D.rows.forEach(function (r) { if (r.표 === au.hash) { r.생일확인때 = eumNow_(); eumPut_(D.sh, EUM_DH_, r); } }); }); cache.remove('eum_tk_' + au.hash); } catch (e) {}
   return null;
 }
-function eumSignAudit_(row) { var g = eumJson_(row.기록, {}); return { sid: row.sid, doc: eumSignLabel_(row.문서), hash: g.hash || '', at: Number(row.서명때 || 0), when: row.서명때 ? eumSignWhen_(row.서명때) : '', sentWhen: eumSignWhen_(row.만든때), name: g.name || '', phone: g.phone || '', dev: g.dev || '', pages: Number(g.pages || 0), fields: Array.isArray(g.fields) ? g.fields : [] }; }
+function eumSignAudit_(row) { var g = eumJson_(row.기록, {}); return { sid: row.sid, doc: eumSignLabel_(row.문서), hash: g.hash || '', at: Number(row.서명때 || 0), when: row.서명때 ? eumSignWhen_(row.서명때) : '', sentWhen: eumSignWhen_(row.만든때), name: g.name || '', phone: g.phone || '', dev: g.dev || '', pages: Number(g.pages || 0), fields: Array.isArray(g.fields) ? g.fields : [], picks: Array.isArray(g.picks) ? g.picks : [] }; }
 // 서명할 문서 보기 — 쪽 그림·서명 자리(서명함이면 서명 그림·기록도 — 「마무리」 다시 만들기)
 // 서명 요청 줄 기록에 고객 쪽 일을 남긴다 — opened(처음 연 때·마지막 연 때·연 횟수) / dobFail(생년월일 틀린 횟수·때). 못 적어도 서명은 막지 않는다
 function eumSignNote_(sid, kind) {
@@ -209,6 +217,14 @@ function eumSignPut_(au, b) {
     if (fv.length > 120) return { ok: false, message: '「' + spots0[si].label + '」 칸이 너무 깁니다(120자까지).' };
     fields.push({ i: si, label: String(spots0[si].label || ''), value: fv });
   }
+  // [2026-12-02] 고를 자리(kind 'pick') — b.picks[자리 번호] = 고른 것 차례. 하나라도 안 고르면 받지 않는다
+  var inPicks = b.picks && typeof b.picks === 'object' ? b.picks : {}, picks = [];
+  for (var pi = 0; pi < spots0.length; pi++) {
+    if (spots0[pi].k !== 'pick') continue;
+    var po = spots0[pi].opts || [], pv = Math.floor(Number(inPicks[pi]));
+    if (!(pv >= 0 && pv < po.length)) return { ok: false, message: '「' + spots0[pi].label + '」에서 하나를 골라 주세요.' };
+    picks.push({ i: pi, o: pv, label: String(spots0[pi].label || ''), value: String(po[pv].t || '') });
+  }
   if (eumBump_('eum_sg_' + au.pid, 600) > 10) return { ok: false, message: '잠시 뒤 다시 해 주세요.' };
   var c = eumSignCase_(x0.row.사건ID); if (!c || !c.폴더ID) return { ok: false, message: '지금은 받을 수 없습니다. 세무사에게 말씀해 주세요.' };
   var sigFile = eumSignFolders_(c).log.createFile(Utilities.newBlob(bytes, 'image/png', x0.row.문서 + '_' + x0.row.sid + '_서명.png'));
@@ -217,7 +233,7 @@ function eumSignPut_(au, b) {
     var x = eumSignRow_(x0.row.sid);
     if (x.row.상태 !== EUM_SIGN_STATES_.req) return { audit: eumSignAudit_(x.row), again: true };
     var now = eumNow_(), g = eumJson_(x.row.기록, {});
-    g.name = String(rr.room.이름 || ''); g.phone = eumPhoneMask_(eumRoomCur_(rr.room, memo)); g.dev = String(au.hash || '').slice(0, 12); g.ua = String(b.ua || '').slice(0, 120); g.sigHash = eumSignHex_(bytes); g.fields = fields;
+    g.name = String(rr.room.이름 || ''); g.phone = eumPhoneMask_(eumRoomCur_(rr.room, memo)); g.dev = String(au.hash || '').slice(0, 12); g.ua = String(b.ua || '').slice(0, 120); g.sigHash = eumSignHex_(bytes); g.fields = fields; g.picks = picks;
     x.row.상태 = EUM_SIGN_STATES_.signed; x.row.서명때 = now; x.row.서명ID = sigFile.getId(); x.row.기록 = JSON.stringify(g);
     eumPut_(x.sh, EUM_SH_, x.row);
     // 고객 글 한 줄 — 세무사님 화면·봇에 「서명했습니다」

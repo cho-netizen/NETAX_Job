@@ -54,8 +54,10 @@ function eumQuickNorm_(x) {
 // [2026-12-02] 나중에 더한 기본 초안 — 이미 한 번 채운 운영에도 한 번만 더한다(지우시면 다시 안 넣음). 계획서 ㉤ 「홈택스 수임동의 안내」
 //  (세무사님 「신고 장부쪽은 홈택스 수임동의를 받아서 처리한다」 → 「권장대로 만들고 커푸배하라」)
 var EUM_QUICK_ADD2_ = [
-  { g: '공통', t: '홈택스 수임동의', x: '홈택스에서 세무대리인 수임동의 요청을 보냈습니다. 홈택스(손택스)에서 저희 사무소(이음세무컨설팅 세무사 조종호)의 요청을 확인하시고 「동의」를 눌러 주세요. 동의가 끝나야 신고에 필요한 자료를 저희가 홈택스에서 볼 수 있습니다. 업무를 마치면 수임은 해지해 드립니다.' }
+  { g: '공통', t: '홈택스 수임동의', x: '홈택스에서 세무대리인 수임동의 요청을 보냈습니다. 홈택스(손택스)에서 이음세무컨설팅(세무사 조종호)의 요청을 확인하시고 「동의」를 눌러 주세요. 동의가 끝나야 신고에 필요한 자료를 저희가 홈택스에서 볼 수 있습니다. 업무를 마치면 수임은 해지해 드립니다.' }
 ];
+// [2026-12-02] 「사무소」 걷기 — 세무사님 「<사무소>는 너무 촌스럽고 유치하다」 → 「권장대로 하고 커푸배하라」. 이미 운영에 들어간 초안 글도 한 번만 바꾼다(그 낱말만)
+var EUM_QUICK_FIX3_ = [['저희 사무소(이음세무컨설팅 세무사 조종호)', '이음세무컨설팅(세무사 조종호)']];
 function eumQuickRead_() {
   var p = PropertiesService.getScriptProperties();
   var list = (eumJson_(p.getProperty(EUM_QUICK_PROP_), []) || []).map(eumQuickNorm_).filter(function (x) { return x.t && x.x; });
@@ -64,6 +66,10 @@ function eumQuickRead_() {
     var have = {}; list.forEach(function (x) { have[x.g + '|' + x.t] = 1; });
     (seed1 ? EUM_QUICK_DEFAULT_ : []).concat(EUM_QUICK_ADD2_).forEach(function (d) { if (!have[d.g + '|' + d.t]) { list.push({ g: d.g, t: d.t, x: d.x, d: 1 }); have[d.g + '|' + d.t] = 1; } });
     p.setProperty(EUM_QUICK_PROP_, JSON.stringify(list)); p.setProperty(EUM_QUICK_SEED_PROP_, '1'); p.setProperty(EUM_QUICK_SEED_PROP_ + '_2', '1');
+  }
+  if (!p.getProperty(EUM_QUICK_SEED_PROP_ + '_3')) {
+    list = list.map(function (x) { var y = x.x; EUM_QUICK_FIX3_.forEach(function (f) { y = y.split(f[0]).join(f[1]); }); return y === x.x ? x : Object.assign({}, x, { x: y }); });
+    p.setProperty(EUM_QUICK_PROP_, JSON.stringify(list)); p.setProperty(EUM_QUICK_SEED_PROP_ + '_3', '1');
   }
   return list;
 }

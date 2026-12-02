@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-01 22:15 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-02 00:37 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -3297,7 +3297,7 @@ const NX_SFORMS_ = [
   { label: '해명자료_법인', group: '해명·소명', src: '법인세 사무처리규정 별지 제14호', up: /해명|소명/ },
   { label: '해명자료_상속증여', group: '해명·소명', src: '상속세 및 증여세 사무처리규정 별지 제30호', up: /해명|소명|자금출처/ },
   { label: '국세증명발급위임장', group: '공통', src: '국세청 민원사무처리규정 별지 제1호(뒤쪽 위임장)', up: null },
-  { label: '일반위임장', group: '공통', src: '사무소 서식 — 규정 서식이 없는 일', up: /해명|소명|자금출처/ },
+  { label: '일반위임장', group: '공통', src: '이음세무컨설팅 서식 — 규정 서식이 없는 일', up: /해명|소명|자금출처/ },
   { label: '기한연장승인신청서', group: '신고·납부', src: '국세기본법 시행규칙 별지 제1호 — 신고·납부 등 기한연장 승인', up: null },
   { label: '가산세감면등신청서', group: '신고·납부', src: '국세기본법 시행규칙 별지 제17호 — 가산세 감면·부과예외', up: null },
   { label: '납부기한등연장신청서', group: '신고·납부', src: '국세징수법 시행규칙 별지 제14호 — 납부기한등 연장', up: null },
@@ -3335,25 +3335,25 @@ const NX_SFORMS_ = [
   { label: '휴업폐업신고서', group: '사업자등록', src: '부가가치세법 시행규칙 별지 제9호서식(개정 2026. 3. 20.)', up: /폐업|휴업|청산|법인전환|기장|사업자등록/ },
   { label: '법인설립신고및사업자등록신청서', group: '사업자등록', src: '법인세법 시행규칙 별지 제73호서식(개정 2026. 3. 20.)', up: /법인설립|가족법인|법인전환|개업|사업자등록|기장/ },
   { label: '사업자등록신청서(개인)', group: '사업자등록', src: '부가가치세법 시행규칙 별지 제4호서식(개정 2026. 3. 20.) — 부표 뺌', up: /개업|사업자등록|창업|기장|폐업|휴업/ },
-  { label: '보수견적서', group: '수임 전', side: 'client', src: '사무소 서식(보수 금액은 세무사님이 적음)', up: null },
-  { label: '상담확인서', group: '수임 전', side: 'client', src: '사무소 서식', up: /상담|자문/ },
-  { label: '개인정보수집이용동의서', group: '수임 때', side: 'client', src: '사무소 서식 — 개인정보 보호법 제15조·제17조·제22조·제24조', up: null },
-  { label: '홈택스수임동의안내문', group: '수임 때', side: 'client', src: '사무소 서식(서명 없음)', up: /신고|기장|부가|종합소득|법인세|성실|사업장현황/ },
-  { label: '자료요청서', group: '진행 중', side: 'client', src: '사무소 서식(서명 없음)', up: null },
-  { label: '자료수령증', group: '진행 중', side: 'client', src: '사무소 서식', up: null },
-  { label: '사실확인서', group: '진행 중', side: 'client', src: '사무소 서식', up: /소명|해명|불복|조사|경정|자금출처/ },
-  { label: '업무범위변경합의서', group: '진행 중', side: 'client', src: '사무소 서식 — 수임계약서 덧붙임', up: null },
-  { label: '보수청구서', group: '끝날 때', side: 'client', src: '사무소 서식(입금 계좌 칸은 세무사님이 적음)', up: null },
-  { label: '업무완료확인서', group: '끝날 때', side: 'client', src: '사무소 서식', up: null },
-  { label: '자료반환확인서', group: '끝날 때', side: 'client', src: '사무소 서식', up: null },
-  { label: '수임해지통지서', group: '끝날 때', side: 'client', src: '사무소 서식 — 수임계약서 제11조', up: /해지/ },
-  { label: '주식양도양수계약서', group: '거래 계약서', side: 'client', src: '사무소 서식(주식양도양수계약서 및 거래사실확인서)', up: /주식|가족법인|가업/ },
-  { label: '사업포괄양수도계약서', group: '거래 계약서', side: 'client', src: '사무소 서식(사업포괄양수도계약서) — 부가가치세법 제10조제9항제2호', up: /포괄|양수도|법인전환|가족법인/ },
-  { label: '현물출자계약서', group: '거래 계약서', side: 'client', src: '사무소 서식(사업포괄현물출자계약서) — 조세특례제한법 제32조', up: /현물출자|법인전환|가족법인/ },
-  { label: '금전소비대차계약서', group: '거래 계약서', side: 'client', src: '사무소 서식(금전차용증서) — 민법 제598조, 상증법 제41조의4', up: /차입|대여|차용|소비대차|자금출처/ },
-  { label: '증여계약서', group: '거래 계약서', side: 'client', src: '사무소 서식(부동산증여계약서) — 민법 제554조·제555조', up: /증여/ },
+  { label: '보수견적서', group: '수임 전', side: 'client', src: '이음세무컨설팅 서식(보수 금액은 세무사님이 적음)', up: null },
+  { label: '상담확인서', group: '수임 전', side: 'client', src: '이음세무컨설팅 서식', up: /상담|자문/ },
+  { label: '개인정보수집이용동의서', group: '수임 때', side: 'client', src: '이음세무컨설팅 서식 — 개인정보 보호법 제15조·제17조·제22조·제24조', up: null },
+  { label: '홈택스수임동의안내문', group: '수임 때', side: 'client', src: '이음세무컨설팅 서식(서명 없음)', up: /신고|기장|부가|종합소득|법인세|성실|사업장현황/ },
+  { label: '자료요청서', group: '진행 중', side: 'client', src: '이음세무컨설팅 서식(서명 없음)', up: null },
+  { label: '자료수령증', group: '진행 중', side: 'client', src: '이음세무컨설팅 서식', up: null },
+  { label: '사실확인서', group: '진행 중', side: 'client', src: '이음세무컨설팅 서식', up: /소명|해명|불복|조사|경정|자금출처/ },
+  { label: '업무범위변경합의서', group: '진행 중', side: 'client', src: '이음세무컨설팅 서식 — 수임계약서 덧붙임', up: null },
+  { label: '보수청구서', group: '끝날 때', side: 'client', src: '이음세무컨설팅 서식(입금 계좌 칸은 세무사님이 적음)', up: null },
+  { label: '업무완료확인서', group: '끝날 때', side: 'client', src: '이음세무컨설팅 서식', up: null },
+  { label: '자료반환확인서', group: '끝날 때', side: 'client', src: '이음세무컨설팅 서식', up: null },
+  { label: '수임해지통지서', group: '끝날 때', side: 'client', src: '이음세무컨설팅 서식 — 수임계약서 제11조', up: /해지/ },
+  { label: '주식양도양수계약서', group: '거래 계약서', side: 'client', src: '이음세무컨설팅 서식(주식양도양수계약서 및 거래사실확인서)', up: /주식|가족법인|가업/ },
+  { label: '사업포괄양수도계약서', group: '거래 계약서', side: 'client', src: '이음세무컨설팅 서식(사업포괄양수도계약서) — 부가가치세법 제10조제9항제2호', up: /포괄|양수도|법인전환|가족법인/ },
+  { label: '현물출자계약서', group: '거래 계약서', side: 'client', src: '이음세무컨설팅 서식(사업포괄현물출자계약서) — 조세특례제한법 제32조', up: /현물출자|법인전환|가족법인/ },
+  { label: '금전소비대차계약서', group: '거래 계약서', side: 'client', src: '이음세무컨설팅 서식(금전차용증서) — 민법 제598조, 상증법 제41조의4', up: /차입|대여|차용|소비대차|자금출처/ },
+  { label: '증여계약서', group: '거래 계약서', side: 'client', src: '이음세무컨설팅 서식(부동산증여계약서) — 민법 제554조·제555조', up: /증여/ },
   { label: '상속재산분할협의서', group: '거래 계약서', side: 'client', src: '민법 제1013조 — 상속인 전원 서명날인', up: /상속/ },
-  { label: '주주총회의사록', group: '거래 계약서', side: 'client', src: '사무소 서식(주주총회의사록) — 상법 제373조', up: /가족법인|가업|법인|주주총회/ }
+  { label: '주주총회의사록', group: '거래 계약서', side: 'client', src: '이음세무컨설팅 서식(주주총회의사록) — 상법 제373조', up: /가족법인|가업|법인|주주총회/ }
 ];
 function nxSformLabelOf_(name){
   const base = String(name || '').replace(/^.*[\\/]/, '').replace(/\.(md|html?|htm|pdf|docx?)$/i, '');
@@ -3641,6 +3641,12 @@ function nxSformInl_(t){
   return nxMdEsc_(t).replace(/&lt;br\s*\/?&gt;/gi, '<br>')
     .replace(/⚠\[확인필요:\s*([^\]]+)\]/g, '<span class="nxf-need">$1</span>')
     .replace(/\{서명\}/g, '<span class="sf-sign">(서명 또는 인)</span>')
+    // [2026-12-02] {동의} = 「□ 동의합니다 □ 동의하지 않습니다」 — 이음챗 서명 화면에서 고객이 하나를 고르는 자리(세무사님 「권장대로 하고 커푸배하라」).
+    //   {고르기:가|나|다} = 같은 모양으로 고를 것을 직접 적음. 종이로 쓸 때는 그냥 네모 칸이다.
+    .replace(/\{동의\}|\{고르기:([^}]+)\}/g, function(m, list){
+      const opts = list ? list.split('|').map(function(s){ return s.trim(); }).filter(Boolean) : ['동의합니다', '동의하지 않습니다'];
+      return '<span class="sf-pick">' + opts.map(function(o){ return '<span class="sf-opt"><span class="sf-box">□</span> ' + o + '</span>'; }).join(' 　 ') + '</span>';
+    })
     .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
 }
 function nxSformTable_(rows){
@@ -55702,6 +55708,20 @@ async function rwSignPackForm_(){
         const cx = (r.left + r.width / 2 - pr.left) / mm, cy = (r.top + r.height / 2 - pr.top) / mm;
         out.spots.push({ p: i, x: Math.max(0, cx - S.w / 2), y: Math.max(0, cy - S.h / 2), w: S.w, h: S.h, k: 'sign' });
       });
+      // [2026-12-02] 고를 자리({동의} — 「□ 동의합니다 □ 동의하지 않습니다」) — 고객이 서명 화면에서 하나를 누르면 그 네모에 표시가 찍힌다.
+      //   자리 = 고를 것 전체, opts = 고를 것마다 누르는 칸(x·y·w·h)과 표시를 찍을 네모(bx·by·bs), label = 앞 글(「위 ○○에」 → 「○○」)
+      pg.querySelectorAll('.sf-pick').forEach(function(pk){
+        const R = function(el){ const r = el.getBoundingClientRect(); return { x: (r.left - pr.left) / mm, y: (r.top - pr.top) / mm, w: r.width / mm, h: r.height / mm }; };
+        const opts = Array.prototype.map.call(pk.querySelectorAll('.sf-opt'), function(o){
+          const a = R(o), b = R(o.querySelector('.sf-box') || o);
+          return { t: String(o.textContent || '').replace(/^\s*□\s*/, '').trim(), x: a.x - 0.8, y: a.y - 0.8, w: a.w + 1.6, h: a.h + 1.6, bx: b.x, by: b.y, bs: Math.max(b.w, b.h) };
+        });
+        if (!opts.length) return;
+        const host = pk.parentNode, before = host ? String(host.textContent || '').split(String(pk.textContent || ''))[0] : '';
+        const label = before.replace(/\s+/g, ' ').trim().replace(/^위\s*/, '').replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s*에\s*$/, '').trim().slice(0, 30) || '고를 칸';
+        const a = R(pk);
+        out.spots.push({ p: i, x: a.x - 1, y: a.y - 1, w: a.w + 2, h: a.h + 2, k: 'pick', label: label, opts: opts });
+      });
       // 위임자 칸 가운데 비었거나 ⚠ 칸 — 고객이 서명 화면에서 적는다(그 자리는 비워서 굳힘)
       pg.querySelectorAll('.nxf-who > div').forEach(function(row){
         // 계약서처럼 — 비었거나 ⚠ 칸은 고객이 적는다. 다만 법인명(상호)은 개인이면 비어 있는 게 맞아 묻지 않는다
@@ -55813,7 +55833,7 @@ async function rwSignRequest_(){
     if (pick == null || pick < 0) return;
     room = rooms[pick];
   }
-  if (!(await nxConfirm_('「' + label + '」을 ' + room.name + ' 님 이음챗으로 보내 서명을 받을까요?\n\n· 고객은 이음챗에서 내용을 끝까지 보고 손가락으로 서명합니다(휴대폰 인증번호로 들어온 분만).\n· 서명본 PDF(끝에 서명 기록 쪽)는 이 사건 「보고서」에 「' + base + '_서명본.pdf」로 저장됩니다.' + (kind === 'contract' ? '\n· 을(수임자) 자리에는 설정의 도장 그림이 찍힙니다.' : '') + (kind === 'contract' ? '\n· 위임자(갑) 칸이 비어 있으면 고객관리의 값으로 먼저 채우고, 그래도 빈 칸은 고객이 서명 화면에서 적습니다.' : kind === 'sform' ? '\n· 고객 서명 자리는 서식의 신청인·청구인·위임자 「(서명 또는 인)」 자리입니다(관청·의뢰인 서식 — 칸은 만들 때 고객관리·설정 값으로 채웠습니다).' : '\n· 세무대리인 칸·명단은 사무실 정보(설정)로, 위임자 칸은 고객관리의 값으로 먼저 채우고, 그래도 빈 위임자 칸은 고객이 서명 화면에서 적습니다.') + '\n· 채운 값은 보내기 전에 드라이브 원본에도 저장합니다.\n· 같은 문서로 보낸 서명 전 요청이 있으면 거두고 새로 보냅니다.', '서명 받기'))) return;
+  if (!(await nxConfirm_('「' + label + '」을 ' + room.name + ' 님 이음챗으로 보내 서명을 받을까요?\n\n· 고객은 이음챗에서 내용을 끝까지 보고 손가락으로 서명합니다(휴대폰 인증번호로 들어온 분만).\n· 서명본 PDF(끝에 서명 기록 쪽)는 이 사건 「보고서」에 「' + base + '_서명본.pdf」로 저장됩니다.' + (kind === 'contract' ? '\n· 을(수임자) 자리에는 설정의 도장 그림이 찍힙니다.' : '') + (kind === 'contract' ? '\n· 위임자(갑) 칸이 비어 있으면 고객관리의 값으로 먼저 채우고, 그래도 빈 칸은 고객이 서명 화면에서 적습니다.' : kind === 'sform' ? '\n· 고객 서명 자리는 서식의 신청인·청구인·위임자 「(서명 또는 인)」 자리입니다(관청·의뢰인 서식 — 칸은 만들 때 고객관리·설정 값으로 채웠습니다).' + (document.querySelector('#renderOut .sf-pick') ? '\n· 「□ 동의합니다 □ 동의하지 않습니다」 칸은 고객이 서명 화면에서 항목마다 하나를 고르고, 고른 네모에 ✓가 찍힙니다.' : '') : '\n· 세무대리인 칸·명단은 사무실 정보(설정)로, 위임자 칸은 고객관리의 값으로 먼저 채우고, 그래도 빈 위임자 칸은 고객이 서명 화면에서 적습니다.') + '\n· 채운 값은 보내기 전에 드라이브 원본에도 저장합니다.\n· 같은 문서로 보낸 서명 전 요청이 있으면 거두고 새로 보냅니다.', '서명 받기'))) return;
   showToast('서명할 문서를 만드는 중…', 'info');
   try {
     let seal = null;

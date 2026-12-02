@@ -3591,6 +3591,20 @@ async function rwSignPackForm_(){
         const cx = (r.left + r.width / 2 - pr.left) / mm, cy = (r.top + r.height / 2 - pr.top) / mm;
         out.spots.push({ p: i, x: Math.max(0, cx - S.w / 2), y: Math.max(0, cy - S.h / 2), w: S.w, h: S.h, k: 'sign' });
       });
+      // [2026-12-02] 고를 자리({동의} — 「□ 동의합니다 □ 동의하지 않습니다」) — 고객이 서명 화면에서 하나를 누르면 그 네모에 표시가 찍힌다.
+      //   자리 = 고를 것 전체, opts = 고를 것마다 누르는 칸(x·y·w·h)과 표시를 찍을 네모(bx·by·bs), label = 앞 글(「위 ○○에」 → 「○○」)
+      pg.querySelectorAll('.sf-pick').forEach(function(pk){
+        const R = function(el){ const r = el.getBoundingClientRect(); return { x: (r.left - pr.left) / mm, y: (r.top - pr.top) / mm, w: r.width / mm, h: r.height / mm }; };
+        const opts = Array.prototype.map.call(pk.querySelectorAll('.sf-opt'), function(o){
+          const a = R(o), b = R(o.querySelector('.sf-box') || o);
+          return { t: String(o.textContent || '').replace(/^\s*□\s*/, '').trim(), x: a.x - 0.8, y: a.y - 0.8, w: a.w + 1.6, h: a.h + 1.6, bx: b.x, by: b.y, bs: Math.max(b.w, b.h) };
+        });
+        if (!opts.length) return;
+        const host = pk.parentNode, before = host ? String(host.textContent || '').split(String(pk.textContent || ''))[0] : '';
+        const label = before.replace(/\s+/g, ' ').trim().replace(/^위\s*/, '').replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s*에\s*$/, '').trim().slice(0, 30) || '고를 칸';
+        const a = R(pk);
+        out.spots.push({ p: i, x: a.x - 1, y: a.y - 1, w: a.w + 2, h: a.h + 2, k: 'pick', label: label, opts: opts });
+      });
       // 위임자 칸 가운데 비었거나 ⚠ 칸 — 고객이 서명 화면에서 적는다(그 자리는 비워서 굳힘)
       pg.querySelectorAll('.nxf-who > div').forEach(function(row){
         // 계약서처럼 — 비었거나 ⚠ 칸은 고객이 적는다. 다만 법인명(상호)은 개인이면 비어 있는 게 맞아 묻지 않는다
@@ -3702,7 +3716,7 @@ async function rwSignRequest_(){
     if (pick == null || pick < 0) return;
     room = rooms[pick];
   }
-  if (!(await nxConfirm_('「' + label + '」을 ' + room.name + ' 님 이음챗으로 보내 서명을 받을까요?\n\n· 고객은 이음챗에서 내용을 끝까지 보고 손가락으로 서명합니다(휴대폰 인증번호로 들어온 분만).\n· 서명본 PDF(끝에 서명 기록 쪽)는 이 사건 「보고서」에 「' + base + '_서명본.pdf」로 저장됩니다.' + (kind === 'contract' ? '\n· 을(수임자) 자리에는 설정의 도장 그림이 찍힙니다.' : '') + (kind === 'contract' ? '\n· 위임자(갑) 칸이 비어 있으면 고객관리의 값으로 먼저 채우고, 그래도 빈 칸은 고객이 서명 화면에서 적습니다.' : kind === 'sform' ? '\n· 고객 서명 자리는 서식의 신청인·청구인·위임자 「(서명 또는 인)」 자리입니다(관청·의뢰인 서식 — 칸은 만들 때 고객관리·설정 값으로 채웠습니다).' : '\n· 세무대리인 칸·명단은 사무실 정보(설정)로, 위임자 칸은 고객관리의 값으로 먼저 채우고, 그래도 빈 위임자 칸은 고객이 서명 화면에서 적습니다.') + '\n· 채운 값은 보내기 전에 드라이브 원본에도 저장합니다.\n· 같은 문서로 보낸 서명 전 요청이 있으면 거두고 새로 보냅니다.', '서명 받기'))) return;
+  if (!(await nxConfirm_('「' + label + '」을 ' + room.name + ' 님 이음챗으로 보내 서명을 받을까요?\n\n· 고객은 이음챗에서 내용을 끝까지 보고 손가락으로 서명합니다(휴대폰 인증번호로 들어온 분만).\n· 서명본 PDF(끝에 서명 기록 쪽)는 이 사건 「보고서」에 「' + base + '_서명본.pdf」로 저장됩니다.' + (kind === 'contract' ? '\n· 을(수임자) 자리에는 설정의 도장 그림이 찍힙니다.' : '') + (kind === 'contract' ? '\n· 위임자(갑) 칸이 비어 있으면 고객관리의 값으로 먼저 채우고, 그래도 빈 칸은 고객이 서명 화면에서 적습니다.' : kind === 'sform' ? '\n· 고객 서명 자리는 서식의 신청인·청구인·위임자 「(서명 또는 인)」 자리입니다(관청·의뢰인 서식 — 칸은 만들 때 고객관리·설정 값으로 채웠습니다).' + (document.querySelector('#renderOut .sf-pick') ? '\n· 「□ 동의합니다 □ 동의하지 않습니다」 칸은 고객이 서명 화면에서 항목마다 하나를 고르고, 고른 네모에 ✓가 찍힙니다.' : '') : '\n· 세무대리인 칸·명단은 사무실 정보(설정)로, 위임자 칸은 고객관리의 값으로 먼저 채우고, 그래도 빈 위임자 칸은 고객이 서명 화면에서 적습니다.') + '\n· 채운 값은 보내기 전에 드라이브 원본에도 저장합니다.\n· 같은 문서로 보낸 서명 전 요청이 있으면 거두고 새로 보냅니다.', '서명 받기'))) return;
   showToast('서명할 문서를 만드는 중…', 'info');
   try {
     let seal = null;
