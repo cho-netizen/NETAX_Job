@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-02 16:28 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-02 16:42 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -5184,7 +5184,7 @@ function nxMdOpenWindow(title, src, opts){
 
   // [2026-11-27 독립 업무처리 6단계] 밖으로 나간 횟수 — fileview.html이 바깥 주소로 나갈 때마다 센 것(Standalone.js sf_ext_stats)
   function loadDashExt_(){
-    callGas('sf_ext_stats', { days: 7 }).then(function(res){
+    nxCacheFirstOnce_('sf_ext_stats', { days: 7 }).then(function(res){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
       var card = document.getElementById('dashExtCard'), box = document.getElementById('dashExtList');
       if (!res || res.error || !res.total){ card.style.display = 'none'; return; }
       card.style.display = '';
@@ -6506,11 +6506,12 @@ function nxMdOpenWindow(title, src, opts){
     var box = function(){ return nxCcEl_('ccSums'); };
     if (!cases.length){ if (box()) box().innerHTML = ''; return; }
     var found = [];
+    var ccCur_ = nxCc_.cur, ccAgain_ = function(){ if (nxCc_.cur === ccCur_ && box()) nxCcLoadSums_(cases); }; // [2026-12-02 여는 속도] 지난 값 먼저 — 새 값이 다르면 같은 고객을 보고 있을 때만 다시
     Promise.all(cases.map(function(c){
-      return callGas('listFolder', { folderId: c.폴더ID }).then(function(r){
+      return nxSwr_('listFolder', { folderId: c.폴더ID }, ccAgain_).then(function(r){
         var md = ((r && r.files) || []).filter(function(f){ return /^상담내용_.*\.md$/.test(f.name); }).sort(function(a, b){ return b.name.localeCompare(a.name); })[0];
         if (!md) return;
-        return callGas('readFile', { fileId: md.id }).then(function(x){
+        return nxSwr_('readFile', { fileId: md.id }, ccAgain_).then(function(x){
           var text = String(x && x.content || '');
           var m = text.match(/## 핵심 요약\s*([\s\S]*?)(\n## |$)/);
           found.push({ caseName: c.사건명, when: md.name.replace(/^상담내용_|\.md$/g, ''), sum: (m ? m[1] : text.slice(0, 400)).trim() });
@@ -6538,7 +6539,7 @@ function nxMdOpenWindow(title, src, opts){
     }
     nxCcPick_();
     // 미리 불러 두기 — 이름을 말하는 동안 받아 둠. 다 받으면 뻔한 후보(지금·최근 사건 고객·오늘 예약)를 위에 보인다
-    var pb = nxCc_.bookings ? Promise.resolve() : callGas('list_bookings', {}).then(function(r){ nxCc_.bookings = (r && r.bookings) || []; }, function(){ nxCc_.bookings = []; });
+    var pb = nxCc_.bookings ? Promise.resolve() : nxSwr_('list_bookings', {}, function(fr){ nxCc_.bookings = (fr && fr.bookings) || []; }).then(function(r){ nxCc_.bookings = (r && r.bookings) || []; }, function(){ nxCc_.bookings = []; });
     Promise.all([nxCcLoad_(), pb]).then(function(){ if (!nxCc_.cur && !(nxCcEl_('ccBody') || {}).querySelector('[data-cc-client]')) nxCcPick_(); }).catch(function(){});
   }
 
@@ -6675,7 +6676,7 @@ function nxMdOpenWindow(title, src, opts){
   function loadBookingList(quiet){
     var box = document.getElementById('bookingList');
     if (!quiet || !(window._bookingAll || []).length) box.innerHTML = '<div class="spinner">불러오는 중…</div>'; // [2026.11.03] 고친 뒤 다시 받을 땐 목록을 비우지 않고 조용히
-    callGas('list_bookings', {}).then(function(res){
+    nxSwr_('list_bookings', {}, function(){ loadBookingList(true); }).then(function(res){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
       window._bookingAll = (res.bookings || []).map(function(b, idx){
         b._rowIndex = idx + 2; // 시트 1행=헤더, 배열 0번째 = 2행
         return b;
@@ -9893,7 +9894,7 @@ function nxMdOpenWindow(title, src, opts){
     var line = document.getElementById('chEumLine');
     if (!line){ line = document.createElement('div'); line.id = 'chEumLine'; line.style.cssText = 'display:flex; flex-wrap:wrap; gap:6px 8px; align-items:center; font-size:12.5px; color:var(--sub); margin-bottom:8px;'; box.parentNode.insertBefore(line, box); }
     line.setAttribute('data-case', c.id); line.textContent = '고객 대화(이음챗) 확인 중…';
-    callGas('eum_admin', { op: 'forCase', caseId: c.id }).then(function(er){
+    nxCacheFirstOnce_('eum_admin', { op: 'forCase', caseId: c.id }).then(function(er){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
       if (line.getAttribute('data-case') !== String(c.id)) return; // 그사이 다른 사건으로 바뀜
       var rooms = (er && er.rooms) || [], absent = (er && er.absent) || [];
       if (!rooms.length && !absent.length){ line.textContent = '고객 대화(이음챗) — 아직 들어온 분이 없습니다.'; return; }
@@ -9931,7 +9932,8 @@ function nxMdOpenWindow(title, src, opts){
     // [2026.09] "내부보고서"/"보고서" 폴더ID를 이름 기반 경로탐색 대신 사건ID로 직접 얻는다
     // (work_getCaseSubfolders — find-or-create라서 이 세션 이전에 만들어진 옛날 사건도
     // 이 호출 한 번으로 자동으로 폴더가 생기고, 고객명이 나중에 바뀌어도 안 깨진다).
-    callGas('get_case_subfolders', { caseId: c.id }).then(function(sub){
+    var chRepAgain_ = function(){ if (String(chSelectedId) === String(c.id) && document.getElementById('chMyReports')) chLoadMyReports_(c); }; // [2026-12-02 여는 속도] 새 값이 지난 값과 다르면 이 칸만 다시
+    nxSwr_('get_case_subfolders', { caseId: c.id }, chRepAgain_).then(function(sub){
     // [2026.10.18 탭연결 1번] 폴더 없는 상담 사건 — 업무유형을 정해 폴더를 만드는 버튼을 같이 보여준다(script.html nxEnsureCaseFolder_)
     if (sub.noFolder && typeof nxEnsureCaseFolder_ === 'function'){
       box.innerHTML = '<div class="log-empty">' + escapeHtml(sub.error) + ' <button type="button" class="ghost-btn" data-ch-make-folder="1">업무유형 정하고 폴더 만들기</button></div>';
@@ -9942,8 +9944,8 @@ function nxMdOpenWindow(title, src, opts){
     }
     if (sub.error){ box.innerHTML = '<div class="log-empty">' + escapeHtml(sub.error) + '</div>'; return; }
     return Promise.all([
-      callGas('listFolder', { folderId: sub.internalFolderId }),
-      callGas('listFolder', { folderId: sub.reportFolderId })
+      nxSwr_('listFolder', { folderId: sub.internalFolderId }, chRepAgain_),
+      nxSwr_('listFolder', { folderId: sub.reportFolderId }, chRepAgain_)
     ]).then(function(results){
       var internalRes = results[0], reportRes = results[1];
       internalRes.folderId = sub.internalFolderId;
@@ -11607,7 +11609,7 @@ function nxMdOpenWindow(title, src, opts){
     var list = LSI_HWP_FOLDERS_.map(function(d){ return { id: d.id, label: d.label, official: false, ref: !!d.ref }; })
       .concat(Object.keys(LSI_OFFICIAL_FOLDERS_).map(function(k){ return { id: LSI_OFFICIAL_FOLDERS_[k], label: '법제처 원본·' + k, official: true }; }));
     Promise.all(list.map(function(d){
-      return callGas('listFolder', { folderId: d.id }).then(function(res){
+      return nxSwr_('listFolder', { folderId: d.id }, function(){ lsiFolderFiles_ = null; lsiFolderLoading_ = false; lsiLoadFolderFiles_(); }).then(function(res){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
         return (res && res.files || []).filter(function(f){ return !d.official || /\.pdf$/i.test(f.name); }).map(function(f){ return { name: f.name, url: f.url, mimeType: f.mimeType, folder: d.label, official: d.official, ref: !!d.ref }; });
       }).catch(function(){ return [{ error: true, folder: d.label }]; });
     })).then(function(lists){
@@ -13568,10 +13570,11 @@ function nxMdOpenWindow(title, src, opts){
     var box = container.querySelector('#ccFlow'); if (!box) return;
     var digits = function(p){ return String(p || '').replace(/\D/g, ''); };
     var phones = [digits(c.전화번호)].concat((c.추가연락처 || []).map(function(x){ return digits(x && (x.전화번호 || x.전화)); })).filter(function(p){ return p.length >= 9; });
+    var ccFlowAgain_ = function(){ if (document.body.contains(box)) loadClientFlow_(c, container); };
     Promise.all([
-      callGas('list_bookings', {}).catch(function(){ return {}; }),
+      nxSwr_('list_bookings', {}, ccFlowAgain_).catch(function(){ return {}; }), // [2026-12-02 여는 속도] 지난 값 먼저
       callGas('work_get_cases', {}).catch(function(){ return {}; }),
-      callGas('client_get_consult_logs', { 고객ID: c.id }).catch(function(){ return {}; })
+      nxSwr_('client_get_consult_logs', { 고객ID: c.id }, ccFlowAgain_).catch(function(){ return {}; })
     ]).then(function(r){
       var rows = [];
       (r[0].bookings || []).forEach(function(b){
@@ -13683,7 +13686,7 @@ function nxMdOpenWindow(title, src, opts){
     // (work_get_cases를 loadClientLogs_와 별도로 한 번 더 부르는 편이, 두 함수의 서로 다른
     // 타이밍에 의존하는 공유 캐시를 만드는 것보다 단순하고 안전하다).
     Promise.all([
-      callGas('client_get_consult_logs', { 고객ID: c.id }),
+      nxSwr_('client_get_consult_logs', { 고객ID: c.id }, function(){ if (document.body.contains(listEl)) loadClientPayments_(c, container); }), // [2026-12-02 여는 속도] 지난 값 먼저
       callGas('work_get_cases', {})
     ]).then(function(results){
       var res = results[0], casesRes = results[1];
@@ -14310,7 +14313,7 @@ function nxMdOpenWindow(title, src, opts){
     var search = document.getElementById('colSearchInput').value.trim();
     var fetchPayload = search ? { search: search } : {};
     fetchPayload.includeMerged = true;
-    callGas('client_get_consult_logs', fetchPayload).then(function(res){
+    nxSwr_('client_get_consult_logs', fetchPayload, function(){ colReloadQuiet_(); }).then(function(res){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
       if (!res || res.error || res.success === false) return;
       colLogsCache_ = res.logs || [];
       colRenderList_();
@@ -14325,7 +14328,7 @@ function nxMdOpenWindow(title, src, opts){
     // 위해) — 다른 화면(대시보드·고객관리·처리개요)은 이 옵션 없이 그대로 호출하므로
     // 자동으로 안 보이고 집계에도 안 잡힌다.
     fetchPayload.includeMerged = true;
-    callGas('client_get_consult_logs', fetchPayload).then(function(res){
+    nxSwr_('client_get_consult_logs', fetchPayload, function(){ colReloadQuiet_(); }).then(function(res){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
       if (res.error || res.success === false){
         colList.innerHTML = '<div class="empty-row">' + escapeHtml(res.error || res.message || '불러오지 못했습니다.') + '</div>';
         return;
@@ -15292,7 +15295,7 @@ function nxMdOpenWindow(title, src, opts){
     var tok = null; try { tok = sessionStorage.getItem('nxManageSessionToken'); } catch (e) {}
     if (!tok) return;
     if (DOCS_TIDY_.caseId !== id){ DOCS_TIDY_.caseId = id; DOCS_TIDY_.data = null; DOCS_TIDY_.open = false; bar.style.display = 'none'; bar.innerHTML = ''; }
-    callGas('case_proc', { caseId: id, step: 'autoTidyStatus' }).then(function(r){
+    nxCacheFirstOnce_('case_proc', { caseId: id, step: 'autoTidyStatus' }).then(function(r){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
       if (docsSelectedCaseId_ !== id || !r || r.error || !r.ok) return;
       DOCS_TIDY_.data = r; docsTidyRender_(); // 남은 펴기·나누기는 job 화면이 열려 있는 동안 뒤에서 한다(aichat.html NXAI_TIDY_ — 넷째 판)
     }).catch(function(){});
@@ -15446,7 +15449,9 @@ function nxMdOpenWindow(title, src, opts){
     updateDocsSelectionBar_();
     var listEl = document.getElementById('docsList');
     listEl.innerHTML = '<div class="spinner">불러오는 중…</div>';
-    callGas('listFolder', { path: docsPath }).then(function(res){
+    var navTok = ++docsNavTok_;
+    nxSwr_('listFolder', { path: docsPath }, function(fr){ docsNavFresh_(navTok, fr); }).then(function(res){ // [2026-12-02 여는 속도] 지난 폴더 목록 먼저, 새 목록이 다르면 목록만 조용히 바꿈
+      if (navTok !== docsNavTok_) return; // 그사이 다른 폴더로 옮김
       if (res.error){ listEl.innerHTML = '<div class="log-empty">' + escapeHtml(res.error) + '</div>'; return; }
       docsPath = res.path || docsPath;
       docsCurrentListing = res;
@@ -15468,7 +15473,9 @@ function nxMdOpenWindow(title, src, opts){
     updateDocsSelectionBar_();
     var listEl = document.getElementById('docsList');
     listEl.innerHTML = '<div class="spinner">불러오는 중…</div>';
-    callGas('listFolder', { folderId: folderId }).then(function(res){
+    var navTok = ++docsNavTok_;
+    nxSwr_('listFolder', { folderId: folderId }, function(fr){ docsNavFresh_(navTok, fr); }).then(function(res){ // [2026-12-02 여는 속도]
+      if (navTok !== docsNavTok_) return; // 그사이 다른 폴더로 옮김
       if (res.error){ listEl.innerHTML = '<div class="log-empty">' + escapeHtml(res.error) + '</div>'; return; }
       docsPath = res.path || [];
       docsCurrentListing = res;
@@ -15494,6 +15501,14 @@ function nxMdOpenWindow(title, src, opts){
     ['folders', 'files'].forEach(function(k){
       d[k] = (d[k] || []).map(function(x){ return want[x.id] ? fn(Object.assign({}, x)) : x; }).filter(Boolean);
     });
+    renderDocsList();
+  }
+  // [2026-12-02 여는 속도] 폴더를 지난 목록으로 먼저 연 뒤 새 목록이 와서 다르면 — 아직 그 폴더를 보고 있을 때만 목록 줄을 조용히 바꾼다(고른 것·자리 그대로)
+  var docsNavTok_ = 0;
+  function docsNavFresh_(tok, res){
+    if (tok !== docsNavTok_ || !res || res.error || !docsCurrentListing) return;
+    if (res.folderId && docsCurrentListing.folderId && res.folderId !== docsCurrentListing.folderId) return;
+    docsCurrentListing.folders = res.folders || []; docsCurrentListing.files = res.files || [];
     renderDocsList();
   }
   var docsQuietTimer_ = null;
@@ -56037,7 +56052,9 @@ function rwRenderCaseReports_(caseId){
   // [2026.11.25] 앞 사건 문서 목록도 같이 비운다 — 예전엔 새 목록이 올 때까지 앞 사건 문서가 이 사건 문서처럼 남았다
   rwCaseFileOptions_ = [];
   refreshDocSelect();
-  callGas('get_case_subfolders', { caseId: caseId }).then(function(sub){
+  // [2026-12-02 여는 속도] 지난 값(폴더 번호·문서 목록)으로 먼저 채우고, 새 값이 다르면 이 사건을 아직 보고 있을 때만 다시 채운다
+  var rwRepAgain_ = function(){ if (rwCurCaseId_() === caseId) rwRenderCaseReports_(caseId); };
+  nxSwr_('get_case_subfolders', { caseId: caseId }, rwRepAgain_).then(function(sub){
     if (rwCurCaseId_() !== caseId) return; // 그사이 다른 사건을 골랐으면 늦게 온 답은 버린다
     // [2026.10.18 탭연결 1번] 폴더 없는 상담 사건 — 막다른 오류 대신 업무유형을 정해 폴더를 만드는 버튼을 준다(script.html nxEnsureCaseFolder_)
     if (sub.noFolder && typeof nxEnsureCaseFolder_ === 'function'){
@@ -56051,12 +56068,12 @@ function rwRenderCaseReports_(caseId){
     // [2026.11.14] 보고서 이름표는 서버 종류표 하나를 따른다(Code.js REPORT_KINDS_ — 넥스 저장·고객 창구와 같은 표)
     if (Array.isArray(sub.reportKinds)) sub.reportKinds.forEach(function(k){ if (k && k.code && k.label) RW_DOC_TYPE_FILENAME_LABELS_[k.code] = k.label; });
     return Promise.all([
-      callGas('listFolder', { folderId: sub.internalFolderId }),
-      callGas('listFolder', { folderId: sub.reportFolderId }),
+      nxSwr_('listFolder', { folderId: sub.internalFolderId }, rwRepAgain_),
+      nxSwr_('listFolder', { folderId: sub.reportFolderId }, rwRepAgain_),
       // [2026.09 신규] 사건 폴더 루트도 같이 훑는다 — memo.html에서 "고객 폴더에 저장"으로
       // 만들어진 "OOO사건.md" 같은 파일은 내부보고서/보고서 하위폴더가 아니라 여기(루트)에
       // 바로 생기는데, 지금까지는 아예 조회하지 않아서 이미 있는 그 파일을 열 방법이 없었다.
-      sub.caseFolderId ? callGas('listFolder', { folderId: sub.caseFolderId }) : Promise.resolve({ files: [] })
+      sub.caseFolderId ? nxSwr_('listFolder', { folderId: sub.caseFolderId }, rwRepAgain_) : Promise.resolve({ files: [] })
     ]).then(function(results){
       if (rwCurCaseId_() !== caseId) return; // 그사이 다른 사건을 골랐으면 늦게 온 목록은 버린다
       var internalRes = results[0], reportRes = results[1], rootRes = results[2];
@@ -56504,10 +56521,11 @@ function rwAiApplyEdit_(id, content){
     document.getElementById('repNewName').value = c.고객명 || '';
     fileSel.disabled = true;
     fileSel.innerHTML = '<option value="">불러오는 중…</option>';
-    callGas('get_case_subfolders', { caseId: c.id }).then(function(sub){
+    var repAgain_ = function(){ if (sel.value === c.id && !fileSel.value) repOnCaseChange_(); }; // [2026-12-02 여는 속도] 지난 값 먼저 — 새 값이 다르면(파일을 아직 안 골랐을 때만) 다시 채움
+    nxSwr_('get_case_subfolders', { caseId: c.id }, repAgain_).then(function(sub){
       if (!sub || sub.error) throw new Error((sub && sub.error) || '');
       // [2026.11.01] 고객에게 여는 파일은 발행 폴더에서만 — 예전엔 내부 폴더(검토서 원본 등)까지 목록에 섞여 잘못 고르면 내부 문서가 고객에게 갔다
-      return Promise.all([callGas('listFolder', { folderId: sub.reportFolderId })]);
+      return Promise.all([nxSwr_('listFolder', { folderId: sub.reportFolderId }, repAgain_)]);
     }).then(function(rs){
       var files = [];
       [['발행', rs[0]]].forEach(function(p){ ((p[1] && p[1].files) || []).forEach(function(f){ files.push({ kind: p[0], f: f }); }); });
@@ -56546,7 +56564,7 @@ function rwAiApplyEdit_(id, content){
   function loadReportList(){
     var box = document.getElementById('repList');
     box.innerHTML = '<div class="spinner">불러오는 중…</div>';
-    callGas('admin_list', {}).then(function(res){
+    nxSwr_('admin_list', {}, function(){ loadReportList(); }).then(function(res){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
       if (res.error || res.success === false){ box.innerHTML = '<div class="empty-row">' + escapeHtml(res.message || res.error || '불러오지 못했습니다.') + '</div>'; return; }
       var list = res.customers || [];
       window._reportListCache = list;
@@ -56880,7 +56898,8 @@ function rwAiApplyEdit_(id, content){
 
   function generalMemoParentPath_(){
     if (netaxRootPathCache) return Promise.resolve(netaxRootPathCache);
-    return callGas('getNetaxRootPath', {}).then(function(data){
+    // [2026-12-02 여는 속도] 「0 NETAX」 위치도 지난 값 먼저 — 새 값이 다르면(폴더를 옮긴 드문 때) 위치를 고치고 메모 목록을 다시 받는다
+    return nxSwr_('getNetaxRootPath', {}, function(fr){ if (fr && !fr.error && Array.isArray(fr.path)){ netaxRootPathCache = fr.path; refreshGeneralMemoList(); } }).then(function(data){
       if (data && !data.error && Array.isArray(data.path)){
         netaxRootPathCache = data.path;
         return netaxRootPathCache;
@@ -57145,7 +57164,7 @@ function rwAiApplyEdit_(id, content){
   function refreshGeneralMemoList(){
     comboEntries = [];
     return generalMemoPath_().then(function(path){
-      return callGas('listGeneralMemos', { path: path });
+      return nxSwr_('listGeneralMemos', { path: path }, function(){ refreshGeneralMemoList(); }); /* [2026-12-02 여는 속도] 지난 값 먼저 */
     }).then(function(listing){
       allNotebooks = listing.notebooks || [];
       (listing.files || []).forEach(function(f){
@@ -58701,7 +58720,7 @@ function rwAiApplyEdit_(id, content){
   //  글로 불러올 수 있는 양식(.md 등)만 보인다(지금 양식 27개 모두 글).
   function memoReqLoadTemplates_(){
     memoReqTemplateSelectEl.innerHTML = '<option value="">양식</option>'; memoReqTemplateSelectEl.title = '양식 목록을 불러오는 중…';
-    callGas('listCaseTemplates', {}).then(function(res){
+    nxSwr_('listCaseTemplates', {}, function(){ if (!memoReqTemplateSelectEl.value) memoReqLoadTemplates_(); }).then(function(res){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
       if (res.error){ memoReqTemplateSelectEl.innerHTML = '<option value="">양식</option>'; memoReqTemplateSelectEl.title = '양식 목록을 불러오지 못했습니다: ' + res.error; return; }
       memoReqTemplates_ = (res.templates || []).filter(function(t){ return t.isText; });
       if (!memoReqTemplates_.length){
@@ -59306,7 +59325,7 @@ function rwAiApplyEdit_(id, content){
     }
     function rhLoadFiles_(){
       document.getElementById('rhFileListWrap').innerHTML = '<div class="spinner">불러오는 중…</div>';
-      return callGas('list_all_reports', {}).then(function(res){
+      return nxSwr_('list_all_reports', {}, function(){ rhLoadFiles_(); }).then(function(res){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
         rhAllFiles_ = res.files || [];
         rhRenderFileList_(rhAllFiles_);
         rhRefreshContentSourceOptions_();
@@ -59497,7 +59516,7 @@ function rwAiApplyEdit_(id, content){
     var rhTemplateLoaded_ = false;
     function rhLoadTemplateReview_(){
       document.getElementById('rhTemplateResult').innerHTML = '<div class="spinner">불러오는 중…</div>';
-      callGas('get_latest_template_review', {}).then(function(res){
+      nxCacheFirstOnce_('get_latest_template_review', {}).then(function(res){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
         document.getElementById('rhTemplateResult').textContent = res.error || res.content || '결과가 없습니다.';
       }).catch(function(e){
         document.getElementById('rhTemplateResult').textContent = '오류: ' + (e && e.message ? e.message : e);
@@ -59537,7 +59556,7 @@ function rwAiApplyEdit_(id, content){
     function rhLoadShorts_(){
       var wrap = document.getElementById('rhShortsWrap');
       wrap.innerHTML = '<div class="spinner">불러오는 중…</div>';
-      callGas('shorts_list', {}).then(function(res){
+      nxSwr_('shorts_list', {}, function(){ rhLoadShorts_(); }).then(function(res){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
         if (!res || res.error){ wrap.innerHTML = '<div class="empty-row">쇼츠 폴더를 읽지 못했습니다: ' + esc((res && res.error) || '응답 없음') + '</div>'; return; }
         rhShortsData_ = res;
         var chip = function(on, label){ return '<span style="display:inline-block; padding:1px 7px; margin:1px 2px; border-radius:10px; font-size:11.5px; ' + (on ? 'background:#eef1f7; color:#0D1B3D;' : 'background:#f1f1f3; color:#999;') + '">' + (on ? '✓ ' : '') + label + '</span>'; };
@@ -59959,7 +59978,7 @@ function rwAiApplyEdit_(id, content){
     tgLoad_();
   }
   function tgLoad_(){
-    return callGas('tax_gap_list', {}).then(function(r){
+    return nxSwr_('tax_gap_list', {}, function(){ tgLoad_(); }).then(function(r){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
       if (!r || !r.success){ document.getElementById('tgRows').innerHTML = '<tr><td colspan="3" style="color:var(--danger,#b3261e);">' + tgEsc_((r && r.error) || '불러오지 못함') + '</td></tr>'; return; }
       TG_.items = r.items || []; TG_.fields = r.분야들 || []; TG_.sections = r.절들 || [];
       var fs = document.getElementById('tgFieldFilter'), keep = fs.value;
@@ -61321,7 +61340,7 @@ function rwAiApplyEdit_(id, content){
   function loadList(){
     var box = $('rsList'); if (!box) return;
     box.innerHTML = '<div class="spinner">불러오는 중…</div>';
-    callGas('receipt_sms_list', {}).then(function(res){
+    nxSwr_('receipt_sms_list', {}, function(){ loadList(); }).then(function(res){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
       if (!res || res.success === false){ box.innerHTML = '<div class="log-empty">' + esc((res && (res.message || res.error)) || '목록을 읽지 못했습니다.') + '</div>'; return; }
       RS.files = res.files || [];
       if (!RS.files.length){ box.innerHTML = '<div class="log-empty">「1 상담사건」 폴더에 현금영수증 PDF가 없습니다.</div>'; return; }
@@ -61636,7 +61655,7 @@ function rwAiApplyEdit_(id, content){
         var tok = ''; try { tok = sessionStorage.getItem('nxManageSessionToken') || ''; } catch (e) {}
         if (!tok || busy || (!force && Date.now() - lastAt < 60000)) return; // 로그인 전에는 서버를 부르지 않는다
         busy = true; lastAt = Date.now(); st.textContent = '불러오는 중…';
-        callGas('tg_status', {}).then(function(r){ busy = false; paint(r); }).catch(function(e){ busy = false; st.textContent = '불러오지 못했습니다: ' + nxErrText_(e); });
+        nxCacheFirstOnce_('tg_status', {}).then(function(r){ busy = false; paint(r); }) /* [2026-12-02 여는 속도] 지난 값 먼저 */.catch(function(e){ busy = false; st.textContent = '불러오지 못했습니다: ' + nxErrText_(e); });
       }
       function act(action, doneMsg, confirmMsg){
         if (confirmMsg && !nxConfirmGate_('stTg_' + action, confirmMsg)) return;
@@ -62469,7 +62488,7 @@ function rwAiApplyEdit_(id, content){
     var bugList = document.getElementById('stBugList');
     function loadBugs(){
       bugList.textContent = '불러오는 중…';
-      callGas('ai_list_bugs', {}).then(function(res){
+      nxCacheFirstOnce_('ai_list_bugs', {}).then(function(res){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
         var es = (res && res.entries) || [];
         if (!es.length){ bugList.textContent = '기록된 오류가 없습니다.'; return; }
         bugList.innerHTML = '<div style="margin-bottom:4px;">전체 ' + (res.total || es.length) + '건 중 최근 ' + es.length + '건</div>' + es.map(function(e){
@@ -63207,7 +63226,7 @@ function rwAiApplyEdit_(id, content){
     if (!force && saState_.loadedAt && Date.now() - saState_.loadedAt < 15000) return;
     saState_.loading = true;
     if (!saState_.items.length) box.innerHTML = '<div class="settings-tool-desc">불러오는 중…</div>';
-    callGas('sysadmin_list', {}).then(function(res){
+    nxCacheFirstOnce_('sysadmin_list', {}).then(function(res){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
       saState_.loading = false;
       if (!res || res.error){ box.innerHTML = '<div class="sa-warn">목록을 불러오지 못했습니다: ' + saEsc_(res && res.error || '응답 없음') + '</div><div class="sa-tools"><button type="button" class="ghost-btn" data-sa-act="reload">새로고침</button></div>'; return; }
       saState_.loadedAt = Date.now();
@@ -63286,7 +63305,7 @@ function rwAiApplyEdit_(id, content){
   }
   function saKeyLoad_(){
     var b = document.getElementById('saKeyBox'); if (!b) return;
-    callGas('key_status', {}).then(function(res){
+    nxCacheFirstOnce_('key_status', {}).then(function(res){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
       if (!res || res.error || !res.success){ b.innerHTML = '<div class="sa-warn">열쇠 목록을 불러오지 못했습니다: ' + saEsc_(res && res.error || '응답 없음') + '</div>'; return; }
       b.innerHTML = saKeyHtml_(res);
     }).catch(function(err){ b.innerHTML = '<div class="sa-warn">열쇠 목록을 불러오지 못했습니다: ' + saEsc_(err && err.message || String(err)) + '</div>'; });
@@ -63304,7 +63323,7 @@ function rwAiApplyEdit_(id, content){
   function saAuditBox_(){ return document.getElementById('saAuditBox'); }
   function saAuditSet_(html){ saAudit_.html = html; var b = saAuditBox_(); if (b) b.innerHTML = html; }
   function saAuditLoad_(){
-    callGas('sysaudit_result', {}).then(function(res){
+    nxCacheFirstOnce_('sysaudit_result', {}).then(function(res){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
       if (!res || res.error){ saAuditSet_('<details class="kh-sec" open><summary class="nx-l3">규칙·AI 점검 — ⚠ 결과를 못 불러옴</summary><div class="sa-warn">점검 결과를 불러오지 못했습니다: ' + saEsc_(res && res.error || '응답 없음') + '</div>' + saAuditBtns_(null) + '</details>'); return; }
       saAudit_.data = res;
       saAuditSet_(saAuditHtml_(res));
@@ -63670,7 +63689,7 @@ function rwAiApplyEdit_(id, content){
     if (!force && kh_.loadedAt && Date.now() - kh_.loadedAt < 15000) return;
     kh_.loading = true;
     if (!kh_.status) box.innerHTML = '<div class="kh-note">📚 지침·템플릿 정비 불러오는 중…</div>';
-    callGas('knh_status', {}).then(function(res){
+    nxCacheFirstOnce_('knh_status', {}).then(function(res){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
       kh_.loading = false;
       if (!res || res.error){ box.innerHTML = '<div class="kh-warn">📚 지침·템플릿 정비를 불러오지 못했습니다: ' + esc_(res && res.error || '응답 없음') + '</div>'; return; }
       kh_.status = res; kh_.loadedAt = Date.now(); render_();
@@ -65543,7 +65562,8 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   function nxAiLoadConvList_(isRetry){
     nxAiListState = 'loading';
     nxAiRenderConvList_();
-    return callGas('ai_conv_list', {}).then(function(res){
+    // [2026-12-02 여는 속도] 대화 목록·work 대화기록은 지난 값 먼저 — 새 값이 다르면 목록만 다시 그린다
+    return nxSwr_('ai_conv_list', {}, function(fr){ if (fr && !fr.error){ nxAiConvList = fr.conversations || []; nxAiConvFolderId = fr.folderId || nxAiConvFolderId; nxAiRenderConvList_(); } }).then(function(res){
       if (!res || res.error) throw new Error(res && res.error || '응답 없음');
       nxAiConvList = res.conversations || [];
       nxAiConvFolderId = res.folderId || null;
@@ -65551,7 +65571,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       nxAiRenderConvList_();
       // work 대화기록은 드라이브 전체 검색이라 느리므로 뒤이어 따로 받아 덧붙인다.
       nxAiWorkLoading = true; nxAiRenderConvList_();
-      return callGas('ai_work_histories', {}).then(function(w){
+      return nxSwr_('ai_work_histories', {}, function(fw){ if (fw && !fw.error){ nxAiWorkList = fw.workHistories || []; nxAiWorkUpdated = {}; (fw.updatedImports || []).forEach(function(id){ nxAiWorkUpdated[id] = true; }); nxAiRefreshSyncUi_(); nxAiRenderConvList_(); } }).then(function(w){
         nxAiWorkLoading = false;
         if (w && !w.error){
           nxAiWorkList = w.workHistories || [];
@@ -67378,7 +67398,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     var box = nxAiEl_('nxAiUsageBox'); if (!box) return;
     var free = {}; try{ free = JSON.parse(nxAiLs_(nxAiFreeKey_()) || '{}'); }catch(e){}
     box.innerHTML = '<div class="nxai-muted">이번 달 사용량 불러오는 중…</div>';
-    callGas('ai_usage_month', {}).then(function(res){
+    nxCacheFirstOnce_('ai_usage_month', {}).then(function(res){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
       if (!res || !res.data) throw new Error('응답 이상');
       var rows = [['⚡ 바로 처리 (토큰 0, 이 기기)', free.local || 0, '0원'], ['🔮 제미니 (무료, 이 기기)', free.gem || 0, '0원']];
       var total = 0;
@@ -73652,15 +73672,75 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       }
     };
   };
-  // [2026-12-02 여는 속도] 이 화면에서 그 조회를 처음 할 때만 「지난 값 먼저」, 그 뒤(저장·지우기 뒤 다시 읽기)엔 서버 답만 — 방금 고친 것이 옛 값으로 깜박이지 않게.
-  //  받은 값은 늘 기기에 남겨 다음에 열 때 먼저 보인다. 돌려주는 것은 .then(fn)만 쓰는 것(Promise.all에 넣지 말 것 — 지난 값만 받고 끝난다).
-  var nxFirstSeen_ = {};
-  window.nxCacheFirstOnce_ = function(action, payload, where){
-    var key = 'gas_' + action + (payload && Object.keys(payload).length ? '_' + JSON.stringify(payload) : '');
-    if (!nxFirstSeen_[key]){ nxFirstSeen_[key] = 1; return window.nxCacheFirst_(action, payload, where); }
-    var p = callGas(action, payload || {});
-    p.then(function(r){ if (r && !r.error) window.nxLocalCache_.set(key, r); }, function(){});
+  // [2026-12-02 여는 속도 — 모든 화면] 세무사님 "체감속도 향상방안을 모든 상황에 적용하라" — 화면·탭·사건을 열 때 저절로 나가는 읽기는 모두
+  //  「이 기기에 남겨 둔 지난 값 먼저 → 뒤에서 새 값」으로 한다. 두 가지 쓰임:
+  //   · nxSwr_(action, payload, rerun)  — 프라미스로 지난 값을 한 번 주고, 새 값이 와서 지난 값과 다르면 rerun(새 값)을 부른다.
+  //        rerun 안에서 같은 조회를 다시 하면 방금 받은 새 값을 그대로 받는다(서버를 또 부르지 않음) — 그래서 rerun은 보통 그 화면의 불러오기 함수다.
+  //   · nxCacheFirstOnce_(action, payload, where).then(fn) — fn이 지난 값으로 한 번, 새 값으로 또 한 번 불린다(Promise.all에 넣지 말 것).
+  //  지난 값을 주지 않고 서버 답을 기다리는 때: ① 기기에 남긴 값이 없을 때 ② 이 화면에서 그 조회를 마지막으로 받은 뒤 저장이 한 번이라도 나갔을 때
+  //  (방금 고친 것이 옛 값으로 깜박이지 않게) ③ 로그인 전. 30초 안에 받은 값이면 서버를 다시 부르지 않는다.
+  var nxWriteSeq_ = 0, nxSwrSeq_ = {}, nxSwrAt_ = {}, nxSwrFresh_ = {}, nxSwrFlight_ = {};
+  var NX_SWR_READ_RE_ = /(^|_)(get|list|search|read|lookup|load|check|status|stats|index|result|usage|histories|candidates|count|ping)/i;
+  var NX_SWR_QUIET_WRITE_RE_ = /^(place_save|ai_log_bug|ai_conv_save|sf_ext_log|corr_log|save_times|nx_cmd_use)$/;
+  // 전체 저장 수를 올리지 않는 잦은 저장(넥스 대화 저장·이어 보기 자리 등)은 그 저장이 닿는 조회만 「저장 뒤」로 표시한다
+  var NX_SWR_TOUCH_ = { ai_conv_save: 'gas_ai_conv', place_save: 'gas_place', nx_cmd_use: 'gas_nx_cmd' };
+  function nxIsWrite_(action, payload){
+    if (NX_SWR_TOUCH_[action]) Object.keys(nxSwrSeq_).forEach(function(k){ if (k.indexOf(NX_SWR_TOUCH_[action]) === 0) nxSwrSeq_[k] = -1; });
+    if (NX_SWR_READ_RE_.test(action) || NX_SWR_QUIET_WRITE_RE_.test(action)) return false;
+    if (action === 'case_proc') return !(payload && /^(view|ledger|ledgerFlow|autoTidyStatus|autoTidyGet|status|aiCost|readList|facts|fixView|ledgerJudgeList|reviewNotes|readerToken|autoTidyJob|autoTidySeen)$/.test(String(payload.step || '')));
+    if (action === 'eum_admin') return !(payload && /^(rooms|forCase)$/.test(String(payload.op || '')));
+    return true;
+  }
+  function nxSwrKey_(action, payload){ return 'gas_' + action + (payload && Object.keys(payload).length ? '_' + JSON.stringify(payload) : ''); }
+  function nxSwrCanStale_(key){
+    var tok = null; try { tok = sessionStorage.getItem('nxManageSessionToken'); } catch (e) {}
+    return !!tok && (nxSwrSeq_[key] === undefined || nxSwrSeq_[key] === nxWriteSeq_);
+  }
+  function nxSwrFetch_(action, payload, key){
+    var seq = nxWriteSeq_;
+    var p = callGas(action, payload || {}).then(function(r){
+      if (r && !r.error){ window.nxLocalCache_.set(key, r); nxSwrSeq_[key] = seq; nxSwrAt_[key] = Date.now(); }
+      return r;
+    });
+    nxSwrFlight_[key] = p; var done = function(){ if (nxSwrFlight_[key] === p) delete nxSwrFlight_[key]; }; p.then(done, done);
     return p;
+  }
+  window.nxSwr_ = function(action, payload, rerun){
+    var key = nxSwrKey_(action, payload);
+    if (key in nxSwrFresh_){ var f = nxSwrFresh_[key]; delete nxSwrFresh_[key]; return Promise.resolve(JSON.parse(JSON.stringify(f))); }
+    var old = nxSwrCanStale_(key) ? window.nxLocalCache_.get(key) : null;
+    if (!old) return nxSwrFetch_(action, payload, key);
+    var give = Promise.resolve(JSON.parse(JSON.stringify(old.r)));
+    if (nxSwrSeq_[key] !== undefined && Date.now() - (nxSwrAt_[key] || 0) < 30000) return give; // 방금 받은 값
+    var flying = nxSwrFlight_[key];
+    if (flying && flying.nxRerun_ !== undefined){ flying.nxRerun_ = rerun || null; return give; } // 같은 조회가 뒤에서 도는 중 — 끝나면 마지막 화면만 다시 그림
+    nxSharedBusy_++; nxSharedChip_();
+    var p = nxSwrFetch_(action, payload, key); p.nxRerun_ = rerun || null;
+    p.then(function(r){
+      if (!r || r.error){ nxSharedFail_ = 1; return; }
+      nxSharedFail_ = 0;
+      var now = window.nxLocalCache_.get(key);
+      if (now && now.t !== old.t && JSON.stringify(now.r) === JSON.stringify(old.r)) return; // 달라진 것 없음
+      if (!p.nxRerun_) return;
+      nxSwrFresh_[key] = r;
+      try { p.nxRerun_(r); } catch (e) {}
+      delete nxSwrFresh_[key];
+    }, function(){ nxSharedFail_ = 1; }).then(function(){ nxSharedBusy_--; nxSharedChip_(); });
+    return give;
+  };
+  window.nxCacheFirstOnce_ = function(action, payload, where){
+    var key = nxSwrKey_(action, payload);
+    var old = nxSwrCanStale_(key) ? window.nxLocalCache_.get(key) : null;
+    if (old && nxSwrSeq_[key] !== undefined && Date.now() - (nxSwrAt_[key] || 0) < 30000) return Promise.resolve(JSON.parse(JSON.stringify(old.r)));
+    var p = nxSwrFetch_(action, payload, key);
+    if (!old) return p;
+    return {
+      then: function(fn){
+        var host = where ? document.getElementById(where) : null;
+        try { fn(JSON.parse(JSON.stringify(old.r)), { stale: true, t: old.t }); if (host) { nxStaleClear_(host); nxStaleMark_(host, old.t); } } catch (e) {}
+        return p.then(function(r){ if (host) nxStaleClear_(host); return fn(r, { stale: false }); }, function(e){ if (host) nxStaleClear_(host); throw e; });
+      }
+    };
   };
   // [2026.11.13 5차 사] 자주 안 바뀌는 상태(배포 상태·밤 점검·판정 대기)는 이 기기에 받은 지 maxAgeMs 안이면 서버를 아예 부르지 않는다 —
   //  대시보드를 열 때마다 배포 상태 16~34초·밤 점검 13~34초가 job 서버를 붙잡아 전체 표시가 17~37초였다(오류 기록 65건, 11-05~11-13)
@@ -73900,7 +73980,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   var CALLGAS_LIST_WRITE_RE_ = /^(work_|client_|case_|booking_|link_booking|taxpayer_|approve|reject|saveCase|ensure_case|ledger_|family_|createFolder|moveItem|renameItem|deleteItem|restoreItem)/;
   // [2026-12-02 여는 속도] 사건처리(case_proc)의 「보기」(현황 view·장부 ledger·장부 띠 ledgerFlow·저절로 정리 줄 autoTidyStatus)는 읽기인데 이름이 case_로 시작해 저장으로 세었다 — 사건을 열 때마다 목록 기억이 지워져 다음 화면이 목록을 다시 기다렸다
   function callGasTouchesLists_(action, payload){
-    if (action === 'case_proc' && payload && /^(view|ledger|ledgerFlow|autoTidyStatus)$/.test(String(payload.step || ''))) return false;
+    if (action === 'case_proc' && payload && /^(view|ledger|ledgerFlow|autoTidyStatus|readerToken|autoTidyJob|autoTidySeen)$/.test(String(payload.step || ''))) return false; // readerToken·autoTidyJob·autoTidySeen = 사건을 열면 화면이 뒤에서 혼자 부르는 것(사건 줄을 고치지 않음)
     return CALLGAS_LIST_WRITE_RE_.test(action) && !CALLGAS_READONLY_RE_.test(action);
   }
   // [2026.11.14 밤 내부검토서 갱신] 세무사님 "자동 업데이트는 컴퓨터가 꺼져 있고, 야간에만 한다" — job이 켜져 있는 동안 10분마다 서버에 흔적을 남긴다.
@@ -73924,7 +74004,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     var c = document.getElementById('nxFreshChip');
     if (!nxSharedBusy_ && !nxSharedFail_){ if (c) c.remove(); return; }
     if (!c){ c = document.createElement('div'); c.id = 'nxFreshChip'; c.style.cssText = 'position:fixed; left:8px; bottom:8px; z-index:9000; padding:3px 9px; border-radius:11px; font-size:11.5px; background:rgba(40,40,40,.78); color:#fff; pointer-events:none;'; document.body.appendChild(c); }
-    c.textContent = nxSharedBusy_ ? '⏳ 지난 목록으로 먼저 보이는 중 — 새로 받는 중' : '⚠ 새 목록을 받지 못해 지난 목록을 보이는 중';
+    c.textContent = nxSharedBusy_ ? '⏳ 지난 값으로 먼저 보이는 중 — 새로 받는 중' : '⚠ 새 값을 받지 못해 지난 값을 보이는 중';
   }
   function nxSharedFromServer_(action){
     var listKey = CALLGAS_SHARED_READS_[action];
@@ -74006,6 +74086,11 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     try { document.dispatchEvent(new CustomEvent('nx-lists-fresh', { detail: { list: listKey, changed: diff.changed, added: diff.added, removed: diff.removed } })); } catch (e) {}
   }
   function callGas(action, payload){
+    // [2026-12-02 여는 속도 — 모든 화면] 저장이 나가면(시작·끝) 세어 둔다 — 그 뒤 처음 읽는 조회는 지난 값 없이 서버 답을 기다린다(nxSwrCanStale_)
+    if (nxIsWrite_(action, payload)){ nxWriteSeq_++; var nxBump_ = function(){ nxWriteSeq_++; }; return callGasInner_(action, payload).then(function(r){ nxBump_(); return r; }, function(e){ nxBump_(); throw e; }); }
+    return callGasInner_(action, payload);
+  }
+  function callGasInner_(action, payload){
     var isPlain = !payload || Object.keys(payload).length === 0;
     if (CALLGAS_SHARED_READS_[action] && isPlain){
       var hit = callGasShared_[action];
@@ -76190,7 +76275,10 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       if (!el.offsetParent) return; // 보이지 않는 화면은 부르지 않는다
       var id = ''; try { id = String(el._getCaseId() || ''); } catch (e) { id = ''; }
       if (!id) { if (el._shownId !== '') { el._shownId = ''; el.querySelector('.nx-lg-body').textContent = '사건을 고르면 장부가 보입니다'; } return; }
-      var old = NX_LG_.cache[id], stale = !old || (Date.now() - old.t > 120000 && document.visibilityState === 'visible');
+      var old = NX_LG_.cache[id];
+      // [2026-12-02 여는 속도] 이 화면에서 처음 보는 사건이면 기기에 남겨 둔 지난 장부 띠로 먼저 그린다(새 값은 아래에서 뒤이어 받음)
+      if (!old){ try { var dv = window.nxLocalCache_.get('gas_case_proc_' + JSON.stringify({ caseId: id, step: 'ledgerFlow' })); if (dv && dv.r) old = NX_LG_.cache[id] = { t: 0, r: dv.r, loading: false }; } catch (e) {} }
+      var stale = !old || (Date.now() - old.t > 120000 && document.visibilityState === 'visible');
       if (el._shownId === id && !stale) return;
       if (old && el._shownId !== id) nxLedgerStripRender_(el, id, old.r);
       el._shownId = id;
@@ -76199,6 +76287,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       NX_LG_.cache[id] = { t: Date.now(), r: old ? old.r : null, loading: true };
       callGas('case_proc', { caseId: id, step: 'ledgerFlow' }).then(function(r){
         NX_LG_.cache[id] = { t: Date.now(), r: r, loading: false };
+        try { if (r && !r.error) window.nxLocalCache_.set('gas_case_proc_' + JSON.stringify({ caseId: id, step: 'ledgerFlow' }), r); } catch (e) {}
         NX_LG_.strips.forEach(function(s){ if (s._shownId === id) nxLedgerStripRender_(s, id, r); });
       }).catch(function(){ NX_LG_.cache[id] = { t: Date.now(), r: old ? old.r : null, loading: false }; });
     });

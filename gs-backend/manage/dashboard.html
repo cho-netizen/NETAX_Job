@@ -680,7 +680,7 @@
 
   // [2026-11-27 독립 업무처리 6단계] 밖으로 나간 횟수 — fileview.html이 바깥 주소로 나갈 때마다 센 것(Standalone.js sf_ext_stats)
   function loadDashExt_(){
-    callGas('sf_ext_stats', { days: 7 }).then(function(res){
+    nxCacheFirstOnce_('sf_ext_stats', { days: 7 }).then(function(res){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
       var card = document.getElementById('dashExtCard'), box = document.getElementById('dashExtList');
       if (!res || res.error || !res.total){ card.style.display = 'none'; return; }
       card.style.display = '';

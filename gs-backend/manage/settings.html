@@ -126,7 +126,7 @@
         var tok = ''; try { tok = sessionStorage.getItem('nxManageSessionToken') || ''; } catch (e) {}
         if (!tok || busy || (!force && Date.now() - lastAt < 60000)) return; // 로그인 전에는 서버를 부르지 않는다
         busy = true; lastAt = Date.now(); st.textContent = '불러오는 중…';
-        callGas('tg_status', {}).then(function(r){ busy = false; paint(r); }).catch(function(e){ busy = false; st.textContent = '불러오지 못했습니다: ' + nxErrText_(e); });
+        nxCacheFirstOnce_('tg_status', {}).then(function(r){ busy = false; paint(r); }) /* [2026-12-02 여는 속도] 지난 값 먼저 */.catch(function(e){ busy = false; st.textContent = '불러오지 못했습니다: ' + nxErrText_(e); });
       }
       function act(action, doneMsg, confirmMsg){
         if (confirmMsg && !nxConfirmGate_('stTg_' + action, confirmMsg)) return;
@@ -959,7 +959,7 @@
     var bugList = document.getElementById('stBugList');
     function loadBugs(){
       bugList.textContent = '불러오는 중…';
-      callGas('ai_list_bugs', {}).then(function(res){
+      nxCacheFirstOnce_('ai_list_bugs', {}).then(function(res){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
         var es = (res && res.entries) || [];
         if (!es.length){ bugList.textContent = '기록된 오류가 없습니다.'; return; }
         bugList.innerHTML = '<div style="margin-bottom:4px;">전체 ' + (res.total || es.length) + '건 중 최근 ' + es.length + '건</div>' + es.map(function(e){

@@ -782,7 +782,8 @@
   function nxAiLoadConvList_(isRetry){
     nxAiListState = 'loading';
     nxAiRenderConvList_();
-    return callGas('ai_conv_list', {}).then(function(res){
+    // [2026-12-02 여는 속도] 대화 목록·work 대화기록은 지난 값 먼저 — 새 값이 다르면 목록만 다시 그린다
+    return nxSwr_('ai_conv_list', {}, function(fr){ if (fr && !fr.error){ nxAiConvList = fr.conversations || []; nxAiConvFolderId = fr.folderId || nxAiConvFolderId; nxAiRenderConvList_(); } }).then(function(res){
       if (!res || res.error) throw new Error(res && res.error || '응답 없음');
       nxAiConvList = res.conversations || [];
       nxAiConvFolderId = res.folderId || null;
@@ -790,7 +791,7 @@
       nxAiRenderConvList_();
       // work 대화기록은 드라이브 전체 검색이라 느리므로 뒤이어 따로 받아 덧붙인다.
       nxAiWorkLoading = true; nxAiRenderConvList_();
-      return callGas('ai_work_histories', {}).then(function(w){
+      return nxSwr_('ai_work_histories', {}, function(fw){ if (fw && !fw.error){ nxAiWorkList = fw.workHistories || []; nxAiWorkUpdated = {}; (fw.updatedImports || []).forEach(function(id){ nxAiWorkUpdated[id] = true; }); nxAiRefreshSyncUi_(); nxAiRenderConvList_(); } }).then(function(w){
         nxAiWorkLoading = false;
         if (w && !w.error){
           nxAiWorkList = w.workHistories || [];
@@ -2617,7 +2618,7 @@
     var box = nxAiEl_('nxAiUsageBox'); if (!box) return;
     var free = {}; try{ free = JSON.parse(nxAiLs_(nxAiFreeKey_()) || '{}'); }catch(e){}
     box.innerHTML = '<div class="nxai-muted">이번 달 사용량 불러오는 중…</div>';
-    callGas('ai_usage_month', {}).then(function(res){
+    nxCacheFirstOnce_('ai_usage_month', {}).then(function(res){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
       if (!res || !res.data) throw new Error('응답 이상');
       var rows = [['⚡ 바로 처리 (토큰 0, 이 기기)', free.local || 0, '0원'], ['🔮 제미니 (무료, 이 기기)', free.gem || 0, '0원']];
       var total = 0;

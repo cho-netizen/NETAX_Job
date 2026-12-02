@@ -102,7 +102,7 @@
   function loadBookingList(quiet){
     var box = document.getElementById('bookingList');
     if (!quiet || !(window._bookingAll || []).length) box.innerHTML = '<div class="spinner">불러오는 중…</div>'; // [2026.11.03] 고친 뒤 다시 받을 땐 목록을 비우지 않고 조용히
-    callGas('list_bookings', {}).then(function(res){
+    nxSwr_('list_bookings', {}, function(){ loadBookingList(true); }).then(function(res){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
       window._bookingAll = (res.bookings || []).map(function(b, idx){
         b._rowIndex = idx + 2; // 시트 1행=헤더, 배열 0번째 = 2행
         return b;

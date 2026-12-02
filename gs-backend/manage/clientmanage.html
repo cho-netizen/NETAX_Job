@@ -614,10 +614,11 @@
     var box = container.querySelector('#ccFlow'); if (!box) return;
     var digits = function(p){ return String(p || '').replace(/\D/g, ''); };
     var phones = [digits(c.전화번호)].concat((c.추가연락처 || []).map(function(x){ return digits(x && (x.전화번호 || x.전화)); })).filter(function(p){ return p.length >= 9; });
+    var ccFlowAgain_ = function(){ if (document.body.contains(box)) loadClientFlow_(c, container); };
     Promise.all([
-      callGas('list_bookings', {}).catch(function(){ return {}; }),
+      nxSwr_('list_bookings', {}, ccFlowAgain_).catch(function(){ return {}; }), // [2026-12-02 여는 속도] 지난 값 먼저
       callGas('work_get_cases', {}).catch(function(){ return {}; }),
-      callGas('client_get_consult_logs', { 고객ID: c.id }).catch(function(){ return {}; })
+      nxSwr_('client_get_consult_logs', { 고객ID: c.id }, ccFlowAgain_).catch(function(){ return {}; })
     ]).then(function(r){
       var rows = [];
       (r[0].bookings || []).forEach(function(b){
@@ -729,7 +730,7 @@
     // (work_get_cases를 loadClientLogs_와 별도로 한 번 더 부르는 편이, 두 함수의 서로 다른
     // 타이밍에 의존하는 공유 캐시를 만드는 것보다 단순하고 안전하다).
     Promise.all([
-      callGas('client_get_consult_logs', { 고객ID: c.id }),
+      nxSwr_('client_get_consult_logs', { 고객ID: c.id }, function(){ if (document.body.contains(listEl)) loadClientPayments_(c, container); }), // [2026-12-02 여는 속도] 지난 값 먼저
       callGas('work_get_cases', {})
     ]).then(function(results){
       var res = results[0], casesRes = results[1];

@@ -99,15 +99,75 @@
       }
     };
   };
-  // [2026-12-02 여는 속도] 이 화면에서 그 조회를 처음 할 때만 「지난 값 먼저」, 그 뒤(저장·지우기 뒤 다시 읽기)엔 서버 답만 — 방금 고친 것이 옛 값으로 깜박이지 않게.
-  //  받은 값은 늘 기기에 남겨 다음에 열 때 먼저 보인다. 돌려주는 것은 .then(fn)만 쓰는 것(Promise.all에 넣지 말 것 — 지난 값만 받고 끝난다).
-  var nxFirstSeen_ = {};
-  window.nxCacheFirstOnce_ = function(action, payload, where){
-    var key = 'gas_' + action + (payload && Object.keys(payload).length ? '_' + JSON.stringify(payload) : '');
-    if (!nxFirstSeen_[key]){ nxFirstSeen_[key] = 1; return window.nxCacheFirst_(action, payload, where); }
-    var p = callGas(action, payload || {});
-    p.then(function(r){ if (r && !r.error) window.nxLocalCache_.set(key, r); }, function(){});
+  // [2026-12-02 여는 속도 — 모든 화면] 세무사님 "체감속도 향상방안을 모든 상황에 적용하라" — 화면·탭·사건을 열 때 저절로 나가는 읽기는 모두
+  //  「이 기기에 남겨 둔 지난 값 먼저 → 뒤에서 새 값」으로 한다. 두 가지 쓰임:
+  //   · nxSwr_(action, payload, rerun)  — 프라미스로 지난 값을 한 번 주고, 새 값이 와서 지난 값과 다르면 rerun(새 값)을 부른다.
+  //        rerun 안에서 같은 조회를 다시 하면 방금 받은 새 값을 그대로 받는다(서버를 또 부르지 않음) — 그래서 rerun은 보통 그 화면의 불러오기 함수다.
+  //   · nxCacheFirstOnce_(action, payload, where).then(fn) — fn이 지난 값으로 한 번, 새 값으로 또 한 번 불린다(Promise.all에 넣지 말 것).
+  //  지난 값을 주지 않고 서버 답을 기다리는 때: ① 기기에 남긴 값이 없을 때 ② 이 화면에서 그 조회를 마지막으로 받은 뒤 저장이 한 번이라도 나갔을 때
+  //  (방금 고친 것이 옛 값으로 깜박이지 않게) ③ 로그인 전. 30초 안에 받은 값이면 서버를 다시 부르지 않는다.
+  var nxWriteSeq_ = 0, nxSwrSeq_ = {}, nxSwrAt_ = {}, nxSwrFresh_ = {}, nxSwrFlight_ = {};
+  var NX_SWR_READ_RE_ = /(^|_)(get|list|search|read|lookup|load|check|status|stats|index|result|usage|histories|candidates|count|ping)/i;
+  var NX_SWR_QUIET_WRITE_RE_ = /^(place_save|ai_log_bug|ai_conv_save|sf_ext_log|corr_log|save_times|nx_cmd_use)$/;
+  // 전체 저장 수를 올리지 않는 잦은 저장(넥스 대화 저장·이어 보기 자리 등)은 그 저장이 닿는 조회만 「저장 뒤」로 표시한다
+  var NX_SWR_TOUCH_ = { ai_conv_save: 'gas_ai_conv', place_save: 'gas_place', nx_cmd_use: 'gas_nx_cmd' };
+  function nxIsWrite_(action, payload){
+    if (NX_SWR_TOUCH_[action]) Object.keys(nxSwrSeq_).forEach(function(k){ if (k.indexOf(NX_SWR_TOUCH_[action]) === 0) nxSwrSeq_[k] = -1; });
+    if (NX_SWR_READ_RE_.test(action) || NX_SWR_QUIET_WRITE_RE_.test(action)) return false;
+    if (action === 'case_proc') return !(payload && /^(view|ledger|ledgerFlow|autoTidyStatus|autoTidyGet|status|aiCost|readList|facts|fixView|ledgerJudgeList|reviewNotes|readerToken|autoTidyJob|autoTidySeen)$/.test(String(payload.step || '')));
+    if (action === 'eum_admin') return !(payload && /^(rooms|forCase)$/.test(String(payload.op || '')));
+    return true;
+  }
+  function nxSwrKey_(action, payload){ return 'gas_' + action + (payload && Object.keys(payload).length ? '_' + JSON.stringify(payload) : ''); }
+  function nxSwrCanStale_(key){
+    var tok = null; try { tok = sessionStorage.getItem('nxManageSessionToken'); } catch (e) {}
+    return !!tok && (nxSwrSeq_[key] === undefined || nxSwrSeq_[key] === nxWriteSeq_);
+  }
+  function nxSwrFetch_(action, payload, key){
+    var seq = nxWriteSeq_;
+    var p = callGas(action, payload || {}).then(function(r){
+      if (r && !r.error){ window.nxLocalCache_.set(key, r); nxSwrSeq_[key] = seq; nxSwrAt_[key] = Date.now(); }
+      return r;
+    });
+    nxSwrFlight_[key] = p; var done = function(){ if (nxSwrFlight_[key] === p) delete nxSwrFlight_[key]; }; p.then(done, done);
     return p;
+  }
+  window.nxSwr_ = function(action, payload, rerun){
+    var key = nxSwrKey_(action, payload);
+    if (key in nxSwrFresh_){ var f = nxSwrFresh_[key]; delete nxSwrFresh_[key]; return Promise.resolve(JSON.parse(JSON.stringify(f))); }
+    var old = nxSwrCanStale_(key) ? window.nxLocalCache_.get(key) : null;
+    if (!old) return nxSwrFetch_(action, payload, key);
+    var give = Promise.resolve(JSON.parse(JSON.stringify(old.r)));
+    if (nxSwrSeq_[key] !== undefined && Date.now() - (nxSwrAt_[key] || 0) < 30000) return give; // 방금 받은 값
+    var flying = nxSwrFlight_[key];
+    if (flying && flying.nxRerun_ !== undefined){ flying.nxRerun_ = rerun || null; return give; } // 같은 조회가 뒤에서 도는 중 — 끝나면 마지막 화면만 다시 그림
+    nxSharedBusy_++; nxSharedChip_();
+    var p = nxSwrFetch_(action, payload, key); p.nxRerun_ = rerun || null;
+    p.then(function(r){
+      if (!r || r.error){ nxSharedFail_ = 1; return; }
+      nxSharedFail_ = 0;
+      var now = window.nxLocalCache_.get(key);
+      if (now && now.t !== old.t && JSON.stringify(now.r) === JSON.stringify(old.r)) return; // 달라진 것 없음
+      if (!p.nxRerun_) return;
+      nxSwrFresh_[key] = r;
+      try { p.nxRerun_(r); } catch (e) {}
+      delete nxSwrFresh_[key];
+    }, function(){ nxSharedFail_ = 1; }).then(function(){ nxSharedBusy_--; nxSharedChip_(); });
+    return give;
+  };
+  window.nxCacheFirstOnce_ = function(action, payload, where){
+    var key = nxSwrKey_(action, payload);
+    var old = nxSwrCanStale_(key) ? window.nxLocalCache_.get(key) : null;
+    if (old && nxSwrSeq_[key] !== undefined && Date.now() - (nxSwrAt_[key] || 0) < 30000) return Promise.resolve(JSON.parse(JSON.stringify(old.r)));
+    var p = nxSwrFetch_(action, payload, key);
+    if (!old) return p;
+    return {
+      then: function(fn){
+        var host = where ? document.getElementById(where) : null;
+        try { fn(JSON.parse(JSON.stringify(old.r)), { stale: true, t: old.t }); if (host) { nxStaleClear_(host); nxStaleMark_(host, old.t); } } catch (e) {}
+        return p.then(function(r){ if (host) nxStaleClear_(host); return fn(r, { stale: false }); }, function(e){ if (host) nxStaleClear_(host); throw e; });
+      }
+    };
   };
   // [2026.11.13 5차 사] 자주 안 바뀌는 상태(배포 상태·밤 점검·판정 대기)는 이 기기에 받은 지 maxAgeMs 안이면 서버를 아예 부르지 않는다 —
   //  대시보드를 열 때마다 배포 상태 16~34초·밤 점검 13~34초가 job 서버를 붙잡아 전체 표시가 17~37초였다(오류 기록 65건, 11-05~11-13)
@@ -347,7 +407,7 @@
   var CALLGAS_LIST_WRITE_RE_ = /^(work_|client_|case_|booking_|link_booking|taxpayer_|approve|reject|saveCase|ensure_case|ledger_|family_|createFolder|moveItem|renameItem|deleteItem|restoreItem)/;
   // [2026-12-02 여는 속도] 사건처리(case_proc)의 「보기」(현황 view·장부 ledger·장부 띠 ledgerFlow·저절로 정리 줄 autoTidyStatus)는 읽기인데 이름이 case_로 시작해 저장으로 세었다 — 사건을 열 때마다 목록 기억이 지워져 다음 화면이 목록을 다시 기다렸다
   function callGasTouchesLists_(action, payload){
-    if (action === 'case_proc' && payload && /^(view|ledger|ledgerFlow|autoTidyStatus)$/.test(String(payload.step || ''))) return false;
+    if (action === 'case_proc' && payload && /^(view|ledger|ledgerFlow|autoTidyStatus|readerToken|autoTidyJob|autoTidySeen)$/.test(String(payload.step || ''))) return false; // readerToken·autoTidyJob·autoTidySeen = 사건을 열면 화면이 뒤에서 혼자 부르는 것(사건 줄을 고치지 않음)
     return CALLGAS_LIST_WRITE_RE_.test(action) && !CALLGAS_READONLY_RE_.test(action);
   }
   // [2026.11.14 밤 내부검토서 갱신] 세무사님 "자동 업데이트는 컴퓨터가 꺼져 있고, 야간에만 한다" — job이 켜져 있는 동안 10분마다 서버에 흔적을 남긴다.
@@ -371,7 +431,7 @@
     var c = document.getElementById('nxFreshChip');
     if (!nxSharedBusy_ && !nxSharedFail_){ if (c) c.remove(); return; }
     if (!c){ c = document.createElement('div'); c.id = 'nxFreshChip'; c.style.cssText = 'position:fixed; left:8px; bottom:8px; z-index:9000; padding:3px 9px; border-radius:11px; font-size:11.5px; background:rgba(40,40,40,.78); color:#fff; pointer-events:none;'; document.body.appendChild(c); }
-    c.textContent = nxSharedBusy_ ? '⏳ 지난 목록으로 먼저 보이는 중 — 새로 받는 중' : '⚠ 새 목록을 받지 못해 지난 목록을 보이는 중';
+    c.textContent = nxSharedBusy_ ? '⏳ 지난 값으로 먼저 보이는 중 — 새로 받는 중' : '⚠ 새 값을 받지 못해 지난 값을 보이는 중';
   }
   function nxSharedFromServer_(action){
     var listKey = CALLGAS_SHARED_READS_[action];
@@ -453,6 +513,11 @@
     try { document.dispatchEvent(new CustomEvent('nx-lists-fresh', { detail: { list: listKey, changed: diff.changed, added: diff.added, removed: diff.removed } })); } catch (e) {}
   }
   function callGas(action, payload){
+    // [2026-12-02 여는 속도 — 모든 화면] 저장이 나가면(시작·끝) 세어 둔다 — 그 뒤 처음 읽는 조회는 지난 값 없이 서버 답을 기다린다(nxSwrCanStale_)
+    if (nxIsWrite_(action, payload)){ nxWriteSeq_++; var nxBump_ = function(){ nxWriteSeq_++; }; return callGasInner_(action, payload).then(function(r){ nxBump_(); return r; }, function(e){ nxBump_(); throw e; }); }
+    return callGasInner_(action, payload);
+  }
+  function callGasInner_(action, payload){
     var isPlain = !payload || Object.keys(payload).length === 0;
     if (CALLGAS_SHARED_READS_[action] && isPlain){
       var hit = callGasShared_[action];
@@ -2637,7 +2702,10 @@
       if (!el.offsetParent) return; // 보이지 않는 화면은 부르지 않는다
       var id = ''; try { id = String(el._getCaseId() || ''); } catch (e) { id = ''; }
       if (!id) { if (el._shownId !== '') { el._shownId = ''; el.querySelector('.nx-lg-body').textContent = '사건을 고르면 장부가 보입니다'; } return; }
-      var old = NX_LG_.cache[id], stale = !old || (Date.now() - old.t > 120000 && document.visibilityState === 'visible');
+      var old = NX_LG_.cache[id];
+      // [2026-12-02 여는 속도] 이 화면에서 처음 보는 사건이면 기기에 남겨 둔 지난 장부 띠로 먼저 그린다(새 값은 아래에서 뒤이어 받음)
+      if (!old){ try { var dv = window.nxLocalCache_.get('gas_case_proc_' + JSON.stringify({ caseId: id, step: 'ledgerFlow' })); if (dv && dv.r) old = NX_LG_.cache[id] = { t: 0, r: dv.r, loading: false }; } catch (e) {} }
+      var stale = !old || (Date.now() - old.t > 120000 && document.visibilityState === 'visible');
       if (el._shownId === id && !stale) return;
       if (old && el._shownId !== id) nxLedgerStripRender_(el, id, old.r);
       el._shownId = id;
@@ -2646,6 +2714,7 @@
       NX_LG_.cache[id] = { t: Date.now(), r: old ? old.r : null, loading: true };
       callGas('case_proc', { caseId: id, step: 'ledgerFlow' }).then(function(r){
         NX_LG_.cache[id] = { t: Date.now(), r: r, loading: false };
+        try { if (r && !r.error) window.nxLocalCache_.set('gas_case_proc_' + JSON.stringify({ caseId: id, step: 'ledgerFlow' }), r); } catch (e) {}
         NX_LG_.strips.forEach(function(s){ if (s._shownId === id) nxLedgerStripRender_(s, id, r); });
       }).catch(function(){ NX_LG_.cache[id] = { t: Date.now(), r: old ? old.r : null, loading: false }; });
     });

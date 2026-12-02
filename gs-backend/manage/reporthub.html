@@ -200,7 +200,7 @@
     }
     function rhLoadFiles_(){
       document.getElementById('rhFileListWrap').innerHTML = '<div class="spinner">불러오는 중…</div>';
-      return callGas('list_all_reports', {}).then(function(res){
+      return nxSwr_('list_all_reports', {}, function(){ rhLoadFiles_(); }).then(function(res){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
         rhAllFiles_ = res.files || [];
         rhRenderFileList_(rhAllFiles_);
         rhRefreshContentSourceOptions_();
@@ -391,7 +391,7 @@
     var rhTemplateLoaded_ = false;
     function rhLoadTemplateReview_(){
       document.getElementById('rhTemplateResult').innerHTML = '<div class="spinner">불러오는 중…</div>';
-      callGas('get_latest_template_review', {}).then(function(res){
+      nxCacheFirstOnce_('get_latest_template_review', {}).then(function(res){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
         document.getElementById('rhTemplateResult').textContent = res.error || res.content || '결과가 없습니다.';
       }).catch(function(e){
         document.getElementById('rhTemplateResult').textContent = '오류: ' + (e && e.message ? e.message : e);
@@ -431,7 +431,7 @@
     function rhLoadShorts_(){
       var wrap = document.getElementById('rhShortsWrap');
       wrap.innerHTML = '<div class="spinner">불러오는 중…</div>';
-      callGas('shorts_list', {}).then(function(res){
+      nxSwr_('shorts_list', {}, function(){ rhLoadShorts_(); }).then(function(res){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
         if (!res || res.error){ wrap.innerHTML = '<div class="empty-row">쇼츠 폴더를 읽지 못했습니다: ' + esc((res && res.error) || '응답 없음') + '</div>'; return; }
         rhShortsData_ = res;
         var chip = function(on, label){ return '<span style="display:inline-block; padding:1px 7px; margin:1px 2px; border-radius:10px; font-size:11.5px; ' + (on ? 'background:#eef1f7; color:#0D1B3D;' : 'background:#f1f1f3; color:#999;') + '">' + (on ? '✓ ' : '') + label + '</span>'; };

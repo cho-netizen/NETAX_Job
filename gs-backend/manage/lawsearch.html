@@ -620,7 +620,7 @@
     var list = LSI_HWP_FOLDERS_.map(function(d){ return { id: d.id, label: d.label, official: false, ref: !!d.ref }; })
       .concat(Object.keys(LSI_OFFICIAL_FOLDERS_).map(function(k){ return { id: LSI_OFFICIAL_FOLDERS_[k], label: '법제처 원본·' + k, official: true }; }));
     Promise.all(list.map(function(d){
-      return callGas('listFolder', { folderId: d.id }).then(function(res){
+      return nxSwr_('listFolder', { folderId: d.id }, function(){ lsiFolderFiles_ = null; lsiFolderLoading_ = false; lsiLoadFolderFiles_(); }).then(function(res){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
         return (res && res.files || []).filter(function(f){ return !d.official || /\.pdf$/i.test(f.name); }).map(function(f){ return { name: f.name, url: f.url, mimeType: f.mimeType, folder: d.label, official: d.official, ref: !!d.ref }; });
       }).catch(function(){ return [{ error: true, folder: d.label }]; });
     })).then(function(lists){

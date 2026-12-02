@@ -150,11 +150,12 @@
     var box = function(){ return nxCcEl_('ccSums'); };
     if (!cases.length){ if (box()) box().innerHTML = ''; return; }
     var found = [];
+    var ccCur_ = nxCc_.cur, ccAgain_ = function(){ if (nxCc_.cur === ccCur_ && box()) nxCcLoadSums_(cases); }; // [2026-12-02 여는 속도] 지난 값 먼저 — 새 값이 다르면 같은 고객을 보고 있을 때만 다시
     Promise.all(cases.map(function(c){
-      return callGas('listFolder', { folderId: c.폴더ID }).then(function(r){
+      return nxSwr_('listFolder', { folderId: c.폴더ID }, ccAgain_).then(function(r){
         var md = ((r && r.files) || []).filter(function(f){ return /^상담내용_.*\.md$/.test(f.name); }).sort(function(a, b){ return b.name.localeCompare(a.name); })[0];
         if (!md) return;
-        return callGas('readFile', { fileId: md.id }).then(function(x){
+        return nxSwr_('readFile', { fileId: md.id }, ccAgain_).then(function(x){
           var text = String(x && x.content || '');
           var m = text.match(/## 핵심 요약\s*([\s\S]*?)(\n## |$)/);
           found.push({ caseName: c.사건명, when: md.name.replace(/^상담내용_|\.md$/g, ''), sum: (m ? m[1] : text.slice(0, 400)).trim() });
@@ -182,7 +183,7 @@
     }
     nxCcPick_();
     // 미리 불러 두기 — 이름을 말하는 동안 받아 둠. 다 받으면 뻔한 후보(지금·최근 사건 고객·오늘 예약)를 위에 보인다
-    var pb = nxCc_.bookings ? Promise.resolve() : callGas('list_bookings', {}).then(function(r){ nxCc_.bookings = (r && r.bookings) || []; }, function(){ nxCc_.bookings = []; });
+    var pb = nxCc_.bookings ? Promise.resolve() : nxSwr_('list_bookings', {}, function(fr){ nxCc_.bookings = (fr && fr.bookings) || []; }).then(function(r){ nxCc_.bookings = (r && r.bookings) || []; }, function(){ nxCc_.bookings = []; });
     Promise.all([nxCcLoad_(), pb]).then(function(){ if (!nxCc_.cur && !(nxCcEl_('ccBody') || {}).querySelector('[data-cc-client]')) nxCcPick_(); }).catch(function(){});
   }
 

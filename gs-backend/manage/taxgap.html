@@ -69,7 +69,7 @@
     tgLoad_();
   }
   function tgLoad_(){
-    return callGas('tax_gap_list', {}).then(function(r){
+    return nxSwr_('tax_gap_list', {}, function(){ tgLoad_(); }).then(function(r){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
       if (!r || !r.success){ document.getElementById('tgRows').innerHTML = '<tr><td colspan="3" style="color:var(--danger,#b3261e);">' + tgEsc_((r && r.error) || '불러오지 못함') + '</td></tr>'; return; }
       TG_.items = r.items || []; TG_.fields = r.분야들 || []; TG_.sections = r.절들 || [];
       var fs = document.getElementById('tgFieldFilter'), keep = fs.value;

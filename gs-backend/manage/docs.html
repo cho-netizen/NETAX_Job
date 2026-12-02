@@ -559,7 +559,7 @@
     var tok = null; try { tok = sessionStorage.getItem('nxManageSessionToken'); } catch (e) {}
     if (!tok) return;
     if (DOCS_TIDY_.caseId !== id){ DOCS_TIDY_.caseId = id; DOCS_TIDY_.data = null; DOCS_TIDY_.open = false; bar.style.display = 'none'; bar.innerHTML = ''; }
-    callGas('case_proc', { caseId: id, step: 'autoTidyStatus' }).then(function(r){
+    nxCacheFirstOnce_('case_proc', { caseId: id, step: 'autoTidyStatus' }).then(function(r){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
       if (docsSelectedCaseId_ !== id || !r || r.error || !r.ok) return;
       DOCS_TIDY_.data = r; docsTidyRender_(); // 남은 펴기·나누기는 job 화면이 열려 있는 동안 뒤에서 한다(aichat.html NXAI_TIDY_ — 넷째 판)
     }).catch(function(){});
@@ -713,7 +713,9 @@
     updateDocsSelectionBar_();
     var listEl = document.getElementById('docsList');
     listEl.innerHTML = '<div class="spinner">불러오는 중…</div>';
-    callGas('listFolder', { path: docsPath }).then(function(res){
+    var navTok = ++docsNavTok_;
+    nxSwr_('listFolder', { path: docsPath }, function(fr){ docsNavFresh_(navTok, fr); }).then(function(res){ // [2026-12-02 여는 속도] 지난 폴더 목록 먼저, 새 목록이 다르면 목록만 조용히 바꿈
+      if (navTok !== docsNavTok_) return; // 그사이 다른 폴더로 옮김
       if (res.error){ listEl.innerHTML = '<div class="log-empty">' + escapeHtml(res.error) + '</div>'; return; }
       docsPath = res.path || docsPath;
       docsCurrentListing = res;
@@ -735,7 +737,9 @@
     updateDocsSelectionBar_();
     var listEl = document.getElementById('docsList');
     listEl.innerHTML = '<div class="spinner">불러오는 중…</div>';
-    callGas('listFolder', { folderId: folderId }).then(function(res){
+    var navTok = ++docsNavTok_;
+    nxSwr_('listFolder', { folderId: folderId }, function(fr){ docsNavFresh_(navTok, fr); }).then(function(res){ // [2026-12-02 여는 속도]
+      if (navTok !== docsNavTok_) return; // 그사이 다른 폴더로 옮김
       if (res.error){ listEl.innerHTML = '<div class="log-empty">' + escapeHtml(res.error) + '</div>'; return; }
       docsPath = res.path || [];
       docsCurrentListing = res;
@@ -761,6 +765,14 @@
     ['folders', 'files'].forEach(function(k){
       d[k] = (d[k] || []).map(function(x){ return want[x.id] ? fn(Object.assign({}, x)) : x; }).filter(Boolean);
     });
+    renderDocsList();
+  }
+  // [2026-12-02 여는 속도] 폴더를 지난 목록으로 먼저 연 뒤 새 목록이 와서 다르면 — 아직 그 폴더를 보고 있을 때만 목록 줄을 조용히 바꾼다(고른 것·자리 그대로)
+  var docsNavTok_ = 0;
+  function docsNavFresh_(tok, res){
+    if (tok !== docsNavTok_ || !res || res.error || !docsCurrentListing) return;
+    if (res.folderId && docsCurrentListing.folderId && res.folderId !== docsCurrentListing.folderId) return;
+    docsCurrentListing.folders = res.folders || []; docsCurrentListing.files = res.files || [];
     renderDocsList();
   }
   var docsQuietTimer_ = null;

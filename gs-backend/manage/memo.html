@@ -177,7 +177,8 @@
 
   function generalMemoParentPath_(){
     if (netaxRootPathCache) return Promise.resolve(netaxRootPathCache);
-    return callGas('getNetaxRootPath', {}).then(function(data){
+    // [2026-12-02 여는 속도] 「0 NETAX」 위치도 지난 값 먼저 — 새 값이 다르면(폴더를 옮긴 드문 때) 위치를 고치고 메모 목록을 다시 받는다
+    return nxSwr_('getNetaxRootPath', {}, function(fr){ if (fr && !fr.error && Array.isArray(fr.path)){ netaxRootPathCache = fr.path; refreshGeneralMemoList(); } }).then(function(data){
       if (data && !data.error && Array.isArray(data.path)){
         netaxRootPathCache = data.path;
         return netaxRootPathCache;
@@ -442,7 +443,7 @@
   function refreshGeneralMemoList(){
     comboEntries = [];
     return generalMemoPath_().then(function(path){
-      return callGas('listGeneralMemos', { path: path });
+      return nxSwr_('listGeneralMemos', { path: path }, function(){ refreshGeneralMemoList(); }); /* [2026-12-02 여는 속도] 지난 값 먼저 */
     }).then(function(listing){
       allNotebooks = listing.notebooks || [];
       (listing.files || []).forEach(function(f){
@@ -1998,7 +1999,7 @@
   //  글로 불러올 수 있는 양식(.md 등)만 보인다(지금 양식 27개 모두 글).
   function memoReqLoadTemplates_(){
     memoReqTemplateSelectEl.innerHTML = '<option value="">양식</option>'; memoReqTemplateSelectEl.title = '양식 목록을 불러오는 중…';
-    callGas('listCaseTemplates', {}).then(function(res){
+    nxSwr_('listCaseTemplates', {}, function(){ if (!memoReqTemplateSelectEl.value) memoReqLoadTemplates_(); }).then(function(res){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
       if (res.error){ memoReqTemplateSelectEl.innerHTML = '<option value="">양식</option>'; memoReqTemplateSelectEl.title = '양식 목록을 불러오지 못했습니다: ' + res.error; return; }
       memoReqTemplates_ = (res.templates || []).filter(function(t){ return t.isText; });
       if (!memoReqTemplates_.length){

@@ -184,7 +184,7 @@
     var search = document.getElementById('colSearchInput').value.trim();
     var fetchPayload = search ? { search: search } : {};
     fetchPayload.includeMerged = true;
-    callGas('client_get_consult_logs', fetchPayload).then(function(res){
+    nxSwr_('client_get_consult_logs', fetchPayload, function(){ colReloadQuiet_(); }).then(function(res){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
       if (!res || res.error || res.success === false) return;
       colLogsCache_ = res.logs || [];
       colRenderList_();
@@ -199,7 +199,7 @@
     // 위해) — 다른 화면(대시보드·고객관리·처리개요)은 이 옵션 없이 그대로 호출하므로
     // 자동으로 안 보이고 집계에도 안 잡힌다.
     fetchPayload.includeMerged = true;
-    callGas('client_get_consult_logs', fetchPayload).then(function(res){
+    nxSwr_('client_get_consult_logs', fetchPayload, function(){ colReloadQuiet_(); }).then(function(res){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
       if (res.error || res.success === false){
         colList.innerHTML = '<div class="empty-row">' + escapeHtml(res.error || res.message || '불러오지 못했습니다.') + '</div>';
         return;

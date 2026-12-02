@@ -1564,7 +1564,7 @@
     var line = document.getElementById('chEumLine');
     if (!line){ line = document.createElement('div'); line.id = 'chEumLine'; line.style.cssText = 'display:flex; flex-wrap:wrap; gap:6px 8px; align-items:center; font-size:12.5px; color:var(--sub); margin-bottom:8px;'; box.parentNode.insertBefore(line, box); }
     line.setAttribute('data-case', c.id); line.textContent = '고객 대화(이음챗) 확인 중…';
-    callGas('eum_admin', { op: 'forCase', caseId: c.id }).then(function(er){
+    nxCacheFirstOnce_('eum_admin', { op: 'forCase', caseId: c.id }).then(function(er){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
       if (line.getAttribute('data-case') !== String(c.id)) return; // 그사이 다른 사건으로 바뀜
       var rooms = (er && er.rooms) || [], absent = (er && er.absent) || [];
       if (!rooms.length && !absent.length){ line.textContent = '고객 대화(이음챗) — 아직 들어온 분이 없습니다.'; return; }
@@ -1602,7 +1602,8 @@
     // [2026.09] "내부보고서"/"보고서" 폴더ID를 이름 기반 경로탐색 대신 사건ID로 직접 얻는다
     // (work_getCaseSubfolders — find-or-create라서 이 세션 이전에 만들어진 옛날 사건도
     // 이 호출 한 번으로 자동으로 폴더가 생기고, 고객명이 나중에 바뀌어도 안 깨진다).
-    callGas('get_case_subfolders', { caseId: c.id }).then(function(sub){
+    var chRepAgain_ = function(){ if (String(chSelectedId) === String(c.id) && document.getElementById('chMyReports')) chLoadMyReports_(c); }; // [2026-12-02 여는 속도] 새 값이 지난 값과 다르면 이 칸만 다시
+    nxSwr_('get_case_subfolders', { caseId: c.id }, chRepAgain_).then(function(sub){
     // [2026.10.18 탭연결 1번] 폴더 없는 상담 사건 — 업무유형을 정해 폴더를 만드는 버튼을 같이 보여준다(script.html nxEnsureCaseFolder_)
     if (sub.noFolder && typeof nxEnsureCaseFolder_ === 'function'){
       box.innerHTML = '<div class="log-empty">' + escapeHtml(sub.error) + ' <button type="button" class="ghost-btn" data-ch-make-folder="1">업무유형 정하고 폴더 만들기</button></div>';
@@ -1613,8 +1614,8 @@
     }
     if (sub.error){ box.innerHTML = '<div class="log-empty">' + escapeHtml(sub.error) + '</div>'; return; }
     return Promise.all([
-      callGas('listFolder', { folderId: sub.internalFolderId }),
-      callGas('listFolder', { folderId: sub.reportFolderId })
+      nxSwr_('listFolder', { folderId: sub.internalFolderId }, chRepAgain_),
+      nxSwr_('listFolder', { folderId: sub.reportFolderId }, chRepAgain_)
     ]).then(function(results){
       var internalRes = results[0], reportRes = results[1];
       internalRes.folderId = sub.internalFolderId;

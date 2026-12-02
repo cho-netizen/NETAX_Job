@@ -3902,7 +3902,9 @@ function rwRenderCaseReports_(caseId){
   // [2026.11.25] 앞 사건 문서 목록도 같이 비운다 — 예전엔 새 목록이 올 때까지 앞 사건 문서가 이 사건 문서처럼 남았다
   rwCaseFileOptions_ = [];
   refreshDocSelect();
-  callGas('get_case_subfolders', { caseId: caseId }).then(function(sub){
+  // [2026-12-02 여는 속도] 지난 값(폴더 번호·문서 목록)으로 먼저 채우고, 새 값이 다르면 이 사건을 아직 보고 있을 때만 다시 채운다
+  var rwRepAgain_ = function(){ if (rwCurCaseId_() === caseId) rwRenderCaseReports_(caseId); };
+  nxSwr_('get_case_subfolders', { caseId: caseId }, rwRepAgain_).then(function(sub){
     if (rwCurCaseId_() !== caseId) return; // 그사이 다른 사건을 골랐으면 늦게 온 답은 버린다
     // [2026.10.18 탭연결 1번] 폴더 없는 상담 사건 — 막다른 오류 대신 업무유형을 정해 폴더를 만드는 버튼을 준다(script.html nxEnsureCaseFolder_)
     if (sub.noFolder && typeof nxEnsureCaseFolder_ === 'function'){
@@ -3916,12 +3918,12 @@ function rwRenderCaseReports_(caseId){
     // [2026.11.14] 보고서 이름표는 서버 종류표 하나를 따른다(Code.js REPORT_KINDS_ — 넥스 저장·고객 창구와 같은 표)
     if (Array.isArray(sub.reportKinds)) sub.reportKinds.forEach(function(k){ if (k && k.code && k.label) RW_DOC_TYPE_FILENAME_LABELS_[k.code] = k.label; });
     return Promise.all([
-      callGas('listFolder', { folderId: sub.internalFolderId }),
-      callGas('listFolder', { folderId: sub.reportFolderId }),
+      nxSwr_('listFolder', { folderId: sub.internalFolderId }, rwRepAgain_),
+      nxSwr_('listFolder', { folderId: sub.reportFolderId }, rwRepAgain_),
       // [2026.09 신규] 사건 폴더 루트도 같이 훑는다 — memo.html에서 "고객 폴더에 저장"으로
       // 만들어진 "OOO사건.md" 같은 파일은 내부보고서/보고서 하위폴더가 아니라 여기(루트)에
       // 바로 생기는데, 지금까지는 아예 조회하지 않아서 이미 있는 그 파일을 열 방법이 없었다.
-      sub.caseFolderId ? callGas('listFolder', { folderId: sub.caseFolderId }) : Promise.resolve({ files: [] })
+      sub.caseFolderId ? nxSwr_('listFolder', { folderId: sub.caseFolderId }, rwRepAgain_) : Promise.resolve({ files: [] })
     ]).then(function(results){
       if (rwCurCaseId_() !== caseId) return; // 그사이 다른 사건을 골랐으면 늦게 온 목록은 버린다
       var internalRes = results[0], reportRes = results[1], rootRes = results[2];

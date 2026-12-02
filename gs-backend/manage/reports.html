@@ -120,10 +120,11 @@
     document.getElementById('repNewName').value = c.고객명 || '';
     fileSel.disabled = true;
     fileSel.innerHTML = '<option value="">불러오는 중…</option>';
-    callGas('get_case_subfolders', { caseId: c.id }).then(function(sub){
+    var repAgain_ = function(){ if (sel.value === c.id && !fileSel.value) repOnCaseChange_(); }; // [2026-12-02 여는 속도] 지난 값 먼저 — 새 값이 다르면(파일을 아직 안 골랐을 때만) 다시 채움
+    nxSwr_('get_case_subfolders', { caseId: c.id }, repAgain_).then(function(sub){
       if (!sub || sub.error) throw new Error((sub && sub.error) || '');
       // [2026.11.01] 고객에게 여는 파일은 발행 폴더에서만 — 예전엔 내부 폴더(검토서 원본 등)까지 목록에 섞여 잘못 고르면 내부 문서가 고객에게 갔다
-      return Promise.all([callGas('listFolder', { folderId: sub.reportFolderId })]);
+      return Promise.all([nxSwr_('listFolder', { folderId: sub.reportFolderId }, repAgain_)]);
     }).then(function(rs){
       var files = [];
       [['발행', rs[0]]].forEach(function(p){ ((p[1] && p[1].files) || []).forEach(function(f){ files.push({ kind: p[0], f: f }); }); });
@@ -162,7 +163,7 @@
   function loadReportList(){
     var box = document.getElementById('repList');
     box.innerHTML = '<div class="spinner">불러오는 중…</div>';
-    callGas('admin_list', {}).then(function(res){
+    nxSwr_('admin_list', {}, function(){ loadReportList(); }).then(function(res){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
       if (res.error || res.success === false){ box.innerHTML = '<div class="empty-row">' + escapeHtml(res.message || res.error || '불러오지 못했습니다.') + '</div>'; return; }
       var list = res.customers || [];
       window._reportListCache = list;
