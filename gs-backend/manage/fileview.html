@@ -77,16 +77,24 @@
   };
 
   // ---------- 파일 내용 받기 ----------
+  // [2026.12.02] 한 번 받은 파일은 이 창을 닫을 때까지 기억(12개·80MB까지) — 다시 열면 바로. 기기에는 남기지 않는다(파일 속 주민번호를 가릴 수 없어서).
+  //  목록이 알려 준 고친 때(modifiedTime)가 달라졌으면 기억을 쓰지 않고 새로 받는다.
   var binCache_ = [];
+  function binKeep_(id, u, mt){
+    binCache_ = binCache_.filter(function(x){ return x.id !== id; });
+    binCache_.unshift({ id: id, bytes: u, mt: mt || '' });
+    var sum = 0;
+    for (var i = 0; i < binCache_.length; i++){ sum += binCache_[i].bytes.length; if (i >= 12 || (i > 0 && sum > 80 * 1024 * 1024)){ binCache_.length = i; break; } }
+  }
   FV.readBin = function(f){
-    var hit = binCache_.filter(function(x){ return x.id === f.id; })[0];
+    var hit = binCache_.filter(function(x){ return x.id === f.id && (!f.modifiedTime || !x.mt || x.mt === f.modifiedTime); })[0];
     if (hit) return Promise.resolve(hit.bytes);
     return callGas('readFileBinary', { fileId: f.id }).then(function(res){
       if (!res || res.error) throw new Error((res && res.error) || '파일을 받지 못했습니다');
       var bin = atob(res.base64), u = new Uint8Array(bin.length);
       for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
       if (!f.mimeType && res.mimeType) f.mimeType = res.mimeType;
-      binCache_.unshift({ id: f.id, bytes: u }); if (binCache_.length > 4) binCache_.pop();
+      binKeep_(f.id, u, f.modifiedTime);
       return u;
     });
   };
@@ -168,7 +176,7 @@
     callGas('readFileBinary', { fileId: id }).then(function(res){
       if (!res || res.error){ FV.open({ id: id, name: '파일', mimeType: '' }); return; } // 15MB 넘음 등 — 드라이브 미리보기를 창 안에
       var bin = atob(res.base64), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
-      binCache_.unshift({ id: id, bytes: u }); if (binCache_.length > 4) binCache_.pop();
+      binKeep_(id, u, '');
       FV.open({ id: id, name: res.name || '파일', mimeType: res.mimeType || '', sizeBytes: u.length });
     }).catch(function(){ FV.open({ id: id, name: '파일', mimeType: '' }); });
   };

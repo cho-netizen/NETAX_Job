@@ -518,8 +518,10 @@
     if (after) lsiReviewWaiters_.push(after);
     if (lsiReviewLoading_) return;
     lsiReviewLoading_ = true;
-    callGas('reftable_judgment_get', {}).then(function(r){ lsiJudgments_ = (r && r.judgments) || {}; }).catch(function(){ lsiJudgments_ = {}; });
-    callGas('reftable_review_get', {}).then(function(r){ lsiReviews_ = (r && r.reviews) || {}; lsiReviewFailed_ = !(r && r.reviews); })
+    // [2026-12-02 여는 속도] 확인 기록·판정 기록도 지난 값 먼저 — 새 값이 다르면 보고 있는 탭(서식·조견표)을 다시 그린다
+    var lsiRvAgain_ = function(){ if (lsiActiveTab_ === 'form') lsiRenderForms_(); else if (lsiActiveTab_ === 'ref') lsiRenderRefs_(); };
+    nxSwr_('reftable_judgment_get', {}, function(fr){ lsiJudgments_ = (fr && fr.judgments) || {}; lsiRvAgain_(); }).then(function(r){ lsiJudgments_ = (r && r.judgments) || {}; }).catch(function(){ lsiJudgments_ = {}; });
+    nxSwr_('reftable_review_get', {}, function(fr){ if (fr && fr.reviews){ lsiReviews_ = fr.reviews; lsiReviewFailed_ = false; lsiRvAgain_(); } }).then(function(r){ lsiReviews_ = (r && r.reviews) || {}; lsiReviewFailed_ = !(r && r.reviews); })
       .catch(function(){ lsiReviews_ = {}; lsiReviewFailed_ = true; })
       .then(function(){ lsiReviewLoading_ = false; var w = lsiReviewWaiters_; lsiReviewWaiters_ = []; w.forEach(function(f){ f(); }); });
   }
@@ -612,6 +614,7 @@
   }
   function lsiNorm_(s){ return String(s || '').replace(/[\s·ㆍ,¸()\[\]「」.\-_]/g, ''); }
 
+  var lsiFolderAgainT_ = null, lsiFolderAgain_ = function(){ clearTimeout(lsiFolderAgainT_); lsiFolderAgainT_ = setTimeout(function(){ lsiFolderFiles_ = null; lsiFolderLoading_ = false; lsiLoadFolderFiles_(); }, 300); }; // [2026-12-02 여는 속도] 새 값이 여럿 와도 한 번만 다시
   function lsiLoadFolderFiles_(){
     // [2026.10.22 검토대상 서식-14] 폴더 하나라도 못 읽었으면 30초 뒤 다시 서식 탭을 그릴 때 다시 읽는다(예전엔 새로고침 전까지 "원본 없음"으로 굳었음)
     if (lsiFolderFiles_ && lsiFolderFiles_.some(function(f){ return f.error; }) && !lsiFolderLoading_ && Date.now() - (lsiFolderLoadedAt_ || 0) > 30000) lsiFolderFiles_ = null;
@@ -620,7 +623,7 @@
     var list = LSI_HWP_FOLDERS_.map(function(d){ return { id: d.id, label: d.label, official: false, ref: !!d.ref }; })
       .concat(Object.keys(LSI_OFFICIAL_FOLDERS_).map(function(k){ return { id: LSI_OFFICIAL_FOLDERS_[k], label: '법제처 원본·' + k, official: true }; }));
     Promise.all(list.map(function(d){
-      return nxSwr_('listFolder', { folderId: d.id }, function(){ lsiFolderFiles_ = null; lsiFolderLoading_ = false; lsiLoadFolderFiles_(); }).then(function(res){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
+      return nxSwr_('listFolder', { folderId: d.id }, lsiFolderAgain_).then(function(res){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
         return (res && res.files || []).filter(function(f){ return !d.official || /\.pdf$/i.test(f.name); }).map(function(f){ return { name: f.name, url: f.url, mimeType: f.mimeType, folder: d.label, official: d.official, ref: !!d.ref }; });
       }).catch(function(){ return [{ error: true, folder: d.label }]; });
     })).then(function(lists){
@@ -1240,14 +1243,15 @@
   var LSI_REFORM_PATH_ = ['0 NETAX', '업무관리자', '법령', '세제개편'];
   var LSI_ENACTED_PATH_ = ['0 NETAX', '업무관리자', '법령', '개정세법'];
   var lsiReform_ = null, lsiReformLoading_ = false, lsiReformError_ = '';
+  var lsiReformAgainT_ = null, lsiReformAgain_ = function(){ clearTimeout(lsiReformAgainT_); lsiReformAgainT_ = setTimeout(function(){ if (!lsiReformLoading_) lsiLoadReform_(); }, 300); };
   function lsiLoadReform_(){
     if (lsiReformLoading_) return;
     lsiReformLoading_ = true; lsiReformError_ = '';
     var one = function(path, enacted){
-      return callGas('listFolder', { path: path }).then(function(res){
+      return nxSwr_('listFolder', { path: path }, lsiReformAgain_).then(function(res){ // [2026-12-02 여는 속도] 세제개편·개정세법 폴더도 지난 값 먼저
         if (!res || res.error) throw new Error((res && res.error) || '폴더를 읽지 못했습니다');
         return Promise.all((res.folders || []).map(function(d){
-          return callGas('listFolder', { folderId: d.id }).then(function(r){
+          return nxSwr_('listFolder', { folderId: d.id }, lsiReformAgain_).then(function(r){
             return { id: d.id, name: d.name, enacted: enacted, files: (r && r.files) || [], error: r && r.error ? r.error : '' };
           }).catch(function(e){ return { id: d.id, name: d.name, enacted: enacted, files: [], error: e.message }; });
         }));

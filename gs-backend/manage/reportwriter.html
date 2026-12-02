@@ -1106,7 +1106,7 @@ async function rwOpenParagraphPicker_(){
   box.querySelector('#rwParaCancel').onclick = close;
   ov.addEventListener('click', function(e){ if (e.target === ov) close(); });
   try {
-    if (!rwParaCache_){ var res = await callGas('rw_list_paragraphs', {}); if (!res || !res.ok) throw new Error(res && res.error || '응답 없음'); rwParaCache_ = res.items || []; }
+    if (!rwParaCache_){ var res = await nxSwr_('rw_list_paragraphs', {}, function(fr){ if (fr && fr.ok) rwParaCache_ = fr.items || []; }); /* [2026-12-02 여는 속도] 지난 값 먼저 — 새 값은 다음에 열 때부터 */ if (!res || !res.ok) throw new Error(res && res.error || '응답 없음'); rwParaCache_ = res.items || []; }
   } catch (err) { box.querySelector('#rwParaList').textContent = '문단 목록을 불러오지 못했습니다: ' + (err && err.message || err); return; }
   var items = rwParaCache_.map(function(it, i){ return { it: it, i: i, s: rwParaScore_(it, c) }; });
   items.sort(function(a, b){ return b.s - a.s || a.i - b.i; });

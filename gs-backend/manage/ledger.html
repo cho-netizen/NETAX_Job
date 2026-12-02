@@ -801,7 +801,7 @@
     document.getElementById('chGasFactsBtn').addEventListener('click', function(){
       if (!tokOk()) return;
       body.innerHTML = '<div class="log-empty">서류에서 모은 판단 재료를 정리하는 중…</div>';
-      callGas('case_proc', { caseId: c.id, step: 'facts' }).then(function(r){
+      nxCacheFirstOnce_('case_proc', { caseId: c.id, step: 'facts' }).then(function(r){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
         if (!r || r.error || !r.재료){ body.innerHTML = '<div class="log-empty">판단 재료를 만들지 못했습니다: ' + esc((r && r.error) || '응답 없음') + '</div>'; return; }
         var flat = function(x){ return JSON.stringify(x).replace(/[{}"\[\]]/g, ''); };
         var cell = function(v){ if (v == null) return ''; if (typeof v !== 'object') return String(v); if (Array.isArray(v)) return v.map(function(x){ return typeof x === 'object' ? flat(x) : String(x); }).join(' / '); return Object.keys(v).map(function(k){ var s = v[k]; return k + ': ' + (s && typeof s === 'object' ? flat(s) : String(s)); }).join(' · '); };

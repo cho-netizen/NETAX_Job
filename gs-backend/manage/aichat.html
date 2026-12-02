@@ -871,6 +871,7 @@
     }
   }
 
+  var nxAiStaleHold_ = ''; // 지난 대화를 먼저 보이는 중인 대화 번호(새 내용이 오면 비움)
   function nxAiOpenConv_(id){
     if (nxAiAbort){ nxAiToast_('답변을 받는 중입니다 — 끝난 뒤에 바꿔주세요.'); return; }
     // 서버 왕복에 몇 초 걸리므로, 누른 즉시 그 대화가 선택된 것과 불러오는 중임을 보여준다.
@@ -880,7 +881,18 @@
     loadingEl.classList.add('nxai-loading');
     return nxAiLeaveOk_().then(function(ok){
       if (!ok){ loadingEl.remove(); nxAiRenderConvList_(); return null; }
-      return callGas('ai_conv_load', { id: id });
+      // [2026-12-02 여는 속도] 지난 대화를 바로 보인다. 새 내용이 올 때까지는 「보내기」만 막는다(지난 대화 위에 글을 보내 다른 기기에서 적은 글을 덮지 않게 — nxAiSend_).
+      //  새 내용이 지난 것과 다르면, 그 대화를 그대로 보고 있고 그사이 적은 것이 없을 때 새 내용으로 바꿔 그린다.
+      var key = nxSwrKey_('ai_conv_load', { id: id }), hadOld = nxSwrCanStale_(key) && !!window.nxLocalCache_.get(key);
+      if (hadOld) nxAiStaleHold_ = id;
+      var release = function(){ if (nxAiStaleHold_ === id) nxAiStaleHold_ = ''; };
+      var p = nxSwr_('ai_conv_load', { id: id }, function(fr){
+        if (!fr || fr.error || !fr.conversation || !nxAiConv || nxAiConv.id !== id || nxAiAbort) return;
+        nxAiConv = Object.assign(nxAiBlankConv_(), fr.conversation);
+        nxAiRenderConversation_(); nxAiRenderConvList_(); nxAiRefreshCaseUi_(); nxAiPvSyncCase_();
+      });
+      if (hadOld){ var fl = nxSwrFlight_[key]; if (fl) fl.then(function(){ setTimeout(release, 0); }, release); else release(); }
+      return p;
     }).then(function(res){
       if (res === null) return false; // 지금 대화가 저장되지 않아 바꾸지 않음
       loadingEl.remove();
@@ -1262,9 +1274,9 @@
       if (!bar) return;
       if (!caseId || !tok()){ st.caseId = null; st.data = null; bar.hidden = true; bar.innerHTML = ''; return; }
       if (st.caseId !== caseId){ st.caseId = caseId; st.data = null; st.open = false; bar.hidden = true; bar.innerHTML = ''; }
-      callGas('case_proc', { caseId: caseId, step: 'autoTidyStatus' }).then(function(r){
+      nxCacheFirstOnce_('case_proc', { caseId: caseId, step: 'autoTidyStatus' }).then(function(r, meta){ // [2026-12-02 여는 속도] 지난 값으로 한 줄을 먼저 — 채팅 줄은 새 값일 때만(지난 값으로 같은 알림을 또 남기지 않게)
         if (!nxAiConv || nxAiConv.caseId !== caseId || !r || r.error || !r.ok) return;
-        st.data = r; render(); marks(); chatLine(caseId, r);
+        st.data = r; render(); marks(); if (!(meta && meta.stale)) chatLine(caseId, r);
       }).catch(function(){});
     }
     function render(){
@@ -1424,11 +1436,14 @@
     if (hide && root.classList.contains('ph-files')) nxAiPhoneTab_('chat');
   }
 
+  var nxAiPvNavTok_ = 0;
   // where = {folderId} 또는 {path}
   function nxAiPvNavigate_(where){
     var box = nxAiEl_('nxAiPvFiles');
     box.innerHTML = '<div class="nxai-muted">불러오는 중…</div>';
-    return callGas('listFolder', where).then(function(res){
+    var pvTok = ++nxAiPvNavTok_;
+    return nxSwr_('listFolder', where, function(){ if (pvTok === nxAiPvNavTok_) nxAiPvNavigate_(where); }).then(function(res){ // [2026-12-02 여는 속도] 자료 칸 폴더도 지난 값 먼저
+      if (pvTok !== nxAiPvNavTok_) return; // 그사이 다른 폴더로 옮김
       if (!res || res.error){ box.innerHTML = '<div class="nxai-muted">' + nxAiEsc_(res && res.error || '폴더를 열지 못했습니다.') + '</div>'; return; }
       nxAiPvFolder = { folderId: res.folderId, path: res.path || [] };
       nxAiPvCaseGate_();
@@ -1453,6 +1468,10 @@
   var NXAI_SCAN_MAX_FOLDERS_ = 80;
   var nxAiPvReports = null; // {caseFolderId, files:[{f, dir, keep}], evCount, partial} — 사건 폴더 전체를 훑은 결과(증빙창을 옮겨 다녀도 그대로)
   // 사건 폴더를 하위 폴더까지 훑어 .md를 모으고 나머지 파일 수를 센다(한 층씩 동시에 listFolder). 폴더가 아주 많으면 80개까지만 보고 partial 표시.
+  // 새 값이 지난 값과 다르면 한 번만 다시 훑어 보고서 창을 다시 그린다(그때는 방금 받은 값이라 서버를 다시 부르지 않음)
+  var nxAiPvScanAgainT_ = null, nxAiPvScanAgain_ = function(){ clearTimeout(nxAiPvScanAgainT_); nxAiPvScanAgainT_ = setTimeout(function(){
+    nxAiPvScanCase_(true).then(function(r){ var s2 = document.querySelector('#nxAiPvFiles .nxai-pv-sec.rep'); if (r && s2 && s2.isConnected) nxAiPvRenderReports_(s2, r); });
+  }, 300); };
   function nxAiPvScanCase_(force){
     var cf = nxAiConv.caseFolderId;
     if (!cf) return Promise.resolve(null);
@@ -1462,7 +1481,7 @@
     var level = function(nodes){
       if (!nodes.length) return Promise.resolve();
       return Promise.all(nodes.map(function(nd){
-        return callGas('listFolder', { folderId: nd.id }).then(function(r){
+        return nxSwr_('listFolder', { folderId: nd.id }, nxAiPvScanAgain_).then(function(r){ // [2026-12-02 여는 속도] 사건 폴더 훑기도 지난 값 먼저
           if (!r || r.error) return [];
           var sys = nd.rel.some(function(s){ return /^_/.test(s); });
           (r.files || []).forEach(function(f){
@@ -7068,6 +7087,8 @@
     input.value = String(text || ''); nxAiSend_(); return true;
   };
   function nxAiSend_(){
+    // [2026-12-02 여는 속도] 지난 대화를 먼저 보이는 몇 초 동안은 보내지 않는다(적은 글은 입력 칸에 그대로 남음)
+    if (nxAiStaleHold_ && nxAiConv && nxAiConv.id === nxAiStaleHold_){ nxAiToast_('지난 대화를 먼저 보이는 중입니다 — 새 내용을 받는 대로(몇 초) 다시 보내 주세요.'); return; }
     var input = nxAiEl_('nxAiInput');
     var text = input.value.trim();
     if (!text) return;

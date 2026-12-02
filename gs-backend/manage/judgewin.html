@@ -100,7 +100,7 @@
     ov.querySelector('#jgwList').addEventListener('click', function(e){ var b = e.target.closest('[data-k]'); if (b) nxJwPick_(b.getAttribute('data-k')); });
     ov.querySelector('#jgwFind').focus();
     if (NX_JW_.list) { nxJwDrawList_(); return; }
-    callGas('case_proc', { caseId: id, step: 'ledgerJudgeList' }).then(function(r){
+    nxSwr_('case_proc', { caseId: id, step: 'ledgerJudgeList' }, function(fr){ if (fr && fr.ok){ NX_JW_.list = fr.판정 || []; if (document.getElementById('jgwList')) nxJwDrawList_(); } }).then(function(r){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
       if (!r || !r.ok) throw new Error((r && (r.error || r.message)) || '판정 목록을 받지 못했습니다');
       NX_JW_.list = r.판정 || [];
       nxJwDrawList_();

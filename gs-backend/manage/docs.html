@@ -1680,7 +1680,8 @@
     docsMoveBrowsePath_ = path;
     var listEl = document.getElementById('docsMoveList');
     listEl.innerHTML = '<div class="spinner">불러오는 중…</div>';
-    callGas('listFolder', { path: path }).then(function(res){
+    nxSwr_('listFolder', { path: path }, function(){ if (docsMoveBrowsePath_ === path && document.getElementById('docsMoveOverlay').style.display !== 'none') docsMoveNavigate_(path); }).then(function(res){ // [2026-12-02 여는 속도] 지난 값 먼저
+      if (docsMoveBrowsePath_ !== path) return; // 그사이 다른 폴더로 옮김
       if (res.error){ listEl.innerHTML = '<div class="log-empty">' + escapeHtml(res.error) + '</div>'; return; }
       docsMoveBrowsePath_ = res.path || path;
       docsMoveBrowseFolderId_ = res.folderId;
@@ -1774,7 +1775,7 @@
   function docsLoadTrash_(){
     var listEl = document.getElementById('docsTrashList');
     listEl.innerHTML = '<div class="spinner">불러오는 중…</div>';
-    callGas('listTrash', { folderId: docsCurrentListing.folderId }).then(function(res){
+    nxSwr_('listTrash', { folderId: docsCurrentListing.folderId }, function(){ if (document.getElementById('docsTrashOverlay').style.display !== 'none') docsLoadTrash_(); }).then(function(res){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
       if (res.error){ listEl.innerHTML = '<div class="log-empty">' + escapeHtml(res.error) + '</div>'; return; }
       var items = res.items || [];
       if (!items.length){ listEl.innerHTML = '<div class="log-empty">이 폴더에는 삭제된 항목이 없습니다.</div>'; return; }
