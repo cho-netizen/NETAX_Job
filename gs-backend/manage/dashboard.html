@@ -208,6 +208,11 @@
     var c = ev.target.closest && ev.target.closest('[data-today-case]');
     if (c){ ev.preventDefault(); var id = c.getAttribute('data-today-case'); if (typeof nxCaseJump_ === 'function') nxCaseJump_('casehandling', id); else if (typeof goToView_ === 'function') goToView_('casehandling'); }
   });
+  // [2026-12-02 여는 속도] 지난 사건 목록으로 먼저 그린 뒤 새 목록이 와서 다르면 사건 목록을 쓰는 두 카드(마감·하위업무)를 다시 그린다
+  document.addEventListener('nx-lists-fresh', function(e){
+    if (!dashboardLoaded || !e.detail || e.detail.list !== 'cases') return;
+    try { loadDashDeadlines(); loadDashSubtasks_(); } catch (er) {}
+  });
   function initDashboard(){
     if (dashboardLoaded) return;
     dashboardLoaded = true;
@@ -437,7 +442,7 @@
   //  세무사님이 아직 안 읽은 이음챗 방(새 글·어느 사건인지 못 정한 파일)을 보인다. 없으면 카드가 숨고, 줄을 누르면 그 방이 열린다.
   function loadDashUploads_(){
     var box = document.getElementById('dashUploads');
-    callGas('eum_admin', { op: 'rooms' }).then(function(res){
+    nxCacheFirstOnce_('eum_admin', { op: 'rooms' }).then(function(res){ // [2026-12-02 여는 속도] 지난 값 먼저
       var rows = ((res && res.rooms) || []).filter(function(r){ return r && (r.unread > 0 || r.hold); });
       dashCardShow_(box, rows.length > 0);
       if (!rows.length){ box.innerHTML = ''; return; }
@@ -563,7 +568,7 @@
     return { startDate: toStr(start), endDate: toStr(end) };
   }
   function loadDashCalendar_(){
-    callGas('get_calendar_events', dashCalRangeDates_()).then(function(res){
+    nxCacheFirstOnce_('get_calendar_events', dashCalRangeDates_(), 'dashCalendar').then(function(res){ // [2026-12-02 여는 속도] 지난 값 먼저(그동안 단추 막음)
       var box = document.getElementById('dashCalendar');
       if (res.error){ box.innerHTML = '<div class="empty-row">오류: ' + esc(res.error) + '</div>'; return; }
       var items = res.일정 || [];
@@ -609,7 +614,7 @@
     return s.split('@')[0];
   }
   function loadDashEmails_(){
-    callGas('search_emails', { query: 'in:inbox is:unread', maxResults: dashStepVal_('dashEmailCount') }).then(function(res){
+    nxCacheFirstOnce_('search_emails', { query: 'in:inbox is:unread', maxResults: dashStepVal_('dashEmailCount') }, 'dashEmails').then(function(res){ // [2026-12-02 여는 속도] 지난 값 먼저(그동안 단추 막음)
       var box = document.getElementById('dashEmails');
       if (res.error){ box.innerHTML = '<div class="empty-row">오류: ' + esc(res.error) + '</div>'; return; }
       var items = res.메일 || [];

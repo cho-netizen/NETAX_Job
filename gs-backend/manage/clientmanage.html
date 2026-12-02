@@ -90,7 +90,8 @@
 
   function loadClients(){
     clientList.innerHTML = '<div class="log-empty">불러오는 중…</div>';
-    callGas('client_get_clients', { search: clientSearchInput ? clientSearchInput.value.trim() : '' }).then(function(res){
+    var ccSearch_ = clientSearchInput ? clientSearchInput.value.trim() : '';
+    callGas('client_get_clients', ccSearch_ ? { search: ccSearch_ } : {}).then(function(res){ // [2026-12-02 여는 속도] 찾는 글자가 없으면 함께 쓰는 명단(기기 사본 먼저, 새 값은 뒤에서 — script.html callGas)
       if (res.error || res.success === false){
         clientList.innerHTML = '<div class="log-empty">' + escapeHtml(res.error || res.message || '불러오지 못했습니다.') + '</div>';
         return;
@@ -129,6 +130,13 @@
       clientList.innerHTML = '<div class="log-empty">불러오지 못했습니다' + (err && err.message ? (': ' + escapeHtml(err.message)) : '') + '</div>';
     });
   }
+
+  // [2026-12-02 여는 속도] 지난 명단으로 먼저 그린 뒤 새 명단이 와서 다르면 다시 그린다(찾는 글자가 있을 땐 서버를 다시 부르게 되므로 건드리지 않음)
+  document.addEventListener('nx-lists-fresh', function(e){
+    if (!e.detail || e.detail.list !== 'clients' || !clients.length) return;
+    if (clientSearchInput && clientSearchInput.value.trim()) return;
+    try { loadClients(); } catch (er) {}
+  });
 
   function updateClientNameOptions_(){
     if (!clientNameOptions) return;

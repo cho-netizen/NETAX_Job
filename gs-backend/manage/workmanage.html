@@ -387,6 +387,19 @@
     });
   }
 
+  // [2026-12-02 여는 속도] 지난 목록으로 먼저 그린 뒤 새 목록이 와서 다르면 목록을 다시 그리고, 연 사건이 바뀌었으면(고치던 값이 없을 때만) 상세도 다시 그린다
+  document.addEventListener('nx-lists-fresh', function(e){
+    var d = e.detail || {}; if (d.list !== 'cases' || !workManageLoaded || !workCases.length) return;
+    try {
+      renderWorkCaseList();
+      var id = workSelectedCaseId ? String(workSelectedCaseId) : '';
+      if (id && d.changed[id] && !wcIsTyping_() && !wcHasUnsaved_()){
+        var still = workCases.filter(function(c){ return String(c.id) === id; })[0];
+        if (still) renderWorkCaseDetail(still);
+      }
+    } catch (er) {}
+  });
+
   function workProgress(caseObj){
     var total = 0, done = 0;
     (function walk(nodes){
