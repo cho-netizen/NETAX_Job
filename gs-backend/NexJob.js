@@ -39,9 +39,37 @@ function nxJob_load_(id) {
 // 화면이 자주 묻는 진행 — 대화 내용 없이 작게(캐시 먼저)
 function nxJob_snap_(job, extra) {
   const s = { id: job.id, status: job.status, round: job.round || 0, toolN: job.toolN || 0, usage: job.usage || null, error: job.error || '', updated: job.updated || '',
-    sec: job.createdMs ? Math.round((Date.now() - job.createdMs) / 1000) : 0, running: !!(job.lease && job.lease.until > Date.now()) };
+    sec: job.createdMs ? Math.round((Date.now() - job.createdMs) / 1000) : 0, running: !!(job.lease && job.lease.until > Date.now()), doing: job.doing || '', tally: job.tally || null };
   if (job.status === 'done') { s.reply = job.reply || ''; s.actions = job.actions || []; s.appended = !!job.appended; }
   return Object.assign(s, extra || {});
+}
+// [2026-12-02 세무사님 「토큰만 잡아먹고 확인하는 중이라고 하면서 멈춰버렸다」 → 「권장대로 고치고 커푸배하라」]
+//  예전 화면은 「🔧 확인하는 중… (n단계 · 도구 n번)」과 초만 보여 넥스가 멈춘 것처럼 보였다(12-02 실사건: 10분 동안 도구 45번·장부 거절 10번을 하고 있었음).
+//  단계마다 쓴 도구를 쉬운 이름으로 세고(거절 수 따로), 마지막에 쓴 도구를 「지금 하는 일」로 남긴다 — 화면 nxAiJobLabel_이 보인다.
+var NXJOB_TOOL_LABEL_ = {
+  case_ledger: '장부 적기', job_lookup: '자료 보기', case_status: '사건 보기', case_files: '서류 목록 보기', file_read: '서류 읽기', doc_view: '서류 보기', doc_facts: '서류 사실 보기', doc_find: '서류 찾기',
+  law_lookup: '법령 찾기', lookup_statute_article: '법령 찾기', search_tax_precedent: '판례 찾기', law_decisions: '판단 기록 보기', judge_tax_relief: '비과세·감면 판정',
+  calc_scenario: '경우별 세액 계산', browse_tax_calculators: '계산기 찾기', calc_fill: '계산 칸 채우기', followup_note: '후속 할 일 적기', lookup_adjusted_area: '조정대상지역 조회',
+  search_tax_items: '절세 자료 찾기', read_tax_item: '절세 자료 읽기', list_business_managers: '업무 지침 찾기', load_business_manager: '업무 지침 읽기', job_propose_action: '확인 카드 만들기',
+  case_proc: '사건 처리', save_report: '보고서 저장', read_drive_file: '파일 읽기', bank_merge: '금융거래 보기', poa_form: '위임장'
+};
+function nxJob_toolLabel_(b) {
+  const nm = String(b && b.name || ''), inp = (b && b.input) || {};
+  if (nm === 'job_lookup' && inp.kind === 'eumchat') return '이음챗 읽기';
+  if (nm === 'case_ledger') return inp.do === 'advice' ? '자문 장부 적기' : inp.do === 'calc' ? '시험 계산' : inp.do === 'judge' ? '비과세·감면 판정' : inp.do === 'lookup' ? '공부 조회' : (inp.do === 'brief' || inp.do === 'facts' || inp.do === 'advice_view') ? '장부 보기' : '장부 적기';
+  return NXJOB_TOOL_LABEL_[nm] || '도구 쓰기';
+}
+function nxJob_tally_(job, res) {
+  const uses = (Array.isArray(res.assistantContent) ? res.assistantContent : []).filter(function (b) { return b && b.type === 'tool_use'; });
+  if (!uses.length) return;
+  const byId = {}; (Array.isArray(res.toolResults) ? res.toolResults : []).forEach(function (r) { if (r && r.tool_use_id) byId[r.tool_use_id] = r; });
+  const t = job.tally || (job.tally = {});
+  uses.forEach(function (b) {
+    const lb = nxJob_toolLabel_(b), r = byId[b.id], txt = r ? (typeof r.content === 'string' ? r.content : JSON.stringify(r.content || '')) : '';
+    const x = t[lb] || (t[lb] = { n: 0, no: 0 }); x.n++;
+    if (r && (r.is_error || /"refused"\s*:\s*true|"ok"\s*:\s*false/.test(txt.slice(0, 400)))) x.no++;
+  });
+  job.doing = nxJob_toolLabel_(uses[uses.length - 1]);
 }
 function nxJob_save_(job) {
   job.updated = nxJob_now_();
@@ -128,6 +156,7 @@ function nxJob_run_(id, who, budgetMs) {
       job.actions = (job.actions || []).concat(res.clientActions || []);
       if (res.done === false) {
         job.toolN = (job.toolN || 0) + (Array.isArray(res.assistantContent) ? res.assistantContent.filter(function (b) { return b && b.type === 'tool_use'; }).length : 0);
+        try { nxJob_tally_(job, res); } catch (eT) {} // [2026-12-02] 화면에 「지금 하는 일·거절 수」를 쉬운 말로
         job.messages = job.messages.concat([{ role: 'assistant', content: res.assistantContent }, { role: 'user', content: res.toolResults }]);
         job.round++;
         job.lease.until = Math.max(job.lease.until, Date.now() + 60000);

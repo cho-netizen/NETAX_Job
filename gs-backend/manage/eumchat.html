@@ -747,7 +747,9 @@
   //   예전엔 ① 이음챗 「새 고객으로 올리기」 → ② 고객관리 「＋ 이 고객으로 새 사건」 → ③ 작업관리 새 사건 칸으로 화면을 오갔다.
   //   이 창 하나로: 새 문의 방이면 고객관리에 먼저 올리고(서버 link — 「새 고객으로 올리기」와 같은 길), 사건은 공용 도우미(nxCaseCreateLater_ → 서버 work_createCase,
   //   작업관리·의뢰메모·예약과 같은 한 길)로 만든다. 세목·업무유형·기준일 이름표는 작업관리 새 사건 칸의 표(WORK_*)를 그대로 쓴다.
-  //   사건 없이 받아 둔 고객 파일(「1 상담사건/이음챗」)은 목록을 보여 드리고 「옮기기」를 누르셨을 때만 그 사건 「제출자료」로(서버 adopt — 사건 꼬리표 붙이기와 같은 길).
+  //   사건 없이 받아 둔 고객 파일(「1 상담사건/이음챗」)은 사건을 만들거나 잇는 즉시 그 사건 「제출자료」로(서버 adopt).
+  //   [2026-12-02 세무사님 「사건에 잇기 전에 들어온 파일은 사건에 이을때 그 사건으로 이관되어야 한다」 → 「권장대로」(㉠ 잇는 것을 승인으로 봄)] 「옮길까요?」 묻기는 걷음.
+  //   다른 길(작업관리에서 사건을 새로 만듦 등)로 이어도 서버 1분 틱이 5분마다 맞춘다(EumChat.js eumCaseSync_).
   function ecLooseFiles_(){
     var out = [];
     ((EC_.data && EC_.data.list) || []).forEach(function(m){ if (m.who === 'c' && !m.caseId) (m.files || []).forEach(function(f){ out.push(f.name || '파일'); }); });
@@ -768,7 +770,7 @@
       '<label id="ecNcBaseL">기준일</label><div class="row" style="margin-top:4px"><input type="date" id="ecNcBase"></div>' +
       '<div id="ecNcDlW" hidden><label>처리시한</label><div class="row" style="margin-top:4px"><input type="date" id="ecNcDl"></div></div>' +
       '<label>의뢰 요약</label><textarea id="ecNcOv" rows="3" style="width:100%; box-sizing:border-box" placeholder="고객이 의뢰한 내용(한두 줄)"></textarea>' +
-      (loose.length ? '<div class="ec-meta" style="white-space:normal; line-height:1.5; margin:6px 0">사건 없이 받아 둔 파일 ' + loose.length + '개 — 사건을 만든 뒤 이 사건 「제출자료」로 옮길지 여쭙니다.</div>' : '') +
+      (loose.length ? '<div class="ec-meta" style="white-space:normal; line-height:1.5; margin:6px 0">사건 없이 받아 둔 파일 ' + loose.length + '개 — 사건을 만들면 이 사건 「제출자료」로 옮깁니다.</div>' : '') +
       '<div class="ec-meta" style="margin:6px 0; white-space:normal; line-height:1.5">의뢰일은 오늘. 나머지는 작업관리 사건 카드에서 고치실 수 있습니다.</div>' +
       '<div class="row"><button type="button" class="save-btn" id="ecNcGo">사건 만들기</button><button type="button" class="ghost-btn sm" id="ecSheetClose">닫기</button></div>', 'case');
     var sem = ecEl_('ecNcSemok'), up = ecEl_('ecNcUp');
@@ -802,14 +804,12 @@
       box.innerHTML = '<div style="background:#FFF7E0; border:1px solid #E6C77A; border-radius:8px; padding:8px 10px; margin:0 0 10px; font-size:13px; line-height:1.5; white-space:normal">' + h + '</div>';
       Array.prototype.forEach.call(box.querySelectorAll('[data-nc-adopt]'), function(b){ b.addEventListener('click', function(){
         var cid = b.getAttribute('data-nc-adopt'), cnm = b.getAttribute('data-nm');
-        nxConfirm_('사건 없이 받아 둔 파일 ' + loose.length + '개를 「' + cnm + '」 사건 「제출자료」로 옮깁니다. 새 사건은 만들지 않습니다.\n' + fileList(), '받은 파일 옮기기').then(function(ok){
-          if (!ok) return; b.disabled = true;
-          ecAdm_('adopt', { pid: pidAtOpen, caseId: cid }).then(function(r){ done(pidAtOpen, '파일 ' + Number(r.moved || 0) + '개를 「' + cnm + '」 사건 「제출자료」로 옮겼습니다.'); }).catch(function(e){ b.disabled = false; showToast(nxErrText_(e), 'error'); });
-        });
+        b.disabled = true; // [2026-12-02] 누르신 것이 곧 승인 — 묻지 않고 옮긴다
+        ecAdm_('adopt', { pid: pidAtOpen, caseId: cid }).then(function(r){ done(pidAtOpen, '파일 ' + Number(r.moved || 0) + '개를 「' + cnm + '」 사건 「제출자료」로 옮겼습니다.'); }).catch(function(e){ b.disabled = false; showToast(nxErrText_(e), 'error'); });
       }); });
       Array.prototype.forEach.call(box.querySelectorAll('[data-nc-join]'), function(b){ b.addEventListener('click', function(){
         var clid = b.getAttribute('data-nc-join'), cid = b.getAttribute('data-case'), cnm = b.getAttribute('data-cnm'), clnm = b.getAttribute('data-nm');
-        var moveTxt = cid && loose.length ? '\n받아 둔 파일 ' + loose.length + '개를 「' + cnm + '」 사건 「제출자료」로 옮깁니다.\n' + fileList() : '';
+        var moveTxt = cid && loose.length ? '\n받아 둔 파일 ' + loose.length + '개는 「' + cnm + '」 사건 「제출자료」로 옮겨집니다.\n' + fileList() : '';
         nxConfirm_('이 대화방을 고객관리 「' + clnm + '」 님으로 잇습니다 — 이 휴대폰 번호가 그분 전화번호에 더해지고, 그분 대화방이 따로 있으면 하나로 합칩니다.' + moveTxt + '\n새 사건은 만들지 않습니다.', '이미 있는 고객·사건으로 잇기').then(function(ok){
           if (!ok) return; b.disabled = true;
           ecAdm_('link', { pid: pidAtOpen, mode: 'same', clientId: clid }).then(function(r){
@@ -844,13 +844,11 @@
         var tmp = nxCaseCreateLater_(payload, { folderNow: loose.length > 0, label: who.name + ' 사건 만들기(이음챗)', onDone: function(res){
           ecLoadRooms_(true); ecLoadRoom_(thePid, true);
           if (!loose.length) return;
-          var caseId = (res && res.case && res.case.id) || (tmp && tmp.id), caseNm = String((res && res.case && res.case.사건명) || (tmp && tmp.사건명) || '새').trim(), names = loose.slice(0, 12).map(function(n){ return '· ' + n; }).join('\n') + (loose.length > 12 ? '\n· 그 밖 ' + (loose.length - 12) + '개' : '');
-          nxConfirm_('사건 없이 받아 둔 파일 ' + loose.length + '개를 「' + caseNm + '」 사건 「제출자료」로 옮길까요?\n' + names, '받은 파일 옮기기').then(function(ok){
-            if (!ok) return;
-            ecAdm_('adopt', { pid: thePid, caseId: caseId }).then(function(r){ showToast('파일 ' + Number(r.moved || 0) + '개를 「' + caseNm + '」 사건 「제출자료」로 옮겼습니다.', 'success'); ecLoadRoom_(thePid, true); }).catch(function(e){ showToast(nxErrText_(e), 'error'); });
-          });
+          var caseId = (res && res.case && res.case.id) || (tmp && tmp.id), caseNm = String((res && res.case && res.case.사건명) || (tmp && tmp.사건명) || '새').trim();
+          // [2026-12-02] 사건을 만든 것이 곧 승인 — 묻지 않고 옮긴다(못 옮기면 서버 틱이 몇 분 안에 다시)
+          ecAdm_('adopt', { pid: thePid, caseId: caseId }).then(function(r){ showToast('파일 ' + Number(r.moved || 0) + '개를 「' + caseNm + '」 사건 「제출자료」로 옮겼습니다.', 'success'); ecLoadRoom_(thePid, true); }).catch(function(e){ showToast(nxErrText_(e) + ' — 몇 분 안에 저절로 다시 옮깁니다.', 'warning'); });
         } });
-        showToast((tmp && tmp.사건명 ? tmp.사건명.trim() : '사건') + ' 사건을 만들었습니다' + (loose.length ? ' — 폴더를 만드는 대로 받은 파일을 옮길지 여쭙니다.' : ' — 폴더는 뒤에서 만듭니다.'), 'success');
+        showToast((tmp && tmp.사건명 ? tmp.사건명.trim() : '사건') + ' 사건을 만들었습니다' + (loose.length ? ' — 폴더를 만드는 대로 받은 파일을 이 사건 「제출자료」로 옮깁니다.' : ' — 폴더는 뒤에서 만듭니다.'), 'success');
         if (rm.isNew) ecLoadRooms_(true);
         ecLoadRoom_(thePid, true);
       }).catch(function(e){ btn.disabled = false; btn.textContent = '사건 만들기'; showToast(nxErrText_(e), 'error'); });

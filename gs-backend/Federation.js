@@ -756,9 +756,20 @@ function commSeamList_() {
       if (String(eumEvMark_).indexOf("'확보됨'") !== -1) return '받음 표시가 요청자료를 「확보됨」으로 바꿈 — 확보 완료는 세무사님이 누르셔야 함(㉦)';
       if (String(eumTick_).indexOf('eumTickWait_') === -1 || String(eumSend_).indexOf('m.wait') === -1 || String(eumAdmReply_).indexOf('m.wait') === -1) return '이음챗 답 기다림 알림이 이어지지 않음(고객 글 → 기다림 → 3시간 봇 → 답하면 걷힘)';
       if (String(brfTodo_).indexOf('eumBriefLine_') === -1) return '아침 브리핑에 이음챗 답 기다림 줄이 없음';
-      var miss = ['docReq', 'noReply', 'toLog', 'summary'].filter(function (op) { return String(eumAdmin_).indexOf("'" + op + "'") === -1; });
+      var miss = ['docReq', 'noReply', 'summary'].filter(function (op) { return String(eumAdmin_).indexOf("'" + op + "'") === -1; });
       if (miss.length) return '이음챗 세무사님 입구에 없는 일: ' + miss.join('·');
-      if (String(eumTickWait_).indexOf('booking_sendSMS') !== -1 || String(eumAdmToLog_).indexOf('booking_sendSMS') !== -1) return '세무사님 손 줄이기 길이 고객에게 문자를 보냄 — 고객에게 나가는 것은 세무사님 [보내기]뿐이어야 함';
+      if (typeof eumLogTick_ !== 'function' || String(eumTickWait_).indexOf('booking_sendSMS') !== -1 || String(eumLogTick_).indexOf('booking_sendSMS') !== -1) return '세무사님 손 줄이기 길이 고객에게 문자를 보냄(또는 처리일지 저절로 남기기가 없음) — 고객에게 나가는 것은 세무사님 [보내기]뿐이어야 함';
+      return '';
+    } },
+    // [2026-12-02] 세무사님 「사건에 잇기 전에 들어온 파일은 사건에 이을때 그 사건으로 이관되어야 한다」 / 「채팅내용은 자동으로 관리가 되지 않는 문제」 → 「권장대로 고치고 커푸배하라」
+    { 길: '이음챗 ↔ 사건(잇기 = 받아 둔 파일 제출자료로·대화 처리일지에 저절로·넥스 사건 대화 한 줄·장부 근거 「이음챗 고객 글」)', fn: function () {
+      if (typeof eumCaseTick_ !== 'function' || typeof eumCaseSync_ !== 'function' || typeof eumNexCaseHint_ !== 'function' || typeof eumQuoteCheck_ !== 'function') return 'EumChat.js·EumWork.js가 이 판에 없음(clasp push 필요)';
+      if (String(eumTick_).indexOf('eumCaseTick_') === -1) return '1분 틱이 사건 잇기·처리일지 맞추기를 부르지 않음 — 잇기 전에 받은 파일이 사건으로 안 감';
+      if (String(eumCaseTick_).indexOf('eumLogTick_') === -1) return '이음챗 대화가 처리일지에 저절로 남지 않음';
+      if (String(eumCaseSync_).indexOf('amb') === -1 || String(eumCaseSync_).indexOf('hold') === -1) return '사건이 여럿일 때 받은 글·파일까지 저절로 잇게 됨 — 세무사님이 고르셔야 함';
+      if (String(buildContextSystemPrompt).indexOf('eumNexCaseHint_') === -1) return '넥스 사건 대화에 이음챗 한 줄이 붙지 않음 — 넥스가 이음챗 글이 있는지 모름';
+      if (String(ledgerNexSetBasis_).indexOf("'eum'") === -1 || String(ledgerNexGate_).indexOf('eumQuoteCheck_') === -1) return '장부가 이음챗 고객 글을 근거로 받지 않음 — 넥스 값이 「근거 서류 없음」으로 거절되어 비용만 듦';
+      if ([eumCaseSync_, eumLogTick_, eumNexCaseHint_].some(function (f) { var t = String(f); return t.indexOf('booking_sendSMS') !== -1 || t.indexOf('UrlFetchApp') !== -1 || t.indexOf('nxChatRound_') !== -1; })) return '사건 잇기·처리일지·한 줄 길이 문자·바깥 서비스·넥스(AI)를 부름 — GAS만·0원이어야 함';
       return '';
     } },
     // [2026-11-27] 세무사님 「넥스시스템만으로도 완전한 독립적인 업무처리」 — 보기 창·압축·메일 첨부·달력이 화면과 넥스에 같은 입구로

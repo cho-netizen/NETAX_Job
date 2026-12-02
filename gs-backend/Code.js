@@ -5031,6 +5031,7 @@ const JOB_AI_TOOLS_ = [
         file: { type: 'string', description: '근거 파일 이름(선택)' },
         page: { type: 'string', description: '근거 쪽(선택)' },
         quote: { type: 'string', description: '근거 원문 한 줄(선택)' },
+        from: { type: 'string', enum: ['eum'], description: 'set일 때 근거가 이음챗 고객 글이면 eum — quote에 고객 글을 그대로(4자 이상). 그 문구가 이 사건 고객의 이음챗 글에 있으면 고객 진술(잠정)로 받는다. file에 「이음챗」을 적지 않는다(서류 대조라 거절됨)' },
         why: { type: 'string', description: '이유·근거 한 줄' },
         question: { type: 'string', description: 'ask일 때 무엇이 왜 애매한지' },
         cands: { type: 'array', items: { type: 'object', properties: { v: {}, src: { type: 'string' } } }, description: 'ask일 때 후보 [{v, src}]' },
@@ -6001,6 +6002,8 @@ function buildContextSystemPrompt(basePrompt, body) {
       + (ctx.linkedCase.id ? ' (작업관리 사건ID: ' + ctx.linkedCase.id + ')' : '')
       + ' — 사건 폴더는 위 [현재 화면 상태]의 위치다. 사용자가 특정하지 않으면 이 사건에 대한 질문으로 보고 그 폴더의 자료부터 확인하라.';
     if (ctx.linkedCase.id && ctx.aiPanel && typeof nxCaseChatGuide_ === 'function') dynamicExtra += nxCaseChatGuide_(ctx.linkedCase.id); // [2026.10.29 넥스 하나] 사건을 맡은 넥스의 일하는 방식
+    // [2026-12-02 세무사님 「채팅내용은 자동으로 관리가 되지 않는 문제」] 이 사건 고객의 이음챗 대화가 있으면 한 줄만(글 수·마지막·넥스가 읽은 뒤 새 글) — 전문은 넥스가 job_lookup eumchat으로 읽는다(짐 늘리지 않음)
+    if (ctx.linkedCase.id && ctx.aiPanel && typeof eumNexCaseHint_ === 'function') { try { const eh = eumNexCaseHint_(ctx.linkedCase.id); if (eh) dynamicExtra += '\n' + eh; } catch (e) {} }
   }
   // [2026.10.23 ㅅ12차 — 점검표 142] 사건처리 넥스가 묻는 중(또는 단추 대기 중)에 세무사님이 채팅으로 답했는데 GAS 규칙이 못 알아들은 말 — 열린 질문 목록과 함께 받아 "어느 질문에 어떤 답"으로 풀어 넣기를 제안한다
   if (ctx.cpHint && Array.isArray(ctx.cpHint.open)) {

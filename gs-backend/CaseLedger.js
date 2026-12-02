@@ -1649,7 +1649,7 @@ function ledgerToolRun_(input, by) {
   else if (d === 'set' && kind !== '세무사님') { // [2026.10.31 세 길 합치기 3] 넥스 값은 한 문(ledgerNexGate_)을 지난다
     const g = ledgerNexGate_(c, input.value, ledgerNexSetBasis_(input), input.path);
     if (!g.ok) r = { ok: false, refused: true, error: '넣지 않음 — ' + g.why + (g.retry ? ' (값은 그대로, file과 quote(그 판단을 받치는 원문 문구)를 붙여 다시)' : '') };
-    else r = ledgerSet_(c.id, { path: input.path, value: input.value, kind: g.kind, by: who, file: g.kind === '넥스' ? input.file : '', page: input.page, quote: input.quote, why: [input.why, g.provisional || !input.file ? g.why : ''].filter(Boolean).join(' · '), label: input.label, cands: input.cands });
+    else r = ledgerSet_(c.id, { path: input.path, value: input.value, kind: g.kind, by: who, file: g.kind === '넥스' && !g.eum ? input.file : '', page: input.page, quote: input.quote, why: [input.why, g.provisional || !input.file || g.eum ? g.why : ''].filter(Boolean).join(' · '), label: input.label, cands: input.cands });
   }
   else if (d === 'set') r = ledgerSet_(c.id, { path: input.path, value: input.value, kind: kind, by: who, file: input.file, page: input.page, quote: input.quote, why: input.why, label: input.label, cands: input.cands });
   else if (d === 'ask') r = ledgerAsk_(c.id, { path: input.path, label: input.label, question: input.question || input.why, cands: input.cands, needDoc: !!input.needDoc, by: who, group: input.group, turn: who === '넥스' ? '세무사님' : undefined }); // [2026.11.12 질문 정리 ②] 넥스가 넘기면 세무사님 차례·묶음
@@ -1701,11 +1701,15 @@ function ledgerNexGate_(c, value, basis, itemId) {
   }
   if (k === 'cand' || k === 'lookup') { const chk = caseProcAiCheckBasis_(c, value, basis, itemId || '', c.id); return chk.ok ? { ok: true, kind: '넥스', why: chk.why } : { ok: false, why: chk.why }; }
   if (k === 'user' || k === 'memo') return { ok: true, kind: '넥스', why: k === 'user' ? '세무사님 말씀 기준(잠정 — 서류로 확인할 것)' : '상담 메모 기준(잠정 — 서류로 확인할 것)' };
+  // [2026-12-02 세무사님 「권장대로 고치고 커푸배하라」] 이음챗 고객 글 — 그 문구가 이 사건 고객의 이음챗 글에 그대로 있으면 고객 진술(잠정)로 받는다.
+  //  예전엔 넥스가 file에 「이음챗 대화」를 적어 「근거 서류를 사건 폴더에서 찾지 못함」으로 거절되고, 같은 값을 다시 내느라 넥스 비용이 늘었다(12-02 실사건 하나에서 거절 10번)
+  if (k === 'eum') { const ec = typeof eumQuoteCheck_ === 'function' ? eumQuoteCheck_(c.id, basis.quote) : { ok: false, why: '이음챗 대조 길이 이 판에 없음' }; return ec.ok ? { ok: true, kind: '넥스', why: ec.why, eum: true } : { ok: false, why: ec.why }; }
   if (k === 'infer') return Array.isArray(basis.facts) && basis.facts.length ? { ok: true, kind: '추정', provisional: true, why: '추론(잠정) — 근거 사실 ' + basis.facts.length + '개' } : { ok: false, why: '추론 값은 근거 사실 목록(facts)이 필요' };
   return { ok: true, kind: '추정', provisional: true, why: '근거를 밝히지 않음 — 추정으로 적음(서류로 확인할 것)' };
 }
 // case_ledger do=set을 넥스가 부를 때의 근거 — file이 있으면 서류, why가 있으면 말씀·메모, 둘 다 없으면 근거 없음
 function ledgerNexSetBasis_(input) {
+  if (input.from === 'eum' || /^\s*이음챗/.test(String(input.file || ''))) return { kind: 'eum', quote: input.quote }; // [2026-12-02] 이음챗 고객 글
   if (input.file) return { kind: 'doc', file: input.file, page: input.page, quote: input.quote };
   if (input.kind === '추정') return { kind: 'infer', facts: [String(input.why || '추정')] };
   if (String(input.why || '').trim()) return { kind: 'memo' };

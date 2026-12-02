@@ -279,7 +279,7 @@ function eumSend_(au, b) {
     var x = eumRoom_(au.pid); if (!x) throw new Error('방 없음');
     var now = eumNow_();
     if (eumMidOk_(b.mid) && eumMidSeen_(b.mid)) return { msg: { mid: b.mid, 때: now }, room: x.room, own: own, dup: 1 }; // [2026-12-01] 같은 글 번호로 두 번 오면 한 번만
-    var msg = { mid: eumMidOk_(b.mid) ? b.mid : eumId_('m'), pid: au.pid, 때: now, 누가: 'c', 글: text, 파일: '[]', 사건ID: own.length === 1 ? String(own[0].id) : '', 봇글: '', 표시: '' };
+    var msg = { mid: eumMidOk_(b.mid) ? b.mid : eumId_('m'), pid: au.pid, 때: now, 누가: 'c', 글: text, 파일: '[]', 사건ID: own.length === 1 ? String(own[0].id) : '', 봇글: '', 표시: own.length > 1 ? 'amb' : '' }; // [2026-12-02] amb = 받을 때 사건이 둘 이상(저절로 잇기에서 뺌 — 세무사님이 고르심)
     eumAdd_(eumSheet_(EUM_M_, EUM_MH_), EUM_MH_, msg);
     var m = eumRoomMemo_(x.room); m.last = { w: 'c', t: text.slice(0, 60) }; m.seen = now;
     if (!m.wait) { m.wait = now; delete m.waitTold; } // [2026-12-01 다3] 세무사님 답을 기다리는 첫 글 시각(답하시면 걷힘)
@@ -350,7 +350,7 @@ function eumFastFinish_(pid) {
       if (!mine.length) return null;
       var x = eumRoom_(p); if (!x) return null;
       mine.sort(function (a, c) { return Number(a.때) - Number(c.때); });
-      mine.forEach(function (m) { m.표시 = ''; if (own.length === 1 && !String(m.사건ID || '')) m.사건ID = String(own[0].id); eumPut_(M.sh, EUM_MH_, m); });
+      mine.forEach(function (m) { m.표시 = own.length > 1 && !String(m.사건ID || '') ? 'amb' : ''; if (own.length === 1 && !String(m.사건ID || '')) m.사건ID = String(own[0].id); eumPut_(M.sh, EUM_MH_, m); });
       var last = mine[mine.length - 1], mm = eumRoomMemo_(x.room);
       mm.last = { w: 'c', t: String(last.글 || '').slice(0, 60) }; mm.seen = Math.max(Number(mm.seen || 0), Number(last.때));
       if (!mm.wait) { mm.wait = Number(mine[0].때); delete mm.waitTold; }
@@ -561,10 +561,10 @@ function eumAdmin_(body) {
     if (op === 'invite') return eumAdmInvite_(body);
     if (op === 'adopt') return eumAdmAdopt_(body);
     if (op === 'caseCheck') return eumAdmCaseCheck_(body);
-    // [2026-12-01] 세무사님 손 줄이기(EumWork.js) — 서류 요청 글·답 안 해도 됨·처리일지에 남기기·넥스 상담 요약을 의뢰서에
+    // [2026-12-01] 세무사님 손 줄이기(EumWork.js) — 서류 요청 글·답 안 해도 됨·넥스 상담 요약을 의뢰서에
+    //  [2026-12-02] 처리일지는 저절로(eumLogTick_) — 「처리일지에 남기기」 단추·toLog는 걷음
     if (op === 'docReq') return eumAdmDocReq_(body);
     if (op === 'noReply') return eumAdmNoReply_(body);
-    if (op === 'toLog') return eumAdmToLog_(body);
     if (op === 'summary') return eumAdmSummary_(body);
     // [2026-12-01] 서명 받기(EumSign.js) — 보고서 탭 「서명 받기」·이음챗 화면 상태·설정 도장 그림
     if (op === 'signReq') return eumAdmSignReq_(body);
@@ -717,20 +717,69 @@ function eumInvite_(pid) {
   if (eumTickSms_(pid)) { var y = eumRoom_(pid); return { inv: 'sent', at: y ? Number(eumRoomMemo_(y.room).invAt || 0) : now }; }
   return { inv: 'fail' };
 }
-// 이음챗에서 만든 사건으로 이 방의 사건 없는 글을 옮긴다(2026-12-01 세무사님 「이음챗에서 바로 고객사건을 만들수 있도록 하자」)
-//   사건 꼬리표 붙이기(eumAdmTag_)와 같은 길 — 고객이 보낸 파일은 「1 상담사건/이음챗」에서 그 사건 「제출자료」로 옮기고, 글에는 그 사건 꼬리표.
-//   화면이 옮길 파일 목록을 먼저 보여 드리고 세무사님이 「옮기기」를 누르셨을 때만 부른다(고객 파일 옮기기는 미리 보기 → 승인 → 적용).
+// 이음챗에서 만든(이은) 사건으로 이 방의 사건 없는 글을 옮긴다(2026-12-01 세무사님 「이음챗에서 바로 고객사건을 만들수 있도록 하자」)
+//   고객이 보낸 파일은 「1 상담사건/이음챗」·「이음챗 받은 자리」에서 그 사건 「제출자료」로 옮기고, 글에는 그 사건 꼬리표.
+//   [2026-12-02 세무사님 「사건에 잇기 전에 들어온 파일은 사건에 이을때 그 사건으로 이관되어야 한다」 → 「권장대로」(㉠ 잇는 것을 승인으로 봄)]
+//   「옮길까요?」 묻기는 걷었다 — 화면이 사건을 만들거나 잇는 즉시 부르고, 다른 길로 이었어도 5분마다 eumCaseSync_가 맞춘다.
+//   세무사님이 고르신 사건이므로 받을 때 사건이 여럿이던 글(amb·받은 자리 hold)도 함께 옮긴다.
 function eumAdmAdopt_(b) {
   var pid = String(b.pid || ''), caseId = String(b.caseId || '');
   var rr = eumRoom_(pid); if (!rr) return { success: false, error: '그 대화방을 찾지 못했습니다.' };
-  var c = null; eumCases_().forEach(function (x) { if (String(x.id) === caseId) c = x; });
+  var all = eumCases_(), c = null; all.forEach(function (x) { if (String(x.id) === caseId) c = x; });
   if (!c) return { success: false, error: '그 사건을 찾지 못했습니다.' };
   if (!c.폴더ID) return { success: false, error: '사건 폴더를 아직 만드는 중입니다. 잠시 뒤 다시 누르세요.' };
-  if (!rr.room.고객ID || !eumCasesOf_(rr.room.고객ID).own.some(function (x) { return String(x.id) === caseId; })) return { success: false, error: '이 방 고객의 사건이 아닙니다(공동 의뢰인 사건 포함).' };
-  var mids = eumRows_(EUM_M_, EUM_MH_).rows.filter(function (m) { return m.pid === pid && !String(m.사건ID || ''); }).map(function (m) { return m.mid; });
-  var moved = 0, tagged = 0;
-  mids.forEach(function (mid) { var r = eumAdmTag_({ id: mid, caseId: caseId }); if (r && r.success !== false) { tagged++; moved += Number(r.moved || 0); } });
-  return { success: true, moved: moved, tagged: tagged };
+  if (!rr.room.고객ID || !eumCasesOf_(rr.room.고객ID, all).own.some(function (x) { return String(x.id) === caseId; })) return { success: false, error: '이 방 고객의 사건이 아닙니다(공동 의뢰인 사건 포함).' };
+  var loose = eumRows_(EUM_M_, EUM_MH_).rows.filter(function (m) { return m.pid === pid && m.누가 !== 's' && !String(m.사건ID || '') && !/^fast/.test(String(m.표시 || '')); });
+  var x = loose.length ? eumAdoptMsgs_(c, loose, '이음챗에서 사건에 이음') : { moved: 0, tagged: 0, names: [] };
+  return { success: true, moved: x.moved, tagged: x.tagged, names: x.names };
+}
+// 글 여럿을 한 사건으로 — 고객 파일은 그 사건 「제출자료」로 옮기고(이미 그 폴더에 있는 것은 그대로), 글에 사건 꼬리표. 드라이브 옮기기는 잠금 밖, 시트 쓰기는 한 번의 잠금 안.
+function eumAdoptMsgs_(c, msgs, why) {
+  var cid = String(c.id), dest = null, movedIds = {}, names = [];
+  msgs.forEach(function (msg) {
+    if (msg.누가 !== 'c') return;
+    eumJson_(msg.파일, []).forEach(function (f) {
+      if (f.movedAt && String(msg.사건ID || '') === cid) return;
+      try { if (!dest) dest = eumCaseUploadFolder_(c); var file = DriveApp.getFileById(String(f.fid)); file.moveTo(dest); movedIds[String(f.fid)] = 1; names.push(String(f.nm || f.name || file.getName())); eumFiledToCase_(c, f.fid, f.name); } catch (e) {}
+    });
+  });
+  var ids = msgs.map(function (m) { return m.mid; }), now = eumNow_();
+  withLockStrict_(15000, function () {
+    var M = eumRows_(EUM_M_, EUM_MH_);
+    M.rows.forEach(function (m) {
+      if (ids.indexOf(m.mid) === -1 || String(m.사건ID || '')) return; // 그사이 다른 길로 사건이 정해졌으면 그대로
+      var files = eumJson_(m.파일, []); files.forEach(function (f) { if (movedIds[String(f.fid)]) { f.hold = 0; f.movedAt = now; } });
+      m.파일 = JSON.stringify(files); m.사건ID = cid; eumPut_(M.sh, EUM_MH_, m);
+    });
+  });
+  if (names.length) { try { workAppendLog_({ caseId: cid, text: '[이음챗] 고객 서류 받음 — 파일 ' + names.length + '개(사건에 잇기 전에 받은 것, ' + (why || '사건에 이음') + '): ' + names.slice(0, 5).join(', ') + (names.length > 5 ? ' 외 ' + (names.length - 5) + '개' : '') }); } catch (e) {} }
+  return { moved: names.length, tagged: ids.length, names: names };
+}
+// [2026-12-02 세무사님 「사건에 잇기 전에 들어온 파일은 사건에 이을때 그 사건으로 이관되어야 한다」]
+//  방에는 고객만 붙고 사건은 그때그때 센다 — 잇는 길이 여럿(이음챗 사건 만들기·이 사건으로 잇기·그분으로 잇기·작업관리에서 그 고객 사건을 새로·공동 의뢰인으로 더함)이라,
+//  어느 길로 이었든 여기 한 곳에서 맞춘다: 그 고객의 진행 중 사건이 하나면 사건 표시 없는 글(받을 때 사건이 없던 것)을 그 사건으로 — 고객 파일은 「제출자료」로.
+//  사건이 둘 이상이면 고르지 않는다. 받을 때 사건이 여럿이던 글(표시 amb)·받은 자리 파일(hold)도 저절로 잇지 않는다 — 「어느 사건?」으로 세무사님이 고르신다.
+function eumCaseSync_(all, M, onlyPid) {
+  all = all || eumCases_(); M = M || eumRows_(EUM_M_, EUM_MH_);
+  var out = { rooms: 0, msgs: 0, moved: 0 };
+  eumRows_(EUM_R_, EUM_RH_).rows.forEach(function (r) {
+    if ((onlyPid && r.pid !== onlyPid) || !r.고객ID) return;
+    var own = eumCasesOf_(r.고객ID, all).own; if (own.length !== 1 || !own[0].폴더ID) return;
+    var loose = M.rows.filter(function (m) { return m.pid === r.pid && m.누가 !== 's' && !String(m.사건ID || '') && !/^(amb|fast)/.test(String(m.표시 || '')) && !eumJson_(m.파일, []).some(function (f) { return f.hold; }); });
+    if (!loose.length) return;
+    var x = eumAdoptMsgs_(own[0], loose, '사건에 이음'); out.rooms++; out.msgs += x.tagged; out.moved += x.moved;
+  });
+  return out;
+}
+// 5분마다(1분 틱 안) — 사건 잇기 맞추기 → 처리일지에 대화 남기기(EumWork.js). 사건 목록·글 표는 한 번씩만 읽는다.
+var EUM_CASE_TICK_PROP_ = 'EUM_CASE_TICK_AT', EUM_CASE_TICK_MS_ = 5 * 60000;
+function eumCaseTick_(force) {
+  var P = PropertiesService.getScriptProperties(), now = eumNow_();
+  if (!force && now - Number(P.getProperty(EUM_CASE_TICK_PROP_) || 0) < EUM_CASE_TICK_MS_) return null;
+  P.setProperty(EUM_CASE_TICK_PROP_, String(now));
+  var all = eumCases_(), out = { sync: eumCaseSync_(all) };
+  if (typeof eumLogTick_ === 'function') out.log = eumLogTick_(all);
+  return out;
 }
 // 「사건 만들기」 창을 열 때 — 이미 있는 사건을 먼저 보여 드린다(세무사님 「이미 사건이 만들어져 있는 것을 깜빡하고 클릭하면 어찌되느냐고?」 — 겹친 사건 막기)
 //   own: 이 방 고객의 진행 중 사건 / cand: 새 문의 방이면 고객관리에서 같은 이름이나 같은 번호인 분과 그분의 진행 중 사건
@@ -874,6 +923,7 @@ function eumAdmLink_(b) {
     return { success: true, pid: pid, clientId: clientId };
   });
   if (out && out.clientId && b.caseId) { try { client_linkClientToCaseOverview_(String(b.caseId), out.clientId); } catch (e) {} } // 그 사건의 공동 의뢰인으로
+  if (out && out.success && out.pid) { try { var sy = eumCaseSync_(null, null, out.pid); if (sy && sy.moved) out.moved = sy.moved; } catch (e) {} } // [2026-12-02] 이은 고객의 사건이 하나면 받아 둔 글·파일을 곧바로 그 사건으로
   return out;
 }
 // 방 x를 방 keep에 합친다(잠금 안에서) — 글·기억해 둔 확인(기기)을 옮기고 x는 지운다.
@@ -1003,6 +1053,7 @@ function eumSmsScrub_(s) { return String(s || '').replace(/\d{6}\s*-\s*[1-4]\d{6
 function eumTick_() {
   try { eumFastFinish_(''); } catch (e) { try { console.error('이음챗 빠른 길 마무리(틱): ' + (e && e.message || e)); } catch (e2) {} } // [2026-12-01] 고객 화면이 eum_after를 못 부르고 닫힌 때
   try { eumFastFinishT_(''); } catch (e) { try { console.error('이음챗 빠른 길 마무리(세무사님 글·틱): ' + (e && e.message || e)); } catch (e2) {} } // [2026-12-01 최고 속도] 세무사님 화면이 replyAfter를 못 부른 때
+  try { eumCaseTick_(); } catch (e) { try { console.error('이음챗 사건 잇기·처리일지(틱): ' + (e && e.message || e)); } catch (e2) {} } // [2026-12-02] 5분마다 — 잇기 전에 받은 글·파일을 이은 사건으로, 대화는 처리일지로
   var R = eumRows_(EUM_R_, EUM_RH_); if (!R.rows.length) return { n: 0 };
   var cfg = eumCfg_(), now = eumNow_(), due = [];
   R.rows.forEach(function (r) {

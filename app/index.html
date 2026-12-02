@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-02 00:37 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-02 03:52 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -9877,26 +9877,8 @@ function nxMdOpenWindow(title, src, opts){
       }).join('');
       Array.prototype.forEach.call(line.querySelectorAll('[data-eum]'), function(b){ b.addEventListener('click', function(){ if (typeof nxEumOpenRoom_ === 'function') nxEumOpenRoom_(b.getAttribute('data-eum')); }); });
       Array.prototype.forEach.call(line.querySelectorAll('[data-eum-open]'), function(b){ b.addEventListener('click', function(){ if (typeof nxEumOpenClient_ === 'function') nxEumOpenClient_(b.getAttribute('data-eum-open'), b.getAttribute('data-eum-name'), b); }); });
-      // [2026-12-01 이음챗 다4] 그 사건 대화를 처리일지에 — 지난번 남긴 뒤 것만 한 줄씩(GAS, 0원)
-      if (rooms.length){
-        var lb = document.createElement('button'); lb.type = 'button'; lb.className = 'ghost-btn sm'; lb.textContent = '처리일지에 남기기'; lb.title = '이 사건 고객 대화(이음챗)를 처리일지에 한 줄씩 남깁니다 — 지난번 남긴 뒤 것만';
-        line.appendChild(lb);
-        lb.addEventListener('click', function(){
-          lb.disabled = true;
-          callGas('eum_admin', { op: 'toLog', caseId: c.id, dry: true }).then(function(d){
-            lb.disabled = false;
-            if (!d || !d.n){ showToast('처리일지에 새로 남길 대화가 없습니다(지난번 남긴 뒤 새 글 없음).', 'info'); return; }
-            return nxConfirm_('고객 대화 ' + d.n + '줄(' + d.from + ' ~ ' + d.to + ')을 처리일지에 남깁니다.' + (d.n > 100 ? ' 한 번에 100줄씩 — 나머지는 한 번 더 누르세요.' : '')).then(function(ok){
-              if (!ok) return;
-              lb.disabled = true;
-              return callGas('eum_admin', { op: 'toLog', caseId: c.id }).then(function(r){
-                lb.disabled = false; showToast('처리일지에 ' + r.n + '줄 남겼습니다' + (r.left ? '(남은 ' + r.left + '줄은 한 번 더)' : '') + '.', 'success');
-                if (r.작업일지){ c.작업일지 = r.작업일지; if (r.수정일) c.수정일 = r.수정일; try { chRenderLog_(c); } catch (e) {} } else if (typeof loadChCases_ === 'function') loadChCases_();
-              });
-            });
-          }).catch(function(e){ lb.disabled = false; showToast(nxErrText_(e), 'error'); });
-        });
-      }
+      // [2026-12-02 세무사님 「채팅내용은 자동으로 관리가 되지 않는 문제」 → 「권장대로」(㉤)] 「처리일지에 남기기」 단추는 걷었다 —
+      //  서버가 5분마다 대화 한 덩어리(30분 글이 없으면 끝)를 처리일지 한 줄로 저절로 남긴다(EumWork.js eumLogTick_)
     }).catch(function(){ if (line.getAttribute('data-case') === String(c.id)) line.textContent = '고객 대화(이음챗)를 불러오지 못했습니다.'; });
   }
   // [2026.11.30 옛 고객창구 걷음] 세무사님 「고객창구 연결 단추를 포함해서 정리할 것을 모두 찾아서 정리해야 한다」 —
@@ -60764,7 +60746,9 @@ function rwAiApplyEdit_(id, content){
   //   예전엔 ① 이음챗 「새 고객으로 올리기」 → ② 고객관리 「＋ 이 고객으로 새 사건」 → ③ 작업관리 새 사건 칸으로 화면을 오갔다.
   //   이 창 하나로: 새 문의 방이면 고객관리에 먼저 올리고(서버 link — 「새 고객으로 올리기」와 같은 길), 사건은 공용 도우미(nxCaseCreateLater_ → 서버 work_createCase,
   //   작업관리·의뢰메모·예약과 같은 한 길)로 만든다. 세목·업무유형·기준일 이름표는 작업관리 새 사건 칸의 표(WORK_*)를 그대로 쓴다.
-  //   사건 없이 받아 둔 고객 파일(「1 상담사건/이음챗」)은 목록을 보여 드리고 「옮기기」를 누르셨을 때만 그 사건 「제출자료」로(서버 adopt — 사건 꼬리표 붙이기와 같은 길).
+  //   사건 없이 받아 둔 고객 파일(「1 상담사건/이음챗」)은 사건을 만들거나 잇는 즉시 그 사건 「제출자료」로(서버 adopt).
+  //   [2026-12-02 세무사님 「사건에 잇기 전에 들어온 파일은 사건에 이을때 그 사건으로 이관되어야 한다」 → 「권장대로」(㉠ 잇는 것을 승인으로 봄)] 「옮길까요?」 묻기는 걷음.
+  //   다른 길(작업관리에서 사건을 새로 만듦 등)로 이어도 서버 1분 틱이 5분마다 맞춘다(EumChat.js eumCaseSync_).
   function ecLooseFiles_(){
     var out = [];
     ((EC_.data && EC_.data.list) || []).forEach(function(m){ if (m.who === 'c' && !m.caseId) (m.files || []).forEach(function(f){ out.push(f.name || '파일'); }); });
@@ -60785,7 +60769,7 @@ function rwAiApplyEdit_(id, content){
       '<label id="ecNcBaseL">기준일</label><div class="row" style="margin-top:4px"><input type="date" id="ecNcBase"></div>' +
       '<div id="ecNcDlW" hidden><label>처리시한</label><div class="row" style="margin-top:4px"><input type="date" id="ecNcDl"></div></div>' +
       '<label>의뢰 요약</label><textarea id="ecNcOv" rows="3" style="width:100%; box-sizing:border-box" placeholder="고객이 의뢰한 내용(한두 줄)"></textarea>' +
-      (loose.length ? '<div class="ec-meta" style="white-space:normal; line-height:1.5; margin:6px 0">사건 없이 받아 둔 파일 ' + loose.length + '개 — 사건을 만든 뒤 이 사건 「제출자료」로 옮길지 여쭙니다.</div>' : '') +
+      (loose.length ? '<div class="ec-meta" style="white-space:normal; line-height:1.5; margin:6px 0">사건 없이 받아 둔 파일 ' + loose.length + '개 — 사건을 만들면 이 사건 「제출자료」로 옮깁니다.</div>' : '') +
       '<div class="ec-meta" style="margin:6px 0; white-space:normal; line-height:1.5">의뢰일은 오늘. 나머지는 작업관리 사건 카드에서 고치실 수 있습니다.</div>' +
       '<div class="row"><button type="button" class="save-btn" id="ecNcGo">사건 만들기</button><button type="button" class="ghost-btn sm" id="ecSheetClose">닫기</button></div>', 'case');
     var sem = ecEl_('ecNcSemok'), up = ecEl_('ecNcUp');
@@ -60819,14 +60803,12 @@ function rwAiApplyEdit_(id, content){
       box.innerHTML = '<div style="background:#FFF7E0; border:1px solid #E6C77A; border-radius:8px; padding:8px 10px; margin:0 0 10px; font-size:13px; line-height:1.5; white-space:normal">' + h + '</div>';
       Array.prototype.forEach.call(box.querySelectorAll('[data-nc-adopt]'), function(b){ b.addEventListener('click', function(){
         var cid = b.getAttribute('data-nc-adopt'), cnm = b.getAttribute('data-nm');
-        nxConfirm_('사건 없이 받아 둔 파일 ' + loose.length + '개를 「' + cnm + '」 사건 「제출자료」로 옮깁니다. 새 사건은 만들지 않습니다.\n' + fileList(), '받은 파일 옮기기').then(function(ok){
-          if (!ok) return; b.disabled = true;
-          ecAdm_('adopt', { pid: pidAtOpen, caseId: cid }).then(function(r){ done(pidAtOpen, '파일 ' + Number(r.moved || 0) + '개를 「' + cnm + '」 사건 「제출자료」로 옮겼습니다.'); }).catch(function(e){ b.disabled = false; showToast(nxErrText_(e), 'error'); });
-        });
+        b.disabled = true; // [2026-12-02] 누르신 것이 곧 승인 — 묻지 않고 옮긴다
+        ecAdm_('adopt', { pid: pidAtOpen, caseId: cid }).then(function(r){ done(pidAtOpen, '파일 ' + Number(r.moved || 0) + '개를 「' + cnm + '」 사건 「제출자료」로 옮겼습니다.'); }).catch(function(e){ b.disabled = false; showToast(nxErrText_(e), 'error'); });
       }); });
       Array.prototype.forEach.call(box.querySelectorAll('[data-nc-join]'), function(b){ b.addEventListener('click', function(){
         var clid = b.getAttribute('data-nc-join'), cid = b.getAttribute('data-case'), cnm = b.getAttribute('data-cnm'), clnm = b.getAttribute('data-nm');
-        var moveTxt = cid && loose.length ? '\n받아 둔 파일 ' + loose.length + '개를 「' + cnm + '」 사건 「제출자료」로 옮깁니다.\n' + fileList() : '';
+        var moveTxt = cid && loose.length ? '\n받아 둔 파일 ' + loose.length + '개는 「' + cnm + '」 사건 「제출자료」로 옮겨집니다.\n' + fileList() : '';
         nxConfirm_('이 대화방을 고객관리 「' + clnm + '」 님으로 잇습니다 — 이 휴대폰 번호가 그분 전화번호에 더해지고, 그분 대화방이 따로 있으면 하나로 합칩니다.' + moveTxt + '\n새 사건은 만들지 않습니다.', '이미 있는 고객·사건으로 잇기').then(function(ok){
           if (!ok) return; b.disabled = true;
           ecAdm_('link', { pid: pidAtOpen, mode: 'same', clientId: clid }).then(function(r){
@@ -60861,13 +60843,11 @@ function rwAiApplyEdit_(id, content){
         var tmp = nxCaseCreateLater_(payload, { folderNow: loose.length > 0, label: who.name + ' 사건 만들기(이음챗)', onDone: function(res){
           ecLoadRooms_(true); ecLoadRoom_(thePid, true);
           if (!loose.length) return;
-          var caseId = (res && res.case && res.case.id) || (tmp && tmp.id), caseNm = String((res && res.case && res.case.사건명) || (tmp && tmp.사건명) || '새').trim(), names = loose.slice(0, 12).map(function(n){ return '· ' + n; }).join('\n') + (loose.length > 12 ? '\n· 그 밖 ' + (loose.length - 12) + '개' : '');
-          nxConfirm_('사건 없이 받아 둔 파일 ' + loose.length + '개를 「' + caseNm + '」 사건 「제출자료」로 옮길까요?\n' + names, '받은 파일 옮기기').then(function(ok){
-            if (!ok) return;
-            ecAdm_('adopt', { pid: thePid, caseId: caseId }).then(function(r){ showToast('파일 ' + Number(r.moved || 0) + '개를 「' + caseNm + '」 사건 「제출자료」로 옮겼습니다.', 'success'); ecLoadRoom_(thePid, true); }).catch(function(e){ showToast(nxErrText_(e), 'error'); });
-          });
+          var caseId = (res && res.case && res.case.id) || (tmp && tmp.id), caseNm = String((res && res.case && res.case.사건명) || (tmp && tmp.사건명) || '새').trim();
+          // [2026-12-02] 사건을 만든 것이 곧 승인 — 묻지 않고 옮긴다(못 옮기면 서버 틱이 몇 분 안에 다시)
+          ecAdm_('adopt', { pid: thePid, caseId: caseId }).then(function(r){ showToast('파일 ' + Number(r.moved || 0) + '개를 「' + caseNm + '」 사건 「제출자료」로 옮겼습니다.', 'success'); ecLoadRoom_(thePid, true); }).catch(function(e){ showToast(nxErrText_(e) + ' — 몇 분 안에 저절로 다시 옮깁니다.', 'warning'); });
         } });
-        showToast((tmp && tmp.사건명 ? tmp.사건명.trim() : '사건') + ' 사건을 만들었습니다' + (loose.length ? ' — 폴더를 만드는 대로 받은 파일을 옮길지 여쭙니다.' : ' — 폴더는 뒤에서 만듭니다.'), 'success');
+        showToast((tmp && tmp.사건명 ? tmp.사건명.trim() : '사건') + ' 사건을 만들었습니다' + (loose.length ? ' — 폴더를 만드는 대로 받은 파일을 이 사건 「제출자료」로 옮깁니다.' : ' — 폴더는 뒤에서 만듭니다.'), 'success');
         if (rm.isNew) ecLoadRooms_(true);
         ecLoadRoom_(thePid, true);
       }).catch(function(e){ btn.disabled = false; btn.textContent = '사건 만들기'; showToast(nxErrText_(e), 'error'); });
@@ -64163,7 +64143,9 @@ function rwAiApplyEdit_(id, content){
         <li><b>서류 요청</b>: 대화방 윗줄 「서류 요청」 — 그 사건의 요청자료(서류 화면 증빙) 가운데 아직 확보하지 않은 것을 골라 「입력칸에 넣기」. 「○○ 님, 아래 서류를 준비해 주세요. 1. … 」 글이 들어가고, 고쳐서 보내십니다. 사건이 둘이면 사건부터 고릅니다.</li>
         <li><b>받음 표시</b>: 이음챗으로 받은 서류의 종류가 요청자료 하나와 맞으면(예: 등기사항전부증명서 → 「등기부등본」) 서류 화면 요청자료에 <b>받음(이음챗 날짜)</b>이 붙습니다. 확보 완료는 보시고 「확보완료」를 누르십니다. 한 종류가 요청자료 둘과 맞으면(매매계약서 → 취득·양도) 붙이지 않습니다.</li>
         <li><b>답 기다림</b>: 고객 글에 아직 답하지 않은 방은 「답 기다림 ○시간」이 붙습니다. 낮(8~21시)에 온 글은 3시간 지나도 답이 없으면 텔레그램으로 한 번 더 알려 드리고, 밤에 온 글은 아침 8시 브리핑 「오늘 할 일」에 나옵니다. 답하지 않아도 되는 글이면 「답 안 해도 됨」(고객에게는 아무것도 가지 않음).</li>
-        <li><b>처리일지에 남기기</b>: 사건 화면 「고객 대화(이음챗)」 줄 끝 단추 — 그 사건 대화를 「[이음챗] 날짜 시각 누가: 글」로 처리일지에 한 줄씩 남깁니다. 지난번 남긴 뒤 것만 남습니다(받은 파일 확인 글은 빼고).</li>
+        <li><b>처리일지에 저절로</b>: 사건에 이어진 대화는 서버가 5분마다 살펴, 대화 한 덩어리(30분 동안 글이 없으면 끝)를 처리일지 한 줄 「[이음챗 12-02 10:40~10:58] 고객: … / 세무사: …」로 남깁니다(앞 500자, 전문은 이음챗 방). 받은 파일 확인 글은 빼고, 따로 누를 단추는 없습니다.</li>
+        <li><b>사건에 이으면 파일도</b>: 사건 없이 받아 둔 고객 파일(「1 상담사건/이음챗」)은 사건을 만들거나 이으면 곧바로 그 사건 「제출자료」로 옮겨집니다(묻지 않음). 작업관리에서 그 고객 사건을 새로 만드는 등 다른 길로 이어도 몇 분 안에 저절로 옮겨지고, 처리일지에 「고객 서류 받음(사건에 잇기 전에 받은 것)」 한 줄이 남습니다. 그 고객의 진행 중 사건이 둘 이상이면 저절로 고르지 않습니다 — 글 아래 「어느 사건?」에서 고르세요.</li>
+        <li><b>넥스도 압니다</b>: 넥스 사건 대화에는 그 사건 이음챗 대화가 있는지·새 글이 몇 개인지 한 줄이 붙어, 넥스가 일을 시작할 때 대화를 읽습니다. 고객이 말한 사실(취득일·금액 등)은 장부에 「고객 진술(잠정)」로 들어가고, 서류로 확인할 것으로 남습니다.</li>
         <li><b>넥스에게 시키기</b>: 「홍길동 이음챗 뭐라고 했어?」·「답 초안 써 줘」·「상담 요약으로 정리해」 — 넥스는 대화를 읽고, 답 초안은 카드 [실행]으로 그 방 입력칸에 넣으며(보내기는 세무사님), 상담 요약은 카드 [실행]으로 사건 의뢰서 맨 앞 「상담기록(날짜 · 이음챗)」에 남깁니다. 넥스는 고객에게 직접 보내지 못합니다.</li>
         <li><b>서명 요청</b>: 보고서 탭에서 수임계약서·위임장을 「✍ 이음챗으로 서명 받기」로 보내면, 고객 휴대폰에는 「서명하기」 카드가, 세무사님 화면에는 그 글 아래 작은 줄이 붙습니다 — 서명 전에는 「요청 거두기」, 서명 뒤에는 「서명본 열기」(차례는 <a href="#help-esign">✍ 계약서·위임장 서명 받기</a>).</li>
         <li><b>고객 화면</b>: 대화방 윗줄 「고객 화면」을 누르면 그 고객 휴대폰에 보이는 모양(휴대폰 폭·색·말풍선·서명 카드·파일 「열기」) 그대로 봅니다. 세무사님께만 보이는 줄(사건 꼬리표 등)은 빠지고, 보기만 하므로 쓰기·파일 보내기는 잠깁니다. 「넥스 화면」으로 돌아옵니다.</li>
@@ -67506,7 +67488,10 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     if (!s) return '생각 중…';
     var won = s.usage && s.usage.usd ? ' · 지금까지 ' + nxAiWon_(s.usage.usd) : '';
     if (!s.round) return '생각 중…' + won;
-    return '🔧 확인하는 중… (' + (s.round + 1) + '단계 · 도구 ' + (s.toolN || 0) + '번 씀)' + won;
+    // [2026-12-02 세무사님 「토큰만 잡아먹고 확인하는 중이라고 하면서 멈춰버렸다」] 무엇을 하는지 쉬운 말로 — 지금 하는 일 + 많이 쓴 도구 셋(거절 수)
+    var t = s.tally || null, done = '';
+    if (t) done = Object.keys(t).sort(function(a, b){ return (t[b].n || 0) - (t[a].n || 0); }).slice(0, 3).map(function(k){ return k + ' ' + t[k].n + '번' + (t[k].no ? '(거절 ' + t[k].no + ')' : ''); }).join(' · ');
+    return '🔧 ' + (s.doing ? s.doing + ' 하는 중… ' : '확인하는 중… ') + '(' + (s.round + 1) + '단계' + (done ? ' · ' + done : ' · 도구 ' + (s.toolN || 0) + '번 씀') + ')' + won;
   }
   // 일감 하나를 끝(답·멈춤)까지 따라간다 — start가 있으면 먼저 맡기고, 없으면 이미 맡긴 일감을 이어 본다
   function nxAiJobDrive_(jobId, start, opts){

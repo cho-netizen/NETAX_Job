@@ -2802,7 +2802,10 @@
     if (!s) return '생각 중…';
     var won = s.usage && s.usage.usd ? ' · 지금까지 ' + nxAiWon_(s.usage.usd) : '';
     if (!s.round) return '생각 중…' + won;
-    return '🔧 확인하는 중… (' + (s.round + 1) + '단계 · 도구 ' + (s.toolN || 0) + '번 씀)' + won;
+    // [2026-12-02 세무사님 「토큰만 잡아먹고 확인하는 중이라고 하면서 멈춰버렸다」] 무엇을 하는지 쉬운 말로 — 지금 하는 일 + 많이 쓴 도구 셋(거절 수)
+    var t = s.tally || null, done = '';
+    if (t) done = Object.keys(t).sort(function(a, b){ return (t[b].n || 0) - (t[a].n || 0); }).slice(0, 3).map(function(k){ return k + ' ' + t[k].n + '번' + (t[k].no ? '(거절 ' + t[k].no + ')' : ''); }).join(' · ');
+    return '🔧 ' + (s.doing ? s.doing + ' 하는 중… ' : '확인하는 중… ') + '(' + (s.round + 1) + '단계' + (done ? ' · ' + done : ' · 도구 ' + (s.toolN || 0) + '번 씀') + ')' + won;
   }
   // 일감 하나를 끝(답·멈춤)까지 따라간다 — start가 있으면 먼저 맡기고, 없으면 이미 맡긴 일감을 이어 본다
   function nxAiJobDrive_(jobId, start, opts){

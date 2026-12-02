@@ -1566,26 +1566,8 @@
       }).join('');
       Array.prototype.forEach.call(line.querySelectorAll('[data-eum]'), function(b){ b.addEventListener('click', function(){ if (typeof nxEumOpenRoom_ === 'function') nxEumOpenRoom_(b.getAttribute('data-eum')); }); });
       Array.prototype.forEach.call(line.querySelectorAll('[data-eum-open]'), function(b){ b.addEventListener('click', function(){ if (typeof nxEumOpenClient_ === 'function') nxEumOpenClient_(b.getAttribute('data-eum-open'), b.getAttribute('data-eum-name'), b); }); });
-      // [2026-12-01 이음챗 다4] 그 사건 대화를 처리일지에 — 지난번 남긴 뒤 것만 한 줄씩(GAS, 0원)
-      if (rooms.length){
-        var lb = document.createElement('button'); lb.type = 'button'; lb.className = 'ghost-btn sm'; lb.textContent = '처리일지에 남기기'; lb.title = '이 사건 고객 대화(이음챗)를 처리일지에 한 줄씩 남깁니다 — 지난번 남긴 뒤 것만';
-        line.appendChild(lb);
-        lb.addEventListener('click', function(){
-          lb.disabled = true;
-          callGas('eum_admin', { op: 'toLog', caseId: c.id, dry: true }).then(function(d){
-            lb.disabled = false;
-            if (!d || !d.n){ showToast('처리일지에 새로 남길 대화가 없습니다(지난번 남긴 뒤 새 글 없음).', 'info'); return; }
-            return nxConfirm_('고객 대화 ' + d.n + '줄(' + d.from + ' ~ ' + d.to + ')을 처리일지에 남깁니다.' + (d.n > 100 ? ' 한 번에 100줄씩 — 나머지는 한 번 더 누르세요.' : '')).then(function(ok){
-              if (!ok) return;
-              lb.disabled = true;
-              return callGas('eum_admin', { op: 'toLog', caseId: c.id }).then(function(r){
-                lb.disabled = false; showToast('처리일지에 ' + r.n + '줄 남겼습니다' + (r.left ? '(남은 ' + r.left + '줄은 한 번 더)' : '') + '.', 'success');
-                if (r.작업일지){ c.작업일지 = r.작업일지; if (r.수정일) c.수정일 = r.수정일; try { chRenderLog_(c); } catch (e) {} } else if (typeof loadChCases_ === 'function') loadChCases_();
-              });
-            });
-          }).catch(function(e){ lb.disabled = false; showToast(nxErrText_(e), 'error'); });
-        });
-      }
+      // [2026-12-02 세무사님 「채팅내용은 자동으로 관리가 되지 않는 문제」 → 「권장대로」(㉤)] 「처리일지에 남기기」 단추는 걷었다 —
+      //  서버가 5분마다 대화 한 덩어리(30분 글이 없으면 끝)를 처리일지 한 줄로 저절로 남긴다(EumWork.js eumLogTick_)
     }).catch(function(){ if (line.getAttribute('data-case') === String(c.id)) line.textContent = '고객 대화(이음챗)를 불러오지 못했습니다.'; });
   }
   // [2026.11.30 옛 고객창구 걷음] 세무사님 「고객창구 연결 단추를 포함해서 정리할 것을 모두 찾아서 정리해야 한다」 —
