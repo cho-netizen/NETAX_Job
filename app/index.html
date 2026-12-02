@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-02 08:58 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-02 16:09 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -13949,7 +13949,7 @@ function nxMdOpenWindow(title, src, opts){
     var html = '<div class="modal-panel" style="width:min(760px, 96vw); max-height:86vh; display:flex; flex-direction:column;">' +
       '<div class="modal-head"><span>사건폴더 전수조사 결과(' + candidates.length + '건)</span><span class="modal-close" title="닫기" role="button" id="csrClose">✕</span></div>' +
       '<div class="modal-body" style="overflow-y:auto;">' +
-      '<div class="taxcalc-result-note" style="margin-bottom:8px;">' + scanNote + '그 중 사건 폴더 안 파일 이름에서 AI가 찾아낸 이름은 아래와 같습니다. 실제 관계자가 맞는 것만 체크하고 "선택 등록"을 누르세요 — 틀리게 찾은 항목은 체크를 풀면 등록되지 않습니다.</div>' +
+      '<div class="taxcalc-result-note" style="margin-bottom:8px;">' + scanNote + '그 중 사건 폴더 안 파일 이름에서 GAS가 찾아낸 이름은 아래와 같습니다. 실제 관계자가 맞는 것만 체크하고 "선택 등록"을 누르세요 — 틀리게 찾은 항목은 체크를 풀면 등록되지 않습니다.</div>' +
       candidates.map(function(c, i){
         var detailParts = [];
         if (c.전화번호) detailParts.push('📞 ' + escapeHtml(c.전화번호));
@@ -13992,7 +13992,7 @@ function nxMdOpenWindow(title, src, opts){
   }
 
   function runClientScanCaseFiles_(btn){
-    nxConfirm_('모든 사건 폴더(하위 폴더 포함)를 AI로 훑어 새 관계자 이름을 찾고, 해당 파일을 열어 전화번호·주소·주민등록번호도 같이 찾습니다. 사건·파일이 많으면 시간이 꽤 걸릴 수 있습니다. 시작할까요?').then(function(ok){
+    nxConfirm_('모든 사건 폴더(하위 폴더 포함)의 파일 이름을 GAS 낱말표로 훑어(0원) 새 관계자 이름을 찾고, 해당 파일을 열어 전화번호·주소·주민등록번호도 같이 찾습니다. 사건·파일이 많으면 시간이 꽤 걸릴 수 있습니다. 시작할까요?').then(function(ok){
       if (!ok) return;
       btn.disabled = true;
       var originalScanText = btn.textContent;
@@ -62034,7 +62034,7 @@ function rwAiApplyEdit_(id, content){
         </div>
         <div class="settings-tool-item">
           <button type="button" id="stBtnClientScanCaseFiles" class="ghost-btn">사건폴더 조사</button>
-          <div class="nx-help">사건 폴더(하위 폴더 포함) 안 파일들을 AI로 훑어서, 사건에는 기록 안 됐지만 서류에 등장하는 사람(공동상속인 등)의 이름·전화번호·주소·주민등록번호를 찾아 고객으로 등록할 수 있게 보여줍니다. 사건·파일이 많으면 시간이 꽤 걸릴 수 있습니다.</div>
+          <div class="nx-help">사건 폴더(하위 폴더 포함) 안 파일 이름을 GAS 낱말표로 훑어서(0원), 사건에는 기록 안 됐지만 서류에 등장하는 사람(공동상속인 등)의 이름·전화번호·주소·주민등록번호를 찾아 고객으로 등록할 수 있게 보여줍니다. 사건·파일이 많으면 시간이 꽤 걸릴 수 있습니다.</div>
         </div>
         <div class="settings-tool-item">
           <button type="button" id="stBtnClientDeleteNumericNames" class="ghost-btn">숫자 이름 정리</button>
@@ -74139,8 +74139,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     client_get_consult_logs: '상담 기록 받기', list_bookings: '예약 목록 받기', ai_conv_list: '넥스 대화 목록 받기', ai_conv_load: '넥스 대화 불러오기',
     generate_report_content: '보고서 만들기', list_all_reports: '보고서 목록 받기', create_advisory_slide_report: '자문 발표 자료 만들기',
     t6_share_cleanup: '공유 정리', aw_nightly_now: '혼자 도는 점검', nr_status: '밤 검토서 갱신 대상 받기', nr_run_case: '밤 검토서 갱신 돌려 보기', nx_ping: '쓰는 흔적 보내기', aw_notice_seen: '알림 확인', system_audit_run: '시스템 점검', sysaudit_run: '시스템 점검', sysaudit_ai_run: '무료 AI 점검', self_check_run: '자체 점검',
-    ocr_batch_run: '서류 글자 읽기', ocr_batch_trigger: '서류 글자 읽기 맡기기', tc_extract_case_docs: '서류에서 계산 칸 찾기',
-    doc_parse: '서류 읽기', doc_parse_multi: '서류 여러 장 읽기', doc_parse_image: '사진 서류 읽기', doc_parse_text: '서류 글 읽기',
+    ocr_batch_run: '서류 글자 읽기', ocr_batch_trigger: '서류 글자 읽기 맡기기',    doc_parse: '서류 읽기', doc_parse_multi: '서류 여러 장 읽기', doc_parse_image: '사진 서류 읽기', doc_parse_text: '서류 글 읽기',
     lookupLandInfo: '토지 정보 조회', lookupOfficialPrice: '공시가격 조회', lookupRealPrice: '실거래가 조회', lookupExchangeRate: '환율 조회',
     law_search_precedent: '판례 찾기', law_get_precedent_detail: '판례 불러오기', search_emails: '메일 찾기', scan_cash_receipts: '현금영수증 훑기',
     import_hometax_receipts: '홈택스 매출 가져오기', client_scan_case_files_for_names: '사건 파일에서 이름 찾기', client_audit_duplicates: '같은 고객 찾기',

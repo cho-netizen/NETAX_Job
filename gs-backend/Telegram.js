@@ -347,6 +347,7 @@ function tg_reply_(r, thread) {
 var TG_CMDS_ = [
   { k: 'help', names: ['도움', '명령', '목록', 'help'] },
   { k: 'today', names: ['오늘', 'today'] },
+  { k: 'tomorrow', names: ['내일', 'tomorrow'] }, // [2026-12-03 넥스작업의 GAS화 T1] 「내일 일정은?」이 넥스로 가던 것
   { k: 'brief', names: ['브리핑', '아침브리핑', '보고'] }, // [2026-11-30] 아침 브리핑을 지금 기준으로 다시
   { k: 'deadline', names: ['마감', '기한'] },
   { k: 'bookings', names: ['예약'] },
@@ -363,6 +364,10 @@ function tg_parseCmd_(text) {
   if (slash) t = t.slice(1);
   var mm = /^(\S+)\s*([\s\S]*)$/.exec(t); if (!mm) return null;
   var first = mm[1].replace(/@\w+$/, ''), rest = mm[2].trim();
+  // [2026-12-03 넥스작업의 GAS화 T1] 「오늘 일정은?」·「내일 일정 알려줘」처럼 날짜 낱말 + 일정 낱말 + 말끝뿐이면 그 명령(0원) — 11-30 세 말이 넥스로 가 1,115원.
+  //  「오늘 강남 상담 어땠어?」처럼 다른 낱말이 섞이면 예전처럼 넥스 질문
+  var dayQ = /^(오늘|내일)\s*(의\s*)?(일정|스케줄|예약|할\s*일|뭐)?\s*(은|는|이|가|을|를)?\s*(뭐야|뭐지|뭐|어때|있어|있나|있니|있지|알려\s*(줘|주라|주세요|줄래)|보여\s*(줘|주라|주세요)|말해\s*(줘|주라))?\s*[?？!.~]*$/.exec(t);
+  if (!slash && dayQ) return { k: dayQ[1] === '내일' ? 'tomorrow' : 'today', arg: '' };
   for (var i = 0; i < TG_CMDS_.length; i++) {
     var c = TG_CMDS_[i];
     if (c.names.indexOf(first) === -1) continue;
@@ -372,6 +377,14 @@ function tg_parseCmd_(text) {
   }
   // 「홍길동 양도 서류 받았음」·「서류 받았어 매매계약서」 — 작업일지에 서류 받음 한 줄
   if (/서류\s*(를|을)?\s*받(았|음|아)/.test(t)) return { k: 'doc', arg: t };
+  // [2026-12-03 넥스작업의 GAS화 T1] 사건 이름만(「조주형」·「홍길동 양도」) — 진행 중 사건과 맞으면 그 사건 상태(0원). 낱말 셋까지·물음표 없이,
+  //  세목·업무 낱말(양도·증여…)만 있는 말은 사건이 너무 많이 걸려 넥스 질문으로 둔다
+  if (!slash && /^[가-힣A-Za-z0-9()_·\s]{2,30}$/.test(t)) {
+    var ws = t.split(/\s+/).filter(Boolean);
+    if (ws.length <= 3 && ws.some(function (w) { return !/^(양도|증여|상속|신고|자문|세무조사|조사|불복|경정|사건)$/.test(w); })) {
+      try { if (tg_findCases_(t).length) return { k: 'status', arg: t }; } catch (e) {}
+    }
+  }
   return null;
 }
 function tg_cases_() {
@@ -432,13 +445,45 @@ function tg_runOnCase_(job, c) {
   }
   return { text: '📁 ' + name };
 }
+// [2026-12-03 넥스작업의 GAS화 T1] 「오늘」·「내일」 — 그날 일정(구글 달력 + 확정 상담 예약, 겹친 것은 한 번)·법정일, 오늘이면 기한 지남·승인 대기까지(0원).
+//  예전 「오늘」은 예약·법정일만 보여 「오늘 일정은?」에 달력 일정이 빠졌고, 「내일」은 명령이 없어 넥스로 갔다
+function tg_dayText_(plus) {
+  var base = new Date(Date.now() + (plus || 0) * 86400000);
+  var day = Utilities.formatDate(base, 'Asia/Seoul', 'yyyy-MM-dd'), next = Utilities.formatDate(new Date(base.getTime() + 86400000), 'Asia/Seoul', 'yyyy-MM-dd');
+  var word = plus ? '내일' : '오늘', rows = [], warn = [];
+  var ev = null; try { ev = toolLookupCalendarEvents(day, next); } catch (e) { ev = { error: String(e && e.message || e) }; }
+  if (!ev || ev.error) warn.push('달력을 읽지 못함');
+  else (ev.일정 || []).forEach(function (x) {
+    var s = String(x.시작 || ''), e = String(x.종료 || '');
+    if (!(s.slice(0, 10) <= day && e > day + ' 00:00')) return; // 그날 걸친 일정(종일 일정은 끝이 다음 날 0시)
+    var carried = s.slice(0, 10) < day;
+    rows.push({ k: x.종일일정 || carried ? '00:00' : s.slice(11, 16), t: '· ' + (x.종일일정 ? '종일' : carried ? '(이어짐)' : s.slice(11, 16)) + ' ' + String(x.제목 || '(제목 없음)').slice(0, 50) });
+  });
+  var bks = []; try { bks = tg_bookings_(); } catch (e) { warn.push('예약을 읽지 못함'); }
+  bks.filter(function (b) { return b.status === '확정' && b.reservedDate === day; }).forEach(function (b) {
+    var nm = String(b.name || ''), tm = String(b.reservedTime || '').slice(0, 5);
+    if (nm && rows.some(function (r) { return r.t.indexOf(nm) !== -1 && (!tm || r.k === tm); })) return; // 달력에 같은 시각·이름으로 있으면 한 번만
+    rows.push({ k: tm || '99:99', t: '· ' + tm + ' 상담 예약 — ' + nm });
+  });
+  rows.sort(function (a, b) { return a.k.localeCompare(b.k); });
+  var cs = []; try { cs = tg_cases_(); } catch (e) { warn.push('사건을 읽지 못함'); }
+  var open = cs.filter(function (k) { return k.상태 !== '완료' && k.법정일; });
+  var due = open.filter(function (k) { return k.법정일 === day; }), over = plus ? [] : open.filter(function (k) { return k.법정일 < day; });
+  var waiting = plus ? [] : bks.filter(function (b) { return b.status !== '확정' && b.status !== '거절' && b.status !== '취소'; });
+  var text = '📅 ' + word + '(' + day.slice(5) + ') 일정 ' + rows.length + '건' + (rows.length ? '\n' + rows.slice(0, 14).map(function (r) { return r.t; }).join('\n') + (rows.length > 14 ? '\n· … 그 밖 ' + (rows.length - 14) + '건' : '') : '')
+    + '\n' + word + ' 법정일 ' + due.length + '건' + (due.length ? ': ' + due.map(tg_caseName_).join(', ') : '')
+    + (plus ? '' : '\n기한 지남 ' + over.length + '건' + (over.length ? ': ' + over.slice(0, 5).map(function (k) { return k.법정일.slice(5) + ' ' + tg_caseName_(k); }).join(', ') : ''))
+    + (waiting.length ? '\n예약 승인 대기 ' + waiting.length + '건' : '')
+    + (warn.length ? '\n⚠ ' + warn.join(' · ') : '');
+  return { text: text, note: { caseId: '', name: '', q: word } };
+}
 function tg_runCmd_(cmd) {
   var today = tg_today_();
   if (cmd.k === 'help') {
     var cur = tg_cur_();
     return { text: '넥스 봇에서 쓰는 말' + (cur && cur.name ? ' (지금 사건: ' + cur.name + ')' : '') + '\n'
-      + '· 브리핑 — 밤 점검·오늘 할 일·오늘 일정·마감 한꺼번에(매일 아침 8시에 저절로 옴)\n· 오늘 — 오늘 예약·법정일·기한 지난 것\n· 마감 — 14일 안 마감·기한 지남\n· 예약 — 승인 대기·앞으로 확정\n· 진행 — 진행 중 사건\n'
-      + '· 상태 홍길동 — 그 사건 상태·최근 작업\n· 사건 홍길동 양도 — 지금 사건으로(그다음부터 이름 없이)\n· 일반 — 지금 사건 풀기\n'
+      + '· 브리핑 — 밤 점검·오늘 할 일·오늘 일정·마감 한꺼번에(매일 아침 8시에 저절로 옴)\n· 오늘 — 오늘 일정(달력·상담 예약)·법정일·기한 지난 것(「오늘 일정은?」도 됨)\n· 내일 — 내일 일정·법정일(「내일 일정은?」도 됨)\n· 마감 — 14일 안 마감·기한 지남\n· 예약 — 승인 대기·앞으로 확정\n· 진행 — 진행 중 사건\n'
+      + '· 상태 홍길동 — 그 사건 상태·최근 작업(사건 이름만 「홍길동」도 됨)\n· 사건 홍길동 양도 — 지금 사건으로(그다음부터 이름 없이)\n· 일반 — 지금 사건 풀기\n'
       + '· 메모 오늘 통화함 — 지금 사건 작업일지에(적기 전에 여쭘)\n· 홍길동 서류 받았음 — 작업일지에 서류 받음 한 줄\n'
       + '· 그 밖의 말 — 넥스에게 맡기고 끝나면 여기로 답(넥스 호출만큼 비용)\n· 음성 메시지도 받아써서 같은 차례로\n'
       + '· 글 아래 [넥스에서 열기] — 텔레그램 안에서 비밀번호 없이 그 사건 화면(1:1 대화방. 그룹은 브라우저로)' };
@@ -457,17 +502,7 @@ function tg_runCmd_(cmd) {
     var bf = brfBuild_({ take: false });
     return { text: bf.text, buttons: [[tg_openBtn_('')]], note: { caseId: '', name: '', q: '브리핑' } };
   }
-  if (cmd.k === 'today') {
-    var bks = tg_bookings_(), cs = tg_cases_();
-    var bk = bks.filter(function (b) { return b.status === '확정' && b.reservedDate === today; }).sort(function (a, b) { return String(a.reservedTime).localeCompare(String(b.reservedTime)); });
-    var waiting = bks.filter(function (b) { return b.status !== '확정' && b.status !== '거절' && b.status !== '취소'; });
-    var open = cs.filter(function (k) { return k.상태 !== '완료' && k.법정일; });
-    var dueToday = open.filter(function (k) { return k.법정일 === today; }), over = open.filter(function (k) { return k.법정일 < today; });
-    return { text: '📅 오늘(' + today.slice(5) + ')\n예약 ' + bk.length + '건' + (bk.length ? ': ' + bk.map(function (b) { return b.reservedTime + ' ' + b.name; }).join(', ') : '')
-      + '\n오늘 법정일 ' + dueToday.length + '건' + (dueToday.length ? ': ' + dueToday.map(tg_caseName_).join(', ') : '')
-      + '\n기한 지남 ' + over.length + '건' + (over.length ? ': ' + over.slice(0, 5).map(function (k) { return k.법정일.slice(5) + ' ' + tg_caseName_(k); }).join(', ') : '')
-      + (waiting.length ? '\n예약 승인 대기 ' + waiting.length + '건' : ''), note: { caseId: '', name: '', q: '오늘' } };
-  }
+  if (cmd.k === 'today' || cmd.k === 'tomorrow') return tg_dayText_(cmd.k === 'tomorrow' ? 1 : 0);
   if (cmd.k === 'deadline' || cmd.k === 'active') {
     var all = tg_cases_().filter(function (c) { return c.상태 !== '완료'; });
     if (cmd.k === 'active') {

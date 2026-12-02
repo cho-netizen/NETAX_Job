@@ -1,6 +1,6 @@
 // 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/*.js, 생성: tools/build-light.js
 // 조회 시작점: work_getCases, client_getClients, client_getConsultLogs, booking_getBookings, jsonResponse, todoList_, ledgerView_, ledgerFlowBrief_, work_findCaseRow_, work_values_, caseProcRouteTax_, CP_SHEET_MEMO_ON_, eumAuth_, eumRead_, eumFastSend_, eumWait_, eumAdmLight_, eumFbCheck_
-// 포함한 최상위 선언 335개 (시트 쓰기가 들어 있는 것: getOrCreateSubfolder_, client_ensureSheet_, work_getSheet_, ocrFileText_, tcOcrStoreFolder_, tcOcrBlob_, tcBlobText_, tcPptxText_, tc_docText_, eumSheet_, eumAdd_, eumSeenTouch_)
+// 포함한 최상위 선언 336개 (시트 쓰기가 들어 있는 것: getOrCreateSubfolder_, client_ensureSheet_, work_getSheet_, ocrFileText_, tcOcrStoreFolder_, tcOcrBlob_, tcBlobText_, tcPptxText_, tc_docText_, eumSheet_, eumAdd_, eumSeenTouch_)
 
 function akReadCase_(caseId) {
   const sheet = work_getSheet_(), col = work_colMap_(sheet.getDataRange().getValues()[0]);
@@ -354,7 +354,8 @@ function ledgerAskInner_(L, path, o) {
   const row = Object.assign({}, prev, { label: lab0.slice(0, 40), state: o.needDoc ? '증빙받을것' : '물어볼것', ask: String(o.question || '').slice(0, 300), cands: (o.cands || []).slice(0, 8).map(function (x) { return { v: x.v, src: String(x.src || '').slice(0, 120) }; }), at: caseProcNow_() });
   if (!row.src) row.src = { kind: '질문', who: String(o.by || '').slice(0, 6), file: '', page: '', quote: '', why: '' };
   if (!o.keep) { row.v = prev.v; }
-  row.turn = o.turn || (String(o.by || '') === 'GAS' ? '넥스' : '세무사님'); row.group = o.group || prev.group || ledgerQGroup_(path); // [2026.11.12 질문 정리 ①] 차례·묶음
+  row.group = o.group || prev.group || ledgerQGroup_(path); // [2026.11.12 질문 정리 ①] 차례·묶음
+  row.turn = o.turn || (String(o.by || '') === 'GAS' ? ledgerQAutoTurn_(row) : '세무사님'); // [2026-12-03 넥스작업의 GAS화 B1] GAS 물음도 누구 몫인지 표로
   row.hist = (Array.isArray(prev.hist) ? prev.hist : []).concat([{ at: row.at, by: o.by || '', kind: '질문', prev: prev.state ? { v: prev.v, state: prev.state } : null, next: { state: row.state }, why: row.ask }]).slice(-30);
   L.rows[path] = row;
   ledgerLogTo_(L, { by: o.by || '', what: row.state, path: path, detail: row.label + ' — ' + row.ask.slice(0, 120) + (row.cands.length ? ' · 후보 ' + row.cands.length + '개' : '') });
@@ -446,8 +447,23 @@ function ledgerQGroup_(path) {
 }
 
 function ledgerQTurnOf_(r, nexOff) { // 저장된 차례가 없으면(옛 줄) 세운 주체로: GAS·규칙·서류 → 넥스 차례, 그 밖(넥스·세무사님) → 세무사님 차례
-  const t = r && r.turn ? String(r.turn) : (r && r.src && /^(GAS|규칙|서류)$/.test(String(r.src.who || '')) ? '넥스' : (r && r.src && r.src.kind === '질문' && !r.src.who ? '넥스' : '세무사님'));
+  let t = r && r.turn ? String(r.turn) : (r && r.src && /^(GAS|규칙|서류)$/.test(String(r.src.who || '')) ? '넥스' : (r && r.src && r.src.kind === '질문' && !r.src.who ? '넥스' : '세무사님'));
+  // [2026-12-03 넥스작업의 GAS화 B1] 예전에 「넥스 차례」로 세운 GAS 물음도 같은 표로 다시 본다 — 넥스가 다시 읽어 풀 수 없는 물음이면 세무사님 차례(옛 줄도 바로)
+  if (t === '넥스' && r && r.src && /^(GAS|규칙|서류)?$/.test(String(r.src.who || '')) && ledgerQAutoTurn_(r) === '세무사님') t = '세무사님';
   return t === '넥스' && nexOff ? '세무사님' : t;
+}
+
+// [2026-12-03 넥스작업의 GAS화 B1] GAS가 세운 물음 — 누구 차례인가(규칙표, 0원). 세무사님 원문 「현재 넥스가 하는 일 중에 gas로 전환할 수 있는 것들을 전수조사하라」 → 「당장 되거나 보완하면 되는 일은 고치고 커푸배하라」.
+//  전수조사: 「넥스 물음 풀기」 177번 중 153번(86%)이 아무것도 닫거나 적지 못하고 물음을 세무사님 차례로 넘기기만 함(물음 769개 → 닫음 25·적음 30·넘김 239).
+//  넥스가 서류를 다시 읽어 풀 수 있는 것만 넥스 차례: ① 서류 종류(doc:) ② 서류 대조(판독·서류끼리 다름) ③ 서류에서 나온 후보 값이 붙은 물음(고르기 — 「선택지」·「역할 고르기」 말고).
+//  나머지 — 고객에게 받을 서류(증빙받을것)·세무사님 말씀이 있어야 정하는 물음(선택지만 있거나 후보 없음) — 은 처음부터 세무사님 차례(넥스를 거쳐 넘겨지던 것)
+function ledgerQAutoTurn_(r) {
+  if (!r) return '넥스';
+  if (r.state === '증빙받을것') return '세무사님';
+  const g = String(r.group || '');
+  if (g === '서류' || g === '서류 대조') return '넥스';
+  const docCand = (Array.isArray(r.cands) ? r.cands : []).some(function (x) { return x && !/^(선택지|역할 고르기)/.test(String(x.src || '')); });
+  return docCand ? '넥스' : '세무사님';
 }
 
 function ledgerNexOff_(caseId) { // 이 사건의 넥스 미리 읽기 스위치가 꺼져 있나(사건처리 결정 파일 nexPreread.off) — 장부 쪽에서 가볍게
@@ -2060,6 +2076,15 @@ function ocrFileText_(fileId, tblKey) {
   }
 }
 
+// ============================================================
+// [2026.10.09] 세액계산 "AI 자동채우기" 새 경로 — 예전 경로(taxcalc.html runFolderAiExtraction)는 work에서 옮겨오며
+// job에 없는 GAS_URL·NX_CONFIG를 참조해 시작하자마자 "GAS_URL is not defined"로 실패하고 있었다(실사용 점검 중 발견).
+// 게다가 AI 채팅 전체(지시문·도구 수십 개)를 태워 AI가 파일을 하나씩 열어 읽는 비싼 방식이었다.
+// 새 방식(세무사님 원칙 — 단순 읽기는 토큰 0, AI는 판단에만):
+//  ① 사건 폴더의 서류를 구글 무료 OCR로 글자로 만든다(0원, 현금영수증 64장 시험에서 숫자 정확) — 6시간 기억해 다시 돌릴 땐 즉시.
+//  ② AI(Sonnet)에게는 그 글자와 채울 칸 목록만 한 번에 보낸다(도구·긴 지시문 없음) — "어느 숫자가 양도가액인가" 같은 판단만 맡긴다.
+// ============================================================
+// (서류에서 계산 칸 찾기 상수 셋은 12-03 그 입구와 함께 걷음)
 // [2026.10.15 일괄점검 ①] 글자인식 결과 영구 기억 — 6시간 캐시만으로는 서류 200개짜리 사건을 매번 처음부터 다시 읽어야 해서(한 건 10~40초)
 //  폴더 서류를 다 읽지 못하고 잘랐다. 업무관리자 폴더의 "_글자인식기억"에 파일ID+수정시각 이름으로 글자를 남겨 두고 다음부터 그대로 쓴다(토큰 0).
 function tcOcrStoreFolder_() {
