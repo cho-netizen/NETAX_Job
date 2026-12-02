@@ -794,6 +794,7 @@ function commSeamList_() {
       if (String(cpWatchCase_).indexOf('nfNote_') === -1 || String(cpWatchTick_).indexOf('nfRun_') === -1) return '새 서류가 와도 넥스가 검토를 잇지 않음(감시 → 줄 → 1분 틱 길이 끊김)';
       if ([cpNexQuestionWake_, cpNexPrereadWake_, cpNexMomentWake_].some(function (f) { return String(f).indexOf('nfBgTail_') === -1; })) return '뒤에서 도는 넥스가 사건 형편을 받지 못함 — 기다리던 서류를 「무관」으로 적음';
       if (String(cpWatchTick_).indexOf('nfChatBusy_') === -1 || String(cpNexQuestionRun_).indexOf('nfChatBusy_') === -1 || String(cpNexMomentRun_).indexOf('nfChatBusy_') === -1) return '넥스가 일하는 동안 뒤 일 글이 답보다 먼저 끼어듦';
+      if (typeof nfRelate_ !== 'function' || String(nfStart_).indexOf('nfRelate_') === -1) return 'GAS가 새 서류의 관련성을 먼저 가르지 않음 — 무관한 서류에도 넥스 비용이 듦';
       if (String(tg_jobDone_).indexOf('tg.auto') === -1 || String(nxJob_appendToConv_).indexOf("'follow'") === -1) return '저절로 이어 한 결과가 텔레그램·대화에 제대로 가지 않음';
       if (String(nxJob_applyRes_).indexOf('nxJob_dropSeenDocs_') === -1) return '원본 첨부가 대화에 끝까지 실려 다님 — 한 번 지시에 비용이 몇 배';
       if ([nfNote_, nfRun_, nfBgContext_, nfChatBusy_].some(function (f) { var t = String(f); return t.indexOf('booking_sendSMS') !== -1 || t.indexOf('UrlFetchApp') !== -1 || t.indexOf('eumAdmReply_') !== -1; })) return '이어 하기 길이 문자·바깥 서비스·고객에게 보내기를 부름 — 고객에게 나가는 것은 세무사님뿐이어야 함';

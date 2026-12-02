@@ -11,6 +11,11 @@
 //  저절로 이어 하기 길: 서류 변동 감시(cpWatchCase_)가 새·바뀐 서류를 찾으면, 그 사건 「보고서」 폴더에 검토서(.md)가 있을 때 줄에 적는다(nfNote_).
 //   1분 틱(cpWatchTick_ → nfRun_)이 4분 조용해지길 기다려(저절로 정리의 사진→PDF·이름 바꾸기가 끝나게) 넥스 일감을 만든다(텔레그램 봇이 맡기는 길과 같은 nxJob_create_).
 //   넥스는 새 서류를 읽고 관련 없으면 한 줄로 끝내고, 관련 있으면 장부·물음·검토서를 그 서류로 달라지는 만큼만 고친다. 끝나면 tg_jobDone_이 텔레그램으로 보고하고 대화에도 남는다.
+//  [2026-12-02 둘째] 세무사님 「검토중인 검토서와의 관련성을 gas가 가려낼 수는 없나?」 → 「권장대로 만들고 커푸배하라」
+//   넥스를 부르기 전에 GAS가 서류마다 관련·무관·모름으로 가른다(nfRelate_, 0원 — 새 글자인식 없이 이미 읽힌 글로):
+//   관련 = 받기로 한 증빙·열린 물음·검토서 「확인 필요 사항」과 서류 종류가 맞거나, 장부 물건의 소재지·세대원 이름이 서류에 나옴 → 넥스가 검토를 이음(일감 글에 GAS가 본 근거)
+//   무관 = 글이 읽혔고 종류도 아는데 어느 것과도 안 겹침 → 넥스를 부르지 않고 대화에 한 줄만(텔레그램 없음). 모름 = 글을 못 읽었거나 종류를 모름 → 넥스가 읽어 보고 정함
+//   납세자 본인 이름은 거의 모든 서류에 나오므로 겹침으로 치지 않는다.
 //   하루 사건당 NF_DAY_MAX_번까지(비용 울타리). 끄기: 스크립트 속성 NF_FOLLOW_OFF = 1, 사건별로는 「넥스 미리 읽기 끔」.
 // ============================================================
 var NF_PROP_ = 'NF_FOLLOW', NF_OFF_PROP_ = 'NF_FOLLOW_OFF';
@@ -127,6 +132,74 @@ function nfConvEntry_(caseId) {
   return list[0] || null;
 }
 
+// ── GAS 관련성 판정 ─────────────────────────────────────────
+function nfNorm_(s) { return String(s || '').replace(/\([^)]*\)|（[^）]*）/g, '').replace(/[^가-힣A-Za-z0-9]/g, ''); }
+// 서류 종류 이름이 그 글(물음·증빙 이름·검토서 대목)에 맞는가 — 이음챗 「받음」 표시가 쓰는 맞대기(eumDocSame_)를 먼저, 없으면 종류 이름이 글에 그대로 있는지
+function nfKindIn_(kind, text) {
+  const k = nfNorm_(kind), t = nfNorm_(text); if (k.length < 3 || !t) return false;
+  if (t.indexOf(k) !== -1) return true;
+  try { if (typeof eumDocSame_ === 'function' && t.length <= 40 && eumDocSame_(text, kind)) return true; } catch (e) {}
+  return false;
+}
+// 소재지에서 그 물건을 가리키는 낱말(동·리·길 이름, 단지 이름, 동·호·번지) — 시·도·구·군 같은 넓은 이름은 뺌
+function nfPlaceTokens_(addr) {
+  const out = [];
+  String(addr || '').replace(/\([^)]*\)/g, ' ').split(/[\s,]+/).forEach(function (w) {
+    w = w.replace(/^제(?=\d)/, '');
+    if (w.length < 2 || /^\d{1,2}$/.test(w) || /(특별시|광역시|특별자치시|특별자치도|[시도구군])$/.test(w) || /^(잠정|등기|접수|대한민국)$/.test(w)) return;
+    if (out.indexOf(w) === -1) out.push(w);
+  });
+  return out.slice(0, 8);
+}
+// 사건마다 한 번 모으는 맞댈 거리 — 받기로 한 증빙 이름, 열린 물음 글, 검토서 「확인 필요 사항」 대목, 장부 물건(소재지 낱말·세대원 이름)
+function nfRelateBase_(c, sv, review) {
+  const b = { ev: [], open: [], need: '', objs: [], names: [] };
+  try { (Array.isArray(c.증빙목록) ? c.증빙목록 : []).forEach(function (e) { if (e && e.source === 'requested' && String(e.status || '') !== '확보됨' && !e.받음 && e.label) b.ev.push(String(e.label)); }); } catch (e) {}
+  try { if (typeof ledgerLoad_ === 'function') { const rows = (ledgerLoad_(c.id) || {}).rows || {}; Object.keys(rows).forEach(function (k) { const r = rows[k]; if (r && r.state === '증빙받을것') b.ev.push(String(r.label || k) + ' ' + String(r.ask || '')); }); } } catch (e) {}
+  try { const dec = (sv && sv.decisions) || {}; ((sv && sv.remaining) || []).forEach(function (it) { if (it && !(dec[it.id] && dec[it.id].d)) b.open.push(String(it.text || it.id || '')); }); } catch (e) {}
+  try {
+    if (review && review.id) {
+      const t = String(DriveApp.getFileById(review.id).getBlob().getDataAsString('UTF-8') || '');
+      const m = /#+\s*[^\n]*(확인\s*필요|확인할\s*사항|받을\s*서류|남는\s*위험)[^\n]*\n([\s\S]*?)(?=\n#+\s|$)/g; let x, acc = '';
+      while ((x = m.exec(t)) && acc.length < 6000) acc += x[2] + '\n';
+      b.need = acc.slice(0, 6000);
+    }
+  } catch (e) {}
+  try {
+    ((ledgerObjList_(c) || {}).물건 || []).forEach(function (o, i) { const tk = nfPlaceTokens_(o.소재지); if (tk.length) b.objs.push({ n: i + 1, tokens: tk, addr: String(o.소재지 || '') }); });
+    if (typeof tcCaseKnownNames_ === 'function') b.names = tcCaseKnownNames_(c);
+  } catch (e) {}
+  const caseNames = (String(c.사건명 || '') + ' ' + String(c.고객명 || '') + ' ' + String(c.납세자 || '')).match(/[가-힣]{2,4}/g) || [];
+  b.names = b.names.filter(function (n) { return caseNames.indexOf(n) === -1; }); // 납세자 본인 이름은 거의 모든 서류에 나온다 — 겹침으로 치지 않음
+  return b;
+}
+// 서류 하나 — { v: '관련'|'무관'|'모름', kind: 서류 종류, why: [근거] }. 새 글자인식은 하지 않는다(이미 읽힌 글만 — 0원)
+function nfRelate_(c, f, base) {
+  let t = '';
+  const prev = typeof TC_NO_NEW_OCR_ !== 'undefined' ? TC_NO_NEW_OCR_ : null;
+  try { if (prev !== null) TC_NO_NEW_OCR_ = true; t = String(tc_docText_(f) || ''); } catch (e) { t = ''; } finally { if (prev !== null) TC_NO_NEW_OCR_ = prev; }
+  if (t.replace(/[^가-힣0-9]/g, '').length < 30) return { v: '모름', kind: '', why: ['글자가 읽히지 않음'] };
+  let kind = '';
+  try { const p = docParseText_(t); if (p && p.type && !/^out:/.test(String(p.type))) kind = String(caseProcScanName_({ t: p.type, l: p.label || '' }) || '').replace(/\s*\([^)]*\)\s*$/, '').trim(); } catch (e) { kind = ''; }
+  const why = [], flat = t.replace(/\s+/g, '');
+  if (kind) {
+    const ev = base.ev.filter(function (l) { return nfKindIn_(kind, l); })[0];
+    if (ev) why.push('받기로 한 증빙 「' + String(ev).replace(/\s+/g, ' ').trim().slice(0, 40) + '」와 서류 종류(' + kind + ')가 맞음');
+    const op = base.open.filter(function (l) { return nfKindIn_(kind, l); })[0];
+    if (op) why.push('열린 물음 「' + String(op).replace(/\s+/g, ' ').trim().slice(0, 50) + '…」에 이 서류 종류(' + kind + ')가 나옴');
+    if (nfKindIn_(kind, base.need)) why.push('검토서 「확인 필요 사항」에 이 서류 종류(' + kind + ')가 나옴');
+  }
+  base.objs.forEach(function (o) {
+    const hit = o.tokens.filter(function (w) { return flat.indexOf(w.replace(/\s+/g, '')) !== -1; });
+    if (hit.length >= Math.min(2, o.tokens.length)) why.push('서류의 소재지가 장부 물건 ' + o.n + '번(' + o.addr.slice(0, 36) + ')과 겹침: ' + hit.slice(0, 4).join('·'));
+  });
+  const nm = base.names.filter(function (n) { return flat.indexOf(n) !== -1; });
+  if (nm.length) why.push('세대원 이름이 서류에 나옴: ' + nm.slice(0, 3).join('·'));
+  if (why.length) return { v: '관련', kind: kind, why: why };
+  if (!kind) return { v: '모름', kind: '', why: ['서류 종류를 알아보지 못함'] };
+  return { v: '무관', kind: kind, why: ['서류 종류 ' + kind + ' — 받기로 한 증빙·열린 물음·검토서 확인 사항·장부 물건·세대원과 겹치는 것이 없음'] };
+}
+
 // 1분 틱(cpWatchTick_)에서 — 조용해진 사건의 저절로 이어 하기를 시작한다
 function nfRun_(started, DEADLINE) {
   const lines = []; if (nfOff_()) return lines;
@@ -140,7 +213,7 @@ function nfRun_(started, DEADLINE) {
     let r = null; try { r = nfStart_(caseId, e); } catch (err) { r = { why: '오류: ' + String(err && err.message || err).slice(0, 100) }; }
     if (r && r.wait) return;
     nfDrop_(caseId);
-    lines.push(String((r && r.name) || caseId).slice(0, 30) + ': ' + (r && r.job ? '시작(' + r.files + '개 서류)' : '안 함 — ' + String((r && r.why) || '')));
+    lines.push(String((r && r.name) || caseId).slice(0, 30) + ': ' + (r && r.job ? '시작(' + r.files + '개 서류' + (r.skipped ? ', 무관 ' + r.skipped + '개는 뺌' : '') + ')' : '안 함 — ' + String((r && r.why) || '')));
   });
   return lines;
 }
@@ -163,17 +236,33 @@ function nfStart_(caseId, e) {
   const rd = sv.nexRead || {};
   cur = cur.filter(function (f) { const r = rd[f.id]; return !(r && !r.unread && Number(r.m) === (Number(f.modified) || 0)); });
   if (!cur.length) return { name: name, why: '넥스가 이미 읽었거나 읽을 서류가 남지 않음' };
+  const review = reviews[0], reviewPath = (review.dir ? review.dir + '/' : '') + review.name;
+  const pathOf = function (f) { return (f.dir ? f.dir + '/' : '') + f.name; };
+  // [2026-12-02 둘째] GAS가 먼저 가른다 — 무관은 넥스에게 보내지 않는다
+  const base = nfRelateBase_(c, sv, review), rel = {};
+  cur.forEach(function (f) { try { rel[f.id] = nfRelate_(c, f, base); } catch (err) { rel[f.id] = { v: '모름', kind: '', why: ['판정하지 못함'] }; } });
+  const none = cur.filter(function (f) { return rel[f.id].v === '무관'; });
+  cur = cur.filter(function (f) { return rel[f.id].v !== '무관'; });
+  if (none.length) {
+    const nids = none.map(function (f) { return f.id; });
+    caseProcPatch_(c.id, function (sv2) {
+      (Array.isArray(sv2.fileChanges) ? sv2.fileChanges : []).forEach(function (x) { if (nids.indexOf(x.id) !== -1) x.nexSeen = true; }); // 넥스를 부르지 않기로 한 서류 — 미리 읽기도 깨우지 않는다
+      caseProcLogTo_(sv2, { by: 'GAS', what: '새 서류 관련성', detail: ('검토서 ' + review.name + '와 겹치는 것 없음 — ' + none.map(function (f) { return f.name + '(' + rel[f.id].kind + ')'; }).join(', ')).slice(0, 240) });
+    });
+    try { cpNexChatNote_(c, '새 서류 ' + none.slice(0, 4).map(function (f) { return '「' + f.name + '」(' + rel[f.id].kind + ')'; }).join(', ') + (none.length > 4 ? ' 외 ' + (none.length - 4) + '개' : '') + '가 들어왔습니다. 작성 중인 검토서(' + review.name + ')의 확인 사항·받기로 한 증빙·장부 물건과 겹치는 것이 없어 검토를 잇지 않았습니다. 반영이 필요하면 시켜 주세요.', 'GAS 새 서류 확인'); } catch (err) {}
+  }
+  if (!cur.length) return { name: name, why: 'GAS가 보기에 검토서와 무관(' + none.length + '개) — 대화에 한 줄만' };
   const today = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
   const runsToday = ((sv.nexFollow && sv.nexFollow.runs) || []).filter(function (r) { return String(r.at || '').slice(0, 10) === today; }).length;
-  const fileLines = cur.slice(0, 12).map(function (f) { return (f.dir ? f.dir + '/' : '') + f.name; });
+  const fileLines = cur.slice(0, 12).map(pathOf);
+  const relLines = cur.slice(0, 12).map(function (f) { const r = rel[f.id]; return '- ' + pathOf(f) + ' — GAS 판정 ' + r.v + (r.kind ? '(' + r.kind + ')' : '') + ': ' + r.why.slice(0, 3).join(' / '); });
   if (runsToday >= NF_DAY_MAX_) {
     try { cpNexChatNote_(c, '새 서류(' + fileLines.slice(0, 3).join(', ') + ')가 들어왔습니다. 오늘 저절로 이어 하기를 ' + NF_DAY_MAX_ + '번 했으므로 이번 서류는 시키실 때 검토하겠습니다.', '넥스 이어 하기'); } catch (err) {}
     return { name: name, why: '오늘 ' + NF_DAY_MAX_ + '번을 넘음' };
   }
-  const review = reviews[0], reviewPath = (review.dir ? review.dir + '/' : '') + review.name;
   let ctxText = ''; try { ctxText = nfBgContext_(c, { sv: sv, files: files }); } catch (err) { ctxText = ''; }
   const prompt = '[저절로 이어 하기 — 세무사님이 지금 시키신 것이 아니라, 검토서를 쓰는 중인 사건에 새 서류가 들어와 서버가 너를 깨웠다]\n'
-    + '새로 들어온 서류(' + cur.length + '개):\n' + fileLines.map(function (s) { return '- ' + s; }).join('\n') + (cur.length > 12 ? '\n… 외 ' + (cur.length - 12) + '개' : '') + '\n'
+    + '새로 들어온 서류(' + cur.length + '개 — GAS가 서류 종류·소재지·이름을 장부와 검토서에 맞대어 본 결과. 「관련」은 그 근거부터 확인하고, 「모름」은 네가 읽어 보고 정한다):\n' + relLines.join('\n') + (cur.length > 12 ? '\n… 외 ' + (cur.length - 12) + '개' : '') + '\n'
     + '작성 중인 검토서: ' + reviewPath + '\n\n' + (ctxText ? ctxText + '\n\n' : '')
     + '할 일:\n'
     + '① 새 서류를 file_read로 읽는다(글자가 읽히면 원본 통째 읽기 read_drive_file raw는 쓰지 않는다 — 비용이 크다). 검토서를 file_read로 읽어 「확인 필요 사항」·남은 위험과, 위 받기로 한 증빙·열린 물음·이음챗 요청에 맞대어 관련 서류인지 정한다.\n'
@@ -196,5 +285,5 @@ function nfStart_(caseId, e) {
     caseProcLogTo_(sv2, { by: '넥스', what: '저절로 이어 하기', detail: ('새 서류 ' + fileLines.slice(0, 3).join(', ') + ' → ' + review.name + ' (일감 ' + id + ')').slice(0, 240) });
   });
   try { if (typeof tg_jobsAdd_ === 'function') { tg_jobsAdd_(id); tg_kickSoon_(); } } catch (err) {} // 곧바로 돌림 — 못 걸면 1분 틱(nxJob_tick_)이 이어 간다
-  return { name: name, job: id, files: cur.length };
+  return { name: name, job: id, files: cur.length, skipped: none.length };
 }

@@ -4,12 +4,14 @@
 //  ① 보관 폴더(_이전판 등) 사본은 넥스를 깨우지 않음 ② 새 서류가 줄에 서고 4분 뒤 넥스 일감이 만들어짐(사진은 PDF로 바뀌길 기다림·넥스가 이미 읽은 것은 뺌·하루 한도)
 //  ③ 그 사건 넥스가 일하는 동안 뒤 일(물음 풀기·중요한 순간)은 미룸 ④ 뒤 일 첫 글에 사건 형편이 붙음 ⑤ 끝나면 텔레그램 보고·대화에 남김
 //  ⑥ 원본 첨부는 한 단계 뒤 대화에서 빠짐 ⑦ 계약서 이름은 우리 쪽 사람·계약일 ⑧ 같은 사진 두 번은 한 장만
+//  ⑨ GAS가 먼저 관련·무관·모름으로 가름 — 무관이면 넥스를 부르지 않고 대화에 한 줄만(세무사님 「관련성을 gas가 가려낼 수는 없나?」 → 「권장대로 만들고 커푸배하라」)
 //  쓰는 법: node tools/nex-follow-check.js   (고치기 전 판으로: NF_SRC_DIR=옛 gs-backend 폴더 — 그러면 실패해야 맞다)
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const G = process.env.NF_SRC_DIR || path.join(__dirname, '..', 'gs-backend');
 let fail = 0; const ok = (c, m) => { if (!c) { fail++; console.log('✗ ' + m); } else console.log('✓ ' + m); };
 const read = (f) => { try { return fs.readFileSync(path.join(G, f), 'utf8'); } catch (e) { return ''; } };
-const SRC = { code: read('Code.js').split('\n'), job: read('NexJob.js').split('\n'), tg: read('Telegram.js').split('\n'), at: read('AutoTidy.js').split('\n') };
+const TEXTS = {}, RAW = {}; // 서류의 읽힌 글(없으면 못 읽은 것) · 드라이브 글 파일 내용
+const SRC = { eum: read('EumWork.js').split('\n'), code: read('Code.js').split('\n'), job: read('NexJob.js').split('\n'), tg: read('Telegram.js').split('\n'), at: read('AutoTidy.js').split('\n') };
 function pick(lines, name) {
   const i = lines.findIndex(l => l.startsWith('function ' + name + '('));
   if (i < 0) return '';
@@ -44,7 +46,10 @@ const ctx = {
   atOn_: () => true,
   ledgerObjList_: () => ({ 물건: [{ 소유자: '가상을(배우자) 단독', 종류: '주택', 소재지: '경기도 가상시 가상동 1 가상아파트 101동 101호', 취득일: '2023-12-20(등기접수, 잠정)' }] }),
   ai_convFolder_: () => ({}), ai_convReadIndex_: () => ({ list: [{ id: 'conv1', caseId: 'c1', fileId: 'convfile', updatedAt: '2026-12-02T20:00:00' }] }),
-  DriveApp: { getFileById: id => ({ getBlob: () => ({ getDataAsString: () => JSON.stringify(CONVS[id] || {}) }) }) },
+  DriveApp: { getFileById: id => ({ getBlob: () => ({ getDataAsString: () => (id in RAW ? RAW[id] : JSON.stringify(CONVS[id] || {})) }) }) },
+  tc_docText_: f => TEXTS[f.id] || '',
+  docParseText_: t => (/매매\s*계약서/.test(t) ? { type: 'contract', label: '매매계약서' } : /가입증명/.test(t) ? { type: 'pension', label: '국민연금 가입증명서' } : /이체확인/.test(t) ? { type: 'bank', label: '이체확인증' } : null),
+  caseProcScanName_: p => (p && p.l) || '',
   ai_convLoad: ({ id }) => ({ conversation: JSON.parse(JSON.stringify(CONVS.convfile)) }),
   ai_convSave: ({ conversation }) => { CONVS.convfile = conversation; return { success: true, id: 'conv1' }; },
   nxReplyStat_: () => ({}),
@@ -66,7 +71,8 @@ const nfSrc = read('NexFollow.js');
 ok(!!nfSrc, 'NexFollow.js가 있다');
 if (nfSrc) vm.runInContext(nfSrc, ctx);
 ['cpWatchCase_', 'cpNexWroteSame_', 'cpWatchPending_', 'cpNexQuestionRun_', 'cpNexMomentRun_', 'nfBgTail_', 'tcPdfConvName_', 'tcCaseKnownNames_'].forEach(n => { const s = pick(SRC.code, n); if (s) vm.runInContext(s, ctx); });
-vm.runInContext("var CP_NEXQ_PENDING_ = 'cp_nexq_pending', CP_NEXQ_SUPPRESS_ = false, CP_NEX_MOMENT_ = 'cp_nex_moment';", ctx);
+{ const i = SRC.eum.findIndex(l => l.startsWith('var EUM_DOC_SYN_')); if (i >= 0) { let j = i; while (!/\];\s*$/.test(SRC.eum[j])) j++; vm.runInContext(SRC.eum.slice(i, j + 1).join('\n') + '\n' + ['eumDocNorm_', 'eumDocKey_', 'eumDocSame_'].map(n => pick(SRC.eum, n)).join('\n'), ctx); } }
+vm.runInContext("var TC_NO_NEW_OCR_ = false; var CP_NEXQ_PENDING_ = 'cp_nexq_pending', CP_NEXQ_SUPPRESS_ = false, CP_NEX_MOMENT_ = 'cp_nex_moment';", ctx);
 ['nxJob_dropSeenDocs_', 'nxJob_appendToConv_', 'nxJob_snap_'].forEach(n => { const s = pick(SRC.job, n); if (s) vm.runInContext(s, ctx); });
 { const s = pick(SRC.tg, 'tg_jobDone_'); if (s) vm.runInContext(s, ctx); }
 { const s = pick(SRC.at, 'atDropDupImgs_'); if (s) vm.runInContext(s, ctx); }
@@ -178,6 +184,48 @@ if (has('nfRun_')) {
   props.NF_FOLLOW_OFF = '1'; min(1); FILES.push(F('p5', '가족관계증명서.pdf', '제출자료')); watch();
   ok(!ctx.nfHolds_('c1'), '끄기(NF_FOLLOW_OFF = 1)면 줄에 서지 않는다'); delete props.NF_FOLLOW_OFF;
 }
+
+// ⑨ GAS 관련성 판정
+console.log('\n⑨ GAS가 먼저 가른다');
+if (has('nfRelate_')) {
+  RAW.rv = '# 검토서\n\n## 결론\n조건부\n\n## 확인 필요 사항\n| ① | 신규주택 매매계약서·잔금 영수증 | 고객에게 |\n\n## 부록\n';
+  const pad = ' 이 서류는 시험용으로 만든 글이며 숫자 2026 1234 5678 을 포함한다 그리고 충분히 길다';
+  const T = { contract: '아파트 매매계약서 소재지 경기도 가상시 가상동 1 가상아파트 101동 101호 매수인 성명 가상을' + pad, pension: '국민연금 가입증명서 성명 가상갑 가입기간' + pad, bank: '이체확인증 받는 분 가상병 보낸 분 가상을 금액' + pad, far: '아파트 매매계약서 소재지 부산광역시 다른구 다른동 5 다른아파트 2동 3호 매수인 성명 가상정' + pad };
+  const base = ctx.nfRelateBase_(CASE, { remaining: [], decisions: {} }, { id: 'rv' });
+  ok(/매매계약서/.test(base.need) && base.objs.length === 1 && base.names.join() === '가상을', '맞댈 거리: 검토서 「확인 필요 사항」·장부 물건 낱말·세대원 이름(납세자 본인 이름은 뺌)');
+  const rl = (id, t) => { TEXTS[id] = t; return ctx.nfRelate_(CASE, { id, name: id + '.pdf' }, base); };
+  let r = rl('x1', T.contract);
+  ok(r.v === '관련' && r.why.some(w => /확인 필요 사항/.test(w)) && r.why.some(w => /장부 물건 1번/.test(w)) && r.why.some(w => /세대원 이름/.test(w)), '배우자 명의 신규주택 계약서 → 관련(' + r.why.length + '가지 근거)');
+  r = rl('x2', T.pension); ok(r.v === '무관' && r.kind === '국민연금 가입증명서', '납세자 이름만 나오는 다른 종류 서류 → 무관 — ' + r.why[0]);
+  r = rl('x3', T.bank); ok(r.v === '관련' && /세대원 이름/.test(r.why.join()), '종류는 안 맞아도 세대원 이름이 나오면(배우자 이체확인증) → 관련');
+  r = rl('x4', ''); ok(r.v === '모름', '글자가 안 읽힌 서류 → 모름(넥스가 읽어 보고 정함)');
+  r = rl('x5', '무슨 서류인지 알 수 없는 글' + pad); ok(r.v === '모름', '종류를 못 알아본 서류 → 모름');
+  const b2 = ctx.nfRelateBase_(Object.assign({}, CASE, { 증빙목록: [{ source: 'requested', label: '취득 매매계약서(신규주택)', status: '미확보' }] }), { remaining: [{ id: 'q', text: '이체확인증으로 잔금 지급일 확인' }], decisions: {} }, null);
+  TEXTS.x6 = T.far; r = ctx.nfRelate_(CASE, { id: 'x6', name: 'x6.pdf' }, Object.assign({}, b2, { objs: [], names: [] }));
+  ok(r.v === '관련' && /받기로 한 증빙/.test(r.why[0]), '받기로 한 증빙과 종류가 맞으면 → 관련 — ' + r.why[0]);
+  TEXTS.x7 = '이체확인증 받는 분 가상병' + pad; r = ctx.nfRelate_(CASE, { id: 'x7', name: 'x7.pdf' }, Object.assign({}, b2, { ev: [], objs: [], names: [] }));
+  ok(r.v === '관련' && /열린 물음/.test(r.why[0]), '열린 물음에 그 서류 종류가 나오면 → 관련');
+  ctx.ledgerLoad_ = () => ({ rows: { 'ev:잔금': { state: '증빙받을것', label: '잔금 이체확인증', ask: '잔금 실제 지급일' }, 'x.y': { state: '확정', label: '매매계약서' } } });
+  const b3 = ctx.nfRelateBase_(CASE, { remaining: [], decisions: {} }, null);
+  ok(b3.ev.length === 1 && /잔금 이체확인증/.test(b3.ev[0]), '장부의 「증빙받을것」 줄도 받기로 한 증빙으로 본다(확정 줄은 아님)');
+  delete ctx.ledgerLoad_;
+  // 흐름 — 무관만 오면 넥스를 부르지 않는다
+  OPEN = []; JOBS = {}; SENT = []; CHAT = []; SV.c1.nexFollow = { runs: [] }; SV.c1.nexRead = {}; delete props.NF_FOLLOW;
+  { const seen = {}; FILES = FILES.filter(f => (f.id === 'rv' || f.id === 'd1') && !seen[f.id] && (seen[f.id] = 1)); } watch(); delete props.NF_FOLLOW; // 검토서와 예전부터 있던 등기부만 남김
+  min(1); FILES.push(F('u1', '국민연금 가입증명서_20261130.pdf', '제출자료')); TEXTS.u1 = T.pension; watch(); min(5);
+  lines = ctx.nfRun_(NOW, 300000);
+  ok(Object.keys(JOBS).length === 0 && SENT.length === 0, '무관한 서류만 오면 넥스 일감도 텔레그램도 없다 — ' + (lines[0] || ''));
+  ok(CHAT.length === 1 && CHAT[0].tag === 'GAS 새 서류 확인' && /국민연금 가입증명서_20261130\.pdf/.test(CHAT[0].text) && /검토를 잇지 않았습니다/.test(CHAT[0].text), '대화에 GAS 글 한 줄');
+  ok((SV.c1.fileChanges || []).filter(x => x.id === 'u1').every(x => x.nexSeen) && !ctx.nfHolds_('c1'), '그 서류로 미리 읽기도 깨우지 않고 줄에서 빠진다');
+  // 흐름 — 관련·무관·모름이 섞여 오면
+  min(1); FILES.push(F('r1', '매매계약서_가상을_20230422.pdf', '제출자료'), F('u2', '국민연금 가입증명서(2).pdf', '제출자료'), F('k1', '스캔0001.pdf', '제출자료'));
+  TEXTS.r1 = T.contract; TEXTS.u2 = T.pension; watch(); min(5); CHAT = []; lines = ctx.nfRun_(NOW, 300000);
+  const j3 = JOBS[Object.keys(JOBS)[0]], p3 = j3 ? j3.messages[0].content : '';
+  ok(!!j3 && /무관 1개는 뺌/.test(lines[0] || ''), '섞여 오면 관련·모름만 넥스에게 — ' + (lines[0] || ''));
+  ok(/매매계약서_가상을_20230422\.pdf — GAS 판정 관련\(매매계약서\): /.test(p3) && /장부 물건 1번/.test(p3), '일감 글에 GAS 판정과 근거');
+  ok(/스캔0001\.pdf — GAS 판정 모름/.test(p3) && !/국민연금 가입증명서\(2\)/.test(p3.split('작성 중인 검토서')[0]), '모름은 넥스에게, 무관은 일감 글에서 빠짐');
+  ok(CHAT.length === 1 && /국민연금 가입증명서\(2\)\.pdf/.test(CHAT[0].text), '빠진 무관 서류는 대화에 한 줄');
+} else ok(false, 'nfRelate_가 있다');
 
 // ⑥ 원본 첨부
 console.log('\n⑥ 원본 첨부');
