@@ -266,6 +266,7 @@ function atPhotos_(c, imgs, until) {
   // 세무사님이 되돌려 제자리로 돌려 놓으신 사진은 다시 바꾸지 않는다(서류 탭 「되돌리기」·사진→PDF 정리의 되돌리기 모두) — 합치기로 다시 만든 것은 빼고
   const back = atRestored_(sv0);
   imgs = imgs.filter(function (f) { return !back[f.id]; });
+  imgs = atDropDupImgs_(c, imgs); // [2026-12-02] 같은 사진이 두 번 온 것은 한 장만 PDF로
   if (!imgs.length) return { n: 0 };
   const withText = imgs.map(function (f) {
     let text = ''; try { text = String(tcOcrStoreGet_('ocrtxt_' + f.id + '_' + f.modified) || ''); } catch (e) {}
@@ -294,6 +295,33 @@ function atPhotos_(c, imgs, until) {
     atLog_(c, { kind: 'photo', pdfId: r.pdfId, name: r.name, pages: r.pages, src: fs.map(function (f) { return { id: f.id, name: f.name }; }), why: (g.why || []).slice(0, 4), unsure: un ? { ids: un.ids, names: un.names, why: (un.why || []).slice(0, 4) } : undefined });
   }
   return { n: n };
+}
+
+// [2026-12-02] 같은 사진이 두 번 들어온 것(고객이 같은 파일을 두 번 보냄 — 크기와 내용 지문이 같음)은 먼저 온 한 장만 남기고 나머지는 원본 사진 폴더로 옮긴다.
+//  실사건 12-02: 같은 계약서 사진이 두 번 와 「…pdf」「…(2).pdf」 두 개가 생겼고, 넥스가 서류 사실을 찾을 때 두 이름이 엇갈렸다. 지우지 않고 옮기기만(기록 kind 'dup').
+function atDropDupImgs_(c, imgs) {
+  try {
+    const bySize = {}; imgs.forEach(function (f) { const k = String(Number(f.size) || 0); (bySize[k] = bySize[k] || []).push(f); });
+    const drop = {};
+    Object.keys(bySize).forEach(function (k) {
+      const g = bySize[k]; if (g.length < 2 || k === '0') return;
+      const seen = {};
+      g.slice().sort(function (a, b) { return (Number(a.modified) || 0) - (Number(b.modified) || 0); }).forEach(function (f) {
+        let md = ''; try { md = String((Drive.Files.get(f.id, { fields: 'md5Checksum' }) || {}).md5Checksum || ''); } catch (e) { md = ''; }
+        if (!md) return;
+        if (seen[md]) drop[f.id] = seen[md]; else seen[md] = f;
+      });
+    });
+    const ids = Object.keys(drop); if (!ids.length) return imgs;
+    ids.forEach(function (id) {
+      try {
+        const df = DriveApp.getFileById(id), parent = df.getParents().next(), keep = drop[id];
+        df.moveTo(tcOrigFolderOf_(parent));
+        atLog_(c, { kind: 'dup', id: id, name: df.getName(), same: keep.name, sameId: keep.id, from: parent.getId() });
+      } catch (e) { delete drop[id]; }
+    });
+    return imgs.filter(function (f) { return !drop[f.id]; });
+  } catch (e) { return imgs; }
 }
 
 // 나누기 줄에 세우기 — 사건 기록 sv.autoSplitQ {파일ID: {name, at, titles, force?}}. 쪽 떼기는 넥스 창이 뒤에서(atScreenJob_)
@@ -412,7 +440,7 @@ function atChatSeen_(c, body) { const at = String(body && body.at || new Date().
 // 화면 — 서류 탭 「저절로 정리」 한 줄·표. 최근 60일
 function atStatus_(c) {
   const sv = caseProcLoad_(c.id) || {}, since = Date.now() - 60 * 864e5;
-  const recs = (sv.autoTidy || []).filter(function (r) { return r && r.kind !== 'rename-skip' && Date.parse(r.at || '') >= since; });
+  const recs = (sv.autoTidy || []).filter(function (r) { return r && r.kind !== 'rename-skip' && r.kind !== 'dup' && Date.parse(r.at || '') >= since; });
   const sum = { photo: 0, photoPages: 0, rename: 0, split: 0, splitDocs: 0, unsure: 0, splitUnsure: 0, waiting: Object.keys(sv.autoSplitQ || {}).length };
   const unsureSeen = {}; // 「합칠지 모름」은 함께 받은 사진 묶음 하나에 하나(그 묶음으로 만든 PDF가 여럿이어도)
   recs.forEach(function (r) {

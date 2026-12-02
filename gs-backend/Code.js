@@ -23466,7 +23466,8 @@ function cpWatchCase_(c, opt) {
     fp1[f.id] = { n: f.name, d: f.dir || '', s: Number(f.size) || 0, m: Number(f.modified) || 0 };
     if (first) return;
     const o = fp0[f.id];
-    const own = cpNexWroteSame_(sv0, f); // [2026.10.30 비용] 넥스가 저장한 그 판이면 넥스는 이미 안다 — 미리 읽기 대상에서 뺀다(장부 다시 모으기는 그대로)
+    // [2026-12-02] 보관 폴더(_이전판·_원본사진·_나누기전 등) 안의 파일은 사본 — 넥스가 검토서를 갱신하면 직전 판이 「_이전판」에 새 파일로 생기는데, 그것을 새 서류로 읽어 옛 결론을 다시 보고했다(실사건 12-02 23:20)
+    const own = cpNexWroteSame_(sv0, f) || (typeof nfKeepDir_ === 'function' && nfKeepDir_(f.dir)); // [2026.10.30 비용] 넥스가 저장한 그 판이면 넥스는 이미 안다 — 미리 읽기 대상에서 뺀다(장부 다시 모으기는 그대로)
     // [2026.11.28 저절로 정리] 저절로 정리가 이름만 바꾼 판·넥스가 이미 본 사진으로 만든 PDF — 내용이 같으니 넥스를 다시 깨우지 않는다(이름 바뀜은 「옮김」으로)
     const tidyOwn = !!(sv0.tidyOwn && Number(sv0.tidyOwn[f.id]) === (Number(f.modified) || 0));
     if (tidyOwn && o && o.s === (Number(f.size) || 0)) { if (o.n !== f.name || o.d !== (f.dir || '')) changes.push({ at: now, kind: '옮김', id: f.id, name: f.name, dir: f.dir || '', m: Number(f.modified) || 0, nexSeen: true, from: (o.d ? o.d + '/' : '') + o.n, by: 'GAS 정리' }); return; }
@@ -23487,6 +23488,8 @@ function cpWatchCase_(c, opt) {
     }
   });
   if (changes.length) caseProcHypTextsForget_(c.id); // [2026.10.28 속도 B] 메모·의뢰서가 바뀌었을 수 있다
+  // [2026-12-02 저절로 이어 하기] 검토서를 쓰는 중인 사건에 새·바뀐 서류가 오면 줄에 적는다 — 1분 틱(nfRun_)이 조용해진 뒤 넥스에게 검토를 잇게 한다(NexFollow.js)
+  try { if (!first && changes.length && typeof nfNote_ === 'function') nfNote_(c, files, changes); } catch (e) {}
   // [2026.12.01] 저절로 정리 줄 — 감시가 찾은 새·바뀜·옮겨 온 사진·PDF의 폴더(처음 대조면 뜻 없는 이름 폴더). 수정 시각이 옛 파일(스캔·PC에서 넣음)도 정리되게
   try { if (typeof atWatchNote_ === 'function' && (first || changes.length)) atWatchNote_(c, files, changes, first); } catch (e) {}
   // [2026.11.13 5차 라] 폴더에 없는 파일의 장부 줄 — 실사건 장부에 옮기거나 이름이 바뀐 파일 셋의 줄이 남아 넥스가 "파일이 없어 못 읽음"을 세무사님께 넘겼다
@@ -23580,6 +23583,8 @@ function nxDocAutoSave_(body) {
   return /반영|수정|고쳐|고치|작성|저장|업데이트|갱신|합치|합쳐|넣어|삽입|추가|바꿔|바꾸|정리|보완/.test(t);
 }
 var CP_NEXQ_PENDING_ = 'cp_nexq_pending', CP_NEXQ_SUPPRESS_ = false;
+// [2026-12-02] 뒤에서 도는 넥스 첫 글 끝에 붙는 사건 형편(NexFollow.js nfBgContext_) — 없거나 못 만들면 빈 글
+function nfBgTail_(c) { try { const t = typeof nfBgContext_ === 'function' ? nfBgContext_(c) : ''; return t ? '\n\n' + t : ''; } catch (e) { return ''; } }
 function cpNexQEnqueue_(caseId) {
   const id = String(caseId || ''); if (!id || CP_NEXQ_SUPPRESS_) return;
   const props = PropertiesService.getScriptProperties();
@@ -23595,6 +23600,7 @@ function cpNexQuestionRun_(started, DEADLINE) {
   const id = q.shift();
   if (q.length) props.setProperty(CP_NEXQ_PENDING_, JSON.stringify(q)); else props.deleteProperty(CP_NEXQ_PENDING_);
   const c = akReadCase_(id); if (!c) return String(id).slice(0, 8) + ': 사건 없음';
+  try { if (typeof nfChatBusy_ === 'function' && nfChatBusy_(c.id)) { cpNexQEnqueue_(c.id); return String(c.사건명 || c.id) + ': 넥스가 이 사건 일을 하는 중 — 미룸'; } } catch (e) {} // [2026-12-02] 대화 넥스 답보다 먼저 끼어들지 않게
   let r = null; try { r = cpNexQuestionWake_(c, {}); } catch (e) { r = { ok: false, error: String(e && e.message || e).slice(0, 120) }; }
   return String(c.사건명 || c.id) + ': ' + (r.skipped || r.error || ('물음 ' + r.asked + '개 → 닫음 ' + r.closed + ' · 적음 ' + r.set + ' · 세무사님께 ' + r.handed + ' · ' + r.won + '원'));
 }
@@ -23617,7 +23623,8 @@ function cpNexQuestionWake_(c, opt) {
     + '- 서류로도 못 정하는 것(세무사님 말씀이 있어야 하는 것·고객에게 받아야 하는 서류)만 case_ledger do=ask path=그 칸 label question group(같은 항목끼리 한 묶음 이름: 서류·양도인·양도계약·자산·취득·안분·특례·비용·증여·상속·자문 쟁점) needDoc(서류를 받아야 하면 true)으로 세무사님 차례로 넘긴다 — 낱개로 흩뿌리지 말고 같은 항목은 한 물음에 묶어 쓴다.\n'
     + '- 세무사님이 정한 값은 바꾸지 않는다. 추측으로 값을 적지 않는다(근거 문구 없으면 적지 말고 넘긴다). 모든 글은 한국어, 개인정보(주민번호 뒷자리·계좌)는 적지 않는다.\n'
     + '- 끝나면 questions_done으로 마친다(닫은 수·적은 수·넘긴 묶음 수·세무사님께 한 줄).';
-  const first = '사건: ' + String(c.사건명 || c.고객명 || '') + ' (' + (CASEPROC_TAX_LABEL_[c.세목] || c.세목 || '') + ' · ' + (c.업무유형 || '') + ')\n넥스 차례 물음(' + pend.length + '개):\n' + pend.map(function (it, i) { return (i + 1) + '. [' + (it.group || '') + '] ' + it.id + ' | 칸 ' + (it.path || '') + ' | ' + caseProcAiCut_(it.text, 220); }).join('\n');
+  const first = '사건: ' + String(c.사건명 || c.고객명 || '') + ' (' + (CASEPROC_TAX_LABEL_[c.세목] || c.세목 || '') + ' · ' + (c.업무유형 || '') + ')\n넥스 차례 물음(' + pend.length + '개):\n' + pend.map(function (it, i) { return (i + 1) + '. [' + (it.group || '') + '] ' + it.id + ' | 칸 ' + (it.path || '') + ' | ' + caseProcAiCut_(it.text, 220); }).join('\n')
+    + nfBgTail_(c); // [2026-12-02] 사건 형편(세대·물건·받기로 한 증빙·이음챗·세무사님 말씀) — 기다리던 서류를 「무관」으로 적지 않게
   let messages = [{ role: 'user', content: caseProcAiMask_(first) }], won = 0, rounds = 0, done = null, calls = [], err = '';
   for (; rounds < 14; rounds++) {
     if (Date.now() - t0 > 120000) { err = '시간이 모자라 멈춤(다음 틱에 이어서)'; cpNexQEnqueue_(c.id); break; }
@@ -23668,7 +23675,8 @@ function cpNexPrereadWake_(c, opt) {
     + '- 계산기 칸·정한 값은 절대 바꾸지 않는다(도구도 없다) — 세무사님이 "반영해라" 하시면 그때.\n'
     + (many ? '- 파일이 많다(' + pend.length + '개). 전부 읽지 말고 중요해 보이는 것(계약서·등기·예규·메모)부터 읽고, 나머지는 이름만 요약에 적어라.\n' : '')
     + '- 모든 글은 한국어, 개인정보(주민번호 뒷자리·계좌)는 적지 않는다.';
-  const first = '사건: ' + String(c.사건명 || c.고객명 || '') + ' (' + (CASEPROC_TAX_LABEL_[c.세목] || c.세목 || '') + ' · ' + (c.업무유형 || '') + ')\n변동(' + pend.length + '개):\n' + pend.slice(0, 40).map(function (x) { return (x.kind === '바뀜' ? '✏ 바뀜 ' : '🆕 새 ') + (x.dir ? x.dir + '/' : '') + x.name + ' (' + x.at + ')'; }).join('\n') + (pend.length > 40 ? '\n… 외 ' + (pend.length - 40) + '개' : '');
+  const first = '사건: ' + String(c.사건명 || c.고객명 || '') + ' (' + (CASEPROC_TAX_LABEL_[c.세목] || c.세목 || '') + ' · ' + (c.업무유형 || '') + ')\n변동(' + pend.length + '개):\n' + pend.slice(0, 40).map(function (x) { return (x.kind === '바뀜' ? '✏ 바뀜 ' : '🆕 새 ') + (x.dir ? x.dir + '/' : '') + x.name + ' (' + x.at + ')'; }).join('\n') + (pend.length > 40 ? '\n… 외 ' + (pend.length - 40) + '개' : '')
+    + nfBgTail_(c); // [2026-12-02] 사건 형편
   let messages = [{ role: 'user', content: caseProcAiMask_(first) }], won = 0, rounds = 0, done = null, calls = [], err = '';
   for (; rounds < 8; rounds++) {
     if (Date.now() - t0 > 200000) { err = '시간이 모자라 멈춤'; break; }
@@ -23825,6 +23833,7 @@ function cpNexMomentRun_(started, DEADLINE) {
     if (!q.length) break;
     const item = q[0]; props.setProperty(CP_NEX_MOMENT_, JSON.stringify(q.slice(1))); // 돌리기 전에 줄에서 뺀다(겹친 틱이 두 번 깨우지 않게)
     const c = akReadCase_(item.id); if (!c) continue;
+    try { if (typeof nfChatBusy_ === 'function' && nfChatBusy_(c.id)) { cpNexMomentAdd_(c.id, item.items || []); done.push(String(c.사건명 || item.id) + ': 넥스가 이 사건 일을 하는 중 — 미룸'); break; } } catch (e) {} // [2026-12-02] 대화 넥스 답보다 먼저 끼어들지 않게(줄 끝에 다시 세움)
     let r = null; try { r = cpNexMomentWake_(c, item.items || [], { budgetMs: Math.max(60000, DEADLINE - (Date.now() - started) - 60000) }); } catch (e) { r = { ok: false, error: String(e && e.message || e).slice(0, 120) }; }
     done.push(String(c.사건명 || item.id) + ': ' + (r.skipped || r.error || ((r.impact ? '보고 — ' + String(r.line).slice(0, 60) : '말 걸 일 없음') + ' · ' + r.won + '원')));
   }
@@ -23847,7 +23856,8 @@ function cpNexMomentWake_(c, items, opt) {
     + '- 필요하면 ledger_find·file_read로 근거를 확인한다. 계산기 칸·정한 값은 바꾸지 않는다(도구도 없다) — 세무사님이 "반영해라" 하시면 그때. 세무사님이 정하신 값(주인 세무사님)은 다르다는 사실만.\n'
     + '- 모든 글은 한국어, 개인정보(주민번호 뒷자리·계좌)는 적지 않는다.';
   let brief = {}; try { brief = ledgerNexBrief_(c, 5000); } catch (e) { brief = { 오류: String(e && e.message || e).slice(0, 80) }; }
-  const first = '사건: ' + String(c.사건명 || c.고객명 || '') + ' (' + (CASEPROC_TAX_LABEL_[c.세목] || c.세목 || '') + ' · ' + (c.업무유형 || '') + ')\n새로 생긴 일(' + items.length + '):\n' + items.slice(0, 20).map(function (x) { return '- ' + x; }).join('\n') + '\n\n[사건 장부 요약]\n' + JSON.stringify(brief);
+  const first = '사건: ' + String(c.사건명 || c.고객명 || '') + ' (' + (CASEPROC_TAX_LABEL_[c.세목] || c.세목 || '') + ' · ' + (c.업무유형 || '') + ')\n새로 생긴 일(' + items.length + '):\n' + items.slice(0, 20).map(function (x) { return '- ' + x; }).join('\n') + '\n\n[사건 장부 요약]\n' + JSON.stringify(brief)
+    + nfBgTail_(c); // [2026-12-02] 사건 형편
   let messages = [{ role: 'user', content: caseProcAiMask_(first) }], won = 0, rounds = 0, done = null, calls = [], err = '';
   for (; rounds < 6; rounds++) {
     if (Date.now() - t0 > budget) { err = '시간이 모자라 멈춤'; break; }
@@ -23889,6 +23899,8 @@ function cpWatchTick_(touched, started, DEADLINE) {
   const props = PropertiesService.getScriptProperties();
   const wake = function (c) {
     if (Date.now() - started > DEADLINE) return;
+    // [2026-12-02] 그 사건 넥스 일감이 도는 중이거나 저절로 이어 하기 줄에 서 있으면 미리 읽기를 미룬다 — 대화 넥스의 답보다 뒤 일 글이 먼저 끼어들었다(실사건 12-02 23:18·23:20). 다음 틱에 다시 보고, 그사이 넥스가 읽은 서류는 변동에서 빠진다
+    try { if (typeof nfChatBusy_ === 'function' && (nfChatBusy_(c.id) || nfHolds_(c.id))) { cpWatchDefer_(c.id); out.deferred++; out.lines.push(String(c.사건명 || c.id) + ': 넥스가 이 사건 일을 하는 중 — 미리 읽기 미룸'); return; } } catch (e) {}
     let r = null; try { r = cpNexPrereadWake_(c, {}); } catch (e) { r = { ok: false, error: String(e && e.message || e) }; }
     if (r && r.deferred) out.deferred++; else if (r && !r.skipped) out.woke++;
     out.lines.push(String(c.사건명 || c.id) + ': ' + (r.skipped || r.error || ('읽음 ' + r.read + '/' + r.files + (r.impact ? ' · 보고' : '') + ' · ' + r.won + '원')));
@@ -23907,6 +23919,7 @@ function cpWatchTick_(touched, started, DEADLINE) {
     if (w.ledger) { out.ledger = (out.ledger || 0) + 1; out.lines.push(String(c.사건명 || c.id) + ': 장부 ' + (w.ledger.deferred ? '갱신 미룸(시간)' : w.ledger.ok ? '바로 갱신 — 서류 사실 ' + ((w.ledger.sum && w.ledger.sum.사실) || 0) + '건' : '갱신 못 함')); }
     if (cpWatchPending_(caseProcLoad_(c.id) || {}).length) wake(c);
   });
+  try { if (typeof nfRun_ === 'function') nfRun_(started, DEADLINE).forEach(function (s) { out.lines.push('저절로 이어 하기 ' + s); out.follow = (out.follow || 0) + 1; }); } catch (e) { out.lines.push('저절로 이어 하기 실패: ' + String(e && e.message || e).slice(0, 80)); } // [2026-12-02] 검토서 작성 중 새 서류 → 넥스가 검토를 잇고 텔레그램 보고
   try { const qw = cpNexQuestionRun_(started, DEADLINE); if (qw) { out.lines.push('넥스 질문 풀기 ' + qw); out.nexq = (out.nexq || 0) + 1; } } catch (e) { out.lines.push('넥스 질문 풀기 실패: ' + String(e && e.message || e).slice(0, 80)); } // [2026.11.12 질문 정리 ②]
   try { const fp = cpFirstPassScan_(started, DEADLINE); if (fp) out.lines.push('첫 바퀴 ' + fp); } catch (e) { out.lines.push('첫 바퀴 찾기 실패: ' + String(e && e.message || e).slice(0, 80)); } // [2026.11.13 5차 가]
   try { cpFlowQueueRun_(started, DEADLINE).forEach(function (s) { out.lines.push('장부 적기 ' + s); out.flow = (out.flow || 0) + 1; }); } catch (e) { out.lines.push('장부 적기 실패: ' + String(e && e.message || e).slice(0, 100)); } // [2026.10.29 계획서 2단계]
@@ -24699,6 +24712,10 @@ function tcPdfConvName_(c, first, texts, p) {
   const ns = []; let m; const re = /성\s*명\s*[:：]?\s*([가-힣]\s?[가-힣]\s?[가-힣]?)(?![가-힣])/g;
   while ((m = re.exec(t)) && ns.length < 10) ns.push(m[1].replace(/\s+/g, ''));
   person = ns.filter(function (x) { return caseNames.indexOf(x) !== -1; })[0] || ns[0] || '';
+  // [2026-12-02] 계약서는 성명이 둘(매도인·매수인) — 사건 이름에 없으면 첫 성명(상대방일 수 있음)을 쓰지 않고, 장부 물건의 소유자(세대원)에 든 사람을 쓰고 그도 없으면 사람을 뺀다
+  //  (실사건: 배우자가 산 집의 계약서가 매도인 이름으로 붙어 사건과 무관한 서류처럼 보였다)
+  const isContract = /계약서/.test(kind);
+  if (isContract && person && caseNames.indexOf(person) === -1) { const kn = tcCaseKnownNames_(c); person = ns.filter(function (x) { return kn.indexOf(x) !== -1; })[0] || ''; }
   const ymd = function (y, mo, d) { return y + ('0' + mo).slice(-2) + ('0' + d).slice(-2); };
   let date = '';
   // 이름 붙은 날짜가 없으면 — 서식 개정·시행일("(2024.03.22 개정)")·괄호 속 생년월일("신청인: 이○○ (0000-00-00)")은 빼고, 발급일이 흔히 쓰는 "○○○○년 ○월 ○일" 꼴을 먼저(2026-10-19 파일 이름 제안 점검)
@@ -24711,9 +24728,29 @@ function tcPdfConvName_(c, first, texts, p) {
   const dl = /(?:발\s*급\s*일|작\s*성\s*일|발\s*행\s*일|거\s*래\s*일|계\s*약\s*일|접\s*수\s*일|열\s*람\s*일\s*시)[^\d\n]{0,12}((?:19|20)\d{2})\s*[년.\-/]\s*(\d{1,2})\s*[월.\-/]\s*(\d{1,2})/.exec(t)
     || (function () { const k = dlAll.filter(function (x) { return x[2] === '년' && x[5]; })[0] || dlAll[0]; return k ? [k[0], k[1], k[3], k[4]] : null; })();
   if (dl && Number(dl[2]) <= 12 && Number(dl[3]) <= 31) date = ymd(dl[1], dl[2], dl[3]);
+  // [2026-12-02] 계약서의 날짜는 계약일 — 첫 날짜는 흔히 중도금·잔금 지급일이다(실사건 두 장 모두 중도금 날짜가 이름에 붙음). 지급일·인도일을 빼고 끝의 날짜(서명 앞 계약일)를 쓴다
+  if (isContract) {
+    const cd = dlAll.filter(function (x) {
+      const aft = t.slice(x.index + x[0].length, x.index + x[0].length + 14), bef = t.slice(Math.max(0, x.index - 10), x.index);
+      return !/^\s*일?\s*(?:에|까지)\s*(?:지\s*불|지\s*급)/.test(aft) && !/^\s*일?\s*(?:로|으로)\s*한\s*다/.test(aft) && !/인\s*도\s*일\s*은?\s*$/.test(bef);
+    });
+    const k2 = cd.length !== dlAll.length ? cd[cd.length - 1] : null; // 지급일을 걸러 낸 계약서에서만
+    if (k2 && Number(k2[3]) <= 12 && Number(k2[4]) <= 31) date = ymd(k2[1], k2[3], k2[4]);
+  }
   const base = String(first.name || '').replace(/\.[A-Za-z0-9]{2,5}$/, '');
   let name = kind ? [kind, person, date].filter(String).join('_') : (caseProcScanSerial_(first.name) ? '사진_' + Utilities.formatDate(new Date(Number(first.modified) || Date.now()), 'Asia/Seoul', 'yyyyMMdd_HHmm') : base);
   return name.replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
+}
+// 사건 이름 밖에서 이 사건 사람으로 아는 이름 — 장부 물건의 소유자 칸(세대원). 못 읽으면 빈 목록
+function tcCaseKnownNames_(c) {
+  const out = [];
+  try {
+    if (!c || !c.id || typeof ledgerObjList_ !== 'function') return out;
+    ((ledgerObjList_(c) || {}).물건 || []).forEach(function (o) {
+      (String(o.소유자 || '').match(/[가-힣]{2,4}/g) || []).forEach(function (w) { if (!/^(배우자|단독|공동|공유|본인|남편|아내|자녀|부모|세대원|지분|명의|소유|납세자|양도인|양수인)$/.test(w) && out.indexOf(w) === -1) out.push(w); });
+    });
+  } catch (e) {}
+  return out;
 }
 // =========================================================
 // [2026.10.19 3번 세션] 적절한 파일 이름 붙이기 — 세무사님: "문서 나누기, 여러파일을 하나의 문서로 합치기, 적절한 파일명 부여하기 등등 끝도없이 많다".
