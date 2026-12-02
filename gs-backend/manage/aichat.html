@@ -1161,6 +1161,9 @@
       // [2026.10.18 탭연결 15번] 열람관리(등록 칸에서 고른 사건)·보고서 모음(글감만들기·쇼츠에서 고른 보고서의 사건)도 따라간다
       if (v === 'reports'){ var rp = document.getElementById('repNewCase'); return rp ? rp.value : ''; }
       if (v === 'reporthub' && typeof window.rhScreenCaseId_ === 'function') return window.rhScreenCaseId_() || '';
+      // [2026-12-02 세무사님 「이음챗에서 특정고객의 방을 열면 왜 사이드바에서 그 사건으로 넥스창이 연결되지 않는가?」] 이음챗(11-30)을 이 목록에 넣지 않았었다 —
+      //  열린 방의 진행 사건이 하나면 그 사건, 둘 이상이면 꼬리표로 고른 사건(eumchat.html ecScreenCaseId_)
+      if (v === 'eumchat' && typeof window.ecScreenCaseId_ === 'function') return window.ecScreenCaseId_() || '';
     } catch (e) {}
     return '';
   }
