@@ -139,43 +139,53 @@ function nxJob_run_(id, who, budgetMs) {
     while (job.status === 'run') {
       if (cache.get('nxjob_stop_' + id)) { job.status = 'stopped'; job.error = '세무사님이 멈추셨습니다'; break; }
       if (did > 0 && Date.now() - t0 > budgetMs) break; // 이 묶음은 여기까지 — 다음 묶음(화면 또는 1분 틱)이 이어 간다
-      const forceWrapUp = job.round >= job.maxRounds;
-      const body = Object.assign({}, job.base, { messages: job.messages, forceWrapUp: forceWrapUp, costMeta: { round: job.round + 1, convId: job.convId } });
+      const body = nxJob_body_(job);
       let res;
       try { res = nxChatRound_(body); } catch (e) { res = { error: '서버 처리 중 오류: ' + (e && e.message || e) }; }
       did++;
-      if (!res || res.error) { job.status = 'error'; job.error = String((res && res.error) || '응답 없음').slice(0, 500); break; }
-      if (res.usage) {
-        const u = job.usage || (job.usage = { usd: 0, model: '', rounds: 0 });
-        u.usd = Math.round(((+u.usd || 0) + (+res.usage.costUsd || 0)) * 1e6) / 1e6; u.model = res.usage.model || u.model; u.rounds = (u.rounds || 0) + 1;
-        const up = res.usage.parts || null;
-        if (up) { u.parts = u.parts || { in: 0, cw: 0, cr: 0, out: 0, etc: 0 }; ['in', 'cw', 'cr', 'out', 'etc'].forEach(function (k) { u.parts[k] += (+up[k] || 0); }); }
-        u.tIn = (u.tIn || 0) + (+res.usage.inputTokens || 0); u.tCw = (u.tCw || 0) + (+res.usage.cacheWriteTokens || 0);
-        u.tCr = (u.tCr || 0) + (+res.usage.cacheReadTokens || 0); u.tOut = (u.tOut || 0) + (+res.usage.outputTokens || 0);
-      }
-      job.actions = (job.actions || []).concat(res.clientActions || []);
-      if (res.done === false) {
-        job.toolN = (job.toolN || 0) + (Array.isArray(res.assistantContent) ? res.assistantContent.filter(function (b) { return b && b.type === 'tool_use'; }).length : 0);
-        try { nxJob_tally_(job, res); } catch (eT) {} // [2026-12-02] 화면에 「지금 하는 일·거절 수」를 쉬운 말로
-        job.messages = job.messages.concat([{ role: 'assistant', content: res.assistantContent }, { role: 'user', content: res.toolResults }]);
-        job.round++;
-        job.lease.until = Math.max(job.lease.until, Date.now() + 60000);
-        nxJob_save_(job); // 단계마다 저장 — 어디서 끊겨도 이 단계까지는 남는다
-        continue;
-      }
-      job.round++;
-      job.reply = res.reply || '이번 요청에 답변을 받지 못했습니다. 다시 한 번 보내주세요.';
-      job.status = 'done';
+      if (nxJob_applyRes_(job, res) === 'continue') { job.lease.until = Math.max(job.lease.until, Date.now() + 60000); nxJob_save_(job); continue; } // 단계마다 저장 — 어디서 끊겨도 이 단계까지는 남는다
     }
   } catch (e) {
     job.status = 'error'; job.error = '서버 처리 중 오류: ' + String(e && e.message || e).slice(0, 300);
   } finally {
-    job.lease = null;
-    if (job.status !== 'run') { job.endedMs = Date.now(); nxJob_logPaid_(job); }
-    if (job.status !== 'run' && typeof tg_jobDone_ === 'function') { try { tg_jobDone_(job); } catch (eTg) { console.error('텔레그램 답 보내기 실패: ' + eTg.message); } } // [2026-11-29] 봇이 맡긴 일이면 봇으로 답(job.tgSent로 한 번만)
-    try { nxJob_save_(job); } catch (e2) { console.error('넥스 일감 저장 실패: ' + e2.message); }
+    nxJob_end_(job);
   }
   return nxJob_snap_(job);
+}
+// 이번 단계 요청 몸 — 지금 길(nxJob_run_)과 Cloud Run 길(NexTalk.js)이 같은 것을 쓴다
+function nxJob_body_(job) {
+  return Object.assign({}, job.base, { messages: job.messages, forceWrapUp: job.round >= job.maxRounds, costMeta: { round: job.round + 1, convId: job.convId } });
+}
+// 한 단계 결과를 일감에 반영 — 'continue'(도구를 썼고 다음 단계로) · 'done' · 'error'. 저장은 부르는 쪽이
+function nxJob_applyRes_(job, res) {
+  if (!res || res.error) { job.status = 'error'; job.error = String((res && res.error) || '응답 없음').slice(0, 500); return 'error'; }
+  if (res.usage) {
+    const u = job.usage || (job.usage = { usd: 0, model: '', rounds: 0 });
+    u.usd = Math.round(((+u.usd || 0) + (+res.usage.costUsd || 0)) * 1e6) / 1e6; u.model = res.usage.model || u.model; u.rounds = (u.rounds || 0) + 1;
+    const up = res.usage.parts || null;
+    if (up) { u.parts = u.parts || { in: 0, cw: 0, cr: 0, out: 0, etc: 0 }; ['in', 'cw', 'cr', 'out', 'etc'].forEach(function (k) { u.parts[k] += (+up[k] || 0); }); }
+    u.tIn = (u.tIn || 0) + (+res.usage.inputTokens || 0); u.tCw = (u.tCw || 0) + (+res.usage.cacheWriteTokens || 0);
+    u.tCr = (u.tCr || 0) + (+res.usage.cacheReadTokens || 0); u.tOut = (u.tOut || 0) + (+res.usage.outputTokens || 0);
+  }
+  job.actions = (job.actions || []).concat(res.clientActions || []);
+  if (res.done === false) {
+    job.toolN = (job.toolN || 0) + (Array.isArray(res.assistantContent) ? res.assistantContent.filter(function (b) { return b && b.type === 'tool_use'; }).length : 0);
+    try { nxJob_tally_(job, res); } catch (eT) {} // [2026-12-02] 화면에 「지금 하는 일·거절 수」를 쉬운 말로
+    job.messages = job.messages.concat([{ role: 'assistant', content: res.assistantContent }, { role: 'user', content: res.toolResults }]);
+    job.round++;
+    return 'continue';
+  }
+  job.round++;
+  job.reply = res.reply || '이번 요청에 답변을 받지 못했습니다. 다시 한 번 보내주세요.';
+  job.status = 'done';
+  return 'done';
+}
+// 실행을 놓을 때 — 끝났으면 유료 기록·텔레그램 답, 그리고 저장
+function nxJob_end_(job) {
+  job.lease = null;
+  if (job.status !== 'run') { job.endedMs = Date.now(); nxJob_logPaid_(job); }
+  if (job.status !== 'run' && typeof tg_jobDone_ === 'function') { try { tg_jobDone_(job); } catch (eTg) { console.error('텔레그램 답 보내기 실패: ' + eTg.message); } } // [2026-11-29] 봇이 맡긴 일이면 봇으로 답(job.tgSent로 한 번만)
+  try { nxJob_save_(job); } catch (e2) { console.error('넥스 일감 저장 실패: ' + e2.message); }
 }
 
 // 유료 질문 기록 — 끝났든 멈췄든 쓴 만큼 한 번(예전엔 화면이 답을 받아야만 적어 실패한 차례가 안 보였다)

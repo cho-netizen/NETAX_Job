@@ -194,12 +194,16 @@ function readBody(req) {
   });
 }
 
+// [2026-12-02 넥스 대화 Cloud Run 무료 몫 지킴이] 이 인스턴스가 지난번 /health 뒤 쓴 시간(요청 처리 초·수) — job 서버 1분 틱의 깨우기가 받아 그달 칸에 더한다(NexTalk.js)
+const USE_ = { sec: 0, n: 0 };
+function takeUse_() { const u = { sec: Math.round(USE_.sec * 10) / 10, n: USE_.n }; USE_.sec = 0; USE_.n = 0; return u; }
 const server = http.createServer(async (req, resp) => {
-  const cors = corsHeaders(req);
+  const cors = corsHeaders(req), t0_ = Date.now();
+  resp.on('finish', () => { USE_.sec += (Date.now() - t0_) / 1000; USE_.n += 1; });
   const sendC = (code, obj) => { const s = JSON.stringify(obj); resp.writeHead(code, Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': Buffer.byteLength(s) }, cors)); resp.end(s); };
   try {
     if (req.method === 'OPTIONS') { resp.writeHead(originOk(String(req.headers.origin || '')) ? 204 : 403, cors); return resp.end(); } // 브라우저 사전 요청 — 허용 출처만
-    if (req.method === 'GET' && (req.url === '/health' || req.url === '/')) return sendC(200, { ok: true, engine: ENGINE, codeVersion: codeVersion(), readerLoaded: fs.existsSync(READER), uptimeSec: Math.round((Date.now() - STARTED) / 1000) });
+    if (req.method === 'GET' && (req.url === '/health' || req.url === '/')) return sendC(200, { ok: true, engine: ENGINE, codeVersion: codeVersion(), readerLoaded: fs.existsSync(READER), uptimeSec: Math.round((Date.now() - STARTED) / 1000), use: takeUse_() });
     if (req.method === 'POST' && req.url === '/read') {
       const who = await verifyCaller(req);
       if (!who.ok) { console.log(JSON.stringify({ at: formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm:ss'), deny: who.error })); return sendC(401, { ok: false, error: '인증 실패: ' + who.error, engine: ENGINE }); }

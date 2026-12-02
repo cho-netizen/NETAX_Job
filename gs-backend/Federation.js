@@ -666,6 +666,18 @@ function commSeamList_() {
       if (String(ai_convSave).indexOf('m.nxJob') === -1) return '대화 저장이 넥스 일감 답을 합치지 않음(화면 저장이 덮어 지울 수 있음)';
       return '';
     } },
+    // [2026-12-02 넥스 대화 Cloud Run] 세무사님 「나로 하자」·「권장대로 만들고 커푸배하라」 — 넥스 창 대화는 Claude 부르기만 Cloud Run(답이 흘러나옴), 짐 꾸리기·도구·저장은 job 서버, 무료 몫 90%면 지금 길로
+    { 길: '넥스 대화 Cloud Run(화면 nexjob_talk → netax-nex-talk /talk → job 서버 nxtalk_begin·step(짐 꾸리기·도구·저장) → 화면에 흘려 보임, 안 되면 넥스 일감 길)', fn: function () {
+      if (typeof nxTalk_entry_ !== 'function' || typeof nxTalk_start_ !== 'function') return 'NexTalk.js가 이 판에 없음(clasp push 필요)';
+      if (typeof nxJob_applyRes_ !== 'function' || typeof nxJob_body_ !== 'function') return '넥스 일감 단계 함수(nxJob_applyRes_·nxJob_body_)가 없음 — 두 길이 같은 단계를 못 씀';
+      if (String(callClaude).indexOf('__remotePrep') === -1 || String(callClaude).indexOf('__remoteResult') === -1) return 'Claude 부르기가 짐 꾸리기·받은 답 처리를 모름';
+      if (String(dispatchClientAction0_).indexOf('nexjob_talk') === -1) return '서버 입구에 nexjob_talk가 없음';
+      if (String(doPost).indexOf('nxtalk_') === -1) return 'doPost에 Cloud Run 입구(nxtalk_)가 없음';
+      if (String(cpPrereadTick).indexOf('nxTalk_tick_') === -1) return '1분 틱이 넥스 대화를 깨우지 않음·쓴 몫을 받아 적지 않음';
+      const cfg = nxTalk_cfg_(); if (!cfg.on) return '';
+      try { const r = UrlFetchApp.fetch(cfg.url + '/health', { method: 'get', muteHttpExceptions: true }); if (r.getResponseCode() !== 200) return '넥스 대화 서비스 HTTP ' + r.getResponseCode(); const j = JSON.parse(r.getContentText()); if (j && j.use) nxTalk_useAdd_('talk', j.use); if (!j || !j.ok) return '넥스 대화 서비스 답 이상'; } catch (e) { return '넥스 대화 서비스에 닿지 못함: ' + String(e && e.message || e).slice(0, 80); }
+      return '';
+    } },
     // [2026-11-25] 세무사님 「1 상담사건」 영수증 → 고객 휴대폰 사진 문자 → 수금관리(밤 훑기와 같은 기록 함수라 두 번 세지 않음) · 넥스 receipt_sms 카드는 창만 엶
     { 길: '현금영수증 사진 문자(1 상담사건 → 고객 휴대폰·수금 바로 기록, 넥스 카드 receipt_sms)', fn: function () {
       if (typeof receiptSms_doPost_ !== 'function') return 'ReceiptSms.js가 이 판에 없음(clasp push 필요)';

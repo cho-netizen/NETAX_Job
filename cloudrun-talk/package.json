@@ -1,0 +1,12 @@
+{
+  "name": "netax-nex-talk",
+  "version": "1.0.0",
+  "private": true,
+  "description": "넥스 대화 Cloud Run — job 서버가 꾸린 요청을 Claude에 보내고 답을 흘려보낸다",
+  "main": "server.js",
+  "engines": { "node": ">=22" },
+  "scripts": { "start": "node server.js" },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.10.0"
+  }
+}

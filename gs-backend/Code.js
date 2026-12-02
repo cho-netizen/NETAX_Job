@@ -5302,6 +5302,7 @@ function dispatchClientAction0_(body) {
   if (body.action === 'ai_log_paid') return jsonResponse(ai_logPaid_(body));
   // [2026.11.27 넥스 일감] 넥스 대화 — 화면은 맡기고 묻기만, 단계는 서버가 끝까지(NexJob.js)
   if (body.action === 'nexjob_start') return jsonResponse(nxJob_start_(body));
+  if (body.action === 'nexjob_talk') return jsonResponse(nxTalk_start_(body)); // [2026-12-02 넥스 대화 Cloud Run] 일감만 만들고 새 길 표(NexTalk.js)
   if (body.action === 'nexjob_run') return jsonResponse(nxJob_run_(body.id, 'screen', NXJOB_CHUNK_MS_));
   if (body.action === 'nexjob_poll') return jsonResponse(nxJob_poll_(body.id));
   if (body.action === 'nexjob_stop') return jsonResponse(nxJob_stop_(body.id));
@@ -5749,6 +5750,8 @@ function doPost(e) {
       if (!tok || body.token !== tok) return jsonResponse({ error: '인증 실패' });
       return jsonResponse(getImprovementReport_());
     }
+    // [2026-12-02 넥스 대화 Cloud Run] Cloud Run(netax-nex-talk) → job 서버. 로그인 없는 입구지만 그 서비스 계정의 구글 ID 토큰(_idt)과 일감 표를 NexTalk.js가 본다
+    if (/^nxtalk_/.test(String(body.action || '')) && typeof nxTalk_entry_ === 'function') return jsonResponse(nxTalk_entry_(body));
 
     // [2026.08] 이 웹앱 배포가 "모든 사용자"(로그인 불필요) 접근으로 되어 있어서, URL만 알면
     // 누구나 파일 조회/업로드/삭제 등을 호출할 수 있는 상태였다. 프론트엔드(config.js)가 매 요청에
@@ -5825,6 +5828,7 @@ function nxChatRound_(body) {
       if (!claudeKey) return { error: 'ANTHROPIC_API_KEY가 스크립트 속성에 설정되어 있지 않습니다.' };
       result = callClaude(body, model, cfg, effort, maxTokens, systemPrompt, claudeKey);
     }
+    if (result && result.remotePayload) return result; // [2026-12-02 넥스 대화 Cloud Run] 짐만 꾸린 것 — 부른 기록은 답을 받은 뒤에(NexTalk.js)
 
     // [2026.08] 도구 왕복 루프가 이제 라운드마다 별도 요청(=별도 doPost 실행)이라, 로그도
     // 라운드 하나당 한 줄씩 남는다(전체 대화 하나당 한 줄이 아님) — 실행시간·건수를 보는
@@ -11547,13 +11551,26 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
   const attemptLoopStartTime_ = Date.now();
   const ATTEMPT_LOOP_TIME_BUDGET_MS_ = 4 * 60 * 1000;
 
+  // [2026-12-02 넥스 대화 Cloud Run — 세무사님 「나로 하자」·「권장대로 만들고 커푸배하라」] 넥스 창 대화는 Claude 부르기만 Cloud Run(netax-nex-talk)이 한다.
+  //  짐 꾸리기(__remotePrep): 여기까지 꾸린 요청을 그대로 돌려준다(부르지 않음). 받은 답 처리(__remoteResult): Cloud Run이 받은 답을 부른 결과로 쓰고 아래(도구 실행)를 그대로 돈다.
+  //  같은 요청을 다시 보내야 하면(pause_turn·잘린 내용) 다시 보낼 요청을 돌려준다 — Cloud Run이 보내고 다시 맡긴다. 나머지 길(1분 틱·텔레그램·밤)은 예전 그대로.
+  const remoteBeta_ = betaFlags.length > 0 ? betaFlags.join(',') : '';
+  if (body.__remotePrep) { payload.messages = messages; return { remotePayload: payload, remoteBeta: remoteBeta_ }; }
+
   for (let attempt = 0; attempt < 6; attempt++) {
     payload.messages = messages;
-    options.payload = JSON.stringify(payload);
 
+    if (body.__remoteResult) {
+      if (attempt > 0) return { remotePayload: payload, remoteBeta: remoteBeta_, again: true }; // 같은 차례를 한 번 더 — Cloud Run이 다시 보낸다
+      status = Number(body.__remoteResult.status) || 0;
+      result = body.__remoteResult.json || null;
+      if (status === 200 && !(result && Array.isArray(result.content))) { status = 502; result = { error: { message: 'Cloud Run이 넘긴 답에 내용이 없습니다' } }; }
+    } else {
+    options.payload = JSON.stringify(payload);
     const response = UrlFetchApp.fetch('https://api.anthropic.com/v1/messages', options);
     status = response.getResponseCode();
     result = JSON.parse(response.getContentText());
+    }
 
     if (status !== 200) break;
     if (Date.now() - attemptLoopStartTime_ > ATTEMPT_LOOP_TIME_BUDGET_MS_) break;
@@ -11578,6 +11595,7 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
     if (toolSearchOn_ && status === 400 && /defer_loading|tool_search|tool search|ttl|cache_control|tool_reference/i.test(errMsg)) {
       try { CacheService.getScriptCache().put('nx_toolsearch_off', errMsg.slice(0, 200), 21600); } catch (e) { }
       console.log('도구 찾기·1시간 받아 두기 거절 — 예전 방식으로 다시: ' + errMsg);
+      if (body.__remoteResult) return callClaude(Object.assign({}, body, { __noToolSearch: true, __remoteResult: null, __remotePrep: true }), model, cfg, effort, maxTokens, systemPrompt, apiKey); // Cloud Run 길 — 예전 방식 요청을 돌려줘 다시 보내게
       return callClaude(Object.assign({}, body, { __noToolSearch: true }), model, cfg, effort, maxTokens, systemPrompt, apiKey);
     }
     return { error: errMsg };
@@ -24016,7 +24034,8 @@ function cpPrereadTick() { // 시간 트리거가 부르는 이름(끝에 _ 없�
     // [2026.10.28 감시] 바뀐 사건 폴더의 지문 대조 → 서류 변동 기록 → 넥스 깨우기(진행 중·스위치 켬·낮)
     try { watch = cpWatchTick_(touched, started, DEADLINE); } catch (e) { watch = { error: String(e && e.message || e).slice(0, 120) }; }
     // [2026.10.28 속도 ⓓ] 시험 서비스(Cloud Run) 깨워 두기 — 1분마다 /health 한 번(토큰 없음, 응답 안 기다림). 콜드 스타트(재배포 직후 첫 호출 10초+)로 직결이 12초를 넘겨 GAS로 되돌아가는 것을 막는다. 비용: 요청당 수 ms 과금 — 하루 1,440번이라도 원 단위 안
-    try { if (Date.now() - started < DEADLINE - 15000 && typeof T6_READER_URL_PROP_ !== 'undefined') { const hu = String(props.getProperty(T6_READER_URL_PROP_) || (typeof T6_READER_URL_DEFAULT_ === 'string' ? T6_READER_URL_DEFAULT_ : '') || '').trim().replace(/\/+$/, ''); if (hu) { const th = Date.now(); const hr = UrlFetchApp.fetch(hu + '/health', { method: 'get', muteHttpExceptions: true }); health = { code: hr.getResponseCode(), ms: Date.now() - th }; } } } catch (e) { health = { error: String(e && e.message || e).slice(0, 80) }; }
+    try { if (Date.now() - started < DEADLINE - 15000 && typeof T6_READER_URL_PROP_ !== 'undefined') { const hu = String(props.getProperty(T6_READER_URL_PROP_) || (typeof T6_READER_URL_DEFAULT_ === 'string' ? T6_READER_URL_DEFAULT_ : '') || '').trim().replace(/\/+$/, ''); if (hu) { const th = Date.now(); const hr = UrlFetchApp.fetch(hu + '/health', { method: 'get', muteHttpExceptions: true }); health = { code: hr.getResponseCode(), ms: Date.now() - th }; if (typeof nxTalk_readerUse_ === 'function') nxTalk_readerUse_(hr.getContentText()); } } } catch (e) { health = { error: String(e && e.message || e).slice(0, 80) }; }
+    try { if (Date.now() - started < DEADLINE - 15000 && typeof nxTalk_tick_ === 'function') nxTalk_tick_(); } catch (e) {} // [2026-12-02 넥스 대화 Cloud Run] 근무 시간 깨우기·쓴 몫 받아 적기(㉡)
     if (watch && (watch.changes || watch.woke)) try { console.log('[감시] 사건 ' + watch.cases + ' · 변동 ' + watch.changes + ' · 넥스 깨움 ' + watch.woke + ' · 미룸 ' + watch.deferred + ': ' + watch.lines.join(' / ')); } catch (e) {}
     if (read) try { console.log('[미리 읽기] ' + read + '개 읽음(본 파일 ' + seen + ', 글자기억 파일 ' + memWrote + ') ' + Math.round((Date.now() - started) / 1000) + '초: ' + names.slice(0, 8).join(', ')); } catch (e) {}
   } catch (e) { try { console.log('[미리 읽기] 오류: ' + (e && e.message || e)); } catch (e2) {} }

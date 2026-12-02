@@ -2856,6 +2856,61 @@
     return loop().then(function(s){ stopAll(); return s; }, function(e){ stopAll(); throw e; });
   }
 
+  // ============================================================
+  // [2026-12-02 넥스 대화 Cloud Run — 세무사님 「나로 하자」·「권장대로 만들고 커푸배하라」] 넥스 창 대화는 Claude 부르기를 Cloud Run이 맡는다.
+  //  서버에 일감을 만들고(nexjob_talk) 표를 받아 Cloud Run(/talk)에 붙으면, 넥스 답 글자가 흘러나오고(㉤) 도구를 쓰는 동안은 「지금 하는 일」 한 줄이 보인다.
+  //  표를 못 받거나(무료 몫 90%·새 길 끔·제미니 모델) 흐름이 끊기면 그 자리에서 지금 길(nxAiJobDrive_ — 넥스 일감)로 그 단계부터 이어 간다.
+  //  이 기기에서만 끄려면 localStorage nxai_talk_off = 1.
+  // ============================================================
+  function nxAiJobTalk_(jobId, start, opts){
+    var off = false; try { off = localStorage.getItem('nxai_talk_off') === '1'; } catch (e) {}
+    if (off || typeof fetch !== 'function' || typeof TextDecoder === 'undefined') return nxAiJobDrive_(jobId, start, opts);
+    var bubble = opts.thinkingBubble, t0 = Date.now(), last = null, txt = '', mode = 'wait', stopped = false;
+    if (bubble){ bubble._nxPending = true; bubble._nxPendingConv = opts.conv || nxAiConv; }
+    var show = function(){
+      if (!bubble || !bubble.isConnected) return;
+      var lab = nxAiJobLabel_(last) + ' · ' + Math.round((Date.now() - t0) / 1000) + '초';
+      if (txt){ bubble.style.whiteSpace = 'pre-wrap'; bubble.textContent = txt + (mode === 'tool' ? '\n\n' + lab : ''); }
+      else bubble.textContent = lab;
+    };
+    var tick = setInterval(function(){ if (!bubble || !bubble.isConnected){ clearInterval(tick); return; } if (!txt || mode === 'tool') show(); }, 1000);
+    var stop = function(){ if (stopped) return; stopped = true; clearInterval(tick); if (bubble) bubble.style.whiteSpace = ''; };
+    var toOld = function(why, again){ // 지금 길로 — 이미 맡긴 일감이면 그 단계부터(again이면 처음부터 맡김)
+      stop();
+      try { console.log('[넥스 대화] 지금 길로: ' + (why || '')); } catch (e) {}
+      if (bubble && bubble.isConnected && !txt) bubble.textContent = '넥스에게 맡기는 중…';
+      return nxAiJobDrive_(jobId, again ? start : null, opts);
+    };
+    return nxAiJobCall_('nexjob_talk', start, opts.signal).then(function(r){
+      if (!r || (r.error && !r.id)) return toOld((r && r.error) || '맡기지 못함', true);
+      if (!r.talk) return toOld(r.why || '새 길 닫힘');
+      return fetch(r.talk.url + '/talk', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, signal: opts.signal,
+        body: JSON.stringify({ id: r.id || jobId, ticket: r.talk.ticket }) }).then(function(res){
+        if (!res.ok || !res.body) return toOld('Cloud Run 답 ' + res.status);
+        var reader = res.body.getReader(), dec = new TextDecoder(), buf = '', fin = null;
+        var pump = function(){
+          return reader.read().then(function(x){
+            if (x.done) return fin ? (stop(), fin) : toOld('흐름이 끊김');
+            buf += dec.decode(x.value, { stream: true });
+            var lines = buf.split('\n'); buf = lines.pop();
+            for (var i = 0; i < lines.length; i++){
+              var m = null; try { m = JSON.parse(lines[i]); } catch (e) { continue; }
+              if (!m) continue;
+              if (m.t === 'text'){ if (mode !== 'text'){ txt = ''; mode = 'text'; } txt += String(m.d || ''); show(); }
+              else if (m.t === 'snap'){ if (m.snap) last = m.snap; if (mode === 'text') mode = 'tool'; show(); }
+              else if (m.t === 'done'){ fin = m.snap || { status: 'error', error: '답 없음' }; }
+              else if (m.t === 'fallback'){ fin = 'fallback'; if (m.snap) last = m.snap; }
+            }
+            if (fin === 'fallback'){ try { reader.cancel(); } catch (e) {} return toOld('Cloud Run이 넘김'); }
+            if (fin){ stop(); try { reader.cancel(); } catch (e) {} return fin; }
+            return pump();
+          });
+        };
+        return pump().catch(function(err){ if (err && err.name === 'AbortError'){ stop(); throw err; } return toOld('흐름 읽기 실패'); });
+      }, function(err){ if (err && err.name === 'AbortError'){ stop(); throw err; } return toOld('Cloud Run에 닿지 못함'); });
+    }, function(err){ if (err && err.name === 'AbortError'){ stop(); throw err; } return toOld('맡기기 통신 실패', true); });
+  }
+
   function nxAiRunTurn_(initialMessages, opts){
     var conv = opts.conv || nxAiConv;
     var jobId = 'j' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -2870,7 +2925,7 @@
       var start = Object.assign({ jobId: jobId, convId: conv.id || '', q: q.slice(0, 2000), kind: opts.paidKind || 'chat', maxRounds: maxRounds,
         messages: initialMessages, context: opts.context, autoRef: true }, opts.settingsPayload);
       nxAiJobReg_(conv.id, { id: jobId, at: Date.now(), q: q.slice(0, 80) });
-      return nxAiJobFinish_(nxAiJobDrive_(jobId, start, opts), jobId, conv, opts);
+      return nxAiJobFinish_(nxAiJobTalk_(jobId, start, opts), jobId, conv, opts);
     }).catch(function(err){
       if (err && err.name === 'AbortError'){ nxAiJobCall_('nexjob_stop', { id: jobId }).catch(function(){}); nxAiJobReg_(conv.id, null); opts.onAbort(); return; }
       opts.onError('오류: ' + (err && err.message ? err.message : err));

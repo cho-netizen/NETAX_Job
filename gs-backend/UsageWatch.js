@@ -202,6 +202,8 @@ function uwMeasure_() {
       return ov(id, it);
     });
   });
+  // [2026-12-02 넥스 대화 Cloud Run] 넥스 대화·직결이 이번 달 쓴 Cloud Run 무료 몫 — 90%에서 넥스 대화는 지금 길로(NexTalk.js 지킴이)
+  safe('cloudrun_free', function () { return typeof nxTalk_uwItem_ === 'function' ? ov('cloudrun_free', nxTalk_uwItem_()) : null; });
   // ③ AI·문자·공공 자료·깃허브
   safe('ai_month', function () {
     var used = uwAiMonthKrw_(props, ym), past = [];
