@@ -1,0 +1,120 @@
+// [2026-12-04] 기장 원천세 셋째 묶음 — 지급명세서·간이지급명세서 모음(0원, GAS만)
+//  세무사님 12-03 「권장대로, 커푸배」(기장조정_위하고_계획서_20261203 요소 22 원천세·급여·연말정산) → 12-04 「계속」(지급명세서·간이지급명세서)
+//  하는 일: 진행판 「간이지급명세서(…)」·「지급명세서 제출(…)」 줄 하나를 고르면, 같은 거래처의 그 기간 「원천세 신고·납부」 줄마다
+//   기간 폴더에 저장해 둔 원천세 계산(원천세계산_기간.json — keep.명세 = 사람별 급여대장)을 모아 사람 × 지급월로 합친다.
+//   지급명세서 제출 줄이면 같은 해 연말정산 저장본(연말정산계산_…json)과 사람마다 총급여·기납부세액을 맞댄다.
+//  근거(원문 — 업무관리자/법령/읽기용(md)/소득세법):
+//   소득세법 §164① 「지급명세서를 그 지급일 … 이 속하는 과세기간의 다음 연도 2월 말일(제3호에 따른 사업소득과 제4호에 따른 근로소득 또는 퇴직소득, … 다음 연도 3월 10일 …)까지」
+//    — 단서: 「제4호의 근로소득 중 대통령령으로 정하는 일용근로자의 근로소득의 경우에는 그 지급일이 속하는 달의 다음 달 말일 … 까지」
+//   소득세법 §164⑦ 「제164조의3제1항제2호(…) 또는 제3호의 소득에 대한 간이지급명세서를 제출한 경우에는 그 제출한 부분에 대하여 지급명세서를 제출한 것으로 본다.」
+//   소득세법 §164의3① 1. 일용근로자가 아닌 근로자에게 지급하는 근로소득 2. 원천징수대상 사업소득 3. 제21조제1항제19호에 해당하는 기타소득
+//    — 제출 기한 「그 소득 지급일 … 이 속하는 달의 다음 달 말일」, 2026.7.1 시행판 [시행일] 주석: 1호(근로)의 개정부분은 아직 시행 전(2027.1.1 시행판에서 주석 없어짐)
+//   서식 소득세법 시행규칙 [별지 제24호의4서식(1)] 간이지급명세서(근로소득)(개정 2021.5.17.) 작성방법 2·8:
+//    「해당 연도의 반기 마지막 달의 다음 달 말일 … 까지 제출」 · 「⑱ 급여 등란에는 「소득세법」 제20조제2항에 따른 "총급여액"에서 같은 조 제1항제3호의 「법인세법」에 따라 상여로 처분된 금액을 제외한 금액」
+//   서식 [별지 제24호의4서식(2)] 간이지급명세서(거주자의 사업소득)(개정 2026.3.20.) — 귀속연도·귀속월·업종구분·성명·등록번호·지급액·세율·소득세·지방소득세
+//  모으지 못하는 것(화면·넥스가 그대로 알림): 주민등록번호·업종구분 코드(저장본에 없음 — 위하고·홈택스에서 고름) · 인정상여(⑲) · 반기 원천세 저장본의 달 나눔
+//  쓰는 곳: 화면 진행판 「모음」(bookkeep.html) · 넥스 biz_pay_collect(Code.js) · 이음매 점검 줄(Federation.js)
+
+var BKPAY_KINDS_ = { 근로: '근로소득(상용)', 일용: '일용근로소득', 퇴직: '퇴직소득', 사업: '원천징수대상 사업소득', 기타: '기타소득', 이자: '이자소득', 배당: '배당소득' };
+
+// 진행판 줄의 기간 글자 → { year, months:[…], semi:'H1'|'H2'|'' }
+function bkpay_period_(period) {
+  var s = String(period || ''), m;
+  if ((m = /(\d{4})\D+상반기/.exec(s))) return { year: +m[1], months: [1, 2, 3, 4, 5, 6], semi: 'H1' };
+  if ((m = /(\d{4})\D+하반기/.exec(s))) return { year: +m[1], months: [7, 8, 9, 10, 11, 12], semi: 'H2' };
+  if ((m = /(\d{4})\D(\d{1,2})월/.exec(s))) return { year: +m[1], months: [+m[2]], semi: '' };
+  if ((m = /(\d{4})년/.exec(s))) return { year: +m[1], months: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], semi: '' };
+  return null;
+}
+// 고른 줄 → 모을 소득 종류
+function bkpay_kinds_(tax) {
+  var t = String(tax || '');
+  if (/간이지급명세서/.test(t)) return /근로/.test(t) ? ['근로'] : /사업/.test(t) ? ['사업'] : /기타/.test(t) ? ['기타'] : ['사업', '기타'];
+  if (/지급명세서/.test(t)) return ['근로', '퇴직', '사업', '기타', '일용', '이자', '배당'];
+  return null;
+}
+
+// 합치기(Drive 없이 — 시험·넥스 같은 길). saves: [{ key, period, keep(원천세계산 저장본) | null }], ye: 연말정산 저장본 또는 null
+function bkpay_build_(target, saves, ye) {
+  var P = bkpay_period_(target.period), kinds = bkpay_kinds_(target.tax);
+  if (!P || !kinds) return { ok: false, error: '이 줄(' + (target.tax || '') + ' ' + (target.period || '') + ')은 모음을 만들 수 없습니다 — 간이지급명세서·지급명세서 제출 줄만' };
+  var want = {}; P.months.forEach(function (m) { want[m] = 1; });
+  var out = { 근로: {}, 일용: {}, 퇴직: {}, 사업: {}, 기타: {}, 이자: {}, 배당: {} }, missing = [], used = [], notes = [], warn = [];
+  var num = function (v) { var n = Number(v); return isFinite(n) ? n : 0; };
+  function slot(kind, name, extra) {
+    var nm = String(name || '').trim() || '(이름 없음)', o = out[kind];
+    if (!o[nm]) { o[nm] = { 이름: nm, 달: {}, 합계: {} }; Object.keys(extra || {}).forEach(function (k) { o[nm][k] = extra[k]; }); }
+    return o[nm];
+  }
+  function add(p, monthKey, vals) {
+    var d = p.달[monthKey] || (p.달[monthKey] = {});
+    Object.keys(vals).forEach(function (k) { d[k] = num(d[k]) + num(vals[k]); p.합계[k] = num(p.합계[k]) + num(vals[k]); });
+  }
+  (saves || []).forEach(function (s) {
+    var q = bkpay_period_(s.period); if (!q || q.year !== P.year) return;
+    var hit = q.months.filter(function (m) { return want[m]; }); if (!hit.length) return;
+    if (!s.keep || !s.keep.명세) { missing.push({ key: s.key, 기간: s.period, 까닭: s.err ? '저장본을 읽지 못함 — ' + s.err : s.keep ? '원천세 계산 저장본에 사람별 명세가 없음(예전 판)' : '원천세 계산 저장본 없음 — 사업 세액계산 › 원천세로 계산·저장' }); return; }
+    used.push(s.period);
+    var mk = q.semi ? q.semi : String(q.months[0]), det = s.keep.명세;
+    if (q.semi && hit.length < q.months.length) warn.push(s.period + ' — 반기 원천세 저장본이라 달을 나눌 수 없어 반기 칸에 통째로 넣었습니다');
+    if (kinds.indexOf('근로') >= 0) (det.근로 || []).forEach(function (r) {
+      var mo = Math.max(1, num(r.월수) || 1);
+      add(slot('근로', r.이름), mk, { 급여등: num(r.과세급여) * mo, 비과세: num(r.비과세) * mo, 소득세: num(r.소득세), 지방소득세: num(r.지방합) });
+    });
+    if (kinds.indexOf('일용') >= 0) (det.일용 || []).forEach(function (r) { add(slot('일용', r.이름), mk, { 인원: num(r.인원), 지급액: num(r.총지급), 소득세: num(r.소득세), 지방소득세: num(r.지방합) }); });
+    if (kinds.indexOf('퇴직') >= 0) (det.퇴직 || []).forEach(function (r) { add(slot('퇴직', r.이름), mk, { 퇴직급여: num(r.퇴직급여), 비과세: num(r.비과세), 소득세: num(r.소득세), 이연세액: num(r.이연세액), 지방소득세: num(r.지방합) }); });
+    if (kinds.indexOf('사업') >= 0) (det.사업 || []).forEach(function (r) { add(slot('사업', r.이름, { 세율: num(r.율) || 3 }), mk, { 지급액: num(r.지급액), 소득세: num(r.소득세), 지방소득세: num(r.지방합) }); });
+    if (kinds.indexOf('기타') >= 0) (det.기타 || []).forEach(function (r) {
+      if (/간이지급명세서/.test(target.tax) && !r.인적용역) return; // §164의3①3호 = §21①19호(인적용역)만
+      add(slot('기타', r.이름, { 인적용역: !!r.인적용역 }), mk, { 지급액: num(r.지급액), 필요경비: num(r.필요경비), 소득금액: num(r.소득금액), 소득세: num(r.소득세), 지방소득세: num(r.지방합) });
+    });
+    ['이자', '배당'].forEach(function (k) { if (kinds.indexOf(k) >= 0) (det[k] || []).forEach(function (r) { add(slot(k, r.이름, { 세율: num(r.세율) }), mk, { 지급액: num(r.지급액), 소득세: num(r.소득세), 지방소득세: num(r.지방합) }); }); });
+  });
+  var list = {}, count = 0;
+  Object.keys(out).forEach(function (k) {
+    list[k] = Object.keys(out[k]).sort().map(function (n) { return out[k][n]; }); count += list[k].length;
+    var seen = {}; list[k].forEach(function (p) { var b = p.이름.replace(/\s+/g, ''); if (seen[b]) warn.push(BKPAY_KINDS_[k] + ' — 「' + p.이름 + '」 이름이 띄어쓰기만 다르게 둘 — 같은 사람이면 원천세 계산에서 이름을 맞추세요'); seen[b] = 1; });
+  });
+  // 연말정산 맞대기 — 지급명세서 제출 줄만(근로 지급명세서 = 원천징수영수증 24호(1))
+  var cmp = [];
+  if (ye && ye.직원 && kinds.indexOf('근로') >= 0 && /지급명세서 제출/.test(target.tax)) {
+    var byName = {}; list.근로.forEach(function (p) { byName[p.이름.replace(/\s+/g, '')] = p; });
+    ye.직원.forEach(function (e) {
+      if (!e || !e.요약) return; var nm = String(e.이름 || '').replace(/\s+/g, ''), p = byName[nm];
+      var row = { 이름: e.이름 || '', 연말정산총급여: num(e.요약.총급여), 매월급여등: p ? num(p.합계.급여등) : 0, 연말정산기납부: num(e.요약.기납부), 매월소득세: p ? num(p.합계.소득세) : 0 };
+      row.급여차이 = row.연말정산총급여 - row.매월급여등; row.세액차이 = row.연말정산기납부 - row.매월소득세;
+      if (!p) row.알림 = '원천세 매월 명세에 이 이름이 없음';
+      else if (row.급여차이 || row.세액차이) row.알림 = '다름 — 종전근무지·상여·연말 지급분·이름 차이를 보세요';
+      if (p) delete byName[nm];
+      cmp.push(row);
+    });
+    Object.keys(byName).forEach(function (k) { cmp.push({ 이름: byName[k].이름, 연말정산총급여: 0, 매월급여등: num(byName[k].합계.급여등), 연말정산기납부: 0, 매월소득세: num(byName[k].합계.소득세), 급여차이: -num(byName[k].합계.급여등), 세액차이: -num(byName[k].합계.소득세), 알림: '연말정산 저장본에 이 이름이 없음 — 중도퇴사자면 퇴사 때 연말정산(A02)' }); });
+  } else if (/지급명세서 제출/.test(target.tax) && kinds.indexOf('근로') >= 0 && list.근로.length) notes.push('같은 해 연말정산 저장본이 없어 총급여·기납부세액 맞대기를 못 했습니다 — 이 줄에서 「계산」(연말정산)을 먼저 저장하면 맞댑니다');
+  if (missing.length) warn.push('원천세 계산 저장본이 빠진 달 ' + missing.length + '개 — 모음이 그만큼 모자랍니다');
+  if (/간이지급명세서\(근로\)/.test(target.tax)) notes.push('⑱ 급여 등 = 비과세를 뺀 총급여액(서식 작성방법 8) — 인정상여(⑲)는 원천세 계산에 없어 0으로 둡니다');
+  if (list.사업.length || list.기타.length) notes.push('사업·기타 간이지급명세서의 주민(사업자)등록번호·업종구분 코드는 저장본에 없습니다 — 위하고·홈택스에서 고르세요');
+  if (/지급명세서 제출/.test(target.tax)) notes.push('간이지급명세서를 낸 사업소득·인적용역 기타소득은 그 부분 지급명세서를 낸 것으로 봅니다(소득세법 §164⑦) · 일용근로 지급명세서는 매달 다음 달 말일(§164① 단서)');
+  return { ok: true, 대상: { 줄: target.key || '', 신고: target.tax, 기간: target.period, 연도: P.year, 달: P.months, 소득: kinds.map(function (k) { return BKPAY_KINDS_[k]; }) },
+    근로: list.근로, 일용: list.일용, 퇴직: list.퇴직, 사업: list.사업, 기타: list.기타, 이자: list.이자, 배당: list.배당,
+    사람수: count, 모은기간: used, 빠진기간: missing, 연말정산맞대기: cmp, 알림: notes, 경고: warn };
+}
+
+// 서버 — body: { key: 진행판 줄 }
+function bkpay_collect_(body) {
+  var key = bk_str_(body && body.key, 200), book = bk_book_(), rows = bkcal_rows_(book), x = rows.filter(function (r) { return r.key === key; })[0];
+  if (!x) return { ok: false, error: '진행판에 그 줄이 없습니다' };
+  var P = bkpay_period_(x.period); if (!P || !bkpay_kinds_(x.tax)) return bkpay_build_(x, [], null);
+  var saves = rows.filter(function (r) { return r.bid === x.bid && /^원천세 신고/.test(r.tax); }).map(function (r) {
+    var q = bkpay_period_(r.period), keep = null, err = ''; if (!q || q.year !== P.year) return null;
+    if (r.fid) { try { var it = DriveApp.getFolderById(r.fid).getFilesByName(bkvat_fileName_(r, { 세목: '원천세' })); if (it.hasNext()) keep = JSON.parse(it.next().getBlob().getDataAsString()); } catch (e) { err = String(e && e.message || e).slice(0, 80); } }
+    return { key: r.key, period: r.period, keep: keep, err: err };
+  }).filter(function (s) { return s; });
+  var ye = null, yeErr = '';
+  if (/지급명세서 제출/.test(x.tax) && x.fid) { try { var it2 = DriveApp.getFolderById(x.fid).getFilesByName(bkvat_fileName_(x, { 세목: '연말정산' })); if (it2.hasNext()) ye = JSON.parse(it2.next().getBlob().getDataAsString()); } catch (e) { yeErr = String(e && e.message || e).slice(0, 80); } }
+  var out = bkpay_build_(x, saves, ye);
+  if (yeErr && out.ok) out.경고.push('연말정산 저장본을 읽지 못함 — ' + yeErr);
+  if (out.ok) { out.거래처 = x.name; out.기한 = x.due; }
+  return out;
+}
+// 넥스 biz_pay_collect — 읽기만(저장 없음, 토큰 0)
+function bkpay_nexCollect_(input) { return bkpay_collect_({ key: input && input.key }); }

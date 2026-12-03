@@ -1389,6 +1389,12 @@ const JOB_AI_TOOLS_ = [
     input_schema: { type: 'object', properties: { input: { type: 'object', description: '엔진 입력(위 설명의 모양)' }, key: { type: 'string', description: '진행판 줄 key(선택)' }, save: { type: 'boolean', description: 'key가 있을 때 저장 여부(기본 true)' } }, required: ['input'] }
   },
   {
+    name: 'biz_pay_collect',
+    description: '지급명세서·간이지급명세서 모음(토큰 0, 읽기만) — 진행판 「간이지급명세서(…)」·「지급명세서 제출(…)」 줄 key를 주면, 같은 거래처 그 기간의 「원천세 신고·납부」 줄마다 저장된 원천세 계산(biz_wht_calc 저장본의 사람별 명세)을 사람 × 지급월로 합쳐 돌려준다(근로는 ⑱ 급여 등 = 비과세 뺀 총급여액, 사업·인적용역 기타는 지급액·소득세·지방소득세). '
+      + '지급명세서 제출 줄이면 같은 해 연말정산 저장본(biz_ye_calc)과 사람마다 총급여·기납부세액을 맞댄다. 빠진기간(원천세 계산 저장본이 없는 달)·경고·알림은 그대로 전한다 — 빠진 달은 biz_wht_calc로 먼저 계산·저장. 주민등록번호·업종구분 코드는 저장본에 없다(위하고·홈택스에서).',
+    input_schema: { type: 'object', properties: { key: { type: 'string', description: '진행판 줄 key(job_lookup bookkeep)' } }, required: ['key'] }
+  },
+  {
     name: 'biz_ye_calc',
     description: '근로소득 연말정산 계산(토큰 0, GAS 엔진) — 소득세법 시행규칙 별지 제24호서식(1) 근로소득 원천징수영수증 「Ⅳ. 정산명세」 칸 ㉑~⑧⓪과 세액명세(결정·종전·주현 기납부·차감징수 — 소득세·지방소득세)로 직원마다 돌려준다(지침 원천_연말정산, 조견표 2부-71). '
       + '방식 자동이면 특별공제·표준세액공제(13만원) 둘 다 셈해 결정세액이 적은 쪽(§59의4⑨). input: {연도, 직원:[{이름, 급여:{주현:{급여,상여,인정상여,주식매수,우리사주인출,임원퇴직초과,직무발명}, 비과세계, 종전:[{근무처,사업자번호,급여,상여,비과세,결정소득세,결정지방}]}, '
@@ -1820,6 +1826,7 @@ function dispatchClientAction0_(body) {
   if (body.action === 'bkdoc_scan') return jsonResponse(bkdoc_scan_(body)); // [2026.12.03] 기장 — 위하고에서 나온 서류 읽기·검토(BookkeepDocs.js)
   if (body.action === 'bkvat_save') return jsonResponse(bkvat_save_(body)); // [2026-12-03 B 부가세 ④] 사업 세액계산 결과 저장·위하고 서류 세액과 맞대기(BizVatJob.js)
   if (body.action === 'bkvat_load') return jsonResponse(bkvat_load_(body));
+  if (body.action === 'bkpay_collect') return jsonResponse(bkpay_collect_(body)); // [2026-12-04 원천세 셋째] 지급명세서·간이지급명세서 모음(BookkeepPay.js)
   if (body.action === 'bkdoc_pay_prep') return jsonResponse(bkdoc_payPrep_(body)); // 납부서 보낼 글·파일(보내기는 세무사님)
   if (body.action === 'bkx_add') return jsonResponse(bkx_add_row_(body)); // [2026-12-03 기장 A 자·차·카] 진행판 일 더하기·증명 묶음·창업 감면 판정(BookkeepMore.js)
   if (body.action === 'bkcert_list') return jsonResponse(bkcert_list_(body));
@@ -8124,6 +8131,11 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
       if (block.name === 'biz_wht_calc') { // [2026-12-04 원천세 ④] 금융 서버 엔진(BizVatJob.js bkwht_nexCalc_)
         let r;
         try { r = typeof bkwht_nexCalc_ === 'function' ? bkwht_nexCalc_(block.input || {}) : { ok: false, error: '이 판에 없음' }; } catch (err) { r = { ok: false, error: '원천세 계산 중 오류: ' + err.message }; }
+        return { type: 'tool_result', tool_use_id: block.id, is_error: !!(r && r.ok === false), content: JSON.stringify(r).slice(0, 30000) };
+      }
+      if (block.name === 'biz_pay_collect') { // [2026-12-04 원천세 셋째] 지급명세서·간이지급명세서 모음(BookkeepPay.js)
+        let r;
+        try { r = typeof bkpay_nexCollect_ === 'function' ? bkpay_nexCollect_(block.input || {}) : { ok: false, error: '이 판에 없음' }; } catch (err) { r = { ok: false, error: '모음 중 오류: ' + err.message }; }
         return { type: 'tool_result', tool_use_id: block.id, is_error: !!(r && r.ok === false), content: JSON.stringify(r).slice(0, 30000) };
       }
       if (block.name === 'biz_ye_calc') { // [2026-12-04 연말정산 ④] 금융 서버 엔진(BizVatJob.js bkye_nexCalc_)
