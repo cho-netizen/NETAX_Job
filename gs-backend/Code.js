@@ -1389,6 +1389,13 @@ const JOB_AI_TOOLS_ = [
     input_schema: { type: 'object', properties: { input: { type: 'object', description: '엔진 입력(위 설명의 모양)' }, key: { type: 'string', description: '진행판 줄 key(선택)' }, save: { type: 'boolean', description: 'key가 있을 때 저장 여부(기본 true)' } }, required: ['input'] }
   },
   {
+    name: 'biz_ins_calc',
+    description: '4대보험 월 보험료 계산(토큰 0, GAS 엔진 — 읽기만) — 직원마다 국민연금·건강·장기요양·고용 근로자 몫과 사업주 몫(+산재), 두루누리 지원. 근거: 국민연금법 §88③·부칙(2025.4.2) 제4조①(2026년 각 4.75%, 2027년 5.0% …)·시행령 §5(천원 미만 버림·상하한) · 국민건강보험법 §69④·§76①·시행령 §44①(7.19%) · 노인장기요양보험법 §9①·시행령 §4(100만분의 9,448 → 건강보험료 × 0.1314) · 고용보험·산재 징수법 §13·시행령 §12①(실업급여 1.8% 반반, 고용안정 0.25~0.85% 사업주) · 끝수 10원 미만 버림(국고금 관리법 §47①). '
+      + 'input: {연도, 월, 사업장:{근로자수(사용자 빼고), 고용안정구간:150미만|150이상우선지원|150~1000|1000이상, 산재율(천분의 — 업종 요율+출퇴근재해 합, 고시), 연금하한, 연금상한(비우면 고시 보도 값 — 2026.7~ 41만·659만), 두루누리소득기준}, 직원:[{이름, 월보수(비과세 포함), 비과세, 예외:없음|국민연금 제외|실업급여 제외|국민연금·실업급여 제외|모두 제외, 기준소득월액·보수월액(공단 신고 값 — 있으면 그 값), 두루누리(지원율 %)}]}. '
+      + '근로자 몫 합계는 원천세 급여대장 「4대보험 등 공제」(biz_wht_calc 근로[].공제기타)로. 결과의 경고·알림(고시 값·끝수 [확인 필요])은 그대로 전한다.',
+    input_schema: { type: 'object', properties: { input: { type: 'object', description: '엔진 입력(위 설명의 모양)' } }, required: ['input'] }
+  },
+  {
     name: 'biz_pay_collect',
     description: '지급명세서·간이지급명세서 모음(토큰 0, 읽기만) — 진행판 「간이지급명세서(…)」·「지급명세서 제출(…)」 줄 key를 주면, 같은 거래처 그 기간의 「원천세 신고·납부」 줄마다 저장된 원천세 계산(biz_wht_calc 저장본의 사람별 명세)을 사람 × 지급월로 합쳐 돌려준다(근로는 ⑱ 급여 등 = 비과세 뺀 총급여액, 사업·인적용역 기타는 지급액·소득세·지방소득세). '
       + '지급명세서 제출 줄이면 같은 해 연말정산 저장본(biz_ye_calc)과 사람마다 총급여·기납부세액을 맞댄다. 빠진기간(원천세 계산 저장본이 없는 달)·경고·알림은 그대로 전한다 — 빠진 달은 biz_wht_calc로 먼저 계산·저장. 주민등록번호·업종구분 코드는 저장본에 없다(위하고·홈택스에서).',
@@ -8131,6 +8138,11 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
       if (block.name === 'biz_wht_calc') { // [2026-12-04 원천세 ④] 금융 서버 엔진(BizVatJob.js bkwht_nexCalc_)
         let r;
         try { r = typeof bkwht_nexCalc_ === 'function' ? bkwht_nexCalc_(block.input || {}) : { ok: false, error: '이 판에 없음' }; } catch (err) { r = { ok: false, error: '원천세 계산 중 오류: ' + err.message }; }
+        return { type: 'tool_result', tool_use_id: block.id, is_error: !!(r && r.ok === false), content: JSON.stringify(r).slice(0, 30000) };
+      }
+      if (block.name === 'biz_ins_calc') { // [2026-12-04 4대보험] 금융 서버 엔진(BizVatJob.js bkins_nexCalc_)
+        let r;
+        try { r = typeof bkins_nexCalc_ === 'function' ? bkins_nexCalc_(block.input || {}) : { ok: false, error: '이 판에 없음' }; } catch (err) { r = { ok: false, error: '4대보험 계산 중 오류: ' + err.message }; }
         return { type: 'tool_result', tool_use_id: block.id, is_error: !!(r && r.ok === false), content: JSON.stringify(r).slice(0, 30000) };
       }
       if (block.name === 'biz_pay_collect') { // [2026-12-04 원천세 셋째] 지급명세서·간이지급명세서 모음(BookkeepPay.js)
