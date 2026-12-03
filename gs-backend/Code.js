@@ -1377,6 +1377,18 @@ const JOB_AI_TOOLS_ = [
     input_schema: { type: 'object', properties: { input: { type: 'object', description: '엔진 입력(위 설명의 모양)' }, key: { type: 'string', description: '진행판 줄 key(선택)' }, save: { type: 'boolean', description: 'key가 있을 때 저장 여부(기본 true)' } }, required: ['input'] }
   },
   {
+    name: 'biz_wht_calc',
+    description: '원천세 계산(토큰 0, GAS 엔진) — 소득세법 시행규칙 별지 제21호서식(원천징수이행상황신고서) 코드 A01~A99·칸 ④~⑪과 환급세액 조정 ⑫~㉑로 돌려준다(지침 원천_계산구조_기본흐름, 조견표 2부-70). 근로 간이세액은 시행령 별표 2(2026.3.1 이후분) 해당란 그대로. '
+      + 'input은 엔진 입력 그대로: 기간{귀속연월:YYYY-MM, 지급연월:YYYY-MM, 신고구분:매월|반기, 법정납부기한(비우면 §128로 셈), 납부일(늦으면 원천징수 등 납부지연가산세)}, '
+      + '근로:[{이름, 월급여(비과세 포함), 비과세, 가족(본인 포함 공제대상가족 수), 자녀(8~20세 수), 비율:100|80|120, 월수(반기 때), 공제기타(4대보험 등 — 차인지급만)}], 일용:[{일급, 일수, 인원}], '
+      + '퇴직:[{이름, 퇴직급여, 비과세, 입사일, 퇴사일, 근속연수(넣으면 이것), 연금계좌(이체면 원천징수 안 함), 임원}], 사업:[{지급액, 인원, 인적용역(기본 true)}], 기타:[{지급액, 경비:60|80|실제|없음, 실제경비, 인적용역, 인원}], '
+      + '이자:[{지급액, 세율:14|25|45}], 배당:[{지급액, 세율}], 법인원천:[{지급액, 세율:14|25}], 직접:{A02·A04·A05·A06·A26·A27·A28·A45·A46·A48·A21·A41·A43·A44·A49·A69·A70·A90 — {인원,총지급,소득세(환급은 −),농특}}, '
+      + '환급:{전월미환급, 기환급신청, 신탁재산, 금융회사등, 합병등, 신청, 신청액}. 중도퇴사·연말정산 세액은 계산하지 않고 받아 옮긴다. '
+      + 'key(job_lookup bookkeep의 진행판 「원천세 신고·납부」 줄 key)를 주면 결과를 그 줄 「계산 세액」과 거래처 기간 폴더 원천세계산_기간.json에 남기고 위하고 서류 세액과 맞대어 다르면 「답하실 것」에 올린다(save=false면 계산만). '
+      + '머리로 세액을 셈하지 말고 이 도구로 — 결과의 경고·알림(표 적용일·확인 필요)은 그대로 전한다.',
+    input_schema: { type: 'object', properties: { input: { type: 'object', description: '엔진 입력(위 설명의 모양)' }, key: { type: 'string', description: '진행판 줄 key(선택)' }, save: { type: 'boolean', description: 'key가 있을 때 저장 여부(기본 true)' } }, required: ['input'] }
+  },
+  {
     name: 'followup_note',
     description: '후속 할 일 적기(토큰 0, 바로 실행) — 오늘 화면 「답하실 것」 카드의 「확인조치사항」 묶음에 한 줄을 더한다(넥스가 적은 줄은 「[넥스]」로 시작해 누가 적었는지 보인다). 사후관리 기한(신고·납부·감면 신청·사후관리 끝·합산 기간 끝·이월과세 기간 끝), 받을 서류, 세무사님이 뒤에 정하실 것을 날짜와 함께. section=절 이름(사건 이름 또는 「사후관리」·「받을 서류」; 없으면 새 절). 먼저 job_lookup kind=followup으로 같은 줄이 있는지 본다.',
     input_schema: { type: 'object', properties: { text: { type: 'string', description: '한 줄 — 무엇을·언제까지·어느 사건(날짜 YYYY-MM-DD 포함)' }, section: { type: 'string' } }, required: ['text'] }
@@ -8095,6 +8107,11 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
       if (block.name === 'biz_corp_calc') { // [2026-12-04 B 법인세 ④] 금융 서버 엔진(BizVatJob.js bkcorp_nexCalc_)
         let r;
         try { r = typeof bkcorp_nexCalc_ === 'function' ? bkcorp_nexCalc_(block.input || {}) : { ok: false, error: '이 판에 없음' }; } catch (err) { r = { ok: false, error: '법인세 계산 중 오류: ' + err.message }; }
+        return { type: 'tool_result', tool_use_id: block.id, is_error: !!(r && r.ok === false), content: JSON.stringify(r).slice(0, 30000) };
+      }
+      if (block.name === 'biz_wht_calc') { // [2026-12-04 원천세 ④] 금융 서버 엔진(BizVatJob.js bkwht_nexCalc_)
+        let r;
+        try { r = typeof bkwht_nexCalc_ === 'function' ? bkwht_nexCalc_(block.input || {}) : { ok: false, error: '이 판에 없음' }; } catch (err) { r = { ok: false, error: '원천세 계산 중 오류: ' + err.message }; }
         return { type: 'tool_result', tool_use_id: block.id, is_error: !!(r && r.ok === false), content: JSON.stringify(r).slice(0, 30000) };
       }
       if (block.name === 'followup_note') { // [2026.11.12 2차 ①]

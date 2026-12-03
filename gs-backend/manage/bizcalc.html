@@ -29,6 +29,15 @@
   .bz-ups{ display:none; }
   .bz-ups.on{ display:block; }
   .bz-mini{ display:none; }
+  .bz-lt-wrap{ overflow-x:auto; max-width:100%; margin-bottom:6px; }
+  .bz-lt{ border-collapse:collapse; font-size:12.5px; table-layout:fixed; }
+  .bz-lt th{ color:var(--sub); font-weight:600; text-align:left; padding:2px 4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:12px; }
+  .bz-lt td{ padding:2px 3px; white-space:nowrap; }
+  .bz-lt td input[type=text], .bz-lt td input[type=date], .bz-lt td select{ width:100%; box-sizing:border-box; font:inherit; font-size:12.5px; padding:4px 5px; border:1px solid var(--line); border-radius:5px; background:var(--panel); color:inherit; }
+  .bz-lt td input.num{ text-align:right; }
+  .bz-lt td.res{ text-align:right; font-variant-numeric:tabular-nums; color:var(--sub); overflow:hidden; text-overflow:ellipsis; }
+  .bz-lt td.x button{ border:0; background:none; color:var(--sub); cursor:pointer; font-size:14px; padding:2px 4px; }
+  .bz-det{ margin-top:8px; }
   #bzFrom{ white-space:normal; }
   @media (max-width: 760px){ .bz-out{ position:static; } .bz-mini{ display:flex; gap:8px; align-items:center; position:sticky; top:0; z-index:5; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:6px 10px; margin-bottom:8px; font-size:13px; } }
 </style>
@@ -38,12 +47,15 @@
       <div class="bz-mini" id="bzMini"></div><!-- 좁은 화면 — 적는 동안 낼 세액이 늘 보이게(결과 상자는 맨 아래) -->
       <div class="bz-sec" id="bzHead"><div class="bz-sec-t">신고 <span class="bk-pill" id="bzFrom"></span></div>
         <div class="bz-fields">
-          <div class="bz-field" style="flex:0 0 150px;"><label>세목·유형</label><select id="bzType"><option value="일반">부가세 일반과세자(21호)</option><option value="간이">부가세 간이과세자(44호)</option><option value="종소">종합소득세(40호)</option><option value="법인">법인세(제3호)</option></select></div>
+          <div class="bz-field" style="flex:0 0 150px;"><label>세목·유형</label><select id="bzType"><option value="일반">부가세 일반과세자(21호)</option><option value="간이">부가세 간이과세자(44호)</option><option value="종소">종합소득세(40호)</option><option value="법인">법인세(제3호)</option><option value="원천">원천세(제21호)</option></select></div>
           <div class="bz-field" style="flex:0 0 140px;"><label>신고 구분</label><select data-k="기간.구분"><option>확정</option><option>예정</option><option>기한후</option><option>수정</option><option>조기환급</option></select></div>
           <div class="bz-field" style="flex:0 0 100px;"><label>연도</label><input type="text" class="num" data-k="기간.연" inputmode="numeric"></div>
           <div class="bz-field" style="flex:0 0 90px;" data-only="일반"><label>기</label><select data-k="기간.기"><option value="1">1기</option><option value="2">2기</option></select></div>
-          <div class="bz-field" style="flex:0 0 150px;"><label>법정신고기한</label><input type="date" data-k="기간.법정신고기한"></div>
-          <div class="bz-field" style="flex:0 0 150px;"><label>신고(낼)일</label><input type="date" data-k="기간.신고일"></div>
+          <div class="bz-field" style="flex:0 0 130px;" data-only="원천"><label>지급연월</label><input type="month" data-k="기간.지급연월"></div>
+          <div class="bz-field" style="flex:0 0 130px;" data-only="원천"><label>귀속연월</label><input type="month" data-k="기간.귀속연월"></div>
+          <div class="bz-field" style="flex:0 0 110px;" data-only="원천"><label>신고 구분</label><select data-k="기간.신고구분"><option>매월</option><option>반기</option></select></div>
+          <div class="bz-field" style="flex:0 0 150px;"><label id="bzDueLbl">법정신고기한</label><input type="date" data-k="기간.법정신고기한"></div>
+          <div class="bz-field" style="flex:0 0 150px;"><label id="bzPaidLbl">신고(낼)일</label><input type="date" data-k="기간.신고일"></div>
           <div class="bz-field" style="flex:0 0 150px;" data-only="법인"><label>사업연도 개시일</label><input type="date" data-k="기간.개시일"></div>
           <div class="bz-field" style="flex:0 0 150px;" data-only="법인"><label>사업연도 종료일</label><input type="date" data-k="기간.종료일"></div>
           <div class="bz-field" style="flex:0 0 150px;" data-only="간이"><label>사업한 개월(신규·휴폐업 때)</label><input type="text" class="num" data-k="기간.개월" inputmode="numeric" placeholder="1년 내내면 비움"></div>
@@ -53,6 +65,7 @@
       <div id="bzInSimple"></div>
       <div id="bzInIncome"></div>
       <div id="bzInCorp"></div>
+      <div id="bzInWht"></div>
       <div class="bz-meta">금액은 원 단위(공급가액 — 간이는 공급대가). 모르는 칸은 비워 두면 0으로 셉니다. 숫자를 고치면 오른쪽이 바로 다시 셉니다.</div>
     </div>
     <div class="bz-out">
@@ -75,6 +88,7 @@
 /*@@SERVER_JS:gs-fin/BizVat.js@@*/
 /*@@SERVER_JS:gs-fin/BizInc.js@@*/
 /*@@SERVER_JS:gs-fin/BizCorp.js@@*/
+/*@@SERVER_JS:gs-fin/BizWht.js@@*/
 </script>
 <script>
   // 칸 이름(서식 글자 그대로) — 화면 표·인쇄가 같이 씀
@@ -147,6 +161,7 @@
     document.getElementById('bzInSimple').innerHTML = sec(BZ_IN_S_);
     document.getElementById('bzInIncome').innerHTML = sec(BZ_IN_I_);
     document.getElementById('bzInCorp').innerHTML = sec(BZ_IN_C_);
+    bzWBuild_();
     var root = document.getElementById('view-bizcalc');
     root.addEventListener('input', function(e){ if (e.target.matches('input.num')) bzComma_(e.target); bzCalc_(); });
     root.addEventListener('change', function(e){ if (e.target.id === 'bzType') bzShowType_(); bzCalc_(); });
@@ -164,23 +179,26 @@
     document.getElementById('bzInSimple').style.display = t === '간이' ? '' : 'none';
     document.getElementById('bzInIncome').style.display = t === '종소' ? '' : 'none';
     document.getElementById('bzInCorp').style.display = t === '법인' ? '' : 'none';
-    Array.prototype.forEach.call(document.querySelectorAll('#bzHead [data-k="기간.연"], #bzHead [data-k="기간.구분"]'), function(el){ var f = el.closest('.bz-field'); if (f) f.style.display = t === '법인' ? 'none' : ''; }); // 법인세는 사업연도 개시일·종료일로
+    document.getElementById('bzInWht').style.display = t === '원천' ? '' : 'none';
+    document.getElementById('bzDueLbl').textContent = t === '원천' ? '법정납부기한' : '법정신고기한'; document.getElementById('bzPaidLbl').textContent = t === '원천' ? '납부일' : '신고(낼)일';
+    Array.prototype.forEach.call(document.querySelectorAll('#bzHead [data-k="기간.연"], #bzHead [data-k="기간.구분"]'), function(el){ var f = el.closest('.bz-field'); if (f) f.style.display = t === '법인' || t === '원천' ? 'none' : ''; }); // 법인세는 사업연도 개시일·종료일로 · 원천세는 귀속·지급연월로
     Array.prototype.forEach.call(document.querySelectorAll('#view-bizcalc [data-only]'), function(el){ el.style.display = el.getAttribute('data-only') === t ? '' : 'none'; });
   }
   function bzSet_(o, path, v){ var ks = path.split('.'), cur = o; for (var i = 0; i < ks.length - 1; i++) { cur[ks[i]] = cur[ks[i]] || {}; cur = cur[ks[i]]; } cur[ks[ks.length - 1]] = v; }
   function bzGet_(o, path){ return path.split('.').reduce(function(c, k){ return c == null ? undefined : c[k]; }, o); }
   // 화면 → 엔진 입력(보이는 갈래 칸만)
   function bzInput_(){
-    var t = bzType_(), inp = { 갈래: t }, box = document.getElementById(t === '일반' ? 'bzInGeneral' : t === '종소' ? 'bzInIncome' : t === '법인' ? 'bzInCorp' : 'bzInSimple');
+    var t = bzType_(), inp = { 갈래: t }, box = document.getElementById(t === '일반' ? 'bzInGeneral' : t === '종소' ? 'bzInIncome' : t === '법인' ? 'bzInCorp' : t === '원천' ? 'bzInWht' : 'bzInSimple');
     var els = Array.prototype.slice.call(document.querySelectorAll('#bzHead [data-k]')).concat(Array.prototype.slice.call(box.querySelectorAll('[data-k]')));
     els.forEach(function(el){
       var k = el.getAttribute('data-k'), v;
       if (el.closest('[data-only]') && el.closest('[data-only]').getAttribute('data-only') !== t) return;
       if (el.type === 'checkbox') v = el.checked; else if (el.classList.contains('num')) { if (el.value === '') return; v = Number(el.value.replace(/[^\d\-]/g, '')) || 0; } else { v = el.value; if (v === '') return; }
-      if (t === '법인' && /^기간\.(연|구분)$/.test(k)) return;
+      if ((t === '법인' || t === '원천') && /^기간\.(연|구분)$/.test(k)) return;
       bzSet_(inp, k, v);
     });
     if (inp.기간 && inp.기간.기) inp.기간.기 = Number(inp.기간.기);
+    if (t === '원천') { var P0 = inp.기간 || {}; if (P0.법정신고기한) { P0.법정납부기한 = P0.법정신고기한; delete P0.법정신고기한; } if (P0.신고일) { P0.납부일 = P0.신고일; delete P0.신고일; } inp.기간 = P0; var wr = bzWRead_(); BZ_.wRead = wr; BZ_WL_.forEach(function(L){ if (L[0] === '직접') { if (Object.keys(wr.직접).length) inp.직접 = wr.직접; return; } var a = wr[L[0]].filter(Boolean); if (a.length) inp[L[0]] = a; }); return inp; }
     if (t === '법인' && inp.토지등) { var L0 = inp.토지등, its = []; [['주택','주택',false],['비사업용토지','비사업용토지',false],['입주권분양권','분양권',false],['미등기','주택',true]].forEach(function(z){ if (L0[z[0]]) its.push({ 구분: z[1], 양도소득: L0[z[0]], 미등기: z[2] }); delete L0[z[0]]; }); if (its.length) L0.항목 = its; }
     if (t === '간이') { var u = inp.업종 || {}; inp.업종 = Object.keys(u).map(function(g){ return { 갈래: g, 공급대가: u[g] }; }); }
     if (inp.가산세 && inp.가산세.국기 && !inp.가산세.국기.신고 && !inp.가산세.국기.미납세액 && !inp.가산세.국기.기준세액) { if (!inp.기간 || !/기한후|수정/.test(inp.기간.구분)) delete inp.가산세.국기; }
@@ -194,6 +212,8 @@
     if (inp.갈래 === '간이' && Array.isArray(inp.업종)) { var u = {}; inp.업종.forEach(function(x){ u[x.갈래] = (u[x.갈래] || 0) + Number(x.공급대가 || 0); }); inp.업종 = u; }
     if (inp.갈래 === '법인' && inp.토지등 && Array.isArray(inp.토지등.항목)) { inp.토지등.항목.forEach(function(x){ var f = x.미등기 && !/입주권|분양권/.test(x.구분) ? '미등기' : /비사업용/.test(x.구분) ? '비사업용토지' : /입주권|분양권/.test(x.구분) ? '입주권분양권' : '주택'; inp.토지등[f] = (Number(inp.토지등[f]) || 0) + (Number(x.양도소득) || 0); }); delete inp.토지등.항목; }
     if (inp.갈래) document.getElementById('bzType').value = inp.갈래;
+    if (inp.갈래 === '원천') { var P1 = inp.기간 = inp.기간 || {}; if (P1.법정납부기한) P1.법정신고기한 = P1.법정납부기한; if (P1.납부일) P1.신고일 = P1.납부일; }
+    bzWFill_(inp.갈래 === '원천' ? inp : {});
     Array.prototype.forEach.call(document.querySelectorAll('#view-bizcalc [data-k]'), function(el){
       var v = bzGet_(inp, el.getAttribute('data-k'));
       if (el.type === 'checkbox') el.checked = !!v;
@@ -206,6 +226,7 @@
   function bzCalc_(){
     if (bzType_() === '종소') return bzCalcInc_();
     if (bzType_() === '법인') return bzCalcCorp_();
+    if (bzType_() === '원천') return bzCalcWht_();
     if (typeof bizVatCalc !== 'function') { document.getElementById('bzSum').textContent = '계산 엔진이 이 판에 없습니다.'; return; }
     var inp = bzInput_(), r = bizVatCalc(inp);
     BZ_.last = { input: inp, result: r };
@@ -262,7 +283,7 @@
     }).join('');
   }
   function bzSave_(){
-    if (!BZ_.key) { alert('📒 기장 거래처 › 진행판에서 부가세·종합소득세·법인세 줄의 「계산」으로 열면 그 줄에 저장됩니다. 지금은 계산만 보입니다.'); return; }
+    if (!BZ_.key) { alert('📒 기장 거래처 › 진행판에서 부가세·종합소득세·법인세·원천세 줄의 「계산」으로 열면 그 줄에 저장됩니다. 지금은 계산만 보입니다.'); return; }
     if (!BZ_.last || !BZ_.last.result || !BZ_.last.result.ok) return;
     var b = document.getElementById('bzSave'); b.disabled = true; b.textContent = '저장하는 중…';
     callGas('bkvat_save', { key: BZ_.key, input: BZ_.last.input, result: BZ_.last.result }).then(function(r){
@@ -301,6 +322,7 @@
     if (!BZ_.last || !BZ_.last.result || !BZ_.last.result.ok) return;
     if (BZ_.last.result.세목 === '종합소득세') return bzPrintInc_();
     if (BZ_.last.result.세목 === '법인세') return bzPrintCorp_();
+    if (BZ_.last.result.세목 === '원천세') return bzPrintWht_();
     var r = BZ_.last.result, inp = BZ_.last.input, g = r.갈래 === '일반', names = g ? BZ_NAMES_G_ : BZ_NAMES_S_;
     var main = g ? BZ_ORDER_G_.slice(0, 31) : BZ_ORDER_S_, extra = g ? BZ_ORDER_G_.slice(31).filter(function(k){ var c = r.칸[k]; return c && (c.금액 || c.세액); }) : [];
     var P = inp.기간 || {}, cl = BZ_.client || {};
@@ -353,6 +375,146 @@
     if (!(fe >= 1 && fe <= 12) || fe === 12) return { 개시일: y + '-01-01', 종료일: y + '-12-31' };
     var d = new Date(+y, fe, 0); return { 개시일: (+y - 1) + '-' + p2(fe + 1) + '-01', 종료일: y + '-' + p2(fe) + '-' + p2(d.getDate()) };
   }
+  // [2026-12-04 원천세 ③] 별지 제21호서식 원천징수이행상황신고서 — 사람·건마다 줄을 적는 표(급여대장·지급 명세)와 받아 옮기는 줄·환급세액 조정
+  //  엔진 gs-fin/BizWht.js(근로 간이세액표 = 시행령 별표 2) · 지침 원천_계산구조_기본흐름 · 조견표 2부-70
+  var BZ_WL_ = [ // [엔진 갈래, 제목, 칸[[열쇠, 이름, 종류, 폭, 기본]], 결과 글(명세 한 줄 → 글), 결과 칸 이름]
+    ['근로', '직원 급여 — 근로 간이세액(A01)', [['이름','이름','text',86],['월급여','월급여(비과세 포함)','num',112],['비과세','비과세(식대 등)','num',92],['가족','공제대상 가족(본인 포함)','num',72,'1'],['자녀','8~20세 자녀','num',62],['비율','비율(%)','sel:100|80|120',66],['월수','달 수(반기)','num',58],['공제기타','4대보험 등 공제','num',100]],
+      function(r){ return bzFmt_(r.간이세액) + (r.지방소득세 ? ' · 지방 ' + bzFmt_(r.지방소득세) : ''); }, '간이세액'],
+    ['일용', '일용근로(A03)', [['이름','이름','text',86],['일급','일급','num',100],['일수','일수','num',58,'1'],['인원','인원','num',58,'1']],
+      function(r){ return r.소액부징수 ? '0(1천원 미만)' : bzFmt_(r.소득세); }, '소득세'],
+    ['퇴직', '퇴직소득(A22)', [['이름','이름','text',86],['퇴직급여','퇴직급여','num',112],['비과세','비과세','num',88],['입사일','입사일','date',128],['퇴사일','퇴사일','date',128],['근속연수','근속연수(넣으면 이것)','num',70],['연금계좌','연금계좌로 이체','chk',64],['임원','임원','chk',44]],
+      function(r){ return r.연금계좌 ? '이연 ' + bzFmt_(r.이연세액) : bzFmt_(r.소득세) + ' · ' + r.근속연수 + '년'; }, '소득세'],
+    ['사업', '사업소득 3%(A25)', [['이름','이름·상호','text',100],['지급액','지급액','num',112],['인원','인원','num',58,'1'],['인적용역','인적용역','chk',64,'1']],
+      function(r){ return r.소액부징수 ? '0(1천원 미만)' : bzFmt_(r.소득세); }, '소득세'],
+    ['기타', '기타소득(A42 · 인적용역 A59)', [['이름','이름','text',86],['지급액','지급액','num',112],['경비','필요경비','sel:60|80|실제|없음',72],['실제경비','실제 경비','num',96],['인적용역','인적용역','chk',64],['인원','인원','num',58,'1']],
+      function(r){ return r.과세최저한 ? '0(5만원 이하)' : r.소액부징수 ? '0(1천원 미만)' : bzFmt_(r.소득세); }, '소득세'],
+    ['이자', '이자소득(A50)', [['이름','이름','text',86],['지급액','지급액','num',112],['세율','세율(%)','sel:14|25|45',66],['인원','인원','num',58,'1']], function(r){ return bzFmt_(r.소득세); }, '소득세'],
+    ['배당', '배당소득(A60)', [['이름','이름','text',86],['지급액','지급액','num',112],['세율','세율(%)','sel:14|25|45',66],['인원','인원','num',58,'1']], function(r){ return r.소액부징수 ? '0(1천원 미만)' : bzFmt_(r.소득세); }, '소득세'],
+    ['법인원천', '내국법인 이자·배당(A80 — 법인세)', [['이름','법인명','text',100],['지급액','지급액','num',112],['세율','세율(%)','sel:14|25',66],['인원','건수','num',58,'1']], function(r){ return r.소액부징수 ? '0(1천원 미만)' : bzFmt_(r.소득세); }, '법인세'],
+    ['직접', '받아 옮기는 줄 — 중도퇴사·연말정산·분납·연금·수정신고 등(세액은 위하고·연말정산 결과 그대로, 환급은 −)', [['코드','코드·소득구분','sel:A02|A04|A05|A06|A26|A27|A28|A21|A41|A43|A44|A49|A48|A45|A46|A69|A70|A90',190],['인원','인원','num',58],['총지급','총지급액','num',120],['소득세','소득세 등(환급 −)','num',120],['농특','농어촌특별세','num',100]], null, '']
+  ];
+  var BZ_IN_W_ = [['환급세액 조정 ⑫~㉑', [['환급.전월미환급','⑫ 전월 미환급 세액'],['환급.기환급신청','⑬ 기환급 신청세액'],['환급.신탁재산','⑯ 신탁재산(금융회사 등)'],['환급.금융회사등','⑰ 그 밖의 환급세액 — 금융회사 등'],['환급.합병등','⑰ 그 밖의 환급세액 — 합병 등'],['환급.신청','㉑ 환급 신청(차월이월 환급세액을 돌려받기)','chk'],['환급.신청액','㉑ 환급 신청액(비우면 ⑳ 전부)']]]];
+  var BZ_WROW_ = { A02:'근로 중도퇴사', A04:'근로 연말정산 합계', A05:'근로 연말정산 분납신청', A06:'근로 연말정산 납부금액', A26:'사업 연말정산 합계', A27:'사업 연말정산 분납신청', A28:'사업 연말정산 납부금액', A21:'퇴직 연금계좌', A41:'기타 연금계좌', A43:'종교인 매월징수', A44:'종교인 연말정산', A49:'가상자산', A48:'연금 연금계좌', A45:'공적연금(매월)', A46:'연금 연말정산', A69:'저축 등 해지 추징세액', A70:'비거주자 양도소득', A90:'수정신고(세액)' };
+  function bzWBuild_(){
+    var h = BZ_WL_.map(function(L){
+      var w = L[2].reduce(function(s, c){ return s + c[3]; }, 0) + (L[3] ? 110 : 0) + 30;
+      return '<div class="bz-sec" data-wl="' + L[0] + '"><div class="bz-sec-t">' + bzEsc_(L[1]) + ' <button type="button" class="ghost-btn sm" data-wadd="' + L[0] + '">＋ 줄 더하기</button></div><div class="bz-lt-wrap"><table class="bz-lt" style="width:' + w + 'px"><colgroup>' + L[2].map(function(c, ix){ return '<col style="width:' + c[3] + 'px">' + (ix === 0 && L[3] ? '<col style="width:110px">' : ''); }).join('') + '<col style="width:30px"></colgroup><thead><tr>'
+        + L[2].map(function(c, ix){ return '<th title="' + bzEsc_(c[1]) + '">' + bzEsc_(c[1]) + '</th>' + (ix === 0 && L[3] ? '<th style="text-align:right">' + bzEsc_(L[4]) + '</th>' : ''); }).join('') + '<th></th></tr></thead><tbody></tbody></table></div></div>';
+    }).join('');
+    var sec = BZ_IN_W_.map(function(s){ return '<div class="bz-sec"><div class="bz-sec-t">' + bzEsc_(s[0]) + '</div><div class="bz-fields">' + s[1].map(function(f){
+      if (f[2] === 'chk') return '<label class="bz-chk"><input type="checkbox" data-k="' + f[0] + '"> ' + bzEsc_(f[1]) + '</label>';
+      return '<div class="bz-field"><label title="' + bzEsc_(f[1]) + '">' + bzEsc_(f[1]) + '</label><input type="text" class="num" inputmode="numeric" data-k="' + f[0] + '"></div>'; }).join('') + '</div></div>'; }).join('');
+    var box = document.getElementById('bzInWht'); box.innerHTML = h + sec;
+    box.addEventListener('click', function(e){
+      var a = e.target.closest('[data-wadd]'); if (a) { var tb = box.querySelector('[data-wl="' + a.getAttribute('data-wadd') + '"] tbody'); bzWRow_(a.getAttribute('data-wadd'), tb, {}); var ins = tb.lastElementChild.querySelector('input,select'); if (ins) ins.focus(); bzCalc_(); return; }
+      var x = e.target.closest('[data-wdel]'); if (x) { x.closest('tr').remove(); bzCalc_(); }
+    });
+  }
+  function bzWSpec_(g){ return BZ_WL_.filter(function(L){ return L[0] === g; })[0]; }
+  function bzWRow_(g, tb, v){
+    var L = bzWSpec_(g), tr = document.createElement('tr');
+    tr.innerHTML = L[2].map(function(c, ix){ return bzWCell_(c, v) + (ix === 0 && L[3] ? '<td class="res" data-wres="1"></td>' : ''); }).join('') + '<td class="x"><button type="button" data-wdel="1" title="이 줄 지우기" aria-label="이 줄 지우기">✕</button></td>';
+    tb.appendChild(tr);
+  }
+  function bzWCell_(c, v){ var R0 = function(){
+      var k = c[0], t = c[2], val = v[k] != null ? v[k] : (c[4] != null ? c[4] : '');
+      if (t === 'chk') return '<td style="text-align:center"><input type="checkbox" data-wk="' + k + '"' + ((v[k] != null ? v[k] : c[4] === '1') ? ' checked' : '') + '></td>';
+      if (t.indexOf('sel:') === 0) return '<td><select data-wk="' + k + '">' + t.slice(4).split('|').map(function(o){ return '<option value="' + bzEsc_(o) + '"' + (String(val) === o ? ' selected' : '') + '>' + bzEsc_(o + (k === '코드' && BZ_WROW_[o] ? ' ' + BZ_WROW_[o] : '')) + '</option>'; }).join('') + '</select></td>';
+      if (t === 'date') return '<td><input type="date" data-wk="' + k + '" value="' + bzEsc_(val) + '"></td>';
+      if (t === 'num') return '<td><input type="text" class="num" inputmode="numeric" data-wk="' + k + '" value="' + (val === '' ? '' : bzEsc_(Number(val).toLocaleString('ko-KR'))) + '"></td>';
+      return '<td><input type="text" data-wk="' + k + '" value="' + bzEsc_(val) + '"></td>';
+    }; return R0(); }
+  // 표 → 엔진 입력(숫자 칸이 모두 빈 줄은 뺌)
+  function bzWRead_(){
+    var out = {}, box = document.getElementById('bzInWht');
+    BZ_WL_.forEach(function(L){
+      var rows = [];
+      Array.prototype.forEach.call(box.querySelectorAll('[data-wl="' + L[0] + '"] tbody tr'), function(tr){
+        var o = {}, any = false;
+        L[2].forEach(function(c){
+          var el = tr.querySelector('[data-wk="' + c[0] + '"]'); if (!el) return;
+          if (c[2] === 'chk') o[c[0]] = el.checked;
+          else if (c[2] === 'num') { if (el.value !== '') { o[c[0]] = Number(el.value.replace(/[^\d\-]/g, '')) || 0; if (!(c[4] && String(o[c[0]]) === c[4])) any = any || o[c[0]] !== 0; } }
+          else if (c[2].indexOf('sel:') === 0) o[c[0]] = /^\d+$/.test(el.value) && c[0] !== '경비' ? Number(el.value) : el.value;
+          else if (el.value) o[c[0]] = el.value;
+        });
+        rows.push(any ? o : null);
+      });
+      out[L[0]] = rows;
+    });
+    var d = {}; (out.직접 || []).forEach(function(o){ if (!o) return; var k = o.코드, t = d[k] = d[k] || { 인원: 0, 총지급: 0, 소득세: 0, 농특: 0 }; ['인원','총지급','소득세','농특'].forEach(function(q){ t[q] += Number(o[q]) || 0; }); });
+    out.직접 = d; return out;
+  }
+  function bzWFill_(inp){
+    var box = document.getElementById('bzInWht');
+    BZ_WL_.forEach(function(L){
+      var tb = box.querySelector('[data-wl="' + L[0] + '"] tbody'); tb.innerHTML = '';
+      var list = L[0] === '직접' ? Object.keys(inp.직접 || {}).map(function(k){ var v = inp.직접[k] || {}; return { 코드: k, 인원: v.인원, 총지급: v.총지급, 소득세: v.소득세, 농특: v.농특 }; }) : (inp[L[0]] || []);
+      list.forEach(function(v){ bzWRow_(L[0], tb, v); });
+      if (!list.length && L[0] === '근로') bzWRow_('근로', tb, {});
+    });
+  }
+  // 줄마다 계산 결과 — 명세의 차례는 표에서 읽은 차례(빈 줄은 빠짐)
+  function bzWShowRes_(r, read){
+    var box = document.getElementById('bzInWht');
+    BZ_WL_.forEach(function(L){
+      if (!L[3]) return; var det = (r.명세 || {})[L[0]] || [], k = 0;
+      Array.prototype.forEach.call(box.querySelectorAll('[data-wl="' + L[0] + '"] tbody tr'), function(tr, ix){
+        var cell = tr.querySelector('[data-wres]'); if (!cell) return;
+        if (!read[L[0]][ix]) { cell.textContent = ''; return; }
+        var d = det[k++]; cell.textContent = d ? L[3](d) : ''; cell.title = d && d.구간 ? '별표 2 ' + d.구간 + ' · 표 ' + bzFmt_(d.표세액) + (d.자녀공제 ? ' − 자녀 ' + bzFmt_(d.자녀공제) : '') + (d.비율 !== 100 ? ' × ' + d.비율 + '%' : '') : '';
+      });
+    });
+  }
+  var BZ_TOT_W_ = { A10:1, A20:1, A30:1, A40:1, A47:1, A99:1 };
+  function bzCalcWht_(){
+    if (typeof bizWhtCalc !== 'function') { document.getElementById('bzSum').textContent = '원천세 엔진이 이 판에 없습니다.'; return; }
+    var inp = bzInput_(), read = BZ_.wRead, r = bizWhtCalc(inp);
+    BZ_.last = { input: inp, result: r };
+    document.getElementById('bzVer').textContent = '엔진 ' + (r.판 || '');
+    var s = r.요약, due = s.낼세액;
+    document.getElementById('bzSum').innerHTML = '<span>인원 <b>' + bzFmt_(s.인원) + '</b></span><span>총지급액 ' + bzFmt_(s.총지급) + '</span><span>징수 소득세 ' + bzFmt_(s.징수소득세) + '</span>' + (s.가산세 ? '<span>가산세 ' + bzFmt_(s.가산세) + '</span>' : '') + (s.당월조정환급 ? '<span>당월조정 환급 ' + bzFmt_(s.당월조정환급) + '</span>' : '')
+      + '<span>낼 세액 <b>' + bzFmt_(due) + '원</b></span>' + (s.납부농특세 ? '<span>(농특세 ' + bzFmt_(s.납부농특세) + ' 포함)</span>' : '') + (s.차월이월환급 ? '<span>차월이월 환급 ' + bzFmt_(s.차월이월환급) + '원</span>' : '') + (s.환급신청액 ? '<span>환급 신청 ' + bzFmt_(s.환급신청액) + '원</span>' : '')
+      + '<span>지방소득세(특별징수) 어림 ' + bzFmt_(s.지방소득세어림) + '원</span>' + (s.법정납부기한 ? '<span class="bk-pill">기한 ' + bzEsc_(s.법정납부기한) + (s.연체일수 ? ' · ' + s.연체일수 + '일 늦음' : '') + '</span>' : '');
+    document.getElementById('bzMini').innerHTML = '<span>낼 세액 <b>' + bzFmt_(due) + '원</b></span>' + ((r.경고 || []).length ? '<span>⚠ ' + r.경고.length + '</span>' : '') + '<button type="button" class="ghost-btn sm" data-bz-go="1" style="margin-left:auto;">결과 보기</button>';
+    document.getElementById('bzNotes').innerHTML = (r.경고 || []).map(function(x){ return '<div class="bz-note warn">⚠ ' + bzEsc_(x) + '</div>'; }).join('') + (r.알림 || []).map(function(x){ return '<div class="bz-note">' + bzEsc_(x) + '</div>'; }).join('');
+    var rows = BW_ROWS_.map(function(x){ return r.칸[x[0]]; }).filter(function(c){ return BZ_TOT_W_[c.코드] || c.인원 || c.총지급 || c.소득세 || c.농특; }).map(function(c){
+      var nm = c.이름 + (c.인원 ? ' (' + c.인원 + '명)' : '') + (BW_SUMS_.indexOf(c.코드) >= 0 || c.코드 === 'A99' ? ' → 납부 ' + bzFmt_(c.납부소득세 + c.납부농특) + (c.조정환급 ? ' · 조정 ' + bzFmt_(c.조정환급) : '') + (c.가산세 ? ' · 가산세 ' + bzFmt_(c.가산세) : '') : '');
+      return '<tr class="' + (BZ_TOT_W_[c.코드] ? 'tot' : '') + '"><td>' + bzEsc_(c.코드) + '</td><td title="' + bzEsc_(nm) + '">' + bzEsc_(nm) + '</td><td class="n">' + bzFmt_(c.총지급) + '</td><td class="n">' + bzFmt_(c.소득세 + c.농특) + '</td></tr>';
+    });
+    var A = r.환급 || {}; ['⑫','⑬','⑭','⑮','⑯','⑰금융','⑰합병','⑱','⑲','⑳','㉑'].forEach(function(k){ if (A[k]) rows.push('<tr><td>' + bzEsc_(k.slice(0, 1)) + '</td><td>' + bzEsc_(BZ_ADJ_NM_[k]) + '</td><td class="n"></td><td class="n">' + bzFmt_(A[k]) + '</td></tr>'); });
+    document.getElementById('bzRows').innerHTML = rows.join('');
+    bzWShowRes_(r, read);
+  }
+  var BZ_ADJ_NM_ = { '⑫':'전월 미환급 세액','⑬':'기환급 신청세액','⑭':'차감잔액 ⑫−⑬','⑮':'일반환급','⑯':'신탁재산','⑰금융':'그 밖의 환급세액 — 금융회사 등','⑰합병':'그 밖의 환급세액 — 합병 등','⑱':'조정대상 환급세액 ⑭+⑮+⑯+⑰','⑲':'당월조정 환급세액계','⑳':'차월이월 환급세액 ⑱−⑲','㉑':'환급 신청액' };
+  function bzPrintWht_(){
+    var r = BZ_.last.result, inp = BZ_.last.input, P = inp.기간 || {}, cl = BZ_.client || {};
+    var title = '원천징수이행상황신고서', f = bzFmt_;
+    var main = BW_ROWS_.map(function(x){ var c = r.칸[x[0]], sum = BW_SUMS_.indexOf(c.코드) >= 0 || c.코드 === 'A99';
+      return '<tr' + (BZ_TOT_W_[c.코드] ? ' class="t"' : '') + '><td>' + bzEsc_(c.이름) + '</td><td class="c">' + c.코드 + '</td><td class="n">' + (c.인원 || '') + '</td><td class="n">' + f(c.총지급 || null) + '</td><td class="n">' + f(c.소득세 || null) + '</td><td class="n">' + f(c.농특 || null) + '</td><td class="n">' + f(c.가산세 || null) + '</td><td class="n">' + (sum ? f(c.조정환급 || null) : '') + '</td><td class="n">' + (sum ? f(c.납부소득세 || null) : '') + '</td><td class="n">' + (sum ? f(c.납부농특 || null) : '') + '</td></tr>'; }).join('');
+    var A = r.환급 || {}, adj = '<tr>' + ['⑫','⑬','⑭','⑮','⑯','⑰금융','⑰합병','⑱','⑲','⑳','㉑'].map(function(k){ return '<td class="n">' + f(A[k] || 0) + '</td>'; }).join('') + '</tr>';
+    var M = r.명세 || {}, det = '';
+    if ((M.근로 || []).length) det += '<table><tr><th colspan="11">급여대장 — 근로 간이세액(A01) · 시행령 별표 2</th></tr><tr><th>이름</th><th>월급여</th><th>비과세</th><th>과세급여</th><th>가족</th><th>자녀</th><th>비율</th><th>간이세액</th><th>지방소득세</th><th>4대보험 등</th><th>차인지급</th></tr>'
+      + M.근로.map(function(x){ return '<tr><td>' + bzEsc_(x.이름) + '</td><td class="n">' + f(x.월급여) + '</td><td class="n">' + f(x.비과세) + '</td><td class="n">' + f(x.과세급여) + '</td><td class="n">' + x.가족 + '</td><td class="n">' + x.자녀 + '</td><td class="n">' + x.비율 + '%</td><td class="n">' + f(x.간이세액) + '</td><td class="n">' + f(x.지방소득세) + '</td><td class="n">' + f(x.공제기타) + '</td><td class="n">' + f(x.차인지급) + '</td></tr>'; }).join('') + '</table>';
+    if ((M.퇴직 || []).length) det += '<table><tr><th colspan="11">퇴직소득(A22) — 소득세법 §48·§55②</th></tr><tr><th>이름</th><th>퇴직소득금액</th><th>근속연수</th><th>근속연수공제</th><th>환산급여</th><th>환산급여공제</th><th>과세표준</th><th>환산산출세액</th><th>산출세액</th><th>원천징수</th><th>지방소득세</th></tr>'
+      + M.퇴직.map(function(x){ return '<tr><td>' + bzEsc_(x.이름) + '</td><td class="n">' + f(x.퇴직소득금액) + '</td><td class="n">' + x.근속연수 + '</td><td class="n">' + f(x.근속연수공제) + '</td><td class="n">' + f(x.환산급여) + '</td><td class="n">' + f(x.환산급여공제) + '</td><td class="n">' + f(x.과세표준) + '</td><td class="n">' + f(x.환산산출세액) + '</td><td class="n">' + f(x.산출세액) + '</td><td class="n">' + (x.연금계좌 ? '이연' : f(x.소득세)) + '</td><td class="n">' + f(x.지방합) + '</td></tr>'; }).join('') + '</table>';
+    ['일용','사업','기타','이자','배당','법인원천'].forEach(function(g){ var a = M[g] || []; if (!a.length) return;
+      det += '<table><tr><th colspan="4">' + bzEsc_(bzWSpec_(g)[1]) + '</th></tr><tr><th>이름</th><th>지급액</th><th>소득세</th><th>비고</th></tr>' + a.map(function(x){ return '<tr><td>' + bzEsc_(x.이름 || '') + '</td><td class="n">' + f(x.총지급) + '</td><td class="n">' + f(x.소득세) + '</td><td>' + bzEsc_([x.과세최저한 ? '과세최저한(5만원 이하)' : '', x.소액부징수 ? '소액부징수(1천원 미만)' : '', x.필요경비 ? '필요경비 ' + f(x.필요경비) : '', x.율 ? x.율 + '%' : x.세율 ? x.세율 + '%' : ''].filter(Boolean).join(' · ')) + '</td></tr>'; }).join('') + '</table>'; });
+    var html = '<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>' + title + '</title><style>body{font-family:"Malgun Gothic",sans-serif;font-size:10pt;margin:12mm;color:#000}h1{font-size:15pt;text-align:center;margin:0 0 4px}.s{text-align:center;font-size:9pt;margin-bottom:8px}table{width:100%;border-collapse:collapse;margin-bottom:10px}td,th{border:1px solid #000;padding:2px 4px;font-size:9pt}th{background:#eee}td.c{text-align:center}td.n{text-align:right}tr.t td{font-weight:bold}.foot{font-size:9pt;color:#333}@media print{button{display:none}}</style></head><body>'
+      + '<button onclick="window.print()">인쇄</button><h1>' + title + '</h1><div class="s">소득세법 시행규칙 [별지 제21호서식] 코드·칸 차례 · 넥스 계산(엔진 ' + bzEsc_(r.판) + ') — 제출용 원본 서식이 아닙니다(위하고·홈택스 신고서와 맞대는 검산표)</div>'
+      + '<table><tr><td>상호</td><td>' + bzEsc_(cl.name || '') + '</td><td>사업자등록번호</td><td>' + bzEsc_(cl.bno || '') + '</td></tr><tr><td>귀속연월 · 지급연월</td><td>' + bzEsc_((P.귀속연월 || '') + ' · ' + (P.지급연월 || '')) + ' (' + bzEsc_(P.신고구분 || '매월') + ')</td><td>법정납부기한 · 납부일</td><td>' + bzEsc_((r.요약.법정납부기한 || '') + ' · ' + (P.납부일 || '')) + '</td></tr></table>'
+      + '<table><tr><th rowspan="2">소득자 소득구분</th><th rowspan="2">코드</th><th colspan="2">소득지급</th><th colspan="3">징수세액</th><th rowspan="2">⑨ 당월조정 환급세액</th><th colspan="2">납부세액</th></tr><tr><th>④ 인원</th><th>⑤ 총지급액</th><th>⑥ 소득세 등</th><th>⑦ 농어촌특별세</th><th>⑧ 가산세</th><th>⑩ 소득세 등(가산세 포함)</th><th>⑪ 농어촌특별세</th></tr>' + main + '</table>'
+      + '<table><tr><th colspan="11">② 환급세액 조정</th></tr><tr><th>⑫ 전월미환급</th><th>⑬ 기환급신청</th><th>⑭ 차감잔액</th><th>⑮ 일반환급</th><th>⑯ 신탁재산</th><th>⑰ 금융회사 등</th><th>⑰ 합병 등</th><th>⑱ 조정대상</th><th>⑲ 당월조정계</th><th>⑳ 차월이월</th><th>㉑ 환급신청</th></tr>' + adj + '</table>'
+      + det + '<div class="foot">지방소득세(특별징수) 어림 ' + f(r.요약.지방소득세어림) + '원 — 지방세법 §103의13①(소득세의 10%), 신고서식은 만들지 않음' + ((r.경고 || []).concat(r.알림 || []).length ? '<br>' + (r.경고 || []).concat(r.알림 || []).map(bzEsc_).join('<br>') : '') + '</div></body></html>';
+    var w = window.open('', '_blank'); if (!w) { alert('새 창이 막혔습니다 — 팝업을 허용해 주세요.'); return; }
+    w.document.open(); w.document.write(html); w.document.close();
+  }
+  // 진행판 줄 기간 — 「2026-11월 지급분」·「2026-상반기(1~6월) 지급분」·「2025-하반기(7~12월) 지급분」
+  function bzWhtPeriod_(period){
+    var m = /(\d{4})-(\d{1,2})월/.exec(period || ''); if (m) { var ym = m[1] + '-' + ('0' + m[2]).slice(-2); return { 신고구분: '매월', 귀속연월: ym, 지급연월: ym }; }
+    var h = /(\d{4})-(상|하)반기/.exec(period || ''); if (h) return { 신고구분: '반기', 귀속연월: h[1] + (h[2] === '상' ? '-01' : '-07'), 지급연월: h[1] + (h[2] === '상' ? '-06' : '-12') };
+    return {};
+  }
   function initBizcalc(){
     bzBuild_();
     var key = window.nxBzWantKey_ || ''; window.nxBzWantKey_ = '';
@@ -369,6 +531,7 @@
       document.getElementById('bzFrom').textContent = d.row.name + ' · ' + d.row.period + ' ' + d.row.tax + (d.row.amt ? ' · 위하고 서류 세액 ' + Number(d.row.amt).toLocaleString('ko-KR') + '원' : '') + (d.saved ? ' · 저장본 ' + (function(t){ var x = new Date(t); return isNaN(x) ? String(t || '').slice(0, 10) : x.getFullYear() + '-' + ('0' + (x.getMonth() + 1)).slice(-2) + '-' + ('0' + x.getDate()).slice(-2); })(d.saved.저장) : '');
       if (d.saved && d.saved.입력) { bzFill_(d.saved.입력); bzCalc_(); return; }
       var y = Number(String(d.row.period).slice(0, 4)) || now.getFullYear(), gi = /2기/.test(d.row.period) ? 2 : 1;
+      if (/원천세/.test(d.row.tax)) { var wp = bzWhtPeriod_(d.row.period); wp.법정납부기한 = d.row.due; bzFill_({ 갈래: '원천', 기간: wp }); bzCalc_(); return; }
       if (/법인세 신고/.test(d.row.tax)) { var fy = bzCorpYear_(d.row.period, d.client.fiscalEnd); fy.법정신고기한 = d.row.due; bzFill_({ 갈래: '법인', 기간: fy, 법인: { 중소기업: /^중소기업$/.test(d.client.sme || ''), 성실신고대상: /성실/.test(d.client.incomeFiling || ''), 비영리: /^(비영리법인|법인으로 보는 단체|고유번호 단체)$/.test(d.client.entity || '') } }); bzCalc_(); return; }
       if (/종합소득세/.test(d.row.tax)) { var co = String(d.client.incomeFiling || ''); bzFill_({ 갈래: '종소', 기간: { 구분: '확정', 연: y - (/귀속/.test(d.row.period) ? 0 : 1), 법정신고기한: d.row.due }, 사업자: { 기장의무: /간편|단순/.test(co) ? '간편장부' : /복식/.test(co) ? '복식부기' : '', 성실신고대상: /성실/.test(co) } }); bzCalc_(); return; } // 추계(기준경비율)는 기장의무를 대장에서 알 수 없어 비움
       var kind = /예정/.test(d.row.tax) ? '예정' : '확정', simple = /간이/.test(d.client.vatType || '') || /간이/.test(d.row.tax);
