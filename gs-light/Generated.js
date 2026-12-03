@@ -1,6 +1,6 @@
 // 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/*.js, 생성: tools/build-light.js
-// 조회 시작점: work_getCases, client_getClients, client_getConsultLogs, booking_getBookings, jsonResponse, todoList_, ledgerView_, ledgerFlowBrief_, work_findCaseRow_, work_values_, caseProcRouteTax_, CP_SHEET_MEMO_ON_, eumAuth_, eumRead_, eumFastSend_, eumWait_, eumAdmLight_, eumFbCheck_, eumSeenMark_
-// 포함한 최상위 선언 340개 (시트 쓰기가 들어 있는 것: getOrCreateSubfolder_, client_ensureSheet_, work_getSheet_, ocrFileText_, tcOcrStoreFolder_, tcOcrBlob_, tcBlobText_, tcPptxText_, tc_docText_, eumSheet_, eumAdd_, eumSeenTouch_, eumSeenMark_)
+// 조회 시작점: work_getCases, client_getClients, client_getConsultLogs, booking_getBookings, jsonResponse, todoList_, ledgerView_, ledgerFlowBrief_, work_findCaseRow_, work_values_, caseProcRouteTax_, CP_SHEET_MEMO_ON_, eumAuth_, eumRead_, eumFastSend_, eumWait_, eumAdmLight_, eumFbCheck_, eumSeenMark_, tg_parseCmd_, tg_runCmd_, tg_runOnCase_, tg_caseById_, tg_send_, tg_isOwner_, tg_filter_, tg_api_
+// 포함한 최상위 선언 372개 (시트 쓰기가 들어 있는 것: getOrCreateSubfolder_, client_ensureSheet_, work_getSheet_, ocrFileText_, tcOcrStoreFolder_, tcOcrBlob_, tcBlobText_, tcPptxText_, tc_docText_, eumSheet_, eumAdd_, eumSeenTouch_, eumSeenMark_, tg_curSheet_, tg_curSet_)
 
 function akReadCase_(caseId) {
   const sheet = work_getSheet_(), col = work_colMap_(sheet.getDataRange().getValues()[0]);
@@ -1308,6 +1308,54 @@ function withLockStrict_(waitMs, fn) {
   return r.v;
 }
 
+/**
+ * 기본 캘린더(스크립트 소유자=조종호님)에서 지정 기간의 일정을 조회한다.
+ * CalendarApp은 기본 내장 서비스라 별도 활성화가 필요 없다.
+ */
+function toolLookupCalendarEvents(startDate, endDate) {
+  try {
+    const cal = CalendarApp.getDefaultCalendar();
+
+    let start;
+    if (startDate) {
+      start = new Date(startDate + 'T00:00:00');
+      if (isNaN(start.getTime())) return { error: 'startDate 형식이 올바르지 않습니다 (YYYY-MM-DD).' };
+    } else {
+      start = new Date();
+    }
+    start.setHours(0, 0, 0, 0);
+
+    let end;
+    if (endDate) {
+      end = new Date(endDate + 'T23:59:59');
+      if (isNaN(end.getTime())) return { error: 'endDate 형식이 올바르지 않습니다 (YYYY-MM-DD).' };
+    } else {
+      end = new Date(start.getTime());
+      end.setDate(end.getDate() + 7);
+    }
+
+    const events = cal.getEvents(start, end);
+    const items = events.map(function (ev) {
+      return {
+        id: ev.getId(), // [2026-11-27 독립 업무처리 E1] 대시보드에서 고치기·지우기(sf_cal_update/delete)
+        제목: ev.getTitle(),
+        시작: Utilities.formatDate(ev.getStartTime(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm'),
+        종료: Utilities.formatDate(ev.getEndTime(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm'),
+        종일일정: ev.isAllDayEvent(),
+        설명: ev.getDescription() || ''
+      };
+    });
+
+    return {
+      조회기간: Utilities.formatDate(start, 'Asia/Seoul', 'yyyy-MM-dd') + ' ~ ' + Utilities.formatDate(end, 'Asia/Seoul', 'yyyy-MM-dd'),
+      일정개수: items.length,
+      일정: items
+    };
+  } catch (err) {
+    return { error: '캘린더 조회 중 오류: ' + err.message };
+  }
+}
+
 const BUSINESS_MANAGER_FOLDER_ID_PROPERTY = 'BUSINESS_MANAGER_FOLDER_ID';
 
 function getBusinessManagerFolder_() {
@@ -1447,7 +1495,7 @@ const NOTIFY_LOG_PROP_ = 'NX_NOTIFY_LOG';
 function nxPropsMirrorWrite_() {
   try {
     const p = lightProps_(), props = {};
-    ['NX_NOTIFY_LOG', 'CHIEF_MANAGER_FOLDER_ID', 'BUSINESS_MANAGER_FOLDER_ID', 'AI_COST_SHEET_ID'].forEach(function (k) { const v = p.getProperty(k); if (v != null) props[k] = v; });
+    ['NX_NOTIFY_LOG', 'CHIEF_MANAGER_FOLDER_ID', 'BUSINESS_MANAGER_FOLDER_ID', 'AI_COST_SHEET_ID', 'TG_LIGHT_NONCE'].forEach(function (k) { const v = p.getProperty(k); if (v != null) props[k] = v; });
     const root = getChiefManagerFolder_(); if (!root) return;
     writeFileOverwrite_(root, '_속성거울.json', JSON.stringify({ at: Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm:ss'), props: props }), 'application/json');
     CacheService.getScriptCache().put('nx_props_mirror_ok', '1', 21600);
@@ -4003,6 +4051,349 @@ function kakaoErrorsRecent_(days) {
     .reverse().slice(0, 30).map(function (r) { return { at: Utilities.formatDate(new Date(tsOf(r[0])), 'Asia/Seoul', 'yyyy-MM-dd HH:mm'), 종류: String(r[1] || ''), rid: String(r[2] || ''), 내용: String(r[3] || '').slice(0, 200) }; });
 }
 
+// [2026-11-29] 텔레그램 알림 봇 1단계 — 세무사님 휴대폰으로 가던 문자 알림을 봇으로 옮긴다.
+//  세무사님 「텔레그램봇을 이용하는 기능을 구현하고 싶다. 필요성 등 다양하게 분석하여 계획서를 작성하라」
+//  → 「우선 현재 시스템에서 내 휴대폰문자로 알림보내는 것을 봇으로 전환해야 하는 것 부터 반영해야 하는 것 아닌가?」
+//  → 「예약상황에 전화번호는 필요없다」 / 「고객정보 중에서 이름은 전부 실어야 소통이 원활해 진다」 → 「권장대로 하자」
+//  계획서 총괄관리자/_기록/텔레그램봇_계획서_20261129.html(둘째 판) 5-3절·8절 1단계.
+//
+//  옮기는 문자(세무사님 번호로 가던 다섯 곳 중 넷):
+//   ① 급한 알림(notifyOwner_ 'urgent' — 고객 서류 도착 등) → 봇 + [확인][보류][나중에] 단추(지금 답하기 주소와 같은 처리 notifyAnswer_)
+//   ② 아침 9시 알림(sendDailyDeadlineDigest) → 봇. 보통 알림(notifyOwner_ 'normal'·'digest')은 9시 묶음 그대로 + 그때그때 소리 없이 봇으로
+//   ③ 새 상담신청 · ④ 예약 확정 → 봇(전화번호 뺌, 이름은 그대로)
+//   ⑤ 영수증 문자 시험 보내기는 문자 길 자체의 시험이라 그대로 문자.
+//  봇 보내기가 실패하면(열쇠 없음·텔레그램 장애) 그 알림만 지금처럼 문자로 — 문자 서비스(솔라피)는 예비로 남는다.
+//
+//  지키는 것(계획서 4절):
+//   · 봇으로 나가는 글은 거르개(tg_filter_)를 거친다 — 주민번호·전화번호·계좌번호·금액은 지우고 이름은 그대로(세무사님 11-29 결정).
+//   · 받는 말은 세무사님 대화방(TG_CHAT_ID) 하나만. 받는 주소에는 비밀 표(TG_HOOK_SECRET)를 붙인다.
+//   · 봇 열쇠(TG_BOT_TOKEN)는 스크립트 속성에만, 오류 글에 열쇠가 섞이지 않게 지운다.
+//   · 봇은 읽음 표시를 알 수 없으므로(텔레그램 봇 규격) 「안 읽으면 문자」가 아니라 「30분 안에 단추를 안 누르시면 봇으로 한 번 더」.
+//  1단계는 AI 호출 없음(0원).
+//
+// [2026-11-29 2~5단계] 세무사님 「일단 국외이전 비밀엄수 법률확인은 보류하고, 5단계까지 몽땅 구현하고 커푸배하라」
+//  (총괄관리자/_기록/텔레그램봇_다음단계_20261129.html)
+//   2단계 봇에 짧게 시키기(0원) — 오늘·마감·예약·진행·상태 ○○·사건 ○○·일반·메모 ○○·○○ 서류 받았음·도움. 사건은 이름 일부 → 후보 단추.
+//         메모·서류 받음은 복창 뒤 [적기]로 그 사건 작업일지에. 봇에서 한 말과 답은 넥스 대화(사건 대화·일반 대화)에도 남긴다.
+//   3단계 명령표에 없는 말은 넥스 일감(NexJob.js)으로 맡기고 곧바로 「받았습니다」 → 끝나면 봇으로 짧은 답(넥스 호출만큼 돈).
+//         화면에서 맡긴 넥스 일도 창이 닫혀 결과를 못 받으셨으면 봇으로 「끝났습니다」.
+//   4단계 세무사님과 봇만 든 그룹에 주제(토픽) 「업무」·「시스템」 — 그 주제에서 /work·/sys(또는 「업무」·「시스템」)를 한 번 쓰면 번호를 적고,
+//         업무 알림은 업무 주제로, 시스템 알림(넥스 긴급 신고·문자 실패·밤 감시 경고)은 시스템 주제로 소리 없이.
+//   5단계 텔레그램 음성 메시지 → 상담 녹음과 같은 받아쓰기(제미니, 무료 등급이면 고객 자료를 보내지 않는 같은 잠금) → 받아쓴 글로 2·3단계.
+
+var TG_TOKEN_PROP_ = 'TG_BOT_TOKEN';
+
+var TG_OWNER_PROP_ = 'TG_OWNER_ID';       // 세무사님 텔레그램 사람 번호 — 그룹에서도 이분 말만 받는다
+
+var TG_CUR_PROP_ = 'TG_CUR_CASE';         // 봇의 「지금 사건」 {id, name}
+
+var TG_TOPIC_WORK_PROP_ = 'TG_TOPIC_WORK';
+
+var TG_TOPIC_SYS_PROP_ = 'TG_TOPIC_SYS';
+
+var TG_CHAT_PROP_ = 'TG_CHAT_ID';
+
+function tg_props_() { return lightProps_(); }
+
+function tg_scrub_(s) { return String(s || '').replace(/bot\d+:[\w-]+/g, 'bot[열쇠]').replace(/\d{6,}:[\w-]{20,}/g, '[열쇠]'); }
+
+// 텔레그램 봇 입구 한 번 부르기 — {ok, result, code, error}
+function tg_api_(method, payload, token) {
+  token = token || tg_props_().getProperty(TG_TOKEN_PROP_);
+  if (!token) return { ok: false, code: 0, error: '봇 열쇠 없음' };
+  try {
+    var res = UrlFetchApp.fetch('https://api.telegram.org/bot' + token + '/' + method, {
+      method: 'post', contentType: 'application/json', payload: JSON.stringify(payload || {}), muteHttpExceptions: true
+    });
+    var code = res.getResponseCode(), j = {};
+    try { j = JSON.parse(res.getContentText() || '{}'); } catch (e) { j = {}; }
+    if (code === 200 && j.ok) return { ok: true, code: code, result: j.result };
+    return { ok: false, code: code, error: tg_scrub_(j.description || ('응답 ' + code)) };
+  } catch (e) {
+    return { ok: false, code: 0, error: tg_scrub_(e && e.message || e) };
+  }
+}
+
+// 거르개 — 봇으로 나가기 직전에. 이름은 그대로 두고(세무사님 11-29 「이름은 전부 실어야 소통이 원활해 진다」)
+//  주민번호·전화번호·계좌번호·금액만 지운다. 날짜(2026-11-29)·사건번호처럼 짧은 숫자 묶음은 건드리지 않는다.
+function tg_filter_(text) {
+  var s = String(text || '');
+  s = s.replace(/\b\d{6}\s*-\s*[1-8]\d{6}\b/g, '[주민번호]');
+  s = s.replace(/\b\d{6}[1-8]\d{6}\b/g, '[주민번호]');
+  s = s.replace(/\(?\b01[016789][-. ]?\d{3,4}[-. ]?\d{4}\b\)?/g, '[전화]');
+  s = s.replace(/\(?\b0(?:2|[3-6][1-5]|70)[-. ]?\d{3,4}[-. ]?\d{4}\b\)?/g, '[전화]');
+  s = s.replace(/\b\d{2,6}(?:-\d{2,7}){2,3}\b/g, function (m) {
+    var digits = m.replace(/-/g, '');
+    if (/^\d{4}-\d{2}-\d{2}$/.test(m)) return m; // 날짜
+    return digits.length >= 10 ? '[계좌]' : m;
+  });
+  s = s.replace(/(?:\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*(?:조|억|천만|백만|만|천)?(?:\s*\d+(?:,\d{3})*\s*(?:천만|백만|만|천)?)*\s*원/g, '[금액]');
+  s = s.replace(/\b\d+(?:\.\d+)?\s*억(?:\s*\d+(?:,\d{3})*\s*만)?/g, '[금액]');
+  return s;
+}
+
+// 보내기 — opt: { buttons:[[{text,data}]], silent }. 성공하면 {ok, mid}
+function tg_send_(text, opt) {
+  opt = opt || {};
+  var chat = tg_props_().getProperty(TG_CHAT_PROP_);
+  if (!chat) return { ok: false, error: '대화방이 이어져 있지 않음' };
+  var body = { chat_id: chat, text: tg_filter_(text).slice(0, 3900), disable_web_page_preview: true };
+  if (opt.silent) body.disable_notification = true;
+  // [4단계] 그룹 주제 — opt.thread(받은 말의 주제에 답)가 먼저, 없으면 opt.topic('work'|'sys')로 적어 둔 주제
+  var thread = opt.thread || (opt.topic === 'sys' ? tg_props_().getProperty(TG_TOPIC_SYS_PROP_) : opt.topic === 'work' ? tg_props_().getProperty(TG_TOPIC_WORK_PROP_) : '');
+  if (thread && /^-/.test(chat)) body.message_thread_id = Number(thread);
+  if (opt.buttons) body.reply_markup = { inline_keyboard: opt.buttons.map(function (row) { return row.map(function (b) { return b.app ? (/^-/.test(chat) ? { text: b.text, url: b.app } : { text: b.text, web_app: { url: b.app } }) : b.url ? { text: b.text, url: b.url } : { text: b.text, callback_data: String(b.data).slice(0, 64) }; }); }) };
+  var r = tg_api_('sendMessage', body);
+  if (!r.ok) { tg_failLog_('보내기', r.error); return { ok: false, error: r.error }; }
+  return { ok: true, mid: r.result && r.result.message_id };
+}
+
+// ---------- 미니앱(넥스 화면을 텔레그램 안에서) ----------
+// [2026-11-30] 세무사님 「미니앱를 권장대로 만들로 커푸배하라」 — 봇 글의 [넥스에서 열기]를 텔레그램 미니앱 단추로.
+//  누르면 텔레그램 안에서 넥스 화면(job.netax.kr/app/)이 뜨고, 텔레그램이 서명해 준 실행 값(initData)을 서버가 확인해
+//  비밀번호 없이 로그인 표를 준다. 주소의 c(사건)·v(화면)로 그 알림의 사건 화면이 바로 열린다.
+//  · 미니앱 단추는 봇과의 1:1 대화방에서만 된다(텔레그램 규격) — 그룹이면 지금처럼 브라우저로 연다(비밀번호 로그인).
+//  · 로그인 표는 ① 서명이 이 봇 열쇠로 맞고 ② 10분 안에 연 것이고 ③ 연 사람이 세무사님(TG_OWNER_ID)일 때만.
+var TG_APP_URL_ = 'https://job.netax.kr/app/';
+
+function tg_openUrl_(caseId, view) {
+  var q = [];
+  if (caseId) q.push('c=' + encodeURIComponent(String(caseId)));
+  if (view) q.push('v=' + encodeURIComponent(String(view)));
+  return TG_APP_URL_ + (q.length ? '?' + q.join('&') : '');
+}
+
+function tg_openBtn_(caseId, view, label) { return { text: label || '넥스에서 열기', app: tg_openUrl_(caseId, view) }; }
+
+// 세무사님인가 — 이어 둔 대화방이고, 사람 번호를 적어 두었으면 그 사람의 말만(그룹에 다른 사람이 들어와도 무시)
+function tg_isOwner_(chatId, fromId) {
+  var p = tg_props_(), chat = String(p.getProperty(TG_CHAT_PROP_) || ''), owner = String(p.getProperty(TG_OWNER_PROP_) || '');
+  if (!chat || String(chatId) !== chat) return false;
+  if (owner) return String(fromId || '') === owner;
+  return !/^-/.test(chat) && String(fromId || chatId) === chat; // 1:1 대화방은 대화방 번호 = 사람 번호
+}
+
+// ---------- 2단계: 봇에 짧게 시키기(0원) ----------
+// 넥스 명령표(설정 › 기본 › 넥스 명령)의 GAS 명령 가운데 서버에서 바로 답할 수 있는 것과 봇 전용 넷(일반·메모·서류 받음·주제).
+//  빗금(/)으로 시작하면 늘 명령, 빗금이 없으면 말 전체가 명령 이름이거나(오늘·마감·예약·진행·도움·일반) 「이름 + 내용」(상태·사건·메모)일 때만.
+var TG_CMDS_ = [
+  { k: 'help', names: ['도움', '명령', '목록', 'help'] },
+  { k: 'today', names: ['오늘', 'today'] },
+  { k: 'tomorrow', names: ['내일', 'tomorrow'] }, // [2026-12-03 넥스작업의 GAS화 T1] 「내일 일정은?」이 넥스로 가던 것
+  { k: 'brief', names: ['브리핑', '아침브리핑', '보고'] }, // [2026-11-30] 아침 브리핑을 지금 기준으로 다시
+  { k: 'deadline', names: ['마감', '기한'] },
+  { k: 'bookings', names: ['예약'] },
+  { k: 'active', names: ['진행', '진행사건'] },
+  { k: 'status', names: ['상태', '진행상황'], arg: 1 },
+  { k: 'case', names: ['사건'], arg: 1 },
+  { k: 'general', names: ['일반', '일반대화'] },
+  { k: 'memo', names: ['메모'], arg: 1 },
+  { k: 'work', names: ['업무', 'work'] },
+  { k: 'sys', names: ['시스템', 'sys'] }
+];
+
+function tg_parseCmd_(text) {
+  var t = String(text || '').trim(), slash = /^\//.test(t);
+  if (slash) t = t.slice(1);
+  var mm = /^(\S+)\s*([\s\S]*)$/.exec(t); if (!mm) return null;
+  var first = mm[1].replace(/@\w+$/, ''), rest = mm[2].trim();
+  // [2026-12-03 넥스작업의 GAS화 T1] 「오늘 일정은?」·「내일 일정 알려줘」처럼 날짜 낱말 + 일정 낱말 + 말끝뿐이면 그 명령(0원) — 11-30 세 말이 넥스로 가 1,115원.
+  //  「오늘 강남 상담 어땠어?」처럼 다른 낱말이 섞이면 예전처럼 넥스 질문
+  var dayQ = /^(오늘|내일)\s*(의\s*)?(일정|스케줄|예약|할\s*일|뭐)?\s*(은|는|이|가|을|를)?\s*(뭐야|뭐지|뭐|어때|있어|있나|있니|있지|알려\s*(줘|주라|주세요|줄래)|보여\s*(줘|주라|주세요)|말해\s*(줘|주라))?\s*[?？!.~]*$/.exec(t);
+  if (!slash && dayQ) return { k: dayQ[1] === '내일' ? 'tomorrow' : 'today', arg: '' };
+  for (var i = 0; i < TG_CMDS_.length; i++) {
+    var c = TG_CMDS_[i];
+    if (c.names.indexOf(first) === -1) continue;
+    if (!slash && !c.arg && rest) return null;            // 「오늘 강남 상담 어땠어?」는 명령이 아니라 넥스 질문
+    if (!slash && c.arg && !rest && c.k !== 'case') return null;
+    return { k: c.k, arg: rest };
+  }
+  // 「홍길동 양도 서류 받았음」·「서류 받았어 매매계약서」 — 작업일지에 서류 받음 한 줄
+  if (/서류\s*(를|을)?\s*받(았|음|아)/.test(t)) return { k: 'doc', arg: t };
+  // [2026-12-03 넥스작업의 GAS화 T1] 사건 이름만(「조주형」·「홍길동 양도」) — 진행 중 사건과 맞으면 그 사건 상태(0원). 낱말 셋까지·물음표 없이,
+  //  세목·업무 낱말(양도·증여…)만 있는 말은 사건이 너무 많이 걸려 넥스 질문으로 둔다
+  if (!slash && /^[가-힣A-Za-z0-9()_·\s]{2,30}$/.test(t)) {
+    var ws = t.split(/\s+/).filter(Boolean);
+    if (ws.length <= 3 && ws.some(function (w) { return !/^(양도|증여|상속|신고|자문|세무조사|조사|불복|경정|사건)$/.test(w); })) {
+      try { if (tg_findCases_(t).length) return { k: 'status', arg: t }; } catch (e) {}
+    }
+  }
+  return null;
+}
+
+function tg_cases_() {
+  var r = work_getCases({}); var o = r && r.getContent ? JSON.parse(r.getContent()) : r;
+  return ((o && o.cases) || []);
+}
+
+function tg_bookings_() {
+  var r = booking_getBookings(); var o = r && r.getContent ? JSON.parse(r.getContent()) : r;
+  return ((o && o.bookings) || []);
+}
+
+function tg_today_() { return Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd'); }
+
+function tg_caseName_(c) { return String(c.사건명 || c.고객명 || ''); }
+
+function tg_caseById_(id) { return tg_cases_().filter(function (c) { return String(c.id) === String(id); })[0] || null; }
+
+// 이름 일부로 진행 중(완료 아닌) 사건 찾기 — 낱말이 모두 사건명·고객명·세목에 들어 있는 것
+function tg_findCases_(q) {
+  var words = String(q || '').replace(/[_·,]/g, ' ').split(/\s+/).filter(function (w) { return w && !/^(사건|님|의|건)$/.test(w); });
+  if (!words.length) return [];
+  var 세목 = { 양도: 'transfer', 증여: 'gift', 상속: 'inheritance' };
+  return tg_cases_().filter(function (c) {
+    if (c.상태 === '완료') return false;
+    var hay = [c.사건명, c.고객명, c.업무유형, c.세목].join(' ');
+    return words.every(function (w) { return hay.indexOf(w) !== -1 || (세목[w] && c.세목 === 세목[w]); });
+  }).slice(0, 8);
+}
+
+// [2026-12-03 서버 여는 시간 ㉡] 「지금 사건」 — job 서버·관리 서버가 같이 보도록 작업관리 시트의 숨은 탭 「_봇상태」 A1 한 칸(세무사님 「권장대로」).
+//  예전엔 job 서버 속성(TG_CUR_CASE)이라 관리 서버가 못 봤다. 탭이 아직 없으면 옛 속성을 읽고, 처음 쓸 때 탭을 만들고 옛 속성을 지운다.
+var TG_CUR_SHEET_ = '_봇상태';
+
+function tg_curSheet_(make) {
+  var ss = SpreadsheetApp.openById(WORK_SHEET_ID), sh = ss.getSheetByName(TG_CUR_SHEET_);
+  if (!sh && make) {
+    sh = ss.insertSheet(TG_CUR_SHEET_);
+    sh.getRange('A2').setValue('텔레그램 봇 「지금 사건」 — job 서버·관리 서버가 같이 읽는 칸(A1). 손대지 마세요.');
+    try { sh.hideSheet(); } catch (e) {}
+  }
+  return sh;
+}
+
+function tg_cur_() {
+  try {
+    var sh = tg_curSheet_(false);
+    if (!sh) return JSON.parse(tg_props_().getProperty(TG_CUR_PROP_) || 'null');
+    var v = String(sh.getRange('A1').getValue() || '');
+    return v ? JSON.parse(v) : null;
+  } catch (e) { return null; }
+}
+
+function tg_curSet_(v) {
+  tg_curSheet_(true).getRange('A1').setValue(v && v.id ? JSON.stringify({ id: String(v.id), name: String(v.name || '') }) : '');
+  try { tg_props_().deleteProperty(TG_CUR_PROP_); } catch (e) {} // 관리 서버에서는 속성을 못 지움(괜찮음 — 탭이 생기면 옛 속성은 안 읽힘)
+}
+
+// 사건이 필요한 명령 — 이름이 있으면 찾고(하나면 바로, 여럿이면 단추), 없으면 지금 사건
+function tg_withCase_(job, q) {
+  var cur = tg_cur_();
+  if (!q) {
+    if (cur && cur.id) { var c0 = tg_caseById_(cur.id); if (c0) return tg_runOnCase_(job, c0); }
+    return { text: '어느 사건인지 알려 주세요 — 예: 「사건 홍길동 양도」로 먼저 고르시면 그다음부터는 이름 없이 됩니다.' };
+  }
+  var list = tg_findCases_(q);
+  if (!list.length) return { text: '「' + q + '」에 맞는 진행 중 사건을 찾지 못했습니다.' };
+  if (list.length === 1) return tg_runOnCase_(job, list[0]);
+  var pk = Utilities.getUuid().replace(/-/g, '').slice(0, 10);
+  CacheService.getScriptCache().put('tgpk_' + pk, JSON.stringify(job), 3600);
+  return { text: '「' + q + '」 사건이 ' + list.length + '개입니다. 고르세요.', buttons: list.map(function (c) { return [{ text: tg_caseName_(c).slice(0, 40), data: 'cs|' + c.id + '|' + pk }]; }) };
+}
+
+function tg_runOnCase_(job, c) {
+  var name = tg_caseName_(c);
+  if (job.k === 'case') {
+    tg_curSet_({ id: String(c.id), name: name });
+    return { text: '📁 지금 사건: ' + name + ' — 이제 메모·질문이 이 사건으로 갑니다(「일반」이면 풉니다).' };
+  }
+  if (job.k === 'status') {
+    var log = Array.isArray(c.작업일지) ? c.작업일지.map(function (x) { return typeof x === 'string' ? x : [x.date || x.날짜, x.text || x.내용].filter(Boolean).join(' '); }) : String(c.작업일지 || '').split(/\n+/);
+    log = log.map(function (s) { return String(s).trim(); }).filter(Boolean).slice(-3);
+    return { text: '📁 ' + name + '\n상태 ' + (c.상태 || '-') + (c.법정일 ? ' · 법정일 ' + c.법정일 : '') + (log.length ? '\n최근: ' + log.map(function (s) { return s.slice(0, 60); }).join(' / ') : ''),
+      buttons: [[tg_openBtn_(c.id)]], note: { caseId: String(c.id), name: name, q: '상태' } };
+  }
+  if (job.k === 'memo' || job.k === 'doc') {
+    var t = String(job.text || '').trim();
+    if (!t) return { text: '적을 내용이 없습니다.' };
+    var key = Utilities.getUuid().replace(/-/g, '').slice(0, 10);
+    CacheService.getScriptCache().put('tgmm_' + key, JSON.stringify({ caseId: String(c.id), name: name, text: t.slice(0, 400) }), 3600);
+    return { text: '📝 ' + name + ' 작업일지에 적을까요?\n「' + t.slice(0, 400) + '」', buttons: [[{ text: '적기', data: 'mm|' + key + '|ok' }, { text: '고치기(취소)', data: 'mm|' + key + '|no' }]] };
+  }
+  return { text: '📁 ' + name };
+}
+
+// [2026-12-03 넥스작업의 GAS화 T1] 「오늘」·「내일」 — 그날 일정(구글 달력 + 확정 상담 예약, 겹친 것은 한 번)·법정일, 오늘이면 기한 지남·승인 대기까지(0원).
+//  예전 「오늘」은 예약·법정일만 보여 「오늘 일정은?」에 달력 일정이 빠졌고, 「내일」은 명령이 없어 넥스로 갔다
+function tg_dayText_(plus) {
+  var base = new Date(Date.now() + (plus || 0) * 86400000);
+  var day = Utilities.formatDate(base, 'Asia/Seoul', 'yyyy-MM-dd'), next = Utilities.formatDate(new Date(base.getTime() + 86400000), 'Asia/Seoul', 'yyyy-MM-dd');
+  var word = plus ? '내일' : '오늘', rows = [], warn = [];
+  var ev = null; try { ev = toolLookupCalendarEvents(day, next); } catch (e) { ev = { error: String(e && e.message || e) }; }
+  if (!ev || ev.error) warn.push('달력을 읽지 못함');
+  else (ev.일정 || []).forEach(function (x) {
+    var s = String(x.시작 || ''), e = String(x.종료 || '');
+    if (!(s.slice(0, 10) <= day && e > day + ' 00:00')) return; // 그날 걸친 일정(종일 일정은 끝이 다음 날 0시)
+    var carried = s.slice(0, 10) < day;
+    rows.push({ k: x.종일일정 || carried ? '00:00' : s.slice(11, 16), t: '· ' + (x.종일일정 ? '종일' : carried ? '(이어짐)' : s.slice(11, 16)) + ' ' + String(x.제목 || '(제목 없음)').slice(0, 50) });
+  });
+  var bks = []; try { bks = tg_bookings_(); } catch (e) { warn.push('예약을 읽지 못함'); }
+  bks.filter(function (b) { return b.status === '확정' && b.reservedDate === day; }).forEach(function (b) {
+    var nm = String(b.name || ''), tm = String(b.reservedTime || '').slice(0, 5);
+    if (nm && rows.some(function (r) { return r.t.indexOf(nm) !== -1 && (!tm || r.k === tm); })) return; // 달력에 같은 시각·이름으로 있으면 한 번만
+    rows.push({ k: tm || '99:99', t: '· ' + tm + ' 상담 예약 — ' + nm });
+  });
+  rows.sort(function (a, b) { return a.k.localeCompare(b.k); });
+  var cs = []; try { cs = tg_cases_(); } catch (e) { warn.push('사건을 읽지 못함'); }
+  var open = cs.filter(function (k) { return k.상태 !== '완료' && k.법정일; });
+  var due = open.filter(function (k) { return k.법정일 === day; }), over = plus ? [] : open.filter(function (k) { return k.법정일 < day; });
+  var waiting = plus ? [] : bks.filter(function (b) { return b.status !== '확정' && b.status !== '거절' && b.status !== '취소'; });
+  var text = '📅 ' + word + '(' + day.slice(5) + ') 일정 ' + rows.length + '건' + (rows.length ? '\n' + rows.slice(0, 14).map(function (r) { return r.t; }).join('\n') + (rows.length > 14 ? '\n· … 그 밖 ' + (rows.length - 14) + '건' : '') : '')
+    + '\n' + word + ' 법정일 ' + due.length + '건' + (due.length ? ': ' + due.map(tg_caseName_).join(', ') : '')
+    + (plus ? '' : '\n기한 지남 ' + over.length + '건' + (over.length ? ': ' + over.slice(0, 5).map(function (k) { return k.법정일.slice(5) + ' ' + tg_caseName_(k); }).join(', ') : ''))
+    + (waiting.length ? '\n예약 승인 대기 ' + waiting.length + '건' : '')
+    + (warn.length ? '\n⚠ ' + warn.join(' · ') : '');
+  return { text: text, note: { caseId: '', name: '', q: word } };
+}
+
+function tg_runCmd_(cmd) {
+  var today = tg_today_();
+  if (cmd.k === 'help') {
+    var cur = tg_cur_();
+    return { text: '넥스 봇에서 쓰는 말' + (cur && cur.name ? ' (지금 사건: ' + cur.name + ')' : '') + '\n'
+      + '· 브리핑 — 밤 점검·오늘 할 일·오늘 일정·마감 한꺼번에(매일 아침 8시에 저절로 옴)\n· 오늘 — 오늘 일정(달력·상담 예약)·법정일·기한 지난 것(「오늘 일정은?」도 됨)\n· 내일 — 내일 일정·법정일(「내일 일정은?」도 됨)\n· 마감 — 14일 안 마감·기한 지남\n· 예약 — 승인 대기·앞으로 확정\n· 진행 — 진행 중 사건\n'
+      + '· 상태 홍길동 — 그 사건 상태·최근 작업(사건 이름만 「홍길동」도 됨)\n· 사건 홍길동 양도 — 지금 사건으로(그다음부터 이름 없이)\n· 일반 — 지금 사건 풀기\n'
+      + '· 메모 오늘 통화함 — 지금 사건 작업일지에(적기 전에 여쭘)\n· 홍길동 서류 받았음 — 작업일지에 서류 받음 한 줄\n'
+      + '· 그 밖의 말 — 넥스에게 맡기고 끝나면 여기로 답(넥스 호출만큼 비용)\n· 음성 메시지도 받아써서 같은 차례로\n'
+      + '· 글 아래 [넥스에서 열기] — 텔레그램 안에서 비밀번호 없이 그 사건 화면(1:1 대화방. 그룹은 브라우저로)' };
+  }
+  if (cmd.k === 'general') { tg_curSet_(null); return { text: '💬 지금 사건을 풀었습니다 — 질문은 넥스 일반 대화로 갑니다.' }; }
+  if (cmd.k === 'case') return tg_withCase_({ k: 'case' }, cmd.arg);
+  if (cmd.k === 'status') return tg_withCase_({ k: 'status' }, cmd.arg);
+  if (cmd.k === 'memo') return tg_withCase_({ k: 'memo', text: cmd.arg }, '');
+  if (cmd.k === 'doc') {
+    var before = cmd.arg.split(/서류/)[0].trim(), list = before ? tg_findCases_(before) : [];
+    var what = cmd.arg.replace(/^.*?서류\s*(를|을)?\s*받(았|음|아)\S*\s*/, '').trim();
+    var job = { k: 'doc', text: '서류 받음' + (what ? ': ' + what : '') + ' (' + cmd.arg + ')' };
+    return list.length ? tg_withCase_(job, before) : tg_withCase_(job, '');
+  }
+  if (cmd.k === 'brief') { // [2026-11-30] 아침 브리핑(밤 점검·오늘 할 일·오늘 일정·마감)을 지금 기준으로 — 알림 묶음은 꺼내지 않고 보기만
+    var bf = brfBuild_({ take: false });
+    return { text: bf.text, buttons: [[tg_openBtn_('')]], note: { caseId: '', name: '', q: '브리핑' } };
+  }
+  if (cmd.k === 'today' || cmd.k === 'tomorrow') return tg_dayText_(cmd.k === 'tomorrow' ? 1 : 0);
+  if (cmd.k === 'deadline' || cmd.k === 'active') {
+    var all = tg_cases_().filter(function (c) { return c.상태 !== '완료'; });
+    if (cmd.k === 'active') {
+      var act = all.filter(function (c) { return c.상태 === '진행'; }).sort(function (a, b) { return String(a.법정일 || '9').localeCompare(String(b.법정일 || '9')); });
+      return { text: '진행 중 ' + act.length + '건\n' + act.slice(0, 12).map(function (c) { return '· ' + tg_caseName_(c) + (c.법정일 ? ' (' + c.법정일.slice(5) + ')' : ''); }).join('\n'), note: { caseId: '', name: '', q: '진행' } };
+    }
+    var lim = Utilities.formatDate(new Date(Date.now() + 14 * 86400000), 'Asia/Seoul', 'yyyy-MM-dd');
+    var due = all.filter(function (c) { return c.법정일 && c.법정일 <= lim; }).sort(function (a, b) { return String(a.법정일).localeCompare(String(b.법정일)); });
+    return { text: '⏰ 14일 안 마감·기한 지남 ' + due.length + '건\n' + due.slice(0, 12).map(function (c) { return (c.법정일 < today ? '⚠ ' : '· ') + c.법정일.slice(5) + ' ' + tg_caseName_(c); }).join('\n'), note: { caseId: '', name: '', q: '마감' } };
+  }
+  if (cmd.k === 'bookings') {
+    var b2 = tg_bookings_();
+    var wt = b2.filter(function (b) { return b.status !== '확정' && b.status !== '거절' && b.status !== '취소'; });
+    var up = b2.filter(function (b) { return b.status === '확정' && b.reservedDate >= today; }).sort(function (a, b) { return String(a.reservedDate + a.reservedTime).localeCompare(String(b.reservedDate + b.reservedTime)); });
+    return { text: '예약 승인 대기 ' + wt.length + '건' + (wt.length ? '\n' + wt.slice(0, 6).map(function (b) { return '· ' + b.name + ' ' + String(b.reservedDate || '').slice(5) + ' ' + (b.reservedTime || ''); }).join('\n') : '')
+      + '\n앞으로 확정 ' + up.length + '건' + (up.length ? '\n' + up.slice(0, 8).map(function (b) { return '· ' + String(b.reservedDate).slice(5) + ' ' + b.reservedTime + ' ' + b.name; }).join('\n') : ''),
+      buttons: wt.length ? [[tg_openBtn_('', 'booking', '넥스에서 승인하기')]] : null, note: { caseId: '', name: '', q: '예약' } };
+  }
+  return null;
+}
+
 // ===== [2026-11-13 job 서버 나누기] 관리 서버는 읽기만 — tools/build-light.js가 Generated.js 맨 뒤에 붙인다(같은 이름은 뒤의 것이 이김) =====
 // 읽는 길 안에서 쓰기가 필요해지면(옛 기록 옮기기·장부 고치기·잠금·폴더 만들기) 여기서는 하지 않고 NX_LIGHT_WRITE 오류를 낸다.
 // Light.js가 이 오류를 「job 서버로 넘김」으로 돌려주고, 화면(gasbridge)은 같은 요청을 job 서버로 다시 보낸다 — 쓰기는 언제나 job 서버 한 곳(잠금도 한 곳).
@@ -4017,3 +4408,9 @@ function getOrCreateSubfolder_(parent, name) { const it = parent.getFoldersByNam
 function caseProcQMigrate_(caseId, o, f) { if (!caseProcQHasLegacy_(o)) return o; nxLightWrite_('옛 기록 옮기기'); }
 function nxPropsMirrorEnsure_() {} // 거울은 job 서버만 적는다
 function nxPropsMirrorWrite_() {}
+// [2026-12-03 서버 여는 시간 ㉠] 텔레그램 봇 짧은 명령(Light.js light_tg_) — 이 서버 속성의 봇 설정만 보고(job 서버가 넣어 줌),
+//  넥스 대화 기록은 모았다가 답한 뒤 job 서버로 넘기고, 브리핑·오류 기록은 job 서버가 한다(tools/build-light.js LIGHT_STUBS_ — 원본을 안 끌어옴)
+function tg_props_() { return light_tgProps_(); }
+function tg_convNote_(caseId, caseName, q, a) { LIGHT_TG_NOTES_.push({ caseId: caseId || '', name: caseName || '', q: q || '', a: a || '' }); }
+function tg_failLog_(where, msg) { try { console.log('텔레그램 봇 · ' + where + ': ' + tg_scrub_(msg)); } catch (e) {} }
+function brfBuild_() { nxLightWrite_('브리핑'); }

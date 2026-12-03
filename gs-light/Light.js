@@ -65,9 +65,97 @@ function lightProps_() {
   };
 }
 
+// ===== [2026-12-03 서버 여는 시간 ㉠] 텔레그램 봇 받는 길 =====
+// 세무사님 「권장대로, 커푸배」(총괄관리자/_기록/서버여는시간_줄이기_검토서_20261203.html) — job 서버는 여는 데만 약 7.6초라 「오늘 일정은?」이 10초쯤 걸렸다.
+//  텔레그램이 말을 이 서버로 보내고, 읽기만 하는 짧은 명령(도움·오늘·내일·마감·예약·진행·상태·사건 고르기·일반)은 여기서 바로 답한다.
+//  그 밖(알림 단추 답·메모 적기·서류 받음·넥스 질문·이음챗 답장·음성·고친 글·민감한 말 지우기)과 여기서 하다 막힌 것은
+//  받은 그대로 job 서버(같은 비밀 표 ?tg=)로 넘긴다 — 처리 규칙은 job 서버 한 곳(Telegram.js tg_handleUpdate_).
+//  봇 설정(열쇠·비밀 표·대화방)은 job 서버가 받는 길을 걸 때 넣어 준다(light_tgCfg_). 「지금 사건」은 작업관리 시트 「_봇상태」 칸(두 서버 같이).
+var LIGHT_TG_KEYS_ = ['TG_BOT_TOKEN', 'TG_HOOK_SECRET', 'TG_CHAT_ID', 'TG_OWNER_ID', 'TG_TOPIC_WORK', 'TG_TOPIC_SYS'];
+var LIGHT_TG_READ_ = { help: 1, today: 1, tomorrow: 1, deadline: 1, bookings: 1, active: 1, status: 1, 'case': 1, general: 1 };
+var LIGHT_TG_NOTES_ = []; // 답한 뒤 job 서버 넥스 대화에 남길 줄(readonly-overrides.txt의 tg_convNote_가 여기에 모음)
+// 봇 코드(Generated.js tg_*)가 보는 속성 — 이 서버 속성의 봇 설정만, 쓰기는 하지 않는다
+function light_tgProps_() {
+  var P = PropertiesService.getScriptProperties();
+  return {
+    getProperty: function (k) { return LIGHT_TG_KEYS_.indexOf(k) !== -1 ? P.getProperty(k) : null; },
+    setProperty: function () { nxLightWrite_('속성 쓰기'); },
+    deleteProperty: function () { nxLightWrite_('속성 지우기'); }
+  };
+}
+// job 서버가 봇 설정을 넣음 — 거울 파일(_속성거울.json)에 job 서버가 잠깐 적은 일회용 표와 같고 3분 안일 때만
+function light_tgCfg_(body) {
+  var want = String(body.nonce || '');
+  if (!/^[0-9a-f]{32}$/.test(want)) return { ok: false, error: '표 형식 오류' };
+  var got = [];
+  try { got = String(lightProps_().getProperty('TG_LIGHT_NONCE') || '').split('|'); } catch (e) { return { ok: false, error: '거울 파일을 못 읽음' }; }
+  if (got[0] !== want || !(Date.now() - Number(got[1] || 0) < 180000)) return { ok: false, error: '표가 맞지 않음' };
+  var P = PropertiesService.getScriptProperties(), cfg = body.__tgCfg || {}, n = 0;
+  LIGHT_TG_KEYS_.forEach(function (k) { if (cfg[k]) { P.setProperty(k, String(cfg[k])); n++; } else P.deleteProperty(k); });
+  return { ok: true, keys: n };
+}
+// 마지막으로 여기서 답한 때·걸린 시간(설정 칸 표시용 — 비밀값 없음)
+function light_tgStat_() {
+  var last = null; try { last = JSON.parse(CacheService.getScriptCache().get('tg_last') || 'null'); } catch (e) { last = null; }
+  return { ok: true, ready: !!PropertiesService.getScriptProperties().getProperty('TG_HOOK_SECRET'), last: last };
+}
+function light_tg_(e, body) {
+  var out = HtmlService.createHtmlOutput('ok'); // 글자 응답은 구글이 302로 돌려 텔레그램이 실패로 센다(job 서버 tg_webhook_와 같은 까닭)
+  try {
+    var sec = PropertiesService.getScriptProperties().getProperty('TG_HOOK_SECRET');
+    if (!sec || !body || e.parameter.tg !== sec || body.update_id == null) return out;
+    var cache = CacheService.getScriptCache(), uk = 'tgu_' + body.update_id;
+    if (cache.get(uk)) return out; // 같은 갱신이 다시 오면 한 번만
+    cache.put(uk, '1', 21600);
+    var t0 = Date.now(), r = null;
+    try { r = light_tgHandle_(body); } catch (err) { console.log('봇 짧은 명령 — 여기서 못 함: ' + (err && err.message || err)); r = null; }
+    if (!r) { light_tgForward_(sec, body); return out; }
+    try { cache.put('tg_last', JSON.stringify({ at: Utilities.formatDate(new Date(), 'Asia/Seoul', 'MM-dd HH:mm'), ms: Date.now() - t0, k: r.k }), 21600); } catch (x) {}
+    if (LIGHT_TG_NOTES_.length) light_tgForward_(sec, { __tgNotes: LIGHT_TG_NOTES_ }); // 답은 이미 나감 — 넥스 대화 기록은 job 서버가
+  } catch (err) { console.log('봇 받는 길 오류: ' + (err && err.message || err)); }
+  return out;
+}
+// 여기서 답하면 {k}, 못 하면(넘길 것) null. 답을 보내기 전에는 아무것도 바꾸지 않는다(「사건 고르기」의 지금 사건 칸만 예외 — 넘겨도 같은 값).
+function light_tgHandle_(u) {
+  if (u.callback_query) {
+    var cq = u.callback_query, parts = String(cq.data || '').split('|');
+    if (parts[0] !== 'cs') return null; // 알림 답·메모 적기·시험·이음챗 단추는 job 서버
+    var pend = null; try { pend = JSON.parse(CacheService.getScriptCache().get('tgpk_' + parts[2]) || 'null'); } catch (x) { pend = null; }
+    if (!pend || !LIGHT_TG_READ_[pend.k]) return null; // job 서버가 낸 사건 후보(서류 받음 등)
+    var chat = String(cq.message && cq.message.chat && cq.message.chat.id || '');
+    if (!tg_isOwner_(chat, cq.from && cq.from.id)) return null;
+    var c = tg_caseById_(parts[1]);
+    var rc = c ? tg_runOnCase_(pend, c) : { text: '그 사건을 찾지 못했습니다(완료됐거나 지워졌을 수 있음).' };
+    tg_api_('answerCallbackQuery', { callback_query_id: cq.id });
+    tg_api_('editMessageReplyMarkup', { chat_id: chat, message_id: cq.message.message_id, reply_markup: { inline_keyboard: [] } });
+    return light_tgReply_(rc, cq.message && cq.message.message_thread_id ? String(cq.message.message_thread_id) : '') ? { k: 'cs' } : null;
+  }
+  var m = u.message; // 고친 글(edited_message)·답장·음성·사진 글은 job 서버
+  if (!m || !m.chat || !m.text || m.reply_to_message) return null;
+  if (!tg_isOwner_(m.chat.id, m.from && m.from.id)) return null;
+  var text = String(m.text);
+  if (tg_filter_(text) !== text || /^\/start\b/.test(text)) return null; // 민감한 말 지우기·시작 인사는 job 서버
+  var cmd = tg_parseCmd_(text);
+  if (!cmd || !LIGHT_TG_READ_[cmd.k]) return null;
+  var r = tg_runCmd_(cmd);
+  if (!r || !r.text || /을 읽지 못함/.test(r.text)) return null; // 여기서 달력·예약·사건을 못 읽었으면 job 서버가 다시
+  return light_tgReply_(r, m.message_thread_id ? String(m.message_thread_id) : '') ? { k: cmd.k } : null;
+}
+function light_tgReply_(r, thread) {
+  var s = tg_send_(r.text, { thread: thread, buttons: r.buttons || null });
+  if (!s.ok) return false; // 보내지 못했으면 job 서버가 다시(열쇠가 아직 없을 때 등)
+  if (r.note) LIGHT_TG_NOTES_.push({ caseId: r.note.caseId || '', name: r.note.name || '', q: r.note.q || '', a: r.text });
+  return true;
+}
+function light_tgForward_(sec, body) {
+  try { UrlFetchApp.fetch(LIGHT_MAIN_URL_ + '?tg=' + encodeURIComponent(sec), { method: 'post', contentType: 'application/json', payload: JSON.stringify(body), muteHttpExceptions: true }); }
+  catch (err) { console.log('job 서버로 넘기기 실패: ' + (err && err.message || err)); }
+}
+
 function doGet(e) {
   // 편집기에서 doGet을 한 번 실행하면(e 없음) 구글 권한 승인 창이 뜬다 — 처음 설치할 때 한 번만.
-  if (!e) { SpreadsheetApp.openById(WORK_SHEET_ID).getName(); UrlFetchApp.fetch(LIGHT_MAIN_URL_ + '?ping=1', { muteHttpExceptions: true }); return; }
+  // [2026-12-03] 텔레그램 「오늘」·「내일」이 달력을 읽으므로 달력 읽기 권한도 여기서 승인받는다(appsscript.json calendar.readonly)
+  if (!e) { SpreadsheetApp.openById(WORK_SHEET_ID).getName(); CalendarApp.getDefaultCalendar().getName(); UrlFetchApp.fetch(LIGHT_MAIN_URL_ + '?ping=1', { muteHttpExceptions: true }); return; }
   return jsonResponse({ status: 'ok', server: 'job-light' });
 }
 
@@ -76,6 +164,10 @@ function doGet(e) {
 //  (이 서버는 속성을 못 씀). job 1분 틱이 30분마다 __uwStats로 받아 적는다 — 숫자만, 고객 자료 없음.
 function doPost(e) {
   var b0 = null; try { b0 = JSON.parse(e.postData.contents); } catch (err) { b0 = null; }
+  // [2026-12-03 서버 여는 시간 ㉠] 텔레그램 봇 받는 길 — 아래 「텔레그램 봇」 묶음
+  if (e && e.parameter && e.parameter.tg) return light_tg_(e, b0);
+  if (b0 && b0.__tgCfg) return jsonResponse(light_tgCfg_(b0));
+  if (b0 && b0.__tgStat) return jsonResponse(light_tgStat_());
   if (b0 && b0.__uwStats) return jsonResponse(light_uwStats_());
   var isWait = !!(b0 && (b0.action === 'eum_wait' || (b0.__eumAdm && b0.__eumAdm.op === 'wait')));
   if (!isWait) return light_doPostCore_(e);

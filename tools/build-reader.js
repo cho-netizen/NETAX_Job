@@ -113,6 +113,8 @@ const head = [
 const body = picked.map((c) => '// ── ' + c.file + ':' + c.start + (c.names.length ? ' ' + c.names.join(', ') : '') + '\n' + c.text).join('\n\n');
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
 fs.writeFileSync(OUT, head + body + '\n', 'utf8');
+// [2026-12-03 서버 여는 시간 ㉢] 넥스 도구 설명표(DRIVE_TOOLS)는 gs-backend/NexTools.html에서 쓸 때 읽는다 — 직결 흉내 층의 HtmlService가 dist에서 찾도록 같이 둔다
+if (fs.existsSync(path.join(SRC_DIR, 'NexTools.html'))) fs.copyFileSync(path.join(SRC_DIR, 'NexTools.html'), path.join(path.dirname(OUT), 'NexTools.html'));
 
 const fromFiles = {};
 picked.forEach((c) => { fromFiles[c.file] = (fromFiles[c.file] || 0) + 1; });
