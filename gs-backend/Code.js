@@ -5349,6 +5349,8 @@ function dispatchClientAction0_(body) {
   if (body.action === 'self_check_last') return jsonResponse(selfCheckLast_());
   if (body.action === 'improve_report_run') return jsonResponse(buildImprovementReport_());
   if (body.action === 'improve_report_get') return jsonResponse(getImprovementReport_());
+  if (body.action === 'selfimp_get') return jsonResponse(si_get_(body)); // [2026-12-03] 셀프개선 장부 — 설정 › 운영·반영 탭 「셀프개선 장부」 카드
+  if (body.action === 'selfimp_set') return jsonResponse(si_set_(body)); // 넘김·닫음(까닭 필수)·다시 열기
   if (body.action === 'system_audit_run') return jsonResponse(runNightlySystemAudit(true, { flaggedOnly: !!body.flaggedOnly }) || { success: true });
   if (body.action === 'improve_request_add') return jsonResponse(improve_addRequest_(body));
   // [2026.10.13] AI 회의(2026.10.19 재편)·개발자↔사용자 소통·2중 검증(Federation.js, docs/ai-federation.md)
@@ -37745,6 +37747,17 @@ function buildImprovementReport_() {
     .map(function (g) { g.usd = Math.round(g.usd * 1e4) / 1e4; return g; });
   const paidByKind = {};
   paid.forEach(function (p) { const k = p.kind || 'chat'; paidByKind[k] = paidByKind[k] || { n: 0, usd: 0 }; paidByKind[k].n++; paidByKind[k].usd = Math.round((paidByKind[k].usd + (+p.usd || 0)) * 1e4) / 1e4; });
+  // [2026-12-03 셀프개선 장부 · 넥스작업 GAS화 갈래] 반복 묶기가 대화(chat)만 보던 것을 넥스 일 모든 종류로 넓힘 — 종류별로 같은 꼴이 3번 넘게 돈 것(0원 이 아닌 것)
+  //  (12-03 전수조사: 같은 주 사건처리 AI 287번·9.41달러는 그물에 안 걸려 「GAS화 후보 0건」으로 보였음)
+  const GASIFY_LABEL_ = { 'caseproc-ai': '사건처리 AI', autofill: '세액계산 자동채우기', consult: '상담 녹음 요약', cx: '교차검증 AI', crosscheck: '세액 2중 검증', tg_voice: '텔레그램 음성', preread: '넥스 미리 읽기', qsolve: '넥스 물음 풀기', moment: '넥스 중요한 순간', nightreview: '밤 검토서 갱신', telegram: '텔레그램 넥스' };
+  const gzG = {};
+  paid.filter(function (p) { return (p.kind || 'chat') !== 'chat' && (+p.usd || 0) > 0; }).forEach(function (p) {
+    const q = improve_maskPeople_(p.q, peopleNames), norm = q.replace(/\[[^\]]*\]/g, '').replace(/\([^)]*\)/g, '').replace(/[—–-].*$/, '').replace(/\d+/g, '').replace(/\s+/g, '').slice(0, 18);
+    const key = p.kind + '|' + norm, g = gzG[key] || (gzG[key] = { kind: p.kind, label: GASIFY_LABEL_[p.kind] || p.kind, pattern: norm, count: 0, usd: 0, sample: q.slice(0, 60) });
+    g.count++; g.usd += (+p.usd || 0);
+  });
+  const gasifyRepeats = Object.keys(gzG).map(function (k) { return gzG[k]; }).filter(function (g) { return g.count >= 3; }).sort(function (a, b) { return b.usd - a.usd; }).slice(0, 15)
+    .map(function (g) { g.usd = Math.round(g.usd * 1e4) / 1e4; g.krw = Math.round(g.usd * 1400); return g; });
   // 자가점검
   const sc = selfCheckLast_();
   const scFails = sc.last ? (sc.last.items || []).filter(function (x) { return !x.ok; }).map(function (x) { return x.name + ': ' + x.msg; }) : [];
@@ -37761,8 +37774,8 @@ function buildImprovementReport_() {
   // [2026.10.09] 세무사님 개선요구사항·바뀐 지침(AI 점검 대기)
   // [2026.10.20] 예전엔 최근 8일 요청만 담아 그 안에 못 고친 요청이 루틴에서 빠졌다 — 이제 끝나지 않은 요청(접수·재오픈) 전부, 오래된 순·며칠째(days).
   //   반영됨(세무사님 확인 전)은 다시 고칠 대상이 아니라 requestsAwaitingConfirm으로 따로 싣는다(Federation.js commRequestsAll_).
-  let requests = [], requestsAwaitingConfirm = [];
-  try { const ra = commRequestsAll_().open; requests = ra.filter(function (r) { return r.status !== '반영됨' && r.status !== '고침'; }); requestsAwaitingConfirm = ra.filter(function (r) { return r.status === '반영됨' || r.status === '고침'; }); } catch (e) {} // [2026.10.28] 고침(배포 대기)도 다시 고칠 거리가 아님
+  let requests = [], requestsAwaitingConfirm = [], requestsOk = false;
+  try { const ra = commRequestsAll_().open; requestsOk = true; requests = ra.filter(function (r) { return r.status !== '반영됨' && r.status !== '고침'; }); requestsAwaitingConfirm = ra.filter(function (r) { return r.status === '반영됨' || r.status === '고침'; }); } catch (e) {} // [2026.10.28] 고침(배포 대기)도 다시 고칠 거리가 아님
   // [2026.10.20] "지침 바뀜(AUDIT_PENDING)" 대신 실제 지침 점검 결과(SysAudit.js SYS_AUDIT_LAST) — 세무사님 확인용(코드 수정 대상 아님)
   let auditLine = '';
   try {
@@ -37796,11 +37809,13 @@ function buildImprovementReport_() {
       'templates(📚 템플릿 순환)는 매주 볼 것: 공통추가제목(사본 여럿에 공통으로 새로 생긴 제목)·늘빈칸(아무도 안 채우는 칸)·새문단후보(자주 나오는데 문단 라이브러리에 없는 쟁점)를 보고 gs-backend/templates/(보고서·의뢰서·문단 md)에 수정안을 PR로 올린다. 반드시 templates.현재원문[종류][i].text(지금 드라이브 원문)에서 출발해 고치고, gs-backend/templates/_index.txt의 그 파일 줄 두 번째 칸을 templates.현재원문의 md5로 바꾼다(「수정 반영」 때 드라이브가 그 값과 같아야만 덮어씀 — 세무사님 직접 수정 보호). 새 문단은 기존 문단 머리말 형식(<!-- 문단정보 제목/세목/추천/조문 -->)·{변수}·{AI: …}를 따르고, 법령 내용은 현행 조문을 확인해 쓴다. 고객 이름·금액은 넣지 않는다. 바꿀 것이 없으면 PR을 만들지 않는다.'
     ],
     requests: requests,
+    requestsOk: requestsOk, // [2026-12-03 셀프개선 장부] 요청을 읽었을 때만 「안 보이는 요청 = 세무사님 확인 끝」으로 셈
     requestsAwaitingConfirm: requestsAwaitingConfirm,
     auditPending: auditLine,
     selfCheck: { at: sc.last ? sc.last.at : null, fresh: sc.fresh, fails: scFails },
     errors: errors,
     paid: { totalUsd: Math.round(paidTotal * 1e4) / 1e4, totalKrw: Math.round(paidTotal * 1400), byKind: paidByKind, repeats: paidRepeats },
+    gasify: { byKind: paidByKind, repeats: gasifyRepeats }, // [2026-12-03] 넥스작업 GAS화 — 종류별 같은 꼴 반복(장부 출처 「넥스작업 GAS화」)
     perf: perf
   };
   // [2026.10.13] 템플릿 사용 통계(토큰 0) — 실패해도 보고서 나머지는 그대로
@@ -37844,7 +37859,7 @@ function buildImprovementReport_() {
   } catch (e) { report.selfHeal = { error: String(e && e.message || e).slice(0, 200) }; }
   // [2026.10.14] 정답지 점검(AnswerKey.js, 토큰 0) — 세무사님이 확인한 정답과 "이 사건 처리하자" 결과가 다른 칸·필요 없는 질문
   try {
-    var ak = answerKeyForReport_();
+    var ak = null; // [2026-12-03 셀프개선 장부 ㉤] 정답지 점검은 버린 잣대 — 머리줄·안내·장부에서 뺌(기록 파일 _정답지점검결과.json은 그대로)
     if (ak) {
       report.answerKey = ak;
       ak.fails.forEach(function (f) { headline.unshift('정답지 점검 불일치(사건 ' + f.caseId + ') — ' + (f.error || ('다른 칸 ' + f.fields.length + '·필요 없는 질문 ' + f.extra.length + '·빠진 질문 ' + f.missing))); });
@@ -37915,6 +37930,13 @@ function buildImprovementReport_() {
     Object.keys(keep).forEach(function (k) { if (keep[k] !== undefined) saved[k] = keep[k]; });
     saved.masked = peopleNames.length;
   } catch (e) { saved = { error: '보고서 고객 정보 가리기 실패 — 내용 없이 저장: ' + String(e && e.message || e).slice(0, 200), generatedAt: new Date().toISOString(), candidateCount: 0 }; }
+  // [2026-12-03 셀프개선 장부] 가린 보고서로 장부(구글 시트)를 맞추고, 그 요약·열린 줄을 보고서에도 싣는다(주간 루틴이 번호 S-…로 일하게)
+  try {
+    if (!saved.error && typeof si_sync_ === 'function') {
+      saved.selfImprove = si_sync_(saved);
+      saved.guide = (saved.guide || []).concat(['selfImprove(셀프개선 장부 — 2026-12-03 세무사님 「셀프개선 항목을 효율적으로 관리하는 방안을 강구하라」): 모든 후보는 장부(구글 시트 「셀프개선 장부」)에 번호 S-…로 한 줄씩 있다. selfImprove.top이 지금 고칠 차례(급함·다시 생김·오래된 순). 고친 커밋·PR 제목에 "[개선#S-0001]"(요청이면 [요청#R…]도 함께)을 넣으면 배포 기록 때 장부가 「반영됨」으로, 7일 다시 안 보이면 「효과 확인」으로 바뀐다. 장부에서 「넘김」·「닫음」인 줄과 같은 것은 다시 조사하지 않는다.']);
+    }
+  } catch (e) { saved.selfImproveError = String(e && e.message || e).slice(0, 200); }
   try { improve_reportFile_().setContent(JSON.stringify(saved)); } catch (e) {}
   return { success: true, report: saved };
 }

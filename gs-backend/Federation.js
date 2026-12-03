@@ -207,6 +207,8 @@ function commRecordChanges_(fromSha) {
     // 반영된 커밋에 [요청#ID]가 있으면 그 요청을 "반영됨"으로
     var ids = {}; fresh.forEach(function (c) { (String(c.msg).match(/요청#([A-Za-z0-9-]+)/g) || []).forEach(function (t) { ids[t.replace('요청#', '')] = c.sha; }); });
     if (Object.keys(ids).length) commSetRequestStatus_(ids, '반영됨');
+    // [2026-12-03 셀프개선 장부] 커밋 제목 [개선#S-…]·장부 「고친 커밋」 칸과 같은 커밋 → 그 줄을 「반영됨」으로
+    try { if (typeof si_markShipped_ === 'function') si_markShipped_(fresh); } catch (e) {}
   } catch (e) { /* 기록 실패는 배포를 막지 않음 */ }
 }
 function commRecentChanges_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('NX_RECENT_CHANGES') || '[]'); } catch (e) { return []; } }
@@ -471,6 +473,16 @@ function commSeamList_() {
   var lookupKinds = function () { var j = (typeof JOB_AI_TOOLS_ !== 'undefined' ? JOB_AI_TOOLS_ : []).filter(function (t) { return t.name === 'job_lookup'; })[0]; return (j && j.input_schema && j.input_schema.properties && j.input_schema.properties.kind && j.input_schema.properties.kind.enum) || []; };
   var need = function (have, list, where) { var miss = list.filter(function (n) { return have.indexOf(n) === -1; }); return miss.length ? where + '에 없음: ' + miss.join(', ') : ''; };
   var seamList = [
+    // [2026-12-03 셀프개선 장부] 세무사님 「셀프개선 항목을 효율적으로 관리하는 방안을 강구하라」 — 밤 보고서 → 장부(시트) 맞추기 → 커밋 [개선#S-] 반영됨 → 대시보드·설정 카드·아침 브리핑·PC 세션 시작
+    { 길: '셀프개선 장부(밤 개선후보 보고서 → 장부 시트 맞추기 → 배포 기록 [개선#S-…] 반영됨 → 설정 「셀프개선 장부」 카드·대시보드 한 줄·아침 브리핑·PC 세션 시작 위 3줄)', fn: function () {
+      if (typeof si_sync_ !== 'function' || typeof si_markShipped_ !== 'function' || typeof si_get_ !== 'function' || typeof si_set_ !== 'function') return '셀프개선 장부 함수가 이 판에 없음';
+      if (String(buildImprovementReport_).indexOf('si_sync_') === -1) return '밤 개선후보 보고서가 장부를 맞추지 않음';
+      if (String(commRecordChanges_).indexOf('si_markShipped_') === -1) return '배포 기록이 [개선#S-…]를 반영됨으로 바꾸지 않음';
+      if (String(commStatus_).indexOf('si_summary_') === -1) return '대시보드 소통 상태에 장부 요약이 없음';
+      if (typeof brfNight_ === 'function' && String(brfNight_).indexOf('si_briefLine_') === -1) return '아침 브리핑에 셀프개선 줄이 없음';
+      if (String(buildImprovementReport_).indexOf('answerKeyForReport_()') !== -1) return '버린 잣대(정답지 점검)가 다시 보고서에 들어감';
+      return '';
+    } },
     // [2026-12-01 📊 무료 몫] 세무사님 「무료 용량에 여유가 있을 경우 다른 기능까지 추가로 반영할 지 여부도 판단해야」 — 밤 감시가 몫을 재고, 1분 틱·예약 실행이 걸린 시간을 더하고, 아침 브리핑·설정 표·넥스 조회(usage)가 같은 결과를 읽는다
     { 길: '무료 몫 지켜보기(밤 감시 → 몫 재기 → 아침 브리핑·텔레그램·설정 「📊 무료 몫」·넥스 job_lookup usage, 1분 틱·예약 실행 → 하루 합)', fn: function () {
       if (typeof uwMeasure_ !== 'function' || typeof uwRunNightly_ !== 'function' || typeof uwBrief_ !== 'function' || typeof uwNexLookup_ !== 'function') return '무료 몫 함수가 이 판에 없음';
@@ -1275,7 +1287,7 @@ function commStatus_() {
     return { success: true, changes: commRecentChanges_().slice(0, 12), requests: reqs, openRequests: ra.open, doneRequests: ra.done,
     oldestDays: ra.open.length ? ra.open[0].days : 0, urgent: ra.open.filter(function (r) { return r.urgent && /접수|재오픈/.test(r.status); }).length,
     toConfirm: ra.open.filter(function (r) { return r.status === '반영됨'; }).length, questions: commDevQuestions_(), registry: aiRegistryList_(), dispatch: AI_DISPATCH_TABLE_,
-    routine: commRoutineLog_(), uploads: (function () { try { return typeof custUploadsRecent_ === 'function' ? custUploadsRecent_(7) : []; } catch (e) { return []; } })(), // [2026.10.22] 고객이 올린 서류(최근 7일)
+    routine: commRoutineLog_(), selfImp: (function () { try { return typeof si_summary_ === 'function' ? si_summary_() : null; } catch (e) { return null; } })(), /* [2026-12-03] 셀프개선 장부 요약(대시보드 한 줄) */ uploads: (function () { try { return typeof custUploadsRecent_ === 'function' ? custUploadsRecent_(7) : []; } catch (e) { return []; } })(), // [2026.10.22] 고객이 올린 서류(최근 7일)
     kakaoErrors: (function () { try { return kakaoErrorsRecent_(7); } catch (e) { return []; } })(), // [2026.10.22] 카카오 봇 오류(최근 7일)
     bgFailed: (function () { try { return bgqFailedList_(); } catch (e) { return []; } })(),
     autoNotices: (function () { try { return typeof awNoticeList_ === 'function' ? awNoticeList_() : []; } catch (e) { return []; } })(), autoNightly: (function () { try { return typeof awNightlyLast_ === 'function' ? awNightlyLast_() : null; } catch (e) { return null; } })() }; // [2026.11.04 혼자 도는] 법령 개정 영향·기한·미수·멈춘 사건·공유 정리 // [2026.11.03] 뒤에서 할 일(문자·달력 등) 세 번 실패한 것

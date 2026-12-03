@@ -424,6 +424,133 @@
       <div class="nx-help">시스템이 바깥 서비스에 들어갈 때 쓰는 열쇠 목록입니다. 값은 끝 4자리까지만 보이고, 시스템 전용 열쇠는 「넣어짐」만 보입니다. 넣기·바꾸기는 먼저 시험해 보고 맞을 때만 저장합니다. 매일 밤 감시가 같은 목록을 봅니다.</div>
       <div id="saKeyBox"><div class="settings-tool-desc">열쇠 목록 불러오는 중…</div></div>
     </div>
+    <!-- [2026-12-03 셀프개선 장부] 세무사님 「셀프개선 항목을 효율적으로 관리하는 방안을 강구하라」 → 계획서 → 「권장대로 커푸배」.
+         밤마다 찾은 고칠 거리를 번호(S-…)로 한 줄씩 따라가는 장부(구글 시트)를 여기서 봄 — 「운영 버전·오류 기록」 카드의 「개선 후보」 단추가 하던 일을 옮겨 옴(㉡) -->
+    <div class="card" data-sttab="3" id="stSelfImpCard">
+      <h3>셀프개선 장부</h3>
+      <div class="nx-help">밤마다 찾은 고칠 거리(건의·오류·자가점검·배포 직후 점검·넥스작업 GAS화 등)를 번호(S-…)로 한 줄씩 따라갑니다 — 새로 → 고치는 중 → 반영됨 → 효과 확인. 줄을 누르면 내용·날짜가 펼쳐지고, 「넘김」·「닫음」은 까닭을 적어야 눌립니다. AI 비용 0.</div>
+      <div id="siSum" class="settings-tool-desc" style="margin:0 0 8px; padding:6px 8px; border:1px solid var(--line); border-radius:6px;">셀프개선 장부를 불러오는 중…</div>
+      <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px; align-items:center;">
+        <select id="siFView" title="보기"><option value="open">열린 것</option><option value="shipped">반영됨(효과 확인 기다림)</option><option value="done" title="효과 확인·넘김·닫음·안 보임">끝난 것</option><option value="all">전체</option></select>
+        <select id="siFSrc" title="출처"><option value="">출처 모두</option></select>
+        <select id="siFWho" title="누가"><option value="">누가 모두</option><option>Claude</option><option>세무사님</option><option>지침</option><option>바깥</option></select>
+        <select id="siFPri" title="급함"><option value="">급함 모두</option><option value="1">1 급함</option><option value="2">2 보통</option><option value="3">3 나중</option></select>
+        <button type="button" class="ghost-btn" id="siBtnRefresh" title="최근 7일 오류·유료 AI·자가점검·건의 등을 다시 모아 장부를 맞춥니다(매일 밤 자동으로도 돔, AI 비용 0)">다시 맞추기</button>
+        <a id="siSheetLink" href="#" target="_blank" rel="noopener" style="font-size:13px; display:none;">시트로 열기</a>
+      </div>
+      <div id="siList" class="settings-tool-desc"></div>
+    </div>
+<style>
+  /* 좁은 화면(휴대폰)에서는 한 줄 머리(급함·번호·상태·일째) 아래로 내용을 내려 한 글자로 잘리지 않게 */
+  @media (max-width: 640px) { #siList .si-h { flex-wrap: wrap; row-gap: 2px; } #siList .si-t { order: 9; flex: 1 1 100% !important; white-space: normal !important; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; } }
+</style>
+<script>
+  // [2026-12-03 셀프개선 장부] 카드가 보일 때 한 번 불러옴(로그인 표가 있을 때만 서버를 부름 — 로그인 전 호출 금지)
+  (function(){
+    var card = document.getElementById('stSelfImpCard'); if (!card) return;
+    var sumBox = document.getElementById('siSum'), list = document.getElementById('siList'), link = document.getElementById('siSheetLink');
+    var fView = document.getElementById('siFView'), fSrc = document.getElementById('siFSrc'), fWho = document.getElementById('siFWho'), fPri = document.getElementById('siFPri');
+    var rows = [], sum = null, loaded = false, openId = '';
+    var esc = function(t){ return typeof escapeHtml === 'function' ? escapeHtml(String(t == null ? '' : t)) : String(t == null ? '' : t).replace(/[&<>"]/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+    var OPEN = { '새로': 1, '고치는 중': 1, '다시 생김': 1 };
+    var STC = { '새로': '#1a73e8', '고치는 중': '#e37400', '다시 생김': '#b3261e', '반영됨': '#188038', '효과 확인': '#5f6368', '넘김': '#5f6368', '닫음': '#5f6368', '안 보임': '#9aa0a6' };
+    var PRI = { 1: '<span style="color:#b3261e; font-weight:600;">1 급함</span>', 2: '<span>2 보통</span>', 3: '<span style="color:var(--sub);">3 나중</span>' };
+    function tokenOk(){ try { return !!sessionStorage.getItem('nxManageSessionToken'); } catch (e) { return true; } }
+    function sumHtml(s){
+      if (!s) return '아직 장부가 없습니다 — 「다시 맞추기」를 누르거나 오늘 밤 점검 뒤에 생깁니다.';
+      var c = s.count || {}, rt = s.routine;
+      var bits = ['새로 <b>' + (c['새로'] || 0) + '</b>', '고치는 중 <b>' + (c['고치는 중'] || 0) + '</b>', '반영됨(확인 기다림) <b>' + (c['반영됨'] || 0) + '</b>', '다시 생김 <b' + ((c['다시 생김'] || 0) ? ' style="color:#b3261e;"' : '') + '>' + (c['다시 생김'] || 0) + '</b>', '이번 달 효과 확인 <b>' + (s.okMonth || 0) + '</b>'];
+      if (s.urgent) bits.unshift('<span style="color:#b3261e;">급함 <b>' + s.urgent + '</b></span>');
+      if (rt && rt.weeks >= 1) bits.push('<span style="color:#b3261e;">주간 루틴 ' + rt.weeks + '주째 안 돎(마지막 ' + esc(String(rt.date).slice(5)) + ')</span>');
+      return bits.join(' · ') + (s.oldest ? ' · 가장 오래 묵은 것 ' + s.oldest + '일' : '') + '<div style="font-size:12px; color:var(--sub); margin-top:2px;">맞춘 때 ' + esc(String(s.at || '').slice(5)) + ' · 전체 ' + (s.total || rows.length) + '줄</div>';
+    }
+    function fillSrc(){
+      var have = {}, cur = fSrc.value; rows.forEach(function(o){ have[o.src] = 1; });
+      fSrc.innerHTML = '<option value="">출처 모두</option>' + Object.keys(have).sort().map(function(k){ return '<option' + (k === cur ? ' selected' : '') + '>' + esc(k) + '</option>'; }).join('');
+    }
+    function pass(o){
+      var v = fView.value;
+      if (v === 'open' && !OPEN[o.status]) return false;
+      if (v === 'shipped' && o.status !== '반영됨') return false;
+      if (v === 'done' && (OPEN[o.status] || o.status === '반영됨')) return false;
+      if (fSrc.value && o.src !== fSrc.value) return false;
+      if (fWho.value && o.who !== fWho.value) return false;
+      if (fPri.value && String(o.pri) !== fPri.value) return false;
+      return true;
+    }
+    function detail(o){
+      var kv = function(k, v){ return v ? '<div><span style="color:var(--sub);">' + k + '</span> ' + esc(v) + '</div>' : ''; };
+      var acts = '';
+      if (OPEN[o.status] || o.status === '반영됨') acts = '<div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:6px;"><input type="text" data-siwhy placeholder="까닭(넘김·닫음에 꼭 적기)" style="flex:1; min-width:160px;"><button type="button" class="ghost-btn sm" data-siact="넘김" disabled>넘김</button><button type="button" class="ghost-btn sm" data-siact="닫음" disabled>닫음</button>' + (o.status === '반영됨' ? '<button type="button" class="ghost-btn sm" data-siact="효과 확인" title="효과 잣대대로 좋아진 것을 확인하셨으면">효과 확인</button>' : '') + '</div>';
+      else acts = '<div style="margin-top:6px;"><button type="button" class="ghost-btn sm" data-siact="새로">다시 열기</button></div>';
+      return '<div style="padding:6px 0 4px 8px; font-size:12.5px; line-height:1.55; overflow-wrap:anywhere;">'
+        + '<div style="white-space:pre-wrap;">' + esc(o.text) + '</div>'
+        + kv('누가', o.who) + kv('효과 잣대', o.effect) + kv('까닭', o.why) + kv('요청 번호', o.req) + kv('고친 커밋', o.commit)
+        + '<div><span style="color:var(--sub);">날짜</span> 처음 ' + esc(o.first) + ' · 마지막 ' + esc(o.last) + ' · 본 날 ' + (o.seen || 0) + '번' + (o.shipped ? ' · 반영 ' + esc(o.shipped) : '') + (o.confirmed ? ' · 효과 확인 ' + esc(o.confirmed) : '') + '</div>'
+        + acts + '</div>';
+    }
+    function draw(){
+      var vis = rows.filter(pass);
+      if (!rows.length){ list.innerHTML = ''; return; }
+      list.innerHTML = (vis.length ? '' : '<div style="padding:6px 0; color:var(--sub);">이 보기에 맞는 줄이 없습니다.</div>') + vis.slice(0, 200).map(function(o){
+        var on = o.id === openId;
+        return '<div data-sirow="' + esc(o.id) + '" style="border-top:1px solid var(--line); padding:5px 2px;">'
+          + '<div data-sitoggle class="si-h" style="display:flex; gap:8px; align-items:baseline; cursor:pointer; font-size:13px;">'
+          + '<span style="flex:0 0 52px; font-size:12px;">' + (PRI[o.pri] || PRI[2]) + '</span>'
+          + '<b style="flex:0 0 56px;">' + esc(o.id) + '</b>'
+          + '<span class="si-t" style="flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="' + esc(o.text) + '">' + esc(o.src) + ' — ' + esc(o.text) + '</span>'
+          + '<span style="flex:0 0 auto; color:' + (STC[o.status] || 'inherit') + '; font-size:12px;">' + esc(o.status) + '</span>'
+          + '<span style="flex:0 0 auto; color:var(--sub); font-size:12px;">' + (o.days || 0) + '일째</span></div>'
+          + (on ? detail(o) : '') + '</div>';
+      }).join('') + (vis.length > 200 ? '<div style="padding:6px 0; color:var(--sub);">… 그 밖 ' + (vis.length - 200) + '줄은 시트에서</div>' : '');
+    }
+    function render(res){
+      if (!res || res.ok === false){ sumBox.textContent = '장부를 불러오지 못했습니다' + (res && res.error ? ': ' + res.error : ''); return; }
+      rows = res.rows || []; sum = res.summary;
+      sumBox.innerHTML = sumHtml(sum);
+      if (sum && sum.url){ link.href = sum.url; link.style.display = ''; }
+      fillSrc(); draw();
+    }
+    function load(){
+      if (!tokenOk()) return;
+      loaded = true;
+      callGas('selfimp_get', {}).then(render).catch(function(e){ sumBox.textContent = '장부를 불러오지 못했습니다: ' + (e && e.message ? e.message : e); loaded = false; });
+    }
+    if ('IntersectionObserver' in window) new IntersectionObserver(function(en){ en.forEach(function(x){ if (x.isIntersecting && !loaded) load(); }); }).observe(card);
+    [fView, fSrc, fWho, fPri].forEach(function(el){ el.addEventListener('change', draw); });
+    document.getElementById('siBtnRefresh').addEventListener('click', function(){
+      var b = this; b.disabled = true; sumBox.textContent = '🛠 최근 7일 고칠 거리를 모아 장부를 맞추는 중…(1~2분)';
+      callGas('improve_report_run', {}).then(function(){ return callGas('selfimp_get', {}); }).then(function(res){ render(res); if (typeof toast === 'function') toast('셀프개선 장부를 맞췄습니다'); })
+        .catch(function(e){ sumBox.textContent = '장부를 맞추지 못했습니다: ' + (e && e.message ? e.message : e); }).then(function(){ b.disabled = false; });
+    });
+    list.addEventListener('input', function(ev){
+      var inp = ev.target.closest && ev.target.closest('[data-siwhy]'); if (!inp) return;
+      var box = inp.parentNode; Array.prototype.forEach.call(box.querySelectorAll('[data-siact="넘김"],[data-siact="닫음"]'), function(b){ b.disabled = !inp.value.trim(); });
+    });
+    list.addEventListener('keydown', function(ev){
+      var inp = ev.target.closest && ev.target.closest('[data-siwhy]'); if (!inp || ev.key !== 'Enter' || ev.isComposing) return;
+      ev.preventDefault(); var b = inp.parentNode.querySelector('[data-siact="넘김"]'); if (b && !b.disabled) b.click();
+    });
+    list.addEventListener('click', function(ev){
+      var act = ev.target.closest && ev.target.closest('[data-siact]');
+      var rowEl = ev.target.closest && ev.target.closest('[data-sirow]'); if (!rowEl) return;
+      var id = rowEl.getAttribute('data-sirow');
+      if (act){
+        var st = act.getAttribute('data-siact'), inp = rowEl.querySelector('[data-siwhy]'), why = inp ? inp.value.trim() : '';
+        if ((st === '넘김' || st === '닫음') && !why){ if (inp) inp.focus(); return; }
+        act.disabled = true;
+        callGas('selfimp_set', { id: id, status: st, why: why }).then(function(r){
+          if (!r || r.ok === false){ if (typeof toast === 'function') toast('바꾸지 못했습니다: ' + ((r && r.error) || '')); act.disabled = false; return; }
+          rows = rows.map(function(o){ if (o.id !== id) return o; var n = r.row || o; n.days = o.days; return n; });
+          sum = r.summary || sum; sumBox.innerHTML = sumHtml(sum); openId = ''; fillSrc(); draw();
+          if (typeof toast === 'function') toast(id + ' — ' + st);
+        }).catch(function(e){ act.disabled = false; if (typeof toast === 'function') toast('바꾸지 못했습니다: ' + (e && e.message ? e.message : e)); });
+        return;
+      }
+      if (ev.target.closest('[data-sitoggle]')){ openId = openId === id ? '' : id; draw(); }
+    });
+  })();
+</script>
     <div class="card" data-sttab="3" id="stBugCard">
       <h3>운영 버전·오류 기록</h3>
       <!-- [2026.10.20] 운영 버전·최근 반영 내역·진행 중인 반영·배포 직후 점검 — 세무사님 "잘난 너만 알면 되냐? 나도 알 수 있어야지" -->
@@ -434,7 +561,7 @@
         <button type="button" class="ghost-btn" id="stBtnBugClear">기록 비우기</button>
         <button type="button" class="ghost-btn" id="stBtnSaveTimes" title="저장할 때마다 걸린 시간 — 서버 안에서 걸린 시간(최근 6시간)과 이 기기에서 잰 왕복 시간(최근 100건), 뒤에서 할 일 남은 수">저장 걸린 시간</button>
         <button type="button" class="ghost-btn" id="stBtnSelfCheck" title="세액계산 엔진 정답 사례·사건/고객/예약/AI대화 읽기를 지금 점검합니다(AI 비용 0, 매일 밤 자동으로도 돔)">자가점검</button>
-        <button type="button" class="ghost-btn" id="stBtnImprove" title="최근 7일 오류·유료 AI 질문·자가점검·화면 속도를 모아 고칠 거리를 정리합니다(AI 비용 0, 매일 밤 자동으로도 돔). 고치는 건 웹 Claude Code(매주 월요일 아침 자동, 급하면 오늘 화면 「개선요구」 카드의 🚨 긴급)">개선 후보</button>
+        <!-- [2026-12-03] 「개선 후보」 단추는 아래 「셀프개선 장부」 카드로 옮김(계획서 ㉡) -->
         <button type="button" class="ghost-btn" id="stBtnGhPrs" title="주간 루틴(웹 Claude Code)이 깃허브에 올린 수정안을 여기서 보고 ✅ 승인·반영 또는 ✖ 반려합니다 — 깃허브 사이트에 가지 않아도 됩니다">수정안</button>
         <button type="button" class="ghost-btn" id="stBtnGhToken" title="승인·반려에 필요한 깃허브 열쇠(저장소 NETAX_Job 하나만, Contents·Pull requests 쓰기)를 넣습니다. 비워서 저장하면 지웁니다">깃허브 열쇠</button>
         <button type="button" class="ghost-btn" id="stBtnGhDeploy" title="웹 Claude Code가 깃허브에 올리고 세무사님이 승인(Merge)한 수정을 job에 반영합니다">수정 반영</button>
@@ -1254,16 +1381,7 @@
       bugList.textContent = '🏷 납세자·사건명 미리보기 중…(AI 비용 0)';
       step(true).catch(function(err){ bugList.textContent = '사건명 정리를 하지 못했습니다: ' + (err && err.message ? err.message : err); });
     });
-    document.getElementById('stBtnImprove').addEventListener('click', function(){
-      bugList.textContent = '🛠 개선 후보 정리 중…';
-      callGas('improve_report_run', {}).then(function(res){
-        var r = res && res.report;
-        if (!r){ bugList.textContent = '보고서를 받지 못했습니다.'; return; }
-        bugList.innerHTML = '<div style="margin-bottom:4px;"><b>' + (r.candidateCount ? '🛠 개선 후보 ' + r.candidateCount + '건' : '✅ 개선할 거리 없음') + '</b> · ' + escapeHtml(r.period + ' · ' + r.generatedAt) + '</div>'
-          + (r.headline || []).map(function(h){ return '<div style="padding:3px 0; border-top:1px solid var(--line);">' + escapeHtml(h) + '</div>'; }).join('')
-          + '<div style="padding:3px 0; border-top:1px solid var(--line); color:var(--sub);">유료 AI ' + (r.paid ? r.paid.totalKrw : 0) + '원(7일) · 고치기는 웹 Claude Code가 매주 월요일 아침 자동(급하면 오늘 화면 「개선요구」 카드에서 🚨 긴급으로 적기) → 「수정안」 단추에서 ✅ 승인·반영</div>';
-      }).catch(function(err){ bugList.textContent = '개선 후보를 만들지 못했습니다: ' + (err && err.message ? err.message : err); });
-    });
+    // [2026-12-03] 「개선 후보」 단추 처리는 「셀프개선 장부」 카드(siRefresh)로 옮김
     // [2026.10.09 토큰0] 🧾 지침 점검 — 밤에는 "지침 바뀜"만 표시하고, 유료 AI 점검은 이 버튼으로만
     document.getElementById('stBtnSysAudit').addEventListener('click', function(){
       nxConfirm_('🧾 업무관리자·지침 파일 점검을 할까요?\n\n유료 AI(Sonnet)가 지침 전체를 읽습니다 — 수백 원~1천 원 정도. 지침이 지난 점검 이후 바뀌지 않았으면 비용 없이 끝납니다.').then(function(ok){

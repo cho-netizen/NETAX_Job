@@ -1,0 +1,152 @@
+// [2026-12-03 셀프개선 장부] 흉내 시험 — node tools/selfimprove-check.js [실제 _개선후보.json 경로]
+//  SelfImprove.js를 그대로 싣고 시트·속성·드라이브·텔레그램을 흉내 낸다:
+//  새로 → 고치는 중 → 반영됨([개선#S-]·고친 커밋) → 효과 확인(7일) · 다시 생김 · 안 보임(14일) · 되살아남 · 요청 흐름 · 씨앗 · 넘김/닫음 까닭 · 긴급 텔레그램 · 브리핑 줄
+const fs = require('fs'), vm = require('vm'), path = require('path');
+const root = path.join(__dirname, '..');
+let pass = 0, fail = 0;
+const ok = (c, m) => { if (c) pass++; else { fail++; console.log('✗ ' + m); } };
+const SRC = fs.readFileSync(path.join(root, 'gs-backend/SelfImprove.js'), 'utf8');
+
+function env() {
+  const props = {}, tg = [], files = {};
+  let grid = []; // 시트 값(머리줄 포함)
+  let today = '2026-12-03', routineLast = { date: '2026-11-30' };
+  const range = (r, c, nr, nc) => ({
+    setValues: v => { for (let i = 0; i < nr; i++) { grid[r - 1 + i] = grid[r - 1 + i] || []; for (let j = 0; j < nc; j++) grid[r - 1 + i][c - 1 + j] = v[i][j]; } return range(r, c, nr, nc); },
+    getDisplayValues: () => { const o = []; for (let i = 0; i < nr; i++) { const row = []; for (let j = 0; j < nc; j++) row.push(String(((grid[r - 1 + i] || [])[c - 1 + j]) ?? '')); o.push(row); } return o; },
+    clearContent: () => { for (let i = 0; i < nr; i++) if (grid[r - 1 + i]) for (let j = 0; j < nc; j++) grid[r - 1 + i][c - 1 + j] = ''; },
+    setNumberFormat: () => range(r, c, nr, nc), setFontWeight: () => range(r, c, nr, nc), setHorizontalAlignment: () => range(r, c, nr, nc), setBackground: () => range(r, c, nr, nc), setDataValidation: () => {}
+  });
+  const sheet = { _name: 'Sheet1', setName(n) { this._name = n; }, getLastRow: () => { let n = 0; grid.forEach((r, i) => { if (r && r.some(x => String(x ?? '') !== '')) n = i + 1; }); return n; }, getRange: range, setFrozenRows() {}, setColumnWidth() {} };
+  const ss = { getId: () => 'SS1', getUrl: () => 'https://docs.google.com/spreadsheets/d/SS1', getSheetByName: n => (sheet._name === n ? sheet : null), getSheets: () => [sheet] };
+  const ctx = {
+    JSON, Math, Number, String, Object, Array, RegExp, Date, console, isNaN,
+    PropertiesService: { getScriptProperties: () => ({ getProperty: k => (k in props ? props[k] : null), setProperty: (k, v) => { props[k] = String(v); }, deleteProperty: k => { delete props[k]; } }) },
+    Utilities: { formatDate: (d, tz, f) => (f === 'yyyy-MM-dd' ? today : today + ' 02:10') },
+    SpreadsheetApp: { create: () => ss, openById: id => { if (id !== 'SS1') throw new Error('없음'); return ss; }, newDataValidation: () => ({ requireValueInList() { return this; }, setAllowInvalid() { return this; }, build() { return {}; } }) },
+    DriveApp: { getFileById: () => ({ moveTo() {} }) },
+    getChiefManagerFolder_: () => ({}),
+    ai_convFolder_: () => ({ getFilesByName: n => ({ hasNext: () => n in files, next: () => ({ setContent: t => { files[n] = t; } }) }), createFile: (n, t) => { files[n] = t; } }),
+    commRoutineLog_: () => ({ last: routineLast }),
+    withLock_: (ms, fn) => fn(), tg_ready_: () => true, tg_send_: t => { tg.push(t); return { ok: true }; }
+  };
+  vm.createContext(ctx); vm.runInContext(SRC, ctx);
+  return { ctx, props, tg, files, grid: () => grid, day: d => { today = d; }, rows: () => ctx.si_read_(ctx.si_book_().sh), routine: r => { routineLast = r; } };
+}
+const byFp = (e, fp) => e.rows().filter(o => o.fp === fp)[0];
+const err = (m, n) => ({ kind: 'js', where: 'dashboard', message: m, count: n || 2 });
+const R = o => Object.assign({ requestsOk: true, requests: [], requestsAwaitingConfirm: [], errors: [], selfCheck: { fails: [] }, paid: { repeats: [] }, headline: [] }, o || {});
+
+// 1. 처음 — 씨앗 20줄 + 후보
+let e = env();
+let s = e.ctx.si_sync_(R({ errors: [err('표가 없음 12')], requests: [{ id: 'R2611161717', at: '2026-11-16 17:17', text: '증여세 사건에서 엉뚱한 세목 계산', urgent: true, status: '접수' }] }));
+let rows = e.rows();
+ok(rows.filter(o => /^man:gasify:/.test(o.fp)).length === 20, '씨앗 20줄 ' + rows.filter(o => /^man:gasify:/.test(o.fp)).length);
+ok(rows.filter(o => /^man:gasify:[TB]/.test(o.fp) && o.status === '고치는 중' && o.commit === 'aea03342').length === 9, '당장 됨·보완하면 됨 9줄 고치는 중');
+ok(rows.filter(o => /^man:gasify:[NX]/.test(o.fp) && o.status === '닫음' && /넥스 몫/.test(o.why)).length === 11, '불가능·절대 안 됨 11줄 닫음');
+const errFp = 'err:js|dashboard|표가 없음 #';
+ok(byFp(e, errFp) && byFp(e, errFp).status === '새로' && byFp(e, errFp).pri === 2, '오류 새로·보통');
+const req = byFp(e, 'req:R2611161717');
+ok(req && req.pri === 1 && req.req === 'R2611161717', '긴급 건의 급함 1');
+ok(/^S-\d{4}$/.test(req.id), '번호 S-0000 꼴 ' + req.id);
+ok(new Set(rows.map(o => o.id)).size === rows.length, '번호 겹침 없음');
+ok(s.open >= 2 && s.urgent === 1 && s.top.length >= 1 && s.top[0].id === req.id, '요약 위 줄 = 긴급 건의 ' + JSON.stringify(s.top[0]));
+ok(e.files['_셀프개선_요약.json'] && JSON.parse(e.files['_셀프개선_요약.json']).top.length >= 1, 'PC 세션용 요약 파일');
+ok(e.tg.length === 1 && req.first === '2026-11-16', '처음 본 날 = 건의 날짜(11-16) — 이미 3일 넘어 첫날 한 번 알림 ' + req.first);
+// 2. 같은 날 다시 — 새 줄·본 횟수 그대로(멱등)
+const n1 = e.rows().length;
+e.ctx.si_sync_(R({ errors: [err('표가 없음 99')], requests: [{ id: 'R2611161717', text: '증여세', urgent: true, status: '접수' }] }));
+ok(e.rows().length === n1 && byFp(e, errFp).seen === 1, '같은 날 다시 돌려도 같음');
+// 3. 다음 날 — 본 횟수 오름
+e.day('2026-12-04'); e.ctx.si_sync_(R({ errors: [err('표가 없음 7')], requests: [{ id: 'R2611161717', text: '증여세', urgent: true, status: '접수' }] }));
+ok(byFp(e, errFp).seen === 2 && byFp(e, errFp).last === '2026-12-04', '다음 날 본 횟수 2');
+// 4. 긴급 3일 넘게 새로 → 하루 한 번 텔레그램
+e.day('2026-12-06'); e.ctx.si_sync_(R({ requests: [{ id: 'R2611161717', text: '증여세', urgent: true, status: '접수' }], errors: [err('표가 없음 1')] }));
+e.ctx.si_sync_(R({ requests: [{ id: 'R2611161717', text: '증여세', urgent: true, status: '접수' }], errors: [err('표가 없음 1')] }));
+ok(e.tg.length === 3 && /긴급 건의 1건/.test(e.tg[2]) && /3일 넘게/.test(e.tg[2]), '긴급 묵음 하루 한 번(12-03·12-04·12-06 세 번, 같은 날 두 번 돌려도 한 번) ' + e.tg.length);
+let e6 = env(); e6.ctx.si_sync_(R({ requests: [{ id: 'R9', at: '2026-12-02 10:00', text: '새 긴급', urgent: true, status: '접수' }] })); ok(e6.tg.length === 0, '3일 안 된 긴급은 알림 없음');
+// 끝 빈칸 지문 — 같은 날 두 번 맞춰도 줄이 늘지 않음
+let e7 = env(); const tail = { kind: 'tool', where: 'case_ledger', message: '넣지 않음 — 근거 서류 원문에 그 문구가 없음 긴 글 ' + 'ㄱ'.repeat(10) + ' 끝', count: 3 }; e7.ctx.si_sync_(R({ errors: [tail, err('공백 끝 메시지' + ' '.repeat(5) + '꼬리')] })); const k7 = e7.rows().length; e7.ctx.si_sync_(R({ errors: [tail, err('공백 끝 메시지' + ' '.repeat(5) + '꼬리')] })); ok(e7.rows().length === k7, '같은 날 두 번 맞춰도 줄 수 같음');
+// 5. 배포 기록 — [개선#S-] 커밋 → 반영됨
+const errId = byFp(e, errFp).id;
+let n = e.ctx.si_markShipped_([{ sha: 'abcdef1234567', msg: '대시보드 표 고침 [개선#' + errId + ']' }]);
+ok(n === 1 && byFp(e, errFp).status === '반영됨' && byFp(e, errFp).commit === 'abcdef1' && byFp(e, errFp).shipped === '2026-12-06', '커밋 번호로 반영됨');
+// 6. 고친 커밋 칸(씨앗 aea03342) → 반영됨
+n = e.ctx.si_markShipped_([{ sha: 'aea03342ffff', msg: '넥스작업의 GAS화 — 당장 되는 넷·보완하면 되는 넷을 GAS로' }]);
+ok(n === 9 && e.rows().filter(o => /^man:gasify:[TB]/.test(o.fp) && o.status === '반영됨').length === 9, '고친 커밋 칸으로 9줄 반영됨 ' + n);
+ok(e.rows().filter(o => /^man:gasify:[NX]/.test(o.fp) && o.status === '닫음').length === 11, '닫은 줄은 그대로');
+// 7. 반영 뒤 7일 안 보이면 효과 확인(씨앗 손 줄은 밤 셈으로 안 바뀜)
+e.day('2026-12-13'); e.ctx.si_sync_(R({ requests: [{ id: 'R2611161717', text: '증여세', urgent: true, status: '접수' }] }));
+ok(byFp(e, errFp).status === '효과 확인' && byFp(e, errFp).confirmed === '2026-12-13', '7일 안 보임 → 효과 확인');
+ok(e.rows().filter(o => /^man:gasify:T/.test(o.fp) && o.status === '반영됨').length === 4, '손 줄은 반영됨 그대로(세무사님·Claude 확인)');
+// 8. 효과 확인 뒤 또 보이면 다시 생김
+e.day('2026-12-14'); e.ctx.si_sync_(R({ errors: [err('표가 없음 3')], requests: [{ id: 'R2611161717', text: '증여세', urgent: true, status: '접수' }] }));
+ok(byFp(e, errFp).status === '다시 생김' && /또 보임/.test(byFp(e, errFp).why), '다시 생김 ' + byFp(e, errFp).status);
+s = e.ctx.si_summary_(); ok(s.again === 1 && e.rows()[0].fp === errFp, '다시 생김이 맨 앞');
+// 9. 14일 안 보이면 안 보임 → 다시 나오면 같은 번호로 새로
+e.ctx.si_sync_(R({ requests: [{ id: 'R2611161717', text: '증여세', urgent: true, status: '접수' }], errors: [err('새 오류 하나')] }));
+e.day('2026-12-29'); e.ctx.si_sync_(R({ requests: [{ id: 'R2611161717', text: '증여세', urgent: true, status: '접수' }] }));
+ok(byFp(e, errFp).status === '안 보임' && byFp(e, 'err:js|dashboard|새 오류 하나').status === '안 보임', '14일 안 보임');
+e.day('2026-12-30'); e.ctx.si_sync_(R({ errors: [err('표가 없음 5')], requests: [{ id: 'R2611161717', text: '증여세', urgent: true, status: '접수' }] }));
+ok(byFp(e, errFp).status === '새로' && byFp(e, errFp).id === errId, '같은 번호로 되살아남');
+// 10. 요청 흐름 — 반영됨(확인 기다림) → 목록에서 사라짐 = 세무사님 「잘 됨」 → 효과 확인 · 재오픈 → 다시 생김
+e.ctx.si_sync_(R({ requestsAwaitingConfirm: [{ id: 'R2611161717', text: '증여세', urgent: true, status: '반영됨' }] }));
+ok(byFp(e, 'req:R2611161717').status === '반영됨', '요청 반영됨');
+e.day('2026-12-31'); e.ctx.si_sync_(R({ requests: [{ id: 'R2611161717', text: '증여세', urgent: true, status: '재오픈' }] }));
+ok(byFp(e, 'req:R2611161717').status === '다시 생김', '재오픈 → 다시 생김');
+e.ctx.si_sync_(R({}));
+ok(byFp(e, 'req:R2611161717').status === '효과 확인', '요청이 목록에서 사라짐 → 효과 확인');
+// 요청을 못 읽은 밤(requestsOk false)엔 건드리지 않음
+let e2 = env(); e2.ctx.si_sync_(R({ requests: [{ id: 'R1', text: 'x', status: '접수' }] }));
+e2.day('2026-12-04'); e2.ctx.si_sync_({ requestsOk: false, requests: [] });
+ok(byFp(e2, 'req:R1').status === '새로', '요청 못 읽은 밤엔 그대로');
+// 11. 넘김·닫음 까닭 필수 · 다시 열기 · 넘김은 밤 셈이 안 바꿈
+let r = e.ctx.si_set_({ id: errId, status: '넘김', why: '' });
+ok(r.ok === false && /까닭/.test(r.error), '까닭 없이 넘김 못 함');
+r = e.ctx.si_set_({ id: errId, status: '넘김', why: '바깥 서비스 고장 — 기다림' });
+ok(r.ok && byFp(e, errFp).status === '넘김' && /바깥/.test(byFp(e, errFp).why), '넘김');
+e.day('2027-01-02'); e.ctx.si_sync_(R({ errors: [err('표가 없음 8')] }));
+ok(byFp(e, errFp).status === '넘김' && byFp(e, errFp).seen >= 2, '넘긴 줄은 다시 보여도 넘김(횟수만)');
+r = e.ctx.si_set_({ id: errId, status: '새로' }); ok(r.ok && byFp(e, errFp).status === '새로', '다시 열기');
+ok(e.ctx.si_set_({ id: 'S-9999', status: '닫음', why: 'x' }).ok === false, '없는 번호');
+ok(e.ctx.si_set_({ id: errId, status: '엉뚱' }).ok === false, '없는 상태');
+// 12. 세무사님이 시트에서 고친 상태 존중(고치는 중)
+const g = e.grid(), ri = g.findIndex(x => x && x[0] === errId); g[ri][6] = '고치는 중';
+e.day('2027-01-20'); e.ctx.si_sync_(R({}));
+ok(byFp(e, errFp).status === '고치는 중', '고치는 중은 14일 지나도 그대로');
+// 13. 급함 기준표·누가
+let e3 = env(); e3.ctx.si_sync_(R({ deployCheck: { ok: false, items: [{ name: '사건 목록', ok: false, msg: '읽기 실패' }] }, selfCheck: { fails: ['양도 사례 3: 세액 다름'] },
+  errors: [err('브이월드 502 Bad Gateway')], perf: { median: 14, max: 40 }, auditPending: '📚 지침 점검: 규칙 문제 2건', guideWorkCount: 5,
+  gasify: { repeats: [{ kind: 'caseproc-ai', label: '사건처리 AI', pattern: '사건처리AI판단', count: 9, krw: 1300, sample: '사건처리 AI 판단 — [고객]' }] },
+  headline: ['정답지 점검 불일치(사건 12) — 다른 칸 3', '🔧 모델 ID 없어짐 경고 — claude-x']
+}));
+const all = e3.rows().filter(o => !/^man:/.test(o.fp));
+const f = (re) => all.filter(o => re.test(o.fp))[0] || {};
+ok(f(/^deploy:/).pri === 1 && f(/^self:/).pri === 1, '배포 직후 점검·자가점검 급함 1');
+ok(f(/^err:/).who === '바깥', '바깥 서비스 오류는 바깥');
+ok(f(/^perf:/).pri === 3, '화면 속도 나중');
+ok(f(/^audit:/).who === '지침' && f(/^knh:/).who === '지침', '지침 정비는 지침(세무사님)');
+ok(f(/^paid:caseproc-ai/).src === '넥스작업 GAS화', '모든 넥스 일 그물 — 사건처리 AI 줄');
+ok(!all.some(o => /정답지/.test(o.text)), '정답지 점검은 장부에 안 들어감(㉤)');
+ok(f(/^env:/).pri === 1, '모델 ID 없어짐 급함 1');
+// 14. 브리핑 줄 — 오늘 새로 생긴 급함만
+ok(/셀프개선 급함 새로/.test(e3.ctx.si_briefLine_()), '브리핑 줄 ' + e3.ctx.si_briefLine_());
+e3.day('2026-12-04'); e3.ctx.si_sync_(R({})); ok(e3.ctx.si_briefLine_() === '', '다음 날엔 새 급함 없으면 줄 없음');
+// 15. 주간 루틴 안 돎 주 수
+let e4 = env(); e4.routine({ date: '2026-11-12' }); s = e4.ctx.si_sync_(R({})); ok(s.routine && s.routine.weeks === 3, '주간 루틴 3주째 ' + JSON.stringify(s.routine));
+// 16. 화면 목록 받기 — 지문은 안 보냄
+const got = e.ctx.si_get_({}); ok(got.ok && got.rows.length && got.rows.every(o => !('fp' in o)) && got.summary.url, '화면 목록');
+// 17. 실제 보고서(있으면) — 묶임 확인
+const real = process.argv[2];
+if (real && fs.existsSync(real)) {
+  const rep = JSON.parse(fs.readFileSync(real, 'utf8'));
+  rep.requestsOk = true;
+  const e5 = env(); const cs = e5.ctx.si_cands_(rep), sum = e5.ctx.si_sync_(rep);
+  const by = {}; cs.forEach(c => { by[c.src] = (by[c.src] || 0) + 1; });
+  console.log('실제 보고서 ' + rep.generatedAt + ': 후보 ' + cs.length + '줄 — ' + JSON.stringify(by) + ' · 머리줄 ' + (rep.headline || []).length + ' · 장부 ' + sum.total + '줄(씨앗 20 포함) · 열린 것 ' + sum.open + ' · 급함 ' + sum.urgent);
+  console.log('위 3줄: ' + sum.top.map(t => t.id + ' ' + t.src + ' — ' + t.text.slice(0, 50)).join(' | '));
+  ok(!cs.some(c => /정답지/.test(c.text)), '실제 보고서에서도 정답지 줄 빠짐');
+  ok(new Set(cs.map(c => c.fp)).size === cs.length, '실제 보고서 지문 겹침 없음');
+}
+console.log(fail ? '실패 ' + fail + ' · 통과 ' + pass : '모두 통과 ' + pass);
+process.exit(fail ? 1 : 0);
