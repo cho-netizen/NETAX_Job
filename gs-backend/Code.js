@@ -1786,6 +1786,10 @@ function dispatchClientAction0_(body) {
   if (body.action === 'bkvat_save') return jsonResponse(bkvat_save_(body)); // [2026-12-03 B 부가세 ④] 사업 세액계산 결과 저장·위하고 서류 세액과 맞대기(BizVatJob.js)
   if (body.action === 'bkvat_load') return jsonResponse(bkvat_load_(body));
   if (body.action === 'bkdoc_pay_prep') return jsonResponse(bkdoc_payPrep_(body)); // 납부서 보낼 글·파일(보내기는 세무사님)
+  if (body.action === 'bkx_add') return jsonResponse(bkx_add_row_(body)); // [2026-12-03 기장 A 자·차·카] 진행판 일 더하기·증명 묶음·창업 감면 판정(BookkeepMore.js)
+  if (body.action === 'bkcert_list') return jsonResponse(bkcert_list_(body));
+  if (body.action === 'bkcert_prep') return jsonResponse(bkcert_prep_(body));
+  if (body.action === 'bkx_judge') return jsonResponse(bkx_judge_(body));
   if (body.action === 'followup_answer') return jsonResponse(followupChange_(body, 'answer')); // [2026.11.12] 세무사님 [답 적기] — 항목 아래 💬 대화 줄로 저장(세무사님 "일방통행이네, 내가 의견개진할 방법이 없는데?")
   // [2026.10.20] 설정 › 시스템 관리 탭 — 시스템이 읽는 지침 파일 목록·새 업무관리자 지침(SysAdmin.js)
   if (body.action === 'sysadmin_list') return jsonResponse(sysAdminList_());

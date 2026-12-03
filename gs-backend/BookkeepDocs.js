@@ -180,7 +180,7 @@ function bkdoc_tick_(started, DEADLINE) {
   if (!P.getProperty('BK_SHEET_ID')) return '';
   P.setProperty('bkdoc_tick_at', String(Date.now()));
   var book = bk_book_(), today = bk_today_(), p = today.split('-'), from = bkcal_ymd_(+p[0], +p[1], +p[2] - 45), to = bkcal_ymd_(+p[0], +p[1], +p[2] + 60); // 기한보다 일찍 신고한 서류도(원천세·부가세는 기한 몇 주 전에 끝내기도 함)
-  var cand = bkcal_rows_(book).filter(function (x) { return BKCAL_DONE_.indexOf(x.stage) === -1 && x.due >= from && x.due <= to && (x.fid || x.stage); })
+  var cand = bkcal_rows_(book).filter(function (x) { return BKCAL_DONE_.indexOf(x.stage) === -1 && x.due >= from && x.due <= to && (x.fid || x.stage) && !BKX_EVENT_RE_.test(x.tax); }) // [2026-12-03 A 자·차·카] 민원증명·자료요구·창업·휴폐업 줄의 폴더엔 신고서가 없음
     .sort(function (a, b) { return Number(a.scanned || 0) - Number(b.scanned || 0); }).slice(0, 8);
   var n = 0, f = 0;
   for (var i = 0; i < cand.length; i++) {

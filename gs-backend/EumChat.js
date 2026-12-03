@@ -526,7 +526,9 @@ function eumTellText_(room, msg, own) {
   var head = '💬 ' + room.이름 + ' (' + eumRoomTag_(room, own) + ')\n';
   var ok = false, tmid = '';
   if (typeof tg_ready_ === 'function' && tg_ready_()) {
-    var r = tg_send_(head + msg.글, { topic: 'work', buttons: [[eumOpenBtn_(room, own)]] });
+    var hint = ''; // [2026-12-03 기장 차] 「○○ 제출용」 같은 말이면 증명 묶음표 이름을 세무사님 알림에만 한 줄(고객에게 나가는 말 없음)
+    try { var bn = typeof bkcert_guess_ === 'function' ? bkcert_guess_(msg.글) : ''; if (bn) hint = '\n📒 증명 요청 같습니다 — 진행판 「일 더하기 › 민원증명」 묶음 「' + bn + '」'; } catch (e) { hint = ''; }
+    var r = tg_send_(head + msg.글 + hint, { topic: 'work', buttons: [[eumOpenBtn_(room, own)]] });
     ok = !!(r && r.ok); tmid = ok ? String(r.mid || '') : '';
   }
   if (ok && tmid) eumSetTg_([msg.mid], tmid);
