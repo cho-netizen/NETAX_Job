@@ -42,7 +42,11 @@ function bkcal_rules_(o, Y) {
   var entity = o.entity || '개인사업자', indiv = entity === '개인사업자', group = entity === '고유번호 단체';
   var corp = !indiv && !group; // 영리법인·비영리법인·법인으로 보는 단체
   var vat = o.vatType || '';
-  if (!vat) { if (group) vat = '해당 없음'; else { vat = '일반과세자'; notes.push('과세유형이 안 적혀 일반과세자로 보고 만듦'); } }
+  if (!vat) {
+    if (group) vat = '해당 없음';
+    else if (!indiv && entity !== '영리법인') { vat = '해당 없음'; notes.push('비영리 — 과세유형이 안 적혀 부가세 일정은 만들지 않음(수익사업으로 과세사업자면 대장 과세유형을 적으세요)'); } // [2026-12-04 기장 파]
+    else { vat = '일반과세자'; notes.push('과세유형이 안 적혀 일반과세자로 보고 만듦'); }
+  }
   var staff = parseInt(String(o.staff || '').replace(/\D/g, ''), 10) || 0, wht = o.whtCycle || '';
   var inc = o.incomeFiling || '', seong = /성실/.test(inc);
 
@@ -108,6 +112,33 @@ function bkcal_rules_(o, Y) {
       // 중간예납 — 그 사업연도 개시일부터 6개월(중간예납기간) 뒤 2개월 이내
       add('법인세 중간예납', fyLabel(yEnd) + ' 상반기', bkcal_eom_(yEnd - 1, fe + 8), '법인세법 §63②③(개시일부터 6개월이 되는 날 뒤 2개월 이내) · 새로 세운 법인의 첫 사업연도, 직전 사업연도 중소기업으로 계산액 50만원 미만이면 의무 없음(§63①2호)');
     }
+  }
+  // [2026-12-04 기장 파 비영리] 기부금영수증 발급합계표 — 기부금영수증을 발급한 단체만(전자기부금영수증만 발급했으면 안 냄)
+  //  고유번호 단체(거주자로 보는 단체) 소득세법 §160의3③ 다음 연도 6월 30일 / 비영리법인·법인으로 보는 단체 법인세법 §112의2③ 종료일이 속하는 달의 말일부터 6개월
+  //  공익법인 해마다 의무 — 상증법 §50의3①(결산서류등 공시)·§48⑤·시행령 §41①(출연재산 보고서)·§50①②·시행령 §43⑥(세무확인 결과 보고)·§50③·시행령 §43⑦(감사보고서 제출): 모두 과세기간·사업연도 종료일부터 4개월 이내
+  var npo = !indiv && entity !== '영리법인';
+  var fe2 = parseInt(String(o.fiscalEnd || '').replace(/\D/g, ''), 10); if (!(fe2 >= 1 && fe2 <= 12)) fe2 = 12;
+  var fy2 = function (yEnd) { return fe2 === 12 || group ? yEnd + '년' + (group ? '' : ' 사업연도') : (yEnd - 1) + '.' + (fe2 + 1) + '~' + yEnd + '.' + fe2 + ' 사업연도'; };
+  if (o.kind === '비영리' && indiv) notes.push('갈래가 「비영리」인데 사업자 종류가 개인사업자로 되어 있어 기부금영수증·공익법인 줄을 못 만듦 — 대장에서 고유번호 단체·비영리법인 등으로 고치세요');
+  if (npo && (o.kind === '비영리' || o.publicInterest === '공익법인')) { // 갈래 「비영리」 또는 공익법인 표시가 있는 단체만(기부금을 받는 단체) — 일반 고유번호 단체(관리단·동호회)까지 줄을 만들지 않음
+    if (group) add('기부금영수증 발급합계표 제출', (Y - 1) + '년 발급분', Y + '-06-30', '소득세법 §160의3③(다음 연도 6월 30일 — 기부금영수증을 발급한 단체만, 전자기부금영수증만 발급했으면 안 냄)');
+    else for (var yE = Y - 1; yE <= Y; yE++) add('기부금영수증 발급합계표 제출', fy2(yE) + ' 발급분', bkcal_eom_(yE, fe2 + 6), '법인세법 §112의2③(사업연도 종료일이 속하는 달의 말일부터 6개월 — 기부금영수증을 발급한 법인만, 전자기부금영수증만 발급했으면 안 냄)');
+  }
+  if (o.publicInterest === '공익법인') {
+    var feP = group ? 12 : fe2, tail = ' · 해당 여부는 이 줄 「판정」(판정 묶음 「공익법인의무」) — 해당 없으면 단계 「해당 없음」';
+    for (var yP = Y - 1; yP <= Y; yP++) {
+      var dP = bkcal_eom_(yP, feP + 4), lab = fy2(yP);
+      add('공익법인 결산서류등 공시', lab, dP, '상증법 §50의3①(종료일부터 4개월 이내 국세청 홈페이지 공시 — 종교 보급 사업은 빼고(시행령 §43의5①), 총자산 5억 미만·수입+출연 3억 미만은 간편서식(§43의5②))' + tail);
+      add('공익법인 출연재산 보고서 제출', lab, dP, '상증법 §48⑤·시행령 §41①(재산을 출연받은 해 — 종료일부터 4개월 이내 관할 세무서장)' + tail);
+      add('공익법인 세무확인 결과 보고', lab, dP, '상증법 §50①②·시행령 §43⑥(외부전문가 2명 이상 세무확인 — 종료일부터 4개월 이내 보고, 총자산 5억 미만 등은 면제 §43②)' + tail);
+      add('공익법인 감사보고서 제출', lab, dP, '상증법 §50③·시행령 §43⑦(회계감사 대상 — 직전 총자산 100억·수입+출연 50억·출연 20억 가운데 하나 이상, §43③ — 종료일부터 4개월 이내)' + tail);
+    }
+  }
+  // [2026-12-04 기장 하] 「신고만」(장부 없이 추계·간편장부 신고)·「조정만」(자기기장 회사의 세무조정) — 그 해 신고 줄만. 부가세·원천세는 맡지 않으므로 만들지 않음
+  if (o.kind === '신고만' || o.kind === '조정만') {
+    var keepRe = /^(종합소득세 확정신고|법인세 신고|법인지방소득세 신고|사업장현황신고|기부금영수증|공익법인)/, n0 = items.length;
+    items = items.filter(function (x) { return keepRe.test(x.tax); });
+    if (n0 > items.length) notes.push('갈래 「' + o.kind + '」 — 부가세·원천세·중간예납 등 ' + (n0 - items.length) + '줄은 맡지 않아 만들지 않음(맡으시면 대장 갈래를 「기장」으로)');
   }
   return { items: items, notes: notes };
 }
@@ -258,6 +289,7 @@ function bkcal_eumMark_(key, name) {
 // ---- 아침 브리핑 한 묶음 — 이번 주 기한·자료 안 온 곳·기한 지난 것(장부가 없으면 조용히) ----
 function bkcal_brief_(today) {
   var book = bkcal_bookIfAny_(); if (!book) return { head: '📒 기장', lines: [], n: 0, quiet: true };
+  var made = bkcal_autoYear_(book, today);
   var p = today.split('-'), in7 = bkcal_ymd_(+p[0], +p[1], +p[2] + 7), in10 = bkcal_ymd_(+p[0], +p[1], +p[2] + 10);
   var open = bkcal_rows_(book).filter(function (x) { return BKCAL_DONE_.indexOf(x.stage) === -1; });
   var week = open.filter(function (x) { return x.due >= today && x.due <= in7; }), late = open.filter(function (x) { return x.due < today; });
@@ -267,8 +299,19 @@ function bkcal_brief_(today) {
   if (week.length) { lines.push('· 이번 주 기한 ' + week.length + '건'); week.slice(0, 6).forEach(function (x) { lines.push('   ' + md(x.due) + ' ' + x.name + ' — ' + x.tax + ' (' + (x.stage || '시작 전') + ')'); }); if (week.length > 6) lines.push('   … 그 밖 ' + (week.length - 6) + '건'); }
   if (noDocs.length) lines.push('· 자료 안 온 곳 ' + Object.keys(names).length + '곳: ' + Object.keys(names).slice(0, 8).join(', '));
   if (late.length) { lines.push('· ⚠ 기한 지났는데 안 끝난 것 ' + late.length + '건'); late.slice(0, 4).forEach(function (x) { lines.push('   ' + md(x.due) + ' ' + x.name + ' — ' + x.tax); }); }
+  if (made && made.added) lines.unshift('· 새해 일정 ' + made.added + '줄을 저절로 만들었습니다(' + made.year + '년 — 신고만 고객도 같은 고객으로 다시 부름)');
   var n = week.length + late.length;
   return { head: '📒 기장' + (n ? ' ' + n + '건' : ''), lines: lines, n: n, quiet: !lines.length };
+}
+// [2026-12-04 기장 하] 해마다 사건을 새로 만들지 않고 같은 거래처를 다시 부름 — 아침 브리핑 때 그 해 일정이 아직 안 만들어졌으면 한 번 만든다
+//  (진행판을 한 번이라도 쓴 뒤에만, 해마다 한 번 — 세무사님이 지우신 줄이 날마다 되살아나지 않게)
+function bkcal_autoYear_(book, today) {
+  var Y = +String(today).slice(0, 4), pr = PropertiesService.getScriptProperties();
+  if (pr.getProperty('BKCAL_AUTO_Y') === String(Y)) return null;
+  var rows = bkcal_rows_(book); if (!rows.length) return null;
+  var r = null; try { r = bkcal_make_({ year: Y, by: 'GAS(새해 저절로)' }); } catch (e) { return null; } // 잠금이 바쁘면 다음 날 다시
+  if (r && r.ok) pr.setProperty('BKCAL_AUTO_Y', String(Y));
+  return r && r.ok ? r : null;
 }
 // ---- 대시보드 카드 — 며칠 안 기한(끝난 것 빼고) ----
 function bkcal_soon_(body) {

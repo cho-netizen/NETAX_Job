@@ -11,7 +11,7 @@
 //  증명 묶음표의 「신용보증기금 기한연장」은 기장 거래처 폴더에 받아 둔 신보 안내문(2025-12) 그대로,
 //  은행 대출·입찰·정부지원은 기관 안내문이 아직 없어 「후보」로만 둔다(세무사님이 기관 안내문을 받으면 탭에서 고치심) — 지어내지 않음.
 
-var BKX_KINDS_ = ['민원증명', '세무서 자료요구', '창업', '휴업', '폐업', '등록사항 변경'];
+var BKX_KINDS_ = ['민원증명', '세무서 자료요구', '창업', '휴업', '폐업', '등록사항 변경', '기장 인수(선임)', '기장 인계(해임)'];
 var BKCERT_HEAD_ = ['묶음', '증명·서류', '언제(조건)', '누가 떼나', '파일 찾는 말', '출처'];
 var BKCERT_KEYS_ = ['bundle', 'cert', 'when', 'who', 'find', 'src'];
 var BKCERT_SRC_SB_ = '신보 안내문(정기-기장대행 거래처 폴더 「신용보증기금 요구자료」 2025-12)';
@@ -120,6 +120,28 @@ function bkx_items_(kind, o, b, book) {
     // 폐업일 뒤 기한인 정기 줄 — 지우지 않고 알려만 드림(세무사님이 「해당 없음」으로)
     var after = !book ? 0 : bkcal_rows_(book).filter(function (x) { return x.bid === o.id && x.due > bkx_nextM25_(d) && BKCAL_DONE_.indexOf(x.stage) === -1 && !/^(종합소득세 확정신고|민원증명|세무서 자료요구)/.test(x.tax); }).length;
     if (after) notes.push('폐업일 뒤 기한인 정기 줄 ' + after + '개 — 진행판에서 「해당 없음」으로 바꾸세요(저절로 지우지 않음). 대장의 상태도 「해임」으로');
+  } else if (kind === '기장 인수(선임)') {
+    // [2026-12-04 기장 타] 전 대리인에게서 넘겨받기 — 법정 기한이 아니라 세무사님이 정한 날(안 적으면 수임일 14일 뒤)
+    if (!d) return { error: '수임일(맡은 날)을 적으세요' };
+    var dueI = bkx_okDate_(b.due) || bkx_add_(d, 14), corpI = !indiv;
+    var why = '정하신 날(법정 기한 아님)' + (bkx_okDate_(b.due) ? '' : ' — 안 적어 수임일 14일 뒤로 잡음');
+    add('기장 인수 — 전 대리인 자료 받기', '수임 ' + d, dueI, why + ' · 받은 파일은 이 줄 「폴더」에',
+      '받을 것: 회계프로그램 백업파일(더존·위하고 등) · 전기 재무제표·계정별 원장(기초잔액) · 고정자산·감가상각 명세 · 미결 신고 목록(아직 안 낸 신고·기한) · 받은 고지서·체납(홈택스 「납부할 세액」) · ' + (corpI ? '세무조정 유보 명세·이월결손금 · 주주명부' : '이월결손금 · 전년 종소세 신고서') + (b.memo ? ' / ' + bk_str_(b.memo, 300) : ''), false);
+    add('홈택스 수임동의', '수임 ' + d, d, '홈택스 세무대리인 수임 — 고객 동의(이음세무컨설팅 서식 「홈택스수임동의안내문」·이음챗 대답 초안 「홈택스 수임동의」) · 동의되면 대장 「홈택스 수임동의일」', '전 대리인의 수임이 남아 있으면 해지가 먼저인지 홈택스 화면에서 확인', false);
+    add('기장 인수 — 위하고 회사·기초잔액', '수임 ' + d, dueI, why + ' · 위하고 회사코드는 대장 「위하고 회사코드」', '받은 백업·원장으로 기초잔액을 넣고 전기 재무제표와 맞댐 · 수임계약서(업무 「기장대리」)·기장료는 대장 「기장료(월)」·「CMS 자동이체」', false);
+    if (!o.startDate || o.startDate > d) notes.push('대장 「수임일」이 ' + (o.startDate || '비어 있음') + ' — ' + d + '로 고치세요(저절로 안 바꿈)');
+  } else if (kind === '기장 인계(해임)') {
+    if (!d) return { error: '해임일(그만두는 날)을 적으세요' };
+    var dueO = bkx_okDate_(b.due) || bkx_add_(d, 14), whyO = '정하신 날(법정 기한 아님)' + (bkx_okDate_(b.due) ? '' : ' — 안 적어 해임일 14일 뒤로 잡음');
+    add('기장 인계 — 넘겨줄 묶음', '해임 ' + d, dueO, whyO + ' · 넘길 파일은 이 줄 「폴더」에',
+      '넘길 것: 위하고 백업파일 · 결산서(재무제표)·계정별 원장 · 낸 신고서·접수증 사본 · 아직 안 끝난 신고·고지 목록(진행판) · ' + (indiv ? '이월결손금' : '세무조정 유보 명세·이월결손금') + (b.memo ? ' / ' + bk_str_(b.memo, 300) : ''), false);
+    add('수임 해지 통지', '해임 ' + d, d, '수임계약서 해지 조항 — 이음세무컨설팅 서식 「수임해지통지서」(사유·해지일·정산·자료 반환)', '', false);
+    add('홈택스 수임 해지', '해임 ' + d, dueO, whyO + ' · 홈택스 세무대리인 수임 해지(메뉴 이름은 지금 화면에서 확인)', '', false);
+    var fee = 0; try { var fr = bkfee_calc_(o, +d.slice(0, 4), d, null); fee = fr ? fr.unpaid : 0; } catch (e) { fee = 0; }
+    if (fee > 0) notes.push('기장료 미수 ' + fee.toLocaleString('ko-KR') + '원(수금 기록과 맞댄 셈) — 인계 전에 정산하세요');
+    var afterO = !book ? 0 : bkcal_rows_(book).filter(function (x) { return x.bid === o.id && x.due > dueO && BKCAL_DONE_.indexOf(x.stage) === -1 && !BKX_EVENT_RE_.test(x.tax); }).length;
+    if (afterO) notes.push('넘긴 뒤 기한인 정기 줄 ' + afterO + '개 — 진행판에서 「해당 없음」으로 바꾸세요(저절로 지우지 않음)');
+    notes.push('대장의 상태 「해임」·해임일은 세무사님이 고치세요(저절로 안 바꿈 — 고치면 이력에 「해임」 한 줄이 남음)');
   } else return { error: '종류는 ' + BKX_KINDS_.join('·') + ' 가운데서' };
   return { items: items, notes: notes };
 }
@@ -179,6 +201,8 @@ function bkcert_prep_(body) {
 function bkx_judge_(body) {
   var key = bk_str_(body && body.key, 200), facts = (body && body.facts) || {};
   var book = bk_book_(), x = key ? bkcal_rows_(book).filter(function (r) { return r.key === key; })[0] : null;
+  var which = (x && /^공익법인 /.test(x.tax)) || (body && body.which === '공익법인의무') ? '공익법인의무' : '창업감면'; // [2026-12-04 기장 파] 공익법인 줄은 공익법인 해마다 의무 판정
+  if (which === '공익법인의무') return bkx_judgeCharity_(body, book, x, facts);
   if (body && body.prefill) {
     var o = x ? bk_rows_(book).filter(function (r) { return r.id === x.bid; })[0] : null; if (!o) return { ok: false, error: '거래처를 찾지 못했습니다' };
     var start = /^창업 (\d{4}-\d{2}-\d{2})/.exec(x.period || '');
@@ -197,5 +221,85 @@ function bkx_judge_(body) {
   }
   return { ok: true, result: r };
 }
+// [2026-12-04 기장 파] 공익법인 해마다 의무 판정 — 판정 서버의 같은 묶음(넥스 「공익법인의무」와 같은 셈). 결과 한 줄은 같은 해 공익법인 줄 넷 메모에
+function bkx_judgeCharity_(body, book, x, facts) {
+  var o = x ? bk_rows_(book).filter(function (r) { return r.id === x.bid; })[0] : null;
+  if (body && body.prefill) {
+    if (!o) return { ok: false, error: '거래처를 찾지 못했습니다' };
+    var fe = parseInt(String(o.fiscalEnd || '').replace(/\D/g, ''), 10); if (!(fe >= 1 && fe <= 12) || o.entity === '고유번호 단체') fe = 12;
+    var y = /(\d{4})(년|\.\d+ 사업연도| 사업연도)/.exec(x.period || ''), yy = y ? +y[1] : +String(x.due).slice(0, 4) - 1;
+    var ct = String(o.corpType || '');
+    return { ok: true, which: '공익법인의무', facts: { 사업연도종료일: bkcal_eom_(yy, fe), 종교사업: /종교/.test(ct) ? '예' : '', 학교사업: /학교/.test(ct) ? '예' : '' } };
+  }
+  if (typeof judgeCharityAnnualDuty_ !== 'function') return { ok: false, error: '공익법인 의무 판정 묶음이 이 판에 없습니다' };
+  var r = judgeCharityAnnualDuty_(facts);
+  if (x && body.save) {
+    withLock_(15000, function () {
+      var sh = bkcal_tab_(book), all = bkcal_rows_(book), today = bk_today_();
+      var map = { '공익법인 결산서류등 공시': 0, '공익법인 출연재산 보고서 제출': 1, '공익법인 세무확인 결과 보고': 2, '공익법인 감사보고서 제출': 3 };
+      all.filter(function (q) { return q.bid === x.bid && q.period === x.period && map[q.tax] != null; }).forEach(function (q) {
+        var d = r.의무[map[q.tax]]; if (!d) return;
+        var line = '판정 ' + today.slice(5) + ': ' + d.해당 + (d.방식 ? ' · ' + d.방식 : '') + (d.왜 ? ' — ' + d.왜 : '');
+        q.memo = (line + (q.memo ? ' / ' + q.memo : '')).slice(0, 1000); q.updated = today; q.by = '세무사님(판정)';
+        if (d.해당 === '해당 없음' && BKCAL_DONE_.indexOf(q.stage) === -1) q.stage = '해당 없음';
+        else if (d.해당 === '해당' && !q.stage) q.stage = '검토';
+        var at = q._row; delete q._row; bkcal_put_(sh, at, q);
+      });
+      return true;
+    });
+  }
+  return { ok: true, which: '공익법인의무', result: r };
+}
+
+// ---- [2026-12-04 기장 바] 기장료 청구·미수 — 대장 「기장료(월)」·「조정료」·「CMS 자동이체」를 고객관리 수금 기록(현금영수증 훑기·홈택스 매출·손으로 적은 수금)과 맞댐 ----
+//  받을 돈 = 그 해 맡은 달 수(수임일~해임일, 올해는 이번 달까지) × 기장료(월) + 조정료(종소세 5월·법인세 결산 뒤 3개월 기한이 지났으면)
+//  받은 돈 = 그 고객 수금 기록 가운데 그 해 날짜이고 다른 사건(사건ID)에 묶이지 않은 것 + 내용에 기장료·조정료가 적힌 것. 부가세 따로 받는지는 세무사님 계약대로(여기서는 적힌 금액 그대로 셈)
+function bkfee_num_(v) { var n = parseInt(String(v == null ? '' : v).replace(/[^0-9]/g, ''), 10); return n > 0 ? n : 0; }
+function bkfee_logs_() { var r = typeof client_getConsultLogs === 'function' ? client_getConsultLogs({}) : null; return ((r && r.logs) || []).filter(function (l) { return String(l.유형 || '') === '수금'; }); }
+function bkfee_calc_(o, Y, today, logs) {
+  var fm = bkfee_num_(o.feeMonthly), fa = bkfee_num_(o.feeAdjust); if (!fm && !fa) return null;
+  today = today || bk_today_(); var curY = +today.slice(0, 4), curM = +today.slice(5, 7);
+  var sd = bkx_okDate_(o.startDate), ed = bkx_okDate_(o.endDate);
+  var m1 = sd && +sd.slice(0, 4) === Y ? +sd.slice(5, 7) : (sd && +sd.slice(0, 4) > Y ? 13 : 1);
+  var m2 = Y < curY ? 12 : Y === curY ? curM : 0;
+  if (ed) { var ey = +ed.slice(0, 4); if (ey < Y) m2 = 0; else if (ey === Y) m2 = Math.min(m2, +ed.slice(5, 7)); }
+  var months = Math.max(0, m2 - m1 + 1), owedM = months * fm;
+  var adjDue = '', owedA = 0;
+  if (fa) { // 「신고만」 거래처는 이 칸이 신고 수수료 — 같은 기한(종소세 5월 말·법인세 결산 뒤 3개월)에 받을 돈으로 셈
+    var indiv = (o.entity || '개인사업자') === '개인사업자', fe = parseInt(String(o.fiscalEnd || '').replace(/\D/g, ''), 10); if (!(fe >= 1 && fe <= 12)) fe = 12;
+    adjDue = indiv ? Y + '-05-31' : bkcal_eom_(Y, ((fe + 2) % 12) + 1); // 그 해에 오는 신고 기한 — 개인 5월 말(성실신고는 6월이어도 조정은 5월 기준), 법인 결산월 뒤 3개월 말일
+    if (adjDue <= today && (!sd || sd <= adjDue) && (!ed || ed >= adjDue.slice(0, 4) + '-01-01')) owedA = fa;
+  }
+  logs = logs || bkfee_logs_();
+  var nm = String(o.name || '').trim(), cid = String(o.clientId || '').trim();
+  var got = logs.filter(function (l) {
+    if (String(l.날짜 || '').slice(0, 4) !== String(Y)) return false;
+    var mine = cid ? String(l.고객ID || '') === cid : (nm && String(l.고객명 || '').trim() === nm);
+    if (!mine) return false;
+    return !String(l.사건ID || '').trim() || /기장료|조정료|기장/.test(String(l.내용 || ''));
+  }).map(function (l) { return { date: l.날짜, amt: bkfee_num_(l.금액), what: bk_str_(l.내용, 80), via: bk_str_(l.수취증빙, 20) }; })
+    .sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); });
+  var received = got.reduce(function (a, g) { return a + g.amt; }, 0), owed = owedM + owedA;
+  return { id: o.id, name: o.name, kind: o.kind, cms: o.cms || '', feeMonthly: fm, feeAdjust: fa, months: months, from: m1 <= 12 ? m1 : 0, to: m2, owedMonthly: owedM, adjDue: adjDue, owedAdjust: owedA, adjNote: !fa || owedA ? '' : (adjDue > today ? '기한 전' : '맡기 전·그만둔 뒤 기한'), owed: owed,
+    received: received, unpaid: Math.max(0, owed - received), over: Math.max(0, received - owed), paidMonths: fm ? Math.min(months, Math.floor(received / fm)) : 0, logs: got, linked: !!cid };
+}
+function bkfee_list_(body) {
+  var book = bk_book_(), Y = parseInt(body && body.year, 10) || +bk_today_().slice(0, 4), today = bk_today_(), logs = bkfee_logs_();
+  var rows = bk_rows_(book).map(function (o) { return (o.status || '진행') === '보류' ? null : bkfee_calc_(o, Y, today, logs); }).filter(Boolean)
+    .sort(function (a, b) { return b.unpaid - a.unpaid || String(a.name).localeCompare(String(b.name)); });
+  var sum = function (k) { return rows.reduce(function (a, r) { return a + r[k]; }, 0); };
+  return { ok: true, year: Y, today: today, rows: rows, total: { owed: sum('owed'), received: sum('received'), unpaid: sum('unpaid'), clients: rows.filter(function (r) { return r.unpaid > 0; }).length },
+    noFee: bk_rows_(book).filter(function (o) { return (o.status || '진행') === '진행' && !bkfee_num_(o.feeMonthly) && !bkfee_num_(o.feeAdjust); }).map(function (o) { return o.name; }) };
+}
+// 받은 기장료 적기 — 고객관리 수금 기록 한 줄(유형 「수금」, 내용 「기장료 ○월분」). CMS·통장 입금처럼 현금영수증 파일이 없는 수금을 손으로
+function bkfee_add_(body) {
+  var id = bk_str_(body && body.id, 20), amt = bkfee_num_(body && body.amount), date = bkx_okDate_(body && body.date) || bk_today_();
+  if (!id) return { ok: false, error: '거래처를 고르세요' }; if (!amt) return { ok: false, error: '받은 금액을 적으세요' };
+  var o = bk_rows_(bk_book_()).filter(function (r) { return r.id === id; })[0]; if (!o) return { ok: false, error: '거래처가 대장에 없습니다' };
+  var what = bk_str_(body.what, 60) || '기장료', via = bk_str_(body.via, 20) || (o.cms === '사용' ? 'CMS 자동이체' : '통장 입금');
+  var r = client_addConsultLog({ 고객ID: o.clientId || '', 고객명: o.name, 날짜: date, 유형: '수금', 내용: (/기장료|조정료/.test(what) ? what : '기장료 ' + what) + ' — 기장 거래처 ' + o.id, 금액: amt, 수취증빙: via, 담당자: String(body.by || '세무사님') });
+  if (!r || r.success === false) return { ok: false, error: (r && r.message) || '수금 기록을 남기지 못했습니다' };
+  return { ok: true, log: r.log || null, linked: !!o.clientId };
+}
 // 신고서를 읽을 일이 없는 줄(1분 틱 서류 읽기에서 뺌 — BookkeepDocs.js bkdoc_tick_)
-var BKX_EVENT_RE_ = /^(민원증명 — |세무서 자료요구 — |창업중소기업 감면 판정|사업자등록 신청|휴업 신고|폐업 신고|등록사항 변경 신고)/;
+var BKX_EVENT_RE_ = /^(민원증명 — |세무서 자료요구 — |창업중소기업 감면 판정|사업자등록 신청|휴업 신고|폐업 신고|등록사항 변경 신고|기장 인수 — |기장 인계 — |홈택스 수임|수임 해지 통지|공익법인 |기부금영수증 발급합계표)/; // [2026-12-04] 인수인계·공익법인·기부금영수증도 서류 읽기 대상 아님

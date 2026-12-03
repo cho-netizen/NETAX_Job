@@ -74,7 +74,9 @@ function bkvat_nexLookup_(input) {
   if (q) rows = rows.filter(function (r) { return String(r.name || '').indexOf(q) !== -1 || String(r.bno || '').replace(/\D/g, '').indexOf(q.replace(/\D/g, '') || '@') !== -1; });
   var cal = bkcal_list_({ openOnly: !input.all }), cr = (cal && cal.rows) || [];
   if (q) { var ids = rows.map(function (r) { return r.id; }); cr = cr.filter(function (x) { return ids.indexOf(x.bid) !== -1; }); }
-  return { ok: true, 거래처수: rows.length, 거래처: rows.slice(0, 40).map(function (r) { return { id: r.id, 상호: r.name, 갈래: r.kind, 과세유형: r.vatType, 사업자번호: r.bno, 대표: r.ceo, 사업자종류: r.entity }; }),
+  var fee = []; // [2026-12-04 기장 바] 올해 기장료 미수(고객관리 수금 기록과 맞댄 셈 — BookkeepMore.js)
+  try { var fl = typeof bkfee_list_ === 'function' ? bkfee_list_({}) : null, ids2 = rows.map(function (r) { return r.id; }); fee = ((fl && fl.rows) || []).filter(function (f) { return f.unpaid > 0 && ids2.indexOf(f.id) !== -1; }).slice(0, 30).map(function (f) { return { 상호: f.name, 받을돈: f.owed, 받은돈: f.received, 미수: f.unpaid, CMS: f.cms }; }); } catch (e) { fee = [{ error: String(e && e.message || e).slice(0, 80) }]; }
+  return { ok: true, 거래처수: rows.length, 기장료미수: fee, 거래처: rows.slice(0, 40).map(function (r) { return { id: r.id, 상호: r.name, 갈래: r.kind, 과세유형: r.vatType, 사업자번호: r.bno, 대표: r.ceo, 사업자종류: r.entity }; }),
     진행판: cr.slice(0, 60).map(function (x) { return { key: x.key, 상호: x.name, 신고: x.tax, 기간: x.period, 기한: x.due, 단계: x.stage, 읽은세액: x.amt, 계산세액: x.calc || '', 검토: x.check || '' }; }),
     안내: '부가세 숫자를 세울 때는 biz_vat_calc(엔진 계산, 토큰 0)로 — 머리로 셈하지 않는다(공통원칙 3). 진행판 key를 주면 결과를 그 줄 「계산 세액」과 기간 폴더에 남기고 위하고 서류 세액과 맞댄다.' };
 }

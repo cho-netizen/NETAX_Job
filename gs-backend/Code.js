@@ -1277,7 +1277,7 @@ const JOB_AI_TOOLS_ = [
       + 'ai_review=AI 판단이 쌓인 모습(주제별 판단 수·세무사님이 고친 비율·GAS 규칙 후보·빠진 도구), '
       + 'law_decisions=AI 회의 법령 안건(search=쟁점 낱말) — 상태 "결정"은 세무사님 결론이라 그대로 따르고, "판단 대기"·"보류"면 그 쟁점을 단정하지 말고 판단 대기 중이라고 밝힌다. 세법 판단을 답하기 전에 같은 쟁점이 있는지 먼저 본다. 사건·고객 목록 자체는 list_work_cases·list_clients를 써라. '
       + 'case_files=사건 폴더의 모든 파일 목록(caseId 필요; 하위 폴더·산출물·보관·예규·메모까지, 폴더·크기·수정일·종류·GAS체크 표시; dir=폴더 이름, search=파일 이름 낱말로 좁히기), file_read=사건 폴더 파일 한 개의 글 읽기(caseId·file=파일 이름 또는 폴더/파일; page=쪽(예 "3" 또는 "2-4", 쪽 나눔이 있을 때), start=시작 글자 위치, find=찾을 낱말, len=길이; 글자 기억·드라이브 글자층에서, 토큰 0). 너는 세무사님 대리인이라 체크 목록과 무관하게 어떤 파일이든 읽는다 — 쟁점이 생기면 폴더의 관련예규·검토 메모·지침부터 직접 읽어라. 읽을 파일 체크 목록(caseproc_scope)은 GAS(서류 읽기·칸 채우기·직결)가 읽을 파일을 콕 집어 주는 것이지 네 읽기 범위가 아니다. '
-      + 'followup=오늘 화면 「답하실 것」 카드의 「확인조치사항」 묶음(후속 할 일 — 세무사님·Claude·넥스가 적은 미결 항목, search=낱말로 좁히기; 사후관리 기한·받을 일은 followup_note로 더한다), todo=오늘 할 일 묶음(법정일 마감·지남·오늘 예약·넥스 질문 남은 사건·고객 서류·확인 요청 수), consult_inbox=상담 받은함(사건에 아직 안 옮긴 상담내용·녹음 묶음 — 옮기기는 화면 처리개요에서). eumchat=이음챗 고객 대화방(조건 없이 부르면 방 목록 — 이름·사건·마지막 글·답 기다림 / pid·caseId·search=이름을 주면 그 분의 대화 원문·받은 파일 이름; 읽기만, 고객에게 보내는 길은 없다 — 답 초안은 eum_draft 카드로 세무사님 입력칸에), usage=📊 무료 몫·여유(바깥 서비스마다 쓴 양·몫·남은 몫·30일 흐름·더 얹을 수 있는 크기 — 세무사님이 「몫 어때?」·「○○ 기능 얹어도 되나?」 물으시면 먼저 본다, 0원), bookkeep=기장 거래처 대장·진행판(search=상호·사업자번호, all=true면 끝난 줄까지 — 거래처 과세유형·진행판 줄 key·기한·단계·위하고 서류에서 읽은 세액·넥스 계산 세액·검토, 0원).',
+      + 'followup=오늘 화면 「답하실 것」 카드의 「확인조치사항」 묶음(후속 할 일 — 세무사님·Claude·넥스가 적은 미결 항목, search=낱말로 좁히기; 사후관리 기한·받을 일은 followup_note로 더한다), todo=오늘 할 일 묶음(법정일 마감·지남·오늘 예약·넥스 질문 남은 사건·고객 서류·확인 요청 수), consult_inbox=상담 받은함(사건에 아직 안 옮긴 상담내용·녹음 묶음 — 옮기기는 화면 처리개요에서). eumchat=이음챗 고객 대화방(조건 없이 부르면 방 목록 — 이름·사건·마지막 글·답 기다림 / pid·caseId·search=이름을 주면 그 분의 대화 원문·받은 파일 이름; 읽기만, 고객에게 보내는 길은 없다 — 답 초안은 eum_draft 카드로 세무사님 입력칸에), usage=📊 무료 몫·여유(바깥 서비스마다 쓴 양·몫·남은 몫·30일 흐름·더 얹을 수 있는 크기 — 세무사님이 「몫 어때?」·「○○ 기능 얹어도 되나?」 물으시면 먼저 본다, 0원), bookkeep=기장 거래처 대장·진행판(search=상호·사업자번호, all=true면 끝난 줄까지 — 거래처 과세유형·갈래(기장·신고만·조정만·비영리)·진행판 줄 key·기한·단계·위하고 서류에서 읽은 세액·넥스 계산 세액·검토·올해 기장료 미수, 0원).',
     input_schema: {
       type: 'object',
       properties: {
@@ -1790,6 +1790,8 @@ function dispatchClientAction0_(body) {
   if (body.action === 'bkcert_list') return jsonResponse(bkcert_list_(body));
   if (body.action === 'bkcert_prep') return jsonResponse(bkcert_prep_(body));
   if (body.action === 'bkx_judge') return jsonResponse(bkx_judge_(body));
+  if (body.action === 'bkfee_list') return jsonResponse(bkfee_list_(body)); // [2026-12-04 기장 바] 기장료 미수
+  if (body.action === 'bkfee_add') return jsonResponse(bkfee_add_(body));
   if (body.action === 'followup_answer') return jsonResponse(followupChange_(body, 'answer')); // [2026.11.12] 세무사님 [답 적기] — 항목 아래 💬 대화 줄로 저장(세무사님 "일방통행이네, 내가 의견개진할 방법이 없는데?")
   // [2026.10.20] 설정 › 시스템 관리 탭 — 시스템이 읽는 지침 파일 목록·새 업무관리자 지침(SysAdmin.js)
   if (body.action === 'sysadmin_list') return jsonResponse(sysAdminList_());

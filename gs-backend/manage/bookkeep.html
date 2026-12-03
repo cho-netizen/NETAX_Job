@@ -55,7 +55,8 @@
     <div class="bk-board-bar">
       <label>해 <input type="number" id="bkbYear" min="2020" max="2100" style="width:76px;"></label>
       <button type="button" class="save-btn sm" id="bkbMake" title="진행 중인 거래처 칸(사업자 종류·과세유형·원천세 주기·직원 수·종소세 신고유형·결산월)으로 그 해에 기한이 오는 신고를 만듭니다 — 이미 있는 줄은 그대로">이 해 일정 만들기</button>
-      <button type="button" class="ghost-btn sm" id="bkbAddBtn" title="정기 기한 말고 그때그때 생기는 일을 한 줄로 — 민원증명(대출·보증·입찰 제출용)·세무서 자료요구·창업·휴업·폐업·등록사항 변경">일 더하기</button>
+      <button type="button" class="ghost-btn sm" id="bkbAddBtn" title="정기 기한 말고 그때그때 생기는 일을 한 줄로 — 민원증명(대출·보증·입찰 제출용)·세무서 자료요구·창업·휴업·폐업·등록사항 변경·기장 인수(선임)·인계(해임)">일 더하기</button>
+      <button type="button" class="ghost-btn sm" id="bkbFeeBtn" title="그 해 거래처마다 받을 기장료·조정료를 고객관리 수금 기록(현금영수증·홈택스 매출·손으로 적은 수금)과 맞대어 미수를 봅니다 — CMS·통장으로 받은 것은 여기서 적습니다">기장료</button>
       <select id="bkbRange" title="어느 기한까지 볼지"><option value="30">앞으로 30일</option><option value="90">앞으로 90일</option><option value="year">그 해 전체</option><option value="late">기한 지났는데 안 끝난 것</option></select>
       <select id="bkbClient" title="거래처로 거르기"><option value="">모든 거래처</option></select>
       <label title="단계가 「끝」·「해당 없음」인 줄을 숨깁니다"><input type="checkbox" id="bkbOpen" checked> 끝난 것 숨기기</label>
@@ -65,7 +66,7 @@
     <!-- [2026-12-03 기장 A 자·차·카] 일 더하기 — 서버 BookkeepMore.js bkx_add_row_ -->
     <form class="bk-sec" id="bkbAddBox" hidden style="margin:6px 0 10px;" autocomplete="off"><div class="bk-sec-t">일 더하기</div>
       <div class="bk-fields">
-        <div class="bk-field" style="flex:0 0 150px;"><label for="bkxKind">종류</label><select id="bkxKind"><option>민원증명</option><option>세무서 자료요구</option><option>창업</option><option>휴업</option><option>폐업</option><option>등록사항 변경</option></select></div>
+        <div class="bk-field" style="flex:0 0 150px;"><label for="bkxKind">종류</label><select id="bkxKind"><option>민원증명</option><option>세무서 자료요구</option><option>창업</option><option>휴업</option><option>폐업</option><option>등록사항 변경</option><option>기장 인수(선임)</option><option>기장 인계(해임)</option></select></div>
         <div class="bk-field" style="flex:0 1 260px;"><label for="bkxClient">거래처</label><select id="bkxClient"></select></div>
         <div class="bk-field" style="flex:0 0 190px;"><label for="bkxDate" id="bkxDateL">날짜</label><input type="date" id="bkxDate"></div>
         <div class="bk-field" style="flex:0 0 150px;" data-x="due"><label for="bkxDue" id="bkxDueL">기한</label><input type="date" id="bkxDue"></div>
@@ -194,6 +195,8 @@
       document.getElementById('bkbOutClose').addEventListener('click', function(){ document.getElementById('bkbOut').hidden = true; });
       // [2026-12-03 기장 A 자·차·카] 일 더하기·증명 묶음·창업 감면 판정
       document.getElementById('bkbAddBtn').addEventListener('click', bkxOpen_);
+      document.getElementById('bkbFeeBtn').addEventListener('click', function(){ bkfeeLoad_(); });
+      document.getElementById('bkbOutBody').addEventListener('click', function(ev){ var b = ev.target.closest('[data-fact]'); if (b) bkfeeAct_(b); });
       document.getElementById('bkxClose').addEventListener('click', function(){ document.getElementById('bkbAddBox').hidden = true; });
       document.getElementById('bkxKind').addEventListener('change', bkxShape_);
       document.getElementById('bkbAddBox').addEventListener('submit', function(ev){ ev.preventDefault(); bkxAdd_(); });
@@ -550,22 +553,23 @@
     }).catch(function(e){ btn.disabled = false; if (w) w.close(); toast(String(e && e.message || e)); });
   }
   // ---- [2026-12-03 기장 A 자·차·카] 일 더하기·증명 묶음·창업 감면 판정 — 서버 BookkeepMore.js ----
-  var BKX_EV_RE_ = /^(민원증명 — |세무서 자료요구 — |창업중소기업 감면 판정|사업자등록 신청|휴업 신고|폐업 신고|등록사항 변경 신고)/; // 서버 BKX_EVENT_RE_와 같음
+  var BKX_EV_RE_ = /^(민원증명 — |세무서 자료요구 — |창업중소기업 감면 판정|사업자등록 신청|휴업 신고|폐업 신고|등록사항 변경 신고|기장 인수 — |기장 인계 — |홈택스 수임|수임 해지 통지|공익법인 |기부금영수증 발급합계표)/; // 서버 BKX_EVENT_RE_와 같음
   var BKX_ = { bundles: null, url: '', judgeKey: '' };
   function bkxActs_(x){
     var h = '';
     if (/^민원증명 — /.test(x.tax)) h += '<button type="button" class="ghost-btn sm" data-act="cert" title="이 줄 폴더에 넣은 증명을 묶음표와 맞대어 있는 것·없는 것을 보이고, 고객 이음챗으로 보낼 글을 만듭니다 — 보내기는 세무사님이 누르십니다">증명 묶음</button>';
     if (/^창업중소기업 감면 판정/.test(x.tax)) h += '<button type="button" class="ghost-btn sm" data-act="judge" title="조특법 §6 창업중소기업 세액감면 — 넥스 판정 묶음 「창업감면」과 같은 셈">판정</button>';
+    if (/^공익법인 /.test(x.tax)) h += '<button type="button" class="ghost-btn sm" data-act="judge" title="그 사업연도에 공시·출연재산 보고서·세무확인·회계감사가 해당되는지(상증법 §48⑤·§50·§50의3) — 넥스 판정 묶음 「공익법인의무」와 같은 셈, 남기면 같은 해 공익법인 줄 넷에 결과가 들어갑니다">판정</button>';
     return h + '<button type="button" class="ghost-btn sm" data-act="folder" title="거래처 폴더(정기-기장대행) 안의 이 일 폴더를 엽니다 — 없으면 만듭니다">폴더</button>';
   }
   function bkxShape_(){
     var k = document.getElementById('bkxKind').value;
-    var show = { due: /민원증명|자료요구/.test(k), bundle: k === '민원증명', what: /자료요구|등록사항/.test(k), need: /자료요구/.test(k), transfer: k === '폐업', memo: /민원증명|휴업/.test(k) };
+    var show = { due: /민원증명|자료요구|인수|인계/.test(k), bundle: k === '민원증명', what: /자료요구|등록사항/.test(k), need: /자료요구/.test(k), transfer: k === '폐업', memo: /민원증명|휴업|인수|인계/.test(k) };
     document.querySelectorAll('#bkbAddBox [data-x]').forEach(function(el){ el.hidden = !show[el.getAttribute('data-x')]; });
-    document.getElementById('bkxDateL').textContent = { '민원증명': '요청받은 날', '세무서 자료요구': '안내문 받은 날', '창업': '사업 개시일(법인은 설립등기일)', '휴업': '휴업일', '폐업': '폐업일', '등록사항 변경': '바뀐 날' }[k] || '날짜';
-    document.getElementById('bkxDueL').textContent = k === '민원증명' ? '고객이 기관에 낼 날' : '제출 기한(안내문)';
+    document.getElementById('bkxDateL').textContent = { '민원증명': '요청받은 날', '세무서 자료요구': '안내문 받은 날', '창업': '사업 개시일(법인은 설립등기일)', '휴업': '휴업일', '폐업': '폐업일', '등록사항 변경': '바뀐 날', '기장 인수(선임)': '수임일(맡은 날)', '기장 인계(해임)': '해임일(그만두는 날)' }[k] || '날짜';
+    document.getElementById('bkxDueL').textContent = k === '민원증명' ? '고객이 기관에 낼 날' : k === '기장 인수(선임)' ? '자료 받을 날' : k === '기장 인계(해임)' ? '넘겨줄 날' : '제출 기한(안내문)';
     document.getElementById('bkxWhatL').textContent = k === '등록사항 변경' ? '바뀐 것(상호·대표자·사업장·업종 등)' : '무엇에 대한 요구(예: 2026년 1기 부가세 환급)';
-    document.getElementById('bkxHint').textContent = { '민원증명': '묶음표의 증명이 진행판 한 줄로 들어갑니다. 홈택스에서 떼신 증명을 그 줄 「폴더」에 넣고 「증명 묶음」을 누르면 이음챗으로 보낼 글이 나옵니다.', '세무서 자료요구': '안내문의 기한·낼 자료를 한 줄로 — 통장 합치기·매입 대조는 금융거래·위하고 엑셀 그대로, 서식은 해명자료_부가/소득/법인.', '창업': '사업자등록 신청(개시일부터 20일, 부가가치세법 §8①)과 창업 감면 판정(조특법 §6) 두 줄이 생깁니다.', '휴업': '휴업 신고(지체 없이, 부가가치세법 §8⑧) 한 줄.', '폐업': '폐업 신고 · 폐업 부가세 확정신고(다음 달 25일, §49①) · 직원이 있으면 지급명세서(다음다음 달 말일, 소득세법 §164①) · 개인은 그해 종소세(다음 해 5월)까지 줄이 생깁니다.', '등록사항 변경': '등록사항 변경 신고(지체 없이, 부가가치세법 §8⑧) 한 줄.' }[k] || '';
+    document.getElementById('bkxHint').textContent = { '민원증명': '묶음표의 증명이 진행판 한 줄로 들어갑니다. 홈택스에서 떼신 증명을 그 줄 「폴더」에 넣고 「증명 묶음」을 누르면 이음챗으로 보낼 글이 나옵니다.', '세무서 자료요구': '안내문의 기한·낼 자료를 한 줄로 — 통장 합치기·매입 대조는 금융거래·위하고 엑셀 그대로, 서식은 해명자료_부가/소득/법인.', '창업': '사업자등록 신청(개시일부터 20일, 부가가치세법 §8①)과 창업 감면 판정(조특법 §6) 두 줄이 생깁니다.', '휴업': '휴업 신고(지체 없이, 부가가치세법 §8⑧) 한 줄.', '폐업': '폐업 신고 · 폐업 부가세 확정신고(다음 달 25일, §49①) · 직원이 있으면 지급명세서(다음다음 달 말일, 소득세법 §164①) · 개인은 그해 종소세(다음 해 5월)까지 줄이 생깁니다.', '등록사항 변경': '등록사항 변경 신고(지체 없이, 부가가치세법 §8⑧) 한 줄.', '기장 인수(선임)': '전 대리인 자료 받기(백업파일·기초잔액·미결 신고·고지·체납) · 홈택스 수임동의 · 위하고 회사·기초잔액 세 줄이 생깁니다. 「자료 받을 날」은 정하신 날(법정 기한 아님) — 비우면 수임일 14일 뒤.', '기장 인계(해임)': '넘겨줄 묶음 · 수임 해지 통지(서식 수임해지통지서) · 홈택스 수임 해지 세 줄 — 기장료 미수가 있으면 알려 드립니다. 「넘겨줄 날」을 비우면 해임일 14일 뒤. 대장 상태는 직접 「해임」으로.' }[k] || '';
   }
   function bkxOpen_(){
     var box = document.getElementById('bkbAddBox');
@@ -632,40 +636,106 @@
     ['최초소득연도', '처음 소득이 난 해', 'num'], ['대상연도', '판정할 과세연도', 'num'], ['수입금액', '그 해 수입금액(원)', 'num'],
     ['상시근로자수', '그 해 상시근로자 수', 'num'], ['직전상시근로자수', '직전 해 상시근로자 수', 'num'], ['해당사업세액', '그 사업 소득의 산출세액(원)', 'num']
   ];
+  // [2026-12-04 기장 파] 공익법인 해마다 의무 — 넥스 판정 묶음 「공익법인의무」와 같은 셈(상증법 §48⑤·§50·§50의3)
+  var BKX_JF2_ = [
+    ['사업연도종료일', '사업연도(과세기간) 끝나는 날', 'date'], ['종교사업', '종교 보급 사업 공익법인(시행령 §12 1호)', ['', '아니오', '예']], ['학교사업', '학교·유치원 사업(§12 2호)', ['', '아니오', '예']],
+    ['주식5퍼센트초과', '내국법인 주식 5% 넘게 출연받은 곳(시행령 §41의2⑥)', ['', '아니오', '예']],
+    ['총자산', '끝나는 날 총자산(원 — 부동산은 평가액이 크면 그 값)', 'num'], ['수입금액', '그 해 수입금액(원)', 'num'], ['출연재산가액', '그 해 출연받은 재산(원)', 'num'], ['출연받음', '그 해 재산을 출연받음', ['', '예', '아니오']],
+    ['직전총자산', '직전 해 끝 총자산(원)', 'num'], ['직전수입금액', '직전 해 수입금액(원)', 'num'], ['직전출연재산가액', '직전 해 출연받은 재산(원)', 'num'],
+    ['불특정다수출연', '불특정다수 출연(출연자 1명+특수관계인 5% 미달)', ['', '아니오', '예']], ['감사원회계검사', '국가·지자체 출연·감사원 회계검사 받는 해', ['', '아니오', '예']]
+  ];
   function bkxJudge_(key, btn){
     var x = BKB_.rows.filter(function(o){ return o.key === key; })[0]; if (!x) return;
+    var charity = /^공익법인 /.test(x.tax), JF = charity ? BKX_JF2_ : BKX_JF_; BKX_.judgeWhich = charity ? '공익법인의무' : '창업감면';
     BKX_.judgeKey = key; btn.disabled = true;
     callGas('bkx_judge', { key: key, prefill: true }).then(function(r){
       btn.disabled = false;
       var f = (r && r.ok && r.facts) || {};
-      var h = '<div class="bk-fields" id="bkxJForm">' + BKX_JF_.map(function(d){
+      var h = '<div class="bk-fields" id="bkxJForm">' + JF.map(function(d){
         var id = 'bkxJ_' + d[0], v = f[d[0]] != null ? f[d[0]] : '';
         var inp = Array.isArray(d[2]) ? '<select id="' + id + '" data-j="' + d[0] + '">' + d[2].map(function(o){ return '<option value="' + bkEsc_(o) + '"' + (String(v) === o ? ' selected' : '') + '>' + bkEsc_(o || '모름') + '</option>'; }).join('') + '</select>'
           : '<input id="' + id + '" data-j="' + d[0] + '" type="' + (d[2] === 'date' ? 'date' : d[2] === 'num' ? 'number' : 'text') + '" value="' + bkEsc_(v) + '">';
         return '<div class="bk-field" style="flex:1 1 170px;"><label for="' + id + '">' + bkEsc_(d[1]) + '</label>' + inp + '</div>';
       }).join('') + '</div>'
         + (f.주소 ? '<div class="bk-meta">대장 사업장 주소: ' + bkEsc_(f.주소) + ' — 지역(수도권·과밀억제권역·인구감소지역)은 주소로 골라 주세요</div>' : '')
-        + '<div style="display:flex; gap:8px; flex-wrap:wrap; margin:4px 0;"><button type="button" class="save-btn sm" data-jact="run">판정</button><button type="button" class="ghost-btn sm" data-jact="save" title="판정 결과 한 줄을 이 진행판 줄 메모에 남깁니다">판정하고 메모에 남기기</button></div><div id="bkxJOut"></div>';
-      bkbOut_('창업중소기업 세액감면 판정 — ' + x.name + ' (조특법 §6 · 조특령 §5)', h);
+        + '<div style="display:flex; gap:8px; flex-wrap:wrap; margin:4px 0;"><button type="button" class="save-btn sm" data-jact="run">판정</button><button type="button" class="ghost-btn sm" data-jact="save" title="' + (charity ? '같은 해 공익법인 줄 넷 메모에 결과를 남기고, 해당 없는 줄은 단계 「해당 없음」으로' : '판정 결과 한 줄을 이 진행판 줄 메모에 남깁니다') + '">판정하고 메모에 남기기</button></div><div id="bkxJOut"></div>';
+      bkbOut_(charity ? '공익법인 해마다 의무 판정 — ' + x.name + ' ' + x.period + ' (상증법 §48⑤·§50·§50의3)' : '창업중소기업 세액감면 판정 — ' + x.name + ' (조특법 §6 · 조특령 §5)', h);
     }).catch(function(e){ btn.disabled = false; toast(String(e && e.message || e)); });
   }
   function bkxJudgeRun_(save, btn){
     var facts = {};
     document.querySelectorAll('#bkxJForm [data-j]').forEach(function(el){ var v = String(el.value || '').trim(); if (v !== '') facts[el.getAttribute('data-j')] = el.type === 'number' ? Number(v) : v; });
     btn.disabled = true; var out = document.getElementById('bkxJOut'); out.innerHTML = '<div class="bk-meta">판정 중…</div>';
-    callGas('bkx_judge', { key: BKX_.judgeKey, facts: facts, save: !!save }).then(function(r){
+    callGas('bkx_judge', { key: BKX_.judgeKey, which: BKX_.judgeWhich, facts: facts, save: !!save }).then(function(r){
       btn.disabled = false;
       if (!r || !r.ok) throw new Error((r && r.error) || '판정하지 못했습니다');
       var j = r.result || {}, won = function(n){ return Number(n || 0).toLocaleString('ko-KR'); };
       var h = '<div style="font-weight:700; margin:6px 0;">' + bkEsc_(j.표시 || '') + '</div>'
-        + '<div>감면율 <b>' + (j.감면율 != null ? j.감면율 + '%' : '못 정함') + '</b>' + (j.율근거 ? ' — ' + bkEsc_(j.율근거) : '') + (j.감면세액 != null ? ' · 감면세액 <b>' + won(j.감면세액) + '원</b>' : '') + ' · 기간 ' + bkEsc_(j.감면기간 || '') + '</div>'
-        + '<ul>' + (j.요건 || []).map(function(q){ return '<li>' + bkEsc_(q.결과 + ' ' + q.이름 + (q.왜 ? ' — ' + q.왜 : '') + (q.근거 ? ' (' + q.근거 + ')' : '')) + '</li>'; }).join('') + '</ul>'
+        + (j.의무 ? '<div style="overflow-x:auto;"><table class="bk-grid" style="min-width:640px; width:100%; margin:4px 0;"><thead><tr><th>의무</th><th>해당</th><th>기한</th><th>까닭·방식</th></tr></thead><tbody>' + j.의무.map(function(q){ return '<tr><td>' + bkEsc_(q.이름) + '</td><td style="color:' + (q.해당 === '해당' ? '#1565c0' : q.해당 === '모름' ? '#ef6c00' : '#666') + '; font-weight:700;">' + bkEsc_(q.해당) + '</td><td>' + bkEsc_(q.기한 || '') + '</td><td style="white-space:normal; min-width:240px;">' + bkEsc_([q.방식, q.왜].filter(Boolean).join(' — ') + ' (' + q.근거 + ')') + '</td></tr>'; }).join('') + '</tbody></table></div>' : '')
+        + (j.의무 ? '' : '<div>감면율 <b>' + (j.감면율 != null ? j.감면율 + '%' : '못 정함') + '</b>' + (j.율근거 ? ' — ' + bkEsc_(j.율근거) : '') + (j.감면세액 != null ? ' · 감면세액 <b>' + won(j.감면세액) + '원</b>' : '') + ' · 기간 ' + bkEsc_(j.감면기간 || '') + '</div>')
+        + (j.의무 ? '' : '<ul>' + (j.요건 || []).map(function(q){ return '<li>' + bkEsc_(q.결과 + ' ' + q.이름 + (q.왜 ? ' — ' + q.왜 : '') + (q.근거 ? ' (' + q.근거 + ')' : '')) + '</li>'; }).join('') + '</ul>')
         + ((j.표 || []).length ? '<table class="bk-grid" style="min-width:0; width:auto; margin:4px 0;"><tbody>' + j.표.map(function(t){ return '<tr><td style="white-space:normal;">' + bkEsc_(t.항목) + '</td><td style="text-align:right;">' + won(t.금액) + (/율/.test(t.항목) ? '%' : '원') + '</td></tr>'; }).join('') + '</tbody></table>' : '')
         + ((j.알림 || []).length ? '<div class="bk-meta" style="display:block;">' + j.알림.map(bkEsc_).join('<br>') + '</div>' : '')
         + ((j.할일 || []).length ? '<div class="bk-meta" style="display:block;">할 일: ' + j.할일.map(function(t){ return bkEsc_(t.무엇 + (t.근거 ? ' (' + t.근거 + ')' : '')); }).join('<br>') + '</div>' : '')
-        + (save ? '<div class="bk-meta">진행판 줄 메모에 남겼습니다.</div>' : '');
+        + (save ? '<div class="bk-meta">진행판 줄 메모에 남겼습니다' + (j.의무 ? '(같은 해 공익법인 줄 넷 — 해당 없는 줄은 「해당 없음」)' : '') + '.</div>' : '');
       document.getElementById('bkxJOut').innerHTML = h;
       if (save) bkbLoad_();
     }).catch(function(e){ btn.disabled = false; document.getElementById('bkxJOut').innerHTML = '<div>' + bkEsc_(e && e.message || e) + '</div>'; });
+  }
+  // ---- [2026-12-04 기장 바] 기장료 미수 — 서버 BookkeepMore.js bkfee_list_·bkfee_add_ (받을 돈 = 맡은 달 × 기장료(월) + 기한 지난 조정료, 받은 돈 = 고객관리 수금 기록) ----
+  var BKF_ = { rows: [], year: 0 };
+  function bkfeeWon_(n){ return Number(n || 0).toLocaleString('ko-KR'); }
+  function bkfeeLoad_(){
+    var Y = parseInt(document.getElementById('bkbYear').value, 10) || new Date().getFullYear();
+    bkbOut_('기장료 — ' + Y + '년', '<div class="bk-meta">대장 기장료와 고객관리 수금 기록을 맞대는 중…</div>');
+    callGas('bkfee_list', { year: Y }).then(function(r){
+      if (!r || !r.ok) throw new Error((r && r.error) || '기장료를 셈하지 못했습니다');
+      BKF_.rows = r.rows || []; BKF_.year = r.year;
+      var t = r.total || {};
+      var h = '<div class="bk-meta" style="display:block;">받을 돈 = 그 해 맡은 달 수 × 기장료(월) + 신고 기한이 지난 조정료 · 받은 돈 = 고객관리 수금 기록 가운데 그 해이고 다른 사건에 묶이지 않은 것(현금영수증·홈택스 매출·여기서 적은 것) · 부가세를 따로 받으시면 기록된 금액 그대로 셈</div>';
+      if (!BKF_.rows.length) h += '<div style="margin:8px 0;">대장에 기장료(월)·조정료가 적힌 거래처가 없습니다 — 「거래처」 탭 카드의 기장료 칸을 채우세요.</div>';
+      else h += '<div style="overflow-x:auto;"><table class="bk-grid" style="min-width:900px; width:100%;"><thead><tr><th>상호</th><th>갈래</th><th>기장료(월)</th><th>맡은 달</th><th title="세무조정료 — 「신고만」 거래처는 신고 수수료">조정료</th><th>받을 돈</th><th>받은 돈</th><th>미수</th><th>CMS</th><th></th></tr></thead><tbody>'
+        + BKF_.rows.map(function(f, i){
+          var got = (f.logs || []).map(function(g){ return g.date + ' ' + bkfeeWon_(g.amt) + '원 ' + g.what; }).join('\n');
+          return '<tr data-fi="' + i + '"><td>' + bkEsc_(f.name) + (f.linked ? '' : ' <span style="font-size:11px; color:#888;" title="대장에 고객관리 번호가 없어 상호 이름이 같은 수금 기록만 셉니다">이름으로</span>') + '</td><td>' + bkEsc_(f.kind || '') + '</td>'
+            + '<td style="text-align:right;">' + bkfeeWon_(f.feeMonthly) + '</td><td>' + (f.months ? f.from + '~' + f.to + '월 · ' + f.months + '달' : '0달') + '</td>'
+            + '<td style="text-align:right;" title="' + bkEsc_(f.adjDue ? '기한 ' + f.adjDue + (f.owedAdjust ? ' — 지남, 받을 돈에 넣음' : ' — ' + (f.adjNote || '')) : '') + '">' + (f.feeAdjust ? bkfeeWon_(f.feeAdjust) + (f.adjNote ? ' (' + f.adjNote + ')' : '') : '') + '</td>'
+            + '<td style="text-align:right;">' + bkfeeWon_(f.owed) + '</td><td style="text-align:right; white-space:nowrap;" title="' + bkEsc_(got || '수금 기록 없음') + '">' + bkfeeWon_(f.received) + ' <span style="font-size:11px; color:#888;">' + (f.logs || []).length + '건</span></td>'
+            + '<td style="text-align:right; font-weight:700; color:' + (f.unpaid ? '#c62828' : '#2e7d32') + ';">' + (f.unpaid ? bkfeeWon_(f.unpaid) : (f.over ? '더 받음 ' + bkfeeWon_(f.over) : '없음')) + '</td>'
+            + '<td>' + bkEsc_(f.cms || '') + '</td><td><button type="button" class="ghost-btn sm" data-fact="form" data-fi="' + i + '" title="CMS·통장으로 받은 기장료를 고객관리 수금 기록에 한 줄 남깁니다">받음 적기</button></td></tr>';
+        }).join('') + '<tr style="font-weight:700;"><td colspan="5">합계(미수 ' + (t.clients || 0) + '곳)</td><td style="text-align:right;">' + bkfeeWon_(t.owed) + '</td><td style="text-align:right;">' + bkfeeWon_(t.received) + '</td><td style="text-align:right; color:#c62828;">' + bkfeeWon_(t.unpaid) + '</td><td colspan="2"></td></tr></tbody></table></div>';
+      if ((r.noFee || []).length) h += '<div class="bk-meta" style="display:block;">기장료가 안 적힌 진행 거래처: ' + r.noFee.map(bkEsc_).join(', ') + '</div>';
+      h += '<form id="bkfForm" hidden class="bk-fields" style="margin-top:8px;" autocomplete="off"><div class="bk-field" style="flex:0 1 220px;"><label>거래처</label><input type="text" id="bkfName" readonly></div>'
+        + '<div class="bk-field" style="flex:0 0 150px;"><label for="bkfDate">받은 날</label><input type="date" id="bkfDate"></div><div class="bk-field" style="flex:0 0 140px;"><label for="bkfAmt">금액(원)</label><input type="number" id="bkfAmt" min="1"></div>'
+        + '<div class="bk-field" style="flex:0 1 200px;"><label for="bkfWhat">무엇</label><input type="text" id="bkfWhat" maxlength="60"></div><div class="bk-field" style="flex:0 0 150px;"><label for="bkfVia">받은 길</label><select id="bkfVia"><option>통장 입금</option><option>CMS 자동이체</option><option>현금</option><option>카드</option></select></div>'
+        + '<div class="bk-field" style="flex:0 0 auto;"><label>&nbsp;</label><span style="display:flex; gap:6px;"><button type="submit" class="save-btn sm" id="bkfGo">적기</button><button type="button" class="ghost-btn sm" data-fact="cancel">그만</button></span></div></form>';
+      bkbOut_('기장료 — ' + r.year + '년 · 받을 돈 ' + bkfeeWon_(t.owed) + '원 · 받은 돈 ' + bkfeeWon_(t.received) + '원 · 미수 ' + bkfeeWon_(t.unpaid) + '원', h);
+      var fm = document.getElementById('bkfForm'); if (fm) fm.addEventListener('submit', function(ev){ ev.preventDefault(); bkfeeSave_(); });
+    }).catch(function(e){ bkbOut_('기장료', '<div>' + bkEsc_(e && e.message || e) + '</div>'); });
+  }
+  function bkfeeAct_(b){
+    var a = b.getAttribute('data-fact'), fm = document.getElementById('bkfForm'); if (!fm) return;
+    if (a === 'cancel') { fm.hidden = true; return; }
+    var f = BKF_.rows[+b.getAttribute('data-fi')]; if (!f) return;
+    BKF_.cur = f; fm.hidden = false;
+    var today = bkbToday_(), m = +today.slice(5, 7);
+    document.getElementById('bkfName').value = f.name;
+    document.getElementById('bkfDate').value = today;
+    document.getElementById('bkfAmt').value = f.feeMonthly || f.unpaid || '';
+    document.getElementById('bkfWhat').value = '기장료 ' + (BKF_.year === +today.slice(0, 4) ? m : 12) + '월분';
+    document.getElementById('bkfVia').value = f.cms === '사용' ? 'CMS 자동이체' : '통장 입금';
+    document.getElementById('bkfAmt').focus();
+  }
+  function bkfeeSave_(){
+    var f = BKF_.cur, btn = document.getElementById('bkfGo'); if (!f) return;
+    var body = { id: f.id, date: document.getElementById('bkfDate').value, amount: document.getElementById('bkfAmt').value, what: document.getElementById('bkfWhat').value.trim(), via: document.getElementById('bkfVia').value };
+    if (!(+body.amount > 0)) { toast('받은 금액을 적으세요'); return; }
+    btn.disabled = true;
+    callGas('bkfee_add', body).then(function(r){
+      btn.disabled = false;
+      if (!r || !r.ok) { toast((r && r.error) || '적지 못했습니다'); return; }
+      toast(f.name + ' — ' + Number(body.amount).toLocaleString('ko-KR') + '원 수금 기록' + (r.linked ? '' : '(고객관리에 상호 이름으로)'));
+      bkfeeLoad_();
+    }).catch(function(e){ btn.disabled = false; toast(String(e && e.message || e)); });
   }
 </script>
