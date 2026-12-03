@@ -13,7 +13,7 @@
 //       Generated.js — 자동 생성(node tools/build-light.js gs-fin): 엑셀 정리·글자 읽기·사건 찾기 함수를 gs-backend에서 복사
 // ============================================================
 var FIN_MAIN_URL_ = 'https://script.google.com/macros/s/AKfycbyFbvXiV6rSzCvhtc_T2WrzNF5ZxhOFWtSSsgzSavzPbjv4LBGhjXhu_Q2_8m-PDj8s/exec';
-var FIN_VERSION_ = '2026-12-03c';
+var FIN_VERSION_ = '2026-12-04a';
 var FIN_ACTIONS_ = {
   fin_merge_list: function (b) { return finMergeList_(b); },
   // [2026.11.20] 합치기는 명령이 아니라 자동(세무사님 "따로 명령하는 것이 아니다") — job 서버 1분 틱이 부른다. 암호·서식표가 바뀌면 그 사건을 바로 다시 합친다
@@ -29,7 +29,8 @@ var FIN_ACTIONS_ = {
   // [2026.12.03] 기장 거래처 — 진행판 기간 폴더의 통장·카드 자료로 위하고에 넣을 엑셀(FinBk.js, 화면 「위하고 엑셀」 단추가 바로 부름)
   fin_bk_wehago: function (b) { return finBkWehago_(b); },
   fin_biz_vat: function (b) { return bizVatCalc(b && b.input); },
-  fin_biz_inc: function (b) { return bizIncCalc(b && b.input); }, // [2026-12-03 B 종소 ③④] 종합소득세 엔진(BizInc.js) — 넥스 biz_inc_calc // [2026-12-03 B 부가세 ③④] 부가세 엔진(BizVat.js) — 넥스 biz_vat_calc
+  fin_biz_inc: function (b) { return bizIncCalc(b && b.input); },
+  fin_biz_corp: function (b) { return bizCorpCalc(b && b.input); }, // [2026-12-04 B 법인세 ③④] 법인세 엔진(BizCorp.js) — 넥스 biz_corp_calc // [2026-12-03 B 종소 ③④] 종합소득세 엔진(BizInc.js) — 넥스 biz_inc_calc // [2026-12-03 B 부가세 ③④] 부가세 엔진(BizVat.js) — 넥스 biz_vat_calc
   fin_formats_save: function (b) { var r = finFormatsSave_(b); if (r && !r.error && b.caseId) { try { r.합침 = finMergeAuto_({ caseId: b.caseId, budgetMs: 240000 }); } catch (e) { r.합침 = { error: String(e.message || e) }; } } return r; }
 };
 
