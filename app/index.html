@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-03 03:28 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-03 04:19 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -918,7 +918,7 @@
   #colList{ overflow-x:auto; }
   #colList .log-entry{ align-items:center; gap:10px; min-width:max-content; }
   /* [2026-12-03 체감속도 5차] 수금 목록(수백 줄) — 화면 밖 줄은 배치·그리기를 미룬다(이 화면에 들어올 때 0.5~0.9초 멈칫하던 것). 줄 높이는 한 번 그려진 뒤의 값을 기억 */
-  #colList > .log-entry{ content-visibility:auto; contain-intrinsic-size:auto 44px; }
+  #colList > .log-entry{ content-visibility:auto; contain-intrinsic-size:auto var(--col-row-h, 22px); }
   #colList .log-date{ width:58px; }
   #colList .col-c{ flex:0 0 auto; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:13px; }
   #colList .col-c-name{ width:60px; } /* [2026.11.01] 실제 자료 최대 폭(이름 55·금액 74·증빙 60·사건 162)에 맞춤 — 세무사님 "수금내역의 이름필드와 수수료 필드의 간격이 너무 큰 것" */
@@ -14446,7 +14446,15 @@ function nxMdOpenWindow(title, src, opts){
     if (sig && sig === colDrawnSig_ && colList.children.length && !colList.querySelector(':scope > .spinner')) return;
     colRenderList_(); colDrawnSig_ = sig;
   }
+  // [2026-12-03 6차 확인] 화면 밖 줄의 어림 높이를 실제 줄 높이로 맞춘다 — 어림값은 줄 안쪽(여백·테두리 뺀) 높이인데 44px로 잡아, 화면 밖 줄이 실제(휴대폰 38px)보다
+  //  훨씬 크게(67px) 셈해져 굴릴수록 전체 길이가 줄며 굴림 막대가 튀었다. 화면에 그려진 첫 줄에서 여백을 뺀 높이를 재서 넣는다(아직 안 그려진 줄이면 건너뜀)
+  function colRowH_(){
+    var r = colList.querySelector(':scope > .log-entry'); if (!r || !r.firstElementChild || !r.firstElementChild.offsetHeight) return;
+    var cs = getComputedStyle(r), h = r.clientHeight - (parseFloat(cs.paddingTop) || 0) - (parseFloat(cs.paddingBottom) || 0);
+    if (h > 4) colList.style.setProperty('--col-row-h', (Math.round(h * 10) / 10) + 'px');
+  }
   function colRenderList_(){
+    requestAnimationFrame(function(){ requestAnimationFrame(colRowH_); });
     // [2026-12-03 연 뒤 속도 C1] 글자를 칠 때마다 서버를 부르던 찾기(글자마다 목록이 「불러오는 중」으로 비고 4~7초)를 받은 목록에서 바로 거른다.
     //  서버의 찾기와 같은 규칙: 고객명에 그 글자가 들어 있는 줄만.
     var colQ_ = document.getElementById('colSearchInput').value.trim();
