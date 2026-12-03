@@ -1023,7 +1023,7 @@
     var html = '<div class="modal-panel" style="width:min(760px, 96vw); max-height:86vh; display:flex; flex-direction:column;">' +
       '<div class="modal-head"><span>사건폴더 전수조사 결과(' + candidates.length + '건)</span><span class="modal-close" title="닫기" role="button" id="csrClose">✕</span></div>' +
       '<div class="modal-body" style="overflow-y:auto;">' +
-      '<div class="taxcalc-result-note" style="margin-bottom:8px;">' + scanNote + '그 중 사건 폴더 안 파일 이름에서 AI가 찾아낸 이름은 아래와 같습니다. 실제 관계자가 맞는 것만 체크하고 "선택 등록"을 누르세요 — 틀리게 찾은 항목은 체크를 풀면 등록되지 않습니다.</div>' +
+      '<div class="taxcalc-result-note" style="margin-bottom:8px;">' + scanNote + '그 중 사건 폴더 안 파일 이름에서 GAS가 찾아낸 이름은 아래와 같습니다. 실제 관계자가 맞는 것만 체크하고 "선택 등록"을 누르세요 — 틀리게 찾은 항목은 체크를 풀면 등록되지 않습니다.</div>' +
       candidates.map(function(c, i){
         var detailParts = [];
         if (c.전화번호) detailParts.push('📞 ' + escapeHtml(c.전화번호));
@@ -1066,7 +1066,7 @@
   }
 
   function runClientScanCaseFiles_(btn){
-    nxConfirm_('모든 사건 폴더(하위 폴더 포함)를 AI로 훑어 새 관계자 이름을 찾고, 해당 파일을 열어 전화번호·주소·주민등록번호도 같이 찾습니다. 사건·파일이 많으면 시간이 꽤 걸릴 수 있습니다. 시작할까요?').then(function(ok){
+    nxConfirm_('모든 사건 폴더(하위 폴더 포함)의 파일 이름을 GAS 낱말표로 훑어(0원) 새 관계자 이름을 찾고, 해당 파일을 열어 전화번호·주소·주민등록번호도 같이 찾습니다. 사건·파일이 많으면 시간이 꽤 걸릴 수 있습니다. 시작할까요?').then(function(ok){
       if (!ok) return;
       btn.disabled = true;
       var originalScanText = btn.textContent;

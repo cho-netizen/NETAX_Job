@@ -64,6 +64,8 @@ function brfNight_(today, yest) {
   var wait = [];
   try { var fu = followupGet_(); if (fu && !fu.error) { var mine = (fu.open || 0) - (fu.waitingClaude || 0); if (mine > 0) wait.push('답하실 것 ' + mine + '건'); } } catch (e) {}
   if (notices.length) wait.push('확인 안 하신 알림 ' + notices.length + '건');
+  // [2026-12-03 셀프개선 장부] 밤사이 새로 생긴 급함 1이 있는 날만 한 줄
+  try { var si = typeof si_briefLine_ === 'function' ? si_briefLine_() : ''; if (si) extra.push(si); } catch (e) {}
   if (wait.length) extra.push('· ' + wait.join(' · ') + ' 대기');
   var lines = bad.slice(0, 8);
   if (okN) lines.push('· ' + (bad.length ? '그 밖 ' : '') + '점검 ' + okN + '가지 정상');

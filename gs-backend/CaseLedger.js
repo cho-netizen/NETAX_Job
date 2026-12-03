@@ -58,6 +58,26 @@ var LEDGER_DOC_NAMED_ = [
   [/등기\s*신청서|이전\s*등기\s*신청|등기\s*필/, /신청|등기필|등기완료/, '등기신청서·등기필증'], [/취득세/, /취득세/, '취득세 영수증'], [/사망\s*진단|기본\s*사항|기본\s*증명|제적/, /사망|기본|제적/, '사망 서류'],
   [/재산\s*조회|회보서/, /재산|회보|조회/, '재산조회 회보서'], [/감정\s*평가서/, /감정/, '감정평가서'], [/증여\s*계약/, /증여/, '증여계약서']
 ];
+// [2026-12-03 넥스작업의 GAS화 B2] 글자 판정이 종류를 못 정한 서류 — 파일 이름·첫머리 글자에 맞춤표를 대어 서류 종류를 잠정으로 정한다(0원).
+//  전수조사: 넥스가 장부에 정한 칸 262개 중 111개가 「이 파일이 무슨 서류인가」였고, 그 답은 기타 54·입금·통장 내역 14·건축물대장 11·영수증 11·그 밖 21.
+//  이름 낱말표(LEDGER_DOC_NAMED_)를 먼저, 다음은 이 표. 어디에도 안 맞으면 「기타」(잠정) — 세무사님 「권장대로」(㉢): 잠정으로 정하고 세무사님·넥스가 바꾸면 그 값
+var LEDGER_DOC_GUESS_ = [
+  [/등기사항\s*(전부|일부)\s*증명서|등기부\s*등본/, '등기부'], [/건축물\s*(대장|현황)/, '건축물대장'], [/주민등록\s*표?\s*\(?\s*(등본|초본)|주민등록\s*(등|초)본/, '등초본'],
+  [/거래\s*내역|입출금|통장\s*(사본|거래)|예금주|계좌\s*번호|거래\s*일시.{0,20}잔액/, '입금·통장 내역'],
+  [/카드\s*매출\s*전표|현금\s*영수증|간이\s*영수증|세금\s*계산서|영수증/, '영수증'],
+  [/세무\s*조사\s*(사전\s*)?통지|조사\s*(연기|기간\s*연장)\s*(신청|통지)|세무\s*조사\s*결과\s*통지/, '세무조사 통지서'], [/과세\s*예고\s*통지/, '과세예고통지서'],
+  [/납세\s*고지서|납부\s*고지서|결정\s*통지/, '납세고지서·결정통지서'], [/경정\s*청구/, '경정청구서'], [/(이의\s*신청|심사\s*청구|심판\s*청구)\s*(서|결정)/, '불복 청구서·결정서'],
+  [/(과세\s*표준|세액)\s*(신고|계산)\s*서|신고서/, '신고서'], [/확인서|문답서|진술서/, '확인서·문답서'], [/정관/, '정관'], [/주주\s*명부/, '주주명부'], [/재무\s*제표|손익\s*계산서|재무\s*상태표|대차\s*대조표/, '재무제표']
+];
+function ledgerDocGuess_(name, head) {
+  const nm = String(name || '').replace(/\.[a-z0-9]{2,5}$/i, ''), hd = String(head || '').replace(/\s+/g, ' ').slice(0, 300);
+  const byNamed = function (s) { for (let i = 0; i < LEDGER_DOC_NAMED_.length; i++) { const m = LEDGER_DOC_NAMED_[i][0].exec(s); if (m) return { kind: LEDGER_DOC_NAMED_[i][2], word: m[0] }; } return null; };
+  const byGuess = function (s) { for (let i = 0; i < LEDGER_DOC_GUESS_.length; i++) { const m = LEDGER_DOC_GUESS_[i][0].exec(s); if (m) return { kind: LEDGER_DOC_GUESS_[i][1], word: m[0] }; } return null; };
+  let g = byNamed(nm) || byGuess(nm);
+  if (g) return Object.assign(g, { from: '파일 이름' });
+  g = byNamed(hd) || byGuess(hd);
+  return g ? Object.assign(g, { from: '첫머리 글자' }) : null;
+}
 function ledgerDocNamed_(name, head) {
   const nm = String(name || '').replace(/\.[a-z0-9]{2,5}$/i, ''), hd = String(head || '').replace(/\s+/g, ' ').slice(0, 60);
   for (let i = 0; i < LEDGER_DOC_NAMED_.length; i++) if (LEDGER_DOC_NAMED_[i][0].test(nm)) return { kind: LEDGER_DOC_NAMED_[i][2], ok: LEDGER_DOC_NAMED_[i][1], from: '파일 이름' };
@@ -379,7 +399,8 @@ function ledgerAskInner_(L, path, o) {
   const row = Object.assign({}, prev, { label: lab0.slice(0, 40), state: o.needDoc ? '증빙받을것' : '물어볼것', ask: String(o.question || '').slice(0, 300), cands: (o.cands || []).slice(0, 8).map(function (x) { return { v: x.v, src: String(x.src || '').slice(0, 120) }; }), at: caseProcNow_() });
   if (!row.src) row.src = { kind: '질문', who: String(o.by || '').slice(0, 6), file: '', page: '', quote: '', why: '' };
   if (!o.keep) { row.v = prev.v; }
-  row.turn = o.turn || (String(o.by || '') === 'GAS' ? '넥스' : '세무사님'); row.group = o.group || prev.group || ledgerQGroup_(path); // [2026.11.12 질문 정리 ①] 차례·묶음
+  row.group = o.group || prev.group || ledgerQGroup_(path); // [2026.11.12 질문 정리 ①] 차례·묶음
+  row.turn = o.turn || (String(o.by || '') === 'GAS' ? ledgerQAutoTurn_(row) : '세무사님'); // [2026-12-03 넥스작업의 GAS화 B1] GAS 물음도 누구 몫인지 표로
   row.hist = (Array.isArray(prev.hist) ? prev.hist : []).concat([{ at: row.at, by: o.by || '', kind: '질문', prev: prev.state ? { v: prev.v, state: prev.state } : null, next: { state: row.state }, why: row.ask }]).slice(-30);
   L.rows[path] = row;
   ledgerLogTo_(L, { by: o.by || '', what: row.state, path: path, detail: row.label + ' — ' + row.ask.slice(0, 120) + (row.cands.length ? ' · 후보 ' + row.cands.length + '개' : '') });
@@ -969,6 +990,7 @@ function ledgerFromGas_(c, S) {
 function ledgerDocRoles_(c, docs, unknown) {
   const ops = [], seen = {}, reopen = [];
   const unk = {}; (unknown || []).forEach(function (f) { if (f && f.name) unk[f.name] = true; });
+  let docRows0 = null; if ((unknown || []).length) { try { docRows0 = (ledgerLoad_(c.id) || {}).rows || {}; } catch (e) { docRows0 = null; } } // [2026-12-03 B2] 지금 줄 — 넥스·세무사님 값·물음을 지키려고
   (docs || []).forEach(function (f) {
     if (!f || !f.name || seen[f.name]) return; seen[f.name] = true;
     const path = 'doc:' + String(f.name).slice(0, 80) + '.role';
@@ -982,7 +1004,19 @@ function ledgerDocRoles_(c, docs, unknown) {
       }
       // 읽은 것이 무엇인지 그대로 보인다 — "글자는 읽음"이 아니라 "N자 읽음, 시작 글: …". 글자가 아주 적으면(암호 잠김·빈 쪽·그림) 증빙 받을 것으로
       const tiny = noText || (n >= 0 && n < 40);
-      const readTxt = noText ? '글자를 하나도 읽지 못함(그림만·흐린 사진·암호 잠김)' : (n >= 0 ? '읽은 글자 ' + n + '자' + (head ? ' · 시작: "' + head.slice(0, 80) + '"' : '') : '읽은 글자 수 기록 없음(지난 읽기)');
+      // [2026-12-03 넥스작업의 GAS화 B2] 글자는 읽었는데 종류만 못 정한 서류 — 예전엔 넥스 차례 물음으로 세워 넥스가 깨어 읽었다(전수조사: 넥스 물음 풀기의 대부분).
+      //  이제 맞춤표(ledgerDocGuess_)로 잠정 종류, 못 맞추면 「기타」 잠정 — 넥스·세무사님이 이미 정한 값·세운 물음은 건드리지 않는다. 글자를 못 읽은 서류는 예전처럼 물음(→ 세무사님 차례, B1)
+      if (!tiny) {
+        const pr = docRows0 ? docRows0[path] : null;
+        const humanQ = pr && /^(물어볼것|증빙받을것|보류|무시)$/.test(String(pr.state || '')) && pr.src && !/^(GAS|규칙|서류)?$/.test(String(pr.src.who || ''));
+        const settled = pr && /^(확정|추정)$/.test(String(pr.state || '')) && pr.v !== '' && pr.v != null && pr.src && (LEDGER_RANK_[pr.src.kind] || 0) > 1;
+        if (humanQ || settled) return;
+        const gs = ledgerDocGuess_(f.name, head);
+        ops.push({ path: path, value: gs ? gs.kind : '기타', kind: '규칙', estimate: true, by: 'GAS', file: String(f.name).slice(0, 80), quote: gs ? gs.from + ' 「' + String(gs.word).slice(0, 40) + '」' : String(head || '').slice(0, 120),
+          why: gs ? 'GAS 서류 종류 맞춤표(' + gs.from + ') — 잠정, 세무사님·넥스가 바꾸시면 그 값' : 'GAS가 서류 종류를 정하지 못해 「기타」 잠정 — 세무사님·넥스가 바꾸시면 그 값' });
+        return;
+      }
+      const readTxt = noText ?'글자를 하나도 읽지 못함(그림만·흐린 사진·암호 잠김)' : (n >= 0 ? '읽은 글자 ' + n + '자' + (head ? ' · 시작: "' + head.slice(0, 80) + '"' : '') : '읽은 글자 수 기록 없음(지난 읽기)');
       ops.push({ ask: true, path: path, label: '서류 역할 — ' + String(f.name).slice(0, 30), question: (tiny ? '서류를 제대로 읽지 못했습니다 — ' + readTxt + '. 암호가 걸린 PDF면 암호를 풀어 다시 넣어 주시거나, 무엇인지 정해 주세요' : '서류 종류를 규칙으로 정하지 못했습니다 — ' + readTxt + '. 넥스가 읽어 역할을 정하거나 골라 주세요') + '. 역할이 정해지기 전엔 칸 질문을 내지 않습니다', cands: LEDGER_DOC_ROLES_.map(function (r) { return { v: r, src: '역할 고르기' }; }), by: 'GAS', needDoc: tiny });
       return;
     }
@@ -1077,8 +1111,22 @@ function ledgerQGroup_(path) {
 }
 var LEDGER_GROUP_ORDER_ = ['서류', '서류 대조', '사건 파악', '양도인', '양도계약', '자산', '취득', '안분', '특례·비용', '증여', '상속', '자문 쟁점', '그 밖'];
 function ledgerQTurnOf_(r, nexOff) { // 저장된 차례가 없으면(옛 줄) 세운 주체로: GAS·규칙·서류 → 넥스 차례, 그 밖(넥스·세무사님) → 세무사님 차례
-  const t = r && r.turn ? String(r.turn) : (r && r.src && /^(GAS|규칙|서류)$/.test(String(r.src.who || '')) ? '넥스' : (r && r.src && r.src.kind === '질문' && !r.src.who ? '넥스' : '세무사님'));
+  let t = r && r.turn ? String(r.turn) : (r && r.src && /^(GAS|규칙|서류)$/.test(String(r.src.who || '')) ? '넥스' : (r && r.src && r.src.kind === '질문' && !r.src.who ? '넥스' : '세무사님'));
+  // [2026-12-03 넥스작업의 GAS화 B1] 예전에 「넥스 차례」로 세운 GAS 물음도 같은 표로 다시 본다 — 넥스가 다시 읽어 풀 수 없는 물음이면 세무사님 차례(옛 줄도 바로)
+  if (t === '넥스' && r && r.src && /^(GAS|규칙|서류)?$/.test(String(r.src.who || '')) && ledgerQAutoTurn_(r) === '세무사님') t = '세무사님';
   return t === '넥스' && nexOff ? '세무사님' : t;
+}
+// [2026-12-03 넥스작업의 GAS화 B1] GAS가 세운 물음 — 누구 차례인가(규칙표, 0원). 세무사님 원문 「현재 넥스가 하는 일 중에 gas로 전환할 수 있는 것들을 전수조사하라」 → 「당장 되거나 보완하면 되는 일은 고치고 커푸배하라」.
+//  전수조사: 「넥스 물음 풀기」 177번 중 153번(86%)이 아무것도 닫거나 적지 못하고 물음을 세무사님 차례로 넘기기만 함(물음 769개 → 닫음 25·적음 30·넘김 239).
+//  넥스가 서류를 다시 읽어 풀 수 있는 것만 넥스 차례: ① 서류 종류(doc:) ② 서류 대조(판독·서류끼리 다름) ③ 서류에서 나온 후보 값이 붙은 물음(고르기 — 「선택지」·「역할 고르기」 말고).
+//  나머지 — 고객에게 받을 서류(증빙받을것)·세무사님 말씀이 있어야 정하는 물음(선택지만 있거나 후보 없음) — 은 처음부터 세무사님 차례(넥스를 거쳐 넘겨지던 것)
+function ledgerQAutoTurn_(r) {
+  if (!r) return '넥스';
+  if (r.state === '증빙받을것') return '세무사님';
+  const g = String(r.group || '');
+  if (g === '서류' || g === '서류 대조') return '넥스';
+  const docCand = (Array.isArray(r.cands) ? r.cands : []).some(function (x) { return x && !/^(선택지|역할 고르기)/.test(String(x.src || '')); });
+  return docCand ? '넥스' : '세무사님';
 }
 function ledgerNexOff_(caseId) { // 이 사건의 넥스 미리 읽기 스위치가 꺼져 있나(사건처리 결정 파일 nexPreread.off) — 장부 쪽에서 가볍게
   try {

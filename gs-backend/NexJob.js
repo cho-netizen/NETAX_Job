@@ -38,7 +38,7 @@ function nxJob_load_(id) {
 }
 // 화면이 자주 묻는 진행 — 대화 내용 없이 작게(캐시 먼저)
 function nxJob_snap_(job, extra) {
-  const s = { id: job.id, status: job.status, round: job.round || 0, toolN: job.toolN || 0, usage: job.usage || null, error: job.error || '', updated: job.updated || '',
+  const s = { id: job.id, caseId: job.caseId || '', c0: job.createdMs || 0, status: job.status, round: job.round || 0, toolN: job.toolN || 0, usage: job.usage || null, error: job.error || '', updated: job.updated || '',
     sec: job.createdMs ? Math.round((Date.now() - job.createdMs) / 1000) : 0, running: !!(job.lease && job.lease.until > Date.now()), doing: job.doing || '', tally: job.tally || null };
   if (job.status === 'done') { s.reply = job.reply || ''; s.actions = job.actions || []; s.appended = !!job.appended; }
   return Object.assign(s, extra || {});
@@ -171,6 +171,7 @@ function nxJob_applyRes_(job, res) {
   if (res.done === false) {
     job.toolN = (job.toolN || 0) + (Array.isArray(res.assistantContent) ? res.assistantContent.filter(function (b) { return b && b.type === 'tool_use'; }).length : 0);
     try { nxJob_tally_(job, res); } catch (eT) {} // [2026-12-02] 화면에 「지금 하는 일·거절 수」를 쉬운 말로
+    nxJob_dropSeenDocs_(job); // [2026-12-02] 앞 단계에서 이미 본 원본 첨부는 글 한 줄로 — 새 결과를 붙이기 전에
     job.messages = job.messages.concat([{ role: 'assistant', content: res.assistantContent }, { role: 'user', content: res.toolResults }]);
     job.round++;
     return 'continue';
@@ -179,6 +180,23 @@ function nxJob_applyRes_(job, res) {
   job.reply = res.reply || '이번 요청에 답변을 받지 못했습니다. 다시 한 번 보내주세요.';
   job.status = 'done';
   return 'done';
+}
+// [2026-12-02] 도구가 돌려준 원본 첨부(PDF·그림 통째 — read_drive_file raw 등)는 넥스가 한 단계 본 뒤 글 한 줄로 바꾼다.
+//  실사건 12-02: 계약서 PDF 원본(약 1MB)이 6단계째에 들어와 남은 14단계 내내 실려 다녀 한 번 지시에 2.2달러(대부분 그 원본을 다시 싣는 값).
+//  넥스는 그 단계에서 원본을 보고 읽은 것을 적어 두었으므로, 다시 필요하면 다시 부르면 된다. 세무사님이 붙이신 파일(도구 결과가 아닌 것)은 건드리지 않는다.
+function nxJob_dropSeenDocs_(job) {
+  let n = 0;
+  (job.messages || []).forEach(function (m) {
+    if (!m || m.role !== 'user' || !Array.isArray(m.content)) return;
+    m.content.forEach(function (b) {
+      if (!b || b.type !== 'tool_result' || !Array.isArray(b.content)) return;
+      b.content = b.content.map(function (x) {
+        if (!x || (x.type !== 'document' && x.type !== 'image') || !x.source || x.source.type !== 'base64') return x;
+        n++; return { type: 'text', text: '(원본 첨부는 앞 단계에서 이미 보았다 — 비용 때문에 대화에서 뺐다. 그때 읽은 내용으로 이어 가고, 꼭 다시 봐야 하면 같은 도구로 다시 부른다.)' };
+      });
+    });
+  });
+  return n;
 }
 // 실행을 놓을 때 — 끝났으면 유료 기록·텔레그램 답, 그리고 저장
 function nxJob_end_(job) {
@@ -262,7 +280,8 @@ function nxJob_appendToConv_(job) {
   if (!conv) { job.appended = true; return; }
   const msgs = (conv.messages || []).slice();
   const tail = msgs.slice(-12);
-  if (job.q && !tail.some(function (m) { return m && m.role === 'user' && m.content === job.q; })) msgs.push({ role: 'user', content: job.q, nxJob: job.id });
+  const follow = job.kind === 'follow'; // [2026-12-02] 저절로 이어 하기(NexFollow.js) — 세무사님이 하신 말이 아니므로 물음을 세무사님 글로 넣지 않고, 답 머리에 무슨 일인지 적는다
+  if (!follow && job.q && !tail.some(function (m) { return m && m.role === 'user' && m.content === job.q; })) msgs.push({ role: 'user', content: job.q, nxJob: job.id });
   let text;
   if (job.status === 'done') {
     text = job.reply || '';
@@ -271,6 +290,7 @@ function nxJob_appendToConv_(job) {
   } else {
     text = '⚠ 넥스가 일하다 멈췄습니다: ' + (job.error || job.status) + ' — 지금까지 ' + (job.round || 0) + '단계·도구 ' + (job.toolN || 0) + '번. 질문과 한 일은 서버에 남아 있습니다(일감 ' + job.id + ').';
   }
+  if (follow) text = '📎 ' + String(job.q || '저절로 이어 하기').replace(/^\[저절로 이어 하기\]\s*/, '저절로 이어 하기 — ') + '\n\n' + text;
   msgs.push({ role: 'assistant', content: text, nxJob: job.id, nxJobState: job.status, stat: job.status === 'done' ? nxReplyStat_(text) : undefined }); // [2026.11.28 채팅 기조] 답 성적
   const saved = ai_convSave({ bg: true, conversation: Object.assign({}, conv, { messages: msgs, baseUpdatedAt: '' }) });
   if (saved && saved.error) throw new Error(saved.error);
