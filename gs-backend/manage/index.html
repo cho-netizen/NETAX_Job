@@ -132,6 +132,7 @@
         <div class="menu-group-label">고객·돈</div>
         <div class="menu-item" data-view="clientmanage">🙋 고객</div>
         <div class="menu-item" data-view="bookkeep" data-phone-more>📒 기장 거래처</div><!-- [2026-12-03] 기장 거래처 대장·법인 장부(manage/bookkeep.html, 서버 Bookkeep.js) — 계획서 기장조정_위하고_계획서_20261203 -->
+        <div class="menu-item" data-view="bizcalc" data-phone-more>🧾 사업 세액계산</div><!-- [2026-12-03 기장·조정 B 부가세] 부가가치세 일반·간이 계산(manage/bizcalc.html, 엔진 gs-fin/BizVat.js) -->
         <div class="menu-item" data-view="eumchat">💬 이음챗</div><!-- [2026.11.30] 고객과 주고받는 대화방(manage/eumchat.html) — 고객은 홈페이지 netax.kr/chat/ 으로 들어온다 -->
         <div class="menu-item" data-view="collections" data-phone-more>💰 수금</div>
 
@@ -258,6 +259,7 @@
       <?!= include_('manage/reporthub') ?>
       <?!= include_('manage/taxgap') ?>
       <?!= include_('manage/bookkeep') ?>
+      <?!= include_('manage/bizcalc') ?>
       <?!= include_('manage/eumchat') ?>
       <?!= include_('manage/finmerge') ?>
       <?!= include_('manage/receiptsms') ?>

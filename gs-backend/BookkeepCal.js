@@ -7,8 +7,8 @@
 
 var BKCAL_STAGES_ = ['', '자료 요청', '자료 받음', '위하고 입력', '검토', '신고', '납부서 전달', '끝', '해당 없음'];
 var BKCAL_DONE_ = ['끝', '해당 없음'];
-var BKCAL_KEYS_ = ['key', 'bid', 'name', 'tax', 'period', 'due', 'rawDue', 'basis', 'stage', 'docs', 'memo', 'updated', 'by', 'fid', 'amt', 'read', 'check', 'scanned'];
-var BKCAL_HEAD_ = ['줄 열쇠', '거래처번호', '상호', '신고', '기간', '기한', '법정 날짜(옮기기 전)', '근거 조문', '단계', '받은 자료', '메모', '고친 날', '고친 이', '기간 폴더', '세액(서류에서 읽음)', '읽은 서류', '검토', '읽은 때'];
+var BKCAL_KEYS_ = ['key', 'bid', 'name', 'tax', 'period', 'due', 'rawDue', 'basis', 'stage', 'docs', 'memo', 'updated', 'by', 'fid', 'amt', 'read', 'check', 'scanned', 'calc', 'calcAt']; // [2026-12-03 B 부가세 ④] 계산 세액(사업 세액계산·넥스 biz_vat_calc — BizVatJob.js)
+var BKCAL_HEAD_ = ['줄 열쇠', '거래처번호', '상호', '신고', '기간', '기한', '법정 날짜(옮기기 전)', '근거 조문', '단계', '받은 자료', '메모', '고친 날', '고친 이', '기간 폴더', '세액(서류에서 읽음)', '읽은 서류', '검토', '읽은 때', '계산 세액', '계산한 때'];
 // 자료를 받아야 하는 신고(고지서로 내는 것·명세서는 자료 요청 글이 필요 없음)
 var BKCAL_NEEDS_DOCS_ = /부가가치세 (확정|예정)신고|종합소득세|법인세 신고|원천세/;
 function bkcal_needsDocs_(tax) { return BKCAL_NEEDS_DOCS_.test(String(tax)) && !/고지서/.test(String(tax)); } // 고지서로 내는 것(중간예납·예정고지)은 자료 요청이 필요 없음
@@ -114,7 +114,7 @@ function bkcal_rules_(o, Y) {
 
 // ---- 진행판 탭 ----
 function bkcal_tab_(book) {
-  var sh = bk_tab_(book.ss, '진행판', BKCAL_HEAD_, [150, 70, 130, 190, 150, 90, 90, 360, 90, 220, 200, 90, 70, 120, 110, 300, 300, 110]);
+  var sh = bk_tab_(book.ss, '진행판', BKCAL_HEAD_, [150, 70, 130, 190, 150, 90, 90, 360, 90, 220, 200, 90, 70, 120, 110, 300, 300, 110, 110, 130]);
   // [2026.12.03] 셋째 묶음(서류 읽기)으로 칸이 늘었다 — 머리줄이 지금 칸과 다르면(예전 진행판) 머리줄만 다시 씀(줄 값은 그대로)
   var hr = sh.getRange(1, 1, 1, BKCAL_HEAD_.length), hv = hr.getDisplayValues()[0];
   if (hv.join('|') !== BKCAL_HEAD_.join('|')) hr.setValues([BKCAL_HEAD_]).setFontWeight('bold').setHorizontalAlignment('center').setBackground('#e8f0fe');

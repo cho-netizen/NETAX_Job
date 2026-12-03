@@ -1014,6 +1014,7 @@ function job_lookup_(input) {
   // [2026-11-27 독립 업무처리 D1] 메일 본문·첨부 목록·보낸 사람으로 찾은 사건 후보 — 화면 대시보드 메일 보기 창과 같은 함수(sfMailGet_)
   // [2026-12-01 이음챗 다1] 고객 대화방 읽기 — 목록(조건 없음) 또는 pid·caseId·search(이름)로 한 분의 대화(EumWork.js). 보내는 길은 없다
   if (kind === 'eumchat') return typeof eumNexLookup_ === 'function' ? eumNexLookup_(input) : { error: '이 판에 없음' };
+  if (kind === 'bookkeep') return typeof bkvat_nexLookup_ === 'function' ? bkvat_nexLookup_(input) : { error: '이 판에 없음' }; // [2026-12-03 B 부가세 ④] 기장 거래처 대장·진행판(BizVatJob.js)
   if (kind === 'usage') return typeof uwNexLookup_ === 'function' ? uwNexLookup_() : { error: '이 판에 없음' }; // [2026-12-01 📊 무료 몫]
   if (kind === 'mail_read') {
     if (!input.threadId) return { error: 'threadId가 필요합니다 — search_emails 결과의 id' };
@@ -1276,16 +1277,17 @@ const JOB_AI_TOOLS_ = [
       + 'ai_review=AI 판단이 쌓인 모습(주제별 판단 수·세무사님이 고친 비율·GAS 규칙 후보·빠진 도구), '
       + 'law_decisions=AI 회의 법령 안건(search=쟁점 낱말) — 상태 "결정"은 세무사님 결론이라 그대로 따르고, "판단 대기"·"보류"면 그 쟁점을 단정하지 말고 판단 대기 중이라고 밝힌다. 세법 판단을 답하기 전에 같은 쟁점이 있는지 먼저 본다. 사건·고객 목록 자체는 list_work_cases·list_clients를 써라. '
       + 'case_files=사건 폴더의 모든 파일 목록(caseId 필요; 하위 폴더·산출물·보관·예규·메모까지, 폴더·크기·수정일·종류·GAS체크 표시; dir=폴더 이름, search=파일 이름 낱말로 좁히기), file_read=사건 폴더 파일 한 개의 글 읽기(caseId·file=파일 이름 또는 폴더/파일; page=쪽(예 "3" 또는 "2-4", 쪽 나눔이 있을 때), start=시작 글자 위치, find=찾을 낱말, len=길이; 글자 기억·드라이브 글자층에서, 토큰 0). 너는 세무사님 대리인이라 체크 목록과 무관하게 어떤 파일이든 읽는다 — 쟁점이 생기면 폴더의 관련예규·검토 메모·지침부터 직접 읽어라. 읽을 파일 체크 목록(caseproc_scope)은 GAS(서류 읽기·칸 채우기·직결)가 읽을 파일을 콕 집어 주는 것이지 네 읽기 범위가 아니다. '
-      + 'followup=오늘 화면 「답하실 것」 카드의 「확인조치사항」 묶음(후속 할 일 — 세무사님·Claude·넥스가 적은 미결 항목, search=낱말로 좁히기; 사후관리 기한·받을 일은 followup_note로 더한다), todo=오늘 할 일 묶음(법정일 마감·지남·오늘 예약·넥스 질문 남은 사건·고객 서류·확인 요청 수), consult_inbox=상담 받은함(사건에 아직 안 옮긴 상담내용·녹음 묶음 — 옮기기는 화면 처리개요에서). eumchat=이음챗 고객 대화방(조건 없이 부르면 방 목록 — 이름·사건·마지막 글·답 기다림 / pid·caseId·search=이름을 주면 그 분의 대화 원문·받은 파일 이름; 읽기만, 고객에게 보내는 길은 없다 — 답 초안은 eum_draft 카드로 세무사님 입력칸에), usage=📊 무료 몫·여유(바깥 서비스마다 쓴 양·몫·남은 몫·30일 흐름·더 얹을 수 있는 크기 — 세무사님이 「몫 어때?」·「○○ 기능 얹어도 되나?」 물으시면 먼저 본다, 0원).',
+      + 'followup=오늘 화면 「답하실 것」 카드의 「확인조치사항」 묶음(후속 할 일 — 세무사님·Claude·넥스가 적은 미결 항목, search=낱말로 좁히기; 사후관리 기한·받을 일은 followup_note로 더한다), todo=오늘 할 일 묶음(법정일 마감·지남·오늘 예약·넥스 질문 남은 사건·고객 서류·확인 요청 수), consult_inbox=상담 받은함(사건에 아직 안 옮긴 상담내용·녹음 묶음 — 옮기기는 화면 처리개요에서). eumchat=이음챗 고객 대화방(조건 없이 부르면 방 목록 — 이름·사건·마지막 글·답 기다림 / pid·caseId·search=이름을 주면 그 분의 대화 원문·받은 파일 이름; 읽기만, 고객에게 보내는 길은 없다 — 답 초안은 eum_draft 카드로 세무사님 입력칸에), usage=📊 무료 몫·여유(바깥 서비스마다 쓴 양·몫·남은 몫·30일 흐름·더 얹을 수 있는 크기 — 세무사님이 「몫 어때?」·「○○ 기능 얹어도 되나?」 물으시면 먼저 본다, 0원), bookkeep=기장 거래처 대장·진행판(search=상호·사업자번호, all=true면 끝난 줄까지 — 거래처 과세유형·진행판 줄 key·기한·단계·위하고 서류에서 읽은 세액·넥스 계산 세액·검토, 0원).',
     input_schema: {
       type: 'object',
       properties: {
-        kind: { type: 'string', enum: ['bookings', 'consult_logs', 'checklist', 'memos', 'case_log', 'reports', 'bug_log', 'caseproc', 'ledger', 'ai_review', 'law_decisions', 'case_files', 'file_read', 'booking_link_review', 'booking_case_candidates', 'followup', 'todo', 'consult_inbox', 'mail_read', 'eumchat', 'usage'] }, // [2026-11-27] mail_read = 메일 한 묶음 본문·첨부·맞는 사건 후보(threadId — 받은 메일 목록은 search_emails) // [2026.11.12 2차 ①] 대시보드 「답하실 것」 카드의 확인조치사항(후속 할 일)·할 일·상담 받은함도 넥스가 본다
+        kind: { type: 'string', enum: ['bookings', 'consult_logs', 'checklist', 'memos', 'case_log', 'reports', 'bug_log', 'caseproc', 'ledger', 'ai_review', 'law_decisions', 'case_files', 'file_read', 'booking_link_review', 'booking_case_candidates', 'followup', 'todo', 'consult_inbox', 'mail_read', 'eumchat', 'usage', 'bookkeep'] }, // [2026-11-27] mail_read = 메일 한 묶음 본문·첨부·맞는 사건 후보(threadId — 받은 메일 목록은 search_emails) // [2026.11.12 2차 ①] 대시보드 「답하실 것」 카드의 확인조치사항(후속 할 일)·할 일·상담 받은함도 넥스가 본다
         rowIndex: { type: 'number', description: 'booking_case_candidates일 때 예약 줄 번호(bookings의 rowIndex)' },
         threadId: { type: 'string', description: 'mail_read일 때 메일 묶음 id(search_emails 결과의 id) — 본문·첨부 목록·보낸 사람으로 찾은 사건 후보를 돌려준다' },
         caseId: { type: 'string', description: 'checklist·caseproc·case_files·file_read일 때 작업관리 사건ID · eumchat일 때 그 사건에 이어진 분들의 대화(선택)' },
         pid: { type: 'string', description: 'eumchat일 때 대화방 번호(선택 — 목록에서 본 pid)' },
-        search: { type: 'string', description: 'eumchat일 때 고객 이름, consult_logs일 때 고객명, law_decisions일 때 쟁점 낱말, case_files일 때 파일 이름 낱말(선택)' },
+        all: { type: 'boolean', description: 'bookkeep일 때 끝난 진행판 줄까지(선택)' },
+        search: { type: 'string', description: 'eumchat일 때 고객 이름, bookkeep일 때 상호·사업자번호, consult_logs일 때 고객명, law_decisions일 때 쟁점 낱말, case_files일 때 파일 이름 낱말(선택)' },
         dir: { type: 'string', description: 'case_files일 때 폴더 이름으로 좁히기(선택)' },
         file: { type: 'string', description: 'file_read일 때 읽을 파일 이름(또는 폴더/파일 이름)' },
         page: { type: 'string', description: 'file_read일 때 쪽(예 "3", "2-4") — 쪽 나눔이 있는 글자 기억일 때(선택)' },
@@ -1339,6 +1341,19 @@ const JOB_AI_TOOLS_ = [
     }
   },
   // [2026.11.12 2차 전면 재검토 ①] 후속 할 일 적기 — 일하는 법 8절 "기한을 받을 일로 남긴다 — 다음에 부르실 때 넥스가 먼저 본다"를 받칠 도구가 없었다(대시보드 「답하실 것」 카드의 확인조치사항 파일은 세무사님·Claude만 적었음). 한 줄 더하기만(되돌릴 수 있음) — 완료 표시·고치기는 세무사님 화면.
+  // [2026-12-03 기장·조정 B 부가가치세 ④] 부가세 계산 — 엔진은 금융 서버(gs-fin/BizVat.js, 화면 「🧾 사업 세액계산」과 같은 엔진). 머리로 셈하지 않는다(공통원칙 3)
+  {
+    name: 'biz_vat_calc',
+    description: '부가가치세 계산(토큰 0, GAS 엔진) — 일반과세자는 별지 제21호서식 칸 (1)~(30)·(36)~(84), 간이과세자는 별지 제44호서식 칸 (5)~(29)로 돌려준다(지침 부가_계산구조_기본흐름·부가_간이과세, 조견표 2부-67). '
+      + 'input은 엔진 입력 그대로: 갈래(일반|간이), 기간{구분:예정|확정|기한후|수정|조기환급, 연, 기, 법정신고기한, 신고일, 개월(간이 신규·휴폐업)}, '
+      + '일반 — 사업자{개인, 직전공급가액, 신규, 카드업종(소매·음식·숙박 등 시행령 §73①②), 직접전자신고}, 매출{과세세금계산서, 매입자발행, 카드현금영수증, 과세기타, 영세세금계산서, 영세기타, 예정누락과세, 예정누락영세, 대손세액가감(빼면 음수)}(모두 공급가액), '
+      + '매입{일반공급가액, 일반세액, 고정공급가액, 고정세액, 예정누락공급가액, 예정누락세액, 매입자발행공급가액, 매입자발행세액, 카드일반공급가액, 카드일반세액, 카드고정공급가액, 카드고정세액, 의제{매입가액, 공제율:"8/108", 업종:음식점개인|법인|그밖개인, 관련과세표준}, 불공제공급가액, 불공제세액, 공통면세분세액}, '
+      + '경감{카드발행금액, 카드공제올해받은것, 전자세금계산서건수, 전자세금계산서올해받은것, 기타경감}, 기납부{예정미환급, 예정고지, 수시부과}, 가산세{미발급공급가액, 지연발급공급가액, 지연전송공급가액, 미전송공급가액, 가공공급가액, 위장공급가액, 합계표미제출공급가액, 국기{신고:무신고|과소, 부정, 감면:기한후|수정, 기준세액}} / '
+      + '간이 — 업종[{갈래:소매|제조|숙박|건설|금융, 공급대가}], 영세세금계산서, 영세기타, 재고납부세액, 공제{세금계산서수취공급대가, 매입자발행공급대가, 직접전자신고, 전자세금계산서건수, 카드매출, 카드공제올해받은것}, 기납부{예정부과, 수시부과}. '
+      + 'key(job_lookup bookkeep의 진행판 줄 key)를 주면 결과를 그 줄 「계산 세액」과 거래처 기간 폴더 부가세계산_기간.json에 남기고 위하고 서류에서 읽은 세액과 맞대어 다르면 「답하실 것」에 올린다(save=false면 계산만). '
+      + '모르는 값은 0으로 두고 「잠정」이라 말씀드린다. 결과의 경고·알림(대상 아님·한도 줄임·확인 필요)은 그대로 전한다.',
+    input_schema: { type: 'object', properties: { input: { type: 'object', description: '엔진 입력(위 설명의 모양)' }, key: { type: 'string', description: '진행판 줄 key(선택)' }, save: { type: 'boolean', description: 'key가 있을 때 저장 여부(기본 true)' } }, required: ['input'] }
+  },
   {
     name: 'followup_note',
     description: '후속 할 일 적기(토큰 0, 바로 실행) — 오늘 화면 「답하실 것」 카드의 「확인조치사항」 묶음에 한 줄을 더한다(넥스가 적은 줄은 「[넥스]」로 시작해 누가 적었는지 보인다). 사후관리 기한(신고·납부·감면 신청·사후관리 끝·합산 기간 끝·이월과세 기간 끝), 받을 서류, 세무사님이 뒤에 정하실 것을 날짜와 함께. section=절 이름(사건 이름 또는 「사후관리」·「받을 서류」; 없으면 새 절). 먼저 job_lookup kind=followup으로 같은 줄이 있는지 본다.',
@@ -1757,6 +1772,8 @@ function dispatchClientAction0_(body) {
   if (body.action === 'bkcal_folder') return jsonResponse(bkcal_folder_(body));
   if (body.action === 'bkcal_soon') return jsonResponse(bkcal_soon_(body));
   if (body.action === 'bkdoc_scan') return jsonResponse(bkdoc_scan_(body)); // [2026.12.03] 기장 — 위하고에서 나온 서류 읽기·검토(BookkeepDocs.js)
+  if (body.action === 'bkvat_save') return jsonResponse(bkvat_save_(body)); // [2026-12-03 B 부가세 ④] 사업 세액계산 결과 저장·위하고 서류 세액과 맞대기(BizVatJob.js)
+  if (body.action === 'bkvat_load') return jsonResponse(bkvat_load_(body));
   if (body.action === 'bkdoc_pay_prep') return jsonResponse(bkdoc_payPrep_(body)); // 납부서 보낼 글·파일(보내기는 세무사님)
   if (body.action === 'followup_answer') return jsonResponse(followupChange_(body, 'answer')); // [2026.11.12] 세무사님 [답 적기] — 항목 아래 💬 대화 줄로 저장(세무사님 "일방통행이네, 내가 의견개진할 방법이 없는데?")
   // [2026.10.20] 설정 › 시스템 관리 탭 — 시스템이 읽는 지침 파일 목록·새 업무관리자 지침(SysAdmin.js)
@@ -8036,6 +8053,11 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
         try { r = job_lookup_(block.input || {}); } catch (err) { r = { error: '조회 중 오류: ' + err.message }; }
         const text = JSON.stringify(r);
         return { type: 'tool_result', tool_use_id: block.id, content: text.length > 60000 ? text.slice(0, 60000) + '…(너무 길어 잘림 — 조건을 좁혀 다시 조회하라)' : text };
+      }
+      if (block.name === 'biz_vat_calc') { // [2026-12-03 B 부가세 ④] 금융 서버 엔진(BizVatJob.js bkvat_nexCalc_)
+        let r;
+        try { r = typeof bkvat_nexCalc_ === 'function' ? bkvat_nexCalc_(block.input || {}) : { ok: false, error: '이 판에 없음' }; } catch (err) { r = { ok: false, error: '부가세 계산 중 오류: ' + err.message }; }
+        return { type: 'tool_result', tool_use_id: block.id, is_error: !!(r && r.ok === false), content: JSON.stringify(r).slice(0, 30000) };
       }
       if (block.name === 'followup_note') { // [2026.11.12 2차 ①]
         let r; const fi = block.input || {};

@@ -129,6 +129,7 @@ function bkdoc_apply_(book, x, r) {
     var ly = String(x.period).replace(/^(\d{4})/, function (s) { return String(+s - 1); });
     var last = all.filter(function (y) { return y.period === ly; })[0]; if (last && last !== all[0]) cmp(last, '작년 같은 기간');
   }
+  if (typeof bkvat_compare_ === 'function') { var vf = bkvat_compare_(x); if (vf) flags.push(vf); } // [2026-12-03 B 부가세 ④] 넥스 계산 세액과 맞대기(BizVatJob.js)
   x.check = flags.join(' / ').slice(0, 1000);
   return { flags: flags, pay: pay, docs: r.docs };
 }

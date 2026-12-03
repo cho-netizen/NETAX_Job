@@ -1610,6 +1610,7 @@
     'memo-text': '메모', 'memo-hand': '메모(손글씨)', reporthub: '보고서들', settings: '설정', manual: '매뉴얼',
     taxgap: '건전세정', // [2026.11.12] 요청 R2611040743
     bookkeep: '기장 거래처', // [2026-12-03] 기장 거래처 대장·법인 장부
+    bizcalc: '사업 세액계산', // [2026-12-03 B 부가세] 부가가치세 일반·간이
     eumchat: '이음챗' // [2026.11.30] 고객 대화방
   };
   // [2026.11.01] 사건 작업공간(아래 nxCbInit_) — 로그인 게이트가 곧바로 showView를 부르므로 위 VIEW_LABELS_처럼 여기 먼저 둔다
@@ -2060,6 +2061,7 @@
       if (name === 'reports' && typeof initReports === 'function') initReports();
       if (name === 'settings' && typeof initSettings === 'function') initSettings();
       if (name === 'taxgap' && typeof initTaxGap === 'function') initTaxGap(); // [2026.11.12] 🧾 건전세정(taxgap.html)
+      if (name === 'bizcalc' && typeof initBizcalc === 'function') initBizcalc(); // [2026-12-03 B 부가세] 🧾 사업 세액계산(bizcalc.html)
       if (name === 'bookkeep' && typeof initBookkeep === 'function') initBookkeep(); // [2026-12-03] 📒 기장 거래처(bookkeep.html)
       if (name === 'eumchat' && typeof initEumChat === 'function') initEumChat(); // [2026.11.30] 💬 이음챗(eumchat.html)
       // [2026.09 버그수정] 대시보드(오늘의 현황)만 유일하게 목록에서 빠져 있어서, 로그인 직후
@@ -2966,6 +2968,7 @@
     'memo-text': 'help-memo-text', 'memo-hand': 'help-memo-text', settings: 'help-settings', reporthub: 'help-reporthub', ai: 'help-aisidebar', manual: 'help-toc',
     taxgap: 'help-taxgap', // [2026.11.27] 건전세정 화면 ❓가 갈 곳이 없던 것
     bookkeep: 'help-bookkeep', // [2026-12-03]
+    bizcalc: 'help-bizcalc', // [2026-12-03 B 부가세]
     eumchat: 'help-eumchat' // [2026.11.30]
   };
   function goToHelp_(sectionId){

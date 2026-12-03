@@ -57,6 +57,14 @@ require('./build-holidays.js');
   html = html.slice(0, i) + ref.refBlock(ref.collect()) + html.slice(k);
 }
 
+// [2026-12-03 기장·조정 B 부가세] 작은 서버 코드를 화면에 그대로 — 자리 표시 /*@@SERVER_JS:gs-fin/BizVat.js@@*/ (엔진 한 벌을 금융 서버·화면이 같이 씀)
+html = html.replace(/\/\*@@SERVER_JS:([\w\-\/.]+)@@\*\//g, (_, rel) => {
+  if (!/^gs-[a-z]+\/[\w\-]+\.js$/.test(rel)) throw new Error('SERVER_JS 자리 이름이 이상합니다: ' + rel);
+  const f = path.join(ROOT, rel);
+  if (!fs.existsSync(f)) throw new Error('SERVER_JS 파일이 없습니다: ' + f);
+  return fs.readFileSync(f, 'utf8').replace(/<\/script/gi, '<\\/script');
+});
+
 // [2026.10.19 서버 용량] 앱에만 들어가는 화면 코드 — 저장소 app-only/<이름>.html을 화면의 자리 표시 `<!--@@APP_ONLY:이름@@-->`에 끼운다.
 //  gs-backend 밖이라 clasp push(서버 10MB 한도)에 안 올라간다. 예전 구글 주소 화면에서는 이 기능이 비어 보인다.
 html = html.replace(/<!--@@APP_ONLY:([\w-]+)@@-->/g, (_, name) => {

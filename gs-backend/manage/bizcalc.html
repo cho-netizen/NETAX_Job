@@ -1,0 +1,239 @@
+<!-- [2026-12-03 기장·조정 B 부가가치세 ③] 🧾 사업 세액계산 — 부가가치세(일반과세자 별지 제21호·간이과세자 별지 제44호서식 칸)
+     세무사님 원문: 「세액계산이나 서식 등 모든 요소에 반영추가해야 한다」 → 「권장대로, 커푸배」(계획서 기장조정_위하고_계획서_20261203 6절 B·㉭).
+     엔진 = gs-fin/BizVat.js 한 벌 — tools/build-app.js가 아래 자리 표시에 그대로 끼운다(job 서버엔 안 올림, .claspignore). 넥스 biz_vat_calc도 같은 엔진(금융 서버).
+     진행판(📒 기장 거래처 › 진행판) 줄의 「계산」 단추로 열면 그 줄에 저장(진행판 「계산 세액」·기간 폴더 부가세계산_기간.json)하고 위하고 서류 세액과 맞댄다.
+     지침 부가_계산구조_기본흐름·부가_간이과세 · 조견표 2부-67. 서버는 로그인 뒤에만(10-14) — initBizcalc은 showView에서만. -->
+<style>
+  .bz-wrap{ display:flex; gap:14px; padding:10px 14px; align-items:flex-start; flex-wrap:wrap; }
+  .bz-in{ flex:1 1 520px; min-width:0; }
+  .bz-out{ flex:1 1 420px; min-width:0; position:sticky; top:8px; }
+  .bz-sec{ border:1px solid var(--line); border-radius:8px; padding:8px 10px 2px; margin-bottom:10px; }
+  .bz-sec > .bz-sec-t{ font-size:12.5px; font-weight:700; color:var(--sub); margin-bottom:6px; display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .bz-fields{ display:flex; flex-wrap:wrap; gap:0 10px; }
+  .bz-field{ display:flex; flex-direction:column; gap:3px; margin-bottom:8px; flex:1 1 170px; min-width:150px; }
+  .bz-field label{ font-size:12px; color:var(--sub); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .bz-field input, .bz-field select{ width:100%; box-sizing:border-box; font:inherit; font-size:13px; padding:6px 8px; border:1px solid var(--line); border-radius:6px; background:var(--panel); color:inherit; }
+  .bz-field input.num{ text-align:right; }
+  .bz-chk{ display:flex; align-items:center; gap:6px; font-size:13px; margin-bottom:8px; flex:1 1 170px; min-width:150px; }
+  .bz-meta{ font-size:12px; color:var(--sub); margin-bottom:8px; display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .bz-sum{ display:flex; flex-wrap:wrap; gap:6px 14px; font-size:13px; margin-bottom:8px; }
+  .bz-sum b{ font-size:15px; }
+  .bz-grid-wrap{ overflow-x:auto; max-width:100%; border:1px solid var(--line); border-radius:8px; max-height:60vh; overflow-y:auto; }
+  .bz-grid{ table-layout:fixed; border-collapse:collapse; font-size:12.5px; width:100%; min-width:420px; }
+  .bz-grid th, .bz-grid td{ border-bottom:1px solid var(--line); padding:4px 6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .bz-grid th{ color:var(--sub); font-weight:600; background:var(--panel); text-align:left; position:sticky; top:0; }
+  .bz-grid td.n{ text-align:right; font-variant-numeric:tabular-nums; }
+  .bz-grid tr.tot td{ font-weight:700; }
+  .bz-note{ font-size:12px; margin:6px 0; padding:6px 8px; border-radius:6px; background:var(--panel); border:1px solid var(--line); }
+  .bz-note.warn{ border-color:#e0a800; }
+  .bz-ups{ display:none; }
+  .bz-ups.on{ display:block; }
+  .bz-mini{ display:none; }
+  #bzFrom{ white-space:normal; }
+  @media (max-width: 760px){ .bz-out{ position:static; } .bz-mini{ display:flex; gap:8px; align-items:center; position:sticky; top:0; z-index:5; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:6px 10px; margin-bottom:8px; font-size:13px; } }
+</style>
+<div class="view" id="view-bizcalc">
+  <div class="bz-wrap">
+    <div class="bz-in">
+      <div class="bz-mini" id="bzMini"></div><!-- 좁은 화면 — 적는 동안 낼 세액이 늘 보이게(결과 상자는 맨 아래) -->
+      <div class="bz-sec" id="bzHead"><div class="bz-sec-t">신고 <span class="bk-pill" id="bzFrom"></span></div>
+        <div class="bz-fields">
+          <div class="bz-field" style="flex:0 0 150px;"><label>과세유형</label><select id="bzType"><option value="일반">일반과세자(21호)</option><option value="간이">간이과세자(44호)</option></select></div>
+          <div class="bz-field" style="flex:0 0 140px;"><label>신고 구분</label><select data-k="기간.구분"><option>확정</option><option>예정</option><option>기한후</option><option>수정</option><option>조기환급</option></select></div>
+          <div class="bz-field" style="flex:0 0 100px;"><label>연도</label><input type="text" class="num" data-k="기간.연" inputmode="numeric"></div>
+          <div class="bz-field" style="flex:0 0 90px;" data-only="일반"><label>기</label><select data-k="기간.기"><option value="1">1기</option><option value="2">2기</option></select></div>
+          <div class="bz-field" style="flex:0 0 150px;"><label>법정신고기한</label><input type="date" data-k="기간.법정신고기한"></div>
+          <div class="bz-field" style="flex:0 0 150px;"><label>신고(낼)일</label><input type="date" data-k="기간.신고일"></div>
+          <div class="bz-field" style="flex:0 0 150px;" data-only="간이"><label>사업한 개월(신규·휴폐업 때)</label><input type="text" class="num" data-k="기간.개월" inputmode="numeric" placeholder="1년 내내면 비움"></div>
+        </div>
+      </div>
+      <div id="bzInGeneral"></div>
+      <div id="bzInSimple"></div>
+      <div class="bz-meta">금액은 원 단위(공급가액 — 간이는 공급대가). 모르는 칸은 비워 두면 0으로 셉니다. 숫자를 고치면 오른쪽이 바로 다시 셉니다.</div>
+    </div>
+    <div class="bz-out">
+      <div class="bz-sec"><div class="bz-sec-t">계산 결과 <span id="bzVer" class="bk-pill"></span></div>
+        <div class="bz-sum" id="bzSum"></div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+          <button type="button" class="save-btn sm" id="bzSave">진행판에 저장</button>
+          <button type="button" class="ghost-btn sm" id="bzPrint">신고서 모양으로 보기·인쇄</button>
+          <button type="button" class="ghost-btn sm" id="bzReset">입력 지우기</button>
+        </div>
+        <div id="bzNotes"></div>
+        <div class="bz-grid-wrap"><table class="bz-grid"><colgroup><col style="width:58px"><col><col style="width:120px"><col style="width:110px"></colgroup>
+          <thead><tr><th>칸</th><th>이름</th><th>금액</th><th>세액</th></tr></thead><tbody id="bzRows"></tbody></table></div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+/*@@SERVER_JS:gs-fin/BizVat.js@@*/
+</script>
+<script>
+  // 칸 이름(서식 글자 그대로) — 화면 표·인쇄가 같이 씀
+  var BZ_NAMES_G_ = { '(1)':'과세 세금계산서 발급분','(2)':'과세 매입자발행 세금계산서','(3)':'과세 신용카드·현금영수증 발행분','(4)':'과세 기타(정규영수증 외 매출분)','(5)':'영세율 세금계산서 발급분','(6)':'영세율 기타','(7)':'예정신고 누락분','(8)':'대손세액 가감','(9)':'과세표준 및 매출세액 합계',
+    '(10)':'세금계산서 수취분 일반매입','(11)':'수출기업 수입분 납부유예','(12)':'세금계산서 수취분 고정자산매입','(13)':'매입 예정신고 누락분','(14)':'매입자발행 세금계산서','(15)':'그 밖의 공제매입세액','(16)':'합계 (10)-(11)+(12)+(13)+(14)+(15)','(17)':'공제받지 못할 매입세액','(18)':'차감계 (16)-(17)',
+    '㉰':'납부(환급)세액 ㉮-㉯','(19)':'그 밖의 경감·공제세액','(20)':'신용카드매출전표등 발행공제 등','(21)':'경감·공제세액 합계','(22)':'소규모 개인사업자 부가가치세 감면세액','(23)':'예정신고 미환급세액','(24)':'예정고지세액','(25)':'수시부과세액','(26)':'사업양수자가 대리납부한 세액','(27)':'매입자 납부특례에 따라 납부한 세액','(28)':'신용카드업자가 대리납부한 세액','(29)':'가산세액 계','(30)':'차감·가감하여 납부할 세액(환급받을 세액)',
+    '(36)':'예정누락 과세 세금계산서','(37)':'예정누락 과세 기타','(38)':'예정누락 영세율 세금계산서','(39)':'예정누락 영세율 기타','(40)':'예정누락 매출 합계','(41)':'예정누락 매입 세금계산서','(42)':'예정누락 그 밖의 공제매입세액','(43)':'예정누락 매입 합계',
+    '(44)':'신용카드매출전표등 수령명세서 일반매입','(45)':'신용카드매출전표등 수령명세서 고정자산매입','(46)':'의제매입세액','(47)':'재활용폐자원등 매입세액','(48)':'과세사업전환 매입세액','(49)':'재고매입세액','(50)':'변제대손세액','(51)':'외국인 관광객에 대한 환급세액','(52)':'그 밖의 공제매입세액 합계',
+    '(53)':'공제받지 못할 매입세액','(54)':'공통매입세액 중 면세사업등 해당 세액','(55)':'대손처분받은 세액','(56)':'공제받지 못할 매입세액 합계',
+    '(57)':'전자신고 세액공제','(58)':'전자세금계산서 발급세액 공제','(59)':'일반택시 운송사업자 경감세액','(60)':'대리납부 세액공제','(61)':'현금영수증사업자 세액공제','(62)':'기타','(63)':'그 밖의 경감·공제세액 합계',
+    '(64)':'사업자미등록 등','(65)':'세금계산서 지연발급 등','(66)':'세금계산서 지연수취','(67)':'세금계산서 미발급 등','(68)':'세금계산서 가공 발급·수취 등','(69)':'전자세금계산서 지연전송','(70)':'전자세금계산서 미전송','(71)':'세금계산서합계표 제출 불성실','(72)':'세금계산서합계표 지연제출',
+    '(73)':'무신고(일반)','(74)':'무신고(부당)','(75)':'과소·초과환급신고(일반)','(76)':'과소·초과환급신고(부당)','(77)':'납부지연','(78)':'영세율 과세표준신고 불성실','(79)':'현금매출명세서 불성실','(80)':'부동산임대공급가액명세서 불성실','(83)':'신용카드매출전표등 수령명세서 미제출·과다기재','(84)':'가산세액 합계' };
+  var BZ_NAMES_S_ = { '(5)':'소매업, 재생용 재료수집 및 판매업, 음식점업 (15%)','(6)':'제조업, 농·임·어업, 소화물 전문 운송업 (20%)','(7)':'숙박업 (25%)','(8)':'건설업, 운수·창고업, 정보통신업, 그 밖의 서비스업 (30%)','(9)':'금융·보험 관련, 전문·과학·기술, 사업시설관리, 부동산임대업 등 (40%)',
+    '(10)':'영세율 세금계산서 발급분','(11)':'영세율 기타','(12)':'재고 납부세액','(13)':'합계','(15)':'매입세금계산서등 수취세액공제(2021.7.1. 이후)','(16)':'의제매입세액공제','(18)':'매입자발행 세금계산서 세액공제(2021.7.1. 이후)','(19)':'전자신고 세액공제','(20)':'전자세금계산서 발급세액 공제','(22)':'신용카드매출전표등 발행세액공제(2021.7.1. 이후)','(23)':'기타','(24)':'공제세액 합계',
+    '(25)':'매입자 납부특례 기납부세액','(26)':'예정부과(신고)세액','(27)':'수시부과세액','(28)':'가산세액 계','(29)':'차감 납부할 세액(환급받을 세액)' };
+  var BZ_ORDER_G_ = ['(1)','(2)','(3)','(4)','(5)','(6)','(7)','(8)','(9)','(10)','(11)','(12)','(13)','(14)','(15)','(16)','(17)','(18)','㉰','(19)','(20)','(21)','(22)','(23)','(24)','(25)','(26)','(27)','(28)','(29)','(30)','(36)','(37)','(38)','(39)','(40)','(41)','(42)','(43)','(44)','(45)','(46)','(47)','(48)','(49)','(50)','(51)','(52)','(53)','(54)','(55)','(56)','(57)','(58)','(59)','(60)','(61)','(62)','(63)','(64)','(65)','(66)','(67)','(68)','(69)','(70)','(71)','(72)','(73)','(74)','(75)','(76)','(77)','(78)','(79)','(80)','(83)','(84)'];
+  var BZ_ORDER_S_ = ['(5)','(6)','(7)','(8)','(9)','(10)','(11)','(12)','(13)','(15)','(16)','(18)','(19)','(20)','(22)','(23)','(24)','(25)','(26)','(27)','(28)','(29)'];
+  var BZ_TOT_G_ = { '(9)':1,'(18)':1,'㉰':1,'(21)':1,'(29)':1,'(30)':1 }, BZ_TOT_S_ = { '(13)':1,'(24)':1,'(28)':1,'(29)':1 }; // 늘 보이는 합계 줄(일반 21호·간이 44호)
+  // 입력 칸 — [열쇠(엔진 입력 경로), 이름, 종류(num 기본·chk·sel:값|값)]
+  var BZ_IN_G_ = [
+    ['사업자', [['사업자.개인','개인사업자','chk'],['사업자.직전공급가액','직전 연도 사업장 공급가액(면세 포함)'],['사업자.신규','올해 새로 시작','chk'],['사업자.카드업종','소매·음식·숙박 등(카드 발행공제 업종)','chk'],['사업자.직접전자신고','직접 전자신고(전자신고 세액공제)','chk']]],
+    ['매출 — 공급가액 (1)~(8)', [['매출.과세세금계산서','(1) 과세 세금계산서 발급분'],['매출.매입자발행','(2) 매입자발행 세금계산서'],['매출.카드현금영수증','(3) 신용카드·현금영수증 발행분'],['매출.과세기타','(4) 과세 기타'],['매출.영세세금계산서','(5) 영세율 세금계산서'],['매출.영세기타','(6) 영세율 기타'],['매출.예정누락과세','(7) 예정 누락 과세'],['매출.예정누락영세','(7) 예정 누락 영세율'],['매출.대손세액가감','(8) 대손세액 가감(빼면 −)']]],
+    ['매입 (10)~(17)', [['매입.일반공급가액','(10) 일반매입 공급가액'],['매입.일반세액','(10) 일반매입 세액'],['매입.고정공급가액','(12) 고정자산 공급가액'],['매입.고정세액','(12) 고정자산 세액'],['매입.납부유예세액','(11) 수출기업 납부유예 세액'],['매입.예정누락공급가액','(13) 예정 누락 공급가액'],['매입.예정누락세액','(13) 예정 누락 세액'],['매입.매입자발행공급가액','(14) 매입자발행 공급가액'],['매입.매입자발행세액','(14) 매입자발행 세액'],
+      ['매입.카드일반공급가액','(44) 카드 수령 일반 공급가액'],['매입.카드일반세액','(44) 카드 수령 일반 세액'],['매입.카드고정공급가액','(45) 카드 수령 고정자산 공급가액'],['매입.카드고정세액','(45) 카드 수령 고정자산 세액'],
+      ['매입.의제.매입가액','(46) 의제매입 면세농산물 매입가액'],['매입.의제.공제율','(46) 공제율','sel:|2/102|8/108|9/109|6/106|4/104'],['매입.의제.업종','(46) 한도 업종','sel:|음식점개인|그밖개인|법인'],['매입.의제.관련과세표준','(46) 관련 과세표준(한도)'],
+      ['매입.재고매입세액','(49) 재고매입세액'],['매입.변제대손세액','(50) 변제대손세액'],['매입.불공제공급가액','(53) 불공제 공급가액'],['매입.불공제세액','(53) 불공제 세액'],['매입.공통면세분공급가액','(54) 공통매입 면세분 공급가액'],['매입.공통면세분세액','(54) 공통매입 면세분 세액'],['매입.대손처분세액','(55) 대손처분받은 세액']]],
+    ['경감·공제', [['경감.카드발행금액','(20) 카드·현금영수증 발행금액(부가세 포함)'],['경감.카드공제올해받은것','(20) 올해 이미 받은 발행공제'],['경감.전자세금계산서건수','(58) 전자세금계산서 발급 건수'],['경감.전자세금계산서올해받은것','(58) 올해 이미 받은 공제'],['경감.택시경감','(59) 일반택시 경감'],['경감.대리납부공제','(60) 대리납부 세액공제'],['경감.현금영수증사업자공제','(61) 현금영수증사업자 공제'],['경감.기타경감','(62) 기타']]],
+    ['이미 낸·받은 세액', [['기납부.예정미환급','(23) 예정신고 미환급세액'],['기납부.예정고지','(24) 예정고지세액'],['기납부.수시부과','(25) 수시부과세액'],['기납부.사업양수자대리납부','(26) 사업양수자 대리납부'],['기납부.매입자납부특례','(27) 매입자 납부특례'],['기납부.카드업자대리납부','(28) 카드업자 대리납부']]],
+    ['가산세 — 기준 공급가액', [['가산세.미등록공급가액','(64) 미등록 1%'],['가산세.타인명의공급가액','(64) 타인 명의 2%'],['가산세.지연발급공급가액','(65) 지연발급·기재 부실 1%'],['가산세.지연수취공급가액','(66) 지연수취 0.5%'],['가산세.미발급공급가액','(67) 미발급 2%'],['가산세.미발급1퍼공급가액','(67) 종이·다른 사업장 명의 1%'],['가산세.가공공급가액','(68) 가공 4%'],['가산세.위장공급가액','(68) 위장·과다 2%'],['가산세.지연전송공급가액','(69) 지연전송 0.3%'],['가산세.미전송공급가액','(70) 미전송 0.5%'],['가산세.합계표미제출공급가액','(71) 합계표 미제출·부실 0.5%'],['가산세.합계표지연공급가액','(72) 합계표 지연제출 0.3%'],['가산세.영세율불성실공급가액','(78) 영세율 불성실 0.5%'],['가산세.현금매출불성실','(79) 현금매출명세서 1%'],['가산세.부동산임대불성실','(80) 부동산임대 명세서 1%'],['가산세.카드명세서불성실공급가액','(83) 카드 수령명세서 0.5%']]],
+    ['가산세 — 신고·납부(국세기본법)', [['가산세.국기.신고','신고 불성실','sel:|무신고|과소'],['가산세.국기.부정','부정행위','chk'],['가산세.국기.감면','감면','sel:|기한후|수정'],['가산세.국기.기준세액','기준 세액(비우면 이 신고의 납부세액)'],['가산세.국기.미납세액','미납 세액(비우면 이 신고에서 낼 세액)']]]
+  ];
+  var BZ_IN_S_ = [
+    ['업종별 공급대가 (5)~(9)', [['업종.소매','소매·재생용 재료·음식점 15%'],['업종.제조','제조·농림어업·소화물 운송 20%'],['업종.숙박','숙박 25%'],['업종.건설','건설·운수창고·정보통신·그 밖의 서비스 30%'],['업종.금융','금융보험·전문과학기술·부동산임대 등 40%'],['영세세금계산서','(10) 영세율 세금계산서'],['영세기타','(11) 영세율 기타'],['재고납부세액','(12) 재고 납부세액']]],
+    ['공제 (15)~(23)', [['공제.세금계산서수취공급대가','(15) 매입 세금계산서등 공급대가'],['공제.매입자발행공급대가','(18) 매입자발행 공급대가'],['공제.의제매입세액','(16) 의제매입세액(2021.6.30. 이전분)'],['공제.직접전자신고','(19) 직접 전자신고','chk'],['공제.전자세금계산서건수','(20) 전자세금계산서 발급 건수'],['공제.전자세금계산서올해받은것','(20) 올해 이미 받은 공제'],['공제.카드매출','(22) 신용카드·전자화폐 매출액'],['공제.카드공제올해받은것','(22) 올해 이미 받은 발행공제'],['공제.기타','(23) 기타']]],
+    ['이미 낸 세액·가산세', [['기납부.매입자납부특례','(25) 매입자 납부특례'],['기납부.예정부과','(26) 예정부과(신고)세액'],['기납부.수시부과','(27) 수시부과세액'],['가산세.금액직접','(28) 가산세(직접 넣기)'],['가산세.국기.신고','신고 불성실','sel:|무신고|과소'],['가산세.국기.부정','부정행위','chk'],['가산세.국기.감면','감면','sel:|기한후|수정']]]
+  ];
+  var BZ_ = { key: '', row: null, client: null, last: null, built: false };
+  function bzEsc_(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(ch){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]; }); }
+  function bzFmt_(n){ return n == null ? '' : Number(n).toLocaleString('ko-KR'); }
+  function bzBuild_(){
+    if (BZ_.built) return; BZ_.built = true;
+    function sec(list){ return list.map(function(s){
+      return '<div class="bz-sec"><div class="bz-sec-t">' + bzEsc_(s[0]) + '</div><div class="bz-fields">' + s[1].map(function(f){
+        var k = f[0], t = f[2] || 'num';
+        if (t === 'chk') return '<label class="bz-chk"><input type="checkbox" data-k="' + k + '"> ' + bzEsc_(f[1]) + '</label>';
+        if (t.indexOf('sel:') === 0) return '<div class="bz-field"><label title="' + bzEsc_(f[1]) + '">' + bzEsc_(f[1]) + '</label><select data-k="' + k + '">' + t.slice(4).split('|').map(function(v){ return '<option value="' + bzEsc_(v) + '">' + (v ? bzEsc_(v) : '—') + '</option>'; }).join('') + '</select></div>';
+        return '<div class="bz-field"><label title="' + bzEsc_(f[1]) + '">' + bzEsc_(f[1]) + '</label><input type="text" class="num" inputmode="numeric" data-k="' + k + '"></div>';
+      }).join('') + '</div></div>'; }).join(''); }
+    document.getElementById('bzInGeneral').innerHTML = sec(BZ_IN_G_);
+    document.getElementById('bzInSimple').innerHTML = sec(BZ_IN_S_);
+    var root = document.getElementById('view-bizcalc');
+    root.addEventListener('input', function(e){ if (e.target.matches('input.num')) bzComma_(e.target); bzCalc_(); });
+    root.addEventListener('change', function(e){ if (e.target.id === 'bzType') bzShowType_(); bzCalc_(); });
+    document.getElementById('bzMini').addEventListener('click', function(e){ if (e.target.closest('[data-bz-go]')) document.getElementById('bzSum').scrollIntoView({ block: 'start' }); });
+    document.getElementById('bzSave').addEventListener('click', bzSave_);
+    document.getElementById('bzPrint').addEventListener('click', bzPrint_);
+    document.getElementById('bzReset').addEventListener('click', function(){ if (!confirm('입력한 숫자를 모두 지울까요?')) return; bzFill_({}); bzCalc_(); });
+  }
+  function bzComma_(el){ var v = el.value.replace(/[^\d\-]/g, ''); if (!v || v === '-') { el.value = v; return; } var neg = v.charAt(0) === '-'; v = v.replace(/-/g, ''); var p = el.selectionStart, before = el.value.length; el.value = (neg ? '-' : '') + Number(v).toLocaleString('ko-KR'); try { var q = p + (el.value.length - before); el.setSelectionRange(q, q); } catch (e) {} }
+  function bzType_(){ return document.getElementById('bzType').value; }
+  function bzShowType_(){
+    var t = bzType_();
+    document.getElementById('bzInGeneral').style.display = t === '일반' ? '' : 'none';
+    document.getElementById('bzInSimple').style.display = t === '간이' ? '' : 'none';
+    Array.prototype.forEach.call(document.querySelectorAll('#view-bizcalc [data-only]'), function(el){ el.style.display = el.getAttribute('data-only') === t ? '' : 'none'; });
+  }
+  function bzSet_(o, path, v){ var ks = path.split('.'), cur = o; for (var i = 0; i < ks.length - 1; i++) { cur[ks[i]] = cur[ks[i]] || {}; cur = cur[ks[i]]; } cur[ks[ks.length - 1]] = v; }
+  function bzGet_(o, path){ return path.split('.').reduce(function(c, k){ return c == null ? undefined : c[k]; }, o); }
+  // 화면 → 엔진 입력(보이는 갈래 칸만)
+  function bzInput_(){
+    var t = bzType_(), inp = { 갈래: t }, box = document.getElementById(t === '일반' ? 'bzInGeneral' : 'bzInSimple');
+    var els = Array.prototype.slice.call(document.querySelectorAll('#bzHead [data-k]')).concat(Array.prototype.slice.call(box.querySelectorAll('[data-k]')));
+    els.forEach(function(el){
+      var k = el.getAttribute('data-k'), v;
+      if (el.closest('[data-only]') && el.closest('[data-only]').getAttribute('data-only') !== t) return;
+      if (el.type === 'checkbox') v = el.checked; else if (el.classList.contains('num')) { if (el.value === '') return; v = Number(el.value.replace(/[^\d\-]/g, '')) || 0; } else { v = el.value; if (v === '') return; }
+      bzSet_(inp, k, v);
+    });
+    if (inp.기간 && inp.기간.기) inp.기간.기 = Number(inp.기간.기);
+    if (t === '간이') { var u = inp.업종 || {}; inp.업종 = Object.keys(u).map(function(g){ return { 갈래: g, 공급대가: u[g] }; }); }
+    if (inp.가산세 && inp.가산세.국기 && !inp.가산세.국기.신고 && !inp.가산세.국기.미납세액 && !inp.가산세.국기.기준세액) { if (!inp.기간 || !/기한후|수정/.test(inp.기간.구분)) delete inp.가산세.국기; }
+    if (inp.기간 && /기한후|수정/.test(inp.기간.구분) && inp.가산세 == null) inp.가산세 = {};
+    if (inp.기간 && /기한후|수정/.test(inp.기간.구분)) { inp.가산세.국기 = inp.가산세.국기 || {}; } // 기한후·수정이면 납부지연은 늘 셈
+    return inp;
+  }
+  // 엔진 입력 → 화면(다시 열기)
+  function bzFill_(inp){
+    inp = JSON.parse(JSON.stringify(inp || {}));
+    if (inp.갈래 === '간이' && Array.isArray(inp.업종)) { var u = {}; inp.업종.forEach(function(x){ u[x.갈래] = (u[x.갈래] || 0) + Number(x.공급대가 || 0); }); inp.업종 = u; }
+    if (inp.갈래) document.getElementById('bzType').value = inp.갈래;
+    Array.prototype.forEach.call(document.querySelectorAll('#view-bizcalc [data-k]'), function(el){
+      var v = bzGet_(inp, el.getAttribute('data-k'));
+      if (el.type === 'checkbox') el.checked = !!v;
+      else if (el.classList.contains('num')) el.value = v == null || v === '' ? '' : Number(v).toLocaleString('ko-KR').replace(/,/g, el.getAttribute('data-k') === '기간.연' || el.getAttribute('data-k') === '기간.개월' ? '' : ',');
+      else if (el.tagName === 'SELECT') el.value = v == null ? (el.options[0] ? el.options[0].value : '') : String(v);
+      else el.value = v == null ? '' : v;
+    });
+    bzShowType_();
+  }
+  function bzCalc_(){
+    if (typeof bizVatCalc !== 'function') { document.getElementById('bzSum').textContent = '계산 엔진이 이 판에 없습니다.'; return; }
+    var inp = bzInput_(), r = bizVatCalc(inp);
+    BZ_.last = { input: inp, result: r };
+    document.getElementById('bzVer').textContent = '엔진 ' + (r.판 || '');
+    if (!r.ok) { document.getElementById('bzSum').textContent = r.error || '계산 오류'; return; }
+    var s = r.요약, g = r.갈래 === '일반', due = g ? s.낼세액 : s.낼세액;
+    document.getElementById('bzSum').innerHTML = (g
+      ? '<span>과세표준 <b>' + bzFmt_(s.과세표준) + '</b></span><span>매출세액 ' + bzFmt_(s.매출세액) + '</span><span>매입세액 ' + bzFmt_(s.매입세액) + '</span><span>납부(환급)세액 ' + bzFmt_(s.납부환급세액) + '</span><span>공제 ' + bzFmt_(s.공제세액) + '</span><span>가산세 ' + bzFmt_(s.가산세) + '</span>'
+      : '<span>공급대가 <b>' + bzFmt_(s.공급대가) + '</b></span><span>납부세액 ' + bzFmt_(s.납부세액) + '</span><span>공제 ' + bzFmt_(s.공제세액) + '</span><span>가산세 ' + bzFmt_(s.가산세) + '</span>' + (s.면제 ? '<span class="bk-pill">납부의무 면제</span>' : ''))
+      + '<span>' + (due >= 0 ? '낼 세액' : '환급받을 세액') + ' <b>' + bzFmt_(Math.abs(due)) + '원</b></span>';
+    document.getElementById('bzMini').innerHTML = '<span>' + (due >= 0 ? '낼 세액' : '환급받을 세액') + ' <b>' + bzFmt_(Math.abs(due)) + '원</b></span>' + ((r.경고 || []).length ? '<span>⚠ ' + r.경고.length + '</span>' : '') + '<button type="button" class="ghost-btn sm" data-bz-go="1" style="margin-left:auto;">결과 보기</button>';
+    var notes = (r.경고 || []).map(function(x){ return '<div class="bz-note warn">⚠ ' + bzEsc_(x) + '</div>'; }).join('') + (r.알림 || []).map(function(x){ return '<div class="bz-note">' + bzEsc_(x) + '</div>'; }).join('');
+    document.getElementById('bzNotes').innerHTML = notes;
+    var names = g ? BZ_NAMES_G_ : BZ_NAMES_S_, order = g ? BZ_ORDER_G_ : BZ_ORDER_S_, TOT = g ? BZ_TOT_G_ : BZ_TOT_S_;
+    document.getElementById('bzRows').innerHTML = order.filter(function(k){ var c = r.칸[k]; return c && (TOT[k] || c.금액 || c.세액); }).map(function(k){
+      var c = r.칸[k] || {}, nm = (names[k] || c.이름 || '') + (c.기호 ? ' ' + c.기호 : '');
+      return '<tr class="' + (TOT[k] ? 'tot' : '') + '"><td>' + bzEsc_(k) + '</td><td title="' + bzEsc_(nm) + '">' + bzEsc_(nm) + '</td><td class="n">' + bzFmt_(c.금액) + '</td><td class="n">' + bzFmt_(c.세액) + '</td></tr>';
+    }).join('');
+  }
+  function bzSave_(){
+    if (!BZ_.key) { alert('📒 기장 거래처 › 진행판에서 부가세 줄의 「계산」으로 열면 그 줄에 저장됩니다. 지금은 계산만 보입니다.'); return; }
+    if (!BZ_.last || !BZ_.last.result || !BZ_.last.result.ok) return;
+    var b = document.getElementById('bzSave'); b.disabled = true; b.textContent = '저장하는 중…';
+    callGas('bkvat_save', { key: BZ_.key, input: BZ_.last.input, result: BZ_.last.result }).then(function(r){
+      b.disabled = false; b.textContent = '진행판에 저장';
+      if (!r || !r.ok) { alert((r && r.error) || '저장하지 못했습니다'); return; }
+      document.getElementById('bzNotes').insertAdjacentHTML('afterbegin', '<div class="bz-note">저장했습니다 — 진행판 「계산 세액」 ' + bzFmt_(r.row && r.row.calc) + '원 · 기간 폴더 <a href="' + bzEsc_(r.fileUrl) + '" target="_blank" rel="noopener">' + bzEsc_(r.fileName) + '</a>' + (r.flag ? '<br>⚠ ' + bzEsc_(r.flag) : (r.row && r.row.amt ? ' · 위하고 서류 세액과 같습니다' : '')) + '</div>');
+    }).catch(function(e){ b.disabled = false; b.textContent = '진행판에 저장'; alert(e && e.message || e); });
+  }
+  // 신고서 모양 — 서식 1쪽 칸 차례(일반 21호·간이 44호)와 4쪽 명세 가운데 숫자가 있는 줄
+  function bzPrint_(){
+    if (!BZ_.last || !BZ_.last.result || !BZ_.last.result.ok) return;
+    var r = BZ_.last.result, inp = BZ_.last.input, g = r.갈래 === '일반', names = g ? BZ_NAMES_G_ : BZ_NAMES_S_;
+    var main = g ? BZ_ORDER_G_.slice(0, 31) : BZ_ORDER_S_, extra = g ? BZ_ORDER_G_.slice(31).filter(function(k){ var c = r.칸[k]; return c && (c.금액 || c.세액); }) : [];
+    var P = inp.기간 || {}, cl = BZ_.client || {};
+    var TOT = g ? BZ_TOT_G_ : BZ_TOT_S_, row = function(k){ var c = r.칸[k] || {}; return '<tr' + (TOT[k] ? ' class="t"' : '') + '><td class="c">' + k + '</td><td>' + bzEsc_(names[k] || '') + (c.기호 ? ' ' + c.기호 : '') + '</td><td class="n">' + bzFmt_(c.금액) + '</td><td class="n">' + bzFmt_(c.세액) + '</td></tr>'; };
+    var title = g ? '일반과세자 부가가치세 [' + bzEsc_(P.구분 || '확정') + '] 신고서' : '간이과세자 부가가치세 [' + bzEsc_(P.구분 || '확정') + '] 신고서';
+    var html = '<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>' + title + '</title><style>body{font-family:"Malgun Gothic",sans-serif;font-size:11pt;margin:14mm;color:#000}h1{font-size:15pt;text-align:center;margin:0 0 4px}.s{text-align:center;font-size:9pt;margin-bottom:8px}table{width:100%;border-collapse:collapse;margin-bottom:10px}td,th{border:1px solid #000;padding:3px 5px;font-size:10pt}th{background:#eee}td.c{width:46px;text-align:center}td.n{width:120px;text-align:right}tr.t td{font-weight:bold}.k td{border:1px solid #000}.foot{font-size:9pt;color:#333}@media print{button{display:none}}</style></head><body>'
+      + '<button onclick="window.print()">인쇄</button><h1>' + title + '</h1><div class="s">' + (g ? '부가가치세법 시행규칙 [별지 제21호서식] 칸 차례' : '부가가치세법 시행규칙 [별지 제44호서식] 칸 차례') + ' · 넥스 계산(엔진 ' + bzEsc_(r.판) + ') — 제출용 원본 서식이 아닙니다(위하고·홈택스 신고서와 맞대는 검산표)</div>'
+      + '<table class="k"><tr><td>상호</td><td>' + bzEsc_(cl.name || '') + '</td><td>사업자등록번호</td><td>' + bzEsc_(cl.bno || '') + '</td></tr><tr><td>신고기간</td><td>' + bzEsc_((P.연 || '') + '년 ' + (g ? (P.기 || '') + '기' : '')) + '</td><td>법정신고기한 · 신고일</td><td>' + bzEsc_((P.법정신고기한 || '') + ' · ' + (P.신고일 || '')) + '</td></tr></table>'
+      + '<table><tr><th>칸</th><th>구분</th><th>금액</th><th>세액</th></tr>' + main.map(row).join('') + '</table>'
+      + (extra.length ? '<table><tr><th colspan="4">4쪽 명세(숫자 있는 줄)</th></tr>' + extra.map(row).join('') + '</table>' : '')
+      + ((r.경고 || []).concat(r.알림 || []).length ? '<div class="foot">' + (r.경고 || []).concat(r.알림 || []).map(bzEsc_).join('<br>') + '</div>' : '')
+      + '</body></html>';
+    var w = window.open('', '_blank'); if (!w) { alert('새 창이 막혔습니다 — 팝업을 허용해 주세요.'); return; }
+    w.document.open(); w.document.write(html); w.document.close();
+  }
+  function initBizcalc(){
+    bzBuild_();
+    var key = window.nxBzWantKey_ || ''; window.nxBzWantKey_ = '';
+    if (!key && BZ_.key) { bzCalc_(); return; } // 같은 줄로 다시 들어옴 — 입력 그대로
+    BZ_.key = key; BZ_.row = null; BZ_.client = null;
+    var now = new Date();
+    if (!key) { document.getElementById('bzFrom').textContent = '진행판 줄 없이 — 계산만'; if (!BZ_.last) bzFill_({ 갈래: '일반', 기간: { 구분: '확정', 연: now.getFullYear(), 기: now.getMonth() < 6 ? 1 : 2 }, 사업자: { 개인: true } }); bzCalc_(); return; }
+    document.getElementById('bzFrom').textContent = '진행판 줄 읽는 중…';
+    var tok = null; try { tok = sessionStorage.getItem('nxManageSessionToken'); } catch (e) {}
+    if (!tok) { document.getElementById('bzFrom').textContent = '로그인이 필요합니다'; return; }
+    callGas('bkvat_load', { key: key }).then(function(d){
+      if (!d || !d.ok) { document.getElementById('bzFrom').textContent = (d && d.error) || '진행판 줄을 읽지 못했습니다'; return; }
+      BZ_.row = d.row; BZ_.client = d.client;
+      document.getElementById('bzFrom').textContent = d.row.name + ' · ' + d.row.period + ' ' + d.row.tax + (d.row.amt ? ' · 위하고 서류 세액 ' + Number(d.row.amt).toLocaleString('ko-KR') + '원' : '') + (d.saved ? ' · 저장본 ' + String(d.saved.저장 || '').slice(0, 10) : '');
+      if (d.saved && d.saved.입력) { bzFill_(d.saved.입력); bzCalc_(); return; }
+      var y = Number(String(d.row.period).slice(0, 4)) || now.getFullYear(), gi = /2기/.test(d.row.period) ? 2 : 1;
+      var kind = /예정/.test(d.row.tax) ? '예정' : '확정', simple = /간이/.test(d.client.vatType || '') || /간이/.test(d.row.tax);
+      bzFill_({ 갈래: simple ? '간이' : '일반', 기간: { 구분: kind, 연: y, 기: gi, 법정신고기한: d.row.due }, 사업자: { 개인: !/법인|단체/.test(d.client.entity || '') } }); // 직접 전자신고는 끔 — 사무소가 대리 신고하면 납세자 직접이 아님(조특법 §104의8② 「납세자가 직접」)
+      bzCalc_();
+    }).catch(function(e){ document.getElementById('bzFrom').textContent = e && e.message || String(e); });
+  }
+</script>
