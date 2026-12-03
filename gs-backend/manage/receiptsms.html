@@ -74,7 +74,7 @@
   function loadList(){
     var box = $('rsList'); if (!box) return;
     box.innerHTML = '<div class="spinner">불러오는 중…</div>';
-    callGas('receipt_sms_list', {}).then(function(res){
+    nxSwr_('receipt_sms_list', {}, function(){ loadList(); }).then(function(res){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
       if (!res || res.success === false){ box.innerHTML = '<div class="log-empty">' + esc((res && (res.message || res.error)) || '목록을 읽지 못했습니다.') + '</div>'; return; }
       RS.files = res.files || [];
       if (!RS.files.length){ box.innerHTML = '<div class="log-empty">「1 상담사건」 폴더에 현금영수증 PDF가 없습니다.</div>'; return; }
@@ -240,7 +240,7 @@
       if (RS.poll !== p || $('rsBack').hidden || !$('rsRes')) return stopPoll();
       var tok = null; try { tok = sessionStorage.getItem('nxManageSessionToken'); } catch (e) {}
       if (!tok) return stopPoll(); // 로그인 표 없으면 서버를 부르지 않는다
-      callGas('receipt_sms_status', { ids: [id] }).then(function(r){
+      callGas('receipt_sms_status', { _bg: 1, ids: [id] }).then(function(r){
         if (RS.poll !== p) return;
         var v = r && r.items && r.items[id];
         if (v){ paintRes(v); if (v.state !== 'wait') return stopPoll(); }

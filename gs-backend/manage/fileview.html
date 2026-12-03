@@ -77,16 +77,24 @@
   };
 
   // ---------- 파일 내용 받기 ----------
+  // [2026.12.02] 한 번 받은 파일은 이 창을 닫을 때까지 기억(12개·80MB까지) — 다시 열면 바로. 기기에는 남기지 않는다(파일 속 주민번호를 가릴 수 없어서).
+  //  목록이 알려 준 고친 때(modifiedTime)가 달라졌으면 기억을 쓰지 않고 새로 받는다.
   var binCache_ = [];
+  function binKeep_(id, u, mt){
+    binCache_ = binCache_.filter(function(x){ return x.id !== id; });
+    binCache_.unshift({ id: id, bytes: u, mt: mt || '' });
+    var sum = 0;
+    for (var i = 0; i < binCache_.length; i++){ sum += binCache_[i].bytes.length; if (i >= 12 || (i > 0 && sum > 80 * 1024 * 1024)){ binCache_.length = i; break; } }
+  }
   FV.readBin = function(f){
-    var hit = binCache_.filter(function(x){ return x.id === f.id; })[0];
+    var hit = binCache_.filter(function(x){ return x.id === f.id && (!f.modifiedTime || !x.mt || x.mt === f.modifiedTime); })[0];
     if (hit) return Promise.resolve(hit.bytes);
     return callGas('readFileBinary', { fileId: f.id }).then(function(res){
       if (!res || res.error) throw new Error((res && res.error) || '파일을 받지 못했습니다');
       var bin = atob(res.base64), u = new Uint8Array(bin.length);
       for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
       if (!f.mimeType && res.mimeType) f.mimeType = res.mimeType;
-      binCache_.unshift({ id: f.id, bytes: u }); if (binCache_.length > 4) binCache_.pop();
+      binKeep_(f.id, u, f.modifiedTime);
       return u;
     });
   };
@@ -168,7 +176,7 @@
     callGas('readFileBinary', { fileId: id }).then(function(res){
       if (!res || res.error){ FV.open({ id: id, name: '파일', mimeType: '' }); return; } // 15MB 넘음 등 — 드라이브 미리보기를 창 안에
       var bin = atob(res.base64), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
-      binCache_.unshift({ id: id, bytes: u }); if (binCache_.length > 4) binCache_.pop();
+      binKeep_(id, u, '');
       FV.open({ id: id, name: res.name || '파일', mimeType: res.mimeType || '', sizeBytes: u.length });
     }).catch(function(){ FV.open({ id: id, name: '파일', mimeType: '' }); });
   };
@@ -683,16 +691,21 @@
     });
   };
   FV.uploadFiles = function(files, tgt){
-    var ok = 0, bad = [], seq = Promise.resolve();
-    say('파일 ' + files.length + '개를 올리는 중…');
-    files.forEach(function(file){
+    // [2026-12-03 연 뒤 속도 B1] 끌어다 놓으면 알림 한 줄만 뜨고 다 끝날 때까지 목록엔 아무것도 없었다 — 놓는 즉시 파일마다 「올리는 중」 줄을 목록에 넣고(tgt.onFile),
+    //  서버가 받는 대로 한 줄씩 진짜 줄로 바꾸며(tgt.onFileDone), 알림에는 몇 번째인지 보인다. 차례로 올리는 것은 그대로(큰 파일 여러 개를 한꺼번에 읽지 않게).
+    var ok = 0, bad = [], seq = Promise.resolve(), n = files.length;
+    say('파일 ' + n + '개를 올리는 중…');
+    var toks = files.map(function(file){ try { return tgt.onFile ? tgt.onFile(file) : null; } catch (e) { return null; } });
+    var done_ = function(i, res){ try { if (tgt.onFileDone) tgt.onFileDone(toks[i], res && !res.error ? res : null, files[i]); } catch (e) {} };
+    files.forEach(function(file, i){
       seq = seq.then(function(){
-        if (file.size > 40 * 1024 * 1024){ bad.push(file.name + '(40MB 넘음)'); return; }
+        if (file.size > 40 * 1024 * 1024){ bad.push(file.name + '(40MB 넘음)'); done_(i, null); return; }
+        if (n > 1) say('올리는 중 ' + (i + 1) + '/' + n + ' — ' + file.name);
         return file.arrayBuffer().then(function(ab){
           var body = { name: file.name, mimeType: file.type || 'application/octet-stream', base64Data: bytesToB64_(new Uint8Array(ab)) };
           if (tgt.folderId) body.folderId = tgt.folderId; else body.path = tgt.path;
           return callGas('uploadFile', body);
-        }).then(function(res){ if (res && !res.error) ok++; else bad.push(file.name); }).catch(function(){ bad.push(file.name); });
+        }).then(function(res){ if (res && !res.error) ok++; else bad.push(file.name); done_(i, res); }).catch(function(){ bad.push(file.name); done_(i, null); });
       });
     });
     return seq.then(function(){ say(ok + '개 올렸습니다' + (bad.length ? ' · 못 올림: ' + bad.join(', ') : '') + '.'); return { ok: ok, bad: bad }; });

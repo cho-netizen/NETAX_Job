@@ -177,7 +177,7 @@
     if (!force && kh_.loadedAt && Date.now() - kh_.loadedAt < 15000) return;
     kh_.loading = true;
     if (!kh_.status) box.innerHTML = '<div class="kh-note">📚 지침·템플릿 정비 불러오는 중…</div>';
-    callGas('knh_status', {}).then(function(res){
+    nxCacheFirstOnce_('knh_status', {}).then(function(res){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
       kh_.loading = false;
       if (!res || res.error){ box.innerHTML = '<div class="kh-warn">📚 지침·템플릿 정비를 불러오지 못했습니다: ' + esc_(res && res.error || '응답 없음') + '</div>'; return; }
       kh_.status = res; kh_.loadedAt = Date.now(); render_();

@@ -89,7 +89,9 @@
            "완료/이동" 키나 IME 조합 상태에서 e.key가 기대한 값으로 안 들어오는 경우가 있어
            불안정하다 — <form>으로 감싸서 브라우저·키보드가 알아서 처리하는 표준 제출
            이벤트(submit)를 추가로 잡는다(기존 keydown 처리는 그대로 두어 이중 안전장치). -->
-      <form id="loginForm">
+      <!-- [2026-12-03 연 뒤 속도 A6] 비밀번호 칸은 0.7초에 보이는데 화면 프로그램은 느린 폰에서 2.6~3.5초 뒤에야 준비된다(잰 값). 그 사이에 「입장」을 누르면
+           예전엔 브라우저가 폼을 그대로 내보내 화면이 새로 열리고 친 비밀번호가 사라졌다. 이제 누른 것을 적어 두었다가(nxLoginEarly_) 준비되는 대로 들어간다. -->
+      <form id="loginForm" onsubmit="if (!window.nxLoginReady_){ window.nxLoginEarly_ = 1; var b = document.getElementById('loginBtn'); if (b) b.textContent = '준비 중…'; return false; }">
         <input type="password" id="loginPw" placeholder="비밀번호" autocomplete="off">
         <button type="submit" id="loginBtn">입장</button>
       </form>

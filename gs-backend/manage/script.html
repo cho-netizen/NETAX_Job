@@ -13,6 +13,22 @@
   // 이 기기에 마지막으로 받은 값으로 먼저 그리고, 뒤에서 새 값이 오면 바꿔 그린다. 기기에 남기는 것은 그 읽기 결과뿐(로그인 표·비밀값 없음),
   // 최근 20개만·한 건 400KB까지, 모든 기기 로그아웃(설정)하면 지운다. 옛 값을 보이는 동안은 화면이 단추를 막고 「몇 초 전 값」을 띄운다(nxStaleMark_).
   var NX_LC_PREFIX_ = 'nx_lc_';
+  var nxLcIdx_ = null;
+  function nxLcIndex_(){
+    if (nxLcIdx_) return nxLcIdx_;
+    nxLcIdx_ = {};
+    for (var i = 0; i < localStorage.length; i++){
+      var k = localStorage.key(i); if (!k || k.indexOf(NX_LC_PREFIX_) !== 0) continue;
+      var v = localStorage.getItem(k) || '', m = /^\{"t":(\d+)/.exec(v.slice(0, 24));
+      nxLcIdx_[k] = { t: m ? Number(m[1]) : 0, n: v.length };
+    }
+    return nxLcIdx_;
+  }
+  function nxLcTrim_(maxCount, maxChars){
+    var ix = nxLcIndex_(), ks = Object.keys(ix).sort(function(a, b){ return ix[a].t - ix[b].t; }), sum = 0;
+    ks.forEach(function(k){ sum += ix[k].n; });
+    while (ks.length && (ks.length > maxCount || sum > maxChars)){ var k = ks.shift(); sum -= ix[k].n; delete ix[k]; try { localStorage.removeItem(k); } catch (e) {} }
+  }
   window.nxLocalCache_ = {
     get: function(key){ try { var v = JSON.parse(localStorage.getItem(NX_LC_PREFIX_ + key) || 'null'); return v && v.r ? v : null; } catch (e) { return null; } },
     set: function(key, r){
@@ -21,14 +37,61 @@
         // [2026.11.13 5차 재점검 D] 기기에는 주민등록번호 뒷자리를 남기지 않는다(장부에 주민번호 칸 값이 있는 실사건 2건) — 「900101-1******」로 가려 남기고, 새 값을 서버에서 받으면 원래대로 그린다
         //  숫자로 적힌 13자리(저장 시각 밀리초 등)는 건드리지 않는다 — 하이픈 있는 꼴과 따옴표 안의 13자리 글자 값만
         s = s.replace(/(\d{6})\s*-\s*([1-8])\d{6}(?!\d)/g, '$1-$2******').replace(/"(\d{6})([1-8])\d{6}"/g, '"$1-$2******"');
-        localStorage.setItem(NX_LC_PREFIX_ + key, s);
-        var keys = []; for (var i = 0; i < localStorage.length; i++){ var k = localStorage.key(i); if (k && k.indexOf(NX_LC_PREFIX_) === 0) keys.push(k); }
-        if (keys.length > 20) keys.map(function(k){ var t = 0; try { t = JSON.parse(localStorage.getItem(k)).t || 0; } catch (e) {} return { k: k, t: t }; })
-          .sort(function(a, b){ return a.t - b.t; }).slice(0, keys.length - 20).forEach(function(x){ localStorage.removeItem(x.k); });
+        // [2026-12-02 여는 속도] 연 사건의 읽기(현황·수금·메모·폴더)도 남기게 되어 20 → 300개·글자 수 300만까지(사건 하나에 10개쯤 — 60개로는 사건 6건을 열면
+        //  대시보드 값이 밀려났다, 전 화면 시험에서 확인). 오래 안 쓴 것부터 비운다. 기기 칸이 꽉 차 못 적으면 오래된 절반을 비우고 한 번 더 적는다.
+        //  적을 때마다 남긴 값을 전부 풀어 보지 않도록 받은 때·크기는 따로 적어 둔다(nxLcIdx_).
+        try { localStorage.setItem(NX_LC_PREFIX_ + key, s); }
+        catch (full) { nxLcIdx_ = null; nxLcTrim_(Math.ceil(Object.keys(nxLcIndex_()).length / 2), 1500000); localStorage.setItem(NX_LC_PREFIX_ + key, s); }
+        nxLcIndex_()[NX_LC_PREFIX_ + key] = { t: Date.now(), n: s.length };
+        nxLcTrim_(300, 3000000);
       } catch (e) {}
     },
-    clear: function(){ try { var ks = []; for (var i = 0; i < localStorage.length; i++){ var k = localStorage.key(i); if (k && k.indexOf(NX_LC_PREFIX_) === 0) ks.push(k); } ks.forEach(function(k){ localStorage.removeItem(k); }); } catch (e) {} }
+    clear: function(){ nxLcIdx_ = null; try { var ks = []; for (var i = 0; i < localStorage.length; i++){ var k = localStorage.key(i); if (k && k.indexOf(NX_LC_PREFIX_) === 0) ks.push(k); } ks.forEach(function(k){ localStorage.removeItem(k); }); } catch (e) {} try { window.nxListStore_.clear(); } catch (e2) {} }
   };
+  // [2026-12-02 여는 속도] 세무사님 "특정사건으로 들어가면 그사건 정보만 즉시 업데이트하고 나머지 사건은 백그라운드에서 현행화하면 되지 않나? … 제한된 상황에서도 체감속도를 높일 수 있는 방안도 강구해야"
+  //  사건 목록·고객 명단은 모든 화면이 기다리는 조회인데 열 때마다 서버 답(2~5초, 붐비면 수십 초)을 받은 뒤에야 그렸다. 이제 마지막으로 받은 목록을 이 기기에 두었다가
+  //  열자마자 그것으로 그리고, 새 목록은 뒤에서 받아 바뀐 줄만 고친다(아래 callGas · nxSharedRefresh_). 목록은 400KB를 넘을 수 있어 localStorage가 아니라 IndexedDB에 둔다.
+  //  위 nxLocalCache_와 같은 약속: 로그인 표·비밀값 없음, 주민등록번호 뒷자리는 가려서 남김, 모든 기기 로그아웃(설정)하면 지움. 가린 글자는 masks에 적어 저장에 섞이지 않게 막는다(callGas).
+  window.nxListStore_ = (function(){
+    var dbP = null;
+    function db(){
+      if (dbP) return dbP;
+      dbP = new Promise(function(res, rej){
+        try {
+          var r = indexedDB.open('nxLists', 1);
+          r.onupgradeneeded = function(){ r.result.createObjectStore('kv'); };
+          r.onsuccess = function(){ res(r.result); };
+          r.onerror = r.onblocked = function(){ rej(new Error('idb')); };
+        } catch (e) { rej(e); }
+      });
+      dbP.catch(function(){ dbP = null; });
+      return dbP;
+    }
+    var RRN1 = /(\d{6})\s*-\s*([1-8])\d{6}(?!\d)/g, RRN2 = /"(\d{6})([1-8])\d{6}"/g;
+    return {
+      masks: {}, // 이 화면이 기기 사본에서 읽은 「가린 주민번호」 글자 — 이 글자가 든 저장은 보내지 않는다
+      get: function(key){
+        var self = this;
+        return db().then(function(d){ return new Promise(function(res){
+          try {
+            var q = d.transaction('kv', 'readonly').objectStore('kv').get(key);
+            q.onsuccess = function(){
+              var v = null; try { v = q.result ? JSON.parse(q.result) : null; } catch (e) {}
+              if (v && v.r){ (String(q.result).match(/\d{6}-[1-8]\*{6}/g) || []).forEach(function(m){ self.masks[m] = 1; }); res(v); } else res(null);
+            };
+            q.onerror = function(){ res(null); };
+          } catch (e) { res(null); }
+        }); }).catch(function(){ return null; });
+      },
+      set: function(key, r){
+        try {
+          var s = JSON.stringify({ t: Date.now(), r: r }).replace(RRN1, '$1-$2******').replace(RRN2, '"$1-$2******"');
+          db().then(function(d){ try { d.transaction('kv', 'readwrite').objectStore('kv').put(s, key); } catch (e) {} }).catch(function(){});
+        } catch (e) {}
+      },
+      clear: function(){ db().then(function(d){ try { d.transaction('kv', 'readwrite').objectStore('kv').clear(); } catch (e) {} }).catch(function(){}); }
+    };
+  })();
   // 옛 값 표시 — box 안 단추·입력을 막고 맨 위에 「n분 전 값 · 새로 받는 중」 띠. 새 값으로 다시 그리면(box.innerHTML 교체) 저절로 풀린다.
   window.nxStaleMark_ = function(box, t){
     if (!box) return;
@@ -40,15 +103,176 @@
   };
   // 읽기 전용 서버 조회를 「지난 값 먼저 → 새 값」으로: .then(fn)의 fn이 지난 값이 있으면 먼저 한 번(둘째 인자 {stale:true, t}), 새 값으로 또 한 번 불린다.
   // where(화면 칸)를 주면 그 칸 맨 위에 「지난 값」 띠를 지난 값을 쓰는 동안만 둔다. 새 값이 오류면 기억하지 않는다.
+  // [2026-12-03 체감속도 5차] 「지난 값 먼저 → 새 값」에서 새 값이 지난 값과 글자 하나 다르지 않으면 같은 화면을 한 번 더 그리지 않는다(대시보드 카드 열몇 개가
+  //  들어올 때마다 두 번씩 그려 0.5~1초 멈칫) — 그리는 함수가 「지난 값인지」(둘째 인자)를 보고 다르게 그리는 것이면 예전대로 두 번 부른다.
+  function nxSameAsDrawn_(fn, oldR, newR){
+    if (!fn || fn.length >= 2) return false;
+    try { return JSON.stringify(oldR) === JSON.stringify(newR); } catch (e) { return false; }
+  }
   window.nxCacheFirst_ = function(action, payload, where){
     var key = 'gas_' + action + (payload && Object.keys(payload).length ? '_' + JSON.stringify(payload) : '');
     var p = callGas(action, payload || {});
     return {
       then: function(fn){
         var old = window.nxLocalCache_.get(key), host = where ? document.getElementById(where) : null;
-        if (old) { try { fn(old.r, { stale: true, t: old.t }); if (host) { nxStaleClear_(host); nxStaleMark_(host, old.t); } } catch (e) {} }
-        return p.then(function(r){ if (host) nxStaleClear_(host); if (r && !r.error) window.nxLocalCache_.set(key, r); return fn(r, { stale: false }); },
+        var drew = false, ret0;
+        if (old) { try { ret0 = fn(old.r, { stale: true, t: old.t }); drew = true; if (host) { nxStaleClear_(host); nxStaleMark_(host, old.t); } } catch (e) {} }
+        return p.then(function(r){ if (host) nxStaleClear_(host); if (r && !r.error) window.nxLocalCache_.set(key, r);
+                        if (drew && nxSameAsDrawn_(fn, old.r, r)) return ret0; // 새 값이 방금 그린 지난 값과 같으면 다시 그리지 않는다
+                        return old ? nxKeepTyping_(function(){ return fn(r, { stale: false }); }) : fn(r, { stale: false }); },
                       function(e){ if (host) nxStaleClear_(host); throw e; });
+      }
+    };
+  };
+  // [2026-12-02 여는 속도 — 모든 화면] 세무사님 "체감속도 향상방안을 모든 상황에 적용하라" — 화면·탭·사건을 열 때 저절로 나가는 읽기는 모두
+  //  「이 기기에 남겨 둔 지난 값 먼저 → 뒤에서 새 값」으로 한다. 두 가지 쓰임:
+  //   · nxSwr_(action, payload, rerun)  — 프라미스로 지난 값을 한 번 주고, 새 값이 와서 지난 값과 다르면 rerun(새 값)을 부른다.
+  //        rerun 안에서 같은 조회를 다시 하면 방금 받은 새 값을 그대로 받는다(서버를 또 부르지 않음) — 그래서 rerun은 보통 그 화면의 불러오기 함수다.
+  //   · nxCacheFirstOnce_(action, payload, where).then(fn) — fn이 지난 값으로 한 번, 새 값으로 또 한 번 불린다(Promise.all에 넣지 말 것).
+  //  지난 값을 주지 않고 서버 답을 기다리는 때: ① 기기에 남긴 값이 없을 때 ② 이 화면에서 그 조회를 마지막으로 받은 뒤 저장이 한 번이라도 나갔을 때
+  //  (방금 고친 것이 옛 값으로 깜박이지 않게) ③ 로그인 전. 30초 안에 받은 값이면 서버를 다시 부르지 않는다.
+  // [2026-12-02 3차] 새 값으로 화면을 다시 그릴 때 입력하던 글자가 지워지지 않게 — 사람이 직접 친 칸(글 칸·글 상자)만 기억해 두었다가,
+  //  다시 그린 뒤 그 칸이 새로 만들어졌거나 값이 덮였으면 친 글자·깜박이 자리를 돌려놓는다. 다시 그린 뒤에 사람이 또 친 칸은 건드리지 않는다.
+  //  고르기 칸·체크 칸은 고르는 즉시 저장되는 것이 많아 돌려놓지 않는다(저장이 나가면 지난 값을 아예 쓰지 않음).
+  var nxTyped_ = [];
+  document.addEventListener('input', function(e){
+    var el = e.target; if (!e.isTrusted || !el || !el.tagName) return;
+    if (el.tagName !== 'TEXTAREA' && !(el.tagName === 'INPUT' && /^(text|search|tel|url|email|number|date|time|month|datetime-local|)$/.test(el.getAttribute('type') || ''))) return;
+    el.nxTypedAt_ = Date.now();
+    if (nxTyped_.indexOf(el) === -1){ nxTyped_.unshift(el); if (nxTyped_.length > 30) nxTyped_.pop(); }
+  }, true);
+  function nxTypedWhere_(el){
+    if (el.id) return { id: el.id };
+    var a = el.parentElement; while (a && !a.id) a = a.parentElement;
+    if (!a) return null;
+    var same = a.querySelectorAll(el.tagName), i = Array.prototype.indexOf.call(same, el);
+    return i === -1 ? null : { host: a.id, tag: el.tagName, i: i, n: same.length, nm: el.name || '', ph: el.getAttribute('placeholder') || '', ty: el.getAttribute('type') || '' };
+  }
+  function nxTypedFind_(w){
+    if (!w) return null;
+    if (w.id) return document.getElementById(w.id);
+    var a = document.getElementById(w.host); if (!a) return null;
+    var same = a.querySelectorAll(w.tag); if (same.length !== w.n) return null;
+    var el = same[w.i];
+    return (el && (el.name || '') === w.nm && (el.getAttribute('placeholder') || '') === w.ph && (el.getAttribute('type') || '') === w.ty) ? el : null;
+  }
+  window.nxKeepTyping_ = function(fn){
+    var t0 = Date.now(), act = document.activeElement, snaps = [];
+    nxTyped_ = nxTyped_.filter(function(el){ return el.isConnected && t0 - (el.nxTypedAt_ || 0) < 600000; });
+    nxTyped_.forEach(function(el){
+      var w = nxTypedWhere_(el); if (!w) return;
+      var s = { el: el, w: w, v: el.value, focus: el === act, a: null, b: null };
+      if (s.focus){ try { s.a = el.selectionStart; s.b = el.selectionEnd; } catch (e) {} }
+      snaps.push(s);
+    });
+    var check = function(){
+      snaps = snaps.filter(function(s){
+        var el = s.el;
+        if (el.isConnected){
+          if ((el.nxTypedAt_ || 0) > t0) return false;            // 그 사이 사람이 또 침 — 손대지 않음
+          if (el.value === s.v) return true;                       // 그대로 — 조금 뒤 다시 봄
+        } else {
+          el = nxTypedFind_(s.w); if (!el) return true;            // 아직 안 그려짐
+          if (el.nxTypedAt_) return false;
+          if (el.value === s.v && !s.focus) return false;
+        }
+        if (el.value !== s.v){ el.value = s.v; try { el.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) {} }
+        el.nxTypedAt_ = s.el.nxTypedAt_;
+        if (el !== s.el){ var k = nxTyped_.indexOf(s.el); if (k !== -1) nxTyped_[k] = el; else nxTyped_.unshift(el); }
+        if (s.focus && document.activeElement !== el && (!document.activeElement || document.activeElement === document.body)){
+          try { el.focus({ preventScroll: true }); if (s.a != null) el.setSelectionRange(s.a, s.b); } catch (e) {}
+        }
+        return false;
+      });
+    };
+    var out;
+    try { out = fn(); } finally {
+      if (snaps.length){ check(); [0, 60, 400, 1200].forEach(function(ms){ setTimeout(function(){ if (snaps.length) check(); }, ms); }); }
+    }
+    return out;
+  };
+  var nxWriteSeq_ = 0, nxSwrSeq_ = {}, nxSwrAt_ = {}, nxSwrFresh_ = {}, nxSwrFlight_ = {};
+  // [2026-12-03 체감속도 4차] 바깥 자료 조회(주소·호·실거래가·판례 검색) — 넥스시스템이 고치는 자료가 아니라서, 같은 것을 다시 찾으면 이 창이 10분 안에 받은 답을 바로 준다
+  //  (기기엔 안 남김·오류 답은 기억하지 않음·가장 최근 40개). 같은 조회가 가는 중이면 그 답을 함께 기다린다.
+  var nxLookupMemo_ = {}, nxLookupKeys_ = [];
+  window.nxLookup_ = function(action, payload){
+    var key = action + '_' + JSON.stringify(payload || {}), hit = nxLookupMemo_[key];
+    if (hit && (hit.p || Date.now() - hit.t < 10 * 60 * 1000)) return hit.p || Promise.resolve(JSON.parse(hit.r));
+    var p = callGas(action, payload || {}).then(function(res){
+      if (res && !res.error && res.success !== false){
+        try { nxLookupMemo_[key] = { t: Date.now(), r: JSON.stringify(res) }; nxLookupKeys_.push(key); while (nxLookupKeys_.length > 40){ var k = nxLookupKeys_.shift(); if (k !== key) delete nxLookupMemo_[k]; } } catch (e) { delete nxLookupMemo_[key]; }
+      } else delete nxLookupMemo_[key];
+      return res;
+    }, function(e){ delete nxLookupMemo_[key]; throw e; });
+    nxLookupMemo_[key] = { p: p };
+    return p;
+  };
+  var NX_SWR_READ_RE_ = /(^|_)(get|list|search|read|lookup|load|check|status|stats|index|result|usage|histories|candidates|count|ping)/i;
+  var NX_SWR_QUIET_WRITE_RE_ = /^(place_save|ai_log_bug|ai_conv_save|sf_ext_log|corr_log|save_times|nx_cmd_use)$/;
+  // 전체 저장 수를 올리지 않는 잦은 저장(넥스 대화 저장·이어 보기 자리 등)은 그 저장이 닿는 조회만 「저장 뒤」로 표시한다
+  var NX_SWR_TOUCH_ = { ai_conv_save: 'gas_ai_conv', place_save: 'gas_place', nx_cmd_use: 'gas_nx_cmd' };
+  // [2026-12-03 연 뒤 속도 A1] 사건처리(case_proc)에서 「보기만 하는」 단계 — 서버 코드(Code.js caseProc 입구·CaseLedger.js ledgerApi_)에서 사건 줄을 고치지 않는 것을 확인한 것만.
+  //  예전엔 판단 재료·사실 지도·판정 목록·가계도 보기 같은 읽기도 저장으로 세어, 그 뒤에 여는 화면이 사건 목록을 다시 받느라 기다리고(목록 기억 지움) 지난 값 먼저도 꺼졌다.
+  var NX_CASEPROC_READ_RE_ = /^(view|ledger|ledgerFlow|ledgerAdviceView|ledgerObjects|ledgerFamily|ledgerJudgeList|ledgerJudgePrefill|autoTidyStatus|autoTidyGet|aiCost|readList|facts|fixView|reviewNotes|factMap|docFind|issueBundle|calcin|scopeView|record|preread|readerToken|autoTidyJob|autoTidySeen|status)$/;
+  function nxIsWrite_(action, payload){
+    if (NX_SWR_TOUCH_[action]) Object.keys(nxSwrSeq_).forEach(function(k){ if (k.indexOf(NX_SWR_TOUCH_[action]) === 0) nxSwrSeq_[k] = -1; });
+    if (NX_SWR_READ_RE_.test(action) || NX_SWR_QUIET_WRITE_RE_.test(action)) return false;
+    if (action === 'case_proc') return !(payload && (NX_CASEPROC_READ_RE_.test(String(payload.step || '')) || payload.step === 'log')); // log = 작업 기록부에 한 줄(뒤에서 보냄) — 그 뒤 읽기를 기다리게 하지 않는다
+    if (action === 'eum_admin') return !(payload && /^(rooms|forCase|room|seal)$/.test(String(payload.op || '')));
+    return true;
+  }
+  function nxSwrKey_(action, payload){ return 'gas_' + action + (payload && Object.keys(payload).length ? '_' + JSON.stringify(payload) : ''); }
+  function nxSwrCanStale_(key){
+    var tok = null; try { tok = sessionStorage.getItem('nxManageSessionToken'); } catch (e) {}
+    return !!tok && (nxSwrSeq_[key] === undefined || nxSwrSeq_[key] === nxWriteSeq_);
+  }
+  function nxSwrFetch_(action, payload, key){
+    var seq = nxWriteSeq_;
+    var p = callGas(action, payload || {}).then(function(r){
+      if (r && !r.error){ window.nxLocalCache_.set(key, r); nxSwrSeq_[key] = seq; nxSwrAt_[key] = Date.now(); }
+      return r;
+    });
+    nxSwrFlight_[key] = p; var done = function(){ if (nxSwrFlight_[key] === p) delete nxSwrFlight_[key]; }; p.then(done, done);
+    return p;
+  }
+  window.nxSwr_ = function(action, payload, rerun){
+    var key = nxSwrKey_(action, payload);
+    if (key in nxSwrFresh_){ var f = nxSwrFresh_[key]; delete nxSwrFresh_[key]; return Promise.resolve(JSON.parse(JSON.stringify(f))); }
+    var old = nxSwrCanStale_(key) ? window.nxLocalCache_.get(key) : null;
+    if (!old) return nxSwrFetch_(action, payload, key);
+    var give = Promise.resolve(JSON.parse(JSON.stringify(old.r)));
+    if (nxSwrSeq_[key] !== undefined && Date.now() - (nxSwrAt_[key] || 0) < 30000) return give; // 방금 받은 값
+    var flying = nxSwrFlight_[key];
+    // 같은 조회가 뒤에서 도는 중 — 끝나면 기다리던 화면을 모두 다시 그린다. [2026-12-02 3차] 예전엔 마지막에 부른 화면만 다시 그려서, 서류 화면과
+    //  넥스 자료 칸이 같은 폴더를 함께 읽으면 서류 화면이 옛 목록으로 남았다(화면 시험에서 확인). 같은 화면이 여러 번 불러도 6개까지만 둔다.
+    if (flying && flying.nxReruns_){ if (rerun){ flying.nxReruns_.push(rerun); if (flying.nxReruns_.length > 6) flying.nxReruns_.shift(); } return give; }
+    nxSharedBusy_++; nxSharedChip_();
+    var p = nxSwrFetch_(action, payload, key); p.nxReruns_ = rerun ? [rerun] : [];
+    p.then(function(r){
+      if (!r || r.error){ nxSharedFail_ = 1; return; }
+      nxSharedFail_ = 0;
+      var now = window.nxLocalCache_.get(key);
+      if (now && now.t !== old.t && JSON.stringify(now.r) === JSON.stringify(old.r)) return; // 달라진 것 없음
+      p.nxReruns_.forEach(function(fn){
+        nxSwrFresh_[key] = r;
+        try { nxKeepTyping_(function(){ fn(r); }); } catch (e) {}
+        delete nxSwrFresh_[key];
+      });
+    }, function(){ nxSharedFail_ = 1; }).then(function(){ nxSharedBusy_--; nxSharedChip_(); });
+    return give;
+  };
+  window.nxCacheFirstOnce_ = function(action, payload, where){
+    var key = nxSwrKey_(action, payload);
+    var old = nxSwrCanStale_(key) ? window.nxLocalCache_.get(key) : null;
+    if (old && nxSwrSeq_[key] !== undefined && Date.now() - (nxSwrAt_[key] || 0) < 30000) return Promise.resolve(JSON.parse(JSON.stringify(old.r)));
+    var p = nxSwrFetch_(action, payload, key);
+    if (!old) return p;
+    return {
+      then: function(fn){
+        var host = where ? document.getElementById(where) : null;
+        var drew = false, ret0;
+        try { ret0 = fn(JSON.parse(JSON.stringify(old.r)), { stale: true, t: old.t }); drew = true; if (host) { nxStaleClear_(host); nxStaleMark_(host, old.t); } } catch (e) {}
+        return p.then(function(r){ if (host) nxStaleClear_(host); if (drew && nxSameAsDrawn_(fn, old.r, r)) return ret0; return nxKeepTyping_(function(){ return fn(r, { stale: false }); }); }, function(e){ if (host) nxStaleClear_(host); throw e; });
       }
     };
   };
@@ -288,7 +512,11 @@
   // [2026.11.03] 세무사님 "권장안대로 하자"(저장 기다림 전수조사 ②) — 예전엔 어떤 저장이든(이어 보기 위치 저장까지) 목록 기억을 통째로 지워
   //  화면을 옮길 때마다 사건 목록을 다시 받았다(운영 기록 319번). 이제 사건·고객 목록에 닿을 수 있는 저장만 지운다. 빠뜨린 저장이 있어도 기억은 1분이면 저절로 새로 받는다.
   var CALLGAS_LIST_WRITE_RE_ = /^(work_|client_|case_|booking_|link_booking|taxpayer_|approve|reject|saveCase|ensure_case|ledger_|family_|createFolder|moveItem|renameItem|deleteItem|restoreItem)/;
-  function callGasTouchesLists_(action){ return CALLGAS_LIST_WRITE_RE_.test(action) && !CALLGAS_READONLY_RE_.test(action); }
+  // [2026-12-02 여는 속도] 사건처리(case_proc)의 「보기」(현황 view·장부 ledger·장부 띠 ledgerFlow·저절로 정리 줄 autoTidyStatus)는 읽기인데 이름이 case_로 시작해 저장으로 세었다 — 사건을 열 때마다 목록 기억이 지워져 다음 화면이 목록을 다시 기다렸다
+  function callGasTouchesLists_(action, payload){
+    if (action === 'case_proc' && payload && NX_CASEPROC_READ_RE_.test(String(payload.step || ''))) return false; // readerToken·autoTidyJob·autoTidySeen = 사건을 열면 화면이 뒤에서 혼자 부르는 것(사건 줄을 고치지 않음)
+    return CALLGAS_LIST_WRITE_RE_.test(action) && !CALLGAS_READONLY_RE_.test(action);
+  }
   // [2026.11.14 밤 내부검토서 갱신] 세무사님 "자동 업데이트는 컴퓨터가 꺼져 있고, 야간에만 한다" — job이 켜져 있는 동안 10분마다 서버에 흔적을 남긴다.
   //  서버는 30분 넘게 흔적이 없을 때만 밤 갱신을 돌린다(서버가 전원을 직접 볼 수 없어서). 로그인 표가 있을 때만 부르고, 실패하면 1시간 쉰다(로그인 창을 되풀이해 띄우지 않게)
   (function(){
@@ -300,26 +528,120 @@
       callGasRaw_('nx_ping', {}).then(function(r){ if (!r || r.error) pause = Date.now() + 3600000; }, function(){ pause = Date.now() + 3600000; });
     }, 600000);
   })();
+  // [2026-12-02 여는 속도] 사건 목록·고객 명단은 「지난 값 먼저, 새 값은 뒤에서」:
+  //  ① 이 화면에서 처음 찾을 때 — 기기 사본(nxListStore_)이 있으면 그것을 바로 주고 서버엔 뒤에서 묻는다.
+  //  ② 기억한 지 1분이 지났을 때 — 예전엔 버리고 새로 받느라 화면을 옮길 때마다 기다렸다. 이제 기억을 바로 주고 뒤에서 새로 받는다.
+  //  새 목록이 오면 바뀐 줄·지워진 줄·새 줄을 화면들의 목록 사본에 고쳐 넣고 'nx-lists-fresh'로 알린다(보고 있는 화면이 다시 그림).
+  //  ③ 사건·고객에 닿는 저장이 끝난 직후엔(기억을 지움) 예전처럼 서버 답을 기다린다 — 내가 방금 고친 것이 옛 값으로 보이지 않게.
+  var NX_LIST_DEVICE_MAX_AGE_MS_ = 7 * 86400000, nxSharedSeen_ = {}, nxSharedBusy_ = 0, nxSharedFail_ = 0;
+  function nxSharedChip_(){
+    var c = document.getElementById('nxFreshChip');
+    if (!nxSharedBusy_ && !nxSharedFail_){ if (c) c.remove(); return; }
+    if (!c){ c = document.createElement('div'); c.id = 'nxFreshChip'; c.style.cssText = 'position:fixed; left:8px; bottom:8px; z-index:9000; padding:3px 9px; border-radius:11px; font-size:11.5px; background:rgba(40,40,40,.78); color:#fff; pointer-events:none;'; document.body.appendChild(c); }
+    c.textContent = nxSharedBusy_ ? '⏳ 지난 값으로 먼저 보이는 중 — 새로 받는 중' : '⚠ 새 값을 받지 못해 지난 값을 보이는 중';
+  }
+  function nxSharedFromServer_(action){
+    var listKey = CALLGAS_SHARED_READS_[action];
+    return callGasRaw_(action, {}).then(function(res){
+      if (!res || !Array.isArray(res[listKey])) throw new Error('목록을 받지 못했습니다(서버 응답 이상) — 잠시 후 다시 시도하세요.');
+      window.nxListStore_.set(action, res);
+      if (action === 'work_get_cases') nxWait_.cases = res.cases; // [2026.11.03] 기다리는 동안 볼 것(마감 임박) — 받아 둔 목록만 씀
+      return nxOverlayPending_(action, res);
+    });
+  }
+  function nxSharedOpen_(action){
+    var listKey = CALLGAS_SHARED_READS_[action], hit = { at: Date.now(), promise: null };
+    var tok = null; try { tok = sessionStorage.getItem('nxManageSessionToken'); } catch (e) {}
+    if (nxSharedSeen_[action] || !tok) hit.promise = nxSharedFromServer_(action); // 로그인 전엔 기기 사본을 꺼내지 않는다
+    else hit.promise = window.nxListStore_.get(action).then(function(old){
+      if (!old || !old.r || !Array.isArray(old.r[listKey]) || Date.now() - (old.t || 0) > NX_LIST_DEVICE_MAX_AGE_MS_) return nxSharedFromServer_(action);
+      if (action === 'work_get_cases') nxWait_.cases = old.r.cases;
+      nxSharedRefresh_(action, hit);
+      return nxOverlayPending_(action, old.r);
+    });
+    if (tok) nxSharedSeen_[action] = true;
+    callGasShared_[action] = hit;
+    hit.promise.catch(function(){ if (callGasShared_[action] === hit) delete callGasShared_[action]; });
+    return hit;
+  }
+  function nxSharedRefresh_(action, hit){
+    if (hit.refreshing) return;
+    hit.refreshing = true; nxSharedBusy_++; nxSharedChip_();
+    var listKey = CALLGAS_SHARED_READS_[action];
+    callGasRaw_(action, { _bg: 1 }).then(function(res){
+      if (!res || !Array.isArray(res[listKey])) throw new Error('목록 응답 이상');
+      window.nxListStore_.set(action, res);
+      if (action === 'work_get_cases') nxWait_.cases = res.cases;
+      nxOverlayPending_(action, res);
+      return hit.promise.then(function(old){
+        var wiped = callGasShared_[action] !== hit; // 그사이 저장이 기억을 지웠음 — 이 답은 저장 전 것일 수 있어 기억으로 삼지 않는다
+        var diff = nxListDiff_(listKey, (old && old[listKey]) || [], res[listKey]);
+        if (!wiped){ hit.promise = Promise.resolve(res); hit.at = Date.now(); }
+        else if (listKey !== 'cases') return;
+        if (diff.n) nxListsSync_(listKey, diff);
+      });
+    }).then(function(){ nxSharedFail_ = 0; }, function(){ nxSharedFail_ = 1; hit.at = Date.now() - CALLGAS_SHARED_TTL_MS_ + 15000; /* 15초 뒤 다시 찾을 때 한 번 더 */ })
+      .then(function(){ hit.refreshing = false; nxSharedBusy_--; nxSharedChip_(); });
+  }
+  // 지난 목록과 새 목록 견주기 — 바뀐 줄·새 줄·없어진 줄. 사건은 이 화면이 더 새 수정일을 알고 있으면(방금 저장) 그 줄은 건드리지 않는다
+  function nxListDiff_(listKey, oldArr, newArr){
+    var oldBy = {}, d = { changed: {}, added: [], removed: {}, n: 0 };
+    oldArr.forEach(function(r){ if (r && r.id != null) oldBy[String(r.id)] = r; });
+    newArr.forEach(function(r){
+      if (!r || r.id == null) return;
+      var id = String(r.id), o = oldBy[id];
+      if (!o){ d.added.push(r); d.n++; return; }
+      delete oldBy[id];
+      if (JSON.stringify(o) === JSON.stringify(r)) return;
+      if (listKey === 'cases' && r.수정일 && NX_CASE_STAMP_[id] && new Date(r.수정일).getTime() < new Date(NX_CASE_STAMP_[id]).getTime()) return;
+      d.changed[id] = r; d.n++;
+    });
+    Object.keys(oldBy).forEach(function(id){ d.removed[id] = 1; d.n++; });
+    return d;
+  }
+  function nxListsSync_(listKey, diff){
+    var clone = function(r){ return JSON.parse(JSON.stringify(r)); };
+    var fix = function(arr, canAdd){
+      if (!Array.isArray(arr)) return;
+      for (var i = arr.length - 1; i >= 0; i--){
+        var id = arr[i] && arr[i].id != null ? String(arr[i].id) : '';
+        if (diff.removed[id]) arr.splice(i, 1); else if (diff.changed[id]) arr[i] = clone(diff.changed[id]);
+      }
+      if (canAdd && arr.length) diff.added.forEach(function(r){ if (!arr.some(function(x){ return x && String(x.id) === String(r.id); })) arr.push(clone(r)); });
+    };
+    try {
+      if (listKey === 'cases'){
+        NX_CASE_ARRAYS_.forEach(function(n){ try { fix(window[n], n === 'workCases' || n === 'chCases'); } catch (e) {} });
+        if (window.nxCc_) fix(window.nxCc_.cases, true);
+        if (typeof NX_CB_ !== 'undefined' && NX_CB_) fix(NX_CB_.cases, true);
+        NX_CASE_ONE_.forEach(function(n){ try { var c = window[n]; if (c && diff.changed[String(c.id)]) Object.assign(c, clone(diff.changed[String(c.id)])); } catch (e) {} });
+      } else if (listKey === 'clients' && window.nxCc_) fix(window.nxCc_.clients, true);
+    } catch (e) {}
+    try { nxKeepTyping_(function(){ document.dispatchEvent(new CustomEvent('nx-lists-fresh', { detail: { list: listKey, changed: diff.changed, added: diff.added, removed: diff.removed } })); }); } catch (e) {}
+  }
   function callGas(action, payload){
+    // [2026-12-02 여는 속도 — 모든 화면] 저장이 나가면(시작·끝) 세어 둔다 — 그 뒤 처음 읽는 조회는 지난 값 없이 서버 답을 기다린다(nxSwrCanStale_)
+    if (nxIsWrite_(action, payload)){ nxWriteSeq_++; var nxBump_ = function(){ nxWriteSeq_++; }; return callGasInner_(action, payload).then(function(r){ nxBump_(); return r; }, function(e){ nxBump_(); throw e; }); }
+    return callGasInner_(action, payload);
+  }
+  function callGasInner_(action, payload){
     var isPlain = !payload || Object.keys(payload).length === 0;
     if (CALLGAS_SHARED_READS_[action] && isPlain){
       var hit = callGasShared_[action];
-      if (!hit || Date.now() - hit.at > CALLGAS_SHARED_TTL_MS_){
-        var listKey = CALLGAS_SHARED_READS_[action];
-        hit = { at: Date.now(), promise: callGasRaw_(action, payload).then(function(res){
-          if (!res || !Array.isArray(res[listKey])) throw new Error('목록을 받지 못했습니다(서버 응답 이상) — 잠시 후 다시 시도하세요.');
-          if (action === 'work_get_cases') nxWait_.cases = res.cases; // [2026.11.03] 기다리는 동안 볼 것(마감 임박) — 받아 둔 목록만 씀
-          return nxOverlayPending_(action, res);
-        }) };
-        callGasShared_[action] = hit;
-        hit.promise.catch(function(){ if (callGasShared_[action] === hit) delete callGasShared_[action]; });
-      }
+      if (!hit) hit = nxSharedOpen_(action);
+      else if (Date.now() - hit.at > CALLGAS_SHARED_TTL_MS_) nxSharedRefresh_(action, hit);
       return hit.promise.then(function(res){ return JSON.parse(JSON.stringify(res)); });
+    }
+    // [2026-12-02] 기기 사본에서 온 「가린 주민번호」(900101-1******)가 저장에 섞이면 보내지 않는다 — 새 값으로 바뀐 화면에서 다시 저장하게
+    if (payload && callGasTouchesLists_(action, payload)){
+      var mk = Object.keys(window.nxListStore_.masks);
+      if (mk.length){ var pj = ''; try { pj = JSON.stringify(payload); } catch (e) {}
+        if (mk.some(function(m){ return pj.indexOf(m) !== -1; })) return Promise.reject(new Error('주민등록번호가 가려진 지난 값이 섞여 있어 저장하지 않았습니다 — 화면이 새 값으로 바뀐 뒤 다시 저장해 주세요.')); }
     }
     // 보낼 함 저장(_ob)은 목록 기억을 지우지 않는다 — 화면이 먼저 넣은 값(patch)과 서버가 돌려준 줄로 기억을 고쳐 다음 화면이 목록을 다시 받느라 멈추지 않게
     if (payload && payload._ob) return callGasRaw_(action, payload);
     if (NX_LIST_OF_ACTION_[action]) return callGasRaw_(action, payload).then(function(res){ return nxOverlayPending_(action, res, payload); });
-    if (callGasTouchesLists_(action)){
+    if (callGasTouchesLists_(action, payload)){
       // [2026.10.09 버그수정] 저장 "시작"에만 기억을 지우면, 저장이 도는 사이 다른 화면이 사건 목록을 읽어 저장 전 목록이
       // 다시 1분간 기억됐다(시험 사건 8개를 만들었는데 목록엔 6개만 보임 — 실사용 점검에서 발견). 끝날 때도 한 번 더 지운다.
       callGasShared_ = {};
@@ -1028,8 +1350,10 @@
     var OVER_ = '.modal-overlay, .nxai-overlay, .statute-modal-backdrop';
     var FOCUSABLE_ = 'button:not([disabled]), [href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
     function shown_(el){ return !!(el && el.isConnected && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden'); }
+    // [2026-12-03 연 뒤 속도 A2] root 자신도 본다(바뀐 자리만 훑게 되어 root가 곧 그 줄·그 칸일 수 있다)
+    function each_(root, sel, fn){ if (root.matches && root.matches(sel)) fn(root); root.querySelectorAll(sel).forEach(fn); }
     function press_(root){
-      root.querySelectorAll(PRESS_).forEach(function(el){
+      each_(root, PRESS_, function(el){
         if (el.hasAttribute('tabindex')) return;
         el.setAttribute('tabindex', '0');
         if (!el.hasAttribute('role') && !/^(TD|TR)$/.test(el.tagName)) el.setAttribute('role', 'button');
@@ -1038,7 +1362,8 @@
       });
     }
     function tabs_(root){
-      root.querySelectorAll(TABBAR_).forEach(function(bar){
+      var up_ = root.closest && root.closest(TABBAR_); // 탭 하나의 class만 바뀐 경우 — 그 탭 줄을
+      (up_ ? [up_] : Array.prototype.slice.call(root.querySelectorAll(TABBAR_))).forEach(function(bar){
         if (bar.getAttribute('role') !== 'tablist') bar.setAttribute('role', 'tablist');
         Array.prototype.forEach.call(bar.children, function(t){
           if (!t.matches || !t.matches(TAB_)) return;
@@ -1049,7 +1374,9 @@
       });
     }
     function label_(root){
-      root.querySelectorAll('input:not([type="hidden"]):not([type="button"]):not([type="submit"]), select, textarea').forEach(function(c){
+      // [2026-12-03 체감속도 5차] 칸마다 문서 전체에서 「label[for=…]」를 찾던 것(칸 수백 × 요소 2만 — 세액계산 첫 열기 1초)을, 한 번 훑을 때 이름표 목록을 한 번만 모아 본다
+      var forIds_ = null, hasFor_ = function(id){ if (!forIds_){ forIds_ = {}; Array.prototype.forEach.call(document.querySelectorAll('label[for]'), function(l){ forIds_[l.htmlFor] = 1; }); } return forIds_[id] === 1; };
+      each_(root, 'input:not([type="hidden"]):not([type="button"]):not([type="submit"]), select, textarea', function(c){
         if (c._nxL) return;
         c._nxL = true;
         // 날짜·금액 칸은 휴대폰에서 숫자 자판이 뜨게(이 앱 날짜 칸은 숫자만 쳐도 2026-01-31로 맞춰 주는 글 칸이라 달력 칸으로 바꾸지 않는다)
@@ -1060,7 +1387,7 @@
         }
         if (c.hasAttribute('aria-label') || c.hasAttribute('aria-labelledby')) return;
         if (c.closest('label')) return;
-        if (c.id && document.querySelector('label[for="' + (window.CSS && CSS.escape ? CSS.escape(c.id) : c.id) + '"]')) return;
+        if (c.id && hasFor_(c.id)) return;
         var name = '';
         var p = c.previousElementSibling;
         if (p && (/^(SPAN|B|STRONG|SMALL|DIV)$/.test(p.tagName) || (p.tagName === 'LABEL' && !p.htmlFor)) && !p.querySelector('input,select,textarea,button')) name = (p.textContent || '').trim();
@@ -1073,7 +1400,8 @@
     }
     var lastFocus_ = [];
     function dialogs_(root){
-      var list = root.matches && root.matches(OVER_) ? [root] : root.querySelectorAll(OVER_);
+      var upOv_ = root.closest && root.closest(OVER_);
+      var list = upOv_ ? [upOv_] : root.querySelectorAll(OVER_);
       Array.prototype.forEach.call(list, function(ov){
         var panel = ov.querySelector('.modal-panel, .nxai-modal, .scan-modal-panel') || ov;
         if (panel.getAttribute('role') !== 'dialog'){
@@ -1104,17 +1432,29 @@
       // 그리기 타이머(requestAnimationFrame)는 뒤에 깔린 탭에서 멈추므로 짧은 시간 타이머로 묶는다
       setTimeout(function(){
         queued_ = false;
-        all_(document);
+        // [2026-12-03 연 뒤 속도 A2] 화면 어디든 조금만 바뀌어도 문서 전체(요소 2만여 개)를 네 번씩 훑어 느린 폰에서 0.1~0.3초씩 멈칫했다(함수별 시간 재기).
+        //  이제 새로 그려진 자리만 훑는다: 새로 생긴 요소 → 넷 다 / class·style만 바뀐 요소 → 탭 줄·덮는 창만. 바뀐 자리가 너무 많으면 예전처럼 전체.
+        var adds = added_, attrs = attrd_; added_ = []; attrd_ = [];
+        if (adds.length + attrs.length > 400) all_(document);
+        else {
+          adds.forEach(function(n){ if (n.isConnected && !adds.some(function(o){ return o !== n && o.contains(n); })) all_(n); });
+          attrs.forEach(function(n){ if (n.isConnected) tabs_(n); });
+          if (attrs.length) dialogs_(document); // 덮는 창이 열렸는지는 한 번에(창마다 크기를 재므로 바뀐 요소마다 하지 않는다)
+        }
         // 닫힌(지워지거나 숨은) 창은 누르던 자리로 돌려보낸다
         document.querySelectorAll(OVER_).forEach(function(ov){ if (ov._nxOpened && !shown_(ov)){ ov._nxOpened = false; back_(); } });
         if (closedGone_){ closedGone_ = false; back_(); }
       }, 30);
     }
-    var closedGone_ = false;
+    var closedGone_ = false, added_ = [], attrd_ = [];
     var mo = new MutationObserver(function(muts){
       for (var i = 0; i < muts.length; i++){
         var m = muts[i];
         for (var j = 0; j < m.removedNodes.length; j++){ var n = m.removedNodes[j]; if (n._nxOpened){ n._nxOpened = false; closedGone_ = true; } }
+        if (added_.length + attrd_.length > 400) continue; // 넘치면 어차피 전체를 훑는다
+        if (m.type === 'attributes'){ if (attrd_.indexOf(m.target) === -1) attrd_.push(m.target); }
+        else if (m.addedNodes.length > 30){ if (added_.indexOf(m.target) === -1) added_.push(m.target); } // 한꺼번에 많이 그린 칸은 그 칸을 통째로
+        else for (var k = 0; k < m.addedNodes.length; k++){ var a = m.addedNodes[k]; if (a.nodeType === 1) added_.push(a); }
       }
       later_();
     });
@@ -1210,7 +1550,7 @@
   var _customerRootPathCache = null;
   function getCustomerRootPath_(){
     if (_customerRootPathCache) return Promise.resolve(_customerRootPathCache);
-    return callGas('listFolder', {}).then(function(res){
+    return nxSwr_('listFolder', {}, function(fr){ if (fr && !fr.error && fr.path) _customerRootPathCache = fr.path; }).then(function(res){ // [2026-12-02 여는 속도] 기본 폴더 위치도 지난 값 먼저
       _customerRootPathCache = res.path || [];
       return _customerRootPathCache;
     });
@@ -1323,9 +1663,11 @@
       var pw = input.value;
       if (!pw){ return; }
       btn.disabled = true;
+      // [2026-12-03 연 뒤 속도 A6] 누른 즉시 「확인 중…」 — 예전엔 서버 답(몇 초)까지 단추만 흐려져 눌린 것인지 알 수 없었다
+      var btnText0 = '입장'; btn.textContent = '확인 중…'; err.textContent = '';
       google.script.run
         .withSuccessHandler(function(res){
-          btn.disabled = false;
+          btn.disabled = false; btn.textContent = btnText0;
           if (res && res.ok && res.token){
             manageAppSessionToken_ = res.token;
             try{ sessionStorage.setItem(STORAGE_KEY, res.token); }catch(e){}
@@ -1337,7 +1679,7 @@
           }
         })
         .withFailureHandler(function(e){
-          btn.disabled = false;
+          btn.disabled = false; btn.textContent = btnText0;
           err.textContent = '확인 중 오류: ' + (e && e.message ? e.message : e);
         })
         .manageApp_checkPassword(pw);
@@ -1352,6 +1694,9 @@
     if (form) form.addEventListener('submit', function(e){ e.preventDefault(); tryLogin(); });
     else btn.addEventListener('click', tryLogin);
     input.addEventListener('keydown', function(e){ if (e.key === 'Enter' || e.keyCode === 13) tryLogin(); });
+    // [2026-12-03 연 뒤 속도 A6] 준비되기 전에 누른 「입장」을 이제 처리한다(index.html loginForm onsubmit이 적어 둠)
+    window.nxLoginReady_ = 1;
+    if (window.nxLoginEarly_){ window.nxLoginEarly_ = 0; btn.textContent = '입장'; setTimeout(function(){ try { if (!sessionStorage.getItem(STORAGE_KEY)) tryLogin(); } catch (e) { tryLogin(); } }, 0); }
 
     var savedToken = null;
     try{ savedToken = sessionStorage.getItem(STORAGE_KEY); }catch(e){}
@@ -1756,7 +2101,7 @@
       if (sig === nxPlaceLast_.sig) return;
       if (nowT - nxPlaceLast_.t < 60000) { clearTimeout(nxPlaceTimer_); nxPlaceTimer_ = setTimeout(nxPlaceSaveSoon_, 60000 - (nowT - nxPlaceLast_.t) + 500); return; }
       nxPlaceLast_ = { sig: sig, t: nowT };
-      callGas('place_save', { view: view, label: (window._currentViewLabel || view) + (conv && view === 'ai' ? ' — ' + String(conv.title || '').slice(0, 40) : ''), caseId: caseId,
+      callGas('place_save', { _bg: 1, view: view, label: (window._currentViewLabel || view) + (conv && view === 'ai' ? ' — ' + String(conv.title || '').slice(0, 40) : ''), caseId: caseId,
         convId: conv ? conv.id : '' }).catch(function(){});
     }, 4000);
   }
@@ -2118,7 +2463,7 @@
   function nxCaseJump_(view, caseId){
     NX_CB_.lawFree = false; // [2026.11.01] 사건을 들고 법령정보로 가면 작업공간의 근거 탭
     if (!caseId){ showToast('먼저 위에서 사건을 골라 주세요.'); return; }
-    if (view === 'casehandling' && typeof goToCaseHandling_ === 'function'){ goToView_('casehandling'); goToCaseHandling_(caseId); return; }
+    if (view === 'casehandling' && typeof goToCaseHandling_ === 'function'){ goToCaseHandling_(caseId); return; }
     if (view === 'ledger' && typeof goToLedger_ === 'function'){ goToLedger_(caseId); return; } // [2026.10.31] 사실(장부) 탭
     if (view === 'workmanage' && typeof goToWorkManage_ === 'function'){ goToWorkManage_(caseId); return; }
     if (view === 'taxcalc' && typeof goToTaxCalc_ === 'function'){ goToTaxCalc_(caseId); return; }
@@ -2261,6 +2606,11 @@
       NX_CB_.shownId = null; nxCbSync_();
     }).catch(function(){ NX_CB_.loading = false; });
   }
+  // [2026-12-02 여는 속도] 뒤에서 받은 새 사건 목록이 지난 목록과 다르면 머리줄 사건 고르기도 다시 채운다(목록 사본은 nxListsSync_가 이미 고침)
+  document.addEventListener('nx-lists-fresh', function(e){
+    if (!e.detail || e.detail.list !== 'cases' || !NX_CB_.cases.length) return;
+    try { nxCbFillSelect_(); NX_CB_.shownId = null; nxCbSync_(); } catch (er) {}
+  });
   function nxCbFillSelect_(){
     var sel = document.getElementById('cbCaseSelect'); if (!sel) return;
     var onlyLive = document.getElementById('cbLiveOnly'), q = String((document.getElementById('cbFind') || {}).value || '').trim();
@@ -2481,7 +2831,10 @@
       if (!el.offsetParent) return; // 보이지 않는 화면은 부르지 않는다
       var id = ''; try { id = String(el._getCaseId() || ''); } catch (e) { id = ''; }
       if (!id) { if (el._shownId !== '') { el._shownId = ''; el.querySelector('.nx-lg-body').textContent = '사건을 고르면 장부가 보입니다'; } return; }
-      var old = NX_LG_.cache[id], stale = !old || (Date.now() - old.t > 120000 && document.visibilityState === 'visible');
+      var old = NX_LG_.cache[id];
+      // [2026-12-02 여는 속도] 이 화면에서 처음 보는 사건이면 기기에 남겨 둔 지난 장부 띠로 먼저 그린다(새 값은 아래에서 뒤이어 받음)
+      if (!old){ try { var dv = window.nxLocalCache_.get('gas_case_proc_' + JSON.stringify({ caseId: id, step: 'ledgerFlow' })); if (dv && dv.r) old = NX_LG_.cache[id] = { t: 0, r: dv.r, loading: false }; } catch (e) {} }
+      var stale = !old || (Date.now() - old.t > 120000 && document.visibilityState === 'visible');
       if (el._shownId === id && !stale) return;
       if (old && el._shownId !== id) nxLedgerStripRender_(el, id, old.r);
       el._shownId = id;
@@ -2490,6 +2843,7 @@
       NX_LG_.cache[id] = { t: Date.now(), r: old ? old.r : null, loading: true };
       callGas('case_proc', { caseId: id, step: 'ledgerFlow' }).then(function(r){
         NX_LG_.cache[id] = { t: Date.now(), r: r, loading: false };
+        try { if (r && !r.error) window.nxLocalCache_.set('gas_case_proc_' + JSON.stringify({ caseId: id, step: 'ledgerFlow' }), r); } catch (e) {}
         NX_LG_.strips.forEach(function(s){ if (s._shownId === id) nxLedgerStripRender_(s, id, r); });
       }).catch(function(){ NX_LG_.cache[id] = { t: Date.now(), r: old ? old.r : null, loading: false }; });
     });
@@ -2545,7 +2899,7 @@
     p.style.display = 'block';
     var bindClose = function(){ var x = document.getElementById('nxAiCostClose'); if (x) x.addEventListener('click', function(){ p.style.display = 'none'; }); };
     bindClose();
-    callGas('case_proc', { caseId: id, step: 'aiCost', rows: true }).then(function(r){
+    nxCacheFirstOnce_('case_proc', { caseId: id, step: 'aiCost', rows: true }).then(function(r){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
       if (!r || !r.ok) { p.innerHTML = head + '<div class="log-empty" style="margin-top:10px;">비용 기록을 읽지 못했습니다' + (r && r.error ? ' — ' + e(r.error) : '') + '</div>'; bindClose(); return; }
       var cell = function(t, w, num){ return '<td style="padding:3px 8px; border-top:1px solid var(--line); max-width:' + w + 'px; overflow-x:auto; white-space:nowrap;' + (num ? ' text-align:right;' : '') + '" title="' + e(t) + '">' + e(t) + '</td>'; };
       var n = function(x){ return (+x || 0).toLocaleString('ko-KR'); };

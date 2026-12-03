@@ -126,7 +126,7 @@
         var tok = ''; try { tok = sessionStorage.getItem('nxManageSessionToken') || ''; } catch (e) {}
         if (!tok || busy || (!force && Date.now() - lastAt < 60000)) return; // 로그인 전에는 서버를 부르지 않는다
         busy = true; lastAt = Date.now(); st.textContent = '불러오는 중…';
-        callGas('tg_status', {}).then(function(r){ busy = false; paint(r); }).catch(function(e){ busy = false; st.textContent = '불러오지 못했습니다: ' + nxErrText_(e); });
+        nxCacheFirstOnce_('tg_status', {}).then(function(r){ busy = false; paint(r); }) /* [2026-12-02 여는 속도] 지난 값 먼저 */.catch(function(e){ busy = false; st.textContent = '불러오지 못했습니다: ' + nxErrText_(e); });
       }
       function act(action, doneMsg, confirmMsg){
         if (confirmMsg && !nxConfirmGate_('stTg_' + action, confirmMsg)) return;
@@ -322,7 +322,7 @@
         return nxAiCmdLoad_(!!force).then(function(){
           stState.loaded = true; paint();
           if (nxAiCmdLoadErr_) msg('명령표를 읽지 못했습니다 — 기본 명령으로 돌고 있습니다(' + nxAiCmdLoadErr_ + ')');
-          return callGas('nx_cmd_stats', {}).then(function(r){ stState.stats = r && r.success ? r : { use: {}, cands: [] }; paint(); }).catch(function(){ stState.stats = { use: {}, cands: null }; paint(); });
+          return nxCacheFirstOnce_('nx_cmd_stats', {}).then(function(r){ stState.stats = r && r.success ? r : { use: {}, cands: [] }; paint(); }).catch(function(){ stState.stats = { use: {}, cands: null }; paint(); });
         });
       }
       window.stCmdInit_ = function(){
@@ -617,7 +617,8 @@
     }
     function showReg(){
       box().textContent = '불러오는 중…';
-      loadStatus().then(function(r){
+      nxCacheFirstOnce_('comm_status', {}).then(function(r){ // [2026-12-02 여는 속도] 지난 값 먼저
+        if (!r || r.error) throw new Error((r && r.error) || '응답 없음');
         var reg = r.registry || [];
         var line = function(x){ return row('<b>' + h(x.name) + '</b> <span style="color:var(--sub);">' + h(x.status) + ' · 오늘 ' + (x.usedToday || 0) + '번' + (x.dailyFree ? '/' + x.dailyFree : '') + (x.clientData ? ' · 고객자료 허용' : ' · 고객자료 금지') + '</span>' + (x.note ? '<br><span style="color:var(--sub);">' + h(x.note) + '</span>' : '')
           + (x.keyProp === 'OPENROUTER_API_KEY' ? '<br><span style="color:var(--sub);">openrouter.ai → Keys → Create Key(무료 모델만 씀)</span><br><button type="button" class="ghost-btn" data-fedkey="OPENROUTER_API_KEY">' + (x.status === '키 없음' ? '넣기' : '바꾸기') + '</button>' + (x.status === '키 없음' ? '' : ' <button type="button" class="ghost-btn" data-fedkeydel="OPENROUTER_API_KEY">지우기</button>') : '')); };
@@ -721,7 +722,7 @@
         function stTidyLoad_(){
           var tok = null; try { tok = sessionStorage.getItem('nxManageSessionToken'); } catch (e) {} if (!tok) return;
           var msg = document.getElementById('stTidyMsg'); if (msg) msg.textContent = '불러오는 중…';
-          callGas('case_proc', { caseId: 'settings', step: 'autoTidyGet' }).then(function(r){ stTidyShow_(r && r.switches); if (msg) msg.textContent = ''; }).catch(function(){ if (msg) msg.textContent = '불러오지 못했습니다'; });
+          nxCacheFirstOnce_('case_proc', { caseId: 'settings', step: 'autoTidyGet' }, 'stTidyBox').then(function(r){ stTidyShow_(r && r.switches); if (msg) msg.textContent = ''; }) /* [2026-12-02 여는 속도] 지난 값 먼저(그동안 켜고 끄기는 막음) */.catch(function(){ if (msg) msg.textContent = '불러오지 못했습니다'; });
         }
         function stTidyShow_(sw){
           if (!sw) return;
@@ -868,7 +869,7 @@
       }).catch(function(err){ say('오류: ' + (err && err.message ? err.message : err), true); })
         .then(function(){ ['setBtnSealSet', 'setBtnSealReset', 'setBtnSealNone'].forEach(function(id){ var b = document.getElementById(id); if (b) b.disabled = false; }); });
     };
-    callGas('eum_admin', { op: 'seal' }).then(function(res){ if (res && res.success === false) { box.innerHTML = '<span style="font-size:11px; color:var(--danger);">못 읽음</span>'; say(res.error, true); } else show(res); })
+    nxCacheFirstOnce_('eum_admin', { op: 'seal' }).then(function(res){ /* [2026-12-02 여는 속도] 지난 값 먼저 */ if (res && res.success === false) { box.innerHTML = '<span style="font-size:11px; color:var(--danger);">못 읽음</span>'; say(res.error, true); } else show(res); })
       .catch(function(err){ box.innerHTML = ''; say('도장 그림을 읽지 못했습니다: ' + (err && err.message ? err.message : err), true); });
     document.getElementById('setBtnSealSet').addEventListener('click', function(){
       var v = document.getElementById('setSealFile').value.trim(); if (!v) { say('드라이브 파일 주소를 붙여 넣어 주세요.', true); return; }
@@ -924,17 +925,20 @@
       '<div id="setSealMsg" style="font-size:12px; min-height:16px;"></div>' +
       '</div>';
     settingsRenderSeal_();
+    var stTaxAgentAsked_ = Date.now();
     callGas('get_tax_agent_settings').then(function(res){
       if (!res) return;
-      document.getElementById('setTaxAgentName').value = res.taxAgentName || '';
-      document.getElementById('setTaxAgentBizNo').value = res.taxAgentBizNo || '';
-      document.getElementById('setTaxAgentMgmtNo').value = res.taxAgentMgmtNo || '';
-      document.getElementById('setTaxAgentPhone').value = res.taxAgentPhone || '';
-      document.getElementById('setTaxAgentBirth').value = res.taxAgentBirth || '';
-      document.getElementById('setHometaxUserId').value = res.hometaxUserId || '';
-      document.getElementById('setTaxAgentFirm').value = res.taxAgentFirm || '';
-      document.getElementById('setTaxAgentQual').value = res.taxAgentQual || '';
-      document.getElementById('setTaxAgentAddr').value = res.taxAgentAddr || '';
+      // [2026-12-02] 서버 답이 오기 전에 이미 치기 시작한 칸은 덮지 않는다(답이 늦으면 치던 글자가 지워졌다 — 전 화면 입력 시험에서 확인)
+      var t0 = stTaxAgentAsked_, put = function(id, v){ var el = document.getElementById(id); if (el && !((el.nxTypedAt_ || 0) > t0)) el.value = v || ''; };
+      put('setTaxAgentName', res.taxAgentName);
+      put('setTaxAgentBizNo', res.taxAgentBizNo);
+      put('setTaxAgentMgmtNo', res.taxAgentMgmtNo);
+      put('setTaxAgentPhone', res.taxAgentPhone);
+      put('setTaxAgentBirth', res.taxAgentBirth);
+      put('setHometaxUserId', res.hometaxUserId);
+      put('setTaxAgentFirm', res.taxAgentFirm);
+      put('setTaxAgentQual', res.taxAgentQual);
+      put('setTaxAgentAddr', res.taxAgentAddr);
     }).catch(function(err){
       document.getElementById('setTaxAgentMsg').textContent = '불러오기 오류: ' + (err && err.message ? err.message : err);
     });
@@ -1086,7 +1090,7 @@
     var bugList = document.getElementById('stBugList');
     function loadBugs(){
       bugList.textContent = '불러오는 중…';
-      callGas('ai_list_bugs', {}).then(function(res){
+      nxCacheFirstOnce_('ai_list_bugs', {}).then(function(res){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
         var es = (res && res.entries) || [];
         if (!es.length){ bugList.textContent = '기록된 오류가 없습니다.'; return; }
         bugList.innerHTML = '<div style="margin-bottom:4px;">전체 ' + (res.total || es.length) + '건 중 최근 ' + es.length + '건</div>' + es.map(function(e){
@@ -1188,7 +1192,7 @@
       var E = function(s){ return escapeHtml(String(s == null ? '' : s)); };
       var draw = function(){
         out.textContent = '🌙 밤 검토서 갱신 대상을 불러오는 중…';
-        callGas('nr_status', {}).then(function(r){
+        nxCacheFirstOnce_('nr_status', {}).then(function(r){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
           if (!r || r.ok === false) throw new Error((r && r.error) || '응답 없음');
           var st = r.state || {}, done = st.done || [], list = r.list || [];
           var row = function(x){
@@ -1264,7 +1268,7 @@
       };
       var load = function(act, msg){
         out.textContent = msg;
-        callGas(act, {}).then(function(r){
+        (act === 'uw_status' ? nxCacheFirstOnce_(act, {}) : callGas(act, {})).then(function(r){ /* [2026-12-02 여는 속도] 표 보기는 지난 값 먼저 */
           if (!r || r.ok === false) throw new Error((r && r.error) || '응답 없음');
           if (act === 'uw_run') return callGas('uw_status', {}).then(draw);
           draw(r);
@@ -1278,7 +1282,7 @@
       var b = document.getElementById('stBtnReplyStat'), out = document.getElementById('stReplyStatOut'); if (!b || !out) return;
       b.addEventListener('click', function(){
         out.textContent = '넥스 답 성적을 모으는 중…';
-        callGas('ai_reply_stats', {}).then(function(r){
+        nxCacheFirstOnce_('ai_reply_stats', {}).then(function(r){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
           if (!r || r.error) throw new Error((r && r.error) || '응답 없음');
           var n = r.now || {}, o = r.base || {};
           var row = function(k, a, c, unit, goodLow){ var better = goodLow ? a < c : a > c; return '<tr><td>' + k + '</td><td style="text-align:right;">' + (r.n ? '<b>' + a + unit + '</b>' : '—') + '</td><td style="text-align:right; color:var(--muted);">' + c + unit + '</td><td style="text-align:center;">' + (r.n ? (better ? '나아짐' : (a === c ? '같음' : '⚠ 나빠짐')) : '') + '</td></tr>'; };

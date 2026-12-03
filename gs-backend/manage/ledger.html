@@ -79,7 +79,7 @@
     // ── 아래는 처리개요 GAS 도구 칸에 있던 코드 그대로(반영 현황표·사건 장부·칸 값 고치기) ──
     document.getElementById('chGasStatusBtn').addEventListener('click', function(){
       if (!tokOk()) return;
-      body.innerHTML = '<div class="log-empty">반영 현황표 만드는 중…</div>';
+      body.setAttribute('data-lg-tab', ''); body.innerHTML = '<div class="log-empty">반영 현황표 만드는 중…</div>';
       callGas('case_proc', { caseId: c.id, step: 'status', by: '세무사님' }).then(function(r){
         if (!r || r.error || !Array.isArray(r.rows)){ body.innerHTML = '<div class="log-empty">현황표를 만들지 못했습니다: ' + esc((r && r.error) || '응답 없음') + '</div>'; return; }
         body.innerHTML = '<div style="overflow-x:auto;"><table class="ch-gas-table" style="border-collapse:collapse; font-size:12.5px; white-space:nowrap;"><tr><th style="text-align:left;padding:3px 8px;">구분</th><th style="text-align:left;padding:3px 8px;">항목</th><th style="text-align:left;padding:3px 8px;">상태</th><th style="text-align:left;padding:3px 8px;">값·출처</th></tr>' +
@@ -92,7 +92,7 @@
     var lgFail_ = function(what, r){ body.innerHTML = '<div class="log-empty">' + what + ' 못 했습니다: ' + esc((r && (r.error || r.오류)) || '응답 없음') + '</div>'; };
     document.getElementById('chFactMapBtn').addEventListener('click', function(){
       if (!tokOk()) return;
-      body.innerHTML = '<div class="log-empty">사실 지도 그리는 중…</div>';
+      body.setAttribute('data-lg-tab', ''); body.innerHTML = '<div class="log-empty">사실 지도 그리는 중…</div>';
       callGas('case_proc', { caseId: c.id, step: 'factMap', by: '세무사님' }).then(function(r){
         if (!r || r.error || !r.ok) return lgFail_('사실 지도를 그리지', r);
         var g = r.고리 || {}, m = r.지표 || {}, blank = r.빈칸 || [], diff = r.어긋남 || [];
@@ -126,7 +126,7 @@
     });
     document.getElementById('chIssueBundleBtn').addEventListener('click', function(){
       if (!tokOk()) return;
-      body.innerHTML = '<div class="log-empty">남은 질문 읽는 중…</div>';
+      body.setAttribute('data-lg-tab', ''); body.innerHTML = '<div class="log-empty">남은 질문 읽는 중…</div>';
       callGas('case_proc', { caseId: c.id, step: 'issueBundle', by: '세무사님' }).then(function(r){
         if (!r || r.error || !r.ok) return lgFail_('질문 목록을 읽지', r);
         var qs = r.질문목록 || [];
@@ -154,8 +154,12 @@
     //  세무사님 원문: "확보할 수 있는 정보를 최대한 확보하고, 확보된 정보를 최대한 활용해서 사건처리를 하자는 것이고, 부족한 정보는 물어보거나 확보할 증빙으로 분류하자는 거 아닌가? 확인되지 않은 정보중에 추정치나 가정치를 넣어서 진행할 수도 있고"
     document.getElementById('chLedgerBtn').addEventListener('click', function(){
       if (!tokOk()) return;
-      body.innerHTML = '<div class="log-empty">사실(장부)를 읽는 중…</div>';
-      var reload = function(){ window.nxLgNoCache_ = true; document.getElementById('chLedgerBtn').click(); if (typeof window.chGasReloadNow_ === 'function') window.chGasReloadNow_(); };
+      // [2026-12-03 체감속도 4차] 고친 뒤 다시 읽을 때는 화면을 비우지 않는다 — 보이던 장부를 그대로 두고(단추만 막고 「새 값을 받는 중」 띠) 서버 답이 오면 바꿔 그린다
+      var lgKeep = !!window.nxLgKeep_ && body.getAttribute('data-lg-tab') === 'ledger' && body.children.length && !body.querySelector(':scope > .log-empty'); window.nxLgKeep_ = false;
+      if (lgKeep && typeof nxStaleMark_ === 'function'){ nxStaleClear_(body); nxStaleMark_(body, Date.now()); }
+      else body.innerHTML = '<div class="log-empty">사실(장부)를 읽는 중…</div>';
+      body.setAttribute('data-lg-tab', 'ledger');
+      var reload = function(){ window.nxLgNoCache_ = true; window.nxLgKeep_ = true; document.getElementById('chLedgerBtn').click(); if (typeof window.chGasReloadNow_ === 'function') window.chGasReloadNow_(); };
       var call = function(payload, okMsg){ return callGas('case_proc', Object.assign({ caseId: c.id, by: '세무사님' }, payload)).then(function(res){ if (!res || res.error || res.ok === false){ showToast((res && (res.error || res.message)) || '하지 못했습니다.', 'error'); return null; } showToast(res.message || okMsg || '했습니다.', 'success'); return res; }).catch(function(e){ showToast('오류: ' + nxErrText_(e), 'error'); return null; }); };
       var STATE_KO = { 물어볼것: '❓ 물어볼 것', 증빙받을것: '📎 증빙 받을 것', 추정: '≈ 추정', 확정: '✅ 확정', 보류: '⏸ 보류', 무시: '— 무시' };
       var KIND_KO = { 세무사님: '세무사님', 넥스: '넥스', 서류: '서류', 규칙: '규칙', 추정: '추정', 계산: '계산' };
@@ -757,9 +761,13 @@
     });
     document.getElementById('chGasFixBtn').addEventListener('click', function(){
       if (!tokOk()) return;
-      body.innerHTML = '<div class="log-empty">정한 값·고침 기록을 읽는 중…</div>';
+      var fxKeep = !!window.nxLgKeep_ && body.getAttribute('data-lg-tab') === 'fix' && body.children.length && !body.querySelector(':scope > .log-empty'); window.nxLgKeep_ = false; // [2026-12-03 체감속도 4차] 고친 뒤엔 비우지 않음(위 장부와 같음)
+      if (fxKeep && typeof nxStaleMark_ === 'function'){ nxStaleClear_(body); nxStaleMark_(body, Date.now()); }
+      else body.innerHTML = '<div class="log-empty">정한 값·고침 기록을 읽는 중…</div>';
+      body.setAttribute('data-lg-tab', 'fix');
       var FIX_TARGETS = [['calc:a0.assetType', '과세대상 구분(house=주택 / other=그 외 / presale_right=분양권)'], ['expenses', '필요경비(항목 여러 개: "취득세 3,583,600원, 법무사수수료 385,000원")'], ['trTaxFee', '신고 세무비용(원)'], ['ov:사건분류', '사건분류(1세대1주택 비과세 / 2주택 중과 / 비사업용 토지(중과) / 일반 …)'], ['calc:c0.totalPrice', '양도가액(원)'], ['calc:a0.acquisitionPrice', '취득가액(원)'], ['calc:a0.acquisitionDate', '취득일(yyyy-mm-dd)'], ['calc:a0.assetLocation', '소재지'], ['calc:seller.name', '양도인 성명'], ['calc:c0.buyer.relation', '양수인 관계'], ['base', '기준일(양도일·증여일·상속개시일, yyyy-mm-dd)']];
       callGas('case_proc', { caseId: c.id, step: 'fixView' }).then(function(r){
+        if (typeof nxStaleClear_ === 'function') nxStaleClear_(body);
         if (!r || r.error || !r.ok){ body.innerHTML = '<div class="log-empty">정한 값을 읽지 못했습니다: ' + esc((r && r.error) || '응답 없음') + '</div>'; return; }
         var vals = r.정한값 || [], hist = r.고침기록 || [];
         var opts = FIX_TARGETS.map(function(t){ return '<option value="' + esc(t[0]) + '">' + esc(t[1]) + '</option>'; }).join('');
@@ -776,7 +784,7 @@
         body.innerHTML = h;
         var sel = document.getElementById('chFixTarget'), val = document.getElementById('chFixValue'), why = document.getElementById('chFixWhy');
         Array.prototype.forEach.call(body.querySelectorAll('button[data-fix-pick]'), function(b){ b.addEventListener('click', function(){ var k = b.getAttribute('data-fix-pick'); if (!Array.prototype.some.call(sel.options, function(o){ return o.value === k; })){ var o = document.createElement('option'); o.value = k; o.textContent = k; sel.appendChild(o); } sel.value = k; val.focus(); }); });
-        var reload = function(){ document.getElementById('chGasFixBtn').click(); if (typeof window.chGasReloadNow_ === 'function') window.chGasReloadNow_(); };
+        var reload = function(){ window.nxLgKeep_ = true; document.getElementById('chGasFixBtn').click(); if (typeof window.chGasReloadNow_ === 'function') window.chGasReloadNow_(); };
         document.getElementById('chFixGo').addEventListener('click', function(){
           var target = sel.value, v = val.value.trim();
           if (!v){ showToast('새 값을 적어 주세요.', 'warning'); return; }
@@ -794,14 +802,14 @@
             showToast(res.message || '되돌렸습니다.', 'success'); reload();
           }).catch(function(e){ showToast('되돌리는 중 오류: ' + nxErrText_(e), 'error'); b.disabled = false; });
         }); });
-      }).catch(function(e){ body.innerHTML = '<div class="log-empty">정한 값을 읽지 못했습니다: ' + esc(e && e.message || e) + '</div>'; });
+      }).catch(function(e){ if (typeof nxStaleClear_ === 'function') nxStaleClear_(body); body.innerHTML = '<div class="log-empty">정한 값을 읽지 못했습니다: ' + esc(e && e.message || e) + '</div>'; });
     });
 
     // 「판단 재료」 탭 — [2026.10.31] 날것 글 덩어리 대신 표로(보기만 — 서버는 기록부에 줄을 남기지 않는다)
     document.getElementById('chGasFactsBtn').addEventListener('click', function(){
       if (!tokOk()) return;
-      body.innerHTML = '<div class="log-empty">서류에서 모은 판단 재료를 정리하는 중…</div>';
-      callGas('case_proc', { caseId: c.id, step: 'facts' }).then(function(r){
+      body.setAttribute('data-lg-tab', ''); body.innerHTML = '<div class="log-empty">서류에서 모은 판단 재료를 정리하는 중…</div>';
+      nxCacheFirstOnce_('case_proc', { caseId: c.id, step: 'facts' }).then(function(r){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
         if (!r || r.error || !r.재료){ body.innerHTML = '<div class="log-empty">판단 재료를 만들지 못했습니다: ' + esc((r && r.error) || '응답 없음') + '</div>'; return; }
         var flat = function(x){ return JSON.stringify(x).replace(/[{}"\[\]]/g, ''); };
         var cell = function(v){ if (v == null) return ''; if (typeof v !== 'object') return String(v); if (Array.isArray(v)) return v.map(function(x){ return typeof x === 'object' ? flat(x) : String(x); }).join(' / '); return Object.keys(v).map(function(k){ var s = v[k]; return k + ': ' + (s && typeof s === 'object' ? flat(s) : String(s)); }).join(' · '); };

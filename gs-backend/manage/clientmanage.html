@@ -88,9 +88,16 @@
     if (selectedClientId === id){ selectedClientId = null; clientDetail.innerHTML = '<div class="explorer-status">고객 등록이 서버에 닿지 않았습니다 — 화면 아래 「다시 보내기」를 눌러 주세요.</div>'; }
   }
 
+  var ccLoadSeq_ = 0;
   function loadClients(){
-    clientList.innerHTML = '<div class="log-empty">불러오는 중…</div>';
-    callGas('client_get_clients', { search: clientSearchInput ? clientSearchInput.value.trim() : '' }).then(function(res){
+    // [2026-12-03 연 뒤 속도 C1] 찾는 글자를 칠 때마다 서버를 부르던 것(글자마다 목록이 「불러오는 중」으로 비고 4~7초)을, 함께 쓰는 명단(이 창이 가진 것·바로 옴)에서
+    //  바로 거른다 — 서버의 찾기와 같은 규칙: 성명에 그 글자가 들어 있는 고객만(gs-light client_getClients). 가진 목록이 있으면 비우지 않는다.
+    if (!clients.length) clientList.innerHTML = '<div class="log-empty">불러오는 중…</div>';
+    var ccSearch_ = clientSearchInput ? clientSearchInput.value.trim() : '';
+    var ccSeqNow_ = ++ccLoadSeq_;
+    callGas('client_get_clients', {}).then(function(res){
+      if (ccSeqNow_ !== ccLoadSeq_) return; // 그사이 다시 불러옴 — 늦게 온 답이 새 목록을 덮지 않게
+      if (res && res.clients && ccSearch_) res.clients = res.clients.filter(function(c){ return String(c.성명 || '').indexOf(ccSearch_) !== -1; }); // [2026-12-02 여는 속도] 찾는 글자가 없으면 함께 쓰는 명단(기기 사본 먼저, 새 값은 뒤에서 — script.html callGas)
       if (res.error || res.success === false){
         clientList.innerHTML = '<div class="log-empty">' + escapeHtml(res.error || res.message || '불러오지 못했습니다.') + '</div>';
         return;
@@ -129,6 +136,12 @@
       clientList.innerHTML = '<div class="log-empty">불러오지 못했습니다' + (err && err.message ? (': ' + escapeHtml(err.message)) : '') + '</div>';
     });
   }
+
+  // [2026-12-02 여는 속도] 지난 명단으로 먼저 그린 뒤 새 명단이 와서 다르면 다시 그린다(찾는 글자가 있을 땐 서버를 다시 부르게 되므로 건드리지 않음)
+  document.addEventListener('nx-lists-fresh', function(e){
+    if (!e.detail || e.detail.list !== 'clients' || !clients.length) return;
+    try { loadClients(); } catch (er) {}
+  });
 
   function updateClientNameOptions_(){
     if (!clientNameOptions) return;
@@ -362,6 +375,13 @@
   // 아예 없다.
   function renderClientDetail(c, container){
     container = container || clientDetail;
+    // [2026-12-03 체감속도 4차] 같은 고객을 다시 그릴 때(저장 뒤)는 사건·흐름·돈 세 칸을 「불러오는 중」으로 비우지 않는다 — 보이던 내용을 그대로 두고 서버 답이 오면 바뀐다
+    var ccKeep_ = null;
+    if (container.dataset.ccShown === String(c.id)){
+      ccKeep_ = {};
+      ['ccLogList', 'ccFlow', 'ccPaymentList', 'ccMoneySum'].forEach(function(id){ var el = container.querySelector('#' + id); if (el && !el.querySelector('.log-empty')) ccKeep_[id] = el.innerHTML; });
+    }
+    container.dataset.ccShown = String(c.id);
     container.innerHTML =
       // [2026.11.01 화면 정비] 세무사님 "정보·도구 유기적 배치" — 이름표 없이 칸만 늘어서 무엇이 무슨 칸인지 몰랐던 것을
       //  이름표 붙은 두 줄로(① 성명·구분 + 저장·문자·삭제 ② 전화·주소·주민번호), 추가 연락처는 그 아래. 칸 id는 그대로.
@@ -397,6 +417,7 @@
       '<div id="ccPaymentList" class="log-list"><div class="log-empty">불러오는 중…</div></div>' +
       '<div id="ccNewPaymentFormWrap" style="display:none; margin-top:10px; gap:6px; flex-wrap:wrap; align-items:center;"></div>' +
       '</div></div>';
+    if (ccKeep_) Object.keys(ccKeep_).forEach(function(id){ var el = container.querySelector('#' + id); if (el) el.innerHTML = ccKeep_[id]; });
 
     container.querySelector('#ccEditPhone').addEventListener('input', function(e){ e.target.value = formatPhoneInput_(e.target.value); });
     var ccEditExtraList = ccWireExtraContacts_('ccEditExtra', c.추가연락처, container);
@@ -606,10 +627,11 @@
     var box = container.querySelector('#ccFlow'); if (!box) return;
     var digits = function(p){ return String(p || '').replace(/\D/g, ''); };
     var phones = [digits(c.전화번호)].concat((c.추가연락처 || []).map(function(x){ return digits(x && (x.전화번호 || x.전화)); })).filter(function(p){ return p.length >= 9; });
+    var ccFlowAgain_ = function(){ if (document.body.contains(box)) loadClientFlow_(c, container); };
     Promise.all([
-      callGas('list_bookings', {}).catch(function(){ return {}; }),
+      nxSwr_('list_bookings', {}, ccFlowAgain_).catch(function(){ return {}; }), // [2026-12-02 여는 속도] 지난 값 먼저
       callGas('work_get_cases', {}).catch(function(){ return {}; }),
-      callGas('client_get_consult_logs', { 고객ID: c.id }).catch(function(){ return {}; })
+      nxSwr_('client_get_consult_logs', { 고객ID: c.id }, ccFlowAgain_).catch(function(){ return {}; })
     ]).then(function(r){
       var rows = [];
       (r[0].bookings || []).forEach(function(b){
@@ -721,7 +743,7 @@
     // (work_get_cases를 loadClientLogs_와 별도로 한 번 더 부르는 편이, 두 함수의 서로 다른
     // 타이밍에 의존하는 공유 캐시를 만드는 것보다 단순하고 안전하다).
     Promise.all([
-      callGas('client_get_consult_logs', { 고객ID: c.id }),
+      nxSwr_('client_get_consult_logs', { 고객ID: c.id }, function(){ if (document.body.contains(listEl)) loadClientPayments_(c, container); }), // [2026-12-02 여는 속도] 지난 값 먼저
       callGas('work_get_cases', {})
     ]).then(function(results){
       var res = results[0], casesRes = results[1];

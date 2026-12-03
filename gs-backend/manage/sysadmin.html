@@ -171,7 +171,7 @@
     if (!force && saState_.loadedAt && Date.now() - saState_.loadedAt < 15000) return;
     saState_.loading = true;
     if (!saState_.items.length) box.innerHTML = '<div class="settings-tool-desc">불러오는 중…</div>';
-    callGas('sysadmin_list', {}).then(function(res){
+    nxCacheFirstOnce_('sysadmin_list', {}).then(function(res){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
       saState_.loading = false;
       if (!res || res.error){ box.innerHTML = '<div class="sa-warn">목록을 불러오지 못했습니다: ' + saEsc_(res && res.error || '응답 없음') + '</div><div class="sa-tools"><button type="button" class="ghost-btn" data-sa-act="reload">새로고침</button></div>'; return; }
       saState_.loadedAt = Date.now();
@@ -250,7 +250,7 @@
   }
   function saKeyLoad_(){
     var b = document.getElementById('saKeyBox'); if (!b) return;
-    callGas('key_status', {}).then(function(res){
+    nxCacheFirstOnce_('key_status', {}).then(function(res){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
       if (!res || res.error || !res.success){ b.innerHTML = '<div class="sa-warn">열쇠 목록을 불러오지 못했습니다: ' + saEsc_(res && res.error || '응답 없음') + '</div>'; return; }
       b.innerHTML = saKeyHtml_(res);
     }).catch(function(err){ b.innerHTML = '<div class="sa-warn">열쇠 목록을 불러오지 못했습니다: ' + saEsc_(err && err.message || String(err)) + '</div>'; });
@@ -268,7 +268,7 @@
   function saAuditBox_(){ return document.getElementById('saAuditBox'); }
   function saAuditSet_(html){ saAudit_.html = html; var b = saAuditBox_(); if (b) b.innerHTML = html; }
   function saAuditLoad_(){
-    callGas('sysaudit_result', {}).then(function(res){
+    nxCacheFirstOnce_('sysaudit_result', {}).then(function(res){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
       if (!res || res.error){ saAuditSet_('<details class="kh-sec" open><summary class="nx-l3">규칙·AI 점검 — ⚠ 결과를 못 불러옴</summary><div class="sa-warn">점검 결과를 불러오지 못했습니다: ' + saEsc_(res && res.error || '응답 없음') + '</div>' + saAuditBtns_(null) + '</details>'); return; }
       saAudit_.data = res;
       saAuditSet_(saAuditHtml_(res));

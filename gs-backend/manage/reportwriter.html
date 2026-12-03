@@ -1106,7 +1106,7 @@ async function rwOpenParagraphPicker_(){
   box.querySelector('#rwParaCancel').onclick = close;
   ov.addEventListener('click', function(e){ if (e.target === ov) close(); });
   try {
-    if (!rwParaCache_){ var res = await callGas('rw_list_paragraphs', {}); if (!res || !res.ok) throw new Error(res && res.error || '응답 없음'); rwParaCache_ = res.items || []; }
+    if (!rwParaCache_){ var res = await nxSwr_('rw_list_paragraphs', {}, function(fr){ if (fr && fr.ok) rwParaCache_ = fr.items || []; }); /* [2026-12-02 여는 속도] 지난 값 먼저 — 새 값은 다음에 열 때부터 */ if (!res || !res.ok) throw new Error(res && res.error || '응답 없음'); rwParaCache_ = res.items || []; }
   } catch (err) { box.querySelector('#rwParaList').textContent = '문단 목록을 불러오지 못했습니다: ' + (err && err.message || err); return; }
   var items = rwParaCache_.map(function(it, i){ return { it: it, i: i, s: rwParaScore_(it, c) }; });
   items.sort(function(a, b){ return b.s - a.s || a.i - b.i; });
@@ -2678,7 +2678,7 @@ async function saveToDrive(){
     // [2026.09 신규] 방금 저장한 내용을 스냅샷으로 남겨둔다 — rwHasUnsavedDriveChanges_가
     // "그 뒤로 또 고쳤는지"를 판단하는 기준이 된다(창 닫기/화면 이동 경고용).
     d.rwDriveSaved_ = content; // [2026.10.22 작업 기록부] 사건 문서를 고쳐 저장하면 사건 기록부에 한 줄 — 넥스가 고친 판에서 이어 받게(파일 id 함께)
-    try { if (rwIdxCase_ && data && sessionStorage.getItem('nxManageSessionToken')) callGas('case_proc', { caseId: rwIdxCase_.id, step: 'log', by: window.nxWorkBy_ || '세무사님', what: '문서 저장', detail: name + (data.fileId || data.id ? ' (파일 ' + (data.fileId || data.id) + ')' : '') }).catch(function(){}); } catch (e) {}
+    try { if (rwIdxCase_ && data && sessionStorage.getItem('nxManageSessionToken')) callGas('case_proc', { caseId: rwIdxCase_.id, step: 'log', _bg: 1, by: window.nxWorkBy_ || '세무사님', what: '문서 저장', detail: name + (data.fileId || data.id ? ' (파일 ' + (data.fileId || data.id) + ')' : '') }).catch(function(){}); } catch (e) {}
     // [2026.10.09 버그수정] 드라이브에 실제로 저장된 파일 이름(예: "자문보고서")을 기억해 둔다 — 발행본(.html)도 같은 이름이어야
     // 처리개요가 원본과 짝지어 "📤 발행됨"으로 보여준다. 예전엔 발행본이 화면 문서명("새 문서.html")으로 올라가 짝이 안 맞았다.
     if (isNew) d.driveBaseName_ = name.replace(/\.(md|html?|htm)$/i, '');
@@ -3295,7 +3295,7 @@ async function rwSaveToFolder_(o){
   const res = await callGas('uploadFile', { name: fileName, folderId: folder.id, base64Data: o.base64Data, mimeType: o.mimeType, replaceSameName: true, noPreread: true });
   if (!res || res.error) throw new Error((res && res.error) || o.label + '를 드라이브에 올리지 못했습니다');
   const c = rwGetSelectedCase_();
-  try { if (c && sessionStorage.getItem('nxManageSessionToken')) callGas('case_proc', { caseId: c.id, step: 'log', by: window.nxWorkBy_ || '세무사님', what: o.label + ' 저장', detail: fileName + (res.updated ? ' (같은 이름 갱신)' : '') + ' — ' + where + ' · 파일 ' + res.id }); } catch (e) {}
+  try { if (c && sessionStorage.getItem('nxManageSessionToken')) callGas('case_proc', { caseId: c.id, step: 'log', _bg: 1, by: window.nxWorkBy_ || '세무사님', what: o.label + ' 저장', detail: fileName + (res.updated ? ' (같은 이름 갱신)' : '') + ' — ' + where + ' · 파일 ' + res.id }); } catch (e) {}
   showToast('「' + fileName + '」을(를) ' + where + '에 ' + (res.updated ? '다시 ' : '') + '저장했습니다.', 'success');
   // 사건 문서 목록(작성관리 콤보)에 방금 생긴 파일이 바로 보이게
   try { const cs = document.getElementById('rwCaseSelect'); if (cs && cs.value && typeof rwRenderCaseReports_ === 'function') rwRenderCaseReports_(cs.value); } catch (e) {}
@@ -3902,7 +3902,9 @@ function rwRenderCaseReports_(caseId){
   // [2026.11.25] 앞 사건 문서 목록도 같이 비운다 — 예전엔 새 목록이 올 때까지 앞 사건 문서가 이 사건 문서처럼 남았다
   rwCaseFileOptions_ = [];
   refreshDocSelect();
-  callGas('get_case_subfolders', { caseId: caseId }).then(function(sub){
+  // [2026-12-02 여는 속도] 지난 값(폴더 번호·문서 목록)으로 먼저 채우고, 새 값이 다르면 이 사건을 아직 보고 있을 때만 다시 채운다
+  var rwRepAgain_ = function(){ if (rwCurCaseId_() === caseId) rwRenderCaseReports_(caseId); };
+  nxSwr_('get_case_subfolders', { caseId: caseId }, rwRepAgain_).then(function(sub){
     if (rwCurCaseId_() !== caseId) return; // 그사이 다른 사건을 골랐으면 늦게 온 답은 버린다
     // [2026.10.18 탭연결 1번] 폴더 없는 상담 사건 — 막다른 오류 대신 업무유형을 정해 폴더를 만드는 버튼을 준다(script.html nxEnsureCaseFolder_)
     if (sub.noFolder && typeof nxEnsureCaseFolder_ === 'function'){
@@ -3916,12 +3918,12 @@ function rwRenderCaseReports_(caseId){
     // [2026.11.14] 보고서 이름표는 서버 종류표 하나를 따른다(Code.js REPORT_KINDS_ — 넥스 저장·고객 창구와 같은 표)
     if (Array.isArray(sub.reportKinds)) sub.reportKinds.forEach(function(k){ if (k && k.code && k.label) RW_DOC_TYPE_FILENAME_LABELS_[k.code] = k.label; });
     return Promise.all([
-      callGas('listFolder', { folderId: sub.internalFolderId }),
-      callGas('listFolder', { folderId: sub.reportFolderId }),
+      nxSwr_('listFolder', { folderId: sub.internalFolderId }, rwRepAgain_),
+      nxSwr_('listFolder', { folderId: sub.reportFolderId }, rwRepAgain_),
       // [2026.09 신규] 사건 폴더 루트도 같이 훑는다 — memo.html에서 "고객 폴더에 저장"으로
       // 만들어진 "OOO사건.md" 같은 파일은 내부보고서/보고서 하위폴더가 아니라 여기(루트)에
       // 바로 생기는데, 지금까지는 아예 조회하지 않아서 이미 있는 그 파일을 열 방법이 없었다.
-      sub.caseFolderId ? callGas('listFolder', { folderId: sub.caseFolderId }) : Promise.resolve({ files: [] })
+      sub.caseFolderId ? nxSwr_('listFolder', { folderId: sub.caseFolderId }, rwRepAgain_) : Promise.resolve({ files: [] })
     ]).then(function(results){
       if (rwCurCaseId_() !== caseId) return; // 그사이 다른 사건을 골랐으면 늦게 온 목록은 버린다
       var internalRes = results[0], reportRes = results[1], rootRes = results[2];

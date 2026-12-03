@@ -161,7 +161,7 @@
 </div>
 <script>
   // 서버는 로그인 뒤에만(10-14 원칙) — initEumChat은 showView에서만 불리고, 주기 확인은 로그인 표가 있을 때만 돈다
-  var EC_ = { rooms: [], pid: '', data: null, loaded: false, timer: null, busy: false, cases: null, drafts: {}, lightFails: 0, lightOffUntil: 0, waiting: false, mark: 0, ver: '', lastFull: 0, pend: {}, consultFolderId: '' };
+  var EC_ = { fsTok_: 0, rooms: [], pid: '', data: null, loaded: false, timer: null, busy: false, cases: null, drafts: {}, lightFails: 0, lightOffUntil: 0, waiting: false, mark: 0, ver: '', lastFull: 0, pend: {}, consultFolderId: '' };
   var EC_QR_ = '1111111000010000101111111/1000001000101101101000001/1011101010111010101011101/1011101011100110001011101/1011101011101100001011101/1000001010010001001000001/1111111010101010101111111/0000000011010000000000000/1011111001011111101111100/0110000001011000100100010/1111111011000001111011011/0000100110010010011110001/0001111111010110011010111/1000100110101010110101010/1010111100100011011111011/1000100011101000101110001/1111111001101100111110100/0000000010100101100011000/1111111001111110101010111/1000001011010011100011000/1011101011010001111110111/1011101011001101011011111/1011101010100111100001101/1000001000001100101111001/1111111010001010011111111'; // https://netax.kr/chat/ (25×25, 만들고 다시 읽어 확인한 칸)
   function ecEl_(id){ return document.getElementById(id); }
   function ecEsc_(s){ return escapeHtml(String(s == null ? '' : s)); }
@@ -259,9 +259,14 @@
   }
 
   // ── 고객 목록 ──────────────────────────────────────────
+  // [2026-12-02 여는 속도] 방 목록·방 글은 작은 서버로 1~2초지만, 화면을 처음 열 때는 기기에 남겨 둔 지난 것으로 먼저 그린다(새 것이 오면 그대로 덮임).
+  //  지난 글을 보이는 동안에도 보내기는 그대로 된다 — 보낸 글은 따로 남겼다가(EC_.pend) 새 글 목록 끝에 붙는다.
+  function ecLc_(k, v){ try { if (v === undefined){ var o = window.nxLocalCache_.get('eum_' + k); return o && o.r; } window.nxLocalCache_.set('eum_' + k, v); } catch (e) {} return null; }
   function ecLoadRooms_(quiet){
     EC_.lastFull = Date.now();
+    if (!EC_.rooms || !EC_.rooms.length){ var old = ecLc_('rooms'); if (old && old.rooms && old.rooms.length){ EC_.rooms = old.rooms; try { ecDrawRooms_(); } catch (e) {} } }
     return ecRead_('rooms', {}).then(function(r){
+      ecLc_('rooms', { rooms: r.rooms || [] });
       EC_.rooms = r.rooms || [];
       // 지금 열어 보고 있는 방은 안읽음으로 세지 않는다(고객 글 마무리가 뒤에서 늦게 끝나 안읽음이 다시 붙은 것) — job 서버에 뒤에서 걷기
       var open = EC_.pid && ecEl_('ecWrap').classList.contains('open') || (EC_.pid && !ecEl_('ecWrap').classList.contains('narrow'));
@@ -300,8 +305,10 @@
   }
   function ecLoadRoom_(pid, quiet){
     EC_.busy = true;
+    if (!quiet && !(EC_.data && EC_.data.room && EC_.data.room.pid === pid)){ var oldR = ecLc_('room_' + pid); if (oldR && oldR.room && oldR.room.pid === pid && Array.isArray(oldR.list)){ EC_.data = oldR; try { ecDrawRoom_(); var l0 = ecEl_('ecList'); l0.scrollTop = l0.scrollHeight; } catch (e) {} } }
     return ecRead_('room', { pid: pid }).then(function(r){
       EC_.busy = false; if (pid !== EC_.pid) return;
+      ecLc_('room_' + pid, r);
       if (!r.consultFolderId) r.consultFolderId = EC_.consultFolderId; else EC_.consultFolderId = r.consultFolderId;
       // 보내는 중인 내 글(아직 서버 줄에 안 보이는 것)은 그대로 끝에 남긴다 — 다시 읽기 때문에 사라졌다 다시 생기지 않게
       var pend = (EC_.pend[pid] || []).filter(function(m){ return !r.list.some(function(x){ return x.id === m.id; }); }); EC_.pend[pid] = pend;
@@ -460,7 +467,8 @@
   //  방 줄 마무리(알림 문자 때·안읽음·답 기다림 걷기)는 job 서버가 뒤에서(replyAfter). 작은 서버가 안 되면 job 서버로 다시 — 그래도 안 되면 그 말풍선에 「다시 보내기」.
   function ecSend_(){
     if (EC_.cust) return; // 고객 화면은 보기만
-    var ta = ecEl_('ecText'), t = ta.value.trim(); if (!t || !EC_.pid || !EC_.data) return;
+    var ta = ecEl_('ecText'), t = ta.value.trim(); if (!t || !EC_.pid) return;
+    if (!EC_.data){ showToast('이 방의 글을 받는 중입니다 — 받는 대로(몇 초) 다시 보내 주세요. 적은 글은 칸에 그대로 있습니다.', 'warning'); return; } // [2026-12-03 체감속도 4차] 소리 없이 무시하지 않는다
     var pid = EC_.pid, own = (EC_.data && EC_.data.cases) || [];
     var m = { id: ecMid_(), at: Date.now(), who: 't', text: t, files: [], caseId: own.length === 1 ? own[0].id : '', mark: '', sending: true };
     ta.value = ''; ta.style.height = 'auto'; delete EC_.drafts[pid];
@@ -727,11 +735,20 @@
     var d = EC_.data, starts = d.cases.filter(function(c){ return d.caseFolders && d.caseFolders[c.id]; }).map(function(c){ return { id: d.caseFolders[c.id], name: c.name, caseId: c.id }; });
     if (d.consultFolderId) starts.push({ id: d.consultFolderId, name: '1 상담사건(영수증 등)', caseId: '' });
     var caseId = d.cases.length === 1 ? d.cases[0].id : '';
-    var sendIds = function(ids, name){ ecCloseSheet_(); ecAdm_('sendFile', { pid: EC_.pid, fileIds: ids, caseId: caseId }).then(function(){ showToast('「' + name + '」을 보냈습니다.', 'success'); ecLoadRoom_(EC_.pid, true); }).catch(function(e){ showToast('보내지 못했습니다: ' + nxErrText_(e), 'error'); }); };
+    // [2026-12-03 체감속도 4차] 고르면 바로 「보내는 중」 말풍선 — 서버 답(7초+)까지 방에 아무 표시가 없던 것. 보내지면 방을 다시 읽어 진짜 줄로, 못 보내면 말풍선을 지운다
+    var sendTmp = function(name, act, data){
+      ecCloseSheet_();
+      var pid = EC_.pid, tmp = { id: ecMid_(), at: Date.now(), who: 't', text: '📎 ' + name + ' (보내는 중…)', files: [], caseId: caseId, mark: '', sending: true };
+      var off = function(){ if (EC_.data && EC_.pid === pid){ EC_.data.list = EC_.data.list.filter(function(x){ return x !== tmp; }); ecDrawRoom_(); } };
+      if (EC_.data){ EC_.data.list.push(tmp); ecDrawRoom_(); var l = ecEl_('ecList'); if (l) l.scrollTop = l.scrollHeight; }
+      ecAdm_(act, Object.assign({ pid: pid, caseId: caseId }, data)).then(function(){ showToast('「' + name + '」을 보냈습니다.', 'success'); off(); if (EC_.pid === pid) ecLoadRoom_(pid, true); }).catch(function(e){ off(); showToast('보내지 못했습니다: ' + nxErrText_(e), 'error'); });
+    };
+    var sendIds = function(ids, name){ sendTmp(name, 'sendFile', { fileIds: ids }); };
     var browse = function(st){
       ecEl_('ecFsBox').innerHTML = '<div class="ec-empty">불러오는 중…</div>';
-      callGas('listFolder', { folderId: st.id }).then(function(r){
-        var box = ecEl_('ecFsBox'); if (!box) return;
+      var fsTok = ++EC_.fsTok_;
+      nxSwr_('listFolder', { folderId: st.id }, function(){ if (fsTok === EC_.fsTok_ && ecEl_('ecFsBox')) browse(st); }).then(function(r){ // [2026-12-02 여는 속도] 지난 값 먼저
+        var box = ecEl_('ecFsBox'); if (!box || fsTok !== EC_.fsTok_) return;
         if (!r || r.error){ box.innerHTML = '<div class="ec-empty">' + ecEsc_((r && r.error) || '폴더를 열지 못했습니다.') + '</div>'; return; }
         box.innerHTML = '<div class="ec-meta" style="margin:4px 0">' + ecEsc_(st.name) + '</div>' + (r.folders || []).map(function(f){ return '<button type="button" class="it" data-fo="' + ecEsc_(f.id) + '" data-nm="' + ecEsc_(f.name) + '"><span class="g">📁 ' + ecEsc_(f.name) + '</span></button>'; }).join('') +
           (r.files || []).map(function(f){ return '<button type="button" class="it" data-fi="' + ecEsc_(f.id) + '" data-nm="' + ecEsc_(f.name) + '"><span class="g">' + ecEsc_(f.name) + '</span><span class="ec-meta">보내기</span></button>'; }).join('') || '<div class="ec-empty">비어 있습니다.</div>';
@@ -746,7 +763,7 @@
       var f = this.files && this.files[0]; if (!f) return;
       if (f.size > 10 * 1024 * 1024){ showToast('10MB가 넘는 파일은 보낼 수 없습니다.', 'warning'); return; }
       var rd = new FileReader();
-      rd.onload = function(){ var b64 = String(rd.result).split(',')[1] || ''; ecCloseSheet_(); ecAdm_('sendUpload', { pid: EC_.pid, name: f.name, mime: f.type, b64: b64, caseId: caseId }).then(function(){ showToast('「' + f.name + '」을 보냈습니다.', 'success'); ecLoadRoom_(EC_.pid, true); }).catch(function(e){ showToast('보내지 못했습니다: ' + nxErrText_(e), 'error'); }); };
+      rd.onload = function(){ var b64 = String(rd.result).split(',')[1] || ''; sendTmp(f.name, 'sendUpload', { name: f.name, mime: f.type, b64: b64 }); };
       rd.readAsDataURL(f);
     });
     if (starts.length) browse(starts[0]);
