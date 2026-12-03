@@ -421,7 +421,7 @@
       if (m.who === 's'){ html += '<div class="ec-row s"><div class="ec-bub">' + ecEsc_(m.text) + '</div></div>'; return; }
       var files = (m.files || []).map(function(f){ return '<div class="ec-file"><span class="k">' + ecKind_(f) + '</span><a data-fid="' + ecEsc_(f.fid) + '" title="열어 보기">' + ecEsc_(f.name) + '</a></div>'; }).join('');
       var meta = m.fail ? '<span class="ec-meta" style="color:#c0392b;cursor:pointer" data-retry="' + ecEsc_(m.id) + '" title="누르면 다시 보냅니다">보내지 못했습니다 · 다시 보내기</span>'
-        : m.who === 't' && !m.sending && m.read !== undefined ? '<span class="ec-meta rd">' + ecReadTxt_(m.read, rm.seen) + '<span>' + ecHm_(m.at) + '</span></span>' // [2026-12-03] 고객이 읽었나
+        : m.who === 't' && !m.sending && m.read !== undefined ? '<span class="ec-meta rd">' + ecReadTxt_(m.read, rm.seenOld || rm.seen) + '<span>' + ecHm_(m.at) + '</span></span>' // [2026-12-03] 고객이 읽었나
         : '<span class="ec-meta"' + (m.sending ? ' style="opacity:.55" title="보내는 중"' : '') + '>' + ecHm_(m.at) + '</span>'; // [2026-12-01 최고 속도] 누르는 즉시 말풍선 — 서버 답이 오면 진하게
       html += '<div class="ec-row ' + m.who + '"><div class="ec-bub">' + files + (m.text ? '<div>' + ecEsc_(m.text) + '</div>' : '') + '</div>' + meta + '</div>';
       if (m.who === 'c'){ // 세무사님께만 보이는 줄 — 어느 사건 것인지, 파일을 어디에 두었는지

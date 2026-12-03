@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-03 04:29 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-03 05:51 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -60449,7 +60449,7 @@ function rwAiApplyEdit_(id, content){
   function ecHm_(t){ var d = new Date(t); return ecTwo_(d.getHours()) + ':' + ecTwo_(d.getMinutes()); }
   function ecDay_(t){ var d = new Date(t); return d.getFullYear() + '-' + ecTwo_(d.getMonth() + 1) + '-' + ecTwo_(d.getDate()) + ' (' + '일월화수목금토'.charAt(d.getDay()) + ')'; }
   // [2026-12-03] 고객이 읽었나 — read: 0 안 읽음 · 1 읽음(때 모름 — 이 기능 전 글) · 읽은 때. 오늘이 아니면 날짜도
-  function ecReadTxt_(rd){ if (!rd) return '<span class="rd-n" title="고객이 아직 이 글을 보지 않았습니다">안 읽음</span>'; if (rd === 1) return '<span class="rd-y" title="고객이 보았습니다(이 기능 전에 보낸 글이라 본 때는 모름)">읽음</span>'; var d = new Date(rd), same = d.toDateString() === new Date().toDateString(); return '<span class="rd-y" title="고객이 이 글을 본 때">읽음 ' + (same ? '' : (d.getMonth() + 1) + '/' + d.getDate() + ' ') + ecHm_(rd) + '</span>'; }
+  function ecReadTxt_(rd, seen){ if (!rd) return '<span class="rd-n" title="고객이 아직 이 글을 보지 않았습니다">안 읽음</span>'; if (rd === 1){ if (!seen) return '<span class="rd-y" title="고객이 보았습니다">읽음</span>'; var s = new Date(seen); return '<span class="rd-y" title="이 기능 전에 보낸 글 — 고객이 늦어도 이때까지는 보았습니다(고객이 마지막으로 본 때)">읽음 ~' + (s.toDateString() === new Date().toDateString() ? '' : (s.getMonth() + 1) + '/' + s.getDate() + ' ') + ecHm_(seen) + '</span>'; } var d = new Date(rd), same = d.toDateString() === new Date().toDateString(); return '<span class="rd-y" title="고객이 이 글을 본 때">읽음 ' + (same ? '' : (d.getMonth() + 1) + '/' + d.getDate() + ' ') + ecHm_(rd) + '</span>'; }
   function ecWhen_(t){ if (!t) return ''; var d = new Date(t), n = new Date(); return d.toDateString() === n.toDateString() ? ecHm_(t) : (d.getMonth() + 1) + '/' + d.getDate(); }
   function ecKind_(f){ var n = String(f.name || ''), m = String(f.mime || ''); return /^image\//.test(m) || /\.(jpe?g|png|gif|webp|heic|heif|bmp|tiff?)$/i.test(n) ? '사진' : (/pdf/.test(m) || /\.pdf$/i.test(n)) ? 'PDF' : '파일'; }
 
@@ -60669,7 +60669,7 @@ function rwAiApplyEdit_(id, content){
       if (m.who === 's'){ html += '<div class="ec-row s"><div class="ec-bub">' + ecEsc_(m.text) + '</div></div>'; return; }
       var files = (m.files || []).map(function(f){ return '<div class="ec-file"><span class="k">' + ecKind_(f) + '</span><a data-fid="' + ecEsc_(f.fid) + '" title="열어 보기">' + ecEsc_(f.name) + '</a></div>'; }).join('');
       var meta = m.fail ? '<span class="ec-meta" style="color:#c0392b;cursor:pointer" data-retry="' + ecEsc_(m.id) + '" title="누르면 다시 보냅니다">보내지 못했습니다 · 다시 보내기</span>'
-        : m.who === 't' && !m.sending && m.read !== undefined ? '<span class="ec-meta rd">' + ecReadTxt_(m.read) + '<span>' + ecHm_(m.at) + '</span></span>' // [2026-12-03] 고객이 읽었나
+        : m.who === 't' && !m.sending && m.read !== undefined ? '<span class="ec-meta rd">' + ecReadTxt_(m.read, rm.seenOld || rm.seen) + '<span>' + ecHm_(m.at) + '</span></span>' // [2026-12-03] 고객이 읽었나
         : '<span class="ec-meta"' + (m.sending ? ' style="opacity:.55" title="보내는 중"' : '') + '>' + ecHm_(m.at) + '</span>'; // [2026-12-01 최고 속도] 누르는 즉시 말풍선 — 서버 답이 오면 진하게
       html += '<div class="ec-row ' + m.who + '"><div class="ec-bub">' + files + (m.text ? '<div>' + ecEsc_(m.text) + '</div>' : '') + '</div>' + meta + '</div>';
       if (m.who === 'c'){ // 세무사님께만 보이는 줄 — 어느 사건 것인지, 파일을 어디에 두었는지
@@ -60683,7 +60683,7 @@ function rwAiApplyEdit_(id, content){
         html += '<div class="ec-under" style="justify-content:flex-end"><span>' + ecEsc_(stx) + '</span>' + (sg.src ? '<a class="ec-chip" data-fid="' + ecEsc_(sg.src) + '" title="고객에게 보낸 그대로의 문서(PDF)">보낸 문서</a>' : '') /* [2026-12-01] 세무사님 「계약서 수정요청이 들어왔는데 계약서를 볼 방법이 없구나」 */ + (st === '끝' && sg.file ? '<a class="ec-chip" data-fid="' + ecEsc_(sg.file) + '" title="서명본 PDF 열어 보기">서명본 열기</a>' : '') + (st === '요청' ? '<button type="button" class="ec-chip" data-signcancel="' + ecEsc_(m.mark.slice(5)) + '" title="고객이 서명하기 전에 이 요청을 거둡니다">요청 거두기</button>' : '') + '</div>';
       }
     });
-    // [2026-12-03] 「고객이 마지막으로 본 때」 한 줄은 걷음 — 글마다 「읽음 14:32」·「안 읽음」으로(같은 사실을 두 번 보이지 않게)
+    if (d.room.seen) html += '<div class="ec-day">고객이 마지막으로 본 때 ' + ecWhen_(d.room.seen) + ' ' + (new Date(d.room.seen).toDateString() === new Date().toDateString() ? '' : ecHm_(d.room.seen)) + '</div>'; // [2026-12-03] 걷었다가 되살림 — 예전 글은 읽은 때를 모르니 이 줄이 있어야 함
     list.innerHTML = html;
     Array.prototype.forEach.call(list.querySelectorAll('[data-fid]'), function(a){ a.addEventListener('click', function(){ window.open('https://drive.google.com/file/d/' + a.getAttribute('data-fid') + '/view', '_blank'); }); });
     Array.prototype.forEach.call(list.querySelectorAll('[data-tag]'), function(b){ b.addEventListener('click', function(){ ecShowTag_(b.getAttribute('data-tag')); }); });
@@ -64583,7 +64583,7 @@ function rwAiApplyEdit_(id, content){
       <p>고객과 글·파일을 주고받는 대화방입니다. 고객은 홈페이지(netax.kr) 맨 위 <b>이음챗</b>으로 들어와 휴대폰 번호로 본인 확인을 합니다. 한 분에게 방 하나이고, 방에는 그분과 세무사님 둘뿐입니다.</p>
       <ul>
         <li><b>답하려면</b>: 왼쪽에서 고객을 고르고 아래 칸에 써서 「보내기」(Ctrl+Enter). 쓰신 그대로 고객에게 갑니다 — 기계가 대신 답하지 않습니다. 텔레그램에서는 고객 글 알림에 <b>답장</b>으로 쓰면 그 고객에게 갑니다.</li>
-        <li><b>고객이 읽었는지</b>(12-03): 세무사님이 보낸 글 옆 시각 위에 <b>읽음 14:32</b>(고객 휴대폰 화면에 그 글이 떠 있던 때) 또는 <b>안 읽음</b>이 붙습니다. 고객 휴대폰이 꺼져 있거나 다른 앱을 보고 있을 때 도착한 글은 고객이 이음챗을 다시 볼 때 「읽음」이 됩니다. 왼쪽 목록에는 <b>고객 안 읽음 2</b>처럼 고객이 아직 안 본 글 수가 붙습니다. 12-03 낮 전에 보낸 글은 본 때를 몰라 「읽음」만 붙습니다. 고객 화면에는 세무사님이 읽으셨는지 보이지 않습니다.</li>
+        <li><b>고객이 읽었는지</b>(12-03): 세무사님이 보낸 글 옆 시각 위에 <b>읽음 14:32</b>(고객 휴대폰 화면에 그 글이 떠 있던 때) 또는 <b>안 읽음</b>이 붙습니다. 고객 휴대폰이 꺼져 있거나 다른 앱을 보고 있을 때 도착한 글은 고객이 이음챗을 다시 볼 때 「읽음」이 됩니다. 왼쪽 목록에는 <b>고객 안 읽음 2</b>처럼 고객이 아직 안 본 글 수가 붙습니다. 12-03 낮 전에 보낸 글은 정확히 읽은 때를 몰라 <b>읽음 ~14:32</b>(늦어도 이때까지는 봄 — 고객이 마지막으로 본 때)로 붙고, 대화 맨 아래에 「고객이 마지막으로 본 때」 줄도 예전처럼 나옵니다. 고객 화면에는 세무사님이 읽으셨는지 보이지 않습니다.</li>
         <li><b>고객이 보낸 파일</b>: 맡기신 사건이 하나면 그 사건 「제출자료」에 바로 들어갑니다. 사건이 여럿이면 받아만 두고 글 아래 <b>어느 사건? 고르기</b>(텔레그램에서는 단추)로 정합니다.</li>
         <li><b>고객에게 저절로 나가는 글은 하나뿐</b>입니다 — 파일을 받고 10분 조용하면 「보내 주신 ○○ 잘 받았습니다」. 그사이 세무사님이 답하시면 나가지 않습니다.</li>
         <li><b>알림 문자</b>: 세무사님 글은 3분 뒤(더 쓰시면 묶어서) 글 앞머리와 함께 문자로 알립니다. 고객이 보고 있으면 안 보내고, 밤 9시~아침 8시 글은 아침에 보냅니다. 문자에 주소는 넣지 않습니다.</li>
