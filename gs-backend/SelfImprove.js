@@ -1,0 +1,291 @@
+// ============================================================
+// [2026-12-03 셀프개선 장부] 세무사님 「현재 셀프개선 항목을 관리하는 기능이 알기쉽게 정리되어 있나?」 →
+//  「셀프개선 항목을 효율적으로 관리하는 방안을 강구하라」 → 계획서(총괄관리자/_기록/셀프개선_관리_계획서_20261203.html) → 「권장대로 커푸배」.
+// 원인: 밤마다 개선후보 보고서(_개선후보.json)를 덮어쓰기만 해, 번호·상태·이력이 없어 무엇이 고쳐졌고 무엇이 몇 주째 그대로인지 몰랐다.
+// 이 파일: 그 보고서의 후보를 「셀프개선 장부」(구글 시트, ㉠) 한 곳에 번호(S-0001)를 달아 한 줄씩 올리고
+//  새로 → 고치는 중 → 반영됨 → 효과 확인 / 다시 생김 · 넘김(까닭) · 닫음(까닭) · 안 보임 으로 따라간다. AI 비용 0.
+//  · 밤 보고서를 만들 때마다(buildImprovementReport_) si_sync_가 장부를 맞춘다 — 같은 지문은 새 줄 없이 「마지막 본 날·본 횟수」만.
+//  · 커밋 제목 [개선#S-0001]·장부 「고친 커밋」 칸 → 배포 기록(commRecordChanges_) 때 「반영됨」.
+//  · 반영 뒤 7일 다시 안 보이면 「효과 확인」, 또 보이면 「다시 생김」. 고친 기록 없이 14일 안 보이면 「안 보임」(㉣, 지우지 않음).
+//  · 정답지 점검(10-29 버린 잣대)은 출처에서 뺌(㉤). 긴급 건의가 3일 넘게 「새로」면 텔레그램 하루 한 번(㉥).
+//  · PC Claude 세션 시작 때 「장부 위 3줄」이 붙도록 _AI대화기록/_셀프개선_요약.json을 쓴다(㉢, 훅 claude-rules-hook.js가 읽음).
+// 세무사님이 시트에서 상태·까닭을 직접 고치셔도 그대로 따른다(밤 맞추기는 넘김·닫음·고치는 중을 바꾸지 않는다).
+// ============================================================
+var SI_HEAD_ = ['번호', '출처', '지문', '내용', '누가', '급함', '상태', '까닭', '효과 잣대', '처음 본 날', '마지막 본 날', '본 횟수', '요청 번호', '고친 커밋', '반영 날', '효과 확인 날', '상태 바뀐 날'];
+var SI_KEYS_ = ['id', 'src', 'fp', 'text', 'who', 'pri', 'status', 'why', 'effect', 'first', 'last', 'seen', 'req', 'commit', 'shipped', 'confirmed', 'changed'];
+var SI_STATUS_ = ['새로', '고치는 중', '반영됨', '효과 확인', '다시 생김', '넘김', '닫음', '안 보임'];
+var SI_OPEN_ = { '새로': 1, '고치는 중': 1, '다시 생김': 1 };
+var SI_SHEET_TITLE_ = '셀프개선 장부';
+var SI_HIDE_DAYS_ = 14, SI_EFFECT_DAYS_ = 7, SI_URGENT_DAYS_ = 3;
+
+function si_today_() { return Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd'); }
+function si_days_(a, b) { var x = Date.parse(String(a || '').slice(0, 10) + 'T00:00:00+09:00'), y = Date.parse(String(b || '').slice(0, 10) + 'T00:00:00+09:00'); return isNaN(x) || isNaN(y) ? 0 : Math.round((y - x) / 86400000); }
+function si_norm_(s, n) { return String(s == null ? '' : s).replace(/\d+/g, '#').replace(/\s+/g, ' ').trim().slice(0, n || 60).trim(); } // 자른 끝 빈칸도 지움(시트가 끝 빈칸을 지워 읽어 지문이 어긋나던 것)
+
+// ---- 장부(구글 시트) 열기·만들기 — 총괄관리자 폴더에 「셀프개선 장부」, 아이디는 스크립트 속성에 ----
+function si_book_() {
+  var p = PropertiesService.getScriptProperties(), id = p.getProperty('SELFIMP_SHEET_ID'), ss = null;
+  if (id) { try { ss = SpreadsheetApp.openById(id); } catch (e) { ss = null; } }
+  if (!ss) {
+    ss = SpreadsheetApp.create(SI_SHEET_TITLE_);
+    try { var chief = getChiefManagerFolder_(); if (chief) DriveApp.getFileById(ss.getId()).moveTo(chief); } catch (e) {}
+    p.setProperty('SELFIMP_SHEET_ID', ss.getId());
+  }
+  var sh = ss.getSheetByName('장부');
+  if (!sh) {
+    sh = ss.getSheets()[0]; sh.setName('장부');
+    sh.getRange(1, 1, 1, SI_HEAD_.length).setValues([SI_HEAD_]).setFontWeight('bold').setHorizontalAlignment('center').setBackground('#e8f0fe');
+    sh.setFrozenRows(1);
+    try { sh.setColumnWidth(2, 110); sh.setColumnWidth(3, 160); sh.setColumnWidth(4, 420); sh.setColumnWidth(8, 220); sh.setColumnWidth(9, 220); } catch (e) {}
+    try {
+      var rule = SpreadsheetApp.newDataValidation().requireValueInList(SI_STATUS_, true).setAllowInvalid(false).build();
+      sh.getRange(2, 7, 1000, 1).setDataValidation(rule);
+    } catch (e) {}
+  }
+  return { ss: ss, sh: sh, url: ss.getUrl() };
+}
+function si_read_(sh) {
+  var n = sh.getLastRow();
+  if (n < 2) return [];
+  var vals = sh.getRange(2, 1, n - 1, SI_HEAD_.length).getDisplayValues();
+  return vals.filter(function (r) { return String(r[0] || '').trim(); }).map(function (r) {
+    var o = {}; SI_KEYS_.forEach(function (k, i) { o[k] = String(r[i] == null ? '' : r[i]).trim(); });
+    o.seen = +o.seen || 0; o.pri = +o.pri || 2; return o;
+  });
+}
+function si_write_(sh, rows) {
+  // 글이 =·+·-·@로 시작하면 시트가 수식으로 읽지 않게 앞에 ' (보이는 값·읽는 값은 그대로)
+  var vals = rows.map(function (o) { return SI_KEYS_.map(function (k) { var v = o[k] == null ? '' : o[k]; return typeof v === 'string' && /^[=+\-@]/.test(v) ? "'" + v : v; }); });
+  var old = sh.getLastRow();
+  if (vals.length) sh.getRange(2, 1, vals.length, SI_HEAD_.length).setNumberFormat('@').setValues(vals);
+  if (old - 1 > vals.length) sh.getRange(vals.length + 2, 1, old - 1 - vals.length, SI_HEAD_.length).clearContent();
+}
+function si_nextId_(rows) { var m = 0; rows.forEach(function (o) { var x = /^S-(\d+)$/.exec(o.id); if (x) m = Math.max(m, +x[1]); }); return 'S-' + ('000' + (m + 1)).slice(-4); }
+
+// ---- 급함 기준표(GAS, 0원) — 1 급함: 세액·신고 결과·배포 직후 점검·긴급 건의 · 2 보통 · 3 나중(화면 속도·글 다듬기) ----
+// ---- 누가: Claude 고칠 것 / 세무사님 정하실 것 / 지침(세무사님) / 바깥 탓(기다림) ----
+var SI_OUTSIDE_RE_ = /\b5\d\d\b|unavailable|timed? ?out|시간 초과|한도|quota|Service invoked too many|브이월드|vworld|일시적|점검 중입니다/i;
+// 보고서(가린 판) → 장부 후보 줄
+function si_cands_(rep) {
+  rep = rep || {};
+  var out = [], add = function (o) { if (o && o.fp && o.text) { o.fp = String(o.fp).replace(/\s+/g, ' ').trim(); out.push(o); } };
+  (rep.requests || []).forEach(function (r) {
+    var id = r.id || ('at' + String(r.at || '').replace(/\D/g, ''));
+    add({ src: '건의', fp: 'req:' + id, req: r.id || '', text: (r.urgent && !/긴급/.test(String(r.text || '')) ? '🚨 긴급 ' : '') + '건의 ' + (r.id || '') + ' — ' + String(r.text || '').replace(/\s+/g, ' ').slice(0, 140),
+      who: 'Claude', pri: r.urgent ? 1 : 2, effect: '세무사님 「잘 됨 — 끝」', reqStatus: r.status || '접수', urgent: !!r.urgent, first: String(r.at || '').slice(0, 10) });
+  });
+  (rep.requestsAwaitingConfirm || []).forEach(function (r) {
+    if (!r.id) return;
+    add({ src: '건의', fp: 'req:' + r.id, req: r.id, text: '건의 ' + r.id + ' — ' + String(r.text || '').replace(/\s+/g, ' ').slice(0, 140), who: 'Claude', pri: r.urgent ? 1 : 2, effect: '세무사님 「잘 됨 — 끝」', reqStatus: '반영됨', urgent: !!r.urgent });
+  });
+  var dc = rep.deployCheck;
+  if (dc && !dc.ok) (dc.items || []).filter(function (x) { return !x.ok; }).forEach(function (x) {
+    add({ src: '배포 직후 점검', fp: 'deploy:' + si_norm_(x.name, 50), text: '배포 직후 점검 — ' + x.name + ': ' + String(x.msg || '').slice(0, 120), who: 'Claude', pri: 1, effect: '다음 배포 직후 점검 통과' });
+  });
+  ((rep.selfCheck && rep.selfCheck.fails) || []).forEach(function (s) {
+    var name = String(s).split(':')[0];
+    add({ src: '자가점검', fp: 'self:' + si_norm_(name, 50), text: '자가점검 이상 — ' + String(s).slice(0, 140), who: 'Claude', pri: 1, effect: '밤 자가점검 7일 통과' });
+  });
+  (rep.errors || []).forEach(function (e) {
+    var msg = String(e.message || ''), outside = SI_OUTSIDE_RE_.test(msg);
+    add({ src: '오류', fp: 'err:' + [e.kind || '', e.where || '', si_norm_(msg, 60)].join('|'), text: '오류 ' + (e.where || e.kind || '') + ' — ' + msg.slice(0, 120) + ' (7일 ' + (e.count || 1) + '회)',
+      who: outside ? '바깥' : 'Claude', pri: 2, effect: '그 오류 7일 동안 0번', first: String(e.first || '').slice(0, 10) });
+  });
+  ((rep.paid && rep.paid.repeats) || []).forEach(function (g) {
+    add({ src: '넥스작업 GAS화', fp: 'paid:chat|' + g.pattern, text: '유료 AI로 반복된 요청 「' + String((g.samples || [])[0] || g.pattern).slice(0, 40) + '…」 7일 ' + g.count + '회 — 바로 처리(0원) 후보', who: 'Claude', pri: 2, effect: '그 요청 유료 호출 0번' });
+  });
+  ((rep.gasify && rep.gasify.repeats) || []).forEach(function (g) {
+    add({ src: '넥스작업 GAS화', fp: 'paid:' + g.kind + '|' + g.pattern, text: '넥스 일 「' + g.label + '」에서 같은 꼴 ' + g.count + '회·' + g.krw + '원(7일) — 「' + String(g.sample || '').slice(0, 40) + '」', who: 'Claude', pri: 2, effect: '그 꼴 유료 호출 0번' });
+  });
+  if (rep.perf && rep.perf.median > 10) add({ src: '화면 속도', fp: 'perf:dashboard', text: '대시보드 표시 가운데값 ' + rep.perf.median + '초(최대 ' + rep.perf.max + '초)', who: 'Claude', pri: 3, effect: '가운데값 10초 아래' });
+  ((rep.docRegression && rep.docRegression.diffs) || []).forEach(function (d) {
+    add({ src: '서류 회귀', fp: 'docreg:' + (d.fileId || si_norm_(d.label, 60)), text: '서류 정리 회귀 — 표본 ' + (d.label || '(종류 모름)') + ': ' + String(d.what || '').slice(0, 100), who: 'Claude', pri: 1, effect: '다음 회귀시험에서 기준과 같음' });
+  });
+  (rep.corrections || []).forEach(function (o) {
+    var key = [o.screen, o.src, o.docType, o.field].filter(function (x) { return x; }).join(' · ');
+    add({ src: '수정 신호', fp: 'corr:' + si_norm_(key, 80), text: '자동 입력값을 세무사님이 ' + o.count + '번 고침 — ' + key, who: 'Claude', pri: 2, effect: '그 칸 수정 신호 14일 0번' });
+  });
+  var cx = rep.cxAi || {};
+  (cx.ruleCands || []).forEach(function (c) { add({ src: '넥스작업 GAS화', fp: 'cxrule:' + si_norm_((c.kind || '') + '|' + (c.rule || ''), 80), text: '사건처리 AI 규칙 후보 — ' + (c.label || c.kind) + ': 사건 ' + c.cases + '건에서 AI가 늘 ' + c.rule, who: 'Claude', pri: 2, effect: '그 쟁점 AI 호출 0번' }); });
+  (cx.revertWarn || []).forEach(function (w) { add({ src: '수정 신호', fp: 'cxrev:' + si_norm_(w.kind, 60), text: '사건처리 AI 되돌림 경고 — ' + w.kind + ': 세무사님 수정 ' + w.fixed + '건', who: 'Claude', pri: 2, effect: '그 쟁점 세무사님 수정 14일 0번' }); });
+  var al = rep.aiLead || {};
+  (al.ruleCands || []).forEach(function (c) { add({ src: '넥스작업 GAS화', fp: 'leadrule:' + si_norm_(c.kind, 60), text: 'AI 지휘 규칙 후보 — ' + c.kind + ': 처음 보는 사건 ' + c.okCases + '건에서 맞음', who: 'Claude', pri: 2, effect: '그 판단 AI 호출 0번' }); });
+  (al.gaps || []).forEach(function (g) { add({ src: '빠진 도구', fp: 'leadgap:' + si_norm_(g.want, 60), text: 'AI 지휘 빠진 도구 — ' + g.want + ' (' + g.n + '번)', who: 'Claude', pri: 2, effect: '그 도구 부족 신고 14일 0번' }); });
+  if (al.stall) add({ src: '넥스작업 GAS화', fp: 'leadstall', text: 'AI 지휘 두 주 연속 멈춤 — AI 없이 끝 비율·비용 그대로, 규칙 승격·새 도구 없음', who: 'Claude', pri: 2, effect: '다음 주 숫자가 움직임' });
+  (rep.gaps || []).forEach(function (g) {
+    var w = String(g.요청 || g.want || g.text || g.무엇 || '').replace(/\s+/g, ' ');
+    if (w) add({ src: '빠진 도구', fp: 'gap:' + si_norm_(w, 50), text: '넥스가 할 수 없었던 요청' + (g.상태 === '다시 신고' ? '(고쳤는데 다시 신고)' : '') + ' — ' + w.slice(0, 110), who: 'Claude', pri: (g.urgent || g.상태 === '다시 신고') ? 1 : 2, effect: '같은 신고 14일 0번' });
+  });
+  (rep.kakaoErrors || []).forEach(function (k) { var m = String(k.message || k.error || k.text || ''); if (m) add({ src: '오류', fp: 'kakao:' + si_norm_(m, 50), text: '카카오 상담봇 오류 — ' + m.slice(0, 110), who: SI_OUTSIDE_RE_.test(m) ? '바깥' : 'Claude', pri: 2, effect: '7일 동안 0번' }); });
+  // 법령·환경 감시(📜·⚖️·🔧·🛰️) — 보고서 머리줄 중 그 감시가 올린 줄
+  (rep.headline || []).forEach(function (h) {
+    h = String(h);
+    if (/^(⚖️|⏳|📜|📅|🔧|🛰️)/.test(h)) add({ src: '법령·환경 감시', fp: 'env:' + si_norm_(h, 60), text: h.slice(0, 150), who: /열쇠|키 |API 키|결제/.test(h) ? '세무사님' : 'Claude', pri: /없어짐|모델 ID/.test(h) ? 1 : 2, effect: '다음 감시에서 같은 줄 없음' });
+  });
+  // 지침·템플릿 정비 — 세무사님 몫은 「답하실 것」에 뜨므로 장부엔 한 줄로 상태만(같은 것을 두 곳에 띄우지 않음)
+  if (rep.auditPending) add({ src: '지침·템플릿 정비', fp: 'audit:sys', text: String(rep.auditPending).slice(0, 150), who: '지침', pri: 3, effect: '지침 점검 문제 0건' });
+  if (rep.guideWorkCount) add({ src: '지침·템플릿 정비', fp: 'knh:work', text: '지침 정비 ' + rep.guideWorkCount + '건 — 설정 › 시스템 관리 탭 「어젯밤 점검」·대시보드 「답하실 것」', who: '지침', pri: 3, effect: '지침 정비 0건' });
+  var tp = rep.templates || {};
+  var tpCnt = (tp.템플릿별 || []).filter(function (x) { return (x.공통추가제목 || []).length || (x.늘빈칸 || []).length; }).length + (tp.새문단후보 || []).length;
+  if (tpCnt) add({ src: '지침·템플릿 정비', fp: 'tpl:usage', text: '템플릿 고도화 후보 ' + tpCnt + '건(최근 40일 사본 ' + (tp.사본수 || 0) + '건 기준)', who: 'Claude', pri: 3, effect: '후보 0건' });
+  // 같은 지문 두 번 들어오면 앞 것(요청 열린 줄이 확인 대기 줄보다 먼저)
+  var seen = {}; return out.filter(function (o) { if (seen[o.fp]) return false; seen[o.fp] = 1; return true; });
+}
+
+// ---- 처음 한 번 — 넥스작업 GAS화 전수조사(12-03) 20가지를 첫 줄들로(㉦) ----
+//  당장 됨·보완하면 됨 9가지는 가지 claude/nex-gasify 커밋 aea03342로 고쳐 둠 → 그 커밋이 운영에 반영되면 「반영됨」(고친 커밋 칸으로 잇기)
+//  불가능·절대 안 됨 11가지는 「닫음 — 넥스 몫(옮기지 않음)」으로 한 번 적어 다시 후보로 올리지 않음
+var SI_GASIFY_SEED_ = [
+  ['T1', '텔레그램 봇 「오늘 일정은?」·「내일」·사건 이름만 — GAS가 답함'], ['T2', '중요한 순간이 받을 서류 목록뿐이면 GAS 알림(넥스 안 깨움)'],
+  ['T3', '밤 검토서 갱신 — 서류 종류·물음만 바뀐 날은 넥스 안 깨움'], ['T4', '쓰지 않는 「서류에서 계산 칸 찾기」 AI 입구 걷기'],
+  ['B1', '넥스 물음 풀기 — 「누가 답할 물음인가」 표(세무사님 차례는 처음부터)'], ['B2', '「무슨 서류인가」 — GAS 서류 종류 맞춤표·「기타(잠정)」'],
+  ['B3', '넥스 미리 읽기 — 알려진 서류 요약 한 줄은 GAS'], ['B4', '파일 이름에서 고객 될 사람 이름 찾기 — GAS 낱말표'],
+  ['B5', '사건처리 저가 AI 판단(서류 종류·판독·중복) — B2 표로 갈음']
+];
+var SI_GASIFY_KEEP_ = [
+  ['N1', '들어온 서류 읽고 검토서에 반영'], ['N2', '검토서·보고서 쓰기와 고치기'], ['N3', '문서 모양 고치기(번호·목차 도구화는 따로 여쭐 것)'],
+  ['N4', '밤 검토서 갱신 본체(글 다듬기)'], ['N5', '상담 녹음·음성 받아쓰기·상담 요약'], ['N6', '글감·쇼츠 대본'], ['N7', '세액계산 「2중 검증」(다른 눈)'],
+  ['N8', '지침 모순·템플릿 검토·지침 무료 AI 점검'], ['N9', '금융거래 「여쭐 것」·이음챗 대답 초안·상담 요약'],
+  ['X1', '세법 판단·사실 다듬기·상의·비교·자문 — 대리인 몫(원칙)'], ['X2', '중요한 순간 먼저 말 걸기 — 대리인 몫(원칙)']
+];
+function si_seedRows_(rows, today) {
+  var have = {}; rows.forEach(function (o) { have[o.fp] = 1; });
+  var add = function (o) { if (have[o.fp]) return; o.id = si_nextId_(rows); rows.push(o); have[o.fp] = 1; };
+  // 그 커밋이 이미 운영에 반영됐으면(최근 바뀐 기능 기록에 있음 — 12-03 운영 @1509·@1510) 처음부터 「반영됨」
+  var shipped = '';
+  try { (typeof commRecentChanges_ === 'function' ? commRecentChanges_() : []).forEach(function (c) { if (String(c.sha || '').slice(0, 7) === 'aea0334') shipped = String(c.at || today).slice(0, 10); }); } catch (e) {}
+  SI_GASIFY_SEED_.forEach(function (s) {
+    add({ src: '넥스작업 GAS화', fp: 'man:gasify:' + s[0], text: '넥스작업 GAS화 ' + s[0] + ' — ' + s[1] + ' (전수조사 12-03 「당장 됨·보완하면 됨」)', who: 'Claude', pri: 2,
+      status: shipped ? '반영됨' : '고치는 중', why: shipped ? '' : '가지 claude/nex-gasify에 고쳐 둠 — 운영 반영 기다림', effect: '그 넥스 일 유료 호출이 줄었는지 — 비용 기록으로 세무사님·Claude 확인', first: today, last: today, seen: 1, req: '', commit: 'aea03342', shipped: shipped, confirmed: '', changed: today });
+  });
+  SI_GASIFY_KEEP_.forEach(function (s) {
+    add({ src: '넥스작업 GAS화', fp: 'man:gasify:' + s[0], text: '넥스작업 GAS화 ' + s[0] + ' — ' + s[1], who: 'Claude', pri: 3, status: '닫음',
+      why: '넥스 몫(옮기지 않음) — 전수조사 12-03 「' + (s[0].charAt(0) === 'X' ? '절대 안 됨' : '불가능') + '」', effect: '', first: today, last: today, seen: 1, req: '', commit: '', shipped: '', confirmed: '', changed: today });
+  });
+}
+
+// ---- 밤 맞추기 — buildImprovementReport_가 보고서를 저장한 뒤 부른다 ----
+function si_sync_(rep, opt) {
+  opt = opt || {};
+  var today = opt.today || si_today_(), book = opt.book || si_book_();
+  var rows = si_read_(book.sh), byFp = {}, cands = si_cands_(rep), seenFp = {};
+  var p = PropertiesService.getScriptProperties();
+  rows.forEach(function (o) { byFp[o.fp] = o; });
+  if (p.getProperty('SELFIMP_SEEDED') !== '1' || opt.seed) { si_seedRows_(rows, today); rows.forEach(function (o) { byFp[o.fp] = o; }); p.setProperty('SELFIMP_SEEDED', '1'); }
+  var set = function (o, st, why) { if (o.status === st) return; o.status = st; o.changed = today; if (why !== undefined) o.why = why; };
+  var newIds = [];
+  cands.forEach(function (c) {
+    seenFp[c.fp] = 1;
+    var o = byFp[c.fp];
+    if (!o) {
+      o = { id: si_nextId_(rows), src: c.src, fp: c.fp, text: c.text, who: c.who, pri: c.pri, status: c.reqStatus === '반영됨' ? '반영됨' : '새로', why: '', effect: c.effect,
+        first: /^\d{4}-\d{2}-\d{2}$/.test(c.first || '') && c.first < today ? c.first : today, last: today, seen: 1, req: c.req || '', commit: '', shipped: c.reqStatus === '반영됨' ? today : '', confirmed: '', changed: today };
+      rows.push(o); byFp[c.fp] = o; newIds.push(o.id); return;
+    }
+    if (o.last !== today) { o.seen = (+o.seen || 0) + 1; o.last = today; }
+    o.text = c.text; if (!o.effect) o.effect = c.effect;
+    if (c.pri < (+o.pri || 3)) o.pri = c.pri; // 급함은 올라가기만(세무사님이 낮추신 것은 그대로 두려고 내리지 않음)
+    if (c.req) {
+      if (c.reqStatus === '반영됨') { if (o.status !== '넘김' && o.status !== '닫음' && o.status !== '반영됨') { set(o, '반영됨'); o.shipped = o.shipped || today; } return; }
+      if (c.reqStatus === '재오픈' && (o.status === '반영됨' || o.status === '효과 확인')) { set(o, '다시 생김', '세무사님 재오픈'); return; }
+      if (o.status === '안 보임') set(o, '새로');
+      return;
+    }
+    if ((o.status === '반영됨' || o.status === '효과 확인') && o.shipped && today > o.shipped) { set(o, '다시 생김', '반영(' + o.shipped + ') 뒤 또 보임'); return; }
+    if (o.status === '안 보임') set(o, '새로');
+  });
+  // 이번에 안 보인 줄
+  rows.forEach(function (o) {
+    if (seenFp[o.fp]) return;
+    if (/^req:/.test(o.fp)) { if (o.status !== '닫음' && o.status !== '넘김' && o.status !== '효과 확인' && rep && rep.requestsOk) { set(o, '효과 확인'); o.confirmed = today; } return; } // 요청이 열린 것·확인 대기 어디에도 없음 = 세무사님 「잘 됨 — 끝」
+    if (/^man:/.test(o.fp)) return; // 손으로 올린 줄(GAS화 씨앗)은 밤 셈으로 바꾸지 않음
+    if (o.status === '반영됨' && o.shipped && si_days_(o.shipped, today) >= SI_EFFECT_DAYS_ && si_days_(o.last, o.shipped) >= 0) { set(o, '효과 확인'); o.confirmed = today; return; }
+    if ((o.status === '새로' || o.status === '다시 생김') && si_days_(o.last, today) >= SI_HIDE_DAYS_) set(o, '안 보임', '고친 기록 없이 ' + SI_HIDE_DAYS_ + '일 안 보임');
+  });
+  // 줄 차례: 열린 것(급함·다시 생김 먼저) → 반영됨 → 그 밖, 같은 묶음 안은 번호 순
+  var rank = function (o) { return o.status === '다시 생김' ? 0 : SI_OPEN_[o.status] ? 1 : o.status === '반영됨' ? 2 : o.status === '안 보임' ? 4 : o.status === '효과 확인' ? 5 : 3; };
+  rows.sort(function (a, b) { return rank(a) - rank(b) || (+a.pri - +b.pri) || (a.id < b.id ? -1 : 1); });
+  si_write_(book.sh, rows);
+  var sum = si_summarize_(rows, today, book.url, newIds);
+  try { p.setProperty('SELFIMP_SUM', JSON.stringify(sum)); } catch (e) {}
+  try { si_writeTop_(sum); } catch (e) {}
+  if (!opt.noTg) { try { si_urgentTg_(rows, today); } catch (e) {} }
+  return sum;
+}
+// 화면·대시보드·아침 브리핑·PC 세션 시작용 요약(장부를 열지 않고 속성에서 바로)
+function si_summarize_(rows, today, url, newIds) {
+  var cnt = {}; SI_STATUS_.forEach(function (s) { cnt[s] = 0; });
+  rows.forEach(function (o) { cnt[o.status] = (cnt[o.status] || 0) + 1; });
+  var open = rows.filter(function (o) { return SI_OPEN_[o.status]; });
+  var urgent = open.filter(function (o) { return +o.pri === 1; });
+  var oldest = open.reduce(function (m, o) { return Math.max(m, si_days_(o.first, today)); }, 0);
+  var month = String(today).slice(0, 7), okMonth = rows.filter(function (o) { return o.status === '효과 확인' && String(o.confirmed).slice(0, 7) === month; }).length;
+  var top = open.filter(function (o) { return o.who === 'Claude'; }).slice(0, 3).map(function (o) { return { id: o.id, pri: +o.pri, status: o.status, src: o.src, text: String(o.text).slice(0, 120), days: si_days_(o.first, today) }; });
+  var rt = null; try { var rl = typeof commRoutineLog_ === 'function' ? commRoutineLog_().last : null; if (rl && rl.date) rt = { date: String(rl.date).slice(0, 10), weeks: Math.floor(si_days_(rl.date, today) / 7) }; } catch (e) {}
+  var newUrgent = rows.filter(function (o) { return (newIds || []).indexOf(o.id) !== -1 && +o.pri === 1; }).map(function (o) { return o.id + ' ' + String(o.text).slice(0, 60); });
+  return { at: Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm'), url: url || '', count: cnt, open: open.length, urgent: urgent.length, again: cnt['다시 생김'] || 0,
+    oldest: oldest, okMonth: okMonth, top: top, routine: rt, newUrgent: newUrgent, total: rows.length };
+}
+function si_summary_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('SELFIMP_SUM') || 'null'); } catch (e) { return null; } }
+// PC Claude 세션 시작용 — _AI대화기록/_셀프개선_요약.json(훅이 읽어 「장부 위 3줄」로 붙임, 고객 이름은 보고서가 이미 가림)
+function si_writeTop_(sum) {
+  var folder = ai_convFolder_(), name = '_셀프개선_요약.json', it = folder.getFilesByName(name);
+  var body = JSON.stringify({ at: sum.at, url: sum.url, open: sum.open, urgent: sum.urgent, again: sum.again, oldest: sum.oldest, top: sum.top, routine: sum.routine });
+  if (it.hasNext()) it.next().setContent(body); else folder.createFile(name, body, 'application/json');
+}
+// ㉥ 긴급 건의가 3일 넘게 「새로」면 하루 한 번 텔레그램
+function si_urgentTg_(rows, today) {
+  var p = PropertiesService.getScriptProperties();
+  if (p.getProperty('SELFIMP_TG_DAY') === today) return;
+  var late = rows.filter(function (o) { return /^req:/.test(o.fp) && +o.pri === 1 && (o.status === '새로' || o.status === '다시 생김') && si_days_(o.first, today) >= SI_URGENT_DAYS_; });
+  if (!late.length) return;
+  var txt = '🚨 셀프개선 — 긴급 건의 ' + late.length + '건이 ' + SI_URGENT_DAYS_ + '일 넘게 그대로입니다\n' + late.slice(0, 5).map(function (o) { return '· ' + o.id + ' ' + String(o.text).slice(0, 80) + ' (' + si_days_(o.first, today) + '일째)'; }).join('\n') + '\nPC Claude에 「셀프개선 처리하라」로 시키실 수 있습니다.';
+  if (typeof tg_ready_ === 'function' && tg_ready_() && typeof tg_send_ === 'function') { var r = tg_send_(txt, { topic: 'sys' }); if (r && r.ok === false) return; p.setProperty('SELFIMP_TG_DAY', today); }
+}
+// ---- 배포 기록 때 — 커밋 [개선#S-0001] 또는 장부 「고친 커밋」 칸과 같은 커밋 → 「반영됨」 ----
+function si_markShipped_(fresh) {
+  if (!fresh || !fresh.length) return 0;
+  var ids = {}, shas = {};
+  fresh.forEach(function (c) { (String(c.msg).match(/개선#S-\d+/g) || []).forEach(function (t) { ids[t.replace('개선#', '')] = c.sha; }); shas[String(c.sha).slice(0, 7)] = 1; });
+  var book = si_book_(), rows = si_read_(book.sh), today = si_today_(), n = 0;
+  rows.forEach(function (o) {
+    var hitSha = o.commit && shas[String(o.commit).slice(0, 7)];
+    if (!ids[o.id] && !hitSha) return;
+    if (o.status === '닫음' || o.status === '넘김' || o.status === '효과 확인') return;
+    if (ids[o.id]) o.commit = String(ids[o.id]).slice(0, 7);
+    o.status = '반영됨'; o.shipped = today; o.changed = today; o.why = ''; n++;
+  });
+  if (n) { si_write_(book.sh, rows); try { PropertiesService.getScriptProperties().setProperty('SELFIMP_SUM', JSON.stringify(si_summarize_(rows, today, book.url, []))); } catch (e) {} }
+  return n;
+}
+// ---- 화면(설정 › 운영·반영 탭 「셀프개선 장부」 카드) ----
+function si_get_(body) {
+  var book = si_book_(), rows = si_read_(book.sh), today = si_today_();
+  var sum = si_summary_() || si_summarize_(rows, today, book.url, []);
+  sum.url = book.url;
+  return { ok: true, summary: sum, rows: rows.map(function (o) { o.days = si_days_(o.first, today); delete o.fp; return o; }) };
+}
+// 상태 바꾸기 — 넘김·닫음은 까닭이 꼭 있어야(㉡ 계획서 3-2), 「다시 열기」는 새로로
+function si_set_(body) {
+  var id = String(body && body.id || ''), st = String(body && body.status || ''), why = String(body && body.why || '').trim().slice(0, 200);
+  if (SI_STATUS_.indexOf(st) === -1) return { ok: false, error: '상태가 올바르지 않음' };
+  if ((st === '넘김' || st === '닫음') && !why) return { ok: false, error: '넘김·닫음은 까닭을 적어야 합니다' };
+  return withLock_(10000, function () {
+    var book = si_book_(), rows = si_read_(book.sh), o = rows.filter(function (x) { return x.id === id; })[0], today = si_today_();
+    if (!o) return { ok: false, error: id + ' 줄이 장부에 없음' };
+    o.status = st; o.changed = today; o.why = why || (st === '새로' ? '다시 엶(' + today + ')' : o.why);
+    if (st === '반영됨') o.shipped = o.shipped || today;
+    if (st === '효과 확인') o.confirmed = today;
+    si_write_(book.sh, rows);
+    var sum = si_summarize_(rows, today, book.url, []);
+    try { PropertiesService.getScriptProperties().setProperty('SELFIMP_SUM', JSON.stringify(sum)); si_writeTop_(sum); } catch (e) {}
+    return { ok: true, row: o, summary: sum };
+  });
+}
+// 아침 브리핑 한 줄 — 밤사이 새로 생긴 급함 1이 있을 때만
+function si_briefLine_() {
+  var s = si_summary_();
+  if (!s || !s.newUrgent || !s.newUrgent.length) return '';
+  if (String(s.at).slice(0, 10) !== si_today_()) return '';
+  return '· 🛠 셀프개선 급함 새로 ' + s.newUrgent.length + '건: ' + s.newUrgent.slice(0, 2).map(function (t) { return String(t).slice(0, 50); }).join(' / ');
+}

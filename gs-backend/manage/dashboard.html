@@ -1365,6 +1365,9 @@
       var rt = r.routine || {}, rl = rt.last, parts = [];
       if (rt.missing) parts.push('<span style="color:#b3261e;">⚠ 이번 주 개발자 실행 기록 없음' + (rl ? '(마지막 ' + esc(String(rl.date).slice(5)) + ')' : '') + '</span>');
       else if (rl) parts.push('🛠 개발자 실행 ' + esc(String(rl.date).slice(5)) + ' — ' + (rl.status === 'error' ? '⚠ 멈춤' : rl.status === 'none' ? '후보 없음' : '고침 ' + (rl.fixed || []).length + '건 · 넘김 ' + (rl.skipped || []).length + '건') + (/^https:\/\/github\.com\//.test(String(rl.pr || '')) ? ' <a href="' + esc(rl.pr) + '" target="_blank" rel="noopener">수정안</a>' : ''));
+      // [2026-12-03 셀프개선 장부] 한 줄 — 급함·다시 생김·가장 오래 묵은 것(누르면 설정 › 운영·반영 탭 「셀프개선 장부」 카드)
+      var si = r.selfImp;
+      if (si && si.count) parts.push('<a href="#" data-dashgo="settings" data-dashgo-card="stSelfImpCard" style="color:inherit;">🛠 셀프개선</a> ' + (si.urgent ? '<span style="color:#b3261e;">급함 ' + si.urgent + '</span> · ' : '') + '열린 것 ' + (si.open || 0) + (si.again ? ' · <span style="color:#b3261e;">다시 생김 ' + si.again + '</span>' : '') + (si.oldest ? ' · 가장 오래 묵은 것 ' + si.oldest + '일' : '') + ((si.count['반영됨'] || 0) ? ' · 반영됨(확인 기다림) ' + si.count['반영됨'] : ''));
       var ch = (r.changes || [])[0];
       if (ch) parts.push('✨ 최근 바뀐 기능 ' + esc(String(ch.at).slice(5, 10)) + ' · ' + esc(String(ch.msg).slice(0, 70)));
       line.innerHTML = parts.join('<br>') || '<span style="color:var(--sub);">개발자 실행 기록 없음</span>';
@@ -1439,7 +1442,8 @@
     if (!t) return;
     ev.preventDefault();
     if (typeof goToView_ === 'function') goToView_(t.dataset.dashgo); else if (typeof showView === 'function') showView(t.dataset.dashgo);
-    setTimeout(function(){ var c = document.getElementById('stFedCard'); if (c) c.scrollIntoView({ behavior: 'smooth' }); }, 300);
+    // [2026-12-03] 가리킨 카드(data-dashgo-card)로 — 설정 카드면 그 하위 탭을 먼저 연다(셀프개선 장부 줄이 운영·반영 탭 카드로 가게)
+    setTimeout(function(){ var id = t.getAttribute('data-dashgo-card') || 'stFedCard', c = document.getElementById(id); if (!c) return; var tb = c.getAttribute('data-sttab'); if (tb && typeof window.stShowTab_ === 'function') window.stShowTab_(tb); c.scrollIntoView({ behavior: 'smooth' }); }, 300);
   });
   // [2026.10.20] "운영 @1185 · 오늘 18:52 반영 · 점검 정상" — 반영이 진행 중이면 단계·경과 시간(「수정 반영」·✅·↩·PC clasp 모두, Code.js deployJobStatus_).
   //  진행 중일 때만 10초마다 다시 본다. 누르면 설정 › 운영·반영 탭 「운영 버전·오류 기록」 카드(운영 버전·최근 반영 내역)로.

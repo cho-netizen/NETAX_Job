@@ -384,7 +384,10 @@ function nrChanges_(c, fileIds, since) {
     if (nrAfter_(x.at, since)) add('서류 ' + x.kind + ': ' + (x.dir ? x.dir + '/' : '') + x.name);
   });
   let L = null; try { L = ledgerLoad_(c.id, true); } catch (e) { L = null; }
-  ((L && L.log) || []).forEach(function (e) { if (e && /^(세무사님|넥스|고객)$/.test(String(e.by || '')) && (e.by === '넥스' ? nrTs_(e.at) > since : nrAfter_(e.at, since)) && e.what !== '밤 검토서 갱신') add('사건 장부(' + e.by + '): ' + e.what + (e.path ? ' — ' + e.path : '') + (e.detail ? ' — ' + String(e.detail).slice(0, 60) : '')); });
+  // [2026-12-03 넥스작업의 GAS화 T3] 「이 파일이 무슨 서류인가」(doc:….role) 표시와 넥스가 세무사님 차례로 넘긴 물음(물어볼것·증빙받을것)만 바뀐 것은
+  //  검토서의 결론·사실관계·세액을 바꾸지 않는다 — 그것만 있는 날 가장 비싼 모델을 깨우지 않게 「바뀐 것」에서 뺀다(11-17 「서류 역할 15건·물음 1건 — 결론 그대로」로 끝난 사례)
+  const nrNoise = function (e) { return /^doc:.*\.role$/.test(String(e.path || '')) || (e.by === '넥스' && /^(물어볼것|증빙받을것)$/.test(String(e.what || ''))); };
+  ((L && L.log) || []).forEach(function (e) { if (e && /^(세무사님|넥스|고객)$/.test(String(e.by || '')) && !nrNoise(e) && (e.by === '넥스' ? nrTs_(e.at) > since : nrAfter_(e.at, since)) && e.what !== '밤 검토서 갱신') add('사건 장부(' + e.by + '): ' + e.what + (e.path ? ' — ' + e.path : '') + (e.detail ? ' — ' + String(e.detail).slice(0, 60) : '')); });
   (Array.isArray(c.세액계산결과) ? c.세액계산결과 : []).forEach(function (x) { const m = /^tc_(\d{12,})/.exec(String(x && x.id || '')); if (m && Number(m[1]) > since) add('계산 저장본 새로: ' + [x.세목, x.구분, x.안이름 || x.name].filter(Boolean).join(' ')); });
   const due = awYmd_(c.법정일); if (due) { const t = Date.parse(due + 'T00:00:00+09:00'); if (t > since && t <= Date.now()) add('법정기한 지남: ' + due); }
   awNoticeList_().forEach(function (n) { if (n && n.caseId === c.id && /법령/.test(String(n.kind || '')) && nrAfter_(n.at, since)) add('법령 개정 알림: ' + String(n.text || '').slice(0, 80)); });
