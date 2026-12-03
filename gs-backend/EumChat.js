@@ -560,11 +560,14 @@ function eumUpload_(au, b) {
   if (eumDayBump_('ul', au.pid) > 150) return { ok: false, message: '오늘은 더 보낼 수 없습니다. 내일 다시 보내 주세요.' };
   var rr = eumRoom_(au.pid); if (!rr) return { ok: false, auth: false, message: '다시 확인이 필요합니다.' };
   var own = eumCasesOf_(rr.room.고객ID).own, hold = own.length > 1;
-  var folder = own.length === 1 && own[0].폴더ID ? eumCaseUploadFolder_(own[0]) : eumLooseFolder_(rr.room, hold);
+  // [2026-12-03] 진행 사건이 없는 기장 거래처 고객이면 거래처 폴더(정기-기장대행)의 자료 받을 기간 폴더로 — 진행판에 받은 자료로 적음(BookkeepCal.js)
+  var bkT = null; if (!own.length && typeof bkcal_eumTarget_ === 'function') { try { bkT = bkcal_eumTarget_(rr.room.고객ID); } catch (e) { bkT = null; } }
+  var folder = own.length === 1 && own[0].폴더ID ? eumCaseUploadFolder_(own[0]) : (bkT ? bkT.folder : eumLooseFolder_(rr.room, hold));
   var blob = Utilities.newBlob(Utilities.base64Decode(b64), String(b.mime || 'application/octet-stream'), name);
   var file = folder.createFile(blob), fid = file.getId();
   var inCase = own.length === 1 && own[0].폴더ID;
   if (inCase) eumFiledToCase_(own[0], fid, name);
+  if (bkT && typeof bkcal_eumMark_ === 'function') bkcal_eumMark_(bkT.key, name);
   var batch = String(b.batch || '').slice(0, 24);
   var out = withLockStrict_(15000, function () {
     var x = eumRoom_(au.pid); if (!x) throw new Error('방 없음');
@@ -572,6 +575,7 @@ function eumUpload_(au, b) {
     // 한 번에 고른 묶음은 한 말풍선으로
     if (batch) M.rows.forEach(function (m) { if (m.pid === au.pid && m.누가 === 'c' && String(m.표시 || '').indexOf('b:' + batch) === 0) msg = m; });
     var f = { fid: fid, name: name, mime: String(b.mime || ''), size: Math.round(b64.length * 0.75), hold: hold ? 1 : 0 };
+    if (bkT) f.bk = String(bkT.label || '').slice(0, 80);
     if (msg) { var arr = eumJson_(msg.파일, []); arr.push(f); msg.파일 = JSON.stringify(arr); eumPut_(M.sh, EUM_MH_, msg); }
     else { msg = { mid: eumId_('m'), pid: au.pid, 때: now, 누가: 'c', 글: '', 파일: JSON.stringify([f]), 사건ID: inCase ? String(own[0].id) : '', 봇글: '', 표시: 'b:' + (batch || eumRand_()) }; eumAdd_(M.sh, EUM_MH_, msg); }
     var m = eumRoomMemo_(x.room);
@@ -1173,6 +1177,7 @@ function eumTickTell_(pid, all) {
   var buttons = [];
   if (hold && own.length > 1) { line += '\n어느 사건입니까?'; own.slice(0, 6).forEach(function (c) { msgs.slice(0, 1).forEach(function (g) { buttons.push([{ text: eumCaseLabel_(c).slice(0, 30), data: 'ec|' + g.mid + '|' + c.id }]); }); }); }
   else if (own.length === 1) line += ' → 제출자료에 넣음';
+  else if (files.some(function (f) { return f.bk; })) line += ' → 기장 거래처 폴더(' + files.filter(function (f) { return f.bk; })[0].bk + ')'; // [2026-12-03] BookkeepCal.js
   else line += ' → 「1 상담사건/이음챗」에 받아 둠';
   buttons.push([eumOpenBtn_(x.room, own)]);
   var tmid = '';

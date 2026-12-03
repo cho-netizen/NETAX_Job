@@ -181,7 +181,8 @@ function brfBuild_(opt) {
     brfPart_('🌙 밤 점검', function () { return brfNight_(today, yest); }),
     brfPart_('📌 오늘 할 일', function () { var p = brfTodo_(today, cases); if (casesErr) p.lines.push('· 사건 목록을 읽지 못해 사건 하위업무는 빠짐: ' + casesErr); return p; }),
     brfPart_('📅 오늘 일정', function () { return brfSchedule_(today, tomorrow); }),
-    brfPart_('⏰ 마감', function () { if (casesErr) throw new Error('사건 목록을 읽지 못함: ' + casesErr); return brfDeadline_(today, cases); })
+    brfPart_('⏰ 마감', function () { if (casesErr) throw new Error('사건 목록을 읽지 못함: ' + casesErr); return brfDeadline_(today, cases); }),
+    brfPart_('📒 기장', function () { return typeof bkcal_brief_ === 'function' ? bkcal_brief_(today) : { head: '📒 기장', lines: [], n: 0, quiet: true }; }) // [2026-12-03] 기장 진행판 — 이번 주 기한·자료 안 온 곳(BookkeepCal.js)
   ];
   var queued = [];
   try {

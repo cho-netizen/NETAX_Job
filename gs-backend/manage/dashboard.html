@@ -60,6 +60,11 @@
       <!-- [2026-11-13] 세무사님 "마감임박작업에서도 <오늘부터 후>를 삭제하고, 하단에 <보류11건> 이후의 안내문도 삭제하자" — 안내문은 loadDashDeadlines -->
       <div id="dashDeadlines"><div class="spinner">불러오는 중…</div></div>
     </div>
+    <!-- [2026-12-03] 기장 기한 — 📒 기장 거래처 진행판에서 14일 안 기한·지난 것(끝난 것 빼고). 진행판이 비면 카드도 숨김(서버 BookkeepCal.js bkcal_soon) -->
+    <div class="card dash-cover" id="dashBkCard" hidden>
+      <h3>기장 기한 <span id="dashBkSum" style="font-size:12.5px; font-weight:600; color:var(--sub);"></span><span class="h-act"><button type="button" class="ghost-btn sm" id="dashBkOpen" title="📒 기장 거래처 진행판으로">진행판</button></span></h3>
+      <div id="dashBk" style="overflow-x:auto;"></div>
+    </div>
     <div class="card dash-cover">
       <h3>대기중인 상담신청</h3>
       <div id="dashBookings"><div class="spinner">불러오는 중…</div></div>
@@ -222,6 +227,7 @@
     dashCommP_.then(function(){ dashCommP_ = null; }, function(){ dashCommP_ = null; });
     loadDashToday_();
     loadDashDeadlines();
+    loadDashBk_();
     loadDashBookings();
     loadDashExt_();
     loadDashUploads_();
@@ -237,6 +243,24 @@
     loadDashFed_();
     dashMeasureLoad_();
   }
+
+  // [2026-12-03] 기장 기한 카드 — 진행판의 14일 안 기한·지난 것. 진행판이 없거나 비면 숨김
+  function loadDashBk_(){
+    callGas('bkcal_soon', { days: 14 }).then(function(r){
+      var card = document.getElementById('dashBkCard'); if (!card) return;
+      var rows = (r && r.ok && r.rows) || []; card.hidden = !rows.length; if (!rows.length) return;
+      var esc = function(v){ return String(v == null ? '' : v).replace(/[&<>"]/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+      var late = rows.filter(function(x){ return x.late; }).length;
+      document.getElementById('dashBkSum').textContent = rows.length + '건' + (late ? ' · 기한 지남 ' + late : '');
+      document.getElementById('dashBk').innerHTML = '<table style="table-layout:fixed; border-collapse:collapse; font-size:12.5px; width:520px;"><colgroup><col style="width:56px"><col style="width:140px"><col style="width:220px"><col style="width:104px"></colgroup><tbody>' + rows.slice(0, 12).map(function(x){
+        return '<tr data-bk-go="1" style="cursor:pointer;" title="' + esc(x.period + ' — 눌러 진행판으로') + '"><td style="white-space:nowrap;' + (x.late ? ' color:#c62828; font-weight:700;' : '') + '">' + esc(String(x.due).slice(5)) + '</td><td style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">' + esc(x.name) + '</td><td style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">' + esc(x.tax) + '</td><td style="white-space:nowrap; color:var(--sub);">' + esc(x.stage || '시작 전') + '</td></tr>';
+      }).join('') + '</tbody></table>' + (rows.length > 12 ? '<div style="font-size:12px; color:var(--sub);">… 그 밖 ' + (rows.length - 12) + '건은 진행판에서</div>' : '');
+    }).catch(function(){});
+  }
+  document.addEventListener('click', function(ev){
+    if (!ev.target.closest || !(ev.target.closest('#dashBkOpen') || ev.target.closest('#dashBk tr[data-bk-go]'))) return;
+    window.nxBkWantTab_ = 'board'; if (typeof goToView_ === 'function') goToView_('bookkeep');
+  });
 
   // [2026.10.08] 대시보드가 다 뜨는 데 실제로 몇 초 걸리는지 기록(설정 › 운영·반영 탭 「운영 버전·오류 기록」 카드에 "perf"로 남음) —
   // 요청 8개를 묶어 보내는 개선을 할지, 실제 job 화면의 실측값으로 판단하기 위함. 이 기기에서 처음 연 1번만.

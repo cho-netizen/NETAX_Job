@@ -31,11 +31,42 @@
   .bk-ppl input, .bk-ppl select{ width:100%; box-sizing:border-box; font:inherit; font-size:12.5px; padding:4px 5px; border:1px solid var(--line); border-radius:5px; background:var(--panel); color:inherit; }
   .bk-hist{ font-size:12.5px; margin:4px 0 8px; padding-left:0; list-style:none; }
   .bk-hist li{ padding:3px 0; border-bottom:1px dashed var(--line); }
+  .bk-tabs{ display:inline-flex; gap:4px; margin-left:10px; vertical-align:middle; }
+  .bk-tabs button{ font:inherit; font-size:13px; padding:3px 12px; border:1px solid var(--line); border-radius:14px; background:var(--panel); color:inherit; cursor:pointer; }
+  .bk-tabs button.on{ background:var(--accent, #1f6feb); border-color:var(--accent, #1f6feb); color:#fff; }
+  .bk-board{ padding:10px 14px; }
+  .bk-board-bar{ display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-bottom:8px; }
+  .bk-board-bar label{ display:inline-flex; align-items:center; gap:4px; font-size:13px; white-space:nowrap; }
+  .bk-bgrid{ min-width:900px; }
+  .bk-bgrid td.late{ color:#c62828; font-weight:700; }
+  .bk-bgrid select, .bk-bgrid input{ width:100%; box-sizing:border-box; font:inherit; font-size:12.5px; padding:3px 4px; border:1px solid var(--line); border-radius:5px; background:var(--panel); color:inherit; }
+  .bk-bgrid tr.done td{ color:var(--sub); }
+  .bk-bgrid .bk-acts{ display:flex; gap:4px; }
+  .bk-draft textarea{ width:100%; box-sizing:border-box; min-height:150px; font:inherit; font-size:13px; padding:6px 8px; border:1px solid var(--line); border-radius:6px; background:var(--panel); color:inherit; }
   @media (max-width:760px){ .bk-list{ flex:1 1 100%; } }
 </style>
 <div class="view" id="view-bookkeep">
-  <div class="view-head"><h2>📒 기장 거래처</h2></div>
-  <div class="bk-wrap">
+  <div class="view-head"><h2>📒 기장 거래처 <span class="bk-tabs" role="tablist"><button type="button" data-bk-tab="list" class="on" title="거래처 대장·법인 장부">거래처</button><button type="button" data-bk-tab="board" title="거래처마다 신고 기한과 일하는 단계(자료 요청 → 자료 받음 → 위하고 입력 → 검토 → 신고 → 납부서 전달)">진행판</button></span></h2></div>
+  <!-- [2026-12-03] 진행판 — 계획서 6절 A 나(신고 달력·진행판)·다(자료 받기). 한 줄 = 거래처 × 신고 × 기간. 서버 BookkeepCal.js -->
+  <div class="bk-board" id="bkPaneBoard" hidden>
+    <div class="bk-board-bar">
+      <label>해 <input type="number" id="bkbYear" min="2020" max="2100" style="width:76px;"></label>
+      <button type="button" class="save-btn sm" id="bkbMake" title="진행 중인 거래처 칸(사업자 종류·과세유형·원천세 주기·직원 수·종소세 신고유형·결산월)으로 그 해에 기한이 오는 신고를 만듭니다 — 이미 있는 줄은 그대로">이 해 일정 만들기</button>
+      <select id="bkbRange" title="어느 기한까지 볼지"><option value="30">앞으로 30일</option><option value="90">앞으로 90일</option><option value="year">그 해 전체</option><option value="late">기한 지났는데 안 끝난 것</option></select>
+      <select id="bkbClient" title="거래처로 거르기"><option value="">모든 거래처</option></select>
+      <label title="단계가 「끝」·「해당 없음」인 줄을 숨깁니다"><input type="checkbox" id="bkbOpen" checked> 끝난 것 숨기기</label>
+      <button type="button" class="ghost-btn sm" id="bkbReload" title="진행판 다시 불러오기">↻</button>
+    </div>
+    <div class="bk-meta" id="bkbNote"></div>
+    <div class="bk-grid-wrap"><table class="bk-grid bk-bgrid"><colgroup><col style="width:84px"><col style="width:130px"><col style="width:200px"><col style="width:150px"><col style="width:110px"><col style="width:200px"><col style="width:120px"></colgroup>
+      <thead><tr><th>기한</th><th>상호</th><th>신고</th><th>기간</th><th>단계</th><th>받은 자료</th><th>할 일</th></tr></thead>
+      <tbody id="bkbRows"><tr><td colspan="7" style="color:var(--sub);">불러오는 중…</td></tr></tbody></table></div>
+    <div class="bk-sec bk-draft" id="bkbDraft" hidden style="margin-top:10px;"><div class="bk-sec-t" id="bkbDraftT">자료 요청 글 초안</div>
+      <textarea id="bkbDraftText" maxlength="2000"></textarea>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin:6px 0 8px;"><button type="button" class="save-btn sm" id="bkbDraftEum" title="그 고객 이음챗 방을 열고 이 글을 입력칸에 넣습니다 — 보내기는 세무사님이 누르십니다">이음챗 방에 넣기</button><button type="button" class="ghost-btn sm" id="bkbDraftCopy">복사</button><button type="button" class="ghost-btn sm" id="bkbDraftClose">닫기</button></div>
+    </div>
+  </div>
+  <div class="bk-wrap" id="bkPaneList">
     <div class="bk-list">
       <div style="display:flex; gap:6px; align-items:center; margin-bottom:6px; flex-wrap:wrap;">
         <button type="button" class="save-btn sm" id="bkNewBtn">새 거래처</button>
@@ -110,8 +141,32 @@
       document.getElementById('bkHAdd').addEventListener('click', bkAddHist_);
       document.getElementById('bkRows').addEventListener('click', function(ev){ var tr = ev.target.closest('tr[data-bk-id]'); if (tr && bkLeave_()) bkOpen_(tr.getAttribute('data-bk-id')); });
       document.getElementById('bkPplRows').addEventListener('click', function(ev){ var b = ev.target.closest('[data-del]'); if (!b) return; bkReadPeople_(); BK_.people.splice(+b.getAttribute('data-del'), 1); bkRenderPeople_(); });
+      // 진행판
+      document.querySelectorAll('[data-bk-tab]').forEach(function(b){ b.addEventListener('click', function(){ if (b.getAttribute('data-bk-tab') === 'board' && !bkLeave_()) return; BK_.dirty = false; bkTab_(b.getAttribute('data-bk-tab')); }); });
+      document.getElementById('bkbYear').value = bkbToday_().slice(0, 4);
+      document.getElementById('bkbMake').addEventListener('click', bkbMake_);
+      ['bkbRange', 'bkbClient', 'bkbOpen'].forEach(function(id){ document.getElementById(id).addEventListener('change', bkbLoad_); });
+      document.getElementById('bkbYear').addEventListener('change', bkbLoad_);
+      document.getElementById('bkbReload').addEventListener('click', bkbLoad_);
+      document.getElementById('bkbRows').addEventListener('change', function(ev){
+        var el = ev.target, tr = el.closest('tr[data-key]'); if (!tr) return;
+        var patch = {}; patch[el.getAttribute('data-f')] = el.value; bkbSet_(tr.getAttribute('data-key'), patch, el);
+      });
+      document.getElementById('bkbRows').addEventListener('click', function(ev){
+        var b = ev.target.closest('[data-act]'), tr = ev.target.closest('tr[data-key]'); if (!b || !tr) return;
+        if (b.getAttribute('data-act') === 'draft') bkbDraft_(tr.getAttribute('data-key'));
+        if (b.getAttribute('data-act') === 'folder') bkbFolder_(tr.getAttribute('data-key'), b);
+      });
+      document.getElementById('bkbDraftClose').addEventListener('click', function(){ document.getElementById('bkbDraft').hidden = true; });
+      document.getElementById('bkbDraftCopy').addEventListener('click', function(){
+        var t = document.getElementById('bkbDraftText'); t.select();
+        (navigator.clipboard ? navigator.clipboard.writeText(t.value) : Promise.reject()).then(function(){ toast('복사했습니다'); }, function(){ try { document.execCommand('copy'); toast('복사했습니다'); } catch (e) { toast('복사하지 못했습니다 — 글을 골라 직접 복사해 주세요'); } });
+      });
+      document.getElementById('bkbDraftEum').addEventListener('click', bkbDraftEum_);
     }
     bkLoad_();
+    var want = window.nxBkWantTab_ || ''; window.nxBkWantTab_ = '';
+    bkTab_(want || (function(){ try { return localStorage.getItem('bkTab') || 'list'; } catch (e) { return 'list'; } })());
   }
   function bkLeave_(){ return !BK_.dirty || confirm('저장하지 않은 고침이 있습니다. 버리고 넘어갈까요?'); }
   // 고르기 목록(갈래·사업자 종류 등)은 목록 답에 함께 온다 — 받기 전에 「새 거래처」를 눌러도 목록을 기다렸다 칸을 그림
@@ -267,5 +322,112 @@
       if (!r || !r.ok) { toast((r && r.error) || '적지 못했습니다'); return; }
       document.getElementById('bkHText').value = ''; toast('이력을 적었습니다'); bkRefreshHist_();
     }).catch(function(e){ toast(String(e && e.message || e)); });
+  }
+
+  // ---- 진행판(신고 달력) — 한 줄 = 거래처 × 신고 × 기간 ----
+  var BKB_ = { rows: [], stages: [], draft: null, seq: 0 };
+  function bkbToday_(){ return new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); }
+  function bkbAdd_(ymd, days){ var p = ymd.split('-'); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2] + days)).toISOString().slice(0, 10); }
+  function bkbDay_(ymd){ var p = String(ymd).split('-'); return p.length < 3 ? '' : '일월화수목금토'.charAt(new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])).getUTCDay()); }
+  function bkTab_(t){
+    t = t === 'board' ? 'board' : 'list';
+    document.querySelectorAll('[data-bk-tab]').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-bk-tab') === t); });
+    document.getElementById('bkPaneList').hidden = t !== 'list';
+    document.getElementById('bkPaneBoard').hidden = t !== 'board';
+    try { localStorage.setItem('bkTab', t); } catch (e) {}
+    if (t === 'board') bkbLoad_();
+  }
+  function bkbFillClients_(){
+    var sel = document.getElementById('bkbClient'), v = sel.value;
+    sel.innerHTML = '<option value="">모든 거래처</option>' + BK_.rows.filter(function(o){ return (o.status || '진행') === '진행'; }).map(function(o){ return '<option value="' + bkEsc_(o.id) + '">' + bkEsc_(o.name) + '</option>'; }).join('');
+    sel.value = v;
+  }
+  function bkbQuery_(){
+    var y = document.getElementById('bkbYear').value || bkbToday_().slice(0, 4), r = document.getElementById('bkbRange').value, today = bkbToday_(), q = { id: document.getElementById('bkbClient').value, openOnly: document.getElementById('bkbOpen').checked };
+    if (r === 'year') { q.from = y + '-01-01'; q.to = y + '-12-31'; }
+    else if (r === 'late') { q.to = bkbAdd_(today, -1); q.openOnly = true; }
+    else { q.from = today; q.to = bkbAdd_(today, +r || 30); }
+    return q;
+  }
+  function bkbLoad_(){
+    var my = ++BKB_.seq;
+    document.getElementById('bkbRows').innerHTML = '<tr><td colspan="7" style="color:var(--sub);">불러오는 중…</td></tr>';
+    (BK_.loading || bkLoad_() || Promise.resolve()).then(bkbFillClients_);
+    callGas('bkcal_list', bkbQuery_()).then(function(r){
+      if (my !== BKB_.seq) return; // 늦게 온 앞 답은 버림
+      if (!r || !r.ok) { document.getElementById('bkbRows').innerHTML = '<tr><td colspan="7">' + bkEsc_((r && r.error) || '불러오지 못했습니다') + '</td></tr>'; return; }
+      BKB_.rows = r.rows || []; BKB_.stages = r.stages || []; bkbRender_(r.today || bkbToday_());
+    }).catch(function(e){ if (my === BKB_.seq) document.getElementById('bkbRows').innerHTML = '<tr><td colspan="7">' + bkEsc_(e && e.message || e) + '</td></tr>'; });
+  }
+  function bkbRender_(today){
+    var stages = BKB_.stages.length ? BKB_.stages : ['', '자료 요청', '자료 받음', '위하고 입력', '검토', '신고', '납부서 전달', '끝', '해당 없음'];
+    document.getElementById('bkbRows').innerHTML = BKB_.rows.length ? BKB_.rows.map(function(x){
+      var done = x.stage === '끝' || x.stage === '해당 없음', late = !done && x.due < today;
+      var opts = stages.concat(x.stage && stages.indexOf(x.stage) === -1 ? [x.stage] : []).map(function(s){ return '<option value="' + bkEsc_(s) + '"' + (s === x.stage ? ' selected' : '') + '>' + bkEsc_(s || '시작 전') + '</option>'; }).join('');
+      return '<tr data-key="' + bkEsc_(x.key) + '" class="' + (done ? 'done' : '') + '">'
+        + '<td class="' + (late ? 'late' : '') + '" title="' + bkEsc_(x.rawDue && x.rawDue !== x.due ? '법정 날짜 ' + x.rawDue + ' → 토·일·공휴일이라 ' + x.due : x.due) + '">' + bkEsc_(String(x.due).slice(5)) + '(' + bkbDay_(x.due) + ')</td>'
+        + '<td title="' + bkEsc_(x.name + ' ' + x.bid) + '">' + bkEsc_(x.name) + '</td>'
+        + '<td title="' + bkEsc_('근거: ' + x.basis) + '">' + bkEsc_(x.tax) + '</td>'
+        + '<td title="' + bkEsc_(x.period) + '">' + bkEsc_(x.period) + '</td>'
+        + '<td><select data-f="stage" aria-label="단계">' + opts + '</select></td>'
+        + '<td><input type="text" data-f="docs" maxlength="1000" value="' + bkEsc_(x.docs) + '" placeholder="통장 ✓ 카드 ✓ …" title="' + bkEsc_(x.docs || '받은 자료를 적습니다 — 이음챗으로 받은 파일은 저절로 적힙니다') + '"></td>'
+        + '<td><span class="bk-acts">' + (x.needsDocs ? '<button type="button" class="ghost-btn sm" data-act="draft" title="거래처 칸에 맞춘 자료 요청 글 초안">요청 글</button>' : '') + '<button type="button" class="ghost-btn sm" data-act="folder" title="거래처 폴더(정기-기장대행) 안의 이 기간 자료 폴더를 엽니다 — 없으면 만듭니다">폴더</button></span></td></tr>';
+    }).join('') : '<tr><td colspan="7" style="color:var(--sub);">' + (BK_.rows.length ? '이 기간에 기한이 없습니다 — 해를 고르고 「이 해 일정 만들기」를 누르면 거래처 칸으로 기한을 만듭니다.' : '먼저 「거래처」 탭에서 기장 거래처를 올리세요.') + '</td></tr>';
+  }
+  function bkbMake_(){
+    var y = document.getElementById('bkbYear').value, btn = document.getElementById('bkbMake'); btn.disabled = true;
+    document.getElementById('bkbNote').textContent = y + '년 일정을 만드는 중…';
+    callGas('bkcal_make', { year: y }).then(function(r){
+      btn.disabled = false;
+      if (!r || !r.ok) { document.getElementById('bkbNote').textContent = ''; toast((r && r.error) || '만들지 못했습니다'); return; }
+      var notes = []; (r.clients || []).forEach(function(c){ (c.notes || []).forEach(function(n){ notes.push(c.name + ': ' + n); }); });
+      document.getElementById('bkbNote').innerHTML = '<span class="bk-pill">' + bkEsc_(r.year) + '년 — 새 줄 ' + r.added + '개 · 거래처 ' + (r.clients || []).length + '곳' + (r.past ? ' · 이미 지난 기한 ' + r.past + '개는 만들지 않음' : '') + '</span>'
+        + (notes.length ? '<span title="' + bkEsc_(notes.join('\n')) + '">살펴볼 것 ' + notes.length + '가지: ' + bkEsc_(notes.slice(0, 3).join(' / ')) + (notes.length > 3 ? ' …' : '') + '</span>' : '');
+      document.getElementById('bkbRange').value = 'year'; bkbLoad_();
+    }).catch(function(e){ btn.disabled = false; document.getElementById('bkbNote').textContent = ''; toast(String(e && e.message || e)); });
+  }
+  function bkbSet_(key, patch, el){
+    if (el) el.disabled = true;
+    callGas('bkcal_set', Object.assign({ key: key }, patch)).then(function(r){
+      if (el) el.disabled = false;
+      if (!r || !r.ok) { toast((r && r.error) || '저장하지 못했습니다'); return; }
+      var x = BKB_.rows.filter(function(o){ return o.key === key; })[0]; if (x) Object.assign(x, r.row);
+      var tr = el && el.closest('tr'); if (tr) tr.classList.toggle('done', r.row.stage === '끝' || r.row.stage === '해당 없음');
+      toast('저장했습니다');
+    }).catch(function(e){ if (el) el.disabled = false; toast(String(e && e.message || e)); });
+  }
+  function bkbDraft_(key){
+    callGas('bkcal_draft', { key: key }).then(function(r){
+      if (!r || !r.ok) { toast((r && r.error) || '초안을 만들지 못했습니다'); return; }
+      BKB_.draft = { key: key, clientId: r.clientId, name: r.name, hasRoom: r.hasRoom };
+      document.getElementById('bkbDraftT').textContent = '자료 요청 글 초안 — ' + r.name + (r.clientId ? '' : ' (고객관리와 안 이어져 이음챗 방을 열 수 없음 — 「거래처」 탭에서 고객관리와 이으세요)');
+      document.getElementById('bkbDraftText').value = r.text;
+      document.getElementById('bkbDraftEum').disabled = !r.clientId;
+      var box = document.getElementById('bkbDraft'); box.hidden = false; box.scrollIntoView({ block: 'nearest' });
+    }).catch(function(e){ toast(String(e && e.message || e)); });
+  }
+  // ㉥ 처음엔 초안까지 — 이음챗 방 입력칸에 넣고, 보내기는 세무사님이
+  function bkbDraftEum_(){
+    var d = BKB_.draft, text = document.getElementById('bkbDraftText').value.trim(); if (!d || !d.clientId || !text) return;
+    if (!d.hasRoom && !confirm(d.name + ' 님 이음챗 방이 아직 없습니다. 방을 열면 고객께 이음챗 안내 문자가 갑니다. 열고 초안을 넣을까요?')) return;
+    var btn = document.getElementById('bkbDraftEum'); btn.disabled = true;
+    callGas('eum_admin', { op: 'open', clientId: d.clientId }).then(function(r){
+      btn.disabled = false;
+      if (r && r.needPhone) { toast(d.name + ' 님은 고객관리에 휴대폰 번호가 없어 방을 열 수 없습니다 — 「복사」로 쓰세요'); return; }
+      if (!r || !r.success || !r.pid) { toast((r && r.error) || '이음챗 방을 열지 못했습니다'); return; }
+      var key = d.key;
+      if (typeof nxEumDraft_ !== 'function' || !nxEumDraft_(r.pid, text)) { toast('이음챗 화면을 열지 못했습니다 — 「복사」로 쓰세요'); return; }
+      var cur = BKB_.rows.filter(function(o){ return o.key === key; })[0];
+      if (key && cur && !cur.stage) bkbSet_(key, { stage: '자료 요청' }, null); // 시작 전 줄만 「자료 요청」으로 — 이미 더 간 단계는 되돌리지 않음(보내지 않으시면 진행판에서 되돌리세요)
+    }).catch(function(e){ btn.disabled = false; toast(String(e && e.message || e)); });
+  }
+  function bkbFolder_(key, btn){
+    var w = null; try { w = window.open('', '_blank'); } catch (e) { w = null; } // 답을 기다리면 새 창이 막혀서 먼저 연다
+    btn.disabled = true;
+    callGas('bkcal_folder', { key: key }).then(function(r){
+      btn.disabled = false;
+      if (!r || !r.ok) { if (w) w.close(); toast((r && r.error) || '폴더를 열지 못했습니다'); return; }
+      if (w) w.location.href = r.url; else toast('폴더: ' + r.name);
+    }).catch(function(e){ btn.disabled = false; if (w) w.close(); toast(String(e && e.message || e)); });
   }
 </script>

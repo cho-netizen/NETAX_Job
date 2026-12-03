@@ -19,7 +19,7 @@ var BK_COLS_ = [
   ['고정자산·감가상각', 'fixedAssets'], ['재고 관리', 'inventory'], ['차입금', 'loans'],
   ['급여 지급 방식·주기', 'payroll'], ['퇴직금 적립', 'severance'], ['자료 제출 방식·주기', 'docCycle'], ['회계프로그램 사용', 'acctProgram'],
   ['홈택스 수임동의일', 'hometaxConsent'], ['위하고 회사코드', 'wehagoCode'], ['기장료(월)', 'feeMonthly'], ['조정료', 'feeAdjust'], ['CMS 자동이체', 'cms'],
-  ['수임일', 'startDate'], ['해임일', 'endDate'], ['상태', 'status'], ['사업자 상태 확인', 'ntsStatus'], ['메모', 'memo'], ['고친 날', 'updated'], ['고친 이', 'updatedBy']
+  ['수임일', 'startDate'], ['해임일', 'endDate'], ['상태', 'status'], ['사업자 상태 확인', 'ntsStatus'], ['메모', 'memo'], ['고친 날', 'updated'], ['고친 이', 'updatedBy'], ['거래처 폴더', 'folderId'] // [2026-12-03 진행판] 맨 끝에 더함 — 이미 만든 시트의 칸 차례가 안 어긋나게
 ];
 var BK_KEYS_ = BK_COLS_.map(function (c) { return c[1]; });
 var BK_HEAD_ = BK_COLS_.map(function (c) { return c[0]; });
@@ -82,6 +82,7 @@ function bk_book_() {
       });
     } catch (e) {}
   }
+  try { if (sh.getLastColumn() < BK_HEAD_.length) sh.getRange(1, 1, 1, BK_HEAD_.length).setValues([BK_HEAD_]).setFontWeight('bold').setHorizontalAlignment('center').setBackground('#e8f0fe'); } catch (e) {} // 칸을 더한 뒤 예전 시트의 머리줄 맞추기
   var ppl = bk_tab_(ss, '주주·임원', BK_PEOPLE_HEAD_, [80, 60, 100, 100, 90, 90, 100, 90, 200]);
   var hist = bk_tab_(ss, '변동 이력', BK_HIST_HEAD_, [80, 90, 90, 420, 70]);
   return { ss: ss, sh: sh, ppl: ppl, hist: hist, url: ss.getUrl() };
@@ -130,7 +131,7 @@ function bk_save_(body) {
     var prevStatus = cur ? (cur.status || '진행') : ''; // cur와 o는 같은 물건이라 고치기 전 상태를 먼저 적어 둠
     var o = cur || { id: bk_nextId_(rows) };
     BK_KEYS_.forEach(function (k) {
-      if (k === 'id' || k === 'updated' || k === 'updatedBy' || k === 'ntsStatus') return;
+      if (k === 'id' || k === 'updated' || k === 'updatedBy' || k === 'ntsStatus' || k === 'folderId') return;
       if (inRow[k] === undefined) return;
       var v = bk_str_(inRow[k], k === 'memo' ? 2000 : 300);
       if (BK_CHOICES_[k] && v && BK_CHOICES_[k].indexOf(v) === -1) v = bk_str_(v, 60); // 목록 밖 값도 받되 짧게(시트에서 바로 고치신 값 존중)
