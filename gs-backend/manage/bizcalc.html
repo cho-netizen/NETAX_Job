@@ -57,6 +57,7 @@
         <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
           <button type="button" class="save-btn sm" id="bzSave">진행판에 저장</button>
           <button type="button" class="ghost-btn sm" id="bzPrint">신고서 모양으로 보기·인쇄</button>
+          <span style="display:inline-flex; gap:4px; align-items:center;" data-only="일반"><select id="bzCmpLane" aria-label="간이라면 업종" style="font-size:12px; padding:3px 4px; border:1px solid var(--line); border-radius:6px; background:var(--panel); color:inherit; max-width:150px;"><option value="소매">간이 업종: 소매·음식 15%</option><option value="제조">제조·농림어업 20%</option><option value="숙박">숙박 25%</option><option value="건설">건설·운수·그 밖 서비스 30%</option><option value="금융">금융·전문·부동산임대 40%</option></select><button type="button" class="ghost-btn sm" id="bzCmp" title="지금 적은 일반과세자 숫자로 간이과세자라면 얼마인지 나란히 셉니다(간이 전환 검토)">일반↔간이 견주기</button></span>
           <button type="button" class="ghost-btn sm" id="bzReset">입력 지우기</button>
         </div>
         <div id="bzNotes"></div>
@@ -124,6 +125,7 @@
     document.getElementById('bzMini').addEventListener('click', function(e){ if (e.target.closest('[data-bz-go]')) document.getElementById('bzSum').scrollIntoView({ block: 'start' }); });
     document.getElementById('bzSave').addEventListener('click', bzSave_);
     document.getElementById('bzPrint').addEventListener('click', bzPrint_);
+    document.getElementById('bzCmp').addEventListener('click', bzCompare_);
     document.getElementById('bzReset').addEventListener('click', function(){ if (!confirm('입력한 숫자를 모두 지울까요?')) return; bzFill_({}); bzCalc_(); });
   }
   function bzComma_(el){ var v = el.value.replace(/[^\d\-]/g, ''); if (!v || v === '-') { el.value = v; return; } var neg = v.charAt(0) === '-'; v = v.replace(/-/g, ''); var p = el.selectionStart, before = el.value.length; el.value = (neg ? '-' : '') + Number(v).toLocaleString('ko-KR'); try { var q = p + (el.value.length - before); el.setSelectionRange(q, q); } catch (e) {} }
@@ -196,6 +198,31 @@
       if (!r || !r.ok) { alert((r && r.error) || '저장하지 못했습니다'); return; }
       document.getElementById('bzNotes').insertAdjacentHTML('afterbegin', '<div class="bz-note">저장했습니다 — 진행판 「계산 세액」 ' + bzFmt_(r.row && r.row.calc) + '원 · 기간 폴더 <a href="' + bzEsc_(r.fileUrl) + '" target="_blank" rel="noopener">' + bzEsc_(r.fileName) + '</a>' + (r.flag ? '<br>⚠ ' + bzEsc_(r.flag) : (r.row && r.row.amt ? ' · 위하고 서류 세액과 같습니다' : '')) + '</div>');
     }).catch(function(e){ b.disabled = false; b.textContent = '진행판에 저장'; alert(e && e.message || e); });
+  }
+  // [B 부가세 ⑤ 견주기] 일반과세자 숫자 그대로 간이과세자라면 — 공급대가 = 공급가액 + 세액(10%), 매입 세금계산서·카드 수취분은 공급가액 + 세액.
+  //  세액만 견줌: 간이가 될 수 있는지(1억4백만원·배제 업종·법인 아님 — 지침 부가_간이과세 2절)는 따로 본다.
+  function bzCompare_(){
+    if (bzType_() !== '일반') { alert('일반과세자 숫자를 적은 뒤 견줍니다 — 과세유형을 「일반과세자」로 두세요.'); return; }
+    var gi = bzInput_(), g = bizVatCalc(gi); if (!g.ok) return;
+    var lanes = { '소매':'소매·음식점 15%','제조':'제조·농림어업 20%','숙박':'숙박 25%','건설':'건설·운수·정보통신·그 밖의 서비스 30%','금융':'금융보험·전문과학·부동산임대 40%' };
+    var pick = document.getElementById('bzCmpLane').value; if (!lanes[pick]) return;
+    var S = gi.매출 || {}, Q = gi.매입 || {}, G = gi.경감 || {}, n = function(v){ return Number(v) || 0; };
+    var taxable = n(S.과세세금계산서) + n(S.매입자발행) + n(S.카드현금영수증) + n(S.과세기타) + n(S.예정누락과세);
+    var buy = n(Q.일반공급가액) + n(Q.일반세액) + n(Q.고정공급가액) + n(Q.고정세액) + n(Q.카드일반공급가액) + n(Q.카드일반세액) + n(Q.카드고정공급가액) + n(Q.카드고정세액);
+    var si = { 갈래: '간이', 기간: { 구분: (gi.기간 || {}).구분 === '예정' ? '확정' : ((gi.기간 || {}).구분 || '확정'), 연: (gi.기간 || {}).연, 신고일: (gi.기간 || {}).신고일 },
+      업종: [{ 갈래: pick, 공급대가: Math.round(taxable * 1.1) }], 영세세금계산서: n(S.영세세금계산서), 영세기타: n(S.영세기타) + n(S.예정누락영세),
+      공제: { 세금계산서수취공급대가: buy, 직접전자신고: !!(gi.사업자 || {}).직접전자신고, 카드매출: n(G.카드발행금액), 카드공제올해받은것: n(G.카드공제올해받은것) } };
+    var s = bizVatCalc(si); if (!s.ok) return;
+    var gd = g.요약.낼세액, sd = s.요약.낼세액, d = gd - sd;
+    var corp = !(gi.사업자 || {}).개인, over = s.요약.공급대가 >= 104000000;
+    var h = '<div class="bz-note' + (corp || over ? ' warn' : '') + '"><b>일반↔간이 견주기</b>(같은 거래, 간이 업종 ' + bzEsc_(lanes[pick]) + ')<br>'
+      + (corp ? '⚠ 「개인사업자」 표시가 없습니다 — 법인은 간이과세자가 될 수 없습니다(부가가치세법 §61① 「개인사업자」).<br>' : '')
+      + (over ? '⚠ 이 기간 공급대가만으로도 1억4백만원 이상 — 직전 연도 공급대가가 기준이라 간이가 되기 어렵습니다(시행령 §109①).<br>' : '')
+      + '일반과세자: 낼 세액 ' + bzFmt_(gd) + '원 · 간이과세자라면: ' + (s.요약.면제 ? '납부의무 면제 — ' : '') + '낼 세액 ' + bzFmt_(sd) + '원 → '
+      + (d > 0 ? '간이가 ' + bzFmt_(d) + '원 적음' : d < 0 ? '일반이 ' + bzFmt_(-d) + '원 적음(간이는 환급이 없음)' : '같음')
+      + '<br>간이 공급대가 ' + bzFmt_(s.요약.공급대가) + '원(공급가액 + 10%)'
+      + '. 세액만 견준 것입니다 — 간이가 될 수 있는지(직전 연도 공급대가 1억4백만원 미만·간이 배제 업종 아님·개인)와 세금계산서 발급 제약은 지침 「부가_간이과세」 2절로 따로 봅니다.</div>';
+    document.getElementById('bzNotes').insertAdjacentHTML('afterbegin', h);
   }
   // 신고서 모양 — 서식 1쪽 칸 차례(일반 21호·간이 44호)와 4쪽 명세 가운데 숫자가 있는 줄
   function bzPrint_(){
