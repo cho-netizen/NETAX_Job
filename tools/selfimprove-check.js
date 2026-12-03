@@ -134,6 +134,9 @@ ok(/셀프개선 급함 새로/.test(e3.ctx.si_briefLine_()), '브리핑 줄 ' +
 e3.day('2026-12-04'); e3.ctx.si_sync_(R({})); ok(e3.ctx.si_briefLine_() === '', '다음 날엔 새 급함 없으면 줄 없음');
 // 15. 주간 루틴 안 돎 주 수
 let e4 = env(); e4.routine({ date: '2026-11-12' }); s = e4.ctx.si_sync_(R({})); ok(s.routine && s.routine.weeks === 3, '주간 루틴 3주째 ' + JSON.stringify(s.routine));
+// 15-2. 씨앗 — 그 커밋이 이미 운영에 반영됐으면 처음부터 반영됨
+let e8 = env(); e8.ctx.commRecentChanges_ = () => [{ at: '2026-12-03', sha: 'aea0334', msg: '넥스작업의 GAS화' }];
+e8.ctx.si_sync_(R({})); ok(e8.rows().filter(o => /^man:gasify:[TB]/.test(o.fp) && o.status === '반영됨' && o.shipped === '2026-12-03').length === 9, '이미 반영된 커밋 씨앗은 반영됨');
 // 16. 화면 목록 받기 — 지문은 안 보냄
 const got = e.ctx.si_get_({}); ok(got.ok && got.rows.length && got.rows.every(o => !('fp' in o)) && got.summary.url, '화면 목록');
 // 17. 실제 보고서(있으면) — 묶임 확인

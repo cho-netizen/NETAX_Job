@@ -151,9 +151,12 @@ var SI_GASIFY_KEEP_ = [
 function si_seedRows_(rows, today) {
   var have = {}; rows.forEach(function (o) { have[o.fp] = 1; });
   var add = function (o) { if (have[o.fp]) return; o.id = si_nextId_(rows); rows.push(o); have[o.fp] = 1; };
+  // 그 커밋이 이미 운영에 반영됐으면(최근 바뀐 기능 기록에 있음 — 12-03 운영 @1509·@1510) 처음부터 「반영됨」
+  var shipped = '';
+  try { (typeof commRecentChanges_ === 'function' ? commRecentChanges_() : []).forEach(function (c) { if (String(c.sha || '').slice(0, 7) === 'aea0334') shipped = String(c.at || today).slice(0, 10); }); } catch (e) {}
   SI_GASIFY_SEED_.forEach(function (s) {
     add({ src: '넥스작업 GAS화', fp: 'man:gasify:' + s[0], text: '넥스작업 GAS화 ' + s[0] + ' — ' + s[1] + ' (전수조사 12-03 「당장 됨·보완하면 됨」)', who: 'Claude', pri: 2,
-      status: '고치는 중', why: '가지 claude/nex-gasify에 고쳐 둠 — 운영 반영 기다림', effect: '그 넥스 일 유료 호출이 줄었는지 — 비용 기록으로 세무사님·Claude 확인', first: today, last: today, seen: 1, req: '', commit: 'aea03342', shipped: '', confirmed: '', changed: today });
+      status: shipped ? '반영됨' : '고치는 중', why: shipped ? '' : '가지 claude/nex-gasify에 고쳐 둠 — 운영 반영 기다림', effect: '그 넥스 일 유료 호출이 줄었는지 — 비용 기록으로 세무사님·Claude 확인', first: today, last: today, seen: 1, req: '', commit: 'aea03342', shipped: shipped, confirmed: '', changed: today });
   });
   SI_GASIFY_KEEP_.forEach(function (s) {
     add({ src: '넥스작업 GAS화', fp: 'man:gasify:' + s[0], text: '넥스작업 GAS화 ' + s[0] + ' — ' + s[1], who: 'Claude', pri: 3, status: '닫음',

@@ -5323,7 +5323,6 @@ function dispatchClientAction0_(body) {
   if (body.action === 'doc_parse_text') return jsonResponse(docParseCapturedText_(body));
   if (body.action === 'doc_parse_image') return jsonResponse(docParseImage_(body)); // 캡처 이미지 → 무료 OCR → 규칙(토큰 0) // 확장프로그램 화면 글자(Alt+Shift+C) 정리 — OCR 없이 규칙만(토큰 0)
   if (body.action === 'doc_parse_multi') return jsonResponse(docParseMulti_(body)); // 여러 서류 함께 정리 + 대조표(토큰 0)
-  if (body.action === 'tc_extract_case_docs') return jsonResponse(tc_extractCaseDocs_(body));
   if (body.action === 'cx_ai_report') return jsonResponse(cxAiReport_(body)); // [2026.10.18 교차검증 2번] 사건처리 AI 판단 정기 점검(규칙 후보·되돌림 경고·추이, 토큰 0)
   if (body.action === 'tc_rule_transfer_facts') return jsonResponse(tc_ruleTransferFacts_(body)); // 양도세 자동채우기 규칙 먼저(토큰 0)
   if (body.action === 'tc_rule_inheritance_facts') return jsonResponse(tc_ruleInheritanceFacts_(body)); // 상속세 자동채우기 규칙 먼저(토큰 0)
@@ -16529,41 +16528,47 @@ function client_listFilesRecursive_(folder, depth, maxFiles, out) {
 // "잠재 고객이 될 관계만" 남기기로 확정 — 매수인·매도인·공동상속인·배우자처럼 나중에 직접
 // 고객이 될 수 있는 거래당사자·가족만 뽑고, 중개인·법무사·세무사·임차인 등은 프롬프트에서
 // 명시적으로 제외한다.
-function client_extractNamesFromFilenames_(caseLabel, knownNames, fileObjs, apiKey) {
-  if (!fileObjs.length) return [];
-  const filenames = fileObjs.map(function (f) { return f.name; });
-  const prompt = '아래는 세무사 사무실의 사건(' + caseLabel + ') 폴더 안에 있는 파일 이름 목록이다. ' +
-    '이미 알려진 당사자(등록 대상 아님): ' + (knownNames.join(', ') || '없음') + '. ' +
-    '이 파일 이름들 중에 사람 이름으로 보이면서, 앞으로 이 세무사 사무실의 잠재 고객이 될 수 있는 ' +
-    '거래당사자·관계인(예: 양도인/양수인/매수인/매도인/증여인/수증인/공동상속인/배우자/가족/동업자 등)만 골라라. ' +
-    '부동산중개인·법무사·세무사·은행담당자·임차인처럼 이 거래의 서비스 제공자이거나 잠재 고객이 될 ' +
-    '가능성이 낮은 사람은 절대 포함하지 마라. 확실하지 않으면 포함하지 마라(파일 종류·번호 등은 이름이 아니다). ' +
-    '다른 설명 없이 정확히 이 형식의 JSON만 답하라: ' +
-    '{"items": [{"성명": "이름", "관계": "추정 관계(예: 공동상속인)"}]}. ' +
-    '해당하는 사람이 없으면 {"items": []}로 답하라.\n\n파일 목록:\n' + filenames.join('\n');
-  const response = UrlFetchApp.fetch('https://api.anthropic.com/v1/messages', {
-    method: 'post',
-    contentType: 'application/json',
-    headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
-    payload: JSON.stringify({
-      model: LIGHT_MODEL, max_tokens: 500,
-      messages: [{ role: 'user', content: prompt }]
-    }),
-    muteHttpExceptions: true
+// [2026-12-03 넥스작업의 GAS화 B4] 파일 이름에서 「고객이 될 수 있는 사람 이름」 찾기 — 예전엔 가벼운 AI(LIGHT_MODEL)에게 파일 이름 목록을 보냈다.
+//  이제 낱말표로 GAS가 찾는다(0원): 성씨로 시작하는 한글 2~4자 · 서류·지명·은행 낱말은 뺌 · 붙어 쓴 서류 낱말(「홍길동계약서」)은 떼어 냄 ·
+//  중개·법무·세무·은행·임차 낱말이 든 파일 이름의 이름은 뺌(9-19 「잠재 고객이 될 관계만」) · 관계 낱말(매수인·배우자·상속인 …)이 같은 이름에 있으면 그 관계.
+//  확실하지 않으면 넣지 않는다: 세 글자 이름은 그대로, 두·네 글자는 관계 낱말이 있거나 파일 둘 이상에 나올 때만. 등록은 지금처럼 세무사님이 체크하신 것만
+var CLIENT_NAME_SURNAMES_ = '김이박최정강조윤장임한오서신권황안송류유전홍고문양손배백허남심노하곽성차주우구민진나지엄채원천방공현함변염여추도소석선설마길연위표명기반라왕금옥육인맹제모탁국어은편용예경봉사부';
+var CLIENT_NAME_STOP_ = /^(이전|이체|이자|이의|이음|이사|이혼|정산|정본|정정|정관|정보|정기|조사|조합|조회|조정|최종|최초|최고|신고|신청|신규|신한|신탁|한국|한도|강남|강서|강동|고객|고지|장부|장례|전입|전세|전체|전용|전자|주택|주소|주민|주식|지급|지분|지번|지목|문서|문답|박스|서류|서울|서명|성남|송금|송파|안내|안양|양도|양수|오피|유치|임대|임야|임차|원본|원천|원금|인감|인천|인증|위임|도장|등기|통장|부동산|부산|부가|부담|사본|사업|사망|사진|사전|상속|상가|소득|소명|수용|수원|증여|진술|진단|차용|채권|채무|하나|한남|허가|현금|현황|확인|황금|국민|국세|우리|우체|농협|기업|기타|기본|공시|공제|공동|공부|공인|남편|노원|도봉|마포|명세|변경|변동|분양|분할|선물|설명|세무|세금|세대|세액|손실|연금|연부|예금|용산|은행|금융|금액|가족|구청|구로|모친|부친|배우|백화|반환|방문|채무|천안|표준|함께|경기|경정|계약|계좌|권리|김포|김해|여의|염창|제출|제주|평가|평택|합의|화성|회보|회사|매매|매도|매수|명의|민원|민법|법인|법무|보상|보험|보고|복사|신분|유류|지방|중개|등기|원천|정리|최근|추가|추정|통지|표지|한부|합본|조합원|임대차|부모|자녀)/;
+var CLIENT_NAME_DOC_SUFFIX_ = /(계약서|매매계약서|증여계약서|등본|초본|통장|사본|영수증|증명서|확인서|신분증|등기부|위임장|인감|주민등록|가족관계|기본증명|신고서|내역|자료|서류|사진|님)$/;
+var CLIENT_NAME_REL_ = [['공동상속인', '공동상속인'], ['피상속인', '피상속인'], ['상속인', '상속인'], ['매수인', '매수인'], ['매도인', '매도인'], ['양수인', '양수인'], ['양도인', '양도인'],
+  ['수증자', '수증자'], ['수증인', '수증자'], ['증여자', '증여자'], ['증여인', '증여자'], ['배우자', '배우자'], ['남편', '배우자'], ['아내', '배우자'], ['장남', '자녀'], ['차남', '자녀'], ['장녀', '자녀'],
+  ['차녀', '자녀'], ['아들', '자녀'], ['자녀', '자녀'], ['모친', '부모'], ['부친', '부모'], ['동업자', '동업자'], ['공동명의', '공동명의자']];
+var CLIENT_NAME_NOT_CLIENT_ = /중개|법무|세무사|회계사|은행|임차|세입자|감정평가|변호사/;
+// 사람 이름이 아니라 흔한 낱말인가 — 낱말표 앞머리(「부동산」·「정산」)로 시작하고 남은 것이 없거나 낱말 꼬리(세·서·증·금 …)뿐이면 낱말(「주민세」·「정산서」).
+//  「정기현」처럼 남은 한 글자가 이름 글자면 이름으로 둔다
+function clientNameIsWord_(run) {
+  const m = CLIENT_NAME_STOP_.exec(run); if (!m) return false;
+  const rest = run.slice(m[0].length);
+  return rest.length !== 1 || /^(세|서|증|금|산|자|인|권|료|액|가|비|청|고|록|역|본|단|분|차|택|장|표|부|지|일|물|주|건)$/.test(rest);
+}
+function client_extractNamesFromFilenames_(caseLabel, knownNames, fileObjs) {
+  if (!fileObjs || !fileObjs.length) return [];
+  const known = (knownNames || []).map(function (n) { return String(n || '').replace(/\s+/g, ''); }).filter(Boolean);
+  const found = {}; // 이름 → { files: {파일: 1}, rel, len }
+  fileObjs.forEach(function (f) {
+    const nm = String(f && f.name || '').replace(/\.[A-Za-z0-9]{2,5}$/, '');
+    if (!nm || CLIENT_NAME_NOT_CLIENT_.test(nm)) return;
+    let rel = ''; for (let i = 0; i < CLIENT_NAME_REL_.length; i++) if (nm.indexOf(CLIENT_NAME_REL_[i][0]) !== -1) { rel = CLIENT_NAME_REL_[i][1]; break; }
+    const runs = nm.match(/[가-힣]+/g) || [];
+    runs.forEach(function (run0) {
+      let run = run0;
+      for (let i = 0; i < CLIENT_NAME_REL_.length; i++) { const w = CLIENT_NAME_REL_[i][0]; if (run.indexOf(w) === 0 && run.length > w.length) run = run.slice(w.length); else if (run.length > w.length && run.slice(-w.length) === w) run = run.slice(0, -w.length); }
+      let glued = false; for (let k = 0; k < 3; k++) { const m = CLIENT_NAME_DOC_SUFFIX_.exec(run); if (m && run.length - m[0].length >= 2) { run = run.slice(0, run.length - m[0].length); glued = true; } else break; }
+      if (run.length < 2 || run.length > 4) return;
+      const sur =CLIENT_NAME_SURNAMES_.indexOf(run.charAt(0)) !== -1 || /^(황보|남궁|제갈|선우|독고)/.test(run);
+      if (!sur || clientNameIsWord_(run)) return;
+      if (known.indexOf(run) !== -1 || String(caseLabel || '').replace(/\s+/g, '').indexOf(run) === 0) return;
+      const o = found[run] || (found[run] = { files: {}, rel: '', glued: false });
+      o.files[nm] = 1; if (rel && !o.rel) o.rel = rel; if (glued) o.glued = true;
+    });
   });
-  const json = JSON.parse(response.getContentText());
-  ai_logDirect_(json, LIGHT_MODEL, 'names', '고객관리 파일명 이름 찾기 — ' + String(caseLabel || '').slice(0, 30));
-  if (json.error) throw new Error(json.error.message || 'AI 호출 실패');
-  const text = (json.content && json.content[0] && json.content[0].text) || '';
-  const match = text.match(/\{[\s\S]*\}/);
-  if (!match) return [];
-  try {
-    const parsed = JSON.parse(match[0]);
-    if (!Array.isArray(parsed.items)) return [];
-    return parsed.items
-      .filter(function (it) { return it && String(it.성명 || '').trim(); })
-      .map(function (it) { return { 성명: String(it.성명).trim(), 관계: String(it.관계 || '').trim() }; });
-  } catch (e) { return []; }
+  return Object.keys(found).filter(function (n) { const o = found[n]; return n.length === 3 || o.rel || Object.keys(o.files).length >= 2; })
+    .map(function (n) { return { 성명: n, 관계: found[n].rel || '파일 이름에 나온 사람(관계 모름)' }; });
 }
 
 
@@ -16586,8 +16591,7 @@ function client_parseCaseFolderName_(folderName) {
 // 있으면 고객명·납세자를 "이미 아는 이름"으로 AI에 알려주고, 없으면(레거시 미연결 폴더)
 // 폴더 이름 자체를 사건명으로 쓰고 이미 아는 이름 없이 AI에게 맡긴다.
 function client_scanCaseFilesForNames(params) {
-  const apiKey = PropertiesService.getScriptProperties().getProperty('ANTHROPIC_API_KEY');
-  if (!apiKey) return { success: false, message: 'ANTHROPIC_API_KEY가 설정되어 있지 않습니다.' };
+  // [2026-12-03 넥스작업의 GAS화 B4] 이름 찾기는 GAS 낱말표(client_extractNamesFromFilenames_) — AI 열쇠가 필요 없다
 
   // [2026.09.19] 진행상태(사건 전체 목록 포함)는 스크립트 속성이 아니라 캐시서비스에 둔다 —
   // 스크립트 속성은 값 하나에 9KB 한도가 있어 사건이 조금만 많아도 곧바로 넘치지만, 캐시는
@@ -16674,7 +16678,7 @@ function client_scanCaseFilesForNames(params) {
     if (!fileObjs.length) continue;
     const knownNames = [c.고객명, c.납세자].filter(function (n) { return n; });
     let items;
-    try { items = client_extractNamesFromFilenames_(c.사건명, knownNames, fileObjs, apiKey); } catch (err) { continue; }
+    try { items = client_extractNamesFromFilenames_(c.사건명, knownNames, fileObjs); } catch (err) { continue; }
     items.forEach(function (item) {
       // 이름이 나온 파일 중 실제로 열어볼 수 있는 걸 그 사람 몫으로 한 번 더 열어 상세정보를
       // 찾는다 — 파일명에 그 이름이 들어간 첫 번째 파일만 시도한다(여러 개면 비용만 커짐).
@@ -22668,9 +22672,7 @@ function selfCheckLast_() {
 //  ① 사건 폴더의 서류를 구글 무료 OCR로 글자로 만든다(0원, 현금영수증 64장 시험에서 숫자 정확) — 6시간 기억해 다시 돌릴 땐 즉시.
 //  ② AI(Sonnet)에게는 그 글자와 채울 칸 목록만 한 번에 보낸다(도구·긴 지시문 없음) — "어느 숫자가 양도가액인가" 같은 판단만 맡긴다.
 // ============================================================
-const TC_EXTRACT_MAX_FILES_ = 25;
-const TC_EXTRACT_FILE_CHARS_ = 9000;
-const TC_EXTRACT_TOTAL_CHARS_ = 90000;
+// (서류에서 계산 칸 찾기 상수 셋은 12-03 그 입구와 함께 걷음)
 // [2026.10.15 일괄점검 ①] 글자인식 결과 영구 기억 — 6시간 캐시만으로는 서류 200개짜리 사건을 매번 처음부터 다시 읽어야 해서(한 건 10~40초)
 //  폴더 서류를 다 읽지 못하고 잘랐다. 업무관리자 폴더의 "_글자인식기억"에 파일ID+수정시각 이름으로 글자를 남겨 두고 다음부터 그대로 쓴다(토큰 0).
 function tcOcrStoreFolder_() {
@@ -23468,7 +23470,8 @@ function cpWatchCase_(c, opt) {
     fp1[f.id] = { n: f.name, d: f.dir || '', s: Number(f.size) || 0, m: Number(f.modified) || 0 };
     if (first) return;
     const o = fp0[f.id];
-    const own = cpNexWroteSame_(sv0, f); // [2026.10.30 비용] 넥스가 저장한 그 판이면 넥스는 이미 안다 — 미리 읽기 대상에서 뺀다(장부 다시 모으기는 그대로)
+    // [2026-12-02] 보관 폴더(_이전판·_원본사진·_나누기전 등) 안의 파일은 사본 — 넥스가 검토서를 갱신하면 직전 판이 「_이전판」에 새 파일로 생기는데, 그것을 새 서류로 읽어 옛 결론을 다시 보고했다(실사건 12-02 23:20)
+    const own = cpNexWroteSame_(sv0, f) || (typeof nfKeepDir_ === 'function' && nfKeepDir_(f.dir)); // [2026.10.30 비용] 넥스가 저장한 그 판이면 넥스는 이미 안다 — 미리 읽기 대상에서 뺀다(장부 다시 모으기는 그대로)
     // [2026.11.28 저절로 정리] 저절로 정리가 이름만 바꾼 판·넥스가 이미 본 사진으로 만든 PDF — 내용이 같으니 넥스를 다시 깨우지 않는다(이름 바뀜은 「옮김」으로)
     const tidyOwn = !!(sv0.tidyOwn && Number(sv0.tidyOwn[f.id]) === (Number(f.modified) || 0));
     if (tidyOwn && o && o.s === (Number(f.size) || 0)) { if (o.n !== f.name || o.d !== (f.dir || '')) changes.push({ at: now, kind: '옮김', id: f.id, name: f.name, dir: f.dir || '', m: Number(f.modified) || 0, nexSeen: true, from: (o.d ? o.d + '/' : '') + o.n, by: 'GAS 정리' }); return; }
@@ -23489,6 +23492,8 @@ function cpWatchCase_(c, opt) {
     }
   });
   if (changes.length) caseProcHypTextsForget_(c.id); // [2026.10.28 속도 B] 메모·의뢰서가 바뀌었을 수 있다
+  // [2026-12-02 저절로 이어 하기] 검토서를 쓰는 중인 사건에 새·바뀐 서류가 오면 줄에 적는다 — 1분 틱(nfRun_)이 조용해진 뒤 넥스에게 검토를 잇게 한다(NexFollow.js)
+  try { if (!first && changes.length && typeof nfNote_ === 'function') nfNote_(c, files, changes); } catch (e) {}
   // [2026.12.01] 저절로 정리 줄 — 감시가 찾은 새·바뀜·옮겨 온 사진·PDF의 폴더(처음 대조면 뜻 없는 이름 폴더). 수정 시각이 옛 파일(스캔·PC에서 넣음)도 정리되게
   try { if (typeof atWatchNote_ === 'function' && (first || changes.length)) atWatchNote_(c, files, changes, first); } catch (e) {}
   // [2026.11.13 5차 라] 폴더에 없는 파일의 장부 줄 — 실사건 장부에 옮기거나 이름이 바뀐 파일 셋의 줄이 남아 넥스가 "파일이 없어 못 읽음"을 세무사님께 넘겼다
@@ -23560,7 +23565,7 @@ function cpNexChatNote_(c, text, tag) {
     let conv = null;
     if (mine) { try { conv = JSON.parse(DriveApp.getFileById(mine.fileId).getBlob().getDataAsString('UTF-8')) || null; } catch (e) { conv = null; } }
     if (!conv || !Array.isArray(conv.messages)) conv = { title: '넥스 미리 읽기 — ' + String(c.사건명 || c.고객명 || '').slice(0, 30), caseId: c.id, caseName: c.사건명 || '', caseFolderId: c.폴더ID || '', messages: [] };
-    conv.messages.push({ role: 'assistant', content: '🤖 ' + (tag || '넥스 미리 읽기') + '(' + caseProcNow_() + ') — ' + String(text).slice(0, 1200), preread: true });
+    conv.messages.push({ role: 'assistant', content: (/^GAS/.test(String(tag || '')) ? '⚙ ' : '🤖 ') + (tag || '넥스 미리 읽기') + '(' + caseProcNow_() + ') — ' + String(text).slice(0, 1200), preread: true }); // [2026-12-03 넥스작업의 GAS화] GAS가 쓴 줄은 ⚙(넥스 🤖과 눈으로 구분 — 공통원칙 1절)
     const r = ai_convSave({ conversation: conv, bg: true }); // [2026.11.13 5차 재점검 E] 뒤 일 글 — 세무사님 창을 「다른 창에서 이어졌습니다」로 막지 않게
     return { ok: !!(r && r.success), id: r && r.id };
   } catch (e) { return { ok: false, error: String(e && e.message || e).slice(0, 120) }; }
@@ -23582,6 +23587,8 @@ function nxDocAutoSave_(body) {
   return /반영|수정|고쳐|고치|작성|저장|업데이트|갱신|합치|합쳐|넣어|삽입|추가|바꿔|바꾸|정리|보완/.test(t);
 }
 var CP_NEXQ_PENDING_ = 'cp_nexq_pending', CP_NEXQ_SUPPRESS_ = false;
+// [2026-12-02] 뒤에서 도는 넥스 첫 글 끝에 붙는 사건 형편(NexFollow.js nfBgContext_) — 없거나 못 만들면 빈 글
+function nfBgTail_(c) { try { const t = typeof nfBgContext_ === 'function' ? nfBgContext_(c) : ''; return t ? '\n\n' + t : ''; } catch (e) { return ''; } }
 function cpNexQEnqueue_(caseId) {
   const id = String(caseId || ''); if (!id || CP_NEXQ_SUPPRESS_) return;
   const props = PropertiesService.getScriptProperties();
@@ -23597,6 +23604,7 @@ function cpNexQuestionRun_(started, DEADLINE) {
   const id = q.shift();
   if (q.length) props.setProperty(CP_NEXQ_PENDING_, JSON.stringify(q)); else props.deleteProperty(CP_NEXQ_PENDING_);
   const c = akReadCase_(id); if (!c) return String(id).slice(0, 8) + ': 사건 없음';
+  try { if (typeof nfChatBusy_ === 'function' && nfChatBusy_(c.id)) { cpNexQEnqueue_(c.id); return String(c.사건명 || c.id) + ': 넥스가 이 사건 일을 하는 중 — 미룸'; } } catch (e) {} // [2026-12-02] 대화 넥스 답보다 먼저 끼어들지 않게
   let r = null; try { r = cpNexQuestionWake_(c, {}); } catch (e) { r = { ok: false, error: String(e && e.message || e).slice(0, 120) }; }
   return String(c.사건명 || c.id) + ': ' + (r.skipped || r.error || ('물음 ' + r.asked + '개 → 닫음 ' + r.closed + ' · 적음 ' + r.set + ' · 세무사님께 ' + r.handed + ' · ' + r.won + '원'));
 }
@@ -23619,7 +23627,8 @@ function cpNexQuestionWake_(c, opt) {
     + '- 서류로도 못 정하는 것(세무사님 말씀이 있어야 하는 것·고객에게 받아야 하는 서류)만 case_ledger do=ask path=그 칸 label question group(같은 항목끼리 한 묶음 이름: 서류·양도인·양도계약·자산·취득·안분·특례·비용·증여·상속·자문 쟁점) needDoc(서류를 받아야 하면 true)으로 세무사님 차례로 넘긴다 — 낱개로 흩뿌리지 말고 같은 항목은 한 물음에 묶어 쓴다.\n'
     + '- 세무사님이 정한 값은 바꾸지 않는다. 추측으로 값을 적지 않는다(근거 문구 없으면 적지 말고 넘긴다). 모든 글은 한국어, 개인정보(주민번호 뒷자리·계좌)는 적지 않는다.\n'
     + '- 끝나면 questions_done으로 마친다(닫은 수·적은 수·넘긴 묶음 수·세무사님께 한 줄).';
-  const first = '사건: ' + String(c.사건명 || c.고객명 || '') + ' (' + (CASEPROC_TAX_LABEL_[c.세목] || c.세목 || '') + ' · ' + (c.업무유형 || '') + ')\n넥스 차례 물음(' + pend.length + '개):\n' + pend.map(function (it, i) { return (i + 1) + '. [' + (it.group || '') + '] ' + it.id + ' | 칸 ' + (it.path || '') + ' | ' + caseProcAiCut_(it.text, 220); }).join('\n');
+  const first = '사건: ' + String(c.사건명 || c.고객명 || '') + ' (' + (CASEPROC_TAX_LABEL_[c.세목] || c.세목 || '') + ' · ' + (c.업무유형 || '') + ')\n넥스 차례 물음(' + pend.length + '개):\n' + pend.map(function (it, i) { return (i + 1) + '. [' + (it.group || '') + '] ' + it.id + ' | 칸 ' + (it.path || '') + ' | ' + caseProcAiCut_(it.text, 220); }).join('\n')
+    + nfBgTail_(c); // [2026-12-02] 사건 형편(세대·물건·받기로 한 증빙·이음챗·세무사님 말씀) — 기다리던 서류를 「무관」으로 적지 않게
   let messages = [{ role: 'user', content: caseProcAiMask_(first) }], won = 0, rounds = 0, done = null, calls = [], err = '';
   for (; rounds < 14; rounds++) {
     if (Date.now() - t0 > 120000) { err = '시간이 모자라 멈춤(다음 틱에 이어서)'; cpNexQEnqueue_(c.id); break; }
@@ -23651,13 +23660,55 @@ function cpNexQuestionWake_(c, opt) {
   return res;
 }
 // ③ 넥스 깨우기 — 변동(🆕/✏)이 있고 진행 중 사건이고 스위치가 켜져 있을 때. 밤(22~07시)이면 미루었다가 아침 첫 틱에. 도구는 case_files·file_read·preread_done 셋뿐(칸은 못 바꿈)
+// [2026-12-03 넥스작업의 GAS화 B3] 미리 읽기 나누기 — gas: GAS가 종류를 정한 서류 / nex: 넥스가 읽을 서류 / wait: GAS 서류 읽기를 기다릴 서류
+var CP_PREREAD_NEX_NAME_ = /메모|의견|예규|판례|심판|질의|회신|소명|호소|답변|검토|요청서|안내문|통지|의뢰/;
+var CP_PREREAD_NEX_ROLES_ = /기타|세무조사 통지서|과세예고통지서|납세고지서|결정통지서|경정청구서|불복|확인서|문답서|신고서/;
+function cpPrereadAtMs_(at) { const t = Date.parse(String(at || '').replace(' ', 'T') + ':00+09:00'); return isNaN(t) ? 0 : t; }
+function cpPrereadGasSplit_(c, pend) {
+  const out = { gas: [], nex: [], wait: [] };
+  let rows = {}; try { rows = (ledgerLoad_(c.id, true) || {}).rows || {}; } catch (e) { rows = {}; }
+  const now = Date.now();
+  (pend || []).forEach(function (x) {
+    const nm = String(x && x.name || '');
+    if (!nm || CP_PREREAD_NEX_NAME_.test(nm) || /\.(md|txt|hwp|hwpx|doc|docx|eml|msg)$/i.test(nm)) { out.nex.push(x); return; } // 글로 쓴 것·메모·예규·소명 — 넥스가 읽는다
+    const r = rows['doc:' + nm.slice(0, 80) + '.role'];
+    const role = r && /^(확정|추정)$/.test(String(r.state || '')) ? String(r.v || '') : '';
+    if (role && !CP_PREREAD_NEX_ROLES_.test(role)) { out.gas.push({ x: x, role: role, state: r.state }); return; }
+    if (!r && x.kind !== '바뀜') { const ms = cpPrereadAtMs_(x.at); if (ms && now - ms < 30 * 60000) { out.wait.push(x); return; } }
+    out.nex.push(x);
+  });
+  return out;
+}
+function cpPrereadGasMark_(c, list) {
+  const now = caseProcNow_();
+  caseProcPatch_(c.id, function (sv2) {
+    sv2.nexRead = sv2.nexRead || {};
+    list.forEach(function (g) { const x = g.x; sv2.nexRead[x.id] = Object.assign({}, sv2.nexRead[x.id] || {}, { at: now, m: Number(x.m) || 0, name: x.name, sum: 'GAS — ' + g.role + (g.state === '추정' ? '(잠정)' : ''), by: 'GAS' }); });
+    (sv2.fileChanges || []).forEach(function (fc) { if (!fc.nexSeen && list.some(function (g) { return g.x.id === fc.id && Number(g.x.m || 0) === Number(fc.m || 0); })) { fc.nexSeen = true; fc.seenBy = 'GAS'; } });
+    sv2.nexPreread = sv2.nexPreread || {};
+    sv2.nexPreread.gasSeen = (sv2.nexPreread.gasSeen || 0) + list.length;
+    caseProcLogTo_(sv2, { by: 'GAS', what: '미리 읽기(GAS)', detail: list.map(function (g) { return g.x.name + '(' + g.role + ')'; }).join(', ').slice(0, 240) + ' — 종류를 아는 서류라 넥스를 깨우지 않음(0원)' });
+  });
+}
 function cpNexPrereadWake_(c, opt) {
   opt = opt || {};
   const t0 = Date.now();
-  const sv = caseProcLoad_(c.id) || {}, pend = cpWatchPending_(sv);
+  const sv = caseProcLoad_(c.id) || {};
+  let pend = cpWatchPending_(sv);
   if (!pend.length) return { ok: true, skipped: '넥스가 못 본 변동 없음' };
   if (sv.nexPreread && sv.nexPreread.off) return { ok: true, skipped: '이 사건은 넥스 미리 읽기 끔' };
   if (!opt.force && String(c.상태 || '') !== '진행') return { ok: true, skipped: '진행 중 사건이 아님(' + (c.상태 || '상태 없음') + ') — GAS 감시만' };
+  // [2026-12-03 넥스작업의 GAS화 B3] GAS가 이미 종류를 정한 서류(계약서·등기부·대장·통장·영수증 등)는 GAS 한 줄(종류)로 「본 것」으로 하고 넥스를 깨우지 않는다(0원).
+  //  전수조사: 미리 읽기 기록 217번 중 「영향 있음」은 97번(45%)뿐. 넥스는 ① 처음 보는 종류(「기타」) ② 세무사님 메모·예규·소명·의뢰서 같은 글 ③ 조사·고지·신고·확인서처럼
+  //  사건 방향을 바꾸는 서류만 읽는다. 값이 장부와 다르면 GAS가 「가설과 서류가 다름」으로 중요한 순간을 세워 넥스가 본다(그 길은 그대로).
+  //  GAS 서류 읽기가 아직 안 끝난 파일은 30분까지 기다렸다 다시 본다(그 뒤엔 넥스). 세무사님이 직접 부르신 미리 읽기(force)는 예전처럼 넥스가 전부 읽는다
+  if (!opt.force) {
+    const split = cpPrereadGasSplit_(c, pend);
+    if (split.gas.length) cpPrereadGasMark_(c, split.gas);
+    if (split.wait.length) { try { cpWatchDefer_(c.id); } catch (e) {} }
+    if (!split.nex.length) return { ok: true, gas: split.gas.length, wait: split.wait.length, read: 0, files: pend.length, won: 0, skipped: (split.gas.length ? 'GAS가 종류를 아는 서류 ' + split.gas.length + '개 — GAS 한 줄로 봄(0원)' : '') + (split.wait.length ? (split.gas.length ? ' · ' : '') + 'GAS 서류 읽기 기다림 ' + split.wait.length + '개' : '') };
+    pend = split.nex;
+  }
   try { if (String(PropertiesService.getScriptProperties().getProperty('AI_LEAD') || '') === '끄기') return { ok: true, skipped: 'AI 지휘 꺼짐(스크립트 속성 AI_LEAD = 끄기)' }; } catch (e) {}
   // [2026.11.14 세무사님 "깨우는 제한을 없애라"] 밤에도 바로 깨운다(예전: 22~07시면 아침 첫 틱으로 미룸)
   const ctx = { lastItems: null, lookups: [], decisions: [], asks: [], opinions: [], gaps: [], attaches: [], subWon: 0 };
@@ -23670,7 +23721,8 @@ function cpNexPrereadWake_(c, opt) {
     + '- 계산기 칸·정한 값은 절대 바꾸지 않는다(도구도 없다) — 세무사님이 "반영해라" 하시면 그때.\n'
     + (many ? '- 파일이 많다(' + pend.length + '개). 전부 읽지 말고 중요해 보이는 것(계약서·등기·예규·메모)부터 읽고, 나머지는 이름만 요약에 적어라.\n' : '')
     + '- 모든 글은 한국어, 개인정보(주민번호 뒷자리·계좌)는 적지 않는다.';
-  const first = '사건: ' + String(c.사건명 || c.고객명 || '') + ' (' + (CASEPROC_TAX_LABEL_[c.세목] || c.세목 || '') + ' · ' + (c.업무유형 || '') + ')\n변동(' + pend.length + '개):\n' + pend.slice(0, 40).map(function (x) { return (x.kind === '바뀜' ? '✏ 바뀜 ' : '🆕 새 ') + (x.dir ? x.dir + '/' : '') + x.name + ' (' + x.at + ')'; }).join('\n') + (pend.length > 40 ? '\n… 외 ' + (pend.length - 40) + '개' : '');
+  const first = '사건: ' + String(c.사건명 || c.고객명 || '') + ' (' + (CASEPROC_TAX_LABEL_[c.세목] || c.세목 || '') + ' · ' + (c.업무유형 || '') + ')\n변동(' + pend.length + '개):\n' + pend.slice(0, 40).map(function (x) { return (x.kind === '바뀜' ? '✏ 바뀜 ' : '🆕 새 ') + (x.dir ? x.dir + '/' : '') + x.name + ' (' + x.at + ')'; }).join('\n') + (pend.length > 40 ? '\n… 외 ' + (pend.length - 40) + '개' : '')
+    + nfBgTail_(c); // [2026-12-02] 사건 형편
   let messages = [{ role: 'user', content: caseProcAiMask_(first) }], won = 0, rounds = 0, done = null, calls = [], err = '';
   for (; rounds < 8; rounds++) {
     if (Date.now() - t0 > 200000) { err = '시간이 모자라 멈춤'; break; }
@@ -23827,10 +23879,31 @@ function cpNexMomentRun_(started, DEADLINE) {
     if (!q.length) break;
     const item = q[0]; props.setProperty(CP_NEX_MOMENT_, JSON.stringify(q.slice(1))); // 돌리기 전에 줄에서 뺀다(겹친 틱이 두 번 깨우지 않게)
     const c = akReadCase_(item.id); if (!c) continue;
+    try { if (typeof nfChatBusy_ === 'function' && nfChatBusy_(c.id)) { cpNexMomentAdd_(c.id, item.items || []); done.push(String(c.사건명 || item.id) + ': 넥스가 이 사건 일을 하는 중 — 미룸'); break; } } catch (e) {} // [2026-12-02] 대화 넥스 답보다 먼저 끼어들지 않게(줄 끝에 다시 세움)
     let r = null; try { r = cpNexMomentWake_(c, item.items || [], { budgetMs: Math.max(60000, DEADLINE - (Date.now() - started) - 60000) }); } catch (e) { r = { ok: false, error: String(e && e.message || e).slice(0, 120) }; }
     done.push(String(c.사건명 || item.id) + ': ' + (r.skipped || r.error || ((r.impact ? '보고 — ' + String(r.line).slice(0, 60) : '말 걸 일 없음') + ' · ' + r.won + '원')));
   }
   return done;
+}
+// [2026-12-03 넥스작업의 GAS화 T2] 받을 서류만 생긴 「중요한 순간」 — GAS가 정해진 글로 알린다. 같은 줄은 한 번만(예전엔 같은 목록이 22번까지 되풀이해 넥스를 깨움)
+function cpNexMomentGas_(c, sv, items) {
+  const list = (items || []).map(function (x) { return String(x || ''); }).filter(Boolean);
+  if (!list.length || !list.every(function (x) { return /^새로 받을 서류\s*[—–-]/.test(x); })) return null;
+  const said = (sv && sv.nexPreread && Array.isArray(sv.nexPreread.gasDocsSaid)) ? sv.nexPreread.gasDocsSaid : [];
+  const fresh = list.filter(function (x) { return said.indexOf(x) === -1; });
+  const names = fresh.map(function (x) { return x.replace(/^새로 받을 서류\s*[—–-]\s*/, '').replace(/\s*\(.*$/, '').trim(); }).filter(Boolean);
+  const line = names.length ? '받을 서류 ' + names.length + '가지가 새로 생겼습니다 — ' + names.slice(0, 8).join(' · ') + (names.length > 8 ? ' 외 ' + (names.length - 8) + '가지' : '') : '';
+  const now = caseProcNow_();
+  caseProcPatch_(c.id, function (sv2) {
+    sv2.nexPreread = sv2.nexPreread || {};
+    sv2.nexPreread.gasDocsSaid = (Array.isArray(sv2.nexPreread.gasDocsSaid) ? sv2.nexPreread.gasDocsSaid : []).concat(fresh).slice(-80);
+    sv2.nexPreread.moments = (sv2.nexPreread.moments || []).concat([{ at: now, items: list.slice(0, 10), won: 0, impact: !!line, line: line, calls: [], err: '', by: 'GAS' }]).slice(-20);
+    caseProcLogTo_(sv2, { by: 'GAS', what: '중요한 순간', detail: '받을 서류만 ' + list.length + '가지 → ' + (line ? 'GAS가 바로 알림(0원)' : '이미 알린 목록 — 알리지 않음') });
+    if (line) caseProcAlertTo_(sv2, 'GAS — 받을 서류', line);
+  });
+  let chat = null;
+  if (line) { try { chat = cpNexChatNote_(c, line, 'GAS — 받을 서류'); } catch (e) { chat = null; } }
+  return { ok: true, gas: true, impact: !!line, line: line, won: 0, rounds: 0, calls: [], chat: chat };
 }
 function cpNexMomentWake_(c, items, opt) {
   opt = opt || {};
@@ -23838,6 +23911,10 @@ function cpNexMomentWake_(c, items, opt) {
   const sv = caseProcLoad_(c.id) || {};
   if (sv.nexPreread && sv.nexPreread.off) return { ok: true, skipped: '이 사건은 넥스 미리 읽기 끔(중요한 순간 알림도 끔)' };
   if (String(c.상태 || '') !== '진행') return { ok: true, skipped: '진행 중 사건이 아님 — 장부 기록만' };
+  // [2026-12-03 넥스작업의 GAS화 T2] 새로 생긴 일이 모두 「새로 받을 서류 — …」뿐이면 GAS가 받을 서류 목록을 바로 알린다(0원, 넥스 안 깨움).
+  //  기록 78번 중 19번이 이 모양이었다(전수조사 보고서 T2). 「가설과 서류가 다름」·「새 쟁점」이 하나라도 섞이면 예전처럼 넥스가 본다(말 걸기는 넥스 몫 — 공통원칙 1절)
+  const gm = cpNexMomentGas_(c, sv, items);
+  if (gm) return gm;
   try { if (String(PropertiesService.getScriptProperties().getProperty('AI_LEAD') || '') === '끄기') return { ok: true, skipped: 'AI 지휘 꺼짐(스크립트 속성 AI_LEAD = 끄기)' }; } catch (e) {}
   const ctx = { lastItems: null, lookups: [], decisions: [], asks: [], opinions: [], gaps: [], attaches: [], subWon: 0 };
   const tools = caseProcAiLiveTools_().filter(function (t) { return t.name === 'case_files' || t.name === 'file_read'; });
@@ -23849,7 +23926,8 @@ function cpNexMomentWake_(c, items, opt) {
     + '- 필요하면 ledger_find·file_read로 근거를 확인한다. 계산기 칸·정한 값은 바꾸지 않는다(도구도 없다) — 세무사님이 "반영해라" 하시면 그때. 세무사님이 정하신 값(주인 세무사님)은 다르다는 사실만.\n'
     + '- 모든 글은 한국어, 개인정보(주민번호 뒷자리·계좌)는 적지 않는다.';
   let brief = {}; try { brief = ledgerNexBrief_(c, 5000); } catch (e) { brief = { 오류: String(e && e.message || e).slice(0, 80) }; }
-  const first = '사건: ' + String(c.사건명 || c.고객명 || '') + ' (' + (CASEPROC_TAX_LABEL_[c.세목] || c.세목 || '') + ' · ' + (c.업무유형 || '') + ')\n새로 생긴 일(' + items.length + '):\n' + items.slice(0, 20).map(function (x) { return '- ' + x; }).join('\n') + '\n\n[사건 장부 요약]\n' + JSON.stringify(brief);
+  const first = '사건: ' + String(c.사건명 || c.고객명 || '') + ' (' + (CASEPROC_TAX_LABEL_[c.세목] || c.세목 || '') + ' · ' + (c.업무유형 || '') + ')\n새로 생긴 일(' + items.length + '):\n' + items.slice(0, 20).map(function (x) { return '- ' + x; }).join('\n') + '\n\n[사건 장부 요약]\n' + JSON.stringify(brief)
+    + nfBgTail_(c); // [2026-12-02] 사건 형편
   let messages = [{ role: 'user', content: caseProcAiMask_(first) }], won = 0, rounds = 0, done = null, calls = [], err = '';
   for (; rounds < 6; rounds++) {
     if (Date.now() - t0 > budget) { err = '시간이 모자라 멈춤'; break; }
@@ -23891,6 +23969,8 @@ function cpWatchTick_(touched, started, DEADLINE) {
   const props = PropertiesService.getScriptProperties();
   const wake = function (c) {
     if (Date.now() - started > DEADLINE) return;
+    // [2026-12-02] 그 사건 넥스 일감이 도는 중이거나 저절로 이어 하기 줄에 서 있으면 미리 읽기를 미룬다 — 대화 넥스의 답보다 뒤 일 글이 먼저 끼어들었다(실사건 12-02 23:18·23:20). 다음 틱에 다시 보고, 그사이 넥스가 읽은 서류는 변동에서 빠진다
+    try { if (typeof nfChatBusy_ === 'function' && (nfChatBusy_(c.id) || nfHolds_(c.id))) { cpWatchDefer_(c.id); out.deferred++; out.lines.push(String(c.사건명 || c.id) + ': 넥스가 이 사건 일을 하는 중 — 미리 읽기 미룸'); return; } } catch (e) {}
     let r = null; try { r = cpNexPrereadWake_(c, {}); } catch (e) { r = { ok: false, error: String(e && e.message || e) }; }
     if (r && r.deferred) out.deferred++; else if (r && !r.skipped) out.woke++;
     out.lines.push(String(c.사건명 || c.id) + ': ' + (r.skipped || r.error || ('읽음 ' + r.read + '/' + r.files + (r.impact ? ' · 보고' : '') + ' · ' + r.won + '원')));
@@ -23909,6 +23989,7 @@ function cpWatchTick_(touched, started, DEADLINE) {
     if (w.ledger) { out.ledger = (out.ledger || 0) + 1; out.lines.push(String(c.사건명 || c.id) + ': 장부 ' + (w.ledger.deferred ? '갱신 미룸(시간)' : w.ledger.ok ? '바로 갱신 — 서류 사실 ' + ((w.ledger.sum && w.ledger.sum.사실) || 0) + '건' : '갱신 못 함')); }
     if (cpWatchPending_(caseProcLoad_(c.id) || {}).length) wake(c);
   });
+  try { if (typeof nfRun_ === 'function') nfRun_(started, DEADLINE).forEach(function (s) { out.lines.push('저절로 이어 하기 ' + s); out.follow = (out.follow || 0) + 1; }); } catch (e) { out.lines.push('저절로 이어 하기 실패: ' + String(e && e.message || e).slice(0, 80)); } // [2026-12-02] 검토서 작성 중 새 서류 → 넥스가 검토를 잇고 텔레그램 보고
   try { const qw = cpNexQuestionRun_(started, DEADLINE); if (qw) { out.lines.push('넥스 질문 풀기 ' + qw); out.nexq = (out.nexq || 0) + 1; } } catch (e) { out.lines.push('넥스 질문 풀기 실패: ' + String(e && e.message || e).slice(0, 80)); } // [2026.11.12 질문 정리 ②]
   try { const fp = cpFirstPassScan_(started, DEADLINE); if (fp) out.lines.push('첫 바퀴 ' + fp); } catch (e) { out.lines.push('첫 바퀴 찾기 실패: ' + String(e && e.message || e).slice(0, 80)); } // [2026.11.13 5차 가]
   try { cpFlowQueueRun_(started, DEADLINE).forEach(function (s) { out.lines.push('장부 적기 ' + s); out.flow = (out.flow || 0) + 1; }); } catch (e) { out.lines.push('장부 적기 실패: ' + String(e && e.message || e).slice(0, 100)); } // [2026.10.29 계획서 2단계]
@@ -24701,6 +24782,10 @@ function tcPdfConvName_(c, first, texts, p) {
   const ns = []; let m; const re = /성\s*명\s*[:：]?\s*([가-힣]\s?[가-힣]\s?[가-힣]?)(?![가-힣])/g;
   while ((m = re.exec(t)) && ns.length < 10) ns.push(m[1].replace(/\s+/g, ''));
   person = ns.filter(function (x) { return caseNames.indexOf(x) !== -1; })[0] || ns[0] || '';
+  // [2026-12-02] 계약서는 성명이 둘(매도인·매수인) — 사건 이름에 없으면 첫 성명(상대방일 수 있음)을 쓰지 않고, 장부 물건의 소유자(세대원)에 든 사람을 쓰고 그도 없으면 사람을 뺀다
+  //  (실사건: 배우자가 산 집의 계약서가 매도인 이름으로 붙어 사건과 무관한 서류처럼 보였다)
+  const isContract = /계약서/.test(kind);
+  if (isContract && person && caseNames.indexOf(person) === -1) { const kn = tcCaseKnownNames_(c); person = ns.filter(function (x) { return kn.indexOf(x) !== -1; })[0] || ''; }
   const ymd = function (y, mo, d) { return y + ('0' + mo).slice(-2) + ('0' + d).slice(-2); };
   let date = '';
   // 이름 붙은 날짜가 없으면 — 서식 개정·시행일("(2024.03.22 개정)")·괄호 속 생년월일("신청인: 이○○ (0000-00-00)")은 빼고, 발급일이 흔히 쓰는 "○○○○년 ○월 ○일" 꼴을 먼저(2026-10-19 파일 이름 제안 점검)
@@ -24713,9 +24798,29 @@ function tcPdfConvName_(c, first, texts, p) {
   const dl = /(?:발\s*급\s*일|작\s*성\s*일|발\s*행\s*일|거\s*래\s*일|계\s*약\s*일|접\s*수\s*일|열\s*람\s*일\s*시)[^\d\n]{0,12}((?:19|20)\d{2})\s*[년.\-/]\s*(\d{1,2})\s*[월.\-/]\s*(\d{1,2})/.exec(t)
     || (function () { const k = dlAll.filter(function (x) { return x[2] === '년' && x[5]; })[0] || dlAll[0]; return k ? [k[0], k[1], k[3], k[4]] : null; })();
   if (dl && Number(dl[2]) <= 12 && Number(dl[3]) <= 31) date = ymd(dl[1], dl[2], dl[3]);
+  // [2026-12-02] 계약서의 날짜는 계약일 — 첫 날짜는 흔히 중도금·잔금 지급일이다(실사건 두 장 모두 중도금 날짜가 이름에 붙음). 지급일·인도일을 빼고 끝의 날짜(서명 앞 계약일)를 쓴다
+  if (isContract) {
+    const cd = dlAll.filter(function (x) {
+      const aft = t.slice(x.index + x[0].length, x.index + x[0].length + 14), bef = t.slice(Math.max(0, x.index - 10), x.index);
+      return !/^\s*일?\s*(?:에|까지)\s*(?:지\s*불|지\s*급)/.test(aft) && !/^\s*일?\s*(?:로|으로)\s*한\s*다/.test(aft) && !/인\s*도\s*일\s*은?\s*$/.test(bef);
+    });
+    const k2 = cd.length !== dlAll.length ? cd[cd.length - 1] : null; // 지급일을 걸러 낸 계약서에서만
+    if (k2 && Number(k2[3]) <= 12 && Number(k2[4]) <= 31) date = ymd(k2[1], k2[3], k2[4]);
+  }
   const base = String(first.name || '').replace(/\.[A-Za-z0-9]{2,5}$/, '');
   let name = kind ? [kind, person, date].filter(String).join('_') : (caseProcScanSerial_(first.name) ? '사진_' + Utilities.formatDate(new Date(Number(first.modified) || Date.now()), 'Asia/Seoul', 'yyyyMMdd_HHmm') : base);
   return name.replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
+}
+// 사건 이름 밖에서 이 사건 사람으로 아는 이름 — 장부 물건의 소유자 칸(세대원). 못 읽으면 빈 목록
+function tcCaseKnownNames_(c) {
+  const out = [];
+  try {
+    if (!c || !c.id || typeof ledgerObjList_ !== 'function') return out;
+    ((ledgerObjList_(c) || {}).물건 || []).forEach(function (o) {
+      (String(o.소유자 || '').match(/[가-힣]{2,4}/g) || []).forEach(function (w) { if (!/^(배우자|단독|공동|공유|본인|남편|아내|자녀|부모|세대원|지분|명의|소유|납세자|양도인|양수인)$/.test(w) && out.indexOf(w) === -1) out.push(w); });
+    });
+  } catch (e) {}
+  return out;
 }
 // =========================================================
 // [2026.10.19 3번 세션] 적절한 파일 이름 붙이기 — 세무사님: "문서 나누기, 여러파일을 하나의 문서로 합치기, 적절한 파일명 부여하기 등등 끝도없이 많다".
@@ -25964,102 +26069,8 @@ function tc_docText_(f) {
   if (costly) { if (zipRetry) tcOcrStoreSet_(key, text); else tcOcrStorePut_(key, text); }
   return text;
 }
-// [2026.10.11 토큰0] 규칙으로 정리되는 서류(등기부·계약서·신고필증·대장·영수증 등)는 AI에게 OCR 원문 9천 자 대신
-// 규칙이 검산까지 마친 요약표 + 원문 앞부분 2천5백 자만 보낸다 — 토큰이 크게 줄고, AI는 확정된 숫자를 보고 "어느 칸인가"만 판단한다.
-// 규칙이 모르는 서류는 예전처럼 원문을 보낸다. 규칙 정리가 실패해도 원문 경로로 돌아가므로 정보가 빠지지 않는다.
-const TC_EXTRACT_RULED_RAW_CHARS_ = 1500;
-function tc_docPart_(name, text) {
-  let p = null;
-  try { p = docParseText_(text); } catch (e) { p = null; }
-  // 요약+원문 발췌가 원문보다 길어지면(짧은 서류) 원문을 그대로 보낸다 — 어떤 경우에도 예전보다 길어지지 않게
-  const budget = Math.min(text.length, TC_EXTRACT_FILE_CHARS_);
-  if (p && p.type && p.md && p.md.length + 200 < budget) {
-    const ex = Math.min(TC_EXTRACT_RULED_RAW_CHARS_, budget - p.md.length - 200);
-    return { ruled: p.label || p.type, part: '=== 파일: ' + name + ' (규칙 자동정리: ' + (p.label || p.type) + ' — ✓는 검산된 값, ⚠는 확인필요) ===\n' + p.md +
-      (ex > 300 ? '\n--- 원문 앞부분(참고) ---\n' + text.slice(0, ex) : '') };
-  }
-  return { ruled: '', part: '=== 파일: ' + name + ' ===\n' + text.slice(0, TC_EXTRACT_FILE_CHARS_) };
-}
-function tc_extractCaseDocs_(body) {
-  const caseId = String(body.caseId || '').trim();
-  const instruction = String(body.instruction || '').trim();
-  if (!caseId || !instruction) return { error: '사건과 지시가 필요합니다.' };
-  const sheet = work_getSheet_();
-  const col = work_colMap_(sheet.getDataRange().getValues()[0]);
-  const found = work_findCaseRow_(sheet, col, caseId);
-  if (!found) return { error: '사건을 찾지 못했습니다.' };
-  const folderId = String(found.row[col.폴더ID] || '').trim();
-  if (!folderId) return { error: '이 사건에 증빙 폴더가 연결돼 있지 않습니다 — 증빙확보에서 폴더를 먼저 만들어 주세요.' };
-  let folder;
-  try { folder = DriveApp.getFolderById(folderId); } catch (e) { return { error: '사건 폴더를 열 수 없습니다: ' + e.message }; }
-  let files = [];
-  client_listFilesRecursive_(folder, 0, 120, files);
-  // 사건처리·화면이 만든 파일(종합검토서 초안·대화기록·계산기 저장·검토서)은 증빙이 아니다 — 보내지 않는다
-  const exRow = work_readRow_(col, found.row) || {}; // [2026.10.18 정밀분석 원인1] 이 사건 세목의 결과물만 뺌 — 다른 세목의 이전 신고·결정·당초 신고서는 입력(caseProcIsOutputDocFor_)
-  files = files.filter(function (f) { return !/(종합검토서_초안|^_|^계산기\.json|_검토서_)/.test(f.name) && !caseProcIsOutputDocFor_(exRow, f.name, ''); }); // 이전 보고서(결론 포함)도 입력으로 안 보냄(경정·수정의 당초 계산근거만 예외) // 이전 보고서(결론 포함)도 입력으로 안 보냄 // ^_ : 대화기록·정답지(_정답지.json은 점검용 정답 — 입력으로 쓰면 안 됨)
-  // 세금 계산에 쓰일 서류를 앞으로(의뢰내용 → 계약서·등기 → 나머지), 많으면 앞에서부터 TC_EXTRACT_MAX_FILES_개
-  const rank = function (n) {
-    if (/의뢰내용/.test(n)) return 0;
-    if (/(계약|등기|등본|대장|감정|평가|영수|신고|증여|상속|양도|취득|분양|공급|확인서|가족관계|제적|사망|금융|잔액|통장)/.test(n)) return 1;
-    return 2;
-  };
-  files.sort(function (a, b) { return rank(a.name) - rank(b.name); });
-  const used = [], skipped = [], ruled = [];
-  let total = 0, rawTotal = 0;
-  const parts = [];
-  const started = Date.now();
-  for (let i = 0; i < files.length && used.length < TC_EXTRACT_MAX_FILES_; i++) {
-    if (Date.now() - started > 240000) { skipped.push('(시간 제한으로 나머지 생략)'); break; }
-    const f = files[i];
-    try { f.modified = DriveApp.getFileById(f.id).getLastUpdated().getTime(); } catch (e) {}
-    let text = null;
-    try { text = tc_docText_(f); } catch (e) { skipped.push(f.name + '(읽기 실패)'); continue; }
-    if (text === null) { skipped.push(f.name + '(글자로 못 바꾸는 형식)'); continue; }
-    if (!text.trim()) { skipped.push(f.name + '(글자 없음)'); continue; }
-    // [2026.10.15 1:1] 엑셀·문서 메모의 "세액계산"(과세표준·산출세액·납부세액) 부분은 결과물(정답지와 같음) — 입력으로 보내지 않는다
-    if (!/pdf|^image\//.test(String(f.mimeType || ''))) { const cut = text.search(/ㅇ?\s*세\s*액\s*계\s*산|과\s*세\s*표\s*준|산\s*출\s*세\s*액/); if (cut >= 0) text = text.slice(0, cut); if (!text.trim()) { skipped.push(f.name + '(세액계산 결과물만 있음)'); continue; } }
-    const dp = tc_docPart_(f.name, text);
-    if (total + dp.part.length > TC_EXTRACT_TOTAL_CHARS_) { skipped.push(f.name + '(분량 초과)'); continue; }
-    total += dp.part.length;
-    rawTotal += Math.min(text.length, TC_EXTRACT_FILE_CHARS_);
-    used.push(f.name);
-    if (dp.ruled) ruled.push(f.name + '(' + dp.ruled + ')');
-    parts.push(dp.part);
-  }
-  if (!parts.length) return { error: '사건 폴더에서 읽을 수 있는 서류를 찾지 못했습니다.' + (skipped.length ? ' (건너뜀: ' + skipped.slice(0, 5).join(', ') + ')' : '') };
-
-  const apiKey = PropertiesService.getScriptProperties().getProperty('ANTHROPIC_API_KEY');
-  if (!apiKey) return { error: 'ANTHROPIC_API_KEY가 설정되어 있지 않습니다.' };
-  const model = DEFAULT_MODEL; // 숫자를 어느 칸에 넣을지 판단 — 정확도 우선(Sonnet). 읽기 자체는 OCR이 이미 했다.
-  const system = '너는 세무사 사무실의 증빙 서류에서 세액계산 입력값을 찾아 정리하는 도우미다. 아래 서류 글자는 구글 OCR로 뽑은 것이라 줄바꿈·띄어쓰기가 어긋나거나 표가 풀어져 있을 수 있다 — 숫자와 날짜는 글자 그대로 옮기고, 서류에 없는 값은 지어내지 말고 null로 둬라. 지시받은 JSON 코드블록 하나만 답하라.';
-  // [2026.10.20 보안] 서류 글자는 주민번호·전화·계좌를 가려 보낸다(세무사님 규칙). 계산기 칸(수증자·상속인 주민번호 등)이 가린 값으로
-  // 채워지지 않게, 답에 나온 "앞6자리-*******"는 서버에서 원래 번호로 되돌려 화면에 준다(AI는 원래 번호를 보지 못함 — tcMaskWithRestore_).
-  const tcMask = tcMaskWithRestore_(instruction.replace(/현재 사건 폴더 안의 모든 파일을 살펴봐줘[^.。]*[.。)]?\s*/, '') + '\n\n아래는 이 사건 폴더 서류들의 글자다(' + used.length + '개 파일):\n\n' + parts.join('\n\n'));
-  const user = tcMask.text;
-  // [2026.10.09 토큰0 전수조사] 서류 글자·지시가 지난번과 완전히 같으면(같은 사건에서 자동계산을 다시 누른 경우) 유료 AI를
-  // 다시 부르지 않고 지난 답을 그대로 쓴다(6시간). 서류가 하나라도 바뀌거나 추가되면 글자가 달라져 새로 묻는다.
-  const tcCache = CacheService.getScriptCache();
-  const tcKey = 'tcx_' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, model + '\n' + system + '\n' + user, Utilities.Charset.UTF_8));
-  // 점검용: 실제 AI를 부르지 않고 보낼 분량만 알려준다(규칙 정리 전후 글자 수 비교)
-  if (body.dryRun) return { success: true, dryRun: true, files: used, ruled: ruled, skipped: skipped, sendChars: (system + user).length, rawChars: rawTotal };
-  const tcHit = tcCache.get(tcKey);
-  if (tcHit) return { success: true, reply: tcMask.restore(tcHit), files: used, skipped: skipped, usd: 0, cached: true };
-  const res = UrlFetchApp.fetch('https://api.anthropic.com/v1/messages', {
-    method: 'post', contentType: 'application/json',
-    headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
-    payload: JSON.stringify({ model: model, max_tokens: 4000, system: system, messages: [{ role: 'user', content: user }] }),
-    muteHttpExceptions: true
-  });
-  const json = JSON.parse(res.getContentText());
-  if (json.error) return { error: 'AI 호출 실패: ' + (json.error.message || '') };
-  const reply = (json.content || []).filter(function (b) { return b.type === 'text'; }).map(function (b) { return b.text; }).join('\n');
-  if (!String(reply).trim()) return { error: 'AI 응답이 비어 있습니다(stop_reason: ' + (json.stop_reason || '없음') + (json.stop_reason === 'refusal' ? ' — AI가 답을 거절함(개인정보 등). 규칙 자동채우기 결과를 쓰거나 직접 입력하세요' : json.stop_reason === 'max_tokens' ? ' — 답이 길어 잘림' : '') + ').' };
-  let usage = null;
-  try { usage = buildClaudeUsageInfo_(json, MODEL_CONFIG[model], model, null, { kind: '서류 정리', caseId: caseId, caseName: String(found.row[col.사건명] || ''), q: '세액계산 자동채우기(서류 ' + used.length + '개)' }); } catch (e) {} // [2026.10.30 비용 기록]
-  try { if (usage) ai_logPaid_({ entry: { kind: 'autofill', model: model, usd: usage.costUsd, q: '세액계산 자동채우기 — ' + found.row[col.사건명] + ' (서류 ' + used.length + '개)' } }); } catch (e) {}
-  try { if (reply && reply.length < 90000) tcCache.put(tcKey, reply, 21600); } catch (e) {} // 기억은 가린 그대로(캐시에 원래 번호를 두지 않음)
-  return { success: true, reply: tcMask.restore(reply), files: used, skipped: skipped, usd: usage ? usage.costUsd : null };
-}
+// [2026-12-03 넥스작업의 GAS화 T4] 세액계산 「서류에서 계산 칸 찾기」 유료 AI 입구(tc_extractCaseDocs_)를 걷었다 — 부르는 화면이 없었고(화면 파일 전부에서 0건),
+//  같은 일은 GAS 「칸 채우기」(11-13부터, 0원)가 한다. 규칙 요약표 만들기(docParseText_)·글자 기억은 그대로 쓰인다
 // [2026.10.20 보안] AI로 보낼 글을 cxMask_로 가리고, 답에 나온 "YYMMDD-*******"를 원래 주민번호로 되돌리는 함수를 함께 준다.
 // 같은 앞6자리에 서로 다른 번호가 둘 이상이면 어느 것인지 알 수 없어 되돌리지 않는다(가린 채로 — 사람이 확인).
 function tcMaskWithRestore_(text) {
