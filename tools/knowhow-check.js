@@ -115,7 +115,7 @@ if (sysAuditPath) {
   // 서버의 sysAuditToolNames_·sysAuditLaw_·sysAuditPathResolver_ 대신 node용(tools/sys-audit-check.js와 같은 방식)
   const code = fs.readFileSync(path.join(SRC, 'Code.js'), 'utf8'), names = new Set();
   const block = (src, start) => { const i = src.indexOf(start); if (i < 0) return ''; let d = 0, j = src.indexOf('[', i); for (let k = j; k < src.length; k++) { if (src[k] === '[') d++; else if (src[k] === ']' && --d === 0) return src.slice(j, k + 1); } return ''; };
-  for (const [f, s] of [['Code.js', 'const DRIVE_TOOLS = ['], ['Code.js', 'const JOB_AI_TOOLS_ = ['], ['AiLead.js', 'var CASEPROC_AI_TOOLS_ = [']]) for (const m of block(f === 'Code.js' ? code : fs.readFileSync(path.join(SRC, f), 'utf8'), s).matchAll(/\bname:\s*'([a-z][a-z0-9_]*)'/g)) names.add(m[1]);
+  for (const [f, s] of [['NexTools.html', '\n['] /* [2026-12-03] 넥스 도구 설명표는 NexTools.html(배열 글자) */, ['Code.js', 'const JOB_AI_TOOLS_ = ['], ['AiLead.js', 'var CASEPROC_AI_TOOLS_ = [']]) for (const m of block(f === 'Code.js' ? code : fs.readFileSync(path.join(SRC, f), 'utf8'), s).matchAll(/\bname:\s*'([a-z][a-z0-9_]*)'/g)) names.add(m[1]);
   ctx.sysAuditToolNames_ = () => [...names];
   const LAWDIR = path.join(BM, '법령', '_본문'); let idx = null; try { idx = JSON.parse(fs.readFileSync(path.join(LAWDIR, '색인.json'), 'utf8')); } catch (e) { }
   ctx.sysAuditLaw_ = key => { const ent = idx && idx.법령[key]; if (!ent) return null; const d = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(LAWDIR, key, ent.현행 + '.json.gz'))).toString('utf8')); const jo = {}; for (const a of d.조 || []) jo[a.조] = [(a.항 || []).length, /^제\S+\s*삭제/.test(String(a.내용 || '')) ? 1 : 0]; return { 판: ent.현행, 시행일: ent.현행.slice(0, 8), 조: jo }; };
