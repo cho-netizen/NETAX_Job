@@ -1,6 +1,6 @@
 // 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/*.js, 생성: tools/build-light.js
-// 조회 시작점: work_getCases, client_getClients, client_getConsultLogs, booking_getBookings, jsonResponse, todoList_, ledgerView_, ledgerFlowBrief_, work_findCaseRow_, work_values_, caseProcRouteTax_, CP_SHEET_MEMO_ON_, eumAuth_, eumRead_, eumFastSend_, eumWait_, eumAdmLight_, eumFbCheck_
-// 포함한 최상위 선언 336개 (시트 쓰기가 들어 있는 것: getOrCreateSubfolder_, client_ensureSheet_, work_getSheet_, ocrFileText_, tcOcrStoreFolder_, tcOcrBlob_, tcBlobText_, tcPptxText_, tc_docText_, eumSheet_, eumAdd_, eumSeenTouch_)
+// 조회 시작점: work_getCases, client_getClients, client_getConsultLogs, booking_getBookings, jsonResponse, todoList_, ledgerView_, ledgerFlowBrief_, work_findCaseRow_, work_values_, caseProcRouteTax_, CP_SHEET_MEMO_ON_, eumAuth_, eumRead_, eumFastSend_, eumWait_, eumAdmLight_, eumFbCheck_, eumSeenMark_
+// 포함한 최상위 선언 340개 (시트 쓰기가 들어 있는 것: getOrCreateSubfolder_, client_ensureSheet_, work_getSheet_, ocrFileText_, tcOcrStoreFolder_, tcOcrBlob_, tcBlobText_, tcPptxText_, tc_docText_, eumSheet_, eumAdd_, eumSeenTouch_, eumSeenMark_)
 
 function akReadCase_(caseId) {
   const sheet = work_getSheet_(), col = work_colMap_(sheet.getDataRange().getValues()[0]);
@@ -3448,7 +3448,8 @@ var EUM_RH_ = ['pid', '이름', '휴대폰', '고객ID', '만든때', '마지막
 
 var EUM_MH_ = ['mid', 'pid', '때', '누가', '글', '파일', '사건ID', '봇글', '표시'];
 
-var EUM_DH_ = ['표', 'pid', '만든때', '만료때', '기기', '생일확인때', '본때'];
+// [2026-12-03] 읽음 = 고객 화면이 알려 온 「여기까지 봤음」 기록(JSON [[본 마지막 세무사 글의 때, 알려 온 때], …] 최근 100개) — eumSeenMark_
+var EUM_DH_ = ['표', 'pid', '만든때', '만료때', '기기', '생일확인때', '본때', '읽음'];
 
 var EUM_MAX_TEXT_ = 2000, EUM_MAX_B64_ = 14 * 1024 * 1024; // 글 2,000자 · 파일 한 개 약 10MB
 
@@ -3618,10 +3619,62 @@ function eumSeenTouch_(au) {
   } catch (e) {}
 }
 
-function eumSeenOf_(pid, memo) {
+function eumSeenOf_(pid, memo, D) {
   var t = Number(memo && memo.seen || 0);
-  try { eumRows_(EUM_D_, EUM_DH_).rows.forEach(function (d) { if (d.pid === pid && Number(d.본때 || 0) > t) t = Number(d.본때); }); } catch (e) {}
+  try { (D || eumRows_(EUM_D_, EUM_DH_).rows).forEach(function (d) { if (d.pid === pid && Number(d.본때 || 0) > t) t = Number(d.본때); }); } catch (e) {}
   return t;
+}
+
+// ── [2026-12-03] 고객이 읽었나 — 세무사님 「넥스시스템의 이음챗에서 고객이 읽었는지 확인하는 기능이 있나?」 → 「권장대로 만들로 커푸배하라」 ──
+//  고객 화면은 세무사님 글을 「화면이 보이는 동안」 그렸을 때만 그 글의 때를 알려 온다(eum_seen). 휴대폰이 꺼져 있거나 다른 앱이 앞이면 알리지 않는다.
+//  알려 온 것은 그 기기 줄 「읽음」 칸에 [본 마지막 세무사 글의 때, 알려 온 때]로 쌓는다(한 칸만 고침 — 방 줄을 다시 쓰지 않아 다른 저장과 부딪히지 않음,
+//  작은 서버는 잠금이 따로라 잠그지 않는다 — 「본때」와 같은 방식). 세무사님 화면은 글마다 「읽음 14:32」/「안 읽음」, 목록에 「고객 안 읽음 n」.
+//  고객 화면에는 세무사님이 읽었는지 보이지 않는다(정하신 것 ㉠).
+//  이 기능 전에 보낸 글은 「알려 온 것」이 없어 예전 「고객이 마지막으로 본 때」(본때)로만 가른다 — 읽음(때 모름)/안 읽음.
+var EUM_READ_FROM_ = Date.UTC(2026, 11, 3, 3, 0, 0); // 2026-12-03 12:00(한국) — 이 뒤의 글은 고객 화면이 알려 온 것으로만 「읽음」
+
+function eumSeenMark_(au, b) {
+  var to = Math.floor(Number(b && b.seen || 0)), now = eumNow_();
+  if (!(to > 0)) return { ok: true };
+  if (to > now) to = now;
+  var c = CacheService.getScriptCache(), k = 'eum_rd_' + au.hash.slice(0, 24);
+  if (Number(c.get(k) || 0) >= to) return { ok: true, same: 1 };
+  var done = false;
+  try {
+    var sh = eumSheet_(EUM_D_, EUM_DH_), n = sh.getLastRow(), col = EUM_DH_.indexOf('읽음') + 1;
+    if (n >= 2) {
+      var keys = sh.getRange(2, 1, n - 1, 1).getValues();
+      for (var i = 0; i < keys.length; i++) {
+        if (keys[i][0] !== au.hash) continue;
+        var cell = sh.getRange(i + 2, col), arr = eumJson_(cell.getValue(), []); if (!Array.isArray(arr)) arr = [];
+        var last = arr.length && Array.isArray(arr[arr.length - 1]) ? Number(arr[arr.length - 1][0]) || 0 : 0;
+        if (to > last) { arr.push([to, now]); if (arr.length > 100) arr = arr.slice(-100); cell.setValue(JSON.stringify(arr)); }
+        done = true; break;
+      }
+      if (done && !String(sh.getRange(1, col).getValue() || '')) sh.getRange(1, col).setValue('읽음'); // 이 칸이 생기기 전에 만든 시트의 머리줄
+    }
+  } catch (e) { try { console.error('이음챗 읽음: ' + (e && e.message || e)); } catch (e2) {} }
+  if (done) { c.put(k, String(to), 21600); try { c.put('eum_v_all', String(now), 21600); } catch (e) {} } // 세무사님 이음챗 화면을 곧바로 깨운다(고객 화면은 깨우지 않음)
+  return { ok: true };
+}
+
+// 방의 읽음 기록 — 그 방 모든 기기의 [본 글 때, 알려 온 때]와, 옛 글을 가를 「본때」
+function eumReadsOf_(pid, D, memo) {
+  var pairs = [];
+  D.forEach(function (d) {
+    if (d.pid !== pid) return;
+    var a = eumJson_(d.읽음, []); if (!Array.isArray(a)) return;
+    a.forEach(function (p) { if (Array.isArray(p) && Number(p[0]) > 0) pairs.push([Number(p[0]), Number(p[1]) || Number(p[0])]); });
+  });
+  return { pairs: pairs, old: eumSeenOf_(pid, memo, D) };
+}
+
+// 세무사님 글(때 t)을 고객이 읽었나 — 0 = 안 읽음, 1 = 읽음(때 모름 — 이 기능 전 글), 그 밖 = 읽은 때
+function eumReadAt_(t, R) {
+  if (t < EUM_READ_FROM_ && R.old >= t) return 1; // 이 기능 전 글을 예전 기록으로 이미 본 것 — 뒤에 알려 온 때를 읽은 때로 잘못 붙이지 않게
+  var best = 0;
+  R.pairs.forEach(function (p) { if (p[0] >= t && (!best || p[1] < best)) best = p[1]; });
+  return best ? Math.max(best, t) : 0;
 }
 
 // ── [2026-12-01 파이어베이스 실시간] ─────────────────────────
@@ -3744,10 +3797,15 @@ function eumAdmLight_(b) {
 function eumAdmRooms_() {
   var R = eumRows_(EUM_R_, EUM_RH_), all = eumCases_();
   // [2026-12-01 최고 속도] 작은 서버가 막 붙인 글(표시 fast·fastT — 방 줄 마무리는 job 서버가 뒤에서)도 목록에 곧바로 — 마지막 글·안읽음·때
-  var fresh = {}; try { eumRows_(EUM_M_, EUM_MH_).rows.forEach(function (g) { if ((g.표시 === 'fast' && g.누가 === 'c') || (g.표시 === 'fastT' && g.누가 === 't')) (fresh[g.pid] = fresh[g.pid] || []).push(g); }); } catch (e) {}
+  var fresh = {}, taxAt = {}; try { eumRows_(EUM_M_, EUM_MH_).rows.forEach(function (g) {
+    if ((g.표시 === 'fast' && g.누가 === 'c') || (g.표시 === 'fastT' && g.누가 === 't')) (fresh[g.pid] = fresh[g.pid] || []).push(g);
+    if (g.누가 === 't') (taxAt[g.pid] = taxAt[g.pid] || []).push(Number(g.때)); // [2026-12-03] 고객이 아직 안 읽은 세무사님 글 수
+  }); } catch (e) {}
+  var D = []; try { D = eumRows_(EUM_D_, EUM_DH_).rows; } catch (e) {}
   var list = R.rows.map(function (r) {
-    var m = eumRoomMemo_(r), cs = eumCasesOf_(r.고객ID, all);
+    var m = eumRoomMemo_(r), cs = eumCasesOf_(r.고객ID, all), RD = eumReadsOf_(r.pid, D, m);
     var o = { pid: r.pid, name: String(r.이름 || ''), phone: eumPhoneMask_(eumRoomCur_(r, m)), clientId: String(r.고객ID || ''), isNew: !r.고객ID, at: Number(r.마지막때 || 0), unread: Number(r.세무사안읽음 || 0),
+      custUnread: (taxAt[r.pid] || []).filter(function (t) { return !eumReadAt_(t, RD); }).length,
       last: m.last || null, fb: eumFbOk_(r) ? 1 : 0, cases: cs.own.map(eumCaseBrief_), hold: (m.tell || []).length ? 1 : 0, pre: m.pre ? 1 : 0, wait: m.wait ? Number(m.wait) : 0 };
     (fresh[r.pid] || []).sort(function (a, b) { return Number(a.때) - Number(b.때); }).forEach(function (g) {
       var t = Number(g.때); if (t > o.at) o.at = t; o.last = { w: g.누가, t: String(g.글 || '').slice(0, 60) };
@@ -3768,6 +3826,10 @@ function eumAdmRoomCore_(b) {
   var list = M.rows.filter(function (m) { return m.pid === pid; }).sort(function (x, y) { return Number(x.때) - Number(y.때); }).map(eumAdmMsg_);
   var names = {}; all.forEach(function (c) { names[String(c.id)] = eumCaseLabel_(c); });
   var m = eumRoomMemo_(rr.room), cur = eumRoomCur_(rr.room, m);
+  // [2026-12-03] 세무사님 글마다 고객이 읽었나(read: 0 안 읽음 · 1 읽음(때 모름) · 읽은 때)
+  var D = []; try { D = eumRows_(EUM_D_, EUM_DH_).rows; } catch (e) {}
+  var RD = eumReadsOf_(pid, D, m), custUnread = 0;
+  list.forEach(function (x) { if (x.who === 't') { x.read = eumReadAt_(x.at, RD); if (!x.read) custUnread++; } });
   // [2026-11-30 옛 번호 구멍 막기] phone = 지금 쓰는 번호 하나, phones = 이 방에 붙은 번호 모두(떼기·더하기 창) /
   //   dup = 새 문의 방과 같은 번호를 쓰는 다른 방·고객관리의 고객(이름을 달리 적어 방이 갈린 같은 분인지 세무사님이 보고 합치시게)
   var dup = null;
@@ -3778,7 +3840,7 @@ function eumAdmRoomCore_(b) {
     var dc = eumClientByPhone_(cur);
     if (dr.length || was.length || dc) dup = { rooms: dr, was: was, client: dc ? { id: dc.id, name: dc.name } : null };
   }
-  return { success: true, room: { pid: pid, fb: eumFbOk_(rr.room) ? 1 : 0, name: String(rr.room.이름 || ''), phone: eumPhoneFmt_(cur), phones: eumRoomPhones_(rr.room).map(function (d) { return { n: eumPhoneFmt_(d), cur: d === cur }; }), clientId: String(rr.room.고객ID || ''), isNew: !rr.room.고객ID, typed: m.typed || '', seen: eumSeenOf_(pid, m), dup: dup, pre: m.pre ? 1 : 0, invAt: Number(m.invAt || 0), invDue: m.inv && m.smsDue ? Number(m.smsDue) : 0, wait: m.wait ? Number(m.wait) : 0, group: eumRoomGroup_(cs.own) },
+  return { success: true, room: { pid: pid, fb: eumFbOk_(rr.room) ? 1 : 0, name: String(rr.room.이름 || ''), phone: eumPhoneFmt_(cur), phones: eumRoomPhones_(rr.room).map(function (d) { return { n: eumPhoneFmt_(d), cur: d === cur }; }), clientId: String(rr.room.고객ID || ''), isNew: !rr.room.고객ID, typed: m.typed || '', seen: RD.old, custUnread: custUnread, dup: dup, pre: m.pre ? 1 : 0, invAt: Number(m.invAt || 0), invDue: m.inv && m.smsDue ? Number(m.smsDue) : 0, wait: m.wait ? Number(m.wait) : 0, group: eumRoomGroup_(cs.own) },
     cases: cs.own.map(eumCaseBrief_), others: cs.other.map(eumCaseBrief_), caseNames: names, list: list, signs: eumSignStates_(pid),
     caseFolders: (function () { var o = {}; cs.own.forEach(function (c) { if (c.폴더ID) o[String(c.id)] = String(c.폴더ID); }); return o; })(),
     unreadWas: Number(rr.room.세무사안읽음 || 0) };

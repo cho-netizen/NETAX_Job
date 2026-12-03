@@ -763,6 +763,8 @@ function commSeamList_() {
       if (String(eumTick_).indexOf('eumFastFinishT_') === -1 || String(eumAdmin_).indexOf("'replyAfter'") === -1) return '이음챗 — 작은 서버로 보낸 세무사님 글의 마무리(알림 문자 때·안읽음·답 기다림 걷기)를 하는 길이 없음';
       // [2026-12-01 파이어베이스 실시간] 화면이 정한 글 번호로 시트에 한 번만 붙이고(실시간 저장소의 글과 같은 번호), 출입증 서버가 묻는 확인 길이 있어야
       if (typeof eumMidSeen_ !== 'function' || typeof eumFbCheck_ !== 'function' || String(eumFastSend_).indexOf('eumMidSeen_') === -1 || String(eumAdmFastReply_).indexOf('eumMidSeen_') === -1 || String(eumAdmLight_).indexOf("'fbok'") === -1) return '이음챗 — 실시간 길(파이어베이스)의 글 번호 맞추기나 출입증 확인 길이 없음(같은 글이 두 번 보이거나 실시간 길이 안 켜짐)';
+      // [2026-12-03] 고객이 읽었나 — 고객 화면의 「여기까지 봤음」(eum_seen)을 받아 기기 줄에 적고, 세무사님 화면 방·목록이 그것으로 「읽음」·「고객 안 읽음」을 그려야
+      if (typeof eumSeenMark_ !== 'function' || String(eumApi_).indexOf("'eum_seen'") === -1 || EUM_DH_.indexOf('읽음') === -1 || String(eumAdmRoomCore_).indexOf('eumReadAt_') === -1 || String(eumAdmRooms_).indexOf('custUnread') === -1) return '이음챗 — 고객이 읽었는지 받아 적는 길이나 세무사님 화면의 읽음 표시가 없음';
       const p = PropertiesService.getScriptProperties();
       if (!p.getProperty('PUBLIC_PAGE_KEY')) return '공개 화면 열쇠가 없어 고객 화면이 서버에 닿지 못함';
       return (p.getProperty('SOLAPI_API_KEY') && p.getProperty('SOLAPI_SENDER_PHONE')) ? '' : '솔라피 열쇠·발신번호 없음(인증번호·알림 문자를 못 보냄)';
