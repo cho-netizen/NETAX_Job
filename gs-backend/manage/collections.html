@@ -124,6 +124,7 @@
     // 수금관리로 돌아오면 방문 이전 시점의 캐시가 계속 남아있었다. 이 화면엔 딱히 한 번만
     // 걸어둬야 하는 이벤트 리스너가 없으므로(전부 스크립트 로드 시 이미 한 번 걸림), 탭을
     // 열 때마다 사건·고객·수금 내역을 매번 다시 불러온다.
+    if (Object.keys(colJustEditedIds_).length) colDrawnSig_ = '';
     colJustEditedIds_ = {}; // 탭을 새로 방문하면 "방금 연결한 것 계속 보여주기" 예외도 초기화
     callGas('work_get_cases', {}).then(function(res){
       colAllCasesCache_ = res.cases || [];
@@ -135,7 +136,8 @@
     }).then(loadCollections_);
   }
 
-  function colAmountText_(n){ return n ? Number(n).toLocaleString('ko-KR') + '원' : ''; }
+  var colNumFmt_ = null; // [2026-12-03 체감속도 5차] 숫자 꼴 바꾸개를 한 번만 만든다(줄마다 새로 만들어 수백 줄에서 느렸다)
+  function colAmountText_(n){ if (!n) return ''; try { colNumFmt_ = colNumFmt_ || new Intl.NumberFormat('ko-KR'); return colNumFmt_.format(Number(n)) + '원'; } catch (e) { return Number(n).toLocaleString('ko-KR') + '원'; } }
   function colCaseName_(caseId){
     if (!caseId) return '';
     var c = colAllCasesCache_.filter(function(x){ return x.id === caseId; })[0];
@@ -170,6 +172,7 @@
   function colSave_(action, payload, row, prev, label){
     var id = payload.id;
     function apply_(r){
+      colDrawnSig_ = '';
       var i = -1; colLogsCache_.forEach(function(x, k){ if (String(x.id) === String(id)) i = k; });
       if (!r) { if (i >= 0) colLogsCache_.splice(i, 1); } else if (i >= 0) colLogsCache_[i] = Object.assign({}, colLogsCache_[i], r); else colLogsCache_.unshift(r);
       colRenderList_();
@@ -185,8 +188,7 @@
     fetchPayload.includeMerged = true;
     nxSwr_('client_get_consult_logs', fetchPayload, function(){ colReloadQuiet_(); }).then(function(res){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
       if (!res || res.error || res.success === false) return;
-      colLogsCache_ = res.logs || [];
-      colRenderList_();
+      colSetLogs_(res.logs || []);
     }).catch(function(){});
   }
 
@@ -199,14 +201,23 @@
     fetchPayload.includeMerged = true;
     nxSwr_('client_get_consult_logs', fetchPayload, function(){ colReloadQuiet_(); }).then(function(res){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
       if (res.error || res.success === false){
-        colList.innerHTML = '<div class="empty-row">' + escapeHtml(res.error || res.message || '불러오지 못했습니다.') + '</div>';
+        colDrawnSig_ = ''; colList.innerHTML = '<div class="empty-row">' + escapeHtml(res.error || res.message || '불러오지 못했습니다.') + '</div>';
         return;
       }
-      colLogsCache_ = res.logs || [];
-      colRenderList_();
-    }).catch(function(){ colList.innerHTML = '<div class="empty-row">불러오지 못했습니다.</div>'; });
+      colSetLogs_(res.logs || []);
+    }).catch(function(){ colDrawnSig_ = ''; colList.innerHTML = '<div class="empty-row">불러오지 못했습니다.</div>'; });
   }
 
+  // [2026-12-03 체감속도 5차] 받은 목록이 화면에 그려 둔 것과 같으면 다시 그리지 않는다 — 이 화면에 들어올 때마다(지난 값 한 번 + 새 값 한 번) 수백 줄을 통째로
+  //  다시 그려 0.5~1초 멈칫하던 것. 줄 내용(수금 목록)·사건 이름·고객 수가 하나라도 다르면 예전대로 다시 그린다. 화면에서 먼저 고친 뒤(colSave_)에는 늘 다시 그린다.
+  var colDrawnSig_ = '';
+  function colSetLogs_(logs){
+    var sig = '';
+    try { sig = JSON.stringify(logs) + '|' + colAllCasesCache_.map(function(c){ return c.id + ':' + (c.사건명 || ''); }).join(',') + '|' + ((typeof clients !== 'undefined' && clients) ? clients.length : 0); } catch (e) {}
+    colLogsCache_ = logs;
+    if (sig && sig === colDrawnSig_ && colList.children.length && !colList.querySelector(':scope > .spinner')) return;
+    colRenderList_(); colDrawnSig_ = sig;
+  }
   function colRenderList_(){
     // [2026-12-03 연 뒤 속도 C1] 글자를 칠 때마다 서버를 부르던 찾기(글자마다 목록이 「불러오는 중」으로 비고 4~7초)를 받은 목록에서 바로 거른다.
     //  서버의 찾기와 같은 규칙: 고객명에 그 글자가 들어 있는 줄만.

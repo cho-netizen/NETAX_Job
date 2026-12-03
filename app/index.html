@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-03 00:41 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-03 01:37 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -905,6 +905,8 @@
   #btnColStats.on{ background:var(--navy); border-color:var(--navy); color:#fff; } /* 통계를 펼친 동안은 눌린 모양 */
   #colList{ overflow-x:auto; }
   #colList .log-entry{ align-items:center; gap:10px; min-width:max-content; }
+  /* [2026-12-03 체감속도 5차] 수금 목록(수백 줄) — 화면 밖 줄은 배치·그리기를 미룬다(이 화면에 들어올 때 0.5~0.9초 멈칫하던 것). 줄 높이는 한 번 그려진 뒤의 값을 기억 */
+  #colList > .log-entry{ content-visibility:auto; contain-intrinsic-size:auto 44px; }
   #colList .log-date{ width:58px; }
   #colList .col-c{ flex:0 0 auto; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:13px; }
   #colList .col-c-name{ width:60px; } /* [2026.11.01] 실제 자료 최대 폭(이름 55·금액 74·증빙 60·사건 162)에 맞춤 — 세무사님 "수금내역의 이름필드와 수수료 필드의 간격이 너무 큰 것" */
@@ -14334,6 +14336,7 @@ function nxMdOpenWindow(title, src, opts){
     // 수금관리로 돌아오면 방문 이전 시점의 캐시가 계속 남아있었다. 이 화면엔 딱히 한 번만
     // 걸어둬야 하는 이벤트 리스너가 없으므로(전부 스크립트 로드 시 이미 한 번 걸림), 탭을
     // 열 때마다 사건·고객·수금 내역을 매번 다시 불러온다.
+    if (Object.keys(colJustEditedIds_).length) colDrawnSig_ = '';
     colJustEditedIds_ = {}; // 탭을 새로 방문하면 "방금 연결한 것 계속 보여주기" 예외도 초기화
     callGas('work_get_cases', {}).then(function(res){
       colAllCasesCache_ = res.cases || [];
@@ -14345,7 +14348,8 @@ function nxMdOpenWindow(title, src, opts){
     }).then(loadCollections_);
   }
 
-  function colAmountText_(n){ return n ? Number(n).toLocaleString('ko-KR') + '원' : ''; }
+  var colNumFmt_ = null; // [2026-12-03 체감속도 5차] 숫자 꼴 바꾸개를 한 번만 만든다(줄마다 새로 만들어 수백 줄에서 느렸다)
+  function colAmountText_(n){ if (!n) return ''; try { colNumFmt_ = colNumFmt_ || new Intl.NumberFormat('ko-KR'); return colNumFmt_.format(Number(n)) + '원'; } catch (e) { return Number(n).toLocaleString('ko-KR') + '원'; } }
   function colCaseName_(caseId){
     if (!caseId) return '';
     var c = colAllCasesCache_.filter(function(x){ return x.id === caseId; })[0];
@@ -14380,6 +14384,7 @@ function nxMdOpenWindow(title, src, opts){
   function colSave_(action, payload, row, prev, label){
     var id = payload.id;
     function apply_(r){
+      colDrawnSig_ = '';
       var i = -1; colLogsCache_.forEach(function(x, k){ if (String(x.id) === String(id)) i = k; });
       if (!r) { if (i >= 0) colLogsCache_.splice(i, 1); } else if (i >= 0) colLogsCache_[i] = Object.assign({}, colLogsCache_[i], r); else colLogsCache_.unshift(r);
       colRenderList_();
@@ -14395,8 +14400,7 @@ function nxMdOpenWindow(title, src, opts){
     fetchPayload.includeMerged = true;
     nxSwr_('client_get_consult_logs', fetchPayload, function(){ colReloadQuiet_(); }).then(function(res){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
       if (!res || res.error || res.success === false) return;
-      colLogsCache_ = res.logs || [];
-      colRenderList_();
+      colSetLogs_(res.logs || []);
     }).catch(function(){});
   }
 
@@ -14409,14 +14413,23 @@ function nxMdOpenWindow(title, src, opts){
     fetchPayload.includeMerged = true;
     nxSwr_('client_get_consult_logs', fetchPayload, function(){ colReloadQuiet_(); }).then(function(res){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
       if (res.error || res.success === false){
-        colList.innerHTML = '<div class="empty-row">' + escapeHtml(res.error || res.message || '불러오지 못했습니다.') + '</div>';
+        colDrawnSig_ = ''; colList.innerHTML = '<div class="empty-row">' + escapeHtml(res.error || res.message || '불러오지 못했습니다.') + '</div>';
         return;
       }
-      colLogsCache_ = res.logs || [];
-      colRenderList_();
-    }).catch(function(){ colList.innerHTML = '<div class="empty-row">불러오지 못했습니다.</div>'; });
+      colSetLogs_(res.logs || []);
+    }).catch(function(){ colDrawnSig_ = ''; colList.innerHTML = '<div class="empty-row">불러오지 못했습니다.</div>'; });
   }
 
+  // [2026-12-03 체감속도 5차] 받은 목록이 화면에 그려 둔 것과 같으면 다시 그리지 않는다 — 이 화면에 들어올 때마다(지난 값 한 번 + 새 값 한 번) 수백 줄을 통째로
+  //  다시 그려 0.5~1초 멈칫하던 것. 줄 내용(수금 목록)·사건 이름·고객 수가 하나라도 다르면 예전대로 다시 그린다. 화면에서 먼저 고친 뒤(colSave_)에는 늘 다시 그린다.
+  var colDrawnSig_ = '';
+  function colSetLogs_(logs){
+    var sig = '';
+    try { sig = JSON.stringify(logs) + '|' + colAllCasesCache_.map(function(c){ return c.id + ':' + (c.사건명 || ''); }).join(',') + '|' + ((typeof clients !== 'undefined' && clients) ? clients.length : 0); } catch (e) {}
+    colLogsCache_ = logs;
+    if (sig && sig === colDrawnSig_ && colList.children.length && !colList.querySelector(':scope > .spinner')) return;
+    colRenderList_(); colDrawnSig_ = sig;
+  }
   function colRenderList_(){
     // [2026-12-03 연 뒤 속도 C1] 글자를 칠 때마다 서버를 부르던 찾기(글자마다 목록이 「불러오는 중」으로 비고 4~7초)를 받은 목록에서 바로 거른다.
     //  서버의 찾기와 같은 규칙: 고객명에 그 글자가 들어 있는 줄만.
@@ -32462,12 +32475,35 @@ function tcMeasureTextWidth_(text, refEl){
     tcAutoWidthMeasurer_.style.cssText = 'position:absolute; visibility:hidden; white-space:pre; top:-9999px; left:-9999px;';
     document.body.appendChild(tcAutoWidthMeasurer_);
   }
-  const cs = getComputedStyle(refEl);
-  tcAutoWidthMeasurer_.style.font = cs.font;
-  tcAutoWidthMeasurer_.style.letterSpacing = cs.letterSpacing;
-  tcAutoWidthMeasurer_.textContent = text || '';
-  return tcAutoWidthMeasurer_.offsetWidth;
+  // [2026-12-03 체감속도 5차] 같은 글꼴·같은 글자의 폭은 한 번만 잰다 — 칸마다 글꼴을 묻고 화면 배치를 다시 계산시켜(칸 수백 개 × 매번) 세액계산 첫 열기가 1~2초 멈추던 것.
+  //  글꼴은 같은 종류의 칸(태그·클래스·화면 꼴이 같은 칸)끼리 같으므로 종류마다 한 번만 묻는다. 글꼴이 뒤늦게 받아지거나(웹 글꼴) 창 크기가 바뀌면 기억을 버리고 다시 잰다.
+  const fk = refEl.tagName + '|' + refEl.className + '|' + document.body.className + '|' + document.documentElement.className;
+  let fo = tcFontMemo_[fk];
+  if (!fo){ const cs = getComputedStyle(refEl); fo = tcFontMemo_[fk] = { font: cs.font, ls: cs.letterSpacing }; }
+  const font = fo.font, ls = fo.ls, key = font + '|' + ls + '|' + (text || '');
+  if (key in tcTextWidthMemo_) return tcTextWidthMemo_[key];
+  let w = -1;
+  // 글자 사이 띄움이 없는 보통 칸은 그림판(canvas)으로 잰다 — 숨은 글자 칸의 폭을 물으면 그때마다 화면 전체 배치를 다시 계산한다(요소 2만 개). 못 재면 예전 방법으로
+  if (ls === 'normal' || ls === '0px'){
+    try {
+      if (!tcTextWidthCtx_) tcTextWidthCtx_ = document.createElement('canvas').getContext('2d');
+      tcTextWidthCtx_.font = font;
+      w = Math.ceil(tcTextWidthCtx_.measureText(text || '').width);
+    } catch (e) { w = -1; }
+  }
+  if (!(w >= 0)){
+    tcAutoWidthMeasurer_.style.font = font;
+    tcAutoWidthMeasurer_.style.letterSpacing = ls;
+    tcAutoWidthMeasurer_.textContent = text || '';
+    w = tcAutoWidthMeasurer_.offsetWidth;
+  }
+  if (++tcTextWidthMemoN_ > 4000){ tcTextWidthMemo_ = {}; tcTextWidthMemoN_ = 1; }
+  tcTextWidthMemo_[key] = w;
+  return w;
 }
+var tcTextWidthMemo_ = {}, tcTextWidthMemoN_ = 0, tcTextWidthCtx_ = null, tcFontMemo_ = {};
+window.addEventListener('resize', function(){ tcFontMemo_ = {}; });
+try { if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', function(){ tcTextWidthMemo_ = {}; tcTextWidthMemoN_ = 0; tcFontMemo_ = {}; }); } catch (e) {}
 function tcResizeAutoWidthInput_(el){
   // [2026.10.08, 재검토125] 케이스 복원·초기화처럼 "여러 칸을 한꺼번에 훑는" 호출부에서마다
   // 날짜·성명·주민등록번호 칸을 걸러내라고 하는 대신, 이 함수 자체가 대상이 아니면 조용히
@@ -51126,8 +51162,15 @@ var tcSimple_ = (function(){
     var c = el.parentElement && el.parentElement.closest('.taxcalc-asset,.taxcalc-subpane');
     return c && pane.contains(c) ? c : pane;
   }
+  // [2026-12-03 체감속도 5차] 한 번 훑는 동안(refresh)에는 상자 번호를 한 번만 센다 — 칸마다 화면 전체에서 상자를 다시 찾아(칸 수백 × 매번) 세액계산을 열 때 0.2초 넘게 걸렸다
+  var boxKeyMemo = null;
   function boxKey(pane, box){
     if (box === pane) return pane.id + '/P';
+    if (boxKeyMemo){
+      var m = boxKeyMemo.get(pane);
+      if (!m){ m = new Map(); Array.prototype.forEach.call(pane.querySelectorAll('.taxcalc-asset,.taxcalc-subpane'), function(b, i){ m.set(b, i); }); boxKeyMemo.set(pane, m); }
+      return pane.id + '/' + (m.has(box) ? m.get(box) : -1);
+    }
     var all = pane.querySelectorAll('.taxcalc-asset,.taxcalc-subpane');
     return pane.id + '/' + Array.prototype.indexOf.call(all, box);
   }
@@ -51168,8 +51211,10 @@ var tcSimple_ = (function(){
         if (p !== pane){ p.querySelectorAll('.tcs-hide').forEach(function(el){ el.classList.remove('tcs-hide'); }); p.querySelectorAll('.tcs-more').forEach(function(el){ el.remove(); }); }
       });
       if (!pane) return;
+      boxKeyMemo = (typeof Map === 'function') ? new Map() : null;
       apply(pane);
     } finally {
+      boxKeyMemo = null;
       if (observer) observer.observe(view, { childList: true, subtree: true });
       busy = false;
     }
@@ -73875,14 +73920,23 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   };
   // 읽기 전용 서버 조회를 「지난 값 먼저 → 새 값」으로: .then(fn)의 fn이 지난 값이 있으면 먼저 한 번(둘째 인자 {stale:true, t}), 새 값으로 또 한 번 불린다.
   // where(화면 칸)를 주면 그 칸 맨 위에 「지난 값」 띠를 지난 값을 쓰는 동안만 둔다. 새 값이 오류면 기억하지 않는다.
+  // [2026-12-03 체감속도 5차] 「지난 값 먼저 → 새 값」에서 새 값이 지난 값과 글자 하나 다르지 않으면 같은 화면을 한 번 더 그리지 않는다(대시보드 카드 열몇 개가
+  //  들어올 때마다 두 번씩 그려 0.5~1초 멈칫) — 그리는 함수가 「지난 값인지」(둘째 인자)를 보고 다르게 그리는 것이면 예전대로 두 번 부른다.
+  function nxSameAsDrawn_(fn, oldR, newR){
+    if (!fn || fn.length >= 2) return false;
+    try { return JSON.stringify(oldR) === JSON.stringify(newR); } catch (e) { return false; }
+  }
   window.nxCacheFirst_ = function(action, payload, where){
     var key = 'gas_' + action + (payload && Object.keys(payload).length ? '_' + JSON.stringify(payload) : '');
     var p = callGas(action, payload || {});
     return {
       then: function(fn){
         var old = window.nxLocalCache_.get(key), host = where ? document.getElementById(where) : null;
-        if (old) { try { fn(old.r, { stale: true, t: old.t }); if (host) { nxStaleClear_(host); nxStaleMark_(host, old.t); } } catch (e) {} }
-        return p.then(function(r){ if (host) nxStaleClear_(host); if (r && !r.error) window.nxLocalCache_.set(key, r); return old ? nxKeepTyping_(function(){ return fn(r, { stale: false }); }) : fn(r, { stale: false }); },
+        var drew = false, ret0;
+        if (old) { try { ret0 = fn(old.r, { stale: true, t: old.t }); drew = true; if (host) { nxStaleClear_(host); nxStaleMark_(host, old.t); } } catch (e) {} }
+        return p.then(function(r){ if (host) nxStaleClear_(host); if (r && !r.error) window.nxLocalCache_.set(key, r);
+                        if (drew && nxSameAsDrawn_(fn, old.r, r)) return ret0; // 새 값이 방금 그린 지난 값과 같으면 다시 그리지 않는다
+                        return old ? nxKeepTyping_(function(){ return fn(r, { stale: false }); }) : fn(r, { stale: false }); },
                       function(e){ if (host) nxStaleClear_(host); throw e; });
       }
     };
@@ -74033,8 +74087,9 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     return {
       then: function(fn){
         var host = where ? document.getElementById(where) : null;
-        try { fn(JSON.parse(JSON.stringify(old.r)), { stale: true, t: old.t }); if (host) { nxStaleClear_(host); nxStaleMark_(host, old.t); } } catch (e) {}
-        return p.then(function(r){ if (host) nxStaleClear_(host); return nxKeepTyping_(function(){ return fn(r, { stale: false }); }); }, function(e){ if (host) nxStaleClear_(host); throw e; });
+        var drew = false, ret0;
+        try { ret0 = fn(JSON.parse(JSON.stringify(old.r)), { stale: true, t: old.t }); drew = true; if (host) { nxStaleClear_(host); nxStaleMark_(host, old.t); } } catch (e) {}
+        return p.then(function(r){ if (host) nxStaleClear_(host); if (drew && nxSameAsDrawn_(fn, old.r, r)) return ret0; return nxKeepTyping_(function(){ return fn(r, { stale: false }); }); }, function(e){ if (host) nxStaleClear_(host); throw e; });
       }
     };
   };
@@ -75137,6 +75192,8 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       });
     }
     function label_(root){
+      // [2026-12-03 체감속도 5차] 칸마다 문서 전체에서 「label[for=…]」를 찾던 것(칸 수백 × 요소 2만 — 세액계산 첫 열기 1초)을, 한 번 훑을 때 이름표 목록을 한 번만 모아 본다
+      var forIds_ = null, hasFor_ = function(id){ if (!forIds_){ forIds_ = {}; Array.prototype.forEach.call(document.querySelectorAll('label[for]'), function(l){ forIds_[l.htmlFor] = 1; }); } return forIds_[id] === 1; };
       each_(root, 'input:not([type="hidden"]):not([type="button"]):not([type="submit"]), select, textarea', function(c){
         if (c._nxL) return;
         c._nxL = true;
@@ -75148,7 +75205,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
         }
         if (c.hasAttribute('aria-label') || c.hasAttribute('aria-labelledby')) return;
         if (c.closest('label')) return;
-        if (c.id && document.querySelector('label[for="' + (window.CSS && CSS.escape ? CSS.escape(c.id) : c.id) + '"]')) return;
+        if (c.id && hasFor_(c.id)) return;
         var name = '';
         var p = c.previousElementSibling;
         if (p && (/^(SPAN|B|STRONG|SMALL|DIV)$/.test(p.tagName) || (p.tagName === 'LABEL' && !p.htmlFor)) && !p.querySelector('input,select,textarea,button')) name = (p.textContent || '').trim();

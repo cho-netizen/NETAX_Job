@@ -63,12 +63,35 @@ function tcMeasureTextWidth_(text, refEl){
     tcAutoWidthMeasurer_.style.cssText = 'position:absolute; visibility:hidden; white-space:pre; top:-9999px; left:-9999px;';
     document.body.appendChild(tcAutoWidthMeasurer_);
   }
-  const cs = getComputedStyle(refEl);
-  tcAutoWidthMeasurer_.style.font = cs.font;
-  tcAutoWidthMeasurer_.style.letterSpacing = cs.letterSpacing;
-  tcAutoWidthMeasurer_.textContent = text || '';
-  return tcAutoWidthMeasurer_.offsetWidth;
+  // [2026-12-03 체감속도 5차] 같은 글꼴·같은 글자의 폭은 한 번만 잰다 — 칸마다 글꼴을 묻고 화면 배치를 다시 계산시켜(칸 수백 개 × 매번) 세액계산 첫 열기가 1~2초 멈추던 것.
+  //  글꼴은 같은 종류의 칸(태그·클래스·화면 꼴이 같은 칸)끼리 같으므로 종류마다 한 번만 묻는다. 글꼴이 뒤늦게 받아지거나(웹 글꼴) 창 크기가 바뀌면 기억을 버리고 다시 잰다.
+  const fk = refEl.tagName + '|' + refEl.className + '|' + document.body.className + '|' + document.documentElement.className;
+  let fo = tcFontMemo_[fk];
+  if (!fo){ const cs = getComputedStyle(refEl); fo = tcFontMemo_[fk] = { font: cs.font, ls: cs.letterSpacing }; }
+  const font = fo.font, ls = fo.ls, key = font + '|' + ls + '|' + (text || '');
+  if (key in tcTextWidthMemo_) return tcTextWidthMemo_[key];
+  let w = -1;
+  // 글자 사이 띄움이 없는 보통 칸은 그림판(canvas)으로 잰다 — 숨은 글자 칸의 폭을 물으면 그때마다 화면 전체 배치를 다시 계산한다(요소 2만 개). 못 재면 예전 방법으로
+  if (ls === 'normal' || ls === '0px'){
+    try {
+      if (!tcTextWidthCtx_) tcTextWidthCtx_ = document.createElement('canvas').getContext('2d');
+      tcTextWidthCtx_.font = font;
+      w = Math.ceil(tcTextWidthCtx_.measureText(text || '').width);
+    } catch (e) { w = -1; }
+  }
+  if (!(w >= 0)){
+    tcAutoWidthMeasurer_.style.font = font;
+    tcAutoWidthMeasurer_.style.letterSpacing = ls;
+    tcAutoWidthMeasurer_.textContent = text || '';
+    w = tcAutoWidthMeasurer_.offsetWidth;
+  }
+  if (++tcTextWidthMemoN_ > 4000){ tcTextWidthMemo_ = {}; tcTextWidthMemoN_ = 1; }
+  tcTextWidthMemo_[key] = w;
+  return w;
 }
+var tcTextWidthMemo_ = {}, tcTextWidthMemoN_ = 0, tcTextWidthCtx_ = null, tcFontMemo_ = {};
+window.addEventListener('resize', function(){ tcFontMemo_ = {}; });
+try { if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', function(){ tcTextWidthMemo_ = {}; tcTextWidthMemoN_ = 0; tcFontMemo_ = {}; }); } catch (e) {}
 function tcResizeAutoWidthInput_(el){
   // [2026.10.08, 재검토125] 케이스 복원·초기화처럼 "여러 칸을 한꺼번에 훑는" 호출부에서마다
   // 날짜·성명·주민등록번호 칸을 걸러내라고 하는 대신, 이 함수 자체가 대상이 아니면 조용히
@@ -18727,8 +18750,15 @@ var tcSimple_ = (function(){
     var c = el.parentElement && el.parentElement.closest('.taxcalc-asset,.taxcalc-subpane');
     return c && pane.contains(c) ? c : pane;
   }
+  // [2026-12-03 체감속도 5차] 한 번 훑는 동안(refresh)에는 상자 번호를 한 번만 센다 — 칸마다 화면 전체에서 상자를 다시 찾아(칸 수백 × 매번) 세액계산을 열 때 0.2초 넘게 걸렸다
+  var boxKeyMemo = null;
   function boxKey(pane, box){
     if (box === pane) return pane.id + '/P';
+    if (boxKeyMemo){
+      var m = boxKeyMemo.get(pane);
+      if (!m){ m = new Map(); Array.prototype.forEach.call(pane.querySelectorAll('.taxcalc-asset,.taxcalc-subpane'), function(b, i){ m.set(b, i); }); boxKeyMemo.set(pane, m); }
+      return pane.id + '/' + (m.has(box) ? m.get(box) : -1);
+    }
     var all = pane.querySelectorAll('.taxcalc-asset,.taxcalc-subpane');
     return pane.id + '/' + Array.prototype.indexOf.call(all, box);
   }
@@ -18769,8 +18799,10 @@ var tcSimple_ = (function(){
         if (p !== pane){ p.querySelectorAll('.tcs-hide').forEach(function(el){ el.classList.remove('tcs-hide'); }); p.querySelectorAll('.tcs-more').forEach(function(el){ el.remove(); }); }
       });
       if (!pane) return;
+      boxKeyMemo = (typeof Map === 'function') ? new Map() : null;
       apply(pane);
     } finally {
+      boxKeyMemo = null;
       if (observer) observer.observe(view, { childList: true, subtree: true });
       busy = false;
     }

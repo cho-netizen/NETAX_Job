@@ -606,6 +606,8 @@
   #btnColStats.on{ background:var(--navy); border-color:var(--navy); color:#fff; } /* 통계를 펼친 동안은 눌린 모양 */
   #colList{ overflow-x:auto; }
   #colList .log-entry{ align-items:center; gap:10px; min-width:max-content; }
+  /* [2026-12-03 체감속도 5차] 수금 목록(수백 줄) — 화면 밖 줄은 배치·그리기를 미룬다(이 화면에 들어올 때 0.5~0.9초 멈칫하던 것). 줄 높이는 한 번 그려진 뒤의 값을 기억 */
+  #colList > .log-entry{ content-visibility:auto; contain-intrinsic-size:auto 44px; }
   #colList .log-date{ width:58px; }
   #colList .col-c{ flex:0 0 auto; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:13px; }
   #colList .col-c-name{ width:60px; } /* [2026.11.01] 실제 자료 최대 폭(이름 55·금액 74·증빙 60·사건 162)에 맞춤 — 세무사님 "수금내역의 이름필드와 수수료 필드의 간격이 너무 큰 것" */

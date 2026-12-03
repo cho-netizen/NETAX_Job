@@ -103,14 +103,23 @@
   };
   // 읽기 전용 서버 조회를 「지난 값 먼저 → 새 값」으로: .then(fn)의 fn이 지난 값이 있으면 먼저 한 번(둘째 인자 {stale:true, t}), 새 값으로 또 한 번 불린다.
   // where(화면 칸)를 주면 그 칸 맨 위에 「지난 값」 띠를 지난 값을 쓰는 동안만 둔다. 새 값이 오류면 기억하지 않는다.
+  // [2026-12-03 체감속도 5차] 「지난 값 먼저 → 새 값」에서 새 값이 지난 값과 글자 하나 다르지 않으면 같은 화면을 한 번 더 그리지 않는다(대시보드 카드 열몇 개가
+  //  들어올 때마다 두 번씩 그려 0.5~1초 멈칫) — 그리는 함수가 「지난 값인지」(둘째 인자)를 보고 다르게 그리는 것이면 예전대로 두 번 부른다.
+  function nxSameAsDrawn_(fn, oldR, newR){
+    if (!fn || fn.length >= 2) return false;
+    try { return JSON.stringify(oldR) === JSON.stringify(newR); } catch (e) { return false; }
+  }
   window.nxCacheFirst_ = function(action, payload, where){
     var key = 'gas_' + action + (payload && Object.keys(payload).length ? '_' + JSON.stringify(payload) : '');
     var p = callGas(action, payload || {});
     return {
       then: function(fn){
         var old = window.nxLocalCache_.get(key), host = where ? document.getElementById(where) : null;
-        if (old) { try { fn(old.r, { stale: true, t: old.t }); if (host) { nxStaleClear_(host); nxStaleMark_(host, old.t); } } catch (e) {} }
-        return p.then(function(r){ if (host) nxStaleClear_(host); if (r && !r.error) window.nxLocalCache_.set(key, r); return old ? nxKeepTyping_(function(){ return fn(r, { stale: false }); }) : fn(r, { stale: false }); },
+        var drew = false, ret0;
+        if (old) { try { ret0 = fn(old.r, { stale: true, t: old.t }); drew = true; if (host) { nxStaleClear_(host); nxStaleMark_(host, old.t); } } catch (e) {} }
+        return p.then(function(r){ if (host) nxStaleClear_(host); if (r && !r.error) window.nxLocalCache_.set(key, r);
+                        if (drew && nxSameAsDrawn_(fn, old.r, r)) return ret0; // 새 값이 방금 그린 지난 값과 같으면 다시 그리지 않는다
+                        return old ? nxKeepTyping_(function(){ return fn(r, { stale: false }); }) : fn(r, { stale: false }); },
                       function(e){ if (host) nxStaleClear_(host); throw e; });
       }
     };
@@ -261,8 +270,9 @@
     return {
       then: function(fn){
         var host = where ? document.getElementById(where) : null;
-        try { fn(JSON.parse(JSON.stringify(old.r)), { stale: true, t: old.t }); if (host) { nxStaleClear_(host); nxStaleMark_(host, old.t); } } catch (e) {}
-        return p.then(function(r){ if (host) nxStaleClear_(host); return nxKeepTyping_(function(){ return fn(r, { stale: false }); }); }, function(e){ if (host) nxStaleClear_(host); throw e; });
+        var drew = false, ret0;
+        try { ret0 = fn(JSON.parse(JSON.stringify(old.r)), { stale: true, t: old.t }); drew = true; if (host) { nxStaleClear_(host); nxStaleMark_(host, old.t); } } catch (e) {}
+        return p.then(function(r){ if (host) nxStaleClear_(host); if (drew && nxSameAsDrawn_(fn, old.r, r)) return ret0; return nxKeepTyping_(function(){ return fn(r, { stale: false }); }); }, function(e){ if (host) nxStaleClear_(host); throw e; });
       }
     };
   };
@@ -1365,6 +1375,8 @@
       });
     }
     function label_(root){
+      // [2026-12-03 체감속도 5차] 칸마다 문서 전체에서 「label[for=…]」를 찾던 것(칸 수백 × 요소 2만 — 세액계산 첫 열기 1초)을, 한 번 훑을 때 이름표 목록을 한 번만 모아 본다
+      var forIds_ = null, hasFor_ = function(id){ if (!forIds_){ forIds_ = {}; Array.prototype.forEach.call(document.querySelectorAll('label[for]'), function(l){ forIds_[l.htmlFor] = 1; }); } return forIds_[id] === 1; };
       each_(root, 'input:not([type="hidden"]):not([type="button"]):not([type="submit"]), select, textarea', function(c){
         if (c._nxL) return;
         c._nxL = true;
@@ -1376,7 +1388,7 @@
         }
         if (c.hasAttribute('aria-label') || c.hasAttribute('aria-labelledby')) return;
         if (c.closest('label')) return;
-        if (c.id && document.querySelector('label[for="' + (window.CSS && CSS.escape ? CSS.escape(c.id) : c.id) + '"]')) return;
+        if (c.id && hasFor_(c.id)) return;
         var name = '';
         var p = c.previousElementSibling;
         if (p && (/^(SPAN|B|STRONG|SMALL|DIV)$/.test(p.tagName) || (p.tagName === 'LABEL' && !p.htmlFor)) && !p.querySelector('input,select,textarea,button')) name = (p.textContent || '').trim();
