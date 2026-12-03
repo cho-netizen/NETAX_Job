@@ -498,7 +498,8 @@
   //  시험 기간에는 서버가 실시간 길을 쓰는 방에만 fb:1을 붙인다(세무사님 휴대폰 번호의 방). 안 되면 지금 길(새 글 기다려 받기) 그대로.
   //  파이어베이스 연결 설정(공개 값)은 코드에 두지 않고 출입증과 함께 받는다(r.config).
   var EC_FB_ = { tokenUrl: 'https://netax-eum-token-721297467805.asia-northeast3.run.app/token', sdk: 'https://www.gstatic.com/firebasejs/10.14.1/' };
-  var ECF_ = { on: false, busy: false, db: null, rooms: null, pid: '', msgs: null, t0: 0 };
+  //  [2026-12-02 무료 몫 지킴이] 파이어베이스 하루 무료 몫 90%에서 출입증 서버가 스위치(ctl/fb)를 끄면, 열려 있는 이 화면도 듣기를 멈추고 지금 길로.
+  var ECF_ = { on: false, busy: false, db: null, rooms: null, pid: '', msgs: null, t0: 0, ctl: null };
   function ecMid_(){ var r = ''; while (r.length < 6) r += Math.random().toString(36).slice(2); return 'm' + Date.now().toString(36) + r.slice(0, 6); }
   function ecFbScript_(src){ return new Promise(function(ok, no){ var e = document.createElement('script'); e.src = src; e.onload = ok; e.onerror = no; document.head.appendChild(e); }); }
   function ecFbStart_(){
@@ -519,6 +520,7 @@
             if (bump) ecLoadRooms_(true); // 목록(마지막 글·안읽음)은 작은 서버로 다시 — 연 방의 글은 아래 ecFbRoom_이 곧바로
           }, function(){ ecFbStop_(); });
           if (EC_.pid && EC_.data && EC_.data.room) ecFbRoom_(EC_.pid, EC_.data.room.fb);
+          ECF_.ctl = ECF_.db.collection('ctl').doc('fb').onSnapshot(function(s){ var d = s.exists ? s.data() : null; if (d && d.off === true) ecFbStop_(); }, function(){});
         });
       });
     }).catch(function(){}).then(function(){ ECF_.busy = false; });
@@ -551,8 +553,8 @@
     } catch (e) {}
   }
   function ecFbStop_(){
-    if (ECF_.rooms) { try { ECF_.rooms(); } catch (e) {} } if (ECF_.msgs) { try { ECF_.msgs(); } catch (e) {} }
-    ECF_.rooms = ECF_.msgs = null; ECF_.on = false; ECF_.db = null; ECF_.pid = '';
+    if (ECF_.rooms) { try { ECF_.rooms(); } catch (e) {} } if (ECF_.msgs) { try { ECF_.msgs(); } catch (e) {} } if (ECF_.ctl) { try { ECF_.ctl(); } catch (e) {} }
+    ECF_.rooms = ECF_.msgs = ECF_.ctl = null; ECF_.on = false; ECF_.db = null; ECF_.pid = '';
     try { if (window.firebase && firebase.apps.length) firebase.auth().signOut().catch(function(){}); } catch (e) {}
   }
 

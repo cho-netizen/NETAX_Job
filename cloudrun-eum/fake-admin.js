@@ -1,0 +1,22 @@
+// 시험 전용 가짜 firebase-admin(test.js가 FAKE_FS=1로 server.js를 띄울 때만) — 이미지(Dockerfile)에는 들어가지 않는다
+'use strict';
+const store = {};
+function docRef(path) {
+  return {
+    get: async function () { const d = store[path]; return { exists: !!d, data: function () { return d ? JSON.parse(JSON.stringify(d)) : undefined; } }; },
+    set: async function (v) { store[path] = JSON.parse(JSON.stringify(v)); if (process.env.FAKE_LOG) console.log('FAKESET ' + path + ' ' + JSON.stringify(v)); },
+    collection: function (n) { return col(path + '/' + n); }
+  };
+}
+function col(path) {
+  return {
+    doc: function (id) { return docRef(path + '/' + id); },
+    count: function () { return { get: async function () { return { data: function () { return { count: 0 }; } }; } }; }
+  };
+}
+module.exports = {
+  initializeApp: function () {},
+  firestore: function () { return { collection: col, batch: function () { return { delete: function () {}, commit: async function () {} }; } }; },
+  auth: function () { return { createCustomToken: async function (uid) { return 'FAKE-CT-' + uid; } }; },
+  _store: store
+};
