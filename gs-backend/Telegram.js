@@ -37,6 +37,13 @@ var TG_JOBS_PROP_ = 'TG_JOBS';            // 봇이 맡긴 넥스 일감 번호(
 var TG_CHAT_PROP_ = 'TG_CHAT_ID';
 var TG_SECRET_PROP_ = 'TG_HOOK_SECRET';
 var TG_PENDING_PROP_ = 'TG_PENDING';      // 단추를 아직 안 누른 급한 알림 [{nid, mid, at, text, re}]
+// [2026-12-03 서버 여는 시간 ㉠] 세무사님 「권장대로, 커푸배」(서버여는시간_줄이기_검토서_20261203.html) — job 서버는 코드가 커서 여는 데만
+//  약 7.6초라, 텔레그램 받는 길을 관리 서버(gs-light, 약 1.7초)로 옮긴다. 읽기만 하는 짧은 명령은 관리 서버가 바로 답하고
+//  (gs-light/Light.js light_tg_), 그 밖(단추 답·메모 적기·넥스 질문·이음챗 답장·음성)은 관리 서버가 받아 이 서버로 그대로 넘긴다.
+//  관리 서버가 안 되면 받는 길을 이 서버(job)로 건다(tg_setHook_ — 설정 칸 「job 서버로 받기」로도).
+var TG_LIGHT_ID_ = 'AKfycbxnruhEVQURJupt1eM7K8Iyn_EDDwSJ6mcmdvQhGqxF7rxB1VLxZkxJMi5jAYuj8e9woQ';
+var TG_HOOK_AT_PROP_ = 'TG_HOOK_AT';      // 받는 곳 'light'(관리 서버) | 'job'
+var TG_NONCE_PROP_ = 'TG_LIGHT_NONCE';    // 관리 서버에 봇 설정을 넣을 때만 잠깐 — 거울 파일로 관리 서버가 같은 표인지 본다
 var TG_REMIND_MS_ = 30 * 60000;           // 정할 것 ㉢ 권장 — 30분 안 누르시면 한 번 더
 var TG_PENDING_KEEP_MS_ = 24 * 3600000;   // 하루 지난 것은 목록에서 뺀다(알림 기록에는 남음)
 
@@ -233,6 +240,11 @@ function tg_webhook_(e, body) {
   try {
     var p = tg_props_(), secret = p.getProperty(TG_SECRET_PROP_);
     if (!secret || !e || !e.parameter || e.parameter.tg !== secret) return out;
+    // [2026-12-03 서버 여는 시간 ㉠] 관리 서버가 짧은 명령에 답한 뒤 넘기는 「넥스 대화에 남길 줄」(봇에서 한 말·답 — 넥스는 하나)
+    if (body && Array.isArray(body.__tgNotes)) {
+      body.__tgNotes.slice(0, 5).forEach(function (n) { try { tg_convNote_(String(n.caseId || ''), String(n.name || ''), String(n.q || ''), String(n.a || '')); } catch (x) {} });
+      return out;
+    }
     var cache = CacheService.getScriptCache(), uk = 'tgu_' + body.update_id;
     if (cache.get(uk)) return out; // 같은 갱신이 다시 오면 한 번만
     cache.put(uk, '1', 21600);
@@ -300,6 +312,11 @@ function tg_handleUpdate_(u) {
       tg_api_('answerCallbackQuery', { callback_query_id: cq.id, text: er.text, show_alert: !er.ok });
       if (er.ok) tg_api_('editMessageText', { chat_id: chat, message_id: cq.message.message_id, text: tg_filter_(String(cq.message.text || '').split('\n어느 사건입니까?').join('') + '\n✅ ' + er.text), reply_markup: { inline_keyboard: [] } });
       return { eum: er.ok };
+    }
+    if (parts[0] === 'sv') { // [2026-12-03 셀프혁신] 고칠 준비 [반영]/[보류] — SelfInnov.js
+      var sr = typeof sv_tgButton_ === 'function' ? sv_tgButton_(parts, cq, chat) : { ok: false, text: '셀프혁신이 없습니다' };
+      tg_api_('answerCallbackQuery', { callback_query_id: cq.id, text: sr.text, show_alert: !sr.ok });
+      return { innov: sr.ok };
     }
     tg_api_('answerCallbackQuery', { callback_query_id: cq.id });
     return { ignored: true };
@@ -409,7 +426,30 @@ function tg_findCases_(q) {
     return words.every(function (w) { return hay.indexOf(w) !== -1 || (세목[w] && c.세목 === 세목[w]); });
   }).slice(0, 8);
 }
-function tg_cur_() { try { return JSON.parse(tg_props_().getProperty(TG_CUR_PROP_) || 'null'); } catch (e) { return null; } }
+// [2026-12-03 서버 여는 시간 ㉡] 「지금 사건」 — job 서버·관리 서버가 같이 보도록 작업관리 시트의 숨은 탭 「_봇상태」 A1 한 칸(세무사님 「권장대로」).
+//  예전엔 job 서버 속성(TG_CUR_CASE)이라 관리 서버가 못 봤다. 탭이 아직 없으면 옛 속성을 읽고, 처음 쓸 때 탭을 만들고 옛 속성을 지운다.
+var TG_CUR_SHEET_ = '_봇상태';
+function tg_curSheet_(make) {
+  var ss = SpreadsheetApp.openById(WORK_SHEET_ID), sh = ss.getSheetByName(TG_CUR_SHEET_);
+  if (!sh && make) {
+    sh = ss.insertSheet(TG_CUR_SHEET_);
+    sh.getRange('A2').setValue('텔레그램 봇 「지금 사건」 — job 서버·관리 서버가 같이 읽는 칸(A1). 손대지 마세요.');
+    try { sh.hideSheet(); } catch (e) {}
+  }
+  return sh;
+}
+function tg_cur_() {
+  try {
+    var sh = tg_curSheet_(false);
+    if (!sh) return JSON.parse(tg_props_().getProperty(TG_CUR_PROP_) || 'null');
+    var v = String(sh.getRange('A1').getValue() || '');
+    return v ? JSON.parse(v) : null;
+  } catch (e) { return null; }
+}
+function tg_curSet_(v) {
+  tg_curSheet_(true).getRange('A1').setValue(v && v.id ? JSON.stringify({ id: String(v.id), name: String(v.name || '') }) : '');
+  try { tg_props_().deleteProperty(TG_CUR_PROP_); } catch (e) {} // 관리 서버에서는 속성을 못 지움(괜찮음 — 탭이 생기면 옛 속성은 안 읽힘)
+}
 // 사건이 필요한 명령 — 이름이 있으면 찾고(하나면 바로, 여럿이면 단추), 없으면 지금 사건
 function tg_withCase_(job, q) {
   var cur = tg_cur_();
@@ -427,7 +467,7 @@ function tg_withCase_(job, q) {
 function tg_runOnCase_(job, c) {
   var name = tg_caseName_(c);
   if (job.k === 'case') {
-    tg_props_().setProperty(TG_CUR_PROP_, JSON.stringify({ id: String(c.id), name: name }));
+    tg_curSet_({ id: String(c.id), name: name });
     return { text: '📁 지금 사건: ' + name + ' — 이제 메모·질문이 이 사건으로 갑니다(「일반」이면 풉니다).' };
   }
   if (job.k === 'status') {
@@ -488,7 +528,7 @@ function tg_runCmd_(cmd) {
       + '· 그 밖의 말 — 넥스에게 맡기고 끝나면 여기로 답(넥스 호출만큼 비용)\n· 음성 메시지도 받아써서 같은 차례로\n'
       + '· 글 아래 [넥스에서 열기] — 텔레그램 안에서 비밀번호 없이 그 사건 화면(1:1 대화방. 그룹은 브라우저로)' };
   }
-  if (cmd.k === 'general') { tg_props_().deleteProperty(TG_CUR_PROP_); return { text: '💬 지금 사건을 풀었습니다 — 질문은 넥스 일반 대화로 갑니다.' }; }
+  if (cmd.k === 'general') { tg_curSet_(null); return { text: '💬 지금 사건을 풀었습니다 — 질문은 넥스 일반 대화로 갑니다.' }; }
   if (cmd.k === 'case') return tg_withCase_({ k: 'case' }, cmd.arg);
   if (cmd.k === 'status') return tg_withCase_({ k: 'status' }, cmd.arg);
   if (cmd.k === 'memo') return tg_withCase_({ k: 'memo', text: cmd.arg }, '');
@@ -656,7 +696,34 @@ function tg_transcribe_(v) {
 }
 
 // ---------- 설정 화면(설정 › 기본 › 텔레그램 알림 봇) ----------
-function tg_hookUrl_(secret) { return 'https://script.google.com/macros/s/' + GH_DEPLOY_ID_ + '/exec?tg=' + encodeURIComponent(secret); }
+function tg_execUrl_(at) { return 'https://script.google.com/macros/s/' + (at === 'light' ? TG_LIGHT_ID_ : GH_DEPLOY_ID_) + '/exec'; }
+function tg_hookUrl_(secret, at) { return tg_execUrl_(at) + '?tg=' + encodeURIComponent(secret); }
+// [2026-12-03 서버 여는 시간 ㉠] 관리 서버에 봇 설정(열쇠·비밀 표·대화방·주제 번호)을 넣는다. clear면 지운다.
+//  관리 서버는 job 서버 속성을 못 보므로 이 서버가 보내 주되, 아무나 넣지 못하게 일회용 표를 거울 파일(_속성거울.json — 세무사님 드라이브)에
+//  잠깐 적고 같은 표를 함께 보낸다(관리 서버 Light.js light_tgCfg_가 거울의 표와 맞대 봄, 3분). 보낸 뒤 표는 지운다 — 열쇠는 거울 파일에 안 남는다.
+function tg_lightPush_(clear) {
+  var p = tg_props_(), nonce = Utilities.getUuid().replace(/-/g, '');
+  try {
+    p.setProperty(TG_NONCE_PROP_, nonce + '|' + Date.now());
+    nxPropsMirrorWrite_();
+    var cfg = {};
+    if (!clear) [TG_TOKEN_PROP_, TG_SECRET_PROP_, TG_CHAT_PROP_, TG_OWNER_PROP_, TG_TOPIC_WORK_PROP_, TG_TOPIC_SYS_PROP_].forEach(function (k) { var v = p.getProperty(k); if (v) cfg[k] = v; });
+    var res = UrlFetchApp.fetch(tg_execUrl_('light'), { method: 'post', contentType: 'text/plain;charset=utf-8', muteHttpExceptions: true, payload: JSON.stringify({ __tgCfg: cfg, nonce: nonce }) });
+    var j = null; try { j = JSON.parse(res.getContentText()); } catch (e) { j = null; }
+    return j && j.ok ? { ok: true } : { ok: false, error: tg_scrub_((j && j.error) || ('관리 서버 응답 ' + res.getResponseCode())).slice(0, 160) };
+  } catch (e) {
+    return { ok: false, error: tg_scrub_(e && e.message || e).slice(0, 160) };
+  } finally {
+    try { p.deleteProperty(TG_NONCE_PROP_); nxPropsMirrorWrite_(); } catch (e) {}
+  }
+}
+// 관리 서버가 마지막으로 짧은 명령에 답한 때·걸린 시간(관리 서버 캐시 — 비밀값 없음). 설정 칸에서 「빨라졌나」를 보는 용도.
+function tg_lightLast_() {
+  try {
+    var res = UrlFetchApp.fetch(tg_execUrl_('light'), { method: 'post', contentType: 'text/plain;charset=utf-8', muteHttpExceptions: true, payload: JSON.stringify({ __tgStat: 1 }) });
+    var j = JSON.parse(res.getContentText()); return j && j.ok ? j : null;
+  } catch (e) { return null; }
+}
 function tg_status_() {
   var p = tg_props_(), token = p.getProperty(TG_TOKEN_PROP_), chatId = String(p.getProperty(TG_CHAT_PROP_) || ''), cur = tg_cur_();
   var out = { success: true, token: !!token, chat: !!chatId, pending: tg_pending_().length, lastButton: p.getProperty('TG_LAST_BUTTON') || '',
@@ -671,7 +738,9 @@ function tg_status_() {
     var w = tg_api_('getWebhookInfo', {});
     if (w.ok) {
       var url = String(w.result.url || ''), sec = p.getProperty(TG_SECRET_PROP_);
-      out.hook = !!url && !!sec && url === tg_hookUrl_(sec);
+      out.hookAt = sec && url === tg_hookUrl_(sec, 'light') ? 'light' : sec && url === tg_hookUrl_(sec, 'job') ? 'job' : '';
+      out.hook = !!out.hookAt;
+      if (out.hookAt === 'light') { var ll = tg_lightLast_(); if (ll && ll.last) out.lightLast = ll.last; }
       out.hookPending = w.result.pending_update_count || 0;
       out.hookError = w.result.last_error_message ? (tg_scrub_(w.result.last_error_message) + (w.result.last_error_date ? ' (' + Utilities.formatDate(new Date(w.result.last_error_date * 1000), 'Asia/Seoul', 'MM-dd HH:mm') + ')' : '')) : '';
     }
@@ -706,11 +775,19 @@ function tg_connect_() {
     + (group ? '\n그룹 주제를 쓰시려면 「업무」 주제에서 /work, 「시스템」 주제에서 /sys를 한 번씩 보내 주세요(봇이 그룹 관리자여야 일반 말도 받습니다).' : ''));
   return { success: true, message: (group ? '그룹(' + (found.title || '') + ')' : '대화방(' + (found.first_name || '') + ')') + '을 이었습니다.' + (h.ok ? '' : ' 받는 길 걸기 실패: ' + h.error) };
 }
-function tg_setHook_() {
+// at: 'job'이면 job 서버로, 아니면 관리 서버로(관리 서버에 설정을 못 넣으면 job 서버로 — 받는 길이 끊기지 않게). 결과 {ok, at, note, error}
+//  keepPending: 받는 곳만 바꿀 때는 밀린 말을 버리지 않음(대화방 잇기 때는 예전대로 옛 말을 버림)
+function tg_setHook_(at, keepPending) {
   var p = tg_props_(), sec = p.getProperty(TG_SECRET_PROP_);
   if (!sec) { sec = Utilities.getUuid().replace(/-/g, ''); p.setProperty(TG_SECRET_PROP_, sec); }
   try { tg_menuEnsure_(true); } catch (e) {} // 받는 길을 걸 때(대화방 잇기·다시 걸기) 「넥스 열기」 단추도 다시 단다
-  return tg_api_('setWebhook', { url: tg_hookUrl_(sec), allowed_updates: ['message', 'edited_message', 'callback_query'], drop_pending_updates: true });
+  try { var old = p.getProperty(TG_CUR_PROP_); if (old) tg_curSet_(JSON.parse(old)); } catch (e) {} // ㉡ 옛 속성의 「지금 사건」을 시트 칸으로
+  var want = at === 'job' ? 'job' : 'light', note = '';
+  if (want === 'light') { var pu = tg_lightPush_(false); if (!pu.ok) { want = 'job'; note = '관리 서버에 봇 설정을 넣지 못해 job 서버로 받습니다(' + pu.error + ')'; } }
+  var r = tg_api_('setWebhook', { url: tg_hookUrl_(sec, want), allowed_updates: ['message', 'edited_message', 'callback_query'], drop_pending_updates: !keepPending });
+  if (r.ok) p.setProperty(TG_HOOK_AT_PROP_, want);
+  r.at = want; r.note = note;
+  return r;
 }
 function tg_test_() {
   if (!tg_ready_()) return { success: false, message: '봇 열쇠·대화방이 아직 이어지지 않았습니다.' };
@@ -721,14 +798,19 @@ function tg_disconnect_() {
   var p = tg_props_();
   try { tg_menuOff_(); } catch (e) {} // 「넥스 열기」 단추 걷기(끊으면 그 길로 들어올 수도 없음)
   if (p.getProperty(TG_TOKEN_PROP_)) tg_api_('deleteWebhook', { drop_pending_updates: true });
-  [TG_CHAT_PROP_, TG_PENDING_PROP_, TG_OWNER_PROP_, TG_TOPIC_WORK_PROP_, TG_TOPIC_SYS_PROP_, TG_CUR_PROP_].forEach(function (k) { p.deleteProperty(k); });
+  try { tg_lightPush_(true); } catch (e) {} // 관리 서버의 봇 설정도 지움
+  try { if (tg_curSheet_(false)) tg_curSet_(null); } catch (e) {}
+  [TG_CHAT_PROP_, TG_PENDING_PROP_, TG_OWNER_PROP_, TG_TOPIC_WORK_PROP_, TG_TOPIC_SYS_PROP_, TG_CUR_PROP_, TG_HOOK_AT_PROP_].forEach(function (k) { p.deleteProperty(k); });
   return { success: true, message: '봇을 끊었습니다. 알림은 다시 문자로 갑니다(봇 열쇠는 열쇠 관리에 남아 있음).' };
 }
 function tg_doPost_(body) {
   switch (body.action) {
     case 'tg_status': return tg_status_();
     case 'tg_connect': return tg_connect_();
-    case 'tg_hook': { var h = tg_setHook_(); return h.ok ? { success: true, message: '받는 길을 다시 걸었습니다.' } : { success: false, message: '받는 길 걸기 실패: ' + h.error }; }
+    case 'tg_hook': {
+      var h = tg_setHook_(body.to === 'job' ? 'job' : 'light', true);
+      return h.ok ? { success: true, at: h.at, message: '받는 길을 다시 걸었습니다 — ' + (h.at === 'light' ? '관리 서버가 받습니다(짧은 명령이 빨라짐).' : 'job 서버가 받습니다.') + (h.note ? ' ' + h.note : '') } : { success: false, message: '받는 길 걸기 실패: ' + h.error };
+    }
     case 'tg_test': return tg_test_();
     case 'tg_disconnect': return tg_disconnect_();
   }

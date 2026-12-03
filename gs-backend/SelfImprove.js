@@ -128,6 +128,8 @@ function si_cands_(rep) {
   var tp = rep.templates || {};
   var tpCnt = (tp.템플릿별 || []).filter(function (x) { return (x.공통추가제목 || []).length || (x.늘빈칸 || []).length; }).length + (tp.새문단후보 || []).length;
   if (tpCnt) add({ src: '지침·템플릿 정비', fp: 'tpl:usage', text: '템플릿 고도화 후보 ' + tpCnt + '건(최근 40일 사본 ' + (tp.사본수 || 0) + '건 기준)', who: 'Claude', pri: 3, effect: '후보 0건' });
+  // [2026-12-03 셀프혁신] 심장박동·말씀 대장(SelfInnov.js)
+  try { if (typeof sv_cands_ === 'function') sv_cands_().forEach(add); } catch (e) {}
   // 같은 지문 두 번 들어오면 앞 것(요청 열린 줄이 확인 대기 줄보다 먼저)
   var seen = {}; return out.filter(function (o) { if (seen[o.fp]) return false; seen[o.fp] = 1; return true; });
 }
@@ -209,6 +211,7 @@ function si_sync_(rep, opt) {
   var sum = si_summarize_(rows, today, book.url, newIds);
   try { p.setProperty('SELFIMP_SUM', JSON.stringify(sum)); } catch (e) {}
   try { si_writeTop_(sum); } catch (e) {}
+  try { if (typeof sv_card_ === 'function') sum.innov = sv_card_(sum); } catch (e) {} // [셀프혁신] 성적표 한 줄
   if (!opt.noTg) { try { si_urgentTg_(rows, today); } catch (e) {} }
   return sum;
 }

@@ -28,7 +28,9 @@ const TARGETS = {
     // [2026-12-01 파이어베이스 실시간] 출입증 서버가 묻는 고객 확인(eum_fbok)
     'eumFbCheck_',
     // [2026-12-03] 고객 화면이 「여기까지 봤음」을 알림(eum_seen — 기기 줄 「읽음」 칸 한 칸만 씀, 잠그지 않음)
-    'eumSeenMark_'],
+    'eumSeenMark_',
+    // [2026-12-03 서버 여는 시간 ㉠] 텔레그램 봇 받는 길 — 짧은 명령(gs-light/Light.js light_tg_). 쓰기는 「지금 사건」 칸(tg_curSet_) 하나뿐
+    'tg_parseCmd_', 'tg_runCmd_', 'tg_runOnCase_', 'tg_caseById_', 'tg_send_', 'tg_isOwner_', 'tg_filter_', 'tg_api_'],
   // 부가서비스 서버 — 폴더 보기·메모·보고서 모음·서식(템플릿) 화면의 조회(비밀값·저장이 필요 없는 것만, gs-extra/README.md)
   // 판정 서버 — 판정 묶음 계산만(사실 받아 결과 돌려줌, 시트·장부 안 씀). 엔진은 manage/taxcalc-engine.html 사본(tools/build-judge.js)
   'gs-judge': ['JUDGE_MORE_', 'jsonResponse'],
@@ -38,6 +40,10 @@ const TARGETS = {
     'work_getSheet_', 'work_colMap_', 'work_values_', 'work_findCaseRow_', 'work_readRow_', 'getBusinessManagerFolder_', 'jsonResponse', 'WORK_SHEET_ID'],
   'gs-extra': ['handleListFolder', 'handleGetNetaxRootPath', 'handleListCaseTemplates', 'handleGetCaseTemplateContent', 'handleListGeneralMemos', 'handleListAllReports', 'handleGetLatestTemplateReview', 'jsonResponse']
 };
+
+// [2026-12-03] 대상 서버에서 원본을 끌어오지 않을 이름 — 그 서버의 덮어쓰기 파일(readonly-overrides.txt)에 같은 이름을 따로 둔다.
+//  텔레그램 봇이 부르는 넥스 대화 기록(tg_convNote_ → 넥스 대화 저장 전체)·브리핑(brfBuild_)·오류 기록(tg_failLog_)은 job 서버 몫이라 관리 서버에 싣지 않는다.
+const STUBS = { 'gs-light': ['tg_convNote_', 'brfBuild_', 'tg_failLog_'] };
 
 // 최상위 선언 하나 = 한 덩어리. 이 저장소 코드는 최상위 선언이 항상 줄 맨 앞에서 시작한다.
 const DECL_RE = /^(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(|^(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=/;
@@ -132,6 +138,7 @@ function build(target, ENTRIES, opts) {
   while (queue.length) {
     const n = queue.shift();
     if (need.has(n)) continue;
+    if ((STUBS[target] || []).indexOf(n) !== -1) continue;
     const c = byName[n];
     if (!c) throw new Error('함수를 찾지 못함: ' + n);
     need.add(n);
@@ -150,6 +157,7 @@ function build(target, ENTRIES, opts) {
   // [2026-11-13 job 서버 나누기] 관리 서버는 읽기만 — ① 스크립트 속성은 job 서버 것을 볼 수 없으니 job 서버가 적어 두는 거울 파일로(Light.js lightProps_)
   //  ② 읽는 길 안의 쓰기(장부 고치기·잠금·파일 덮어쓰기·폴더 만들기·옛 기록 옮기기)는 같은 이름 함수를 맨 뒤에 다시 적어 「쓰지 않고 job 서버로 넘김」 오류로 바꾼다
   //     (한 파일 안에서 같은 이름 함수는 뒤의 것이 이긴다). 드라이브 권한도 읽기 전용이라 빠뜨린 쓰기가 있어도 구글이 막고 화면은 job 서버로 다시 묻는다.
+  (STUBS[target] || []).forEach(function (n) { const ov = fs.readFileSync(path.join(ROOT, target, 'readonly-overrides.txt'), 'utf8'); if (ov.indexOf('function ' + n + '(') === -1) throw new Error('덮어쓰기 파일에 ' + n + '이 없음 — STUBS에 넣은 이름은 readonly-overrides.txt에 같은 이름을 둔다'); });
   if (target === 'gs-light') {
     body = body.replace(/PropertiesService\.getScriptProperties\(\)/g, 'lightProps_()');
     body += '\n\n' + fs.readFileSync(path.join(ROOT, target, 'readonly-overrides.txt'), 'utf8').replace(/\s+$/, '');

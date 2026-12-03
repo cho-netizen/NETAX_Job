@@ -12,3 +12,9 @@ function getOrCreateSubfolder_(parent, name) { const it = parent.getFoldersByNam
 function caseProcQMigrate_(caseId, o, f) { if (!caseProcQHasLegacy_(o)) return o; nxLightWrite_('옛 기록 옮기기'); }
 function nxPropsMirrorEnsure_() {} // 거울은 job 서버만 적는다
 function nxPropsMirrorWrite_() {}
+// [2026-12-03 서버 여는 시간 ㉠] 텔레그램 봇 짧은 명령(Light.js light_tg_) — 이 서버 속성의 봇 설정만 보고(job 서버가 넣어 줌),
+//  넥스 대화 기록은 모았다가 답한 뒤 job 서버로 넘기고, 브리핑·오류 기록은 job 서버가 한다(tools/build-light.js LIGHT_STUBS_ — 원본을 안 끌어옴)
+function tg_props_() { return light_tgProps_(); }
+function tg_convNote_(caseId, caseName, q, a) { LIGHT_TG_NOTES_.push({ caseId: caseId || '', name: caseName || '', q: q || '', a: a || '' }); }
+function tg_failLog_(where, msg) { try { console.log('텔레그램 봇 · ' + where + ': ' + tg_scrub_(msg)); } catch (e) {} }
+function brfBuild_() { nxLightWrite_('브리핑'); }

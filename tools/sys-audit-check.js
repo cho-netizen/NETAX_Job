@@ -20,7 +20,7 @@ function toolNames() {
   const code = fs.readFileSync(path.join(SRC, 'Code.js'), 'utf8'), names = new Set();
   const block = (src, start) => { const i = src.indexOf(start); if (i < 0) throw new Error(start + ' 못 찾음'); let d = 0, j = src.indexOf('[', i); for (let k = j; k < src.length; k++) { if (src[k] === '[') d++; else if (src[k] === ']' && --d === 0) return src.slice(j, k + 1); } throw new Error(start + ' 끝 못 찾음'); };
   const parts = [];
-  for (const [file, start] of [['Code.js', 'const DRIVE_TOOLS = ['], ['Code.js', 'const JOB_AI_TOOLS_ = ['], ['AiLead.js', 'var CASEPROC_AI_TOOLS_ = [']]) {
+  for (const [file, start] of [['NexTools.html', '\n['] /* [2026-12-03] 넥스 도구 설명표는 NexTools.html(배열 글자) */, ['Code.js', 'const JOB_AI_TOOLS_ = ['], ['AiLead.js', 'var CASEPROC_AI_TOOLS_ = [']]) {
     const src = file === 'Code.js' ? code : fs.readFileSync(path.join(SRC, file), 'utf8');
     parts.push(block(src, start));
   }
