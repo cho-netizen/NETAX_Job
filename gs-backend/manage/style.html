@@ -294,6 +294,18 @@
   .ai-sb-resize-handle{ position:absolute; left:0; top:0; bottom:0; width:6px; cursor:ew-resize; z-index:1; }
   .ai-sb-resize-handle:hover, .ai-sb-resize-handle.dragging{ background:rgba(200,162,68,0.35); }
   #sideAI:not(.expanded) .ai-sb-resize-handle{ display:none; }
+  /* [2026.12.03] 넓은 화면 「⤢ 크게」(aichat.html nxAiApplyBig_) — 보던 화면을 그대로 두고 넥스 옆 창만 크게. 고정이 아니어도 자리를 차지한다(덮지 않음).
+     가로 와이드: 옆 창 폭 --ai-big-w. 세로로 세운 와이드(body.nx-big-v): 메뉴 옆 칸을 위(보던 화면)·아래(넥스 --ai-big-h)로 나눈다. 경계는 #nxAiBigGrip으로 끌어 바꾸고 이 기기에 기억 */
+  #sideAI.nx-big.expanded{ width:var(--ai-big-w, 1100px); overflow:hidden; z-index:40; border-left:1px solid var(--line); cursor:default; }
+  #sideAI.nx-big.expanded #sideAIInner{ left:0; right:0; width:auto; box-shadow:none; }
+  #nxAiBigGrip{ display:none; position:absolute; z-index:6; touch-action:none; }
+  #sideAI.nx-big.expanded #nxAiBigGrip{ display:block; left:0; top:0; bottom:0; width:7px; cursor:ew-resize; }
+  #nxAiBigGrip:hover, #nxAiBigGrip.dragging{ background:rgba(200,162,68,.45); }
+  body.nx-big-v #appRoot.shown{ display:grid; grid-template-columns:auto minmax(0, 1fr); grid-template-rows:minmax(0, 1fr) var(--ai-big-h, 55%); }
+  body.nx-big-v #sideMenu{ grid-column:1; grid-row:1 / span 2; }
+  body.nx-big-v #centerWork{ grid-column:2; grid-row:1; height:auto; min-height:0; }
+  body.nx-big-v #sideAI.nx-big.expanded{ grid-column:2; grid-row:2; width:auto; height:auto; border-left:none; border-top:1px solid var(--line); }
+  body.nx-big-v #sideAI.nx-big.expanded #nxAiBigGrip{ left:0; right:0; top:0; bottom:auto; width:auto; height:7px; cursor:ns-resize; }
 
   /* ===== 자체 AI 사이드바 (남색 배경 기준 — 왼쪽 메뉴와 같은 톤) ===== */
   .ai-sb-head{ display:flex; align-items:center; gap:8px; padding:10px 12px; border-bottom:1px solid rgba(255,255,255,0.14); flex-shrink:0; }

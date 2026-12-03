@@ -117,6 +117,8 @@
   </section>
 
   <aside class="nxai-preview" id="nxAiPreview">
+    <!-- [2026.12.03] 세무사님 「창크기는 끌어서 놓기 기억을 기본으로」 — 미리보기 칸 폭(아래 배치면 높이)도 끌어 바꾸고 이 기기에 기억(두 번 누르면 기본) -->
+    <span class="nxai-pv-grip" id="nxAiPvGrip" title="끌어서 미리보기 칸 크기 조절(두 번 누르면 기본 크기)"></span>
     <div class="nxai-pv-head">
       <button type="button" class="nxai-pv-tab nx-tab sub on" data-pv="files" id="nxAiPvTabFiles">사건 자료</button>
       <button type="button" class="nxai-pv-tab nx-tab sub" data-pv="view" id="nxAiPvTabView">미리보기</button>
@@ -443,7 +445,7 @@
   .nxai-conv.on{ background:#e3e7ef; }
   .nxai-conv .t{ font-size:13px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .nxai-conv .m{ font-size:11.5px; color:#687080; display:flex; gap:6px; flex-wrap:wrap; }
-  .nxai-preview{ width:42%; min-width:300px; max-width:720px; flex-shrink:0; border-left:1px solid var(--line); flex-direction:column; min-height:0; background:#fff; }
+  .nxai-preview{ position:relative; width:var(--nxai-pv-w, 42%); min-width:300px; max-width:720px; flex-shrink:0; border-left:1px solid var(--line); flex-direction:column; min-height:0; background:#fff; }
   /* 숨기면 칸 자체를 없앤다(머리줄 조각도 안 남게) — 다시 여는 버튼은 대화창 머리에 있다 */
   .nxai.mode-tab.pv-collapsed .nxai-preview{ display:none; }
   /* [2026.11.28] 세무사님 "어라! 사건에 연결되지도 않았는데 사건자료와 미리보기창이 떠있네?" → 계획서(태블릿_플립화면_계획서_20261128) 「권장대로 하자」:
@@ -469,7 +471,8 @@
   .nxai-msg.nxai-gasline{ align-self:stretch; max-width:none; background:#f1f5f9; border-left:3px solid #94a3b8; color:#334155; border-radius:4px; padding:5px 9px; font-size:12.5px; box-shadow:none; cursor:pointer; }
   .nxai-msg.nxai-gasline a{ color:#2563eb; cursor:pointer; margin-left:6px; text-decoration:underline; }
   /* 미리보기 아래 배치(위치 전환 아이콘 또는 태블릿 기본) — 숨기기/열기 버튼은 90도 돌려 위아래를 가리킨다 */
-  .nxai.pv-at-bottom .nxai-preview{ width:auto; min-width:0; max-width:none; height:38%; min-height:160px; border-left:none; border-top:1px solid var(--line); }
+  .nxai.pv-w-set .nxai-preview{ max-width:none; } /* 끌어 정한 폭은 스크립트가 대화 칸 몫(340px)을 남기게 맞춘다 */
+  .nxai.pv-at-bottom .nxai-preview{ width:auto; min-width:0; max-width:none; height:var(--nxai-pv-h, 38%); min-height:160px; border-left:none; border-top:1px solid var(--line); }
   .nxai.pv-at-bottom #nxAiPvToggle, .nxai.pv-at-bottom #nxAiPvShow{ transform:rotate(90deg); }
   #nxAiPvPosBtn{ font-size:12px; font-weight:700; min-width:22px; text-align:center; border:1px solid var(--line); opacity:1; }
   #nxAiPvPosBtn.fixed{ background:var(--navy); color:#fff; border-color:var(--navy); }
@@ -539,6 +542,15 @@
   .nxai-size:hover{ opacity:1; }
   .nxai.mode-side #nxAiToSide, .nxai.mode-side #nxAiHide{ display:none; }
   .nxai.mode-tab #nxAiPin, .nxai.mode-tab #nxAiCollapse, .nxai.mode-tab #nxAiOpenTab, .nxai.mode-tab .nxai-resize{ display:none; }
+  /* [2026.12.03] 세무사님 「이음챗을 열고 우측사이드를 고정하여 배치한 상태에서 우측사이드바를 <크게>하면 좌측 이음챗에서 빠져나가 버린다」 → 계획서(넓은화면_넥스크게_계획서_20261203) 「권장대로」:
+     넓은 화면(가로 와이드·세로로 세운 와이드)에서 「⤢ 크게」는 보던 화면을 그대로 두고 옆 창(세로면 아래 창)만 넓혀 큰 모양(대화 목록·대화·미리보기)으로 — in-big.
+     옆 창에 있는 동안이라 📌·숨기기·작게가 보이고, 넓은 창 경계 끌기는 #nxAiBigGrip(style.html)이 맡는다. */
+  .nxai.mode-tab.in-big #nxAiPin{ display:inline-block; }
+  .nxai-pv-grip{ display:none; position:absolute; z-index:3; touch-action:none; }
+  .nxai.mode-tab .nxai-pv-grip{ display:block; top:0; bottom:0; left:-4px; width:8px; cursor:ew-resize; }
+  .nxai.mode-tab.pv-at-bottom .nxai-pv-grip{ top:-4px; bottom:auto; left:0; right:0; width:auto; height:8px; cursor:ns-resize; }
+  .nxai-pv-grip:hover, .nxai-pv-grip.dragging{ background:rgba(200,162,68,.35); }
+  body.lay-phone .nxai-pv-grip{ display:none !important; }
   .nxai-msg.nxai-divider{ align-self:center; background:none; border:0; color:var(--muted, #888); font-size:12px; padding:2px 6px; max-width:100%; text-align:center; }
   .nxai-msg.nxai-arch{ opacity:.75; } .nxai-btn.nxai-more{ align-self:center; margin:4px auto; display:block; } .nxai-old-work summary{ cursor:pointer; padding:6px 8px; }
   .nxai.mode-tab .nxai-body{ padding:18px 22px; }
@@ -749,7 +761,65 @@
     root.classList.toggle('mode-side', mode !== 'tab');
     var side = nxAiEl_('sideAI');
     if (side) side.classList.toggle('nxai-away', mode === 'tab');
+    nxAiApplyBig_();
     nxAiScrollBottom_(true);
+  }
+
+  // [2026.12.03] 넓은 화면 「크게」(계획서 넓은화면_넥스크게_계획서_20261203 「권장대로」) — 보던 화면은 그대로, 넥스 옆 창만 큰 모양으로.
+  //  가로 와이드: 오른쪽 옆 창을 넓힘(왼쪽 화면은 ㉠ 860px 이상 남김). 세로로 세운 와이드: 위는 보던 화면, 아래 넥스(㉤ 위 45%).
+  //  좁은 화면(세로 모니터·노트북·태블릿·휴대폰)은 예전대로 가운데로 크게(view 'ai'). 넥스는 옆 창(mode 'side')에 있으므로
+  //  화면 사건 따라가기·사건 고르기 등은 옆 창과 같고, 대화 목록·미리보기 칸만 큰 모양(.mode-tab.in-big)으로 보인다.
+  var NXAI_BIG_LEFT_MIN_ = 860, NXAI_BIG_MIN_W_ = 1000, NXAI_BIG_MENU_W_ = 40;
+  var nxAiBigOn_ = false, nxAiBigWas_ = false; // On: 세무사님이 「크게」를 누른 뜻(이 기기 기억) · Was: 지난번에 실제로 큰 모양이었나
+  function nxAiBigFit_(){
+    var b = document.body.classList;
+    if (b.contains('lay-phone') || b.contains('lay-tablet') || b.contains('lay-cover') || window.nxCover) return '';
+    var w = window.innerWidth, h = window.innerHeight;
+    if (w - NXAI_BIG_MENU_W_ - NXAI_BIG_LEFT_MIN_ >= NXAI_BIG_MIN_W_) return 'h';
+    if (h >= w * 1.3 && h * 0.55 >= 900) return 'v';
+    return '';
+  }
+  function nxAiPanes_(){ var r = nxAiEl_('nxAi'); return nxAiMode === 'tab' || !!(r && r.classList.contains('in-big')); }
+  function nxAiBigSize_(fit){
+    var side = nxAiEl_('sideAI'); if (!side) return;
+    if (fit === 'h'){
+      var maxW = window.innerWidth - NXAI_BIG_MENU_W_ - NXAI_BIG_LEFT_MIN_;
+      var w = parseInt(nxAiLs_('nxAiBigW'), 10) || Math.min(1700, maxW);
+      side.style.setProperty('--ai-big-w', Math.round(Math.min(Math.max(w, 840), maxW)) + 'px');
+    }
+    if (fit === 'v'){
+      var H = window.innerHeight, hh = parseInt(nxAiLs_('nxAiBigH'), 10) || Math.round(H * 0.55);
+      document.body.style.setProperty('--ai-big-h', Math.round(Math.min(Math.max(hh, 500), H - 400)) + 'px');
+    }
+  }
+  function nxAiApplyBig_(){
+    var root = nxAiEl_('nxAi'), side = nxAiEl_('sideAI'); if (!root || !side) return;
+    var fit = (nxAiBigOn_ && nxAiMode === 'side') ? nxAiBigFit_() : '';
+    var on = !!fit;
+    root.classList.toggle('in-big', on);
+    if (nxAiMode === 'side'){ root.classList.toggle('mode-tab', on); root.classList.toggle('mode-side', !on); }
+    side.classList.toggle('nx-big', on);
+    side.classList.toggle('nx-big-v', fit === 'v');
+    document.body.classList.toggle('nx-big-v', fit === 'v' && side.classList.contains('expanded'));
+    nxAiBigSize_(fit);
+    // 대화 목록은 로그인 뒤에만 받는다(로그인 전 서버 호출 금지 — 10-14 사고). 새로 고침으로 크게 되살릴 때는 로그인 뒤 첫 화면 바뀜에서 받는다
+    var tok = null; try { tok = sessionStorage.getItem('nxManageSessionToken'); } catch (e) {}
+    if (on && tok && typeof callGas === 'function' && (nxAiListState === 'error' || nxAiListState === 'idle')) nxAiLoadConvList_(true);
+    else if (on && !nxAiBigWas_) nxAiRenderConvList_();
+    if (on !== nxAiBigWas_) setTimeout(function(){ document.dispatchEvent(new Event('nx-layout-change')); }, 0);
+    nxAiBigWas_ = on;
+  }
+  function nxAiSetBig_(on){
+    nxAiBigOn_ = !!on;
+    nxAiLs_('nxSideBig', on ? '1' : '');
+    var side = nxAiEl_('sideAI'); if (side && on) side.classList.add('expanded');
+    nxAiApplyBig_();
+    nxAiScrollBottom_(true);
+  }
+  // 「⤢ 크게」·미리보기·자료 칸이 필요한 길 — 넓은 화면이면 옆 창을 크게, 아니면 예전대로 가운데로
+  function nxAiOpenBig_(){
+    if (nxAiMode === 'side' && nxAiBigFit_()){ nxAiSetBig_(true); return; }
+    nxAiGoToView_('ai');
   }
 
   // script.html의 showView가 화면을 바꿀 때마다 부른다.
@@ -1723,7 +1793,7 @@
   // opts.role: 'report'(보고서창 .md)·'evidence'(증빙창 — 보기 전용: ✏ 편집·「파일관리」 없음)·''(그 밖)
   function nxAiOpenPreview_(f, opts){
     opts = opts || {};
-    if (nxAiMode !== 'tab'){
+    if (!nxAiPanes_()){
       // [2026.10.20] .md는 드라이브 원문 대신 보고서 모양 완성본으로(공용 렌더러 nxMdOpenWindow)
       if (/\.md$/i.test(f.name || '')){
         nxMdOpenWindow(f.name, function(){
@@ -1860,7 +1930,7 @@
       nxAiEl_('nxAiPvProposal').hidden = false;
       nxAiPvUpdateDirty_();
     };
-    if (nxAiMode !== 'tab') nxAiGoToView_('ai');
+    if (!nxAiPanes_()) nxAiOpenBig_();
     if (nxAiPreviewFile && targetFile && nxAiPreviewFile.id === targetFile.id && nxAiPreviewText !== null){ nxAiPvShowTab_('view'); show(); return; }
     nxAiOpenPreview_(targetFile).then(show);
   }
@@ -2344,9 +2414,9 @@
     // 폴더 이동 — work는 탐색창을 옮겼다. job은 화면을 바꾸지 않고 사건 자료 칸을 그 폴더로 옮긴다.
     var nav = actions.find(function(a){ return a && a.type === 'navigate_to'; });
     if (nav && Array.isArray(nav.path)){
-      nxAiPvNavigate_({ path: nav.path }).then(function(){ if (nxAiMode === 'tab') nxAiPvShowTab_('files'); });
+      nxAiPvNavigate_({ path: nav.path }).then(function(){ if (nxAiPanes_()) nxAiPvShowTab_('files'); });
       addLink('📂 ' + (nav.path[nav.path.length - 1] || '최상위') + ' 폴더 보기', function(){
-        if (nxAiMode !== 'tab') nxAiGoToView_('ai');
+        if (!nxAiPanes_()) nxAiOpenBig_();
         nxAiPvNavigate_({ path: nav.path }); nxAiPvShowTab_('files');
       });
     }
@@ -2465,7 +2535,7 @@
       bubbleEl.appendChild(badge);
       var fid = nxAiFileIdFromUrl_(a.url);
       if (fid) addLink('👁 ' + (a.name || '저장한 파일') + ' 미리보기', function(){
-        if (nxAiMode !== 'tab') nxAiGoToView_('ai');
+        if (!nxAiPanes_()) nxAiOpenBig_();
         nxAiOpenPreview_({ id: fid, name: a.name, url: a.url, mimeType: /\.(md|txt|json|csv|html?)$/i.test(a.name || '') ? 'text/plain' : '' });
       });
     });
@@ -2732,7 +2802,7 @@
   }
   // 미리보기에 이미지·PDF가 열려 있으면 그 파일 자체를 이번 요청에 실어 보낸다(work의 자동참조와 같은 동작).
   function nxAiOpenFileMediaBlock_(){
-    if (nxAiMode !== 'tab' || !nxAiPreviewFile || nxAiEl_('nxAiPvView').hidden) return Promise.resolve(null);
+    if (!nxAiPanes_() || !nxAiPreviewFile || nxAiEl_('nxAiPvView').hidden) return Promise.resolve(null);
     var kind = nxAiFileKind_(nxAiPreviewFile);
     if (kind !== 'image' && kind !== 'pdf') return Promise.resolve(null);
     return callGas('readFileBinary', { fileId: nxAiPreviewFile.id }).then(function(res){
@@ -3057,7 +3127,7 @@
   function nxAiBuildContext_(extra){
     return Object.assign({
       currentView: nxAiCurrentViewLabel_(),
-      aiPanel: window.nxCover ? 'side' : nxAiMode, // 커버화면 토킹모드는 짧은 답(사이드바 규칙)
+      aiPanel: window.nxCover ? 'side' : (nxAiPanes_() ? 'tab' : nxAiMode), // [2026.12.03] 넓은 화면 「크게」 옆 창은 넓은 답 // 커버화면 토킹모드는 짧은 답(사이드바 규칙)
       voiceTalk: !!(window.nxCover && typeof nxAiTalkMode_ === 'function' && nxAiTalkMode_() === 'voice'), // [2026.11.27 플립 보완 G5] 첫 단락을 소리로 읽을 결론으로(Code.js [소리 답])
       currentPath: nxAiCurrentPath_(),
       linkedCase: nxAiConv.caseId ? { id: nxAiConv.caseId, name: nxAiConv.caseName } : null,
@@ -7820,7 +7890,7 @@
       if (savedW) root.style.setProperty('--nxai-list-w', savedW + 'px'); // 상한은 CSS가 우선 막고, 끌 때·창 크기 바뀔 때 다시 맞춘다
       if (savedH) root.style.setProperty('--nxai-list-h', savedH + 'px');
       grip.addEventListener('pointerdown', function(e){
-        if (nxAiMode !== 'tab' || document.body.classList.contains('lay-phone')) return;
+        if (!nxAiPanes_() || document.body.classList.contains('lay-phone')) return;
         e.preventDefault(); e.stopPropagation();
         var tablet = isTablet(), r = list.getBoundingClientRect();
         grip.classList.add('dragging'); grip.setPointerCapture(e.pointerId);
@@ -7840,7 +7910,7 @@
       });
       // 창을 줄이면 저장된 폭이 대화 칸을 밀어내지 않게 다시 맞춘다(저장값은 그대로 — 창을 다시 키우면 원래 폭)
       var refit = function(){
-        if (nxAiMode !== 'tab' || isTablet() || document.body.classList.contains('lay-phone')) return;
+        if (!nxAiPanes_() || isTablet() || document.body.classList.contains('lay-phone')) return;
         var w = parseInt(nxAiLs_(W_KEY), 10); if (w) applyW(w);
       };
       window.addEventListener('resize', refit);
@@ -7854,10 +7924,11 @@
     nxAiEl_('nxAiCaseSearch').addEventListener('input', nxAiRenderCasePicker_);
     nxAiEl_('nxAiCaseOverlay').addEventListener('click', function(e){ if (e.target.id === 'nxAiCaseOverlay') e.target.hidden = true; });
 
-    nxAiEl_('nxAiOpenTab').addEventListener('click', function(e){ e.stopPropagation(); if (typeof goToView_ === 'function') goToView_('ai'); });
-    nxAiEl_('nxAiToSide').addEventListener('click', function(e){ e.stopPropagation(); if (typeof goToView_ === 'function') goToView_(nxAiBackView_ || 'dashboard'); var s = nxAiEl_('sideAI'); if (s) s.classList.add('expanded'); });
+    // [2026.12.03] 넓은 화면이면 「크게」는 옆 창만 크게(보던 화면 그대로), 「작게」는 좁은 옆 창으로 — 좁은 화면은 예전대로 가운데로 오감
+    nxAiEl_('nxAiOpenTab').addEventListener('click', function(e){ e.stopPropagation(); if (nxAiMode === 'side' && nxAiBigFit_()){ nxAiSetBig_(true); return; } if (typeof goToView_ === 'function') goToView_('ai'); });
+    nxAiEl_('nxAiToSide').addEventListener('click', function(e){ e.stopPropagation(); if (nxAiMode === 'side' && nxAiBigOn_){ nxAiSetBig_(false); return; } if (typeof goToView_ === 'function') goToView_(nxAiBackView_ || 'dashboard'); var s = nxAiEl_('sideAI'); if (s) s.classList.add('expanded'); });
     // [2026.11.01] 세무사님 "큰 화면에서 바로 사이드바로 들어가는 방법" → "둘 다 두자" — 작게(곁 창 펼침)·숨기기(바로 띠로)
-    nxAiEl_('nxAiHide').addEventListener('click', function(e){ e.stopPropagation(); if (typeof goToView_ === 'function') goToView_(nxAiBackView_ || 'dashboard'); var s = nxAiEl_('sideAI'); if (s) s.classList.remove('expanded'); });
+    nxAiEl_('nxAiHide').addEventListener('click', function(e){ e.stopPropagation(); var s = nxAiEl_('sideAI'); if (nxAiMode === 'side' && nxAiBigOn_){ nxAiSetBig_(false); if (s) s.classList.remove('expanded'); return; } if (typeof goToView_ === 'function') goToView_(nxAiBackView_ || 'dashboard'); if (s) s.classList.remove('expanded'); });
     nxAiEl_('nxAiCollapse').addEventListener('click', function(e){ e.stopPropagation(); var s = nxAiEl_('sideAI'); if (s) s.classList.remove('expanded'); });
     // [2026.10.16 세무사님: "점검 내내 사이드바가 열려 있도록"] 📌 고정 — 바깥 클릭·다른 메뉴 펼침에도 접히지 않고, 다시 열 때도 펼친 채로
     (function(){
@@ -7868,6 +7939,71 @@
       pin.addEventListener('click', function(e){ e.stopPropagation(); try { localStorage.setItem('nx_side_pin', isOn() ? '0' : '1'); } catch (er) {} paint(); var s = nxAiEl_('sideAI'); if (s){ s.classList.toggle('pinned', isOn()); if (isOn()) s.classList.add('expanded'); } });
       paint();
       var s0 = nxAiEl_('sideAI'); if (s0){ s0.classList.toggle('pinned', isOn()); if (isOn() && !s0.classList.contains('nxai-away')) s0.classList.add('expanded'); }
+      if (isOn() && nxAiLs_('nxSideBig') === '1'){ nxAiBigOn_ = true; nxAiApplyBig_(); }
+    })();
+    (function(){
+      var side = nxAiEl_('sideAI'); if (!side) return;
+      var g = document.createElement('span'); g.id = 'nxAiBigGrip'; g.title = '끌어서 넥스 창 크기 조절(두 번 누르면 기본 크기)'; side.appendChild(g);
+      g.addEventListener('pointerdown', function(e){
+        if (!side.classList.contains('nx-big')) return;
+        e.preventDefault(); e.stopPropagation();
+        var v = side.classList.contains('nx-big-v');
+        g.classList.add('dragging'); g.setPointerCapture(e.pointerId);
+        var onMove = function(ev){
+          if (v){ var H = window.innerHeight; document.body.style.setProperty('--ai-big-h', Math.round(Math.min(Math.max(H - ev.clientY, 500), H - 400)) + 'px'); }
+          else { var maxW = window.innerWidth - NXAI_BIG_MENU_W_ - NXAI_BIG_LEFT_MIN_; side.style.setProperty('--ai-big-w', Math.round(Math.min(Math.max(window.innerWidth - ev.clientX, 840), maxW)) + 'px'); }
+        };
+        var onUp = function(){
+          g.classList.remove('dragging');
+          g.removeEventListener('pointermove', onMove); g.removeEventListener('pointerup', onUp); g.removeEventListener('pointercancel', onUp);
+          if (v) nxAiLs_('nxAiBigH', String(parseInt(document.body.style.getPropertyValue('--ai-big-h'), 10) || ''));
+          else nxAiLs_('nxAiBigW', String(parseInt(side.style.getPropertyValue('--ai-big-w'), 10) || ''));
+          document.dispatchEvent(new Event('nx-layout-change'));
+        };
+        g.addEventListener('pointermove', onMove); g.addEventListener('pointerup', onUp); g.addEventListener('pointercancel', onUp);
+      });
+      g.addEventListener('click', function(e){ e.stopPropagation(); });
+      g.addEventListener('dblclick', function(e){ e.stopPropagation(); nxAiLs_(side.classList.contains('nx-big-v') ? 'nxAiBigH' : 'nxAiBigW', ''); nxAiApplyBig_(); document.dispatchEvent(new Event('nx-layout-change')); });
+      // 펼침·접힘이 바뀌면(세로 배치는 펼쳤을 때만 위아래로) · 창 크기·기기 배치가 바뀌면(모니터를 돌림) 다시 잰다 — 기억한 값은 그대로
+      new MutationObserver(function(){ document.body.classList.toggle('nx-big-v', side.classList.contains('nx-big-v') && side.classList.contains('expanded')); }).observe(side, { attributes: true, attributeFilter: ['class'] });
+      var t = null; var again = function(){ clearTimeout(t); t = setTimeout(nxAiApplyBig_, 80); };
+      window.addEventListener('resize', again); document.addEventListener('nx-layout-change', function(){ if (nxAiBigOn_) again(); });
+    })();
+    // [2026.12.03] 미리보기 칸 끌기 — 폭(아래 배치면 높이), 이 기기에 기억, 두 번 누르면 기본
+    (function(){
+      var root = nxAiEl_('nxAi'), pv = nxAiEl_('nxAiPreview'), g = nxAiEl_('nxAiPvGrip');
+      if (!root || !pv || !g) return;
+      var bottom = function(){ return root.classList.contains('pv-at-bottom'); };
+      var maxW = function(){ var list = nxAiEl_('nxAiList'); var lw = (list && list.offsetWidth) || 0; return Math.max(300, root.clientWidth - lw - 340); };
+      var maxH = function(){ return Math.max(160, root.clientHeight - 240); };
+      var applyW = function(w){ root.classList.add('pv-w-set'); root.style.setProperty('--nxai-pv-w', Math.round(Math.min(Math.max(w, 300), maxW())) + 'px'); };
+      var applyH = function(h){ root.style.setProperty('--nxai-pv-h', Math.round(Math.min(Math.max(h, 160), maxH())) + 'px'); };
+      var sw = parseInt(nxAiLs_('nxAiPvW'), 10), sh = parseInt(nxAiLs_('nxAiPvH'), 10);
+      if (sw){ root.classList.add('pv-w-set'); root.style.setProperty('--nxai-pv-w', sw + 'px'); }
+      if (sh) root.style.setProperty('--nxai-pv-h', sh + 'px');
+      g.addEventListener('pointerdown', function(e){
+        if (!nxAiPanes_() || document.body.classList.contains('lay-phone')) return;
+        e.preventDefault(); e.stopPropagation();
+        var b = bottom(), r = pv.getBoundingClientRect();
+        g.classList.add('dragging'); g.setPointerCapture(e.pointerId);
+        var onMove = function(ev){ if (b) applyH(r.bottom - ev.clientY); else applyW(r.right - ev.clientX); };
+        var onUp = function(){
+          g.classList.remove('dragging');
+          g.removeEventListener('pointermove', onMove); g.removeEventListener('pointerup', onUp); g.removeEventListener('pointercancel', onUp);
+          if (b) nxAiLs_('nxAiPvH', String(parseInt(root.style.getPropertyValue('--nxai-pv-h'), 10) || ''));
+          else nxAiLs_('nxAiPvW', String(parseInt(root.style.getPropertyValue('--nxai-pv-w'), 10) || ''));
+        };
+        g.addEventListener('pointermove', onMove); g.addEventListener('pointerup', onUp); g.addEventListener('pointercancel', onUp);
+      });
+      g.addEventListener('dblclick', function(e){
+        e.stopPropagation();
+        if (bottom()){ root.style.removeProperty('--nxai-pv-h'); nxAiLs_('nxAiPvH', ''); }
+        else { root.style.removeProperty('--nxai-pv-w'); root.classList.remove('pv-w-set'); nxAiLs_('nxAiPvW', ''); }
+      });
+      // 창이 줄면 기억한 폭이 대화 칸을 밀어내지 않게 줄여 보인다(기억한 값은 그대로 — 창을 다시 키우면 원래 폭)
+      var refit = function(){ if (!nxAiPanes_() || bottom() || !root.clientWidth) return; var w = parseInt(nxAiLs_('nxAiPvW'), 10); if (w) applyW(w); }; // 안 보이는 동안(로그인 전 등)은 재지 않는다
+      window.addEventListener('resize', refit); document.addEventListener('nx-layout-change', function(){ setTimeout(refit, 0); });
+      if (window.ResizeObserver) new ResizeObserver(function(){ refit(); }).observe(root); // 큰 모양이 처음 보일 때·넓은 창 경계를 끌 때도 맞춘다
     })();
     nxAiEl_('nxAiFontDown').addEventListener('click', function(e){ e.stopPropagation(); nxAiApplyFont_((parseFloat(nxAiLs_(NXAI_FONT_KEY)) || 13.5) - 1); });
     nxAiEl_('nxAiFontUp').addEventListener('click', function(e){ e.stopPropagation(); nxAiApplyFont_((parseFloat(nxAiLs_(NXAI_FONT_KEY)) || 13.5) + 1); });
@@ -7877,7 +8013,7 @@
       var r = e.currentTarget.getBoundingClientRect();
       var items = [{ label: '💻 내 컴퓨터에서 올리기' + (nxAiConv.caseName ? ' (사건 폴더에 저장)' : ''), action: function(){ nxAiEl_('nxAiFileInput').click(); } }];
       if (nxAiConv.caseFolderId) items.unshift({ label: '📂 사건 자료에서 고르기', action: function(){
-        if (nxAiMode !== 'tab') nxAiGoToView_('ai');
+        if (!nxAiPanes_()) nxAiOpenBig_();
         nxAiPvShowTab_('files');
         nxAiToast_('사건 자료 칸에서 파일 옆 📎를 누르면 첨부됩니다.');
       } });

@@ -492,7 +492,10 @@
     });
     document.getElementById('sideMenuInner').addEventListener('scroll', nxSideMenuScrollBtns_);
     window.addEventListener('resize', nxSideMenuScrollBtns_);
-    function nxSidePinned_(){ try { return localStorage.getItem('nx_side_pin') === '1'; } catch (e) { return false; } }
+    function nxSidePinned_(){
+      var a = document.getElementById('sideAI'); if (a && a.classList.contains('nx-big')) return true; // [2026.12.03] 넓은 화면 「크게」로 자리를 차지한 넥스 창은 바깥을 눌러도 접지 않는다
+      try { return localStorage.getItem('nx_side_pin') === '1'; } catch (e) { return false; }
+    }
     document.addEventListener('click', function(e){
       var sm = document.getElementById('sideMenu');
       if (sm.classList.contains('peek') && !sm.contains(e.target)) nxSideMenuPeek_(false); // 덮어 나온 메뉴는 바깥을 누르면 숨음(고정은 그대로)
