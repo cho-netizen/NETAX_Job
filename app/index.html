@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-03 06:25 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-03 08:12 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -1649,6 +1649,7 @@
 
         <div class="menu-group-label">고객·돈</div>
         <div class="menu-item" data-view="clientmanage">🙋 고객</div>
+        <div class="menu-item" data-view="bookkeep" data-phone-more>📒 기장 거래처</div><!-- [2026-12-03] 기장 거래처 대장·법인 장부(manage/bookkeep.html, 서버 Bookkeep.js) — 계획서 기장조정_위하고_계획서_20261203 -->
         <div class="menu-item" data-view="eumchat">💬 이음챗</div><!-- [2026.11.30] 고객과 주고받는 대화방(manage/eumchat.html) — 고객은 홈페이지 netax.kr/chat/ 으로 들어온다 -->
         <div class="menu-item" data-view="collections" data-phone-more>💰 수금</div>
 
@@ -60246,6 +60247,278 @@ function rwAiApplyEdit_(id, content){
   }
 </script>
 
+      <!-- [2026-12-03] 📒 기장 거래처 — 기장 거래처 대장·법인 장부(서버 Bookkeep.js)
+     세무사님 원문: 「사업자에 대한 기장과 조정 등에 대한 서비스는 빠져 있는데, 이 부분도 시스템에 반영하자. 현재 위하고를 이용하고 있다.」
+       / 「영리 비영리 등 모든 법인의 설립 및 운영관련 모든 서비스가 포함되어야 한다」 → 「권장대로, 커푸배」
+     계획서 총괄관리자/_기록/기장조정_위하고_계획서_20261203.html 6절 A 가(거래처 대장)·5-4절 다(법인 장부)·㉢㉱㉲㉸.
+     왼쪽 거래처 목록(갈래로 거르기·찾기) · 오른쪽 한 곳(기본·세무 신고·회계처리·인건비·연결과 보수 + 법인이면 주주·임원·변동 이력).
+     칸 이름은 드라이브 정기-기장대행/절차.txt 「기장을 위한 기본사항」 그대로. 서버는 로그인 뒤에만(10-14) — initBookkeep은 showView에서만 불린다. -->
+<style>
+  .bk-wrap{ display:flex; gap:14px; padding:10px 14px; align-items:flex-start; flex-wrap:wrap; }
+  .bk-list{ flex:0 0 380px; max-width:100%; }
+  .bk-one{ flex:1 1 460px; min-width:0; }
+  .bk-grid-wrap{ overflow-x:auto; max-width:100%; border:1px solid var(--line); border-radius:8px; }
+  .bk-grid{ table-layout:fixed; border-collapse:collapse; font-size:12.5px; width:100%; min-width:360px; }
+  .bk-grid th, .bk-grid td{ border-bottom:1px solid var(--line); padding:5px 6px; text-align:left; vertical-align:middle; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .bk-grid th{ color:var(--sub); font-weight:600; background:var(--panel); }
+  .bk-grid tr[data-bk-id]{ cursor:pointer; }
+  .bk-grid tr.on td{ background:rgba(31,111,235,0.07); }
+  .bk-grid tr.off td{ color:var(--sub); }
+  .bk-sec{ border:1px solid var(--line); border-radius:8px; padding:8px 10px 2px; margin-bottom:10px; }
+  .bk-sec > .bk-sec-t{ font-size:12.5px; font-weight:700; color:var(--sub); margin-bottom:6px; }
+  .bk-fields{ display:flex; flex-wrap:wrap; gap:0 10px; }
+  .bk-field{ display:flex; flex-direction:column; gap:3px; margin-bottom:8px; flex:1 1 170px; min-width:150px; }
+  .bk-field.wide{ flex:1 1 100%; }
+  .bk-field label{ font-size:12px; color:var(--sub); }
+  .bk-field input, .bk-field select, .bk-field textarea{ width:100%; box-sizing:border-box; font:inherit; font-size:13px; padding:6px 8px; border:1px solid var(--line); border-radius:6px; background:var(--panel); color:inherit; }
+  .bk-field textarea{ min-height:60px; resize:vertical; }
+  .bk-meta{ font-size:12px; color:var(--sub); margin-bottom:8px; display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .bk-pill{ display:inline-block; font-size:11.5px; border-radius:10px; padding:0 7px; background:var(--panel); border:1px solid var(--line); white-space:nowrap; }
+  .bk-ppl{ width:100%; border-collapse:collapse; font-size:12.5px; table-layout:fixed; min-width:640px; }
+  .bk-ppl td, .bk-ppl th{ border-bottom:1px solid var(--line); padding:3px 4px; }
+  .bk-ppl th{ color:var(--sub); font-weight:600; text-align:left; white-space:nowrap; }
+  .bk-ppl input, .bk-ppl select{ width:100%; box-sizing:border-box; font:inherit; font-size:12.5px; padding:4px 5px; border:1px solid var(--line); border-radius:5px; background:var(--panel); color:inherit; }
+  .bk-hist{ font-size:12.5px; margin:4px 0 8px; padding-left:0; list-style:none; }
+  .bk-hist li{ padding:3px 0; border-bottom:1px dashed var(--line); }
+  @media (max-width:760px){ .bk-list{ flex:1 1 100%; } }
+</style>
+<div class="view" id="view-bookkeep">
+  <div class="view-head"><h2>📒 기장 거래처</h2></div>
+  <div class="bk-wrap">
+    <div class="bk-list">
+      <div style="display:flex; gap:6px; align-items:center; margin-bottom:6px; flex-wrap:wrap;">
+        <button type="button" class="save-btn sm" id="bkNewBtn">새 거래처</button>
+        <select id="bkKindFilter" title="갈래로 거르기"><option value="">모든 갈래</option></select>
+        <input type="search" id="bkSearch" placeholder="상호·대표자·번호" style="flex:1 1 110px; min-width:90px;">
+        <button type="button" class="ghost-btn sm" id="bkReloadBtn" title="목록 다시 불러오기">↻</button>
+        <a id="bkSheetLink" class="ghost-btn sm" target="_blank" rel="noopener" hidden>장부 시트</a>
+      </div>
+      <div class="bk-meta" id="bkCounts"></div>
+      <div class="bk-grid-wrap"><table class="bk-grid"><colgroup><col style="width:150px"><col style="width:70px"><col style="width:62px"><col style="width:90px"></colgroup>
+        <thead><tr><th>상호</th><th>대표자</th><th>갈래</th><th>종류</th></tr></thead>
+        <tbody id="bkRows"><tr><td colspan="4" style="color:var(--sub);">불러오는 중…</td></tr></tbody></table></div>
+    </div>
+    <div class="bk-one">
+      <div class="explorer-status" id="bkEmpty">왼쪽에서 거래처를 고르거나 「새 거래처」를 누르세요.</div>
+      <form id="bkForm" hidden autocomplete="off">
+        <div class="bk-meta" id="bkMeta"></div>
+        <div id="bkSecs"></div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin:2px 0 12px;">
+          <button type="submit" class="save-btn" id="bkSaveBtn">저장</button>
+          <button type="button" class="ghost-btn" id="bkStatusBtn" title="국세청 공공데이터로 계속·휴업·폐업을 확인해 칸에 적습니다(0원)">사업자 상태 확인</button>
+        </div>
+        <div id="bkCorp" hidden>
+          <div class="bk-sec"><div class="bk-sec-t">주주·임원 (법인 장부)</div>
+            <div style="overflow-x:auto;"><table class="bk-ppl"><colgroup><col style="width:70px"><col style="width:100px"><col style="width:90px"><col style="width:80px"><col style="width:100px"><col style="width:100px"><col style="width:70px"><col><col style="width:30px"></colgroup>
+              <thead><tr><th>구분</th><th>이름</th><th>지분·주식수</th><th>직위</th><th>시작일</th><th>끝(임기만료)일</th><th>관계</th><th>메모</th><th></th></tr></thead>
+              <tbody id="bkPplRows"></tbody></table></div>
+            <div style="display:flex; gap:8px; margin:6px 0 8px; flex-wrap:wrap;">
+              <button type="button" class="ghost-btn sm" id="bkPplAdd">줄 더하기</button>
+              <button type="button" class="save-btn sm" id="bkPplSave">주주·임원 저장</button>
+            </div>
+          </div>
+          <div class="bk-sec"><div class="bk-sec-t">변동 이력 (설립·증자·임원 변경·본점 이전·해산 등)</div>
+            <ul class="bk-hist" id="bkHist"></ul>
+            <div class="bk-fields">
+              <div class="bk-field" style="flex:0 0 140px;"><label>날짜</label><input type="date" id="bkHDate"></div>
+              <div class="bk-field" style="flex:0 0 130px;"><label>종류</label><select id="bkHType"></select></div>
+              <div class="bk-field" style="flex:1 1 220px;"><label>내용</label><input type="text" id="bkHText" maxlength="500" placeholder="예: 유상증자 1억 → 자본금 2억"></div>
+            </div>
+            <div style="margin-bottom:8px;"><button type="button" class="ghost-btn sm" id="bkHAdd">이력 적기</button></div>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+<script>
+  // 서버는 로그인 뒤에만(10-14 원칙) — initBookkeep은 showView에서만 불린다
+  var BK_ = { rows: [], choices: {}, histTypes: [], cur: null, people: [], dirty: false, loaded: false, clients: null };
+  // 칸 묶음 — 서버 Bookkeep.js BK_COLS_ 열쇠와 같은 이름(이 화면에만 있는 칸 없음)
+  var BK_SECS_ = [
+    ['기본', [['name','상호(단체 이름)'],['ceo','대표자'],['bno','사업자등록번호(고유번호)'],['kind','갈래'],['entity','사업자 종류'],['corpType','법인 종류'],['bizType','업태'],['bizItem','종목'],['industryCode','업종코드'],['vatType','과세유형'],['openDate','개업(설립)일','date'],['fiscalEnd','결산월'],['addr','사업장 주소','wide'],['status','상태'],['startDate','수임일','date'],['endDate','해임일','date']]],
+    ['세무 신고', [['vatFiling','부가세 신고유형'],['whtCycle','원천세 신고 주기'],['incomeFiling','종소세(법인세) 신고유형'],['adjust','세무조정 대상'],['audit','외부감사 대상'],['sme','중소기업'],['publicInterest','공익법인'],['capital','자본금']]],
+    ['회계처리', [['bizAccount','사업용 통장'],['bizCard','사업용 카드'],['salesWay','매출·매입 방식'],['platforms','오픈마켓·배달앱·PG'],['fixedAssets','고정자산·감가상각'],['inventory','재고 관리'],['loans','차입금'],['docCycle','자료 제출 방식·주기'],['acctProgram','회계프로그램 사용']]],
+    ['인건비', [['staff','직원 수'],['insNo','4대보험 사업장번호'],['payroll','급여 지급 방식·주기'],['severance','퇴직금 적립']]],
+    ['연결·보수', [['clientPick','고객관리에서 찾아 잇기'],['hometaxConsent','홈택스 수임동의일','date'],['wehagoCode','위하고 회사코드'],['feeMonthly','기장료(월)'],['feeAdjust','조정료'],['cms','CMS 자동이체'],['memo','메모','area']]]
+  ];
+  function bkEsc_(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(ch){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]; }); }
+  function bkIsCorp_(o){ return /법인|단체/.test(String((o && o.entity) || '')); }
+  function initBookkeep(){
+    if (!BK_.loaded){
+      BK_.loaded = true;
+      document.getElementById('bkNewBtn').addEventListener('click', function(){ if (bkLeave_()) bkOpenNew_(); });
+      document.getElementById('bkReloadBtn').addEventListener('click', function(){ bkLoad_(); });
+      document.getElementById('bkKindFilter').addEventListener('change', bkRenderList_);
+      document.getElementById('bkSearch').addEventListener('input', bkRenderList_);
+      document.getElementById('bkForm').addEventListener('submit', function(ev){ ev.preventDefault(); bkSave_(); });
+      document.getElementById('bkForm').addEventListener('input', function(ev){ if (ev.target && ev.target.closest('#bkSecs')) BK_.dirty = true; });
+      document.getElementById('bkStatusBtn').addEventListener('click', bkCheckStatus_);
+      document.getElementById('bkPplAdd').addEventListener('click', function(){ BK_.people.push({ role: '주주' }); bkRenderPeople_(); });
+      document.getElementById('bkPplSave').addEventListener('click', bkSavePeople_);
+      document.getElementById('bkHAdd').addEventListener('click', bkAddHist_);
+      document.getElementById('bkRows').addEventListener('click', function(ev){ var tr = ev.target.closest('tr[data-bk-id]'); if (tr && bkLeave_()) bkOpen_(tr.getAttribute('data-bk-id')); });
+      document.getElementById('bkPplRows').addEventListener('click', function(ev){ var b = ev.target.closest('[data-del]'); if (!b) return; bkReadPeople_(); BK_.people.splice(+b.getAttribute('data-del'), 1); bkRenderPeople_(); });
+    }
+    bkLoad_();
+  }
+  function bkLeave_(){ return !BK_.dirty || confirm('저장하지 않은 고침이 있습니다. 버리고 넘어갈까요?'); }
+  // 고르기 목록(갈래·사업자 종류 등)은 목록 답에 함께 온다 — 받기 전에 「새 거래처」를 눌러도 목록을 기다렸다 칸을 그림
+  function bkLoad_(){
+    return BK_.loading = callGas('bk_list', {}).then(function(r){
+      if (!r || !r.ok) { document.getElementById('bkRows').innerHTML = '<tr><td colspan="4">' + bkEsc_((r && r.error) || '불러오지 못했습니다') + '</td></tr>'; return; }
+      BK_.rows = r.rows || []; BK_.choices = r.choices || {}; BK_.histTypes = r.histTypes || [];
+      var sel = document.getElementById('bkKindFilter'), v = sel.value;
+      sel.innerHTML = '<option value="">모든 갈래</option>' + (BK_.choices.kind || []).map(function(k){ return '<option>' + bkEsc_(k) + '</option>'; }).join('') + '<option value="해임">해임·보류</option>';
+      sel.value = v;
+      var a = document.getElementById('bkSheetLink'); if (r.url) { a.href = r.url; a.hidden = false; }
+      document.getElementById('bkCounts').innerHTML = Object.keys(r.counts || {}).map(function(k){ return '<span class="bk-pill">' + bkEsc_(k) + ' ' + r.counts[k] + '</span>'; }).join('') || '<span>아직 올린 거래처가 없습니다.</span>';
+      document.getElementById('bkHType').innerHTML = BK_.histTypes.map(function(t){ return '<option>' + bkEsc_(t) + '</option>'; }).join('');
+      bkRenderList_();
+    }).catch(function(e){ BK_.loading = null; document.getElementById('bkRows').innerHTML = '<tr><td colspan="4">' + bkEsc_(e && e.message || e) + '</td></tr>'; });
+  }
+  function bkRenderList_(){
+    var f = document.getElementById('bkKindFilter').value, q = document.getElementById('bkSearch').value.trim().replace(/-/g, '');
+    var list = BK_.rows.filter(function(o){
+      var off = o.status && o.status !== '진행';
+      if (f === '해임') { if (!off) return false; } else if (f) { if (off || o.kind !== f) return false; }
+      if (q && (String(o.name) + ' ' + o.ceo + ' ' + String(o.bno).replace(/-/g, '')).indexOf(q) === -1) return false;
+      return true;
+    });
+    document.getElementById('bkRows').innerHTML = list.length ? list.map(function(o){
+      var on = BK_.cur && BK_.cur.id === o.id, off = o.status && o.status !== '진행';
+      return '<tr data-bk-id="' + bkEsc_(o.id) + '" class="' + (on ? 'on ' : '') + (off ? 'off' : '') + '"><td title="' + bkEsc_(o.name + ' ' + o.bno) + '">' + bkEsc_(o.name) + '</td><td>' + bkEsc_(o.ceo) + '</td><td>' + bkEsc_(off ? o.status : o.kind) + '</td><td title="' + bkEsc_(o.corpType || o.entity) + '">' + bkEsc_(o.corpType || o.entity) + '</td></tr>';
+    }).join('') : '<tr><td colspan="4" style="color:var(--sub);">' + (BK_.rows.length ? '맞는 거래처가 없습니다.' : '「새 거래처」로 첫 거래처를 올리세요.') + '</td></tr>';
+  }
+  function bkFieldHtml_(k, label, opt){
+    var ch = BK_.choices[k];
+    var cls = 'bk-field' + (opt === 'wide' || opt === 'area' ? ' wide' : '');
+    if (k === 'clientPick') return '<div class="' + cls + '"><label>' + label + '</label><input type="text" id="bkClientPick" list="bkClientList" placeholder="고객 이름을 치면 목록이 나옵니다"><datalist id="bkClientList"></datalist></div>';
+    if (ch) return '<div class="' + cls + '"><label>' + label + '</label><select data-k="' + k + '">' + ch.map(function(x){ return '<option value="' + bkEsc_(x) + '">' + bkEsc_(x || '—') + '</option>'; }).join('') + '</select></div>';
+    if (opt === 'area') return '<div class="' + cls + '"><label>' + label + '</label><textarea data-k="' + k + '" maxlength="2000"></textarea></div>';
+    return '<div class="' + cls + '"><label>' + label + '</label><input type="' + (opt === 'date' ? 'date' : 'text') + '" data-k="' + k + '" maxlength="300"></div>';
+  }
+  function bkRenderForm_(o){
+    document.getElementById('bkSecs').innerHTML = BK_SECS_.map(function(sec){
+      return '<div class="bk-sec"><div class="bk-sec-t">' + bkEsc_(sec[0]) + '</div><div class="bk-fields">' + sec[1].map(function(f){ return bkFieldHtml_(f[0], bkEsc_(f[1]), f[2]); }).join('') + '</div></div>';
+    }).join('');
+    document.querySelectorAll('#bkSecs [data-k]').forEach(function(el){
+      var k = el.getAttribute('data-k'), v = o[k] == null ? '' : String(o[k]);
+      if (el.tagName === 'SELECT' && v && !Array.prototype.some.call(el.options, function(op){ return op.value === v; })) el.insertAdjacentHTML('beforeend', '<option value="' + bkEsc_(v) + '">' + bkEsc_(v) + '</option>'); // 시트에서 직접 적으신 값도 그대로
+      el.value = v;
+    });
+    var pick = document.getElementById('bkClientPick');
+    pick.addEventListener('focus', bkLoadClients_, { once: true });
+    pick.addEventListener('change', bkPickClient_);
+    if (o.clientId) pick.placeholder = '이어진 고객 ' + o.clientId + ' — 바꾸려면 이름을 치세요';
+    document.querySelector('#bkSecs [data-k="entity"]').addEventListener('change', function(){ document.getElementById('bkCorp').hidden = !BK_.cur || !BK_.cur.id || !bkIsCorp_(bkReadForm_()); });
+    BK_.dirty = false;
+  }
+  function bkReadForm_(){
+    var o = {}; document.querySelectorAll('#bkSecs [data-k]').forEach(function(el){ o[el.getAttribute('data-k')] = el.value; });
+    o.id = BK_.cur && BK_.cur.id || ''; o.clientId = (BK_.cur && BK_.cur.clientId) || ''; return o;
+  }
+  function bkMeta_(o){
+    document.getElementById('bkMeta').innerHTML = (o.id ? '<span class="bk-pill">' + bkEsc_(o.id) + '</span>' : '<span class="bk-pill">새 거래처</span>')
+      + (o.ntsStatus ? '<span>사업자 상태: ' + bkEsc_(o.ntsStatus) + '</span>' : '')
+      + (o.updated ? '<span>고친 날 ' + bkEsc_(o.updated) + (o.updatedBy ? ' · ' + bkEsc_(o.updatedBy) : '') + '</span>' : '');
+  }
+  function bkOpenNew_(){
+    if (!BK_.choices.kind) { (BK_.loading || bkLoad_()).then(function(){ if (BK_.choices.kind) bkOpenNew_(); }); return; }
+    BK_.cur = { id: '', kind: '기장', entity: '개인사업자', status: '진행' }; BK_.people = [];
+    document.getElementById('bkEmpty').hidden = true; document.getElementById('bkForm').hidden = false;
+    bkRenderForm_(BK_.cur); bkMeta_(BK_.cur); document.getElementById('bkCorp').hidden = true; bkRenderList_();
+    var n = document.querySelector('#bkSecs [data-k="name"]'); if (n) n.focus();
+  }
+  function bkOpen_(id){
+    document.getElementById('bkEmpty').hidden = false; document.getElementById('bkEmpty').textContent = '여는 중…'; document.getElementById('bkForm').hidden = true;
+    callGas('bk_get', { id: id }).then(function(r){
+      if (!r || !r.ok) { document.getElementById('bkEmpty').textContent = (r && r.error) || '열지 못했습니다'; return; }
+      BK_.cur = r.row; BK_.people = r.people || [];
+      document.getElementById('bkEmpty').hidden = true; document.getElementById('bkForm').hidden = false;
+      bkRenderForm_(r.row); bkMeta_(r.row); bkRenderPeople_(); bkRenderHist_(r.history || []);
+      document.getElementById('bkCorp').hidden = !bkIsCorp_(r.row);
+      document.getElementById('bkHDate').value = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+      bkRenderList_();
+    }).catch(function(e){ document.getElementById('bkEmpty').textContent = String(e && e.message || e); });
+  }
+  function bkSave_(){
+    var o = bkReadForm_();
+    if (!String(o.name || '').trim()) { toast('상호(단체 이름)를 적어 주세요'); return; }
+    var btn = document.getElementById('bkSaveBtn'); btn.disabled = true;
+    callGas('bk_save', { row: o }).then(function(r){
+      btn.disabled = false;
+      if (!r || !r.ok) { toast((r && r.error) || '저장하지 못했습니다'); return; }
+      BK_.dirty = false; toast(r.created ? '대장에 올렸습니다 — ' + r.row.id : '저장했습니다');
+      bkLoad_(); bkOpen_(r.row.id);
+    }).catch(function(e){ btn.disabled = false; toast(String(e && e.message || e)); });
+  }
+  function bkCheckStatus_(){
+    if (!BK_.cur || !BK_.cur.id) { toast('먼저 저장한 뒤 확인할 수 있습니다'); return; }
+    callGas('bk_check_status', { id: BK_.cur.id }).then(function(r){
+      if (!r || !r.ok) { toast((r && r.error) || '확인하지 못했습니다'); return; }
+      toast('사업자 상태: ' + r.status); BK_.cur.ntsStatus = r.status; bkMeta_(BK_.cur); // 화면 자리 그대로(다시 열면 맨 위로 튐)
+    }).catch(function(e){ toast(String(e && e.message || e)); });
+  }
+  // ---- 고객관리와 잇기 — 이름을 고르면 고객ID를 잇고, 빈 대표자·사업자번호만 채움 ----
+  function bkLoadClients_(){
+    if (BK_.clients) return bkFillClients_();
+    callGas('client_get_clients', {}).then(function(r){ BK_.clients = (r && r.clients) || []; bkFillClients_(); }).catch(function(){});
+  }
+  function bkFillClients_(){
+    var dl = document.getElementById('bkClientList'); if (!dl) return;
+    dl.innerHTML = (BK_.clients || []).slice(0, 2000).map(function(c){ return '<option value="' + bkEsc_(c.성명 + ' · ' + c.id) + '">'; }).join('');
+  }
+  function bkPickClient_(){
+    var v = document.getElementById('bkClientPick').value, m = /·\s*(\S+)\s*$/.exec(v); if (!m) return;
+    var c = (BK_.clients || []).filter(function(x){ return String(x.id) === m[1]; })[0]; if (!c) return;
+    BK_.cur.clientId = c.id; BK_.dirty = true;
+    var ceo = document.querySelector('#bkSecs [data-k="ceo"]'), bno = document.querySelector('#bkSecs [data-k="bno"]');
+    if (ceo && !ceo.value) ceo.value = c.성명 || '';
+    if (bno && !bno.value && c.사업자번호) bno.value = c.사업자번호;
+    toast('고객 ' + (c.성명 || '') + '(' + c.id + ')과 잇습니다 — 저장을 누르세요');
+  }
+  // ---- 주주·임원 ----
+  function bkRenderPeople_(){
+    var roles = ['주주', '대표이사', '사내이사', '사외이사', '감사', '대표자', '이사장', '이사', '감사(비영리)', '그 밖'];
+    document.getElementById('bkPplRows').innerHTML = BK_.people.length ? BK_.people.map(function(p, i){
+      var opts = roles.concat(p.role && roles.indexOf(p.role) === -1 ? [p.role] : []).map(function(r){ return '<option' + (r === p.role ? ' selected' : '') + '>' + bkEsc_(r) + '</option>'; }).join('');
+      return '<tr data-i="' + i + '"><td><select data-p="role">' + opts + '</select></td>' + ['name', 'share', 'title', 'from', 'to', 'relation', 'memo'].map(function(k){
+        return '<td><input data-p="' + k + '" type="' + (k === 'from' || k === 'to' ? 'date' : 'text') + '" value="' + bkEsc_(p[k] || '') + '"></td>';
+      }).join('') + '<td><button type="button" class="ghost-btn sm" data-del="' + i + '" title="이 줄 지우기">✕</button></td></tr>';
+    }).join('') : '<tr><td colspan="9" style="color:var(--sub);">아직 없습니다 — 「줄 더하기」</td></tr>';
+  }
+  function bkReadPeople_(){
+    document.querySelectorAll('#bkPplRows tr[data-i]').forEach(function(tr){
+      var p = BK_.people[+tr.getAttribute('data-i')] || {}; tr.querySelectorAll('[data-p]').forEach(function(el){ p[el.getAttribute('data-p')] = el.value; });
+    });
+  }
+  function bkSavePeople_(){
+    if (!BK_.cur || !BK_.cur.id) return;
+    bkReadPeople_();
+    callGas('bk_people_save', { id: BK_.cur.id, people: BK_.people }).then(function(r){
+      if (!r || !r.ok) { toast((r && r.error) || '저장하지 못했습니다'); return; }
+      BK_.people = r.people || []; bkRenderPeople_(); toast('주주·임원을 저장했습니다(' + BK_.people.length + '명)');
+    }).catch(function(e){ toast(String(e && e.message || e)); });
+  }
+  // ---- 변동 이력 ----
+  function bkRenderHist_(h){
+    document.getElementById('bkHist').innerHTML = h.length ? h.map(function(x){ return '<li><b>' + bkEsc_(x.date) + '</b> · ' + bkEsc_(x.type) + ' — ' + bkEsc_(x.text) + (x.by ? ' <span style="color:var(--sub);">(' + bkEsc_(x.by) + ')</span>' : '') + '</li>'; }).join('') : '<li style="color:var(--sub);">아직 없습니다.</li>';
+  }
+  // 이력만 새로 받음 — 카드 전체를 다시 그리면 화면이 맨 위로 튀고 쓰던 칸이 지워짐
+  function bkRefreshHist_(){
+    callGas('bk_get', { id: BK_.cur.id }).then(function(r){ if (r && r.ok) bkRenderHist_(r.history || []); }).catch(function(){});
+  }
+  function bkAddHist_(){
+    if (!BK_.cur || !BK_.cur.id) return;
+    var text = document.getElementById('bkHText').value.trim(); if (!text) { toast('내용을 적어 주세요'); return; }
+    callGas('bk_history_add', { id: BK_.cur.id, date: document.getElementById('bkHDate').value, type: document.getElementById('bkHType').value, text: text }).then(function(r){
+      if (!r || !r.ok) { toast((r && r.error) || '적지 못했습니다'); return; }
+      document.getElementById('bkHText').value = ''; toast('이력을 적었습니다'); bkRefreshHist_();
+    }).catch(function(e){ toast(String(e && e.message || e)); });
+  }
+</script>
+
       <!-- [2026.11.30] 💬 이음챗 — 고객과 주고받는 대화방(세무사님 쪽 화면). 서버 EumChat.js · 고객 화면은 홈페이지 netax.kr/chat/
      세무사님 원문: 「카카오채널을 완전히 없애서 넥스시스템자체로 해결하는 방안」 / 「파일만 확보하고 대화는 나에게 맡기는 이중구조」 /
      「나도 모든 기기에서 고객과 같은 모양을 볼 수가 있나?」 / 「1인 1방이어야 한다」 → 「권장대로 만들고 커푸배하라」
@@ -64290,6 +64563,7 @@ function rwAiApplyEdit_(id, content){
         <li><a href="#help-finmerge">💰 금융거래(상속)</a></li>
         <li><a href="#help-reporthub">보고서들</a></li>
         <li><a href="#help-taxgap">건전세정</a></li>
+        <li><a href="#help-bookkeep">기장 거래처</a></li>
         <li><a href="#help-eumchat">💬 이음챗(고객 대화방)</a></li>
         <li><a href="#help-field">현장 도구(태블릿·휴대폰)</a></li>
         <li><a href="#help-sidemenu">☰ 왼쪽 메뉴 쓰는 법</a></li>
@@ -64641,6 +64915,17 @@ function rwAiApplyEdit_(id, content){
       </ul>
     </section>
 
+    <section class="card" id="help-bookkeep">
+      <h3>기장 거래처</h3>
+      <p>기장·신고만·조정만·비영리 거래처를 한 장부(드라이브 「정기-기장대행」 폴더의 「기장 거래처 대장」 시트)로 관리하는 화면입니다. 장부와 신고 계산은 위하고에서 하시고, 넥스는 거래처 정보·법인 장부·(다음에) 신고 달력과 자료 받기를 맡습니다.</p>
+      <ul>
+        <li><b>올리려면</b>: 「새 거래처」 → 상호·대표자·사업자등록번호·갈래·사업자 종류를 적고 「저장」(Enter도 됨). 칸 이름은 기장 수임 때 받는 「기본사항」과 같습니다.</li>
+        <li><b>고객관리와 잇기</b>: 「연결·보수」의 「고객관리에서 찾아 잇기」에 이름을 치고 고르면 고객과 이어지고, 비어 있는 대표자·사업자번호가 채워집니다.</li>
+        <li><b>사업자 상태 확인</b>: 국세청 공공데이터로 계속·휴업·폐업을 확인해 적습니다(돈 들지 않음).</li>
+        <li><b>법인 장부</b>: 사업자 종류가 법인·단체면 아래에 「주주·임원」 표와 「변동 이력」(설립·증자·임원 변경·본점 이전·해산 등)이 나옵니다.</li>
+        <li><b>시트에서 바로 고치셔도</b> 됩니다 — 맨 위 「장부 시트」 단추. 화면은 시트를 그대로 읽습니다.</li>
+      </ul>
+    </section>
     <section class="card" id="help-taxgap">
       <h3>건전세정</h3>
       <p>세법과 실제가 어긋나 개선을 건의할 만한 사례를 모아 두는 화면입니다.</p>
@@ -75805,6 +76090,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     docs: '서류', taxcalc: '계산', print: '세액인쇄', taxplan: '절세', reportwriter: '보고서', reports: '고객 열람',
     'memo-text': '메모', 'memo-hand': '메모(손글씨)', reporthub: '보고서들', settings: '설정', manual: '매뉴얼',
     taxgap: '건전세정', // [2026.11.12] 요청 R2611040743
+    bookkeep: '기장 거래처', // [2026-12-03] 기장 거래처 대장·법인 장부
     eumchat: '이음챗' // [2026.11.30] 고객 대화방
   };
   // [2026.11.01] 사건 작업공간(아래 nxCbInit_) — 로그인 게이트가 곧바로 showView를 부르므로 위 VIEW_LABELS_처럼 여기 먼저 둔다
@@ -76255,6 +76541,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       if (name === 'reports' && typeof initReports === 'function') initReports();
       if (name === 'settings' && typeof initSettings === 'function') initSettings();
       if (name === 'taxgap' && typeof initTaxGap === 'function') initTaxGap(); // [2026.11.12] 🧾 건전세정(taxgap.html)
+      if (name === 'bookkeep' && typeof initBookkeep === 'function') initBookkeep(); // [2026-12-03] 📒 기장 거래처(bookkeep.html)
       if (name === 'eumchat' && typeof initEumChat === 'function') initEumChat(); // [2026.11.30] 💬 이음챗(eumchat.html)
       // [2026.09 버그수정] 대시보드(오늘의 현황)만 유일하게 목록에서 빠져 있어서, 로그인 직후
       // 딱 한 번만 불러와지고 그 뒤로는 하루 종일 절대 갱신되지 않았다(예약 승인 때만 예외적으로
@@ -77159,6 +77446,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     docs: 'help-docs', taxcalc: 'help-taxcalc', taxplan: 'help-taxplan', reportwriter: 'help-reportwriter', reports: 'help-reports',
     'memo-text': 'help-memo-text', 'memo-hand': 'help-memo-text', settings: 'help-settings', reporthub: 'help-reporthub', ai: 'help-aisidebar', manual: 'help-toc',
     taxgap: 'help-taxgap', // [2026.11.27] 건전세정 화면 ❓가 갈 곳이 없던 것
+    bookkeep: 'help-bookkeep', // [2026-12-03]
     eumchat: 'help-eumchat' // [2026.11.30]
   };
   function goToHelp_(sectionId){
