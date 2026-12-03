@@ -838,7 +838,9 @@ function sysAuditPrefixRoutes_(code) {
 }
 function sysAuditScreenActions_(html) {
   // [2026.11.03] 화면 보낼 함(nxSaveLater_ — 화면 먼저, 서버는 뒤에서)으로 부르는 동작도 센다(전엔 work_update_subtask 등을 「빠진 기능」으로 잘못 셌다)
-  var o = {}, m, re = /(?:callGas(?:Raw_)?|nxSaveLater_)\(\s*['"]([A-Za-z0-9_]+)['"]/g;
+  // [2026.12.03] 「지난 값 먼저」 읽기(nxSwr_·nxCacheFirst_·nxCacheFirstOnce_·nxCacheRecent_)와 넥스 일감 입구(nxAiJobCall_)도 job 서버를 부른다 —
+  //   12-02 여는 속도 고침이 callGas를 이 이름들로 바꾼 뒤 12-03 @1512 직후 점검이 28개를 「빠진 기능」으로 잘못 셌다. 금융 서버(fmCall)는 다른 서버라 안 셈.
+  var o = {}, m, re = /(?:callGas(?:Raw_)?|nxSaveLater_|nxSwr_|nxCacheFirst(?:Once)?_|nxCacheRecent_|nxAiJobCall_)\(\s*['"]([A-Za-z0-9_]+)['"]/g;
   while ((m = re.exec(String(html)))) o[m[1]] = 1;
   return Object.keys(o).sort();
 }
