@@ -1355,6 +1355,17 @@ const JOB_AI_TOOLS_ = [
     input_schema: { type: 'object', properties: { input: { type: 'object', description: '엔진 입력(위 설명의 모양)' }, key: { type: 'string', description: '진행판 줄 key(선택)' }, save: { type: 'boolean', description: 'key가 있을 때 저장 여부(기본 true)' } }, required: ['input'] }
   },
   {
+    name: 'biz_inc_calc',
+    description: '종합소득세 계산(토큰 0, GAS 엔진) — 소득세법 시행규칙 별지 제40호서식(1) 제3쪽 「세액의 계산」 칸 ⑲~㊿로 돌려준다(지침 종소_계산구조_기본흐름, 조견표 2부-68). 일반 종합과세 1단계: 분리과세 주택임대·주택등매매업·결손금·외국인 단일세율은 범위 밖. '
+      + 'input은 엔진 입력 그대로: 기간{연, 법정신고기한, 신고일}, 사업자{기장의무:복식부기|간편장부|비사업자, 복식기장(간편장부대상자가 복식부기로 신고), 소규모(신규·직전 수입 4,800만원 미만), 성실신고대상, 성실사업자}, '
+      + '소득{이자, 배당일반, 배당Gross(법인세 과세된 배당), 금융원천징수(기본 true), 사업{총수입금액, 필요경비, 소득금액(넣으면 이것), 무기장소득금액}, 근로{총급여}, 연금{총연금액}, 기타{소득금액}}, '
+      + '공제{배우자, 부양가족(수), 경로(수), 장애인(수), 부녀자, 한부모, 연금보험료, 특별소득공제, 조특소득공제}, 세액공제{외국납부, 자녀(수), 출산첫째·출산둘째·출산셋째이상(수), 연금저축, 퇴직연금, 특별세액공제(넣으면 표준세액공제 안 함), 성실신고확인비용}, '
+      + '감면{세액감면, 농특대상감면}, 가산세{국기{신고:무신고|과소, 부정, 감면:기한후|수정, 기준세액, 미납세액, 법정납부기한, 납부일}, 무기장, 성실신고확인서미제출}, 기납부{중간예납, 원천징수, 수시부과}. '
+      + 'key(job_lookup bookkeep의 진행판 종합소득세 줄 key)를 주면 결과를 그 줄 「계산 세액」과 거래처 기간 폴더 종소세계산_기간.json에 남기고 위하고 서류 세액과 맞대어 다르면 「답하실 것」에 올린다(save=false면 계산만). '
+      + '머리로 세액을 셈하지 말고 이 도구로 — 모르는 값은 0으로 두고 「잠정」이라 말씀드린다. 결과의 경고·알림(범위 밖·한도 줄임·확인 필요)은 그대로 전한다.',
+    input_schema: { type: 'object', properties: { input: { type: 'object', description: '엔진 입력(위 설명의 모양)' }, key: { type: 'string', description: '진행판 줄 key(선택)' }, save: { type: 'boolean', description: 'key가 있을 때 저장 여부(기본 true)' } }, required: ['input'] }
+  },
+  {
     name: 'followup_note',
     description: '후속 할 일 적기(토큰 0, 바로 실행) — 오늘 화면 「답하실 것」 카드의 「확인조치사항」 묶음에 한 줄을 더한다(넥스가 적은 줄은 「[넥스]」로 시작해 누가 적었는지 보인다). 사후관리 기한(신고·납부·감면 신청·사후관리 끝·합산 기간 끝·이월과세 기간 끝), 받을 서류, 세무사님이 뒤에 정하실 것을 날짜와 함께. section=절 이름(사건 이름 또는 「사후관리」·「받을 서류」; 없으면 새 절). 먼저 job_lookup kind=followup으로 같은 줄이 있는지 본다.',
     input_schema: { type: 'object', properties: { text: { type: 'string', description: '한 줄 — 무엇을·언제까지·어느 사건(날짜 YYYY-MM-DD 포함)' }, section: { type: 'string' } }, required: ['text'] }
@@ -8057,6 +8068,11 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
       if (block.name === 'biz_vat_calc') { // [2026-12-03 B 부가세 ④] 금융 서버 엔진(BizVatJob.js bkvat_nexCalc_)
         let r;
         try { r = typeof bkvat_nexCalc_ === 'function' ? bkvat_nexCalc_(block.input || {}) : { ok: false, error: '이 판에 없음' }; } catch (err) { r = { ok: false, error: '부가세 계산 중 오류: ' + err.message }; }
+        return { type: 'tool_result', tool_use_id: block.id, is_error: !!(r && r.ok === false), content: JSON.stringify(r).slice(0, 30000) };
+      }
+      if (block.name === 'biz_inc_calc') { // [2026-12-03 B 종소 ④] 금융 서버 엔진(BizVatJob.js bkinc_nexCalc_)
+        let r;
+        try { r = typeof bkinc_nexCalc_ === 'function' ? bkinc_nexCalc_(block.input || {}) : { ok: false, error: '이 판에 없음' }; } catch (err) { r = { ok: false, error: '종합소득세 계산 중 오류: ' + err.message }; }
         return { type: 'tool_result', tool_use_id: block.id, is_error: !!(r && r.ok === false), content: JSON.stringify(r).slice(0, 30000) };
       }
       if (block.name === 'followup_note') { // [2026.11.12 2차 ①]

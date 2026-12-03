@@ -8,7 +8,7 @@
 // ============================================================
 var BKVAT_FILE_PREFIX_ = '부가세계산_';
 
-function bkvat_fileName_(x) { return (BKVAT_FILE_PREFIX_ + String(x.period || '') + '.json').replace(/[\\/:*?"<>|]/g, '_').replace(/\s+/g, '_'); }
+function bkvat_fileName_(x, res) { return ((res && res.세목 === '종합소득세' ? '종소세계산_' : BKVAT_FILE_PREFIX_) + String(x.period || '') + '.json').replace(/[\\/:*?"<>|]/g, '_').replace(/\s+/g, '_'); }
 
 // 계산 결과 저장 — body: { key: 진행판 줄 열쇠, input: 엔진 입력, result: 엔진 결과(요약·칸), by }
 function bkvat_save_(body) {
@@ -18,8 +18,8 @@ function bkvat_save_(body) {
   var f = bkcal_folder_({ key: key }); if (!f || !f.ok) return f || { ok: false, error: '기간 폴더를 열지 못했습니다' };
   var book = bk_book_(), x = bkcal_rows_(book).filter(function (r) { return r.key === key; })[0];
   if (!x) return { ok: false, error: '진행판에 그 줄이 없습니다' };
-  var folder = DriveApp.getFolderById(f.folderId), name = bkvat_fileName_(x);
-  var keep = { 판: res.판 || '', 갈래: res.갈래 || '', 저장: new Date().toISOString(), 저장한이: String(body.by || '세무사님'), 입력: input || {}, 요약: res.요약,
+  var folder = DriveApp.getFolderById(f.folderId), name = bkvat_fileName_(x, res);
+  var keep = { 판: res.판 || '', 갈래: res.갈래 || res.세목 || '', 저장: new Date().toISOString(), 저장한이: String(body.by || '세무사님'), 입력: input || {}, 요약: res.요약,
     칸: bkvat_nonZero_(res.칸), 가산세줄: res.가산세줄 || [], 알림: res.알림 || [], 경고: res.경고 || [] };
   var txt = JSON.stringify(keep, null, 1), it = folder.getFilesByName(name), file;
   if (it.hasNext()) { file = it.next(); file.setContent(txt); } else file = folder.createFile(name, txt, MimeType.PLAIN_TEXT);
@@ -27,7 +27,7 @@ function bkvat_save_(body) {
   var out = withLock_(15000, function () {
     var b2 = bk_book_(), sh = bkcal_tab_(b2), y = bkcal_rows_(b2).filter(function (r) { return r.key === key; })[0];
     if (!y) return { ok: false, error: '진행판에 그 줄이 없습니다' };
-    y.calc = String(due); y.calcAt = bk_today_() + ' ' + (res.갈래 || '') + (keep.저장한이 === '넥스' ? ' 넥스' : '');
+    y.calc = String(due); y.calcAt = bk_today_() + ' ' + (res.갈래 || res.세목 || '') + (keep.저장한이 === '넥스' ? ' 넥스' : '');
     var flag = bkvat_compare_(y);
     y.check = bkvat_mergeFlag_(y.check, flag);
     y.updated = bk_today_(); y.by = keep.저장한이;
@@ -38,7 +38,7 @@ function bkvat_save_(body) {
   if (out && out.ok) { out.fileUrl = file.getUrl(); out.fileName = name; }
   return out;
 }
-function bkvat_nonZero_(c) { var o = {}; Object.keys(c || {}).forEach(function (k) { var v = c[k] || {}; if ((v.금액 != null && v.금액 !== 0) || (v.세액 != null && v.세액 !== 0)) o[k] = v; }); return o; }
+function bkvat_nonZero_(c) { var o = {}; Object.keys(c || {}).forEach(function (k) { var v = c[k] || {}; if (typeof v === 'number') { if (v !== 0) o[k] = v; return; } /* 종합소득세 엔진은 칸 = 숫자 */ if ((v.금액 != null && v.금액 !== 0) || (v.세액 != null && v.세액 !== 0)) o[k] = v; }); return o; }
 // 읽은 세액(위하고 납부서·접수증) ↔ 계산 세액 — 끝수 차이(10원 미만)는 같다고 본다
 function bkvat_compare_(y) {
   if (y.calc === '' || y.calc == null || y.amt === '' || y.amt == null) return '';
@@ -57,10 +57,10 @@ function bkvat_load_(body) {
   if (!x) return { ok: false, error: '진행판에 그 줄이 없습니다' };
   var o = bk_rows_(book).filter(function (r) { return r.id === x.bid; })[0] || {};
   var base = { ok: true, row: { key: x.key, name: x.name, tax: x.tax, period: x.period, due: x.due, amt: x.amt, calc: x.calc || '' },
-    client: { name: o.name || x.name, kind: o.kind || '', vatType: o.vatType || '', bno: o.bno || '', ceo: o.ceo || '', entity: o.entity || '', bizType: o.bizType || '', bizItem: o.bizItem || '' } };
+    client: { name: o.name || x.name, kind: o.kind || '', vatType: o.vatType || '', bno: o.bno || '', ceo: o.ceo || '', entity: o.entity || '', bizType: o.bizType || '', bizItem: o.bizItem || '', incomeFiling: o.incomeFiling || '' } };
   if (!x.fid) return base;
   try {
-    var it = DriveApp.getFolderById(x.fid).getFilesByName(bkvat_fileName_(x));
+    var it = DriveApp.getFolderById(x.fid).getFilesByName(bkvat_fileName_(x, { 세목: /종합소득/.test(x.tax) ? '종합소득세' : '' }));
     if (it.hasNext()) { var f = it.next(); base.saved = JSON.parse(f.getBlob().getDataAsString()); base.fileUrl = f.getUrl(); }
   } catch (e) { base.loadError = String(e && e.message || e).slice(0, 120); }
   return base;
@@ -79,6 +79,19 @@ function bkvat_nexLookup_(input) {
     안내: '부가세 숫자를 세울 때는 biz_vat_calc(엔진 계산, 토큰 0)로 — 머리로 셈하지 않는다(공통원칙 3). 진행판 key를 주면 결과를 그 줄 「계산 세액」과 기간 폴더에 남기고 위하고 서류 세액과 맞댄다.' };
 }
 // 넥스 도구 biz_vat_calc — 엔진 계산(금융 서버) + key가 있으면 저장·맞대기
+// [2026-12-03 B 종소 ④] 넥스 biz_inc_calc — 금융 서버 종합소득세 엔진(BizInc.js), key가 있으면 같은 저장·맞대기 길
+function bkinc_nexCalc_(input) {
+  input = input || {};
+  var inp = input.input || input; if (input.input == null) { inp = JSON.parse(JSON.stringify(input)); delete inp.key; delete inp.save; }
+  var r = finProxyCall_('fin_biz_inc', { input: inp });
+  if (!r || r.error || r.ok === false) return { ok: false, error: (r && r.error) || '계산하지 못했습니다' };
+  var out = { ok: true, 세목: r.세목, 요약: r.요약, 칸: bkvat_nonZero_(r.칸), 공제줄: r.공제줄, 가산세줄: r.가산세줄, 알림: r.알림, 경고: r.경고, 판: r.판 };
+  if (input.key && input.save !== false) {
+    var s = bkvat_save_({ key: input.key, input: inp, result: r, by: '넥스' });
+    out.저장 = s && s.ok ? { 파일: s.fileName, 맞대기: s.flag || '위하고 서류 세액과 같음(또는 아직 서류 없음)' } : { error: s && s.error };
+  }
+  return out;
+}
 function bkvat_nexCalc_(input) {
   input = input || {};
   var inp = input.input || input; if (input.input == null) { inp = JSON.parse(JSON.stringify(input)); delete inp.key; delete inp.save; }

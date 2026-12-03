@@ -1,0 +1,199 @@
+// [2026-12-03] 사업 세액 엔진 — 종합소득세(일반 종합과세, 1단계)
+//  세무사님 12-03 「권장대로, 커푸배」(기장조정_위하고_계획서_20261203 ㉠~㉸ — ㉭ 사업 엔진은 job 서버가 아닌 작은 서버) → 「계속」(B 종합소득세)
+//  기준: 소득세법 시행규칙 [별지 제40호서식(1)] 제3쪽 「❹ 세액의 계산」 칸 ⑲~㊾(개정 2026.3.20.)
+//  근거: 지침 업무관리자/종소_계산구조_기본흐름.md(원문 인용판) · 조견표 2부-68
+//  쓰는 곳: 금융 서버 fin_biz_inc(넥스 biz_inc_calc가 finProxyCall_로 부름) · 화면 「🧾 사업 세액계산」(build-app이 같은 파일을 화면에 넣음) — 한 벌.
+//  같은 서버의 BizVat.js 도우미(bvNum_·bvFloor_·bvKibon_)를 그대로 씀.
+//  넣지 않은 것: 분리과세 주택임대(§64의2)·주택등매매업자(§64)·결손금(이월·소급)·외국인 단일세율·비영업대금 25%·원천징수 안 된 이자(§62 2호 가목 단서) — 알림으로 알림.
+var BIZINC_VERSION_ = '2026-12-03a';
+
+// 소득세법 §55① 기본세율(2023년 귀속부터) — 서식 제2쪽 세율표 누진공제액과 같은 값
+var BI_RATES_ = [[14000000, 0.06, 0], [50000000, 0.15, 1260000], [88000000, 0.24, 5760000], [150000000, 0.35, 15440000],
+  [300000000, 0.38, 19940000], [500000000, 0.40, 25940000], [1000000000, 0.42, 35940000], [Infinity, 0.45, 65940000]];
+function biTax_(base) {
+  base = Math.max(0, Math.floor(base));
+  for (var k = 0; k < BI_RATES_.length; k++) if (base <= BI_RATES_[k][0]) return { 세액: Math.floor(base * Math.round(BI_RATES_[k][1] * 100) / 100 - BI_RATES_[k][2]), 율: BI_RATES_[k][1] }; // 소수 오차 없게 정수 %로 곱함
+  return { 세액: 0, 율: 0 };
+}
+// §47① 근로소득공제(한도 2천만원·③ 총급여를 넘지 않음)
+function biWageDed_(g) {
+  g = Math.max(0, g); var d;
+  if (g <= 5000000) d = g * 0.7; else if (g <= 15000000) d = 3500000 + (g - 5000000) * 0.4; else if (g <= 45000000) d = 7500000 + (g - 15000000) * 0.15;
+  else if (g <= 100000000) d = 12000000 + (g - 45000000) * 0.05; else d = 14750000 + (g - 100000000) * 0.02;
+  return Math.floor(Math.min(d, 20000000, g) + 1e-6);
+}
+// §47의2① 연금소득공제(한도 900만원)
+function biPensionDed_(p) {
+  p = Math.max(0, p); var d;
+  if (p <= 3500000) d = p; else if (p <= 7000000) d = 3500000 + (p - 3500000) * 0.4; else if (p <= 14000000) d = 4900000 + (p - 7000000) * 0.2; else d = 6300000 + (p - 14000000) * 0.1;
+  return Math.floor(Math.min(d, 9000000) + 1e-6);
+}
+// §59② 근로소득세액공제 한도
+function biWageCreditCap_(g) {
+  if (g <= 33000000) return 740000;
+  if (g <= 70000000) return Math.max(660000, Math.floor(740000 - (g - 33000000) * 8 / 1000));
+  if (g <= 120000000) return Math.max(500000, Math.floor(660000 - (g - 70000000) / 2));
+  return Math.max(200000, Math.floor(500000 - (g - 120000000) / 2));
+}
+
+// i: {
+//   기간: { 연:2026, 법정신고기한:'2027-05-31', 신고일:'' },
+//   사업자: { 기장의무:'복식부기'|'간편장부'|'비사업자', 복식기장:bool(간편장부대상자가 복식부기로 신고 — 기장세액공제), 소규모:bool(신규·직전 수입 4,800만원 미만 — 무기장 가산세 제외), 성실신고대상:bool, 성실사업자:bool },
+//   소득: { 이자, 배당일반, 배당Gross(법인세 과세된 배당 — §17③ 단서), 금융원천징수:true(기본),
+//           사업: { 총수입금액, 필요경비, 소득금액(직접 넣으면 이것), 무기장소득금액 }, 근로: { 총급여 }, 연금: { 총연금액 }, 기타: { 소득금액 } },
+//   공제: { 배우자:bool, 부양가족:수, 경로:수, 장애인:수, 부녀자:bool, 한부모:bool, 연금보험료, 특별소득공제, 조특소득공제 },
+//   세액공제: { 외국납부, 자녀:수, 출산첫째:수, 출산둘째:수, 출산셋째이상:수, 연금저축, 퇴직연금, 특별세액공제(넣으면 표준세액공제 안 함), 성실신고확인비용, 기장세액공제신청:bool },
+//   감면: { 세액감면, 농특대상감면 },
+//   가산세: { 국기: bvKibon_ 입력(신고:'무신고'|'과소', 부정, 기준세액(비우면 이 신고의 결정세액), 감면:'수정'|'기한후', 법정신고기한, 신고일, 미납세액, 법정납부기한, 납부일),
+//            무기장:bool, 성실신고확인서미제출:bool },
+//   기납부: { 중간예납, 원천징수, 수시부과 }
+// }
+function bizIncCalc(i) {
+  i = i || {}; var n = bvNum_, fl = function (x) { return bvFloor_(x >= 0 ? x + 1e-6 : x - 1e-6); }; // 0.35×… 같은 소수 오차로 1원 덜 나오지 않게
+  var P = i.기간 || {}, B = i.사업자 || {}, S = i.소득 || {}, D = i.공제 || {}, T = i.세액공제 || {}, R = i.감면 || {}, A = i.가산세 || {}, K = i.기납부 || {};
+  var c = {}, notes = [], warn = [], rows = [];
+  function put(k, v, name, basis) { c[k] = fl(v); rows.push({ 칸: k, 이름: name, 금액: fl(v), 근거: basis || '' }); return fl(v); }
+
+  // ── 소득금액
+  var biz = S.사업 || {}, bizAmt;
+  if (biz.소득금액 != null && biz.소득금액 !== '') bizAmt = n(biz.소득금액); else bizAmt = n(biz.총수입금액) - n(biz.필요경비);
+  if (bizAmt < 0) { warn.push('사업소득이 결손(' + bizAmt + '원)입니다 — 결손금 공제(§45)는 이 계산기 범위 밖이라 0으로 보았습니다. 제13쪽 ❾로 손 계산하세요.'); bizAmt = 0; }
+  var gross = n((S.근로 || {}).총급여), wageDed = gross > 0 ? biWageDed_(gross) : 0, wageAmt = Math.max(0, gross - wageDed);
+  var pen = n((S.연금 || {}).총연금액), penDed = pen > 0 ? biPensionDed_(pen) : 0, penAmt = Math.max(0, pen - penDed);
+  var etcAmt = Math.max(0, n((S.기타 || {}).소득금액));
+  // 금융소득 — §14③6호(2천만원)·§17③(Gross-up 10%)·시행령 §116의2(이자 → 일반배당 → Gross-up 배당 차례)
+  var intr = Math.max(0, n(S.이자)), divN = Math.max(0, n(S.배당일반)), divG = Math.max(0, n(S.배당Gross));
+  var fin = intr + divN + divG, TH = 20000000, finIn = false, grossUp = 0, finAmt = 0;
+  var withheld = S.금융원천징수 !== false;
+  if (fin > TH || (fin > 0 && !withheld)) {
+    finIn = true;
+    var room = TH, rest;
+    rest = Math.max(0, intr - room); room = Math.max(0, room - intr);
+    rest = Math.max(0, divN - room); room = Math.max(0, room - divN);
+    var gOver = Math.max(0, divG - room); // 2천만원을 넘는 쪽에 남은 Gross-up 배당
+    grossUp = fl(gOver * 0.1);
+    finAmt = fin + grossUp;
+    if (!withheld) warn.push('원천징수되지 않은 이자·배당은 §62 2호 가목 단서(14%·25%)를 따로 봐야 합니다 — 이 계산기는 14%로 셌습니다.');
+  } else if (fin > 0) notes.push('이자·배당 ' + fin.toLocaleString() + '원은 2천만원 이하·원천징수라 종합과세하지 않음(§14③6호) — 원천징수로 끝.');
+  var total = bizAmt + wageAmt + penAmt + etcAmt + finAmt;
+  rows.push({ 칸: '소득', 이름: '소득금액 — 금융 ' + finAmt + ' · 사업 ' + bizAmt + ' · 근로 ' + wageAmt + '(총급여 ' + gross + ' − 공제 ' + wageDed + ') · 연금 ' + penAmt + '(총연금 ' + pen + ' − 공제 ' + penDed + ') · 기타 ' + etcAmt, 금액: total, 근거: '§14·§17③·§47·§47의2' });
+  put('⑲', total, '종합소득금액', '소득세법 §14②');
+
+  // ── 소득공제 ⑳
+  var people = 1 + (D.배우자 ? 1 : 0) + Math.max(0, n(D.부양가족));
+  var basic = people * 1500000;
+  var add = Math.max(0, n(D.경로)) * 1000000 + Math.max(0, n(D.장애인)) * 2000000;
+  if (D.한부모) add += 1000000; else if (D.부녀자) { if (total <= 30000000) add += 500000; else notes.push('부녀자공제는 종합소득금액 3천만원 이하만(§51①3호) — 빼었습니다.'); }
+  var human = Math.min(basic + add, total);
+  var others = Math.max(0, n(D.특별소득공제)) + Math.max(0, n(D.조특소득공제));
+  var penIns = Math.max(0, n(D.연금보험료));
+  var over = Math.max(0, human + penIns + others - total);
+  var penInsOk = Math.max(0, penIns - over); // §51의3③
+  var ded = Math.min(total, human + penInsOk + others);
+  rows.push({ 칸: '공제', 이름: '인적공제 ' + human + '(기본 ' + people + '명 ' + basic + ' + 추가 ' + add + ') · 연금보험료 ' + penInsOk + ' · 특별·조특 ' + others, 금액: ded, 근거: '§50·§51·§51의3' });
+  put('⑳', ded, '소득공제', '소득세법 §50~§52·조세특례제한법');
+  var base = put('㉑', Math.max(0, total - ded), '과세표준(⑲−⑳)', '§14②');
+
+  // ── 산출세액 ㉓ — §55①, 금융소득 종합과세면 §62 비교
+  var calc, rateShow, form2 = 0, finWithheld = 0;
+  if (finIn) {
+    var t1 = biTax_(Math.max(0, base - TH)).세액 + fl(TH * 0.14);              // §62 1호
+    var t2 = fl(fin * 0.14) + biTax_(Math.max(0, base - finAmt)).세액;           // §62 2호(가: 14% / 나: 그 밖 소득)
+    calc = Math.max(t1, t2); form2 = t2; rateShow = biTax_(base).율;
+    finWithheld = fin; // 원천징수세율 적용 이자·배당(§119의3②) — Gross-up 전 금액으로 셈
+    rows.push({ 칸: '§62', 이름: '금융소득 비교과세 — 1호 ' + t1 + ' / 2호 ' + t2 + ' → 큰 쪽', 금액: calc, 근거: '소득세법 §62·§129①1호라목(14%)' });
+  } else { var t = biTax_(base); calc = t.세액; rateShow = t.율; }
+  put('㉒', Math.round(rateShow * 100), '세율(%) — 과세표준이 속한 구간', '§55①');
+  var tax = put('㉓', calc, '산출세액', '§55①' + (finIn ? '·§62' : ''));
+
+  // ── 세액공제 ㉕ — §15 2호 차례: 배당 → 기장·외국납부·근로·자녀·연금계좌·특별(표준)·성실신고 → 감면
+  var credit = [], left = tax;
+  function take(name, want, cap, basis) {
+    want = Math.max(0, fl(want)); var lim = cap == null ? left : Math.min(left, Math.max(0, cap)); var got = Math.min(want, lim);
+    if (got < want && tax > 0) notes.push(name + ' ' + want.toLocaleString() + '원 중 ' + got.toLocaleString() + '원만 — 한도·남은 세액(' + basis + ').');
+    left -= got; credit.push({ 이름: name, 금액: got, 근거: basis }); return got;
+  }
+  if (grossUp > 0) take('배당세액공제', grossUp, Math.max(0, tax - form2), '§56·§15 2호 후단');
+  if (T.기장세액공제신청 || (B.기장의무 === '간편장부' && B.복식기장)) {
+    if (B.기장의무 === '간편장부' && B.복식기장) take('기장세액공제', Math.min(1000000, total > 0 ? tax * bizAmt / total * 0.2 : 0), null, '§56의2①');
+    else warn.push('기장세액공제는 간편장부대상자가 복식부기로 기장·신고한 때만(§56의2①) — 거래처 기장의무를 확인하세요.');
+  }
+  var fx = Math.max(0, n(T.외국납부)); if (fx > 0) take('외국납부세액공제', fx, null, '§57① — 한도는 국외원천소득 비율로 따로 확인');
+  if (gross > 0) {
+    var wageTax = total > 0 ? fl(tax * wageAmt / total) : 0; // 시행령 §119의3①과 같은 비율
+    var wc = wageTax <= 1300000 ? wageTax * 0.55 : 715000 + (wageTax - 1300000) * 0.3;
+    take('근로소득세액공제', Math.min(fl(wc), biWageCreditCap_(gross)), null, '§59①·②');
+  }
+  // §61② 공제기준산출세액 — 원천징수세율 적용 이자·배당 몫을 뺀 산출세액
+  var baseFor61 = total > 0 ? tax - fl(tax * finWithheld / total) : tax;
+  var used61 = 0;
+  function take61(name, want, basis) { var cap = Math.max(0, baseFor61 - used61); var got = take(name, want, cap, basis + '·§61②'); used61 += got; return got; }
+  var kids = Math.max(0, n(T.자녀)), kc = kids <= 0 ? 0 : kids === 1 ? 250000 : kids === 2 ? 550000 : 550000 + (kids - 2) * 400000;
+  kc += Math.max(0, n(T.출산첫째)) * 300000 + Math.max(0, n(T.출산둘째)) * 500000 + Math.max(0, n(T.출산셋째이상)) * 700000;
+  if (kc > 0) take61('자녀세액공제', kc, '§59의2');
+  var pa = Math.min(Math.max(0, n(T.연금저축)), 6000000), pr = Math.max(0, n(T.퇴직연금));
+  var pAmt = Math.min(pa + pr, 9000000);
+  if (pAmt > 0) { var prate = (gross > 0 && total === wageAmt) ? (gross <= 55000000 ? 0.15 : 0.12) : (total <= 45000000 ? 0.15 : 0.12); take61('연금계좌세액공제', pAmt * prate, '§59의3①(' + Math.round(prate * 100) + '%)'); }
+  var sp = Math.max(0, n(T.특별세액공제));
+  if (sp > 0) take61('특별세액공제', sp, '§59의4①~④(넣은 금액)');
+  else { var std = gross > 0 ? 130000 : (B.성실사업자 ? 120000 : 70000); take61('표준세액공제', std, '§59의4⑨'); }
+  var sv = Math.max(0, n(T.성실신고확인비용));
+  if (sv > 0) take('성실신고 확인비용 세액공제', Math.min(sv * 0.6, 1200000, total > 0 ? tax * bizAmt / total : 0), null, '조세특례제한법 §126의6①(사업소득에 대한 세액만)');
+  var creditSum = credit.reduce(function (s, x) { return s + x.금액; }, 0);
+  // ── 세액감면 ㉔ — §15 2호 끝·§61③
+  var redu = Math.min(Math.max(0, n(R.세액감면)), left); left -= redu;
+  if (n(R.세액감면) > redu) notes.push('세액감면 ' + n(R.세액감면).toLocaleString() + '원 중 ' + redu.toLocaleString() + '원만(산출세액 한도 §61③).');
+  put('㉔', redu, '세액감면', '§59의5·조세특례제한법');
+  put('㉕', creditSum, '세액공제', credit.map(function (x) { return x.이름 + ' ' + x.금액; }).join(' · ') || '없음');
+  var det = put('㉖', Math.max(0, tax - redu - creditSum), '결정세액 — 종합과세(㉓−㉔−㉕)', '§15 2호');
+  put('㉗', 0, '결정세액 — 분리과세(이 계산기 범위 밖)', '');
+  put('㉘', det, '결정세액 합계(㉖+㉗)', '');
+
+  // ── 가산세 ㉙
+  var addRows = [], addSum = 0;
+  var kb = A.국기 || {};
+  var kibonIn = {}; for (var q in kb) kibonIn[q] = kb[q];
+  if (kibonIn.기준세액 == null || kibonIn.기준세액 === '') kibonIn.기준세액 = det;
+  var kres = bvKibon_(kibonIn);
+  var gen = 0, genRow = null;
+  kres.줄.forEach(function (r) { if (/무신고|과소/.test(r.이름)) { gen += r.금액; genRow = r; } else { addRows.push({ 이름: r.이름, 금액: r.금액, 근거: r.근거 }); addSum += r.금액; } });
+  var sales = Math.max(0, n(biz.총수입금액));
+  if (genRow && kibonIn.신고 === '무신고' && B.기장의무 === '복식부기' && sales > 0) { // 국세기본법 §47의2②1호
+    var alt = fl(sales * (kibonIn.부정 ? 14 : 7) / 10000);
+    if (alt > genRow.가산세) { var cut2 = fl(alt * (genRow.감면율 || 0)); gen = alt - cut2; genRow = { 이름: '무신고(복식부기의무자 수입금액 ' + (kibonIn.부정 ? '14' : '7') + '/10,000)', 금액: gen, 근거: '국세기본법 §47의2②1호' + (cut2 ? '·§48②' : '') }; }
+  }
+  var noBook = 0;
+  if (A.무기장 && !B.소규모 && B.기장의무 !== '비사업자') {
+    var nb = biz.무기장소득금액 != null && biz.무기장소득금액 !== '' ? n(biz.무기장소득금액) : bizAmt;
+    var ratio = total > 0 ? Math.min(1, Math.max(0, nb / total)) : 0;
+    noBook = fl(tax * ratio * 0.2);
+  } else if (A.무기장 && B.소규모) notes.push('소규모사업자(신규·직전 수입금액 4,800만원 미만)는 무기장 가산세 제외(§81의5 본문 괄호·서식 제1쪽 안내).');
+  if (genRow && /무신고/.test(genRow.이름) && noBook > 0) { // 국세기본법 §47의2⑥ — 큰 것만
+    if (noBook > gen) { notes.push('무신고가산세 ' + gen + '원과 무기장 가산세 ' + noBook + '원이 겹쳐 큰 무기장만(국세기본법 §47의2⑥).'); genRow = null; gen = 0; }
+    else { notes.push('무신고가산세와 무기장 가산세가 겹쳐 큰 무신고만(국세기본법 §47의2⑥).'); noBook = 0; }
+  }
+  if (genRow) { addRows.unshift({ 이름: genRow.이름, 금액: gen, 근거: genRow.근거 }); addSum += gen; }
+  if (noBook > 0) { addRows.push({ 이름: '장부의 기록·보관 불성실(무기장)', 금액: noBook, 근거: '소득세법 §81의5' }); addSum += noBook; }
+  if (A.성실신고확인서미제출 && B.성실신고대상) {
+    var s1 = total > 0 ? fl(tax * Math.min(1, bizAmt / total) * 0.05) : 0, s2 = fl(sales * 2 / 10000), sm = Math.max(s1, s2);
+    addRows.push({ 이름: '성실신고확인서 제출 불성실', 금액: sm, 근거: '소득세법 §81의2①' }); addSum += sm;
+  }
+  put('㉙', addSum, '가산세', addRows.map(function (x) { return x.이름 + ' ' + x.금액; }).join(' · ') || '없음');
+  put('㉚', 0, '추가납부세액', '');
+  var sum31 = put('㉛', det + addSum, '합계(㉘+㉙+㉚)', '');
+  var pre = Math.max(0, n(K.중간예납)) + Math.max(0, n(K.원천징수)) + Math.max(0, n(K.수시부과));
+  put('㉜', pre, '기납부세액(중간예납 ' + n(K.중간예납) + ' · 원천징수 ' + n(K.원천징수) + ' · 수시부과 ' + n(K.수시부과) + ')', '제21쪽 ⓰');
+  var due = put('㉝', sum31 - pre, '납부(환급)할 총세액(㉛−㉜)', '');
+
+  // ── 농어촌특별세 ㊶~㊸ — 대상 감면세액 × 20% [확인 필요: 농어촌특별세법 §5①1호]
+  var ag = Math.max(0, n(R.농특대상감면)), agTax = fl(ag * 0.2);
+  if (ag > 0) { put('㊶', ag, '농특세 과세표준(대상 감면세액)', '농어촌특별세법 §5①1호 [확인 필요]'); put('㊷', 20, '농특세 세율(%)', ''); put('㊸', agTax, '농특세 산출세액', ''); }
+  // ── 개인지방소득세 어림값(신고서식은 만들지 않음 — 11-12)
+  var local = fl(det * 0.1);
+  notes.push('개인지방소득세 어림값 ' + local.toLocaleString() + '원 = 결정세액 × 10%(지방세법 §92① 세율이 소득세율의 1/10) — 지방세특례제한법 공제·감면·가산세는 따로 [확인 필요].');
+  if (bizAmt > 0 && !B.기장의무) notes.push('거래처 기장의무(복식부기/간편장부)를 넣으면 기장세액공제·무기장·무신고 가산세 판정이 맞아집니다.');
+  if (S.주택임대분리 || S.결손금) warn.push('분리과세 주택임대·결손금은 이 계산기 범위 밖입니다(서식 제25쪽·제13쪽).');
+
+  return { ok: true, 판: BIZINC_VERSION_, 세목: '종합소득세', 칸: c, 줄: rows, 공제줄: credit, 가산세줄: addRows,
+    알림: notes, 경고: warn, 요약: { 종합소득금액: total, 과세표준: base, 산출세액: tax, 결정세액: det, 가산세: addSum, 기납부: pre, 낼세액: due, 농특세: agTax, 지방소득세어림: local, 금융종합과세: finIn } };
+}
