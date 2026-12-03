@@ -318,7 +318,7 @@
       if (EC_.pid) EC_.drafts[EC_.pid] = ta.value;
       ta.value = EC_.drafts[pid] || ''; ta.style.height = 'auto';
     }
-    EC_.pid = pid; EC_.data = null;
+    EC_.pid = pid; EC_.data = null; EC_.nxHold = '';
     ecEl_('ecWrap').classList.add('open'); ecDrawRooms_();
     ecEl_('ecList').innerHTML = '<div class="ec-empty">불러오는 중…</div>';
     return ecLoadRoom_(pid, false);
@@ -347,15 +347,46 @@
   // [2026-12-02] 넥스 옆 창이 따라갈 사건(aichat.html nxAiScreenCaseId_가 읽음) — 열린 방의 진행 사건이 하나면 그 사건,
   //  둘 이상이면 세무사님이 꼬리표로 고른 사건만, 새 문의·사건 없는 방·방을 닫은 목록 화면은 ''(일반 대화)
   function ecScreenCaseId_(){
+    if (!EC_.pid && EC_.nxHold) return EC_.nxHold; // [2026-12-03] 넥스에서 이음챗 방이 없는 사건을 고르셨을 때 — 방을 닫은 채 넥스는 그 사건에 둔다(일반 대화로 되돌리지 않게)
     var d = EC_.data, w = ecEl_('ecWrap');
     if (!d || !d.room || d.room.pid !== EC_.pid || !w) return '';
     if (w.classList.contains('narrow') && !w.classList.contains('open')) return '';
     var cs = d.cases || [];
     if (cs.length === 1) return cs[0].id;
     var pick = EC_.nxCase && EC_.nxCase[EC_.pid];
-    return (pick && cs.some(function(c){ return c.id === pick; })) ? pick : '';
+    if (pick && cs.some(function(c){ return c.id === pick; })) return pick;
+    // [2026-12-03 세무사님 「이음챗을 변경해도 넥스창이 따라오지 않는가?」] 전에는 사건이 둘 이상이면 일반 대화로 갔다 —
+    //  넥스가 이미 그 고객 사건 대화에 있으면 그대로, 아니면 가장 최근에 쓴 사건 대화(aichat.html nxAiCaseHint_). 꼬리표로 바꾸는 것은 그대로
+    if (cs.length > 1 && typeof window.nxAiCaseHint_ === 'function'){
+      var h = window.nxAiCaseHint_(cs.map(function(c){ return c.id; }));
+      if (h){ EC_.nxCase = EC_.nxCase || {}; EC_.nxCase[EC_.pid] = h; return h; }
+    }
+    return '';
   }
   window.ecScreenCaseId_ = ecScreenCaseId_;
+  // [2026-12-03 세무사님 「넥스창을 변경해도 이음챗이 따라오고 상호 연동되어야」] 넥스에서 대화를 바꾸면(aichat.html nxAiTellScreen_) 그 사건 고객의 방을 연다.
+  //  일반 대화면 방을 닫고 목록으로. 방이 없는 고객이면 방을 닫고 한 줄 알림(열린 방이 넥스를 원래 사건으로 되돌리지 않게)
+  function ecCloseRoom_(){
+    var ta = ecEl_('ecText'); if (EC_.pid && ta) EC_.drafts[EC_.pid] = ta.value;
+    if (ta){ ta.value = ''; ta.style.height = 'auto'; }
+    EC_.pid = ''; EC_.data = null;
+    ecEl_('ecWrap').classList.remove('open'); ecDrawRooms_();
+    var hid = ecEl_('ecWrap').classList.contains('list-hidden');
+    ecEl_('ecTop').innerHTML = '<button type="button" class="ghost-btn sm ec-back" id="ecBack">목록</button><span class="ph">' + (hid ? '머리줄 「»」를 눌러 고객 목록을 열고 고객을 고르세요.' : '왼쪽에서 고객을 고르세요.') + '</span>';
+    ecEl_('ecBack').addEventListener('click', function(){ ecEl_('ecWrap').classList.remove('open'); });
+    ecEl_('ecList').innerHTML = '';
+  }
+  window.ecRoomLoading_ = function(){ return !!(EC_.pid && EC_.busy && !(EC_.data && EC_.data.room && EC_.data.room.pid === EC_.pid)); };
+  window.ecShowCase_ = function(cid){
+    cid = String(cid || '');
+    EC_.nxHold = '';
+    if (!cid){ if (EC_.pid) ecCloseRoom_(); return; }
+    var room = (EC_.rooms || []).filter(function(r){ return (r.cases || []).some(function(c){ return String(c.id) === cid; }); })[0];
+    if (!room){ if (EC_.pid) ecCloseRoom_(); EC_.nxHold = cid; showToast('이 사건 고객은 이음챗 방이 없습니다 — 넥스 대화만 바꿨습니다.', 'info'); return; }
+    if ((room.cases || []).length > 1){ EC_.nxCase = EC_.nxCase || {}; EC_.nxCase[room.pid] = cid; }
+    if (room.pid === EC_.pid){ if (EC_.data) ecDrawRoom_(); return; }
+    ecOpen_(room.pid);
+  };
   function ecDrawRoom_(){
     var d = EC_.data, rm = d.room, top = ecEl_('ecTop');
     top.innerHTML = '<button type="button" class="ghost-btn sm ec-back" id="ecBack2">목록</button><span class="who">' + ecEsc_(rm.name) + '</span>' +
