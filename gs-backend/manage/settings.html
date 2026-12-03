@@ -519,7 +519,7 @@
     if ('IntersectionObserver' in window) new IntersectionObserver(function(en){ en.forEach(function(x){ if (x.isIntersecting && !loaded) load(); }); }).observe(card);
     [fView, fSrc, fWho, fPri].forEach(function(el){ el.addEventListener('change', draw); });
     document.getElementById('siBtnRefresh').addEventListener('click', function(){
-      var b = this; b.disabled = true; sumBox.textContent = '🛠 최근 7일 고칠 거리를 모아 장부를 맞추는 중…(1~2분)';
+      var b = this; b.disabled = true; sumBox.textContent = '🛠 최근 7일 고칠 거리를 모아 장부를 맞추는 중…(3~4분 걸립니다 — 다른 화면으로 가셔도 됩니다)';
       callGas('improve_report_run', {}).then(function(){ return callGas('selfimp_get', {}); }).then(function(res){ render(res); if (typeof toast === 'function') toast('셀프개선 장부를 맞췄습니다'); })
         .catch(function(e){ sumBox.textContent = '장부를 맞추지 못했습니다: ' + (e && e.message ? e.message : e); }).then(function(){ b.disabled = false; });
     });
