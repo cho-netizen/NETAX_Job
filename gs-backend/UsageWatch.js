@@ -193,6 +193,8 @@ function uwMeasure_() {
   });
   ['cloudbuild', 'artifact', 'cloudrun', 'firestore'].forEach(function (id) {
     safe(id, function () {
+      // [2026-12-02 파이어베이스 지킴이] 출입증 서버가 구글 사용량 기록에서 잰 오늘 몫(10분마다)이 있으면 그 줄 — 없으면 옛 고정값 줄
+      if (id === 'firestore' && typeof eumFs_uwItem_ === 'function') { var fsIt = eumFs_uwItem_(); if (fsIt) return ov(id, fsIt); }
       var s = UW_STATIC_[id] || {}, it;
       if (id === 'cloudbuild') it = { name: '빌드(Cloud Build, 한 달)', unit: '분/월', quota: 2500, stops: '돈(멈추지 않음)', more: function (l) { return l == null ? '' : '한 달 배포 약 ' + Math.floor(l / 0.83).toLocaleString() + '번 더'; } };
       if (id === 'artifact') it = { name: '직결 이미지 저장소', unit: 'GiB', quota: 0.5, stops: '돈이 달마다 조금씩(멈추지 않음)', level: '정상', room: '없음(돈)', more: function () { return '무료 몫 없음 — 정리 규칙(최근 10개만)으로 더 늘지 않게'; } };

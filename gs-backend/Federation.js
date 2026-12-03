@@ -690,6 +690,13 @@ function commSeamList_() {
       try { const r = UrlFetchApp.fetch(cfg.url + '/health', { method: 'get', muteHttpExceptions: true }); if (r.getResponseCode() !== 200) return '넥스 대화 서비스 HTTP ' + r.getResponseCode(); const j = JSON.parse(r.getContentText()); if (j && j.use) nxTalk_useAdd_('talk', j.use); if (!j || !j.ok) return '넥스 대화 서비스 답 이상'; } catch (e) { return '넥스 대화 서비스에 닿지 못함: ' + String(e && e.message || e).slice(0, 80); }
       return '';
     } },
+    // [2026-12-02 파이어베이스 지킴이] 세무사님 「권장대로 만들고 커푸배」 — 출입증 서버가 구글 사용량 기록으로 오늘 몫을 재고 90%면 스위치(ctl/fb)를 끔, 1분 틱이 10분마다 받아 적음
+    { 길: '이음챗 파이어베이스 무료 몫 지킴이(1분 틱 10분마다 → 출입증 서버 /fsuse → 구글 사용량 기록 → 90%면 ctl/fb 끔 → 화면 지금 길)', fn: function () {
+      if (typeof eumFs_tick_ !== 'function' || typeof eumFs_uwItem_ !== 'function') return 'NexTalk.js 파이어베이스 지킴이 함수가 이 판에 없음(clasp push 필요)';
+      if (String(cpPrereadTick).indexOf('eumFs_tick_') === -1) return '1분 틱이 파이어베이스 몫을 받아 적지 않음';
+      try { const r = eumFs_tick_(true); if (r && r.error) return '파이어베이스 몫을 재지 못함: ' + r.error; } catch (e) { return '파이어베이스 몫 받아 적기 오류: ' + String(e && e.message || e).slice(0, 80); }
+      return '';
+    } },
     // [2026-11-25] 세무사님 「1 상담사건」 영수증 → 고객 휴대폰 사진 문자 → 수금관리(밤 훑기와 같은 기록 함수라 두 번 세지 않음) · 넥스 receipt_sms 카드는 창만 엶
     { 길: '현금영수증 사진 문자(1 상담사건 → 고객 휴대폰·수금 바로 기록, 넥스 카드 receipt_sms)', fn: function () {
       if (typeof receiptSms_doPost_ !== 'function') return 'ReceiptSms.js가 이 판에 없음(clasp push 필요)';
