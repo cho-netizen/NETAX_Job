@@ -473,6 +473,16 @@ function commSeamList_() {
   var lookupKinds = function () { var j = (typeof JOB_AI_TOOLS_ !== 'undefined' ? JOB_AI_TOOLS_ : []).filter(function (t) { return t.name === 'job_lookup'; })[0]; return (j && j.input_schema && j.input_schema.properties && j.input_schema.properties.kind && j.input_schema.properties.kind.enum) || []; };
   var need = function (have, list, where) { var miss = list.filter(function (n) { return have.indexOf(n) === -1; }); return miss.length ? where + '에 없음: ' + miss.join(', ') : ''; };
   var seamList = [
+    // [2026-12-03 셀프혁신] 세무사님 「내가 더이상 시스템 업그레이드에 신경쓰지 않을 수준으로 구현하라」 — 밤 일 심장박동·말씀 대장 → 장부 / PC 밤 작업 준비 → 텔레그램 [반영]/[보류] → 반영 파일 → PC 밤 작업이 올림 / 성적표 → 아침 브리핑
+    { 길: '셀프혁신(심장박동·말씀 대장 → 셀프개선 장부, PC 밤 작업 _셀프혁신_준비.json → 1분 틱 → 텔레그램 [반영]/[보류] → _셀프혁신_반영.json → PC 밤 작업, 성적표 → 아침 브리핑)', fn: function () {
+      if (typeof sv_cands_ !== 'function' || typeof sv_tick_ !== 'function' || typeof sv_tgButton_ !== 'function' || typeof sv_card_ !== 'function' || typeof sv_briefLine_ !== 'function') return '셀프혁신 함수가 이 판에 없음';
+      if (String(si_cands_).indexOf('sv_cands_') === -1) return '셀프개선 장부가 심장박동·말씀 대장을 안 받음';
+      if (String(si_sync_).indexOf('sv_card_') === -1) return '밤 맞추기가 성적표를 안 씀';
+      if (String(cpPrereadTick).indexOf('sv_tick_') === -1) return '1분 틱이 고칠 준비를 텔레그램으로 안 보냄';
+      if (String(tg_handleUpdate_).indexOf("'sv'") === -1) return '텔레그램이 [반영]/[보류] 단추를 안 받음';
+      if (typeof brfNight_ === 'function' && String(brfNight_).indexOf('sv_briefLine_') === -1) return '아침 브리핑에 셀프혁신 줄이 없음';
+      return '';
+    } },
     // [2026-12-03 셀프개선 장부] 세무사님 「셀프개선 항목을 효율적으로 관리하는 방안을 강구하라」 — 밤 보고서 → 장부(시트) 맞추기 → 커밋 [개선#S-] 반영됨 → 대시보드·설정 카드·아침 브리핑·PC 세션 시작
     { 길: '셀프개선 장부(밤 개선후보 보고서 → 장부 시트 맞추기 → 배포 기록 [개선#S-…] 반영됨 → 설정 「셀프개선 장부」 카드·대시보드 한 줄·아침 브리핑·PC 세션 시작 위 3줄)', fn: function () {
       if (typeof si_sync_ !== 'function' || typeof si_markShipped_ !== 'function' || typeof si_get_ !== 'function' || typeof si_set_ !== 'function') return '셀프개선 장부 함수가 이 판에 없음';

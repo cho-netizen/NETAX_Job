@@ -66,6 +66,7 @@ function brfNight_(today, yest) {
   if (notices.length) wait.push('확인 안 하신 알림 ' + notices.length + '건');
   // [2026-12-03 셀프개선 장부] 밤사이 새로 생긴 급함 1이 있는 날만 한 줄
   try { var si = typeof si_briefLine_ === 'function' ? si_briefLine_() : ''; if (si) extra.push(si); } catch (e) {}
+  try { var sv = typeof sv_briefLine_ === 'function' ? sv_briefLine_() : ''; if (sv) extra.push(sv); } catch (e) {} // [셀프혁신] 성적표 한 줄
   if (wait.length) extra.push('· ' + wait.join(' · ') + ' 대기');
   var lines = bad.slice(0, 8);
   if (okN) lines.push('· ' + (bad.length ? '그 밖 ' : '') + '점검 ' + okN + '가지 정상');

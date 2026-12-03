@@ -313,6 +313,11 @@ function tg_handleUpdate_(u) {
       if (er.ok) tg_api_('editMessageText', { chat_id: chat, message_id: cq.message.message_id, text: tg_filter_(String(cq.message.text || '').split('\n어느 사건입니까?').join('') + '\n✅ ' + er.text), reply_markup: { inline_keyboard: [] } });
       return { eum: er.ok };
     }
+    if (parts[0] === 'sv') { // [2026-12-03 셀프혁신] 고칠 준비 [반영]/[보류] — SelfInnov.js
+      var sr = typeof sv_tgButton_ === 'function' ? sv_tgButton_(parts, cq, chat) : { ok: false, text: '셀프혁신이 없습니다' };
+      tg_api_('answerCallbackQuery', { callback_query_id: cq.id, text: sr.text, show_alert: !sr.ok });
+      return { innov: sr.ok };
+    }
     tg_api_('answerCallbackQuery', { callback_query_id: cq.id });
     return { ignored: true };
   }

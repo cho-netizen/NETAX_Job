@@ -9143,7 +9143,10 @@ function buildClaudeUsageInfo_(result, cfg, model, advisorModel, meta) {
   const cacheReadTokens = usage.cache_read_input_tokens || 0;
 
   let costUsd = (inputTokens / 1e6) * cfg.input + (outputTokens / 1e6) * cfg.output;
-  costUsd += (cacheWriteTokens / 1e6) * cfg.input * 1.25; // 캐시 새로 쓰기: 정상 입력단가의 1.25배
+  // [2026-12-03 셀프혁신 비용 셈] 캐시 새로 쓰기 — 5분은 입력단가 1.25배, 1시간(㉢ 앞부분 1시간 받아 둠)은 2배. 예전엔 모두 1.25배로 셈해 1시간 몫을 적게 적었다
+  const cw1h_ = (usage.cache_creation && usage.cache_creation.ephemeral_1h_input_tokens) || 0;
+  const cwMult_ = cacheWriteTokens ? ((cacheWriteTokens - Math.min(cw1h_, cacheWriteTokens)) * 1.25 + Math.min(cw1h_, cacheWriteTokens) * 2) / cacheWriteTokens : 1.25;
+  costUsd += (cacheWriteTokens / 1e6) * cfg.input * cwMult_; // 캐시 새로 쓰기
   costUsd += (cacheReadTokens / 1e6) * (cfg.cacheRead != null ? cfg.cacheRead : cfg.input * 0.1);   // 캐시 읽기(캐시 히트): 모델에 적힌 값, 없으면 정상 입력단가의 10%
   costUsd += webSearchUses * WEB_SEARCH_COST_PER_USE;
   if (advisorModel && usage.advisor_usage) {
@@ -9156,7 +9159,7 @@ function buildClaudeUsageInfo_(result, cfg, model, advisorModel, meta) {
   // [2026.10.30 비용 기록] 네 갈래 달러 — 새로 읽은 글·캐시 쓰기(처음 올려 저장)·캐시 읽기(저장분 다시 읽기)·쓴 글. 그 밖(웹 검색·조언 모델)은 총액 − 네 갈래
   info.parts = {
     in: (inputTokens / 1e6) * cfg.input,
-    cw: (cacheWriteTokens / 1e6) * cfg.input * 1.25,
+    cw: (cacheWriteTokens / 1e6) * cfg.input * cwMult_,
     cr: (cacheReadTokens / 1e6) * (cfg.cacheRead != null ? cfg.cacheRead : cfg.input * 0.1),
     out: (outputTokens / 1e6) * cfg.output
   };
@@ -20499,6 +20502,7 @@ function cpPrereadTick() { // 시간 트리거가 부르는 이름(끝에 _ 없�
     // [2026.10.28 속도 ⓓ] 시험 서비스(Cloud Run) 깨워 두기 — 1분마다 /health 한 번(토큰 없음, 응답 안 기다림). 콜드 스타트(재배포 직후 첫 호출 10초+)로 직결이 12초를 넘겨 GAS로 되돌아가는 것을 막는다. 비용: 요청당 수 ms 과금 — 하루 1,440번이라도 원 단위 안
     try { if (Date.now() - started < DEADLINE - 15000 && typeof T6_READER_URL_PROP_ !== 'undefined') { const hu = String(props.getProperty(T6_READER_URL_PROP_) || (typeof T6_READER_URL_DEFAULT_ === 'string' ? T6_READER_URL_DEFAULT_ : '') || '').trim().replace(/\/+$/, ''); if (hu) { const th = Date.now(); const hr = UrlFetchApp.fetch(hu + '/health', { method: 'get', muteHttpExceptions: true }); health = { code: hr.getResponseCode(), ms: Date.now() - th }; if (typeof nxTalk_readerUse_ === 'function') nxTalk_readerUse_(hr.getContentText()); } } } catch (e) { health = { error: String(e && e.message || e).slice(0, 80) }; }
     try { if (Date.now() - started < DEADLINE - 15000 && typeof nxTalk_tick_ === 'function') nxTalk_tick_(); } catch (e) {} // [2026-12-02 넥스 대화 Cloud Run] 근무 시간 깨우기·쓴 몫 받아 적기(㉡)
+    try { if (Date.now() - started < DEADLINE - 15000 && typeof sv_tick_ === 'function') sv_tick_(); } catch (e) {} // [2026-12-03 셀프혁신] 10분마다 — PC 밤 작업이 준비한 고침을 텔레그램 [반영]/[보류]로
     try { if (Date.now() - started < DEADLINE - 15000 && typeof eumFs_tick_ === 'function') eumFs_tick_(); } catch (e) {} // [2026-12-02 파이어베이스 지킴이] 10분마다 오늘 몫 받아 적기(닫기·다시 열기는 출입증 서버가)
     if (watch && (watch.changes || watch.woke)) try { console.log('[감시] 사건 ' + watch.cases + ' · 변동 ' + watch.changes + ' · 넥스 깨움 ' + watch.woke + ' · 미룸 ' + watch.deferred + ': ' + watch.lines.join(' / ')); } catch (e) {}
     if (read) try { console.log('[미리 읽기] ' + read + '개 읽음(본 파일 ' + seen + ', 글자기억 파일 ' + memWrote + ') ' + Math.round((Date.now() - started) / 1000) + '초: ' + names.slice(0, 8).join(', ')); } catch (e) {}
