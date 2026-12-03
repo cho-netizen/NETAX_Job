@@ -346,12 +346,6 @@ function judgeFactsGuideFor_(names) {
   return '';
 }
 
-// [2026.10.08] 이월과세 도구는 화면 엔진(calculateTransferTaxWithCarryoverJS)이 입력 전체를
-// calculateTransferTaxSingleJS에 그대로 넘기므로 calculate_transfer_tax의 모든 항목이 그대로 통한다.
-// 같은 설명을 두 곳에 따로 적으면 어긋나므로, calculate_transfer_tax 쪽 정의에서 빠진 것만 가져온다.
-// 취득가액·취득일은 이월과세 여부에 따라 엔진이 증여자/수증자 값으로 덮어쓰므로 가져오지 않는다
-// (donorAcquisitionPrice·doneeOwnAcquisitionPrice 등 이 도구 고유 항목으로 받는다).
-
 // ============================================================
 // [2026.10.08] AI 세액계산 도구 → 세액계산 화면 엔진 일원화
 // ------------------------------------------------------------
