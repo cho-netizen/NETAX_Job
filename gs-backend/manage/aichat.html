@@ -774,24 +774,29 @@
   //  화면 사건 따라가기·사건 고르기 등은 옆 창과 같고, 대화 목록·미리보기 칸만 큰 모양(.mode-tab.in-big)으로 보인다.
   var NXAI_BIG_LEFT_MIN_ = 860, NXAI_BIG_MIN_W_ = 1000, NXAI_BIG_MENU_W_ = 40;
   var nxAiBigOn_ = false, nxAiBigWas_ = false; // On: 세무사님이 「크게」를 누른 뜻(이 기기 기억) · Was: 지난번에 실제로 큰 모양이었나
+  // [2026.12.03] 세무사님 「3840*2160 으로 사용중이다」 — 글자 크기(설정 › 화면)는 body 전체를 확대(zoom)하므로, 폭·높이 셈은 확대를 나눈 값(CSS 픽셀)으로 한다.
+  //  안 나누면 130%·150%에서 넥스 창이 1.3·1.5배로 커져 왼쪽 화면이 정한 몫(860)보다 좁아진다. 끌 때 손가락 자리(clientX/Y)도 화면 픽셀이라 나눈다.
+  function nxAiZoom_(){ var z = parseFloat(getComputedStyle(document.body).zoom); return z > 0 ? z : 1; }
+  function nxAiBigView_(){ var z = nxAiZoom_(); return { w: window.innerWidth / z, h: window.innerHeight / z, z: z }; }
   function nxAiBigFit_(){
     var b = document.body.classList;
     if (b.contains('lay-phone') || b.contains('lay-tablet') || b.contains('lay-cover') || window.nxCover) return '';
-    var w = window.innerWidth, h = window.innerHeight;
+    var v = nxAiBigView_(), w = v.w, h = v.h;
+    if (h >= w * 1.3 && h * 0.55 >= 900) return 'v'; // 세로로 세운 화면이 먼저 — 4K 세로(2160×3840)는 옆으로도 들어가지만 위아래로
     if (w - NXAI_BIG_MENU_W_ - NXAI_BIG_LEFT_MIN_ >= NXAI_BIG_MIN_W_) return 'h';
-    if (h >= w * 1.3 && h * 0.55 >= 900) return 'v';
     return '';
   }
   function nxAiPanes_(){ var r = nxAiEl_('nxAi'); return nxAiMode === 'tab' || !!(r && r.classList.contains('in-big')); }
   function nxAiBigSize_(fit){
     var side = nxAiEl_('sideAI'); if (!side) return;
+    var vw = nxAiBigView_();
     if (fit === 'h'){
-      var maxW = window.innerWidth - NXAI_BIG_MENU_W_ - NXAI_BIG_LEFT_MIN_;
+      var maxW = vw.w - NXAI_BIG_MENU_W_ - NXAI_BIG_LEFT_MIN_;
       var w = parseInt(nxAiLs_('nxAiBigW'), 10) || Math.min(1700, maxW);
       side.style.setProperty('--ai-big-w', Math.round(Math.min(Math.max(w, 840), maxW)) + 'px');
     }
     if (fit === 'v'){
-      var H = window.innerHeight, hh = parseInt(nxAiLs_('nxAiBigH'), 10) || Math.round(H * 0.55);
+      var H = vw.h, hh = parseInt(nxAiLs_('nxAiBigH'), 10) || Math.round(H * 0.55);
       document.body.style.setProperty('--ai-big-h', Math.round(Math.min(Math.max(hh, 500), H - 400)) + 'px');
     }
   }
@@ -7948,7 +7953,8 @@
         e.preventDefault(); e.stopPropagation();
         var tablet = isTablet(), r = list.getBoundingClientRect();
         grip.classList.add('dragging'); grip.setPointerCapture(e.pointerId);
-        var onMove = function(ev){ if (tablet) applyH(ev.clientY - r.top); else applyW(ev.clientX - r.left); };
+        var z = nxAiZoom_(); // [2026.12.03] 글자 크기 확대를 나눠 CSS 픽셀로(전에는 130%면 손보다 1.3배 넓어짐)
+        var onMove = function(ev){ if (tablet) applyH((ev.clientY - r.top) / z); else applyW((ev.clientX - r.left) / z); };
         var onUp = function(){
           grip.classList.remove('dragging');
           grip.removeEventListener('pointermove', onMove); grip.removeEventListener('pointerup', onUp); grip.removeEventListener('pointercancel', onUp);
@@ -8004,8 +8010,9 @@
         var v = side.classList.contains('nx-big-v');
         g.classList.add('dragging'); g.setPointerCapture(e.pointerId);
         var onMove = function(ev){
-          if (v){ var H = window.innerHeight; document.body.style.setProperty('--ai-big-h', Math.round(Math.min(Math.max(H - ev.clientY, 500), H - 400)) + 'px'); }
-          else { var maxW = window.innerWidth - NXAI_BIG_MENU_W_ - NXAI_BIG_LEFT_MIN_; side.style.setProperty('--ai-big-w', Math.round(Math.min(Math.max(window.innerWidth - ev.clientX, 840), maxW)) + 'px'); }
+          var vw = nxAiBigView_();
+          if (v){ var H = vw.h; document.body.style.setProperty('--ai-big-h', Math.round(Math.min(Math.max((window.innerHeight - ev.clientY) / vw.z, 500), H - 400)) + 'px'); }
+          else { var maxW = vw.w - NXAI_BIG_MENU_W_ - NXAI_BIG_LEFT_MIN_; side.style.setProperty('--ai-big-w', Math.round(Math.min(Math.max((window.innerWidth - ev.clientX) / vw.z, 840), maxW)) + 'px'); }
         };
         var onUp = function(){
           g.classList.remove('dragging');
@@ -8022,6 +8029,7 @@
       new MutationObserver(function(){ document.body.classList.toggle('nx-big-v', side.classList.contains('nx-big-v') && side.classList.contains('expanded')); }).observe(side, { attributes: true, attributeFilter: ['class'] });
       var t = null; var again = function(){ clearTimeout(t); t = setTimeout(nxAiApplyBig_, 80); };
       window.addEventListener('resize', again); document.addEventListener('nx-layout-change', function(){ if (nxAiBigOn_) again(); });
+      new MutationObserver(function(){ if (nxAiBigOn_) again(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['style'] }); // 글자 크기(설정 › 화면)를 바꾸면
     })();
     // [2026.12.03] 미리보기 칸 끌기 — 폭(아래 배치면 높이), 이 기기에 기억, 두 번 누르면 기본
     (function(){
@@ -8040,7 +8048,8 @@
         e.preventDefault(); e.stopPropagation();
         var b = bottom(), r = pv.getBoundingClientRect();
         g.classList.add('dragging'); g.setPointerCapture(e.pointerId);
-        var onMove = function(ev){ if (b) applyH(r.bottom - ev.clientY); else applyW(r.right - ev.clientX); };
+        var z = nxAiZoom_(); // 글자 크기 확대를 나눠 CSS 픽셀로
+        var onMove = function(ev){ if (b) applyH((r.bottom - ev.clientY) / z); else applyW((r.right - ev.clientX) / z); };
         var onUp = function(){
           g.classList.remove('dragging');
           g.removeEventListener('pointermove', onMove); g.removeEventListener('pointerup', onUp); g.removeEventListener('pointercancel', onUp);
