@@ -593,6 +593,15 @@ function tg_jobDone_(job) {
   if (!job || !job.base || !job.base.tg || job.tgSent || job.status === 'run') return;
   job.tgSent = true;
   var th = job.base.tg.thread || '';
+  // [2026-12-02 저절로 이어 하기(NexFollow.js)] 세무사님이 봇으로 물으신 것이 아니라 새 서류가 들어와 넥스가 검토를 이은 것 — 머리에 무슨 사건·무슨 서류인지 적어 업무 주제로 보고한다
+  var auto = !!job.base.tg.auto, head = auto ? String(job.base.tg.head || '📎 새 서류가 들어와 검토를 이었습니다') + '\n' : '', topic = auto ? 'work' : undefined;
+  if (auto) {
+    var okA = job.status === 'done', bodyA = okA ? String(job.reply || '').replace(/\n{3,}/g, '\n\n').trim() : '⚠ 넥스가 일하다 멈췄습니다: ' + String(job.error || job.status).slice(0, 200) + ' — 넥스 화면에서 「이어서」로 이어 가실 수 있습니다.';
+    if (bodyA.length > 1500) bodyA = bodyA.slice(0, 1500) + ' …(넥스 화면에서 이어 보기)';
+    tg_send_(head + (okA ? '🤖 ' : '') + bodyA, { topic: topic, buttons: [[tg_openBtn_(job.caseId || '')]] });
+    tg_jobsDrop_(job.id);
+    return;
+  }
   if (job.status === 'done') {
     var reply = String(job.reply || '').replace(/\n{3,}/g, '\n\n').trim();
     if (reply.length > 1500) reply = reply.slice(0, 1500) + ' …(넥스 화면에서 이어 보기)';

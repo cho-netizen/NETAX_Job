@@ -60,7 +60,7 @@ console.log('T1. 텔레그램 — 「오늘 일정은?」·「내일」·사건 
 
 console.log('T2. 중요한 순간 — 받을 서류만이면 GAS가 바로 알림');
 {
-  const E = env(); load(E.ctx, [['Code.js', 'cpNexMomentGas_'], ['Code.js', 'cpNexMomentWake_']]);
+  const E = env(); load(E.ctx, [['Code.js', 'cpNexMomentGas_'], ['Code.js', 'cpNexMomentWake_'], ['Code.js', 'nfBgTail_']]);
   ok(!E.ctx.__missing.length, '함수 있음' + (E.ctx.__missing.length ? ' — 없음: ' + E.ctx.__missing.join(',') : ''));
   if (!E.ctx.__missing.length) {
     const c = { id: 'C1', 사건명: '가상갑 양도', 상태: '진행' };
@@ -137,7 +137,7 @@ console.log('B2. 서류 종류 맞춤표 — 넥스 물음 없이 잠정 종류'
 
 console.log('B3. 미리 읽기 — GAS가 종류를 아는 서류는 넥스 안 깨움');
 {
-  const E = env(); load(E.ctx, [['Code.js', 'CP_PREREAD_NEX_NAME_', 1], ['Code.js', 'CP_PREREAD_NEX_ROLES_', 1], ['Code.js', 'cpPrereadAtMs_'], ['Code.js', 'cpPrereadGasSplit_'], ['Code.js', 'cpPrereadGasMark_'], ['Code.js', 'cpWatchPending_'], ['Code.js', 'cpNexPrereadWake_']]);
+  const E = env(); load(E.ctx, [['Code.js', 'CP_PREREAD_NEX_NAME_', 1], ['Code.js', 'CP_PREREAD_NEX_ROLES_', 1], ['Code.js', 'cpPrereadAtMs_'], ['Code.js', 'cpPrereadGasSplit_'], ['Code.js', 'cpPrereadGasMark_'], ['Code.js', 'cpWatchPending_'], ['Code.js', 'cpNexPrereadWake_'], ['Code.js', 'nfBgTail_']]);
   ok(!E.ctx.__missing.length, '함수 있음' + (E.ctx.__missing.length ? ' — 없음: ' + E.ctx.__missing.join(',') : ''));
   if (!E.ctx.__missing.length) {
     const c = { id: 'C1', 사건명: '가상갑 양도', 상태: '진행' };
@@ -187,7 +187,7 @@ console.log('소통 이음매 — 배포 직후 점검 새 줄');
   vm.runInContext(src['Telegram.js'], ctx);
   ctx.work_getCases = () => ({ cases: [] }); ctx.toolLookupCalendarEvents = () => ({ 일정: [] });
   load(ctx, [['Code.js', 'cpNexMomentGas_'], ['Code.js', 'cpNexMomentWake_'], ['AutoWatch.js', 'nrChanges_'], ['CaseLedger.js', 'LEDGER_DOC_NAMED_', 1], ['CaseLedger.js', 'LEDGER_DOC_GUESS_', 1], ['CaseLedger.js', 'ledgerDocGuess_'], ['CaseLedger.js', 'ledgerDocRoles_'],
-    ['Code.js', 'CP_PREREAD_NEX_ROLES_', 1], ['Code.js', 'cpPrereadGasSplit_'], ['Code.js', 'cpPrereadGasMark_'], ['Code.js', 'cpNexPrereadWake_'],
+    ['Code.js', 'CP_PREREAD_NEX_ROLES_', 1], ['Code.js', 'cpPrereadGasSplit_'], ['Code.js', 'cpPrereadGasMark_'], ['Code.js', 'cpNexPrereadWake_'], ['Code.js', 'nfBgTail_'],
     ['Code.js', 'CLIENT_NAME_SURNAMES_', 1], ['Code.js', 'CLIENT_NAME_STOP_', 1], ['Code.js', 'CLIENT_NAME_DOC_SUFFIX_', 1], ['Code.js', 'CLIENT_NAME_REL_', 1], ['Code.js', 'CLIENT_NAME_NOT_CLIENT_', 1], ['Code.js', 'clientNameIsWord_'], ['Code.js', 'client_extractNamesFromFilenames_'], ['Federation.js', 'commSeamList_']]);
   if (typeof ctx.commSeamList_ !== 'function') ok(false, '이음매 목록 함수 없음');
   else {

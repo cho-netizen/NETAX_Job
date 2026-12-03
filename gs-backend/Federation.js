@@ -787,6 +787,19 @@ function commSeamList_() {
       if ([eumCaseSync_, eumLogTick_, eumNexCaseHint_].some(function (f) { var t = String(f); return t.indexOf('booking_sendSMS') !== -1 || t.indexOf('UrlFetchApp') !== -1 || t.indexOf('nxChatRound_') !== -1; })) return '사건 잇기·처리일지·한 줄 길이 문자·바깥 서비스·넥스(AI)를 부름 — GAS만·0원이어야 함';
       return '';
     } },
+    // [2026-12-02] 세무사님 「받은 파일을 반영하여 검토하라고 했는데 뭘 이렇게 헤메고 있나?」 → 「철저히 분석하여 조치하라 … 관련된 파일이 들어오면 자동으로 넥스가 검토를 이어서 하고 결과를 텔레그람으로 보고」
+    { 길: '새 서류 ↔ 넥스 이어 하기(보관 폴더 사본은 안 깨움·뒤 일에 사건 형편·넥스가 일하는 동안 뒤 일 미룸·검토서 작성 중이면 저절로 이어 텔레그램 보고)', fn: function () {
+      if (typeof nfRun_ !== 'function' || typeof nfNote_ !== 'function' || typeof nfBgContext_ !== 'function' || typeof nfChatBusy_ !== 'function') return 'NexFollow.js가 이 판에 없음(clasp push 필요)';
+      if (String(cpWatchCase_).indexOf('nfKeepDir_') === -1) return '보관 폴더(_이전판 등) 사본을 새 서류로 읽음 — 넥스가 옛 결론을 다시 보고함';
+      if (String(cpWatchCase_).indexOf('nfNote_') === -1 || String(cpWatchTick_).indexOf('nfRun_') === -1) return '새 서류가 와도 넥스가 검토를 잇지 않음(감시 → 줄 → 1분 틱 길이 끊김)';
+      if ([cpNexQuestionWake_, cpNexPrereadWake_, cpNexMomentWake_].some(function (f) { return String(f).indexOf('nfBgTail_') === -1; })) return '뒤에서 도는 넥스가 사건 형편을 받지 못함 — 기다리던 서류를 「무관」으로 적음';
+      if (String(cpWatchTick_).indexOf('nfChatBusy_') === -1 || String(cpNexQuestionRun_).indexOf('nfChatBusy_') === -1 || String(cpNexMomentRun_).indexOf('nfChatBusy_') === -1) return '넥스가 일하는 동안 뒤 일 글이 답보다 먼저 끼어듦';
+      if (typeof nfRelate_ !== 'function' || String(nfStart_).indexOf('nfRelate_') === -1) return 'GAS가 새 서류의 관련성을 먼저 가르지 않음 — 무관한 서류에도 넥스 비용이 듦';
+      if (String(tg_jobDone_).indexOf('tg.auto') === -1 || String(nxJob_appendToConv_).indexOf("'follow'") === -1) return '저절로 이어 한 결과가 텔레그램·대화에 제대로 가지 않음';
+      if (String(nxJob_applyRes_).indexOf('nxJob_dropSeenDocs_') === -1) return '원본 첨부가 대화에 끝까지 실려 다님 — 한 번 지시에 비용이 몇 배';
+      if ([nfNote_, nfRun_, nfBgContext_, nfChatBusy_].some(function (f) { var t = String(f); return t.indexOf('booking_sendSMS') !== -1 || t.indexOf('UrlFetchApp') !== -1 || t.indexOf('eumAdmReply_') !== -1; })) return '이어 하기 길이 문자·바깥 서비스·고객에게 보내기를 부름 — 고객에게 나가는 것은 세무사님뿐이어야 함';
+      return '';
+    } },
     // [2026-11-27] 세무사님 「넥스시스템만으로도 완전한 독립적인 업무처리」 — 보기 창·압축·메일 첨부·달력이 화면과 넥스에 같은 입구로
     { 길: '넥스 독립 업무처리(메일 첨부 → 사건 폴더·압축 풀기·파일 보기 창 — 넥스 카드 mail_attach_save·zip_unzip·file_view, 조회 mail_read)', fn: function () {
       if (typeof sf_dispatch_ !== 'function') return 'Standalone.js가 이 판에 없음(clasp push 필요)';
