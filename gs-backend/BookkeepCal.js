@@ -7,8 +7,8 @@
 
 var BKCAL_STAGES_ = ['', '자료 요청', '자료 받음', '위하고 입력', '검토', '신고', '납부서 전달', '끝', '해당 없음'];
 var BKCAL_DONE_ = ['끝', '해당 없음'];
-var BKCAL_KEYS_ = ['key', 'bid', 'name', 'tax', 'period', 'due', 'rawDue', 'basis', 'stage', 'docs', 'memo', 'updated', 'by'];
-var BKCAL_HEAD_ = ['줄 열쇠', '거래처번호', '상호', '신고', '기간', '기한', '법정 날짜(옮기기 전)', '근거 조문', '단계', '받은 자료', '메모', '고친 날', '고친 이'];
+var BKCAL_KEYS_ = ['key', 'bid', 'name', 'tax', 'period', 'due', 'rawDue', 'basis', 'stage', 'docs', 'memo', 'updated', 'by', 'fid', 'amt', 'read', 'check', 'scanned'];
+var BKCAL_HEAD_ = ['줄 열쇠', '거래처번호', '상호', '신고', '기간', '기한', '법정 날짜(옮기기 전)', '근거 조문', '단계', '받은 자료', '메모', '고친 날', '고친 이', '기간 폴더', '세액(서류에서 읽음)', '읽은 서류', '검토', '읽은 때'];
 // 자료를 받아야 하는 신고(고지서로 내는 것·명세서는 자료 요청 글이 필요 없음)
 var BKCAL_NEEDS_DOCS_ = /부가가치세 (확정|예정)신고|종합소득세|법인세 신고|원천세/;
 function bkcal_needsDocs_(tax) { return BKCAL_NEEDS_DOCS_.test(String(tax)) && !/고지서/.test(String(tax)); } // 고지서로 내는 것(중간예납·예정고지)은 자료 요청이 필요 없음
@@ -113,7 +113,13 @@ function bkcal_rules_(o, Y) {
 }
 
 // ---- 진행판 탭 ----
-function bkcal_tab_(book) { return bk_tab_(book.ss, '진행판', BKCAL_HEAD_, [150, 70, 130, 190, 150, 90, 90, 360, 90, 220, 200, 90, 70]); }
+function bkcal_tab_(book) {
+  var sh = bk_tab_(book.ss, '진행판', BKCAL_HEAD_, [150, 70, 130, 190, 150, 90, 90, 360, 90, 220, 200, 90, 70, 120, 110, 300, 300, 110]);
+  // [2026.12.03] 셋째 묶음(서류 읽기)으로 칸이 늘었다 — 머리줄이 지금 칸과 다르면(예전 진행판) 머리줄만 다시 씀(줄 값은 그대로)
+  var hr = sh.getRange(1, 1, 1, BKCAL_HEAD_.length), hv = hr.getDisplayValues()[0];
+  if (hv.join('|') !== BKCAL_HEAD_.join('|')) hr.setValues([BKCAL_HEAD_]).setFontWeight('bold').setHorizontalAlignment('center').setBackground('#e8f0fe');
+  return sh;
+}
 function bkcal_rows_(book) { return bk_readTab_(bkcal_tab_(book), BKCAL_KEYS_).filter(function (x) { return x.key; }); }
 function bkcal_put_(sh, at, x) { sh.getRange(at, 1, 1, BKCAL_KEYS_.length).setNumberFormat('@').setValues([BKCAL_KEYS_.map(function (k) { return bk_safe_(x[k] == null ? '' : String(x[k])); })]); }
 // 장부가 아직 없으면 만들지 않는다(브리핑·이음챗·대시보드는 읽기만)
@@ -214,6 +220,7 @@ function bkcal_folder_(body) {
   var x = bkcal_rows_(book).filter(function (r) { return r.key === key; })[0]; if (!x) return { ok: false, error: '진행판에 그 줄이 없습니다' };
   var o = bk_rows_(book).filter(function (r) { return r.id === x.bid; })[0]; if (!o) return { ok: false, error: '거래처가 대장에 없습니다' };
   var cf = bkcal_clientFolder_(book, o), pf = getOrCreateSubfolder_(cf, bkcal_periodFolderName_(x));
+  if (x.fid !== pf.getId()) { try { withLock_(15000, function () { var sh = bkcal_tab_(book); x.fid = pf.getId(); var at = x._row; delete x._row; bkcal_put_(sh, at, x); return true; }); } catch (e) {} } // 1분 틱이 이 폴더의 새 서류를 읽게(BookkeepDocs.js)
   return { ok: true, url: pf.getUrl(), folderId: pf.getId(), clientFolderUrl: cf.getUrl(), name: pf.getName() };
 }
 
