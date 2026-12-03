@@ -181,8 +181,7 @@
     apply_(row);
   }
   function colReloadQuiet_(){
-    var search = document.getElementById('colSearchInput').value.trim();
-    var fetchPayload = search ? { search: search } : {};
+    var fetchPayload = {}; // [2026-12-03 연 뒤 속도 C1] 찾는 글자는 서버로 보내지 않고 받은 목록에서 바로 거른다(colRenderList_)
     fetchPayload.includeMerged = true;
     nxSwr_('client_get_consult_logs', fetchPayload, function(){ colReloadQuiet_(); }).then(function(res){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
       if (!res || res.error || res.success === false) return;
@@ -192,9 +191,8 @@
   }
 
   function loadCollections_(){
-    colList.innerHTML = '<div class="spinner">불러오는 중…</div>';
-    var search = document.getElementById('colSearchInput').value.trim();
-    var fetchPayload = search ? { search: search } : {};
+    if (!colLogsCache_.length) colList.innerHTML = '<div class="spinner">불러오는 중…</div>'; // 가진 목록이 있으면 비우지 않는다
+    var fetchPayload = {}; // [2026-12-03 연 뒤 속도 C1] 찾는 글자는 서버로 보내지 않고 받은 목록에서 바로 거른다(colRenderList_)
     // 중복으로 자동 정리된 기록도 이 화면에서만은 같이 받아온다(흐리게 표시 + 되돌리기
     // 위해) — 다른 화면(대시보드·고객관리·처리개요)은 이 옵션 없이 그대로 호출하므로
     // 자동으로 안 보이고 집계에도 안 잡힌다.
@@ -210,11 +208,15 @@
   }
 
   function colRenderList_(){
+    // [2026-12-03 연 뒤 속도 C1] 글자를 칠 때마다 서버를 부르던 찾기(글자마다 목록이 「불러오는 중」으로 비고 4~7초)를 받은 목록에서 바로 거른다.
+    //  서버의 찾기와 같은 규칙: 고객명에 그 글자가 들어 있는 줄만.
+    var colQ_ = document.getElementById('colSearchInput').value.trim();
+    var colAll_ = colQ_ ? colLogsCache_.filter(function(l){ return String(l.고객명 || '').indexOf(colQ_) !== -1; }) : colLogsCache_;
     var from = document.getElementById('colFromDate').value;
     var to = document.getElementById('colToDate').value;
     var fv = document.getElementById('colSourceFilter').value;
     var unlinkedOnly = /unlinked/.test(fv), sourceFilter = fv.replace(/-?unlinked/, '');
-    var logs = colLogsCache_.filter(function(l){
+    var logs = colAll_.filter(function(l){
       if (from && String(l.날짜 || '') < from) return false;
       if (to && String(l.날짜 || '') > to) return false;
       // 사건 하나에 이론상 발행자료 1건+다운자료(승인번호 있음) 1건, 총 2건이 있어야 한다 —
@@ -239,17 +241,17 @@
       // 있게, 지금 걸려있는 종류 필터와 무관하게 전체 데이터 안에 실제로 승인번호 있는
       // 기록(다운자료)이 몇 건인지 항상 같이 보여준다 — 0건이면 진짜로 그 화면엔 없는
       // 것이고, 0건이 아닌데 목록에 안 뜬다면 필터/렌더링 쪽 문제로 좁혀진다.
-      var totalDownloadCount = colLogsCache_.filter(function(l){ return l.승인번호; }).length;
-      colList.innerHTML = '<div class="empty-row">조건에 맞는 수금 내역이 없습니다. (참고: 전체 ' + colLogsCache_.length + '건 중 승인번호 있는 다운자료 ' + totalDownloadCount + '건)</div>';
+      var totalDownloadCount = colAll_.filter(function(l){ return l.승인번호; }).length;
+      colList.innerHTML = '<div class="empty-row">조건에 맞는 수금 내역이 없습니다. (참고: 전체 ' + colAll_.length + '건 중 승인번호 있는 다운자료 ' + totalDownloadCount + '건)</div>';
       summaryEl.textContent = '';
       return;
     }
     var total = activeLogs.reduce(function(s, l){ return s + (Number(l.금액) || 0); }, 0);
-    var unlinkedCount = colLogsCache_.filter(function(l){ return !l.고객ID && !l.중복정리; }).length;
+    var unlinkedCount = colAll_.filter(function(l){ return !l.고객ID && !l.중복정리; }).length;
     // [2026.09.19] 지금 어떤 필터가 걸려있든, 전체 데이터 안에 승인번호 있는(다운자료) 기록이
     // 몇 건인지 항상 같이 보여준다 — "다운자료가 안 보인다"는 신고가 오면 이 숫자만으로도
     // "애초에 이 화면이 아는 다운자료가 0건인지" vs "있는데 화면에 안 뜨는지"를 바로 구분한다.
-    var totalDownloadCount = colLogsCache_.filter(function(l){ return l.승인번호; }).length;
+    var totalDownloadCount = colAll_.filter(function(l){ return l.승인번호; }).length;
     summaryEl.textContent = activeLogs.filter(function(l){ return Number(l.금액) || 0; }).length + '건 · 합계 ' + colAmountText_(total) + (unlinkedCount ? ' · 미연결 ' + unlinkedCount + '건' : '');
     // [2026.10.31] 점검용 숫자는 줄에서 빼 마우스를 올리면 보이게 · [2026-11-14] 좁은 화면에서 제목 줄에 다 안 들어가면 … 으로 줄어드므로(제목 줄 틀 .h-text) 요약 글 전체도 함께
     summaryEl.title = summaryEl.textContent + '\n전체 다운자료(승인번호 있는 기록) ' + totalDownloadCount + '건 — 필터와 상관없이 센 수';
@@ -563,7 +565,7 @@
     document.getElementById('colNewCancel').click();
   });
 
-  document.getElementById('colSearchInput').addEventListener('input', loadCollections_);
+  document.getElementById('colSearchInput').addEventListener('input', function(){ if (colLogsCache_.length) colRenderList_(); else loadCollections_(); }); // [2026-12-03 C1] 받은 목록에서 바로
   document.getElementById('colFromDate').addEventListener('change', colRenderList_);
   document.getElementById('colToDate').addEventListener('change', colRenderList_);
   document.getElementById('colSourceFilter').addEventListener('change', function(){

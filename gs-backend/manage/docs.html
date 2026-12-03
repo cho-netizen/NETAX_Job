@@ -808,6 +808,12 @@
     return tid;
   }
   function docsTempDrop_(tid){ if (tid) docsListEdit_([tid], function(){ return null; }); }
+  // [2026-12-03 연 뒤 속도 B1] 서버가 만들었다고 답하면(번호·이름이 옴) 「만드는 중/올리는 중」 줄을 그 자리에서 진짜 줄로 바꾼다 —
+  //  예전엔 답을 받고도 목록을 한 번 더 받아 올 때까지(서버 한 번 더, 7초쯤) 임시 줄이 남아 열 수도 고를 수도 없었다. 나머지 칸(크기·고친 때)은 뒤에서 목록을 다시 받아 맞춘다.
+  function docsTempReal_(tid, res, extra){
+    if (!tid || !res || !res.id) return;
+    docsListEdit_([tid], function(x){ return Object.assign(x, { id: res.id, name: res.name || String(x.name).replace(/ \([^()]*…\)$/, ''), url: res.url || x.url || '', modifiedTime: new Date().toISOString() }, extra || {}); });
+  }
 
   // ============================================================
   // [2026.09] "사건처리는 이 사건의 대시보드, 실제 증빙 파일 작업은 증빙관리에서" 원칙에 따라
@@ -1828,7 +1834,15 @@
       var def = (docsPath[docsPath.length - 1] || '서류') + '_묶음.zip';
       nxPrompt_('묶은 압축 파일 이름(이 폴더에 넣습니다):', def, '묶어 압축').then(function(nm){ if (!nm) return; nm = nm.trim(); if (!/\.zip$/i.test(nm)) nm += '.zip'; nxFV.zipFiles(fs, nm, docsCurrentListing && docsCurrentListing.folderId); }); });
     var list = document.getElementById('docsList');
-    if (list && typeof nxFV !== 'undefined') nxFV.attachDrop(list.parentElement || list, function(){ return docsCurrentListing && docsCurrentListing.folderId ? { folderId: docsCurrentListing.folderId } : (docsPath ? { path: docsPath } : null); }, function(){ docsReloadQuiet_(); });
+    if (list && typeof nxFV !== 'undefined') nxFV.attachDrop(list.parentElement || list, function(){
+      var t = docsCurrentListing && docsCurrentListing.folderId ? { folderId: docsCurrentListing.folderId } : (docsPath ? { path: docsPath } : null);
+      if (!t) return null;
+      var fid0 = docsCurrentListing ? docsCurrentListing.folderId : ''; // 올리는 사이 다른 폴더로 옮겼으면 그 폴더 목록엔 손대지 않는다
+      var here = function(){ return !!docsCurrentListing && docsCurrentListing.folderId === fid0; };
+      t.onFile = function(file){ return here() ? docsTempRow_('file', file.name, '올리는 중') : null; };
+      t.onFileDone = function(tid, res, file){ if (!tid || !here()) return; if (res) docsTempReal_(tid, res, { mimeType: file.type || 'application/octet-stream', size: file.size }); else docsTempDrop_(tid); };
+      return t;
+    }, function(){ docsReloadQuiet_(); });
   })();
 
   function docsSelectedFileObjs_(){
@@ -1939,6 +1953,7 @@
     var tid = docsTempRow_('folder', name.trim());
     callGas('createFolder', { path: docsPath, name: name.trim() }).then(function(res){
       if (res.error){ docsTempDrop_(tid); toast('폴더 생성 실패: ' + res.error); return; }
+      docsTempReal_(tid, res, { mimeType: 'application/vnd.google-apps.folder' });
       toast('폴더를 만들었습니다.');
       docsReloadQuiet_();
     }).catch(function(){ docsTempDrop_(tid); toast('폴더 만들기 중 오류가 났습니다.'); });
@@ -1960,6 +1975,7 @@
         callGas('uploadFile', { path: docsPath, name: file.name, mimeType: file.type || 'application/octet-stream', base64Data: base64 }).then(function(res){
           remaining--;
           if (res.error){ docsTempDrop_(tid); toast('업로드 실패(' + file.name + '): ' + res.error); }
+          else docsTempReal_(tid, res, { mimeType: file.type || 'application/octet-stream', size: file.size });
           if (remaining === 0){ toast('업로드를 마쳤습니다.'); docsReloadQuiet_(); }
         }).catch(function(){ remaining--; docsTempDrop_(tid); toast('업로드 실패(' + file.name + ') — 다시 올려 주세요.'); if (remaining === 0) docsReloadQuiet_(); });
       };

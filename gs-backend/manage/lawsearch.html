@@ -291,7 +291,7 @@
       lsResultItems = [];
       var searchGen = lsGeneration_;
       Promise.all(cats.map(function(category){
-        return callGas('law_search_precedent', { category: category, query: fullQuery })
+        return (window.nxLookup_ || callGas)('law_search_precedent', { category: category, query: fullQuery })
           .then(function(res){ return { category: category, res: res }; })
           .catch(function(err){ return { category: category, res: { error: err && err.message ? err.message : String(err) } }; });
       })).then(function(all){

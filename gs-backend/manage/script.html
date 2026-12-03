@@ -183,14 +183,32 @@
     return out;
   };
   var nxWriteSeq_ = 0, nxSwrSeq_ = {}, nxSwrAt_ = {}, nxSwrFresh_ = {}, nxSwrFlight_ = {};
+  // [2026-12-03 체감속도 4차] 바깥 자료 조회(주소·호·실거래가·판례 검색) — 넥스시스템이 고치는 자료가 아니라서, 같은 것을 다시 찾으면 이 창이 10분 안에 받은 답을 바로 준다
+  //  (기기엔 안 남김·오류 답은 기억하지 않음·가장 최근 40개). 같은 조회가 가는 중이면 그 답을 함께 기다린다.
+  var nxLookupMemo_ = {}, nxLookupKeys_ = [];
+  window.nxLookup_ = function(action, payload){
+    var key = action + '_' + JSON.stringify(payload || {}), hit = nxLookupMemo_[key];
+    if (hit && (hit.p || Date.now() - hit.t < 10 * 60 * 1000)) return hit.p || Promise.resolve(JSON.parse(hit.r));
+    var p = callGas(action, payload || {}).then(function(res){
+      if (res && !res.error && res.success !== false){
+        try { nxLookupMemo_[key] = { t: Date.now(), r: JSON.stringify(res) }; nxLookupKeys_.push(key); while (nxLookupKeys_.length > 40){ var k = nxLookupKeys_.shift(); if (k !== key) delete nxLookupMemo_[k]; } } catch (e) { delete nxLookupMemo_[key]; }
+      } else delete nxLookupMemo_[key];
+      return res;
+    }, function(e){ delete nxLookupMemo_[key]; throw e; });
+    nxLookupMemo_[key] = { p: p };
+    return p;
+  };
   var NX_SWR_READ_RE_ = /(^|_)(get|list|search|read|lookup|load|check|status|stats|index|result|usage|histories|candidates|count|ping)/i;
   var NX_SWR_QUIET_WRITE_RE_ = /^(place_save|ai_log_bug|ai_conv_save|sf_ext_log|corr_log|save_times|nx_cmd_use)$/;
   // 전체 저장 수를 올리지 않는 잦은 저장(넥스 대화 저장·이어 보기 자리 등)은 그 저장이 닿는 조회만 「저장 뒤」로 표시한다
   var NX_SWR_TOUCH_ = { ai_conv_save: 'gas_ai_conv', place_save: 'gas_place', nx_cmd_use: 'gas_nx_cmd' };
+  // [2026-12-03 연 뒤 속도 A1] 사건처리(case_proc)에서 「보기만 하는」 단계 — 서버 코드(Code.js caseProc 입구·CaseLedger.js ledgerApi_)에서 사건 줄을 고치지 않는 것을 확인한 것만.
+  //  예전엔 판단 재료·사실 지도·판정 목록·가계도 보기 같은 읽기도 저장으로 세어, 그 뒤에 여는 화면이 사건 목록을 다시 받느라 기다리고(목록 기억 지움) 지난 값 먼저도 꺼졌다.
+  var NX_CASEPROC_READ_RE_ = /^(view|ledger|ledgerFlow|ledgerAdviceView|ledgerObjects|ledgerFamily|ledgerJudgeList|ledgerJudgePrefill|autoTidyStatus|autoTidyGet|aiCost|readList|facts|fixView|reviewNotes|factMap|docFind|issueBundle|calcin|scopeView|record|preread|readerToken|autoTidyJob|autoTidySeen|status)$/;
   function nxIsWrite_(action, payload){
     if (NX_SWR_TOUCH_[action]) Object.keys(nxSwrSeq_).forEach(function(k){ if (k.indexOf(NX_SWR_TOUCH_[action]) === 0) nxSwrSeq_[k] = -1; });
     if (NX_SWR_READ_RE_.test(action) || NX_SWR_QUIET_WRITE_RE_.test(action)) return false;
-    if (action === 'case_proc') return !(payload && /^(view|ledger|ledgerFlow|autoTidyStatus|autoTidyGet|status|aiCost|readList|facts|fixView|ledgerJudgeList|reviewNotes|readerToken|autoTidyJob|autoTidySeen)$/.test(String(payload.step || '')));
+    if (action === 'case_proc') return !(payload && (NX_CASEPROC_READ_RE_.test(String(payload.step || '')) || payload.step === 'log')); // log = 작업 기록부에 한 줄(뒤에서 보냄) — 그 뒤 읽기를 기다리게 하지 않는다
     if (action === 'eum_admin') return !(payload && /^(rooms|forCase|room|seal)$/.test(String(payload.op || '')));
     return true;
   }
@@ -486,7 +504,7 @@
   var CALLGAS_LIST_WRITE_RE_ = /^(work_|client_|case_|booking_|link_booking|taxpayer_|approve|reject|saveCase|ensure_case|ledger_|family_|createFolder|moveItem|renameItem|deleteItem|restoreItem)/;
   // [2026-12-02 여는 속도] 사건처리(case_proc)의 「보기」(현황 view·장부 ledger·장부 띠 ledgerFlow·저절로 정리 줄 autoTidyStatus)는 읽기인데 이름이 case_로 시작해 저장으로 세었다 — 사건을 열 때마다 목록 기억이 지워져 다음 화면이 목록을 다시 기다렸다
   function callGasTouchesLists_(action, payload){
-    if (action === 'case_proc' && payload && /^(view|ledger|ledgerFlow|autoTidyStatus|readerToken|autoTidyJob|autoTidySeen)$/.test(String(payload.step || ''))) return false; // readerToken·autoTidyJob·autoTidySeen = 사건을 열면 화면이 뒤에서 혼자 부르는 것(사건 줄을 고치지 않음)
+    if (action === 'case_proc' && payload && NX_CASEPROC_READ_RE_.test(String(payload.step || ''))) return false; // readerToken·autoTidyJob·autoTidySeen = 사건을 열면 화면이 뒤에서 혼자 부르는 것(사건 줄을 고치지 않음)
     return CALLGAS_LIST_WRITE_RE_.test(action) && !CALLGAS_READONLY_RE_.test(action);
   }
   // [2026.11.14 밤 내부검토서 갱신] 세무사님 "자동 업데이트는 컴퓨터가 꺼져 있고, 야간에만 한다" — job이 켜져 있는 동안 10분마다 서버에 흔적을 남긴다.
@@ -1323,8 +1341,10 @@
     var OVER_ = '.modal-overlay, .nxai-overlay, .statute-modal-backdrop';
     var FOCUSABLE_ = 'button:not([disabled]), [href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
     function shown_(el){ return !!(el && el.isConnected && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden'); }
+    // [2026-12-03 연 뒤 속도 A2] root 자신도 본다(바뀐 자리만 훑게 되어 root가 곧 그 줄·그 칸일 수 있다)
+    function each_(root, sel, fn){ if (root.matches && root.matches(sel)) fn(root); root.querySelectorAll(sel).forEach(fn); }
     function press_(root){
-      root.querySelectorAll(PRESS_).forEach(function(el){
+      each_(root, PRESS_, function(el){
         if (el.hasAttribute('tabindex')) return;
         el.setAttribute('tabindex', '0');
         if (!el.hasAttribute('role') && !/^(TD|TR)$/.test(el.tagName)) el.setAttribute('role', 'button');
@@ -1333,7 +1353,8 @@
       });
     }
     function tabs_(root){
-      root.querySelectorAll(TABBAR_).forEach(function(bar){
+      var up_ = root.closest && root.closest(TABBAR_); // 탭 하나의 class만 바뀐 경우 — 그 탭 줄을
+      (up_ ? [up_] : Array.prototype.slice.call(root.querySelectorAll(TABBAR_))).forEach(function(bar){
         if (bar.getAttribute('role') !== 'tablist') bar.setAttribute('role', 'tablist');
         Array.prototype.forEach.call(bar.children, function(t){
           if (!t.matches || !t.matches(TAB_)) return;
@@ -1344,7 +1365,7 @@
       });
     }
     function label_(root){
-      root.querySelectorAll('input:not([type="hidden"]):not([type="button"]):not([type="submit"]), select, textarea').forEach(function(c){
+      each_(root, 'input:not([type="hidden"]):not([type="button"]):not([type="submit"]), select, textarea', function(c){
         if (c._nxL) return;
         c._nxL = true;
         // 날짜·금액 칸은 휴대폰에서 숫자 자판이 뜨게(이 앱 날짜 칸은 숫자만 쳐도 2026-01-31로 맞춰 주는 글 칸이라 달력 칸으로 바꾸지 않는다)
@@ -1368,7 +1389,8 @@
     }
     var lastFocus_ = [];
     function dialogs_(root){
-      var list = root.matches && root.matches(OVER_) ? [root] : root.querySelectorAll(OVER_);
+      var upOv_ = root.closest && root.closest(OVER_);
+      var list = upOv_ ? [upOv_] : root.querySelectorAll(OVER_);
       Array.prototype.forEach.call(list, function(ov){
         var panel = ov.querySelector('.modal-panel, .nxai-modal, .scan-modal-panel') || ov;
         if (panel.getAttribute('role') !== 'dialog'){
@@ -1399,17 +1421,29 @@
       // 그리기 타이머(requestAnimationFrame)는 뒤에 깔린 탭에서 멈추므로 짧은 시간 타이머로 묶는다
       setTimeout(function(){
         queued_ = false;
-        all_(document);
+        // [2026-12-03 연 뒤 속도 A2] 화면 어디든 조금만 바뀌어도 문서 전체(요소 2만여 개)를 네 번씩 훑어 느린 폰에서 0.1~0.3초씩 멈칫했다(함수별 시간 재기).
+        //  이제 새로 그려진 자리만 훑는다: 새로 생긴 요소 → 넷 다 / class·style만 바뀐 요소 → 탭 줄·덮는 창만. 바뀐 자리가 너무 많으면 예전처럼 전체.
+        var adds = added_, attrs = attrd_; added_ = []; attrd_ = [];
+        if (adds.length + attrs.length > 400) all_(document);
+        else {
+          adds.forEach(function(n){ if (n.isConnected && !adds.some(function(o){ return o !== n && o.contains(n); })) all_(n); });
+          attrs.forEach(function(n){ if (n.isConnected) tabs_(n); });
+          if (attrs.length) dialogs_(document); // 덮는 창이 열렸는지는 한 번에(창마다 크기를 재므로 바뀐 요소마다 하지 않는다)
+        }
         // 닫힌(지워지거나 숨은) 창은 누르던 자리로 돌려보낸다
         document.querySelectorAll(OVER_).forEach(function(ov){ if (ov._nxOpened && !shown_(ov)){ ov._nxOpened = false; back_(); } });
         if (closedGone_){ closedGone_ = false; back_(); }
       }, 30);
     }
-    var closedGone_ = false;
+    var closedGone_ = false, added_ = [], attrd_ = [];
     var mo = new MutationObserver(function(muts){
       for (var i = 0; i < muts.length; i++){
         var m = muts[i];
         for (var j = 0; j < m.removedNodes.length; j++){ var n = m.removedNodes[j]; if (n._nxOpened){ n._nxOpened = false; closedGone_ = true; } }
+        if (added_.length + attrd_.length > 400) continue; // 넘치면 어차피 전체를 훑는다
+        if (m.type === 'attributes'){ if (attrd_.indexOf(m.target) === -1) attrd_.push(m.target); }
+        else if (m.addedNodes.length > 30){ if (added_.indexOf(m.target) === -1) added_.push(m.target); } // 한꺼번에 많이 그린 칸은 그 칸을 통째로
+        else for (var k = 0; k < m.addedNodes.length; k++){ var a = m.addedNodes[k]; if (a.nodeType === 1) added_.push(a); }
       }
       later_();
     });
@@ -1618,9 +1652,11 @@
       var pw = input.value;
       if (!pw){ return; }
       btn.disabled = true;
+      // [2026-12-03 연 뒤 속도 A6] 누른 즉시 「확인 중…」 — 예전엔 서버 답(몇 초)까지 단추만 흐려져 눌린 것인지 알 수 없었다
+      var btnText0 = '입장'; btn.textContent = '확인 중…'; err.textContent = '';
       google.script.run
         .withSuccessHandler(function(res){
-          btn.disabled = false;
+          btn.disabled = false; btn.textContent = btnText0;
           if (res && res.ok && res.token){
             manageAppSessionToken_ = res.token;
             try{ sessionStorage.setItem(STORAGE_KEY, res.token); }catch(e){}
@@ -1632,7 +1668,7 @@
           }
         })
         .withFailureHandler(function(e){
-          btn.disabled = false;
+          btn.disabled = false; btn.textContent = btnText0;
           err.textContent = '확인 중 오류: ' + (e && e.message ? e.message : e);
         })
         .manageApp_checkPassword(pw);
@@ -1647,6 +1683,9 @@
     if (form) form.addEventListener('submit', function(e){ e.preventDefault(); tryLogin(); });
     else btn.addEventListener('click', tryLogin);
     input.addEventListener('keydown', function(e){ if (e.key === 'Enter' || e.keyCode === 13) tryLogin(); });
+    // [2026-12-03 연 뒤 속도 A6] 준비되기 전에 누른 「입장」을 이제 처리한다(index.html loginForm onsubmit이 적어 둠)
+    window.nxLoginReady_ = 1;
+    if (window.nxLoginEarly_){ window.nxLoginEarly_ = 0; btn.textContent = '입장'; setTimeout(function(){ try { if (!sessionStorage.getItem(STORAGE_KEY)) tryLogin(); } catch (e) { tryLogin(); } }, 0); }
 
     var savedToken = null;
     try{ savedToken = sessionStorage.getItem(STORAGE_KEY); }catch(e){}
@@ -2051,7 +2090,7 @@
       if (sig === nxPlaceLast_.sig) return;
       if (nowT - nxPlaceLast_.t < 60000) { clearTimeout(nxPlaceTimer_); nxPlaceTimer_ = setTimeout(nxPlaceSaveSoon_, 60000 - (nowT - nxPlaceLast_.t) + 500); return; }
       nxPlaceLast_ = { sig: sig, t: nowT };
-      callGas('place_save', { view: view, label: (window._currentViewLabel || view) + (conv && view === 'ai' ? ' — ' + String(conv.title || '').slice(0, 40) : ''), caseId: caseId,
+      callGas('place_save', { _bg: 1, view: view, label: (window._currentViewLabel || view) + (conv && view === 'ai' ? ' — ' + String(conv.title || '').slice(0, 40) : ''), caseId: caseId,
         convId: conv ? conv.id : '' }).catch(function(){});
     }, 4000);
   }
@@ -2413,7 +2452,7 @@
   function nxCaseJump_(view, caseId){
     NX_CB_.lawFree = false; // [2026.11.01] 사건을 들고 법령정보로 가면 작업공간의 근거 탭
     if (!caseId){ showToast('먼저 위에서 사건을 골라 주세요.'); return; }
-    if (view === 'casehandling' && typeof goToCaseHandling_ === 'function'){ goToView_('casehandling'); goToCaseHandling_(caseId); return; }
+    if (view === 'casehandling' && typeof goToCaseHandling_ === 'function'){ goToCaseHandling_(caseId); return; }
     if (view === 'ledger' && typeof goToLedger_ === 'function'){ goToLedger_(caseId); return; } // [2026.10.31] 사실(장부) 탭
     if (view === 'workmanage' && typeof goToWorkManage_ === 'function'){ goToWorkManage_(caseId); return; }
     if (view === 'taxcalc' && typeof goToTaxCalc_ === 'function'){ goToTaxCalc_(caseId); return; }

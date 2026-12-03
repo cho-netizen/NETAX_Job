@@ -467,7 +467,8 @@
   //  방 줄 마무리(알림 문자 때·안읽음·답 기다림 걷기)는 job 서버가 뒤에서(replyAfter). 작은 서버가 안 되면 job 서버로 다시 — 그래도 안 되면 그 말풍선에 「다시 보내기」.
   function ecSend_(){
     if (EC_.cust) return; // 고객 화면은 보기만
-    var ta = ecEl_('ecText'), t = ta.value.trim(); if (!t || !EC_.pid || !EC_.data) return;
+    var ta = ecEl_('ecText'), t = ta.value.trim(); if (!t || !EC_.pid) return;
+    if (!EC_.data){ showToast('이 방의 글을 받는 중입니다 — 받는 대로(몇 초) 다시 보내 주세요. 적은 글은 칸에 그대로 있습니다.', 'warning'); return; } // [2026-12-03 체감속도 4차] 소리 없이 무시하지 않는다
     var pid = EC_.pid, own = (EC_.data && EC_.data.cases) || [];
     var m = { id: ecMid_(), at: Date.now(), who: 't', text: t, files: [], caseId: own.length === 1 ? own[0].id : '', mark: '', sending: true };
     ta.value = ''; ta.style.height = 'auto'; delete EC_.drafts[pid];
@@ -732,7 +733,15 @@
     var d = EC_.data, starts = d.cases.filter(function(c){ return d.caseFolders && d.caseFolders[c.id]; }).map(function(c){ return { id: d.caseFolders[c.id], name: c.name, caseId: c.id }; });
     if (d.consultFolderId) starts.push({ id: d.consultFolderId, name: '1 상담사건(영수증 등)', caseId: '' });
     var caseId = d.cases.length === 1 ? d.cases[0].id : '';
-    var sendIds = function(ids, name){ ecCloseSheet_(); ecAdm_('sendFile', { pid: EC_.pid, fileIds: ids, caseId: caseId }).then(function(){ showToast('「' + name + '」을 보냈습니다.', 'success'); ecLoadRoom_(EC_.pid, true); }).catch(function(e){ showToast('보내지 못했습니다: ' + nxErrText_(e), 'error'); }); };
+    // [2026-12-03 체감속도 4차] 고르면 바로 「보내는 중」 말풍선 — 서버 답(7초+)까지 방에 아무 표시가 없던 것. 보내지면 방을 다시 읽어 진짜 줄로, 못 보내면 말풍선을 지운다
+    var sendTmp = function(name, act, data){
+      ecCloseSheet_();
+      var pid = EC_.pid, tmp = { id: ecMid_(), at: Date.now(), who: 't', text: '📎 ' + name + ' (보내는 중…)', files: [], caseId: caseId, mark: '', sending: true };
+      var off = function(){ if (EC_.data && EC_.pid === pid){ EC_.data.list = EC_.data.list.filter(function(x){ return x !== tmp; }); ecDrawRoom_(); } };
+      if (EC_.data){ EC_.data.list.push(tmp); ecDrawRoom_(); var l = ecEl_('ecList'); if (l) l.scrollTop = l.scrollHeight; }
+      ecAdm_(act, Object.assign({ pid: pid, caseId: caseId }, data)).then(function(){ showToast('「' + name + '」을 보냈습니다.', 'success'); off(); if (EC_.pid === pid) ecLoadRoom_(pid, true); }).catch(function(e){ off(); showToast('보내지 못했습니다: ' + nxErrText_(e), 'error'); });
+    };
+    var sendIds = function(ids, name){ sendTmp(name, 'sendFile', { fileIds: ids }); };
     var browse = function(st){
       ecEl_('ecFsBox').innerHTML = '<div class="ec-empty">불러오는 중…</div>';
       var fsTok = ++EC_.fsTok_;
@@ -752,7 +761,7 @@
       var f = this.files && this.files[0]; if (!f) return;
       if (f.size > 10 * 1024 * 1024){ showToast('10MB가 넘는 파일은 보낼 수 없습니다.', 'warning'); return; }
       var rd = new FileReader();
-      rd.onload = function(){ var b64 = String(rd.result).split(',')[1] || ''; ecCloseSheet_(); ecAdm_('sendUpload', { pid: EC_.pid, name: f.name, mime: f.type, b64: b64, caseId: caseId }).then(function(){ showToast('「' + f.name + '」을 보냈습니다.', 'success'); ecLoadRoom_(EC_.pid, true); }).catch(function(e){ showToast('보내지 못했습니다: ' + nxErrText_(e), 'error'); }); };
+      rd.onload = function(){ var b64 = String(rd.result).split(',')[1] || ''; sendTmp(f.name, 'sendUpload', { name: f.name, mime: f.type, b64: b64 }); };
       rd.readAsDataURL(f);
     });
     if (starts.length) browse(starts[0]);

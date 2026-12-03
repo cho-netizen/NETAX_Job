@@ -571,7 +571,14 @@
     nxCacheFirstOnce_('get_calendar_events', dashCalRangeDates_(), 'dashCalendar').then(function(res){ // [2026-12-02 여는 속도] 지난 값 먼저(그동안 단추 막음)
       var box = document.getElementById('dashCalendar');
       if (res.error){ box.innerHTML = '<div class="empty-row">오류: ' + esc(res.error) + '</div>'; return; }
-      var items = res.일정 || [];
+      dashCalItems_ = res.일정 || [];
+      dashCalDraw_(dashCalItems_);
+    }).catch(function(e){ document.getElementById('dashCalendar').innerHTML = '<div class="empty-row">오류: '+esc(e.message)+'</div>'; });
+  }
+  // [2026-12-03 체감속도 4차] 그리기를 따로 — 일정을 넣고·고치고·지우면 서버 답을 기다리지 않고 가진 목록으로 바로 다시 그린다
+  var dashCalItems_ = [];
+  function dashCalDraw_(items){
+      var box = document.getElementById('dashCalendar');
       // [2026-11-27] 「＋ 추가」 입력이 생겨 일정이 없어도 카드를 남긴다(11-12 원칙: 새 항목을 적는 칸이 있는 카드는 남김)
       dashCardShow_(box, true);
       if (!items.length){ box.innerHTML = '<div class="empty-row">이 기간 일정이 없습니다.</div>'; return; }
@@ -599,7 +606,14 @@
       });
       html += '</table></div>';
       box.innerHTML = html;
-    }).catch(function(e){ document.getElementById('dashCalendar').innerHTML = '<div class="empty-row">오류: '+esc(e.message)+'</div>'; });
+  }
+  // 저장이 끝난 뒤 서버 목록으로 조용히 맞춘다(위 진행 막대·단추 막기 없음). 그사이 또 고쳤으면(순번이 다르면) 늦은 답은 버린다
+  var dashCalSeq_ = 0;
+  function dashCalSync_(seq){
+    callGas('get_calendar_events', Object.assign({ _bg: 1 }, dashCalRangeDates_())).then(function(res){
+      if (seq !== dashCalSeq_ || !res || res.error) return;
+      dashCalItems_ = res.일정 || []; dashCalDraw_(dashCalItems_);
+    }).catch(function(){});
   }
   // (전/후 칸 바뀜 → 다시 불러오기는 위 dashStepChanged_가 맡는다)
 
@@ -718,21 +732,34 @@
     if (!t.value.trim()){ toast('일정 내용을 적어 주세요.'); t.focus(); return; }
     var body = { id: id, title: t.value.trim(), date: document.getElementById('dashEvDate').value, start: document.getElementById('dashEvStart').value, end: document.getElementById('dashEvEnd').value };
     body.allDay = !body.start;
-    var sv = document.getElementById('dashEvSave'); sv.disabled = true;
-    callGas(id ? 'sf_cal_update' : 'sf_cal_add', body).then(function(res){
-      sv.disabled = false;
-      if (!res || res.error){ toast((res && res.error) || '일정을 저장하지 못했습니다.'); return; }
-      toast(id ? '일정을 고쳤습니다.' : '일정을 넣었습니다.'); dashEvShow_(false); loadDashCalendar_();
-    }).catch(function(){ sv.disabled = false; toast('일정을 저장하지 못했습니다 — 다시 눌러 주세요.'); });
+    // [2026-12-03 체감속도 4차] 줄을 바로 넣고(고치고) 칸을 닫는다 — 서버는 뒤에서. 실패하면 줄을 되돌리고 적던 칸을 다시 연다
+    var before = dashCalItems_.slice(), seq = ++dashCalSeq_;
+    var row = { id: id || '', 제목: body.title + (id ? '' : ' (넣는 중…)'), 시작: body.date + (body.start ? ' ' + body.start : ''), 종료: body.end ? body.date + ' ' + body.end : '', 종일일정: body.allDay };
+    dashCalItems_ = dashCalItems_.filter(function(x){ return !id || x.id !== id; }).concat([row]).sort(function(a, b){ return String(a.시작) < String(b.시작) ? -1 : String(a.시작) > String(b.시작) ? 1 : 0; });
+    dashCalDraw_(dashCalItems_); dashEvShow_(false);
+    var back = function(msg){
+      toast(msg);
+      if (seq !== dashCalSeq_) return;
+      dashCalItems_ = before; dashCalDraw_(dashCalItems_);
+      dashEvShow_(true, { id: id, date: body.date, start: body.start, end: body.end, title: body.title });
+    };
+    callGas(id ? 'sf_cal_update' : 'sf_cal_add', Object.assign({ _bg: 1 }, body)).then(function(res){
+      if (!res || res.error){ back((res && res.error) || '일정을 저장하지 못했습니다.'); return; }
+      toast(id ? '일정을 고쳤습니다.' : '일정을 넣었습니다.'); dashCalSync_(seq);
+    }).catch(function(){ back('일정을 저장하지 못했습니다 — 다시 눌러 주세요.'); });
   });
   document.getElementById('dashEvDel').addEventListener('click', function(){
     var id = document.getElementById('dashEvId').value; if (!id) return;
     nxConfirm_('「' + document.getElementById('dashEvTitle').value + '」 일정을 지울까요?', '일정 지우기').then(function(ok){
       if (!ok) return;
-      callGas('sf_cal_delete', { id: id }).then(function(res){
-        if (!res || res.error){ toast((res && res.error) || '지우지 못했습니다.'); return; }
-        toast('일정을 지웠습니다.'); dashEvShow_(false); loadDashCalendar_();
-      });
+      // [2026-12-03 체감속도 4차] 줄을 바로 빼고 서버는 뒤에서 — 실패하면 되돌린다
+      var before = dashCalItems_.slice(), seq = ++dashCalSeq_;
+      dashCalItems_ = dashCalItems_.filter(function(x){ return x.id !== id; }); dashCalDraw_(dashCalItems_); dashEvShow_(false);
+      var back = function(msg){ toast(msg); if (seq !== dashCalSeq_) return; dashCalItems_ = before; dashCalDraw_(dashCalItems_); };
+      callGas('sf_cal_delete', { _bg: 1, id: id }).then(function(res){
+        if (!res || res.error){ back((res && res.error) || '지우지 못했습니다.'); return; }
+        toast('일정을 지웠습니다.'); dashCalSync_(seq);
+      }).catch(function(){ back('일정을 지우지 못했습니다 — 다시 눌러 주세요.'); });
     });
   });
   document.getElementById('dashCalendar').addEventListener('click', function(e){
@@ -1079,11 +1106,15 @@
     if (e.isComposing) return; // 한글 조합 중 Enter는 무시(글자가 두 번 들어가지 않게)
     var el = e.target, text = el.value.trim();
     if (!text) return;
-    el.disabled = true;
-    dashFollowSave_('followup_add', { text: text, section: dashFollow_.sec || '기타' }).then(function(res){
-      el.disabled = false;
-      if (res && !res.error){ el.value = ''; toast('확인조치사항에 추가했습니다.'); }
-      el.focus();
+    // [2026-12-03 체감속도 4차] 칸을 잠그지 않는다 — 적은 글은 「넣는 중」 줄로 바로 보이고 칸은 비워 다음 글을 곧 적을 수 있다. 실패하면 글을 칸에 되살린다
+    el.value = '';
+    var box = document.getElementById('dashFollowList'), tmp = document.createElement('div');
+    tmp.className = 'empty-row'; tmp.style.cssText = 'text-align:left; opacity:.7;'; tmp.textContent = '⏳ ' + text + ' (넣는 중…)';
+    if (box) box.insertBefore(tmp, box.firstChild);
+    var bad = function(){ if (tmp.parentNode) tmp.parentNode.removeChild(tmp); if (!el.value) el.value = text; };
+    dashFollowSave_('followup_add', { _bg: 1, text: text, section: dashFollow_.sec || '기타' }, bad).then(function(res){
+      if (tmp.parentNode) tmp.parentNode.removeChild(tmp);
+      if (res && !res.error) toast('확인조치사항에 추가했습니다.');
     });
   });
   document.getElementById('dashFollowList').addEventListener('toggle', function(e){
@@ -1137,9 +1168,11 @@
     if (!at){ toast('답을 적어 주세요.'); ta.focus(); return; }
     var key = dashFollowKey_(it);
     var btn = row.querySelector('.fuAnswerSave');
-    ta.disabled = true; if (btn) btn.disabled = true;
+    // [2026-12-03 체감속도 4차] 답 칸을 바로 접고 「보내는 중」만 남긴다 — 적은 글은 draft에 남아 있어 실패하면 다시 열 때 그대로 나온다
+    var wrap = row.querySelector('.fuAnswerWrap');
+    if (wrap) wrap.innerHTML = '<span style="font-size:12px; color:var(--sub);">⏳ 답 보내는 중…</span>';
     var name = dashNoLeadIcon_(String(it.text || '').replace(/\*\*/g, '')).slice(0, 28);
-    dashFollowSave_('followup_answer', { raw: it.raw, line: it.line, text: at }, function(){ ta.disabled = false; if (btn) btn.disabled = false; })
+    dashFollowSave_('followup_answer', { _bg: 1, raw: it.raw, line: it.line, text: at }, function(){ if (wrap && wrap.parentNode) wrap.parentNode.removeChild(wrap); })
       .then(function(res){ if (res && !res.error){ delete dashFollow_.draft[key]; toast('「' + name + '」 답 저장됨 — Claude가 다음 세션에서 받습니다.'); } });
   }
   // 답 칸: 글은 항목별로 남겨 두고(닫았다 열어도 그대로), Enter는 저장·Shift+Enter는 줄바꿈

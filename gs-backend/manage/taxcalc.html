@@ -1142,7 +1142,7 @@ function tcFetchHoListForDongInput_(buildingKey, dongNm, dongInputEl, onResult){
   const datalistEl = document.getElementById(hoListId);
   if (!datalistEl) return;
   datalistEl.innerHTML = '<option value="조회 중…">';
-  callGas('searchAddressHo', {
+  (window.nxLookup_ || callGas)('searchAddressHo', {
     admCd: buildingKey.admCd, rnMgtSn: buildingKey.rnMgtSn, udrtYn: buildingKey.udrtYn || '0',
     buldMnnm: buildingKey.buldMnnm, buldSlno: buildingKey.buldSlno || '0', dongNm: dongNm
   }).then(function(data){
@@ -1187,7 +1187,7 @@ function openAddressSearchModal_(onPick, defaultKeyword){
     const listBox = overlay.querySelector('#addrSearchList');
     if (!keyword){ listBox.innerHTML = '<div class="taxcalc-evidence-empty">검색어를 입력하세요.</div>'; return; }
     listBox.innerHTML = '<div class="taxcalc-evidence-empty">검색 중…</div>';
-    callGas('searchAddress', { keyword: keyword }).then(function(data){
+    (window.nxLookup_ || callGas)('searchAddress', { keyword: keyword }).then(function(data){
       if (data.error){ listBox.innerHTML = '<div class="taxcalc-evidence-empty">' + data.error.replace(/</g,'&lt;') + '</div>'; return; }
       const juso = data.juso || [];
       if (!juso.length){ listBox.innerHTML = '<div class="taxcalc-evidence-empty">검색 결과가 없습니다.</div>'; return; }
@@ -3820,7 +3820,7 @@ function openRealPriceModal_(lawdCd, onPick){
     const dealYm = overlay.querySelector('#realPriceYm').value.trim();
     const listBox = overlay.querySelector('#realPriceList');
     listBox.innerHTML = '<div class="taxcalc-evidence-empty">조회 중…</div>';
-    callGas('lookupRealPrice', { lawdCd: lawdCd, dealYm: dealYm }).then(function(data){
+    (window.nxLookup_ || callGas)('lookupRealPrice', { lawdCd: lawdCd, dealYm: dealYm }).then(function(data){
       if (data.error){ listBox.innerHTML = '<div class="taxcalc-evidence-empty">' + data.error.replace(/</g,'&lt;') + '</div>'; return; }
       const items = data.items || [];
       if (!items.length){ listBox.innerHTML = '<div class="taxcalc-evidence-empty">해당 월 거래 내역이 없습니다.</div>'; return; }
@@ -3972,7 +3972,7 @@ function tcRememberAutoField_(id, el, screen, field, src){
 }
 function tcSendCorrections_(items){
   if (!items.length || typeof callGas !== 'function') return;
-  try { callGas('corr_log', { items: items }).catch(function(){}); } catch (e) {}
+  try { callGas('corr_log', { _bg: 1, items: items }).catch(function(){}); } catch (e) {}
   // [2026.10.22 작업 기록부] 자동으로 채운 값을 세무사님이 직접 고치신 칸 — 사건 기록부에 한 줄(넥스가 이어 받을 때 손대신 칸을 알게). 칸 이름은 화면 이름표로
   try { var lab = Object.assign({}, typeof TRANSFER_AI_FIELD_LABELS === 'object' ? TRANSFER_AI_FIELD_LABELS : {}, typeof GIFT_AI_FIELD_LABELS === 'object' ? GIFT_AI_FIELD_LABELS : {}); var names = items.map(function(x){ return lab[x.field] || ''; }); var known = names.filter(Boolean); var rest = names.length - known.length; tcWorkLog_('계산기 칸 고침', (known.length ? known.slice(0, 8).join(', ') : '') + (rest ? (known.length ? ' 외 ' : '') + rest + '칸' : '') + ' — 자동으로 채운 값을 직접 고치심'); } catch (e) {}
 }
@@ -4203,7 +4203,7 @@ function tcAfterServerFill_(caseId){
     if (!c || tcSelectedId !== caseId) return;
     tcCurrentCase = c;
     tcApplyOverviewToInputs_(c); tcApplyOverviewToTransfer_(c); tcApplyOverviewToSellers_(c); tcApplyOverviewToValuationAssets_(c); tcApplyOverviewToHeirs_(c); tcApplyOverviewToGiftParties_(c); tcApplyCaseBaseDate_(c); tcApplyGiftRelation_(c); tcSyncContractParties_(c);
-    tcLoadTransferCalcIn_(c).then(function(ok){ showToast('⚡ 장부 값으로 계산기 칸을 채웠습니다(0원)' + (ok ? ' — 양도 계산기 입력 포함' : ''), 'success'); tcWorkLog_('계산기 칸 채우기(GAS)', (c.세목 || '') + ' 장부 값 반영'); });
+    tcLoadTransferCalcIn_(c, true).then(function(ok){ showToast('⚡ 장부 값으로 계산기 칸을 채웠습니다(0원)' + (ok ? ' — 양도 계산기 입력 포함' : ''), 'success'); tcWorkLog_('계산기 칸 채우기(GAS)', (c.세목 || '') + ' 장부 값 반영'); });
   }).catch(function(e){ showToast('사건 값을 다시 받지 못했습니다: ' + nxErrText_(e), 'error'); });
 }
 // 다른 화면(증빙확보 상자의 "세액계산에서 칸 채우기")에서 — 이 사건으로 세액계산을 열고 칸 채우기를 띄운다
@@ -17430,11 +17430,17 @@ function tcApplyGiftAssets_(assets){
   if (typeof renderValuationAssetList === 'function') renderValuationAssetList('giftValuationList', giftValuationAssets_());
   return true;
 }
-function tcLoadTransferCalcIn_(caseObj){
+// [2026-12-03 체감속도 4차] 사건을 고른 뒤 장부 값(서버 답 7초+)이 오기 전에 칸을 치시면, 늦게 온 답이 친 값을 통째로 덮어 지웠다 —
+//  기다리는 사이 세액계산 화면에서 손으로 친 것이 있으면 덮지 않고 알린다(「칸 채우기」를 직접 누르신 때(force)는 예전대로 덮음)
+var tcTypedSeq_ = 0;
+document.addEventListener('input', function(e){ if (e.isTrusted && e.target && e.target.closest && e.target.closest('#view-taxcalc')) tcTypedSeq_++; }, true);
+function tcLoadTransferCalcIn_(caseObj, force){
   if (!caseObj || caseObj.세목 !== 'transfer' || typeof callGas !== 'function') return Promise.resolve(false);
+  var typed0 = tcTypedSeq_;
   return callGas('case_proc', { caseId: caseObj.id, step: 'calcin' }).then(function(r){
     if (!r || !r.state || !Array.isArray(r.state.transferAssets) || !r.state.transferAssets.length) return false;
     if (!tcCurrentCase || tcCurrentCase.id !== caseObj.id) return false;
+    if (!force && tcTypedSeq_ !== typed0){ if (typeof showToast === 'function') showToast('장부의 계산기 입력 값이 도착했지만, 그사이 칸을 고치셔서 덮지 않았습니다 — 장부 값으로 바꾸려면 「칸 채우기」를 눌러 주세요.', 'warning'); return false; }
     var st = JSON.parse(JSON.stringify(r.state));
     transferSellers = Array.isArray(st.transferSellers) && st.transferSellers.length ? st.transferSellers : [{}];
     transferContracts = Array.isArray(st.transferContracts) ? st.transferContracts : [];
@@ -17742,7 +17748,9 @@ function renderTcSavedList_(list){
     row.querySelector('.log-del').addEventListener('click', function(clickEvt){
       clickEvt.stopPropagation();
       var newList = (tcCurrentCase.세액계산결과 || []).filter(function(e){ return e.id !== entry.id; });
-      tcSaveList_(newList);
+      // [2026-12-03 체감속도 4차] 누르면 그 줄을 바로 흐리게(서버 답 7초 동안 아무 변화가 없어 또 누르게 되던 것) — 지워지면 목록이 다시 그려지고, 못 지우면 되살린다
+      row.style.opacity = '.35'; row.style.pointerEvents = 'none';
+      tcSaveList_(newList).then(function(ok){ if (!ok && row.parentNode){ row.style.opacity = ''; row.style.pointerEvents = ''; } });
     });
     wrap.appendChild(row);
   });
@@ -17800,7 +17808,7 @@ function tcCmpRender_(){
 // 새로 매긴 수정일로 로컬 캐시도 같이 갱신해야, 바로 이어서 또 저장할 때 방금 자기가 한 저장
 // 때문에 충돌로 오판하지 않는다.
 // [2026.10.22 작업 기록부] 세무사님 "AI는 내 비서로서…항상 내옆에서 내가 하는 일을 지켜봐야" — 화면에서 직접 쓴 도구를 사건 기록부에 한 줄(0원). 넥스가 지휘 중이면 window.nxWorkBy_='넥스'
-function tcWorkLog_(what, detail){ try { if (typeof tcCurrentCase === 'undefined' || !tcCurrentCase || !tcCurrentCase.id || !sessionStorage.getItem('nxManageSessionToken')) return; callGas('case_proc', { caseId: tcCurrentCase.id, step: 'log', by: window.nxWorkBy_ || '세무사님', what: what, detail: detail || '' }).catch(function(){}); } catch (e) {} }
+function tcWorkLog_(what, detail){ try { if (typeof tcCurrentCase === 'undefined' || !tcCurrentCase || !tcCurrentCase.id || !sessionStorage.getItem('nxManageSessionToken')) return; callGas('case_proc', { caseId: tcCurrentCase.id, step: 'log', _bg: 1, by: window.nxWorkBy_ || '세무사님', what: what, detail: detail || '' }).catch(function(){}); } catch (e) {} }
 // 계산 저장 기록 — 같은 세목 직전 저장보다 세액이 크게 달라지면(100만원 이상·30% 이상) 넥스가 먼저 말을 걸 재료(중요한 순간 ②)
 function tcSaveLog_(entry){
   // [2026.11.01] 견주기는 기본 저장본끼리만 — 경우(안)은 일부러 바꾼 값이라 "세액이 크게 달라짐" 알림 재료가 아니다

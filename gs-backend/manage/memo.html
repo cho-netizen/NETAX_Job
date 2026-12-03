@@ -204,7 +204,15 @@
 
   // [2026.09 신규] "일반메모" 폴더부터 현재 선택된 폴더(currentNotebookPath — 예전 이름 노트북)까지, 없는
   // 단계는 순서대로 만들어가며 최종 경로를 돌려준다.
-  function ensureNotebookFullPath_(){
+  // [2026-12-03 체감속도 4차] 한 번 확인한(만든) 폴더 길은 이 창에서 10분 기억한다 — 저장할 때마다 단계마다 서버에 물어(2~3번·번마다 7초) 저장이 20초 넘게 걸리던 것.
+  //  기억한 길로 올리다 실패하면(그사이 폴더가 지워짐 등) 기억을 지우고 처음부터 확인해 한 번 더 한다(saveAsGeneralMemo_)
+  var memoPathOk_ = {};
+  function ensureNotebookFullPath_(fresh){
+    var mk = JSON.stringify(currentNotebookPath), hit = memoPathOk_[mk];
+    if (!fresh && hit && Date.now() - hit.t < 10 * 60 * 1000) return Promise.resolve(hit.path.slice());
+    return ensureNotebookFullPathRaw_().then(function(path){ memoPathOk_[mk] = { t: Date.now(), path: path.slice() }; return path; });
+  }
+  function ensureNotebookFullPathRaw_(){
     return generalMemoParentPath_().then(function(parentPath){
       var segments = ['일반메모'].concat(currentNotebookPath);
       var chain = Promise.resolve(parentPath);
@@ -226,21 +234,28 @@
     var base = String(fileName || '').trim().replace(/\.(md|pdf)$/i, '').replace(/[\\\/:*?"<>|]/g, '_');
     if (!base) return Promise.resolve(false);
     var folderLabel = notebookLabel_(currentNotebookPath);
+    var hasText = !!(content && String(content).trim());
+    var exName = extraFile ? (/\.pdf$/i.test(extraFile.name) ? base + '.pdf' : base + '_' + extraFile.name) : '';
+    // [2026-12-03 체감속도 4차] 글(.md)과 손글씨(.pdf)는 서로 다른 파일이라 함께 올린다(줄지어 올리면 두 배) — 글이 실패하면 그 오류, 파일만 실패하면 「글은 저장됐지만 …」
+    var put = function(targetPath){
+      var pText = hasText ? callGas('uploadFile', { path: targetPath, name: base + '.md', mimeType: 'text/markdown', base64Data: utf8ToBase64(String(content).trim() + '\n') }).then(function(r){ return r || {}; }, function(e){ return { error: nxErrText_(e) }; }) : Promise.resolve({});
+      var pFile = extraFile ? callGas('uploadFile', { path: targetPath, name: exName, mimeType: extraFile.mimeType, base64Data: extraFile.base64Data }).then(function(r){ return r || {}; }, function(e){ return { error: nxErrText_(e) }; }) : Promise.resolve({});
+      return Promise.all([pText, pFile]);
+    };
+    var hadMemo = !!memoPathOk_[JSON.stringify(currentNotebookPath)];
     return ensureNotebookFullPath_().then(function(targetPath){
-      var hasText = !!(content && String(content).trim());
-      var p = hasText ? callGas('uploadFile', { path: targetPath, name: base + '.md', mimeType: 'text/markdown', base64Data: utf8ToBase64(String(content).trim() + '\n') }) : Promise.resolve({});
-      return p.then(function(res){
-        if (res && res.error) throw new Error(res.error);
-        if (!extraFile) return;
-        var exName = /\.pdf$/i.test(extraFile.name) ? base + '.pdf' : base + '_' + extraFile.name;
-        return callGas('uploadFile', { path: targetPath, name: exName, mimeType: extraFile.mimeType, base64Data: extraFile.base64Data }).then(function(res2){
-          if (res2 && res2.error) throw new Error((hasText ? '글은 저장됐지만 ' : '') + '파일(' + exName + ') 저장 실패: ' + res2.error);
-        });
-      }).then(function(){
-        toast('「' + folderLabel + '」에 「' + base + '」(으)로 저장했습니다.');
-        refreshGeneralMemoList();
-        return true;
+      return put(targetPath).then(function(rs){
+        // 기억한 길로 올린 것이 둘 다(또는 하나뿐인 것이) 실패했으면 폴더부터 다시 확인해 한 번 더
+        var allBad = (!hasText || rs[0].error) && (!extraFile || rs[1].error);
+        if (allBad && hadMemo) return ensureNotebookFullPath_(true).then(put);
+        return rs;
       });
+    }).then(function(rs){
+      if (rs[0].error) throw new Error(rs[0].error + (extraFile && !rs[1].error ? ' (파일 ' + exName + '은 저장됨)' : ''));
+      if (rs[1].error) throw new Error((hasText ? '글은 저장됐지만 ' : '') + '파일(' + exName + ') 저장 실패: ' + rs[1].error);
+      toast('「' + folderLabel + '」에 「' + base + '」(으)로 저장했습니다.');
+      refreshGeneralMemoList();
+      return true;
     });
   }
 
@@ -2338,6 +2353,8 @@
     return nxEnsureCaseFolder_(c, '상담 내용을').then(function(cc){
       if (!cc || !cc.폴더ID) return null;
       var entry = memoCaseEntry_(ctx);
+      // [2026-12-03 체감속도 4차] 손글씨 PDF는 의뢰서 글과 다른 파일이라, 의뢰서를 찾고·읽고·쓰는 세 번(줄지어야 함)을 기다리지 않고 함께 올린다
+      var pExtra = ctx.extraFile ? callGas('uploadFile', { folderId: cc.폴더ID, name: ctx.extraFile.name, mimeType: ctx.extraFile.mimeType, base64Data: ctx.extraFile.base64Data }).then(function(r){ return r || {}; }, function(e){ return { error: nxErrText_(e) }; }) : null;
       return callGas('listFolder', { folderId: cc.폴더ID }).then(function(listing){
         if (listing && listing.error) throw new Error(listing.error);
         var reqs = (listing.files || []).filter(function(f){ return /^의뢰서_.*\.md$/i.test(f.name); });
@@ -2351,8 +2368,8 @@
           : callGas('uploadFile', { folderId: cc.폴더ID, name: '의뢰서_상담_' + (cc.고객명 || c.고객명 || '') + '.md', mimeType: 'text/markdown', base64Data: utf8ToBase64(entry) });
         return write.then(function(res){
           if (res && res.error) throw new Error(res.error);
-          if (!ctx.extraFile) return;
-          return callGas('uploadFile', { folderId: cc.폴더ID, name: ctx.extraFile.name, mimeType: ctx.extraFile.mimeType, base64Data: ctx.extraFile.base64Data }).then(function(r2){
+          if (!pExtra) return;
+          return pExtra.then(function(r2){
             if (r2 && r2.error) throw new Error('상담기록은 넣었지만 손글씨 PDF를 넣지 못했습니다: ' + r2.error);
           });
         }).then(function(){ return { case: cc, file: target ? target.name : ('의뢰서_상담_' + (cc.고객명 || c.고객명 || '') + '.md') }; });

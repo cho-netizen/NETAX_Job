@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-02 23:45 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-03 00:41 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -1593,7 +1593,9 @@
            "완료/이동" 키나 IME 조합 상태에서 e.key가 기대한 값으로 안 들어오는 경우가 있어
            불안정하다 — <form>으로 감싸서 브라우저·키보드가 알아서 처리하는 표준 제출
            이벤트(submit)를 추가로 잡는다(기존 keydown 처리는 그대로 두어 이중 안전장치). -->
-      <form id="loginForm">
+      <!-- [2026-12-03 연 뒤 속도 A6] 비밀번호 칸은 0.7초에 보이는데 화면 프로그램은 느린 폰에서 2.6~3.5초 뒤에야 준비된다(잰 값). 그 사이에 「입장」을 누르면
+           예전엔 브라우저가 폼을 그대로 내보내 화면이 새로 열리고 친 비밀번호가 사라졌다. 이제 누른 것을 적어 두었다가(nxLoginEarly_) 준비되는 대로 들어간다. -->
+      <form id="loginForm" onsubmit="if (!window.nxLoginReady_){ window.nxLoginEarly_ = 1; var b = document.getElementById('loginBtn'); if (b) b.textContent = '준비 중…'; return false; }">
         <input type="password" id="loginPw" placeholder="비밀번호" autocomplete="off">
         <button type="submit" id="loginBtn">입장</button>
       </form>
@@ -2368,16 +2370,21 @@
     });
   };
   FV.uploadFiles = function(files, tgt){
-    var ok = 0, bad = [], seq = Promise.resolve();
-    say('파일 ' + files.length + '개를 올리는 중…');
-    files.forEach(function(file){
+    // [2026-12-03 연 뒤 속도 B1] 끌어다 놓으면 알림 한 줄만 뜨고 다 끝날 때까지 목록엔 아무것도 없었다 — 놓는 즉시 파일마다 「올리는 중」 줄을 목록에 넣고(tgt.onFile),
+    //  서버가 받는 대로 한 줄씩 진짜 줄로 바꾸며(tgt.onFileDone), 알림에는 몇 번째인지 보인다. 차례로 올리는 것은 그대로(큰 파일 여러 개를 한꺼번에 읽지 않게).
+    var ok = 0, bad = [], seq = Promise.resolve(), n = files.length;
+    say('파일 ' + n + '개를 올리는 중…');
+    var toks = files.map(function(file){ try { return tgt.onFile ? tgt.onFile(file) : null; } catch (e) { return null; } });
+    var done_ = function(i, res){ try { if (tgt.onFileDone) tgt.onFileDone(toks[i], res && !res.error ? res : null, files[i]); } catch (e) {} };
+    files.forEach(function(file, i){
       seq = seq.then(function(){
-        if (file.size > 40 * 1024 * 1024){ bad.push(file.name + '(40MB 넘음)'); return; }
+        if (file.size > 40 * 1024 * 1024){ bad.push(file.name + '(40MB 넘음)'); done_(i, null); return; }
+        if (n > 1) say('올리는 중 ' + (i + 1) + '/' + n + ' — ' + file.name);
         return file.arrayBuffer().then(function(ab){
           var body = { name: file.name, mimeType: file.type || 'application/octet-stream', base64Data: bytesToB64_(new Uint8Array(ab)) };
           if (tgt.folderId) body.folderId = tgt.folderId; else body.path = tgt.path;
           return callGas('uploadFile', body);
-        }).then(function(res){ if (res && !res.error) ok++; else bad.push(file.name); }).catch(function(){ bad.push(file.name); });
+        }).then(function(res){ if (res && !res.error) ok++; else bad.push(file.name); done_(i, res); }).catch(function(){ bad.push(file.name); done_(i, null); });
       });
     });
     return seq.then(function(){ say(ok + '개 올렸습니다' + (bad.length ? ' · 못 올림: ' + bad.join(', ') : '') + '.'); return { ok: ok, bad: bad }; });
@@ -5083,7 +5090,14 @@ function nxMdOpenWindow(title, src, opts){
     nxCacheFirstOnce_('get_calendar_events', dashCalRangeDates_(), 'dashCalendar').then(function(res){ // [2026-12-02 여는 속도] 지난 값 먼저(그동안 단추 막음)
       var box = document.getElementById('dashCalendar');
       if (res.error){ box.innerHTML = '<div class="empty-row">오류: ' + esc(res.error) + '</div>'; return; }
-      var items = res.일정 || [];
+      dashCalItems_ = res.일정 || [];
+      dashCalDraw_(dashCalItems_);
+    }).catch(function(e){ document.getElementById('dashCalendar').innerHTML = '<div class="empty-row">오류: '+esc(e.message)+'</div>'; });
+  }
+  // [2026-12-03 체감속도 4차] 그리기를 따로 — 일정을 넣고·고치고·지우면 서버 답을 기다리지 않고 가진 목록으로 바로 다시 그린다
+  var dashCalItems_ = [];
+  function dashCalDraw_(items){
+      var box = document.getElementById('dashCalendar');
       // [2026-11-27] 「＋ 추가」 입력이 생겨 일정이 없어도 카드를 남긴다(11-12 원칙: 새 항목을 적는 칸이 있는 카드는 남김)
       dashCardShow_(box, true);
       if (!items.length){ box.innerHTML = '<div class="empty-row">이 기간 일정이 없습니다.</div>'; return; }
@@ -5111,7 +5125,14 @@ function nxMdOpenWindow(title, src, opts){
       });
       html += '</table></div>';
       box.innerHTML = html;
-    }).catch(function(e){ document.getElementById('dashCalendar').innerHTML = '<div class="empty-row">오류: '+esc(e.message)+'</div>'; });
+  }
+  // 저장이 끝난 뒤 서버 목록으로 조용히 맞춘다(위 진행 막대·단추 막기 없음). 그사이 또 고쳤으면(순번이 다르면) 늦은 답은 버린다
+  var dashCalSeq_ = 0;
+  function dashCalSync_(seq){
+    callGas('get_calendar_events', Object.assign({ _bg: 1 }, dashCalRangeDates_())).then(function(res){
+      if (seq !== dashCalSeq_ || !res || res.error) return;
+      dashCalItems_ = res.일정 || []; dashCalDraw_(dashCalItems_);
+    }).catch(function(){});
   }
   // (전/후 칸 바뀜 → 다시 불러오기는 위 dashStepChanged_가 맡는다)
 
@@ -5230,21 +5251,34 @@ function nxMdOpenWindow(title, src, opts){
     if (!t.value.trim()){ toast('일정 내용을 적어 주세요.'); t.focus(); return; }
     var body = { id: id, title: t.value.trim(), date: document.getElementById('dashEvDate').value, start: document.getElementById('dashEvStart').value, end: document.getElementById('dashEvEnd').value };
     body.allDay = !body.start;
-    var sv = document.getElementById('dashEvSave'); sv.disabled = true;
-    callGas(id ? 'sf_cal_update' : 'sf_cal_add', body).then(function(res){
-      sv.disabled = false;
-      if (!res || res.error){ toast((res && res.error) || '일정을 저장하지 못했습니다.'); return; }
-      toast(id ? '일정을 고쳤습니다.' : '일정을 넣었습니다.'); dashEvShow_(false); loadDashCalendar_();
-    }).catch(function(){ sv.disabled = false; toast('일정을 저장하지 못했습니다 — 다시 눌러 주세요.'); });
+    // [2026-12-03 체감속도 4차] 줄을 바로 넣고(고치고) 칸을 닫는다 — 서버는 뒤에서. 실패하면 줄을 되돌리고 적던 칸을 다시 연다
+    var before = dashCalItems_.slice(), seq = ++dashCalSeq_;
+    var row = { id: id || '', 제목: body.title + (id ? '' : ' (넣는 중…)'), 시작: body.date + (body.start ? ' ' + body.start : ''), 종료: body.end ? body.date + ' ' + body.end : '', 종일일정: body.allDay };
+    dashCalItems_ = dashCalItems_.filter(function(x){ return !id || x.id !== id; }).concat([row]).sort(function(a, b){ return String(a.시작) < String(b.시작) ? -1 : String(a.시작) > String(b.시작) ? 1 : 0; });
+    dashCalDraw_(dashCalItems_); dashEvShow_(false);
+    var back = function(msg){
+      toast(msg);
+      if (seq !== dashCalSeq_) return;
+      dashCalItems_ = before; dashCalDraw_(dashCalItems_);
+      dashEvShow_(true, { id: id, date: body.date, start: body.start, end: body.end, title: body.title });
+    };
+    callGas(id ? 'sf_cal_update' : 'sf_cal_add', Object.assign({ _bg: 1 }, body)).then(function(res){
+      if (!res || res.error){ back((res && res.error) || '일정을 저장하지 못했습니다.'); return; }
+      toast(id ? '일정을 고쳤습니다.' : '일정을 넣었습니다.'); dashCalSync_(seq);
+    }).catch(function(){ back('일정을 저장하지 못했습니다 — 다시 눌러 주세요.'); });
   });
   document.getElementById('dashEvDel').addEventListener('click', function(){
     var id = document.getElementById('dashEvId').value; if (!id) return;
     nxConfirm_('「' + document.getElementById('dashEvTitle').value + '」 일정을 지울까요?', '일정 지우기').then(function(ok){
       if (!ok) return;
-      callGas('sf_cal_delete', { id: id }).then(function(res){
-        if (!res || res.error){ toast((res && res.error) || '지우지 못했습니다.'); return; }
-        toast('일정을 지웠습니다.'); dashEvShow_(false); loadDashCalendar_();
-      });
+      // [2026-12-03 체감속도 4차] 줄을 바로 빼고 서버는 뒤에서 — 실패하면 되돌린다
+      var before = dashCalItems_.slice(), seq = ++dashCalSeq_;
+      dashCalItems_ = dashCalItems_.filter(function(x){ return x.id !== id; }); dashCalDraw_(dashCalItems_); dashEvShow_(false);
+      var back = function(msg){ toast(msg); if (seq !== dashCalSeq_) return; dashCalItems_ = before; dashCalDraw_(dashCalItems_); };
+      callGas('sf_cal_delete', { _bg: 1, id: id }).then(function(res){
+        if (!res || res.error){ back((res && res.error) || '지우지 못했습니다.'); return; }
+        toast('일정을 지웠습니다.'); dashCalSync_(seq);
+      }).catch(function(){ back('일정을 지우지 못했습니다 — 다시 눌러 주세요.'); });
     });
   });
   document.getElementById('dashCalendar').addEventListener('click', function(e){
@@ -5591,11 +5625,15 @@ function nxMdOpenWindow(title, src, opts){
     if (e.isComposing) return; // 한글 조합 중 Enter는 무시(글자가 두 번 들어가지 않게)
     var el = e.target, text = el.value.trim();
     if (!text) return;
-    el.disabled = true;
-    dashFollowSave_('followup_add', { text: text, section: dashFollow_.sec || '기타' }).then(function(res){
-      el.disabled = false;
-      if (res && !res.error){ el.value = ''; toast('확인조치사항에 추가했습니다.'); }
-      el.focus();
+    // [2026-12-03 체감속도 4차] 칸을 잠그지 않는다 — 적은 글은 「넣는 중」 줄로 바로 보이고 칸은 비워 다음 글을 곧 적을 수 있다. 실패하면 글을 칸에 되살린다
+    el.value = '';
+    var box = document.getElementById('dashFollowList'), tmp = document.createElement('div');
+    tmp.className = 'empty-row'; tmp.style.cssText = 'text-align:left; opacity:.7;'; tmp.textContent = '⏳ ' + text + ' (넣는 중…)';
+    if (box) box.insertBefore(tmp, box.firstChild);
+    var bad = function(){ if (tmp.parentNode) tmp.parentNode.removeChild(tmp); if (!el.value) el.value = text; };
+    dashFollowSave_('followup_add', { _bg: 1, text: text, section: dashFollow_.sec || '기타' }, bad).then(function(res){
+      if (tmp.parentNode) tmp.parentNode.removeChild(tmp);
+      if (res && !res.error) toast('확인조치사항에 추가했습니다.');
     });
   });
   document.getElementById('dashFollowList').addEventListener('toggle', function(e){
@@ -5649,9 +5687,11 @@ function nxMdOpenWindow(title, src, opts){
     if (!at){ toast('답을 적어 주세요.'); ta.focus(); return; }
     var key = dashFollowKey_(it);
     var btn = row.querySelector('.fuAnswerSave');
-    ta.disabled = true; if (btn) btn.disabled = true;
+    // [2026-12-03 체감속도 4차] 답 칸을 바로 접고 「보내는 중」만 남긴다 — 적은 글은 draft에 남아 있어 실패하면 다시 열 때 그대로 나온다
+    var wrap = row.querySelector('.fuAnswerWrap');
+    if (wrap) wrap.innerHTML = '<span style="font-size:12px; color:var(--sub);">⏳ 답 보내는 중…</span>';
     var name = dashNoLeadIcon_(String(it.text || '').replace(/\*\*/g, '')).slice(0, 28);
-    dashFollowSave_('followup_answer', { raw: it.raw, line: it.line, text: at }, function(){ ta.disabled = false; if (btn) btn.disabled = false; })
+    dashFollowSave_('followup_answer', { _bg: 1, raw: it.raw, line: it.line, text: at }, function(){ if (wrap && wrap.parentNode) wrap.parentNode.removeChild(wrap); })
       .then(function(res){ if (res && !res.error){ delete dashFollow_.draft[key]; toast('「' + name + '」 답 저장됨 — Claude가 다음 세션에서 받습니다.'); } });
   }
   // 답 칸: 글은 항목별로 남겨 두고(닫았다 열어도 그대로), Enter는 저장·Shift+Enter는 줄바꿈
@@ -8086,15 +8126,17 @@ function nxMdOpenWindow(title, src, opts){
     var subPending = 0;
     (function walk(nodes){ (nodes || []).forEach(function(n){ if (n.status !== '완료') subPending++; walk(n.children); }); })(c.하위업무);
     if (subPending) warnings.push('사건 목록 하위업무 중 ' + subPending + '건이 아직 완료 전입니다.');
-    var payCheck = callGas('client_get_consult_logs', {}).then(function(res){
+    // [2026-12-03 연 뒤 속도 D1] 「완료」를 누르면 확인 창이 뜨기까지 서버를 세 번(약 14초) 기다렸다 — 이 셋은 알림용 확인이라 이 기기에 남긴 지난 값으로 바로 본다
+    //  (이 화면에서 저장이 나간 뒤라면 지난 값을 쓰지 않고 서버 답을 기다린다 — 지난 값 먼저의 규칙 그대로).
+    var payCheck = nxSwr_('client_get_consult_logs', {}, null).then(function(res){
       var paid = ((res && res.logs) || []).filter(function(l){ return l.사건ID === c.id && Number(l.금액) > 0; });
       if (!paid.length) warnings.push('이 사건에 연결된 수금(입금) 기록이 없습니다 — 보수를 받았으면 개요 수금 카드나 수금 화면에서 이 사건으로 기록하세요.');
     }).catch(function(){});
     if (!c.폴더ID) return payCheck.then(function(){ return warnings; });
     // [2026.11.03 전수조사 다시] 수금 확인과 보고서 확인을 차례로 하던 것(서버 세 번 줄지어 10초 넘게)을 함께 보낸다
-    var repCheck = callGas('get_case_subfolders', { caseId: c.id }).then(function(sub){
+    var repCheck = nxSwr_('get_case_subfolders', { caseId: c.id }, null).then(function(sub){
       if (!sub || sub.error || !sub.reportFolderId) return;
-      return callGas('listFolder', { folderId: sub.reportFolderId }).then(function(res){
+      return nxSwr_('listFolder', { folderId: sub.reportFolderId }, null).then(function(res){
         var hasHtml = !res.error && (res.files || []).some(function(f){ return /\.html?$/i.test(f.name); });
         if (!hasHtml) warnings.push('보고서 완성본(.html)이 아직 없습니다.');
       });
@@ -8952,6 +8994,7 @@ function nxMdOpenWindow(title, src, opts){
   }
 
   function initCaseHandling(){
+    chInitRuns_++;
     loadChCases_();
   }
 
@@ -9591,10 +9634,14 @@ function nxMdOpenWindow(title, src, opts){
 
   // 작업관리 사건 상세화면의 「이 사건 처리하기」 단추에서 호출 — 사건처리 화면으로 이동하고
   // 그 사건을 바로 골라준다.
+  // [2026-12-03 연 뒤 속도 A5] 사건을 고르면 처리개요를 한 번만 그린다 — 예전엔 화면 열기가 「앞에 보던 사건」으로 한 번(머리줄에서 오면 두 번) 그린 뒤
+  //  고른 사건으로 또 그려, 앞 사건이 잠깐 보이고 그 사건의 조회(현황·수금·폴더·이음챗)까지 헛되이 나갔다. 고른 사건을 먼저 적어 두고 화면을 연다.
+  var chInitRuns_ = 0;
   function goToCaseHandling_(caseId){
-    if (typeof goToView_ === 'function') goToView_('casehandling');
     chSelectedId = caseId;
-    loadChCases_(caseId);
+    var before = chInitRuns_;
+    if (typeof goToView_ === 'function') goToView_('casehandling');
+    if (chInitRuns_ === before) loadChCases_(caseId); // 화면 열기가 불러오기를 돌리지 않았을 때만(이미 그 화면이거나 다시 불러오지 않는 복귀)
   }
   // [2026.10.13] 처리개요 머리에도 같은 "↪ 이 사건 다른 화면" 콤보박스(공용 함수는 script.html — 화면이 다 읽힌 뒤 붙인다)
   document.addEventListener('DOMContentLoaded', function(){
@@ -9668,13 +9715,14 @@ function nxMdOpenWindow(title, src, opts){
         // 저절로 남은 기록 → 작업일지 칸 안(접힘)
         if (autoEl) autoEl.innerHTML = (r.기록 || []).length ? '<details><summary style="cursor:pointer; color:var(--sub); font-size:12.5px;">누가·언제·무엇(저절로 남은 기록) ' + r.기록.length + '줄</summary><div style="margin:4px 0 0 8px; font-size:12px;">' + r.기록.slice().reverse().map(function(l){ return esc(l); }).join('<br>') + '</div></details>' : '';
         Array.prototype.forEach.call(document.querySelectorAll('#chGasNow button[data-gas], #chNexLine button[data-gas]'), function(b){ b.addEventListener('click', function(){ var k = b.getAttribute('data-gas');
-          if (k === 'seen') callGas('case_proc', { caseId: c.id, step: 'alertSeen' }).then(loadNow).catch(function(){});
-          else if (k === 'nexpre'){ var off = b.getAttribute('data-off') !== '1'; b.disabled = true; callGas('case_proc', { caseId: c.id, step: 'nexPreread', off: off, by: '세무사님' }).then(function(res){ if (typeof window.nxAiToast_ === 'function') window.nxAiToast_((res && res.message) || (off ? '넥스 미리 읽기를 껐습니다.' : '넥스 미리 읽기를 켰습니다.')); loadNow(); }).catch(function(e){ b.disabled = false; alert('바꾸지 못했습니다: ' + nxErrText_(e)); }); } // [2026.10.28 감시] 사건별 스위치
+          // [2026-12-03 연 뒤 속도 B2] 「확인했어요」 — 예전엔 누른 뒤 아무 변화 없이 서버 두 번(보냄 + 현황 다시 읽기, 14초쯤)을 기다렸다. 누르는 즉시 그 알림을 치우고 서버엔 뒤에서 보낸다.
+          if (k === 'seen'){ var box_ = b.parentElement; if (box_){ box_.style.opacity = '.45'; b.disabled = true; b.textContent = '확인함'; } callGas('case_proc', { caseId: c.id, step: 'alertSeen', _bg: 1 }).then(loadNow).catch(function(){ if (box_){ box_.style.opacity = ''; b.disabled = false; b.textContent = '확인했어요'; } showToast('확인 표시를 서버에 남기지 못했습니다 — 다시 눌러 주세요.', 'error'); }); }
+          else if (k === 'nexpre'){ var off = b.getAttribute('data-off') !== '1'; var t0_ = b.textContent; b.disabled = true; b.textContent = off ? '끄는 중…' : '켜는 중…'; /* [2026-12-03 B2] 누른 즉시 표시 */ callGas('case_proc', { caseId: c.id, step: 'nexPreread', off: off, by: '세무사님' }).then(function(res){ if (typeof window.nxAiToast_ === 'function') window.nxAiToast_((res && res.message) || (off ? '넥스 미리 읽기를 껐습니다.' : '넥스 미리 읽기를 켰습니다.')); loadNow(); }).catch(function(e){ b.disabled = false; b.textContent = t0_; alert('바꾸지 못했습니다: ' + nxErrText_(e)); }); } // [2026.10.28 감시] 사건별 스위치
           else if (k === 'ai'){ if (typeof window.nxOpenSideAI_ === 'function') window.nxOpenSideAI_(); try { if (typeof nxAiConv !== 'undefined' && nxAiConv.caseId !== c.id && typeof nxAiSwitchToCase_ === 'function') nxAiSwitchToCase_(c).then(function(m){ if (m && typeof nxAiToast_ === 'function') nxAiToast_(m); }); } catch (e) {} } // [2026-11-12 3차 35] 보던 사건이 넥스 창에 안 이어져 「사건 연결」을 다시 골라야 했다 → [2026-11-13 세무사님 "왜 채팅은 가져오지 않는가?"] 그 사건의 지난 대화까지 이어 열고(없으면 연결), 자료 칸도 그 사건으로 // 바로 펼치면 같은 클릭의 "바깥 누르면 접기"가 곧장 접는다 — 한 박자 늦게 펼치는 공용 함수로
           else if (k === 'writer'){ if (typeof goToReportWriter_ === 'function') goToReportWriter_(c.id, r.검토서 && r.검토서.파일 ? { fileId: r.검토서.파일 } : undefined); }
           else if (k === 'fin'){ if (typeof window.nxFinMergeOpen_ === 'function') window.nxFinMergeOpen_(c.id, c.사건명 || c.고객명 || ''); }
           else if (k === 'poawriter'){ if (typeof goToReportWriter_ === 'function') goToReportWriter_(c.id); }
-          else if (k === 'poasub'){ var rv = b.getAttribute('data-revoke') === '1'; b.disabled = true; callGas('poa_submitted', { caseId: c.id, revoke: rv }).then(function(res){ if (!res || !res.ok){ b.disabled = false; alert((res && res.error) || '적지 못했습니다.'); return; } if (typeof window.nxAiToast_ === 'function') window.nxAiToast_((rv ? '위임해지' : '위임장') + ' 제출일을 장부에 적었습니다.'); loadNow(); }).catch(function(e){ b.disabled = false; alert('적지 못했습니다: ' + nxErrText_(e)); }); }
+          else if (k === 'poasub'){ var rv = b.getAttribute('data-revoke') === '1'; var tp_ = b.textContent; b.disabled = true; b.textContent = '적는 중…'; /* [2026-12-03 B2] */ callGas('poa_submitted', { caseId: c.id, revoke: rv }).then(function(res){ if (!res || !res.ok){ b.disabled = false; b.textContent = tp_; alert((res && res.error) || '적지 못했습니다.'); return; } if (typeof window.nxAiToast_ === 'function') window.nxAiToast_((rv ? '위임해지' : '위임장') + ' 제출일을 장부에 적었습니다.'); loadNow(); }).catch(function(e){ b.disabled = false; alert('적지 못했습니다: ' + nxErrText_(e)); }); }
           else if ((k === 'scope' || k === 'read') && typeof goToDocsTool_ === 'function') goToDocsTool_(c, k); // [2026.10.31] 도구는 증빙확보에
         }); });
       }).catch(function(e){ nowEl.innerHTML = '<span style="color:var(--sub);">현황을 보지 못했습니다: ' + esc(e && e.message || e) + '</span>'; });
@@ -10099,7 +10147,7 @@ function nxMdOpenWindow(title, src, opts){
     // ── 아래는 처리개요 GAS 도구 칸에 있던 코드 그대로(반영 현황표·사건 장부·칸 값 고치기) ──
     document.getElementById('chGasStatusBtn').addEventListener('click', function(){
       if (!tokOk()) return;
-      body.innerHTML = '<div class="log-empty">반영 현황표 만드는 중…</div>';
+      body.setAttribute('data-lg-tab', ''); body.innerHTML = '<div class="log-empty">반영 현황표 만드는 중…</div>';
       callGas('case_proc', { caseId: c.id, step: 'status', by: '세무사님' }).then(function(r){
         if (!r || r.error || !Array.isArray(r.rows)){ body.innerHTML = '<div class="log-empty">현황표를 만들지 못했습니다: ' + esc((r && r.error) || '응답 없음') + '</div>'; return; }
         body.innerHTML = '<div style="overflow-x:auto;"><table class="ch-gas-table" style="border-collapse:collapse; font-size:12.5px; white-space:nowrap;"><tr><th style="text-align:left;padding:3px 8px;">구분</th><th style="text-align:left;padding:3px 8px;">항목</th><th style="text-align:left;padding:3px 8px;">상태</th><th style="text-align:left;padding:3px 8px;">값·출처</th></tr>' +
@@ -10112,7 +10160,7 @@ function nxMdOpenWindow(title, src, opts){
     var lgFail_ = function(what, r){ body.innerHTML = '<div class="log-empty">' + what + ' 못 했습니다: ' + esc((r && (r.error || r.오류)) || '응답 없음') + '</div>'; };
     document.getElementById('chFactMapBtn').addEventListener('click', function(){
       if (!tokOk()) return;
-      body.innerHTML = '<div class="log-empty">사실 지도 그리는 중…</div>';
+      body.setAttribute('data-lg-tab', ''); body.innerHTML = '<div class="log-empty">사실 지도 그리는 중…</div>';
       callGas('case_proc', { caseId: c.id, step: 'factMap', by: '세무사님' }).then(function(r){
         if (!r || r.error || !r.ok) return lgFail_('사실 지도를 그리지', r);
         var g = r.고리 || {}, m = r.지표 || {}, blank = r.빈칸 || [], diff = r.어긋남 || [];
@@ -10146,7 +10194,7 @@ function nxMdOpenWindow(title, src, opts){
     });
     document.getElementById('chIssueBundleBtn').addEventListener('click', function(){
       if (!tokOk()) return;
-      body.innerHTML = '<div class="log-empty">남은 질문 읽는 중…</div>';
+      body.setAttribute('data-lg-tab', ''); body.innerHTML = '<div class="log-empty">남은 질문 읽는 중…</div>';
       callGas('case_proc', { caseId: c.id, step: 'issueBundle', by: '세무사님' }).then(function(r){
         if (!r || r.error || !r.ok) return lgFail_('질문 목록을 읽지', r);
         var qs = r.질문목록 || [];
@@ -10174,8 +10222,12 @@ function nxMdOpenWindow(title, src, opts){
     //  세무사님 원문: "확보할 수 있는 정보를 최대한 확보하고, 확보된 정보를 최대한 활용해서 사건처리를 하자는 것이고, 부족한 정보는 물어보거나 확보할 증빙으로 분류하자는 거 아닌가? 확인되지 않은 정보중에 추정치나 가정치를 넣어서 진행할 수도 있고"
     document.getElementById('chLedgerBtn').addEventListener('click', function(){
       if (!tokOk()) return;
-      body.innerHTML = '<div class="log-empty">사실(장부)를 읽는 중…</div>';
-      var reload = function(){ window.nxLgNoCache_ = true; document.getElementById('chLedgerBtn').click(); if (typeof window.chGasReloadNow_ === 'function') window.chGasReloadNow_(); };
+      // [2026-12-03 체감속도 4차] 고친 뒤 다시 읽을 때는 화면을 비우지 않는다 — 보이던 장부를 그대로 두고(단추만 막고 「새 값을 받는 중」 띠) 서버 답이 오면 바꿔 그린다
+      var lgKeep = !!window.nxLgKeep_ && body.getAttribute('data-lg-tab') === 'ledger' && body.children.length && !body.querySelector(':scope > .log-empty'); window.nxLgKeep_ = false;
+      if (lgKeep && typeof nxStaleMark_ === 'function'){ nxStaleClear_(body); nxStaleMark_(body, Date.now()); }
+      else body.innerHTML = '<div class="log-empty">사실(장부)를 읽는 중…</div>';
+      body.setAttribute('data-lg-tab', 'ledger');
+      var reload = function(){ window.nxLgNoCache_ = true; window.nxLgKeep_ = true; document.getElementById('chLedgerBtn').click(); if (typeof window.chGasReloadNow_ === 'function') window.chGasReloadNow_(); };
       var call = function(payload, okMsg){ return callGas('case_proc', Object.assign({ caseId: c.id, by: '세무사님' }, payload)).then(function(res){ if (!res || res.error || res.ok === false){ showToast((res && (res.error || res.message)) || '하지 못했습니다.', 'error'); return null; } showToast(res.message || okMsg || '했습니다.', 'success'); return res; }).catch(function(e){ showToast('오류: ' + nxErrText_(e), 'error'); return null; }); };
       var STATE_KO = { 물어볼것: '❓ 물어볼 것', 증빙받을것: '📎 증빙 받을 것', 추정: '≈ 추정', 확정: '✅ 확정', 보류: '⏸ 보류', 무시: '— 무시' };
       var KIND_KO = { 세무사님: '세무사님', 넥스: '넥스', 서류: '서류', 규칙: '규칙', 추정: '추정', 계산: '계산' };
@@ -10777,9 +10829,13 @@ function nxMdOpenWindow(title, src, opts){
     });
     document.getElementById('chGasFixBtn').addEventListener('click', function(){
       if (!tokOk()) return;
-      body.innerHTML = '<div class="log-empty">정한 값·고침 기록을 읽는 중…</div>';
+      var fxKeep = !!window.nxLgKeep_ && body.getAttribute('data-lg-tab') === 'fix' && body.children.length && !body.querySelector(':scope > .log-empty'); window.nxLgKeep_ = false; // [2026-12-03 체감속도 4차] 고친 뒤엔 비우지 않음(위 장부와 같음)
+      if (fxKeep && typeof nxStaleMark_ === 'function'){ nxStaleClear_(body); nxStaleMark_(body, Date.now()); }
+      else body.innerHTML = '<div class="log-empty">정한 값·고침 기록을 읽는 중…</div>';
+      body.setAttribute('data-lg-tab', 'fix');
       var FIX_TARGETS = [['calc:a0.assetType', '과세대상 구분(house=주택 / other=그 외 / presale_right=분양권)'], ['expenses', '필요경비(항목 여러 개: "취득세 3,583,600원, 법무사수수료 385,000원")'], ['trTaxFee', '신고 세무비용(원)'], ['ov:사건분류', '사건분류(1세대1주택 비과세 / 2주택 중과 / 비사업용 토지(중과) / 일반 …)'], ['calc:c0.totalPrice', '양도가액(원)'], ['calc:a0.acquisitionPrice', '취득가액(원)'], ['calc:a0.acquisitionDate', '취득일(yyyy-mm-dd)'], ['calc:a0.assetLocation', '소재지'], ['calc:seller.name', '양도인 성명'], ['calc:c0.buyer.relation', '양수인 관계'], ['base', '기준일(양도일·증여일·상속개시일, yyyy-mm-dd)']];
       callGas('case_proc', { caseId: c.id, step: 'fixView' }).then(function(r){
+        if (typeof nxStaleClear_ === 'function') nxStaleClear_(body);
         if (!r || r.error || !r.ok){ body.innerHTML = '<div class="log-empty">정한 값을 읽지 못했습니다: ' + esc((r && r.error) || '응답 없음') + '</div>'; return; }
         var vals = r.정한값 || [], hist = r.고침기록 || [];
         var opts = FIX_TARGETS.map(function(t){ return '<option value="' + esc(t[0]) + '">' + esc(t[1]) + '</option>'; }).join('');
@@ -10796,7 +10852,7 @@ function nxMdOpenWindow(title, src, opts){
         body.innerHTML = h;
         var sel = document.getElementById('chFixTarget'), val = document.getElementById('chFixValue'), why = document.getElementById('chFixWhy');
         Array.prototype.forEach.call(body.querySelectorAll('button[data-fix-pick]'), function(b){ b.addEventListener('click', function(){ var k = b.getAttribute('data-fix-pick'); if (!Array.prototype.some.call(sel.options, function(o){ return o.value === k; })){ var o = document.createElement('option'); o.value = k; o.textContent = k; sel.appendChild(o); } sel.value = k; val.focus(); }); });
-        var reload = function(){ document.getElementById('chGasFixBtn').click(); if (typeof window.chGasReloadNow_ === 'function') window.chGasReloadNow_(); };
+        var reload = function(){ window.nxLgKeep_ = true; document.getElementById('chGasFixBtn').click(); if (typeof window.chGasReloadNow_ === 'function') window.chGasReloadNow_(); };
         document.getElementById('chFixGo').addEventListener('click', function(){
           var target = sel.value, v = val.value.trim();
           if (!v){ showToast('새 값을 적어 주세요.', 'warning'); return; }
@@ -10814,13 +10870,13 @@ function nxMdOpenWindow(title, src, opts){
             showToast(res.message || '되돌렸습니다.', 'success'); reload();
           }).catch(function(e){ showToast('되돌리는 중 오류: ' + nxErrText_(e), 'error'); b.disabled = false; });
         }); });
-      }).catch(function(e){ body.innerHTML = '<div class="log-empty">정한 값을 읽지 못했습니다: ' + esc(e && e.message || e) + '</div>'; });
+      }).catch(function(e){ if (typeof nxStaleClear_ === 'function') nxStaleClear_(body); body.innerHTML = '<div class="log-empty">정한 값을 읽지 못했습니다: ' + esc(e && e.message || e) + '</div>'; });
     });
 
     // 「판단 재료」 탭 — [2026.10.31] 날것 글 덩어리 대신 표로(보기만 — 서버는 기록부에 줄을 남기지 않는다)
     document.getElementById('chGasFactsBtn').addEventListener('click', function(){
       if (!tokOk()) return;
-      body.innerHTML = '<div class="log-empty">서류에서 모은 판단 재료를 정리하는 중…</div>';
+      body.setAttribute('data-lg-tab', ''); body.innerHTML = '<div class="log-empty">서류에서 모은 판단 재료를 정리하는 중…</div>';
       nxCacheFirstOnce_('case_proc', { caseId: c.id, step: 'facts' }).then(function(r){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
         if (!r || r.error || !r.재료){ body.innerHTML = '<div class="log-empty">판단 재료를 만들지 못했습니다: ' + esc((r && r.error) || '응답 없음') + '</div>'; return; }
         var flat = function(x){ return JSON.stringify(x).replace(/[{}"\[\]]/g, ''); };
@@ -11288,7 +11344,7 @@ function nxMdOpenWindow(title, src, opts){
       lsResultItems = [];
       var searchGen = lsGeneration_;
       Promise.all(cats.map(function(category){
-        return callGas('law_search_precedent', { category: category, query: fullQuery })
+        return (window.nxLookup_ || callGas)('law_search_precedent', { category: category, query: fullQuery })
           .then(function(res){ return { category: category, res: res }; })
           .catch(function(err){ return { category: category, res: { error: err && err.message ? err.message : String(err) } }; });
       })).then(function(all){
@@ -13056,10 +13112,16 @@ function nxMdOpenWindow(title, src, opts){
     if (selectedClientId === id){ selectedClientId = null; clientDetail.innerHTML = '<div class="explorer-status">고객 등록이 서버에 닿지 않았습니다 — 화면 아래 「다시 보내기」를 눌러 주세요.</div>'; }
   }
 
+  var ccLoadSeq_ = 0;
   function loadClients(){
-    clientList.innerHTML = '<div class="log-empty">불러오는 중…</div>';
+    // [2026-12-03 연 뒤 속도 C1] 찾는 글자를 칠 때마다 서버를 부르던 것(글자마다 목록이 「불러오는 중」으로 비고 4~7초)을, 함께 쓰는 명단(이 창이 가진 것·바로 옴)에서
+    //  바로 거른다 — 서버의 찾기와 같은 규칙: 성명에 그 글자가 들어 있는 고객만(gs-light client_getClients). 가진 목록이 있으면 비우지 않는다.
+    if (!clients.length) clientList.innerHTML = '<div class="log-empty">불러오는 중…</div>';
     var ccSearch_ = clientSearchInput ? clientSearchInput.value.trim() : '';
-    callGas('client_get_clients', ccSearch_ ? { search: ccSearch_ } : {}).then(function(res){ // [2026-12-02 여는 속도] 찾는 글자가 없으면 함께 쓰는 명단(기기 사본 먼저, 새 값은 뒤에서 — script.html callGas)
+    var ccSeqNow_ = ++ccLoadSeq_;
+    callGas('client_get_clients', {}).then(function(res){
+      if (ccSeqNow_ !== ccLoadSeq_) return; // 그사이 다시 불러옴 — 늦게 온 답이 새 목록을 덮지 않게
+      if (res && res.clients && ccSearch_) res.clients = res.clients.filter(function(c){ return String(c.성명 || '').indexOf(ccSearch_) !== -1; }); // [2026-12-02 여는 속도] 찾는 글자가 없으면 함께 쓰는 명단(기기 사본 먼저, 새 값은 뒤에서 — script.html callGas)
       if (res.error || res.success === false){
         clientList.innerHTML = '<div class="log-empty">' + escapeHtml(res.error || res.message || '불러오지 못했습니다.') + '</div>';
         return;
@@ -13102,7 +13164,6 @@ function nxMdOpenWindow(title, src, opts){
   // [2026-12-02 여는 속도] 지난 명단으로 먼저 그린 뒤 새 명단이 와서 다르면 다시 그린다(찾는 글자가 있을 땐 서버를 다시 부르게 되므로 건드리지 않음)
   document.addEventListener('nx-lists-fresh', function(e){
     if (!e.detail || e.detail.list !== 'clients' || !clients.length) return;
-    if (clientSearchInput && clientSearchInput.value.trim()) return;
     try { loadClients(); } catch (er) {}
   });
 
@@ -13338,6 +13399,13 @@ function nxMdOpenWindow(title, src, opts){
   // 아예 없다.
   function renderClientDetail(c, container){
     container = container || clientDetail;
+    // [2026-12-03 체감속도 4차] 같은 고객을 다시 그릴 때(저장 뒤)는 사건·흐름·돈 세 칸을 「불러오는 중」으로 비우지 않는다 — 보이던 내용을 그대로 두고 서버 답이 오면 바뀐다
+    var ccKeep_ = null;
+    if (container.dataset.ccShown === String(c.id)){
+      ccKeep_ = {};
+      ['ccLogList', 'ccFlow', 'ccPaymentList', 'ccMoneySum'].forEach(function(id){ var el = container.querySelector('#' + id); if (el && !el.querySelector('.log-empty')) ccKeep_[id] = el.innerHTML; });
+    }
+    container.dataset.ccShown = String(c.id);
     container.innerHTML =
       // [2026.11.01 화면 정비] 세무사님 "정보·도구 유기적 배치" — 이름표 없이 칸만 늘어서 무엇이 무슨 칸인지 몰랐던 것을
       //  이름표 붙은 두 줄로(① 성명·구분 + 저장·문자·삭제 ② 전화·주소·주민번호), 추가 연락처는 그 아래. 칸 id는 그대로.
@@ -13373,6 +13441,7 @@ function nxMdOpenWindow(title, src, opts){
       '<div id="ccPaymentList" class="log-list"><div class="log-empty">불러오는 중…</div></div>' +
       '<div id="ccNewPaymentFormWrap" style="display:none; margin-top:10px; gap:6px; flex-wrap:wrap; align-items:center;"></div>' +
       '</div></div>';
+    if (ccKeep_) Object.keys(ccKeep_).forEach(function(id){ var el = container.querySelector('#' + id); if (el) el.innerHTML = ccKeep_[id]; });
 
     container.querySelector('#ccEditPhone').addEventListener('input', function(e){ e.target.value = formatPhoneInput_(e.target.value); });
     var ccEditExtraList = ccWireExtraContacts_('ccEditExtra', c.추가연락처, container);
@@ -14322,8 +14391,7 @@ function nxMdOpenWindow(title, src, opts){
     apply_(row);
   }
   function colReloadQuiet_(){
-    var search = document.getElementById('colSearchInput').value.trim();
-    var fetchPayload = search ? { search: search } : {};
+    var fetchPayload = {}; // [2026-12-03 연 뒤 속도 C1] 찾는 글자는 서버로 보내지 않고 받은 목록에서 바로 거른다(colRenderList_)
     fetchPayload.includeMerged = true;
     nxSwr_('client_get_consult_logs', fetchPayload, function(){ colReloadQuiet_(); }).then(function(res){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
       if (!res || res.error || res.success === false) return;
@@ -14333,9 +14401,8 @@ function nxMdOpenWindow(title, src, opts){
   }
 
   function loadCollections_(){
-    colList.innerHTML = '<div class="spinner">불러오는 중…</div>';
-    var search = document.getElementById('colSearchInput').value.trim();
-    var fetchPayload = search ? { search: search } : {};
+    if (!colLogsCache_.length) colList.innerHTML = '<div class="spinner">불러오는 중…</div>'; // 가진 목록이 있으면 비우지 않는다
+    var fetchPayload = {}; // [2026-12-03 연 뒤 속도 C1] 찾는 글자는 서버로 보내지 않고 받은 목록에서 바로 거른다(colRenderList_)
     // 중복으로 자동 정리된 기록도 이 화면에서만은 같이 받아온다(흐리게 표시 + 되돌리기
     // 위해) — 다른 화면(대시보드·고객관리·처리개요)은 이 옵션 없이 그대로 호출하므로
     // 자동으로 안 보이고 집계에도 안 잡힌다.
@@ -14351,11 +14418,15 @@ function nxMdOpenWindow(title, src, opts){
   }
 
   function colRenderList_(){
+    // [2026-12-03 연 뒤 속도 C1] 글자를 칠 때마다 서버를 부르던 찾기(글자마다 목록이 「불러오는 중」으로 비고 4~7초)를 받은 목록에서 바로 거른다.
+    //  서버의 찾기와 같은 규칙: 고객명에 그 글자가 들어 있는 줄만.
+    var colQ_ = document.getElementById('colSearchInput').value.trim();
+    var colAll_ = colQ_ ? colLogsCache_.filter(function(l){ return String(l.고객명 || '').indexOf(colQ_) !== -1; }) : colLogsCache_;
     var from = document.getElementById('colFromDate').value;
     var to = document.getElementById('colToDate').value;
     var fv = document.getElementById('colSourceFilter').value;
     var unlinkedOnly = /unlinked/.test(fv), sourceFilter = fv.replace(/-?unlinked/, '');
-    var logs = colLogsCache_.filter(function(l){
+    var logs = colAll_.filter(function(l){
       if (from && String(l.날짜 || '') < from) return false;
       if (to && String(l.날짜 || '') > to) return false;
       // 사건 하나에 이론상 발행자료 1건+다운자료(승인번호 있음) 1건, 총 2건이 있어야 한다 —
@@ -14380,17 +14451,17 @@ function nxMdOpenWindow(title, src, opts){
       // 있게, 지금 걸려있는 종류 필터와 무관하게 전체 데이터 안에 실제로 승인번호 있는
       // 기록(다운자료)이 몇 건인지 항상 같이 보여준다 — 0건이면 진짜로 그 화면엔 없는
       // 것이고, 0건이 아닌데 목록에 안 뜬다면 필터/렌더링 쪽 문제로 좁혀진다.
-      var totalDownloadCount = colLogsCache_.filter(function(l){ return l.승인번호; }).length;
-      colList.innerHTML = '<div class="empty-row">조건에 맞는 수금 내역이 없습니다. (참고: 전체 ' + colLogsCache_.length + '건 중 승인번호 있는 다운자료 ' + totalDownloadCount + '건)</div>';
+      var totalDownloadCount = colAll_.filter(function(l){ return l.승인번호; }).length;
+      colList.innerHTML = '<div class="empty-row">조건에 맞는 수금 내역이 없습니다. (참고: 전체 ' + colAll_.length + '건 중 승인번호 있는 다운자료 ' + totalDownloadCount + '건)</div>';
       summaryEl.textContent = '';
       return;
     }
     var total = activeLogs.reduce(function(s, l){ return s + (Number(l.금액) || 0); }, 0);
-    var unlinkedCount = colLogsCache_.filter(function(l){ return !l.고객ID && !l.중복정리; }).length;
+    var unlinkedCount = colAll_.filter(function(l){ return !l.고객ID && !l.중복정리; }).length;
     // [2026.09.19] 지금 어떤 필터가 걸려있든, 전체 데이터 안에 승인번호 있는(다운자료) 기록이
     // 몇 건인지 항상 같이 보여준다 — "다운자료가 안 보인다"는 신고가 오면 이 숫자만으로도
     // "애초에 이 화면이 아는 다운자료가 0건인지" vs "있는데 화면에 안 뜨는지"를 바로 구분한다.
-    var totalDownloadCount = colLogsCache_.filter(function(l){ return l.승인번호; }).length;
+    var totalDownloadCount = colAll_.filter(function(l){ return l.승인번호; }).length;
     summaryEl.textContent = activeLogs.filter(function(l){ return Number(l.금액) || 0; }).length + '건 · 합계 ' + colAmountText_(total) + (unlinkedCount ? ' · 미연결 ' + unlinkedCount + '건' : '');
     // [2026.10.31] 점검용 숫자는 줄에서 빼 마우스를 올리면 보이게 · [2026-11-14] 좁은 화면에서 제목 줄에 다 안 들어가면 … 으로 줄어드므로(제목 줄 틀 .h-text) 요약 글 전체도 함께
     summaryEl.title = summaryEl.textContent + '\n전체 다운자료(승인번호 있는 기록) ' + totalDownloadCount + '건 — 필터와 상관없이 센 수';
@@ -14704,7 +14775,7 @@ function nxMdOpenWindow(title, src, opts){
     document.getElementById('colNewCancel').click();
   });
 
-  document.getElementById('colSearchInput').addEventListener('input', loadCollections_);
+  document.getElementById('colSearchInput').addEventListener('input', function(){ if (colLogsCache_.length) colRenderList_(); else loadCollections_(); }); // [2026-12-03 C1] 받은 목록에서 바로
   document.getElementById('colFromDate').addEventListener('change', colRenderList_);
   document.getElementById('colToDate').addEventListener('change', colRenderList_);
   document.getElementById('colSourceFilter').addEventListener('change', function(){
@@ -15556,6 +15627,12 @@ function nxMdOpenWindow(title, src, opts){
     return tid;
   }
   function docsTempDrop_(tid){ if (tid) docsListEdit_([tid], function(){ return null; }); }
+  // [2026-12-03 연 뒤 속도 B1] 서버가 만들었다고 답하면(번호·이름이 옴) 「만드는 중/올리는 중」 줄을 그 자리에서 진짜 줄로 바꾼다 —
+  //  예전엔 답을 받고도 목록을 한 번 더 받아 올 때까지(서버 한 번 더, 7초쯤) 임시 줄이 남아 열 수도 고를 수도 없었다. 나머지 칸(크기·고친 때)은 뒤에서 목록을 다시 받아 맞춘다.
+  function docsTempReal_(tid, res, extra){
+    if (!tid || !res || !res.id) return;
+    docsListEdit_([tid], function(x){ return Object.assign(x, { id: res.id, name: res.name || String(x.name).replace(/ \([^()]*…\)$/, ''), url: res.url || x.url || '', modifiedTime: new Date().toISOString() }, extra || {}); });
+  }
 
   // ============================================================
   // [2026.09] "사건처리는 이 사건의 대시보드, 실제 증빙 파일 작업은 증빙관리에서" 원칙에 따라
@@ -16576,7 +16653,15 @@ function nxMdOpenWindow(title, src, opts){
       var def = (docsPath[docsPath.length - 1] || '서류') + '_묶음.zip';
       nxPrompt_('묶은 압축 파일 이름(이 폴더에 넣습니다):', def, '묶어 압축').then(function(nm){ if (!nm) return; nm = nm.trim(); if (!/\.zip$/i.test(nm)) nm += '.zip'; nxFV.zipFiles(fs, nm, docsCurrentListing && docsCurrentListing.folderId); }); });
     var list = document.getElementById('docsList');
-    if (list && typeof nxFV !== 'undefined') nxFV.attachDrop(list.parentElement || list, function(){ return docsCurrentListing && docsCurrentListing.folderId ? { folderId: docsCurrentListing.folderId } : (docsPath ? { path: docsPath } : null); }, function(){ docsReloadQuiet_(); });
+    if (list && typeof nxFV !== 'undefined') nxFV.attachDrop(list.parentElement || list, function(){
+      var t = docsCurrentListing && docsCurrentListing.folderId ? { folderId: docsCurrentListing.folderId } : (docsPath ? { path: docsPath } : null);
+      if (!t) return null;
+      var fid0 = docsCurrentListing ? docsCurrentListing.folderId : ''; // 올리는 사이 다른 폴더로 옮겼으면 그 폴더 목록엔 손대지 않는다
+      var here = function(){ return !!docsCurrentListing && docsCurrentListing.folderId === fid0; };
+      t.onFile = function(file){ return here() ? docsTempRow_('file', file.name, '올리는 중') : null; };
+      t.onFileDone = function(tid, res, file){ if (!tid || !here()) return; if (res) docsTempReal_(tid, res, { mimeType: file.type || 'application/octet-stream', size: file.size }); else docsTempDrop_(tid); };
+      return t;
+    }, function(){ docsReloadQuiet_(); });
   })();
 
   function docsSelectedFileObjs_(){
@@ -16687,6 +16772,7 @@ function nxMdOpenWindow(title, src, opts){
     var tid = docsTempRow_('folder', name.trim());
     callGas('createFolder', { path: docsPath, name: name.trim() }).then(function(res){
       if (res.error){ docsTempDrop_(tid); toast('폴더 생성 실패: ' + res.error); return; }
+      docsTempReal_(tid, res, { mimeType: 'application/vnd.google-apps.folder' });
       toast('폴더를 만들었습니다.');
       docsReloadQuiet_();
     }).catch(function(){ docsTempDrop_(tid); toast('폴더 만들기 중 오류가 났습니다.'); });
@@ -16708,6 +16794,7 @@ function nxMdOpenWindow(title, src, opts){
         callGas('uploadFile', { path: docsPath, name: file.name, mimeType: file.type || 'application/octet-stream', base64Data: base64 }).then(function(res){
           remaining--;
           if (res.error){ docsTempDrop_(tid); toast('업로드 실패(' + file.name + '): ' + res.error); }
+          else docsTempReal_(tid, res, { mimeType: file.type || 'application/octet-stream', size: file.size });
           if (remaining === 0){ toast('업로드를 마쳤습니다.'); docsReloadQuiet_(); }
         }).catch(function(){ remaining--; docsTempDrop_(tid); toast('업로드 실패(' + file.name + ') — 다시 올려 주세요.'); if (remaining === 0) docsReloadQuiet_(); });
       };
@@ -33454,7 +33541,7 @@ function tcFetchHoListForDongInput_(buildingKey, dongNm, dongInputEl, onResult){
   const datalistEl = document.getElementById(hoListId);
   if (!datalistEl) return;
   datalistEl.innerHTML = '<option value="조회 중…">';
-  callGas('searchAddressHo', {
+  (window.nxLookup_ || callGas)('searchAddressHo', {
     admCd: buildingKey.admCd, rnMgtSn: buildingKey.rnMgtSn, udrtYn: buildingKey.udrtYn || '0',
     buldMnnm: buildingKey.buldMnnm, buldSlno: buildingKey.buldSlno || '0', dongNm: dongNm
   }).then(function(data){
@@ -33499,7 +33586,7 @@ function openAddressSearchModal_(onPick, defaultKeyword){
     const listBox = overlay.querySelector('#addrSearchList');
     if (!keyword){ listBox.innerHTML = '<div class="taxcalc-evidence-empty">검색어를 입력하세요.</div>'; return; }
     listBox.innerHTML = '<div class="taxcalc-evidence-empty">검색 중…</div>';
-    callGas('searchAddress', { keyword: keyword }).then(function(data){
+    (window.nxLookup_ || callGas)('searchAddress', { keyword: keyword }).then(function(data){
       if (data.error){ listBox.innerHTML = '<div class="taxcalc-evidence-empty">' + data.error.replace(/</g,'&lt;') + '</div>'; return; }
       const juso = data.juso || [];
       if (!juso.length){ listBox.innerHTML = '<div class="taxcalc-evidence-empty">검색 결과가 없습니다.</div>'; return; }
@@ -36132,7 +36219,7 @@ function openRealPriceModal_(lawdCd, onPick){
     const dealYm = overlay.querySelector('#realPriceYm').value.trim();
     const listBox = overlay.querySelector('#realPriceList');
     listBox.innerHTML = '<div class="taxcalc-evidence-empty">조회 중…</div>';
-    callGas('lookupRealPrice', { lawdCd: lawdCd, dealYm: dealYm }).then(function(data){
+    (window.nxLookup_ || callGas)('lookupRealPrice', { lawdCd: lawdCd, dealYm: dealYm }).then(function(data){
       if (data.error){ listBox.innerHTML = '<div class="taxcalc-evidence-empty">' + data.error.replace(/</g,'&lt;') + '</div>'; return; }
       const items = data.items || [];
       if (!items.length){ listBox.innerHTML = '<div class="taxcalc-evidence-empty">해당 월 거래 내역이 없습니다.</div>'; return; }
@@ -36284,7 +36371,7 @@ function tcRememberAutoField_(id, el, screen, field, src){
 }
 function tcSendCorrections_(items){
   if (!items.length || typeof callGas !== 'function') return;
-  try { callGas('corr_log', { items: items }).catch(function(){}); } catch (e) {}
+  try { callGas('corr_log', { _bg: 1, items: items }).catch(function(){}); } catch (e) {}
   // [2026.10.22 작업 기록부] 자동으로 채운 값을 세무사님이 직접 고치신 칸 — 사건 기록부에 한 줄(넥스가 이어 받을 때 손대신 칸을 알게). 칸 이름은 화면 이름표로
   try { var lab = Object.assign({}, typeof TRANSFER_AI_FIELD_LABELS === 'object' ? TRANSFER_AI_FIELD_LABELS : {}, typeof GIFT_AI_FIELD_LABELS === 'object' ? GIFT_AI_FIELD_LABELS : {}); var names = items.map(function(x){ return lab[x.field] || ''; }); var known = names.filter(Boolean); var rest = names.length - known.length; tcWorkLog_('계산기 칸 고침', (known.length ? known.slice(0, 8).join(', ') : '') + (rest ? (known.length ? ' 외 ' : '') + rest + '칸' : '') + ' — 자동으로 채운 값을 직접 고치심'); } catch (e) {}
 }
@@ -36515,7 +36602,7 @@ function tcAfterServerFill_(caseId){
     if (!c || tcSelectedId !== caseId) return;
     tcCurrentCase = c;
     tcApplyOverviewToInputs_(c); tcApplyOverviewToTransfer_(c); tcApplyOverviewToSellers_(c); tcApplyOverviewToValuationAssets_(c); tcApplyOverviewToHeirs_(c); tcApplyOverviewToGiftParties_(c); tcApplyCaseBaseDate_(c); tcApplyGiftRelation_(c); tcSyncContractParties_(c);
-    tcLoadTransferCalcIn_(c).then(function(ok){ showToast('⚡ 장부 값으로 계산기 칸을 채웠습니다(0원)' + (ok ? ' — 양도 계산기 입력 포함' : ''), 'success'); tcWorkLog_('계산기 칸 채우기(GAS)', (c.세목 || '') + ' 장부 값 반영'); });
+    tcLoadTransferCalcIn_(c, true).then(function(ok){ showToast('⚡ 장부 값으로 계산기 칸을 채웠습니다(0원)' + (ok ? ' — 양도 계산기 입력 포함' : ''), 'success'); tcWorkLog_('계산기 칸 채우기(GAS)', (c.세목 || '') + ' 장부 값 반영'); });
   }).catch(function(e){ showToast('사건 값을 다시 받지 못했습니다: ' + nxErrText_(e), 'error'); });
 }
 // 다른 화면(증빙확보 상자의 "세액계산에서 칸 채우기")에서 — 이 사건으로 세액계산을 열고 칸 채우기를 띄운다
@@ -49742,11 +49829,17 @@ function tcApplyGiftAssets_(assets){
   if (typeof renderValuationAssetList === 'function') renderValuationAssetList('giftValuationList', giftValuationAssets_());
   return true;
 }
-function tcLoadTransferCalcIn_(caseObj){
+// [2026-12-03 체감속도 4차] 사건을 고른 뒤 장부 값(서버 답 7초+)이 오기 전에 칸을 치시면, 늦게 온 답이 친 값을 통째로 덮어 지웠다 —
+//  기다리는 사이 세액계산 화면에서 손으로 친 것이 있으면 덮지 않고 알린다(「칸 채우기」를 직접 누르신 때(force)는 예전대로 덮음)
+var tcTypedSeq_ = 0;
+document.addEventListener('input', function(e){ if (e.isTrusted && e.target && e.target.closest && e.target.closest('#view-taxcalc')) tcTypedSeq_++; }, true);
+function tcLoadTransferCalcIn_(caseObj, force){
   if (!caseObj || caseObj.세목 !== 'transfer' || typeof callGas !== 'function') return Promise.resolve(false);
+  var typed0 = tcTypedSeq_;
   return callGas('case_proc', { caseId: caseObj.id, step: 'calcin' }).then(function(r){
     if (!r || !r.state || !Array.isArray(r.state.transferAssets) || !r.state.transferAssets.length) return false;
     if (!tcCurrentCase || tcCurrentCase.id !== caseObj.id) return false;
+    if (!force && tcTypedSeq_ !== typed0){ if (typeof showToast === 'function') showToast('장부의 계산기 입력 값이 도착했지만, 그사이 칸을 고치셔서 덮지 않았습니다 — 장부 값으로 바꾸려면 「칸 채우기」를 눌러 주세요.', 'warning'); return false; }
     var st = JSON.parse(JSON.stringify(r.state));
     transferSellers = Array.isArray(st.transferSellers) && st.transferSellers.length ? st.transferSellers : [{}];
     transferContracts = Array.isArray(st.transferContracts) ? st.transferContracts : [];
@@ -50054,7 +50147,9 @@ function renderTcSavedList_(list){
     row.querySelector('.log-del').addEventListener('click', function(clickEvt){
       clickEvt.stopPropagation();
       var newList = (tcCurrentCase.세액계산결과 || []).filter(function(e){ return e.id !== entry.id; });
-      tcSaveList_(newList);
+      // [2026-12-03 체감속도 4차] 누르면 그 줄을 바로 흐리게(서버 답 7초 동안 아무 변화가 없어 또 누르게 되던 것) — 지워지면 목록이 다시 그려지고, 못 지우면 되살린다
+      row.style.opacity = '.35'; row.style.pointerEvents = 'none';
+      tcSaveList_(newList).then(function(ok){ if (!ok && row.parentNode){ row.style.opacity = ''; row.style.pointerEvents = ''; } });
     });
     wrap.appendChild(row);
   });
@@ -50112,7 +50207,7 @@ function tcCmpRender_(){
 // 새로 매긴 수정일로 로컬 캐시도 같이 갱신해야, 바로 이어서 또 저장할 때 방금 자기가 한 저장
 // 때문에 충돌로 오판하지 않는다.
 // [2026.10.22 작업 기록부] 세무사님 "AI는 내 비서로서…항상 내옆에서 내가 하는 일을 지켜봐야" — 화면에서 직접 쓴 도구를 사건 기록부에 한 줄(0원). 넥스가 지휘 중이면 window.nxWorkBy_='넥스'
-function tcWorkLog_(what, detail){ try { if (typeof tcCurrentCase === 'undefined' || !tcCurrentCase || !tcCurrentCase.id || !sessionStorage.getItem('nxManageSessionToken')) return; callGas('case_proc', { caseId: tcCurrentCase.id, step: 'log', by: window.nxWorkBy_ || '세무사님', what: what, detail: detail || '' }).catch(function(){}); } catch (e) {} }
+function tcWorkLog_(what, detail){ try { if (typeof tcCurrentCase === 'undefined' || !tcCurrentCase || !tcCurrentCase.id || !sessionStorage.getItem('nxManageSessionToken')) return; callGas('case_proc', { caseId: tcCurrentCase.id, step: 'log', _bg: 1, by: window.nxWorkBy_ || '세무사님', what: what, detail: detail || '' }).catch(function(){}); } catch (e) {} }
 // 계산 저장 기록 — 같은 세목 직전 저장보다 세액이 크게 달라지면(100만원 이상·30% 이상) 넥스가 먼저 말을 걸 재료(중요한 순간 ②)
 function tcSaveLog_(entry){
   // [2026.11.01] 견주기는 기본 저장본끼리만 — 경우(안)은 일부러 바꾼 값이라 "세액이 크게 달라짐" 알림 재료가 아니다
@@ -54841,7 +54936,7 @@ async function saveToDrive(){
     // [2026.09 신규] 방금 저장한 내용을 스냅샷으로 남겨둔다 — rwHasUnsavedDriveChanges_가
     // "그 뒤로 또 고쳤는지"를 판단하는 기준이 된다(창 닫기/화면 이동 경고용).
     d.rwDriveSaved_ = content; // [2026.10.22 작업 기록부] 사건 문서를 고쳐 저장하면 사건 기록부에 한 줄 — 넥스가 고친 판에서 이어 받게(파일 id 함께)
-    try { if (rwIdxCase_ && data && sessionStorage.getItem('nxManageSessionToken')) callGas('case_proc', { caseId: rwIdxCase_.id, step: 'log', by: window.nxWorkBy_ || '세무사님', what: '문서 저장', detail: name + (data.fileId || data.id ? ' (파일 ' + (data.fileId || data.id) + ')' : '') }).catch(function(){}); } catch (e) {}
+    try { if (rwIdxCase_ && data && sessionStorage.getItem('nxManageSessionToken')) callGas('case_proc', { caseId: rwIdxCase_.id, step: 'log', _bg: 1, by: window.nxWorkBy_ || '세무사님', what: '문서 저장', detail: name + (data.fileId || data.id ? ' (파일 ' + (data.fileId || data.id) + ')' : '') }).catch(function(){}); } catch (e) {}
     // [2026.10.09 버그수정] 드라이브에 실제로 저장된 파일 이름(예: "자문보고서")을 기억해 둔다 — 발행본(.html)도 같은 이름이어야
     // 처리개요가 원본과 짝지어 "📤 발행됨"으로 보여준다. 예전엔 발행본이 화면 문서명("새 문서.html")으로 올라가 짝이 안 맞았다.
     if (isNew) d.driveBaseName_ = name.replace(/\.(md|html?|htm)$/i, '');
@@ -55458,7 +55553,7 @@ async function rwSaveToFolder_(o){
   const res = await callGas('uploadFile', { name: fileName, folderId: folder.id, base64Data: o.base64Data, mimeType: o.mimeType, replaceSameName: true, noPreread: true });
   if (!res || res.error) throw new Error((res && res.error) || o.label + '를 드라이브에 올리지 못했습니다');
   const c = rwGetSelectedCase_();
-  try { if (c && sessionStorage.getItem('nxManageSessionToken')) callGas('case_proc', { caseId: c.id, step: 'log', by: window.nxWorkBy_ || '세무사님', what: o.label + ' 저장', detail: fileName + (res.updated ? ' (같은 이름 갱신)' : '') + ' — ' + where + ' · 파일 ' + res.id }); } catch (e) {}
+  try { if (c && sessionStorage.getItem('nxManageSessionToken')) callGas('case_proc', { caseId: c.id, step: 'log', _bg: 1, by: window.nxWorkBy_ || '세무사님', what: o.label + ' 저장', detail: fileName + (res.updated ? ' (같은 이름 갱신)' : '') + ' — ' + where + ' · 파일 ' + res.id }); } catch (e) {}
   showToast('「' + fileName + '」을(를) ' + where + '에 ' + (res.updated ? '다시 ' : '') + '저장했습니다.', 'success');
   // 사건 문서 목록(작성관리 콤보)에 방금 생긴 파일이 바로 보이게
   try { const cs = document.getElementById('rwCaseSelect'); if (cs && cs.value && typeof rwRenderCaseReports_ === 'function') rwRenderCaseReports_(cs.value); } catch (e) {}
@@ -56938,7 +57033,15 @@ function rwAiApplyEdit_(id, content){
 
   // [2026.09 신규] "일반메모" 폴더부터 현재 선택된 폴더(currentNotebookPath — 예전 이름 노트북)까지, 없는
   // 단계는 순서대로 만들어가며 최종 경로를 돌려준다.
-  function ensureNotebookFullPath_(){
+  // [2026-12-03 체감속도 4차] 한 번 확인한(만든) 폴더 길은 이 창에서 10분 기억한다 — 저장할 때마다 단계마다 서버에 물어(2~3번·번마다 7초) 저장이 20초 넘게 걸리던 것.
+  //  기억한 길로 올리다 실패하면(그사이 폴더가 지워짐 등) 기억을 지우고 처음부터 확인해 한 번 더 한다(saveAsGeneralMemo_)
+  var memoPathOk_ = {};
+  function ensureNotebookFullPath_(fresh){
+    var mk = JSON.stringify(currentNotebookPath), hit = memoPathOk_[mk];
+    if (!fresh && hit && Date.now() - hit.t < 10 * 60 * 1000) return Promise.resolve(hit.path.slice());
+    return ensureNotebookFullPathRaw_().then(function(path){ memoPathOk_[mk] = { t: Date.now(), path: path.slice() }; return path; });
+  }
+  function ensureNotebookFullPathRaw_(){
     return generalMemoParentPath_().then(function(parentPath){
       var segments = ['일반메모'].concat(currentNotebookPath);
       var chain = Promise.resolve(parentPath);
@@ -56960,21 +57063,28 @@ function rwAiApplyEdit_(id, content){
     var base = String(fileName || '').trim().replace(/\.(md|pdf)$/i, '').replace(/[\\\/:*?"<>|]/g, '_');
     if (!base) return Promise.resolve(false);
     var folderLabel = notebookLabel_(currentNotebookPath);
+    var hasText = !!(content && String(content).trim());
+    var exName = extraFile ? (/\.pdf$/i.test(extraFile.name) ? base + '.pdf' : base + '_' + extraFile.name) : '';
+    // [2026-12-03 체감속도 4차] 글(.md)과 손글씨(.pdf)는 서로 다른 파일이라 함께 올린다(줄지어 올리면 두 배) — 글이 실패하면 그 오류, 파일만 실패하면 「글은 저장됐지만 …」
+    var put = function(targetPath){
+      var pText = hasText ? callGas('uploadFile', { path: targetPath, name: base + '.md', mimeType: 'text/markdown', base64Data: utf8ToBase64(String(content).trim() + '\n') }).then(function(r){ return r || {}; }, function(e){ return { error: nxErrText_(e) }; }) : Promise.resolve({});
+      var pFile = extraFile ? callGas('uploadFile', { path: targetPath, name: exName, mimeType: extraFile.mimeType, base64Data: extraFile.base64Data }).then(function(r){ return r || {}; }, function(e){ return { error: nxErrText_(e) }; }) : Promise.resolve({});
+      return Promise.all([pText, pFile]);
+    };
+    var hadMemo = !!memoPathOk_[JSON.stringify(currentNotebookPath)];
     return ensureNotebookFullPath_().then(function(targetPath){
-      var hasText = !!(content && String(content).trim());
-      var p = hasText ? callGas('uploadFile', { path: targetPath, name: base + '.md', mimeType: 'text/markdown', base64Data: utf8ToBase64(String(content).trim() + '\n') }) : Promise.resolve({});
-      return p.then(function(res){
-        if (res && res.error) throw new Error(res.error);
-        if (!extraFile) return;
-        var exName = /\.pdf$/i.test(extraFile.name) ? base + '.pdf' : base + '_' + extraFile.name;
-        return callGas('uploadFile', { path: targetPath, name: exName, mimeType: extraFile.mimeType, base64Data: extraFile.base64Data }).then(function(res2){
-          if (res2 && res2.error) throw new Error((hasText ? '글은 저장됐지만 ' : '') + '파일(' + exName + ') 저장 실패: ' + res2.error);
-        });
-      }).then(function(){
-        toast('「' + folderLabel + '」에 「' + base + '」(으)로 저장했습니다.');
-        refreshGeneralMemoList();
-        return true;
+      return put(targetPath).then(function(rs){
+        // 기억한 길로 올린 것이 둘 다(또는 하나뿐인 것이) 실패했으면 폴더부터 다시 확인해 한 번 더
+        var allBad = (!hasText || rs[0].error) && (!extraFile || rs[1].error);
+        if (allBad && hadMemo) return ensureNotebookFullPath_(true).then(put);
+        return rs;
       });
+    }).then(function(rs){
+      if (rs[0].error) throw new Error(rs[0].error + (extraFile && !rs[1].error ? ' (파일 ' + exName + '은 저장됨)' : ''));
+      if (rs[1].error) throw new Error((hasText ? '글은 저장됐지만 ' : '') + '파일(' + exName + ') 저장 실패: ' + rs[1].error);
+      toast('「' + folderLabel + '」에 「' + base + '」(으)로 저장했습니다.');
+      refreshGeneralMemoList();
+      return true;
     });
   }
 
@@ -59072,6 +59182,8 @@ function rwAiApplyEdit_(id, content){
     return nxEnsureCaseFolder_(c, '상담 내용을').then(function(cc){
       if (!cc || !cc.폴더ID) return null;
       var entry = memoCaseEntry_(ctx);
+      // [2026-12-03 체감속도 4차] 손글씨 PDF는 의뢰서 글과 다른 파일이라, 의뢰서를 찾고·읽고·쓰는 세 번(줄지어야 함)을 기다리지 않고 함께 올린다
+      var pExtra = ctx.extraFile ? callGas('uploadFile', { folderId: cc.폴더ID, name: ctx.extraFile.name, mimeType: ctx.extraFile.mimeType, base64Data: ctx.extraFile.base64Data }).then(function(r){ return r || {}; }, function(e){ return { error: nxErrText_(e) }; }) : null;
       return callGas('listFolder', { folderId: cc.폴더ID }).then(function(listing){
         if (listing && listing.error) throw new Error(listing.error);
         var reqs = (listing.files || []).filter(function(f){ return /^의뢰서_.*\.md$/i.test(f.name); });
@@ -59085,8 +59197,8 @@ function rwAiApplyEdit_(id, content){
           : callGas('uploadFile', { folderId: cc.폴더ID, name: '의뢰서_상담_' + (cc.고객명 || c.고객명 || '') + '.md', mimeType: 'text/markdown', base64Data: utf8ToBase64(entry) });
         return write.then(function(res){
           if (res && res.error) throw new Error(res.error);
-          if (!ctx.extraFile) return;
-          return callGas('uploadFile', { folderId: cc.폴더ID, name: ctx.extraFile.name, mimeType: ctx.extraFile.mimeType, base64Data: ctx.extraFile.base64Data }).then(function(r2){
+          if (!pExtra) return;
+          return pExtra.then(function(r2){
             if (r2 && r2.error) throw new Error('상담기록은 넣었지만 손글씨 PDF를 넣지 못했습니다: ' + r2.error);
           });
         }).then(function(){ return { case: cc, file: target ? target.name : ('의뢰서_상담_' + (cc.고객명 || c.고객명 || '') + '.md') }; });
@@ -59805,7 +59917,7 @@ function rwAiApplyEdit_(id, content){
         rhNaverPollTimer_ = setInterval(function(){
           tries++;
           if (tries > 40) { rhStopNaverPoll_(); return; } // 최대 약 2분간 확인
-          callGas('naver_check_connected', {}).then(function(r2){
+          callGas('naver_check_connected', { _bg: 1 }).then(function(r2){
             if (r2.connected){ rhStopNaverPoll_(); rhUpdateNaverButtons_(); toast('네이버 연동이 확인되었습니다.'); }
           }).catch(function(){});
         }, 3000);
@@ -59821,7 +59933,7 @@ function rwAiApplyEdit_(id, content){
         rhGooglePollTimer_ = setInterval(function(){
           tries++;
           if (tries > 40) { rhStopGooglePoll_(); return; }
-          callGas('google_blog_check_connected', {}).then(function(r2){
+          callGas('google_blog_check_connected', { _bg: 1 }).then(function(r2){
             if (r2.connected){ rhStopGooglePoll_(); rhUpdateGoogleButtons_(); toast('구글 블로그 연동이 확인되었습니다.'); }
           }).catch(function(){});
         }, 3000);
@@ -59837,7 +59949,7 @@ function rwAiApplyEdit_(id, content){
         rhGoogleBizPollTimer_ = setInterval(function(){
           tries++;
           if (tries > 40) { rhStopGoogleBizPoll_(); return; }
-          callGas('google_biz_check_connected', {}).then(function(r2){
+          callGas('google_biz_check_connected', { _bg: 1 }).then(function(r2){
             if (r2.connected){ rhStopGoogleBizPoll_(); rhUpdateGoogleBizButtons_(); toast('구글 비즈니스 프로필 연동이 확인되었습니다.'); }
           }).catch(function(){});
         }, 3000);
@@ -60534,7 +60646,8 @@ function rwAiApplyEdit_(id, content){
   //  방 줄 마무리(알림 문자 때·안읽음·답 기다림 걷기)는 job 서버가 뒤에서(replyAfter). 작은 서버가 안 되면 job 서버로 다시 — 그래도 안 되면 그 말풍선에 「다시 보내기」.
   function ecSend_(){
     if (EC_.cust) return; // 고객 화면은 보기만
-    var ta = ecEl_('ecText'), t = ta.value.trim(); if (!t || !EC_.pid || !EC_.data) return;
+    var ta = ecEl_('ecText'), t = ta.value.trim(); if (!t || !EC_.pid) return;
+    if (!EC_.data){ showToast('이 방의 글을 받는 중입니다 — 받는 대로(몇 초) 다시 보내 주세요. 적은 글은 칸에 그대로 있습니다.', 'warning'); return; } // [2026-12-03 체감속도 4차] 소리 없이 무시하지 않는다
     var pid = EC_.pid, own = (EC_.data && EC_.data.cases) || [];
     var m = { id: ecMid_(), at: Date.now(), who: 't', text: t, files: [], caseId: own.length === 1 ? own[0].id : '', mark: '', sending: true };
     ta.value = ''; ta.style.height = 'auto'; delete EC_.drafts[pid];
@@ -60799,7 +60912,15 @@ function rwAiApplyEdit_(id, content){
     var d = EC_.data, starts = d.cases.filter(function(c){ return d.caseFolders && d.caseFolders[c.id]; }).map(function(c){ return { id: d.caseFolders[c.id], name: c.name, caseId: c.id }; });
     if (d.consultFolderId) starts.push({ id: d.consultFolderId, name: '1 상담사건(영수증 등)', caseId: '' });
     var caseId = d.cases.length === 1 ? d.cases[0].id : '';
-    var sendIds = function(ids, name){ ecCloseSheet_(); ecAdm_('sendFile', { pid: EC_.pid, fileIds: ids, caseId: caseId }).then(function(){ showToast('「' + name + '」을 보냈습니다.', 'success'); ecLoadRoom_(EC_.pid, true); }).catch(function(e){ showToast('보내지 못했습니다: ' + nxErrText_(e), 'error'); }); };
+    // [2026-12-03 체감속도 4차] 고르면 바로 「보내는 중」 말풍선 — 서버 답(7초+)까지 방에 아무 표시가 없던 것. 보내지면 방을 다시 읽어 진짜 줄로, 못 보내면 말풍선을 지운다
+    var sendTmp = function(name, act, data){
+      ecCloseSheet_();
+      var pid = EC_.pid, tmp = { id: ecMid_(), at: Date.now(), who: 't', text: '📎 ' + name + ' (보내는 중…)', files: [], caseId: caseId, mark: '', sending: true };
+      var off = function(){ if (EC_.data && EC_.pid === pid){ EC_.data.list = EC_.data.list.filter(function(x){ return x !== tmp; }); ecDrawRoom_(); } };
+      if (EC_.data){ EC_.data.list.push(tmp); ecDrawRoom_(); var l = ecEl_('ecList'); if (l) l.scrollTop = l.scrollHeight; }
+      ecAdm_(act, Object.assign({ pid: pid, caseId: caseId }, data)).then(function(){ showToast('「' + name + '」을 보냈습니다.', 'success'); off(); if (EC_.pid === pid) ecLoadRoom_(pid, true); }).catch(function(e){ off(); showToast('보내지 못했습니다: ' + nxErrText_(e), 'error'); });
+    };
+    var sendIds = function(ids, name){ sendTmp(name, 'sendFile', { fileIds: ids }); };
     var browse = function(st){
       ecEl_('ecFsBox').innerHTML = '<div class="ec-empty">불러오는 중…</div>';
       var fsTok = ++EC_.fsTok_;
@@ -60819,7 +60940,7 @@ function rwAiApplyEdit_(id, content){
       var f = this.files && this.files[0]; if (!f) return;
       if (f.size > 10 * 1024 * 1024){ showToast('10MB가 넘는 파일은 보낼 수 없습니다.', 'warning'); return; }
       var rd = new FileReader();
-      rd.onload = function(){ var b64 = String(rd.result).split(',')[1] || ''; ecCloseSheet_(); ecAdm_('sendUpload', { pid: EC_.pid, name: f.name, mime: f.type, b64: b64, caseId: caseId }).then(function(){ showToast('「' + f.name + '」을 보냈습니다.', 'success'); ecLoadRoom_(EC_.pid, true); }).catch(function(e){ showToast('보내지 못했습니다: ' + nxErrText_(e), 'error'); }); };
+      rd.onload = function(){ var b64 = String(rd.result).split(',')[1] || ''; sendTmp(f.name, 'sendUpload', { name: f.name, mime: f.type, b64: b64 }); };
       rd.readAsDataURL(f);
     });
     if (starts.length) browse(starts[0]);
@@ -61527,7 +61648,7 @@ function rwAiApplyEdit_(id, content){
       if (RS.poll !== p || $('rsBack').hidden || !$('rsRes')) return stopPoll();
       var tok = null; try { tok = sessionStorage.getItem('nxManageSessionToken'); } catch (e) {}
       if (!tok) return stopPoll(); // 로그인 표 없으면 서버를 부르지 않는다
-      callGas('receipt_sms_status', { ids: [id] }).then(function(r){
+      callGas('receipt_sms_status', { _bg: 1, ids: [id] }).then(function(r){
         if (RS.poll !== p) return;
         var v = r && r.items && r.items[id];
         if (v){ paintRes(v); if (v.state !== 'wait') return stopPoll(); }
@@ -65548,6 +65669,9 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     var root = nxAiEl_('nxAi');
     var host = mode === 'tab' ? nxAiEl_('nxAiTabHost') : nxAiEl_('sideAIInner');
     if (!root || !host) return;
+    // [2026-12-03 연 뒤 속도 A3] 화면을 바꿀 때마다 불리는데, 넥스 창 자리가 그대로면(옆 창 → 옆 창) 아무것도 하지 않는다 —
+    //  예전엔 매번 대화를 맨 아래로 내리느라 화면 전체 크기를 다시 재어 느린 폰에서 0.06~0.4초씩 멈칫했다(함수별 시간 재기에서 확인).
+    if (root.parentNode === host && nxAiMode === mode && root.classList.contains(mode === 'tab' ? 'mode-tab' : 'mode-side')) return;
     if (root.parentNode !== host) host.appendChild(root);
     nxAiMode = mode;
     root.classList.toggle('mode-tab', mode === 'tab');
@@ -66546,6 +66670,22 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   // 파일 하나를 미리보기 칸에 연다. 텍스트 파일은 그 자리에서 고쳐서 저장할 수 있고, AI에게도
   // 지금 내용(liveContent)이 함께 전달돼 "이 문서 고쳐줘"에 수정안(apply_document_edit)을 낼 수 있다.
   // opts.role: 'report'(보고서창 .md)·'evidence'(증빙창 — 보기 전용: ✏ 편집·「파일관리」 없음)·''(그 밖)
+  // [2026-12-03 체감속도 4차] 방금 받은 사진·PDF를 이 창에서 5분 기억한다(기기엔 안 남김 — 창을 닫으면 없어짐) — 같은 사진을 다시 열거나,
+  //  사진·PDF를 열어 둔 채 넥스에게 말할 때마다 그 파일을 또 받느라(보낼 때마다 7초+) 기다리던 것. 가장 최근 4개·합 40MB까지
+  var nxAiBinMemo_ = [];
+  function nxAiReadBin_(fileId){
+    var now = Date.now();
+    nxAiBinMemo_ = nxAiBinMemo_.filter(function(x){ return now - x.t < 5 * 60 * 1000; });
+    var hit = nxAiBinMemo_.filter(function(x){ return x.id === fileId; })[0];
+    if (hit) return Promise.resolve(hit.res);
+    return callGas('readFileBinary', { fileId: fileId }).then(function(res){
+      if (res && !res.error && res.base64){
+        nxAiBinMemo_.unshift({ id: fileId, t: Date.now(), res: res });
+        var sum = 0; for (var i = 0; i < nxAiBinMemo_.length; i++){ sum += nxAiBinMemo_[i].res.base64.length; if (i >= 4 || (i > 0 && sum > 40 * 1024 * 1024 * 1.34)){ nxAiBinMemo_.length = i; break; } }
+      }
+      return res;
+    });
+  }
   function nxAiOpenPreview_(f, opts){
     opts = opts || {};
     if (nxAiMode !== 'tab'){
@@ -66596,7 +66736,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     }
     if (kind === 'image'){
       content.innerHTML = '<div class="nxai-muted">불러오는 중…</div>';
-      return callGas('readFileBinary', { fileId: f.id }).then(function(res){
+      return nxAiReadBin_(f.id).then(function(res){
         if (nxAiPreviewFile.id !== f.id) return;
         if (!res || res.error || !res.base64){ content.innerHTML = (typeof nxInTelegram_ === 'function' && nxInTelegram_()) ? nxTgFrameAlt_(nxAiDrivePreviewUrl_(f).replace(/\/preview$/, '/view')) : '<iframe src="' + nxAiDrivePreviewUrl_(f) + '" allow="autoplay"></iframe>'; return; }
         content.innerHTML = '<img alt="" src="data:' + (res.mimeType || f.mimeType) + ';base64,' + res.base64 + '">';
@@ -66779,22 +66919,30 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       }).catch(function(){ nxAiToast_('올릴 폴더를 확인하지 못했습니다 — 잠시 후 다시 시도해주세요.'); });
       return;
     }
-    files.reduce(function(p, file){
+    // [2026-12-03 체감속도 4차] 고르자마자 첨부 줄에 「올리는 중」 표시를 파일마다 둔다(알림은 몇 초 뒤 사라져, 올라가는 7초+ 동안 아무 표시가 없었다)
+    var upBar = nxAiEl_('nxAiAttachBar'), upChips = files.map(function(file){
+      var ch = document.createElement('span'); ch.className = 'nxai-chip'; ch.style.opacity = '.6'; ch.textContent = '⏳ ' + file.name + ' 올리는 중…';
+      if (upBar) upBar.appendChild(ch); return ch;
+    });
+    var upOff = function(i){ if (upChips[i] && upChips[i].parentNode) upChips[i].parentNode.removeChild(upChips[i]); };
+    files.reduce(function(p, file, upIdx){
       return p.then(function(){
-        if (file.size > 20 * 1024 * 1024){ nxAiToast_(file.name + ' — 20MB를 넘어 올릴 수 없습니다.'); return; }
+        if (file.size > 20 * 1024 * 1024){ upOff(upIdx); nxAiToast_(file.name + ' — 20MB를 넘어 올릴 수 없습니다.'); return; }
+        if (upChips[upIdx] && !upChips[upIdx].parentNode && upBar) upBar.appendChild(upChips[upIdx]); // 첨부 줄이 다시 그려져 지워졌으면 다시 붙임
         nxAiToast_(file.name + ' 올리는 중…');
         return nxAiReadAsDataUrl_(file).then(function(dataUrl){
           var parsed = nxAiParseDataUrl_(dataUrl);
           var payload = { folderId: targetFolderId, name: file.name, mimeType: file.type || 'application/octet-stream', base64Data: parsed ? parsed.base64 : '' };
           return callGas('uploadFile', payload);
         }).then(function(res){
+          upOff(upIdx);
           if (!res || res.error){ nxAiToast_('올리기 실패: ' + (res && res.error)); return; }
           var up = { id: res.id, name: res.name || file.name, type: 'file', mimeType: file.type };
           nxAiAddFileAttachment_(up);
           if (onUploaded) try { onUploaded(up); } catch (e) { /* 후속 처리 실패가 올리기를 막지 않게 */ }
           if (nxAiPvFolder && nxAiConv.caseFolderId && nxAiPvFolder.folderId === nxAiConv.caseFolderId) nxAiPvNavigate_({ folderId: nxAiConv.caseFolderId });
         });
-      });
+      }).catch(function(e){ upOff(upIdx); nxAiToast_(file.name + ' 올리기 실패: ' + nxErrText_(e)); });
     }, Promise.resolve());
   }
 
@@ -67560,7 +67708,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     if (nxAiMode !== 'tab' || !nxAiPreviewFile || nxAiEl_('nxAiPvView').hidden) return Promise.resolve(null);
     var kind = nxAiFileKind_(nxAiPreviewFile);
     if (kind !== 'image' && kind !== 'pdf') return Promise.resolve(null);
-    return callGas('readFileBinary', { fileId: nxAiPreviewFile.id }).then(function(res){
+    return nxAiReadBin_(nxAiPreviewFile.id).then(function(res){
       if (!res || res.error || !res.base64) return null;
       if (kind === 'image') return { type: 'image', source: { type: 'base64', media_type: res.mimeType || nxAiPreviewFile.mimeType, data: res.base64 } };
       return { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: res.base64 } };
@@ -67572,7 +67720,8 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     btn.textContent = busy ? '⏹' : '➤';
     btn.title = busy ? '중지' : '보내기';
     btn.classList.toggle('stop', busy);
-    nxAiEl_('nxAiInput').disabled = busy;
+    // [2026-12-03 체감속도 4차] 답을 받는 동안에도 입력 칸은 잠그지 않는다 — 다음 말씀을 미리 적어 둘 수 있다(보내기만 nxAiSend_가 막고, 적은 글은 칸에 남는다)
+    nxAiEl_('nxAiInput').placeholder = busy ? '답을 받는 중 — 다음 말씀을 미리 적어 두셔도 됩니다' : '메시지 입력 · / 명령';
     if (!busy && nxAiPendingMove_){ var mv = nxAiPendingMove_; nxAiPendingMove_ = null; setTimeout(function(){ nxAiMoveTurn_(mv); }, 50); }
   }
   // [2026.11.14] 넥스가 답하는 중에 case_link로 사건을 잇거나 바꾸면(서버 도구는 그 순간부터 그 사건으로 일함), 답이 끝난 뒤 이번 말씀과 답을
@@ -68941,7 +69090,11 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       });
     };
     nxAiPhoneTab_('chat');
+    // [2026-12-03 체감속도 4차] 사건을 찾는 몇 초 동안 아무것도 안 보이던 것 — 하신 말씀과 「사건을 찾는 중」을 바로 보이고, 찾으면 지운다(진짜 말풍선은 그 뒤 보내기가 그린다)
+    var nxWaitMe_ = knownCaseId ? null : nxAiAppendBubble_('user', text), nxWaitAi_ = knownCaseId ? null : nxAiAppendBubble_('assistant', '⏳ 사건을 찾는 중…');
+    var nxWaitOff_ = function(){ [nxWaitMe_, nxWaitAi_].forEach(function(n){ if (n && n.parentNode) n.parentNode.removeChild(n); }); nxWaitMe_ = nxWaitAi_ = null; };
     (knownCaseId ? Promise.resolve({ id: knownCaseId }) : nxAiCaseProcResolve_(text)).then(function(c){
+      nxWaitOff_();
       if (c && c.choices){
         var bubble = nxAiAppendBubble_('assistant', '');
         var ask = c.none ? '말씀에 적으신 「' + c.named + '」 사건을 찾지 못했습니다 — 새 사건이면 사건 목록에서 먼저 만들어 주시고, 지금 연결된 사건으로 맡길지 골라 주세요(위쪽 🔗 사건 연결로 다른 사건도 고를 수 있습니다).'
@@ -68958,7 +69111,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
         });
       }
       return go(c);
-    }).catch(function(err){ nxAiToast_('사건을 찾지 못했습니다: ' + nxErrText_(err)); });
+    }).catch(function(err){ nxWaitOff_(); nxAiToast_('사건을 찾지 못했습니다: ' + nxErrText_(err)); });
   }
   // [2026.10.31 묶음 해체] "이 사건 처리하자"는 넥스에게 맡기는 말로만 — "GAS로만·AI 없이"로 묶음을 돌리던 길은 지웠다(세무사님 10-22 "AI없이" = AI탭을 열지 않고 화면 도구 단추를 직접 쓰시는 것)
   function nxAiCaseProc_(text, knownCaseId){
@@ -73802,14 +73955,32 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     return out;
   };
   var nxWriteSeq_ = 0, nxSwrSeq_ = {}, nxSwrAt_ = {}, nxSwrFresh_ = {}, nxSwrFlight_ = {};
+  // [2026-12-03 체감속도 4차] 바깥 자료 조회(주소·호·실거래가·판례 검색) — 넥스시스템이 고치는 자료가 아니라서, 같은 것을 다시 찾으면 이 창이 10분 안에 받은 답을 바로 준다
+  //  (기기엔 안 남김·오류 답은 기억하지 않음·가장 최근 40개). 같은 조회가 가는 중이면 그 답을 함께 기다린다.
+  var nxLookupMemo_ = {}, nxLookupKeys_ = [];
+  window.nxLookup_ = function(action, payload){
+    var key = action + '_' + JSON.stringify(payload || {}), hit = nxLookupMemo_[key];
+    if (hit && (hit.p || Date.now() - hit.t < 10 * 60 * 1000)) return hit.p || Promise.resolve(JSON.parse(hit.r));
+    var p = callGas(action, payload || {}).then(function(res){
+      if (res && !res.error && res.success !== false){
+        try { nxLookupMemo_[key] = { t: Date.now(), r: JSON.stringify(res) }; nxLookupKeys_.push(key); while (nxLookupKeys_.length > 40){ var k = nxLookupKeys_.shift(); if (k !== key) delete nxLookupMemo_[k]; } } catch (e) { delete nxLookupMemo_[key]; }
+      } else delete nxLookupMemo_[key];
+      return res;
+    }, function(e){ delete nxLookupMemo_[key]; throw e; });
+    nxLookupMemo_[key] = { p: p };
+    return p;
+  };
   var NX_SWR_READ_RE_ = /(^|_)(get|list|search|read|lookup|load|check|status|stats|index|result|usage|histories|candidates|count|ping)/i;
   var NX_SWR_QUIET_WRITE_RE_ = /^(place_save|ai_log_bug|ai_conv_save|sf_ext_log|corr_log|save_times|nx_cmd_use)$/;
   // 전체 저장 수를 올리지 않는 잦은 저장(넥스 대화 저장·이어 보기 자리 등)은 그 저장이 닿는 조회만 「저장 뒤」로 표시한다
   var NX_SWR_TOUCH_ = { ai_conv_save: 'gas_ai_conv', place_save: 'gas_place', nx_cmd_use: 'gas_nx_cmd' };
+  // [2026-12-03 연 뒤 속도 A1] 사건처리(case_proc)에서 「보기만 하는」 단계 — 서버 코드(Code.js caseProc 입구·CaseLedger.js ledgerApi_)에서 사건 줄을 고치지 않는 것을 확인한 것만.
+  //  예전엔 판단 재료·사실 지도·판정 목록·가계도 보기 같은 읽기도 저장으로 세어, 그 뒤에 여는 화면이 사건 목록을 다시 받느라 기다리고(목록 기억 지움) 지난 값 먼저도 꺼졌다.
+  var NX_CASEPROC_READ_RE_ = /^(view|ledger|ledgerFlow|ledgerAdviceView|ledgerObjects|ledgerFamily|ledgerJudgeList|ledgerJudgePrefill|autoTidyStatus|autoTidyGet|aiCost|readList|facts|fixView|reviewNotes|factMap|docFind|issueBundle|calcin|scopeView|record|preread|readerToken|autoTidyJob|autoTidySeen|status)$/;
   function nxIsWrite_(action, payload){
     if (NX_SWR_TOUCH_[action]) Object.keys(nxSwrSeq_).forEach(function(k){ if (k.indexOf(NX_SWR_TOUCH_[action]) === 0) nxSwrSeq_[k] = -1; });
     if (NX_SWR_READ_RE_.test(action) || NX_SWR_QUIET_WRITE_RE_.test(action)) return false;
-    if (action === 'case_proc') return !(payload && /^(view|ledger|ledgerFlow|autoTidyStatus|autoTidyGet|status|aiCost|readList|facts|fixView|ledgerJudgeList|reviewNotes|readerToken|autoTidyJob|autoTidySeen)$/.test(String(payload.step || '')));
+    if (action === 'case_proc') return !(payload && (NX_CASEPROC_READ_RE_.test(String(payload.step || '')) || payload.step === 'log')); // log = 작업 기록부에 한 줄(뒤에서 보냄) — 그 뒤 읽기를 기다리게 하지 않는다
     if (action === 'eum_admin') return !(payload && /^(rooms|forCase|room|seal)$/.test(String(payload.op || '')));
     return true;
   }
@@ -74105,7 +74276,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   var CALLGAS_LIST_WRITE_RE_ = /^(work_|client_|case_|booking_|link_booking|taxpayer_|approve|reject|saveCase|ensure_case|ledger_|family_|createFolder|moveItem|renameItem|deleteItem|restoreItem)/;
   // [2026-12-02 여는 속도] 사건처리(case_proc)의 「보기」(현황 view·장부 ledger·장부 띠 ledgerFlow·저절로 정리 줄 autoTidyStatus)는 읽기인데 이름이 case_로 시작해 저장으로 세었다 — 사건을 열 때마다 목록 기억이 지워져 다음 화면이 목록을 다시 기다렸다
   function callGasTouchesLists_(action, payload){
-    if (action === 'case_proc' && payload && /^(view|ledger|ledgerFlow|autoTidyStatus|readerToken|autoTidyJob|autoTidySeen)$/.test(String(payload.step || ''))) return false; // readerToken·autoTidyJob·autoTidySeen = 사건을 열면 화면이 뒤에서 혼자 부르는 것(사건 줄을 고치지 않음)
+    if (action === 'case_proc' && payload && NX_CASEPROC_READ_RE_.test(String(payload.step || ''))) return false; // readerToken·autoTidyJob·autoTidySeen = 사건을 열면 화면이 뒤에서 혼자 부르는 것(사건 줄을 고치지 않음)
     return CALLGAS_LIST_WRITE_RE_.test(action) && !CALLGAS_READONLY_RE_.test(action);
   }
   // [2026.11.14 밤 내부검토서 갱신] 세무사님 "자동 업데이트는 컴퓨터가 꺼져 있고, 야간에만 한다" — job이 켜져 있는 동안 10분마다 서버에 흔적을 남긴다.
@@ -74942,8 +75113,10 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     var OVER_ = '.modal-overlay, .nxai-overlay, .statute-modal-backdrop';
     var FOCUSABLE_ = 'button:not([disabled]), [href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
     function shown_(el){ return !!(el && el.isConnected && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden'); }
+    // [2026-12-03 연 뒤 속도 A2] root 자신도 본다(바뀐 자리만 훑게 되어 root가 곧 그 줄·그 칸일 수 있다)
+    function each_(root, sel, fn){ if (root.matches && root.matches(sel)) fn(root); root.querySelectorAll(sel).forEach(fn); }
     function press_(root){
-      root.querySelectorAll(PRESS_).forEach(function(el){
+      each_(root, PRESS_, function(el){
         if (el.hasAttribute('tabindex')) return;
         el.setAttribute('tabindex', '0');
         if (!el.hasAttribute('role') && !/^(TD|TR)$/.test(el.tagName)) el.setAttribute('role', 'button');
@@ -74952,7 +75125,8 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       });
     }
     function tabs_(root){
-      root.querySelectorAll(TABBAR_).forEach(function(bar){
+      var up_ = root.closest && root.closest(TABBAR_); // 탭 하나의 class만 바뀐 경우 — 그 탭 줄을
+      (up_ ? [up_] : Array.prototype.slice.call(root.querySelectorAll(TABBAR_))).forEach(function(bar){
         if (bar.getAttribute('role') !== 'tablist') bar.setAttribute('role', 'tablist');
         Array.prototype.forEach.call(bar.children, function(t){
           if (!t.matches || !t.matches(TAB_)) return;
@@ -74963,7 +75137,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       });
     }
     function label_(root){
-      root.querySelectorAll('input:not([type="hidden"]):not([type="button"]):not([type="submit"]), select, textarea').forEach(function(c){
+      each_(root, 'input:not([type="hidden"]):not([type="button"]):not([type="submit"]), select, textarea', function(c){
         if (c._nxL) return;
         c._nxL = true;
         // 날짜·금액 칸은 휴대폰에서 숫자 자판이 뜨게(이 앱 날짜 칸은 숫자만 쳐도 2026-01-31로 맞춰 주는 글 칸이라 달력 칸으로 바꾸지 않는다)
@@ -74987,7 +75161,8 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     }
     var lastFocus_ = [];
     function dialogs_(root){
-      var list = root.matches && root.matches(OVER_) ? [root] : root.querySelectorAll(OVER_);
+      var upOv_ = root.closest && root.closest(OVER_);
+      var list = upOv_ ? [upOv_] : root.querySelectorAll(OVER_);
       Array.prototype.forEach.call(list, function(ov){
         var panel = ov.querySelector('.modal-panel, .nxai-modal, .scan-modal-panel') || ov;
         if (panel.getAttribute('role') !== 'dialog'){
@@ -75018,17 +75193,29 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       // 그리기 타이머(requestAnimationFrame)는 뒤에 깔린 탭에서 멈추므로 짧은 시간 타이머로 묶는다
       setTimeout(function(){
         queued_ = false;
-        all_(document);
+        // [2026-12-03 연 뒤 속도 A2] 화면 어디든 조금만 바뀌어도 문서 전체(요소 2만여 개)를 네 번씩 훑어 느린 폰에서 0.1~0.3초씩 멈칫했다(함수별 시간 재기).
+        //  이제 새로 그려진 자리만 훑는다: 새로 생긴 요소 → 넷 다 / class·style만 바뀐 요소 → 탭 줄·덮는 창만. 바뀐 자리가 너무 많으면 예전처럼 전체.
+        var adds = added_, attrs = attrd_; added_ = []; attrd_ = [];
+        if (adds.length + attrs.length > 400) all_(document);
+        else {
+          adds.forEach(function(n){ if (n.isConnected && !adds.some(function(o){ return o !== n && o.contains(n); })) all_(n); });
+          attrs.forEach(function(n){ if (n.isConnected) tabs_(n); });
+          if (attrs.length) dialogs_(document); // 덮는 창이 열렸는지는 한 번에(창마다 크기를 재므로 바뀐 요소마다 하지 않는다)
+        }
         // 닫힌(지워지거나 숨은) 창은 누르던 자리로 돌려보낸다
         document.querySelectorAll(OVER_).forEach(function(ov){ if (ov._nxOpened && !shown_(ov)){ ov._nxOpened = false; back_(); } });
         if (closedGone_){ closedGone_ = false; back_(); }
       }, 30);
     }
-    var closedGone_ = false;
+    var closedGone_ = false, added_ = [], attrd_ = [];
     var mo = new MutationObserver(function(muts){
       for (var i = 0; i < muts.length; i++){
         var m = muts[i];
         for (var j = 0; j < m.removedNodes.length; j++){ var n = m.removedNodes[j]; if (n._nxOpened){ n._nxOpened = false; closedGone_ = true; } }
+        if (added_.length + attrd_.length > 400) continue; // 넘치면 어차피 전체를 훑는다
+        if (m.type === 'attributes'){ if (attrd_.indexOf(m.target) === -1) attrd_.push(m.target); }
+        else if (m.addedNodes.length > 30){ if (added_.indexOf(m.target) === -1) added_.push(m.target); } // 한꺼번에 많이 그린 칸은 그 칸을 통째로
+        else for (var k = 0; k < m.addedNodes.length; k++){ var a = m.addedNodes[k]; if (a.nodeType === 1) added_.push(a); }
       }
       later_();
     });
@@ -75237,9 +75424,11 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       var pw = input.value;
       if (!pw){ return; }
       btn.disabled = true;
+      // [2026-12-03 연 뒤 속도 A6] 누른 즉시 「확인 중…」 — 예전엔 서버 답(몇 초)까지 단추만 흐려져 눌린 것인지 알 수 없었다
+      var btnText0 = '입장'; btn.textContent = '확인 중…'; err.textContent = '';
       google.script.run
         .withSuccessHandler(function(res){
-          btn.disabled = false;
+          btn.disabled = false; btn.textContent = btnText0;
           if (res && res.ok && res.token){
             manageAppSessionToken_ = res.token;
             try{ sessionStorage.setItem(STORAGE_KEY, res.token); }catch(e){}
@@ -75251,7 +75440,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
           }
         })
         .withFailureHandler(function(e){
-          btn.disabled = false;
+          btn.disabled = false; btn.textContent = btnText0;
           err.textContent = '확인 중 오류: ' + (e && e.message ? e.message : e);
         })
         .manageApp_checkPassword(pw);
@@ -75266,6 +75455,9 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     if (form) form.addEventListener('submit', function(e){ e.preventDefault(); tryLogin(); });
     else btn.addEventListener('click', tryLogin);
     input.addEventListener('keydown', function(e){ if (e.key === 'Enter' || e.keyCode === 13) tryLogin(); });
+    // [2026-12-03 연 뒤 속도 A6] 준비되기 전에 누른 「입장」을 이제 처리한다(index.html loginForm onsubmit이 적어 둠)
+    window.nxLoginReady_ = 1;
+    if (window.nxLoginEarly_){ window.nxLoginEarly_ = 0; btn.textContent = '입장'; setTimeout(function(){ try { if (!sessionStorage.getItem(STORAGE_KEY)) tryLogin(); } catch (e) { tryLogin(); } }, 0); }
 
     var savedToken = null;
     try{ savedToken = sessionStorage.getItem(STORAGE_KEY); }catch(e){}
@@ -75670,7 +75862,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       if (sig === nxPlaceLast_.sig) return;
       if (nowT - nxPlaceLast_.t < 60000) { clearTimeout(nxPlaceTimer_); nxPlaceTimer_ = setTimeout(nxPlaceSaveSoon_, 60000 - (nowT - nxPlaceLast_.t) + 500); return; }
       nxPlaceLast_ = { sig: sig, t: nowT };
-      callGas('place_save', { view: view, label: (window._currentViewLabel || view) + (conv && view === 'ai' ? ' — ' + String(conv.title || '').slice(0, 40) : ''), caseId: caseId,
+      callGas('place_save', { _bg: 1, view: view, label: (window._currentViewLabel || view) + (conv && view === 'ai' ? ' — ' + String(conv.title || '').slice(0, 40) : ''), caseId: caseId,
         convId: conv ? conv.id : '' }).catch(function(){});
     }, 4000);
   }
@@ -76032,7 +76224,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   function nxCaseJump_(view, caseId){
     NX_CB_.lawFree = false; // [2026.11.01] 사건을 들고 법령정보로 가면 작업공간의 근거 탭
     if (!caseId){ showToast('먼저 위에서 사건을 골라 주세요.'); return; }
-    if (view === 'casehandling' && typeof goToCaseHandling_ === 'function'){ goToView_('casehandling'); goToCaseHandling_(caseId); return; }
+    if (view === 'casehandling' && typeof goToCaseHandling_ === 'function'){ goToCaseHandling_(caseId); return; }
     if (view === 'ledger' && typeof goToLedger_ === 'function'){ goToLedger_(caseId); return; } // [2026.10.31] 사실(장부) 탭
     if (view === 'workmanage' && typeof goToWorkManage_ === 'function'){ goToWorkManage_(caseId); return; }
     if (view === 'taxcalc' && typeof goToTaxCalc_ === 'function'){ goToTaxCalc_(caseId); return; }

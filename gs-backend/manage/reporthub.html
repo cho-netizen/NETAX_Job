@@ -667,7 +667,7 @@
         rhNaverPollTimer_ = setInterval(function(){
           tries++;
           if (tries > 40) { rhStopNaverPoll_(); return; } // 최대 약 2분간 확인
-          callGas('naver_check_connected', {}).then(function(r2){
+          callGas('naver_check_connected', { _bg: 1 }).then(function(r2){
             if (r2.connected){ rhStopNaverPoll_(); rhUpdateNaverButtons_(); toast('네이버 연동이 확인되었습니다.'); }
           }).catch(function(){});
         }, 3000);
@@ -683,7 +683,7 @@
         rhGooglePollTimer_ = setInterval(function(){
           tries++;
           if (tries > 40) { rhStopGooglePoll_(); return; }
-          callGas('google_blog_check_connected', {}).then(function(r2){
+          callGas('google_blog_check_connected', { _bg: 1 }).then(function(r2){
             if (r2.connected){ rhStopGooglePoll_(); rhUpdateGoogleButtons_(); toast('구글 블로그 연동이 확인되었습니다.'); }
           }).catch(function(){});
         }, 3000);
@@ -699,7 +699,7 @@
         rhGoogleBizPollTimer_ = setInterval(function(){
           tries++;
           if (tries > 40) { rhStopGoogleBizPoll_(); return; }
-          callGas('google_biz_check_connected', {}).then(function(r2){
+          callGas('google_biz_check_connected', { _bg: 1 }).then(function(r2){
             if (r2.connected){ rhStopGoogleBizPoll_(); rhUpdateGoogleBizButtons_(); toast('구글 비즈니스 프로필 연동이 확인되었습니다.'); }
           }).catch(function(){});
         }, 3000);

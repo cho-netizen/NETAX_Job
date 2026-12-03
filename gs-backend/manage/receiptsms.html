@@ -240,7 +240,7 @@
       if (RS.poll !== p || $('rsBack').hidden || !$('rsRes')) return stopPoll();
       var tok = null; try { tok = sessionStorage.getItem('nxManageSessionToken'); } catch (e) {}
       if (!tok) return stopPoll(); // 로그인 표 없으면 서버를 부르지 않는다
-      callGas('receipt_sms_status', { ids: [id] }).then(function(r){
+      callGas('receipt_sms_status', { _bg: 1, ids: [id] }).then(function(r){
         if (RS.poll !== p) return;
         var v = r && r.items && r.items[id];
         if (v){ paintRes(v); if (v.state !== 'wait') return stopPoll(); }

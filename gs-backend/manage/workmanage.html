@@ -952,15 +952,17 @@
     var subPending = 0;
     (function walk(nodes){ (nodes || []).forEach(function(n){ if (n.status !== '완료') subPending++; walk(n.children); }); })(c.하위업무);
     if (subPending) warnings.push('사건 목록 하위업무 중 ' + subPending + '건이 아직 완료 전입니다.');
-    var payCheck = callGas('client_get_consult_logs', {}).then(function(res){
+    // [2026-12-03 연 뒤 속도 D1] 「완료」를 누르면 확인 창이 뜨기까지 서버를 세 번(약 14초) 기다렸다 — 이 셋은 알림용 확인이라 이 기기에 남긴 지난 값으로 바로 본다
+    //  (이 화면에서 저장이 나간 뒤라면 지난 값을 쓰지 않고 서버 답을 기다린다 — 지난 값 먼저의 규칙 그대로).
+    var payCheck = nxSwr_('client_get_consult_logs', {}, null).then(function(res){
       var paid = ((res && res.logs) || []).filter(function(l){ return l.사건ID === c.id && Number(l.금액) > 0; });
       if (!paid.length) warnings.push('이 사건에 연결된 수금(입금) 기록이 없습니다 — 보수를 받았으면 개요 수금 카드나 수금 화면에서 이 사건으로 기록하세요.');
     }).catch(function(){});
     if (!c.폴더ID) return payCheck.then(function(){ return warnings; });
     // [2026.11.03 전수조사 다시] 수금 확인과 보고서 확인을 차례로 하던 것(서버 세 번 줄지어 10초 넘게)을 함께 보낸다
-    var repCheck = callGas('get_case_subfolders', { caseId: c.id }).then(function(sub){
+    var repCheck = nxSwr_('get_case_subfolders', { caseId: c.id }, null).then(function(sub){
       if (!sub || sub.error || !sub.reportFolderId) return;
-      return callGas('listFolder', { folderId: sub.reportFolderId }).then(function(res){
+      return nxSwr_('listFolder', { folderId: sub.reportFolderId }, null).then(function(res){
         var hasHtml = !res.error && (res.files || []).some(function(f){ return /\.html?$/i.test(f.name); });
         if (!hasHtml) warnings.push('보고서 완성본(.html)이 아직 없습니다.');
       });

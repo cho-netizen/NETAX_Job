@@ -614,6 +614,7 @@
   }
 
   function initCaseHandling(){
+    chInitRuns_++;
     loadChCases_();
   }
 
@@ -1253,10 +1254,14 @@
 
   // 작업관리 사건 상세화면의 「이 사건 처리하기」 단추에서 호출 — 사건처리 화면으로 이동하고
   // 그 사건을 바로 골라준다.
+  // [2026-12-03 연 뒤 속도 A5] 사건을 고르면 처리개요를 한 번만 그린다 — 예전엔 화면 열기가 「앞에 보던 사건」으로 한 번(머리줄에서 오면 두 번) 그린 뒤
+  //  고른 사건으로 또 그려, 앞 사건이 잠깐 보이고 그 사건의 조회(현황·수금·폴더·이음챗)까지 헛되이 나갔다. 고른 사건을 먼저 적어 두고 화면을 연다.
+  var chInitRuns_ = 0;
   function goToCaseHandling_(caseId){
-    if (typeof goToView_ === 'function') goToView_('casehandling');
     chSelectedId = caseId;
-    loadChCases_(caseId);
+    var before = chInitRuns_;
+    if (typeof goToView_ === 'function') goToView_('casehandling');
+    if (chInitRuns_ === before) loadChCases_(caseId); // 화면 열기가 불러오기를 돌리지 않았을 때만(이미 그 화면이거나 다시 불러오지 않는 복귀)
   }
   // [2026.10.13] 처리개요 머리에도 같은 "↪ 이 사건 다른 화면" 콤보박스(공용 함수는 script.html — 화면이 다 읽힌 뒤 붙인다)
   document.addEventListener('DOMContentLoaded', function(){
@@ -1330,13 +1335,14 @@
         // 저절로 남은 기록 → 작업일지 칸 안(접힘)
         if (autoEl) autoEl.innerHTML = (r.기록 || []).length ? '<details><summary style="cursor:pointer; color:var(--sub); font-size:12.5px;">누가·언제·무엇(저절로 남은 기록) ' + r.기록.length + '줄</summary><div style="margin:4px 0 0 8px; font-size:12px;">' + r.기록.slice().reverse().map(function(l){ return esc(l); }).join('<br>') + '</div></details>' : '';
         Array.prototype.forEach.call(document.querySelectorAll('#chGasNow button[data-gas], #chNexLine button[data-gas]'), function(b){ b.addEventListener('click', function(){ var k = b.getAttribute('data-gas');
-          if (k === 'seen') callGas('case_proc', { caseId: c.id, step: 'alertSeen' }).then(loadNow).catch(function(){});
-          else if (k === 'nexpre'){ var off = b.getAttribute('data-off') !== '1'; b.disabled = true; callGas('case_proc', { caseId: c.id, step: 'nexPreread', off: off, by: '세무사님' }).then(function(res){ if (typeof window.nxAiToast_ === 'function') window.nxAiToast_((res && res.message) || (off ? '넥스 미리 읽기를 껐습니다.' : '넥스 미리 읽기를 켰습니다.')); loadNow(); }).catch(function(e){ b.disabled = false; alert('바꾸지 못했습니다: ' + nxErrText_(e)); }); } // [2026.10.28 감시] 사건별 스위치
+          // [2026-12-03 연 뒤 속도 B2] 「확인했어요」 — 예전엔 누른 뒤 아무 변화 없이 서버 두 번(보냄 + 현황 다시 읽기, 14초쯤)을 기다렸다. 누르는 즉시 그 알림을 치우고 서버엔 뒤에서 보낸다.
+          if (k === 'seen'){ var box_ = b.parentElement; if (box_){ box_.style.opacity = '.45'; b.disabled = true; b.textContent = '확인함'; } callGas('case_proc', { caseId: c.id, step: 'alertSeen', _bg: 1 }).then(loadNow).catch(function(){ if (box_){ box_.style.opacity = ''; b.disabled = false; b.textContent = '확인했어요'; } showToast('확인 표시를 서버에 남기지 못했습니다 — 다시 눌러 주세요.', 'error'); }); }
+          else if (k === 'nexpre'){ var off = b.getAttribute('data-off') !== '1'; var t0_ = b.textContent; b.disabled = true; b.textContent = off ? '끄는 중…' : '켜는 중…'; /* [2026-12-03 B2] 누른 즉시 표시 */ callGas('case_proc', { caseId: c.id, step: 'nexPreread', off: off, by: '세무사님' }).then(function(res){ if (typeof window.nxAiToast_ === 'function') window.nxAiToast_((res && res.message) || (off ? '넥스 미리 읽기를 껐습니다.' : '넥스 미리 읽기를 켰습니다.')); loadNow(); }).catch(function(e){ b.disabled = false; b.textContent = t0_; alert('바꾸지 못했습니다: ' + nxErrText_(e)); }); } // [2026.10.28 감시] 사건별 스위치
           else if (k === 'ai'){ if (typeof window.nxOpenSideAI_ === 'function') window.nxOpenSideAI_(); try { if (typeof nxAiConv !== 'undefined' && nxAiConv.caseId !== c.id && typeof nxAiSwitchToCase_ === 'function') nxAiSwitchToCase_(c).then(function(m){ if (m && typeof nxAiToast_ === 'function') nxAiToast_(m); }); } catch (e) {} } // [2026-11-12 3차 35] 보던 사건이 넥스 창에 안 이어져 「사건 연결」을 다시 골라야 했다 → [2026-11-13 세무사님 "왜 채팅은 가져오지 않는가?"] 그 사건의 지난 대화까지 이어 열고(없으면 연결), 자료 칸도 그 사건으로 // 바로 펼치면 같은 클릭의 "바깥 누르면 접기"가 곧장 접는다 — 한 박자 늦게 펼치는 공용 함수로
           else if (k === 'writer'){ if (typeof goToReportWriter_ === 'function') goToReportWriter_(c.id, r.검토서 && r.검토서.파일 ? { fileId: r.검토서.파일 } : undefined); }
           else if (k === 'fin'){ if (typeof window.nxFinMergeOpen_ === 'function') window.nxFinMergeOpen_(c.id, c.사건명 || c.고객명 || ''); }
           else if (k === 'poawriter'){ if (typeof goToReportWriter_ === 'function') goToReportWriter_(c.id); }
-          else if (k === 'poasub'){ var rv = b.getAttribute('data-revoke') === '1'; b.disabled = true; callGas('poa_submitted', { caseId: c.id, revoke: rv }).then(function(res){ if (!res || !res.ok){ b.disabled = false; alert((res && res.error) || '적지 못했습니다.'); return; } if (typeof window.nxAiToast_ === 'function') window.nxAiToast_((rv ? '위임해지' : '위임장') + ' 제출일을 장부에 적었습니다.'); loadNow(); }).catch(function(e){ b.disabled = false; alert('적지 못했습니다: ' + nxErrText_(e)); }); }
+          else if (k === 'poasub'){ var rv = b.getAttribute('data-revoke') === '1'; var tp_ = b.textContent; b.disabled = true; b.textContent = '적는 중…'; /* [2026-12-03 B2] */ callGas('poa_submitted', { caseId: c.id, revoke: rv }).then(function(res){ if (!res || !res.ok){ b.disabled = false; b.textContent = tp_; alert((res && res.error) || '적지 못했습니다.'); return; } if (typeof window.nxAiToast_ === 'function') window.nxAiToast_((rv ? '위임해지' : '위임장') + ' 제출일을 장부에 적었습니다.'); loadNow(); }).catch(function(e){ b.disabled = false; alert('적지 못했습니다: ' + nxErrText_(e)); }); }
           else if ((k === 'scope' || k === 'read') && typeof goToDocsTool_ === 'function') goToDocsTool_(c, k); // [2026.10.31] 도구는 증빙확보에
         }); });
       }).catch(function(e){ nowEl.innerHTML = '<span style="color:var(--sub);">현황을 보지 못했습니다: ' + esc(e && e.message || e) + '</span>'; });
