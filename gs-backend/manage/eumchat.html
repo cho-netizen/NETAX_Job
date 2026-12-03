@@ -12,6 +12,11 @@
   .ec-wrap.narrow.open .ec-rooms{ display:none; }
   .ec-wrap.narrow.open .ec-conv{ display:flex; }
   .ec-wrap:not(.narrow) .ec-back{ display:none !important; }
+  /* [2026.12.03] 세무사님 「넥스창에서 채팅목록 숨기기처럼 이음챗에서도 좌측에 목록을 숨기는 기능을 넣자」 — 머리줄 「«」로 왼쪽 고객 목록을 숨기고 「»」로 다시 연다(이 기기에 기억).
+     좁은 화면(목록·대화방을 번갈아 보는 휴대폰 폭)에는 이미 「목록」 단추가 있어 이 단추를 감춘다. */
+  .ec-wrap.list-hidden:not(.narrow) .ec-rooms{ display:none; }
+  #ecListFold{ font-size:15px; font-weight:700; line-height:1; min-width:30px; }
+  #view-eumchat:has(.ec-wrap.narrow) #ecListFold{ display:none; }
   .ec-room{ display:block; width:100%; text-align:left; background:none; border:0; border-bottom:1px solid var(--line); padding:9px 12px; cursor:pointer; color:inherit; font:inherit; }
   .ec-room.on{ background:rgba(31,111,235,0.08); }
   .ec-room .r1{ display:flex; gap:6px; align-items:baseline; }
@@ -143,6 +148,7 @@
 <div class="view" id="view-eumchat">
   <div class="view-head ec-head" style="display:flex; align-items:center; gap:6px;">
     <h2><span class="ec-ic">💬 </span>이음챗</h2>
+    <button type="button" class="ghost-btn sm" id="ecListFold" title="고객 목록 숨기기">«</button>
     <span style="flex:1"></span>
     <button type="button" class="ghost-btn sm" id="ecOpenBtn" title="고객 대화방을 세무사님이 먼저 엽니다 — 고객은 홈페이지 이음챗에서 같은 이름·번호로 본인 확인을 하면 이 방으로 들어옵니다">방 열기</button>
     <button type="button" class="ghost-btn sm" id="ecReload" title="새 글 확인">↻</button>
@@ -207,6 +213,13 @@
       ecEl_('ecQr').addEventListener('click', ecShowQr_);
       ecEl_('ecStats').addEventListener('click', ecShowStats_);
       ecEl_('ecBack').addEventListener('click', function(){ ecEl_('ecWrap').classList.remove('open'); });
+      (function(){ // [2026.12.03] 왼쪽 고객 목록 숨기기·다시 열기(이 기기에 기억)
+        var b = ecEl_('ecListFold'), K = 'ecListHidden';
+        var set = function(h){ ecEl_('ecWrap').classList.toggle('list-hidden', h); b.textContent = h ? '»' : '«'; b.title = h ? '고객 목록 열기' : '고객 목록 숨기기'; var ph = ecEl_('ecTop').querySelector('span.ph'); if (ph) ph.textContent = h ? '머리줄 「»」를 눌러 고객 목록을 열고 고객을 고르세요.' : '왼쪽에서 고객을 고르세요.'; try { localStorage.setItem(K, h ? '1' : '0'); } catch (e) {} };
+        var saved = false; try { saved = localStorage.getItem(K) === '1'; } catch (e) {}
+        set(saved);
+        b.addEventListener('click', function(){ set(!ecEl_('ecWrap').classList.contains('list-hidden')); });
+      })();
       ecEl_('ecBar').addEventListener('submit', function(e){ e.preventDefault(); ecSend_(); });
       ecEl_('ecClip').addEventListener('click', ecShowFiles_);
       var ta = ecEl_('ecText');

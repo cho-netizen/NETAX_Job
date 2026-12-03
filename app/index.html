@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-03 04:04 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-03 04:29 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -918,7 +918,7 @@
   #colList{ overflow-x:auto; }
   #colList .log-entry{ align-items:center; gap:10px; min-width:max-content; }
   /* [2026-12-03 체감속도 5차] 수금 목록(수백 줄) — 화면 밖 줄은 배치·그리기를 미룬다(이 화면에 들어올 때 0.5~0.9초 멈칫하던 것). 줄 높이는 한 번 그려진 뒤의 값을 기억 */
-  #colList > .log-entry{ content-visibility:auto; contain-intrinsic-size:auto 44px; }
+  #colList > .log-entry{ content-visibility:auto; contain-intrinsic-size:auto var(--col-row-h, 22px); }
   #colList .log-date{ width:58px; }
   #colList .col-c{ flex:0 0 auto; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:13px; }
   #colList .col-c-name{ width:60px; } /* [2026.11.01] 실제 자료 최대 폭(이름 55·금액 74·증빙 60·사건 162)에 맞춤 — 세무사님 "수금내역의 이름필드와 수수료 필드의 간격이 너무 큰 것" */
@@ -14446,7 +14446,15 @@ function nxMdOpenWindow(title, src, opts){
     if (sig && sig === colDrawnSig_ && colList.children.length && !colList.querySelector(':scope > .spinner')) return;
     colRenderList_(); colDrawnSig_ = sig;
   }
+  // [2026-12-03 6차 확인] 화면 밖 줄의 어림 높이를 실제 줄 높이로 맞춘다 — 어림값은 줄 안쪽(여백·테두리 뺀) 높이인데 44px로 잡아, 화면 밖 줄이 실제(휴대폰 38px)보다
+  //  훨씬 크게(67px) 셈해져 굴릴수록 전체 길이가 줄며 굴림 막대가 튀었다. 화면에 그려진 첫 줄에서 여백을 뺀 높이를 재서 넣는다(아직 안 그려진 줄이면 건너뜀)
+  function colRowH_(){
+    var r = colList.querySelector(':scope > .log-entry'); if (!r || !r.firstElementChild || !r.firstElementChild.offsetHeight) return;
+    var cs = getComputedStyle(r), h = r.clientHeight - (parseFloat(cs.paddingTop) || 0) - (parseFloat(cs.paddingBottom) || 0);
+    if (h > 4) colList.style.setProperty('--col-row-h', (Math.round(h * 10) / 10) + 'px');
+  }
   function colRenderList_(){
+    requestAnimationFrame(function(){ requestAnimationFrame(colRowH_); });
     // [2026-12-03 연 뒤 속도 C1] 글자를 칠 때마다 서버를 부르던 찾기(글자마다 목록이 「불러오는 중」으로 비고 4~7초)를 받은 목록에서 바로 거른다.
     //  서버의 찾기와 같은 규칙: 고객명에 그 글자가 들어 있는 줄만.
     var colQ_ = document.getElementById('colSearchInput').value.trim();
@@ -60252,6 +60260,11 @@ function rwAiApplyEdit_(id, content){
   .ec-wrap.narrow.open .ec-rooms{ display:none; }
   .ec-wrap.narrow.open .ec-conv{ display:flex; }
   .ec-wrap:not(.narrow) .ec-back{ display:none !important; }
+  /* [2026.12.03] 세무사님 「넥스창에서 채팅목록 숨기기처럼 이음챗에서도 좌측에 목록을 숨기는 기능을 넣자」 — 머리줄 「«」로 왼쪽 고객 목록을 숨기고 「»」로 다시 연다(이 기기에 기억).
+     좁은 화면(목록·대화방을 번갈아 보는 휴대폰 폭)에는 이미 「목록」 단추가 있어 이 단추를 감춘다. */
+  .ec-wrap.list-hidden:not(.narrow) .ec-rooms{ display:none; }
+  #ecListFold{ font-size:15px; font-weight:700; line-height:1; min-width:30px; }
+  #view-eumchat:has(.ec-wrap.narrow) #ecListFold{ display:none; }
   .ec-room{ display:block; width:100%; text-align:left; background:none; border:0; border-bottom:1px solid var(--line); padding:9px 12px; cursor:pointer; color:inherit; font:inherit; }
   .ec-room.on{ background:rgba(31,111,235,0.08); }
   .ec-room .r1{ display:flex; gap:6px; align-items:baseline; }
@@ -60383,6 +60396,7 @@ function rwAiApplyEdit_(id, content){
 <div class="view" id="view-eumchat">
   <div class="view-head ec-head" style="display:flex; align-items:center; gap:6px;">
     <h2><span class="ec-ic">💬 </span>이음챗</h2>
+    <button type="button" class="ghost-btn sm" id="ecListFold" title="고객 목록 숨기기">«</button>
     <span style="flex:1"></span>
     <button type="button" class="ghost-btn sm" id="ecOpenBtn" title="고객 대화방을 세무사님이 먼저 엽니다 — 고객은 홈페이지 이음챗에서 같은 이름·번호로 본인 확인을 하면 이 방으로 들어옵니다">방 열기</button>
     <button type="button" class="ghost-btn sm" id="ecReload" title="새 글 확인">↻</button>
@@ -60447,6 +60461,13 @@ function rwAiApplyEdit_(id, content){
       ecEl_('ecQr').addEventListener('click', ecShowQr_);
       ecEl_('ecStats').addEventListener('click', ecShowStats_);
       ecEl_('ecBack').addEventListener('click', function(){ ecEl_('ecWrap').classList.remove('open'); });
+      (function(){ // [2026.12.03] 왼쪽 고객 목록 숨기기·다시 열기(이 기기에 기억)
+        var b = ecEl_('ecListFold'), K = 'ecListHidden';
+        var set = function(h){ ecEl_('ecWrap').classList.toggle('list-hidden', h); b.textContent = h ? '»' : '«'; b.title = h ? '고객 목록 열기' : '고객 목록 숨기기'; var ph = ecEl_('ecTop').querySelector('span.ph'); if (ph) ph.textContent = h ? '머리줄 「»」를 눌러 고객 목록을 열고 고객을 고르세요.' : '왼쪽에서 고객을 고르세요.'; try { localStorage.setItem(K, h ? '1' : '0'); } catch (e) {} };
+        var saved = false; try { saved = localStorage.getItem(K) === '1'; } catch (e) {}
+        set(saved);
+        b.addEventListener('click', function(){ set(!ecEl_('ecWrap').classList.contains('list-hidden')); });
+      })();
       ecEl_('ecBar').addEventListener('submit', function(e){ e.preventDefault(); ecSend_(); });
       ecEl_('ecClip').addEventListener('click', ecShowFiles_);
       var ta = ecEl_('ecText');
@@ -64567,6 +64588,7 @@ function rwAiApplyEdit_(id, content){
         <li><b>고객에게 저절로 나가는 글은 하나뿐</b>입니다 — 파일을 받고 10분 조용하면 「보내 주신 ○○ 잘 받았습니다」. 그사이 세무사님이 답하시면 나가지 않습니다.</li>
         <li><b>알림 문자</b>: 세무사님 글은 3분 뒤(더 쓰시면 묶어서) 글 앞머리와 함께 문자로 알립니다. 고객이 보고 있으면 안 보내고, 밤 9시~아침 8시 글은 아침에 보냅니다. 문자에 주소는 넣지 않습니다.</li>
         <li><b>이음챗에서 바로 사건을 만들려면</b>: 그 방 머리의 「사건 만들기」 → 세목·업무유형·기준일·의뢰 요약을 적고 「사건 만들기」. 새 문의 방이면 같은 창에서 고객관리에도 올립니다(같은 번호의 고객이 있으면 그분으로 고를 수 있음). 사건 없이 받아 둔 고객 파일이 있으면 사건을 만든 뒤 목록을 보여 드리고, 「확인」을 누르시면 그 사건 「제출자료」로 옮깁니다. 나머지(납세자·처리시한 등)는 작업관리 사건 카드에서 고칩니다. 그 고객에게 진행 중인 사건이 있으면(새 문의 방이면 고객관리의 같은 이름·같은 번호 분의 사건까지) 창 맨 위에 먼저 보이고, 「이 사건으로 잇기」·「받은 파일을 이 사건으로」로 새 사건 없이 이을 수 있습니다. 그래도 「사건 만들기」를 누르시면 한 번 더 묻습니다(깜빡하고 같은 사건을 또 만들지 않게).</li>
+        <li><b>왼쪽 고객 목록을 숨기려면</b>: 이음챗 이름 옆 「«」를 누르면 목록이 숨고 대화방이 넓어집니다. 「»」를 누르면 다시 열립니다(이 기기에 기억). 휴대폰처럼 좁은 화면은 목록·대화방을 번갈아 보므로 이 단추가 없습니다.</li>
         <li><b>방을 먼저 열려면</b>: 이음챗 화면 맨 위 「방 열기」(고객관리에서 찾거나 이름·휴대폰을 적음), 사건 화면 「고객 대화(이음챗)」 줄의 「○○ 방 열기」, 고객관리 카드의 「이음챗」 — 셋 다 같습니다. 그 고객 방이 이미 있으면 그 방이 열립니다. 고객은 홈페이지 이음챗에서 <b>같은 이름과 같은 번호</b>로 본인 확인을 하면 이 방으로 들어와 남겨 두신 글을 봅니다. 방을 열면 곧바로 그 번호로 「netax.kr/chat 에서 성함과 이 휴대폰 번호로 들어오시라」는 <b>안내 문자</b>가 갑니다(밤 9시~아침 8시면 아침 8시 뒤에). 고객이 들어오기 전에는 목록에 「아직 안 들어옴」이 붙고, 방 머리 「안내 문자」 단추에 보낸 때가 보이며 눌러 다시 보낼 수 있습니다. 그사이 쓰신 글은 들어오자마자 봅니다.</li>
         <li><b>새 문의</b>: 고객관리에 없는 번호이거나, 번호는 같은데 이름을 달리 적고 들어온 분입니다. 「새 고객으로 올리기」(가족이면 그 사건의 공동 의뢰인으로 잇기) 또는 「이미 있는 고객 본인」. 같은 번호의 방·고객이 이미 있으면 그 줄에 알려 주고, 같은 분이면 「그 방과 합치기」·「그분으로 잇기」로 바로 합칩니다.</li>
         <li><b>본인 확인</b>: 번호만 맞아서는 그 방이 열리지 않고 <b>이름까지 맞아야</b> 열립니다(해지한 번호를 다른 사람이 받아도 지난 대화를 못 봅니다). 30일 동안 이음챗을 열지 않은 기기는 본인 확인을 다시 합니다.</li>
