@@ -5,7 +5,7 @@
 //  쓰는 곳: 금융 서버 fin_biz_inc(넥스 biz_inc_calc가 finProxyCall_로 부름) · 화면 「🧾 사업 세액계산」(build-app이 같은 파일을 화면에 넣음) — 한 벌.
 //  같은 서버의 BizVat.js 도우미(bvNum_·bvFloor_·bvKibon_)를 그대로 씀.
 //  넣지 않은 것: 분리과세 주택임대(§64의2)·주택등매매업자(§64)·결손금(이월·소급)·외국인 단일세율·비영업대금 25%·원천징수 안 된 이자(§62 2호 가목 단서) — 알림으로 알림.
-var BIZINC_VERSION_ = '2026-12-04a';
+var BIZINC_VERSION_ = '2026-12-04b';
 
 // 소득세법 §55① 기본세율(2023년 귀속부터) — 서식 제2쪽 세율표 누진공제액과 같은 값
 var BI_RATES_ = [[14000000, 0.06, 0], [50000000, 0.15, 1260000], [88000000, 0.24, 5760000], [150000000, 0.35, 15440000],
@@ -36,6 +36,50 @@ function biWageCreditCap_(g) {
   return Math.max(200000, Math.floor(500000 - (g - 120000000) / 2));
 }
 
+// [2026-12-04 ㉪] 추계 소득금액 — 소득세법 §80③ 단서 · 시행령 §143③④⑦ · 시행규칙 §67 · 국세청 경비율 고시(gs-fin/BizRate.js, 조견표 2부-74)
+//  e: { 업종코드, 방법:'단순'|'기준'|''(비우면 아래로 가림), 신규:bool, 직전수입금액, 업종군:'가'|'나'|'다'(시행령 §143④2호·§208⑤2호 각 목),
+//       주요경비(매입비용·사업용 자산 임차료 — 증빙분, §143③1호 가목), 인건비(§143③1호 나목) }
+//  단순경비율: 수입 − 수입×단순경비율(§143③1호의2). 인적용역(940***)은 수입 4천만원까지 기본율, 넘는 부분 초과율(고시 제4조).
+//  기준경비율: 수입 − (주요경비 + 인건비 + 수입×기준경비율(복식부기의무자는 ½)) — 공제 합계는 수입을 넘지 않음(§143③1호).
+//   단서: 그 금액이 단순경비율 소득금액 × 배율(3.4, 간편장부대상자 2.8 — 시행규칙 §67) 이상이면 2027.12.31 속하는 과세기간까지 배율 금액으로 결정할 수 있음 → 적은 쪽.
+function biPct_(x, pct, div) { return Math.floor(x * Math.round(pct * 10) / (1000 * (div || 1))); } // 경비율은 소수 한 자리 — 정수로 곱해 0.1원 오차 막음
+var BI_EST_LIMIT_ = { 가: [300000000, 60000000], 나: [150000000, 36000000], 다: [75000000, 24000000] }; // [§208⑤2호(신규 사업자 기준), §143④2호(직전 수입 기준)]
+function biEstimate_(rev, e, B, P, notes, warn) {
+  var code = String(e.업종코드 || '').replace(/\D/g, '');
+  var T = typeof BIZ_RATE_TABLES_ !== 'undefined' ? BIZ_RATE_TABLES_ : null;
+  if (!T) { warn.push('경비율 표(BizRate.js)가 이 판에 없어 추계를 셈하지 못했습니다 — 총수입금액 − 필요경비로 셈했습니다.'); return null; }
+  var yr = String(P.연 || ''), yrs = Object.keys(T).sort(), use = T[yr] ? yr : yrs[yrs.length - 1];
+  if (use !== yr) warn.push((yr || '귀속연도 없음') + ' 경비율 고시가 표에 없어 ' + use + '년 귀속 경비율(' + T[use].고시 + ')로 잠정 셈 — 그해 고시가 나오면 다시 셉니다.');
+  var r = T[use].표[code];
+  if (!r) { warn.push('업종코드 ' + code + '가 ' + use + '년 귀속 경비율 고시에 없습니다 — 총수입금액 − 필요경비로 셈했습니다.'); return null; }
+  var name = r[0], sRate = r[1], sOver = r[2], kRate = r[3], book = B.기장의무 === '복식부기';
+  var how = /단순|기준/.test(e.방법 || '') ? (/단순/.test(e.방법) ? '단순' : '기준') : '', why = '고른 대로';
+  if (!how) {
+    var L = BI_EST_LIMIT_[e.업종군 || ''];
+    if (!L) { how = '기준'; why = '업종군(가·나·다)이 없어 기준경비율로(단순경비율 대상인지 가리려면 업종군·직전 수입금액을 넣으십시오)'; warn.push('추계 방법을 가리지 못해 기준경비율로 셈했습니다 — 업종군(시행령 §143④2호 가·나·다)과 직전 수입금액(신규면 「신규」)을 넣으십시오.'); }
+    else if (e.신규) { how = rev < L[0] ? '단순' : '기준'; why = '신규 사업자 · 수입금액 ' + rev.toLocaleString() + '원이 ' + L[0].toLocaleString() + '원 ' + (how === '단순' ? '미만' : '이상') + '(시행령 §143④1호·§208⑤2호 ' + e.업종군 + '목)'; }
+    else { var prev = Math.max(0, bvNum_(e.직전수입금액)); how = prev < L[1] ? '단순' : '기준'; why = '직전 과세기간 수입금액 ' + prev.toLocaleString() + '원이 ' + L[1].toLocaleString() + '원 ' + (how === '단순' ? '미만' : '이상') + '(시행령 §143④2호 ' + e.업종군 + '목)'; if (how === '단순' && rev >= L[0]) { how = '기준'; why += ' — 그러나 이번 수입금액이 ' + L[0].toLocaleString() + '원 이상이라 기준경비율(§143④ 본문)'; } }
+  }
+  if (how === '단순' && sRate == null) { warn.push('업종코드 ' + code + '은 단순경비율이 고시되지 않았습니다 — 기준경비율로 셈했습니다.'); how = '기준'; }
+  var simple940 = /^940/.test(code) && sOver != null;
+  var sCost = simple940 ? biPct_(Math.min(rev, 40000000), sRate) + biPct_(Math.max(0, rev - 40000000), sOver) : biPct_(rev, sRate || 0);
+  var sInc = rev - sCost, out = { 업종코드: code, 업종명: name, 귀속: use, 고시: T[use].고시, 단순경비율: sRate, 단순초과율: sOver, 기준경비율: kRate, 방법: how, 까닭: why };
+  if (how === '단순') { out.소득금액 = sInc; out.줄 = [{ 이름: '단순경비율 필요경비' + (simple940 && rev > 40000000 ? '(4천만원까지 ' + sRate + '% · 넘는 부분 ' + sOver + '% — 고시 제4조)' : '(' + sRate + '%)'), 금액: sCost }, { 이름: '추계 소득금액(단순경비율)', 금액: sInc }]; }
+  else {
+    var main = Math.max(0, bvNum_(e.주요경비)), pay = Math.max(0, bvNum_(e.인건비)), kCost = biPct_(rev, kRate || 0, book ? 2 : 1);
+    var ded = Math.min(rev, main + pay + kCost), kInc = rev - ded, mult = book ? 3.4 : 2.8, cap = Math.floor(sInc * mult);
+    out.기준소득금액 = kInc; out.배율 = mult; out.배율소득금액 = sRate == null ? null : cap;
+    out.소득금액 = sRate != null && kInc >= cap ? cap : kInc;
+    out.줄 = [{ 이름: '주요경비(매입비용·임차료)', 금액: main }, { 이름: '인건비', 금액: pay }, { 이름: '수입금액 × 기준경비율 ' + kRate + '%' + (book ? ' × ½(복식부기의무자)' : ''), 금액: kCost }, { 이름: '기준소득금액(수입 − 공제 합계)', 금액: kInc }];
+    if (sRate != null) out.줄.push({ 이름: '단순경비율 소득금액 × 배율 ' + mult + (book ? '' : '(간편장부대상자)'), 금액: cap });
+    out.줄.push({ 이름: '추계 소득금액(기준경비율' + (sRate != null && kInc >= cap ? ' — 배율 금액이 적어 배율로, §143③1호 단서' : '') + ')', 금액: out.소득금액 });
+    if (!main && !pay) notes.push('기준경비율 추계는 주요경비(매입비용·임차료)·인건비를 증빙대로 넣어야 맞습니다 — 비어 있어 0으로 셈했습니다(시행령 §143③1호 가·나목, 증빙 없으면 주요경비지출명세서 §143⑨).');
+  }
+  notes.push('추계 — 업종 ' + code + ' ' + name + ' · ' + use + '년 귀속 경비율(단순 ' + (sRate == null ? '없음' : sRate + '%') + (sOver != null ? '/초과 ' + sOver + '%' : '') + ' · 기준 ' + kRate + '%) · ' + (how === '단순' ? '단순경비율' : '기준경비율') + ' — ' + why + '.');
+  notes.push('단순경비율 대상이 아닌 사업자: 의료업·수의업·약국(시행령 §147의2)·부가가치세법 시행령 §109②7호 사업·현금영수증 가맹 의무 위반 등(§143⑦) — 해당하면 「기준」으로 고르십시오. 추계 신고는 무기장 가산세(§81의5)와 복식부기의무자 무신고 가산세가 따로 붙을 수 있습니다.');
+  return out;
+}
+
 // i: {
 //   기간: { 연:2026, 법정신고기한:'2027-05-31', 신고일:'' },
 //   사업자: { 기장의무:'복식부기'|'간편장부'|'비사업자', 복식기장:bool(간편장부대상자가 복식부기로 신고 — 기장세액공제), 소규모:bool(신규·직전 수입 4,800만원 미만 — 무기장 가산세 제외), 성실신고대상:bool, 성실사업자:bool },
@@ -55,8 +99,10 @@ function bizIncCalc(i) {
   function put(k, v, name, basis) { c[k] = fl(v); rows.push({ 칸: k, 이름: name, 금액: fl(v), 근거: basis || '' }); return fl(v); }
 
   // ── 소득금액
-  var biz = S.사업 || {}, bizAmt;
-  if (biz.소득금액 != null && biz.소득금액 !== '') bizAmt = n(biz.소득금액); else bizAmt = n(biz.총수입금액) - n(biz.필요경비);
+  var biz = S.사업 || {}, bizAmt, est = null;
+  if (biz.소득금액 != null && biz.소득금액 !== '') bizAmt = n(biz.소득금액);
+  else if (biz.추계 && String(biz.추계.업종코드 || '').trim()) { est = biEstimate_(n(biz.총수입금액), biz.추계, B, P, notes, warn); bizAmt = est ? est.소득금액 : n(biz.총수입금액) - n(biz.필요경비); }
+  else bizAmt = n(biz.총수입금액) - n(biz.필요경비);
   if (bizAmt < 0) { warn.push('사업소득이 결손(' + bizAmt + '원)입니다 — 결손금 공제(§45)는 이 계산기 범위 밖이라 0으로 보았습니다. 제13쪽 ❾로 손 계산하세요.'); bizAmt = 0; }
   var gross = n((S.근로 || {}).총급여), wageDed = gross > 0 ? biWageDed_(gross) : 0, wageAmt = Math.max(0, gross - wageDed);
   var pen = n((S.연금 || {}).총연금액), penDed = pen > 0 ? biPensionDed_(pen) : 0, penAmt = Math.max(0, pen - penDed);
@@ -194,6 +240,6 @@ function bizIncCalc(i) {
   if (bizAmt > 0 && !B.기장의무) notes.push('거래처 기장의무(복식부기/간편장부)를 넣으면 기장세액공제·무기장·무신고 가산세 판정이 맞아집니다.');
   if (S.주택임대분리 || S.결손금) warn.push('분리과세 주택임대·결손금은 이 계산기 범위 밖입니다(서식 제25쪽·제13쪽).');
 
-  return { ok: true, 판: BIZINC_VERSION_, 세목: '종합소득세', 칸: c, 줄: rows, 공제줄: credit, 가산세줄: addRows,
+  return { ok: true, 판: BIZINC_VERSION_, 세목: '종합소득세', 칸: c, 줄: rows, 공제줄: credit, 가산세줄: addRows, 추계: est,
     알림: notes, 경고: warn, 요약: { 종합소득금액: total, 과세표준: base, 산출세액: tax, 결정세액: det, 가산세: addSum, 기납부: pre, 낼세액: due, 농특세: agTax, 지방소득세어림: local, 금융종합과세: finIn } };
 }

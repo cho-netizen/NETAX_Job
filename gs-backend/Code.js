@@ -1358,7 +1358,7 @@ const JOB_AI_TOOLS_ = [
     name: 'biz_inc_calc',
     description: '종합소득세 계산(토큰 0, GAS 엔진) — 소득세법 시행규칙 별지 제40호서식(1) 제3쪽 「세액의 계산」 칸 ⑲~㊿로 돌려준다(지침 종소_계산구조_기본흐름, 조견표 2부-68). 일반 종합과세 1단계: 분리과세 주택임대·주택등매매업·결손금·외국인 단일세율은 범위 밖. '
       + 'input은 엔진 입력 그대로: 기간{연, 법정신고기한, 신고일}, 사업자{기장의무:복식부기|간편장부|비사업자, 복식기장(간편장부대상자가 복식부기로 신고), 소규모(신규·직전 수입 4,800만원 미만), 성실신고대상, 성실사업자}, '
-      + '소득{이자, 배당일반, 배당Gross(법인세 과세된 배당), 금융원천징수(기본 true), 사업{총수입금액, 필요경비, 소득금액(넣으면 이것), 무기장소득금액}, 근로{총급여}, 연금{총연금액}, 기타{소득금액}}, '
+      + '소득{이자, 배당일반, 배당Gross(법인세 과세된 배당), 금융원천징수(기본 true), 사업{총수입금액, 필요경비, 소득금액(넣으면 이것), 무기장소득금액, 추계{업종코드(6자리 — 국세청 경비율 고시 표로 셈), 방법:단순|기준(비우면 업종군·직전 수입금액으로 가림), 업종군:가|나|다(시행령 §143④2호), 신규, 직전수입금액, 주요경비(매입비용·임차료 증빙분), 인건비}}, 근로{총급여}, 연금{총연금액}, 기타{소득금액}}, '
       + '공제{배우자, 부양가족(수), 경로(수), 장애인(수), 부녀자, 한부모, 연금보험료, 특별소득공제, 조특소득공제}, 세액공제{외국납부, 자녀(수), 출산첫째·출산둘째·출산셋째이상(수), 연금저축, 퇴직연금, 특별세액공제(넣으면 표준세액공제 안 함), 성실신고확인비용}, '
       + '감면{세액감면, 농특대상감면}, 가산세{국기{신고:무신고|과소, 부정, 감면:기한후|수정, 기준세액, 미납세액, 법정납부기한, 납부일}, 무기장, 성실신고확인서미제출}, 기납부{중간예납, 원천징수, 수시부과}. '
       + 'key(job_lookup bookkeep의 진행판 종합소득세 줄 key)를 주면 결과를 그 줄 「계산 세액」과 거래처 기간 폴더 종소세계산_기간.json에 남기고 위하고 서류 세액과 맞대어 다르면 「답하실 것」에 올린다(save=false면 계산만). '
@@ -1393,6 +1393,14 @@ const JOB_AI_TOOLS_ = [
     description: '4대보험 월 보험료 계산(토큰 0, GAS 엔진 — 읽기만) — 직원마다 국민연금·건강·장기요양·고용 근로자 몫과 사업주 몫(+산재), 두루누리 지원. 근거: 국민연금법 §88③·부칙(2025.4.2) 제4조①(2026년 각 4.75%, 2027년 5.0% …)·시행령 §5(천원 미만 버림·상하한) · 국민건강보험법 §69④·§76①·시행령 §44①(7.19%) · 노인장기요양보험법 §9①·시행령 §4(100만분의 9,448 → 건강보험료 × 0.1314) · 고용보험·산재 징수법 §13·시행령 §12①(실업급여 1.8% 반반, 고용안정 0.25~0.85% 사업주) · 끝수 10원 미만 버림(국고금 관리법 §47①). '
       + 'input: {연도, 월, 사업장:{근로자수(사용자 빼고), 고용안정구간:150미만|150이상우선지원|150~1000|1000이상, 산재율(천분의 — 업종 요율+출퇴근재해 합, 고시), 연금하한, 연금상한(비우면 고시 보도 값 — 2026.7~ 41만·659만), 두루누리소득기준}, 직원:[{이름, 월보수(비과세 포함), 비과세, 예외:없음|국민연금 제외|실업급여 제외|국민연금·실업급여 제외|모두 제외, 기준소득월액·보수월액(공단 신고 값 — 있으면 그 값), 두루누리(지원율 %)}], 고지:{국민연금,건강,장기요양,고용,산재}(공단 고지서 사업장 합계 — 넣으면 고지맞대기·차이)}. '
       + '근로자 몫 합계는 원천세 급여대장 「4대보험 등 공제」(biz_wht_calc 근로[].공제기타)로. 결과의 경고·알림(고시 값·끝수 [확인 필요])은 그대로 전한다.',
+    input_schema: { type: 'object', properties: { input: { type: 'object', description: '엔진 입력(위 설명의 모양)' } }, required: ['input'] }
+  },
+  {
+    name: 'biz_adj_calc',
+    description: '세무조정 한도 계산(토큰 0, GAS 엔진) — 서식 칸 번호 그대로 돌려준다. 기업업무추진비: 법인세법 시행규칙 별지 제23호서식(갑) ①~⑰(법인세법 §25·시행령 §41·§42, 개인은 소득세법 §35③ 같은 틀) + 조특법 §136③ 문화·§136⑥ 전통시장·상품권 각 한도 20%·§136② 정부출자기관 70%·§25⑤ 부동산임대 주업 50%. 기부금(법인): 별지 제21호서식 ①~⑳·이월명세(법인세법 §24 — 특례 50%·우리사주 30%(조특법 §88의4⑬)·일반 10%(사회적기업 30%)·이월분 먼저·먼저 생긴 것부터·10년). 업무용승용차(법인): 별지 제29호서식 ⑨·⑫·㉔·㉙~㊲·㊷~㊻(§27의2·시행령 §50의2 — 운행기록 없으면 1,500만원 비례, 업무전용보험 없음·전용번호판 미부착이면 0, 감가상각비 800만원 한도·이월 추인, 부동산임대 주업 500만·400만). '
+      + 'input: {기업업무추진비:{구분:법인|개인, 개시일, 종료일, 월수, 중소기업, 정부출자, 부동산임대주업, 해당금액(23호(을) ⑦), 신용카드미사용(23호(을) ⑰), 총수입금액, 일반수입금액(특수관계 거래 뺀 수입금액), 문화지출, 전통시장, 지역사랑, 온누리}, '
+      + '기부금:{차가감소득금액(제3호 ⑩④), 이월결손금, 결손금80한도(중소기업·회생 등이면 false), 특례, 우리사주, 일반, 사회적기업, 이월:[{연도, 종류:특례|일반, 잔액}]}, 승용차:{부동산임대주업, 사업연도월수, 차량:[{번호, 차종, 임차, 전용번호판대상, 전용번호판부착, 보험:전부|일부|없음, 의무일수, 가입일수, 운행기록, 총주행, 업무주행, 보유월수, 취득가액, 감가상각비(비우면 취득가액 정액법 5년), 임차료, 감가상각비상당액, 유류비, 보험료, 수선비, 자동차세, 기타, 전기이월}]}} — 있는 묶음만 셈. '
+      + '결과 「법인세에」는 biz_corp_calc 입력(소득.익금산입·손금산입·기부금한도초과·기부금이월손금산입)으로 넘길 값 — 위하고 조정 합계에 이미 들어 있으면 두 번 더하지 않는다. 일반 감가상각 상각범위액·승용차 처분손실·개인 기부금은 이 도구에 없다(위하고 조정 결과를 씀). 머리로 셈하지 말고 이 도구로, 결과의 경고·알림은 그대로 전한다.',
     input_schema: { type: 'object', properties: { input: { type: 'object', description: '엔진 입력(위 설명의 모양)' } }, required: ['input'] }
   },
   {
@@ -8153,6 +8161,11 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
         try { r = typeof bkins_nexCalc_ === 'function' ? bkins_nexCalc_(block.input || {}) : { ok: false, error: '이 판에 없음' }; } catch (err) { r = { ok: false, error: '4대보험 계산 중 오류: ' + err.message }; }
         return { type: 'tool_result', tool_use_id: block.id, is_error: !!(r && r.ok === false), content: JSON.stringify(r).slice(0, 30000) };
       }
+      if (block.name === 'biz_adj_calc') { // [2026-12-04 ㉩] 금융 서버 엔진(BizVatJob.js bkadj_nexCalc_)
+        let r;
+        try { r = typeof bkadj_nexCalc_ === 'function' ? bkadj_nexCalc_(block.input || {}) : { ok: false, error: '이 판에 없음' }; } catch (err) { r = { ok: false, error: '세무조정 한도 계산 중 오류: ' + err.message }; }
+        return { type: 'tool_result', tool_use_id: block.id, is_error: !!(r && r.ok === false), content: JSON.stringify(r).slice(0, 30000) };
+      }
       if (block.name === 'biz_jong_calc') { // [2026-12-04 종부세 ④] 금융 서버 엔진(BizVatJob.js bkjong_nexCalc_)
         let r;
         try { r = typeof bkjong_nexCalc_ === 'function' ? bkjong_nexCalc_(block.input || {}) : { ok: false, error: '이 판에 없음' }; } catch (err) { r = { ok: false, error: '종합부동산세 계산 중 오류: ' + err.message }; }
@@ -10726,6 +10739,7 @@ function runNightlyChiefManager() {
   // 매일 밤 전체를 다시 훑어 인덱스를 바로잡는 안전망.
   try { rh_rebuildReportIndexFull_(); } catch (err) { console.error('보고서 인덱스 재구성 실패: ' + err.message); }
   // [2026.11.04 혼자 도는 ③④⑤⑥] 법정기한 모으기·미수·멈춘 사건·완료 사건 공유 정리 — AutoWatch.js, 결과는 대시보드 「답하실 것」
+  try { if (typeof bk_nightStatus_ === 'function') bk_nightStatus_(); } catch (err) { console.error('기장 사업자 상태 확인 실패: ' + err.message); } // [2026-12-04 가] 기장 거래처 사업자 상태(휴·폐업·과세유형) 밤마다 — 국세청 공공데이터 0원, 바뀌면 「답하실 것」(Bookkeep.js)
   try { if (typeof awNightly_ === 'function') awNightly_(); } catch (err) { console.error('혼자 도는 점검 실패: ' + err.message); }
   try { if (typeof uwAddRun_ === 'function') uwAddRun_('밤 점검(2시)', Date.now() - uwT0); } catch (e) {}
 }
@@ -20590,6 +20604,7 @@ function cpWatchTick_(touched, started, DEADLINE) {
   try { cpFlowQueueRun_(started, DEADLINE).forEach(function (s) { out.lines.push('장부 적기 ' + s); out.flow = (out.flow || 0) + 1; }); } catch (e) { out.lines.push('장부 적기 실패: ' + String(e && e.message || e).slice(0, 100)); } // [2026.10.29 계획서 2단계]
   try { if (typeof finAutoRun_ === 'function') { const fa = finAutoRun_(started, DEADLINE); if (fa) out.lines.push(fa); } } catch (e) { out.lines.push('금융거래 합치기 실패: ' + String(e && e.message || e).slice(0, 80)); } // [2026.11.20] 1단계 저절로
   try { if (typeof bkdoc_tick_ === 'function') { const bd = bkdoc_tick_(started, DEADLINE); if (bd) out.lines.push(bd); } } catch (e) { out.lines.push('기장 서류 읽기 실패: ' + String(e && e.message || e).slice(0, 80)); } // [2026.12.03] 기간 폴더에 넣은 위하고 서류(BookkeepDocs.js) — 10분마다
+  try { if (typeof bk_regTick_ === 'function') { const br = bk_regTick_(started, DEADLINE); if (br) out.lines.push(br); } } catch (e) { out.lines.push('기장 대장 서류 읽기 실패: ' + String(e && e.message || e).slice(0, 80)); } // [2026-12-04 가] 이음챗으로 받은 사업자등록증·법인 등기부 → 대장 빈칸 잠정(Bookkeep.js)
   try { cpNexMomentRun_(started, DEADLINE).forEach(function (s) { out.lines.push('중요한 순간 ' + s); out.moment = (out.moment || 0) + 1; }); } catch (e) { out.lines.push('중요한 순간 실패: ' + String(e && e.message || e).slice(0, 100)); } // [2026.10.29 넥스 4] 밤엔 줄에 둠
   return out;
 }

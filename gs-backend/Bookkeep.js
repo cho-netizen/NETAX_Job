@@ -196,3 +196,154 @@ function bk_check_status_(body) {
   withLock_(15000, function () { book.sh.getRange(o._row, BK_KEYS_.indexOf('ntsStatus') + 1).setNumberFormat('@').setValue(bk_str_(txt, 200)); return true; });
   return { ok: true, status: txt };
 }
+
+// ============================================================
+// [2026-12-04 가] 계획서 6절 A 가 남은 둘 — 「사업자번호 상태(휴·폐업)는 밤마다 다시 봄」·「사업자등록증·등기부를 이음챗으로 받으면 GAS가 읽어 칸을 미리 채움(잠정 표시) → 세무사님 확인」
+// ============================================================
+function bk_ntsText_(it, today) { return it ? ((it.b_stt || it.tax_type || '확인 못 함') + (it.tax_type && it.b_stt ? ' · ' + it.tax_type : '') + (it.end_dt ? ' · 폐업일 ' + it.end_dt : '') + ' (' + today + ')') : '응답 없음 (' + today + ')'; }
+function bk_ntsCore_(s) { return String(s || '').replace(/\s*\(\d{4}-\d{2}-\d{2}\)\s*$/, '').trim(); } // 날짜 뺀 상태 글자 — 바뀜 견주기
+// 밤 2시 묶음(runNightlyChiefManager)이 부름 — 진행·보류 거래처 전부를 한 번에(국세청 공공데이터 한 번에 100개까지, 0원).
+//  상태가 바뀌었거나(계속→휴업·폐업, 과세유형 바뀜) 대장 과세유형과 국세청 과세유형이 어긋나면 대시보드 「답하실 것」 한 줄(같은 바뀜은 한 번만)
+function bk_nightStatus_() {
+  if (!PropertiesService.getScriptProperties().getProperty('BK_SHEET_ID')) return { ok: true, none: true };
+  var book = bk_book_(), today = bk_today_();
+  var rows = bk_rows_(book).filter(function (o) { return (o.status || '진행') !== '해임' && String(o.bno || '').replace(/\D/g, '').length === 10; });
+  if (!rows.length) return { ok: true, n: 0 };
+  var got = {}, err = '';
+  for (var i = 0; i < rows.length; i += 100) {
+    var part = rows.slice(i, i + 100).map(function (o) { return String(o.bno).replace(/\D/g, ''); });
+    var r = toolLookupBusinessStatus(part);
+    if (r && r.error) { err = String(r.error).slice(0, 120); break; }
+    ((r && r.data) || []).forEach(function (it) { if (it && it.b_no) got[String(it.b_no).replace(/\D/g, '')] = it; });
+  }
+  if (err && !Object.keys(got).length) return { ok: false, error: err };
+  var col = BK_KEYS_.indexOf('ntsStatus') + 1, notes = [];
+  withLock_(20000, function () {
+    rows.forEach(function (o) {
+      var it = got[String(o.bno).replace(/\D/g, '')]; if (!it) return;
+      var txt = bk_str_(bk_ntsText_(it, today), 200), before = bk_ntsCore_(o.ntsStatus), now = bk_ntsCore_(txt);
+      book.sh.getRange(o._row, col).setNumberFormat('@').setValue(txt);
+      if (before && before !== now) notes.push([o.name + '(' + o.id + ') 사업자 상태가 바뀜 — 「' + before + '」 → 「' + now + '」 — 대장 상태·신고 일정을 보십시오', 'bkst|' + o.id + '|' + now]);
+      else if (!before && /휴업|폐업/.test(it.b_stt || '')) notes.push([o.name + '(' + o.id + ') 국세청 사업자 상태 「' + now + '」 — 대장은 「' + (o.status || '진행') + '」', 'bkst|' + o.id + '|' + now]);
+      var tt = String(it.tax_type || ''), vt = String(o.vatType || '');
+      if (vt && tt && ((/간이/.test(tt) && /일반/.test(vt)) || (/일반/.test(tt) && /간이/.test(vt)) || (/면세/.test(tt) && /^(일반|간이)/.test(vt))))
+        notes.push([o.name + '(' + o.id + ') 과세유형이 다름 — 대장 「' + vt + '」 · 국세청 「' + tt + '」(부가가치세법 §62·§63 유형 바뀜일 수 있음)', 'bkvt|' + o.id + '|' + tt]);
+    });
+    return true;
+  });
+  notes.forEach(function (n) { try { if (typeof awNoticeAdd_ === 'function') awNoticeAdd_('기장 사업자 상태', n[0], '', n[1]); } catch (e) {} });
+  return { ok: true, n: rows.length, read: Object.keys(got).length, notes: notes.length, error: err };
+}
+
+// ---- 이음챗으로 받은 사업자등록증·법인 등기부 → 대장 빈칸 미리 채움(잠정) ----
+//  올릴 때(EumChat.js eumUpload_)는 줄에 넣기만, 읽기는 1분 틱(구글 글자인식 tc_docText_ — 바깥 AI 아님, 0원). 대장에 그 고객(고객ID) 줄이 있을 때만.
+//  채우는 것은 빈칸만(세무사님이 적으신 값은 그대로) — 메모에 「잠정 … 확인해 주세요」, 대시보드 「답하실 것」 한 줄.
+//  사업자등록번호가 대장 값과 다르면 아무 칸도 채우지 않고 알림만.
+//  읽는 법은 사업자등록증 법정 서식(부가가치세법 시행규칙 별지 제7호서식(1)(2))의 칸 이름과 등기사항전부증명서(법인) 칸 이름으로 맞춤 —
+//  실물 글자 견본은 아직 못 봄(드라이브의 사업자등록증은 사진뿐) [확인 필요: 실물 글자로 다시 맞춤]
+var BK_REGQ_PROP_ = 'BK_REGQ';
+function bk_regQueue_(clientId, fileId, name) {
+  clientId = String(clientId || ''); if (!clientId || !fileId) return false;
+  if (!/\.(pdf|jpe?g|png|heic|webp|gif|bmp|tiff?)$/i.test(String(name || ''))) return false;
+  var c = CacheService.getScriptCache(), ck = 'bk_regq_' + clientId, hit = c.get(ck);
+  if (hit === '-') return false;
+  if (!hit) {
+    var P = PropertiesService.getScriptProperties(); if (!P.getProperty('BK_SHEET_ID')) { c.put(ck, '-', 600); return false; }
+    var has = false; try { has = bk_rows_(bk_book_()).some(function (o) { return o.clientId === clientId; }); } catch (e) { has = false; }
+    c.put(ck, has ? '1' : '-', 600); if (!has) return false;
+  }
+  try {
+    withLock_(10000, function () {
+      var P = PropertiesService.getScriptProperties(), q = []; try { q = JSON.parse(P.getProperty(BK_REGQ_PROP_) || '[]'); } catch (e) { q = []; }
+      if (!q.some(function (x) { return x.f === fileId; })) q.push({ c: clientId, f: String(fileId), n: String(name || '').slice(0, 80), t: Date.now() });
+      P.setProperty(BK_REGQ_PROP_, JSON.stringify(q.slice(-30))); return true;
+    });
+  } catch (e) { return false; }
+  return true;
+}
+function bk_regLab_(s) { return s.split('').join('\\s*'); }
+// 글자 → 칸. 칸 이름(띄어쓰기 섞여도) 사이의 글자를 그 칸 값으로
+function bk_regParse_(text) {
+  var flat = String(text || '').replace(/\r/g, '').replace(/[ \t ]+/g, ' ').replace(/\n+/g, ' '), nos = flat.replace(/\s+/g, '');
+  var out = { kind: '', fields: {} };
+  if (/사업자등록증/.test(nos) && !/사업자등록증명|사업자등록신청서|발급신청서/.test(nos)) out.kind = '사업자등록증';
+  else if (/등기사항(전부|일부)증명서/.test(nos) && /법인/.test(nos) && /(상호|본점)/.test(nos)) out.kind = '법인등기부';
+  else return out;
+  var LABS = out.kind === '사업자등록증'
+    ? ['법인등록번호', '등록번호', '법인명(단체명)', '법인명', '단체명', '상호', '성명', '대표자', '개업연월일', '생년월일', '사업장소재지', '본점소재지', '사업의종류', '업태', '종목', '발급사유', '교부사유', '공동사업자', '사업자단위과세적용사업자여부', '전자세금계산서전용전자우편주소', '세무서장']
+    : ['등기번호', '등록번호', '상호', '본점', '공고방법', '1주의금액', '발행할주식의총수', '발행주식의총수와그종류및각각의수', '자본금의액', '목적', '임원에관한사항', '회사성립연월일', '등기기록의개설사유및연월일', '지점'];
+  var re = new RegExp('(' + LABS.map(function (l) { return bk_regLab_(l).replace(/\(/g, '\\(').replace(/\)/g, '\\)'); }).join('|') + ')', 'g');
+  var hits = [], m; while ((m = re.exec(flat))) hits.push({ lab: m[1].replace(/\s+/g, ''), at: m.index, end: m.index + m[0].length });
+  var val = {}; hits.forEach(function (h, i) { var v = flat.slice(h.end, i + 1 < hits.length ? hits[i + 1].at : h.end + 200).replace(/^\s*[:：]\s*/, '').trim(); if (!(h.lab in val) && v) val[h.lab] = v.slice(0, 200); });
+  var F = out.fields, dt = function (s) { var d = /(\d{4})\s*[년.\-]\s*(\d{1,2})\s*[월.\-]\s*(\d{1,2})/.exec(String(s || '')); return d ? d[1] + '-' + ('0' + d[2]).slice(-2) + '-' + ('0' + d[3]).slice(-2) : ''; };
+  if (out.kind === '사업자등록증') {
+    var bn = /(\d{3})\s*-\s*(\d{2})\s*-\s*(\d{5})/.exec(val['등록번호'] || '') || /등록번호\s*[:：]?\s*(\d{3})\s*-\s*(\d{2})\s*-\s*(\d{5})/.exec(flat);
+    if (bn) F.bno = bn[1] + '-' + bn[2] + '-' + bn[3];
+    var tp = /사업자등록증\(?(일반과세자|간이과세자|면세사업자|법인사업자|법인으로보는단체|국가기관등)\)?/.exec(nos); if (tp) F._type = tp[1];
+    F.name = val['법인명(단체명)'] || val['법인명'] || val['단체명'] || val['상호'] || '';
+    F.ceo = val['대표자'] || val['성명'] || '';
+    F.openDate = dt(val['개업연월일']);
+    F.addr = val['사업장소재지'] || '';
+    F.bizType = val['업태'] || ''; F.bizItem = val['종목'] || '';
+    if (F._type === '일반과세자' || F._type === '간이과세자' || F._type === '면세사업자') { F.vatType = F._type; if (!val['법인등록번호']) F.entity = '개인사업자'; }
+    if (val['법인등록번호'] || F._type === '법인사업자') F._corp = (/(\d{6})\s*-\s*(\d{7})/.exec(val['법인등록번호'] || '') || [''])[0].replace(/\s/g, '');
+  } else {
+    F.name = (val['상호'] || '').replace(/\d{4}\s*\.\s*\d{1,2}\s*\.\s*\d{1,2}.*$/, '').trim();
+    var ct = /^(주식회사|유한회사|유한책임회사|합명회사|합자회사|농업회사법인|영농조합법인|영어조합법인|사단법인|재단법인|사회복지법인|학교법인|의료법인)/.exec(F.name.replace(/\s+/g, '')) || /(주식회사|유한회사|유한책임회사|합명회사|합자회사)$/.exec(F.name.replace(/\s+/g, ''));
+    if (ct) { F.corpType = ct[1] === '영농조합법인' ? '그 밖의 법인' : ct[1]; F.entity = /^(사단법인|재단법인|사회복지법인|학교법인|의료법인)$/.test(ct[1]) ? '비영리법인' : '영리법인'; }
+    F.openDate = dt(val['회사성립연월일']);
+    var cap = /금\s*([\d,]+)\s*원/.exec(val['자본금의액'] || ''); if (cap) F.capital = cap[1].replace(/,/g, '');
+    F._corp = (/(\d{6})\s*-\s*(\d{7})/.exec(val['등록번호'] || '') || [''])[0].replace(/\s/g, '');
+    F._hq = (val['본점'] || '').replace(/\d{4}\s*\.\s*\d{1,2}\s*\.\s*\d{1,2}.*$/, '').trim();
+  }
+  Object.keys(F).forEach(function (k) { F[k] = bk_str_(String(F[k] || '').replace(/\s+/g, ' ').trim(), 150); if (!F[k]) delete F[k]; });
+  return out;
+}
+var BK_REG_FILL_ = { name: '상호', ceo: '대표자', bno: '사업자등록번호', openDate: '개업(설립)일', addr: '사업장 주소', bizType: '업태', bizItem: '종목', vatType: '과세유형', entity: '사업자 종류', corpType: '법인 종류', capital: '자본금' };
+// 한 장 → 그 고객 대장 줄의 빈칸. 돌려줌: { filled:[칸 이름], note } 또는 null(해당 서류 아님)
+function bk_regApply_(book, clientId, p, fileName) {
+  if (!p || !p.kind) return null;
+  var F = p.fields, today = bk_today_(), res = { filled: [], note: '' };
+  withLock_(15000, function () {
+    var rows = bk_rows_(book), o = rows.filter(function (x) { return x.clientId === clientId && (x.status || '진행') !== '해임'; })[0];
+    if (!o) { res.note = ''; return true; }
+    res.row = o.id; res.name = o.name;
+    var nb = F.bno ? bk_bno_(F.bno) : '';
+    if (nb && o.bno && bk_bno_(o.bno) !== nb) { res.note = o.name + '(' + o.id + ') 이음챗으로 받은 ' + p.kind + '의 사업자등록번호 ' + nb + '가 대장 ' + o.bno + '와 다름 — 칸을 채우지 않았습니다(' + fileName + ')'; return true; }
+    if (nb && !o.bno && rows.some(function (x) { return x.bno && bk_bno_(x.bno) === nb && x.id !== o.id; })) { res.note = o.name + '(' + o.id + ') ' + p.kind + '의 사업자등록번호 ' + nb + '가 대장의 다른 거래처에 있음 — 칸을 채우지 않았습니다'; return true; }
+    Object.keys(BK_REG_FILL_).forEach(function (k) {
+      if (!F[k] || o[k]) return; // 빈칸만
+      if (BK_CHOICES_[k] && BK_CHOICES_[k].indexOf(F[k]) === -1) return;
+      o[k] = k === 'bno' ? nb : F[k]; res.filled.push(BK_REG_FILL_[k]);
+    });
+    var extra = [];
+    if (F._corp) extra.push('법인등록번호 ' + F._corp);
+    if (F._hq) extra.push('본점 ' + F._hq.slice(0, 60));
+    if (!res.filled.length && !extra.length) return true;
+    o.memo = bk_str_((o.memo ? o.memo + ' / ' : '') + '[잠정 ' + today + ' 이음챗 ' + p.kind + '에서 채움: ' + (res.filled.join('·') || '없음') + (extra.length ? ' · 읽은 것 ' + extra.join(', ') : '') + ' — 확인해 주세요]', 2000);
+    o.updated = today; o.updatedBy = 'GAS(이음챗 ' + p.kind + ')';
+    var at = o._row; delete o._row;
+    book.sh.getRange(at, 1, 1, BK_KEYS_.length).setNumberFormat('@').setValues([BK_KEYS_.map(function (k) { return bk_safe_(o[k] == null ? '' : o[k]); })]);
+    if (res.filled.length) res.note = o.name + '(' + o.id + ') 대장 빈칸을 이음챗 ' + p.kind + '에서 미리 채움(잠정): ' + res.filled.join('·') + ' — 「📒 기장 거래처」에서 확인해 주세요';
+    return true;
+  });
+  return res;
+}
+// 1분 틱(Code.js)이 부름 — 줄에 든 것만, 한 번에 3장까지(글자인식이 느려서)
+function bk_regTick_(started, DEADLINE) {
+  var P = PropertiesService.getScriptProperties(), q = []; try { q = JSON.parse(P.getProperty(BK_REGQ_PROP_) || '[]'); } catch (e) { q = []; }
+  if (!q.length) return '';
+  var book = bk_book_(), done = [], n = 0, filled = 0;
+  for (var i = 0; i < q.length && n < 3; i++) {
+    if (Date.now() - started > (DEADLINE || 240000) - 40000) break;
+    var it = q[i], txt = '';
+    if (Date.now() - it.t > 3 * 86400000) { done.push(it.f); continue; } // 사흘 넘게 못 읽은 것은 버림
+    try { var f = DriveApp.getFileById(it.f); txt = tc_docText_({ id: it.f, name: f.getName(), mimeType: f.getMimeType(), modified: f.getLastUpdated().getTime() }) || ''; } catch (e) { done.push(it.f); continue; }
+    n++; done.push(it.f);
+    var p = bk_regParse_(txt); if (!p.kind) continue;
+    var r = bk_regApply_(book, it.c, p, it.n);
+    if (r && r.note) { filled += r.filled.length; try { if (typeof awNoticeAdd_ === 'function') awNoticeAdd_('기장 대장', r.note, '', 'bkreg|' + it.f); } catch (e) {} }
+  }
+  if (done.length) { try { withLock_(10000, function () { var cur = []; try { cur = JSON.parse(P.getProperty(BK_REGQ_PROP_) || '[]'); } catch (e) { cur = []; } P.setProperty(BK_REGQ_PROP_, JSON.stringify(cur.filter(function (x) { return done.indexOf(x.f) === -1; }))); return true; }); } catch (e) {} }
+  return n ? '기장 대장 서류 읽기 ' + n + '장' + (filled ? '·채운 칸 ' + filled : '') : '';
+}

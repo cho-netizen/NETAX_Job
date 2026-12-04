@@ -570,6 +570,7 @@ function eumUpload_(au, b) {
   var inCase = own.length === 1 && own[0].폴더ID;
   if (inCase) eumFiledToCase_(own[0], fid, name);
   if (bkT && typeof bkcal_eumMark_ === 'function') bkcal_eumMark_(bkT.key, name);
+  if (typeof bk_regQueue_ === 'function') { try { bk_regQueue_(rr.room.고객ID, fid, name); } catch (e) {} } // [2026-12-04 가] 기장 대장에 있는 고객이면 1분 틱이 사업자등록증·법인 등기부를 읽어 대장 빈칸을 잠정으로(Bookkeep.js)
   var batch = String(b.batch || '').slice(0, 24);
   var out = withLockStrict_(15000, function () {
     var x = eumRoom_(au.pid); if (!x) throw new Error('방 없음');

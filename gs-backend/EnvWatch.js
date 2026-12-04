@@ -177,7 +177,7 @@ var ENV_PREC_TARGETS_ = [
   { target: 'ttSpecialDecc', tag: 'decc', id: '특별행정심판재결례일련번호', title: '사건명', no: '청구번호', date: '의결일자', kind: '조세심판 등 재결' }
 ];
 // 국세청 고시·훈령(행정규칙) — 건물기준시가 고시·사무처리규정 개정 감지
-var ENV_ADMRUL_KEYWORDS_ = ['건물 기준시가', '오피스텔 및 상업용 건물 기준시가', '양도소득세 사무처리규정', '상속세 및 증여세 사무처리규정', '재산평가심의위원회'];
+var ENV_ADMRUL_KEYWORDS_ = ['건물 기준시가', '오피스텔 및 상업용 건물 기준시가', '양도소득세 사무처리규정', '상속세 및 증여세 사무처리규정', '재산평가심의위원회', '경비율']; // [2026-12-04 ㉪] '경비율' — 해마다 국세청 경비율 고시(종소 추계 표 gs-fin/BizRate.js)
 function envWatchPrecedents_(state, deadline) {
   var oc = PropertiesService.getScriptProperties().getProperty('LAW_OC');
   if (!oc) return { error: 'LAW_OC 인증키 없음' };
@@ -638,6 +638,8 @@ function envWatchForReport_() {
   (r.calendar || []).forEach(function (c) { if (c.코드확인) head.push('📅 ' + c.항목.split(' — ')[0] + ' — ' + c.코드확인); });
   var pc = r.precedents && r.precedents.items ? r.precedents.items.length + (r.precedents.admrul || []).length : 0;
   if (pc) head.push('📜 예규·판례·고시 신착 ' + pc + '건(주간)');
+  // [2026-12-04 ㉪] 새 경비율 고시 → 종소 추계 표(gs-fin/BizRate.js)에 그해 표를 더할 일(고시 첨부 한글을 node tools/build-bizrate.js로)
+  ((r.precedents && r.precedents.admrul) || []).forEach(function (a) { var t = String(a.제목 || ''); if (a.쟁점 === '경비율' && t.indexOf('경비율') !== -1 && t.indexOf('고시') !== -1) head.push('📊 새 경비율 고시 「' + t + '」(국세청고시 ' + (a.번호 || '') + ', ' + a.날짜 + ') — 종소 추계 표에 더할 일: 고시 첨부 한글을 tools/build-bizrate.js로'); });
   var cc = r.capabilities && r.capabilities.items ? r.capabilities.items.length : 0;
   if (cc) head.push('🛰️ 새로 가능해진 기술 후보 ' + cc + '건(주간)');
   // [2026.10.31] 세무사님 "개선후보가 245건이라니 맞는 것인가?" → "권장안대로": 셈에는 고칠 거리만 — 그림 판독 진행 줄(진척 숫자)과

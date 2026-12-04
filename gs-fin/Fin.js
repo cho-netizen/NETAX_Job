@@ -32,6 +32,7 @@ var FIN_ACTIONS_ = {
   fin_biz_inc: function (b) { return bizIncCalc(b && b.input); },
   fin_biz_corp: function (b) { return bizCorpCalc(b && b.input); },
   fin_biz_ins: function (b) { return bizInsCalc(b && b.input); },
+  fin_biz_adj: function (b) { return bizAdjCalc(b && b.input); }, // [2026-12-04 ㉩] 세무조정 한도(BizAdj.js — 별지 23호(갑)·21호·29호) — 넥스 biz_adj_calc
   fin_biz_jong: function (b) { return bizJongCalc(b && b.input); }, // [2026-12-04 종부세 ③④] 종합부동산세 엔진(BizJong.js — 서식 31·35호) — 넥스 biz_jong_calc // [2026-12-04 4대보험] 월 보험료 엔진(BizIns.js) — 넥스 biz_ins_calc
   fin_biz_ye: function (b) { return bizYeCalc(b && b.input); }, // [2026-12-04 연말정산 ③④] 근로소득 연말정산 엔진(BizYe.js — 원천징수영수증 별지 제24호(1)) — 넥스 biz_ye_calc(BizVatJob.js bkye_nexCalc_)
   fin_biz_wht: function (b) { return bizWhtCalc(b && b.input); }, // [2026-12-04 원천세 ③④] 원천세 엔진(BizWht.js — 원천징수이행상황신고서·근로 간이세액표) — 넥스 biz_wht_calc // [2026-12-04 B 법인세 ③④] 법인세 엔진(BizCorp.js) — 넥스 biz_corp_calc // [2026-12-03 B 종소 ③④] 종합소득세 엔진(BizInc.js) — 넥스 biz_inc_calc // [2026-12-03 B 부가세 ③④] 부가세 엔진(BizVat.js) — 넥스 biz_vat_calc

@@ -9,7 +9,8 @@
 //  · 검토(0원): 같은 신고의 직전 기간·작년 같은 기간 세액과 견줘 크게 다르면, 납부서 기한이 진행판 기한과 다르면 「답하실 것」 한 줄.
 //    깊은 검토는 넥스를 부르실 때만.
 //  · 읽는 법은 실제 서류로 맞춤: 원천세 납부서(국세징수법 시행규칙 별지 제1호 영수증서)·원천세 신고서 접수증(홈택스) — 사무소 2026-09 판,
-//    세무조정계산서(위하고 출력 목차) — 거래처 2025 귀속. 부가세·종소세 신고서 본문·접수증 상세 칸은 견본을 아직 못 봐 세액은 납부서에서만 읽는다 [확인 필요].
+//    세무조정계산서(위하고 출력 목차) — 거래처 2025 귀속. 종소세는 세무조정계산서 속 신고서 칸(세액의 계산·조정후 총수입금액·부가세 과세표준)까지 읽는다(12-04 마).
+//    부가세·법인세 신고서 본문·접수증 상세 칸은 글자 있는 견본을 아직 못 봐 세액은 납부서에서만 읽는다 [확인 필요].
 // ============================================================
 var BKDOC_TAXW_ = /(부가가치세|근로소득세\(?[갑을]?\)?|사업소득세|이자소득세|배당소득세|기타소득세|퇴직소득세|종합소득세|법인세|양도소득세|원천세|원천징수|지방소득세|농어촌특별세)/;
 
@@ -54,6 +55,7 @@ function bkdoc_parse_(text, name) {
     out.tax = /종소세신고서|종합소득세/.test(flat) ? '종합소득세' : /법인세/.test(flat) ? '법인세' : '';
     m = /自\s*(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日[\s\S]{0,40}?至\s*(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日/.exec(flat);
     if (m) out.period = bkdoc_ymd_(m[1], m[2], m[3]) + '~' + bkdoc_ymd_(m[4], m[5], m[6]);
+    if (out.tax === '종합소득세') { var dt = bkdoc_incDetail_(t); if (dt) { out.detail = dt; if (dt.납부할총세액 != null) { out.amount = dt.납부할총세액; out.note = '세무조정계산서 속 종합소득세 신고서 「납부(환급)할 총세액」'; } } }
     return out;
   }
   m = /부가가치세\s*(?:\[?\s*(?:일반|간이)\s*과세자\s*\]?)?\s*(?:예정|확정|기한\s*후|영세율\s*등\s*조기환급)?\s*신고서/.exec(flat);
@@ -62,6 +64,42 @@ function bkdoc_parse_(text, name) {
     return out;
   }
   if (/표준재무상태표|표준손익계산서|재무상태표|손익계산서|대차대조표/.test(flat + nm)) { out.kind = '재무제표'; return out; }
+  return out;
+}
+// [2026-12-04 마] 세무조정계산서(위하고 출력) 속 종합소득세 신고서 칸 — 띄어쓰기를 지운 글자에서 이름 뒤 첫 숫자. 실제 2025년 귀속 세무조정계산서 글자 모양으로 맞춤
+//  「세액의 계산」 묶음(신고서 제1쪽)부터 2천 자 안에서만 찾아, 뒤쪽 계산명세서의 같은 이름(과세표준 등)과 섞이지 않게 함. △·−는 음수(환급)
+function bkdoc_numAt_(s, re) { var m = re.exec(s); if (!m) return null; var v = m[1].replace(/,/g, ''); var neg = /^[△▲\-]/.test(v); v = v.replace(/^[△▲\-]/, ''); return /^\d+$/.test(v) ? (neg ? -Number(v) : Number(v)) : null; }
+function bkdoc_incDetail_(text) {
+  var c = String(text || '').replace(/\s+/g, ''), i = c.indexOf('세액의계산');
+  var d = {}, seg = i === -1 ? '' : c.slice(i, i + 2000);
+  if (seg) {
+    d.종합소득금액 = bkdoc_numAt_(seg, /종합소득금액([△▲\-]?[\d,]+)/);
+    d.과세표준 = bkdoc_numAt_(seg, /과세표준\(-\)([△▲\-]?[\d,]+)/);
+    d.산출세액 = bkdoc_numAt_(seg, /산출세액([△▲\-]?[\d,]+)/);
+    d.결정세액 = bkdoc_numAt_(seg, /결정세액.{0,60}?합계\(\+\)([△▲\-]?[\d,]+)/);
+    d.기납부세액 = bkdoc_numAt_(seg, /기납부세액([△▲\-]?[\d,]+)/);
+    d.납부할총세액 = bkdoc_numAt_(seg, /납부\(환급\)할총세액\(-\)([△▲\-]?[\d,]+)/);
+    d.신고기한내납부할세액 = bkdoc_numAt_(seg, /신고기한내납부할세액\([^)]*\)([△▲\-]?[\d,]+)/);
+  }
+  d.조정후총수입금액 = bkdoc_numAt_(c, /조정후총수입금액\(⑫\+⑬-⑭=④\)([\d,]+)/);
+  d.부가세과세표준 = bkdoc_numAt_(c, /⑩계\(⑧\+⑨\)([\d,]+)/);
+  var any = Object.keys(d).some(function (k) { return d[k] != null; });
+  return any ? d : null;
+}
+// [2026-12-04 마] 기준 근접 검토(GAS 0원) — 조정후 총수입금액으로 성실신고확인 대상(소득세법 §70의2① · 시행령 §133①: 1호 15억·2호 7억5천만·3호 5억),
+//  간이과세 거래처는 부가세 과세표준(공급가액 — 공급대가 어림 ×1.1)으로 간이 기준(부가가치세법 §61① · 시행령 §109① 1억4백만원)에 견줌. 업종군은 대장에 없어 세 금액을 다 보임
+var BKDOC_SINC_ = [[1500000000, '1호(농림어업·도소매 등) 15억원'], [750000000, '2호(제조·음식·건설 등) 7억5천만원'], [500000000, '3호(부동산임대·전문서비스 등) 5억원']];
+function bkdoc_scaleFlags_(x, d, client) {
+  var out = [], rev = d && d.조정후총수입금액;
+  if (rev != null && rev > 0) {
+    var over = BKDOC_SINC_.filter(function (s) { return rev >= s[0]; }), near = BKDOC_SINC_.filter(function (s) { return rev < s[0] && rev >= s[0] * 0.8; });
+    if (over.length || near.length) out.push(x.name + ' ' + x.period + ' 조정후 총수입금액 ' + rev.toLocaleString('ko-KR') + '원 — 성실신고확인 대상 기준(시행령 §133①) ' + (over.length ? over.map(function (s) { return s[1]; }).join('·') + ' 이상' : '') + (over.length && near.length ? ', ' : '') + (near.length ? near.map(function (s) { return s[1]; }).join('·') + '의 80% 넘음(근접)' : '') + ' — 거래처 업종이 어느 호인지 보고 다음 과세기간 성실신고확인 여부를 정하십시오');
+  }
+  var vb = d && d.부가세과세표준;
+  if (client && /간이/.test(String(client.vatType || '')) && vb != null) {
+    var gross = Math.round(vb * 1.1);
+    if (gross >= 104000000 * 0.8) out.push(x.name + ' 간이과세 거래처 — 부가세 과세표준 ' + vb.toLocaleString('ko-KR') + '원(공급대가 어림 ' + gross.toLocaleString('ko-KR') + '원)이 간이 기준 1억4백만원(부가가치세법 §61① · 시행령 §109①)' + (gross >= 104000000 ? ' 이상 — 다음 해 7월부터 일반과세로 바뀔 수 있음' : '의 80% 넘음(근접)'));
+  }
   return out;
 }
 // 서류 세목 낱말이 진행판 줄의 신고와 같은 갈래인가
@@ -109,7 +147,8 @@ function bkdoc_apply_(book, x, r) {
   x.read = r.docs.map(function (d) { return d.kind + (d.tax ? '(' + d.tax + ')' : '') + (d.amount != null ? ' ' + d.amount.toLocaleString('ko-KR') + '원' : '') + (d.due ? ' 기한 ' + d.due.slice(5) : '') + ' — ' + d.name; }).join(' / ').slice(0, 1000);
   var pay = mine.filter(function (d) { return d.kind === '납부서' && d.amount != null; });
   var rec = mine.filter(function (d) { return d.kind === '접수증' && d.amount != null; });
-  var amt = pay.length ? pay.reduce(function (s, d) { return s + d.amount; }, 0) : (rec.length ? rec[0].amount : null);
+  var adj = mine.filter(function (d) { return d.kind === '세무조정계산서' && d.amount != null; }); // [2026-12-04 마] 종소 세무조정계산서 속 신고서 「납부(환급)할 총세액」 — 납부서·접수증이 없을 때만
+  var amt = pay.length ? pay.reduce(function (s, d) { return s + d.amount; }, 0) : (rec.length ? rec[0].amount : (adj.length ? adj[0].amount : null));
   if (amt != null) x.amt = String(amt);
   var filed = mine.some(function (d) { return d.kind === '접수증' || d.kind === '신고서' || d.kind === '세무조정계산서'; }) || pay.length;
   var si = BKCAL_STAGES_.indexOf(x.stage), sf = BKCAL_STAGES_.indexOf('신고');
@@ -129,6 +168,8 @@ function bkdoc_apply_(book, x, r) {
     var ly = String(x.period).replace(/^(\d{4})/, function (s) { return String(+s - 1); });
     var last = all.filter(function (y) { return y.period === ly; })[0]; if (last && last !== all[0]) cmp(last, '작년 같은 기간');
   }
+  var withD = r.docs.filter(function (d) { return d.detail; }); // [2026-12-04 마] 성실신고·간이 기준 근접
+  if (withD.length) { var cl = null; try { cl = bk_rows_(book).filter(function (o) { return o.id === x.bid; })[0] || null; } catch (e) {} withD.forEach(function (d) { bkdoc_scaleFlags_(x, d.detail, cl).forEach(function (f) { flags.push(f); }); }); }
   if (typeof bkvat_compare_ === 'function') { var vf = bkvat_compare_(x); if (vf) flags.push(vf); } // [2026-12-03 B 부가세 ④] 넥스 계산 세액과 맞대기(BizVatJob.js)
   x.check = flags.join(' / ').slice(0, 1000);
   return { flags: flags, pay: pay, docs: r.docs };

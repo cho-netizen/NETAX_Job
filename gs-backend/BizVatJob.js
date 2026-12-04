@@ -84,7 +84,7 @@ function bkvat_nexLookup_(input) {
   try { var fl = typeof bkfee_list_ === 'function' ? bkfee_list_({}) : null, ids2 = rows.map(function (r) { return r.id; }); fee = ((fl && fl.rows) || []).filter(function (f) { return f.unpaid > 0 && ids2.indexOf(f.id) !== -1; }).slice(0, 30).map(function (f) { return { 상호: f.name, 받을돈: f.owed, 받은돈: f.received, 미수: f.unpaid, CMS: f.cms }; }); } catch (e) { fee = [{ error: String(e && e.message || e).slice(0, 80) }]; }
   return { ok: true, 거래처수: rows.length, 기장료미수: fee, 거래처: rows.slice(0, 40).map(function (r) { return { id: r.id, 상호: r.name, 갈래: r.kind, 과세유형: r.vatType, 사업자번호: r.bno, 대표: r.ceo, 사업자종류: r.entity }; }),
     진행판: cr.slice(0, 60).map(function (x) { return { key: x.key, 상호: x.name, 신고: x.tax, 기간: x.period, 기한: x.due, 단계: x.stage, 읽은세액: x.amt, 계산세액: x.calc || '', 검토: x.check || '' }; }),
-    안내: '부가세는 biz_vat_calc, 종합소득세는 biz_inc_calc, 법인세는 biz_corp_calc, 원천세는 biz_wht_calc, 근로소득 연말정산(원천징수영수증)은 biz_ye_calc, 4대보험 월 보험료는 biz_ins_calc, 종합부동산세는 biz_jong_calc(엔진 계산, 토큰 0)로 — 머리로 셈하지 않는다(공통원칙 3). 진행판 key를 주면 결과를 그 줄 「계산 세액」과 기간 폴더에 남기고 위하고 서류 세액과 맞댄다.' };
+    안내: '부가세는 biz_vat_calc, 종합소득세는 biz_inc_calc, 법인세는 biz_corp_calc, 원천세는 biz_wht_calc, 근로소득 연말정산(원천징수영수증)은 biz_ye_calc, 4대보험 월 보험료는 biz_ins_calc, 종합부동산세는 biz_jong_calc, 세무조정 한도(기업업무추진비·기부금·업무용승용차)는 biz_adj_calc(엔진 계산, 토큰 0)로 — 머리로 셈하지 않는다(공통원칙 3). 진행판 key를 주면 결과를 그 줄 「계산 세액」과 기간 폴더에 남기고 위하고 서류 세액과 맞댄다.' };
 }
 // 넥스 도구 biz_vat_calc — 엔진 계산(금융 서버) + key가 있으면 저장·맞대기
 // [2026-12-03 B 종소 ④] 넥스 biz_inc_calc — 금융 서버 종합소득세 엔진(BizInc.js), key가 있으면 같은 저장·맞대기 길
@@ -133,6 +133,13 @@ function bkins_nexCalc_(input) {
   var r = finProxyCall_('fin_biz_ins', { input: inp });
   if (!r || r.error || r.ok === false) return { ok: false, error: (r && r.error) || '계산하지 못했습니다' };
   return { ok: true, 세목: r.세목, 판: r.판, 연도: r.연도, 월: r.월, 요약: r.요약, 직원: r.직원, 경고: r.경고, 알림: r.알림 };
+}
+// [2026-12-04 ㉩] 넥스 biz_adj_calc — 금융 서버 세무조정 한도 엔진(BizAdj.js — 기업업무추진비 23호(갑)·기부금 21호·업무용승용차 29호), 읽기만
+function bkadj_nexCalc_(input) {
+  input = input || {}; var inp = input.input || input;
+  var r = finProxyCall_('fin_biz_adj', { input: inp });
+  if (!r || r.error || r.ok === false) return { ok: false, error: (r && r.error) || '계산하지 못했습니다' };
+  return { ok: true, 세목: r.세목, 판: r.판, 요약: r.요약, 법인세에: r.법인세에, 기업업무추진비: r.기업업무추진비 && { 칸: r.기업업무추진비.칸, 월수: r.기업업무추진비.월수, 요약: r.기업업무추진비.요약 }, 기부금: r.기부금 && { 칸: r.기부금.칸, 이월명세: r.기부금.이월명세, 요약: r.기부금.요약 }, 승용차: r.승용차, 알림: r.알림, 경고: r.경고 };
 }
 // [2026-12-04 종부세 ④] 넥스 biz_jong_calc — 금융 서버 종부세 엔진(BizJong.js — 서식 31·35호), 읽기만(진행판 줄이 없어 저장 안 함)
 function bkjong_nexCalc_(input) {
