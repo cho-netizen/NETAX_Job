@@ -1415,8 +1415,9 @@ const JOB_AI_TOOLS_ = [
   {
     name: 'biz_pay_collect',
     description: '지급명세서·간이지급명세서 모음(토큰 0, 읽기만) — 진행판 「간이지급명세서(…)」·「지급명세서 제출(…)」 줄 key를 주면, 같은 거래처 그 기간의 「원천세 신고·납부」 줄마다 저장된 원천세 계산(biz_wht_calc 저장본의 사람별 명세)을 사람 × 지급월로 합쳐 돌려준다(근로는 ⑱ 급여 등 = 비과세 뺀 총급여액, 사업·인적용역 기타는 지급액·소득세·지방소득세). '
-      + '지급명세서 제출 줄이면 같은 해 연말정산 저장본(biz_ye_calc)과 사람마다 총급여·기납부세액을 맞댄다. 빠진기간(원천세 계산 저장본이 없는 달)·경고·알림은 그대로 전한다 — 빠진 달은 biz_wht_calc로 먼저 계산·저장. 주민등록번호·업종구분 코드는 저장본에 없다(위하고·홈택스에서).',
-    input_schema: { type: 'object', properties: { key: { type: 'string', description: '진행판 줄 key(job_lookup bookkeep)' } }, required: ['key'] }
+      + '지급명세서 제출 줄이면 같은 해 연말정산 저장본(biz_ye_calc)과 사람마다 총급여·기납부세액을 맞댄다. 빠진기간(원천세 계산 저장본이 없는 달)·경고·알림은 그대로 전한다 — 빠진 달은 biz_wht_calc로 먼저 계산·저장. 주민등록번호·업종구분 코드는 저장본에 없다(위하고·홈택스에서). '
+      + 'wehago_excel:true + 「원천세 신고·납부」 줄 key면 모으는 대신 그 줄 원천세 계산 저장본(직원 급여·4대보험 본인 몫)으로 위하고 [인사관리] › [급여자료입력] 「엑셀불러오기」용 엑셀(위하고_급여자료_기간.xlsx)을 그 기간 폴더에 만든다(앞 판은 휴지통) — 화면 진행판 「급여 엑셀」과 같은 도구. 돌려받은 안내(위하고에서 짝짓기 차례)를 세무사님께 그대로 전한다.',
+    input_schema: { type: 'object', properties: { key: { type: 'string', description: '진행판 줄 key(job_lookup bookkeep)' }, wehago_excel: { type: 'boolean', description: 'true면 원천세 신고 줄로 위하고 급여자료입력 엑셀을 만듦' } }, required: ['key'] }
   },
   {
     name: 'biz_ye_calc',

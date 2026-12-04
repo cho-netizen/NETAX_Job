@@ -117,7 +117,7 @@ function bkpay_collect_(body) {
   return out;
 }
 // 넥스 biz_pay_collect — 읽기만(저장 없음, 토큰 0)
-function bkpay_nexCollect_(input) { return bkpay_collect_({ key: input && input.key }); }
+function bkpay_nexCollect_(input) { if (input && input.wehago_excel) return bkpay_wehagoPay_({ key: input.key }); return bkpay_collect_({ key: input && input.key }); } // [2026-12-05] wehago_excel이면 위하고 급여자료 엑셀
 
 // ---- [2026-12-05] 위하고 [급여자료입력] 엑셀 — 원천세 계산 저장본(사람별 급여대장)을 위하고에 올릴 엑셀로 ----
 //  세무사님 12-05 「위하고의 앞뒤 보조기능 … 위하고 사용을 최대한 보좌해야 한다」. 위하고 T 고객센터 「[급여자료입력] 엑셀업로드 적용 방법」:
