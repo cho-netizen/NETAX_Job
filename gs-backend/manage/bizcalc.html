@@ -47,7 +47,7 @@
       <div class="bz-mini" id="bzMini"></div><!-- 좁은 화면 — 적는 동안 낼 세액이 늘 보이게(결과 상자는 맨 아래) -->
       <div class="bz-sec" id="bzHead"><div class="bz-sec-t">신고 <span class="bk-pill" id="bzFrom"></span></div>
         <div class="bz-fields">
-          <div class="bz-field" style="flex:0 0 150px;"><label>세목·유형</label><select id="bzType"><option value="일반">부가세 일반과세자(21호)</option><option value="간이">부가세 간이과세자(44호)</option><option value="종소">종합소득세(40호)</option><option value="법인">법인세(제3호)</option><option value="원천">원천세(제21호)</option><option value="연말">연말정산(원천징수영수증 24호(1))</option></select></div>
+          <div class="bz-field" style="flex:0 0 150px;"><label>세목·유형</label><select id="bzType"><option value="일반">부가세 일반과세자(21호)</option><option value="간이">부가세 간이과세자(44호)</option><option value="종소">종합소득세(40호)</option><option value="법인">법인세(제3호)</option><option value="원천">원천세(제21호)</option><option value="연말">연말정산(원천징수영수증 24호(1))</option><option value="종부">종합부동산세(31호)</option></select></div>
           <div class="bz-field" style="flex:0 0 140px;"><label>신고 구분</label><select data-k="기간.구분"><option>확정</option><option>예정</option><option>기한후</option><option>수정</option><option>조기환급</option></select></div>
           <div class="bz-field" style="flex:0 0 100px;"><label>연도</label><input type="text" class="num" data-k="기간.연" inputmode="numeric"></div>
           <div class="bz-field" style="flex:0 0 90px;" data-only="일반"><label>기</label><select data-k="기간.기"><option value="1">1기</option><option value="2">2기</option></select></div>
@@ -67,6 +67,7 @@
       <div id="bzInCorp"></div>
       <div id="bzInWht"></div>
       <div id="bzInYe"></div>
+      <div id="bzInJong"></div>
       <div class="bz-meta">금액은 원 단위(공급가액 — 간이는 공급대가). 모르는 칸은 비워 두면 0으로 셉니다. 숫자를 고치면 오른쪽이 바로 다시 셉니다.</div>
     </div>
     <div class="bz-out">
@@ -92,6 +93,7 @@
 /*@@SERVER_JS:gs-fin/BizWht.js@@*/
 /*@@SERVER_JS:gs-fin/BizYe.js@@*/
 /*@@SERVER_JS:gs-fin/BizIns.js@@*/
+/*@@SERVER_JS:gs-fin/BizJong.js@@*/
 </script>
 <script>
   // 칸 이름(서식 글자 그대로) — 화면 표·인쇄가 같이 씀
@@ -166,6 +168,7 @@
     document.getElementById('bzInCorp').innerHTML = sec(BZ_IN_C_);
     bzWBuild_();
     bzYBuild_();
+    bzJBuild_(); bzJFill_({});
     var root = document.getElementById('view-bizcalc');
     root.addEventListener('input', function(e){ if (e.target.matches('input.num')) bzComma_(e.target); bzCalc_(); });
     root.addEventListener('change', function(e){ if (e.target.id === 'bzType') bzShowType_(); bzCalc_(); });
@@ -185,9 +188,10 @@
     document.getElementById('bzInCorp').style.display = t === '법인' ? '' : 'none';
     document.getElementById('bzInWht').style.display = t === '원천' ? '' : 'none';
     document.getElementById('bzInYe').style.display = t === '연말' ? '' : 'none';
-    Array.prototype.forEach.call(document.querySelectorAll('#bzHead [data-k="기간.법정신고기한"], #bzHead [data-k="기간.신고일"]'), function(el){ var f = el.closest('.bz-field'); if (f) f.style.display = t === '연말' ? 'none' : ''; }); // 연말정산은 귀속 연도만
+    document.getElementById('bzInJong').style.display = t === '종부' ? '' : 'none';
+    Array.prototype.forEach.call(document.querySelectorAll('#bzHead [data-k="기간.법정신고기한"], #bzHead [data-k="기간.신고일"]'), function(el){ var f = el.closest('.bz-field'); if (f) f.style.display = t === '연말' || t === '종부' ? 'none' : ''; }); // 연말정산은 귀속 연도만 · 종부세는 연도만(기한 12월 15일 — 종부세법 §16①)
     document.getElementById('bzDueLbl').textContent = t === '원천' ? '법정납부기한' : '법정신고기한'; document.getElementById('bzPaidLbl').textContent = t === '원천' ? '납부일' : '신고(낼)일';
-    Array.prototype.forEach.call(document.querySelectorAll('#bzHead [data-k="기간.연"], #bzHead [data-k="기간.구분"]'), function(el){ var f = el.closest('.bz-field'); if (f) f.style.display = t === '법인' || t === '원천' || (t === '연말' && el.getAttribute('data-k') === '기간.구분') ? 'none' : ''; }); // 법인세는 사업연도 개시일·종료일로 · 원천세는 귀속·지급연월로
+    Array.prototype.forEach.call(document.querySelectorAll('#bzHead [data-k="기간.연"], #bzHead [data-k="기간.구분"]'), function(el){ var f = el.closest('.bz-field'); if (f) f.style.display = t === '법인' || t === '원천' || ((t === '연말' || t === '종부') && el.getAttribute('data-k') === '기간.구분') ? 'none' : ''; }); // 법인세는 사업연도 개시일·종료일로 · 원천세는 귀속·지급연월로
     Array.prototype.forEach.call(document.querySelectorAll('#view-bizcalc [data-only]'), function(el){ el.style.display = el.getAttribute('data-only') === t ? '' : 'none'; });
   }
   function bzSet_(o, path, v){ var ks = path.split('.'), cur = o; for (var i = 0; i < ks.length - 1; i++) { cur[ks[i]] = cur[ks[i]] || {}; cur = cur[ks[i]]; } cur[ks[ks.length - 1]] = v; }
@@ -195,6 +199,7 @@
   // 화면 → 엔진 입력(보이는 갈래 칸만)
   function bzInput_(){
     if (bzType_() === '연말') return bzYInput_();
+    if (bzType_() === '종부') return bzJInput_();
     var t = bzType_(), inp = { 갈래: t }, box = document.getElementById(t === '일반' ? 'bzInGeneral' : t === '종소' ? 'bzInIncome' : t === '법인' ? 'bzInCorp' : t === '원천' ? 'bzInWht' : 'bzInSimple');
     var els = Array.prototype.slice.call(document.querySelectorAll('#bzHead [data-k]')).concat(Array.prototype.slice.call(box.querySelectorAll('[data-k]')));
     els.forEach(function(el){
@@ -219,6 +224,7 @@
     if (inp.갈래 === '간이' && Array.isArray(inp.업종)) { var u = {}; inp.업종.forEach(function(x){ u[x.갈래] = (u[x.갈래] || 0) + Number(x.공급대가 || 0); }); inp.업종 = u; }
     if (inp.갈래 === '법인' && inp.토지등 && Array.isArray(inp.토지등.항목)) { inp.토지등.항목.forEach(function(x){ var f = x.미등기 && !/입주권|분양권/.test(x.구분) ? '미등기' : /비사업용/.test(x.구분) ? '비사업용토지' : /입주권|분양권/.test(x.구분) ? '입주권분양권' : '주택'; inp.토지등[f] = (Number(inp.토지등[f]) || 0) + (Number(x.양도소득) || 0); }); delete inp.토지등.항목; }
     if (inp.갈래) document.getElementById('bzType').value = inp.갈래;
+    if (inp.갈래 === '종부') { bzJFill_(inp); inp = JSON.parse(JSON.stringify(inp)); inp.기간 = { 연: inp.연도 }; ['주택','종합합산','별도합산'].forEach(function(k){ delete inp[k]; }); } else if (bzType_() === '종부' && !inp.갈래) bzJFill_({});
     if (inp.갈래 === '연말') { bzYFill_(inp); inp = { 기간: { 연: inp.연도 } }; } else if (!inp.갈래 && bzType_() === '연말') bzYFill_({});
     if (inp.갈래 === '원천') { var P1 = inp.기간 = inp.기간 || {}; if (P1.법정납부기한) P1.법정신고기한 = P1.법정납부기한; if (P1.납부일) P1.신고일 = P1.납부일; }
     bzWFill_(inp.갈래 === '원천' ? inp : {});
@@ -236,6 +242,7 @@
     if (bzType_() === '법인') return bzCalcCorp_();
     if (bzType_() === '원천') return bzCalcWht_();
     if (bzType_() === '연말') return bzCalcYe_();
+    if (bzType_() === '종부') return bzCalcJong_();
     if (typeof bizVatCalc !== 'function') { document.getElementById('bzSum').textContent = '계산 엔진이 이 판에 없습니다.'; return; }
     var inp = bzInput_(), r = bizVatCalc(inp);
     BZ_.last = { input: inp, result: r };
@@ -292,6 +299,7 @@
     }).join('');
   }
   function bzSave_(){
+    if (bzType_() === '종부') { alert('종합부동산세는 아직 저장할 진행판 줄이 없습니다 — 계산·「신고서 모양으로 보기·인쇄」로 검산표를 남기세요(사건 장부 잇기는 다음 묶음).'); return; }
     if (!BZ_.key) { alert('📒 기장 거래처 › 진행판에서 부가세·종합소득세·법인세·원천세·지급명세서(연말정산) 줄의 「계산」으로 열면 그 줄에 저장됩니다. 지금은 계산만 보입니다.'); return; }
     if (!BZ_.last || !BZ_.last.result || !BZ_.last.result.ok) return;
     var b = document.getElementById('bzSave'); b.disabled = true; b.textContent = '저장하는 중…';
@@ -300,6 +308,129 @@
       if (!r || !r.ok) { alert((r && r.error) || '저장하지 못했습니다'); return; }
       document.getElementById('bzNotes').insertAdjacentHTML('afterbegin', '<div class="bz-note">저장했습니다 — 진행판 「계산 세액」 ' + bzFmt_(r.row && r.row.calc) + '원 · 기간 폴더 <a href="' + bzEsc_(r.fileUrl) + '" target="_blank" rel="noopener">' + bzEsc_(r.fileName) + '</a>' + (r.flag ? '<br>⚠ ' + bzEsc_(r.flag) : (r.row && r.row.amt ? ' · 위하고 서류 세액과 같습니다' : '')) + '</div>');
     }).catch(function(e){ b.disabled = false; b.textContent = '진행판에 저장'; alert(e && e.message || e); });
+  }
+
+  // [2026-12-04 종부세 ③] 종합부동산세 — 엔진 gs-fin/BizJong.js(서식 31·35호 칸), 지침 종부_계산구조_기본흐름·조견표 2부-73
+  var BZ_JL_ = [
+    ['주택', '주택분 — 주택마다 한 줄(공동소유는 내 지분만큼 공시가격·재산세)', [['이름','주택(소재지)','text',130],['공시가격','공시가격(감면 후·지분)','num',124],['재산세부과액','주택분 재산세 부과액','num',112],['재산세공정비율','재산세 공정비율(%)','dec',78],['직전공시가격','직전 연도 공시가격','num',124],['특례구분','1세대1주택 특례(§8④)','sel:없음|부속토지|대체취득|상속|지방저가',104],['주택수제외','세율 주택 수 제외','chk',72]]],
+    ['종합합산', '토지분 종합합산 — 시·군·구마다 한 줄(나대지·잡종지 등)', [['시군구','시·군·구','text',110],['공시가격','공시가격 합계','num',130],['재산세부과액','토지분 재산세 부과액','num',118],['직전공시가격','직전 연도 공시가격 합계','num',130]]],
+    ['별도합산', '토지분 별도합산 — 시·군·구마다 한 줄(건축물 부속토지 등)', [['시군구','시·군·구','text',110],['공시가격','공시가격 합계','num',130],['재산세부과액','토지분 재산세 부과액','num',118],['직전공시가격','직전 연도 공시가격 합계','num',130]]]
+  ];
+  var BZ_IN_J_ = [['납세의무자', [['납세자','납세자 구분','sel:개인|법인누진|법인단일'],['일세대일주택','1세대 1주택자(§8①1호 — 12억 공제·고령·장기보유 공제)','chk'],['나이','과세기준일(6월 1일) 만 나이'],['보유연수','그 주택 보유 연수(과세기준일 현재)'],['주택수','세율 주택 수(비우면 표에서 셈)']]],
+    ['세부담 상한 — 직전 공시가격 대신 직접(고지서·세부담상한 계산명세서)', [['직전.주택총세액상당액','주택 직전 총세액상당액'],['직전.종합합산총세액상당액','종합합산 직전 총세액상당액'],['직전.별도합산총세액상당액','별도합산 직전 총세액상당액']]]];
+  function bzJBuild_(){
+    var h = BZ_JL_.map(function(L){
+      var w = L[2].reduce(function(s, c){ return s + c[3]; }, 0) + 30;
+      return '<div class="bz-sec" data-jl="' + L[0] + '"><div class="bz-sec-t">' + bzEsc_(L[1]) + ' <button type="button" class="ghost-btn sm" data-jadd="' + L[0] + '">＋ 줄 더하기</button></div><div class="bz-lt-wrap"><table class="bz-lt" style="width:' + w + 'px"><colgroup>' + L[2].map(function(c){ return '<col style="width:' + c[3] + 'px">'; }).join('') + '<col style="width:30px"></colgroup><thead><tr>'
+        + L[2].map(function(c){ return '<th title="' + bzEsc_(c[1]) + '">' + bzEsc_(c[1]) + '</th>'; }).join('') + '<th></th></tr></thead><tbody></tbody></table></div></div>';
+    }).join('');
+    var sec = BZ_IN_J_.map(function(s){ return '<div class="bz-sec"><div class="bz-sec-t">' + bzEsc_(s[0]) + '</div><div class="bz-fields">' + s[1].map(function(f){
+      if (f[2] === 'chk') return '<label class="bz-chk"><input type="checkbox" data-k="' + f[0] + '"> ' + bzEsc_(f[1]) + '</label>';
+      if (f[2] && f[2].indexOf('sel:') === 0) return '<div class="bz-field"><label title="' + bzEsc_(f[1]) + '">' + bzEsc_(f[1]) + '</label><select data-k="' + f[0] + '">' + f[2].slice(4).split('|').map(function(v){ return '<option value="' + bzEsc_(v) + '">' + bzEsc_({ 개인: '개인', 법인누진: '법인 — 누진세율(§9②1·2호 공공주택사업자·공익법인 등)', 법인단일: '법인 — 단일세율(§9②3호, 2.7%·5%)' }[v] || v) + '</option>'; }).join('') + '</select></div>';
+      return '<div class="bz-field"><label title="' + bzEsc_(f[1]) + '">' + bzEsc_(f[1]) + '</label><input type="text" class="num" inputmode="numeric" data-k="' + f[0] + '"></div>'; }).join('') + '</div></div>'; }).join('');
+    var box = document.getElementById('bzInJong'); box.innerHTML = sec + h;
+    box.addEventListener('click', function(e){
+      var a = e.target.closest('[data-jadd]'); if (a) { var tb = box.querySelector('[data-jl="' + a.getAttribute('data-jadd') + '"] tbody'); bzJRow_(a.getAttribute('data-jadd'), tb, {}); var ins = tb.lastElementChild.querySelector('input,select'); if (ins) ins.focus(); bzCalc_(); return; }
+      var x = e.target.closest('[data-jdel]'); if (x) { x.closest('tr').remove(); bzCalc_(); }
+    });
+  }
+  function bzJRow_(g, tb, v){
+    var L = BZ_JL_.filter(function(q){ return q[0] === g; })[0], tr = document.createElement('tr');
+    tr.innerHTML = L[2].map(function(c){
+      var k = c[0], t = c[2], val = v[k] != null ? v[k] : '';
+      if (t === 'chk') return '<td style="text-align:center"><input type="checkbox" data-jk="' + k + '"' + (val ? ' checked' : '') + '></td>';
+      if (t.indexOf('sel:') === 0) return '<td><select data-jk="' + k + '">' + t.slice(4).split('|').map(function(o){ return '<option value="' + bzEsc_(o) + '"' + (String(val || '없음') === o ? ' selected' : '') + '>' + bzEsc_(o) + '</option>'; }).join('') + '</select></td>';
+      if (t === 'num') return '<td><input type="text" class="num" inputmode="numeric" data-jk="' + k + '" value="' + (val === '' ? '' : bzEsc_(Number(val).toLocaleString('ko-KR'))) + '"></td>';
+      if (t === 'dec') return '<td><input type="text" inputmode="decimal" data-jk="' + k + '" value="' + bzEsc_(val) + '" placeholder="60"></td>';
+      return '<td><input type="text" data-jk="' + k + '" value="' + bzEsc_(val) + '"></td>';
+    }).join('') + '<td class="x"><button type="button" data-jdel="1" title="이 줄 지우기" aria-label="이 줄 지우기">✕</button></td>';
+    tb.appendChild(tr);
+  }
+  function bzJInput_(){
+    var inp = { 갈래: '종부' }, box = document.getElementById('bzInJong');
+    var y = document.querySelector('#bzHead [data-k="기간.연"]'); inp.연도 = Number((y && y.value || '').replace(/\D/g, '')) || new Date().getFullYear();
+    Array.prototype.forEach.call(box.querySelectorAll('[data-k]'), function(el){
+      var k = el.getAttribute('data-k'), v;
+      if (el.type === 'checkbox') v = el.checked; else if (el.classList.contains('num')) { if (el.value === '') return; v = Number(el.value.replace(/[^\d\-]/g, '')) || 0; } else { v = el.value; if (v === '') return; }
+      bzSet_(inp, k, v);
+    });
+    BZ_JL_.forEach(function(L){
+      var rows = [];
+      Array.prototype.forEach.call(box.querySelectorAll('[data-jl="' + L[0] + '"] tbody tr'), function(tr){
+        var o = {}, any = false;
+        L[2].forEach(function(c){ var el = tr.querySelector('[data-jk="' + c[0] + '"]'); if (!el) return;
+          if (c[2] === 'chk') o[c[0]] = el.checked;
+          else if (c[2] === 'num') { if (el.value !== '') { o[c[0]] = Number(el.value.replace(/[^\d\-]/g, '')) || 0; any = any || o[c[0]] !== 0; } }
+          else if (c[2] === 'dec') { if (el.value !== '') o[c[0]] = Number(el.value) || 0; }
+          else if (el.value) o[c[0]] = el.value; });
+        if (any) rows.push(o);
+      });
+      if (rows.length) inp[L[0]] = rows;
+    });
+    return inp;
+  }
+  function bzJFill_(inp){
+    var box = document.getElementById('bzInJong'); inp = inp || {};
+    BZ_JL_.forEach(function(L){ var tb = box.querySelector('[data-jl="' + L[0] + '"] tbody'); tb.innerHTML = ''; (inp[L[0]] || []).forEach(function(v){ bzJRow_(L[0], tb, v); }); if (!(inp[L[0]] || []).length && L[0] === '주택') bzJRow_('주택', tb, {}); });
+  }
+  var BZ_J_PARTS_ = ['주택', '종합합산', '별도합산'];
+  function bzJLines_(r){ // 서식 31호 칸 ①~⑩ — 구분마다
+    var L = [];
+    BZ_J_PARTS_.forEach(function(k){ var o = r.구분[k]; if (!o) return;
+      var c = o.세부담상한 || {};
+      L.push({ 칸: k, 이름: k === '주택' ? '주택분 (' + (r.일세대일주택 ? '1세대 1주택자' : r.주택수 + '주택') + ' · ' + (o.세율 || '') + ')' : '토지분 ' + k + ' (' + (o.세율 || '') + ')', 금액: null, 머리: true });
+      L.push({ 칸: '②', 이름: '감면 후 공시가격', 금액: o.공시가격 }, { 칸: '', 이름: '공제금액', 금액: o.공제금액 }, { 칸: '', 이름: '공정시장가액비율', 금액: o.공정시장가액비율, pct: true },
+        { 칸: '③', 이름: '과세표준', 금액: o.과세표준 }, { 칸: '⑤', 이름: '종합부동산세액', 금액: o.종부세액 },
+        { 칸: '', 이름: '해당 연도 재산세액' + (o.재산세잠정 ? '(잠정 — 표준세율로 셈)' : ''), 금액: o.해당재산세액 }, { 칸: '', 이름: '과세표준 표준세율 재산세액', 금액: o.과세표준표준세율재산세액 }, { 칸: '', 이름: '총표준세율 재산세액', 금액: o.총표준세율재산세액 },
+        { 칸: '⑥', 이름: '공제할 재산세액', 금액: o.공제할재산세액 }, { 칸: '⑦', 이름: '산출세액(⑤-⑥)', 금액: o.산출세액, tot: true });
+      if (o.일세대공제액) L.push({ 칸: '⑧', 이름: '1세대 1주택자 세액공제(고령 ' + o.고령공제율 + '% + 장기 ' + o.장기공제율 + '% → ' + o.공제율 + '%' + (o.안분비율 < 1 ? ' · 안분 ' + o.안분비율 : '') + ')', 금액: o.일세대공제액 });
+      if (!c.적용 && c.까닭) L.push({ 칸: '⑨', 이름: '세부담 상한 — ' + c.까닭, 금액: null });
+      if (c.적용) L.push({ 칸: '', 이름: '직전 총세액상당액(' + (c.방법 || '') + ')', 금액: c.직전합계 }, { 칸: '', 이름: '세부담 상한액(150%)', 금액: c.상한액 }, { 칸: '⑨', 이름: '세부담상한초과세액', 금액: o.세부담상한초과세액 });
+      L.push({ 칸: '⑩', 이름: '결정세액(⑤-⑥-⑧-⑨)', 금액: o.결정세액, tot: true });
+    });
+    var S = r.합계;
+    L.push({ 칸: '합계', 이름: '종합부동산세 결정세액', 금액: S.결정세액, tot: true }, { 칸: '농특', 이름: '농어촌특별세(20%)', 금액: S.농어촌특별세 },
+      { 칸: '', 이름: '납부할 종부세(10원 미만 버림)', 금액: S.납부할종부세 }, { 칸: '', 이름: '납부할 농특세', 금액: S.납부할농특세 });
+    if (S.분납종부세) L.push({ 칸: '분납', 이름: '분납할 종부세(' + S.분납기한 + '까지)', 금액: S.분납종부세 }, { 칸: '분납', 이름: '분납할 농특세', 금액: S.분납농특세 });
+    L.push({ 칸: '', 이름: '기한(' + S.기한 + ') 안에 낼 세액(종부+농특)', 금액: S.기한내종부세 + S.기한내농특세, tot: true });
+    return L;
+  }
+  function bzCalcJong_(){
+    if (typeof bizJongCalc !== 'function') { document.getElementById('bzSum').textContent = '종합부동산세 엔진이 이 판에 없습니다.'; return; }
+    var inp = bzJInput_(), r = bizJongCalc(inp);
+    BZ_.last = { input: inp, result: r };
+    document.getElementById('bzVer').textContent = '엔진 ' + (r.판 || '');
+    if (!r.ok) { document.getElementById('bzSum').textContent = r.error || '계산 오류'; document.getElementById('bzRows').innerHTML = ''; return; }
+    var S = r.합계, g = r.구분;
+    document.getElementById('bzSum').innerHTML = BZ_J_PARTS_.filter(function(k){ return g[k]; }).map(function(k){ return '<span>' + k + ' ' + bzFmt_(g[k].결정세액) + '</span>'; }).join('')
+      + '<span>농특세 ' + bzFmt_(S.농어촌특별세) + '</span><span>낼 세액 <b>' + bzFmt_(S.합계납부) + '원</b></span>' + (S.분납종부세 ? '<span>분납 ' + bzFmt_(S.분납종부세 + S.분납농특세) + '원</span>' : '');
+    document.getElementById('bzMini').innerHTML = '<span>낼 세액 <b>' + bzFmt_(S.합계납부) + '원</b></span>' + ((r.경고 || []).length ? '<span>⚠ ' + r.경고.length + '</span>' : '') + '<button type="button" class="ghost-btn sm" data-bz-go="1" style="margin-left:auto;">결과 보기</button>';
+    document.getElementById('bzNotes').innerHTML = (r.경고 || []).map(function(x){ return '<div class="bz-note warn">⚠ ' + bzEsc_(x) + '</div>'; }).join('') + (r.메모 || []).map(function(x){ return '<div class="bz-note">' + bzEsc_(x) + '</div>'; }).join('');
+    document.getElementById('bzRows').innerHTML = bzJLines_(r).map(function(x){
+      if (x.머리) return '<tr class="tot"><td colspan="4">' + bzEsc_(x.이름) + '</td></tr>';
+      return '<tr class="' + (x.tot ? 'tot' : '') + '"><td>' + bzEsc_(x.칸) + '</td><td title="' + bzEsc_(x.이름) + '">' + bzEsc_(x.이름) + '</td><td class="n">' + (x.pct ? bzEsc_(x.금액 + '%') : bzFmt_(x.금액)) + '</td><td class="n"></td></tr>';
+    }).join('');
+  }
+  function bzPrintJong_(){
+    var r = BZ_.last.result, inp = BZ_.last.input, cl = BZ_.client || {}, g = r.구분;
+    var cols = BZ_J_PARTS_.filter(function(k){ return g[k]; });
+    var line = function(no, nm, f, pct){ return '<tr><td class="c">' + no + '</td><td>' + nm + '</td>' + cols.map(function(k){ var v = f(g[k]); return '<td class="n">' + (v == null ? '' : pct ? v + '%' : bzFmt_(v)) + '</td>'; }).join('') + '</tr>'; };
+    var title = r.연도 + '년도 종합부동산세 — 과세표준·세액 계산';
+    var html = '<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>' + title + '</title><style>body{font-family:"Malgun Gothic",sans-serif;font-size:11pt;margin:14mm;color:#000}h1{font-size:15pt;text-align:center;margin:0 0 4px}.s{text-align:center;font-size:9pt;margin-bottom:8px}table{width:100%;border-collapse:collapse;margin-bottom:10px}td,th{border:1px solid #000;padding:3px 5px;font-size:10pt}th{background:#eee}td.c{width:40px;text-align:center}td.n{width:120px;text-align:right}tr.t td{font-weight:bold}.foot{font-size:9pt;color:#333}@media print{button{display:none}}</style></head><body>'
+      + '<button onclick="window.print()">인쇄</button><h1>' + title + '</h1><div class="s">종합부동산세법 시행규칙 [별지 제31호서식] 칸 차례(세부담 상한은 제35호) · 넥스 계산(엔진 ' + bzEsc_(r.판) + ') — 제출용 원본 서식이 아닙니다(국세청 고지서·홈택스 신고서와 맞대는 검산표)</div>'
+      + '<table><tr><td>납세의무자</td><td>' + bzEsc_(cl.name || '') + '</td><td>구분</td><td>' + bzEsc_({ 개인: '개인', 법인누진: '법인(누진세율)', 법인단일: '법인(단일세율)' }[r.납세자] || r.납세자) + (r.일세대일주택 ? ' · 1세대 1주택자' : '') + ' · 세율 주택 수 ' + r.주택수 + '</td></tr></table>'
+      + '<table><tr><th>칸</th><th>구분</th>' + cols.map(function(k){ return '<th>' + k + '</th>'; }).join('') + '</tr>'
+      + line('②', '감면 후 공시가격', function(o){ return o.공시가격; }) + line('', '공제금액', function(o){ return o.공제금액; }) + line('', '공정시장가액비율', function(o){ return o.공정시장가액비율; }, true)
+      + line('③', '과세표준', function(o){ return o.과세표준; }) + line('⑤', '종합부동산세액', function(o){ return o.종부세액; }) + line('⑥', '공제할 재산세액', function(o){ return o.공제할재산세액; })
+      + line('⑦', '산출세액(⑤-⑥)', function(o){ return o.산출세액; }) + line('⑧', '1세대 1주택자 세액공제액', function(o){ return o.일세대공제액 || 0; }) + line('⑨', '세부담상한초과세액', function(o){ return o.세부담상한초과세액 || 0; })
+      + line('⑩', '결정세액(⑤-⑥-⑧-⑨)', function(o){ return o.결정세액; }) + '</table>'
+      + '<table><tr><th colspan="2">공제할 재산세액 계산(과세표준 계산명세서 ⑥~⑨)</th>' + cols.map(function(k){ return '<th>' + k + '</th>'; }).join('') + '</tr>'
+      + line('⑥', '해당 연도 재산세액', function(o){ return o.해당재산세액; }) + line('⑦', '과세표준 표준세율 재산세액', function(o){ return o.과세표준표준세율재산세액; }) + line('⑧', '총표준세율 재산세액', function(o){ return o.총표준세율재산세액; }) + line('⑨', '공제할 재산세액', function(o){ return o.공제할재산세액; }) + '</table>'
+      + '<table><tr><th>합계</th><th>종부세</th><th>농어촌특별세(20%)</th></tr><tr><td>결정세액</td><td class="n">' + bzFmt_(r.합계.결정세액) + '</td><td class="n">' + bzFmt_(r.합계.농어촌특별세) + '</td></tr><tr><td>분납할 세액(' + r.합계.분납기한 + '까지)</td><td class="n">' + bzFmt_(r.합계.분납종부세) + '</td><td class="n">' + bzFmt_(r.합계.분납농특세) + '</td></tr><tr class="t"><td>' + r.합계.기한 + '까지 낼 세액</td><td class="n">' + bzFmt_(r.합계.기한내종부세) + '</td><td class="n">' + bzFmt_(r.합계.기한내농특세) + '</td></tr></table>'
+      + ((r.경고 || []).concat(r.메모 || []).length ? '<div class="foot">' + (r.경고 || []).concat(r.메모 || []).map(bzEsc_).join('<br>') + '</div>' : '')
+      + '<div class="foot">' + bzEsc_(r.근거) + '</div></body></html>';
+    var w = window.open('', '_blank'); if (!w) { alert('새 창이 막혔습니다 — 팝업을 허용해 주세요.'); return; }
+    w.document.open(); w.document.write(html); w.document.close();
   }
   // [B 부가세 ⑤ 견주기] 일반과세자 숫자 그대로 간이과세자라면 — 공급대가 = 공급가액 + 세액(10%), 매입 세금계산서·카드 수취분은 공급가액 + 세액.
   //  세액만 견줌: 간이가 될 수 있는지(1억4백만원·배제 업종·법인 아님 — 지침 부가_간이과세 2절)는 따로 본다.
@@ -333,6 +464,7 @@
     if (BZ_.last.result.세목 === '법인세') return bzPrintCorp_();
     if (BZ_.last.result.세목 === '원천세') return bzPrintWht_();
     if (BZ_.last.result.세목 === '연말정산') return bzPrintYe_();
+    if (BZ_.last.result.세목 === '종합부동산세') return bzPrintJong_();
     var r = BZ_.last.result, inp = BZ_.last.input, g = r.갈래 === '일반', names = g ? BZ_NAMES_G_ : BZ_NAMES_S_;
     var main = g ? BZ_ORDER_G_.slice(0, 31) : BZ_ORDER_S_, extra = g ? BZ_ORDER_G_.slice(31).filter(function(k){ var c = r.칸[k]; return c && (c.금액 || c.세액); }) : [];
     var P = inp.기간 || {}, cl = BZ_.client || {};

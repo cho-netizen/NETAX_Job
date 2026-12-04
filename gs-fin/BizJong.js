@@ -1,0 +1,176 @@
+// [2026-12-04] 사업 엔진 — 종합부동산세(주택분·종합합산토지분·별도합산토지분) + 농어촌특별세 + 분납
+//  세무사님 12-03 「결국 모든 세목 토탈서비스가 되는구나」 → 계획서 ㉯ 「종합부동산세도 넣는다 — 4대보험 다음 차례」 → 12-04 「계속」
+//  계산 차례·칸 번호는 종합부동산세법 시행규칙 별지 제31호서식(신고서·과세표준 계산명세서)·제35호서식(세부담 상한 초과세액 계산명세서·직전연도 계산서) 작성방법 그대로
+//  근거(원문 — 업무관리자/법령/읽기용(md) 종합부동산세법_20260101 · 시행령_20261203 · 시행규칙_20260320 · 지방세법_20260701 · 지방세법시행령_20261001 · 농어촌특별세법_20260512):
+//   종부세법 §8①(주택 과세표준 = (공시가격 합 − 1세대1주택 12억 / 단일세율 법인 0원 / 그 밖 9억) × 공정시장가액비율, 영보다 작으면 영)
+//   §9①(2주택 이하·3주택 이상 누진세율) · §9②(법인 — 1호 공공주택사업자 등·2호 공익법인등은 누진, 3호 그 밖 2주택 이하 1천분의 27·3주택 이상 1천분의 50)
+//   §9③(주택분 재산세로 부과된 세액 공제) · §9⑤(1세대1주택 공제율 합계 100분의 80) · §9⑥(만 60~65 20·65~70 30·70 이상 40) · §9⑦·⑨(§8④ 주택분 산출세액 제외 = 공시가격 안분) · §9⑧(5~10년 20·10~15년 40·15년 이상 50)
+//   §10(주택 세부담 상한 — 직전 총세액상당액의 100분의 150, 단 §9②3호 법인은 적용 안 함)
+//   §12①(토지 납세의무 — 종합합산 공시가격 합 5억 초과·별도합산 80억 초과) · §13①②(토지 과세표준 = (합 − 5억 / 80억) × 공정시장가액비율) · §14①④(토지 세율) · §14③⑥(토지분 재산세 공제) · §15①②(토지 세부담 상한 150%)
+//   §16①(12월 1일~15일 부과·징수)·③(신고납부) · §20(250만원 초과 분납, 납부기한이 지난 날부터 6개월 이내)
+//   시행령 §2의4(공정시장가액비율 — 주택 100분의 60, 토지 100분의 100, 2019~2021 연도별) · §4의3①(공제할 재산세 산식)·③(세율 적용 주택 수 계산) · §5(주택 세부담 상한 계산) · §5의3(토지 재산세 공제 산식) · §6·§7(토지 세부담 상한) · §16①(분납할 세액 — 250만~500만은 250만 넘는 금액, 500만 넘으면 50% 이하)
+//   지방세법 §111①(재산세 표준세율 — 토지 종합합산·별도합산·주택) · 지방세법 시행령 §109①(재산세 공정시장가액비율 — 토지 70%, 주택 60%, 2026년 1세대1주택 43·44·45%)
+//   농어촌특별세법 §5①8호(종합부동산세액의 100분의 20) · §9①(본세 분납 비율대로 분납)
+//   서식 31호 작성방법 6 ⑦ 과세표준 표준세율 재산세액 = (공시가격 − 공제) × 종부 공정 × 재산세 공정 × 0.4%(주택)·0.5%(종합합산)·0.4%(별도합산), 단일세율 법인은 (공시가격 × 종부 공정 × 재산세 공정) × 재산세율 − 누진공제
+//    7 ⑧ 총표준세율 재산세액 = (공시가격 × 재산세 공정) × 재산세율 − 누진공제 · ⑨ 공제할 재산세액 = 해당 연도 재산세액 × ⑦ ÷ ⑧
+//   서식 32호 작성방법 18(직전 연도 표준세율 재산세액 — 주택마다) · 33·34호(토지 — 시·군·구마다)
+//  하지 않는 것(입력·[확인 필요]): 합산배제·주택 수 제외 판정(서식 24·27 — 세무사님 판단, 행마다 「주택 수 제외」 표시) · 공동명의 1주택자 특례(§10의2) · 이자상당가산액(§17⑤)·가산세 · 납부유예(§20의2)
+//   · 과세표준·세액 끝수: 법·서식에 따로 없어 세액은 원 단위 버림, 납부할 세액은 국고금 관리법 §47① 10원 미만 버림 [확인 필요: 국세청 고지 끝수와 맞대기]
+//  쓰는 곳: 금융 서버 fin_biz_jong(넥스 biz_jong_calc) · 화면 「🧾 사업 세액계산 › 종합부동산세」 — 한 벌.
+var BIZJONG_VERSION_ = '2026-12-04a';
+function bjFl_(v) { return Math.floor(Number(v) || 0); }
+function bjFl10_(v) { return Math.floor((Number(v) || 0) / 10) * 10; } // 국고금 관리법 §47①
+function bjProg_(x, T) { // T = [[상한, 율(1천분의), 기초세액]] — 법 표의 「기초 + 초과 금액의 율」 그대로
+  x = Math.max(0, Number(x) || 0); var lo = 0;
+  for (var i = 0; i < T.length; i++) { var t = T[i]; if (t[0] == null || x <= t[0]) return t[2] + (x - lo) * t[1] / 1000; lo = t[0]; }
+  return 0;
+}
+// 종부세법 §9①1호·2호 · §14①④ (단위: 원, 율은 1천분의)
+var BJ_HOUSE2_ = [[3e8, 5, 0], [6e8, 7, 1500000], [12e8, 10, 3600000], [25e8, 13, 9600000], [50e8, 15, 26500000], [94e8, 20, 64000000], [null, 27, 152000000]];
+var BJ_HOUSE3_ = [[3e8, 5, 0], [6e8, 7, 1500000], [12e8, 10, 3600000], [25e8, 20, 9600000], [50e8, 30, 35600000], [94e8, 40, 110600000], [null, 50, 286600000]];
+var BJ_LANDG_ = [[15e8, 10, 0], [45e8, 20, 15000000], [null, 30, 75000000]];
+var BJ_LANDS_ = [[200e8, 5, 0], [400e8, 6, 100000000], [null, 7, 220000000]];
+// 지방세법 §111① 재산세 표준세율(1천분의)
+var BJ_PT_HOUSE_ = [[6e7, 1, 0], [15e7, 1.5, 60000], [3e8, 2.5, 195000], [null, 4, 570000]];
+var BJ_PT_LANDG_ = [[5e7, 2, 0], [1e8, 3, 100000], [null, 5, 250000]];
+var BJ_PT_LANDS_ = [[2e8, 2, 0], [10e8, 3, 400000], [null, 4, 2800000]];
+function bjFair_(y, kind) { // 시행령 §2의4 — 2022년부터 주택 60%·토지 100% (2022년 주택 60은 서식 31호 표)
+  var t = { 2019: 85, 2020: 90, 2021: 95 }; if (t[y]) return t[y];
+  return kind === '주택' ? 60 : 100;
+}
+// 재산세 공정시장가액비율(1세대1주택) — 지방세법 시행령 §109①2호 가·나·다는 「2026년도」 글자, 그 밖 연도는 입력이 없으면 같은 값([확인 필요] — 행의 「재산세 공정비율」로 고침)
+function bjOneHouseRatio_(price) { return price <= 3e8 ? 43 : price <= 6e8 ? 44 : 45; }
+function bjAgeRate_(a) { a = Number(a) || 0; return a >= 70 ? 40 : a >= 65 ? 30 : a >= 60 ? 20 : 0; } // §9⑥
+function bjHoldRate_(h) { h = Number(h) || 0; return h >= 15 ? 50 : h >= 10 ? 40 : h >= 5 ? 20 : 0; } // §9⑧
+
+// 주택분 한 해 셈(해당 연도·직전 연도 모두 이 함수) — 서식 35호 (1)(2)
+function bjHouseYear_(H, o) {
+  // H: [{공시, 재산세율(%), 특례, 제외}], o: {연도, 납세자, 일세대, 나이, 보유, 주택수, 재산세(부과·상당), 직전}
+  var A = 0, ptBase = 0, oneP = 0, specP = 0;
+  H.forEach(function (h) { A += h.공시; ptBase += h.공시 * h.재산세율 / 100; if (h.특례) specP += h.공시; else oneP += h.공시; });
+  var single = o.납세자 === '법인단일', one = !single && o.일세대 && o.납세자 === '개인';
+  var ded = single ? 0 : one ? 12e8 : 9e8;
+  var fair = bjFair_(o.연도, '주택');
+  var tb = bjFl_(Math.max(0, A - ded) * fair / 100); // ③
+  var many = o.주택수 >= 3, rate = single ? (many ? 50 : 27) : null;
+  var tax = bjFl_(single ? tb * rate / 1000 : bjProg_(tb, many ? BJ_HOUSE3_ : BJ_HOUSE2_)); // ⑤
+  var rAvg = A > 0 ? ptBase / A * 100 : 60;
+  var std7 = single ? bjProg_(A * fair / 100 * rAvg / 100, BJ_PT_HOUSE_) : Math.max(0, A - ded) * fair / 100 * rAvg / 100 * 4 / 1000; // 서식 31호 작성방법 6
+  var std8 = bjProg_(ptBase, BJ_PT_HOUSE_); // 작성방법 7 — 합산해 표준세율
+  var pt = o.재산세;
+  var ptDed = tb > 0 && std8 > 0 ? bjFl_(pt * Math.min(1, std7 / std8)) : 0; // ⑥ 시행령 §4의3①
+  var calc = Math.max(0, tax - ptDed); // ⑦
+  var ageR = one ? bjAgeRate_(o.나이) : 0, holdR = one ? bjHoldRate_(o.보유) : 0, cr = Math.min(80, ageR + holdR); // §9⑤
+  var share = A > 0 ? oneP / A : 0; // §9⑦·⑨ 공시가격 안분
+  var credit = one && cr > 0 ? bjFl_(calc * share * cr / 100) : 0; // ⑧
+  return { 공시가격: A, 공제금액: ded, 공정시장가액비율: fair, 과세표준: tb, 세율: single ? (rate / 10) + '%' : (many ? '3주택 이상 누진' : '2주택 이하 누진'), 주택수: o.주택수,
+    종부세액: tax, 재산세과세표준: bjFl_(ptBase), 과세표준표준세율재산세액: bjFl_(std7), 총표준세율재산세액: bjFl_(std8), 해당재산세액: pt, 공제할재산세액: ptDed,
+    산출세액: calc, 고령공제율: ageR, 장기공제율: holdR, 공제율: cr, 안분비율: Math.round(share * 10000) / 10000, 일세대공제액: credit, 상한전: Math.max(0, calc - credit) };
+}
+// 토지 한 해 셈 — kind '종합합산'·'별도합산'
+function bjLandYear_(L, kind, y, pt) {
+  var A = 0; L.forEach(function (l) { A += l.공시; });
+  var ded = kind === '종합합산' ? 5e8 : 80e8, fair = bjFair_(y, kind);
+  if (A <= ded) return { 공시가격: A, 공제금액: ded, 공정시장가액비율: fair, 과세표준: 0, 종부세액: 0, 공제할재산세액: 0, 산출세액: 0, 상한전: 0, 해당재산세액: pt, 대상아님: true };
+  var tb = bjFl_((A - ded) * fair / 100);
+  var tax = bjFl_(bjProg_(tb, kind === '종합합산' ? BJ_LANDG_ : BJ_LANDS_));
+  var std7 = (A - ded) * fair / 100 * 70 / 100 * (kind === '종합합산' ? 5 : 4) / 1000; // 서식 31호 작성방법 6 — 재산세 공정 70%(지방세법 시행령 §109①1호)
+  var std8 = bjProg_(A * 70 / 100, kind === '종합합산' ? BJ_PT_LANDG_ : BJ_PT_LANDS_);
+  var ptDed = std8 > 0 ? bjFl_(pt * Math.min(1, std7 / std8)) : 0;
+  var calc = Math.max(0, tax - ptDed);
+  return { 공시가격: A, 공제금액: ded, 공정시장가액비율: fair, 과세표준: tb, 세율: kind === '종합합산' ? '1~3% 누진' : '0.5~0.7% 누진', 종부세액: tax,
+    재산세과세표준: bjFl_(A * 0.7), 과세표준표준세율재산세액: bjFl_(std7), 총표준세율재산세액: bjFl_(std8), 해당재산세액: pt, 공제할재산세액: ptDed, 산출세액: calc, 일세대공제액: 0, 상한전: calc };
+}
+
+function bizJongCalc(i) {
+  i = i || {}; var n = bvNum_, warn = [], note = [];
+  var y = parseInt(i.연도, 10) || new Date().getFullYear();
+  if (y < 2023) return { error: '2023년 이전 귀속 종합부동산세는 세율이 달라 넣지 않았습니다(2022.12.31 개정 전 세율 — 법령 원문 확인 뒤 더함)' };
+  var who = /단일/.test(i.납세자) ? '법인단일' : /법인/.test(i.납세자) ? '법인누진' : '개인';
+  var one = who === '개인' && !!i.일세대일주택;
+  // 주택 행
+  var H = (i.주택 || []).filter(function (h) { return h && (n(h.공시가격) > 0 || n(h.직전공시가격) > 0); }).map(function (h, k) {
+    var p = Math.max(0, n(h.공시가격)), pr = n(h.재산세공정비율) || (one ? bjOneHouseRatio_(p) : 60);
+    return { 이름: String(h.이름 || ('주택' + (k + 1))), 공시: p, 재산세율: pr, 부과: n(h.재산세부과액), 직전공시: Math.max(0, n(h.직전공시가격)),
+      직전재산세율: n(h.직전재산세공정비율) || (one ? bjOneHouseRatio_(n(h.직전공시가격)) : 60), 특례: one && !!h.특례구분 && h.특례구분 !== '없음', 특례구분: h.특례구분 || '', 제외: !!h.주택수제외 };
+  });
+  var cnt = n(i.주택수) > 0 ? n(i.주택수) : H.filter(function (h) { return !h.제외 && h.공시 > 0; }).length; // 시행령 §4의3③
+  if (one && H.filter(function (h) { return !h.특례 && h.공시 > 0; }).length > 1) warn.push('1세대 1주택자로 두었는데 특례(부속토지·대체취득·상속·지방 저가) 아닌 주택이 둘 이상입니다 — 종부세법 §8④·시행령 §2의3을 다시 보세요');
+  if (i.일세대일주택 && who !== '개인') warn.push('법인은 1세대 1주택자가 될 수 없어 12억 공제·고령·장기보유 공제를 넣지 않았습니다(§8①1호·시행령 §2의3① 거주자)');
+  var hPt = 0, hPtMissing = false; H.forEach(function (h) { if (h.공시 > 0 && !(h.부과 > 0)) hPtMissing = true; hPt += h.부과; });
+  var house = null;
+  if (H.some(function (h) { return h.공시 > 0; })) {
+    var cur = H.filter(function (h) { return h.공시 > 0; }).map(function (h) { return { 공시: h.공시, 재산세율: h.재산세율, 특례: h.특례 }; });
+    var ptGuess = hPtMissing ? H.reduce(function (s, h) { return s + (h.부과 > 0 ? h.부과 : bjFl_(bjProg_(h.공시 * h.재산세율 / 100, BJ_PT_HOUSE_))); }, 0) : hPt;
+    if (hPtMissing) note.push('주택분 재산세 부과액이 빈 주택은 표준세율로 셈한 재산세(잠정)로 공제했습니다 — 7·9월 재산세 고지서의 주택분 금액(지방교육세·도시지역분 빼고)을 넣으세요(서식 32호 작성방법 16)');
+    house = bjHouseYear_(cur, { 연도: y, 납세자: who, 일세대: one, 나이: i.나이, 보유: i.보유연수, 주택수: cnt, 재산세: ptGuess });
+    house.재산세잠정 = hPtMissing;
+  }
+  // 토지 행
+  function landRows(arr) { return (arr || []).filter(function (l) { return l && (n(l.공시가격) > 0 || n(l.직전공시가격) > 0); }).map(function (l, k) {
+    return { 시군구: String(l.시군구 || l.이름 || ('토지' + (k + 1))), 공시: Math.max(0, n(l.공시가격)), 부과: n(l.재산세부과액), 직전공시: Math.max(0, n(l.직전공시가격)) }; }); }
+  var LG = landRows(i.종합합산), LS = landRows(i.별도합산), lands = {};
+  [['종합합산', LG], ['별도합산', LS]].forEach(function (x) {
+    var rows = x[1].filter(function (l) { return l.공시 > 0; }); if (!rows.length) return;
+    var miss = rows.some(function (l) { return !(l.부과 > 0); });
+    var ptG = rows.reduce(function (s, l) { return s + l.부과; }, 0);
+    if (miss) { // 시·군·구마다 합산해 표준세율(지방세법 §113①) — 잠정
+      var g = {}; rows.forEach(function (l) { if (!(l.부과 > 0)) g[l.시군구] = (g[l.시군구] || 0) + l.공시; });
+      Object.keys(g).forEach(function (k) { ptG += bjFl_(bjProg_(g[k] * 0.7, x[0] === '종합합산' ? BJ_PT_LANDG_ : BJ_PT_LANDS_)); });
+      note.push(x[0] + '토지 재산세 부과액이 빈 곳은 시·군·구마다 표준세율로 셈한 재산세(잠정)로 공제했습니다 — 9월 재산세(토지) 고지서 금액을 넣으세요');
+    }
+    lands[x[0]] = bjLandYear_(rows, x[0], y, ptG); lands[x[0]].재산세잠정 = miss;
+  });
+  // 세부담 상한 — §10·§15, 시행령 §5·§6·§7 (직전 연도 = 해당 연도 대상을 직전 과세기준일에 가졌다고 보고 직전 법으로)
+  var P = i.직전 || {}, py = y - 1;
+  function capOne(key, curObj, prevTotal, prevCalc) {
+    if (!curObj) return null;
+    if (key === '주택' && who === '법인단일') { curObj.세부담상한 = { 적용: false, 까닭: '§9②3호 단일세율 법인은 세부담 상한 없음(§10 단서)' }; return; }
+    var total = (curObj.해당재산세액 || 0) + curObj.상한전, prev = null, how = '';
+    if (n(prevTotal) > 0) { prev = n(prevTotal); how = '직전 연도 총세액상당액을 넣은 값'; }
+    else if (prevCalc) { prev = prevCalc.합계; how = '직전 공시가격으로 셈(서식 35호 부표)'; }
+    if (prev == null) { curObj.세부담상한 = { 적용: false, 까닭: '직전 연도 공시가격(또는 직전 총세액상당액)이 없어 셈하지 못함 — 고지서·세부담상한 계산명세서로 넣으면 셈' }; return; }
+    var cap = bjFl_(prev * 1.5), over = Math.min(curObj.상한전, Math.max(0, total - cap));
+    curObj.세부담상한 = { 적용: true, 방법: how, 직전재산세상당: prevCalc ? prevCalc.재산세 : null, 직전종부상당: prevCalc ? prevCalc.종부 : null, 직전합계: prev, 상한액: cap, 해당총세액: total, 초과세액: over };
+  }
+  if (house) {
+    var hp = null;
+    if (py >= 2023 && H.every(function (h) { return !(h.공시 > 0) || h.직전공시 > 0; })) {
+      var prevRows = H.filter(function (h) { return h.공시 > 0; });
+      var pPt = prevRows.reduce(function (s, h) { return s + bjFl_(bjProg_(h.직전공시 * h.직전재산세율 / 100, BJ_PT_HOUSE_)); }, 0); // 서식 32호 작성방법 18 — 주택마다
+      var pr = bjHouseYear_(prevRows.map(function (h) { return { 공시: h.직전공시, 재산세율: h.직전재산세율, 특례: h.특례 }; }),
+        { 연도: py, 납세자: who, 일세대: one, 나이: (n(i.나이) || 0) - 1, 보유: (n(i.보유연수) || 0) - 1, 주택수: cnt, 재산세: pPt }); // 시행령 §5②2호 — 직전 연령·보유기간
+      hp = { 재산세: pPt, 종부: pr.상한전, 합계: pPt + pr.상한전, 셈: pr };
+    }
+    capOne('주택', house, P.주택총세액상당액, hp);
+  }
+  ['종합합산', '별도합산'].forEach(function (k) {
+    var o = lands[k]; if (!o) return; var rows = (k === '종합합산' ? LG : LS).filter(function (l) { return l.공시 > 0; }), lp = null;
+    if (py >= 2023 && rows.every(function (l) { return l.직전공시 > 0; })) {
+      var g = {}; rows.forEach(function (l) { g[l.시군구] = (g[l.시군구] || 0) + l.직전공시; }); // 서식 33·34호 — 시·군·구마다
+      var pPt = Object.keys(g).reduce(function (s, kk) { return s + bjFl_(bjProg_(g[kk] * 0.7, k === '종합합산' ? BJ_PT_LANDG_ : BJ_PT_LANDS_)); }, 0);
+      var pr = bjLandYear_(rows.map(function (l) { return { 공시: l.직전공시 }; }), k, py, pPt);
+      lp = { 재산세: pPt, 종부: pr.상한전, 합계: pPt + pr.상한전, 셈: pr };
+    }
+    capOne(k, o, P[k + '총세액상당액'], lp);
+  });
+  // ⑩ 결정세액
+  var parts = { 주택: house, 종합합산: lands.종합합산 || null, 별도합산: lands.별도합산 || null }, tot = 0;
+  Object.keys(parts).forEach(function (k) { var o = parts[k]; if (!o) return; var cap = o.세부담상한 && o.세부담상한.적용 ? o.세부담상한.초과세액 : 0; o.세부담상한초과세액 = cap; o.결정세액 = Math.max(0, o.상한전 - cap); tot += o.결정세액; });
+  var 농특 = bjFl_(tot * 20 / 100); // 농어촌특별세법 §5①8호
+  var payJ = bjFl10_(tot), payN = bjFl10_(농특);
+  var spJ = payJ > 5000000 ? bjFl10_(payJ / 2) : payJ > 2500000 ? payJ - 2500000 : 0; // §20·시행령 §16①
+  var spN = spJ > 0 && payJ > 0 ? bjFl10_(payN * spJ / payJ) : 0; // 농특세법 §9①
+  if (!spJ && payN > 5000000) note.push('종부세는 분납 대상이 아니어도 농어촌특별세가 500만원을 넘으면 분납할 수 있습니다(농어촌특별세법 §9②, 대통령령) — [확인 필요: 같은 법 시행령 분납 금액]');
+  if (!house && !lands.종합합산 && !lands.별도합산) warn.push('공시가격을 넣은 주택·토지가 없습니다');
+  if (lands.종합합산 && lands.종합합산.대상아님) note.push('종합합산토지 공시가격 합계가 5억원 이하라 토지분(종합합산) 납세의무가 없습니다(§12①1호)');
+  if (lands.별도합산 && lands.별도합산.대상아님) note.push('별도합산토지 공시가격 합계가 80억원 이하라 토지분(별도합산) 납세의무가 없습니다(§12①2호)');
+  if (house && house.과세표준 === 0) note.push('주택 공시가격 합계가 공제금액(' + (house.공제금액 / 1e8) + '억원) 이하라 주택분 종합부동산세가 없습니다(§8①)');
+  if (one && y !== 2026 && H.some(function (h) { return !(n(h.재산세공정비율) > 0); })) note.push('1세대 1주택 재산세 공정시장가액비율 43·44·45%는 2026년 글자입니다(지방세법 시행령 §109①2호) — ' + y + '년은 고지서의 비율을 행에 넣으세요');
+  var unknownExcl = H.some(function (h) { return h.제외; });
+  if (unknownExcl) note.push('「주택 수 제외」로 둔 주택은 세율 주택 수에서만 뺐고 과세표준에는 넣었습니다(시행령 §4의3③ — 합산배제(§8②)는 행을 지우세요). 제외 신청서(서식 27호)는 9월 16일~30일');
+  return { ok: true, 세목: '종합부동산세', 판: BIZJONG_VERSION_, 버전: BIZJONG_VERSION_, 연도: y, 납세자: who, 일세대일주택: one, 주택수: cnt, 구분: parts,
+    합계: { 결정세액: tot, 농어촌특별세: 농특, 납부할종부세: payJ, 납부할농특세: payN, 분납종부세: spJ, 분납농특세: spN,
+      기한내종부세: payJ - spJ, 기한내농특세: payN - spN, 합계납부: payJ + payN, 기한: y + '-12-15', 분납기한: (y + 1) + '-06-15' },
+    경고: warn, 메모: note, 근거: '종부세법 §8~§10·§12~§15·§20 · 시행령 §2의4·§4의3·§5~§7·§16 · 지방세법 §111① · 지방세법 시행령 §109① · 농어촌특별세법 §5①8호·§9① · 서식 31·35호 작성방법' };
+}

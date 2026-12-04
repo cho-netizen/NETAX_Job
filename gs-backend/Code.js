@@ -1396,6 +1396,13 @@ const JOB_AI_TOOLS_ = [
     input_schema: { type: 'object', properties: { input: { type: 'object', description: '엔진 입력(위 설명의 모양)' } }, required: ['input'] }
   },
   {
+    name: 'biz_jong_calc',
+    description: '종합부동산세 계산(토큰 0, GAS 엔진 — 읽기만) — 주택분·토지분(종합합산·별도합산) 과세표준·세액·공제할 재산세·1세대1주택 고령·장기보유 공제·세부담 상한·농어촌특별세·분납을 종합부동산세법 시행규칙 별지 제31호서식(세부담 상한은 제35호) 칸 차례로. 근거: 종부세법 §8①(공제 9억·1세대1주택 12억·단일세율 법인 0원, 공정시장가액비율 주택 60%·토지 100% — 시행령 §2의4) · §9①②(2주택 이하·3주택 이상 누진, 법인 2.7%·5.0%) · §9③·시행령 §4의3①(공제할 재산세 = 부과 재산세 × 과세표준 표준세율 재산세액 ÷ 총표준세율 재산세액) · §9⑤~⑨(고령 20·30·40 + 장기 20·40·50, 합계 80% 한도) · §10·§15(직전 총세액상당액 150%) · §13·§14(토지) · §20·시행령 §16(분납) · 농어촌특별세법 §5①8호(20%). '
+      + 'input: {연도(2023 이후), 납세자:개인|법인누진|법인단일, 일세대일주택(true/false), 나이(과세기준일 만 나이), 보유연수, 주택수(세율 주택 수 — 비우면 행에서 셈), 주택:[{이름, 공시가격(감면 후·지분), 재산세부과액(주택분 재산세 고지 금액 — 비우면 표준세율로 잠정), 재산세공정비율(%, 비우면 60·1세대1주택 2026년 43·44·45), 직전공시가격, 특례구분:없음|부속토지|대체취득|상속|지방저가, 주택수제외(true — 시행령 §4의3③3호)}], 종합합산:[{시군구, 공시가격, 재산세부과액, 직전공시가격}], 별도합산:[{시군구, 공시가격, 재산세부과액, 직전공시가격}], 직전:{주택총세액상당액, 종합합산총세액상당액, 별도합산총세액상당액}(직전 공시가격 대신)}. '
+      + '합산배제(§8②)·주택 수 제외·1세대1주택 해당 여부는 이 도구가 판정하지 않는다 — 서류로 판정해 넣고, 애매하면 세무사님께 여쭌다. 머리로 세액을 셈하지 말고 이 도구로 — 결과의 경고·메모(잠정·[확인 필요])는 그대로 전한다.',
+    input_schema: { type: 'object', properties: { input: { type: 'object', description: '엔진 입력(위 설명의 모양)' } }, required: ['input'] }
+  },
+  {
     name: 'biz_pay_collect',
     description: '지급명세서·간이지급명세서 모음(토큰 0, 읽기만) — 진행판 「간이지급명세서(…)」·「지급명세서 제출(…)」 줄 key를 주면, 같은 거래처 그 기간의 「원천세 신고·납부」 줄마다 저장된 원천세 계산(biz_wht_calc 저장본의 사람별 명세)을 사람 × 지급월로 합쳐 돌려준다(근로는 ⑱ 급여 등 = 비과세 뺀 총급여액, 사업·인적용역 기타는 지급액·소득세·지방소득세). '
       + '지급명세서 제출 줄이면 같은 해 연말정산 저장본(biz_ye_calc)과 사람마다 총급여·기납부세액을 맞댄다. 빠진기간(원천세 계산 저장본이 없는 달)·경고·알림은 그대로 전한다 — 빠진 달은 biz_wht_calc로 먼저 계산·저장. 주민등록번호·업종구분 코드는 저장본에 없다(위하고·홈택스에서).',
@@ -8143,6 +8150,11 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
       if (block.name === 'biz_ins_calc') { // [2026-12-04 4대보험] 금융 서버 엔진(BizVatJob.js bkins_nexCalc_)
         let r;
         try { r = typeof bkins_nexCalc_ === 'function' ? bkins_nexCalc_(block.input || {}) : { ok: false, error: '이 판에 없음' }; } catch (err) { r = { ok: false, error: '4대보험 계산 중 오류: ' + err.message }; }
+        return { type: 'tool_result', tool_use_id: block.id, is_error: !!(r && r.ok === false), content: JSON.stringify(r).slice(0, 30000) };
+      }
+      if (block.name === 'biz_jong_calc') { // [2026-12-04 종부세 ④] 금융 서버 엔진(BizVatJob.js bkjong_nexCalc_)
+        let r;
+        try { r = typeof bkjong_nexCalc_ === 'function' ? bkjong_nexCalc_(block.input || {}) : { ok: false, error: '이 판에 없음' }; } catch (err) { r = { ok: false, error: '종합부동산세 계산 중 오류: ' + err.message }; }
         return { type: 'tool_result', tool_use_id: block.id, is_error: !!(r && r.ok === false), content: JSON.stringify(r).slice(0, 30000) };
       }
       if (block.name === 'biz_pay_collect') { // [2026-12-04 원천세 셋째] 지급명세서·간이지급명세서 모음(BookkeepPay.js)
