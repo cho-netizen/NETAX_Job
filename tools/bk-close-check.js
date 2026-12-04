@@ -62,5 +62,31 @@ eq('2 매출 급증', /상품매출 400,000,000원 — 작년\(200,000,000원\)�
 eq('2 원천세 일정 없음', /⚠ 급여가 있는데 대장 「원천세 신고 주기」가 「해당 없음」/.test(txt), true);
 eq('2 예수금 없음', /예수금 계정이 없습니다/.test(txt), true);
 eq('2 개인 가지급금 아님', /조정 가지급금/.test(txt), false);
+// 3 손익 매출 ↔ 부가세 과세표준(저장된 넥스 계산)
+tb = ctx.bktb_parse_(['합계잔액시산표', '2026.12.31 현재', '\t\t상품매출\t300,000,000\t300,000,000'].join('\n'));
+items = ctx.bktb_check_(tb, { entity: '영리법인' }, null, { vat: { base: 280000000, n: 4, periods: ['1기 예정', '1기', '2기 예정', '2기'], missing: 0 } }); txt = items.map(i => i.t).join('\n');
+eq('3 차이 짚음', /손익 매출 300,000,000원 ↔ 그 해 부가세 과세표준 합 280,000,000원.*차이 20,000,000원/.test(txt), true);
+items = ctx.bktb_check_(tb, { entity: '영리법인' }, null, { vat: { base: 299500000, n: 2, periods: ['1기', '2기'], missing: 0 } });
+eq('3 작은 차이는 넘어감', items.some(i => /부가세 과세표준/.test(i.t)), false);
+// 4 그 해 부가세 줄의 저장 계산 모으기 — 드라이브·진행판 흉내
+const files = { f1: [{ n: '부가세계산_2026-1기(1~6월).json', j: { 요약: { 과세표준: 100000000 } } }], f2: [{ n: '부가세계산_2026-2기(7~12월).json', j: { 요약: { 공급대가: 110000000 } } }], f3: [] };
+ctx.DriveApp = { getFolderById: id => ({ getFiles: () => { const a = (files[id] || []).slice(); return { hasNext: () => a.length > 0, next: () => { const x = a.shift(); return { getName: () => x.n, getBlob: () => ({ getDataAsString: () => JSON.stringify(x.j) }) }; } }; } }) };
+ctx.bkcal_rows_ = () => [
+  { bid: 'B-1', tax: '부가가치세 확정신고', period: '2026-1기(1~6월)', fid: 'f1' }, { bid: 'B-1', tax: '부가가치세 확정신고', period: '2026-2기(7~12월)', fid: 'f2' },
+  { bid: 'B-1', tax: '부가가치세 예정고지 납부(고지서)', period: '2026-1기 예정(1~3월)', fid: 'f3' }, { bid: 'B-1', tax: '부가가치세 확정신고', period: '2025-2기(7~12월)', fid: 'f1' },
+  { bid: 'B-2', tax: '부가가치세 확정신고', period: '2026-1기(1~6월)', fid: 'f1' }, { bid: 'B-1', tax: '부가가치세 예정신고', period: '2026-2기 예정(7~9월)', fid: 'f3' }];
+const vb = ctx.bktb_vatBase_({}, { bid: 'B-1' }, '2026');
+eq('4 합(일반 + 간이 ÷1.1)', vb.base, 200000000); eq('4 건수', vb.n, 2); eq('4 저장본 없는 줄', vb.missing, 1); eq('4 기간 이름', vb.periods.join('|'), '1기(1~6월)|2기(7~12월)');
+// 5 1분 틱 — 시산표가 점검 저장본보다 새면만 점검
+let scanned = 0; const realScan = ctx.bktb_scan_; ctx.bktb_scan_ = () => { scanned++; return { ok: true }; };
+const fold = list => ({ getFiles: () => { const a = list.slice(); return { hasNext: () => a.length > 0, next: () => { const x = a.shift(); return { getName: () => x[0], getLastUpdated: () => new Date(x[1]) }; } }; } });
+const folders = { a: fold([['2026 합계잔액시산표.xlsx', 2000], ['결산점검_2026.json', 1000]]), b: fold([['2026 합계잔액시산표.pdf', 1000], ['결산점검_2026.json', 2000]]), c: fold([['통장.pdf', 3000]]) };
+ctx.DriveApp = { getFolderById: id => folders[id] };
+eq('5 새 시산표 → 점검', ctx.bktb_autoIfNew_({}, { tax: '법인세 신고', fid: 'a', key: 'k' }), true);
+eq('5 이미 점검함', ctx.bktb_autoIfNew_({}, { tax: '종합소득세 확정신고(+개인지방소득세)', fid: 'b', key: 'k' }), false);
+eq('5 시산표 없음', ctx.bktb_autoIfNew_({}, { tax: '법인세 신고', fid: 'c', key: 'k' }), false);
+eq('5 부가세 줄은 안 봄', ctx.bktb_autoIfNew_({}, { tax: '부가가치세 확정신고', fid: 'a', key: 'k' }), false);
+eq('5 중간예납 안 봄', ctx.bktb_autoIfNew_({}, { tax: '법인세 중간예납', fid: 'a', key: 'k' }), false);
+eq('5 점검 횟수', scanned, 1); ctx.bktb_scan_ = realScan;
 console.log(bad ? '✗ ' + bad + '개 틀림, 통과 ' + ok : '모두 통과 ' + ok);
 process.exit(bad ? 1 : 0);

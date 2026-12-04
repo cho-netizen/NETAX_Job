@@ -62,5 +62,9 @@ r = ctx.bkwh_step_({ key: 'B-0001|부가가치세 확정신고|2027-1기(1~6월)
 r = ctx.bkwh_step_({ key: 'B-0001|부가가치세 확정신고|2027-1기(1~6월)', id: 'push', on: false }); eq('4 지우기', r.steps, 'efile:12-04');
 eq('4 없는 단계 막음', ctx.bkwh_step_({ key: 'B-0001|부가가치세 확정신고|2027-1기(1~6월)', id: 'sincere', on: true }).ok, false);
 const l = ctx.bkcal_list_({}); eq('4 목록 단계 수', l.rows[0].flowN, ctx.BKWH_FLOWS_.vat.length);
+// 5 고객센터 답변 알림
+eq('5 종소 수정신고 알림', /정기신고서가 있어야 수정신고서/.test(ctx.bkwh_flowOf_(book, { key: 'k', bid: 'B-0001', tax: '종합소득세 확정신고(+개인지방소득세)', steps: '' }).notes.join(' ')), true);
+eq('5 원천세 대표자 알림', /사업장가입자자격취득신고서/.test(ctx.bkwh_flowOf_(book, { key: 'k', bid: 'B-0001', tax: '원천세 신고·납부', steps: '' }).notes.join(' ')), true);
+eq('5 부가세엔 없음', ctx.bkwh_flowOf_(book, { key: 'k', bid: 'B-0001', tax: '부가가치세 확정신고', steps: '' }).notes.length, 1);
 console.log(bad ? '✗ ' + bad + '개 틀림, 통과 ' + ok : '모두 통과 ' + ok);
 process.exit(bad ? 1 : 0);

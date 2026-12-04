@@ -76,7 +76,7 @@ function bktb_has_(acc, key) { var re = BKTB_G_[key]; return acc.some(function (
 function bktb_won_(n) { return Math.round(n).toLocaleString('ko-KR') + '원'; }
 
 // 점검 — o: 대장 줄(사업자 종류 등), prev: 작년 저장본(있으면). 돌려줌 [{lv:'⚠'|'살펴볼 것'|'조정', t, basis}]
-function bktb_check_(tb, o, prev) {
+function bktb_check_(tb, o, prev, ext) {
   var acc = tb.accounts, out = [], corp = (o && o.entity || '개인사업자') !== '개인사업자';
   function add(lv, t, basis) { out.push({ lv: lv, t: t, basis: basis || '' }); }
   function sum(k) { return bktb_sum_(acc, k); }
@@ -117,6 +117,12 @@ function bktb_check_(tb, o, prev) {
   if (sum('severance') > 0) add('살펴볼 것', '퇴직급여 ' + bktb_won_(sum('severance')) + ' — 퇴직소득 원천징수(원천세 A21·A22)와 퇴직소득 지급명세서(3월 10일)를 확인하세요');
   // 10 기간 배분
   if (sum('insurance') > 0 && !bktb_has_(acc, 'prepaid')) add('살펴볼 것', '보험료 ' + bktb_won_(sum('insurance')) + ' — 다음 해에 걸친 몫(선급비용)이 있는지 보세요(금액이 작으면 넘어가도 됨)');
+  // 10-2 손익 매출 ↔ 그 해 부가세 과세표준(진행판 부가세 줄에 저장한 넥스 계산) — 차이가 나면 까닭(면세·고정자산 매각·간주공급·시기 차이)을 적어 둠
+  if (ext && ext.vat && ext.vat.n) {
+    var salesAmt = -sum('sales'), vb = ext.vat.base, dv = salesAmt - vb;
+    if (Math.abs(dv) >= Math.max(1000000, Math.abs(vb) * 0.01)) add('살펴볼 것', '손익 매출 ' + bktb_won_(salesAmt) + ' ↔ 그 해 부가세 과세표준 합 ' + bktb_won_(vb) + '(저장된 계산 ' + ext.vat.n + '건: ' + ext.vat.periods.join('·') + ') — 차이 ' + bktb_won_(dv) + '. 면세 매출·고정자산 매각·간주공급·기간 차이 같은 까닭을 맞춰 두세요' + (ext.vat.missing ? ' · 계산 저장본이 없는 부가세 줄 ' + ext.vat.missing + '개는 빠짐' : ''),
+      corp ? '법인세법 시행규칙 별지 제17호서식(조정후수입금액명세서) — 부가가치세 과세표준과 수입금액 차이' : '');
+  }
   // 11 작년과 견주기
   if (prev && prev.accounts) {
     var pm = {}; prev.accounts.forEach(function (a) { pm[a.name] = a; });
@@ -153,6 +159,22 @@ function bktb_prev_(book, x) {
   return null;
 }
 
+// 그 해 부가세 과세표준 — 같은 거래처 「부가가치세 확정·예정신고」 줄(기간이 Y로 시작)의 기간 폴더에 저장된 넥스 계산(부가세계산_기간.json)의 요약
+//  일반과세자는 과세표준((9)), 간이과세자는 공급대가 ÷ 1.1(부가세 포함 금액이라). 법인 확정신고 계산이 예정분을 뺀 석 달치면 예정 줄과 더해져 한 해가 됨
+function bktb_vatBase_(book, x, Y) {
+  var rows = bkcal_rows_(book).filter(function (y) { return y.bid === x.bid && /^부가가치세 (확정|예정)신고/.test(y.tax) && String(y.period).indexOf(String(Y)) === 0; });
+  var out = { base: 0, n: 0, periods: [], missing: 0 };
+  rows.forEach(function (y) {
+    var got = null;
+    if (y.fid) { try { var it = DriveApp.getFolderById(y.fid).getFiles(); while (it.hasNext()) { var f = it.next(); if (f.getName().indexOf('부가세계산_') === 0) { got = JSON.parse(f.getBlob().getDataAsString()); break; } } } catch (e) { got = null; } }
+    var s = got && got.요약; if (!s) { out.missing++; return; }
+    var b = s.과세표준 != null ? Number(s.과세표준) : (s.공급대가 != null ? Math.round(Number(s.공급대가) / 1.1) : NaN);
+    if (!isFinite(b)) { out.missing++; return; }
+    out.base += b; out.n++; out.periods.push(String(y.period).replace(/^\d{4}-?/, ''));
+  });
+  return out;
+}
+
 // 입구 — 진행판 줄 key
 function bktb_scan_(body) {
   var key = bk_str_(body && body.key, 200), book = bk_book_();
@@ -163,7 +185,10 @@ function bktb_scan_(body) {
   if (!tb) return { ok: false, error: '기간 폴더에서 합계잔액시산표를 찾지 못했습니다 — 위하고 「합계잔액시산표」를 PDF나 엑셀로 내려받아 이름에 「시산표」를 넣어 두세요' };
   if (!tb.accounts.length) return { ok: false, error: tb.file.name + '에서 계정을 읽지 못했습니다 — 글자 없는 그림 PDF면 엑셀로 내려받아 넣어 주세요' };
   var o = bk_rows_(book).filter(function (r) { return r.id === x.bid; })[0] || {};
-  var prev = bktb_prev_(book, x), items = bktb_check_(tb, o, prev);
+  var prev = bktb_prev_(book, x), Y = (/(\d{4})-\d{2}-\d{2}$/.exec(tb.period) || [])[1] || (/^(\d{4})/.exec(x.period) || [])[1], ext = {};
+  var fe = parseInt(String(o.fiscalEnd || '12').replace(/\D/g, ''), 10) || 12;
+  if (Y && fe === 12) { try { ext.vat = bktb_vatBase_(book, x, Y); } catch (e) { ext.vat = null; } } // 12월 결산(개인은 늘 1~12월)만 — 다른 결산월은 부가세 과세기간과 안 맞음
+  var items = bktb_check_(tb, o, prev, ext);
   var cnt = { '⚠': 0, '조정': 0, '살펴볼 것': 0 }; items.forEach(function (i) { cnt[i.lv]++; });
   var summary = bk_today_().slice(5) + ' ' + tb.file.name + ' — ⚠ ' + cnt['⚠'] + ' · 조정 ' + cnt['조정'] + ' · 살펴볼 것 ' + cnt['살펴볼 것'];
   var save = { 판: '2026-12-04a', 파일: tb.file.name, 기간: tb.period, 회사: tb.company, 읽은때: bk_today_(), accounts: tb.accounts, total: tb.total, 점검: items };
@@ -179,4 +204,14 @@ function bktb_scan_(body) {
   if (cnt['⚠']) { try { if (typeof awNoticeAdd_ === 'function') awNoticeAdd_('기장 검토', x.name + ' ' + x.period + ' 결산 점검 ⚠ ' + cnt['⚠'] + '가지: ' + items.filter(function (i) { return i.lv === '⚠'; }).map(function (i) { return i.t.slice(0, 40); }).join(' / '), '', 'bktb|' + key); } catch (e) {} }
   return { ok: true, file: tb.file, period: tb.period, company: tb.company, accounts: tb.accounts.length, skipped: tb.skipped, items: items, summary: summary, prevYear: !!prev,
     list: tb.accounts.map(function (a) { return { name: a.name, bal: a.bal }; }) };
+}
+
+// 1분 틱(BookkeepDocs.js bkdoc_tick_)이 부름 — 종소세·법인세 줄 기간 폴더에 결산 점검 저장본보다 새 「시산표」 파일이 있으면 점검(엑셀도)
+function bktb_autoIfNew_(book, x) {
+  if (!/^종합소득세 확정신고|^법인세 신고/.test(x.tax) || /중간예납|청산소득/.test(x.tax) || !x.fid) return false;
+  var folder; try { folder = DriveApp.getFolderById(x.fid); } catch (e) { return false; }
+  var it = folder.getFiles(), tbMod = 0, doneMod = 0;
+  while (it.hasNext()) { var f = it.next(), n = f.getName(), m = f.getLastUpdated().getTime(); if (n.indexOf(BKTB_OUT_) === 0) doneMod = Math.max(doneMod, m); else if (/시산표/.test(n) && BKTB_FILE_RE_.test(n)) tbMod = Math.max(tbMod, m); }
+  if (!tbMod || tbMod <= doneMod) return false;
+  var r = bktb_scan_({ key: x.key }); return !!(r && r.ok);
 }
