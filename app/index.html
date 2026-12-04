@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-04 15:55 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-04 15:57 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -73460,6 +73460,19 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       });
       card.querySelector('.nxai-confirm-body').appendChild(mineBtn);
     }
+    // [2026-12-04] 이음챗 초안 — 카드에 초안 전체를 고칠 수 있는 글상자로(예전엔 500자까지만 글로 보여 복사·붙여넣기로 고치셔야 했음).
+    //  [입력칸에 넣기]를 누르면 고친 글 그대로 그 고객 대화방 입력칸에 — 보내기는 여전히 이음챗의 [보내기]
+    var eumBox = null;
+    if (a.kind === 'eum_draft' && a.payload){
+      card.querySelector('.nxai-confirm-body').textContent = '이음챗 입력칸에 넣을 초안 — 여기서 고친 뒤 넣을 수 있습니다(넣어도 보내지는 않습니다).';
+      eumBox = document.createElement('textarea');
+      eumBox.className = 'nxai-confirm-edit';
+      eumBox.style.cssText = 'width:100%; box-sizing:border-box; min-height:120px; margin-top:6px; font:inherit; font-size:13px; resize:vertical;';
+      eumBox.value = String(a.payload.text || '');
+      eumBox.title = '이음챗 입력칸에 넣을 글 — 고쳐서 넣을 수 있습니다';
+      card.querySelector('.nxai-confirm-body').appendChild(eumBox);
+      card.querySelector('.nxai-confirm-btns button').textContent = '▶ 입력칸에 넣기(보내지 않음)';
+    }
     var runBtn = card.querySelectorAll('button')[0], cancelBtn = card.querySelectorAll('button')[1];
     var finish = function(text, ok){
       card.querySelector('.nxai-confirm-btns').innerHTML = '';
@@ -73499,8 +73512,9 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       }
       // [2026-12-01 이음챗 다1] 넥스 카드 eum_draft — 그 고객 대화방을 열고 초안을 입력칸에(보내기는 세무사님이 고쳐서)
       if (a.gasAction === 'client:eumDraft'){
-        var edp = a.payload || {};
-        if (typeof nxEumDraft_ !== 'function' || !nxEumDraft_(edp.pid, edp.text)){ finish('이음챗 화면을 열지 못했습니다 — 화면을 새로고침한 뒤 다시 눌러 주세요.', false); return; }
+        var edp = a.payload || {}, edText = eumBox ? eumBox.value : edp.text;
+        if (!String(edText || '').trim()){ nxAiToast_('넣을 글이 비어 있습니다.'); return; }
+        if (typeof nxEumDraft_ !== 'function' || !nxEumDraft_(edp.pid, edText)){ finish('이음챗 화면을 열지 못했습니다 — 화면을 새로고침한 뒤 다시 눌러 주세요.', false); return; }
         finish('이음챗 대화방 입력칸에 초안을 넣었습니다 — 고쳐서 [보내기]를 누르세요(아직 보내지 않았습니다).', true);
         return;
       }
@@ -78493,9 +78507,11 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   // ============================================================
   function nxAiCopy_(msg){
     if (!msg || !msg.content) return;
+    // [2026-12-04] 카드 처리 결과(넥스에게 알리려 답변 끝에 덧붙인 [사용자 처리: …] 줄)는 복사에서 뺀다
+    var text = String(msg.content).replace(/\n*^\[사용자 처리: .*$/gm, '').replace(/\s+$/, '');
     var done = function(){ nxAiToast_('메시지를 복사했습니다.'); };
-    try{ navigator.clipboard.writeText(msg.content).then(done, function(){ nxAiCopyFallback_(msg.content); done(); }); }
-    catch(e){ nxAiCopyFallback_(msg.content); done(); }
+    try{ navigator.clipboard.writeText(text).then(done, function(){ nxAiCopyFallback_(text); done(); }); }
+    catch(e){ nxAiCopyFallback_(text); done(); }
   }
   function nxAiCopyFallback_(text){
     var ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
@@ -78990,6 +79006,8 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       if (!b || !b._nxMsgRef || e.target.closest('button, a, input, textarea, select, label')) return;
       // [2026.10.14] 사건처리 카드 안을 누를 때 "메시지를 복사했습니다"가 뜨며 클립보드를 덮어쓰던 문제 — 카드 말풍선은 누름 복사 제외(우클릭 메뉴 복사는 그대로)
       if (b.querySelector('.nxai-cp-steps')) return;
+      // [2026-12-04] 실행 제안 카드 안을 누르면 답변 전체가 복사돼, 방금 골라 복사한 글을 덮어쓰던 문제(이음챗 초안 붙여넣기가 달라짐)
+      if (e.target.closest('.nxai-confirm')) return;
       if (b._nxMsgRef.gasTidy){ try { NXAI_TIDY_.open(); } catch (err) {} return; } // [2026.11.29] GAS 저절로 정리 줄 — 누르면 오른쪽 칸 표(복사 아님)
       var sel = window.getSelection(); if (sel && sel.toString().length) return;
       if (b._nxMsgRef.role === 'assistant') nxAiCopy_(b._nxMsgRef); else nxAiRefill_(b._nxMsgRef);
