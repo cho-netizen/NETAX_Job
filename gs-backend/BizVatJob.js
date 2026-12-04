@@ -139,7 +139,31 @@ function bkjong_nexCalc_(input) {
   input = input || {}; var inp = input.input || input;
   var r = finProxyCall_('fin_biz_jong', { input: inp });
   if (!r || r.error || r.ok === false) return { ok: false, error: (r && r.error) || '계산하지 못했습니다' };
-  return { ok: true, 세목: r.세목, 판: r.판, 연도: r.연도, 납세자: r.납세자, 일세대일주택: r.일세대일주택, 주택수: r.주택수, 구분: r.구분, 합계: r.합계, 경고: r.경고, 메모: r.메모, 근거: r.근거 };
+  var out = { ok: true, 세목: r.세목, 판: r.판, 연도: r.연도, 납세자: r.납세자, 일세대일주택: r.일세대일주택, 주택수: r.주택수, 구분: r.구분, 합계: r.합계, 경고: r.경고, 메모: r.메모, 근거: r.근거 };
+  if (input.caseId) out.저장 = bkjong_caseSave_(String(input.caseId), String(input.name || '').trim(), inp, r, '넥스');
+  return out;
+}
+// [2026-12-04] 종부 사건 — 계산을 그 사건의 계산 저장본(세액계산결과)에 「종합부동산세」 안 한 줄로(화면 bizcalc.html bzJCaseSave_와 같은 모양).
+//  세무사님 「넣어라」 → 「권커푸배」(계획서 종부세_사건세목_계획서_20261204 ㉤). 잠금 안 덧붙이기(세액계산결과추가 — 잇단 저장이 앞 저장본을 덮지 않게)
+function bkjong_caseSave_(caseId, name, inp, r, by) {
+  var c = typeof akReadCase_ === 'function' ? akReadCase_(caseId) : null;
+  if (!c) return { error: '사건을 찾지 못했습니다: ' + caseId };
+  if (c.세목 !== 'jong') return { error: '세목이 「종부」인 사건에만 저장합니다(이 사건 세목: ' + (c.세목 || '없음') + ')' };
+  var S = r.합계 || {}, all = Array.isArray(c.세액계산결과) ? c.세액계산결과 : [];
+  var n = all.filter(function (e) { return e && e.세목 === '종합부동산세'; }).length + 1;
+  name = (name || ('안 ' + n)).slice(0, 60);
+  if (all.some(function (e) { return e && e.세목 === '종합부동산세' && e.안 && e.안.이름 === name; })) name += '(' + n + ')';
+  var won = function (v) { return Number(v || 0).toLocaleString('ko-KR'); };
+  var lines = [];
+  Object.keys(r.구분 || {}).forEach(function (k) { var g = r.구분[k]; if (!g) return; lines.push(k + ' — 공시가격 ' + won(g.공시가격) + ' · 과세표준 ' + won(g.과세표준) + ' · 산출세액 ' + won(g.산출세액) + ' · 결정세액 ' + won(g.결정세액)); });
+  lines.push('종부세 결정세액 ' + won(S.결정세액) + ' · 농어촌특별세 ' + won(S.농어촌특별세) + ' · 낼 세액 ' + won(S.합계납부));
+  var entry = { id: 'jong_' + Date.now(), 세목: '종합부동산세', 구분: r.연도 + '년도 · ' + name, 계산일: Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd'),
+    최종세액: S.합계납부, 기준일스냅샷: r.연도 + '-06-01', 안: { 이름: name, 누가: by || '넥스' }, 요약: lines.join('\n').slice(0, 3000),
+    종부입력: inp, 종부결과: { 판: r.판, 연도: r.연도, 일세대일주택: r.일세대일주택, 주택수: r.주택수, 합계: S, 구분: Object.keys(r.구분 || {}).reduce(function (o, k) { var g = r.구분[k]; if (!g) return o; o[k] = { 공시가격: g.공시가격, 과세표준: g.과세표준, 산출세액: g.산출세액, 결정세액: g.결정세액 }; return o; }, {}), 경고: r.경고 || [] } };
+  var up = work_updateCase({ id: caseId, 세액계산결과추가: entry });
+  if (!up || up.success === false) return { error: '저장 실패: ' + ((up && up.message) || '사건 행을 못 고침') };
+  try { if (typeof caseProcLog_ === 'function') caseProcLog_(caseId, { by: by || '넥스', what: '세액계산 저장', key: entry.id, detail: '종합부동산세 ' + r.연도 + '년도 「' + name + '」 낼 세액 ' + won(S.합계납부) + '원' }); } catch (e) {}
+  return { ok: true, id: entry.id, 안: name, 최종세액: S.합계납부 };
 }
 function bkye_nexCalc_(input) {
   input = input || {};

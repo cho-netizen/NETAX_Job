@@ -1888,6 +1888,7 @@
         var fromCase = fromAct ? nxScreenCaseIdOf_(fromAct.getAttribute('data-view')) : '';
         if (fromCase) nxLastCaseId_ = fromCase;
         nxCbSetLawFree_(view === 'lawsearch'); // [2026.11.01] 자료 › 법령·서식은 사건 머리줄 없이
+        if (view === 'bizcalc') window.nxBzFromMenu_ = true; // [2026-12-04] 메뉴로 열면 종부 사건 계산을 내려놓고 진행판·계산만 화면으로
         showView(view);
         items.forEach(function(i){ i.classList.remove('active'); });
         item.classList.add('active');
@@ -1910,6 +1911,7 @@
       if (v === 'workmanage' && typeof workSelectedCaseId !== 'undefined') return workSelectedCaseId || '';
       if (v === 'docs' && typeof docsSelectedCaseId_ !== 'undefined') return docsSelectedCaseId_ || '';
       if ((v === 'taxcalc' || v === 'print') && typeof tcSelectedId !== 'undefined') return tcSelectedId || '';
+      if (v === 'bizcalc') return nxBzCaseId_(); // [2026-12-04] 종부 사건 계산
       if (v === 'lawsearch' && typeof lsSelectedId !== 'undefined') return lsSelectedId || '';
       if (v === 'reportwriter'){ var rs = document.getElementById('rwCaseSelect'); return rs ? rs.value : ''; }
       if (v === 'reports'){ var rp = document.getElementById('repNewCase'); return (typeof repWantCaseId_ !== 'undefined' && repWantCaseId_) || (rp ? rp.value : ''); } // [2026.11.01] 사건 작업공간 고객 열람 탭
@@ -2470,6 +2472,18 @@
     if (view === 'casehandling' && typeof goToCaseHandling_ === 'function'){ goToCaseHandling_(caseId); return; }
     if (view === 'ledger' && typeof goToLedger_ === 'function'){ goToLedger_(caseId); return; } // [2026.10.31] 사실(장부) 탭
     if (view === 'workmanage' && typeof goToWorkManage_ === 'function'){ goToWorkManage_(caseId); return; }
+    if (view === 'taxcalc'){ // [2026-12-04] 세목 「종부」 사건은 종합부동산세 계산기(사업 세액계산 화면)로
+      var jc = (NX_CB_.cases || []).filter(function(x){ return x && x.id === caseId; })[0];
+      if (jc && jc.세목 === 'jong'){ window.nxBzWantCase_ = caseId; goToView_('bizcalc'); return; }
+      if (!jc){ // 사건 칸 목록을 아직 못 받았으면 세목을 물어 보고 간다(종부 사건이 양도 계산기로 가지 않게)
+        callGas('work_get_cases', {}).then(function(res){
+          var c2 = ((res && res.cases) || []).filter(function(x){ return x && x.id === caseId; })[0];
+          if (c2 && c2.세목 === 'jong'){ window.nxBzWantCase_ = caseId; goToView_('bizcalc'); }
+          else if (typeof goToTaxCalc_ === 'function') goToTaxCalc_(caseId);
+        }).catch(function(){ if (typeof goToTaxCalc_ === 'function') goToTaxCalc_(caseId); });
+        return;
+      }
+    }
     if (view === 'taxcalc' && typeof goToTaxCalc_ === 'function'){ goToTaxCalc_(caseId); return; }
     if (view === 'print' && typeof goToTaxCalc_ === 'function'){ goToTaxCalc_(caseId); setTimeout(function(){ goToView_('print'); }, 600); return; }
     if (view === 'reportwriter' && typeof goToReportWriter_ === 'function'){ goToReportWriter_(caseId); return; }
@@ -2591,11 +2605,14 @@
   //  탭을 옮겨도 같은 사건. 화면마다 따로 있던 사건 고르기·장부 띠·화면 제목은 작업공간 안에서는 숨기고(기능은 그대로 — 머리줄이
   //  각 화면의 "그 사건으로 열기"(nxCaseJump_)를 부른다), 장부 띠는 머리줄의 하나만 보인다. 머리줄의 사건은 지금 탭 화면이 들고 있는 사건을
   //  그대로 읽어 보인다(따로 저장하지 않음 — 다른 화면에서 사건을 열고 넘어와도 맞다). 진행 단계 띠는 단계 기준이 정해지지 않아 아직 없다.
-  function nxCbViewOf_(v){ return v === 'print' ? 'taxcalc' : v; }
-  function nxCbIsCaseView_(v){ return v === 'print' || NX_CB_TABS_.some(function(t){ return t[0] === v; }); }
+  // [2026-12-04] 종부 사건 — 「계산」 탭이 사업 세액계산(종합부동산세) 화면을 그 사건으로 연다(bizcalc.html bzOpenCase_). 그동안 그 화면도 사건 탭으로 친다
+  function nxBzCaseId_(){ return (typeof BZ_ !== 'undefined' && BZ_ && BZ_.caseId) || ''; }
+  function nxCbViewOf_(v){ return v === 'print' || (v === 'bizcalc' && nxBzCaseId_()) ? 'taxcalc' : v; }
+  function nxCbIsCaseView_(v){ return v === 'print' || (v === 'bizcalc' && !!nxBzCaseId_()) || NX_CB_TABS_.some(function(t){ return t[0] === v; }); }
   function nxCbActiveView_(){ var a = document.querySelector('#centerWork > .view.active'); return a ? a.id.replace(/^view-/, '') : ''; }
   function nxCbCaseOf_(v){
     if (v === 'taxplan') v = 'taxcalc';
+    if (v === 'taxcalc' && nxCbActiveView_() === 'bizcalc') v = 'bizcalc'; // [2026-12-04] 종부 사건 계산 — 머리줄은 「계산」, 사건은 사업 세액계산 화면이 든 사건
     return nxScreenCaseIdOf_(v);
   }
   function nxCbCurId_(){ var v = nxCbActiveView_(); return (nxCbIsCaseView_(v) && nxCbCaseOf_(v)) || NX_CB_.shownId || nxLastCaseId_ || ''; }

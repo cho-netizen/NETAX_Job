@@ -1779,7 +1779,7 @@ const WORK_HEADERS = ['id', '고객ID', '고객명', '사건명', '세목', '업
 // 작업관리 납세자를 아무리 입력해도 처리개요의 "납세자(대표) 성명"(bizTaxpayerName)에
 // 전혀 반영되지 않았다. casehandling.html의 TAXPAYER_NAME_FIELD_BY_SEMOK_도 같이 고칠 것.
 // [2026.10.30] 불복 사건개요서(casehandling.html CH_CASE_OVERVIEW_FIELDS_.objection) — 청구인(납세자) 성명도 작업관리 납세자와 맞춘다
-const WORK_TAXPAYER_FIELD_BY_SEMOK_ = { transfer: 'trTransferorName', gift: 'giftDoneeName', inheritance: 'ihDeceasedName', business: 'bizTaxpayerName', objection: 'objTaxpayerName' };
+const WORK_TAXPAYER_FIELD_BY_SEMOK_ = { transfer: 'trTransferorName', gift: 'giftDoneeName', inheritance: 'ihDeceasedName', business: 'bizTaxpayerName', objection: 'objTaxpayerName', jong: 'jongTaxpayerName' };
 
 const WORK_EVIDENCE_TEMPLATES_ = {
   transfer: {
@@ -1853,6 +1853,24 @@ const WORK_EVIDENCE_TEMPLATES_ = {
       '사전증여재산 합산(10년내 상속인·5년내 비상속인)': ['과거 증여세 신고서'],
       '상속포기·한정승인': ['상속포기·한정승인 심판문'],
       '유증·사인증여': ['유언장 또는 사인증여계약서']
+    }
+  },
+  // [2026-12-04] 종부 — 계산기(서식 31·35호) 칸이 원하는 값을 주는 서류. 합산배제·특례는 종부세법 §8②·§8④·§10의2(판정 「종부주택」)
+  jong: {
+    공통: [
+      '종합부동산세 고지서(해당 연도 — 고지 받았으면)',
+      '재산세 고지서(해당 연도 주택분·토지분)',
+      '보유 주택·토지 목록과 등기사항전부증명서(과세기준일 6월 1일 현재)',
+      '공시가격 확인 자료(공동주택가격·개별주택가격·개별공시지가)',
+      '주민등록등본(세대원 — 1세대 판정)',
+      '가족관계증명서(세대원 판정)',
+      '직전 연도 종합부동산세 고지서(세부담 상한)'
+    ],
+    사건분류: {
+      '합산배제 주택(임대주택 등)': ['임대사업자 등록증·임대주택 등록 자료', '임대차계약서(임대료 증액 확인)'],
+      '1세대1주택 특례(상속주택·일시적 2주택·지방 저가주택·부속토지)': ['상속주택 — 상속재산 분할 자료·상속개시일 확인 서류', '일시적 2주택 — 새 주택 취득 계약서·등기부', '지방 저가주택 — 공시가격·소재지 확인 자료'],
+      '공동명의 1주택 특례': ['부부 공동명의 등기사항전부증명서'],
+      '경정청구(이미 낸 종부세)': ['이미 낸 종합부동산세 고지서·납부서', '주택 수 제외·합산배제 근거 서류']
     }
   }
 };

@@ -1021,6 +1021,14 @@ function rwBuildOverviewFactsMd_(c){
     if (ov.상속인추가명단) lines.push('- 그 외 상속인: ' + ov.상속인추가명단);
     if (ov.상속인수) lines.push('- 상속인 수: ' + ov.상속인수);
     if (ov.ihEstate) lines.push('- 상속세과세가액(예상): ' + won_(ov.ihEstate));
+  } else if (c.세목 === 'jong'){ // [2026-12-04] 종부 사건개요
+    if (c.기준일) lines.push('- 과세연도: ' + String(c.기준일).slice(0, 4) + '년(과세기준일 ' + String(c.기준일).slice(0, 10) + ')');
+    if (ov.jongTaxpayerName) lines.push('- 납세의무자: ' + ov.jongTaxpayerName);
+    if (ov.jongCoOwnerNames) lines.push('- 공동명의자: ' + ov.jongCoOwnerNames);
+    if (ov.jongPayerKind) lines.push('- 납세자 구분: ' + ov.jongPayerKind);
+    if (ov.jongOneHouse) lines.push('- 1세대 1주택자: ' + ov.jongOneHouse);
+    if (ov.jongCoOwnSpecial) lines.push('- 공동명의 1주택자 특례 신청: ' + ov.jongCoOwnSpecial);
+    if (ov.jongNoticeTax) lines.push('- 이미 받은 고지세액: ' + won_(ov.jongNoticeTax));
   } else if (c.세목 === 'business'){
     if (ov.bizTaxpayerName) lines.push('- 납세자(대표): ' + ov.bizTaxpayerName);
     if (ov.bizTaxpayerExtraNames) lines.push('- 공동납세자: ' + ov.bizTaxpayerExtraNames);

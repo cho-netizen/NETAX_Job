@@ -3474,7 +3474,7 @@
         caseName: { type: 'string', description: '사건명 — 고객사건 폴더가 이미 있으면 그 폴더 이름을 그대로(「고객명(납세자)_세목_업무유형」 꼴, 예: 가상상속자문(윤정애)_상속_자문). 서버는 이 꼴로 사건명을 만들고 같은 이름의 폴더를 사건에 잇는다(없으면 새로 만듦) — 다른 이름을 지어내면 빈 폴더가 하나 더 생긴다' },
         taxpayer: { type: 'string', description: '납세자(고객과 다를 때, 선택 — caseName의 괄호 안에서 읽을 수 있음)' },
         workType: { type: 'string', enum: ['자문', '신고', '상담', '불복', '경정', '조사', '기타'], description: '업무유형(선택 — caseName 끝에서 읽을 수 있음). 자문·신고면 사건 폴더와 표준 하위폴더(보고서·확보자료·제출자료)가 생김' },
-        taxType: { type: 'string', enum: ['transfer', 'gift', 'inheritance', 'objection', 'business'], description: 'transfer=양도, gift=증여, inheritance=상속, objection=불복, business=사업' },
+        taxType: { type: 'string', enum: ['transfer', 'gift', 'inheritance', 'objection', 'business', 'jong'], description: 'transfer=양도, gift=증여, inheritance=상속, objection=불복, business=사업, jong=종합부동산세(종부)' },
         assignee: { type: 'string', description: '담당자(선택)' },
         requestDate: { type: 'string', description: '의뢰일 YYYY-MM-DD(선택)' },
         baseDate: { type: 'string', description: '기준일 YYYY-MM-DD(양도일·증여일·사망일 등, 법정기한 자동계산에 쓰임, 선택)' }

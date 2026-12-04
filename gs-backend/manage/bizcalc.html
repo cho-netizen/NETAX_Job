@@ -80,6 +80,7 @@
           <button type="button" class="ghost-btn sm" id="bzReset">입력 지우기</button>
         </div>
         <div id="bzNotes"></div>
+        <div id="bzCasePlans"></div><!-- [2026-12-04] 종부 사건 — 이 사건에 저장한 안 목록·견주기(bzJCaseRender_) -->
         <div class="bz-grid-wrap"><table class="bz-grid"><colgroup><col style="width:58px"><col><col style="width:120px"><col style="width:110px"></colgroup>
           <thead><tr><th>칸</th><th>이름</th><th>금액</th><th>세액</th></tr></thead><tbody id="bzRows"></tbody></table></div>
       </div>
@@ -170,8 +171,8 @@
     bzYBuild_();
     bzJBuild_(); bzJFill_({});
     var root = document.getElementById('view-bizcalc');
-    root.addEventListener('input', function(e){ if (e.target.matches('input.num')) bzComma_(e.target); bzCalc_(); });
-    root.addEventListener('change', function(e){ if (e.target.id === 'bzType') bzShowType_(); bzCalc_(); });
+    root.addEventListener('input', function(e){ if (e.target.matches('input.num')) bzComma_(e.target); if (BZ_.caseId) BZ_.jcDirty = true; bzCalc_(); });
+    root.addEventListener('change', function(e){ if (e.target.closest && e.target.closest('[data-jc-pick]')) return; if (e.target.id === 'bzType') bzShowType_(); if (BZ_.caseId) BZ_.jcDirty = true; bzCalc_(); });
     document.getElementById('bzMini').addEventListener('click', function(e){ if (e.target.closest('[data-bz-go]')) document.getElementById('bzSum').scrollIntoView({ block: 'start' }); });
     document.getElementById('bzSave').addEventListener('click', bzSave_);
     document.getElementById('bzPrint').addEventListener('click', bzPrint_);
@@ -299,7 +300,8 @@
     }).join('');
   }
   function bzSave_(){
-    if (bzType_() === '종부') { alert('종합부동산세는 아직 저장할 진행판 줄이 없습니다 — 계산·「신고서 모양으로 보기·인쇄」로 검산표를 남기세요(사건 장부 잇기는 다음 묶음).'); return; }
+    if (BZ_.caseId) { bzJCaseSave_(); return; } // [2026-12-04] 종부 사건 — 사건에 안 이름으로 저장
+    if (bzType_() === '종부') { alert('종합부동산세는 사건에 저장합니다 — 📌 사건 목록에서 세목 「종부」 사건을 만들고, 🧭 사건 작업 › 그 사건의 「계산」 탭에서 열면 안 이름을 붙여 사건에 저장됩니다. 지금은 계산·「신고서 모양으로 보기·인쇄」만 됩니다.'); return; }
     if (!BZ_.key) { alert('📒 기장 거래처 › 진행판에서 부가세·종합소득세·법인세·원천세·지급명세서(연말정산) 줄의 「계산」으로 열면 그 줄에 저장됩니다. 지금은 계산만 보입니다.'); return; }
     if (!BZ_.last || !BZ_.last.result || !BZ_.last.result.ok) return;
     var b = document.getElementById('bzSave'); b.disabled = true; b.textContent = '저장하는 중…';
@@ -797,9 +799,121 @@
     var w = window.open('', '_blank'); if (!w) { alert('새 창이 막혔습니다 — 팝업을 허용해 주세요.'); return; }
     w.document.open(); w.document.write(html); w.document.close();
   }
+  // [2026-12-04] 종부 사건 계산 — 세무사님 「넣어라」 → 「권커푸배」(계획서 종부세_사건세목_계획서_20261204 ㉤). 🧭 사건 작업의 「계산」 탭이 세목 「종부」 사건이면
+  //  이 화면을 그 사건으로 연다(script.html nxCaseJump_). 사건개요 칸(납세자 구분·1세대1주택·생년월일·처음 취득일·직전 세액)으로 머리 칸을 채우고,
+  //  저장은 사건의 계산 저장본(세액계산결과 — 넥스·보고서·처리개요가 이미 읽는 곳)에 「종합부동산세」 한 줄로, 안 이름을 붙여 여럿 두고 견준다.
+  //  새 서버 입구 없음(work_get_cases·work_update_case 그대로) — 같은 사건을 다른 창에서 먼저 고쳤으면 기대수정일로 막고 다시 읽는다.
+  var BZ_JC_PICK_ = [];
+  function bzJAge_(birth, ymd){ var b = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(birth || '')), d = /^(\d{4})-(\d{2})-(\d{2})/.exec(ymd); if (!b || !d) return null; var a = +d[1] - +b[1]; if (+d[2] * 100 + +d[3] < +b[2] * 100 + +b[3]) a--; return a < 0 ? null : a; }
+  function bzJCaseInput_(c){ // 사건개요 → 종부 엔진 머리 칸
+    var ov = c.사건개요 || {}, y = /^\d{4}/.test(String(c.기준일 || '')) ? Number(String(c.기준일).slice(0, 4)) : new Date().getFullYear(), base = y + '-06-01';
+    var kind = String(ov.jongPayerKind || ''), inp = { 갈래: '종부', 연도: y, 납세자: /단일/.test(kind) ? '법인단일' : /법인/.test(kind) ? '법인누진' : '개인' };
+    if (ov.jongOneHouse === '예') inp.일세대일주택 = true;
+    var age = bzJAge_(ov.jongBirth, base); if (age != null) inp.나이 = age;
+    var hold = bzJAge_(ov.jongFirstAcq, base); if (hold != null) inp.보유연수 = hold;
+    var prev = Number(String(ov.jongPrevTax || '').replace(/[^\d]/g, '')); if (prev) inp.직전 = { 주택총세액상당액: prev };
+    return inp;
+  }
+  function bzJCaseList_(){ return ((BZ_.case && BZ_.case.세액계산결과) || []).filter(function(e){ return e && e.세목 === '종합부동산세'; }); }
+  function bzOpenCase_(id){
+    BZ_.key = ''; BZ_.row = null; BZ_.client = null; BZ_.caseId = id; BZ_.case = null; BZ_JC_PICK_ = []; BZ_.jcDirty = false;
+    var sel = document.getElementById('bzType'); sel.value = '종부'; bzShowType_();
+    document.getElementById('bzSave').textContent = '사건에 저장';
+    if (typeof nxCbOnView_ === 'function') nxCbOnView_('bizcalc'); // 사건 작업 머리줄 — 화면을 연 다음에 사건이 정해지므로 여기서 다시 켬
+    var from = document.getElementById('bzFrom'), shownSig = '';
+    var show = function(c, first){
+      BZ_.case = c;
+      var list = bzJCaseList_(), y = /^\d{4}/.test(String(c.기준일 || '')) ? String(c.기준일).slice(0, 4) : '';
+      from.textContent = '사건 ' + (c.사건명 || c.고객명 || '') + (y ? ' · ' + y + '년 과세기준일' : '') + (c.법정일 ? ' · 기한 ' + String(c.법정일).slice(0, 10) : '') + (list.length ? ' · 저장한 안 ' + list.length + '개' : '');
+      // 미리 받아 둔 사건(머리줄 목록)으로 먼저 채우고, 서버에서 새로 받은 사건의 개요·기준일·저장본이 다르면 — 아직 고치지 않았을 때만 — 새 값으로 다시 채운다
+      var sig = JSON.stringify([c.기준일, c.사건개요, list.length]);
+      if (first || (!BZ_.jcDirty && sig !== shownSig)) { var last = list.filter(function(e){ return e.종부입력; }).slice(-1)[0]; bzFill_(last ? last.종부입력 : bzJCaseInput_(c)); bzCalc_(); BZ_.jcDirty = false; }
+      shownSig = sig;
+      bzJCaseRender_();
+    };
+    var cached = (typeof NX_CB_ !== 'undefined' ? (NX_CB_.cases || []) : []).filter(function(x){ return x && x.id === id; })[0];
+    if (cached) show(cached, true); else from.textContent = '사건 읽는 중…';
+    var tok = null; try { tok = sessionStorage.getItem('nxManageSessionToken'); } catch (e) {}
+    if (!tok) { if (!cached) from.textContent = '로그인이 필요합니다'; return; }
+    callGas('work_get_cases', {}).then(function(res){
+      if (BZ_.caseId !== id) return;
+      var c = ((res && res.cases) || []).filter(function(x){ return x.id === id; })[0];
+      if (!c) { from.textContent = '사건을 찾지 못했습니다 — 사건 목록을 새로 고친 뒤 다시 여세요'; return; }
+      show(c, !cached);
+    }).catch(function(e){ if (!cached) from.textContent = (e && e.message) || String(e); });
+  }
+  function bzJCaseSave_(){
+    if (bzType_() !== '종부') { alert('이 사건(세목 종부)에는 종합부동산세 계산만 저장합니다 — 세목·유형을 「종합부동산세」로 두세요.'); return; }
+    if (!BZ_.case) { alert('사건을 아직 읽는 중입니다 — 잠시 뒤 다시 누르세요.'); return; }
+    if (!BZ_.last || !BZ_.last.result || !BZ_.last.result.ok) { alert('계산 결과가 없습니다 — 주택·토지 줄을 적어 계산이 된 뒤 저장하세요.'); return; }
+    var r = BZ_.last.result, S = r.합계 || {}, n = bzJCaseList_().length;
+    var def = n ? '안 ' + (n + 1) : '고지 그대로';
+    var ask = typeof nxPrompt_ === 'function' ? nxPrompt_('안 이름(예: 고지 그대로 · 합산배제 반영 · 1세대1주택 특례)', def, '사건에 저장') : Promise.resolve(window.prompt('안 이름', def));
+    ask.then(function(name){
+      name = String(name == null ? '' : name).trim(); if (!name) return;
+      var c = BZ_.case, b = document.getElementById('bzSave');
+      var lines = bzJLines_(r).filter(function(x){ return !x.머리 && x.금액 != null; }).map(function(x){ return (x.칸 ? x.칸 + ' ' : '') + x.이름 + ': ' + (x.pct ? x.금액 + '%' : bzFmt_(x.금액)); });
+      var entry = { id: 'jong_' + Date.now(), 세목: '종합부동산세', 구분: r.연도 + '년도 · ' + name, 계산일: (function(){ var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })(),
+        최종세액: S.합계납부, 기준일스냅샷: r.연도 + '-06-01', 안: { 이름: name, 누가: window.nxWorkBy_ || '세무사님' }, 요약: lines.join('\n').slice(0, 3000),
+        종부입력: BZ_.last.input, 종부결과: { 판: r.판, 연도: r.연도, 일세대일주택: r.일세대일주택, 주택수: r.주택수, 합계: S, 구분: Object.keys(r.구분 || {}).reduce(function(o, k){ var g = r.구분[k]; if (!g) return o; o[k] = { 공시가격: g.공시가격, 과세표준: g.과세표준, 산출세액: g.산출세액, 결정세액: g.결정세액 }; return o; }, {}), 경고: r.경고 || [] } };
+      var newList = (c.세액계산결과 || []).concat([entry]);
+      b.disabled = true; b.textContent = '저장하는 중…';
+      callGas('work_update_case', { id: c.id, 세액계산결과: newList, 기대수정일: c.수정일, _log: { by: window.nxWorkBy_ || '세무사님', what: '세액계산 저장', detail: '종합부동산세 ' + r.연도 + '년도 「' + name + '」 낼 세액 ' + bzFmt_(S.합계납부) + '원' } }).then(function(res){
+        b.disabled = false; b.textContent = '사건에 저장';
+        if (res && res.conflict) { alert((res.message || '다른 곳에서 이 사건을 먼저 고쳤습니다') + ' — 사건을 다시 읽습니다. 입력은 그대로 두니 한 번 더 저장하세요.'); var keep = BZ_.last.input; bzOpenCase_(c.id); setTimeout(function(){ bzFill_(keep); bzCalc_(); }, 300); return; }
+        if (!res || res.success === false) { alert((res && res.message) || '저장하지 못했습니다'); return; }
+        c.세액계산결과 = newList; if (res.case && res.case.수정일) c.수정일 = res.case.수정일;
+        if (typeof NX_CB_ !== 'undefined') { var cc = (NX_CB_.cases || []).filter(function(x){ return x.id === c.id; })[0]; if (cc) { cc.세액계산결과 = newList; cc.수정일 = c.수정일; } }
+        document.getElementById('bzNotes').insertAdjacentHTML('afterbegin', '<div class="bz-note">사건에 저장했습니다 — 「' + bzEsc_(name) + '」 낼 세액 ' + bzFmt_(S.합계납부) + '원</div>');
+        bzJCaseRender_();
+        var from = document.getElementById('bzFrom'); from.textContent = from.textContent.replace(/ · 저장한 안 \d+개$/, '') + ' · 저장한 안 ' + bzJCaseList_().length + '개';
+      }).catch(function(e){ b.disabled = false; b.textContent = '사건에 저장'; alert(e && e.message || e); });
+    });
+  }
+  function bzJCaseRender_(){
+    var box = document.getElementById('bzCasePlans'); if (!box) return;
+    if (!BZ_.caseId) { box.innerHTML = ''; return; }
+    var list = bzJCaseList_();
+    if (!list.length) { box.innerHTML = '<div class="bz-note">이 사건에 저장한 종부세 안이 아직 없습니다 — 계산한 뒤 「사건에 저장」을 누르면 안 이름을 붙여 남깁니다.</div>'; return; }
+    var h = '<div class="bz-sec" style="margin-top:8px;"><div class="bz-sec-t">이 사건에 저장한 안 ' + list.length + '개 <button type="button" class="ghost-btn sm" data-jc-cmp="1">고른 안 견주기</button></div><div class="bz-grid-wrap" style="max-height:220px;"><table class="bz-grid"><colgroup><col style="width:34px"><col><col style="width:92px"><col style="width:120px"><col style="width:54px"></colgroup><thead><tr><th></th><th>안</th><th>저장일</th><th>낼 세액</th><th></th></tr></thead><tbody>'
+      + list.slice().reverse().map(function(e){ var nm = (e.안 && e.안.이름) || e.구분 || ''; return '<tr><td style="text-align:center"><input type="checkbox" data-jc-pick="' + bzEsc_(e.id) + '"' + (BZ_JC_PICK_.indexOf(String(e.id)) !== -1 ? ' checked' : '') + ' aria-label="견주기에 넣기"></td><td title="' + bzEsc_(e.구분 || '') + '">' + bzEsc_(nm) + '</td><td>' + bzEsc_(String(e.계산일 || '').slice(0, 10)) + '</td><td class="n">' + bzFmt_(e.최종세액) + '</td><td><button type="button" class="ghost-btn sm" data-jc-open="' + bzEsc_(e.id) + '">열기</button></td></tr>'; }).join('')
+      + '</tbody></table></div><div id="bzJcCmp"></div></div>';
+    box.innerHTML = h;
+  }
+  function bzJCaseCmp_(){
+    var list = bzJCaseList_(), picked = BZ_JC_PICK_.map(function(id){ return list.filter(function(e){ return String(e.id) === id; })[0]; }).filter(Boolean);
+    var out = document.getElementById('bzJcCmp'); if (!out) return;
+    if (picked.length < 2) { out.innerHTML = '<div class="bz-note">견줄 안을 둘 이상 고르세요(왼쪽 네모).</div>'; return; }
+    var R = function(e){ return e.종부결과 || {}; }, G = function(e, k, f){ var g = (R(e).구분 || {})[k]; return g ? g[f] : null; };
+    var rows = [['공시가격 — 주택', function(e){ return G(e, '주택', '공시가격'); }], ['과세표준 — 주택', function(e){ return G(e, '주택', '과세표준'); }], ['결정세액 — 주택', function(e){ return G(e, '주택', '결정세액'); }],
+      ['결정세액 — 종합합산', function(e){ return G(e, '종합합산', '결정세액'); }], ['결정세액 — 별도합산', function(e){ return G(e, '별도합산', '결정세액'); }],
+      ['종부세 결정세액', function(e){ return (R(e).합계 || {}).결정세액; }], ['농어촌특별세', function(e){ return (R(e).합계 || {}).농어촌특별세; }], ['낼 세액(종부+농특)', function(e){ return e.최종세액; }]];
+    var td = 'padding:4px 8px; border-bottom:1px solid var(--line); white-space:nowrap;';
+    var h = '<div style="overflow-x:auto; margin-top:6px;"><table style="border-collapse:collapse; font-size:12.5px;"><thead><tr><th style="' + td + ' text-align:left;">칸</th>' + picked.map(function(e){ return '<th style="' + td + ' text-align:right;">' + bzEsc_((e.안 && e.안.이름) || e.구분 || '') + '</th>'; }).join('') + '</tr></thead><tbody>';
+    h += '<tr><td style="' + td + '">1세대 1주택자 · 주택 수</td>' + picked.map(function(e){ var r = R(e); return '<td style="' + td + ' text-align:right;">' + (r.일세대일주택 ? '예' : '아니오') + ' · ' + bzEsc_(r.주택수 == null ? '' : r.주택수) + '</td>'; }).join('') + '</tr>';
+    rows.forEach(function(row){ var vals = picked.map(row[1]); if (vals.every(function(v){ return v == null; })) return;
+      h += '<tr><td style="' + td + '">' + bzEsc_(row[0]) + '</td>' + vals.map(function(v, j){ var diff = j > 0 && String(v) !== String(vals[0]); return '<td style="' + td + ' text-align:right;' + (diff ? ' color:#b42318; font-weight:700;' : '') + '">' + (v == null ? '' : bzFmt_(v)) + '</td>'; }).join('') + '</tr>'; });
+    out.innerHTML = h + '</tbody></table></div><div style="color:var(--sub); font-size:11.5px; margin-top:4px;">저장본에 남은 숫자만 씁니다(다시 계산하지 않음) · 붉은 칸 = 첫 열과 다른 값</div>';
+  }
+  document.addEventListener('click', function(e){
+    var box = document.getElementById('bzCasePlans'); if (!box || !box.contains(e.target)) return;
+    var o = e.target.closest('[data-jc-open]');
+    if (o) { var en = bzJCaseList_().filter(function(x){ return String(x.id) === o.getAttribute('data-jc-open'); })[0]; if (en && en.종부입력) { bzFill_(en.종부입력); bzCalc_(); document.getElementById('bzNotes').insertAdjacentHTML('afterbegin', '<div class="bz-note">「' + bzEsc_((en.안 && en.안.이름) || '') + '」 입력을 열었습니다 — 고쳐서 저장하면 새 안으로 남습니다.</div>'); } return; }
+    if (e.target.closest('[data-jc-cmp]')) { bzJCaseCmp_(); return; }
+  });
+  document.addEventListener('change', function(e){
+    var p = e.target.closest && e.target.closest('[data-jc-pick]'); if (!p) return;
+    var id = p.getAttribute('data-jc-pick'), i = BZ_JC_PICK_.indexOf(id);
+    if (p.checked && i === -1) BZ_JC_PICK_.push(id); else if (!p.checked && i !== -1) BZ_JC_PICK_.splice(i, 1);
+  });
   function initBizcalc(){
     bzBuild_();
     var key = window.nxBzWantKey_ || ''; window.nxBzWantKey_ = '';
+    var caseId = window.nxBzWantCase_ || ''; window.nxBzWantCase_ = ''; // [2026-12-04] 종부 사건으로 열기
+    var fromMenu = !!window.nxBzFromMenu_; window.nxBzFromMenu_ = false;
+    if (caseId) { bzOpenCase_(caseId); return; }
+    if (BZ_.caseId && (key || fromMenu)) { BZ_.caseId = ''; BZ_.case = null; BZ_.last = null; document.getElementById('bzSave').textContent = '진행판에 저장'; bzJCaseRender_(); if (typeof nxCbOnView_ === 'function') nxCbOnView_('bizcalc'); } // 왼쪽 메뉴·진행판으로 오면 사건 계산을 내려놓음(사건 머리줄도 걷음)
+    if (!key && BZ_.caseId) { bzCalc_(); return; } // 같은 사건으로 다시 들어옴 — 입력 그대로
     if (!key && BZ_.key) { bzCalc_(); return; } // 같은 줄로 다시 들어옴 — 입력 그대로
     BZ_.key = key; BZ_.row = null; BZ_.client = null;
     var now = new Date();

@@ -1397,10 +1397,11 @@ const JOB_AI_TOOLS_ = [
   },
   {
     name: 'biz_jong_calc',
-    description: '종합부동산세 계산(토큰 0, GAS 엔진 — 읽기만) — 주택분·토지분(종합합산·별도합산) 과세표준·세액·공제할 재산세·1세대1주택 고령·장기보유 공제·세부담 상한·농어촌특별세·분납을 종합부동산세법 시행규칙 별지 제31호서식(세부담 상한은 제35호) 칸 차례로. 근거: 종부세법 §8①(공제 9억·1세대1주택 12억·단일세율 법인 0원, 공정시장가액비율 주택 60%·토지 100% — 시행령 §2의4) · §9①②(2주택 이하·3주택 이상 누진, 법인 2.7%·5.0%) · §9③·시행령 §4의3①(공제할 재산세 = 부과 재산세 × 과세표준 표준세율 재산세액 ÷ 총표준세율 재산세액) · §9⑤~⑨(고령 20·30·40 + 장기 20·40·50, 합계 80% 한도) · §10·§15(직전 총세액상당액 150%) · §13·§14(토지) · §20·시행령 §16(분납) · 농어촌특별세법 §5①8호(20%). '
+    description: '종합부동산세 계산(토큰 0, GAS 엔진 — caseId를 주면 그 종부 사건의 계산 저장본에 안 이름으로 저장, 화면 「계산」 탭과 같은 자리) — 주택분·토지분(종합합산·별도합산) 과세표준·세액·공제할 재산세·1세대1주택 고령·장기보유 공제·세부담 상한·농어촌특별세·분납을 종합부동산세법 시행규칙 별지 제31호서식(세부담 상한은 제35호) 칸 차례로. 근거: 종부세법 §8①(공제 9억·1세대1주택 12억·단일세율 법인 0원, 공정시장가액비율 주택 60%·토지 100% — 시행령 §2의4) · §9①②(2주택 이하·3주택 이상 누진, 법인 2.7%·5.0%) · §9③·시행령 §4의3①(공제할 재산세 = 부과 재산세 × 과세표준 표준세율 재산세액 ÷ 총표준세율 재산세액) · §9⑤~⑨(고령 20·30·40 + 장기 20·40·50, 합계 80% 한도) · §10·§15(직전 총세액상당액 150%) · §13·§14(토지) · §20·시행령 §16(분납) · 농어촌특별세법 §5①8호(20%). '
       + 'input: {연도(2023 이후), 납세자:개인|법인누진|법인단일, 일세대일주택(true/false), 나이(과세기준일 만 나이), 보유연수, 주택수(세율 주택 수 — 비우면 행에서 셈), 주택:[{이름, 공시가격(감면 후·지분), 재산세부과액(주택분 재산세 고지 금액 — 비우면 표준세율로 잠정), 재산세공정비율(%, 비우면 60·1세대1주택 2026년 43·44·45), 직전공시가격, 특례구분:없음|부속토지|대체취득|상속|지방저가, 주택수제외(true — 시행령 §4의3③3호)}], 종합합산:[{시군구, 공시가격, 재산세부과액, 직전공시가격}], 별도합산:[{시군구, 공시가격, 재산세부과액, 직전공시가격}], 직전:{주택총세액상당액, 종합합산총세액상당액, 별도합산총세액상당액}(직전 공시가격 대신)}. '
-      + '합산배제(§8②)·주택 수 제외·1세대1주택 해당 여부는 이 도구가 판정하지 않는다 — 서류로 판정해 넣고, 애매하면 세무사님께 여쭌다. 머리로 세액을 셈하지 말고 이 도구로 — 결과의 경고·메모(잠정·[확인 필요])는 그대로 전한다.',
-    input_schema: { type: 'object', properties: { input: { type: 'object', description: '엔진 입력(위 설명의 모양)' } }, required: ['input'] }
+      + '합산배제(§8②)·주택 수 제외·1세대1주택 해당 여부는 이 도구가 판정하지 않는다 — 서류로 판정해 넣고(판정 묶음 「종부주택」), 애매하면 세무사님께 여쭌다. 머리로 세액을 셈하지 말고 이 도구로 — 결과의 경고·메모(잠정·[확인 필요])는 그대로 전한다. '
+      + '종부 사건(세목 jong)이면 caseId와 name(안 이름, 예: 고지 그대로·합산배제 반영·1세대1주택 특례)을 주어 저장한다 — 경우마다 따로 저장해 견주고, 검토서는 저장본 숫자만 인용한다.',
+    input_schema: { type: 'object', properties: { input: { type: 'object', description: '엔진 입력(위 설명의 모양)' }, caseId: { type: 'string', description: '저장할 종부 사건 id(비우면 저장 안 함)' }, name: { type: 'string', description: '저장 안 이름' } }, required: ['input'] }
   },
   {
     name: 'biz_pay_collect',
@@ -16005,7 +16006,8 @@ const WORK_HEADERS = ['id', '고객ID', '고객명', '사건명', '세목', '업
 // 직접입력만 가능해짐, 별도 분기 불필요), 사건개요서·필요증빙 템플릿·세액계산 탭은 당장 필요
 // 없음(불복과 똑같이 자유텍스트 처리대상으로 충분) — 그래서 이 파일 안에서 손댈 곳은 딱
 // 여기(이름표시용 라벨)와 AI 도구 taxType enum 뿐이다.
-const WORK_SEMOK_LABELS_ = { transfer: '양도', gift: '증여', inheritance: '상속', objection: '불복', business: '사업' };
+// [2026-12-04] 종합부동산세 세목 「종부」 — 세무사님 「넣어라」 → 「권커푸배」(계획서 총괄관리자/_기록/종부세_사건세목_계획서_20261204 ㉠~㉧ 권장안)
+const WORK_SEMOK_LABELS_ = { transfer: '양도', gift: '증여', inheritance: '상속', objection: '불복', business: '사업', jong: '종부' };
 // [2026.09.16 신규] casehandling.html의 TAXPAYER_NAME_FIELD_BY_SEMOK_(클라이언트 쪽 상수)와
 // 반드시 같은 값을 유지해야 하는 서버쪽 짝 — work_createCase가 새 사건을 만들 때도 납세자를
 // 사건개요의 납세의무자 이름 필드에 미리 채워 넣기 위해 서버(Code.js)에서도 이 매핑이
@@ -16016,7 +16018,7 @@ const WORK_SEMOK_LABELS_ = { transfer: '양도', gift: '증여', inheritance: '�
 // 작업관리 납세자를 아무리 입력해도 처리개요의 "납세자(대표) 성명"(bizTaxpayerName)에
 // 전혀 반영되지 않았다. casehandling.html의 TAXPAYER_NAME_FIELD_BY_SEMOK_도 같이 고칠 것.
 // [2026.10.30] 불복 사건개요서(casehandling.html CH_CASE_OVERVIEW_FIELDS_.objection) — 청구인(납세자) 성명도 작업관리 납세자와 맞춘다
-const WORK_TAXPAYER_FIELD_BY_SEMOK_ = { transfer: 'trTransferorName', gift: 'giftDoneeName', inheritance: 'ihDeceasedName', business: 'bizTaxpayerName', objection: 'objTaxpayerName' };
+const WORK_TAXPAYER_FIELD_BY_SEMOK_ = { transfer: 'trTransferorName', gift: 'giftDoneeName', inheritance: 'ihDeceasedName', business: 'bizTaxpayerName', objection: 'objTaxpayerName', jong: 'jongTaxpayerName' };
 // [2026.09.19 신규] "특정 사건에서는 의뢰인·납세자일 뿐이지, 모든 사람은 최대한 고객으로
 // 확보해야 한다" — 사건개요 안에 실제 살아있는 관계자(양도인/증여인·수증인/상속인/사업
 // 납세자·임직원) 성명이 채워지면 그 이름으로 고객관리에 자동 등록(이미 있으면 그 고객과
@@ -16055,6 +16057,11 @@ const WORK_PARTY_NAME_TO_ID_FIELDS_ = {
   objection: [
     { nameField: 'objTaxpayerName', idField: 'objTaxpayerId' },
     { namesField: 'objTaxpayerExtraNames', idsField: 'objTaxpayerExtraIds' }
+  ],
+  // [2026-12-04] 종부 사건개요 — 납세의무자(대표 1명) + 공동명의자(쉼표구분)
+  jong: [
+    { nameField: 'jongTaxpayerName', idField: 'jongTaxpayerId' },
+    { namesField: 'jongCoOwnerNames', idsField: 'jongCoOwnerIds' }
   ]
 };
 // 세목과 무관하게 항상 확인하는 공용 필드 — 공동의뢰인(대표 의뢰인은 이미 고객ID로 관리되고
@@ -16206,6 +16213,9 @@ function work_backfillPartyClientIds(params) {
 // 상담·해명자료는 정해진 법정기한이 없어 자동계산하지 않고 사용자가 직접 입력한 값을 쓴다.
 const WORK_DEADLINE_MONTHS_ = { transfer: 2, gift: 3, inheritance: 6 };
 const WORK_DEADLINE_DAYS_ = { 이의신청: 90, 심사청구: 90, 심판청구: 90, 행정소송: 90, 과세적부: 30 };
+// [2026-12-04] 종부 — 기준일(과세기준일, 그 해 6월 1일 — 종합부동산세법 §3·지방세법 §114)이 속한 해의 정해진 날. 토·일·공휴일이면 다음 날(국세기본법 §5① — BookkeepCal.js bkcal_roll_)
+//  신고 = 12월 15일(§16③ 「해당 연도 12월 1일부터 12월 15일까지」) · 합산배제·특례신청 = 9월 30일(§8③ 합산배제 보유현황 신고·§8⑤ 1세대1주택 특례 신청·§10의2② 공동명의 1주택자 특례 신청 「9월 16일부터 9월 30일까지」)
+const WORK_DEADLINE_FIXED_ = { jong: { 신고: [12, 15], '합산배제·특례신청': [9, 30] } };
 const WORK_DEADLINE_YEARS_ = { 경정청구: 5 };
 // [2026.09] 세무조사 대리·자금출처소명도 상담·해명자료와 같은 이유(법정기한 없이 과세관청과
 // 협의된 처리시한)로 자동계산 대상에서 빼고 사용자가 직접 입력한 값을 쓴다.
@@ -16367,6 +16377,24 @@ const WORK_EVIDENCE_TEMPLATES_ = {
       '사전증여재산 합산(10년내 상속인·5년내 비상속인)': ['과거 증여세 신고서'],
       '상속포기·한정승인': ['상속포기·한정승인 심판문'],
       '유증·사인증여': ['유언장 또는 사인증여계약서']
+    }
+  },
+  // [2026-12-04] 종부 — 계산기(서식 31·35호) 칸이 원하는 값을 주는 서류. 합산배제·특례는 종부세법 §8②·§8④·§10의2(판정 「종부주택」)
+  jong: {
+    공통: [
+      '종합부동산세 고지서(해당 연도 — 고지 받았으면)',
+      '재산세 고지서(해당 연도 주택분·토지분)',
+      '보유 주택·토지 목록과 등기사항전부증명서(과세기준일 6월 1일 현재)',
+      '공시가격 확인 자료(공동주택가격·개별주택가격·개별공시지가)',
+      '주민등록등본(세대원 — 1세대 판정)',
+      '가족관계증명서(세대원 판정)',
+      '직전 연도 종합부동산세 고지서(세부담 상한)'
+    ],
+    사건분류: {
+      '합산배제 주택(임대주택 등)': ['임대사업자 등록증·임대주택 등록 자료', '임대차계약서(임대료 증액 확인)'],
+      '1세대1주택 특례(상속주택·일시적 2주택·지방 저가주택·부속토지)': ['상속주택 — 상속재산 분할 자료·상속개시일 확인 서류', '일시적 2주택 — 새 주택 취득 계약서·등기부', '지방 저가주택 — 공시가격·소재지 확인 자료'],
+      '공동명의 1주택 특례': ['부부 공동명의 등기사항전부증명서'],
+      '경정청구(이미 낸 종부세)': ['이미 낸 종합부동산세 고지서·납부서', '주택 수 제외·합산배제 근거 서류']
     }
   }
 };
@@ -16599,11 +16627,14 @@ function work_addMonthsClamped_(date, months) {
   return new Date(targetYear, targetMonth, day);
 }
 
+// [2026-12-04] 한글 세목 이름 → 열쇠(장부 계산 세목이 아닌 것 — 양도·증여·상속은 ledgerTaxCode_). 넥스·작업관리가 「종부」·「종합부동산세」로 보내도 jong으로
+function work_semokAlias_(x) { const s = String(x || '').trim(); return ({ 종부: 'jong', 종부세: 'jong', 종합부동산세: 'jong', 불복: 'objection', 사업: 'business' })[s] || s; }
 function work_calcDeadline_(seMok, upType, baseDateStr) {
   const hasDaysRule = WORK_DEADLINE_DAYS_[upType] !== undefined;
   const hasYearsRule = WORK_DEADLINE_YEARS_[upType] !== undefined;
   const hasMonthsRule = WORK_DEADLINE_MONTHS_[seMok] !== undefined;
-  if (!hasDaysRule && !hasYearsRule && !hasMonthsRule) return '';
+  const fixedRule = (WORK_DEADLINE_FIXED_[seMok] || {})[upType]; // [2026-12-04] 종부
+  if (!hasDaysRule && !hasYearsRule && !hasMonthsRule && !fixedRule) return '';
 
   // [2026.09] 기준일(양도일·증여일·사망일 등)을 아직 안 입력한 상태 — 계산할 원시데이터가
   // 없을 뿐, 이 세목/업무유형엔 분명히 기한 규칙이 있으므로 빈 값으로 두지 않는다. 상담처럼
@@ -16617,6 +16648,10 @@ function work_calcDeadline_(seMok, upType, baseDateStr) {
   }
   const base = new Date(baseDateStr + 'T00:00:00');
   if (isNaN(base.getTime())) return '';
+  if (fixedRule) { // [2026-12-04] 종부 — 기준일이 속한 해의 정해진 날, 토·일·공휴일이면 다음 날
+    const ymd = base.getFullYear() + '-' + String(fixedRule[0]).padStart(2, '0') + '-' + String(fixedRule[1]).padStart(2, '0');
+    return typeof bkcal_roll_ === 'function' ? bkcal_roll_(ymd).ymd : ymd;
+  }
 
   // 불복 세부유형(이의신청/심사청구/심판청구/행정소송/과세적부) — 기준일(기산일)로부터 며칠
   // 이내인지가 정해져 있으므로, 말일 정렬 없이 그 일수만큼 그대로 더한다.
@@ -17198,9 +17233,11 @@ function work_createCase0_(params) {
     if (askedId) { const dup = work_findCaseRow_(sheet, col, askedId); if (dup) return { success: true, case: work_readRow_(col, dup.row), already: true }; }
     const id = askedId || Utilities.getUuid();
     const now = new Date();
-    const seMok = (typeof ledgerTaxCode_ === 'function' && ledgerTaxCode_(params.세목)) || String(params.세목 || '').trim(); // [2026.10.31] "양도"·"증여세" 등 한글 세목도 열쇠로 저장(위 work_updateCase0_와 같은 이유)
+    const seMok = (typeof ledgerTaxCode_ === 'function' && ledgerTaxCode_(params.세목)) || work_semokAlias_(params.세목); // [2026.10.31] "양도"·"증여세" 등 한글 세목도 열쇠로 저장(위 work_updateCase0_와 같은 이유)
     const upType = String(params.업무유형 || '').trim();
-    const 기준일 = String(params.기준일 || '').trim();
+    let 기준일 = String(params.기준일 || '').trim();
+    // [2026-12-04] 종부 — 기준일을 안 주면 올해 과세기준일(6월 1일, 종합부동산세법 §3·지방세법 §114). 사건개요 「과세연도」로 고치면 그 해 6월 1일로 바뀐다
+    if (!기준일 && seMok === 'jong') 기준일 = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy') + '-06-01';
     const 고객명 = String(params.고객명 || '').trim();
     const 납세자 = String(params.납세자 || '').trim();
     // 고객ID를 직접 안 주면(화면에서 이름만 입력한 경우) 같은 이름의 고객을 고객관리에서 찾고,
@@ -17385,7 +17422,7 @@ function work_updateCase(params) {
 }
 function work_updateCase0_(params) {
   // [2026.10.31] 세목은 열쇠(transfer·gift·inheritance)로 저장한다 — "양도"처럼 한글로 들어오면 세목 열쇠를 보는 곳(계약서 역할 판별·받을 증빙·장부 계산)이 모두 비켜 갔다(가상증빙역할 운영 확인)
-  if (params && params.세목 !== undefined && typeof ledgerTaxCode_ === 'function') params = Object.assign({}, params, { 세목: ledgerTaxCode_(params.세목) || String(params.세목).trim() });
+  if (params && params.세목 !== undefined && typeof ledgerTaxCode_ === 'function') params = Object.assign({}, params, { 세목: ledgerTaxCode_(params.세목) || work_semokAlias_(params.세목) });
   return withLock_(8000, function () {
     const sheet = work_getSheet_();
     const col = work_colMap_(work_values_(sheet)[0]); // [2026.10.23 속도 ㅅ6차] 사건처리 실행 안에선 시트 메모(아래 setValues는 found.row 배열을 제자리에서 고치므로 메모도 같이 바뀐다)

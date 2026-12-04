@@ -148,6 +148,7 @@
       <option value="inheritance">상속</option>
       <option value="objection">불복</option>
       <option value="business">사업</option>
+      <option value="jong">종부</option>
     </select>
     <select title="업무유형" id="memoReqNewUptype" style="box-sizing:border-box;"></select>
     <label style="font-size:12px; color:var(--sub); align-self:flex-start;">의뢰일<br><input type="date" id="memoReqNewRequestDate" style="width:150px; box-sizing:border-box;"></label><!-- [2026.10.22 묶음 ㅁ3] 95px이면 "2026-10-2"로 잘림(가상양도7 표 6) -->
@@ -1993,7 +1994,7 @@
     // [2026.09.17] 의뢰서템플릿 파일명이 전부 "의뢰서_" 접두어를 쓰는 규칙으로 바뀌어서,
     // 세목/업무유형을 짐작할 땐 그 접두어를 뗀 나머지로 비교해야 한다.
     if (templateName.indexOf('의뢰서_') === 0) templateName = templateName.slice('의뢰서_'.length);
-    var semokLabels = (typeof WORK_SEMOK_LABELS !== 'undefined') ? WORK_SEMOK_LABELS : { transfer:'양도', gift:'증여', inheritance:'상속', objection:'불복', business:'사업' };
+    var semokLabels = (typeof WORK_SEMOK_LABELS !== 'undefined') ? WORK_SEMOK_LABELS : { transfer:'양도', gift:'증여', inheritance:'상속', objection:'불복', business:'사업', jong:'종부' };
     var semokKeys = Object.keys(semokLabels);
     for (var i = 0; i < semokKeys.length; i++){
       var key = semokKeys[i], label = semokLabels[key];

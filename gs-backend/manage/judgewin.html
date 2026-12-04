@@ -65,6 +65,7 @@
         var tp = ovl.length ? String(ovl[0].assetType || '') : '';
         var g0 = cc.세목 === 'gift' || cc.세목 === 'inheritance' ? '상속증여' : cc.세목 === 'transfer' ? (tp === 'house' ? '주택' : tp === 'other' ? '토지' : '') : '';
         NX_JW_.group = NX_JW_GROUPS_.indexOf(g0) !== -1 ? g0 : '';
+        NX_JW_.q = cc.세목 === 'jong' ? '종부' : ''; // [2026-12-04] 종부 사건 — 종부 판정(「종부주택」)을 먼저
       } catch (e) {}
     }
     NX_JW_.caseId = id;
@@ -98,6 +99,7 @@
       nxJwDrawList_();
     });
     ov.querySelector('#jgwList').addEventListener('click', function(e){ var b = e.target.closest('[data-k]'); if (b) nxJwPick_(b.getAttribute('data-k')); });
+    ov.querySelector('#jgwFind').value = NX_JW_.q || '';
     ov.querySelector('#jgwFind').focus();
     if (NX_JW_.list) { nxJwDrawList_(); return; }
     nxSwr_('case_proc', { caseId: id, step: 'ledgerJudgeList' }, function(fr){ if (fr && fr.ok){ NX_JW_.list = fr.판정 || []; if (document.getElementById('jgwList')) nxJwDrawList_(); } }).then(function(r){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
@@ -112,7 +114,7 @@
     var rows = NX_JW_.list.filter(function(x){
       if (NX_JW_.group && x.무리 !== NX_JW_.group) return false;
       if (!q) return true;
-      return (x.이름 + ' ' + (x.별칭 || []).join(' ') + ' ' + (x.근거 || []).join(' ')).replace(/\s/g, '').indexOf(q) !== -1;
+      return (x.이름 + ' ' + (x.묶음 || '') + ' ' + (x.별칭 || []).join(' ') + ' ' + (x.근거 || []).join(' ')).replace(/\s/g, '').indexOf(q) !== -1;
     });
     box.innerHTML = rows.length ? rows.map(function(x){
       return '<button type="button" class="jw-item' + (NX_JW_.cur && NX_JW_.cur.묶음 === x.묶음 ? ' on' : '') + '" data-k="' + nxJwEsc_(x.묶음) + '" title="' + nxJwEsc_((x.근거 || []).join(' · ')) + '">' + nxJwEsc_(x.이름) + '<small>' + nxJwEsc_(x.무리) + '</small></button>';

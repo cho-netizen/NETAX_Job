@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-04 01:28 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-04 03:17 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -7183,6 +7183,7 @@ function nxMdOpenWindow(title, src, opts){
   // 두면 틀릴 수 있어 화면에서 바로 눈에 띄게 그대로 드롭다운이라 쉽게 바꿀 수 있다.
   function bookingGuessSemok_(text){
     var t = String(text || '');
+    if (/종합부동산|종부세|종부\s*고지/.test(t)) return 'jong'; // [2026-12-04] 종부 세목 — 「부동산」 낱말이 양도로 잡히기 전에
     if (/양도|매매|부동산\s*양도|주택\s*매도/.test(t)) return 'transfer';
     if (/증여/.test(t)) return 'gift';
     if (/상속/.test(t)) return 'inheritance';
@@ -7435,7 +7436,8 @@ function nxMdOpenWindow(title, src, opts){
   // 직접입력만 가능해진다), 사건개요서·필요증빙 템플릿은 당장 없음(불복과 동일하게 자유텍스트
   // 처리대상으로 충분 — CH_CASE_OVERVIEW_FIELDS_에 business를 안 넣어두면 casehandling.html이
   // 자동으로 그 화면을 보여준다).
-  var WORK_SEMOK_LABELS = { transfer: '양도', gift: '증여', inheritance: '상속', objection: '불복', business: '사업' };
+  // [2026-12-04] 종부 세목 — 계획서 종부세_사건세목_계획서_20261204(세무사님 「권커푸배」). Code.js WORK_SEMOK_LABELS_와 같은 값
+  var WORK_SEMOK_LABELS = { transfer: '양도', gift: '증여', inheritance: '상속', objection: '불복', business: '사업', jong: '종부' };
   var WORK_STATUS_OPTIONS = ['진행', '보류', '완료'];
   var WORK_SUBTASK_STATUS_OPTIONS = ['대기', '진행', '보류', '완료'];
   // [2026.09.18 신규] "상담을 자문과 상담으로 세분 — 검토서·보고서가 작성되는 사건은 자문,
@@ -7450,6 +7452,8 @@ function nxMdOpenWindow(title, src, opts){
     gift: ['신고', '자문', '상담', '세무조사'],
     inheritance: ['신고', '자문', '상담', '세무조사'],
     business: ['신고', '자문', '상담', '가족법인·가업승계', '세무조사'],
+    // [2026-12-04] 종부 — 신고(12월 15일, §16③)·합산배제·특례신청(9월 30일, §8③⑤·§10의2②)은 법정일 저절로. 경정청구·이의신청은 불복 세목(다투는 세목 종합부동산세)
+    jong: ['신고', '합산배제·특례신청', '자문', '상담', '세무조사'],
     // [2026.09] 세무조사 대리·자금출처소명은 형식상 "불복"(처분에 대한 다툼)은 아니지만,
     // 정식 신고·상담과도 달라서 기존에 해명자료를 넣어둔 것과 같은 자리(objection)에 둔다.
     objection: ['이의신청', '심사청구', '심판청구', '행정소송', '경정청구', '과세적부', '해명자료', '세무조사', '자금출처소명']
@@ -7459,7 +7463,7 @@ function nxMdOpenWindow(title, src, opts){
   var WORK_MANUAL_DEADLINE_TYPES_ = ['자문', '상담', '해명자료', '세무조사', '자금출처소명', '가족법인·가업승계'];
   // [2026.09] "기준일"이라는 추상 용어 대신 세목마다 실제로 부르는 이름을 그대로 쓴다.
   // [2026.10.30] 불복: '처분일' → '기한 기산일' — 불복 사건개요서에 처분(고지)일 칸이 따로 생겼고, 기준일은 법정일 계산의 기산일(통지 받은 날·법정신고기한 등)이라
-  var WORK_BASE_DATE_LABELS_ = { transfer: '양도일', gift: '증여일', inheritance: '상속일', objection: '기한 기산일' };
+  var WORK_BASE_DATE_LABELS_ = { transfer: '양도일', gift: '증여일', inheritance: '상속일', objection: '기한 기산일', jong: '과세기준일' };
 
   // [2026.10.30 버그수정] 오늘 날짜는 이 컴퓨터(서울) 날짜로 — toISOString은 세계표준시라 0시~9시에 어제 날짜가 됐다
   // (10-30 새벽 등록한 사건의 의뢰일이 모두 10-29로 들어감, 기한 지남 ⏰ 표시도 같은 시간에 하루 늦었음).
@@ -8473,7 +8477,7 @@ function nxMdOpenWindow(title, src, opts){
   // 서버 응답이 아직 안 왔을 때(최초 렌더링 등)를 대비해 빈 배열을 기본값으로 둔다 — 이 경우
   // 화면엔 "일반OO" 하나만 보이다가, work_get_cases 응답이 오면 다시 그려질 때 채워진다.
   var chCaseClassificationOptions_ = {};
-  var CH_CLASSIFICATION_DEFAULT_LABEL_ = { transfer: '일반과세', gift: '일반증여', inheritance: '일반상속' };
+  var CH_CLASSIFICATION_DEFAULT_LABEL_ = { transfer: '일반과세', gift: '일반증여', inheritance: '일반상속', jong: '일반(고지 그대로)' };
   var chCaseSelectEl = document.getElementById('chCaseSelect');
   var chBodyEl = document.getElementById('chBody');
 
@@ -8529,7 +8533,7 @@ function nxMdOpenWindow(title, src, opts){
   // 나중에 추가됨) 작업관리 납세자가 아무리 입력돼도 "납세자(대표) 성명"(bizTaxpayerName)에
   // 전혀 반영되지 않았다 — Code.js의 WORK_TAXPAYER_FIELD_BY_SEMOK_도 같이 고칠 것.
   // [2026.10.30] 불복 사건개요서 — 청구인(납세자) 성명(objTaxpayerName)도 작업관리 납세자와 서로 맞춘다(Code.js WORK_TAXPAYER_FIELD_BY_SEMOK_도 같이)
-  var TAXPAYER_NAME_FIELD_BY_SEMOK_ = { transfer: 'trTransferorName', gift: 'giftDoneeName', inheritance: 'ihDeceasedName', business: 'bizTaxpayerName', objection: 'objTaxpayerName' };
+  var TAXPAYER_NAME_FIELD_BY_SEMOK_ = { transfer: 'trTransferorName', gift: 'giftDoneeName', inheritance: 'ihDeceasedName', business: 'bizTaxpayerName', objection: 'objTaxpayerName', jong: 'jongTaxpayerName' };
   var CH_CASE_OVERVIEW_FIELDS_ = {
     // [2026.09 버그수정] 실사용 감사 지적 — '양도가액'/'취득일'/'취득가액' 세 필드는 물건목록
     // 재설계 이전(대표 1건만 다루던 시절)의 유물이었다. 물건목록 카드에도 취득일·취득가액이
@@ -8595,7 +8599,7 @@ function nxMdOpenWindow(title, src, opts){
       { key: 'objTaxpayerName', label: '청구인(납세자) 성명', type: 'text', beforeAsset: true },
       { key: 'objTaxpayerExtraNames', label: '공동청구인(대표 외, 쉼표로 구분)', type: 'text', beforeAsset: true },
       { key: '고객추가명단', label: '공동의뢰인(대표 외, 쉼표로 구분)', type: 'text', beforeAsset: true },
-      { key: 'objTaxItem', label: '다투는 세목', type: 'select', options: ['', '양도소득세', '증여세', '상속세', '종합소득세', '부가가치세', '법인세', '그 밖의 세목'], beforeAsset: true },
+      { key: 'objTaxItem', label: '다투는 세목', type: 'select', options: ['', '양도소득세', '증여세', '상속세', '종합부동산세', '종합소득세', '부가가치세', '법인세', '그 밖의 세목'], beforeAsset: true },
       { key: '귀속', label: '귀속(과세기간, 예: 2024년 귀속)', type: 'text', beforeAsset: true },
       { key: '처분청', label: '처분청(예: ○○세무서장)', type: 'text', beforeAsset: true },
       { key: '처분일', label: '처분(고지)일', type: 'date', beforeAsset: true },
@@ -8603,6 +8607,22 @@ function nxMdOpenWindow(title, src, opts){
       { key: '쟁점세액', label: '쟁점 세액', type: 'money' },
       { key: '신청일', label: '신청·청구일', type: 'date' },
       { key: '쟁점요지', label: '쟁점 요지', type: 'textarea' },
+      { key: '특이사항', label: '특이사항', type: 'textarea' }
+    ],
+    // [2026-12-04] 종부 사건개요서 — 세무사님 「넣어라」 → 「권커푸배」(계획서 종부세_사건세목_계획서_20261204 ㉣). 칸은 종부세 계산기(bizcalc 종합부동산세) 머리 칸으로 그대로 들어간다(bzJCaseFill_).
+    //  주택·토지 목록(공시가격·재산세)은 행이 많아 계산기 표에서 적는다. 과세연도는 아래 chBuildJongBlockHtml_ 칸 — 저장 때 사건 기준일(그 해 6월 1일, 종부세법 §3·지방세법 §114)로 가고 서버가 법정일을 셈.
+    jong: [
+      { key: 'jongTaxpayerName', label: '납세의무자 성명', type: 'text', beforeAsset: true },
+      { key: 'jongCoOwnerNames', label: '공동명의자(대표 외, 쉼표로 구분)', type: 'text', beforeAsset: true },
+      { key: '고객추가명단', label: '공동의뢰인(대표 외, 쉼표로 구분)', type: 'text', beforeAsset: true },
+      { key: 'jongPayerKind', label: '납세자 구분', type: 'select', options: ['', '개인', '법인(누진세율 — 공익법인·공공주택사업자 등 §9②1·2호)', '법인(단일세율 §9②3호)'] },
+      { key: 'jongOneHouse', label: '1세대 1주택자(§8①1호)', type: 'select', options: ['', '예', '아니오', '모름'] },
+      { key: 'jongCoOwnSpecial', label: '공동명의 1주택자 특례 신청(§10의2)', type: 'select', options: ['', '신청함', '신청 안 함'] },
+      { key: 'jongBirth', label: '생년월일(고령자 공제 — 만 나이)', type: 'date' },
+      { key: 'jongFirstAcq', label: '그 주택 처음 취득일(장기보유 공제)', type: 'date' },
+      { key: 'jongPrevTax', label: '직전 연도 주택분 총세액상당액(세부담 상한)', type: 'money' },
+      { key: 'jongNoticeTax', label: '이미 받은 고지세액(종부세)', type: 'money' },
+      { key: '사건분류', label: '사건분류', type: 'select', dynamicClassification: true },
       { key: '특이사항', label: '특이사항', type: 'textarea' }
     ]
   };
@@ -9013,6 +9033,16 @@ function nxMdOpenWindow(title, src, opts){
       '</div>';
   }
 
+  // [2026-12-04] 종부 과세연도 칸 — 저장 때 사건 기준일 = 그 해 6월 1일(과세기준일, 종부세법 §3·지방세법 §114). 서버가 업무유형대로 법정일을 셈
+  //  (신고 12월 15일 §16③ · 합산배제·특례신청 9월 30일 §8③⑤·§10의2② — 토·일·공휴일이면 다음 날)
+  function chBuildJongBlockHtml_(c){
+    var y = /^\d{4}/.test(String(c.기준일 || '')) ? String(c.기준일).slice(0, 4) : String(new Date().getFullYear());
+    return '<div>' +
+      '<label style="font-size:12px; color:var(--sub); display:block; margin-bottom:3px;">과세연도(과세기준일 6월 1일)</label>' +
+      '<input type="text" inputmode="numeric" maxlength="4" id="chOvJongYear" style="width:80px; box-sizing:border-box;" value="' + escapeHtml(y) + '">' +
+      '</div>';
+  }
+
   // 세목별 템플릿이 있으면(현재 양도소득세만) 사건개요 구조화 양식을, 없으면 예전과 동일한
   // 자유텍스트 "처리대상" 칸을 그려준다 — chSaveTarget 클릭 핸들러가 같은 조건으로 어느 쪽
   // 값을 모아 저장할지 판단한다(CH_CASE_OVERVIEW_FIELDS_[c.세목] 존재 여부).
@@ -9043,12 +9073,13 @@ function nxMdOpenWindow(title, src, opts){
     var assetBlock = c.세목 === 'transfer' ? chBuildTransferAssetBlockHtml_(overview, c.기준일) :
       c.세목 === 'gift' ? chBuildGiftBlockHtml_(overview, c.기준일) :
       c.세목 === 'inheritance' ? chBuildInheritanceBlockHtml_(overview, c.기준일) :
-      c.세목 === 'objection' ? chBuildObjectionBlockHtml_(c) : '';
+      c.세목 === 'objection' ? chBuildObjectionBlockHtml_(c) :
+      c.세목 === 'jong' ? chBuildJongBlockHtml_(c) : '';
     // [2026.09 버그수정] 실사용 지적 — "+ 물건" 버튼 바로 아래에 사건분류·특이사항
     // 입력란이 구분선 없이 바로 붙어 있어서, 마치 그 버튼(물건 추가)에 딸린 입력란인 것처럼
     // 보였다. 실제로는 물건 목록과 전혀 무관한, 사건 전체에 대한 별도 항목이라 구분선을 넣어
     // 시각적으로 갈라놓는다.
-    var afterDivider = (assetBlock && afterRows && c.세목 !== 'objection') // [2026.10.30] 불복은 기산일 칸 하나뿐이라 구분선 없이 이어서
+    var afterDivider = (assetBlock && afterRows && c.세목 !== 'objection' && c.세목 !== 'jong') // [2026.10.30] 불복은 기산일 칸 하나뿐이라 구분선 없이 이어서
       ? '<div style="grid-column:1/-1; border-top:1px solid var(--line); margin:4px 0;"></div>' : '';
     return '<div class="nx-l3" style="margin-top:0;">사건개요서 — ' + escapeHtml(semokLabel) + '</div>' +
       '<div id="chOverviewFieldsGrid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(180px, 1fr)); gap:8px 12px; max-width:760px;">' + beforeRows + assetBlock + afterDivider + afterRows + '</div>';
@@ -9351,6 +9382,11 @@ function nxMdOpenWindow(title, src, opts){
           // [2026.10.30] 불복 기한 기산일 = 사건 기준일 — 서버(work_updateCase)가 업무유형별로 법정일(청구기한)을 다시 계산한다
           var objBaseEl = document.getElementById('chOvTransferDate');
           if (objBaseEl) payload.기준일 = objBaseEl.value;
+        } else if (c.세목 === 'jong'){
+          // [2026-12-04] 종부 과세연도 → 사건 기준일(그 해 6월 1일)
+          var jyEl = document.getElementById('chOvJongYear'), jy = jyEl ? String(jyEl.value || '').replace(/\D/g, '') : '';
+          if (/^(19|20)\d\d$/.test(jy)) payload.기준일 = jy + '-06-01';
+          else if (jyEl && jy){ showToast('과세연도는 네 자리 연도로 적어 주세요(예: 2026).', 'warning'); return; }
         }
         // [2026.09] 작업관리의 "납세자"와 사건개요서의 납세의무자 이름 필드(TAXPAYER_NAME_FIELD_BY_SEMOK_)
         // 가 반드시 같은 값이어야 한다는 요청 — 여기서 그 필드를 채우면 작업관리의 납세자도
@@ -50872,6 +50908,11 @@ function tcLedgerDiffCheck_(tab){
 // 서버 호출이었다. tcSelectedId를 goToView_보다 먼저 정해두면 첫 번째 호출부터 바로 정확한
 // 사건을 불러오므로 두 번째 호출이 필요 없다.
 function goToTaxCalc_(caseId){
+  // [2026-12-04] 세목 「종부」 사건은 종합부동산세 계산기(사업 세액계산 화면)로 — 어느 길(탭·단추·넥스)로 와도 양도 계산기로 가지 않게
+  if (caseId && typeof NX_CB_ !== 'undefined'){
+    var jc = (NX_CB_.cases || []).filter(function(x){ return x && x.id === caseId; })[0];
+    if (jc && jc.세목 === 'jong'){ window.nxBzWantCase_ = caseId; goToView_('bizcalc'); return; }
+  }
   tcSelectedId = caseId;
   if (typeof goToView_ === 'function') goToView_('taxcalc');
   else loadTcCases_(caseId);
@@ -53391,6 +53432,14 @@ function rwBuildOverviewFactsMd_(c){
     if (ov.상속인추가명단) lines.push('- 그 외 상속인: ' + ov.상속인추가명단);
     if (ov.상속인수) lines.push('- 상속인 수: ' + ov.상속인수);
     if (ov.ihEstate) lines.push('- 상속세과세가액(예상): ' + won_(ov.ihEstate));
+  } else if (c.세목 === 'jong'){ // [2026-12-04] 종부 사건개요
+    if (c.기준일) lines.push('- 과세연도: ' + String(c.기준일).slice(0, 4) + '년(과세기준일 ' + String(c.기준일).slice(0, 10) + ')');
+    if (ov.jongTaxpayerName) lines.push('- 납세의무자: ' + ov.jongTaxpayerName);
+    if (ov.jongCoOwnerNames) lines.push('- 공동명의자: ' + ov.jongCoOwnerNames);
+    if (ov.jongPayerKind) lines.push('- 납세자 구분: ' + ov.jongPayerKind);
+    if (ov.jongOneHouse) lines.push('- 1세대 1주택자: ' + ov.jongOneHouse);
+    if (ov.jongCoOwnSpecial) lines.push('- 공동명의 1주택자 특례 신청: ' + ov.jongCoOwnSpecial);
+    if (ov.jongNoticeTax) lines.push('- 이미 받은 고지세액: ' + won_(ov.jongNoticeTax));
   } else if (c.세목 === 'business'){
     if (ov.bizTaxpayerName) lines.push('- 납세자(대표): ' + ov.bizTaxpayerName);
     if (ov.bizTaxpayerExtraNames) lines.push('- 공동납세자: ' + ov.bizTaxpayerExtraNames);
@@ -57089,6 +57138,7 @@ function rwAiApplyEdit_(id, content){
       <option value="inheritance">상속</option>
       <option value="objection">불복</option>
       <option value="business">사업</option>
+      <option value="jong">종부</option>
     </select>
     <select title="업무유형" id="memoReqNewUptype" style="box-sizing:border-box;"></select>
     <label style="font-size:12px; color:var(--sub); align-self:flex-start;">의뢰일<br><input type="date" id="memoReqNewRequestDate" style="width:150px; box-sizing:border-box;"></label><!-- [2026.10.22 묶음 ㅁ3] 95px이면 "2026-10-2"로 잘림(가상양도7 표 6) -->
@@ -58934,7 +58984,7 @@ function rwAiApplyEdit_(id, content){
     // [2026.09.17] 의뢰서템플릿 파일명이 전부 "의뢰서_" 접두어를 쓰는 규칙으로 바뀌어서,
     // 세목/업무유형을 짐작할 땐 그 접두어를 뗀 나머지로 비교해야 한다.
     if (templateName.indexOf('의뢰서_') === 0) templateName = templateName.slice('의뢰서_'.length);
-    var semokLabels = (typeof WORK_SEMOK_LABELS !== 'undefined') ? WORK_SEMOK_LABELS : { transfer:'양도', gift:'증여', inheritance:'상속', objection:'불복', business:'사업' };
+    var semokLabels = (typeof WORK_SEMOK_LABELS !== 'undefined') ? WORK_SEMOK_LABELS : { transfer:'양도', gift:'증여', inheritance:'상속', objection:'불복', business:'사업', jong:'종부' };
     var semokKeys = Object.keys(semokLabels);
     for (var i = 0; i < semokKeys.length; i++){
       var key = semokKeys[i], label = semokLabels[key];
@@ -61172,6 +61222,7 @@ function rwAiApplyEdit_(id, content){
           <button type="button" class="ghost-btn sm" id="bzReset">입력 지우기</button>
         </div>
         <div id="bzNotes"></div>
+        <div id="bzCasePlans"></div><!-- [2026-12-04] 종부 사건 — 이 사건에 저장한 안 목록·견주기(bzJCaseRender_) -->
         <div class="bz-grid-wrap"><table class="bz-grid"><colgroup><col style="width:58px"><col><col style="width:120px"><col style="width:110px"></colgroup>
           <thead><tr><th>칸</th><th>이름</th><th>금액</th><th>세액</th></tr></thead><tbody id="bzRows"></tbody></table></div>
       </div>
@@ -62826,8 +62877,8 @@ function bizJongCalc(i) {
     bzYBuild_();
     bzJBuild_(); bzJFill_({});
     var root = document.getElementById('view-bizcalc');
-    root.addEventListener('input', function(e){ if (e.target.matches('input.num')) bzComma_(e.target); bzCalc_(); });
-    root.addEventListener('change', function(e){ if (e.target.id === 'bzType') bzShowType_(); bzCalc_(); });
+    root.addEventListener('input', function(e){ if (e.target.matches('input.num')) bzComma_(e.target); if (BZ_.caseId) BZ_.jcDirty = true; bzCalc_(); });
+    root.addEventListener('change', function(e){ if (e.target.closest && e.target.closest('[data-jc-pick]')) return; if (e.target.id === 'bzType') bzShowType_(); if (BZ_.caseId) BZ_.jcDirty = true; bzCalc_(); });
     document.getElementById('bzMini').addEventListener('click', function(e){ if (e.target.closest('[data-bz-go]')) document.getElementById('bzSum').scrollIntoView({ block: 'start' }); });
     document.getElementById('bzSave').addEventListener('click', bzSave_);
     document.getElementById('bzPrint').addEventListener('click', bzPrint_);
@@ -62955,7 +63006,8 @@ function bizJongCalc(i) {
     }).join('');
   }
   function bzSave_(){
-    if (bzType_() === '종부') { alert('종합부동산세는 아직 저장할 진행판 줄이 없습니다 — 계산·「신고서 모양으로 보기·인쇄」로 검산표를 남기세요(사건 장부 잇기는 다음 묶음).'); return; }
+    if (BZ_.caseId) { bzJCaseSave_(); return; } // [2026-12-04] 종부 사건 — 사건에 안 이름으로 저장
+    if (bzType_() === '종부') { alert('종합부동산세는 사건에 저장합니다 — 📌 사건 목록에서 세목 「종부」 사건을 만들고, 🧭 사건 작업 › 그 사건의 「계산」 탭에서 열면 안 이름을 붙여 사건에 저장됩니다. 지금은 계산·「신고서 모양으로 보기·인쇄」만 됩니다.'); return; }
     if (!BZ_.key) { alert('📒 기장 거래처 › 진행판에서 부가세·종합소득세·법인세·원천세·지급명세서(연말정산) 줄의 「계산」으로 열면 그 줄에 저장됩니다. 지금은 계산만 보입니다.'); return; }
     if (!BZ_.last || !BZ_.last.result || !BZ_.last.result.ok) return;
     var b = document.getElementById('bzSave'); b.disabled = true; b.textContent = '저장하는 중…';
@@ -63453,9 +63505,121 @@ function bizJongCalc(i) {
     var w = window.open('', '_blank'); if (!w) { alert('새 창이 막혔습니다 — 팝업을 허용해 주세요.'); return; }
     w.document.open(); w.document.write(html); w.document.close();
   }
+  // [2026-12-04] 종부 사건 계산 — 세무사님 「넣어라」 → 「권커푸배」(계획서 종부세_사건세목_계획서_20261204 ㉤). 🧭 사건 작업의 「계산」 탭이 세목 「종부」 사건이면
+  //  이 화면을 그 사건으로 연다(script.html nxCaseJump_). 사건개요 칸(납세자 구분·1세대1주택·생년월일·처음 취득일·직전 세액)으로 머리 칸을 채우고,
+  //  저장은 사건의 계산 저장본(세액계산결과 — 넥스·보고서·처리개요가 이미 읽는 곳)에 「종합부동산세」 한 줄로, 안 이름을 붙여 여럿 두고 견준다.
+  //  새 서버 입구 없음(work_get_cases·work_update_case 그대로) — 같은 사건을 다른 창에서 먼저 고쳤으면 기대수정일로 막고 다시 읽는다.
+  var BZ_JC_PICK_ = [];
+  function bzJAge_(birth, ymd){ var b = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(birth || '')), d = /^(\d{4})-(\d{2})-(\d{2})/.exec(ymd); if (!b || !d) return null; var a = +d[1] - +b[1]; if (+d[2] * 100 + +d[3] < +b[2] * 100 + +b[3]) a--; return a < 0 ? null : a; }
+  function bzJCaseInput_(c){ // 사건개요 → 종부 엔진 머리 칸
+    var ov = c.사건개요 || {}, y = /^\d{4}/.test(String(c.기준일 || '')) ? Number(String(c.기준일).slice(0, 4)) : new Date().getFullYear(), base = y + '-06-01';
+    var kind = String(ov.jongPayerKind || ''), inp = { 갈래: '종부', 연도: y, 납세자: /단일/.test(kind) ? '법인단일' : /법인/.test(kind) ? '법인누진' : '개인' };
+    if (ov.jongOneHouse === '예') inp.일세대일주택 = true;
+    var age = bzJAge_(ov.jongBirth, base); if (age != null) inp.나이 = age;
+    var hold = bzJAge_(ov.jongFirstAcq, base); if (hold != null) inp.보유연수 = hold;
+    var prev = Number(String(ov.jongPrevTax || '').replace(/[^\d]/g, '')); if (prev) inp.직전 = { 주택총세액상당액: prev };
+    return inp;
+  }
+  function bzJCaseList_(){ return ((BZ_.case && BZ_.case.세액계산결과) || []).filter(function(e){ return e && e.세목 === '종합부동산세'; }); }
+  function bzOpenCase_(id){
+    BZ_.key = ''; BZ_.row = null; BZ_.client = null; BZ_.caseId = id; BZ_.case = null; BZ_JC_PICK_ = []; BZ_.jcDirty = false;
+    var sel = document.getElementById('bzType'); sel.value = '종부'; bzShowType_();
+    document.getElementById('bzSave').textContent = '사건에 저장';
+    if (typeof nxCbOnView_ === 'function') nxCbOnView_('bizcalc'); // 사건 작업 머리줄 — 화면을 연 다음에 사건이 정해지므로 여기서 다시 켬
+    var from = document.getElementById('bzFrom'), shownSig = '';
+    var show = function(c, first){
+      BZ_.case = c;
+      var list = bzJCaseList_(), y = /^\d{4}/.test(String(c.기준일 || '')) ? String(c.기준일).slice(0, 4) : '';
+      from.textContent = '사건 ' + (c.사건명 || c.고객명 || '') + (y ? ' · ' + y + '년 과세기준일' : '') + (c.법정일 ? ' · 기한 ' + String(c.법정일).slice(0, 10) : '') + (list.length ? ' · 저장한 안 ' + list.length + '개' : '');
+      // 미리 받아 둔 사건(머리줄 목록)으로 먼저 채우고, 서버에서 새로 받은 사건의 개요·기준일·저장본이 다르면 — 아직 고치지 않았을 때만 — 새 값으로 다시 채운다
+      var sig = JSON.stringify([c.기준일, c.사건개요, list.length]);
+      if (first || (!BZ_.jcDirty && sig !== shownSig)) { var last = list.filter(function(e){ return e.종부입력; }).slice(-1)[0]; bzFill_(last ? last.종부입력 : bzJCaseInput_(c)); bzCalc_(); BZ_.jcDirty = false; }
+      shownSig = sig;
+      bzJCaseRender_();
+    };
+    var cached = (typeof NX_CB_ !== 'undefined' ? (NX_CB_.cases || []) : []).filter(function(x){ return x && x.id === id; })[0];
+    if (cached) show(cached, true); else from.textContent = '사건 읽는 중…';
+    var tok = null; try { tok = sessionStorage.getItem('nxManageSessionToken'); } catch (e) {}
+    if (!tok) { if (!cached) from.textContent = '로그인이 필요합니다'; return; }
+    callGas('work_get_cases', {}).then(function(res){
+      if (BZ_.caseId !== id) return;
+      var c = ((res && res.cases) || []).filter(function(x){ return x.id === id; })[0];
+      if (!c) { from.textContent = '사건을 찾지 못했습니다 — 사건 목록을 새로 고친 뒤 다시 여세요'; return; }
+      show(c, !cached);
+    }).catch(function(e){ if (!cached) from.textContent = (e && e.message) || String(e); });
+  }
+  function bzJCaseSave_(){
+    if (bzType_() !== '종부') { alert('이 사건(세목 종부)에는 종합부동산세 계산만 저장합니다 — 세목·유형을 「종합부동산세」로 두세요.'); return; }
+    if (!BZ_.case) { alert('사건을 아직 읽는 중입니다 — 잠시 뒤 다시 누르세요.'); return; }
+    if (!BZ_.last || !BZ_.last.result || !BZ_.last.result.ok) { alert('계산 결과가 없습니다 — 주택·토지 줄을 적어 계산이 된 뒤 저장하세요.'); return; }
+    var r = BZ_.last.result, S = r.합계 || {}, n = bzJCaseList_().length;
+    var def = n ? '안 ' + (n + 1) : '고지 그대로';
+    var ask = typeof nxPrompt_ === 'function' ? nxPrompt_('안 이름(예: 고지 그대로 · 합산배제 반영 · 1세대1주택 특례)', def, '사건에 저장') : Promise.resolve(window.prompt('안 이름', def));
+    ask.then(function(name){
+      name = String(name == null ? '' : name).trim(); if (!name) return;
+      var c = BZ_.case, b = document.getElementById('bzSave');
+      var lines = bzJLines_(r).filter(function(x){ return !x.머리 && x.금액 != null; }).map(function(x){ return (x.칸 ? x.칸 + ' ' : '') + x.이름 + ': ' + (x.pct ? x.금액 + '%' : bzFmt_(x.금액)); });
+      var entry = { id: 'jong_' + Date.now(), 세목: '종합부동산세', 구분: r.연도 + '년도 · ' + name, 계산일: (function(){ var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })(),
+        최종세액: S.합계납부, 기준일스냅샷: r.연도 + '-06-01', 안: { 이름: name, 누가: window.nxWorkBy_ || '세무사님' }, 요약: lines.join('\n').slice(0, 3000),
+        종부입력: BZ_.last.input, 종부결과: { 판: r.판, 연도: r.연도, 일세대일주택: r.일세대일주택, 주택수: r.주택수, 합계: S, 구분: Object.keys(r.구분 || {}).reduce(function(o, k){ var g = r.구분[k]; if (!g) return o; o[k] = { 공시가격: g.공시가격, 과세표준: g.과세표준, 산출세액: g.산출세액, 결정세액: g.결정세액 }; return o; }, {}), 경고: r.경고 || [] } };
+      var newList = (c.세액계산결과 || []).concat([entry]);
+      b.disabled = true; b.textContent = '저장하는 중…';
+      callGas('work_update_case', { id: c.id, 세액계산결과: newList, 기대수정일: c.수정일, _log: { by: window.nxWorkBy_ || '세무사님', what: '세액계산 저장', detail: '종합부동산세 ' + r.연도 + '년도 「' + name + '」 낼 세액 ' + bzFmt_(S.합계납부) + '원' } }).then(function(res){
+        b.disabled = false; b.textContent = '사건에 저장';
+        if (res && res.conflict) { alert((res.message || '다른 곳에서 이 사건을 먼저 고쳤습니다') + ' — 사건을 다시 읽습니다. 입력은 그대로 두니 한 번 더 저장하세요.'); var keep = BZ_.last.input; bzOpenCase_(c.id); setTimeout(function(){ bzFill_(keep); bzCalc_(); }, 300); return; }
+        if (!res || res.success === false) { alert((res && res.message) || '저장하지 못했습니다'); return; }
+        c.세액계산결과 = newList; if (res.case && res.case.수정일) c.수정일 = res.case.수정일;
+        if (typeof NX_CB_ !== 'undefined') { var cc = (NX_CB_.cases || []).filter(function(x){ return x.id === c.id; })[0]; if (cc) { cc.세액계산결과 = newList; cc.수정일 = c.수정일; } }
+        document.getElementById('bzNotes').insertAdjacentHTML('afterbegin', '<div class="bz-note">사건에 저장했습니다 — 「' + bzEsc_(name) + '」 낼 세액 ' + bzFmt_(S.합계납부) + '원</div>');
+        bzJCaseRender_();
+        var from = document.getElementById('bzFrom'); from.textContent = from.textContent.replace(/ · 저장한 안 \d+개$/, '') + ' · 저장한 안 ' + bzJCaseList_().length + '개';
+      }).catch(function(e){ b.disabled = false; b.textContent = '사건에 저장'; alert(e && e.message || e); });
+    });
+  }
+  function bzJCaseRender_(){
+    var box = document.getElementById('bzCasePlans'); if (!box) return;
+    if (!BZ_.caseId) { box.innerHTML = ''; return; }
+    var list = bzJCaseList_();
+    if (!list.length) { box.innerHTML = '<div class="bz-note">이 사건에 저장한 종부세 안이 아직 없습니다 — 계산한 뒤 「사건에 저장」을 누르면 안 이름을 붙여 남깁니다.</div>'; return; }
+    var h = '<div class="bz-sec" style="margin-top:8px;"><div class="bz-sec-t">이 사건에 저장한 안 ' + list.length + '개 <button type="button" class="ghost-btn sm" data-jc-cmp="1">고른 안 견주기</button></div><div class="bz-grid-wrap" style="max-height:220px;"><table class="bz-grid"><colgroup><col style="width:34px"><col><col style="width:92px"><col style="width:120px"><col style="width:54px"></colgroup><thead><tr><th></th><th>안</th><th>저장일</th><th>낼 세액</th><th></th></tr></thead><tbody>'
+      + list.slice().reverse().map(function(e){ var nm = (e.안 && e.안.이름) || e.구분 || ''; return '<tr><td style="text-align:center"><input type="checkbox" data-jc-pick="' + bzEsc_(e.id) + '"' + (BZ_JC_PICK_.indexOf(String(e.id)) !== -1 ? ' checked' : '') + ' aria-label="견주기에 넣기"></td><td title="' + bzEsc_(e.구분 || '') + '">' + bzEsc_(nm) + '</td><td>' + bzEsc_(String(e.계산일 || '').slice(0, 10)) + '</td><td class="n">' + bzFmt_(e.최종세액) + '</td><td><button type="button" class="ghost-btn sm" data-jc-open="' + bzEsc_(e.id) + '">열기</button></td></tr>'; }).join('')
+      + '</tbody></table></div><div id="bzJcCmp"></div></div>';
+    box.innerHTML = h;
+  }
+  function bzJCaseCmp_(){
+    var list = bzJCaseList_(), picked = BZ_JC_PICK_.map(function(id){ return list.filter(function(e){ return String(e.id) === id; })[0]; }).filter(Boolean);
+    var out = document.getElementById('bzJcCmp'); if (!out) return;
+    if (picked.length < 2) { out.innerHTML = '<div class="bz-note">견줄 안을 둘 이상 고르세요(왼쪽 네모).</div>'; return; }
+    var R = function(e){ return e.종부결과 || {}; }, G = function(e, k, f){ var g = (R(e).구분 || {})[k]; return g ? g[f] : null; };
+    var rows = [['공시가격 — 주택', function(e){ return G(e, '주택', '공시가격'); }], ['과세표준 — 주택', function(e){ return G(e, '주택', '과세표준'); }], ['결정세액 — 주택', function(e){ return G(e, '주택', '결정세액'); }],
+      ['결정세액 — 종합합산', function(e){ return G(e, '종합합산', '결정세액'); }], ['결정세액 — 별도합산', function(e){ return G(e, '별도합산', '결정세액'); }],
+      ['종부세 결정세액', function(e){ return (R(e).합계 || {}).결정세액; }], ['농어촌특별세', function(e){ return (R(e).합계 || {}).농어촌특별세; }], ['낼 세액(종부+농특)', function(e){ return e.최종세액; }]];
+    var td = 'padding:4px 8px; border-bottom:1px solid var(--line); white-space:nowrap;';
+    var h = '<div style="overflow-x:auto; margin-top:6px;"><table style="border-collapse:collapse; font-size:12.5px;"><thead><tr><th style="' + td + ' text-align:left;">칸</th>' + picked.map(function(e){ return '<th style="' + td + ' text-align:right;">' + bzEsc_((e.안 && e.안.이름) || e.구분 || '') + '</th>'; }).join('') + '</tr></thead><tbody>';
+    h += '<tr><td style="' + td + '">1세대 1주택자 · 주택 수</td>' + picked.map(function(e){ var r = R(e); return '<td style="' + td + ' text-align:right;">' + (r.일세대일주택 ? '예' : '아니오') + ' · ' + bzEsc_(r.주택수 == null ? '' : r.주택수) + '</td>'; }).join('') + '</tr>';
+    rows.forEach(function(row){ var vals = picked.map(row[1]); if (vals.every(function(v){ return v == null; })) return;
+      h += '<tr><td style="' + td + '">' + bzEsc_(row[0]) + '</td>' + vals.map(function(v, j){ var diff = j > 0 && String(v) !== String(vals[0]); return '<td style="' + td + ' text-align:right;' + (diff ? ' color:#b42318; font-weight:700;' : '') + '">' + (v == null ? '' : bzFmt_(v)) + '</td>'; }).join('') + '</tr>'; });
+    out.innerHTML = h + '</tbody></table></div><div style="color:var(--sub); font-size:11.5px; margin-top:4px;">저장본에 남은 숫자만 씁니다(다시 계산하지 않음) · 붉은 칸 = 첫 열과 다른 값</div>';
+  }
+  document.addEventListener('click', function(e){
+    var box = document.getElementById('bzCasePlans'); if (!box || !box.contains(e.target)) return;
+    var o = e.target.closest('[data-jc-open]');
+    if (o) { var en = bzJCaseList_().filter(function(x){ return String(x.id) === o.getAttribute('data-jc-open'); })[0]; if (en && en.종부입력) { bzFill_(en.종부입력); bzCalc_(); document.getElementById('bzNotes').insertAdjacentHTML('afterbegin', '<div class="bz-note">「' + bzEsc_((en.안 && en.안.이름) || '') + '」 입력을 열었습니다 — 고쳐서 저장하면 새 안으로 남습니다.</div>'); } return; }
+    if (e.target.closest('[data-jc-cmp]')) { bzJCaseCmp_(); return; }
+  });
+  document.addEventListener('change', function(e){
+    var p = e.target.closest && e.target.closest('[data-jc-pick]'); if (!p) return;
+    var id = p.getAttribute('data-jc-pick'), i = BZ_JC_PICK_.indexOf(id);
+    if (p.checked && i === -1) BZ_JC_PICK_.push(id); else if (!p.checked && i !== -1) BZ_JC_PICK_.splice(i, 1);
+  });
   function initBizcalc(){
     bzBuild_();
     var key = window.nxBzWantKey_ || ''; window.nxBzWantKey_ = '';
+    var caseId = window.nxBzWantCase_ || ''; window.nxBzWantCase_ = ''; // [2026-12-04] 종부 사건으로 열기
+    var fromMenu = !!window.nxBzFromMenu_; window.nxBzFromMenu_ = false;
+    if (caseId) { bzOpenCase_(caseId); return; }
+    if (BZ_.caseId && (key || fromMenu)) { BZ_.caseId = ''; BZ_.case = null; BZ_.last = null; document.getElementById('bzSave').textContent = '진행판에 저장'; bzJCaseRender_(); if (typeof nxCbOnView_ === 'function') nxCbOnView_('bizcalc'); } // 왼쪽 메뉴·진행판으로 오면 사건 계산을 내려놓음(사건 머리줄도 걷음)
+    if (!key && BZ_.caseId) { bzCalc_(); return; } // 같은 사건으로 다시 들어옴 — 입력 그대로
     if (!key && BZ_.key) { bzCalc_(); return; } // 같은 줄로 다시 들어옴 — 입력 그대로
     BZ_.key = key; BZ_.row = null; BZ_.client = null;
     var now = new Date();
@@ -67569,7 +67733,7 @@ function bizJongCalc(i) {
       <h3>사건 목록</h3>
       <p>지금 진행 중인 모든 사건의 목록과, 사건별 세부 할 일·법정기한을 관리합니다. 실제 처리 작업은 <a href="#help-casehandling">개요</a> 화면에서 하고, 여기서는 "무엇을 언제까지 해야 하는지"만 관리합니다.</p>
       <ul>
-        <li><b>새 사건을 등록하려면</b>: ① "+ 새 사건"을 누릅니다 → ② 고객명·납세자·세목(양도/증여/상속/불복/사업)·업무유형·의뢰일을 입력합니다 → ③ 저장합니다. (사건명은 시스템이 자동으로 짓습니다 — 직접 입력하지 않습니다.)</li>
+        <li><b>새 사건을 등록하려면</b>: ① "+ 새 사건"을 누릅니다 → ② 고객명·납세자·세목(양도/증여/상속/불복/사업/종부)·업무유형·의뢰일을 입력합니다 → ③ 저장합니다. (사건명은 시스템이 자동으로 짓습니다 — 직접 입력하지 않습니다.)</li>
         <li><b>사건 정보를 고치려면</b>: 목록에서 사건을 누르면 상세 패널이 열립니다 → 내용을 고치고 저장합니다.</li>
         <li><b>세부 할 일(하위업무)을 추가하려면</b>: 사건 상세에서 "➕ 하위업무"를 누르고 제목·마감일을 입력합니다.</li>
         <li><b>하위업무 안에 또 하위업무를 넣으려면</b>: 그 하위업무의 "+ 하위"를 누릅니다.</li>
@@ -67913,6 +68077,7 @@ function bizJongCalc(i) {
         <li><b>4대보험</b>: 원천세 계산 화면 아래 「4대보험 — 직원 급여로 셈」에서 「4대보험 셈하기」를 켜고 산재보험료율(천분의 몇 — 업종 요율과 출퇴근재해 요율을 합친 값, 근로복지공단 통지서)을 넣으면, 위 「직원 급여」 표의 같은 직원으로 국민연금(각각 4.75%)·건강(각각 3.595%)·장기요양(건강보험료 × 0.1314)·고용(근로자 0.9%, 사업주 0.9% + 고용안정)·산재(사업주)를 셈해 표로 보여 주고, 근로자 실부담을 「4대보험 등 공제」에 넣어 차인지급까지 맞춥니다. 60세 이상 등은 표의 「4대보험 예외」, 두루누리는 지원율(%), 공단에 신고한 보수가 이 달 급여와 다르면 「국민연금 신고소득」·「건강 보수월액」에 신고 값을 넣습니다. 국민연금 하한·상한은 비우면 고시 값(2026.7~ 41만원·659만원)으로 셉니다. 공단 고지서가 오면 「고지서 국민연금」~「고지서 산재」에 사업장 합계를 넣어 보험마다 차이를 봅니다(직원 수 × 20원 넘게 다르면 경고). 넥스도 biz_ins_calc로 같은 계산을 합니다(지침 원천_4대보험 · 조견표 2부-72).</li>
         <li><b>입사·퇴사</b>: 진행판 「일 더하기」에서 「입사(4대보험 취득)」·「퇴사(4대보험 상실)」를 고르고 직원 이름과 날짜를 적으면 취득·상실 신고 줄(건강 14일과 다음 달 15일 가운데 이른 날)이 생기고, 퇴사면 「중도퇴사 연말정산」(「계산」을 누르면 연말정산 탭이 그 직원으로 열림)·「퇴직금 지급」(14일 안) 줄도 함께 생깁니다. 직원이 있는 거래처는 해마다 「고용·산재 보수총액 신고」(3월 15일)·「건강보험 보수총액 통보」(3월 31일) 줄이 생깁니다.</li>
         <li><b>종합부동산세</b>: 사업 세액계산의 세목·유형에서 「종합부동산세(31호)」를 고르면 주택(한 채에 한 줄, 공동소유는 내 지분)·종합합산토지·별도합산토지(시·군·구마다 한 줄) 표가 나옵니다. 공시가격과 재산세 고지서의 주택분·토지분 재산세를 넣으면 과세표준·세율·공제할 재산세·1세대 1주택 고령·장기보유 공제·세부담 상한(직전 연도 공시가격을 넣었을 때)·농어촌특별세·분납까지 서식 31호 칸 차례로 셉니다. 상속주택·일시적 2주택·지방 저가주택·부속토지 같은 1세대 1주택 특례와 세율 주택 수 제외는 사건 화면 「판정」 창의 「종부 주택 특례」(무리 주택)로 가려 그 결과를 행·체크로 넣습니다. 합산배제·1세대 1주택 해당(세대 구성)은 서류로 판정합니다. 넥스도 biz_jong_calc로 같은 계산을 합니다(지침 종부_계산구조_기본흐름 · 조견표 2부-73).</li>
+        <li><b>종부 사건</b>: 📌 사건 목록 › 새 사건에서 세목 「종부」(업무유형 신고 · 합산배제·특례신청 · 자문 · 상담 · 세무조사)로 만들면 사건 폴더 「고객명_종부_신고」와 의뢰서_종부가 생깁니다. 사건개요의 과세연도를 적으면 기준일이 그 해 6월 1일(과세기준일)이 되고 법정일이 저절로 잡힙니다 — 신고 12월 15일, 합산배제·특례신청 9월 30일(토·일·공휴일이면 다음 날). 🧭 사건 작업 › 「계산」 탭을 누르면 이 종합부동산세 계산기가 그 사건으로 열려 사건개요(납세자 구분·1세대 1주택·생년월일·처음 취득일·직전 세액)로 머리 칸을 채웁니다. 「사건에 저장」은 안 이름(고지 그대로·합산배제 반영 등)을 붙여 사건의 계산 저장본에 남기고, 아래 「이 사건에 저장한 안」에서 열기·고른 안 견주기를 합니다. 「판정」 창은 종부 판정을 먼저 보여 줍니다. 넥스는 biz_jong_calc에 사건 번호·안 이름을 주어 같은 자리에 저장합니다. 경정청구·이의신청은 불복 사건(다투는 세목 「종합부동산세」)으로 만듭니다.</li>
         <li><b>지급명세서·간이지급명세서 모음</b>: 진행판 「간이지급명세서(근로)」·「지급명세서 제출(근로·퇴직·사업)」 줄(손으로 더한 사업·기타 간이지급명세서 줄도)의 「모음」을 누르면, 그 거래처 그 기간의 「원천세 신고·납부」 줄마다 저장한 원천세 계산(사람별 급여·지급)을 사람 × 지급월로 모아 보여 줍니다. 근로는 ⑱ 급여 등(비과세 뺀 총급여액), 사업소득은 지급액·세율·소득세·지방소득세, 간이지급명세서의 기타소득은 인적용역만(소득세법 §164의3①3호). 원천세 계산 저장본이 없는 달은 빨갛게 알려 줍니다. 지급명세서 제출 줄이면 같은 줄에 저장한 연말정산과 사람마다 총급여·기납부세액을 맞댑니다. 「인쇄」는 위하고 입력과 맞대는 표(제출용 서식 아님) — 주민등록번호·업종구분은 위하고·홈택스에서 고릅니다. 넥스도 biz_pay_collect로 같은 모음을 읽습니다.</li>
         <li><b>넥스</b>: 넥스도 같은 엔진으로 계산하고(부가세 biz_vat_calc · 종합소득세 biz_inc_calc · 법인세 biz_corp_calc · 원천세 biz_wht_calc · 연말정산 biz_ye_calc), 진행판 줄을 주면 같은 자리에 저장합니다.</li>
       </ul>
@@ -68141,6 +68306,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
         var tp = ovl.length ? String(ovl[0].assetType || '') : '';
         var g0 = cc.세목 === 'gift' || cc.세목 === 'inheritance' ? '상속증여' : cc.세목 === 'transfer' ? (tp === 'house' ? '주택' : tp === 'other' ? '토지' : '') : '';
         NX_JW_.group = NX_JW_GROUPS_.indexOf(g0) !== -1 ? g0 : '';
+        NX_JW_.q = cc.세목 === 'jong' ? '종부' : ''; // [2026-12-04] 종부 사건 — 종부 판정(「종부주택」)을 먼저
       } catch (e) {}
     }
     NX_JW_.caseId = id;
@@ -68174,6 +68340,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       nxJwDrawList_();
     });
     ov.querySelector('#jgwList').addEventListener('click', function(e){ var b = e.target.closest('[data-k]'); if (b) nxJwPick_(b.getAttribute('data-k')); });
+    ov.querySelector('#jgwFind').value = NX_JW_.q || '';
     ov.querySelector('#jgwFind').focus();
     if (NX_JW_.list) { nxJwDrawList_(); return; }
     nxSwr_('case_proc', { caseId: id, step: 'ledgerJudgeList' }, function(fr){ if (fr && fr.ok){ NX_JW_.list = fr.판정 || []; if (document.getElementById('jgwList')) nxJwDrawList_(); } }).then(function(r){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
@@ -68188,7 +68355,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     var rows = NX_JW_.list.filter(function(x){
       if (NX_JW_.group && x.무리 !== NX_JW_.group) return false;
       if (!q) return true;
-      return (x.이름 + ' ' + (x.별칭 || []).join(' ') + ' ' + (x.근거 || []).join(' ')).replace(/\s/g, '').indexOf(q) !== -1;
+      return (x.이름 + ' ' + (x.묶음 || '') + ' ' + (x.별칭 || []).join(' ') + ' ' + (x.근거 || []).join(' ')).replace(/\s/g, '').indexOf(q) !== -1;
     });
     box.innerHTML = rows.length ? rows.map(function(x){
       return '<button type="button" class="jw-item' + (NX_JW_.cur && NX_JW_.cur.묶음 === x.묶음 ? ' on' : '') + '" data-k="' + nxJwEsc_(x.묶음) + '" title="' + nxJwEsc_((x.근거 || []).join(' · ')) + '">' + nxJwEsc_(x.이름) + '<small>' + nxJwEsc_(x.무리) + '</small></button>';
@@ -79360,6 +79527,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
         var fromCase = fromAct ? nxScreenCaseIdOf_(fromAct.getAttribute('data-view')) : '';
         if (fromCase) nxLastCaseId_ = fromCase;
         nxCbSetLawFree_(view === 'lawsearch'); // [2026.11.01] 자료 › 법령·서식은 사건 머리줄 없이
+        if (view === 'bizcalc') window.nxBzFromMenu_ = true; // [2026-12-04] 메뉴로 열면 종부 사건 계산을 내려놓고 진행판·계산만 화면으로
         showView(view);
         items.forEach(function(i){ i.classList.remove('active'); });
         item.classList.add('active');
@@ -79382,6 +79550,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       if (v === 'workmanage' && typeof workSelectedCaseId !== 'undefined') return workSelectedCaseId || '';
       if (v === 'docs' && typeof docsSelectedCaseId_ !== 'undefined') return docsSelectedCaseId_ || '';
       if ((v === 'taxcalc' || v === 'print') && typeof tcSelectedId !== 'undefined') return tcSelectedId || '';
+      if (v === 'bizcalc') return nxBzCaseId_(); // [2026-12-04] 종부 사건 계산
       if (v === 'lawsearch' && typeof lsSelectedId !== 'undefined') return lsSelectedId || '';
       if (v === 'reportwriter'){ var rs = document.getElementById('rwCaseSelect'); return rs ? rs.value : ''; }
       if (v === 'reports'){ var rp = document.getElementById('repNewCase'); return (typeof repWantCaseId_ !== 'undefined' && repWantCaseId_) || (rp ? rp.value : ''); } // [2026.11.01] 사건 작업공간 고객 열람 탭
@@ -79942,6 +80111,18 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     if (view === 'casehandling' && typeof goToCaseHandling_ === 'function'){ goToCaseHandling_(caseId); return; }
     if (view === 'ledger' && typeof goToLedger_ === 'function'){ goToLedger_(caseId); return; } // [2026.10.31] 사실(장부) 탭
     if (view === 'workmanage' && typeof goToWorkManage_ === 'function'){ goToWorkManage_(caseId); return; }
+    if (view === 'taxcalc'){ // [2026-12-04] 세목 「종부」 사건은 종합부동산세 계산기(사업 세액계산 화면)로
+      var jc = (NX_CB_.cases || []).filter(function(x){ return x && x.id === caseId; })[0];
+      if (jc && jc.세목 === 'jong'){ window.nxBzWantCase_ = caseId; goToView_('bizcalc'); return; }
+      if (!jc){ // 사건 칸 목록을 아직 못 받았으면 세목을 물어 보고 간다(종부 사건이 양도 계산기로 가지 않게)
+        callGas('work_get_cases', {}).then(function(res){
+          var c2 = ((res && res.cases) || []).filter(function(x){ return x && x.id === caseId; })[0];
+          if (c2 && c2.세목 === 'jong'){ window.nxBzWantCase_ = caseId; goToView_('bizcalc'); }
+          else if (typeof goToTaxCalc_ === 'function') goToTaxCalc_(caseId);
+        }).catch(function(){ if (typeof goToTaxCalc_ === 'function') goToTaxCalc_(caseId); });
+        return;
+      }
+    }
     if (view === 'taxcalc' && typeof goToTaxCalc_ === 'function'){ goToTaxCalc_(caseId); return; }
     if (view === 'print' && typeof goToTaxCalc_ === 'function'){ goToTaxCalc_(caseId); setTimeout(function(){ goToView_('print'); }, 600); return; }
     if (view === 'reportwriter' && typeof goToReportWriter_ === 'function'){ goToReportWriter_(caseId); return; }
@@ -80063,11 +80244,14 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   //  탭을 옮겨도 같은 사건. 화면마다 따로 있던 사건 고르기·장부 띠·화면 제목은 작업공간 안에서는 숨기고(기능은 그대로 — 머리줄이
   //  각 화면의 "그 사건으로 열기"(nxCaseJump_)를 부른다), 장부 띠는 머리줄의 하나만 보인다. 머리줄의 사건은 지금 탭 화면이 들고 있는 사건을
   //  그대로 읽어 보인다(따로 저장하지 않음 — 다른 화면에서 사건을 열고 넘어와도 맞다). 진행 단계 띠는 단계 기준이 정해지지 않아 아직 없다.
-  function nxCbViewOf_(v){ return v === 'print' ? 'taxcalc' : v; }
-  function nxCbIsCaseView_(v){ return v === 'print' || NX_CB_TABS_.some(function(t){ return t[0] === v; }); }
+  // [2026-12-04] 종부 사건 — 「계산」 탭이 사업 세액계산(종합부동산세) 화면을 그 사건으로 연다(bizcalc.html bzOpenCase_). 그동안 그 화면도 사건 탭으로 친다
+  function nxBzCaseId_(){ return (typeof BZ_ !== 'undefined' && BZ_ && BZ_.caseId) || ''; }
+  function nxCbViewOf_(v){ return v === 'print' || (v === 'bizcalc' && nxBzCaseId_()) ? 'taxcalc' : v; }
+  function nxCbIsCaseView_(v){ return v === 'print' || (v === 'bizcalc' && !!nxBzCaseId_()) || NX_CB_TABS_.some(function(t){ return t[0] === v; }); }
   function nxCbActiveView_(){ var a = document.querySelector('#centerWork > .view.active'); return a ? a.id.replace(/^view-/, '') : ''; }
   function nxCbCaseOf_(v){
     if (v === 'taxplan') v = 'taxcalc';
+    if (v === 'taxcalc' && nxCbActiveView_() === 'bizcalc') v = 'bizcalc'; // [2026-12-04] 종부 사건 계산 — 머리줄은 「계산」, 사건은 사업 세액계산 화면이 든 사건
     return nxScreenCaseIdOf_(v);
   }
   function nxCbCurId_(){ var v = nxCbActiveView_(); return (nxCbIsCaseView_(v) && nxCbCaseOf_(v)) || NX_CB_.shownId || nxLastCaseId_ || ''; }

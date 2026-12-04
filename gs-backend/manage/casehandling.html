@@ -32,7 +32,7 @@
   // 서버 응답이 아직 안 왔을 때(최초 렌더링 등)를 대비해 빈 배열을 기본값으로 둔다 — 이 경우
   // 화면엔 "일반OO" 하나만 보이다가, work_get_cases 응답이 오면 다시 그려질 때 채워진다.
   var chCaseClassificationOptions_ = {};
-  var CH_CLASSIFICATION_DEFAULT_LABEL_ = { transfer: '일반과세', gift: '일반증여', inheritance: '일반상속' };
+  var CH_CLASSIFICATION_DEFAULT_LABEL_ = { transfer: '일반과세', gift: '일반증여', inheritance: '일반상속', jong: '일반(고지 그대로)' };
   var chCaseSelectEl = document.getElementById('chCaseSelect');
   var chBodyEl = document.getElementById('chBody');
 
@@ -88,7 +88,7 @@
   // 나중에 추가됨) 작업관리 납세자가 아무리 입력돼도 "납세자(대표) 성명"(bizTaxpayerName)에
   // 전혀 반영되지 않았다 — Code.js의 WORK_TAXPAYER_FIELD_BY_SEMOK_도 같이 고칠 것.
   // [2026.10.30] 불복 사건개요서 — 청구인(납세자) 성명(objTaxpayerName)도 작업관리 납세자와 서로 맞춘다(Code.js WORK_TAXPAYER_FIELD_BY_SEMOK_도 같이)
-  var TAXPAYER_NAME_FIELD_BY_SEMOK_ = { transfer: 'trTransferorName', gift: 'giftDoneeName', inheritance: 'ihDeceasedName', business: 'bizTaxpayerName', objection: 'objTaxpayerName' };
+  var TAXPAYER_NAME_FIELD_BY_SEMOK_ = { transfer: 'trTransferorName', gift: 'giftDoneeName', inheritance: 'ihDeceasedName', business: 'bizTaxpayerName', objection: 'objTaxpayerName', jong: 'jongTaxpayerName' };
   var CH_CASE_OVERVIEW_FIELDS_ = {
     // [2026.09 버그수정] 실사용 감사 지적 — '양도가액'/'취득일'/'취득가액' 세 필드는 물건목록
     // 재설계 이전(대표 1건만 다루던 시절)의 유물이었다. 물건목록 카드에도 취득일·취득가액이
@@ -154,7 +154,7 @@
       { key: 'objTaxpayerName', label: '청구인(납세자) 성명', type: 'text', beforeAsset: true },
       { key: 'objTaxpayerExtraNames', label: '공동청구인(대표 외, 쉼표로 구분)', type: 'text', beforeAsset: true },
       { key: '고객추가명단', label: '공동의뢰인(대표 외, 쉼표로 구분)', type: 'text', beforeAsset: true },
-      { key: 'objTaxItem', label: '다투는 세목', type: 'select', options: ['', '양도소득세', '증여세', '상속세', '종합소득세', '부가가치세', '법인세', '그 밖의 세목'], beforeAsset: true },
+      { key: 'objTaxItem', label: '다투는 세목', type: 'select', options: ['', '양도소득세', '증여세', '상속세', '종합부동산세', '종합소득세', '부가가치세', '법인세', '그 밖의 세목'], beforeAsset: true },
       { key: '귀속', label: '귀속(과세기간, 예: 2024년 귀속)', type: 'text', beforeAsset: true },
       { key: '처분청', label: '처분청(예: ○○세무서장)', type: 'text', beforeAsset: true },
       { key: '처분일', label: '처분(고지)일', type: 'date', beforeAsset: true },
@@ -162,6 +162,22 @@
       { key: '쟁점세액', label: '쟁점 세액', type: 'money' },
       { key: '신청일', label: '신청·청구일', type: 'date' },
       { key: '쟁점요지', label: '쟁점 요지', type: 'textarea' },
+      { key: '특이사항', label: '특이사항', type: 'textarea' }
+    ],
+    // [2026-12-04] 종부 사건개요서 — 세무사님 「넣어라」 → 「권커푸배」(계획서 종부세_사건세목_계획서_20261204 ㉣). 칸은 종부세 계산기(bizcalc 종합부동산세) 머리 칸으로 그대로 들어간다(bzJCaseFill_).
+    //  주택·토지 목록(공시가격·재산세)은 행이 많아 계산기 표에서 적는다. 과세연도는 아래 chBuildJongBlockHtml_ 칸 — 저장 때 사건 기준일(그 해 6월 1일, 종부세법 §3·지방세법 §114)로 가고 서버가 법정일을 셈.
+    jong: [
+      { key: 'jongTaxpayerName', label: '납세의무자 성명', type: 'text', beforeAsset: true },
+      { key: 'jongCoOwnerNames', label: '공동명의자(대표 외, 쉼표로 구분)', type: 'text', beforeAsset: true },
+      { key: '고객추가명단', label: '공동의뢰인(대표 외, 쉼표로 구분)', type: 'text', beforeAsset: true },
+      { key: 'jongPayerKind', label: '납세자 구분', type: 'select', options: ['', '개인', '법인(누진세율 — 공익법인·공공주택사업자 등 §9②1·2호)', '법인(단일세율 §9②3호)'] },
+      { key: 'jongOneHouse', label: '1세대 1주택자(§8①1호)', type: 'select', options: ['', '예', '아니오', '모름'] },
+      { key: 'jongCoOwnSpecial', label: '공동명의 1주택자 특례 신청(§10의2)', type: 'select', options: ['', '신청함', '신청 안 함'] },
+      { key: 'jongBirth', label: '생년월일(고령자 공제 — 만 나이)', type: 'date' },
+      { key: 'jongFirstAcq', label: '그 주택 처음 취득일(장기보유 공제)', type: 'date' },
+      { key: 'jongPrevTax', label: '직전 연도 주택분 총세액상당액(세부담 상한)', type: 'money' },
+      { key: 'jongNoticeTax', label: '이미 받은 고지세액(종부세)', type: 'money' },
+      { key: '사건분류', label: '사건분류', type: 'select', dynamicClassification: true },
       { key: '특이사항', label: '특이사항', type: 'textarea' }
     ]
   };
@@ -572,6 +588,16 @@
       '</div>';
   }
 
+  // [2026-12-04] 종부 과세연도 칸 — 저장 때 사건 기준일 = 그 해 6월 1일(과세기준일, 종부세법 §3·지방세법 §114). 서버가 업무유형대로 법정일을 셈
+  //  (신고 12월 15일 §16③ · 합산배제·특례신청 9월 30일 §8③⑤·§10의2② — 토·일·공휴일이면 다음 날)
+  function chBuildJongBlockHtml_(c){
+    var y = /^\d{4}/.test(String(c.기준일 || '')) ? String(c.기준일).slice(0, 4) : String(new Date().getFullYear());
+    return '<div>' +
+      '<label style="font-size:12px; color:var(--sub); display:block; margin-bottom:3px;">과세연도(과세기준일 6월 1일)</label>' +
+      '<input type="text" inputmode="numeric" maxlength="4" id="chOvJongYear" style="width:80px; box-sizing:border-box;" value="' + escapeHtml(y) + '">' +
+      '</div>';
+  }
+
   // 세목별 템플릿이 있으면(현재 양도소득세만) 사건개요 구조화 양식을, 없으면 예전과 동일한
   // 자유텍스트 "처리대상" 칸을 그려준다 — chSaveTarget 클릭 핸들러가 같은 조건으로 어느 쪽
   // 값을 모아 저장할지 판단한다(CH_CASE_OVERVIEW_FIELDS_[c.세목] 존재 여부).
@@ -602,12 +628,13 @@
     var assetBlock = c.세목 === 'transfer' ? chBuildTransferAssetBlockHtml_(overview, c.기준일) :
       c.세목 === 'gift' ? chBuildGiftBlockHtml_(overview, c.기준일) :
       c.세목 === 'inheritance' ? chBuildInheritanceBlockHtml_(overview, c.기준일) :
-      c.세목 === 'objection' ? chBuildObjectionBlockHtml_(c) : '';
+      c.세목 === 'objection' ? chBuildObjectionBlockHtml_(c) :
+      c.세목 === 'jong' ? chBuildJongBlockHtml_(c) : '';
     // [2026.09 버그수정] 실사용 지적 — "+ 물건" 버튼 바로 아래에 사건분류·특이사항
     // 입력란이 구분선 없이 바로 붙어 있어서, 마치 그 버튼(물건 추가)에 딸린 입력란인 것처럼
     // 보였다. 실제로는 물건 목록과 전혀 무관한, 사건 전체에 대한 별도 항목이라 구분선을 넣어
     // 시각적으로 갈라놓는다.
-    var afterDivider = (assetBlock && afterRows && c.세목 !== 'objection') // [2026.10.30] 불복은 기산일 칸 하나뿐이라 구분선 없이 이어서
+    var afterDivider = (assetBlock && afterRows && c.세목 !== 'objection' && c.세목 !== 'jong') // [2026.10.30] 불복은 기산일 칸 하나뿐이라 구분선 없이 이어서
       ? '<div style="grid-column:1/-1; border-top:1px solid var(--line); margin:4px 0;"></div>' : '';
     return '<div class="nx-l3" style="margin-top:0;">사건개요서 — ' + escapeHtml(semokLabel) + '</div>' +
       '<div id="chOverviewFieldsGrid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(180px, 1fr)); gap:8px 12px; max-width:760px;">' + beforeRows + assetBlock + afterDivider + afterRows + '</div>';
@@ -910,6 +937,11 @@
           // [2026.10.30] 불복 기한 기산일 = 사건 기준일 — 서버(work_updateCase)가 업무유형별로 법정일(청구기한)을 다시 계산한다
           var objBaseEl = document.getElementById('chOvTransferDate');
           if (objBaseEl) payload.기준일 = objBaseEl.value;
+        } else if (c.세목 === 'jong'){
+          // [2026-12-04] 종부 과세연도 → 사건 기준일(그 해 6월 1일)
+          var jyEl = document.getElementById('chOvJongYear'), jy = jyEl ? String(jyEl.value || '').replace(/\D/g, '') : '';
+          if (/^(19|20)\d\d$/.test(jy)) payload.기준일 = jy + '-06-01';
+          else if (jyEl && jy){ showToast('과세연도는 네 자리 연도로 적어 주세요(예: 2026).', 'warning'); return; }
         }
         // [2026.09] 작업관리의 "납세자"와 사건개요서의 납세의무자 이름 필드(TAXPAYER_NAME_FIELD_BY_SEMOK_)
         // 가 반드시 같은 값이어야 한다는 요청 — 여기서 그 필드를 채우면 작업관리의 납세자도

@@ -28,7 +28,7 @@ var KNH_UNUSED_DAYS_ = 90;     // 이 기간 동안 한 번도 안 쓰이면(셈
 var KNH_KINDS_ = ['지침', '보고서', '의뢰서', '문단'];
 
 // 업무(세목 × 업무유형) — workmanage.html WORK_UPTYPE_OPTIONS_·Code.js WORK_SEMOK_LABELS_와 같은 값
-var KNH_SEMOK_ = { transfer: '양도', gift: '증여', inheritance: '상속', business: '사업', objection: '불복' };
+var KNH_SEMOK_ = { transfer: '양도', gift: '증여', inheritance: '상속', business: '사업', objection: '불복', jong: '종부' };
 var KNH_UPTYPES_ = {
   양도: ['신고', '자문', '상담'], 증여: ['신고', '자문', '상담'], 상속: ['신고', '자문', '상담'], 사업: ['신고', '자문', '상담'],
   불복: ['이의신청', '심사청구', '심판청구', '행정소송', '경정청구', '과세적부', '해명자료', '세무조사', '자금출처소명']

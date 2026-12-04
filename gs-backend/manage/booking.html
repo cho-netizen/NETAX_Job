@@ -500,6 +500,7 @@
   // 두면 틀릴 수 있어 화면에서 바로 눈에 띄게 그대로 드롭다운이라 쉽게 바꿀 수 있다.
   function bookingGuessSemok_(text){
     var t = String(text || '');
+    if (/종합부동산|종부세|종부\s*고지/.test(t)) return 'jong'; // [2026-12-04] 종부 세목 — 「부동산」 낱말이 양도로 잡히기 전에
     if (/양도|매매|부동산\s*양도|주택\s*매도/.test(t)) return 'transfer';
     if (/증여/.test(t)) return 'gift';
     if (/상속/.test(t)) return 'inheritance';
