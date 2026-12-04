@@ -4,8 +4,8 @@
 //  근거: 지침 업무관리자/종소_계산구조_기본흐름.md(원문 인용판) · 조견표 2부-68
 //  쓰는 곳: 금융 서버 fin_biz_inc(넥스 biz_inc_calc가 finProxyCall_로 부름) · 화면 「🧾 사업 세액계산」(build-app이 같은 파일을 화면에 넣음) — 한 벌.
 //  같은 서버의 BizVat.js 도우미(bvNum_·bvFloor_·bvKibon_)를 그대로 씀.
-//  넣지 않은 것: 분리과세 주택임대(§64의2)·주택등매매업자(§64)·결손금(이월·소급)·외국인 단일세율 — 알림으로 알림. (12-04: 비영업대금 25%·소득공제 종합한도·출자공동사업자 배당은 넣음)
-var BIZINC_VERSION_ = '2026-12-04d';
+//  넣지 않은 것: 주택등매매업자(§64)·결손금 소급공제(§85의2)·외국인 단일세율·연금 15% 분리 선택(§64의4) — 알림으로 알림. (12-04 넷째: 결손금·이월결손금(§45)·분리과세 주택임대(§64의2)는 넣음) (12-04: 비영업대금 25%·소득공제 종합한도·출자공동사업자 배당은 넣음)
+var BIZINC_VERSION_ = '2026-12-04e';
 
 // 소득세법 §55① 기본세율(2023년 귀속부터) — 서식 제2쪽 세율표 누진공제액과 같은 값
 var BI_RATES_ = [[14000000, 0.06, 0], [50000000, 0.15, 1260000], [88000000, 0.24, 5760000], [150000000, 0.35, 15440000],
@@ -80,6 +80,53 @@ function biEstimate_(rev, e, B, P, notes, warn) {
   return out;
 }
 
+// [2026-12-04] 결손금·이월결손금 공제 — 소득세법 §45(2026.7.1 시행판 원문) · 별지 제40호서식(1)(2026.3.20 개정) 제13쪽 작성방법
+//  ① 「사업자가 비치ㆍ기록한 장부에 의하여 해당 과세기간의 사업소득금액을 계산할 때 발생한 결손금은 … 근로소득금액ㆍ연금소득금액ㆍ기타소득금액ㆍ이자소득금액ㆍ배당소득금액에서 순서대로 공제」
+//   서식 작성방법 2: 부동산임대업 외 사업소득(주택임대업 포함) 결손금 → 「부동산임대업의 사업소득금액(주택임대업 제외)ㆍ근로ㆍ연금ㆍ기타 … 종합과세되는 이자ㆍ배당(원천징수세율 적용분 공제 불가)에서 순차로」
+//  ② 부동산임대업(주택임대업 제외) 결손금은 다른 소득에서 공제하지 않음 → 이월(③2호 — 부동산임대업 소득에서만)
+//  ③ 이월결손금은 「발생한 과세기간의 종료일부터 15년 이내」(서식 이월결손금명세서 작성방법 1: 2020.1.1 이후 개시 과세기간 발생분부터, 그 전은 10년) · 먼저 발생한 것부터
+//   1호(작성방법 3): 부동산임대업 외 사업소득 → 부동산임대업 → 근로 → 연금 → 기타 → 종합과세 이자·배당
+//  ④ 추계신고·추계결정이면 이월결손금 공제 안 함(천재지변 등 불가항력 멸실은 예외)
+//  ⑤ 종합과세 이자·배당 가운데 원천징수세율 몫(2천만원)은 공제 대상 아님, 기본세율 몫은 공제 여부·금액을 납세자가 정함 — 「결손금금융공제」 false면 공제 안 함
+//  ⑥ 그 해 결손금을 먼저 공제하고 이월결손금
+//  넣지 않은 것: 결손금 소급공제(§85의2 — 별지 제40호의4서식 환급 신청, 지난 해 세액을 돌려받는 일)
+function biLoss_(inc, S, P, est, notes, warn) {
+  var n = bvNum_, a = {}, k; for (k in inc) a[k] = inc[k];
+  var ded2 = {}, ded3 = {}, ded4 = 0, finUse = S.결손금금융공제 !== false && !S.결손금금융공제안함;
+  var rentNew = a.임대 < 0 ? -a.임대 : 0; if (a.임대 < 0) a.임대 = 0;
+  var bizNew = a.사업 < 0 ? -a.사업 : 0; if (a.사업 < 0) a.사업 = 0;
+  function eat(left, keys, book) { keys.forEach(function (q) { if (left <= 0 || !(a[q] > 0)) return; if (q === '금융기본' || q === '출자공동') { if (!finUse) return; } var g = Math.min(left, a[q]); a[q] -= g; left -= g; book[q] = (book[q] || 0) + g; }); return left; }
+  var bizLeft = eat(bizNew, ['임대', '근로', '연금', '기타', '금융기본', '출자공동'], ded2); // ⑥ 그 해 결손금 먼저 · 작성방법 2 차례
+  // 이월결손금 — 배열 [{발생연도, 금액(남은 잔액), 부동산임대:bool}] 또는 화면 칸(이월결손금일반·이월결손금일반연도·이월결손금임대·이월결손금임대연도)
+  var list = Array.isArray(S.이월결손금) ? S.이월결손금.slice() : [];
+  if (!list.length) {
+    if (n(S.이월결손금일반) > 0) list.push({ 발생연도: S.이월결손금일반연도, 금액: S.이월결손금일반, 부동산임대: false });
+    if (n(S.이월결손금임대) > 0) list.push({ 발생연도: S.이월결손금임대연도, 금액: S.이월결손금임대, 부동산임대: true });
+  }
+  list = list.filter(function (x) { return n(x.금액) > 0; }).map(function (x) { var y = parseInt(String(x.발생연도 || '').replace(/\D/g, ''), 10); return { 연: y > 1900 ? y : 0, 금액: n(x.금액), 임대: !!x.부동산임대 }; });
+  list.sort(function (x, y) { return (x.연 || 9999) - (y.연 || 9999); });
+  var yr = parseInt(P.연, 10) || 0, carry = [], block = !!est && !S.이월결손금불가항력;
+  if (block && list.length) warn.push('추계로 셈한 해 — 이월결손금은 공제하지 않습니다(§45④ 본문 — 천재지변 등으로 장부가 없어진 때만 예외: 「이월결손금 불가항력」).');
+  list.forEach(function (x) {
+    var life = x.연 && x.연 < 2020 ? 10 : 15, over = !!(x.연 && yr && yr > x.연 + life), got = 0;
+    if (!block && !over) {
+      var keys = x.임대 ? ['임대'] : ['사업', '임대', '근로', '연금', '기타', '금융기본', '출자공동'], book = {};
+      var left = eat(x.금액, keys, book); got = x.금액 - left;
+      if (x.임대) ded4 += got; else for (var q in book) ded3[q] = (ded3[q] || 0) + book[q];
+    }
+    if (over) notes.push((x.연 || '') + '년 ' + (x.임대 ? '부동산임대업' : '사업') + ' 이월결손금 ' + x.금액.toLocaleString() + '원은 공제 기간(' + life + '년, §45③·서식 작성방법) 지남 — 공제하지 않음.');
+    if (!x.연) notes.push('발생연도가 없는 이월결손금 ' + x.금액.toLocaleString() + '원 — 공제 기간 안으로 보고 맨 뒤에 공제(잠정). 발생연도를 넣으십시오.');
+    carry.push({ 발생연도: x.연 || '', 종류: x.임대 ? '부동산임대업(주택임대업 제외)' : '부동산임대업 외(주택임대업 포함)', 공제전잔액: x.금액, 당기공제: got, 잔액: over ? 0 : x.금액 - got, 기간지남: over });
+  });
+  var fin = (ded2.금융기본 || 0) + (ded3.금융기본 || 0);
+  var any = bizNew || rentNew || list.length;
+  if (bizNew) notes.push('그 해 사업 결손금 ' + bizNew.toLocaleString() + '원 — 부동산임대업·근로·연금·기타·종합과세 이자·배당 차례로 공제(§45①·서식 제13쪽 ②)' + (bizLeft > 0 ? ' · 남은 ' + bizLeft.toLocaleString() + '원은 다음 해로 이월(이월결손금명세서 ②)' : '') + '.');
+  if (rentNew) notes.push('부동산임대업(주택임대업 제외) 결손금 ' + rentNew.toLocaleString() + '원 — 다른 소득에서 공제하지 않고 이월, 뒤 해 부동산임대업 소득에서만 공제(§45②·③2호).');
+  if (fin > 0) notes.push('결손금 ' + fin.toLocaleString() + '원을 종합과세 이자·배당의 기본세율 몫에서 공제 — 공제할지·얼마를 할지는 납세자가 정함(§45⑤). 안 하려면 「결손금 금융소득 공제」를 끄십시오.');
+  if (bizNew && !est) notes.push('결손금 소급공제(§85의2 — 중소기업, 직전 해 세액 환급)는 이 계산기 밖 — 별지 제40호의4서식으로 따로.');
+  return { 후: a, 금융공제: fin, 명세: any ? { 당기결손: { 사업: bizNew, 부동산임대: rentNew }, 결손금공제: ded2, 이월결손금공제: ded3, 임대이월결손금공제: ded4, 이월명세: carry, 다음해이월: { 사업: bizLeft, 부동산임대: rentNew } } : null };
+}
+
 // i: {
 //   기간: { 연:2026, 법정신고기한:'2027-05-31', 신고일:'' },
 //   사업자: { 기장의무:'복식부기'|'간편장부'|'비사업자', 복식기장:bool(간편장부대상자가 복식부기로 신고 — 기장세액공제), 소규모:bool(신규·직전 수입 4,800만원 미만 — 무기장 가산세 제외), 성실신고대상:bool, 성실사업자:bool },
@@ -92,7 +139,7 @@ function biEstimate_(rev, e, B, P, notes, warn) {
 //            무기장:bool, 성실신고확인서미제출:bool },
 //   기납부: { 중간예납, 원천징수, 수시부과 }
 // }
-function bizIncCalc(i) {
+function biIncCore_(i, sep) {
   i = i || {}; var n = bvNum_, fl = function (x) { return bvFloor_(x >= 0 ? x + 1e-6 : x - 1e-6); }; // 0.35×… 같은 소수 오차로 1원 덜 나오지 않게
   var P = i.기간 || {}, B = i.사업자 || {}, S = i.소득 || {}, D = i.공제 || {}, T = i.세액공제 || {}, R = i.감면 || {}, A = i.가산세 || {}, K = i.기납부 || {};
   var c = {}, notes = [], warn = [], rows = [];
@@ -103,7 +150,10 @@ function bizIncCalc(i) {
   if (biz.소득금액 != null && biz.소득금액 !== '') bizAmt = n(biz.소득금액);
   else if (biz.추계 && String(biz.추계.업종코드 || '').trim()) { est = biEstimate_(n(biz.총수입금액), biz.추계, B, P, notes, warn); bizAmt = est ? est.소득금액 : n(biz.총수입금액) - n(biz.필요경비); }
   else bizAmt = n(biz.총수입금액) - n(biz.필요경비);
-  if (bizAmt < 0) { warn.push('사업소득이 결손(' + bizAmt + '원)입니다 — 결손금 공제(§45)는 이 계산기 범위 밖이라 0으로 보았습니다. 제13쪽 ❾로 손 계산하세요.'); bizAmt = 0; }
+  bizAmt += n(S.주택임대종합); // §64의2① 1호 — 분리과세를 고르지 않은 주택임대 사업소득(주택임대업은 「부동산임대업 외」 쪽, 서식 제13쪽 작성방법 1.마)
+  // 부동산임대업(주택임대업 제외 — 서식 소득구분 30·31) — §45② 결손금은 다른 소득에서 공제하지 않음
+  var rent = S.부동산임대 || {}, rentAmt = 0;
+  if (rent.소득금액 != null && rent.소득금액 !== '') rentAmt = n(rent.소득금액); else rentAmt = n(rent.총수입금액) - n(rent.필요경비);
   var gross = n((S.근로 || {}).총급여), wageDed = gross > 0 ? biWageDed_(gross) : 0, wageAmt = Math.max(0, gross - wageDed);
   var pen = n((S.연금 || {}).총연금액), penDed = pen > 0 ? biPensionDed_(pen) : 0, penAmt = Math.max(0, pen - penDed);
   var etcAmt = Math.max(0, n((S.기타 || {}).소득금액));
@@ -123,8 +173,15 @@ function bizIncCalc(i) {
   } else if (fin > 0) notes.push('이자·배당 ' + fin.toLocaleString() + '원은 2천만원 이하·원천징수라 종합과세하지 않음(§14③6호) — 원천징수로 끝.');
   // §17①8호 출자공동사업자 배당 — §14③6호 괄호 「제17조제1항제8호에 따른 배당소득은 제외한다」(2천만원 이하여도 종합과세) · §17③ Gross-up 대상(1~4호·5호 일부) 아님
   var cj = Math.max(0, n(S.출자공동배당));
-  var total = bizAmt + wageAmt + penAmt + etcAmt + finAmt + cj;
-  rows.push({ 칸: '소득', 이름: '소득금액 — 금융 ' + finAmt + ' · 사업 ' + bizAmt + ' · 근로 ' + wageAmt + '(총급여 ' + gross + ' − 공제 ' + wageDed + ') · 연금 ' + penAmt + '(총연금 ' + pen + ' − 공제 ' + penDed + ') · 기타 ' + etcAmt + (cj ? ' · 출자공동사업자 배당 ' + cj : ''), 금액: total, 근거: '§14·§17③·§47·§47의2' });
+  // ── 결손금·이월결손금 공제 — §45 · 서식 제13쪽 「종합소득금액 및 결손금ㆍ이월결손금공제명세서」·「이월결손금명세서」 작성방법
+  var ls = biLoss_({ 사업: bizAmt, 임대: rentAmt, 근로: wageAmt, 연금: penAmt, 기타: etcAmt, 금융기본: finIn ? Math.max(0, finAmt - TH) : 0, 출자공동: cj }, S, P, est, notes, warn);
+  bizAmt = ls.후.사업; rentAmt = ls.후.임대; wageAmt = ls.후.근로; penAmt = ls.후.연금; etcAmt = ls.후.기타; cj = ls.후.출자공동;
+  finAmt -= ls.금융공제;
+  var total = bizAmt + rentAmt + wageAmt + penAmt + etcAmt + finAmt + cj;
+  var bizAll = bizAmt + rentAmt; // 사업소득금액(부동산임대업 포함) — 기장세액공제·무기장·성실신고 비율
+  if (ls.명세) { var L = ls.명세, sm = function (o) { var t = 0; for (var q in o) t += o[q]; return t; }, d2 = sm(L.결손금공제), d3 = sm(L.이월결손금공제);
+    rows.push({ 칸: '결손', 이름: '결손금 공제(서식 제13쪽) — ② 그 해 사업 결손금 ' + d2 + ' · ③ 이월결손금(부동산임대업 외) ' + d3 + ' · ④ 이월결손금(부동산임대업) ' + L.임대이월결손금공제 + ' · 그 해 생겨 다음 해로 넘어가는 결손: 사업 ' + L.다음해이월.사업 + ' · 부동산임대 ' + L.다음해이월.부동산임대, 금액: d2 + d3 + L.임대이월결손금공제, 근거: '소득세법 §45' }); }
+  rows.push({ 칸: '소득', 이름: '소득금액 — 금융 ' + finAmt + ' · 사업 ' + bizAmt + (rentAmt || rent.총수입금액 || rent.소득금액 ? ' · 부동산임대(주택 외) ' + rentAmt : '') + ' · 근로 ' + wageAmt + '(총급여 ' + gross + ' − 공제 ' + wageDed + ') · 연금 ' + penAmt + '(총연금 ' + pen + ' − 공제 ' + penDed + ') · 기타 ' + etcAmt + (cj ? ' · 출자공동사업자 배당 ' + cj : ''), 금액: total, 근거: '§14·§17③·§47·§47의2' });
   put('⑲', total, '종합소득금액', '소득세법 §14②');
 
   // ── 소득공제 ⑳
@@ -175,7 +232,7 @@ function bizIncCalc(i) {
   }
   if (grossUp > 0) take('배당세액공제', grossUp, Math.max(0, tax - form2), '§56·§15 2호 후단');
   if (T.기장세액공제신청 || (B.기장의무 === '간편장부' && B.복식기장)) {
-    if (B.기장의무 === '간편장부' && B.복식기장) take('기장세액공제', Math.min(1000000, total > 0 ? tax * bizAmt / total * 0.2 : 0), null, '§56의2①');
+    if (B.기장의무 === '간편장부' && B.복식기장) take('기장세액공제', Math.min(1000000, total > 0 ? tax * bizAll / total * 0.2 : 0), null, '§56의2①');
     else warn.push('기장세액공제는 간편장부대상자가 복식부기로 기장·신고한 때만(§56의2①) — 거래처 기장의무를 확인하세요.');
   }
   var fx = Math.max(0, n(T.외국납부)); if (fx > 0) take('외국납부세액공제', fx, null, '§57① — 한도는 국외원천소득 비율로 따로 확인');
@@ -198,7 +255,7 @@ function bizIncCalc(i) {
   if (sp > 0) take61('특별세액공제', sp, '§59의4①~④(넣은 금액)');
   else { var std = gross > 0 ? 130000 : (B.성실사업자 ? 120000 : 70000); take61('표준세액공제', std, '§59의4⑨'); }
   var sv = Math.max(0, n(T.성실신고확인비용));
-  if (sv > 0) take('성실신고 확인비용 세액공제', Math.min(sv * 0.6, 1200000, total > 0 ? tax * bizAmt / total : 0), null, '조세특례제한법 §126의6①(사업소득에 대한 세액만)');
+  if (sv > 0) take('성실신고 확인비용 세액공제', Math.min(sv * 0.6, 1200000, total > 0 ? tax * bizAll / total : 0), null, '조세특례제한법 §126의6①(사업소득에 대한 세액만)');
   var creditSum = credit.reduce(function (s, x) { return s + x.금액; }, 0);
   // ── 세액감면 ㉔ — §15 2호 끝·§61③
   var redu = Math.min(Math.max(0, n(R.세액감면)), left); left -= redu;
@@ -206,14 +263,15 @@ function bizIncCalc(i) {
   put('㉔', redu, '세액감면', '§59의5·조세특례제한법');
   put('㉕', creditSum, '세액공제', credit.map(function (x) { return x.이름 + ' ' + x.금액; }).join(' · ') || '없음');
   var det = put('㉖', Math.max(0, tax - redu - creditSum), '결정세액 — 종합과세(㉓−㉔−㉕)', '§15 2호');
-  put('㉗', 0, '결정세액 — 분리과세(이 계산기 범위 밖)', '');
-  put('㉘', det, '결정세액 합계(㉖+㉗)', '');
+  var sepDet = sep ? sep.결정세액 : 0;
+  put('㉗', sepDet, '결정세액 — 분리과세' + (sep ? '(분리과세 소득 결정세액 계산서 ⑧ — 주택임대 ' + sep.소득금액 + ' × 14% − 감면 ' + sep.세액감면 + ')' : ''), sep ? '소득세법 §64의2①2호가목' : '');
+  var detAll = put('㉘', det + sepDet, '결정세액 합계(㉖+㉗)', '');
 
   // ── 가산세 ㉙
   var addRows = [], addSum = 0;
   var kb = A.국기 || {};
   var kibonIn = {}; for (var q in kb) kibonIn[q] = kb[q];
-  if (kibonIn.기준세액 == null || kibonIn.기준세액 === '') kibonIn.기준세액 = det;
+  if (kibonIn.기준세액 == null || kibonIn.기준세액 === '') kibonIn.기준세액 = detAll;
   var kres = bvKibon_(kibonIn);
   var gen = 0, genRow = null;
   kres.줄.forEach(function (r) { if (/무신고|과소/.test(r.이름)) { gen += r.금액; genRow = r; } else { addRows.push({ 이름: r.이름, 금액: r.금액, 근거: r.근거 }); addSum += r.금액; } });
@@ -224,7 +282,7 @@ function bizIncCalc(i) {
   }
   var noBook = 0;
   if (A.무기장 && !B.소규모 && B.기장의무 !== '비사업자') {
-    var nb = biz.무기장소득금액 != null && biz.무기장소득금액 !== '' ? n(biz.무기장소득금액) : bizAmt;
+    var nb = biz.무기장소득금액 != null && biz.무기장소득금액 !== '' ? n(biz.무기장소득금액) : bizAll;
     var ratio = total > 0 ? Math.min(1, Math.max(0, nb / total)) : 0;
     noBook = fl(tax * ratio * 0.2);
   } else if (A.무기장 && B.소규모) notes.push('소규모사업자(신규·직전 수입금액 4,800만원 미만)는 무기장 가산세 제외(§81의5 본문 괄호·서식 제1쪽 안내).');
@@ -235,25 +293,57 @@ function bizIncCalc(i) {
   if (genRow) { addRows.unshift({ 이름: genRow.이름, 금액: gen, 근거: genRow.근거 }); addSum += gen; }
   if (noBook > 0) { addRows.push({ 이름: '장부의 기록·보관 불성실(무기장)', 금액: noBook, 근거: '소득세법 §81의5' }); addSum += noBook; }
   if (A.성실신고확인서미제출 && B.성실신고대상) {
-    var s1 = total > 0 ? fl(tax * Math.min(1, bizAmt / total) * 0.05) : 0, s2 = fl(sales * 2 / 10000), sm = Math.max(s1, s2);
+    var s1 = total > 0 ? fl(tax * Math.min(1, bizAll / total) * 0.05) : 0, s2 = fl(sales * 2 / 10000), sm = Math.max(s1, s2);
     addRows.push({ 이름: '성실신고확인서 제출 불성실', 금액: sm, 근거: '소득세법 §81의2①' }); addSum += sm;
   }
   put('㉙', addSum, '가산세', addRows.map(function (x) { return x.이름 + ' ' + x.금액; }).join(' · ') || '없음');
   put('㉚', 0, '추가납부세액', '');
-  var sum31 = put('㉛', det + addSum, '합계(㉘+㉙+㉚)', '');
+  var sum31 = put('㉛', detAll + addSum, '합계(㉘+㉙+㉚)', '');
   var pre = Math.max(0, n(K.중간예납)) + Math.max(0, n(K.원천징수)) + Math.max(0, n(K.수시부과));
   put('㉜', pre, '기납부세액(중간예납 ' + n(K.중간예납) + ' · 원천징수 ' + n(K.원천징수) + ' · 수시부과 ' + n(K.수시부과) + ')', '제21쪽 ⓰');
   var due = put('㉝', sum31 - pre, '납부(환급)할 총세액(㉛−㉜)', '');
 
   // ── 농어촌특별세 ㊶~㊸ — 대상 감면세액 × 100분의 20(농어촌특별세법 §5①1호 — 2026-12-04 원문 대조; 이자·배당소득 감면은 2호 100분의 10)
-  var ag = Math.max(0, n(R.농특대상감면)), agTax = fl(ag * 0.2);
+  var ag = Math.max(0, n(R.농특대상감면)) + (sep ? sep.세액감면 : 0), agTax = fl(ag * 0.2); // 분리과세 주택임대 조특법 §96 감면도 농특세 대상(분리과세 소득 결정세액 계산서 ⑨~⑪)
   if (ag > 0) { put('㊶', ag, '농특세 과세표준(대상 감면세액)', '농어촌특별세법 §5①1호'); put('㊷', 20, '농특세 세율(%)', ''); put('㊸', agTax, '농특세 산출세액', ''); }
   // ── 개인지방소득세 어림값(신고서식은 만들지 않음 — 11-12)
-  var local = fl(det * 0.1);
+  var local = fl(detAll * 0.1);
   notes.push('개인지방소득세 어림값 ' + local.toLocaleString() + '원 = 결정세액 × 10%(지방세법 §92① 세율이 소득세율의 1/10) — 지방세특례제한법 공제·감면·가산세는 따로 [확인 필요].');
-  if (bizAmt > 0 && !B.기장의무) notes.push('거래처 기장의무(복식부기/간편장부)를 넣으면 기장세액공제·무기장·무신고 가산세 판정이 맞아집니다.');
-  if (S.주택임대분리 || S.결손금) warn.push('분리과세 주택임대·결손금은 이 계산기 범위 밖입니다(서식 제25쪽·제13쪽).');
+  if (bizAll > 0 && !B.기장의무) notes.push('거래처 기장의무(복식부기/간편장부)를 넣으면 기장세액공제·무기장·무신고 가산세 판정이 맞아집니다.');
 
   return { ok: true, 판: BIZINC_VERSION_, 세목: '종합소득세', 칸: c, 줄: rows, 공제줄: credit, 가산세줄: addRows, 추계: est,
-    알림: notes, 경고: warn, 요약: { 종합소득금액: total, 과세표준: base, 산출세액: tax, 결정세액: det, 가산세: addSum, 기납부: pre, 낼세액: due, 농특세: agTax, 지방소득세어림: local, 금융종합과세: finIn } };
+    결손금: ls.명세, 분리과세: sep || null, 알림: notes, 경고: warn, 요약: { 종합소득금액: total, 과세표준: base, 산출세액: tax, 결정세액: det, 분리과세결정세액: sepDet, 결정세액합계: detAll, 가산세: addSum, 기납부: pre, 낼세액: due, 농특세: agTax, 지방소득세어림: local, 금융종합과세: finIn } };
+}
+
+// [2026-12-04] 분리과세 주택임대소득 — 소득세법 §14③7호·§64의2(2026.7.1 시행판 원문)·시행령 §122의2⑦ · 별지 제40호서식(1) 「분리과세 소득 결정세액 계산서」
+//  §64의2① 「분리과세 주택임대소득이 있는 거주자의 종합소득 결정세액은 다음 각 호의 세액 중 하나를 선택하여 적용한다」 — 1호 분리과세 하기 전 종합소득 결정세액 / 2호 가목(주택임대 사업소득금액 × 14% − 조특법 §96 감면) + 나목(가목 외의 종합소득 결정세액)
+//  ② 사업소득금액 = 총수입금액 − 필요경비(총수입금액의 50%, 등록임대주택 60%) − (주택임대를 뺀 종합소득금액이 2천만원 이하이면 200만원, 등록임대주택 400만원)
+//  시행령 §122의2⑦3호 — 등록·미등록이 섞이면 추가 차감 = 등록 수입 / 총 수입 × 400만원 + 미등록 수입 / 총 수입 × 200만원
+//  §14③7호 — 주택임대 총수입금액 합계가 2천만원 이하일 때만 분리과세(넘으면 종합과세)
+//  i.소득.주택임대분리 = { 등록수입금액, 미등록수입금액(시행령 §122의2① 요건 안 갖춘 주택), 조특96감면(감면세액), 필요경비·소득금액(종합과세로 셀 때 장부 — 1호용), 선택:''|'분리'|'종합' }
+function bizIncCalc(i) {
+  i = i || {}; var n = bvNum_, S = i.소득 || {}, H = S.주택임대분리 || null;
+  var reg = H ? Math.max(0, n(H.등록수입금액)) : 0, unreg = H ? Math.max(0, n(H.미등록수입금액)) : 0, rev = reg + unreg;
+  if (!H || rev <= 0) return biIncCore_(i, null);
+  function withS(extra) { var j = {}, q; for (q in i) j[q] = i[q]; var s = {}; for (q in S) s[q] = S[q]; delete s.주택임대분리; for (q in extra) s[q] = extra[q]; j.소득 = s; return j; }
+  var comp = (H.소득금액 != null && H.소득금액 !== '') ? n(H.소득금액) : rev - n(H.필요경비);
+  var A = biIncCore_(withS({ 주택임대종합: comp }), null);
+  if (rev > 20000000) {
+    A.경고.push('주택임대 총수입금액 ' + rev.toLocaleString() + '원이 2천만원을 넘어 분리과세할 수 없습니다(§14③7호) — 주택임대 사업소득 ' + comp.toLocaleString() + '원을 종합과세로 셈했습니다.');
+    A.주택임대비교 = { 총수입금액: rev, 분리과세가능: false, 고름: '종합' }; return A;
+  }
+  var B0 = biIncCore_(withS({}), null), other = B0.요약.종합소득금액;
+  var cost = Math.floor(reg * 0.6) + Math.floor(unreg * 0.5);
+  var extra = other <= 20000000 ? Math.floor((reg * 4000000 + unreg * 2000000) / rev) : 0;
+  var amt = Math.max(0, rev - cost - extra), calc = Math.floor(amt * 0.14), cut = Math.min(Math.max(0, n(H.조특96감면)), calc);
+  var sep = { 총수입금액: rev, 등록수입금액: reg, 미등록수입금액: unreg, 필요경비: cost, 공제금액: extra, 소득금액: amt, 세율: 14, 산출세액: calc, 세액감면: cut, 결정세액: calc - cut, 다른종합소득금액: other };
+  var B = biIncCore_(withS({}), sep);
+  var a1 = A.요약.결정세액합계, b2 = B.요약.결정세액합계, pick = H.선택 === '분리' ? 'B' : H.선택 === '종합' ? 'A' : (b2 < a1 ? 'B' : 'A');
+  var R = pick === 'B' ? B : A;
+  R.주택임대비교 = { 총수입금액: rev, 분리과세가능: true, 종합결정세액: a1, 분리결정세액: b2, 고름: pick === 'B' ? '분리' : '종합', 분리: sep };
+  R.알림.unshift('주택임대 총수입금액 ' + rev.toLocaleString() + '원(2천만원 이하) — §64의2① 1호 종합과세 결정세액 ' + a1.toLocaleString() + '원 / 2호 분리과세 ' + b2.toLocaleString() + '원(주택임대 ' + amt.toLocaleString() + '원 × 14%' + (cut ? ' − 조특법 §96 감면 ' + cut.toLocaleString() : '') + ' + 나머지 결정세액) → ' + (H.선택 ? '고르신 ' : '적은 쪽 ') + (pick === 'B' ? '분리과세' : '종합과세') + '.');
+  R.알림.push('분리과세 주택임대 필요경비 ' + cost.toLocaleString() + '원(등록임대주택 60%·그 밖 50%) · 추가 차감 ' + extra.toLocaleString() + '원(주택임대 뺀 종합소득금액 ' + other.toLocaleString() + '원이 2천만원 ' + (other <= 20000000 ? '이하 — 시행령 §122의2⑦3호 안분' : '초과 — 없음') + ').');
+  if (reg) R.알림.push('등록임대주택 60%·400만원을 쓰면 10년 이상 임대하지 않을 때 그 차액을 납부(§64의2③2호), 조특법 §96 감면은 4년(장기 10년) 이상 임대하지 않으면 감면세액 납부(③1호) — 이자 상당 가산액(④).');
+  if (cut) R.알림.push('조특법 §96 감면 ' + cut.toLocaleString() + '원은 농어촌특별세 대상(분리과세 소득 결정세액 계산서 ⑨~⑪ 20%)으로 ㊶에 더했습니다.');
+  return R;
 }
