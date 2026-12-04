@@ -1857,6 +1857,10 @@ function dispatchClientAction0_(body) {
   if (body.action === 'bkx_judge') return jsonResponse(bkx_judge_(body));
   if (body.action === 'bkfee_list') return jsonResponse(bkfee_list_(body)); // [2026-12-04 기장 바] 기장료 미수
   if (body.action === 'bkfee_add') return jsonResponse(bkfee_add_(body));
+  if (body.action === 'bkwh_flow') return jsonResponse(bkwh_flow_(body)); // [2026-12-04 위하고 심층] 신고별 위하고 순서표·거래처 위하고 준비(BookkeepWehago.js)
+  if (body.action === 'bkwh_step') return jsonResponse(bkwh_step_(body));
+  if (body.action === 'bkwh_ready') return jsonResponse(bkwh_ready_(body));
+  if (body.action === 'bktb_scan') return jsonResponse(bktb_scan_(body)); // [2026-12-04 위하고 심층] 위하고 합계잔액시산표 결산 점검(BookkeepClose.js)
   if (body.action === 'followup_answer') return jsonResponse(followupChange_(body, 'answer')); // [2026.11.12] 세무사님 [답 적기] — 항목 아래 💬 대화 줄로 저장(세무사님 "일방통행이네, 내가 의견개진할 방법이 없는데?")
   // [2026.10.20] 설정 › 시스템 관리 탭 — 시스템이 읽는 지침 파일 목록·새 업무관리자 지침(SysAdmin.js)
   if (body.action === 'sysadmin_list') return jsonResponse(sysAdminList_());
