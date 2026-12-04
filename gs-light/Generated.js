@@ -1,6 +1,6 @@
 // 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/*.js, 생성: tools/build-light.js
 // 조회 시작점: work_getCases, client_getClients, client_getConsultLogs, booking_getBookings, jsonResponse, todoList_, ledgerView_, ledgerFlowBrief_, work_findCaseRow_, work_values_, caseProcRouteTax_, CP_SHEET_MEMO_ON_, eumAuth_, eumRead_, eumFastSend_, eumWait_, eumAdmLight_, eumFbCheck_, eumSeenMark_, tg_parseCmd_, tg_runCmd_, tg_runOnCase_, tg_caseById_, tg_send_, tg_isOwner_, tg_filter_, tg_api_
-// 포함한 최상위 선언 372개 (시트 쓰기가 들어 있는 것: getOrCreateSubfolder_, client_ensureSheet_, work_getSheet_, ocrFileText_, tcOcrStoreFolder_, tcOcrBlob_, tcBlobText_, tcPptxText_, tc_docText_, eumSheet_, eumAdd_, eumSeenTouch_, eumSeenMark_, tg_curSheet_, tg_curSet_)
+// 포함한 최상위 선언 373개 (시트 쓰기가 들어 있는 것: getOrCreateSubfolder_, client_ensureSheet_, work_getSheet_, ocrFileText_, tcOcrStoreFolder_, tcOcrBlob_, tcBlobText_, tcPptxText_, tc_docText_, eumSheet_, eumAdd_, eumSeenTouch_, eumSeenMark_, tg_curSheet_, tg_curSet_)
 
 function akReadCase_(caseId) {
   const sheet = work_getSheet_(), col = work_colMap_(sheet.getDataRange().getValues()[0]);
@@ -1452,7 +1452,7 @@ function todoList_() {
   const _t0 = Date.now(), _ms = {}; let _tp = _t0; const _lap = function (k) { const n = Date.now(); _ms[k] = n - _tp; _tp = n; };
   const tz = 'Asia/Seoul', today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd'), in3 = Utilities.formatDate(new Date(Date.now() + 3 * 86400000), tz, 'yyyy-MM-dd');
   let cases = []; try { const r = work_getCases({}); const o = r && r.getContent ? JSON.parse(r.getContent()) : r; cases = (o && o.cases) || []; } catch (e) { cases = []; } _lap('사건목록');
-  const open = cases.filter(function (c) { return c.상태 !== '완료'; });
+  const open = cases.filter(function (c) { return !caseClosed_(c); });
   const pick = function (c) { return { caseId: c.id, 사건: String(c.사건명 || c.고객명 || ''), 법정일: String(c.법정일 || '') }; };
   const out = { at: Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm'), 마감: [], 지남: [], 오늘예약: [], 넥스질문: [], 고객서류: [], 확인요청: 0, 긴급요청: 0, 카카오오류: 0, 알림대기: [] };
   open.filter(function (c) { return c.상태 !== '보류' && c.법정일 && !/상담|자문/.test(String(c.업무유형 || '')); }).sort(function (a, b) { return String(a.법정일).localeCompare(String(b.법정일)); }).forEach(function (c) { // [2026.10.31] 세무사님 "권장안대로" — 상담·자문은 법정 신고기한이 없어 '기한 지남·마감'에서 뺀다(그 날짜는 약속일)
@@ -2073,6 +2073,8 @@ function work_getCases(params) {
   }
   return { success: true, cases: cases, evidenceClassificationOptions: work_getEvidenceClassificationOptions_() };
 }
+
+function caseClosed_(c) { const s = String((c && typeof c === 'object') ? (c.상태 || '') : (c || '')).trim(); return s === '완료' || s === '취소'; }
 
 function jsonResponse(obj) {
   return ContentService
@@ -3590,7 +3592,7 @@ function eumCases_() {
   try { var r = work_getCases({}); var o = r && r.getContent ? JSON.parse(r.getContent()) : r; return (o && o.cases) || []; } catch (e) { return []; }
 }
 
-function eumCaseOpen_(c) { var s = String(c.상태 || ''); return s !== '완료' && !/보류|취소/.test(s) && !/^(가상|모의|시험)/.test(String(c.사건명 || c.고객명 || '')); }
+function eumCaseOpen_(c) { var s = String(c.상태 || ''); return !caseClosed_(c) && !/보류/.test(s) && !/^(가상|모의|시험)/.test(String(c.사건명 || c.고객명 || '')); }
 
 // 이 고객이 「맡기신 쪽」인 사건(주 고객·공동 의뢰인·상속인) / 그 밖의 당사자로 올라 있는 사건(거래 상대방일 수 있음 — 저절로 잇지 않는다)
 function eumCasesOf_(clientId, all) {
@@ -4261,7 +4263,7 @@ function tg_findCases_(q) {
   if (!words.length) return [];
   var 세목 = { 양도: 'transfer', 증여: 'gift', 상속: 'inheritance' };
   return tg_cases_().filter(function (c) {
-    if (c.상태 === '완료') return false;
+    if (caseClosed_(c)) return false;
     var hay = [c.사건명, c.고객명, c.업무유형, c.세목].join(' ');
     return words.every(function (w) { return hay.indexOf(w) !== -1 || (세목[w] && c.세목 === 세목[w]); });
   }).slice(0, 8);
@@ -4354,7 +4356,7 @@ function tg_dayText_(plus) {
   });
   rows.sort(function (a, b) { return a.k.localeCompare(b.k); });
   var cs = []; try { cs = tg_cases_(); } catch (e) { warn.push('사건을 읽지 못함'); }
-  var open = cs.filter(function (k) { return k.상태 !== '완료' && k.법정일; });
+  var open = cs.filter(function (k) { return !caseClosed_(k) && k.법정일; });
   var due = open.filter(function (k) { return k.법정일 === day; }), over = plus ? [] : open.filter(function (k) { return k.법정일 < day; });
   var waiting = plus ? [] : bks.filter(function (b) { return b.status !== '확정' && b.status !== '거절' && b.status !== '취소'; });
   var text = '📅 ' + word + '(' + day.slice(5) + ') 일정 ' + rows.length + '건' + (rows.length ? '\n' + rows.slice(0, 14).map(function (r) { return r.t; }).join('\n') + (rows.length > 14 ? '\n· … 그 밖 ' + (rows.length - 14) + '건' : '') : '')
@@ -4392,7 +4394,7 @@ function tg_runCmd_(cmd) {
   }
   if (cmd.k === 'today' || cmd.k === 'tomorrow') return tg_dayText_(cmd.k === 'tomorrow' ? 1 : 0);
   if (cmd.k === 'deadline' || cmd.k === 'active') {
-    var all = tg_cases_().filter(function (c) { return c.상태 !== '완료'; });
+    var all = tg_cases_().filter(function (c) { return !caseClosed_(c); });
     if (cmd.k === 'active') {
       var act = all.filter(function (c) { return c.상태 === '진행'; }).sort(function (a, b) { return String(a.법정일 || '9').localeCompare(String(b.법정일 || '9')); });
       return { text: '진행 중 ' + act.length + '건\n' + act.slice(0, 12).map(function (c) { return '· ' + tg_caseName_(c) + (c.법정일 ? ' (' + c.법정일.slice(5) + ')' : ''); }).join('\n'), note: { caseId: '', name: '', q: '진행' } };

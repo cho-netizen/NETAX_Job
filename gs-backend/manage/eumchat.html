@@ -623,7 +623,7 @@
   var EC_CLOSE_ = '<div class="row"><button type="button" class="ghost-btn sm" id="ecSheetClose">닫기</button></div>';
   function ecAllCases_(){ // 진행 중인 사건 목록(이미 받아 둔 것을 씀)
     if (EC_.cases) return Promise.resolve(EC_.cases);
-    return callGas('work_get_cases', {}).then(function(r){ EC_.cases = ((r && r.cases) || []).filter(function(c){ return c.상태 !== '완료'; }).map(function(c){ return { id: c.id, name: c.사건명 || c.고객명 || '' }; }); return EC_.cases; });
+    return callGas('work_get_cases', {}).then(function(r){ EC_.cases = ((r && r.cases) || []).filter(function(c){ return !nxCaseClosed_(c); }).map(function(c){ return { id: c.id, name: c.사건명 || c.고객명 || '' }; }); return EC_.cases; });
   }
   function ecShowTag_(mid){
     var d = EC_.data, opts = d.cases.concat(d.others || []);
