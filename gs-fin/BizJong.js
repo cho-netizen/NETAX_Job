@@ -18,7 +18,7 @@
 //   · 끝수: 국고금 관리법 §47② 「국세의 과세표준액을 산정할 때 1원 미만의 끝수가 있으면 이를 계산하지 아니한다」 → 과세표준·세액은 원 단위 버림,
 //     §47① 「10원 미만의 끝수가 있을 때에는 그 끝수는 계산하지 아니하고」 → 납부할 세액 10원 미만 버림 · 분납은 시행령 §109의2① — 끝수를 처음 낼 몫에 더함
 //  쓰는 곳: 금융 서버 fin_biz_jong(넥스 biz_jong_calc) · 화면 「🧾 사업 세액계산 › 종합부동산세」 — 한 벌.
-var BIZJONG_VERSION_ = '2026-12-04b';
+var BIZJONG_VERSION_ = '2026-12-04c';
 function bjFl_(v) { return Math.floor(Number(v) || 0); }
 function bjFl10_(v) { return Math.floor((Number(v) || 0) / 10) * 10; } // 국고금 관리법 §47①
 function bjProg_(x, T) { // T = [[상한, 율(1천분의), 기초세액]] — 법 표의 「기초 + 초과 금액의 율」 그대로
@@ -39,8 +39,10 @@ function bjFair_(y, kind) { // 시행령 §2의4 — 2022년부터 주택 60%·�
   var t = { 2019: 85, 2020: 90, 2021: 95 }; if (t[y]) return t[y];
   return kind === '주택' ? 60 : 100;
 }
-// 재산세 공정시장가액비율(1세대1주택) — 지방세법 시행령 §109①2호 가·나·다는 「2026년도」 글자, 그 밖 연도는 입력이 없으면 같은 값([확인 필요] — 행의 「재산세 공정비율」로 고침)
-function bjOneHouseRatio_(price) { return price <= 3e8 ? 43 : price <= 6e8 ? 44 : 45; }
+// 재산세 공정시장가액비율(1세대1주택) — 지방세법 시행령 §109①2호 단서, 연도마다 그 해 글자(12-04 법제처 연혁 원문):
+//  2022년 「100분의 45」(2022.6.30 시행판) · 2023년(2023.6.30)·2024년(2024.5.28)·2025년(2025.5.27)·2026년(2026.6.1 시행판) 「가. 3억원 이하 100분의 43 나. 3억원 초과 6억원 이하 100분의 44 다. 6억원 초과 100분의 45」
+//  2027년 뒤는 그 해 시행령이 나오기 전이라 2026년 값(잠정 — 행의 「재산세 공정비율」로 고침)
+function bjOneHouseRatio_(price, y) { y = Number(y) || 2026; if (y < 2022) return 60; if (y === 2022) return 45; return price <= 3e8 ? 43 : price <= 6e8 ? 44 : 45; }
 function bjAgeRate_(a) { a = Number(a) || 0; return a >= 70 ? 40 : a >= 65 ? 30 : a >= 60 ? 20 : 0; } // §9⑥
 function bjHoldRate_(h) { h = Number(h) || 0; return h >= 15 ? 50 : h >= 10 ? 40 : h >= 5 ? 20 : 0; } // §9⑧
 
@@ -91,9 +93,9 @@ function bizJongCalc(i) {
   var one = who === '개인' && !!i.일세대일주택;
   // 주택 행
   var H = (i.주택 || []).filter(function (h) { return h && (n(h.공시가격) > 0 || n(h.직전공시가격) > 0); }).map(function (h, k) {
-    var p = Math.max(0, n(h.공시가격)), pr = n(h.재산세공정비율) || (one ? bjOneHouseRatio_(p) : 60);
+    var p = Math.max(0, n(h.공시가격)), pr = n(h.재산세공정비율) || (one ? bjOneHouseRatio_(p, y) : 60);
     return { 이름: String(h.이름 || ('주택' + (k + 1))), 공시: p, 재산세율: pr, 부과: n(h.재산세부과액), 직전공시: Math.max(0, n(h.직전공시가격)),
-      직전재산세율: n(h.직전재산세공정비율) || (one ? bjOneHouseRatio_(n(h.직전공시가격)) : 60), 특례: one && !!h.특례구분 && h.특례구분 !== '없음', 특례구분: h.특례구분 || '', 제외: !!h.주택수제외 };
+      직전재산세율: n(h.직전재산세공정비율) || (one ? bjOneHouseRatio_(n(h.직전공시가격), y - 1) : 60), 특례: one && !!h.특례구분 && h.특례구분 !== '없음', 특례구분: h.특례구분 || '', 제외: !!h.주택수제외 };
   });
   var cnt = n(i.주택수) > 0 ? n(i.주택수) : H.filter(function (h) { return !h.제외 && h.공시 > 0; }).length; // 시행령 §4의3③
   if (one && H.filter(function (h) { return !h.특례 && h.공시 > 0; }).length > 1) warn.push('1세대 1주택자로 두었는데 특례(부속토지·대체취득·상속·지방 저가) 아닌 주택이 둘 이상입니다 — 종부세법 §8④·시행령 §2의3을 다시 보세요');
@@ -167,7 +169,8 @@ function bizJongCalc(i) {
   if (lands.종합합산 && lands.종합합산.대상아님) note.push('종합합산토지 공시가격 합계가 5억원 이하라 토지분(종합합산) 납세의무가 없습니다(§12①1호)');
   if (lands.별도합산 && lands.별도합산.대상아님) note.push('별도합산토지 공시가격 합계가 80억원 이하라 토지분(별도합산) 납세의무가 없습니다(§12①2호)');
   if (house && house.과세표준 === 0) note.push('주택 공시가격 합계가 공제금액(' + (house.공제금액 / 1e8) + '억원) 이하라 주택분 종합부동산세가 없습니다(§8①)');
-  if (one && y !== 2026 && H.some(function (h) { return !(n(h.재산세공정비율) > 0); })) note.push('1세대 1주택 재산세 공정시장가액비율 43·44·45%는 2026년 글자입니다(지방세법 시행령 §109①2호) — ' + y + '년은 고지서의 비율을 행에 넣으세요');
+  if (one && y > 2026 && H.some(function (h) { return !(n(h.재산세공정비율) > 0); })) note.push('1세대 1주택 재산세 공정시장가액비율 43·44·45%는 2026년까지의 글자입니다(지방세법 시행령 §109①2호 단서는 해마다 그 해 글자) — ' + y + '년은 고지서의 비율을 행에 넣으세요(지금은 2026년 값, 잠정)');
+  if (one && y - 1 === 2022) note.push('직전 연도(2022년) 1세대 1주택 재산세 공정시장가액비율은 100분의 45(2022.6.30 시행 지방세법 시행령 §109①2호 단서)');
   var unknownExcl = H.some(function (h) { return h.제외; });
   if (unknownExcl) note.push('「주택 수 제외」로 둔 주택은 세율 주택 수에서만 뺐고 과세표준에는 넣었습니다(시행령 §4의3③ — 합산배제(§8②)는 행을 지우세요). 제외 신청서(서식 27호)는 9월 16일~30일');
   return { ok: true, 세목: '종합부동산세', 판: BIZJONG_VERSION_, 버전: BIZJONG_VERSION_, 연도: y, 납세자: who, 일세대일주택: one, 주택수: cnt, 구분: parts,
