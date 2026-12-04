@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-04 01:04 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-04 01:09 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -63103,7 +63103,8 @@ function bizJongCalc(i) {
   }
   // 신고서 모양 — 서식 1쪽 칸 차례(일반 21호·간이 44호)와 4쪽 명세 가운데 숫자가 있는 줄
   function bzPrint_(){
-    if (!BZ_.last || !BZ_.last.result || !BZ_.last.result.ok) return;
+    // [2026-12-04 확인 (4)] 한 번도 안 건드린 기본 상태에서 누르면 아무 일 없이 끝나던 것 — 까닭을 알림으로
+    if (!BZ_.last || !BZ_.last.result || !BZ_.last.result.ok) { var why = BZ_.last && BZ_.last.result && (BZ_.last.result.error || (BZ_.last.result.경고 || [])[0]); if (typeof showToast === 'function') showToast('검산표를 만들 계산 결과가 아직 없습니다' + (why ? ' — ' + why : ' — 칸을 채워 주세요'), 'warn'); return; }
     if (BZ_.last.result.세목 === '종합소득세') return bzPrintInc_();
     if (BZ_.last.result.세목 === '법인세') return bzPrintCorp_();
     if (BZ_.last.result.세목 === '원천세') return bzPrintWht_();
@@ -63422,6 +63423,7 @@ function bizJongCalc(i) {
   // 원천징수영수증 모양 — 직원마다 한 장(제1쪽 세액명세·제2쪽 정산명세 칸 차례)
   function bzPrintYe_(){
     var r = BZ_.last.result, cl = BZ_.client || {}, f = bzFmt_;
+    if (!r.직원.some(function(p){ return p.ok; })) { if (typeof showToast === 'function') showToast('검산표를 만들 직원이 없습니다 — 직원 칸에 총급여(과세분)를 넣어 주세요', 'warn'); return; }
     var pages = r.직원.filter(function(p){ return p.ok; }).map(function(p){
       var C = {}; p.줄.forEach(function(x){ C[x.칸] = x; });
       var row = function(k){ var x = C[k]; if (!x) return ''; return '<tr' + (BZ_TOT_Y_[k] ? ' class="t"' : '') + '><td class="c">' + bzEsc_(k) + '</td><td>' + bzEsc_(x.이름) + '</td><td class="n">' + (k === '80' ? x.금액 + '%' : f(x.금액)) + '</td></tr>'; };
