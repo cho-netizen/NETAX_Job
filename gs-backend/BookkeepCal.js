@@ -305,6 +305,7 @@ function bkcal_brief_(today) {
   if (week.length) { lines.push('· 이번 주 기한 ' + week.length + '건'); week.slice(0, 6).forEach(function (x) { lines.push('   ' + md(x.due) + ' ' + x.name + ' — ' + x.tax + ' (' + (x.stage || '시작 전') + ')'); }); if (week.length > 6) lines.push('   … 그 밖 ' + (week.length - 6) + '건'); }
   if (noDocs.length) lines.push('· 자료 안 온 곳 ' + Object.keys(names).length + '곳: ' + Object.keys(names).slice(0, 8).join(', '));
   if (late.length) { lines.push('· ⚠ 기한 지났는데 안 끝난 것 ' + late.length + '건'); late.slice(0, 4).forEach(function (x) { lines.push('   ' + md(x.due) + ' ' + x.name + ' — ' + x.tax); }); }
+  try { if (typeof wkbBriefLines_ === 'function') wkbBriefLines_().forEach(function (l) { lines.push(l); }); } catch (e) {} // [2026-12-05] 위하고 새 공지(WehagoKb.js)
   if (made && made.added) lines.unshift('· 새해 일정 ' + made.added + '줄을 저절로 만들었습니다(' + made.year + '년 — 신고만 고객도 같은 고객으로 다시 부름)');
   var n = week.length + late.length;
   return { head: '📒 기장' + (n ? ' ' + n + '건' : ''), lines: lines, n: n, quiet: !lines.length };

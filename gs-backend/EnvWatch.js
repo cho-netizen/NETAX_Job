@@ -601,6 +601,7 @@ function runEnvWatch_(opts) {
   try { res.refs = envWatchRefs_(state, deadline + 60000, lawItems); } catch (e) { res.refs = { error: String(e && e.message || e) }; }
   try { res.tech = envTechCheck_(); } catch (e) { res.tech = { error: String(e && e.message || e) }; }
   try { res.calendar = envCalendar_(); } catch (e) { res.calendar = []; }
+  try { res.wehago = typeof envWatchWehago_ === 'function' ? envWatchWehago_(state) : null; } catch (e) { res.wehago = { error: String(e && e.message || e) }; } // [2026-12-05] 위하고 새 공지·업데이트(WehagoKb.js)
   var weeklyDue = opts.weekly || !state.weeklyAt || (Date.now() - new Date(state.weeklyAt).getTime()) > 6 * 86400000 ||
     Utilities.formatDate(new Date(), 'Asia/Seoul', 'u') === '7';
   if (weeklyDue && Date.now() < deadline + 120000) {
@@ -640,6 +641,9 @@ function envWatchForReport_() {
   if (pc) head.push('📜 예규·판례·고시 신착 ' + pc + '건(주간)');
   // [2026-12-04 ㉪] 새 경비율 고시 → 종소 추계 표(gs-fin/BizRate.js)에 그해 표를 더할 일(고시 첨부 한글을 node tools/build-bizrate.js로)
   ((r.precedents && r.precedents.admrul) || []).forEach(function (a) { var t = String(a.제목 || ''); if (a.쟁점 === '경비율' && t.indexOf('경비율') !== -1 && t.indexOf('고시') !== -1) head.push('📊 새 경비율 고시 「' + t + '」(국세청고시 ' + (a.번호 || '') + ', ' + a.날짜 + ') — 종소 추계 표에 더할 일: 고시 첨부 한글을 tools/build-bizrate.js로'); });
+  // [2026-12-05] 위하고 새 공지(서식 개정·신고 기한 연장·점검 등) · 새 FAQ가 쌓이면 도우미 자료(app/wehago-kb.json)를 다시 만들 때
+  ((r.wehago && r.wehago.items) || []).forEach(function (w) { head.push('📒 위하고 새 공지 「' + w.제목 + '」(' + w.날짜 + ')'); });
+  if (r.wehago && r.wehago.faqNew >= 10) head.push('📒 위하고 고객센터 새 FAQ ' + r.wehago.faqNew + '개 — 도우미 자료 다시 만들기(node tools/build-wehago-kb.js → app 올리기)');
   var cc = r.capabilities && r.capabilities.items ? r.capabilities.items.length : 0;
   if (cc) head.push('🛰️ 새로 가능해진 기술 후보 ' + cc + '건(주간)');
   // [2026.10.31] 세무사님 "개선후보가 245건이라니 맞는 것인가?" → "권장안대로": 셈에는 고칠 거리만 — 그림 판독 진행 줄(진척 숫자)과

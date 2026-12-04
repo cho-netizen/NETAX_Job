@@ -118,3 +118,56 @@ function bkpay_collect_(body) {
 }
 // 넥스 biz_pay_collect — 읽기만(저장 없음, 토큰 0)
 function bkpay_nexCollect_(input) { return bkpay_collect_({ key: input && input.key }); }
+
+// ---- [2026-12-05] 위하고 [급여자료입력] 엑셀 — 원천세 계산 저장본(사람별 급여대장)을 위하고에 올릴 엑셀로 ----
+//  세무사님 12-05 「위하고의 앞뒤 보조기능 … 위하고 사용을 최대한 보좌해야 한다」. 위하고 T 고객센터 「[급여자료입력] 엑셀업로드 적용 방법」:
+//  [인사관리] › [급여자료입력] › 귀속·지급연월 조회 › 더보기 › 엑셀불러오기 → 엑셀업로드 창에서 사원번호·성명·수당·공제 항목 짝짓기(머리글이 자유)
+//  → 사원코드연결(엑셀과 위하고 사원코드가 다르면). 그래서 머리글은 위하고 항목 이름에 가깝게 두고, 짝짓기는 위하고에서.
+//  · 금액은 넥스 원천세 계산 그대로(소득세 = 근로소득 간이세액, 지방소득세 = 그 10%, 4대보험 = 같이 셈한 근로자 몫에서 두루누리 지원 뺀 것)
+//  · 사원번호는 넥스에 없어 비워 둠(위하고 사원코드연결로). 주민등록번호는 넣지 않음. 0원(GAS만).
+var BKPAY_WH_HEAD_ = ['사원번호', '성명', '귀속연월', '지급연월', '기본급', '비과세(식대 등)', '지급합계', '국민연금', '건강보험', '장기요양보험', '고용보험', '소득세', '지방소득세', '공제합계', '차인지급액'];
+function bkpay_wehagoRows_(keep, period) {
+  var num = function (v) { var n = Number(v); return isFinite(n) ? n : 0; }, rows = [], notes = [];
+  var det = (keep && keep.명세 && keep.명세.근로) || [], ins = {};
+  ((keep && keep.보험 && keep.보험.직원) || []).forEach(function (p) { if (p && p.이름) ins[String(p.이름).trim()] = p; });
+  var P = bkpay_period_(period), ym = P ? P.year + '-' + ('0' + (P.semi ? P.months[P.months.length - 1] : P.months[0])).slice(-2) : '';
+  if (P && P.semi) notes.push('반기 원천세 저장본 — 한 달 치 급여로 만들었습니다(직원마다 「월수」만큼 같은 급여). 달마다 다르면 위하고에서 달마다 고치세요');
+  det.forEach(function (r) {
+    var nm = String(r.이름 || '').trim(); if (!nm) return;
+    var gross = num(r.월급여), nt = num(r.비과세), base = Math.max(0, gross - nt), p = ins[nm], b = p && p.본인 ? p.본인 : null, d = p && p.두루누리 && p.두루누리.줄 ? p.두루누리.줄 : {};
+    var nps = b ? Math.max(0, num(b.국민연금) - num(d.국민연금본인)) : '', hi = b ? num(b.건강) : '', ltc = b ? num(b.장기요양) : '', ui = b ? Math.max(0, num(b.고용) - num(d.고용본인)) : '';
+    var tax = num(r.간이세액 != null ? r.간이세액 : r.소득세 / Math.max(1, num(r.월수) || 1)), loc = num(r.지방소득세 != null ? r.지방소득세 : Math.floor(tax / 10));
+    var ded = (b ? nps + hi + ltc + ui : num(r.공제기타)) + tax + loc;
+    if (!b && num(r.공제기타)) notes.push(nm + ' — 4대보험을 따로 셈하지 않고 「공제기타」 ' + num(r.공제기타).toLocaleString('ko-KR') + '원만 있어 보험 칸은 비우고 공제합계에만 넣었습니다');
+    rows.push(['', nm, ym, ym, base, nt, gross, nps, hi, ltc, ui, tax, loc, ded, gross - ded]);
+  });
+  return { rows: rows, notes: notes };
+}
+function bkpay_xlsx_(folder, name, head, rows) {
+  var old = folder.getFilesByName(name); while (old.hasNext()) { try { old.next().setTrashed(true); } catch (e) {} }
+  var ss = SpreadsheetApp.create('_bkpay_tmp_' + Date.now()), id = ss.getId();
+  try {
+    var sh = ss.getSheets()[0]; sh.setName('급여자료');
+    sh.getRange(1, 1, 1, head.length).setValues([head]).setFontWeight('bold').setBackground('#e8eef7');
+    if (rows.length) { sh.getRange(2, 1, rows.length, 4).setNumberFormat('@'); sh.getRange(2, 1, rows.length, head.length).setValues(rows); sh.getRange(2, 5, rows.length, head.length - 4).setNumberFormat('#,##0'); }
+    sh.setFrozenRows(1); SpreadsheetApp.flush();
+    var res = UrlFetchApp.fetch('https://docs.google.com/spreadsheets/d/' + id + '/export?format=xlsx', { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
+    if (res.getResponseCode() !== 200) throw new Error('엑셀로 내보내기 실패(HTTP ' + res.getResponseCode() + ')');
+    var f = folder.createFile(res.getBlob().setName(name));
+    return { 파일: name, id: f.getId(), url: f.getUrl() };
+  } finally { try { DriveApp.getFileById(id).setTrashed(true); } catch (e) {} }
+}
+// 서버 — body: { key: 진행판 원천세 신고 줄 }
+function bkpay_wehagoPay_(body) {
+  var key = bk_str_(body && body.key, 200), book = bk_book_(), x = bkcal_rows_(book).filter(function (r) { return r.key === key; })[0];
+  if (!x) return { ok: false, error: '진행판에 그 줄이 없습니다' };
+  if (!/^원천세 신고/.test(x.tax)) return { ok: false, error: '원천세 신고 줄에서만 만듭니다' };
+  if (!x.fid) return { ok: false, error: '이 줄의 기간 폴더가 아직 없습니다 — 먼저 「계산」에서 원천세를 셈해 저장하세요' };
+  var folder = DriveApp.getFolderById(x.fid), it = folder.getFilesByName(bkvat_fileName_(x, { 세목: '원천세' }));
+  if (!it.hasNext()) return { ok: false, error: '원천세 계산 저장본이 없습니다 — 「계산」 › 원천세에서 직원 급여를 넣고 「진행판에 저장」을 먼저 하세요' };
+  var keep = JSON.parse(it.next().getBlob().getDataAsString()), b = bkpay_wehagoRows_(keep, x.period);
+  if (!b.rows.length) return { ok: false, error: '저장본에 직원 급여(근로) 줄이 없습니다' };
+  var name = '위하고_급여자료_' + String(x.period).replace(/[\/:*?"<>|\s]+/g, '_') + '.xlsx', f = bkpay_xlsx_(folder, name, BKPAY_WH_HEAD_, b.rows);
+  return { ok: true, 파일: f.파일, url: f.url, 사람수: b.rows.length, 알림: b.notes, 거래처: x.name, 기간: x.period,
+    안내: '위하고 [인사관리] › [급여자료입력]에서 귀속·지급연월을 고르고 조회 → 더보기 › 엑셀불러오기 → 엑셀업로드 창에서 사원번호·성명·수당·공제 칸을 짝짓기 → 사원코드연결(사원번호가 비어 있어 성명으로 이음) → 올라온 금액을 이 엑셀과 맞대기(위하고 T 고객센터 「[급여자료입력] 엑셀업로드 적용 방법」)' };
+}

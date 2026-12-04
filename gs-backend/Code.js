@@ -1014,6 +1014,7 @@ function job_lookup_(input) {
   // [2026-11-27 독립 업무처리 D1] 메일 본문·첨부 목록·보낸 사람으로 찾은 사건 후보 — 화면 대시보드 메일 보기 창과 같은 함수(sfMailGet_)
   // [2026-12-01 이음챗 다1] 고객 대화방 읽기 — 목록(조건 없음) 또는 pid·caseId·search(이름)로 한 분의 대화(EumWork.js). 보내는 길은 없다
   if (kind === 'eumchat') return typeof eumNexLookup_ === 'function' ? eumNexLookup_(input) : { error: '이 판에 없음' };
+  if (kind === 'wehago') return typeof wkbNexLookup_ === 'function' ? wkbNexLookup_(input) : { error: '이 판에 없음' }; // [2026-12-05] 위하고 공식 도움말 찾기(WehagoKb.js)
   if (kind === 'bookkeep') return typeof bkvat_nexLookup_ === 'function' ? bkvat_nexLookup_(input) : { error: '이 판에 없음' }; // [2026-12-03 B 부가세 ④] 기장 거래처 대장·진행판(BizVatJob.js)
   if (kind === 'usage') return typeof uwNexLookup_ === 'function' ? uwNexLookup_() : { error: '이 판에 없음' }; // [2026-12-01 📊 무료 몫]
   if (kind === 'mail_read') {
@@ -1277,17 +1278,17 @@ const JOB_AI_TOOLS_ = [
       + 'ai_review=AI 판단이 쌓인 모습(주제별 판단 수·세무사님이 고친 비율·GAS 규칙 후보·빠진 도구), '
       + 'law_decisions=AI 회의 법령 안건(search=쟁점 낱말) — 상태 "결정"은 세무사님 결론이라 그대로 따르고, "판단 대기"·"보류"면 그 쟁점을 단정하지 말고 판단 대기 중이라고 밝힌다. 세법 판단을 답하기 전에 같은 쟁점이 있는지 먼저 본다. 사건·고객 목록 자체는 list_work_cases·list_clients를 써라. '
       + 'case_files=사건 폴더의 모든 파일 목록(caseId 필요; 하위 폴더·산출물·보관·예규·메모까지, 폴더·크기·수정일·종류·GAS체크 표시; dir=폴더 이름, search=파일 이름 낱말로 좁히기), file_read=사건 폴더 파일 한 개의 글 읽기(caseId·file=파일 이름 또는 폴더/파일; page=쪽(예 "3" 또는 "2-4", 쪽 나눔이 있을 때), start=시작 글자 위치, find=찾을 낱말, len=길이; 글자 기억·드라이브 글자층에서, 토큰 0). 너는 세무사님 대리인이라 체크 목록과 무관하게 어떤 파일이든 읽는다 — 쟁점이 생기면 폴더의 관련예규·검토 메모·지침부터 직접 읽어라. 읽을 파일 체크 목록(caseproc_scope)은 GAS(서류 읽기·칸 채우기·직결)가 읽을 파일을 콕 집어 주는 것이지 네 읽기 범위가 아니다. '
-      + 'followup=오늘 화면 「답하실 것」 카드의 「확인조치사항」 묶음(후속 할 일 — 세무사님·Claude·넥스가 적은 미결 항목, search=낱말로 좁히기; 사후관리 기한·받을 일은 followup_note로 더한다), todo=오늘 할 일 묶음(법정일 마감·지남·오늘 예약·넥스 질문 남은 사건·고객 서류·확인 요청 수), consult_inbox=상담 받은함(사건에 아직 안 옮긴 상담내용·녹음 묶음 — 옮기기는 화면 처리개요에서). eumchat=이음챗 고객 대화방(조건 없이 부르면 방 목록 — 이름·사건·마지막 글·답 기다림 / pid·caseId·search=이름을 주면 그 분의 대화 원문·받은 파일 이름; 읽기만, 고객에게 보내는 길은 없다 — 답 초안은 eum_draft 카드로 세무사님 입력칸에), usage=📊 무료 몫·여유(바깥 서비스마다 쓴 양·몫·남은 몫·30일 흐름·더 얹을 수 있는 크기 — 세무사님이 「몫 어때?」·「○○ 기능 얹어도 되나?」 물으시면 먼저 본다, 0원), bookkeep=기장 거래처 대장·진행판(search=상호·사업자번호, all=true면 끝난 줄까지 — 거래처 과세유형·갈래(기장·신고만·조정만·비영리)·진행판 줄 key·기한·단계·위하고 서류에서 읽은 세액·넥스 계산 세액·검토·올해 기장료 미수, 0원).',
+      + 'followup=오늘 화면 「답하실 것」 카드의 「확인조치사항」 묶음(후속 할 일 — 세무사님·Claude·넥스가 적은 미결 항목, search=낱말로 좁히기; 사후관리 기한·받을 일은 followup_note로 더한다), todo=오늘 할 일 묶음(법정일 마감·지남·오늘 예약·넥스 질문 남은 사건·고객 서류·확인 요청 수), consult_inbox=상담 받은함(사건에 아직 안 옮긴 상담내용·녹음 묶음 — 옮기기는 화면 처리개요에서). eumchat=이음챗 고객 대화방(조건 없이 부르면 방 목록 — 이름·사건·마지막 글·답 기다림 / pid·caseId·search=이름을 주면 그 분의 대화 원문·받은 파일 이름; 읽기만, 고객에게 보내는 길은 없다 — 답 초안은 eum_draft 카드로 세무사님 입력칸에), usage=📊 무료 몫·여유(바깥 서비스마다 쓴 양·몫·남은 몫·30일 흐름·더 얹을 수 있는 크기 — 세무사님이 「몫 어때?」·「○○ 기능 얹어도 되나?」 물으시면 먼저 본다, 0원), bookkeep=기장 거래처 대장·진행판(search=상호·사업자번호, all=true면 끝난 줄까지 — 거래처 과세유형·갈래(기장·신고만·조정만·비영리)·진행판 줄 key·기한·단계·위하고 서류에서 읽은 세액·넥스 계산 세액·검토·올해 기장료 미수, 0원), wehago=위하고 공식 도움말 찾기(search=위하고 오류 문구·메뉴 이름 → 위하고 T 고객센터 FAQ·가이드 답과 원문 주소 — 위하고 쓰는 법·전자신고 변환·마감 오류는 짐작하지 말고 이것부터, 0원).',
     input_schema: {
       type: 'object',
       properties: {
-        kind: { type: 'string', enum: ['bookings', 'consult_logs', 'checklist', 'memos', 'case_log', 'reports', 'bug_log', 'caseproc', 'ledger', 'ai_review', 'law_decisions', 'case_files', 'file_read', 'booking_link_review', 'booking_case_candidates', 'followup', 'todo', 'consult_inbox', 'mail_read', 'eumchat', 'usage', 'bookkeep'] }, // [2026-11-27] mail_read = 메일 한 묶음 본문·첨부·맞는 사건 후보(threadId — 받은 메일 목록은 search_emails) // [2026.11.12 2차 ①] 대시보드 「답하실 것」 카드의 확인조치사항(후속 할 일)·할 일·상담 받은함도 넥스가 본다
+        kind: { type: 'string', enum: ['bookings', 'consult_logs', 'checklist', 'memos', 'case_log', 'reports', 'bug_log', 'caseproc', 'ledger', 'ai_review', 'law_decisions', 'case_files', 'file_read', 'booking_link_review', 'booking_case_candidates', 'followup', 'todo', 'consult_inbox', 'mail_read', 'eumchat', 'usage', 'bookkeep', 'wehago'] }, // [2026-11-27] mail_read = 메일 한 묶음 본문·첨부·맞는 사건 후보(threadId — 받은 메일 목록은 search_emails) // [2026.11.12 2차 ①] 대시보드 「답하실 것」 카드의 확인조치사항(후속 할 일)·할 일·상담 받은함도 넥스가 본다
         rowIndex: { type: 'number', description: 'booking_case_candidates일 때 예약 줄 번호(bookings의 rowIndex)' },
         threadId: { type: 'string', description: 'mail_read일 때 메일 묶음 id(search_emails 결과의 id) — 본문·첨부 목록·보낸 사람으로 찾은 사건 후보를 돌려준다' },
         caseId: { type: 'string', description: 'checklist·caseproc·case_files·file_read일 때 작업관리 사건ID · eumchat일 때 그 사건에 이어진 분들의 대화(선택)' },
         pid: { type: 'string', description: 'eumchat일 때 대화방 번호(선택 — 목록에서 본 pid)' },
         all: { type: 'boolean', description: 'bookkeep일 때 끝난 진행판 줄까지(선택)' },
-        search: { type: 'string', description: 'eumchat일 때 고객 이름, bookkeep일 때 상호·사업자번호, consult_logs일 때 고객명, law_decisions일 때 쟁점 낱말, case_files일 때 파일 이름 낱말(선택)' },
+        search: { type: 'string', description: 'eumchat일 때 고객 이름, bookkeep일 때 상호·사업자번호, wehago일 때 위하고 오류 문구·메뉴 이름, consult_logs일 때 고객명, law_decisions일 때 쟁점 낱말, case_files일 때 파일 이름 낱말(선택)' },
         dir: { type: 'string', description: 'case_files일 때 폴더 이름으로 좁히기(선택)' },
         file: { type: 'string', description: 'file_read일 때 읽을 파일 이름(또는 폴더/파일 이름)' },
         page: { type: 'string', description: 'file_read일 때 쪽(예 "3", "2-4") — 쪽 나눔이 있는 글자 기억일 때(선택)' },
@@ -1849,6 +1850,7 @@ function dispatchClientAction0_(body) {
   if (body.action === 'bkdoc_scan') return jsonResponse(bkdoc_scan_(body)); // [2026.12.03] 기장 — 위하고에서 나온 서류 읽기·검토(BookkeepDocs.js)
   if (body.action === 'bkvat_save') return jsonResponse(bkvat_save_(body)); // [2026-12-03 B 부가세 ④] 사업 세액계산 결과 저장·위하고 서류 세액과 맞대기(BizVatJob.js)
   if (body.action === 'bkvat_load') return jsonResponse(bkvat_load_(body));
+  if (body.action === 'bkpay_wehago_pay') return jsonResponse(bkpay_wehagoPay_(body)); // [2026-12-05 위하고 앞뒤] 원천세 저장본 → 위하고 급여자료입력 엑셀(BookkeepPay.js)
   if (body.action === 'bkpay_collect') return jsonResponse(bkpay_collect_(body)); // [2026-12-04 원천세 셋째] 지급명세서·간이지급명세서 모음(BookkeepPay.js)
   if (body.action === 'bkdoc_pay_prep') return jsonResponse(bkdoc_payPrep_(body)); // 납부서 보낼 글·파일(보내기는 세무사님)
   if (body.action === 'bkx_add') return jsonResponse(bkx_add_row_(body)); // [2026-12-03 기장 A 자·차·카] 진행판 일 더하기·증명 묶음·창업 감면 판정(BookkeepMore.js)
