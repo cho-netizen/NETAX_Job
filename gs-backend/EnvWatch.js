@@ -177,7 +177,7 @@ var ENV_PREC_TARGETS_ = [
   { target: 'ttSpecialDecc', tag: 'decc', id: '특별행정심판재결례일련번호', title: '사건명', no: '청구번호', date: '의결일자', kind: '조세심판 등 재결' }
 ];
 // 국세청 고시·훈령(행정규칙) — 건물기준시가 고시·사무처리규정 개정 감지
-var ENV_ADMRUL_KEYWORDS_ = ['건물 기준시가', '오피스텔 및 상업용 건물 기준시가', '양도소득세 사무처리규정', '상속세 및 증여세 사무처리규정', '재산평가심의위원회', '경비율']; // [2026-12-04 ㉪] '경비율' — 해마다 국세청 경비율 고시(종소 추계 표 gs-fin/BizRate.js)
+var ENV_ADMRUL_KEYWORDS_ = ['건물 기준시가', '오피스텔 및 상업용 건물 기준시가', '양도소득세 사무처리규정', '상속세 및 증여세 사무처리규정', '재산평가심의위원회', '경비율', '간이과세']; // [2026-12-04 ㉪] '경비율' — 해마다 국세청 경비율 고시(종소 추계 표 gs-fin/BizRate.js) · '간이과세' — 반년마다 새로 나오는 「간이과세 배제기준」 등 국세청 고시(지침 부가_간이과세 8절·읽기용(md) 원문을 새 판으로)
 function envWatchPrecedents_(state, deadline) {
   var oc = PropertiesService.getScriptProperties().getProperty('LAW_OC');
   if (!oc) return { error: 'LAW_OC 인증키 없음' };
