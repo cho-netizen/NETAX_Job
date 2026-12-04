@@ -1056,7 +1056,7 @@
       if (!out.length && Array.isArray(nxWait_.cases)){
         var today = new Date(); today.setHours(0, 0, 0, 0);
         var lim = new Date(today.getTime() + 14 * 86400000), d2 = function(d){ return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); };
-        nxWait_.cases.filter(function(c){ return c && c.상태 !== '완료' && c.상태 !== '보류' && c.법정일 && String(c.법정일) <= d2(lim); })
+        nxWait_.cases.filter(function(c){ return c && !nxCaseClosed_(c) && c.상태 !== '보류' && c.법정일 && String(c.법정일) <= d2(lim); })
           .sort(function(a, b){ return String(a.법정일).localeCompare(String(b.법정일)); }).slice(0, 6)
           .forEach(function(c){ out.push({ t: '마감 임박 — ' + (c.사건명 || '') + ' (' + String(c.법정일).slice(0, 10) + ')', go: function(){ nxCaseJump_('casehandling', c.id); } }); });
       }

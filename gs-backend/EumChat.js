@@ -104,7 +104,7 @@ function eumClientById_(id) {
 function eumCases_() {
   try { var r = work_getCases({}); var o = r && r.getContent ? JSON.parse(r.getContent()) : r; return (o && o.cases) || []; } catch (e) { return []; }
 }
-function eumCaseOpen_(c) { var s = String(c.상태 || ''); return s !== '완료' && !/보류|취소/.test(s) && !/^(가상|모의|시험)/.test(String(c.사건명 || c.고객명 || '')); }
+function eumCaseOpen_(c) { var s = String(c.상태 || ''); return !caseClosed_(c) && !/보류/.test(s) && !/^(가상|모의|시험)/.test(String(c.사건명 || c.고객명 || '')); }
 // 이 고객이 「맡기신 쪽」인 사건(주 고객·공동 의뢰인·상속인) / 그 밖의 당사자로 올라 있는 사건(거래 상대방일 수 있음 — 저절로 잇지 않는다)
 function eumCasesOf_(clientId, all) {
   var out = { own: [], other: [] }; if (!clientId) return out;

@@ -7,6 +7,7 @@
       <option value="진행" selected>진행</option>
       <option value="보류">보류</option>
       <option value="완료">완료</option>
+      <option value="취소">취소</option>
     </select>
     <input type="text" id="workCaseSearchInput" class="nx-find" placeholder="사건 찾기" title="의뢰인·납세자·완료일로 찾기">
   </div>
@@ -202,7 +203,7 @@
   // 자동으로 그 화면을 보여준다).
   // [2026-12-04] 종부 세목 — 계획서 종부세_사건세목_계획서_20261204(세무사님 「권커푸배」). Code.js WORK_SEMOK_LABELS_와 같은 값
   var WORK_SEMOK_LABELS = { transfer: '양도', gift: '증여', inheritance: '상속', objection: '불복', business: '사업', jong: '종부' };
-  var WORK_STATUS_OPTIONS = ['진행', '보류', '완료'];
+  var WORK_STATUS_OPTIONS = ['진행', '보류', '완료', '취소']; // [2026.12.04 취소] 세무사님 「취소로 분류할 수 있는 기능이 없다」 → 권장대로
   var WORK_SUBTASK_STATUS_OPTIONS = ['대기', '진행', '보류', '완료'];
   // [2026.09.18 신규] "상담을 자문과 상담으로 세분 — 검토서·보고서가 작성되는 사건은 자문,
   // 파일이 작성되지 않아 폴더가 필요 없는 사건은 상담으로." 신고/자문/상담 셋 다 법정신고
@@ -447,17 +448,17 @@
     var todayStr = workTodayStr_();
     filtered.slice().sort(function(a, b){ return (a.법정일 || '9999').localeCompare(b.법정일 || '9999'); }).forEach(function(c){
       var prog = workProgress(c);
-      var overdue = c.법정일 && c.법정일 < todayStr && c.상태 !== '완료';
+      var overdue = c.법정일 && c.법정일 < todayStr && !nxCaseClosed_(c);
       var row = document.createElement('div');
       // [2026.10.31] 세무사님 "카드모양으로 감쌀 경우에는 색상처리를 해야" — 사건 카드마다 상태 색 띠(기한 지남 빨강·진행 남색·보류 회색·완료 초록, style.html)
-      row.className = 'log-entry ' + (overdue ? 'st-over' : c.상태 === '완료' ? 'st-done' : c.상태 === '보류' ? 'st-hold' : 'st-go');
+      row.className = 'log-entry ' + (overdue ? 'st-over' : c.상태 === '완료' ? 'st-done' : c.상태 === '취소' ? 'st-cancel' : c.상태 === '보류' ? 'st-hold' : 'st-go');
       row.style.cursor = 'pointer';
       // [2026-11-13 3차 3] 사건 카드가 화면 읽기·자동 점검에 이름 없는 단추로 잡혔다 — 사건명·기한·상태를 이름으로
       row.setAttribute('role', 'button'); row.setAttribute('tabindex', '0');
       row.setAttribute('aria-label', String(c.사건명 || c.고객명 || '사건') + ' — ' + (c.법정일 ? '기한 ' + c.법정일 : '기한 없음') + ' · ' + String(c.상태 || ''));
       if (c.id === workSelectedCaseId) row.style.outline = '2px solid var(--navy)';
       var noDeadlineText = workDeadlineFieldLabel_(c.업무유형) === '처리시한' ? '시한없음' : '기한없음';
-      var dateStyle = c.상태 === '완료' ? ' style="color:var(--sub);"' : '';
+      var dateStyle = nxCaseClosed_(c) ? ' style="color:var(--sub);"' : '';
       // [2026.09 버그수정] 사건명 명명규칙이 "고객명(납세자)_세목_업무유형"으로 바뀌면서(납세자가
       // 고객명과 같아도 항상 표시) 사건명 자체가 길어져, 바로 아래 줄에 세목·업무유형이 또
       // 나오는 것과 겹쳐 좁은 목록에서 두 줄로 줄바꿈되곤 했다 — 사건명 전체를 또 보여주는 대신,
@@ -835,7 +836,7 @@
     // 자동으로 다시 계산해 같이 저장하므로("즉시 연동" 요청), 이 폼에서 그 네 칸 중 하나라도
     // 바꿔 저장하면 사건명(과 연결된 Drive 폴더명)도 그 즉시 새 값으로 맞춰진다.
     // [2026.10.29] 완료 전 점검(checkCompletionReadiness_)·완료일 입력(wcPromptCompletionDate_)은 대시보드·처리개요의 완료 버튼도 같이 쓰도록 이 파일 맨 밖(공용)으로 옮겼다 — 내용은 그대로.
-    function saveCaseNow_(silent, completionDateOverride){
+    function saveCaseNow_(silent, completionDateOverride, extra){
       var customerName = document.getElementById('wcEditCustomerName').value.trim();
       if (!customerName){ showToast('고객명은 비워둘 수 없습니다.', 'warning'); return; }
       var upType = editUptypeSel.value;
@@ -862,6 +863,7 @@
         기대수정일: c.수정일
       };
       if (completionDateOverride) payload.완료일 = completionDateOverride;
+      if (extra && extra.취소사유 !== undefined) payload.취소사유 = extra.취소사유; // [2026.12.04 취소 ㉢] 서버가 작업일지에 「사건 취소 — 사유」 한 줄
       if (!hasOverviewTemplateForSave) payload.기준일 = document.getElementById('wcEditBaseDate').value;
       // [2026.09.18] "완료일을 직접 입력할 수 있게 해달라" — 완료된 사건은 이 칸이 곧 완료일
       // 이므로 언제나 그대로 보낸다(수동유형=처리시한도 원래부터 자동계산이 없어 항상 그대로
@@ -921,6 +923,13 @@
           }
           askDateThenSave_();
         });
+      } else if (newStatus === '취소' && c.상태 !== '취소') {
+        // [2026.12.04 취소 ㉢] 사유 한 줄(비워도 됨) — 서버가 작업일지에 남기고, 남은 질문을 닫고, 달력 일정을 지운다(법정일은 그대로)
+        wcPromptCancelReason_().then(function(why){
+          if (why === null){ sel.value = c.상태; return; }
+          saveCaseNow_(true, null, { 취소사유: why });
+          showToast('취소로 두었습니다 — 기한 알림·달력에서 빠집니다.', 'success');
+        });
       } else {
         saveCaseNow_(true);
       }
@@ -978,6 +987,42 @@
   // 법정일을 덮어써서, 실제 완료일을 입력할 방법 자체가 없었다. 완료로 바꿀 때마다 실제
   // 완료일(기본값 오늘)을 확인받아, 지난 사건을 지금 기록할 때는 그 날짜를 직접 넣을 수
   // 있게 한다.
+  // [2026.12.04 취소 ㉢] 취소 사유 고르기 — 자주 쓰는 셋 + 직접 적기, 비워도 됨. 닫으면(그만두기·Esc·바깥) null
+  function wcPromptCancelReason_(){
+    return new Promise(function(resolve){
+      var old = document.getElementById('nxDialogOverlay');
+      if (old) old.remove();
+      var overlay = document.createElement('div');
+      overlay.id = 'nxDialogOverlay';
+      overlay.className = 'modal-overlay';
+      overlay.style.zIndex = '9999';
+      var picks = ['고객 철회', '수임 안 함', '중복 사건'];
+      overlay.innerHTML =
+        '<div class="modal-panel" style="width:min(380px, 92vw);">' +
+          '<div class="modal-head"><span>사건 취소</span></div>' +
+          '<form class="modal-body" id="wcCancelForm">' +
+            '<div style="font-size:13.5px; line-height:1.5; margin-bottom:8px;">취소한 사건은 기한 알림·아침 브리핑·달력에서 빠지고 남은 질문이 닫힙니다. 폴더·대화·수금 기록은 그대로이고, 상태를 다시 「진행」으로 바꾸면 되살아납니다.</div>' +
+            '<div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px;">' + picks.map(function(p){ return '<button type="button" class="ghost-btn sm" data-pick="' + p + '">' + p + '</button>'; }).join('') + '</div>' +
+            '<input type="text" id="wcCancelReasonInput" maxlength="200" placeholder="사유(비워도 됨)" style="width:100%; box-sizing:border-box; padding:6px 8px; border:1px solid var(--line); border-radius:6px;">' +
+            '<div style="display:flex; justify-content:flex-end; gap:8px; margin-top:14px;">' +
+              '<button type="submit" class="save-btn">취소로 두기</button>' +
+              '<button type="button" class="ghost-btn" data-val="cancel">그만두기</button>' +
+            '</div>' +
+          '</form>' +
+        '</div>';
+      document.body.appendChild(overlay);
+      var input = overlay.querySelector('#wcCancelReasonInput');
+      var done = false;
+      function finish(val){ if (done) return; done = true; overlay.remove(); document.removeEventListener('keydown', onKey, true); resolve(val); }
+      function onKey(e){ if (e.key === 'Escape'){ e.preventDefault(); finish(null); } }
+      document.addEventListener('keydown', onKey, true);
+      Array.prototype.forEach.call(overlay.querySelectorAll('[data-pick]'), function(b){ b.addEventListener('click', function(){ input.value = b.getAttribute('data-pick'); input.focus(); }); });
+      overlay.querySelector('#wcCancelForm').addEventListener('submit', function(e){ e.preventDefault(); finish(input.value.trim()); });
+      overlay.querySelector('[data-val="cancel"]').addEventListener('click', function(){ finish(null); });
+      overlay.addEventListener('click', function(e){ if (e.target === overlay) finish(null); });
+      setTimeout(function(){ try { input.focus(); } catch (e) {} }, 0);
+    });
+  }
   function wcPromptCompletionDate_(){
     return new Promise(function(resolve){
       var old = document.getElementById('nxDialogOverlay');

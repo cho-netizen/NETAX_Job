@@ -407,7 +407,7 @@
       return (r.cases || []).filter(function (c) { return c.폴더ID || String(c.업무유형 || '') === '상담'; }).map(function (c) {
         return { id: c.id, name: String(c.사건명 || ''), client: String(c.고객명 || ''), status: String(c.상태 || ''), folderId: c.폴더ID || '', upType: String(c.업무유형 || ''), semok: String(c.세목 || ''), modified: String(c.수정일 || c.생성일 || '') };
       }).sort(function (a, b) {
-        var da = a.status === '완료' ? 1 : 0, db = b.status === '완료' ? 1 : 0;
+        var da = /^(완료|취소)$/.test(a.status) ? 1 : 0, db = /^(완료|취소)$/.test(b.status) ? 1 : 0; // [2026.12.04 취소] 끝난 사건(완료·취소)은 뒤로
         if (da !== db) return da - db;
         return b.modified.localeCompare(a.modified);
       });

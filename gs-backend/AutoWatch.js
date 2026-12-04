@@ -26,7 +26,7 @@ function awCases_() { try { const r = work_getCases({}); const o = r && r.getCon
 // [2026.11.12] 세무사님 "「답하실 것」에 뭐가 그리 많이 올라가 있는가?" → "권장대로" — 가상·모의·시험 사건은 알림(기한·멈춘 사건·미수)에서 뺀다.
 //  예전 /시험용|가상사건/ 은 「가상양도12」·「가상증여9」·「가상상속자문(○○○)_상속_자문」·「모의…」 같은 실제 이름을 못 걸러 진행 사건 전부가 「멈춘 사건」 한 줄씩 올라갔다.
 function awVirtual_(c) { const n = String(c && c.사건명 || ''), g = String(c && c.고객명 || ''), o = String(c && c.개요 || ''); return /시험용|가상사건|모의사건/.test(n + o) || /^(가상|모의|시험|테스트)/.test(n.trim()) || /^(가상|모의|시험|테스트)/.test(g.trim()); }
-function awOpen_(c) { return c && String(c.상태 || '') !== '완료' && String(c.상태 || '') !== '보류' && !awVirtual_(c); }
+function awOpen_(c) { return c && !caseClosed_(c) && String(c.상태 || '') !== '보류' && !awVirtual_(c); }
 // 밤 점검 첫머리: 사건이 달린 알림 중 그 사건이 이제 진행 사건이 아니면(완료·보류·가상·지워짐) 지운다 — 쌓인 것은 세무사님이 줄마다 [확인]을 누르지 않아도 정리되게
 function awNoticePrune_(cases) {
   const open = {}; (cases || []).forEach(function (c) { if (c && c.id && awOpen_(c)) open[c.id] = 1; });
@@ -189,6 +189,7 @@ function awUnpaidCheck_(cases, days) {
   const bill = {};
   (cases || awCases_()).forEach(function (c) {
     if (!c.고객ID || awVirtual_(c)) return; // [2026.11.12] 가상·모의 사건의 청구액은 미수가 아니다
+    if (String(c.상태 || '').trim() === '취소') return; // [2026.12.04 취소 ㉣] 취소 사건의 청구액은 미수가 아니다(이미 받은 돈은 수금 기록 그대로)
     let ov = c.사건개요; if (typeof ov === 'string') { try { ov = JSON.parse(ov); } catch (e) { ov = {}; } }
     const amt = Number(String((ov || {}).청구액 || '').replace(/[^\d]/g, '')) || 0; if (!amt) return;
     const b = bill[c.고객ID] = bill[c.고객ID] || { 고객명: c.고객명, 청구: 0, 사건: [], 마지막: '' };
@@ -300,7 +301,7 @@ function awQuestionsNightly_(cases) {
   const out = { 줄세움: 0, 완료닫음: 0, 휴지통: 0 };
   (cases || []).forEach(function (c) {
     try {
-      if (String(c.상태 || '') === '완료') { if (typeof ledgerNexTurnCount_ === 'function' && typeof ledgerCloseAllOpen_ === 'function') { const q = ledgerQRead_(c.id); if (q.remaining.some(function (it) { return !(q.decisions[it.id] && q.decisions[it.id].d); })) { const r = ledgerCloseAllOpen_(c.id, '사건 완료(밤 점검)', 'GAS'); out.완료닫음 += (r && r.closed) || 0; } } return; }
+      if (caseClosed_(c)) { if (typeof ledgerNexTurnCount_ === 'function' && typeof ledgerCloseAllOpen_ === 'function') { const q = ledgerQRead_(c.id); if (q.remaining.some(function (it) { return !(q.decisions[it.id] && q.decisions[it.id].d); })) { const r = ledgerCloseAllOpen_(c.id, '사건 완료(밤 점검)', 'GAS'); out.완료닫음 += (r && r.closed) || 0; } } return; }
       if (String(c.상태 || '') !== '진행' || awVirtual_(c)) return;
       if (typeof ledgerNexTurnCount_ === 'function' && ledgerNexTurnCount_(c.id) > 0 && typeof cpNexQEnqueue_ === 'function') { cpNexQEnqueue_(c.id); out.줄세움++; }
     } catch (e) {}

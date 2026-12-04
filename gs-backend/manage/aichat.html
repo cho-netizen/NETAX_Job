@@ -1178,7 +1178,7 @@
     });
     // [2026.10.20] 세무사님 "사건들이 정렬이 되지 않아 스크롤이 의미가 없다"·"진행구분 이후에 의뢰인 기준으로" — 시트 행 순서 그대로 나오던 것을
     // ① 진행구분(작업관리 WORK_STATUS_OPTIONS 순서: 진행 → 보류 → 완료, 그 밖의 값은 완료 앞) ② 의뢰인(고객명) 가나다 ③ 사건명 순으로.
-    var rank = function(st){ return st === '진행' ? 0 : st === '보류' ? 1 : st === '완료' ? 3 : 2; };
+    var rank = function(st){ return st === '진행' ? 0 : st === '보류' ? 1 : st === '완료' ? 3 : st === '취소' ? 4 : 2; };
     var ko = function(a, b){ return String(a || '').localeCompare(String(b || ''), 'ko'); };
     cases.sort(function(a, b){
       return (rank(a.상태) - rank(b.상태)) || ko(a.고객명 || a.납세자, b.고객명 || b.납세자) || ko(a.사건명, b.사건명);
@@ -2455,7 +2455,7 @@
         // [2026.10.21 넥스 하나로] 채팅으로 넣은 답 — 같은 사건의 처리 화면이 열려 있으면 칸 채우기를 다시 돌려 질문 목록을 맞춘다
         if (ok && a.kind === 'caseproc_answer' && typeof NXAI_CP_ACTIVE_ !== 'undefined'){ var cpSt = NXAI_CP_ACTIVE_.filter(function(s){ return s.caseId === a.caseId && !s.running && s.bubble && document.body.contains(s.bubble); }).pop(); if (cpSt){ cpSt.lightOverview = true; nxAiCaseProcLoop_(cpSt, 0).then(function(){ cpSt.lightOverview = false; return cpSt.waiting ? cpSt.resume() : nxAiCaseProcFoot_(cpSt); }).catch(function(){ cpSt.lightOverview = false; }); } } // [2026.10.22] 넥스가 기다리던 답이면 이어서 진행 · [2026.10.23 ㅅ12차] 가벼운 ③
         if (ok && /^(booking_)/.test(a.kind) && typeof initBooking === 'function' && document.getElementById('view-booking') && document.getElementById('view-booking').classList.contains('active')) initBooking();
-        if (ok && a.kind === 'case_update' && typeof initWorkManage === 'function' && document.getElementById('view-workmanage') && document.getElementById('view-workmanage').classList.contains('active')) initWorkManage();
+        if (ok && (a.kind === 'case_update' || a.kind === 'case_cancel') && typeof initWorkManage === 'function' && document.getElementById('view-workmanage') && document.getElementById('view-workmanage').classList.contains('active')) initWorkManage();
       }).catch(function(err){
         finish('실행하지 못했습니다: ' + (err && err.message ? err.message : err), false);
       });
@@ -3295,7 +3295,7 @@
         if (narrowed.length) hits = narrowed;
       }
       if (hits.length > 1){
-        var open = hits.filter(function(c){ return c.상태 !== '완료'; });
+        var open = hits.filter(function(c){ return !nxCaseClosed_(c); });
         if (open.length) hits = open;
       }
       return { list: hits };
@@ -3360,7 +3360,7 @@
       if (found.list.length === 1) return onOne(found.list[0]);
       if (!found.list.length) return null;
       return { md: '어느 사건인지 골라 주세요(' + what + ').', note: '[⚡바로 처리] 사건 후보 ' + found.list.length + '건 — 선택 대기',
-        choices: found.list.slice(0, 8).map(function(c){ return { label: (c.사건명 || c.고객명) + (c.상태 === '완료' ? ' (완료)' : ''), run: function(){ return onOne(c); } }; }) };
+        choices: found.list.slice(0, 8).map(function(c){ return { label: (c.사건명 || c.고객명) + (nxCaseClosed_(c) ? ' (' + c.상태 + ')' : ''), run: function(){ return onOne(c); } }; }) };
     };
     if (intent.kind === 'open'){
       var needsCase = ['casehandling', 'ledger', 'lawsearch', 'docs', 'taxcalc', 'print', 'reportwriter', 'workmanage'].indexOf(intent.view) !== -1;
@@ -3513,7 +3513,7 @@
         var today = nxAiTodayStr_();
         var bk = rs[0].bookings.filter(function(b){ return b.status === '확정' && b.reservedDate === today; }).sort(function(a, b){ return String(a.reservedTime).localeCompare(String(b.reservedTime)); });
         var waiting = rs[0].bookings.filter(function(b){ return b.status !== '확정' && b.status !== '거절' && b.status !== '취소'; });
-        var open = rs[1].cases.filter(function(k){ return k.상태 !== '완료' && k.법정일; });
+        var open = rs[1].cases.filter(function(k){ return !nxCaseClosed_(k) && k.법정일; });
         var dueToday = open.filter(function(k){ return k.법정일 === today; });
         var over = open.filter(function(k){ return k.법정일 < today; });
         var md = '**오늘(' + today + ') 예약 ' + bk.length + '건**' + (bk.length ? '\n\n' + nxAiMdTable_(['시간', '이름', '유형'], bk.map(function(b){ return [b.reservedTime, b.name, b.type]; })) : '')
@@ -3532,7 +3532,7 @@
         var today = nxAiTodayStr_();
         var limit = new Date(); limit.setDate(limit.getDate() + 14);
         var limitStr = limit.getFullYear() + '-' + String(limit.getMonth() + 1).padStart(2, '0') + '-' + String(limit.getDate()).padStart(2, '0');
-        var open = (res.cases || []).filter(function(c){ return c.상태 !== '완료'; });
+        var open = (res.cases || []).filter(function(c){ return !nxCaseClosed_(c); });
         if (intent.kind === 'active'){
           var act = open.filter(function(c){ return c.상태 === '진행'; });
           var actDue = act.filter(function(c){ return c.법정일; }).sort(function(a, b){ return String(a.법정일).localeCompare(String(b.법정일)); })[0];
@@ -3850,7 +3850,7 @@
       if (a){
         var t = nxAiNorm_(a);
         var hits = cases.filter(function(c){ return [c.사건명, c.고객명, c.납세자].some(function(n){ n = nxAiNorm_(n); return n.length >= 2 && t.indexOf(n) !== -1; }); });
-        if (hits.length > 1){ var open = hits.filter(function(c){ return c.상태 !== '완료'; }); if (open.length) hits = open; }
+        if (hits.length > 1){ var open = hits.filter(function(c){ return !nxCaseClosed_(c); }); if (open.length) hits = open; }
         if (hits.length) return { list: hits, named: true };
       }
       if (nxAiConv.caseId){ var cur = cases.filter(function(c){ return c.id === nxAiConv.caseId; })[0]; if (cur) return { list: [cur], named: false }; }
@@ -3892,7 +3892,7 @@
       if (found.list.length === 1) return fn(found.list[0]);
       if (!found.list.length) return { md: '진행 중인 사건이 없습니다 — 사건 이름을 함께 적어 주세요. 예: `/' + c.name + ' 홍길동`', note: '[⚡명령 /' + c.name + '] 사건 없음' };
       return { md: (found.named ? '이름이 맞는 사건이 ' + found.list.length + '건입니다. ' : '') + '어느 사건인지 골라 주세요(' + what + ').', note: '[⚡명령 /' + c.name + '] 사건 고르기',
-        choices: found.list.slice(0, 12).map(function(k){ return { label: (k.사건명 || k.고객명) + (k.상태 === '완료' ? ' (완료)' : ''), run: function(){ return fn(k); } }; }) };
+        choices: found.list.slice(0, 12).map(function(k){ return { label: (k.사건명 || k.고객명) + (nxCaseClosed_(k) ? ' (' + k.상태 + ')' : ''), run: function(){ return fn(k); } }; }) };
     };
     if (c.run === 'help') return local(function(){ return { md: c.md || nxAiCmdHelpMd_(), note: '[⚡명령 /도움] 명령 목록' }; });
     if (c.run === 'nexdirect'){
@@ -4226,7 +4226,7 @@
         var hits = all.filter(function(c){ return [c.사건명, c.고객명, c.납세자].some(function(n){ n = nxAiNorm_(n); return n.length >= 2 && (n.indexOf(k) !== -1 || k.indexOf(n) !== -1); }); });
         var exact = hits.filter(function(c){ return [c.사건명, c.고객명, c.납세자].some(function(n){ return nxAiNorm_(n) === k; }); });
         if (exact.length) hits = exact;
-        if (hits.length > 1){ var open = hits.filter(function(c){ return c.상태 !== '완료'; }); if (open.length) hits = open; }
+        if (hits.length > 1){ var open = hits.filter(function(c){ return !nxCaseClosed_(c); }); if (open.length) hits = open; }
         if (hits.length === 1) return Object.assign({ named: nm }, hits[0]);
         if (hits.length > 1) return { choices: hits.slice(0, 8), named: nm };
         var cur = fallback();
@@ -4275,7 +4275,7 @@
         var ask = c.none ? '말씀에 적으신 「' + c.named + '」 사건을 찾지 못했습니다 — 새 사건이면 사건 목록에서 먼저 만들어 주시고, 지금 연결된 사건으로 맡길지 골라 주세요(위쪽 🔗 사건 연결로 다른 사건도 고를 수 있습니다).'
           : (c.named ? '「' + c.named + '」 이름에 맞는 사건이 ' + c.choices.length + '건입니다 — 어느 사건을 맡을지 골라 주세요.' : '어느 사건을 맡을지 골라 주세요.');
         nxAiRenderLocal_(bubble, { md: ask, note: '[🤖 사건 맡기] 사건 후보 ' + c.choices.length + '건 — 선택 대기',
-          choices: c.choices.map(function(k){ return { label: (k.사건명 || k.고객명) + (k.상태 === '완료' ? ' (완료)' : ''), run: function(){ go(k); return null; } }; }) }, text);
+          choices: c.choices.map(function(k){ return { label: (k.사건명 || k.고객명) + (nxCaseClosed_(k) ? ' (' + k.상태 + ')' : ''), run: function(){ go(k); return null; } }; }) }, text);
         return;
       }
       if (!c){ // [2026.11.14] 일반 대화에서 이름 없이 "이 사건" — 말없이 정하지 않고 되묻는다

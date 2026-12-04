@@ -60,6 +60,7 @@ const ctx = {
   ledgerSet_: (caseId, o) => { ledger.push(o); return { ok: true }; }
 };
 vm.createContext(ctx);
+vm.runInContext((fs.readFileSync(path.join(G, 'Code.js'), 'utf8').match(/\nfunction caseClosed_\(c\) \{[^\n]*\n/) || [''])[0], ctx); // [2026.12.04 취소] 끝난 사건 잣대(Code.js) — 이음챗이 씀
 ['EumChat.js', 'EumWork.js', 'EumSign.js', 'Poa.js'].forEach(f => vm.runInContext(fs.readFileSync(path.join(G, f), 'utf8'), ctx, { filename: f }));
 // Poa.js는 함수 정의만 쓴다(poaSigned_)
 

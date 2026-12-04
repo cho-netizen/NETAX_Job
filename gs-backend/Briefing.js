@@ -93,7 +93,7 @@ function brfTodo_(today, cases) {
   // 사건 하위업무 — 오늘 화면 「사건 하위업무」 줄과 같은 잣대(완료 전·마감 7일 안이거나 지난 것)
   var lim = brfYmd_(new Date(Date.now() + 7 * 86400000)), subs = [];
   (cases || []).forEach(function (c) {
-    if (c.상태 === '완료') return;
+    if (caseClosed_(c)) return;
     (function walk(nodes) {
       (nodes || []).forEach(function (nd) {
         if (nd && nd.status !== '완료' && nd.dueDate && String(nd.dueDate).slice(0, 10) <= lim) subs.push({ c: c, n: nd, d: String(nd.dueDate).slice(0, 10) });
@@ -152,7 +152,7 @@ function brfSchedule_(today, tomorrow) {
 // ---------- ⏰ 마감(예전 아침알림 그대로) ----------
 function brfDeadline_(today, cases) {
   var in3 = brfYmd_(new Date(Date.now() + 3 * 86400000)), lines = [], md = function (d) { return String(d).slice(5, 10); };
-  var open = (cases || []).filter(function (c) { return c.상태 !== '완료' && c.상태 !== '보류' && c.법정일; });
+  var open = (cases || []).filter(function (c) { return !caseClosed_(c) && c.상태 !== '보류' && c.법정일; });
   var overdue = open.filter(function (c) { return c.법정일 < today; }).sort(function (a, b) { return String(a.법정일).localeCompare(String(b.법정일)); });
   var soon = open.filter(function (c) { return c.법정일 >= today && c.법정일 <= in3; }).sort(function (a, b) { return String(a.법정일).localeCompare(String(b.법정일)); });
   var dls = []; try { dls = typeof awDeadlineLines_ === 'function' ? awDeadlineLines_(7) : []; } catch (e) { dls = []; }

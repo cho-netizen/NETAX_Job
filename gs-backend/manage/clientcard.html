@@ -126,7 +126,7 @@
     var name = String(client.성명 || '').replace(/\s+/g, '');
     var cases = (nxCc_.cases || []).filter(function(c){
       return String(c.고객ID || '') === String(client.id) || String(c.고객명 || '').replace(/\s+/g, '') === name || String(c.납세자 || '').replace(/\s+/g, '') === name;
-    }).sort(function(a, b){ var da = a.상태 === '완료' ? 1 : 0, db = b.상태 === '완료' ? 1 : 0; return da - db || String(b.수정일 || '').localeCompare(String(a.수정일 || '')); });
+    }).sort(function(a, b){ var da = nxCaseClosed_(a) ? 1 : 0, db = nxCaseClosed_(b) ? 1 : 0; return da - db || String(b.수정일 || '').localeCompare(String(a.수정일 || '')); });
     var phones = [client.전화번호].concat((client.추가연락처 || []).map(function(x){ return x && (x.전화번호 || x.phone || x.value) || ''; }))
       .map(function(p){ return String(p || '').trim(); }).filter(Boolean);
     var html = '<div><div class="cc-name">' + nxCcEsc_(client.성명) + '</div><div class="cc-sub">' + nxCcEsc_([client.구분, client.주소].filter(Boolean).join(' · ')) + '</div></div>';
@@ -135,7 +135,7 @@
     var curCase = (typeof nxAiConv !== 'undefined' && nxAiConv && nxAiConv.caseId) || '';
     nxCc_.shownCase = curCase;
     html += cases.length ? cases.slice(0, 5).map(function(c){
-      var dd = c.상태 !== '완료' ? nxCcDday_(c.법정일) : '';
+      var dd = !nxCaseClosed_(c) ? nxCcDday_(c.법정일) : '';
       var on = String(c.id) === String(curCase);
       return '<div class="cc-case' + (on ? ' on' : '') + '"><button type="button" class="info" data-cc-link="' + nxCcEsc_(c.id) + '">' + nxCcEsc_(c.사건명) + '<small>' + nxCcEsc_(c.상태 || '') + (dd ? ' · <span class="cc-dday">법정일 ' + dd + '</span>' : '') + '</small>' +
         '<small class="lk">' + (on ? '🔗 지금 넥스 대화가 이 사건' : '누르면 넥스 대화를 이 사건으로') + '</small></button>' +

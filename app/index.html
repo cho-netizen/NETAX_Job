@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-04 03:17 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-04 03:33 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -32,6 +32,9 @@
   </script>
   <!-- [2026.10.08] job.netax.kr에서 직접 열릴 때 google.script.run 대리(구글 틀 안에서는 아무 일도 안 함) -->
   <script>
+  // [2026.12.04 취소] 사건 상태 넷(진행·보류·완료·취소). 「끝난 사건」 = 완료 또는 취소 — 화면도 이 한 함수로만 센다(서버 caseClosed_와 같은 잣대). '완료'와 직접 견주지 말 것.
+  window.NX_CASE_STATUS_ = ['진행', '보류', '완료', '취소'];
+  window.nxCaseClosed_ = function(c){ var s = String((c && typeof c === 'object') ? (c.상태 || '') : (c || '')).trim(); return s === '완료' || s === '취소'; };
   // [2026.10.22 작업 기록부] 증빙 표시 바뀜(확보·미확보·추가·삭제) — 사건 기록부 한 줄. 증빙관리(docs)·사건처리(casehandling) 화면이 같이 쓰는 공용 도우미라 늘 먼저 읽히는 이 파일에 둔다
   // [2026.10.22 먼저 말 걸기] 세무사님 "중요한 순간…이라면 AI가 먼저 말을 걸어도 되겠지" — GAS가 규칙으로 알아챈 순간(0원)을 채팅창에 넥스 말로 남기고, AI 창이 닫혀 있으면 작은 알림
   window.nxNexSay_ = function(text){ try { if (!text) return; if (typeof nxAiAppendBubble_ !== 'function' || typeof nxAiConv === 'undefined'){ if (typeof toast === 'function') toast('⚠ ' + text); if (typeof window.chGasReloadNow_ === 'function') window.chGasReloadNow_(); return; } var msg = { role: 'assistant', content: '🤖 넥스(먼저 드리는 말씀): ' + text }; nxAiConv.messages.push(msg); var b = nxAiAppendBubble_('assistant', msg.content); if (b) b._nxMsgRef = msg; if (typeof nxAiScheduleSave_ === 'function') nxAiScheduleSave_(); var side = document.getElementById('sideAI'); if ((!side || !side.classList.contains('expanded')) && typeof toast === 'function') toast('⚠ ' + text); if (typeof window.chGasReloadNow_ === 'function') window.chGasReloadNow_(); } catch (e) {} }; // AI 창을 안 여셔도 알림 글 그대로 + 사건 화면 GAS 알림 칸 갱신
@@ -939,6 +942,7 @@
   .log-entry.st-over{ border-left:4px solid #b3261e; background:rgba(168,50,50,0.06); }
   .log-entry.st-hold{ border-left:4px solid #9aa1ad; background:rgba(120,130,150,0.07); }
   .log-entry.st-done{ border-left:4px solid var(--success); background:rgba(31,122,77,0.05); }
+  .log-entry.st-cancel{ border-left:4px solid #c9ccd3; background:rgba(120,130,150,0.04); opacity:0.72; } /* [2026.12.04 취소] 취소 사건 — 옅은 회색 */
   #clientList .log-entry{ border:none; border-bottom:1px solid var(--line); border-radius:0; background:transparent; width:100%; padding:5px 10px; }
   #clientList{ gap:0; padding:4px 0; }
   #clientList .log-entry:hover{ background:rgba(200,162,68,0.12); }
@@ -4903,7 +4907,7 @@ function nxMdOpenWindow(title, src, opts){
       var includeHold = dashDeadlineHoldOn_();
       var holdHidden = 0;
       var cases = (res.cases || []).filter(function(c){
-        if (!(c.상태 !== '완료' && c.법정일 && c.법정일 <= horizonStr)) return false;
+        if (!(!nxCaseClosed_(c) && c.법정일 && c.법정일 <= horizonStr)) return false;
         // [2026-11-13 4차 16] 가상·모의·시험 사건은 빼기(서버 밤 점검 awVirtual_과 같은 잣대 — 11-12 낮 결정 「가상 사건은 기한·알림에서 뺀다」)
         var nm_ = String(c.사건명 || ''), cu_ = String(c.고객명 || '');
         if (/시험용|가상사건|모의사건/.test(nm_ + String(c.개요 || '')) || /^(가상|모의|시험|테스트)/.test(nm_.trim()) || /^(가상|모의|시험|테스트)/.test(cu_.trim())) return false;
@@ -5403,7 +5407,7 @@ function nxMdOpenWindow(title, src, opts){
       // [2026.10.31] 세무사님 "권장안대로" — 마감 7일 안·지난 것만(마감일 없는 하위업무는 작업관리에서). 예전엔 마감일 없는 한 사건 하위업무 4개가 늘 떠 있었다
       var lim = new Date(); lim.setDate(lim.getDate() + 7); var limStr = dashYmd_(lim);
       ((res && res.cases) || []).forEach(function(c){
-        if (c.상태 === '완료') return;
+        if (nxCaseClosed_(c)) return;
         (function walk(nodes){
           (nodes || []).forEach(function(n){
             if (n.status !== '완료' && n.dueDate && String(n.dueDate).slice(0, 10) <= limStr) rows.push({ c: c, n: n });
@@ -6179,7 +6183,7 @@ function nxMdOpenWindow(title, src, opts){
       // 사건명이 남고 그 사건 작업일지에 요약이 붙으며, 개요 📝 메모의 「🎙 보관함 녹음 가져오기」로 사건 폴더에 옮길 수 있다(Consult.js)
       nxCm_.cases = (r && r.cases || []).filter(function(c){ return c.폴더ID || String(c.업무유형 || '') === '상담'; }).map(function(c){
         return { id: c.id, name: String(c.사건명 || ''), client: String(c.고객명 || ''), payer: String(c.납세자 || ''), status: String(c.상태 || ''), mod: String(c.수정일 || c.생성일 || '') };
-      }).sort(function(a, b){ var da = a.status === '완료' ? 1 : 0, db = b.status === '완료' ? 1 : 0; return da - db || b.mod.localeCompare(a.mod); });
+      }).sort(function(a, b){ var da = nxCaseClosed_(a.status) ? 1 : 0, db = nxCaseClosed_(b.status) ? 1 : 0; return da - db || b.mod.localeCompare(a.mod); });
       return nxCm_.cases;
     });
   }
@@ -6194,7 +6198,7 @@ function nxMdOpenWindow(title, src, opts){
       if (hay.indexOf(q) !== -1) score += 8;
       var common = 0; for (var i = 0; i < q.length; i++) if (hay.indexOf(q[i]) !== -1) common++;
       score += common / Math.max(q.length, 1) * 4;
-      if (c.status === '완료') score -= 1;
+      if (nxCaseClosed_(c.status)) score -= 1;
       return { c: c, score: score };
     }).filter(function(x){ return x.score >= 4; }).sort(function(a, b){ return b.score - a.score; }).slice(0, 3).map(function(x){ return x.c; });
   }
@@ -6591,7 +6595,7 @@ function nxMdOpenWindow(title, src, opts){
     var name = String(client.성명 || '').replace(/\s+/g, '');
     var cases = (nxCc_.cases || []).filter(function(c){
       return String(c.고객ID || '') === String(client.id) || String(c.고객명 || '').replace(/\s+/g, '') === name || String(c.납세자 || '').replace(/\s+/g, '') === name;
-    }).sort(function(a, b){ var da = a.상태 === '완료' ? 1 : 0, db = b.상태 === '완료' ? 1 : 0; return da - db || String(b.수정일 || '').localeCompare(String(a.수정일 || '')); });
+    }).sort(function(a, b){ var da = nxCaseClosed_(a) ? 1 : 0, db = nxCaseClosed_(b) ? 1 : 0; return da - db || String(b.수정일 || '').localeCompare(String(a.수정일 || '')); });
     var phones = [client.전화번호].concat((client.추가연락처 || []).map(function(x){ return x && (x.전화번호 || x.phone || x.value) || ''; }))
       .map(function(p){ return String(p || '').trim(); }).filter(Boolean);
     var html = '<div><div class="cc-name">' + nxCcEsc_(client.성명) + '</div><div class="cc-sub">' + nxCcEsc_([client.구분, client.주소].filter(Boolean).join(' · ')) + '</div></div>';
@@ -6600,7 +6604,7 @@ function nxMdOpenWindow(title, src, opts){
     var curCase = (typeof nxAiConv !== 'undefined' && nxAiConv && nxAiConv.caseId) || '';
     nxCc_.shownCase = curCase;
     html += cases.length ? cases.slice(0, 5).map(function(c){
-      var dd = c.상태 !== '완료' ? nxCcDday_(c.법정일) : '';
+      var dd = !nxCaseClosed_(c) ? nxCcDday_(c.법정일) : '';
       var on = String(c.id) === String(curCase);
       return '<div class="cc-case' + (on ? ' on' : '') + '"><button type="button" class="info" data-cc-link="' + nxCcEsc_(c.id) + '">' + nxCcEsc_(c.사건명) + '<small>' + nxCcEsc_(c.상태 || '') + (dd ? ' · <span class="cc-dday">법정일 ' + dd + '</span>' : '') + '</small>' +
         '<small class="lk">' + (on ? '🔗 지금 넥스 대화가 이 사건' : '누르면 넥스 대화를 이 사건으로') + '</small></button>' +
@@ -7243,6 +7247,7 @@ function nxMdOpenWindow(title, src, opts){
       <option value="진행" selected>진행</option>
       <option value="보류">보류</option>
       <option value="완료">완료</option>
+      <option value="취소">취소</option>
     </select>
     <input type="text" id="workCaseSearchInput" class="nx-find" placeholder="사건 찾기" title="의뢰인·납세자·완료일로 찾기">
   </div>
@@ -7438,7 +7443,7 @@ function nxMdOpenWindow(title, src, opts){
   // 자동으로 그 화면을 보여준다).
   // [2026-12-04] 종부 세목 — 계획서 종부세_사건세목_계획서_20261204(세무사님 「권커푸배」). Code.js WORK_SEMOK_LABELS_와 같은 값
   var WORK_SEMOK_LABELS = { transfer: '양도', gift: '증여', inheritance: '상속', objection: '불복', business: '사업', jong: '종부' };
-  var WORK_STATUS_OPTIONS = ['진행', '보류', '완료'];
+  var WORK_STATUS_OPTIONS = ['진행', '보류', '완료', '취소']; // [2026.12.04 취소] 세무사님 「취소로 분류할 수 있는 기능이 없다」 → 권장대로
   var WORK_SUBTASK_STATUS_OPTIONS = ['대기', '진행', '보류', '완료'];
   // [2026.09.18 신규] "상담을 자문과 상담으로 세분 — 검토서·보고서가 작성되는 사건은 자문,
   // 파일이 작성되지 않아 폴더가 필요 없는 사건은 상담으로." 신고/자문/상담 셋 다 법정신고
@@ -7683,17 +7688,17 @@ function nxMdOpenWindow(title, src, opts){
     var todayStr = workTodayStr_();
     filtered.slice().sort(function(a, b){ return (a.법정일 || '9999').localeCompare(b.법정일 || '9999'); }).forEach(function(c){
       var prog = workProgress(c);
-      var overdue = c.법정일 && c.법정일 < todayStr && c.상태 !== '완료';
+      var overdue = c.법정일 && c.법정일 < todayStr && !nxCaseClosed_(c);
       var row = document.createElement('div');
       // [2026.10.31] 세무사님 "카드모양으로 감쌀 경우에는 색상처리를 해야" — 사건 카드마다 상태 색 띠(기한 지남 빨강·진행 남색·보류 회색·완료 초록, style.html)
-      row.className = 'log-entry ' + (overdue ? 'st-over' : c.상태 === '완료' ? 'st-done' : c.상태 === '보류' ? 'st-hold' : 'st-go');
+      row.className = 'log-entry ' + (overdue ? 'st-over' : c.상태 === '완료' ? 'st-done' : c.상태 === '취소' ? 'st-cancel' : c.상태 === '보류' ? 'st-hold' : 'st-go');
       row.style.cursor = 'pointer';
       // [2026-11-13 3차 3] 사건 카드가 화면 읽기·자동 점검에 이름 없는 단추로 잡혔다 — 사건명·기한·상태를 이름으로
       row.setAttribute('role', 'button'); row.setAttribute('tabindex', '0');
       row.setAttribute('aria-label', String(c.사건명 || c.고객명 || '사건') + ' — ' + (c.법정일 ? '기한 ' + c.법정일 : '기한 없음') + ' · ' + String(c.상태 || ''));
       if (c.id === workSelectedCaseId) row.style.outline = '2px solid var(--navy)';
       var noDeadlineText = workDeadlineFieldLabel_(c.업무유형) === '처리시한' ? '시한없음' : '기한없음';
-      var dateStyle = c.상태 === '완료' ? ' style="color:var(--sub);"' : '';
+      var dateStyle = nxCaseClosed_(c) ? ' style="color:var(--sub);"' : '';
       // [2026.09 버그수정] 사건명 명명규칙이 "고객명(납세자)_세목_업무유형"으로 바뀌면서(납세자가
       // 고객명과 같아도 항상 표시) 사건명 자체가 길어져, 바로 아래 줄에 세목·업무유형이 또
       // 나오는 것과 겹쳐 좁은 목록에서 두 줄로 줄바꿈되곤 했다 — 사건명 전체를 또 보여주는 대신,
@@ -8071,7 +8076,7 @@ function nxMdOpenWindow(title, src, opts){
     // 자동으로 다시 계산해 같이 저장하므로("즉시 연동" 요청), 이 폼에서 그 네 칸 중 하나라도
     // 바꿔 저장하면 사건명(과 연결된 Drive 폴더명)도 그 즉시 새 값으로 맞춰진다.
     // [2026.10.29] 완료 전 점검(checkCompletionReadiness_)·완료일 입력(wcPromptCompletionDate_)은 대시보드·처리개요의 완료 버튼도 같이 쓰도록 이 파일 맨 밖(공용)으로 옮겼다 — 내용은 그대로.
-    function saveCaseNow_(silent, completionDateOverride){
+    function saveCaseNow_(silent, completionDateOverride, extra){
       var customerName = document.getElementById('wcEditCustomerName').value.trim();
       if (!customerName){ showToast('고객명은 비워둘 수 없습니다.', 'warning'); return; }
       var upType = editUptypeSel.value;
@@ -8098,6 +8103,7 @@ function nxMdOpenWindow(title, src, opts){
         기대수정일: c.수정일
       };
       if (completionDateOverride) payload.완료일 = completionDateOverride;
+      if (extra && extra.취소사유 !== undefined) payload.취소사유 = extra.취소사유; // [2026.12.04 취소 ㉢] 서버가 작업일지에 「사건 취소 — 사유」 한 줄
       if (!hasOverviewTemplateForSave) payload.기준일 = document.getElementById('wcEditBaseDate').value;
       // [2026.09.18] "완료일을 직접 입력할 수 있게 해달라" — 완료된 사건은 이 칸이 곧 완료일
       // 이므로 언제나 그대로 보낸다(수동유형=처리시한도 원래부터 자동계산이 없어 항상 그대로
@@ -8157,6 +8163,13 @@ function nxMdOpenWindow(title, src, opts){
           }
           askDateThenSave_();
         });
+      } else if (newStatus === '취소' && c.상태 !== '취소') {
+        // [2026.12.04 취소 ㉢] 사유 한 줄(비워도 됨) — 서버가 작업일지에 남기고, 남은 질문을 닫고, 달력 일정을 지운다(법정일은 그대로)
+        wcPromptCancelReason_().then(function(why){
+          if (why === null){ sel.value = c.상태; return; }
+          saveCaseNow_(true, null, { 취소사유: why });
+          showToast('취소로 두었습니다 — 기한 알림·달력에서 빠집니다.', 'success');
+        });
       } else {
         saveCaseNow_(true);
       }
@@ -8214,6 +8227,42 @@ function nxMdOpenWindow(title, src, opts){
   // 법정일을 덮어써서, 실제 완료일을 입력할 방법 자체가 없었다. 완료로 바꿀 때마다 실제
   // 완료일(기본값 오늘)을 확인받아, 지난 사건을 지금 기록할 때는 그 날짜를 직접 넣을 수
   // 있게 한다.
+  // [2026.12.04 취소 ㉢] 취소 사유 고르기 — 자주 쓰는 셋 + 직접 적기, 비워도 됨. 닫으면(그만두기·Esc·바깥) null
+  function wcPromptCancelReason_(){
+    return new Promise(function(resolve){
+      var old = document.getElementById('nxDialogOverlay');
+      if (old) old.remove();
+      var overlay = document.createElement('div');
+      overlay.id = 'nxDialogOverlay';
+      overlay.className = 'modal-overlay';
+      overlay.style.zIndex = '9999';
+      var picks = ['고객 철회', '수임 안 함', '중복 사건'];
+      overlay.innerHTML =
+        '<div class="modal-panel" style="width:min(380px, 92vw);">' +
+          '<div class="modal-head"><span>사건 취소</span></div>' +
+          '<form class="modal-body" id="wcCancelForm">' +
+            '<div style="font-size:13.5px; line-height:1.5; margin-bottom:8px;">취소한 사건은 기한 알림·아침 브리핑·달력에서 빠지고 남은 질문이 닫힙니다. 폴더·대화·수금 기록은 그대로이고, 상태를 다시 「진행」으로 바꾸면 되살아납니다.</div>' +
+            '<div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px;">' + picks.map(function(p){ return '<button type="button" class="ghost-btn sm" data-pick="' + p + '">' + p + '</button>'; }).join('') + '</div>' +
+            '<input type="text" id="wcCancelReasonInput" maxlength="200" placeholder="사유(비워도 됨)" style="width:100%; box-sizing:border-box; padding:6px 8px; border:1px solid var(--line); border-radius:6px;">' +
+            '<div style="display:flex; justify-content:flex-end; gap:8px; margin-top:14px;">' +
+              '<button type="submit" class="save-btn">취소로 두기</button>' +
+              '<button type="button" class="ghost-btn" data-val="cancel">그만두기</button>' +
+            '</div>' +
+          '</form>' +
+        '</div>';
+      document.body.appendChild(overlay);
+      var input = overlay.querySelector('#wcCancelReasonInput');
+      var done = false;
+      function finish(val){ if (done) return; done = true; overlay.remove(); document.removeEventListener('keydown', onKey, true); resolve(val); }
+      function onKey(e){ if (e.key === 'Escape'){ e.preventDefault(); finish(null); } }
+      document.addEventListener('keydown', onKey, true);
+      Array.prototype.forEach.call(overlay.querySelectorAll('[data-pick]'), function(b){ b.addEventListener('click', function(){ input.value = b.getAttribute('data-pick'); input.focus(); }); });
+      overlay.querySelector('#wcCancelForm').addEventListener('submit', function(e){ e.preventDefault(); finish(input.value.trim()); });
+      overlay.querySelector('[data-val="cancel"]').addEventListener('click', function(){ finish(null); });
+      overlay.addEventListener('click', function(e){ if (e.target === overlay) finish(null); });
+      setTimeout(function(){ try { input.focus(); } catch (e) {} }, 0);
+    });
+  }
   function wcPromptCompletionDate_(){
     return new Promise(function(resolve){
       var old = document.getElementById('nxDialogOverlay');
@@ -9922,9 +9971,10 @@ function nxMdOpenWindow(title, src, opts){
     var label = c.상태 === '완료' ? '완료일' : (manual ? '처리시한' : '법정일');
     var dday = '';
     // [2026.10.22 묶음 ㅁ2] 기준일(양도일·증여일·사망일)이 아직 없으면 서버가 "오늘+7일"을 임시로 넣어 둔다(목록·마감 집계에서 빠지지 않게) — 그걸 진짜 기한처럼 "(D-7)"로 굵게 보이면 급한 사건으로 오해한다(가상양도7 표 10). 임시값임을 밝히고 D-n은 기준일이 정해진 뒤에만
-    var provisional = !manual && c.상태 !== '완료' && c.법정일 && !c.기준일;
+    var provisional = !manual && !nxCaseClosed_(c) && c.법정일 && !c.기준일;
+    if (String(c.상태 || '').trim() === '취소') dday = ' <span style="color:var(--sub);">(취소한 사건 — 기한 알림·달력에서 빠짐)</span>'; // [2026.12.04 취소]
     if (provisional) dday = ' <span style="color:var(--sub);">(임시 — 양도일·증여일·사망일이 정해지면 다시 계산됩니다)</span>';
-    if (c.법정일 && c.상태 !== '완료' && !provisional){
+    if (c.법정일 && !nxCaseClosed_(c) && !provisional){
       var d = new Date(String(c.법정일).slice(0, 10) + 'T00:00:00'), t = new Date(); t.setHours(0, 0, 0, 0);
       if (!isNaN(d.getTime())){
         var n = Math.round((d - t) / 86400000);
@@ -9941,7 +9991,7 @@ function nxMdOpenWindow(title, src, opts){
         '<div class="nx-l3" style="margin:0;">기한·하위업무</div>' + // [2026.10.31] 세무사님 "처리개요서내 기한_하위업무는 아무 표시가 없다" — 다른 묶음 제목과 같은 세로줄 단계 모양
 
         '<span style="display:flex; gap:6px; flex-wrap:wrap;">' +
-          (c.상태 !== '완료' ? '<button type="button" class="ghost-btn sm" data-ch-prog="done" title="사건 목록으로 가지 않고 이 사건을 완료로 바꿉니다(완료 전 점검·완료일 입력은 사건 목록과 같음)">사건 완료</button>' : '') +
+          (!nxCaseClosed_(c) ? '<button type="button" class="ghost-btn sm" data-ch-prog="done" title="사건 목록으로 가지 않고 이 사건을 완료로 바꿉니다(완료 전 점검·완료일 입력은 사건 목록과 같음)">사건 완료</button>' : '') +
           '<button type="button" class="ghost-btn sm" data-ch-prog="work">고치기</button>' +
         '</span>' +
       '</div>' +
@@ -13611,7 +13661,7 @@ function nxMdOpenWindow(title, src, opts){
         } else closeClientQuickView_(true);
       }
       callGas('work_get_cases', {}).then(function(wr){
-        var active = (wr.cases || []).filter(function(wc){ return wc.고객ID === c.id && wc.상태 !== '완료'; }).map(function(wc){ return wc.사건명; });
+        var active = (wr.cases || []).filter(function(wc){ return wc.고객ID === c.id && !nxCaseClosed_(wc); }).map(function(wc){ return wc.사건명; });
         if (!active.length) { sendDelete_(); return; }
         // [2026.09 버그수정] 진행 중인 사건이 있는 고객을 경고 없이 지우면 그 사건의
         // 고객 연결이 끊겨 "빠른보기"가 에러를 냈다 — 한 번 더 명확히 확인받는다.
@@ -13846,7 +13896,7 @@ function nxMdOpenWindow(title, src, opts){
       '<div class="log-date" style="flex:0 0 58px;">' + escapeHtml(wc.의뢰일 ? fmtDateShort_(wc.의뢰일) : '') + '</div>' +
       '<div class="log-text" style="flex:1 1 auto; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="' + escapeHtml(wc.사건명 || '') + '">' +
       '<b>' + escapeHtml(wc.사건명 || '') + '</b> <span style="color:var(--sub);">' + escapeHtml(semokLabel) + (wc.업무유형 ? '·' + escapeHtml(wc.업무유형) : '') + '</span>' +
-      ' <span style="color:' + (wc.상태 === '완료' ? '#0D1B3D' : 'var(--navy)') + '; font-weight:600;">' + escapeHtml(wc.상태 || '') + '</span>' +
+      ' <span style="color:' + (nxCaseClosed_(wc) ? '#0D1B3D' : 'var(--navy)') + '; font-weight:600;">' + escapeHtml(wc.상태 || '') + '</span>' +
       rolesHtml.replace(/^ · /, ' ') +
       (wc.법정일 ? ' <span style="color:var(--sub);">' + escapeHtml(deadlineLabel) + ' ' + escapeHtml(fmtDateShort_(wc.법정일)) + '</span>' : '') +
       '</div>' +
@@ -13886,7 +13936,7 @@ function nxMdOpenWindow(title, src, opts){
       // [2026.11.01 사실 입력 한 곳 5] 청구 = 이 고객 사건들의 청구액(사건개요.청구액, 처리개요 수금 카드에서 적음) 합 · 미수 = 청구 − 받은 금액
       if (sumEl){
         var paid = payments.filter(function(p){ return Number(p.금액) || 0; }), paidSum = paid.reduce(function(t, p){ return t + (Number(p.금액) || 0); }, 0);
-        var billSum = cases.reduce(function(t, wc){ var ov = wc.사건개요; if (typeof ov === 'string') { try { ov = JSON.parse(ov); } catch (e) { ov = {}; } } return t + (Number(String((ov || {}).청구액 || '').replace(/[^\d]/g, '')) || 0); }, 0);
+        var billSum = cases.reduce(function(t, wc){ if (String(wc.상태 || '').trim() === '취소') return t; /* [2026.12.04 취소 ㉣] 취소 사건 청구액은 미수에 안 넣음 */ var ov = wc.사건개요; if (typeof ov === 'string') { try { ov = JSON.parse(ov); } catch (e) { ov = {}; } } return t + (Number(String((ov || {}).청구액 || '').replace(/[^\d]/g, '')) || 0); }, 0);
         var wn = function(n){ return n.toLocaleString('ko-KR') + '원'; };
         sumEl.textContent = (billSum ? '청구 ' + wn(billSum) + ' · ' : '') + (paid.length ? '받은 금액 ' + wn(paidSum) + ' · ' + paid.length + '건' : (billSum ? '받은 금액 0원' : '')) + (billSum ? ' · ' + (billSum > paidSum ? '미수 ' + wn(billSum - paidSum) : '미수 없음') : '');
       }
@@ -64269,7 +64319,7 @@ function bizJongCalc(i) {
   var EC_CLOSE_ = '<div class="row"><button type="button" class="ghost-btn sm" id="ecSheetClose">닫기</button></div>';
   function ecAllCases_(){ // 진행 중인 사건 목록(이미 받아 둔 것을 씀)
     if (EC_.cases) return Promise.resolve(EC_.cases);
-    return callGas('work_get_cases', {}).then(function(r){ EC_.cases = ((r && r.cases) || []).filter(function(c){ return c.상태 !== '완료'; }).map(function(c){ return { id: c.id, name: c.사건명 || c.고객명 || '' }; }); return EC_.cases; });
+    return callGas('work_get_cases', {}).then(function(r){ EC_.cases = ((r && r.cases) || []).filter(function(c){ return !nxCaseClosed_(c); }).map(function(c){ return { id: c.id, name: c.사건명 || c.고객명 || '' }; }); return EC_.cases; });
   }
   function ecShowTag_(mid){
     var d = EC_.data, opts = d.cases.concat(d.others || []);
@@ -67738,6 +67788,7 @@ function bizJongCalc(i) {
         <li><b>세부 할 일(하위업무)을 추가하려면</b>: 사건 상세에서 "➕ 하위업무"를 누르고 제목·마감일을 입력합니다.</li>
         <li><b>하위업무 안에 또 하위업무를 넣으려면</b>: 그 하위업무의 "+ 하위"를 누릅니다.</li>
         <li><b>사건을 완료 처리하려면</b>: 상세에서 상태를 "완료"로 바꿉니다(증빙이나 보고서가 안 갖춰졌으면 확인창이 한 번 뜨지만, 그래도 진행은 됩니다).</li>
+        <li><b>사건 상태 넷</b>: 진행(일하는 중) · 보류(잠시 멈춤 — 기한은 그대로 알림) · 완료(일을 끝냄 — 기한이 완료일로 바뀜) · 취소(의뢰 철회·수임 안 함 등으로 끝냄). 상태를 "취소"로 바꾸면 사유 한 줄(비워도 됨)을 묻고, 작업일지에 남깁니다. 취소한 사건은 기한 알림·아침 브리핑·텔레그램 「마감」·달력·넥스 미리 읽기에서 빠지고 남은 질문이 닫히며, 청구액은 미수에서 빠집니다. 법정일·폴더·대화·수금 기록은 그대로이고, 다시 "진행"으로 바꾸면 되살아납니다(작업일지에 「취소 되돌림」). 목록 위 「상태」에서 취소만 골라 볼 수 있습니다.</li>
         <li><b>사건을 지우려면</b>: 상세 패널의 🗑을 누릅니다.</li>
         <li><b>고객 정보를 빠르게 보려면</b>: 상세 패널의 👤을 누릅니다(고객 화면을 따로 열지 않아도 됩니다).</li>
       </ul>
@@ -69797,7 +69848,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     });
     // [2026.10.20] 세무사님 "사건들이 정렬이 되지 않아 스크롤이 의미가 없다"·"진행구분 이후에 의뢰인 기준으로" — 시트 행 순서 그대로 나오던 것을
     // ① 진행구분(작업관리 WORK_STATUS_OPTIONS 순서: 진행 → 보류 → 완료, 그 밖의 값은 완료 앞) ② 의뢰인(고객명) 가나다 ③ 사건명 순으로.
-    var rank = function(st){ return st === '진행' ? 0 : st === '보류' ? 1 : st === '완료' ? 3 : 2; };
+    var rank = function(st){ return st === '진행' ? 0 : st === '보류' ? 1 : st === '완료' ? 3 : st === '취소' ? 4 : 2; };
     var ko = function(a, b){ return String(a || '').localeCompare(String(b || ''), 'ko'); };
     cases.sort(function(a, b){
       return (rank(a.상태) - rank(b.상태)) || ko(a.고객명 || a.납세자, b.고객명 || b.납세자) || ko(a.사건명, b.사건명);
@@ -71074,7 +71125,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
         // [2026.10.21 넥스 하나로] 채팅으로 넣은 답 — 같은 사건의 처리 화면이 열려 있으면 칸 채우기를 다시 돌려 질문 목록을 맞춘다
         if (ok && a.kind === 'caseproc_answer' && typeof NXAI_CP_ACTIVE_ !== 'undefined'){ var cpSt = NXAI_CP_ACTIVE_.filter(function(s){ return s.caseId === a.caseId && !s.running && s.bubble && document.body.contains(s.bubble); }).pop(); if (cpSt){ cpSt.lightOverview = true; nxAiCaseProcLoop_(cpSt, 0).then(function(){ cpSt.lightOverview = false; return cpSt.waiting ? cpSt.resume() : nxAiCaseProcFoot_(cpSt); }).catch(function(){ cpSt.lightOverview = false; }); } } // [2026.10.22] 넥스가 기다리던 답이면 이어서 진행 · [2026.10.23 ㅅ12차] 가벼운 ③
         if (ok && /^(booking_)/.test(a.kind) && typeof initBooking === 'function' && document.getElementById('view-booking') && document.getElementById('view-booking').classList.contains('active')) initBooking();
-        if (ok && a.kind === 'case_update' && typeof initWorkManage === 'function' && document.getElementById('view-workmanage') && document.getElementById('view-workmanage').classList.contains('active')) initWorkManage();
+        if (ok && (a.kind === 'case_update' || a.kind === 'case_cancel') && typeof initWorkManage === 'function' && document.getElementById('view-workmanage') && document.getElementById('view-workmanage').classList.contains('active')) initWorkManage();
       }).catch(function(err){
         finish('실행하지 못했습니다: ' + (err && err.message ? err.message : err), false);
       });
@@ -71914,7 +71965,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
         if (narrowed.length) hits = narrowed;
       }
       if (hits.length > 1){
-        var open = hits.filter(function(c){ return c.상태 !== '완료'; });
+        var open = hits.filter(function(c){ return !nxCaseClosed_(c); });
         if (open.length) hits = open;
       }
       return { list: hits };
@@ -71979,7 +72030,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       if (found.list.length === 1) return onOne(found.list[0]);
       if (!found.list.length) return null;
       return { md: '어느 사건인지 골라 주세요(' + what + ').', note: '[⚡바로 처리] 사건 후보 ' + found.list.length + '건 — 선택 대기',
-        choices: found.list.slice(0, 8).map(function(c){ return { label: (c.사건명 || c.고객명) + (c.상태 === '완료' ? ' (완료)' : ''), run: function(){ return onOne(c); } }; }) };
+        choices: found.list.slice(0, 8).map(function(c){ return { label: (c.사건명 || c.고객명) + (nxCaseClosed_(c) ? ' (' + c.상태 + ')' : ''), run: function(){ return onOne(c); } }; }) };
     };
     if (intent.kind === 'open'){
       var needsCase = ['casehandling', 'ledger', 'lawsearch', 'docs', 'taxcalc', 'print', 'reportwriter', 'workmanage'].indexOf(intent.view) !== -1;
@@ -72132,7 +72183,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
         var today = nxAiTodayStr_();
         var bk = rs[0].bookings.filter(function(b){ return b.status === '확정' && b.reservedDate === today; }).sort(function(a, b){ return String(a.reservedTime).localeCompare(String(b.reservedTime)); });
         var waiting = rs[0].bookings.filter(function(b){ return b.status !== '확정' && b.status !== '거절' && b.status !== '취소'; });
-        var open = rs[1].cases.filter(function(k){ return k.상태 !== '완료' && k.법정일; });
+        var open = rs[1].cases.filter(function(k){ return !nxCaseClosed_(k) && k.법정일; });
         var dueToday = open.filter(function(k){ return k.법정일 === today; });
         var over = open.filter(function(k){ return k.법정일 < today; });
         var md = '**오늘(' + today + ') 예약 ' + bk.length + '건**' + (bk.length ? '\n\n' + nxAiMdTable_(['시간', '이름', '유형'], bk.map(function(b){ return [b.reservedTime, b.name, b.type]; })) : '')
@@ -72151,7 +72202,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
         var today = nxAiTodayStr_();
         var limit = new Date(); limit.setDate(limit.getDate() + 14);
         var limitStr = limit.getFullYear() + '-' + String(limit.getMonth() + 1).padStart(2, '0') + '-' + String(limit.getDate()).padStart(2, '0');
-        var open = (res.cases || []).filter(function(c){ return c.상태 !== '완료'; });
+        var open = (res.cases || []).filter(function(c){ return !nxCaseClosed_(c); });
         if (intent.kind === 'active'){
           var act = open.filter(function(c){ return c.상태 === '진행'; });
           var actDue = act.filter(function(c){ return c.법정일; }).sort(function(a, b){ return String(a.법정일).localeCompare(String(b.법정일)); })[0];
@@ -72469,7 +72520,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       if (a){
         var t = nxAiNorm_(a);
         var hits = cases.filter(function(c){ return [c.사건명, c.고객명, c.납세자].some(function(n){ n = nxAiNorm_(n); return n.length >= 2 && t.indexOf(n) !== -1; }); });
-        if (hits.length > 1){ var open = hits.filter(function(c){ return c.상태 !== '완료'; }); if (open.length) hits = open; }
+        if (hits.length > 1){ var open = hits.filter(function(c){ return !nxCaseClosed_(c); }); if (open.length) hits = open; }
         if (hits.length) return { list: hits, named: true };
       }
       if (nxAiConv.caseId){ var cur = cases.filter(function(c){ return c.id === nxAiConv.caseId; })[0]; if (cur) return { list: [cur], named: false }; }
@@ -72511,7 +72562,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       if (found.list.length === 1) return fn(found.list[0]);
       if (!found.list.length) return { md: '진행 중인 사건이 없습니다 — 사건 이름을 함께 적어 주세요. 예: `/' + c.name + ' 홍길동`', note: '[⚡명령 /' + c.name + '] 사건 없음' };
       return { md: (found.named ? '이름이 맞는 사건이 ' + found.list.length + '건입니다. ' : '') + '어느 사건인지 골라 주세요(' + what + ').', note: '[⚡명령 /' + c.name + '] 사건 고르기',
-        choices: found.list.slice(0, 12).map(function(k){ return { label: (k.사건명 || k.고객명) + (k.상태 === '완료' ? ' (완료)' : ''), run: function(){ return fn(k); } }; }) };
+        choices: found.list.slice(0, 12).map(function(k){ return { label: (k.사건명 || k.고객명) + (nxCaseClosed_(k) ? ' (' + k.상태 + ')' : ''), run: function(){ return fn(k); } }; }) };
     };
     if (c.run === 'help') return local(function(){ return { md: c.md || nxAiCmdHelpMd_(), note: '[⚡명령 /도움] 명령 목록' }; });
     if (c.run === 'nexdirect'){
@@ -72845,7 +72896,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
         var hits = all.filter(function(c){ return [c.사건명, c.고객명, c.납세자].some(function(n){ n = nxAiNorm_(n); return n.length >= 2 && (n.indexOf(k) !== -1 || k.indexOf(n) !== -1); }); });
         var exact = hits.filter(function(c){ return [c.사건명, c.고객명, c.납세자].some(function(n){ return nxAiNorm_(n) === k; }); });
         if (exact.length) hits = exact;
-        if (hits.length > 1){ var open = hits.filter(function(c){ return c.상태 !== '완료'; }); if (open.length) hits = open; }
+        if (hits.length > 1){ var open = hits.filter(function(c){ return !nxCaseClosed_(c); }); if (open.length) hits = open; }
         if (hits.length === 1) return Object.assign({ named: nm }, hits[0]);
         if (hits.length > 1) return { choices: hits.slice(0, 8), named: nm };
         var cur = fallback();
@@ -72894,7 +72945,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
         var ask = c.none ? '말씀에 적으신 「' + c.named + '」 사건을 찾지 못했습니다 — 새 사건이면 사건 목록에서 먼저 만들어 주시고, 지금 연결된 사건으로 맡길지 골라 주세요(위쪽 🔗 사건 연결로 다른 사건도 고를 수 있습니다).'
           : (c.named ? '「' + c.named + '」 이름에 맞는 사건이 ' + c.choices.length + '건입니다 — 어느 사건을 맡을지 골라 주세요.' : '어느 사건을 맡을지 골라 주세요.');
         nxAiRenderLocal_(bubble, { md: ask, note: '[🤖 사건 맡기] 사건 후보 ' + c.choices.length + '건 — 선택 대기',
-          choices: c.choices.map(function(k){ return { label: (k.사건명 || k.고객명) + (k.상태 === '완료' ? ' (완료)' : ''), run: function(){ go(k); return null; } }; }) }, text);
+          choices: c.choices.map(function(k){ return { label: (k.사건명 || k.고객명) + (nxCaseClosed_(k) ? ' (' + k.상태 + ')' : ''), run: function(){ go(k); return null; } }; }) }, text);
         return;
       }
       if (!c){ // [2026.11.14] 일반 대화에서 이름 없이 "이 사건" — 말없이 정하지 않고 되묻는다
@@ -78695,7 +78746,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       if (!out.length && Array.isArray(nxWait_.cases)){
         var today = new Date(); today.setHours(0, 0, 0, 0);
         var lim = new Date(today.getTime() + 14 * 86400000), d2 = function(d){ return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); };
-        nxWait_.cases.filter(function(c){ return c && c.상태 !== '완료' && c.상태 !== '보류' && c.법정일 && String(c.법정일) <= d2(lim); })
+        nxWait_.cases.filter(function(c){ return c && !nxCaseClosed_(c) && c.상태 !== '보류' && c.법정일 && String(c.법정일) <= d2(lim); })
           .sort(function(a, b){ return String(a.법정일).localeCompare(String(b.법정일)); }).slice(0, 6)
           .forEach(function(c){ out.push({ t: '마감 임박 — ' + (c.사건명 || '') + ' (' + String(c.법정일).slice(0, 10) + ')', go: function(){ nxCaseJump_('casehandling', c.id); } }); });
       }

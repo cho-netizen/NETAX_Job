@@ -1,4 +1,7 @@
 <script>
+  // [2026.12.04 취소] 사건 상태 넷(진행·보류·완료·취소). 「끝난 사건」 = 완료 또는 취소 — 화면도 이 한 함수로만 센다(서버 caseClosed_와 같은 잣대). '완료'와 직접 견주지 말 것.
+  window.NX_CASE_STATUS_ = ['진행', '보류', '완료', '취소'];
+  window.nxCaseClosed_ = function(c){ var s = String((c && typeof c === 'object') ? (c.상태 || '') : (c || '')).trim(); return s === '완료' || s === '취소'; };
   // [2026.10.22 작업 기록부] 증빙 표시 바뀜(확보·미확보·추가·삭제) — 사건 기록부 한 줄. 증빙관리(docs)·사건처리(casehandling) 화면이 같이 쓰는 공용 도우미라 늘 먼저 읽히는 이 파일에 둔다
   // [2026.10.22 먼저 말 걸기] 세무사님 "중요한 순간…이라면 AI가 먼저 말을 걸어도 되겠지" — GAS가 규칙으로 알아챈 순간(0원)을 채팅창에 넥스 말로 남기고, AI 창이 닫혀 있으면 작은 알림
   window.nxNexSay_ = function(text){ try { if (!text) return; if (typeof nxAiAppendBubble_ !== 'function' || typeof nxAiConv === 'undefined'){ if (typeof toast === 'function') toast('⚠ ' + text); if (typeof window.chGasReloadNow_ === 'function') window.chGasReloadNow_(); return; } var msg = { role: 'assistant', content: '🤖 넥스(먼저 드리는 말씀): ' + text }; nxAiConv.messages.push(msg); var b = nxAiAppendBubble_('assistant', msg.content); if (b) b._nxMsgRef = msg; if (typeof nxAiScheduleSave_ === 'function') nxAiScheduleSave_(); var side = document.getElementById('sideAI'); if ((!side || !side.classList.contains('expanded')) && typeof toast === 'function') toast('⚠ ' + text); if (typeof window.chGasReloadNow_ === 'function') window.chGasReloadNow_(); } catch (e) {} }; // AI 창을 안 여셔도 알림 글 그대로 + 사건 화면 GAS 알림 칸 갱신

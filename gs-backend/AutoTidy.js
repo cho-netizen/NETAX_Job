@@ -85,7 +85,7 @@ function atNeedsTidy_(name, dir) { // 처음 보는 폴더·이미 들어와 있
 // 서류 변동 감시(cpWatchCase_)가 부른다 — changes는 이번 대조의 변동, first면 처음 대조(files 전부를 봄). 완료 사건은 손대지 않음
 function atWatchNote_(c, files, changes, first) {
   try {
-    if (!c || String(c.상태 || '') === '완료') return 0;
+    if (!c || caseClosed_(c)) return 0;
     const byDir = {};
     if (first) (files || []).forEach(function (f) { if (f && f.id && atNeedsTidy_(f.name, f.dir) && !byDir[f.dir || '']) byDir[f.dir || ''] = f.id; });
     (changes || []).forEach(function (x) {

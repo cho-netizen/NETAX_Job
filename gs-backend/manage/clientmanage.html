@@ -490,7 +490,7 @@
         } else closeClientQuickView_(true);
       }
       callGas('work_get_cases', {}).then(function(wr){
-        var active = (wr.cases || []).filter(function(wc){ return wc.고객ID === c.id && wc.상태 !== '완료'; }).map(function(wc){ return wc.사건명; });
+        var active = (wr.cases || []).filter(function(wc){ return wc.고객ID === c.id && !nxCaseClosed_(wc); }).map(function(wc){ return wc.사건명; });
         if (!active.length) { sendDelete_(); return; }
         // [2026.09 버그수정] 진행 중인 사건이 있는 고객을 경고 없이 지우면 그 사건의
         // 고객 연결이 끊겨 "빠른보기"가 에러를 냈다 — 한 번 더 명확히 확인받는다.
@@ -725,7 +725,7 @@
       '<div class="log-date" style="flex:0 0 58px;">' + escapeHtml(wc.의뢰일 ? fmtDateShort_(wc.의뢰일) : '') + '</div>' +
       '<div class="log-text" style="flex:1 1 auto; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="' + escapeHtml(wc.사건명 || '') + '">' +
       '<b>' + escapeHtml(wc.사건명 || '') + '</b> <span style="color:var(--sub);">' + escapeHtml(semokLabel) + (wc.업무유형 ? '·' + escapeHtml(wc.업무유형) : '') + '</span>' +
-      ' <span style="color:' + (wc.상태 === '완료' ? '#0D1B3D' : 'var(--navy)') + '; font-weight:600;">' + escapeHtml(wc.상태 || '') + '</span>' +
+      ' <span style="color:' + (nxCaseClosed_(wc) ? '#0D1B3D' : 'var(--navy)') + '; font-weight:600;">' + escapeHtml(wc.상태 || '') + '</span>' +
       rolesHtml.replace(/^ · /, ' ') +
       (wc.법정일 ? ' <span style="color:var(--sub);">' + escapeHtml(deadlineLabel) + ' ' + escapeHtml(fmtDateShort_(wc.법정일)) + '</span>' : '') +
       '</div>' +
@@ -765,7 +765,7 @@
       // [2026.11.01 사실 입력 한 곳 5] 청구 = 이 고객 사건들의 청구액(사건개요.청구액, 처리개요 수금 카드에서 적음) 합 · 미수 = 청구 − 받은 금액
       if (sumEl){
         var paid = payments.filter(function(p){ return Number(p.금액) || 0; }), paidSum = paid.reduce(function(t, p){ return t + (Number(p.금액) || 0); }, 0);
-        var billSum = cases.reduce(function(t, wc){ var ov = wc.사건개요; if (typeof ov === 'string') { try { ov = JSON.parse(ov); } catch (e) { ov = {}; } } return t + (Number(String((ov || {}).청구액 || '').replace(/[^\d]/g, '')) || 0); }, 0);
+        var billSum = cases.reduce(function(t, wc){ if (String(wc.상태 || '').trim() === '취소') return t; /* [2026.12.04 취소 ㉣] 취소 사건 청구액은 미수에 안 넣음 */ var ov = wc.사건개요; if (typeof ov === 'string') { try { ov = JSON.parse(ov); } catch (e) { ov = {}; } } return t + (Number(String((ov || {}).청구액 || '').replace(/[^\d]/g, '')) || 0); }, 0);
         var wn = function(n){ return n.toLocaleString('ko-KR') + '원'; };
         sumEl.textContent = (billSum ? '청구 ' + wn(billSum) + ' · ' : '') + (paid.length ? '받은 금액 ' + wn(paidSum) + ' · ' + paid.length + '건' : (billSum ? '받은 금액 0원' : '')) + (billSum ? ' · ' + (billSum > paidSum ? '미수 ' + wn(billSum - paidSum) : '미수 없음') : '');
       }

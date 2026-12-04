@@ -41,6 +41,7 @@ function env() {
 console.log('T1. 텔레그램 — 「오늘 일정은?」·「내일」·사건 이름만');
 {
   const E = env(); const ctx = E.ctx;
+  load(ctx, [['Code.js', 'caseClosed_']]); // [2026.12.04 취소] 끝난 사건 잣대
   vm.runInContext(src['Telegram.js'], ctx);
   ctx.work_getCases = () => ({ cases: [{ id: 'k1', 사건명: '홍길동(홍부친)_상속_세무조사', 고객명: '홍길동', 상태: '진행', 법정일: '2026-12-04' }, { id: 'k2', 사건명: '김영희(김영희)_양도_신고', 고객명: '김영희', 상태: '진행', 세목: 'transfer', 법정일: '2026-12-03' }] });
   ctx.booking_getBookings = () => ({ bookings: [{ status: '확정', reservedDate: '2026-12-03', reservedTime: '14:00', name: '박민수' }, { status: '확정', reservedDate: '2026-12-04', reservedTime: '10:00', name: '김영희' }] });
@@ -184,6 +185,7 @@ console.log('B4. 사건폴더 조사 — 파일 이름에서 이름 찾기(GAS, 
 console.log('소통 이음매 — 배포 직후 점검 새 줄');
 {
   const E = env(); const ctx = E.ctx;
+  load(ctx, [['Code.js', 'caseClosed_']]); // [2026.12.04 취소] 끝난 사건 잣대
   vm.runInContext(src['Telegram.js'], ctx);
   ctx.work_getCases = () => ({ cases: [] }); ctx.toolLookupCalendarEvents = () => ({ 일정: [] });
   load(ctx, [['Code.js', 'cpNexMomentGas_'], ['Code.js', 'cpNexMomentWake_'], ['AutoWatch.js', 'nrChanges_'], ['CaseLedger.js', 'LEDGER_DOC_NAMED_', 1], ['CaseLedger.js', 'LEDGER_DOC_GUESS_', 1], ['CaseLedger.js', 'ledgerDocGuess_'], ['CaseLedger.js', 'ledgerDocRoles_'],

@@ -88,7 +88,7 @@ vm.createContext(ctx);
 const parts = [
   pickVar(/^var CASEPROC_SKIP_DIR_RE_/), pickVar(/^var CP_PREREAD_SINCE_/), pickVar(/^var CP_WATCH_PENDING_/),
   ...['tcBlandName_', 'caseProcScanBase_', 'caseProcScanSerial_', 'caseProcFolderRule_', 'caseIsFiledReturnFolder_', 'tcIsSubmitDir_', 'caseProcRefDirName_', 'tcIsOrigPhotoDir_', 'tcFolderKey_',
-    'caseProcNow_', 'cpNexWroteSame_', 'cpWatchCaseOf_', 'cpWatchPending_', 'cpPrereadInCases_', 't6CaseFolderOf_', 'cpWatchCase_', 'cpWatchTick_', 'cpPrereadTick'].map(pick),
+    'caseClosed_', 'caseProcNow_', 'cpNexWroteSame_', 'cpWatchCaseOf_', 'cpWatchPending_', 'cpPrereadInCases_', 't6CaseFolderOf_', 'cpWatchCase_', 'cpWatchTick_', 'cpPrereadTick'].map(pick),
   fs.readFileSync(path.join(G, 'AutoTidy.js'), 'utf8')
 ];
 vm.runInContext(parts.join('\n'), ctx);

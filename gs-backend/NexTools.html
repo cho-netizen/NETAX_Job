@@ -3459,7 +3459,7 @@
     input_schema: {
       type: 'object',
       properties: {
-        status: { type: 'string', enum: ['진행', '보류', '완료'], description: '이 상태인 사건만(선택)' },
+        status: { type: 'string', enum: ['진행', '보류', '완료', '취소'], description: '이 상태인 사건만(선택) — 취소 = 의뢰 철회·수임 안 함 등으로 끝낸 사건' },
         customerName: { type: 'string', description: '고객명으로 필터링(선택, 부분일치)' }
       }
     }
@@ -3484,14 +3484,15 @@
   },
   {
     name: 'update_work_case_status',
-    description: '작업관리에 등록된 사건의 진행 상태(진행/보류/완료)를 바꾼다. "이 사건 완료 처리해줘"처럼 요청했을 때 써라. 어느 사건인지는 caseId(list_work_cases로 얻은 값) 또는 customerName+caseName으로 특정한다 — 둘 다 없으면 지금 보고 있는 폴더를 기준으로 찾는다.',
+    description: '작업관리에 등록된 사건의 진행 상태(진행/보류/완료/취소)를 바꾼다. 취소는 바로 하지 않고 [실행] 확인 카드로 간다(세무사님이 눌러야 바뀜 — 사유는 cancelReason). "이 사건 완료 처리해줘"처럼 요청했을 때 써라. 어느 사건인지는 caseId(list_work_cases로 얻은 값) 또는 customerName+caseName으로 특정한다 — 둘 다 없으면 지금 보고 있는 폴더를 기준으로 찾는다.',
     input_schema: {
       type: 'object',
       properties: {
         caseId: { type: 'string', description: '사건 id(선택, list_work_cases 결과의 id)' },
         customerName: { type: 'string', description: '고객명(caseId 없을 때 사건을 찾는 데 사용, 선택)' },
         caseName: { type: 'string', description: '사건명(caseId 없을 때 사건을 찾는 데 사용, 선택)' },
-        status: { type: 'string', enum: ['진행', '보류', '완료'], description: '바꿀 상태' }
+        status: { type: 'string', enum: ['진행', '보류', '완료', '취소'], description: '바꿀 상태' },
+        cancelReason: { type: 'string', description: '취소일 때 사유 한 줄(선택 — 고객 철회·수임 안 함·중복 사건 등)' }
       },
       required: ['status']
     }

@@ -91,7 +91,7 @@
       // 사건명이 남고 그 사건 작업일지에 요약이 붙으며, 개요 📝 메모의 「🎙 보관함 녹음 가져오기」로 사건 폴더에 옮길 수 있다(Consult.js)
       nxCm_.cases = (r && r.cases || []).filter(function(c){ return c.폴더ID || String(c.업무유형 || '') === '상담'; }).map(function(c){
         return { id: c.id, name: String(c.사건명 || ''), client: String(c.고객명 || ''), payer: String(c.납세자 || ''), status: String(c.상태 || ''), mod: String(c.수정일 || c.생성일 || '') };
-      }).sort(function(a, b){ var da = a.status === '완료' ? 1 : 0, db = b.status === '완료' ? 1 : 0; return da - db || b.mod.localeCompare(a.mod); });
+      }).sort(function(a, b){ var da = nxCaseClosed_(a.status) ? 1 : 0, db = nxCaseClosed_(b.status) ? 1 : 0; return da - db || b.mod.localeCompare(a.mod); });
       return nxCm_.cases;
     });
   }
@@ -106,7 +106,7 @@
       if (hay.indexOf(q) !== -1) score += 8;
       var common = 0; for (var i = 0; i < q.length; i++) if (hay.indexOf(q[i]) !== -1) common++;
       score += common / Math.max(q.length, 1) * 4;
-      if (c.status === '완료') score -= 1;
+      if (nxCaseClosed_(c.status)) score -= 1;
       return { c: c, score: score };
     }).filter(function(x){ return x.score >= 4; }).sort(function(a, b){ return b.score - a.score; }).slice(0, 3).map(function(x){ return x.c; });
   }

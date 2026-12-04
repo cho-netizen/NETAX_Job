@@ -8939,6 +8939,15 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
       if (block.name === 'update_work_case_status') {
         const input = block.input || {};
         const targetPath = (body.context && Array.isArray(body.context.currentPath)) ? body.context.currentPath : [];
+        // [2026.12.04 취소 ㉤] 넥스가 사건을 취소로 바꾸는 것은 사건 삭제와 같은 무게 — 바로 하지 않고 [실행] 확인 카드로(카드 글은 서버가 실제 사건으로 만듦)
+        if (String(input.status || '').trim() === '취소') {
+          const rc = work_resolveCase_(input, targetPath);
+          if (rc.error) return { type: 'tool_result', tool_use_id: block.id, content: JSON.stringify(rc) };
+          const cid = rc.row[rc.col.id], why = String(input.cancelReason || '').trim().slice(0, 200);
+          if (String(rc.row[rc.col.상태] || '').trim() === '취소') return { type: 'tool_result', tool_use_id: block.id, content: JSON.stringify({ success: true, note: '이미 취소 상태인 사건이다.' }) };
+          return aiConfirmToolCard_(block, clientActions, 'case_cancel', '사건 취소', 'work_update_case', { id: cid, 상태: '취소', 취소사유: why },
+            '사건 「' + String(rc.row[rc.col.사건명] || cid) + '」을(를) 취소로 둡니다' + (why ? '(사유: ' + why + ')' : '') + ' — 기한 알림·달력에서 빠지고 남은 질문이 닫힙니다. 폴더·대화·수금 기록은 그대로입니다.');
+        }
         const resultObj = toolUpdateWorkCaseStatus(input, targetPath);
         if (resultObj && resultObj.success) clientActions.push({ type: 'work_manage_changed' });
         return { type: 'tool_result', tool_use_id: block.id, content: JSON.stringify(resultObj) };
@@ -10132,7 +10141,7 @@ function todoList_() {
   const _t0 = Date.now(), _ms = {}; let _tp = _t0; const _lap = function (k) { const n = Date.now(); _ms[k] = n - _tp; _tp = n; };
   const tz = 'Asia/Seoul', today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd'), in3 = Utilities.formatDate(new Date(Date.now() + 3 * 86400000), tz, 'yyyy-MM-dd');
   let cases = []; try { const r = work_getCases({}); const o = r && r.getContent ? JSON.parse(r.getContent()) : r; cases = (o && o.cases) || []; } catch (e) { cases = []; } _lap('사건목록');
-  const open = cases.filter(function (c) { return c.상태 !== '완료'; });
+  const open = cases.filter(function (c) { return !caseClosed_(c); });
   const pick = function (c) { return { caseId: c.id, 사건: String(c.사건명 || c.고객명 || ''), 법정일: String(c.법정일 || '') }; };
   const out = { at: Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm'), 마감: [], 지남: [], 오늘예약: [], 넥스질문: [], 고객서류: [], 확인요청: 0, 긴급요청: 0, 카카오오류: 0, 알림대기: [] };
   open.filter(function (c) { return c.상태 !== '보류' && c.법정일 && !/상담|자문/.test(String(c.업무유형 || '')); }).sort(function (a, b) { return String(a.법정일).localeCompare(String(b.법정일)); }).forEach(function (c) { // [2026.10.31] 세무사님 "권장안대로" — 상담·자문은 법정 신고기한이 없어 '기한 지남·마감'에서 뺀다(그 날짜는 약속일)
@@ -13343,7 +13352,7 @@ function client_deleteNumericNameClients(params) {
     const workCol = work_colMap_(workData[0]);
     const activeClientIds = {};
     for (let i = 1; i < workData.length; i++) {
-      if (String(workData[i][workCol.상태] || '') !== '완료') activeClientIds[String(workData[i][workCol.고객ID])] = true;
+      if (!caseClosed_(workData[i][workCol.상태])) activeClientIds[String(workData[i][workCol.고객ID])] = true;
     }
 
     const sheets = client_getSheets_();
@@ -13851,7 +13860,7 @@ function client_deleteClient(params) {
       const workCol = work_colMap_(workData[0]);
       const activeCases = [];
       for (let i = 1; i < workData.length; i++) {
-        if (workData[i][workCol.고객ID] === params.id && workData[i][workCol.상태] !== '완료') {
+        if (workData[i][workCol.고객ID] === params.id && !caseClosed_(workData[i][workCol.상태])) {
           activeCases.push(workData[i][workCol.사건명]);
         }
       }
@@ -17479,18 +17488,31 @@ function work_updateCase0_(params) {
       } catch (e) { /* 납세자 동기화 실패해도 저장은 계속 */ }
     }
     const wasCompleted = row[col.상태] === '완료'; // 아래서 덮어쓰기 전에 미리 기억해둔다
+    const oldStatus = String(row[col.상태] || '').trim(); // [2026.12.04 취소] 끝난 사건(완료·취소)으로 바뀌는 순간을 보려고
     const oldSemok = row[col.세목]; // 세목이 실제로 바뀌었는지 판단하려고 덮어쓰기 전에 기억해둔다
     ['고객명', '사건명', '담당자', '상태', '납세자', '개요', '처리방향', '처리대상', 'my_report_id'].forEach(function (key) {
       if (params[key] !== undefined) row[col[key]] = String(params[key]).trim();
     });
     // [2026.10.27 T6 4단계] 상태가 '완료'로 바뀌는 순간 시험 서비스 로봇 계정의 폴더 공유를 거둔다(사건처리 때만 공유 — 세무사님 10-27). 실패해도 사건 저장은 막지 않는다
-    if (!wasCompleted && String(row[col.상태] || '') === '완료' && typeof t6UnshareCaseFolder_ === 'function') { try { t6UnshareCaseFolder_({ id: params.id, 폴더ID: row[col.폴더ID], 사건명: row[col.사건명] }, '사건 완료'); } catch (e) { console.log('T6 공유 거두기 실패: ' + (e && e.message || e)); } }
+    if (!caseClosed_(oldStatus) && caseClosed_(row[col.상태]) && typeof t6UnshareCaseFolder_ === 'function') { try { t6UnshareCaseFolder_({ id: params.id, 폴더ID: row[col.폴더ID], 사건명: row[col.사건명] }, '사건 ' + String(row[col.상태]).trim()); } catch (e) { console.log('T6 공유 거두기 실패: ' + (e && e.message || e)); } }
     // 작업일지는 하위업무처럼 배열 통째로 다시 저장한다(화면에서 항목을 더하거나 지운 뒤
     // 전체 배열을 그대로 보내는 방식 — work_saveTree_와 같은 방식이라 별도 액션을 안 만들었다).
     if (params.작업일지 !== undefined) {
       let workLog = params.작업일지;
       if (typeof workLog === 'string') { try { workLog = JSON.parse(workLog); } catch (e) { workLog = null; } }
       if (Array.isArray(workLog)) row[col.작업일지] = JSON.stringify(workLog);
+    }
+    // [2026.12.04 취소 ㉢] 취소로 바꾸는 순간 — 남은 질문을 닫고(완료와 같게), 작업일지에 「사건 취소 — 사유」 한 줄. 취소에서 되돌리면 그것도 한 줄.
+    if (params.상태 !== undefined && String(row[col.상태] || '').trim() !== oldStatus && (oldStatus === '취소' || String(row[col.상태] || '').trim() === '취소')) {
+      const toCancel = String(row[col.상태] || '').trim() === '취소';
+      if (toCancel) { try { if (typeof ledgerCloseAllOpen_ === 'function') ledgerCloseAllOpen_(params.id, '사건 취소', '세무사님'); } catch (e) {} }
+      try {
+        let lg = []; try { lg = JSON.parse(row[col.작업일지] || '[]') || []; } catch (e) { lg = []; }
+        if (!Array.isArray(lg)) lg = [];
+        const why = String(params.취소사유 || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+        lg.push({ id: 'log_' + Date.now(), date: Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd'), text: toCancel ? '사건 취소' + (why ? ' — ' + why : '') : '취소 되돌림 → ' + String(row[col.상태] || '').trim(), dueDate: '' });
+        row[col.작업일지] = JSON.stringify(lg);
+      } catch (e) { console.log('취소 작업일지 실패: ' + (e && e.message || e)); }
     }
     if (params.법령예규판례 !== undefined) {
       let precedents = params.법령예규판례;
@@ -17979,8 +18001,14 @@ function work_deleteSubtask(params) {
 // 크다) — 성공 여부를 반환해서 호출부가 사용자에게 경고할 수 있게 한다.
 // [2026.11.03] 세무사님 "권장안대로 하자"(저장 기다림 전수조사 ④) — 사건·하위업무를 저장할 때마다 이 사건 달력 일정을 전부 지우고 다시 만들어(잠금 안에서 몇 초)
 //  상태·메모만 고쳐도 저장이 느렸다. 달력에 들어갈 일정 목록(제목·날짜)을 저장 전후로 견줘, 달라졌을 때만 뒤에서(BgQueue.js case_calendar) 맞춘다.
+// [2026.12.04] 세무사님 「사건 진행,보류,완료가 있는데, 취소로 분류할 수 있는 기능이 없다」 → 「권커푸배」(계획서 _기록/사건상태_취소_계획서_20261204.html).
+//  사건 상태는 넷(진행·보류·완료·취소). 「끝난 사건」(기한 알림·미리 읽기·넥스 깨우기·브리핑·진행 중 고객 등에서 빠짐)은 완료 또는 취소 — 이 한 함수로만 센다.
+//  예전엔 약 90곳이 「완료가 아니면 진행 중」으로 따로 세어, 상태를 하나 더하면 그 사건이 진행 중으로 잡혔다. 새로 짜는 코드도 '완료'와 직접 견주지 말고 이 함수를 쓴다(이음매 점검이 셈).
+var CASE_STATUS_LIST_ = ['진행', '보류', '완료', '취소'];
+function caseClosed_(c) { const s = String((c && typeof c === 'object') ? (c.상태 || '') : (c || '')).trim(); return s === '완료' || s === '취소'; }
 function work_calSig_(caseObj) {
   if (!caseObj) return '[]';
+  if (String(caseObj.상태 || '').trim() === '취소') return '["취소"]'; // [2026.12.04 취소 ㉡] 취소 사건은 달력에서 지움 — 서명이 바뀌어 뒤에서 맞춤
   const holdPrefix = caseObj.상태 === '보류' ? '[보류] ' : '';
   const label = holdPrefix + (caseObj.사건명 || caseObj.고객명 || '');
   const ev = [];
@@ -18004,6 +18032,7 @@ function work_syncCaseCalendar_(caseObj) {
     work_deleteEventsByTag_(cal, tag);
     // [2026-11-13 4차 39] 가상·모의·시험 사건은 달력에 올리지 않는다(11-12 낮 「가상 사건은 기한·알림에서 뺀다」와 같은 잣대 awVirtual_) — 세무사님 실제 달력에 「[NX] 가상3차… 법정기한」이 쌓였다. 이미 올라간 것은 위 줄에서 지워짐
     if (typeof awVirtual_ === 'function' && awVirtual_(caseObj)) return true;
+    if (String(caseObj.상태 || '').trim() === '취소') return true; // [2026.12.04 취소 ㉡] 법정일은 시트에 그대로 두고 달력 일정만 지움 — 다시 진행으로 돌리면 다시 올라감
 
     // [2026.09] 사건명 자체가 이미 고객명을 포함하므로("홍길동_양도_신고") 따로 붙이지 않는다.
     // [2026.09 버그수정] "보류" 상태 사건도 진행 사건과 똑같은 제목으로 캘린더에 떠서 구분이
@@ -18026,7 +18055,7 @@ function work_syncCaseCalendar_(caseObj) {
       }
     });
     // [2026.11.04 혼자 도는 ③] 판정이 셈한 법정기한(사건 기록부 autoDeadlines, AutoWatch.js가 모음) — 잠정이면 표시
-    try { if (caseObj.상태 !== '완료') { const svd = caseProcLoad_(caseObj.id) || {}; (svd.autoDeadlines || []).forEach(function (d) { if (d && d.날짜 && d.날짜 !== caseObj.법정일) work_createAllDayEvent_(cal, '[NX] ' + label + ' — ' + String(d.이름 || '기한').slice(0, 40) + (d.잠정 ? '(잠정)' : ''), d.날짜, tag); }); } } catch (e) {}
+    try { if (!caseClosed_(caseObj)) { const svd = caseProcLoad_(caseObj.id) || {}; (svd.autoDeadlines || []).forEach(function (d) { if (d && d.날짜 && d.날짜 !== caseObj.법정일) work_createAllDayEvent_(cal, '[NX] ' + label + ' — ' + String(d.이름 || '기한').slice(0, 40) + (d.잠정 ? '(잠정)' : ''), d.날짜, tag); }); } } catch (e) {}
     return true;
   } catch (err) {
     // 캘린더 접근 권한이 없거나 오류가 나도 사건/하위업무 저장 자체는 계속 진행돼야 함
@@ -18320,7 +18349,7 @@ function work_findReceiptOnlyCaseFolders_() {
     if (allFiles.length && (!receiptFiles.length || otherFiles.length)) continue; // 파일이 있는데 현금영수증뿐이 아니면 대상 아님
     // 완전히 빈 폴더(관련파일 0건)는 '완료' 상태인 사건만 대상 — 아직 서류 작성 전인
     // 진행중 신규 사건까지 휩쓸려 폴더가 휴지통으로 가는 것을 막기 위한 안전장치.
-    if (!allFiles.length && String(data[i][col.상태] || '') !== '완료') continue;
+    if (!allFiles.length && !caseClosed_(data[i][col.상태])) continue;
     const 고객명 = String(data[i][col.고객명] || '').trim();
     const fileMoves = [];
     let hasCollision = false;
@@ -18430,7 +18459,7 @@ function work_findCompletionAfterReceipt_() {
 
   const items = [], ambiguous = [];
   for (let i = 1; i < wdata.length; i++) {
-    if (String(wdata[i][wcol.상태] || '').trim() !== '완료') continue;
+    if (String(wdata[i][wcol.상태] || '').trim() !== '완료') continue; // 완료일 보정 — 완료 사건만(취소는 법정일을 완료일로 바꾸지 않음)
     const caseId = String(wdata[i][wcol.id] || '').trim();
     const cid = String(wdata[i][wcol.고객ID] || '').trim();
     const curDate = work_dateStr_(wdata[i][wcol.법정일]);
@@ -19824,7 +19853,7 @@ function t6ShareRegistry_(mut) { // mut(reg) → true면 저장
 function t6FolderHasViewer_(folder) { try { return folder.getViewers().some(function (u) { return String(u.getEmail() || '').toLowerCase() === T6_SA_EMAIL_; }) || folder.getEditors().some(function (u) { return String(u.getEmail() || '').toLowerCase() === T6_SA_EMAIL_; }); } catch (e) { return false; } }
 function t6ShareCaseFolder_(c, why) { // 사건 폴더 하나를 로봇 계정에 보기 전용으로(이미 돼 있으면 건너뜀). 완료 사건·폴더 없음은 안 건다 → { shared, skipped, why }
   const fid = String(c && c.폴더ID || '').trim(); if (!fid) return { shared: false, skipped: '폴더 없음' };
-  if (String(c.상태 || '') === '완료') return { shared: false, skipped: '완료 사건' };
+  if (caseClosed_(c)) return { shared: false, skipped: '끝난 사건(' + String(c.상태 || '') + ')' };
   const cache = CacheService.getScriptCache(), ck = 't6_shared_' + fid;
   try { if (cache.get(ck)) return { shared: false, skipped: '이미 공유(기억)' }; } catch (e) {}
   const folder = DriveApp.getFolderById(fid);
@@ -19849,14 +19878,14 @@ function t6ShareCheck_() { // 소통 이음매: 현황 파일의 폴더가 모�
   const reg = t6ShareRegistry_(null); if (!reg) return '총괄관리자 폴더 없음';
   const ids = Object.keys(reg.folders || {}); if (!ids.length) return '';
   const byFolder = {}; (work_getCases({}).cases || []).forEach(function (c) { if (c && c.폴더ID) byFolder[String(c.폴더ID)] = c; });
-  const bad = ids.filter(function (fid) { const c = byFolder[fid]; return !c || String(c.상태 || '') === '완료'; }).map(function (fid) { const c = byFolder[fid]; return (reg.folders[fid] && reg.folders[fid].사건명) || fid.slice(0, 8) + (c ? '(완료)' : '(사건 없음)'); });
+  const bad = ids.filter(function (fid) { const c = byFolder[fid]; return !c || caseClosed_(c); }).map(function (fid) { const c = byFolder[fid]; return (reg.folders[fid] && reg.folders[fid].사건명) || fid.slice(0, 8) + (c ? '(완료)' : '(사건 없음)'); });
   return bad.length ? '공유가 남은 완료·없는 사건 ' + bad.length + '건: ' + bad.slice(0, 5).join(', ') + (bad.length > 5 ? ' …' : '') + ' — 설정 › 개발자 시험 탭 「빠른 읽기 서버·AI 위원 연결」 카드의 「공유 정리」로 거두거나 그 사건을 다시 진행으로' : '';
 }
 function t6ShareCleanup_() { // 설정 › 개발자 시험 탭 「빠른 읽기 서버·AI 위원 연결」 카드 「공유 정리」 단추: 완료·없는 사건의 공유를 거둔다(세무사님도 누름)
   const reg = t6ShareRegistry_(null); if (!reg) return { ok: false, error: '총괄관리자 폴더 없음' };
   const byFolder = {}; (work_getCases({}).cases || []).forEach(function (c) { if (c && c.폴더ID) byFolder[String(c.폴더ID)] = c; });
   const done = [];
-  Object.keys(reg.folders || {}).forEach(function (fid) { const c = byFolder[fid]; if (c && String(c.상태 || '') !== '완료') return; const r = t6UnshareCaseFolder_(c || { 폴더ID: fid, 사건명: reg.folders[fid].사건명 }, c ? '사건 완료(정리 단추)' : '사건 없음(정리 단추)'); done.push({ 사건명: (reg.folders[fid] || {}).사건명 || fid, unshared: r.unshared, skipped: r.skipped || '' }); });
+  Object.keys(reg.folders || {}).forEach(function (fid) { const c = byFolder[fid]; if (c && !caseClosed_(c)) return; const r = t6UnshareCaseFolder_(c || { 폴더ID: fid, 사건명: reg.folders[fid].사건명 }, c ? '사건 완료(정리 단추)' : '사건 없음(정리 단추)'); done.push({ 사건명: (reg.folders[fid] || {}).사건명 || fid, unshared: r.unshared, skipped: r.skipped || '' }); });
   const left = Object.keys((t6ShareRegistry_(null) || { folders: {} }).folders).length;
   return { ok: true, done: done, left: left, lines: ['공유를 거둔 폴더 ' + done.filter(function (d) { return d.unshared; }).length + '개 · 남은 공유(진행 중 사건) ' + left + '개'].concat(done.map(function (d) { return '  · ' + d.사건명 + ': ' + (d.unshared ? '거둠' : d.skipped); })) };
 }
@@ -20063,12 +20092,12 @@ function cpWatchCase_(c, opt) {
   // [2026.12.01] 저절로 정리 줄 — 감시가 찾은 새·바뀜·옮겨 온 사진·PDF의 폴더(처음 대조면 뜻 없는 이름 폴더). 수정 시각이 옛 파일(스캔·PC에서 넣음)도 정리되게
   try { if (typeof atWatchNote_ === 'function' && (first || changes.length)) atWatchNote_(c, files, changes, first); } catch (e) {}
   // [2026.11.13 5차 라] 폴더에 없는 파일의 장부 줄 — 실사건 장부에 옮기거나 이름이 바뀐 파일 셋의 줄이 남아 넥스가 "파일이 없어 못 읽음"을 세무사님께 넘겼다
-  try { if (files.length && typeof ledgerDocGone_ === 'function') { const gn = ledgerDocGone_(c.id, files, changes.filter(function (x) { return x.kind === '옮김'; })); if (gn && gn.n && String(c.상태 || '') !== '완료') cpFlowQueueAdd_(c.id, '폴더에 없는 파일 줄 ' + gn.n + '개 정리 — 지금 이름으로 다시 읽기', 'read'); } } catch (e) {}
+  try { if (files.length && typeof ledgerDocGone_ === 'function') { const gn = ledgerDocGone_(c.id, files, changes.filter(function (x) { return x.kind === '옮김'; })); if (gn && gn.n && !caseClosed_(c)) cpFlowQueueAdd_(c.id, '폴더에 없는 파일 줄 ' + gn.n + '개 정리 — 지금 이름으로 다시 읽기', 'read'); } } catch (e) {}
   // [2026.10.29] 세무사님 "사건폴더내 파일이 변경된 사실을 인지했을때 바로 업데이트하는 것으로 당장 수정하라" — 변동을 알아챈 그 자리에서 사건 장부(파일 장부·서류 사실·맞대기·칸↔사실 잇기·후보)를
   //  다시 모은다(GAS만, 0원 — 새 글자인식은 하지 않고 기억에 있는 글자로. 아직 못 읽은 새 파일은 파일 장부에 "못읽음"으로 서고, 서류 미리 읽기가 읽은 뒤 그 틱에서 다시 모음).
   //  처음 대조(first)는 지문만 남긴다. 시간 한도 안에 못 하면 미뤄 두고 다음 틱 첫머리에(cpLedgerStaleRun_)
   let ledger = null;
-  if (changes.length && opt.ledger !== false && typeof t6PrereadDirectOn_ === 'function' && t6PrereadDirectOn_() && String(c.상태 || '') !== '완료' && String(c.폴더ID || '').trim()) {
+  if (changes.length && opt.ledger !== false && typeof t6PrereadDirectOn_ === 'function' && t6PrereadDirectOn_() && !caseClosed_(c) && String(c.폴더ID || '').trim()) {
     // [2026.11.05 미리 읽기 직결] 직결이 켜져 있으면 장부 다시 모으기는 여기서 돌리지 않는다 — 바로 뒤 장부 적기 바퀴('read')가 직결로 서류 읽기·장부 다시 모으기까지 하고 저장한다(직결 못 쓰면 그 바퀴가 GAS 서류 읽기 도구로 같은 일을 함)
     const what0 = '폴더 변동 — ' + changes.slice(0, 3).map(function (x) { return x.kind + ' ' + x.name; }).join(', ') + (changes.length > 3 ? ' 외 ' + (changes.length - 3) + '개' : '');
     cpFlowQueueAdd_(c.id, what0.slice(0, 60), 'read');
@@ -20078,7 +20107,7 @@ function cpWatchCase_(c, opt) {
     else {
       const what = '폴더 변동 — ' + changes.slice(0, 3).map(function (x) { return x.kind + ' ' + x.name; }).join(', ') + (changes.length > 3 ? ' 외 ' + (changes.length - 3) + '개' : '');
       try { ledger = ledgerKbBuild_(c, { what: '폴더 변동으로 다시 모음', why: what, fresh: true }); } catch (e) { ledger = { ok: false, error: String(e && e.message || e).slice(0, 120) }; cpLedgerStaleAdd_(c.id); }
-      if (String(c.상태 || '') !== '완료') cpFlowQueueAdd_(c.id, what.slice(0, 60), 'read'); // [2026.11.13 5차 재점검 I] 완료 사건은 다시 읽지 않음(직결 길과 같게) · [2026.10.31] 바뀐 파일을 📖 서류 읽기 도구로 읽고 장부에 적기까지(칸 채우기·계산은 안 함) — 틱이 이어서 돈다
+      if (!caseClosed_(c)) cpFlowQueueAdd_(c.id, what.slice(0, 60), 'read'); // [2026.11.13 5차 재점검 I] 완료 사건은 다시 읽지 않음(직결 길과 같게) · [2026.10.31] 바뀐 파일을 📖 서류 읽기 도구로 읽고 장부에 적기까지(칸 채우기·계산은 안 함) — 틱이 이어서 돈다
       try { if (ledger && ledger.ok) caseProcPatch_(c.id, function (sv) { caseProcLogTo_(sv, { by: 'GAS', what: '사건 장부 바로 갱신', detail: (what + ' → 서류 사실 ' + ((ledger.sum && ledger.sum.사실) || 0) + '건 · 맞댄 묶음 ' + ((ledger.sum && ledger.sum.묶음) || 0) + ' (' + ledger.초 + '초)').slice(0, 240) }); }); } catch (e) {}
     }
   }
@@ -20416,7 +20445,7 @@ function cpFlowQueueRun_(started, DEADLINE) {
     // [2026.11.13 5차 가·나] 서류 읽기가 끝나면 같은 줄에서 칸 채우기(GAS, 0원)를 이어 돈다 — 세무사님 11-13 "당장 수정하라"(5차 점검서 나: "서류 종류가 정해지면 그 세목의 칸 채우기를
     //  같은 자리에서 이어 돌린다")로 10-31 ③ "칸 채우기는 저절로 하지 않음"을 바꿈. 계산(세액)은 여전히 저절로 하지 않는다(계산 화면이 장부에서 바로 읽음).
     //  예전엔 서류만 읽고 칸으로 보내지 않아 상속·증여 실사건 셋(실사건·실사건·실사건)이 서류 종류만 25~28줄, 계산 칸 0줄이었다
-    else if (r && !r.error && item.kind === 'read') { let st0 = ''; try { const cs = akReadCase_(item.id); st0 = cs ? String(cs.상태 || '') : ''; } catch (e) {} if (st0 !== '완료') cpFlowQueueAdd_(item.id, item.why + ' → 칸 채우기', 'fill'); } // [2026.11.13 5차 재점검 I] 완료 사건은 칸 채우기를 이어 돌지 않음
+    else if (r && !r.error && item.kind === 'read') { let st0 = ''; try { const cs = akReadCase_(item.id); st0 = cs ? String(cs.상태 || '') : ''; } catch (e) {} if (!caseClosed_(st0)) cpFlowQueueAdd_(item.id, item.why + ' → 칸 채우기', 'fill'); } // [2026.11.13 5차 재점검 I] 완료 사건은 칸 채우기를 이어 돌지 않음
     else if (r && !r.error && item.kind === 'fill') { try { caseProcPatch_(item.id, function (sv) { sv.firstPass = Object.assign({}, sv.firstPass || {}, { at: caseProcNow_(), done: true, why: String(item.why || '').slice(0, 80) }); }); } catch (e) {} }
     done.push(item.id + ': ' + (r && r.error ? '실패 ' + r.error : r && r.direct ? ('직결로 읽음' + (r.sec != null ? ' ' + r.sec + '초' : '') + (r.more ? ' · 이어서 다음 틱' : '')) : r && r.flow ? (r.flow.diff.length ? r.flow.diff.join(' · ') : '바뀐 것 없음') : '바퀴 미완(' + ((r && (r.more || r.partial)) ? '다음 틱' : '') + ')'));
   }
@@ -20579,7 +20608,7 @@ function t6PrereadPrepare_(c, why, budgetMs) {
   if (!t6PrereadDirectOn_()) return { ok: false, why: '직결 꺼짐' };
   const url = t6PrereadUrl_(); if (!url) return { ok: false, why: '직결 주소 없음' };
   if (!String(c.폴더ID || '').trim()) return { ok: false, why: '사건 폴더 없음' };
-  if (String(c.상태 || '') === '완료') return { ok: false, why: '완료 사건' };
+  if (caseClosed_(c)) return { ok: false, why: '끝난 사건(' + String(c.상태 || '') + ')' };
   let sh = null; try { sh = t6ShareCaseFolder_(c, '미리 읽기 틱 — ' + String(why || '').slice(0, 40)); } catch (e) { return { ok: false, why: '폴더 공유 못 함: ' + String(e && e.message || e).slice(0, 60) }; }
   if (!sh || !(sh.shared || /이미 공유/.test(String(sh.skipped || '')))) return { ok: false, why: '폴더 공유 안 됨(' + String(sh && sh.skipped || '') + ')' };
   try { t6OcrMemWrite_(DriveApp.getFolderById(c.폴더ID)); } catch (e) {} // 글자 기억 사본을 최신으로(같은 내용이면 쓰지 않음) — 직결은 이 사본으로 글자를 읽는다
@@ -26101,11 +26130,11 @@ function caseProcBasic0_(c, body) {
   // [2026.10.16] 사건 폴더에 "양도코리아"(이미 낸 신고서 보관) 폴더가 있으면 신고를 마친 사건 — 기한 경과를 묻지 않는다(정답지 점검 25건 모두에서 불필요 질문)
   // [2026.10.22 꿰맞추기 점검 묶음1] 일반 규칙: 이미 신고한 사건인지는 서류 내용(이 사건 세목·업무의 홈택스 신고 접수증) 먼저, "양도코리아" 폴더 이름은 보조.
   //  묻지 않을 때는 그 근거를 사건 기본 줄에 드러낸다(이름으로만 정했으면 "폴더 이름으로 짐작")
-  else if (c.법정일 && c.상태 !== '완료' && c.법정일 < today && (filedWhy = caseProcAlreadyFiled_(c))) lines.push('법정일(' + c.법정일 + ')이 지났지만 이미 신고한 사건으로 봄 — ' + filedWhy);
+  else if (c.법정일 && !caseClosed_(c) && c.법정일 < today && (filedWhy = caseProcAlreadyFiled_(c))) lines.push('법정일(' + c.법정일 + ')이 지났지만 이미 신고한 사건으로 봄 — ' + filedWhy);
   // [2026.10.30 자문 계획서 ④] 처리시한 유형(자문·상담·해명자료·세무조사·자금출처소명)은 법정 기한이 아니라 사무소가 정한 날 — "기한후신고"를 묻지 않고 처리시한을 고칠지·그대로 갈지만
-  else if (manual && c.법정일 && c.상태 !== '완료' && c.법정일 < today) items.push(caseProcItem_('basic:기한경과:' + c.법정일, 'check', work_deadlineLabel_(c.업무유형) + ' ' + c.법정일 + '이(가) 지났습니다 — 새 처리시한을 넣으시거나, 그대로 진행하시면 "그대로 진행"을 누르세요.',
+  else if (manual && c.법정일 && !caseClosed_(c) && c.법정일 < today) items.push(caseProcItem_('basic:기한경과:' + c.법정일, 'check', work_deadlineLabel_(c.업무유형) + ' ' + c.법정일 + '이(가) 지났습니다 — 새 처리시한을 넣으시거나, 그대로 진행하시면 "그대로 진행"을 누르세요.',
     { mode: 'options', target: 'case:법정일', input: 'date', withInput: true, label: '처리시한', options: [{ label: '그대로 진행(처리시한만 지남)', decide: 'done', note: '처리시한 지남 — 그대로 진행' }] }));
-  else if (c.법정일 && c.상태 !== '완료' && c.법정일 < today) items.push(caseProcItem_('basic:기한경과:' + c.법정일, 'check', '법정일(' + c.법정일 + ')이 지났습니다.', { mode: 'options', options: [{ label: '기한후신고로 진행', decide: 'done', note: '기한후신고로 진행' }, { label: '법정일이 틀림 — 기준일부터 확인', mode: 'base' }] }));
+  else if (c.법정일 && !caseClosed_(c) && c.법정일 < today) items.push(caseProcItem_('basic:기한경과:' + c.법정일, 'check', '법정일(' + c.법정일 + ')이 지났습니다.', { mode: 'options', options: [{ label: '기한후신고로 진행', decide: 'done', note: '기한후신고로 진행' }, { label: '법정일이 틀림 — 기준일부터 확인', mode: 'base' }] }));
   if (!manual) caseProcDateCheck_(c, body || {}, items);
   tbk('기한·날짜 대조');
   if (!String(c.폴더ID || '').trim()) items.push(caseProcItem_('basic:폴더', 'missing', '증빙 폴더가 없습니다 — 폴더가 있어야 서류를 읽고 처리할 수 있습니다.', { mode: 'folder' }));

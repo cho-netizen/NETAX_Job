@@ -421,7 +421,7 @@ function tg_findCases_(q) {
   if (!words.length) return [];
   var 세목 = { 양도: 'transfer', 증여: 'gift', 상속: 'inheritance' };
   return tg_cases_().filter(function (c) {
-    if (c.상태 === '완료') return false;
+    if (caseClosed_(c)) return false;
     var hay = [c.사건명, c.고객명, c.업무유형, c.세목].join(' ');
     return words.every(function (w) { return hay.indexOf(w) !== -1 || (세목[w] && c.세목 === 세목[w]); });
   }).slice(0, 8);
@@ -507,7 +507,7 @@ function tg_dayText_(plus) {
   });
   rows.sort(function (a, b) { return a.k.localeCompare(b.k); });
   var cs = []; try { cs = tg_cases_(); } catch (e) { warn.push('사건을 읽지 못함'); }
-  var open = cs.filter(function (k) { return k.상태 !== '완료' && k.법정일; });
+  var open = cs.filter(function (k) { return !caseClosed_(k) && k.법정일; });
   var due = open.filter(function (k) { return k.법정일 === day; }), over = plus ? [] : open.filter(function (k) { return k.법정일 < day; });
   var waiting = plus ? [] : bks.filter(function (b) { return b.status !== '확정' && b.status !== '거절' && b.status !== '취소'; });
   var text = '📅 ' + word + '(' + day.slice(5) + ') 일정 ' + rows.length + '건' + (rows.length ? '\n' + rows.slice(0, 14).map(function (r) { return r.t; }).join('\n') + (rows.length > 14 ? '\n· … 그 밖 ' + (rows.length - 14) + '건' : '') : '')
@@ -544,7 +544,7 @@ function tg_runCmd_(cmd) {
   }
   if (cmd.k === 'today' || cmd.k === 'tomorrow') return tg_dayText_(cmd.k === 'tomorrow' ? 1 : 0);
   if (cmd.k === 'deadline' || cmd.k === 'active') {
-    var all = tg_cases_().filter(function (c) { return c.상태 !== '완료'; });
+    var all = tg_cases_().filter(function (c) { return !caseClosed_(c); });
     if (cmd.k === 'active') {
       var act = all.filter(function (c) { return c.상태 === '진행'; }).sort(function (a, b) { return String(a.법정일 || '9').localeCompare(String(b.법정일 || '9')); });
       return { text: '진행 중 ' + act.length + '건\n' + act.slice(0, 12).map(function (c) { return '· ' + tg_caseName_(c) + (c.법정일 ? ' (' + c.법정일.slice(5) + ')' : ''); }).join('\n'), note: { caseId: '', name: '', q: '진행' } };
