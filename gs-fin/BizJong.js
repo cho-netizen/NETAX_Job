@@ -19,7 +19,7 @@
 //     §47① 「10원 미만의 끝수가 있을 때에는 그 끝수는 계산하지 아니하고」 → 납부할 세액 10원 미만 버림 · 분납은 시행령 §109의2① — 끝수를 처음 낼 몫에 더함
 //  (12-05) 공동명의 1주택자 특례(§10의2·시행령 §5의2)는 넣음 — 아래 bizJongCalc가 부부 각자 과세와 특례를 둘 다 셈해 견줌
 //  쓰는 곳: 금융 서버 fin_biz_jong(넥스 biz_jong_calc) · 화면 「🧾 사업 세액계산 › 종합부동산세」 — 한 벌.
-var BIZJONG_VERSION_ = '2026-12-05b';
+var BIZJONG_VERSION_ = '2026-12-05c';
 function bjFl_(v) { return Math.floor(Number(v) || 0); }
 function bjFl10_(v) { return Math.floor((Number(v) || 0) / 10) * 10; } // 국고금 관리법 §47①
 function bjProg_(x, T) { // T = [[상한, 율(1천분의), 기초세액]] — 법 표의 「기초 + 초과 금액의 율」 그대로
@@ -240,7 +240,8 @@ function bjDefer_(i, R) {
   if (at) { // 취소 뒤 징수
     var paid = Math.max(0, n(D.납부한금액)), base = Math.max(0, hJ + hN - paid), from = new Date(due.d.getFullYear(), due.d.getMonth(), due.d.getDate() + 1), days = bjDays_(due.d, at);
     if (days <= 0) { out.이자 = { 오류: '고지일이 납부기한 뒤가 아닙니다' }; return out; }
-    // 기간을 이자율이 바뀐 날로 나눠 셈(기본) — 시행령 §16의2③2호는 「이자율」 하나만 말해 바뀐 때 어느 율인지 글이 없음 [확인 필요] → 고지일 이자율로 통째로 셈한 값도 보임
+    // (12-05 원문 맞대기) 시행령 §16의2③2호나목은 「이자율」 하나만 말하고 바뀐 때를 나누는 단서가 없음 — 같은 납부유예인 상증법 시행령 §69의3③3호·⑤3호(가업상속 납부유예)와
+    //  §69②(연부연납 가산금)는 「이자율이 1회 이상 변경된 경우 그 변경 전의 기간에 대해서는 변경 전의 이자율」 단서를 따로 둠 → 단서가 없는 종부는 한 율(징수할 세액의 고지일 이자율)로 셈(반대해석), 나눠 셈한 값은 참고로 보임
     var segs = [], cur = from, acc = 0;
     while (cur <= at) {
       var r = bjRateOn_(cur), nextChange = null;
@@ -250,8 +251,8 @@ function bjDefer_(i, R) {
       cur = new Date(end.getFullYear(), end.getMonth(), end.getDate() + 1);
     }
     var intSplit = bjFl_(acc), rAt = bjRateOn_(at), intAt = bjFl_(base * rAt / 1000 * days / 365);
-    out.이자 = { 고지일: bjYmd_(at), 기간: bjYmd_(from) + ' ~ ' + bjYmd_(at), 일수: days, 대상세액: base, 이자상당가산액: intSplit, 기간별: segs, 고지일이자율로: intAt, 징수합계: bjFl10_(base + intSplit) };
-    note.push('이자상당가산액 = (유예 세액 ' + (hJ + hN).toLocaleString() + (paid ? ' − 납부 ' + paid.toLocaleString() : '') + ') × ' + days + '일 × 국세환급가산금 이자율(국세기본법 시행령 §43의3② 본문 · 시행규칙 §19의3) = ' + intSplit.toLocaleString() + '원(이자율이 바뀐 날로 나눠 셈) · [확인 필요] 기간 중 이자율이 바뀌면 어느 율인지 시행령 §16의2③에 글이 없음 — 고지일 이자율(연 ' + (rAt / 10) + '%)로 통째로면 ' + intAt.toLocaleString() + '원');
+    out.이자 = { 고지일: bjYmd_(at), 기간: bjYmd_(from) + ' ~ ' + bjYmd_(at), 일수: days, 대상세액: base, 이자상당가산액: intAt, 적용이자율: rAt / 10, 기간별: segs, 나눠셈참고: intSplit, 고지일이자율로: intAt, 징수합계: bjFl10_(base + intAt) };
+    note.push('이자상당가산액 = (유예 세액 ' + (hJ + hN).toLocaleString() + (paid ? ' − 납부 ' + paid.toLocaleString() : '') + ') × ' + days + '일 × 국세환급가산금 이자율(국세기본법 시행령 §43의3② 본문 · 시행규칙 §19의3) = ' + intAt.toLocaleString() + '원(고지일 이자율 연 ' + (rAt / 10) + '%) — 기간 중 이자율이 바뀌어도 한 율: 시행령 §16의2③2호나목에는 상증법 시행령 §69의3③3호 단서(변경 전 기간은 변경 전 이자율) 같은 글이 없음' + (intSplit !== intAt ? ' · 바뀐 날로 나눠 셈하면 ' + intSplit.toLocaleString() + '원(참고)' : ''));
   }
   return out;
 }
