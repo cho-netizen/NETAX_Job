@@ -3671,6 +3671,7 @@
     { id: 'contact', name: '연락처', alias: ['전화번호', '고객정보'], says: ['연락처', '전화번호', '휴대폰 번호', '고객 정보'], kind: 'gas', run: 'client_info', need: 'client', desc: '고객 연락처·주소·관련 사건' },
     { id: 'status', name: '상태', alias: ['진행상황'], says: ['진행 상황', '진행 상태', '사건 상태'], kind: 'gas', run: 'case_status', need: 'case', desc: '사건 진행 상태·최근 작업일지' },
     { id: 'deadline', name: '마감', alias: ['기한'], says: ['마감 임박', '기한 지난', '마감 보여'], kind: 'gas', run: 'deadlines', need: '', desc: '마감 임박·기한 지난 사건' },
+    { id: 'wehago', name: '위하고', alias: ['위하고도움', '위하고오류'], says: [], kind: 'gas', run: 'wehago', need: '', desc: '위하고 오류 문구·메뉴 이름으로 위하고 공식 답 찾기(위하고 T 고객센터 FAQ·가이드, 0원) — 예: /위하고 급여자료입력 엑셀업로드' },
     { id: 'active', name: '진행', alias: ['진행사건'], says: ['진행 중 사건', '진행중 사건'], kind: 'gas', run: 'active', need: '', desc: '진행 중 사건 목록' },
     { id: 'autocalc', name: '자동계산', alias: [], says: ['자동계산', '자동 계산'], kind: 'gas', run: 'autocalc', need: 'case', desc: '계산기 자동계산 시작(증빙 읽기 → 칸 채우기 → 계산)' },
     { id: 'registry', name: '서류정리', alias: [], says: [], kind: 'gas', run: 'registry', need: '', desc: '첨부한 등기부·통장 등을 무료 글자 읽기·규칙으로 정리' },
@@ -3909,6 +3910,18 @@
         choices: found.list.slice(0, 12).map(function(k){ return { label: (k.사건명 || k.고객명) + (nxCaseClosed_(k) ? ' (' + k.상태 + ')' : ''), run: function(){ return fn(k); } }; }) };
     };
     if (c.run === 'help') return local(function(){ return { md: c.md || nxAiCmdHelpMd_(), note: '[⚡명령 /도움] 명령 목록' }; });
+    // [2026-12-05] /위하고 — 위하고 도우미 자료(app/wehago-kb.json, manage/bookkeep.html wkbLoadC_·wkbSearchC_)로 찾기(0원, 서버 안 거침)
+    if (c.run === 'wehago') return local(function(){
+      var q = String(args || '').replace(/^\s*\/?위하고(도움|오류)?(에서)?\s*/, '').trim();
+      if (!q) return { md: '위하고 화면의 오류 문구나 메뉴 이름을 함께 적어 주세요. 예: `/위하고 급여자료입력 엑셀업로드` · `/위하고 신용카드매출전표등수령명세서 레코드길이 오류`', note: '[⚡명령 /위하고] 찾을 말 없음' };
+      if (typeof wkbLoadC_ !== 'function') return { md: '이 판에 위하고 도우미가 없습니다 — 📒 기장 거래처 › 「위하고 도우미」를 쓰세요.', note: '[⚡명령 /위하고] 도우미 없음' };
+      return wkbLoadC_().then(function(kb){
+        var hits = wkbSearchC_(kb, q, { n: 5 });
+        if (!hits.length) return { md: '위하고 공식 도움말에서 「' + q + '」에 맞는 글을 찾지 못했습니다 — 낱말을 줄여(메뉴 이름만) 다시 찾거나 [위하고 T 고객센터에서 찾기](https://wehagothelp.zendesk.com/hc/ko/search?query=' + encodeURIComponent(q) + ').', note: '[⚡명령 /위하고] 0개' };
+        return { md: '**위하고 공식 답** — 「' + q + '」(위하고 T 고객센터·위하고 고객센터, 맞는 것부터 ' + hits.length + '개)\n\n' + hits.map(function(a, i){ return (i + 1) + '. **' + String(a.t).replace(/\*/g, '＊') + '** (' + a.g + ' · ' + a.d + ')\n   ' + String(a.a).replace(/\*/g, '＊').slice(0, i ? 160 : 500) + (String(a.a).length > (i ? 160 : 500) ? '…' : ''); }).join('\n\n') + '\n\n그림이 든 원문은 아래 단추로 엽니다.', note: '[⚡명령 /위하고] 위하고 공식 답 ' + hits.length + '개',
+          choices: hits.map(function(a, i){ var u = wkbUrlC_(kb, a); return { label: '원문 ' + (i + 1) + ' 열기', run: function(){ try { window.open(u, '_blank', 'noopener'); } catch (e) {} return null; } }; }) };
+      });
+    });
     if (c.run === 'nexdirect'){
       if (!args){ nxAiToast_('넥스에게 할 말을 /' + c.name + ' 뒤에 적어 주세요.'); return; }
       input.value = ''; nxAiCmdPopHide_();
