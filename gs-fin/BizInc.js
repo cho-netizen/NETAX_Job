@@ -4,8 +4,8 @@
 //  근거: 지침 업무관리자/종소_계산구조_기본흐름.md(원문 인용판) · 조견표 2부-68
 //  쓰는 곳: 금융 서버 fin_biz_inc(넥스 biz_inc_calc가 finProxyCall_로 부름) · 화면 「🧾 사업 세액계산」(build-app이 같은 파일을 화면에 넣음) — 한 벌.
 //  같은 서버의 BizVat.js 도우미(bvNum_·bvFloor_·bvKibon_)를 그대로 씀.
-//  넣지 않은 것: 주택등매매업자(§64)·결손금 소급공제(§85의2)·외국인 단일세율·연금 15% 분리 선택(§64의4) — 알림으로 알림. (12-04 넷째: 결손금·이월결손금(§45)·분리과세 주택임대(§64의2)는 넣음) (12-04: 비영업대금 25%·소득공제 종합한도·출자공동사업자 배당은 넣음)
-var BIZINC_VERSION_ = '2026-12-04e';
+//  넣지 않은 것: 결손금 소급공제(§85의2)·외국인 단일세율 — 알림으로 알림. (12-05: 부동산매매업자 주택등매매차익 비교과세(§64)·연금소득 15% 분리 선택(§64의4)은 넣음) (12-04 넷째: 결손금·이월결손금(§45)·분리과세 주택임대(§64의2)는 넣음) (12-04: 비영업대금 25%·소득공제 종합한도·출자공동사업자 배당은 넣음)
+var BIZINC_VERSION_ = '2026-12-05a';
 
 // 소득세법 §55① 기본세율(2023년 귀속부터) — 서식 제2쪽 세율표 누진공제액과 같은 값
 var BI_RATES_ = [[14000000, 0.06, 0], [50000000, 0.15, 1260000], [88000000, 0.24, 5760000], [150000000, 0.35, 15440000],
@@ -127,6 +127,43 @@ function biLoss_(inc, S, P, est, notes, warn) {
   return { 후: a, 금융공제: fin, 명세: any ? { 당기결손: { 사업: bizNew, 부동산임대: rentNew }, 결손금공제: ded2, 이월결손금공제: ded3, 임대이월결손금공제: ded4, 이월명세: carry, 다음해이월: { 사업: bizLeft, 부동산임대: rentNew } } : null };
 }
 
+// [2026-12-05] 부동산매매업자 주택등매매차익 — 소득세법 §64(2026.7.1 시행판 원문)·시행령 §122②·별지 제40호서식(1) 제27쪽 「종합소득산출세액계산서(주택등매매업자용)」·제29쪽(금융소득자용)
+//  §64① 「… 주택등매매차익 … 이 있는 자의 종합소득 산출세액은 다음 각 호의 세액 중 많은 것으로 한다. 1. 종합소득 산출세액 2. … 가. 주택등매매차익에 제104조에 따른 세율을 적용하여 산출한 세액의 합계액 나. 종합소득과세표준에서 주택등매매차익의 해당 과세기간 합계액을 공제한 금액을 과세표준으로 하고 이에 제55조에 따른 세율을 적용하여 산출한 세액」
+//  시행령 §122② 주택등매매차익 = 매매가액 − 시행령 §163①~③·⑤ 필요경비 − §103 양도소득 기본공제 − §95② 장기보유 특별공제
+//  서식 작성방법 4·5·6: ③(주택등매매차익 외) 과세표준 = 종합소득과세표준 − ④ 「소득금액」(장기보유특별공제 뒤·기본공제 전) · ⑤~⑫ 세율별로 나눠 셈(누진·누진+10%·+20%·+30%·40%·50%·60%·70%) · 미등기는 기본공제 없음 · 8. 큰 금액
+//  제29쪽: 금융소득 종합과세와 함께면 §62 각 갈래의 「그 밖 소득」 과세표준에 같은 비교를 함(「주택등매매차익 외의 과세표준」·「주택등매매차익세액」 줄)
+//  S.주택등매매차익 = [{ 세율:'누진'|'누진10'|'누진20'|'누진30'|'40'|'50'|'60'|'70', 매매가액, 필요경비, 장기보유특별공제, 소득금액(직접 넣으면 이것), 기본공제(직접 넣으면 이것), 미등기:bool }] — 양도한 차례로
+var BI_DEAL_RATES_ = { '누진': 0, '누진10': 10, '누진20': 20, '누진30': 30, '40': -40, '50': -50, '60': -60, '70': -70 };
+function biDeal_(list, notes, warn) {
+  var n = bvNum_; if (list && !Array.isArray(list) && typeof list === 'object') list = Object.keys(list).sort(function (x, y) { return Number(x) - Number(y); }).map(function (k) { return list[k]; }); // 화면 칸은 { 1:{…}, 2:{…} }
+  list = (Array.isArray(list) ? list : []).filter(function (r) { return r && (n(r.매매가액) || n(r.소득금액)); });
+  if (!list.length) return null;
+  var left = 2500000, cols = {}, rows = [];
+  list.forEach(function (r, k) {
+    var key = String(r.세율 == null || r.세율 === '' ? '누진' : r.세율).replace(/\s|%|퍼센트/g, '').replace(/^누진\+?/, '누진'); if (key === '누진0') key = '누진';
+    if (!(key in BI_DEAL_RATES_)) { warn.push('주택등매매차익 ' + (k + 1) + '번째 줄 세율 「' + r.세율 + '」을 몰라 누진으로 셈 — 누진·누진10·누진20·누진30·40·50·60·70 가운데 고르십시오.'); key = '누진'; }
+    var amt = (r.소득금액 != null && r.소득금액 !== '') ? n(r.소득금액) : n(r.매매가액) - n(r.필요경비) - Math.max(0, n(r.장기보유특별공제));
+    var ded;
+    if (r.기본공제 != null && r.기본공제 !== '') ded = Math.max(0, Math.min(n(r.기본공제), Math.max(0, amt)));
+    else ded = (r.미등기 || amt <= 0) ? 0 : Math.min(left, amt);
+    left = Math.max(0, left - ded);
+    if (!cols[key]) cols[key] = { 세율: key, 소득금액: 0, 기본공제: 0, 과세표준: 0, 산출세액: 0, 건수: 0 };
+    cols[key].소득금액 += amt; cols[key].기본공제 += ded; cols[key].건수++;
+    rows.push({ 차례: k + 1, 세율: key, 소득금액: amt, 기본공제: ded, 미등기: !!r.미등기 });
+  });
+  var sumAmt = 0, sumTax = 0, out = [];
+  Object.keys(BI_DEAL_RATES_).forEach(function (key) {
+    var c = cols[key]; if (!c) return;
+    c.과세표준 = Math.max(0, c.소득금액 - c.기본공제);
+    var r = BI_DEAL_RATES_[key];
+    c.산출세액 = r >= 0 ? biTax_(c.과세표준).세액 + Math.floor(c.과세표준 * r / 100) : Math.floor(c.과세표준 * -r / 100);
+    sumAmt += Math.max(0, c.소득금액); sumTax += c.산출세액; out.push(c);
+  });
+  notes.push('주택등매매차익(부동산매매업자 §64) — 세율별 ' + out.map(function (c) { return c.세율 + ' 과세표준 ' + c.과세표준.toLocaleString() + ' → ' + c.산출세액.toLocaleString(); }).join(' · ') + '원 · 기본공제(§103 연 250만원, 미등기 없음)는 넣은 차례대로.');
+  notes.push('한 자산에 §104 세율이 둘 이상 맞으면(예: 중과 주택을 2년 안에 판 경우 §104⑦ 후단) 큰 세액이 나오는 세율 칸 하나로 넣으십시오 — 계산기는 고르신 칸대로만 셈.');
+  return { 차익: sumAmt, 세액: sumTax, 칸: out, 줄: rows };
+}
+
 // i: {
 //   기간: { 연:2026, 법정신고기한:'2027-05-31', 신고일:'' },
 //   사업자: { 기장의무:'복식부기'|'간편장부'|'비사업자', 복식기장:bool(간편장부대상자가 복식부기로 신고 — 기장세액공제), 소규모:bool(신규·직전 수입 4,800만원 미만 — 무기장 가산세 제외), 성실신고대상:bool, 성실사업자:bool },
@@ -137,9 +174,9 @@ function biLoss_(inc, S, P, est, notes, warn) {
 //   감면: { 세액감면, 농특대상감면 },
 //   가산세: { 국기: bvKibon_ 입력(신고:'무신고'|'과소', 부정, 기준세액(비우면 이 신고의 결정세액), 감면:'수정'|'기한후', 법정신고기한, 신고일, 미납세액, 법정납부기한, 납부일),
 //            무기장:bool, 성실신고확인서미제출:bool },
-//   기납부: { 중간예납, 원천징수, 수시부과 }
+//   기납부: { 중간예납, 원천징수, 수시부과, 예정신고(토지등 매매차익 예정신고납부·예정고지세액 — 서식 제21쪽 ②·③) }
 // }
-function biIncCore_(i, sep) {
+function biIncCore_(i, sep, sepP) {
   i = i || {}; var n = bvNum_, fl = function (x) { return bvFloor_(x >= 0 ? x + 1e-6 : x - 1e-6); }; // 0.35×… 같은 소수 오차로 1원 덜 나오지 않게
   var P = i.기간 || {}, B = i.사업자 || {}, S = i.소득 || {}, D = i.공제 || {}, T = i.세액공제 || {}, R = i.감면 || {}, A = i.가산세 || {}, K = i.기납부 || {};
   var c = {}, notes = [], warn = [], rows = [];
@@ -202,13 +239,16 @@ function biIncCore_(i, sep) {
   put('⑳', ded, '소득공제', '소득세법 §50~§52·조세특례제한법');
   var base = put('㉑', Math.max(0, total - ded), '과세표준(⑲−⑳)', '§14②');
 
-  // ── 산출세액 ㉓ — §55①, 금융소득 종합과세면 §62 비교
+  // ── 산출세액 ㉓ — §55①, 금융소득 종합과세면 §62 비교 · 부동산매매업자 주택등매매차익이면 §64 비교(서식 제27쪽·제29쪽 — §62 각 갈래의 그 밖 소득 과세표준에도)
   var calc, rateShow, form2 = 0, finWithheld = 0;
+  var deal = biDeal_(S.주택등매매차익, notes, warn), dealHit = 0;
+  if (deal && deal.차익 > bizAmt) warn.push('주택등매매차익 ' + deal.차익.toLocaleString() + '원이 사업소득금액 ' + bizAmt.toLocaleString() + '원보다 큼 — 차익은 부동산매매업 사업소득금액 안에 들어 있어야 합니다(서식 제27쪽 ①·④).');
+  function T55(B) { var a = biTax_(B).세액; if (!deal) return a; var b = biTax_(Math.max(0, B - deal.차익)).세액 + deal.세액; if (b > a) { dealHit = Math.max(dealHit, b - a); return b; } return a; }
   if (finIn) {
-    var t1 = biTax_(Math.max(0, base - TH)).세액 + fl(TH * 0.14);              // §62 1호
+    var t1 = T55(Math.max(0, base - TH)) + fl(TH * 0.14);              // §62 1호
     // §62 2호 가목 「이자소득등에 대하여 제129조제1항제1호 및 제2호의 세율」 — 비영업대금의 이익은 §129①1호나목 100분의 25, 그 밖 이자·배당은 라목·2호나목 100분의 14
     var npl = Math.min(Math.max(0, n(S.비영업대금)), intr);
-    var t2b = biTax_(Math.max(0, base - finAmt)).세액, cmp = cj ? fl(cj * 0.14) + biTax_(Math.max(0, base - finAmt - cj)).세액 : 0;
+    var t2b = T55(Math.max(0, base - finAmt)), cmp = cj ? fl(cj * 0.14) + T55(Math.max(0, base - finAmt - cj)) : 0;
     if (cmp > t2b) t2b = cmp; // §62 2호 나목 단서 — 종합소득 비교세액
     var t2 = fl(npl * 0.25) + fl((fin - npl) * 0.14) + t2b; // §62 2호(가: 25%·14% / 나: 그 밖 소득)
     calc = Math.max(t1, t2); form2 = t2; rateShow = biTax_(base).율;
@@ -216,12 +256,13 @@ function biIncCore_(i, sep) {
     rows.push({ 칸: '§62', 이름: '금융소득 비교과세 — 1호 ' + t1 + ' / 2호 ' + t2 + (npl ? '(비영업대금 ' + npl + ' × 25%)' : '') + (cmp ? '(출자공동사업자 배당 비교세액 ' + cmp + ')' : '') + ' → 큰 쪽', 금액: calc, 근거: '소득세법 §62·§129①1호나목(25%)·라목(14%)' });
   } else if (cj) {
     // 이자소득등이 종합과세기준금액 이하(또는 없음) — §62 각 호 외의 부분 「… 초과하지 아니하는 경우에는 제2호의 금액으로 한다」: 가목 0 + 나목(단서 — 출자공동사업자 배당 × §129①1호라목 14% + 나머지 소득 산출세액과 큰 쪽)
-    var tn = biTax_(base), tc = fl(cj * 0.14) + biTax_(Math.max(0, base - cj)).세액;
-    calc = Math.max(tn.세액, tc); rateShow = tn.율;
+    var tn = biTax_(base), tc = fl(cj * 0.14) + T55(Math.max(0, base - cj));
+    calc = Math.max(T55(base), tc); rateShow = tn.율;
     rows.push({ 칸: '§62', 이름: '출자공동사업자 배당 비교세액 — 종합 ' + tn.세액 + ' / 비교(' + cj + ' × 14% + 나머지) ' + tc + ' → 큰 쪽', 금액: calc, 근거: '소득세법 §62 2호 나목 단서·§129①1호라목' });
-  } else { var t = biTax_(base); calc = t.세액; rateShow = t.율; }
+  } else { var t = biTax_(base); calc = T55(base); rateShow = t.율; }
+  if (deal) rows.push({ 칸: '§64', 이름: '부동산매매업자 비교산출세액 — ② 주택등매매차익 외 과세표준 ' + Math.max(0, base - deal.차익) + '(과세표준 − 차익 ' + deal.차익 + ') 기본세율 + 주택등매매차익 세액 ' + deal.세액 + (dealHit ? ' → ①보다 커서 이쪽(+' + dealHit + ')' : ' → ① 종합소득 산출세액이 크거나 같아 ①'), 금액: calc, 근거: '소득세법 §64①·시행령 §122②·서식 제27쪽' + (finIn || cj ? '·제29쪽' : '') });
   put('㉒', Math.round(rateShow * 100), '세율(%) — 과세표준이 속한 구간', '§55①');
-  var tax = put('㉓', calc, '산출세액', '§55①' + (finIn ? '·§62' : ''));
+  var tax = put('㉓', calc, '산출세액', '§55①' + (finIn ? '·§62' : '') + (deal ? '·§64' : ''));
 
   // ── 세액공제 ㉕ — §15 2호 차례: 배당 → 기장·외국납부·근로·자녀·연금계좌·특별(표준)·성실신고 → 감면
   var credit = [], left = tax;
@@ -263,8 +304,10 @@ function biIncCore_(i, sep) {
   put('㉔', redu, '세액감면', '§59의5·조세특례제한법');
   put('㉕', creditSum, '세액공제', credit.map(function (x) { return x.이름 + ' ' + x.금액; }).join(' · ') || '없음');
   var det = put('㉖', Math.max(0, tax - redu - creditSum), '결정세액 — 종합과세(㉓−㉔−㉕)', '§15 2호');
-  var sepDet = sep ? sep.결정세액 : 0;
-  put('㉗', sepDet, '결정세액 — 분리과세' + (sep ? '(분리과세 소득 결정세액 계산서 ⑧ — 주택임대 ' + sep.소득금액 + ' × 14% − 감면 ' + sep.세액감면 + ')' : ''), sep ? '소득세법 §64의2①2호가목' : '');
+  var sepDet = (sep ? sep.결정세액 : 0) + (sepP ? sepP.결정세액 : 0), sepTxt = [];
+  if (sep) sepTxt.push('주택임대 ' + sep.소득금액 + ' × 14% − 감면 ' + sep.세액감면);
+  if (sepP) sepTxt.push('연금소득 ' + sepP.소득금액 + ' × 15%');
+  put('㉗', sepDet, '결정세액 — 분리과세' + (sepTxt.length ? '(분리과세 소득 결정세액 계산서 ⑧ — ' + sepTxt.join(' · ') + ')' : ''), [sep ? '소득세법 §64의2①2호가목' : '', sepP ? '§64의4 2호가목' : ''].filter(Boolean).join('·'));
   var detAll = put('㉘', det + sepDet, '결정세액 합계(㉖+㉗)', '');
 
   // ── 가산세 ㉙
@@ -299,8 +342,8 @@ function biIncCore_(i, sep) {
   put('㉙', addSum, '가산세', addRows.map(function (x) { return x.이름 + ' ' + x.금액; }).join(' · ') || '없음');
   put('㉚', 0, '추가납부세액', '');
   var sum31 = put('㉛', detAll + addSum, '합계(㉘+㉙+㉚)', '');
-  var pre = Math.max(0, n(K.중간예납)) + Math.max(0, n(K.원천징수)) + Math.max(0, n(K.수시부과));
-  put('㉜', pre, '기납부세액(중간예납 ' + n(K.중간예납) + ' · 원천징수 ' + n(K.원천징수) + ' · 수시부과 ' + n(K.수시부과) + ')', '제21쪽 ⓰');
+  var pre = Math.max(0, n(K.중간예납)) + Math.max(0, n(K.원천징수)) + Math.max(0, n(K.수시부과)) + Math.max(0, n(K.예정신고)); // 예정신고 = 제21쪽 ②·③ 토지등 매매차익 예정신고납부·예정고지세액(§69)
+  put('㉜', pre, '기납부세액(중간예납 ' + n(K.중간예납) + ' · 원천징수 ' + n(K.원천징수) + ' · 수시부과 ' + n(K.수시부과) + (n(K.예정신고) ? ' · 토지등 매매차익 예정신고 ' + n(K.예정신고) : '') + ')', '제21쪽 ⓰');
   var due = put('㉝', sum31 - pre, '납부(환급)할 총세액(㉛−㉜)', '');
 
   // ── 농어촌특별세 ㊶~㊸ — 대상 감면세액 × 100분의 20(농어촌특별세법 §5①1호 — 2026-12-04 원문 대조; 이자·배당소득 감면은 2호 100분의 10)
@@ -312,9 +355,14 @@ function biIncCore_(i, sep) {
   if (bizAll > 0 && !B.기장의무) notes.push('거래처 기장의무(복식부기/간편장부)를 넣으면 기장세액공제·무기장·무신고 가산세 판정이 맞아집니다.');
 
   return { ok: true, 판: BIZINC_VERSION_, 세목: '종합소득세', 칸: c, 줄: rows, 공제줄: credit, 가산세줄: addRows, 추계: est,
-    결손금: ls.명세, 분리과세: sep || null, 알림: notes, 경고: warn, 요약: { 종합소득금액: total, 과세표준: base, 산출세액: tax, 결정세액: det, 분리과세결정세액: sepDet, 결정세액합계: detAll, 가산세: addSum, 기납부: pre, 낼세액: due, 농특세: agTax, 지방소득세어림: local, 금융종합과세: finIn } };
+    결손금: ls.명세, 분리과세: sep || null, 분리과세연금: sepP || null, 주택등매매차익: deal, 알림: notes, 경고: warn, 요약: { 종합소득금액: total, 과세표준: base, 산출세액: tax, 결정세액: det, 분리과세결정세액: sepDet, 결정세액합계: detAll, 가산세: addSum, 기납부: pre, 낼세액: due, 농특세: agTax, 지방소득세어림: local, 금융종합과세: finIn } };
 }
 
+// [2026-12-05] 연금소득 15% 분리 선택 — 소득세법 §64의4(2026.7.1 시행판 원문)·§14③9호·§20의3①2·3호 · 별지 제40호서식(1) 「분리과세 소득 결정세액 계산서」 연금소득 칸(세율 15%) 작성방법 1
+//  §64의4 「제20조의3제1항제2호 및 제3호에 따른 연금소득 중 분리과세연금소득 외의 연금소득이 있는 거주자의 종합소득 결정세액은 다음 각 호의 세액 중 하나를 선택하여 적용한다. 1. 종합소득 결정세액 2. … 가. … 연금소득에 100분의 15를 곱하여 산출한 금액 나. 가목 외의 종합소득 결정세액」
+//  서식 작성방법 1 — 「2023년 1월 1일 이후 발생한 연금소득 중 분리과세 연금소득 외의 연금소득이 있는 경우(「소득세법」 제64조의4제2호를 적용받으려는 경우에 한정합니다)」
+//  i.소득.연금 = { 총연금액(종합과세 연금 전부 — 공적연금 + 아래 사적연금), 사적연금(총연금액 가운데 §20의3①2·3호 연금계좌 연금으로 분리과세연금소득 아닌 것), 분리선택:''|'15'|'종합' }
+//  나목 「가목 외의 종합소득 결정세액」은 그 연금을 뺀 총연금액(공적연금)으로 연금소득공제(§47의2)부터 다시 셈 [확인 필요: 홈택스 신고서와 맞대기 — 법령·서식에 연금소득공제 다시 셈 글은 없음]
 // [2026-12-04] 분리과세 주택임대소득 — 소득세법 §14③7호·§64의2(2026.7.1 시행판 원문)·시행령 §122의2⑦ · 별지 제40호서식(1) 「분리과세 소득 결정세액 계산서」
 //  §64의2① 「분리과세 주택임대소득이 있는 거주자의 종합소득 결정세액은 다음 각 호의 세액 중 하나를 선택하여 적용한다」 — 1호 분리과세 하기 전 종합소득 결정세액 / 2호 가목(주택임대 사업소득금액 × 14% − 조특법 §96 감면) + 나목(가목 외의 종합소득 결정세액)
 //  ② 사업소득금액 = 총수입금액 − 필요경비(총수입금액의 50%, 등록임대주택 60%) − (주택임대를 뺀 종합소득금액이 2천만원 이하이면 200만원, 등록임대주택 400만원)
@@ -322,28 +370,51 @@ function biIncCore_(i, sep) {
 //  §14③7호 — 주택임대 총수입금액 합계가 2천만원 이하일 때만 분리과세(넘으면 종합과세)
 //  i.소득.주택임대분리 = { 등록수입금액, 미등록수입금액(시행령 §122의2① 요건 안 갖춘 주택), 조특96감면(감면세액), 필요경비·소득금액(종합과세로 셀 때 장부 — 1호용), 선택:''|'분리'|'종합' }
 function bizIncCalc(i) {
-  i = i || {}; var n = bvNum_, S = i.소득 || {}, H = S.주택임대분리 || null;
+  i = i || {}; var n = bvNum_, S = i.소득 || {}, H = S.주택임대분리 || null, PN = S.연금 || {}, P = i.기간 || {};
   var reg = H ? Math.max(0, n(H.등록수입금액)) : 0, unreg = H ? Math.max(0, n(H.미등록수입금액)) : 0, rev = reg + unreg;
-  if (!H || rev <= 0) return biIncCore_(i, null);
+  var penAll = Math.max(0, n(PN.총연금액)), priv = Math.min(Math.max(0, n(PN.사적연금)), penAll), yr = n(P.연);
+  var privOld = priv > 0 && yr && yr < 2023; if (privOld) priv = 0; // §64의4는 2023.1.1 이후 발생분(서식 「분리과세 소득 결정세액 계산서」 작성방법 1)
+  if ((!H || rev <= 0) && !priv) { var R0 = biIncCore_(i, null, null); if (privOld) R0.알림.push('2023년 전 귀속이라 연금소득 15% 분리 선택(§64의4, 2023.1.1 이후 발생분)은 하지 않았습니다.'); return R0; }
   function withS(extra) { var j = {}, q; for (q in i) j[q] = i[q]; var s = {}; for (q in S) s[q] = S[q]; delete s.주택임대분리; for (q in extra) s[q] = extra[q]; j.소득 = s; return j; }
-  var comp = (H.소득금액 != null && H.소득금액 !== '') ? n(H.소득금액) : rev - n(H.필요경비);
-  var A = biIncCore_(withS({ 주택임대종합: comp }), null);
-  if (rev > 20000000) {
-    A.경고.push('주택임대 총수입금액 ' + rev.toLocaleString() + '원이 2천만원을 넘어 분리과세할 수 없습니다(§14③7호) — 주택임대 사업소득 ' + comp.toLocaleString() + '원을 종합과세로 셈했습니다.');
-    A.주택임대비교 = { 총수입금액: rev, 분리과세가능: false, 고름: '종합' }; return A;
+  var hasH = H && rev > 0, comp = hasH ? ((H.소득금액 != null && H.소득금액 !== '') ? n(H.소득금액) : rev - n(H.필요경비)) : 0;
+  var sep = null;
+  if (hasH && rev <= 20000000) {
+    var B0 = biIncCore_(withS({}), null, null), other = B0.요약.종합소득금액;
+    var cost = Math.floor(reg * 0.6) + Math.floor(unreg * 0.5);
+    var extra = other <= 20000000 ? Math.floor((reg * 4000000 + unreg * 2000000) / rev) : 0;
+    var amt = Math.max(0, rev - cost - extra), hcalc = Math.floor(amt * 0.14), cut = Math.min(Math.max(0, n(H.조특96감면)), hcalc);
+    sep = { 총수입금액: rev, 등록수입금액: reg, 미등록수입금액: unreg, 필요경비: cost, 공제금액: extra, 소득금액: amt, 세율: 14, 산출세액: hcalc, 세액감면: cut, 결정세액: hcalc - cut, 다른종합소득금액: other };
   }
-  var B0 = biIncCore_(withS({}), null), other = B0.요약.종합소득금액;
-  var cost = Math.floor(reg * 0.6) + Math.floor(unreg * 0.5);
-  var extra = other <= 20000000 ? Math.floor((reg * 4000000 + unreg * 2000000) / rev) : 0;
-  var amt = Math.max(0, rev - cost - extra), calc = Math.floor(amt * 0.14), cut = Math.min(Math.max(0, n(H.조특96감면)), calc);
-  var sep = { 총수입금액: rev, 등록수입금액: reg, 미등록수입금액: unreg, 필요경비: cost, 공제금액: extra, 소득금액: amt, 세율: 14, 산출세액: calc, 세액감면: cut, 결정세액: calc - cut, 다른종합소득금액: other };
-  var B = biIncCore_(withS({}), sep);
-  var a1 = A.요약.결정세액합계, b2 = B.요약.결정세액합계, pick = H.선택 === '분리' ? 'B' : H.선택 === '종합' ? 'A' : (b2 < a1 ? 'B' : 'A');
-  var R = pick === 'B' ? B : A;
-  R.주택임대비교 = { 총수입금액: rev, 분리과세가능: true, 종합결정세액: a1, 분리결정세액: b2, 고름: pick === 'B' ? '분리' : '종합', 분리: sep };
-  R.알림.unshift('주택임대 총수입금액 ' + rev.toLocaleString() + '원(2천만원 이하) — §64의2① 1호 종합과세 결정세액 ' + a1.toLocaleString() + '원 / 2호 분리과세 ' + b2.toLocaleString() + '원(주택임대 ' + amt.toLocaleString() + '원 × 14%' + (cut ? ' − 조특법 §96 감면 ' + cut.toLocaleString() : '') + ' + 나머지 결정세액) → ' + (H.선택 ? '고르신 ' : '적은 쪽 ') + (pick === 'B' ? '분리과세' : '종합과세') + '.');
-  R.알림.push('분리과세 주택임대 필요경비 ' + cost.toLocaleString() + '원(등록임대주택 60%·그 밖 50%) · 추가 차감 ' + extra.toLocaleString() + '원(주택임대 뺀 종합소득금액 ' + other.toLocaleString() + '원이 2천만원 ' + (other <= 20000000 ? '이하 — 시행령 §122의2⑦3호 안분' : '초과 — 없음') + ').');
-  if (reg) R.알림.push('등록임대주택 60%·400만원을 쓰면 10년 이상 임대하지 않을 때 그 차액을 납부(§64의2③2호), 조특법 §96 감면은 4년(장기 10년) 이상 임대하지 않으면 감면세액 납부(③1호) — 이자 상당 가산액(④).');
-  if (cut) R.알림.push('조특법 §96 감면 ' + cut.toLocaleString() + '원은 농어촌특별세 대상(분리과세 소득 결정세액 계산서 ⑨~⑪ 20%)으로 ㊶에 더했습니다.');
+  var sepP = priv > 0 ? { 총수입금액: priv, 필요경비: 0, 공제금액: 0, 소득금액: priv, 세율: 15, 산출세액: Math.floor(priv * 0.15), 세액감면: 0, 결정세액: Math.floor(priv * 0.15) } : null;
+  var hOpts = !hasH ? [null] : !sep ? ['A'] : H.선택 === '분리' ? ['B'] : H.선택 === '종합' ? ['A'] : ['A', 'B'];
+  var pOpts = !sepP ? [null] : PN.분리선택 === '15' ? ['B'] : PN.분리선택 === '종합' ? ['A'] : ['A', 'B'];
+  var memo = {};
+  function run(h, p) {
+    var key = h + '|' + p; if (memo[key]) return memo[key];
+    var ex = {}; if (h === 'A') ex.주택임대종합 = comp;
+    if (p === 'B') { var pn = {}, q; for (q in PN) pn[q] = PN[q]; pn.총연금액 = penAll - priv; ex.연금 = pn; }
+    return (memo[key] = biIncCore_(withS(ex), h === 'B' ? sep : null, p === 'B' ? sepP : null));
+  }
+  var best = null, bh = null, bp = null;
+  hOpts.forEach(function (h) { pOpts.forEach(function (p) { var r = run(h, p); if (!best || r.요약.결정세액합계 < best.요약.결정세액합계) { best = r; bh = h; bp = p; } }); });
+  var R = best;
+  if (hasH && !sep) {
+    R.경고.push('주택임대 총수입금액 ' + rev.toLocaleString() + '원이 2천만원을 넘어 분리과세할 수 없습니다(§14③7호) — 주택임대 사업소득 ' + comp.toLocaleString() + '원을 종합과세로 셈했습니다.');
+    R.주택임대비교 = { 총수입금액: rev, 분리과세가능: false, 고름: '종합' };
+  } else if (sep) {
+    var a1 = run('A', bp).요약.결정세액합계, b2 = run('B', bp).요약.결정세액합계;
+    R.주택임대비교 = { 총수입금액: rev, 분리과세가능: true, 종합결정세액: a1, 분리결정세액: b2, 고름: bh === 'B' ? '분리' : '종합', 분리: sep };
+    R.알림.unshift('주택임대 총수입금액 ' + rev.toLocaleString() + '원(2천만원 이하) — §64의2① 1호 종합과세 결정세액 ' + a1.toLocaleString() + '원 / 2호 분리과세 ' + b2.toLocaleString() + '원(주택임대 ' + sep.소득금액.toLocaleString() + '원 × 14%' + (sep.세액감면 ? ' − 조특법 §96 감면 ' + sep.세액감면.toLocaleString() : '') + ' + 나머지 결정세액) → ' + (H.선택 ? '고르신 ' : '적은 쪽 ') + (bh === 'B' ? '분리과세' : '종합과세') + '.');
+    R.알림.push('분리과세 주택임대 필요경비 ' + sep.필요경비.toLocaleString() + '원(등록임대주택 60%·그 밖 50%) · 추가 차감 ' + sep.공제금액.toLocaleString() + '원(주택임대 뺀 종합소득금액 ' + sep.다른종합소득금액.toLocaleString() + '원이 2천만원 ' + (sep.다른종합소득금액 <= 20000000 ? '이하 — 시행령 §122의2⑦3호 안분' : '초과 — 없음') + ').');
+    if (reg) R.알림.push('등록임대주택 60%·400만원을 쓰면 10년 이상 임대하지 않을 때 그 차액을 납부(§64의2③2호), 조특법 §96 감면은 4년(장기 10년) 이상 임대하지 않으면 감면세액 납부(③1호) — 이자 상당 가산액(④).');
+    if (sep.세액감면 && bh === 'B') R.알림.push('조특법 §96 감면 ' + sep.세액감면.toLocaleString() + '원은 농어촌특별세 대상(분리과세 소득 결정세액 계산서 ⑨~⑪ 20%)으로 ㊶에 더했습니다.');
+  }
+  if (sepP) {
+    var c1 = run(bh, 'A').요약.결정세액합계, c2 = run(bh, 'B').요약.결정세액합계;
+    R.연금비교 = { 사적연금: priv, 종합결정세액: c1, 분리결정세액: c2, 고름: bp === 'B' ? '15%' : '종합', 분리: sepP };
+    R.알림.unshift('연금계좌 연금(분리과세연금소득 외) ' + priv.toLocaleString() + '원 — §64의4 1호 종합과세 결정세액 ' + c1.toLocaleString() + '원 / 2호 ' + c2.toLocaleString() + '원(그 연금 × 15% ' + sepP.결정세액.toLocaleString() + '원 + 나머지 결정세액) → ' + (PN.분리선택 ? '고르신 ' : '적은 쪽 ') + (bp === 'B' ? '15% 분리' : '종합과세') + '.');
+    R.알림.push('연금 15%를 고르면 나머지 결정세액은 그 연금을 뺀 총연금액 ' + (penAll - priv).toLocaleString() + '원으로 연금소득공제부터 다시 셈 [확인 필요: 홈택스 신고서와 맞대기].');
+    if (priv <= 15000000) R.알림.push('연금계좌 연금이 연 1,500만원 이하면 종합과세하지 않고 원천징수(3~5%)로 끝낼 수도 있음(§14③9호다목) — 그때는 총연금액에서 빼고 넣으십시오.');
+  }
   return R;
 }
