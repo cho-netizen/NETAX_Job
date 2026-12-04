@@ -6,8 +6,9 @@
 //  쓰는 곳: 금융 서버 fin_biz_ye(넥스 biz_ye_calc) · 화면 「🧾 사업 세액계산 › 연말정산」 — 한 벌(build-app이 같은 파일을 화면에 넣음).
 //  같은 서버의 BizVat.js(bvNum_·bvFloor_)·BizInc.js(biTax_·biWageDed_·biWageCreditCap_)를 그대로 씀.
 //  넣은 금액 그대로 받는 칸(요건·금액 판단은 서류로 — 계산기는 한도·율만): 개인연금저축(㊲)·투자조합출자(㊵)·고용유지(㊸)·그 밖 세액감면(㊿·52)·납세조합(66)·주택차입금(67)·외국납부(68).
-//  넣지 않은 것: 외국인 단일세율(§18의2 조특)·종교인소득·근로소득 외 종합소득 합산(연말정산은 근로소득만) — 알림으로 알림.
-var BIZYE_VERSION_ = '2026-12-04e';
+//  외국인근로자 단일세율 19%(조특법 §18의2)는 12-05 넣음 — 아래 bySingle_.
+//  넣지 않은 것: 종교인소득·근로소득 외 종합소득 합산(연말정산은 근로소득만) — 알림으로 알림.
+var BIZYE_VERSION_ = '2026-12-05a';
 
 // 소득세법 §52⑤⑥ 장기주택저당차입금 이자 공제한도(2012년 이후 차입분)
 var BY_MORT_CAP_ = { '고정·비거치(15년+)': 20000000, '고정 또는 비거치(15년+)': 18000000, '그 밖(15년+)': 8000000, '고정 또는 비거치(10~15년)': 6000000 };
@@ -280,7 +281,66 @@ function byPerson_(p, mode) {
 //                     기부:{정치자금, 고향사랑, 고향사랑재난, 특례, 우리사주, 일반, 종교}, 납세조합, 주택차입금, 외국납부, 월세},
 //            기납부:{소득세, 지방소득세}, 방식:'자동'|'특별'|'표준' } ] }
 //  방식 '자동' — 특별공제로 한 번·표준세액공제로 한 번 셈 → 결정세액이 적은 쪽(같으면 특별).
-function bizYeOne(p) {
+// ── 외국인근로자 단일세율(조세특례제한법 §18의2 — 2026.9.18 시행판 · 조특령 §16의2 2026.12.3 시행판) — 12-05 넣음
+//  §18의2② 「외국인인 임원 또는 사용인(일용근로자는 제외 …)이 2026년 12월 31일 이전에 국내에서 최초로 근로를 제공하기 시작하는 경우 … 국내에서 최초로 근로를
+//   제공한 날부터 20년 이내에 끝나는 과세기간까지 받는 근로소득에 대한 소득세는 「소득세법」 제55조제1항에도 불구하고 해당 근로소득에 100분의 19를 곱한 금액을 그 세액으로 할 수 있다.」
+//  §18의2③ 「… 비과세(「소득세법」 제12조제3호저목의 복리후생적 성질의 급여 중 대통령령으로 정하는 소득에 대한 비과세는 제외한다), 공제, 감면 및 세액공제에 관한 규정은 적용하지 아니하며 …」
+//   → 조특령 §16의2⑤ 「소득세법 시행령」 제17조의4제1호(사택 제공 이익)만 비과세로 남음 — 법률 제19936호(2023.12.31) 부칙 제6조 「이 법 시행 이후 소득을 지급받는 경우부터」 → 2024년 지급분부터
+//  서식: 별지 제24호서식(1) 작성방법 8 「총급여란: … 단일세율을 적용하는 경우에는 "계"의 금액과 비과세소득금액을 더한 금액을 적습니다」
+//  기간: 2022년 이전 과세기간은 5년(2022.7.5 시행판 §18의2②) — 법률 제19199호(2022.12.31) 부칙 제10조 「이 법 시행 당시 … 20년이 지나지 아니한 외국인근로자에 대해서도 적용」
+//   · 2014.1.1 전 근무 시작은 2018.12.31까지만(법률 제14390호 부칙 제10조①) · 특수관계기업 근무 제외(§18의2② 괄호, 조특령 §16의2①②)
+//   · 연말 현재 대한민국 국적이 아니어야 하고, 신청서를 소득·세액공제신고서에 붙여 냄(조특령 §16의2④)
+function byForeignWhy_(F, y) {
+  var no = [], warn = [], d = String(F.최초근로일 || '').replace(/[.\/]/g, '-').match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (F.특수관계기업) no.push('특수관계기업(외국인투자 감면기업 빼고)에 근로를 제공 — §18의2② 괄호·조특령 §16의2①②');
+  if (F.한국국적) no.push('과세연도 종료일 현재 대한민국 국적 — 조특령 §16의2④');
+  if (!d) { warn.push('국내 최초 근로 시작일을 넣지 않아 적용 기간(20년)·시작 기한(2026.12.31)을 보지 못했습니다 — 날짜를 넣으세요.'); return { no: no, warn: warn }; }
+  var s = new Date(+d[1], +d[2] - 1, +d[3]), yr = Number(y) || new Date().getFullYear(), span = yr >= 2023 ? 20 : 5;
+  if (s > new Date(2026, 11, 31)) no.push('2026.12.31 뒤에 국내 근로를 시작 — §18의2② 「2026년 12월 31일 이전에 … 최초로 근로를 제공하기 시작하는 경우」');
+  var lim = new Date(s.getFullYear() + span, s.getMonth(), s.getDate());
+  if (new Date(yr, 11, 31) > lim) no.push(yr + '년 과세기간이 최초 근로일(' + d[0] + ')부터 ' + span + '년 안에 끝나지 않음 — §18의2②' + (span === 5 ? '(2022년 이전 과세기간은 5년)' : ''));
+  if (s < new Date(2014, 0, 1) && yr >= 2019) no.push('2014.1.1 전 근무 시작 — 2018.12.31까지만 적용(법률 제14390호 부칙 제10조①)');
+  return { no: no, warn: warn };
+}
+function bySingle_(p, y) {
+  var n = byNum_, F = p.외국인단일세율 || {}, W = p.급여 || {}, PRE = p.기납부 || {}, notes = [], rows = [], c = {};
+  function put(k, v, name, basis) { v = byFl_(v); c[k] = v; rows.push({ 칸: k, 이름: name, 금액: v, 근거: basis || '' }); return v; }
+  var cur = W.주현 || {}, prevs = Array.isArray(W.종전) ? W.종전 : [];
+  function wsum(x) { x = x || {}; return n(x.급여) + n(x.상여) + n(x.인정상여) + n(x.주식매수) + n(x.우리사주인출) + n(x.임원퇴직초과) + n(x.직무발명); }
+  var gross = wsum(cur) + prevs.reduce(function (s, x) { return s + wsum(x); }, 0);
+  var nontax = n(W.비과세계) + prevs.reduce(function (s, x) { return s + n(x.비과세); }, 0), yr = Number(y) || 0;
+  var house = Math.min(n(F.사택), nontax);
+  if (house > 0 && yr && yr < 2024) { notes.push('사택 제공 이익 ' + byK_(house) + '원 — 단일세율에서 비과세로 남는 것은 2024년 지급분부터(법률 제19936호 부칙 제6조)라 ' + yr + '년은 근로소득에 넣음'); house = 0; }
+  if (gross + nontax <= 0) return { ok: false, error: '급여를 넣으세요.' };
+  var g = put('㉑', gross + nontax - house, '총급여 — 단일세율: 과세 급여 ' + byK_(gross) + ' + 비과세 ' + byK_(nontax) + (house ? ' − 사택 제공 이익 ' + byK_(house) : ''), '조특법 §18의2③ · 서식 작성방법 8');
+  var tax = put('㊽', g * 0.19, '산출세액(총급여 × 19%)', '조특법 §18의2②');
+  var det = put('71', tax, '결정세액 — 공제·감면·세액공제 없음', '조특법 §18의2③');
+  c['80'] = g > 0 ? Math.round(det / g * 10000) / 100 : 0; rows.push({ 칸: '80', 이름: '실효세율(%)', 금액: c['80'], 근거: '' });
+  var prevTax = prevs.reduce(function (s, x) { return s + n(x.결정소득세); }, 0), prevLoc = prevs.reduce(function (s, x) { return s + n(x.결정지방); }, 0);
+  var paid = bvNum_(PRE.소득세), paidLoc = bvNum_(PRE.지방소득세), loc = byFl_(det * 0.1);
+  function tr10(x) { return x >= 0 ? Math.floor(x / 10) * 10 : -Math.floor(-x / 10) * 10; }
+  var due = tr10(det - prevTax - paid), dueLoc = tr10(loc - prevLoc - paidLoc);
+  if (due > 0 && due < 1000) { notes.push('차감징수세액 ' + due + '원 — 1천원 미만 소액 부징수라 0(소득세법 §86 1호)'); due = 0; if (dueLoc > 0) dueLoc = 0; }
+  notes.push('근로소득이 종합소득 과세표준에 합산되지 않음(§18의2③) — 다른 종합소득이 있어 확정신고하면 서식 제40호(1) 제33쪽 「종합소득산출세액계산서(외국인근로자 과세특례 적용자)」에 적고 산출세액에 더함');
+  return { ok: true, 판: BIZYE_VERSION_, 방식: '외국인 단일세율(19%)', 칸: c, 줄: rows, 알림: notes, 경고: [], 카드: null,
+    세액명세: { 결정: { 소득세: det, 지방소득세: loc }, 종전: { 소득세: prevTax, 지방소득세: prevLoc }, 주현: { 소득세: paid, 지방소득세: paidLoc }, 차감징수: { 소득세: due, 지방소득세: dueLoc } },
+    요약: { 총급여: g, 비과세: house, 근로소득금액: g, 과세표준: g, 산출세액: tax, 세액감면: 0, 세액공제: 0, 결정세액: det, 기납부: prevTax + paid, 차감징수: due, 지방소득세차감: dueLoc, 실효세율: c['80'] } };
+}
+// p.외국인단일세율: { 대상:bool, 선택:'자동'|'단일'|'일반', 최초근로일:'YYYY-MM-DD', 사택:원(비과세 가운데 시행령 §17의4 1호), 특수관계기업:bool, 한국국적:bool }
+function bizYeOne(p, y) {
+  p = p || {}; var F = p.외국인단일세율;
+  var gen = byGeneral_(p);
+  if (!F || !F.대상 || !gen.ok) return gen;
+  var why = byForeignWhy_(F, y || p.연도), how = F.선택 || '자동';
+  if (why.no.length) { gen.경고 = (gen.경고 || []).concat(['외국인 단일세율을 적용할 수 없어 일반 셈으로: ' + why.no.join(' · ')]); return gen; }
+  var one = bySingle_(p, y || p.연도); if (!one.ok) return gen;
+  var pick = how === '단일' ? one : how === '일반' ? gen : (one.요약.결정세액 < gen.요약.결정세액 ? one : gen);
+  pick.알림.unshift('외국인 단일세율 ' + one.요약.결정세액.toLocaleString() + '원 · 일반 셈(' + gen.방식 + ') ' + gen.요약.결정세액.toLocaleString() + '원 → ' + (pick === one ? '단일세율' : '일반 셈') + (how === '자동' ? '(결정세액이 적은 쪽)' : '(고르신 것)') + (pick === one ? ' — 연말정산 때 근로소득자 소득·세액공제신고서에 「외국인근로자 단일세율적용신청서」를 붙여 원천징수의무자에게 내야 함(조특령 §16의2④), 원천징수영수증 「외국인 단일세율 적용」란 해당1' : ''));
+  pick.경고 = (pick.경고 || []).concat(why.warn);
+  pick.외국인단일세율견줌 = { 단일: one.요약.결정세액, 일반: gen.요약.결정세액, 고름: pick === one ? '단일' : '일반' };
+  return pick;
+}
+function byGeneral_(p) {
   p = p || {}; var how = p.방식 || '자동';
   if (how === '특별') return byPerson_(p, '특별');
   if (how === '표준') return byPerson_(p, '표준');
@@ -295,7 +355,7 @@ function bizYeOne(p) {
 function bizYeCalc(i) {
   i = i || {}; var list = Array.isArray(i.직원) ? i.직원 : [i], out = [], sum = { 인원: 0, 총급여: 0, 비과세: 0, 결정세액: 0, 차감징수: 0, 환급: 0, 징수: 0, 지방소득세차감: 0 };
   list.forEach(function (p, k) {
-    var r = bizYeOne(p); r.이름 = p.이름 || ('직원 ' + (k + 1)); out.push(r);
+    var r = bizYeOne(p, i.연도); r.이름 = p.이름 || ('직원 ' + (k + 1)); out.push(r);
     if (!r.ok) return;
     sum.인원++; sum.총급여 += r.요약.총급여; sum.비과세 += r.요약.비과세; sum.결정세액 += r.요약.결정세액; sum.차감징수 += r.요약.차감징수; sum.지방소득세차감 += r.요약.지방소득세차감;
     if (r.요약.차감징수 >= 0) sum.징수 += r.요약.차감징수; else sum.환급 += -r.요약.차감징수;
