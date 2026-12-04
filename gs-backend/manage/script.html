@@ -380,8 +380,59 @@
     if (changed){ try{ document.dispatchEvent(new CustomEvent('nx-layout-change', { detail: st })); }catch(e){} }
   }
   function nxSetLayoutOverride_(value){ nxLs_(NX_LAYOUT_KEY_, value); nxApplyLayout_(); }
-  function nxApplyDark_(on){ document.documentElement.classList.toggle('nx-dark', !!on); }
-  function nxSetDark_(on){ nxLs_(NX_DARK_KEY_, on ? '1' : '0'); nxApplyDark_(on); }
+  function nxApplyDark_(on){
+    var was = document.documentElement.classList.contains('nx-dark');
+    document.documentElement.classList.toggle('nx-dark', !!on);
+    if (was !== !!on){ try{ document.dispatchEvent(new CustomEvent('nx-dark-change', { detail: !!on })); }catch(e){} }
+  }
+  // [2026-12-04] 다크모드 자동 — 세무사님 "시간으로 하되 정확한 일출일몰시간으로 하자". 조도 센서는 웹에서 못 읽어(크롬 실험 기능·아이폰 없음) 시각으로 한다.
+  //  저장값(nx_dark_mode): 'sun' 일출·일몰(기본, 저장값 없을 때도) / 'civil' 시민박명(일출 전·일몰 후 약 30분까지 밝게) / '1' 어둡게 고정 / '0' 밝게 고정.
+  //  위치는 사무실(안양시 동안구 시민대로 273) — 서울과 1분 안팎 차이. 1분마다·화면이 다시 보일 때 다시 판정한다.
+  var NX_SUN_LAT_ = 37.39, NX_SUN_LON_ = 126.96;
+  function nxDarkMode_(){ var v = nxLs_(NX_DARK_KEY_); return v === '1' ? 'dark' : v === '0' ? 'light' : v === 'civil' ? 'civil' : 'sun'; }
+  // 해가 지평선 기준 고도 h0(도)에 오는 시각 — 미국 해양대기청(NOAA) 계산식, 그날 시각으로 한 번 더 고쳐 계산(오차 1분 안쪽).
+  //  일출·일몰 h0 = −0.833(해 윗가장자리가 지평선에 닿음, 대기 굴절 포함 — 천문연 공표 기준) / 시민박명 h0 = −6.
+  function nxSunTimes_(date, h0){
+    var rad = Math.PI / 180, lat = NX_SUN_LAT_, lon = NX_SUN_LON_;
+    var day0 = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()); // 기기 날짜의 0시(UTC 기준 ms)
+    function at(utcMin, rising){
+      var t = ((day0 + utcMin * 60000) / 86400000 + 2440587.5 - 2451545) / 36525;
+      var L0 = (280.46646 + t * (36000.76983 + t * 0.0003032)) % 360;
+      var M = 357.52911 + t * (35999.05029 - 0.0001537 * t);
+      var e = 0.016708634 - t * (0.000042037 + 0.0000001267 * t);
+      var C = Math.sin(M * rad) * (1.914602 - t * (0.004817 + 0.000014 * t)) + Math.sin(2 * M * rad) * (0.019993 - 0.000101 * t) + Math.sin(3 * M * rad) * 0.000289;
+      var om = 125.04 - 1934.136 * t;
+      var lam = L0 + C - 0.00569 - 0.00478 * Math.sin(om * rad);
+      var eps = 23 + (26 + (21.448 - t * (46.815 + t * (0.00059 - t * 0.001813))) / 60) / 60 + 0.00256 * Math.cos(om * rad);
+      var dec = Math.asin(Math.sin(eps * rad) * Math.sin(lam * rad));
+      var y = Math.pow(Math.tan(eps * rad / 2), 2);
+      var eqt = 4 / rad * (y * Math.sin(2 * L0 * rad) - 2 * e * Math.sin(M * rad) + 4 * e * y * Math.sin(M * rad) * Math.cos(2 * L0 * rad)
+        - 0.5 * y * y * Math.sin(4 * L0 * rad) - 1.25 * e * e * Math.sin(2 * M * rad));
+      var cosH = (Math.sin(h0 * rad) - Math.sin(lat * rad) * Math.sin(dec)) / (Math.cos(lat * rad) * Math.cos(dec));
+      if (cosH > 1 || cosH < -1) return null;
+      var H = Math.acos(cosH) / rad;
+      return 720 - 4 * (lon + (rising ? H : -H)) - eqt;
+    }
+    function ev(rising){ var m = at(720 - 4 * NX_SUN_LON_, rising); if (m === null) return null; m = at(m, rising); return m === null ? null : day0 + m * 60000; }
+    return { rise: ev(true), set: ev(false) };
+  }
+  // 지금 어두워야 하는지 + 오늘 시각(설정 화면 표시용)
+  function nxDarkAuto_(mode, now){
+    now = now || new Date();
+    var st = nxSunTimes_(now, mode === 'civil' ? -6 : -0.833);
+    var ms = now.getTime(), dark = (st.rise !== null && st.set !== null) ? (ms < st.rise || ms >= st.set) : false;
+    return { dark: dark, rise: st.rise, set: st.set };
+  }
+  function nxDarkRefresh_(){
+    var mode = nxDarkMode_();
+    nxApplyDark_(mode === 'dark' ? true : mode === 'light' ? false : nxDarkAuto_(mode).dark);
+  }
+  // mode: 'sun' | 'civil' | 'dark' | 'light' (예전 호출처럼 true/false도 받는다)
+  function nxSetDark_(mode){
+    if (mode === true) mode = 'dark'; else if (mode === false) mode = 'light';
+    nxLs_(NX_DARK_KEY_, mode === 'dark' ? '1' : mode === 'light' ? '0' : mode === 'civil' ? 'civil' : 'sun');
+    nxDarkRefresh_();
+  }
   // [2026.11.11] 글자 크기(설정 › 화면) — 화면 전체 배율(퍼센트, 80~150, 5단위). 이 기기에만 저장(localStorage nx_font_zoom).
   //  저장값이 없으면 배치별 기본값(PC 100·태블릿 115·폰 110, 접는 폰 커버화면 100). 머리글의 작은 script가 첫 그림 전에 같은 규칙으로 한 번 적용한다.
   // [2026.11.11] 기기별 화면 — 현장 도구(폰·태블릿 메뉴 「현장」·폰 도구 시트), 폰 아래 탭 줄, 폰 메뉴 「더 보기」.
@@ -453,10 +504,9 @@
   }
   function nxIsDark_(){ return document.documentElement.classList.contains('nx-dark'); }
   (function(){
-    var saved = nxLs_(NX_DARK_KEY_);
-    var prefersDark = false;
-    try{ prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches; }catch(e){}
-    nxApplyDark_(saved === null ? prefersDark : saved === '1');
+    nxDarkRefresh_(); // [2026-12-04] 저장값 없으면 일출·일몰 자동(예전엔 기기 화면 모드를 처음 한 번만 따랐다)
+    setInterval(nxDarkRefresh_, 60000);
+    document.addEventListener('visibilitychange', function(){ if (!document.hidden) nxDarkRefresh_(); });
     nxApplyLayout_();
     var t = null;
     window.addEventListener('resize', function(){ clearTimeout(t); t = setTimeout(nxApplyLayout_, 120); });

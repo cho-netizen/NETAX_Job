@@ -161,9 +161,15 @@
          바로 바꾸도록 AI 화면의 ⚙(Alt+S)에 두고, 앱 전체에 걸리는 것만 여기 둔다. 둘 다 이 기기에만 기억. -->
     <div class="card" data-sttab="1">
       <h3>화면</h3>
-      <label style="display:flex; align-items:center; gap:8px; margin:6px 0 12px; font-size:14px;">
-        <input type="checkbox" id="settingsDarkMode"> 다크모드
-      </label>
+      <!-- [2026-12-04] 다크모드 자동 — 세무사님 "시간으로 하되 정확한 일출일몰시간으로 하자". 계산·적용은 script.html nxSunTimes_/nxSetDark_. 이 기기에만 기억 -->
+      <div style="font-size:13px; margin:6px 0 6px;">다크모드</div>
+      <select id="settingsDarkMode" style="font-size:13px; padding:6px 8px; border:1px solid var(--line); border-radius:6px;">
+        <option value="sun">자동 — 일출·일몰(기본)</option>
+        <option value="civil">자동 — 시민박명(일몰 후 약 30분까지 밝게)</option>
+        <option value="light">밝게 고정</option>
+        <option value="dark">어둡게 고정</option>
+      </select>
+      <div class="settings-tool-desc" id="settingsDarkNow" style="margin:6px 0 12px;"></div>
       <!-- [2026.11.03] 기다림 대책 ④ — 오래 걸린 일이 끝날 때 짧은 소리(세무사님 "권장안대로": 기본 끔, 여기서 켬). 이 기기에만 기억 -->
       <label style="display:flex; align-items:center; gap:8px; margin:0 0 12px; font-size:14px;" title="2초 넘게 걸린 일을 다른 화면·다른 창에서 기다리실 때, 끝나면 짧게 소리를 냅니다">
         <input type="checkbox" id="settingsWaitSound"> 오래 걸린 일이 끝나면 소리
@@ -1066,14 +1072,24 @@
     var now = document.getElementById('settingsLayoutNow');
     var LABEL = { pc: 'PC', tablet: '태블릿', phone: '폰' };
     function refresh(){
-      dark.checked = nxIsDark_();
+      dark.value = nxDarkMode_();
+      paintDark();
       layout.value = nxLayoutOverride_();
       now.textContent = '지금 적용 중: ' + (LABEL[window.nxLayout] || '-') + ' 화면' + (window.nxCover ? '(플립 화면)' : '') + (layout.value === 'auto' ? ' (자동 감지)' : ' (고정)');
       // [2026.11.28] 태블릿 팝업 판정에 쓰는 값 — 실제 갤럭시탭 팝업 크기를 이 줄로 보고 기준(85%)을 맞춘다
       var wn = document.getElementById('settingsWinNow');
       if (wn && typeof nxWinInfo_ === 'function'){ var i = nxWinInfo_(); wn.textContent = '지금 창 ' + i.w + '×' + i.h + ' / 화면 ' + i.sw + '×' + i.sh + (i.tablet ? (nxTabletPopup_() ? ' · 팝업 창으로 봄(플립 화면)' : ' · 팝업 아님') : ''); }
     }
-    dark.addEventListener('change', function(){ nxSetDark_(dark.checked); });
+    // [2026-12-04] 오늘 일출·일몰(또는 시민박명) 시각과 지금 상태
+    function paintDark(){
+      var el = document.getElementById('settingsDarkNow'); if (!el) return;
+      var mode = nxDarkMode_(), a = nxDarkAuto_(mode === 'civil' ? 'civil' : 'sun');
+      function hm(ms){ if (ms === null) return '-'; var d = new Date(ms); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+      var head = (mode === 'civil' ? '오늘 시민박명 ' : '오늘 일출 ') + hm(a.rise) + (mode === 'civil' ? ' ~ ' : ' · 일몰 ') + hm(a.set) + ' (안양 사무실 기준)';
+      el.textContent = head + ' — 지금 ' + (nxIsDark_() ? '어둡게' : '밝게') + (mode === 'dark' || mode === 'light' ? ' 고정' : '');
+    }
+    dark.addEventListener('change', function(){ nxSetDark_(dark.value); paintDark(); });
+    document.addEventListener('nx-dark-change', paintDark);
     // [2026.11.11] 글자 크기 — 저장·적용은 script.html nxFontZoomSet_/nxFontZoomGet_
     (function(){
       var minus = document.getElementById('settingsFontMinus'), plus = document.getElementById('settingsFontPlus'), reset = document.getElementById('settingsFontReset');
