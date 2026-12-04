@@ -1,14 +1,14 @@
 // [2026-12-04] 사업 세액 엔진 — 원천세(원천징수이행상황신고서·소득별 원천징수 세액, 1단계)
 //  세무사님 12-03 「권장대로, 커푸배」(기장조정_위하고_계획서_20261203 ㉠~㉸ · 요소 22 원천세·급여·연말정산 — 「원천세 4대보험도」) → 12-04 「계속」(원천세)
 //  기준: 소득세법 시행규칙 [별지 제21호서식] 원천징수이행상황신고서(개정 2026.5.22.) ① 원천징수 명세 및 납부세액(코드 A01~A99 · 칸 ④~⑪)·② 환급세액 조정(⑫~㉑)과 작성방법
-//  근거: 지침 업무관리자/원천_계산구조_기본흐름.md(원문 인용판) · 조견표 2부-70 · 근로소득 간이세액표 = 소득세법 시행령 [별표 2](2026.2.27 개정, 2026.3.1 이후 원천징수분 — 부칙 제15조)
+//  근거: 지침 업무관리자/원천_계산구조_기본흐름.md(원문 인용판) · 조견표 2부-70 · 근로소득 간이세액표 = 소득세법 시행령 [별표 2](2026.2.27 개정, 2026.3.1 이후 원천징수분 — 부칙 제15조 · 2024.3.1~2026.2.28 지급분은 2024.2.29 개정판 — 부칙 제14조, 자녀 공제만 다름)
 //  쓰는 곳: 금융 서버 fin_biz_wht(넥스 biz_wht_calc가 finProxyCall_로 부름) · 화면 「🧾 사업 세액계산 › 원천세」(build-app이 같은 파일을 화면에 넣음) — 한 벌.
 //  같은 서버의 BizVat.js 도우미(bvNum_·bvFloor_·bvDate_·bvAddMonths_·bvDays_)와 BizInc.js 기본세율(biTax_)을 그대로 씀.
 //  계산하는 것: 근로 간이세액(A01)·일용근로(A03)·퇴직소득(A22)·원천징수대상 사업소득 3%(A25)·기타소득(A42·A59)·이자(A50)·배당(A60)·내국법인 이자·배당(A80),
 //   가감계·총합계(A99)·당월조정 환급(⑨·⑫~㉑)·원천징수 등 납부지연가산세(⑧)·개인지방소득세 특별징수 어림.
 //  받아서 옮기기만 하는 것(계산은 연말정산 묶음에서): 중도퇴사(A02)·연말정산(A04~A06)·사업 연말정산(A26~A28)·연금(A45~A48)·종교인(A43·A44)·연금계좌(A21·A41)·
 //   가상자산(A49)·저축 해지(A69)·비거주자 양도(A70)·수정신고(A90).
-var BIZWHT_VERSION_ = '2026-12-04b';
+var BIZWHT_VERSION_ = '2026-12-04c';
 
 // ── 소득세법 시행령 [별표 2] 근로소득 간이세액표(개정 2026.2.27, 2026.3.1 이후 원천징수분)
 //  한 줄 = 월급여액(천원) 이상, 공제대상가족 1명~11명 세액(10원 단위로 줄여 둠 — 원문 값은 모두 10원 단위). 미만은 다음 줄의 이상(줄 끊김 0, 646줄).
@@ -49,19 +49,28 @@ function bwTableTax_(w, n) {
   else { add = 31034600 + (w - 87000000) * 0.45; band = '87,000천원 초과'; }
   return { 세액: Math.floor(base + add + 1e-6), 구간: band };
 }
+// 어느 판 별표 2인가 — 지급(원천징수) 연월로. 지금 판(2026.2.27 개정)은 부칙 제15조 「2026년 3월 1일 이후 원천징수하는 경우부터 적용」,
+//  앞 판(2024.2.29 개정)은 부칙 제14조 「2024년 3월 1일 이후 원천징수하는 경우부터 적용」 — 두 판의 6호 표(646줄×11칸)·10,000천원 줄·초과 산식은 글자까지 같고(12-04 법제처 원문 맞대기), 머리 3호 자녀 공제액만 다르다.
+function bwEra_(ym) {
+  var m = /^(\d{4})\D(\d{1,2})/.exec(String(ym || '')); if (!m) return 'cur';
+  var v = +m[1] * 100 + +m[2];
+  return v >= 202603 ? 'cur' : v >= 202403 ? 'y2024' : 'older';
+}
 // 별표 2 머리 3호 — 8세 이상 20세 이하 자녀 공제
-function bwChildDed_(k) {
-  k = Math.max(0, Math.floor(k || 0));
-  if (k === 0) return 0; if (k === 1) return 20830; if (k === 2) return 45830;
-  return 45830 + 33330 * (k - 2);
+//  지금 판: 1명 20,830원 · 2명 45,830원 · 3명 이상 45,830원 + 2명 초과 1명당 33,330원
+//  앞 판(2024.2.29 개정 원문): 「가. … 1명인 경우 : 12,500원 나. … 2명인 경우 : 29,160원 다. … 3명 이상인 경우 : 29,160원 + 2명 초과 자녀 1명당 25,000원」
+function bwChildDed_(k, era) {
+  k = Math.max(0, Math.floor(k || 0)); var old = era === 'y2024' || era === 'older';
+  if (k === 0) return 0; if (k === 1) return old ? 12500 : 20830; if (k === 2) return old ? 29160 : 45830;
+  return old ? 29160 + 25000 * (k - 2) : 45830 + 33330 * (k - 2);
 }
 // 근로 간이세액 한 사람 — 시행령 §194①(100분의 80·100·120)
-function bwLabor_(p) {
-  var n = bvNum_, gross = n(p.월급여), nt = n(p.비과세), w = Math.max(0, gross - nt), fam = Math.max(1, n(p.가족) || 1), kid = Math.max(0, n(p.자녀));
+function bwLabor_(p, ym) {
+  var n = bvNum_, era = bwEra_(ym || p.지급연월), gross = n(p.월급여), nt = n(p.비과세), w = Math.max(0, gross - nt), fam = Math.max(1, n(p.가족) || 1), kid = Math.max(0, n(p.자녀));
   var rate = [80, 100, 120].indexOf(n(p.비율)) >= 0 ? n(p.비율) : 100, months = Math.max(1, n(p.월수) || 1);
-  var t = bwTableTax_(w, fam), cd = bwChildDed_(kid), after = Math.max(0, t.세액 - cd), tax = Math.floor(after * rate / 100);
+  var t = bwTableTax_(w, fam), cd = bwChildDed_(kid, era), after = Math.max(0, t.세액 - cd), tax = Math.floor(after * rate / 100);
   var local = Math.floor(tax / 10);
-  return { 이름: p.이름 || '', 월급여: gross, 비과세: nt, 과세급여: w, 가족: fam, 자녀: kid, 비율: rate, 월수: months, 구간: t.구간, 표세액: t.세액, 자녀공제: Math.min(cd, t.세액),
+  return { 이름: p.이름 || '', 월급여: gross, 비과세: nt, 과세급여: w, 가족: fam, 자녀: kid, 비율: rate, 월수: months, 표판: era === 'cur' ? '2026.2.27 개정' : '2024.2.29 개정', 구간: t.구간, 표세액: t.세액, 자녀공제: Math.min(cd, t.세액),
     간이세액: tax, 지방소득세: local, 공제기타: n(p.공제기타), 차인지급: gross - tax - local - n(p.공제기타),
     총지급: gross * months, 소득세: tax * months, 지방합: local * months };
 }
@@ -205,9 +214,11 @@ function bizWhtCalc(i) {
     due = new Date(y, m, 10); while (due.getDay() === 0 || due.getDay() === 6) due = new Date(due.getFullYear(), due.getMonth(), due.getDate() + 1);
     notes.push('법정납부기한을 ' + due.getFullYear() + '-' + ('0' + (due.getMonth() + 1)).slice(-2) + '-' + ('0' + due.getDate()).slice(-2) + '로 셈(소득세법 §128' + (semi ? '②' : '①') + ', 토·일만 옮김 — 공휴일이면 진행판 기한을 넣으세요)');
   }
-  if (pm && (+pm[1] < 2026 || (+pm[1] === 2026 && +pm[2] < 3)) && arr(i.근로).length) warn.push('지급연월이 2026년 3월 전 — 근로소득 간이세액표는 2026.3.1 이후 원천징수분부터 지금 표(시행령 부칙 제15조). 앞 표로 낸 세액과 다를 수 있습니다(지금 표로 셈, 잠정)');
+  var era = bwEra_(P.지급연월);
+  if (arr(i.근로).length && era === 'y2024') notes.push('지급연월이 2024년 3월~2026년 2월 — 근로소득 간이세액표 앞 판(2024.2.29 개정, 부칙 제14조)으로 셈: 표는 지금 판과 같고 자녀 공제만 1명 12,500원·2명 29,160원·3명 이상 29,160원+1명당 25,000원');
+  if (arr(i.근로).length && era === 'older') warn.push('지급연월이 2024년 3월 전 — 그 전 판 별표 2는 계산기에 없습니다(2024.2.29 개정판으로 셈, 잠정 — 그 해 판 원문으로 확인)');
   // 근로 간이세액 A01
-  arr(i.근로).forEach(function (p) { var r = bwLabor_(p); det.근로.push(r); addTo('A01', 1, r.총지급, r.소득세); local += r.지방합; });
+  arr(i.근로).forEach(function (p) { var r = bwLabor_(p, P.지급연월); det.근로.push(r); addTo('A01', 1, r.총지급, r.소득세); local += r.지방합; });
   if (semi && det.근로.length) notes.push('반기 신고 — A01 인원은 반기 마지막 달 인원(작성방법 4-가-1), 총지급·세액은 6개월 합계(4-나). 직원마다 「월수」로 같은 급여 달 수를 넣었습니다');
   arr(i.일용).forEach(function (p) { var r = bwDaily_(p); det.일용.push(r); addTo('A03', r.인원, r.총지급, r.소득세); local += r.지방합; });
   arr(i.퇴직).forEach(function (p) { var r = bwRetire_(p); det.퇴직.push(r); addTo('A22', 1, r.총지급, r.소득세); local += r.지방합; (r.경고 || []).forEach(function (w) { warn.push((r.이름 || '퇴직자') + ' — ' + w); }); });

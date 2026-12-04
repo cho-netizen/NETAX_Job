@@ -754,7 +754,7 @@
       Array.prototype.forEach.call(box.querySelectorAll('[data-wl="' + L[0] + '"] tbody tr'), function(tr, ix){
         var cell = tr.querySelector('[data-wres]'); if (!cell) return;
         if (!read[L[0]][ix]) { cell.textContent = ''; return; }
-        var d = det[k++]; cell.textContent = d ? L[3](d) : ''; cell.title = d && d.구간 ? '별표 2 ' + d.구간 + ' · 표 ' + bzFmt_(d.표세액) + (d.자녀공제 ? ' − 자녀 ' + bzFmt_(d.자녀공제) : '') + (d.비율 !== 100 ? ' × ' + d.비율 + '%' : '') : '';
+        var d = det[k++]; cell.textContent = d ? L[3](d) : ''; cell.title = d && d.구간 ? '별표 2' + (d.표판 ? '(' + d.표판 + ')' : '') + ' ' + d.구간 + ' · 표 ' + bzFmt_(d.표세액) + (d.자녀공제 ? ' − 자녀 ' + bzFmt_(d.자녀공제) : '') + (d.비율 !== 100 ? ' × ' + d.비율 + '%' : '') : '';
       });
     });
   }
