@@ -226,6 +226,7 @@ function bkdoc_tick_(started, DEADLINE) {
   var n = 0, f = 0;
   for (var i = 0; i < cand.length; i++) {
     if (Date.now() - started > (DEADLINE || 240000) - 30000) break;
+    try { if (typeof bktb_autoIfNew_ === 'function' && bktb_autoIfNew_(book, cand[i])) n++; } catch (e) {} // [2026-12-04 위하고 심층] 시산표가 새로 들어오면 결산 점검(BookkeepClose.js)
     var r = bkdoc_read_(book, cand[i], false); if (r.none || r.same) continue;
     if (!r.docs.length) { try { withLock_(10000, function () { var sh = bkcal_tab_(book), y = bkcal_rows_(book).filter(function (z) { return z.key === cand[i].key; })[0]; if (!y) return; y.fid = r.folderId; y.scanned = String(r.newest || Date.now()); var at = y._row; delete y._row; bkcal_put_(sh, at, y); }); } catch (e) {} continue; }
     var s = bkdoc_save_(book, cand[i].key, r); n++; f += (s.flags || []).length;

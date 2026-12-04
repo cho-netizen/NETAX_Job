@@ -112,7 +112,8 @@ function bk_get_(body) {
   var people = bk_readTab_(book.ppl, BK_PEOPLE_KEYS_).filter(function (x) { return x.bid === id; }).map(function (x) { delete x._row; return x; });
   var hist = bk_readTab_(book.hist, BK_HIST_KEYS_).filter(function (x) { return x.bid === id; }).map(function (x) { delete x._row; return x; })
     .sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
-  return { ok: true, row: o, people: people, history: hist, url: book.url };
+  var ready = []; try { ready = typeof bkwh_readyList_ === 'function' ? bkwh_readyList_(o) : []; } catch (e) {} // [2026-12-04 위하고 심층] 위하고 준비(BookkeepWehago.js)
+  return { ok: true, row: o, people: people, history: hist, url: book.url, wehagoReady: ready };
 }
 // ---- 저장(새로·고침) — 상호 필수, 사업자번호가 같은 다른 줄이 있으면 막음 ----
 function bk_save_(body) {

@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>위하고 심층분석 — 제대로 쓰기와 앞뒤 보완</title>
+<style>
+:root { --bg:#fff; --fg:#1d1d1f; --sub:#5f6368; --line:#e3e3e3; --box:#f6f7f9; --acc:#1a5fb4; --warn:#b3261e; --ok:#1e7a34; --new:#e8f2ff; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#16171a; --fg:#e8e8ea; --sub:#a0a4ab; --line:#33363b; --box:#202226; --acc:#7fb0ff; --warn:#ff8a80; --ok:#7ddc95; --new:#1d2a3d; } }
+body { background:var(--bg); color:var(--fg); font:15px/1.65 "Malgun Gothic","Apple SD Gothic Neo",sans-serif; margin:0; padding:24px 16px 60px; }
+main { max-width:900px; margin:0 auto; }
+h1 { font-size:22px; margin:0 0 4px; } h2 { font-size:17px; margin:28px 0 8px; border-bottom:1px solid var(--line); padding-bottom:4px; } h3 { font-size:15px; margin:18px 0 6px; }
+.sub { color:var(--sub); font-size:13px; }
+.box { background:var(--box); border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin:10px 0; }
+.new { background:var(--new); }
+table { border-collapse:collapse; width:100%; font-size:14px; } td, th { border:1px solid var(--line); padding:6px 8px; text-align:left; vertical-align:top; } th { background:var(--box); }
+.warn { color:var(--warn); } .ok { color:var(--ok); } ol, ul { padding-left:22px; } li { margin:3px 0; }
+.tag { display:inline-block; font-size:12px; border-radius:10px; padding:0 8px; border:1px solid var(--line); }
+a { color:var(--acc); word-break:break-all; }
+</style>
+</head>
+<body><main>
+<h1>위하고 심층분석 — 제대로 쓰기와 앞뒤 보완</h1>
+<div class="sub">2026-12-04 · 둘째 판(7절) · 만듦(가지 ccr-1320b504-4j1yh8, main·운영 반영 전) · 앞 계획서: 총괄관리자/_기록/기장조정_위하고_계획서_20261203.html</div>
+
+<div class="box"><b>세무사님 말씀(원문)</b><br>
+「넥스시스템에 기장과 조정서비스를 반영중이다. 위하고를 넥스시스템으로 제어할 수 있나?」 → (답: 공개 연결 통로가 없어 직접 제어는 어렵고 앞뒤를 맡는 것이 맞음) →<br>
+「그럼 위하고를 심층분석하여 위하고를 제대로 사용하는 것과 위하고를 앞뒤로 보완하는 것을 넥스시스템에 반영하자」</div>
+
+<h2>1. 결론</h2>
+<ul>
+<li><b>위하고는 넥스가 직접 조작하지 않는다.</b> 공개 API·개발자 문서가 없다(아래 2-4). 화면 자동조작은 공동인증서·화면 변경·약관([확인 필요])·잘못 누르면 신고가 나가는 위험 때문에 하지 않는다.</li>
+<li><b>제대로 쓰기</b> = 진행판 줄마다 <b>위하고 순서표</b>(위하고 메뉴 · 놓치면 생기는 일 · 넥스가 거드는 것)와 거래처 <b>위하고 준비</b> 점검.</li>
+<li><b>앞뒤 보완</b> = 이미 있는 앞(자료 요청 글·이음챗 받은 파일·위하고 엑셀)과 뒤(서류 읽기·세액 맞대기·납부서)에, 이번에 <b>결산 점검</b>(위하고 합계잔액시산표 읽기)을 더함.</li>
+</ul>
+
+<h2>2. 위하고 T 분석</h2>
+<div class="box warn">한계: 위하고 도움말(wehagohelp.zendesk.com · wehagothelp.zendesk.com)은 이 세션 네트워크에서 열리지 않아, <b>검색엔진이 그 문서를 요약한 내용으로만</b> 확인했다. 메뉴 이름은 맞을 가능성이 높으나 버튼 이름은 원문 대조가 필요하다. 순서표에 [확인 필요]로 표시했다. 위하고 T의 회계·급여·조정 엔진은 Smart A 10이라 Smart A 10 도움말을 같이 봤다.</div>
+
+<h3>2-1. 구성</h3>
+<table>
+<tr><th>구성</th><th>내용</th></tr>
+<tr><td>WEHAGO T</td><td>세무사무소용. 수임처관리(기본정보·수임정보관리·신고업무 › 신고현황표·홈택스 인증서 관리·수임처공유폴더)</td></tr>
+<tr><td>Smart A 10 모듈</td><td>회계(전표·자동전표처리·결산/재무제표·부가세·고정자산) · 인사급여(근로·퇴직·원천세·사회보험·연말정산) · 법인조정 · 개인조정(종소세·성실신고)</td></tr>
+<tr><td>WEHAGO T edge / 나하고</td><td>수임고객용(증빙 촬영·공유폴더) / 근로자·개인고객용(연말정산·종소세 자료)</td></tr>
+<tr><td>ONE AI · AI 에디션(2026.4.7)</td><td>AI 세무조정(핵심 서식 58종 초안), AI 종소세, AI 연말정산 오류검증, 원천세 신고서 자동 생성 → 간이지급명세서 제안, 사회보험 취득·상실 신고서 자동 작성. 확정은 사람</td></tr>
+</table>
+
+<h3>2-2. 자동으로 되는 것과 사람이 할 것</h3>
+<table>
+<tr><th>위하고가 저절로</th><th>사람이 해야 할 것(넥스 순서표에 넣음)</th></tr>
+<tr><td>전자세금계산서·계산서·현금영수증·사업용카드·통장 매일 수집(수집정보등록 필요)</td><td>인증서·홈택스 비밀번호 갱신 — 만료되면 조용히 멈춤(「최종수집일자」로 확인)</td></tr>
+<tr><td>통장: 적요로 거래처 맞추고 분개 추천</td><td>추천을 고쳐 <b>[일반전표입력]으로 전송</b> — 안 하면 장부에 안 들어감</td></tr>
+<tr><td>—</td><td>통장 수집 시작 전 기간·홈택스 미등록 카드·종이 세금계산서는 수집 안 됨 → 엑셀·직접 입력</td></tr>
+<tr><td>신고현황표: 홈택스 접수증·납부서 수집, WE톡 전송</td><td>수집 버튼, 전송(넥스 이음챗과 둘 다 보내지 않게)</td></tr>
+<tr><td>—</td><td>원천세 귀속월·지급월 구분, 반기 설정(인사환경설정), 법인조정 개정 업데이트 들어온 뒤 신고</td></tr>
+</table>
+
+<h3>2-3. 바깥과 잇는 공식 통로</h3>
+<ul>
+<li>엑셀 업로드: 통장(은행 원본을 머리글 짝짓기 — 고정 서식 아님) · 신용카드 매입·매출(서식 내려받기) · 거래처(서식 6종) · 사원(SA10_신규사원등록양식.xlsx) · 일반전표·급여 서식은 [확인 필요]</li>
+<li>전자신고 파일(부가세·원천세·법인세 → 홈택스 파일변환신고), 종소세는 위하고에서 홈택스로 바로 일괄 신고</li>
+<li>수임처공유폴더·T edge·WE톡·나하고, Smart A 백업 데이터</li>
+</ul>
+
+<h3>2-4. 공개 API</h3>
+<p>찾지 못했다. 연동 업체 Apideck도 위하고·위하고 T를 「아직 지원 안 함」으로 둔다. 바깥 서비스(클로브·스펜딧)도 <b>위하고에 올릴 파일을 만드는 방식</b>을 쓴다. 약관의 자동조작 제한 조항은 원문을 못 봐 [확인 필요].</p>
+
+<h2>3. 넥스가 이미 하는 것(12-03~12-04)</h2>
+<table>
+<tr><th>자리</th><th>넥스</th></tr>
+<tr><td>앞</td><td>거래처 대장 · 신고 달력/진행판(기한·근거 조문) · 자료 요청 글(이음챗) · 이음챗 받은 파일 → 기간 폴더 · <b>위하고 엑셀</b>(통장·카드 → 위하고 칸)</td></tr>
+<tr><td>옆(검산)</td><td>사업 세액계산(부가 21·44호, 종소, 법인 3호, 원천 21호, 연말정산, 4대보험, 세무조정 한도 23·21·29호) · 지급명세서 모음</td></tr>
+<tr><td>뒤</td><td>위하고 서류 읽기(납부서·접수증·세무조정계산서 → 세액·단계) · 넥스 계산·작년 세액과 맞대기 · 납부서 이음챗 보내기 · 일 더하기(입퇴사·휴폐업·인수인계·해산)</td></tr>
+</table>
+
+<h2>4. 이번에 넣은 것</h2>
+<h3>가. 위하고 순서표 — 진행판 「순서 n/m」</h3>
+<ul>
+<li>갈래 8가지: 부가세(일반) · 부가세(간이) · 원천세 · 종합소득세 · 법인세 · 사업장현황신고 · 지급명세서(연말정산) · 간이지급명세서. 예정고지·중간예납(고지서)·일 더하기 줄은 없음.</li>
+<li>단계마다 <b>위하고 메뉴</b> · <b>놓치면</b>(근거 조문) · <b>넥스</b>(위하고 엑셀·계산·결산 점검·서류 읽기·모음). 거래처 칸으로 거름(성실신고확인 단계는 성실신고 거래처만, 반기 설정 단계는 반기만).</li>
+<li>끝낸 단계를 표시하면 진행판 새 칸 「위하고 순서(끝낸 단계)」에 <code>push:12-04,efile:12-04</code> 모양으로 남고, 처음 표시하면 단계가 「위하고 입력」으로(이미 뒤면 그대로).</li>
+<li>넥스 <code>job_lookup bookkeep</code>에도 줄마다 「위하고순서」·「결산점검」이 보임(새 도구 없음 — 도구 수 기준 그대로).</li>
+</ul>
+<h3>나. 위하고 준비 — 거래처 대장·순서표 위</h3>
+<p>위하고 회사코드 · 홈택스 수임동의일 · 사업용 카드 · 사업용 통장 · 결산월(법인) · 직원 있는데 원천세 주기 없음 — 비었으면 빨간 글로.</p>
+<h3>다. 결산 점검 — 종소세·법인세 줄 「결산 점검」</h3>
+<ul>
+<li>위하고 합계잔액시산표(PDF·엑셀)를 기간 폴더에 넣고 누름 → 표준 칸 차례(차변 잔액·합계 · 계정과목 · 대변 합계·잔액)로 계정 잔액을 읽음.</li>
+<li>⚠: 마이너스 현금 · 유형자산 있는데 감가상각비 없음(법인세법 §23①·시행령 §30 / 소득세법 §33①6호) · 급여 있는데 대장 원천세 「해당 없음」 · 작년엔 있던 감가상각이 없음</li>
+<li>조정: 법인 가지급금(인정이자 §52·시행령 §88①6호·§89 / 지급이자 §28①4호나·시행령 §53) · 기업업무추진비 · 기부금 · 차량(업무용승용차) — 사업 세액계산 › 세무조정 한도로</li>
+<li>살펴볼 것: 부가세대급금·예수금 정리분개 · 외상매출금 대변·외상매입금 차변·예수금 차변 잔액 · 매출원가 있는데 기말재고 0 · 이자비용 있는데 차입금 없음 · 급여 있는데 예수금 없음 · 퇴직급여 · 보험료 선급 · 작년보다 50%·1천만원 넘게 바뀐 매출·비용</li>
+<li>저장: 기간 폴더 「결산점검_기간.json」(내년 견주기) · 줄 「결산 점검」 칸 · ⚠는 「답하실 것」. 고객에게 나가는 것 없음. 0원.</li>
+<li class="warn">위하고 시산표 실물로는 아직 맞춰 보지 못함 — 처음 넣으실 때 「읽은 계정」 목록을 봐 주세요.</li>
+</ul>
+
+<h2>5. 다음 판 후보(세무사님 판단 필요 — 이번엔 안 함)</h2>
+<ol>
+<li><b>위하고 도움말 원문 대조</b>: 환경 네트워크에 wehagohelp.zendesk.com·wehagothelp.zendesk.com을 허용하면 [확인 필요] 메뉴 이름을 원문으로 고칠 수 있음.</li>
+<li><b>거래처 등록 엑셀</b>: 위하고 거래처 서식(일반거래처 등 6종)을 사무소 PC에서 한 번 내려받아 주시면, 진행판 통장·카드에서 거래처를 모아 그 서식으로 만들 수 있음.</li>
+<li><b>사원 등록 엑셀</b>: 원천세 계산의 「직원 급여」 표 → SA10_신규사원등록양식(주민번호는 저장본에 없어 빈칸).</li>
+<li><b>일반전표·급여 업로드 서식</b>: 위하고에서 「엑셀서식 내려받기」로 받은 실제 서식이 있어야 함.</li>
+<li><b>카드 서식 칸 확인</b>: 지금 위하고 엑셀(카드)은 2019년 도움말 그림 기준 — 지금 서식을 한 번 받아 맞대기.</li>
+<li><b>기장진도현황·월별 전표 건수</b>를 위하고에서 내려받으면 전년 대비 누락을 짚는 점검(위하고에도 있는 기능이라 겹침 여부 먼저 판단).</li>
+</ol>
+
+<h2>6. 확인</h2>
+<ul>
+<li>node tools/bk-close-check.js — 시산표 두 모양(PDF 글자·엑셀 글자)·점검 29개 통과</li>
+<li>node tools/bk-wehago-check.js — 실제 진행판 규칙이 만드는 신고 이름 → 갈래, 거르기, 위하고 준비, 단계 표시·지우기·목록 단계 수 56개 통과</li>
+<li>기존 node tools/bk-reg-check.js · bkdoc-inc-check.js 그대로 통과 · 앱 다시 만들기(build-app.js)</li>
+<li class="warn">못 한 것: clasp push·deploy(이 클라우드 세션엔 clasp 인증이 없음) — 서버 코드는 운영에 아직 안 올라감. 화면도 main에 안 올림.</li>
+</ul>
+
+<h2>7. 둘째 판(12-04 「계속」)</h2>
+<ul>
+<li><b>도움말 원문 대조 — 못 함</b>: 이 저장소용 개인 환경 「NETAX_Job」을 만들어 wehagohelp·wehagothelp를 허용했으나, 두 사이트가 Cloudflare 자동접속 확인(「Just a moment…」) 화면을 돌려줌 — 사람 아닌 접속을 일부러 막는 것이라 우회하지 않음. 메뉴 이름 [확인 필요]는 세무사님 화면으로 고쳐야 함.</li>
+<li><b>드라이브 「위하고 문의내역」의 고객센터 답변 두 건</b>을 순서표 알림으로: ① 종소세 수정신고는 위하고에 정기신고서가 있어야 씀(다른 곳에서 낸 신고면 정기신고서를 적어 저장한 뒤) ② 개인사업자 대표를 사원등록에서 지우려면 [사업장가입자자격취득신고서]에서 먼저 지움(이 메뉴 이름은 답변으로 확인됨).</li>
+<li><b>결산 점검 + 부가세 맞대기</b>: 12월 결산이면 손익 매출 ↔ 그 해 부가세 줄에 저장한 넥스 계산(부가세계산_기간.json)의 과세표준 합(간이는 공급대가 ÷ 1.1). 100만원·1% 넘게 다르면 「살펴볼 것」(법인은 조정후수입금액명세서 — 별지 제17호서식).</li>
+<li><b>결산 점검 저절로</b>: 서류 읽기 1분 틱(10분마다)이 종소세·법인세 줄 기간 폴더에 결산 점검 저장본보다 새 「시산표」 파일(PDF·엑셀)이 있으면 점검.</li>
+<li><b>위하고 서식 원본</b>: 드라이브에 거래처·사원·카드 업로드 서식, 위하고 합계잔액시산표 실물은 없었음(표준재무상태표 PDF는 글자에 금액이 빠져 맞춤에 못 씀) — 5절 2~5번은 서식을 받아야 진행.</li>
+</ul>
+
+<h2>출처</h2>
+<ul class="sub">
+<li>수임처관리: https://wehagothelp.zendesk.com/hc/ko/articles/360000309542 · 신고현황표: https://wehagothelp.zendesk.com/hc/ko/articles/900000040366 · 홈택스 인증서 관리: https://wehagothelp.zendesk.com/hc/ko/articles/360000309701</li>
+<li>수집정보등록: https://wehagohelp.zendesk.com/hc/ko/articles/7465090305177 · 자동전표처리: https://wehagothelp.zendesk.com/hc/ko/articles/360000309481 · https://wehagohelp.zendesk.com/hc/ko/articles/7423939979545 · 통장 전송: https://wehagothelp.zendesk.com/hc/ko/articles/7870164486169</li>
+<li>통장 엑셀: https://wehagothelp.zendesk.com/hc/ko/articles/360000339242 · 카드 서식: https://wehagothelp.zendesk.com/hc/ko/articles/360000336922 · 거래처 서식: https://wehagohelp.zendesk.com/hc/ko/articles/7362041815193 · 사원 서식: https://wehagohelp.zendesk.com/hc/ko/articles/7365897634073</li>
+<li>부가세 전자신고: https://wehagohelp.zendesk.com/hc/ko/articles/7468332825753 · 원천징수이행상황신고서: https://wehagohelp.zendesk.com/hc/ko/articles/7511655618329 · 급여자료입력: https://wehagohelp.zendesk.com/hc/ko/articles/7426905746585</li>
+<li>종소세 신고관리: https://wehagothelp.zendesk.com/hc/ko/articles/6410587586329 · https://wehagothelp.zendesk.com/hc/ko/articles/6411093048089 · 연말정산: https://wehagothelp.zendesk.com/hc/ko/articles/43045440531737</li>
+<li>법인조정 업데이트: https://wehagohelp.zendesk.com/hc/ko/articles/60763980939929 · https://wehagohelp.zendesk.com/hc/ko/articles/54650997771545</li>
+<li>AI 에디션: https://www.bloter.net/news/articleView.html?idxno=658857 · https://www.taxwatch.co.kr/article/tax/2026/04/07/0001</li>
+<li>API: https://www.apideck.com/accounting-software/wehago-t · https://clobe.ai/blog/clobe-connect-guide-for-wehago-users · https://docs.spendit.kr/ko/articles/669327</li>
+</ul>
+</main></body></html>
