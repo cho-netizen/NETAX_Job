@@ -11,7 +11,7 @@
 //  증명 묶음표의 「신용보증기금 기한연장」은 기장 거래처 폴더에 받아 둔 신보 안내문(2025-12) 그대로,
 //  은행 대출·입찰·정부지원은 기관 안내문이 아직 없어 「후보」로만 둔다(세무사님이 기관 안내문을 받으면 탭에서 고치심) — 지어내지 않음.
 
-var BKX_KINDS_ = ['민원증명', '세무서 자료요구', '창업', '휴업', '폐업', '등록사항 변경', '기장 인수(선임)', '기장 인계(해임)'];
+var BKX_KINDS_ = ['민원증명', '세무서 자료요구', '창업', '휴업', '폐업', '등록사항 변경', '기장 인수(선임)', '기장 인계(해임)', '입사(4대보험 취득)', '퇴사(4대보험 상실)'];
 var BKCERT_HEAD_ = ['묶음', '증명·서류', '언제(조건)', '누가 떼나', '파일 찾는 말', '출처'];
 var BKCERT_KEYS_ = ['bundle', 'cert', 'when', 'who', 'find', 'src'];
 var BKCERT_SRC_SB_ = '신보 안내문(정기-기장대행 거래처 폴더 「신용보증기금 요구자료」 2025-12)';
@@ -77,7 +77,7 @@ function bkx_items_(kind, o, b, book) {
   var items = [], notes = [], today = bk_today_(), d = bkx_okDate_(b.date);
   var indiv = (o.entity || '개인사업자') === '개인사업자', simple = /간이/.test(o.vatType || ''), exempt = /면세/.test(o.vatType || '');
   var staff = parseInt(String(o.staff || '').replace(/\D/g, ''), 10) || 0;
-  function add(tax, period, raw, basis, memo, roll) { items.push({ tax: tax, period: period, raw: raw, basis: basis, memo: memo || '', roll: roll !== false }); }
+  function add(tax, period, raw, basis, memo, roll, rollLaw) { items.push({ tax: tax, period: period, raw: raw, basis: basis, memo: memo || '', roll: roll !== false, rollLaw: rollLaw || '' }); }
   if (kind === '민원증명') {
     var name = bk_str_(b.bundle, 80); if (!name) return { error: '어느 묶음인지 고르세요' };
     var bd = bkcert_bundles_(book).filter(function (x) { return x.name === name; })[0];
@@ -142,6 +142,26 @@ function bkx_items_(kind, o, b, book) {
     var afterO = !book ? 0 : bkcal_rows_(book).filter(function (x) { return x.bid === o.id && x.due > dueO && BKCAL_DONE_.indexOf(x.stage) === -1 && !BKX_EVENT_RE_.test(x.tax); }).length;
     if (afterO) notes.push('넘긴 뒤 기한인 정기 줄 ' + afterO + '개 — 진행판에서 「해당 없음」으로 바꾸세요(저절로 지우지 않음)');
     notes.push('대장의 상태 「해임」·해임일은 세무사님이 고치세요(저절로 안 바꿈 — 고치면 이력에 「해임」 한 줄이 남음)');
+  } else if (kind === '입사(4대보험 취득)' || kind === '퇴사(4대보험 상실)') {
+    // [2026-12-04 4대보험 둘째] 입사·퇴사 — 4대보험 자격 신고(기간은 민법 §157 첫날 빼고·§161 토요일·공휴일이면 다음 날)
+    //  국민연금법 시행규칙 §6①(취득·상실 사유가 발생한 날이 속하는 달의 다음 달 15일 — 별지 제6호·제7호) · 국민건강보험법 §8②(취득한 날부터 14일 — 시행규칙 §4② 별지 제6호)·§10②
+    //  고용보험법 시행령 §7①(다음 달 15일 — 고용보험법 시행규칙 §5① 별지 제5호·제6호) · 징수법 §16의10③④(산재 근로자 고용·종료 신고 다음 달 15일)
+    var who = bk_str_(b.what, 40); if (!who) return { error: '직원 이름을 적으세요' };
+    if (!d) return { error: kind.indexOf('입사') === 0 ? '입사일(근로를 시작한 날)을 적으세요' : '퇴사일(마지막 근무일)을 적으세요' };
+    var inS = kind.indexOf('입사') === 0, ev = inS ? d : bkx_add_(d, 1); // 상실일 = 사용관계가 끝난 날의 다음 날(국민연금법 §12①3호 · 국민건강보험법 §9①3호)
+    var Y4 = +ev.slice(0, 4), M4 = +ev.slice(5, 7), m15 = bkcal_ymd_(Y4, M4 + 1, 15), d14 = bkx_add_(ev, 14), first = d14 < m15 ? d14 : m15;
+    if (inS) {
+      add('4대보험 취득 신고 — ' + who, '입사 ' + d, first, '국민건강보험법 §8②(자격을 취득한 날부터 14일 이내 → ' + d14 + ') · 국민연금법 시행규칙 §6①·고용보험법 시행령 §7①·징수법 §16의10③(다음 달 15일 → ' + m15 + ') — 이른 날로 잡음',
+        '서식: 국민연금 사업장가입자 자격취득신고서(국민연금법 시행규칙 별지 제6호) · 건강 직장가입자 자격취득 신고서(국민건강보험법 시행규칙 별지 제6호) · 고용 피보험자격취득 신고서(고용보험법 시행규칙 별지 제5호) — 4대사회보험 정보연계센터·EDI에서 한 번에 [확인 필요: 통합 신고 화면 이름] · 낼 것: 이름·주민등록번호·취득일·월 소득(보수)액·직종 · 이 달 원천세 「직원 급여」 표와 4대보험 칸에 이 직원을 더하세요' + (b.memo ? ' / ' + bk_str_(b.memo, 300) : ''), true, '민법 §161');
+      notes.push('60세 이상(국민연금), 1개월 소정근로 60시간 미만(고용·산재, 징수법 §16의10③ 단서) 등은 신고 대상이 아닐 수 있습니다 — 서류로 판정 [확인 필요]');
+    } else {
+      add('4대보험 상실 신고 — ' + who, '퇴사 ' + d + '(상실 ' + ev + ')', first, '상실일 = 사용관계가 끝난 날의 다음 날(국민연금법 §12①3호·국민건강보험법 §9①3호) · 국민연금법 시행규칙 §6①·고용보험법 시행령 §7①·징수법 §16의10④(다음 달 15일 → ' + m15 + ') · 건강 14일(→ ' + d14 + ') — 이른 날로 잡음',
+        '서식: 국민연금 사업장가입자 자격상실신고서(별지 제7호) · 건강 직장가입자 자격상실 신고서(시행규칙 §4④2호 별지 제8호) · 고용 피보험자격상실 신고서(별지 제6호 — 이직 사유) · 낼 것: 상실일·그 해 보수총액·근무 개월수 [확인 필요: 퇴사자 건강 신고 기한 — 퇴사는 법 §9①3호 자격 변동이라 기한 조문을 더 볼 것, 계산기는 14일로 잡음]' + (b.memo ? ' / ' + bk_str_(b.memo, 300) : ''), true, '민법 §161');
+      add('중도퇴사 연말정산 — ' + who, '퇴사 ' + d, bkcal_ymd_(+d.slice(0, 4), +d.slice(5, 7) + 1, 10), '소득세법 §137①(퇴직자의 퇴직하는 달의 근로소득을 지급할 때 정산) — 퇴사한 달 급여분 원천세(다음 달 10일, §128①) A02에',
+        '사업 세액계산 › 연말정산에서 이 직원만 셈 → 결과를 그 달 원천세 「받아 옮기는 줄」 A02로 · 원천징수영수증 발급', true);
+      add('퇴직금 지급 — ' + who, '퇴사 ' + d, bkx_add_(d, 14), '근로자퇴직급여 보장법 §9①(지급사유가 발생한 날부터 14일 이내 — 합의로 연장 가능) · 1년 이상 근무한 경우',
+        '퇴직소득세는 원천세 「퇴직소득(A22)」 줄로 셈(소득세법 §48·§55②) · 개인형퇴직연금 계정 이전이 원칙(같은 법 §9②) — 이전하면 연금계좌로 이체(과세이연)', true, '민법 §161');
+    }
   } else return { error: '종류는 ' + BKX_KINDS_.join('·') + ' 가운데서' };
   return { items: items, notes: notes };
 }
@@ -160,7 +180,7 @@ function bkx_add_row_(body) {
       var key = o.id + '|' + it.tax + '|' + it.period; if (have[key]) { skip++; return; }
       var rl = it.roll ? bkcal_roll_(it.raw) : { ymd: it.raw, moved: false };
       var x = { key: key, bid: o.id, name: o.name, tax: it.tax, period: it.period, due: rl.ymd, rawDue: it.raw,
-        basis: it.basis + (rl.moved ? ' → 토·일·공휴일이라 ' + rl.ymd.slice(5) + '(국세기본법 §5①)' : ''), stage: '', docs: '', memo: it.memo, updated: today, by: String(body.by || '세무사님') };
+        basis: it.basis + (rl.moved ? ' → 토·일·공휴일이라 ' + rl.ymd.slice(5) + '(' + (it.rollLaw || '국세기본법 §5①') + ')' : ''), stage: '', docs: '', memo: it.memo, updated: today, by: String(body.by || '세무사님') };
       bkcal_put_(sh, next++, x); have[key] = 1; added.push(x);
     });
     return { ok: true, added: added.length, skipped: skip, rows: added, notes: r.notes };
@@ -302,4 +322,4 @@ function bkfee_add_(body) {
   return { ok: true, log: r.log || null, linked: !!o.clientId };
 }
 // 신고서를 읽을 일이 없는 줄(1분 틱 서류 읽기에서 뺌 — BookkeepDocs.js bkdoc_tick_)
-var BKX_EVENT_RE_ = /^(민원증명 — |세무서 자료요구 — |창업중소기업 감면 판정|사업자등록 신청|휴업 신고|폐업 신고|등록사항 변경 신고|기장 인수 — |기장 인계 — |홈택스 수임|수임 해지 통지|공익법인 |기부금영수증 발급합계표)/; // [2026-12-04] 인수인계·공익법인·기부금영수증도 서류 읽기 대상 아님
+var BKX_EVENT_RE_ = /^(4대보험 취득 신고 — |4대보험 상실 신고 — |중도퇴사 연말정산 — |퇴직금 지급 — |민원증명 — |세무서 자료요구 — |창업중소기업 감면 판정|사업자등록 신청|휴업 신고|폐업 신고|등록사항 변경 신고|기장 인수 — |기장 인계 — |홈택스 수임|수임 해지 통지|공익법인 |기부금영수증 발급합계표)/; // [2026-12-04] 인수인계·공익법인·기부금영수증도 서류 읽기 대상 아님

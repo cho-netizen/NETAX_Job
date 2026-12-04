@@ -26,7 +26,7 @@ function bkvat_save_(body) {
     keep.직원 = res.직원.map(function (r) { return r && r.ok ? { 이름: r.이름, 방식: r.방식, 견줌: r.견줌 || null, 요약: r.요약, 세액명세: r.세액명세, 칸: bkvat_nonZero_(r.칸), 알림: r.알림 || [], 경고: r.경고 || [] } : { 이름: r && r.이름, error: r && r.error }; });
     keep.합계 = res.합계 || {};
   }
-  if (res.보험 && res.보험.ok) keep.보험 = { 판: res.보험.판, 연도: res.보험.연도, 월: res.보험.월, 요약: res.보험.요약, 직원: (res.보험.직원 || []).map(function (p) { return { 이름: p.이름, 보수: p.보수, 기준소득월액: p.기준소득월액, 보수월액: p.보수월액, 본인: p.본인, 사업주: p.사업주, 두루누리: p.두루누리 }; }) }; // [2026-12-04 4대보험] 원천세 계산과 같이 셈한 보험료(고지서 맞대기용)
+  if (res.보험 && res.보험.ok) keep.보험 = { 판: res.보험.판, 연도: res.보험.연도, 월: res.보험.월, 요약: res.보험.요약, 고지맞대기: res.보험.고지맞대기 || [], 직원: (res.보험.직원 || []).map(function (p) { return { 이름: p.이름, 보수: p.보수, 기준소득월액: p.기준소득월액, 보수월액: p.보수월액, 본인: p.본인, 사업주: p.사업주, 두루누리: p.두루누리 }; }) }; // [2026-12-04 4대보험] 원천세 계산과 같이 셈한 보험료(고지서 맞대기용)
   var txt = JSON.stringify(keep, null, 1), it = folder.getFilesByName(name), file;
   if (it.hasNext()) { file = it.next(); file.setContent(txt); } else file = folder.createFile(name, txt, MimeType.PLAIN_TEXT);
   var due = Math.round(Number(res.요약.낼세액) || 0);
@@ -66,7 +66,7 @@ function bkvat_load_(body) {
     client: { name: o.name || x.name, kind: o.kind || '', vatType: o.vatType || '', bno: o.bno || '', ceo: o.ceo || '', entity: o.entity || '', bizType: o.bizType || '', bizItem: o.bizItem || '', incomeFiling: o.incomeFiling || '', sme: o.sme || '', fiscalEnd: o.fiscalEnd || '' } };
   if (!x.fid) return base;
   try {
-    var it = DriveApp.getFolderById(x.fid).getFilesByName(bkvat_fileName_(x, { 세목: /종합소득/.test(x.tax) ? '종합소득세' : /법인세 신고/.test(x.tax) ? '법인세' : /원천세/.test(x.tax) ? '원천세' : /지급명세서 제출/.test(x.tax) ? '연말정산' : '' }));
+    var it = DriveApp.getFolderById(x.fid).getFilesByName(bkvat_fileName_(x, { 세목: /종합소득/.test(x.tax) ? '종합소득세' : /법인세 신고/.test(x.tax) ? '법인세' : /원천세/.test(x.tax) ? '원천세' : /지급명세서 제출|중도퇴사 연말정산/.test(x.tax) ? '연말정산' : '' }));
     if (it.hasNext()) { var f = it.next(); base.saved = JSON.parse(f.getBlob().getDataAsString()); base.fileUrl = f.getUrl(); }
   } catch (e) { base.loadError = String(e && e.message || e).slice(0, 120); }
   return base;
