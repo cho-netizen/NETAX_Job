@@ -337,6 +337,7 @@
     ['별도합산', '토지분 별도합산 — 시·군·구마다 한 줄(건축물 부속토지 등)', [['시군구','시·군·구','text',110],['공시가격','공시가격 합계','num',130],['재산세부과액','토지분 재산세 부과액','num',118],['직전공시가격','직전 연도 공시가격 합계','num',130]]]
   ];
   var BZ_IN_J_ = [['납세의무자', [['납세자','납세자 구분','sel:개인|법인누진|법인단일'],['일세대일주택','1세대 1주택자(§8①1호 — 12억 공제·고령·장기보유 공제)','chk'],['나이','과세기준일(6월 1일) 만 나이'],['보유연수','그 주택 보유 연수(과세기준일 현재)'],['주택수','세율 주택 수(비우면 표에서 셈)']]],
+    ['부부 공동명의 1주택 — 각자 과세와 공동명의 1주택자 특례(§10의2) 견주기', [['공동명의1주택.사용','부부가 주택 하나를 공동명의로 가짐(켜면 주택 줄은 집 전체 공시가격·부부 재산세 합, 나이·보유는 특례로 신청할 사람)','chk'],['공동명의1주택.본인지분','이 납세자 지분(%) — 비우면 50'],['공동명의1주택.선택','각자·특례(— = 낼 세액 적은 쪽)','sel:|특례|각자']]],
     ['세부담 상한 — 직전 공시가격 대신 직접(고지서·세부담상한 계산명세서)', [['직전.주택총세액상당액','주택 직전 총세액상당액'],['직전.종합합산총세액상당액','종합합산 직전 총세액상당액'],['직전.별도합산총세액상당액','별도합산 직전 총세액상당액']]]];
   function bzJBuild_(){
     var h = BZ_JL_.map(function(L){
@@ -346,7 +347,7 @@
     }).join('');
     var sec = BZ_IN_J_.map(function(s){ return '<div class="bz-sec"><div class="bz-sec-t">' + bzEsc_(s[0]) + '</div><div class="bz-fields">' + s[1].map(function(f){
       if (f[2] === 'chk') return '<label class="bz-chk"><input type="checkbox" data-k="' + f[0] + '"> ' + bzEsc_(f[1]) + '</label>';
-      if (f[2] && f[2].indexOf('sel:') === 0) return '<div class="bz-field"><label title="' + bzEsc_(f[1]) + '">' + bzEsc_(f[1]) + '</label><select data-k="' + f[0] + '">' + f[2].slice(4).split('|').map(function(v){ return '<option value="' + bzEsc_(v) + '">' + bzEsc_({ 개인: '개인', 법인누진: '법인 — 누진세율(§9②1·2호 공공주택사업자·공익법인 등)', 법인단일: '법인 — 단일세율(§9②3호, 2.7%·5%)' }[v] || v) + '</option>'; }).join('') + '</select></div>';
+      if (f[2] && f[2].indexOf('sel:') === 0) return '<div class="bz-field"><label title="' + bzEsc_(f[1]) + '">' + bzEsc_(f[1]) + '</label><select data-k="' + f[0] + '">' + f[2].slice(4).split('|').map(function(v){ return '<option value="' + bzEsc_(v) + '">' + bzEsc_({ '': '—', 특례: '특례(공동명의 1주택자 신청)', 각자: '각자 과세(신청 안 함)', 개인: '개인', 법인누진: '법인 — 누진세율(§9②1·2호 공공주택사업자·공익법인 등)', 법인단일: '법인 — 단일세율(§9②3호, 2.7%·5%)' }[v] || v) + '</option>'; }).join('') + '</select></div>';
       return '<div class="bz-field"><label title="' + bzEsc_(f[1]) + '">' + bzEsc_(f[1]) + '</label><input type="text" class="num" inputmode="numeric" data-k="' + f[0] + '"></div>'; }).join('') + '</div></div>'; }).join('');
     var box = document.getElementById('bzInJong'); box.innerHTML = sec + h;
     box.addEventListener('click', function(e){
@@ -422,8 +423,8 @@
     document.getElementById('bzVer').textContent = '엔진 ' + (r.판 || '');
     if (!r.ok) { document.getElementById('bzSum').textContent = r.error || '계산 오류'; document.getElementById('bzRows').innerHTML = ''; return; }
     var S = r.합계, g = r.구분;
-    document.getElementById('bzSum').innerHTML = BZ_J_PARTS_.filter(function(k){ return g[k]; }).map(function(k){ return '<span>' + k + ' ' + bzFmt_(g[k].결정세액) + '</span>'; }).join('')
-      + '<span>농특세 ' + bzFmt_(S.농어촌특별세) + '</span><span>낼 세액 <b>' + bzFmt_(S.합계납부) + '원</b></span>' + (S.분납종부세 ? '<span>분납 ' + bzFmt_(S.분납종부세 + S.분납농특세) + '원</span>' : '');
+    document.getElementById('bzSum').innerHTML = BZ_J_PARTS_.filter(function(k){ return g[k]; }).map(function(k){ return '<span>' + k + (S.두사람합계 ? '(본인)' : '') + ' ' + bzFmt_(g[k].결정세액) + '</span>'; }).join('')
+      + '<span>농특세' + (S.두사람합계 ? '(두 사람)' : '') + ' ' + bzFmt_(S.농어촌특별세) + '</span><span>낼 세액' + (S.두사람합계 ? '(부부 두 사람)' : '') + ' <b>' + bzFmt_(S.합계납부) + '원</b></span>' + (S.분납종부세 ? '<span>분납 ' + bzFmt_(S.분납종부세 + S.분납농특세) + '원</span>' : '');
     document.getElementById('bzMini').innerHTML = '<span>낼 세액 <b>' + bzFmt_(S.합계납부) + '원</b></span>' + ((r.경고 || []).length ? '<span>⚠ ' + r.경고.length + '</span>' : '') + '<button type="button" class="ghost-btn sm" data-bz-go="1" style="margin-left:auto;">결과 보기</button>';
     document.getElementById('bzNotes').innerHTML = (r.경고 || []).map(function(x){ return '<div class="bz-note warn">⚠ ' + bzEsc_(x) + '</div>'; }).join('') + (r.메모 || []).map(function(x){ return '<div class="bz-note">' + bzEsc_(x) + '</div>'; }).join('');
     document.getElementById('bzRows').innerHTML = bzJLines_(r).map(function(x){
