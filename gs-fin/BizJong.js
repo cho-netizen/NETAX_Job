@@ -14,12 +14,12 @@
 //   서식 31호 작성방법 6 ⑦ 과세표준 표준세율 재산세액 = (공시가격 − 공제) × 종부 공정 × 재산세 공정 × 0.4%(주택)·0.5%(종합합산)·0.4%(별도합산), 단일세율 법인은 (공시가격 × 종부 공정 × 재산세 공정) × 재산세율 − 누진공제
 //    7 ⑧ 총표준세율 재산세액 = (공시가격 × 재산세 공정) × 재산세율 − 누진공제 · ⑨ 공제할 재산세액 = 해당 연도 재산세액 × ⑦ ÷ ⑧
 //   서식 32호 작성방법 18(직전 연도 표준세율 재산세액 — 주택마다) · 33·34호(토지 — 시·군·구마다)
-//  하지 않는 것(입력·[확인 필요]): 합산배제·주택 수 제외 판정(서식 24·27 — 세무사님 판단, 행마다 「주택 수 제외」 표시) · 이자상당가산액(§17⑤)·가산세 · 납부유예(§20의2)
+//  하지 않는 것(입력·[확인 필요]): 합산배제·주택 수 제외 판정(서식 24·27 — 세무사님 판단, 행마다 「주택 수 제외」 표시) · 가산세 — (12-05) 납부유예(§20의2)·이자상당가산액 추징(§17⑤)은 넣음(아래 bjDefer_·bjRecap_)
 //   · 끝수: 국고금 관리법 §47② 「국세의 과세표준액을 산정할 때 1원 미만의 끝수가 있으면 이를 계산하지 아니한다」 → 과세표준·세액은 원 단위 버림,
 //     §47① 「10원 미만의 끝수가 있을 때에는 그 끝수는 계산하지 아니하고」 → 납부할 세액 10원 미만 버림 · 분납은 시행령 §109의2① — 끝수를 처음 낼 몫에 더함
 //  (12-05) 공동명의 1주택자 특례(§10의2·시행령 §5의2)는 넣음 — 아래 bizJongCalc가 부부 각자 과세와 특례를 둘 다 셈해 견줌
 //  쓰는 곳: 금융 서버 fin_biz_jong(넥스 biz_jong_calc) · 화면 「🧾 사업 세액계산 › 종합부동산세」 — 한 벌.
-var BIZJONG_VERSION_ = '2026-12-05a';
+var BIZJONG_VERSION_ = '2026-12-05b';
 function bjFl_(v) { return Math.floor(Number(v) || 0); }
 function bjFl10_(v) { return Math.floor((Number(v) || 0) / 10) * 10; } // 국고금 관리법 §47①
 function bjProg_(x, T) { // T = [[상한, 율(1천분의), 기초세액]] — 법 표의 「기초 + 초과 금액의 율」 그대로
@@ -187,7 +187,90 @@ function bjCore_(i) {
 //  신청하지 않으면 부부 각자가 지분 공시가격으로 납세의무자(§7①) — 1세대 1주택자가 아니어서 9억 공제(§8①3호)·고령·장기보유 공제 없음 · 공동소유 주택은 각자 1주택(시행령 §4의3③1호)
 //  재산세 공정시장가액비율은 두 길 모두 1세대 1주택(지방세법 시행령 §110의2① 「1세대가 … 주택을 1개만 소유하는 경우」 — 공동소유도 세대가 가진 1개)
 //  i.공동명의1주택 = { 사용:true, 본인지분(%, 비우면 50), 선택:''|'특례'|'각자' } — 이때 주택 줄은 집 전체 공시가격·부부 재산세 부과액 합, 나이·보유연수는 공동명의 1주택자(특례로 신청할 사람)
+// [2026-12-05] 납부유예(§20의2)·이자상당가산액 추징(§17⑤) — 종부세법 2026.1.1 시행판 · 시행령 2026.12.3 시행판 원문
 function bizJongCalc(i) {
+  i = i || {}; var R = bjMain_(i);
+  if (!R || !R.ok) return R;
+  if (i.납부유예 && i.납부유예.사용) {
+    var D = R.납부유예 = bjDefer_(i, R);
+    R.메모.push(D.가능 ? '납부유예(§20의2) 요건 맞음 — 유예할 수 있는 세액: 주택분 종부세 ' + D.유예종부세.toLocaleString() + '원 + 농특세 ' + D.유예농특세.toLocaleString() + '원 · 신청 ' + D.신청기한 : D.안됨.length ? '납부유예(§20의2) 안 됨 — ' + D.안됨.join(' · ') : '납부유예(§20의2) — ' + D.모름.join(' · '));
+    D.알림.forEach(function (x) { R.메모.push(x); });
+  }
+  var T = i.추징 || {}; if (Array.isArray(i.추징줄)) T = { 고지일: T.고지일, 줄: i.추징줄 }; // 화면은 표(추징줄)·고지일 칸 따로
+  if (Array.isArray(T.줄) && T.줄.length) {
+    var C = R.추징 = bjRecap_(T);
+    if (C.오류) R.경고.push('이자상당가산액 추징(§17⑤) — ' + C.오류);
+    else { R.메모.push('이자상당가산액 추징(§17⑤): 경감받은 세액 ' + C.추징세액.toLocaleString() + '원 + 이자상당가산액 ' + C.이자상당가산액.toLocaleString() + '원 = ' + C.합계.toLocaleString() + '원(고지일 ' + C.고지일 + ') — ' + C.줄.map(function (x) { return x.연도 + '년 ' + x.경감세액.toLocaleString() + '원 × ' + x.일수 + '일 → ' + x.이자상당가산액.toLocaleString() + '원'; }).join(' · ')); C.알림.forEach(function (x) { R.메모.push(x); }); }
+  }
+  return R;
+}
+// 날짜 'YYYY-MM-DD' → Date(없으면 null) · 일수 차이
+function bjDate_(s) { var m = String(s || '').replace(/[.\/]/g, '-').match(/^(\d{4})-(\d{1,2})-(\d{1,2})/); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; }
+function bjDays_(a, b) { return Math.round((Date.UTC(b.getFullYear(), b.getMonth(), b.getDate()) - Date.UTC(a.getFullYear(), a.getMonth(), a.getDate())) / 864e5); }
+function bjYmd_(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+// 납부기한 — §16① 「12월 1일부터 12월 15일까지」, 토·일이면 다음 날(국세기본법 §5①) — 공휴일은 넣은 날짜로
+function bjDue_(y, given) { var d = bjDate_(given); if (d) return { d: d, 넣음: true }; d = new Date(y, 11, 15); while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1); return { d: d, 넣음: false }; }
+// 국세기본법 시행령 §43의3② 본문 「기본이자율」 = 국세기본법 시행규칙 §19의3(법제처 연혁 원문 12-05 확인)
+var BJ_REFUND_RATE_ = [['2022-03-18', 12], ['2023-03-20', 29], ['2024-03-22', 35], ['2025-03-21', 31]]; // 연 1천분의
+function bjRateOn_(d) { var r = null; BJ_REFUND_RATE_.forEach(function (x) { if (bjDate_(x[0]) <= d) r = x[1]; }); return r; }
+//  §20의2① 「1. 과세기준일 현재 1세대 1주택자(제10조의2에 따른 공동명의 1주택자를 포함한다)일 것 2. 과세기준일 현재 만 60세 이상이거나 해당 주택을 5년 이상 보유하고 있을 것
+//   3. … 가. 직전 과세기간의 총급여액이 7천만원 이하일 것(직전 과세기간에 근로소득만 있거나 근로소득 및 종합소득과세표준에 합산되지 아니하는 종합소득이 있는 자로 한정한다)
+//      나. 직전 과세기간의 종합소득과세표준에 합산되는 종합소득금액이 6천만원 이하일 것(직전 과세기간의 총급여액이 7천만원을 초과하지 아니하는 자로 한정한다) 4. 해당 연도의 주택분 종합부동산세액이 100만원을 초과할 것」
+//   ① 뒤 문장 담보 · 신청은 「납부기한 만료 3일 전까지」 · ⑥ 유예 기간엔 납부지연가산세 없음 · 농어촌특별세법 §9의2 농특세도 본세 납부유예의 예에 따라
+//  취소 때 징수(§20의2⑤ · 시행령 §16의2③) = (허가 금액 − 납부한 금액) + 그 금액 × (허가 연도 납부기한이 지난 날부터 고지일까지의 기간) × 국세기본법 시행령 §43의3② 본문 이자율
+function bjDefer_(i, R) {
+  var n = bvNum_, D = i.납부유예 || {}, y = R.연도, no = [], unk = [], note = [];
+  var spec = R.일세대일주택 || (R.공동명의비교 && R.공동명의비교.고름 === '특례');
+  if (!spec) no.push('과세기준일 현재 1세대 1주택자(공동명의 1주택자 특례 포함)가 아님 — §20의2①1호');
+  if (!(n(i.나이) >= 60 || n(i.보유연수) >= 5)) no.push('만 60세 이상도 5년 이상 보유도 아님(나이 ' + (n(i.나이) || '—') + ' · 보유 ' + (n(i.보유연수) || '—') + '년) — §20의2①2호');
+  var g = D.직전총급여, inc = D.직전종합소득금액;
+  if (g === '' || g == null) { if (inc === '' || inc == null) unk.push('직전 해 소득(총급여·종합소득금액)을 넣지 않아 소득 요건(§20의2①3호)을 보지 못했습니다'); g = 0; }
+  if (!unk.length) {
+    var gOk = n(g) <= 70000000, aOk = D.근로소득만 && gOk, bOk = gOk && !D.근로소득만 && n(inc) <= 60000000;
+    if (!(aOk || bOk)) no.push(D.근로소득만 ? '직전 총급여 ' + n(g).toLocaleString() + '원이 7천만원 초과 — §20의2①3호가목' : (!gOk ? '직전 총급여 ' + n(g).toLocaleString() + '원이 7천만원 초과 — §20의2①3호나목 괄호' : '직전 종합소득금액(합산되는 것) ' + n(inc).toLocaleString() + '원이 6천만원 초과 — §20의2①3호나목'));
+  }
+  var hJ = R.구분 && R.구분.주택 ? R.구분.주택.결정세액 : 0, hN = bjFl_(hJ * 20 / 100); // 주택분 몫 — 공동명의 특례면 그 사람 몫 그대로
+  if (!(hJ > 1000000)) no.push('주택분 종합부동산세액 ' + hJ.toLocaleString() + '원이 100만원 이하 — §20의2①4호');
+  var due = bjDue_(y, D.납부기한), apply = new Date(due.d.getFullYear(), due.d.getMonth(), due.d.getDate() - 3);
+  var out = { 가능: no.length === 0 && unk.length === 0, 안됨: no, 모름: unk, 유예종부세: hJ, 유예농특세: hN, 납부기한: bjYmd_(due.d), 신청기한: bjYmd_(apply) + '(납부기한 만료 3일 전까지 — §20의2①)', 알림: note };
+  if (!due.넣음) note.push('납부기한 ' + out.납부기한 + '는 12월 15일(토·일이면 다음 날)로 셈 — 공휴일이면 「납부기한」 칸에 넣으세요(국세기본법 §5①)');
+  note.push('유예는 신청하고 허가받아야 하며 유예할 세액만큼 담보를 내야 합니다(§20의2① 뒤 문장). 유예 기간엔 납부지연가산세가 없고(⑥), 농어촌특별세도 같이 유예받을 수 있습니다(농어촌특별세법 §9의2).');
+  note.push('주택을 팔거나 증여·상속이 시작되거나 1세대 1주택이 아니게 되면(또는 유예 세액을 내려 하면) 허가가 취소되고 유예 세액과 이자상당가산액을 냅니다(§20의2③⑤).');
+  var at = bjDate_(D.고지일);
+  if (at) { // 취소 뒤 징수
+    var paid = Math.max(0, n(D.납부한금액)), base = Math.max(0, hJ + hN - paid), from = new Date(due.d.getFullYear(), due.d.getMonth(), due.d.getDate() + 1), days = bjDays_(due.d, at);
+    if (days <= 0) { out.이자 = { 오류: '고지일이 납부기한 뒤가 아닙니다' }; return out; }
+    // 기간을 이자율이 바뀐 날로 나눠 셈(기본) — 시행령 §16의2③2호는 「이자율」 하나만 말해 바뀐 때 어느 율인지 글이 없음 [확인 필요] → 고지일 이자율로 통째로 셈한 값도 보임
+    var segs = [], cur = from, acc = 0;
+    while (cur <= at) {
+      var r = bjRateOn_(cur), nextChange = null;
+      BJ_REFUND_RATE_.forEach(function (x) { var d = bjDate_(x[0]); if (d > cur && (!nextChange || d < nextChange)) nextChange = d; });
+      var end = nextChange && nextChange <= at ? new Date(nextChange.getFullYear(), nextChange.getMonth(), nextChange.getDate() - 1) : at;
+      var dd = bjDays_(cur, end) + 1; segs.push({ 부터: bjYmd_(cur), 까지: bjYmd_(end), 일수: dd, 율: r }); acc += base * (r || 0) / 1000 * dd / 365;
+      cur = new Date(end.getFullYear(), end.getMonth(), end.getDate() + 1);
+    }
+    var intSplit = bjFl_(acc), rAt = bjRateOn_(at), intAt = bjFl_(base * rAt / 1000 * days / 365);
+    out.이자 = { 고지일: bjYmd_(at), 기간: bjYmd_(from) + ' ~ ' + bjYmd_(at), 일수: days, 대상세액: base, 이자상당가산액: intSplit, 기간별: segs, 고지일이자율로: intAt, 징수합계: bjFl10_(base + intSplit) };
+    note.push('이자상당가산액 = (유예 세액 ' + (hJ + hN).toLocaleString() + (paid ? ' − 납부 ' + paid.toLocaleString() : '') + ') × ' + days + '일 × 국세환급가산금 이자율(국세기본법 시행령 §43의3② 본문 · 시행규칙 §19의3) = ' + intSplit.toLocaleString() + '원(이자율이 바뀐 날로 나눠 셈) · [확인 필요] 기간 중 이자율이 바뀌면 어느 율인지 시행령 §16의2③에 글이 없음 — 고지일 이자율(연 ' + (rAt / 10) + '%)로 통째로면 ' + intAt.toLocaleString() + '원');
+  }
+  return out;
+}
+// 이자상당가산액 추징 — §17⑤ · 시행령 §10①②(합산배제 임대주택등)·⑤⑥(§8④2호 1세대 1주택자로 본 경우)
+//  추징 세액 = 매 과세연도마다 (넣어 셈한 세액 − 빼고 셈한 세액) · 이자 = 그 금액 × (그 해 납부기한 다음 날부터 고지일까지) × 1일 10만분의 22
+//  i.추징 = { 고지일, 줄:[{연도, 경감세액, 납부기한(비우면 12-15·토일 다음 날)}] } — 경감세액은 그 해를 이 계산기로 넣고/빼고 두 번 셈한 차이
+function bjRecap_(T) {
+  var n = bvNum_, at = bjDate_(T.고지일), rows = [], sumT = 0, sumI = 0, note = [];
+  if (!at) return { 오류: '고지일(추징 세액 고지일)을 넣으세요 — 이자는 그날까지 셉니다(시행령 §10②1호·⑥1호)' };
+  (T.줄 || []).forEach(function (x) {
+    var y = parseInt(x.연도, 10), amt = Math.max(0, n(x.경감세액)); if (!y || !amt) return;
+    var due = bjDue_(y, x.납부기한), days = Math.max(0, bjDays_(due.d, at)), it = bjFl_(amt * days * 22 / 100000);
+    rows.push({ 연도: y, 경감세액: amt, 납부기한: bjYmd_(due.d), 일수: days, 이자상당가산액: it }); sumT += amt; sumI += it;
+  });
+  note.push('경감받은 세액은 그 해마다 그 주택을 넣고 셈한 세액에서 빼고 셈한 세액을 뺀 것(시행령 §10①·⑤) — 이 계산기로 그 해를 두 번 셈해 차이를 넣으세요. 최소 임대의무기간 뒤 요건이 깨진 경우 등은 추징하지 않습니다(§10③).');
+  note.push('이자 = 경감세액 × (그 해 납부기한 다음 날부터 고지일까지 일수) × 1일 10만분의 22(시행령 §10②·⑥) — 납부기한은 12월 15일(토·일이면 다음 날)로 셈, 공휴일이면 줄의 「납부기한」에 넣으세요');
+  return { 고지일: bjYmd_(at), 줄: rows, 추징세액: sumT, 이자상당가산액: sumI, 합계: bjFl10_(sumT + sumI), 알림: note };
+}
+function bjMain_(i) {
   i = i || {}; var n = bvNum_, J = i.공동명의1주택;
   if (!J || !J.사용) return bjCore_(i);
   var who = /법인/.test(i.납세자 || '') ? '법인' : '개인';
