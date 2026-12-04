@@ -4,8 +4,8 @@
 //  근거: 지침 업무관리자/종소_계산구조_기본흐름.md(원문 인용판) · 조견표 2부-68
 //  쓰는 곳: 금융 서버 fin_biz_inc(넥스 biz_inc_calc가 finProxyCall_로 부름) · 화면 「🧾 사업 세액계산」(build-app이 같은 파일을 화면에 넣음) — 한 벌.
 //  같은 서버의 BizVat.js 도우미(bvNum_·bvFloor_·bvKibon_)를 그대로 씀.
-//  넣지 않은 것: 결손금 소급공제(§85의2)·외국인 단일세율 — 알림으로 알림. (12-05: 부동산매매업자 주택등매매차익 비교과세(§64)·연금소득 15% 분리 선택(§64의4)은 넣음) (12-04 넷째: 결손금·이월결손금(§45)·분리과세 주택임대(§64의2)는 넣음) (12-04: 비영업대금 25%·소득공제 종합한도·출자공동사업자 배당은 넣음)
-var BIZINC_VERSION_ = '2026-12-05a';
+//  넣지 않은 것: 외국인 단일세율 — 알림으로 알림. (12-05: 결손금 소급공제세액 환급(§85의2·시행령 §149의2·별지 제40호의4서식, 사업장 하나)은 넣음 — 결과 「결손금소급공제」) (12-05: 부동산매매업자 주택등매매차익 비교과세(§64)·연금소득 15% 분리 선택(§64의4)은 넣음) (12-04 넷째: 결손금·이월결손금(§45)·분리과세 주택임대(§64의2)는 넣음) (12-04: 비영업대금 25%·소득공제 종합한도·출자공동사업자 배당은 넣음)
+var BIZINC_VERSION_ = '2026-12-05b';
 
 // 소득세법 §55① 기본세율(2023년 귀속부터) — 서식 제2쪽 세율표 누진공제액과 같은 값
 var BI_RATES_ = [[14000000, 0.06, 0], [50000000, 0.15, 1260000], [88000000, 0.24, 5760000], [150000000, 0.35, 15440000],
@@ -123,7 +123,6 @@ function biLoss_(inc, S, P, est, notes, warn) {
   if (bizNew) notes.push('그 해 사업 결손금 ' + bizNew.toLocaleString() + '원 — 부동산임대업·근로·연금·기타·종합과세 이자·배당 차례로 공제(§45①·서식 제13쪽 ②)' + (bizLeft > 0 ? ' · 남은 ' + bizLeft.toLocaleString() + '원은 다음 해로 이월(이월결손금명세서 ②)' : '') + '.');
   if (rentNew) notes.push('부동산임대업(주택임대업 제외) 결손금 ' + rentNew.toLocaleString() + '원 — 다른 소득에서 공제하지 않고 이월, 뒤 해 부동산임대업 소득에서만 공제(§45②·③2호).');
   if (fin > 0) notes.push('결손금 ' + fin.toLocaleString() + '원을 종합과세 이자·배당의 기본세율 몫에서 공제 — 공제할지·얼마를 할지는 납세자가 정함(§45⑤). 안 하려면 「결손금 금융소득 공제」를 끄십시오.');
-  if (bizNew && !est) notes.push('결손금 소급공제(§85의2 — 중소기업, 직전 해 세액 환급)는 이 계산기 밖 — 별지 제40호의4서식으로 따로.');
   return { 후: a, 금융공제: fin, 명세: any ? { 당기결손: { 사업: bizNew, 부동산임대: rentNew }, 결손금공제: ded2, 이월결손금공제: ded3, 임대이월결손금공제: ded4, 이월명세: carry, 다음해이월: { 사업: bizLeft, 부동산임대: rentNew } } : null };
 }
 
@@ -162,6 +161,47 @@ function biDeal_(list, notes, warn) {
   notes.push('주택등매매차익(부동산매매업자 §64) — 세율별 ' + out.map(function (c) { return c.세율 + ' 과세표준 ' + c.과세표준.toLocaleString() + ' → ' + c.산출세액.toLocaleString(); }).join(' · ') + '원 · 기본공제(§103 연 250만원, 미등기 없음)는 넣은 차례대로.');
   notes.push('한 자산에 §104 세율이 둘 이상 맞으면(예: 중과 주택을 2년 안에 판 경우 §104⑦ 후단) 큰 세액이 나오는 세율 칸 하나로 넣으십시오 — 계산기는 고르신 칸대로만 셈.');
   return { 차익: sumAmt, 세액: sumTax, 칸: out, 줄: rows };
+}
+
+// [2026-12-05] 중소기업 결손금 소급공제세액 환급 — 소득세법 §85의2(2026.7.1 시행판 원문)·시행령 §149의2②·별지 제40호의4서식 작성방법 4~9(사업장 하나)
+//  §85의2① 「… 해당 과세기간의 이월결손금(부동산임대업에서 발생한 이월결손금은 제외한다 …)이 발생한 경우에는 직전 과세기간의 그 중소기업의 사업소득에 부과된 종합소득 결정세액을 한도로 하여 … 환급신청할 수 있다.」
+//  시행령 §149의2② 1. 직전 과세기간의 당해 중소기업에 대한 종합소득산출세액 − 2. (직전 종합소득과세표준 − 소급공제 받으려는 이월결손금(직전 과세표준 한도)) × 직전 과세기간 세율로 계산한 해당 중소기업 종합소득산출세액
+//  서식 작성방법 4·5 사업장 몫 = 직전 산출(결정)세액 × 사업장 소득금액 ÷ 직전 종합소득금액 · 6 소급공제 후 = (직전 과세표준 − 소급공제 결손금) × 직전 세율 × (사업장 소득금액 − 소급공제 결손금) ÷ 직전 종합소득금액 · 7 환급대상 = MIN(4 − 6, 5) · 9 − 기환급세액
+//  S.소급공제 = { 중소기업:bool, 직전: { 연도(비우면 그 해 − 1), 종합소득금액, 과세표준, 산출세액, 결정세액, 사업소득금액(그 중소기업 사업장) }, 금액(소급공제 받을 결손금 — 비우면 환급이 가장 큰 가장 적은 금액), 기환급세액 }
+var BI_RATES_2122_ = [[12000000, 0.06, 0], [46000000, 0.15, 1080000], [88000000, 0.24, 5220000], [150000000, 0.35, 14900000], [300000000, 0.38, 19400000], [500000000, 0.40, 25400000], [1000000000, 0.42, 35400000], [Infinity, 0.45, 65400000]]; // 2021~2022년 귀속 §55①(원천세 엔진 BW_RATES_2122_와 같은 원문)
+var BI_RATES_1820_ = [[12000000, 0.06, 0], [46000000, 0.15, 1080000], [88000000, 0.24, 5220000], [150000000, 0.35, 14900000], [300000000, 0.38, 19400000], [500000000, 0.40, 25400000], [Infinity, 0.42, 35400000]]; // 2018~2020년 귀속
+function biTaxYr_(base, y) {
+  if (!y || y >= 2023) return biTax_(base).세액;
+  var T = y >= 2021 ? BI_RATES_2122_ : y >= 2018 ? BI_RATES_1820_ : null; if (!T) return null;
+  base = Math.max(0, Math.floor(base));
+  for (var k = 0; k < T.length; k++) if (base <= T[k][0]) return Math.floor(base * Math.round(T[k][1] * 100) / 100 - T[k][2]);
+  return 0;
+}
+function biCarryback_(C, L, P, notes, warn) {
+  var n = bvNum_; if (!C || typeof C !== 'object') return null;
+  var Q = C.직전 || {}, loss = L && L.다음해이월 ? n(L.다음해이월.사업) : 0;
+  if (!(n(Q.과세표준) > 0 || n(Q.산출세액) > 0)) return null;
+  if (!(loss > 0)) { notes.push('결손금 소급공제: 그 해 사업(부동산임대업 외) 이월결손금이 없어 환급할 것이 없습니다(§85의2①).'); return { 대상: false, 까닭: '그 해 이월결손금 없음' }; }
+  if (!C.중소기업) { warn.push('결손금 소급공제는 조세특례제한법 §6①의 중소기업만 — 「중소기업」을 켜야 셈합니다(§85의2①).'); return { 대상: false, 까닭: '중소기업 아님' }; }
+  var y = n(Q.연도) || (n(P.연) ? n(P.연) - 1 : 0), inc = n(Q.종합소득금액), base = n(Q.과세표준), calc = n(Q.산출세액), det = n(Q.결정세액), biz = n(Q.사업소득금액);
+  if (!(inc > 0) || !(biz > 0)) { warn.push('결손금 소급공제: 직전 과세기간 종합소득금액·그 사업장 소득금액을 넣어야 셈합니다(서식 제40호의4 작성방법 3).'); return { 대상: false, 까닭: '직전 자료 모자람' }; }
+  if (biTaxYr_(1, y) == null) { warn.push('결손금 소급공제: 직전 과세기간 ' + y + '년 세율표가 계산기에 없어(2018년 귀속부터) 셈하지 못했습니다.'); return { 대상: false, 까닭: '직전 세율표 없음' }; }
+  var share = Math.min(1, biz / inc), cA = Math.floor(calc * share), cB = Math.floor(det * share); // 작성방법 4·5
+  var maxAmt = Math.min(loss, base, biz);
+  function after(a) { return Math.floor(biTaxYr_(Math.max(0, base - a), y) * Math.max(0, biz - a) / inc); } // 작성방법 6
+  function refund(a) { return Math.min(Math.max(0, cA - after(a)), cB); } // 7
+  var amt;
+  if (C.금액 != null && C.금액 !== '') amt = Math.max(0, Math.min(n(C.금액), maxAmt));
+  else if (cA - after(maxAmt) <= cB) amt = maxAmt; // 한도에 안 닿으면 결손금 모두(1원마다 환급이 늘어남)
+  else { var top = refund(maxAmt), lo = 0, hi = maxAmt; /* 한도에 닿으면 한도를 채우는 가장 적은 금액 — 나머지는 이월 */ while (lo < hi) { var mid = Math.floor((lo + hi) / 2); if (refund(mid) >= top) hi = mid; else lo = mid + 1; } amt = lo; }
+  var got = refund(amt), pre = Math.max(0, n(C.기환급세액)), ask = Math.max(0, got - pre);
+  var out = { 대상: true, 직전연도: y, 사업장소득금액: biz, 직전종합소득금액: inc, 직전과세표준: base, 사업장산출세액: cA, 사업장결정세액: cB, 소급공제결손금: amt, 소급공제후산출세액: after(amt), 소급공제가능액: Math.max(0, cA - after(amt)), 한도: cB, 환급대상세액: got, 기환급세액: pre, 환급신청세액: ask, 남는이월결손금: loss - amt };
+  var alt = Math.floor(biTaxYr_(Math.max(0, base - amt), y) * Math.max(0, biz - amt) / Math.max(1, inc - amt)), altGot = Math.min(Math.max(0, cA - alt), cB);
+  out.다른안분 = { 소급공제후산출세액: alt, 환급대상세액: altGot }; // [확인 필요] 분모
+  notes.push('결손금 소급공제(§85의2 — 별지 제40호의4서식): 그 해 사업 이월결손금 ' + loss.toLocaleString() + '원 가운데 ' + amt.toLocaleString() + '원을 ' + y + '년으로 소급 — 사업장 산출세액 ' + cA.toLocaleString() + ' − 소급공제 후 ' + out.소급공제후산출세액.toLocaleString() + ' = ' + out.소급공제가능액.toLocaleString() + '원, 한도(사업장 결정세액) ' + cB.toLocaleString() + '원 → 환급신청세액 ' + ask.toLocaleString() + '원' + (pre ? '(기환급 ' + pre.toLocaleString() + '원 뺌)' : '') + ' · 남는 ' + out.남는이월결손금.toLocaleString() + '원은 다음 해로 이월(소급공제한 결손금은 공제받은 것으로 봄 — §85의2① 뒤 문장).');
+  if (altGot !== got) notes.push('[확인 필요] 소급공제 후 사업장 산출세액의 안분 분모 — 시행령 §149의2②2호는 안분 방법을 정하지 않고, 서식 제40호의4 작성방법 6은 「직전과세기간의 종합소득금액」(소급공제 전)이라 그대로 셈했습니다. 분모를 소급공제 뒤 종합소득금액으로 하면 소급공제 후 산출세액 ' + alt.toLocaleString() + '원·환급대상 ' + altGot.toLocaleString() + '원 — 홈택스 신청 화면과 맞대어 보십시오.');
+  notes.push('결손금 소급공제는 그 해와 직전 해를 모두 신고기한 안에 신고했을 때만(§85의2④), 확정신고기한까지 결손금소급공제세액환급신청서로(②·시행령 §149의2③) — 이 종합소득세 신고서의 낼 세액과는 따로 돌려받음.');
+  return out;
 }
 
 // i: {
@@ -355,7 +395,7 @@ function biIncCore_(i, sep, sepP) {
   if (bizAll > 0 && !B.기장의무) notes.push('거래처 기장의무(복식부기/간편장부)를 넣으면 기장세액공제·무기장·무신고 가산세 판정이 맞아집니다.');
 
   return { ok: true, 판: BIZINC_VERSION_, 세목: '종합소득세', 칸: c, 줄: rows, 공제줄: credit, 가산세줄: addRows, 추계: est,
-    결손금: ls.명세, 분리과세: sep || null, 분리과세연금: sepP || null, 주택등매매차익: deal, 알림: notes, 경고: warn, 요약: { 종합소득금액: total, 과세표준: base, 산출세액: tax, 결정세액: det, 분리과세결정세액: sepDet, 결정세액합계: detAll, 가산세: addSum, 기납부: pre, 낼세액: due, 농특세: agTax, 지방소득세어림: local, 금융종합과세: finIn } };
+    결손금: ls.명세, 결손금소급공제: biCarryback_(S.소급공제, ls.명세, P, notes, warn), 분리과세: sep || null, 분리과세연금: sepP || null, 주택등매매차익: deal, 알림: notes, 경고: warn, 요약: { 종합소득금액: total, 과세표준: base, 산출세액: tax, 결정세액: det, 분리과세결정세액: sepDet, 결정세액합계: detAll, 가산세: addSum, 기납부: pre, 낼세액: due, 농특세: agTax, 지방소득세어림: local, 금융종합과세: finIn } };
 }
 
 // [2026-12-05] 연금소득 15% 분리 선택 — 소득세법 §64의4(2026.7.1 시행판 원문)·§14③9호·§20의3①2·3호 · 별지 제40호서식(1) 「분리과세 소득 결정세액 계산서」 연금소득 칸(세율 15%) 작성방법 1
