@@ -3181,11 +3181,33 @@ function ledgerObjList_(c, L) {
   const cnt = function (v) { return list.filter(function (o) { return o.주택수 === v; }).length; };
   return { ok: true, 물건: list, 요약: { 줄: list.length, 소재지모름: list.filter(function (o) { return !o.소재지; }).length, 주택수: { 든다: cnt('든다'), 모름: cnt('모름'), 안든다: cnt('안 든다') } }, 칸: LEDGER_OBJ_FIELDS_, 고르기: LEDGER_OBJ_ENUM_ };
 }
+// [2026-12-06 셀프혁신] 고르기 칸(쓰임·주택수·쓸곳)에 「주거(전세임대)」·「양도(2027.3 매도계획)」처럼 고르는 값 뒤에 덧말이 붙어 오면
+//  값만 남기고 덧말은 메모(메모 칸을 함께 넘겼을 때) 또는 근거 글(why)로 옮긴다 — 넥스가 같은 물건을 거절받고 다시 넣던 것(12-04 오류 기록 6번).
+//  값 바로 뒤가 띄어쓰기·괄호·쌍점·쉼표일 때만(「주거용」처럼 붙은 글자는 그대로 거절), 고르는 값이 아닌 글은 지금처럼 거절.
+function ledgerObjEnumTrim_(f, input) {
+  const done = [];
+  Object.keys(LEDGER_OBJ_ENUM_).forEach(function (k) {
+    if (f[k] == null || f[k] === '') return;
+    const s = String(f[k]).trim(), opts = LEDGER_OBJ_ENUM_[k].filter(Boolean);
+    if (opts.indexOf(s) !== -1) return;
+    const hit = opts.filter(function (o) { return s.indexOf(o) === 0 && /^[\s(（:：,，·-]/.test(s.slice(o.length)); }).sort(function (a, b) { return b.length - a.length; })[0];
+    if (!hit) return;
+    const rest = s.slice(hit.length).replace(/^[\s(（:：,，·-]+/, '').replace(/[)）\s]+$/, '').trim();
+    f[k] = hit;
+    if (!rest) return;
+    const note = k + ': ' + rest;
+    if (typeof f.메모 === 'string' && f.메모.trim()) f.메모 = f.메모.trim() + ' · ' + note;
+    else if (input) input.why = (input.why ? String(input.why) + ' · ' : '') + note;
+    done.push(k + ' ' + s + '→' + hit);
+  });
+  return done;
+}
 // 더하기·고치기 — input: { id?(없으면 새 줄), f:{칸:값}, file?, quote?, why? }. who: 세무사님 | 넥스
 function ledgerObjSet_(c, input, who) {
   input = input || {};
   const kind = who === '세무사님' ? '세무사님' : '넥스', rank = LEDGER_RANK_[kind] || 0;
   const f = Object.assign({}, input.f || {});
+  const trimmed = ledgerObjEnumTrim_(f, input);
   const bad = Object.keys(f).filter(function (k) { return LEDGER_OBJ_FIELDS_.indexOf(k) === -1 || (LEDGER_OBJ_ENUM_[k] && f[k] !== '' && LEDGER_OBJ_ENUM_[k].indexOf(String(f[k])) === -1); });
   if (bad.length) return { ok: false, error: '받지 않는 칸·값: ' + bad.map(function (k) { return k + (LEDGER_OBJ_ENUM_[k] ? '(' + LEDGER_OBJ_ENUM_[k].filter(Boolean).join('|') + ')' : ''); }).join(', ') + ' — 칸은 ' + LEDGER_OBJ_FIELDS_.join('·') };
   if (f.종류) { const k2 = ledgerObjKind_(f.종류); if (k2) f.종류 = k2; }
@@ -3219,6 +3241,7 @@ function ledgerObjSet_(c, input, who) {
     return { ok: true, 줄: ledgerObjOut_(row, O.list.indexOf(row)), refused: refused, message: (isNew ? '물건 더함 ' : '물건 고침 ') + row.id + (refused.length ? ' — 못 바꿈 ' + refused.join(', ') : '') };
   });
   if (r && r.ok && !r.same && typeof cpFlowQueueAdd_ === 'function') cpFlowQueueAdd_(c.id, kind + ' 물건 목록 — ' + (r.줄 && r.줄.id));
+  if (r && trimmed.length) r.다듬음 = '고르기 칸 덧말을 뗌(덧말은 메모·근거로): ' + trimmed.join(', ');
   return r;
 }
 // 지우기 — 세무사님이 적은 칸이 있는 줄은 세무사님만
