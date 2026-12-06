@@ -3346,7 +3346,11 @@ function judgeNonResidentTransfer_(p) {
       경우.push({ 이름: '① 예외 서류를 못 내면 — 비거주자(비과세·표2 없음)', 엔진: 'calculate_transfer_tax', 엔진칸: nr });
       경우.push({ 이름: '② 출국 2년 예외가 맞으면 — 비과세는 받고 장특은 표1(표2 [확인 필요 — 권장: 같음])', 엔진: 'calculate_transfer_tax', 엔진칸: ex });
       if (비거주 == null) 경우.push({ 이름: '③ 거주자로 판정되면 — 1세대1주택 비과세·표2', 엔진: 'calculate_transfer_tax', 엔진칸: Object.assign({}, nr, { isTransferorResident: true }) });
-    } else if (예외 === true && 일주택 !== false) nr.isNonResidentTwoYearException = true, nr.departureDate = 출국일 || undefined;
+    } else if (예외 === true && 일주택 !== false) {
+      // [2026.12.06 요청#R2612021603] 예외 충족(=출국일 현재 1주택 확인)인데 「1세대1주택」 사실을 따로 안 받으면 엔진칸 isOneHouseOneFamily가 false로 남아
+      //  계산기가 비과세 없이 전액 과세로 셌다(판정 결론과 엔진칸 불일치). 예외 요건(소득령 §154①2호 나·다 단서 — 출국일 현재 1주택)이 곧 1주택 확인이라 켠다.
+      nr.isNonResidentTwoYearException = true; nr.departureDate = 출국일 || undefined; nr.isOneHouseOneFamily = true;
+    }
     if (경우.length) { /* 위에서 냄 */ } else if (nr.isNonResidentTwoYearException) {
       경우.push({ 이름: '① 문언대로 — 비과세는 받고 장특은 표1(표2 배제, §121② 단서·소득령 §180의2①)', 엔진: 'calculate_transfer_tax', 엔진칸: Object.assign({}, nr, { nonResidentTable2Excluded: true }) });
       경우.push({ 이름: '② 표2까지 주는 해석 [확인 필요 — 권장: 같음]', 엔진: 'calculate_transfer_tax', 엔진칸: nr });
