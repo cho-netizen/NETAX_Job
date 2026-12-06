@@ -686,7 +686,11 @@ ok(xs3.양도부분 && xs3.양도부분.양도일 === '2026-07-01' && xs3.양도
   ok(N1.비과세예외 === false && N1.원천징수 === 78000000 && N1.예정신고기한 === '2026-10-31' && N2.비과세예외 === true && N2.원천징수 === 150000000 && N2.경우.length === 2 && N3.비과세예외 === false && N3.원천징수 == null && N4.원천징수 === 0, '비거주자 양도 — 출국 2년 예외만 비과세·법인 매수 원천징수 적은 금액·확인서 없으면 미리 냈어도 그대로·확인서 내면 0·개인 매수 없음', JSON.stringify([N1.표시, N2.표시, N3.표시]));
   const base = { assetType: 'house', transferPrice: 1500000000, acquisitionPrice: 500000000, acquisitionDate: '2012-05-01', transferDate: '2026-08-20', isOneHouseOneFamily: true, residenceYears: 10, isTransferorResident: false, isNonResidentTwoYearException: true, departureDate: '2025-03-01' };
   const e1 = W.calculateTransferTaxSingleJS(base), e2 = W.calculateTransferTaxSingleJS(Object.assign({}, base, { nonResidentTable2Excluded: true }));
-  ok(e1.산출세액 > 0 && e2.산출세액 > e1.산출세액, '비거주자 출국 2년 예외 — 표2 배제(문언) 하면 장특이 표1이라 세액이 큼', JSON.stringify([e1.산출세액, e2.산출세액])); }
+  ok(e1.산출세액 > 0 && e2.산출세액 > e1.산출세액, '비거주자 출국 2년 예외 — 표2 배제(문언) 하면 장특이 표1이라 세액이 큼', JSON.stringify([e1.산출세액, e2.산출세액]));
+  // [2026.12.06 요청#R2612021603] 「1세대1주택」 사실 없이 예외 요건만 넘겨도 엔진칸이 1주택으로 — 12억 이하면 비과세 0원
+  const N5 = judgeNonResidentTransfer_({ 거주자: '비거주자', 자산: '주택', 출국사유: '근무', 출국일1주택: '예', 출국일: '2025-03-01', 양도일: '2026-08-20', 양도가액: 1000000000, 취득가액: 400000000, 매수인: '개인' });
+  const n5 = N5.경우.map(function (c) { return W.calculateTransferTaxSingleJS(Object.assign({ acquisitionDate: '2015-05-01' }, c.엔진칸)); });
+  ok(N5.비과세예외 === true && N5.경우.length === 2 && N5.경우.every(function (c) { return c.엔진칸.isOneHouseOneFamily === true; }) && n5.every(function (r) { return r.비과세여부 === true && r.납부세액 === 0; }), '비거주자 출국 2년 예외 — 1세대1주택 칸 안 넘겨도 엔진칸 1주택·12억 이하 비과세 0원', JSON.stringify(n5.map(function (r) { return [r.비과세여부, r.납부세액]; }))); }
 // [2026.11.03 복잡사건 93 「백씨 가족법인 거래」] 법인·개인 거래 — 소득세법 §96③·§101①, 소득령 §163⑩2호, 상증법 §4의2③·§35②
 { const C1 = judgeCorpIndividualDeal_({ 방향: '개인→법인', 특수관계: '예', 대가: 1500000000, 시가: 1000000000, 처분: '예' });
   const C2 = judgeCorpIndividualDeal_({ 방향: '개인→법인', 특수관계: '아니오', 대가: 1500000000, 시가: 1000000000, 정당사유: '아니오' });

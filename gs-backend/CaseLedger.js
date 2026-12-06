@@ -3186,6 +3186,15 @@ function ledgerObjSet_(c, input, who) {
   input = input || {};
   const kind = who === '세무사님' ? '세무사님' : '넥스', rank = LEDGER_RANK_[kind] || 0;
   const f = Object.assign({}, input.f || {});
+  // [2026.12.06] 넥스가 고르기 칸에 「주거(월세임대)」「양도(2027.3 매도계획)」처럼 설명을 괄호로 붙여 보내 거절→재시도가 되풀이됐다(1주 7번).
+  //  앞머리가 고르기 값 하나와 정확히 맞고 바로 괄호가 붙은 때만 그 값으로 받고, 괄호 속 설명은 메모 끝에 붙인다(그 밖은 예전처럼 거절).
+  Object.keys(LEDGER_OBJ_ENUM_).forEach(function (k) {
+    if (f[k] == null || f[k] === '' || LEDGER_OBJ_ENUM_[k].indexOf(String(f[k])) !== -1) return;
+    const m = String(f[k]).trim().match(/^([^\s(（]+)\s*[(（]([^()（）]*)[)）]$/);
+    if (!m || !m[1] || LEDGER_OBJ_ENUM_[k].indexOf(m[1]) === -1) return;
+    f[k] = m[1];
+    if (m[2].trim()) f.메모 = (f.메모 ? String(f.메모) + ' · ' : '') + k + ': ' + m[2].trim();
+  });
   const bad = Object.keys(f).filter(function (k) { return LEDGER_OBJ_FIELDS_.indexOf(k) === -1 || (LEDGER_OBJ_ENUM_[k] && f[k] !== '' && LEDGER_OBJ_ENUM_[k].indexOf(String(f[k])) === -1); });
   if (bad.length) return { ok: false, error: '받지 않는 칸·값: ' + bad.map(function (k) { return k + (LEDGER_OBJ_ENUM_[k] ? '(' + LEDGER_OBJ_ENUM_[k].filter(Boolean).join('|') + ')' : ''); }).join(', ') + ' — 칸은 ' + LEDGER_OBJ_FIELDS_.join('·') };
   if (f.종류) { const k2 = ledgerObjKind_(f.종류); if (k2) f.종류 = k2; }
