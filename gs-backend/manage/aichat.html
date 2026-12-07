@@ -149,6 +149,7 @@
         <!-- [2026.10.20] 세무사님 승인("추천대로 하마") — .md는 작성관리 편집창에서 바로 열기 -->
         <button type="button" class="nxai-btn" id="nxAiPvOpenRw" hidden title="이 문서를 보고서 편집창에서 엽니다">보고서 탭에서 열기</button>
         <button type="button" class="nxai-btn" id="nxAiPvAttach" title="이 파일을 채팅에 첨부">첨부</button>
+        <button type="button" class="nxai-btn" id="nxAiPvEum" title="이 파일을 고객 이음챗으로 보내기">이음챗</button>
         <a class="nxai-btn" id="nxAiPvOpen" href="#" target="_blank" rel="noopener" title="새 창에서 열기">↗ 새 창</a>
       </div>
       <div class="nxai-pv-proposal" id="nxAiPvProposal" hidden>
@@ -517,6 +518,8 @@
   .nxai-file .n{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .nxai-file .a{ opacity:.6; }
   .nxai-file .a:hover{ opacity:1; }
+  .nxai-file .a.e{ opacity:1; flex-shrink:0; font-size:11px; line-height:18px; padding:0 7px; border:1px solid #B9C2D6; border-radius:9px; color:#0D1B3D; background:#fff; white-space:nowrap; } /* [2026-12-07] 이음챗으로 보내기 — 그림 글자는 흐려 안 보여 글자 단추로 */
+  .nxai-file .a.e:hover{ background:#EEF2FA; }
   .nxai-pv-view{ flex:1; display:flex; flex-direction:column; min-height:0; }
   .nxai-pv-viewhead{ display:flex; align-items:center; gap:6px; padding:8px; border-bottom:1px solid var(--line); min-width:0; }
   .nxai-pv-aisees{ flex-shrink:0; font-size:11px; color:#0D1B3D; background:#eef1f7; border-radius:9px; padding:1px 7px; }
@@ -1628,10 +1631,46 @@
     row.innerHTML = '<span>' + nxAiFileIcon_(f) + '</span><span class="n" title="' + nxAiEsc_(f.name) + '">' + nxAiEsc_(f.name) + '</span>'
       + (tag ? '<span class="t" title="' + nxAiEsc_(tag) + '">' + nxAiEsc_(tag) + '</span>' : '')
       + (when ? '<span class="t" title="마지막 수정">' + nxAiEsc_(when) + '</span>' : '')
-      + '<span class="a" title="채팅에 첨부">📎</span>';
-    row.querySelector('.a').addEventListener('click', function(e){ e.stopPropagation(); nxAiAddFileAttachment_(f); });
+      + (role ? '<span class="a e" title="고객 이음챗으로 보내기">이음챗</span>' : '') // [2026-12-07] 사건 자료 파일을 그 사건 고객의 이음챗 방으로
+      + '<span class="a c" title="채팅에 첨부">📎</span>';
+    row.querySelector('.a.c').addEventListener('click', function(e){ e.stopPropagation(); nxAiAddFileAttachment_(f); });
+    var eb = row.querySelector('.a.e');
+    if (eb) eb.addEventListener('click', function(e){ e.stopPropagation(); nxAiSendToEum_(f); });
     row.addEventListener('click', function(){ nxAiOpenPreview_(f, { role: role }); });
     return row;
+  }
+  // [2026-12-07 세무사님 「채팅에 첨부와 이음챗 첨부로 하면 되지 않나?」 → 「권장대로 하자」] 사건 자료 파일을 그 사건 고객의 이음챗 방으로 보낸다.
+  //   📎(넥스 채팅 첨부)는 그대로 한 번에, 「이음챗」은 받는 분(여럿이면 고르기)과 파일 이름을 보여 주고 확인받은 뒤에만 — 고객에게 바로 나가는 것이라서.
+  //   서버는 이음챗 「파일 보내기」와 같은 입구(eum_admin forCase·sendFile) — 새 서버 코드 없음.
+  var nxAiEumSending_ = false;
+  function nxAiSendToEum_(f){
+    if (!f || !f.id || f.type === 'folder') return;
+    var caseId = nxAiConv && nxAiConv.caseId;
+    if (!caseId){ nxAiToast_('사건에 이어진 대화에서만 이음챗으로 보낼 수 있습니다.'); return; }
+    if (nxAiEumSending_){ nxAiToast_('앞 파일을 보내는 중입니다. 잠시 뒤에 다시 눌러 주세요.'); return; }
+    nxAiEumSending_ = true;
+    var done = function(){ nxAiEumSending_ = false; };
+    callGas('eum_admin', { op: 'forCase', caseId: caseId }).then(function(r){
+      if (r && r.error && !r.success) throw new Error(r.error);
+      var rooms = (r && r.rooms) || [], absent = (r && r.absent) || [];
+      if (!rooms.length){
+        nxAiToast_('이 사건 고객의 이음챗 방이 없습니다' + (absent.length ? '(' + absent.map(function(a){ return a.name; }).join('·') + ' 님)' : '') + ' — 이음챗 화면 「방 열기」에서 방을 먼저 여세요.');
+        return null;
+      }
+      if (rooms.length === 1) return rooms[0];
+      return nxDialog_({ title: '받는 분', message: '「' + f.name + '」을 어느 분께 보낼까요?', buttons: rooms.map(function(x, i){ return { label: x.name + ' (' + x.role + ')', value: i, className: 'save-btn' }; }).concat([{ label: '취소', value: -1, className: 'ghost-btn', isCancel: true }]) })
+        .then(function(pick){ return (pick == null || pick < 0) ? null : rooms[pick]; });
+    }).then(function(room){
+      if (!room) return null;
+      return nxConfirm_('「' + f.name + '」을 ' + room.name + ' 님 이음챗으로 보낼까요?\n\n고객에게 바로 전달됩니다.', '이음챗으로 보내기').then(function(ok){
+        if (!ok) return null;
+        nxAiToast_('「' + f.name + '」을 ' + room.name + ' 님께 보내는 중…');
+        return callGas('eum_admin', { op: 'sendFile', pid: room.pid, caseId: caseId, fileIds: [f.id], via: '사건 자료' }).then(function(res){
+          if (res && res.error && !res.success) throw new Error(res.error);
+          nxAiToast_('「' + f.name + '」을 ' + room.name + ' 님 이음챗으로 보냈습니다.');
+        });
+      });
+    }).catch(function(e){ nxAiToast_('이음챗으로 보내지 못했습니다: ' + (typeof nxErrText_ === 'function' ? nxErrText_(e) : (e && e.message) || e)); }).then(done, done);
   }
   function nxAiPvFolderRow_(f, path){
     var row = document.createElement('div');
@@ -8275,6 +8314,7 @@
       b.addEventListener('click', function(){ nxAiPhoneTab_(b.getAttribute('data-ph')); });
     });
     nxAiEl_('nxAiPvAttach').addEventListener('click', function(){ if (nxAiPreviewFile) nxAiAddFileAttachment_(nxAiPreviewFile); });
+    nxAiEl_('nxAiPvEum').addEventListener('click', function(){ if (nxAiPreviewFile) nxAiSendToEum_(nxAiPreviewFile); });
     // [2026.10.20] ↗ 새 창 — .md는 드라이브 원문 대신 보고서 모양 완성본(공용 렌더러). 그 밖의 파일은 원래대로 드라이브 새 창.
     nxAiEl_('nxAiPvOpen').addEventListener('click', function(e){
       var f = nxAiPreviewFile;
