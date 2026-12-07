@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-04 18:15 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-07 04:49 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -55614,9 +55614,7 @@ async function downloadAsHtml(){
 
 // html2canvas로 미리보기 화면을 그대로 캡처한 뒤, jsPDF로 A4 여러 장에 나눠 담아 파일로
 // 저장한다 — 인쇄 대화상자(Print/PDF)를 거치지 않고 버튼 한 번으로 바로 PDF가 떨어진다.
-// 다만 이 방식은 화면을 이미지로 찍어서 담는 거라, 페이지 경계에서 글자 줄이 살짝 잘려
-// 보일 수 있다(가장 흔한 jsPDF+html2canvas 조합의 알려진 한계) — 그런 부분은 예전처럼
-// Print/PDF(브라우저 인쇄)를 쓰면 더 깔끔하게 나온다.
+// 화면을 이미지로 찍어 담는 방식 — 쪽은 글줄이 걸치지 않는 자리에서 나눈다(아래 2026-12-07 고침).
 async function downloadAsPdf(){
   if (!getSelected()) return;
   if (typeof html2canvas === 'undefined' || typeof window.jspdf === 'undefined'){
@@ -55624,34 +55622,47 @@ async function downloadAsPdf(){
     return;
   }
   if (await rwFormPdf_('PDF')) return; // [2026-11-27] 규정서식(위임장 등)은 쪽마다 A4 한 장 그대로
-  const target = document.getElementById('previewPane');
+  // [2026-12-07] 세무사님 「고객에게 보내줄 보고서를 pdf로 출력했는데, 제대로 인쇄되지 않는다」 — 예전엔 미리보기 칸(#previewPane)을 그대로 찍었는데,
+  //  그 칸은 안에서 스크롤되는 상자라 그 순간 화면에 보이던 높이만 찍혔다(긴 보고서가 1절 중간에서 끊긴 한 장짜리 그림 → 1~2쪽 PDF).
+  //  → 인쇄용 PDF처럼 문서(#renderOut) 사본을 화면과 같은 폭으로 따로 떠서 처음부터 끝까지 찍고, 글줄이 걸치지 않는 자리에서 쪽을 나눈다(rwPdfPageCuts_).
+  //  모양은 화면 그대로(여백 없음) — 쪽 폭 가득.
+  const src = document.getElementById('renderOut');
+  if (!src) return;
   showToast('PDF 만드는 중…', 'info');
+  const holder = document.createElement('div');
+  holder.style.cssText = 'position:absolute; left:0; top:0; z-index:-1; pointer-events:none; background:#fff;';
+  const doc = src.cloneNode(true);
+  doc.removeAttribute('id');
+  doc.style.boxShadow = 'none'; doc.style.margin = '0'; doc.style.maxWidth = 'none';
+  doc.style.width = Math.max(320, Math.round(src.getBoundingClientRect().width)) + 'px';
+  holder.appendChild(doc);
+  document.body.appendChild(holder);
   try{
-    const canvas = await html2canvas(target, { scale: 2, useCORS: true, backgroundColor: '#ffffff' });
-    const imgData = canvas.toDataURL('image/jpeg', 0.95);
-
+    try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch (e) {}
+    const PW = 210, PH = 297;
+    const box = doc.getBoundingClientRect();
+    const pxPerMm = box.width / PW;
+    const cuts = rwPdfPageCuts_(doc, PH * pxPerMm);
+    const canvas = await html2canvas(doc, { scale: 2, useCORS: true, backgroundColor: '#ffffff', windowHeight: Math.ceil(box.height) + 50, scrollY: -window.scrollY, scrollX: -window.scrollX });
+    const sc = canvas.height / box.height;
     const { jsPDF } = window.jspdf;
     const pdf = new jsPDF('p', 'mm', 'a4');
-    const pageWidth = pdf.internal.pageSize.getWidth();
-    const pageHeight = pdf.internal.pageSize.getHeight();
-    const imgWidthMm = pageWidth;
-    const imgHeightMm = (canvas.height * imgWidthMm) / canvas.width;
-
-    let heightLeft = imgHeightMm;
-    let position = 0;
-    pdf.addImage(imgData, 'JPEG', 0, position, imgWidthMm, imgHeightMm);
-    heightLeft -= pageHeight;
-
-    while (heightLeft > 0){
-      position = heightLeft - imgHeightMm; // 다음 페이지에서 이미지를 위로 밀어서 이어지게 함
-      pdf.addPage();
-      pdf.addImage(imgData, 'JPEG', 0, position, imgWidthMm, imgHeightMm);
-      heightLeft -= pageHeight;
+    for (let i = 0; i < cuts.length - 1; i++) {
+      const a = cuts[i], b = cuts[i + 1];
+      const hPx = Math.max(1, Math.round((b - a) * sc));
+      const pc = document.createElement('canvas');
+      pc.width = canvas.width; pc.height = hPx;
+      const ctx = pc.getContext('2d');
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, pc.width, pc.height);
+      ctx.drawImage(canvas, 0, Math.round(a * sc), canvas.width, hPx, 0, 0, canvas.width, hPx);
+      if (i > 0) pdf.addPage();
+      pdf.addImage(pc.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, PW, (b - a) / pxPerMm);
     }
-
     await rwSavePdf_(pdf, getSelected(), 'PDF');
   }catch(err){
     showToast('PDF 생성 실패: ' + nxErrText_(err), 'error');
+  }finally{
+    holder.remove();
   }
 }
 
