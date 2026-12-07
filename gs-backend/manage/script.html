@@ -503,6 +503,35 @@
     nxFontZoomApply_();
   }
   function nxIsDark_(){ return document.documentElement.classList.contains('nx-dark'); }
+  // [2026-12-07] 어두운 화면 — 화면(.view) 밖에 뜨는 창 알아보기(세무사님 「야간모드 … 전수조사해서 고치고」).
+  //  어두운 화면은 가운데 화면을 통째로 뒤집어 만드는데(style.html), body나 가운데 칸(#centerWork)에 바로 붙는 창은 그 밖이라
+  //  ① 가운데 칸의 창은 안 뒤집혀 새하얗게 뜨고 ② body의 반투명 가림막은 통째로 뒤집혀 밝은 막이 됐다.
+  //  여기서 표시만 붙인다 — 반투명 가림막 = nx-dark-veil(막은 두고 그 안 창만 뒤집음), 가운데 칸의 밝은 조각(차림표·시트) = nx-dark-inv(통째로 뒤집음).
+  //  표시는 밝은 화면에서는 아무 일도 하지 않는다. 새로 붙는 창도 저절로 표시한다.
+  function nxDarkMark_(el){
+    try {
+      if (!el || el.nodeType !== 1 || /^(SCRIPT|STYLE|LINK|DATALIST|NAV|BUTTON)$/.test(el.tagName)) return;
+      var cl = el.classList;
+      if (cl.contains('view') || cl.contains('modal-overlay') || cl.contains('nxai-overlay') || cl.contains('toast') || cl.contains('nx-dark-veil') || cl.contains('nx-dark-inv')) return;
+      if (/^(appRoot|loginGate|globalProgressBar|nxCaseBar)$/.test(el.id)) return;
+      var cs = getComputedStyle(el), pos = cs.position;
+      if (pos !== 'fixed' && pos !== 'absolute') return;
+      var m = /rgba?\(([^)]+)\)/.exec(cs.backgroundColor || ''); if (!m) return;
+      var p = m[1].split(/[, \/]+/).map(Number), a = p.length > 3 ? p[3] : 1;
+      // 가림막 = 화면 맨 위·왼쪽 끝부터 덮는 반투명 판(작은 알림 조각·풍선은 아님)
+      if (pos === 'fixed' && a > 0.05 && a < 0.8 && cs.top === '0px' && cs.left === '0px'){ cl.add('nx-dark-veil'); return; }
+      if (el.parentElement && el.parentElement.id === 'centerWork' && a >= 0.95 && (0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2]) / 255 > 0.6) cl.add('nx-dark-inv');
+    } catch (e) {}
+  }
+  function nxDarkMarkInit_(){
+    var hosts = [document.body, document.getElementById('centerWork')].filter(Boolean);
+    hosts.forEach(function(h){ Array.prototype.forEach.call(h.children, nxDarkMark_); });
+    try {
+      var mo = new MutationObserver(function(recs){ recs.forEach(function(r){ Array.prototype.forEach.call(r.addedNodes || [], nxDarkMark_); }); });
+      hosts.forEach(function(h){ mo.observe(h, { childList: true }); });
+    } catch (e) {}
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', nxDarkMarkInit_); else nxDarkMarkInit_();
   (function(){
     nxDarkRefresh_(); // [2026-12-04] 저장값 없으면 일출·일몰 자동(예전엔 기기 화면 모드를 처음 한 번만 따랐다)
     setInterval(nxDarkRefresh_, 60000);

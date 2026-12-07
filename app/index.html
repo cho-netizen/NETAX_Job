@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-07 05:26 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-07 09:12 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -661,7 +661,7 @@
   .nx-help-btn::after{ content:""; position:absolute; inset:-4px; } /* [2026.11.01] 기본서(W3C 2.5.8) — 보이는 동그라미는 17이지만 누를 자리는 25 */
   .nx-help-btn.nx-help-lone{ width:auto; height:24px; margin:0 0 6px; padding:0 8px; border-radius:10px; font-size:11.5px; font-weight:600; }
   .nx-help-btn:hover, .nx-help-btn.on{ background:var(--gold); color:#fff; }
-  html.nx-dark .nx-help-btn{ color:var(--gold-light); }
+  html.nx-dark :is(#view-ai, #sideAI, #sideMenu, .nxai-overlay) .nx-help-btn{ color:var(--gold-light); } /* [2026-12-07] 뒤집는 화면 안에서는 밝은 금색이 뒤집혀 안 보였다 — 뒤집지 않는 자리에만 */
   .nx-l3{ display:block; margin:18px 0 8px; padding:1px 0 1px 9px; border-left:4px solid var(--navy); font-size:14px; font-weight:700; color:var(--navy); line-height:1.45; }
   .nx-l4{ display:block; margin:10px 0 5px; font-size:13px; font-weight:700; color:var(--ink); line-height:1.45; }
   div.nx-l4{ padding-left:14px; } /* 접히지 않는 4단계도 접히는 것(▸ 자리)과 글자 줄을 맞춘다 */
@@ -848,8 +848,8 @@
   .nx-more-l{ -webkit-mask-image:linear-gradient(to right,transparent,#000 36px) !important; mask-image:linear-gradient(to right,transparent,#000 36px) !important; }
   .nx-more.nx-more-l{ -webkit-mask-image:linear-gradient(to right,transparent,#000 36px,#000 calc(100% - 36px),transparent) !important; mask-image:linear-gradient(to right,transparent,#000 36px,#000 calc(100% - 36px),transparent) !important; }
   .nx-tabmore-arrow{ position:absolute; z-index:35; /* [2026.11.01] 사건 작업 머리줄(30) 위에도 보이게 */  width:24px; height:24px; border:none; border-radius:50%; background:var(--navy); color:#fff; font-size:11px; line-height:22px; padding:0; text-align:center; cursor:pointer; box-shadow:0 1px 3px rgba(0,0,0,.25); }
-  html.nx-dark #view-ai .nx-tab{ color:#e3e8f0; }
-  html.nx-dark #view-ai .nx-tab.active, html.nx-dark #view-ai .nx-tab.on{ background:#25304a; }
+  html.nx-dark :is(#view-ai, #sideAI) .nx-tab{ color:#e3e8f0; }
+  html.nx-dark :is(#view-ai, #sideAI) .nx-tab.active, html.nx-dark :is(#view-ai, #sideAI) .nx-tab.on{ background:#25304a; }
   /* [2026.10.29] 세무사님 "날짜를 키우거나 줄이는 버튼이 너무 작아서 제어를 할 수가 없다" — 대시보드 범위 칸(일정 전/후 며칠·마감임박 후 며칠·
      수금 전 며칠·메일 건수)은 숫자칸 속 작은 화살표 대신 양옆에 큰 − / + 단추를 둔다(손가락으로도 누를 수 있는 크기). */
   .dash-range{ display:flex; gap:6px 10px; margin-bottom:8px; flex-wrap:wrap; align-items:center; font-size:12.5px; color:var(--sub); }
@@ -1503,11 +1503,21 @@
      - 화면에서 body로 꺼내 붙이는 메뉴·확인창도 같은 반전을 적용해 화면과 톤을 맞춘다. */
   html.nx-dark, html.nx-dark body{ background:#10151f; }
   html.nx-dark #centerWork{ background:#10151f; }
-  html.nx-dark #centerWork > .view:not(#view-ai){ filter:invert(1) hue-rotate(180deg); background:var(--bg); }
-  html.nx-dark #centerWork > .view:not(#view-ai) :is(img, video, iframe, canvas, .pf-page, #renderOut){ filter:invert(1) hue-rotate(180deg); }
-  html.nx-dark #centerWork > .view:not(#view-ai) :is(.pf-page, #renderOut) :is(img, video, iframe, canvas){ filter:none; }
-  html.nx-dark body > :not(#appRoot):not(#loginGate):not(.nxai-overlay):not(.toast):not(#globalProgressBar):not(script):not(style):not(.modal-overlay){ filter:invert(1) hue-rotate(180deg); }
-  html.nx-dark body > .modal-overlay > *{ filter:invert(1) hue-rotate(180deg); }
+  /* [2026-12-07] 세무사님 「야간모드 … 밝은바탕에 밝은 글씨 … 전수조사해서 고치고」 — 전수조사에서 나온 것:
+     · 상담 녹음·고객 카드 화면은 처음부터 남색 바탕·흰 글자라 뒤집으면 어두운 바탕에 검은 글자가 됐다 → 뒤집지 않는다(넥스 화면처럼).
+     · 가운데 화면 위에 뜨는 창(서류 보기·PDF 관리·메모 저장·금융거래·영수증 문자 등)은 .view 밖이라 안 뒤집혀 새하얗게 떴다 → 가림막은 두고 그 안 창만 뒤집는다.
+       가림막 표시(nx-dark-veil)·흰 조각 표시(nx-dark-inv)는 script.html nxDarkMark_가 붙인다(새 창이 생겨도 저절로).
+     · body에 붙는 가림막을 통째로 뒤집으면 어두운 가림이 밝은 막이 됐다 → 가림막은 두고 그 안만. 뒤집힌 창 안 사진·미리보기는 다시 뒤집어 제 모습으로. */
+  html.nx-dark #centerWork > .view:not(#view-ai):not(#view-consult):not(#view-clientcard){ filter:invert(1) hue-rotate(180deg); background:var(--bg); }
+  html.nx-dark #centerWork > .view:not(#view-ai):not(#view-consult):not(#view-clientcard) :is(img, video, iframe, canvas, .pf-page, #renderOut){ filter:invert(1) hue-rotate(180deg); }
+  html.nx-dark #centerWork > .view:not(#view-ai):not(#view-consult):not(#view-clientcard) :is(.pf-page, #renderOut) :is(img, video, iframe, canvas){ filter:none; }
+  html.nx-dark body > :not(#appRoot):not(#loginGate):not(.nxai-overlay):not(.toast):not(#globalProgressBar):not(script):not(style):not(.modal-overlay):not(.nx-dark-veil){ filter:invert(1) hue-rotate(180deg); }
+  html.nx-dark body > :is(.modal-overlay, .nx-dark-veil) > *{ filter:invert(1) hue-rotate(180deg); }
+  html.nx-dark #centerWork > :is(.modal-overlay, .nx-dark-veil) > *, html.nx-dark #centerWork > .nx-dark-inv{ filter:invert(1) hue-rotate(180deg); }
+  html.nx-dark :is(body, #centerWork) > :is(.modal-overlay, .nx-dark-veil) > * :is(img, video, iframe, canvas, .pf-page, #renderOut),
+  html.nx-dark #centerWork > .nx-dark-inv :is(img, video, iframe, canvas),
+  html.nx-dark body > :not(#appRoot):not(#loginGate):not(.nxai-overlay):not(.toast):not(#globalProgressBar):not(script):not(style):not(.modal-overlay):not(.nx-dark-veil) :is(img, video, iframe, canvas, .pf-page, #renderOut){ filter:invert(1) hue-rotate(180deg); }
+  html.nx-dark :is(body, #centerWork) > :not(#appRoot) :is(.pf-page, #renderOut) :is(img, video, iframe, canvas){ filter:none; }
   html.nx-dark #sideMenu, html.nx-dark #sideAI{ background:#0b1120; }
   /* 스크롤바는 반전 필터가 안 먹어서 밝게 남는다 — 어두운 색을 직접 준다 */
   /* [2026.11.02] 그린 스크롤 막대는 위 반전 필터를 탄다 — 반전되는 화면 안은 밝은 판 막대가 저절로 어두워지므로, 반전 안 되는 곳(넥스 창·옆 메뉴·쪽 전체 막대)만 어두운 색을 준다 */
@@ -1521,7 +1531,7 @@
   /* [2026.10.31] 세무사님 "비활성 하위탭이 탭인지 알수가 없다 … 최소한 일반텍스트와는 구별" — 안 고른 탭도 옅은 바탕·테두리를 둔 단추 모양.
      "하위탭아래 2차하위탭은 1차탭과는 또 다른 색상이어야 한다(트리구조)" — 1단 지금 탭은 남색, 2단(탭 안의 탭: .nx-tabbar.sub·세액계산 세목 안 탭)은 청색. */
   :root{ --tab-off:#eef1f6; --tab-off-hover:#e1e6ef; --tab-off-line:#cfd5df; --tab2:#2f6690; }
-  html.nx-dark #view-ai{ --tab-off:#1d2536; --tab-off-hover:#26304a; --tab-off-line:#33405a; --tab2:#3a78a8; }
+  html.nx-dark :is(#view-ai, #sideAI){ --tab-off:#1d2536; --tab-off-hover:#26304a; --tab-off-line:#33405a; --tab2:#3a78a8; } /* [2026-12-07] 넓은 화면 「크게」는 넥스 창이 옆 창(#sideAI) 안에 있다 — 거기선 이 색이 안 먹어 안 고른 탭(미리보기)이 밝은 바탕에 밝은 글자였다 */
   .nx-tabbar, .taxcalc-tabs, .taxcalc-subtabs{ gap:3px; }
   .nx-tab, .taxcalc-tab, .taxcalc-subtab{ background:var(--tab-off); border:1px solid var(--tab-off-line); border-bottom:none; opacity:1; color:var(--ink); }
   .nx-tab:hover, .taxcalc-tab:hover, .taxcalc-subtab:hover{ background:var(--tab-off-hover); }
@@ -1533,7 +1543,10 @@
   body.cb-on #centerWork > .view .nx-tabbar.sub .nx-tab.active, body.cb-on #centerWork > .view .nx-tabbar.sub .nx-tab.on, body.cb-on #centerWork > .view .nx-tab.sub.on, body.cb-on #centerWork > .view .taxcalc-subtab.active{ background:#fff; border-color:var(--tab2); color:var(--tab2); font-weight:700; }
   .nx-tabbar.sub, .taxcalc-subtabs{ border-bottom-color:var(--tab2); }
   html.nx-dark #view-ai .nx-tab{ color:#e3e8f0; } /* [2026.11.01] 어두운 화면은 가운데 화면을 통째로 뒤집어(invert) 만든다 — 탭에 어두운 색을 따로 주면 두 번 뒤집혀 밝게 보였다. 뒤집지 않는 AI 창에만 */
-  html.nx-dark #view-ai .nx-tab.active, html.nx-dark #view-ai .nx-tab.on{ background:#25304a; border-color:#25304a; }
+  html.nx-dark :is(#view-ai, #sideAI) .nx-tab{ color:#e3e8f0; }
+  html.nx-dark :is(#view-ai, #sideAI) .nx-tab.active, html.nx-dark :is(#view-ai, #sideAI) .nx-tab.on{ background:#25304a; border-color:#25304a; }
+  /* [2026-12-07] 사건 머리줄이 떠 있을 때(cb-on) 고른 하위 탭은 흰 바탕 — 뒤집지 않는 넥스 화면에서는 어두운 색으로 */
+  html.nx-dark body.cb-on #centerWork > #view-ai :is(.nx-tabbar.sub .nx-tab.active, .nx-tabbar.sub .nx-tab.on, .nx-tab.sub.on, .taxcalc-subtab.active){ background:#25304a; border-color:var(--tab2); color:#e3e8f0; }
 
   /* [2026.11.01] 입력칸·고르기·단추 공통 기준 — 세무사님 "검색창이든 콤보박스든 버튼이든 대부분 높이를 같게 해야 할텐데 완전 뒤죽박죽이다" /
      "흰색 바탕에 흰색 콤보박스를 배치하는 … 바탕과 데이타 사이에 색상차이를 전혀 두지 않고 있구나" / "데이타들의 폰트에 대한 일정한 기준이 없어 보인다".
@@ -72030,6 +72043,18 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   html.nx-dark .nxai-saved{ background:#173226; color:#c9d2e6; }
   html.nx-dark .nxai-table th, html.nx-dark .nxai-table td, html.nx-dark .nxai-md .nxai-hr{ border-color:#2e384c; }
   html.nx-dark .nxai-md code{ background:#273042; }
+  /* [2026-12-07] 세무사님 「야간모드 … 밝은바탕에 밝은 글씨 … 전수조사해서 고치고」 — 넥스 창은 뒤집지 않고 어두운 색을 직접 주는 자리라, 어두운 색을 안 준 조각이 밝은 바탕·어두운 글자로 남았다.
+     공통 색 변수(글자·줄·옅은 바탕)를 넥스 창 안에서 어두운 값으로 바꾸고, 색을 직접 박은 조각은 하나씩 어두운 색을 준다. 코드 속 직접 박은 색은 --nxai-* 변수로(밝은 화면 값 그대로) */
+  html.nx-dark :is(#view-ai, #sideAI, .nxai-overlay){ --ink:#e3e8f0; --sub:#c9d2e6; --line:#2e384c; --danger:#f2a59c; --danger-bg:#3d1d1b; --success:#c9d2e6; --success-bg:#173226; --gold-ink:#f0d58a; --gray-bg:#1c2433; --field-bg:#0f1420; --field-line:#2e384c;
+    --nxai-warn-ink:#f0d58a; --nxai-warn-bg:#3a2f12; --nxai-navy-ink:#c9d2e6; --nxai-soft-bg:#25304a; }
+  html.nx-dark .nxai-file .a.e{ background:#1c2433; color:#e3e8f0; border-color:#3a4660; }
+  html.nx-dark .nxai-file .a.e:hover{ background:#26304a; }
+  html.nx-dark .nxai-pv-crumb a, html.nx-dark .nxai-cp-q{ color:#9db7e8; }
+  html.nx-dark .nxai-pv-tidy{ background:#2a2412; border-color:#5c4a1c; color:#e3e8f0; }
+  html.nx-dark .nxai-tidy-msg{ color:#f0d58a; } html.nx-dark .nxai-tidy-more, html.nx-dark .nxai-msg.nxai-gasline a{ color:#8fb4ff; }
+  html.nx-dark .nxai-tidy-wrap{ border-top-color:#5c4a1c; } html.nx-dark .nxai-tidy-table th{ background:#3a2f12; } html.nx-dark .nxai-tidy-table td{ border-top-color:#4a3c18; }
+  html.nx-dark .nxai-tidy-table tr.off td{ color:#7f8899; } html.nx-dark .nxai-tidy-foot{ color:#a3acbb; }
+  html.nx-dark .nxai-msg.nxai-gasline{ background:#1a2130; border-left-color:#56627a; color:#c9d2e6; }
 </style>
 
 <script>
@@ -74186,7 +74211,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       try { localStorage.setItem(key, String(Math.round(r.won))); } catch (e) {}
       var d = document.createElement('div');
       d.className = 'nxai-usage-foot';
-      d.style.color = '#7a5c14';
+      d.style.color = 'var(--nxai-warn-ink,#7a5c14)';
       d.textContent = '💰 이 사건 AI 비용이 누적 ' + Math.round(r.won).toLocaleString('ko-KR') + '원으로 ' + NXAI_CASE_COST_ALERT_WON.toLocaleString('ko-KR') + '원을 넘었습니다 — 일은 계속합니다(사실(장부) 줄 "🤖 비용 자세히"에서 내역).';
       bubble.appendChild(d);
     }).catch(function(){});
@@ -75771,19 +75796,19 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
         var rows = r.rows || [], folders = r.folders || [], cnt = r.counts || {};
         var kindLab = { doc: '', memo: '사건파악 전용', image: '이미지', system: '시스템', output: '산출물', skipdir: '읽지 않는 폴더' };
         var h = '<div class="nxcp-rl" style="font-size:12.5px; line-height:1.5;">';
-        h += '<div><b>📂 읽을 파일 체크 목록</b> — ' + (r.mode === 'list' ? '체크한 목록(' + E(r.scope.by || '') + ' ' + E(r.scope.at || '') + ')' : r.mode === 'dirs' ? '폴더 범위로 정한 상태(' + E(r.scope.by || '') + ' ' + E(r.scope.at || '') + ') — 저장하면 파일 목록으로 바뀜' : '<span style="color:#7a5c14;">체크 안 한 목록 — 기본 체크(규칙)대로 보임</span>') + '</div>';
+        h += '<div><b>📂 읽을 파일 체크 목록</b> — ' + (r.mode === 'list' ? '체크한 목록(' + E(r.scope.by || '') + ' ' + E(r.scope.at || '') + ')' : r.mode === 'dirs' ? '폴더 범위로 정한 상태(' + E(r.scope.by || '') + ' ' + E(r.scope.at || '') + ') — 저장하면 파일 목록으로 바뀜' : '<span style="color:var(--nxai-warn-ink,#7a5c14);">체크 안 한 목록 — 기본 체크(규칙)대로 보임</span>') + '</div>';
         h += '<div class="nxai-muted" style="font-size:11.5px;">전체 ' + (cnt.전체 || 0) + '개 · 켠 <b data-rl-count>' + (cnt.켠 || 0) + '</b>개' + (cnt.이미지 ? ' · 이미지 ' + cnt.이미지 + '개 기본 꺼짐(PDF로 바꾼 뒤 읽음)' : '') + (cnt.산출물폴더 ? ' · 읽지 않는 폴더 안 ' + cnt.산출물폴더 + '개' : '') + (cnt.사건파악전용 ? ' · 사건파악 전용 ' + cnt.사건파악전용 + '개(늘 읽음, 증빙 아님)' : '') + (cnt.다른벌 ? ' · 같은 서류 다른 벌 가능 ' + cnt.다른벌 + '개' : '') + (r.truncated ? ' · ⚠ 파일이 너무 많아 일부만' : '') + '</div>';
-        if (r.변동 && r.변동.미확인) h += '<div style="background:#eef1f7; color:#0D1B3D; border-radius:6px; padding:4px 8px; margin:4px 0;">👁 새로 들어온 서류 ' + r.변동.미확인 + '개(넥스 미확인): ' + E(r.변동.목록.slice(0, 5).join(', ')) + (r.변동.미확인 > 5 ? ' 외' : '') + (r.변동.넥스미리읽기끔 ? ' — 이 사건은 넥스 미리 읽기 끔' : ' — 넥스가 곧 미리 읽습니다(낮에만)') + '</div>'; // [2026.10.28 감시]
-        if (r.newFiles && r.newFiles.length) h += '<div style="background:#fff4e0; color:#7a5c14; border-radius:6px; padding:4px 8px; margin:4px 0;">🆕 목록을 만든 뒤 들어온 새 파일 ' + r.newFiles.length + '개 — 체크 안 됨(읽지 않음): ' + E(r.newFiles.slice(0, 5).map(function(f){ return f.name; }).join(', ')) + (r.newFiles.length > 5 ? ' 외' : '') + '</div>';
+        if (r.변동 && r.변동.미확인) h += '<div style="background:var(--nxai-soft-bg,#eef1f7); color:var(--nxai-navy-ink,#0D1B3D); border-radius:6px; padding:4px 8px; margin:4px 0;">👁 새로 들어온 서류 ' + r.변동.미확인 + '개(넥스 미확인): ' + E(r.변동.목록.slice(0, 5).join(', ')) + (r.변동.미확인 > 5 ? ' 외' : '') + (r.변동.넥스미리읽기끔 ? ' — 이 사건은 넥스 미리 읽기 끔' : ' — 넥스가 곧 미리 읽습니다(낮에만)') + '</div>'; // [2026.10.28 감시]
+        if (r.newFiles && r.newFiles.length) h += '<div style="background:var(--nxai-warn-bg,#fff4e0); color:var(--nxai-warn-ink,#7a5c14); border-radius:6px; padding:4px 8px; margin:4px 0;">🆕 목록을 만든 뒤 들어온 새 파일 ' + r.newFiles.length + '개 — 체크 안 됨(읽지 않음): ' + E(r.newFiles.slice(0, 5).map(function(f){ return f.name; }).join(', ')) + (r.newFiles.length > 5 ? ' 외' : '') + '</div>';
         var byDir = {}; rows.forEach(function(x){ (byDir[x.dir || ''] = byDir[x.dir || ''] || []).push(x); });
         var dirKeys = Object.keys(byDir).sort(function(a, b){ if (!a) return 1; if (!b) return -1; return a < b ? -1 : 1; }); // 폴더 밖 파일은 맨 아래 따로
         var fileLine = function(x){
           var why = x.always ? '늘 읽음(사건파악 전용 — 증빙·경비 후보로는 안 씀)' : (x.why || (x.on ? '' : ''));
-          var tag = x.always ? '<span style="color:#0D1B3D;">📎 ' + E(kindLab.memo) + '</span>' : (x.kind && kindLab[x.kind] ? '<span style="color:var(--sub);">' + E(kindLab[x.kind]) + '</span>' : '');
+          var tag = x.always ? '<span style="color:var(--nxai-navy-ink,#0D1B3D);">📎 ' + E(kindLab.memo) + '</span>' : (x.kind && kindLab[x.kind] ? '<span style="color:var(--sub);">' + E(kindLab[x.kind]) + '</span>' : '');
           return '<label style="display:flex; gap:6px; align-items:flex-start; margin:2px 0 0 22px;" title="' + E(why) + '">'
             + (x.always ? '<span style="width:13px; display:inline-block; text-align:center;">📎</span>' : '<input type="checkbox" data-rl-file="' + E(x.id) + '" data-rl-dir="' + E(x.dir || '') + '"' + (x.on ? ' checked' : '') + ' style="margin-top:3px;">')
             + '<span style="min-width:0; flex:1;"><span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:inline-block; max-width:100%; vertical-align:bottom;">' + E(x.name) + '</span>'
-            + '<span class="nxai-muted" style="font-size:11px; display:block;">' + [tag, x.종류 ? E(x.종류) : '', x.isNew ? '<span style="color:#7a5c14;">🆕 새 파일 — 체크 안 됨</span>' : '', x.dup ? '<span style="color:#7a5c14;">⧉ ' + E(x.dup.왜) + '</span>' : '', x.outside ? '<span style="color:#7a5c14;">폴더 밖 파일</span>' : '', (!x.on && !x.always && why) ? '<span>— ' + E(why) + '</span>' : ''].filter(Boolean).join(' · ') + '</span></span>'
+            + '<span class="nxai-muted" style="font-size:11px; display:block;">' + [tag, x.종류 ? E(x.종류) : '', x.isNew ? '<span style="color:var(--nxai-warn-ink,#7a5c14);">🆕 새 파일 — 체크 안 됨</span>' : '', x.dup ? '<span style="color:var(--nxai-warn-ink,#7a5c14);">⧉ ' + E(x.dup.왜) + '</span>' : '', x.outside ? '<span style="color:var(--nxai-warn-ink,#7a5c14);">폴더 밖 파일</span>' : '', (!x.on && !x.always && why) ? '<span>— ' + E(why) + '</span>' : ''].filter(Boolean).join(' · ') + '</span></span>'
             + '<a href="https://drive.google.com/file/d/' + encodeURIComponent(x.id) + '/view" target="_blank" rel="noopener" style="white-space:nowrap; font-size:11.5px;">📄 원문</a></label>';
         };
         dirKeys.forEach(function(d){
@@ -77204,7 +77229,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     var rowEl = function(){ var d = document.createElement('div'); d.className = 'nxai-cp-btns'; pane.appendChild(d); return d; };
     // [2026.10.18 교차검증 2번] 교차검증(GAS 규칙)·AI가 정한 값 — 누가 무엇을 근거로 정했는지와 물은 것을 먼저 보이고, 아래 후보·선택지로 "다른 값으로" 고친다
     if (ask.aiJudge){
-      var aj = ask.aiJudge, jb = document.createElement('div'); jb.className = 'nxai-cp-line'; jb.style.cssText = 'background:#eef1f7;border-radius:6px;padding:6px 8px;margin-bottom:6px;';
+      var aj = ask.aiJudge, jb = document.createElement('div'); jb.className = 'nxai-cp-line'; jb.style.cssText = 'background:var(--nxai-soft-bg,#eef1f7);border-radius:6px;padding:6px 8px;margin-bottom:6px;';
       jb.textContent = (aj.by === 'gas' ? '🧮 교차검증(규칙)' : '🤖 AI 판단' + (aj.model ? '(' + aj.model + ')' : '')) + (aj.value !== '' && aj.value != null ? ' — 값: ' + aj.value : '') + (aj.sure ? ' · ' + aj.sure : '') + (aj.why ? ' · 근거: ' + aj.why : '');
       pane.appendChild(jb);
       if (aj.q){ var dq = document.createElement('details'), sq = document.createElement('summary'), pq = document.createElement('pre'); sq.textContent = '물은 것(쟁점 묶음) 보기'; pq.textContent = aj.q; pq.style.cssText = 'white-space:pre-wrap;font-size:12px;max-height:240px;overflow:auto;'; dq.appendChild(sq); dq.appendChild(pq); pane.appendChild(dq); }
@@ -78847,7 +78872,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
           nxAiUsageFooter_(thinking, usage);
           if (usage && usage.usd && convAtSend && convAtSend.caseId) nxAiCaseCostAlert_(thinking, convAtSend.caseId); // [2026.10.30 비용] 사건당 5,000원 넘으면 알림만
           // [2026.11.27 넥스 일감] 유료 질문 기록은 이제 서버가 적는다(멈춘 차례도 쓴 만큼) — 화면에서 또 적지 않음
-          if (gemFail) thinking.insertAdjacentHTML('afterbegin', '<div class="nxai-local-badge" style="color:#7a5c14;background:#fff3e0">🔮 제미니 실패(' + nxAiEsc_(gemFail) + ') → 유료 AI 답변</div>');
+          if (gemFail) thinking.insertAdjacentHTML('afterbegin', '<div class="nxai-local-badge" style="color:var(--nxai-warn-ink,#7a5c14);background:var(--nxai-warn-bg,#fff3e0)">🔮 제미니 실패(' + nxAiEsc_(gemFail) + ') → 유료 AI 답변</div>');
           var aiMsg = { role: 'assistant', content: reply, stat: nxAiReplyStat_(reply) }; // [2026.11.28 채팅 기조] 답 성적
           if (meta && meta.jobId) aiMsg.nxJob = meta.jobId; // 서버가 넣은 줄과 같은 답임을 알게(두 번 들어가지 않게)
           convAtSend.messages.push(aiMsg);
@@ -80980,6 +81005,35 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     nxFontZoomApply_();
   }
   function nxIsDark_(){ return document.documentElement.classList.contains('nx-dark'); }
+  // [2026-12-07] 어두운 화면 — 화면(.view) 밖에 뜨는 창 알아보기(세무사님 「야간모드 … 전수조사해서 고치고」).
+  //  어두운 화면은 가운데 화면을 통째로 뒤집어 만드는데(style.html), body나 가운데 칸(#centerWork)에 바로 붙는 창은 그 밖이라
+  //  ① 가운데 칸의 창은 안 뒤집혀 새하얗게 뜨고 ② body의 반투명 가림막은 통째로 뒤집혀 밝은 막이 됐다.
+  //  여기서 표시만 붙인다 — 반투명 가림막 = nx-dark-veil(막은 두고 그 안 창만 뒤집음), 가운데 칸의 밝은 조각(차림표·시트) = nx-dark-inv(통째로 뒤집음).
+  //  표시는 밝은 화면에서는 아무 일도 하지 않는다. 새로 붙는 창도 저절로 표시한다.
+  function nxDarkMark_(el){
+    try {
+      if (!el || el.nodeType !== 1 || /^(SCRIPT|STYLE|LINK|DATALIST|NAV|BUTTON)$/.test(el.tagName)) return;
+      var cl = el.classList;
+      if (cl.contains('view') || cl.contains('modal-overlay') || cl.contains('nxai-overlay') || cl.contains('toast') || cl.contains('nx-dark-veil') || cl.contains('nx-dark-inv')) return;
+      if (/^(appRoot|loginGate|globalProgressBar|nxCaseBar)$/.test(el.id)) return;
+      var cs = getComputedStyle(el), pos = cs.position;
+      if (pos !== 'fixed' && pos !== 'absolute') return;
+      var m = /rgba?\(([^)]+)\)/.exec(cs.backgroundColor || ''); if (!m) return;
+      var p = m[1].split(/[, \/]+/).map(Number), a = p.length > 3 ? p[3] : 1;
+      // 가림막 = 화면 맨 위·왼쪽 끝부터 덮는 반투명 판(작은 알림 조각·풍선은 아님)
+      if (pos === 'fixed' && a > 0.05 && a < 0.8 && cs.top === '0px' && cs.left === '0px'){ cl.add('nx-dark-veil'); return; }
+      if (el.parentElement && el.parentElement.id === 'centerWork' && a >= 0.95 && (0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2]) / 255 > 0.6) cl.add('nx-dark-inv');
+    } catch (e) {}
+  }
+  function nxDarkMarkInit_(){
+    var hosts = [document.body, document.getElementById('centerWork')].filter(Boolean);
+    hosts.forEach(function(h){ Array.prototype.forEach.call(h.children, nxDarkMark_); });
+    try {
+      var mo = new MutationObserver(function(recs){ recs.forEach(function(r){ Array.prototype.forEach.call(r.addedNodes || [], nxDarkMark_); }); });
+      hosts.forEach(function(h){ mo.observe(h, { childList: true }); });
+    } catch (e) {}
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', nxDarkMarkInit_); else nxDarkMarkInit_();
   (function(){
     nxDarkRefresh_(); // [2026-12-04] 저장값 없으면 일출·일몰 자동(예전엔 기기 화면 모드를 처음 한 번만 따랐다)
     setInterval(nxDarkRefresh_, 60000);
