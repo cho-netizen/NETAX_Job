@@ -34,29 +34,58 @@ function receiptSms_doPost_(body) {
 //  이름이 「_」로 시작하는 폴더(_원본사진·_나누기전·_이전판 등 시스템 보관 폴더) 안의 파일은 목록에 넣지 않는다.
 function receiptSms_ctx_() {
   const root = getConsultSharedFolder_();
-  const ctx = { rootId: root ? root.getId() : '', cases: {}, cache: {} };
+  const ctx = { rootId: root ? root.getId() : '', cases: {}, cache: {}, memo: receiptSms_memoLoad_(), memoDirty: false, asked: 0 };
   try {
     const data = work_getSheet_().getDataRange().getValues();
     const col = work_colMap_(data[0]);
     for (let i = 1; i < data.length; i++) {
       const fid = data[i][col.폴더ID];
-      if (fid) ctx.cases[fid] = { 고객명: String(data[i][col.고객명] || '').trim(), 고객ID: data[i][col.고객ID] || '', caseId: data[i][col.id] || '' };
+      if (fid) ctx.cases[fid] = { folderId: String(fid), 고객명: String(data[i][col.고객명] || '').trim(), 고객ID: data[i][col.고객ID] || '', caseId: data[i][col.id] || '' };
     }
   } catch (e) { console.error('영수증 문자: 사건 목록 읽기 실패 ' + e.message); }
   return ctx;
 }
 // 폴더 하나의 자리 — { where: 'consult' } / { where: 'case', info } / null(둘 다 아님·보관 폴더 안)
+// [2026-12-08] 세무사님 「17초는 너무 길다」 — 폴더 자리를 물을 때마다 드라이브에 폴더를 하나씩 물어 약 10초가 더 걸렸다.
+//  한 번 알아낸 폴더 자리를 서버 기억(캐시)에 둔다: 사건·상담 안은 6시간, 「둘 다 아님」은 30분(그사이 사건으로 등록될 수 있어 짧게).
+//  기억에는 폴더 번호만 둔다(C = 상담, 사건 폴더 번호, - = 둘 다 아님) — 고객 이름은 늘 작업관리에서 새로 읽는다.
+function receiptSms_memoLoad_() {
+  const out = {};
+  try {
+    if (typeof CacheService === 'undefined') return out;
+    const got = CacheService.getScriptCache().getAll(['rsms_place_pos', 'rsms_place_neg']);
+    ['rsms_place_pos', 'rsms_place_neg'].forEach(function (k) { if (got[k]) { const o = JSON.parse(got[k]); Object.keys(o).forEach(function (id) { out[id] = o[id]; }); } });
+  } catch (e) { /* 기억을 못 읽으면 드라이브에 다시 묻는다 */ }
+  return out;
+}
+function receiptSms_memoSave_(ctx) {
+  if (!ctx || !ctx.memoDirty) return;
+  try {
+    if (typeof CacheService === 'undefined') return;
+    const pos = {}, neg = {};
+    Object.keys(ctx.memo).slice(-1200).forEach(function (id) { if (ctx.memo[id] === '-') neg[id] = '-'; else pos[id] = ctx.memo[id]; });
+    const c = CacheService.getScriptCache();
+    c.put('rsms_place_pos', JSON.stringify(pos), 21600);
+    c.put('rsms_place_neg', JSON.stringify(neg), 1800);
+    ctx.memoDirty = false;
+  } catch (e) { /* 못 적어도 목록은 그대로 */ }
+}
 function receiptSms_placeOfFolder_(folderId, ctx, depth) {
   if (!folderId) return null;
   if (Object.prototype.hasOwnProperty.call(ctx.cache, folderId)) return ctx.cache[folderId];
   let out = null;
   if (ctx.rootId && folderId === ctx.rootId) out = { where: 'consult' };
   else if (ctx.cases[folderId]) out = { where: 'case', info: ctx.cases[folderId] };
+  else if (ctx.memo && ctx.memo[folderId] === 'C') out = { where: 'consult' };
+  else if (ctx.memo && ctx.memo[folderId] === '-') out = null;
+  else if (ctx.memo && ctx.memo[folderId] && ctx.cases[ctx.memo[folderId]]) out = { where: 'case', info: ctx.cases[ctx.memo[folderId]] };
   else if ((depth || 0) < 5) {
     try {
+      ctx.asked = (ctx.asked || 0) + 1;
       const fo = Drive.Files.get(folderId, { fields: 'id,name,parents' });
       if (fo && String(fo.name || '').charAt(0) !== '_' && fo.parents && fo.parents.length) out = receiptSms_placeOfFolder_(fo.parents[0], ctx, (depth || 0) + 1);
     } catch (e) { out = null; }
+    if (ctx.memo) { ctx.memo[folderId] = out ? (out.where === 'consult' ? 'C' : out.info.folderId) : '-'; ctx.memoDirty = true; }
   }
   ctx.cache[folderId] = out;
   return out;
@@ -81,6 +110,7 @@ function receiptSms_checkFile_(fileId, ctx) {
   const place = receiptSms_place_(f, ctx);
   if (!place) throw new Error('「1 상담사건」 폴더나 사건 폴더의 영수증만 보낼 수 있습니다.');
   f.place = place;
+  receiptSms_memoSave_(ctx);
   return f;
 }
 
@@ -90,9 +120,14 @@ function receiptSms_when_(iso) {
 
 // ① 목록 — 최근 저장한 것부터 50개(「1 상담사건」 + 사건 폴더)
 function receiptSms_list_() {
+  const tA = Date.now();
   const ctx = receiptSms_ctx_();
   if (!ctx.rootId) return { success: false, message: '「1 상담사건」 폴더를 찾지 못했습니다.' };
-  const q = receipt_scanQuery_('', true);
+  // [2026-12-08] 최근 석 달 안에 저장한 것만 받는다(예전 것까지 다 받아 와 50개를 고르던 것) — 보낼 영수증은 방금 저장한 것이다.
+  //  날짜 조건을 드라이브가 받지 않으면(글자 검색과 함께 못 쓰는 조건이 또 있을 수 있다) 날짜 없이 다시 묻는다 — 목록이 통째로 죽지 않게.
+  const since = new Date(Date.now() - 92 * 86400000).toISOString().slice(0, 19);
+  let q = receipt_scanQuery_("createdTime > '" + since + "'", true);
+  const tB = Date.now();
   // [2026-12-08] 세무사님 화면 "목록을 읽지 못했습니다 … Sorting is not supported for queries with fullText terms" —
   //  11-28에 조건(receipt_scanQuery_)에 글자 검색(fullText)을 넣고 정렬(orderBy)을 그대로 둬 드라이브가 목록 요청을 통째로 거절했다.
   //  정렬은 드라이브에 맡기지 않는다 — 끝까지 받아(쪽마다 200개·10쪽까지) 여기서 저장 시각 순으로 세워 최근 50개.
@@ -100,7 +135,12 @@ function receiptSms_list_() {
   for (let p = 0; p < 10; p++) {
     const arg = { q: q, pageSize: 200, fields: 'nextPageToken,files(id,name,parents,createdTime,modifiedTime,appProperties)' };
     if (pageToken) arg.pageToken = pageToken;
-    const res = Drive.Files.list(arg);
+    let res;
+    try { res = Drive.Files.list(arg); }
+    catch (e) {
+      if (p > 0 || q.indexOf('createdTime') === -1) throw e;
+      q = receipt_scanQuery_('', true); arg.q = q; res = Drive.Files.list(arg);
+    }
     all = all.concat(res.files || []);
     pageToken = res.nextPageToken || '';
     if (!pageToken) break;
@@ -110,6 +150,7 @@ function receiptSms_list_() {
   all.sort(function (a, b) { return String(b.createdTime || b.modifiedTime || '').localeCompare(String(a.createdTime || a.modifiedTime || '')); });
   const files = [];
   const t0 = Date.now();
+  const found = all.length;
   for (let i = 0; i < all.length && files.length < 50; i++) {
     if (Date.now() - t0 > 40000) break; // 폴더 자리를 묻는 데 너무 오래 걸리면 여기까지만(최근 것부터라 위쪽은 이미 담김)
     const f = all[i], ap = f.appProperties || {};
@@ -128,7 +169,9 @@ function receiptSms_list_() {
       수금: logged === 'true' ? '기록함' : logged === 'not_receipt' ? '현금영수증 아님' : (logged ? '이 사무소 발행 아님' : '')
     });
   }
-  return { success: true, files: files };
+  receiptSms_memoSave_(ctx);
+  // 걸린 시간(밀리초) — 준비(사건 목록 읽기)·드라이브 찾기·폴더 자리, 드라이브에 폴더를 물은 횟수
+  return { success: true, files: files, ms: { 준비: tB - tA, 찾기: t0 - tB, 자리: Date.now() - t0, 받은수: found, 폴더물음: ctx.asked || 0, 날짜조건: q.indexOf('createdTime') !== -1 } };
 }
 
 // 받는 번호 후보 — 고객관리(같은 고객ID, 없으면 같은 성명) → 상담 예약 기록(같은 이름, 최근 것부터)

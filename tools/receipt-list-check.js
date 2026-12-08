@@ -12,7 +12,9 @@ function ok(name, cond, extra) { if (cond) pass++; else { fail++; console.log('�
 
 // 폴더 나무: ROOT(1 상담사건) ─ SUB(이음챗) / CASE1(사건 폴더, 고객 가나다) ─ C1SUB(제출자료) ─ C1HID(_원본사진) / OTHER(사건 아님) / CASE2(다른 사건)
 const FOLDERS = { ROOT: { name: '1 상담사건', parents: ['TOP'] }, SUB: { name: '이음챗', parents: ['ROOT'] }, CASE1: { name: '가나다(가나다)_양도_자문', parents: ['TOP'] }, C1SUB: { name: '제출자료', parents: ['CASE1'] }, C1HID: { name: '_원본사진', parents: ['CASE1'] }, OTHER: { name: '총괄관리자', parents: ['TOP'] }, CASE2: { name: '라마바_증여_신고', parents: ['TOP'] }, TOP: { name: '고객사건', parents: [] } };
-function make(files, pageSizeCap) {
+function make(files, pageSizeCap, opt) {
+  opt = opt || {};
+  const store = opt.store || {};
   const calls = [], gets = [];
   const byId = {}; files.forEach(function (f) { byId[f.id] = f; });
   const ctx = {
@@ -24,11 +26,13 @@ function make(files, pageSizeCap) {
     receipt_scanQuery_: function (extra, pdfOnly) { return (extra ? extra + ' and ' : '') + "((name contains '현금영수증' and mimeType = 'application/pdf') or (fullText contains '000-00-00000' and fullText contains '현금영수증' and mimeType = 'application/pdf')) and trashed = false"; },
     receiptSms_resView_: function () { return null; },
     RSMS_RES_PROP_: 'netax_receipt_sms_res',
+    CacheService: { getScriptCache: function () { return { getAll: function (ks) { const o = {}; ks.forEach(function (k) { if (store[k]) o[k] = store[k]; }); return o; }, put: function (k, v) { store[k] = v; } }; } },
     findCaseForFile_: function () { return null; },
     DriveApp: { getFileById: function (id) { const f = byId[id]; const up = function (pid) { return { getId: function () { return pid; }, getParents: function () { const ps = (FOLDERS[pid] || {}).parents || []; let i = 0; return { hasNext: function () { return i < ps.length; }, next: function () { return up(ps[i++]); } }; } }; }; return { getName: function () { return f.name; }, getParents: function () { let i = 0; return { hasNext: function () { return i < f.parents.length; }, next: function () { return up(f.parents[i++]); } }; } }; } },
     Drive: { Files: {
       list: function (arg) {
         calls.push(arg);
+        if (opt.rejectDate && /createdTime/.test(arg.q)) throw new Error('Invalid Value');
         if (/fullText/.test(arg.q) && arg.orderBy) throw new Error('다음 오류로 인해 drive.files.list API를 호출하지 못했습니다. Sorting is not supported for queries with fullText terms. Results are always in descending relevance order.');
         const size = Math.min(arg.pageSize || 100, pageSizeCap || 1000);
         const start = arg.pageToken ? Number(arg.pageToken) : 0;
@@ -114,6 +118,27 @@ function f(id, name, created, parent, ap) { return { id: id, name: name, created
   ok('전체 가운데 최근 50개', r.files.map(function (x) { return x.id; }).join(',') === want);
   ok('겹친 줄 없음', new Set(r.files.map(function (x) { return x.id; })).size === r.files.length);
   ok('같은 폴더 자리는 한 번만 묻는다', t.gets.length === 1, '물은 횟수 ' + t.gets.length);
+})();
+// ②-2 폴더 자리 기억 — 두 번째부터는 드라이브에 폴더를 다시 묻지 않는다, 기억엔 이름이 없다, 석 달 조건
+(function () {
+  const store = {};
+  const fl = [f('d', '현금영수증_파하.pdf', '2026-12-08T04:42:33Z', 'C1SUB'), f('b', '현금영수증_가나.pdf', '2026-12-08T04:51:55Z', 'SUB'), f('o', '현금영수증_틀.pdf', '2026-12-08T06:00:00Z', 'OTHER')];
+  const t1 = make(fl, 0, { store: store }), r1 = t1.ctx.receiptSms_list_();
+  ok('처음엔 폴더를 묻는다', t1.gets.length >= 3 && r1.ms.폴더물음 === t1.gets.length, '물음 ' + t1.gets.length);
+  ok('드라이브에 최근 석 달 조건으로 묻는다', /createdTime > '20/.test(t1.calls[0].q) && r1.ms.날짜조건 === true);
+  const t2 = make(fl, 0, { store: store }), r2 = t2.ctx.receiptSms_list_();
+  ok('두 번째는 폴더를 다시 묻지 않는다', t2.gets.length === 0 && r2.ms.폴더물음 === 0, '물음 ' + t2.gets.length);
+  ok('기억으로 답해도 결과가 같다', JSON.stringify(r1.files) === JSON.stringify(r2.files) && r2.files.length === 2);
+  ok('기억에는 폴더 번호만(고객 이름 없음)', !/가나다|라마바/.test(JSON.stringify(store)), JSON.stringify(store));
+  ok('「둘 다 아님」은 따로(짧게) 기억', /OTHER/.test(store.rsms_place_neg || '') && !/OTHER/.test(store.rsms_place_pos || ''));
+  // 사건 목록에서 빠진 폴더는 기억이 있어도 사건으로 치지 않는다
+  const t3 = make(fl, 0, { store: store });
+  t3.ctx.work_getSheet_ = function () { return { getDataRange: function () { return { getValues: function () { return [['id', '고객명', '고객ID', '폴더ID']]; } }; } }; };
+  ok('사건이 없어지면 기억만으로 사건 취급하지 않는다', t3.ctx.receiptSms_list_().files.every(function (x) { return x.자리 !== '사건'; }));
+  // 날짜 조건을 드라이브가 거절하면 날짜 없이 다시 묻는다
+  const t4 = make(fl, 0, { rejectDate: true }); let r4, e4 = '';
+  try { r4 = t4.ctx.receiptSms_list_(); } catch (e) { e4 = e.message; }
+  ok('날짜 조건이 거절돼도 목록은 뜬다', !e4 && r4.files.length === 2 && r4.ms.날짜조건 === false, e4);
 })();
 // ③ 빈 폴더·폴더 없음
 (function () {
