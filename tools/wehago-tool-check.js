@@ -182,5 +182,82 @@ function world() {
   ok(c.bkwt_conn_({ ckey: k, op: 'poll', quick: 1 }).job === null, '끄면 안 돎');
   ok(fs.readFileSync(path.join(G, 'Briefing.js'), 'utf8').includes('bkwt_brief_()'), '아침 브리핑에 이음');
 }
+// [2026-12-09] 1단계 남은 것 — 표 속 줄·꺼내기·화면 찾기·대장에 올리기
+{
+  const w = world(), c = w.ctx;
+  // 「위하고 화면」 탭·폴더·대장 저장 흉내
+  const menuRows = []; const files = []; const saved = [];
+  c.bk_tab_ = (ss, name) => name === '위하고 화면' ? {
+    getLastRow: () => menuRows.length + 1,
+    getRange: (r, col, n, wd) => ({ getValues: () => menuRows.slice(r - 2, r - 2 + n).map(x => x.slice(0, wd)), clearContent: () => { menuRows.length = 0; }, setValues: v => { v.forEach((x, i) => { menuRows[r - 2 + i] = x; }); } })
+  } : { appendRow: r => { w.log.push(r); } };
+  c.bkcal_clientFolder_ = (book, o) => ({ id: 'F-' + o.id });
+  c.getOrCreateSubfolder_ = (f, name) => ({ getUrl: () => 'https://drive/' + f.id + '/' + name, createFile: (n, body, mime) => { files.push({ n, body, mime, in: f.id + '/' + name }); return { getName: () => n, getUrl: () => 'https://drive/file/' + files.length }; } });
+  c.bk_save_ = (b) => { saved.push(b.row); return { ok: true, row: { id: 'B-0099' } }; };
+
+  // 화면 찾기 — 자주 쓰는 화면은 위하고를 읽지 않아도 나옴
+  const f1 = c.bkwt_nex_({ action: 'find', q: '통장' });
+  ok(f1.ok && f1.screens.some(s => s.code === 'SAAC0107' && s.part === '회계') && !w.cache.bkwt_q, 'find: 통장 → 회계 SAAC0107(일감 안 걸림)', f1);
+  ok(c.bkwt_find_('').ok === false, 'find: 빈 말은 거절');
+  // 차림표 적어 두기 — 덜 읽힌 것(5줄 미만)은 덮지 않음, 갈래마다 갈아 끼움
+  const groups = [{ group: '세무조정', items: [1, 2, 3, 4, 5, 6].map(i => ({ code: 'SRNE010' + i, name: '조정 화면 ' + i })).concat([{ code: 'x', name: '짧은 코드' }, { code: 'SRNE0199', name: '새창으로 열기' }]) }];
+  ok(c.bkwt_menuSave_('조정', { groups: [{ group: 'g', items: [{ code: 'AAAA0001', name: '하나' }] }] }) === 0 && menuRows.length === 0, '덜 읽힌 차림표는 안 적음');
+  ok(c.bkwt_menuSave_('조정', { groups }) === 6 && menuRows.length === 6, '차림표 여섯 줄 적음(모양 안 맞는 코드·새창 줄은 뺌)', menuRows.length);
+  c.bkwt_menuSave_('급여', { groups: [{ group: '급여', items: [1, 2, 3, 4, 5].map(i => ({ code: 'SWZZ000' + i, name: '급여 화면 ' + i })) }] });
+  c.bkwt_menuSave_('조정', { groups });
+  ok(menuRows.length === 11, '같은 갈래를 다시 읽으면 갈아 끼움(겹쳐 쌓지 않음)', menuRows.length);
+  const f2 = c.bkwt_find_('조정 화면 3');
+  ok(f2.ok && f2.screens.length === 1 && f2.screens[0].code === 'SRNE0103' && f2.screens[0].part === '조정', 'find: 적어 둔 화면에서 찾음', f2);
+  ok(c.bkwt_find_('없는화면이름').screens.length === 0 && /menu/.test(c.bkwt_find_('없는화면이름').message), 'find: 없으면 menu로 읽으라고 안내');
+
+  // 넥스 read — 표 속 줄은 rows 줄까지, 전체 줄 수는 그대로 알려 줌
+  const grid = { cols: ['월/일', '적요', '입금액', '출금액', '잔액'], total: 300, rows: Array.from({ length: 300 }, (_, i) => ['12/0' + (i % 9 + 1), '적요 ' + i, String(i * 1000), '', String(i * 5000)]) };
+  const answer = (res) => { w.hooks.onSleep = (cache) => { if (cache.bkwt_q) { const q = JSON.parse(cache.bkwt_q); w.ctx.bkwt_done_({ id: q.id, result: res(q) }); } }; };
+  let seenQ = null;
+  answer(q => { seenQ = q; return { ok: true, client: '가나상사', read: { title: '통장 - Smart A', text: '화면 글', grids: [grid] } }; });
+  const r1 = c.bkwt_nex_({ action: 'read' });
+  ok(r1.ok && r1.read.grids[0].rows.length === 60 && r1.read.grids[0].total === 300 && r1.read.grids[0].shown === 60 && seenQ.rows === 60, 'read: 표 속 줄 기본 60줄·전체 300줄이라고 알려 줌', r1.read && r1.read.grids[0] && [r1.read.grids[0].rows.length, r1.read.grids[0].total]);
+  const r2 = c.bkwt_nex_({ action: 'read', rows: 9999 });
+  ok(seenQ.rows === 400 && r2.read.grids[0].rows.length === 300, 'read: rows는 400까지', seenQ.rows);
+  // 큰 답은 표 줄을 줄여 캐시에 담는다(글자를 중간에서 자르지 않음)
+  const big = { ok: true, read: { title: 't', text: 'x', grids: [{ cols: ['가', '나'], total: 3000, rows: Array.from({ length: 3000 }, (_, i) => ['줄 ' + i + ' 가나다라마바사아자차카타파하', '123,456,789']) }] } };
+  const fit = c.bkwt_fit_(big), back = JSON.parse(fit);
+  ok(fit.length <= 95000 && back.ok && back.read.grids[0].rows.length < 3000 && back.read.grids[0].rows.length > 100 && back.read.grids[0].cut === true && back.read.grids[0].total === 3000, '큰 답은 표 줄을 줄여 담음(깨지지 않음)', [fit.length, back.read && back.read.grids[0].rows.length]);
+  ok(c.bkwt_fit_({ ok: true, read: { text: '짧음' } }) === JSON.stringify({ ok: true, read: { text: '짧음' } }), '작은 답은 그대로');
+
+  // 꺼내기 — 거래처 폴더 「위하고 꺼낸 것」에 CSV
+  const ex = c.bkwt_export_({ name: '가나상사', bno: '123-45-67890', title: '통장 - Smart A', grids: [{ cols: ['적요', '금액'], total: 3, rows: [['이자, 입금', '1,000'], ['=SUM(A1)', '-500'], ['"따옴"', '0']] }, { cols: [], rows: [] }] });
+  ok(ex.ok && ex.client === '가나 상사' && files.length === 1 && files[0].in === 'F-B-0001/위하고 꺼낸 것' && /^위하고_통장_\d|^위하고_통장_/.test(files[0].n) && /\.csv$/.test(files[0].n), '꺼내기: 그 거래처 폴더 「위하고 꺼낸 것」에 파일 하나(빈 표는 뺌)', [ex, files.map(f => f.n)]);
+  ok(files[0].body.charCodeAt(0) === 0xFEFF && files[0].body.includes('"이자, 입금","1,000"') && files[0].body.includes("'=SUM(A1),-500") && files[0].body.includes('"""따옴""",0'), '꺼내기: 엑셀이 한글·쉼표·따옴표를 바로 읽고 수식 글은 글자로', files[0].body);
+  ok(w.log.some(r => r[2] === '꺼내기' && r[1] === '가나 상사'), '꺼내기 기록 한 줄');
+  ok(c.bkwt_export_({ name: '대장에없는곳', grids: [grid] }).ok === false && c.bkwt_export_({ name: '같은이름', grids: [grid] }).ok === false && files.length === 1, '꺼내기: 대장에 없거나 둘이면 저장 안 함');
+  ok(c.bkwt_export_({ name: '가나상사', grids: [] }).ok === false, '꺼내기: 표가 없으면 거절');
+  // 넥스 save — 지금 화면을 읽어 바로 저장, 넥스에게는 앞 5줄만
+  answer(q => ({ ok: true, client: '가나상사', read: { title: '통장 - Smart A', grids: [grid] } }));
+  const sv = c.bkwt_nex_({ action: 'save', name: '가나상사' });
+  ok(sv.ok && files.length === 2 && sv.files[0].rows === 300 && sv.grids[0].rows.length === 5 && seenQ === seenQ, 'save: 300줄 모두 파일로·넥스에게는 앞 5줄', sv);
+  answer(q => ({ ok: false, need: 'login', error: '로그인 풀림' }));
+  ok(c.bkwt_nex_({ action: 'save', name: '가나상사' }).ok === false && files.length === 2, 'save: 못 읽으면 저장 안 함');
+  // menu — 읽으면 저절로 적어 둠
+  menuRows.length = 0;
+  answer(q => ({ ok: true, part: '조정', menu: { groups } }));
+  const mn = c.bkwt_nex_({ action: 'menu' });
+  ok(mn.ok && mn.saved === 6 && menuRows.length === 6, 'menu: 읽은 차림표를 저절로 적어 둠', mn.saved);
+
+  // 대장에 올리기
+  const ad = c.bkwt_adopt_({ name: '대장에없는곳', bno: '999-99-99999' });
+  ok(ad.ok && saved.length === 1 && saved[0].name === '대장에없는곳' && saved[0].bno === '999-99-99999' && ad.id === 'B-0099', '대장에 올리기: 이름·사업자번호만', [ad, saved]);
+  ok(c.bkwt_adopt_({ name: '가나상사', bno: '123-45-67890' }).ok === false && saved.length === 1, '이미 있는 곳은 다시 올리지 않음');
+  const ad2 = c.bkwt_adopt_({ name: '개인수임처', bno: '720215-2******' });
+  ok(ad2.ok && !('bno' in saved[1]) && !/720215/.test(JSON.stringify(saved)), '주민등록번호 모양은 대장에 안 올림', saved[1]);
+  ok(c.bkwt_adopt_({ name: '' }).ok === false, '이름 없으면 거절');
+
+  // 입구·도구 정의
+  const code = fs.readFileSync(path.join(G, 'Code.js'), 'utf8');
+  ok(['bkwt_export', 'bkwt_adopt', 'bkwt_menu', 'bkwt_find'].every(a => code.includes("body.action === '" + a + "'")), '서버 입구 넷');
+  ok(/enum: \['status', 'find', 'clients', 'open', 'menu', 'screen', 'read', 'save'\]/.test(code), '넥스 도구에 find·save');
+  const pub = code.slice(code.indexOf('PUBLIC_ACTIONS_'), code.indexOf('];', code.indexOf('PUBLIC_ACTIONS_')));
+  ok(!/bkwt_export|bkwt_adopt|bkwt_menu|bkwt_find/.test(pub), '새 입구는 로그인 없이 못 부름');
+}
 console.log(fail ? '실패 ' + fail + ' / 통과 ' + pass : '위하고 도구 서버 시험 ' + pass + ' 통과');
 process.exit(fail ? 1 : 0);

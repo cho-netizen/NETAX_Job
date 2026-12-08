@@ -51,15 +51,30 @@ function bkwt_pending_() { try { var t = CacheService.getScriptCache().get(BKWT_
 function bkwt_done_(body) {
   var id = String((body && body.id) || '').replace(/[^\w-]/g, '').slice(0, 40); if (!id) return { ok: false, error: 'id 없음' };
   var cache = CacheService.getScriptCache(), q = bkwt_pending_();
-  try { cache.put('bkwt_r_' + id, JSON.stringify(body.result || { ok: false, error: '빈 답' }).slice(0, 95000), 300); } catch (e) { return { ok: false, error: '답이 너무 큼' }; }
+  try { cache.put('bkwt_r_' + id, bkwt_fit_(body.result || { ok: false, error: '빈 답' }), 300); } catch (e) { return { ok: false, error: '답이 너무 큼' }; }
   if (q && q.id === id) try { cache.remove(BKWT_Q_); } catch (e) {}
   return { ok: true };
 }
-// 넥스에게 넘길 때 줄임 — 화면 글은 max 글자, 표는 앞 8개·줄 40
-function bkwt_trim_(r, max) {
+// 캐시 한 칸(100KB)에 들어가게 — 넘치면 표 줄을 반씩 줄이고(줄였다고 cut에 적음), 그래도 넘치면 화면 글을 줄인다. 글자를 중간에서 자르지 않는다(JSON이 깨짐).
+function bkwt_fit_(r) {
+  var t = JSON.stringify(r); if (t.length <= 90000) return t;
+  var o = JSON.parse(t), rd = o.read || {}, gs = rd.grids || [];
+  for (var i = 0; i < 12 && t.length > 90000; i++) {
+    var big = gs.filter(function (g) { return g.rows && g.rows.length > 5; });
+    if (big.length) big.forEach(function (g) { g.rows = g.rows.slice(0, Math.ceil(g.rows.length / 2)); g.cut = true; });
+    else if (rd.text && rd.text.length > 2000) rd.text = String(rd.text).slice(0, Math.ceil(rd.text.length / 2));
+    else if (rd.tables && rd.tables.length) rd.tables = rd.tables.slice(0, Math.floor(rd.tables.length / 2));
+    else break;
+    t = JSON.stringify(o);
+  }
+  return t.length <= 95000 ? t : JSON.stringify({ ok: false, error: '화면이 너무 커서 한 번에 받지 못했습니다' });
+}
+// 넥스에게 넘길 때 줄임 — 화면 글은 max 글자, 표는 앞 8개·줄 40, 표 속 줄(grids)은 rows 줄까지
+function bkwt_trim_(r, max, rows) {
   if (!r || typeof r !== 'object') return r;
   var o = JSON.parse(JSON.stringify(r)); var rd = o.read;
-  if (rd) { if (rd.text) rd.text = String(rd.text).slice(0, max); if (rd.tables) rd.tables = rd.tables.slice(0, 8); if (rd.buttons) rd.buttons = rd.buttons.slice(0, 60); }
+  if (rd) { if (rd.text) rd.text = String(rd.text).slice(0, max); if (rd.tables) rd.tables = rd.tables.slice(0, 8); if (rd.buttons) rd.buttons = rd.buttons.slice(0, 60);
+    if (rd.grids) rd.grids = rd.grids.slice(0, 6).map(function (g) { var n = (g.rows || []).length, keep = Math.max(1, rows || 60); return { cols: g.cols, total: g.total || n, shown: Math.min(n, keep), rows: (g.rows || []).slice(0, keep) }; }); }
   return o;
 }
 // ---- [2026-12-08 밤] 커넥터 직통 — 세무사님 「커넥터가 넥스화면을 거치지 않도록 하라」 ----
@@ -143,12 +158,87 @@ function bkwt_brief_() {
   return { head: head + '(읽은 때 ' + String(s.at || '').slice(5) + ')', lines: lines, n: rows.length, quiet: false };
 }
 
+// ---- [2026-12-09] 1단계 남은 것 — 세무사님 「1단계에 할수있는것이 더 없나 확인하라」 → 「나머지는 만들자」 ----
+//  ① 표 속 줄: Smart A의 표는 그림(RealGrid)이라 화면 글에 없다 — 커넥터 1.8.0이 표 부품에서 칸 이름·줄을 꺼내 read.grids로 준다(실제 통장 화면 59줄로 확인)
+//  ② 꺼내기: 읽은 표를 거래처 폴더 「위하고 꺼낸 것」에 CSV(엑셀로 열림)로 — bkwt_export_
+//  ③ 화면 찾기: 차림표를 읽을 때마다 「위하고 화면」 탭에 적어 두고(bkwt_menuSave_) 이름으로 코드를 찾는다(find) — 위하고를 건드리지 않음
+//  ④ 대장에 없는 수임처를 대장에 올리기 — bkwt_adopt_
+// 자주 쓰는 화면 — 2026-12-08·09 실제 위하고 차림표에서 읽은 코드(회계·급여). 조정은 묶음이 많아 차림표(menu)로 찾는다.
+var BKWT_SCREENS_ = [
+  ['회계', 'SAAC0107', '통장'], ['회계', 'SAAC0105', '신용카드'], ['회계', 'SABK0102', '일반전표'], ['회계', 'SACL0104', '합계잔액시산표'], ['회계', 'SAVF0101', '부가가치세신고서'],
+  ['급여', 'SWSA0101', '급여자료입력'], ['급여', 'SWTA0101', '원천징수이행상황신고서'], ['급여', 'SWTA0105', '소득세납부서'], ['급여', 'SWHM0101', '근로소득간이지급명세서'], ['급여', 'SWHM0103', '거주자 사업소득간이지급명세서'],
+  ['급여', 'SWYM0101', '연말정산 근로소득원천징수영수증'], ['급여', 'SWBU0102', '사업소득자료입력'], ['급여', 'SWRE0102', '퇴직소득자료입력'], ['급여', 'SWSM0105', '사업장가입자자격취득신고서'], ['급여', 'SWSM0207', '사업장가입자자격상실신고서'],
+  ['급여', 'SWSM0121', '고용.산재보험 보수총액신고서'], ['급여', 'SWSM0118', '건강보험 직장가입자보수총액통보서'], ['급여', 'SWSM0111', '사회보험공제현황'], ['급여', 'SWER0101', '원천징수 전자신고']
+];
+function bkwt_menuTab_(book) { return bk_tab_(book.ss, '위하고 화면', ['갈래', '묶음', '화면 코드', '화면 이름', '읽은 때'], [60, 220, 100, 260, 120]); }
+function bkwt_menuSave_(part, menu) {
+  try {
+    part = bk_str_(part, 4) || '회계'; var groups = (menu && menu.groups) || [], at = bkwt_now_(), add = [];
+    groups.forEach(function (g) { (g.items || []).forEach(function (it) { if (it && /^[A-Za-z0-9_]{4,20}$/.test(String(it.code || '')) && it.name && !/새창으로 열기/.test(it.name)) add.push([part, bk_str_(g.group, 80), String(it.code), bk_str_(it.name, 80), at]); }); });
+    if (add.length < 5) return 0; // 덜 읽힌 차림표로 덮지 않는다
+    var sh = bkwt_menuTab_(bk_book_()), last = sh.getLastRow();
+    var keep = last > 1 ? sh.getRange(2, 1, last - 1, 5).getValues().filter(function (r) { return String(r[0]) !== part; }) : [];
+    var all = keep.concat(add);
+    if (last > 1) sh.getRange(2, 1, last - 1, 5).clearContent();
+    sh.getRange(2, 1, all.length, 5).setValues(all);
+    return add.length;
+  } catch (e) { return 0; }
+}
+function bkwt_find_(q) {
+  var want = bkwt_nm_(q).toLowerCase(); if (!want) return { ok: false, error: 'find에는 q(화면 이름의 일부 또는 화면 코드)가 필요' };
+  var rows = BKWT_SCREENS_.map(function (r) { return { part: r[0], group: '자주 쓰는 화면', code: r[1], name: r[2] }; }), seen = {};
+  try { var sh = bkwt_menuTab_(bk_book_()), last = sh.getLastRow(); if (last > 1) sh.getRange(2, 1, last - 1, 4).getValues().forEach(function (r) { rows.push({ part: String(r[0]), group: String(r[1]), code: String(r[2]), name: String(r[3]) }); }); } catch (e) {}
+  var hits = rows.filter(function (r) { var k = r.part + r.code; if (seen[k]) return false; var ok = bkwt_nm_(r.name).toLowerCase().indexOf(want) >= 0 || r.code.toLowerCase() === want; if (ok) seen[k] = 1; return ok; }).slice(0, 20);
+  return { ok: true, screens: hits, message: hits.length ? '' : '적어 둔 화면 가운데 없음 — 그 수임처 창을 open한 뒤 action=menu로 차림표를 읽으면 「위하고 화면」 탭에 적힌다' };
+}
+function bkwt_menuIn_(body) { return { ok: true, saved: bkwt_menuSave_(body && body.part, body && body.menu) }; } // 화면이 읽은 차림표
+function bkwt_findIn_(body) { return bkwt_find_(body && body.q); }
+// 대장에서 위하고 수임처 이름·사업자번호로 거래처 찾기(짝은 하나일 때만)
+function bkwt_client_(book, name, bno) {
+  var list = bk_rows_(book), b = /^\d{3}-\d{2}-\d{5}$/.test(String(bno || '')) ? String(bno) : '', n = bkwt_nm_(name);
+  var hit = b ? list.filter(function (o) { return bk_bno_(o.bno) === b; }) : [];
+  if (!hit.length && n) hit = list.filter(function (o) { return bkwt_nm_(o.name) === n || bkwt_nm_(o.ceo) === n; });
+  return hit.length === 1 ? hit[0] : null;
+}
+function bkwt_csv_(cols, rows) {
+  var q = function (v) { v = String(v == null ? '' : v); if (/^[=+\-@]/.test(v) && !/^-?[\d,.]+$/.test(v)) v = "'" + v; return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }; // 수식으로 읽힐 글은 글자로
+  return '﻿' + [cols].concat(rows).map(function (r) { return r.map(q).join(','); }).join('\r\n');
+}
+// 꺼내기 — 읽은 표를 거래처 폴더 「위하고 꺼낸 것」에 CSV로(화면·넥스 같은 길)
+function bkwt_export_(body) {
+  var grids = ((body && body.grids) || []).filter(function (g) { return g && g.cols && g.cols.length && g.rows && g.rows.length; }).slice(0, 6);
+  if (!grids.length) return { ok: false, error: '꺼낼 표가 없습니다(이 화면에 줄이 든 표가 없음)' };
+  var book = bk_book_(), o = bkwt_client_(book, body.name, body.bno);
+  if (!o) return { ok: false, error: '거래처 대장에서 「' + bk_str_(body.name, 40) + '」을 하나로 찾지 못했습니다 — 대장에 올린 뒤 다시(「위하고 읽기」 표의 「대장에 올리기」)' };
+  var folder = getOrCreateSubfolder_(bkcal_clientFolder_(book, o), '위하고 꺼낸 것');
+  var title = bk_str_(String(body.title || '위하고 화면').replace(/\s*-\s*[^-]*$/, ''), 40).replace(/[\\/:*?"<>|]/g, '_'), stamp = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyyMMdd_HHmm'), files = [];
+  grids.forEach(function (g, i) {
+    var cols = g.cols.slice(0, 40).map(function (c) { return bk_str_(c, 30); }), rows = g.rows.slice(0, 3000).map(function (r) { return (r || []).slice(0, 40).map(function (v) { return bk_str_(v, 80); }); });
+    var f = folder.createFile('위하고_' + title + '_' + stamp + (grids.length > 1 ? '_' + (i + 1) : '') + '.csv', bkwt_csv_(cols, rows), 'text/csv');
+    files.push({ name: f.getName(), url: f.getUrl(), rows: rows.length, total: g.total || rows.length, cols: cols.length });
+  });
+  bkwt_log_(book, body.who || '세무사님', '꺼내기', o.name, title, '표 ' + files.length + '개 · ' + files.map(function (f) { return f.rows + '줄'; }).join('·'));
+  return { ok: true, client: o.name, files: files, folderUrl: folder.getUrl(), message: o.name + ' 폴더 「위하고 꺼낸 것」에 표 ' + files.length + '개를 저장했습니다' };
+}
+// 위하고에는 있는데 대장에 없는 수임처를 대장에 올린다(이름·사업자번호만 — 나머지 칸은 세무사님이 채우심)
+function bkwt_adopt_(body) {
+  var name = bk_str_(body && body.name, 60), bno = /^\d{3}-\d{2}-\d{5}$/.test(String((body && body.bno) || '')) ? String(body.bno) : '';
+  if (!name) return { ok: false, error: '수임처 이름이 없습니다' };
+  var book = bk_book_(); if (bkwt_client_(book, name, bno)) return { ok: false, error: '이미 대장에 있는 거래처입니다' };
+  var row = { name: name, memo: '위하고 수임처 목록에서 올림(' + bkwt_now_() + ')' }; if (bno) row.bno = bno;
+  var r = bk_save_({ row: row }); if (!r || !r.ok) return r || { ok: false, error: '대장에 올리지 못했습니다' };
+  bkwt_log_(book, '세무사님', '대장에 올리기', name, '', (r.row && r.row.id) || '');
+  return { ok: true, id: (r.row && r.row.id) || '', name: name, message: name + '을(를) 거래처 대장에 올렸습니다 — 갈래·과세유형 같은 나머지 칸은 「거래처」 탭에서 채우세요' };
+}
+
 function bkwt_nex_(input) {
   input = input || {}; var action = String(input.action || 'status');
   if (action === 'status') return bkwt_status_();
-  if (BKWT_OPS_.indexOf(action) < 0) return { ok: false, error: 'action은 status·clients·open·menu·screen·read 가운데 하나(1단계는 읽기만 — 위하고에 쓰는 동작은 아직 없음)' };
+  if (action === 'find') return bkwt_find_(input.q || input.name || input.code);
+  var saveAfter = action === 'save'; if (saveAfter) action = 'read';
+  if (BKWT_OPS_.indexOf(action) < 0) return { ok: false, error: 'action은 status·find·clients·open·menu·screen·read·save 가운데 하나(1단계는 읽기만 — 위하고에 쓰는 동작은 아직 없음)' };
   var max = Math.max(500, Math.min(12000, parseInt(input.max, 10) || 5000));
-  var req = { id: 'wh' + Utilities.getUuid().replace(/-/g, '').slice(0, 16), op: action, name: bk_str_(input.name, 60), bno: bk_str_(input.bno, 14), part: bk_str_(input.part, 4), code: String(input.code || '').replace(/[^\w]/g, '').slice(0, 20), max: max, at: Date.now() };
+  var req = { id: 'wh' + Utilities.getUuid().replace(/-/g, '').slice(0, 16), op: action, name: bk_str_(input.name, 60), bno: bk_str_(input.bno, 14), part: bk_str_(input.part, 4), code: String(input.code || '').replace(/[^\w]/g, '').slice(0, 20), max: max, rows: saveAfter ? 600 : Math.max(20, Math.min(400, parseInt(input.rows, 10) || 60)), at: Date.now() };
   if (action === 'open' && !req.name && !req.bno) return { ok: false, error: 'open에는 name(수임처 이름) 또는 bno(사업자등록번호)가 필요' };
   if (action === 'screen' && !req.code) return { ok: false, error: 'screen에는 code(화면 코드 — action=menu 결과의 code)가 필요' };
   var cache = CacheService.getScriptCache();
@@ -157,8 +247,15 @@ function bkwt_nex_(input) {
   var res = null, end = Date.now() + 90000;
   while (Date.now() < end) { Utilities.sleep(1500); var t = cache.get('bkwt_r_' + req.id); if (t) { try { res = JSON.parse(t); } catch (e) { res = { ok: false, error: '답을 읽지 못함' }; } break; } }
   try { cache.remove(BKWT_Q_); } catch (e) {}
-  if (!res) return { ok: false, error: '위하고를 부리지 못했습니다 — 위하고에 로그인해 둔 PC의 크롬이 켜져 있고 NX 커넥터 1.7.0 이상이 깔려 있어야 합니다(커넥터에 열쇠가 심겨 있으면 넥스 화면은 없어도 됨 — 열쇠는 그 PC에서 넥스 화면을 한 번 열면 저절로 심김). 세무사님께 그대로 전한다.' };
+  if (!res) return { ok: false, error: '위하고를 부리지 못했습니다 — 위하고에 로그인해 둔 PC의 크롬이 켜져 있고 NX 커넥터 1.8.0 이상이 깔려 있어야 합니다(커넥터에 열쇠가 심겨 있으면 넥스 화면은 없어도 됨 — 열쇠는 그 PC에서 넥스 화면을 한 번 열면 저절로 심김). 세무사님께 그대로 전한다.' };
   if (action === 'clients' && res.ok && res.rows) { var sv = bkwt_save_({ rows: res.rows, who: '넥스' }); return { ok: true, at: sv.at, rows: sv.rows, matched: sv.matched, unmatched: sv.unmatched }; }
+  if (action === 'menu' && res.ok && res.menu) res.saved = bkwt_menuSave_(req.part || res.part, res.menu); // 화면 목록을 「위하고 화면」 탭에 — 다음부터 find로 바로 찾는다
   bkwt_log_(null, '넥스', action, res.client || req.name, (res.screen || '') || (res.read && res.read.title) || req.code, res.ok ? '읽음' : (res.error || '실패'));
-  return bkwt_trim_(res, max);
+  if (saveAfter) { // 지금 떠 있는 화면의 표를 거래처 폴더에 CSV로
+    if (!res.ok || !res.read) return { ok: false, error: res.error || '화면을 읽지 못했습니다' };
+    var ex = bkwt_export_({ name: input.name || res.client, bno: input.bno, title: res.read.title || req.code, grids: res.read.grids, who: '넥스' });
+    if (ex.ok) ex.grids = bkwt_trim_(res, 500, 5).read.grids; // 넥스가 무엇을 저장했는지 알게 앞 5줄만
+    return ex;
+  }
+  return bkwt_trim_(res, max, req.rows);
 }
