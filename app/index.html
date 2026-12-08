@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-08 07:35 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-08 08:41 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -68143,15 +68143,50 @@ function bizAdjCalc(i) {
   function prepare(f){
     RS.cur = null; RS.jpg = '';
     $('rsTitle').textContent = '📱 영수증 문자 — ' + (f.고객명 || f.name);
-    $('rsBody').innerHTML = '<div class="spinner">영수증을 읽는 중…(금액·발행처 판독, 몇 초)</div>';
-    callGas('receipt_sms_prepare', { fileId: f.id }).then(function(res){
+    $('rsBody').innerHTML = '<div class="spinner">영수증을 가져오는 중…</div>';
+    // [2026-12-08] 세무사님 「고커푸배」(미리보기까지 18~22초) — 둘로 나눠 같이 부른다: 그림·고객·번호(lite)가 먼저 뜨고, 판독(read)은 끝나는 대로 판독 줄에 채운다.
+    //  글자인식이 몇 초씩 걸려 그림까지 붙잡고 있었다. 판독을 기다리지 않고 보내도 된다(수금에 적을지는 보낼 때 서버가 다시 가린다).
+    var pick = String(f.id); RS.pick = pick; RS.read = null;
+    callGas('receipt_sms_prepare', { fileId: f.id, part: 'read' }).then(function(rd){
+      if (RS.pick !== pick) return;
+      RS.read = (rd && rd.success !== false) ? rd : { fail: (rd && (rd.message || rd.error)) || '판독하지 못했습니다' };
+      paintRead();
+    }).catch(function(e){ if (RS.pick !== pick) return; RS.read = { fail: typeof nxErrText_ === 'function' ? nxErrText_(e) : e.message }; paintRead(); });
+    callGas('receipt_sms_prepare', { fileId: f.id, part: 'lite' }).then(function(res){
+      if (RS.pick !== pick) return;
       if (!res || res.success === false) throw new Error((res && (res.message || res.error)) || '영수증을 읽지 못했습니다.');
       RS.cur = res;
-      return pdfToJpeg(res.pdfBase64).then(function(img){ RS.jpg = img.url; showPreview(res, img); });
+      return pdfToJpeg(res.pdfBase64).then(function(img){ if (RS.pick !== pick) return; RS.jpg = img.url; showPreview(res, img); paintRead(); });
     }).catch(function(e){
+      if (RS.pick !== pick) return;
       $('rsBody').innerHTML = '<div class="rs-warn">' + esc(typeof nxErrText_ === 'function' ? nxErrText_(e) : e.message) + '</div><div class="rs-foot"><button type="button" class="ghost-btn" id="rsBack2">목록으로</button></div>';
       $('rsBack2').addEventListener('click', showList);
     });
+  }
+
+  // 판독 줄·수금 안내 — 판독이 아직이면 「판독 중…」, 끝나면 채운다(paintRead)
+  function readHtml(r){
+    if (r.판독대기) return '<span class="rs-sub">판독 중…(금액·발행처, 몇 초)</span>';
+    if (r.판독실패) return '<span class="rs-sub">판독하지 못했습니다 — 보내기는 됩니다</span>';
+    return esc(r.날짜 || '날짜 못 읽음') + ' · ' + (r.금액 !== '' ? '<b>' + esc(won(r.금액)) + '</b>' : '금액 못 읽음') + ' · 발행처 ' + esc(r.발행처);
+  }
+  function logNote(r){
+    if (r.수금 === '기록함') return '이미 수금관리에 적힌 영수증입니다 — 문자만 보내고 수금은 다시 적지 않습니다.';
+    if (r.판독대기) return '수금관리에 적을지는 판독이 끝나면 알려 드립니다(기다리지 않고 보내셔도 됩니다).';
+    if (r.판독실패) return '판독하지 못해 수금관리에 적을지는 보낼 때 서버가 다시 가립니다.';
+    if (r.서식 === false) return '현금영수증 서식으로 읽히지 않아 수금관리에는 적지 않습니다(문자는 보냅니다).';
+    if (r.이사무소) return '보내면 수금관리에 바로 적습니다' + (r.금액 !== '' ? '(' + won(r.금액) + ')' : '(금액을 못 읽어 「금액 확인 필요」로)') + '.';
+    return '발행처가 「' + r.발행처 + '」로 읽혀 수금관리에는 적지 않습니다(문자는 보냅니다).';
+  }
+  function paintRead(){
+    var r = RS.cur, rd = RS.read;
+    if (!r || !rd || !r.판독대기) return;
+    r.판독대기 = false;
+    if (rd.fail) r.판독실패 = true;
+    else { r.금액 = rd.금액; r.날짜 = rd.날짜; r.판독확실 = rd.판독확실; r.발행처 = rd.발행처; r.이사무소 = rd.이사무소; r.서식 = rd.서식; }
+    var a = $('rsRead'), b = $('rsLogNote');
+    if (a) a.innerHTML = readHtml(r);
+    if (b) b.textContent = '· ' + logNote(r);
   }
 
   function showPreview(r, img){
@@ -68161,20 +68196,17 @@ function bizAdjCalc(i) {
       : '';
     var first = phones.length ? phones[0].phone : '';
     var notes = [];
-    if (r.수금 === '기록함') notes.push('이미 수금관리에 적힌 영수증입니다 — 문자만 보내고 수금은 다시 적지 않습니다.');
-    else if (r.서식 === false) notes.push('현금영수증 서식으로 읽히지 않아 수금관리에는 적지 않습니다(문자는 보냅니다).');
-    else if (r.이사무소) notes.push('보내면 수금관리에 바로 적습니다' + (r.금액 !== '' ? '(' + won(r.금액) + ')' : '(금액을 못 읽어 「금액 확인 필요」로)') + '.');
-    else notes.push('발행처가 「' + r.발행처 + '」로 읽혀 수금관리에는 적지 않습니다(문자는 보냅니다).');
     if (r.보냄) notes.push(r.보냄 + '에 이미 한 번 보낸 영수증입니다.');
     notes.push('받는 번호는 고객관리에 남깁니다(이미 있는 번호면 그대로, 다른 번호가 있으면 추가연락처에).');
     $('rsBody').innerHTML =
       '<img class="rs-img" id="rsImg" alt="현금영수증 그림" src="' + img.url + '">' +
       '<div class="rs-sub" style="text-align:center;">' + esc(r.file.name) + ' · 그림 ' + Math.round(img.size / 1024) + 'KB</div>' +
-      '<div class="rs-row"><label>판독</label><span>' + esc(r.날짜 || '날짜 못 읽음') + ' · ' + (r.금액 !== '' ? '<b>' + esc(won(r.금액)) + '</b>' : '금액 못 읽음') + ' · 발행처 ' + esc(r.발행처) + '</span></div>' +
+      '<div class="rs-row"><label>판독</label><span id="rsRead">' + readHtml(r) + '</span></div>' +
       (r.고객명 ? '' : '<div class="rs-row"><label for="rsName">받는 분</label><input id="rsName" maxlength="30" placeholder="고객 이름"><span class="rs-sub">파일 이름에서 고객 이름을 읽지 못했습니다 — 적어 주세요</span></div>') + /* [2026-12-08] 「현금영수증_날짜」처럼 이름에 고객이 없을 때 */
       '<div class="rs-row"><label for="rsPhone">받는 번호</label>' + phoneHtml + '<input id="rsPhone" inputmode="tel" value="' + esc(fmtPhone(first)) + '" placeholder="휴대폰 번호"' + (phones.length > 1 ? ' style="display:none;"' : '') + '>' +
         (phones.length ? '' : '<span class="rs-sub">고객관리·예약 기록에 번호가 없습니다 — 적어 주세요</span>') + '</div>' +
       '<div class="rs-row" style="display:block;"><textarea id="rsText" maxlength="1000">' + esc(DEFAULT_TEXT) + '</textarea></div>' +
+      '<div class="rs-sub" id="rsLogNote">· ' + esc(logNote(r)) + '</div>' +
       notes.map(function(n){ return '<div class="rs-sub">· ' + esc(n) + '</div>'; }).join('') +
       '<div class="rs-foot"><span class="rs-sub" style="margin-right:auto;">사진 문자 110원</span><button type="button" class="ghost-btn" id="rsToList">목록으로</button><button type="button" class="save-btn" id="rsSend">보내기</button></div>';
     var sel = $('rsPhoneSel');

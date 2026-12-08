@@ -15,11 +15,11 @@ const FOLDERS = { ROOT: { name: '1 상담사건', parents: ['TOP'] }, SUB: { nam
 function make(files, pageSizeCap, opt) {
   opt = opt || {};
   const store = opt.store || {};
-  const calls = [], gets = [];
+  const calls = [], gets = [], ocr = [];
   const byId = {}; files.forEach(function (f) { byId[f.id] = f; });
   const ctx = {
     console: { error: function () {}, log: console.log },
-    Utilities: { formatDate: function (d) { return d.toISOString().slice(5, 16).replace('T', ' '); } },
+    Utilities: { base64Encode: function (b) { return 'B64' + b.length; }, formatDate: function (d) { return d.toISOString().slice(5, 16).replace('T', ' '); } },
     getConsultSharedFolder_: function () { return { getId: function () { return 'ROOT'; } }; },
     work_getSheet_: function () { return { getDataRange: function () { return { getValues: function () { return [['id', '고객명', '고객ID', '폴더ID', '의뢰일', '생성일', '업무유형'], ['W1', '가나다', 'C1', 'CASE1', '', '', '자문'], ['W2', '라마바', 'C2', 'CASE2', '', '', '신고']]; } }; } }; },
     work_colMap_: function (h) { const m = {}; h.forEach(function (k, i) { m[k] = i; }); return m; },
@@ -27,9 +27,10 @@ function make(files, pageSizeCap, opt) {
     receiptSms_resView_: function () { return null; },
     RSMS_RES_PROP_: 'netax_receipt_sms_res',
     PropertiesService: { getScriptProperties: function () { return { getProperty: function (k) { return (opt.props || {})[k] || null; }, setProperty: function (k, v) { if (opt.props) opt.props[k] = v; } }; } },
-    CacheService: { getScriptCache: function () { return { getAll: function (ks) { const o = {}; ks.forEach(function (k) { if (store[k]) o[k] = store[k]; }); return o; }, put: function (k, v) { store[k] = v; } }; } },
+    CacheService: { getScriptCache: function () { return { get: function (k) { return store[k] || null; }, getAll: function (ks) { const o = {}; ks.forEach(function (k) { if (store[k]) o[k] = store[k]; }); return o; }, put: function (k, v) { store[k] = v; } }; } },
     findCaseForFile_: function () { return null; },
-    DriveApp: { getFileById: function (id) { const f = byId[id]; const up = function (pid) { return { getId: function () { return pid; }, getParents: function () { const ps = (FOLDERS[pid] || {}).parents || []; let i = 0; return { hasNext: function () { return i < ps.length; }, next: function () { return up(ps[i++]); } }; } }; }; return { getName: function () { return f.name; }, getParents: function () { let i = 0; return { hasNext: function () { return i < f.parents.length; }, next: function () { return up(f.parents[i++]); } }; } }; } },
+    extractReceiptAmountViaOCR_: function (id) { ocr.push(id); if (opt.ocrFail) throw new Error('글자인식 실패'); return { amount: 800000, date: '2026-12-08', confident: true, issuer: 'office', issuerName: '', isCashReceipt: true }; },
+    DriveApp: { getFileById: function (id) { const f = byId[id]; const up = function (pid) { return { getId: function () { return pid; }, getParents: function () { const ps = (FOLDERS[pid] || {}).parents || []; let i = 0; return { hasNext: function () { return i < ps.length; }, next: function () { return up(ps[i++]); } }; } }; }; return { getBlob: function () { return { getBytes: function () { return [1, 2, 3]; } }; }, getName: function () { return f.name; }, getParents: function () { let i = 0; return { hasNext: function () { return i < f.parents.length; }, next: function () { return up(f.parents[i++]); } }; } }; } },
     Drive: { Files: {
       list: function (arg) {
         calls.push(arg);
@@ -46,7 +47,7 @@ function make(files, pageSizeCap, opt) {
   };
   vm.createContext(ctx);
   vm.runInContext(nameSrc + '\n' + src, ctx);
-  return { ctx: ctx, calls: calls, gets: gets };
+  return { ctx: ctx, calls: calls, gets: gets, ocr: ocr };
 }
 function f(id, name, created, parent, ap) { return { id: id, name: name, createdTime: created, modifiedTime: created, parents: [parent || 'ROOT'], appProperties: ap || {} }; }
 
@@ -146,6 +147,26 @@ function f(id, name, created, parent, ap) { return { id: id, name: name, created
   const t4 = make(fl, 0, { rejectDate: true }); let r4, e4 = '';
   try { r4 = t4.ctx.receiptSms_list_(); } catch (e) { e4 = e.message; }
   ok('날짜 조건이 거절돼도 목록은 뜬다', !e4 && r4.files.length === 2 && r4.ms.날짜조건 === false, e4);
+})();
+// ②-3 미리보기 준비를 둘로 — lite(글자인식 없이 그림·고객·번호) / read(판독만) / 예전 한 번에, 판독은 한 번만
+(function () {
+  const store = {};
+  const fl = [f('d', '현금영수증_파하.pdf', '2026-12-08T04:42:33Z', 'C1SUB')];
+  const t = make(fl, 0, { store: store }), C = t.ctx;
+  const lite = C.receiptSms_prepare_({ fileId: 'd', part: 'lite' });
+  ok('lite는 글자인식을 하지 않는다', lite.success === true && t.ocr.length === 0 && lite.판독대기 === true);
+  ok('lite에 그림·고객·자리·번호 칸', lite.pdfBase64 === 'B643' && lite.고객명 === '가나다' && lite.자리 === '사건' && Array.isArray(lite.phones) && lite.caseId === 'W1');
+  const rd = C.receiptSms_prepare_({ fileId: 'd', part: 'read' });
+  ok('read는 판독만(그림 없음)', rd.success === true && rd.part === 'read' && rd.금액 === 800000 && rd.발행처 === '이음 세무컨설팅' && rd.이사무소 === true && rd.서식 === true && !rd.pdfBase64 && t.ocr.length === 1);
+  const full = C.receiptSms_prepare_({ fileId: 'd' });
+  ok('예전처럼 한 번에 부르면 다 준다', full.금액 === 800000 && full.pdfBase64 === 'B643' && !full.판독대기 && full.고객명 === '가나다');
+  ok('같은 파일은 글자인식을 한 번만(기억)', t.ocr.length === 1, '글자인식 ' + t.ocr.length + '번');
+  ok('보내기도 같은 판독을 쓴다', C.receiptSms_read_(C.receiptSms_checkFile_('d', C.receiptSms_ctx_())).amount === 800000 && t.ocr.length === 1);
+  ok('걸린 시간을 싣는다', lite.ms && rd.ms && typeof rd.ms.판독 === 'number');
+  const t2 = make(fl, 0, { ocrFail: true }), r2 = t2.ctx.receiptSms_prepare_({ fileId: 'd', part: 'read' });
+  ok('글자인식이 실패해도 답은 온다(못 읽음)', r2.success === true && r2.금액 === '' && r2.발행처 === '못 읽음');
+  ok('실패한 판독은 기억하지 않는다', (function () { t2.ctx.receiptSms_prepare_({ fileId: 'd', part: 'read' }); return t2.ocr.length === 2; })());
+  ok('없는 파일은 알림', C.receiptSms_prepare_({ fileId: 'zz', part: 'lite' }).success === false);
 })();
 // ③ 빈 폴더·폴더 없음
 (function () {
