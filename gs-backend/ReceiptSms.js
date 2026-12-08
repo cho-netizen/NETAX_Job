@@ -27,26 +27,60 @@ function receiptSms_doPost_(body) {
   return { success: false, message: '알 수 없는 작업' };
 }
 
-// 「1 상담사건」과 그 아래 폴더들의 ID(깊이 4까지)
-function receiptSms_folderIds_() {
+// [2026-12-08] 세무사님 「고치고 커푸배」 — 영수증을 두는 자리를 「1 상담사건」에서 사건 폴더까지로 넓히고, 이름 차례를 둘 다 읽는다.
+//  ① 사건이 등록된 고객의 영수증은 사건 폴더에 두시는데(「○○(○○)_양도_자문」 등) 목록이 「1 상담사건」만 찾아 안 나왔다.
+//  ② 「현금영수증_고객명」 차례 이름은 고객명이 「현금영수증」으로 읽혔다(receipt_nameFromFile_).
+//  자리 판정: 파일의 위 폴더를 다섯 단계까지 올라가며 「1 상담사건」(상담)이나 작업관리의 사건 폴더(사건)를 만나면 그 자리.
+//  이름이 「_」로 시작하는 폴더(_원본사진·_나누기전·_이전판 등 시스템 보관 폴더) 안의 파일은 목록에 넣지 않는다.
+function receiptSms_ctx_() {
   const root = getConsultSharedFolder_();
-  if (!root) return [];
-  const ids = [root.getId()];
-  (function walk(folder, depth) {
-    if (depth >= 4) return;
-    const it = folder.getFolders();
-    while (it.hasNext()) { const f = it.next(); ids.push(f.getId()); walk(f, depth + 1); }
-  })(root, 0);
-  return ids;
+  const ctx = { rootId: root ? root.getId() : '', cases: {}, cache: {} };
+  try {
+    const data = work_getSheet_().getDataRange().getValues();
+    const col = work_colMap_(data[0]);
+    for (let i = 1; i < data.length; i++) {
+      const fid = data[i][col.폴더ID];
+      if (fid) ctx.cases[fid] = { 고객명: String(data[i][col.고객명] || '').trim(), 고객ID: data[i][col.고객ID] || '', caseId: data[i][col.id] || '' };
+    }
+  } catch (e) { console.error('영수증 문자: 사건 목록 읽기 실패 ' + e.message); }
+  return ctx;
+}
+// 폴더 하나의 자리 — { where: 'consult' } / { where: 'case', info } / null(둘 다 아님·보관 폴더 안)
+function receiptSms_placeOfFolder_(folderId, ctx, depth) {
+  if (!folderId) return null;
+  if (Object.prototype.hasOwnProperty.call(ctx.cache, folderId)) return ctx.cache[folderId];
+  let out = null;
+  if (ctx.rootId && folderId === ctx.rootId) out = { where: 'consult' };
+  else if (ctx.cases[folderId]) out = { where: 'case', info: ctx.cases[folderId] };
+  else if ((depth || 0) < 5) {
+    try {
+      const fo = Drive.Files.get(folderId, { fields: 'id,name,parents' });
+      if (fo && String(fo.name || '').charAt(0) !== '_' && fo.parents && fo.parents.length) out = receiptSms_placeOfFolder_(fo.parents[0], ctx, (depth || 0) + 1);
+    } catch (e) { out = null; }
+  }
+  ctx.cache[folderId] = out;
+  return out;
+}
+function receiptSms_place_(file, ctx) {
+  const ps = file.parents || [];
+  for (let i = 0; i < ps.length; i++) { const p = receiptSms_placeOfFolder_(ps[i], ctx, 0); if (p) return p; }
+  return null;
+}
+// 파일 이름에서 고객명 — 「현금영수증」이 든 이름은 두 차례 모두(receipt_nameFromFile_), 없는 이름은 앞머리 「고객명_」(11-28)
+function receiptSms_nameOf_(fileName) {
+  const n = String(fileName || '');
+  if (/현금영수증/.test(n)) return receipt_nameFromFile_(n);
+  const m = n.match(RSMS_NAME_RE_);
+  return m ? m[1].trim() : '';
 }
 
-// 파일이 「1 상담사건」 안에 있는지 — 이 기능은 그 폴더의 영수증만 보낸다(계획서 ㉣)
-function receiptSms_checkFile_(fileId, folderIds) {
+// 파일이 「1 상담사건」이나 사건 폴더 안에 있는지 — 그 밖의 파일은 보내지 않는다
+function receiptSms_checkFile_(fileId, ctx) {
   const f = Drive.Files.get(fileId, { fields: 'id,name,mimeType,parents,modifiedTime,appProperties,trashed' });
   if (!f || f.trashed) throw new Error('파일을 찾을 수 없습니다(휴지통으로 갔을 수 있습니다).');
-  const inside = (f.parents || []).some(function (p) { return folderIds.indexOf(p) !== -1; });
-  if (!inside) throw new Error('「1 상담사건」 폴더의 영수증만 보낼 수 있습니다.');
-  if (!RSMS_NAME_RE_.test(f.name)) throw new Error('파일 이름이 「고객명_…」 모양이 아닙니다: ' + f.name);
+  const place = receiptSms_place_(f, ctx);
+  if (!place) throw new Error('「1 상담사건」 폴더나 사건 폴더의 영수증만 보낼 수 있습니다.');
+  f.place = place;
   return f;
 }
 
@@ -54,17 +88,17 @@ function receiptSms_when_(iso) {
   try { return Utilities.formatDate(new Date(iso), 'Asia/Seoul', 'MM-dd HH:mm'); } catch (e) { return ''; }
 }
 
-// ① 목록 — 최근 저장한 것부터 50개
+// ① 목록 — 최근 저장한 것부터 50개(「1 상담사건」 + 사건 폴더)
 function receiptSms_list_() {
-  const ids = receiptSms_folderIds_();
-  if (!ids.length) return { success: false, message: '「1 상담사건」 폴더를 찾지 못했습니다.' };
-  const q = receipt_scanQuery_('(' + ids.map(function (id) { return "'" + id + "' in parents"; }).join(' or ') + ')', true);
+  const ctx = receiptSms_ctx_();
+  if (!ctx.rootId) return { success: false, message: '「1 상담사건」 폴더를 찾지 못했습니다.' };
+  const q = receipt_scanQuery_('', true);
   // [2026-12-08] 세무사님 화면 "목록을 읽지 못했습니다 … Sorting is not supported for queries with fullText terms" —
   //  11-28에 조건(receipt_scanQuery_)에 글자 검색(fullText)을 넣고 정렬(orderBy)을 그대로 둬 드라이브가 목록 요청을 통째로 거절했다.
   //  정렬은 드라이브에 맡기지 않는다 — 끝까지 받아(쪽마다 200개·10쪽까지) 여기서 저장 시각 순으로 세워 최근 50개.
   let all = [], pageToken = '';
   for (let p = 0; p < 10; p++) {
-    const arg = { q: q, pageSize: 200, fields: 'nextPageToken,files(id,name,createdTime,modifiedTime,appProperties)' };
+    const arg = { q: q, pageSize: 200, fields: 'nextPageToken,files(id,name,parents,createdTime,modifiedTime,appProperties)' };
     if (pageToken) arg.pageToken = pageToken;
     const res = Drive.Files.list(arg);
     all = all.concat(res.files || []);
@@ -74,17 +108,26 @@ function receiptSms_list_() {
   const seenIds = {};
   all = all.filter(function (f) { if (seenIds[f.id]) return false; seenIds[f.id] = true; return true; });
   all.sort(function (a, b) { return String(b.createdTime || b.modifiedTime || '').localeCompare(String(a.createdTime || a.modifiedTime || '')); });
-  const files = all.slice(0, 50).map(function (f) {
-    const ap = f.appProperties || {};
-    const m = String(f.name).match(RSMS_NAME_RE_);
-    return {
-      id: f.id, name: f.name, 고객명: m ? m[1].trim() : '',
+  const files = [];
+  const t0 = Date.now();
+  for (let i = 0; i < all.length && files.length < 50; i++) {
+    if (Date.now() - t0 > 40000) break; // 폴더 자리를 묻는 데 너무 오래 걸리면 여기까지만(최근 것부터라 위쪽은 이미 담김)
+    const f = all[i], ap = f.appProperties || {};
+    const place = receiptSms_place_(f, ctx);
+    if (!place) continue;
+    const logged = ap.netax_receipt_logged;
+    // 사건 폴더에는 남이 발행한 영수증(감정평가·법무사 수수료 등)도 있다 — 수금 훑기가 「이 사무소 발행 아님」·「현금영수증 아님」으로 가려 둔 것은 뺀다
+    if (place.where === 'case' && logged && logged !== 'true') continue;
+    files.push({
+      id: f.id, name: f.name,
+      고객명: place.where === 'case' ? place.info.고객명 : receiptSms_nameOf_(f.name),
+      자리: place.where === 'case' ? '사건' : '상담',
       저장: receiptSms_when_(f.createdTime || f.modifiedTime),
       보냄: ap[RSMS_SENT_PROP_] || '',
       결과: ap[RSMS_SENT_PROP_] ? receiptSms_resView_(ap[RSMS_RES_PROP_]) : null, // [2026-11-26] 도착·실패·확인 중(예전에 보낸 것은 null)
-      수금: ap.netax_receipt_logged === 'true' ? '기록함' : ap.netax_receipt_logged === 'not_receipt' ? '현금영수증 아님' : (ap.netax_receipt_logged ? '이 사무소 발행 아님' : '')
-    };
-  });
+      수금: logged === 'true' ? '기록함' : logged === 'not_receipt' ? '현금영수증 아님' : (logged ? '이 사무소 발행 아님' : '')
+    });
+  }
   return { success: true, files: files };
 }
 
@@ -119,11 +162,14 @@ function receiptSms_findPhones_(name, clientId) {
   return out;
 }
 
-function receiptSms_caseInfo_(file, folderIds) {
-  const info = findCaseForFile_(file.id) || findConsultNoCaseInfo_(file.id, file.name, folderIds[0]);
+// 고객 — 사건 폴더의 파일은 그 사건의 고객, 「1 상담사건」의 파일은 이름에서(같은 이름의 상담 사건이 있으면 그 사건).
+//  이름에서도 못 읽으면 창에서 세무사님이 적으신 이름(typedName)을 쓴다 — 짐작하지 않는다.
+function receiptSms_caseInfo_(file, ctx, typedName) {
+  if (file.place && file.place.where === 'case') return { 고객명: file.place.info.고객명, 고객ID: file.place.info.고객ID, caseId: file.place.info.caseId };
+  const info = findCaseForFile_(file.id) || findConsultNoCaseInfo_(file.id, file.name, ctx.rootId);
   if (info) return info;
-  const m = String(file.name).match(RSMS_NAME_RE_);
-  return { 고객명: m ? m[1].trim() : '', 고객ID: '', caseId: '', noCase: true };
+  const typed = String(typedName || '').split('\n')[0].trim().slice(0, 30);
+  return { 고객명: receiptSms_nameOf_(file.name) || typed, 고객ID: '', caseId: '', noCase: true };
 }
 
 // ② 준비 — 판독·번호·PDF
@@ -131,9 +177,9 @@ function receiptSms_prepare_(body) {
   const fileId = String(body.fileId || '').trim();
   if (!fileId) return { success: false, message: '파일이 필요합니다.' };
   try {
-    const ids = receiptSms_folderIds_();
-    const f = receiptSms_checkFile_(fileId, ids);
-    const ci = receiptSms_caseInfo_(f, ids);
+    const ctx = receiptSms_ctx_();
+    const f = receiptSms_checkFile_(fileId, ctx);
+    const ci = receiptSms_caseInfo_(f, ctx);
     let ex = {};
     try { ex = extractReceiptAmountViaOCR_(f.id) || {}; } catch (e) { ex = { error: e.message }; }
     const bytes = DriveApp.getFileById(f.id).getBlob().getBytes();
@@ -141,7 +187,7 @@ function receiptSms_prepare_(body) {
     return {
       success: true,
       file: { id: f.id, name: f.name },
-      고객명: ci.고객명, 고객ID: ci.고객ID || '', caseId: ci.caseId || '',
+      고객명: ci.고객명, 고객ID: ci.고객ID || '', caseId: ci.caseId || '', 자리: f.place.where === 'case' ? '사건' : '상담',
       phones: receiptSms_findPhones_(ci.고객명, ci.고객ID),
       금액: ex.confident ? ex.amount : '', 날짜: ex.date || '', 판독확실: !!ex.confident,
       발행처: ex.issuer === 'office' ? '이음 세무컨설팅' : ex.issuer === 'other' ? ('다른 사업자' + (ex.issuerName ? '(' + ex.issuerName + ')' : '')) : '못 읽음',
@@ -235,7 +281,7 @@ function receiptSms_sendTest_(body) {
   if (!jpg) return { success: false, message: '영수증 그림이 없습니다.' };
   if (Math.floor(jpg.length * 3 / 4) > RSMS_MAX_IMAGE_BYTES_) return { success: false, message: '영수증 그림이 200KB를 넘습니다.' };
   let tf;
-  try { tf = receiptSms_checkFile_(String(body.fileId || ''), receiptSms_folderIds_()); } catch (err) { return { success: false, message: err.message }; }
+  try { tf = receiptSms_checkFile_(String(body.fileId || ''), receiptSms_ctx_()); } catch (err) { return { success: false, message: err.message }; }
   let ids;
   try { ids = receiptSms_sendMms_(to, text.slice(0, 1000), jpg); }
   catch (err) { smsFailLog_('현금영수증 사진 문자(시험)', err.message); return { success: false, message: '문자를 보내지 못했습니다: ' + err.message }; }
@@ -257,9 +303,10 @@ function receiptSms_send_(body) {
   if (!jpg) return { success: false, message: '영수증 그림이 없습니다.' };
   if (Math.floor(jpg.length * 3 / 4) > RSMS_MAX_IMAGE_BYTES_) return { success: false, message: '영수증 그림이 200KB를 넘습니다(솔라피 사진 문자 한도).' };
 
-  let f, ids;
-  try { ids = receiptSms_folderIds_(); f = receiptSms_checkFile_(fileId, ids); } catch (err) { return { success: false, message: err.message }; }
-  const ci = receiptSms_caseInfo_(f, ids);
+  let f, ctx;
+  try { ctx = receiptSms_ctx_(); f = receiptSms_checkFile_(fileId, ctx); } catch (err) { return { success: false, message: err.message }; }
+  const ci = receiptSms_caseInfo_(f, ctx, body.name);
+  if (!ci.고객명) return { success: false, message: '파일 이름에서 고객 이름을 읽지 못했습니다 — 받는 분 이름을 적어 주세요.' };
 
   let sent;
   try {

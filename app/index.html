@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-08 06:52 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-08 07:16 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -4697,7 +4697,7 @@ function nxMdOpenWindow(title, src, opts){
       <!-- [2026-11-13] 세무사님 "<최근 수금내역>을 <최근수금>으로 고치고, 역시 <오늘부터 전>이라는 문구도 삭제하자" -->
       <h3>최근수금<span class="dash-range dash-range-h">        <span class="dash-step"><button type="button" data-step-for="dashPayBefore" data-step="-1" title="하루 줄이기">−</button><input title="오늘부터 며칠 전까지의 수금" type="number" id="dashPayBefore" min="0" max="99" value="30"><button type="button" data-step-for="dashPayBefore" data-step="1" title="하루 늘리기">+</button></span><!-- [2026-11-13] 세무사님 "최근수금에서도 날짜 옆에 <수금>이라는 문구를 삭제하자" -->      </span>
         <!-- [2026-11-25] 📱 영수증 문자 — 「1 상담사건」 영수증을 사진 문자로 보내고 바로 수금에 적는다(receiptsms.html) -->
-        <span class="h-act"><button type="button" class="ghost-btn sm" onclick="nxReceiptSmsOpen_()" title="「1 상담사건」 폴더의 현금영수증을 고객 휴대폰에 사진 문자로 보내고, 보내는 순간 수금에 적습니다">📱 영수증 문자</button> <button type="button" id="dashScanReceiptsBtn" class="ghost-btn sm" title="사건 폴더의 현금영수증 파일을 지금 확인해서 자동으로 기록합니다">확인</button></span>
+        <span class="h-act"><button type="button" class="ghost-btn sm" onclick="nxReceiptSmsOpen_()" title="「1 상담사건」 폴더·사건 폴더의 현금영수증을 고객 휴대폰에 사진 문자로 보내고, 보내는 순간 수금에 적습니다">📱 영수증 문자</button> <button type="button" id="dashScanReceiptsBtn" class="ghost-btn sm" title="사건 폴더의 현금영수증 파일을 지금 확인해서 자동으로 기록합니다">확인</button></span>
       </h3>
       <div id="dashPayments"><div class="spinner">불러오는 중…</div></div>
     </div>
@@ -14503,7 +14503,7 @@ function nxMdOpenWindow(title, src, opts){
     <span style="display:inline-flex; gap:6px; margin-left:auto; flex-wrap:wrap;">
       <button type="button" id="btnColNew" class="save-btn">+ 수금</button>
       <!-- [2026-11-25] 📱 영수증 문자(receiptsms.html) — 저장한 바로 그때 보낼 수 있게 수금 줄이 아니라 폴더의 영수증 파일에서 시작한다 -->
-      <button type="button" class="ghost-btn" onclick="nxReceiptSmsOpen_()" title="「1 상담사건」 폴더의 현금영수증을 고객 휴대폰에 사진 문자로 보내고, 보내는 순간 수금에 적습니다">📱 영수증 문자</button>
+      <button type="button" class="ghost-btn" onclick="nxReceiptSmsOpen_()" title="「1 상담사건」 폴더·사건 폴더의 현금영수증을 고객 휴대폰에 사진 문자로 보내고, 보내는 순간 수금에 적습니다">📱 영수증 문자</button>
       <button type="button" id="btnColImportHometax" class="ghost-btn" title="고객사건/0_NX_0 폴더에 내려받아 둔 홈택스 매출내역 엑셀을 읽어, 아직 목록에 없는 현금영수증만 수금 내역에 더합니다(밤에도 한 번 자동으로 돕니다)">홈택스 매출내역</button>
       <button type="button" id="btnColStats" class="ghost-btn" title="지금 걸린 조건(고객명·기간·미연결·종류) 그대로 월별·분기별·반기별·연도별 합계를 봅니다">기간별 통계</button>
     </span>
@@ -67923,7 +67923,7 @@ function bizAdjCalc(i) {
   .rs-warn{ color:#b3261e; font-size:12.5px; }
   .rs-foot{ display:flex; gap:8px; justify-content:flex-end; align-items:center; margin-top:10px; flex-wrap:wrap; }
   #rsText{ width:100%; min-height:132px; box-sizing:border-box; font:inherit; font-size:13px; padding:6px 8px; }
-  #rsPhone{ font:inherit; font-size:14px; padding:4px 6px; width:12em; }
+  #rsPhone, #rsName{ font:inherit; font-size:14px; padding:4px 6px; width:12em; }
   #rsPhoneSel{ font:inherit; font-size:13.5px; padding:3px 4px; width:auto; max-width:100% !important; } /* 공용 모양이 고르기 상자를 162px로 묶어 「(고객관리)」가 잘렸다 */
 </style>
 <div class="rs-back" id="rsBack" hidden>
@@ -67957,7 +67957,7 @@ function bizAdjCalc(i) {
   function showList(){
     stopPoll();
     $('rsTitle').textContent = '📱 영수증 문자 — 보낼 영수증 고르기';
-    $('rsBody').innerHTML = '<div class="rs-sub" style="margin-bottom:6px;">「1 상담사건」 폴더의 현금영수증(최근 저장한 것부터)</div><div class="rs-list" id="rsList"><div class="spinner">불러오는 중…</div></div>' +
+    $('rsBody').innerHTML = '<div class="rs-sub" style="margin-bottom:6px;">「1 상담사건」 폴더와 사건 폴더의 현금영수증(최근 저장한 것부터)</div><div class="rs-list" id="rsList"><div class="spinner">불러오는 중…</div></div>' +
       '<div class="rs-foot"><span class="rs-sub" style="margin-right:auto;">방금 저장한 파일이 안 보이면 잠시 뒤 다시 찾기</span><button type="button" class="ghost-btn" id="rsReload">다시 찾기</button></div>';
     $('rsReload').addEventListener('click', loadList);
     loadList();
@@ -67968,10 +67968,10 @@ function bizAdjCalc(i) {
     nxSwr_('receipt_sms_list', {}, function(){ loadList(); }).then(function(res){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
       if (!res || res.success === false){ box.innerHTML = '<div class="log-empty">' + esc((res && (res.message || res.error)) || '목록을 읽지 못했습니다.') + '</div>'; return; }
       RS.files = res.files || [];
-      if (!RS.files.length){ box.innerHTML = '<div class="log-empty">「1 상담사건」 폴더에 현금영수증 PDF가 없습니다.</div>'; return; }
+      if (!RS.files.length){ box.innerHTML = '<div class="log-empty">「1 상담사건」 폴더·사건 폴더에 현금영수증 PDF가 없습니다.</div>'; return; }
       box.innerHTML = RS.files.map(function(f, i){
         return '<div class="rs-item" data-i="' + i + '" role="button">' +
-          '<b>' + esc(f.고객명 || '(이름 없음)') + '</b><span class="rs-file" title="' + esc(f.name) + '">' + esc(f.name) + '</span>' +
+          '<b>' + esc(f.고객명 || '(이름 없음)') + '</b>' + (f.자리 === '사건' ? '<span class="rs-tag gray" title="사건 폴더에 있는 영수증">사건</span>' : '') + '<span class="rs-file" title="' + esc(f.name) + '">' + esc(f.name) + '</span>' +
           sentTag(f) +
           '<span class="rs-when">' + esc(f.저장) + '</span></div>';
       }).join('');
@@ -68058,6 +68058,7 @@ function bizAdjCalc(i) {
       '<img class="rs-img" id="rsImg" alt="현금영수증 그림" src="' + img.url + '">' +
       '<div class="rs-sub" style="text-align:center;">' + esc(r.file.name) + ' · 그림 ' + Math.round(img.size / 1024) + 'KB</div>' +
       '<div class="rs-row"><label>판독</label><span>' + esc(r.날짜 || '날짜 못 읽음') + ' · ' + (r.금액 !== '' ? '<b>' + esc(won(r.금액)) + '</b>' : '금액 못 읽음') + ' · 발행처 ' + esc(r.발행처) + '</span></div>' +
+      (r.고객명 ? '' : '<div class="rs-row"><label for="rsName">받는 분</label><input id="rsName" maxlength="30" placeholder="고객 이름"><span class="rs-sub">파일 이름에서 고객 이름을 읽지 못했습니다 — 적어 주세요</span></div>') + /* [2026-12-08] 「현금영수증_날짜」처럼 이름에 고객이 없을 때 */
       '<div class="rs-row"><label for="rsPhone">받는 번호</label>' + phoneHtml + '<input id="rsPhone" inputmode="tel" value="' + esc(fmtPhone(first)) + '" placeholder="휴대폰 번호"' + (phones.length > 1 ? ' style="display:none;"' : '') + '>' +
         (phones.length ? '' : '<span class="rs-sub">고객관리·예약 기록에 번호가 없습니다 — 적어 주세요</span>') + '</div>' +
       '<div class="rs-row" style="display:block;"><textarea id="rsText" maxlength="1000">' + esc(DEFAULT_TEXT) + '</textarea></div>' +
@@ -68079,12 +68080,14 @@ function bizAdjCalc(i) {
     var text = String($('rsText').value || '').trim();
     if (!/^01[016789]\d{7,8}$/.test(phone)){ say('받는 번호를 휴대폰 번호로 적어 주세요.'); $('rsPhone').style.display = ''; $('rsPhone').focus(); return; }
     if (!text){ say('보낼 글이 비어 있습니다.'); return; }
+    var nameEl = $('rsName'), typedName = nameEl ? String(nameEl.value || '').trim() : '';
+    if (nameEl && !typedName){ say('받는 분 이름을 적어 주세요.'); nameEl.focus(); return; }
     var known = (r.phones || []).some(function(p){ return p.phone === phone; });
     var btn = $('rsSend'); btn.disabled = true; btn.textContent = '보내는 중…'; RS.busy = true;
-    callGas('receipt_sms_send', { fileId: r.file.id, phone: phone, text: text, jpgBase64: RS.jpg, savePhone: !known }).then(function(res){
+    callGas('receipt_sms_send', { fileId: r.file.id, phone: phone, text: text, jpgBase64: RS.jpg, savePhone: !known, name: typedName }).then(function(res){
       RS.busy = false;
       if (!res || res.success === false){ btn.disabled = false; btn.textContent = '보내기'; say((res && (res.message || res.error)) || '보내지 못했습니다.'); return; }
-      var msg = (r.고객명 || '') + '님(' + fmtPhone(phone) + ')께 영수증 사진 문자를 보냈습니다.';
+      var msg = (r.고객명 || typedName || '') + '님(' + fmtPhone(phone) + ')께 영수증 사진 문자를 보냈습니다.';
       if (res.수금 === 'added') msg += ' 수금관리에 ' + (res.금액 !== '' ? won(res.금액) : '「금액 확인 필요」로') + ' 적었습니다.';
       else if (res.수금 === 'already') msg += ' (수금관리엔 이미 적혀 있음)';
       else if (res.수금 === 'not_office' || res.수금 === 'unknown') msg += ' 이 사무소 발행으로 읽히지 않아 수금관리엔 적지 않았습니다.';

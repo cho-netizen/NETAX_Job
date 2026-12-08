@@ -14055,10 +14055,24 @@ function getConsultSharedFolder_() {
 // 상담(업무유형) 사건 중 가장 최근(의뢰일, 없으면 생성일) 것 하나를 찾는다 — 같은 고객이
 // 상담 사건을 여러 번 가진 경우 어느 것인지 사람이 매번 고르게 하기보다(세무사님 확인),
 // 자동으로 최근 것 하나에 붙인다. 못 찾으면 null.
+// [2026-12-08] 영수증 파일 이름에서 고객명 — 「고객명_현금영수증」(예전 그대로)과 거꾸로 적은 「현금영수증_고객명」 둘 다.
+//  세무사님이 「현금영수증_○○.pdf」로 저장하신 영수증의 고객명이 「현금영수증」으로 읽혀 받는 번호를 못 찾고 수금 훑기에서도 빠졌다.
+//  「현금영수증_20261208」처럼 뒤가 날짜·숫자뿐이거나 사람 이름으로 보이지 않으면 ''(짐작하지 않는다).
+function receipt_nameFromFile_(fileName) {
+  const base = String(fileName || '').replace(/\.[A-Za-z0-9]{2,5}$/, '').trim();
+  let m = base.match(/^(.+?)_현금영수증/);
+  if (m && m[1].trim()) return m[1].trim();
+  m = base.match(/^현금영수증[_\s-]+(.+)$/);
+  if (!m) return '';
+  const tok = m[1].split(/[_\s]+/).filter(function (t) { return t && !/^[\d().\-]+$/.test(t); });
+  const nm = tok.length ? tok[0] : '';
+  if (!/^[가-힣A-Za-z][가-힣A-Za-z()·]{1,19}$/.test(nm)) return '';
+  if (/수수료|비용|영수증|신고|상담|세무|자문|컨설팅|사본|원본|스캔|양도|증여|상속/.test(nm)) return '';
+  return nm;
+}
 function findConsultCaseByFileName_(fileName, data, col) {
-  const m = String(fileName || '').match(/^(.+?)_현금영수증/);
-  if (!m) return null;
-  const name = m[1].trim();
+  const name = receipt_nameFromFile_(fileName);
+  if (!name) return null;
   let best = null;
   for (let i = 1; i < data.length; i++) {
     if (String(data[i][col.고객명] || '').trim() !== name) continue;
@@ -14107,8 +14121,7 @@ function findCaseForFile_(fileId) {
 // 쓰므로 건드리지 않고, 이 함수는 영수증 확인에서만 그 뒤 대안으로 부른다.
 function findConsultNoCaseInfo_(fileId, fileName, consultFolderId) {
   if (!consultFolderId) return null;
-  const m = String(fileName || '').match(/^(.+?)_현금영수증/);
-  const name = m ? m[1].trim() : '';
+  const name = receipt_nameFromFile_(fileName);
   if (!name) return null;
   try {
     let parents = DriveApp.getFileById(fileId).getParents();
