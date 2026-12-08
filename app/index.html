@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-08 14:38 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-08 15:32 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -2961,6 +2961,15 @@
   .doc-sform .sf-note{ font-size:.89em; margin:0.8mm 0; padding-left:3.4mm; text-indent:-3.4mm; }
   .doc-sform .sf-sign{ display:inline-block; min-width:22mm; text-align:right; color:#555; font-size:.91em; }
   .doc-sform .sf-gap{ height:3mm; }
+  .doc-sform .sf-fill{ display:inline-block; min-width:14mm; min-height:1em; border-bottom:0.5pt dotted #999; vertical-align:baseline; }
+  .doc-sform .sf-cb{ white-space:nowrap; } .doc-sform .sf-cb.on{ font-weight:700; }
+  /* [2026-12-09] 칸 눌러 채우기(보고서 탭 미리보기에서만 — PDF·서명본을 굳히는 사본에는 sf-live가 없어 이 표시가 안 나온다) */
+  .doc-sform.sf-live .nxf-need, .doc-sform.sf-live .sf-fill, .doc-sform.sf-live .sf-cb, .doc-sform.sf-live td[data-sc], .doc-sform.sf-live .sf-r[data-sc]{ cursor:pointer; }
+  .doc-sform.sf-live .sf-fill:empty::before{ content:attr(data-ph); color:#b5b0a3; font-size:.86em; }
+  .doc-sform.sf-live .sf-fill{ background:#fbf8ee; } .doc-sform.sf-live .sf-cb:hover, .doc-sform.sf-live .nxf-need:hover, .doc-sform.sf-live .sf-fill:hover{ outline:1.5px solid #c9a227; outline-offset:1px; }
+  .doc-sform.sf-live td[data-sc]:hover{ background:#fdfbf3; }
+  .doc-sform .sf-ed{ font:inherit; color:#000; border:1.5px solid #c9a227; border-radius:3px; background:#fffdf5; padding:1px 4px; box-sizing:border-box; max-width:100%; }
+  .doc-sform textarea.sf-ed{ display:block; width:100%; min-height:3.2em; resize:vertical; }
   .doc-sform .nxf-need{ font-size:.91em; } .doc-sform table.sf-t + table.sf-t{ margin-top:-1.6mm; border-top:none; }
 
   /* =========================================================
@@ -3393,7 +3402,7 @@ const NX_SFORMS_ = [
   { label: '사업자단위과세포기신고서', group: '부가가치세', src: '부가가치세법 시행규칙 별지 제12호서식', up: /사업자단위|기장|부가|사업장/ },
   { label: '주사업장총괄납부신청포기신고서', group: '부가가치세', src: '부가가치세법 시행규칙 별지 제35호서식(개정 2023. 3. 20.) — 신청·포기', up: /총괄납부|주사업장|기장|부가|사업장/ },
   { label: '보수견적서', group: '수임 전', side: 'client', src: '이음세무컨설팅 서식(보수 금액은 세무사님이 적음)', up: null },
-  { label: '상담확인서', group: '수임 전', side: 'client', src: '이음세무컨설팅 서식', up: /상담|자문/ },
+  { label: '상담확인서', group: '수임 전', side: 'client', src: '이음세무컨설팅 서식 · 1세대 1주택 비과세 확인 칸', up: /상담|자문|양도/ }, // [2026-12-09] 양도 사건에서도 맨 위에(비과세 상담)
   { label: '개인정보수집이용동의서', group: '수임 때', side: 'client', src: '이음세무컨설팅 서식 — 개인정보 보호법 제15조·제17조·제22조·제24조', up: null },
   { label: '홈택스수임동의안내문', group: '수임 때', side: 'client', src: '이음세무컨설팅 서식(서명 없음)', up: /신고|기장|부가|종합소득|법인세|성실|사업장현황/ },
   { label: '자료요청서', group: '진행 중', side: 'client', src: '이음세무컨설팅 서식(서명 없음)', up: null },
@@ -3752,9 +3761,16 @@ function nxFormZoom_(out){
 //   ⚠[확인필요: 칸] = 노란 표시(아직 안 채운 칸)
 // ============================================================
 function nxSformIs_(src){ return /<!--\s*서식표\s*[:：]/.test(String(src || '')); }
-function nxSformInl_(t){
+// [2026-12-09] 서식 칸 눌러 채우기(세무사님 「만들기 과정을 다시한번 점검해 봐라. 어제 여의치 않아서 그냥 백지에 자필로 받았다」 → 계획서 나 「권커푸배」)
+//  칸마다 원문의 줄 번호(data-sl)와 그 줄에서 몇 번째 표시인지(data-sn)를 달아 둔다 — 보고서 탭이 눌린 칸을 원문의 그 자리로 되돌려 적는다(rwSfEdit_).
+//  ⚠[확인필요: 칸] = 꼭 채울 칸(노랑) · {적기:칸} = 적어도 되고 비워도 되는 칸(점선 — 종이에는 빈 줄) · [ ]·[x] = 누르면 바뀌는 네모(원본 서식 모양대로 [ ]·[√])
+const NX_SF_NEED_RE_ = /⚠\[확인필요:\s*([^\]]+)\]/g, NX_SF_FILL_RE_ = /\{적기:\s*([^}]*)\}/g, NX_SF_CB_RE_ = /\[( {1,3}|x|X|v|V|√|✓)\](?!\s*표[시를])/g; // 「[√]표시하고」 같은 작성방법 글 속 글자는 네모로 보지 않는다
+function nxSformInl_(t, ctx){
+  const at = function(k){ if (!ctx) return ''; ctx[k] = (ctx[k] || 0) + 1; return ' data-sl="' + ctx.l + '" data-sn="' + (ctx[k] - 1) + '"'; };
   return nxMdEsc_(t).replace(/&lt;br\s*\/?&gt;/gi, '<br>')
-    .replace(/⚠\[확인필요:\s*([^\]]+)\]/g, '<span class="nxf-need">$1</span>')
+    .replace(NX_SF_NEED_RE_, function(m, name){ return '<span class="nxf-need"' + at('need') + '>' + name + '</span>'; })
+    .replace(NX_SF_FILL_RE_, function(m, name){ return '<span class="sf-fill"' + at('fill') + ' data-ph="' + String(name || '').trim() + '"></span>'; })
+    .replace(NX_SF_CB_RE_, function(m, v){ const on = /\S/.test(v); return '<span class="sf-cb' + (on ? ' on' : '') + '"' + at('cb') + '>' + (on ? '[√]' : '[ ]') + '</span>'; })
     .replace(/\{서명\}/g, '<span class="sf-sign">(서명 또는 인)</span>')
     // [2026-12-02] {동의} = 「□ 동의합니다 □ 동의하지 않습니다」 — 이음챗 서명 화면에서 고객이 하나를 고르는 자리(세무사님 「권장대로 하고 커푸배하라」).
     //   {고르기:가|나|다} = 같은 모양으로 고를 것을 직접 적음. 종이로 쓸 때는 그냥 네모 칸이다.
@@ -3764,9 +3780,10 @@ function nxSformInl_(t){
     })
     .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
 }
-function nxSformTable_(rows){
+function nxSformTable_(rows, lineNos){
   const cells = function(r){ return r.trim().replace(/^\||\|$/g, '').split('|').map(function(c){ return c.trim(); }); };
-  const grid = rows.filter(function(r){ return !/^\s*\|(?=.*-)[\s:|-]+\|\s*$/.test(r); }).map(cells); // [2026-12-02] 칸이 모두 빈 줄(|  |  |)은 구분 줄이 아님 — 「-」가 있어야 구분 줄
+  const keep = []; rows.forEach(function(r, k){ if (!/^\s*\|(?=.*-)[\s:|-]+\|\s*$/.test(r)) keep.push(k); });
+  const grid = keep.map(function(k){ return cells(rows[k]); }), gl = keep.map(function(k){ return lineNos ? lineNos[k] : -1; }); // [2026-12-02] 칸이 모두 빈 줄(|  |  |)은 구분 줄이 아님 — 「-」가 있어야 구분 줄
   if (!grid.length) return '';
   const W = Math.max.apply(null, grid.map(function(r){ return r.length; }));
   // 칸마다 { t, rs, cs, skip } — 「<」는 왼쪽(가로), 「^」는 위(세로)로 합친다
@@ -3778,13 +3795,14 @@ function nxSformTable_(rows){
     if (c.t === '^' && i > 0) { const up = G[i - 1][j]; const o = up.own || up; if (o.rsRow !== i) { o.rs++; o.rsRow = i; } c.skip = true; c.own = o; continue; }
   }
   let h = '<table class="sf-t">';
-  G.forEach(function(r){
+  G.forEach(function(r, gi){
     h += '<tr>';
-    r.forEach(function(c){
+    const ctx = gl[gi] >= 0 ? { l: gl[gi] } : null;
+    r.forEach(function(c, j){
       if (c.skip) return;
       const lab = /^\*\*[\s\S]*\*\*$/.test(c.t);
       const txt = lab ? c.t.replace(/^\*\*|\*\*$/g, '') : c.t;
-      h += '<td' + (lab ? ' class="sf-k"' : '') + (c.cs > 1 ? ' colspan="' + c.cs + '"' : '') + (c.rs > 1 ? ' rowspan="' + c.rs + '"' : '') + '>' + nxSformInl_(txt) + '</td>';
+      h += '<td' + (lab ? ' class="sf-k"' : (ctx ? ' data-sl="' + ctx.l + '" data-sc="' + j + '"' : '')) + (c.cs > 1 ? ' colspan="' + c.cs + '"' : '') + (c.rs > 1 ? ' rowspan="' + c.rs + '"' : '') + '>' + nxSformInl_(txt, ctx) + '</td>';
     });
     h += '</tr>';
   });
@@ -3792,32 +3810,34 @@ function nxSformTable_(rows){
 }
 function nxSformHtml_(src){
   if (!nxSformIs_(src)) return null;
-  const lines = String(src || '').replace(/<!--[\s\S]*?-->/g, '').replace(/\r/g, '').split('\n');
+  // [2026-12-09] 주석은 빼되 줄 번호는 원문과 같게 둔다(주석 안의 줄바꿈 자리는 「건너뛸 줄」 표시 \u0001) — 칸 눌러 채우기가 원문의 그 줄을 고친다
+  const lines = String(src || '').replace(/\r/g, '').replace(/<!--[\s\S]*?-->/g, function(m){ return m.replace(/[^\n]/g, '').replace(/\n/g, '\u0001\n'); }).split('\n');
   const pages = []; let cur = '', blank = 0, i = 0;
   while (i < lines.length) {
-    const l = lines[i];
+    const l = lines[i].replace(/\u0001/g, '');
+    if (!l && lines[i]) { i++; continue; } // 주석이 차지하던 줄 — 빈 줄로도 세지 않는다
     if (/^\s*$/.test(l)) { blank++; if (blank === 2 && cur) cur += '<div class="sf-gap"></div>'; i++; continue; }
     blank = 0;
     if (/^\s*===\s*$/.test(l)) { pages.push(cur); cur = ''; i++; continue; }
     // 이어진 표 줄 묶음 안에서 「|---|」 줄이 다시 나오면 그 바로 앞 줄부터 새 표(칸 수가 다른 표를 붙여 씀)
     if (/^\s*\|/.test(l)) {
-      const groups = [[]];
+      const groups = [[]], nos = [[]];
       while (i < lines.length && /^\s*\|/.test(lines[i])) {
-        const r = lines[i], g = groups[groups.length - 1];
-        if (/^\s*\|(?=.*-)[\s:|-]+\|\s*$/.test(r) && g.length > 1) groups.push([g.pop()]);
-        groups[groups.length - 1].push(r); i++;
+        const r = lines[i], g = groups[groups.length - 1], gn = nos[nos.length - 1];
+        if (/^\s*\|(?=.*-)[\s:|-]+\|\s*$/.test(r) && g.length > 1) { groups.push([g.pop()]); nos.push([gn.pop()]); }
+        groups[groups.length - 1].push(r); nos[nos.length - 1].push(i); i++;
       }
-      groups.forEach(function(g){ cur += nxSformTable_(g); });
+      groups.forEach(function(g, k){ cur += nxSformTable_(g, nos[k]); });
       continue;
     }
-    let m;
-    if ((m = /^>>\s?(.*)$/.exec(l))) cur += '<div class="sf-r">' + nxSformInl_(m[1]) + '</div>';
-    else if ((m = /^>\s?(.*)$/.exec(l))) cur += '<div class="sf-src">' + nxSformInl_(m[1]) + '</div>';
-    else if ((m = /^###\s+(.*)$/.exec(l))) cur += '<div class="sf-to">' + nxSformInl_(m[1]) + '</div>';
-    else if ((m = /^##\s+(.*)$/.exec(l))) cur += '<div class="sf-bar">' + nxSformInl_(m[1]) + '</div>';
-    else if ((m = /^#\s+(.*)$/.exec(l))) cur += '<div class="sf-ttl">' + nxSformInl_(m[1]) + '</div>';
-    else if (/^\s*[※*]\s/.test(l)) cur += '<div class="sf-note">' + nxSformInl_(l.trim()) + '</div>';
-    else cur += '<div class="sf-p">' + nxSformInl_(l.trim()) + '</div>';
+    let m; const cx = { l: i };
+    if ((m = /^>>\s?(.*)$/.exec(l))) cur += '<div class="sf-r" data-sl="' + i + '" data-sc="r">' + nxSformInl_(m[1], cx) + '</div>';
+    else if ((m = /^>\s?(.*)$/.exec(l))) cur += '<div class="sf-src">' + nxSformInl_(m[1], cx) + '</div>';
+    else if ((m = /^###\s+(.*)$/.exec(l))) cur += '<div class="sf-to">' + nxSformInl_(m[1], cx) + '</div>';
+    else if ((m = /^##\s+(.*)$/.exec(l))) cur += '<div class="sf-bar">' + nxSformInl_(m[1], cx) + '</div>';
+    else if ((m = /^#\s+(.*)$/.exec(l))) cur += '<div class="sf-ttl">' + nxSformInl_(m[1], cx) + '</div>';
+    else if (/^\s*[※*]\s/.test(l)) cur += '<div class="sf-note">' + nxSformInl_(l.trim(), cx) + '</div>';
+    else cur += '<div class="sf-p">' + nxSformInl_(l.trim(), cx) + '</div>';
     i++;
   }
   pages.push(cur);
@@ -6903,9 +6923,9 @@ function nxMdOpenWindow(title, src, opts){
     // [2026.09 버그수정] 데이터 길이에 맞춰 각 열 폭을 지정한다. 제목칸에도 줄바꿈 금지.
     var th = function(px){ return 'style="max-width:' + px + 'px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"'; };
     // [2026.10.31] 세무사님 "상황란의 필드길이가 너무 길다 현재 길이의 70% 정도로" — 상황 칸 400→280px(넘치는 글은 … + 마우스 올리면 전체). [2026.09.16] 유형 칸 80px, 상황 칸 450px. [2026.10.30] 사건처리 칸에 "사건 연결"이 붙어 250px로. [2026.11.01] 세무사님 "데이타길이에 맞지 않는 필드" — 실제 자료 폭을 재서(일시 101·이름 36·상태 73·예약처리 79·사건처리 245) 일시 115·이름 62·상태 92·예약처리 95·사건처리 265(상황 280은 세무사님 지정 그대로)
-    var html = '<div style="overflow-x:auto;"><table class="list-table" style="table-layout:fixed; width:auto; min-width:930px;"><colgroup>'
+    var html = '<div style="overflow-x:auto;"><table class="list-table" style="table-layout:fixed; width:auto; min-width:1020px;"><colgroup>'
       + '<col style="width:115px"><col style="width:62px"><col style="width:100px"><col style="width:90px"><col style="width:70px">'
-      + '<col style="width:280px"><col style="width:92px"><col style="width:95px"><col style="width:265px">'
+      + '<col style="width:280px"><col style="width:92px"><col style="width:95px"><col style="width:355px">'
       + '</colgroup><tr><th ' + th(140) + '>희망일시</th><th ' + th(70) + '>이름</th><th ' + th(110) + '>연락처</th><th ' + th(80) + '>유형</th><th ' + th(70) + '>관련분야</th>' +
       '<th ' + th(280) + '>상황</th><th ' + th(100) + '>상태</th><th ' + th(120) + '>예약처리</th><th ' + th(250) + '>사건처리</th></tr>';
     list.forEach(function(b, idx){
@@ -6930,6 +6950,8 @@ function nxMdOpenWindow(title, src, opts){
         caseCell = '<button type="button" class="btn" style="white-space:nowrap;" onclick="bookingStartCase(' + b._rowIndex + ')">사건 시작</button> ' +
           '<button type="button" class="' + (nC ? 'save-btn' : 'ghost-btn') + '" style="white-space:nowrap;" onclick="bookingOpenLink_(' + b._rowIndex + ')"' + (nC ? ' title="같은 고객으로 만든 사건이 있습니다 — 눌러서 확인"' : '') + '>사건 연결' + (nC ? ' (후보 ' + nC + ')' : '') + '</button>';
       }
+      // [2026-12-09] 상담확인서 — 그 예약 고객 이름·연락처를 채워 보고서 탭에 바로 연다(사건이 이어져 있으면 그 사건으로). 세무사님 「어제 여의치 않아서 그냥 백지에 자필로 받았다」 → 계획서 마 「권커푸배」
+      if (b.status === '확정') caseCell = (caseCell === '-' ? '' : caseCell + ' ') + '<button type="button" class="ghost-btn" style="white-space:nowrap;" title="이 고객의 상담확인서를 보고서 탭에 엽니다 — 1세대 1주택 비과세 상담이면 다른 주택·세대·보유와 거주를 체크로 받는 칸이 들어가고, 마주 앉아 그 화면에서 바로 서명을 받습니다" onclick="bookingConsultDoc_(' + b._rowIndex + ')">상담확인서</button>';
       // [2026.09.16 버그수정(2차)] 각 <td>에 실제 폭(px)을 직접 못박는다(colgroup과 별개인 이중 안전장치).
       var td = function(px, extra){ return 'style="max-width:' + px + 'px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;' + (extra || '') + '"'; };
       html += '<tr data-bk-row="' + b._rowIndex + '">' +
@@ -7052,6 +7074,13 @@ function nxMdOpenWindow(title, src, opts){
     });
   }
 
+  // [2026-12-09] 예약 줄 「상담확인서」 — 보고서 탭 rwQuickConsult_(reportwriter.html)에 이 예약의 이름·연락처(·이어진 사건)를 넘긴다. 어떤 상담인지는 거기서 한 번 고른다
+  window.bookingConsultDoc_ = function(rowIndex){
+    var b = (window._bookingCache || []).filter(function(x){ return x._rowIndex === rowIndex; })[0];
+    if (!b) return;
+    if (typeof rwQuickConsult_ !== 'function') { showToast('이 판에는 상담확인서 바로 열기가 없습니다 — 보고서 탭 「＋」 › 「의뢰인 서식 만들기」에서 여세요.', 'warning'); return; }
+    rwQuickConsult_({ nontax: null, caseId: b.caseId || '', name: b.name || '', phone: b.phone || '' });
+  };
   // ---- 예약 ↔ 사건 짝 한 줄(기존 사건 연결·사건 등록 뒤 묻기 두 곳이 같은 모양) ----
   window._bkPairs = {};
   function bookingPairHtml_(key, p, mainHtml, allowDismiss){
@@ -52873,6 +52902,8 @@ document.addEventListener('click', function(e){ var x = e.target.closest && e.ta
     <button id="btnDocPlus" class="stepper-btn" title="문서 추가">＋</button>
     <div id="addPopup" class="popupMenu">
       <button id="addFromFile">파일에서 불러오기...</button>
+      <button id="addClientFormOpt" title="의뢰인과 쓰는 서식 — 보수견적서·상담확인서(1세대 1주택 비과세 확인 칸 포함)·개인정보 동의서·자료요청서·자료수령증·사실확인서·보수청구서·업무완료확인서 등과 거래 계약서(주식양도양수·포괄양수도·현물출자·금전소비대차·증여·상속재산분할협의서·의사록)">의뢰인 서식 만들기</button>
+      <button id="addSformOpt" title="관청에 내는 서식 — 불복·경정 청구서(위임장 칸 포함)·기한연장·연부연납·환급·평가 신청·세무조사 연기·고충민원·정보공개·사업자등록 서식, 상속 조회 위임장, 해명자료, 국세증명 위임장 등(원본 서식 칸 그대로)">관청 서식 만들기</button>
       <button id="addReviewOpt">종합검토서 만들기</button>
       <button id="addReviewSpecificOpt">개별검토서 만들기</button>
       <button id="addAdvisoryOpt">자문보고서 만들기</button>
@@ -52887,8 +52918,6 @@ document.addEventListener('click', function(e){ var x = e.target.closest && e.ta
       <button id="addPoaRevokeOpt" title="세무조사 위임해지(조사사무처리규정 별지 제13-1호) — 앞서 낸 위임장의 조사·대리인을 이어 씀">위임해지 만들기</button>
       <button id="addContractOpt" title="사무소와 고객이 맺는 수임계약서 — 업무(신고·장부·조사·불복·자문 24가지)를 고르면 그 업무 조항만 남은 양식이 열립니다">수임계약서 만들기</button>
       <button id="addProposalOpt" title="수임 전에 고객에게 드리는 용역 제안서 — 업무를 고르면 그 업무의 범위·보수·일정 문장이 들어간 양식이 열립니다(수임계약서와 같은 업무 문장)">제안서 만들기</button>
-      <button id="addSformOpt" title="관청에 내는 서식 — 불복·경정 청구서(위임장 칸 포함)·기한연장·연부연납·환급·평가 신청·세무조사 연기·고충민원·정보공개·사업자등록 서식, 상속 조회 위임장, 해명자료, 국세증명 위임장 등(원본 서식 칸 그대로)">관청 서식 만들기</button>
-      <button id="addClientFormOpt" title="의뢰인과 쓰는 서식 — 보수견적서·상담확인서·개인정보 동의서·자료요청서·자료수령증·사실확인서·보수청구서·업무완료확인서 등과 거래 계약서(주식양도양수·포괄양수도·현물출자·금전소비대차·증여·상속재산분할협의서·의사록)">의뢰인 서식 만들기</button>
       <button id="addTranslationOpt">번역서 만들기</button>
       <button id="addSummaryOpt">요약보고서 만들기</button>
       <button id="addBlankOpt">빈 문서 만들기</button>
@@ -52912,6 +52941,7 @@ document.addEventListener('click', function(e){ var x = e.target.closest && e.ta
       <button id="dlHtml" title="HTML 완성본 — 「보고서」 폴더에 두면 발행본(완성본)으로 읽혀, 📤 발행 또는 다른 폴더 고르기를 여쭙니다">HTML로 저장</button>
       <button id="dlPdf" title="화면에 보이는 그대로 PDF 파일로 바로 저장(인쇄 대화상자 없이) — 여백 없이, 링크로 화면에서 볼 때용">보기용 PDF(여백 없음)</button>
       <button id="dlPrintPdf" title="세무서 제출·인쇄용 — A4 여백(위 30·좌우 25·아래 25mm)을 두고, 글줄이 잘리지 않게 쪽을 나눠 PDF로 바로 저장">인쇄용 PDF(A4 여백)</button>
+      <button id="dlSignHere" title="마주 앉은 자리에서 이 화면에 바로 서명을 받습니다(태블릿·휴대폰은 손가락·펜, PC는 마우스) — 이음챗 방이 없어도 되고 사건이 없어도 됩니다. 서명본 PDF(끝에 서명 기록 쪽)는 사건 「보고서」에, 사건이 없으면 「1 상담사건/상담확인서」에 저장">✍ 여기서 서명 받기</button>
       <button id="dlSign" title="수임계약서·위임장·위임해지·관청 서식·의뢰인 서식을 고객 이음챗으로 보내 손가락 서명을 받습니다 — 서명본 PDF는 이 사건 「보고서」에 저장(을 자리에는 설정의 도장이 찍힘)">✍ 이음챗으로 서명 받기</button>
       <button id="dlPrint" title="종이로 인쇄(브라우저 인쇄 창) — 여기서 「PDF로 저장」을 고르면 브라우저가 PC 폴더를 묻습니다. 사건 폴더에 PDF로 남기려면 위 「인쇄용 PDF」를 쓰세요">종이 인쇄</button>
     </div>
@@ -53757,7 +53787,10 @@ async function rwOpenParagraphPicker_(){
 }
 document.getElementById('btnRwPara') && document.getElementById('btnRwPara').addEventListener('click', rwOpenParagraphPicker_);
 
-async function createNewDoc(kind){
+// [2026-12-09] opts(상담확인서 빨리 닿는 길 — rwQuickConsult_): { sform:서식 이름, nontax:비과세 칸 넣기, quick:이름 묻지 않기, fill:{name,phone} }
+async function createNewDoc(kind, opts){
+  opts = opts || {};
+  let rwNontax_ = false;
   const c = rwGetSelectedCase_();
   const semokLabel = c ? ((typeof WORK_SEMOK_LABELS !== 'undefined' && WORK_SEMOK_LABELS[c.세목]) || c.세목 || '') : '';
   const todayStr = nxLocalDateStr_();
@@ -54034,11 +54067,17 @@ async function createNewDoc(kind){
       tpl.promptDefault = (kind === 'proposal' ? '용역제안서_' : '수임계약서_') + rwCtWork_;
     }
     if (kind === 'sform') {
-      const sf = await rwAskSform_(c);
+      const sf = opts.sform || await rwAskSform_(c);
       if (!sf) return; // 취소
       tpl.fallbackName = sf; tpl.promptDefault = sf;
+      // [2026-12-09] 세무사님 「2번이다」 — 서식은 「상담확인서」 하나, 1세대 1주택 비과세 상담을 고르면 비과세 확인 칸이 들어간다
+      if (sf === '상담확인서') {
+        const kd = opts.nontax != null ? (opts.nontax ? 'nontax' : 'plain') : await rwAskConsultKind_(c);
+        if (!kd) return; // 취소
+        rwNontax_ = kd === 'nontax';
+      }
     }
-    name = await nxPrompt_('새 문서의 이름을 입력하세요.', tpl.promptDefault);
+    name = opts.quick ? tpl.promptDefault : await nxPrompt_('새 문서의 이름을 입력하세요.', tpl.promptDefault);
     if (name === null) return; // 취소
   }
   // [2026.09 신규] "업무관리자/보고서템플릿" 폴더에 이 보고서 종류(fallbackName, 예: "검토서")와
@@ -54064,7 +54103,10 @@ async function createNewDoc(kind){
     }
     const okTpl = kind === 'contract' ? /수임\s*계약서/ : (kind === 'proposal' ? /용역\s*제안서/ : /<!--\s*서식표\s*[:：]/);
     if (!mdContent || !okTpl.test(mdContent)) { showToast(tname + ' 양식을 찾지 못했습니다 — 드라이브 업무관리자/보고서템플릿에 ' + tname + '.md가 있는지 확인해 주세요.', 'error'); return; }
-    if (kind === 'sform') mdContent = await rwFillSform_(mdContent, c);
+    if (kind === 'sform') {
+      mdContent = await rwFillSform_(mdContent, c);
+      if (tpl.fallbackName === '상담확인서') mdContent = rwConsultShape_(mdContent, { nontax: rwNontax_, fill: opts.fill || null });
+    }
     else mdContent = rwShapeContract_(mdContent, { work: tpl.contractWork || '', corp: !!tpl.contractCorp, client: c ? (c.고객명 || '') : '' });
   }
   // [2026.10.31 초안 없앰 — 세무사님 승인 ② "넣어 드림"] 사건이 고른 상태로 새 종합검토서를 열면 장부의 보류·추정·받을 서류 줄을 "확인 필요 사항" 표에 미리 넣는다(양식 자리만 — 모양은 그대로)
@@ -54082,6 +54124,7 @@ async function createNewDoc(kind){
   const docType = FIXED_DOC_TYPE_[kind] || rwGuessDocType_();
   const newDoc = { id: uid(), name: name.trim() || tpl.fallbackName, theme: RW_DOC_TYPE_THEME_[docType] || 'memo', format: 'md', md: mdContent, docType: docType, rwBaseline_: mdContent };
   if (c && c.id) newDoc.caseId = c.id; // [2026.11.25] 이 사건에서 만든 문서 — 저장 전에도 이 사건 문서 상자에 보임
+  else newDoc.noCaseNew_ = 1; // [2026-12-09] 사건 없이 만든 문서 — 나중에 사건을 고르면 「이 사건으로 가져오기」를 한 번 여쭌다(rwAdoptAsk_)
   docs.push(newDoc);
   selectedId = newDoc.id;
   const saved = await persist();
@@ -54811,6 +54854,7 @@ async function render(){
     // [2026.10.20] 세무사님 "랜더러를 연결만 하지 말고 흡수하라" — 마크다운 그리기(전처리·marked breaks:true·DOMPurify·링크 새 탭·
     // 고급 서식 후처리)는 공용 렌더러 mdrender.html의 nxMdRender 하나가 한다(증빙확보·AI탭과 같은 결과). 체크리스트 바로 체크만 이 화면 몫.
     await nxMdRender(out, src, { theme: d.theme, rich: isRich, onChecklist: toggleChecklistLineInSource });
+    rwSfLiveOn_(out); // [2026-12-09] 서식표면 칸을 눌러 바로 채운다
     return;
   }
   let html;
@@ -56336,19 +56380,7 @@ async function rwSignRequest_(){
     if (kind === 'contract' && !(seal && seal.b64) && !(await nxConfirm_('도장 그림을 읽지 못했습니다' + (seal && seal.none ? '(설정에서 「없음」으로 두심)' : '') + '. 을 자리를 비워 둔 채 보낼까요?\n(설정 › 기본 › 세무대리인 정보의 「도장 그림」에서 고를 수 있습니다)', '도장'))) return;
     const filled = await rwSignPrefill_(d, c, kind);
     // [2026-12-01 세무사님 「고치고 커푸배하라」] 고객이 적지 않는 칸에 ⚠가 남았으면 ⚠ 글자가 서명본에 찍힌다 — 보내기 전에 알리고 고르게 함
-    {
-      const mdCur = (document.getElementById('mdInput') || {}).value || d.md || '';
-      const left = rwSignLeftover_(mdCur, kind);
-      if (left.length) {
-        const names = left.map(function(x){ return x.label; }).filter(function(v, i, a){ return a.indexOf(v) === i; });
-        const agent = names.some(function(n){ return /세무대리인/.test(n); });
-        const pick = await nxDialog_({ title: '아직 채우지 못한 칸', message: '아래 칸은 「⚠ 확인필요」가 남아 있고, 고객이 서명 화면에서 적는 칸이 아닙니다. 그대로 보내면 ⚠ 글자가 서명본에 찍힙니다.\n\n· ' + names.join('\n· ') + (agent ? '\n\n세무대리인 칸은 설정 › 기본 › 세무대리인 정보에 넣어 두시면 다음부터 저절로 채워집니다.' : '') + '\n\n「그만두기」를 누르면 문서에서 직접 채운 뒤 다시 누르실 수 있습니다.', buttons: [{ label: '빈 칸으로 두고 보내기', value: 'clear', className: 'save-btn' }, { label: '그만두기', value: '', className: 'ghost-btn', isCancel: true }] });
-        if (pick !== 'clear') { showToast('서명 요청을 보내지 않았습니다 — ⚠ 칸을 채운 뒤 다시 누르세요' + (filled.length ? '(먼저 채운 칸은 문서에 남아 있습니다)' : '') + '.', 'info'); return; }
-        d.md = rwSignClearMarks_(mdCur, left.map(function(x){ return x.i; }));
-        const mi = document.getElementById('mdInput'); if (mi) mi.value = d.md;
-        await persist(); await render();
-      }
-    }
+    if (!(await rwSignLeftoverAsk_(d, kind, filled, false))) return;
     // [2026-12-01 세무사님 「서명받을때 원본에도 저장되도록 하라」] 채운 값(·저장 안 한 고침)을 드라이브 원본에 먼저 저장 — 고객에게 가는 판과 원본이 같게
     let saved = '';
     const mdNow = (document.getElementById('mdInput') || {}).value || d.md || '';
@@ -56373,6 +56405,501 @@ async function rwSignRequest_(){
   } catch (err) {
     showToast('서명 요청 실패: ' + nxErrText_(err), 'error');
   }
+}
+
+// 고객이 적지 않는 칸에 「⚠ 확인필요」가 남았으면 알리고 고르게 한다(이음챗 서명·여기서 서명 공용). 돌려주는 것: 이어 가도 되면 true
+async function rwSignLeftoverAsk_(d, kind, filled, here){
+  const mdCur = (document.getElementById('mdInput') || {}).value || d.md || '';
+  const left = rwSignLeftover_(mdCur, kind);
+  if (!left.length) return true;
+  const names = left.map(function(x){ return x.label; }).filter(function(v, i, a){ return a.indexOf(v) === i; });
+  const agent = names.some(function(n){ return /세무대리인/.test(n); });
+  const pick = await nxDialog_({ title: '아직 채우지 못한 칸', message: '아래 칸은 「⚠ 확인필요」가 남아 있' + (here ? '습니다. 그대로 서명을 받으면' : '고, 고객이 서명 화면에서 적는 칸이 아닙니다. 그대로 보내면') + ' ⚠ 글자가 서명본에 찍힙니다.\n\n· ' + names.join('\n· ') + (agent ? '\n\n세무대리인 칸은 설정 › 기본 › 세무대리인 정보에 넣어 두시면 다음부터 저절로 채워집니다.' : '') + '\n\n「그만두기」를 누르면 문서에서 직접 채운 뒤 다시 누르실 수 있습니다.', buttons: [{ label: here ? '빈 칸으로 두고 서명 받기' : '빈 칸으로 두고 보내기', value: 'clear', className: 'save-btn' }, { label: '그만두기', value: '', className: 'ghost-btn', isCancel: true }] });
+  if (pick !== 'clear') { showToast((here ? '서명을 받지 않았습니다' : '서명 요청을 보내지 않았습니다') + ' — ⚠ 칸을 채운 뒤 다시 누르세요' + (filled && filled.length ? '(먼저 채운 칸은 문서에 남아 있습니다)' : '') + '.', 'info'); return false; }
+  d.md = rwSignClearMarks_(mdCur, left.map(function(x){ return x.i; }));
+  const mi = document.getElementById('mdInput'); if (mi) mi.value = d.md;
+  await persist(); await render();
+  return true;
+}
+
+// ============================================================
+// [2026-12-09] 상담확인서 — 비과세 확인 칸·칸 눌러 채우기·여기서 서명 받기·빨리 닿는 길
+//  세무사님 「고객으로부터 비과세 상담을 할때 근거로 비치할 상담문서를 넥스시스템에 반영되어 있나?」 / 「비과세 검토에 필요한 내용(타주택 보유여부 등)을 근거로 남겨 놓아야 하거든」
+//   / 「만들기 과정을 다시한번 점검해 봐라. 어제 여의치 않아서 그냥 백지에 자필로 받았다」 → 계획서 → 12-09 「2번이다」(서식은 상담확인서 하나)·「권커푸배」
+//  잣대: 마주 앉은 채 3분 안에 서명본이 남는가.
+// ============================================================
+// (가) 상담 갈래 — 1세대 1주택 비과세 상담이면 「1. 말씀하신 사실」 자리에 비과세 확인 칸이 들어간다. 양도 사건이면 비과세 쪽을 먼저 보인다
+function rwAskConsultKind_(c){
+  const tr = !!(c && (c.세목 === 'transfer' || /양도/.test(String(c.사건명 || ''))));
+  const items = [
+    { label: '1세대 1주택 비과세 상담', value: 'nontax', hint: '세대·다른 주택·분양권·조합원입주권·보유와 거주를 체크로 받는 칸이 들어갑니다', hi: tr },
+    { label: '그 밖의 상담', value: 'plain', hint: '말씀하신 사실을 글로 적는 서식' }
+  ];
+  return rwPickOne_('상담확인서 — 어떤 상담입니까?', items, false);
+}
+// 비과세 확인 칸 — 항목 근거: 소득세법 제88조 제6호(1세대)·제7호(주택)·제9호(조합원입주권)·제10호(분양권), 제89조 제1항 제3호·제2항,
+//  시행령 제154조 제1항(양도일 현재 국내 1주택·보유기간, 취득 당시 조정대상지역이면 거주기간)·제154조의2(공동소유 주택은 각자 소유),
+//  제155조 제1항(일시적 2주택)·제2항·제3항(상속·공동상속주택)·제4항(동거봉양)·제5항(혼인)·제7항(농어촌주택)·제8항(부득이한 사유로 취득한 수도권 밖 주택)·제15항(다가구주택)·제20항(장기임대주택 등),
+//  제156조의2(주택과 조합원입주권)·제156조의3(주택과 분양권) — 2026-12-09 법령 폴더 원문(시행령 2026.10.1. 시행판·법 2026.7.1. 시행판)과 맞댐.
+//  이 서식은 사실을 받아 적는 칸일 뿐 요건을 판정하지 않는다(기간·금액 같은 숫자를 서식 문구에 넣지 않음 — 법이 바뀌어도 서식이 틀리지 않게). 판정은 판정 묶음 「1세대1주택」.
+const RW_NONTAX_FACTS_ = [
+  '## 1. 말씀하신 사실 — 1세대 1주택 비과세 확인',
+  '| **① 양도하는(할) 주택** | 소재지 {적기:양도 주택 소재지} |',
+  '|---|---|',
+  '| ^ | 취득일 {적기:취득일} 　 취득 원인 [ ] 매매 [ ] 분양 [ ] 상속 [ ] 증여 [ ] 재건축·재개발 [ ] 그 밖 |',
+  '| ^ | 양도(예정)일 {적기:양도일} 　 양도(예정)가액 {적기:양도가액} |',
+  '| ^ | 명의 [ ] 단독 [ ] 공동(본인 지분 {적기:지분}) 　 종류 [ ] 아파트·연립 [ ] 단독 [ ] 다가구 [ ] 상가 겸용 [ ] 그 밖 |',
+  '| **② 양도인과 세대** | 양도인 [ ] 국내에 계속 거주 [ ] 해외 거주·체류 　 배우자 [ ] 있음 [ ] 없음 |',
+  '| ^ | 양도일 현재 같은 주소에서 생계를 같이하는 가족(부모·자녀·형제자매와 그 배우자) {적기:같은 세대 가족} |',
+  '| ^ | 주소를 따로 둔 배우자 [ ] 없음 [ ] 있음 {적기:따로 사는 배우자} |',
+  '| **③ 양도일 현재 세대가 국내에 가진 다른 주택 등** | [ ] 없음 　 [ ] 있음(아래에 표시) |',
+  '| ^ | [ ] 다른 주택(본인) [ ] 배우자·세대원 명의 주택 [ ] 공동명의·지분만 가진 주택 [ ] 상속받은 주택(공동상속 지분 포함) |',
+  '| ^ | [ ] 조합원입주권 [ ] 분양권 [ ] 주거로 쓰는 오피스텔 등 [ ] 농어촌주택 [ ] 임대등록한 주택 [ ] 그 밖 |',
+  '| ^ | 있는 것의 소재지·취득일·명의 {적기:다른 주택 등의 내용} |',
+  '| **④ 보유·거주** | 보유기간 {적기:보유기간} 　 이 주택에 실제 거주 [ ] 했음(기간 {적기:거주기간}) [ ] 안 했음 |',
+  '| **⑤ 해당하면 표시** | [ ] 새 주택을 취득하고 종전 주택을 양도(새 주택 취득일 {적기:새 주택 취득일}) [ ] 부모 봉양으로 세대를 합침 [ ] 혼인으로 세대를 합침 |',
+  '| ^ | [ ] 취학·근무·질병 요양 등으로 취득한 수도권 밖 주택이 있음 [ ] 재건축·재개발 중 대체주택 [ ] 해당 없음 |'
+];
+function rwConsultShape_(md, o){
+  o = o || {};
+  const eol = md.indexOf('\r\n') >= 0 ? '\r\n' : '\n';
+  let L = String(md || '').split(/\r?\n/);
+  // 오늘 날짜 — 상담 일시 칸과 맨 아래 날짜 줄(빈 「년 월 일」일 때만)
+  const t = new Date(), ymd = t.getFullYear() + '년 ' + (t.getMonth() + 1) + '월 ' + t.getDate() + '일';
+  L = L.map(function(l){
+    if (/^\s*\|\s*\*\*상담 일시\*\*/.test(l)) return l.replace(/[\s\u3000]*년[\s\u3000]*월[\s\u3000]*일/, ' ' + ymd);
+    if (/^>>[\s\u3000]*년[\s\u3000]*월[\s\u3000]*일\s*$/.test(l)) return '>> ' + ymd;
+    return l;
+  });
+  // 예약 줄에서 온 이름·연락처(사건이 없어 고객관리 값으로 못 채운 칸만)
+  if (o.fill) {
+    const put = { '고객 성명': o.fill.name, '고객 연락처': o.fill.phone };
+    L = L.map(function(l){ Object.keys(put).forEach(function(k){ if (put[k]) l = l.split('⚠[확인필요: ' + k + ']').join(String(put[k]).replace(/\|/g, ' ')); }); return l; });
+  }
+  if (!o.nontax) return L.join(eol);
+  const at = function(re){ for (let i = 0; i < L.length; i++) if (re.test(L[i])) return i; return -1; };
+  const s1 = at(/^##\s*1\.\s*말씀하신 사실/), s2 = at(/^##\s*2\./);
+  if (s1 >= 0 && s2 > s1) L.splice.apply(L, [s1, s2 - s1].concat(RW_NONTAX_FACTS_));
+  else if (s2 >= 0) L.splice.apply(L, [s2, 0].concat(RW_NONTAX_FACTS_));
+  else return L.join(eol); // 양식이 달라 자리를 못 찾으면 그대로(지어 넣지 않음)
+  const r2 = at(/^\|\s*\[ \]\s*없음[\s\u3000]*\[ \]\s*있음:\s*\|\s*$/);
+  if (r2 >= 0) L[r2] = '| [ ] 없음 [ ] 등기사항증명서 [ ] 주민등록표 등·초본 [ ] 가족관계증명서 [ ] 매매계약서 [ ] 그 밖 {적기:본 자료} |';
+  const r3 = at(/^\|\s*⚠\[확인필요:\s*드린 의견 요지\]\s*\|\s*$/);
+  if (r3 >= 0) L.splice(r3, (L[r3 + 1] || '').indexOf('|---') === 0 ? 2 : 1, '| [ ] 비과세 요건에 맞는 것으로 보임 [ ] 맞지 않는 것으로 보임 [ ] 자료를 확인한 뒤 판단 |', '|---|', '| {적기:드린 의견(덧붙일 말)} |');
+  const r5 = at(/^3\.\s*이 의견만으로 신고나 거래를 하지 마십시오/);
+  if (r5 >= 0) L.splice(r5 + 1, 0, '4. 위 1의 ②·③(세대와 세대가 가진 주택·조합원입주권·분양권 등)은 말씀하신 대로 적은 것이며, 사실과 다르거나 빠진 것이 있으면 비과세 여부가 달라집니다.');
+  return L.join(eol);
+}
+
+// (나) 서식 칸 눌러 채우기 — 미리보기(서식 모양)에서 칸을 누르면 그 자리에서 적고, 적는 즉시 원문과 서식에 들어간다(「렌더링」을 따로 누르지 않음).
+//  mdrender.html 서식표 그리개가 칸마다 원문 줄 번호(data-sl)·그 줄에서 몇 번째 표시인지(data-sn)·몇 번째 칸인지(data-sc)를 달아 둔다. 관청 서식·의뢰인 서식 전부 같은 그리개.
+//  노란 칸(⚠ 꼭 채울 칸)·점선 칸({적기} 적어도 되는 칸) = 누르면 입력칸 / [ ] = 누르면 [√] / 그 밖의 값 칸 = 누르면 칸 전체를 고침(칸 안 줄바꿈은 원문에 <br>로 들어가 서식이 깨지지 않는다).
+let rwSfPending_ = Promise.resolve();
+function rwSfLiveOn_(out){
+  if (!out) return;
+  if (out.classList.contains('doc-sform')) out.classList.add('sf-live'); else out.classList.remove('sf-live');
+  if (out.dataset.sfLiveBound) return;
+  out.dataset.sfLiveBound = '1';
+  out.addEventListener('click', rwSfClick_);
+}
+function rwSfSrc_(){ const mi = document.getElementById('mdInput'), v = String(mi.value || ''); return { mi: mi, eol: v.indexOf('\r\n') >= 0 ? '\r\n' : '\n', lines: v.split(/\r?\n/) }; }
+function rwSfScroller_(){
+  let el = document.getElementById('renderOut');
+  while (el && el !== document.body) { const st = getComputedStyle(el); if (/(auto|scroll)/.test(st.overflowY) && el.scrollHeight > el.clientHeight + 2) return el; el = el.parentElement; }
+  return document.scrollingElement;
+}
+function rwSfPut_(S, after){
+  rwSfPending_ = (async function(){
+    const d = getSelected(); if (!d) return;
+    const sc = rwSfScroller_(), top = sc ? sc.scrollTop : 0;
+    scrollSyncEnabled = false; // 다시 그리는 동안 편집창 따라 내리기를 잠깐 끈다(보던 자리가 튀지 않게)
+    try {
+      S.mi.value = S.lines.join(S.eol); d.md = S.mi.value;
+      clearTimeout(mdSaveTimer);
+      mdSaveTimer = setTimeout(async function(){ if (await persist()) flashSaveState('저장됨'); }, 400);
+      await render();
+      if (sc) sc.scrollTop = top;
+    } finally { setTimeout(function(){ scrollSyncEnabled = true; }, 150); }
+    if (after) after();
+  })();
+  return rwSfPending_;
+}
+function rwSfNth_(line, re, n, fn){ let k = -1; return String(line).replace(new RegExp(re.source, 'g'), function(){ k++; return k === n ? fn.apply(null, arguments) : arguments[0]; }); }
+// 칸에 적은 글 — 표 칸을 가르는 「|」는 전각으로, 줄바꿈은 <br>로(한 줄 칸은 빈칸으로)
+function rwSfClean_(v, multi){
+  v = String(v == null ? '' : v).replace(/\r/g, '').replace(/\|/g, '｜').replace(/\n+$/, '');
+  if (/^[\s:\-]+$/.test(v) && v.indexOf('-') >= 0) v = v.replace(/-/g, '－'); // 「-」만 적으면 표 구분 줄로 읽힌다
+  return multi ? v.replace(/\n/g, '<br>') : v.replace(/\n/g, ' ');
+}
+function rwSfMarks_(){ return Array.prototype.slice.call(document.querySelectorAll('#renderOut .nxf-need[data-sl], #renderOut .sf-fill[data-sl]')); }
+function rwSfFocusMark_(i){ const all = rwSfMarks_(); if (i >= 0 && all[i]) { try { all[i].scrollIntoView({ block: 'nearest' }); } catch (e) {} rwSfEditMark_(all[i]); } }
+function rwSfClick_(e){
+  const out = e.currentTarget;
+  if (!out.classList.contains('sf-live') || e.target.closest('.sf-ed') || e.target.closest('a')) return;
+  const cb = e.target.closest('.sf-cb[data-sl]');
+  if (cb) { e.preventDefault(); rwSfToggle_(cb); return; }
+  const mk = e.target.closest('.nxf-need[data-sl], .sf-fill[data-sl]');
+  if (mk) { e.preventDefault(); rwSfEditMark_(mk); return; }
+  const cell = e.target.closest('td[data-sc], .sf-r[data-sc]');
+  if (!cell || e.target.closest('.sf-sign, .sf-pick')) return;
+  if (!e.altKey) { // 칸 안에 아직 빈 표시가 있으면 그 표시부터(Alt를 누른 채 누르면 칸 전체 원문 고치기)
+    const first = cell.querySelector('.nxf-need[data-sl], .sf-fill[data-sl]');
+    if (first) { rwSfEditMark_(first); return; }
+    if (cell.querySelector('.sf-sign, .sf-pick')) return;
+  }
+  rwSfEditCell_(cell);
+}
+function rwSfToggle_(cb){
+  const S = rwSfSrc_(), sl = Number(cb.dataset.sl), sn = Number(cb.dataset.sn);
+  if (S.lines[sl] == null) return;
+  const before = S.lines[sl];
+  S.lines[sl] = rwSfNth_(before, NX_SF_CB_RE_, sn, function(m, v){ return /\S/.test(v) ? '[ ]' : '[x]'; });
+  if (S.lines[sl] !== before) rwSfPut_(S);
+}
+// 노란 칸·점선 칸 하나 — 칸에 그 표시뿐이면 여러 줄 입력칸, 글과 섞여 있으면 한 줄 입력칸
+function rwSfEditMark_(mk){
+  if (!mk || !mk.parentNode || mk.style.display === 'none') return;
+  const isNeed = mk.classList.contains('nxf-need');
+  const sl = Number(mk.dataset.sl), sn = Number(mk.dataset.sn);
+  const cell = mk.closest('td[data-sc]');
+  const alone = !!cell && cell.children.length === 1 && String(cell.textContent || '').trim() === String(mk.textContent || '').trim();
+  const idx = rwSfMarks_().indexOf(mk);
+  const ed = document.createElement(alone ? 'textarea' : 'input');
+  ed.className = 'sf-ed'; ed.placeholder = isNeed ? String(mk.textContent || '') : String(mk.dataset.ph || '');
+  if (!alone) { ed.type = 'text'; ed.style.width = Math.max(90, Math.min(280, (ed.placeholder.length + 3) * 13)) + 'px'; }
+  mk.style.display = 'none'; mk.parentNode.insertBefore(ed, mk);
+  ed.focus();
+  let done = false;
+  const finish = function(save, step){
+    if (done) return; done = true;
+    const v = save ? rwSfClean_(String(ed.value || '').trim(), alone) : '';
+    if (ed.parentNode) ed.parentNode.removeChild(ed);
+    mk.style.display = '';
+    if (!v) { if (step) rwSfFocusMark_(idx + step); return; }
+    const S = rwSfSrc_(); if (S.lines[sl] == null) return;
+    S.lines[sl] = rwSfNth_(S.lines[sl], isNeed ? NX_SF_NEED_RE_ : NX_SF_FILL_RE_, sn, function(){ return v; });
+    rwSfPut_(S, function(){ if (step) rwSfFocusMark_(step > 0 ? idx : idx - 1); }); // 채운 표시는 사라지므로 다음 표시가 같은 번호로 당겨진다
+  };
+  ed.addEventListener('keydown', function(ev){
+    if (ev.isComposing || ev.keyCode === 229) return; // 한글 조합 중
+    if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); finish(false, 0); }
+    else if (ev.key === 'Tab') { ev.preventDefault(); finish(true, ev.shiftKey ? -1 : 1); }
+    else if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); finish(true, 1); } // 넓은 칸의 줄바꿈은 Shift+Enter
+  });
+  ed.addEventListener('blur', function(){ setTimeout(function(){ finish(true, 0); }, 0); });
+}
+// 값 칸 전체(표시 없는 칸·이미 채운 칸·오른쪽 맞춤 줄) — 원문 그대로 보여 주고 고친다
+function rwSfEditCell_(cell){
+  const sl = Number(cell.dataset.sl), sc = cell.dataset.sc, S0 = rwSfSrc_(), line = S0.lines[sl];
+  if (line == null || cell.querySelector('.sf-ed')) return;
+  let raw = '', pre = '';
+  if (sc === 'r') { const m = /^(\s*>>\s?)(.*)$/.exec(line); if (!m) return; pre = m[1]; raw = m[2]; }
+  else { const p0 = line.split('|'); if (p0[Number(sc) + 1] == null) return; raw = p0[Number(sc) + 1].trim(); }
+  const old = cell.innerHTML;
+  const ed = document.createElement('textarea'); ed.className = 'sf-ed'; ed.value = raw.replace(/<br\s*\/?>/gi, '\n');
+  cell.innerHTML = ''; cell.appendChild(ed);
+  ed.style.height = Math.max(34, Math.min(220, ed.scrollHeight + 4)) + 'px';
+  ed.focus(); try { ed.setSelectionRange(ed.value.length, ed.value.length); } catch (e) {}
+  let done = false;
+  const finish = function(save){
+    if (done) return; done = true;
+    const v = rwSfClean_(ed.value, true);
+    const S = rwSfSrc_();
+    if (!save || v.trim() === raw || S.lines[sl] !== line) { cell.innerHTML = old; return; }
+    if (sc === 'r') S.lines[sl] = pre + v;
+    else { const parts = line.split('|'); parts[Number(sc) + 1] = ' ' + v + ' '; S.lines[sl] = parts.join('|'); }
+    rwSfPut_(S);
+  };
+  ed.addEventListener('keydown', function(ev){
+    if (ev.isComposing || ev.keyCode === 229) return;
+    if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); finish(false); }
+    else if (ev.key === 'Tab' || (ev.key === 'Enter' && !ev.shiftKey)) { ev.preventDefault(); finish(true); } // 줄바꿈은 Shift+Enter
+  });
+  ed.addEventListener('blur', function(){ setTimeout(function(){ finish(true); }, 0); });
+}
+// 열려 있는 입력칸을 닫고(적은 것은 넣고) 다시 그리기가 끝나길 기다린다 — 서명·저장 전에
+async function rwSfSettle_(){
+  const a = document.activeElement;
+  if (a && a.classList && a.classList.contains('sf-ed')) { a.blur(); await new Promise(function(r){ setTimeout(r, 40); }); }
+  try { await rwSfPending_; } catch (e) {}
+}
+
+// (다) 사건 없이 만든 문서가 열려 있는데 사건을 고르면 — 감추기 전에 한 번 여쭌다
+async function rwAdoptAsk_(caseId){
+  const d = getSelected();
+  if (!caseId || !d || !d.noCaseNew_ || d.caseId || String(d.id || '').indexOf('drive-') === 0) return;
+  const c = rwCases_.filter(function(x){ return x.id === caseId; })[0]; if (!c) return;
+  const pick = await nxDialog_({ title: '이 사건으로 가져오기', message: '사건 없이 만든 「' + (d.name || '문서') + '」이 열려 있습니다.\n「' + (c.사건명 || c.고객명 || '') + '」 사건의 문서로 가져올까요?\n\n· 가져오면 이 사건 문서 상자에 보이고, 💾로 이 사건 「보고서」에 저장됩니다.\n· 그대로 두면 사건 없는 문서로 남습니다(사건 칸을 비우면 다시 보입니다).', buttons: [{ label: '이 사건으로 가져오기', value: 'y', className: 'save-btn' }, { label: '그대로 두기', value: '', className: 'ghost-btn', isCancel: true }] });
+  delete d.noCaseNew_; // 한 번만 여쭌다
+  if (pick === 'y') {
+    d.caseId = caseId;
+    // 서식이면 아직 빈 고객 칸(성명·생년월일·주소·연락처)을 이 사건 고객 값으로 — 사건에서 처음 만들 때와 같게
+    if (d.docType === 'sform' && String(d.md || '').indexOf('⚠[확인필요: 고객') >= 0) {
+      try {
+        const md2 = await rwFillSform_(d.md, c);
+        if (md2 !== d.md) { d.md = md2; const mi = document.getElementById('mdInput'); if (mi && getSelected() === d) { mi.value = md2; await render(); } }
+      } catch (e) {}
+    }
+  }
+  await persist();
+}
+
+// (라) 「✍ 여기서 서명 받기」 — 마주 앉은 자리에서 이 화면에 바로 서명. 이음챗 서명과 같은 쪽 그림·같은 서명 자리, 서명본 끝에 서명 기록 쪽.
+function rwSignWho_(md){
+  const src = String(md || '');
+  const pats = [/\*\*성명[^*|]*\*\*\s*\|\s*([^|\r\n]*)\|/, /^\s*-\s*(?:성명|대표자\(성명\)|법인명)\s*[:：]\s*(.+)$/m, /상담받은 분\s+([^\s{⚠][^{\r\n]*?)\s*\{서명\}/];
+  for (let i = 0; i < pats.length; i++) { const m = pats[i].exec(src); const v = m ? String(m[1] || '').replace(/<br\s*\/?>/gi, ' ').trim() : ''; if (v && !rwSignBlank_(v) && v.length <= 30) return v; }
+  return '';
+}
+function rwSignHex_(buf){ const b = new Uint8Array(buf); let s = ''; for (let i = 0; i < b.length; i++) s += (b[i] < 16 ? '0' : '') + b[i].toString(16); return s; }
+function rwSignImg_(url){ return new Promise(function(res, rej){ const im = new Image(); im.onload = function(){ res(im); }; im.onerror = function(){ rej(new Error('그림을 읽지 못했습니다')); }; im.src = url; }); }
+// 서명 화면 — 쪽 그림 위에 서명 자리·고를 자리·적을 자리. 돌려주는 것: { sigs:{자리 번호:PNG}, picks:{자리 번호:고른 차례}, texts:{자리 번호:글} } 또는 null(그만둠)
+function rwSignPad_(pack, info){
+  return new Promise(function(resolve){
+    const ov = document.createElement('div'); ov.className = 'rw-sgn';
+    ov.innerHTML = '<style>'
+      + '.rw-sgn{position:fixed;inset:0;z-index:9000;background:#e9e6df;display:flex;flex-direction:column;font-family:"Malgun Gothic","Noto Sans KR",sans-serif;color:#222}'
+      + '.rw-sgn-h{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 12px;background:#1f2a44;color:#fff}'
+      + '.rw-sgn-h b{font-size:15px;flex:1 1 200px;min-width:0}'
+      + '.rw-sgn-h button{height:36px;padding:0 14px;border-radius:6px;border:1px solid #c9a227;background:#c9a227;color:#1f2a44;font-weight:700;font-size:14px;cursor:pointer}'
+      + '.rw-sgn-h button.g{background:transparent;color:#fff;border-color:#8892a8;font-weight:400}'
+      + '.rw-sgn-ag{display:flex;align-items:center;gap:8px;padding:8px 12px;background:#fff8dc;border-bottom:1px solid #e2d6a8;font-size:14px}'
+      + '.rw-sgn-ag input{width:20px;height:20px;flex:0 0 auto}'
+      + '.rw-sgn-b{flex:1 1 auto;overflow:auto;padding:10px 6px 40px;-webkit-overflow-scrolling:touch}'
+      + '.rw-sgn-pg{position:relative;width:min(100%,860px);margin:0 auto 12px;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.25)}'
+      + '.rw-sgn-pg img{display:block;width:100%;height:auto;user-select:none;-webkit-user-drag:none}'
+      + '.rw-sgn-sp{position:absolute;box-sizing:border-box;border:2px dashed #c9a227;background:rgba(255,244,194,.75);border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:12px;color:#7a5c14;cursor:pointer;white-space:nowrap;overflow:hidden;background-repeat:no-repeat;background-position:center;background-size:contain}'
+      + '.rw-sgn-sp.on{border-style:solid;background-color:rgba(255,255,255,.2);color:transparent}'
+      + '.rw-sgn-op{position:absolute;box-sizing:border-box;border:1.5px dashed #c9a227;border-radius:3px;cursor:pointer;background:rgba(255,244,194,.35)}'
+      + '.rw-sgn-op.on{border-style:solid;background:rgba(201,162,39,.28)}'
+      + '.rw-sgn-tx{position:absolute;box-sizing:border-box;border:1.5px solid #c9a227;background:#fffdf5;border-radius:3px;padding:0 4px;font-family:inherit}'
+      + '.rw-sgn-dr{position:fixed;inset:0;z-index:9001;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}'
+      + '.rw-sgn-dr>div{background:#fff;width:min(100%,720px);border-radius:12px 12px 0 0;padding:10px 12px 14px;box-sizing:border-box}'
+      + '.rw-sgn-dr canvas{display:block;width:100%;height:min(46vh,280px);border:1.5px solid #c9a227;border-radius:8px;background:#fffdf5;touch-action:none}'
+      + '.rw-sgn-dr .r{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}'
+      + '.rw-sgn-dr button{height:40px;padding:0 16px;border-radius:6px;border:1px solid #bbb;background:#fff;font-size:15px;cursor:pointer}'
+      + '.rw-sgn-dr button.p{background:#1f2a44;color:#fff;border-color:#1f2a44;font-weight:700}'
+      + '</style>'
+      + '<div class="rw-sgn-h"><b></b><button type="button" class="g" data-a="cancel">그만두기</button><button type="button" data-a="ok">서명 끝 — 저장</button></div>'
+      + '<label class="rw-sgn-ag"><input type="checkbox"><span>위 내용을 끝까지 확인했으며, 이 화면에 한 서명이 저의 서명임에 동의합니다.</span></label>'
+      + '<div class="rw-sgn-msg" style="display:none;padding:8px 12px;background:#8a2a1c;color:#fff;font-size:14px"></div>'
+      + '<div class="rw-sgn-b"></div>';
+    ov.querySelector('.rw-sgn-h b').textContent = '「' + info.label + '」 — 내용을 확인하고 노란 자리를 눌러 서명해 주세요';
+    const body = ov.querySelector('.rw-sgn-b'), agree = ov.querySelector('.rw-sgn-ag input');
+    const out = { sigs: {}, picks: {}, texts: {} };
+    // 이 화면이 알림(토스트)보다 위에 떠서, 알릴 말은 이 화면 안 띠에 적는다
+    const msgEl = ov.querySelector('.rw-sgn-msg'); let msgT = null;
+    const tell = function(t){ msgEl.textContent = t; msgEl.style.display = ''; clearTimeout(msgT); msgT = setTimeout(function(){ msgEl.style.display = 'none'; }, 5000); };
+    const pages = pack.pages.map(function(u){ const w = document.createElement('div'); w.className = 'rw-sgn-pg'; const im = document.createElement('img'); im.src = u; im.alt = ''; w.appendChild(im); body.appendChild(w); return w; });
+    const pct = function(el, s){ el.style.left = (s.x / 210 * 100) + '%'; el.style.top = (s.y / 297 * 100) + '%'; el.style.width = (s.w / 210 * 100) + '%'; el.style.height = (s.h / 297 * 100) + '%'; };
+    const texts = [];
+    pack.spots.forEach(function(s, si){
+      const pg = pages[s.p]; if (!pg) return;
+      if (s.k === 'sign') {
+        const el = document.createElement('div'); el.className = 'rw-sgn-sp'; el.textContent = '여기를 눌러 서명'; pct(el, s);
+        el.addEventListener('click', function(){ draw(function(png){ if (!png) return; out.sigs[si] = png; el.classList.add('on'); el.style.backgroundImage = 'url(' + png + ')'; }); });
+        pg.appendChild(el);
+      } else if (s.k === 'pick') {
+        const els = (s.opts || []).map(function(o, oi){
+          const el = document.createElement('div'); el.className = 'rw-sgn-op'; pct(el, o); el.title = o.t;
+          el.addEventListener('click', function(){ out.picks[si] = oi; els.forEach(function(x, k){ x.classList.toggle('on', k === oi); }); });
+          pg.appendChild(el); return el;
+        });
+      } else if (s.k === 'text') {
+        const el = document.createElement('input'); el.type = 'text'; el.className = 'rw-sgn-tx'; el.placeholder = s.label || ''; el.maxLength = 120; pct(el, s);
+        pg.appendChild(el); texts.push({ el: el, si: si, s: s });
+      }
+    });
+    const fitText = function(){ texts.forEach(function(t){ t.el.style.fontSize = Math.max(11, Math.round(t.el.getBoundingClientRect().height * 0.55)) + 'px'; }); };
+    const close = function(v){ window.removeEventListener('resize', fitText); document.removeEventListener('keydown', onKey, true); if (ov.parentNode) ov.parentNode.removeChild(ov); resolve(v); };
+    const onKey = function(ev){ if (ev.key === 'Escape' && !document.querySelector('.rw-sgn-dr')) { ev.preventDefault(); ev.stopPropagation(); ask(); } };
+    const ask = function(){ nxConfirm_('서명 받기를 그만둘까요? 지금까지 한 서명은 버려집니다.', '서명 받기').then(function(ok){ if (ok) close(null); }); };
+    ov.querySelector('[data-a="cancel"]').addEventListener('click', ask);
+    ov.querySelector('[data-a="ok"]').addEventListener('click', function(){
+      const need = [];
+      pack.spots.forEach(function(s, si){
+        if (s.k === 'sign' && !out.sigs[si]) need.push('서명');
+        if (s.k === 'pick' && out.picks[si] == null) need.push('「' + (s.label || '고를 칸') + '」 고르기');
+      });
+      texts.forEach(function(t){ const v = String(t.el.value || '').replace(/\s+/g, ' ').trim(); if (v) out.texts[t.si] = v; else need.push('「' + (t.s.label || '적을 칸') + '」 적기'); });
+      if (!agree.checked) need.push('맨 위 「내용 확인·서명 동의」 체크');
+      if (need.length) { tell('아직 남았습니다 — ' + need.filter(function(v, i, a){ return a.indexOf(v) === i; }).join(' · ')); return; }
+      close(out);
+    });
+    // 서명 쓰는 판 — 손가락·펜·마우스. 쓴 자리만 잘라 돌려준다(작게 써도 서명 자리에 꽉 차게)
+    function draw(cb){
+      const dr = document.createElement('div'); dr.className = 'rw-sgn-dr';
+      dr.innerHTML = '<div><div style="font-size:14px;margin:0 0 8px">' + (info.who ? info.who + ' 님, ' : '') + '아래 칸에 서명해 주세요</div><canvas></canvas><div class="r"><button type="button" data-a="clr">지우기</button><button type="button" data-a="no">취소</button><button type="button" class="p" data-a="yes">서명 넣기</button></div></div>';
+      document.body.appendChild(dr);
+      const cv = dr.querySelector('canvas'), r0 = cv.getBoundingClientRect(), dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
+      cv.width = Math.round(r0.width * dpr); cv.height = Math.round(r0.height * dpr);
+      const cx = cv.getContext('2d'); cx.lineCap = 'round'; cx.lineJoin = 'round'; cx.strokeStyle = '#111'; cx.lineWidth = 2.6 * dpr;
+      let on = false, last = null, box = null;
+      const pos = function(ev){ const r = cv.getBoundingClientRect(); return { x: (ev.clientX - r.left) * dpr, y: (ev.clientY - r.top) * dpr }; };
+      const grow = function(p){ box = box ? { x0: Math.min(box.x0, p.x), y0: Math.min(box.y0, p.y), x1: Math.max(box.x1, p.x), y1: Math.max(box.y1, p.y) } : { x0: p.x, y0: p.y, x1: p.x, y1: p.y }; };
+      cv.addEventListener('pointerdown', function(ev){ ev.preventDefault(); on = true; last = pos(ev); grow(last); try { cv.setPointerCapture(ev.pointerId); } catch (e) {} cx.beginPath(); cx.arc(last.x, last.y, cx.lineWidth / 2, 0, Math.PI * 2); cx.fillStyle = '#111'; cx.fill(); });
+      cv.addEventListener('pointermove', function(ev){ if (!on) return; ev.preventDefault(); const p = pos(ev); cx.beginPath(); cx.moveTo(last.x, last.y); cx.lineTo(p.x, p.y); cx.stroke(); last = p; grow(p); });
+      const up = function(){ on = false; };
+      cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); cv.addEventListener('pointerleave', up);
+      const end = function(v){ if (dr.parentNode) dr.parentNode.removeChild(dr); cb(v); };
+      dr.querySelector('[data-a="clr"]').addEventListener('click', function(){ cx.clearRect(0, 0, cv.width, cv.height); box = null; });
+      dr.querySelector('[data-a="no"]').addEventListener('click', function(){ end(null); });
+      dr.querySelector('[data-a="yes"]').addEventListener('click', function(){
+        if (!box || (box.x1 - box.x0 < 12 * dpr && box.y1 - box.y0 < 12 * dpr)) { tell('서명을 써 주세요.'); const h = dr.querySelector('div > div'); if (h) { h.textContent = '서명을 써 주세요 — 아래 칸에 손가락·펜·마우스로'; h.style.color = '#8a2a1c'; } return; }
+        const pad = 6 * dpr, x = Math.max(0, box.x0 - pad), y = Math.max(0, box.y0 - pad), w = Math.min(cv.width, box.x1 + pad) - x, h = Math.min(cv.height, box.y1 + pad) - y;
+        const c2 = document.createElement('canvas'); c2.width = Math.round(w); c2.height = Math.round(h);
+        c2.getContext('2d').drawImage(cv, x, y, w, h, 0, 0, c2.width, c2.height);
+        end(c2.toDataURL('image/png'));
+      });
+    }
+    document.body.appendChild(ov);
+    document.addEventListener('keydown', onKey, true);
+    window.addEventListener('resize', fitText);
+    setTimeout(fitText, 60);
+  });
+}
+// 쪽 그림에 서명·고른 표시·적은 글을 올리고, 끝에 서명 기록 쪽을 붙여 PDF로
+async function rwSignCompose_(pack, got, rec){
+  const { jsPDF } = window.jspdf;
+  const pdf = new jsPDF('p', 'mm', 'a4');
+  for (let i = 0; i < pack.pages.length; i++) {
+    const im = await rwSignImg_(pack.pages[i]);
+    const cv = document.createElement('canvas'); cv.width = im.naturalWidth; cv.height = im.naturalHeight;
+    const cx = cv.getContext('2d'), k = cv.width / 210;
+    cx.drawImage(im, 0, 0);
+    for (let si = 0; si < pack.spots.length; si++) {
+      const s = pack.spots[si]; if (s.p !== i) continue;
+      if (s.k === 'sign' && got.sigs[si]) {
+        const sg = await rwSignImg_(got.sigs[si]);
+        const sc = Math.min(s.w * k / sg.naturalWidth, s.h * k / sg.naturalHeight), w = sg.naturalWidth * sc, h = sg.naturalHeight * sc;
+        cx.drawImage(sg, s.x * k + (s.w * k - w) / 2, s.y * k + (s.h * k - h) / 2, w, h);
+      } else if (s.k === 'pick' && got.picks[si] != null) {
+        const o = (s.opts || [])[got.picks[si]];
+        if (o) { cx.fillStyle = '#111'; cx.font = 'bold ' + Math.round(o.bs * k * 1.25) + 'px "Malgun Gothic",sans-serif'; cx.textBaseline = 'middle'; cx.textAlign = 'center'; cx.fillText('✓', (o.bx + o.bs / 2) * k, (o.by + o.bs / 2) * k); }
+      } else if (s.k === 'text' && got.texts[si]) {
+        const fs = Math.min(s.h * 0.58, 4.2) * k; cx.fillStyle = '#111'; cx.textAlign = 'left'; cx.textBaseline = 'middle';
+        cx.font = Math.round(fs) + 'px "Malgun Gothic","Noto Sans KR",sans-serif';
+        cx.fillText(got.texts[si], (s.x + 1) * k, (s.y + s.h / 2) * k, (s.w - 2) * k);
+      }
+    }
+    if (i) pdf.addPage();
+    pdf.addImage(cv.toDataURL('image/jpeg', 0.88), 'JPEG', 0, 0, 210, 297);
+  }
+  // 서명 기록 쪽 — 글을 그림으로(한글 글꼴을 PDF에 싣지 않아도 되게)
+  const W = 1240, H = 1754, rc = document.createElement('canvas'); rc.width = W; rc.height = H;
+  const c = rc.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, W, H); c.fillStyle = '#111'; c.textBaseline = 'top';
+  const F = '"Malgun Gothic","Noto Sans KR",sans-serif';
+  c.font = 'bold 44px ' + F; c.fillText('서명 기록', 110, 120);
+  c.fillStyle = '#c9a227'; c.fillRect(110, 186, W - 220, 4); c.fillStyle = '#111';
+  let y = 230;
+  rec.rows.forEach(function(r){
+    c.font = 'bold 26px ' + F; c.fillStyle = '#555'; c.fillText(r[0], 110, y);
+    c.font = '26px ' + F; c.fillStyle = '#111';
+    const words = String(r[1] || '').split(''); let ln = '', x0 = 380;
+    for (let q = 0; q < words.length; q++) { if (c.measureText(ln + words[q]).width > W - x0 - 110) { c.fillText(ln, x0, y); y += 40; ln = ''; } ln += words[q]; }
+    c.fillText(ln, x0, y); y += 58;
+  });
+  const firstSig = Object.keys(got.sigs)[0];
+  if (firstSig != null) {
+    const sg = await rwSignImg_(got.sigs[firstSig]);
+    c.font = 'bold 26px ' + F; c.fillStyle = '#555'; c.fillText('서명', 110, y + 10);
+    const bw = 420, bh = 170, sc = Math.min(bw / sg.naturalWidth, bh / sg.naturalHeight);
+    c.strokeStyle = '#bbb'; c.lineWidth = 2; c.strokeRect(380, y, bw, bh);
+    c.drawImage(sg, 380 + (bw - sg.naturalWidth * sc) / 2, y + (bh - sg.naturalHeight * sc) / 2, sg.naturalWidth * sc, sg.naturalHeight * sc);
+    y += bh + 50;
+  }
+  c.font = '22px ' + F; c.fillStyle = '#777';
+  c.fillText('이 쪽은 이음세무컨설팅 넥스가 서명을 받은 때에 만든 기록입니다. 앞쪽 문서의 내용은 서명 전과 같습니다.', 110, H - 150);
+  pdf.addPage(); pdf.addImage(rc.toDataURL('image/jpeg', 0.9), 'JPEG', 0, 0, 210, 297);
+  return pdf;
+}
+async function rwSignHere_(){
+  await rwSfSettle_();
+  const d = getSelected(); if (!d) return;
+  const src = document.getElementById('renderOut');
+  const kind = rwSignKind_(d, src);
+  if (!kind) { showToast('서명 받기는 수임계약서·위임장·위임해지·관청 서식·의뢰인 서식에서만 씁니다(미리보기가 계약서·서식 모양일 때).', 'warning'); return; }
+  if (typeof html2canvas === 'undefined' || typeof window.jspdf === 'undefined') { showToast('PDF 생성 라이브러리를 불러오지 못했습니다.', 'error'); return; }
+  const c = rwGetSelectedCase_();
+  if (c && d.caseId && d.caseId !== c.id) { showToast('이 문서는 다른 사건의 문서입니다 — 위 사건 칸을 확인하세요.', 'warning'); return; }
+  let base = String(d.driveBaseName_ || d.name || '문서').replace(/\.(md|html?|htm|pdf|docx?)$/i, '');
+  const label = base.split('_')[0] || base;
+  try {
+    let seal = null;
+    if (kind === 'contract') { try { seal = await callGas('eum_admin', { op: 'seal' }); } catch (e) { seal = null; } }
+    const filled = c ? await rwSignPrefill_(d, c, kind) : [];
+    // 위 성명 칸을 이미 적었으면 서명 줄의 「고객 성명」 빈 칸도 같은 이름으로(같은 사실을 두 번 적게 하지 않는다)
+    {
+      const S0 = rwSfSrc_(), nm0 = rwSignWho_(S0.mi.value || '');
+      const tag0 = '⚠[확인필요: 고객 성명]';
+      if (nm0 && S0.lines.some(function(l){ return l.indexOf(tag0) >= 0; })) {
+        S0.lines = S0.lines.map(function(l){ return l.split(tag0).join(nm0); });
+        rwSfPut_(S0); await rwSfSettle_();
+      }
+    }
+    if (!(await rwSignLeftoverAsk_(d, kind, filled, true))) return;
+    let mdNow = (document.getElementById('mdInput') || {}).value || d.md || '';
+    let who = rwSignWho_(mdNow) || (c ? String(c.고객명 || '').trim() : '');
+    if (!who) {
+      const w = await nxPrompt_('서명하실 분 성함을 적어 주세요 — 서명본 파일 이름과 서명 기록에 들어갑니다.', '', '서명 받기');
+      if (w === null) return;
+      who = String(w).replace(/[\\/:*?"<>|]/g, '').trim();
+      if (!who) { showToast('성함을 적어야 서명본 이름을 정할 수 있습니다.', 'warning'); return; }
+    }
+    // 사건 문서면 고객에게 보일 판과 원본이 같게 먼저 저장(이음챗 서명과 같은 차례)
+    let saved = 'none';
+    if (currentDriveFileId_() || pendingSaveFolderId) {
+      if (mdNow !== d.rwDriveSaved_) { await saveToDrive(); saved = d.rwDriveSaved_ === mdNow ? 'ok' : 'fail'; if (d.driveBaseName_) base = String(d.driveBaseName_).replace(/\.(md|html?|htm|pdf|docx?)$/i, ''); }
+      else saved = 'same';
+    }
+    showToast('서명할 문서를 만드는 중…', 'info');
+    const pack = kind === 'contract' ? await rwSignPackContract_(seal) : await rwSignPackForm_();
+    if (!pack.pages.length) throw new Error('쪽 그림을 만들지 못했습니다');
+    if (!pack.spots.some(function(s){ return s.k === 'sign'; })) throw new Error('서명 자리를 찾지 못했습니다(서명란이 있는 문서인지 보세요)');
+    // 서명 전 문서의 고유값 — 쪽 그림을 그대로 묶은 PDF
+    const { jsPDF } = window.jspdf;
+    const pre = new jsPDF('p', 'mm', 'a4');
+    pack.pages.forEach(function(u, i){ if (i) pre.addPage(); pre.addImage(u, 'JPEG', 0, 0, 210, 297); });
+    let hash = ''; try { hash = rwSignHex_(await crypto.subtle.digest('SHA-256', pre.output('arraybuffer'))); } catch (e) { hash = ''; }
+    const got = await rwSignPad_(pack, { label: label, who: who });
+    if (!got) { showToast('서명 받기를 그만두었습니다.', 'info'); return; }
+    const now = new Date(), p2 = function(n){ return (n < 10 ? '0' : '') + n; };
+    const when = now.getFullYear() + '-' + p2(now.getMonth() + 1) + '-' + p2(now.getDate()) + ' ' + p2(now.getHours()) + ':' + p2(now.getMinutes()) + ':' + p2(now.getSeconds());
+    const rows = [['문서', label + (base !== label ? ' (' + base + ')' : '')], ['서명 방식', '대면 서명 — 세무사와 마주 앉아 세무사의 화면에 직접 서명'], ['서명한 분', who], ['서명한 때', when], ['동의', '내용을 끝까지 확인했고 이 화면의 서명이 본인 서명임에 동의함(체크)'], ['쪽 수', pack.pages.length + '쪽'], ['사건', c ? String(c.사건명 || c.고객명 || '') : '사건 없음(상담)']];
+    const picked = Object.keys(got.picks).map(function(si){ const s = pack.spots[si]; return (s.label || '') + ' → ' + ((s.opts || [])[got.picks[si]] || {}).t; });
+    if (picked.length) rows.push(['고른 칸', picked.join(' / ')]);
+    const wrote = Object.keys(got.texts).map(function(si){ return (pack.spots[si].label || '') + ': ' + got.texts[si]; });
+    if (wrote.length) rows.push(['직접 적은 칸', wrote.join(' / ')]);
+    if (hash) rows.push(['서명 전 문서 고유값', hash]);
+    rows.push(['받은 기기', String(navigator.userAgent || '').slice(0, 110)]);
+    showToast('서명본을 만드는 중…', 'info');
+    const pdf = await rwSignCompose_(pack, got, { rows: rows });
+    const body = { op: 'signHere', doc: base, kind: kind, name: who, hash: hash, pages: pack.pages.length, ua: String(navigator.userAgent || '').slice(0, 120), pdf: rwArrayBufferToBase64_(pdf.output('arraybuffer')) };
+    if (c) body.caseId = c.id; else body.md = mdNow;
+    const res = await callGas('eum_admin', body);
+    if (!res || res.success === false) throw new Error((res && res.error) || '서명본을 저장하지 못했습니다');
+    d.signedName_ = res.name; await persist();
+    if (c) { try { rwRenderCaseReports_(c.id); } catch (e) {} }
+    const msg = '서명본을 저장했습니다.\n\n· 파일: ' + res.name + '\n· 자리: ' + res.where + (res.mdId ? '\n· 원문(.md)도 같은 자리에 함께 두었습니다.' : '') + (saved === 'ok' ? '\n· 원본(드라이브)에도 저장했습니다.' : saved === 'fail' ? '\n· 원본 저장은 못 했습니다(💾로 저장하세요).' : '');
+    const pick = await nxDialog_({ title: '서명 받기', message: msg, buttons: [{ label: '서명본 보기', value: 'open', className: 'save-btn' }, { label: '닫기', value: '', className: 'ghost-btn', isCancel: true }] });
+    if (pick === 'open' && res.fileId) window.open('https://drive.google.com/file/d/' + res.fileId + '/view', '_blank', 'noopener');
+  } catch (err) {
+    showToast('서명 받기 실패: ' + nxErrText_(err), 'error');
+  }
+}
+
+// (마) 빨리 닿는 길 — 넥스 명령 「/비과세확인」·「/상담확인」과 예약 줄 단추가 부른다. o: { nontax, caseId(없으면 사건 없이), name, phone }
+function rwQuickConsult_(o){
+  o = o || {};
+  if (typeof goToView_ === 'function') goToView_('reportwriter');
+  const go = function(){
+    const sel = document.getElementById('rwCaseSelect');
+    const cid = o.caseId && rwCases_.some(function(x){ return x.id === o.caseId; }) ? o.caseId : '';
+    if (sel && sel.value !== cid) { sel.value = cid; rwRenderCaseReports_(cid); }
+    rwSformSide_ = 'client';
+    return createNewDoc('sform', { sform: '상담확인서', nontax: o.nontax == null ? null : !!o.nontax, quick: true, fill: (o.name || o.phone) ? { name: o.name || '', phone: o.phone || '' } : null });
+  };
+  return (rwCasesLoadPromise_ || rwInitCaseBar_() || Promise.resolve()).then(go, go);
 }
 
 function openInNewWindow(){
@@ -56409,6 +56936,10 @@ document.getElementById('dlPrintPdf').addEventListener('click', () => {
   document.getElementById('downloadPopup').classList.remove('show');
   if (!rwLeftMarksOk_('파일로 저장')) return;
   downloadAsPrintPdf();
+});
+document.getElementById('dlSignHere').addEventListener('click', () => {
+  document.getElementById('downloadPopup').classList.remove('show');
+  rwSignHere_();
 });
 document.getElementById('dlSign').addEventListener('click', () => {
   document.getElementById('downloadPopup').classList.remove('show');
@@ -56480,7 +57011,7 @@ function rwInitCaseBar_(){
     return rwCases_;
   }).catch(function(){ return rwCases_; });
   sel.addEventListener('change', function(){
-    rwRenderCaseReports_(sel.value);
+    rwRenderCaseReports_(sel.value); // 사건 없이 만든 문서의 「이 사건으로 가져오기」 물음은 rwRenderCaseReports_ 안에서
   });
   // [2026.10.31] 세무사님 "이사건다른화면 콤보가 있는데, 처리개요버튼이 있는 것은 기능중복" / "사건콤보와 굳이 떼어 놓을 필요가 없어 보인다" — ↩ 처리개요 단추를 빼고 "↪ 이 사건 다른 화면"(처리개요 포함)을 사건 고르는 칸 바로 뒤에
   // 이동 전 드라이브 미저장 확인([2026.09 버그수정] — 화면을 떠나는 순간 beforeunload 경고는 못 뜬다)은 그대로
@@ -56509,6 +57040,13 @@ function rwRenderCaseReports_(caseId){
   if (!caseId){ box.innerHTML = ''; rwCaseFileOptions_ = []; rwActiveCaseSubfolders_ = null; refreshDocSelect(); return; }
   var c = rwCases_.filter(function(x){ return x.id === caseId; })[0];
   if (!c){ box.innerHTML = ''; rwCaseFileOptions_ = []; rwActiveCaseSubfolders_ = null; refreshDocSelect(); return; }
+  // [2026-12-09] 사건 없이 만든 문서가 열려 있으면 감추기 전에 「이 사건으로 가져오기」를 한 번 여쭌다 — 사건이 바뀌는 길(위 사건 칸·이 화면 사건 칸·다른 화면에서 넘어옴)이 모두 여기를 지난다
+  var d0 = getSelected();
+  if (d0 && d0.noCaseNew_ && !d0.caseId && String(d0.id || '').indexOf('drive-') !== 0) {
+    var again = function(){ if (d0.noCaseNew_) delete d0.noCaseNew_; rwRenderCaseReports_(caseId); };
+    rwAdoptAsk_(caseId).then(again, again);
+    return;
+  }
   box.textContent = '불러오는 중…';
   rwActiveCaseSubfolders_ = null; // 조회 끝날 때까지는 엉뚱한 사건에 연결되지 않도록 비워둔다
   // [2026.11.25] 앞 사건 문서 목록도 같이 비운다 — 예전엔 새 목록이 올 때까지 앞 사건 문서가 이 사건 문서처럼 남았다
@@ -56559,6 +57097,14 @@ function rwRenderCaseReports_(caseId){
         caseFolderId: sub.caseFolderId || '', // [2026.11.26] HTML을 「보고서」 밖에 둘 때 폴더 고르기 창이 이 사건 폴더에서 시작
         saveFileName: String(c.사건명 || '').trim()
       };
+      // [2026-12-09] 이 사건의 저장 전 문서가 열려 있는데 저장할 폴더가 아직 안 이어졌으면 지금 잇는다(사건 없이 만들어 가져온 문서·폴더 목록보다 먼저 만든 문서 — 💾가 꺼져 있던 것)
+      (function(){
+        var dd = getSelected();
+        if (dd && dd.caseId === caseId && String(dd.id || '').indexOf('drive-') !== 0 && !pendingSaveFolderId) {
+          pendingSaveFolderId = sub.internalFolderId; pendingPublishFolderId = sub.reportFolderId; pendingSaveFolderName = rwActiveCaseSubfolders_.saveFileName;
+          updateSaveToDriveButton(); if (typeof updatePublishButton === 'function') updatePublishButton();
+        }
+      })();
 
       var options = [];
       var mdBases = {};
@@ -71121,7 +71667,9 @@ function bizAdjCalc(i) {
         <li><b>고객에게 전달하려면</b>: 💾로 저장한 뒤 📤(발행)으로 완성본(.html)을 사건 「보고서」 폴더에 만들고, <b>이음챗</b>에서 그 고객 방을 열어 📎 파일 보내기로 보냅니다.</li>
         <li><b>자문보고서를 슬라이드(파워포인트)로도 만들려면</b> <i>(지금은 자문보고서만 가능, 시험 단계)</i>: ① 먼저 💾로 저장합니다 → ② 🖥 버튼을 누릅니다 → ③ 새로 뜨는 링크로 슬라이드를 확인합니다 → ④ 파워포인트로 받고 싶으면 그 슬라이드 화면에서 "파일 > 다운로드 > Microsoft PowerPoint"를 누릅니다.</li>
         <li><b>파일로 저장하려면</b>: ⬇을 누르고 DOC·HTML·보기용 PDF·인쇄용 PDF 중 고릅니다 — 원본 문서와 같은 사건 「보고서」 폴더에 「원본이름.확장자」로 저장됩니다(같은 이름이 있으면 새 내용으로 바뀜). HTML은 「보고서」 폴더에 두면 고객 발행본으로 읽혀, 📤 발행 또는 다른 폴더 고르기를 여쭙니다. 사건에 연결되지 않은 새 문서는 저장할 폴더를 고르게 합니다. 「종이 인쇄」는 브라우저 인쇄 창입니다(여기서 PDF로 저장하면 PC 폴더를 묻습니다 — 사건 폴더에 남기려면 「인쇄용 PDF」).</li>
-        <li><b>수임계약서·위임장에 고객 서명을 받으려면</b>: ⬇ → 「✍ 이음챗으로 서명 받기」 — 차례는 아래 <a href="#help-esign">✍ 계약서·위임장 서명 받기</a>.</li>
+        <li><b>수임계약서·위임장에 고객 서명을 받으려면</b>: ⬇ → 「✍ 이음챗으로 서명 받기」 — 차례는 아래 <a href="#help-esign">✍ 계약서·위임장 서명 받기</a>. 마주 앉은 자리라면 ⬇ → 「✍ 여기서 서명 받기」로 이 화면에 바로 받습니다.</li>
+        <li><b>상담확인서(1세대 1주택 비과세 확인)</b>: ＋ → 「의뢰인 서식 만들기」 → 수임 전 → 상담확인서에서 「1세대 1주택 비과세 상담」을 고르면 양도 주택·세대·다른 주택·보유와 거주·해당 사항을 체크로 받는 칸이 들어갑니다(「그 밖의 상담」은 예전 모양). 빨리 여는 길 — 넥스 창에 「/비과세확인」·「/상담확인」(0원), 예약·상담 목록 확정 줄의 「상담확인서」 단추(이름·연락처가 채워짐). 사건을 고르지 않아도 만들 수 있고, 나중에 사건을 고르면 「이 사건으로 가져오기」를 한 번 여쭙니다.</li>
+        <li><b>서식 칸은 미리보기에서 바로 채웁니다</b>(관청 서식·의뢰인 서식 모두): 노란 칸·점선 칸을 누르면 입력칸이 열립니다 — Enter·Tab 다음 칸, Shift+Enter 줄바꿈, Esc 그만둠. 네모 [ ]는 누르면 [√], 다시 누르면 [ ]. 이미 적은 칸도 누르면 고칩니다(Alt+누르면 칸 원문 전체).</li>
       </ul>
     </section>
 
@@ -71159,7 +71707,7 @@ function bizAdjCalc(i) {
       <ul>
         <li><b>고객이 서명하기 전에 고칠 것이 생기면</b>: 문서를 고친 뒤 「이음챗으로 서명 받기」를 다시 누르면 같은 문서의 옛 요청은 저절로 거두고 새로 보냅니다(고객 방 옛 카드는 「세무사가 거둔 요청입니다」). 이음챗 화면 서명 카드의 「거두기」로 먼저 거둘 수도 있습니다.</li>
         <li><b>고객이 서명한 뒤</b>에는 서명본을 고칠 수 없습니다 — 고친 문서로 서명을 다시 받습니다.</li>
-        <li><b>마주 앉아 받을 때</b>: 휴대폰·태블릿 메뉴 「현장 › ✍ 서명 받기」(<a href="#help-field">현장 도구</a>)로 그 자리에서 받습니다.</li>
+        <li><b>마주 앉아 받을 때</b>: 문서를 연 채 ⬇ → 「✍ 여기서 서명 받기」 — 이 화면(태블릿·휴대폰·PC)에 고객이 바로 서명합니다. 동의 체크와 서명이 끝나면 서명본(끝에 서명 기록 쪽)이 저장됩니다 — 사건 문서는 그 사건 「보고서」에 「문서_성명_날짜_서명본.pdf」, 사건 없는 상담 고객은 「1 상담사건/상담확인서」에 서명본과 원문을 함께. 이음챗 방이 없어도 됩니다. 빈 쪽에 서명만 받으려면 휴대폰·태블릿 메뉴 「현장 › ✍ 서명 받기」(<a href="#help-field">현장 도구</a>).</li>
       </ul>
     </section>
 
@@ -75759,6 +76307,9 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     // [2026-12-01 짐 줄이기 ㉤] 위임장·위임해지 — 넥스 없이 GAS가 바로(0원). 말로 「위임장 만들어」·「위임장도 작성하여 보고서폴더에 저장하라」도 같은 일
     { id: 'poa', name: '위임장', alias: ['위임장만들기'], says: ['위임장 만들', '위임장을 만들', '위임장도 만들', '위임장 작성', '위임장을 작성', '위임장도 작성'], kind: 'gas', run: 'poa', need: 'case', desc: '세무조사 위임장 만들기 — 「보고서」 폴더에 저장(보고서 탭 「위임장 만들기」와 같음)' },
     { id: 'poarevoke', name: '위임해지', alias: ['위임해지만들기'], says: ['위임해지 만들', '위임해지를 만들', '위임해지 작성', '위임해지를 작성', '위임해지서'], kind: 'gas', run: 'poarevoke', need: 'case', desc: '세무조사 위임해지 만들기 — 「보고서」 폴더에 저장' },
+    // [2026-12-09] 상담확인서 빨리 닿는 길(세무사님 「만들기 과정을 다시한번 점검해 봐라. 어제 여의치 않아서 그냥 백지에 자필로 받았다」 → 「권커푸배」) — 넥스 없이 화면이 바로(0원). 보고서 탭 rwQuickConsult_
+    { id: 'nontax', name: '비과세확인', alias: ['비과세확인서', '비과세상담'], says: ['비과세 확인서 만들', '비과세 확인서 작성', '비과세 상담확인서', '비과세 상담 확인서', '비과세 확인서 열'], kind: 'gas', run: 'nontax', need: '', desc: '상담확인서를 1세대 1주택 비과세 확인 칸이 든 채로 열기 — 칸을 눌러 채우고 「✍ 여기서 서명 받기」' },
+    { id: 'consult', name: '상담확인', alias: ['상담확인서'], says: ['상담확인서 만들', '상담 확인서 만들', '상담확인서 작성', '상담 확인서 작성', '상담확인서 열'], kind: 'gas', run: 'consult', need: '', desc: '상담확인서 열기(비과세 칸 없이) — 칸을 눌러 채우고 「✍ 여기서 서명 받기」' },
     { id: 'nex', name: '넥스', alias: [], says: [], kind: 'nex', run: 'nexdirect', need: '', desc: '바로 처리 짐작 없이 뒤의 말을 그대로 넥스에게' }
   ];
   var NXAI_CMD_KIND_ID_ = { open: 'open', today: 'today', bookings: 'bookings', logs: 'logs', checklist: 'checklist', client_info: 'contact', case_status: 'status', deadlines: 'deadline', active: 'active', autocalc: 'autocalc', caseproc: 'proc', poa: 'poa', poarevoke: 'poarevoke' };
@@ -75981,6 +76532,14 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
         return { md: '**위하고 공식 답** — 「' + q + '」(위하고 T 고객센터·위하고 고객센터, 맞는 것부터 ' + hits.length + '개)\n\n' + hits.map(function(a, i){ return (i + 1) + '. **' + String(a.t).replace(/\*/g, '＊') + '** (' + a.g + ' · ' + a.d + ')\n   ' + String(a.a).replace(/\*/g, '＊').slice(0, i ? 160 : 500) + (String(a.a).length > (i ? 160 : 500) ? '…' : ''); }).join('\n\n') + '\n\n그림이 든 원문은 아래 단추로 엽니다.', note: '[⚡명령 /위하고] 위하고 공식 답 ' + hits.length + '개',
           choices: hits.map(function(a, i){ var u = wkbUrlC_(kb, a); return { label: '원문 ' + (i + 1) + ' 열기', run: function(){ try { window.open(u, '_blank', 'noopener'); } catch (e) {} return null; } }; }) };
       });
+    });
+    // [2026-12-09] /비과세확인·/상담확인 — 상담확인서를 보고서 탭에 바로 연다(지금 대화가 사건 대화면 그 사건으로, 아니면 사건 없이)
+    if (c.run === 'nontax' || c.run === 'consult') return local(function(){
+      if (typeof rwQuickConsult_ !== 'function') return { md: '이 판에는 상담확인서 바로 열기가 없습니다 — 보고서 탭 「＋」 › 「의뢰인 서식 만들기」에서 여세요.', note: '[⚡명령 /' + c.name + '] 바로 열기 없음' };
+      var nt = c.run === 'nontax', cid = (nxAiConv && nxAiConv.caseId) || '', cnm = (nxAiConv && nxAiConv.caseName) || '';
+      setTimeout(function(){ try { rwQuickConsult_({ nontax: nt, caseId: cid }); } catch (e) {} }, 0);
+      return { md: '상담확인서' + (nt ? '(1세대 1주택 비과세 확인 칸)' : '') + '를 보고서 탭에 열었습니다' + (cid ? ' — **' + cnm + '** 사건, 고객 칸은 고객관리 값으로 채웁니다' : ' — 사건 없이') + '. 서식에서 칸을 눌러 채우고, 「⬇」 › 「✍ 여기서 서명 받기」로 서명을 받으세요.',
+        say: '상담확인서를 열었습니다.', note: '[⚡명령 /' + c.name + '] 상담확인서 열기' + (cid ? ' — ' + cnm : '') };
     });
     if (c.run === 'nexdirect'){
       if (!args){ nxAiToast_('넥스에게 할 말을 /' + c.name + ' 뒤에 적어 주세요.'); return; }

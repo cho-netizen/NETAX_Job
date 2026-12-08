@@ -193,6 +193,30 @@ ok(r.success && r.b64 === 'AQID', '드라이브 주소로 도장 바꿈·그림 
 ctx.eumAdmin_({ op: 'sealSet', reset: true });
 ok(ctx.eumSealFid_() === ctx.EUM_SEAL_DEFAULT_FID_, '기본 도장으로 되돌림');
 
+// 7-2) [2026-12-09] 여기서 서명 받기(signHere) — 마주 앉아 받은 서명본 저장. 사건 없으면 「1 상담사건/상담확인서」에 서명본 + 원문, 사건이면 그 사건 「보고서」·처리 기록
+{
+  const fd0 = ctx.Utilities.formatDate;
+  ctx.Utilities.formatDate = (d, tz, f) => { const x = new Date(d.getTime() + 9 * 3600000).toISOString(); return f === 'yyyyMMdd' ? x.slice(0, 4) + x.slice(5, 7) + x.slice(8, 10) : f === 'HHmm' ? x.slice(11, 13) + x.slice(14, 16) : fd0(d, tz, f); };
+  const consult = mkFolder('1 상담사건'); ctx.getConsultSharedFolder_ = () => consult;
+  vm.runInContext("var WORK_CONSULT_SHARED_FOLDER_NAME_ = '1 상담사건';", ctx);
+  const pdfB = b64(Buffer.from('%PDF-1.4 signed here'));
+  const inDir = (fo) => Object.values(files).filter(f => f.parent === fo.id && !f.trashed);
+  r = ctx.eumAdmin_({ op: 'signHere', doc: '상담확인서', kind: 'sform', name: '홍 길동', pdf: b64(Buffer.from('not a pdf')) });
+  ok(r.success === false, '여기서 서명 — PDF가 아니면 거절');
+  r = ctx.eumAdmin_({ op: 'signHere', doc: '상담확인서', kind: 'sform', name: '박상담', pdf: pdfB, md: '# 상담 확인서\n본문' });
+  const dir = Object.values(folders).filter(f => f.parentId === consult.id && f.name === '상담확인서')[0];
+  ok(r.success && /^상담확인서_박상담_\d{8}_서명본\.pdf$/.test(r.name) && dir && inDir(dir).length === 2 && !!r.mdId, '여기서 서명 — 사건 없으면 「1 상담사건/상담확인서」에 서명본 + 원문(.md) · 이름 상담확인서_성명_날짜_서명본.pdf');
+  const r2 = ctx.eumAdmin_({ op: 'signHere', doc: '상담확인서', kind: 'sform', name: '박상담', pdf: pdfB, md: 'x' });
+  ok(r2.success && r2.name !== r.name && inDir(dir).length === 4, '여기서 서명 — 같은 날 같은 분이 또 서명해도 앞 서명본을 덮어쓰지 않음');
+  const logN = logs.length, repN = Object.values(files).filter(f => /_서명본\.pdf$/.test(f.name)).length;
+  r = ctx.eumAdmin_({ op: 'signHere', caseId: 'C1', doc: '상담확인서', kind: 'sform', name: '홍길동', pdf: pdfB, md: '사건이면 원문은 따로 안 둠' });
+  const rep = Object.values(folders).filter(f => f.parentId === caseFolder.id && f.name === '보고서')[0];
+  ok(r.success && !r.mdId && rep && inDir(rep).some(f => f.name === r.name) && logs.length === logN + 1 && /대면 서명/.test(logs[logs.length - 1].what), '여기서 서명 — 사건이면 그 사건 「보고서」에 서명본 · 처리 기록 한 줄 · 원문은 따로 안 둠');
+  r = ctx.eumAdmin_({ op: 'signHere', caseId: 'NOPE', doc: '상담확인서', kind: 'sform', name: '홍길동', pdf: pdfB });
+  ok(r.success === false && Object.values(files).filter(f => /_서명본\.pdf$/.test(f.name)).length === repN + 1, '여기서 서명 — 없는 사건이면 거절(파일 안 만듦)');
+  ctx.Utilities.formatDate = fd0;
+}
+
 // 8) 바깥으로 보내는 길 없음(0원)
 const src = fs.readFileSync(path.join(G, 'EumSign.js'), 'utf8');
 ok(src.indexOf('UrlFetchApp') === -1 && src.indexOf('nxChatRound_') === -1, '서명 길에 바깥 서비스·넥스(AI) 호출 없음');

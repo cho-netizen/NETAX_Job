@@ -529,6 +529,15 @@
   .doc-sform .sf-note{ font-size:.89em; margin:0.8mm 0; padding-left:3.4mm; text-indent:-3.4mm; }
   .doc-sform .sf-sign{ display:inline-block; min-width:22mm; text-align:right; color:#555; font-size:.91em; }
   .doc-sform .sf-gap{ height:3mm; }
+  .doc-sform .sf-fill{ display:inline-block; min-width:14mm; min-height:1em; border-bottom:0.5pt dotted #999; vertical-align:baseline; }
+  .doc-sform .sf-cb{ white-space:nowrap; } .doc-sform .sf-cb.on{ font-weight:700; }
+  /* [2026-12-09] 칸 눌러 채우기(보고서 탭 미리보기에서만 — PDF·서명본을 굳히는 사본에는 sf-live가 없어 이 표시가 안 나온다) */
+  .doc-sform.sf-live .nxf-need, .doc-sform.sf-live .sf-fill, .doc-sform.sf-live .sf-cb, .doc-sform.sf-live td[data-sc], .doc-sform.sf-live .sf-r[data-sc]{ cursor:pointer; }
+  .doc-sform.sf-live .sf-fill:empty::before{ content:attr(data-ph); color:#b5b0a3; font-size:.86em; }
+  .doc-sform.sf-live .sf-fill{ background:#fbf8ee; } .doc-sform.sf-live .sf-cb:hover, .doc-sform.sf-live .nxf-need:hover, .doc-sform.sf-live .sf-fill:hover{ outline:1.5px solid #c9a227; outline-offset:1px; }
+  .doc-sform.sf-live td[data-sc]:hover{ background:#fdfbf3; }
+  .doc-sform .sf-ed{ font:inherit; color:#000; border:1.5px solid #c9a227; border-radius:3px; background:#fffdf5; padding:1px 4px; box-sizing:border-box; max-width:100%; }
+  .doc-sform textarea.sf-ed{ display:block; width:100%; min-height:3.2em; resize:vertical; }
   .doc-sform .nxf-need{ font-size:.91em; } .doc-sform table.sf-t + table.sf-t{ margin-top:-1.6mm; border-top:none; }
 
   /* =========================================================
@@ -961,7 +970,7 @@ const NX_SFORMS_ = [
   { label: '사업자단위과세포기신고서', group: '부가가치세', src: '부가가치세법 시행규칙 별지 제12호서식', up: /사업자단위|기장|부가|사업장/ },
   { label: '주사업장총괄납부신청포기신고서', group: '부가가치세', src: '부가가치세법 시행규칙 별지 제35호서식(개정 2023. 3. 20.) — 신청·포기', up: /총괄납부|주사업장|기장|부가|사업장/ },
   { label: '보수견적서', group: '수임 전', side: 'client', src: '이음세무컨설팅 서식(보수 금액은 세무사님이 적음)', up: null },
-  { label: '상담확인서', group: '수임 전', side: 'client', src: '이음세무컨설팅 서식', up: /상담|자문/ },
+  { label: '상담확인서', group: '수임 전', side: 'client', src: '이음세무컨설팅 서식 · 1세대 1주택 비과세 확인 칸', up: /상담|자문|양도/ }, // [2026-12-09] 양도 사건에서도 맨 위에(비과세 상담)
   { label: '개인정보수집이용동의서', group: '수임 때', side: 'client', src: '이음세무컨설팅 서식 — 개인정보 보호법 제15조·제17조·제22조·제24조', up: null },
   { label: '홈택스수임동의안내문', group: '수임 때', side: 'client', src: '이음세무컨설팅 서식(서명 없음)', up: /신고|기장|부가|종합소득|법인세|성실|사업장현황/ },
   { label: '자료요청서', group: '진행 중', side: 'client', src: '이음세무컨설팅 서식(서명 없음)', up: null },
@@ -1320,9 +1329,16 @@ function nxFormZoom_(out){
 //   ⚠[확인필요: 칸] = 노란 표시(아직 안 채운 칸)
 // ============================================================
 function nxSformIs_(src){ return /<!--\s*서식표\s*[:：]/.test(String(src || '')); }
-function nxSformInl_(t){
+// [2026-12-09] 서식 칸 눌러 채우기(세무사님 「만들기 과정을 다시한번 점검해 봐라. 어제 여의치 않아서 그냥 백지에 자필로 받았다」 → 계획서 나 「권커푸배」)
+//  칸마다 원문의 줄 번호(data-sl)와 그 줄에서 몇 번째 표시인지(data-sn)를 달아 둔다 — 보고서 탭이 눌린 칸을 원문의 그 자리로 되돌려 적는다(rwSfEdit_).
+//  ⚠[확인필요: 칸] = 꼭 채울 칸(노랑) · {적기:칸} = 적어도 되고 비워도 되는 칸(점선 — 종이에는 빈 줄) · [ ]·[x] = 누르면 바뀌는 네모(원본 서식 모양대로 [ ]·[√])
+const NX_SF_NEED_RE_ = /⚠\[확인필요:\s*([^\]]+)\]/g, NX_SF_FILL_RE_ = /\{적기:\s*([^}]*)\}/g, NX_SF_CB_RE_ = /\[( {1,3}|x|X|v|V|√|✓)\](?!\s*표[시를])/g; // 「[√]표시하고」 같은 작성방법 글 속 글자는 네모로 보지 않는다
+function nxSformInl_(t, ctx){
+  const at = function(k){ if (!ctx) return ''; ctx[k] = (ctx[k] || 0) + 1; return ' data-sl="' + ctx.l + '" data-sn="' + (ctx[k] - 1) + '"'; };
   return nxMdEsc_(t).replace(/&lt;br\s*\/?&gt;/gi, '<br>')
-    .replace(/⚠\[확인필요:\s*([^\]]+)\]/g, '<span class="nxf-need">$1</span>')
+    .replace(NX_SF_NEED_RE_, function(m, name){ return '<span class="nxf-need"' + at('need') + '>' + name + '</span>'; })
+    .replace(NX_SF_FILL_RE_, function(m, name){ return '<span class="sf-fill"' + at('fill') + ' data-ph="' + String(name || '').trim() + '"></span>'; })
+    .replace(NX_SF_CB_RE_, function(m, v){ const on = /\S/.test(v); return '<span class="sf-cb' + (on ? ' on' : '') + '"' + at('cb') + '>' + (on ? '[√]' : '[ ]') + '</span>'; })
     .replace(/\{서명\}/g, '<span class="sf-sign">(서명 또는 인)</span>')
     // [2026-12-02] {동의} = 「□ 동의합니다 □ 동의하지 않습니다」 — 이음챗 서명 화면에서 고객이 하나를 고르는 자리(세무사님 「권장대로 하고 커푸배하라」).
     //   {고르기:가|나|다} = 같은 모양으로 고를 것을 직접 적음. 종이로 쓸 때는 그냥 네모 칸이다.
@@ -1332,9 +1348,10 @@ function nxSformInl_(t){
     })
     .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
 }
-function nxSformTable_(rows){
+function nxSformTable_(rows, lineNos){
   const cells = function(r){ return r.trim().replace(/^\||\|$/g, '').split('|').map(function(c){ return c.trim(); }); };
-  const grid = rows.filter(function(r){ return !/^\s*\|(?=.*-)[\s:|-]+\|\s*$/.test(r); }).map(cells); // [2026-12-02] 칸이 모두 빈 줄(|  |  |)은 구분 줄이 아님 — 「-」가 있어야 구분 줄
+  const keep = []; rows.forEach(function(r, k){ if (!/^\s*\|(?=.*-)[\s:|-]+\|\s*$/.test(r)) keep.push(k); });
+  const grid = keep.map(function(k){ return cells(rows[k]); }), gl = keep.map(function(k){ return lineNos ? lineNos[k] : -1; }); // [2026-12-02] 칸이 모두 빈 줄(|  |  |)은 구분 줄이 아님 — 「-」가 있어야 구분 줄
   if (!grid.length) return '';
   const W = Math.max.apply(null, grid.map(function(r){ return r.length; }));
   // 칸마다 { t, rs, cs, skip } — 「<」는 왼쪽(가로), 「^」는 위(세로)로 합친다
@@ -1346,13 +1363,14 @@ function nxSformTable_(rows){
     if (c.t === '^' && i > 0) { const up = G[i - 1][j]; const o = up.own || up; if (o.rsRow !== i) { o.rs++; o.rsRow = i; } c.skip = true; c.own = o; continue; }
   }
   let h = '<table class="sf-t">';
-  G.forEach(function(r){
+  G.forEach(function(r, gi){
     h += '<tr>';
-    r.forEach(function(c){
+    const ctx = gl[gi] >= 0 ? { l: gl[gi] } : null;
+    r.forEach(function(c, j){
       if (c.skip) return;
       const lab = /^\*\*[\s\S]*\*\*$/.test(c.t);
       const txt = lab ? c.t.replace(/^\*\*|\*\*$/g, '') : c.t;
-      h += '<td' + (lab ? ' class="sf-k"' : '') + (c.cs > 1 ? ' colspan="' + c.cs + '"' : '') + (c.rs > 1 ? ' rowspan="' + c.rs + '"' : '') + '>' + nxSformInl_(txt) + '</td>';
+      h += '<td' + (lab ? ' class="sf-k"' : (ctx ? ' data-sl="' + ctx.l + '" data-sc="' + j + '"' : '')) + (c.cs > 1 ? ' colspan="' + c.cs + '"' : '') + (c.rs > 1 ? ' rowspan="' + c.rs + '"' : '') + '>' + nxSformInl_(txt, ctx) + '</td>';
     });
     h += '</tr>';
   });
@@ -1360,32 +1378,34 @@ function nxSformTable_(rows){
 }
 function nxSformHtml_(src){
   if (!nxSformIs_(src)) return null;
-  const lines = String(src || '').replace(/<!--[\s\S]*?-->/g, '').replace(/\r/g, '').split('\n');
+  // [2026-12-09] 주석은 빼되 줄 번호는 원문과 같게 둔다(주석 안의 줄바꿈 자리는 「건너뛸 줄」 표시 \u0001) — 칸 눌러 채우기가 원문의 그 줄을 고친다
+  const lines = String(src || '').replace(/\r/g, '').replace(/<!--[\s\S]*?-->/g, function(m){ return m.replace(/[^\n]/g, '').replace(/\n/g, '\u0001\n'); }).split('\n');
   const pages = []; let cur = '', blank = 0, i = 0;
   while (i < lines.length) {
-    const l = lines[i];
+    const l = lines[i].replace(/\u0001/g, '');
+    if (!l && lines[i]) { i++; continue; } // 주석이 차지하던 줄 — 빈 줄로도 세지 않는다
     if (/^\s*$/.test(l)) { blank++; if (blank === 2 && cur) cur += '<div class="sf-gap"></div>'; i++; continue; }
     blank = 0;
     if (/^\s*===\s*$/.test(l)) { pages.push(cur); cur = ''; i++; continue; }
     // 이어진 표 줄 묶음 안에서 「|---|」 줄이 다시 나오면 그 바로 앞 줄부터 새 표(칸 수가 다른 표를 붙여 씀)
     if (/^\s*\|/.test(l)) {
-      const groups = [[]];
+      const groups = [[]], nos = [[]];
       while (i < lines.length && /^\s*\|/.test(lines[i])) {
-        const r = lines[i], g = groups[groups.length - 1];
-        if (/^\s*\|(?=.*-)[\s:|-]+\|\s*$/.test(r) && g.length > 1) groups.push([g.pop()]);
-        groups[groups.length - 1].push(r); i++;
+        const r = lines[i], g = groups[groups.length - 1], gn = nos[nos.length - 1];
+        if (/^\s*\|(?=.*-)[\s:|-]+\|\s*$/.test(r) && g.length > 1) { groups.push([g.pop()]); nos.push([gn.pop()]); }
+        groups[groups.length - 1].push(r); nos[nos.length - 1].push(i); i++;
       }
-      groups.forEach(function(g){ cur += nxSformTable_(g); });
+      groups.forEach(function(g, k){ cur += nxSformTable_(g, nos[k]); });
       continue;
     }
-    let m;
-    if ((m = /^>>\s?(.*)$/.exec(l))) cur += '<div class="sf-r">' + nxSformInl_(m[1]) + '</div>';
-    else if ((m = /^>\s?(.*)$/.exec(l))) cur += '<div class="sf-src">' + nxSformInl_(m[1]) + '</div>';
-    else if ((m = /^###\s+(.*)$/.exec(l))) cur += '<div class="sf-to">' + nxSformInl_(m[1]) + '</div>';
-    else if ((m = /^##\s+(.*)$/.exec(l))) cur += '<div class="sf-bar">' + nxSformInl_(m[1]) + '</div>';
-    else if ((m = /^#\s+(.*)$/.exec(l))) cur += '<div class="sf-ttl">' + nxSformInl_(m[1]) + '</div>';
-    else if (/^\s*[※*]\s/.test(l)) cur += '<div class="sf-note">' + nxSformInl_(l.trim()) + '</div>';
-    else cur += '<div class="sf-p">' + nxSformInl_(l.trim()) + '</div>';
+    let m; const cx = { l: i };
+    if ((m = /^>>\s?(.*)$/.exec(l))) cur += '<div class="sf-r" data-sl="' + i + '" data-sc="r">' + nxSformInl_(m[1], cx) + '</div>';
+    else if ((m = /^>\s?(.*)$/.exec(l))) cur += '<div class="sf-src">' + nxSformInl_(m[1], cx) + '</div>';
+    else if ((m = /^###\s+(.*)$/.exec(l))) cur += '<div class="sf-to">' + nxSformInl_(m[1], cx) + '</div>';
+    else if ((m = /^##\s+(.*)$/.exec(l))) cur += '<div class="sf-bar">' + nxSformInl_(m[1], cx) + '</div>';
+    else if ((m = /^#\s+(.*)$/.exec(l))) cur += '<div class="sf-ttl">' + nxSformInl_(m[1], cx) + '</div>';
+    else if (/^\s*[※*]\s/.test(l)) cur += '<div class="sf-note">' + nxSformInl_(l.trim(), cx) + '</div>';
+    else cur += '<div class="sf-p">' + nxSformInl_(l.trim(), cx) + '</div>';
     i++;
   }
   pages.push(cur);

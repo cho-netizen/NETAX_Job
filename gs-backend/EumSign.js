@@ -128,6 +128,35 @@ function eumAdmSignCancel_(b) {
   });
   return out;
 }
+// [2026-12-09] 마주 앉아 받은 서명본 저장 — 세무사님 「만들기 과정을 다시한번 점검해 봐라. 어제 여의치 않아서 그냥 백지에 자필로 받았다」 → 계획서 라 「권커푸배」
+//  보고서 탭 「✍ 여기서 서명 받기」: 고객이 세무사님 화면(태블릿·휴대폰·PC)에 바로 서명하고, 화면이 쪽 그림 + 서명 + 서명 기록 쪽으로 만든 서명본 PDF를 보낸다.
+//  이음챗 방이 없어도 되고, 사건이 없어도 된다(단순 상담 고객 — 「1 상담사건/상담확인서」에 서명본과 원문 .md를 함께 둔다. 현금영수증을 「1 상담사건」에 두시는 것과 같은 자리).
+//  b: { caseId?, doc(문서 이름 바탕), kind, pdf(b64 서명본), md?(원문 — 사건 없을 때만 같이 저장), name(서명한 분), hash(서명 전 쪽 그림 고유값), pages, ua }
+var EUM_SIGN_HERE_DIR_ = '상담확인서';
+function eumAdmSignHere_(b) {
+  var pdf = eumSignB64Ok_(b.pdf, EUM_SIGN_MAX_PDF_B64_); if (!pdf) return { success: false, error: '서명본을 받지 못했습니다(너무 크거나 비어 있음).' };
+  var bytes = Utilities.base64Decode(pdf);
+  if (!(bytes.length > 4 && bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46)) return { success: false, error: '서명본을 받지 못했습니다.' };
+  var doc = eumSafeName_(String(b.doc || '').replace(/\.(md|pdf)$/i, '')) || '문서';
+  var who = eumSafeName_(String(b.name || '').replace(/\s+/g, ' ').trim()).slice(0, 20); if (who === '파일') who = '';
+  var c = null;
+  if (b.caseId) { c = eumSignCase_(b.caseId); if (!c || !c.폴더ID) return { success: false, error: '사건(또는 사건 폴더)을 찾지 못했습니다.' }; }
+  var now = eumNow_(), day = Utilities.formatDate(new Date(now), 'Asia/Seoul', 'yyyyMMdd');
+  var folder = c ? eumSignFolders_(c).rep : getOrCreateSubfolder_(getConsultSharedFolder_(), EUM_SIGN_HERE_DIR_);
+  // 이름: 문서_성명_날짜_서명본.pdf(세무사님 12-09 「그냥 상담확인서로 족하다」 — 서식 이름은 「상담확인서」 그대로). 같은 이름이 있으면 시각을 붙여 앞 서명본을 덮어쓰지 않는다
+  var stem = doc + (who && doc.indexOf(who) === -1 ? '_' + who : '') + '_' + day;
+  if (folder.getFilesByName(stem + '_서명본.pdf').hasNext()) stem += '-' + Utilities.formatDate(new Date(now), 'Asia/Seoul', 'HHmm');
+  var file = folder.createFile(Utilities.newBlob(bytes, 'application/pdf', stem + '_서명본.pdf'));
+  var mdId = '';
+  if (!c && b.md) { try { var md = String(b.md); if (md.length <= 400000) mdId = folder.createFile(Utilities.newBlob(md, 'text/markdown', stem + '.md')).getId(); } catch (e) { mdId = ''; } }
+  var kind = String(b.kind || '');
+  if (c) {
+    if (kind === 'poa' || kind === 'poa_revoke') { try { poaSigned_(String(c.id), kind === 'poa_revoke', file.getName()); } catch (e) {} }
+    try { caseProcLog_(String(c.id), { by: '세무사님', what: '대면 서명', detail: eumSignLabel_(doc) + ' — ' + (who || '고객') + ' 님이 세무사님 화면에서 서명(' + eumSignWhen_(now) + ') · ' + file.getName() + ' — 사건 「보고서」 · 파일 ' + file.getId() }); } catch (e) {}
+  }
+  try { eumCount_('signHere'); } catch (e) {}
+  return { success: true, name: file.getName(), fileId: file.getId(), mdId: mdId, where: c ? '이 사건 「보고서」' : '「' + WORK_CONSULT_SHARED_FOLDER_NAME_ + '/' + EUM_SIGN_HERE_DIR_ + '」', hash: eumSignHex_(bytes), when: eumSignWhen_(now) };
+}
 // 도장 그림 — 설정에서 드라이브 파일(주소나 번호)로 고름. 그림 자체는 공개 저장소에 두지 않는다(드라이브에서 그때그때 읽음)
 //  기본 = 세무사님 인장(2026-12-01 세무사님 「나중에 확보한 것이 내 도장 맞다」 — 「이음세무 네텍스,도장.png」 오른쪽 「조종호인」을 가운데 맞춰 잘라 바탕을 투명하게 한 「도장_조종호(서명용).png」).
 //  설정에서 지우면 「없음」(EUM_SEAL_NONE_) — 을 자리는 비워 두고 세무사님이 따로 날인.

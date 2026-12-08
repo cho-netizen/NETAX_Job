@@ -3903,6 +3903,9 @@
     // [2026-12-01 짐 줄이기 ㉤] 위임장·위임해지 — 넥스 없이 GAS가 바로(0원). 말로 「위임장 만들어」·「위임장도 작성하여 보고서폴더에 저장하라」도 같은 일
     { id: 'poa', name: '위임장', alias: ['위임장만들기'], says: ['위임장 만들', '위임장을 만들', '위임장도 만들', '위임장 작성', '위임장을 작성', '위임장도 작성'], kind: 'gas', run: 'poa', need: 'case', desc: '세무조사 위임장 만들기 — 「보고서」 폴더에 저장(보고서 탭 「위임장 만들기」와 같음)' },
     { id: 'poarevoke', name: '위임해지', alias: ['위임해지만들기'], says: ['위임해지 만들', '위임해지를 만들', '위임해지 작성', '위임해지를 작성', '위임해지서'], kind: 'gas', run: 'poarevoke', need: 'case', desc: '세무조사 위임해지 만들기 — 「보고서」 폴더에 저장' },
+    // [2026-12-09] 상담확인서 빨리 닿는 길(세무사님 「만들기 과정을 다시한번 점검해 봐라. 어제 여의치 않아서 그냥 백지에 자필로 받았다」 → 「권커푸배」) — 넥스 없이 화면이 바로(0원). 보고서 탭 rwQuickConsult_
+    { id: 'nontax', name: '비과세확인', alias: ['비과세확인서', '비과세상담'], says: ['비과세 확인서 만들', '비과세 확인서 작성', '비과세 상담확인서', '비과세 상담 확인서', '비과세 확인서 열'], kind: 'gas', run: 'nontax', need: '', desc: '상담확인서를 1세대 1주택 비과세 확인 칸이 든 채로 열기 — 칸을 눌러 채우고 「✍ 여기서 서명 받기」' },
+    { id: 'consult', name: '상담확인', alias: ['상담확인서'], says: ['상담확인서 만들', '상담 확인서 만들', '상담확인서 작성', '상담 확인서 작성', '상담확인서 열'], kind: 'gas', run: 'consult', need: '', desc: '상담확인서 열기(비과세 칸 없이) — 칸을 눌러 채우고 「✍ 여기서 서명 받기」' },
     { id: 'nex', name: '넥스', alias: [], says: [], kind: 'nex', run: 'nexdirect', need: '', desc: '바로 처리 짐작 없이 뒤의 말을 그대로 넥스에게' }
   ];
   var NXAI_CMD_KIND_ID_ = { open: 'open', today: 'today', bookings: 'bookings', logs: 'logs', checklist: 'checklist', client_info: 'contact', case_status: 'status', deadlines: 'deadline', active: 'active', autocalc: 'autocalc', caseproc: 'proc', poa: 'poa', poarevoke: 'poarevoke' };
@@ -4125,6 +4128,14 @@
         return { md: '**위하고 공식 답** — 「' + q + '」(위하고 T 고객센터·위하고 고객센터, 맞는 것부터 ' + hits.length + '개)\n\n' + hits.map(function(a, i){ return (i + 1) + '. **' + String(a.t).replace(/\*/g, '＊') + '** (' + a.g + ' · ' + a.d + ')\n   ' + String(a.a).replace(/\*/g, '＊').slice(0, i ? 160 : 500) + (String(a.a).length > (i ? 160 : 500) ? '…' : ''); }).join('\n\n') + '\n\n그림이 든 원문은 아래 단추로 엽니다.', note: '[⚡명령 /위하고] 위하고 공식 답 ' + hits.length + '개',
           choices: hits.map(function(a, i){ var u = wkbUrlC_(kb, a); return { label: '원문 ' + (i + 1) + ' 열기', run: function(){ try { window.open(u, '_blank', 'noopener'); } catch (e) {} return null; } }; }) };
       });
+    });
+    // [2026-12-09] /비과세확인·/상담확인 — 상담확인서를 보고서 탭에 바로 연다(지금 대화가 사건 대화면 그 사건으로, 아니면 사건 없이)
+    if (c.run === 'nontax' || c.run === 'consult') return local(function(){
+      if (typeof rwQuickConsult_ !== 'function') return { md: '이 판에는 상담확인서 바로 열기가 없습니다 — 보고서 탭 「＋」 › 「의뢰인 서식 만들기」에서 여세요.', note: '[⚡명령 /' + c.name + '] 바로 열기 없음' };
+      var nt = c.run === 'nontax', cid = (nxAiConv && nxAiConv.caseId) || '', cnm = (nxAiConv && nxAiConv.caseName) || '';
+      setTimeout(function(){ try { rwQuickConsult_({ nontax: nt, caseId: cid }); } catch (e) {} }, 0);
+      return { md: '상담확인서' + (nt ? '(1세대 1주택 비과세 확인 칸)' : '') + '를 보고서 탭에 열었습니다' + (cid ? ' — **' + cnm + '** 사건, 고객 칸은 고객관리 값으로 채웁니다' : ' — 사건 없이') + '. 서식에서 칸을 눌러 채우고, 「⬇」 › 「✍ 여기서 서명 받기」로 서명을 받으세요.',
+        say: '상담확인서를 열었습니다.', note: '[⚡명령 /' + c.name + '] 상담확인서 열기' + (cid ? ' — ' + cnm : '') };
     });
     if (c.run === 'nexdirect'){
       if (!args){ nxAiToast_('넥스에게 할 말을 /' + c.name + ' 뒤에 적어 주세요.'); return; }

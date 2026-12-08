@@ -153,9 +153,9 @@
     // [2026.09 버그수정] 데이터 길이에 맞춰 각 열 폭을 지정한다. 제목칸에도 줄바꿈 금지.
     var th = function(px){ return 'style="max-width:' + px + 'px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"'; };
     // [2026.10.31] 세무사님 "상황란의 필드길이가 너무 길다 현재 길이의 70% 정도로" — 상황 칸 400→280px(넘치는 글은 … + 마우스 올리면 전체). [2026.09.16] 유형 칸 80px, 상황 칸 450px. [2026.10.30] 사건처리 칸에 "사건 연결"이 붙어 250px로. [2026.11.01] 세무사님 "데이타길이에 맞지 않는 필드" — 실제 자료 폭을 재서(일시 101·이름 36·상태 73·예약처리 79·사건처리 245) 일시 115·이름 62·상태 92·예약처리 95·사건처리 265(상황 280은 세무사님 지정 그대로)
-    var html = '<div style="overflow-x:auto;"><table class="list-table" style="table-layout:fixed; width:auto; min-width:930px;"><colgroup>'
+    var html = '<div style="overflow-x:auto;"><table class="list-table" style="table-layout:fixed; width:auto; min-width:1020px;"><colgroup>'
       + '<col style="width:115px"><col style="width:62px"><col style="width:100px"><col style="width:90px"><col style="width:70px">'
-      + '<col style="width:280px"><col style="width:92px"><col style="width:95px"><col style="width:265px">'
+      + '<col style="width:280px"><col style="width:92px"><col style="width:95px"><col style="width:355px">'
       + '</colgroup><tr><th ' + th(140) + '>희망일시</th><th ' + th(70) + '>이름</th><th ' + th(110) + '>연락처</th><th ' + th(80) + '>유형</th><th ' + th(70) + '>관련분야</th>' +
       '<th ' + th(280) + '>상황</th><th ' + th(100) + '>상태</th><th ' + th(120) + '>예약처리</th><th ' + th(250) + '>사건처리</th></tr>';
     list.forEach(function(b, idx){
@@ -180,6 +180,8 @@
         caseCell = '<button type="button" class="btn" style="white-space:nowrap;" onclick="bookingStartCase(' + b._rowIndex + ')">사건 시작</button> ' +
           '<button type="button" class="' + (nC ? 'save-btn' : 'ghost-btn') + '" style="white-space:nowrap;" onclick="bookingOpenLink_(' + b._rowIndex + ')"' + (nC ? ' title="같은 고객으로 만든 사건이 있습니다 — 눌러서 확인"' : '') + '>사건 연결' + (nC ? ' (후보 ' + nC + ')' : '') + '</button>';
       }
+      // [2026-12-09] 상담확인서 — 그 예약 고객 이름·연락처를 채워 보고서 탭에 바로 연다(사건이 이어져 있으면 그 사건으로). 세무사님 「어제 여의치 않아서 그냥 백지에 자필로 받았다」 → 계획서 마 「권커푸배」
+      if (b.status === '확정') caseCell = (caseCell === '-' ? '' : caseCell + ' ') + '<button type="button" class="ghost-btn" style="white-space:nowrap;" title="이 고객의 상담확인서를 보고서 탭에 엽니다 — 1세대 1주택 비과세 상담이면 다른 주택·세대·보유와 거주를 체크로 받는 칸이 들어가고, 마주 앉아 그 화면에서 바로 서명을 받습니다" onclick="bookingConsultDoc_(' + b._rowIndex + ')">상담확인서</button>';
       // [2026.09.16 버그수정(2차)] 각 <td>에 실제 폭(px)을 직접 못박는다(colgroup과 별개인 이중 안전장치).
       var td = function(px, extra){ return 'style="max-width:' + px + 'px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;' + (extra || '') + '"'; };
       html += '<tr data-bk-row="' + b._rowIndex + '">' +
@@ -302,6 +304,13 @@
     });
   }
 
+  // [2026-12-09] 예약 줄 「상담확인서」 — 보고서 탭 rwQuickConsult_(reportwriter.html)에 이 예약의 이름·연락처(·이어진 사건)를 넘긴다. 어떤 상담인지는 거기서 한 번 고른다
+  window.bookingConsultDoc_ = function(rowIndex){
+    var b = (window._bookingCache || []).filter(function(x){ return x._rowIndex === rowIndex; })[0];
+    if (!b) return;
+    if (typeof rwQuickConsult_ !== 'function') { showToast('이 판에는 상담확인서 바로 열기가 없습니다 — 보고서 탭 「＋」 › 「의뢰인 서식 만들기」에서 여세요.', 'warning'); return; }
+    rwQuickConsult_({ nontax: null, caseId: b.caseId || '', name: b.name || '', phone: b.phone || '' });
+  };
   // ---- 예약 ↔ 사건 짝 한 줄(기존 사건 연결·사건 등록 뒤 묻기 두 곳이 같은 모양) ----
   window._bkPairs = {};
   function bookingPairHtml_(key, p, mainHtml, allowDismiss){
