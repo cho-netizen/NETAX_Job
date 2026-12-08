@@ -226,32 +226,66 @@ function receiptSms_caseInfo_(file, ctx, typedName) {
   return { 고객명: receiptSms_nameOf_(file.name) || typed, 고객ID: '', caseId: '', noCase: true };
 }
 
+// 영수증 판독(금액·날짜·발행처·서식) — 드라이브 글자인식은 한 번에 몇 초가 걸린다(임시 문서로 바꿔 읽고 지움).
+//  [2026-12-08] 같은 파일(같은 수정 시각)은 6시간 동안 다시 읽지 않는다 — 미리보기에서 읽은 것을 보내기(수금 기록)가 그대로 쓴다.
+function receiptSms_read_(f) {
+  const key = 'rsms_ocr_' + f.id + '_' + String(f.modifiedTime || '').replace(/[^0-9]/g, '').slice(0, 14);
+  try {
+    if (typeof CacheService !== 'undefined') { const hit = CacheService.getScriptCache().get(key); if (hit) return JSON.parse(hit); }
+  } catch (e) { /* 기억을 못 읽으면 새로 읽는다 */ }
+  const ex = extractReceiptAmountViaOCR_(f.id) || {};
+  try { if (typeof CacheService !== 'undefined') CacheService.getScriptCache().put(key, JSON.stringify(ex), 21600); } catch (e) {}
+  return ex;
+}
+function receiptSms_readView_(f, ex) {
+  return {
+    금액: ex.confident ? ex.amount : '', 날짜: ex.date || '', 판독확실: !!ex.confident,
+    발행처: ex.issuer === 'office' ? '이음 세무컨설팅' : ex.issuer === 'other' ? ('다른 사업자' + (ex.issuerName ? '(' + ex.issuerName + ')' : '')) : '못 읽음',
+    이사무소: ex.issuer === 'office',
+    서식: /현금영수증/.test(String(f.name)) || !!ex.isCashReceipt // [2026-11-28] 이름에 「현금영수증」이 없으면 글자가 영수증 서식일 때만 수금에 적는다
+  };
+}
+
 // ② 준비 — 판독·번호·PDF
+//  [2026-12-08] 세무사님 「고커푸배」(미리보기까지 18~22초) — 창이 둘로 나눠 같이 부른다:
+//   part 'lite' = 고객·받는 번호·영수증 PDF(글자인식 없이 — 그림이 먼저 뜬다) / part 'read' = 판독만(끝나는 대로 판독 줄을 채운다).
+//   part가 없으면 예전처럼 한 번에 다(예전 화면이 아직 떠 있는 창).
 function receiptSms_prepare_(body) {
   const fileId = String(body.fileId || '').trim();
+  const part = String(body.part || '');
   if (!fileId) return { success: false, message: '파일이 필요합니다.' };
   try {
+    const t0 = Date.now();
     const ctx = receiptSms_ctx_();
     const f = receiptSms_checkFile_(fileId, ctx);
+    const t1 = Date.now();
+    if (part === 'read') {
+      let exr = {};
+      try { exr = receiptSms_read_(f) || {}; } catch (e) { exr = { error: e.message }; }
+      const outR = receiptSms_readView_(f, exr);
+      outR.success = true; outR.part = 'read'; outR.file = { id: f.id, name: f.name };
+      outR.ms = { 자리: t1 - t0, 판독: Date.now() - t1 };
+      return outR;
+    }
     const ci = receiptSms_caseInfo_(f, ctx);
-    let ex = {};
-    try { ex = extractReceiptAmountViaOCR_(f.id) || {}; } catch (e) { ex = { error: e.message }; }
+    const t2 = Date.now();
+    let ex = null;
+    if (part !== 'lite') { try { ex = receiptSms_read_(f) || {}; } catch (e) { ex = { error: e.message }; } }
+    const t3 = Date.now();
     const bytes = DriveApp.getFileById(f.id).getBlob().getBytes();
+    const t4 = Date.now();
+    const phones = receiptSms_findPhones_(ci.고객명, ci.고객ID);
     const ap = f.appProperties || {};
-    return {
-      success: true,
-      file: { id: f.id, name: f.name },
-      고객명: ci.고객명, 고객ID: ci.고객ID || '', caseId: ci.caseId || '', 자리: f.place.where === 'case' ? '사건' : '상담',
-      phones: receiptSms_findPhones_(ci.고객명, ci.고객ID),
-      금액: ex.confident ? ex.amount : '', 날짜: ex.date || '', 판독확실: !!ex.confident,
-      발행처: ex.issuer === 'office' ? '이음 세무컨설팅' : ex.issuer === 'other' ? ('다른 사업자' + (ex.issuerName ? '(' + ex.issuerName + ')' : '')) : '못 읽음',
-      이사무소: ex.issuer === 'office',
-      서식: /현금영수증/.test(String(f.name)) || !!ex.isCashReceipt, // [2026-11-28] 이름에 「현금영수증」이 없으면 글자가 영수증 서식일 때만 수금에 적는다
-
-      보냄: ap[RSMS_SENT_PROP_] || '',
-      수금: ap.netax_receipt_logged === 'true' ? '기록함' : (ap.netax_receipt_logged ? '이 사무소 발행 아님' : ''),
-      pdfBase64: Utilities.base64Encode(bytes)
-    };
+    const out = ex ? receiptSms_readView_(f, ex) : { 금액: '', 날짜: '', 판독확실: false, 발행처: '', 이사무소: false, 서식: true, 판독대기: true };
+    out.success = true;
+    out.file = { id: f.id, name: f.name };
+    out.고객명 = ci.고객명; out.고객ID = ci.고객ID || ''; out.caseId = ci.caseId || ''; out.자리 = f.place.where === 'case' ? '사건' : '상담';
+    out.phones = phones;
+    out.보냄 = ap[RSMS_SENT_PROP_] || '';
+    out.수금 = ap.netax_receipt_logged === 'true' ? '기록함' : (ap.netax_receipt_logged ? '이 사무소 발행 아님' : '');
+    out.pdfBase64 = Utilities.base64Encode(bytes);
+    out.ms = { 자리: t1 - t0, 고객: t2 - t1, 판독: t3 - t2, 파일: t4 - t3, 번호: Date.now() - t4 };
+    return out;
   } catch (err) {
     return { success: false, message: err.message };
   }
@@ -394,7 +428,7 @@ function receiptSms_send_(body) {
         if (s.id === f.id || (s.appProperties || {}).netax_receipt_logged) return;
         if (String(s.name).replace(/\.[^.]+$/, '') === base) group.push({ file: s, caseInfo: ci });
       });
-      const ex = extractReceiptAmountViaOCR_(f.id);
+      const ex = receiptSms_read_(f); // [2026-12-08] (보냄 표시를 붙이기 전의 수정 시각으로 찾는다) 미리보기에서 읽은 판독을 그대로(같은 파일을 두 번 글자인식하지 않는다)
       const r = { added: 0, needCheck: 0, noCase: 0, noCaseNames: [], notOffice: [] };
       out.수금 = receipt_logGroup_(group, ex, r);
       if (out.수금 === 'added') out.금액 = ex.confident ? ex.amount : '';
