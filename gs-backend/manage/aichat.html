@@ -62,6 +62,8 @@
       <button type="button" class="nxai-icon" id="nxAiCollapse" title="접기">≫</button>
       <button type="button" class="nxai-icon nxai-fold" id="nxAiPvShow" title="미리보기 칸 열기">«</button>
     </div>
+    <!-- [2026-12-08] 다른 대화에서 넥스가 일하는 중·답이 온 것 — 누르면 그 대화로(nxAiBgChip_) -->
+    <div class="nxai-bgband" id="nxAiBgBand" hidden></div>
     <div class="nxai-body" id="nxAiBody">
       <div class="nxai-empty" id="nxAiEmpty">무엇이든 지시하세요 — 사건 자료 확인, 세액계산, 작업·고객 등록, 보고서 작성까지 job의 기능을 대신 실행합니다.<br>사건 화면을 열면 그 사건 대화로 저절로 바뀌고, 그 사건 폴더를 기준으로 일합니다.</div>
     </div>
@@ -285,6 +287,13 @@
   .nxai-title{ border:none; background:none; cursor:pointer; font-weight:700; font-size:14px; color:inherit; min-width:0; max-width:45%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding:2px 4px; text-align:left; }
   .nxai-case-chip{ border:1px dashed currentColor; background:none; color:inherit; opacity:.8; border-radius:999px; padding:2px 10px; font-size:12px; cursor:pointer; min-width:0; max-width:40%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .nxai-case-chip.linked{ border-style:solid; opacity:1; }
+  .nxai-bgband{ display:flex; flex-wrap:wrap; gap:4px; padding:4px 8px; border-bottom:1px solid rgba(127,127,127,.25); flex-shrink:0; min-width:0; }
+  .nxai-bgband[hidden]{ display:none; }
+  .nxai-bgband .b{ display:inline-flex; align-items:center; max-width:100%; min-width:0; font-size:12px; border-radius:999px; background:rgba(202,138,4,.18); border:1px solid rgba(202,138,4,.5); }
+  .nxai-bgband .b.ok{ background:rgba(22,163,74,.18); border-color:rgba(22,163,74,.5); }
+  .nxai-bgband .b.bad{ background:rgba(220,38,38,.16); border-color:rgba(220,38,38,.5); }
+  .nxai-bgband .b button{ border:0; background:none; color:inherit; font:inherit; cursor:pointer; padding:2px 9px; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .nxai-bgband .b button.x{ padding:2px 8px 2px 0; opacity:.7; flex-shrink:0; }
   .nxai-body{ flex:1; overflow-y:auto; padding:14px; display:flex; flex-direction:column; gap:10px; min-height:0; }
   .nxai-empty{ color:#687080; text-align:center; margin:auto 10px; line-height:1.8; font-size:13px; }
   .nxai-msg{ max-width:100%; box-sizing:border-box; padding:9px 12px; border-radius:10px; line-height:1.6; white-space:pre-wrap; word-break:break-word; cursor:default; }
@@ -969,7 +978,7 @@
 
   var nxAiStaleHold_ = ''; // 지난 대화를 먼저 보이는 중인 대화 번호(새 내용이 오면 비움)
   function nxAiOpenConv_(id){
-    if (nxAiAbort){ nxAiToast_('답변을 받는 중입니다 — 끝난 뒤에 바꿔주세요.'); return; }
+    if (nxAiAbort && (nxAiConv.id === id || !nxAiCanLeave_())){ nxAiToast_('답변을 받는 중입니다 — 끝난 뒤에 바꿔주세요.'); return; }
     // 서버 왕복에 몇 초 걸리므로, 누른 즉시 그 대화가 선택된 것과 불러오는 중임을 보여준다.
     Array.prototype.forEach.call(document.querySelectorAll('.nxai-conv'), function(r){ r.classList.toggle('on', r._convId === id); });
     nxAiPhoneTab_('chat');
@@ -977,6 +986,9 @@
     loadingEl.classList.add('nxai-loading');
     return nxAiLeaveOk_().then(function(ok){
       if (!ok){ loadingEl.remove(); nxAiRenderConvList_(); return null; }
+      nxAiPark_(); // [2026-12-08] 넥스가 답하는 중이면 그 답 받기는 뒤에서 이어 간다
+      var bgE = nxAiBgById_(id);
+      if (bgE){ loadingEl.remove(); return nxAiBgRestore_(bgE).then(function(){ return { _bg: true }; }); } // 뒤에서 돌던(끝난) 그 대화면 서버에서 새로 받지 않고 그대로 되찾는다
       // [2026-12-02 여는 속도] 지난 대화를 바로 보인다. 새 내용이 올 때까지는 「보내기」만 막는다(지난 대화 위에 글을 보내 다른 기기에서 적은 글을 덮지 않게 — nxAiSend_).
       //  새 내용이 지난 것과 다르면, 그 대화를 그대로 보고 있고 그사이 적은 것이 없을 때 새 내용으로 바꿔 그린다.
       var key = nxSwrKey_('ai_conv_load', { id: id }), hadOld = nxSwrCanStale_(key) && !!window.nxLocalCache_.get(key);
@@ -992,6 +1004,7 @@
     }).then(function(res){
       if (res === null) return false; // 지금 대화가 저장되지 않아 바꾸지 않음
       loadingEl.remove();
+      if (res && res._bg) return;
       if (!res || res.error){ nxAiToast_('대화를 불러오지 못했습니다: ' + (res && res.error)); return; }
       nxAiConv = Object.assign(nxAiBlankConv_(), res.conversation);
       nxAiRenderConversation_();
@@ -1005,6 +1018,77 @@
   //  사건에 연결이 끊기면 일반대화창으로 연결되어야" — 계획서 docs/_기록/사건연결_대화_계획서_20261114.html]
   //  넥스 대화는 사건마다 하나 + 사건 없는 일반 대화 하나. 「새 대화」는 없다. caseId ''이면 일반 대화.
   //  그 사건 대화가 둘 이상이거나 아직 안 가져온 work 기록이 있으면 서버(ai_conv_unify)가 오래된 순으로 이어 붙여 하나로 만든다.
+  // [2026-12-08 세무사님 「완료되기 전에 다른 곳으로 넘어가면 하던 일을 백그라운드에서 계속하고 … 따라와야 하는 것 아닌가?」 → 「고치고 커푸배」]
+  //  전에는 「넥스가 답하는 중」 표시(nxAiAbort)가 창 전체에 하나라, 답이 끝날 때까지 대화 바꾸기·화면 따라가기를 통째로 막았다(11-14 —
+  //  그때는 화면이 떠나면 일이 죽었다). 11-27부터 넥스 일은 서버 일감이라 화면이 떠나도 이어 간다 — 막을 까닭이 없어졌다.
+  //  이제 nxAiAbort는 「지금 보이는 대화」의 답 받기만 뜻한다. 답하는 중에 다른 대화로 가면 그 답 받기를 뒤로 보낸다(nxAiBg_):
+  //  지켜보기는 그대로 돌고, 끝나면 답을 그 대화에 넣어 저장하고 알림 한 줄. 돌아오면 진행 말풍선(또는 답)을 그 자리에 되붙인다.
+  //  무료 확인(제미니) 단계는 서버 일감이 아니라 그동안만은 예전처럼 기다린다(_noPark).
+  var nxAiBg_ = []; // { conv, abort, nodes, done, ok, late, keepNodes }
+  function nxAiBgFind_(conv){ for (var i = 0; i < nxAiBg_.length; i++) if (nxAiBg_[i].conv === conv) return nxAiBg_[i]; return null; }
+  function nxAiBgById_(id){ return id ? (nxAiBg_.filter(function(e){ return e.conv.id === id; })[0] || null) : null; }
+  function nxAiBgByCase_(caseId){ return nxAiBg_.filter(function(e){ return (e.conv.caseId || '') === (caseId || ''); })[0] || null; }
+  function nxAiCanLeave_(){ return !(nxAiAbort && nxAiAbort._noPark); }
+  function nxAiBgName_(e){ return e.conv.caseId ? (e.conv.caseName || '사건') : '일반 대화'; }
+  function nxAiPark_(){
+    if (!nxAiAbort || nxAiBgFind_(nxAiConv)) return;
+    var conv = nxAiConv;
+    var nodes = Array.prototype.slice.call(nxAiEl_('nxAiBody').querySelectorAll('.nxai-msg')).filter(function(n){ return n._nxPending && n._nxPendingConv === conv; });
+    nxAiBg_.push({ conv: conv, abort: nxAiAbort, nodes: nodes, done: false, ok: false, late: null, keepNodes: false });
+    nxAiAbort = null; nxAiSetBusy_(false); nxAiBgChip_();
+  }
+  function nxAiBgRestore_(e){
+    var i = nxAiBg_.indexOf(e); if (i !== -1) nxAiBg_.splice(i, 1);
+    nxAiConv = e.conv;
+    if (!e.done) nxAiAbort = e.abort; // 다시 그릴 때 같은 일감을 한 번 더 지켜보지 않게(nxAiJobResumeWatch_) 먼저 되찾는다
+    nxAiRenderConversation_();
+    var body = nxAiEl_('nxAiBody');
+    if (!e.done || e.keepNodes) (e.nodes || []).forEach(function(nd){ body.appendChild(nd); });
+    if (!e.done) nxAiSetBusy_(true);
+    else if (e.late){
+      // 뒤에서 끝난 답 — 그때는 화면이 다른 대화라 단추(폴더 보기·파일 열기)·자료 칸 새로 고침을 미뤄 두었다. 지금 그 대화가 보이니 마저 한다
+      var el = Array.prototype.slice.call(body.querySelectorAll('.nxai-msg')).filter(function(nd){ return nd._nxMsgRef === e.late.msg; })[0];
+      if (el){ try { nxAiRenderReply_(el, e.late.msg.content, e.late.actions, null); nxAiUsageFooter_(el, e.late.usage); el._nxMsgRef = e.late.msg; } catch (x) {} nxAiSetBusy_(false); }
+    }
+    if (e.conv._unsaved) nxAiScheduleSave_();
+    nxAiScrollBottom_(true);
+    nxAiRenderConvList_(); nxAiRefreshCaseUi_(); nxAiBgChip_();
+    return Promise.resolve(nxAiPvSyncCase_());
+  }
+  // 답 받기 한 차례의 끝 — 지금 보이는 대화의 것이면 예전처럼 바쁨 표시를 끄고, 뒤로 보낸 것이면 알림 한 줄
+  function nxAiTurnEnd_(ab){
+    if (nxAiAbort === ab){ nxAiAbort = null; nxAiSetBusy_(false); return; }
+    var e = nxAiBg_.filter(function(x){ return x.abort === ab; })[0];
+    if (!e) return;
+    if (!e.done){ e.done = true; e.ok = false; e.keepNodes = true; } // 일감 끝 처리를 거치지 않고 끝남(맡기기 실패 등) — 까닭이 적힌 말풍선을 돌아왔을 때 보인다
+    e.abort = null;
+    nxAiToast_((e.ok ? '✅ 「' + nxAiBgName_(e) + '」 대화에 넥스 답이 왔습니다' : '⚠ 「' + nxAiBgName_(e) + '」 대화에서 넥스가 멈췄습니다') + ' — 넥스 창 위 표시를 누르면 그 대화로 갑니다.');
+    nxAiBgChip_();
+  }
+  function nxAiBgGo_(e){
+    var cid = e.conv.caseId || '';
+    if (!cid){ nxAiPickCase_(null); return; }
+    nxAiCaseRow_(cid).then(function(c){ if (c) nxAiPickCase_(c); else nxAiGoConv_(cid); }, function(){ nxAiGoConv_(cid); });
+  }
+  function nxAiBgChip_(){
+    var band = nxAiEl_('nxAiBgBand'); if (!band) return;
+    band.innerHTML = ''; band.hidden = !nxAiBg_.length;
+    nxAiBg_.forEach(function(e){
+      var w = document.createElement('span'); w.className = 'b' + (e.done ? (e.ok ? ' ok' : ' bad') : '');
+      var b = document.createElement('button'); b.type = 'button';
+      b.textContent = (e.done ? (e.ok ? '✅ ' : '⚠ ') : '⏳ ') + nxAiBgName_(e) + (e.done ? (e.ok ? ' — 넥스 답이 왔습니다' : ' — 넥스가 멈췄습니다') : ' — 넥스가 일하는 중');
+      b.title = '누르면 그 대화로 갑니다' + (e.done ? '' : ' — 넥스는 뒤에서 계속 일합니다(비용도 계속 듭니다)');
+      b.addEventListener('click', function(){ nxAiBgGo_(e); });
+      w.appendChild(b);
+      if (e.done && !e.conv._unsaved){
+        var x = document.createElement('button'); x.type = 'button'; x.className = 'x'; x.textContent = '✕'; x.title = '이 표시만 걷습니다 — 답은 그 대화에 저장돼 있습니다';
+        x.addEventListener('click', function(){ var k = nxAiBg_.indexOf(e); if (k !== -1) nxAiBg_.splice(k, 1); nxAiBgChip_(); });
+        w.appendChild(x);
+      }
+      band.appendChild(w);
+    });
+  }
+
   var nxAiGoBusy_ = false;
   function nxAiCaseRow_(caseId){
     if (!caseId) return Promise.resolve(null);
@@ -1015,11 +1099,14 @@
   function nxAiGoConv_(caseId, c){
     caseId = caseId || '';
     if ((nxAiConv.caseId || '') === caseId && (nxAiConv.id || nxAiConv.messages.length || nxAiConv._resolved)) return Promise.resolve(true); // 빈 대화면 그 사건(일반) 대화가 이미 있는지 한 번 찾아본다
-    if (nxAiAbort || nxAiGoBusy_) return Promise.resolve(false);
+    if (!nxAiCanLeave_() || nxAiGoBusy_) return Promise.resolve(false); // [2026-12-08] 답하는 중이어도 간다 — 무료 확인(제미니) 단계만 기다림
     nxAiGoBusy_ = true;
     var rowP = caseId && !c ? nxAiCaseRow_(caseId) : Promise.resolve(c || null);
     return nxAiLeaveOk_().then(function(ok){
       if (!ok) return false;
+      nxAiPark_();
+      var bgE = nxAiBgByCase_(caseId);
+      if (bgE) return nxAiBgRestore_(bgE).then(function(){ return true; });
       return Promise.all([rowP, nxAiListState === 'ok' ? null : nxAiLoadConvListOnly_()]).then(function(r){
         var row = r[0] || {};
         var name = row.사건명 || row.고객명 || '', folder = row.폴더ID || '';
@@ -1306,7 +1393,7 @@
     return best || ids[0];
   };
   function nxAiSyncToScreenCase_(){
-    if (nxAiMode !== 'side' || nxAiSyncBusy_ || nxAiGoBusy_ || nxAiAbort) return;
+    if (nxAiMode !== 'side' || nxAiSyncBusy_ || nxAiGoBusy_ || !nxAiCanLeave_()) return; // [2026-12-08] 넥스가 답하는 중에도 따라간다(하던 일은 뒤에서)
     if (nxAiEumShown_() && typeof window.ecRoomLoading_ === 'function' && window.ecRoomLoading_()) return; // [2026-12-03] 이음챗 방을 여는 중(사건을 아직 모름)이면 기다린다 — 그 사이 일반 대화로 갔다 오던 것
     // [2026.11.27 플립 보완 G3] 접는 폰 커버화면은 화면(요약·고객 카드)에 사건이 없어 여기서 늘 관리 대화로 되돌렸다 —
     //  커버화면의 넥스 대화는 맨 위 「지금 사건」 띠(고객 카드 사건 누르기·말로 「○○ 사건」·띠 누르기)로만 바뀐다(script.html nxCoverBandSync_)
@@ -2242,16 +2329,16 @@
   function nxAiJobResumeWatch_(){
     if (typeof manageAppSessionToken_ === 'undefined' || !manageAppSessionToken_) return; // 로그인 전에는 서버를 부르지 않는다(10-14)
     var conv = nxAiConv, rec = nxAiJobRegGet_(conv && conv.id);
-    if (!rec || !rec.id || nxAiAbort || nxAiJobWatching_[rec.id]) return;
+    if (!rec || !rec.id || nxAiAbort || nxAiJobWatching_[rec.id] || nxAiBgFind_(conv)) return;
     if (Date.now() - (rec.at || 0) > 2 * 86400000){ nxAiJobReg_(conv.id, null); return; }
     nxAiJobWatch_(rec.id, conv, nxAiAppendBubble_('assistant', '넥스가 이 대화에서 맡은 일을 이어 보는 중…'), false);
   }
   function nxAiJobWatch_(jobId, conv, bubble, resumeFirst){
     if (nxAiJobWatching_[jobId] || nxAiAbort) return;
     nxAiJobWatching_[jobId] = true;
-    nxAiAbort = new AbortController(); nxAiSetBusy_(true);
+    var myAb = nxAiAbort = new AbortController(); nxAiSetBusy_(true);
     var opts = {
-      conv: conv, thinkingBubble: bubble, signal: nxAiAbort.signal,
+      conv: conv, thinkingBubble: bubble, signal: myAb.signal,
       onDone: function(reply, actions, usage){
         nxAiRenderReply_(bubble, reply, actions, null);
         nxAiUsageFooter_(bubble, usage);
@@ -2270,7 +2357,7 @@
       if (err && err.name === 'AbortError'){ nxAiJobCall_('nexjob_stop', { id: jobId }).catch(function(){}); nxAiJobReg_(conv.id, null); opts.onAbort(); return; }
       if (/찾지 못했습니다/.test(String(err && err.message))) nxAiJobReg_(conv.id, null);
       opts.onError('오류: ' + (err && err.message ? err.message : err));
-    }).then(function(){ delete nxAiJobWatching_[jobId]; nxAiAbort = null; nxAiSetBusy_(false); });
+    }).then(function(){ delete nxAiJobWatching_[jobId]; nxAiTurnEnd_(myAb); });
   }
 
   // [2026.11.28 채팅 기조 8절 ③⑤⑥] 넥스 답을 화면에 그릴 때 —
@@ -3029,7 +3116,7 @@
     if (bubble){ bubble._nxPending = true; bubble._nxPendingConv = opts.conv || nxAiConv; } // [2026-12-01] 대화를 다시 그려도 이 말풍선은 남긴다(nxAiRenderConversation_)
     var note = '';
     var show = function(){ if (bubble && bubble.isConnected) bubble.textContent = nxAiJobLabel_(last) + ' · ' + Math.round((Date.now() - t0) / 1000) + '초' + note; };
-    var tick = setInterval(function(){ if (!bubble || !bubble.isConnected){ clearInterval(tick); return; } show(); }, 1000);
+    var tick = setInterval(function(){ if (!bubble){ clearInterval(tick); return; } if (bubble.isConnected) show(); }, 1000);
     // 한 묶음(서버가 길게 붙잡는 요청)을 기다리는 동안에도 몇 단계째인지 보이게 — 작은 진행 묻기
     var pending = false, peek = setInterval(function(){
       if (!pending || document.hidden) return;
@@ -3086,7 +3173,7 @@
       if (txt){ bubble.style.whiteSpace = 'pre-wrap'; bubble.textContent = txt + (mode === 'tool' ? '\n\n' + lab : ''); }
       else bubble.textContent = lab;
     };
-    var tick = setInterval(function(){ if (!bubble || !bubble.isConnected){ clearInterval(tick); return; } if (!txt || mode === 'tool') show(); }, 1000);
+    var tick = setInterval(function(){ if (!bubble){ clearInterval(tick); return; } if (bubble.isConnected && (!txt || mode === 'tool')) show(); }, 1000);
     var stop = function(){ if (stopped) return; stopped = true; clearInterval(tick); if (bubble) bubble.style.whiteSpace = ''; };
     var toOld = function(why, again){ // 지금 길로 — 이미 맡긴 일감이면 그 단계부터(again이면 처음부터 맡김)
       stop();
@@ -3130,7 +3217,7 @@
     var maxRounds = (opts.context && opts.context.linkedCase && opts.context.linkedCase.id) ? NXAI_MAX_ROUNDS_CASE : NXAI_MAX_ROUNDS;
     var q = '';
     for (var k = initialMessages.length - 1; k >= 0; k--){ var mk = initialMessages[k]; if (mk && mk.role === 'user'){ q = typeof mk.content === 'string' ? mk.content : (Array.isArray(mk.content) ? mk.content.filter(function(b){ return b && b.type === 'text'; }).map(function(b){ return b.text; }).join(' ') : ''); break; } }
-    if (opts.thinkingBubble) opts.thinkingBubble.textContent = '넥스에게 맡기는 중…';
+    if (opts.thinkingBubble){ opts.thinkingBubble.textContent = '넥스에게 맡기는 중…'; opts.thinkingBubble._nxPending = true; opts.thinkingBubble._nxPendingConv = conv; }
     // 대화 번호가 있어야 서버가 답을 대화에 넣을 수 있다 — 새 대화면 먼저 저장(질문도 이때 서버에 남음)
     var idP = conv.id ? Promise.resolve() : nxAiSaveOnceFor_(conv);
     if (conv.id && conv === nxAiConv) nxAiScheduleSave_(); // 질문을 곧바로 서버에 남긴다(어디서 끊겨도 질문은 남음)
@@ -3219,9 +3306,9 @@
     b.title = '멈춘 단계부터 이어 갑니다 — 이미 끝난 단계는 다시 하지 않습니다';
     b.addEventListener('click', function(){
       if (nxAiAbort){ nxAiToast_('넥스가 다른 말씀에 답하는 중입니다 — 끝난 뒤 다시 눌러 주세요.'); return; }
-      nxAiAbort = new AbortController(); nxAiSetBusy_(true);
+      var myAb = nxAiAbort = new AbortController(); nxAiSetBusy_(true);
       bubble.textContent = '이어 가는 중…';
-      Promise.resolve(resume({ thinkingBubble: bubble, signal: nxAiAbort.signal })).then(function(){ nxAiAbort = null; nxAiSetBusy_(false); }, function(){ nxAiAbort = null; nxAiSetBusy_(false); });
+      Promise.resolve(resume({ thinkingBubble: bubble, signal: myAb.signal })).then(function(){ nxAiTurnEnd_(myAb); }, function(){ nxAiTurnEnd_(myAb); });
     });
     bubble.appendChild(document.createElement('br'));
     bubble.appendChild(b);
@@ -3238,6 +3325,14 @@
         nxAiJobCall_('nexjob_ack', { id: jobId }).catch(function(){ return null; });
         var bub = opts.thinkingBubble;
         if (bub) bub._nxPending = false;
+        // [2026-12-08] 다른 대화를 보시는 사이 끝남 — 화면을 건드리는 일(단추·자료 칸·열린 문서 고침·사건 옮기기)은 하지 않고 답만 그 대화에 넣어 저장한다. 돌아오시면 마저 한다(nxAiBgRestore_)
+        var bgE = nxAiBgFind_(conv);
+        if (bgE){
+          var bgMsg = null;
+          if (!conv.messages.some(function(m){ return m && m.nxJob === jobId && m.role === 'assistant'; })){ bgMsg = { role: 'assistant', content: reply, nxJob: jobId, stat: nxAiReplyStat_(reply) }; conv.messages.push(bgMsg); nxAiSaveOnceFor_(conv); }
+          bgE.done = true; bgE.ok = true; bgE.late = bgMsg ? { msg: bgMsg, actions: s.actions || [], usage: s.usage || null } : null;
+          return;
+        }
         opts.onDone(reply, s.actions || [], s.usage || null, { jobId: jobId, appended: !!s.appended });
         // [2026-12-01] 그래도 말풍선이 화면에서 떨어져 있었으면(다른 길로 다시 그려짐) 답이 든 대화를 다시 그려 답을 보인다
         if (bub && !bub.isConnected && conv === nxAiConv) nxAiRenderConversation_();
@@ -3252,6 +3347,12 @@
       if (opts.thinkingBubble) opts.thinkingBubble._nxPending = false; // [2026-12-01] 멈춘 말풍선은 다시 그릴 때 남기지 않음(대화 기록의 「이어서 하기」 줄로 보임)
       var why = s.status === 'stopped' ? '멈췄습니다' : ('일하다 멈췄습니다: ' + (s.error || '알 수 없는 오류'));
       nxAiJobReg_(conv.id, null);
+      var bgE2 = nxAiBgFind_(conv);
+      if (bgE2){ // [2026-12-08] 뒤에서 멈춤 — 그 대화에 한 줄(「이어서 하기」 단추가 붙는 줄)로 남긴다
+        conv.messages.push({ role: 'assistant', content: '⚠ 넥스가 ' + why + ' — 지금까지 ' + (s.round || 0) + '단계·도구 ' + (s.toolN || 0) + '번. 질문과 한 일은 서버에 남아 있습니다.', nxJob: jobId, nxJobState: s.status === 'stopped' ? 'stopped' : 'error' });
+        nxAiSaveOnceFor_(conv); bgE2.done = true; bgE2.ok = false;
+        return;
+      }
       opts.onError('⚠ 넥스가 ' + why + ' — 지금까지 ' + (s.round || 0) + '단계·도구 ' + (s.toolN || 0) + '번. 질문과 한 일은 서버에 남아 있습니다.', function(o2){
         // 이어서 하기 — 같은 일감을 멈춘 단계부터(이미 끝난 단계는 다시 안 돎)
         var o = Object.assign({}, opts, o2 || {});
@@ -7406,7 +7507,8 @@
     var openFileCtx = nxAiOpenFileContext_();
     var editTarget = nxAiEditTarget_(openFileCtx);
     var thinking = nxAiAppendBubble_('assistant', '생각 중…');
-    nxAiAbort = new AbortController();
+    var myAb = nxAiAbort = new AbortController();
+    myAb._noPark = true; // [2026-12-08] 무료 확인(제미니)·붙임 읽기 동안은 대화를 바꾸지 않는다 — 넥스 일감으로 넘긴 뒤부터 뒤로 보낼 수 있다
     nxAiSetBusy_(true);
 
     // 1단계(무료) — 정말 간단하고 NX 자료가 필요 없는 질문, 또는 구글 캘린더·Gmail·드라이브 조회는
@@ -7425,14 +7527,14 @@
       var waitEl = thinking.querySelector('.nxai-gem-wait');
       thinking.querySelector('.nxai-gem-skip').addEventListener('click', function(){ nxAiGemSkip_(gemId); });
       var gemTick = setInterval(function(){ gemSec++; if (waitEl) waitEl.textContent = gemLabel + '… ' + gemSec + '초 (제미니가 생각 중)'; }, 1000);
-      if (nxAiAbort) nxAiAbort.signal.addEventListener('abort', function(){ nxAiGemSkip_(gemId); });
+      myAb.signal.addEventListener('abort', function(){ nxAiGemSkip_(gemId); });
       var convAtGem = nxAiConv;
       return nxAiAskGemSilent_(gemRoute ? ('@' + text) : text, 150000, function(id){ gemId = id; }).then(function(r){
         var ans = r && r.answer, src = (r && r.sources) || [];
         // 캘린더·메일·드라이브 조회인데 실제 출처가 확인 안 되면 지어낸 답일 수 있다 — 실패로 보고 AI로 넘긴다.
         if (!ans || !ans.trim()){ gemFail = '빈 응답'; return false; }
         if (gemRoute && !src.length){ gemFail = '구글 앱 출처 확인 안 됨'; return false; }
-        if (nxAiAbort && nxAiAbort.signal.aborted) return true;
+        if (myAb.signal.aborted) return true;
         var label = gemRoute ? ('🔮 Gemini · ' + gemRoute.label + ' 조회 · 무료 — ✅ ' + src.join(', ') + ' 확인됨') : '🔮 Gemini · 무료 답변(토큰 0)';
         thinking.innerHTML = '<div class="nxai-local-badge gem">' + nxAiEsc_(label) + '</div><div class="nxai-md">' + nxAiMd_(ans) + '</div>';
         nxAiCountFree_('gem');
@@ -7461,10 +7563,11 @@
       var requestMessages = nxAiTrimForRequest_(nxAiConv.messages);
       if (extra.length) requestMessages[requestMessages.length - 1] = { role: 'user', content: [{ type: 'text', text: text }].concat(extra) };
       var convAtSend = nxAiConv;
+      myAb._noPark = false;
       return nxAiRunTurn_(requestMessages, {
         conv: convAtSend, paidKind: opts.settings ? 'strategy' : 'chat', // [2026.11.27 넥스 일감] 서버가 이 대화에 답을 넣고, 쓴 돈을 유료 질문 기록에 적는다
         thinkingBubble: thinking,
-        signal: nxAiAbort.signal,
+        signal: myAb.signal,
         context: nxAiBuildContext_(Object.assign({ openFile: openFileCtx, attachedItems: files }, opts.cpHint ? { cpHint: opts.cpHint } : {}, opts.cmdHint ? { cmdHint: opts.cmdHint } : {})), // [2026.11.15 명령] 넥스 명령의 순서 글(서버가 지시문에 붙임) // [2026.10.23 ㅅ12차] 사건처리 열린 질문 목록(넥스가 "어느 질문에 어떤 답"으로 풀게)
         // [2026.11.27] 넥스 명령(/금융답 등 — 서류 읽고 판단해 적는 일)은 자동 모델이어도 하이쿠로 내리지 않는다(사건 대화 기본과 같은 소넷). 시험에서 사건 연결 전 말로 시킨 /금융답이 하이쿠로 간 것을 찾음
         settingsPayload: opts.settings || nxAiBuildSettingsPayload_(text, !!opts.cmdHint),
@@ -7493,9 +7596,9 @@
       });
     });
     }).then(function(){
-      nxAiAbort = null;
-      nxAiSetBusy_(false);
-      input.focus();
+      var wasFront = nxAiAbort === myAb;
+      nxAiTurnEnd_(myAb);
+      if (wasFront) input.focus(); // 뒤에서 끝난 답이 다른 곳(이음챗 입력칸 등)에서 쓰시던 글자판을 빼앗지 않게
     });
   }
 
@@ -7552,10 +7655,10 @@
       var openFileCtx = nxAiOpenFileContext_();
       var editTarget = nxAiEditTarget_(openFileCtx);
       var convAtSend = nxAiConv;
-      nxAiAbort = new AbortController(); nxAiSetBusy_(true);
+      var myAb = nxAiAbort = new AbortController(); nxAiSetBusy_(true);
       nxAiRunTurn_(nxAiTrimForRequest_(nxAiConv.messages), {
         conv: convAtSend, // [2026.11.27 넥스 일감]
-        thinkingBubble: thinking, signal: nxAiAbort.signal,
+        thinkingBubble: thinking, signal: myAb.signal,
         context: nxAiBuildContext_({ openFile: openFileCtx }),
         settingsPayload: nxAiBuildSettingsPayload_(lastUser),
         onDone: function(reply, actions){
@@ -7566,7 +7669,7 @@
         },
         onError: function(m, resume){ nxAiJobErrorUi_(thinking, m, resume); },
         onAbort: function(){ thinking.textContent = '⏹ 중단됨'; }
-      }).then(function(){ nxAiAbort = null; nxAiSetBusy_(false); });
+      }).then(function(){ nxAiTurnEnd_(myAb); });
     });
   }
 
