@@ -59,8 +59,22 @@ function receiptSms_list_() {
   const ids = receiptSms_folderIds_();
   if (!ids.length) return { success: false, message: '「1 상담사건」 폴더를 찾지 못했습니다.' };
   const q = receipt_scanQuery_('(' + ids.map(function (id) { return "'" + id + "' in parents"; }).join(' or ') + ')', true);
-  const res = Drive.Files.list({ q: q, orderBy: 'createdTime desc', pageSize: 50, fields: 'files(id,name,createdTime,modifiedTime,appProperties)' });
-  const files = (res.files || []).map(function (f) {
+  // [2026-12-08] 세무사님 화면 "목록을 읽지 못했습니다 … Sorting is not supported for queries with fullText terms" —
+  //  11-28에 조건(receipt_scanQuery_)에 글자 검색(fullText)을 넣고 정렬(orderBy)을 그대로 둬 드라이브가 목록 요청을 통째로 거절했다.
+  //  정렬은 드라이브에 맡기지 않는다 — 끝까지 받아(쪽마다 200개·10쪽까지) 여기서 저장 시각 순으로 세워 최근 50개.
+  let all = [], pageToken = '';
+  for (let p = 0; p < 10; p++) {
+    const arg = { q: q, pageSize: 200, fields: 'nextPageToken,files(id,name,createdTime,modifiedTime,appProperties)' };
+    if (pageToken) arg.pageToken = pageToken;
+    const res = Drive.Files.list(arg);
+    all = all.concat(res.files || []);
+    pageToken = res.nextPageToken || '';
+    if (!pageToken) break;
+  }
+  const seenIds = {};
+  all = all.filter(function (f) { if (seenIds[f.id]) return false; seenIds[f.id] = true; return true; });
+  all.sort(function (a, b) { return String(b.createdTime || b.modifiedTime || '').localeCompare(String(a.createdTime || a.modifiedTime || '')); });
+  const files = all.slice(0, 50).map(function (f) {
     const ap = f.appProperties || {};
     const m = String(f.name).match(RSMS_NAME_RE_);
     return {

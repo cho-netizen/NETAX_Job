@@ -741,6 +741,9 @@ function commSeamList_() {
       if (typeof receipt_logGroup_ !== 'function') return '수금 기록 함수(receipt_logGroup_)가 없음';
       if (String(runCashReceiptScan_).indexOf('receipt_logGroup_') === -1) return '밤 훑기가 같은 수금 기록 함수를 쓰지 않음(두 번 셀 수 있음)';
       if (typeof JOB_PROPOSE_ACTIONS_ === 'undefined' || !JOB_PROPOSE_ACTIONS_.receipt_sms) return '넥스 제안 길에 receipt_sms 없음';
+      // [2026-12-08] 목록을 실제 드라이브에 한 번 물어본다 — 11-28~12-08 글자 검색에 정렬을 함께 걸어 드라이브가 통째로 거절했는데 가짜 서버 시험만 해 열흘 동안 몰랐다
+      try { const lr = receiptSms_list_(); if (!lr || lr.success === false) return '영수증 목록을 읽지 못함: ' + ((lr && lr.message) || ''); }
+      catch (e) { return '영수증 목록을 드라이브가 거절: ' + String(e.message || e).slice(0, 160); }
       const p = PropertiesService.getScriptProperties();
       return (p.getProperty('SOLAPI_API_KEY') && p.getProperty('SOLAPI_SENDER_PHONE')) ? '' : '솔라피 열쇠·발신번호 없음';
     } },
