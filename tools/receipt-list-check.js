@@ -26,6 +26,7 @@ function make(files, pageSizeCap, opt) {
     receipt_scanQuery_: function (extra, pdfOnly) { return (extra ? extra + ' and ' : '') + "((name contains '현금영수증' and mimeType = 'application/pdf') or (fullText contains '000-00-00000' and fullText contains '현금영수증' and mimeType = 'application/pdf')) and trashed = false"; },
     receiptSms_resView_: function () { return null; },
     RSMS_RES_PROP_: 'netax_receipt_sms_res',
+    PropertiesService: { getScriptProperties: function () { return { getProperty: function (k) { return (opt.props || {})[k] || null; }, setProperty: function (k, v) { if (opt.props) opt.props[k] = v; } }; } },
     CacheService: { getScriptCache: function () { return { getAll: function (ks) { const o = {}; ks.forEach(function (k) { if (store[k]) o[k] = store[k]; }); return o; }, put: function (k, v) { store[k] = v; } }; } },
     findCaseForFile_: function () { return null; },
     DriveApp: { getFileById: function (id) { const f = byId[id]; const up = function (pid) { return { getId: function () { return pid; }, getParents: function () { const ps = (FOLDERS[pid] || {}).parents || []; let i = 0; return { hasNext: function () { return i < ps.length; }, next: function () { return up(ps[i++]); } }; } }; }; return { getName: function () { return f.name; }, getParents: function () { let i = 0; return { hasNext: function () { return i < f.parents.length; }, next: function () { return up(f.parents[i++]); } }; } }; } },
@@ -131,6 +132,12 @@ function f(id, name, created, parent, ap) { return { id: id, name: name, created
   ok('기억으로 답해도 결과가 같다', JSON.stringify(r1.files) === JSON.stringify(r2.files) && r2.files.length === 2);
   ok('기억에는 폴더 번호만(고객 이름 없음)', !/가나다|라마바/.test(JSON.stringify(store)), JSON.stringify(store));
   ok('「둘 다 아님」은 따로(짧게) 기억', /OTHER/.test(store.rsms_place_neg || '') && !/OTHER/.test(store.rsms_place_pos || ''));
+  // 캐시가 지워져도(6시간 뒤) 서버 속성의 기억으로 사건·상담 폴더는 다시 묻지 않는다
+  const props = {};
+  make(fl, 0, { store: {}, props: props }).ctx.receiptSms_list_();
+  const t5 = make(fl, 0, { store: {}, props: props }), r5 = t5.ctx.receiptSms_list_();
+  ok('캐시가 비어도 사건·상담 폴더는 다시 묻지 않는다(둘 다 아닌 폴더만 물음)', t5.gets.join(',') === 'OTHER,TOP' && r5.files.length === 2, t5.gets.join(','));
+  ok('서버 속성 기억은 9KB 안·이름 없음', (props.RSMS_PLACE_POS || '').length > 2 && (props.RSMS_PLACE_POS || '').length < 9000 && !/가나다|OTHER/.test(props.RSMS_PLACE_POS));
   // 사건 목록에서 빠진 폴더는 기억이 있어도 사건으로 치지 않는다
   const t3 = make(fl, 0, { store: store });
   t3.ctx.work_getSheet_ = function () { return { getDataRange: function () { return { getValues: function () { return [['id', '고객명', '고객ID', '폴더ID']]; } }; } }; };
