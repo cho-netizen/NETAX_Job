@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0D1B3D">
+<title>넥스 말하기 — 기기 재기</title>
+<!--
+  [2026-12-08] 넥스 말하기 「누르지 않고 언제든」 계획서 0단계 — 이 기기(플립·워치)의 브라우저가 무엇을 내어 주는지 재는 쪽.
+  세무사님 「워치로 접속해서 이어폰으로 … 플립으로 접속해서 이어폰으로」 / 「워치가 셀루러모델이라 플립이 옆에 없을 수 있다」 /
+  「플립이든 워치든 화면이 꺼져도 끊기지 않아야 한다. 아니면 화면이 꺼지지 않게 하던가」.
+  서버를 부르지 않는다(로그인 없음·아무것도 보내지 않음). 소리는 이 기기 안에서만 쓰고 저장하지 않는다.
+  맨 아래 「결과 글자」 한 줄을 알려 주시면 워치·플립에서 갈 길이 정해진다.
+-->
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;background:#0D1B3D;color:#eef2fb;font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif;font-size:16px;line-height:1.5}
+  body{padding:12px 12px 40px;max-width:560px;margin:0 auto}
+  h1{font-size:18px;margin:2px 0 8px}
+  .card{background:#15264f;border:1px solid #2a3d6b;border-radius:12px;padding:10px 12px;margin-bottom:10px}
+  .card h2{font-size:15px;margin:0 0 6px}
+  .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  button{font:inherit;font-weight:700;border:0;border-radius:10px;background:#c9a227;color:#0D1B3D;padding:10px 14px;min-height:44px}
+  button.sub{background:#2a3d6b;color:#eef2fb}
+  .res{font-size:14px;margin-top:6px;color:#cfd9f2;word-break:break-all}
+  .ok{color:#6ee7a0;font-weight:700}.no{color:#ff8f8f;font-weight:700}.q{color:#f0c85a;font-weight:700}
+  #code{font-size:18px;font-weight:700;letter-spacing:.5px;background:#fff;color:#0D1B3D;border-radius:10px;padding:10px;word-break:break-all}
+  .muted{color:#9fb0d6;font-size:13px}
+</style>
+</head>
+<body>
+<h1>넥스 말하기 — 기기 재기</h1>
+<div class="muted">이어폰을 낀 채로, 위에서부터 차례로 눌러 주세요. 아무것도 서버로 보내지 않습니다.</div>
+
+<div class="card"><h2>0. 이 기기</h2><div class="res" id="r0"></div></div>
+
+<div class="card"><h2>1. 말 알아듣기(음성 인식)</h2>
+  <div class="row"><button id="b1">말해 보기</button><button class="sub" id="b1x">그만</button></div>
+  <div class="res" id="r1">누르고 「넥스 시험 하나 둘 셋」이라고 말씀해 주세요. 그 뒤 15초쯤 가만히 두세요.</div>
+  <div class="row" style="margin-top:6px"><span class="muted">듣기가 다시 켜질 때 「띵」 소리가</span><button class="sub" id="b1a">났다</button><button class="sub" id="b1b">안 났다</button></div>
+</div>
+
+<div class="card"><h2>2. 마이크·녹음</h2>
+  <div class="row"><button id="b2">마이크 켜 보기</button></div>
+  <div class="res" id="r2"></div>
+</div>
+
+<div class="card"><h2>3. 읽어 주기(목소리)</h2>
+  <div class="row"><button id="b3">읽어 보기</button></div>
+  <div class="res" id="r3"></div>
+  <div class="row" style="margin-top:6px"><span class="muted">이어폰으로 목소리가</span><button class="sub" id="b3a">들렸다</button><button class="sub" id="b3b">안 들렸다</button></div>
+</div>
+
+<div class="card"><h2>4. 화면 안 꺼지게 붙잡기</h2>
+  <div class="row"><button id="b4">붙잡아 보기</button></div>
+  <div class="res" id="r4">누른 뒤 1분쯤 그대로 두어 화면이 꺼지지 않는지 봐 주세요.</div>
+  <div class="row" style="margin-top:6px"><span class="muted">1분 동안 화면이</span><button class="sub" id="b4a">안 꺼졌다</button><button class="sub" id="b4b">꺼졌다</button></div>
+</div>
+
+<div class="card"><h2>5. 화면을 껐다 켠 뒤</h2>
+  <div class="res" id="r5">1번과 2번을 켠 채로 화면을 끄고(전원 단추·손목 내리기) 10초 뒤 다시 켜 주세요. 저절로 잽니다.</div>
+</div>
+
+<div class="card"><h2>6. 이어폰 단추</h2>
+  <div class="row"><button id="b6">받아 보기</button></div>
+  <div class="res" id="r6">누른 뒤 이어폰의 재생/멈춤 단추(터치)를 두세 번 눌러 주세요.</div>
+</div>
+
+<div class="card"><h2>결과 글자</h2>
+  <div id="code">—</div>
+  <div class="row" style="margin-top:8px"><button id="bc">복사</button><span class="muted" id="rc">이 한 줄을 그대로 알려 주세요(읽어 주셔도 됩니다).</span></div>
+</div>
+
+<script>
+(function(){
+  var R = { dev: '?', sr: '?', rs: '?', bp: '?', mic: '?', rec: '?', tts: '?', ear: '?', wl: '?', keep: '?', bgT: '?', bgM: '?', bgS: '?', ms: '?' };
+  function $(id){ return document.getElementById(id); }
+  function set(id, html){ $(id).innerHTML = html; }
+  function yn(v){ return v === 1 ? '<span class="ok">됨</span>' : v === 0 ? '<span class="no">안 됨</span>' : '<span class="q">모름</span>'; }
+  function code(){
+    var s = [R.dev, 'SR' + R.sr, 'RS' + R.rs, 'BP' + R.bp, 'MIC' + R.mic, 'REC' + R.rec, 'TTS' + R.tts, 'EAR' + R.ear, 'WL' + R.wl, 'KEEP' + R.keep, 'BG' + R.bgT + R.bgM + R.bgS, 'MS' + R.ms].join(' ');
+    $('code').textContent = s;
+  }
+  // 0. 기기
+  (function(){
+    var w = innerWidth, h = innerHeight, kind = Math.min(w, h) < 240 ? 'W' : (Math.max(w, h) <= 760 && Math.max(w, h) / Math.min(w, h) <= 1.45 ? 'F' : 'P');
+    R.dev = kind + w + 'x' + h;
+    var line = '창 ' + w + '×' + h + ' · ' + (kind === 'W' ? '워치 크기' : kind === 'F' ? '플립 커버 크기' : '그 밖') + '<br>' + navigator.userAgent.replace(/</g, '&lt;');
+    set('r0', line);
+    try {
+      if (navigator.userAgentData && navigator.userAgentData.getHighEntropyValues) navigator.userAgentData.getHighEntropyValues(['model']).then(function(v){ if (v && v.model){ R.dev = kind + ':' + v.model; set('r0', '기종 ' + v.model + ' · ' + line); code(); } }).catch(function(){});
+    } catch (e) {}
+    code();
+  })();
+  // 1. 음성 인식
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition, rec = null, srOn = false, srEnds = 0, srText = '', srErr = '';
+  R.sr = SR ? '?' : 0; if (!SR){ R.rs = 0; set('r1', '음성 인식: ' + yn(0) + ' — 이 브라우저에는 말 알아듣는 기능이 없습니다.'); }
+  function srShow(){ set('r1', '음성 인식: ' + yn(R.sr === '?' ? null : R.sr) + ' · 들은 말: 「' + (srText || '') + '」<br>혼자 끝난 횟수 ' + srEnds + ' · 누르지 않고 다시 켜짐: ' + yn(R.rs === '?' ? null : R.rs) + (srErr ? ' · 오류 ' + srErr : '')); code(); }
+  function srStart(auto){
+    if (!SR) return;
+    try {
+      rec = new SR(); rec.lang = 'ko-KR'; rec.continuous = true; rec.interimResults = true;
+      rec.onstart = function(){ if (auto) R.rs = 1; srShow(); };
+      rec.onresult = function(ev){ var t = ''; for (var i = 0; i < ev.results.length; i++) t += ev.results[i][0].transcript; srText = t; R.sr = 1; srShow(); };
+      rec.onerror = function(ev){ srErr = ev && ev.error || ''; if (/not-allowed|service-not-allowed|audio-capture/.test(srErr)){ if (auto) R.rs = 0; else R.sr = 0; srOn = false; } srShow(); };
+      rec.onend = function(){ srEnds++; srShow(); if (srOn) setTimeout(function(){ srStart(true); }, 200); };
+      rec.start();
+    } catch (e) { srErr = String(e && e.message || e); if (auto) R.rs = 0; srShow(); }
+  }
+  $('b1').onclick = function(){ if (!SR) return; srOn = true; srEnds = 0; srErr = ''; srStart(false); };
+  $('b1x').onclick = function(){ srOn = false; try { rec && rec.abort(); } catch (e) {} };
+  $('b1a').onclick = function(){ R.bp = 1; code(); }; $('b1b').onclick = function(){ R.bp = 0; code(); };
+  // 2. 마이크
+  var stream = null, track = null;
+  $('b2').onclick = function(){
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ R.mic = 0; R.rec = 0; set('r2', '마이크: ' + yn(0) + ' — 이 브라우저는 마이크를 내어 주지 않습니다.'); code(); return; }
+    navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }).then(function(s){
+      stream = s; track = s.getAudioTracks()[0]; R.mic = 1;
+      var types = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'].filter(function(t){ return window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t); });
+      R.rec = types.length ? 1 : 0;
+      var lv = 0;
+      try {
+        var ctx = new (window.AudioContext || window.webkitAudioContext)(), an = ctx.createAnalyser(), buf = new Uint8Array(256);
+        ctx.createMediaStreamSource(s).connect(an);
+        setInterval(function(){ an.getByteTimeDomainData(buf); var m = 0; for (var i = 0; i < buf.length; i++) m = Math.max(m, Math.abs(buf[i] - 128)); lv = Math.max(lv * 0.8, m); var el = $('lv'); if (el) el.textContent = Math.round(lv); }, 200);
+      } catch (e) {}
+      navigator.mediaDevices.enumerateDevices().then(function(ds){
+        var ins = ds.filter(function(d){ return d.kind === 'audioinput'; }).map(function(d){ return d.label || '(이름 없음)'; });
+        var ear = /(bluetooth|headset|headphone|earphone|buds|hands-?free|이어폰|헤드셋|블루투스)/i.test(ins.join(' ') + ' ' + (track && track.label || ''));
+        R.ear = ins.every(function(x){ return x === '(이름 없음)'; }) ? '?' : (ear ? 1 : 0);
+        set('r2', '마이크: ' + yn(1) + ' · 녹음: ' + yn(R.rec) + (types[0] ? '(' + types[0] + ')' : '') + '<br>지금 마이크: ' + (track && track.label || '?') + '<br>마이크 목록: ' + ins.join(' / ') + '<br>이어폰 마이크로 보임: ' + yn(R.ear === '?' ? null : R.ear) + ' · 소리 크기 <b id="lv">0</b>(말하면 숫자가 커져야 함)');
+        code();
+      }).catch(function(){ set('r2', '마이크: ' + yn(1) + ' · 녹음: ' + yn(R.rec)); code(); });
+    }).catch(function(e){ R.mic = 0; R.rec = 0; set('r2', '마이크: ' + yn(0) + ' — ' + (e && e.name || e)); code(); });
+  };
+  // 3. 읽기
+  $('b3').onclick = function(){
+    if (!window.speechSynthesis){ R.tts = 0; set('r3', '읽어 주기: ' + yn(0) + ' — 이 브라우저에는 읽는 목소리가 없습니다.'); code(); return; }
+    var go = function(){
+      var vs = speechSynthesis.getVoices() || [], ko = vs.filter(function(v){ return /^ko/i.test(v.lang); });
+      var u = new SpeechSynthesisUtterance('넥스 말하기 시험입니다. 들리시면 들렸다를 눌러 주세요.'); u.lang = 'ko-KR'; if (ko[0]) u.voice = ko[0];
+      var done = false;
+      u.onend = function(){ done = true; set('r3', '읽기 끝남 · 목소리 ' + vs.length + '개(한국어 ' + ko.length + '개) — 아래에서 들렸는지 눌러 주세요.'); };
+      u.onerror = function(ev){ R.tts = 0; set('r3', '읽어 주기: ' + yn(0) + ' — ' + (ev && ev.error || '')); code(); };
+      set('r3', '읽는 중… 목소리 ' + vs.length + '개(한국어 ' + ko.length + '개)');
+      try { speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) { R.tts = 0; code(); }
+      setTimeout(function(){ if (!done && !speechSynthesis.speaking){ R.tts = 0; set('r3', '읽어 주기: ' + yn(0) + ' — 읽기가 시작되지 않았습니다.'); code(); } }, 4000);
+    };
+    if ((speechSynthesis.getVoices() || []).length) go(); else { speechSynthesis.onvoiceschanged = function(){ speechSynthesis.onvoiceschanged = null; go(); }; setTimeout(go, 1200); }
+  };
+  $('b3a').onclick = function(){ R.tts = 1; code(); }; $('b3b').onclick = function(){ R.tts = 0; code(); };
+  // 4. 화면 붙잡기
+  var wake = null;
+  function wakeReq(show){
+    if (!navigator.wakeLock){ R.wl = 0; if (show) set('r4', '붙잡기: ' + yn(0) + ' — 이 브라우저에는 화면 붙잡기가 없습니다.'); code(); return; }
+    navigator.wakeLock.request('screen').then(function(w){ wake = w; R.wl = 1; if (show) set('r4', '붙잡기: ' + yn(1) + ' — 1분쯤 그대로 두어 화면이 꺼지지 않는지 봐 주세요.'); code(); })
+      .catch(function(e){ R.wl = 0; if (show) set('r4', '붙잡기: ' + yn(0) + ' — ' + (e && e.name || e)); code(); });
+  }
+  $('b4').onclick = function(){ wakeReq(true); };
+  $('b4a').onclick = function(){ R.keep = 1; code(); }; $('b4b').onclick = function(){ R.keep = 0; code(); };
+  // 5. 화면 껐다 켠 뒤 — 꺼진 동안 시계가 도는지·마이크가 살아 있는지·음성 인식이 누르지 않고 다시 켜지는지
+  var hidAt = 0, ticks = 0, endsAtHide = 0;
+  setInterval(function(){ if (document.hidden) ticks++; }, 1000);
+  document.addEventListener('visibilitychange', function(){
+    if (document.hidden){ hidAt = Date.now(); ticks = 0; endsAtHide = srEnds; return; }
+    if (!hidAt) return;
+    var sec = Math.round((Date.now() - hidAt) / 1000); hidAt = 0;
+    if (sec < 5){ set('r5', '꺼져 있던 시간이 ' + sec + '초로 너무 짧습니다 — 10초쯤 껐다 켜 주세요.'); return; }
+    R.bgT = ticks >= sec * 0.6 ? 1 : 0;
+    R.bgM = track ? (track.readyState === 'live' && !track.muted ? 1 : 0) : '?';
+    var before = R.rs; if (srOn){ R.rs = '?'; try { rec && rec.abort(); } catch (e) {} setTimeout(function(){ R.bgS = R.rs === 1 ? 1 : (R.rs === 0 ? 0 : '?'); if (R.rs === '?') R.rs = before; show5(sec); }, 2500); } else { R.bgS = '?'; }
+    if (wake === null || (wake && wake.released)) wakeReq(false);
+    show5(sec);
+  });
+  function show5(sec){ set('r5', sec + '초 꺼져 있었음 · 꺼진 동안 화면 일이 돌았나: ' + yn(R.bgT === '?' ? null : R.bgT) + ' · 마이크가 살아 있나: ' + yn(R.bgM === '?' ? null : R.bgM) + ' · 음성 인식이 누르지 않고 다시 켜졌나: ' + yn(R.bgS === '?' ? null : R.bgS)); code(); }
+  // 6. 이어폰 단추 — 소리 없는 소리를 틀어 두어야 단추가 이 화면으로 온다
+  $('b6').onclick = function(){
+    if (!navigator.mediaSession){ R.ms = 0; set('r6', '이어폰 단추: ' + yn(0) + ' — 이 브라우저는 받지 못합니다.'); code(); return; }
+    try {
+      var n = 8000, b = new ArrayBuffer(44 + n), v = new DataView(b), w = function(o, s){ for (var i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+      w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true);
+      for (var i = 0; i < n; i++) v.setUint8(44 + i, 128);
+      var a = new Audio(URL.createObjectURL(new Blob([b], { type: 'audio/wav' }))); a.loop = true;
+      var cnt = 0, hit = function(){ cnt++; R.ms = 1; set('r6', '이어폰 단추: ' + yn(1) + ' — ' + cnt + '번 받음'); code(); a.play().catch(function(){}); };
+      ['play', 'pause', 'stop', 'nexttrack', 'previoustrack'].forEach(function(k){ try { navigator.mediaSession.setActionHandler(k, hit); } catch (e) {} });
+      a.play().then(function(){ R.ms = R.ms === 1 ? 1 : '?'; set('r6', '받을 준비가 됐습니다 — 이어폰 단추를 두세 번 눌러 주세요. 아무 변화가 없으면 이 기기는 못 받는 것입니다.'); code(); }).catch(function(e){ R.ms = 0; set('r6', '이어폰 단추: ' + yn(0) + ' — ' + (e && e.name || e)); code(); });
+    } catch (e) { R.ms = 0; set('r6', '이어폰 단추: ' + yn(0)); code(); }
+  };
+  $('bc').onclick = function(){
+    var t = $('code').textContent;
+    try { navigator.clipboard.writeText(t).then(function(){ $('rc').textContent = '복사했습니다.'; }, function(){ $('rc').textContent = '복사가 안 됩니다 — 글자를 그대로 알려 주세요.'; }); } catch (e) { $('rc').textContent = '복사가 안 됩니다 — 글자를 그대로 알려 주세요.'; }
+  };
+})();
+</script>
+</body>
+</html>
