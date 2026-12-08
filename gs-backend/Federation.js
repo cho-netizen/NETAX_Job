@@ -869,6 +869,10 @@ function commSeamList_() {
       if (typeof nfRelate_ !== 'function' || String(nfStart_).indexOf('nfRelate_') === -1) return 'GAS가 새 서류의 관련성을 먼저 가르지 않음 — 무관한 서류에도 넥스 비용이 듦';
       if (String(tg_jobDone_).indexOf('tg.auto') === -1 || String(nxJob_appendToConv_).indexOf("'follow'") === -1) return '저절로 이어 한 결과가 텔레그램·대화에 제대로 가지 않음';
       if (String(nxJob_applyRes_).indexOf('nxJob_dropSeenDocs_') === -1) return '원본 첨부가 대화에 끝까지 실려 다님 — 한 번 지시에 비용이 몇 배';
+      // [2026-12-08 넥스 답 검문] 답이 세무사님께 나가기 전에 GAS가 재고 거르는 길 — 빠지면 넥스 답이 다시 길어지고 GAS 이야기가 섞인다
+      if (typeof nxGateApply_ !== 'function' || typeof nxGateStep_ !== 'function' || String(nxJob_applyRes_).indexOf('nxGateApply_') === -1 || String(nxJob_applyRes_).indexOf('nxGateStep_') === -1) return '넥스 답이 검문(차례별 한도·GAS 이야기 거르기) 없이 나감';
+      if (String(nxJob_snap_).indexOf('gate') === -1 || String(nxJob_appendToConv_).indexOf('nxGateForMsg_') === -1) return '검문 결과(회색 GAS 줄·원래 답)가 화면·대화로 가지 않음';
+      if (nxGateRun_('근거 확인 ✅4, 세액 대조 일치.\n결론은 그대로입니다.', { kind: 'save' }).text.indexOf('근거 확인') !== -1) return '검문이 GAS 이야기 문장을 거르지 못함';
       if ([nfNote_, nfRun_, nfBgContext_, nfChatBusy_].some(function (f) { var t = String(f); return t.indexOf('booking_sendSMS') !== -1 || t.indexOf('UrlFetchApp') !== -1 || t.indexOf('eumAdmReply_') !== -1; })) return '이어 하기 길이 문자·바깥 서비스·고객에게 보내기를 부름 — 고객에게 나가는 것은 세무사님뿐이어야 함';
       return '';
     } },

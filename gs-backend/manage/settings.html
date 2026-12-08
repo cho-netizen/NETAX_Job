@@ -1311,7 +1311,9 @@
             + '<table style="width:100%; border-collapse:collapse; font-size:12.5px; table-layout:fixed;"><thead><tr><th style="text-align:left;">잰 것</th><th style="text-align:right; width:22%;">지난 7일</th><th style="text-align:right; width:22%;">11-28 기준</th><th style="width:18%;"></th></tr></thead><tbody>'
             + row('한글 음절 가운데', n.syl || 0, o.syl, '', true) + row('줄 가운데', n.lines || 0, o.lines, '', true) + row('여섯 줄 넘는 답', n.over6 || 0, o.over6, '%', true)
             + row('표가 든 답', n.table || 0, o.table, '%', true) + row('제목이 든 답', n.head || 0, o.head, '%', true) + row('내부 글자가 든 답', n.leak || 0, o.leak, '%', true)
-            + '</tbody></table>';
+            + '</tbody></table>'
+            // [2026-12-08 넥스 답 검문] 답이 나가기 전에 GAS가 거른 결과(12-08부터 셈)
+            + (r.n ? '<div style="font-size:12.5px; margin-top:6px;">검문에 걸린 답 <b>' + (n.gate || 0) + '%</b> · 그 가운데 줄여서 내보낸 답 <b>' + (n.cut || 0) + '%</b> <span style="color:var(--muted);">(12-08부터 셈 — 하루 30%를 넘으면 아침 브리핑에 한 줄)</span></div>' : '');
         }).catch(function(err){ out.textContent = '성적을 모으지 못했습니다: ' + (err && err.message ? err.message : err); });
       });
     })();

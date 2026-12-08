@@ -688,7 +688,8 @@ function ai_replyStats_() {
   const pct = function (f) { return rows.length ? Math.round(100 * rows.filter(f).length / rows.length) : 0; };
   return {
     success: true, n: rows.length, from: day7,
-    now: { syl: med(rows.map(function (r) { return r.s; })), lines: med(rows.map(function (r) { return r.l; })), over6: pct(function (r) { return r.l > 6; }), table: pct(function (r) { return r.t; }), head: pct(function (r) { return r.h > 0; }), leak: pct(function (r) { return r.k > 0; }) },
+    now: { syl: med(rows.map(function (r) { return r.s; })), lines: med(rows.map(function (r) { return r.l; })), over6: pct(function (r) { return r.l > 6; }), table: pct(function (r) { return r.t; }), head: pct(function (r) { return r.h > 0; }), leak: pct(function (r) { return r.k > 0; }),
+      gate: pct(function (r) { return r.g > 0; }), cut: pct(function (r) { return r.z === 1 || r.z === 2; }) }, // [2026-12-08 넥스 답 검문] 검문에 걸린 답·줄인 답(NexGate.js)
     base: { at: '2026-11-28', n: 356, syl: 444, lines: 12, over6: 79, table: 35, head: 52, leak: 25 } // 채팅 기조 계획서 2절(세무사님 물음에 대한 넥스 답 356개)
   };
 }
@@ -9196,7 +9197,9 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
           } catch (e) { citeRes = { error: String(e && e.message || e) }; }
         }
         const r = runToolBlock_(block);
-        if (citeRes && r && !r.is_error && typeof r.content === 'string') r.content += citeRes.error ? '\n[근거 확인 실패] ' + citeRes.error : (citeNexNote_(citeRes) + (citeRes.tax && typeof citeTaxNote_ === 'function' ? citeTaxNote_(citeRes.tax) : ''));
+        // [2026-12-08 넥스 답 검문 가] 아래 꼬리는 넥스가 틀린 근거를 고치라고 주는 글이다 — 넥스가 채팅에 옮겨 적던 것을 막고(머리 한 줄), 같은 결과를 GAS가 답 아래 회색 줄로 직접 보인다(gas_note → NexGate.js nxGateGasLine_)
+        if (citeRes && r && !r.is_error && typeof r.content === 'string') r.content += '\n[아래는 넥스만 보는 줄 — 채팅 답에 옮겨 적지 않는다(GAS가 화면에 따로 보인다). ❌가 있으면 고쳐서 다시 저장만 한다]' + (citeRes.error ? '\n[근거 확인 실패] ' + citeRes.error : (citeNexNote_(citeRes) + (citeRes.tax && typeof citeTaxNote_ === 'function' ? citeTaxNote_(citeRes.tax) : '')));
+        if (citeRes && r && !r.is_error) clientActions.push(citeRes.error ? { type: 'gas_note', citeErr: 1 } : { type: 'gas_note', cite: citeRes.수 ? { ok: citeRes.수.ok || 0, bad: citeRes.수.bad || 0, warn: citeRes.수.warn || 0 } : null, tax: citeRes.tax && (citeRes.tax.있음.length || citeRes.tax.없음.length) ? { ok: citeRes.tax.있음.length, bad: citeRes.tax.없음.length } : null });
         if (citeRes && citeRes.tax && citeRes.tax.없음.length && r && !r.is_error) clientActions.push({ type: 'tax_unverified', count: citeRes.tax.없음.length, nums: citeRes.tax.없음.slice(0, 6), name: String(block.input.name || '') }); // 화면에 붉은 표
         // [2026.10.30 1단계 계산 한 길] 사건이 연결된 대화의 계산 도구 결과는 그 사건의 경우(안) 저장본으로 남기고, 저장본id를 결과 끝에 붙여 넥스가 인용하게 한다
         if (nxCaseId_ && r && !r.is_error && /^calculate_/.test(String(block.name)) && typeof r.content === 'string' && typeof nxCaseCalcToolSave_ === 'function') {

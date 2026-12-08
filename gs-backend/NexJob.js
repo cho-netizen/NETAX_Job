@@ -40,7 +40,7 @@ function nxJob_load_(id) {
 function nxJob_snap_(job, extra) {
   const s = { id: job.id, caseId: job.caseId || '', c0: job.createdMs || 0, status: job.status, round: job.round || 0, toolN: job.toolN || 0, usage: job.usage || null, error: job.error || '', updated: job.updated || '',
     sec: job.createdMs ? Math.round((Date.now() - job.createdMs) / 1000) : 0, running: !!(job.lease && job.lease.until > Date.now()), doing: job.doing || '', tally: job.tally || null };
-  if (job.status === 'done') { s.reply = job.reply || ''; s.actions = job.actions || []; s.appended = !!job.appended; }
+  if (job.status === 'done') { s.reply = job.reply || ''; s.actions = job.actions || []; s.appended = !!job.appended; if (job.gate) s.gate = job.gate; }
   return Object.assign(s, extra || {});
 }
 // [2026-12-02 세무사님 「토큰만 잡아먹고 확인하는 중이라고 하면서 멈춰버렸다」 → 「권장대로 고치고 커푸배하라」]
@@ -171,13 +171,17 @@ function nxJob_applyRes_(job, res) {
   if (res.done === false) {
     job.toolN = (job.toolN || 0) + (Array.isArray(res.assistantContent) ? res.assistantContent.filter(function (b) { return b && b.type === 'tool_use'; }).length : 0);
     try { nxJob_tally_(job, res); } catch (eT) {} // [2026-12-02] 화면에 「지금 하는 일·거절 수」를 쉬운 말로
+    // [2026-12-08 넥스 답 검문 나] 이번 차례에 한 일(문서 저장·장부)을 적어 두고, 넥스가 다음 단계 맨 끝에서 볼 「채팅 답 되새김」 한 줄을 도구 결과 뒤에 붙인다(NexGate.js)
+    let trNote = res.toolResults;
+    try { const rem = typeof nxGateStep_ === 'function' ? nxGateStep_(job, res) : ''; if (rem && Array.isArray(trNote)) trNote = trNote.concat([{ type: 'text', text: rem }]); } catch (eG) {}
     nxJob_dropSeenDocs_(job); // [2026-12-02] 앞 단계에서 이미 본 원본 첨부는 글 한 줄로 — 새 결과를 붙이기 전에
-    job.messages = job.messages.concat([{ role: 'assistant', content: res.assistantContent }, { role: 'user', content: res.toolResults }]);
+    job.messages = job.messages.concat([{ role: 'assistant', content: res.assistantContent }, { role: 'user', content: trNote }]);
     job.round++;
     return 'continue';
   }
   job.round++;
   job.reply = res.reply || '이번 요청에 답변을 받지 못했습니다. 다시 한 번 보내주세요.';
+  if (res.reply && typeof nxGateApply_ === 'function') nxGateApply_(job); // [2026-12-08 넥스 답 검문 다] 세무사님께 나가기 전에 GAS가 재고 거른다 — 원래 답은 job.gate.raw에 남는다
   job.status = 'done';
   return 'done';
 }
@@ -291,7 +295,8 @@ function nxJob_appendToConv_(job) {
     text = '⚠ 넥스가 일하다 멈췄습니다: ' + (job.error || job.status) + ' — 지금까지 ' + (job.round || 0) + '단계·도구 ' + (job.toolN || 0) + '번. 질문과 한 일은 서버에 남아 있습니다(일감 ' + job.id + ').';
   }
   if (follow) text = '📎 ' + String(job.q || '저절로 이어 하기').replace(/^\[저절로 이어 하기\]\s*/, '저절로 이어 하기 — ') + '\n\n' + text;
-  msgs.push({ role: 'assistant', content: text, nxJob: job.id, nxJobState: job.status, stat: job.status === 'done' ? nxReplyStat_(text) : undefined }); // [2026.11.28 채팅 기조] 답 성적
+  const gateOn = job.status === 'done' && job.gate && typeof nxGateForMsg_ === 'function'; // [2026-12-08 넥스 답 검문] 회색 GAS 줄·원래 답도 대화에 남긴다
+  msgs.push({ role: 'assistant', content: text, nxJob: job.id, nxJobState: job.status, stat: job.status === 'done' ? (gateOn ? nxGateStat_(nxReplyStat_(text), job.gate) : nxReplyStat_(text)) : undefined, gate: gateOn ? nxGateForMsg_(job.gate) : undefined }); // [2026.11.28 채팅 기조] 답 성적
   const saved = ai_convSave({ bg: true, conversation: Object.assign({}, conv, { messages: msgs, baseUpdatedAt: '' }) });
   if (saved && saved.error) throw new Error(saved.error);
   job.appended = true;
