@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-08 07:16 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-08 07:19 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -60650,6 +60650,26 @@ function rwAiApplyEdit_(id, content){
           <button type="submit" class="save-btn" id="bkSaveBtn">저장</button>
           <button type="button" class="ghost-btn" id="bkStatusBtn" title="국세청 공공데이터로 계속·휴업·폐업을 확인해 칸에 적습니다(0원)">사업자 상태 확인</button>
         </div>
+        <div class="bk-sec" id="bkeSec" hidden><div class="bk-sec-t">관계자 · 이음챗 안내</div>
+          <div style="overflow-x:auto;"><table class="bk-ppl" style="min-width:600px;"><colgroup><col style="width:100px"><col style="width:100px"><col style="width:130px"><col style="width:100px"><col><col style="width:30px"></colgroup>
+            <thead><tr><th>이름</th><th>직책</th><th>휴대폰</th><th>받을 안내</th><th>이음챗 방</th><th></th></tr></thead>
+            <tbody id="bkeRows"></tbody></table></div>
+          <datalist id="bkeTitles"><option>대표</option><option>경리</option><option>실무자</option><option>세무 담당</option><option>회계 담당</option><option>총무</option><option>가족</option></datalist>
+          <div style="display:flex; gap:8px; margin:6px 0 8px; flex-wrap:wrap; align-items:center;">
+            <button type="button" class="ghost-btn sm" id="bkeAdd">줄 더하기</button>
+            <button type="button" class="ghost-btn sm" id="bkeImport" title="「주주·임원」에 적은 임원을 관계자 줄로 가져옵니다(휴대폰은 따로 적습니다)">임원 가져오기</button>
+            <button type="button" class="save-btn sm" id="bkeSave">관계자 저장</button>
+            <label style="display:inline-flex; align-items:center; gap:5px; font-size:12.5px;" title="끄면 안내마다 텔레그램에 초안과 [보내기]가 옵니다. 켜면 이 거래처 안내는 묻지 않고 나갑니다"><input type="checkbox" id="bkeAuto"> 안내 저절로 보내기</label>
+            <button type="button" class="ghost-btn sm" id="bkeTplBtn" aria-expanded="false">안내 글 틀</button>
+          </div>
+          <div id="bkeTplBox" hidden style="margin-bottom:8px;">
+            <div class="bk-field" style="flex:1 1 100%;"><label>준비사항 안내 — {이름} {상호} {목록}</label><textarea id="bkeTplPrep" rows="4" style="width:100%; box-sizing:border-box; font:inherit; font-size:12.5px;"></textarea></div>
+            <div class="bk-field" style="flex:1 1 100%;"><label>받을 서류 다시 알림 — {이름} {기간} {신고} {기한}</label><textarea id="bkeTplDocs2" rows="3" style="width:100%; box-sizing:border-box; font:inherit; font-size:12.5px;"></textarea></div>
+            <div class="bk-field" style="flex:1 1 100%;"><label>세금 납부 다시 알림 — {이름} {기간} {신고} {기한}</label><textarea id="bkeTplPay2" rows="3" style="width:100%; box-sizing:border-box; font:inherit; font-size:12.5px;"></textarea></div>
+            <button type="button" class="save-btn sm" id="bkeTplSave">글 틀 저장</button> <span style="font-size:12px; color:var(--sub);">모든 거래처에 같이 쓰입니다 · 비우고 저장하면 기본 글로</span>
+          </div>
+          <ul class="bk-hist" id="bkeLog"></ul>
+        </div>
         <div id="bkCorp" hidden>
           <div class="bk-sec"><div class="bk-sec-t">주주·임원 (법인 장부)</div>
             <div style="overflow-x:auto;"><table class="bk-ppl"><colgroup><col style="width:70px"><col style="width:100px"><col style="width:90px"><col style="width:80px"><col style="width:100px"><col style="width:100px"><col style="width:70px"><col><col style="width:30px"></colgroup>
@@ -60697,6 +60717,7 @@ function rwAiApplyEdit_(id, content){
       document.getElementById('bkForm').addEventListener('submit', function(ev){ ev.preventDefault(); bkSave_(); });
       document.getElementById('bkForm').addEventListener('input', function(ev){ if (ev.target && ev.target.closest('#bkSecs')) BK_.dirty = true; });
       document.getElementById('bkStatusBtn').addEventListener('click', bkCheckStatus_);
+      bkeInit_();
       document.getElementById('bkPplAdd').addEventListener('click', function(){ BK_.people.push({ role: '주주' }); bkRenderPeople_(); });
       document.getElementById('bkPplSave').addEventListener('click', bkSavePeople_);
       document.getElementById('bkHAdd').addEventListener('click', bkAddHist_);
@@ -60819,7 +60840,7 @@ function rwAiApplyEdit_(id, content){
     if (!BK_.choices.kind) { (BK_.loading || bkLoad_()).then(function(){ if (BK_.choices.kind) bkOpenNew_(); }); return; }
     BK_.cur = { id: '', kind: '기장', entity: '개인사업자', status: '진행' }; BK_.people = []; BK_.ready = [];
     document.getElementById('bkEmpty').hidden = true; document.getElementById('bkForm').hidden = false;
-    bkRenderForm_(BK_.cur); bkMeta_(BK_.cur); document.getElementById('bkCorp').hidden = true; bkRenderList_();
+    bkRenderForm_(BK_.cur); bkMeta_(BK_.cur); document.getElementById('bkCorp').hidden = true; bkRenderList_(); bkeLoad_();
     var n = document.querySelector('#bkSecs [data-k="name"]'); if (n) n.focus();
   }
   function bkOpen_(id){
@@ -60829,6 +60850,7 @@ function rwAiApplyEdit_(id, content){
       BK_.cur = r.row; BK_.people = r.people || []; BK_.ready = r.wehagoReady || []; // [2026-12-04 위하고 심층] 위하고 준비
       document.getElementById('bkEmpty').hidden = true; document.getElementById('bkForm').hidden = false;
       bkRenderForm_(r.row); bkMeta_(r.row); bkRenderPeople_(); bkRenderHist_(r.history || []);
+      bkeLoad_();
       document.getElementById('bkCorp').hidden = !bkIsCorp_(r.row);
       document.getElementById('bkHDate').value = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
       bkRenderList_();
@@ -60872,6 +60894,96 @@ function rwAiApplyEdit_(id, content){
     toast('고객 ' + (c.성명 || '') + '(' + c.id + ')과 잇습니다 — 저장을 누르세요');
   }
   // ---- 주주·임원 ----
+  // [2026-12-08] 관계자·이음챗 안내 — 세무사님 「기장거래처의 고객은 업체별 직책을 반영한 복수의 관계자가 등록되어야 한다. 각각 이음챗으로 들어올 수 있다」(BookkeepEum.js)
+  var BKE_ = { list: [], guides: ['둘 다', '자료 요청', '납부 안내', '없음'], seq: 0 };
+  function bkeLoad_(){
+    var sec = document.getElementById('bkeSec'), id = BK_.cur && BK_.cur.id; sec.hidden = !id; if (!id) return;
+    document.getElementById('bkeAuto').checked = BK_.cur.autoGuide === '예';
+    document.getElementById('bkeImport').hidden = !bkIsCorp_(BK_.cur);
+    var my = ++BKE_.seq; document.getElementById('bkeRows').innerHTML = '<tr><td colspan="6" style="color:var(--sub);">읽는 중…</td></tr>'; document.getElementById('bkeLog').innerHTML = '';
+    callGas('bke_list', { id: id }).then(function(r){
+      if (my !== BKE_.seq || !BK_.cur || BK_.cur.id !== id) return;
+      if (!r || !r.ok) { document.getElementById('bkeRows').innerHTML = '<tr><td colspan="6" style="color:var(--sub);">' + bkEsc_((r && r.message) || '읽지 못했습니다') + '</td></tr>'; return; }
+      BKE_.list = (r.contacts || []).map(function(c){ c._saved = true; return c; }); if (r.guides) BKE_.guides = r.guides; bkeRender_(); bkeRenderLog_(r.log || []);
+    }).catch(function(e){ document.getElementById('bkeRows').innerHTML = '<tr><td colspan="6" style="color:var(--sub);">' + bkEsc_(String(e && e.message || e)) + '</td></tr>'; });
+  }
+  function bkeRender_(){
+    document.getElementById('bkeRows').innerHTML = BKE_.list.length ? BKE_.list.map(function(c, i){
+      var opts = BKE_.guides.map(function(g){ return '<option' + (g === (c.guide || '둘 다') ? ' selected' : '') + '>' + bkEsc_(g) + '</option>'; }).join('');
+      var room = c.room ? '<span title="' + (c.room === '들어옴' ? '이 분이 이음챗에 들어와 있습니다' : '방은 열렸고 안내 문자가 나갔습니다 — 아직 들어오지 않았습니다') + '">' + bkEsc_(c.room) + '</span> <button type="button" class="ghost-btn sm" data-bke-go="' + i + '">방 보기</button>'
+        : (c._saved ? '<button type="button" class="ghost-btn sm" data-bke-open="' + i + '" title="이 분의 이음챗 방을 열고 안내 문자를 보냅니다">방 열기</button>' : '<span style="color:var(--sub);">저장한 뒤 방 열기</span>');
+      return '<tr data-i="' + i + '"><td><input data-c="name" type="text" maxlength="20" value="' + bkEsc_(c.name || '') + '"></td><td><input data-c="title" type="text" maxlength="20" list="bkeTitles" value="' + bkEsc_(c.title || '') + '"></td>'
+        + '<td><input data-c="phone" type="tel" maxlength="13" placeholder="010-0000-0000" value="' + bkEsc_(c.phone || '') + '"></td><td><select data-c="guide">' + opts + '</select></td><td style="white-space:nowrap;">' + room + '</td>'
+        + '<td><button type="button" class="ghost-btn sm" data-bke-del="' + i + '" title="이 줄 지우기">✕</button></td></tr>';
+    }).join('') : '<tr><td colspan="6" style="color:var(--sub);">아직 없습니다 — 「줄 더하기」로 대표·경리처럼 연락하는 분을 올리세요</td></tr>';
+  }
+  function bkeRead_(){
+    document.querySelectorAll('#bkeRows tr[data-i]').forEach(function(tr){
+      var c = BKE_.list[+tr.getAttribute('data-i')] || {}; tr.querySelectorAll('[data-c]').forEach(function(el){ var k = el.getAttribute('data-c'); if (c[k] !== el.value && (k === 'name' || k === 'phone')) c._saved = false; c[k] = el.value; });
+    });
+  }
+  function bkeRenderLog_(log){
+    document.getElementById('bkeLog').innerHTML = log.map(function(g){
+      var act = g.state === '초안' ? ' <button type="button" class="save-btn sm" data-bke-g="go" data-gid="' + bkEsc_(g.gid) + '">보내기</button> <button type="button" class="ghost-btn sm" data-bke-g="no" data-gid="' + bkEsc_(g.gid) + '">건너뛰기</button>' : '';
+      return '<li title="' + bkEsc_(g.text || '') + '"><b>' + bkEsc_(g.kind) + '</b> · ' + bkEsc_(g.at) + ' · ' + bkEsc_(g.state) + (g.to ? ' · ' + bkEsc_(g.to) : '') + act + '</li>';
+    }).join('');
+  }
+  function bkeSave_(then){
+    if (!BK_.cur || !BK_.cur.id) return; bkeRead_(); var id = BK_.cur.id;
+    callGas('bke_save', { id: id, contacts: BKE_.list }).then(function(r){
+      if (!r || !r.ok) { toast((r && r.message) || '저장하지 못했습니다'); return; }
+      toast('관계자를 저장했습니다(' + r.n + '명)'); if (typeof then === 'function') then(); else bkeLoad_();
+    }).catch(function(e){ toast(String(e && e.message || e)); });
+  }
+  function bkeOpen_(i){
+    var c = BKE_.list[i]; if (!c || !BK_.cur) return;
+    nxConfirm_(c.name + ' 님(' + (c.title || '관계자') + ')의 이음챗 방을 엽니다. 들어오는 길을 알리는 안내 문자가 ' + (c.phone || '') + ' 번호로 한 통 나갑니다.', '방 열기').then(function(ok){
+      if (!ok) return;
+      callGas('bke_open', { id: BK_.cur.id, i: i }).then(function(r){
+        if (!r || !r.ok) { toast((r && r.message) || '방을 열지 못했습니다'); return; }
+        toast(c.name + ' 님 방을 ' + (r.existed ? '이었습니다' : '열었습니다') + (r.invite === 'sent' ? ' — 안내 문자를 보냈습니다' : r.invite === 'later' ? ' — 안내 문자는 아침에 나갑니다' : '')); bkeLoad_();
+      }).catch(function(e){ toast(String(e && e.message || e)); });
+    });
+  }
+  function bkeGuide_(gid, act, btn){
+    var go = function(){ if (btn) btn.disabled = true; callGas('bke_guide_act', { gid: gid, act: act }).then(function(r){ toast((r && r.message) || (r && r.ok ? '했습니다' : '하지 못했습니다')); bkeLoad_(); }).catch(function(e){ if (btn) btn.disabled = false; toast(String(e && e.message || e)); }); };
+    if (act === 'go') nxConfirm_('이 안내를 받는 분의 이음챗 방으로 보냅니다.', '안내 보내기').then(function(ok){ if (ok) go(); }); else go();
+  }
+  function bkeTplToggle_(){
+    var box = document.getElementById('bkeTplBox'), b = document.getElementById('bkeTplBtn'); box.hidden = !box.hidden; b.setAttribute('aria-expanded', String(!box.hidden)); if (box.hidden) return;
+    callGas('bke_tpl_get', {}).then(function(r){ if (!r || !r.ok) return; document.getElementById('bkeTplPrep').value = r.tpl.prep; document.getElementById('bkeTplDocs2').value = r.tpl.docs2; document.getElementById('bkeTplPay2').value = r.tpl.pay2; });
+  }
+  function bkeInit_(){
+    document.getElementById('bkeAdd').addEventListener('click', function(){ bkeRead_(); BKE_.list.push({ guide: '둘 다' }); bkeRender_(); var ins = document.querySelectorAll('#bkeRows [data-c="name"]'); if (ins.length) ins[ins.length - 1].focus(); });
+    document.getElementById('bkeSave').addEventListener('click', function(){ bkeSave_(); });
+    document.getElementById('bkeImport').addEventListener('click', function(){
+      bkeRead_(); callGas('bke_import', { id: BK_.cur.id }).then(function(r){
+        if (!r || !r.ok) { toast((r && r.message) || '가져오지 못했습니다'); return; }
+        var have = {}; BKE_.list.forEach(function(c){ have[c.name] = 1; }); var add = (r.add || []).filter(function(c){ return !have[c.name]; });
+        if (!add.length) { toast('가져올 임원이 없습니다(이미 있거나 「주주·임원」이 비어 있음)'); return; }
+        BKE_.list = BKE_.list.concat(add); bkeRender_(); toast('임원 ' + add.length + '명을 줄에 올렸습니다 — 휴대폰을 적고 「관계자 저장」');
+      });
+    });
+    document.getElementById('bkeAuto').addEventListener('change', function(){
+      var el = this, v = el.checked ? '예' : '', id = BK_.cur && BK_.cur.id; if (!id) return;
+      var put = function(){ callGas('bke_auto', { id: id, on: !!v }).then(function(r){ if (!r || !r.ok) { el.checked = !el.checked; toast((r && (r.error || r.message)) || '바꾸지 못했습니다'); return; } BK_.cur.autoGuide = v; toast(v ? '이 거래처 안내는 이제 묻지 않고 나갑니다' : '이 거래처 안내는 텔레그램 초안 [보내기]를 거칩니다'); }).catch(function(e){ el.checked = !el.checked; toast(String(e && e.message || e)); }); };
+      if (v) nxConfirm_('켜면 이 거래처의 준비사항·받을 서류·세금 납부 안내가 세무사님께 묻지 않고 관계자 이음챗 방으로 나갑니다(낮 8시~밤 9시).', '안내 저절로 보내기').then(function(ok){ if (ok) put(); else el.checked = false; }); else put();
+    });
+    document.getElementById('bkeTplBtn').addEventListener('click', bkeTplToggle_);
+    document.getElementById('bkeTplSave').addEventListener('click', function(){
+      callGas('bke_tpl_set', { tpl: { prep: document.getElementById('bkeTplPrep').value, docs2: document.getElementById('bkeTplDocs2').value, pay2: document.getElementById('bkeTplPay2').value } }).then(function(r){
+        if (!r || !r.ok) { toast('저장하지 못했습니다'); return; } document.getElementById('bkeTplPrep').value = r.tpl.prep; document.getElementById('bkeTplDocs2').value = r.tpl.docs2; document.getElementById('bkeTplPay2').value = r.tpl.pay2; toast('안내 글 틀을 저장했습니다');
+      }).catch(function(e){ toast(String(e && e.message || e)); });
+    });
+    document.getElementById('bkeSec').addEventListener('click', function(ev){
+      var b = ev.target.closest('button'); if (!b) return;
+      if (b.hasAttribute('data-bke-del')) { bkeRead_(); BKE_.list.splice(+b.getAttribute('data-bke-del'), 1); bkeRender_(); return; }
+      if (b.hasAttribute('data-bke-open')) { bkeOpen_(+b.getAttribute('data-bke-open')); return; }
+      if (b.hasAttribute('data-bke-go')) { var c = BKE_.list[+b.getAttribute('data-bke-go')]; if (c && c.pid) { if (typeof nxEumOpenRoom_ === 'function') nxEumOpenRoom_(c.pid); } return; }
+      if (b.hasAttribute('data-bke-g')) bkeGuide_(b.getAttribute('data-gid'), b.getAttribute('data-bke-g'), b);
+    });
+  }
+
   function bkRenderPeople_(){
     var roles = ['주주', '대표이사', '사내이사', '사외이사', '감사', '대표자', '이사장', '이사', '감사(비영리)', '그 밖'];
     document.getElementById('bkPplRows').innerHTML = BK_.people.length ? BK_.people.map(function(p, i){
@@ -66909,6 +67021,7 @@ function bizAdjCalc(i) {
     if (!EC_.rooms.length){ box.innerHTML = '<div class="ec-empty">아직 들어온 고객이 없습니다.<br>고객은 홈페이지 맨 위 「이음챗」으로 들어옵니다.<br>맨 위 「방 열기」로 먼저 여실 수도 있습니다.</div>'; return; }
     box.innerHTML = EC_.rooms.map(function(r){
       var tag = r.isNew ? '<span class="ec-chip new">새 문의</span>' : r.cases.length === 1 ? '<span class="ec-chip cs" title="' + ecEsc_(r.cases[0].name) + '">' + ecEsc_(r.cases[0].name) + '</span>' : r.cases.length > 1 ? '<span class="ec-chip">사건 ' + r.cases.length + '건</span>' : '';
+      if (r.bk) tag += '<span class="ec-chip" title="기장 거래처 관계자 — 이 방으로 온 파일은 그 거래처 기간 폴더로 갑니다">' + ecEsc_(r.bk) + '</span>'; // [2026-12-08] 기장대행 × 이음챗
       if (r.pre) tag += '<span class="ec-chip pre" title="세무사님이 먼저 연 방 — 고객이 아직 이음챗에 들어오지 않았습니다">아직 안 들어옴</span>';
       if (r.wait) tag += '<span class="ec-chip wait" title="고객 글에 아직 답하지 않으셨습니다 — 낮에 온 글은 3시간 지나면 텔레그램으로 한 번 더 알려 드립니다">답 기다림 ' + ecAgo_(r.wait) + '</span>'; // [2026-12-01 다3]
       var last = r.last ? (r.last.w === 't' ? '나: ' : '') + r.last.t : '';
@@ -71029,6 +71142,7 @@ function bizAdjCalc(i) {
       <p><b>기장대행은 사건과 따로 선 구역입니다.</b> 왼쪽 메뉴 묶음 「기장대행」의 세 줄 — <b>진행판</b>(거래처마다 신고 기한과 단계, 구역의 첫 화면)·<b>거래처</b>(거래처 대장·법인 장부)·<b>급여·4대보험</b>(원천세·연말정산·4대보험·지급명세서 줄만 모은 진행판) — 이 한 화면의 탭입니다. 로그인·고객·이음챗·넥스는 사건 쪽과 같이 씁니다. 사건으로 맡은 부가세·종합소득세·법인세 일(자문·조사·한 번 신고)은 📌 사건 목록에서 그 세목 사건으로 만드세요(아래 「부가세·종합소득세·법인세·종부세 계산」).</p>
       <ul>
         <li><b>거래처를 저장하면 일정이 저절로</b>: 「거래처」 탭에서 저장하면 그 해에 기한이 오는 신고 줄이 진행판에 바로 생깁니다(이미 있는 줄은 그대로, 지난 기한은 안 만듦). 다른 해는 진행판에서 해를 고르고 「이 해 일정 만들기」.</li>
+      <li><b>관계자·이음챗 안내</b>(2026-12-08): 거래처 카드 아래 「관계자 · 이음챗 안내」에 대표·경리처럼 연락하는 분을 이름·직책·휴대폰·받을 안내(둘 다 / 자료 요청 / 납부 안내 / 없음)로 올리고 「관계자 저장」 → 줄의 「방 열기」로 그분 이음챗 방을 엽니다(안내 문자 한 통). 그분 방으로 온 파일은 그 거래처 기간 폴더로 가고(두 업체에 걸친 분이면 텔레그램에 「어느 업체?」 단추), 10분 조용하면 종류를 세어 통장·카드는 위하고 엑셀까지 만들고 텔레그램으로 한 줄 알립니다. 안내 셋 — 준비사항(처음 한 번) · 받을 서류(기한 15일 전, 7일 전까지 안 오면 한 번 더) · 세금 납부(납부서가 읽히면, 기한 전날 한 번 더) — 은 낮(8시~밤 9시)에 텔레그램으로 초안과 [보내기]·[건너뛰기]가 오고, 카드의 안내 기록에서도 「보내기」를 누를 수 있습니다. 「안내 저절로 보내기」를 켠 거래처는 묻지 않고 나갑니다. 「안내 글 틀」에서 글을 고칩니다. 모두 GAS(0원)입니다.</li>
         <li><b>줄의 단추</b>: 진행판 줄에는 지금 단계에 맞는 단추 하나와 「모두 n」만 보입니다. 「모두 n」을 누르거나 줄을 누르면 그 줄에서 할 수 있는 일(요청 글·폴더·위하고 엑셀·서류 읽기·계산·순서·납부서 …)이 아래에 모두 펼쳐집니다.</li>
         <li><b>급여·4대보험</b>: 원천세 줄의 「계산」에서 직원 급여·간이세액·4대보험을 함께 셈하고, 지급명세서 줄의 「계산」은 연말정산입니다. 저장은 그 줄에 남고, 「모음」·「급여 엑셀」로 이어집니다. 직원이 들어오고 나가면 「일 더하기」의 입사·퇴사.</li>
       </ul>

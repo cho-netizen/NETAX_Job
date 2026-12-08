@@ -313,6 +313,12 @@ function tg_handleUpdate_(u) {
       if (er.ok) tg_api_('editMessageText', { chat_id: chat, message_id: cq.message.message_id, text: tg_filter_(String(cq.message.text || '').split('\n어느 사건입니까?').join('') + '\n✅ ' + er.text), reply_markup: { inline_keyboard: [] } });
       return { eum: er.ok };
     }
+    if (parts[0] === 'bk') { // [2026-12-08 기장대행 × 이음챗] 안내 [보내기]/[건너뛰기]·「어느 업체?」 — BookkeepEum.js
+      var br = typeof bke_tgButton_ === 'function' ? bke_tgButton_(parts) : { ok: false, text: '기장 안내가 없습니다' };
+      tg_api_('answerCallbackQuery', { callback_query_id: cq.id, text: String(br.text || '').slice(0, 190), show_alert: !br.ok });
+      if (br.ok && cq.message) { try { tg_api_('editMessageReplyMarkup', { chat_id: cq.message.chat.id, message_id: cq.message.message_id, reply_markup: { inline_keyboard: [[{ text: '✔ ' + String(br.text || '').slice(0, 30), callback_data: 'na' }]] } }); } catch (e) {} }
+      return { bk: br.ok };
+    }
     if (parts[0] === 'sv') { // [2026-12-03 셀프혁신] 고칠 준비 [반영]/[보류] — SelfInnov.js
       var sr = typeof sv_tgButton_ === 'function' ? sv_tgButton_(parts, cq, chat) : { ok: false, text: '셀프혁신이 없습니다' };
       tg_api_('answerCallbackQuery', { callback_query_id: cq.id, text: sr.text, show_alert: !sr.ok });

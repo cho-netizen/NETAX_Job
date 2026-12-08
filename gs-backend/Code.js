@@ -1845,6 +1845,14 @@ function dispatchClientAction0_(body) {
     return jsonResponse(bkS);
   }
   if (body.action === 'bk_people_save') return jsonResponse(bk_people_save_(body));
+  if (body.action === 'bke_list') return jsonResponse(bke_list_(body)); // [2026-12-08] 기장대행 × 이음챗 — 거래처 관계자·안내(BookkeepEum.js)
+  if (body.action === 'bke_save') return jsonResponse(bke_save_(body));
+  if (body.action === 'bke_open') return jsonResponse(bke_open_(body));
+  if (body.action === 'bke_import') return jsonResponse(bke_import_(body));
+  if (body.action === 'bke_auto') return jsonResponse(bke_auto_(body));
+  if (body.action === 'bke_guide_act') return jsonResponse(bke_guide_act_(body));
+  if (body.action === 'bke_tpl_get') return jsonResponse(bke_tpl_get_(body));
+  if (body.action === 'bke_tpl_set') return jsonResponse(bke_tpl_set_(body));
   if (body.action === 'bk_history_add') return jsonResponse(bk_history_add_(body));
   if (body.action === 'bk_check_status') return jsonResponse(bk_check_status_(body));
   // [2026-12-03] 기장 신고 달력·진행판·자료 받기(BookkeepCal.js)
@@ -20663,6 +20671,7 @@ function cpWatchTick_(touched, started, DEADLINE) {
   try { cpFlowQueueRun_(started, DEADLINE).forEach(function (s) { out.lines.push('장부 적기 ' + s); out.flow = (out.flow || 0) + 1; }); } catch (e) { out.lines.push('장부 적기 실패: ' + String(e && e.message || e).slice(0, 100)); } // [2026.10.29 계획서 2단계]
   try { if (typeof finAutoRun_ === 'function') { const fa = finAutoRun_(started, DEADLINE); if (fa) out.lines.push(fa); } } catch (e) { out.lines.push('금융거래 합치기 실패: ' + String(e && e.message || e).slice(0, 80)); } // [2026.11.20] 1단계 저절로
   try { if (typeof bkdoc_tick_ === 'function') { const bd = bkdoc_tick_(started, DEADLINE); if (bd) out.lines.push(bd); } } catch (e) { out.lines.push('기장 서류 읽기 실패: ' + String(e && e.message || e).slice(0, 80)); } // [2026.12.03] 기간 폴더에 넣은 위하고 서류(BookkeepDocs.js) — 10분마다
+  try { if (typeof bke_tick_ === 'function') { const be = bke_tick_(started, DEADLINE); if (be) out.lines.push(be); } } catch (e) { out.lines.push('기장 이음챗 실패: ' + String(e && e.message || e).slice(0, 80)); } // [2026-12-08] 기장대행 × 이음챗 — 들어온 파일 묶음 처리·안내 만들기(BookkeepEum.js)
   try { if (typeof bk_regTick_ === 'function') { const br = bk_regTick_(started, DEADLINE); if (br) out.lines.push(br); } } catch (e) { out.lines.push('기장 대장 서류 읽기 실패: ' + String(e && e.message || e).slice(0, 80)); } // [2026-12-04 가] 이음챗으로 받은 사업자등록증·법인 등기부 → 대장 빈칸 잠정(Bookkeep.js)
   try { cpNexMomentRun_(started, DEADLINE).forEach(function (s) { out.lines.push('중요한 순간 ' + s); out.moment = (out.moment || 0) + 1; }); } catch (e) { out.lines.push('중요한 순간 실패: ' + String(e && e.message || e).slice(0, 100)); } // [2026.10.29 넥스 4] 밤엔 줄에 둠
   return out;
