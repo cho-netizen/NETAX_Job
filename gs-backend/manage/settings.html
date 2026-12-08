@@ -1313,7 +1313,9 @@
             + row('표가 든 답', n.table || 0, o.table, '%', true) + row('제목이 든 답', n.head || 0, o.head, '%', true) + row('내부 글자가 든 답', n.leak || 0, o.leak, '%', true)
             + '</tbody></table>'
             // [2026-12-08 넥스 답 검문] 답이 나가기 전에 GAS가 거른 결과(12-08부터 셈)
-            + (r.n ? '<div style="font-size:12.5px; margin-top:6px;">검문에 걸린 답 <b>' + (n.gate || 0) + '%</b> · 그 가운데 줄여서 내보낸 답 <b>' + (n.cut || 0) + '%</b> <span style="color:var(--muted);">(12-08부터 셈 — 하루 30%를 넘으면 아침 브리핑에 한 줄)</span></div>' : '');
+            + (r.n ? '<div style="font-size:12.5px; margin-top:6px;">검문에 걸린 답 <b>' + (n.gate || 0) + '%</b> · 그 가운데 줄여서 내보낸 답 <b>' + (n.cut || 0) + '%</b> <span style="color:var(--muted);">(12-08부터 셈 — 하루 30%를 넘으면 아침 브리핑에 한 줄)</span></div>' : '')
+            // [2026-12-08 말하기 — 오너와 비서] 말하기로 나온 답만 따로(한도: 두 문장과 물음 하나)
+            + (r.n ? '<div style="font-size:12.5px; margin-top:4px;">말하기 답 <b>' + (n.talkN || 0) + '개</b>' + (n.talkN ? ' · 말한 문장 수 가운데 <b>' + (n.talkSent || 0) + '</b> · 두 문장 넘은 답 <b>' + (n.talkOver || 0) + '%</b>' : ' — 아직 없습니다') + '</div>' : '');
         }).catch(function(err){ out.textContent = '성적을 모으지 못했습니다: ' + (err && err.message ? err.message : err); });
       });
     })();

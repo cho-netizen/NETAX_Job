@@ -689,7 +689,9 @@ function ai_replyStats_() {
   return {
     success: true, n: rows.length, from: day7,
     now: { syl: med(rows.map(function (r) { return r.s; })), lines: med(rows.map(function (r) { return r.l; })), over6: pct(function (r) { return r.l > 6; }), table: pct(function (r) { return r.t; }), head: pct(function (r) { return r.h > 0; }), leak: pct(function (r) { return r.k > 0; }),
-      gate: pct(function (r) { return r.g > 0; }), cut: pct(function (r) { return r.z === 1 || r.z === 2; }) }, // [2026-12-08 넥스 답 검문] 검문에 걸린 답·줄인 답(NexGate.js)
+      gate: pct(function (r) { return r.g > 0; }), cut: pct(function (r) { return r.z === 1 || r.z === 2; }),
+      talkN: rows.filter(function (r) { return r.v; }).length, talkSent: med(rows.filter(function (r) { return r.v; }).map(function (r) { return r.n || 0; })), // [2026-12-08 말하기] 말하기 답 수·말한 문장 수 가운데
+      talkOver: (function (t) { return t.length ? Math.round(100 * t.filter(function (r) { return (r.n || 0) > 2; }).length / t.length) : 0; })(rows.filter(function (r) { return r.v; })) }, // [2026-12-08 넥스 답 검문] 검문에 걸린 답·줄인 답(NexGate.js)
     base: { at: '2026-11-28', n: 356, syl: 444, lines: 12, over6: 79, table: 35, head: 52, leak: 25 } // 채팅 기조 계획서 2절(세무사님 물음에 대한 넥스 답 356개)
   };
 }
@@ -2506,9 +2508,11 @@ function buildContextSystemPrompt(basePrompt, body) {
     //  예전 [소리 답](첫 단락만 소리용) 대신 — 채팅 답이 이미 짧으니 답 전체를 그대로 읽고, 귀에만 필요한 것을 덧붙인다(계획서 5절).
     //  말하기 화면(플립 커버화면·태블릿 팝업·워치·메뉴 「넥스에게 말하기」)에서 「소리로 답함」일 때만.
     if (ctx.voiceTalk) {
-      dynamicExtra += '\n[말하기] 세무사님은 지금 화면을 보지 않고 귀로만 듣는다. [채팅 답] 규칙에 더해:'
+      // [2026-12-08 말하기 — 오너와 비서의 대화] 세무사님 「토킹은 채팅보다 더 핵심위주여야 한다. 오너와 비서의 대화여야 한다」 — 채팅 답을 짧게 읽는 것이 아니라 비서의 말법으로(⓪). 나가기 전에 GAS가 두 문장+물음 하나로 거른다(NexGate.js)
+      dynamicExtra += '\n[말하기] 세무사님은 지금 화면을 보지 않고 귀로만 듣는다. 오너가 묻고 비서가 보고하는 대화다. [채팅 답] 규칙에 더해:'
+        + '\n⓪ 비서의 말법 — 첫 문장이 답이다("됩니다"·"안 됩니다"·"했습니다"·"약 1,300만 원입니다"). 보통 한 문장, 많아야 두 문장이고 둘째 문장은 지금 아셔야 할 것 하나(위험·기한·돈)일 때만. 서두("확인해 보니"·"말씀하신 대로"·"정리하면")·맺음말("더 필요하신 것"·"나머지는 화면에")·한 일의 과정은 말하지 않는다. 못 한 것·모르는 것은 먼저 말한다("못 했습니다. 등기부가 없습니다."). 근거 조문은 "근거는?"·"왜?"라고 물으실 때만 한 문장으로.'
         + '\n① 금액은 "약 1억 9,600만 원"처럼 어림으로, 날짜는 "12월 31일", 비율은 "2분의 1"·"30퍼센트". 한 문장에 숫자 하나. 정확한 값은 파일에 둔다.'
-        + '\n② 보통 세 문장(약 15초), 많아야 다섯 문장. 여럿이면 개수를 먼저 말하고 중요한 것부터 셋까지. 여쭐 것은 가장 먼저 정해야 할 하나만, 예/아니오나 둘 중 하나로 답할 수 있게 묻고 다음 물음은 답을 받은 뒤에.'
+        + '\n② 여럿을 알려야 하면 개수와 가장 중요한 하나만 말한다("셋입니다. 가장 급한 것은 …"). 여쭐 것은 예/아니오나 둘 중 하나로 답할 수 있는 물음 문장으로, 한 줄에 하나씩 끝에 둔다 — 화면이 하나씩 묻고 답을 모아 돌려준다.'
         + '\n③ 한 문장은 숨 한 번에 읽힐 만큼(30음절 안팎). 표·괄호·원문자·조 기호·영어·파일 이름은 쓰지 않는다. 조문은 꼭 필요할 때만 "소득세법 89조"처럼.'
         + '\n④ 들은 이름·사건·금액은 답 속에 넣어 말한다("김철수 님 상속 신고 마감은 …").'
         + '\n⑤ 화면 단추를 눌러야 끝나는 일(수정안 저장·실행 카드)은 끝에 "저장할까요?" 하나만 묻는다.'

@@ -75,6 +75,19 @@ T('일반 물음 열두 줄 통과', !run(six + '\n' + six, { kind: 'free' }).hi
 // 9. 말하기 — 세 문장
 r = run('결론은 비과세입니다. 근거는 보유 11년입니다. 거주는 3년입니다. 세액은 0입니다. 서류는 다 있습니다.', { kind: 'talk' });
 T('말하기 세 문장', G('nxGateSentences_')(r.text).length <= 3 && r.text.indexOf('결론은 비과세입니다.') === 0);
+// 9-1. 말하기 — 오너와 비서: 두 문장 + 물음, 상투어 걷기, 물음은 따로
+r = run('확인해 보니 비과세가 됩니다. 보유는 11년입니다. 거주는 3년입니다. 배우자 명의 주택이 양도일에 있었습니까? 수리비 영수증은 있습니까? 더 필요하신 것이 있으면 말씀해 주세요.', { kind: 'talk' });
+let tp = G('nxGateTalkParts_')(r.text);
+T('말하기 두 문장·물음 둘 그대로', tp.body.length === 2 && tp.asks.length === 2 && tp.body[0] === '비과세가 됩니다.' && r.hits.indexOf('상투어') !== -1 && r.text.indexOf('더 필요하신') === -1);
+r = run('네, 확인해 보겠습니다. 저장했습니다.', { kind: 'talk' });
+T('빈 다짐 문장 빠짐', r.text === '저장했습니다.' && r.cut === 'tidy');
+r = run('됩니다. 다만 등기부가 없습니다.', { kind: 'talk' });
+T('지킨 말하기 답 그대로', r.text === '됩니다. 다만 등기부가 없습니다.' && !r.hits.length);
+T('확인해 보겠습니다 하나뿐이면 그대로 둠', run('확인해 보겠습니다.', { kind: 'talk' }).text === '확인해 보겠습니다.');
+const jt = { q: '비과세 되나', caseId: 'C1', base: { context: { voiceTalk: true } }, messages: [], actions: [], reply: '됩니다. 다만 하나만 확인되면 됩니다. 배우자 명의 주택이 있었습니까? 수리비 영수증은 있습니까?' };
+const gt = G('nxGateApply_')(jt), gmsg = G('nxGateForMsg_')(gt); delete props.NXGATE_DAYS; // 아래 「날마다 세기」 시험과 섞이지 않게
+T('말하기 일감 — 말할 것·물음 따로', gt.k === 'talk' && gt.say === '됩니다. 다만 하나만 확인되면 됩니다.' && gt.asks.length === 2 && gmsg.talk === 1 && gmsg.asks.length === 2 && G('nxGateStat_')({}, gt).v === 1 && G('nxGateStat_')({}, gt).n === 2);
+T('말하기 되새김은 비서 말법', /오너에게 비서가/.test(G('nxGateStep_')(jt, { assistantContent: [] })));
 // 10. 그림 문자·제목
 r = run('## 결과\n✅ 저장했습니다 🎉\n---\n결론은 그대로입니다.', { kind: 'case' });
 T('꾸밈 걷기', r.text.indexOf('#') === -1 && !/🎉|✅/u.test(r.text) && r.text.indexOf('---') === -1 && r.text.indexOf('저장했습니다') !== -1);

@@ -873,6 +873,8 @@ function commSeamList_() {
       if (typeof nxGateApply_ !== 'function' || typeof nxGateStep_ !== 'function' || String(nxJob_applyRes_).indexOf('nxGateApply_') === -1 || String(nxJob_applyRes_).indexOf('nxGateStep_') === -1) return '넥스 답이 검문(차례별 한도·GAS 이야기 거르기) 없이 나감';
       if (String(nxJob_snap_).indexOf('gate') === -1 || String(nxJob_appendToConv_).indexOf('nxGateForMsg_') === -1) return '검문 결과(회색 GAS 줄·원래 답)가 화면·대화로 가지 않음';
       if (nxGateRun_('근거 확인 ✅4, 세액 대조 일치.\n결론은 그대로입니다.', { kind: 'save' }).text.indexOf('근거 확인') !== -1) return '검문이 GAS 이야기 문장을 거르지 못함';
+      // [2026-12-08 말하기 — 오너와 비서] 말하기 답은 「말할 것」과 「물음」으로 갈려 화면에 가야 물음을 하나씩 묻는다
+      if (typeof nxGateTalkParts_ !== 'function' || String(nxGateApply_).indexOf('asks') === -1 || String(nxGateForMsg_).indexOf('asks') === -1) return '말하기 답이 말할 것·물음으로 갈리지 않음 — 물음이 한꺼번에 읽힘';
       if ([nfNote_, nfRun_, nfBgContext_, nfChatBusy_].some(function (f) { var t = String(f); return t.indexOf('booking_sendSMS') !== -1 || t.indexOf('UrlFetchApp') !== -1 || t.indexOf('eumAdmReply_') !== -1; })) return '이어 하기 길이 문자·바깥 서비스·고객에게 보내기를 부름 — 고객에게 나가는 것은 세무사님뿐이어야 함';
       return '';
     } },
