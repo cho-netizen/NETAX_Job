@@ -222,7 +222,7 @@ function nxJob_logPaid_(job) {
 function nxJob_poll_(id) {
   id = nxJob_cleanId_(id);
   // [2026-12-08 위하고 도구] 넥스가 건 위하고 일감이 있으면 진행 답에 실어 보낸다 — 넥스 창이 커넥터로 하고 bkwt_done으로 돌려줌(WehagoTool.js)
-  const wh = (function () { try { return typeof bkwt_pending_ === 'function' ? bkwt_pending_() : null; } catch (e) { return null; } })();
+  const wh = (function () { try { return typeof bkwt_pendingForScreen_ === 'function' ? bkwt_pendingForScreen_() : null; } catch (e) { return null; } })();
   try { const t = CacheService.getScriptCache().get('nxjob_st_' + id); if (t) { const s = JSON.parse(t); if (wh) s.wh = wh; return s; } } catch (e) {}
   const job = nxJob_load_(id);
   return job ? nxJob_snap_(job, wh ? { wh: wh } : null) : { missing: true, id: id, status: '' };

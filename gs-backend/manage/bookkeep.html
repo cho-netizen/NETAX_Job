@@ -650,7 +650,7 @@
     return new Promise(function(resolve){
       var id = 'w' + Date.now() + '_' + (++BKWH_N_), done = false;
       var t = setTimeout(function(){ if (done) return; done = true; delete BKWH_P_[id]; resolve({ ok: false, error: op === 'ping' ? '이 크롬에 NX 커넥터 1.6.0 이상이 없거나 꺼져 있습니다 — 확장프로그램 화면에서 NX 커넥터의 ↻를 한 번 눌러 주세요' : '위하고가 2분 안에 답하지 않았습니다' }); }, op === 'ping' ? 4000 : 120000);
-      BKWH_P_[id] = function(r){ if (done) return; done = true; clearTimeout(t); if (r && r.ok && op === 'ping') BKWH_OK_ = true; resolve(r); };
+      BKWH_P_[id] = function(r){ if (done) return; done = true; clearTimeout(t); if (r && r.ok && op === 'ping') { BKWH_OK_ = true; bkWhKey_(r); } resolve(r); };
       try { window.postMessage(Object.assign({ source: 'nx-page', type: 'NX_WH', requestId: id, op: op }, args || {}), location.origin); } catch (e) { BKWH_P_[id]({ ok: false, error: '커넥터로 보내지 못했습니다' }); }
     });
   }
@@ -659,6 +659,15 @@
     var d = ev.data; if (!d || d.source !== 'nx-bridge' || d.type !== 'NX_WH_RESULT') return;
     var f = BKWH_P_[d.requestId]; if (f){ delete BKWH_P_[d.requestId]; f(d); }
   });
+  // [2026-12-08 커넥터 직통] 세무사님 「커넥터가 넥스화면을 거치지 않도록 하라」 — 커넥터(1.7.0 이상)에 직통 열쇠가 없으면 로그인한 이 화면이 한 번 받아 심어 준다.
+  //  그 뒤로는 이 화면이 닫혀 있어도 커넥터가 서버에서 일감을 직접 받아 간다(서버 WehagoTool.js bkwt_conn_). 한 화면에서 한 번만 시도.
+  var BKWH_KEYED_ = false;
+  function bkWhKey_(p){
+    if (BKWH_KEYED_ || !p || p.direct !== false || !sessionStorage.getItem('nxManageSessionToken')) return;
+    BKWH_KEYED_ = true;
+    callGas('bkwt_key', { _bg: 1 }).then(function(k){ if (k && k.ok && k.key) return bkWh_('setkey', { key: k.key }); }).catch(function(){});
+  }
+  setTimeout(function(){ try { if (sessionStorage.getItem('nxManageSessionToken')) bkWh_('ping'); } catch (e) {} }, 20000); // 로그인된 화면이면 한 번 — 커넥터가 있으면 열쇠 확인
   function bkbWhErr_(e){ bkbOut_('위하고 읽기', '<div style="color:#c62828;">' + bkEsc_((e && e.message) || e) + '</div>'); }
   function bkbWhTable_(s){
     var rows = (s && s.rows) || [];

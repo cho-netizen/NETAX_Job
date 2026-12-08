@@ -1892,6 +1892,7 @@ function dispatchClientAction0_(body) {
   if (body.action === 'bkwt_save') return jsonResponse(bkwt_save_(body)); // [2026-12-08 위하고 도구 1단계] 커넥터가 읽어 온 수임처·미처리 건수 → 대장(WehagoTool.js)
   if (body.action === 'bkwt_status') return jsonResponse(bkwt_status_(body));
   if (body.action === 'bkwt_note') return jsonResponse(bkwt_note_(body));
+  if (body.action === 'bkwt_key') return jsonResponse(bkwt_key_(body)); // [2026-12-08 커넥터 직통] 넥스 화면(로그인 뒤)이 커넥터에 심을 열쇠를 받음
   if (body.action === 'bkwt_done') return jsonResponse(bkwt_done_(body)); // 넥스가 건 위하고 일감의 답(넥스 창이 커넥터로 하고 돌려줌)
   if (body.action === 'bktb_scan') return jsonResponse(bktb_scan_(body)); // [2026-12-04 위하고 심층] 위하고 합계잔액시산표 결산 점검(BookkeepClose.js)
   if (body.action === 'followup_answer') return jsonResponse(followupChange_(body, 'answer')); // [2026.11.12] 세무사님 [답 적기] — 항목 아래 💬 대화 줄로 저장(세무사님 "일방통행이네, 내가 의견개진할 방법이 없는데?")
@@ -2285,6 +2286,8 @@ function doPost(e) {
     }
     // [2026-12-02 넥스 대화 Cloud Run] Cloud Run(netax-nex-talk) → job 서버. 로그인 없는 입구지만 그 서비스 계정의 구글 ID 토큰(_idt)과 일감 표를 NexTalk.js가 본다
     if (/^nxtalk_/.test(String(body.action || '')) && typeof nxTalk_entry_ === 'function') return jsonResponse(nxTalk_entry_(body));
+    // [2026-12-08 커넥터 직통] 세무사님 「커넥터가 넥스화면을 거치지 않도록 하라」 — PC 크롬의 NX 커넥터 → job 서버. 로그인 없는 입구지만 커넥터 열쇠의 지문이 맞을 때만 열리고 일감 받기·답 돌려주기 둘뿐(WehagoTool.js bkwt_conn_)
+    if (body.action === 'bkwt_conn' && typeof bkwt_conn_ === 'function') return jsonResponse(bkwt_conn_(body));
 
     // [2026.08] 이 웹앱 배포가 "모든 사용자"(로그인 불필요) 접근으로 되어 있어서, URL만 알면
     // 누구나 파일 조회/업로드/삭제 등을 호출할 수 있는 상태였다. 프론트엔드(config.js)가 매 요청에

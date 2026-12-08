@@ -39,7 +39,7 @@ function bkwt_save_(body) {
   return { ok: true, at: at, rows: rows, matched: matched, unmatched: unmatched, message: '위하고 수임처 ' + rows.length + '곳을 읽었습니다 — 거래처 대장과 짝 ' + matched + '곳' + (unmatched.length ? ', 대장에 없는 곳 ' + unmatched.length : '') };
 }
 function bkwt_status_(body) {
-  if (body && body.peek) return { ok: true, pending: bkwt_pending_() }; // 넥스 창이 넥스가 일하는 동안 묻는 것 — 걸린 일감만
+  if (body && body.peek) return { ok: true, pending: bkwt_pendingForScreen_() }; // 넥스 창이 넥스가 일하는 동안 묻는 것 — 걸린 일감만
   var s = null; try { s = JSON.parse(PropertiesService.getScriptProperties().getProperty(BKWT_SNAP_PROP_) || 'null'); } catch (e) {}
   return s ? { ok: true, at: s.at, rows: s.rows || [] } : { ok: true, at: '', rows: [], message: '아직 위하고를 읽은 적이 없습니다 — 진행판 「위하고 읽기」 또는 도구 action=clients' };
 }
@@ -62,6 +62,87 @@ function bkwt_trim_(r, max) {
   if (rd) { if (rd.text) rd.text = String(rd.text).slice(0, max); if (rd.tables) rd.tables = rd.tables.slice(0, 8); if (rd.buttons) rd.buttons = rd.buttons.slice(0, 60); }
   return o;
 }
+// ---- [2026-12-08 밤] 커넥터 직통 — 세무사님 「커넥터가 넥스화면을 거치지 않도록 하라」 ----
+//  넥스 화면이 떠 있지 않아도(닫힘·로그인 풀림·뒤에 가림) 커넥터가 일감을 직접 받아 가고 답도 직접 돌려준다. 무엇을 할지는 여전히 서버(넥스·GAS)가 정한다.
+//  · 열쇠: 넥스 화면(로그인한 세무사님)이 bkwt_key로 한 번 받아 커넥터에 심는다. 서버에는 열쇠의 지문(SHA-256)만 둔다(PC 3대까지, 오래된 것부터 밀려남).
+//  · 입구: bkwt_conn — 로그인 없이 닿지만 열쇠 지문이 맞을 때만 열리고, 할 수 있는 일은 poll(일감 받기)·done(답 돌려주기) 둘뿐.
+//  · 커넥터가 최근 90초 안에 물으러 왔으면 넥스 화면에는 일감을 주지 않는다(같은 일을 두 번 하지 않게). 커넥터가 안 오면 예전처럼 넥스 화면이 받아 간다.
+var BKWT_CONN_PROP_ = 'BKWT_CONN';
+function bkwt_hash_(s) { return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(s), Utilities.Charset.UTF_8).map(function (b) { return ('0' + ((b + 256) % 256).toString(16)).slice(-2); }).join(''); }
+function bkwt_keys_() { try { var a = JSON.parse(PropertiesService.getScriptProperties().getProperty(BKWT_CONN_PROP_) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+// 넥스 화면(로그인 뒤)만 부른다 — 새 열쇠를 만들어 한 번 돌려준다. off:1이면 모든 열쇠를 없앤다(직통 끄기)
+function bkwt_key_(body) {
+  var p = PropertiesService.getScriptProperties();
+  if (body && body.off) { p.deleteProperty(BKWT_CONN_PROP_); bkwt_log_(null, '세무사님', '직통 끄기', '', '', '커넥터 열쇠 모두 없앰'); return { ok: true, off: true }; }
+  var key = 'whk_' + Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
+  var list = bkwt_keys_(); list.push({ h: bkwt_hash_(key), at: bkwt_now_() }); list = list.slice(-3);
+  p.setProperty(BKWT_CONN_PROP_, JSON.stringify(list));
+  bkwt_log_(null, '세무사님', '직통 열쇠', '', '', '커넥터에 열쇠를 심음(등록 ' + list.length + '대)');
+  return { ok: true, key: key };
+}
+function bkwt_connSeen_() { try { return !!CacheService.getScriptCache().get('bkwt_conn_seen'); } catch (e) { return false; } }
+// 넥스 화면에 줄 일감 — 커넥터가 직접 받아 가는 중이면 주지 않는다
+function bkwt_pendingForScreen_() { return bkwt_connSeen_() ? null : bkwt_pending_(); }
+function bkwt_conn_(body) {
+  var ck = String((body && body.ckey) || ''); if (ck.length < 40 || ck.length > 100) return { ok: false, error: '열쇠 없음' };
+  var h = bkwt_hash_(ck); if (!bkwt_keys_().some(function (k) { return k.h === h; })) return { ok: false, error: '열쇠가 맞지 않음', rekey: true };
+  var cache = CacheService.getScriptCache(), op = String(body.op || 'poll');
+  try { cache.put('bkwt_conn_seen', String(Date.now()), 90); } catch (e) {}
+  if (op === 'done') return /^whauto/.test(String(body.id || '')) ? bkwt_autoDone_(body) : bkwt_done_({ id: body.id, result: body.result });
+  if (op !== 'poll') return { ok: false, error: '모르는 동작' };
+  if (!bkwt_pending_()) { var auto = bkwt_autoDue_(); if (auto) return { ok: true, job: auto }; } // 걸린 일감이 없을 때만 저절로 읽기 차례를 본다
+  // 낮(7~23시)에는 일감이 걸릴 때까지 15초까지 기다렸다 답한다(넥스가 시킨 일을 몇 초 안에 받게). 밤에는 바로 답한다.
+  var hour = parseInt(Utilities.formatDate(new Date(), 'Asia/Seoul', 'H'), 10), end = Date.now() + ((hour >= 7 && hour < 23 && !body.quick) ? 15000 : 0);
+  while (true) {
+    var q = bkwt_pending_();
+    if (q && !cache.get('bkwt_t_' + q.id)) { try { cache.put('bkwt_t_' + q.id, '1', 180); } catch (e) {} return { ok: true, job: q }; } // 한 번만 내준다
+    if (Date.now() >= end) return { ok: true, job: null };
+    Utilities.sleep(1000);
+  }
+}
+
+// ---- [2026-12-08 밤] 저절로 읽기 — 세무사님 「하여튼 조기에 완성하자」(1단계 읽기의 남은 조각: 시키지 않아도 정해진 때에) ----
+//  하루 세 번(8시·13시·18시 뒤 커넥터가 처음 물으러 올 때) 수임처 목록·미처리 건수를 읽어 대장에 적는다. GAS만·0원·읽기만. 넥스 화면이 꺼져 있어도 돈다(커넥터 직통).
+//  위하고 로그인이 풀려 있으면 그 차례는 건너뛰고 텔레그램으로 한 번 알린다(비밀번호는 넣지 않음). 끄려면 스크립트 속성 BKWT_AUTO_OFF=1.
+var BKWT_AUTO_SLOTS_ = [8, 13, 18];
+function bkwt_autoSlot_() {
+  var now = new Date(), hour = parseInt(Utilities.formatDate(now, 'Asia/Seoul', 'H'), 10), slot = -1;
+  BKWT_AUTO_SLOTS_.forEach(function (h) { if (hour >= h) slot = h; });
+  return slot < 0 ? '' : Utilities.formatDate(now, 'Asia/Seoul', 'yyyy-MM-dd') + '_' + slot;
+}
+function bkwt_autoDue_() {
+  var p = PropertiesService.getScriptProperties(); if (p.getProperty('BKWT_AUTO_OFF') === '1') return null;
+  var slot = bkwt_autoSlot_(); if (!slot || p.getProperty('BKWT_AUTO_LAST') === slot) return null;
+  var cache = CacheService.getScriptCache(); if (cache.get('bkwt_auto_try')) return null; // 내준 뒤 5분은 다시 내주지 않는다(하는 중)
+  try { cache.put('bkwt_auto_try', slot, 300); } catch (e) {}
+  return { id: 'whauto' + slot.replace(/[^0-9]/g, ''), op: 'clients', auto: 1 };
+}
+function bkwt_autoDone_(body) {
+  var p = PropertiesService.getScriptProperties(), slot = bkwt_autoSlot_(), res = (body && body.result) || {};
+  if (res.ok && res.rows && res.rows.length) {
+    var sv = bkwt_save_({ rows: res.rows, who: 'GAS(저절로)' });
+    if (slot) p.setProperty('BKWT_AUTO_LAST', slot);
+    return { ok: !!(sv && sv.ok) };
+  }
+  if (res.need === 'login') { // 이 차례는 접고 한 번만 알림
+    if (slot) p.setProperty('BKWT_AUTO_LAST', slot);
+    bkwt_log_(null, 'GAS(저절로)', '수임처 읽기', '', '', '위하고 로그인이 풀려 있어 건너뜀');
+    try { if (typeof tg_ready_ === 'function' && tg_ready_()) tg_send_('🖥 위하고 로그인이 풀려 있어 미처리 건수를 읽지 못했습니다. 사무실 PC의 위하고 창에서 로그인해 주세요.', { silent: true }); } catch (e) {}
+    return { ok: true, skipped: 'login' };
+  }
+  bkwt_log_(null, 'GAS(저절로)', '수임처 읽기', '', '', '못 읽음: ' + bk_str_(res.error || '빈 답', 200)); // 다음에 물으러 올 때(5분 뒤) 다시
+  return { ok: true, retry: true };
+}
+// 아침 브리핑 한 묶음 — 마지막으로 읽은 미처리 건수(건수가 있는 수임처만)
+function bkwt_brief_() {
+  var s = null; try { s = JSON.parse(PropertiesService.getScriptProperties().getProperty(BKWT_SNAP_PROP_) || 'null'); } catch (e) {}
+  var head = '🖥 위하고 미처리', rows = ((s && s.rows) || []).filter(function (r) { return [r.bank, r.bill, r.card, r.cash].some(function (v) { return v && v !== '0'; }); });
+  if (!s || !rows.length) return { head: head, lines: [], n: 0, quiet: true };
+  var part = function (r) { return [['통장', r.bank], ['계산서', r.bill], ['카드', r.card], ['현금', r.cash]].filter(function (x) { return x[1] && x[1] !== '0'; }).map(function (x) { return x[0] + ' ' + x[1]; }).join(' · '); };
+  var lines = rows.slice(0, 8).map(function (r) { return r.name + ' — ' + part(r); }); if (rows.length > 8) lines.push('그 밖 ' + (rows.length - 8) + '곳');
+  return { head: head + '(읽은 때 ' + String(s.at || '').slice(5) + ')', lines: lines, n: rows.length, quiet: false };
+}
+
 function bkwt_nex_(input) {
   input = input || {}; var action = String(input.action || 'status');
   if (action === 'status') return bkwt_status_();
@@ -73,10 +154,10 @@ function bkwt_nex_(input) {
   var cache = CacheService.getScriptCache();
   if (bkwt_pending_()) return { ok: false, error: '앞서 건 위하고 일감이 아직 안 끝났습니다 — 잠시 뒤 다시' };
   cache.put(BKWT_Q_, JSON.stringify(req), 120);
-  var res = null, end = Date.now() + 75000;
+  var res = null, end = Date.now() + 90000;
   while (Date.now() < end) { Utilities.sleep(1500); var t = cache.get('bkwt_r_' + req.id); if (t) { try { res = JSON.parse(t); } catch (e) { res = { ok: false, error: '답을 읽지 못함' }; } break; } }
   try { cache.remove(BKWT_Q_); } catch (e) {}
-  if (!res) return { ok: false, error: '위하고를 부리지 못했습니다 — 넥스 화면(job.netax.kr/app/)이 위하고를 켜 둔 PC 크롬에 열려 있고 NX 커넥터 1.6.0 이상이 깔려 있어야 합니다(텔레그램·휴대폰에서 시킨 일은 그 PC의 넥스 창이 열려 있을 때만 됨). 세무사님께 그대로 전한다.' };
+  if (!res) return { ok: false, error: '위하고를 부리지 못했습니다 — 위하고에 로그인해 둔 PC의 크롬이 켜져 있고 NX 커넥터 1.7.0 이상이 깔려 있어야 합니다(커넥터에 열쇠가 심겨 있으면 넥스 화면은 없어도 됨 — 열쇠는 그 PC에서 넥스 화면을 한 번 열면 저절로 심김). 세무사님께 그대로 전한다.' };
   if (action === 'clients' && res.ok && res.rows) { var sv = bkwt_save_({ rows: res.rows, who: '넥스' }); return { ok: true, at: sv.at, rows: sv.rows, matched: sv.matched, unmatched: sv.unmatched }; }
   bkwt_log_(null, '넥스', action, res.client || req.name, (res.screen || '') || (res.read && res.read.title) || req.code, res.ok ? '읽음' : (res.error || '실패'));
   return bkwt_trim_(res, max);

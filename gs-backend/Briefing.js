@@ -184,6 +184,7 @@ function brfBuild_(opt) {
     brfPart_('📅 오늘 일정', function () { return brfSchedule_(today, tomorrow); }),
     brfPart_('⏰ 마감', function () { if (casesErr) throw new Error('사건 목록을 읽지 못함: ' + casesErr); return brfDeadline_(today, cases); }),
     brfPart_('📒 기장', function () { return typeof bkcal_brief_ === 'function' ? bkcal_brief_(today) : { head: '📒 기장', lines: [], n: 0, quiet: true }; }) // [2026-12-03] 기장 진행판 — 이번 주 기한·자료 안 온 곳(BookkeepCal.js)
+    , brfPart_('🖥 위하고 미처리', function () { return typeof bkwt_brief_ === 'function' ? bkwt_brief_() : { head: '🖥 위하고 미처리', lines: [], n: 0, quiet: true }; }) // [2026-12-08] 위하고 도구가 저절로 읽어 둔 미처리 건수(WehagoTool.js)
   ];
   var queued = [];
   try {
