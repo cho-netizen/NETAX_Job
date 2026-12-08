@@ -3097,6 +3097,7 @@
     btn.textContent = busy ? '⏹' : '➤';
     btn.title = busy ? '중지' : '보내기';
     btn.classList.toggle('stop', busy);
+    if (window.nxWhWatch_) window.nxWhWatch_(!!busy); // [2026-12-08 위하고 도구] 넥스가 일하는 동안만 위하고 일감을 지켜봄(bookkeep.html)
     // [2026-12-03 체감속도 4차] 답을 받는 동안에도 입력 칸은 잠그지 않는다 — 다음 말씀을 미리 적어 둘 수 있다(보내기만 nxAiSend_가 막고, 적은 글은 칸에 남는다)
     nxAiEl_('nxAiInput').placeholder = busy ? '답을 받는 중 — 다음 말씀을 미리 적어 두셔도 됩니다' : '메시지 입력 · / 명령';
     if (!busy && nxAiPendingMove_){ var mv = nxAiPendingMove_; nxAiPendingMove_ = null; setTimeout(function(){ nxAiMoveTurn_(mv); }, 50); }
@@ -3171,7 +3172,7 @@
     // 한 묶음(서버가 길게 붙잡는 요청)을 기다리는 동안에도 몇 단계째인지 보이게 — 작은 진행 묻기
     var pending = false, peek = setInterval(function(){
       if (!pending || document.hidden) return;
-      nxAiJobCall_('nexjob_poll', { id: jobId }).then(function(s){ if (s && s.status) { last = s; show(); } }).catch(function(){});
+      nxAiJobCall_('nexjob_poll', { id: jobId }).then(function(s){ if (s && s.status) { last = s; show(); } if (s && s.wh && window.nxWhRunQueued_) window.nxWhRunQueued_(s.wh); /* [2026-12-08 위하고 도구] 넥스가 건 위하고 일감 */ }).catch(function(){});
     }, 5000);
     var stopAll = function(){ clearInterval(tick); clearInterval(peek); };
     var loop = function(){

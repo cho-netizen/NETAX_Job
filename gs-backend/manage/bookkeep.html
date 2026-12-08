@@ -61,6 +61,7 @@
       <button type="button" class="ghost-btn sm" id="bkbAddBtn" title="정기 기한 말고 그때그때 생기는 일을 한 줄로 — 민원증명(대출·보증·입찰 제출용)·세무서 자료요구·창업·휴업·폐업·등록사항 변경·기장 인수(선임)·인계(해임)">일 더하기</button>
       <button type="button" class="ghost-btn sm" id="bkbFeeBtn" title="그 해 거래처마다 받을 기장료·조정료를 고객관리 수금 기록(현금영수증·홈택스 매출·손으로 적은 수금)과 맞대어 미수를 봅니다 — CMS·통장으로 받은 것은 여기서 적습니다">기장료</button>
       <button type="button" class="ghost-btn sm" id="bkbWkbBtn" title="위하고 쓰다 막힐 때 — 오류 문구나 메뉴 이름을 넣으면 위하고 T 고객센터의 공식 답(FAQ·가이드 1,700여 개)을 넥스 화면 안에서 찾아 줍니다(0원)">위하고 도우미</button>
+      <button type="button" class="ghost-btn sm" id="bkbWhBtn" title="크롬에 켜 둔 위하고에서 수임처 목록과 자동전표 미처리 건수(통장·계산서·카드·현금)를 읽어 거래처 대장에 적고, 수임처마다 회계·급여·조정 창을 엽니다 — 넥스 도구 「위하고」와 같은 도구(NX 커넥터 1.6.0, 읽기만·0원)">위하고 읽기</button>
       <select id="bkbRange" title="어느 기한까지 볼지"><option value="30">앞으로 30일</option><option value="90">앞으로 90일</option><option value="year">그 해 전체</option><option value="late">기한 지났는데 안 끝난 것</option></select>
       <select id="bkbClient" title="거래처로 거르기"><option value="">모든 거래처</option></select>
       <label title="단계가 「끝」·「해당 없음」인 줄을 숨깁니다"><input type="checkbox" id="bkbOpen" checked> 끝난 것 숨기기</label>
@@ -197,6 +198,8 @@
       document.getElementById('bkbYear').addEventListener('change', bkbLoad_);
       document.getElementById('bkbReload').addEventListener('click', bkbLoad_);
       document.getElementById('bkbWkbBtn').addEventListener('click', function(){ wkbOpen_(''); });
+      document.getElementById('bkbWhBtn').addEventListener('click', function(){ bkbWhRead_(this); }); // [2026-12-08 위하고 도구 1단계]
+      document.getElementById('bkbOutBody').addEventListener('click', function(ev){ var b = ev.target.closest('[data-wh-open]'); if (b) bkbWhOpen_(b); });
       document.getElementById('bkbRows').addEventListener('change', function(ev){
         var el = ev.target, tr = el.closest('tr[data-key]'); if (!tr) return;
         var patch = {}; patch[el.getAttribute('data-f')] = el.value; bkbSet_(tr.getAttribute('data-key'), patch, el);
@@ -638,6 +641,80 @@
       });
     });
   }
+  // ---- [2026-12-08] 넥스 도구 「위하고」 1단계(읽기) — 세무사님 「위하고를 넥스시스템의 도구로 사용하도록 하라」 ----
+  //  손은 크롬 확장프로그램 NX 커넥터 1.6.0(wehago-bg.js) — 이 화면이 커넥터에 동작 하나를 시키고 답을 받는다(위하고 서버를 직접 두드리지 않음).
+  //  세무사님: 진행판 「위하고 읽기」→ 수임처·미처리 건수 → 대장 「위하고 미처리」 칸, 줄의 회계·급여·조정 → 그 창을 앞으로.
+  //  넥스: 도구 wehago가 서버에 건 일감을 이 화면이 받아(nxWhRunQueued_) 커넥터로 하고 bkwt_done으로 돌려준다. 서버 WehagoTool.js
+  var BKWH_P_ = {}, BKWH_N_ = 0, BKWH_OK_ = false;
+  function bkWh_(op, args){
+    return new Promise(function(resolve){
+      var id = 'w' + Date.now() + '_' + (++BKWH_N_), done = false;
+      var t = setTimeout(function(){ if (done) return; done = true; delete BKWH_P_[id]; resolve({ ok: false, error: op === 'ping' ? '이 크롬에 NX 커넥터 1.6.0 이상이 없거나 꺼져 있습니다 — 확장프로그램 화면에서 NX 커넥터의 ↻를 한 번 눌러 주세요' : '위하고가 2분 안에 답하지 않았습니다' }); }, op === 'ping' ? 4000 : 120000);
+      BKWH_P_[id] = function(r){ if (done) return; done = true; clearTimeout(t); if (r && r.ok && op === 'ping') BKWH_OK_ = true; resolve(r); };
+      try { window.postMessage(Object.assign({ source: 'nx-page', type: 'NX_WH', requestId: id, op: op }, args || {}), location.origin); } catch (e) { BKWH_P_[id]({ ok: false, error: '커넥터로 보내지 못했습니다' }); }
+    });
+  }
+  window.addEventListener('message', function(ev){
+    if (ev.source !== window || ev.origin !== location.origin) return;
+    var d = ev.data; if (!d || d.source !== 'nx-bridge' || d.type !== 'NX_WH_RESULT') return;
+    var f = BKWH_P_[d.requestId]; if (f){ delete BKWH_P_[d.requestId]; f(d); }
+  });
+  function bkbWhErr_(e){ bkbOut_('위하고 읽기', '<div style="color:#c62828;">' + bkEsc_((e && e.message) || e) + '</div>'); }
+  function bkbWhTable_(s){
+    var rows = (s && s.rows) || [];
+    var n = function(v){ return v && v !== '0' ? '<b>' + bkEsc_(v) + '</b>' : '<span style="color:var(--sub);">0</span>'; };
+    return '<div class="bk-meta">읽은 때 ' + bkEsc_(s.at || '') + ' · 수임처 ' + rows.length + '곳 · 숫자는 위하고 자동전표처리 미처리 건수(위하고 화면 그대로)</div>'
+      + '<div style="overflow-x:auto;"><table class="bk-grid" style="min-width:560px;"><thead><tr><th>수임처</th><th>통장</th><th>계산서</th><th>카드</th><th>현금</th><th>거래처 대장</th><th>위하고 창 열기</th></tr></thead><tbody>'
+      + rows.map(function(r){
+        var att = ' data-wh-name="' + bkEsc_(r.name) + '" data-wh-bno="' + bkEsc_(r.bno || '') + '"';
+        return '<tr><td title="' + bkEsc_(r.name + ' ' + (r.bno || '')) + '">' + bkEsc_(r.name) + '</td><td>' + n(r.bank) + '</td><td>' + n(r.bill) + '</td><td>' + n(r.card) + '</td><td>' + n(r.cash) + '</td>'
+          + '<td>' + (r.bid ? bkEsc_(r.bid) : '<span style="color:var(--sub);" title="거래처 대장에 같은 사업자등록번호·상호(개인은 대표자 이름)가 없습니다">대장에 없음</span>') + '</td>'
+          + '<td style="white-space:nowrap;"><button type="button" class="ghost-btn sm" data-wh-open="회계"' + att + '>회계</button> <button type="button" class="ghost-btn sm" data-wh-open="급여"' + att + '>급여</button> <button type="button" class="ghost-btn sm" data-wh-open="조정"' + att + '>조정</button></td></tr>';
+      }).join('') + '</tbody></table></div><div id="bkbWhNote" class="bk-meta" style="margin-top:6px;"></div>';
+  }
+  function bkbWhRead_(btn){
+    btn.disabled = true;
+    bkbOut_('위하고 읽기', '<div class="bk-meta">위하고 수임처 목록을 읽는 중… (위하고 창을 뒤에서 엽니다 — 처음엔 10초쯤 걸립니다)</div>');
+    bkWh_('ping').then(function(p){ if (!p || !p.ok) throw new Error((p && p.error) || '커넥터가 답하지 않습니다'); return bkWh_('clients'); })
+      .then(function(r){ if (!r || !r.ok) throw new Error((r && r.error) || '위하고를 읽지 못했습니다'); if (!(r.rows || []).length) throw new Error('위하고 화면에서 수임처 목록을 찾지 못했습니다(위하고 화면이 바뀌었을 수 있습니다)'); return callGas('bkwt_save', { rows: r.rows }); })
+      .then(function(s){ if (!s || !s.ok) throw new Error((s && s.error) || '거래처 대장에 적지 못했습니다'); bkbOut_('위하고 읽기', bkbWhTable_(s)); toast(s.message || '위하고를 읽었습니다'); BK_.loading = null; })
+      .catch(bkbWhErr_).then(function(){ btn.disabled = false; });
+  }
+  function bkbWhOpen_(b){
+    var name = b.getAttribute('data-wh-name'), part = b.getAttribute('data-wh-open'), note = document.getElementById('bkbWhNote');
+    b.disabled = true; if (note) note.textContent = name + ' ' + part + ' 창을 여는 중…';
+    bkWh_('open', { name: name, bno: b.getAttribute('data-wh-bno') || '', part: part, show: true, max: 1500 }).then(function(r){
+      b.disabled = false;
+      var rd = (r && r.read) || {}, msg = r && r.ok ? (name + ' ' + part + ' 창을 열었습니다 — ' + (rd.title || '')) : ((r && r.error) || '열지 못했습니다');
+      if (note) note.textContent = msg + (rd.dialogs && rd.dialogs.length ? ' · 떠 있는 알림: ' + rd.dialogs[0].slice(0, 80) : '');
+      callGas('bkwt_note', { _bg: 1, op: part + ' 열기', client: name, screen: rd.title || '', result: r && r.ok ? '엶' : msg }).catch(function(){});
+    });
+  }
+  // 넥스가 건 위하고 일감 — 넥스 창이 진행을 물을 때 같이 받아 온 것(aichat.html) 또는 아래 지켜보기가 받아 온 것
+  var BKWH_RUN_ = {};
+  window.nxWhRunQueued_ = function(q){
+    if (!q || !q.id || BKWH_RUN_[q.id]) return; BKWH_RUN_[q.id] = 1;
+    bkWh_(q.op, { name: q.name, bno: q.bno, part: q.part, code: q.code, max: q.max }).then(function(r){
+      r = r || { ok: false, error: '빈 답' };
+      return callGas('bkwt_done', { _bg: 1, id: q.id, result: { ok: !!r.ok, error: r.error, need: r.need, rows: r.rows, client: r.client, part: r.part, screen: r.screen, menu: r.menu, read: r.read } });
+    }).catch(function(){});
+  };
+  // 넥스가 일하는 동안(넥스 창 「답을 받는 중」)에만, 커넥터가 있는 크롬에서만 — 서버에 걸린 위하고 일감이 있는지 묻는다(겹쳐 묻지 않음)
+  var BKWH_WATCH_ = null, BKWH_ASK_ = false;
+  window.nxWhWatch_ = function(on){
+    if (!on){ if (BKWH_WATCH_){ clearInterval(BKWH_WATCH_); BKWH_WATCH_ = null; } return; }
+    if (BKWH_WATCH_) return;
+    var go = function(){
+      if (BKWH_ASK_ || document.hidden || !sessionStorage.getItem('nxManageSessionToken')) return;
+      BKWH_ASK_ = true;
+      (BKWH_OK_ ? Promise.resolve({ ok: true }) : bkWh_('ping')).then(function(p){
+        if (!p || !p.ok) return null;
+        return callGas('bkwt_status', { _bg: 1, peek: 1 }).then(function(s){ if (s && s.pending) window.nxWhRunQueued_(s.pending); });
+      }).catch(function(){}).then(function(){ BKWH_ASK_ = false; });
+    };
+    BKWH_WATCH_ = setInterval(go, 6000);
+  };
+
   // ---- [2026-12-05] 위하고 도우미 — 위하고 T 고객센터 공식 FAQ·가이드(app/wehago-kb.json, tools/build-wehago-kb.js가 만듦)를 화면 안에서 찾음 ----
   //  세무사님 12-05 「위하고를 제대로 사용하기 위한 도우미 기능 … 위하고 사용을 최대한 보좌해야 한다」. 찾는 셈은 서버 gs-backend/WehagoKb.js wkbSearch_와 같다(한쪽을 고치면 다른 쪽도).
   var WKB_ = null, WKB_P_ = null;

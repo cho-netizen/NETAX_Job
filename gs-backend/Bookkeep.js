@@ -19,7 +19,7 @@ var BK_COLS_ = [
   ['고정자산·감가상각', 'fixedAssets'], ['재고 관리', 'inventory'], ['차입금', 'loans'],
   ['급여 지급 방식·주기', 'payroll'], ['퇴직금 적립', 'severance'], ['자료 제출 방식·주기', 'docCycle'], ['회계프로그램 사용', 'acctProgram'],
   ['홈택스 수임동의일', 'hometaxConsent'], ['위하고 회사코드', 'wehagoCode'], ['기장료(월)', 'feeMonthly'], ['조정료', 'feeAdjust'], ['CMS 자동이체', 'cms'],
-  ['수임일', 'startDate'], ['해임일', 'endDate'], ['상태', 'status'], ['사업자 상태 확인', 'ntsStatus'], ['메모', 'memo'], ['고친 날', 'updated'], ['고친 이', 'updatedBy'], ['거래처 폴더', 'folderId'], ['안내 저절로 보내기', 'autoGuide'] // [2026-12-03 진행판] 맨 끝에 더함 — 이미 만든 시트의 칸 차례가 안 어긋나게
+  ['수임일', 'startDate'], ['해임일', 'endDate'], ['상태', 'status'], ['사업자 상태 확인', 'ntsStatus'], ['메모', 'memo'], ['고친 날', 'updated'], ['고친 이', 'updatedBy'], ['거래처 폴더', 'folderId'], ['안내 저절로 보내기', 'autoGuide'], ['위하고 미처리', 'wehagoPending'] // [2026-12-03 진행판] 맨 끝에 더함 — 이미 만든 시트의 칸 차례가 안 어긋나게
 ];
 var BK_KEYS_ = BK_COLS_.map(function (c) { return c[1]; });
 var BK_HEAD_ = BK_COLS_.map(function (c) { return c[0]; });
@@ -101,7 +101,7 @@ function bk_list_(body) {
   var book = bk_book_(), rows = bk_rows_(book);
   var cnt = {}; rows.forEach(function (o) { var k = (o.status || '진행') === '진행' ? (o.kind || '기장') : (o.status || ''); cnt[k] = (cnt[k] || 0) + 1; });
   return { ok: true, url: book.url, choices: BK_CHOICES_, histTypes: BK_HIST_TYPES_, counts: cnt,
-    rows: rows.map(function (o) { return { id: o.id, name: o.name, ceo: o.ceo, bno: o.bno, kind: o.kind, entity: o.entity, corpType: o.corpType, vatType: o.vatType, fiscalEnd: o.fiscalEnd, status: o.status || '진행', ntsStatus: o.ntsStatus, updated: o.updated }; }) };
+    rows: rows.map(function (o) { return { id: o.id, name: o.name, ceo: o.ceo, bno: o.bno, kind: o.kind, entity: o.entity, corpType: o.corpType, vatType: o.vatType, fiscalEnd: o.fiscalEnd, status: o.status || '진행', ntsStatus: o.ntsStatus, updated: o.updated, wehagoPending: o.wehagoPending || '' }; }) };
 }
 // ---- 한 곳 ----
 function bk_get_(body) {

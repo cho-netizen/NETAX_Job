@@ -1416,6 +1416,15 @@ const JOB_AI_TOOLS_ = [
     input_schema: { type: 'object', properties: { input: { type: 'object', description: '엔진 입력(위 설명의 모양)' }, caseId: { type: 'string', description: '저장할 종부 사건 id(비우면 저장 안 함)' }, name: { type: 'string', description: '저장 안 이름' } }, required: ['input'] }
   },
   {
+    name: 'wehago',
+    description: '위하고(WEHAGO T · Smart A 10)를 부리는 도구(토큰 0) — 장부·전표·급여·결산·조정·신고서처럼 위하고에 있는 기능은 넥스가 다시 만들지 않고, 세무사님 PC 크롬에 늘 켜 둔 위하고 화면을 이 도구로 열고 읽는다(손은 크롬 확장프로그램 NX 커넥터 1.6.0 — 위하고 서버를 직접 두드리지 않고 화면만 다룸). '
+      + '지금은 1단계 — 읽기만 된다(위하고에 적기·누르기·파일 넣기는 아직 없음. 전표전송·신고 같은 일은 세무사님께 「아직 손으로」라고 그대로 말한다). '
+      + 'action: status(마지막으로 읽어 둔 수임처 목록·미처리 건수 — 위하고를 건드리지 않음, 먼저 이것부터) · clients(위하고 수임처 목록과 자동전표 미처리 건수 통장·계산서·카드·현금을 지금 읽어 거래처 대장 「위하고 미처리」 칸에 적음) · open(name 또는 bno로 그 수임처의 part=회계|급여|조정 창을 열고 첫 화면을 읽음) · menu(연 창의 차림표 전체 — 묶음마다 화면 이름과 code) · screen(code로 그 화면을 열고 읽음, 예: 통장 SAAC0107·신용카드 SAAC0105·합계잔액시산표 SACL0104·부가가치세신고서 SAVF0101) · read(지금 열린 화면을 다시 읽음). '
+      + '읽은 결과 read = {title, text(화면 글), tables(표), buttons(단추 이름), dialogs(떠 있는 알림창)}. need:login이면 위하고 로그인이 풀린 것 — 비밀번호는 도구가 넣지 않으니 세무사님께 위하고 창에서 로그인해 달라고 전한다. '
+      + '이 도구는 넥스 화면(job.netax.kr/app/)이 그 PC 크롬에 열려 있을 때만 된다 — 안 되면 받은 안내를 그대로 전한다. 차례: status → (필요하면) clients → open → menu(처음 보는 화면 코드를 모를 때) → screen → read. 읽은 숫자는 화면에 있는 그대로만 옮기고 짐작으로 채우지 않는다.',
+    input_schema: { type: 'object', properties: { action: { type: 'string', enum: ['status', 'clients', 'open', 'menu', 'screen', 'read'] }, name: { type: 'string', description: '수임처 이름(위하고 목록에 보이는 그대로)' }, bno: { type: 'string', description: '사업자등록번호(같은 이름이 둘이면)' }, part: { type: 'string', enum: ['회계', '급여', '조정'] }, code: { type: 'string', description: '화면 코드(menu 결과의 code)' }, max: { type: 'number', description: '화면 글 최대 글자(기본 5000)' } }, required: ['action'] }
+  },
+  {
     name: 'biz_pay_collect',
     description: '지급명세서·간이지급명세서 모음(토큰 0, 읽기만) — 진행판 「간이지급명세서(…)」·「지급명세서 제출(…)」 줄 key를 주면, 같은 거래처 그 기간의 「원천세 신고·납부」 줄마다 저장된 원천세 계산(biz_wht_calc 저장본의 사람별 명세)을 사람 × 지급월로 합쳐 돌려준다(근로는 ⑱ 급여 등 = 비과세 뺀 총급여액, 사업·인적용역 기타는 지급액·소득세·지방소득세). '
       + '지급명세서 제출 줄이면 같은 해 연말정산 저장본(biz_ye_calc)과 사람마다 총급여·기납부세액을 맞댄다. 빠진기간(원천세 계산 저장본이 없는 달)·경고·알림은 그대로 전한다 — 빠진 달은 biz_wht_calc로 먼저 계산·저장. 주민등록번호·업종구분 코드는 저장본에 없다(위하고·홈택스에서). '
@@ -1880,6 +1889,10 @@ function dispatchClientAction0_(body) {
   if (body.action === 'bkwh_flow') return jsonResponse(bkwh_flow_(body)); // [2026-12-04 위하고 심층] 신고별 위하고 순서표·거래처 위하고 준비(BookkeepWehago.js)
   if (body.action === 'bkwh_step') return jsonResponse(bkwh_step_(body));
   if (body.action === 'bkwh_ready') return jsonResponse(bkwh_ready_(body));
+  if (body.action === 'bkwt_save') return jsonResponse(bkwt_save_(body)); // [2026-12-08 위하고 도구 1단계] 커넥터가 읽어 온 수임처·미처리 건수 → 대장(WehagoTool.js)
+  if (body.action === 'bkwt_status') return jsonResponse(bkwt_status_(body));
+  if (body.action === 'bkwt_note') return jsonResponse(bkwt_note_(body));
+  if (body.action === 'bkwt_done') return jsonResponse(bkwt_done_(body)); // 넥스가 건 위하고 일감의 답(넥스 창이 커넥터로 하고 돌려줌)
   if (body.action === 'bktb_scan') return jsonResponse(bktb_scan_(body)); // [2026-12-04 위하고 심층] 위하고 합계잔액시산표 결산 점검(BookkeepClose.js)
   if (body.action === 'followup_answer') return jsonResponse(followupChange_(body, 'answer')); // [2026.11.12] 세무사님 [답 적기] — 항목 아래 💬 대화 줄로 저장(세무사님 "일방통행이네, 내가 의견개진할 방법이 없는데?")
   // [2026.10.20] 설정 › 시스템 관리 탭 — 시스템이 읽는 지침 파일 목록·새 업무관리자 지침(SysAdmin.js)
@@ -8195,6 +8208,11 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
       if (block.name === 'biz_jong_calc') { // [2026-12-04 종부세 ④] 금융 서버 엔진(BizVatJob.js bkjong_nexCalc_)
         let r;
         try { r = typeof bkjong_nexCalc_ === 'function' ? bkjong_nexCalc_(block.input || {}) : { ok: false, error: '이 판에 없음' }; } catch (err) { r = { ok: false, error: '종합부동산세 계산 중 오류: ' + err.message }; }
+        return { type: 'tool_result', tool_use_id: block.id, is_error: !!(r && r.ok === false), content: JSON.stringify(r).slice(0, 30000) };
+      }
+      if (block.name === 'wehago') { // [2026-12-08 위하고 도구 1단계] 위하고 화면 열기·읽기(WehagoTool.js — 넥스 창·커넥터가 손)
+        let r;
+        try { r = typeof bkwt_nex_ === 'function' ? bkwt_nex_(block.input || {}) : { ok: false, error: '이 판에 없음' }; } catch (err) { r = { ok: false, error: '위하고 도구 오류: ' + err.message }; }
         return { type: 'tool_result', tool_use_id: block.id, is_error: !!(r && r.ok === false), content: JSON.stringify(r).slice(0, 30000) };
       }
       if (block.name === 'biz_pay_collect') { // [2026-12-04 원천세 셋째] 지급명세서·간이지급명세서 모음(BookkeepPay.js)
