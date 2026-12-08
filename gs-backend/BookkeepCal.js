@@ -270,12 +270,16 @@ function bkcal_eumTarget_(clientId) {
   var book = bkcal_bookIfAny_(); if (!book) { c.put(ck, '-', 600); return null; }
   var o = bk_rows_(book).filter(function (r) { return r.clientId === clientId && (r.status || '진행') === '진행'; })[0];
   if (!o) { c.put(ck, '-', 600); return null; }
+  return bkcal_eumTargetOf_(book, o);
+}
+// [2026-12-08 기장대행 × 이음챗] 거래처 한 곳의 「자료 받을 기간 폴더」 — 고객 방(위)과 관계자 방(BookkeepEum.js)이 같이 씀
+function bkcal_eumTargetOf_(book, o) {
   var today = bk_today_(), back = bkcal_ymd_(+today.slice(0, 4), +today.slice(5, 7), +today.slice(8, 10) - 20);
   var x = bkcal_rows_(book).filter(function (r) { return r.bid === o.id && bkcal_needsDocs_(r.tax) && (r.stage === '' || r.stage === '자료 요청' || r.stage === '자료 받음') && r.due >= back; })
     .sort(function (a, b) { return String(a.due).localeCompare(String(b.due)); })[0];
   var cf = bkcal_clientFolder_(book, o);
   var folder = x ? getOrCreateSubfolder_(cf, bkcal_periodFolderName_(x)) : getOrCreateSubfolder_(cf, today.slice(0, 7) + ' 받은 자료');
-  return { folder: folder, key: x ? x.key : '', label: o.name + (x ? ' · ' + x.period + ' ' + x.tax : '') };
+  return { folder: folder, key: x ? x.key : '', bid: o.id, label: o.name + (x ? ' · ' + x.period + ' ' + x.tax : '') };
 }
 // 받은 파일을 진행판 그 줄에 적고, 단계가 비었거나 「자료 요청」이면 「자료 받음」으로
 function bkcal_eumMark_(key, name) {

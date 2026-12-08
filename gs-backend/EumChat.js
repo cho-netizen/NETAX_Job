@@ -564,12 +564,14 @@ function eumUpload_(au, b) {
   var own = eumCasesOf_(rr.room.고객ID).own, hold = own.length > 1;
   // [2026-12-03] 진행 사건이 없는 기장 거래처 고객이면 거래처 폴더(정기-기장대행)의 자료 받을 기간 폴더로 — 진행판에 받은 자료로 적음(BookkeepCal.js)
   var bkT = null; if (!own.length && typeof bkcal_eumTarget_ === 'function') { try { bkT = bkcal_eumTarget_(rr.room.고객ID); } catch (e) { bkT = null; } }
+  if (!own.length && !bkT && typeof bke_eumTarget_ === 'function') { try { bkT = bke_eumTarget_(rr.room, name); } catch (e) { bkT = null; } } // [2026-12-08] 방의 주인이 기장 거래처 「관계자」면 그 거래처 기간 폴더로
   var folder = own.length === 1 && own[0].폴더ID ? eumCaseUploadFolder_(own[0]) : (bkT ? bkT.folder : eumLooseFolder_(rr.room, hold));
   var blob = Utilities.newBlob(Utilities.base64Decode(b64), String(b.mime || 'application/octet-stream'), name);
   var file = folder.createFile(blob), fid = file.getId();
   var inCase = own.length === 1 && own[0].폴더ID;
   if (inCase) eumFiledToCase_(own[0], fid, name);
   if (bkT && typeof bkcal_eumMark_ === 'function') bkcal_eumMark_(bkT.key, name);
+  if (bkT && typeof bke_fileIn_ === 'function') { try { bke_fileIn_(bkT, fid, name); } catch (e) {} } // [2026-12-08] 들어온 파일 저절로 처리 줄(종류 가르기·위하고 엑셀은 1분 틱이)
   if (typeof bk_regQueue_ === 'function') { try { bk_regQueue_(rr.room.고객ID, fid, name); } catch (e) {} } // [2026-12-04 가] 기장 대장에 있는 고객이면 1분 틱이 사업자등록증·법인 등기부를 읽어 대장 빈칸을 잠정으로(Bookkeep.js)
   var batch = String(b.batch || '').slice(0, 24);
   var out = withLockStrict_(15000, function () {
@@ -655,11 +657,14 @@ function eumAdmRooms_() {
     if (g.누가 === 't') (taxAt[g.pid] = taxAt[g.pid] || []).push(Number(g.때)); // [2026-12-03] 고객이 아직 안 읽은 세무사님 글 수
   }); } catch (e) {}
   var D = []; try { D = eumRows_(EUM_D_, EUM_DH_).rows; } catch (e) {}
+  var BKL_ = null; try { if (typeof bke_roomLabels_ === 'function') BKL_ = bke_roomLabels_(); } catch (e) { BKL_ = null; } // [2026-12-08] 기장 거래처 관계자 꼬리표 「상호 · 직책」
   var list = R.rows.map(function (r) {
     var m = eumRoomMemo_(r), cs = eumCasesOf_(r.고객ID, all), RD = eumReadsOf_(r.pid, D, m);
+    var bkL_ = ''; try { if (typeof bke_roomLabel_ === 'function') bkL_ = bke_roomLabel_(r, BKL_); } catch (e) {}
     var o = { pid: r.pid, name: String(r.이름 || ''), phone: eumPhoneMask_(eumRoomCur_(r, m)), clientId: String(r.고객ID || ''), isNew: !r.고객ID, at: Number(r.마지막때 || 0), unread: Number(r.세무사안읽음 || 0),
       custUnread: (taxAt[r.pid] || []).filter(function (t) { return !eumReadAt_(t, RD); }).length,
       last: m.last || null, fb: eumFbOk_(r) ? 1 : 0, cases: cs.own.map(eumCaseBrief_), hold: (m.tell || []).length ? 1 : 0, pre: m.pre ? 1 : 0, wait: m.wait ? Number(m.wait) : 0 };
+    if (bkL_) o.bk = bkL_;
     (fresh[r.pid] || []).sort(function (a, b) { return Number(a.때) - Number(b.때); }).forEach(function (g) {
       var t = Number(g.때); if (t > o.at) o.at = t; o.last = { w: g.누가, t: String(g.글 || '').slice(0, 60) };
       if (g.누가 === 'c') { o.unread++; if (!o.wait) o.wait = t; } else { o.unread = 0; o.wait = 0; }

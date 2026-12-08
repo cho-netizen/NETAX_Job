@@ -1,6 +1,6 @@
 // 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/*.js, 생성: tools/build-light.js
 // 조회 시작점: work_getCases, client_getClients, client_getConsultLogs, booking_getBookings, jsonResponse, todoList_, ledgerView_, ledgerFlowBrief_, work_findCaseRow_, work_values_, caseProcRouteTax_, CP_SHEET_MEMO_ON_, eumAuth_, eumRead_, eumFastSend_, eumWait_, eumAdmLight_, eumFbCheck_, eumSeenMark_, tg_parseCmd_, tg_runCmd_, tg_runOnCase_, tg_caseById_, tg_send_, tg_isOwner_, tg_filter_, tg_api_
-// 포함한 최상위 선언 373개 (시트 쓰기가 들어 있는 것: getOrCreateSubfolder_, client_ensureSheet_, work_getSheet_, ocrFileText_, tcOcrStoreFolder_, tcOcrBlob_, tcBlobText_, tcPptxText_, tc_docText_, eumSheet_, eumAdd_, eumSeenTouch_, eumSeenMark_, tg_curSheet_, tg_curSet_)
+// 포함한 최상위 선언 398개 (시트 쓰기가 들어 있는 것: bk_tab_, bk_book_, getOrCreateSubfolder_, client_ensureSheet_, work_getSheet_, ocrFileText_, tcOcrStoreFolder_, tcOcrBlob_, tcBlobText_, tcPptxText_, tc_docText_, eumSheet_, eumAdd_, eumSeenTouch_, eumSeenMark_, tg_curSheet_, tg_curSet_)
 
 function akReadCase_(caseId) {
   const sheet = work_getSheet_(), col = work_colMap_(sheet.getDataRange().getValues()[0]);
@@ -11,6 +11,160 @@ function akReadCase_(caseId) {
 // [2026.11.12] 세무사님 "「답하실 것」에 뭐가 그리 많이 올라가 있는가?" → "권장대로" — 가상·모의·시험 사건은 알림(기한·멈춘 사건·미수)에서 뺀다.
 //  예전 /시험용|가상사건/ 은 「가상양도12」·「가상증여9」·「가상상속자문(○○○)_상속_자문」·「모의…」 같은 실제 이름을 못 걸러 진행 사건 전부가 「멈춘 사건」 한 줄씩 올라갔다.
 function awVirtual_(c) { const n = String(c && c.사건명 || ''), g = String(c && c.고객명 || ''), o = String(c && c.개요 || ''); return /시험용|가상사건|모의사건/.test(n + o) || /^(가상|모의|시험|테스트)/.test(n.trim()) || /^(가상|모의|시험|테스트)/.test(g.trim()); }
+
+// [2026-12-03] 기장 거래처 대장·법인 장부 — 계획서 총괄관리자/_기록/기장조정_위하고_계획서_20261203.html(다섯째 판) 6절 A 가·5-4절 다·㉡㉢㉱㉲㉷㉸
+//  세무사님 원문: 「사업자에 대한 기장과 조정 등에 대한 서비스는 빠져 있는데, 이 부분도 시스템에 반영하자. 현재 위하고를 이용하고 있다.」
+//   / 「세액계산이나 서식 등 모든 요소에 반영추가해야 한다」 / 「원천세 4대보험도」 / 「영리 비영리 등 모든 법인의 설립 및 운영관련 모든 서비스가 포함되어야 한다」 → 「권장대로, 커푸배」
+//  기장 일은 사건(건별)이 아니라 거래처 대장 + (다음 묶음) 신고 달력·진행판으로 둔다(㉢). 갈래: 기장·신고만·조정만·비영리(㉱㉲).
+//  법인은 거래처 한 줄 + 「주주·임원」·「변동 이력」 탭(㉸) — 의사록·주식 변동 서식과 잇는 것은 다음 묶음.
+//  장부(구글 시트)는 세무사님이 쓰시는 드라이브 「정기-기장대행」 폴더에 둔다(㉡). 아이디는 스크립트 속성 BK_SHEET_ID.
+//  칸 이름은 드라이브 정기-기장대행/절차.txt 「기장을 위한 기본사항」 그대로(새로 지어내지 않음).
+
+var BK_SHEET_TITLE_ = '기장 거래처 대장';
+
+var BK_FOLDER_NAME_ = '정기-기장대행';
+
+// [칸 이름, 열쇠] — 시트 머리줄 = 칸 이름(세무사님이 시트에서 바로 읽고 고치실 수 있게)
+var BK_COLS_ = [
+  ['번호', 'id'], ['고객ID', 'clientId'], ['상호', 'name'], ['대표자', 'ceo'], ['사업자등록번호', 'bno'],
+  ['갈래', 'kind'], ['사업자 종류', 'entity'], ['법인 종류', 'corpType'], ['업태', 'bizType'], ['종목', 'bizItem'], ['업종코드', 'industryCode'],
+  ['과세유형', 'vatType'], ['개업(설립)일', 'openDate'], ['결산월', 'fiscalEnd'], ['사업장 주소', 'addr'],
+  ['부가세 신고유형', 'vatFiling'], ['원천세 신고 주기', 'whtCycle'], ['직원 수', 'staff'], ['4대보험 사업장번호', 'insNo'],
+  ['종소세 신고유형', 'incomeFiling'], ['세무조정 대상', 'adjust'], ['외부감사 대상', 'audit'], ['중소기업', 'sme'], ['공익법인', 'publicInterest'],
+  ['자본금', 'capital'], ['사업용 통장', 'bizAccount'], ['사업용 카드', 'bizCard'], ['매출·매입 방식', 'salesWay'], ['오픈마켓·배달앱·PG', 'platforms'],
+  ['고정자산·감가상각', 'fixedAssets'], ['재고 관리', 'inventory'], ['차입금', 'loans'],
+  ['급여 지급 방식·주기', 'payroll'], ['퇴직금 적립', 'severance'], ['자료 제출 방식·주기', 'docCycle'], ['회계프로그램 사용', 'acctProgram'],
+  ['홈택스 수임동의일', 'hometaxConsent'], ['위하고 회사코드', 'wehagoCode'], ['기장료(월)', 'feeMonthly'], ['조정료', 'feeAdjust'], ['CMS 자동이체', 'cms'],
+  ['수임일', 'startDate'], ['해임일', 'endDate'], ['상태', 'status'], ['사업자 상태 확인', 'ntsStatus'], ['메모', 'memo'], ['고친 날', 'updated'], ['고친 이', 'updatedBy'], ['거래처 폴더', 'folderId'], ['안내 저절로 보내기', 'autoGuide'] // [2026-12-03 진행판] 맨 끝에 더함 — 이미 만든 시트의 칸 차례가 안 어긋나게
+];
+
+var BK_KEYS_ = BK_COLS_.map(function (c) { return c[1]; });
+
+var BK_HEAD_ = BK_COLS_.map(function (c) { return c[0]; });
+
+// 고를 수 있는 값(시트 드롭다운·화면 같은 목록) — 계획서 5-2절·5-4절 가
+var BK_CHOICES_ = {
+  kind: ['기장', '신고만', '조정만', '비영리'],
+  entity: ['개인사업자', '영리법인', '비영리법인', '법인으로 보는 단체', '고유번호 단체'],
+  corpType: ['', '주식회사', '유한회사', '유한책임회사', '합명회사', '합자회사', '농업회사법인', '영어조합법인', '협동조합', '사회적협동조합', '사단법인', '재단법인', '사회복지법인', '학교법인', '의료법인', '종교법인', '그 밖의 법인'],
+  vatType: ['', '일반과세자', '간이과세자', '면세사업자', '겸영(과세·면세)', '해당 없음'],
+  vatFiling: ['', '예정신고', '예정고지', '해당 없음'],
+  whtCycle: ['', '매월', '반기', '해당 없음'],
+  incomeFiling: ['', '복식부기·외부조정', '복식부기·자기조정', '복식부기·성실신고확인', '간편장부', '추계(기준경비율)', '추계(단순경비율)', '법인세', '해당 없음'],
+  adjust: ['', '대상', '대상 아님'], audit: ['', '대상', '대상 아님'], sme: ['', '중소기업', '중견기업', '일반'], publicInterest: ['', '공익법인', '아님'],
+  cms: ['', '사용', '안 씀'], status: ['진행', '해임', '보류']
+};
+
+var BK_PEOPLE_HEAD_ = ['거래처번호', '구분', '이름', '지분·주식수', '직위', '시작일', '끝(임기만료)일', '관계', '메모'];
+
+var BK_HIST_HEAD_ = ['거래처번호', '날짜', '종류', '내용', '적은 이'];
+
+// ---- 장부 열기·만들기 ----
+function bk_folder_() {
+  try { var it = DriveApp.getRootFolder().getFoldersByName(BK_FOLDER_NAME_); if (it.hasNext()) return it.next(); } catch (e) {}
+  try { return getChiefManagerFolder_(); } catch (e) { return null; }
+}
+
+function bk_tab_(ss, name, head, widths) {
+  var sh = ss.getSheetByName(name);
+  if (!sh) {
+    sh = ss.insertSheet(name);
+    sh.getRange(1, 1, 1, head.length).setValues([head]).setFontWeight('bold').setHorizontalAlignment('center').setBackground('#e8f0fe');
+    sh.setFrozenRows(1);
+    (widths || []).forEach(function (w, i) { if (w) try { sh.setColumnWidth(i + 1, w); } catch (e) {} });
+  }
+  return sh;
+}
+
+function bk_book_() {
+  var p = lightProps_(), id = p.getProperty('BK_SHEET_ID'), ss = null;
+  if (id) { try { ss = SpreadsheetApp.openById(id); } catch (e) { ss = null; } }
+  if (!ss) {
+    ss = SpreadsheetApp.create(BK_SHEET_TITLE_);
+    var f = bk_folder_(); if (f) try { DriveApp.getFileById(ss.getId()).moveTo(f); } catch (e) {}
+    p.setProperty('BK_SHEET_ID', ss.getId());
+  }
+  var sh = ss.getSheetByName('거래처');
+  if (!sh) {
+    sh = ss.getSheets()[0]; sh.setName('거래처');
+    sh.getRange(1, 1, 1, BK_HEAD_.length).setValues([BK_HEAD_]).setFontWeight('bold').setHorizontalAlignment('center').setBackground('#e8f0fe');
+    sh.setFrozenRows(1); sh.setFrozenColumns(3);
+    try {
+      Object.keys(BK_CHOICES_).forEach(function (k) {
+        var col = BK_KEYS_.indexOf(k) + 1; if (col < 1) return;
+        var vals = BK_CHOICES_[k].filter(function (x) { return x; });
+        sh.getRange(2, col, 1000, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(vals, true).setAllowInvalid(true).build());
+      });
+    } catch (e) {}
+  }
+  try { if (sh.getLastColumn() < BK_HEAD_.length) sh.getRange(1, 1, 1, BK_HEAD_.length).setValues([BK_HEAD_]).setFontWeight('bold').setHorizontalAlignment('center').setBackground('#e8f0fe'); } catch (e) {} // 칸을 더한 뒤 예전 시트의 머리줄 맞추기
+  var ppl = bk_tab_(ss, '주주·임원', BK_PEOPLE_HEAD_, [80, 60, 100, 100, 90, 90, 100, 90, 200]);
+  var hist = bk_tab_(ss, '변동 이력', BK_HIST_HEAD_, [80, 90, 90, 420, 70]);
+  return { ss: ss, sh: sh, ppl: ppl, hist: hist, url: ss.getUrl() };
+}
+
+function bk_readTab_(sh, keys) {
+  var n = sh.getLastRow(); if (n < 2) return [];
+  return sh.getRange(2, 1, n - 1, keys.length).getDisplayValues().map(function (r, i) {
+    var o = { _row: i + 2 }; keys.forEach(function (k, j) { o[k] = String(r[j] == null ? '' : r[j]).trim(); }); return o;
+  });
+}
+
+function bk_rows_(book) { return bk_readTab_(book.sh, BK_KEYS_).filter(function (o) { return o.id; }); }
+
+// 장부가 아직 없으면 만들지 않는다(브리핑·이음챗·대시보드는 읽기만)
+function bkcal_bookIfAny_() { return lightProps_().getProperty('BK_SHEET_ID') ? bk_book_() : null; }
+
+// [2026-12-08] 기장대행 × 이음챗 — 거래처 관계자·안내 셋·들어온 파일 저절로 처리 (모두 GAS · AI 0원)
+//  세무사님 「기장거래처의 고객은 업체별 직책을 반영한 복수의 관계자가 등록되어야 한다. 각각 이음챗으로 들어올 수 있다」
+//  「기장대행을 위한 준비사항을 이음챗으로 안내하는 기능도 있어야 하고, 기장중에 받을 서류를 안내하거나 세금납부를 안내라는 기능도 있어야 하고,
+//   이음챗으로 들어온 파일을 자동처리하는 기능도 있어야 한다」 / 「기장대행은 … 최대한 gas로 자동화해야 하는 영역이다」 → 계획서 「권커푸배」(12-08)
+//  ㉠ 안내는 봇으로 초안을 보여 드리고 [보내기] 한 번 — 거래처 칸 「안내 저절로 보내기」가 「예」면 묻지 않고 나감 ㉡ 관계자 「받을 안내」대로
+//  ㉢ 자료 요청은 기한 15일 전, 7일 전까지 안 오면 한 번 더 ㉣ 밤(21~8시)엔 안 만듦 ㉤ 관계자 표는 「주주·임원」과 따로 ㉥ 저가 AI는 이번에 안 넣음
+var BKE_CON_HEAD_ = ['거래처번호', '이름', '직책', '휴대폰', '받을 안내', '방', '메모'];
+
+var BKE_CON_KEYS_ = ['bid', 'name', 'title', 'phone', 'guide', 'pid', 'memo'];
+
+var BKE_LOG_HEAD_ = ['번호', '거래처번호', '종류', '진행판 줄', '때', '상태', '받는 분', '글', '파일'];
+
+function bke_book_() {
+  var book = bk_book_();
+  book.con = bk_tab_(book.ss, '관계자', BKE_CON_HEAD_, [80, 90, 90, 120, 90, 110, 200]);
+  book.log = bk_tab_(book.ss, '안내 기록', BKE_LOG_HEAD_, [110, 80, 90, 200, 130, 70, 200, 420, 200]);
+  return book;
+}
+
+function bke_bookIfAny_() { return bkcal_bookIfAny_() ? bke_book_() : null; }
+
+function bke_cons_(book) { return bk_readTab_(book.con, BKE_CON_KEYS_).filter(function (o) { return o.bid && o.name; }); }
+
+function bke_digits_(s) { return String(s == null ? '' : s).replace(/\D/g, ''); }
+
+function bke_json_(s, d) { try { var v = JSON.parse(String(s || '')); return v == null ? d : v; } catch (e) { return d; } }
+
+function bke_roomPhones_(room) { return String(room.휴대폰 || '').split(',').map(bke_digits_).filter(Boolean); }
+
+// 이음챗 방 목록 꼬리표 「상호 · 직책」 — 방 목록을 그릴 때마다 시트를 읽지 않게 2분 기억
+function bke_roomLabels_() {
+  var c = CacheService.getScriptCache(), hit = c.get('bke_labels'); if (hit) return bke_json_(hit, {});
+  var out = { pid: {}, phone: {} }, book = null; try { book = bke_bookIfAny_(); } catch (e) { book = null; }
+  if (book) {
+    var names = {}; bk_rows_(book).forEach(function (o) { if ((o.status || '진행') === '진행') names[o.id] = o.name; });
+    bke_cons_(book).forEach(function (x) {
+      if (!names[x.bid]) return; var t = names[x.bid] + (x.title ? ' · ' + x.title : '');
+      if (x.pid) out.pid[x.pid] = out.pid[x.pid] ? out.pid[x.pid] + ' / ' + t : t;
+      var d = bke_digits_(x.phone); if (d) out.phone[d] = out.phone[d] ? out.phone[d] + ' / ' + t : t;
+    });
+  }
+  try { c.put('bke_labels', JSON.stringify(out), 120); } catch (e) {}
+  return out;
+}
+
+function bke_roomLabel_(room, L) {
+  L = L || bke_roomLabels_(); if (L.pid[room.pid]) return L.pid[room.pid];
+  var ps = bke_roomPhones_(room); for (var i = 0; i < ps.length; i++) if (L.phone[ps[i]]) return L.phone[ps[i]];
+  return '';
+}
 
 // ============================================================
 // CaseLedger.js — 사건 장부: 사건의 모든 사실을 적는 단일 저장소 [2026.10.28 신설]
@@ -3883,11 +4037,14 @@ function eumAdmRooms_() {
     if (g.누가 === 't') (taxAt[g.pid] = taxAt[g.pid] || []).push(Number(g.때)); // [2026-12-03] 고객이 아직 안 읽은 세무사님 글 수
   }); } catch (e) {}
   var D = []; try { D = eumRows_(EUM_D_, EUM_DH_).rows; } catch (e) {}
+  var BKL_ = null; try { if (typeof bke_roomLabels_ === 'function') BKL_ = bke_roomLabels_(); } catch (e) { BKL_ = null; } // [2026-12-08] 기장 거래처 관계자 꼬리표 「상호 · 직책」
   var list = R.rows.map(function (r) {
     var m = eumRoomMemo_(r), cs = eumCasesOf_(r.고객ID, all), RD = eumReadsOf_(r.pid, D, m);
+    var bkL_ = ''; try { if (typeof bke_roomLabel_ === 'function') bkL_ = bke_roomLabel_(r, BKL_); } catch (e) {}
     var o = { pid: r.pid, name: String(r.이름 || ''), phone: eumPhoneMask_(eumRoomCur_(r, m)), clientId: String(r.고객ID || ''), isNew: !r.고객ID, at: Number(r.마지막때 || 0), unread: Number(r.세무사안읽음 || 0),
       custUnread: (taxAt[r.pid] || []).filter(function (t) { return !eumReadAt_(t, RD); }).length,
       last: m.last || null, fb: eumFbOk_(r) ? 1 : 0, cases: cs.own.map(eumCaseBrief_), hold: (m.tell || []).length ? 1 : 0, pre: m.pre ? 1 : 0, wait: m.wait ? Number(m.wait) : 0 };
+    if (bkL_) o.bk = bkL_;
     (fresh[r.pid] || []).sort(function (a, b) { return Number(a.때) - Number(b.때); }).forEach(function (g) {
       var t = Number(g.때); if (t > o.at) o.at = t; o.last = { w: g.누가, t: String(g.글 || '').slice(0, 60) };
       if (g.누가 === 'c') { o.unread++; if (!o.wait) o.wait = t; } else { o.unread = 0; o.wait = 0; }
