@@ -505,7 +505,9 @@
     if (/증여/.test(t)) return 'gift';
     if (/상속/.test(t)) return 'inheritance';
     if (/불복|이의신청|심판|심사청구|경정청구|과세적부/.test(t)) return 'objection';
-    if (/사업자|법인|종합소득|부가가치세|부가세/.test(t)) return 'business';
+    if (/부가가치세|부가세/.test(t)) return 'vat'; // [2026-12-08] 사업 → 부가·종소·법인으로 나눔
+    if (/법인/.test(t)) return 'corp';
+    if (/사업자|종합소득|종소세/.test(t)) return 'income';
     return '';
   }
 

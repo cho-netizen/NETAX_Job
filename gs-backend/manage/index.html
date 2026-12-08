@@ -129,10 +129,15 @@
         <div class="menu-item menu-field" data-field="present">🖥 고객에게 보여주기</div>
         <div class="menu-item menu-field" data-field="board">📺 현황판</div>
 
+        <!-- [2026-12-08] 기장대행 — 세무사님 「4대보험을 포함한 기장대행은 완전히 별개로 구축해야 한다」 → 「권장대로 하고 커푸배하라」(계획서 세목서비스_기장대행_다시짜기_계획서_20261208). 사건 틀과 섞지 않는 따로 선 구역.
+             줄 셋은 화면 하나(manage/bookkeep.html)의 탭(script.html nxBkAlias_). 옛 메뉴 줄 「기장 거래처」·「세액계산」은 걷음 — 계산기(bizcalc.html)는 사건 작업 「계산」 탭과 진행판 줄 「계산」에서 엶 -->
+        <div class="menu-group-label" data-phone-more>기장대행</div>
+        <div class="menu-item" data-view="bookkeep-board" data-phone-more>🗓 진행판</div>
+        <div class="menu-item" data-view="bookkeep" data-phone-more>📒 거래처</div>
+        <div class="menu-item" data-view="bookkeep-pay" data-phone-more>💵 급여·4대보험</div>
+
         <div class="menu-group-label">고객·돈</div>
         <div class="menu-item" data-view="clientmanage">🙋 고객</div>
-        <div class="menu-item" data-view="bookkeep" data-phone-more>📒 기장 거래처</div><!-- [2026-12-03] 기장 거래처 대장·법인 장부(manage/bookkeep.html, 서버 Bookkeep.js) — 계획서 기장조정_위하고_계획서_20261203 -->
-        <div class="menu-item" data-view="bizcalc" data-phone-more>🧾 사업 세액계산</div><!-- [2026-12-03 기장·조정 B 부가세] 부가가치세 일반·간이 계산(manage/bizcalc.html, 엔진 gs-fin/BizVat.js) -->
         <div class="menu-item" data-view="eumchat">💬 이음챗</div><!-- [2026.11.30] 고객과 주고받는 대화방(manage/eumchat.html) — 고객은 홈페이지 netax.kr/chat/ 으로 들어온다 -->
         <div class="menu-item" data-view="collections" data-phone-more>💰 수금</div>
 
@@ -212,6 +217,11 @@
             <button type="button" class="taxcalc-tab" data-tab="giftinheritanceshared">공통</button>
             <button type="button" class="taxcalc-tab" data-tab="acquisition">취득세</button>
             <button type="button" class="taxcalc-tab" data-tab="registrationlicense">등록면허세</button>
+            <!-- [2026-12-08] 새 세목 — 누르면 같은 사건으로 그 세목 계산기(bizcalc.html)를 연다(taxcalc.html 맨 끝 data-biz 처리) -->
+            <button type="button" class="taxcalc-tab" data-biz="일반">부가세</button>
+            <button type="button" class="taxcalc-tab" data-biz="종소">종합소득세</button>
+            <button type="button" class="taxcalc-tab" data-biz="법인">법인세</button>
+            <button type="button" class="taxcalc-tab" data-biz="종부">종부세</button>
             <!-- [2026.10.22] 원본 서류 나란히(기기 3종 2차 #8) — 태블릿·PC에서 계산기 옆에 이 사건 폴더의 증빙 원본을 띄워 칸과 대조 -->
             <button type="button" id="tcDocPaneBtn" class="ghost-btn" style="margin-left:auto; align-self:center;" title="이 사건 폴더의 원본 서류를 계산기 옆에 띄웁니다">원본 나란히</button>
           </div>

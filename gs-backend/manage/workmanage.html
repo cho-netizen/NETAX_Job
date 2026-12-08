@@ -202,7 +202,10 @@
   // 처리대상으로 충분 — CH_CASE_OVERVIEW_FIELDS_에 business를 안 넣어두면 casehandling.html이
   // 자동으로 그 화면을 보여준다).
   // [2026-12-04] 종부 세목 — 계획서 종부세_사건세목_계획서_20261204(세무사님 「권커푸배」). Code.js WORK_SEMOK_LABELS_와 같은 값
-  var WORK_SEMOK_LABELS = { transfer: '양도', gift: '증여', inheritance: '상속', objection: '불복', business: '사업', jong: '종부' };
+  // [2026-12-08] 부가·종소·법인 — 세무사님 「서비스는 기존 서비스의 확대」 → 「권장대로 하고 커푸배하라」(계획서 세목서비스_기장대행_다시짜기_계획서_20261208 ㉢). 「사업」은 예전 사건용(새 사건 고르기에는 안 보임)
+  var WORK_SEMOK_LABELS = { transfer: '양도', gift: '증여', inheritance: '상속', objection: '불복', vat: '부가', income: '종소', corp: '법인', business: '사업', jong: '종부' };
+  var WORK_SEMOK_OLD_ = { business: 1 };
+  var WORK_BIZ_SEMOK_ = { vat: 1, income: 1, corp: 1, business: 1 };
   var WORK_STATUS_OPTIONS = ['진행', '보류', '완료', '취소']; // [2026.12.04 취소] 세무사님 「취소로 분류할 수 있는 기능이 없다」 → 권장대로
   var WORK_SUBTASK_STATUS_OPTIONS = ['대기', '진행', '보류', '완료'];
   // [2026.09.18 신규] "상담을 자문과 상담으로 세분 — 검토서·보고서가 작성되는 사건은 자문,
@@ -217,6 +220,10 @@
     gift: ['신고', '자문', '상담', '세무조사'],
     inheritance: ['신고', '자문', '상담', '세무조사'],
     business: ['신고', '자문', '상담', '가족법인·가업승계', '세무조사'],
+    // [2026-12-08] 법정일 저절로: 부가 신고(과세기간 끝난 뒤 25일, 부가가치세법 §48①·§49①)·종소 신고(다음 해 5월 31일, 소득세법 §70①)·성실신고확인(6월 30일, §70의2②)·법인 신고(사업연도 종료일이 속한 달 말일부터 3개월, 법인세법 §60①)·성실신고확인(4개월)
+    vat: ['신고', '자문', '상담', '세무조사'],
+    income: ['신고', '성실신고확인', '자문', '상담', '세무조사'],
+    corp: ['신고', '성실신고확인', '자문', '상담', '가족법인·가업승계', '세무조사'],
     // [2026-12-04] 종부 — 신고(12월 15일, §16③)·합산배제·특례신청(9월 30일, §8③⑤·§10의2②)은 법정일 저절로. 경정청구·이의신청은 불복 세목(다투는 세목 종합부동산세)
     jong: ['신고', '합산배제·특례신청', '자문', '상담', '세무조사'],
     // [2026.09] 세무조사 대리·자금출처소명은 형식상 "불복"(처분에 대한 다툼)은 아니지만,
@@ -228,7 +235,7 @@
   var WORK_MANUAL_DEADLINE_TYPES_ = ['자문', '상담', '해명자료', '세무조사', '자금출처소명', '가족법인·가업승계'];
   // [2026.09] "기준일"이라는 추상 용어 대신 세목마다 실제로 부르는 이름을 그대로 쓴다.
   // [2026.10.30] 불복: '처분일' → '기한 기산일' — 불복 사건개요서에 처분(고지)일 칸이 따로 생겼고, 기준일은 법정일 계산의 기산일(통지 받은 날·법정신고기한 등)이라
-  var WORK_BASE_DATE_LABELS_ = { transfer: '양도일', gift: '증여일', inheritance: '상속일', objection: '기한 기산일', jong: '과세기준일' };
+  var WORK_BASE_DATE_LABELS_ = { transfer: '양도일', gift: '증여일', inheritance: '상속일', objection: '기한 기산일', jong: '과세기준일', vat: '과세기간 종료일', income: '과세기간 종료일', corp: '사업연도 종료일' };
 
   // [2026.10.30 버그수정] 오늘 날짜는 이 컴퓨터(서울) 날짜로 — toISOString은 세계표준시라 0시~9시에 어제 날짜가 됐다
   // (10-30 새벽 등록한 사건의 의뢰일이 모두 10-29로 들어감, 기한 지남 ⏰ 표시도 같은 시간에 하루 늦었음).
@@ -534,7 +541,7 @@
       '<label>고객명(의뢰인) *<br><input type="text" id="wcNewCustomer" list="clientNameOptions" value="' + escapeHtml(prefill.고객명 || '') + '" size="' + Math.max(String(prefill.고객명 || '').length, 8) + '" placeholder="고객명"></label>' +
       '<label>납세자 <span style="color:var(--sub); font-weight:400;">(의뢰인과 다른 경우만 입력)</span><br><input type="text" id="wcNewTaxpayer" value="' + escapeHtml(prefill.납세자 || '') + '" size="' + Math.max(String(prefill.납세자 || '').length, 8) + '" placeholder="(선택)"></label>' +
       '<label>세목<br><select id="wcNewSemok">' +
-        Object.keys(WORK_SEMOK_LABELS).map(function(k){ return '<option value="' + k + '">' + WORK_SEMOK_LABELS[k] + '</option>'; }).join('') +
+        Object.keys(WORK_SEMOK_LABELS).filter(function(k){ return !WORK_SEMOK_OLD_[k]; }).map(function(k){ return '<option value="' + k + '">' + WORK_SEMOK_LABELS[k] + '</option>'; }).join('') +
       '</select></label>' +
       '<label>업무유형<br><select id="wcNewUptype"></select></label>' +
       '<label>의뢰일<br><div style="display:flex; gap:6px;"><input type="date" id="wcNewRequestDate"><button type="button" id="wcNewRequestDateToday" class="ghost-btn" style="white-space:nowrap;">오늘</button></div></label>' +
@@ -718,7 +725,7 @@
       '<label class="nx-fl">납세자 <input type="text" id="wcEditTaxpayer" placeholder="의뢰인과 다를 때" value="' + escapeHtml(c.납세자 || '') + '" size="' + Math.max(8, String(c.납세자 || '').length + 2) + '"></label>' +
       '</div>' +
       '<div class="nx-form-row">' +
-      '<label class="nx-fl">세목 <select id="wcEditSemok">' + Object.keys(WORK_SEMOK_LABELS).map(function(k){ return '<option value="' + k + '"' + (k === c.세목 ? ' selected' : '') + '>' + WORK_SEMOK_LABELS[k] + '</option>'; }).join('') + '</select></label>' +
+      '<label class="nx-fl">세목 <select id="wcEditSemok">' + Object.keys(WORK_SEMOK_LABELS).filter(function(k){ return !WORK_SEMOK_OLD_[k] || k === c.세목; }).map(function(k){ return '<option value="' + k + '"' + (k === c.세목 ? ' selected' : '') + '>' + WORK_SEMOK_LABELS[k] + '</option>'; }).join('') + '</select></label>' +
       '<label class="nx-fl">업무 <select id="wcEditUptype"></select></label>' +
       '<label class="nx-fl">상태 <select id="wcEditStatus">' + WORK_STATUS_OPTIONS.map(function(s){ return '<option value="' + s + '"' + (s === c.상태 ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select></label>' +
       '<span style="margin-left:auto; display:inline-flex; gap:6px;"><button type="button" id="wcSaveCase" class="save-btn">저장</button>' +

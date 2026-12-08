@@ -1688,8 +1688,8 @@
     docs: '서류', taxcalc: '계산', print: '세액인쇄', taxplan: '절세', reportwriter: '보고서', reports: '고객 열람',
     'memo-text': '메모', 'memo-hand': '메모(손글씨)', reporthub: '보고서들', settings: '설정', manual: '매뉴얼',
     taxgap: '건전세정', // [2026.11.12] 요청 R2611040743
-    bookkeep: '기장 거래처', // [2026-12-03] 기장 거래처 대장·법인 장부
-    bizcalc: '사업 세액계산', // [2026-12-03 B 부가세] 부가가치세 일반·간이
+    bookkeep: '기장대행', 'bookkeep-board': '기장대행 진행판', 'bookkeep-pay': '기장대행 급여·4대보험', // [2026-12-08] 메뉴 묶음 「기장대행」(진행판·거래처·급여·4대보험)
+    bizcalc: '세액계산', // [2026-12-03 B 부가세] 부가가치세 일반·간이
     eumchat: '이음챗' // [2026.11.30] 고객 대화방
   };
   // [2026.11.01] 사건 작업공간(아래 nxCbInit_) — 로그인 게이트가 곧바로 showView를 부르므로 위 VIEW_LABELS_처럼 여기 먼저 둔다
@@ -1967,7 +1967,6 @@
         var fromCase = fromAct ? nxScreenCaseIdOf_(fromAct.getAttribute('data-view')) : '';
         if (fromCase) nxLastCaseId_ = fromCase;
         nxCbSetLawFree_(view === 'lawsearch'); // [2026.11.01] 자료 › 법령·서식은 사건 머리줄 없이
-        if (view === 'bizcalc') window.nxBzFromMenu_ = true; // [2026-12-04] 메뉴로 열면 종부 사건 계산을 내려놓고 진행판·계산만 화면으로
         showView(view);
         items.forEach(function(i){ i.classList.remove('active'); });
         item.classList.add('active');
@@ -2093,7 +2092,11 @@
     tbCollapseAll_();
   }
 
+  // [2026-12-08] 기장대행 묶음 — 메뉴 줄 셋(진행판·거래처·급여·4대보험)이 화면 하나(bookkeep.html)의 탭. 사건 세목 가운데 사업 계산기(bizcalc.html)로 가는 것
+  function nxBkAlias_(name){ if (name === 'bookkeep-board'){ window.nxBkWantTab_ = 'board'; return 'bookkeep'; } if (name === 'bookkeep-pay'){ window.nxBkWantTab_ = 'pay'; return 'bookkeep'; } if (name === 'bookkeep' && !window.nxBkWantTab_) window.nxBkWantTab_ = 'list'; return name; }
+  function nxBizSemok_(s){ return s === 'jong' || s === 'vat' || s === 'income' || s === 'corp' || s === 'business'; }
   function showView(name){
+    name = nxBkAlias_(name);
     if (name === 'memo-hand'){ window.nxMemoWantTab_ = 'hand'; name = 'memo-text'; } // [2026.11.14 메모 한 창] 옛 「필기메모」 화면 이름 → 「메모」 창 손글씨 탭
     // [2026.09 신규] 작성관리(보고서)를 보고 있다가 드라이브에 저장하지 않은 내용을 남긴 채
     // 다른 메뉴로 넘어가려 하면 한 번 확인한다 — rwHasUnsavedDriveChanges_()는
@@ -2142,8 +2145,8 @@
       if (name === 'reports' && typeof initReports === 'function') initReports();
       if (name === 'settings' && typeof initSettings === 'function') initSettings();
       if (name === 'taxgap' && typeof initTaxGap === 'function') initTaxGap(); // [2026.11.12] 🧾 건전세정(taxgap.html)
-      if (name === 'bizcalc' && typeof initBizcalc === 'function') initBizcalc(); // [2026-12-03 B 부가세] 🧾 사업 세액계산(bizcalc.html)
-      if (name === 'bookkeep' && typeof initBookkeep === 'function') initBookkeep(); // [2026-12-03] 📒 기장 거래처(bookkeep.html)
+      if (name === 'bizcalc' && typeof initBizcalc === 'function') initBizcalc(); // [2026-12-03 B 부가세] 부가세·종소·법인·종부·원천·연말 계산기(bizcalc.html)
+      if (name === 'bookkeep' && typeof initBookkeep === 'function') initBookkeep(); // [2026-12-03] 기장대행 › 거래처(bookkeep.html)
       if (name === 'eumchat' && typeof initEumChat === 'function') initEumChat(); // [2026.11.30] 💬 이음챗(eumchat.html)
       // [2026.09 버그수정] 대시보드(오늘의 현황)만 유일하게 목록에서 빠져 있어서, 로그인 직후
       // 딱 한 번만 불러와지고 그 뒤로는 하루 종일 절대 갱신되지 않았다(예약 승인 때만 예외적으로
@@ -2221,9 +2224,11 @@
   function goToView_(name){
     if (name === 'memo-hand'){ window.nxMemoWantTab_ = 'hand'; name = 'memo-text'; } // [2026.11.14 메모 한 창] 메뉴 불도 「메모」에
     showView(name);
+    name = nxBkAlias_(name); window.nxBkWantTab_ = '';
+    var bkMenu = name === 'bookkeep' ? ({ board: 'bookkeep-board', pay: 'bookkeep-pay' }[(typeof BKB_ !== 'undefined' && BKB_.tab) || ''] || 'bookkeep') : (name === 'bizcalc' && !nxBzCaseId_() ? (window.nxBzFromTab_ === 'pay' ? 'bookkeep-pay' : 'bookkeep-board') : ''); // [2026-12-08] 기장대행 묶음의 메뉴 불
     if (typeof nxPhoneBarSync_ === 'function') nxPhoneBarSync_(name); // [2026.11.11] 폰 아래 탭 줄
     document.querySelectorAll('.menu-item[data-view]').forEach(function(i){
-      i.classList.toggle('active', i.getAttribute('data-view') === (nxCbIsCaseView_(name) && !(name === 'lawsearch' && NX_CB_.lawFree) ? 'casehandling' : name)); // [2026.11.01] 사건 화면은 모두 사건 작업공간 안의 탭
+      i.classList.toggle('active', i.getAttribute('data-view') === (bkMenu || (nxCbIsCaseView_(name) && !(name === 'lawsearch' && NX_CB_.lawFree) ? 'casehandling' : name))); // [2026.11.01] 사건 화면은 모두 사건 작업공간 안의 탭
     });
   }
 
@@ -2551,13 +2556,13 @@
     if (view === 'casehandling' && typeof goToCaseHandling_ === 'function'){ goToCaseHandling_(caseId); return; }
     if (view === 'ledger' && typeof goToLedger_ === 'function'){ goToLedger_(caseId); return; } // [2026.10.31] 사실(장부) 탭
     if (view === 'workmanage' && typeof goToWorkManage_ === 'function'){ goToWorkManage_(caseId); return; }
-    if (view === 'taxcalc'){ // [2026-12-04] 세목 「종부」 사건은 종합부동산세 계산기(사업 세액계산 화면)로
+    if (view === 'taxcalc'){ // [2026-12-04] 세목 「종부」 사건은 종합부동산세 계산기(세액계산 화면)로
       var jc = (NX_CB_.cases || []).filter(function(x){ return x && x.id === caseId; })[0];
-      if (jc && jc.세목 === 'jong'){ window.nxBzWantCase_ = caseId; goToView_('bizcalc'); return; }
+      if (jc && nxBizSemok_(jc.세목)){ window.nxBzWantCase_ = caseId; goToView_('bizcalc'); return; } // [2026-12-08] 부가·종소·법인·사업도
       if (!jc){ // 사건 칸 목록을 아직 못 받았으면 세목을 물어 보고 간다(종부 사건이 양도 계산기로 가지 않게)
         callGas('work_get_cases', {}).then(function(res){
           var c2 = ((res && res.cases) || []).filter(function(x){ return x && x.id === caseId; })[0];
-          if (c2 && c2.세목 === 'jong'){ window.nxBzWantCase_ = caseId; goToView_('bizcalc'); }
+          if (c2 && nxBizSemok_(c2.세목)){ window.nxBzWantCase_ = caseId; goToView_('bizcalc'); }
           else if (typeof goToTaxCalc_ === 'function') goToTaxCalc_(caseId);
         }).catch(function(){ if (typeof goToTaxCalc_ === 'function') goToTaxCalc_(caseId); });
         return;
@@ -2684,14 +2689,14 @@
   //  탭을 옮겨도 같은 사건. 화면마다 따로 있던 사건 고르기·장부 띠·화면 제목은 작업공간 안에서는 숨기고(기능은 그대로 — 머리줄이
   //  각 화면의 "그 사건으로 열기"(nxCaseJump_)를 부른다), 장부 띠는 머리줄의 하나만 보인다. 머리줄의 사건은 지금 탭 화면이 들고 있는 사건을
   //  그대로 읽어 보인다(따로 저장하지 않음 — 다른 화면에서 사건을 열고 넘어와도 맞다). 진행 단계 띠는 단계 기준이 정해지지 않아 아직 없다.
-  // [2026-12-04] 종부 사건 — 「계산」 탭이 사업 세액계산(종합부동산세) 화면을 그 사건으로 연다(bizcalc.html bzOpenCase_). 그동안 그 화면도 사건 탭으로 친다
+  // [2026-12-04] 종부 사건 — 「계산」 탭이 세액계산(종합부동산세) 화면을 그 사건으로 연다(bizcalc.html bzOpenCase_). 그동안 그 화면도 사건 탭으로 친다
   function nxBzCaseId_(){ return (typeof BZ_ !== 'undefined' && BZ_ && BZ_.caseId) || ''; }
   function nxCbViewOf_(v){ return v === 'print' || (v === 'bizcalc' && nxBzCaseId_()) ? 'taxcalc' : v; }
   function nxCbIsCaseView_(v){ return v === 'print' || (v === 'bizcalc' && !!nxBzCaseId_()) || NX_CB_TABS_.some(function(t){ return t[0] === v; }); }
   function nxCbActiveView_(){ var a = document.querySelector('#centerWork > .view.active'); return a ? a.id.replace(/^view-/, '') : ''; }
   function nxCbCaseOf_(v){
     if (v === 'taxplan') v = 'taxcalc';
-    if (v === 'taxcalc' && nxCbActiveView_() === 'bizcalc') v = 'bizcalc'; // [2026-12-04] 종부 사건 계산 — 머리줄은 「계산」, 사건은 사업 세액계산 화면이 든 사건
+    if (v === 'taxcalc' && nxCbActiveView_() === 'bizcalc') v = 'bizcalc'; // [2026-12-04] 종부 사건 계산 — 머리줄은 「계산」, 사건은 세액계산 화면이 든 사건
     return nxScreenCaseIdOf_(v);
   }
   function nxCbCurId_(){ var v = nxCbActiveView_(); return (nxCbIsCaseView_(v) && nxCbCaseOf_(v)) || NX_CB_.shownId || nxLastCaseId_ || ''; }

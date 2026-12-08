@@ -1342,7 +1342,7 @@ const JOB_AI_TOOLS_ = [
     }
   },
   // [2026.11.12 2차 전면 재검토 ①] 후속 할 일 적기 — 일하는 법 8절 "기한을 받을 일로 남긴다 — 다음에 부르실 때 넥스가 먼저 본다"를 받칠 도구가 없었다(대시보드 「답하실 것」 카드의 확인조치사항 파일은 세무사님·Claude만 적었음). 한 줄 더하기만(되돌릴 수 있음) — 완료 표시·고치기는 세무사님 화면.
-  // [2026-12-03 기장·조정 B 부가가치세 ④] 부가세 계산 — 엔진은 금융 서버(gs-fin/BizVat.js, 화면 「🧾 사업 세액계산」과 같은 엔진). 머리로 셈하지 않는다(공통원칙 3)
+  // [2026-12-03 기장·조정 B 부가가치세 ④] 부가세 계산 — 엔진은 금융 서버(gs-fin/BizVat.js, 화면 「세액계산」과 같은 엔진). 머리로 셈하지 않는다(공통원칙 3)
   {
     name: 'biz_vat_calc',
     description: '부가가치세 계산(토큰 0, GAS 엔진) — 일반과세자는 별지 제21호서식 칸 (1)~(30)·(36)~(84), 간이과세자는 별지 제44호서식 칸 (5)~(29)로 돌려준다(지침 부가_계산구조_기본흐름·부가_간이과세, 조견표 2부-67). '
@@ -1353,7 +1353,7 @@ const JOB_AI_TOOLS_ = [
       + '간이 — 업종[{갈래:소매|제조|숙박|건설|금융, 공급대가}], 영세세금계산서, 영세기타, 재고납부세액, 공제{세금계산서수취공급대가, 매입자발행공급대가, 직접전자신고, 전자세금계산서건수, 카드매출, 카드공제올해받은것}, 기납부{예정부과, 수시부과}. '
       + 'key(job_lookup bookkeep의 진행판 줄 key)를 주면 결과를 그 줄 「계산 세액」과 거래처 기간 폴더 부가세계산_기간.json에 남기고 위하고 서류에서 읽은 세액과 맞대어 다르면 「답하실 것」에 올린다(save=false면 계산만). '
       + '모르는 값은 0으로 두고 「잠정」이라 말씀드린다. 결과의 경고·알림(대상 아님·한도 줄임·확인 필요)은 그대로 전한다.',
-    input_schema: { type: 'object', properties: { input: { type: 'object', description: '엔진 입력(위 설명의 모양)' }, key: { type: 'string', description: '진행판 줄 key(선택)' }, save: { type: 'boolean', description: 'key가 있을 때 저장 여부(기본 true)' } }, required: ['input'] }
+    input_schema: { type: 'object', properties: { input: { type: 'object', description: '엔진 입력(위 설명의 모양)' }, key: { type: 'string', description: '진행판 줄 key(선택)' }, save: { type: 'boolean', description: 'key가 있을 때 저장 여부(기본 true)' }, caseId: { type: 'string', description: '[2026-12-08] 사건(세목 부가·종소·법인·사업) id — 주면 그 사건의 계산 저장본에 안 이름으로 저장(화면 사건 작업 「계산」 탭과 같은 자리). 기장 진행판 줄이면 key를 쓴다' }, name: { type: 'string', description: 'caseId로 저장할 때 안 이름(예: 장부대로·추계·수정신고)' } }, required: ['input'] }
   },
   {
     name: 'biz_inc_calc',
@@ -1364,7 +1364,7 @@ const JOB_AI_TOOLS_ = [
       + '감면{세액감면, 농특대상감면}, 가산세{국기{신고:무신고|과소, 부정, 감면:기한후|수정, 기준세액, 미납세액, 법정납부기한, 납부일}, 무기장, 성실신고확인서미제출}, 기납부{중간예납, 원천징수, 수시부과, 예정신고(토지등 매매차익 예정신고·고지세액 §69)}. '
       + 'key(job_lookup bookkeep의 진행판 종합소득세 줄 key)를 주면 결과를 그 줄 「계산 세액」과 거래처 기간 폴더 종소세계산_기간.json에 남기고 위하고 서류 세액과 맞대어 다르면 「답하실 것」에 올린다(save=false면 계산만). '
       + '머리로 세액을 셈하지 말고 이 도구로 — 모르는 값은 0으로 두고 「잠정」이라 말씀드린다. 결과의 경고·알림(범위 밖·한도 줄임·확인 필요)은 그대로 전한다.',
-    input_schema: { type: 'object', properties: { input: { type: 'object', description: '엔진 입력(위 설명의 모양)' }, key: { type: 'string', description: '진행판 줄 key(선택)' }, save: { type: 'boolean', description: 'key가 있을 때 저장 여부(기본 true)' } }, required: ['input'] }
+    input_schema: { type: 'object', properties: { input: { type: 'object', description: '엔진 입력(위 설명의 모양)' }, key: { type: 'string', description: '진행판 줄 key(선택)' }, save: { type: 'boolean', description: 'key가 있을 때 저장 여부(기본 true)' }, caseId: { type: 'string', description: '[2026-12-08] 사건(세목 부가·종소·법인·사업) id — 주면 그 사건의 계산 저장본에 안 이름으로 저장(화면 사건 작업 「계산」 탭과 같은 자리). 기장 진행판 줄이면 key를 쓴다' }, name: { type: 'string', description: 'caseId로 저장할 때 안 이름(예: 장부대로·추계·수정신고)' } }, required: ['input'] }
   },
   {
     name: 'biz_corp_calc',
@@ -1375,7 +1375,7 @@ const JOB_AI_TOOLS_ = [
       + '가산세{국기{신고:무신고|과소, 부정, 감면:기한후|수정, 기준세액, 미납세액, 법정납부기한, 납부일}, 무기장, 성실신고확인서미제출, 기타가산세}, 기납부{중간예납, 수시부과, 원천납부, 간접투자외국납부}, 분납{희망액}, 농특{대상감면}. '
       + 'key(job_lookup bookkeep의 진행판 「법인세 신고」 줄 key)를 주면 결과를 그 줄 「계산 세액」과 거래처 기간 폴더 법인세계산_기간.json에 남기고 위하고 서류 세액과 맞대어 다르면 「답하실 것」에 올린다(save=false면 계산만). '
       + '머리로 세액을 셈하지 말고 이 도구로 — 모르는 값은 0으로 두고 「잠정」이라 말씀드린다. 결과의 경고·알림(범위 밖·최저한세 배제·확인 필요)은 그대로 전한다.',
-    input_schema: { type: 'object', properties: { input: { type: 'object', description: '엔진 입력(위 설명의 모양)' }, key: { type: 'string', description: '진행판 줄 key(선택)' }, save: { type: 'boolean', description: 'key가 있을 때 저장 여부(기본 true)' } }, required: ['input'] }
+    input_schema: { type: 'object', properties: { input: { type: 'object', description: '엔진 입력(위 설명의 모양)' }, key: { type: 'string', description: '진행판 줄 key(선택)' }, save: { type: 'boolean', description: 'key가 있을 때 저장 여부(기본 true)' }, caseId: { type: 'string', description: '[2026-12-08] 사건(세목 부가·종소·법인·사업) id — 주면 그 사건의 계산 저장본에 안 이름으로 저장(화면 사건 작업 「계산」 탭과 같은 자리). 기장 진행판 줄이면 key를 쓴다' }, name: { type: 'string', description: 'caseId로 저장할 때 안 이름(예: 장부대로·추계·수정신고)' } }, required: ['input'] }
   },
   {
     name: 'biz_wht_calc',
@@ -1834,10 +1834,16 @@ function dispatchClientAction0_(body) {
   if (body.action === 'tax_gap_read') return jsonResponse(taxGapRead_(body));
   if (body.action === 'tax_gap_save') return jsonResponse(taxGapSave_(body, '세무사님'));
   if (body.action === 'tax_gap_from_case') return jsonResponse(taxGapFromCase_(body));
-  // [2026-12-03] 기장 거래처 대장·법인 장부(Bookkeep.js) — 화면 📒 기장 거래처(manage/bookkeep.html). 계획서 기장조정_위하고_계획서_20261203 6절 A 가·5-4절 다
+  // [2026-12-03] 기장 거래처 대장·법인 장부(Bookkeep.js) — 화면 기장대행 › 거래처(manage/bookkeep.html). 계획서 기장조정_위하고_계획서_20261203 6절 A 가·5-4절 다
   if (body.action === 'bk_list') return jsonResponse(bk_list_(body));
   if (body.action === 'bk_get') return jsonResponse(bk_get_(body));
-  if (body.action === 'bk_save') return jsonResponse(bk_save_(body));
+  if (body.action === 'bk_save') { // [2026-12-08] 거래처를 저장하면 그 해 일정이 저절로(이미 있는 줄은 그대로 — bkcal_make_). 계획서 세목서비스_기장대행_다시짜기_계획서_20261208 4절
+    const bkS = bk_save_(body);
+    if (bkS && bkS.ok && body.autoCal !== false && typeof bkcal_make_ === 'function' && (bkS.row.status || '진행') === '진행') {
+      try { const bkM = bkcal_make_({ year: bk_today_().slice(0, 4), id: bkS.row.id }); bkS.made = bkM && bkM.ok ? { year: bkM.year, added: bkM.added, past: bkM.past || 0 } : { error: (bkM && bkM.error) || '일정을 만들지 못했습니다' }; } catch (e) { bkS.made = { error: String((e && e.message) || e) }; }
+    }
+    return jsonResponse(bkS);
+  }
   if (body.action === 'bk_people_save') return jsonResponse(bk_people_save_(body));
   if (body.action === 'bk_history_add') return jsonResponse(bk_history_add_(body));
   if (body.action === 'bk_check_status') return jsonResponse(bk_check_status_(body));
@@ -1849,7 +1855,7 @@ function dispatchClientAction0_(body) {
   if (body.action === 'bkcal_folder') return jsonResponse(bkcal_folder_(body));
   if (body.action === 'bkcal_soon') return jsonResponse(bkcal_soon_(body));
   if (body.action === 'bkdoc_scan') return jsonResponse(bkdoc_scan_(body)); // [2026.12.03] 기장 — 위하고에서 나온 서류 읽기·검토(BookkeepDocs.js)
-  if (body.action === 'bkvat_save') return jsonResponse(bkvat_save_(body)); // [2026-12-03 B 부가세 ④] 사업 세액계산 결과 저장·위하고 서류 세액과 맞대기(BizVatJob.js)
+  if (body.action === 'bkvat_save') return jsonResponse(bkvat_save_(body)); // [2026-12-03 B 부가세 ④] 세액계산 결과 저장·위하고 서류 세액과 맞대기(BizVatJob.js)
   if (body.action === 'bkvat_load') return jsonResponse(bkvat_load_(body));
   if (body.action === 'bkpay_wehago_pay') return jsonResponse(bkpay_wehagoPay_(body)); // [2026-12-05 위하고 앞뒤] 원천세 저장본 → 위하고 급여자료입력 엑셀(BookkeepPay.js)
   if (body.action === 'bkpay_collect') return jsonResponse(bkpay_collect_(body)); // [2026-12-04 원천세 셋째] 지급명세서·간이지급명세서 모음(BookkeepPay.js)
@@ -16037,7 +16043,10 @@ const WORK_HEADERS = ['id', '고객ID', '고객명', '사건명', '세목', '업
 // 없음(불복과 똑같이 자유텍스트 처리대상으로 충분) — 그래서 이 파일 안에서 손댈 곳은 딱
 // 여기(이름표시용 라벨)와 AI 도구 taxType enum 뿐이다.
 // [2026-12-04] 종합부동산세 세목 「종부」 — 세무사님 「넣어라」 → 「권커푸배」(계획서 총괄관리자/_기록/종부세_사건세목_계획서_20261204 ㉠~㉧ 권장안)
-const WORK_SEMOK_LABELS_ = { transfer: '양도', gift: '증여', inheritance: '상속', objection: '불복', business: '사업', jong: '종부' };
+// [2026-12-08] 세목 서비스 확대 — 세무사님 「서비스는 기존 서비스의 확대이고, 4대보험을 포함한 기장대행은 완전히 별개로 구축해야 한다」 → 「권장대로 하고 커푸배하라」(계획서 세목서비스_기장대행_다시짜기_계획서_20261208 ㉢)
+//  「사업」 한 덩어리를 부가(vat)·종소(income)·법인(corp)으로 나눠 고른다. 「사업」은 예전 사건용으로 남김. 사건개요·관계자 칸은 사업과 같은 칸(biz…)을 쓴다
+const WORK_SEMOK_LABELS_ = { transfer: '양도', gift: '증여', inheritance: '상속', objection: '불복', vat: '부가', income: '종소', corp: '법인', business: '사업', jong: '종부' };
+const WORK_BIZ_SEMOK_ = { vat: 1, income: 1, corp: 1, business: 1 }; // 사업자 세목(사건개요 칸을 같이 씀·사건처리 납세의무자 단계 없음)
 // [2026.09.16 신규] casehandling.html의 TAXPAYER_NAME_FIELD_BY_SEMOK_(클라이언트 쪽 상수)와
 // 반드시 같은 값을 유지해야 하는 서버쪽 짝 — work_createCase가 새 사건을 만들 때도 납세자를
 // 사건개요의 납세의무자 이름 필드에 미리 채워 넣기 위해 서버(Code.js)에서도 이 매핑이
@@ -16048,7 +16057,7 @@ const WORK_SEMOK_LABELS_ = { transfer: '양도', gift: '증여', inheritance: '�
 // 작업관리 납세자를 아무리 입력해도 처리개요의 "납세자(대표) 성명"(bizTaxpayerName)에
 // 전혀 반영되지 않았다. casehandling.html의 TAXPAYER_NAME_FIELD_BY_SEMOK_도 같이 고칠 것.
 // [2026.10.30] 불복 사건개요서(casehandling.html CH_CASE_OVERVIEW_FIELDS_.objection) — 청구인(납세자) 성명도 작업관리 납세자와 맞춘다
-const WORK_TAXPAYER_FIELD_BY_SEMOK_ = { transfer: 'trTransferorName', gift: 'giftDoneeName', inheritance: 'ihDeceasedName', business: 'bizTaxpayerName', objection: 'objTaxpayerName', jong: 'jongTaxpayerName' };
+const WORK_TAXPAYER_FIELD_BY_SEMOK_ = { transfer: 'trTransferorName', gift: 'giftDoneeName', inheritance: 'ihDeceasedName', business: 'bizTaxpayerName', vat: 'bizTaxpayerName', income: 'bizTaxpayerName', corp: 'bizTaxpayerName', objection: 'objTaxpayerName', jong: 'jongTaxpayerName' };
 // [2026.09.19 신규] "특정 사건에서는 의뢰인·납세자일 뿐이지, 모든 사람은 최대한 고객으로
 // 확보해야 한다" — 사건개요 안에 실제 살아있는 관계자(양도인/증여인·수증인/상속인/사업
 // 납세자·임직원) 성명이 채워지면 그 이름으로 고객관리에 자동 등록(이미 있으면 그 고객과
@@ -16083,6 +16092,10 @@ const WORK_PARTY_NAME_TO_ID_FIELDS_ = {
     { namesField: 'bizTaxpayerExtraNames', idsField: 'bizTaxpayerExtraIds' },
     { namesField: 'bizEmployeeNames', idsField: 'bizEmployeeIds' }
   ],
+  // [2026-12-08] 부가·종소·법인 — 사업과 같은 칸
+  vat: [{ nameField: 'bizTaxpayerName', idField: 'bizTaxpayerId' }, { namesField: 'bizTaxpayerExtraNames', idsField: 'bizTaxpayerExtraIds' }, { namesField: 'bizEmployeeNames', idsField: 'bizEmployeeIds' }],
+  income: [{ nameField: 'bizTaxpayerName', idField: 'bizTaxpayerId' }, { namesField: 'bizTaxpayerExtraNames', idsField: 'bizTaxpayerExtraIds' }, { namesField: 'bizEmployeeNames', idsField: 'bizEmployeeIds' }],
+  corp: [{ nameField: 'bizTaxpayerName', idField: 'bizTaxpayerId' }, { namesField: 'bizTaxpayerExtraNames', idsField: 'bizTaxpayerExtraIds' }, { namesField: 'bizEmployeeNames', idsField: 'bizEmployeeIds' }],
   // [2026.10.30] 불복 사건개요서 — 청구인(대표 1명) + 공동청구인(쉼표구분)
   objection: [
     { nameField: 'objTaxpayerName', idField: 'objTaxpayerId' },
@@ -16246,6 +16259,11 @@ const WORK_DEADLINE_DAYS_ = { 이의신청: 90, 심사청구: 90, 심판청구: 
 // [2026-12-04] 종부 — 기준일(과세기준일, 그 해 6월 1일 — 종합부동산세법 §3·지방세법 §114)이 속한 해의 정해진 날. 토·일·공휴일이면 다음 날(국세기본법 §5① — BookkeepCal.js bkcal_roll_)
 //  신고 = 12월 15일(§16③ 「해당 연도 12월 1일부터 12월 15일까지」) · 합산배제·특례신청 = 9월 30일(§8③ 합산배제 보유현황 신고·§8⑤ 1세대1주택 특례 신청·§10의2② 공동명의 1주택자 특례 신청 「9월 16일부터 9월 30일까지」)
 const WORK_DEADLINE_FIXED_ = { jong: { 신고: [12, 15], '합산배제·특례신청': [9, 30] } };
+// [2026-12-08] 부가·종소·법인 사건 — 기준일 = 과세기간(예정신고기간)·사업연도 종료일. 토·일·공휴일이면 다음 날(국세기본법 §5①). 기장 진행판(BookkeepCal.js bkcal_rules_)과 같은 규칙
+//  부가 신고 = 종료일 뒤 25일(부가가치세법 §48① 예정신고·§49① 확정신고 「끝난 후 25일 이내」)
+//  종소 신고 = 다음 연도 5월 31일(소득세법 §70①) · 성실신고확인 = 6월 30일(§70의2②) — 종료일(12월 31일)이 속한 달 말일부터 5·6개월 뒤 말일
+//  법인 신고 = 사업연도 종료일이 속하는 달의 말일부터 3개월(법인세법 §60①) · 성실신고확인서를 내면 4개월(같은 항)
+const WORK_DEADLINE_BIZ_ = { vat: { 신고: { days: 25 } }, income: { 신고: { months: 5 }, 성실신고확인: { months: 6 } }, corp: { 신고: { months: 3 }, 성실신고확인: { months: 4 } } };
 const WORK_DEADLINE_YEARS_ = { 경정청구: 5 };
 // [2026.09] 세무조사 대리·자금출처소명도 상담·해명자료와 같은 이유(법정기한 없이 과세관청과
 // 협의된 처리시한)로 자동계산 대상에서 빼고 사용자가 직접 입력한 값을 쓴다.
@@ -16426,6 +16444,19 @@ const WORK_EVIDENCE_TEMPLATES_ = {
       '공동명의 1주택 특례': ['부부 공동명의 등기사항전부증명서'],
       '경정청구(이미 낸 종부세)': ['이미 낸 종합부동산세 고지서·납부서', '주택 수 제외·합산배제 근거 서류']
     }
+  },
+  // [2026-12-08] 부가·종소·법인 — 계산기(부가 21·44호·종소 40호·법인 3호) 칸이 원하는 값을 주는 서류
+  vat: {
+    공통: ['사업자등록증', '매출·매입 세금계산서·계산서 합계(홈택스 조회)', '신용카드·현금영수증 매출·매입 내역', '사업용 통장 거래내역(과세기간)', '직전 기 부가가치세 신고서(예정고지·예정신고 세액 확인)'],
+    사건분류: { '의제매입세액 공제': ['면세 농·축·수산물 매입 계산서·영수증'], '영세율·수출': ['수출실적명세·구매확인서·내국신용장'], '부동산 임대': ['임대차계약서(보증금·월세)'], '간이과세': ['직전 연도 공급대가 자료'] }
+  },
+  income: {
+    공통: ['사업자등록증', '장부(재무제표·총수입금액 및 필요경비 명세) 또는 수입·경비 자료', '부가가치세 신고서(해당 연도 1·2기)', '원천징수영수증·지급명세서(근로·사업·기타·이자·배당·연금)', '소득·세액공제 자료(연말정산 간소화·기부금·연금·보험료)', '중간예납 고지서·납부 영수증', '주민등록등본·가족관계증명서(인적공제)'],
+    사건분류: { '주택임대소득': ['임대차계약서', '주택임대사업자 등록증(해당 시)'], '성실신고확인 대상': ['성실신고확인서 작성 자료'], '추계신고(경비율)': ['업종코드 확인 자료', '주요 경비(매입·임차료·인건비) 증빙'], '결손금·이월결손금': ['직전 연도 종합소득세 신고서(결손금 명세)'] }
+  },
+  corp: {
+    공통: ['사업자등록증·법인등기사항전부증명서', '재무제표(재무상태표·손익계산서·이익잉여금처분계산서)·합계잔액시산표', '세무조정계산서(조정 결과) 또는 조정 자료', '주주명부·주식등변동상황 자료', '직전 사업연도 법인세 신고서(이월결손금·이월세액공제)', '중간예납·원천징수 납부 내역'],
+    사건분류: { '성실신고확인 대상': ['성실신고확인서 작성 자료'], '토지 등 양도소득': ['양도 부동산 매매계약서·등기부'], '세액공제·감면': ['공제·감면 요건 증빙(고용·투자·연구개발 등)'], '비영리법인 수익사업': ['수익사업·고유목적사업 구분 경리 자료'] }
   }
 };
 
@@ -16658,13 +16689,14 @@ function work_addMonthsClamped_(date, months) {
 }
 
 // [2026-12-04] 한글 세목 이름 → 열쇠(장부 계산 세목이 아닌 것 — 양도·증여·상속은 ledgerTaxCode_). 넥스·작업관리가 「종부」·「종합부동산세」로 보내도 jong으로
-function work_semokAlias_(x) { const s = String(x || '').trim(); return ({ 종부: 'jong', 종부세: 'jong', 종합부동산세: 'jong', 불복: 'objection', 사업: 'business' })[s] || s; }
+function work_semokAlias_(x) { const s = String(x || '').trim(); return ({ 종부: 'jong', 종부세: 'jong', 종합부동산세: 'jong', 불복: 'objection', 사업: 'business', 부가: 'vat', 부가세: 'vat', 부가가치세: 'vat', 종소: 'income', 종소세: 'income', 종합소득세: 'income', 법인: 'corp', 법인세: 'corp' })[s] || s; } // [2026-12-08] 부가·종소·법인
 function work_calcDeadline_(seMok, upType, baseDateStr) {
   const hasDaysRule = WORK_DEADLINE_DAYS_[upType] !== undefined;
   const hasYearsRule = WORK_DEADLINE_YEARS_[upType] !== undefined;
   const hasMonthsRule = WORK_DEADLINE_MONTHS_[seMok] !== undefined;
   const fixedRule = (WORK_DEADLINE_FIXED_[seMok] || {})[upType]; // [2026-12-04] 종부
-  if (!hasDaysRule && !hasYearsRule && !hasMonthsRule && !fixedRule) return '';
+  const bizRule = (WORK_DEADLINE_BIZ_[seMok] || {})[upType]; // [2026-12-08] 부가·종소·법인
+  if (!hasDaysRule && !hasYearsRule && !hasMonthsRule && !fixedRule && !bizRule) return '';
 
   // [2026.09] 기준일(양도일·증여일·사망일 등)을 아직 안 입력한 상태 — 계산할 원시데이터가
   // 없을 뿐, 이 세목/업무유형엔 분명히 기한 규칙이 있으므로 빈 값으로 두지 않는다. 상담처럼
@@ -16681,6 +16713,13 @@ function work_calcDeadline_(seMok, upType, baseDateStr) {
   if (fixedRule) { // [2026-12-04] 종부 — 기준일이 속한 해의 정해진 날, 토·일·공휴일이면 다음 날
     const ymd = base.getFullYear() + '-' + String(fixedRule[0]).padStart(2, '0') + '-' + String(fixedRule[1]).padStart(2, '0');
     return typeof bkcal_roll_ === 'function' ? bkcal_roll_(ymd).ymd : ymd;
+  }
+  if (bizRule) { // [2026-12-08] 부가(종료일 뒤 25일)·종소·법인(종료일이 속한 달 말일부터 N개월 뒤 말일) — 토·일·공휴일이면 다음 날
+    let bd;
+    if (bizRule.days) { bd = new Date(base); bd.setDate(bd.getDate() + bizRule.days); }
+    else { const me = new Date(base.getFullYear(), base.getMonth() + 1, 0), rg = work_addMonthsClamped_(me, bizRule.months); bd = new Date(rg.getFullYear(), rg.getMonth() + 1, 0); }
+    const bymd = bd.getFullYear() + '-' + String(bd.getMonth() + 1).padStart(2, '0') + '-' + String(bd.getDate()).padStart(2, '0');
+    return typeof bkcal_roll_ === 'function' ? bkcal_roll_(bymd).ymd : bymd;
   }
 
   // 불복 세부유형(이의신청/심사청구/심판청구/행정소송/과세적부) — 기준일(기산일)로부터 며칠

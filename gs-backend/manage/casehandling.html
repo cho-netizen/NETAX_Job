@@ -32,7 +32,7 @@
   // 서버 응답이 아직 안 왔을 때(최초 렌더링 등)를 대비해 빈 배열을 기본값으로 둔다 — 이 경우
   // 화면엔 "일반OO" 하나만 보이다가, work_get_cases 응답이 오면 다시 그려질 때 채워진다.
   var chCaseClassificationOptions_ = {};
-  var CH_CLASSIFICATION_DEFAULT_LABEL_ = { transfer: '일반과세', gift: '일반증여', inheritance: '일반상속', jong: '일반(고지 그대로)' };
+  var CH_CLASSIFICATION_DEFAULT_LABEL_ = { transfer: '일반과세', gift: '일반증여', inheritance: '일반상속', jong: '일반(고지 그대로)', vat: '일반', income: '일반', corp: '일반' };
   var chCaseSelectEl = document.getElementById('chCaseSelect');
   var chBodyEl = document.getElementById('chBody');
 
@@ -88,7 +88,7 @@
   // 나중에 추가됨) 작업관리 납세자가 아무리 입력돼도 "납세자(대표) 성명"(bizTaxpayerName)에
   // 전혀 반영되지 않았다 — Code.js의 WORK_TAXPAYER_FIELD_BY_SEMOK_도 같이 고칠 것.
   // [2026.10.30] 불복 사건개요서 — 청구인(납세자) 성명(objTaxpayerName)도 작업관리 납세자와 서로 맞춘다(Code.js WORK_TAXPAYER_FIELD_BY_SEMOK_도 같이)
-  var TAXPAYER_NAME_FIELD_BY_SEMOK_ = { transfer: 'trTransferorName', gift: 'giftDoneeName', inheritance: 'ihDeceasedName', business: 'bizTaxpayerName', objection: 'objTaxpayerName', jong: 'jongTaxpayerName' };
+  var TAXPAYER_NAME_FIELD_BY_SEMOK_ = { transfer: 'trTransferorName', gift: 'giftDoneeName', inheritance: 'ihDeceasedName', business: 'bizTaxpayerName', vat: 'bizTaxpayerName', income: 'bizTaxpayerName', corp: 'bizTaxpayerName', objection: 'objTaxpayerName', jong: 'jongTaxpayerName' };
   var CH_CASE_OVERVIEW_FIELDS_ = {
     // [2026.09 버그수정] 실사용 감사 지적 — '양도가액'/'취득일'/'취득가액' 세 필드는 물건목록
     // 재설계 이전(대표 1건만 다루던 시절)의 유물이었다. 물건목록 카드에도 취득일·취득가액이
@@ -144,6 +144,45 @@
       { key: 'bizTaxpayerExtraNames', label: '공동납세자(대표 외, 쉼표로 구분)', type: 'text', beforeAsset: true },
       { key: '고객추가명단', label: '공동의뢰인(쉼표로 구분)', type: 'text', beforeAsset: true },
       { key: 'bizEmployeeNames', label: '임직원(여러 명이면 쉼표로 구분)', type: 'text' },
+      { key: '특이사항', label: '특이사항', type: 'textarea' }
+    ],
+    // [2026-12-08] 부가·종소·법인 사건개요서 — 세무사님 「서비스는 기존 서비스의 확대」 → 「권장대로 하고 커푸배하라」(계획서 세목서비스_기장대행_다시짜기_계획서_20261208 3절).
+    //  칸은 그 세목 계산기(bizcalc.html)의 머리 칸으로 그대로 들어간다(bzCaseInput_). 과세기간(사업연도) 종료일은 아래 chBuildBizBlockHtml_ 칸 — 저장 때 사건 기준일로 가고 서버가 법정일을 셈(Code.js WORK_DEADLINE_BIZ_)
+    vat: [
+      { key: 'bizTaxpayerName', label: '납세자(상호·대표) 이름', type: 'text', beforeAsset: true },
+      { key: 'bizTaxpayerExtraNames', label: '공동납세자(대표 외, 쉼표로 구분)', type: 'text', beforeAsset: true },
+      { key: '고객추가명단', label: '공동의뢰인(쉼표로 구분)', type: 'text', beforeAsset: true },
+      { key: 'bizNo', label: '사업자등록번호', type: 'text', beforeAsset: true },
+      { key: 'bizEntity', label: '사업자 종류', type: 'select', options: ['', '개인', '법인'] },
+      { key: 'vatType', label: '과세유형', type: 'select', options: ['', '일반과세자', '간이과세자', '면세사업자'] },
+      { key: 'vatFiling', label: '신고 구분', type: 'select', options: ['', '확정', '예정', '기한후', '수정', '조기환급'] },
+      { key: 'bizItem', label: '업종(업태·종목)', type: 'text' },
+      { key: '사건분류', label: '사건분류', type: 'select', dynamicClassification: true },
+      { key: '특이사항', label: '특이사항', type: 'textarea' }
+    ],
+    income: [
+      { key: 'bizTaxpayerName', label: '납세자 성명', type: 'text', beforeAsset: true },
+      { key: 'bizTaxpayerExtraNames', label: '공동납세자(대표 외, 쉼표로 구분)', type: 'text', beforeAsset: true },
+      { key: '고객추가명단', label: '공동의뢰인(쉼표로 구분)', type: 'text', beforeAsset: true },
+      { key: 'bizNo', label: '사업자등록번호', type: 'text', beforeAsset: true },
+      { key: 'incBook', label: '기장의무', type: 'select', options: ['', '복식부기', '간편장부', '비사업자(사업소득 없음)'] },
+      { key: 'incSincere', label: '성실신고확인 대상', type: 'select', options: ['', '예', '아니오'] },
+      { key: 'bizItem', label: '업종(업태·종목)', type: 'text' },
+      { key: '사건분류', label: '사건분류', type: 'select', dynamicClassification: true },
+      { key: '특이사항', label: '특이사항', type: 'textarea' }
+    ],
+    corp: [
+      { key: 'bizTaxpayerName', label: '법인명', type: 'text', beforeAsset: true },
+      { key: 'bizCeo', label: '대표자', type: 'text', beforeAsset: true },
+      { key: '고객추가명단', label: '공동의뢰인(쉼표로 구분)', type: 'text', beforeAsset: true },
+      { key: 'bizNo', label: '사업자등록번호', type: 'text', beforeAsset: true },
+      { key: 'corpStart', label: '사업연도 개시일(비우면 종료일 1년 전 다음 날)', type: 'date' },
+      { key: 'corpSme', label: '중소기업', type: 'select', options: ['', '예', '아니오'] },
+      { key: 'corpNonprofit', label: '비영리법인', type: 'select', options: ['', '예', '아니오'] },
+      { key: 'corpSincere', label: '성실신고확인 대상', type: 'select', options: ['', '예', '아니오'] },
+      { key: 'bizEmployeeNames', label: '임직원(여러 명이면 쉼표로 구분)', type: 'text' },
+      { key: 'bizItem', label: '업종(업태·종목)', type: 'text' },
+      { key: '사건분류', label: '사건분류', type: 'select', dynamicClassification: true },
       { key: '특이사항', label: '특이사항', type: 'textarea' }
     ],
     // [2026.10.30 신규] 세무사님 "현재 구조 <불복_이의신청> 대로 두고 사건개요서만 만들어라" — 불복 사건은 예전엔 「처리대상」 한 줄 칸뿐이었다.
@@ -588,6 +627,14 @@
       '</div>';
   }
 
+  // [2026-12-08] 부가·종소·법인 — 과세기간(사업연도) 종료일 = 사건 기준일. 서버가 업무유형 「신고」·「성실신고확인」이면 법정일을 셈
+  function chBuildBizBlockHtml_(c){
+    return '<div>' +
+      '<label style="font-size:12px; color:var(--sub); display:block; margin-bottom:3px;">' + (c.세목 === 'corp' ? '사업연도 종료일' : c.세목 === 'vat' ? '과세기간 종료일(예: 6월 30일 · 12월 31일)' : '과세기간 종료일(12월 31일)') + '</label>' +
+      '<input type="date" id="chOvTransferDate" style=" box-sizing:border-box;" value="' + escapeHtml(c.기준일 || '') + '">' +
+      '</div>';
+  }
+
   // [2026-12-04] 종부 과세연도 칸 — 저장 때 사건 기준일 = 그 해 6월 1일(과세기준일, 종부세법 §3·지방세법 §114). 서버가 업무유형대로 법정일을 셈
   //  (신고 12월 15일 §16③ · 합산배제·특례신청 9월 30일 §8③⑤·§10의2② — 토·일·공휴일이면 다음 날)
   function chBuildJongBlockHtml_(c){
@@ -629,12 +676,13 @@
       c.세목 === 'gift' ? chBuildGiftBlockHtml_(overview, c.기준일) :
       c.세목 === 'inheritance' ? chBuildInheritanceBlockHtml_(overview, c.기준일) :
       c.세목 === 'objection' ? chBuildObjectionBlockHtml_(c) :
-      c.세목 === 'jong' ? chBuildJongBlockHtml_(c) : '';
+      c.세목 === 'jong' ? chBuildJongBlockHtml_(c) :
+      (c.세목 === 'vat' || c.세목 === 'income' || c.세목 === 'corp') ? chBuildBizBlockHtml_(c) : '';
     // [2026.09 버그수정] 실사용 지적 — "+ 물건" 버튼 바로 아래에 사건분류·특이사항
     // 입력란이 구분선 없이 바로 붙어 있어서, 마치 그 버튼(물건 추가)에 딸린 입력란인 것처럼
     // 보였다. 실제로는 물건 목록과 전혀 무관한, 사건 전체에 대한 별도 항목이라 구분선을 넣어
     // 시각적으로 갈라놓는다.
-    var afterDivider = (assetBlock && afterRows && c.세목 !== 'objection' && c.세목 !== 'jong') // [2026.10.30] 불복은 기산일 칸 하나뿐이라 구분선 없이 이어서
+    var afterDivider = (assetBlock && afterRows && c.세목 !== 'objection' && c.세목 !== 'jong' && c.세목 !== 'vat' && c.세목 !== 'income' && c.세목 !== 'corp') // [2026.10.30] 불복은 기산일 칸 하나뿐이라 구분선 없이 이어서
       ? '<div style="grid-column:1/-1; border-top:1px solid var(--line); margin:4px 0;"></div>' : '';
     return '<div class="nx-l3" style="margin-top:0;">사건개요서 — ' + escapeHtml(semokLabel) + '</div>' +
       '<div id="chOverviewFieldsGrid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(180px, 1fr)); gap:8px 12px; max-width:760px;">' + beforeRows + assetBlock + afterDivider + afterRows + '</div>';
@@ -933,7 +981,7 @@
           if (locAssetList[0]) Object.assign(overview, locAssetList[0]);
           var transferDateEl2 = document.getElementById('chOvTransferDate');
           if (transferDateEl2) payload.기준일 = transferDateEl2.value;
-        } else if (c.세목 === 'objection'){
+        } else if (c.세목 === 'objection' || c.세목 === 'vat' || c.세목 === 'income' || c.세목 === 'corp'){ // [2026-12-08] 부가·종소·법인도 종료일 = 기준일
           // [2026.10.30] 불복 기한 기산일 = 사건 기준일 — 서버(work_updateCase)가 업무유형별로 법정일(청구기한)을 다시 계산한다
           var objBaseEl = document.getElementById('chOvTransferDate');
           if (objBaseEl) payload.기준일 = objBaseEl.value;

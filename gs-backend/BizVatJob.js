@@ -50,7 +50,7 @@ function bkvat_compare_(y) {
   if (y.calc === '' || y.calc == null || y.amt === '' || y.amt == null) return '';
   var c = Number(y.calc), a = Number(y.amt); if (!isFinite(c) || !isFinite(a)) return '';
   if (Math.abs(c - a) < 10) return '';
-  return y.name + ' ' + y.period + ' ' + y.tax + ' — 넥스 계산 세액 ' + c.toLocaleString('ko-KR') + '원 ≠ 위하고 서류 세액 ' + a.toLocaleString('ko-KR') + '원(차이 ' + (a - c).toLocaleString('ko-KR') + '원). 사업 세액계산의 칸과 위하고 신고서를 맞대 보세요' + (/원천세/.test(y.tax) ? ' — 원천세 납부서는 소득종류별(근로·퇴직·사업·기타 등)로 따로 나오니 빠진 납부서가 없는지도 보세요' : '');
+  return y.name + ' ' + y.period + ' ' + y.tax + ' — 넥스 계산 세액 ' + c.toLocaleString('ko-KR') + '원 ≠ 위하고 서류 세액 ' + a.toLocaleString('ko-KR') + '원(차이 ' + (a - c).toLocaleString('ko-KR') + '원). 세액계산의 칸과 위하고 신고서를 맞대 보세요' + (/원천세/.test(y.tax) ? ' — 원천세 납부서는 소득종류별(근로·퇴직·사업·기타 등)로 따로 나오니 빠진 납부서가 없는지도 보세요' : '');
 }
 function bkvat_mergeFlag_(check, flag) {
   var parts = String(check || '').split(' / ').filter(function (s) { return s && s.indexOf('넥스 계산 세액') === -1; });
@@ -90,7 +90,7 @@ function bkvat_nexLookup_(input) {
 // [2026-12-03 B 종소 ④] 넥스 biz_inc_calc — 금융 서버 종합소득세 엔진(BizInc.js), key가 있으면 같은 저장·맞대기 길
 function bkinc_nexCalc_(input) {
   input = input || {};
-  var inp = input.input || input; if (input.input == null) { inp = JSON.parse(JSON.stringify(input)); delete inp.key; delete inp.save; }
+  var inp = input.input || input; if (input.input == null) { inp = JSON.parse(JSON.stringify(input)); delete inp.key; delete inp.save; delete inp.caseId; delete inp.name; }
   var r = finProxyCall_('fin_biz_inc', { input: inp });
   if (!r || r.error || r.ok === false) return { ok: false, error: (r && r.error) || '계산하지 못했습니다' };
   var out = { ok: true, 세목: r.세목, 요약: r.요약, 칸: bkvat_nonZero_(r.칸), 공제줄: r.공제줄, 가산세줄: r.가산세줄, 알림: r.알림, 경고: r.경고, 판: r.판 };
@@ -98,12 +98,13 @@ function bkinc_nexCalc_(input) {
     var s = bkvat_save_({ key: input.key, input: inp, result: r, by: '넥스' });
     out.저장 = s && s.ok ? { 파일: s.fileName, 맞대기: s.flag || '위하고 서류 세액과 같음(또는 아직 서류 없음)' } : { error: s && s.error };
   }
+  if (input.caseId) out.사건저장 = bkbiz_caseSave_(String(input.caseId), String(input.name || '').trim(), '종합소득세', inp, r, '넥스'); // [2026-12-08]
   return out;
 }
 // [2026-12-04 B 법인세 ④] 넥스 biz_corp_calc — 금융 서버 법인세 엔진(BizCorp.js), key가 있으면 같은 저장·맞대기 길
 function bkcorp_nexCalc_(input) {
   input = input || {};
-  var inp = input.input || input; if (input.input == null) { inp = JSON.parse(JSON.stringify(input)); delete inp.key; delete inp.save; }
+  var inp = input.input || input; if (input.input == null) { inp = JSON.parse(JSON.stringify(input)); delete inp.key; delete inp.save; delete inp.caseId; delete inp.name; }
   var r = finProxyCall_('fin_biz_corp', { input: inp });
   if (!r || r.error || r.ok === false) return { ok: false, error: (r && r.error) || '계산하지 못했습니다' };
   var out = { ok: true, 세목: r.세목, 요약: r.요약, 칸: bkvat_nonZero_(r.칸), 가산세줄: r.가산세줄, 토지등줄: r.토지등줄, 알림: r.알림, 경고: r.경고, 판: r.판 };
@@ -111,6 +112,7 @@ function bkcorp_nexCalc_(input) {
     var s = bkvat_save_({ key: input.key, input: inp, result: r, by: '넥스' });
     out.저장 = s && s.ok ? { 파일: s.fileName, 맞대기: s.flag || '위하고 서류 세액과 같음(또는 아직 서류 없음)' } : { error: s && s.error };
   }
+  if (input.caseId) out.사건저장 = bkbiz_caseSave_(String(input.caseId), String(input.name || '').trim(), '법인세', inp, r, '넥스'); // [2026-12-08]
   return out;
 }
 // [2026-12-04 원천세 ④] 넥스 biz_wht_calc — 금융 서버 원천세 엔진(BizWht.js — 원천징수이행상황신고서·근로 간이세액표), key가 있으면 같은 저장·맞대기 길
@@ -172,6 +174,32 @@ function bkjong_caseSave_(caseId, name, inp, r, by) {
   try { if (typeof caseProcLog_ === 'function') caseProcLog_(caseId, { by: by || '넥스', what: '세액계산 저장', key: entry.id, detail: '종합부동산세 ' + r.연도 + '년도 「' + name + '」 낼 세액 ' + won(S.합계납부) + '원' }); } catch (e) {}
   return { ok: true, id: entry.id, 안: name, 최종세액: S.합계납부 };
 }
+// [2026-12-08] 부가·종소·법인 사건 — 계산을 그 사건의 계산 저장본(세액계산결과)에 안 한 줄로(화면 bizcalc.html bzCaseSave_와 같은 모양).
+//  세무사님 「서비스는 기존 서비스의 확대」 → 「권장대로 하고 커푸배하라」(계획서 세목서비스_기장대행_다시짜기_계획서_20261208 3절). 기장 진행판 줄 저장(bkvat_save_)과는 다른 자리
+var BKBIZ_CASE_TAX_ = { 부가가치세: { vat: 1, business: 1 }, 종합소득세: { income: 1, business: 1 }, 법인세: { corp: 1, business: 1 } };
+function bkbiz_periodLabel_(taxName, inp) {
+  var P = (inp && inp.기간) || {};
+  if (taxName === '부가가치세') return (P.연 || '') + '년' + (inp && inp.갈래 === '간이' ? '' : ' ' + (P.기 || 1) + '기') + ' ' + (P.구분 || '확정') + (inp && inp.갈래 === '간이' ? '(간이)' : '');
+  if (taxName === '종합소득세') return (P.연 || '') + '년 귀속 ' + (P.구분 || '확정');
+  return (P.개시일 || '') + '~' + (P.종료일 || '') + ' 사업연도';
+}
+function bkbiz_caseSave_(caseId, name, taxName, inp, r, by) {
+  var c = typeof akReadCase_ === 'function' ? akReadCase_(caseId) : null;
+  if (!c) return { error: '사건을 찾지 못했습니다: ' + caseId };
+  if (!BKBIZ_CASE_TAX_[taxName]) return { error: '저장할 수 없는 세목: ' + taxName }; // 사건 세목과 달라도 저장(세목 비교 자문 — 공통원칙 「사건은 맥락이지 도구의 한계가 아니다」)
+  var S = r.요약 || {}, all = Array.isArray(c.세액계산결과) ? c.세액계산결과 : [];
+  var n = all.filter(function (e) { return e && e.세목 === taxName; }).length + 1;
+  name = (name || ('안 ' + n)).slice(0, 60);
+  if (all.some(function (e) { return e && e.세목 === taxName && e.안 && e.안.이름 === name; })) name += '(' + n + ')';
+  var won = function (v) { return Number(v || 0).toLocaleString('ko-KR'); };
+  var lines = Object.keys(S).filter(function (k) { return typeof S[k] === 'number' && S[k]; }).map(function (k) { return k + ': ' + won(S[k]); });
+  var entry = { id: 'biz_' + Date.now(), 세목: taxName, 구분: bkbiz_periodLabel_(taxName, inp) + ' · ' + name, 계산일: Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd'),
+    최종세액: Math.round(Number(S.낼세액) || 0), 안: { 이름: name, 누가: by || '넥스' }, 요약: lines.join('\n').slice(0, 3000), 사업입력: inp, 사업결과: { 판: r.판, 갈래: r.갈래 || inp.갈래 || '', 요약: S, 경고: r.경고 || [] } };
+  var up = work_updateCase({ id: caseId, 세액계산결과추가: entry });
+  if (!up || up.success === false) return { error: '저장 실패: ' + ((up && up.message) || '사건 행을 못 고침') };
+  try { if (typeof caseProcLog_ === 'function') caseProcLog_(caseId, { by: by || '넥스', what: '세액계산 저장', key: entry.id, detail: taxName + ' ' + entry.구분 + ' 낼 세액 ' + won(entry.최종세액) + '원' }); } catch (e) {}
+  return { ok: true, id: entry.id, 안: name, 최종세액: entry.최종세액 };
+}
 function bkye_nexCalc_(input) {
   input = input || {};
   var inp = input.input || input; if (input.input == null) { inp = JSON.parse(JSON.stringify(input)); delete inp.key; delete inp.save; }
@@ -187,7 +215,7 @@ function bkye_nexCalc_(input) {
 }
 function bkvat_nexCalc_(input) {
   input = input || {};
-  var inp = input.input || input; if (input.input == null) { inp = JSON.parse(JSON.stringify(input)); delete inp.key; delete inp.save; }
+  var inp = input.input || input; if (input.input == null) { inp = JSON.parse(JSON.stringify(input)); delete inp.key; delete inp.save; delete inp.caseId; delete inp.name; }
   var r = finProxyCall_('fin_biz_vat', { input: inp });
   if (!r || r.error || r.ok === false) return { ok: false, error: (r && r.error) || '계산하지 못했습니다' };
   var out = { ok: true, 갈래: r.갈래, 요약: r.요약, 칸: bkvat_nonZero_(r.칸), 가산세줄: r.가산세줄, 알림: r.알림, 경고: r.경고, 판: r.판 };
@@ -195,5 +223,7 @@ function bkvat_nexCalc_(input) {
     var s = bkvat_save_({ key: input.key, input: inp, result: r, by: '넥스' });
     out.저장 = s && s.ok ? { 파일: s.fileName, 맞대기: s.flag || '위하고 서류 세액과 같음(또는 아직 서류 없음)' } : { error: s && s.error };
   }
+  if (input.caseId) out.사건저장 = bkbiz_caseSave_(String(input.caseId), String(input.name || '').trim(), '부가가치세', inp, r, '넥스'); // [2026-12-08]
   return out;
 }
+

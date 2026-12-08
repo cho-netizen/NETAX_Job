@@ -38,7 +38,7 @@ old[year] = { 고시: title, 줄수: rows.length, 표: tbl };
 const years = Object.keys(old).sort();
 const body = '// [2026-12-04 ㉪] 기준·단순경비율 업종코드표 — tools/build-bizrate.js가 국세청 경비율 고시 첨부(한글)에서 만든 파일(손으로 고치지 말 것)\n'
   + '//  표[업종코드] = [업종명, 단순경비율 기본율(%), 단순경비율 초과율(% — 인적용역 940***만, 수입 4천만원 넘는 부분), 기준경비율(%)]\n'
-  + '//  근거: 소득세법 §80③ 단서 · 시행령 §143③④·§145③ · 시행규칙 §67 · 해마다 국세청 경비율 고시. 쓰는 곳: gs-fin/BizInc.js(종소 추계) · 화면 사업 세액계산 · 조견표 2부-74\n'
+  + '//  근거: 소득세법 §80③ 단서 · 시행령 §143③④·§145③ · 시행규칙 §67 · 해마다 국세청 경비율 고시. 쓰는 곳: gs-fin/BizInc.js(종소 추계) · 화면 세액계산 · 조견표 2부-74\n'
   + 'var BIZ_RATE_TABLES_ = {\n' + years.map(y => '  ' + JSON.stringify(y) + ': { 고시: ' + JSON.stringify(old[y].고시) + ', 줄수: ' + old[y].줄수 + ', 표: {\n'
     + Object.keys(old[y].표).sort().map(k => '    ' + JSON.stringify(k) + ':' + JSON.stringify(old[y].표[k])).join(',\n') + '\n  } }').join(',\n') + '\n};\n';
 fs.writeFileSync(OUT, body);

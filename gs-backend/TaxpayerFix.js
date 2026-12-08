@@ -14,7 +14,7 @@ function tpfCandidates_() {
   const out = [];
   for (let i = 1; i < data.length; i++) {
     const seMok = data[i][col.세목];
-    if (!WORK_TAXPAYER_FIELD_BY_SEMOK_[seMok] || seMok === 'business' || seMok === 'jong') continue; // [2026-12-04] 종부도 사건처리 납세의무자 단계가 없다
+    if (!WORK_TAXPAYER_FIELD_BY_SEMOK_[seMok] || WORK_BIZ_SEMOK_[seMok] || seMok === 'jong') continue; // [2026-12-08] 부가·종소·법인도 // [2026-12-04] 종부도 사건처리 납세의무자 단계가 없다
     const tp = String(data[i][col.납세자] || '').trim(), cust = String(data[i][col.고객명] || '').trim();
     if (!cust) continue;
     if (tp && !(seMok === 'inheritance' && tp === cust)) continue;

@@ -1779,7 +1779,7 @@ const WORK_HEADERS = ['id', '고객ID', '고객명', '사건명', '세목', '업
 // 작업관리 납세자를 아무리 입력해도 처리개요의 "납세자(대표) 성명"(bizTaxpayerName)에
 // 전혀 반영되지 않았다. casehandling.html의 TAXPAYER_NAME_FIELD_BY_SEMOK_도 같이 고칠 것.
 // [2026.10.30] 불복 사건개요서(casehandling.html CH_CASE_OVERVIEW_FIELDS_.objection) — 청구인(납세자) 성명도 작업관리 납세자와 맞춘다
-const WORK_TAXPAYER_FIELD_BY_SEMOK_ = { transfer: 'trTransferorName', gift: 'giftDoneeName', inheritance: 'ihDeceasedName', business: 'bizTaxpayerName', objection: 'objTaxpayerName', jong: 'jongTaxpayerName' };
+const WORK_TAXPAYER_FIELD_BY_SEMOK_ = { transfer: 'trTransferorName', gift: 'giftDoneeName', inheritance: 'ihDeceasedName', business: 'bizTaxpayerName', vat: 'bizTaxpayerName', income: 'bizTaxpayerName', corp: 'bizTaxpayerName', objection: 'objTaxpayerName', jong: 'jongTaxpayerName' };
 
 const WORK_EVIDENCE_TEMPLATES_ = {
   transfer: {
@@ -1872,6 +1872,19 @@ const WORK_EVIDENCE_TEMPLATES_ = {
       '공동명의 1주택 특례': ['부부 공동명의 등기사항전부증명서'],
       '경정청구(이미 낸 종부세)': ['이미 낸 종합부동산세 고지서·납부서', '주택 수 제외·합산배제 근거 서류']
     }
+  },
+  // [2026-12-08] 부가·종소·법인 — 계산기(부가 21·44호·종소 40호·법인 3호) 칸이 원하는 값을 주는 서류
+  vat: {
+    공통: ['사업자등록증', '매출·매입 세금계산서·계산서 합계(홈택스 조회)', '신용카드·현금영수증 매출·매입 내역', '사업용 통장 거래내역(과세기간)', '직전 기 부가가치세 신고서(예정고지·예정신고 세액 확인)'],
+    사건분류: { '의제매입세액 공제': ['면세 농·축·수산물 매입 계산서·영수증'], '영세율·수출': ['수출실적명세·구매확인서·내국신용장'], '부동산 임대': ['임대차계약서(보증금·월세)'], '간이과세': ['직전 연도 공급대가 자료'] }
+  },
+  income: {
+    공통: ['사업자등록증', '장부(재무제표·총수입금액 및 필요경비 명세) 또는 수입·경비 자료', '부가가치세 신고서(해당 연도 1·2기)', '원천징수영수증·지급명세서(근로·사업·기타·이자·배당·연금)', '소득·세액공제 자료(연말정산 간소화·기부금·연금·보험료)', '중간예납 고지서·납부 영수증', '주민등록등본·가족관계증명서(인적공제)'],
+    사건분류: { '주택임대소득': ['임대차계약서', '주택임대사업자 등록증(해당 시)'], '성실신고확인 대상': ['성실신고확인서 작성 자료'], '추계신고(경비율)': ['업종코드 확인 자료', '주요 경비(매입·임차료·인건비) 증빙'], '결손금·이월결손금': ['직전 연도 종합소득세 신고서(결손금 명세)'] }
+  },
+  corp: {
+    공통: ['사업자등록증·법인등기사항전부증명서', '재무제표(재무상태표·손익계산서·이익잉여금처분계산서)·합계잔액시산표', '세무조정계산서(조정 결과) 또는 조정 자료', '주주명부·주식등변동상황 자료', '직전 사업연도 법인세 신고서(이월결손금·이월세액공제)', '중간예납·원천징수 납부 내역'],
+    사건분류: { '성실신고확인 대상': ['성실신고확인서 작성 자료'], '토지 등 양도소득': ['양도 부동산 매매계약서·등기부'], '세액공제·감면': ['공제·감면 요건 증빙(고용·투자·연구개발 등)'], '비영리법인 수익사업': ['수익사업·고유목적사업 구분 경리 자료'] }
   }
 };
 

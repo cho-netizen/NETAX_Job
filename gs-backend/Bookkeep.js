@@ -325,7 +325,7 @@ function bk_regApply_(book, clientId, p, fileName) {
     o.updated = today; o.updatedBy = 'GAS(이음챗 ' + p.kind + ')';
     var at = o._row; delete o._row;
     book.sh.getRange(at, 1, 1, BK_KEYS_.length).setNumberFormat('@').setValues([BK_KEYS_.map(function (k) { return bk_safe_(o[k] == null ? '' : o[k]); })]);
-    if (res.filled.length) res.note = o.name + '(' + o.id + ') 대장 빈칸을 이음챗 ' + p.kind + '에서 미리 채움(잠정): ' + res.filled.join('·') + ' — 「📒 기장 거래처」에서 확인해 주세요';
+    if (res.filled.length) res.note = o.name + '(' + o.id + ') 대장 빈칸을 이음챗 ' + p.kind + '에서 미리 채움(잠정): ' + res.filled.join('·') + ' — 「기장대행 › 거래처」에서 확인해 주세요';
     return true;
   });
   return res;

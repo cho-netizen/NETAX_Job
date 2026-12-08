@@ -860,7 +860,7 @@
           (dc ? '<label style="font-weight:400"><input type="radio" name="ecNcWho" value="same" checked> 고객관리의 「' + ecEsc_(dc.name) + '」 님(같은 번호)으로</label><br>' : '') +
           '<label style="font-weight:400"><input type="radio" name="ecNcWho" value="new"' + (dc ? '' : ' checked') + '> 새 고객으로 올림 — 이름 <input type="text" id="ecNcName" maxlength="20" style="max-width:160px" value="' + ecEsc_(rm.name) + '"></label></div>'
       : '<div class="ec-meta" style="margin:0 0 6px">고객: <b>' + ecEsc_(rm.name) + '</b> ' + ecEsc_(rm.phone || '') + '</div>';
-    var semOpts = Object.keys(WORK_SEMOK_LABELS).map(function(k){ return '<option value="' + k + '">' + WORK_SEMOK_LABELS[k] + '</option>'; }).join('');
+    var semOpts = Object.keys(WORK_SEMOK_LABELS).filter(function(k){ return typeof WORK_SEMOK_OLD_ === 'undefined' || !WORK_SEMOK_OLD_[k]; }).map(function(k){ return '<option value="' + k + '">' + WORK_SEMOK_LABELS[k] + '</option>'; }).join('');
     ecSheet_('<h3>' + ecEsc_(rm.name) + ' 님 사건 만들기</h3><div id="ecNcHave"></div>' + who +
       '<label>세목</label><div class="row" style="margin-top:4px"><select id="ecNcSemok">' + semOpts + '</select><select id="ecNcUp"></select></div>' +
       '<label id="ecNcBaseL">기준일</label><div class="row" style="margin-top:4px"><input type="date" id="ecNcBase"></div>' +

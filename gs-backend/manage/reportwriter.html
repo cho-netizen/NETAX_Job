@@ -1029,7 +1029,11 @@ function rwBuildOverviewFactsMd_(c){
     if (ov.jongOneHouse) lines.push('- 1세대 1주택자: ' + ov.jongOneHouse);
     if (ov.jongCoOwnSpecial) lines.push('- 공동명의 1주택자 특례 신청: ' + ov.jongCoOwnSpecial);
     if (ov.jongNoticeTax) lines.push('- 이미 받은 고지세액: ' + won_(ov.jongNoticeTax));
-  } else if (c.세목 === 'business'){
+  } else if (c.세목 === 'business' || c.세목 === 'vat' || c.세목 === 'income' || c.세목 === 'corp'){ // [2026-12-08] 부가·종소·법인
+    if (c.세목 !== 'business' && c.기준일) lines.push('- ' + (c.세목 === 'corp' ? '사업연도' : '과세기간') + ' 종료일: ' + String(c.기준일).slice(0, 10));
+    if (ov.bizNo) lines.push('- 사업자등록번호: ' + ov.bizNo);
+    if (ov.bizCeo) lines.push('- 대표자: ' + ov.bizCeo);
+    [['bizEntity', '사업자 종류'], ['vatType', '과세유형'], ['vatFiling', '신고 구분'], ['incBook', '기장의무'], ['incSincere', '성실신고확인 대상'], ['corpStart', '사업연도 개시일'], ['corpSme', '중소기업'], ['corpNonprofit', '비영리법인'], ['corpSincere', '성실신고확인 대상'], ['bizItem', '업종']].forEach(function(p){ if (ov[p[0]]) lines.push('- ' + p[1] + ': ' + ov[p[0]]); });
     if (ov.bizTaxpayerName) lines.push('- 납세자(대표): ' + ov.bizTaxpayerName);
     if (ov.bizTaxpayerExtraNames) lines.push('- 공동납세자: ' + ov.bizTaxpayerExtraNames);
     if (ov.bizEmployeeNames) lines.push('- 임직원: ' + ov.bizEmployeeNames);

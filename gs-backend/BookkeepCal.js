@@ -7,7 +7,7 @@
 
 var BKCAL_STAGES_ = ['', '자료 요청', '자료 받음', '위하고 입력', '검토', '신고', '납부서 전달', '끝', '해당 없음'];
 var BKCAL_DONE_ = ['끝', '해당 없음'];
-var BKCAL_KEYS_ = ['key', 'bid', 'name', 'tax', 'period', 'due', 'rawDue', 'basis', 'stage', 'docs', 'memo', 'updated', 'by', 'fid', 'amt', 'read', 'check', 'scanned', 'calc', 'calcAt', 'steps', 'close']; // [2026-12-03 B 부가세 ④] 계산 세액(사업 세액계산·넥스 biz_vat_calc — BizVatJob.js)
+var BKCAL_KEYS_ = ['key', 'bid', 'name', 'tax', 'period', 'due', 'rawDue', 'basis', 'stage', 'docs', 'memo', 'updated', 'by', 'fid', 'amt', 'read', 'check', 'scanned', 'calc', 'calcAt', 'steps', 'close']; // [2026-12-03 B 부가세 ④] 계산 세액(세액계산·넥스 biz_vat_calc — BizVatJob.js)
 var BKCAL_HEAD_ = ['줄 열쇠', '거래처번호', '상호', '신고', '기간', '기한', '법정 날짜(옮기기 전)', '근거 조문', '단계', '받은 자료', '메모', '고친 날', '고친 이', '기간 폴더', '세액(서류에서 읽음)', '읽은 서류', '검토', '읽은 때', '계산 세액', '계산한 때', '위하고 순서(끝낸 단계)', '결산 점검']; // [2026-12-04 위하고 심층] 맨 끝에 더함 — 칸 차례가 안 어긋나게(BookkeepWehago.js·BookkeepClose.js)
 // 자료를 받아야 하는 신고(고지서로 내는 것·명세서는 자료 요청 글이 필요 없음)
 var BKCAL_NEEDS_DOCS_ = /부가가치세 (확정|예정)신고|종합소득세|법인세 신고|원천세/;

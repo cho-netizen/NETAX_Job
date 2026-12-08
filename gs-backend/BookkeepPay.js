@@ -53,7 +53,7 @@ function bkpay_build_(target, saves, ye) {
   (saves || []).forEach(function (s) {
     var q = bkpay_period_(s.period); if (!q || q.year !== P.year) return;
     var hit = q.months.filter(function (m) { return want[m]; }); if (!hit.length) return;
-    if (!s.keep || !s.keep.명세) { missing.push({ key: s.key, 기간: s.period, 까닭: s.err ? '저장본을 읽지 못함 — ' + s.err : s.keep ? '원천세 계산 저장본에 사람별 명세가 없음(예전 판)' : '원천세 계산 저장본 없음 — 사업 세액계산 › 원천세로 계산·저장' }); return; }
+    if (!s.keep || !s.keep.명세) { missing.push({ key: s.key, 기간: s.period, 까닭: s.err ? '저장본을 읽지 못함 — ' + s.err : s.keep ? '원천세 계산 저장본에 사람별 명세가 없음(예전 판)' : '원천세 계산 저장본 없음 — 세액계산 › 원천세로 계산·저장' }); return; }
     used.push(s.period);
     var mk = q.semi ? q.semi : String(q.months[0]), det = s.keep.명세;
     if (q.semi && hit.length < q.months.length) warn.push(s.period + ' — 반기 원천세 저장본이라 달을 나눌 수 없어 반기 칸에 통째로 넣었습니다');

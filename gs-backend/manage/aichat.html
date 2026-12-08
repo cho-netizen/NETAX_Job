@@ -3965,7 +3965,7 @@
     if (c.run === 'wehago') return local(function(){
       var q = String(args || '').replace(/^\s*\/?위하고(도움|오류)?(에서)?\s*/, '').trim();
       if (!q) return { md: '위하고 화면의 오류 문구나 메뉴 이름을 함께 적어 주세요. 예: `/위하고 급여자료입력 엑셀업로드` · `/위하고 신용카드매출전표등수령명세서 레코드길이 오류`', note: '[⚡명령 /위하고] 찾을 말 없음' };
-      if (typeof wkbLoadC_ !== 'function') return { md: '이 판에 위하고 도우미가 없습니다 — 📒 기장 거래처 › 「위하고 도우미」를 쓰세요.', note: '[⚡명령 /위하고] 도우미 없음' };
+      if (typeof wkbLoadC_ !== 'function') return { md: '이 판에 위하고 도우미가 없습니다 — 기장대행 › 거래처 › 「위하고 도우미」를 쓰세요.', note: '[⚡명령 /위하고] 도우미 없음' };
       return wkbLoadC_().then(function(kb){
         var hits = wkbSearchC_(kb, q, { n: 5 });
         if (!hits.length) return { md: '위하고 공식 도움말에서 「' + q + '」에 맞는 글을 찾지 못했습니다 — 낱말을 줄여(메뉴 이름만) 다시 찾거나 [위하고 T 고객센터에서 찾기](https://wehagothelp.zendesk.com/hc/ko/search?query=' + encodeURIComponent(q) + ').', note: '[⚡명령 /위하고] 0개' };
