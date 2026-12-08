@@ -51,6 +51,11 @@ function receiptSms_ctx_() {
 //  기억에는 폴더 번호만 둔다(C = 상담, 사건 폴더 번호, - = 둘 다 아님) — 고객 이름은 늘 작업관리에서 새로 읽는다.
 function receiptSms_memoLoad_() {
   const out = {};
+  // [2026-12-08] 사건·상담 안으로 판정된 폴더는 서버 속성에도 둔다(기한 없음) — 캐시는 6시간이면 지워져, 몇 시간 만에 여시면 다시 16초가 걸렸다(운영에서 잼).
+  //  사건 폴더 안의 하위 폴더는 자리가 바뀌지 않고, 사건이 목록에서 빠지면 기억이 있어도 사건으로 치지 않는다(receiptSms_placeOfFolder_).
+  try {
+    if (typeof PropertiesService !== 'undefined') { const s = PropertiesService.getScriptProperties().getProperty('RSMS_PLACE_POS'); if (s) { const o = JSON.parse(s); Object.keys(o).forEach(function (id) { out[id] = o[id]; }); } }
+  } catch (e) { /* 못 읽으면 캐시·드라이브로 */ }
   try {
     if (typeof CacheService === 'undefined') return out;
     const got = CacheService.getScriptCache().getAll(['rsms_place_pos', 'rsms_place_neg']);
@@ -68,6 +73,12 @@ function receiptSms_memoSave_(ctx) {
     c.put('rsms_place_pos', JSON.stringify(pos), 21600);
     c.put('rsms_place_neg', JSON.stringify(neg), 1800);
     ctx.memoDirty = false;
+    if (ctx.memoPosNew && typeof PropertiesService !== 'undefined') {
+      const keep = {}; let size = 2;
+      Object.keys(pos).reverse().some(function (id) { const add = id.length + String(pos[id]).length + 6; if (size + add > 8000) return true; keep[id] = pos[id]; size += add; return false; });
+      PropertiesService.getScriptProperties().setProperty('RSMS_PLACE_POS', JSON.stringify(keep));
+      ctx.memoPosNew = false;
+    }
   } catch (e) { /* 못 적어도 목록은 그대로 */ }
 }
 function receiptSms_placeOfFolder_(folderId, ctx, depth) {
@@ -85,7 +96,7 @@ function receiptSms_placeOfFolder_(folderId, ctx, depth) {
       const fo = Drive.Files.get(folderId, { fields: 'id,name,parents' });
       if (fo && String(fo.name || '').charAt(0) !== '_' && fo.parents && fo.parents.length) out = receiptSms_placeOfFolder_(fo.parents[0], ctx, (depth || 0) + 1);
     } catch (e) { out = null; }
-    if (ctx.memo) { ctx.memo[folderId] = out ? (out.where === 'consult' ? 'C' : out.info.folderId) : '-'; ctx.memoDirty = true; }
+    if (ctx.memo) { ctx.memo[folderId] = out ? (out.where === 'consult' ? 'C' : out.info.folderId) : '-'; ctx.memoDirty = true; if (out) ctx.memoPosNew = true; }
   }
   ctx.cache[folderId] = out;
   return out;
