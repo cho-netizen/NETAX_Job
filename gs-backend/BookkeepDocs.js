@@ -183,6 +183,22 @@ function bkdoc_payText_(book, x, pay) {
     + lines.join('\n') + '\n납부서의 가상계좌로 이체하시거나 홈택스·은행 앱에서 전자납부번호로 내실 수 있습니다.';
 }
 
+// [2026-12-09 위하고 4단계] 납부서 파일 없이 위하고 신고서 세액으로 납부 안내 글 — 진행판 줄 「위하고 신고서」로 읽은 세액(x.amt)이 있을 때만
+function bkdoc_whPayText_(o, x) {
+  var RD = /위하고 (신고서|원천세 신고서|종합소득세신고서|법인세 세액조정계산서)/, CL = /위하고 (신고서|원천세 신고서|종합소득세신고서|법인세 세액조정계산서)\(마감\)/; // BizVatJob.js 읽음 줄 글
+  if (!RD.test(String(x.read || ''))) return { ok: false, error: '위하고 신고서도 아직 읽지 않았습니다(진행판 줄 「위하고 신고서」를 먼저 누르세요)' };
+  var amt = Number(String(x.amt || '').replace(/[^\d.-]/g, ''));
+  if (!isFinite(amt) || String(x.amt || '') === '') return { ok: false, error: '위하고 신고서에서 낼 세액을 읽지 못했습니다' };
+  if (amt <= 0) return { ok: false, error: '위하고 신고서의 낼 세액이 ' + amt.toLocaleString('ko-KR') + '원이라 납부 안내가 필요 없습니다(환급·0원)' };
+  if (!CL.test(String(x.read || ''))) return { ok: false, error: '위하고 신고서가 아직 마감 전입니다 — 마감 뒤 다시 읽어 주세요' };
+  var fmtD = function (d) { return d ? parseInt(d.slice(5, 7), 10) + '월 ' + parseInt(d.slice(8, 10), 10) + '일' : ''; };
+  var tax = String(x.tax).replace(/\(.*?\)/g, '').trim(), local = /원천세|종합소득세|법인세/.test(tax);
+  var text = '[이음세무컨설팅] ' + (o.ceo ? o.ceo + ' 대표님' : (o.name || x.name) + ' 담당자님') + ', ' + x.period + ' ' + tax + ' 신고를 마쳤습니다.\n'
+    + '- ' + tax + ' ' + amt.toLocaleString('ko-KR') + '원' + (x.due ? ' (납부기한 ' + fmtD(x.due) + '까지)' : '') + '\n'
+    + '홈택스나 은행 앱의 국세 납부에서 사업자등록번호로 조회해 내실 수 있습니다.' + (local ? ' 지방소득세는 위택스에서 따로 내셔야 합니다.' : '') + ' 납부서가 필요하시면 말씀해 주세요.';
+  return { ok: true, text: text };
+}
+
 // ---- 입구 ----
 // 화면 「서류 읽기」(한 줄 바로) — force로 다시 읽음
 function bkdoc_scan_(body) {
@@ -206,11 +222,15 @@ function bkdoc_save_(book, key, r) {
 function bkdoc_payPrep_(body) {
   var key = bk_str_(body && body.key, 200), book = bk_book_();
   var x = bkcal_rows_(book).filter(function (r) { return r.key === key; })[0]; if (!x) return { ok: false, error: '진행판에 그 줄이 없습니다' };
-  var r = bkdoc_read_(book, x, true); if (r.none) return { ok: false, error: '기간 폴더가 아직 없습니다' };
+  var r = bkdoc_read_(book, x, true); if (r.none) r = { docs: [] }; // 기간 폴더가 없으면 납부서 파일도 없는 것 — 아래 위하고 신고서 세액 글로
   var pay = r.docs.filter(function (d) { return d.same && d.kind === '납부서' && d.amount != null; });
-  if (!pay.length) return { ok: false, error: '기간 폴더에서 국세 납부서를 찾지 못했습니다(지방세 납부서는 아직 금액을 읽지 않음)' };
   var o = bk_rows_(book).filter(function (y) { return y.id === x.bid; })[0] || {}, hasRoom = false;
   if (o.clientId && typeof eumRows_ === 'function') { try { hasRoom = eumRows_(EUM_R_, EUM_RH_).rows.some(function (q) { return String(q.고객ID || '') === String(o.clientId); }); } catch (e) { hasRoom = false; } }
+  if (!pay.length) { // [2026-12-09 위하고 4단계] 납부서 파일이 없으면 위하고 신고서에서 읽은 세액으로 안내 글만(납부서 인쇄는 위하고 인쇄 모듈이라 넥스가 파일로 못 꺼냄)
+    var wt = bkdoc_whPayText_(o, x);
+    if (!wt.ok) return { ok: false, error: '기간 폴더에서 국세 납부서를 찾지 못했고, ' + wt.error };
+    return { ok: true, hasRoom: hasRoom, text: wt.text, files: [], fromWh: true, clientId: o.clientId || '', name: o.name || x.name };
+  }
   return { ok: true, hasRoom: hasRoom, text: bkdoc_payText_(book, x, pay), files: pay.map(function (d) { return { id: d.id, name: d.name, url: d.url }; }).concat(r.docs.filter(function (d) { return d.same && d.kind === '지방세 납부서'; }).map(function (d) { return { id: d.id, name: d.name, url: d.url }; })), clientId: o.clientId || '', name: o.name || x.name };
 }
 

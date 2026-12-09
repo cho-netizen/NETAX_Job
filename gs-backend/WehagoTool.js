@@ -247,6 +247,7 @@ function bkwt_nex_(input) {
   if (action === 'find') return bkwt_find_(input.q || input.name || input.code);
   if (action === 'flow') return bkwt_flow_(input.q);       // 일의 흐름(어느 화면을 어떤 차례로) — 위하고를 건드리지 않음
   if (action === 'account') return bkwt_acct_(input.q);    // 계정과목 이름 ↔ 코드 — 위하고를 건드리지 않음
+  if (action === 'filecheck') return bkfile_check_({ key: input.key }); // [2026-12-09 7단계] 신고 점검 — 위하고를 건드리지 않음, 전자신고는 세무사님 손
   var saveAfter = action === 'save'; if (saveAfter) action = 'read';
   if (BKWT_OPS_.indexOf(action) < 0) return { ok: false, error: 'action은 status·find·flow·account·clients·dash·agent·open·menu·screen·read·save·acctPlan·vat·wht·pay 가운데 하나 — 이 도구는 읽기만. 통장 줄에 계정을 넣는 것은 job_propose_action wehago_acct 카드, 전표전송은 wehago_send 카드, 직접 전표는 wehago_jnl 카드(세무사님 [실행]), 전표전송·마감·신고는 아직 세무사님 손으로' };
   var max = Math.max(500, Math.min(12000, parseInt(input.max, 10) || 5000));

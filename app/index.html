@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-09 10:55 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-09 12:53 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -61317,6 +61317,7 @@ function rwAiApplyEdit_(id, content){
         if (b.getAttribute('data-act') === 'whinc') bkincWh_(tr.getAttribute('data-key'), b); // [2026-12-09 위하고 6단계 조정] 종합소득세신고서 읽어 맞대기
         if (b.getAttribute('data-act') === 'whwht') bkwhtWh_(tr.getAttribute('data-key'), b); // [2026-12-09 위하고 4단계] 원천세신고서 불러와 읽어 맞대기
         if (b.getAttribute('data-act') === 'whvat') bkvatWh_(tr.getAttribute('data-key'), b); // [2026-12-09 위하고 4단계] 부가세신고서 읽어 맞대기
+        if (b.getAttribute('data-act') === 'filechk') bkfileChk_(tr.getAttribute('data-key'), b); // [2026-12-09 위하고 7단계 신고] 신고 점검(읽기만)
         if (b.getAttribute('data-act') === 'close') bktbScan_(tr.getAttribute('data-key'), b); // [2026-12-04 위하고 심층] 결산 점검
         if (b.getAttribute('data-act') === 'vat') { window.nxBzFromTab_ = BKB_.tab; window.nxBzWantKey_ = tr.getAttribute('data-key'); if (typeof goToView_ === 'function') goToView_('bizcalc'); } // [2026-12-03 B 부가세] 세액계산을 이 줄로
       });
@@ -61682,8 +61683,8 @@ function rwAiApplyEdit_(id, content){
     callGas('bkdoc_pay_prep', { key: key }).then(function(r){
       btn.disabled = false;
       if (!r || !r.ok) { toast((r && r.error) || '납부서를 찾지 못했습니다'); return; }
-      BKB_.draft = { key: key, clientId: r.clientId, name: r.name, pay: r.files || [], hasRoom: r.hasRoom };
-      document.getElementById('bkbDraftT').innerHTML = bkEsc_('납부서 보낼 글 — ' + r.name + (r.clientId ? '' : ' (고객관리와 안 이어져 이음챗으로 보낼 수 없음)')) + '<div class="bk-meta">같이 보낼 파일: ' + (r.files || []).map(function(f){ return '<a href="' + bkEsc_(f.url) + '" target="_blank" rel="noopener">' + bkEsc_(f.name) + '</a>'; }).join(', ') + '</div>';
+      BKB_.draft = { key: key, clientId: r.clientId, name: r.name, pay: r.files || [], hasRoom: r.hasRoom, fromWh: !!r.fromWh };
+      document.getElementById('bkbDraftT').innerHTML = bkEsc_((r.fromWh ? '납부 안내 글 — ' : '납부서 보낼 글 — ') + r.name + (r.clientId ? '' : ' (고객관리와 안 이어져 이음챗으로 보낼 수 없음)')) + '<div class="bk-meta">' + (r.fromWh ? '기간 폴더에 납부서 파일이 없어 위하고 신고서에서 읽은 세액으로 만든 글입니다 — 파일 없이 글만 갑니다' : '같이 보낼 파일: ' + (r.files || []).map(function(f){ return '<a href="' + bkEsc_(f.url) + '" target="_blank" rel="noopener">' + bkEsc_(f.name) + '</a>'; }).join(', ')) + '</div>';
       document.getElementById('bkbDraftText').value = r.text;
       document.getElementById('bkbDraftEum').hidden = true;
       var ps = document.getElementById('bkbPaySend'); ps.hidden = false; ps.disabled = !r.clientId;
@@ -61692,11 +61693,12 @@ function rwAiApplyEdit_(id, content){
   }
   function bkbPaySend_(){
     var d = BKB_.draft, text = document.getElementById('bkbDraftText').value.trim(); if (!d || !d.clientId || !d.pay) return;
-    if (!confirm(d.name + ' 님 이음챗으로 이 글과 ' + (d.what || '납부서') + ' ' + d.pay.length + '개를 보냅니다.' + (d.hasRoom ? '' : ' 이음챗 방이 아직 없어 방을 열면 고객께 이음챗 안내 문자도 갑니다.') + ' 보낼까요?')) return;
+    if (!confirm(d.name + ' 님 이음챗으로 ' + (d.pay.length ? '이 글과 ' + (d.what || '납부서') + ' ' + d.pay.length + '개를' : '이 글을') + ' 보냅니다.' + (d.hasRoom ? '' : ' 이음챗 방이 아직 없어 방을 열면 고객께 이음챗 안내 문자도 갑니다.') + ' 보낼까요?')) return;
     var btn = document.getElementById('bkbPaySend'); btn.disabled = true;
     callGas('eum_admin', { op: 'open', clientId: d.clientId }).then(function(r){
       if (r && r.needPhone) throw new Error(d.name + ' 님은 고객관리에 휴대폰 번호가 없어 이음챗으로 보낼 수 없습니다');
       if (!r || !r.success || !r.pid) throw new Error((r && r.error) || '이음챗 방을 열지 못했습니다');
+      if (!d.pay.length) return callGas('eum_admin', { op: 'reply', pid: r.pid, text: text, via: d.via || '진행판 납부 안내' }); // [2026-12-09] 위하고 신고서 세액으로 만든 글만
       return callGas('eum_admin', { op: 'sendFile', pid: r.pid, text: text, fileIds: d.pay.map(function(f){ return f.id; }), via: d.via || '진행판 납부서' });
     }).then(function(s){
       btn.disabled = false;
@@ -61850,11 +61852,26 @@ function rwAiApplyEdit_(id, content){
       + (gs.length ? '<button type="button" class="ghost-btn sm" data-wh-save="1" title="읽은 표를 이 거래처 폴더 「위하고 꺼낸 것」에 엑셀로 열리는 파일(CSV)로 저장합니다 — 위하고는 그대로입니다">폴더에 저장</button>' : '') + '</div><div id="bkbWhNote" class="bk-meta" style="margin-top:6px;"></div>';
     bkbOut_('위하고 화면', h);
   }
-  function bkbWhScreen_(key, btn){
+  // [2026-12-09 위하고 7단계 신고] 신고 점검 — 서버 BizVatJob.js bkfile_check_(읽기만). 다 맞으면 위하고 전자신고 화면을 열어 드릴 뿐, 제작·제출은 세무사님 손
+  function bkfileChk_(key, btn){
+    btn.disabled = true;
+    callGas('bkfile_check', { key: key }).then(function(r){
+      btn.disabled = false;
+      if (!r || !r.ok) { toast((r && r.error) || '신고 점검을 하지 못했습니다'); return; }
+      var h = '<div class="bk-meta">' + bkEsc_(r.name + ' · ' + r.period + ' ' + r.tax) + '</div><ul style="margin:6px 0 0; padding-left:18px;">'
+        + r.checks.map(function(c){ return '<li style="color:' + (c.ok === 1 ? '#2e7d32' : (c.ok === 0 ? '#b26a00' : '#c62828')) + ';">' + (c.ok === 1 ? '✓ ' : (c.ok === 0 ? '△ ' : '✗ ')) + bkEsc_(c.t) + '</li>'; }).join('') + '</ul>'
+        + '<div class="bk-meta" style="margin-top:6px; font-weight:700; color:' + (r.ready ? '#2e7d32' : '#c62828') + ';">' + bkEsc_(r.안내) + '</div>'
+        + (r.ready ? '<div style="margin-top:6px;"><button type="button" class="ghost-btn sm" data-file-open="' + bkEsc_(key) + '" title="이 PC 위하고에서 이 거래처 ' + bkEsc_(r.screen) + ' 화면을 열기만 합니다 — 제작·제출은 누르지 않습니다">위하고 ' + bkEsc_(r.screen) + ' 화면 열기</button></div>' : '');
+      bkbOut_('신고 점검', h);
+      var ob = document.querySelector('[data-file-open]');
+      if (ob) ob.addEventListener('click', function(){ bkbWhScreen_(key, ob, { part: r.part, code: r.code, label: r.part + ' › ' + r.screen + ' 화면' }); });
+    }).catch(function(e){ btn.disabled = false; toast(bkErr_(e)); });
+  }
+  function bkbWhScreen_(key, btn, over){
     var x = null, i; for (i = 0; i < BKB_.rows.length; i++) if (BKB_.rows[i].key === key) { x = BKB_.rows[i]; break; }
     if (!x) return;
     var o = null; for (i = 0; i < BK_.rows.length; i++) if (BK_.rows[i].id === x.bid) { o = BK_.rows[i]; break; }
-    var m = bkWhMap_(x.tax), bno = (o && o.bno) || '', names = [x.name]; if (o && o.ceo && o.ceo !== x.name) names.push(o.ceo); // 개인은 위하고에 대표자 이름으로 올라 있을 수 있다
+    var m = over || bkWhMap_(x.tax), bno = (o && o.bno) || '', names = [x.name]; if (o && o.ceo && o.ceo !== x.name) names.push(o.ceo); // 개인은 위하고에 대표자 이름으로 올라 있을 수 있다
     btn.disabled = true;
     bkbOut_('위하고 화면', '<div class="bk-meta">' + bkEsc_(x.name + ' — 위하고 ' + m.label) + '을(를) 여는 중… (20초쯤 걸릴 수 있습니다)</div>');
     var used = names[0];
@@ -62238,7 +62255,7 @@ function rwAiApplyEdit_(id, content){
         + '<td><select data-f="stage" aria-label="단계">' + opts + '</select></td>'
         + '<td><input type="text" data-f="docs" maxlength="1000" value="' + bkEsc_(x.docs) + '" placeholder="통장 ✓ 카드 ✓ …" title="' + bkEsc_(x.docs || '받은 자료를 적습니다 — 이음챗으로 받은 파일은 저절로 적힙니다') + '"></td>'
         + '<td class="bk-rd" title="' + bkEsc_([x.read ? '읽은 서류: ' + x.read : '읽은 서류 없음 — 기간 폴더에 위하고 신고서·접수증·납부서 PDF를 넣으면 10분 안에 저절로 읽습니다', x.check ? '⚠ 검토: ' + x.check : '', x.calc !== '' && x.calc != null ? '넥스 계산 세액: ' + Number(x.calc).toLocaleString('ko-KR') + '원(' + (x.calcAt || '') + ')' : ''].filter(String).join('\n')) + '">' + (x.check ? '<span style="color:#c62828;">⚠ </span>' : '') + bkEsc_(x.amt !== '' && x.amt != null ? '세액 ' + Number(x.amt).toLocaleString('ko-KR') + '원' : (x.read ? x.read.split(' / ').map(function(r){ return r.split(' — ')[0]; }).join(', ') : '')) + (x.calc !== '' && x.calc != null ? '<span style="color:var(--sub);">' + ((x.amt !== '' && x.amt != null) || x.read ? ' · ' : '') + '계산 ' + Number(x.calc).toLocaleString('ko-KR') + '</span>' : '') + '</td>'
-        + '<td><span class="bk-acts">' + bkwhBtn_(x) + (/^부가가치세 (확정|예정)신고$/.test(x.tax) ? '<button type="button" class="ghost-btn sm" data-act="whvat" title="이 PC 위하고에서 이 거래처 부가가치세신고서를 이 기간으로 조회해 읽고(저장·마감은 안 누름) 넥스 계산 세액과 맞댑니다">위하고 신고서</button>' : '') + (/^원천세 신고/.test(x.tax) ? '<button type="button" class="ghost-btn sm" data-act="whwht" title="이 PC 위하고 급여 창 원천징수이행상황신고서의 「신고리스트」에서 이 지급연월 신고서를 불러와 읽고(저장·마감은 안 누름) 넥스 계산 세액과 맞댑니다">위하고 신고서</button><button type="button" class="ghost-btn sm" data-act="whpay" title="이 PC 위하고 급여 창 급여자료입력에서 이 기간 달마다 사원별 지급·공제를 읽고(재계산·완료는 안 누름) 넥스 원천세 계산과 사람마다 맞댑니다">위하고 급여</button>' : '') + (/^종합소득세 확정신고|^법인세 신고/.test(x.tax) ? '<button type="button" class="ghost-btn sm" data-act="whinc" title="이 PC 위하고 조정 창에서 이 거래처 종합소득세신고서(개인)·법인세 세액조정계산서(법인)를 열어 세액 칸을 읽고(저장·마감은 안 누름) 넥스 계산 세액과 맞댑니다 — 위하고 조정 창의 기수가 이 연도여야 합니다">위하고 신고서</button>' : '') + (/종합소득세 확정|법인세 신고/.test(x.tax) && !/중간예납|청산소득/.test(x.tax) ? '<button type="button" class="ghost-btn sm" data-act="close" title="' + bkEsc_(x.close ? '지난 점검: ' + x.close : '위하고에서 뽑은 합계잔액시산표(PDF·엑셀)를 이 기간 폴더에 넣고 누르면 마이너스 현금·가지급금·감가상각 누락·부가세 정리분개·재고·한도 조정 대상을 짚습니다') + '">결산 점검' + (x.close && /⚠ [1-9]/.test(x.close) ? ' ⚠' : '') + '</button>' : '') + (BKX_EV_RE_.test(x.tax) ? bkxActs_(x) : ((/부가/.test(x.tax) && !/고지서|예정고지/.test(x.tax)) || /종합소득세 확정|법인세 신고|원천세 신고|지급명세서 제출/.test(x.tax) ? '<button type="button" class="ghost-btn sm" data-act="vat" title="이 줄의 계산기를 엽니다 — 부가세(일반·간이)·종합소득세·법인세·원천세·연말정산(지급명세서 줄)을 신고서 칸으로 계산하고, 저장하면 위하고 서류 세액과 맞댑니다">계산</button>' : '') + (/^원천세 신고/.test(x.tax) ? '<button type="button" class="ghost-btn sm" data-act="payxl" title="이 줄에 저장한 원천세 계산(직원 급여·4대보험)으로 위하고 [급여자료입력] 「엑셀불러오기」용 엑셀을 기간 폴더에 만듭니다">급여 엑셀</button>' : '') + (/간이지급명세서|지급명세서 제출/.test(x.tax) ? '<button type="button" class="ghost-btn sm" data-act="paycol" title="이 거래처의 그 기간 원천세 계산 저장본(사람별 급여·지급 명세)을 사람 × 지급월로 모읍니다 — 간이지급명세서·지급명세서를 위하고에 넣을 때 맞대는 표(인쇄 가능)">모음</button>' : '') + (x.needsDocs ? '<button type="button" class="ghost-btn sm" data-act="draft" title="거래처 칸에 맞춘 자료 요청 글 초안">요청 글</button>' : '') + '<button type="button" class="ghost-btn sm" data-act="whscreen" title="' + bkEsc_('크롬에 켜 둔 위하고에서 이 거래처의 ' + bkWhMap_(x.tax).label + '을(를) 열고 표를 읽어 옵니다 — 읽기만 하고 위하고에 저장되는 단추는 누르지 않습니다') + '">위하고 화면</button>' + '<button type="button" class="ghost-btn sm" data-act="folder" title="거래처 폴더(정기-기장대행) 안의 이 기간 자료 폴더를 엽니다 — 없으면 만듭니다">폴더</button>' + (BKB_WEHAGO_RE_.test(x.tax) && !/고지서/.test(x.tax) ? '<button type="button" class="ghost-btn sm" data-act="wehago" title="이 기간 폴더의 통장 거래내역·카드 사용내역으로 위하고 「엑셀서식 불러오기」용 엑셀을 같은 폴더에 만듭니다(통장은 계좌마다, 카드는 신용카드 매입 서식)">위하고 엑셀</button>' : '') + '<button type="button" class="ghost-btn sm" data-act="scan" title="기간 폴더의 위하고 신고서·접수증·납부서 PDF를 지금 읽습니다(10분마다 저절로도 읽음)">서류 읽기</button>' + (x.amt !== '' && x.amt != null && /납부서/.test(x.read || '') ? '<button type="button" class="ghost-btn sm" data-act="pay" title="납부서를 고객 이음챗으로 보낼 글을 만듭니다 — 보내기는 세무사님이 누르십니다">납부서</button>' : '')) + '</span></td></tr>');
+        + '<td><span class="bk-acts">' + bkwhBtn_(x) + (/^부가가치세 (확정|예정)신고$/.test(x.tax) ? '<button type="button" class="ghost-btn sm" data-act="whvat" title="이 PC 위하고에서 이 거래처 부가가치세신고서를 이 기간으로 조회해 읽고(저장·마감은 안 누름) 넥스 계산 세액과 맞댑니다">위하고 신고서</button>' : '') + (/^원천세 신고/.test(x.tax) ? '<button type="button" class="ghost-btn sm" data-act="whwht" title="이 PC 위하고 급여 창 원천징수이행상황신고서의 「신고리스트」에서 이 지급연월 신고서를 불러와 읽고(저장·마감은 안 누름) 넥스 계산 세액과 맞댑니다">위하고 신고서</button><button type="button" class="ghost-btn sm" data-act="whpay" title="이 PC 위하고 급여 창 급여자료입력에서 이 기간 달마다 사원별 지급·공제를 읽고(재계산·완료는 안 누름) 넥스 원천세 계산과 사람마다 맞댑니다">위하고 급여</button>' : '') + (/^종합소득세 확정신고|^법인세 신고/.test(x.tax) ? '<button type="button" class="ghost-btn sm" data-act="whinc" title="이 PC 위하고 조정 창에서 이 거래처 종합소득세신고서(개인)·법인세 세액조정계산서(법인)를 열어 세액 칸을 읽고(저장·마감은 안 누름) 넥스 계산 세액과 맞댑니다 — 위하고 조정 창의 기수가 이 연도여야 합니다">위하고 신고서</button>' : '') + (/^부가가치세 (확정|예정)신고|^원천세 신고|^종합소득세 확정신고|^법인세 신고/.test(x.tax) ? '<button type="button" class="ghost-btn sm" data-act="filechk" title="신고 앞에 맞출 것(위하고 신고서 읽음·마감·넥스 계산과 맞음·검토 칸·기한)을 짚습니다 — 전자신고 제작·제출은 넥스가 누르지 않고 세무사님이 위하고에서 직접 누르십니다">신고 점검</button>' : '') + (/종합소득세 확정|법인세 신고/.test(x.tax) && !/중간예납|청산소득/.test(x.tax) ? '<button type="button" class="ghost-btn sm" data-act="close" title="' + bkEsc_(x.close ? '지난 점검: ' + x.close : '위하고에서 뽑은 합계잔액시산표(PDF·엑셀)를 이 기간 폴더에 넣고 누르면 마이너스 현금·가지급금·감가상각 누락·부가세 정리분개·재고·한도 조정 대상을 짚습니다') + '">결산 점검' + (x.close && /⚠ [1-9]/.test(x.close) ? ' ⚠' : '') + '</button>' : '') + (BKX_EV_RE_.test(x.tax) ? bkxActs_(x) : ((/부가/.test(x.tax) && !/고지서|예정고지/.test(x.tax)) || /종합소득세 확정|법인세 신고|원천세 신고|지급명세서 제출/.test(x.tax) ? '<button type="button" class="ghost-btn sm" data-act="vat" title="이 줄의 계산기를 엽니다 — 부가세(일반·간이)·종합소득세·법인세·원천세·연말정산(지급명세서 줄)을 신고서 칸으로 계산하고, 저장하면 위하고 서류 세액과 맞댑니다">계산</button>' : '') + (/^원천세 신고/.test(x.tax) ? '<button type="button" class="ghost-btn sm" data-act="payxl" title="이 줄에 저장한 원천세 계산(직원 급여·4대보험)으로 위하고 [급여자료입력] 「엑셀불러오기」용 엑셀을 기간 폴더에 만듭니다">급여 엑셀</button>' : '') + (/간이지급명세서|지급명세서 제출/.test(x.tax) ? '<button type="button" class="ghost-btn sm" data-act="paycol" title="이 거래처의 그 기간 원천세 계산 저장본(사람별 급여·지급 명세)을 사람 × 지급월로 모읍니다 — 간이지급명세서·지급명세서를 위하고에 넣을 때 맞대는 표(인쇄 가능)">모음</button>' : '') + (x.needsDocs ? '<button type="button" class="ghost-btn sm" data-act="draft" title="거래처 칸에 맞춘 자료 요청 글 초안">요청 글</button>' : '') + '<button type="button" class="ghost-btn sm" data-act="whscreen" title="' + bkEsc_('크롬에 켜 둔 위하고에서 이 거래처의 ' + bkWhMap_(x.tax).label + '을(를) 열고 표를 읽어 옵니다 — 읽기만 하고 위하고에 저장되는 단추는 누르지 않습니다') + '">위하고 화면</button>' + '<button type="button" class="ghost-btn sm" data-act="folder" title="거래처 폴더(정기-기장대행) 안의 이 기간 자료 폴더를 엽니다 — 없으면 만듭니다">폴더</button>' + (BKB_WEHAGO_RE_.test(x.tax) && !/고지서/.test(x.tax) ? '<button type="button" class="ghost-btn sm" data-act="wehago" title="이 기간 폴더의 통장 거래내역·카드 사용내역으로 위하고 「엑셀서식 불러오기」용 엑셀을 같은 폴더에 만듭니다(통장은 계좌마다, 카드는 신용카드 매입 서식)">위하고 엑셀</button>' : '') + '<button type="button" class="ghost-btn sm" data-act="scan" title="기간 폴더의 위하고 신고서·접수증·납부서 PDF를 지금 읽습니다(10분마다 저절로도 읽음)">서류 읽기</button>' + (x.amt !== '' && x.amt != null && /납부서/.test(x.read || '') ? '<button type="button" class="ghost-btn sm" data-act="pay" title="납부서를 고객 이음챗으로 보낼 글을 만듭니다 — 보내기는 세무사님이 누르십니다">납부서</button>' : (Number(x.amt) > 0 && /위하고 (신고서|원천세 신고서|종합소득세신고서|법인세 세액조정계산서)\(마감\)/.test(x.read || '') ? '<button type="button" class="ghost-btn sm" data-act="pay" title="기간 폴더에 납부서 파일이 없어 위하고 신고서에서 읽은 세액으로 납부 안내 글을 만듭니다 — 보내기는 세무사님이 누르십니다">납부 안내</button>' : ''))) + '</span></td></tr>');
     }).join('') : '<tr><td colspan="8" style="color:var(--sub);">' + (BK_.rows.length ? (BKB_.tab === 'pay' ? '이 기간에 급여·4대보험 줄이 없습니다 — 거래처 카드의 「직원 수」·「원천세 신고 주기」를 적어 저장하면 줄이 생깁니다.' : '이 기간에 기한이 없습니다 — 거래처를 저장하면 그 해 일정이 저절로 생깁니다(다른 해는 해를 고르고 「이 해 일정 만들기」).') : '먼저 「거래처」 탭에서 기장 거래처를 올리세요.') + '</td></tr>';
   }
   function bkbMake_(){

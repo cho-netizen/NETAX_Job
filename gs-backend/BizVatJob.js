@@ -256,6 +256,34 @@ function bkcorp_fromWh_(body) {
 }
 function bkcorp_whApi_(body) { return bkcorp_fromWh_({ key: body && body.key, wh: body && body.wh, by: '세무사님' }); }
 function bkinc_whApi_(body) { return bkinc_fromWh_({ key: body && body.key, wh: body && body.wh, by: '세무사님' }); }
+// ============================================================
+// [2026-12-09 위하고 7단계 신고] 신고 점검 — 넥스는 위하고 전자신고·제출·마감 단추를 누르지 않는다(늘 세무사님 승인·세무사님 손).
+//  진행판 줄을 보고 신고 앞에 맞출 것 다섯을 짚고, 다 맞으면 「신고해도 됨」과 위하고 전자신고 화면 코드를 돌려준다. 읽기만 — 아무것도 바꾸지 않음.
+// ============================================================
+var BKFILE_READ_RE_ = /위하고 (신고서|원천세 신고서|종합소득세신고서|법인세 세액조정계산서)/, BKFILE_CLOSED_RE_ = /위하고 (신고서|원천세 신고서|종합소득세신고서|법인세 세액조정계산서)\(마감\)/; // 읽음 줄 글(bkvat·bkwht·bkinc·bkcorp _fromWh_의 note)
+var BKFILE_SCREENS_ = [[/^부가가치세 (확정|예정)신고/, '회계', 'SAVQ0101', '부가가치세전자신고'], [/^원천세 신고/, '급여', 'SWER0101', '원천징수 전자신고'], [/^종합소득세 확정신고/, '조정', 'SRER0101', '종합소득세 전자신고'], [/^법인세 신고/, '조정', 'SCIH0101', '법인세 전자신고']];
+function bkfile_check_(body) {
+  var key = bk_str_(body && body.key, 200), book = bk_book_(), x = bkcal_rows_(book).filter(function (r) { return r.key === key; })[0];
+  if (!x) return { ok: false, error: '진행판에 그 줄이 없습니다' };
+  var sc = null; for (var i = 0; i < BKFILE_SCREENS_.length; i++) if (BKFILE_SCREENS_[i][0].test(x.tax)) { sc = BKFILE_SCREENS_[i]; break; }
+  if (!sc) return { ok: false, error: '신고 점검은 부가가치세·원천세·종합소득세·법인세 신고 줄만 합니다(' + x.tax + ')' };
+  var read = String(x.read || ''), amt = String(x.amt || '') === '' ? null : Number(String(x.amt).replace(/[^\d.-]/g, '')), today = bk_today_(), checks = [];
+  var add = function (ok, t, warn) { checks.push({ ok: ok ? 1 : (warn ? 0 : -1), t: t }); };
+  var rd = BKFILE_READ_RE_.test(read), cl = BKFILE_CLOSED_RE_.test(read);
+  add(rd, rd ? '위하고 신고서를 읽었습니다' + (amt != null ? ' — 낼 세액 ' + amt.toLocaleString('ko-KR') + '원' : '') : '위하고 신고서를 아직 읽지 않았습니다 — 줄의 「위하고 신고서」를 먼저 누르세요');
+  add(cl, cl ?'위하고에서 신고서가 마감되어 있습니다' : '위하고 신고서가 마감 전입니다 — 위하고에서 마감한 뒤 다시 읽으세요');
+  var cmp = (typeof bkvat_compare_ === 'function') ? bkvat_compare_(x) : '';
+  if (cmp) add(false, '넥스 계산과 다릅니다 — ' + cmp);
+  else if (!String(x.calc || '')) add(false, '넥스 계산이 없어 맞대지 못했습니다(줄의 「계산」으로 저장하면 맞댑니다)', true);
+  else add(true, '넥스 계산 세액과 위하고 신고서 세액이 맞습니다');
+  var chk = String(x.check || '').trim();
+  add(!chk, chk ? '진행판 검토 칸에 남은 것: ' + chk.slice(0, 300) : '진행판 검토 칸에 남은 것 없음');
+  if (x.due) add(x.due >= today, x.due >= today ? '신고 기한 ' + x.due + '(남은 날 ' + Math.round((new Date(x.due) - new Date(today)) / 864e5) + '일)' : '신고 기한(' + x.due + ')이 지났습니다 — 위하고 전자신고 화면에서 「기한후신고」로 골라야 합니다');
+  if (x.stage === '신고' || x.stage === '납부서 전달' || x.stage === '끝') add(false, '진행판 단계가 「' + x.stage + '」입니다 — 이미 신고했는지 위하고 전자신고 화면의 신고상태로 확인하세요', true);
+  var ready = checks.every(function (c) { return c.ok !== -1; });
+  return { ok: true, ready: ready, checks: checks, name: x.name, tax: x.tax, period: x.period, part: sc[1], code: sc[2], screen: sc[3],
+    안내: ready ? '맞출 것이 다 맞았습니다. 전자신고 제작·제출은 세무사님이 위하고 「' + sc[3] + '」 화면에서 직접 누르십니다(넥스는 누르지 않음).' : '빨간 줄을 먼저 맞추세요. 전자신고 제작·제출은 맞춘 뒤 세무사님이 위하고에서 직접 누르십니다.' };
+}
 // 다시 열기 — 기간 폴더의 저장 파일
 function bkvat_load_(body) {
   var key = bk_str_(body && body.key, 200), book = bk_book_(), x = bkcal_rows_(book).filter(function (r) { return r.key === key; })[0];

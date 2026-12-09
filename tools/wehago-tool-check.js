@@ -259,7 +259,7 @@ function world() {
   // 입구·도구 정의
   const code = fs.readFileSync(path.join(G, 'Code.js'), 'utf8');
   ok(['bkwt_export', 'bkwt_adopt', 'bkwt_menu', 'bkwt_find'].every(a => code.includes("body.action === '" + a + "'")), '서버 입구 넷');
-  ok(/enum: \['status', 'find', 'flow', 'account', 'clients', 'dash', 'agent', 'open', 'menu', 'screen', 'read', 'save', 'acctPlan', 'vat', 'wht', 'pay', 'inc', 'corp']/.test(code), '넥스 도구에 find·flow·account·dash·agent·save·acctPlan·vat·wht·pay·inc·corp');
+  ok(/enum: \['status', 'find', 'flow', 'account', 'clients', 'dash', 'agent', 'open', 'menu', 'screen', 'read', 'save', 'acctPlan', 'vat', 'wht', 'pay', 'inc', 'corp', 'filecheck']/.test(code), '넥스 도구에 find·flow·account·dash·agent·save·acctPlan·vat·wht·pay·inc·corp·filecheck');
   ok(['bkwt_dash', 'bkwt_agent', 'bkwt_flow'].every(a => code.includes("body.action === '" + a + "'")) && !/bkwt_dash|bkwt_agent|bkwt_flow/.test(code.slice(code.indexOf('PUBLIC_ACTIONS_'), code.indexOf('];', code.indexOf('PUBLIC_ACTIONS_')))), '[1.9.0] 입구 셋은 로그인 뒤에만');
   const pub = code.slice(code.indexOf('PUBLIC_ACTIONS_'), code.indexOf('];', code.indexOf('PUBLIC_ACTIONS_')));
   ok(!/bkwt_export|bkwt_adopt|bkwt_menu|bkwt_find/.test(pub), '새 입구는 로그인 없이 못 부름');
