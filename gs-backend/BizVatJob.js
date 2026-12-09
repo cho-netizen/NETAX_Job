@@ -163,6 +163,53 @@ function bkwht_fromWh_(body) {
   return out;
 }
 function bkwht_whApi_(body) { return bkwht_fromWh_({ key: body && body.key, wh: body && body.wh, by: '세무사님' }); }
+// ============================================================
+// [2026-12-09 위하고 6단계 조정] 개인조정 종합소득세신고서(SRTP0102) 「종합소득세」 탭 소득세액의 계산 — 커넥터 inc가 읽은 줄(label, 종합소득세)
+//  → 진행판 종합소득세 확정신고 줄 「세액(서류에서 읽음)」 = 「신고기한내납부할세액」(없으면 「납부(환급)할총세액」)·넥스 종소세 계산 세액과 맞대기. 읽기만(저장·마감 안 누름).
+// ============================================================
+function bkinc_whLines_(rows) {
+  var o = {}, by = function (re) { return (rows || []).filter(function (r) { return re.test(String(r.group || '') + String(r.label || '')); })[0]; };
+  [['종합소득금액', /^종합소득금액$/], ['소득공제', /^소득공제계$/], ['과세표준', /^과세표준$/], ['산출세액', /^산출세액$/], ['세액감면', /^세액감면$/], ['세액공제', /^세액공제$/],
+   ['결정세액', /^결정세액/], ['가산세', /^가산세$/], ['기납부세액', /^기납부세액계$/], ['납부할총세액', /^납부\(환급\)할총세액$/], ['신고기한내납부할세액', /^신고기한내납부할세액/], ['분납할세액', /^분납할세액/]]
+    .forEach(function (p) { var r = by(p[1]); if (r && r.종합소득세 != null) o[p[0]] = r.종합소득세; });
+  return o;
+}
+// body: { key: 진행판 종합소득세 확정신고 줄, wh: 커넥터 inc 결과 {period, closed, rows}, by }
+function bkinc_fromWh_(body) {
+  var key = bk_str_(body && body.key, 200), wh = (body && body.wh) || {};
+  if (!key) return { ok: false, error: '진행판 줄이 정해지지 않았습니다' };
+  var book = bk_book_(), x = bkcal_rows_(book).filter(function (r) { return r.key === key; })[0];
+  if (!x) return { ok: false, error: '진행판에 그 줄이 없습니다' };
+  if (!/^종합소득세 확정신고/.test(x.tax)) return { ok: false, error: '종합소득세 확정신고 줄이 아닙니다(' + x.tax + ')' };
+  var lines = bkinc_whLines_(wh.rows);
+  var final = lines.신고기한내납부할세액 != null ? lines.신고기한내납부할세액 : lines.납부할총세액;
+  if (final == null) return { ok: false, error: '위하고 종합소득세신고서에서 납부할 세액 칸을 읽지 못했습니다' + (wh.period ? '(' + wh.period + ')' : '') };
+  var yRow = (/^(\d{4})년 귀속/.exec(x.period) || [])[1], yWh = (/^(\d{4})\./.exec(String(wh.period || '')) || [])[1];
+  if (yRow && yWh && yRow !== yWh) return { ok: false, error: '위하고 조정 창이 ' + yWh + '년(기수) — 이 줄은 ' + yRow + '년 귀속입니다. 위하고 조정 창의 기수를 ' + yRow + '년으로 바꾼 뒤 다시 누르세요' };
+  var file = null;
+  if (x.fid) { try {
+    var folder = DriveApp.getFolderById(x.fid), name = '위하고_종합소득세신고서_' + String(x.period).replace(/[^\w가-힣~-]/g, '') + '.json';
+    var txt = JSON.stringify({ 읽은때: new Date().toISOString(), 읽은이: String(body.by || '세무사님'), 위하고기간: wh.period || '', 마감: !!wh.closed, 요약: lines, 줄: (wh.rows || []).slice(0, 40) }, null, 1);
+    var it = folder.getFilesByName(name); if (it.hasNext()) { file = it.next(); file.setContent(txt); } else file = folder.createFile(name, txt, MimeType.PLAIN_TEXT);
+  } catch (e) {} }
+  var out = withLock_(15000, function () {
+    var b2 = bk_book_(), sh = bkcal_tab_(b2), y = bkcal_rows_(b2).filter(function (r) { return r.key === key; })[0];
+    if (!y) return { ok: false, error: '진행판에 그 줄이 없습니다' };
+    y.amt = String(final);
+    var note = '위하고 종합소득세신고서' + (wh.closed ? '(마감)' : '(작성 중)') + ' ' + Number(final).toLocaleString('ko-KR') + '원 · 과세표준 ' + Number(lines.과세표준 || 0).toLocaleString('ko-KR') + '원';
+    y.read = [note].concat(String(y.read || '').split(' / ').filter(function (s) { return s && s.indexOf('위하고 종합소득세신고서') !== 0; })).join(' / ').slice(0, 1000);
+    if (wh.closed && BKCAL_STAGES_.indexOf(y.stage) < BKCAL_STAGES_.indexOf('신고') && BKCAL_DONE_.indexOf(y.stage) === -1) y.stage = '신고';
+    var flag = bkvat_compare_(y);
+    y.check = bkvat_mergeFlag_(y.check, flag);
+    y.updated = bk_today_(); y.by = String(body.by || '세무사님');
+    var at = y._row; delete y._row; bkcal_put_(sh, at, y);
+    return { ok: true, row: y, flag: flag };
+  });
+  if (out && out.ok) { out.lines = lines; out.final = final; out.closed = !!wh.closed; out.period = wh.period || ''; if (file) out.fileUrl = file.getUrl();
+    if (out.flag) { try { if (typeof awNoticeAdd_ === 'function') awNoticeAdd_('기장 검토', out.flag, '', 'bkvat|' + key); } catch (e) {} } }
+  return out;
+}
+function bkinc_whApi_(body) { return bkinc_fromWh_({ key: body && body.key, wh: body && body.wh, by: '세무사님' }); }
 // 다시 열기 — 기간 폴더의 저장 파일
 function bkvat_load_(body) {
   var key = bk_str_(body && body.key, 200), book = bk_book_(), x = bkcal_rows_(book).filter(function (r) { return r.key === key; })[0];
