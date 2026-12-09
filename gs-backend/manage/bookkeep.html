@@ -981,8 +981,14 @@
   }
   function bktbScan_(key, btn){
     var x = BKB_.rows.filter(function(o){ return o.key === key; })[0]; if (!x) return;
-    btn.disabled = true; bkbOut_('결산 점검 — ' + x.name + ' ' + x.period, '<div class="bk-meta">기간 폴더의 합계잔액시산표를 읽는 중…</div>');
-    callGas('bktb_scan', { key: key }).then(function(r){
+    btn.disabled = true; bkbOut_('결산 점검 — ' + x.name + ' ' + x.period, '<div class="bk-meta">위하고 합계잔액시산표를 읽는 중…(위하고가 안 열려 있으면 기간 폴더의 시산표 파일로)</div>');
+    // [2026-12-09 위하고 3단계] 먼저 이 PC 위하고에서 그 거래처 합계잔액시산표(SACL0104)를 바로 읽는다(읽기만) — 안 되면 예전처럼 기간 폴더 파일
+    var whTry = (typeof bkWh_ === 'function') ? bkWh_('open', { name: x.name, part: '회계' })
+      .then(function(o){ if (!o || o.ok === false) throw new Error((o && o.error) || '위하고 창을 열지 못함'); return bkWh_('screen', { code: 'SACL0104', rows: 5, max: 300 }); })
+      .then(function(){ return bkWh_('tb', {}); })
+      .then(function(t){ return (t && t.ok && (t.rows || []).length) ? { rows: t.rows, conds: t.conds, client: t.client } : null; })
+      .catch(function(){ return null; }) : Promise.resolve(null);
+    whTry.then(function(wh){ return callGas('bktb_scan', wh ? { key: key, wh: wh } : { key: key }); }).then(function(r){
       btn.disabled = false;
       if (!r || !r.ok) { bkbOut_('결산 점검 — ' + x.name + ' ' + x.period, '<div>' + bkEsc_((r && r.error) || '점검하지 못했습니다') + '</div>'); return; }
       x.close = r.summary; bkbRender_(bkbToday_());

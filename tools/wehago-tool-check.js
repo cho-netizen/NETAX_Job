@@ -259,7 +259,7 @@ function world() {
   // 입구·도구 정의
   const code = fs.readFileSync(path.join(G, 'Code.js'), 'utf8');
   ok(['bkwt_export', 'bkwt_adopt', 'bkwt_menu', 'bkwt_find'].every(a => code.includes("body.action === '" + a + "'")), '서버 입구 넷');
-  ok(/enum: \['status', 'find', 'flow', 'account', 'clients', 'dash', 'agent', 'open', 'menu', 'screen', 'read', 'save'\]/.test(code), '넥스 도구에 find·flow·account·dash·agent·save');
+  ok(/enum: \['status', 'find', 'flow', 'account', 'clients', 'dash', 'agent', 'open', 'menu', 'screen', 'read', 'save', 'acctPlan'\]/.test(code), '넥스 도구에 find·flow·account·dash·agent·save·acctPlan');
   ok(['bkwt_dash', 'bkwt_agent', 'bkwt_flow'].every(a => code.includes("body.action === '" + a + "'")) && !/bkwt_dash|bkwt_agent|bkwt_flow/.test(code.slice(code.indexOf('PUBLIC_ACTIONS_'), code.indexOf('];', code.indexOf('PUBLIC_ACTIONS_')))), '[1.9.0] 입구 셋은 로그인 뒤에만');
   const pub = code.slice(code.indexOf('PUBLIC_ACTIONS_'), code.indexOf('];', code.indexOf('PUBLIC_ACTIONS_')));
   ok(!/bkwt_export|bkwt_adopt|bkwt_menu|bkwt_find/.test(pub), '새 입구는 로그인 없이 못 부름');
@@ -301,6 +301,24 @@ function world() {
   // 브리핑에 신고현황
   w.props.BKWT_DASH = JSON.stringify({ at: '2026-12-09 08:00', status: ['D-1[12.10] 원천세 정기 신고 완료수임처 0/7'], todo: [] });
   const b = c.bkwt_brief_(); ok(b.lines.length && /신고현황/.test(b.lines[0]), '아침 브리핑에 신고현황 한 줄', b);
+}
+// [2026-12-09 2단계] acctPlan — 넥스가 통장 미추천 줄과 넣을 안을 읽음(읽기만), 안내에 wehago_acct 카드
+{
+  const w = world(); let seen = null, n = 0;
+  w.hooks.onSleep = (cache) => { n++; if (n === 1 && cache.bkwt_q) { seen = JSON.parse(cache.bkwt_q); w.ctx.bkwt_done_({ id: seen.id, result: { ok: true, client: '송원 세무컨설팅', canWrite: true, rows: [{ sq: '7', date: '20260408', title: '가나', out: 1444000, sug: null }, { sq: '9', date: '20260210', title: '다라', inn: 150000, sug: { cd: '412', nm: '용역수익', why: '같은 적요 2줄' } }] } }); } };
+  const r = w.ctx.bkwt_nex_({ action: 'acctPlan' });
+  ok(seen && seen.op === 'acctPlan', 'acctPlan 일감이 걸림', seen);
+  ok(r.ok && r.canWrite === true && r.rows.length === 2 && /wehago_acct/.test(r.안내 || ''), 'acctPlan 답 — 줄·쓰기 가능·카드 안내', r);
+  ok(w.log.length === 1 && w.log[0][2] === '계정 넣을 안' && /미추천 2줄/.test(w.log[0][4]), 'acctPlan 기록 한 줄', w.log[0]);
+  const w2 = world(); w2.hooks.onSleep = (cache) => { if (cache.bkwt_q) { const q = JSON.parse(cache.bkwt_q); w2.ctx.bkwt_done_({ id: q.id, result: { ok: false, error: '통장 화면이 아님' } }); } };
+  const r2 = w2.ctx.bkwt_nex_({ action: 'acctPlan' });
+  ok(r2.ok === false && /open\(name, part=회계\)/.test(r2.error), '통장 화면이 아니면 열 차례를 알려 줌', r2);
+  const bad = world().ctx.bkwt_nex_({ action: 'acct', code: '817' });
+  ok(bad.ok === false && /wehago_acct/.test(bad.error), '도구로 바로 쓰기(acct)는 거절 — 카드로만', bad);
+  const bs = world().ctx.bkwt_nex_({ action: 'send', sq: ['31'] });
+  ok(bs.ok === false && /wehago_send/.test(bs.error), '도구로 바로 전표전송은 거절 — wehago_send 카드로만', bs);
+  const bj = world().ctx.bkwt_nex_({ action: 'jnl', day: 30 });
+  ok(bj.ok === false && /wehago_jnl/.test(bj.error), '도구로 바로 직접 전표는 거절 — wehago_jnl 카드로만', bj);
 }
 console.log(fail ? '실패 ' + fail + ' / 통과 ' + pass : '위하고 도구 서버 시험 ' + pass + ' 통과');
 process.exit(fail ? 1 : 0);

@@ -175,13 +175,36 @@ function bktb_vatBase_(book, x, Y) {
   return out;
 }
 
+// [2026-12-09 위하고 3단계] 커넥터가 위하고 합계잔액시산표(SACL0104) 표를 칸 이름째 읽어 온 줄 → 시산표 모양(파일 없이)
+//  칸: llp 차변 잔액 · l_prc 차변 합계 · nm_name 계정 · r_prc 대변 합계 · rrp 대변 잔액 · cd_acctit 계정 코드(묶음 소계 줄은 비어 있음)
+function bktb_fromWh_(wh) {
+  var rows = (wh && Array.isArray(wh.rows)) ? wh.rows.slice(0, 600) : [], out = { isTb: true, period: '', company: bk_str_(wh && wh.client, 60), accounts: [], total: { dBal: 0, dSum: 0, cSum: 0, cBal: 0 }, skipped: 0, fromWh: true };
+  var n = function (v) { var x = Number(v); return isFinite(x) ? Math.round(x) : 0; }, seen = {};
+  rows.forEach(function (r) {
+    r = r || {}; var cd = String(r.cd_acctit || '').replace(/\D/g, '');
+    if (!cd) return; // 묶음 소계 줄
+    var name = bktb_name_(r.nm_name || r.nm_acctit_cd || ''); if (!name) { out.skipped++; return; }
+    var a = { name: name, code: cd.slice(0, 3), dBal: n(r.llp), dSum: n(r.l_prc), cSum: n(r.r_prc), cBal: n(r.rrp) }; a.bal = a.dBal - a.cBal;
+    ['dBal', 'dSum', 'cSum', 'cBal'].forEach(function (k) { out.total[k] += a[k]; });
+    if (seen[name] !== undefined) { var p = out.accounts[seen[name]]; ['dBal', 'dSum', 'cSum', 'cBal', 'bal'].forEach(function (k) { p[k] += a[k]; }); p.n = (p.n || 1) + 1; }
+    else { seen[name] = out.accounts.length; out.accounts.push(a); }
+  });
+  var c = ((wh && wh.conds) || []).filter(function (x) { return /기간/.test(x && x.label); })[0], m = c && /(\d{4})\D(\d{1,2})\D(\d{1,2})/.exec(c.value || '');
+  if (m) out.period = '~' + m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2);
+  out.file = { id: '', name: '위하고 합계잔액시산표(화면에서 읽음)', url: '', mod: Date.now() };
+  return out;
+}
+
 // 입구 — 진행판 줄 key
 function bktb_scan_(body) {
   var key = bk_str_(body && body.key, 200), book = bk_book_();
   var x = bkcal_rows_(book).filter(function (r) { return r.key === key; })[0]; if (!x) return { ok: false, error: '진행판에 그 줄이 없습니다' };
   var folder = typeof bkdoc_rowFolder_ === 'function' ? bkdoc_rowFolder_(book, x) : null;
   if (!folder) return { ok: false, error: '기간 폴더가 아직 없습니다 — 「폴더」로 만들고 위하고에서 뽑은 합계잔액시산표(PDF·엑셀)를 넣어 주세요' };
-  var tb = bktb_find_(folder);
+  var tb = (body && body.wh && body.wh.rows) ? bktb_fromWh_(body.wh) : bktb_find_(folder);
+  if (tb && tb.fromWh) { // 읽은 줄을 기간 폴더에도 남김(이름이 「위하고_」로 시작 — 파일 찾기에서는 빠짐)
+    try { var csv = '계정코드,계정과목,차변잔액,차변합계,대변합계,대변잔액\n' + tb.accounts.map(function (a) { return [a.code, a.name, a.dBal, a.dSum, a.cSum, a.cBal].join(','); }).join('\n'); var nm = '위하고_시산표_' + bk_today_() + '.csv', it0 = folder.getFilesByName(nm); while (it0.hasNext()) it0.next().setTrashed(true); var cf = folder.createFile(nm, '﻿' + csv, 'text/csv'); tb.file = { id: cf.getId(), name: nm, url: cf.getUrl(), mod: Date.now() }; } catch (e) {}
+  }
   if (!tb) return { ok: false, error: '기간 폴더에서 합계잔액시산표를 찾지 못했습니다 — 위하고 「합계잔액시산표」를 PDF나 엑셀로 내려받아 이름에 「시산표」를 넣어 두세요' };
   if (!tb.accounts.length) return { ok: false, error: tb.file.name + '에서 계정을 읽지 못했습니다 — 글자 없는 그림 PDF면 엑셀로 내려받아 넣어 주세요' };
   var o = bk_rows_(book).filter(function (r) { return r.id === x.bid; })[0] || {};

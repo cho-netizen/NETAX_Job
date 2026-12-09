@@ -17,7 +17,8 @@
 // ============================================================
 var FIN_BK_OUT_ = '위하고_';
 var FIN_BK_BANK_HEAD_ = ['거래일자', '적요', '내용', '입금액', '출금액', '잔액', '취급점', '비고'];
-var FIN_BK_CARD_HEAD_ = ['거래일자', '거래처(가맹점명)', '사업자번호', '품명', '유형', '공급가액', '세액', '봉사료', '합계', '공제여부', '거래구분'];
+// [2026-12-09] 위하고 신용카드 화면(SAAC0105) 「엑셀서식 내려받기」로 지금 서식을 직접 읽으니 13칸 — 합계 뒤에 차변계정코드·대변계정코드가 있다(예전 도움말 그림 11칸은 옛 서식). 두 칸은 비워 둔다(위하고 추천계정·넥스 「계정 넣을 안」이 채움)
+var FIN_BK_CARD_HEAD_ = ['거래일자', '거래처(가맹점명)', '사업자번호', '품명', '유형', '공급가액', '세액', '봉사료', '합계', '차변계정코드', '대변계정코드', '공제여부', '거래구분'];
 
 // ---------- 성격 짐작(통장 줄 — 위하고 분개 참고) ----------
 // 상속 분석의 낱말(finRvNatureWord_) 앞에 사업 통장에서 자주 나오는 낱말을 먼저 본다
@@ -113,7 +114,7 @@ function finBkCard_(rows) {
     var biz = m.biz >= 0 ? String(r[m.biz] || '').replace(/[^\d]/g, '') : '';
     if (biz.length === 10) biz = biz.slice(0, 3) + '-' + biz.slice(3, 5) + '-' + biz.slice(5); else biz = m.biz >= 0 ? String(r[m.biz] || '').trim() : '';
     var sup = m.sup >= 0 ? finBkNum_(r[m.sup]) : null, vat = m.vat >= 0 ? finBkNum_(r[m.vat]) : null, svc = m.svc >= 0 ? finBkNum_(r[m.svc]) : null;
-    out.push([d, who, biz, m.item >= 0 ? String(r[m.item] || '') : '', '', sup == null ? '' : sup, vat == null ? '' : vat, svc == null ? '' : svc, amt, '', cancel ? '취소' : '승인']);
+    out.push([d, who, biz, m.item >= 0 ? String(r[m.item] || '') : '', '', sup == null ? '' : sup, vat == null ? '' : vat, svc == null ? '' : svc, amt, '', '', '', cancel ? '취소' : '승인']);
   }
   return { rows: out, skip: skip, 머리줄: hi + 1, 카드: m.card >= 0 };
 }
@@ -178,7 +179,7 @@ function finBkWehago_(b) {
   });
   if (card.length) {
     card.sort(function (x, y) { return String(x[0]).localeCompare(String(y[0])); });
-    var cw = finBkWriteXlsx_(folder, FIN_BK_OUT_ + '신용카드_매입_' + label + '.xlsx', FIN_BK_CARD_HEAD_, card, [80, 200, 110, 120, 50, 90, 80, 70, 90, 70, 70]);
+    var cw = finBkWriteXlsx_(folder, FIN_BK_OUT_ + '신용카드_매입_' + label + '.xlsx', FIN_BK_CARD_HEAD_, card, [80, 200, 110, 120, 50, 90, 80, 70, 90, 90, 90, 70, 70]);
     made.push({ 갈래: '신용카드 매입', 줄: card.length, 파일: cw.파일, url: cw.url, 원본: cardFiles });
   }
   return { ok: true, 만든: made, 파일: files, 알림: notes, 폴더: folder.getUrl() };

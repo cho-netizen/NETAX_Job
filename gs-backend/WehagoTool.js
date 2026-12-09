@@ -10,7 +10,7 @@
 //  쓰는 곳: Code.js 입구 bkwt_*·넥스 도구 wehago · NexJob.js nxJob_poll_ · 화면 bookkeep.html · 이음매 점검 Federation.js
 var BKWT_Q_ = 'bkwt_q';            // 넥스가 건 일감 하나(캐시 120초)
 var BKWT_SNAP_PROP_ = 'BKWT_SNAP'; // 마지막으로 읽은 수임처 목록(이름·사업자번호·미처리 건수 — 주민등록번호는 받지 않음)
-var BKWT_OPS_ = ['clients', 'open', 'menu', 'screen', 'read', 'dash', 'agent']; // 모두 읽기
+var BKWT_OPS_ = ['clients', 'open', 'menu', 'screen', 'read', 'dash', 'agent', 'acctPlan']; // 모두 읽기 — [2026-12-09 2단계] acctPlan = 통장 미추천 줄과 넣을 계정 안(읽기만). 위하고에 적기는 넥스가 job_propose_action wehago_acct 카드로만(세무사님 [실행])
 function bkwt_now_() { return Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm'); }
 function bkwt_n_(v) { return String(v == null ? '' : v).replace(/[^0-9+]/g, '').slice(0, 5); }
 function bkwt_nm_(v) { return String(v == null ? '' : v).replace(/\s+/g, ''); }
@@ -247,7 +247,7 @@ function bkwt_nex_(input) {
   if (action === 'flow') return bkwt_flow_(input.q);       // 일의 흐름(어느 화면을 어떤 차례로) — 위하고를 건드리지 않음
   if (action === 'account') return bkwt_acct_(input.q);    // 계정과목 이름 ↔ 코드 — 위하고를 건드리지 않음
   var saveAfter = action === 'save'; if (saveAfter) action = 'read';
-  if (BKWT_OPS_.indexOf(action) < 0) return { ok: false, error: 'action은 status·find·flow·account·clients·dash·agent·open·menu·screen·read·save 가운데 하나(1단계는 읽기만 — 위하고에 쓰는 동작은 아직 없음)' };
+  if (BKWT_OPS_.indexOf(action) < 0) return { ok: false, error: 'action은 status·find·flow·account·clients·dash·agent·open·menu·screen·read·save·acctPlan 가운데 하나 — 이 도구는 읽기만. 통장 줄에 계정을 넣는 것은 job_propose_action wehago_acct 카드, 전표전송은 wehago_send 카드, 직접 전표는 wehago_jnl 카드(세무사님 [실행]), 전표전송·마감·신고는 아직 세무사님 손으로' };
   var max = Math.max(500, Math.min(12000, parseInt(input.max, 10) || 5000));
   var req = { id: 'wh' + Utilities.getUuid().replace(/-/g, '').slice(0, 16), op: action, name: bk_str_(input.name, 60), bno: bk_str_(input.bno, 14), part: bk_str_(input.part, 4), code: String(input.code || '').replace(/[^\w]/g, '').slice(0, 20), max: max, rows: saveAfter ? 600 : Math.max(20, Math.min(400, parseInt(input.rows, 10) || 60)), tab: bk_str_(input.tab, 30), conds: bkwt_conds_(input.conds), at: Date.now() };
   if (action === 'open' && !req.name && !req.bno) return { ok: false, error: 'open에는 name(수임처 이름) 또는 bno(사업자등록번호)가 필요' };
@@ -262,6 +262,7 @@ function bkwt_nex_(input) {
   if (action === 'clients' && res.ok && res.rows) { var sv = bkwt_save_({ rows: res.rows, who: '넥스' }); return { ok: true, at: sv.at, rows: sv.rows, matched: sv.matched, unmatched: sv.unmatched }; }
   if (action === 'dash') { if (!res.ok || !res.dash) return { ok: false, error: res.error || '대시보드를 읽지 못했습니다', need: res.need }; return bkwt_dashSave_({ dash: res.dash, who: '넥스' }); }
   if (action === 'agent') { if (!res.ok) return { ok: false, error: res.error || '수임처관리를 읽지 못했습니다', need: res.need }; if (!req.name) return { ok: true, list: res.list || [] }; return bkwt_agentSave_({ name: res.client || req.name, bno: req.bno, info: res.agent, fill: !!input.fill, who: '넥스' }); }
+  if (action === 'acctPlan') { bkwt_log_(null, '넥스', '계정 넣을 안', res.client || req.name, '통장', res.ok ? '미추천 ' + ((res.rows || []).length) + '줄' : (res.error || '실패')); if (!res.ok) return { ok: false, error: (res.error || '통장 화면을 읽지 못했습니다') + ' — 먼저 open(name, part=회계) → screen(code=SAAC0107) 뒤 다시', need: res.need }; return { ok: true, client: res.client || '', canWrite: !!res.canWrite, rows: (res.rows || []).slice(0, 200), 안내: '안(sug)이 든 줄은 같은 적요로 이미 들어간 계정 하나뿐인 것 — 넣으려면 job_propose_action wehago_acct{client, rows:[{sq,date,title,amt,code}]}로 카드를 띄운다(세무사님 [실행]). 안 없는 줄은 짐작으로 채우지 말고 무슨 거래인지 여쭌다. canWrite=false면 쓰기 시험 거래처가 아니라 넣을 수 없다.' }; }
   if (action === 'menu' && res.ok && res.menu) res.saved = bkwt_menuSave_(req.part || res.part, res.menu); // 화면 목록을 「위하고 화면」 탭에 — 다음부터 find로 바로 찾는다
   bkwt_log_(null, '넥스', action, res.client || req.name, (res.screen || '') || (res.read && res.read.title) || req.code, res.ok ? '읽음' : (res.error || '실패'));
   if (saveAfter) { // 지금 떠 있는 화면의 표를 거래처 폴더에 CSV로

@@ -1116,6 +1116,10 @@ const JOB_PROPOSE_ACTIONS_ = {
   // [2026-11-25] 현금영수증 사진 문자 — 그림은 화면이 PDF에서 만들므로 [실행]은 미리 보기 창을 연다(보내기는 세무사님이 그 창에서). receiptsms.html·ReceiptSms.js
   // [2026-12-01 이음챗 다1·다4] 넥스는 이음챗을 읽고(job_lookup eumchat) 초안을 세무사님 입력칸에 넣는 카드만 — 고객에게 보내는 길은 넥스에게 없다(이중구조·㉥). 상담 요약은 의뢰서에(세무사님 [실행])
   eum_draft: { gas: 'client:eumDraft', label: '이음챗 답 초안을 그 고객 대화방 입력칸에 넣기(보내기는 세무사님)', required: ['pid', 'text'] },
+  // [2026-12-09 위하고 2단계] 넥스가 위하고 통장 줄에 계정을 넣자고 제안 — [실행]을 누르면 화면이 커넥터로 한 줄씩 넣고 다시 조회해 확인(전표전송은 안 함). 카드 글은 서버가 만든다
+  wehago_acct: { gas: 'client:wehagoAcct', label: '위하고 통장 줄에 상대계정 넣기(전표전송은 안 함)', required: ['client', 'rows'] },
+  wehago_send: { gas: 'client:wehagoSend', label: '위하고 통장 줄 전표전송(장부에 전표가 생김)', required: ['client', 'sq'] }, // [2026-12-09 3단계 회계] 계획서 ㉡ — 넥스는 제안만, 세무사님 [실행]으로만 보냄
+  wehago_jnl: { gas: 'client:wehagoJnl', label: '위하고 일반전표입력에 전표 넣기(장부에 전표가 생김)', required: ['client', 'ym', 'day', 'lines'] }, // [2026-12-09 3단계 회계] 직접 전표 — 차변 합 = 대변 합일 때만 카드가 섬
   eum_summary: { gas: 'eum_admin', label: '이음챗 대화 상담 요약을 사건 의뢰서 맨 앞에 남기기', required: ['caseId', 'summary'] },
   receipt_sms: { gas: 'client:receiptSms', label: '현금영수증 사진 문자 창 열기(보내기는 세무사님이 미리 보기에서)', required: [] },
   // [2026-11-27 독립 업무처리] 화면 도구와 같은 입구 — 메일 첨부를 사건 폴더에·압축을 같은 폴더 「압축풀기_이름」에·파일을 시스템 안 보기 창으로(Standalone.js·fileview.html)
@@ -1170,6 +1174,38 @@ function job_buildProposal_(input) {
   if (input.action === 'eum_draft') {
     const tx = String(params.text || '').trim().slice(0, 4000);
     return { action: { type: 'confirm_action', label: spec.label, summary: '이음챗 입력칸에 넣을 초안(보내지 않음):\n' + tx.slice(0, 500) + (tx.length > 500 ? '…' : ''), gasAction: spec.gas, payload: { pid: String(params.pid), text: tx }, kind: input.action } };
+  }
+  if (input.action === 'wehago_jnl') {
+    const ym = String(params.ym || '').replace(/[^\d-]/g, '').slice(0, 7), day = parseInt(params.day, 10);
+    if (!/^\d{4}-\d{2}$/.test(ym)) return { error: 'ym(넣을 달, 예: 2026-01)을 주라.' };
+    if (!(day >= 1 && day <= 31)) return { error: 'day(1~31)를 주라.' };
+    const ls = (Array.isArray(params.lines) ? params.lines : []).slice(0, 11).map(function (x) { x = x || {}; return { side: x.side === '대변' ? '대변' : (x.side === '차변' ? '차변' : ''), code: String(x.code || '').replace(/[^0-9]/g, '').slice(0, 5), amt: Math.round(Number(x.amt) || 0), memo: String(x.memo || '').slice(0, 40) }; });
+    if (!ls.length || ls.length > 10) return { error: '줄은 1~10개(lines: [{side:차변|대변, code, amt, memo}]).' };
+    if (ls.some(function (x) { return !x.side || x.code.length < 3 || !(x.amt > 0); })) return { error: '줄마다 side(차변·대변)·code(계정 앞 세 자리)·amt(0보다 큰 금액)를 주라.' };
+    const dr = ls.filter(function (x) { return x.side === '차변'; }).reduce(function (s, x) { return s + x.amt; }, 0), cr = ls.filter(function (x) { return x.side === '대변'; }).reduce(function (s, x) { return s + x.amt; }, 0);
+    if (dr !== cr) return { error: '차변 합(' + dr + ')과 대변 합(' + cr + ')이 달라 카드를 세우지 않습니다.' };
+    const dict = (function () { try { return (bkwt_dict_().accounts || []); } catch (e) { return []; } })();
+    const nm = function (cd) { const hit = dict.filter(function (a) { return String(a[0]).indexOf(cd) === 0; })[0]; return hit ? hit[1] : '(계정표에 없음)'; };
+    const cl = String(params.client || '').slice(0, 60);
+    return { action: { type: 'confirm_action', label: spec.label, summary: cl + ' 위하고 일반전표입력 ' + ym + '-' + ('0' + day).slice(-2) + '에 전표를 넣습니다(합계 ' + dr.toLocaleString() + '원 — 위하고에 보이는 달이 다르면 넣지 않음):\n' + ls.map(function (x) { return x.side + ' ' + x.code + ' ' + nm(x.code) + ' ' + x.amt.toLocaleString() + (x.memo ? ' 「' + x.memo + '」' : ''); }).join('\n'), gasAction: spec.gas, payload: { client: cl, ym: ym, day: day, lines: ls } } };
+  }
+  if (input.action === 'wehago_send') {
+    const sqs = (Array.isArray(params.sq) ? params.sq : [params.sq]).map(function (x) { return String(x == null ? '' : x).replace(/[^0-9]/g, '').slice(0, 12); }).filter(Boolean);
+    const uniq = sqs.filter(function (x, i) { return sqs.indexOf(x) === i; });
+    if (!uniq.length) return { error: '보낼 줄이 없습니다 — sq(통장 줄 일련번호, wehago action=acctPlan·screen에서 본 값)를 주라.' };
+    if (uniq.length > 20) return { error: '한 번에 20줄까지만 보냅니다(지금 ' + uniq.length + '줄) — 나눠서 제안하라.' };
+    const cl = String(params.client || '').slice(0, 60);
+    const note = String(params.note || '').slice(0, 600);
+    return { action: { type: 'confirm_action', label: spec.label, summary: cl + ' 위하고 통장 ' + uniq.length + '줄(일련번호 ' + uniq.join(', ') + ')을 전표전송합니다 — 위하고 장부에 전표가 생깁니다. 계정이 없거나 확정가능이 아닌 줄이 있으면 하나도 보내지 않습니다.' + (note ? '\n' + note : ''), gasAction: spec.gas, payload: { client: cl, sq: uniq } } };
+  }
+  if (input.action === 'wehago_acct') {
+    const rws = (Array.isArray(params.rows) ? params.rows : []).map(function (x) { x = x || {}; return { sq: x.sq != null ? String(x.sq).replace(/[^0-9]/g, '').slice(0, 12) : '', date: String(x.date || '').replace(/[^0-9]/g, '').slice(0, 8), title: String(x.title || '').slice(0, 40), amt: Number(String(x.amt == null ? '' : x.amt).replace(/[^0-9.]/g, '')) || 0, code: String(x.code || '').replace(/[^0-9]/g, '').slice(0, 5) }; }).filter(function (x) { return x.code.length >= 3 && (x.sq || (x.date && x.title)); }).slice(0, 50);
+    if (!rws.length) return { error: '넣을 줄이 없습니다 — rows마다 sq(또는 date·title·amt)와 code(계정 앞 세 자리)를 주라. wehago action=acctPlan으로 먼저 본다.' };
+    const dict = (function () { try { return (bkwt_dict_().accounts || []); } catch (e) { return []; } })();
+    const nm = function (cd) { const hit = dict.filter(function (a) { return String(a[0]).indexOf(cd) === 0; })[0]; return hit ? hit[1] : '(계정표에 없음)'; };
+    const cl = String(params.client || '').slice(0, 60);
+    const lines = rws.map(function (x) { return (x.date ? x.date.slice(4, 6) + '-' + x.date.slice(6, 8) + ' ' : '') + x.title + (x.amt ? ' ' + x.amt.toLocaleString() : '') + ' → ' + x.code + ' ' + nm(x.code); });
+    return { action: { type: 'confirm_action', label: spec.label, summary: cl + ' 위하고 통장 ' + rws.length + '줄에 상대계정을 넣습니다(전표전송은 하지 않음 — 넣은 뒤에도 바꿀 수 있음):\n' + lines.slice(0, 30).join('\n') + (lines.length > 30 ? '\n…외 ' + (lines.length - 30) + '줄' : ''), gasAction: spec.gas, payload: { client: cl, rows: rws }, kind: input.action } };
   }
   if (input.action === 'case_update') payload = Object.assign({}, params, { _by: '넥스' }); // [2026.10.29 쓰는 문 하나] 세무사님이 [실행]을 누른 넥스 제안 — 장부에 넥스 값으로
   // [2026.11.12 2차 ② 계획서 ①] 서식 PDF — 저장된 계산이 있어야 제안이 선다(카드 글은 서버가 만든다)
@@ -1310,6 +1346,7 @@ const JOB_AI_TOOLS_ = [
       + 'case_update{id, 바꿀 항목들…}(작업관리 사건 필드: 상태·법정일·처리방향·처리대상·개요·사건개요(JSON 문자열) 등; 폴더ID·고객ID 등 연결정보는 못 바꿈) / '
       + 'memo_save{content}(메모 저장 창을 열어 사용자가 저장 위치를 고름) / blog_naver{content}·blog_google{content}(블로그 글 전문 — 공개 발행이므로 내용을 summary에 요약) / '
       + 'eum_draft{pid, text}(이음챗 고객 대화방 입력칸에 네가 쓴 답 초안을 넣는다 — 보내기는 세무사님이 고쳐서 누르신다. 고객에게 바로 보내는 길은 없다. pid는 job_lookup kind=eumchat으로 먼저 본다) / '
+      + 'wehago_jnl{client, ym:"2026-01", day, lines:[{side:차변|대변, code, amt, memo}]}(위하고 일반전표입력에 직접 전표를 넣자고 제안 — 차변 합 = 대변 합일 때만, 한 번에 10줄까지, 위하고에 보이는 달이 ym과 다르면 넣지 않음, 세무사님 [실행]으로만) · wehago_send{client, sq:[일련번호…]}(위하고 통장 줄 전표전송을 제안 — 세무사님 [실행]으로만 보내고, 계정이 들어간 확정가능 줄만·한 번에 20줄까지) · wehago_acct{client, rows:[{sq, date, title, amt, code}]}(위하고 통장 미추천 줄에 상대계정을 넣자고 제안 — rows는 wehago action=acctPlan 결과 그대로에 code(계정 앞 세 자리, wehago action=account로 확인)만 정해 넣는다. 세무사님이 정해 주신 계정이나 acctPlan의 안(sug)만 쓰고 짐작으로 채우지 않는다. [실행]을 누르면 그 PC 위하고에서 한 줄씩 넣고 다시 조회해 확인하며, 전표전송은 하지 않는다. 지금은 쓰기 시험 거래처에서만 된다) / '
       + 'eum_summary{caseId, summary, range(선택: 「11-28~12-01」처럼 요약한 대화 기간)}(이음챗 대화를 상담 요약으로 정리해 달라시면 — 그 사건 의뢰서 맨 앞 「## 상담기록(날짜 · 이음챗)」에 남긴다. 대화는 job_lookup kind=eumchat caseId로 읽고, 대화에 없는 사실을 덧붙이지 않는다) / '
       + 'receipt_sms{fileId(선택),고객명(선택)}(「1 상담사건」 폴더의 현금영수증 PDF를 고객에게 사진 문자로 보내는 창 — fileId를 주면 그 영수증 미리 보기로 바로 열림. 보내는 순간 수금관리에 적히고 받는 번호는 고객관리에 남는다. 단순 상담 고객에게 영수증을 보내 달라시면 이것) / '
       + 'mail_attach_save{messageId, indexes(선택: 첨부 번호 목록, 없으면 전부), caseId 또는 folderId}(메일 첨부를 사건 폴더에 넣음 — messageId·첨부 번호·맞는 사건 후보는 job_lookup kind=mail_read로 먼저 본다) / '
@@ -1418,12 +1455,12 @@ const JOB_AI_TOOLS_ = [
   {
     name: 'wehago',
     description: '위하고(WEHAGO T · Smart A 10)를 부리는 도구(토큰 0) — 장부·전표·급여·결산·조정·신고서처럼 위하고에 있는 기능은 넥스가 다시 만들지 않고, 세무사님 PC 크롬에 늘 켜 둔 위하고 화면을 이 도구로 열고 읽는다(손은 크롬 확장프로그램 NX 커넥터 1.9.0 — 위하고 서버를 직접 두드리지 않고 화면만 다룸). '
-      + '지금은 1단계 — 읽기만 된다(위하고에 적기·저장·전송은 아직 없음. 전표전송·마감·신고 같은 일은 세무사님께 「아직 손으로」라고 그대로 말한다). 위하고 화면 891개의 생김새(조회 조건·안쪽 탭·단추와 그 등급·표의 칸)는 화면 사전에 있다 — 모르는 화면을 짐작하지 말고 find로 먼저 본다. '
+      + '이 도구는 읽기만 한다. 통장 미추천 줄에 계정을 넣는 것은 action=acctPlan으로 미추천 줄과 안을 본 뒤 job_propose_action wehago_acct 카드로 제안한다(세무사님 [실행], 지금은 쓰기 시험 거래처만). 전표전송·마감·신고 같은 일은 세무사님께 「아직 손으로」라고 그대로 말한다. 위하고 화면 891개의 생김새(조회 조건·안쪽 탭·단추와 그 등급·표의 칸)는 화면 사전에 있다 — 모르는 화면을 짐작하지 말고 find로 먼저 본다. '
       + 'action — 위하고를 건드리지 않는 것: status(마지막으로 읽어 둔 수임처·미처리 건수, 먼저 이것부터) · find(q=화면 이름 일부나 code → 갈래·code·조회 조건·고르기 칸 선택지·안쪽 탭·단추〔읽기|쓰기|승인〕·표의 칸) · flow(q=일 이름: 부가가치세·원천세·급여·4대보험·연말정산·결산·장부 → 그 일에 쓰는 화면과 차례, q 없으면 목록) · account(q=계정과목 이름이나 코드 → 위하고 기본 계정과목). '
       + '위하고를 읽는 것: clients(수임처 목록과 자동전표 미처리 건수 통장·계산서·카드·현금 → 거래처 대장 「위하고 미처리」 칸) · dash(대시보드 신고현황·오늘할일 — 위하고가 세어 둔 신고 진행 수) · agent(name 수임처의 수임처관리 「기본정보·수임정보관리」 칸: 업종·개업일·수임일·기장대행료·세무조정료 등. fill=true면 거래처 대장의 빈칸만 그 값으로 채움(잠정) — 세무사님이 채우라고 하실 때만. name 없으면 수임처 이름 목록) · open(name 또는 bno로 그 수임처의 part=회계|급여|조정 창을 열고 첫 화면을 읽음) · menu(연 창의 차림표) · screen(code로 그 화면을 열고 읽음. tab=안쪽 탭 이름, conds={조건 이름: 값}을 주면 그 탭·조건으로 조회해 읽는다 — 고르기 칸은 선택지 글의 일부(예: {"전표상태":"미추천"}), 글 칸은 글. 날짜 칸은 위하고가 받지 않아 넣지 못하니 지금 기간 그대로 읽고 줄의 날짜로 거른다) · read(지금 열린 화면을 다시 읽음, tab·conds 같음) · save(지금 열린 화면의 표를 name 거래처 폴더 「위하고 꺼낸 것」에 CSV로 — 첫 줄에 화면·탭·조건·읽은 때. 넥스 쪽 저장일 뿐 위하고는 그대로). '
       + '읽은 결과 read = {title, text(화면 글), tables, buttons, dialogs(떠 있는 알림창), closed(커넥터가 「취소」·「닫기」로 닫은 알림창 글), conds(조회 조건과 지금 값), tabs(안쪽 탭 — ▶가 켜진 탭), head·fn(머리 단추·기능 차림표 — 이름~등급), note(못 넣은 조건 등), grids(표 속 줄 — 표마다 cols·rows·total·shown. 줄이 더 필요하면 rows를 키우고(400까지), 전부는 save로)}. need:login이면 위하고 로그인이 풀린 것 — 비밀번호는 도구가 넣지 않으니 세무사님께 위하고 창에서 로그인해 달라고 전한다. '
       + '그 PC 크롬에 위하고가 로그인되어 있고 커넥터가 깔려 있으면 된다(넥스 화면은 없어도 됨) — 안 되면 받은 안내를 그대로 전한다. 차례: status → (모르면) flow·find → open → screen(tab·conds) → read/save. 읽은 숫자는 화면에 있는 그대로만 옮기고 짐작으로 채우지 않는다.',
-    input_schema: { type: 'object', properties: { action: { type: 'string', enum: ['status', 'find', 'flow', 'account', 'clients', 'dash', 'agent', 'open', 'menu', 'screen', 'read', 'save'] }, q: { type: 'string', description: 'find·flow·account에서 찾을 말' }, rows: { type: 'number', description: '표 속 줄을 몇 줄까지 받을지(기본 60, 400까지)' }, name: { type: 'string', description: '수임처 이름(위하고 목록에 보이는 그대로)' }, bno: { type: 'string', description: '사업자등록번호(같은 이름이 둘이면)' }, part: { type: 'string', enum: ['회계', '급여', '조정'] }, code: { type: 'string', description: '화면 코드(find·menu 결과의 code)' }, tab: { type: 'string', description: 'screen·read에서 고를 안쪽 탭 이름' }, conds: { type: 'object', description: 'screen·read에서 넣을 조회 조건 {조건 이름: 값} — 고르기 칸·글 칸만' }, fill: { type: 'boolean', description: 'agent에서 거래처 대장 빈칸을 채울지' }, max: { type: 'number', description: '화면 글 최대 글자(기본 5000)' } }, required: ['action'] }
+    input_schema: { type: 'object', properties: { action: { type: 'string', enum: ['status', 'find', 'flow', 'account', 'clients', 'dash', 'agent', 'open', 'menu', 'screen', 'read', 'save', 'acctPlan'] }, q: { type: 'string', description: 'find·flow·account에서 찾을 말' }, rows: { type: 'number', description: '표 속 줄을 몇 줄까지 받을지(기본 60, 400까지)' }, name: { type: 'string', description: '수임처 이름(위하고 목록에 보이는 그대로)' }, bno: { type: 'string', description: '사업자등록번호(같은 이름이 둘이면)' }, part: { type: 'string', enum: ['회계', '급여', '조정'] }, code: { type: 'string', description: '화면 코드(find·menu 결과의 code)' }, tab: { type: 'string', description: 'screen·read에서 고를 안쪽 탭 이름' }, conds: { type: 'object', description: 'screen·read에서 넣을 조회 조건 {조건 이름: 값} — 고르기 칸·글 칸만' }, fill: { type: 'boolean', description: 'agent에서 거래처 대장 빈칸을 채울지' }, max: { type: 'number', description: '화면 글 최대 글자(기본 5000)' } }, required: ['action'] }
   },
   {
     name: 'biz_pay_collect',
