@@ -1939,6 +1939,7 @@ function dispatchClientAction0_(body) {
   if (body.action === 'bkwt_flow') return jsonResponse(bkwt_flow_(body.q));
   if (body.action === 'bkwt_key') return jsonResponse(bkwt_key_(body)); // [2026-12-08 커넥터 직통] 넥스 화면(로그인 뒤)이 커넥터에 심을 열쇠를 받음
   if (body.action === 'bkwt_done') return jsonResponse(bkwt_done_(body)); // 넥스가 건 위하고 일감의 답(넥스 창이 커넥터로 하고 돌려줌)
+  if (body.action === 'bkvat_wh') return jsonResponse(bkvat_whApi_(body)); // [2026-12-09 위하고 4단계] 위하고 부가세신고서 읽은 칸 → 진행판 세액·넥스 계산과 맞대기(BizVatJob.js)
   if (body.action === 'bktb_scan') return jsonResponse(bktb_scan_(body)); // [2026-12-04 위하고 심층] 위하고 합계잔액시산표 결산 점검(BookkeepClose.js)
   if (body.action === 'followup_answer') return jsonResponse(followupChange_(body, 'answer')); // [2026.11.12] 세무사님 [답 적기] — 항목 아래 💬 대화 줄로 저장(세무사님 "일방통행이네, 내가 의견개진할 방법이 없는데?")
   // [2026.10.20] 설정 › 시스템 관리 탭 — 시스템이 읽는 지침 파일 목록·새 업무관리자 지침(SysAdmin.js)

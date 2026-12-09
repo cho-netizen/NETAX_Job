@@ -57,6 +57,65 @@ function bkvat_mergeFlag_(check, flag) {
   if (flag) parts.push(flag);
   return parts.join(' / ').slice(0, 1000);
 }
+// ============================================================
+// [2026-12-09 위하고 4단계 부가세] 위하고 부가가치세신고서(SAVF0101)를 커넥터가 기간 골라 조회해 읽은 칸 → 진행판 줄 「세액(서류에서 읽음)」·넥스 계산 세액과 맞대기
+//  읽기만(저장·마감·불러오기 단추는 안 누름). 신고서는 위하고 것 — 넥스는 결과를 받아 진행판·검토에 쓴다(계획서 4단계 「신고서 화면 작성·넥스 계산과 맞대기」의 맞대기 몫).
+// ============================================================
+// 진행판 기간 글 → 위하고 기간: 「2026-1기(1~6월)」·「2025-2기(7~12월)」·「2026-1기 예정(1~3월)」·「2025년(1~12월)」
+function bkvat_whRange_(period) {
+  var m = /^(\d{4})\D.*\((\d{1,2})~(\d{1,2})월\)/.exec(String(period || '')); if (!m) return null;
+  var y = +m[1], a = +m[2], b = +m[3], last = new Date(y, b, 0).getDate();
+  var p2 = function (n) { return ('0' + n).slice(-2); };
+  return { from: y + '-' + p2(a) + '-01', to: y + '-' + p2(b) + '-' + p2(last) };
+}
+// 위하고 신고서 줄 → 넥스가 쓰는 몇 줄(매출세액·매입세액·납부세액·경감공제·예정고지·차가감 납부할 세액)
+function bkvat_whLines_(rows) {
+  rows = Array.isArray(rows) ? rows : []; var o = {};
+  var by = function (re) { return rows.filter(function (r) { return re.test(String(r.label || '')); }); };
+  var t9 = rows.filter(function (r) { return r.code === '㉮'; })[0], t18 = rows.filter(function (r) { return r.code === '㉯'; })[0], t30 = rows.filter(function (r) { return r.code === '㉰'; })[0];
+  if (t9) { o.매출과세표준 = t9.amt; o.매출세액 = t9.tax; }
+  if (t18) o.매입세액 = t18.tax;
+  if (t30) o.납부세액 = t30.tax;
+  var red = rows.filter(function (r) { return r.code === '㉱'; })[0]; if (red) o.경감공제 = red.tax;
+  var pre = by(/^예정고지세액$/)[0]; if (pre) o.예정고지 = pre.tax;
+  var fin = by(/차가감/)[0]; if (fin) o.차가감납부할세액 = fin.tax;
+  return o;
+}
+// body: { key: 진행판 부가세 줄, wh: 커넥터 vat 결과 {period, closed, rows}, by }
+function bkvat_fromWh_(body) {
+  var key = bk_str_(body && body.key, 200), wh = (body && body.wh) || {};
+  if (!key) return { ok: false, error: '진행판 줄이 정해지지 않았습니다' };
+  var lines = bkvat_whLines_(wh.rows);
+  if (lines.차가감납부할세액 == null && lines.납부세액 == null) return { ok: false, error: '위하고 신고서에서 납부할 세액 칸을 읽지 못했습니다' + (wh.period ? '(' + wh.period + ')' : '') };
+  var final = lines.차가감납부할세액 != null ? lines.차가감납부할세액 : lines.납부세액;
+  var book = bk_book_(), x = bkcal_rows_(book).filter(function (r) { return r.key === key; })[0];
+  if (!x) return { ok: false, error: '진행판에 그 줄이 없습니다' };
+  if (!/부가가치세/.test(x.tax)) return { ok: false, error: '부가가치세 줄이 아닙니다(' + x.tax + ')' };
+  var file = null;
+  if (x.fid) { try {
+    var folder = DriveApp.getFolderById(x.fid), name = '위하고_부가세신고서_' + String(x.period).replace(/[^\w가-힣~-]/g, '') + '.json';
+    var txt = JSON.stringify({ 읽은때: new Date().toISOString(), 읽은이: String(body.by || '세무사님'), 위하고기간: wh.period || '', 마감: !!wh.closed, 요약: lines, 줄: (wh.rows || []).slice(0, 80) }, null, 1);
+    var it = folder.getFilesByName(name); if (it.hasNext()) { file = it.next(); file.setContent(txt); } else file = folder.createFile(name, txt, MimeType.PLAIN_TEXT);
+  } catch (e) {} }
+  var out = withLock_(15000, function () {
+    var b2 = bk_book_(), sh = bkcal_tab_(b2), y = bkcal_rows_(b2).filter(function (r) { return r.key === key; })[0];
+    if (!y) return { ok: false, error: '진행판에 그 줄이 없습니다' };
+    y.amt = String(final);
+    var note = '위하고 신고서' + (wh.closed ? '(마감)' : '(작성 중)') + ' ' + Number(final).toLocaleString('ko-KR') + '원';
+    y.read = [note].concat(String(y.read || '').split(' / ').filter(function (s) { return s && s.indexOf('위하고 신고서') !== 0; })).join(' / ').slice(0, 1000);
+    if (wh.closed && BKCAL_STAGES_.indexOf(y.stage) < BKCAL_STAGES_.indexOf('신고') && BKCAL_DONE_.indexOf(y.stage) === -1) y.stage = '신고';
+    var flag = bkvat_compare_(y);
+    y.check = bkvat_mergeFlag_(y.check, flag);
+    y.updated = bk_today_(); y.by = String(body.by || '세무사님');
+    var at = y._row; delete y._row; bkcal_put_(sh, at, y);
+    return { ok: true, row: y, flag: flag };
+  });
+  if (out && out.ok) { out.lines = lines; out.final = final; out.closed = !!wh.closed; out.period = wh.period || ''; if (file) out.fileUrl = file.getUrl();
+    if (out.flag) { try { if (typeof awNoticeAdd_ === 'function') awNoticeAdd_('기장 검토', out.flag, '', 'bkvat|' + key); } catch (e) {} } }
+  return out;
+}
+// 화면 진행판 「위하고 신고서」 단추 — 화면이 커넥터로 읽은 결과를 넘김(넥스 안 거침)
+function bkvat_whApi_(body) { return bkvat_fromWh_({ key: body && body.key, wh: body && body.wh, by: '세무사님' }); }
 // 다시 열기 — 기간 폴더의 저장 파일
 function bkvat_load_(body) {
   var key = bk_str_(body && body.key, 200), book = bk_book_(), x = bkcal_rows_(book).filter(function (r) { return r.key === key; })[0];
