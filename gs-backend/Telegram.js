@@ -319,6 +319,12 @@ function tg_handleUpdate_(u) {
       if (br.ok && cq.message) { try { tg_api_('editMessageReplyMarkup', { chat_id: cq.message.chat.id, message_id: cq.message.message_id, reply_markup: { inline_keyboard: [[{ text: '✔ ' + String(br.text || '').slice(0, 30), callback_data: 'na' }]] } }); } catch (e) {} }
       return { bk: br.ok };
     }
+    if (parts[0] === 'fl') { // [2026-12-09 위하고 7단계 뒤쪽] 신고 승인 카드 [신고]/[보류] — WehagoFile.js
+      var fr = typeof bkfile_tgButton_ === 'function' ? bkfile_tgButton_(parts) : { ok: false, text: '신고 승인 길이 없습니다' };
+      tg_api_('answerCallbackQuery', { callback_query_id: cq.id, text: String(fr.text || '').slice(0, 190), show_alert: !fr.ok });
+      if (fr.ok && cq.message) { try { tg_api_('editMessageReplyMarkup', { chat_id: cq.message.chat.id, message_id: cq.message.message_id, reply_markup: { inline_keyboard: [[{ text: '✔ ' + String(fr.text || '').slice(0, 30), callback_data: 'na' }]] } }); } catch (e) {} }
+      return { file: fr.ok };
+    }
     if (parts[0] === 'sv') { // [2026-12-03 셀프혁신] 고칠 준비 [반영]/[보류] — SelfInnov.js
       var sr = typeof sv_tgButton_ === 'function' ? sv_tgButton_(parts, cq, chat) : { ok: false, text: '셀프혁신이 없습니다' };
       tg_api_('answerCallbackQuery', { callback_query_id: cq.id, text: sr.text, show_alert: !sr.ok });

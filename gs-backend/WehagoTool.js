@@ -109,6 +109,9 @@ function bkwt_conn_(body) {
   var cache = CacheService.getScriptCache(), op = String(body.op || 'poll');
   try { cache.put('bkwt_conn_seen', String(Date.now()), 90); } catch (e) {}
   if (op === 'done') { var did = String(body.id || ''); if (/^whautodash/.test(did)) { var dr = body.result || {}; return dr.ok && dr.dash ? bkwt_dashSave_({ dash: dr.dash, who: 'GAS(저절로)' }) : { ok: true, skipped: true }; } return /^whauto/.test(did) ? bkwt_autoDone_(body) : bkwt_done_({ id: body.id, result: body.result }); }
+  if (op === 'apv') return typeof bkap_claim_ === 'function' ? bkap_claim_(body.id, String(body.what || ''), body.name) : { ok: false, error: '승인 표 길 없음' }; // [12-09 7단계 뒤쪽] 커넥터가 누르기 직전 승인 표를 받아 감(한 번만)
+  if (op === 'efres') return typeof bkfile_result_ === 'function' ? bkfile_result_(body.result || {}) : { ok: false };
+  if (op === 'clres') return typeof bkclose_result_ === 'function' ? bkclose_result_(body.result || {}) : { ok: false };
   if (op !== 'poll') return { ok: false, error: '모르는 동작' };
   if (!bkwt_pending_()) { var auto = bkwt_autoDue_(); if (auto) return { ok: true, job: auto }; if (cache.get('bkwt_auto_dash')) { try { cache.remove('bkwt_auto_dash'); } catch (e) {} return { ok: true, job: { id: 'whautodash' + Date.now(), op: 'dash', auto: 1 } }; } } // 걸린 일감이 없을 때만 저절로 읽기 차례를 본다
   // 낮(7~23시)에는 일감이 걸릴 때까지 15초까지 기다렸다 답한다(넥스가 시킨 일을 몇 초 안에 받게). 밤에는 바로 답한다.

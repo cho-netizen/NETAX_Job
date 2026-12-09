@@ -234,6 +234,7 @@
         if (b.getAttribute('data-act') === 'whinc') bkincWh_(tr.getAttribute('data-key'), b); // [2026-12-09 위하고 6단계 조정] 종합소득세신고서 읽어 맞대기
         if (b.getAttribute('data-act') === 'whwht') bkwhtWh_(tr.getAttribute('data-key'), b); // [2026-12-09 위하고 4단계] 원천세신고서 불러와 읽어 맞대기
         if (b.getAttribute('data-act') === 'whvat') bkvatWh_(tr.getAttribute('data-key'), b); // [2026-12-09 위하고 4단계] 부가세신고서 읽어 맞대기
+        if (b.getAttribute('data-act') === 'whclose') bkcloseWh_(tr.getAttribute('data-key'), b); // [2026-12-09 위하고 6단계 결산] 결산자료입력 읽기·승인
         if (b.getAttribute('data-act') === 'filechk') bkfileChk_(tr.getAttribute('data-key'), b); // [2026-12-09 위하고 7단계 신고] 신고 점검(읽기만)
         if (b.getAttribute('data-act') === 'close') bktbScan_(tr.getAttribute('data-key'), b); // [2026-12-04 위하고 심층] 결산 점검
         if (b.getAttribute('data-act') === 'vat') { window.nxBzFromTab_ = BKB_.tab; window.nxBzWantKey_ = tr.getAttribute('data-key'); if (typeof goToView_ === 'function') goToView_('bizcalc'); } // [2026-12-03 B 부가세] 세액계산을 이 줄로
@@ -780,6 +781,7 @@
         + '<div class="bk-meta" style="margin-top:6px; font-weight:700; color:' + (r.ready ? '#2e7d32' : '#c62828') + ';">' + bkEsc_(r.안내) + '</div>'
         + '<div style="margin-top:6px; display:flex; gap:6px; flex-wrap:wrap;">'
         + (r.ready && BKFILE_KIND_[r.code] ? '<button type="button" class="ghost-btn sm" data-file-prep="1" title="이 PC 위하고 ' + bkEsc_(r.screen) + ' 화면에서 기간·수임처를 골라 조회하고 이 거래처 줄만 체크한 뒤 제작 창까지 열고 멈춥니다 — 비밀번호·검증·제출·인증서 암호는 세무사님이 직접">신고 준비</button>' : '')
+        + (r.ready && r.code === 'SAVQ0101' ? '<button type="button" class="ghost-btn sm" data-file-apv="1" title="위하고 제작 창에 변환파일 비밀번호를 넣으신 뒤 누르세요 — 10분 안 한 번 쓰는 승인 표를 만들고, 커넥터가 「홈택스 자동 전자신고」 → 「전자파일 검증」 → 「전자파일 제출」을 누릅니다. 인증서 암호는 세무사님이 넣으십니다">신고 승인</button>' : '')
         + (r.code === 'SAVQ0101' ? '<button type="button" class="ghost-btn sm" data-file-state="1" title="위하고 부가가치세전자신고 목록에서 이 거래처 신고상태(제작완료·검증완료·제출확인 등)를 읽어 진행판에 적습니다 — 읽기만">신고상태 읽기</button>' : '')
         + (r.ready ? '<button type="button" class="ghost-btn sm" data-file-open="' + bkEsc_(key) + '" title="이 PC 위하고에서 이 거래처 ' + bkEsc_(r.screen) + ' 화면을 열기만 합니다 — 제작·제출은 누르지 않습니다">위하고 ' + bkEsc_(r.screen) + ' 화면 열기</button>' : '')
         + '</div><div id="bkfileNote" class="bk-meta" style="margin-top:6px;"></div>';
@@ -789,6 +791,7 @@
       var pb = document.querySelector('[data-file-prep]'), sb = document.querySelector('[data-file-state]');
       if (pb) pb.addEventListener('click', function(){ bkfileWh_(key, pb, true); });
       if (sb) sb.addEventListener('click', function(){ bkfileWh_(key, sb, false); });
+      var ab = document.querySelector('[data-file-apv]'); if (ab) ab.addEventListener('click', function(){ bkfileApv_(key, ab); });
     }).catch(function(e){ btn.disabled = false; toast(bkErr_(e)); });
   }
   // [2026-12-09 위하고 7단계 신고] 부가세 「신고 준비」(커넥터 efile — 제작 창까지 열고 멈춤)·「신고상태 읽기」(efstat → bkfile_state).
@@ -814,11 +817,62 @@
         if (st && /^(제작|검증|제출)(오류|완료|확인)$|^제작안함$/.test(st)) callGas('bkfile_state', { key: key, state: st }).then(function(s){ if (s && s.ok && s.row) { x.read = s.row.read; x.stage = s.row.stage; bkbRender_(bkbToday_()); } }).catch(function(){});
         if (!v || !v.ok) throw new Error((v && v.error) || '위하고 전자신고 목록을 읽지 못함');
         btn.disabled = false;
-        if (prep && K.kind === 'vat') say('위하고 「전자신고 파일 제작」 창을 열어 두었습니다(지금 신고상태: ' + bkEsc_(st || '모름') + '). 위하고 창에서 <b>변환파일 비밀번호</b>를 넣고 「홈택스 자동 전자신고」 → 「전자파일 검증」 또는 「전자파일 제출」을 누른 뒤 인증서 암호를 넣으시면 됩니다. 마치시면 「신고상태 읽기」를 누르세요.', '#2e7d32');
+        if (prep && K.kind === 'vat') callGas('bkfile_card', { key: key }).catch(function(){}); // [12-09 7단계 뒤쪽] 텔레그램에 [신고]/[보류] 카드
+        if (prep && K.kind === 'vat') say('위하고 「전자신고 파일 제작」 창을 열어 두었습니다(지금 신고상태: ' + bkEsc_(st || '모름') + '). 위하고 창에서 <b>변환파일 비밀번호</b>를 넣으신 뒤 아래 「신고 승인」(또는 텔레그램 [신고])을 누르시면 커넥터가 「홈택스 자동 전자신고」 → 「전자파일 검증」 → 「전자파일 제출」을 누릅니다. 인증서 창이 뜨면 암호를 넣어 주세요. 직접 누르셔도 됩니다 — 마치시면 「신고상태 읽기」.', '#2e7d32');
         else if (prep && K.kind === 'wht') say('위하고 「전자신고 파일 제작」 창을 열어 두었습니다. 위하고 창에서 <b>변환파일 비밀번호</b>를 넣고 「전자신고 파일 제작」을 누른 뒤 홈택스에서 그 파일로 신고하시면 됩니다. 위하고 원천 화면에는 신고상태 칸이 없어, 마치시면 진행판 단계를 「신고」로 바꿔 주세요.', '#2e7d32');
         else if (prep) say('위하고 「데이터 제작」 창을 열어 두었습니다. 위하고 창에서 <b>전자신고암호</b>를 넣고 「파일저장」을 누른 뒤 홈택스에서 그 파일로 신고하시면 됩니다. 위하고 이 화면에는 신고상태 칸이 없어, 마치시면 진행판 단계를 「신고」로 바꿔 주세요.', '#2e7d32');
         else say('위하고 신고상태: <b>' + bkEsc_(st || '목록에 없음') + '</b>' + (st === '제출확인' ? ' — 진행판 단계를 「신고」로 두었습니다. 실제 접수는 홈택스 신고현황에서도 확인하세요.' : ''), st === '제출확인' ? '#2e7d32' : '');
       })
+      .catch(function(e){ btn.disabled = false; say(bkEsc_((e && e.message) || e), '#c62828'); });
+  }
+  // [2026-12-09 위하고 7단계 뒤쪽] 신고 승인 — 서버가 신고 점검을 다시 보고 승인 표(10분·한 번)를 만들면 커넥터 efsubmit이 그 표를 받아 간 뒤에만 누른다(WehagoFile.js)
+  function bkfileApv_(key, btn){
+    var x = BKB_.rows.filter(function(o){ return o.key === key; })[0]; if (!x) return;
+    var note = document.getElementById('bkfileNote'), say = function(t, c){ if (note) { note.style.color = c || ''; note.innerHTML = t; } };
+    if (!confirm(x.name + ' ' + x.period + ' ' + x.tax + ' — 위하고에서 검증 뒤 홈택스로 제출합니다(되돌릴 수 없음). 위하고 제작 창에 변환파일 비밀번호를 넣으셨나요? 제출할까요?')) return;
+    btn.disabled = true; say('승인 표를 만드는 중…');
+    callGas('bkfile_approve', { key: key }).then(function(a){
+      if (!a || !a.ok) throw new Error((a && a.error) || '승인 표를 만들지 못함');
+      say('승인 표를 받았습니다 — 커넥터가 위하고에서 「홈택스 자동 전자신고」를 누릅니다…');
+      return bkWh_('efsubmit', { kind: a.kind, apv: a.apv, key: key });
+    }).then(function(v){
+      btn.disabled = false;
+      if (!v || !v.ok) throw new Error((v && v.error) || '커넥터가 누르지 않았습니다');
+      say(bkEsc_(v.note || '누르기 시작') + ' 진행은 텔레그램과 이 줄의 읽은 칸에 남습니다.', '#2e7d32');
+    }).catch(function(e){ btn.disabled = false; say(bkEsc_((e && e.message) || e), '#c62828'); });
+  }
+  // [2026-12-09 위하고 6단계 결산] 결산자료입력(SACL0101) 읽기 → 진행판(읽기만) / 전표추가·마감후이월은 승인 표 뒤 커넥터가 누름
+  function bkcloseWh_(key, btn){
+    var x = BKB_.rows.filter(function(o){ return o.key === key; })[0]; if (!x) return;
+    if (typeof bkWh_ !== 'function') { toast('위하고 도구를 불러오지 못했습니다 — 화면을 새로 고침해 주세요.'); return; }
+    var o = null; for (var i = 0; i < BK_.rows.length; i++) if (BK_.rows[i].id === x.bid) { o = BK_.rows[i]; break; }
+    btn.disabled = true; bkbOut_('위하고 결산', '<div class="bk-meta">' + bkEsc_(x.name) + ' 위하고 결산자료입력을 여는 중…(30초쯤)</div>');
+    bkWh_('open', { name: x.name, bno: (o && o.bno) || '', part: '회계' })
+      .then(function(r){ if (!r || r.ok === false) throw new Error((r && r.error) || '위하고 회계 창을 열지 못함'); return bkWh_('screen', { code: 'SACL0101', rows: 200, max: 400 }); })
+      .then(function(s){ if (!s || s.ok === false) throw new Error((s && s.error) || '결산자료입력 화면을 열지 못함'); return callGas('bkclose_wh', { key: key, name: x.name, read: s.read || s }); })
+      .then(function(r){
+        btn.disabled = false; if (!r || !r.ok) throw new Error((r && r.error) || '결산자료입력을 읽지 못함');
+        if (r.saved) { x.read = (r.message || '') + (x.read ? ' / ' + x.read : ''); }
+        var rows = (r.adj || []).slice(0, 40).map(function(a){ return '<tr><td>' + bkEsc_(a.item) + '</td><td style="text-align:right">' + Number(a.adj).toLocaleString('ko-KR') + '</td><td style="text-align:right">' + Number(a.total).toLocaleString('ko-KR') + '</td></tr>'; }).join('');
+        bkbOut_('위하고 결산', '<div class="bk-meta">' + bkEsc_(r.message) + '</div>'
+          + (rows ? '<table class="bk-tbl" style="margin-top:6px"><tr><th>과목</th><th>결산정리</th><th>결산금액</th></tr>' + rows + '</table>' : '')
+          + '<div style="margin-top:6px; display:flex; gap:6px; flex-wrap:wrap;"><button type="button" class="ghost-btn sm" data-cl="closeadd" title="10분 안 한 번 쓰는 승인 표를 만들고 커넥터가 위하고 결산자료입력의 「전표추가」를 누릅니다">결산 전표추가 승인</button><button type="button" class="ghost-btn sm" data-cl="yearclose" title="10분 안 한 번 쓰는 승인 표를 만들고 커넥터가 위하고 마감후이월의 「마감」을 누릅니다 — 결산 전표추가를 마친 뒤에만">마감후이월 승인</button></div><div id="bkcloseNote" class="bk-meta" style="margin-top:6px;"></div>');
+        Array.prototype.forEach.call(document.querySelectorAll('[data-cl]'), function(b2){ b2.addEventListener('click', function(){ bkcloseApv_(key, b2.getAttribute('data-cl'), b2); }); });
+      }).catch(function(e){ btn.disabled = false; bkbOut_('위하고 결산', '<div class="bk-meta" style="color:#c62828">' + bkEsc_((e && e.message) || e) + '</div>'); });
+  }
+  function bkcloseApv_(key, op, btn){
+    var x = BKB_.rows.filter(function(o){ return o.key === key; })[0]; if (!x) return;
+    var note = document.getElementById('bkcloseNote'), say = function(t, c){ if (note) { note.style.color = c || ''; note.innerHTML = t; } };
+    var nm = op === 'closeadd' ? '결산 전표추가' : '마감후이월 마감';
+    if (!confirm(x.name + ' — 위하고에서 「' + nm + '」을 누릅니다(위하고 장부가 바뀝니다). 누를까요?')) return;
+    var o = null; for (var i = 0; i < BK_.rows.length; i++) if (BK_.rows[i].id === x.bid) { o = BK_.rows[i]; break; }
+    btn.disabled = true; say('승인 표를 만드는 중…'); var apv = '';
+    callGas('bkclose_approve', { key: key, op: op }).then(function(a){
+      if (!a || !a.ok) throw new Error((a && a.error) || '승인 표를 만들지 못함'); apv = a.apv;
+      return bkWh_('open', { name: x.name, bno: (o && o.bno) || '', part: '회계' });
+    }).then(function(){ return bkWh_('screen', { code: op === 'closeadd' ? 'SACL0101' : 'SABM0117', rows: 5, max: 100 }); })
+      .then(function(){ say('위하고에서 「' + nm + '」을 누르는 중…'); return bkWh_(op, { apv: apv, key: key }); })
+      .then(function(v){ btn.disabled = false; if (v && v.step) callGas('bkclose_result', { key: key, step: v.step, text: v.text || '' }).catch(function(){}); if (!v || !v.ok) throw new Error((v && v.error) || '누르지 못함'); say(nm + ' — ' + bkEsc_(v.text || '끝'), '#2e7d32'); })
       .catch(function(e){ btn.disabled = false; say(bkEsc_((e && e.message) || e), '#c62828'); });
   }
   function bkbWhScreen_(key, btn, over){
@@ -1209,7 +1263,7 @@
         + '<td><select data-f="stage" aria-label="단계">' + opts + '</select></td>'
         + '<td><input type="text" data-f="docs" maxlength="1000" value="' + bkEsc_(x.docs) + '" placeholder="통장 ✓ 카드 ✓ …" title="' + bkEsc_(x.docs || '받은 자료를 적습니다 — 이음챗으로 받은 파일은 저절로 적힙니다') + '"></td>'
         + '<td class="bk-rd" title="' + bkEsc_([x.read ? '읽은 서류: ' + x.read : '읽은 서류 없음 — 기간 폴더에 위하고 신고서·접수증·납부서 PDF를 넣으면 10분 안에 저절로 읽습니다', x.check ? '⚠ 검토: ' + x.check : '', x.calc !== '' && x.calc != null ? '넥스 계산 세액: ' + Number(x.calc).toLocaleString('ko-KR') + '원(' + (x.calcAt || '') + ')' : ''].filter(String).join('\n')) + '">' + (x.check ? '<span style="color:#c62828;">⚠ </span>' : '') + bkEsc_(x.amt !== '' && x.amt != null ? '세액 ' + Number(x.amt).toLocaleString('ko-KR') + '원' : (x.read ? x.read.split(' / ').map(function(r){ return r.split(' — ')[0]; }).join(', ') : '')) + (x.calc !== '' && x.calc != null ? '<span style="color:var(--sub);">' + ((x.amt !== '' && x.amt != null) || x.read ? ' · ' : '') + '계산 ' + Number(x.calc).toLocaleString('ko-KR') + '</span>' : '') + '</td>'
-        + '<td><span class="bk-acts">' + bkwhBtn_(x) + (/^부가가치세 (확정|예정)신고$/.test(x.tax) ? '<button type="button" class="ghost-btn sm" data-act="whvat" title="이 PC 위하고에서 이 거래처 부가가치세신고서를 이 기간으로 조회해 읽고(저장·마감은 안 누름) 넥스 계산 세액과 맞댑니다">위하고 신고서</button>' : '') + (/^원천세 신고/.test(x.tax) ? '<button type="button" class="ghost-btn sm" data-act="whwht" title="이 PC 위하고 급여 창 원천징수이행상황신고서의 「신고리스트」에서 이 지급연월 신고서를 불러와 읽고(저장·마감은 안 누름) 넥스 계산 세액과 맞댑니다">위하고 신고서</button><button type="button" class="ghost-btn sm" data-act="whpay" title="이 PC 위하고 급여 창 급여자료입력에서 이 기간 달마다 사원별 지급·공제를 읽고(재계산·완료는 안 누름) 넥스 원천세 계산과 사람마다 맞댑니다">위하고 급여</button>' : '') + (/^종합소득세 확정신고|^법인세 신고/.test(x.tax) ? '<button type="button" class="ghost-btn sm" data-act="whinc" title="이 PC 위하고 조정 창에서 이 거래처 종합소득세신고서(개인)·법인세 세액조정계산서(법인)를 열어 세액 칸을 읽고(저장·마감은 안 누름) 넥스 계산 세액과 맞댑니다 — 위하고 조정 창의 기수가 이 연도여야 합니다">위하고 신고서</button>' : '') + (/^부가가치세 (확정|예정)신고|^원천세 신고|^종합소득세 확정신고|^법인세 신고/.test(x.tax) ? '<button type="button" class="ghost-btn sm" data-act="filechk" title="신고 앞에 맞출 것(위하고 신고서 읽음·마감·넥스 계산과 맞음·검토 칸·기한)을 짚습니다 — 전자신고 제작·제출은 넥스가 누르지 않고 세무사님이 위하고에서 직접 누르십니다">신고 점검</button>' : '') + (/종합소득세 확정|법인세 신고/.test(x.tax) && !/중간예납|청산소득/.test(x.tax) ? '<button type="button" class="ghost-btn sm" data-act="close" title="' + bkEsc_(x.close ? '지난 점검: ' + x.close : '위하고에서 뽑은 합계잔액시산표(PDF·엑셀)를 이 기간 폴더에 넣고 누르면 마이너스 현금·가지급금·감가상각 누락·부가세 정리분개·재고·한도 조정 대상을 짚습니다') + '">결산 점검' + (x.close && /⚠ [1-9]/.test(x.close) ? ' ⚠' : '') + '</button>' : '') + (BKX_EV_RE_.test(x.tax) ? bkxActs_(x) : ((/부가/.test(x.tax) && !/고지서|예정고지/.test(x.tax)) || /종합소득세 확정|법인세 신고|원천세 신고|지급명세서 제출/.test(x.tax) ? '<button type="button" class="ghost-btn sm" data-act="vat" title="이 줄의 계산기를 엽니다 — 부가세(일반·간이)·종합소득세·법인세·원천세·연말정산(지급명세서 줄)을 신고서 칸으로 계산하고, 저장하면 위하고 서류 세액과 맞댑니다">계산</button>' : '') + (/^원천세 신고/.test(x.tax) ? '<button type="button" class="ghost-btn sm" data-act="payxl" title="이 줄에 저장한 원천세 계산(직원 급여·4대보험)으로 위하고 [급여자료입력] 「엑셀불러오기」용 엑셀을 기간 폴더에 만듭니다">급여 엑셀</button>' : '') + (/간이지급명세서|지급명세서 제출/.test(x.tax) ? '<button type="button" class="ghost-btn sm" data-act="paycol" title="이 거래처의 그 기간 원천세 계산 저장본(사람별 급여·지급 명세)을 사람 × 지급월로 모읍니다 — 간이지급명세서·지급명세서를 위하고에 넣을 때 맞대는 표(인쇄 가능)">모음</button>' : '') + (x.needsDocs ? '<button type="button" class="ghost-btn sm" data-act="draft" title="거래처 칸에 맞춘 자료 요청 글 초안">요청 글</button>' : '') + '<button type="button" class="ghost-btn sm" data-act="whscreen" title="' + bkEsc_('크롬에 켜 둔 위하고에서 이 거래처의 ' + bkWhMap_(x.tax).label + '을(를) 열고 표를 읽어 옵니다 — 읽기만 하고 위하고에 저장되는 단추는 누르지 않습니다') + '">위하고 화면</button>' + '<button type="button" class="ghost-btn sm" data-act="folder" title="거래처 폴더(정기-기장대행) 안의 이 기간 자료 폴더를 엽니다 — 없으면 만듭니다">폴더</button>' + (BKB_WEHAGO_RE_.test(x.tax) && !/고지서/.test(x.tax) ? '<button type="button" class="ghost-btn sm" data-act="wehago" title="이 기간 폴더의 통장 거래내역·카드 사용내역으로 위하고 「엑셀서식 불러오기」용 엑셀을 같은 폴더에 만듭니다(통장은 계좌마다, 카드는 신용카드 매입 서식)">위하고 엑셀</button>' : '') + '<button type="button" class="ghost-btn sm" data-act="scan" title="기간 폴더의 위하고 신고서·접수증·납부서 PDF를 지금 읽습니다(10분마다 저절로도 읽음)">서류 읽기</button>' + (x.amt !== '' && x.amt != null && /납부서/.test(x.read || '') ? '<button type="button" class="ghost-btn sm" data-act="pay" title="납부서를 고객 이음챗으로 보낼 글을 만듭니다 — 보내기는 세무사님이 누르십니다">납부서</button>' : (Number(x.amt) > 0 && /위하고 (신고서|원천세 신고서|종합소득세신고서|법인세 세액조정계산서)\(마감\)/.test(x.read || '') ? '<button type="button" class="ghost-btn sm" data-act="pay" title="기간 폴더에 납부서 파일이 없어 위하고 신고서에서 읽은 세액으로 납부 안내 글을 만듭니다 — 보내기는 세무사님이 누르십니다">납부 안내</button>' : ''))) + '</span></td></tr>');
+        + '<td><span class="bk-acts">' + bkwhBtn_(x) + (/^부가가치세 (확정|예정)신고$/.test(x.tax) ? '<button type="button" class="ghost-btn sm" data-act="whvat" title="이 PC 위하고에서 이 거래처 부가가치세신고서를 이 기간으로 조회해 읽고(저장·마감은 안 누름) 넥스 계산 세액과 맞댑니다">위하고 신고서</button>' : '') + (/^원천세 신고/.test(x.tax) ? '<button type="button" class="ghost-btn sm" data-act="whwht" title="이 PC 위하고 급여 창 원천징수이행상황신고서의 「신고리스트」에서 이 지급연월 신고서를 불러와 읽고(저장·마감은 안 누름) 넥스 계산 세액과 맞댑니다">위하고 신고서</button><button type="button" class="ghost-btn sm" data-act="whpay" title="이 PC 위하고 급여 창 급여자료입력에서 이 기간 달마다 사원별 지급·공제를 읽고(재계산·완료는 안 누름) 넥스 원천세 계산과 사람마다 맞댑니다">위하고 급여</button>' : '') + (/^종합소득세 확정신고|^법인세 신고/.test(x.tax) ? '<button type="button" class="ghost-btn sm" data-act="whinc" title="이 PC 위하고 조정 창에서 이 거래처 종합소득세신고서(개인)·법인세 세액조정계산서(법인)를 열어 세액 칸을 읽고(저장·마감은 안 누름) 넥스 계산 세액과 맞댑니다 — 위하고 조정 창의 기수가 이 연도여야 합니다">위하고 신고서</button>' : '') + (/^부가가치세 (확정|예정)신고|^원천세 신고|^종합소득세 확정신고|^법인세 신고/.test(x.tax) ? '<button type="button" class="ghost-btn sm" data-act="filechk" title="신고 앞에 맞출 것(위하고 신고서 읽음·마감·넥스 계산과 맞음·검토 칸·기한)을 짚습니다 — 전자신고 제작·제출은 넥스가 누르지 않고 세무사님이 위하고에서 직접 누르십니다">신고 점검</button>' : '') + (/종합소득세 확정|법인세 신고/.test(x.tax) && !/중간예납|청산소득/.test(x.tax) ? '<button type="button" class="ghost-btn sm" data-act="close" title="' + bkEsc_(x.close ? '지난 점검: ' + x.close : '위하고에서 뽑은 합계잔액시산표(PDF·엑셀)를 이 기간 폴더에 넣고 누르면 마이너스 현금·가지급금·감가상각 누락·부가세 정리분개·재고·한도 조정 대상을 짚습니다') + '">결산 점검' + (x.close && /⚠ [1-9]/.test(x.close) ? ' ⚠' : '') + '</button><button type="button" class="ghost-btn sm" data-act="whclose" title="이 PC 위하고 회계 창 결산자료입력을 열어 과목별 결산정리 금액을 읽고(넣지·저장하지 않음) 빈 과목을 짚습니다 — 전표추가·마감후이월은 그 뒤 승인 단추로만">위하고 결산</button>' : '') + (BKX_EV_RE_.test(x.tax) ? bkxActs_(x) : ((/부가/.test(x.tax) && !/고지서|예정고지/.test(x.tax)) || /종합소득세 확정|법인세 신고|원천세 신고|지급명세서 제출/.test(x.tax) ? '<button type="button" class="ghost-btn sm" data-act="vat" title="이 줄의 계산기를 엽니다 — 부가세(일반·간이)·종합소득세·법인세·원천세·연말정산(지급명세서 줄)을 신고서 칸으로 계산하고, 저장하면 위하고 서류 세액과 맞댑니다">계산</button>' : '') + (/^원천세 신고/.test(x.tax) ? '<button type="button" class="ghost-btn sm" data-act="payxl" title="이 줄에 저장한 원천세 계산(직원 급여·4대보험)으로 위하고 [급여자료입력] 「엑셀불러오기」용 엑셀을 기간 폴더에 만듭니다">급여 엑셀</button>' : '') + (/간이지급명세서|지급명세서 제출/.test(x.tax) ? '<button type="button" class="ghost-btn sm" data-act="paycol" title="이 거래처의 그 기간 원천세 계산 저장본(사람별 급여·지급 명세)을 사람 × 지급월로 모읍니다 — 간이지급명세서·지급명세서를 위하고에 넣을 때 맞대는 표(인쇄 가능)">모음</button>' : '') + (x.needsDocs ? '<button type="button" class="ghost-btn sm" data-act="draft" title="거래처 칸에 맞춘 자료 요청 글 초안">요청 글</button>' : '') + '<button type="button" class="ghost-btn sm" data-act="whscreen" title="' + bkEsc_('크롬에 켜 둔 위하고에서 이 거래처의 ' + bkWhMap_(x.tax).label + '을(를) 열고 표를 읽어 옵니다 — 읽기만 하고 위하고에 저장되는 단추는 누르지 않습니다') + '">위하고 화면</button>' + '<button type="button" class="ghost-btn sm" data-act="folder" title="거래처 폴더(정기-기장대행) 안의 이 기간 자료 폴더를 엽니다 — 없으면 만듭니다">폴더</button>' + (BKB_WEHAGO_RE_.test(x.tax) && !/고지서/.test(x.tax) ? '<button type="button" class="ghost-btn sm" data-act="wehago" title="이 기간 폴더의 통장 거래내역·카드 사용내역으로 위하고 「엑셀서식 불러오기」용 엑셀을 같은 폴더에 만듭니다(통장은 계좌마다, 카드는 신용카드 매입 서식)">위하고 엑셀</button>' : '') + '<button type="button" class="ghost-btn sm" data-act="scan" title="기간 폴더의 위하고 신고서·접수증·납부서 PDF를 지금 읽습니다(10분마다 저절로도 읽음)">서류 읽기</button>' + (x.amt !== '' && x.amt != null && /납부서/.test(x.read || '') ? '<button type="button" class="ghost-btn sm" data-act="pay" title="납부서를 고객 이음챗으로 보낼 글을 만듭니다 — 보내기는 세무사님이 누르십니다">납부서</button>' : (Number(x.amt) > 0 && /위하고 (신고서|원천세 신고서|종합소득세신고서|법인세 세액조정계산서)\(마감\)/.test(x.read || '') ? '<button type="button" class="ghost-btn sm" data-act="pay" title="기간 폴더에 납부서 파일이 없어 위하고 신고서에서 읽은 세액으로 납부 안내 글을 만듭니다 — 보내기는 세무사님이 누르십니다">납부 안내</button>' : ''))) + '</span></td></tr>');
     }).join('') : '<tr><td colspan="8" style="color:var(--sub);">' + (BK_.rows.length ? (BKB_.tab === 'pay' ? '이 기간에 급여·4대보험 줄이 없습니다 — 거래처 카드의 「직원 수」·「원천세 신고 주기」를 적어 저장하면 줄이 생깁니다.' : '이 기간에 기한이 없습니다 — 거래처를 저장하면 그 해 일정이 저절로 생깁니다(다른 해는 해를 고르고 「이 해 일정 만들기」).') : '먼저 「거래처」 탭에서 기장 거래처를 올리세요.') + '</td></tr>';
   }
   function bkbMake_(){

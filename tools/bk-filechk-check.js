@@ -81,5 +81,95 @@ eq('끝난 줄은 단계 안 바꿈', ctx.bkfile_state_({ key: 'v2', state: '제
 const WP = fs.readFileSync(path.join(__dirname, '../gs-backend/manage/bookkeep.html'), 'utf8');
 eq('화면에 제출·검증 누르는 코드 없음', /전자파일 제출'|전자파일 검증'|홈택스 자동 전자신고'\)/.test(WP.replace(/title="[^"]*"/g, '')), false);
 
-console.log((bad ? '✗ ' : '✓ ') + ok + ' 맞음' + (bad ? ', ' + bad + ' 틀림' : ''));
-process.exit(bad ? 1 : 0);
+// ⑤ [12-09 7단계 뒤쪽·6단계 결산] 승인 표·제출 결과·결산 읽기(gs-backend/WehagoFile.js) — 가짜 캐시·가짜 텔레그램
+const store = {}, sent = [], logs = [];
+ctx.CacheService = { getScriptCache: () => ({ get: (k) => (k in store ? store[k] : null), put: (k, v) => { store[k] = v; }, remove: (k) => { delete store[k]; } }) };
+ctx.Utilities = { getUuid: () => 'aaaabbbb-cccc-dddd-eeee-' + String(Object.keys(store).length).padStart(12, '0') };
+ctx.tg_send_ = (t, o) => { sent.push({ t, o }); return { ok: true }; };
+ctx.bkwt_log_ = (b, who, op) => logs.push(op); ctx.bkwt_now_ = () => '2026-12-10 09:00'; ctx.bkwt_nm_ = (v) => String(v == null ? '' : v).replace(/\s+/g, '');
+const put5 = [];
+ctx.bkcal_tab_ = () => ({}); ctx.bkcal_put_ = (sh, at, y) => put5.push(y);
+ctx.BKWT_Q_ = 'bkwt_q'; ctx.bkwt_pending_ = () => (store.bkwt_q ? JSON.parse(store.bkwt_q) : null);
+vm.runInContext(fs.readFileSync(path.join(__dirname, '../gs-backend/WehagoFile.js'), 'utf8'), ctx);
+let ap = ctx.bkfile_approve_({ key: 'w1' });
+eq('빨간 줄 있으면 승인 표 안 만듦', [ap.ok, /빨간 줄/.test(ap.error)], [false, true]);
+ap = ctx.bkfile_approve_({ key: 'v1' });
+eq('다 맞으면 승인 표', [ap.ok, ap.kind, /^ap/.test(ap.apv)], [true, 'vat', true]);
+eq('없는 표는 안 내줌', ctx.bkap_claim_('apNONE', 'efsubmit', '가나상사').ok, false);
+eq('다른 일로는 안 내줌', ctx.bkap_claim_(ap.apv, 'closeadd', '가나상사').ok, false);
+eq('다른 거래처면 안 내줌', /다릅니다/.test(ctx.bkap_claim_(ap.apv, 'efsubmit', '다라식당').error), true);
+let cl = ctx.bkap_claim_(ap.apv, 'efsubmit', '가나 상사');
+eq('맞는 표는 한 번 내줌', [cl.ok, cl.rec.key], [true, 'v1']);
+eq('두 번째는 없음(한 번만)', ctx.bkap_claim_(ap.apv, 'efsubmit', '가나상사').ok, false);
+// 텔레그램 카드 → [신고]
+let cd = ctx.bkfile_card_({ key: 'v1' });
+eq('카드 보냄', [cd.ok, sent.length, /fl\|ok\|/.test(JSON.stringify(sent[0].o))], [true, 1, true]);
+const sid = JSON.stringify(sent[0].o).match(/fl\|ok\|(\w+)/)[1];
+eq('보류는 제출 안 함', [ctx.bkfile_tgButton_(['fl', 'no', sid]).ok, !!store.bkwt_q], [true, false]);
+ctx.bkfile_card_({ key: 'v1' }); const sid2 = JSON.stringify(sent[sent.length - 1].o).match(/fl\|ok\|(\w+)/)[1];
+let tb = ctx.bkfile_tgButton_(['fl', 'ok', sid2]);
+const job = JSON.parse(store.bkwt_q || 'null');
+eq('[신고] → 커넥터 일감 efsubmit·승인 표', [tb.ok, job && job.op, job && /^ap/.test(job.apv)], [true, 'efsubmit', true]);
+eq('같은 카드 두 번은 안 됨', ctx.bkfile_tgButton_(['fl', 'ok', sid2]).ok, false);
+// 제출 결과
+eq('모르는 단계 거절', ctx.bkfile_result_({ key: 'v1', step: 'x' }).ok, false);
+let rr = ctx.bkfile_result_({ key: 'v1', step: 'submitted', text: '제출 완료', name: '가나상사' });
+eq('제출 결과 진행판 줄에', [rr.ok, /위하고 제출 제출 누름/.test(put5[put5.length - 1].read)], [true, true]);
+// 결산자료입력 읽기
+const grids = [{ cols: ['과목', '결산분개', '결산정리사항', '결산금액(합계)'], rows: [['감가상각비', '0', '0', '0'], ['퇴직급여', '0', '3,000,000', '3,000,000'], ['상품매출원가', '1,000', '0', '1,000']] }];
+let cw = ctx.bkclose_wh_({ key: 'c1', grids });
+eq('결산 읽음·빈 과목 감가상각비', [cw.ok, cw.adj.length, cw.sumAdj, cw.miss.join()], [true, 1, 3000000, '감가상각비']);
+eq('표 없으면 거절', ctx.bkclose_wh_({ key: 'c1', grids: [] }).ok, false);
+eq('결산 읽기 전엔 승인 안 함', ctx.bkclose_approve_({ key: 'v1', op: 'closeadd' }).ok, false);
+rows[3].read = '위하고 결산자료입력 읽음 12-10';
+eq('마감후이월은 전표추가 뒤에만', /전표추가를 마친 뒤/.test(ctx.bkclose_approve_({ key: 'c1', op: 'yearclose' }).error), true);
+let ca = ctx.bkclose_approve_({ key: 'c1', op: 'closeadd' });
+eq('결산 전표추가 승인 표', [ca.ok, ctx.bkap_claim_(ca.apv, 'closeadd', '다라식당').ok], [true, true]);
+eq('결산 승인은 제출을 안 받음', ctx.bkclose_approve_({ key: 'c1', op: 'efsubmit' }).ok, false);
+
+// ⑥ 커넥터(C:\NX-extension\wehago-bg.js)의 제출·결산 — 가짜 위하고 화면·가짜 서버. 실제 위하고에는 돌리지 않음
+const BG = 'C:/NX-extension/wehago-bg.js';
+if (fs.existsSync(BG)) {
+  const clicks = [], posts = [];
+  const bctx = { console, setTimeout: (f) => { f(); return 0; }, clearTimeout() {}, Promise, JSON, Date, String, Number, Object, Array, RegExp, Math,
+    api: { storage: { local: { get: async (k) => ({ [k]: { key: 'K' } }) } }, debugger: { attach: async () => {}, detach: async () => {}, sendCommand: async (t, m, q) => { if (m === 'Input.dispatchMouseEvent' && q.type === 'mousePressed') clicks.push(q.x + ',' + q.y); } }, runtime: { getManifest: () => ({ version: 't' }) } },
+    fetch: async () => ({ text: async () => '{}' }) };
+  vm.createContext(bctx);
+  vm.runInContext(fs.readFileSync(BG, 'utf8'), bctx);
+  let apvOk = true; bctx.whPost_ = async (b) => { posts.push(b); if (b.op === 'apv') return apvOk ? { ok: true, rec: { key: 'v1' } } : { ok: false, error: '승인 표 없음' }; return { ok: true }; };
+  let screen = { pw: { make: true, pw: 1, filled: true }, auto: { at: { x: 10, y: 10 } }, verify: { at: { x: 20, y: 20 } }, submit: { at: { x: 30, y: 30 } }, ok: {}, texts: '' }, tick = 0;
+  bctx.whExec_ = async (id, fn, args) => { const w = args[0]; if (w === 'texts') { tick++; return { texts: tick < 3 ? '' : (tick < 6 ? '검증 완료 오류 0건' : '제출 완료') }; } return screen[w]; };
+  const W = { id: 1, url: 'https://smarta.wehago.com/#/SAVQ0101' }, ST = { workName: '가나상사' };
+  (async () => {
+    let r = await bctx.whEfsubmit_(W, ST, { kind: 'vat', apv: 'apX', key: 'v1' });
+    eq('승인 표 받고 시작', [r.ok, r.started, posts.some((p) => p.op === 'apv' && p.id === 'apX' && p.what === 'efsubmit')], [true, true, true]);
+    for (let i = 0; i < 50 && !posts.some((p) => p.op === 'efres' && p.result.step === 'submitted'); i++) await new Promise((s) => setImmediate(s));
+    eq('자동 전자신고 → 검증 → 제출 차례로 누름', clicks.join(' '), '10,10 20,20 30,30');
+    eq('결과 보고 cert·verified·submitted', posts.filter((p) => p.op === 'efres').map((p) => p.result.step).join(','), 'cert,verified,submitted');
+    clicks.length = 0; posts.length = 0; apvOk = false;
+    r = await bctx.whEfsubmit_(W, ST, { kind: 'vat', apv: 'apY' });
+    eq('승인 표 없으면 하나도 안 누름', [r.ok, clicks.length], [false, 0]);
+    apvOk = true; posts.length = 0; screen.pw = { make: true, pw: 1, filled: false };
+    r = await bctx.whEfsubmit_(W, ST, { kind: 'vat', apv: 'apZ' });
+    eq('비밀번호 안 넣었으면 승인 표도 안 받음', [r.ok, posts.some((p) => p.op === 'apv'), clicks.length], [false, false, 0]);
+    r = await bctx.whEfsubmit_({ id: 1, url: 'https://smarta.wehago.com/#/SACL0101' }, ST, { kind: 'vat', apv: 'apZ' });
+    eq('다른 화면이면 거절', r.ok, false);
+    screen.pw = { make: true, pw: 1, filled: true }; screen.auto = { at: null };
+    r = await bctx.whEfsubmit_({ id: 1, url: 'x/SWER0101' }, ST, { kind: 'wht', apv: 'apW' });
+    eq('자동 제출 단추 없는 화면(원천)은 안 누름', [r.ok, clicks.length], [false, 0]);
+    // 결산 전표추가
+    const cscreen = { add: { at: { x: 5, y: 5 } }, confirm: { at: { x: 6, y: 6 }, ask: '결산분개를 추가하시겠습니까?' } };
+    let ct = 0; bctx.whExec_ = async (id, fn, args) => { const w = args[0]; if (w === 'texts') return { texts: ++ct > 1 ? '전표가 추가되었습니다' : '' }; return cscreen[w]; };
+    r = await bctx.whCloseAct_({ id: 1, url: 'x/SACL0101' }, ST, { op: 'closeadd', apv: 'apC' });
+    eq('전표추가 → 확인 누름·보고', [r.ok, r.step, clicks.join(' '), posts.some((p) => p.op === 'clres' && p.result.step === 'added')], [true, 'added', '5,5 6,6', true]);
+    clicks.length = 0; apvOk = false;
+    r = await bctx.whCloseAct_({ id: 1, url: 'x/SACL0101' }, ST, { op: 'closeadd', apv: 'apD' });
+    eq('결산도 승인 표 없으면 안 누름', [r.ok, clicks.length], [false, 0]);
+    console.log((bad ? '✗ ' : '✓ ') + ok + ' 맞음' + (bad ? ', ' + bad + ' 틀림' : ''));
+    process.exit(bad ? 1 : 0);
+  })().catch((e) => { console.log('✗ 커넥터 시험 멈춤', e); process.exit(1); });
+} else {
+  console.log((bad ? '✗ ' : '✓ ') + ok + ' 맞음(커넥터 폴더 없음 — 커넥터 시험 건너뜀)' + (bad ? ', ' + bad + ' 틀림' : ''));
+  process.exit(bad ? 1 : 0);
+}
+

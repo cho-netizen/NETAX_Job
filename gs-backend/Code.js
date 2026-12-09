@@ -1944,6 +1944,12 @@ function dispatchClientAction0_(body) {
   if (body.action === 'bkpay_wh') return jsonResponse(bkpay_whApi_(body)); // [2026-12-09 위하고 5단계 급여] 위하고 급여자료입력 사원별 급여·공제 → 넥스 원천세 계산과 맞대기(BookkeepPay.js)
   if (body.action === 'bkcorp_wh') return jsonResponse(bkcorp_whApi_(body)); // [2026-12-09 위하고 6단계 조정] 위하고 법인세 세액조정계산서 → 진행판 세액·넥스 법인세 계산과 맞대기(BizVatJob.js)
   if (body.action === 'bkfile_check') return jsonResponse(bkfile_check_(body)); // [2026-12-09 위하고 7단계 신고] 신고 점검(읽기만 — 전자신고·제출은 세무사님 손)
+  if (body.action === 'bkfile_approve') return jsonResponse(bkfile_approve_(body)); // [2026-12-09 7단계 뒤쪽] 신고 승인 표(10분·한 번) — WehagoFile.js
+  if (body.action === 'bkfile_card') return jsonResponse(bkfile_card_(body)); // 신고 준비 뒤 텔레그램 승인 카드 [신고]/[보류]
+  if (body.action === 'bkfile_result') return jsonResponse(bkfile_result_(body)); // 커넥터가 제출을 누른 뒤 본 단계·신고상태 → 진행판
+  if (body.action === 'bkclose_wh') return jsonResponse(bkclose_wh_(body)); // [2026-12-09 6단계 결산] 위하고 결산자료입력 읽기 → 진행판
+  if (body.action === 'bkclose_approve') return jsonResponse(bkclose_approve_(body)); // 결산 전표추가·마감후이월 승인 표
+  if (body.action === 'bkclose_result') return jsonResponse(bkclose_result_(body));
   if (body.action === 'bkfile_state') return jsonResponse(bkfile_state_(body)); // [2026-12-09 7단계] 커넥터가 읽은 위하고 전자신고 「신고상태」를 진행판 줄에(제출확인이면 단계 신고)
   if (body.action === 'bkinc_wh') return jsonResponse(bkinc_whApi_(body)); // [2026-12-09 위하고 6단계 조정] 위하고 종합소득세신고서 소득세액의 계산 → 진행판 세액·넥스 종소세 계산과 맞대기(BizVatJob.js)
   if (body.action === 'bkwht_wh') return jsonResponse(bkwht_whApi_(body)); // [2026-12-09 위하고 4단계 원천세] 위하고 원천징수이행상황신고서 읽은 줄 → 진행판 세액·넥스 계산과 맞대기(BizVatJob.js)
