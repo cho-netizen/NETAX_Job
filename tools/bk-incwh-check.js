@@ -44,5 +44,21 @@ const plain = Object.assign({}, wh, { closed: false, rows: wh.rows.filter((x) =>
 rows[0].stage = ''; r = ctx.bkinc_fromWh_({ key: 'i1', wh: plain });
 eq('신고기한내 칸 없으면 납부할총세액', r.final, 7204803); eq('작성 중이면 단계 그대로', rows[0].stage, '');
 
+// 법인 — 12-09 법인 수임처 실제 화면(결손·원천납부만) 그대로의 줄
+rows.push({ key: 'c1', name: '라마테크', tax: '법인세 신고', period: '2025년 사업연도', stage: '', amt: '', calc: '-16940', check: '', read: '', fid: 'F2' },
+  { key: 'c2', name: '라마테크', tax: '법인세 신고', period: '2024.7~2025.6 사업연도', stage: '', amt: '', calc: '', check: '', read: '', fid: '' });
+const N = (no, v) => ({ no, name: '', 값: v });
+const cw = { period: '2025.06.09 ~ 2025.12.31', closed: true, rows: [N('101', -71518373), N('102', 4913253), N('107', -66605120), N('113', -66605120), N('115', null), N('120', null), N('128', 16940), N('132', 16940), N('134', -16940), N('155', -16940)] };
+const cl = ctx.bkcorp_whLines_(cw.rows);
+eq('법인 과세표준', cl.과세표준, -66605120); eq('법인 기납부', cl.기납부세액, 16940); eq('법인 산출세액 빈칸은 안 넣음', '산출세액' in cl, false);
+r = ctx.bkcorp_fromWh_({ key: 'c1', wh: cw });
+const c1 = rows.find((x) => x.key === 'c1');
+eq('법인 ok', r.ok, true); eq('법인 세액 = 차감납부세액(환급 음수)', c1.amt, '-16940'); eq('법인 깃발 없음', r.flag, ''); eq('법인 단계 신고', c1.stage, '신고');
+eq('법인 읽은 파일', Object.keys(files).some((n) => /^위하고_법인세세액조정계산서_2025년사업연도/.test(n)), true);
+r = ctx.bkcorp_fromWh_({ key: 'c2', wh: cw }); eq('사업연도 끝 해 같으면 받음(2025)', r.ok, true);
+r = ctx.bkcorp_fromWh_({ key: 'c1', wh: Object.assign({}, cw, { period: '2024.01.01 ~ 2024.12.31' }) }); eq('사업연도 다르면 거절', r.ok, false);
+r = ctx.bkcorp_fromWh_({ key: 'i1', wh: cw }); eq('법인 줄 아니면 거절', r.ok, false);
+r = ctx.bkcorp_fromWh_({ key: 'c1', wh: { period: cw.period, rows: [N('155', null), N('134', -5)] } }); eq('155 빈칸이면 134', r.final, -5);
+
 console.log(bad ? '실패 ' + bad + ' / 통과 ' + ok : '모두 통과 ' + ok);
 process.exit(bad ? 1 : 0);

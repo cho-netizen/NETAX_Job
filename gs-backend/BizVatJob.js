@@ -209,6 +209,52 @@ function bkinc_fromWh_(body) {
     if (out.flag) { try { if (typeof awNoticeAdd_ === 'function') awNoticeAdd_('기장 검토', out.flag, '', 'bkvat|' + key); } catch (e) {} } }
   return out;
 }
+// ============================================================
+// [2026-12-09 위하고 6단계 조정] 법인조정 법인세과세표준 및 세액조정계산서(SCTP0102) — 커넥터 corp가 읽은 서식 번호 줄(no, name, 값)
+//  → 진행판 법인세 신고 줄 「세액(서류에서 읽음)」 = ⑮⑤ 차감납부세액(없으면 ⑬④ 차가감납부할세액)·넥스 법인세 계산 맞대기. 읽기만(저장·마감 안 누름).
+// ============================================================
+function bkcorp_whLines_(rows) {
+  var o = {}, by = function (no) { return (rows || []).filter(function (r) { return String(r.no) === no; })[0]; };
+  [['결산서상당기순손익', '101'], ['익금산입', '102'], ['손금산입', '103'], ['각사업연도소득금액', '107'], ['이월결손금', '109'], ['과세표준', '113'], ['산출세액', '120'],
+   ['공제감면', '121'], ['가산세', '124'], ['기납부세액', '132'], ['차가감납부할세액', '134'], ['분납할세액', '154'], ['차감납부세액', '155']]
+    .forEach(function (p) { var r = by(p[1]); if (r && r.값 != null) o[p[0]] = r.값; });
+  return o;
+}
+function bkcorp_fromWh_(body) {
+  var key = bk_str_(body && body.key, 200), wh = (body && body.wh) || {};
+  if (!key) return { ok: false, error: '진행판 줄이 정해지지 않았습니다' };
+  var book = bk_book_(), x = bkcal_rows_(book).filter(function (r) { return r.key === key; })[0];
+  if (!x) return { ok: false, error: '진행판에 그 줄이 없습니다' };
+  if (!/^법인세 신고/.test(x.tax)) return { ok: false, error: '법인세 신고 줄이 아닙니다(' + x.tax + ')' };
+  var lines = bkcorp_whLines_(wh.rows);
+  var final = lines.차감납부세액 != null ? lines.차감납부세액 : lines.차가감납부할세액;
+  if (final == null) return { ok: false, error: '위하고 세액조정계산서에서 납부할 세액 칸을 읽지 못했습니다' + (wh.period ? '(' + wh.period + ')' : '') };
+  var yRow = (String(x.period || '').match(/\d{4}/g) || []).pop(), yWh = (/~\s*(\d{4})\./.exec(String(wh.period || '')) || [])[1];
+  if (yRow && yWh && yRow !== yWh) return { ok: false, error: '위하고 조정 창이 ' + wh.period + ' 사업연도(기수) — 이 줄은 ' + x.period + '입니다. 위하고 조정 창의 기수를 바꾼 뒤 다시 누르세요' };
+  var file = null;
+  if (x.fid) { try {
+    var folder = DriveApp.getFolderById(x.fid), name = '위하고_법인세세액조정계산서_' + String(x.period).replace(/[^\w가-힣~.-]/g, '') + '.json';
+    var txt = JSON.stringify({ 읽은때: new Date().toISOString(), 읽은이: String(body.by || '세무사님'), 위하고기간: wh.period || '', 마감: !!wh.closed, 요약: lines, 줄: (wh.rows || []).slice(0, 60) }, null, 1);
+    var it = folder.getFilesByName(name); if (it.hasNext()) { file = it.next(); file.setContent(txt); } else file = folder.createFile(name, txt, MimeType.PLAIN_TEXT);
+  } catch (e) {} }
+  var out = withLock_(15000, function () {
+    var b2 = bk_book_(), sh = bkcal_tab_(b2), y = bkcal_rows_(b2).filter(function (r) { return r.key === key; })[0];
+    if (!y) return { ok: false, error: '진행판에 그 줄이 없습니다' };
+    y.amt = String(final);
+    var note = '위하고 법인세 세액조정계산서' + (wh.closed ? '(마감)' : '(작성 중)') + ' ' + Number(final).toLocaleString('ko-KR') + '원 · 과세표준 ' + Number(lines.과세표준 || 0).toLocaleString('ko-KR') + '원';
+    y.read = [note].concat(String(y.read || '').split(' / ').filter(function (s) { return s && s.indexOf('위하고 법인세 세액조정계산서') !== 0; })).join(' / ').slice(0, 1000);
+    if (wh.closed && BKCAL_STAGES_.indexOf(y.stage) < BKCAL_STAGES_.indexOf('신고') && BKCAL_DONE_.indexOf(y.stage) === -1) y.stage = '신고';
+    var flag = bkvat_compare_(y);
+    y.check = bkvat_mergeFlag_(y.check, flag);
+    y.updated = bk_today_(); y.by = String(body.by || '세무사님');
+    var at = y._row; delete y._row; bkcal_put_(sh, at, y);
+    return { ok: true, row: y, flag: flag };
+  });
+  if (out && out.ok) { out.lines = lines; out.final = final; out.closed = !!wh.closed; out.period = wh.period || ''; if (file) out.fileUrl = file.getUrl();
+    if (out.flag) { try { if (typeof awNoticeAdd_ === 'function') awNoticeAdd_('기장 검토', out.flag, '', 'bkvat|' + key); } catch (e) {} } }
+  return out;
+}
+function bkcorp_whApi_(body) { return bkcorp_fromWh_({ key: body && body.key, wh: body && body.wh, by: '세무사님' }); }
 function bkinc_whApi_(body) { return bkinc_fromWh_({ key: body && body.key, wh: body && body.wh, by: '세무사님' }); }
 // 다시 열기 — 기간 폴더의 저장 파일
 function bkvat_load_(body) {
