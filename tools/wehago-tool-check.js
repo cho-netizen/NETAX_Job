@@ -291,6 +291,9 @@ function world() {
   const sv3 = c.bkwt_agentSave_({ name: '가나상사', bno: '123-45-67890', info: { 기본정보: [['업종코드', '741201']] } });
   ok(sv3.ok && !sv3.filled.length && w.sheet.length === 2, 'fill 없으면 읽기만');
   ok(c.bkwt_agentSave_({ name: '없는곳', info: { 기본정보: [['업종코드', '1']] } }).filled.length === 0, '대장에 없으면 적지 않음');
+  // [1.9.1] 실제 크롬 첫 결과 꼴 — 날짜 뒤섞임·되풀이·단추 글자
+  const dz = c.bkwt_dashSave_({ dash: { status: ['D-1[2026.11월 지급분] 원천징수이행상황신고', '완료수임처', '0/7'], todo: [{ title: '2026년 10월 귀속분 원천징수이행상황신고', date: '2026.11.10' }, { title: '2026년 1기확정 부가가치세신고', date: '2026.07.27' }, { title: '2026년 10월 귀속분 원천징수이행상황신고', date: '2026.11.10' }, { title: '완료 체크', date: '' }, { title: '2027년 지급명세서', date: '2027.01.31', who: '가나상사' }] } });
+  ok(dz.todo.length === 3 && dz.todo[0].date === '2026.07.27' && dz.todo[1].n === 2 && dz.todo[2].who === '가나상사' && !dz.todo.some(t => /완료 체크/.test(t.title)), '오늘할일 날짜순·같은 일 한 줄·단추 글자 뺌', dz.todo);
   // 줄임 — 넥스에게 넘길 때 뼈대
   const t = c.bkwt_trim_({ read: { title: 'x', text: 'y', grids: [], fn: [{ name: '전표전송', key: 'F3', grade: '쓰기' }], head: [{ name: '조회', grade: '읽기' }], tabs: [{ name: '계정별', on: false }, { name: '부서별', on: true }], canvas: 1, hidden: false, conds: [{ label: '기간', kind: '날짜', value: '2026.01.01 ~ 2026.12.09' }], closed: [], note: [] } }, 5000, 60);
   const rd = (t && t.read) || t;

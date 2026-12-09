@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-09 01:02 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-09 02:21 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -61889,7 +61889,7 @@ function rwAiApplyEdit_(id, content){
       .then(function(s){ if (!s || !s.ok) throw new Error((s && s.error) || '적지 못했습니다');
         var h = '<div class="bk-meta">읽은 때 ' + bkEsc_(s.at || '') + ' — 위하고가 세어 둔 그대로(읽기만)</div><div style="margin-top:6px;"><b>신고현황</b></div>'
           + (s.status.length ? '<ul style="margin:4px 0 0 18px;">' + s.status.map(function(x){ return '<li>' + bkEsc_(x) + '</li>'; }).join('') + '</ul>' : '<div class="bk-meta">없음</div>')
-          + '<div style="margin-top:8px;"><b>오늘할일</b> ' + s.todo.length + '건</div>' + (s.todo.length ? '<ul style="margin:4px 0 0 18px;">' + s.todo.slice(0, 20).map(function(t){ return '<li>' + bkEsc_((t.date ? t.date + ' ' : '') + t.title) + '</li>'; }).join('') + '</ul>' : '');
+          + '<div style="margin-top:8px;"><b>오늘할일</b> ' + s.todo.length + '건' + (s.late ? ' · <span style="color:#c62828;">기한 지남 ' + s.late + '</span>' : '') + ' <span class="bk-meta">(날짜순 · 같은 일은 한 줄)</span></div>' + (s.todo.length ? '<ul style="margin:4px 0 0 18px;">' + s.todo.map(function(t){ return '<li' + (t.late ? ' style="color:#c62828;" title="기한이 지났는데 위하고에 남아 있는 할 일"' : '') + '>' + bkEsc_((t.date || '날짜 없음') + ' ' + t.title + (t.who ? ' — ' + t.who : '')) + (t.n > 1 ? ' <b>×' + t.n + '</b>' : '') + '</li>'; }).join('') + '</ul>' : '');
         bkbOut_('위하고 신고현황', h); })
       .catch(function(e){ bkbOut_('위하고 신고현황', '<div style="color:#c62828;">' + bkEsc_((e && e.message) || e) + '</div>'); })
       .then(function(){ btn.disabled = false; });

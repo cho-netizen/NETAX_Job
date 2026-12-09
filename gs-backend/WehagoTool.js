@@ -335,15 +335,24 @@ function bkwt_tabOn_(rd) { var t = ((rd && rd.tabs) || []).filter(function (x) {
 var BKWT_DASH_PROP_ = 'BKWT_DASH';
 function bkwt_dashSave_(body) {
   var d = (body && body.dash) || {}, status = (d.status || []).slice(0, 30).map(function (s) { return bk_str_(s, 120); }).filter(Boolean);
-  var todo = (d.todo || []).slice(0, 40).map(function (t) { return { title: bk_str_(t.title, 100), tax: !!t.tax, date: /^\d{4}\.\d{2}\.\d{2}$/.test(String(t.date || '')) ? String(t.date) : '' }; }).filter(function (t) { return t.title; });
+  // [1.9.1] 실제 크롬 첫 결과(12-09 11:19): 오늘할일 22건이 날짜 뒤섞임·같은 줄 되풀이·단추 글자 「완료 체크」 섞임 → 날짜 없는 단추 글자 빼고, 같은 제목·날짜·수임처는 한 줄(n건), 날짜순, 기한 지난 것 표시
+  var today = bkwt_now_().slice(0, 10).replace(/-/g, '.'), seen = {}, todo = [];
+  (d.todo || []).slice(0, 80).forEach(function (t) {
+    var title = bk_str_(t.title, 100), date = /^\d{4}\.\d{2}\.\d{2}$/.test(String(t.date || '')) ? String(t.date) : '', who = bk_str_(t.who, 60);
+    if (!title || (!date && /^(완료 ?체크|완료|삭제|더보기|내 할 일)$/.test(title))) return;
+    var k = title + '|' + date + '|' + who; if (seen[k]) { seen[k].n++; return; }
+    seen[k] = { title: title, tax: !!t.tax, date: date, who: who, n: 1, late: !!(date && date < today) }; todo.push(seen[k]);
+  });
+  todo.sort(function (a, b) { return (a.date || '9999') < (b.date || '9999') ? -1 : (a.date || '9999') > (b.date || '9999') ? 1 : 0; });
   if (!status.length && !todo.length) return { ok: false, error: '대시보드에서 읽은 것이 없습니다' };
   // 신고현황은 「D-1[…] 신고 이름 / 완료수임처 / 0/7」 세 줄이 한 건 — 한 줄로 묶는다
   var lines = [], cur = '';
   status.forEach(function (s) { if (/^D[-+]?\d*|^D-DAY/i.test(s) && cur) { lines.push(cur); cur = s; } else cur = cur ? cur + ' ' + s : s; }); if (cur) lines.push(cur);
   var at = bkwt_now_(), keep = { at: at, status: lines.slice(0, 12), todo: todo };
   try { PropertiesService.getScriptProperties().setProperty(BKWT_DASH_PROP_, JSON.stringify(keep).slice(0, 8500)); } catch (e) {}
-  bkwt_log_(null, body.who || '세무사님', '대시보드', '', '신고현황·오늘할일', '신고현황 ' + keep.status.length + '건 · 오늘할일 ' + todo.length + '건');
-  return { ok: true, at: at, status: keep.status, todo: todo, message: '위하고 대시보드 — 신고현황 ' + keep.status.length + '건 · 오늘할일 ' + todo.length + '건' };
+  var late = todo.filter(function (t) { return t.late; }).length;
+  bkwt_log_(null, body.who || '세무사님', '대시보드', '', '신고현황·오늘할일', '신고현황 ' + keep.status.length + '건 · 오늘할일 ' + todo.length + '건' + (late ? '(기한 지남 ' + late + ')' : ''));
+  return { ok: true, at: at, status: keep.status, todo: todo, late: late, message: '위하고 대시보드 — 신고현황 ' + keep.status.length + '건 · 오늘할일 ' + todo.length + '건' + (late ? '(기한 지남 ' + late + ')' : '') };
 }
 function bkwt_dashGet_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty(BKWT_DASH_PROP_) || 'null'); } catch (e) { return null; } }
 function bkwt_dashLine_() { var d = bkwt_dashGet_(); return d && d.status && d.status.length ? '신고현황(위하고, ' + String(d.at || '').slice(5) + ') ' + d.status.slice(0, 3).join(' / ') : ''; }
