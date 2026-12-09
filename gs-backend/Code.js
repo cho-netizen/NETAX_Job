@@ -1947,6 +1947,7 @@ function dispatchClientAction0_(body) {
   if (body.action === 'deploy_job_status') return jsonResponse(deployJobStatus_());
   if (body.action === 'deploy_job_pc_start') return jsonResponse(deployJobPcStart_(body)); // PC clasp 배포 시작 알림(tools/mark-deployed.js --start)
   if (body.action === 'deploy_smoke') return jsonResponse(deploySmoke_()); // 배포 직후 자동 점검(토큰 0)
+  if (body.action === 'bkwt_dash_peek') return jsonResponse(bkwt_dashPeek_()); // [2026-12-09 1.9.4] 열쇠(_key)로만 — 위하고 오늘할일 칸 생김새(수임처 이름 자리 찾기용, 가린 글)
   // [2026.10.28 🌐 바깥 조회 점검용] 열쇠(_key)로만 — 지번 하나의 토지대장·토지이용계획(원문 칸 포함)·지역 구분·조정대상지역을 그대로 돌려준다(개발자 PC에서 실제 응답 칸 이름을 확인하는 용, 고객 자료 없음)
   if (body.action === 'outside_probe') {
     const geo0 = { pnu: String(body.pnu || ''), jibun: String(body.jibun || body.pnu || ''), bdNm: '', dong: '', ho: '' };

@@ -350,10 +350,14 @@ function bkwt_dashSave_(body) {
   status.forEach(function (s) { if (/^D[-+]?\d*|^D-DAY/i.test(s) && cur) { lines.push(cur); cur = s; } else cur = cur ? cur + ' ' + s : s; }); if (cur) lines.push(cur);
   var at = bkwt_now_(), keep = { at: at, status: lines.slice(0, 12), todo: todo };
   try { PropertiesService.getScriptProperties().setProperty(BKWT_DASH_PROP_, JSON.stringify(keep).slice(0, 8500)); } catch (e) {}
+  // [1.9.4] 커넥터가 보낸 오늘할일 앞 몇 건의 생김새(주민번호 모양 가린 글·풍선 글) — 수임처 이름이 칸 어디에 있는지 개발자가 열쇠로 본다(bkwt_dash_peek)
+  try { if (d.raw) PropertiesService.getScriptProperties().setProperty('BKWT_DASH_RAW', JSON.stringify({ at: at, raw: d.raw }).replace(/(\d{6})-?[1-8]\d{6}/g, '$1-*******').slice(0, 8000)); } catch (e) {}
+  var noWho = todo.length && !todo.some(function (t) { return t.who; });
   var late = todo.filter(function (t) { return t.late; }).length;
   bkwt_log_(null, body.who || '세무사님', '대시보드', '', '신고현황·오늘할일', '신고현황 ' + keep.status.length + '건 · 오늘할일 ' + todo.length + '건' + (late ? '(기한 지남 ' + late + ')' : ''));
-  return { ok: true, at: at, status: keep.status, todo: todo, late: late, message: '위하고 대시보드 — 신고현황 ' + keep.status.length + '건 · 오늘할일 ' + todo.length + '건' + (late ? '(기한 지남 ' + late + ')' : '') };
+  return { ok: true, at: at, status: keep.status, todo: todo, late: late, noWho: !!noWho, message: '위하고 대시보드 — 신고현황 ' + keep.status.length + '건 · 오늘할일 ' + todo.length + '건' + (late ? '(기한 지남 ' + late + ')' : '') };
 }
+function bkwt_dashPeek_() { var p = PropertiesService.getScriptProperties(); return { ok: true, dash: bkwt_dashGet_(), raw: (function () { try { return JSON.parse(p.getProperty('BKWT_DASH_RAW') || 'null'); } catch (e) { return null; } })() }; }
 function bkwt_dashGet_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty(BKWT_DASH_PROP_) || 'null'); } catch (e) { return null; } }
 function bkwt_dashLine_() { var d = bkwt_dashGet_(); return d && d.status && d.status.length ? '신고현황(위하고, ' + String(d.at || '').slice(5) + ') ' + d.status.slice(0, 3).join(' / ') : ''; }
 
