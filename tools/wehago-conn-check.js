@@ -37,6 +37,7 @@ const api = {
     const name = o.args[0]; execs.push(name);
     if (name === 'clientsOrLogin') return [{ result: { rows: [{ name: '가나상사', bno: '123-45-67890', bank: '28', bill: '0', card: '3', cash: '0' }] } }];
     if (name === 'openClient') return [{ result: { url: 'https://smarta.wehago.com/#/smarta/account?wehagoT&cNum=1', name: o.args[1][0] } }];
+    if (name === 'dashboard') return [{ result: { status: ['D-1[12.10]', '원천세 정기 신고', '완료수임처', '0/7'], todo: [{ title: '원천세 신고', tax: true, date: '2026.12.10' }] } }];
     if (name === 'read') readArgs.push(o.args[1]);
     if (name === 'read' && readArgs.length > 1) return [{ result: { title: '통장', url: tabs[o.target.tabId].url, text: '화면 글 ' + 'x'.repeat(100), tables: [], buttons: [], dialogs: [], grids: [{ cols: ['적요', '잔액'], total: 2, rows: [['이자', '1,000'], ['이체', '500']] }] } }];
     if (name === 'read') return [{ result: { title: '통장', url: tabs[o.target.tabId].url, text: '미처리 28건 ' + 'x'.repeat(100), tables: [], buttons: [], dialogs: [] } }];
@@ -90,6 +91,13 @@ const fireAlarm = async () => { alarmListeners.forEach(f => f({ name: 'nx-wh-pol
   ok(readArgs[1] && readArgs[1][0] === 2000 && readArgs[1][1] === 77, '줄 수 77이 화면 코드까지 감', readArgs[1]);
   ok(gr && gr.ok && gr.read && gr.read.grids && gr.read.grids[0].rows.length === 2 && gr.read.grids[0].cols[0] === '적요', '읽은 표 줄이 서버로 돌아옴', gr);
   ok(Object.values(tabs).every(t => /^https:\/\/([a-z]+\.)?wehago\.com\//.test(t.url)), '연 탭은 여전히 위하고 주소뿐', Object.values(tabs).map(t => t.url));
+  // [1.9.0] 탭·조건이 화면 코드까지 가고, 대시보드는 서버 「위하고 대시보드」로 돌아옴
+  cache.bkwt_q = JSON.stringify({ id: 'whtab', op: 'read', max: 1500, rows: 30, tab: '부서별', conds: { 금액: '차변' } }); readArgs.length = 0; readArgs.push(null);
+  await fireAlarm();
+  ok(readArgs[1] && readArgs[1][2] && readArgs[1][2].tab === '부서별' && readArgs[1][2].conds.금액 === '차변' && (readArgs.length < 3 || !readArgs[2][2].tab), '탭·조건은 첫 읽기에만 감', readArgs.slice(1));
+  cache.bkwt_q = JSON.stringify({ id: 'whdash1', op: 'dash' }); await fireAlarm();
+  const ds = cache.bkwt_r_whdash1 ? JSON.parse(cache.bkwt_r_whdash1) : null;
+  ok(ds && ds.ok && ds.dash && ds.dash.status.length === 4 && ds.dash.todo[0].title === '원천세 신고', '대시보드 읽기가 서버로 돌아옴', ds);
   // 열쇠가 서버에서 지워지면 커넥터도 스스로 지우고 알람을 끔
   sctx.bkwt_key_({ off: 1 }); await fireAlarm();
   ok((await T.whDirectKey_()) === '' && !alarms['nx-wh-poll'], '서버가 열쇠를 모르면 커넥터가 열쇠·알람을 스스로 걷음');

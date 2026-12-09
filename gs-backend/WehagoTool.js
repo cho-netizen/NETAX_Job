@@ -10,7 +10,7 @@
 //  쓰는 곳: Code.js 입구 bkwt_*·넥스 도구 wehago · NexJob.js nxJob_poll_ · 화면 bookkeep.html · 이음매 점검 Federation.js
 var BKWT_Q_ = 'bkwt_q';            // 넥스가 건 일감 하나(캐시 120초)
 var BKWT_SNAP_PROP_ = 'BKWT_SNAP'; // 마지막으로 읽은 수임처 목록(이름·사업자번호·미처리 건수 — 주민등록번호는 받지 않음)
-var BKWT_OPS_ = ['clients', 'open', 'menu', 'screen', 'read'];
+var BKWT_OPS_ = ['clients', 'open', 'menu', 'screen', 'read', 'dash', 'agent']; // 모두 읽기
 function bkwt_now_() { return Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm'); }
 function bkwt_n_(v) { return String(v == null ? '' : v).replace(/[^0-9+]/g, '').slice(0, 5); }
 function bkwt_nm_(v) { return String(v == null ? '' : v).replace(/\s+/g, ''); }
@@ -74,7 +74,11 @@ function bkwt_trim_(r, max, rows) {
   if (!r || typeof r !== 'object') return r;
   var o = JSON.parse(JSON.stringify(r)); var rd = o.read;
   if (rd) { if (rd.text) rd.text = String(rd.text).slice(0, max); if (rd.tables) rd.tables = rd.tables.slice(0, 8); if (rd.buttons) rd.buttons = rd.buttons.slice(0, 60);
-    if (rd.grids) rd.grids = rd.grids.slice(0, 6).map(function (g) { var n = (g.rows || []).length, keep = Math.max(1, rows || 60); return { cols: g.cols, total: g.total || n, shown: Math.min(n, keep), rows: (g.rows || []).slice(0, keep) }; }); }
+    if (rd.grids) rd.grids = rd.grids.slice(0, 6).map(function (g) { var n = (g.rows || []).length, keep = Math.max(1, rows || 60); return { cols: g.cols, total: g.total || n, shown: Math.min(n, keep), rows: (g.rows || []).slice(0, keep) }; });
+    if (rd.fn) rd.fn = rd.fn.slice(0, 40).map(function (x) { return x.name + (x.key ? '(' + x.key + ')' : '') + '~' + x.grade; }); // 기능 차림표 — 이름(글쇠)~등급
+    if (rd.head) rd.head = rd.head.slice(0, 20).map(function (x) { return x.name + '~' + x.grade; });
+    if (rd.tabs) rd.tabs = rd.tabs.slice(0, 20).map(function (x) { return (x.on ? '▶' : '') + x.name; });
+    delete rd.canvas; delete rd.hidden; if (rd.closed && !rd.closed.length) delete rd.closed; if (rd.note && !rd.note.length) delete rd.note; if (rd.filters && !rd.filters.length) delete rd.filters; }
   return o;
 }
 // ---- [2026-12-08 밤] 커넥터 직통 — 세무사님 「커넥터가 넥스화면을 거치지 않도록 하라」 ----
@@ -103,9 +107,9 @@ function bkwt_conn_(body) {
   var h = bkwt_hash_(ck); if (!bkwt_keys_().some(function (k) { return k.h === h; })) return { ok: false, error: '열쇠가 맞지 않음', rekey: true };
   var cache = CacheService.getScriptCache(), op = String(body.op || 'poll');
   try { cache.put('bkwt_conn_seen', String(Date.now()), 90); } catch (e) {}
-  if (op === 'done') return /^whauto/.test(String(body.id || '')) ? bkwt_autoDone_(body) : bkwt_done_({ id: body.id, result: body.result });
+  if (op === 'done') { var did = String(body.id || ''); if (/^whautodash/.test(did)) { var dr = body.result || {}; return dr.ok && dr.dash ? bkwt_dashSave_({ dash: dr.dash, who: 'GAS(저절로)' }) : { ok: true, skipped: true }; } return /^whauto/.test(did) ? bkwt_autoDone_(body) : bkwt_done_({ id: body.id, result: body.result }); }
   if (op !== 'poll') return { ok: false, error: '모르는 동작' };
-  if (!bkwt_pending_()) { var auto = bkwt_autoDue_(); if (auto) return { ok: true, job: auto }; } // 걸린 일감이 없을 때만 저절로 읽기 차례를 본다
+  if (!bkwt_pending_()) { var auto = bkwt_autoDue_(); if (auto) return { ok: true, job: auto }; if (cache.get('bkwt_auto_dash')) { try { cache.remove('bkwt_auto_dash'); } catch (e) {} return { ok: true, job: { id: 'whautodash' + Date.now(), op: 'dash', auto: 1 } }; } } // 걸린 일감이 없을 때만 저절로 읽기 차례를 본다
   // 낮(7~23시)에는 일감이 걸릴 때까지 15초까지 기다렸다 답한다(넥스가 시킨 일을 몇 초 안에 받게). 밤에는 바로 답한다.
   var hour = parseInt(Utilities.formatDate(new Date(), 'Asia/Seoul', 'H'), 10), end = Date.now() + ((hour >= 7 && hour < 23 && !body.quick) ? 15000 : 0);
   while (true) {
@@ -137,6 +141,7 @@ function bkwt_autoDone_(body) {
   if (res.ok && res.rows && res.rows.length) {
     var sv = bkwt_save_({ rows: res.rows, who: 'GAS(저절로)' });
     if (slot) p.setProperty('BKWT_AUTO_LAST', slot);
+    try { CacheService.getScriptCache().put('bkwt_auto_dash', '1', 600); } catch (e) {} // 이어서 대시보드(신고현황·오늘할일)도 한 번
     return { ok: !!(sv && sv.ok) };
   }
   if (res.need === 'login') { // 이 차례는 접고 한 번만 알림
@@ -152,9 +157,11 @@ function bkwt_autoDone_(body) {
 function bkwt_brief_() {
   var s = null; try { s = JSON.parse(PropertiesService.getScriptProperties().getProperty(BKWT_SNAP_PROP_) || 'null'); } catch (e) {}
   var head = '🖥 위하고 미처리', rows = ((s && s.rows) || []).filter(function (r) { return [r.bank, r.bill, r.card, r.cash].some(function (v) { return v && v !== '0'; }); });
-  if (!s || !rows.length) return { head: head, lines: [], n: 0, quiet: true };
+  var dl = bkwt_dashLine_();
+  if (!s || !rows.length) return dl ? { head: '🖥 위하고', lines: [dl], n: 1, quiet: false } : { head: head, lines: [], n: 0, quiet: true };
   var part = function (r) { return [['통장', r.bank], ['계산서', r.bill], ['카드', r.card], ['현금', r.cash]].filter(function (x) { return x[1] && x[1] !== '0'; }).map(function (x) { return x[0] + ' ' + x[1]; }).join(' · '); };
   var lines = rows.slice(0, 8).map(function (r) { return r.name + ' — ' + part(r); }); if (rows.length > 8) lines.push('그 밖 ' + (rows.length - 8) + '곳');
+  if (dl) lines.unshift(dl);
   return { head: head + '(읽은 때 ' + String(s.at || '').slice(5) + ')', lines: lines, n: rows.length, quiet: false };
 }
 
@@ -186,6 +193,7 @@ function bkwt_menuSave_(part, menu) {
 }
 function bkwt_find_(q) {
   var want = bkwt_nm_(q).toLowerCase(); if (!want) return { ok: false, error: 'find에는 q(화면 이름의 일부 또는 화면 코드)가 필요' };
+  var viaDict = bkwt_findDict_(want); if (viaDict) return viaDict; // 화면 사전(891화면)이 읽히면 그것으로 — 못 읽으면 아래 예전 길(적어 둔 차림표)
   var rows = BKWT_SCREENS_.map(function (r) { return { part: r[0], group: '자주 쓰는 화면', code: r[1], name: r[2] }; }), seen = {};
   try { var sh = bkwt_menuTab_(bk_book_()), last = sh.getLastRow(); if (last > 1) sh.getRange(2, 1, last - 1, 4).getValues().forEach(function (r) { rows.push({ part: String(r[0]), group: String(r[1]), code: String(r[2]), name: String(r[3]) }); }); } catch (e) {}
   var hits = rows.filter(function (r) { var k = r.part + r.code; if (seen[k]) return false; var ok = bkwt_nm_(r.name).toLowerCase().indexOf(want) >= 0 || r.code.toLowerCase() === want; if (ok) seen[k] = 1; return ok; }).slice(0, 20);
@@ -214,7 +222,8 @@ function bkwt_export_(body) {
   var title = bk_str_(String(body.title || '위하고 화면').replace(/\s*-\s*[^-]*$/, ''), 40).replace(/[\\/:*?"<>|]/g, '_'), stamp = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyyMMdd_HHmm'), files = [];
   grids.forEach(function (g, i) {
     var cols = g.cols.slice(0, 40).map(function (c) { return bk_str_(c, 30); }), rows = g.rows.slice(0, 3000).map(function (r) { return (r || []).slice(0, 40).map(function (v) { return bk_str_(v, 80); }); });
-    var f = folder.createFile('위하고_' + title + '_' + stamp + (grids.length > 1 ? '_' + (i + 1) : '') + '.csv', bkwt_csv_(cols, rows), 'text/csv');
+    var meta = body.meta || {}, mrow = ['# 위하고 화면', title, meta.tab ? '탭 ' + bk_str_(meta.tab, 30) : '', bk_str_((meta.conds || []).map(function (c) { return c.label + '=' + c.value; }).join(' · '), 300), '읽은 때 ' + bkwt_now_(), '전체 ' + (g.total || rows.length) + '줄 중 ' + rows.length + '줄'];
+    var f = folder.createFile('위하고_' + title + (meta.tab ? '_' + bk_str_(meta.tab, 12).replace(/[\\/:*?"<>|]/g, '_') : '') + '_' + stamp + (grids.length > 1 ? '_' + (i + 1) : '') + '.csv', bkwt_csv_(mrow, [[]].concat([cols], rows)), 'text/csv');
     files.push({ name: f.getName(), url: f.getUrl(), rows: rows.length, total: g.total || rows.length, cols: cols.length });
   });
   bkwt_log_(book, body.who || '세무사님', '꺼내기', o.name, title, '표 ' + files.length + '개 · ' + files.map(function (f) { return f.rows + '줄'; }).join('·'));
@@ -235,10 +244,12 @@ function bkwt_nex_(input) {
   input = input || {}; var action = String(input.action || 'status');
   if (action === 'status') return bkwt_status_();
   if (action === 'find') return bkwt_find_(input.q || input.name || input.code);
+  if (action === 'flow') return bkwt_flow_(input.q);       // 일의 흐름(어느 화면을 어떤 차례로) — 위하고를 건드리지 않음
+  if (action === 'account') return bkwt_acct_(input.q);    // 계정과목 이름 ↔ 코드 — 위하고를 건드리지 않음
   var saveAfter = action === 'save'; if (saveAfter) action = 'read';
-  if (BKWT_OPS_.indexOf(action) < 0) return { ok: false, error: 'action은 status·find·clients·open·menu·screen·read·save 가운데 하나(1단계는 읽기만 — 위하고에 쓰는 동작은 아직 없음)' };
+  if (BKWT_OPS_.indexOf(action) < 0) return { ok: false, error: 'action은 status·find·flow·account·clients·dash·agent·open·menu·screen·read·save 가운데 하나(1단계는 읽기만 — 위하고에 쓰는 동작은 아직 없음)' };
   var max = Math.max(500, Math.min(12000, parseInt(input.max, 10) || 5000));
-  var req = { id: 'wh' + Utilities.getUuid().replace(/-/g, '').slice(0, 16), op: action, name: bk_str_(input.name, 60), bno: bk_str_(input.bno, 14), part: bk_str_(input.part, 4), code: String(input.code || '').replace(/[^\w]/g, '').slice(0, 20), max: max, rows: saveAfter ? 600 : Math.max(20, Math.min(400, parseInt(input.rows, 10) || 60)), at: Date.now() };
+  var req = { id: 'wh' + Utilities.getUuid().replace(/-/g, '').slice(0, 16), op: action, name: bk_str_(input.name, 60), bno: bk_str_(input.bno, 14), part: bk_str_(input.part, 4), code: String(input.code || '').replace(/[^\w]/g, '').slice(0, 20), max: max, rows: saveAfter ? 600 : Math.max(20, Math.min(400, parseInt(input.rows, 10) || 60)), tab: bk_str_(input.tab, 30), conds: bkwt_conds_(input.conds), at: Date.now() };
   if (action === 'open' && !req.name && !req.bno) return { ok: false, error: 'open에는 name(수임처 이름) 또는 bno(사업자등록번호)가 필요' };
   if (action === 'screen' && !req.code) return { ok: false, error: 'screen에는 code(화면 코드 — action=menu 결과의 code)가 필요' };
   var cache = CacheService.getScriptCache();
@@ -249,13 +260,122 @@ function bkwt_nex_(input) {
   try { cache.remove(BKWT_Q_); } catch (e) {}
   if (!res) return { ok: false, error: '위하고를 부리지 못했습니다 — 위하고에 로그인해 둔 PC의 크롬이 켜져 있고 NX 커넥터 1.8.0 이상이 깔려 있어야 합니다(커넥터에 열쇠가 심겨 있으면 넥스 화면은 없어도 됨 — 열쇠는 그 PC에서 넥스 화면을 한 번 열면 저절로 심김). 세무사님께 그대로 전한다.' };
   if (action === 'clients' && res.ok && res.rows) { var sv = bkwt_save_({ rows: res.rows, who: '넥스' }); return { ok: true, at: sv.at, rows: sv.rows, matched: sv.matched, unmatched: sv.unmatched }; }
+  if (action === 'dash') { if (!res.ok || !res.dash) return { ok: false, error: res.error || '대시보드를 읽지 못했습니다', need: res.need }; return bkwt_dashSave_({ dash: res.dash, who: '넥스' }); }
+  if (action === 'agent') { if (!res.ok) return { ok: false, error: res.error || '수임처관리를 읽지 못했습니다', need: res.need }; if (!req.name) return { ok: true, list: res.list || [] }; return bkwt_agentSave_({ name: res.client || req.name, bno: req.bno, info: res.agent, fill: !!input.fill, who: '넥스' }); }
   if (action === 'menu' && res.ok && res.menu) res.saved = bkwt_menuSave_(req.part || res.part, res.menu); // 화면 목록을 「위하고 화면」 탭에 — 다음부터 find로 바로 찾는다
   bkwt_log_(null, '넥스', action, res.client || req.name, (res.screen || '') || (res.read && res.read.title) || req.code, res.ok ? '읽음' : (res.error || '실패'));
   if (saveAfter) { // 지금 떠 있는 화면의 표를 거래처 폴더에 CSV로
     if (!res.ok || !res.read) return { ok: false, error: res.error || '화면을 읽지 못했습니다' };
-    var ex = bkwt_export_({ name: input.name || res.client, bno: input.bno, title: res.read.title || req.code, grids: res.read.grids, who: '넥스' });
+    var ex = bkwt_export_({ name: input.name || res.client, bno: input.bno, title: res.read.title || req.code, grids: res.read.grids, meta: { tab: bkwt_tabOn_(res.read), conds: res.read.conds }, who: '넥스' });
     if (ex.ok) ex.grids = bkwt_trim_(res, 500, 5).read.grids; // 넥스가 무엇을 저장했는지 알게 앞 5줄만
     return ex;
   }
   return bkwt_trim_(res, max, req.rows);
 }
+
+// ============================================================
+// [2026-12-09] 1.9.0 — 세무사님 「위하고를 통쪄로 넥스의 도구로 흡수하려면 100%분석해야 제대로 사용할수 있게 된다」 → 「만커푸배」
+//  위하고 전 화면 891개를 읽은 분석(총괄관리자/_기록/위하고_완벽분석_20261209.html)의 「1단계에 더 할 일」:
+//  ① 화면 사전(app/wehago-screens.json — 화면마다 조회 조건·안쪽 탭·머리 단추·기능 차림표·표의 칸, 단추 등급)을 넥스가 find로 받음
+//  ② 일의 흐름(flow) — 어느 일에 어느 화면을 어떤 차례로 ③ 계정과목 코드(account) ④ 대시보드 신고현황·오늘할일(dash) ⑤ 수임처관리 칸(agent) → 대장 빈칸
+//  ⑥ read·screen에 tab(안쪽 탭)·conds(조회 조건 — 고르기 칸·글 칸. 날짜 칸은 위하고가 진짜 자판만 받아 넣지 못함) ⑦ 꺼낸 파일 머리줄에 화면·탭·조건
+//  화면 사전에는 화면의 생김새만 있다(자료·상호 없음). 모두 읽기 — 위하고에 저장되는 동작은 여전히 없다.
+// ============================================================
+var BKWT_DICT_URL_ = 'https://job.netax.kr/app/wehago-screens.json';
+var BKWT_DICT_ = null;
+function bkwt_dict_() {
+  if (BKWT_DICT_) return BKWT_DICT_;
+  var r = UrlFetchApp.fetch(BKWT_DICT_URL_ + '?t=' + Math.floor(Date.now() / 3600000), { muteHttpExceptions: true, followRedirects: true });
+  if (r.getResponseCode() !== 200) throw new Error('위하고 화면 사전을 읽지 못했습니다(' + r.getResponseCode() + ')');
+  BKWT_DICT_ = JSON.parse(r.getContentText('UTF-8')); return BKWT_DICT_;
+}
+var BKWT_GRADE_ = { r: '읽기', w: '쓰기', a: '승인' };
+function bkwt_gr_(x) { var m = /^(.*)~([rwa])$/.exec(String(x)); return m ? m[1] + '〔' + BKWT_GRADE_[m[2]] + '〕' : String(x); }
+// 화면 한 개를 넥스가 읽기 좋게 — detail이면 조건·탭·단추·표의 칸까지
+function bkwt_screenOut_(x, detail) {
+  var o = { part: x.p === '개인조정' || x.p === '법인조정' ? '조정' : x.p, area: x.p, group: x.g, code: x.c, name: x.n, kind: x.k };
+  if (!x.o) { o.opened = false; o.note = x.x || '열리지 않음'; return o; }
+  if (!detail) return o;
+  if (x.cd) o.conds = x.cd; if (x.sl) o.options = x.sl; if (x.tb) o.tabs = x.tb;
+  if (x.hd) o.head = x.hd.map(bkwt_gr_); if (x.fn) o.fn = x.fn.map(bkwt_gr_); if (x.gr) o.grids = x.gr; if (x.dl) o.dialog = '열 때 알림창이 뜰 수 있음(커넥터가 「취소」·「닫기」로 닫고 읽음)';
+  return o;
+}
+function bkwt_findDict_(want) {
+  var d; try { d = bkwt_dict_(); } catch (e) { return null; }
+  var list = (d && d.screens) || []; if (!list.length) return null;
+  var exact = [], starts = [], has = [];
+  list.forEach(function (x) { var n = bkwt_nm_(x.n).toLowerCase(), c = String(x.c).toLowerCase(); if (c === want || n === want) exact.push(x); else if (n.indexOf(want) === 0) starts.push(x); else if (n.indexOf(want) >= 0) has.push(x); });
+  var hits = exact.concat(starts, has).slice(0, 20);
+  return { ok: true, screens: hits.map(function (x, i) { return bkwt_screenOut_(x, i < 4); }), total: exact.length + starts.length + has.length,
+    message: hits.length ? '앞 4개는 조회 조건·안쪽 탭·단추(등급)·표의 칸까지 — 〔읽기〕만 지금 쓸 수 있고 〔쓰기〕·〔승인〕은 아직 손으로. screen에 tab·conds를 주면 그 탭·조건으로 읽는다.' : '화면 사전(' + list.length + '화면)에 없음 — 낱말을 줄여 다시' };
+}
+function bkwt_flow_(q) {
+  var d; try { d = bkwt_dict_(); } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
+  var flows = (d && d.flows) || [], want = bkwt_nm_(q);
+  if (!want) return { ok: true, flows: flows.map(function (f) { return f.name; }), message: 'q에 일 이름의 일부(예: 부가가치세·원천세·4대보험·연말정산·결산·장부)를 주면 그 일의 화면 차례를 돌려준다' };
+  var hit = flows.filter(function (f) { return bkwt_nm_(f.name).indexOf(want) >= 0; }); if (!hit.length) hit = flows.filter(function (f) { return f.steps.some(function (s) { return bkwt_nm_(s.s).indexOf(want) >= 0; }); });
+  return { ok: true, flows: hit.slice(0, 3).map(function (f) { return { name: f.name, note: f.note, steps: f.steps.map(function (s, i) { return { 차례: i + 1, 화면: s.s, 코드: s.c, 하는일: s.d, 등급: s.g }; }) }; }),
+    message: hit.length ? '등급이 읽기인 단계만 지금 넥스가 한다(screen으로 열어 읽기). 쓰기·승인 단계는 세무사님께 「위하고에서 손으로」라고 차례와 함께 알린다.' : '그런 흐름 없음 — q 없이 부르면 흐름 이름 목록' };
+}
+function bkwt_acct_(q) {
+  var d; try { d = bkwt_dict_(); } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
+  var want = bkwt_nm_(q); if (!want) return { ok: false, error: 'account에는 q(계정과목 이름의 일부 또는 코드)가 필요' };
+  var hit = ((d && d.accounts) || []).filter(function (a) { return a[0] === want || bkwt_nm_(a[1]).indexOf(want) >= 0; }).slice(0, 30);
+  return { ok: true, accounts: hit.map(function (a) { return { code: a[0], name: a[1] }; }), message: hit.length ? '위하고 기본 계정과목표(거래처가 고쳐 쓴 계정은 그 거래처의 계정과목 화면에서 확인)' : '기본 계정과목표에 없음' };
+}
+// 조회 조건 — 이름 여덟 개까지·값 60자까지
+function bkwt_conds_(c) {
+  if (!c || typeof c !== 'object' || Array.isArray(c)) return null;
+  var o = {}, n = 0; Object.keys(c).forEach(function (k) { if (n >= 8) return; var kk = bk_str_(k, 20), v = bk_str_(c[k], 60); if (kk && v) { o[kk] = v; n++; } });
+  return n ? o : null;
+}
+function bkwt_tabOn_(rd) { var t = ((rd && rd.tabs) || []).filter(function (x) { return x && x.on; })[0]; return t ? t.name : ''; }
+
+// ---- 대시보드 「신고현황·오늘할일」 — 위하고가 이미 세어 둔 것 ----
+var BKWT_DASH_PROP_ = 'BKWT_DASH';
+function bkwt_dashSave_(body) {
+  var d = (body && body.dash) || {}, status = (d.status || []).slice(0, 30).map(function (s) { return bk_str_(s, 120); }).filter(Boolean);
+  var todo = (d.todo || []).slice(0, 40).map(function (t) { return { title: bk_str_(t.title, 100), tax: !!t.tax, date: /^\d{4}\.\d{2}\.\d{2}$/.test(String(t.date || '')) ? String(t.date) : '' }; }).filter(function (t) { return t.title; });
+  if (!status.length && !todo.length) return { ok: false, error: '대시보드에서 읽은 것이 없습니다' };
+  // 신고현황은 「D-1[…] 신고 이름 / 완료수임처 / 0/7」 세 줄이 한 건 — 한 줄로 묶는다
+  var lines = [], cur = '';
+  status.forEach(function (s) { if (/^D[-+]?\d*|^D-DAY/i.test(s) && cur) { lines.push(cur); cur = s; } else cur = cur ? cur + ' ' + s : s; }); if (cur) lines.push(cur);
+  var at = bkwt_now_(), keep = { at: at, status: lines.slice(0, 12), todo: todo };
+  try { PropertiesService.getScriptProperties().setProperty(BKWT_DASH_PROP_, JSON.stringify(keep).slice(0, 8500)); } catch (e) {}
+  bkwt_log_(null, body.who || '세무사님', '대시보드', '', '신고현황·오늘할일', '신고현황 ' + keep.status.length + '건 · 오늘할일 ' + todo.length + '건');
+  return { ok: true, at: at, status: keep.status, todo: todo, message: '위하고 대시보드 — 신고현황 ' + keep.status.length + '건 · 오늘할일 ' + todo.length + '건' };
+}
+function bkwt_dashGet_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty(BKWT_DASH_PROP_) || 'null'); } catch (e) { return null; } }
+function bkwt_dashLine_() { var d = bkwt_dashGet_(); return d && d.status && d.status.length ? '신고현황(위하고, ' + String(d.at || '').slice(5) + ') ' + d.status.slice(0, 3).join(' / ') : ''; }
+
+// ---- 수임처관리 칸 → 거래처 대장 빈칸(잠정) ----
+//  위하고 수임처관리의 「기본정보·수임정보관리」에서 읽은 것 가운데 대장과 같은 칸만, 대장이 비어 있을 때만 채운다(세무사님이 적으신 값은 안 건드림).
+//  고르는 칸(과세유형·원천세 신고 주기 등)은 위하고 말과 대장 말이 달라 채우지 않고 돌려주기만 한다. 주민등록번호·대표자 주소는 커넥터가 처음부터 받지 않는다.
+function bkwt_agentMap_(info) {
+  var all = {}; ['기본정보', '수임정보관리'].forEach(function (k) { ((info && info[k]) || []).forEach(function (p) { if (p && p[0]) all[String(p[0]).replace(/\s+/g, '')] = bk_str_(p[1], 80); }); });
+  var date = function (v) { var m = /(\d{4})[.\-\/](\d{1,2})[.\-\/](\d{1,2})/.exec(String(v || '')); return m ? m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2) : ''; };
+  var money = function (v) { var n = String(v || '').replace(/[^0-9]/g, ''); return n && +n > 0 ? String(+n) : ''; };
+  var ub = String(all['업태/업종'] || '').split('/'), out = {};
+  var put = function (k, v) { v = bk_str_(v, 80); if (v && v !== '-') out[k] = v; };
+  put('ceo', all['대표자이름']); put('industryCode', (all['업종코드'] || '').replace(/[^0-9]/g, '')); put('bizType', (ub[0] || '').trim()); put('bizItem', (ub.slice(1).join('/') || '').trim());
+  put('addr', all['사업장주소']); put('openDate', date(all['개업/폐업년월일'])); put('startDate', date(all['수임일자']) || date(all['수임보고일'])); put('endDate', date(all['해임보고일']));
+  put('feeMonthly', money(all['기장대행료'])); put('feeAdjust', money(all['세무조정료'])); put('staff', money(all['직원수']));
+  return { fill: out, seen: all };
+}
+function bkwt_agentSave_(body) {
+  var name = bk_str_(body && body.name, 60); if (!name || !body.info) return { ok: false, error: '수임처관리에서 읽은 것이 없습니다' };
+  var m = bkwt_agentMap_(body.info), book = bk_book_(), o = bkwt_client_(book, name, body.bno);
+  var view = {}; Object.keys(m.seen).slice(0, 60).forEach(function (k) { view[k] = m.seen[k]; });
+  if (!o) return { ok: true, client: name, info: view, filled: [], message: '거래처 대장에서 「' + name + '」을 하나로 찾지 못해 대장에는 적지 않았습니다 — 읽은 칸만 돌려줍니다' };
+  var filled = [], skipped = [];
+  if (body.fill) Object.keys(m.fill).forEach(function (k) {
+    var col = BK_KEYS_.indexOf(k) + 1; if (col < 1) return;
+    if (String(o[k] == null ? '' : o[k]).trim()) { if (String(o[k]).trim() !== m.fill[k]) skipped.push(BK_HEAD_[col - 1] + '(대장 ' + bk_str_(o[k], 30) + ' ↔ 위하고 ' + m.fill[k] + ')'); return; }
+    try { book.sh.getRange(o._row, col).setValue(bk_safe_(m.fill[k])); filled.push(BK_HEAD_[col - 1] + '=' + m.fill[k]); } catch (e) {}
+  });
+  bkwt_log_(book, body.who || '세무사님', '수임처관리', o.name, '기본정보·수임정보관리', body.fill ? ('대장 빈칸 ' + filled.length + '칸 채움' + (skipped.length ? ' · 다른 값 ' + skipped.length : '')) : '읽음');
+  return { ok: true, client: o.name, id: o.id, info: view, filled: filled, differ: skipped, canFill: Object.keys(m.fill).filter(function (k) { return BK_KEYS_.indexOf(k) >= 0 && !String(o[k] == null ? '' : o[k]).trim(); }).map(function (k) { return BK_HEAD_[BK_KEYS_.indexOf(k)] + '=' + m.fill[k]; }),
+    message: body.fill ? (o.name + ' — 대장 빈칸 ' + filled.length + '칸을 위하고 수임처관리 값으로 채웠습니다(잠정)' + (skipped.length ? ' · 대장과 다른 값 ' + skipped.length + '칸은 그대로 둠' : '')) : (o.name + ' — 위하고 수임처관리 칸을 읽었습니다') };
+}
+function bkwt_dashIn_(body) { return bkwt_dashSave_(body); }
+function bkwt_agentIn_(body) { return bkwt_agentSave_(body); }

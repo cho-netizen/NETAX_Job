@@ -1417,12 +1417,13 @@ const JOB_AI_TOOLS_ = [
   },
   {
     name: 'wehago',
-    description: '위하고(WEHAGO T · Smart A 10)를 부리는 도구(토큰 0) — 장부·전표·급여·결산·조정·신고서처럼 위하고에 있는 기능은 넥스가 다시 만들지 않고, 세무사님 PC 크롬에 늘 켜 둔 위하고 화면을 이 도구로 열고 읽는다(손은 크롬 확장프로그램 NX 커넥터 1.8.0 — 위하고 서버를 직접 두드리지 않고 화면만 다룸). '
-      + '지금은 1단계 — 읽기만 된다(위하고에 적기·누르기·파일 넣기는 아직 없음. 전표전송·신고 같은 일은 세무사님께 「아직 손으로」라고 그대로 말한다). '
-      + 'action: status(마지막으로 읽어 둔 수임처 목록·미처리 건수 — 위하고를 건드리지 않음, 먼저 이것부터) · clients(위하고 수임처 목록과 자동전표 미처리 건수 통장·계산서·카드·현금을 지금 읽어 거래처 대장 「위하고 미처리」 칸에 적음) · open(name 또는 bno로 그 수임처의 part=회계|급여|조정 창을 열고 첫 화면을 읽음) · menu(연 창의 차림표 전체 — 묶음마다 화면 이름과 code) · screen(code로 그 화면을 열고 읽음, 예: 통장 SAAC0107·신용카드 SAAC0105·합계잔액시산표 SACL0104·부가가치세신고서 SAVF0101) · read(지금 열린 화면을 다시 읽음) · find(q로 화면 이름 → 갈래·code 찾기 — 적어 둔 화면 목록에서, 위하고를 건드리지 않음) · save(지금 열린 화면의 표를 name 거래처 폴더 「위하고 꺼낸 것」에 CSV(엑셀로 열림)로 저장 — 넥스 쪽 저장일 뿐 위하고는 그대로). '
-      + '읽은 결과 read = {title, text(화면 글), tables(표), buttons(단추 이름), dialogs(떠 있는 알림창), grids(표 속 줄 — 표마다 cols 칸 이름·rows 줄·total 전체 줄 수·shown 넘긴 줄 수. 줄이 더 필요하면 rows를 키우고(400까지), 전부가 필요하면 save로 파일을 만든다)}. need:login이면 위하고 로그인이 풀린 것 — 비밀번호는 도구가 넣지 않으니 세무사님께 위하고 창에서 로그인해 달라고 전한다. '
-      + '그 PC 크롬에 위하고가 로그인되어 있고 커넥터가 깔려 있으면 된다(넥스 화면은 없어도 됨) — 안 되면 받은 안내를 그대로 전한다. 차례: status → (필요하면) clients → open → find(모르면 menu) → screen → read/save. 읽은 숫자는 화면에 있는 그대로만 옮기고 짐작으로 채우지 않는다.',
-    input_schema: { type: 'object', properties: { action: { type: 'string', enum: ['status', 'find', 'clients', 'open', 'menu', 'screen', 'read', 'save'] }, q: { type: 'string', description: 'find에서 찾을 화면 이름의 일부' }, rows: { type: 'number', description: '표 속 줄을 몇 줄까지 받을지(기본 60, 400까지)' }, name: { type: 'string', description: '수임처 이름(위하고 목록에 보이는 그대로)' }, bno: { type: 'string', description: '사업자등록번호(같은 이름이 둘이면)' }, part: { type: 'string', enum: ['회계', '급여', '조정'] }, code: { type: 'string', description: '화면 코드(menu 결과의 code)' }, max: { type: 'number', description: '화면 글 최대 글자(기본 5000)' } }, required: ['action'] }
+    description: '위하고(WEHAGO T · Smart A 10)를 부리는 도구(토큰 0) — 장부·전표·급여·결산·조정·신고서처럼 위하고에 있는 기능은 넥스가 다시 만들지 않고, 세무사님 PC 크롬에 늘 켜 둔 위하고 화면을 이 도구로 열고 읽는다(손은 크롬 확장프로그램 NX 커넥터 1.9.0 — 위하고 서버를 직접 두드리지 않고 화면만 다룸). '
+      + '지금은 1단계 — 읽기만 된다(위하고에 적기·저장·전송은 아직 없음. 전표전송·마감·신고 같은 일은 세무사님께 「아직 손으로」라고 그대로 말한다). 위하고 화면 891개의 생김새(조회 조건·안쪽 탭·단추와 그 등급·표의 칸)는 화면 사전에 있다 — 모르는 화면을 짐작하지 말고 find로 먼저 본다. '
+      + 'action — 위하고를 건드리지 않는 것: status(마지막으로 읽어 둔 수임처·미처리 건수, 먼저 이것부터) · find(q=화면 이름 일부나 code → 갈래·code·조회 조건·고르기 칸 선택지·안쪽 탭·단추〔읽기|쓰기|승인〕·표의 칸) · flow(q=일 이름: 부가가치세·원천세·급여·4대보험·연말정산·결산·장부 → 그 일에 쓰는 화면과 차례, q 없으면 목록) · account(q=계정과목 이름이나 코드 → 위하고 기본 계정과목). '
+      + '위하고를 읽는 것: clients(수임처 목록과 자동전표 미처리 건수 통장·계산서·카드·현금 → 거래처 대장 「위하고 미처리」 칸) · dash(대시보드 신고현황·오늘할일 — 위하고가 세어 둔 신고 진행 수) · agent(name 수임처의 수임처관리 「기본정보·수임정보관리」 칸: 업종·개업일·수임일·기장대행료·세무조정료 등. fill=true면 거래처 대장의 빈칸만 그 값으로 채움(잠정) — 세무사님이 채우라고 하실 때만. name 없으면 수임처 이름 목록) · open(name 또는 bno로 그 수임처의 part=회계|급여|조정 창을 열고 첫 화면을 읽음) · menu(연 창의 차림표) · screen(code로 그 화면을 열고 읽음. tab=안쪽 탭 이름, conds={조건 이름: 값}을 주면 그 탭·조건으로 조회해 읽는다 — 고르기 칸은 선택지 글의 일부(예: {"전표상태":"미추천"}), 글 칸은 글. 날짜 칸은 위하고가 받지 않아 넣지 못하니 지금 기간 그대로 읽고 줄의 날짜로 거른다) · read(지금 열린 화면을 다시 읽음, tab·conds 같음) · save(지금 열린 화면의 표를 name 거래처 폴더 「위하고 꺼낸 것」에 CSV로 — 첫 줄에 화면·탭·조건·읽은 때. 넥스 쪽 저장일 뿐 위하고는 그대로). '
+      + '읽은 결과 read = {title, text(화면 글), tables, buttons, dialogs(떠 있는 알림창), closed(커넥터가 「취소」·「닫기」로 닫은 알림창 글), conds(조회 조건과 지금 값), tabs(안쪽 탭 — ▶가 켜진 탭), head·fn(머리 단추·기능 차림표 — 이름~등급), note(못 넣은 조건 등), grids(표 속 줄 — 표마다 cols·rows·total·shown. 줄이 더 필요하면 rows를 키우고(400까지), 전부는 save로)}. need:login이면 위하고 로그인이 풀린 것 — 비밀번호는 도구가 넣지 않으니 세무사님께 위하고 창에서 로그인해 달라고 전한다. '
+      + '그 PC 크롬에 위하고가 로그인되어 있고 커넥터가 깔려 있으면 된다(넥스 화면은 없어도 됨) — 안 되면 받은 안내를 그대로 전한다. 차례: status → (모르면) flow·find → open → screen(tab·conds) → read/save. 읽은 숫자는 화면에 있는 그대로만 옮기고 짐작으로 채우지 않는다.',
+    input_schema: { type: 'object', properties: { action: { type: 'string', enum: ['status', 'find', 'flow', 'account', 'clients', 'dash', 'agent', 'open', 'menu', 'screen', 'read', 'save'] }, q: { type: 'string', description: 'find·flow·account에서 찾을 말' }, rows: { type: 'number', description: '표 속 줄을 몇 줄까지 받을지(기본 60, 400까지)' }, name: { type: 'string', description: '수임처 이름(위하고 목록에 보이는 그대로)' }, bno: { type: 'string', description: '사업자등록번호(같은 이름이 둘이면)' }, part: { type: 'string', enum: ['회계', '급여', '조정'] }, code: { type: 'string', description: '화면 코드(find·menu 결과의 code)' }, tab: { type: 'string', description: 'screen·read에서 고를 안쪽 탭 이름' }, conds: { type: 'object', description: 'screen·read에서 넣을 조회 조건 {조건 이름: 값} — 고르기 칸·글 칸만' }, fill: { type: 'boolean', description: 'agent에서 거래처 대장 빈칸을 채울지' }, max: { type: 'number', description: '화면 글 최대 글자(기본 5000)' } }, required: ['action'] }
   },
   {
     name: 'biz_pay_collect',
@@ -1896,6 +1897,9 @@ function dispatchClientAction0_(body) {
   if (body.action === 'bkwt_adopt') return jsonResponse(bkwt_adopt_(body)); // 위하고에만 있는 수임처를 거래처 대장에 올림
   if (body.action === 'bkwt_menu') return jsonResponse(bkwt_menuIn_(body)); // 화면이 읽은 차림표를 「위하고 화면」 탭에
   if (body.action === 'bkwt_find') return jsonResponse(bkwt_findIn_(body));
+  if (body.action === 'bkwt_dash') return jsonResponse(bkwt_dashIn_(body)); // [2026-12-09 1.9.0] 커넥터가 읽은 위하고 대시보드 신고현황·오늘할일
+  if (body.action === 'bkwt_agent') return jsonResponse(bkwt_agentIn_(body)); // 수임처관리 칸 → (fill이면) 거래처 대장 빈칸
+  if (body.action === 'bkwt_flow') return jsonResponse(bkwt_flow_(body.q));
   if (body.action === 'bkwt_key') return jsonResponse(bkwt_key_(body)); // [2026-12-08 커넥터 직통] 넥스 화면(로그인 뒤)이 커넥터에 심을 열쇠를 받음
   if (body.action === 'bkwt_done') return jsonResponse(bkwt_done_(body)); // 넥스가 건 위하고 일감의 답(넥스 창이 커넥터로 하고 돌려줌)
   if (body.action === 'bktb_scan') return jsonResponse(bktb_scan_(body)); // [2026-12-04 위하고 심층] 위하고 합계잔액시산표 결산 점검(BookkeepClose.js)

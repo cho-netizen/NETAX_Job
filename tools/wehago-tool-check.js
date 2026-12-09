@@ -16,7 +16,7 @@ function world() {
     PropertiesService: { getScriptProperties: () => ({ getProperty: k => (k in props ? props[k] : null), setProperty: (k, v) => { props[k] = String(v); }, deleteProperty: k => { delete props[k]; } }) },
     Utilities: { formatDate: (d, tz, fmt) => (fmt === 'H' ? String(hooks.hour) : '2026-12-08 21:00'), DigestAlgorithm: { SHA_256: 1 }, Charset: { UTF_8: 1 }, computeDigest: (a, t) => Array.from(require('crypto').createHash('sha256').update(String(t), 'utf8').digest()).map(b => (b > 127 ? b - 256 : b)), getUuid: () => 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', sleep: ms => { now += ms; if (hooks.onSleep) hooks.onSleep(cache); } },
     // 대장 흉내 — Bookkeep.js의 것 가운데 이 파일이 쓰는 것만
-    BK_KEYS_: ['id', 'name', 'ceo', 'bno', 'wehagoPending'],
+    BK_KEYS_: ['id', 'name', 'ceo', 'bno', 'wehagoPending'], BK_HEAD_: ['번호', '상호', '대표자', '사업자등록번호', '위하고 미처리'],
     bk_str_: (v, n) => String(v == null ? '' : v).replace(/[\r\n]+/g, ' ').trim().slice(0, n || 300),
     bk_safe_: v => v,
     bk_bno_: v => { const d = String(v || '').replace(/\D/g, ''); return d.length === 10 ? d.slice(0, 3) + '-' + d.slice(3, 5) + '-' + d.slice(5) : String(v || '').trim(); },
@@ -168,13 +168,17 @@ function world() {
   const d = c.bkwt_conn_({ ckey: k, op: 'done', id: p.job.id, result: { ok: true, rows: [{ name: '가나상사', bno: '123-45-67890', bank: '80', bill: '0', card: '0', cash: '2' }, { name: '조용한곳', bno: '111-11-11111', bank: '0', bill: '0', card: '0', cash: '0' }] } });
   ok(d.ok && w.sheet.length === 1 && /통장 80/.test(w.sheet[0][2]) && w.log.some(r => r[5] === 'GAS(저절로)'), '읽은 것을 대장·기록에 적음(시킨 이 GAS)', [d, w.sheet, w.log]);
   delete w.cache.bkwt_auto_try;
+  const pd = c.bkwt_conn_({ ckey: k, op: 'poll', quick: 1 });
+  ok(pd.job && /^whautodash/.test(pd.job.id) && pd.job.op === 'dash', '[1.9.0] 수임처 읽은 뒤 같은 차례에 대시보드도 한 번', pd);
+  const dd = c.bkwt_conn_({ ckey: k, op: 'done', id: pd.job.id, result: { ok: true, dash: { status: ['D-1[12.10]', '원천세 정기 신고', '완료수임처', '0/7'], todo: [{ title: '원천세 신고', tax: true, date: '2026.12.10' }] } } });
+  ok(dd.ok && JSON.parse(w.props.BKWT_DASH).status[0] === 'D-1[12.10] 원천세 정기 신고 완료수임처 0/7', '대시보드 신고현황을 한 줄로 묶어 적음', [dd, w.props.BKWT_DASH]);
   ok(c.bkwt_conn_({ ckey: k, op: 'poll', quick: 1 }).job === null, '같은 차례는 한 번만');
   w.hooks.hour = 13; const p2 = c.bkwt_conn_({ ckey: k, op: 'poll', quick: 1 }); ok(p2.job && p2.job.id !== p.job.id, '13시 차례는 새로 내줌', p2);
   let sent = []; c.tg_ready_ = () => true; c.tg_send_ = (t) => { sent.push(t); };
   c.bkwt_conn_({ ckey: k, op: 'done', id: p2.job.id, result: { ok: false, need: 'login', error: '로그인 풀림' } }); delete w.cache.bkwt_auto_try;
   ok(sent.length === 1 && /로그인/.test(sent[0]) && c.bkwt_conn_({ ckey: k, op: 'poll', quick: 1 }).job === null, '로그인이 풀려 있으면 그 차례는 접고 한 번만 알림', sent);
   const b = c.bkwt_brief_();
-  ok(b.n === 1 && b.lines[0] === '가나상사 — 통장 80 · 현금 2' && !b.quiet, '브리핑 묶음: 건수 있는 곳만', b);
+  ok(b.n === 1 && /^신고현황/.test(b.lines[0]) && b.lines[1] === '가나상사 — 통장 80 · 현금 2' && b.lines.length === 2 && !b.quiet, '브리핑 묶음: 신고현황 한 줄 + 건수 있는 곳만', b);
   // 넥스가 건 일감이 있으면 그것이 먼저
   w.hooks.hour = 18; w.cache.bkwt_q = JSON.stringify({ id: 'whnex', op: 'read' });
   ok(c.bkwt_conn_({ ckey: k, op: 'poll', quick: 1 }).job.id === 'whnex', '넥스가 건 일감이 저절로 읽기보다 먼저');
@@ -255,9 +259,45 @@ function world() {
   // 입구·도구 정의
   const code = fs.readFileSync(path.join(G, 'Code.js'), 'utf8');
   ok(['bkwt_export', 'bkwt_adopt', 'bkwt_menu', 'bkwt_find'].every(a => code.includes("body.action === '" + a + "'")), '서버 입구 넷');
-  ok(/enum: \['status', 'find', 'clients', 'open', 'menu', 'screen', 'read', 'save'\]/.test(code), '넥스 도구에 find·save');
+  ok(/enum: \['status', 'find', 'flow', 'account', 'clients', 'dash', 'agent', 'open', 'menu', 'screen', 'read', 'save'\]/.test(code), '넥스 도구에 find·flow·account·dash·agent·save');
+  ok(['bkwt_dash', 'bkwt_agent', 'bkwt_flow'].every(a => code.includes("body.action === '" + a + "'")) && !/bkwt_dash|bkwt_agent|bkwt_flow/.test(code.slice(code.indexOf('PUBLIC_ACTIONS_'), code.indexOf('];', code.indexOf('PUBLIC_ACTIONS_')))), '[1.9.0] 입구 셋은 로그인 뒤에만');
   const pub = code.slice(code.indexOf('PUBLIC_ACTIONS_'), code.indexOf('];', code.indexOf('PUBLIC_ACTIONS_')));
   ok(!/bkwt_export|bkwt_adopt|bkwt_menu|bkwt_find/.test(pub), '새 입구는 로그인 없이 못 부름');
+}
+// [2026-12-09 1.9.0] 화면 사전·흐름·계정과목·조건·수임처관리
+{
+  const w = world(), c = w.ctx;
+  const dict = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'app', 'wehago-screens.json'), 'utf8'));
+  c.BKWT_DICT_ = dict;
+  const fd = c.bkwt_find_('통장');
+  ok(fd.ok && fd.screens[0].code === 'SAAC0107' && fd.screens[0].conds && fd.screens[0].fn.some(x => /전표전송〔쓰기〕/.test(x)) && fd.screens[0].fn.some(x => /엑셀서식 불러오기〔쓰기〕/.test(x)), 'find가 사전에서 통장 화면·조건·단추 등급', fd.screens[0]);
+  ok(c.bkwt_find_('SWTA0101').screens[0].part === '급여', '화면 코드로도 찾음');
+  ok(c.bkwt_find_('없는화면이름xyz').screens.length === 0, '없는 화면');
+  const fl = c.bkwt_flow_('원천세'); ok(fl.ok && fl.flows.length && fl.flows[0].steps.length >= 3 && fl.flows[0].steps.every(x => x.차례), '일의 흐름 차례', fl);
+  ok(c.bkwt_flow_('').flows.length === dict.flows.length, '흐름 이름 목록');
+  const ac = c.bkwt_acct_('보통예금'); ok(ac.ok && ac.accounts.some(a => a.code === '10300'), '계정과목 이름 → 코드', ac);
+  ok(c.bkwt_acct_('10100').accounts[0].name === '현금', '계정과목 코드 → 이름');
+  const cd = c.bkwt_conds_({ 전표상태: '미추천', 빈칸: '', a1: 1, a2: 2, a3: 3, a4: 4, a5: 5, a6: 6, a7: 7, a8: 8 });
+  ok(cd.전표상태 === '미추천' && !('빈칸' in cd) && Object.keys(cd).length === 8, '조건은 여덟 개까지·빈 값 뺌', cd);
+  ok(c.bkwt_conds_(['x']) === null && c.bkwt_conds_(null) === null, '조건 꼴이 아니면 없음');
+  const m = c.bkwt_agentMap_({ 기본정보: [['대표자 이름', '홍길동'], ['업태/업종', '서비스 / 세무 자문'], ['개업/폐업년월일', '2020.03.05 / -'], ['업종코드', '741201']], 수임정보관리: [['기장대행료', '110,000 원'], ['세무조정료', '0 원'], ['수임 일자', '2026.01.02']] }).fill;
+  ok(m.ceo === '홍길동' && m.bizType === '서비스' && m.bizItem === '세무 자문' && m.openDate === '2020-03-05' && m.feeMonthly === '110000' && !('feeAdjust' in m) && m.startDate === '2026-01-02' && m.industryCode === '741201', '수임처관리 칸 → 대장 칸', m);
+  // 대장 빈칸만 채움
+  const sv = c.bkwt_agentSave_({ name: '가나상사', bno: '123-45-67890', fill: true, info: { 기본정보: [['대표자 이름', '홍길동'], ['업종코드', '741201']], 수임정보관리: [['기장대행료', '110,000 원']] } });
+  ok(sv.ok && sv.id === 'B-0001' && w.sheet.every(x => x[2] !== '홍길동') && sv.filled.length === 0 && !sv.differ.length, '[대장 흉내에 칸이 없으면] 아무것도 안 적음 — 대표자는 이미 같은 값', [sv, w.sheet]);
+  c.BK_KEYS_.push('industryCode', 'feeMonthly'); c.BK_HEAD_ = ['번호', '상호', '대표자', '사업자등록번호', '위하고 미처리', '업종코드', '기장료(월)'];
+  const sv2 = c.bkwt_agentSave_({ name: '가나상사', bno: '123-45-67890', fill: true, info: { 기본정보: [['대표자 이름', '홍길순'], ['업종코드', '741201']], 수임정보관리: [['기장대행료', '110,000 원']] } });
+  ok(sv2.filled.length === 2 && w.sheet.some(x => x[1] === 6 && x[2] === '741201') && w.sheet.some(x => x[1] === 7 && x[2] === '110000') && sv2.differ.length === 1 && !w.sheet.some(x => x[2] === '홍길순'), '빈칸만 채우고 적어 둔 값(대표자)은 그대로·다름 알림', [sv2, w.sheet]);
+  const sv3 = c.bkwt_agentSave_({ name: '가나상사', bno: '123-45-67890', info: { 기본정보: [['업종코드', '741201']] } });
+  ok(sv3.ok && !sv3.filled.length && w.sheet.length === 2, 'fill 없으면 읽기만');
+  ok(c.bkwt_agentSave_({ name: '없는곳', info: { 기본정보: [['업종코드', '1']] } }).filled.length === 0, '대장에 없으면 적지 않음');
+  // 줄임 — 넥스에게 넘길 때 뼈대
+  const t = c.bkwt_trim_({ read: { title: 'x', text: 'y', grids: [], fn: [{ name: '전표전송', key: 'F3', grade: '쓰기' }], head: [{ name: '조회', grade: '읽기' }], tabs: [{ name: '계정별', on: false }, { name: '부서별', on: true }], canvas: 1, hidden: false, conds: [{ label: '기간', kind: '날짜', value: '2026.01.01 ~ 2026.12.09' }], closed: [], note: [] } }, 5000, 60);
+  const rd = (t && t.read) || t;
+  ok(rd.fn[0] === '전표전송(F3)~쓰기' && rd.tabs[1] === '▶부서별' && !('canvas' in rd) && !('closed' in rd) && rd.conds.length === 1, '넥스에게 넘길 때 단추 등급·켜진 탭', rd);
+  // 브리핑에 신고현황
+  w.props.BKWT_DASH = JSON.stringify({ at: '2026-12-09 08:00', status: ['D-1[12.10] 원천세 정기 신고 완료수임처 0/7'], todo: [] });
+  const b = c.bkwt_brief_(); ok(b.lines.length && /신고현황/.test(b.lines[0]), '아침 브리핑에 신고현황 한 줄', b);
 }
 console.log(fail ? '실패 ' + fail + ' / 통과 ' + pass : '위하고 도구 서버 시험 ' + pass + ' 통과');
 process.exit(fail ? 1 : 0);
