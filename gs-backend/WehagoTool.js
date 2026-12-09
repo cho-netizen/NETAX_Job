@@ -10,7 +10,7 @@
 //  쓰는 곳: Code.js 입구 bkwt_*·넥스 도구 wehago · NexJob.js nxJob_poll_ · 화면 bookkeep.html · 이음매 점검 Federation.js
 var BKWT_Q_ = 'bkwt_q';            // 넥스가 건 일감 하나(캐시 120초)
 var BKWT_SNAP_PROP_ = 'BKWT_SNAP'; // 마지막으로 읽은 수임처 목록(이름·사업자번호·미처리 건수 — 주민등록번호는 받지 않음)
-var BKWT_OPS_ = ['clients', 'open', 'menu', 'screen', 'read', 'dash', 'agent', 'acctPlan', 'vat', 'wht', 'pay', 'inc', 'corp']; // [2026-12-09 4단계] vat = 부가가치세신고서 화면에서 기간 골라 조회한 신고서 칸(읽기만 — 저장·마감·불러오기 안 누름)
+var BKWT_OPS_ = ['clients', 'open', 'menu', 'screen', 'read', 'dash', 'agent', 'acctPlan', 'vat', 'wht', 'pay', 'inc', 'corp', 'efstat']; // [2026-12-09 7단계] efstat = 부가가치세전자신고 목록의 그 거래처 신고상태(읽기만 — 제작·제출은 안 누름) // [2026-12-09 4단계] vat = 부가가치세신고서 화면에서 기간 골라 조회한 신고서 칸(읽기만 — 저장·마감·불러오기 안 누름)
  // 모두 읽기 — [2026-12-09 2단계] acctPlan = 통장 미추천 줄과 넣을 계정 안(읽기만). 위하고에 적기는 넥스가 job_propose_action wehago_acct 카드로만(세무사님 [실행])
 function bkwt_now_() { return Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm'); }
 function bkwt_n_(v) { return String(v == null ? '' : v).replace(/[^0-9+]/g, '').slice(0, 5); }

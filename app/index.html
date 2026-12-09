@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-09 12:53 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-09 14:00 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -61861,11 +61861,39 @@ function rwAiApplyEdit_(id, content){
       var h = '<div class="bk-meta">' + bkEsc_(r.name + ' · ' + r.period + ' ' + r.tax) + '</div><ul style="margin:6px 0 0; padding-left:18px;">'
         + r.checks.map(function(c){ return '<li style="color:' + (c.ok === 1 ? '#2e7d32' : (c.ok === 0 ? '#b26a00' : '#c62828')) + ';">' + (c.ok === 1 ? '✓ ' : (c.ok === 0 ? '△ ' : '✗ ')) + bkEsc_(c.t) + '</li>'; }).join('') + '</ul>'
         + '<div class="bk-meta" style="margin-top:6px; font-weight:700; color:' + (r.ready ? '#2e7d32' : '#c62828') + ';">' + bkEsc_(r.안내) + '</div>'
-        + (r.ready ? '<div style="margin-top:6px;"><button type="button" class="ghost-btn sm" data-file-open="' + bkEsc_(key) + '" title="이 PC 위하고에서 이 거래처 ' + bkEsc_(r.screen) + ' 화면을 열기만 합니다 — 제작·제출은 누르지 않습니다">위하고 ' + bkEsc_(r.screen) + ' 화면 열기</button></div>' : '');
+        + '<div style="margin-top:6px; display:flex; gap:6px; flex-wrap:wrap;">'
+        + (r.ready && r.code === 'SAVQ0101' ? '<button type="button" class="ghost-btn sm" data-file-prep="1" title="이 PC 위하고 부가가치세전자신고에서 기간·수임처를 골라 조회하고 이 거래처 줄만 체크한 뒤 「전자신고 파일 제작」 창까지 열고 멈춥니다 — 변환파일 비밀번호·홈택스 자동 전자신고·검증·제출·인증서 암호는 세무사님이 직접">신고 준비</button>' : '')
+        + (r.code === 'SAVQ0101' ? '<button type="button" class="ghost-btn sm" data-file-state="1" title="위하고 부가가치세전자신고 목록에서 이 거래처 신고상태(제작완료·검증완료·제출확인 등)를 읽어 진행판에 적습니다 — 읽기만">신고상태 읽기</button>' : '')
+        + (r.ready ? '<button type="button" class="ghost-btn sm" data-file-open="' + bkEsc_(key) + '" title="이 PC 위하고에서 이 거래처 ' + bkEsc_(r.screen) + ' 화면을 열기만 합니다 — 제작·제출은 누르지 않습니다">위하고 ' + bkEsc_(r.screen) + ' 화면 열기</button>' : '')
+        + '</div><div id="bkfileNote" class="bk-meta" style="margin-top:6px;"></div>';
       bkbOut_('신고 점검', h);
       var ob = document.querySelector('[data-file-open]');
       if (ob) ob.addEventListener('click', function(){ bkbWhScreen_(key, ob, { part: r.part, code: r.code, label: r.part + ' › ' + r.screen + ' 화면' }); });
+      var pb = document.querySelector('[data-file-prep]'), sb = document.querySelector('[data-file-state]');
+      if (pb) pb.addEventListener('click', function(){ bkfileWh_(key, pb, true); });
+      if (sb) sb.addEventListener('click', function(){ bkfileWh_(key, sb, false); });
     }).catch(function(e){ btn.disabled = false; toast(bkErr_(e)); });
+  }
+  // [2026-12-09 위하고 7단계 신고] 부가세 「신고 준비」(커넥터 efile — 제작 창까지 열고 멈춤)·「신고상태 읽기」(efstat → bkfile_state).
+  //  세무사님 12-09 「신고할 수 있는 시스템은 갖추되, 개발단계에서 예제로 신고까지 들어가면 안된다」 — 제출 단추를 누르는 코드는 어디에도 없다. 인증서 암호를 넣으시는 것이 곧 신고 승인.
+  function bkfileWh_(key, btn, prep){
+    var x = BKB_.rows.filter(function(o){ return o.key === key; })[0]; if (!x) return;
+    var note = document.getElementById('bkfileNote'), say = function(t, c){ if (note) { note.style.color = c || ''; note.innerHTML = t; } };
+    var rg = bkvatWhRange_(x.period); if (!rg) { say('이 줄의 기간 글(' + bkEsc_(x.period) + ')에서 달을 읽지 못했습니다.', '#c62828'); return; }
+    if (typeof bkWh_ !== 'function') { say('위하고 도구를 불러오지 못했습니다 — 화면을 새로 고침해 주세요.', '#c62828'); return; }
+    var o = null; for (var i = 0; i < BK_.rows.length; i++) if (BK_.rows[i].id === x.bid) { o = BK_.rows[i]; break; }
+    btn.disabled = true; say(prep ? '위하고에서 ' + rg.from.slice(0, 7) + ' ~ ' + rg.to.slice(0, 7) + ' 전자신고 목록을 열어 제작 창까지 준비하는 중…(30초쯤)' : '위하고 전자신고 목록에서 신고상태를 읽는 중…');
+    bkWh_('open', { name: x.name, bno: (o && o.bno) || '', part: '회계' })
+      .then(function(r){ if (!r || r.ok === false) throw new Error((r && r.error) || '위하고 회계 창을 열지 못함'); return bkWh_(prep ? 'efile' : 'efstat', { kind: 'vat', from: rg.from.slice(0, 7), to: rg.to.slice(0, 7) }); })
+      .then(function(v){
+        var t = v && v.target, st = t && t.state || '';
+        if (st && /^(제작|검증|제출)(오류|완료|확인)$|^제작안함$/.test(st)) callGas('bkfile_state', { key: key, state: st }).then(function(s){ if (s && s.ok && s.row) { x.read = s.row.read; x.stage = s.row.stage; bkbRender_(bkbToday_()); } }).catch(function(){});
+        if (!v || !v.ok) throw new Error((v && v.error) || '위하고 전자신고 목록을 읽지 못함');
+        btn.disabled = false;
+        if (prep) say('위하고 「전자신고 파일 제작」 창을 열어 두었습니다(지금 신고상태: ' + bkEsc_(st || '모름') + '). 위하고 창에서 <b>변환파일 비밀번호</b>를 넣고 「홈택스 자동 전자신고」 → 「전자파일 검증」 또는 「전자파일 제출」을 누른 뒤 인증서 암호를 넣으시면 됩니다. 마치시면 「신고상태 읽기」를 누르세요.', '#2e7d32');
+        else say('위하고 신고상태: <b>' + bkEsc_(st || '목록에 없음') + '</b>' + (st === '제출확인' ? ' — 진행판 단계를 「신고」로 두었습니다. 실제 접수는 홈택스 신고현황에서도 확인하세요.' : ''), st === '제출확인' ? '#2e7d32' : '');
+      })
+      .catch(function(e){ btn.disabled = false; say(bkEsc_((e && e.message) || e), '#c62828'); });
   }
   function bkbWhScreen_(key, btn, over){
     var x = null, i; for (i = 0; i < BKB_.rows.length; i++) if (BKB_.rows[i].key === key) { x = BKB_.rows[i]; break; }

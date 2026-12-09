@@ -282,7 +282,29 @@ function bkfile_check_(body) {
   if (x.stage === '신고' || x.stage === '납부서 전달' || x.stage === '끝') add(false, '진행판 단계가 「' + x.stage + '」입니다 — 이미 신고했는지 위하고 전자신고 화면의 신고상태로 확인하세요', true);
   var ready = checks.every(function (c) { return c.ok !== -1; });
   return { ok: true, ready: ready, checks: checks, name: x.name, tax: x.tax, period: x.period, part: sc[1], code: sc[2], screen: sc[3],
-    안내: ready ? '맞출 것이 다 맞았습니다. 전자신고 제작·제출은 세무사님이 위하고 「' + sc[3] + '」 화면에서 직접 누르십니다(넥스는 누르지 않음).' : '빨간 줄을 먼저 맞추세요. 전자신고 제작·제출은 맞춘 뒤 세무사님이 위하고에서 직접 누르십니다.' };
+    안내: ready ? (sc[2] === 'SAVQ0101' ? '맞출 것이 다 맞았습니다. 「신고 준비」를 누르면 위하고 「' + sc[3] + '」 제작 창까지 열어 드립니다 — 변환파일 비밀번호·홈택스 자동 전자신고·인증서 암호는 세무사님이 직접 누르십니다(넥스는 제출을 누르지 않음).' : '맞출 것이 다 맞았습니다. 전자신고 제작·제출은 세무사님이 위하고 「' + sc[3] + '」 화면에서 직접 누르십니다(넥스는 누르지 않음).') : '빨간 줄을 먼저 맞추세요. 전자신고 제작·제출은 맞춘 뒤 세무사님이 위하고에서 직접 누르십니다.' };
+}
+// [2026-12-09 위하고 7단계 신고] 커넥터가 읽은 위하고 부가가치세전자신고 목록의 「신고상태」를 진행판 줄에 적는다.
+//  신고 준비(제작 창 열기)는 커넥터 efile, 그 뒤 변환파일 비밀번호·홈택스 자동 전자신고·검증·제출·인증서 암호는 세무사님 손(세무사님 12-09
+//  「신고할 수 있는 시스템은 갖추되, 개발단계에서 예제로 신고까지 들어가면 안된다」). 여기서는 읽은 상태를 남기고, 「제출확인」이면 단계 「신고」.
+var BKFILE_STATES_ = ['제작오류', '제작완료', '검증오류', '검증완료', '제출오류', '제출확인', '제작안함'];
+function bkfile_state_(body) {
+  body = body || {}; var key = bk_str_(body.key, 200), st = String(body.state || '').trim(), by = String(body.by || '세무사님').slice(0, 20);
+  if (BKFILE_STATES_.indexOf(st) < 0) return { ok: false, error: '신고상태 글자가 아닙니다(' + st.slice(0, 20) + ')' };
+  return withLock_(15000, function () {
+    var b2 = bk_book_(), sh = bkcal_tab_(b2), y = bkcal_rows_(b2).filter(function (r) { return r.key === key; })[0];
+    if (!y) return { ok: false, error: '진행판에 그 줄이 없습니다' };
+    if (!/부가가치세/.test(y.tax)) return { ok: false, error: '전자신고 상태 읽기는 아직 부가가치세 줄만(' + y.tax + ')' };
+    var note = '위하고 전자신고 ' + st + ' ' + bk_today_().slice(5);
+    y.read = [note].concat(String(y.read || '').split(' / ').filter(function (s) { return s && s.indexOf('위하고 전자신고') !== 0; })).join(' / ').slice(0, 1000);
+    var staged = false;
+    if (st === '제출확인' && BKCAL_DONE_.indexOf(y.stage) === -1 && BKCAL_STAGES_.indexOf(y.stage) < BKCAL_STAGES_.indexOf('신고')) { y.stage = '신고'; staged = true; }
+    y.updated = bk_today_(); y.by = by;
+    var at = y._row; delete y._row; bkcal_put_(sh, at, y);
+    try { if (typeof bkwt_log_ === 'function') bkwt_log_(b2, by, '전자신고 상태', y.name, '부가가치세전자신고', st); } catch (e) {}
+    return { ok: true, row: y, state: st, staged: staged,
+      message: st === '제출확인' ? '홈택스 제출확인 — 진행판 단계를 「신고」로 두었습니다(실제 접수는 홈택스 신고현황에서도 확인하세요)' : '신고상태 「' + st + '」를 진행판에 적었습니다' };
+  });
 }
 // 다시 열기 — 기간 폴더의 저장 파일
 function bkvat_load_(body) {

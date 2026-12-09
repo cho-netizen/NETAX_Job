@@ -44,7 +44,7 @@ ctx.bkdoc_read_ = () => ({ docs: [] });
 let r = ctx.bkfile_check_({ key: 'v1' });
 eq('부가세 다 맞음 → ready', [r.ok, r.ready, r.code, r.part], [true, true, 'SAVQ0101', '회계']);
 eq('맞춘 줄 모두 ✓', r.checks.every((c) => c.ok === 1), true);
-eq('안내: 세무사님이 직접', /세무사님이 위하고 「부가가치세전자신고」 화면에서 직접/.test(r.안내), true);
+eq('안내: 세무사님이 직접', /「신고 준비」를 누르면 위하고 「부가가치세전자신고」 제작 창까지.*인증서 암호는 세무사님이 직접/.test(r.안내), true);
 r = ctx.bkfile_check_({ key: 'w1' });
 eq('원천세 마감 전·계산 다름·검토 칸 → 안 됨', [r.ready, r.code], [false, 'SWER0101']);
 eq('빨간 줄 셋', r.checks.filter((c) => c.ok === -1).length, 3);
@@ -57,6 +57,23 @@ eq('법인 화면 코드', r.code, 'SCIH0101');
 eq('신고 줄 아니면 거절', ctx.bkfile_check_({ key: 'x1' }).ok, false);
 eq('없는 줄 거절', ctx.bkfile_check_({ key: 'zz' }).ok, false);
 const before = JSON.stringify(rows); ctx.bkfile_check_({ key: 'v1' }); eq('점검은 아무것도 안 바꿈', JSON.stringify(rows), before);
+
+// ④ 신고상태 적기(bkfile_state_ — 커넥터가 읽은 위하고 전자신고 신고상태)
+const put = []; ctx.bkcal_tab_ = () => ({}); ctx.bkcal_put_ = (sh, at, y) => put.push([at, JSON.parse(JSON.stringify(y))]); ctx.bkwt_log_ = () => {};
+eq('글자가 아니면 거절', ctx.bkfile_state_({ key: 'v2', state: '아무글' }).ok, false);
+eq('부가세 줄만', ctx.bkfile_state_({ key: 'w1', state: '제작완료' }).ok, false);
+let s = ctx.bkfile_state_({ key: 'v2', state: '제작완료' });
+eq('제작완료 — 단계 그대로·글 남김', [s.ok, s.staged, s.row.stage, /^위하고 전자신고 제작완료/.test(s.row.read)], [true, false, '', true]);
+s = ctx.bkfile_state_({ key: 'v2', state: '제출확인' });
+eq('제출확인 — 단계 신고', [s.ok, s.staged, s.row.stage], [true, true, '신고']);
+eq('적힌 자리는 그 줄', put[put.length - 1][0], 3);
+const r1 = Object.assign({}, rows[0], { read: '위하고 전자신고 제작완료 12-08 / 위하고 신고서(마감) 631,299원' }); rows[0] = r1;
+s = ctx.bkfile_state_({ key: 'v1', state: '검증완료' });
+eq('앞 상태 글은 바꾸고 신고서 글은 남김', s.row.read, '위하고 전자신고 검증완료 12-09 / 위하고 신고서(마감) 631,299원');
+const rD = Object.assign({}, rows[1], { stage: '끝' }); rows[1] = rD;
+eq('끝난 줄은 단계 안 바꿈', ctx.bkfile_state_({ key: 'v2', state: '제출확인' }).row.stage, '끝');
+const WP = fs.readFileSync(path.join(__dirname, '../gs-backend/manage/bookkeep.html'), 'utf8');
+eq('화면에 제출·검증 누르는 코드 없음', /전자파일 제출'|전자파일 검증'|홈택스 자동 전자신고'\)/.test(WP.replace(/title="[^"]*"/g, '')), false);
 
 console.log((bad ? '✗ ' : '✓ ') + ok + ' 맞음' + (bad ? ', ' + bad + ' 틀림' : ''));
 process.exit(bad ? 1 : 0);
