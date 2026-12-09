@@ -116,6 +116,53 @@ function bkvat_fromWh_(body) {
 }
 // 화면 진행판 「위하고 신고서」 단추 — 화면이 커넥터로 읽은 결과를 넘김(넥스 안 거침)
 function bkvat_whApi_(body) { return bkvat_fromWh_({ key: body && body.key, wh: body && body.wh, by: '세무사님' }); }
+// ============================================================
+// [2026-12-09 위하고 4단계 원천세] 위하고 원천징수이행상황신고서(SWTA0101) — 커넥터가 「신고리스트」에서 이 지급연월 신고서를 불러와 읽은 코드 줄(A01~A99)
+//  → 진행판 원천세 줄 「세액(서류에서 읽음)」 = A99 「10.소득세 등(가산세 포함)」(납부할 소득세 — 지방소득세는 따로)·넥스 계산 세액과 맞대기. 읽기만(저장·마감 안 누름).
+// ============================================================
+// 진행판 기간 글 → 위하고 지급연월: 「2026-12월 지급분」→202612 · 「2026-하반기(7~12월) 지급분」→202612 · 「2026-상반기(1~6월) 지급분」→202606
+function bkwht_whPay_(period) {
+  var s = String(period || ''), m = /^(\d{4})-(\d{1,2})월 지급분/.exec(s); if (m) return m[1] + ('0' + m[2]).slice(-2);
+  m = /^(\d{4})\D.*\(\d{1,2}~(\d{1,2})월\)/.exec(s); if (m) return m[1] + ('0' + m[2]).slice(-2);
+  return '';
+}
+// body: { key: 진행판 원천세 줄, wh: 커넥터 wht 결과 {picked, closed, rows, list, none}, by }
+function bkwht_fromWh_(body) {
+  var key = bk_str_(body && body.key, 200), wh = (body && body.wh) || {};
+  if (!key) return { ok: false, error: '진행판 줄이 정해지지 않았습니다' };
+  var book = bk_book_(), x = bkcal_rows_(book).filter(function (r) { return r.key === key; })[0];
+  if (!x) return { ok: false, error: '진행판에 그 줄이 없습니다' };
+  if (!/^원천세 신고/.test(x.tax)) return { ok: false, error: '원천세 신고 줄이 아닙니다(' + x.tax + ')' };
+  var pay = bkwht_whPay_(x.period);
+  if (wh.none || !wh.picked) return { ok: false, error: '위하고에 ' + (pay ? pay.slice(0, 4) + '년 ' + pay.slice(4) + '월' : '그') + ' 지급분 원천세 신고서가 저장되어 있지 않습니다(위하고 「신고리스트」' + ((wh.list || []).length ? ' — 있는 것: ' + wh.list.map(function (r) { return r.지급; }).join(', ') : ' 비어 있음') + ')', list: wh.list || [] };
+  var rows = Array.isArray(wh.rows) ? wh.rows : [], a99 = rows.filter(function (r) { return r.code === 'A99'; })[0];
+  if (!a99) return { ok: false, error: '위하고 신고서에서 총합계(A99) 줄을 읽지 못했습니다' };
+  var final = Math.round(Number(a99.납부소득세) || 0);
+  var lines = { 인원: a99.인원, 총지급액: a99.총지급액, 소득세: a99.소득세, 농특세: a99.농특세, 가산세: a99.가산세, 조정환급: a99.조정환급, 납부소득세: a99.납부소득세, 납부농특세: a99.납부농특세 };
+  var file = null;
+  if (x.fid) { try {
+    var folder = DriveApp.getFolderById(x.fid), name = '위하고_원천세신고서_' + String(x.period).replace(/[^\w가-힣~-]/g, '') + '.json';
+    var txt = JSON.stringify({ 읽은때: new Date().toISOString(), 읽은이: String(body.by || '세무사님'), 신고서: wh.picked, 마감: !!wh.closed, 요약: lines, 줄: rows.slice(0, 60) }, null, 1);
+    var it = folder.getFilesByName(name); if (it.hasNext()) { file = it.next(); file.setContent(txt); } else file = folder.createFile(name, txt, MimeType.PLAIN_TEXT);
+  } catch (e) {} }
+  var out = withLock_(15000, function () {
+    var b2 = bk_book_(), sh = bkcal_tab_(b2), y = bkcal_rows_(b2).filter(function (r) { return r.key === key; })[0];
+    if (!y) return { ok: false, error: '진행판에 그 줄이 없습니다' };
+    y.amt = String(final);
+    var note = '위하고 원천세 신고서' + (wh.closed ? '(마감)' : '(작성 중)') + ' ' + final.toLocaleString('ko-KR') + '원 · ' + (Number(a99.인원) || 0) + '명 ' + (Number(a99.총지급액) || 0).toLocaleString('ko-KR') + '원';
+    y.read = [note].concat(String(y.read || '').split(' / ').filter(function (s) { return s && s.indexOf('위하고 원천세 신고서') !== 0; })).join(' / ').slice(0, 1000);
+    if (wh.closed && BKCAL_STAGES_.indexOf(y.stage) < BKCAL_STAGES_.indexOf('신고') && BKCAL_DONE_.indexOf(y.stage) === -1) y.stage = '신고';
+    var flag = bkvat_compare_(y);
+    y.check = bkvat_mergeFlag_(y.check, flag);
+    y.updated = bk_today_(); y.by = String(body.by || '세무사님');
+    var at = y._row; delete y._row; bkcal_put_(sh, at, y);
+    return { ok: true, row: y, flag: flag };
+  });
+  if (out && out.ok) { out.lines = lines; out.final = final; out.closed = !!wh.closed; out.picked = wh.picked; out.rows = rows; if (file) out.fileUrl = file.getUrl();
+    if (out.flag) { try { if (typeof awNoticeAdd_ === 'function') awNoticeAdd_('기장 검토', out.flag, '', 'bkvat|' + key); } catch (e) {} } }
+  return out;
+}
+function bkwht_whApi_(body) { return bkwht_fromWh_({ key: body && body.key, wh: body && body.wh, by: '세무사님' }); }
 // 다시 열기 — 기간 폴더의 저장 파일
 function bkvat_load_(body) {
   var key = bk_str_(body && body.key, 200), book = bk_book_(), x = bkcal_rows_(book).filter(function (r) { return r.key === key; })[0];

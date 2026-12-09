@@ -46,5 +46,29 @@ eq('다시 읽어도 위하고 줄 하나', (put[1].read.match(/위하고 신고
 eq('부가세 줄 아님 거절', ctx.bkvat_fromWh_({ key: 'k2', wh: { rows: wh } }).ok, false);
 eq('칸 못 읽음 거절', ctx.bkvat_fromWh_({ key: 'k1', wh: { rows: [] } }).ok, false);
 eq('줄 없음 거절', ctx.bkvat_fromWh_({ key: 'zz', wh: { rows: wh } }).ok, false);
-console.log(bad ? '✗ 실패 ' + bad + ' / 통과 ' + ok : '위하고 부가세신고서 맞대기 시험 ' + ok + ' 통과');
+// ---- [2026-12-09 원천세] 원천징수이행상황신고서 ----
+eq('지급연월 매월', ctx.bkwht_whPay_('2026-12월 지급분'), '202612');
+eq('지급연월 한 자리 달', ctx.bkwht_whPay_('2026-5월 지급분'), '202605');
+eq('지급연월 상반기', ctx.bkwht_whPay_('2026-상반기(1~6월) 지급분'), '202606');
+eq('지급연월 하반기', ctx.bkwht_whPay_('2025-하반기(7~12월) 지급분'), '202512');
+eq('지급연월 모름', ctx.bkwht_whPay_('2026년 지급분'), '');
+rows.push({ key: 'w1', bid: 'B-1', name: '가나상사', tax: '원천세 신고·납부(반기)', period: '2026-상반기(1~6월) 지급분', stage: '위하고 입력', amt: '', calc: '', check: '', read: '', fid: '' });
+const wrow = [
+  { code: 'A01', 소득: '근로소득', 구분: '간이세액', 인원: 1, 총지급액: 6600000, 소득세: 0, 조정환급: 0, 납부소득세: 0 },
+  { code: 'A10', 소득: '근로소득', 구분: '가감계', 인원: 2, 총지급액: 19800000, 소득세: 120000, 조정환급: 97600, 납부소득세: 22400 },
+  { code: 'A99', 소득: '총합계', 구분: '총합계', 인원: 2, 총지급액: 19800000, 소득세: 120000, 조정환급: 97600, 납부소득세: 22400 }
+];
+const picked = { 구분: '반기', 귀속: '202601', 지급: '202606', 정기수정: '정기', 마감: true };
+let n0 = put.length;
+r = ctx.bkwht_fromWh_({ key: 'w1', wh: { picked, closed: true, rows: wrow } });
+eq('원천세 ok', r.ok, true); eq('원천세 세액 = A99 납부 소득세', put[n0].amt, '22400');
+eq('원천세 읽은 서류', /^위하고 원천세 신고서\(마감\) 22,400원 · 2명 19,800,000원/.test(put[n0].read), true);
+eq('원천세 마감이면 단계 신고', put[n0].stage, '신고');
+rows[2].calc = '30000';
+r = ctx.bkwht_fromWh_({ key: 'w1', wh: { picked, closed: false, rows: wrow } });
+eq('원천세 다름 깃발', /넥스 계산 세액 30,000원 ≠ 위하고 서류 세액 22,400원/.test(r.flag), true);
+eq('원천세 신고서 없음 — 목록 알림', /202606|2026년 06월/.test(ctx.bkwht_fromWh_({ key: 'w1', wh: { none: true, list: [{ 지급: '202602' }] } }).error) && /있는 것: 202602/.test(ctx.bkwht_fromWh_({ key: 'w1', wh: { none: true, list: [{ 지급: '202602' }] } }).error), true);
+eq('원천세 A99 없음 거절', ctx.bkwht_fromWh_({ key: 'w1', wh: { picked, rows: wrow.slice(0, 2) } }).ok, false);
+eq('부가세 줄에 원천세 거절', ctx.bkwht_fromWh_({ key: 'k1', wh: { picked, rows: wrow } }).ok, false);
+console.log(bad ? '✗ 실패 ' + bad + ' / 통과 ' + ok : '위하고 부가세·원천세 신고서 맞대기 시험 ' + ok + ' 통과');
 process.exit(bad ? 1 : 0);
