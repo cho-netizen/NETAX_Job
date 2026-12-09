@@ -157,6 +157,70 @@ function bkpay_xlsx_(folder, name, head, rows) {
     return { 파일: name, id: f.getId(), url: f.getUrl() };
   } finally { try { DriveApp.getFileById(id).setTrashed(true); } catch (e) {} }
 }
+// ---- [2026-12-09 위하고 5단계 급여] 위하고 [급여자료입력](SWSA0101) 사원별 급여·공제 ↔ 넥스 원천세 계산(사람별 급여대장) 맞대기 ----
+//  세무사님 12-09 「권커푸배」(위하고_5단계_급여4대보험_계획서_20261209 「가」). 커넥터가 귀속연월마다 읽은 것(읽기만 — 재계산·완료·삭제 안 누름)을
+//  넥스 원천세 계산 저장본과 사람(이름)마다 맞댄다. 10원 넘게 다르면 진행판 「검토」 칸·답하실 것. 넥스 저장본이 없으면 위하고 값만 보여 준다. 0원(GAS만).
+var BKPAY_WH_KEYS_ = [['지급합계', 6, function (e) { return e.지급합계; }], ['국민연금', 7, function (e) { return bkpay_whDed_(e, /국민연금/); }], ['건강보험', 8, function (e) { return bkpay_whDed_(e, /^건강/); }],
+  ['장기요양', 9, function (e) { return bkpay_whDed_(e, /장기요양/); }], ['고용보험', 10, function (e) { return bkpay_whDed_(e, /고용/); }], ['소득세', 11, function (e) { return bkpay_whDed_(e, /^소득세/); }], ['지방소득세', 12, function (e) { return bkpay_whDed_(e, /지방소득세/); }]];
+function bkpay_whDed_(e, re) { return ((e && e.공제) || []).filter(function (d) { return re.test(String(d.항목 || '')); }).reduce(function (s, d) { return s + (Number(d.금액) || 0); }, 0); }
+// nexRows: bkpay_wehagoRows_().rows(사람마다 한 달 치) 또는 [] · months: { 'YYYYMM': 커넥터 pay 결과 }
+function bkpay_whCompare_(nexRows, months) {
+  var nex = {}; (nexRows || []).forEach(function (r) { nex[String(r[1]).replace(/\s+/g, '')] = r; });
+  var hasNex = Object.keys(nex).length > 0, out = [], diffs = [], none = [];
+  Object.keys(months || {}).sort().forEach(function (ym) {
+    var m = months[ym] || {}, emps = Array.isArray(m.emps) ? m.emps : [];
+    if (m.none || !emps.length) { none.push(ym); return; }
+    var seen = {};
+    emps.forEach(function (e) {
+      var nm = String(e.이름 || '').replace(/\s+/g, ''); seen[nm] = 1;
+      var n = nex[nm], line = { ym: ym, 이름: e.이름, 위하고: {}, 넥스: {}, 다름: [] };
+      BKPAY_WH_KEYS_.forEach(function (k) {
+        var wv = Math.round(Number(k[2](e)) || 0); line.위하고[k[0]] = wv;
+        if (!n) return; var nv = n[k[1]] === '' ? null : Math.round(Number(n[k[1]]) || 0); line.넥스[k[0]] = nv;
+        if (nv != null && Math.abs(nv - wv) >= 10) line.다름.push(k[0] + ' 넥스 ' + nv.toLocaleString('ko-KR') + ' ≠ 위하고 ' + wv.toLocaleString('ko-KR'));
+      });
+      if (hasNex && !n) line.다름.push('넥스 원천세 계산에 없는 사람');
+      if (line.다름.length) diffs.push(ym.slice(0, 4) + '-' + ym.slice(4) + ' ' + e.이름 + ': ' + line.다름.join(', '));
+      out.push(line);
+    });
+    if (hasNex) Object.keys(nex).forEach(function (nm) { if (!seen[nm]) diffs.push(ym.slice(0, 4) + '-' + ym.slice(4) + ' ' + nex[nm][1] + ': 위하고 급여자료에 없는 사람'); });
+  });
+  return { lines: out, diffs: diffs, none: none, hasNex: hasNex };
+}
+// body: { key: 진행판 원천세 신고 줄, wh: { months: { 'YYYYMM': pay 결과 } }, by }
+function bkpay_fromWh_(body) {
+  var key = bk_str_(body && body.key, 200), wh = (body && body.wh) || {}, months = wh.months || {};
+  if (!key) return { ok: false, error: '진행판 줄이 정해지지 않았습니다' };
+  var book = bk_book_(), x = bkcal_rows_(book).filter(function (r) { return r.key === key; })[0];
+  if (!x) return { ok: false, error: '진행판에 그 줄이 없습니다' };
+  if (!/^원천세 신고/.test(x.tax)) return { ok: false, error: '원천세 신고 줄에서만 맞댑니다(' + x.tax + ')' };
+  if (!Object.keys(months).length) return { ok: false, error: '위하고에서 읽은 달이 없습니다' };
+  var keep = null;
+  if (x.fid) { try { var it = DriveApp.getFolderById(x.fid).getFilesByName(bkvat_fileName_(x, { 세목: '원천세' })); if (it.hasNext()) keep = JSON.parse(it.next().getBlob().getDataAsString()); } catch (e) {} }
+  var nexRows = keep ? bkpay_wehagoRows_(keep, x.period).rows : [], c = bkpay_whCompare_(nexRows, months);
+  var people = {}; c.lines.forEach(function (l) { people[l.이름] = 1; });
+  var flag = c.diffs.length ? x.name + ' ' + x.period + ' 위하고 급여대장 — ' + c.diffs.slice(0, 8).join(' · ') /* 검토 칸은 ' / '로 나뉘므로 깃발 안은 ' · ' — 다시 같으면 통째로 걷힘 */ + (c.diffs.length > 8 ? ' 외 ' + (c.diffs.length - 8) + '건' : '') : '';
+  var file = null;
+  if (x.fid) { try {
+    var folder = DriveApp.getFolderById(x.fid), name = '위하고_급여대장_' + String(x.period).replace(/[^\w가-힣~-]/g, '') + '.json';
+    var txt = JSON.stringify({ 읽은때: new Date().toISOString(), 읽은이: String(body.by || '세무사님'), 달: Object.keys(months), 맞대기: c }, null, 1);
+    var f2 = folder.getFilesByName(name); if (f2.hasNext()) { file = f2.next(); file.setContent(txt); } else file = folder.createFile(name, txt, MimeType.PLAIN_TEXT);
+  } catch (e) {} }
+  var out = withLock_(15000, function () {
+    var b2 = bk_book_(), sh = bkcal_tab_(b2), y = bkcal_rows_(b2).filter(function (r) { return r.key === key; })[0];
+    if (!y) return { ok: false, error: '진행판에 그 줄이 없습니다' };
+    var note = '위하고 급여대장 ' + Object.keys(months).length + '개월(' + (c.none.length ? '급여 없음 ' + c.none.length + '개월 · ' : '') + Object.keys(people).length + '명) — ' + (!c.hasNex ? '넥스 원천세 계산 저장본 없음' : c.diffs.length ? '다름 ' + c.diffs.length + '건' : '넥스 계산과 같음');
+    y.read = [note].concat(String(y.read || '').split(' / ').filter(function (s) { return s && s.indexOf('위하고 급여대장') !== 0; })).join(' / ').slice(0, 1000);
+    y.check = String(y.check || '').split(' / ').filter(function (s) { return s && s.indexOf('위하고 급여대장') === -1; }).concat(flag ? [flag] : []).join(' / ').slice(0, 1000);
+    y.updated = bk_today_(); y.by = String(body.by || '세무사님');
+    var at = y._row; delete y._row; bkcal_put_(sh, at, y);
+    return { ok: true, row: y, flag: flag };
+  });
+  if (out && out.ok) { out.cmp = c; if (file) out.fileUrl = file.getUrl();
+    if (flag) { try { if (typeof awNoticeAdd_ === 'function') awNoticeAdd_('기장 검토', flag, '', 'bkpay|' + key); } catch (e) {} } }
+  return out;
+}
+function bkpay_whApi_(body) { return bkpay_fromWh_({ key: body && body.key, wh: body && body.wh, by: '세무사님' }); }
 // 서버 — body: { key: 진행판 원천세 신고 줄 }
 function bkpay_wehagoPay_(body) {
   var key = bk_str_(body && body.key, 200), book = bk_book_(), x = bkcal_rows_(book).filter(function (r) { return r.key === key; })[0];
