@@ -834,6 +834,16 @@ function commSeamList_() {
       if ([eumSignGet_, eumSignPut_, eumSignDone_, eumAdmSignReq_].some(function (f) { var t = String(f); return t.indexOf('UrlFetchApp') !== -1 || t.indexOf('nxChatRound_') !== -1; })) return '서명 길이 바깥 서비스·넥스(AI)를 부름 — 0원·고객 서류 바깥 전송 금지';
       return '';
     } },
+    // [2026-12-09] 세무사님 「어제 여의치 않아서 그냥 백지에 자필로 받았다」 → 계획서 「권커푸배」 — 마주 앉아 세무사님 화면에 바로 서명(이음챗 방·사건 없이도)
+    { 길: '여기서 서명 받기(보고서 탭 「✍ 여기서 서명 받기」 → 세무사님 화면에 고객 서명 → 서명본 · 사건이면 그 사건 「보고서」, 사건 없으면 「1 상담사건/상담확인서」에 원문과 함께)', fn: function () {
+      if (typeof eumAdmSignHere_ !== 'function') return 'EumSign.js의 여기서 서명 받기가 이 판에 없음(clasp push 필요)';
+      if (String(eumAdmin_).indexOf('eumAdmSignHere_') === -1) return '세무사님 화면의 「여기서 서명 받기」가 서버에 닿지 않음';
+      var t = String(eumAdmSignHere_);
+      if (t.indexOf('getConsultSharedFolder_') === -1 || typeof getConsultSharedFolder_ !== 'function') return '사건 없는 상담 고객의 서명본 둘 곳(「1 상담사건」)이 없음';
+      if (t.indexOf('getFilesByName') === -1) return '같은 이름 서명본을 덮어쓸 수 있음';
+      if (t.indexOf('UrlFetchApp') !== -1 || t.indexOf('nxChatRound_') !== -1) return '여기서 서명 길이 바깥 서비스·넥스(AI)를 부름 — 0원·고객 서류 바깥 전송 금지';
+      return '';
+    } },
     { 길: '이음챗 ↔ 넥스·GAS(넥스 읽기 eumchat·초안 카드 eum_draft·상담 요약 eum_summary · 받은 서류 → 요청자료 받음 · 답 기다림 → 봇·브리핑 · 처리일지 · 업무별 대답 초안·서류 요청 글)', fn: function () {
       if (typeof eumNexLookup_ !== 'function' || typeof eumEvMark_ !== 'function') return 'EumWork.js가 이 판에 없음(clasp push 필요)';
       if (String(job_lookup_).indexOf("'eumchat'") === -1) return '넥스 조회에 eumchat 없음 — 넥스가 이음챗을 못 읽음';

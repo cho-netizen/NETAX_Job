@@ -644,6 +644,7 @@ function eumAdmin_(body) {
     if (op === 'signPrefill') return eumAdmSignPrefill_(body);
     if (op === 'signList') return eumAdmSignList_(body);
     if (op === 'signCancel') return eumAdmSignCancel_(body);
+    if (op === 'signHere') return eumAdmSignHere_(body); // [2026-12-09] 마주 앉아 이 화면에서 받은 서명본 저장
     if (op === 'seal') return eumAdmSeal_();
     if (op === 'sealSet') return eumAdmSealSet_(body);
     return { success: false, error: '알 수 없는 요청입니다.' };
