@@ -54,6 +54,12 @@ eq('기한후신고 말', r.checks.some((c) => /기한후신고/.test(c.t)), tru
 eq('이미 신고 단계 △', r.checks.some((c) => c.ok === 0 && /이미 신고했는지/.test(c.t)), true);
 eq('넥스 계산 없음은 △', r.checks.some((c) => c.ok === 0 && /넥스 계산이 없어/.test(c.t)), true);
 eq('법인 화면 코드', r.code, 'SCIH0101');
+const w3 = Object.assign({}, rows[2], { read: '위하고 원천세 신고서(마감) 185,000원', calc: '185000', check: '', stage: '위하고 입력', due: '2026-12-10' }); rows.push(Object.assign({}, w3, { key: 'w3' }));
+r = ctx.bkfile_check_({ key: 'w3' });
+eq('원천세 다 맞음 → ready·안내 변환파일 비밀번호', [r.ready, r.code, /변환파일 비밀번호·파일 제작·홈택스 제출/.test(r.안내)], [true, 'SWER0101', true]);
+rows.pop();
+const WPx = fs.readFileSync(path.join(__dirname, '../gs-backend/manage/bookkeep.html'), 'utf8');
+eq('화면 신고 준비가 네 화면 모두', ['SAVQ0101', 'SWER0101', 'SRER0101', 'SCIH0101'].every((c) => new RegExp(c + "\\s*:\\s*\\{\\s*kind").test(WPx)), true);
 eq('신고 줄 아니면 거절', ctx.bkfile_check_({ key: 'x1' }).ok, false);
 eq('없는 줄 거절', ctx.bkfile_check_({ key: 'zz' }).ok, false);
 const before = JSON.stringify(rows); ctx.bkfile_check_({ key: 'v1' }); eq('점검은 아무것도 안 바꿈', JSON.stringify(rows), before);
