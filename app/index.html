@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-09 02:59 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-09 04:45 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -61286,6 +61286,8 @@ function rwAiApplyEdit_(id, content){
         b = ev.target.closest('[data-wh-adopt]'); if (b) return bkbWhAdopt_(b); // [2026-12-09] 대장에 없는 수임처를 대장에
         b = ev.target.closest('[data-wh-reread]'); if (b) return bkbWhReread_(b);
         b = ev.target.closest('[data-wh-save]'); if (b) return bkbWhSave_(b);
+        b = ev.target.closest('[data-wh-plan]'); if (b) return bkbWhPlan_(b);
+        b = ev.target.closest('[data-wh-apply]'); if (b) return bkbWhApply_(b);
         b = ev.target.closest('[data-wh-agent]'); if (b) return bkbWhAgent_(b, b.getAttribute('data-wh-agent') === 'fill'); // [2026-12-09 1.9.0] 수임처관리 칸
         b = ev.target.closest('[data-wh-tab]'); if (b) return bkbWhReread_(b, b.getAttribute('data-wh-tab')); // 안쪽 탭 골라 읽기
       });
@@ -61837,6 +61839,7 @@ function rwAiApplyEdit_(id, content){
         + g.rows.slice(0, 8).map(function(row){ return '<tr>' + row.map(function(v){ return '<td title="' + bkEsc_(v) + '">' + bkEsc_(v) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>';
     });
     h += '<div style="margin-top:8px; display:flex; gap:6px; flex-wrap:wrap;"><button type="button" class="ghost-btn sm" data-wh-reread="1" title="위하고 창에 지금 떠 있는 화면을 다시 읽습니다">다시 읽기</button>'
+      + (gs.some(function(g){ return g.cols.indexOf('상대계정') >= 0; }) ? '<button type="button" class="ghost-btn sm" data-wh-plan="1" title="미추천 줄마다 넣을 계정의 안을 만듭니다 — 같은 적요로 이미 들어간 계정(지난 답)이 하나뿐이면 그 계정, 아니면 비워 두고 여쭙니다. 고치거나 그대로 「모두 넣기」를 누르면 위하고에 넣습니다(전표전송은 안 함)">계정 넣을 안</button>' : '')
       + (gs.length ? '<button type="button" class="ghost-btn sm" data-wh-save="1" title="읽은 표를 이 거래처 폴더 「위하고 꺼낸 것」에 엑셀로 열리는 파일(CSV)로 저장합니다 — 위하고는 그대로입니다">폴더에 저장</button>' : '') + '</div><div id="bkbWhNote" class="bk-meta" style="margin-top:6px;"></div>';
     bkbOut_('위하고 화면', h);
   }
@@ -61879,6 +61882,51 @@ function rwAiApplyEdit_(id, content){
       if (note) note.innerHTML = bkEsc_(r.message || '저장했습니다') + ' — ' + (r.files || []).map(function(f){ return '<a href="' + bkEsc_(f.url) + '" target="_blank" rel="noopener">' + bkEsc_(f.name) + '</a>(' + f.rows + '줄)'; }).join(', ') + (r.folderUrl ? ' · <a href="' + bkEsc_(r.folderUrl) + '" target="_blank" rel="noopener">폴더 열기</a>' : '');
       toast(r.message || '저장했습니다');
     }).catch(function(e){ b.disabled = false; if (note) note.textContent = (e && e.message) || '저장하지 못했습니다'; });
+  }
+  // ---- [2026-12-09] 2단계 쓰는 도구 — 통장 미추천 줄 「계정 넣을 안」 → 「모두 넣기」(세무사님 12-09 「권장대로」) ----
+  //  안 = 같은 적요로 이미 들어간 계정(지난 답)이 하나뿐이면 그 계정, 아니면 빈칸(여쭘). 세무사님이 칸을 고치거나 비운 줄은 그대로 따름.
+  //  넣기는 커넥터가 한 줄씩(진짜 마우스·글쇠) — 넣은 뒤 다시 조회해 확인. 전표전송은 하지 않는다. 시험 기간엔 커넥터에 적어 둔 시험 거래처에서만.
+  var BKWH_PLAN_ = null;
+  function bkbWhPlan_(b){
+    var note = document.getElementById('bkbWhNote'); b.disabled = true; if (note) note.textContent = '위하고 통장 표에서 미추천 줄을 읽는 중…';
+    bkWh_('acctPlan').then(function(r){
+      b.disabled = false;
+      if (!r || !r.ok) throw new Error((r && r.error) || '미추천 줄을 읽지 못했습니다');
+      BKWH_PLAN_ = r; var rows = r.rows || [];
+      if (!rows.length) { if (note) note.textContent = '미추천 줄이 없습니다 — 모든 줄에 계정이 들어가 있습니다.'; return; }
+      var ymd = function(s){ s = String(s || ''); return s.length === 8 ? s.slice(4, 6) + '-' + s.slice(6, 8) : s; };
+      var h = '<div style="margin-top:8px;"><b>계정 넣을 안</b> — ' + bkEsc_(r.client || '') + ' 미추천 ' + rows.length + '줄 · 안이 든 줄 ' + rows.filter(function(x){ return x.sug; }).length + '</div>'
+        + (r.canWrite ? '' : '<div class="bk-meta" style="color:#c62828;">이 거래처는 아직 쓰기 시험 거래처가 아니라 넣을 수 없습니다(보기만).</div>')
+        + '<div class="bk-meta">계정코드 칸을 고치거나 비우세요 — 빈 줄은 넣지 않습니다. 코드는 위하고 계정 앞 세 자리(예: 338 인출금).</div>'
+        + '<div style="overflow-x:auto;"><table class="bk-grid"><thead><tr><th>날짜</th><th>적요</th><th>입금</th><th>출금</th><th>계정코드</th><th>안</th><th>결과</th></tr></thead><tbody>'
+        + rows.map(function(x, i){ return '<tr data-plan="' + i + '"><td>' + bkEsc_(ymd(x.date)) + '</td><td title="' + bkEsc_(x.title) + '">' + bkEsc_(x.title) + '</td><td style="text-align:right;">' + (x.inn ? Number(x.inn).toLocaleString() : '') + '</td><td style="text-align:right;">' + (x.out ? Number(x.out).toLocaleString() : '') + '</td>'
+          + '<td><input type="text" inputmode="numeric" maxlength="5" style="width:60px;" data-plan-cd="' + i + '" value="' + bkEsc_(x.sug ? x.sug.cd : '') + '"' + (r.canWrite ? '' : ' disabled') + '></td>'
+          + '<td class="bk-meta" title="' + bkEsc_(x.sug ? x.sug.why : (x.why || '같은 적요로 들어간 계정이 없음')) + '">' + bkEsc_(x.sug ? x.sug.nm + ' — ' + x.sug.why : '여쭘' + (x.why ? ' — ' + x.why : '')) + '</td><td data-plan-res="' + i + '"></td></tr>'; }).join('')
+        + '</tbody></table></div>'
+        + (r.canWrite ? '<div style="margin-top:6px;"><button type="button" class="ghost-btn sm" data-wh-apply="1" title="계정코드가 든 줄을 위하고에 한 줄씩 넣고, 다시 조회해 들어갔는지 확인합니다 — 전표전송은 하지 않습니다">모두 넣기</button></div>' : '');
+      var box = document.getElementById('bkbWhPlanBox'); if (!box) { box = document.createElement('div'); box.id = 'bkbWhPlanBox'; if (note && note.parentNode) note.parentNode.insertBefore(box, note.nextSibling); }
+      box.innerHTML = h; if (note) note.textContent = '';
+    }).catch(function(e){ b.disabled = false; if (note) note.textContent = (e && e.message) || '미추천 줄을 읽지 못했습니다'; });
+  }
+  function bkbWhApply_(b){
+    var P = BKWH_PLAN_; if (!P || !P.rows) return;
+    var jobs = []; P.rows.forEach(function(x, i){ var inp = document.querySelector('[data-plan-cd="' + i + '"]'), cd = inp ? String(inp.value || '').replace(/\D/g, '') : ''; if (cd) jobs.push({ i: i, x: x, cd: cd }); });
+    if (!jobs.length) { toast('계정코드가 든 줄이 없습니다'); return; }
+    b.disabled = true; var done = 0, bad = 0;
+    var put = function(k){
+      if (k >= jobs.length) {
+        b.disabled = false; toast('위하고에 넣음 ' + done + '줄' + (bad ? ' · 못 넣음 ' + bad + '줄' : ''));
+        callGas('bkwt_note', { _bg: 1, op: '계정 넣기', client: P.client || '', screen: '통장', result: '넣음 ' + done + ' · 못 넣음 ' + bad }).catch(function(){});
+        return;
+      }
+      var j = jobs[k], cell = document.querySelector('[data-plan-res="' + j.i + '"]'); if (cell) cell.textContent = '넣는 중…';
+      bkWh_('acct', { sq: j.x.sq, code: j.cd }).then(function(r){
+        if (r && r.ok) { done++; if (cell) cell.textContent = '✅ ' + ((r.after && r.after.nm) || '') + (r.same ? '(이미)' : ''); }
+        else { bad++; if (cell) { cell.textContent = '⚠ ' + ((r && r.error) || '못 넣음'); cell.style.color = '#c62828'; } }
+      }).catch(function(e){ bad++; if (cell) { cell.textContent = '⚠ ' + ((e && e.message) || '못 넣음'); cell.style.color = '#c62828'; } })
+        .then(function(){ put(k + 1); });
+    };
+    put(0);
   }
   function bkbWhAdopt_(b){
     var name = b.getAttribute('data-wh-name'), bno = b.getAttribute('data-wh-bno') || '', note = document.getElementById('bkbWhNote');
