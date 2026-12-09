@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-09 04:45 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-09 05:25 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -56245,7 +56245,10 @@ async function rwSignPackForm_(){
       pg.querySelectorAll('.nxf-seal, .sf-sign').forEach(function(s){ // [2026-12-02] 관청 서식은 {서명} 자리(.sf-sign)
         const r = s.getBoundingClientRect(), S = RW_SIGN_SPOT_MM_.form;
         const cx = (r.left + r.width / 2 - pr.left) / mm, cy = (r.top + r.height / 2 - pr.top) / mm;
-        out.spots.push({ p: i, x: Math.max(0, cx - S.w / 2), y: Math.max(0, cy - S.h / 2), w: S.w, h: S.h, k: 'sign' });
+        // [2026-12-09] 관청·의뢰인 서식의 서명 자리(.sf-sign, 최소 22mm)는 서명 칸(30mm)보다 좁아, 가운데 맞추면 왼쪽 이름 끝 글자를 덮었다 → 글자 칸 왼쪽 끝부터(쪽 오른쪽 끝을 넘지 않게)
+        let x = cx - S.w / 2;
+        if (s.classList.contains('sf-sign')) x = Math.min((r.left - pr.left) / mm, 210 - 4 - S.w);
+        out.spots.push({ p: i, x: Math.max(0, x), y: Math.max(0, cy - S.h / 2), w: S.w, h: S.h, k: 'sign' });
       });
       // [2026-12-02] 고를 자리({동의} — 「□ 동의합니다 □ 동의하지 않습니다」) — 고객이 서명 화면에서 하나를 누르면 그 네모에 표시가 찍힌다.
       //   자리 = 고를 것 전체, opts = 고를 것마다 누르는 칸(x·y·w·h)과 표시를 찍을 네모(bx·by·bs), label = 앞 글(「위 ○○에」 → 「○○」)
