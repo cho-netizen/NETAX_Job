@@ -62625,9 +62625,15 @@ function rwAiApplyEdit_(id, content){
     callGas('bkpay_wehago_pay', { key: key }).then(function(r){
       if (btn) btn.disabled = false;
       if (!r || !r.ok) throw new Error((r && r.error) || '만들지 못했습니다');
-      document.getElementById('bkbOutBody').innerHTML = '<div style="font-size:13px;"><div>직원 ' + r.사람수 + '명 — <a href="' + bkEsc_(r.url) + '" target="_blank" rel="noopener">' + bkEsc_(r.파일) + ' ↗</a> (기간 폴더)</div>'
+      var sp = r.사업소득 || null; // [2026-12-10] 사업소득(3%) 줄이 있으면 위하고 [사업소득자료입력] 서식 모양 엑셀도
+      document.getElementById('bkbOutBody').innerHTML = '<div style="font-size:13px;">'
+        + (r.url ? '<div>직원 ' + r.사람수 + '명 — <a href="' + bkEsc_(r.url) + '" target="_blank" rel="noopener">' + bkEsc_(r.파일) + ' ↗</a> (기간 폴더)</div>' : '')
         + ((r.알림 || []).length ? '<ul style="margin:6px 0; color:#8a5a00;">' + r.알림.map(function(t){ return '<li>' + bkEsc_(t) + '</li>'; }).join('') + '</ul>' : '')
-        + '<div class="bk-meta" style="margin-top:6px;">' + bkEsc_(r.안내) + '</div><div data-wkb-step="payxl" style="margin-top:4px;"></div></div>';
+        + '<div class="bk-meta" style="margin-top:6px;">' + bkEsc_(r.안내) + '</div><div data-wkb-step="payxl" style="margin-top:4px;"></div>'
+        + (sp ? '<div style="margin-top:10px;">사업소득 ' + sp.사람수 + '명 — <a href="' + bkEsc_(sp.url) + '" target="_blank" rel="noopener">' + bkEsc_(sp.파일) + ' ↗</a> (기간 폴더)</div>'
+          + ((sp.알림 || []).length ? '<ul style="margin:6px 0; color:#8a5a00;">' + sp.알림.map(function(t){ return '<li>' + bkEsc_(t) + '</li>'; }).join('') + '</ul>' : '')
+          + '<div class="bk-meta" style="margin-top:6px;">' + bkEsc_(sp.안내) + '</div>' : '')
+        + '</div>';
       wkbStepHelp_([{ id: 'payxl', menu: '급여자료입력 엑셀업로드' }]);
     }).catch(function(e){ if (btn) btn.disabled = false; document.getElementById('bkbOutBody').innerHTML = '<div style="color:#c62828;">' + bkEsc_(e && e.message || e) + '</div>'; });
   }
