@@ -56,7 +56,8 @@ function atNote_(file) {
 //  이제 줄에 오르는 길: ① 1분 틱 수정 시각 검색(예전 그대로) ② 1분 틱 「만든 시각」 검색(cpPrereadTick) ③ 서류 변동 감시가 찾은 새·바뀜·옮겨 온 사진·PDF의 폴더(atWatchNote_)
 //   ④ 감시가 처음 보는 사건의 뜻 없는 이름 사진·PDF·「제출자료」 PDF 폴더(atWatchNote_ first) ⑤ 진행 사건을 하나씩 돌아가며 감시(atSweepPick_ — 옮겨 넣어 두 시각 모두 옛 파일)
 //   ⑥ 배포 뒤 한 번, 진행 사건에 이미 들어와 정리 안 된 폴더(atBackfillRun_).
-var AT_BACKFILL_PROP_ = 'AUTOTIDY_BACKFILL_20261201', AT_SWEEP_PROP_ = 'AUTOTIDY_SWEEP';
+// [2026-12-10] 나누기 잣대를 바꿔 진행 사건 「제출자료」 PDF를 한 번 더 훑는다(옛 판 키 AUTOTIDY_BACKFILL_20261201)
+var AT_BACKFILL_PROP_ = 'AUTOTIDY_BACKFILL_20261210', AT_SWEEP_PROP_ = 'AUTOTIDY_SWEEP';
 var AT_MEDIA_RE_ = /\.(pdf|jpe?g|png|heic|heif|webp|bmp|tiff?|gif)$/i;
 function atNoteFolderIds_(ids, at) {
   if (!ids || !ids.length) return 0;
@@ -125,6 +126,7 @@ function atBackfillRun_(started, DEADLINE) {
       const sv = caseProcLoad_(id) || {}, fp = sv.fileFp || {}, byDir = {};
       const tried = {}; (sv.renames || []).forEach(function (r) { tried[r.id] = 1; }); (sv.autoTidy || []).forEach(function (r) { (r.src || []).forEach(function (s) { tried[s.id] = 1; }); if (r.pdfId) tried[r.pdfId] = 1; if (r.id) tried[r.id] = 1; if (r.orig) tried[r.orig] = 1; });
       Object.keys(sv.scanSplits || {}).forEach(function (k) { tried[k] = 1; }); Object.keys(sv.autoSplitSkip || {}).forEach(function (k) { tried[k] = 1; }); Object.keys(sv.autoSplitQ || {}).forEach(function (k) { tried[k] = 1; });
+      Object.keys(sv.autoSplitNo || {}).forEach(function (k) { const o = fp[k]; if (atSplitNoFresh_(sv.autoSplitNo[k], o ? { modified: o.m } : null)) tried[k] = 1; }); // 이번 잣대로 이미 본 것
       Object.keys(fp).forEach(function (fid) { const o = fp[fid] || {}; if (tried[fid] || byDir[o.d || ''] || !atNeedsTidy_(o.n, o.d)) return; byDir[o.d || ''] = fid; });
       Object.keys(byDir).forEach(function (d) { const fo = atFolderOfFile_(byDir[d]); if (fo && !q[fo]) put.push(fo); });
     } catch (e) {}
@@ -221,17 +223,52 @@ function atProcessFolder_(folderId, rootId, until) {
     } finally { TC_NO_NEW_OCR_ = prev; }
   }
   // ② 「제출자료」 폴더의 서류 여럿 든 PDF → 나누기 맡김
+  // [2026-12-10] 세무사님 (실사건 상속 사건 「제출자료」 묶음 PDF가 안 나뉨) → 「원인 찾아서 고쳐라. gas가 자동으로 처리하는 조건을 상세하게 검토하라」.
+  //  까닭: 줄에 세우는 잣대로 사건처리 「읽기」용 구간(caseProcParsed_의 sg = docBundleSplit_)을 그대로 썼다. 읽기 규칙은 사망 서류·장례 묶음·원천징수영수증이
+  //  든 파일을 「통째로 읽으려고」 일부러 구간을 비운다 — 그래서 가족관계증명서+사망진단서+초본 두 통이 든 실사건 상속 제출서류 PDF(9쪽)가 한 번도 줄에 서지 못했다.
+  //  또 글자 기억(캐시, 6시간)에 없으면 말없이 건너뛰었고, 「안 나눔」을 어디에도 적지 않아 원인을 거꾸로 짚을 수 없었다.
+  //  이제: 나눌 후보는 읽기 규칙의 예외 없이 글자 전체로 본다(atSplitCand_ — 서류 종류가 둘 이상이거나 문서 번호가 둘 이상) · 안 나누면 까닭을 sv.autoSplitNo에 ·
+  //  나눌 자리를 쪽마다 정하는 일(자신 있을 때만)은 예전대로 넥스 창이 뒤에서(atSplitPlan_).
   if (atOn_('split') && info.inSubmit) {
-    const done = sv.scanSplits || {}, q = sv.autoSplitQ || {}, skipS = sv.autoSplitSkip || {}; // 나눈 것·줄에 선 것·나누지 않기로 한 것(되돌리심·모름·안 갈림)은 다시 안 세움
-    fo2.forEach(function (f) {
-      if (!/pdf/.test(f.mimeType) || done[f.id] || q[f.id] || skipS[f.id]) return;
-      let p = null; try { p = caseProcParsed_(f, cache, false); } catch (e) {}
-      if (!p || !Array.isArray(p.sg) || p.sg.length < 2) return;
-      atSplitQueue_(c, f, p); out.split++;
-    });
+    const done = sv.scanSplits || {}, q = sv.autoSplitQ || {}, skipS = sv.autoSplitSkip || {}, no = sv.autoSplitNo || {}; // 나눈 것·줄에 선 것·나누지 않기로 한 것(되돌리심·모름·안 갈림)은 다시 안 세움
+    const prevOcr = TC_NO_NEW_OCR_; TC_NO_NEW_OCR_ = true; // 글자는 위에서 읽었다 — 여기서 새로 읽지 않음
+    try {
+      fo2.forEach(function (f) {
+        if (!/pdf/.test(f.mimeType) || done[f.id] || q[f.id] || skipS[f.id]) return;
+        if (atSplitNoFresh_(no[f.id], f)) return; // 같은 판·같은 잣대로 이미 본 것
+        let t = ''; try { t = String(tc_docText_(f) || ''); } catch (e) {}
+        const cand = atSplitCand_(t);
+        if (cand.ok) { atSplitQueue_(c, f, { sg: cand.titles.map(function (x) { return [null, x]; }) }); out.split++; }
+        else { atSplitNo_(c, f.id, f.name, cand.why, f.modified); out.splitNo = (out.splitNo || 0) + 1; }
+      });
+    } finally { TC_NO_NEW_OCR_ = prevOcr; }
   }
   return out;
 }
+// [2026-12-10] 나누기 후보 잣대 — 「제출자료」 PDF를 쪽으로 나눌 만한가(물리적으로 나누는 일이라 사건처리 읽기 규칙의 예외(사망·장례·원천징수 통째 읽기)를 쓰지 않음).
+//  {ok, titles} | {ok:false, why}. 서류 종류가 둘 이상으로 갈리거나(docBundleCuts_) 문서확인번호·발급확인번호가 둘 이상(같은 종류 서류 여러 통 — 초본 두 사람 등)이면 후보.
+//  어디서 자를지·자신 있는지는 넥스 창이 쪽마다 글을 모아 다시 정한다(tcBundleSplitPlan_·atSplitPlan_) — 여기는 줄에 세울지만.
+var AT_SPLIT_RULE_V_ = '20261210';
+var AT_DOCNO_RE_ = /(?:문\s*서\s*확\s*인\s*번\s*호|발\s*급\s*확\s*인\s*번\s*호|발\s*급\s*번\s*호)\s*[:：]?\s*([0-9]{4}(?:\s*-\s*[0-9]{4,5}){2,4})/g;
+function atSplitCand_(text) {
+  const t = String(text || '');
+  if (t.replace(/\s/g, '').length < 40) return { ok: false, why: '글자를 읽지 못함(그림만·흐린 스캔) — 쪽마다 다시 읽지 않음' };
+  let cuts = []; try { cuts = docBundleCuts_(t) || []; } catch (e) { cuts = []; }
+  const nos = {}; let m; AT_DOCNO_RE_.lastIndex = 0; while ((m = AT_DOCNO_RE_.exec(t))) nos[m[1].replace(/\s+/g, '')] = 1;
+  const nn = Object.keys(nos).length;
+  if (cuts.length >= 2) return { ok: true, titles: cuts.map(function (x) { return String(x[1] || '서류'); }).slice(0, 20).concat(nn >= 2 && cuts.length < nn ? ['(문서 번호 ' + nn + '개)'] : []) };
+  if (nn >= 2) return { ok: true, titles: ['문서 번호 ' + nn + '개'] };
+  return { ok: false, why: '서류 하나로 읽힘' + (cuts.length === 1 ? '(' + String(cuts[0][1] || '') + ')' : '') + ' — 종류가 하나이고 문서 번호도 하나 이하' };
+}
+// 안 나누기로 본 까닭 — sv.autoSplitNo {파일ID: {name, why, at, v(잣대 판), m(그때 수정 시각)}}. 파일이 바뀌거나 잣대 판이 바뀌면 다시 본다
+function atSplitNo_(c, fid, name, why, mod) {
+  caseProcPatch_(c.id, function (sv) {
+    const o = sv.autoSplitNo = sv.autoSplitNo || {};
+    o[fid] = { name: String(name || '').slice(0, 120), why: String(why || '').slice(0, 160), at: new Date().toISOString(), v: AT_SPLIT_RULE_V_, m: Number(mod) || 0 };
+    const ks = Object.keys(o); if (ks.length > 300) ks.sort(function (a, b) { return String(o[a].at).localeCompare(String(o[b].at)); }).slice(0, ks.length - 300).forEach(function (k) { delete o[k]; });
+  });
+}
+function atSplitNoFresh_(rec, f) { return !!(rec && rec.v === AT_SPLIT_RULE_V_ && (!rec.m || !f || Number(rec.m) === Number(f.modified))); }
 // 되돌려 제자리로 돌아온 사진 — 다시 PDF로도, 이름 바꾸기로도 손대지 않음
 function atRestored_(sv) {
   const back = {};
@@ -330,9 +367,12 @@ function atSplitQueue_(c, f, p, force) {
   atScreenMark_(c.id);
 }
 // 줄에서 빼고 다시 세우지 않음(나누지 않기로 함) — rec가 있으면 기록에 한 줄(「나눌지 모름」 등)
-function atSplitDrop_(c, fid, rec) {
-  caseProcPatch_(c.id, function (sv) { if (sv.autoSplitQ) delete sv.autoSplitQ[fid]; (sv.autoSplitSkip = sv.autoSplitSkip || {})[fid] = new Date().toISOString(); });
+//  [2026-12-10] rec 없이 그냥 빼는 경우(쪽으로 보니 안 갈림·낱장이 따로 있음·파일이 없어짐)도 까닭을 sv.autoSplitNo에 — 화면 「저절로 정리」 표에 「안 나눔」으로 보임
+function atSplitDrop_(c, fid, rec, noWhy) {
+  let nm = '';
+  caseProcPatch_(c.id, function (sv) { nm = ((sv.autoSplitQ || {})[fid] || {}).name || ''; if (sv.autoSplitQ) delete sv.autoSplitQ[fid]; (sv.autoSplitSkip = sv.autoSplitSkip || {})[fid] = new Date().toISOString(); });
   if (rec) atLog_(c, rec);
+  else if (noWhy) atSplitNo_(c, fid, nm, noWhy, 0);
 }
 
 // ---------- 넥스 창이 뒤에서 하는 일(펴기·나누기) ----------
@@ -365,7 +405,7 @@ function atScreenJob_(body) {
     atPropsSet_(AT_SCREEN_PROP_, scr); atPropsSet_(AT_CLAIM_PROP_, cl);
     if (pick && pick.kind === 'split') {
       try { const df = DriveApp.getFileById(pick.fileId); if (df.isTrashed()) throw new Error('휴지통'); pick.folderId = df.getParents().next().getId(); pick.name = df.getName(); }
-      catch (e) { atSplitDrop_({ id: pick.caseId }, pick.fileId, null); delete cl[pick.key]; atPropsSet_(AT_CLAIM_PROP_, cl); return { ok: true, job: null, again: true }; }
+      catch (e) { atSplitDrop_({ id: pick.caseId }, pick.fileId, null, '파일이 휴지통에 있거나 없어짐'); delete cl[pick.key]; atPropsSet_(AT_CLAIM_PROP_, cl); return { ok: true, job: null, again: true }; }
     }
     return { ok: true, job: pick, left: left };
   } finally { try { lk.releaseLock(); } catch (e) {} }
@@ -394,7 +434,7 @@ function atSplitPlan_(c, body) {
   if (!q) return { ok: true, gone: true };
   const r = caseProcBundlePlan_(c, body); if (!r || r.error) return r || { error: '응답 없음' };
   const secs = r.sections || [];
-  if (secs.length < 2) { atSplitDrop_(c, fid, null); return { ok: true, none: true, why: r.why || '서류가 둘 이상으로 갈리지 않음' }; }
+  if (secs.length < 2) { atSplitDrop_(c, fid, null, r.why || '쪽 글로 다시 보니 서류가 둘 이상으로 갈리지 않음'); return { ok: true, none: true, why: r.why || '서류가 둘 이상으로 갈리지 않음' }; }
   // 자신 있는 자리 = 둘째 서류부터 모두 「문서 번호가 바뀜」·「제목」·「영수증 한 장」으로 시작하고 서류마다 제목이 읽힘. 사건처리 구간만 보고 정한 자리는 자신 없음
   const weak = secs.filter(function (s, i) { return i > 0 && !/문서 번호|제목|영수증/.test(String(s.why || '')); });
   const noTitle = secs.filter(function (s) { return !String(s.title || '').trim(); });
@@ -404,7 +444,7 @@ function atSplitPlan_(c, body) {
     return { ok: true, unsure: true };
   }
   const make = secs.filter(function (s) { return !s.copyOf; }); // 따로 낱장이 있는 서류는 떼지 않음(같은 서류를 두 번 읽지 않게)
-  if (!make.length) { atSplitDrop_(c, fid, null); return { ok: true, none: true, why: '모든 서류가 따로 낱장으로 있음' }; }
+  if (!make.length) { atSplitDrop_(c, fid, null, '나눌 서류가 모두 사건 폴더에 따로 낱장으로 있음'); return { ok: true, none: true, why: '모든 서류가 따로 낱장으로 있음' }; }
   let folderId = ''; try { folderId = DriveApp.getFileById(fid).getParents().next().getId(); } catch (e) {}
   return { ok: true, sure: true, n: r.n, name: r.name, folderId: folderId, sections: make };
 }
@@ -471,7 +511,11 @@ function atStatus_(c) {
     else if (r.kind === 'photo') marks[r.pdfId] = '사진 ' + ((r.src || []).length || 1) + '장으로 만듦: ' + (r.src || []).map(function (s) { return s.name || ''; }).filter(String).slice(0, 4).join(', ');
     else if (r.kind === 'split') (r.parts || []).forEach(function (p) { marks[p.id] = '「' + (r.name || '') + '」 ' + tcPagesLabel_([].concat(p.pages || [])) + '에서 나눔'; });
   });
-  return { ok: true, switches: atSwitches_(), sum: sum, items: recs.slice(-80).reverse(), flatPending: flatPending, fresh: fresh, tidyChatAt: sv.tidyChatAt || '', marks: marks };
+  // [2026-12-10] 「제출자료」 PDF 중 안 나누기로 본 것과 그 까닭(최근 60일, 나눈 것·줄에 선 것 빼고) — 표 맨 아래 「안 나눔」 줄
+  const no = sv.autoSplitNo || {}, done = sv.scanSplits || {}, wq = sv.autoSplitQ || {};
+  const splitNo = Object.keys(no).filter(function (k) { return !done[k] && !wq[k] && Date.parse(no[k].at || '') >= since; }).map(function (k) { return { id: k, name: no[k].name || '', why: no[k].why || '', at: no[k].at }; })
+    .sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); }).slice(0, 40);
+  return { ok: true, switches: atSwitches_(), sum: sum, items: recs.slice(-80).reverse(), flatPending: flatPending, fresh: fresh, tidyChatAt: sv.tidyChatAt || '', marks: marks, splitNo: splitNo };
 }
 
 // 되돌리기 — body: {kind, id}. 이름: 옛 이름으로 / 사진 PDF: 원본 사진 제자리·PDF 휴지통 / 나누기: 원본 묶음 제자리·나눈 PDF 휴지통

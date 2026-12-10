@@ -79,12 +79,15 @@ const ctx = {
   cpLedgerStaleRun_: () => [], cpNexQuestionRun_: () => '', cpFirstPassScan_: () => '', cpFlowQueueRun_: () => [], cpNexMomentRun_: () => [],
   caseProcParsed_: (f) => { const n = scans.find((s, i) => 'P' + i === f.id); return n && n[2] > 1 ? { sg: Array.from({ length: n[2] }, (_, k) => [k, '서류' + (k + 1)]) } : { sg: [] }; },
   t6OcrMemWrite_: () => ({}),
-  tc_docText_: () => '글', TC_NO_NEW_OCR_: false,
+  // [2026-12-10] 나누기 후보는 글자 전체로 본다(atSplitCand_) — 서류 여럿 든 스캔은 발급확인번호가 서류 수만큼, 한 장짜리는 하나
+  tc_docText_: (f) => { const n = scans.find((s, i) => 'P' + i === f.id); const k = n ? n[2] : 1; return Array.from({ length: k }, (_, j) => '서류 본문 글자 ' + j + ' 발급확인번호: 1234-5678-9012-' + (1000 + j) + '\n여러 줄의 글자가 이어집니다 가나다라마바사').join('\n'); },
+  docBundleCuts_: () => [], TC_NO_NEW_OCR_: false,
   tcRenameSuggest_: (c, f) => KIND[f.id] ? { name: KIND[f.id] + '_가상갑.pdf' } : null,
   tcMemCarry_: () => {},
   caseProcRenameApply_: (c, b) => ({ done: b.items.map(it => { files[it.id].name = it.newName; return { id: it.id, name: it.newName }; }) }),
 };
 vm.createContext(ctx);
+const BF = (fs.readFileSync(path.join(G, 'AutoTidy.js'), 'utf8').match(/AT_BACKFILL_PROP_ = '([^']+)'/) || [])[1] || 'AUTOTIDY_BACKFILL_20261201'; // 배포 뒤 한 번 훑기 속성 이름(판마다 바뀜)
 const parts = [
   pickVar(/^var CASEPROC_SKIP_DIR_RE_/), pickVar(/^var CP_PREREAD_SINCE_/), pickVar(/^var CP_WATCH_PENDING_/),
   ...['tcBlandName_', 'caseProcScanBase_', 'caseProcScanSerial_', 'caseProcFolderRule_', 'caseIsFiledReturnFolder_', 'tcIsSubmitDir_', 'caseProcRefDirName_', 'tcIsOrigPhotoDir_', 'tcFolderKey_',
@@ -99,7 +102,7 @@ const tick = (at) => { NOW = T(at); delete cache.cp_preread_run; return R('cpPre
 // 감시가 이 사건을 처음 본 것은 사건 만들 때(17:14) — 그때 폴더는 비어 있었다(가상갑 기록과 같게)
 svs.C1 = { fileFp: { MD: { n: '의뢰서_양도신고.md', d: '', s: 1000, m: T('17:00:00') } }, watch: { at: '2026-11-30 17:14', n: 1, first: true } };
 props.cp_preread_since = String(T('17:22:00'));
-props.AUTOTIDY_BACKFILL_20261201 = JSON.stringify({ done: true }); // 이 시험(①~③)에서는 한 번 훑기를 끄고 본다
+props[BF] = JSON.stringify({ done: true }); // 이 시험(①~③)에서는 한 번 훑기를 끄고 본다
 
 console.log('— ① 1분 틱: 스캔 시각이 옛 파일 9개가 17:23에 들어옴');
 tick('17:24:00');
@@ -116,6 +119,8 @@ ok(renamed === 5, '종류를 아는 한 장짜리 5개 이름 바뀜 (' + rename
 ok(files.P0.name === '20261130171553.pdf' && files.P3.name === '20261130164241.pdf', '종류 모르는 묶음은 이름 그대로(나누기 뒤에)');
 const sq = Object.keys(svs.C1.autoSplitQ || {});
 ok(sq.length === 4 && ['P0', 'P3', 'P4', 'P8'].every(k => sq.includes(k)), '서류 여럿 든 4개는 나누기 맡김 (' + sq.join(',') + ')');
+const sno = svs.C1.autoSplitNo || {};
+ok(['P1', 'P2', 'P5', 'P6', 'P7'].every(k => sno[k] && /서류 하나로 읽힘/.test(sno[k].why)), '[12-10] 한 장짜리 5개는 「안 나눔」과 까닭을 남김 (' + Object.keys(sno).join(',') + ')');
 ok(/원래 이름: 20261130171349\.pdf/.test(files.P1.desc), '옛 이름은 파일 설명 칸에');
 ok((svs.C1.autoTidy || []).filter(r => r.kind === 'rename').length === 5, '사건처리 기록에 정리 줄 5개');
 ok(!Q().SUB, '정리한 폴더는 줄에서 내림');
@@ -127,7 +132,7 @@ ok(JSON.stringify(scans.map((s, i) => files['P' + i].name)) === before, '이름�
 ok(Object.keys(svs.C1.autoSplitQ || {}).length === 4, '나누기 맡김이 겹쳐 쌓이지 않음');
 
 console.log('— ② 만든 시각 검색만으로(감시가 그 폴더를 안 볼 때도)');
-Object.keys(props).forEach(k => { if (k !== 'AUTOTIDY_BACKFILL_20261201') delete props[k]; });
+Object.keys(props).forEach(k => { if (k !== BF) delete props[k]; });
 props.cp_preread_since = String(T('17:40:00'));
 mkFile('N1', 'KakaoTalk_20261130_174130.pdf', 'SUB', T('15:00:00'), T('17:41:00'));
 const cw = ctx.cpWatchTick_; ctx.cpWatchTick_ = () => ({ cases: 0, changes: 0, woke: 0, deferred: 0, lines: [] }); vm.runInContext('cpWatchTick_ = this.cpWatchTick_', ctx);
@@ -154,7 +159,7 @@ tick('17:53:00'); tick('17:54:00');
 ok(Q().SUB2, '옮겨 넣은 파일도 돌아보기 감시가 찾아 줄에 세움');
 
 console.log('— ④ 배포 뒤 한 번 훑기');
-delete props.AUTOTIDY_PENDING; delete props.AUTOTIDY_BACKFILL_20261201;
+delete props.AUTOTIDY_PENDING; delete props[BF];
 cases.push({ id: 'C3', 사건명: '예전에 들어온 사건', 상태: '진행', 폴더ID: 'CASE3' }, { id: 'C4', 사건명: '끝난 사건', 상태: '완료', 폴더ID: 'CASE4' });
 mkFolder('CASE3', '박예전_양도_신고', 'ROOT'); mkFolder('SUB3', '제출자료', 'CASE3');
 mkFile('B1', '20261120101010.pdf', 'SUB3', T('10:00:00'), T('10:00:00'));
@@ -166,7 +171,7 @@ const bf = R('atBackfillRun_(Date.now(), 270000)');
 ok(Q().SUB3, '진행 사건에 이미 들어와 있던 숫자 이름 폴더를 줄에 (' + bf + ')');
 ok(!Q().SUB4, '완료 사건은 손대지 않음');
 ok(!Q().SUB, '이미 정리한 가상갑 폴더는 다시 세우지 않음');
-ok(JSON.parse(props.AUTOTIDY_BACKFILL_20261201).done, '한 번 훑기 끝 표시');
+ok(JSON.parse(props[BF]).done, '한 번 훑기 끝 표시');
 delete props.AUTOTIDY_PENDING;
 R('atBackfillRun_(Date.now(), 270000)');
 ok(!Q().SUB3, '두 번째로 부르면 아무것도 안 함');

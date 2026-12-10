@@ -680,6 +680,16 @@ function commSeamList_() {
       if (String(nxCaseChatGuide_('x')).indexOf('예상 반박과 대응') === -1) return '넥스 지시문에 근거 확인·예상 반박 규칙이 없음';
       return '';
     } },
+    // [2026.12.10] 예규·판례 원문 — 국세법령정보시스템(로그인 없는 서버 길 action.do). 그 누리집이 화면을 바꾸면 길 이름이 바뀌어 근거 확인표 예규가 모두 ❓가 되므로 배포마다 진짜 번호 하나로 불러 본다
+    { 길: '근거 확인표 예규 줄·넥스 lookup_nts_ruling·넥스 창 /예규 → 국세법령정보시스템 번호 찾기(ASIPDI002PR01)·본문(ASIQTB002PR01) → ✅ 요지 / ❌ 없는 번호', fn: function () {
+      if (typeof ntsRulingLookup_ !== 'function' || typeof citeCheckRuling_ !== 'function') return '예규 원문 도구(CiteCheck.js ntsRulingLookup_)가 이 판에 없음';
+      if (String(citeCheck_).indexOf('citeCheckRuling_(it, budget)') === -1) return '근거 확인표가 예규를 국세법령정보시스템으로 확인하지 않음(옛 ❓ 줄)';
+      if (String(callClaude).indexOf("block.name === 'lookup_nts_ruling'") === -1) return '넥스 도구 lookup_nts_ruling 처리가 대화창 넥스에 없음';
+      var r = ntsRulingLookup_('서면-2026-부동산-3829');
+      if (!r || !r.ok) return '국세법령정보시스템을 부르지 못함(' + String((r && r.error) || '').slice(0, 80) + ') — 구글 서버가 막혔거나 화면이 바뀜';
+      if (!r.있음) return '아는 예규(서면-2026-부동산-3829)를 찾지 못함 — 그 누리집 찾기 길이 바뀌었을 수 있음';
+      return '';
+    } },
     // [2026.10.30 복합 자문 — 세무사님 "권하는 안대로"] 새 사건 개요 → 의뢰서·넥스 요약 / 문의 장부·함께 보는 세목 → 세무사님 「사실(장부)」 화면 「자문」 탭·넥스 두 입구 / 보고서 저장 → 넥스에게만 문의 답 현황
     { 길: '새 복합 자문 사건 → 복합 자문 의뢰서 · 새 사건 개요 → 넥스 장부 요약 · 문의 칸·함께 보는 세목(세무사님 「사실(장부)」 화면 「자문」 탭 = 넥스 do=advice·do=taxes) → 세목별 장부 계산 → 보고서 저장 때 넥스에게 문의 답 현황', fn: function () {
       if (typeof work_intakeTaxCount_ !== 'function' || String(typeof work_createCase0_ === 'function' ? work_createCase0_ : '').indexOf("['복합자문']") === -1) return '새 복합 자문 사건에 복합 자문 의뢰서(의뢰서_복합자문)가 골라지지 않음';
