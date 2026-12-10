@@ -144,6 +144,46 @@ function bkpay_wehagoRows_(keep, period) {
   });
   return { rows: rows, notes: notes };
 }
+// ---- [2026-12-10] 위하고 [사업소득자료입력](SWBU0102) 엑셀 — 원천세 계산 저장본의 원천징수대상 사업소득(3%) 사람별 줄 ----
+//  세무사님 12-10 「5번을 네가 할 수 없나?」 → 「ㅇ」: 위하고 기능 › 엑셀서식 내려받기로 받은 saup_excel.xls(업무관리자/위하고서식)를 그대로 읽어 맞춤.
+//  그 서식: 1행 제목 · 2행 안내 · 3행 머리글(B~O) · 4행부터 A 번호 + 자료. 칸 메모(위하고 원문 요약) — 귀속년월 「2015.01」(귀속·지급 연도가 다르면 연도 필수) ·
+//  지급년월일 「2015.01.25」 · 주민등록번호 숫자 13자리 · 소득구분은 목록에서 고름(병의원·저술가·화가관련 … 서식 안 목록) · 영수일자 「2015.01.25」 ·
+//  세율은 % 빼고(3) · 내.외국인구분 0.내국인 1.외국인(비우면 내국인). 서식은 「서식명·형태를 바꾸면 올라가지 않음」이라 행·열 자리를 그대로 둔다.
+//  · 주민등록번호·주소·소득구분(업종)·지급일은 넥스 저장본에 없어 비워 둠(위하고에서 사업소득자 등록·고르기) — 지어내지 않음.
+var BKPAY_WH_SAUP_HEAD_ = ['귀속년월', '지급년월일', '소득자명', '주민등록번호', '기본주소', '상세주소', '소득구분', '영수일자', '지급총액', '세율(%)', '소득세', '지방소득세', '내.외국인구분', '연말정산'];
+var BKPAY_WH_SAUP_GUIDE_ = '위하고 [인사관리] › [사업소득자료입력]에서 지급년월 조회 → 기능 › 엑셀서식 불러오기로 이 엑셀을 올립니다. 먼저 [사업소득자등록]에 같은 이름·주민등록번호·소득구분이 있어야 합니다(서식 안내 「반영하기 전 사업소득자입력의 사원정보…」). 비워 둔 주민등록번호·소득구분·지급년월일은 올리기 전에 채우세요';
+function bkpay_wehagoSaupRows_(keep, period) {
+  var num = function (v) { var n = Number(v); return isFinite(n) ? n : 0; }, rows = [], notes = [];
+  var det = (keep && keep.명세 && keep.명세.사업) || [], P = bkpay_period_(period);
+  var ym = P ? P.year + '.' + ('0' + (P.semi ? P.months[P.months.length - 1] : P.months[0])).slice(-2) : '';
+  if (P && P.semi && det.length) notes.push('반기 원천세 저장본 — 사업소득을 반기 마지막 달(' + ym + ') 한 줄로 넣었습니다. 달마다 지급했으면 위하고에서 나누세요');
+  det.forEach(function (r) {
+    var nm = String(r.이름 || '').trim(); if (!nm) return;
+    rows.push([ym, '', nm, '', '', '', '', '', num(r.지급액), num(r.율) || 3, num(r.소득세), num(r.지방합), '', '']);
+  });
+  if (rows.length) notes.push('주민등록번호·소득구분(업종)·지급년월일·영수일자는 넥스 저장본에 없어 비워 두었습니다 — 위하고 [사업소득자등록]과 맞춰 채우세요');
+  return { rows: rows, notes: notes };
+}
+function bkpay_xlsxSaup_(folder, name, rows) {
+  var old = folder.getFilesByName(name); while (old.hasNext()) { try { old.next().setTrashed(true); } catch (e) {} }
+  var ss = SpreadsheetApp.create('_bkpay_saup_' + Date.now()), id = ss.getId(), H = BKPAY_WH_SAUP_HEAD_;
+  try {
+    var sh = ss.getSheets()[0]; sh.setName('Sheet1');
+    sh.getRange(1, 1).setValue(' 사업소득자료입력 ※ 본 서식은 SmartA 인사급여 사업소득자료입력 메뉴 엑셀 업로드용 서식입니다(넥스가 원천세 계산 저장본으로 만듦)');
+    sh.getRange(2, 1).setValue('◈ 사업소득자료입력으로 엑셀 데이터를 반영하기 전 사업소득자입력의 사원정보를 먼저 등록하세요');
+    sh.getRange(3, 2, 1, H.length).setValues([H]).setFontWeight('bold');
+    if (rows.length) {
+      sh.getRange(4, 1, rows.length, 9).setNumberFormat('@'); sh.getRange(4, 14, rows.length, 2).setNumberFormat('@');
+      sh.getRange(4, 1, rows.length, H.length + 1).setValues(rows.map(function (r, i) { return [String(i + 1)].concat(r); }));
+      sh.getRange(4, 10, rows.length, 4).setNumberFormat('#,##0');
+    }
+    SpreadsheetApp.flush();
+    var res = UrlFetchApp.fetch('https://docs.google.com/spreadsheets/d/' + id + '/export?format=xlsx', { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
+    if (res.getResponseCode() !== 200) throw new Error('엑셀로 내보내기 실패(HTTP ' + res.getResponseCode() + ')');
+    var f = folder.createFile(res.getBlob().setName(name));
+    return { 파일: name, id: f.getId(), url: f.getUrl() };
+  } finally { try { DriveApp.getFileById(id).setTrashed(true); } catch (e) {} }
+}
 function bkpay_xlsx_(folder, name, head, rows) {
   var old = folder.getFilesByName(name); while (old.hasNext()) { try { old.next().setTrashed(true); } catch (e) {} }
   var ss = SpreadsheetApp.create('_bkpay_tmp_' + Date.now()), id = ss.getId();
@@ -230,9 +270,12 @@ function bkpay_wehagoPay_(body) {
   if (!x.fid) return { ok: false, error: '이 줄의 기간 폴더가 아직 없습니다 — 먼저 「계산」에서 원천세를 셈해 저장하세요' };
   var folder = DriveApp.getFolderById(x.fid), it = folder.getFilesByName(bkvat_fileName_(x, { 세목: '원천세' }));
   if (!it.hasNext()) return { ok: false, error: '원천세 계산 저장본이 없습니다 — 「계산」 › 원천세에서 직원 급여를 넣고 「진행판에 저장」을 먼저 하세요' };
-  var keep = JSON.parse(it.next().getBlob().getDataAsString()), b = bkpay_wehagoRows_(keep, x.period);
-  if (!b.rows.length) return { ok: false, error: '저장본에 직원 급여(근로) 줄이 없습니다' };
-  var name = '위하고_급여자료_' + String(x.period).replace(/[\/:*?"<>|\s]+/g, '_') + '.xlsx', f = bkpay_xlsx_(folder, name, BKPAY_WH_HEAD_, b.rows);
-  return { ok: true, 파일: f.파일, url: f.url, 사람수: b.rows.length, 알림: b.notes, 거래처: x.name, 기간: x.period,
+  var keep = JSON.parse(it.next().getBlob().getDataAsString()), b = bkpay_wehagoRows_(keep, x.period), sp = bkpay_wehagoSaupRows_(keep, x.period);
+  if (!b.rows.length && !sp.rows.length) return { ok: false, error: '저장본에 직원 급여(근로)·사업소득 줄이 없습니다' };
+  var tag = String(x.period).replace(/[\/:*?"<>|\s]+/g, '_'), f = null, saup = null;
+  if (b.rows.length) f = bkpay_xlsx_(folder, '위하고_급여자료_' + tag + '.xlsx', BKPAY_WH_HEAD_, b.rows);
+  if (sp.rows.length) { var sf = bkpay_xlsxSaup_(folder, '위하고_사업소득_' + tag + '.xlsx', sp.rows); saup = { 파일: sf.파일, url: sf.url, 사람수: sp.rows.length, 알림: sp.notes, 안내: BKPAY_WH_SAUP_GUIDE_ }; }
+  if (!f) return { ok: true, 파일: '', url: '', 사람수: 0, 알림: [], 사업소득: saup, 거래처: x.name, 기간: x.period, 안내: '이 저장본에는 직원 급여(근로) 줄이 없어 사업소득 엑셀만 만들었습니다' };
+  return { ok: true, 파일: f.파일, url: f.url, 사람수: b.rows.length, 알림: b.notes, 사업소득: saup, 거래처: x.name, 기간: x.period,
     안내: '위하고 [인사관리] › [급여자료입력]에서 귀속·지급연월을 고르고 조회 → 더보기 › 엑셀불러오기 → 엑셀업로드 창에서 사원번호·성명·수당·공제 칸을 짝짓기 → 사원코드연결(사원번호가 비어 있어 성명으로 이음) → 올라온 금액을 이 엑셀과 맞대기(위하고 T 고객센터 「[급여자료입력] 엑셀업로드 적용 방법」)' };
 }
