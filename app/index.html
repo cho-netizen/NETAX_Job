@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-10 03:23 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-10 07:03 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -74723,9 +74723,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       goDocs.type = 'button'; goDocs.className = 'nxai-btn'; goDocs.textContent = '서류 탭';
       goDocs.title = '지금 보는 폴더를 서류 탭에서 엽니다 — 올리기·이동·이름 정리·글자인식';
       goDocs.addEventListener('click', function(){
-        // [2026.11.26] 폴더 열기를 화면 옮기기보다 먼저 — 서류 화면에 앞서 보던 다른 사건이 남아 머리줄·넥스 대화가 그리로 넘어가지 않게(docs.html docsExpectCase_)
-        if (typeof docsNavigateById_ === 'function') docsNavigateById_(res.folderId, (nxAiConv && nxAiConv.caseId) || null);
-        if (typeof goToView_ === 'function') goToView_('docs');
+        nxAiOpenDocsAt_(res.folderId);
       });
       eh.appendChild(goDocs);
       ev.appendChild(eh);
@@ -74974,12 +74972,21 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     nxAiEl_('nxAiPvEditBar').hidden = !edit;
     nxAiPvUpdateDirty_();
   }
+  // [2026-12-10] 세무사님 「넥스채팅창 우측에 미리보기에서 서류탭을 클릭하면 좌측에 서류탭이 열리는데 왜 해당사건의 서류탭으로 연결되지 않나?」
+  //  서류 화면을 이번 접속에서 처음 열면 initDocs(docs.html)가 맨 위 폴더로 가면서 사건을 비워, 먼저 시킨 「그 사건 폴더 열기」가 버려졌다.
+  //  다른 길(nxAiOpenJobView_·script.html nxOpenCaseDocs_)처럼 docsLoaded를 먼저 세운다. 폴더 열기를 화면 옮기기보다 먼저 하는 까닭은 11-26(docs.html docsExpectCase_).
+  function nxAiOpenDocsAt_(folderId){
+    if (typeof docsLoaded !== 'undefined') docsLoaded = true;
+    if (folderId && typeof docsNavigateById_ === 'function') docsNavigateById_(folderId, (nxAiConv && nxAiConv.caseId) || null);
+    if (typeof goToView_ === 'function') goToView_('docs');
+  }
   function nxAiPvManage_(){
     var f = nxAiPreviewFile; if (!f) return;
     var kind = nxAiFileKind_(f);
     var fn = kind === 'pdf' ? (typeof openExistingFileInPdfManager === 'function' && openExistingFileInPdfManager) : (typeof openExistingFileInScan === 'function' && openExistingFileInScan);
     if (!fn){ nxAiToast_('파일관리 도구를 불러오지 못했습니다 — 서류 탭에서 열어 주세요.'); return; }
-    if (typeof goToView_ === 'function') goToView_('docs');
+    if (nxAiConv && nxAiConv.caseId && nxAiPvFolder && nxAiPvFolder.folderId) nxAiOpenDocsAt_(nxAiPvFolder.folderId); // [2026-12-10] 서류 화면 뒤쪽도 그 사건 폴더로
+    else if (typeof goToView_ === 'function') goToView_('docs');
     fn({ id: f.id, name: f.name, mimeType: f.mimeType, url: f.url });
   }
   function nxAiPvUpdateDirty_(){
