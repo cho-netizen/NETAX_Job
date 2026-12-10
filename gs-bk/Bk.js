@@ -9,7 +9,7 @@
 //     처음 보는 열쇠는 job 서버에 한 번 물어 맞으면 그 지문을 기억(BK_LINK_HASH). 그 열쇠로 job 서버에도 되묻는다(bkJob_).
 //  ② 화면(job.netax.kr/app/) → 여기 { __manageBatch: [{ fn:'manageApp_call', args:[action, payload, token] }] } — 로그인 표를 job 서버에 물어 확인(금융 서버와 같음)
 //  ③ 자기 예약 — 5분마다 bkTickRun_(서류 읽기·기장 이음챗·대장 서류), 새벽 2시 bkNightRun_(사업자 상태)
-//  ④ PC 크롬 NX 커넥터 직통 { action:'bkwt_conn' } — 커넥터 열쇠 지문이 맞을 때만(12-10, 1.9.63~)
+//  ④ PC 크롬 NX 커넥터 직통 { action:'bkwt_conn' } — 커넥터 열쇠 지문이 맞을 때만(12-10, 1.9.64~)
 // 처음 연결 때 한 번: job 서버의 기장 스크립트 속성(BK·bk로 시작 + BK_PROP_NAMES_)을 옮겨 오고(bkMigrate_), 예약을 건다(bkEnsureTriggers_).
 // 이 프로젝트에 비밀값은 없다(연결 열쇠는 job 서버가 처음 보낼 때 받아 이 서버 속성에만 둠).
 // 파일: Bk.js(입구, 손으로 고침) · Generated.js·Seams.js·src/*(node tools/build-bk.js 가 gs-backend에서 만듦 — 직접 고치지 말 것)
@@ -32,7 +32,7 @@ function doPost(e) {
   var body;
   try { body = JSON.parse(e.postData.contents); } catch (err) { return bkJson_({ error: '요청 형식 오류' }); }
   if (body && body.__bklink) return bkJson_(bkLinkIn_(body.__bklink));
-  // [2026-12-10] ④ PC 크롬 NX 커넥터 직통 — 커넥터(1.9.63~)가 job 서버를 거치지 않고 여기로 바로 묻는다(job 서버를 거치면 한 바퀴 5.5~10.6초, 12-10 잼).
+  // [2026-12-10] ④ PC 크롬 NX 커넥터 직통 — 커넥터(1.9.64~)가 job 서버를 거치지 않고 여기로 바로 묻는다(job 서버를 거치면 한 바퀴 5.5~10.6초, 12-10 잼).
   //  로그인 없는 입구지만 하는 일은 job 서버 입구와 같다 — 커넥터 열쇠 지문이 맞을 때만, 일감 받기·답 돌려주기(WehagoTool.js bkwt_conn_).
   //  job 서버 입구(Code.js bkwt_conn → 대리 함수)는 옛 커넥터를 위해 그대로 둔다.
   if (body && body.action === 'bkwt_conn') {
