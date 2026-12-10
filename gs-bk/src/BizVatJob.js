@@ -287,23 +287,26 @@ function bkfile_check_(body) {
 // [2026-12-09 위하고 7단계 신고] 커넥터가 읽은 위하고 부가가치세전자신고 목록의 「신고상태」를 진행판 줄에 적는다.
 //  신고 준비(제작 창 열기)는 커넥터 efile, 그 뒤 변환파일 비밀번호·홈택스 자동 전자신고·검증·제출·인증서 암호는 세무사님 손(세무사님 12-09
 //  「신고할 수 있는 시스템은 갖추되, 개발단계에서 예제로 신고까지 들어가면 안된다」). 여기서는 읽은 상태를 남기고, 「제출확인」이면 단계 「신고」.
-var BKFILE_STATES_ = ['제작오류', '제작완료', '검증오류', '검증완료', '제출오류', '제출확인', '제작안함'];
+var BKFILE_STATES_ = ['제작오류', '제작완료', '검증오류', '검증완료', '제출오류', '제출확인', '제작안함', '신고완료', '미신고'];
+// [2026-12-10 6번] 원천·종소·법인은 위하고 T 수임처관리 › 「신고현황표」의 신고일자·접수증으로 — 신고일자가 있으면 「신고완료」(단계 신고), 없으면 「미신고」
 function bkfile_state_(body) {
   body = body || {}; var key = bk_str_(body.key, 200), st = String(body.state || '').trim(), by = String(body.by || '세무사님').slice(0, 20);
   if (BKFILE_STATES_.indexOf(st) < 0) return { ok: false, error: '신고상태 글자가 아닙니다(' + st.slice(0, 20) + ')' };
   return withLock_(15000, function () {
     var b2 = bk_book_(), sh = bkcal_tab_(b2), y = bkcal_rows_(b2).filter(function (r) { return r.key === key; })[0];
     if (!y) return { ok: false, error: '진행판에 그 줄이 없습니다' };
-    if (!/부가가치세/.test(y.tax)) return { ok: false, error: '전자신고 상태 읽기는 아직 부가가치세 줄만(' + y.tax + ')' };
-    var note = '위하고 전자신고 ' + st + ' ' + bk_today_().slice(5);
-    y.read = [note].concat(String(y.read || '').split(' / ').filter(function (s) { return s && s.indexOf('위하고 전자신고') !== 0; })).join(' / ').slice(0, 1000);
+    var rep = st === '신고완료' || st === '미신고';
+    if (rep ? !/^(원천세|종합소득세|법인세|부가가치세)/.test(y.tax) : !/부가가치세/.test(y.tax)) return { ok: false, error: '이 줄(' + y.tax + ')은 위하고 신고상태 읽기가 없습니다' };
+    var det = rep ? [String(body.date || '').slice(0, 20) ? '신고일 ' + String(body.date).slice(0, 20) : '', String(body.receipt || '').trim() ? '접수증 있음' : ''].filter(Boolean).join(' · ') : '';
+    var note = (rep ? '위하고 신고현황표 ' : '위하고 전자신고 ') + st + (det ? '(' + det + ')' : '') + ' ' + bk_today_().slice(5);
+    y.read = [note].concat(String(y.read || '').split(' / ').filter(function (s) { return s && s.indexOf('위하고 전자신고') !== 0 && s.indexOf('위하고 신고현황표') !== 0; })).join(' / ').slice(0, 1000);
     var staged = false;
-    if (st === '제출확인' && BKCAL_DONE_.indexOf(y.stage) === -1 && BKCAL_STAGES_.indexOf(y.stage) < BKCAL_STAGES_.indexOf('신고')) { y.stage = '신고'; staged = true; }
+    if ((st === '제출확인' || st === '신고완료') && BKCAL_DONE_.indexOf(y.stage) === -1 && BKCAL_STAGES_.indexOf(y.stage) < BKCAL_STAGES_.indexOf('신고')) { y.stage = '신고'; staged = true; }
     y.updated = bk_today_(); y.by = by;
     var at = y._row; delete y._row; bkcal_put_(sh, at, y);
-    try { if (typeof bkwt_log_ === 'function') bkwt_log_(b2, by, '전자신고 상태', y.name, '부가가치세전자신고', st); } catch (e) {}
+    try { if (typeof bkwt_log_ === 'function') bkwt_log_(b2, by, rep ? '신고현황표' : '전자신고 상태', y.name, rep ? '신고현황표 ' + y.tax.split(' ')[0] : '부가가치세전자신고', st + (det ? ' ' + det : '')); } catch (e) {}
     return { ok: true, row: y, state: st, staged: staged,
-      message: st === '제출확인' ? '홈택스 제출확인 — 진행판 단계를 「신고」로 두었습니다(실제 접수는 홈택스 신고현황에서도 확인하세요)' : '신고상태 「' + st + '」를 진행판에 적었습니다' };
+      message: st === '신고완료' ? '위하고 신고현황표에 신고일자가 있습니다 — 진행판 단계를 「신고」로 두었습니다' : st === '미신고' ? '위하고 신고현황표에 신고일자가 아직 없습니다(위하고 「납부서/접수증 수집하기」 전이면 비어 있음)' : st === '제출확인' ? '홈택스 제출확인 — 진행판 단계를 「신고」로 두었습니다(실제 접수는 홈택스 신고현황에서도 확인하세요)' : '신고상태 「' + st + '」를 진행판에 적었습니다' };
   });
 }
 // 다시 열기 — 기간 폴더의 저장 파일

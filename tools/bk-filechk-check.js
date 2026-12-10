@@ -73,6 +73,10 @@ eq('제작완료 — 단계 그대로·글 남김', [s.ok, s.staged, s.row.stage
 s = ctx.bkfile_state_({ key: 'v2', state: '제출확인' });
 eq('제출확인 — 단계 신고', [s.ok, s.staged, s.row.stage], [true, true, '신고']);
 eq('적힌 자리는 그 줄', put[put.length - 1][0], 3);
+let w = ctx.bkfile_state_({ key: 'w1', state: '미신고' });
+eq('[12-10 6번] 원천 줄 미신고 — 글만', [w.ok, w.staged, /^위하고 신고현황표 미신고/.test(w.row.read)], [true, false, true]);
+w = ctx.bkfile_state_({ key: 'w1', state: '신고완료', date: '2026-12-10', receipt: '접수증인쇄' });
+eq('[12-10 6번] 원천 줄 신고완료 — 단계 신고·신고일 글', [w.ok, w.staged, w.row.stage, /신고일 2026-12-10 · 접수증 있음/.test(w.row.read), (w.row.read.match(/위하고 신고현황표/g) || []).length], [true, true, '신고', true, 1]);
 const r1 = Object.assign({}, rows[0], { read: '위하고 전자신고 제작완료 12-08 / 위하고 신고서(마감) 631,299원' }); rows[0] = r1;
 s = ctx.bkfile_state_({ key: 'v1', state: '검증완료' });
 eq('앞 상태 글은 바꾸고 신고서 글은 남김', s.row.read, '위하고 전자신고 검증완료 12-09 / 위하고 신고서(마감) 631,299원');

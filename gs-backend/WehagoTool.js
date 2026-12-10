@@ -10,7 +10,7 @@
 //  쓰는 곳: Code.js 입구 bkwt_*·넥스 도구 wehago · NexJob.js nxJob_poll_ · 화면 bookkeep.html · 이음매 점검 Federation.js
 var BKWT_Q_ = 'bkwt_q';            // 넥스가 건 일감 하나(캐시 120초)
 var BKWT_SNAP_PROP_ = 'BKWT_SNAP'; // 마지막으로 읽은 수임처 목록(이름·사업자번호·미처리 건수 — 주민등록번호는 받지 않음)
-var BKWT_OPS_ = ['clients', 'open', 'menu', 'screen', 'read', 'dash', 'agent', 'acctPlan', 'vat', 'wht', 'pay', 'inc', 'corp', 'efstat']; // [2026-12-09 7단계] efstat = 부가가치세전자신고 목록의 그 거래처 신고상태(읽기만 — 제작·제출은 안 누름) // [2026-12-09 4단계] vat = 부가가치세신고서 화면에서 기간 골라 조회한 신고서 칸(읽기만 — 저장·마감·불러오기 안 누름)
+var BKWT_OPS_ = ['clients', 'open', 'menu', 'screen', 'read', 'dash', 'agent', 'acctPlan', 'vat', 'wht', 'pay', 'inc', 'corp', 'efstat', 'efrep']; // [2026-12-09 7단계] efstat = 부가가치세전자신고 목록의 그 거래처 신고상태(읽기만 — 제작·제출은 안 누름) // [2026-12-09 4단계] vat = 부가가치세신고서 화면에서 기간 골라 조회한 신고서 칸(읽기만 — 저장·마감·불러오기 안 누름)
  // 모두 읽기 — [2026-12-09 2단계] acctPlan = 통장 미추천 줄과 넣을 계정 안(읽기만). 위하고에 적기는 넥스가 job_propose_action wehago_acct 카드로만(세무사님 [실행])
 function bkwt_now_() { return Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm'); }
 function bkwt_n_(v) { return String(v == null ? '' : v).replace(/[^0-9+]/g, '').slice(0, 5); }
@@ -252,9 +252,9 @@ function bkwt_nex_(input) {
   if (action === 'account') return bkwt_acct_(input.q);    // 계정과목 이름 ↔ 코드 — 위하고를 건드리지 않음
   if (action === 'filecheck') return bkfile_check_({ key: input.key }); // [2026-12-09 7단계] 신고 점검 — 위하고를 건드리지 않음, 전자신고는 세무사님 손
   var saveAfter = action === 'save'; if (saveAfter) action = 'read';
-  if (BKWT_OPS_.indexOf(action) < 0) return { ok: false, error: 'action은 status·find·flow·account·clients·dash·agent·open·menu·screen·read·save·acctPlan·vat·wht·pay 가운데 하나 — 이 도구는 읽기만. 통장 줄에 계정을 넣는 것은 job_propose_action wehago_acct 카드, 전표전송은 wehago_send 카드, 직접 전표는 wehago_jnl 카드(세무사님 [실행]), 전표전송·마감·신고는 아직 세무사님 손으로' };
+  if (BKWT_OPS_.indexOf(action) < 0) return { ok: false, error: 'action은 status·find·flow·account·clients·dash·agent·open·menu·screen·read·save·acctPlan·vat·wht·pay·efstat·efrep 가운데 하나 — 이 도구는 읽기만. 통장 줄에 계정을 넣는 것은 job_propose_action wehago_acct 카드, 전표전송은 wehago_send 카드, 직접 전표는 wehago_jnl 카드(세무사님 [실행]), 전표전송·마감·신고는 아직 세무사님 손으로' };
   var max = Math.max(500, Math.min(12000, parseInt(input.max, 10) || 5000));
-  var req = { id: 'wh' + Utilities.getUuid().replace(/-/g, '').slice(0, 16), op: action, name: bk_str_(input.name, 60), bno: bk_str_(input.bno, 14), part: bk_str_(input.part, 4), code: String(input.code || '').replace(/[^\w]/g, '').slice(0, 20), max: max, rows: saveAfter ? 600 : Math.max(20, Math.min(400, parseInt(input.rows, 10) || 60)), tab: bk_str_(input.tab, 30), conds: bkwt_conds_(input.conds), from: String(input.from || '').replace(/[^\d-]/g, '').slice(0, 10), to: String(input.to || '').replace(/[^\d-]/g, '').slice(0, 10), pay: String(input.pay || '').replace(/\D/g, '').slice(0, 6), ym: String(input.ym || '').replace(/\D/g, '').slice(0, 6), kind: bk_str_(input.kind, 10), at: Date.now() };
+  var req = { id: 'wh' + Utilities.getUuid().replace(/-/g, '').slice(0, 16), op: action, name: bk_str_(input.name, 60), bno: bk_str_(input.bno, 14), part: bk_str_(input.part, 4), code: String(input.code || '').replace(/[^\w]/g, '').slice(0, 20), max: max, rows: saveAfter ? 600 : Math.max(20, Math.min(400, parseInt(input.rows, 10) || 60)), tab: bk_str_(input.tab, 30), conds: bkwt_conds_(input.conds), from: String(input.from || '').replace(/[^\d-]/g, '').slice(0, 10), to: String(input.to || '').replace(/[^\d-]/g, '').slice(0, 10), pay: String(input.pay || '').replace(/\D/g, '').slice(0, 6), ym: String(input.ym || '').replace(/\D/g, '').slice(0, 6), kind: bk_str_(input.kind, 10), period: String(input.period || '').replace(/[^\d-]/g, '').slice(0, 7), at: Date.now() };
   if (action === 'open' && !req.name && !req.bno) return { ok: false, error: 'open에는 name(수임처 이름) 또는 bno(사업자등록번호)가 필요' };
   if (action === 'screen' && !req.code) return { ok: false, error: 'screen에는 code(화면 코드 — action=menu 결과의 code)가 필요' };
   var cache = CacheService.getScriptCache();
