@@ -3251,7 +3251,9 @@
         document.querySelectorAll('.menu-item[data-view]').forEach(function(m){
           var v = m.getAttribute('data-view');
           if (v === 'ai' || v === 'manual') return;
-          if (!document.getElementById('view-' + v)) missing.push('화면 틀 없음: ' + v);
+          // [2026-12-11 셀프혁신] 기장대행 진행판·급여 메뉴는 따로 화면 틀 없이 「기장대행」 화면(#view-bookkeep)의 탭으로 열린다(nxBkAlias_) — 그 틀로 본다(헛 「화면 틀 없음」 6번)
+          var vv = ({ 'bookkeep-board': 'bookkeep', 'bookkeep-pay': 'bookkeep' })[v] || v;
+          if (!document.getElementById('view-' + vv)) missing.push('화면 틀 없음: ' + v);
           var fn = INIT_BY_VIEW_[v];
           if (fn && typeof window[fn] !== 'function') missing.push('여는 함수 없음: ' + v + '(' + fn + ')');
         });
