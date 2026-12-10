@@ -1,7 +1,7 @@
 // [2026-12-02] 넥스 이어 하기 시험 — 세무사님 「받은 파일을 반영하여 검토하라고 했는데 뭘 이렇게 헤메고 있나?」
 //  → 「이런 문제가 생기지 않도록 철저히 분석하여 조치하라 … 작성중인 검토서에 관련된 파일이 들어오면 자동으로 넥스가 검토를 이어서 하고 결과를 텔레그람으로 보고하도록」
 //  실사건(검토서를 쓰는 중 고객이 이음챗으로 배우자 명의 신규주택 계약서 사진을 두 번 보냄)과 같은 모양을 흉내 위에 만들고 진짜 서버 코드를 돌린다.
-//  ① 보관 폴더(_이전판 등) 사본은 넥스를 깨우지 않음 ② 새 서류가 줄에 서고 4분 뒤 넥스 일감이 만들어짐(사진은 PDF로 바뀌길 기다림·넥스가 이미 읽은 것은 뺌·하루 한도)
+//  ① 보관 폴더(_이전판 등) 사본은 넥스를 깨우지 않음 ② 새 서류가 줄에 서고 마지막 것 뒤 10분(12-10, 예전 4분) 넥스 일감이 만들어짐(사진은 PDF로 바뀌길 기다림·넥스가 이미 읽은 것은 뺌·하루 한도)
 //  ③ 그 사건 넥스가 일하는 동안 뒤 일(물음 풀기·중요한 순간)은 미룸 ④ 뒤 일 첫 글에 사건 형편이 붙음 ⑤ 끝나면 텔레그램 보고·대화에 남김
 //  ⑥ 원본 첨부는 한 단계 뒤 대화에서 빠짐 ⑦ 계약서 이름은 우리 쪽 사람·계약일 ⑧ 같은 사진 두 번은 한 장만
 //  ⑨ GAS가 먼저 관련·무관·모름으로 가름 — 무관이면 넥스를 부르지 않고 대화에 한 줄만(세무사님 「관련성을 gas가 가려낼 수는 없나?」 → 「권장대로 만들고 커푸배하라」)
@@ -110,10 +110,10 @@ FILES = FILES.filter(f => f.id !== 'j1' && f.id !== 'j2').concat([F('j1', 'Scree
 SV.c1.tidyOwn = { p1: NOW }; FILES.find(f => f.id === 'p1').modified = NOW;
 w = watch();
 min(2); lines = has('nfRun_') ? ctx.nfRun_(NOW, 300000) : [];
-ok(Object.keys(JOBS).length === 0, 'PDF가 생긴 뒤 4분이 안 됐으면 아직 기다린다');
-min(3); lines = has('nfRun_') ? ctx.nfRun_(NOW, 300000) : [];
+ok(Object.keys(JOBS).length === 0, 'PDF가 생긴 뒤 10분이 안 됐으면 아직 기다린다');
+min(8); lines = has('nfRun_') ? ctx.nfRun_(NOW, 300000) : [];
 const jid = Object.keys(JOBS)[0], job = JOBS[jid];
-ok(!!job, '4분 조용하면 넥스 일감이 만들어진다 — ' + (lines[0] || ''));
+ok(!!job, '10분 조용하면 넥스 일감이 만들어진다 — ' + (lines[0] || ''));
 if (job) {
   const p = job.messages[0].content;
   ok(/제출자료\/매매계약서_가상을_20230422\.pdf/.test(p) && !/Screenshot/.test(p.split('작성 중인 검토서')[0]), '일감 글에 새 PDF만(원본 사진 폴더로 간 사진은 빠짐)');
@@ -169,11 +169,11 @@ if (has('nfRun_')) {
   OPEN = []; JOBS = {};
   min(10); FILES.push(F('p2', '잔금영수증.pdf', '제출자료')); watch();
   SV.c1.nexRead = { p2: { at: 'x', m: FILES.find(f => f.id === 'p2').modified } }; // 세무사님이 먼저 시키셔서 넥스가 읽음
-  min(5); lines = ctx.nfRun_(NOW, 300000);
+  min(11); lines = ctx.nfRun_(NOW, 300000);
   ok(Object.keys(JOBS).length === 0 && /이미 읽었/.test(lines[0] || ''), '넥스가 이미 읽은 서류면 시작하지 않는다 — ' + (lines[0] || ''));
   const today = ctx.caseProcToday_();
   SV.c1.nexFollow.runs = [1, 2, 3, 4].map(() => ({ at: today + ' 10:00' }));
-  min(1); FILES.push(F('p3', '이체내역.pdf', '제출자료')); watch(); min(5); CHAT = []; lines = ctx.nfRun_(NOW, 300000);
+  min(1); FILES.push(F('p3', '이체내역.pdf', '제출자료')); watch(); min(11); CHAT = []; lines = ctx.nfRun_(NOW, 300000);
   ok(Object.keys(JOBS).length === 0 && CHAT.length === 1 && /시키실 때/.test(CHAT[0].text), '하루 한도를 넘으면 시작하지 않고 대화에 한 줄만 — ' + (lines[0] || ''));
   SV.c1.nexFollow.runs = [];
   FILES = FILES.filter(f => f.id !== 'rv'); min(1); FILES.push(F('p4', '주민등록초본.pdf', '제출자료')); watch();
@@ -212,14 +212,14 @@ if (has('nfRelate_')) {
   // 흐름 — 무관만 오면 넥스를 부르지 않는다
   OPEN = []; JOBS = {}; SENT = []; CHAT = []; SV.c1.nexFollow = { runs: [] }; SV.c1.nexRead = {}; delete props.NF_FOLLOW;
   { const seen = {}; FILES = FILES.filter(f => (f.id === 'rv' || f.id === 'd1') && !seen[f.id] && (seen[f.id] = 1)); } watch(); delete props.NF_FOLLOW; // 검토서와 예전부터 있던 등기부만 남김
-  min(1); FILES.push(F('u1', '국민연금 가입증명서_20261130.pdf', '제출자료')); TEXTS.u1 = T.pension; watch(); min(5);
+  min(1); FILES.push(F('u1', '국민연금 가입증명서_20261130.pdf', '제출자료')); TEXTS.u1 = T.pension; watch(); min(11);
   lines = ctx.nfRun_(NOW, 300000);
   ok(Object.keys(JOBS).length === 0 && SENT.length === 0, '무관한 서류만 오면 넥스 일감도 텔레그램도 없다 — ' + (lines[0] || ''));
   ok(CHAT.length === 1 && CHAT[0].tag === 'GAS 새 서류 확인' && /국민연금 가입증명서_20261130\.pdf/.test(CHAT[0].text) && /검토를 잇지 않았습니다/.test(CHAT[0].text), '대화에 GAS 글 한 줄');
   ok((SV.c1.fileChanges || []).filter(x => x.id === 'u1').every(x => x.nexSeen) && !ctx.nfHolds_('c1'), '그 서류로 미리 읽기도 깨우지 않고 줄에서 빠진다');
   // 흐름 — 관련·무관·모름이 섞여 오면
   min(1); FILES.push(F('r1', '매매계약서_가상을_20230422.pdf', '제출자료'), F('u2', '국민연금 가입증명서(2).pdf', '제출자료'), F('k1', '스캔0001.pdf', '제출자료'));
-  TEXTS.r1 = T.contract; TEXTS.u2 = T.pension; watch(); min(5); CHAT = []; lines = ctx.nfRun_(NOW, 300000);
+  TEXTS.r1 = T.contract; TEXTS.u2 = T.pension; watch(); min(11); CHAT = []; lines = ctx.nfRun_(NOW, 300000);
   const j3 = JOBS[Object.keys(JOBS)[0]], p3 = j3 ? j3.messages[0].content : '';
   ok(!!j3 && /무관 1개는 뺌/.test(lines[0] || ''), '섞여 오면 관련·모름만 넥스에게 — ' + (lines[0] || ''));
   ok(/매매계약서_가상을_20230422\.pdf — GAS 판정 관련\(매매계약서\): /.test(p3) && /장부 물건 1번/.test(p3), '일감 글에 GAS 판정과 근거');

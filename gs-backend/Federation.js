@@ -922,6 +922,19 @@ function commSeamList_() {
       if ([nfNote_, nfRun_, nfBgContext_, nfChatBusy_].some(function (f) { var t = String(f); return t.indexOf('booking_sendSMS') !== -1 || t.indexOf('UrlFetchApp') !== -1 || t.indexOf('eumAdmReply_') !== -1; })) return '이어 하기 길이 문자·바깥 서비스·고객에게 보내기를 부름 — 고객에게 나가는 것은 세무사님뿐이어야 함';
       return '';
     } },
+    // [2026-12-10] 세무사님 「이음챗으로 들어오는 글이나 파일에 모두 반응하도록 하고, 수동으로 폴더에 들어오는 파일도 반응하도록 하라」
+    //  / 「마지막 파일이나 글이 들어오고 나서 충분한 시간을 기다렸다가 반응하면 되지 않나?」 → 「권커푸배」
+    { 길: '이음챗 고객 글·파일·손으로 넣은 파일 → 사건 기록·장부 기록 → 사건 시계(조용 10분·한도 1시간) → 넥스 이어 하기/미리 읽기 → 밤 검토서 갱신', fn: function () {
+      if (typeof nfEumScan_ !== 'function' || typeof nfQuiet_ !== 'function' || typeof nfTextVerdict_ !== 'function' || typeof nfEumPending_ !== 'function') return 'NexFollow.js 고객 글 길이 이 판에 없음(clasp push 필요)';
+      if (String(cpWatchTick_).indexOf('nfEumScan_') === -1) return '1분 틱이 이음챗 고객 글을 훑지 않음 — 글이 사건·넥스·검토서에 닿지 않음';
+      if (String(cpWatchTick_).indexOf('nfQuiet_') === -1 || String(nfRun_).indexOf('NF_CAP_MS_') === -1) return '사건 시계가 끊김 — 글·서류가 이어 들어오는 동안에도 넥스를 깨움(또는 한도 없이 기다림)';
+      if (String(nfStart_).indexOf('nfEumPending_') === -1 || String(cpNexPrereadWake_).indexOf('nfEumPending_') === -1) return '고객 글이 넥스 이어 하기·미리 읽기에 실리지 않음';
+      if (String(nrChanges_).indexOf('eumIn') === -1) return '밤 검토서 갱신이 고객 글을 「바뀐 것」으로 보지 않음';
+      if (String(cpPrereadTick).indexOf('Drive.Changes') === -1) return '다른 폴더에서 옮겨 넣은 파일이 「돌아가며 보기」 차례까지 늦게 잡힘(바뀐 것 목록 안 읽음)';
+      if (nfTextVerdict_('네 감사합니다').v !== '무관' || nfTextVerdict_('작년 3월에 아파트를 5억에 팔았어요').v !== '관련') return 'GAS 고객 글 가름이 틀림(인사는 무관·사실 글은 관련)';
+      if ([nfEumScan_, nfNoteText_, nfQuiet_].some(function (f) { var t = String(f); return t.indexOf('booking_sendSMS') !== -1 || t.indexOf('UrlFetchApp') !== -1 || t.indexOf('eumAdmReply_') !== -1 || t.indexOf('caseProcAiCall_') !== -1; })) return '고객 글 훑기가 문자·바깥 서비스·고객에게 보내기·AI를 부름 — GAS만·0원이어야 함';
+      return '';
+    } },
     // [2026-11-27] 세무사님 「넥스시스템만으로도 완전한 독립적인 업무처리」 — 보기 창·압축·메일 첨부·달력이 화면과 넥스에 같은 입구로
     { 길: '넥스 독립 업무처리(메일 첨부 → 사건 폴더·압축 풀기·파일 보기 창 — 넥스 카드 mail_attach_save·zip_unzip·file_view, 조회 mail_read)', fn: function () {
       if (typeof sf_dispatch_ !== 'function') return 'Standalone.js가 이 판에 없음(clasp push 필요)';
