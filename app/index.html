@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-10 01:56 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-10 03:08 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -67822,6 +67822,8 @@ function bizAdjCalc(i) {
   .ec-oplist .g{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .ec-chip.hold{ border-color:var(--danger,#c0392b); color:var(--danger,#c0392b); cursor:pointer; }
   button.ec-chip{ cursor:pointer; font:inherit; font-size:11.5px; }
+  .ghost-btn.ec-faint{ opacity:.55; font-size:11.5px; }   /* [2026-12-10] 진행 사건이 있는 방의 「새 사건」 — 흐리게 */
+  .ghost-btn.ec-faint:hover, .ghost-btn.ec-faint:focus-visible{ opacity:1; }
   button.ec-chip.nx{ border-color:#0D1B3D; color:#0D1B3D; font-weight:600; }   /* [2026-12-02] 넥스 옆 창이 따라가는 사건 */
   .ec-top{ flex:none; display:flex; flex-wrap:wrap; gap:6px 8px; align-items:center; padding:7px 12px; border-bottom:1px solid var(--line); }
   .ec-top .who{ font-weight:700; }
@@ -68184,7 +68186,11 @@ function bizAdjCalc(i) {
       '<span class="sp"></span>' +
       '<button type="button" class="ghost-btn sm" id="ecNewWin" title="이 대화방을 따로 창으로 엽니다 — 이 창에서는 보고서·사건 화면을 보며 답할 수 있습니다">새 창</button>' + // [2026-12-01] 세무사님 「이음챗을 새창으로 열기하면 어떤가?」
       '<button type="button" class="ghost-btn sm ec-mode' + (EC_.cust ? ' on' : '') + '" id="ecMode" title="' + (EC_.cust ? '세무사님 화면으로 돌아갑니다' : '이 고객 휴대폰에 보이는 모양 그대로 봅니다(서명 카드·파일 「열기」 포함, 보기만)') + '">' + (EC_.cust ? '넥스 화면' : '고객 화면') + '</button>' +   // [2026-12-01] 세무사님 「종전처럼 넥스화면과 고객화면의 전환버튼을 두는 것이 좋아 보이는데?」 → 「그렇게 만들고 커푸배하라」
-      '<button type="button" class="ghost-btn sm" id="ecNewCase" title="이 고객의 새 사건을 이 자리에서 만듭니다(새 문의 방이면 고객관리에도 올림) — 사건 없이 받아 둔 파일은 옮길지 여쭙니다">사건 만들기</button>' +   // [2026-12-01] 세무사님 「이음챗에서 바로 고객사건을 만들수 있도록 하자」
+      // [2026-12-10] 세무사님 「이미 만들어진 사건이 있으면 버튼을 숨기거나 비활성해야 하는 거 아닌가?」 → 「권커푸배」 — 숨기지 않음(한 분이 사건을 여럿 맡길 수 있음).
+      //   진행 중인 사건이 있는 방은 흐린 작은 「새 사건」으로, 누르면 지금처럼 진행 사건을 먼저 보이고 한 번 더 확인.
+      (d.cases.length
+        ? '<button type="button" class="ghost-btn sm ec-faint" id="ecNewCase" title="이미 진행 중인 사건이 ' + d.cases.length + '건 있습니다 — 다른 일을 새 사건으로 만들 때만 누르세요(누르면 진행 중인 사건부터 보이고 한 번 더 확인합니다)">새 사건</button>'
+        : '<button type="button" class="ghost-btn sm" id="ecNewCase" title="이 고객의 새 사건을 이 자리에서 만듭니다(새 문의 방이면 고객관리에도 올림) — 사건 없이 받아 둔 파일은 옮길지 여쭙니다">사건 만들기</button>') +   // [2026-12-01] 세무사님 「이음챗에서 바로 고객사건을 만들수 있도록 하자」
       '<button type="button" class="ghost-btn sm" id="ecDocReq" title="이 고객 사건의 요청자료를 골라 서류를 보내 달라는 글을 입력칸에 넣습니다(보내기는 직접)">서류 요청</button>' +   // [2026-12-01 나1] 세무사님 「서류 요청을 이음챗 글로. 이것도 구현하자」   // [2026-11-30] 「고객 화면」 전환 단추는 걷음(실제 고객 화면과 같지 않아서 — 세무사님)
       '<button type="button" class="ghost-btn sm" id="ecQuick" title="자주 쓰는 답을 써 두었다가 골라 입력칸에 넣습니다(보내기 전에 고칠 수 있음)">대답 초안</button>' +   // [2026-11-30] 입력칸 옆 「자주 쓰는 답」을 윗줄로 옮기고 이름을 「대답 초안」으로 — 입력칸이 좁아지던 것
       '<button type="button" class="ghost-btn sm" id="ecMoBook" title="예약·상담 화면을 열고 이 고객의 이름·번호를 넣어 둡니다">예약 잡기</button>' +
