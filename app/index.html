@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-10 08:09 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-10 11:36 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -62622,7 +62622,21 @@ function rwAiApplyEdit_(id, content){
     var x = BKB_.rows.filter(function(r){ return r.key === key; })[0] || { name: '', period: '', tax: '' };
     if (btn) btn.disabled = true;
     bkbOut_('위하고 급여 엑셀 — ' + x.name + ' ' + x.period, '<div class="bk-meta">원천세 계산 저장본으로 엑셀을 만드는 중…</div>');
+    // [2026-12-10] 세무사님 「커넥터로 읽어서 하라」 — 사업소득 줄이 있는데 주민번호·소득구분을 못 채웠으면 커넥터로 위하고 [사업소득자등록]을 읽어 한 번 더 만든다
+    var saupPeople = function(){
+      if (typeof bkWh_ !== 'function') return Promise.resolve(null);
+      bkbOut_('위하고 급여 엑셀 — ' + x.name + ' ' + x.period, '<div class="bk-meta">위하고 [사업소득자등록]에서 주민등록번호·소득구분을 읽는 중…(읽기만)</div>');
+      return bkWh_('open', { name: x.name, part: '급여' })
+        .then(function(o){ if (!o || o.ok === false) throw new Error((o && o.error) || '위하고 급여 창을 열지 못함'); return bkWh_('screen', { code: 'SWBU0101', rows: 3, max: 200 }); })
+        .then(function(){ return bkWh_('saupPeople'); })
+        .then(function(v){ return v && v.ok ? (v.people || []) : null; })
+        .catch(function(){ return null; });
+    };
     callGas('bkpay_wehago_pay', { key: key }).then(function(r){
+      var sp0 = r && r.ok && r.사업소득;
+      if (!sp0 || sp0.채운사람 >= sp0.사람수) return r;
+      return saupPeople().then(function(people){ return people ? callGas('bkpay_wehago_pay', { key: key, people: people }) : r; });
+    }).then(function(r){
       if (btn) btn.disabled = false;
       if (!r || !r.ok) throw new Error((r && r.error) || '만들지 못했습니다');
       var sp = r.사업소득 || null; // [2026-12-10] 사업소득(3%) 줄이 있으면 위하고 [사업소득자료입력] 서식 모양 엑셀도
@@ -62630,7 +62644,7 @@ function rwAiApplyEdit_(id, content){
         + (r.url ? '<div>직원 ' + r.사람수 + '명 — <a href="' + bkEsc_(r.url) + '" target="_blank" rel="noopener">' + bkEsc_(r.파일) + ' ↗</a> (기간 폴더)</div>' : '')
         + ((r.알림 || []).length ? '<ul style="margin:6px 0; color:#8a5a00;">' + r.알림.map(function(t){ return '<li>' + bkEsc_(t) + '</li>'; }).join('') + '</ul>' : '')
         + '<div class="bk-meta" style="margin-top:6px;">' + bkEsc_(r.안내) + '</div><div data-wkb-step="payxl" style="margin-top:4px;"></div>'
-        + (sp ? '<div style="margin-top:10px;">사업소득 ' + sp.사람수 + '명 — <a href="' + bkEsc_(sp.url) + '" target="_blank" rel="noopener">' + bkEsc_(sp.파일) + ' ↗</a> (기간 폴더)</div>'
+        + (sp ? '<div style="margin-top:10px;">사업소득 ' + sp.사람수 + '명' + (sp.채운사람 != null ? '(위하고 등록에서 주민번호·소득구분 채움 ' + sp.채운사람 + '명)' : '') + ' — <a href="' + bkEsc_(sp.url) + '" target="_blank" rel="noopener">' + bkEsc_(sp.파일) + ' ↗</a> (기간 폴더)</div>'
           + ((sp.알림 || []).length ? '<ul style="margin:6px 0; color:#8a5a00;">' + sp.알림.map(function(t){ return '<li>' + bkEsc_(t) + '</li>'; }).join('') + '</ul>' : '')
           + '<div class="bk-meta" style="margin-top:6px;">' + bkEsc_(sp.안내) + '</div>' : '')
         + '</div>';
