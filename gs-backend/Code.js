@@ -179,6 +179,8 @@ const BASIC_TOOL_NAMES_ = new Set([
   // 예규판례를 대충 찾는 대신, 조문 조회(lookup_statute_article)와 같은 방식으로 공식 원문을
   // 정확히 가져오게 하기 위함(사용자 지적: "AI가 법령조회하느라 바쁜" 비효율 해소).
   'search_tax_precedent', 'get_tax_precedent_detail',
+  // [2026.12.10] 예규·판례 번호로 국세법령정보시스템 원문(토큰 0, CiteCheck.js)
+  'lookup_nts_ruling',
   // [2026.10.13] job으로 할 수 없는 요청을 개발자(주간 정비 루틴)에게 남기는 신고(Federation.js commReportGap_)
   'report_capability_gap',
   // [2026.11.01] 절세 비교(절세플랜 9가지) — 자문마다 쓰므로 늘 켬
@@ -1797,6 +1799,7 @@ function dispatchClientAction0_(body) {
   if (body.action === 'nx_cmd_get') return jsonResponse(nxcmd_get());
   if (body.action === 'nx_cmd_save') return jsonResponse(nxcmd_save(body));
   if (body.action === 'nx_cmd_use') return jsonResponse(nxcmd_use(body));
+  if (body.action === 'nts_ruling') return jsonResponse(ntsLookupAny_(body.no)); // [2026.12.10] 넥스 창 /예규 — 번호로 국세법령정보시스템 원문(0원)
   if (body.action === 'nx_cmd_stats') return jsonResponse(nxcmd_stats());
   if (body.action === 'nx_cmd_prefix_count') return jsonResponse(nxcmd_prefixCount(body));
   if (body.action === 'nx_cmd_folder_check') return jsonResponse(nxcmd_folderCheck(body));
@@ -8365,6 +8368,11 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
         const input = block.input || {};
         const resultObj = toolSearchTaxPrecedent(input.category, input.query);
         return { type: 'tool_result', tool_use_id: block.id, content: JSON.stringify(resultObj) };
+      }
+
+      if (block.name === 'lookup_nts_ruling') {
+        const resultObj = ntsLookupAny_((block.input || {}).no);
+        return { type: 'tool_result', tool_use_id: block.id, content: JSON.stringify(resultObj).slice(0, 6000) };
       }
 
       if (block.name === 'get_tax_precedent_detail') {

@@ -61,7 +61,7 @@ function citeCheckStatute_(it, base) {
 
 // 판례·심판례·헌재 한 줄 확인 — 국가법령정보센터 번호 찾기 + 결론(주문)
 function citeCheckCase_(it, budget) {
-  const ck = 'cite2|' + it.cat + '|' + it.no, cache = CacheService.getScriptCache();
+  const ck = 'cite3|' + it.cat + '|' + it.no, cache = CacheService.getScriptCache();
   try { const hit = cache.get(ck); if (hit) return JSON.parse(hit); } catch (e) { }
   if (budget.left <= 0) return { 표시: '❓', 결과: '한 번에 확인하는 한도(' + CITE_REMOTE_MAX_ + '건)를 넘어 확인 못 함 — 다시 확인을 누르면 이어서' };
   budget.left--;
@@ -71,7 +71,12 @@ function citeCheckCase_(it, budget) {
   const want = norm(it.no);
   const hit = (r.results || []).filter(function (x) { const n = norm(x.청구번호 || x.사건번호 || ''); return n.indexOf(want) >= 0 || (want.length > 6 && n.slice(-want.length) === want); })[0];
   let out;
-  if (!hit) out = { 표시: '❌', 결과: '국가법령정보센터에서 이 번호를 찾지 못함 — 지어낸 번호일 수 있다. 원문을 확인하기 전엔 근거로 쓰지 말 것' };
+  if (!hit) {
+    // [2026.12.10 ㉣] 두 번째 길 — 국세법령정보시스템 판례·결정례(하급심·국세청 결정이 많음). 거기도 없으면 ❌
+    const n2 = it.cat === 'constitutional' ? null : citeCaseNts_(it, budget);
+    out = n2 && n2.있음 ? { 표시: '✅', 결과: (n2.글.날짜 ? n2.글.날짜 + ' ' : '') + String(n2.글.제목 || '').slice(0, 70) + ' (국세법령정보시스템)', 결론: n2.결론 || '결론 못 읽음 — 원문 확인', 원문: n2.글.원문 }
+      : { 표시: '❌', 결과: '국가법령정보센터' + (n2 && n2.ok ? '·국세법령정보시스템' : '') + '에서 이 번호를 찾지 못함 — 지어낸 번호일 수 있다. 원문을 확인하기 전엔 근거로 쓰지 말 것' };
+  }
   else {
     const name = String(hit.사건명 || '').slice(0, 70), day = hit.의결일자 || hit.선고일자 || hit.종국일자 || '';
     let 결론 = '';
@@ -84,6 +89,7 @@ function citeCheckCase_(it, budget) {
         결론 = /파기/.test(t) ? '파기' : /각하/.test(t) ? '각하' : /(경정|취소)한다|취소하고|경정하고/.test(t) ? '인용(경정·취소)' : /기각/.test(t) ? '기각' : /인용/.test(t) ? '인용' : (t ? t.slice(0, 40) : '');
       } catch (e) { 결론 = ''; }
     }
+    if (!결론) { const n2 = citeCaseNts_(it, budget); if (n2 && n2.있음 && n2.결론) 결론 = n2.결론 + '(국세법령정보시스템 요지)'; } // [2026.12.10 ㉣] 주문 두 번째 길
     out = { 표시: '✅', 결과: (day ? day + ' ' : '') + name, 결론: 결론 || '주문 못 읽음 — 원문 확인' };
   }
   try { cache.put(ck, JSON.stringify(out), 21600); } catch (e) { }
@@ -98,7 +104,7 @@ function citeCheck_(c, text) {
   list.forEach(function (it) {
     let r;
     if (it.종류 === '조문') { ns++; r = ns > CITE_STATUTE_MAX_ ? { 표시: '❓', 결과: '조문 확인 한도(' + CITE_STATUTE_MAX_ + '개)를 넘어 확인 못 함' } : citeCheckStatute_(it, base); }
-    else if (it.종류 === '예규') r = { 표시: '❓', 결과: '국세청 예규는 국가법령정보센터에 없어 자동 확인 못 함 — 국세법령정보시스템(taxlaw.nts.go.kr)에서 확인' };
+    else if (it.종류 === '예규') r = citeCheckRuling_(it, budget); // [2026.12.10] 국세법령정보시스템에서 번호·요지 확인(전엔 늘 ❓)
     else r = citeCheckCase_(it, budget);
     items.push(Object.assign({ 종류: it.종류, 근거: it.근거 }, r));
   });
@@ -172,7 +178,7 @@ function citeNexNote_(res) {
   const bad = res.items.filter(function (x) { return x.표시 === '❌'; }), warn = res.items.filter(function (x) { return x.표시 === '⚠'; });
   const cases = res.items.filter(function (x) { return x.결론; });
   return '\n[근거 확인 — GAS 자동 대조, 글은 넥스가 쓴 그대로 저장됨·결과는 장부 보고서 칸에] ' + citeSummary_(res)
-    + (bad.length ? '\n❌ 없는 근거 ' + bad.length + '개: ' + bad.map(function (x) { return x.근거 + '(' + x.결과 + ')'; }).join(' / ').slice(0, 900) + ' — law_lookup·law_search로 다시 찾아 맞는 근거로 고치거나 빼고, 같은 이름으로 다시 저장하라. 다시 저장해도 ❌가 남으면 장부에 ❌로 남는다 — 그때는 세무사님께 채팅으로 그 근거를 그대로 알려라.' : '')
+    + (bad.length ? '\n❌ 없는 근거 ' + bad.length + '개: ' + bad.map(function (x) { return x.근거 + '(' + x.결과 + ')'; }).join(' / ').slice(0, 900) + ' — law_lookup·law_search·lookup_nts_ruling(예규·판례 번호)로 다시 찾아 맞는 근거로 고치거나 빼고, 같은 이름으로 다시 저장하라. 다시 저장해도 ❌가 남으면 장부에 ❌로 남는다 — 그때는 세무사님께 채팅으로 그 근거를 그대로 알려라.' : '')
     + (warn.length ? '\n⚠ ' + warn.map(function (x) { return x.근거 + '(' + x.결과 + ')'; }).join(' / ').slice(0, 400) : '')
     + (cases.length ? '\n판례·심판례 결론: ' + cases.map(function (x) { return x.근거 + ' ' + x.결론; }).join(' / ').slice(0, 600) + ' — 각 결론이 보고서 주장 방향과 맞는지 보고, 반대 결론을 유리한 근거처럼 쓴 곳은 고쳐라.' : '');
 }
@@ -216,4 +222,147 @@ function ledgerCiteRun_(c, body, who) {
   }
   if (!done.length) return { ok: true, 결과: [], message: '확인할 보고서·근거 항목이 아직 없습니다.' };
   return { ok: true, 결과: done, message: '근거 확인 — ' + done.map(function (d) { return d.항목 + ' ' + (d.확인 || d.오류); }).join(' / ') };
+}
+
+// ============================================================
+// [2026.12.10] 국세법령정보시스템(taxlaw.nts.go.kr) 원문 확인 — 예규 있음/없음·요지·회신, 판례·심판례 두 번째 길(GAS, 0원)
+// ------------------------------------------------------------
+// 세무사님(12-10) 「더할 것을 구현하자」 → 계획서(총괄관리자\_기록\커넥터_더할것_판례예규_홈택스_계획서_20261210.html) 「권커푸배」:
+//   ㉠ 넥스 서버가 바로(커넥터 없이) ㉡ 같은 번호가 없으면 ❓+비슷한 후보 ㉢ 넥스에게는 요지·회신·관련 법령만 ㉣ 판례 주문 두 번째 길 ㉤ 하루 300건.
+// 실측(12-10, 이 PC): 그 누리집 목록 화면 「더보기」가 쓰는 길(action.do ASIPDI002PR01)에 번호를 포함어로 넣으면 그 글이 나오고,
+//   본문 창(USEQTA002P·USEPDA002P)이 뒤에서 부르는 길(ASIQTB002PR01)이 번호·제목·요지·회신을 준다. 로그인 없음.
+//   옛 번호(재산세과-1006·상속증여세과-72)는 비슷한 글이 섞여 나와 100줄을 받아 번호 글자가 똑같은 것만 고른다(같은 번호가 해마다 겹치면 여럿).
+//   자동 접근 안내(robots.txt)가 막은 통합검색 화면(/is/USEISA001M.do·003M)은 쓰지 않는다. 한 실행 안에서 1초 넘게 띄워 하나씩 부른다.
+// ============================================================
+var NTS_URL_ = 'https://taxlaw.nts.go.kr/action.do';
+var NTS_DAY_MAX_ = 300;
+var NTS_LAST_AT_ = 0;
+function ntsClean_(s) { return String(s == null ? '' : s).replace(/<!H[SE]>/g, '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim(); }
+function ntsKey_(s) { return ntsClean_(s).replace(/\s+/g, '').replace(/[‐‑‒–—―－]/g, '-').replace(/(\d+)$/, function (d) { return String(Number(d)); }); } // 끝 번호 앞 0은 같게(0090 = 90)
+// 비슷한 번호 — 앞 글자(서면·재산세과…)와 끝 번호가 같고 해·담당만 다른 것
+function ntsLikeKey_(s) { const k = ntsKey_(s), w = (k.match(/^[가-힣0-9]+/) || [''])[0], n = (k.match(/(\d+)$/) || ['', ''])[1]; return w + '#' + n; }
+// 판례·심판례 번호 맞대기용 — 법원·기관 이름과 붙임표를 떼고 「2014두123」·「2020서1234」 꼴로
+function ntsCaseKey_(s) { return ntsKey_(s).replace(/^(대법원|헌법재판소|조세심판원|국세청|감사원|[가-힣]*법원)-?/, '').replace(/^(조심|국심|심사|이의|감심)-?/, '$1').replace(/-/g, ''); }
+function ntsDayCount_(add) {
+  const k = 'ntsday|' + Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyyMMdd'), cache = CacheService.getScriptCache();
+  let n = 0; try { n = Number(cache.get(k)) || 0; } catch (e) { }
+  if (add) { n += add; try { cache.put(k, String(n), 21600 * 4); } catch (e) { } }
+  return n;
+}
+function ntsPost_(actionId, paramData) {
+  if (ntsDayCount_(0) >= NTS_DAY_MAX_) throw new Error('오늘 국세법령정보시스템 확인 한도(' + NTS_DAY_MAX_ + '번)를 다 씀 — 내일 다시');
+  const wait = 1100 - (Date.now() - NTS_LAST_AT_); if (NTS_LAST_AT_ && wait > 0) Utilities.sleep(wait);
+  NTS_LAST_AT_ = Date.now(); ntsDayCount_(1);
+  const res = UrlFetchApp.fetch(NTS_URL_, { method: 'post', payload: { actionId: actionId, paramData: JSON.stringify(paramData) }, muteHttpExceptions: true, headers: { 'User-Agent': 'Mozilla/5.0 (NETAX 근거 확인)' } });
+  const code = res.getResponseCode();
+  if (code !== 200) throw new Error('국세법령정보시스템 응답 ' + code);
+  let j; try { j = JSON.parse(res.getContentText('UTF-8')); } catch (e) { throw new Error('국세법령정보시스템 답을 읽지 못함(화면이 바뀌었을 수 있음)'); }
+  if (!j || j.status !== 'SUCCESS' || !j.data || !j.data[actionId]) throw new Error('국세법령정보시스템이 거절함(' + String((j && (j.message || j.status)) || '').slice(0, 60) + ')');
+  return j.data[actionId];
+}
+// 번호로 찾기 — kind: 'ruling'(예규·해석례) | 'case'(판례·심판례·결정례)
+function ntsSearch_(kw, kind) {
+  const pd = { startCount: 1, viewCount: 100, schDtBase: 'DCM_RGT_DTM', bltnStrtDt: '', bltnEndDt: '', dcmClCdCtl: [], exclVcbCtl: [], icldVcbCtl: [String(kw)], ntstTlawClCdList: [], sortField: 'DCM_RGT_DTM/DESC', dcsThanRsltClCtl: [] };
+  if (kind === 'case') Object.assign(pd, { collectionName: 'precedent,precedent_gr', prtsPrdcOrgnClCtl: ['51', '52', '53', '54'], prtsHpnnClCtl: ['01', '02', '03'], prtsDcsTypeClCtl: ['', '01', '10', '11', '12', '22', '23', '24', '99'], prtsAttrYrCtl: ['', ''], prtsPrgrStatCtl: ['', '', ''] });
+  else Object.assign(pd, { collectionName: 'question,question_gr', qstnPrdcOrgnClCtl: ['01', '02', '03', '06'] });
+  const d = ntsPost_('ASIPDI002PR01', pd);
+  return (d.body || []).map(function (x) { return x && x.dcm; }).filter(Boolean).map(function (m) {
+    return { id: String(m.DOC_ID || ''), 번호: ntsClean_(m.NTST_DCM_DSCM_CNTN), 제목: ntsClean_(m.TTL || m.NTST_DCM_TTL || ''), 요지: ntsClean_(m.GIST_CNTN || ''), 날짜: String(m.NTST_DCM_RGT_DT || m.DCM_RGT_DTM_S || '').replace(/\D/g, '').slice(0, 8), 세목: ntsClean_(m.NTST_TLAW_CL_NM || m.LBL2_TTL || '') };
+  }).filter(function (x) { return x.id; });
+}
+function ntsDetail_(id) {
+  const d = ntsPost_('ASIQTB002PR01', { dcmDVO: { ntstDcmId: String(id) } }) || {}, v = d.dcmDVO;
+  if (!v) return null;
+  const day = String(v.ntstDcmRgtDt || '').replace(/\D/g, '').slice(0, 8);
+  const pd = /^0[5-9]|^10$/.test(String(v.ntstDcmClCd || ''));
+  return {
+    번호: ntsClean_(v.ntstDcmDscmCntn), 제목: ntsClean_(v.ntstDcmTtl), 요지: ntsClean_(v.ntstDcmGistCntn).slice(0, 1200), 회신: ntsClean_(v.ntstDcmCntn).slice(0, 1500),
+    날짜: day ? day.slice(0, 4) + '-' + day.slice(4, 6) + '-' + day.slice(6, 8) : '', 관련법령: ntsClean_(d.rltnStttListTxt || '').slice(0, 300), 하급심: ntsClean_(v.ntstPrdgHpnnNoCntn || ''),
+    원문: 'https://taxlaw.nts.go.kr/' + (pd ? 'pd/USEPDA002P.do' : 'qt/USEQTA002P.do') + '?ntstDcmId=' + encodeURIComponent(String(id))
+  };
+}
+function ntsYmd_(s) { s = String(s || ''); return s.length === 8 ? s.slice(0, 4) + '-' + s.slice(4, 6) + '-' + s.slice(6, 8) : s; }
+// 예규 번호 하나 → { ok, 있음, 같은번호:[{번호,제목,요지,회신,날짜,관련법령,원문}], 후보:[…] } (6시간 기억)
+function ntsRulingLookup_(no) {
+  const want = ntsKey_(no);
+  if (!want) return { ok: false, error: '예규 번호가 없음' };
+  const ck = 'nts1|r|' + want, cache = CacheService.getScriptCache();
+  try { const hit = cache.get(ck); if (hit) return JSON.parse(hit); } catch (e) { }
+  let out;
+  try {
+    // 새 꼴(서면-2025-상속증여-0090)은 끝 번호가 넉 자리라 「-90」으로 쓰면 찾기에 안 걸림 — 넉 자리로 한 번 더
+    const raw = String(no).replace(/\s+/g, ''), kws = [raw];
+    if (/^(서면|사전|기준|법규|질의)-?\d{4}-/.test(raw) && /-(\d{1,3})$/.test(raw)) kws.push(raw.replace(/-(\d{1,3})$/, function (m, d) { return '-' + ('000' + d).slice(-4); }));
+    let list = [], same = [];
+    for (let i = 0; i < kws.length && !same.length; i++) { const l2 = ntsSearch_(kws[i], 'ruling'); if (!i) list = l2; same = l2.filter(function (x) { return ntsKey_(x.번호) === want; }); }
+    if (same.length) {
+      const docs = same.slice(0, 3).map(function (x) { let dd = null; try { dd = ntsDetail_(x.id); } catch (e) { } return dd || { 번호: x.번호, 제목: x.제목, 요지: x.요지, 날짜: ntsYmd_(x.날짜), 원문: 'https://taxlaw.nts.go.kr/qt/USEQTA002P.do?ntstDcmId=' + x.id }; });
+      out = { ok: true, 있음: true, 출처: '국세법령정보시스템', 같은번호: docs };
+    } else {
+      const lk = ntsLikeKey_(no), pick = list.filter(function (x) { return ntsLikeKey_(x.번호) === lk; }).concat(list.filter(function (x) { return ntsLikeKey_(x.번호) !== lk; }));
+      out = { ok: true, 있음: false, 출처: '국세법령정보시스템', 후보: pick.slice(0, 3).map(function (x) { return { 번호: x.번호, 제목: x.제목.slice(0, 60), 날짜: ntsYmd_(x.날짜) }; }) };
+    }
+  } catch (e) { return { ok: false, error: String(e && e.message || e).slice(0, 120) }; }
+  try { cache.put(ck, JSON.stringify(out).slice(0, 90000), 21600); } catch (e) { }
+  return out;
+}
+// 판례·심판례 번호 하나(「2014두123」·「조심2020서1234」) → 국세법령정보시스템의 같은 글(요지·결론)
+function ntsCaseLookup_(no) {
+  const want = ntsCaseKey_(no);
+  if (!want) return { ok: false, error: '번호가 없음' };
+  const ck = 'nts1|c|' + want, cache = CacheService.getScriptCache();
+  try { const hit = cache.get(ck); if (hit) return JSON.parse(hit); } catch (e) { }
+  let out;
+  try {
+    // 찾기 말은 그 누리집 번호 꼴로도 한 번 더(「조심2026인585」 → 「조심-2026-인-0585」, 「2014두123」 → 「2014-두-123」)
+    const raw = String(no).trim(), kws = [raw], m = want.match(/^(조심|국심)?(\d{4})([가-힣]{1,3})(\d+)$/);
+    if (m) kws.push(m[1] ? m[1] + '-' + m[2] + '-' + m[3] + '-' + ('000' + m[4]).slice(-4) : m[2] + '-' + m[3] + '-' + m[4]);
+    let same = null;
+    for (let i = 0; i < kws.length && !same; i++) same = ntsSearch_(kws[i], 'case').filter(function (x) { return ntsCaseKey_(x.번호) === want; })[0] || null;
+    if (!same) out = { ok: true, 있음: false };
+    else {
+      let dd = null; try { dd = ntsDetail_(same.id); } catch (e) { }
+      dd = dd || { 번호: same.번호, 제목: same.제목, 요지: same.요지, 날짜: ntsYmd_(same.날짜), 원문: 'https://taxlaw.nts.go.kr/pd/USEPDA002P.do?ntstDcmId=' + same.id };
+      out = { ok: true, 있음: true, 출처: '국세법령정보시스템', 글: dd, 결론: ntsVerdict_(dd.요지 + ' ' + dd.회신) };
+    }
+  } catch (e) { return { ok: false, error: String(e && e.message || e).slice(0, 120) }; }
+  try { cache.put(ck, JSON.stringify(out).slice(0, 90000), 21600); } catch (e) { }
+  return out;
+}
+function ntsVerdict_(t) {
+  t = String(t || '');
+  const m = t.match(/^\s*\(([^)]{1,20})\)/);
+  if (m && /기각|인용|각하|파기|국승|국패|취소|경정/.test(m[1])) return m[1];
+  return /국패/.test(t) ? '국패' : /국승/.test(t) ? '국승' : /파기/.test(t) ? '파기' : /각하/.test(t) ? '각하' : /(경정|취소)한다|취소하고|경정하고/.test(t) ? '인용(경정·취소)' : /기각/.test(t) ? '기각' : '';
+}
+// 넥스 도구 lookup_nts_ruling · 넥스 창 /예규 — 예규면 예규, 판례·심판례 번호 꼴이면 판례 쪽으로
+function ntsLookupAny_(no) {
+  no = String(no || '').trim();
+  if (!no) return { ok: false, error: '번호를 주세요(예: 서면-2026-부동산-3829, 재산세과-1006, 2014두123, 조심2020서1234)' };
+  const isNts = new RegExp('^(?:' + CITE_NTS_RE_.source + ')$').test(no.replace(/\s+/g, ''));
+  const isCase = !isNts && (/(조심|국심)\s*\d{4}\s*[가-힣]\s*\d+/.test(no) || new RegExp('(19|20)\\d{2}\\s*-?\\s*(' + CITE_COURT_ + ')\\s*-?\\s*\\d{2,6}').test(no));
+  const r = isCase ? ntsCaseLookup_(no) : ntsRulingLookup_(no);
+  return Object.assign({ 종류: isCase ? '판례·심판례' : '예규·해석례', 찾은번호: no }, r);
+}
+// 근거 확인표의 예규 한 줄
+function citeCheckRuling_(it, budget) {
+  if (budget.left <= 0) return { 표시: '❓', 결과: '한 번에 확인하는 한도(' + CITE_REMOTE_MAX_ + '건)를 넘어 확인 못 함 — 다시 확인을 누르면 이어서' };
+  budget.left--;
+  const r = ntsRulingLookup_(it.근거);
+  if (!r || !r.ok) return { 표시: '❓', 결과: '국세법령정보시스템에서 확인 못 함(' + String((r && r.error) || '').slice(0, 60) + ')' };
+  if (r.있음) {
+    const d = r.같은번호[0] || {};
+    return { 표시: '✅', 결과: (d.날짜 ? d.날짜 + ' ' : '') + String(d.제목 || '').slice(0, 70) + (r.같은번호.length > 1 ? ' (같은 번호 ' + r.같은번호.length + '건 — 날짜로 가려 쓸 것)' : ''), 요지: String(d.요지 || '').slice(0, 160), 원문: d.원문 };
+  }
+  const like = (r.후보 || []).filter(function (x) { return ntsLikeKey_(x.번호) === ntsLikeKey_(it.근거); });
+  if (like.length)
+    return { 표시: '❓', 결과: '같은 번호는 없고 비슷한 것: ' + like.map(function (x) { return x.번호 + '(' + x.날짜 + ')'; }).join(', ') + ' — 번호를 원문으로 확인할 것' };
+  return { 표시: '❌', 결과: '국세법령정보시스템에서 이 번호를 찾지 못함 — 지어낸 번호일 수 있다. 원문을 확인하기 전엔 근거로 쓰지 말 것' };
+}
+
+// 판례·심판례 두 번째 길 한 번(확인 한도 안에서)
+function citeCaseNts_(it, budget) {
+  if (!budget || budget.left <= 0) return null;
+  budget.left--;
+  try { return ntsCaseLookup_(it.근거); } catch (e) { return null; }
 }

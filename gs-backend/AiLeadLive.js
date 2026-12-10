@@ -97,6 +97,9 @@ function caseProcAiLiveTools_() {
     input_schema: { type: 'object', properties: { lawName: { type: 'string', description: '예: 소득세법 시행령' }, articleNo: { type: 'string', description: '예: 155, 97의2' }, baseDate: { type: 'string', description: '[2026.11.01 그때 법] YYYY-MM-DD — 지난 증여·취득처럼 이 사건 기준일이 아닌 때의 판을 볼 때(없으면 사건 기준일)' } }, required: ['lawName', 'articleNo'] } });
   tools.push({ name: 'law_search', description: '예규·해석례·판례·심판례 찾기(토큰 0, 국가법령정보센터) — category: precedent(판례)·interpretation(법령해석례)·administrative_rule(행정규칙)·tax_tribunal(조세심판원). 목록의 id로 law_attach 한다.',
     input_schema: { type: 'object', properties: { category: { type: 'string' }, query: { type: 'string' } }, required: ['category', 'query'] } });
+  // [2026.12.10] 예규·판례 번호 하나로 국세법령정보시스템 원문(토큰 0) — 대화창 넥스와 같은 도구
+  tools.push({ name: 'lookup_nts_ruling', description: '국세청 예규(서면-2026-부동산-3829·재산세과-1006)·판례·심판례 번호 하나로 국세법령정보시스템 원문의 제목·요지·회신(토큰 0). 없으면 있음:false — 그 번호는 근거로 쓰지 마라.',
+    input_schema: { type: 'object', properties: { no: { type: 'string' } }, required: ['no'] } });
   // [2026.10.21] AI 회의 법령 안건 — 세무사님 "ai회의 결론을 넥스가 보도록 하라"(Federation.js aiJudgeForNex_, 대화창 넥스의 job_lookup law_decisions와 같은 자료)
   tools.push({ name: 'law_decisions', description: 'AI 회의 법령 안건 보기(토큰 0) — 세무사님이 결정한 쟁점(결론·메모·근거)과 아직 판단 대기인 쟁점. 특례·중과·평가처럼 해석이 갈리는 판단 전에 같은 쟁점이 있는지 먼저 본다. "결정"은 그대로 따르고, "판단 대기"·"보류"는 단정하지 말고 질문 메모에 "판단 대기 쟁점"이라고 적는다.',
     input_schema: { type: 'object', properties: { query: { type: 'string', description: '쟁점 낱말(예: 투기지역, 일시적 2주택)' } } } });
@@ -301,6 +304,7 @@ function caseProcAiLiveExec_(caseId, name, input, ctx) {
   if (name === 'search_tax_items') return { text: JSON.stringify(knhTaxItemsSearch_(input)).slice(0, 8000) }; // [2026.10.21] 절세 아이템(사건 내용 아님 — 가리기 안 함)
   if (name === 'read_tax_item') return { text: JSON.stringify(knhTaxItemRead_(input)).slice(0, 20000) };
   if (name === 'law_decisions') { const c0 = akReadCase_(caseId); return { text: JSON.stringify(typeof aiJudgeForNex_ === 'function' ? aiJudgeForNex_(input.query || '', c0 ? (CASEPROC_TAX_LABEL_[c0.세목] || '').replace(/소득세|세$/g, '') : '') : { 오류: '이 판에 없음' }).slice(0, 8000) }; }
+  if (name === 'lookup_nts_ruling') return { text: caseProcAiMask_(JSON.stringify(ntsLookupAny_(input.no))).slice(0, 6000) };
   if (name === 'law_lookup' || name === 'law_search' || name === 'law_attach') return { text: caseProcAiMask_(JSON.stringify(caseProcAiLaw_(caseId, name, input, ctx))).slice(0, 6000) };
   // [2026.10.31 묶음 해체] 예전엔 gas_run 뒤 칸 채우기·계산·서식 도구를 막았다 — 이제 낱개 도구라 넥스가 필요할 때 부른다(막힘 걷음)
   // 그 밖 도구 — 시제품 실행기 그대로(조회 결과·마지막 질문은 차례 사이에 기억)
@@ -575,7 +579,7 @@ function nxCaseChatGuide_(caseId) {
     // [2026.10.30 A1] 운영 실측: 넥스가 위험·근거를 적지 않고 "장부 저장 오류로 적지 못했다"고 보고(그 시각 도구 오류 기록 없음), 보고서엔 장부보다 먼저 써서 "적지 못했다"가 남음
     + '- 도구가 실패했다고 말하는 것은 도구가 실제로 오류를 돌려준 경우뿐이다 — 그때는 오류 문구를 그대로 옮긴다. 하지 않은 일을 "오류로 못 했다"고 하지 않는다. 보고서를 저장하면 결과에 [자문 장부 실제 상태]가 붙는다 — 보고서·말의 장부 이야기는 그 숫자에 맞추고, 빈 칸이 있으면 그 자리에서 do=advice로 채운 뒤 보고서를 고친다.\n'
     // [2026.10.30 근거 확인 — 세무사님 "4번 시험사건에 내가 일일이 그런 걸 확인할 시간이 없다" → 계획서 "권하는 안대로"(반박은 넥스 스스로, ❌는 돌려 고치게)]
-    + '- 근거는 원문으로 확인된 것만 쓴다. 보고서를 저장하면 GAS가 조문·판례·심판례를 원문과 대조해 저장 결과에 [근거 확인](✅ 실재·❌ 없음·❓ 자동 확인 못 함, 판례·심판례 결론 인용·기각)을 돌려주고 장부 보고서 칸에 적는다 — 글은 네가 쓴 그대로 저장되며 GAS는 고치지 않는다. 문서에 근거 확인표가 필요하면 네가 판단해 넣는다(세무서 제출 검토조서에는 넣지 않는다). ❌는 law_lookup·law_search로 다시 찾아 맞는 근거로 고치거나 빼고 같은 이름으로 다시 저장한다 — 그래도 남으면 세무사님께 채팅으로 그 근거를 그대로 알린다. ❓(국세청 예규 등)는 "자동 확인 못 함"으로 두고 단정하지 않는다. 저장 전 초안은 case_ledger do=check_refs text=…로 미리 확인할 수 있다.\n'
+    + '- 근거는 원문으로 확인된 것만 쓴다. 보고서를 저장하면 GAS가 조문·판례·심판례를 원문과 대조해 저장 결과에 [근거 확인](✅ 실재·❌ 없음·❓ 자동 확인 못 함, 판례·심판례 결론 인용·기각)을 돌려주고 장부 보고서 칸에 적는다 — 글은 네가 쓴 그대로 저장되며 GAS는 고치지 않는다. 문서에 근거 확인표가 필요하면 네가 판단해 넣는다(세무서 제출 검토조서에는 넣지 않는다). ❌는 law_lookup·law_search로 다시 찾아 맞는 근거로 고치거나 빼고 같은 이름으로 다시 저장한다 — 그래도 남으면 세무사님께 채팅으로 그 근거를 그대로 알린다. ❓는 단정하지 않는다(예규 원문은 lookup_nts_ruling). 저장 전 초안은 case_ledger do=check_refs text=…로 미리 확인할 수 있다.\n'
     + '- 판례·심판례는 결론(인용·기각)이 이 사건 주장 방향과 같은지 원문 요지(law_attach가 가져오는 요약)로 확인하고 쓴다 — 반대 결론은 유리한 근거처럼 쓰지 않고 "불리한 선례"로 밝힌다.\n'
     + '- 자문·불복·조사 대응 보고서에는 "예상 반박과 대응" 절을 둔다 — 과세관청(조사관·심판관) 시각에서 이 결론을 깨려는 반박을 결론을 가르는 순서로 세우고, 반박마다 대응 논리와 그 근거(원문 확인한 것)·남는 위험을 적는다. 반박이 이기면 결론·권고를 고친다. 위험은 자문 장부 위험 칸에도 적는다.\n'
     // [2026.10.30 운영 시험(가상상속자문)에서 드러난 버릇] 6~7단계마다 "다음 요청에서 이어가겠다"며 멈춤·"잠정치로 진행해도 될까요?" 허락 구함·의뢰 메모에 있는 가족·사전증여를 다시 물음·증여세 계산기를 "이번엔 못 부른다"며 미룸
