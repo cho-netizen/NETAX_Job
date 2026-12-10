@@ -79,7 +79,7 @@
          한 줄에 다 들어가면 지금 그대로, 넘어갈 때만(실제로 재서) ✕·🎤만 남기고 나머지는 「⋯」 판으로 접는다(nxAiToolsFit_). 단추 번호(id)·하는 일은 그대로 -->
     <div class="nxai-tools" id="nxAiTools">
       <button type="button" class="nxai-tool" id="nxAiClearBtn" title="입력창 비우기" style="order:4">✕</button>
-      <button type="button" class="nxai-tool" id="nxAiVoiceBtn" title="🎤 음성 입력 — PC는 NX 커넥터의 도우미 창에서 말하면 글자로 바뀌어 입력창에 들어옵니다. 휴대폰은 키보드의 🎤(음성입력)를 쓰세요" style="order:10">🎤</button>
+      <button type="button" class="nxai-tool" id="nxAiVoiceBtn" title="🎤 음성 입력 — 누르고 말씀하시면 글자로 바뀌어 입력창에 들어옵니다(보내기는 직접). 끝나면 다시 누르세요" style="order:10">🎤</button>
       <button type="button" class="nxai-tool nxai-tools-morebtn" id="nxAiToolsMore" title="한 줄에 못 들어간 도구 보기" aria-expanded="false" style="order:99">⋯</button>
       <div class="nxai-tools-panel" id="nxAiToolsPanel" hidden>
         <span class="nxai-tools-hd" data-g="1">넣기</span>
@@ -95,7 +95,7 @@
       <button type="button" class="nxai-tool" id="nxAiGemBtn" title="입력창 내용을 제미니(무료)에게 물어보기 — NX 외부조회 커넥터 확장프로그램 필요. 고객 개인정보는 넣지 마세요" style="order:6" data-g="2">🔮</button>
       <button type="button" class="nxai-tool" id="nxAiBothBtn" title="같은 질문을 AI와 제미니에게 동시에 묻습니다 — 서로 답을 보지 않은 독립 의견을 받고 싶을 때(AI 쪽은 토큰 사용, NX 외부조회 커넥터 필요)" style="order:7" data-g="2">⚖</button>
       <button type="button" class="nxai-tool" id="nxAiExtBtn" title="NX 외부조회 커넥터 미연결 — 클릭하면 다시 연결합니다" style="order:8" data-g="3">🔌</button>
-      <button type="button" class="nxai-tool" id="nxAiCaptureBtn" title="화면 캡처해서 첨부 — NX 커넥터가 있으면 도우미 창에서 다른 프로그램 창도 고를 수 있음(없으면 Win+Shift+S 후 입력창에 Ctrl+V)" style="order:9" data-g="1">📷</button>
+      <button type="button" class="nxai-tool" id="nxAiCaptureBtn" title="화면 캡처해서 첨부 — 다른 프로그램 창(한글·엑셀 등)도 고를 수 있음(안 되면 Win+Shift+S 후 입력창에 Ctrl+V)" style="order:9" data-g="1">📷</button>
       <select id="nxAiModel" class="nxai-model" title="AI 모델 — F(고정)가 아니면 질문 내용에 따라 자동으로 바뀝니다(지금 값은 마지막으로 실제 쓰인 모델)" style="order:11" data-g="3">
         <option value="claude-sonnet-5">Sonnet 5</option>
         <option value="claude-opus-4-8">Opus 4.8</option>
@@ -449,6 +449,7 @@
   html.nx-dark .nxai-tools-panel{ background:#1c2433; border-color:#2e384c; color:#e3e8f0; }
   .nxai-tool{ border:none; background:none; cursor:pointer; font-size:14px; padding:3px 6px; border-radius:6px; color:inherit; display:inline-flex; align-items:center; }
   .nxai-tool:hover{ background:rgba(127,127,127,.15); }
+  .nxai-tool.nxai-tool-on{ background:rgba(200,40,40,.16); }
   .nxai-model{ font-size:12px; border:1px solid var(--line); border-radius:6px; padding:2px 4px; max-width:130px; }
   .nxai-lock, .nxai-adv{ display:inline-block; min-width:18px; text-align:center; font-weight:700; font-size:12px; border-radius:5px; padding:1px 4px; }
   .nxai-lock.locked{ background:var(--navy); color:#fff; }
@@ -3035,6 +3036,8 @@
     nxCacheFirstOnce_('ai_usage_month', {}).then(function(res){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
       if (!res || !res.data) throw new Error('응답 이상');
       var rows = [['⚡ 바로 처리 (토큰 0, 이 기기)', free.local || 0, '0원'], ['🔮 제미니 (무료, 이 기기)', free.gem || 0, '0원']];
+      /* [2026-12-10] NX 커넥터로 가져온 것(이 기기) — 한 번이라도 쓴 달에만 줄을 보인다 */
+      [['🔌 커넥터 글자 캡처', 'ext_text'], ['🔌 커넥터 화면·범위 캡처', 'ext_img'], ['🔌 커넥터 PDF 자동 전송', 'ext_pdf']].forEach(function(x){ if (free[x[1]]) rows.push([x[0] + ' (이 기기)', free[x[1]], '0원']); });
       var total = 0;
       Object.keys(res.data).sort(function(a, b){ return res.data[b].usd - res.data[a].usd; }).forEach(function(m){
         total += res.data[m].usd;
@@ -7835,8 +7838,7 @@
     // 구글 틀(지금 job 주소) 안에서는 화면 캡처 권한 자체가 막혀 있다(틀의 허용목록에 display-capture 없음 —
     // 2026-10-08 확인). 버튼을 눌러도 아무 일이 없지 않도록, 바로 쓸 수 있는 방법을 안내하고 입력창을 준비한다.
     if (!window.NX_STANDALONE){
-      // [2026.10.10] NX 커넥터(1.4.0~)가 연결돼 있으면 그 "도우미 창"이 대신 찍는다 — 크롬 밖의 한글·엑셀 창도 고를 수 있다
-      if (nxAiExtConnected){ nxAiExtPost_({ type: 'NX_OPEN_HELPER', mode: 'screen' }); nxAiToast_('NX 도우미 창을 열었습니다 — "캡처할 창·화면 고르기"를 누르세요. (커넥터 1.4.0 이상 필요)'); return; }
+      // [2026-12-10] 커넥터 도우미 창은 걷었다 — 앱(job.netax.kr/app)에서는 아래 화면 고르기가 크롬 밖 창까지 고른다
       nxAiToast_('이 화면에서는 직접 캡처가 막혀 있습니다 — Win+Shift+S로 캡처한 뒤 입력창에 Ctrl+V 하면 첨부됩니다.');
       nxAiEl_('nxAiInput').focus();
       return;
@@ -8111,14 +8113,16 @@
     }
     // [2026.10.11 토큰0] 화면 글자가 규칙으로 정리되는 서류(등기부·홈택스·정부24·공시가격 화면 등)면 AI에 보내지 않고 ⚡ 표로 바로 보여 준다.
     // 못 알아보면(또는 서버 응답이 늦거나 실패하면) 예전처럼 입력창에 넣는다 — 캡처가 사라지는 일은 없다.
-    if (d.type === 'NX_CAPTURE') return nxAiCaptureToDoc_(d);
-    // [2026.10.10] 도우미 창 음성 입력 — 번호 없이 입력창 뒤에 이어 붙인다(보내기는 세무사님이)
+    // [2026-12-10] 커넥터로 가져온 것을 이 기기에서 센다(0원) — 「이번 달 AI 사용」 표에서 쓰임을 보고 안 쓰는 길을 정리하려고(세무사님 12-10 「정리할 것부터 정리하자」)
+    if (d.type === 'NX_CAPTURE'){ nxAiCountFree_('ext_text'); return nxAiCaptureToDoc_(d); }
+    // [2026.10.10] 도우미 창 음성 입력 — 번호 없이 입력창 뒤에 이어 붙인다(보내기는 세무사님이). [2026-12-10] 도우미 창은 걷었다 — 옛 커넥터 대기열에 남은 것만 받는다
     if (d.type === 'NX_CAPTURE_VOICE'){
       var vin = nxAiEl_('nxAiInput'), vt = String(d.text || '').trim();
       if (vt){ vin.value = vin.value ? (vin.value.replace(/\s*$/, '') + ' ' + vt) : vt; vin.dispatchEvent(new Event('input')); vin.focus(); nxAiToast_('🎤 말씀하신 내용을 입력창에 넣었습니다 — 확인 후 보내세요.'); }
       return;
     }
     if (d.type === 'NX_CAPTURE_IMAGE'){
+      nxAiCountFree_('ext_img');
       if (d.dataUrl) nxAiAddImage_('화면캡처' + (d.title ? ' · ' + d.title : ''), d.dataUrl);
       nxAiToast_('확장프로그램에서 화면 캡처를 받아 첨부했습니다.');
       return;
@@ -8131,6 +8135,7 @@
       return;
     }
     if (d.type === 'NX_CAPTURE_PDF'){
+      nxAiCountFree_('ext_pdf');
       try {
         var bin = atob(String(d.base64 || ''));
         var u8 = new Uint8Array(bin.length);
@@ -8434,11 +8439,39 @@
       zone.addEventListener('drop', function(e){ if (!isF(e)) return; e.preventDefault(); depth = 0; zone.classList.remove('nxfv-dropzone'); if (e.dataTransfer.files && e.dataTransfer.files.length) nxAiUploadLocalFiles_(e.dataTransfer.files); });
     })();
     nxAiEl_('nxAiCaptureBtn').addEventListener('click', nxAiCapture_);
-    // [2026.10.10] 🎤 — 구글 틀 안이라 마이크가 막혀 있어 NX 커넥터 도우미 창이 대신 듣는다(휴대폰은 키보드 음성입력)
+    // [2026-12-10] 🎤 — 넥스 창이 직접 받아쓴다(입력창에 넣기만, 보내기는 세무사님). 예전엔 「구글 틀 안이라 마이크가 막혀」 NX 커넥터 도우미 창이 대신 들었는데,
+    //  10-19 앱(job.netax.kr/app) 이전으로 그 까닭이 사라져 커넥터의 도우미 창을 걷었다(세무사님 12-10 「정리할 것부터 정리하자」).
+    //  누르면 듣기 → 말한 대로 입력창에 들어감 → 다시 누르거나 8초 조용하면 끝(길어도 1분). 브라우저에 받아쓰기가 없으면(휴대폰 일부·텔레그램 안) 키보드 🎤 안내.
+    var nxAiDict_ = null;
+    function nxAiDictStop_(msg){
+      var d = nxAiDict_; if (!d) return; nxAiDict_ = null;
+      clearTimeout(d.quiet); clearTimeout(d.cap);
+      try { d.rec.abort(); } catch (e) {}
+      var b = nxAiEl_('nxAiVoiceBtn'); if (b){ b.textContent = '🎤'; b.classList.remove('nxai-tool-on'); }
+      var inp = nxAiEl_('nxAiInput'); inp.value = (d.base + d.fin).replace(/\s+$/, ''); inp.dispatchEvent(new Event('input')); inp.focus();
+      if (msg) nxAiToast_(msg);
+    }
     nxAiEl_('nxAiVoiceBtn').addEventListener('click', function(){
-      if (nxAiExtConnected){ nxAiExtPost_({ type: 'NX_OPEN_HELPER', mode: 'voice' }); nxAiToast_('NX 도우미 창을 열었습니다 — "🎤 말하기 시작"을 누르고 말씀하세요. (커넥터 1.4.0 이상 필요)'); return; }
-      nxAiToast_('PC에서는 NX 커넥터(크롬 확장프로그램)가 연결돼야 음성 입력을 쓸 수 있습니다 — 🔌를 눌러 연결해 보세요. 휴대폰은 키보드의 🎤(음성입력)를 쓰면 됩니다.');
-      nxAiEl_('nxAiInput').focus();
+      if (nxAiDict_){ nxAiDictStop_(nxAiDict_.fin.trim() ? '🎤 받아쓴 말을 입력창에 넣었습니다 — 확인 후 보내세요.' : '🎤 들은 말이 없어 껐습니다.'); return; }
+      var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR){ nxAiToast_('이 브라우저에서는 받아쓰기를 쓸 수 없습니다 — 휴대폰은 키보드의 🎤(음성입력)를 쓰면 됩니다.'); nxAiEl_('nxAiInput').focus(); return; }
+      if (typeof nxAiLive_ !== 'undefined' && nxAiLive_ && nxAiLive_.on){ nxAiToast_('「대화 켜 두기」가 듣는 중입니다 — 그쪽으로 말씀하세요.'); return; }
+      var inp = nxAiEl_('nxAiInput'), base = inp.value ? inp.value.replace(/\s*$/, '') + ' ' : '';
+      var rec = new SR(); rec.lang = 'ko-KR'; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
+      var d = nxAiDict_ = { rec: rec, base: base, fin: '', quiet: null, cap: null };
+      function quiet(){ clearTimeout(d.quiet); d.quiet = setTimeout(function(){ if (nxAiDict_ === d) nxAiDictStop_(d.fin.trim() ? '🎤 말씀이 멈춰 받아쓰기를 끝냈습니다 — 확인 후 보내세요.' : '🎤 말씀이 없어 껐습니다.'); }, 8000); }
+      rec.onresult = function(ev){
+        if (nxAiDict_ !== d) return;
+        var interim = '';
+        for (var i = ev.resultIndex; i < ev.results.length; i++){ var t = ev.results[i][0].transcript; if (ev.results[i].isFinal) d.fin += t.replace(/^\s+/, '') + ' '; else interim += t; }
+        inp.value = d.base + d.fin + interim; quiet();
+      };
+      rec.onerror = function(ev){ if (nxAiDict_ !== d) return; var e = ev && ev.error; nxAiDictStop_(e === 'not-allowed' || e === 'service-not-allowed' ? '🎤 마이크가 허용되지 않았습니다 — 주소창 왼쪽 자물쇠에서 마이크를 「허용」으로 바꿔 주세요.' : e === 'no-speech' ? '🎤 말씀이 들리지 않아 껐습니다.' : '🎤 받아쓰기가 멈췄습니다(' + (e || '알 수 없음') + ').'); };
+      rec.onend = function(){ if (nxAiDict_ === d) { try { rec.start(); } catch (e) { nxAiDictStop_(); } } }; // 브라우저가 혼자 끝내면 이어 듣는다(끝내는 것은 단추·8초·1분)
+      try { rec.start(); } catch (e) { nxAiDict_ = null; nxAiToast_('🎤 받아쓰기를 시작하지 못했습니다: ' + nxErrText_(e)); return; }
+      var b = nxAiEl_('nxAiVoiceBtn'); b.textContent = '⏹'; b.classList.add('nxai-tool-on');
+      d.cap = setTimeout(function(){ if (nxAiDict_ === d) nxAiDictStop_('🎤 1분이 지나 받아쓰기를 끝냈습니다 — 확인 후 보내세요.'); }, 60000);
+      quiet(); nxAiToast_('🎤 듣는 중 — 말씀하시면 입력창에 들어갑니다. 끝나면 ⏹를 누르세요.');
     });
     nxAiEl_('nxAiGemBtn').addEventListener('click', function(){ nxAiAskGemManual_(); });
     nxAiEl_('nxAiBothBtn').addEventListener('click', nxAiAskBoth_);
