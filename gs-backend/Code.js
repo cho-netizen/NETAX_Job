@@ -19847,7 +19847,7 @@ function cpOcrBatchTickBody_() { // 시간 트리거가 부르는 이름(끝에 
 //  화면 파일 올리기(handleUploadFile — 서류 화면 「📤 업로드」 등)는 올린 파일 ID를 줄(cp_preread_queue)에 넣어 두어 다음 틱이 먼저 읽는다. 한 틱은 4분 30초 안에 멈추고 남은 것은 다음 틱.
 //  트리거는 밤 점검·PC 배포 기록(gh_mark_deployed) 때 없으면 만든다(cpPrereadEnsureTrigger_). 겹침은 스크립트 잠금으로 막는다.
 // =========================================================
-var CP_PREREAD_SINCE_ = 'cp_preread_since', CP_PREREAD_QUEUE_ = 'cp_preread_queue'; // [2026.10.28] 건너뛸 폴더 규칙은 caseProcFolderRule_ 하나로(CASEPROC_SKIP_DIR_RE_)
+var CP_PREREAD_SINCE_ = 'cp_preread_since', CP_PREREAD_QUEUE_ = 'cp_preread_queue', CP_DRIVE_CHG_TOKEN_ = 'cp_drive_chg_token'; // [2026-12-10] 드라이브 바뀐 것 목록 — 마지막으로 본 자리 표 // [2026.10.28] 건너뛸 폴더 규칙은 caseProcFolderRule_ 하나로(CASEPROC_SKIP_DIR_RE_)
 function cpPrereadEnsureTrigger_() {
   const has = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'cpPrereadTick'; });
   if (!has) ScriptApp.newTrigger('cpPrereadTick').timeBased().everyMinutes(1).create();
@@ -20403,18 +20403,19 @@ function cpNexPrereadWake_(c, opt) {
   const t0 = Date.now();
   const sv = caseProcLoad_(c.id) || {};
   let pend = cpWatchPending_(sv);
-  if (!pend.length) return { ok: true, skipped: '넥스가 못 본 변동 없음' };
+  const pendT = typeof nfEumPending_ === 'function' ? nfEumPending_(sv) : []; // [2026-12-10 모두 반응] 넥스가 아직 안 본 이음챗 고객 글(인사·짧은 대답 뺌)
+  if (!pend.length && !pendT.length) return { ok: true, skipped: '넥스가 못 본 변동 없음' };
   if (sv.nexPreread && sv.nexPreread.off) return { ok: true, skipped: '이 사건은 넥스 미리 읽기 끔' };
   if (!opt.force && String(c.상태 || '') !== '진행') return { ok: true, skipped: '진행 중 사건이 아님(' + (c.상태 || '상태 없음') + ') — GAS 감시만' };
   // [2026-12-03 넥스작업의 GAS화 B3] GAS가 이미 종류를 정한 서류(계약서·등기부·대장·통장·영수증 등)는 GAS 한 줄(종류)로 「본 것」으로 하고 넥스를 깨우지 않는다(0원).
   //  전수조사: 미리 읽기 기록 217번 중 「영향 있음」은 97번(45%)뿐. 넥스는 ① 처음 보는 종류(「기타」) ② 세무사님 메모·예규·소명·의뢰서 같은 글 ③ 조사·고지·신고·확인서처럼
   //  사건 방향을 바꾸는 서류만 읽는다. 값이 장부와 다르면 GAS가 「가설과 서류가 다름」으로 중요한 순간을 세워 넥스가 본다(그 길은 그대로).
   //  GAS 서류 읽기가 아직 안 끝난 파일은 30분까지 기다렸다 다시 본다(그 뒤엔 넥스). 세무사님이 직접 부르신 미리 읽기(force)는 예전처럼 넥스가 전부 읽는다
-  if (!opt.force) {
+  if (!opt.force && pend.length) {
     const split = cpPrereadGasSplit_(c, pend);
     if (split.gas.length) cpPrereadGasMark_(c, split.gas);
     if (split.wait.length) { try { cpWatchDefer_(c.id); } catch (e) {} }
-    if (!split.nex.length) return { ok: true, gas: split.gas.length, wait: split.wait.length, read: 0, files: pend.length, won: 0, skipped: (split.gas.length ? 'GAS가 종류를 아는 서류 ' + split.gas.length + '개 — GAS 한 줄로 봄(0원)' : '') + (split.wait.length ? (split.gas.length ? ' · ' : '') + 'GAS 서류 읽기 기다림 ' + split.wait.length + '개' : '') };
+    if (!split.nex.length && !pendT.length) return { ok: true, gas: split.gas.length, wait: split.wait.length, read: 0, files: pend.length, won: 0, skipped: (split.gas.length ? 'GAS가 종류를 아는 서류 ' + split.gas.length + '개 — GAS 한 줄로 봄(0원)' : '') + (split.wait.length ? (split.gas.length ? ' · ' : '') + 'GAS 서류 읽기 기다림 ' + split.wait.length + '개' : '') };
     pend = split.nex;
   }
   try { if (String(PropertiesService.getScriptProperties().getProperty('AI_LEAD') || '') === '끄기') return { ok: true, skipped: 'AI 지휘 꺼짐(스크립트 속성 AI_LEAD = 끄기)' }; } catch (e) {}
@@ -20428,8 +20429,10 @@ function cpNexPrereadWake_(c, opt) {
     + '- 사건에 영향이 있어 보이면(새 계약서·새 예규·세무사님 메모·값이 달라 보이는 서류 등) impact=true와 line(세무사님께 한 줄, 쉬운 말, 값이 다르면 "반영할까요?"). 그냥 사본·관계없는 파일이면 impact=false(세무사님께 말을 걸지 않는다 — 10-28 결정 "영향이 있어 보일 때만").\n'
     + '- 계산기 칸·정한 값은 절대 바꾸지 않는다(도구도 없다) — 세무사님이 "반영해라" 하시면 그때.\n'
     + (many ? '- 파일이 많다(' + pend.length + '개). 전부 읽지 말고 중요해 보이는 것(계약서·등기·예규·메모)부터 읽고, 나머지는 이름만 요약에 적어라.\n' : '')
+    + (pendT.length ? '- 고객이 이음챗으로 보낸 글도 함께 왔다(아래). 글에 사건을 바꿀 사실(새 주택·날짜·금액·가족·거주 등)이 있으면 impact=true와 line(무엇이 달라질 수 있는지, 「서류로 확인할까요?」). 물음·부탁·인사면 impact=false. 고객에게 직접 답하지 않는다.\n' : '')
     + '- 모든 글은 한국어, 개인정보(주민번호 뒷자리·계좌)는 적지 않는다.';
   const first = '사건: ' + String(c.사건명 || c.고객명 || '') + ' (' + (CASEPROC_TAX_LABEL_[c.세목] || c.세목 || '') + ' · ' + (c.업무유형 || '') + ')\n변동(' + pend.length + '개):\n' + pend.slice(0, 40).map(function (x) { return (x.kind === '바뀜' ? '✏ 바뀜 ' : '🆕 새 ') + (x.dir ? x.dir + '/' : '') + x.name + ' (' + x.at + ')'; }).join('\n') + (pend.length > 40 ? '\n… 외 ' + (pend.length - 40) + '개' : '')
+    + (pendT.length ? '\n고객 이음챗 글(' + pendT.length + '개):\n' + pendT.slice(0, 15).map(function (x) { return '💬 ' + (typeof eumHm_ === 'function' ? eumHm_(x.at) : '') + ' 「' + String(x.t || '').slice(0, 300) + '」'; }).join('\n') : '')
     + nfBgTail_(c); // [2026-12-02] 사건 형편
   let messages = [{ role: 'user', content: caseProcAiMask_(first) }], won = 0, rounds = 0, done = null, calls = [], err = '';
   for (; rounds < 8; rounds++) {
@@ -20455,9 +20458,10 @@ function cpNexPrereadWake_(c, opt) {
     sv2.nexRead = sv2.nexRead || {};
     readList.forEach(function (rd) { let f = null; try { f = caseProcNexFindFile_(c, rd.file); } catch (e) { f = null; } if (f && !f.여러개) { const o = sv2.nexRead[f.id] || { at: now, m: Number(f.modified) || 0, name: f.name, unread: true }; o.sum = String(rd.summary || '').slice(0, 160); sv2.nexRead[f.id] = o; } }); // file_read가 성공한 파일은 cpNexReadMark_가 이미 적어 둠 — 요약만 붙인다. 글자를 못 읽어 기록이 없던 파일은 unread(⚠ 읽지 못함)로 — ✓로 보이지 않게
     (sv2.fileChanges || []).forEach(function (x) { if (!x.nexSeen && pend.some(function (p) { return p.id === x.id; })) x.nexSeen = true; }); // 깨운 변동은 본 것으로(읽지 못한 것도 요약에 "읽지 못함"으로 남음)
+    (Array.isArray(sv2.eumIn) ? sv2.eumIn : []).forEach(function (x) { if (!x.seen && pendT.some(function (p) { return p.mid === x.mid; })) { x.seen = true; x.by = '미리 읽기'; } }); // [2026-12-10] 본 고객 글
     sv2.nexPreread = sv2.nexPreread || {}; sv2.nexPreread.lastAt = now;
     sv2.nexPreread.wakes = (sv2.nexPreread.wakes || []).concat([{ at: now, files: pend.length, read: readList.length, won: Math.round(won * 10) / 10, impact: !!(done && done.impact), line: String((done && done.line) || '').slice(0, 300), calls: calls.slice(0, 20), err: err }]).slice(-20);
-    caseProcLogTo_(sv2, { by: '넥스', what: '미리 읽기', detail: (readList.length ? '읽음 ' + readList.map(function (rd) { return rd.file + (rd.summary ? '(' + String(rd.summary).slice(0, 40) + ')' : ''); }).join(', ') : '읽은 파일 없음') + ' · ' + Math.round(won) + '원' + (err ? ' · ' + err : '') });
+    caseProcLogTo_(sv2, { by: '넥스', what: '미리 읽기', detail: (pendT.length ? '고객 글 ' + pendT.length + '개 · ' : '') + (readList.length ? '읽음 ' + readList.map(function (rd) { return rd.file + (rd.summary ? '(' + String(rd.summary).slice(0, 40) + ')' : ''); }).join(', ') : '읽은 파일 없음') + ' · ' + Math.round(won) + '원' + (err ? ' · ' + err : '') });
     if (done && done.impact && done.line) caseProcAlertTo_(sv2, '넥스 미리 읽기', String(done.line));
   });
   let chat = null;
@@ -20465,7 +20469,7 @@ function cpNexPrereadWake_(c, opt) {
     chat = cpNexChatNote_(c, String(done.line));
     try { work_updateCase({ id: c.id, 작업일지: (Array.isArray(c.작업일지) ? c.작업일지 : []).concat([{ id: 'log_' + Date.now(), date: caseProcToday_(), text: '[넥스 미리 읽기] ' + String(done.line).slice(0, 200), dueDate: '' }]) }); } catch (e) {}
   }
-  return { ok: !err, error: err || undefined, files: pend.length, read: readList.length, impact: !!(done && done.impact), line: (done && done.line) || '', won: Math.round(won * 10) / 10, rounds: rounds, calls: calls, chat: chat, _ms: Date.now() - t0 };
+  return { ok: !err, error: err || undefined, files: pend.length, texts: pendT.length, read: readList.length, impact: !!(done && done.impact), line: (done && done.line) || '', won: Math.round(won * 10) / 10, rounds: rounds, calls: calls, chat: chat, _ms: Date.now() - t0 };
 }
 // [2026.10.29] 폴더 변동 뒤 시간 한도로 못 다시 모은 사건 장부 — 다음 틱 첫머리에 모은다
 var CP_LEDGER_STALE_ = 'cp_ledger_stale';
@@ -20679,6 +20683,8 @@ function cpWatchTick_(touched, started, DEADLINE) {
     if (Date.now() - started > DEADLINE) return;
     // [2026-12-02] 그 사건 넥스 일감이 도는 중이거나 저절로 이어 하기 줄에 서 있으면 미리 읽기를 미룬다 — 대화 넥스의 답보다 뒤 일 글이 먼저 끼어들었다(실사건 12-02 23:18·23:20). 다음 틱에 다시 보고, 그사이 넥스가 읽은 서류는 변동에서 빠진다
     try { if (typeof nfChatBusy_ === 'function' && (nfChatBusy_(c.id) || nfHolds_(c.id))) { cpWatchDefer_(c.id); out.deferred++; out.lines.push(String(c.사건명 || c.id) + ': 넥스가 이 사건 일을 하는 중 — 미리 읽기 미룸'); return; } } catch (e) {}
+    // [2026-12-10 모두 반응] 사건 시계 — 서류·고객 글이 이어 들어오는 동안은 미룬다(마지막 것 뒤 10분 조용하면, 이어 들어오면 첫 것부터 1시간에 한 번)
+    try { if (typeof nfQuiet_ === 'function') { const qz = nfQuiet_(caseProcLoad_(c.id) || {}); if (qz.wait) { cpWatchDefer_(c.id); out.deferred++; out.lines.push(String(c.사건명 || c.id) + ': 마지막으로 들어온 것 뒤 ' + qz.mins + '분 — 조용해지면 넥스 미리 읽기'); return; } } } catch (e) {}
     let r = null; try { r = cpNexPrereadWake_(c, {}); } catch (e) { r = { ok: false, error: String(e && e.message || e) }; }
     if (r && r.deferred) out.deferred++; else if (r && !r.skipped) out.woke++;
     out.lines.push(String(c.사건명 || c.id) + ': ' + (r.skipped || r.error || ('읽음 ' + r.read + '/' + r.files + (r.impact ? ' · 보고' : '') + ' · ' + r.won + '원')));
@@ -20697,6 +20703,7 @@ function cpWatchTick_(touched, started, DEADLINE) {
     if (w.ledger) { out.ledger = (out.ledger || 0) + 1; out.lines.push(String(c.사건명 || c.id) + ': 장부 ' + (w.ledger.deferred ? '갱신 미룸(시간)' : w.ledger.ok ? '바로 갱신 — 서류 사실 ' + ((w.ledger.sum && w.ledger.sum.사실) || 0) + '건' : '갱신 못 함')); }
     if (cpWatchPending_(caseProcLoad_(c.id) || {}).length) wake(c);
   });
+  try { if (typeof nfEumScan_ === 'function') nfEumScan_(started, DEADLINE).forEach(function (s) { out.lines.push('이음챗 글 ' + s); }); } catch (e) { out.lines.push('이음챗 글 훑기 실패: ' + String(e && e.message || e).slice(0, 80)); } // [2026-12-10 모두 반응] 고객 글 → 사건 기록·장부 기록·반응 줄(GAS, 0원)
   try { if (typeof nfRun_ === 'function') nfRun_(started, DEADLINE).forEach(function (s) { out.lines.push('저절로 이어 하기 ' + s); out.follow = (out.follow || 0) + 1; }); } catch (e) { out.lines.push('저절로 이어 하기 실패: ' + String(e && e.message || e).slice(0, 80)); } // [2026-12-02] 검토서 작성 중 새 서류 → 넥스가 검토를 잇고 텔레그램 보고
   try { const qw = cpNexQuestionRun_(started, DEADLINE); if (qw) { out.lines.push('넥스 질문 풀기 ' + qw); out.nexq = (out.nexq || 0) + 1; } } catch (e) { out.lines.push('넥스 질문 풀기 실패: ' + String(e && e.message || e).slice(0, 80)); } // [2026.11.12 질문 정리 ②]
   try { const fp = cpFirstPassScan_(started, DEADLINE); if (fp) out.lines.push('첫 바퀴 ' + fp); } catch (e) { out.lines.push('첫 바퀴 찾기 실패: ' + String(e && e.message || e).slice(0, 80)); } // [2026.11.13 5차 가]
@@ -20817,6 +20824,34 @@ function cpPrereadTick() { // 시간 트리거가 부르는 이름(끝에 _ 없�
         for (let k = 0; k < cf.length; k++) { if (Date.parse(cf[k].modifiedTime || '') > since) continue; /* 위 검색에서 이미 봄 */ try { if (one(DriveApp.getFileById(cf[k].id)) === false) break; } catch (e) {} }
       }
     } catch (e) { try { console.log('[미리 읽기] 만든 시각 검색 실패: ' + (e && e.message || e)); } catch (e2) {} }
+    // [2026-12-10 모두 반응 ㉤] ②-3 드라이브 「바뀐 것 목록」 — 다른 폴더에서 옮겨 넣어 수정·만든 시각이 둘 다 옛 파일도 다음 틱에 잡는다(예전엔 돌아가며 보기 차례가 와야 잡혔다).
+    //  처음엔 자리 표만 받아 둔다. 못 읽으면 아래 돌아가며 보기가 안전망
+    try {
+      if (typeof Drive !== 'undefined' && Drive.Changes && Date.now() - started < DEADLINE) {
+        const tok0 = props.getProperty(CP_DRIVE_CHG_TOKEN_);
+        if (!tok0) { const st = Drive.Changes.getStartPageToken(); if (st && st.startPageToken) props.setProperty(CP_DRIVE_CHG_TOKEN_, String(st.startPageToken)); }
+        else {
+          let pt = tok0, nextTok = '', pages = 0, got = 0;
+          while (pt && pages < 3 && Date.now() - started < DEADLINE) {
+            const ch = Drive.Changes.list(pt, { pageSize: 200, includeRemoved: false, fields: 'nextPageToken,newStartPageToken,changes(fileId,file(id,mimeType,trashed,modifiedTime,createdTime))' });
+            pages++;
+            const items = (ch && ch.changes) || []; let stop = false;
+            for (let k = 0; k < items.length; k++) {
+              const fx = items[k] && items[k].file; if (!fx || fx.trashed || fx.mimeType === 'application/vnd.google-apps.folder') continue;
+              if (Date.parse(fx.modifiedTime || '') > since || Date.parse(fx.createdTime || '') > since) continue; // 위 두 검색에서 이미 봄
+              got++; let r1 = true; try { r1 = one(DriveApp.getFileById(fx.id)); } catch (e) {}
+              if (r1 === false) { stop = true; break; }
+            }
+            if (stop) { nextTok = pt; break; } // 시간이 모자라 이 쪽을 다 못 봄 — 다음 틱에 이 쪽부터 다시(이미 본 것은 기억 확인만)
+            if (ch && ch.newStartPageToken) nextTok = String(ch.newStartPageToken);
+            pt = ch && ch.nextPageToken ? String(ch.nextPageToken) : '';
+            if (pt) nextTok = pt; // 다 못 읽었으면 다음 틱에 거기서부터
+          }
+          if (nextTok) props.setProperty(CP_DRIVE_CHG_TOKEN_, nextTok);
+          if (got) { try { console.log('[미리 읽기] 바뀐 것 목록에서 옮겨 온 파일 ' + got + '개'); } catch (e) {} }
+        }
+      }
+    } catch (e) { try { console.log('[미리 읽기] 바뀐 것 목록 실패: ' + (e && e.message || e)); } catch (e2) {} }
     // [2026.12.01] 진행 사건 하나를 돌아가며 감시 — 다른 곳에서 옮겨 넣어 두 시각 모두 옛 파일도 지문 대조(→ 서류 변동·저절로 정리)에 걸리게
     try { if (typeof atSweepPick_ === 'function' && Date.now() - started < DEADLINE - 60000) { const sw = atSweepPick_(); if (sw && !touched[sw]) touched[sw] = 'sweep'; } } catch (e) {}
     // [2026.10.27 T6 3단계] 읽은 서류의 사건 폴더에 _글자기억.json(글자 기억 사본) — 화면 직결 Cloud Run이 그 사건 폴더만 읽어 글자를 쓰게(업무관리자 기억 폴더는 공유하지 않음). 남은 시간 안에서만
