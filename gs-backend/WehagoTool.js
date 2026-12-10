@@ -260,8 +260,23 @@ function bkwt_nex_(input) {
   var cache = CacheService.getScriptCache();
   if (bkwt_pending_()) return { ok: false, error: '앞서 건 위하고 일감이 아직 안 끝났습니다 — 잠시 뒤 다시' };
   cache.put(BKWT_Q_, JSON.stringify(req), 120);
-  var res = null, end = Date.now() + 90000;
+  var st = { action: action, saveAfter: saveAfter, req: req, max: max, input: input, until: Date.now() + 90000 };
+  return bkwt_nexWait_(st);
+}
+// [2026-12-10 기장 서버 나누기] 기다리기·뒤처리를 떼어 냄 — job 서버는 바깥 호출 한 번에 60초까지만 기다릴 수 있어, 기장 서버에서는 한 번에
+//  BKWT_WAIT_CAP_ 밀리초만 기다리고 { __bkwait } 를 돌려준다(대리 함수가 bkwt_nexResume_ 로 이어 기다림). 0이면 예전처럼 90초를 한 번에.
+var BKWT_WAIT_CAP_ = 0;
+function bkwt_nexResume_(id) {
+  id = String(id || '').replace(/[^\w-]/g, '').slice(0, 40);
+  var t = null; try { t = CacheService.getScriptCache().get('bkwt_st_' + id); } catch (e) {}
+  if (!t) return { ok: false, error: '기다리던 위하고 일감을 찾지 못했습니다 — 다시 시켜 주세요' };
+  return bkwt_nexWait_(JSON.parse(t));
+}
+function bkwt_nexWait_(st) {
+  var cache = CacheService.getScriptCache(), req = st.req, action = st.action, saveAfter = st.saveAfter, max = st.max, input = st.input;
+  var res = null, end = Math.min(st.until, BKWT_WAIT_CAP_ ? Date.now() + BKWT_WAIT_CAP_ : st.until);
   while (Date.now() < end) { Utilities.sleep(1500); var t = cache.get('bkwt_r_' + req.id); if (t) { try { res = JSON.parse(t); } catch (e) { res = { ok: false, error: '답을 읽지 못함' }; } break; } }
+  if (!res && BKWT_WAIT_CAP_ && Date.now() < st.until - 1500) { try { cache.put('bkwt_st_' + req.id, JSON.stringify(st), 300); } catch (e) {} return { __bkwait: req.id }; }
   try { cache.remove(BKWT_Q_); } catch (e) {}
   if (!res) return { ok: false, error: '위하고를 부리지 못했습니다 — 위하고에 로그인해 둔 PC의 크롬이 켜져 있고 NX 커넥터 1.8.0 이상이 깔려 있어야 합니다(커넥터에 열쇠가 심겨 있으면 넥스 화면은 없어도 됨 — 열쇠는 그 PC에서 넥스 화면을 한 번 열면 저절로 심김). 세무사님께 그대로 전한다.' };
   if (action === 'clients' && res.ok && res.rows) { var sv = bkwt_save_({ rows: res.rows, who: '넥스' }); return { ok: true, at: sv.at, rows: sv.rows, matched: sv.matched, unmatched: sv.unmatched }; }

@@ -89,7 +89,8 @@ const ignore = fs.readFileSync(path.join(GS, '.claspignore'), 'utf8').split(/\r?
 const serverFiles = fs.readdirSync(GS).filter((f) => /\.(js|json)$/.test(f) && !ignore.includes(f) && f !== '.clasp.json')
   .concat(fs.readdirSync(path.join(GS, 'manage')).filter((f) => /\.html$/.test(f) && !ignore.includes('manage/' + f)).map((f) => 'manage/' + f))
   // [2026.11.10 판정 서버] job 서버에 올라가는 판정 대리 파일(하위 폴더)도 용량에 넣는다
-  .concat(fs.existsSync(path.join(GS, 'judge-remote')) ? fs.readdirSync(path.join(GS, 'judge-remote')).filter((f) => /\.js$/.test(f)).map((f) => 'judge-remote/' + f) : []);
+  // [2026-12-10 기장 서버] 기장 대리 파일(bk-remote)도
+  .concat(['judge-remote', 'bk-remote'].reduce((acc, d) => acc.concat(fs.existsSync(path.join(GS, d)) ? fs.readdirSync(path.join(GS, d)).filter((f) => /\.js$/.test(f)).map((f) => d + '/' + f) : []), []));
 const HOSTS = { 'api.anthropic.com': 'Claude(유료)', 'generativelanguage.googleapis.com': 'Gemini', 'api.openai.com': 'OpenAI(유료)' };
 let bytes = 0;
 // [2026.10.22] 바뀐 파일만 기준판을 꺼내 비교 — 파일마다 git show를 하면 20초가 넘어 올리기 전 훅(12초)에서 시간 초과로 검사가 빠졌다

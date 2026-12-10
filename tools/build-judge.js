@@ -58,7 +58,7 @@ const listSrc = fed.slice(a, b);
 const locals = (listSrc.match(/^  var ([A-Za-z_$][\w$]*) =/mg) || []).map((s) => s.replace(/^  var | =$/g, ''));
 // 목록을 만들 때 길 이름 글자 안에서 job 서버 함수를 부르는 줄이 있다 — 모르는 이름은 무엇이든 받아 주는 빈 대역으로
 const stub = new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => '' : stub), apply: () => stub });
-const fctx = vm.createContext({ __P: new Proxy({}, { has: (t, k) => typeof k === 'string' && k !== 'commSeamList_' && k !== '__R' && k !== 'jmSeamFilter_' && !(k in globalThis), get: (t, k) => (k === Symbol.unscopables ? undefined : stub) }) });
+const fctx = vm.createContext({ __P: new Proxy({}, { has: (t, k) => typeof k === 'string' && k !== 'commSeamList_' && k !== '__R' && k !== 'jmSeamFilter_' && k !== 'bkSeamFilter_' && !(k in globalThis), get: (t, k) => (k === Symbol.unscopables ? undefined : stub) }) });
 vm.runInContext('with (__P) { ' + listSrc + '\n; __R = commSeamList_(); }', fctx);
 const seamList = fctx.__R;
 const strip = (s) => s.replace(/\/\/[^\n]*/g, ' ').replace(/'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`/g, '""');

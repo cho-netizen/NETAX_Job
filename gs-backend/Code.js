@@ -1886,75 +1886,8 @@ function dispatchClientAction0_(body) {
   if (body.action === 'tax_gap_read') return jsonResponse(taxGapRead_(body));
   if (body.action === 'tax_gap_save') return jsonResponse(taxGapSave_(body, '세무사님'));
   if (body.action === 'tax_gap_from_case') return jsonResponse(taxGapFromCase_(body));
-  // [2026-12-03] 기장 거래처 대장·법인 장부(Bookkeep.js) — 화면 기장대행 › 거래처(manage/bookkeep.html). 계획서 기장조정_위하고_계획서_20261203 6절 A 가·5-4절 다
-  if (body.action === 'bk_list') return jsonResponse(bk_list_(body));
-  if (body.action === 'bk_get') return jsonResponse(bk_get_(body));
-  if (body.action === 'bk_save') { // [2026-12-08] 거래처를 저장하면 그 해 일정이 저절로(이미 있는 줄은 그대로 — bkcal_make_). 계획서 세목서비스_기장대행_다시짜기_계획서_20261208 4절
-    const bkS = bk_save_(body);
-    if (bkS && bkS.ok && body.autoCal !== false && typeof bkcal_make_ === 'function' && (bkS.row.status || '진행') === '진행') {
-      try { const bkM = bkcal_make_({ year: bk_today_().slice(0, 4), id: bkS.row.id }); bkS.made = bkM && bkM.ok ? { year: bkM.year, added: bkM.added, past: bkM.past || 0 } : { error: (bkM && bkM.error) || '일정을 만들지 못했습니다' }; } catch (e) { bkS.made = { error: String((e && e.message) || e) }; }
-    }
-    return jsonResponse(bkS);
-  }
-  if (body.action === 'bk_people_save') return jsonResponse(bk_people_save_(body));
-  if (body.action === 'bke_list') return jsonResponse(bke_list_(body)); // [2026-12-08] 기장대행 × 이음챗 — 거래처 관계자·안내(BookkeepEum.js)
-  if (body.action === 'bke_save') return jsonResponse(bke_save_(body));
-  if (body.action === 'bke_open') return jsonResponse(bke_open_(body));
-  if (body.action === 'bke_import') return jsonResponse(bke_import_(body));
-  if (body.action === 'bke_auto') return jsonResponse(bke_auto_(body));
-  if (body.action === 'bke_guide_act') return jsonResponse(bke_guide_act_(body));
-  if (body.action === 'bke_tpl_get') return jsonResponse(bke_tpl_get_(body));
-  if (body.action === 'bke_tpl_set') return jsonResponse(bke_tpl_set_(body));
-  if (body.action === 'bk_history_add') return jsonResponse(bk_history_add_(body));
-  if (body.action === 'bk_check_status') return jsonResponse(bk_check_status_(body));
-  // [2026-12-03] 기장 신고 달력·진행판·자료 받기(BookkeepCal.js)
-  if (body.action === 'bkcal_make') return jsonResponse(bkcal_make_(body));
-  if (body.action === 'bkcal_list') return jsonResponse(bkcal_list_(body));
-  if (body.action === 'bkcal_set') return jsonResponse(bkcal_set_(body));
-  if (body.action === 'bkcal_draft') return jsonResponse(bkcal_draft_(body));
-  if (body.action === 'bkcal_folder') return jsonResponse(bkcal_folder_(body));
-  if (body.action === 'bkcal_soon') return jsonResponse(bkcal_soon_(body));
-  if (body.action === 'bkdoc_scan') return jsonResponse(bkdoc_scan_(body)); // [2026.12.03] 기장 — 위하고에서 나온 서류 읽기·검토(BookkeepDocs.js)
-  if (body.action === 'bkvat_save') return jsonResponse(bkvat_save_(body)); // [2026-12-03 B 부가세 ④] 세액계산 결과 저장·위하고 서류 세액과 맞대기(BizVatJob.js)
-  if (body.action === 'bkvat_load') return jsonResponse(bkvat_load_(body));
-  if (body.action === 'bkpay_wehago_pay') return jsonResponse(bkpay_wehagoPay_(body)); // [2026-12-05 위하고 앞뒤] 원천세 저장본 → 위하고 급여자료입력 엑셀(BookkeepPay.js)
-  if (body.action === 'bkpay_collect') return jsonResponse(bkpay_collect_(body)); // [2026-12-04 원천세 셋째] 지급명세서·간이지급명세서 모음(BookkeepPay.js)
-  if (body.action === 'bkdoc_pay_prep') return jsonResponse(bkdoc_payPrep_(body)); // 납부서 보낼 글·파일(보내기는 세무사님)
-  if (body.action === 'bkx_add') return jsonResponse(bkx_add_row_(body)); // [2026-12-03 기장 A 자·차·카] 진행판 일 더하기·증명 묶음·창업 감면 판정(BookkeepMore.js)
-  if (body.action === 'bkcert_list') return jsonResponse(bkcert_list_(body));
-  if (body.action === 'bkcert_prep') return jsonResponse(bkcert_prep_(body));
-  if (body.action === 'bkx_judge') return jsonResponse(bkx_judge_(body));
-  if (body.action === 'bkfee_list') return jsonResponse(bkfee_list_(body)); // [2026-12-04 기장 바] 기장료 미수
-  if (body.action === 'bkfee_add') return jsonResponse(bkfee_add_(body));
-  if (body.action === 'bkwh_flow') return jsonResponse(bkwh_flow_(body)); // [2026-12-04 위하고 심층] 신고별 위하고 순서표·거래처 위하고 준비(BookkeepWehago.js)
-  if (body.action === 'bkwh_step') return jsonResponse(bkwh_step_(body));
-  if (body.action === 'bkwh_ready') return jsonResponse(bkwh_ready_(body));
-  if (body.action === 'bkwt_save') return jsonResponse(bkwt_save_(body)); // [2026-12-08 위하고 도구 1단계] 커넥터가 읽어 온 수임처·미처리 건수 → 대장(WehagoTool.js)
-  if (body.action === 'bkwt_status') return jsonResponse(bkwt_status_(body));
-  if (body.action === 'bkwt_note') return jsonResponse(bkwt_note_(body));
-  if (body.action === 'bkwt_export') return jsonResponse(bkwt_export_(body)); // [2026-12-09 1단계 남은 것] 읽은 표를 거래처 폴더 「위하고 꺼낸 것」에 CSV로
-  if (body.action === 'bkwt_adopt') return jsonResponse(bkwt_adopt_(body)); // 위하고에만 있는 수임처를 거래처 대장에 올림
-  if (body.action === 'bkwt_menu') return jsonResponse(bkwt_menuIn_(body)); // 화면이 읽은 차림표를 「위하고 화면」 탭에
-  if (body.action === 'bkwt_find') return jsonResponse(bkwt_findIn_(body));
-  if (body.action === 'bkwt_dash') return jsonResponse(bkwt_dashIn_(body)); // [2026-12-09 1.9.0] 커넥터가 읽은 위하고 대시보드 신고현황·오늘할일
-  if (body.action === 'bkwt_agent') return jsonResponse(bkwt_agentIn_(body)); // 수임처관리 칸 → (fill이면) 거래처 대장 빈칸
-  if (body.action === 'bkwt_flow') return jsonResponse(bkwt_flow_(body.q));
-  if (body.action === 'bkwt_key') return jsonResponse(bkwt_key_(body)); // [2026-12-08 커넥터 직통] 넥스 화면(로그인 뒤)이 커넥터에 심을 열쇠를 받음
-  if (body.action === 'bkwt_done') return jsonResponse(bkwt_done_(body)); // 넥스가 건 위하고 일감의 답(넥스 창이 커넥터로 하고 돌려줌)
-  if (body.action === 'bkpay_wh') return jsonResponse(bkpay_whApi_(body)); // [2026-12-09 위하고 5단계 급여] 위하고 급여자료입력 사원별 급여·공제 → 넥스 원천세 계산과 맞대기(BookkeepPay.js)
-  if (body.action === 'bkcorp_wh') return jsonResponse(bkcorp_whApi_(body)); // [2026-12-09 위하고 6단계 조정] 위하고 법인세 세액조정계산서 → 진행판 세액·넥스 법인세 계산과 맞대기(BizVatJob.js)
-  if (body.action === 'bkfile_check') return jsonResponse(bkfile_check_(body)); // [2026-12-09 위하고 7단계 신고] 신고 점검(읽기만 — 전자신고·제출은 세무사님 손)
-  if (body.action === 'bkfile_approve') return jsonResponse(bkfile_approve_(body)); // [2026-12-09 7단계 뒤쪽] 신고 승인 표(10분·한 번) — WehagoFile.js
-  if (body.action === 'bkfile_card') return jsonResponse(bkfile_card_(body)); // 신고 준비 뒤 텔레그램 승인 카드 [신고]/[보류]
-  if (body.action === 'bkfile_result') return jsonResponse(bkfile_result_(body)); // 커넥터가 제출을 누른 뒤 본 단계·신고상태 → 진행판
-  if (body.action === 'bkclose_wh') return jsonResponse(bkclose_wh_(body)); // [2026-12-09 6단계 결산] 위하고 결산자료입력 읽기 → 진행판
-  if (body.action === 'bkclose_approve') return jsonResponse(bkclose_approve_(body)); // 결산 전표추가·마감후이월 승인 표
-  if (body.action === 'bkclose_result') return jsonResponse(bkclose_result_(body));
-  if (body.action === 'bkfile_state') return jsonResponse(bkfile_state_(body)); // [2026-12-09 7단계] 커넥터가 읽은 위하고 전자신고 「신고상태」를 진행판 줄에(제출확인이면 단계 신고)
-  if (body.action === 'bkinc_wh') return jsonResponse(bkinc_whApi_(body)); // [2026-12-09 위하고 6단계 조정] 위하고 종합소득세신고서 소득세액의 계산 → 진행판 세액·넥스 종소세 계산과 맞대기(BizVatJob.js)
-  if (body.action === 'bkwht_wh') return jsonResponse(bkwht_whApi_(body)); // [2026-12-09 위하고 4단계 원천세] 위하고 원천징수이행상황신고서 읽은 줄 → 진행판 세액·넥스 계산과 맞대기(BizVatJob.js)
-  if (body.action === 'bkvat_wh') return jsonResponse(bkvat_whApi_(body)); // [2026-12-09 위하고 4단계] 위하고 부가세신고서 읽은 칸 → 진행판 세액·넥스 계산과 맞대기(BizVatJob.js)
-  if (body.action === 'bktb_scan') return jsonResponse(bktb_scan_(body)); // [2026-12-04 위하고 심층] 위하고 합계잔액시산표 결산 점검(BookkeepClose.js)
+  // [2026-12-10 기장 서버 나누기] 기장대행·위하고 요청(bk*)은 기장 서버가 받는다 — 화면은 기장 서버를 바로 부르고(gasbridge.html), 여기로 온 것은 대리 함수가 넘긴다(BookkeepRoutes.js BK_ROUTES_)
+  if (/^bk[a-z]*_/.test(String(body.action || '')) && body.action !== 'bkwt_dash_peek' && body.action !== 'bkwt_conn') return jsonResponse(bkDispatch_(body));
   if (body.action === 'followup_answer') return jsonResponse(followupChange_(body, 'answer')); // [2026.11.12] 세무사님 [답 적기] — 항목 아래 💬 대화 줄로 저장(세무사님 "일방통행이네, 내가 의견개진할 방법이 없는데?")
   // [2026.10.20] 설정 › 시스템 관리 탭 — 시스템이 읽는 지침 파일 목록·새 업무관리자 지침(SysAdmin.js)
   if (body.action === 'sysadmin_list') return jsonResponse(sysAdminList_());
@@ -2349,6 +2282,8 @@ function doPost(e) {
     if (/^nxtalk_/.test(String(body.action || '')) && typeof nxTalk_entry_ === 'function') return jsonResponse(nxTalk_entry_(body));
     // [2026-12-08 커넥터 직통] 세무사님 「커넥터가 넥스화면을 거치지 않도록 하라」 — PC 크롬의 NX 커넥터 → job 서버. 로그인 없는 입구지만 커넥터 열쇠의 지문이 맞을 때만 열리고 일감 받기·답 돌려주기 둘뿐(WehagoTool.js bkwt_conn_)
     if (body.action === 'bkwt_conn' && typeof bkwt_conn_ === 'function') return jsonResponse(bkwt_conn_(body));
+    // [2026-12-10 기장 서버 나누기] 기장 서버(gs-bk) → job 서버. 로그인 없는 입구지만 연결 열쇠(스크립트 속성 BK_LINK_KEY)가 맞을 때만 — 열쇠 확인·속성 옮기기·정해 둔 job 함수 되묻기(bk-remote/BkRemote.js bkLinkEntry_)
+    if (body.action === '__bklink' && typeof bkLinkEntry_ === 'function') return jsonResponse(bkLinkEntry_(body));
 
     // [2026.08] 이 웹앱 배포가 "모든 사용자"(로그인 불필요) 접근으로 되어 있어서, URL만 알면
     // 누구나 파일 조회/업로드/삭제 등을 호출할 수 있는 상태였다. 프론트엔드(config.js)가 매 요청에
@@ -10849,7 +10784,7 @@ function runNightlyChiefManager() {
   // 매일 밤 전체를 다시 훑어 인덱스를 바로잡는 안전망.
   try { rh_rebuildReportIndexFull_(); } catch (err) { console.error('보고서 인덱스 재구성 실패: ' + err.message); }
   // [2026.11.04 혼자 도는 ③④⑤⑥] 법정기한 모으기·미수·멈춘 사건·완료 사건 공유 정리 — AutoWatch.js, 결과는 대시보드 「답하실 것」
-  try { if (typeof bk_nightStatus_ === 'function') bk_nightStatus_(); } catch (err) { console.error('기장 사업자 상태 확인 실패: ' + err.message); } // [2026-12-04 가] 기장 거래처 사업자 상태(휴·폐업·과세유형) 밤마다 — 국세청 공공데이터 0원, 바뀌면 「답하실 것」(Bookkeep.js)
+  // [2026-12-10 기장 서버 나누기] 기장 거래처 사업자 상태(밤)는 기장 서버 자기 예약(새벽 2시)으로 옮김 — gs-backend/BookkeepRoutes.js bkNight_
   try { if (typeof awNightly_ === 'function') awNightly_(); } catch (err) { console.error('혼자 도는 점검 실패: ' + err.message); }
   try { if (typeof uwAddRun_ === 'function') uwAddRun_('밤 점검(2시)', Date.now() - uwT0); } catch (e) {}
 }
@@ -20759,9 +20694,7 @@ function cpWatchTick_(touched, started, DEADLINE) {
   try { const fp = cpFirstPassScan_(started, DEADLINE); if (fp) out.lines.push('첫 바퀴 ' + fp); } catch (e) { out.lines.push('첫 바퀴 찾기 실패: ' + String(e && e.message || e).slice(0, 80)); } // [2026.11.13 5차 가]
   try { cpFlowQueueRun_(started, DEADLINE).forEach(function (s) { out.lines.push('장부 적기 ' + s); out.flow = (out.flow || 0) + 1; }); } catch (e) { out.lines.push('장부 적기 실패: ' + String(e && e.message || e).slice(0, 100)); } // [2026.10.29 계획서 2단계]
   try { if (typeof finAutoRun_ === 'function') { const fa = finAutoRun_(started, DEADLINE); if (fa) out.lines.push(fa); } } catch (e) { out.lines.push('금융거래 합치기 실패: ' + String(e && e.message || e).slice(0, 80)); } // [2026.11.20] 1단계 저절로
-  try { if (typeof bkdoc_tick_ === 'function') { const bd = bkdoc_tick_(started, DEADLINE); if (bd) out.lines.push(bd); } } catch (e) { out.lines.push('기장 서류 읽기 실패: ' + String(e && e.message || e).slice(0, 80)); } // [2026.12.03] 기간 폴더에 넣은 위하고 서류(BookkeepDocs.js) — 10분마다
-  try { if (typeof bke_tick_ === 'function') { const be = bke_tick_(started, DEADLINE); if (be) out.lines.push(be); } } catch (e) { out.lines.push('기장 이음챗 실패: ' + String(e && e.message || e).slice(0, 80)); } // [2026-12-08] 기장대행 × 이음챗 — 들어온 파일 묶음 처리·안내 만들기(BookkeepEum.js)
-  try { if (typeof bk_regTick_ === 'function') { const br = bk_regTick_(started, DEADLINE); if (br) out.lines.push(br); } } catch (e) { out.lines.push('기장 대장 서류 읽기 실패: ' + String(e && e.message || e).slice(0, 80)); } // [2026-12-04 가] 이음챗으로 받은 사업자등록증·법인 등기부 → 대장 빈칸 잠정(Bookkeep.js)
+  // [2026-12-10 기장 서버 나누기] 기장 서류 읽기·기장 이음챗·대장 서류 읽기는 기장 서버 자기 예약(5분마다)으로 옮김 — gs-backend/BookkeepRoutes.js bkTick_
   try { cpNexMomentRun_(started, DEADLINE).forEach(function (s) { out.lines.push('중요한 순간 ' + s); out.moment = (out.moment || 0) + 1; }); } catch (e) { out.lines.push('중요한 순간 실패: ' + String(e && e.message || e).slice(0, 100)); } // [2026.10.29 넥스 4] 밤엔 줄에 둠
   return out;
 }

@@ -35,3 +35,16 @@ manage/eumchat.html
 manage/finmerge.html
 manage/receiptsms.html
 manage/fileview.html
+BizVatJob.js
+Bookkeep.js
+BookkeepCal.js
+BookkeepClose.js
+BookkeepDocs.js
+BookkeepEum.js
+BookkeepMore.js
+BookkeepPay.js
+BookkeepRoutes.js
+BookkeepWehago.js
+WehagoFile.js
+WehagoKb.js
+WehagoTool.js

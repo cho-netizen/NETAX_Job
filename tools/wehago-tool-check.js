@@ -1,4 +1,6 @@
 // [2026-12-08] 넥스 도구 「위하고」 1단계 — 서버 쪽(gs-backend/WehagoTool.js) 흉내 시험. node tools/wehago-tool-check.js
+// [2026-12-10 기장 서버 나누기] 기장 입구는 Code.js에서 BookkeepRoutes.js(BK_ROUTES_)로 옮김 — 둘을 합쳐 「이 입구가 있나」를 본다
+function codeWithBkRoutes_() { const fs = require('fs'), path = require('path'), G = path.join(__dirname, '..', 'gs-backend'); return fs.readFileSync(path.join(G, 'Code.js'), 'utf8') + '\n' + fs.readFileSync(path.join(G, 'BookkeepRoutes.js'), 'utf8').replace(/^  (bk[a-z_]+): function/gm, "body.action === '$1'"); }
 //  진짜 WehagoTool.js를 가짜 캐시·속성·시트 위에서 돌린다(바깥 호출 없음). 가짜 시계: Utilities.sleep이 시간을 흘리고, 그 사이 「넥스 창」이 답을 넣는 흉내.
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const G = path.join(__dirname, '..', 'gs-backend');
@@ -98,7 +100,7 @@ function world() {
 }
 // 7. 다른 파일에 이어진 줄 — 입구·넥스 도구·진행 답·이음매·화면
 {
-  const code = fs.readFileSync(path.join(G, 'Code.js'), 'utf8'), nj = fs.readFileSync(path.join(G, 'NexJob.js'), 'utf8'), fed = fs.readFileSync(path.join(G, 'Federation.js'), 'utf8');
+  const code = codeWithBkRoutes_(), nj = fs.readFileSync(path.join(G, 'NexJob.js'), 'utf8'), fed = fs.readFileSync(path.join(G, 'Federation.js'), 'utf8');
   const bk = fs.readFileSync(path.join(G, 'Bookkeep.js'), 'utf8'), scr = fs.readFileSync(path.join(G, 'manage', 'bookkeep.html'), 'utf8'), chat = fs.readFileSync(path.join(G, 'manage', 'aichat.html'), 'utf8');
   ['bkwt_save', 'bkwt_status', 'bkwt_note', 'bkwt_done'].forEach(a => ok(code.includes("body.action === '" + a + "'"), '서버 입구 ' + a));
   ok(/name: 'wehago',/.test(code) && code.includes("block.name === 'wehago'"), '넥스 도구 wehago 정의·실행');
@@ -152,7 +154,7 @@ function world() {
   ok(c4.bkwt_conn_({ ckey: ks[3], op: 'poll', quick: 1 }).ok === false, '직통 끄기 뒤에는 닫힘');
   ok(c4.bkwt_conn_({ ckey: ks[3], op: 'setkey' }).ok === false, '입구로 할 수 있는 일은 받기·돌려주기뿐');
   // 정적: 입구 자리·화면·커넥터
-  const code = fs.readFileSync(path.join(G, 'Code.js'), 'utf8'), scr = fs.readFileSync(path.join(G, 'manage', 'bookkeep.html'), 'utf8');
+  const code = codeWithBkRoutes_(), scr = fs.readFileSync(path.join(G, 'manage', 'bookkeep.html'), 'utf8');
   ok(code.indexOf("body.action === 'bkwt_conn'") > 0 && code.indexOf("body.action === 'bkwt_conn'") < code.indexOf("const expectedKey = props_.getProperty('API_SECRET')"), '커넥터 입구는 로그인 검사 앞(자기 열쇠로 검사)');
   ok(code.indexOf("body.action === 'bkwt_key'") > 0 && code.indexOf('PUBLIC_ACTIONS_ = [') > 0 && code.slice(code.indexOf('PUBLIC_ACTIONS_ = ['), code.indexOf('];', code.indexOf('PUBLIC_ACTIONS_ = ['))).indexOf('bkwt_') < 0, '열쇠 받기는 로그인 뒤 입구에만(공개 목록에 없음)');
   ok(scr.includes("callGas('bkwt_key'") && scr.includes("bkWh_('setkey'") && scr.includes('p.direct !== false'), '넥스 화면이 열쇠를 한 번 심음(직통 없는 1.7.0 커넥터에만)');
@@ -257,7 +259,7 @@ function world() {
   ok(c.bkwt_adopt_({ name: '' }).ok === false, '이름 없으면 거절');
 
   // 입구·도구 정의
-  const code = fs.readFileSync(path.join(G, 'Code.js'), 'utf8');
+  const code = codeWithBkRoutes_();
   ok(['bkwt_export', 'bkwt_adopt', 'bkwt_menu', 'bkwt_find'].every(a => code.includes("body.action === '" + a + "'")), '서버 입구 넷');
   ok(/enum: \['status', 'find', 'flow', 'account', 'clients', 'dash', 'agent', 'open', 'menu', 'screen', 'read', 'save', 'acctPlan', 'vat', 'wht', 'pay', 'efstat', 'inc', 'corp', 'filecheck']/.test(code), '넥스 도구에 find·flow·account·dash·agent·save·acctPlan·vat·wht·pay·inc·corp·filecheck·efstat');
   ok(['bkwt_dash', 'bkwt_agent', 'bkwt_flow'].every(a => code.includes("body.action === '" + a + "'")) && !/bkwt_dash|bkwt_agent|bkwt_flow/.test(code.slice(code.indexOf('PUBLIC_ACTIONS_'), code.indexOf('];', code.indexOf('PUBLIC_ACTIONS_')))), '[1.9.0] 입구 셋은 로그인 뒤에만');
