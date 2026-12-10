@@ -581,6 +581,7 @@
     if (s.waiting || s.flatWait) parts.push('펴기·나누기 남음 ' + ((s.waiting || 0) + (s.flatWait || 0)));
     if (s.unsure) parts.push('<b>합칠지 모름 ' + s.unsure + '</b>');
     if (s.splitUnsure) parts.push('<b>나눌지 모름 ' + s.splitUnsure + '</b>');
+    var splitNo = r.splitNo || []; if (splitNo.length) parts.push('안 나눈 PDF ' + splitNo.length); // [2026-12-10] 까닭은 자세히에서
     var undone = (r.items || []).filter(function(x){ return x.undone; }).length;
     if (!parts.length && !undone){ bar.style.display = 'none'; bar.innerHTML = ''; return; }
     bar.style.display = '';
@@ -607,6 +608,9 @@
         }
         html += '<tr style="border-top:1px solid var(--line);' + (x.undone ? ' color:var(--muted);' : '') + '"><td style="padding:4px 6px;">' + docsTidyWhen_(x.at) + '</td><td style="padding:4px 6px;">' + docsTidyKindLabel_(x) + '</td><td style="padding:4px 6px; max-width:520px; overflow-x:auto;">' + what + '</td><td style="padding:4px 6px;">' + act + '</td></tr>';
       });
+      splitNo.forEach(function(x, i){ // [2026-12-10] 안 나누기로 본 「제출자료」 PDF와 까닭 — 틀렸으면 「그래도 나누기」
+        html += '<tr style="border-top:1px solid var(--line);"><td style="padding:4px 6px;">' + docsTidyWhen_(x.at) + '</td><td style="padding:4px 6px;">안 나눔</td><td style="padding:4px 6px; max-width:520px; overflow-x:auto;">' + escapeHtml(x.name || '') + ' — ' + escapeHtml(x.why || '') + '</td><td style="padding:4px 6px;"><button type="button" class="ghost-btn sm" data-tidy-no="' + i + '">그래도 나누기</button></td></tr>';
+      });
       html += '</table></div>';
       var sw = r.switches || {};
       html += '<div style="margin-top:6px; color:var(--muted); font-size:12px;">켜고 끄기: 설정 › 정비도구 › 서류 글자인식·사건 정리 「저절로 정리」 (지금 사진→PDF ' + (sw.photo ? '켬' : '끔') + ' · 이름 바꾸기 ' + (sw.rename ? '켬' : '끔') + ' · 나누기 ' + (sw.split ? '켬' : '끔') + ')</div>';
@@ -617,6 +621,7 @@
     bar.querySelectorAll('[data-tidy-merge]').forEach(function(b){ b.addEventListener('click', function(){ docsTidyMerge_(r.items[Number(b.getAttribute('data-tidy-merge'))], b, false); }); });
     bar.querySelectorAll('[data-tidy-split]').forEach(function(b){ b.addEventListener('click', function(){ var x = r.items[Number(b.getAttribute('data-tidy-split'))]; b.disabled = true; callGas('case_proc', { caseId: DOCS_TIDY_.caseId, step: 'autoTidyMerge', split: true, orig: x.orig }).then(function(u){ if (!u || u.error) throw new Error((u && u.error) || '응답 없음'); if (typeof showToast === 'function') showToast('나누기를 맡겼습니다 — 잠시 뒤 나뉩니다'); docsTidySync_(); if (typeof NXAI_TIDY_ !== 'undefined') setTimeout(NXAI_TIDY_.work, 1500); }).catch(function(e){ b.disabled = false; if (typeof showToast === 'function') showToast('맡기지 못했습니다: ' + (e && e.message || e), 'error'); }); }); });
     bar.querySelectorAll('[data-tidy-keep]').forEach(function(b){ b.addEventListener('click', function(){ docsTidyMerge_(r.items[Number(b.getAttribute('data-tidy-keep'))], b, true); }); });
+    bar.querySelectorAll('[data-tidy-no]').forEach(function(b){ b.addEventListener('click', function(){ var x = (r.splitNo || [])[Number(b.getAttribute('data-tidy-no'))]; if (!x) return; b.disabled = true; callGas('case_proc', { caseId: DOCS_TIDY_.caseId, step: 'autoTidyMerge', split: true, orig: x.id }).then(function(u){ if (!u || u.error) throw new Error((u && u.error) || '응답 없음'); if (typeof showToast === 'function') showToast('나누기를 맡겼습니다 — 잠시 뒤 나뉩니다'); docsTidySync_(); if (typeof NXAI_TIDY_ !== 'undefined') setTimeout(NXAI_TIDY_.work, 1500); }).catch(function(e){ b.disabled = false; if (typeof showToast === 'function') showToast('맡기지 못했습니다: ' + (e && e.message || e), 'error'); }); }); });
   }
   function docsTidyUndo_(x, btn){
     if (!x) return;

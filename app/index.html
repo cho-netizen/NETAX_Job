@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-10 03:23 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-10 07:12 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -15738,6 +15738,7 @@ function nxMdOpenWindow(title, src, opts){
     if (s.waiting || s.flatWait) parts.push('펴기·나누기 남음 ' + ((s.waiting || 0) + (s.flatWait || 0)));
     if (s.unsure) parts.push('<b>합칠지 모름 ' + s.unsure + '</b>');
     if (s.splitUnsure) parts.push('<b>나눌지 모름 ' + s.splitUnsure + '</b>');
+    var splitNo = r.splitNo || []; if (splitNo.length) parts.push('안 나눈 PDF ' + splitNo.length); // [2026-12-10] 까닭은 자세히에서
     var undone = (r.items || []).filter(function(x){ return x.undone; }).length;
     if (!parts.length && !undone){ bar.style.display = 'none'; bar.innerHTML = ''; return; }
     bar.style.display = '';
@@ -15764,6 +15765,9 @@ function nxMdOpenWindow(title, src, opts){
         }
         html += '<tr style="border-top:1px solid var(--line);' + (x.undone ? ' color:var(--muted);' : '') + '"><td style="padding:4px 6px;">' + docsTidyWhen_(x.at) + '</td><td style="padding:4px 6px;">' + docsTidyKindLabel_(x) + '</td><td style="padding:4px 6px; max-width:520px; overflow-x:auto;">' + what + '</td><td style="padding:4px 6px;">' + act + '</td></tr>';
       });
+      splitNo.forEach(function(x, i){ // [2026-12-10] 안 나누기로 본 「제출자료」 PDF와 까닭 — 틀렸으면 「그래도 나누기」
+        html += '<tr style="border-top:1px solid var(--line);"><td style="padding:4px 6px;">' + docsTidyWhen_(x.at) + '</td><td style="padding:4px 6px;">안 나눔</td><td style="padding:4px 6px; max-width:520px; overflow-x:auto;">' + escapeHtml(x.name || '') + ' — ' + escapeHtml(x.why || '') + '</td><td style="padding:4px 6px;"><button type="button" class="ghost-btn sm" data-tidy-no="' + i + '">그래도 나누기</button></td></tr>';
+      });
       html += '</table></div>';
       var sw = r.switches || {};
       html += '<div style="margin-top:6px; color:var(--muted); font-size:12px;">켜고 끄기: 설정 › 정비도구 › 서류 글자인식·사건 정리 「저절로 정리」 (지금 사진→PDF ' + (sw.photo ? '켬' : '끔') + ' · 이름 바꾸기 ' + (sw.rename ? '켬' : '끔') + ' · 나누기 ' + (sw.split ? '켬' : '끔') + ')</div>';
@@ -15774,6 +15778,7 @@ function nxMdOpenWindow(title, src, opts){
     bar.querySelectorAll('[data-tidy-merge]').forEach(function(b){ b.addEventListener('click', function(){ docsTidyMerge_(r.items[Number(b.getAttribute('data-tidy-merge'))], b, false); }); });
     bar.querySelectorAll('[data-tidy-split]').forEach(function(b){ b.addEventListener('click', function(){ var x = r.items[Number(b.getAttribute('data-tidy-split'))]; b.disabled = true; callGas('case_proc', { caseId: DOCS_TIDY_.caseId, step: 'autoTidyMerge', split: true, orig: x.orig }).then(function(u){ if (!u || u.error) throw new Error((u && u.error) || '응답 없음'); if (typeof showToast === 'function') showToast('나누기를 맡겼습니다 — 잠시 뒤 나뉩니다'); docsTidySync_(); if (typeof NXAI_TIDY_ !== 'undefined') setTimeout(NXAI_TIDY_.work, 1500); }).catch(function(e){ b.disabled = false; if (typeof showToast === 'function') showToast('맡기지 못했습니다: ' + (e && e.message || e), 'error'); }); }); });
     bar.querySelectorAll('[data-tidy-keep]').forEach(function(b){ b.addEventListener('click', function(){ docsTidyMerge_(r.items[Number(b.getAttribute('data-tidy-keep'))], b, true); }); });
+    bar.querySelectorAll('[data-tidy-no]').forEach(function(b){ b.addEventListener('click', function(){ var x = (r.splitNo || [])[Number(b.getAttribute('data-tidy-no'))]; if (!x) return; b.disabled = true; callGas('case_proc', { caseId: DOCS_TIDY_.caseId, step: 'autoTidyMerge', split: true, orig: x.id }).then(function(u){ if (!u || u.error) throw new Error((u && u.error) || '응답 없음'); if (typeof showToast === 'function') showToast('나누기를 맡겼습니다 — 잠시 뒤 나뉩니다'); docsTidySync_(); if (typeof NXAI_TIDY_ !== 'undefined') setTimeout(NXAI_TIDY_.work, 1500); }).catch(function(e){ b.disabled = false; if (typeof showToast === 'function') showToast('맡기지 못했습니다: ' + (e && e.message || e), 'error'); }); }); });
   }
   function docsTidyUndo_(x, btn){
     if (!x) return;
@@ -74353,6 +74358,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       if (s.unsure) p.push('합칠지 모름 ' + s.unsure);
       if (s.splitUnsure) p.push('나눌지 모름 ' + s.splitUnsure);
       if (withWait && (s.waiting || s.flatWait)) p.push('펴기·나누기 남음 ' + ((s.waiting || 0) + (s.flatWait || 0)));
+      if (withWait && s.splitNo) p.push('안 나눈 PDF ' + s.splitNo); // [2026-12-10] 「제출자료」 PDF 중 안 나누기로 본 것 — 까닭은 자세히에서
       return p.join(' · ');
     }
     // 지금 대화의 사건 상태 받기 → 칸 한 줄·🧹·채팅 줄
@@ -74369,7 +74375,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     function render(){
       var bar = document.getElementById('nxAiPvTidy'), r = st.data; if (!bar) return;
       if (!r){ bar.hidden = true; return; }
-      var s = r.sum || {}, line = sumText(s, true), undone = (r.items || []).filter(function(x){ return x.undone; }).length;
+      var s = Object.assign({}, r.sum || {}, { splitNo: (r.splitNo || []).length }), line = sumText(s, true), undone = (r.items || []).filter(function(x){ return x.undone; }).length;
       if (!line && !undone){ bar.hidden = true; bar.innerHTML = ''; return; }
       bar.hidden = false;
       var html = '<div class="nxai-tidy-head" role="button" tabindex="0" title="GAS가 저절로 한 정리 — 눌러서 자세히·되돌리기"><span>🧹 <b>저절로 정리</b> — ' + esc(line || '되돌린 것만 있음') + '</span>'
@@ -74394,6 +74400,9 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
           }
           html += '<tr' + (x.undone ? ' class="off"' : '') + '><td>' + when(x.at) + '</td><td>' + kind + '</td><td class="w">' + what + '</td><td>' + act + '</td></tr>';
         });
+        (r.splitNo || []).forEach(function(x, i){ // [2026-12-10] 안 나누기로 본 「제출자료」 PDF와 까닭 — 틀렸으면 「그래도 나누기」(쪽마다 다시 보고 자신 없어도 나눔)
+          html += '<tr><td>' + when(x.at) + '</td><td>안 나눔</td><td class="w">' + esc(x.name || '') + ' — ' + esc(x.why || '') + '</td><td><button type="button" class="nxai-btn" data-tn="' + i + '">그래도 나누기</button></td></tr>';
+        });
         var sw = r.switches || {};
         html += '</table></div><div class="nxai-tidy-foot">사진→PDF ' + (sw.photo ? '켬' : '끔') + ' · 이름 바꾸기 ' + (sw.rename ? '켬' : '끔') + ' · 나누기 ' + (sw.split ? '켬' : '끔') + ' — 설정 › 정비도구 › 서류 글자인식·사건 정리 「저절로 정리」. 넥스에게 「되돌려」라고 말씀하셔도 됩니다.</div>';
       }
@@ -74405,6 +74414,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       bar.querySelectorAll('[data-tm]').forEach(function(b){ b.addEventListener('click', function(){ merge(r.items[+b.getAttribute('data-tm')], b); }); });
       bar.querySelectorAll('[data-tk]').forEach(function(b){ b.addEventListener('click', function(){ keep(r.items[+b.getAttribute('data-tk')], b); }); });
       bar.querySelectorAll('[data-ts]').forEach(function(b){ b.addEventListener('click', function(){ splitNow(r.items[+b.getAttribute('data-ts')], b); }); });
+      bar.querySelectorAll('[data-tn]').forEach(function(b){ b.addEventListener('click', function(){ var x = (r.splitNo || [])[+b.getAttribute('data-tn')]; if (x) splitNow({ kind: 'split-unsure', orig: x.id, name: x.name }, b); }); });
     }
     function after(msg){ nxAiToast_(msg); sync(); if (nxAiPvFolder && nxAiPvFolder.folderId) nxAiPvNavigate_({ folderId: nxAiPvFolder.folderId }); }
     function undo(x, b){
