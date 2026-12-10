@@ -1496,6 +1496,7 @@
       if (s.unsure) p.push('합칠지 모름 ' + s.unsure);
       if (s.splitUnsure) p.push('나눌지 모름 ' + s.splitUnsure);
       if (withWait && (s.waiting || s.flatWait)) p.push('펴기·나누기 남음 ' + ((s.waiting || 0) + (s.flatWait || 0)));
+      if (withWait && s.splitNo) p.push('안 나눈 PDF ' + s.splitNo); // [2026-12-10] 「제출자료」 PDF 중 안 나누기로 본 것 — 까닭은 자세히에서
       return p.join(' · ');
     }
     // 지금 대화의 사건 상태 받기 → 칸 한 줄·🧹·채팅 줄
@@ -1512,7 +1513,7 @@
     function render(){
       var bar = document.getElementById('nxAiPvTidy'), r = st.data; if (!bar) return;
       if (!r){ bar.hidden = true; return; }
-      var s = r.sum || {}, line = sumText(s, true), undone = (r.items || []).filter(function(x){ return x.undone; }).length;
+      var s = Object.assign({}, r.sum || {}, { splitNo: (r.splitNo || []).length }), line = sumText(s, true), undone = (r.items || []).filter(function(x){ return x.undone; }).length;
       if (!line && !undone){ bar.hidden = true; bar.innerHTML = ''; return; }
       bar.hidden = false;
       var html = '<div class="nxai-tidy-head" role="button" tabindex="0" title="GAS가 저절로 한 정리 — 눌러서 자세히·되돌리기"><span>🧹 <b>저절로 정리</b> — ' + esc(line || '되돌린 것만 있음') + '</span>'
@@ -1537,6 +1538,9 @@
           }
           html += '<tr' + (x.undone ? ' class="off"' : '') + '><td>' + when(x.at) + '</td><td>' + kind + '</td><td class="w">' + what + '</td><td>' + act + '</td></tr>';
         });
+        (r.splitNo || []).forEach(function(x, i){ // [2026-12-10] 안 나누기로 본 「제출자료」 PDF와 까닭 — 틀렸으면 「그래도 나누기」(쪽마다 다시 보고 자신 없어도 나눔)
+          html += '<tr><td>' + when(x.at) + '</td><td>안 나눔</td><td class="w">' + esc(x.name || '') + ' — ' + esc(x.why || '') + '</td><td><button type="button" class="nxai-btn" data-tn="' + i + '">그래도 나누기</button></td></tr>';
+        });
         var sw = r.switches || {};
         html += '</table></div><div class="nxai-tidy-foot">사진→PDF ' + (sw.photo ? '켬' : '끔') + ' · 이름 바꾸기 ' + (sw.rename ? '켬' : '끔') + ' · 나누기 ' + (sw.split ? '켬' : '끔') + ' — 설정 › 정비도구 › 서류 글자인식·사건 정리 「저절로 정리」. 넥스에게 「되돌려」라고 말씀하셔도 됩니다.</div>';
       }
@@ -1548,6 +1552,7 @@
       bar.querySelectorAll('[data-tm]').forEach(function(b){ b.addEventListener('click', function(){ merge(r.items[+b.getAttribute('data-tm')], b); }); });
       bar.querySelectorAll('[data-tk]').forEach(function(b){ b.addEventListener('click', function(){ keep(r.items[+b.getAttribute('data-tk')], b); }); });
       bar.querySelectorAll('[data-ts]').forEach(function(b){ b.addEventListener('click', function(){ splitNow(r.items[+b.getAttribute('data-ts')], b); }); });
+      bar.querySelectorAll('[data-tn]').forEach(function(b){ b.addEventListener('click', function(){ var x = (r.splitNo || [])[+b.getAttribute('data-tn')]; if (x) splitNow({ kind: 'split-unsure', orig: x.id, name: x.name }, b); }); });
     }
     function after(msg){ nxAiToast_(msg); sync(); if (nxAiPvFolder && nxAiPvFolder.folderId) nxAiPvNavigate_({ folderId: nxAiPvFolder.folderId }); }
     function undo(x, b){
