@@ -1122,6 +1122,8 @@ const JOB_PROPOSE_ACTIONS_ = {
   wehago_acct: { gas: 'client:wehagoAcct', label: '위하고 통장 줄에 상대계정 넣기(전표전송은 안 함)', required: ['client', 'rows'] },
   wehago_send: { gas: 'client:wehagoSend', label: '위하고 통장 줄 전표전송(장부에 전표가 생김)', required: ['client', 'sq'] }, // [2026-12-09 3단계 회계] 계획서 ㉡ — 넥스는 제안만, 세무사님 [실행]으로만 보냄
   wehago_jnl: { gas: 'client:wehagoJnl', label: '위하고 일반전표입력에 전표 넣기(장부에 전표가 생김)', required: ['client', 'ym', 'day', 'lines'] }, // [2026-12-09 3단계 회계] 직접 전표 — 차변 합 = 대변 합일 때만 카드가 섬
+  // [2026-12-11 홈택스] 다 등급(발급·제출·수임동의·증명 발급 신청) — 넥스는 제안만, 세무사님 [실행]이 승인 표(10분·한 번)를 만들고 그 단추 한 번(HtxJob.js htx_pressApproved_). 결제는 없음
+  hometax_press: { gas: 'htx_press', label: '홈택스에서 발급·제출 단추 누르기(홈택스에 남는 일)', required: ['menu', 'button', 'what'] },
   eum_summary: { gas: 'eum_admin', label: '이음챗 대화 상담 요약을 사건 의뢰서 맨 앞에 남기기', required: ['caseId', 'summary'] },
   receipt_sms: { gas: 'client:receiptSms', label: '현금영수증 사진 문자 창 열기(보내기는 세무사님이 미리 보기에서)', required: [] },
   // [2026-11-27 독립 업무처리] 화면 도구와 같은 입구 — 메일 첨부를 사건 폴더에·압축을 같은 폴더 「압축풀기_이름」에·파일을 시스템 안 보기 창으로(Standalone.js·fileview.html)
@@ -1190,6 +1192,13 @@ function job_buildProposal_(input) {
     const nm = function (cd) { const hit = dict.filter(function (a) { return String(a[0]).indexOf(cd) === 0; })[0]; return hit ? hit[1] : '(계정표에 없음)'; };
     const cl = String(params.client || '').slice(0, 60);
     return { action: { type: 'confirm_action', label: spec.label, summary: cl + ' 위하고 일반전표입력 ' + ym + '-' + ('0' + day).slice(-2) + '에 전표를 넣습니다(합계 ' + dr.toLocaleString() + '원 — 위하고에 보이는 달이 다르면 넣지 않음):\n' + ls.map(function (x) { return x.side + ' ' + x.code + ' ' + nm(x.code) + ' ' + x.amt.toLocaleString() + (x.memo ? ' 「' + x.memo + '」' : ''); }).join('\n'), gasAction: spec.gas, payload: { client: cl, ym: ym, day: day, lines: ls } } };
+  }
+  if (input.action === 'hometax_press') {
+    const mn = String(params.menu || '').replace(/\D/g, '').slice(0, 10), bt = String(params.button || '').trim().slice(0, 30);
+    if (mn.length !== 10) return { error: 'menu(홈택스 메뉴 번호 10자리 — hometax find)를 주라.' };
+    if (/결제|카드|계좌이체|납부하기/.test(bt)) return { error: '결제·납부 단추는 넥스가 누르지 않습니다(계획서 — 결제 안 함).' };
+    const what = String(params.what || '').slice(0, 600);
+    return { action: { type: 'confirm_action', label: spec.label, summary: '홈택스 메뉴 ' + mn + ' 화면에서 「' + bt + '」 단추를 한 번 누릅니다 — 홈택스에 남는 일입니다(승인 표 10분·한 번).\n' + what + '\n인증서 암호·비밀번호가 필요한 창이 뜨면 넥스는 거기서 멈추고 세무사님이 직접 넣습니다.', gasAction: spec.gas, payload: { menu: mn, button: bt, what: what, fields: params.fields || null } } };
   }
   if (input.action === 'wehago_send') {
     const sqs = (Array.isArray(params.sq) ? params.sq : [params.sq]).map(function (x) { return String(x == null ? '' : x).replace(/[^0-9]/g, '').slice(0, 12); }).filter(Boolean);
@@ -1349,6 +1358,7 @@ const JOB_AI_TOOLS_ = [
       + 'memo_save{content}(메모 저장 창을 열어 사용자가 저장 위치를 고름) / blog_naver{content}·blog_google{content}(블로그 글 전문 — 공개 발행이므로 내용을 summary에 요약) / '
       + 'eum_draft{pid, text}(이음챗 고객 대화방 입력칸에 네가 쓴 답 초안을 넣는다 — 보내기는 세무사님이 고쳐서 누르신다. 고객에게 바로 보내는 길은 없다. pid는 job_lookup kind=eumchat으로 먼저 본다) / '
       + 'wehago_jnl{client, ym:"2026-01", day, lines:[{side:차변|대변, code, amt, memo}]}(위하고 일반전표입력에 직접 전표를 넣자고 제안 — 차변 합 = 대변 합일 때만, 한 번에 10줄까지, 위하고에 보이는 달이 ym과 다르면 넣지 않음, 세무사님 [실행]으로만) · wehago_send{client, sq:[일련번호…]}(위하고 통장 줄 전표전송을 제안 — 세무사님 [실행]으로만 보내고, 계정이 들어간 확정가능 줄만·한 번에 20줄까지) · wehago_acct{client, rows:[{sq, date, title, amt, code}]}(위하고 통장 미추천 줄에 상대계정을 넣자고 제안 — rows는 wehago action=acctPlan 결과 그대로에 code(계정 앞 세 자리, wehago action=account로 확인)만 정해 넣는다. 세무사님이 정해 주신 계정이나 acctPlan의 안(sug)만 쓰고 짐작으로 채우지 않는다. [실행]을 누르면 그 PC 위하고에서 한 줄씩 넣고 다시 조회해 확인하며, 전표전송은 하지 않는다. 지금은 쓰기 시험 거래처에서만 된다) / '
+      + 'hometax_press{menu, button, what, fields(선택)}(홈택스에 남는 일 — 세금계산서·현금영수증 발급, 신고서 제출, 수임동의, 민원증명 발급 신청 등 다 등급 단추를 한 번 누르자고 제안. menu·button은 hometax find로 본 그대로, what은 무엇을 누가 얼마로 하는지 한두 문장. 세무사님 [실행]이 승인 표(10분·한 번)를 만들고 커넥터가 그 단추만 누른다. 결제·납부 단추는 제안하지 않는다) / '
       + 'eum_summary{caseId, summary, range(선택: 「11-28~12-01」처럼 요약한 대화 기간)}(이음챗 대화를 상담 요약으로 정리해 달라시면 — 그 사건 의뢰서 맨 앞 「## 상담기록(날짜 · 이음챗)」에 남긴다. 대화는 job_lookup kind=eumchat caseId로 읽고, 대화에 없는 사실을 덧붙이지 않는다) / '
       + 'receipt_sms{fileId(선택),고객명(선택)}(「1 상담사건」 폴더의 현금영수증 PDF를 고객에게 사진 문자로 보내는 창 — fileId를 주면 그 영수증 미리 보기로 바로 열림. 보내는 순간 수금관리에 적히고 받는 번호는 고객관리에 남는다. 단순 상담 고객에게 영수증을 보내 달라시면 이것) / '
       + 'mail_attach_save{messageId, indexes(선택: 첨부 번호 목록, 없으면 전부), caseId 또는 folderId}(메일 첨부를 사건 폴더에 넣음 — messageId·첨부 번호·맞는 사건 후보는 job_lookup kind=mail_read로 먼저 본다) / '
@@ -1465,6 +1475,17 @@ const JOB_AI_TOOLS_ = [
       + '신고 점검(위하고를 건드리지 않음): filecheck(key=진행판 부가세·원천세·종합소득세·법인세 신고 줄 → 위하고 신고서 읽음·마감·넥스 계산 맞대기·검토 칸·기한을 짚어 ready와 위하고 전자신고 화면 code를 돌려줌). 전자신고 제작·제출·마감 단추는 넥스가 누르지 않는다 — ready면 세무사님께 「진행판 그 줄 신고 점검의 「신고 준비」를 누르시면 위하고 제작 창까지 열리고(부가·원천·종소·법인), 비밀번호·제출·인증서 암호는 직접」이라고 전하고, 아니면 빨간 줄(ok=-1)부터 맞춘다. 전자신고 상태: efrep(kind=wht·inc·corp·vat, period, name — 위하고 T 수임처관리 › 신고현황표에서 그 수임처 줄의 신고일자·접수증·납부서를 읽음, 읽기만. 원천·종소·법인 신고 여부는 이것으로) · efstat(name=수임처 → open 뒤 from·to=YYYY-MM 부가세 기간 첫 달·끝 달, kind=vat → 위하고 부가가치세전자신고 목록의 그 거래처 신고상태 제작완료·검증완료·제출확인 등을 읽기만. 원천·종소·법인 위하고 화면엔 신고상태 칸이 없음). '
       + '그 PC 크롬에 위하고가 로그인되어 있고 커넥터가 깔려 있으면 된다(넥스 화면은 없어도 됨) — 안 되면 받은 안내를 그대로 전한다. 차례: status → (모르면) flow·find → open → screen(tab·conds) → read/save. 읽은 숫자는 화면에 있는 그대로만 옮기고 짐작으로 채우지 않는다.',
     input_schema: { type: 'object', properties: { action: { type: 'string', enum: ['status', 'find', 'flow', 'account', 'clients', 'dash', 'agent', 'open', 'menu', 'screen', 'read', 'save', 'acctPlan', 'vat', 'wht', 'pay', 'efstat', 'efrep', 'inc', 'corp', 'filecheck'] }, q: { type: 'string', description: 'find·flow·account에서 찾을 말' }, rows: { type: 'number', description: '표 속 줄을 몇 줄까지 받을지(기본 60, 400까지)' }, name: { type: 'string', description: '수임처 이름(위하고 목록에 보이는 그대로)' }, bno: { type: 'string', description: '사업자등록번호(같은 이름이 둘이면)' }, part: { type: 'string', enum: ['회계', '급여', '조정'] }, code: { type: 'string', description: '화면 코드(find·menu 결과의 code)' }, tab: { type: 'string', description: 'screen·read에서 고를 안쪽 탭 이름' }, conds: { type: 'object', description: 'screen·read에서 넣을 조회 조건 {조건 이름: 값} — 고르기 칸·글 칸만' }, fill: { type: 'boolean', description: 'agent에서 거래처 대장 빈칸을 채울지' }, max: { type: 'number', description: '화면 글 최대 글자(기본 5000)' }, from: { type: 'string', description: 'vat에서 위하고 조회 기간 시작 YYYY-MM-DD' }, to: { type: 'string', description: 'vat에서 조회 기간 끝 YYYY-MM-DD' }, pay: { type: 'string', description: 'wht에서 불러올 신고서의 지급연월 YYYYMM' }, ym: { type: 'string', description: 'pay(급여자료입력 읽기)의 귀속연월 YYYYMM' }, kind: { type: 'string', description: 'pay의 구분(비우면 급여+상여) · efrep의 세목 wht·inc·corp·vat' }, period: { type: 'string', description: 'efrep 기간 — 원천 지급연월 YYYY-MM, 종소·법인 귀속년도 YYYY' }, key: { type: 'string', description: 'vat·wht·inc·corp에서 읽은 세액을 넣고 넥스 계산과 맞댈 진행판 줄 key(job_lookup bookkeep) — 없으면 읽기만' } }, required: ['action'] }
+  },
+  {
+    name: 'hometax',
+    description: '홈택스(세무대리인 화면)를 부리는 도구(토큰 0) — 세무사님이 사무실 PC 크롬에서 세무대리인으로 로그인해 두신 홈택스 탭 하나를 NX 커넥터(1.10.0~)가 손이 되어 열고 읽는다(몸은 세무관청 서버). 홈택스 서버를 직접 두드리지 않고 화면만 다룬다. '
+      + '로그인·인증서 암호·비밀번호·주민등록번호는 넣지 않는다 — need:login이면 받은 say 글을 그대로 세무사님께 전한다(넥스는 아무것도 누르지 않음, 세무관청 서버가 텔레그램 한 번). 읽은 값의 주민등록번호는 앞 6자리·뒤 첫 자리만 남는다. '
+      + 'action: status(로그인·세무대리인 화면인지) · find(q=화면 이름 일부나 메뉴 번호 → 메뉴 번호 menu·경로·조회 조건·표의 칸·단추와 등급 〔가 읽기·나 되돌릴 수 있는 쓰기·다 늘 승인〕 — 12-10 세무대리인 로그인 깊은 훑기 화면 사전 385화면, 모르는 화면은 짐작하지 말고 이것부터) · menus(q=차림표 이름 일부 → 지금 홈택스 차림표의 메뉴 번호) · '
+      + 'open(menu=메뉴 번호 10자리로 그 화면을 열고 읽음. cond={칸 이름 일부: 값}을 주면 조회 조건을 넣고 search 단추(기본 「조회」)를 눌러 다시 읽는다 — 고르기 칸은 선택지 글 일부, 글 칸은 글. 주민번호·비밀번호 칸에는 넣지 않음. rows=표 줄 수(기본 60, 300까지)) · read(지금 열린 화면을 다시 읽음 — cond·search 같음). '
+      + '읽은 결과 read = {title, fields(칸 이름·지금 값·고르기 선택지), grids(표마다 cols·total·rows), buttons, alerts(뜬 알림 글 — 커넥터가 받아 적고 닫음), note(조건 넣은 결과)}. 단추는 조회·검색·다음·이전만 누른다 — 저장·신청·발급·제출 단추는 이 도구가 누르지 않는다. '
+      + '자주 쓰는 읽기 화면: 0612040000 기장대리 수임납세자 조회 · 0612070000 신고대리/법인외부조정 납세자조회 · 0601010000 사업자 기본사항 · 0601020000 고지내역 · 0601030000 체납내역 · 0601040000 환급금 · 0407010000 전자신고 결과 조회 · 0407030000 전자신고 접수증·납부서 출력 · 0602040000 전자(세금)계산서 조회 · 0602070000 현금영수증 매출총액. '
+      + '세금계산서·현금영수증 발급·신고서 제출·수임동의·증명 발급처럼 홈택스에 남는 일(다 등급)은 이 도구로 하지 않는다 — job_propose_action hometax_press 카드로 세무사님 [실행]을 받는다(승인 표 10분·한 번). 결제는 하지 않는다. 읽은 숫자는 화면에 있는 그대로만 옮긴다.',
+    input_schema: { type: 'object', properties: { action: { type: 'string', enum: ['status', 'find', 'menus', 'open', 'read'] }, q: { type: 'string', description: 'find·menus에서 찾을 말' }, menu: { type: 'string', description: 'open의 메뉴 번호 10자리(find·menus 결과의 menu)' }, cond: { type: 'object', description: 'open·read에서 넣을 조회 조건 {칸 이름 일부: 값}' }, search: { type: 'string', description: '조건을 넣은 뒤 누를 단추(조회·검색·다음·이전, 기본 조회)' }, rows: { type: 'number', description: '표 줄 수(기본 60, 300까지)' } }, required: ['action'] }
   },
   {
     name: 'biz_pay_collect',
@@ -2156,6 +2177,10 @@ function dispatchClientAction0_(body) {
   if (typeof SF_ACTIONS_ !== 'undefined' && SF_ACTIONS_.indexOf(body.action) !== -1) {
     return jsonResponse(sf_dispatch_(body));
   }
+  // [2026-12-11] 넥스 도구 「홈택스」(HtxJob.js → 세무관청 서버) — 상태 보기·승인 카드 [실행]. 로그인 표가 있어야 닿는 길만
+  if (typeof HTX_ACTIONS_ !== 'undefined' && HTX_ACTIONS_.indexOf(body.action) !== -1) {
+    return jsonResponse(htx_dispatch_(body));
+  }
   // [2026-11-27] 세무조사 위임장·위임해지(Poa.js) — 칸 채워 사건 「보고서」에 md 저장·장부 「세무대리 위임」·제출했음. 로그인 표가 있어야 닿는 길만
   if (typeof POA_ACTIONS_ !== 'undefined' && POA_ACTIONS_.indexOf(body.action) !== -1) {
     return jsonResponse(poa_dispatch_(body));
@@ -2287,6 +2312,8 @@ function doPost(e) {
     if (body.action === 'bkwt_conn' && typeof bkwt_conn_ === 'function') return jsonResponse(bkwt_conn_(body));
     // [2026-12-10 기장 서버 나누기] 기장 서버(gs-bk) → job 서버. 로그인 없는 입구지만 연결 열쇠(스크립트 속성 BK_LINK_KEY)가 맞을 때만 — 열쇠 확인·속성 옮기기·정해 둔 job 함수 되묻기(bk-remote/BkRemote.js bkLinkEntry_)
     if (body.action === '__bklink' && typeof bkLinkEntry_ === 'function') return jsonResponse(bkLinkEntry_(body));
+    // [2026-12-11 홈택스] 세무관청 서버(gs-gov) → job 서버. 로그인 없는 입구지만 연결 열쇠(스크립트 속성 GOV_LINK_KEY)가 맞을 때만 — 열쇠 확인·커넥터 열쇠 지문 확인·텔레그램(HtxJob.js govLinkEntry_)
+    if (body.action === '__govlink' && typeof govLinkEntry_ === 'function') return jsonResponse(govLinkEntry_(body));
 
     // [2026.08] 이 웹앱 배포가 "모든 사용자"(로그인 불필요) 접근으로 되어 있어서, URL만 알면
     // 누구나 파일 조회/업로드/삭제 등을 호출할 수 있는 상태였다. 프론트엔드(config.js)가 매 요청에
@@ -8215,6 +8242,11 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
       if (block.name === 'wehago') { // [2026-12-08 위하고 도구 1단계] 위하고 화면 열기·읽기(WehagoTool.js — 넥스 창·커넥터가 손)
         let r;
         try { r = typeof bkwt_nex_ === 'function' ? bkwt_nex_(block.input || {}) : { ok: false, error: '이 판에 없음' }; } catch (err) { r = { ok: false, error: '위하고 도구 오류: ' + err.message }; }
+        return { type: 'tool_result', tool_use_id: block.id, is_error: !!(r && r.ok === false), content: JSON.stringify(r).slice(0, 30000) };
+      }
+      if (block.name === 'hometax') { // [2026-12-11 홈택스 2단계] 홈택스 화면 열기·읽기(HtxJob.js → 세무관청 서버 → 커넥터가 손)
+        let r;
+        try { r = typeof htx_nex_ === 'function' ? htx_nex_(block.input || {}) : { ok: false, error: '이 판에 없음' }; } catch (err) { r = { ok: false, error: '홈택스 도구 오류: ' + err.message }; }
         return { type: 'tool_result', tool_use_id: block.id, is_error: !!(r && r.ok === false), content: JSON.stringify(r).slice(0, 30000) };
       }
       if (block.name === 'biz_pay_collect') { // [2026-12-04 원천세 셋째] 지급명세서·간이지급명세서 모음(BookkeepPay.js)

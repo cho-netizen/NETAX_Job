@@ -100,6 +100,8 @@ function bkwt_key_(body) {
   bkwt_log_(null, '세무사님', '직통 열쇠', '', '', '커넥터에 열쇠를 심음(등록 ' + list.length + '대)');
   return { ok: true, key: key };
 }
+// [2026-12-11 홈택스] 세무관청 서버가 커넥터 열쇠 지문을 확인할 때(job HtxJob.js htx_keyHas_ 를 거쳐) — 있다/없다만 돌려줌
+function bkwt_keyHas_(h) { h = String(h || ''); return /^[0-9a-f]{64}$/.test(h) && bkwt_keys_().some(function (k) { return k.h === h; }); }
 function bkwt_connSeen_() { try { return !!CacheService.getScriptCache().get('bkwt_conn_seen'); } catch (e) { return false; } }
 // 넥스 화면에 줄 일감 — 커넥터가 직접 받아 가는 중이면 주지 않는다
 function bkwt_pendingForScreen_() { return bkwt_connSeen_() ? null : bkwt_pending_(); }
