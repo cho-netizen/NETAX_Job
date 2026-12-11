@@ -12,7 +12,7 @@
 1. `clasp create --type standalone --title "NETAX 세무관청 서버(gs-gov)" --rootDir .` → `.clasp.json` 생김 → `clasp push`.
 2. 편집기에서 배포 → 새 배포 → 웹 앱 → 나로 실행 → 모든 사용자 → 받은 주소를 `server-url.txt`에 적는다(첫 배포 403이면 편집기 수동 배포 — 작업원칙 L2_deploy).
 3. 그 주소를 `gs-backend/HtxJob.js`의 `GOV_SERVER_URL_`, NX 커넥터 `hometax-bg.js`의 `HT_GOV`에 넣는다(비어 있으면 커넥터 직통은 쉬고, 넥스 도구는 「세무관청 서버 주소가 없음」이라 답한다).
-4. job 서버 스크립트 속성 `GOV_LINK_KEY`는 job이 처음 부를 때 저절로 만들어 이 서버에 넘긴다(이 서버엔 지문 `GOV_LINK_HASH`만 남음).
+4. job 서버 스크립트 속성 `GOV_LINK_KEY`는 job이 처음 부를 때 저절로 만들어 이 서버에 넘긴다(이 서버는 job에 한 번 물어 맞으면 열쇠와 지문을 적어 두고, 그 뒤로는 그 열쇠로 job에 되묻는다). **그래서 job이 한 번도 부르기 전에는 커넥터 직통이 「열쇠가 맞지 않음」으로 거절된다** — 배포 직후 점검(이음매 「넥스 도구 「홈택스」」 줄)이나 넥스가 홈택스 도구를 한 번 쓰면 이어진다.
 5. 텔레그램 알림은 job 서버의 봇을 빌려 쓴다(`tg_send_`).
 
 ## 시험
