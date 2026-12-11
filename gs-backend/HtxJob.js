@@ -6,7 +6,7 @@
 //  · govLinkEntry_ — 세무관청 서버 → job 서버 { action:'__govlink' }: verify · call(GOV_LINK_FNS_만)
 //  · htx_keyHas_ — 커넥터 열쇠 지문 확인(위하고 직통 열쇠와 같은 것 — 기장 서버 bkwt_keyHas_)
 // ============================================================
-var GOV_SERVER_URL_ = ''; // 세무관청 서버 웹 앱 주소(/exec) — 세무사님 편집기 첫 배포 뒤 채움(gs-gov/server-url.txt와 같게)
+var GOV_SERVER_URL_ = 'https://script.google.com/macros/s/AKfycbypDXsLznzO085vBNP-WUECwD2ck-OpTV57N3lz3-k7HkYfY81GcPo2G4gL85GBaE1K/exec'; // 세무관청 서버 웹 앱 주소(/exec) — 세무사님 편집기 첫 배포 뒤 채움(gs-gov/server-url.txt와 같게)
 var GOV_LINK_FNS_ = ['htx_keyHas_', 'tg_send_', 'tg_ready_'];
 
 function govLinkKey_() {
