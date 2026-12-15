@@ -97,6 +97,7 @@ ydk.__cache.delete('ydk_key_bad');
 // ---- job 쪽 대리(YdkJob.js) ----
 const job = mkGas();
 vm.runInContext(fs.readFileSync(path.join(ROOT, 'gs-backend', 'YdkJob.js'), 'utf8'), job, { filename: 'YdkJob.js' });
+vm.runInContext("YDK_SERVER_URL_ = '';", job);
 ok(/열리지 않았/.test(job.ydk_nex_({ action: 'status' }).error || ''), '서버 주소가 없으면 쉬운 알림');
 ok(job.ydk_nex_({ action: 'click' }).ok === false, 'job 쪽도 누르기 거절');
 vm.runInContext("YDK_SERVER_URL_ = 'https://script.google.com/macros/s/TEST/exec';", job);

@@ -6,7 +6,7 @@
 //  · ydkLinkEntry_ — 양도코리아 서버 → job 서버 { action:'__ydklink', op:'verify' }: 연결 열쇠 확인만(되묻는 함수 없음)
 // 누르기·글쇠·글자 넣기·저장·마감·전자신고 파일 만들기는 이 도구에 없다(양도코리아 서버도 일감으로 받지 않음).
 // ============================================================
-var YDK_SERVER_URL_ = ''; // 양도코리아 서버 웹 앱 주소(/exec) — 세무사님 편집기 첫 배포 뒤 채움(gs-ydk/server-url.txt와 같게)
+var YDK_SERVER_URL_ = 'https://script.google.com/macros/s/AKfycbxsrnDBpsN4F-HZwrqM93GWjxcQS40aZP8gWD3M_KwALA0VXjwhiV6ufwmW8RgdPMs2/exec'; // 양도코리아 서버 웹 앱 주소(/exec) — 세무사님 편집기 첫 배포 뒤 채움(gs-ydk/server-url.txt와 같게)
 
 function ydkLinkKey_() {
   var P = PropertiesService.getScriptProperties(), k = P.getProperty('YDK_LINK_KEY');
