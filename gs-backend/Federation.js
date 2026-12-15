@@ -581,7 +581,7 @@ function commSeamList_() {
       return v ? '' : '세무관청 서버가 판을 돌려주지 않음';
     } },
     // [2026-12-11 양도코리아] 세무사님 「별도서버에 구축하라」 — 넥스 도구 yangdo_korea → job YdkJob.js → 양도코리아 서버(gs-ydk) 일감 → 사무실 PC 손 프로그램(ydk_take/ydk_give) → 양도코리아 창 읽기(읽기만)
-    { 길: '넥스 도구 「양도코리아」 — 넥스 yangdo_korea(status·windows·read·children·uia) → job YdkJob.js → 양도코리아 서버 일감(ydk_put_·ydk_wait_) → PC 손 프로그램(ydk_take/ydk_give) → 양도코리아 창 읽기', fn: function () {
+    { 길: '넥스 도구 「양도코리아」 — 넥스 yangdo_korea(status·windows·read·children·uia·start — 꺼져 있으면 켬) → job YdkJob.js → 양도코리아 서버 일감(ydk_put_·ydk_wait_) → PC 손 프로그램(ydk_take/ydk_give) → 양도코리아 창 읽기', fn: function () {
       if (typeof ydk_nex_ !== 'function' || typeof ydkLinkEntry_ !== 'function') return 'YdkJob.js 함수가 없음';
       if (!JOB_AI_TOOLS_.some(function (t) { return t.name === 'yangdo_korea'; })) return '넥스 도구 목록에 yangdo_korea가 없음';
       if (ydk_nex_({ action: 'click' }).ok !== false) return '넥스 도구가 누르기 동작을 받음(읽기만이어야 함)';

@@ -20,7 +20,7 @@ var YDK_JOB_URL_ = 'https://script.google.com/macros/s/AKfycbyFbvXiV6rSzCvhtc_T2
 var YDK_FNS_ = ['ydk_put_', 'ydk_wait_', 'ydk_status_'];
 // 손 열쇠 지문(SHA-256 base64url) — 열쇠 자체는 PC conn.json 에만. 바꾸려면 새 열쇠를 PC에 두고 여기 지문을 바꾸거나 스크립트 속성 YDK_HAND_HASH 에 넣는다.
 var YDK_HAND_HASHES_ = ['LuNQ5esKmFVZuATShERx3N8enPSFa4FSufWMQGYCmlc']; // 12-15 사무실 PC(세무사님 「권장대로」) — 지문만, 열쇠는 PC conn.json 에만
-var YDK_OPS_ = { ping: 1, windows: 1, read: 1, children: 1, uia: 1 };
+var YDK_OPS_ = { ping: 1, windows: 1, read: 1, children: 1, uia: 1, start: 1 }; // start = 꺼져 있는 양도코리아 켜기(12-15 세무사님 「꺼져있는 양코를 넥스가 켤 수 있어야 한다」)
 var YDK_Q_ = 'ydk_q';          // 걸어 둔 일감(캐시 120초)
 var YDK_WAIT_CAP_ = 40000;     // 한 번에 기다리는 한도(ms) — job 바깥 호출 60초 한도 안
 var YDK_SEEN_ = 'ydk_seen';    // 손 프로그램이 다녀간 때(캐시 120초)
@@ -73,7 +73,7 @@ function ydk_put_(job) {
   var op = String(job.op || '');
   if (!YDK_OPS_[op]) return { ok: false, error: '양도코리아 도구는 읽기만 합니다 — 모르는 동작: ' + op };
   var j = { id: 'y' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), op: op, at: Date.now() };
-  if (op !== 'ping' && op !== 'windows') {
+  if (op !== 'ping' && op !== 'windows' && op !== 'start') {
     var h = Number(job.hwnd);
     if (!(h > 0) || h !== Math.floor(h)) return { ok: false, error: '창 번호(hwnd)가 필요 — 먼저 windows 로 창 목록을 보세요' };
     j.hwnd = h;
@@ -99,7 +99,7 @@ function ydk_wait_(id) {
     Utilities.sleep(1000);
   }
   var still = ydkQ_(c).some(function (j) { return j.id === id; });
-  if (still && !c.get(YDK_SEEN_)) return { ok: false, need: 'hand', error: 'PC 손 프로그램이 오지 않습니다 — 손은 사무실 PC에서 양도코리아 프로그램이 켜져 있을 때만 서버에 묻습니다(12-15 세무사님 「가로 하고」). 양도코리아를 켜 두셨는지, 작업 스케줄러 「NX 양도코리아 손」이 돌고 있는지 확인' };
+  if (still && !c.get(YDK_SEEN_)) return { ok: false, need: 'hand', error: 'PC 손 프로그램이 오지 않습니다 — 손은 양도코리아가 켜져 있으면 30초마다, 꺼져 있으면 1분마다 묻습니다. 사무실 PC가 켜져 있고 작업 스케줄러 「NX 양도코리아 손」이 돌고 있는지 확인' };
   return { __ydkwait: id };
 }
 

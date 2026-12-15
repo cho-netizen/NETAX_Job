@@ -107,11 +107,13 @@ ok(JLK.length === 64 && job.ydkLinkEntry_({ lk: JLK, op: 'verify' }).ok === true
 ok(job.ydkLinkEntry_({ lk: 'x', op: 'verify' }).error === '인증 실패', 'job 쪽 틀린 연결 열쇠 거절');
 ok(job.ydkLinkEntry_({ lk: JLK, op: 'call' }).error === '모르는 요청', 'job 쪽은 확인 말고는 받지 않음');
 ydk.__fetch = (u, o) => { const b = JSON.parse(o.payload); return { getContentText: () => JSON.stringify(b.lk === JLK ? { ok: true } : { error: '인증 실패' }) }; };
+let ydkOff = false, started = 0; // 꺼져 있음 흉내 — start 일감이 오면 켜짐
 const handDo = () => { // 손 프로그램 흉내: 걸린 일감을 받아 결과를 돌려줌
   const t = hand({ action: 'ydk_take' });
   (t.jobs || []).forEach((j) => {
     let r;
-    if (j.op === 'windows') r = { id: j.id, ok: true, windows: [{ hwnd: 111, title: '양도소득세 신고서 작성', exe: 'yk_yd14', w: 800, h: 600 }, { hwnd: 222, title: '증여세', exe: 'yk_sj14', w: 800, h: 600 }] };
+    if (j.op === 'start') { if (ydkOff) { ydkOff = false; started++; } r = { id: j.id, ok: true, msg: '켬' }; }
+    else if (j.op === 'windows') r = { id: j.id, ok: true, windows: ydkOff ? [] : [{ hwnd: 111, title: '양도소득세 신고서 작성', exe: 'yk_yd14', w: 800, h: 600 }, { hwnd: 222, title: '증여세', exe: 'yk_sj14', w: 800, h: 600 }] };
     else r = { id: j.id, ok: true, hwnd: j.hwnd, lines: [{ x: 1, y: 2, text: '과세표준', words: [{ x: 1 }] }] };
     hand({ action: 'ydk_give', id: j.id, result: r });
   });
@@ -129,6 +131,14 @@ let calls = 0; const f0 = job.__fetch; job.__fetch = (u, o) => { calls++; return
 const ck = job.ydk_nex_({ action: 'click', hwnd: 111 });
 ok(ck.ok === false && /모르는 action/.test(ck.error || '') && calls === 0, '서버가 열려 있어도 job 쪽이 누르기를 서버에 안 보냄');
 job.__fetch = f0;
+ydkOff = true;
+const wOff = job.ydk_nex_({ action: 'windows' });
+ok(wOff.ok && wOff.windows.length === 0 && /start/.test(wOff.note || '') && started === 0, '꺼져 있으면 windows 는 켜지 않고 start 를 알려 줌');
+const rOff = job.ydk_nex_({ action: 'read', win: '증여' });
+ok(rOff.ok && rOff.hwnd === 222 && started === 1, '꺼져 있을 때 read 는 저절로 켜고 읽음');
+ydkOff = true;
+const stOn = job.ydk_nex_({ action: 'start' });
+ok(stOn.ok && started === 2, 'start 로 켬');
 
 // ---- Code.js·Federation.js 맞물림 ----
 const code = fs.readFileSync(path.join(ROOT, 'gs-backend', 'Code.js'), 'utf8');

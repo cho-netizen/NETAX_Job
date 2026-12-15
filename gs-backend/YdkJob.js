@@ -1,7 +1,7 @@
 // ============================================================
 // [2026-12-11] 넥스 도구 「양도코리아」 — job 서버 쪽 대리(가벼움). 몸은 양도코리아 서버(gs-ydk/Ydk.js).
 // 세무사님 12-11 「양도코리아관련하여 허락한다」 → 「별도서버에 구축하라」(세무관청 서버 gs-gov 와 따로).
-//  · ydk_nex_(input) — 넥스 도구 yangdo_korea. 읽기만: status · windows · read · children · uia.
+//  · ydk_nex_(input) — 넥스 도구 yangdo_korea. 읽기 + 켜기: status · windows · read · children · uia · start(꺼져 있으면 켬 — 12-15 세무사님 「꺼져있는 양코를 넥스가 켤 수 있어야 한다」).
 //    일감을 양도코리아 서버에 걸고(ydk_put_) PC 손 프로그램이 가져가 한 결과를 기다린다(ydk_wait_, 40초씩 4번까지).
 //  · ydkLinkEntry_ — 양도코리아 서버 → job 서버 { action:'__ydklink', op:'verify' }: 연결 열쇠 확인만(되묻는 함수 없음)
 // 누르기·글쇠·글자 넣기·저장·마감·전자신고 파일 만들기는 이 도구에 없다(양도코리아 서버도 일감으로 받지 않음).
@@ -46,11 +46,13 @@ function ydk_nex_(input) {
   var a = String(input.action || 'status');
   try {
     if (a === 'status') return ydkRemote_('ydk_status_', []);
-    if (['windows', 'read', 'children', 'uia'].indexOf(a) === -1) return { ok: false, error: '양도코리아 도구가 모르는 action: ' + a + ' (읽기만 — status·windows·read·children·uia)' };
+    if (['windows', 'read', 'children', 'uia', 'start'].indexOf(a) === -1) return { ok: false, error: '양도코리아 도구가 모르는 action: ' + a + ' (status·windows·read·children·uia·start — 누르기·넣기는 없음)' };
+    if (a === 'start') return ydkRun_({ op: 'start' });
     var wl = ydkRun_({ op: 'windows' });
     if (!wl || wl.ok === false) return wl;
+    if (a !== 'windows' && !(wl.windows || []).length) { var st = ydkRun_({ op: 'start' }); if (!st || st.ok === false) return st || { ok: false, error: '양도코리아를 켜지 못함' }; wl = ydkRun_({ op: 'windows' }); if (!wl || wl.ok === false) return wl; } // 꺼져 있으면 켜고 읽음
     var wins = (wl.windows || []).map(function (w) { return { hwnd: w.hwnd, title: w.title, prog: w.exe, w: w.w, h: w.h }; });
-    if (a === 'windows') return { ok: true, windows: wins, note: wins.length ? '' : '양도코리아 창이 없습니다 — 사무실 PC에서 양도코리아가 켜져 있어야 합니다' };
+    if (a === 'windows') return { ok: true, windows: wins, note: wins.length ? '' : '양도코리아가 꺼져 있습니다 — action start로 켤 수 있습니다(read 등은 꺼져 있으면 저절로 켜고 읽음)' };
     var hw = Number(input.hwnd) || 0, win = null;
     if (hw) win = wins.filter(function (w) { return Number(w.hwnd) === hw; })[0];
     else if (input.win) { var q = String(input.win); win = wins.filter(function (w) { return String(w.title).indexOf(q) >= 0; })[0]; }

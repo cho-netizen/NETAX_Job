@@ -1478,13 +1478,13 @@ const JOB_AI_TOOLS_ = [
   },
   {
     name: 'yangdo_korea',
-    description: '양도코리아(사무실 PC에 깔린 양도·증여·상속 신고 프로그램)를 읽는 도구(토큰 0, 읽기만) — 세무사님이 켜 두신 양도코리아 창을 PC의 「넥스 양도코리아 손」 프로그램이 찍어 글자로 읽어 돌려준다(몸은 양도코리아 서버 — 홈택스·위택스 서버와 따로). '
+    description: '양도코리아(사무실 PC에 깔린 양도·증여·상속 신고 프로그램)를 읽는 도구(토큰 0, 읽기와 켜기만) — 양도코리아 창을 PC의 「넥스 양도코리아 손」 프로그램이 찍어 글자로 읽어 돌려준다(몸은 양도코리아 서버 — 홈택스·위택스 서버와 따로). '
       + '쓰는 때: 세무사님이 양도코리아에 넣은 신고서의 세액·칸 값을 넥스 계산과 맞대거나, 양도코리아 화면에 무엇이 떠 있는지 보라고 하실 때. 결과는 PC 손 프로그램이 30초마다 일감을 물어 가져가므로 한 번에 수십 초 걸린다. '
-      + 'action: status(손 프로그램이 마지막으로 다녀간 때·PC 이름·양도코리아 켜짐 수, 먼저 이것부터) · windows(지금 열린 양도코리아 창 — hwnd·title. 양도소득세·증여세·상속세 창이 따로 뜬다) · '
+      + 'action: status(손 프로그램이 마지막으로 다녀간 때·PC 이름·양도코리아 켜짐 수, 먼저 이것부터) · start(꺼져 있으면 켬 — 로그인 없이 본 화면까지, read 등은 꺼져 있으면 저절로 켬) · windows(지금 열린 양도코리아 창 — hwnd·title. 양도소득세·증여세·상속세 창이 따로 뜬다) · '
       + 'read(win=창 제목 일부(예 「증여세」) 또는 hwnd → 그 창을 찍어 글자를 읽고 줄마다 label(칸 이름)·values(숫자 — x는 화면 가로 자리)로 묶어 rows로 준다. x0·x1·y0·y1로 범위를 좁힐 수 있고 lines:true면 줄 글 그대로도 준다. 화면 글자 읽기라 숫자가 한두 자 틀릴 수 있다 — 세액을 확정하거나 세무사님께 숫자를 말할 땐 「양도코리아 화면을 읽은 값」이라 밝히고, 계산은 넥스 계산 도구로 따로 한다) · '
       + 'children·uia(창 안 부품 목록 — 칸이 어디 있는지 볼 때만). '
       + '이 도구는 아무것도 누르지 않는다 — 탭 옮기기·저장·마감·전자신고 파일 만들기·칸 넣기는 세무사님이 직접 하신다(넥스는 어느 탭을 열어 두시면 읽겠다고 말씀드린다). need:hand면 사무실 PC가 꺼져 있거나 손 프로그램이 멈춘 것이라 그대로 전한다.',
-    input_schema: { type: 'object', properties: { action: { type: 'string', enum: ['status', 'windows', 'read', 'children', 'uia'] }, win: { type: 'string', description: '창 제목 일부(예: 양도소득세·증여세·상속세)' }, hwnd: { type: 'number', description: 'windows 결과의 창 번호' }, x0: { type: 'number' }, x1: { type: 'number' }, y0: { type: 'number' }, y1: { type: 'number' }, lines: { type: 'boolean', description: 'true면 줄 글 그대로도' } }, required: ['action'] }
+    input_schema: { type: 'object', properties: { action: { type: 'string', enum: ['status', 'windows', 'read', 'children', 'uia', 'start'] }, win: { type: 'string', description: '창 제목 일부(예: 양도소득세·증여세·상속세)' }, hwnd: { type: 'number', description: 'windows 결과의 창 번호' }, x0: { type: 'number' }, x1: { type: 'number' }, y0: { type: 'number' }, y1: { type: 'number' }, lines: { type: 'boolean', description: 'true면 줄 글 그대로도' } }, required: ['action'] }
   },
   {
     name: 'hometax',
