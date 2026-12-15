@@ -15,11 +15,11 @@
 // 고객 자료를 시트·드라이브에 남기지 않는다(읽은 결과는 캐시 5분 — 넥스가 받아 가면 지움).
 // 파일: Ydk.js 하나
 // ============================================================
-var YDK_VERSION_ = '2026-12-11a';
+var YDK_VERSION_ = '2026-12-15a';
 var YDK_JOB_URL_ = 'https://script.google.com/macros/s/AKfycbyFbvXiV6rSzCvhtc_T2WrzNF5ZxhOFWtSSsgzSavzPbjv4LBGhjXhu_Q2_8m-PDj8s/exec';
 var YDK_FNS_ = ['ydk_put_', 'ydk_wait_', 'ydk_status_'];
 // 손 열쇠 지문(SHA-256 base64url) — 열쇠 자체는 PC conn.json 에만. 바꾸려면 새 열쇠를 PC에 두고 여기 지문을 바꾸거나 스크립트 속성 YDK_HAND_HASH 에 넣는다.
-var YDK_HAND_HASHES_ = [];
+var YDK_HAND_HASHES_ = ['LuNQ5esKmFVZuATShERx3N8enPSFa4FSufWMQGYCmlc']; // 12-15 사무실 PC(세무사님 「권장대로」) — 지문만, 열쇠는 PC conn.json 에만
 var YDK_OPS_ = { ping: 1, windows: 1, read: 1, children: 1, uia: 1 };
 var YDK_Q_ = 'ydk_q';          // 걸어 둔 일감(캐시 120초)
 var YDK_WAIT_CAP_ = 40000;     // 한 번에 기다리는 한도(ms) — job 바깥 호출 60초 한도 안
@@ -40,7 +40,7 @@ function doPost(e) {
 }
 
 function ydkJson_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
-function ydkHash_(s) { return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(s))); }
+function ydkHash_(s) { return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(s))).replace(/=+$/, ''); } // 끝 「=」는 떼고 견줌(PC·node 는 붙이지 않음)
 function ydkNow_() { return Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm:ss'); }
 
 // ---- ① job 서버 연결 ----
@@ -99,7 +99,7 @@ function ydk_wait_(id) {
     Utilities.sleep(1000);
   }
   var still = ydkQ_(c).some(function (j) { return j.id === id; });
-  if (still && !c.get(YDK_SEEN_)) return { ok: false, need: 'hand', error: 'PC 손 프로그램이 오지 않습니다 — 사무실 PC가 켜져 있고 작업 스케줄러 「NX 양도코리아 손」이 돌고 있어야 합니다' };
+  if (still && !c.get(YDK_SEEN_)) return { ok: false, need: 'hand', error: 'PC 손 프로그램이 오지 않습니다 — 손은 사무실 PC에서 양도코리아 프로그램이 켜져 있을 때만 서버에 묻습니다(12-15 세무사님 「가로 하고」). 양도코리아를 켜 두셨는지, 작업 스케줄러 「NX 양도코리아 손」이 돌고 있는지 확인' };
   return { __ydkwait: id };
 }
 

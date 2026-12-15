@@ -16,7 +16,7 @@ function mkGas() {
       sleep: () => { if (ctx.__onSleep) ctx.__onSleep(); },
       formatDate: () => '2026-12-11 18:00:00',
       computeDigest: (alg, s) => [...crypto.createHash('sha256').update(String(s)).digest()].map((b) => (b > 127 ? b - 256 : b)),
-      base64EncodeWebSafe: (a) => Buffer.from(a.map((b) => (b + 256) % 256)).toString('base64url'),
+      base64EncodeWebSafe: (a) => { const u = Buffer.from(a.map((b) => (b + 256) % 256)).toString('base64url'); return u + '='.repeat((4 - u.length % 4) % 4); }, // 진짜 Apps Script처럼 끝 「=」를 붙임
       getUuid: () => crypto.randomUUID(),
       DigestAlgorithm: { SHA_256: 'sha256' }
     },
