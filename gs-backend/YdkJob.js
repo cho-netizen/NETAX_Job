@@ -164,6 +164,20 @@ function ydk_plan_(caseId) {
 //  · 주소 찾기·경비 명세처럼 따로 뜨는 창은 manual 로 남김(넥스가 화면 사전·read 로 마저 하거나 세무사님께) · missing 이 있으면 opts.partial 없이는 시작하지 않음
 //  · dryRun(기본 true) — 일감 목록만 돌려줌(손에 안 보냄)
 function ydkNorm_(s) { return String(s == null ? '' : s).replace(/[\s,\-.]/g, ''); }
+// 칸 이름이 그림 글자라 글자 읽기로 못 찾는 창의 자리 지도(12-16 실제 창에서 잼 — 창 안 자리, 창 963×691일 때만 씀)
+//  양도 「납세자 관리」: 칸 이름(성명·주민등록번호·전화번호 등)이 그림이라 fill(label)이 못 찾음 → 칸 가운데를 눌러(tap) 넣고(type) 그 줄을 다시 읽어 맞댐
+var YDK_SCREEN_MAP_ = {
+  '납세자 관리': { w: 963, h: 691, 신규등록: { x: 743, y: 95 },
+    fields: { 성명: { x: 384, y: 210 }, 주민등록번호: { x: 624, y: 210, secret: true }, 전화번호: { x: 384, y: 290 }, 전자우편: { x: 624, y: 290 }, 홈택스ID: { x: 864, y: 290 } } }
+};
+// 그냥 알리는 안내 창(누르면 닫힘) — 「확인」을 눌러 넘어감. 마감·전자신고·지우기를 묻는 창은 여기 없음(손 프로그램 문이 따로 막음)
+var YDK_NOTICE_RE_ = /동일 양도인이 여러번|저장하기를\s*눌러|저장하기를 들려/;
+// 글자 읽기로 다시 읽은 값이 넣은 값과 맞는지 — 글자 읽기가 한두 자 틀릴 수 있어 차례대로 맞는 글자 75% 넘으면 맞음(대강)
+function ydkLooseMatch_(got, want) {
+  var g = ydkNorm_(got), w = ydkNorm_(want); if (!w) return { ok: true }; if (g.indexOf(w) >= 0) return { ok: true };
+  var k = 0; for (var i = 0; i < g.length && k < w.length; i++) if (g.charAt(i) === w.charAt(k)) k++;
+  return k / w.length >= 0.75 ? { ok: true, loose: true } : { ok: false };
+}
 function ydk_autorun_(caseId, opts) {
   opts = opts || {};
   var plan = ydk_plan_(caseId); if (!plan || !plan.ok) return plan || { ok: false, error: '차례표를 만들지 못함' };
@@ -173,9 +187,18 @@ function ydk_autorun_(caseId, opts) {
   plan.steps.forEach(function (s) {
     if (s.screen === '안내') { manual.push(s); return; }
     var grp = String(s.screen).split(' › ')[0]; // 「납세자 관리 › 주소 찾기」는 같은 납세자 관리 창
-    if (grp !== lastScreen) { endGroup(); if (/^납세자 관리/.test(grp)) jobs.push({ op: 'open', win: '양도소득세', text: '납세자 관리', wait: 2500, why: s.screen + ' 열기' }); }
+    if (grp !== lastScreen) {
+      endGroup();
+      if (/^납세자 관리/.test(grp)) {
+        jobs.push({ op: 'open', win: '양도소득세', text: '납세자 관리', wait: 2500, why: s.screen + ' 열기' });
+        var nm0 = YDK_SCREEN_MAP_['납세자 관리'];
+        jobs.push({ op: 'tap', win: '__dialog', x: nm0.신규등록.x, y: nm0.신규등록.y, wait: 1500, map: '납세자 관리', why: s.screen + ' › 신규등록' });
+      }
+    }
     lastScreen = grp;
+    var mapF = /^납세자 관리/.test(grp) && YDK_SCREEN_MAP_['납세자 관리'].fields[s.field];
     if (s.field === '자산 단추') jobs.push({ op: 'open', win: '양도소득세', text: String(s.value), wait: 2500, why: '자산 단추 ' + s.value, note: s.note || '' });
+    else if (s.how === 'fill' && mapF) jobs.push({ op: 'put', win: '__dialog', map: '납세자 관리', at: { x: mapF.x, y: mapF.y }, secret: !!mapF.secret, value: String(s.value), why: s.screen + ' › ' + s.field, path: s.path });
     else if (s.how === 'fill') jobs.push({ op: 'fill', win: '__dialog', label: s.field, value: String(s.value), check: true, why: s.screen + ' › ' + s.field, path: s.path });
     else if (s.how === 'pick') jobs.push({ op: 'pick', win: '__dialog', label: s.field, option: String(s.value), why: s.screen + ' › ' + s.field, path: s.path });
     else manual.push(s);
@@ -192,12 +215,30 @@ function ydk_autorun_(caseId, opts) {
     if (j.op === 'stop') { out.stopAt = i; out.paused = true; out.note = j.why; return out; }
     var wl = ydkRun_({ op: 'windows' });
     if (!wl || wl.ok === false) { out.ok = false; out.stopAt = i; out.error = (wl && wl.error) || '창 목록을 못 읽음'; break; }
-    var wins = wl.windows || [], win = j.win === '__dialog' ? wins.filter(function (w) { return String(w.title).indexOf('양도소득세') < 0 && (!w.exe || w.exe === 'yk_yd14'); })[0] : wins.filter(function (w) { return String(w.title).indexOf(j.win) >= 0; })[0]; // 「__dialog」 = 본 창(… - 양도소득세) 위에 뜬 창(납세자 관리·신고서)
+    var wins = wl.windows || [], win = j.win === '__dialog' ? wins.filter(function (w) { return String(w.title).indexOf('양도소득세') < 0 && (!w.exe || w.exe === 'yk_yd14'); }).sort(function (a, b) { return (b.w * b.h) - (a.w * a.h); })[0] : wins.filter(function (w) { return String(w.title).indexOf(j.win) >= 0; })[0]; // 「__dialog」 = 본 창(… - 양도소득세) 위에 뜬 창(납세자 관리·신고서)
     if (!win) { out.ok = false; out.stopAt = i; out.error = '「' + (j.win === '__dialog' ? '뜬 창(납세자 관리·신고서)' : j.win) + '」 창이 없음 — ' + j.why; out.windows = wins.map(function (w) { return w.title; }); break; }
-    var job = { op: j.op, hwnd: win.hwnd };
-    ['text', 'label', 'value', 'option', 'wait'].forEach(function (k) { if (j[k] != null) job[k] = j[k]; });
-    var r = ydkRun_(job) || { ok: false, error: '답 없음' };
+    if (j.map) { var mp = YDK_SCREEN_MAP_[j.map]; if (mp && (Math.abs(Number(win.w) - mp.w) > 6 || Math.abs(Number(win.h) - mp.h) > 6)) { out.ok = false; out.stopAt = i; out.error = '「' + j.map + '」 창 크기(' + win.w + '×' + win.h + ')가 자리 지도(' + mp.w + '×' + mp.h + ')와 달라 자리로 누르지 않음 — ' + j.why; break; } }
+    var r;
+    if (j.op === 'put') {
+      // 칸 가운데를 누르고 → 그 줄 글을 바꿔 넣고 → 그 칸 둘레를 글자 읽기로 다시 읽어 맞댐
+      r = ydkRun_({ op: 'tap', hwnd: win.hwnd, x: j.at.x, y: j.at.y }) || { ok: false, error: '답 없음' };
+      if (r.ok !== false) r = ydkRun_({ op: 'type', hwnd: win.hwnd, text: j.value, clear: true }) || { ok: false, error: '답 없음' };
+      if (r.ok !== false) {
+        var rd = ydkRun_({ op: 'read', hwnd: win.hwnd, scale: 3, lines: true, y0: j.at.y - 18, y1: j.at.y + 10 }) || {};
+        var got = (rd.lines || []).map(function (l) { return (l.words || []).filter(function (w) { return w.x >= j.at.x - 64 && w.x <= j.at.x + 62 && w.y >= j.at.y - 18 && w.y <= j.at.y + 10; }).map(function (w) { return w.t; }).join(''); }).join('');
+        var mt = ydkLooseMatch_(got, j.value);
+        r = { ok: mt.ok, msg: mt.ok ? ('넣음' + (mt.loose ? '(글자 읽기로 대강 맞음 — 화면 확인)' : '')) : '넣은 뒤 다시 읽은 글이 다름(넣을 값 ' + j.value.length + '자)', got: j.secret ? '' : got };
+      }
+    } else {
+      var job = { op: j.op, hwnd: win.hwnd };
+      ['text', 'label', 'value', 'option', 'wait', 'x', 'y'].forEach(function (k) { if (j[k] != null) job[k] = j[k]; });
+      r = ydkRun_(job) || { ok: false, error: '답 없음' };
+    }
+    // 그냥 알리는 안내 창이면 「확인」으로 닫고 넘어감
+    if (r.popup && r.popup.hwnd && YDK_NOTICE_RE_.test(String(r.popup.text || ''))) { var pc = ydkRun_({ op: 'open', hwnd: r.popup.hwnd, text: '확인', wait: 800 }) || {}; if (pc.ok !== false) { r.popupClosed = true; } }
     var rec = { i: i, why: j.why, ok: r.ok !== false, msg: r.msg || r.err || r.error || '' };
+    if (j.op === 'put' && r.got) rec.got = r.got;
+    if (r.popupClosed) rec.msg += ' · 안내 창 「확인」';
     if (r.need === 'approval') { rec.ok = false; out.ok = false; out.stopAt = i; out.need = 'approval'; out.error = '「' + (r.what || j.text) + '」는 세무사님 [실행] 뒤에만'; out.done.push(rec); break; }
     if (r.popup) rec.popup = String(r.popup.text || '').slice(0, 200);
     if (j.check && r.ok !== false) { rec.got = r.got; if (ydkNorm_(r.got).indexOf(ydkNorm_(j.value)) < 0) { rec.ok = false; rec.msg = '넣은 뒤 칸 글이 다름(넣을 값 ' + j.value.length + '자)'; } }

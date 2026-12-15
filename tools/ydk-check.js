@@ -206,20 +206,33 @@ ok(job.ydk_dispatch_({ action: 'ydk_press', text: '마감저장', win: '없는�
   let calls = []; job.ydkRun_ = (j) => { calls.push(j); return { ok: true }; };
   const d = job.ydk_autorun_('C1', { partial: true });
   ok(d.dryRun && calls.length === 0 && d.jobs.some(j => j.op === 'open' && j.text === '납세자 관리') && d.jobs.some(j => j.op === 'fill' && j.label === '양도가액') && d.jobs.some(j => j.op === 'open' && j.text === '아파트') && !d.jobs.some(j => j.text === '저장'), 'dryRun은 일감 목록만(손에 안 보냄·저장 없음)');
-  const WINS = [{ hwnd: 1, title: '양도코리아 2.0 - 양도소득세' }, { hwnd: 2, title: '양도코리아 2.0' }];
+  const WINS = [{ hwnd: 1, title: '양도코리아 2.0 - 양도소득세', w: 1023, h: 767 }, { hwnd: 2, title: '양도코리아 2.0', w: 963, h: 691 }];
+  let typed = ''; // 자리로 넣은 칸(납세자 관리)은 type 뒤 read 로 다시 읽어 맞댐 — 흉내 손은 마지막에 넣은 글을 그 자리 글자로 돌려줌
+  const readBack = (j) => ({ ok: true, lines: [{ words: [{ x: 384, y: 205, t: typed }, { x: 624, y: 205, t: typed }] }] });
   let bad = '';
-  job.ydkRun_ = (j) => { calls.push(j); if (j.op === 'windows') return { ok: true, windows: WINS }; if (j.op === 'fill') return { ok: true, msg: '넣음', got: j.label === bad ? '엉뚱' : String(j.value).replace(/(\d)(?=(\d{3})+$)/g, '$1,') }; return { ok: true, msg: '누름' }; };
+  job.ydkRun_ = (j) => { calls.push(j); if (j.op === 'windows') return { ok: true, windows: WINS }; if (j.op === 'fill') return { ok: true, msg: '넣음', got: j.label === bad ? '엉뚱' : String(j.value).replace(/(\d)(?=(\d{3})+$)/g, '$1,') }; if (j.op === 'type') { typed = j.text; return { ok: true }; } if (j.op === 'read') return readBack(j); return { ok: true, msg: '누름' }; };
   calls = []; const r = job.ydk_autorun_('C1', { partial: true, dryRun: false });
   ok(r.paused === true && r.done.length >= 2 && r.done.every(x => x.ok) && !calls.some(c => c.text === '저장'), '저장 없이 부르면 납세자 칸만 넣고 멈춤(저장 안 누름)');
   calls = []; const rs = job.ydk_autorun_('C1', { partial: true, dryRun: false, save: true });
   const fills = calls.filter(c => c.op === 'fill');
-  ok(rs.ok && rs.done.length === rs.jobs.length && rs.done.every(x => x.ok) && fills.length >= 5 && fills.every(c => c.hwnd === 2) && calls.filter(c => c.text === '저장').length === 2, 'save:true면 끝까지 — 칸 글 맞댐(쉼표 금액도 같다고 봄)·칸은 본 창 위 뜬 창에·납세자·신고서 저장');
+  ok(rs.ok && rs.done.length === rs.jobs.length && rs.done.every(x => x.ok) && fills.length + calls.filter(c => c.op === 'type').length >= 5 && fills.every(c => c.hwnd === 2) && calls.filter(c => c.text === '저장').length === 2, 'save:true면 끝까지 — 칸 글 맞댐(쉼표 금액도 같다고 봄)·칸은 본 창 위 뜬 창에·납세자·신고서 저장');
   bad = '양도가액'; calls = []; const r2 = job.ydk_autorun_('C1', { partial: true, dryRun: false, save: true });
   ok(r2.ok === false && /양도가액/.test(r2.error) && r2.done[r2.done.length - 1].ok === false && r2.stopAt != null, '넣은 칸 글이 다르면 거기서 멈춤');
   ok(job.ydk_autorun_('C1', { partial: true, dryRun: false, save: true, from: r2.stopAt }).done[0].i === r2.stopAt, '멈춘 곳부터 이어서(from)');
-  bad = ''; job.ydkRun_ = (j) => j.op === 'windows' ? { ok: true, windows: WINS } : (j.text === '저장' ? { ok: false, need: 'approval', what: '저장' } : { ok: true, got: j.value });
+  bad = ''; job.ydkRun_ = (j) => j.op === 'windows' ? { ok: true, windows: WINS } : (j.text === '저장' ? { ok: false, need: 'approval', what: '저장' } : (j.op === 'type' ? (typed = j.text, { ok: true }) : (j.op === 'read' ? readBack(j) : { ok: true, got: j.value })));
   const r3 = job.ydk_autorun_('C1', { partial: true, dryRun: false, save: true });
   ok(r3.ok === false && r3.need === 'approval', '[실행]이 필요한 단추를 만나면 멈추고 알림');
+  // 납세자 관리 칸 이름이 그림이라 자리 지도로 — 신규등록 → 안내 창 「확인」 → 칸 눌러 넣고 다시 읽어 맞댐(12-16 실제 창에서 잰 자리)
+  calls = []; job.ydkRun_ = (j) => { calls.push(j); if (j.op === 'windows') return { ok: true, windows: WINS }; if (j.op === 'tap' && j.x === 743) return { ok: true, popup: { hwnd: 9, text: '동일 양도인이 여러번 양도하는 경우 하나의 납세자 코드를 … 확인' } }; if (j.op === 'type') { typed = j.text; return { ok: true }; } if (j.op === 'read') return readBack(j); return { ok: true, got: j.value }; };
+  const rm = job.ydk_autorun_('C1', { partial: true, dryRun: false });
+  const ti = calls.findIndex(c => c.op === 'tap' && c.x === 743);
+  ok(rm.paused && ti > 0 && calls[ti + 1].op === 'open' && calls[ti + 1].hwnd === 9 && calls[ti + 1].text === '확인' && calls.some(c => c.op === 'tap' && c.x === 384 && c.y === 210) && calls.some(c => c.op === 'type' && c.text === '을지문덕' && c.clear) && rm.done.every(x => x.ok), '납세자 관리 — 신규등록·안내 창 확인·성명 칸 자리로 넣고 다시 읽어 맞댐');
+  typed = ''; job.ydkRun_ = (j) => j.op === 'windows' ? { ok: true, windows: WINS } : (j.op === 'type' ? { ok: true } : (j.op === 'read' ? { ok: true, lines: [{ words: [{ x: 384, y: 205, t: '엉뚱한값' }] }] } : { ok: true }));
+  const rw = job.ydk_autorun_('C1', { partial: true, dryRun: false });
+  ok(rw.ok === false && /성명/.test(rw.error) && /다시 읽은 글이 다름/.test(rw.error), '자리로 넣은 칸을 다시 읽어 다르면 멈춤');
+  job.ydkRun_ = (j) => j.op === 'windows' ? { ok: true, windows: [WINS[0], { hwnd: 2, title: '양도코리아 2.0', w: 800, h: 600 }] } : { ok: true };
+  ok(/자리 지도/.test(job.ydk_autorun_('C1', { partial: true, dryRun: false }).error || ''), '창 크기가 자리 지도와 다르면 자리로 누르지 않고 멈춤');
+  ok(job.ydkLooseMatch_('010-0000℃00이', '010-0000-0000').ok && !job.ydkLooseMatch_('김', '을지문덕').ok, '다시 읽은 글 대강 맞댐(글자 읽기 한두 자 틀림 허용)');
   job.ydkRun_ = (j) => j.op === 'windows' ? { ok: true, windows: [] } : { ok: true };
   ok(/창이 없음/.test(job.ydk_autorun_('C1', { partial: true, dryRun: false }).error || ''), '창이 없으면 멈춤');
   ok(job.ydk_nex_({ action: 'autorun', caseId: 'C1', partial: true }).dryRun === true, '넥스 도구 autorun은 기본 dryRun');
