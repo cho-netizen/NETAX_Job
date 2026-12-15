@@ -168,7 +168,15 @@ function ydkNorm_(s) { return String(s == null ? '' : s).replace(/[\s,\-.]/g, ''
 //  양도 「납세자 관리」: 칸 이름(성명·주민등록번호·전화번호 등)이 그림이라 fill(label)이 못 찾음 → 칸 가운데를 눌러(tap) 넣고(type) 그 줄을 다시 읽어 맞댐
 var YDK_SCREEN_MAP_ = {
   '납세자 관리': { w: 963, h: 691, 신규등록: { x: 743, y: 95 },
-    fields: { 성명: { x: 384, y: 210 }, 주민등록번호: { x: 624, y: 210, secret: true }, 전화번호: { x: 384, y: 290 }, 전자우편: { x: 624, y: 290 }, 홈택스ID: { x: 864, y: 290 } } }
+    fields: { 성명: { x: 384, y: 210 }, 주민등록번호: { x: 624, y: 210, secret: true }, 전화번호: { x: 384, y: 290 }, 전자우편: { x: 624, y: 290 }, 홈택스ID: { x: 864, y: 290 } } },
+  // 양도 신고서 창(제목 「【양도코리아】 이름 ▶ 자산 ▶ …」, 1020×772) — 12-16 화면을 찍어 맞댐. 칸에 넣은 값은 다른 탭(양도계산명세)으로 넘어갈 때 저장됨(넣고 바로 닫으면 안 남음).
+  //  마감된 신고서(오른쪽 위 빨간 「마감」)는 칸이 안 옮겨져 첫 칸에 들어감 → 마감해제(「지방세 신고서」 탭 「메모 및 마감」 오른쪽 초록 그림 단추)는 세무사님 [실행] 뒤에만
+  //  취득가액·필요경비는 칸에 바로 넣어도 남음(옆 「…」 상세 창은 항목별 명세 — 상세 창에 넣고 「저장」하면 칸 합계가 바뀜)
+  '신고서(양도)': { w: 1020, h: 772, tabY: 63, tabs: { 구분: 44, 환산정보: 95, 건물기준시가계산서: 190, 양도계산명세: 298, '양도세 신고서': 382, '지방세 신고서': 472, '인쇄 및 전자신고': 575 },
+    fields: { 양도일자: { x: 221, y: 198 }, 양도가액: { x: 549, y: 198 }, 취득일자: { x: 221, y: 278 }, 취득가액: { x: 221, y: 430 }, 필요경비: { x: 549, y: 430 }, 전용면적: { x: 221, y: 542 }, 토지면적: { x: 549, y: 542 }, 공용면적: { x: 221, y: 582 } },
+    radios: { 등기여부: { 등기: { x: 870, y: 272 }, 미등기: { x: 942, y: 272 } }, 비사업용토지여부: { 아니오: { x: 870, y: 311 }, 예: { x: 944, y: 311 } } },
+    // 그림 단추(글자 읽기에 안 잡히거나 이름 없는 「…」) — 누르면 따로 창이 뜸. 저장 단추는 그 창 안에 있음
+    buttons: { 비과세주택여부: { x: 988, y: 188 }, 주택수및과세특례: { x: 988, y: 230 }, 취득원인: { x: 621, y: 370 }, 취득가액상세: { x: 292, y: 432 }, 필요경비상세: { x: 621, y: 432 }, 감면내용: { x: 988, y: 432 }, 마감해제: { x: 968, y: 393, tab: '지방세 신고서', approval: true }, 마감저장: { x: 908, y: 393, tab: '지방세 신고서', approval: true }, 일괄출력: { x: 836, y: 108, tab: '인쇄 및 전자신고' }, 전자신고오류확인: { x: 940, y: 108, tab: '인쇄 및 전자신고' }, 전자신고파일작성: { x: 921, y: 677, tab: '인쇄 및 전자신고', approval: true }, 원격접속: { x: 66, y: 741, never: true } } }
 };
 // 그냥 알리는 안내 창(누르면 닫힘) — 「확인」을 눌러 넘어감. 마감·전자신고·지우기를 묻는 창은 여기 없음(손 프로그램 문이 따로 막음)
 var YDK_NOTICE_RE_ = /동일 양도인이 여러번|저장하기를\s*눌러|저장하기를 들려/;
@@ -183,7 +191,8 @@ function ydk_autorun_(caseId, opts) {
   var plan = ydk_plan_(caseId); if (!plan || !plan.ok) return plan || { ok: false, error: '차례표를 만들지 못함' };
   if (plan.missing.length && !opts.partial) return { ok: false, need: 'missing', missing: plan.missing, note: '빈 값·서류로 확정 안 된 값이 있어 시작하지 않음 — 세무사님께 묶어 여쭙거나 partial:true(있는 값만 넣기)' };
   var jobs = [], manual = [], lastScreen = '';
-  var endGroup = function () { if (/^납세자 관리/.test(lastScreen)) jobs.push(opts.save ? { op: 'open', win: '__dialog', text: '저장', wait: 2500, why: lastScreen + ' 저장' } : { op: 'stop', why: lastScreen + ' 칸을 넣음 — 화면을 읽어 맞으면 save:true 로 저장하고 이어서' }); };
+  var endGroup = function () { if (/^신고서/.test(lastScreen)) { var sm = YDK_SCREEN_MAP_['신고서(양도)']; jobs.push({ op: 'tap', win: '__dialog', map: '신고서(양도)', x: sm.tabs['양도계산명세'], y: sm.tabY, wait: 2500, why: lastScreen + ' 칸을 남기려고 「양도계산명세」 탭으로 넘김(넘어갈 때 저장됨)' }); }
+    if (/^납세자 관리/.test(lastScreen)) jobs.push(opts.save ? { op: 'open', win: '__dialog', text: '저장', wait: 2500, why: lastScreen + ' 저장' } : { op: 'stop', why: lastScreen + ' 칸을 넣음 — 화면을 읽어 맞으면 save:true 로 저장하고 이어서' }); };
   plan.steps.forEach(function (s) {
     if (s.screen === '안내') { manual.push(s); return; }
     var grp = String(s.screen).split(' › ')[0]; // 「납세자 관리 › 주소 찾기」는 같은 납세자 관리 창
@@ -196,15 +205,19 @@ function ydk_autorun_(caseId, opts) {
       }
     }
     lastScreen = grp;
-    var mapF = /^납세자 관리/.test(grp) && YDK_SCREEN_MAP_['납세자 관리'].fields[s.field];
+    var sheetM = /^신고서/.test(grp) && YDK_SCREEN_MAP_['신고서(양도)'];
+    var mapF = /^납세자 관리/.test(grp) ? YDK_SCREEN_MAP_['납세자 관리'].fields[s.field] : (sheetM ? sheetM.fields[s.field] : null);
+    var rad = sheetM && sheetM.radios[s.field] && sheetM.radios[s.field][String(s.value)];
     if (s.field === '자산 단추') jobs.push({ op: 'open', win: '양도소득세', text: String(s.value), wait: 2500, why: '자산 단추 ' + s.value, note: s.note || '' });
-    else if (s.how === 'fill' && mapF) jobs.push({ op: 'put', win: '__dialog', map: '납세자 관리', at: { x: mapF.x, y: mapF.y }, secret: !!mapF.secret, value: String(s.value), why: s.screen + ' › ' + s.field, path: s.path });
+    else if (rad) jobs.push({ op: 'tap', win: '__dialog', map: '신고서(양도)', x: rad.x, y: rad.y, wait: 600, why: s.screen + ' › ' + s.field + ' ' + s.value, path: s.path });
+    else if ((s.how === 'fill' || mapF) && mapF) jobs.push({ op: 'put', win: '__dialog', map: sheetM ? '신고서(양도)' : '납세자 관리', at: { x: mapF.x, y: mapF.y }, secret: !!mapF.secret, value: String(s.value), why: s.screen + ' › ' + s.field, path: s.path });
     else if (s.how === 'fill') jobs.push({ op: 'fill', win: '__dialog', label: s.field, value: String(s.value), check: true, why: s.screen + ' › ' + s.field, path: s.path });
     else if (s.how === 'pick') jobs.push({ op: 'pick', win: '__dialog', label: s.field, option: String(s.value), why: s.screen + ' › ' + s.field, path: s.path });
     else manual.push(s);
   });
   endGroup();
-  if (opts.save) jobs.push({ op: 'open', win: '__dialog', text: '저장', wait: 2500, why: '신고서 저장' });
+  // 신고서 창은 「저장」 단추가 따로 없음 — endGroup 이 「양도계산명세」 탭으로 넘겨 남김(12-16 실제 창: 탭을 넘긴 뒤 닫아도 값이 남고, 넘기지 않고 닫으면 안 남음)
+  if (opts.save && !/^신고서/.test(lastScreen)) jobs.push({ op: 'open', win: '__dialog', text: '저장', wait: 2500, why: '신고서 저장' });
   var out = { ok: true, caseId: caseId, dryRun: opts.dryRun !== false, jobs: jobs, manual: manual, done: [], gaps: plan.gaps };
   if (out.dryRun) { out.note = '일감 ' + jobs.length + '개·손으로 남길 것 ' + manual.length + '개 — dryRun:false 로 부르면 손 프로그램이 차례대로 함'; return out; }
   var t0 = Date.now();
@@ -228,7 +241,7 @@ function ydk_autorun_(caseId, opts) {
         var rd = ydkRun_({ op: 'read', hwnd: win.hwnd, scale: 3, lines: true, y0: j.at.y - 18, y1: j.at.y + 10 }) || {};
         var got = (rd.lines || []).map(function (l) { return (l.words || []).filter(function (w) { return w.x >= j.at.x - 64 && w.x <= j.at.x + 62 && w.y >= j.at.y - 18 && w.y <= j.at.y + 10; }).map(function (w) { return w.t; }).join(''); }).join('');
         var mt = ydkLooseMatch_(got, j.value);
-        r = { ok: mt.ok, msg: mt.ok ? ('넣음' + (mt.loose ? '(글자 읽기로 대강 맞음 — 화면 확인)' : '')) : '넣은 뒤 다시 읽은 글이 다름(넣을 값 ' + j.value.length + '자)', got: j.secret ? '' : got };
+        r = { ok: mt.ok, msg: mt.ok ? ('넣음' + (mt.loose ? '(글자 읽기로 대강 맞음 — 화면 확인)' : '')) : '넣은 뒤 다시 읽은 글이 다름(넣을 값 ' + j.value.length + '자)' + (j.map === '신고서(양도)' ? ' — 마감된 신고서면 칸이 안 옮겨져 첫 칸(양도일자)에 들어감: 오른쪽 위 빨간 「마감」 표시를 보고 마감해제는 세무사님 [실행] 뒤에' : ''), got: j.secret ? '' : got };
       }
     } else {
       var job = { op: j.op, hwnd: win.hwnd };
