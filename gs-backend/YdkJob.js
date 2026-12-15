@@ -222,7 +222,8 @@ function ydk_autorun_(caseId, opts) {
     if (j.op === 'put') {
       // 칸 가운데를 누르고 → 그 줄 글을 바꿔 넣고 → 그 칸 둘레를 글자 읽기로 다시 읽어 맞댐
       r = ydkRun_({ op: 'tap', hwnd: win.hwnd, x: j.at.x, y: j.at.y }) || { ok: false, error: '답 없음' };
-      if (r.ok !== false) r = ydkRun_({ op: 'type', hwnd: win.hwnd, text: j.value, clear: true }) || { ok: false, error: '답 없음' };
+      // [12-16] type 에도 x·y — 손 2026-12-16a 부터는 같은 차례 안에서 그 칸을 다시 누르고 넣음(신고서 창은 앞으로 올 때마다 커서를 첫 칸으로 돌림). 옛 손은 x·y 를 모름 → 앞의 tap 그대로
+      if (r.ok !== false) r = ydkRun_({ op: 'type', hwnd: win.hwnd, text: j.value, clear: true, x: j.at.x, y: j.at.y }) || { ok: false, error: '답 없음' };
       if (r.ok !== false) {
         var rd = ydkRun_({ op: 'read', hwnd: win.hwnd, scale: 3, lines: true, y0: j.at.y - 18, y1: j.at.y + 10 }) || {};
         var got = (rd.lines || []).map(function (l) { return (l.words || []).filter(function (w) { return w.x >= j.at.x - 64 && w.x <= j.at.x + 62 && w.y >= j.at.y - 18 && w.y <= j.at.y + 10; }).map(function (w) { return w.t; }).join(''); }).join('');
