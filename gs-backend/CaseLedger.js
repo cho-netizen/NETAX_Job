@@ -1374,10 +1374,18 @@ function ledgerQWrite0_(caseId, rem, dec, o) {
       // 1) GAS가 더는 묻지 않는 질문(이번 목록에 없고 결정도 없음)은 줄에서 뗀다 — 그 질문이 세운 물음이면 거둔다
       if (!o.partial) Object.keys(L.rows).forEach(function (p) {
         const r = L.rows[p]; if (!r.qs) return;
-        Object.keys(r.qs).forEach(function (id) { if (!want[id] && !(r.qd && r.qd[id] && r.qd[id].d) && !(dec && dec[id] && dec[id].d)) { delete r.qs[id]; out.removed++; } });
+        // [2026-12-15 실사건] 넥스가 「보류」로 둔 것(세무사님 결정 아님)은 GAS가 그 물음을 더는 세우지 않으면 함께 거둔다 — 예전엔 영영 「보류」로 남아 넥스가 같은 물음을 되풀이했다
+        const nexHold = function (x) { return !!(x && x.d === '보류' && /^🤖 넥스/.test(String(x.note || ''))); };
+        Object.keys(r.qs).forEach(function (id) {
+          if (want[id]) return;
+          const qd0 = r.qd && r.qd[id], dc0 = dec && dec[id];
+          if ((qd0 && qd0.d && !nexHold(qd0)) || (dc0 && dc0.d && !nexHold(dc0))) return;
+          delete r.qs[id]; out.removed++;
+          if (qd0 && nexHold(qd0)) { delete r.qd[id]; if (!Object.keys(r.qd).length) { delete r.qd; delete r.qdState; } }
+        });
         if (Object.keys(r.qs).length) return;
         delete r.qs;
-        if (r.qAsk && /^(물어볼것|증빙받을것)$/.test(r.state)) {
+        if (r.qAsk && /^(물어볼것|증빙받을것)$/.test(r.state) || (r.qAsk && r.state === '보류' && !r.qd)) {
           const back = ledgerQBack_(r);
           if (back) { r.state = back.state; r.ask = ''; r.cands = []; }
           else if (!r.qd || !Object.keys(r.qd).length) { delete L.rows[p]; return; }

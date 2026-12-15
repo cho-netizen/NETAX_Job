@@ -20382,6 +20382,7 @@ function cpNexQuestionWake_(c, opt) {
   const system = caseProcAiNexBase_() + '\n\n[넥스 물음 풀기 — GAS 도구가 서류를 읽고 못 정한 것(넥스 차례)을 네가 먼저 본다(세무사님이 부르신 것이 아님)]\n'
     + '- 할 일: 아래 물음마다 ① 서류 역할(doc:…role)이면 그 파일을 file_read로 읽고 무슨 서류인지 정해 case_ledger do=set path=그 칸 value=역할 이름(' + LEDGER_DOC_ROLES_.join('·') + ' 중 하나, 어디에도 안 맞으면 "기타") file=그 파일 quote=근거 문구로 적는다 ② 계산기 칸이면 폴더 서류(case_files → file_read)에서 값을 찾아 case_ledger do=set(file·page·quote 필수)으로 적는다 ③ 적어서 풀린 물음·서류끼리 모순 등 네가 판단해 풀 수 있는 물음은 close_question(itemIds, decision done, note 근거 한 줄)으로 닫는다.\n'
     + '- 서류로도 못 정하는 것(세무사님 말씀이 있어야 하는 것·고객에게 받아야 하는 서류)만 case_ledger do=ask path=그 칸 label question group(같은 항목끼리 한 묶음 이름: 서류·양도인·양도계약·자산·취득·안분·특례·비용·증여·상속·자문 쟁점) needDoc(서류를 받아야 하면 true)으로 세무사님 차례로 넘긴다 — 낱개로 흩뿌리지 말고 같은 항목은 한 물음에 묶어 쓴다.\n'
+    + '- [2026-12-15] 「어느 물건·어느 거래 것인가」를 묻는 물음은 파일 이름이 아니라 서류에 적힌 주소·과세물건(맨 아래 사건 형편의 「GAS가 서류에서 읽은 물건 주소」, 없으면 file_read로 그 서류)으로 가른다. 양도 물건 주소와 다르면 「다른 물건(주소) 것 — 이번 양도와 무관」으로 close_question 한다. 서류를 읽지 않고 세무사님께 넘기지 않는다. 장부에 확정된 칸은 다시 묻지 않는다.\n'
     + '- 세무사님이 정한 값은 바꾸지 않는다. 추측으로 값을 적지 않는다(근거 문구 없으면 적지 말고 넘긴다). 모든 글은 한국어, 개인정보(주민번호 뒷자리·계좌)는 적지 않는다.\n'
     + '- 끝나면 questions_done으로 마친다(닫은 수·적은 수·넘긴 묶음 수·세무사님께 한 줄).';
   const first = '사건: ' + String(c.사건명 || c.고객명 || '') + ' (' + (CASEPROC_TAX_LABEL_[c.세목] || c.세목 || '') + ' · ' + (c.업무유형 || '') + ')\n넥스 차례 물음(' + pend.length + '개):\n' + pend.map(function (it, i) { return (i + 1) + '. [' + (it.group || '') + '] ' + it.id + ' | 칸 ' + (it.path || '') + ' | ' + caseProcAiCut_(it.text, 220); }).join('\n')
@@ -24263,7 +24264,28 @@ function tc_ruleTransferFactsRaw_(body) {
     if (sureO) { txs[0].transferExpensesOnly = (txs[0].transferExpensesOnly || 0) + o.amount; evidence.push('양도비용: 신고서 작성비용 ' + o.amount.toLocaleString('ko-KR') + '원(' + o.file + ', 이 사무소 수수료 — 시행령 §163⑤1호)'); }
   });
   if (txs.length >= 2) officeFees.forEach(function (o) { expCands.push({ kind: '양도', label: '양도소득세 신고서 작성비용(이 사무소 수수료, 시행령 §163⑤1호)', amount: o.amount, date: o.date, file: o.file, sure: false, note: '거래가 ' + txs.length + '건이라 어느 거래 신고 수수료인지 확인' + (filingCase ? '' : ' · 신고 사건이 아님 — 상담료면 빼세요') }); });
-  if (txs.length !== 1 && acqs.length + lawyers.length) evidence.push('취득세·법무사 서류 ' + (acqs.length + lawyers.length) + '건은 어느 거래 것인지 규칙으로 확정 못 해 체크하지 않음(항목표에는 넣음) — 직접 확인');
+  // [2026-12-15 실사건 세무사님 "제출되었거나 확보된 파일로부터 정보를 제대로 익숙하지 못하고 … 질문을 하고 있다"] 거래가 하나가 아니어도
+  //  GAS가 이미 읽은 서류 주소(취득세 과세물건·법무사 정산서 소재지)를 양도 물건 주소와 맞대어 가른다 — 예전엔 통째로 「확정 못 해 — 직접 확인」 물음만 세워
+  //  넥스·세무사님께 「어느 호실 것이냐」를 되물었다(서류에 오피스텔 호실이 이미 읽혀 있었음). 다른 물건이 분명한 것(주소 낱말이 하나도 안 겹침)만 빼고, 나머지만 묻는다.
+  if (txs.length !== 1 && acqs.length + lawyers.length) {
+    var trLocs = [];
+    txs.forEach(function (t) { if (t.assetLocation) trLocs.push(String(t.assetLocation)); });
+    contracts.forEach(function (k) { if (k.r && k.r.소재지 && (k.role === 'seller' || (!k.role && tcNameIn_(k.r.매도인, names)))) trLocs.push(String(k.r.소재지)); });
+    var cfDocs = acqs.map(function (a) { return { file: a.file, loc: String(a.r.과세물건 || '') }; }).concat(lawyers.map(function (l) { return { file: l.file, loc: String(l.r.소재지 || '') }; }));
+    var cfOther = [], cfSame = [], cfUnknown = [];
+    cfDocs.forEach(function (d) {
+      var kd = tcLocKey_(d.loc);
+      if (!d.loc || kd.length < 2 || !trLocs.length) { cfUnknown.push(d); return; }
+      if (trLocs.some(function (x) { return tcLocSame_(d.loc, x); })) { cfSame.push(d); return; }
+      var shares = trLocs.some(function (x) { var kx = tcLocKey_(x); return kd.some(function (w) { return kx.indexOf(w) !== -1; }); });
+      (shares ? cfUnknown : cfOther).push(d);
+    });
+    var cfLocs = function (arr) { var u = []; arr.forEach(function (d) { var s = d.loc.replace(/\s+/g, ' ').trim().slice(0, 40); if (s && u.indexOf(s) === -1) u.push(s); }); return u.slice(0, 3).join(' / '); };
+    var cfFiles = function (arr) { return arr.slice(0, 6).map(function (d) { return d.file; }).join(', ') + (arr.length > 6 ? ' 외 ' + (arr.length - 6) + '건' : ''); };
+    if (cfOther.length) evidence.push('취득세·법무사 서류 ' + cfOther.length + '건은 다른 물건(' + cfLocs(cfOther) + ') 것 — 서류 주소가 양도 물건(' + trLocs[0].slice(0, 40) + ')과 겹치지 않아 이번 양도의 비용에 넣지 않음(' + cfFiles(cfOther) + ')');
+    if (cfSame.length) evidence.push('취득세·법무사 서류 ' + cfSame.length + '건은 서류 주소가 양도 물건(' + trLocs[0].slice(0, 40) + ')과 같음 — 거래가 하나로 정해지지 않아 체크하지 않음(항목표에는 넣음, ' + cfFiles(cfSame) + ')');
+    if (cfUnknown.length) evidence.push('취득세·법무사 서류 ' + cfUnknown.length + '건은 ' + (trLocs.length ? '서류 주소가 안 읽혔거나 양도 물건 주소와 일부만 겹쳐' : '양도 물건 주소를 서류에서 못 찾아') + ' 어느 거래 것인지 규칙으로 확정 못 해 체크하지 않음(항목표에는 넣음, ' + cfFiles(cfUnknown) + ') — 직접 확인');
+  }
   // [2026.10.15 1단계 ①②] 거래가 하나로 정해지지 않으면(0건·여러 건) 비용 서류를 말없이 버리지 않고 후보로(체크 안 함) — 고객Z 사건: 재결 대응 법무법인 수수료·보상 컨설팅 세금계산서가 사라졌다
   if (txs.length !== 1) {
     var seenM = {};
