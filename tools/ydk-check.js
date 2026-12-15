@@ -54,6 +54,29 @@ ok(/없는 함수/.test(link('ydk_hand_', [{}]).error || ''), '목록 밖 함수
 ok(link('ydk_put_', [{ op: 'click', hwnd: 1 }]).r.ok === false, '누르기 일감 거절');
 ok(link('ydk_put_', [{ op: 'keys', hwnd: 1 }]).r.ok === false, '글쇠 일감 거절');
 ok(link('ydk_put_', [{ op: 'read' }]).r.ok === false, '창 번호 없는 읽기 거절');
+// [12-15] 넥스가 부리는 동작 — 문(원격·결제·비밀번호는 늘 안 누름 / 마감·전자신고 파일·지우기는 [실행] 표가 있어야)
+const putR = (j) => link('ydk_put_', [j]).r;
+ok(putR({ op: 'open', hwnd: 5, text: '원격접속' }).ok === false, '원격접속은 누르지 않음');
+ok(putR({ op: 'open', hwnd: 5, text: '마감저장' }).need === 'approval', '마감저장은 [실행] 표 없으면 멈춤');
+ok(putR({ op: 'open', hwnd: 5, text: '전자신고 파일 작성하기' }).need === 'approval', '전자신고 파일 만들기는 [실행] 표 없으면 멈춤');
+ok(putR({ op: 'open', hwnd: 5, text: '삭제' }).need === 'approval', '지우기는 [실행] 표 없으면 멈춤');
+ok(putR({ op: 'open', hwnd: 5, text: '양도세 신고서' }).ok === true, '탭 누르기는 넥스가 바로');
+ok(putR({ op: 'open', hwnd: 5, text: '저장' }).ok === true, '저장은 넥스가 바로(계산·저장은 넥스 몫)');
+ok(putR({ op: 'fill', hwnd: 5, label: '비밀번호', value: '1' }).ok === false, '비밀번호 칸에는 넣지 않음');
+ok(putR({ op: 'fill', hwnd: 5, value: '1' }).ok === false, '칸 이름 없는 fill 거절');
+ok(putR({ op: 'tap', hwnd: 5, x: 3 }).ok === false, '자리 하나 빠진 tap 거절');
+ok(putR({ op: 'key', hwnd: 5, key: 'F4' }).ok === false, '정해진 글쇠 밖 거절');
+ok(putR({ op: 'pick', hwnd: 5, option: '해당없음' }).ok === false, '칸·자리 없는 pick 거절');
+ok(putR({ op: 'open', hwnd: 5, text: '마감저장', ticket: 'ya' + '0'.repeat(20) }).ok === false, '없는 [실행] 표 거절');
+const ap = link('ydk_approve_', [{ text: '마감저장', what: '시험' }]).r;
+ok(ap.ok && /^ya[0-9a-f]{20}$/.test(ap.ticket), '[실행] 표 만들기');
+ok(link('ydk_approve_', [{ text: '원격접속' }]).r.ok === false, '원격접속은 [실행] 표도 안 만듦');
+ok(putR({ op: 'open', hwnd: 5, text: '마감저장', ticket: ap.ticket }).ok === true, '[실행] 표가 있으면 마감저장 일감 걸림');
+ok(putR({ op: 'open', hwnd: 5, text: '마감저장', ticket: ap.ticket }).ok === false, '[실행] 표는 한 번만');
+const tq = hand({ action: 'ydk_take' }).jobs; const tm = tq.filter((j) => j.text === '마감저장')[0];
+ok(tm && tm.approved === true && tm.aptext === '마감저장' && !('ticket' in tm), '손에는 approved·aptext 만 넘기고 표 번호는 안 넘김');
+const tf = tq.filter((j) => j.op === 'fill')[0];
+ok(!tf, '거절된 fill 은 일감에 안 들어감');
 ok(link('ydk_put_', [{ op: 'read', hwnd: -3 }]).r.ok === false, '음수 창 번호 거절');
 // 손 입구
 ok(hand({ action: 'ydk_take', key: 'short' }).error === '열쇠가 없음', '모양 틀린 손 열쇠 거절');
@@ -139,12 +162,76 @@ ok(rOff.ok && rOff.hwnd === 222 && started === 1, '꺼져 있을 때 read 는 �
 ydkOff = true;
 const stOn = job.ydk_nex_({ action: 'start' });
 ok(stOn.ok && started === 2, 'start 로 켬');
+const fl = job.ydk_nex_({ action: 'fill', win: '양도', label: '양도가액', value: '600000000', tab: true });
+ok(fl.ok && fl.window.hwnd === 111, 'fill — 칸 이름·값을 손에 넘김');
+const nd = job.ydk_nex_({ action: 'open', win: '양도', text: '마감저장' });
+ok(nd.ok === false && nd.need === 'approval', '넥스 도구로 마감저장은 멈추고 카드로 보냄');
+const pa = job.ydk_pressApproved_({ text: '마감저장', what: '시험', win: '양도' });
+ok(pa && pa.ok === true && pa.hwnd === 111, '세무사님 [실행] → 표 만들고 그 누르기 한 번');
+ok(job.ydk_dispatch_({ action: 'ydk_press', text: '마감저장', win: '없는창' }).ok === false, '[실행] 때 창이 없으면 알림');
+
+// ---- 홈택스 파일 올리기(htx_upload) — 경로 만들기·세무관청 서버 일감 ----
+{
+  const calls = [];
+  job.govRemote_ = function (fn, a) { calls.push([fn, a]); if (fn === 'htx_put_') return { ok: true, id: 'h1' }; if (fn === 'htx_wait_') return { ok: true, read: { uploaded: ['a.enc'] } }; };
+  const u = job.ydk_htxUpload_({ files: [{ enc: '양도_윤길동.enc' }], near: '파일선택', menu: '0405050000' });
+  ok(u.ok === true && calls[0][0] === 'htx_put_' && calls[0][1][0].files[0] === 'C:\\ERSDATA\\양도_윤길동.enc' && calls[0][1][0].op === 'upload', '전자신고 파일 → C:\\ERSDATA 경로로 일감');
+  ok(job.ydk_htxUpload_({ files: [{ enc: '..\\x' }] }).ok === false || calls[calls.length - 2][1][0].files[0] === 'C:\\ERSDATA\\x', '경로 넘기 못 함(이름만 씀)');
+  ok(job.ydk_htxUpload_({ files: [] }).ok === false, '파일 없으면 거절');
+  const gov = fs.readFileSync(path.join(ROOT, 'gs-gov', 'HometaxGov.js'), 'utf8');
+  const m = /var HTX_UP_OK_ = (\/.*\/);/.exec(gov); const re = m && eval(m[1]);
+  ok(re && re.test('C:\\ERSDATA\\a.enc') && re.test('J:\\내 드라이브\\고객사건\\홍길동_양도\\보고서\\검토서.pdf') && !re.test('C:\\Windows\\x.dll') && !re.test('C:\\ERSDATA\\..\\x'), '세무관청 서버가 올릴 수 있는 파일 자리만 받음');
+  ok(/upload: '나'/.test(gov), '세무관청 서버 동작에 upload');
+}
+
+// ---- 장부 → 칸 짝 표(plan) ----
+{
+  job.ledgerLoad_ = () => ({ rows: { 'seller.name': { v: '을지문덕', state: '확정', src: { kind: '서류', file: '등본.pdf' } }, 'seller.regNo': { v: '주민번호-시험값', state: '추정', src: { kind: '넥스' } }, 'seller.address': { v: '서울 종로구 세종대로 209', state: '확정', src: { kind: '서류' } }, 'c0.date': { v: '2026-08-27', state: '확정', src: { kind: '서류' } } } });
+  job.ledgerCalcState_ = () => ({ state: { transferSellers: [{ name: '을지문덕', regNo: '주민번호-시험값', address: '서울 종로구 세종대로 209' }], transferContracts: [{ id: 'trc_c1', date: '2026-08-27', totalPrice: 600000000, totalExpenseItems: [{ label: '중개수수료', amount: 3000000 }] }], transferAssets: [{ id: 'a', transferContractId: 'trc_c1', assetType: 'house', assetKind: 'land_building', assetLocation: '서울 종로구 세종로 1 ○○아파트', acquisitionDate: '2019-03-20', acquisitionPrice: 400000000, acquisitionExpenseItems: [{ label: '취득세', amount: 4000000 }] }] }, gaps: [] });
+  const p = job.ydk_plan_('C1');
+  const f = (n) => p.steps.find(s => s.field === n);
+  ok(p.ok && f('양도가액').value === 600000000 && f('취득일자').value === '2019-03-20' && f('자산 단추').value === '아파트' && f('필요경비').value === 7000000, '장부 → 양도코리아 칸(양도가액·취득일자·자산 단추·필요경비)');
+  ok(!f('주민등록번호') && p.missing.some(m => m.field === '주민등록번호' && /서류로 확정되지 않은/.test(m.why)), '서류로 확정 안 된 주민번호는 넣지 않고 여쭐 것으로');
+  job.ledgerLoad_ = () => ({ rows: { 'seller.regNo': { v: '주민번호-시험값', state: '확정', src: { kind: '서류', file: '등본.pdf' } } } });
+  ok(job.ydk_plan_('C1').steps.some(s => s.field === '주민등록번호'), '서류로 확정된 주민번호는 넣음');
+  ok(job.ydk_plan_('').ok === false, '사건 ID 없으면 거절');
+}
+
+// ---- GAS 차례표 실행기(autorun) — 12-16 「양코를 부리는것은 gas만으로도 대부분 가능할 것으로 보인다」 ----
+{
+  const keep = job.ydkRun_;
+  job.ledgerLoad_ = () => ({ rows: { 'seller.name': { v: '을지문덕', state: '확정', src: { kind: '서류', file: '등본.pdf' } }, 'seller.regNo': { v: '주민번호-시험값', state: '추정', src: { kind: '넥스' } } } });
+  const m = job.ydk_autorun_('C1', {});
+  ok(m.ok === false && m.need === 'missing' && m.missing.length, '빈 값이 있으면 시작하지 않고 여쭐 것을 돌려줌');
+  let calls = []; job.ydkRun_ = (j) => { calls.push(j); return { ok: true }; };
+  const d = job.ydk_autorun_('C1', { partial: true });
+  ok(d.dryRun && calls.length === 0 && d.jobs.some(j => j.op === 'open' && j.text === '납세자 관리') && d.jobs.some(j => j.op === 'fill' && j.label === '양도가액') && d.jobs.some(j => j.op === 'open' && j.text === '아파트') && !d.jobs.some(j => j.text === '저장'), 'dryRun은 일감 목록만(손에 안 보냄·저장 없음)');
+  const WINS = [{ hwnd: 1, title: '양도코리아 2.0 - 양도소득세' }, { hwnd: 2, title: '양도코리아 2.0' }];
+  let bad = '';
+  job.ydkRun_ = (j) => { calls.push(j); if (j.op === 'windows') return { ok: true, windows: WINS }; if (j.op === 'fill') return { ok: true, msg: '넣음', got: j.label === bad ? '엉뚱' : String(j.value).replace(/(\d)(?=(\d{3})+$)/g, '$1,') }; return { ok: true, msg: '누름' }; };
+  calls = []; const r = job.ydk_autorun_('C1', { partial: true, dryRun: false });
+  ok(r.paused === true && r.done.length >= 2 && r.done.every(x => x.ok) && !calls.some(c => c.text === '저장'), '저장 없이 부르면 납세자 칸만 넣고 멈춤(저장 안 누름)');
+  calls = []; const rs = job.ydk_autorun_('C1', { partial: true, dryRun: false, save: true });
+  const fills = calls.filter(c => c.op === 'fill');
+  ok(rs.ok && rs.done.length === rs.jobs.length && rs.done.every(x => x.ok) && fills.length >= 5 && fills.every(c => c.hwnd === 2) && calls.filter(c => c.text === '저장').length === 2, 'save:true면 끝까지 — 칸 글 맞댐(쉼표 금액도 같다고 봄)·칸은 본 창 위 뜬 창에·납세자·신고서 저장');
+  bad = '양도가액'; calls = []; const r2 = job.ydk_autorun_('C1', { partial: true, dryRun: false, save: true });
+  ok(r2.ok === false && /양도가액/.test(r2.error) && r2.done[r2.done.length - 1].ok === false && r2.stopAt != null, '넣은 칸 글이 다르면 거기서 멈춤');
+  ok(job.ydk_autorun_('C1', { partial: true, dryRun: false, save: true, from: r2.stopAt }).done[0].i === r2.stopAt, '멈춘 곳부터 이어서(from)');
+  bad = ''; job.ydkRun_ = (j) => j.op === 'windows' ? { ok: true, windows: WINS } : (j.text === '저장' ? { ok: false, need: 'approval', what: '저장' } : { ok: true, got: j.value });
+  const r3 = job.ydk_autorun_('C1', { partial: true, dryRun: false, save: true });
+  ok(r3.ok === false && r3.need === 'approval', '[실행]이 필요한 단추를 만나면 멈추고 알림');
+  job.ydkRun_ = (j) => j.op === 'windows' ? { ok: true, windows: [] } : { ok: true };
+  ok(/창이 없음/.test(job.ydk_autorun_('C1', { partial: true, dryRun: false }).error || ''), '창이 없으면 멈춤');
+  ok(job.ydk_nex_({ action: 'autorun', caseId: 'C1', partial: true }).dryRun === true, '넥스 도구 autorun은 기본 dryRun');
+  job.ydkRun_ = keep;
+}
 
 // ---- Code.js·Federation.js 맞물림 ----
 const code = fs.readFileSync(path.join(ROOT, 'gs-backend', 'Code.js'), 'utf8');
 ok(/body\.action === '__ydklink'[^\n]*ydkLinkEntry_/.test(code), 'job doPost 에 __ydklink 입구');
 ok(/name: 'yangdo_korea'/.test(code) && /block\.name === 'yangdo_korea'/.test(code), '넥스 도구 정의·처리부');
 ok(/넥스 도구 「양도코리아」/.test(fs.readFileSync(path.join(ROOT, 'gs-backend', 'Federation.js'), 'utf8')), '소통 이음매 줄');
+ok(/yangdo_press: \{ gas: 'ydk_press'/.test(code) && /YDK_ACTIONS_\.indexOf\(body\.action\)[^\n]*\n[^\n]*ydk_dispatch_/.test(code.replace(/\r/g, '')), 'Code.js 카드·[실행] 입구');
 ok(!/hometax|htx_/.test(fs.readFileSync(path.join(ROOT, 'gs-ydk', 'Ydk.js'), 'utf8').replace(/\/\/[^\n]*/g, '')), '양도코리아 서버 코드에 홈택스 코드가 섞이지 않음');
 
 console.log((fail ? '✗' : '✓') + ' 양도코리아 도구 흉내 시험 — 통과 ' + pass + ' · 실패 ' + fail);

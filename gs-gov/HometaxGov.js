@@ -14,7 +14,9 @@ var HTX_KEYS_ = 'HTX_KEY_OK';  // 확인된 커넥터 열쇠 지문(스크립트
 var HTX_LAST_ = 'HTX_LAST';    // 마지막으로 커넥터가 다녀간 때·홈택스 상태
 var HTX_AP_TTL_ = 600;         // 승인 표 10분
 var HTX_DICT_URL_ = 'https://job.netax.kr/app/hometax-screens.json';
-var HTX_OPS_ = { status: '가', menu: '가', open: '가', read: '가', fill: '나', press: '다' };
+var HTX_OPS_ = { status: '가', menu: '가', open: '가', read: '가', fill: '나', upload: '나', press: '다' }; // upload = 파일 칸에 PC 파일 넣기(제출은 press) — 12-15 양도코리아 전자신고 파일·첨부서류
+// 올릴 수 있는 파일 — 양도코리아 전자신고 파일(C:\ERSDATA)과 드라이브 고객사건 폴더 파일만(다른 PC 파일은 거절)
+var HTX_UP_OK_ = /^(C:\\ERSDATA\\[^\\\/:*?"<>|]{1,120}|J:\\내 드라이브\\고객사건\\[^:*?"<>|]{1,400})$/;
 
 function htx_now_() { return Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm:ss'); }
 function htx_hash_(s) { return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(s), Utilities.Charset.UTF_8).map(function (b) { return ('0' + ((b + 256) % 256).toString(16)).slice(-2); }).join(''); }
@@ -30,6 +32,11 @@ function htx_put_(job) {
     if (!ap) return { ok: false, error: '승인 표가 없거나 지났습니다 — 발급·제출 단추는 세무사님 [승인] 뒤 10분 안에 한 번만 누릅니다' };
     if (ap.menu !== String(job.menu || '') || ap.button !== String(job.button || '')) return { ok: false, error: '승인 표와 화면·단추가 다릅니다' };
     job.ticket = ap.t;
+  }
+  if (op === 'upload') {
+    var fl = (Array.isArray(job.files) ? job.files : []).map(String).filter(function (p) { return HTX_UP_OK_.test(p) && p.indexOf('..') < 0; });
+    if (!fl.length || fl.length !== (job.files || []).length) return { ok: false, error: '올릴 파일은 C:\\ERSDATA(양도코리아 전자신고 파일)와 드라이브 고객사건 폴더 것만' };
+    job.fields = { files: fl.slice(0, 10), near: String(job.near || '').slice(0, 40) };
   }
   var id = htx_id_(), c = CacheService.getScriptCache();
   var q = htx_qGet_(c); q.push({ id: id, op: op, menu: job.menu || '', cond: job.cond || null, search: job.search || '', rows: job.rows || 60, q: job.q || '', fields: job.fields || null, button: job.button || '', ticket: job.ticket || '', at: Date.now() });

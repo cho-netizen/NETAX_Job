@@ -1,10 +1,13 @@
 // ============================================================
 // [2026-12-11] 넥스 도구 「양도코리아」 — job 서버 쪽 대리(가벼움). 몸은 양도코리아 서버(gs-ydk/Ydk.js).
 // 세무사님 12-11 「양도코리아관련하여 허락한다」 → 「별도서버에 구축하라」(세무관청 서버 gs-gov 와 따로).
-//  · ydk_nex_(input) — 넥스 도구 yangdo_korea. 읽기 + 켜기: status · windows · read · children · uia · start(꺼져 있으면 켬 — 12-15 세무사님 「꺼져있는 양코를 넥스가 켤 수 있어야 한다」).
+//  · ydk_nex_(input) — 넥스 도구 yangdo_korea. 넥스가 양도코리아를 부림(12-15 세무사님 「모두 알아서 해야 하는데」·「을지문덕 사건 처리하면서
+//    양도코리아로 신고하라 라고 하면 임무 완수를 할 수 있나?」 → 「맞다」): status · windows · read · children · uia · start
+//    · open(글자 누르기)·tap(자리 누르기)·fill(칸 이름으로 값)·type·pick(고르기)·key·close·esc·scroll.
+//    마감·전자신고 파일·지우기·백업/복원·업데이트는 넥스가 바로 못 누름 → job_propose_action yangdo_press 카드 → 세무사님 [실행] → ydk_pressApproved_.
 //    일감을 양도코리아 서버에 걸고(ydk_put_) PC 손 프로그램이 가져가 한 결과를 기다린다(ydk_wait_, 40초씩 4번까지).
 //  · ydkLinkEntry_ — 양도코리아 서버 → job 서버 { action:'__ydklink', op:'verify' }: 연결 열쇠 확인만(되묻는 함수 없음)
-// 누르기·글쇠·글자 넣기·저장·마감·전자신고 파일 만들기는 이 도구에 없다(양도코리아 서버도 일감으로 받지 않음).
+// 비밀번호·인증서 칸에는 넣지 않는다(파일 비밀번호·인증서 암호는 세무사님). 주민번호는 서류로 확인된 장부 값일 때만(12-15 「맞다」 — 넥스 지시문).
 // ============================================================
 var YDK_SERVER_URL_ = 'https://script.google.com/macros/s/AKfycbxsrnDBpsN4F-HZwrqM93GWjxcQS40aZP8gWD3M_KwALA0VXjwhiV6ufwmW8RgdPMs2/exec'; // 양도코리아 서버 웹 앱 주소(/exec) — 세무사님 편집기 첫 배포 뒤 채움(gs-ydk/server-url.txt와 같게)
 
@@ -41,12 +44,17 @@ function ydkRun_(job) {
 }
 
 // 넥스 도구 yangdo_korea
+var YDK_NEX_ACTS_ = ['find', 'plan', 'autorun', 'htx_upload', 'windows', 'read', 'children', 'gettext', 'uia', 'start', 'open', 'tap', 'fill', 'type', 'pick', 'key', 'close', 'esc', 'scroll'];
 function ydk_nex_(input) {
   input = input || {};
   var a = String(input.action || 'status');
   try {
     if (a === 'status') return ydkRemote_('ydk_status_', []);
-    if (['windows', 'read', 'children', 'uia', 'start'].indexOf(a) === -1) return { ok: false, error: '양도코리아 도구가 모르는 action: ' + a + ' (status·windows·read·children·uia·start — 누르기·넣기는 없음)' };
+    if (a === 'find') return ydk_find_(input.q);
+    if (a === 'htx_upload') return ydk_htxUpload_(input);
+    if (a === 'plan') return ydk_plan_(input.caseId);
+    if (a === 'autorun') return ydk_autorun_(input.caseId, { dryRun: input.dryRun !== false, partial: !!input.partial, save: !!input.save, from: input.from });
+    if (YDK_NEX_ACTS_.indexOf(a) === -1) return { ok: false, error: '양도코리아 도구가 모르는 action: ' + a + ' (' + YDK_NEX_ACTS_.join('·') + ')' };
     if (a === 'start') return ydkRun_({ op: 'start' });
     var wl = ydkRun_({ op: 'windows' });
     if (!wl || wl.ok === false) return wl;
@@ -58,11 +66,195 @@ function ydk_nex_(input) {
     else if (input.win) { var q = String(input.win); win = wins.filter(function (w) { return String(w.title).indexOf(q) >= 0; })[0]; }
     else win = wins[0];
     if (!win) return { ok: false, error: '그 창이 없습니다 — windows 로 지금 열린 창을 보세요', windows: wins };
-    var job = { op: a, hwnd: win.hwnd };
+    var job = { op: a === 'scroll' ? 'wheel' : a, hwnd: win.hwnd };
+    ['text', 'label', 'value', 'option', 'key', 'nth', 'wait', 'x', 'y', 'x0', 'x1', 'y0', 'y1', 'n', 'double', 'tab', 'clear'].forEach(function (k) { if (input[k] != null && a !== 'read' && a !== 'scroll') job[k] = input[k]; });
+    if (a === 'scroll') { job.n = Number(input.n) || -5; if (input.x != null) job.x = input.x; if (input.y != null) job.y = input.y; }
     if (a === 'read') { ['x0', 'x1', 'y0', 'y1', 'scale'].forEach(function (k) { if (input[k] != null) job[k] = input[k]; }); if (input.lines) job.lines = true; }
     var r = ydkRun_(job);
     if (r && Array.isArray(r.lines)) r.lines = r.lines.map(function (l) { return { x: l.x, y: l.y, text: l.text }; }); // 낱말 자리는 덜어 냄(넥스엔 줄 글·자리면 충분)
     if (r && typeof r === 'object') r.window = win;
+    if (r && Array.isArray(r.windows)) r.windows = r.windows.map(function (w) { return { hwnd: w.hwnd, title: w.title, prog: w.exe, w: w.w, h: w.h }; }); // 누른 뒤 열린 창
     return r;
   } catch (e) { return { ok: false, error: '양도코리아 도구 오류: ' + String(e && e.message || e).slice(0, 200) }; }
+}
+
+// 화면 사전(app/ydk-screens.json — 12-15 손 프로그램으로 양도코리아 화면을 한 번에 훑은 것: 창·탭·칸 이름·단추 자리·하는 일·등급, 고객 자료 없음)
+var YDK_DICT_URL_ = 'https://job.netax.kr/app/ydk-screens.json';
+function ydk_dict_() {
+  var c = CacheService.getScriptCache(), n = Number(c.get('ydk_dict_n') || 0), parts = [];
+  if (n) { for (var i = 0; i < n; i++) { var p = c.get('ydk_dict_' + i); if (p == null) { parts = null; break; } parts.push(p); } if (parts) try { return JSON.parse(parts.join('')); } catch (e) {} }
+  var txt = UrlFetchApp.fetch(YDK_DICT_URL_ + '?v=' + Date.now(), { muteHttpExceptions: true }).getContentText();
+  var d = JSON.parse(txt), step = 90000, k = Math.ceil(txt.length / step);
+  try { for (var j = 0; j < k; j++) c.put('ydk_dict_' + j, txt.slice(j * step, (j + 1) * step), 21600); c.put('ydk_dict_n', String(k), 21600); } catch (e) {}
+  return d;
+}
+function ydk_find_(q) {
+  var s = String(q || '').replace(/\s/g, ''); if (!s) return { ok: false, error: 'q(화면·칸·단추 이름 일부)가 필요' };
+  var d; try { d = ydk_dict_(); } catch (e) { return { ok: false, error: '화면 사전을 읽지 못함: ' + String(e && e.message || e).slice(0, 100) }; }
+  var hit = (d.screens || []).filter(function (x) { return JSON.stringify([x.title, x.path, x.labels, x.buttons]).replace(/\s/g, '').indexOf(s) >= 0; }).slice(0, 8);
+  return { ok: true, count: hit.length, made: d.made, note: d.note, screens: hit };
+}
+// 장부 → 양도코리아 칸 짝 표(12-15 끝 기준 1번 「장부 값을 양도코리아 칸에 짝짓는다」) — 사건 장부를 읽어 어느 창 어느 칸에 무슨 값을 넣을지 차례대로.
+//  넥스는 이 표대로 open·fill·pick 을 부르고, 넣은 뒤 read 로 다시 읽어 맞는지 본다. 값이 없거나 잠정이면 missing(세무사님께 여쭐 것).
+//  주민등록번호는 장부에서 서류로 확정된 값(또는 세무사님이 넣으신 값)일 때만 — 12-15 세무사님 「맞다」.
+// 장부 코드값(assetType house·presale_right·other × assetKind land·building·land_building·stock·other, c#.transferCause) → 양도코리아 「개별신고서 작성」 자산 단추. 확신 없으면 sure:false(세무사님께 확인)
+function ydkAssetBtn_(a, c) {
+  var t = String(a.assetType || ''), k = String(a.assetKind || ''), loc = String(a.assetLocation || '') + ' ' + String(a.assetName || '');
+  if (String((c || {}).transferCause || '') === 'gift_burden') return { btn: '부담부증여', sure: true };
+  if (t === 'presale_right') return { btn: '부동산을 취득할수 있는권리', sure: true };
+  if (/입주권/.test(loc)) return { btn: '재개발/재건축 입주권', sure: true };
+  if (t === 'house') { if (/아파트/.test(loc) || a.assetDong || a.assetHo) return { btn: '아파트', sure: !!/아파트/.test(loc), note: /아파트/.test(loc) ? '' : '동·호가 있어 공동주택으로 봄 — 연립·다세대도 「아파트」 단추인지 확인' }; return { btn: '건물(용도변경)', sure: false, note: '단독·다가구 주택 — 양도코리아 어느 단추로 넣는지 확인' }; }
+  if (k === 'land') return { btn: '토지', sure: true };
+  if (k === 'stock') return { btn: '상장주식', sure: false, note: '상장/비상장 갈래 확인' };
+  if (k === 'building' || k === 'land_building') return { btn: '상업용건물/ 오피스텔', sure: false, note: '주택 아닌 건물 — 상가·오피스텔이면 이 단추, 주택+상가면 「추택+상가」' };
+  return null;
+}
+function ydkDocOk_(r) { return !!(r && r.state === '확정' && r.v !== '' && r.v != null && r.src && (r.src.kind === '서류' || r.src.kind === '세무사님' || r.src.file)); }
+function ydk_plan_(caseId) {
+  caseId = String(caseId || ''); if (!caseId) return { ok: false, error: 'caseId 가 필요' };
+  var L, cs;
+  try { L = ledgerLoad_(caseId); cs = ledgerCalcState_(caseId); } catch (e) { return { ok: false, error: '장부를 읽지 못함: ' + String(e && e.message || e).slice(0, 120) }; }
+  var rows = L.rows || {}, st = cs.state, steps = [], missing = [];
+  var val = function (p) { var r = rows[p]; return r && (r.state === '확정' || r.state === '추정') && r.v !== '' && r.v != null ? r : null; };
+  var put = function (screen, field, path, v, how) {
+    var r = rows[path];
+    if (v === '' || v == null || v === 0) { missing.push({ screen: screen, field: field, path: path, why: '장부에 값 없음' }); return; }
+    steps.push({ screen: screen, field: field, value: v, how: how || 'fill', path: path, state: r ? r.state : '계산', 잠정: !!(r && r.state === '추정') });
+  };
+  var sellers = st.transferSellers.length ? st.transferSellers : [{}], multi = sellers.length > 1;
+  sellers.forEach(function (sx, si) {
+    var pre = si ? 'seller' + si + '.' : 'seller.', who = '납세자 관리' + (multi ? '(양도인 ' + (si + 1) + ')' : '');
+    var nm = sx.name || (si === 0 ? (val('trTransferorName') || {}).v : '') || '';
+    put(who, '성명', sx.name || si ? pre + 'name' : 'trTransferorName', nm);
+    var rrnRow = rows[pre + 'regNo'] || (si === 0 ? rows['trTransferorRegNo'] : null);
+    if (ydkDocOk_(rrnRow)) put(who, '주민등록번호', rows[pre + 'regNo'] ? pre + 'regNo' : 'trTransferorRegNo', rrnRow.v);
+    else missing.push({ screen: who, field: '주민등록번호', path: pre + 'regNo', why: rrnRow && rrnRow.v ? '서류로 확정되지 않은 값 — 넣지 않음(등본·가족관계증명서로 확인하거나 세무사님께 여쭘)' : '장부에 값 없음' });
+    var addr = sx.address || (si === 0 ? (val('trTransferorAddress') || {}).v : '') || '';
+    if (addr) steps.push({ screen: who + ' › 주소 찾기', field: '주소', value: addr, how: '주소 찾기 창에 도로명 넣고 목록에서 고름', path: pre + 'address' }); else missing.push({ screen: who, field: '주소', path: pre + 'address', why: '장부에 값 없음' });
+    missing.push({ screen: who, field: '전화번호', path: '', why: '장부 칸 없음 — 고객관리 전화번호로 넣거나 세무사님께 여쭘' });
+  });
+  if (multi) steps.push({ screen: '안내', field: '공동양도', value: sellers.length + '명', how: '양도인마다 납세자로 등록하고 각자 신고서를 만든다(소득세법 §2의2⑤ 각자 납세의무) — 아래 신고서 칸은 양도인마다 되풀이, 금액은 지분대로' });
+  st.transferContracts.forEach(function (c, ci) {
+    st.transferAssets.filter(function (a) { return a.transferContractId === c.id; }).forEach(function (a, k) {
+      var ai = st.transferAssets.indexOf(a), scr = '신고서(' + (ci + 1) + '번째 계약' + (k ? ' 자산 ' + (k + 1) : '') + ')';
+      var ab = ydkAssetBtn_(a, c);
+      if (ab) steps.push({ screen: '양도소득세 › 개별신고서 작성', field: '자산 단추', value: ab.btn, how: 'open(text=자산 이름) — 누르면 새 신고서가 생김', path: 'a' + ai + '.assetType·assetKind', 잠정: !ab.sure, note: ab.note || '' }); else missing.push({ screen: scr, field: '자산 종류', path: 'a' + ai + '.assetKind', why: '장부 과세대상 구분·자산 종류가 비어 양도코리아 단추를 정하지 못함' });
+      var al = String(a.sellerAllocations || '').trim();
+      if (multi) steps.push({ screen: scr, field: '지분', value: al || '(장부에 지분 나눔 없음)', how: '양도인마다 따로 신고서 — 그 양도인 몫 지분(화면 사전에서 지분 칸 찾기)', path: 'a' + ai + '.sellerAllocations', 잠정: !al });
+      put(scr, '양도일자', 'c' + ci + '.date', c.date);
+      put(scr, '양도가액', 'c' + ci + '.totalPrice', c.totalPrice);
+      put(scr, '취득일자', 'a' + ai + '.acquisitionDate', a.acquisitionDate);
+      put(scr, '취득가액', 'a' + ai + '.acquisitionPrice', a.acquisitionPrice);
+      if (a.assetLocation) steps.push({ screen: scr, field: '소재지', value: a.assetLocation, how: '소재지 옆 찾기 단추 → 주소 찾기 창', path: 'a' + ai + '.assetLocation' }); else missing.push({ screen: scr, field: '소재지', path: 'a' + ai + '.assetLocation', why: '장부에 값 없음' });
+      if (a.assetArea) put(scr, '전용면적', 'a' + ai + '.assetArea', a.assetArea);
+      var exp = (a.acquisitionExpenseItems || []).concat(k === 0 ? (c.totalExpenseItems || []) : []).reduce(function (s, x) { return s + (Number(x.amount) || 0); }, 0);
+      if (exp) steps.push({ screen: scr, field: '필요경비', value: exp, how: '필요경비 옆 단추 → 경비 명세 창에 항목별(취득비용·양도비용)', path: 'a' + ai + '.costs', items: (a.acquisitionExpenseItems || []).concat(k === 0 ? (c.totalExpenseItems || []) : []).map(function (x) { return { label: x.label, amount: x.amount }; }) });
+      if (a.isUnregisteredTransfer != null) steps.push({ screen: scr, field: '등기여부', value: a.isUnregisteredTransfer ? '미등기' : '등기', how: 'open(text=값)', path: 'a' + ai + '.isUnregisteredTransfer' });
+      if (a.isNonBusinessLand != null) steps.push({ screen: scr, field: '비사업용토지여부', value: a.isNonBusinessLand ? '예' : '아니오', how: '그 줄의 예·아니오(tap — find 자리)', path: 'a' + ai + '.isNonBusinessLand' });
+      if (a.isOneHouseOneFamily != null) steps.push({ screen: scr, field: '비과세주택여부', value: a.isOneHouseOneFamily ? '1세대1주택 비과세' : '과세', how: 'pick', path: 'a' + ai + '.isOneHouseOneFamily' });
+    });
+  });
+  return { ok: true, caseId: caseId, steps: steps, missing: missing, gaps: cs.gaps || [],
+    차례: '① 양도소득세 창 › 납세자 관리(성명·주민번호·주소 찾기·전화) 저장 ② 납세자 선택 ③ 개별신고서 자산 단추 ④ 신고서 칸 ⑤ 계산·저장 → read 로 계산명세서 읽어 넥스 계산(case_ledger 계산)과 맞댐 ⑥ 같은 해 여러 건이면 합산 신고서 ⑦ 마감·전자신고 파일은 yangdo_press 카드',
+    주의: '잠정(추정) 값은 넣기 전에 세무사님께 확인. 넣은 뒤 read 로 다시 읽어 칸 값이 맞는지 본다(화면 글자 읽기라 한두 자 틀릴 수 있음).' };
+}
+// GAS가 양도코리아를 차례표대로 부림(12-16 세무사님 「양코를 부리는것은 gas만으로도 대부분 가능할 것으로 보인다」) — 넥스가 칸마다 도구를 부르지 않고
+//  ydk_plan_ 차례표를 GAS가 한 번에 손 프로그램에 넘긴다(토큰 0). 넣은 칸은 손이 돌려준 got(칸에 실제로 든 글)과 맞대고, 어긋나거나 칸을 못 찾으면 거기서 멈춤.
+//  · 넣기만 하고 저장은 opts.save 일 때만(저장 묻는 창은 손이 popup 으로 돌려줌) · 마감·전자신고 파일·지우기는 여기서 안 함(yangdo_press 카드 → 세무사님 [실행])
+//  · 주소 찾기·경비 명세처럼 따로 뜨는 창은 manual 로 남김(넥스가 화면 사전·read 로 마저 하거나 세무사님께) · missing 이 있으면 opts.partial 없이는 시작하지 않음
+//  · dryRun(기본 true) — 일감 목록만 돌려줌(손에 안 보냄)
+function ydkNorm_(s) { return String(s == null ? '' : s).replace(/[\s,\-.]/g, ''); }
+function ydk_autorun_(caseId, opts) {
+  opts = opts || {};
+  var plan = ydk_plan_(caseId); if (!plan || !plan.ok) return plan || { ok: false, error: '차례표를 만들지 못함' };
+  if (plan.missing.length && !opts.partial) return { ok: false, need: 'missing', missing: plan.missing, note: '빈 값·서류로 확정 안 된 값이 있어 시작하지 않음 — 세무사님께 묶어 여쭙거나 partial:true(있는 값만 넣기)' };
+  var jobs = [], manual = [], lastScreen = '';
+  var endGroup = function () { if (/^납세자 관리/.test(lastScreen)) jobs.push(opts.save ? { op: 'open', win: '__dialog', text: '저장', wait: 2500, why: lastScreen + ' 저장' } : { op: 'stop', why: lastScreen + ' 칸을 넣음 — 화면을 읽어 맞으면 save:true 로 저장하고 이어서' }); };
+  plan.steps.forEach(function (s) {
+    if (s.screen === '안내') { manual.push(s); return; }
+    var grp = String(s.screen).split(' › ')[0]; // 「납세자 관리 › 주소 찾기」는 같은 납세자 관리 창
+    if (grp !== lastScreen) { endGroup(); if (/^납세자 관리/.test(grp)) jobs.push({ op: 'open', win: '양도소득세', text: '납세자 관리', wait: 2500, why: s.screen + ' 열기' }); }
+    lastScreen = grp;
+    if (s.field === '자산 단추') jobs.push({ op: 'open', win: '양도소득세', text: String(s.value), wait: 2500, why: '자산 단추 ' + s.value, note: s.note || '' });
+    else if (s.how === 'fill') jobs.push({ op: 'fill', win: '__dialog', label: s.field, value: String(s.value), check: true, why: s.screen + ' › ' + s.field, path: s.path });
+    else if (s.how === 'pick') jobs.push({ op: 'pick', win: '__dialog', label: s.field, option: String(s.value), why: s.screen + ' › ' + s.field, path: s.path });
+    else manual.push(s);
+  });
+  endGroup();
+  if (opts.save) jobs.push({ op: 'open', win: '__dialog', text: '저장', wait: 2500, why: '신고서 저장' });
+  var out = { ok: true, caseId: caseId, dryRun: opts.dryRun !== false, jobs: jobs, manual: manual, done: [], gaps: plan.gaps };
+  if (out.dryRun) { out.note = '일감 ' + jobs.length + '개·손으로 남길 것 ' + manual.length + '개 — dryRun:false 로 부르면 손 프로그램이 차례대로 함'; return out; }
+  var t0 = Date.now();
+  for (var i = 0; i < jobs.length; i++) {
+    if (Date.now() - t0 > 270000) { out.ok = false; out.stopAt = i; out.error = '시간이 모자라 여기서 멈춤 — 같은 호출에 from:' + i + ' 로 이어서'; break; }
+    if (opts.from && i < Number(opts.from)) continue;
+    var j = jobs[i];
+    if (j.op === 'stop') { out.stopAt = i; out.paused = true; out.note = j.why; return out; }
+    var wl = ydkRun_({ op: 'windows' });
+    if (!wl || wl.ok === false) { out.ok = false; out.stopAt = i; out.error = (wl && wl.error) || '창 목록을 못 읽음'; break; }
+    var wins = wl.windows || [], win = j.win === '__dialog' ? wins.filter(function (w) { return String(w.title).indexOf('양도소득세') < 0 && (!w.exe || w.exe === 'yk_yd14'); })[0] : wins.filter(function (w) { return String(w.title).indexOf(j.win) >= 0; })[0]; // 「__dialog」 = 본 창(… - 양도소득세) 위에 뜬 창(납세자 관리·신고서)
+    if (!win) { out.ok = false; out.stopAt = i; out.error = '「' + (j.win === '__dialog' ? '뜬 창(납세자 관리·신고서)' : j.win) + '」 창이 없음 — ' + j.why; out.windows = wins.map(function (w) { return w.title; }); break; }
+    var job = { op: j.op, hwnd: win.hwnd };
+    ['text', 'label', 'value', 'option', 'wait'].forEach(function (k) { if (j[k] != null) job[k] = j[k]; });
+    var r = ydkRun_(job) || { ok: false, error: '답 없음' };
+    var rec = { i: i, why: j.why, ok: r.ok !== false, msg: r.msg || r.err || r.error || '' };
+    if (r.need === 'approval') { rec.ok = false; out.ok = false; out.stopAt = i; out.need = 'approval'; out.error = '「' + (r.what || j.text) + '」는 세무사님 [실행] 뒤에만'; out.done.push(rec); break; }
+    if (r.popup) rec.popup = String(r.popup.text || '').slice(0, 200);
+    if (j.check && r.ok !== false) { rec.got = r.got; if (ydkNorm_(r.got).indexOf(ydkNorm_(j.value)) < 0) { rec.ok = false; rec.msg = '넣은 뒤 칸 글이 다름(넣을 값 ' + j.value.length + '자)'; } }
+    out.done.push(rec);
+    if (!rec.ok) { out.ok = false; out.stopAt = i; out.error = j.why + ' — ' + rec.msg; break; }
+  }
+  out.note = out.ok ? ('일감 ' + jobs.length + '개 마침' + (opts.save ? '·저장' : '(저장 안 함 — 화면을 읽어 맞으면 save:true)') + (manual.length ? ' · 손으로 남긴 것 ' + manual.length + '개' : '')) : out.error;
+  return out;
+}
+// 홈택스 신고 화면 파일 칸에 올리기(12-15 세무사님 「검토서에서 정해지거나 넥스에게 개별적으로 지정해준 파일을 홈택스신고시 파일첨부하기로 올리는 것도」)
+//  files: [{ enc: 'C:\\ERSDATA 안 전자신고 파일 이름' } | { id: 드라이브 파일 ID(사건 폴더 파일) }] → PC 경로로 바꿔 세무관청 서버 일감(op upload) → NX 커넥터가 그 홈택스 화면 파일 칸에 넣음.
+//  제출 단추는 이 길로 누르지 않는다(hometax_press 카드 — 세무사님 [실행]). 드라이브 파일은 사무실 PC에 「J:\\내 드라이브」로 동기화돼 있는 것을 씀.
+function ydkDrivePath_(id) {
+  var f = DriveApp.getFileById(String(id)), parts = [f.getName()], p = f.getParents(), n = 0;
+  while (p.hasNext() && n++ < 25) { var d = p.next(), up = d.getParents(); if (!up.hasNext()) { parts.unshift('내 드라이브'); return 'J:\\' + parts.join('\\'); } parts.unshift(d.getName()); p = up; }
+  throw new Error('내 드라이브 안 파일이 아님(공유 드라이브·남의 파일은 PC 경로를 모름): ' + f.getName());
+}
+function ydk_htxUpload_(input) {
+  var list = Array.isArray(input.files) ? input.files.slice(0, 10) : [];
+  if (!list.length) return { ok: false, error: 'files 가 필요 — [{enc:"파일이름.enc"}] 또는 [{id:드라이브 파일 ID}]' };
+  var paths = [];
+  for (var i = 0; i < list.length; i++) {
+    var x = list[i] || {};
+    if (x.enc) { var nm = String(x.enc).replace(/^.*[\\\/]/, ''); if (!/^[^\\\/:*?"<>|]{1,120}$/.test(nm)) return { ok: false, error: '전자신고 파일 이름이 이상함: ' + nm }; paths.push('C:\\ERSDATA\\' + nm); }
+    else if (x.id) { try { paths.push(ydkDrivePath_(x.id)); } catch (e) { return { ok: false, error: String(e && e.message || e).slice(0, 200) }; } }
+    else return { ok: false, error: 'files 의 줄마다 enc 또는 id 가 필요' };
+  }
+  if (typeof govRemote_ !== 'function') return { ok: false, error: '이 판에 세무관청 서버 길이 없음' };
+  var put = govRemote_('htx_put_', [{ op: 'upload', menu: String(input.menu || '').replace(/\D/g, '').slice(0, 10), files: paths, near: String(input.near || '').slice(0, 40) }]);
+  if (!put || !put.ok) return put || { ok: false, error: '일감을 걸지 못함' };
+  var r = null, n = 0;
+  do { r = govRemote_('htx_wait_', [put.id]); } while (r && r.__htwait && ++n < 4);
+  if (r && r.__htwait) return { ok: false, error: '홈택스 일감이 너무 오래 걸립니다 — 잠시 뒤 다시' };
+  if (r && r.need === 'fileaccess') r.say = '크롬 확장프로그램 화면에서 NX 커넥터의 「파일 URL에 대한 액세스 허용」을 켜 주셔야 PC 파일을 올릴 수 있다고 세무사님께 전하세요';
+  if (r && r.need === 'login') r.say = '홈택스 로그인이 풀려 있습니다 — 세무사님께 세무대리인으로 다시 로그인해 달라고 전하세요';
+  return r;
+}
+// 세무사님이 카드 [실행]을 누르셨을 때(로그인 표 확인 뒤 job 서버 카드 실행 길) — [실행] 표를 만들고 그 누르기 한 번
+function ydk_pressApproved_(p) {
+  p = p || {};
+  try {
+    var tx = String(p.text || '').trim(); if (!tx) return { ok: false, error: '누를 곳 글자(text)가 필요' };
+    var ap = ydkRemote_('ydk_approve_', [{ text: tx, what: p.what, by: '세무사님 [실행]' }]);
+    if (!ap || !ap.ok) return ap || { ok: false, error: '[실행] 표를 만들지 못함' };
+    var wl = ydkRun_({ op: 'windows' }); if (!wl || wl.ok === false) return wl;
+    var wins = wl.windows || [], hw = Number(p.hwnd) || 0, win = null;
+    if (hw) win = wins.filter(function (w) { return Number(w.hwnd) === hw; })[0];
+    else if (p.win) { var q = String(p.win); win = wins.filter(function (w) { return String(w.title).indexOf(q) >= 0; })[0]; }
+    if (!win) return { ok: false, error: '그 양도코리아 창이 지금 없습니다', windows: wins.map(function (w) { return { hwnd: w.hwnd, title: w.title }; }) };
+    var job = { op: p.x != null && p.y != null ? 'tap' : (p.key ? 'key' : 'open'), hwnd: win.hwnd, ticket: ap.ticket, wait: 3000 };
+    if (job.op === 'tap') { job.x = p.x; job.y = p.y; } else if (job.op === 'key') job.key = p.key; else { job.text = tx; if (p.nth) job.nth = p.nth; }
+    return ydkRun_(job);
+  } catch (e) { return { ok: false, error: '양도코리아 [실행] 오류: ' + String(e && e.message || e).slice(0, 200) }; }
+}
+// 화면·카드 입구(로그인 표가 있어야 닿는 manageApp_call 길) — Code.js가 YDK_ACTIONS_.indexOf(body.action)만 부름
+var YDK_ACTIONS_ = ['ydk_press'];
+function ydk_dispatch_(body) {
+  if (body.action === 'ydk_press') return ydk_pressApproved_(body);
+  return { error: '알 수 없는 작업: ' + body.action };
 }

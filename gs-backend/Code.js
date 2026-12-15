@@ -1124,6 +1124,8 @@ const JOB_PROPOSE_ACTIONS_ = {
   wehago_jnl: { gas: 'client:wehagoJnl', label: '위하고 일반전표입력에 전표 넣기(장부에 전표가 생김)', required: ['client', 'ym', 'day', 'lines'] }, // [2026-12-09 3단계 회계] 직접 전표 — 차변 합 = 대변 합일 때만 카드가 섬
   // [2026-12-11 홈택스] 다 등급(발급·제출·수임동의·증명 발급 신청) — 넥스는 제안만, 세무사님 [실행]이 승인 표(10분·한 번)를 만들고 그 단추 한 번(HtxJob.js htx_pressApproved_). 결제는 없음
   hometax_press: { gas: 'htx_press', label: '홈택스에서 발급·제출 단추 누르기(홈택스에 남는 일)', required: ['menu', 'button', 'what'] },
+  // [2026-12-15 양도코리아] 마감·전자신고 파일·지우기·백업/복원·업데이트 — 넥스는 제안만, 세무사님 [실행]이 표(10분·한 번)를 만들고 그 누르기 한 번(YdkJob.js ydk_pressApproved_)
+  yangdo_press: { gas: 'ydk_press', label: '양도코리아에서 마감·전자신고 파일·지우기 단추 누르기', required: ['text', 'what'] },
   eum_summary: { gas: 'eum_admin', label: '이음챗 대화 상담 요약을 사건 의뢰서 맨 앞에 남기기', required: ['caseId', 'summary'] },
   receipt_sms: { gas: 'client:receiptSms', label: '현금영수증 사진 문자 창 열기(보내기는 세무사님이 미리 보기에서)', required: [] },
   // [2026-11-27 독립 업무처리] 화면 도구와 같은 입구 — 메일 첨부를 사건 폴더에·압축을 같은 폴더 「압축풀기_이름」에·파일을 시스템 안 보기 창으로(Standalone.js·fileview.html)
@@ -1192,6 +1194,13 @@ function job_buildProposal_(input) {
     const nm = function (cd) { const hit = dict.filter(function (a) { return String(a[0]).indexOf(cd) === 0; })[0]; return hit ? hit[1] : '(계정표에 없음)'; };
     const cl = String(params.client || '').slice(0, 60);
     return { action: { type: 'confirm_action', label: spec.label, summary: cl + ' 위하고 일반전표입력 ' + ym + '-' + ('0' + day).slice(-2) + '에 전표를 넣습니다(합계 ' + dr.toLocaleString() + '원 — 위하고에 보이는 달이 다르면 넣지 않음):\n' + ls.map(function (x) { return x.side + ' ' + x.code + ' ' + nm(x.code) + ' ' + x.amt.toLocaleString() + (x.memo ? ' 「' + x.memo + '」' : ''); }).join('\n'), gasAction: spec.gas, payload: { client: cl, ym: ym, day: day, lines: ls } } };
+  }
+  if (input.action === 'yangdo_press') {
+    const tx = String(params.text || '').trim().slice(0, 60);
+    if (/원격접속|이택스|결제|구독|로그아웃|비밀번호|암호|인증서/.test(tx.replace(/\s/g, ''))) return { error: '그 단추는 넥스가 누르지 않습니다(원격·결제·비밀번호류).' };
+    const what = String(params.what || '').slice(0, 600);
+    const win = String(params.win || '').slice(0, 40);
+    return { action: { type: 'confirm_action', label: spec.label, summary: '양도코리아' + (win ? ' 「' + win + '」 창' : '') + '에서 「' + tx + '」' + (params.x != null ? '(자리 ' + params.x + ',' + params.y + ')' : '') + '를 한 번 누릅니다 — 양도코리아에 남는 일입니다(표 10분·한 번).\n' + what + '\n파일 비밀번호를 묻는 창이 뜨면 세무사님이 넣으십니다.', gasAction: spec.gas, payload: { text: tx, what: what.slice(0, 300), win: win, hwnd: params.hwnd != null ? Number(params.hwnd) : undefined, x: params.x != null ? Number(params.x) : undefined, y: params.y != null ? Number(params.y) : undefined, key: params.key ? String(params.key).toUpperCase() : undefined, nth: params.nth != null ? Number(params.nth) : undefined } } };
   }
   if (input.action === 'hometax_press') {
     const mn = String(params.menu || '').replace(/\D/g, '').slice(0, 10), bt = String(params.button || '').trim().slice(0, 30);
@@ -1478,13 +1487,19 @@ const JOB_AI_TOOLS_ = [
   },
   {
     name: 'yangdo_korea',
-    description: '양도코리아(사무실 PC에 깔린 양도·증여·상속 신고 프로그램)를 읽는 도구(토큰 0, 읽기와 켜기만) — 양도코리아 창을 PC의 「넥스 양도코리아 손」 프로그램이 찍어 글자로 읽어 돌려준다(몸은 양도코리아 서버 — 홈택스·위택스 서버와 따로). '
-      + '쓰는 때: 세무사님이 양도코리아에 넣은 신고서의 세액·칸 값을 넥스 계산과 맞대거나, 양도코리아 화면에 무엇이 떠 있는지 보라고 하실 때. 결과는 PC 손 프로그램이 30초마다 일감을 물어 가져가므로 한 번에 수십 초 걸린다. '
-      + 'action: status(손 프로그램이 마지막으로 다녀간 때·PC 이름·양도코리아 켜짐 수, 먼저 이것부터) · start(꺼져 있으면 켬 — 로그인 없이 본 화면까지, read 등은 꺼져 있으면 저절로 켬) · windows(지금 열린 양도코리아 창 — hwnd·title. 양도소득세·증여세·상속세 창이 따로 뜬다) · '
-      + 'read(win=창 제목 일부(예 「증여세」) 또는 hwnd → 그 창을 찍어 글자를 읽고 줄마다 label(칸 이름)·values(숫자 — x는 화면 가로 자리)로 묶어 rows로 준다. x0·x1·y0·y1로 범위를 좁힐 수 있고 lines:true면 줄 글 그대로도 준다. 화면 글자 읽기라 숫자가 한두 자 틀릴 수 있다 — 세액을 확정하거나 세무사님께 숫자를 말할 땐 「양도코리아 화면을 읽은 값」이라 밝히고, 계산은 넥스 계산 도구로 따로 한다) · '
-      + 'children·uia(창 안 부품 목록 — 칸이 어디 있는지 볼 때만). '
-      + '이 도구는 아무것도 누르지 않는다 — 탭 옮기기·저장·마감·전자신고 파일 만들기·칸 넣기는 세무사님이 직접 하신다(넥스는 어느 탭을 열어 두시면 읽겠다고 말씀드린다). need:hand면 사무실 PC가 꺼져 있거나 손 프로그램이 멈춘 것이라 그대로 전한다.',
-    input_schema: { type: 'object', properties: { action: { type: 'string', enum: ['status', 'windows', 'read', 'children', 'uia', 'start'] }, win: { type: 'string', description: '창 제목 일부(예: 양도소득세·증여세·상속세)' }, hwnd: { type: 'number', description: 'windows 결과의 창 번호' }, x0: { type: 'number' }, x1: { type: 'number' }, y0: { type: 'number' }, y1: { type: 'number' }, lines: { type: 'boolean', description: 'true면 줄 글 그대로도' } }, required: ['action'] }
+    description: '양도코리아(사무실 PC에 깔린 양도·증여·상속 신고 프로그램)를 넥스가 부리는 도구(토큰 0) — PC의 「넥스 양도코리아 손」 프로그램이 창을 찍어 읽고, 누르고, 칸에 넣는다(몸은 양도코리아 서버). '
+      + '쓰는 때: 사건을 양도코리아로 신고할 때 — 장부(서류로 확인된 값)로 납세자 등록·주소 찾기·신고서 작성·계산·저장을 넥스가 하고, 계산명세서를 읽어 넥스 계산과 맞댄다. 세무사님이 넣은 신고서를 읽어 맞댈 때도. 한 동작에 수십 초까지 걸린다(손이 30초마다 일감을 물음 — 일감 뒤 1분은 3초마다). '
+      + 'action: status(손이 다녀간 때·PC·켜짐 수 — 먼저) · start(꺼져 있으면 켬, 저장된 로그인으로 본 화면까지) · find(q=화면·칸·단추 이름 → 화면 사전: 어느 창 어느 탭에 무슨 칸·단추가 어디 있는지 — 모르는 화면은 짐작하지 말고 이것부터) · windows(열린 창 hwnd·title — 양도소득세·증여세·상속세 창이 따로) · '
+      + 'read(win=창 제목 일부 또는 hwnd → 글자 읽어 rows{label,values}; lines:true면 줄 글·자리 x,y도; x0·x1·y0·y1로 범위. 화면 글자 읽기라 숫자가 한두 자 틀릴 수 있다 — 세무사님께 말할 땐 「양도코리아 화면을 읽은 값」이라 밝힌다) · '
+      + 'open(text=누를 글자 — 탭·단추·목록 줄. double:true면 두 번 누름(목록 줄 열기). nth=같은 글자가 여럿일 때 몇째) · tap(x,y=창 안 자리 — 글자 없는 그림 단추·표 칸, 자리는 find·read lines의 x,y) · '
+      + 'fill(label=칸 이름, value=넣을 값 → 그 칸 오른쪽 글 칸에 넣고 결과 got을 돌려줌; tab:true면 넣고 다음 칸) · type(text — tap으로 칸을 누른 뒤 글자) · pick(label 또는 x,y의 고르기 칸에서 option 고름) · key(TAB·ENTER·ESC·UP·DOWN·PGUP·PGDN·HOME·END·SPACE, n번) · close(창 닫기) · esc · scroll(n — 아래 −) · children·uia(부품 목록). '
+      + '누른 뒤 결과에 windows(열린 창)와 popup{hwnd,text}(뜬 물음·알림 창 글)이 온다 — 물음 창은 글을 읽고 open으로 예·아니오·확인을 고른다(저장 묻는 창은 저장할 때만 예). '
+      + '문: 원격접속·이택스·결제·로그아웃·비밀번호·인증서는 누르지 않는다. 마감(마감저장·해제)·전자신고 파일 만들기·지우기·백업/복원·업데이트는 need:approval로 멈춘다 — job_propose_action yangdo_press 카드로 세무사님 [실행]을 받는다(10분·한 번). 파일 비밀번호·인증서 암호는 세무사님이 넣으신다. '
+      + '주민등록번호는 장부에서 서류(등본·가족관계증명서 등)로 확인된 값일 때만 넣는다(잠정·말씀 값은 넣지 말고 여쭘). 세액은 넥스 계산 도구 값과 양도코리아 계산명세서를 맞대 다르면 세무사님께 알린다. need:hand면 사무실 PC가 꺼져 있거나 손이 멈춘 것이라 그대로 전한다. '
+      + '사건을 양도코리아로 신고할 때 먼저 plan(caseId)으로 장부 → 칸 짝 표를 받고, 칸 넣기는 칸마다 부르지 말고 autorun(caseId)으로 GAS에 통째로 맡긴다(dryRun:false — 손이 차례대로 넣고 칸 글을 맞대 어긋나면 멈춤, save:true일 때만 저장, 멈춘 곳은 from으로 이어서; 넥스는 manual(주소 찾기·경비 명세 등)과 멈춘 곳만 손댄다). missing(빈 값·서류로 확정 안 된 주민번호·잠정 값)은 세무사님께 묶어 여쭌다. '
+      + '계산 확인: 신고서 「환산정보」 탭 3쪽 「양도소득금액 계산근거」·4쪽 「세액 계산근거」 창의 글 상자는 children으로 RichText 부품 hwnd를 찾아 gettext(hwnd)로 글을 그대로 읽는다(그림 판독 아님 — 산식·값·근거 조문이 정확히 옴). 넥스 계산과 칸마다 맞대고, 다르면 손으로 셈하지 말고 세무사님께 차이를 보인다. '
+      + '홈택스 신고: 양도코리아가 만든 전자신고 파일(C:\\ERSDATA)은 홈택스 「파일 변환 신고」 화면에서, 첨부서류(검토서에서 정한 것·세무사님이 지정하신 사건 폴더 파일)는 신고 부속서류 화면에서 올린다 — hometax 도구로 그 화면을 열고 htx_upload(files=[{enc:파일 이름}] 또는 [{id:드라이브 파일 ID}], near=파일 칸 옆 글자, menu=홈택스 메뉴 번호)로 파일 칸에 넣은 뒤, 검증·제출 단추는 hometax_press 카드로 세무사님 [실행]을 받는다(변환 파일 비밀번호는 세무사님). need:fileaccess면 say를 그대로 전한다.',
+    input_schema: { type: 'object', properties: { action: { type: 'string', enum: ['status', 'autorun', 'start', 'find', 'plan', 'htx_upload', 'windows', 'read', 'gettext', 'open', 'tap', 'fill', 'type', 'pick', 'key', 'close', 'esc', 'scroll', 'children', 'uia'] }, dryRun: { type: 'boolean', description: 'autorun — 기본 true(일감 목록만). false면 손이 실제로 넣음' }, partial: { type: 'boolean', description: 'autorun — missing이 있어도 있는 값만 넣기' }, save: { type: 'boolean', description: 'autorun — 다 넣은 뒤 저장까지' }, from: { type: 'number', description: 'autorun — 멈춘 일감 번호부터 이어서' }, q: { type: 'string', description: 'find에서 찾을 말' }, win: { type: 'string', description: '창 제목 일부(예: 양도소득세·증여세·상속세)' }, hwnd: { type: 'number', description: 'windows 결과의 창 번호' }, text: { type: 'string', description: 'open의 누를 글자 · type의 넣을 글자' }, double: { type: 'boolean' }, nth: { type: 'number' }, x: { type: 'number', description: 'tap·pick의 창 안 가로 자리' }, y: { type: 'number', description: 'tap·pick의 창 안 세로 자리' }, label: { type: 'string', description: 'fill·pick의 칸 이름' }, value: { type: 'string', description: 'fill의 값' }, option: { type: 'string', description: 'pick에서 고를 글자' }, key: { type: 'string' }, n: { type: 'number' }, tab: { type: 'boolean' }, clear: { type: 'boolean' }, wait: { type: 'number', description: '누른 뒤 기다릴 ms(기본 1500)' }, x0: { type: 'number' }, x1: { type: 'number' }, y0: { type: 'number' }, y1: { type: 'number' }, lines: { type: 'boolean', description: 'true면 줄 글·자리도' } , caseId: { type: 'string', description: 'plan의 사건 ID — 장부를 읽어 양도코리아 어느 창 어느 칸에 무슨 값을 넣을지 차례(steps)와 빈 것(missing)' }, files: { type: 'array', items: { type: 'object' }, description: 'htx_upload의 올릴 파일 [{enc:"전자신고 파일 이름"} | {id:"드라이브 파일 ID"}]' }, near: { type: 'string', description: 'htx_upload에서 파일 칸 옆 글자' }, menu: { type: 'string', description: 'htx_upload 전에 열 홈택스 메뉴 번호(비우면 지금 화면)' }}, required: ['action'] }
   },
   {
     name: 'hometax',
@@ -2190,6 +2205,10 @@ function dispatchClientAction0_(body) {
   // [2026-12-11] 넥스 도구 「홈택스」(HtxJob.js → 세무관청 서버) — 상태 보기·승인 카드 [실행]. 로그인 표가 있어야 닿는 길만
   if (typeof HTX_ACTIONS_ !== 'undefined' && HTX_ACTIONS_.indexOf(body.action) !== -1) {
     return jsonResponse(htx_dispatch_(body));
+  }
+  // [2026-12-15] 넥스 도구 「양도코리아」 — 세무사님 카드 [실행](마감·전자신고 파일·지우기). 로그인 표가 있어야 닿는 길만
+  if (typeof YDK_ACTIONS_ !== 'undefined' && YDK_ACTIONS_.indexOf(body.action) !== -1) {
+    return jsonResponse(ydk_dispatch_(body));
   }
   // [2026-11-27] 세무조사 위임장·위임해지(Poa.js) — 칸 채워 사건 「보고서」에 md 저장·장부 「세무대리 위임」·제출했음. 로그인 표가 있어야 닿는 길만
   if (typeof POA_ACTIONS_ !== 'undefined' && POA_ACTIONS_.indexOf(body.action) !== -1) {
@@ -8256,7 +8275,7 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
         try { r = typeof bkwt_nex_ === 'function' ? bkwt_nex_(block.input || {}) : { ok: false, error: '이 판에 없음' }; } catch (err) { r = { ok: false, error: '위하고 도구 오류: ' + err.message }; }
         return { type: 'tool_result', tool_use_id: block.id, is_error: !!(r && r.ok === false), content: JSON.stringify(r).slice(0, 30000) };
       }
-      if (block.name === 'yangdo_korea') { // [2026-12-11 양도코리아] PC 양도코리아 창 읽기(YdkJob.js → 양도코리아 서버 → PC 손 프로그램)
+      if (block.name === 'yangdo_korea') { // [2026-12-11·12-15 양도코리아] PC 양도코리아를 부림(YdkJob.js → 양도코리아 서버 → PC 손 프로그램)
         let r;
         try { r = typeof ydk_nex_ === 'function' ? ydk_nex_(block.input || {}) : { ok: false, error: '이 판에 없음' }; } catch (err) { r = { ok: false, error: '양도코리아 도구 오류: ' + err.message }; }
         return { type: 'tool_result', tool_use_id: block.id, is_error: !!(r && r.ok === false), content: JSON.stringify(r).slice(0, 30000) };

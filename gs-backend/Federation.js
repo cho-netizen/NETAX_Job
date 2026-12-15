@@ -581,10 +581,11 @@ function commSeamList_() {
       return v ? '' : '세무관청 서버가 판을 돌려주지 않음';
     } },
     // [2026-12-11 양도코리아] 세무사님 「별도서버에 구축하라」 — 넥스 도구 yangdo_korea → job YdkJob.js → 양도코리아 서버(gs-ydk) 일감 → 사무실 PC 손 프로그램(ydk_take/ydk_give) → 양도코리아 창 읽기(읽기만)
-    { 길: '넥스 도구 「양도코리아」 — 넥스 yangdo_korea(status·windows·read·children·uia·start — 꺼져 있으면 켬) → job YdkJob.js → 양도코리아 서버 일감(ydk_put_·ydk_wait_) → PC 손 프로그램(ydk_take/ydk_give) → 양도코리아 창 읽기', fn: function () {
+    { 길: '넥스 도구 「양도코리아」 — 넥스 yangdo_korea(읽기·켜기·누르기·칸 넣기·고르기·글쇠) → job YdkJob.js → 양도코리아 서버 일감(ydk_put_·ydk_wait_) → PC 손 프로그램(ydk_take/ydk_give) → 양도코리아 창 / 마감·전자신고 파일·지우기는 카드 yangdo_press → 세무사님 [실행] → ydk_press', fn: function () {
       if (typeof ydk_nex_ !== 'function' || typeof ydkLinkEntry_ !== 'function') return 'YdkJob.js 함수가 없음';
       if (!JOB_AI_TOOLS_.some(function (t) { return t.name === 'yangdo_korea'; })) return '넥스 도구 목록에 yangdo_korea가 없음';
-      if (ydk_nex_({ action: 'click' }).ok !== false) return '넥스 도구가 누르기 동작을 받음(읽기만이어야 함)';
+      if (ydk_nex_({ action: 'click' }).ok !== false) return '넥스 도구가 모르는 동작을 받음';
+      var sp = (typeof JOB_PROPOSE_ACTIONS_ !== 'undefined') && JOB_PROPOSE_ACTIONS_.yangdo_press; if (!sp || sp.gas !== 'ydk_press' || typeof YDK_ACTIONS_ === 'undefined' || YDK_ACTIONS_.indexOf('ydk_press') < 0 || typeof ydk_pressApproved_ !== 'function') return '넥스 카드 yangdo_press → ydk_press 길이 끊김';
       if (!YDK_SERVER_URL_) return '양도코리아 서버 주소가 없음 — 편집기 첫 배포 뒤 YdkJob.js YDK_SERVER_URL_에 넣을 것';
       var v; try { v = ydkRemote_('__ver', []); } catch (e) { return e.message; }
       return v ? '' : '양도코리아 서버가 판을 돌려주지 않음';
