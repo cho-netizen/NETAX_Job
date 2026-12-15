@@ -25988,8 +25988,12 @@ function caseProcNexFindFile_(c, ref) {
   const all = caseProcNexAllFiles_(c), r = String(ref || '').trim(), rn = r.replace(/\s+/g, '').toLowerCase();
   const exact = all.filter(function (f) { return f.id === r || f.name === r || (f.dir ? f.dir + '/' + f.name : f.name) === r; });
   if (exact.length === 1) return exact[0];
+  // [2026.12.15 셀프혁신] 같은 이름이 지금 판 하나와 「_」 보관 폴더(_이전판·_보관 등) 사본으로 갈리면 지금 판을 고른다 — 12-10~12-15 넥스가 「이름이 여럿에 맞음」으로 7번 되묻고 다시 부름. 보관 폴더 밖이 둘 이상이면(양도·증여 가족관계증명서) 그대로 묻는다.
+  const live = function (arr) { return arr.filter(function (f) { return !String(f.dir || '').split('/').some(function (s) { return /^_/.test(s); }); }); };
+  if (exact.length > 1) { const le = live(exact); if (le.length === 1) return le[0]; }
   if (exact.length > 1) return { 여러개: exact.slice(0, 8).map(function (f) { return (f.dir ? f.dir + '/' : '') + f.name; }) }; // 같은 이름이 여러 폴더에(양도·증여 가족관계증명서) — 폴더/파일로 고르게
   const loose = all.filter(function (f) { return rn && ((f.dir ? f.dir + '/' : '') + f.name).replace(/\s+/g, '').toLowerCase().indexOf(rn) !== -1; });
+  if (loose.length > 1) { const ll = live(loose); if (ll.length === 1) return ll[0]; }
   return loose.length === 1 ? loose[0] : loose.length > 1 ? { 여러개: loose.slice(0, 8).map(function (f) { return (f.dir ? f.dir + '/' : '') + f.name; }) } : null;
 }
 function caseProcNexFileText_(c, body) {
