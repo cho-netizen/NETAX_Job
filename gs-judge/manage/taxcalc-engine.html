@@ -2493,7 +2493,7 @@
       장기임대주택특례_적용여부: core.isRentalSpecial, 장기임대주택특례_임대기간중분리상세: core.rentalPeriodSplit,
       산출세액: calculatedTax, 연금계좌세액공제: pensionAccountCredit, 연금계좌세액공제_추징액: pensionAccountClawback, 전자신고세액공제: eFilingCredit,
       환산취득가액가산세: core.conversionValuePenalty,
-      무신고가산세: penalties.unreportedPenalty, 과소신고가산세: penalties.underreportedPenalty, 납부지연가산세: penalties.latePenalty,
+      무신고가산세: penalties.unreportedPenalty, 신고가산세_감면: penalties.신고가산세_감면 || undefined, 과소신고가산세: penalties.underreportedPenalty, 납부지연가산세: penalties.latePenalty,
       지방소득세: localIncomeTax, 납부세액_합계: totalTax
     };
   };
@@ -3416,7 +3416,7 @@
     const pensionAccountCreditTotal = Math.min(pensionAccountCreditRaw, Math.max(0, totalCalculatedTax));
     const eFilingCredit = filingParams.isSelfElectronicFiling ? Math.min(20000, Math.max(0, totalCalculatedTax - pensionAccountCreditTotal)) : 0;
     const filingStatus = ['ontime', 'unreported', 'underreported'].indexOf(filingParams.filingStatus) !== -1 ? filingParams.filingStatus : 'ontime';
-    const penalties = giftFilingPenalties(Math.max(0, totalCalculatedTax - priorTax107_), filingStatus, !!filingParams.isFraudulent, filingParams.underreportedTaxAmount, filingParams.unpaidDays, Number(filingParams.unpaidTaxForLatePenalty), offshore60_(filingParams, (Array.isArray(transactions) ? transactions : []).map(function (x) { return x && x.transferDate; }).filter(Boolean).sort().pop()), lateCtx_(filingParams), Number(filingParams.unpaidTaxAtDesignatedDueDate), filingParams.fraudulentUnderreportedTaxAmount, filingParams.unpaidStartDate || unpaidStartAt_('transfer', poolDate_));
+    const penalties = giftFilingPenalties(Math.max(0, totalCalculatedTax - priorTax107_), filingStatus, !!filingParams.isFraudulent, filingParams.underreportedTaxAmount, filingParams.unpaidDays, Number(filingParams.unpaidTaxForLatePenalty), offshore60_(filingParams, (Array.isArray(transactions) ? transactions : []).map(function (x) { return x && x.transferDate; }).filter(Boolean).sort().pop()), lateCtx_(!filingParams.transferDate && poolDate_ && poolDate_ >= '2010-01-01' && (filingParams.filingKind === 'prelim' || (!filingParams.filingKind && /^\d{4}-\d{2}-\d{2}$/.test(String(filingParams.filingDate || '').slice(0, 10)) && String(filingParams.filingDate).slice(0, 10) <= shiftTaxDeadline_(confirmDeadlineOf_(poolDate_, filingParams)))) ? Object.assign({}, filingParams, { transferDate: poolDate_ }) : filingParams), Number(filingParams.unpaidTaxAtDesignatedDueDate), filingParams.fraudulentUnderreportedTaxAmount, filingParams.unpaidStartDate || unpaidStartAt_('transfer', poolDate_)); // [2026.12.16] 예정신고분(또는 확정신고기한 전에 낸 신고 — 그때 무신고·과소는 예정신고 몫뿐)이면 §48② 감면 기한을 예정신고기한으로
     // [2026.10.20 옛 소득세법 §115] 2006.12.31. 이전 양도분 신고불성실가산세 — 합산 산출세액 기준
     { const inc115_ = cores.reduce(function (s, c) { return s + (c && !c.exempt && !c.error ? Math.max(0, Number(c.incomeAmount) || 0) : 0); }, 0);
       const old115m_ = oldTransferFilingPenalty_(poolDate_ || (transactions[0] || {}).transferDate, filingStatus, totalCalculatedTax, filingParams.underreportedTaxAmount, filingParams.preliminaryTaxPaid,
@@ -3553,7 +3553,7 @@
       산출세액_합계: totalCalculatedTax,
       연금계좌세액공제_합계: pensionAccountCreditTotal, 연금계좌세액공제_추징액: pensionAccountClawbackTotal, 전자신고세액공제: eFilingCredit,
       환산취득가액가산세_합계: conversionValuePenaltyTotal,
-      무신고가산세: penalties.unreportedPenalty, 과소신고가산세: penalties.underreportedPenalty, 납부지연가산세: penalties.latePenalty,
+      무신고가산세: penalties.unreportedPenalty, 신고가산세_감면: penalties.신고가산세_감면 || undefined, 과소신고가산세: penalties.underreportedPenalty, 납부지연가산세: penalties.latePenalty,
       신고불성실가산세_옛소득세법115: typeof penalties.옛소득세법115 === 'string' ? penalties.옛소득세법115 : undefined, // [2026.10.20] 2006년 이전 양도분 산식
       기신고_양도소득금액_107조: priorInc107_ || undefined, 기신고_기본공제_107조: priorInc107_ ? priorBasic107_ : undefined, 기신고세액_107조: priorInc107_ ? priorTax107_ : undefined, 기신고_세율별_107조: prior107_.length ? prior107_.map(function (x, k) { return { 세율묶음: x.cls, 소득금액: x.inc, 기본공제: x.bd, 과세표준: x.base, 산출세액몫: (progOf_[-1 - k] || 0) + x.sur, 기신고세액: x.tax }; }) : undefined, // [§107②] 84호 ⑤·⑰ — 마지막은 합산 누진세액 중 이미 신고한 과세표준 몫(세율 열 ⑩용)
       지방소득세: localIncomeTax, 납부세액_합계: grandTotal,
@@ -4041,7 +4041,17 @@
   //  (2019.2.11.까지 1만분의 3, 2022.2.14.까지 10만분의 25, 그 뒤 10만분의 22 — 국세기본법 시행령 §27의4, 부칙 "시행 전 기간분은 종전 율").
   //  날짜를 안 주면 예전처럼 10만분의 22 하나(지금 사건은 0원도 안 바뀜).
   // 지정납부기한 뒤 가산세 입력 묶음 — 지정납부기한 날짜(designatedDueDate)·납부일(paidDate)을 주면 {months, due, pay}, 아니면 개월 수 그대로
-  function lateCtx_(o) { o = o || {}; return o.designatedDueDate ? { months: o.monthsAfterDesignatedDueDate, due: String(o.designatedDueDate).slice(0, 10), pay: String(o.paidDate || '').slice(0, 10) } : o.monthsAfterDesignatedDueDate; }
+  // [2026.12.16 양도코리아 맞대기] 신고한 날(filingDate)을 주면 국세기본법 §48② 기한후·수정신고 감면을 가산세 셈에서 바로 줄인다(전엔 따로 감면 도구를 불러야 했음) —
+  //  법정신고기한: statutoryFilingDeadline을 주면 그 날, 2010년 이후 양도면 예정신고기한(§105, 확정신고기한까지 신고하면 §48②3호 다·라목 50%), 그 밖엔 납부지연 기산일 전날(=신고기한).
+  function filing48Ctx_(o) {
+    const fd = String(o.filingDate || '').slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(fd)) return null;
+    const td = String(o.transferDate || '').slice(0, 10);
+    const pre = /^\d{4}-\d{2}-\d{2}$/.test(td) && td >= '2010-01-01' ? prelimDeadline_(td, o) : '';
+    const sd = String(o.statutoryFilingDeadline || '').slice(0, 10);
+    return { filingDate: fd, deadline: /^\d{4}-\d{2}-\d{2}$/.test(sd) ? sd : (pre ? shiftTaxDeadline_(pre) : ''), finalDeadline: (!sd && pre) ? confirmDeadlineOf_(td, o) : '', afterNotice: !!o.isAmendedAfterAuditNotice };
+  }
+  function lateCtx_(o) { o = o || {}; const f48 = filing48Ctx_(o); return (o.designatedDueDate || f48) ? { months: o.monthsAfterDesignatedDueDate, due: o.designatedDueDate ? String(o.designatedDueDate).slice(0, 10) : '', pay: String(o.paidDate || '').slice(0, 10), f48: f48 } : o.monthsAfterDesignatedDueDate; }
   // [2026.10.20 법령 세션 옛 판 원문 — 조견표 2부-21] 국세기본법 §47의2②·§47의3② 역외거래 부정행위 100분의 60은 2015.1.1. 판(법률 제12848호) 신설 —
   //  부칙: 양도소득은 2015.7.1. 이후 양도분, 상속세·증여세는 2015.7.1. 이후 상속·증여분부터. 그 전 거래는 부정행위 40%. 날짜를 모르면 체크대로.
   function offshore60_(o, dateFallback) {
@@ -4091,10 +4101,26 @@
       const cappedMonths = Math.min(months_, 60);
       monthlyInterestPenalty = (unpaidAtDesignated >= 1500000 && cappedMonths > 0) ? Math.round(unpaidAtDesignated * cappedMonths * 0.0067) : 0;
     }
+    // [2026.12.16] §48② 감면(위 filing48Ctx_) — 무신고는 2호(기한후신고, §47의2만), 과소는 1호(수정신고, §47의3만). 납부지연가산세는 감면 없음.
+    let red48_ = null;
+    const f48_ = lc_ && lc_.f48;
+    if (f48_ && (filingStatus === 'unreported' || filingStatus === 'underreported')) {
+      const st48_ = String(unpaidStartDate || '');
+      const dl48_ = f48_.deadline || (/^\d{4}-\d{2}-\d{2}$/.test(st48_) ? addDaysStr_(st48_, -1) : '');
+      const before48_ = filingStatus === 'unreported' ? unreportedPenalty : underreportedPenalty;
+      if (dl48_ && before48_ > 0 && f48_.filingDate > dl48_ && typeof window.calculateFilingPenaltyReductionJS === 'function') {
+        const r48_ = window.calculateFilingPenaltyReductionJS({ originalPenaltyAmount: before48_, filingType: filingStatus === 'unreported' ? 'late_filing' : 'revised', statutoryFilingDeadline: dl48_, filingDate: f48_.filingDate,
+          isAmendedAfterAuditNotice: f48_.afterNotice, isPreliminaryReturn: !!f48_.finalDeadline, finalReturnDeadline: f48_.finalDeadline || undefined });
+        if (r48_ && !r48_.error) {
+          if (filingStatus === 'unreported') unreportedPenalty = r48_.최종가산세액; else underreportedPenalty = r48_.최종가산세액;
+          red48_ = { 법정신고기한: dl48_, 신고한날: f48_.filingDate, 경과구간: r48_.경과구간, 감면율: r48_.감면율, 감면전: before48_, 감면세액: r48_.감면세액, 적용조문: r48_.적용조문, 예정신고_확정기한_안내: r48_.예정신고_확정기한_안내 };
+        }
+      }
+    }
     const designatedDueDatePenalty = unpaidAtDesignated > 0 ? Math.round(unpaidAtDesignated * 0.03) : 0;
     const latePenalty = dailyInterestPenalty + monthlyInterestPenalty + designatedDueDatePenalty;
     return {
-      unreportedPenalty: unreportedPenalty, underreportedPenalty: underreportedPenalty, latePenalty: latePenalty,
+      unreportedPenalty: unreportedPenalty, underreportedPenalty: underreportedPenalty, latePenalty: latePenalty, 신고가산세_감면: red48_ || undefined,
       납부지연가산세_상세: { 사전이자분_1호: dailyInterestPenalty, 고지후월할이자분_1의2호: monthlyInterestPenalty, 고지후정액3퍼센트분_3호: designatedDueDatePenalty, 고지후_적용규정: lateRule_ || undefined }
     };
   }
@@ -4315,7 +4341,7 @@
       산출세액_할증후: taxAfterPremium, 기납부세액공제: priorGiftTaxCredit, 기납부세액공제_비율한도: priorGiftCreditLimit,
       외국납부세액공제: foreignTaxCredit, 외국납부세액공제_비율한도: foreignTaxCreditByFormula, 그밖의공제감면세액: otherCreditsAmount,
       신고세액공제: reportCredit, 신고세액공제_안내: inTimeCreditNote_(p, filingStatus), 이자상당액: interestAmount, 공익법인등관련가산세: publicInterestOrgPenalty,
-      무신고가산세: penalties.unreportedPenalty, 과소신고가산세: penalties.underreportedPenalty, 옛국기법가산세: penalties.옛국기법가산세, // [2026.10.22 증여-6·상속-5]
+      무신고가산세: penalties.unreportedPenalty, 신고가산세_감면: penalties.신고가산세_감면 || undefined, 과소신고가산세: penalties.underreportedPenalty, 옛국기법가산세: penalties.옛국기법가산세, // [2026.10.22 증여-6·상속-5]
       납부지연가산세: penalties.latePenalty,
       박물관자료등징수유예세액: museumDeferredTaxAmount, 가업승계납부유예세액: businessSuccessionDeferredTaxAmount,
       영농자녀증여농지세액감면: farmlandGiftTaxExemptionAmount,
@@ -4753,7 +4779,7 @@
       기납부증여세액공제: priorGiftTaxCredit, 증여세액공제_상속분입력필요: !!priorGiftCreditResult.needsActualValue, 증여세액공제_잠정: (priorGiftHeirs.length && !priorGiftHeirsPrecise_ && !giftCreditExcludedBySmallEstate) ? '잠정 — 상속인 칸에 법정상속분·승계 채무가 없어 증여세액공제 한도를 근사(실제 상속 비율)로 셈함(상증법 §28②·시행령 §21의2). 판정 묶음 「상속인」을 돌려 heirLegalShares를 넣거나 상속인마다 legalShareRatio·assumedDebtAmount를 넣을 것' : undefined, 기납부증여세액공제_상속인외: nonHeirPriorGiftTaxCredit, 기납부증여세액공제_상속인외한도: nonHeirPriorGiftCreditLimit, 증여세액공제_5억이하배제: giftCreditExcludedBySmallEstate, 증여세액공제_상속인별내역: priorGiftCreditResult.perHeir, 증여세액공제_상속인별과세가액_정밀: !!priorGiftCreditResult.precise,
       특례증여세액공제: specialGiftTaxCredit, 외국납부세액공제: foreignTaxCredit, 외국납부세액공제_비율한도: foreignTaxCreditByFormula, 외국납부세액공제_안내: (!isDecedentResident && foreignTaxPaidAmount > 0) ? '비거주자 피상속인은 외국납부세액공제를 받지 못합니다(상증법 §29 "거주자의 사망으로" 한정).' : (foreignTaxPaidAmount > 0 && !(foreignEstateTaxBase > 0)) ? '⚠ 외국 과세표준(국외 재산 몫) 칸이 비어 비율 한도(상증법 시행령 §21① 산식)를 못 셌습니다 — 낸 외국 세액을 한도 없이 공제했습니다. 판정 「상속외국납부」로 국외 재산 몫 과세표준을 넣어 다시 계산하세요.' : undefined /* [2026.11.04 판단거리 2차 138] 값은 그대로, 알림만 */, 단기재상속세액공제: shortTermCredit, 그밖의공제: otherCreditsAmount, // [2026.10.19 서식감사 차] 비율한도 = [별지 제7호서식] ④
       신고세액공제: reportCredit, 신고세액공제_안내: inTimeCreditNote_(p, filingStatus), 이자상당액: interestAmount, 영리법인면제분납부세액: forProfitPayableByHeirs, 영리법인유증: fpb_.유증가액 > 0 ? fpb_ : undefined,
-      무신고가산세: penalties.unreportedPenalty, 과소신고가산세: penalties.underreportedPenalty, 옛국기법가산세: penalties.옛국기법가산세, // [2026.10.22 증여-6·상속-5]
+      무신고가산세: penalties.unreportedPenalty, 신고가산세_감면: penalties.신고가산세_감면 || undefined, 과소신고가산세: penalties.underreportedPenalty, 옛국기법가산세: penalties.옛국기법가산세, // [2026.10.22 증여-6·상속-5]
       납부지연가산세: penalties.latePenalty,
       문화재등징수유예세액: culturalPropertyDeferredTaxAmount, 문화재등징수유예_계산: culturalDeferralAuto_ != null ? ('산출세액 ' + calculatedTax + ' × ' + culturalPropertyValue_ + ' ÷ ' + culturalGross_ + ' (시행령 §76①)') : (culturalPropertyValue_ > 0 && !(culturalGross_ > 0) ? '재산가액만 있고 상속재산가액(grossEstateValue·totalGrossEstateValue)이 없어 못 셈' : undefined), 가업상속납부유예세액: businessInheritanceDeferredTaxAmount,
       가업상속납부유예_가능세액: businessInheritanceDeferralEligibleAmount,
@@ -5077,7 +5103,7 @@
       과세표준: taxBase, 세율: specialType === 'startup' ? '10%' : (srTier_ === Infinity ? '10%' : '10%(' + (srTier_ / 1e8) + '억 초과분 20%)'), 산출세액: calculatedTax, 그때법_안내: srOldNote_ || undefined, 특례_10퍼센트구간끝: srTier_ === Infinity ? null : srTier_, 증여재산공제_한도: propertyDeductionLimit, // [2026.10.22 증여-14] 서식 ㉖·검산용(증여일별) // [2026.10.20] 증여일별 한도·공제·세율
       납부세액공제: priorPaidTax, 외국납부세액공제: foreignTaxCredit,
       납부세액공제_한도: priorRatioLimit_, 납부세액공제_안내: priorCreditNote_ || undefined, // [2026.10.20 J25] §58②
-      무신고가산세: penalties.unreportedPenalty, 과소신고가산세: penalties.underreportedPenalty, 납부지연가산세: penalties.latePenalty,
+      무신고가산세: penalties.unreportedPenalty, 신고가산세_감면: penalties.신고가산세_감면 || undefined, 과소신고가산세: penalties.underreportedPenalty, 납부지연가산세: penalties.latePenalty,
       창업자금사용명세미제출가산세: usageStatementPenalty, 창업자금사용명세미제출가산세_별도부과: true,
       납부세액: finalTax,
       // [2026.11.02 복잡사건 35] Code.js 옛 도구엔 있던 안내 — 넥스는 이 엔진을 쓰므로 여기에도(특례 밖 몫을 빠뜨리지 않게)
@@ -5929,7 +5955,7 @@
       채무면제등이익: giftAmount, 증여재산공제: relationDeduction,
       감정평가수수료공제: appraisalFeeAmount, 재해손실공제: disasterLossAmount, 과세표준: taxBase,
       산출세액: calculatedTax + gsx_.amount, 세대생략가산액: gsx_.amount || undefined, 산출세액_할증전: gsx_.amount ? calculatedTax : undefined, 신고세액공제: reportCredit,
-      무신고가산세: penalties.unreportedPenalty, 과소신고가산세: penalties.underreportedPenalty, 납부지연가산세: penalties.latePenalty,
+      무신고가산세: penalties.unreportedPenalty, 신고가산세_감면: penalties.신고가산세_감면 || undefined, 과소신고가산세: penalties.underreportedPenalty, 납부지연가산세: penalties.latePenalty,
       납부세액: finalTax - ins_.amount, 무자력면제세액: ins_.amount || undefined, 무자력안내: ins_.note || undefined,
       안내: '증여일은 면제·인수·변제를 받은 날입니다(§36②). 배우자·직계존비속 등 관계별 증여재산공제(§53) 한도는 10년간 합산 사용액을 감안해 직접 계산해서 넣어야 합니다.'
     };
@@ -6006,7 +6032,7 @@
       과세대상여부: true,
       증여재산공제: relationDeduction, 감정평가수수료공제: appraisalFeeAmount, 재해손실공제: disasterLossAmount,
       과세표준: taxBase, 산출세액: calculatedTax + gsx_.amount, 세대생략가산액: gsx_.amount || undefined, 산출세액_할증전: gsx_.amount ? calculatedTax : undefined, 신고세액공제: reportCredit,
-      무신고가산세: penalties.unreportedPenalty, 과소신고가산세: penalties.underreportedPenalty, 납부지연가산세: penalties.latePenalty,
+      무신고가산세: penalties.unreportedPenalty, 신고가산세_감면: penalties.신고가산세_감면 || undefined, 과소신고가산세: penalties.underreportedPenalty, 납부지연가산세: penalties.latePenalty,
       납부세액: finalTax - ins_.amount, 무자력면제세액: ins_.amount || undefined, 무자력안내: ins_.note || undefined,
       안내: (useType === 'occupancy'
         ? '5년마다 증여시기가 재산정되므로(무상사용 개시일로부터 5년이 되는 날의 다음날에 새로 개시한 것으로 봄), 5년을 초과해 계속 무상사용하면 그 다음 5년분도 별도로 계산해서 신고해야 합니다. 특수관계인이 아닌 경우 거래관행상 정당한 사유가 없을 때만 과세됩니다(§37③).'
@@ -6080,7 +6106,7 @@
       과세대상여부: true, 증여추정재산가액: giftAmount,
       증여재산공제: relationDeduction, 감정평가수수료공제: appraisalFeeAmount, 재해손실공제: disasterLossAmount,
       과세표준: taxBase, 산출세액: calculatedTax + gsx_.amount, 세대생략가산액: gsx_.amount || undefined, 산출세액_할증전: gsx_.amount ? calculatedTax : undefined, 신고세액공제: reportCredit,
-      무신고가산세: penalties.unreportedPenalty, 과소신고가산세: penalties.underreportedPenalty, 납부지연가산세: penalties.latePenalty,
+      무신고가산세: penalties.unreportedPenalty, 신고가산세_감면: penalties.신고가산세_감면 || undefined, 과소신고가산세: penalties.underreportedPenalty, 납부지연가산세: penalties.latePenalty,
       납부세액: finalTax,
       안내: transferType === 'direct'
         ? '증여로 추정되어 그 재산의 양도 자체가 증여로 재구성되므로(§44①), 애초에 소득세법상 "양도"라는 과세사건이 성립하지 않아 양도소득세가 부과되지 않습니다. (§44④는 문언상 "제2항 본문에 따라"로 한정되어 §44②의 우회양도 사안에만 적용되는 조문이라 직접양도(§44①)의 소득세 비과세 근거로는 인용하지 않습니다.)'
@@ -6179,7 +6205,7 @@
       신탁이익: giftAmount,
       증여재산공제: relationDeduction, 감정평가수수료공제: appraisalFeeAmount, 재해손실공제: disasterLossAmount,
       과세표준: taxBase, 산출세액: calculatedTax + gsx_.amount, 세대생략가산액: gsx_.amount || undefined, 산출세액_할증전: gsx_.amount ? calculatedTax : undefined, 신고세액공제: reportCredit,
-      무신고가산세: penalties.unreportedPenalty, 과소신고가산세: penalties.underreportedPenalty, 납부지연가산세: penalties.latePenalty,
+      무신고가산세: penalties.unreportedPenalty, 신고가산세_감면: penalties.신고가산세_감면 || undefined, 과소신고가산세: penalties.underreportedPenalty, 납부지연가산세: penalties.latePenalty,
       납부세액: finalTax,
       안내: '증여일은 원칙적으로 원본·수익이 실제 지급되는 날입니다(위탁자 사망시 사망일, 약정일까지 미지급시 약정일 등 예외는 시행령§25①). 수익자가 특정·존재하지 않으면 위탁자(또는 상속인)를 수익자로 보아 과세하고, 나중에 수익자가 특정되면 그때 새로운 신탁이 있는 것으로 봅니다(§33②).'
     };
@@ -6298,7 +6324,7 @@
       보험금_정기금평가: periodicIns_ || undefined, 보험금상당액: proceedsShare, 증여받은재산으로낸보험료: premiumPaidFromGiftedAssets, 증여재산가액: giftAmount,
       증여재산공제: relationDeduction, 감정평가수수료공제: appraisalFeeAmount, 재해손실공제: disasterLossAmount,
       과세표준: taxBase, 산출세액: calculatedTax + gsx_.amount, 세대생략가산액: gsx_.amount || undefined, 산출세액_할증전: gsx_.amount ? calculatedTax : undefined, 신고세액공제: reportCredit,
-      무신고가산세: penalties.unreportedPenalty, 과소신고가산세: penalties.underreportedPenalty, 납부지연가산세: penalties.latePenalty,
+      무신고가산세: penalties.unreportedPenalty, 신고가산세_감면: penalties.신고가산세_감면 || undefined, 과소신고가산세: penalties.underreportedPenalty, 납부지연가산세: penalties.latePenalty,
       납부세액: finalTax,
       안내: '증여일은 보험사고(만기보험금 지급 포함)가 발생한 날입니다. 피상속인이 보험계약자로서 §8에 따라 이 보험금을 상속재산으로 보는 경우에는 이 조가 아니라 상속세로 과세됩니다(§34②).'
     };
@@ -7138,7 +7164,7 @@
         채무액분_계산결과: paidResult, 증여분_계산결과: giftResult,
         과세표준: acquisitionValue, 산출세액: sum('산출세액'),
         지방교육세: sum('지방교육세'), 농어촌특별세: sum('농어촌특별세'),
-        무신고가산세: penalties.unreportedPenalty, 과소신고가산세: penalties.underreportedPenalty, 납부지연가산세: penalties.latePenalty,
+        무신고가산세: penalties.unreportedPenalty, 신고가산세_감면: penalties.신고가산세_감면 || undefined, 과소신고가산세: penalties.underreportedPenalty, 납부지연가산세: penalties.latePenalty,
         납부지연가산세_상세: penalties.납부지연가산세_상세,
         납부세액_합계: combinedTaxBeforePenalty + penaltyTotal,
         안내: '§7⑫(부담부증여)에 따라 채무액(' + debtAmount + '원)에 상당하는 부분은 유상취득으로, 나머지(' + giftAmount + '원)는 무상취득(증여)으로 각각 계산해 합산했습니다. §36의3(생애최초 주택 구입 감면)은 "부담부증여는 제외한다"고 법에 명시되어 있어 채무액분에도 적용하지 않았습니다. 배우자·직계존비속 간 부담부증여는 채무액분도 §7⑪이 그대로 적용되어(isSpouseOrLinealRelativeTransaction로 판정) 대가지급 증명 게이트를 통과하지 못하면 그 부분도 증여로 재분류될 수 있습니다. 취득일로부터 60일 이내(상속은 상속개시일이 속하는 달의 말일부터 6개월, 외국거주 상속인은 9개월) 신고납부해야 하며, 무신고·과소신고·납부지연가산세는 채무액분·증여분을 합산한 전체 납부세액 기준으로 한 번만 계산했습니다.'
@@ -7433,7 +7459,7 @@
       적용세율: Math.round(rate * 100000) / 1000, 적용근거: basis + luxuryNote,
       과세표준: acquisitionValue, 산출세액: tax,
       지방교육세: finalEduTax, 농어촌특별세: finalNaTax,
-      무신고가산세: penalties.unreportedPenalty, 과소신고가산세: penalties.underreportedPenalty, 납부지연가산세: penalties.latePenalty,
+      무신고가산세: penalties.unreportedPenalty, 신고가산세_감면: penalties.신고가산세_감면 || undefined, 과소신고가산세: penalties.underreportedPenalty, 납부지연가산세: penalties.latePenalty,
       납부지연가산세_상세: penalties.납부지연가산세_상세,
       납부세액_합계: prePenaltyTaxTotal + penaltyTotal,
       안내: '지방교육세(§151①1호 — 취득 유형별로 세율이 갈립니다: 일반취득은 표준세율에서 중과기준세율 2%를 뺀 세율×20%, §13의2 법인·다주택 중과는 항상 (4%-2%)×20%=0.4% 고정, §11①8호 일반 주택 유상취득은 적용세율(사치성 가산 전)×50%×20%)와 농어촌특별세(§5①6호 — 표준세율을 2%로 하여 산출한 세액을 초과하는 세액의 10%. 일반취득은 (표준세율-2%)×10%로 세율에 비례해 계산하고, 법인·다주택 중과는 지방교육세와 같은 기준으로 (4%-2%)×10%=0.2% 고정입니다. §11①8호 주택은 국민주택규모(85㎡, 읍·면지역은 100㎡) 이하이면 비과세입니다(§4 10호 — 전용면적을 입력하지 않으면 과세 쪽으로 안전하게 0.2%를 적용합니다). 지방세법§15①1~3호 특례(1가구1주택 상속 등)는 §4 10호의4로 비과세)를 함께 계산했습니다.' + relatedPartyGateNote + ' 사치성재산(§13⑤) 가산분(+8%p)은 지방교육세 근거조문(§151①1호 가·나목)이 §13②③⑥⑦·§13의2만 지정하고 있어 이 계산에는 반영하지 않았습니다.' + reliefNote + ' ' + filingDeadlineNote + ' 무신고·과소신고가산세(지방세기본법§53·§54, 각 20%·10%, 부정행위 40%)와 납부지연가산세(§55, 1일 10만분의22 + 고지 후 매월 1만분의66(세목별 45만원 미만 제외, 60개월 상한) + 고지서 지정납부기한까지 미납액의 3% 정액)를 함께 계산했습니다 — filingStatus 등을 넣지 않으면 0으로 계산됩니다. 위 아홉 감면(§36의3·§6①·§29①·§36의5·§36의4①·§33②·§74④⑤·§92①·§73①) 외 지방세특례제한법상 다른 감면은 이 도구가 아직 다루지 않습니다 — 다자녀·전기차·경형자동차·장애인용·국가유공자용 자동차 감면은 자동차 취득세만 해당해 부동산과 무관하고, 인구감소지역주택·빈집정비·개발제한구역주택개량 등은 아직 미반영입니다(주택연금·농지연금은 각각 calculate_registration_license_tax·calculate_property_tax에서 반영됨). 재산세 도시지역분과 마찬가지로 지방자치단체 조례로 세율의 100분의 50 범위에서 가감될 수 있고(§14), 취득 후 5년 이내 본점·주사무소 사업용 부동산·공장 신설증설용 부동산·고급주택·골프장·고급오락장 등으로 용도가 바뀌면 관청이 추징하며(§16), 다주택 여부 등 취득 당시에는 몰랐던 사유로 §13의2① 중과세율 적용대상이 된 경우에는 그 사유가 발생한 날부터 60일 이내에 납세자가 스스로 차액을 신고·납부해야 합니다(§20②).'
@@ -8252,7 +8278,7 @@
       적용세율_설명: rateNote, 손익통산_안내: priorGainNote_ || undefined,
       산출세액: calculatedTax,
       외국납부세액공제: foreignTaxCredit,
-      무신고가산세: penalties.unreportedPenalty,
+      무신고가산세: penalties.unreportedPenalty, 신고가산세_감면: penalties.신고가산세_감면 || undefined,
       과소신고가산세: penalties.underreportedPenalty,
       납부지연가산세: penalties.latePenalty,
       기장불성실가산세: bookkeepingPenalty,
@@ -8434,7 +8460,7 @@
       과세표준: taxBase,
       적용세율_설명: '탄력세율 ' + (RATE * 100) + '%(법정세율 20%, 소득세법§104⑥ 범위 내 시행령 §167의9)' + dvYearNote_,
       산출세액: calculatedTax,
-      무신고가산세: penalties.unreportedPenalty,
+      무신고가산세: penalties.unreportedPenalty, 신고가산세_감면: penalties.신고가산세_감면 || undefined,
       과소신고가산세: penalties.underreportedPenalty,
       납부지연가산세: penalties.latePenalty,
       지방소득세: localIncomeTax,
@@ -8946,7 +8972,7 @@
       증여재산공제: relationDeduction, 감정평가수수료공제: appraisalFeeAmount, 재해손실공제: disasterLossAmount,
       과세표준: taxBase, 산출세액: calculatedTax, 세대생략할증액: genSkip.amount, 산출세액_할증후: calculatedTaxTotal, 신고세액공제: reportCredit,
       최초신고_증여세액: initialGiftTaxAmount,
-      무신고가산세: penalties.unreportedPenalty, 과소신고가산세: penalties.underreportedPenalty, 납부지연가산세: penalties.latePenalty,
+      무신고가산세: penalties.unreportedPenalty, 신고가산세_감면: penalties.신고가산세_감면 || undefined, 과소신고가산세: penalties.underreportedPenalty, 납부지연가산세: penalties.latePenalty,
       납부세액: finalTax, 환급세액: settlementDiff < 0 ? -settlementDiff : 0,
       안내: note + aggNote
     };
@@ -9065,7 +9091,7 @@
       과세대상여부: true, 증여의제이익: giftAmount,
       합산배제증여재산공제: 30000000, 감정평가수수료공제: appraisalFeeAmount,
       과세표준: taxBase, 산출세액: calculatedTax, 신고세액공제: reportCredit,
-      무신고가산세: penalties.unreportedPenalty, 과소신고가산세: penalties.underreportedPenalty, 납부지연가산세: penalties.latePenalty,
+      무신고가산세: penalties.unreportedPenalty, 신고가산세_감면: penalties.신고가산세_감면 || undefined, 과소신고가산세: penalties.underreportedPenalty, 납부지연가산세: penalties.latePenalty,
       납부세액: finalTax,
       안내: (provision === 'merger'
         ? '증여일은 합병등기일부터 3개월이 되는 날(정산기준일)입니다(§41의5②가 §41의3③을 준용, "상장일"을 "합병등기일"로 봄).'
@@ -10167,7 +10193,7 @@
       감정평가수수료공제: appraisalFeeAmount,
       외국납부세액공제: foreignTaxCredit,
       과세표준: taxBase, 산출세액: calculatedTax + gsx_.amount, 세대생략가산액: gsx_.amount || undefined, 산출세액_할증전: gsx_.amount ? calculatedTax : undefined, 신고세액공제: reportCredit,
-      무신고가산세: penalties.unreportedPenalty, 과소신고가산세: penalties.underreportedPenalty, 납부지연가산세: penalties.latePenalty,
+      무신고가산세: penalties.unreportedPenalty, 신고가산세_감면: penalties.신고가산세_감면 || undefined, 과소신고가산세: penalties.underreportedPenalty, 납부지연가산세: penalties.latePenalty,
       납부세액: finalTax,
       안내: (isAggregationExcluded
         ? '합산배제증여재산이므로(§47①) 관계별 증여재산공제(§53)는 적용하지 않고 이익에서 3천만원을 공제해 과세표준을 계산합니다(§55①3호).'
@@ -10259,7 +10285,7 @@
       과세대상여부: true, 현물출자후1주당평가액: Math.round(postValuePerShare), 이번거래이익: thisTransactionGiftAmount, 직전1년합산액: priorBenefitSum, 증여의제이익: giftAmount,
       증여재산공제: relationDeduction, 감정평가수수료공제: appraisalFeeAmount, 재해손실공제: disasterLossAmount,
       과세표준: taxBase, 산출세액: calculatedTax + gsx_.amount, 세대생략가산액: gsx_.amount || undefined, 산출세액_할증전: gsx_.amount ? calculatedTax : undefined, 신고세액공제: reportCredit,
-      무신고가산세: penalties.unreportedPenalty, 과소신고가산세: penalties.underreportedPenalty, 납부지연가산세: penalties.latePenalty,
+      무신고가산세: penalties.unreportedPenalty, 신고가산세_감면: penalties.신고가산세_감면 || undefined, 과소신고가산세: penalties.underreportedPenalty, 납부지연가산세: penalties.latePenalty,
       납부세액: finalTax,
       안내: '증여일은 현물출자 납입일 등입니다(시행령§29①을 준용). §39(증자에 따른 이익의 증여)와 계산구조가 같습니다.' + ikRatioNote_
         + (caseType === 'low_price'
@@ -10341,7 +10367,7 @@
       적용여부: true,
       양도차익: Math.round(gain), 외화차입환차익_뺌: lfx_.amt || undefined, 외국납부세액_필요경비산입: ftcExpense_ || undefined, 기본공제: basicDeduction, 과세표준: taxBase,
       산출세액: calculatedTax, 외국납부세액공제한도: foreignTaxCreditLimit, 외국납부세액공제: foreignTaxCredit,
-      무신고가산세: penalties.unreportedPenalty, 과소신고가산세: penalties.underreportedPenalty, 납부지연가산세: penalties.latePenalty,
+      무신고가산세: penalties.unreportedPenalty, 신고가산세_감면: penalties.신고가산세_감면 || undefined, 과소신고가산세: penalties.underreportedPenalty, 납부지연가산세: penalties.latePenalty,
       지방소득세: localIncomeTax, 납부세액_합계: totalTax, 외국납부세액공제_안내: ftcOld_.note || undefined,
       안내: '장기보유특별공제는 국외자산에는 적용되지 않습니다(§118의8단서). 기본공제(연250만원)는 국내자산 양도소득과 별도로 적용됩니다(§118의7). 양도가액·취득가액은 원칙적으로 실지거래가액이며, 확인 안 되면 소재국 시가(그래도 안되면 대통령령이 정하는 방법)를 씁니다. 국외전출자 국내주식등 출국세(§118의9~118의18)는 2027.1.1 시행 예정이라 아직 시행 전이며 핵심 세율표도 확인되지 않아 이 계산기가 다루지 않습니다. 같은 과세기간에 국외자산을 2건 이상 양도했다면 이 함수 대신 calculateOverseasAssetTransferTaxMultiJS로 합산 계산해야 기본공제(§118의7①) 중복적용을 막을 수 있습니다.'
     };
@@ -10452,7 +10478,7 @@
       거래별_내역: perTxn,
       합산양도차익: Math.round(totalGain), 기본공제: basicDeduction, 과세표준: taxBase,
       산출세액: calculatedTax, 외국납부세액공제한도: foreignTaxCreditLimit, 외국납부세액공제: foreignTaxCredit, 외국납부세액공제_안내: [ftcOldM_.note, lossAllocNote_].filter(Boolean).join(' ') || undefined,
-      무신고가산세: penalties.unreportedPenalty, 과소신고가산세: penalties.underreportedPenalty, 납부지연가산세: penalties.latePenalty,
+      무신고가산세: penalties.unreportedPenalty, 신고가산세_감면: penalties.신고가산세_감면 || undefined, 과소신고가산세: penalties.underreportedPenalty, 납부지연가산세: penalties.latePenalty,
       지방소득세: localIncomeTax, 납부세액_합계: totalTax,
       안내: '국외자산은 §118의7①에 따라 여러 건을 양도해도 기본공제(연250만원)를 통틀어 1회만 적용합니다(국내자산처럼 자산 종류별로 나누지 않음). 장기보유특별공제는 국외자산에 적용되지 않습니다. foreignTaxCreditMethod가 expense인 거래는 이미 필요경비에 포함해 입력했다고 보아 세액공제 대상에서 제외했습니다.'
     };
@@ -10545,7 +10571,7 @@
       과세대상여부: true, 이번거래이익: thisTransactionGiftAmount, 직전1년합산액: priorBenefitSum, 증여의제이익: giftAmount,
       증여재산공제: relationDeduction, 감정평가수수료공제: appraisalFeeAmount, 재해손실공제: disasterLossAmount,
       과세표준: taxBase, 산출세액: calculatedTax + gsx_.amount, 세대생략가산액: gsx_.amount || undefined, 산출세액_할증전: gsx_.amount ? calculatedTax : undefined, 신고세액공제: reportCredit,
-      무신고가산세: penalties.unreportedPenalty, 과소신고가산세: penalties.underreportedPenalty, 납부지연가산세: penalties.latePenalty,
+      무신고가산세: penalties.unreportedPenalty, 신고가산세_감면: penalties.신고가산세_감면 || undefined, 과소신고가산세: penalties.underreportedPenalty, 납부지연가산세: penalties.latePenalty,
       납부세액: finalTax,
       안내: '증여일은 감자를 위한 주주총회결의일 등입니다(시행령§29의2①). 대주주등의 판정기준은 §38·§39의2와 동일합니다.' + aggNote + ratioNote_
     };
@@ -11351,7 +11377,7 @@
       과세대상여부: true, 증자후1주당평가액: Math.round(postValuePerShare), 상장시가견줌: listedPost_ > 0 ? { 증자후_평가가액: listedPost_, 쓴값: Math.round(postValuePerShare), 근거: lowCase_ ? '시행령 §29②1호가목·2호가목 단서(적은 값)' : '시행령 §29②3호나목 단서(큰 값)' } : undefined, 이번거래이익: thisTransactionGiftAmount, 직전1년합산액: priorBenefitSum, 증여의제이익: giftAmount,
       증여재산공제: relationDeduction, 감정평가수수료공제: appraisalFeeAmount, 재해손실공제: disasterLossAmount,
       과세표준: taxBase, 산출세액: calculatedTax + gsx_.amount, 세대생략가산액: gsx_.amount || undefined, 산출세액_할증전: gsx_.amount ? calculatedTax : undefined, 신고세액공제: reportCredit,
-      무신고가산세: penalties.unreportedPenalty, 과소신고가산세: penalties.underreportedPenalty, 납부지연가산세: penalties.latePenalty,
+      무신고가산세: penalties.unreportedPenalty, 신고가산세_감면: penalties.신고가산세_감면 || undefined, 과소신고가산세: penalties.underreportedPenalty, 납부지연가산세: penalties.latePenalty,
       납부세액: finalTax,
       안내: '증여일은 주식대금 납입일 등입니다(§39①, 시행령§29①). high_nonshareholder(시행령5호, 법§39①2호다·라목)는 시행령§29②5호 원문상 별도의 게이트(문턱금액) 조항이 없어 게이트 없이 계산합니다.'
         + ((caseType === 'low_allocated' || caseType === 'low_unallocated')
@@ -11957,7 +11983,7 @@
       과세대상여부: true, 합병후1주당평가액: nonStock_ ? undefined : Math.round(postMergerValuePerShare), 주식외대가_계산: nonStockInfo_ || undefined, 합병이익_전체: mgRatio_ < 1 ? mgAll_ : undefined, 증여자몫비율: mgRatio_ < 1 ? mgRatio_ : undefined, 이번거래합병이익: thisTransactionGiftAmount, 직전1년합산액: priorBenefitSum, 합병이익: giftAmount,
       증여재산공제: relationDeduction, 감정평가수수료공제: appraisalFeeAmount, 재해손실공제: disasterLossAmount,
       과세표준: taxBase, 산출세액: calculatedTax + gsx_.amount, 세대생략가산액: gsx_.amount || undefined, 산출세액_할증전: gsx_.amount ? calculatedTax : undefined, 신고세액공제: reportCredit,
-      무신고가산세: penalties.unreportedPenalty, 과소신고가산세: penalties.underreportedPenalty, 납부지연가산세: penalties.latePenalty,
+      무신고가산세: penalties.unreportedPenalty, 신고가산세_감면: penalties.신고가산세_감면 || undefined, 과소신고가산세: penalties.underreportedPenalty, 납부지연가산세: penalties.latePenalty,
       납부세액: finalTax,
       안내: '증여일은 합병등기일입니다(§38①). 대주주등이 2인 이상인 경우 각자 계산하며, 합병대가를 주식등 외 재산으로 받는 경우(1주당평가액이 액면가액에 미달하는 경우)는 considerationType non_stock으로 셈(시행령 §28③2호, 기준금액 3억).' + aggNote
     };
@@ -12028,7 +12054,7 @@
       과세대상여부: true, 이번거래이익: thisTransactionGiftAmount, 직전1년합산액: priorBenefitSum, 이익: giftAmount,
       증여재산공제: relationDeduction, 감정평가수수료공제: appraisalFeeAmount, 재해손실공제: disasterLossAmount,
       과세표준: taxBase, 산출세액: calculatedTax + gsx_.amount, 세대생략가산액: gsx_.amount || undefined, 산출세액_할증전: gsx_.amount ? calculatedTax : undefined, 신고세액공제: reportCredit,
-      무신고가산세: penalties.unreportedPenalty, 과소신고가산세: penalties.underreportedPenalty, 납부지연가산세: penalties.latePenalty,
+      무신고가산세: penalties.unreportedPenalty, 신고가산세_감면: penalties.신고가산세_감면 || undefined, 과소신고가산세: penalties.underreportedPenalty, 납부지연가산세: penalties.latePenalty,
       납부세액: finalTax,
       안내: '재산사용·용역제공 기간이 1년 이상이면 1년이 되는 날의 다음 날마다 새로 증여받은 것으로 봅니다(§42②). 특수관계인이 아닌 자 간의 거래는 거래관행상 정당한 사유가 없는 경우에만 적용됩니다(§42③).' + aggNote
     };
@@ -12127,7 +12153,7 @@
       과세대상여부: true, 이익: giftAmount, 교환_계산: exch_ || undefined, 기준금액: Math.round(gateThreshold),
       증여재산공제: relationDeduction, 감정평가수수료공제: appraisalFeeAmount, 재해손실공제: disasterLossAmount,
       과세표준: taxBase, 산출세액: calculatedTax + gsx_.amount, 세대생략가산액: gsx_.amount || undefined, 산출세액_할증전: gsx_.amount ? calculatedTax : undefined, 신고세액공제: reportCredit,
-      무신고가산세: penalties.unreportedPenalty, 과소신고가산세: penalties.underreportedPenalty, 납부지연가산세: penalties.latePenalty,
+      무신고가산세: penalties.unreportedPenalty, 신고가산세_감면: penalties.신고가산세_감면 || undefined, 과소신고가산세: penalties.underreportedPenalty, 납부지연가산세: penalties.latePenalty,
       납부세액: finalTax,
       안내: '특수관계인이 아닌 자 간의 거래는 거래관행상 정당한 사유가 없는 경우에만 적용됩니다(§42의2②).' + (exch_ ? ' 증여일은 주식교환일 [확인 필요]. 이 이익은 합산배제증여재산(§47①)에 없어 증여재산공제·10년 합산을 합니다.' : '')
     };
@@ -12181,7 +12207,7 @@
     return {
       과세대상여부: true, 재산가치증가이익: giftAmount,
       과세표준_3천만원공제후: taxBase, 산출세액: calculatedTax, 신고세액공제: reportCredit,
-      무신고가산세: penalties.unreportedPenalty, 과소신고가산세: penalties.underreportedPenalty, 납부지연가산세: penalties.latePenalty,
+      무신고가산세: penalties.unreportedPenalty, 신고가산세_감면: penalties.신고가산세_감면 || undefined, 과소신고가산세: penalties.underreportedPenalty, 납부지연가산세: penalties.latePenalty,
       납부세액: finalTax,
       안내: '합산배제증여재산이므로(§47①) 관계별 증여재산공제(§53)는 적용하지 않고 이익에서 3천만원을 공제해 과세표준을 계산합니다(§55①3호). 재산가치증가사유 발생 전에 그 재산을 양도한 경우에는 양도한 날을 재산가치증가사유 발생일로 봅니다(§42의3②후단). 거짓·부정한 방법으로 증여세를 감소시킨 경우에는 특수관계인이 아닌 자 간에도 적용되며 5년 기간 제한이 없습니다(§42의3③).'
     };
@@ -12333,7 +12359,7 @@
       이번거래증여의제이익: thisTransactionGiftDeemedAmount, 직전1년합산액: priorBenefitSum, 증여의제이익: giftDeemedAmount,
       증여재산공제: relationDeduction, 감정평가수수료공제: appraisalFeeAmount, 재해손실공제: disasterLossAmount,
       과세표준: taxBase, 산출세액: calculatedTax, 세대생략할증액: genSkip.amount, 산출세액_할증후: calculatedTaxTotal, 신고세액공제: reportCredit,
-      무신고가산세: penalties.unreportedPenalty, 과소신고가산세: penalties.underreportedPenalty, 납부지연가산세: penalties.latePenalty,
+      무신고가산세: penalties.unreportedPenalty, 신고가산세_감면: penalties.신고가산세_감면 || undefined, 과소신고가산세: penalties.underreportedPenalty, 납부지연가산세: penalties.latePenalty,
       납부세액: finalTax,
       직접증여시_증여세상당액: directGiftTaxEquivalent, 법인세상당액_지배주주몫: corporateTaxEquivalentForShareholder + priorCorpTax1y_, 법인세상당액_1년내앞선거래: priorCorpTax1y_ || undefined, 산출세액한도: capLimit_, // [2026.10.20] 서식 ㊲
       // [2026.10.22 검토대상 변경-6] 회장 결론: 서식 10호의6 작성방법 10에도 한도의 '직접 증여받은 경우의 증여세 상당액'에 10년 합산·관계별 공제를 넣는지 문언이 없음 → 계산은 지금대로, 결과에 확인 필요 표시

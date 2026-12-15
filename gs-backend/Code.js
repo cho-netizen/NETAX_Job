@@ -269,7 +269,7 @@ function toolBrowseTaxCalculators(category) {
 }
 
 // [2026.10.19] 국세기본법 §47의4 고지 후 체납 — 날짜를 주면 엔진이 법률 제21212호 부칙 제3조로 종전(2026.6.30 이전 기한 경과: 1일 10만분의 22)/개정(월 1만분의 67) 판정
-const LATE_DESIG_PROPS_ = { designatedDueDate: { type: 'string', description: '지정납부기한 날짜(YYYY-MM-DD, 고지 후 체납일 때). paidDate와 함께 주면 monthsAfterDesignatedDueDate 대신 날짜로 계산' }, paidDate: { type: 'string', description: '실제 납부일(YYYY-MM-DD)' } };
+const LATE_DESIG_PROPS_ = { designatedDueDate: { type: 'string', description: '지정납부기한 날짜(YYYY-MM-DD, 고지 후 체납일 때). paidDate와 함께 주면 monthsAfterDesignatedDueDate 대신 날짜로 계산' }, paidDate: { type: 'string', description: '실제 납부일(YYYY-MM-DD)' }, filingDate: { type: 'string', description: '기한 뒤에 신고했거나 고쳐 신고한 날(YYYY-MM-DD) — 주면 무신고(기한후신고)·과소(수정신고)가산세를 국세기본법 §48② 감면만큼 계산기가 줄인다(양도 예정신고분은 확정신고기한까지면 50%). 결과 신고가산세_감면' } };
 // [2026-12-03 서버 여는 시간 ㉢] 세무사님 「권장대로, 커푸배」(총괄관리자/_기록/서버여는시간_줄이기_검토서_20261203.html) — 구글 서버는 부를 때마다
 //  .js 코드 전체를 새로 싣는다(1MB마다 약 0.8~1초). 넥스 도구 설명표(약 0.74MB)는 넥스를 부를 때만 쓰므로 화면 파일 gs-backend/NexTools.html로 옮기고,
 //  처음 쓰는 순간 그 파일을 읽어 배열로 만든다(.html은 부를 때만 읽힘). DRIVE_TOOLS라는 이름·쓰는 법(find·filter·map·slice·JSON.stringify…)은 그대로 —
@@ -399,7 +399,7 @@ const UI_ENGINE_CALC_TOOL_ARGS_ = {
       isOffshoreTransaction: input.isOffshoreTransaction,
       // [2026.11.03 복잡사건 88] 예정신고 때 낸 세액·§107② 이미 신고한 몫·날짜로 세는 납부지연을 엔진에 넘김(예전엔 버려져 확정신고 추가세액·가산세를 못 셈)
       preliminaryTaxPaid: input.preliminaryTaxPaid, priorFiled107: input.priorFiled107, priorFiledIncomeAmount: input.priorFiledIncomeAmount, priorFiledBasicDeduction: input.priorFiledBasicDeduction, priorFiledTaxAmount: input.priorFiledTaxAmount,
-      unpaidStartDate: input.unpaidStartDate, paidDate: input.paidDate, designatedDueDate: input.designatedDueDate, nongteukUnderreportedTaxAmount: input.nongteukUnderreportedTaxAmount
+      unpaidStartDate: input.unpaidStartDate, paidDate: input.paidDate, filingDate: input.filingDate, filingKind: input.filingKind, designatedDueDate: input.designatedDueDate, nongteukUnderreportedTaxAmount: input.nongteukUnderreportedTaxAmount
     }];
   }],
   calculate_overseas_asset_transfer_tax_multi: ['calculateOverseasAssetTransferTaxMultiJS', function (input) {
