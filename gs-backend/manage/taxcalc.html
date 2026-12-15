@@ -9183,7 +9183,7 @@ function renderInstallmentResult(r, boxId){
   html += taxCalcResultRow('총 납부액(최초납부 포함)', won(r.총납부액_최초포함), { total: true });
   if (r.기간경고) html += '<div class="taxcalc-result-note">' + escapeHtml(r.기간경고) + '</div>';
   if (r.안내) html += '<div class="taxcalc-result-note">' + escapeHtml(r.안내) + '</div>';
-  if (r.각회분_1천만원미만_경고) html += '<div class="taxcalc-result-note">⚠ 회당 원금이 1천만원 미만입니다 — 연부연납기간을 줄이거나 신청 요건을 재확인하세요.</div>';
+  if (r.각회분_1천만원미만_경고) html += '<div class="taxcalc-result-note">' + (r.각회분_안내 || '⚠ 회당 원금이 1천만원 이하입니다 — 연부연납기간을 줄이세요(상증법 §71② 단서).') + '</div>';
   html += '<div class="taxcalc-result-note">가산금은 잔여 미납액에 연이자율을 적용하는 근사 모델로, 거치기간(가업상속재산 비율 50%이상시 5년까지, 미만시 3년까지)은 반영하지 않습니다. 연부연납기간 한도(증여세 일반5년/특례15년, 상속세 일반10년/가업상속 50%미만10년·50%이상20년)와 정확한 이자율·거치기간 적용은 홈택스 모의계산으로 재검증하세요.</div>';
   html += '<button type="button" class="taxcalc-run-btn" data-action="print-installment" style="margin-top:4px;">연부연납허가신청서 서식 보기</button>' + tcToolSaveButtonHtml_('installment');
   html += '</div>';
