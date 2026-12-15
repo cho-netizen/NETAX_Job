@@ -183,6 +183,10 @@ function nfBgContext_(c, opt) {
     const objs = ((ledgerObjList_(c) || {}).물건 || []).slice(0, 8);
     if (objs.length) out.push('· 세대·물건(장부): ' + objs.map(function (o, i) { return (i + 1) + ') ' + [cut(o.소유자, 24), cut(o.종류, 10), cut(o.소재지, 44), o.취득일 ? '취득 ' + cut(o.취득일, 44) : ''].filter(String).join(' · '); }).join(' / '));
   } catch (e) {}
+  // [2026-12-15 실사건 세무사님 "제출되었거나 확보된 파일로부터 정보를 제대로 익숙하지 못하고 엉뚱한 소리를 하거나 질문을 하고 있다"]
+  //  뒤에서 도는 넥스(물음 풀기·미리 읽기·중요한 순간)가 장부에 이미 확정된 칸과 GAS가 서류에서 읽은 물건 주소를 먼저 보게 한다 —
+  //  예전엔 이걸 안 받아 「같은 물건 계약서인지 확인해 달라」·「어느 호실 것인지 파일 이름만으로 못 정한다」를 되물었다(장부엔 확정·서류엔 다른 물건 호실이 이미 있었음)
+  try { const bf = nfLedgerFacts_(c, cut); if (bf) out.push(bf); } catch (e) {}
   const sv = opt.sv || (function () { try { return caseProcLoad_(c.id) || {}; } catch (e) { return {}; } })();
   try {
     const dec = sv.decisions || {};
@@ -213,7 +217,30 @@ function nfBgContext_(c, opt) {
   } catch (e) {}
   if (!out.length) return '';
   return ('[사건 형편 — 서버가 붙임(지금 장부·대화 그대로)]\n' + out.join('\n')
-    + '\n· 읽는 법: 서류의 당사자가 납세자 본인이 아니어도 위 세대원·물건·받기로 한 증빙·이음챗 요청과 맞으면 이 사건 서류다. 「무관」「기타」로 정하거나 「무슨 서류인지 알려 달라」고 넘기기 전에 위와 맞대어 보고, 맞으면 어느 물음을 푸는 서류인지 적는다. 이미 세무사님이 말씀하신 것을 되묻지 않는다.').slice(0, 3200);
+    + '\n· 읽는 법: 서류의 당사자가 납세자 본인이 아니어도 위 세대원·물건·받기로 한 증빙·이음챗 요청과 맞으면 이 사건 서류다. 「무관」「기타」로 정하거나 「무슨 서류인지 알려 달라」고 넘기기 전에 위와 맞대어 보고, 맞으면 어느 물음을 푸는 서류인지 적는다. 이미 세무사님이 말씀하신 것을 되묻지 않는다. 장부에 확정된 칸은 다시 묻거나 「확인해 달라」고 하지 않는다. 서류가 어느 물건·어느 거래 것인지는 파일 이름이 아니라 위 「GAS가 서류에서 읽은 물건 주소」로 가르고, 거기 없으면 file_read로 서류를 읽어 가른다 — 서류를 읽지 않고 「파일 이름만으로 못 정한다」며 세무사님께 넘기지 않는다.').slice(0, 3200);
+}
+// [2026-12-15] 장부에서 확정된 칸(서류 근거) + GAS가 서류에서 읽은 물건 주소(같은 주소끼리 파일 묶음) — 사건 형편 한 묶음 글(GAS만, 0원)
+function nfLedgerFacts_(c, cut) {
+  if (typeof ledgerLoad_ !== 'function') return '';
+  const L = ledgerLoad_(c.id) || {}, rows = L.rows || {}, out = [];
+  const done = Object.keys(rows).filter(function (k) { const r = rows[k]; return r && r.state === '확정' && !/^(q:|doc:)/.test(k) && r.v !== '' && r.v != null; }).slice(0, 14);
+  if (done.length) out.push('· 장부에 확정된 칸(서류 근거가 있어 다시 묻지 않음): ' + done.map(function (k) {
+    const r = rows[k], v = typeof r.v === 'number' ? r.v.toLocaleString('ko-KR') : cut(r.v, 50);
+    return cut(r.label || k, 16) + ' ' + v + (r.src && r.src.file ? '(' + cut(r.src.file, 34) + ')' : '');
+  }).join(' / '));
+  const facts = ((L.kb || {}).facts) || [], byLoc = {}, order = [];
+  facts.forEach(function (x) {
+    if (!x || !x.f || !/소재지|과세물건|부동산의\s*표시|물건의\s*표시|과세대상|소재/.test(String(x.k || ''))) return;
+    if (/초본|등본|주민등록|가족관계|인감/.test(String(x.f))) return; // 사람 주소 이력은 물건 주소가 아님
+    const loc = String(x.v || '').replace(/^소재지\s*[|:]\s*/, '').replace(/\s+/g, ' ').trim(); if (loc.length < 6) return;
+    const key = loc.replace(/\([^)]*\)/g, '').replace(/^경기도|^서울특별시|^[가-힣]{2,3}광역시/, '').replace(/번지|제(?=\d)|\s/g, '').slice(0, 24); // 띄어쓰기·번지·제 차이는 같은 주소로
+    if (!byLoc[key]) { byLoc[key] = { loc: loc, fs: [] }; order.push(key); }
+    if (byLoc[key].fs.indexOf(x.f) === -1) byLoc[key].fs.push(x.f);
+  });
+  if (order.length) out.push('· GAS가 서류에서 읽은 물건 주소(주소 → 그 주소가 적힌 파일):\n' + order.sort(function (a, b) { return byLoc[b].fs.length - byLoc[a].fs.length; }).slice(0, 16).map(function (k) {
+    const fs = byLoc[k].fs; return '  - ' + cut(byLoc[k].loc, 60) + ' → ' + fs.slice(0, 5).map(function (f) { return cut(f, 40); }).join(', ') + (fs.length > 5 ? ' 외 ' + (fs.length - 5) + '개' : '');
+  }).join('\n'));
+  return out.join('\n');
 }
 // 그 사건 넥스 대화에서 세무사님이 최근 하신 말(뒤에서부터 n개, 오래된 순)
 function nfOwnerSaid_(caseId, n) {

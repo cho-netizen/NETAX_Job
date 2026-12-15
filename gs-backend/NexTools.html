@@ -347,12 +347,12 @@
   },
   {
     name: 'get_building_price_index_tables',
-    description: '건물 기준시가 계산에 필요한 구조지수·용도지수·개별건물 특성 조정률의 전체 목록을 가져온다. calculate_building_standard_price를 쓰기 전에, 이 도구로 목록을 확인해서 실제 건물의 구조·용도에 맞는 번호를 먼저 찾아야 한다.',
-    input_schema: { type: 'object', properties: {} }
+    description: '건물 기준시가 계산에 필요한 구조지수·용도지수·개별건물 특성 조정률의 전체 목록을 가져온다. calculate_building_standard_price를 쓰기 전에, 이 도구로 목록을 확인해서 실제 건물의 구조·용도에 맞는 번호를 먼저 찾아야 한다. year(2001~2025)를 주면 그 해 국세청 고시 표(해마다 용도 번호·지수·위치 구간이 다름)를 준다 — 옛 날짜(취득당시) 기준시가를 셀 때는 반드시 그 해 표로 고른다.',
+    input_schema: { type: 'object', properties: { year: { type: 'integer', description: '선택 — 그 해 1.1. 시행 고시 표(2001~2025). 비우면 2026 고시' } } }
   },
   {
     name: 'calculate_building_standard_price',
-    description: '2026년 국세청 건물 기준시가를 정확히 계산한다. 공동주택·상업용건물·오피스텔은 이 계산 대상이 아니다(그건 별도 고시가액이 있음 — 일반 단독건물·공장·창고 등에만 적용). structureName과 useNo는 반드시 get_building_price_index_tables로 확인한 정확한 값을 써야 하며, 임의로 추측하지 마라.',
+    description: '국세청 건물 기준시가를 계산한다 — 기본은 2026 고시, baseDate(취득일·양도일·평가기준일)를 주면 그날이 속한 해의 고시(2001~2026, 조견표 2부-08)로, 2000.12.31. 이전 취득은 2001년 고시 값 × 기준율(소득세법 시행령 §164⑤, 1984년 이전 취득은 1985 의제취득)로 저절로 센다. 환산취득가액·개산공제의 「취득당시 기준시가」를 손으로 어림하지 말고 이 도구로 센다(양도코리아와 같은 방식). 공동주택·상업용건물·오피스텔·공시된 주택은 이 계산 대상이 아니다(별도 고시가액 — 주택 가격 공시 전 취득은 calculate_pre_notice_standard_price). structureName·useNo는 get_building_price_index_tables(옛 날짜면 그 year)로 확인한 정확한 값을 쓰고 추측하지 마라 — 옛 해는 useNo 대신 useKeyword(예: "단독주택")로 찾을 수도 있다.',
     input_schema: {
       type: 'object',
       properties: {
@@ -362,9 +362,13 @@
         builtYear: { type: 'integer', description: '신축연도 (사용검사일 기준 연도)' },
         floorAreaSqm: { type: 'number', description: '건물 면적(㎡) — 연면적(집합건물은 전유+공용면적 합계)' },
         taxType: { type: 'string', enum: ['transfer', 'inheritance_gift'], description: 'transfer=양도소득세(조정률 미적용), inheritance_gift=상속·증여세(조정률 적용 가능)' },
-        adjustmentNos: { type: 'array', items: { type: 'integer' }, description: 'inheritance_gift일 때만, get_building_price_index_tables의 조정률 목록에서 해당되는 번호들 (없으면 생략)' }
+        adjustmentNos: { type: 'array', items: { type: 'integer' }, description: 'inheritance_gift일 때만, get_building_price_index_tables의 조정률 목록에서 해당되는 번호들 (없으면 생략)' },
+        baseDate: { type: 'string', description: '선택 — 기준시가를 구할 날(YYYY-MM-DD, 취득일·양도일·평가기준일). 주면 그 해 고시로 셈(2000년 이전은 2001 고시 × 기준율). officialLandPricePerSqm도 그날 기준 개별공시지가를 넣는다' },
+        useKeyword: { type: 'string', description: '선택 — 옛 해 고시에서 useNo 대신 용도 낱말로 찾기(여럿 맞으면 후보를 돌려줌)' },
+        structureNo: { type: 'integer', description: '선택 — 그 해 고시 구조 번호(구조명 대신)' },
+        adjustmentRate: { type: 'number', description: '선택 — 옛 해 상속·증여 고시의 개별건물 특성 조정률(예 1.1). 2026은 adjustmentNos' }
       },
-      required: ['structureName', 'useNo', 'officialLandPricePerSqm', 'builtYear', 'floorAreaSqm', 'taxType']
+      required: ['structureName', 'officialLandPricePerSqm', 'builtYear', 'floorAreaSqm', 'taxType']
     }
   },
   {
