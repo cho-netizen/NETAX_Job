@@ -8521,6 +8521,9 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
       }
 
       if (block.name === 'get_building_price_index_tables') {
+        // [2026-12-16 양코 포섭] year(2001~2025)를 주면 그 해 고시 표(엔진 BLDG_HIST_ — 조견표 2부-08)
+        const yr_ = Number((block.input || {}).year) || 0;
+        if (yr_ && yr_ < 2026) { let t_; try { t_ = getUiCalcEngine_().listBuildingPriceTablesByYearJS(yr_); } catch (e) { t_ = { error: '그 해 표를 못 읽음: ' + e.message }; } return { type: 'tool_result', tool_use_id: block.id, content: JSON.stringify(t_) }; }
         return { type: 'tool_result', tool_use_id: block.id, content: JSON.stringify(toolGetBuildingPriceIndexTables()) };
       }
 
@@ -8531,7 +8534,10 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
         let resultObj;
         try {
           const eng_ = getUiCalcEngine_();
-          resultObj = block.name === 'calculate_building_standard_price'
+          // [2026-12-16 양코 포섭] baseDate가 2026년 전이면 그 해 고시(2001~2025)·2000년 이전은 2001 고시 × 기준율(시행령 §164⑤)
+          const bd_ = String(input.baseDate || '').slice(0, 10);
+          if (block.name === 'calculate_building_standard_price' && /^\d{4}-\d{2}-\d{2}$/.test(bd_) && Number(bd_.slice(0, 4)) < 2026) resultObj = eng_.calculateBuildingStandardPriceByDateJS(input);
+          else resultObj = block.name === 'calculate_building_standard_price'
             ? eng_.calculateBuildingStandardPriceJS(input.structureName, input.useNo, input.officialLandPricePerSqm, input.builtYear, input.floorAreaSqm, input.taxType, input.adjustmentNos)
             : eng_.calculateBuildingStandardPriceMultiJS(input.rows, input.officialLandPricePerSqm, input.taxType);
           if (resultObj && resultObj.error && /구조명|용도번호/.test(resultObj.error)) resultObj.error += ' — get_building_price_index_tables로 정확한 구조명·용도번호를 먼저 확인하세요.';

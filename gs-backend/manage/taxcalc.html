@@ -2870,9 +2870,20 @@ function openPreNoticeStdHelper_(onApply){
     setTimeout(close, 600);
   };
 }
-function openBuildingStandardPriceModal_(onApply){
+// [2026-12-16 양코 포섭] baseDate(취득일·양도일)를 받아 그날이 속한 해의 국세청 고시로 셈한다 — 예전엔 취득당시 값도 2026 고시로 셈했다.
+//  2001~2025 고시(2016 빼고)·2000년 이전은 2001 고시 × 기준율(시행령 §164⑤) — 엔진 calculateBuildingStandardPriceByDateJS.
+function openBuildingStandardPriceModal_(onApply, baseDate){
   let rows = [{}];
   let multi = false;
+  let bspDate = /^\d{4}-\d{2}-\d{2}$/.test(String(baseDate || '')) ? String(baseDate) : '';
+  // 그 날짜에 쓸 구조·용도 목록 — 2026 이후·날짜 없음은 2026 고시, 2001~2025는 그 해, 2000년 이전은 2001 고시
+  function bspTables_(){
+    const y = Number(bspDate.slice(0, 4)) || 0;
+    if (!y || y >= 2026) return { year: 2026, structures: (window.BUILDING_STRUCTURE_TABLE || []).map(function(s){ return s.name; }), uses: (window.BUILDING_USE_TABLE || []).filter(function(u){ return u.index !== null; }).map(function(u){ return { no: u.no, desc: u.desc }; }) };
+    const t = typeof window.listBuildingPriceTablesByYearJS === 'function' ? window.listBuildingPriceTablesByYearJS(y < 2001 ? 2001 : y) : null;
+    if (!t || t.error) return { year: y, error: (t && t.error) || '그 해 고시 표가 없습니다.', structures: [], uses: [] };
+    return { year: y, tableYear: t.연도, structures: t.구조.map(function(x){ return x.구조; }), uses: t.용도.filter(function(x){ return x.지수 !== null; }).map(function(x){ return { no: x.번호, desc: x.대상 }; }) };
+  }
   const overlay = document.createElement('div');
   overlay.className = 'modal-overlay';
   overlay.style.display = 'flex';
@@ -2888,8 +2899,9 @@ function openBuildingStandardPriceModal_(onApply){
 
   function rowsHtml_(){
     return rows.map(function(r, i){
-      const structureOptions = (window.BUILDING_STRUCTURE_TABLE || []).map(function(s){ return '<option value="' + s.name + '"' + (r.structureName === s.name ? ' selected' : '') + '>' + s.name + '</option>'; }).join('');
-      const useOptions = (window.BUILDING_USE_TABLE || []).filter(function(u){ return u.index !== null; }).map(function(u){ return '<option value="' + u.no + '"' + (String(r.useNo) === String(u.no) ? ' selected' : '') + '>' + u.no + '. ' + u.desc + '</option>'; }).join('');
+      const T_ = bspTables_();
+      const structureOptions = T_.structures.map(function(nm){ return '<option value="' + nm.replace(/"/g, '&quot;') + '"' + (r.structureName === nm ? ' selected' : '') + '>' + nm + '</option>'; }).join('');
+      const useOptions = T_.uses.map(function(u){ return '<option value="' + u.no + '"' + (String(r.useNo) === String(u.no) ? ' selected' : '') + '>' + u.no + '. ' + u.desc + '</option>'; }).join('');
       return '<div class="taxcalc-asset-head" style="flex-basis:100%; margin-top:6px;"><span style="display:inline-flex; align-items:center; gap:8px; flex-wrap:wrap;">' +
           '<b>층 ' + tcPad2_(i + 1) + '</b>' +
           (i > 0 ? '<button type="button" class="taxcalc-del-asset" data-bsp-del-row="' + i + '">✕ 층 삭제</button>' : '') +
@@ -2906,9 +2918,13 @@ function openBuildingStandardPriceModal_(onApply){
   }
 
   function render(){
-    const structureOptions = (window.BUILDING_STRUCTURE_TABLE || []).map(function(s){ return '<option value="' + s.name + '"' + (rows[0].structureName === s.name ? ' selected' : '') + '>' + s.name + '</option>'; }).join('');
-    const useOptions = (window.BUILDING_USE_TABLE || []).filter(function(u){ return u.index !== null; }).map(function(u){ return '<option value="' + u.no + '"' + (String(rows[0].useNo) === String(u.no) ? ' selected' : '') + '>' + u.no + '. ' + u.desc + '</option>'; }).join('');
+    const T_ = bspTables_();
+    const structureOptions = T_.structures.map(function(nm){ return '<option value="' + nm.replace(/"/g, '&quot;') + '"' + (rows[0].structureName === nm ? ' selected' : '') + '>' + nm + '</option>'; }).join('');
+    const useOptions = T_.uses.map(function(u){ return '<option value="' + u.no + '"' + (String(rows[0].useNo) === String(u.no) ? ' selected' : '') + '>' + u.no + '. ' + u.desc + '</option>'; }).join('');
+    const yrNote_ = T_.error ? '<div class="taxcalc-error" style="margin:4px 0;">' + T_.error + '</div>'
+      : '<div class="taxcalc-result-note" style="margin:4px 0;">' + (T_.year >= 2026 ? '2026.1.1. 시행 국세청 고시로 셉니다.' : T_.year < 2001 ? '2000년 이전 — 2001.1.1. 시행 고시 값 × 국세청 기준율(소득세법 시행령 §164⑤)로 셉니다. 구조·용도는 2001년 고시 목록입니다.' : T_.year + '.1.1. 시행 국세청 고시로 셉니다(해마다 용도 번호·지수가 다릅니다).') + '</div>';
     overlay.querySelector('.modal-body').innerHTML =
+      '<div class="taxcalc-grid"><div class="taxcalc-field"><label>기준일(취득일·양도일)</label><input type="date" id="bspDate" min="1900-01-01" max="2099-12-31" value="' + bspDate + '"></div></div>' + yrNote_ +
       '<div class="taxcalc-grid" style="margin-bottom:8px;">' +
         '<div class="taxcalc-field checkbox"><input type="checkbox" id="bspMulti"' + (multi ? ' checked' : '') + '><label for="bspMulti">층·부속시설마다 구조·용도·신축연도가 다름(따로 입력해 합산)</label></div>' +
       '</div>' +
@@ -2932,6 +2948,8 @@ function openBuildingStandardPriceModal_(onApply){
     enhanceNumberInputs(body);
     const multiEl = body.querySelector('#bspMulti');
     multiEl.addEventListener('change', function(){ multi = multiEl.checked; render(); });
+    const dateEl = body.querySelector('#bspDate');
+    dateEl.addEventListener('change', function(){ const lp = body.querySelector('#bspLandPrice').value; bspDate = dateEl.value || ''; render(); const lpEl = overlay.querySelector('#bspLandPrice'); if (lpEl) lpEl.value = lp; });
     if (multi){
       body.querySelectorAll('[data-bspfield]').forEach(function(el){
         el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', function(){
@@ -2954,7 +2972,18 @@ function openBuildingStandardPriceModal_(onApply){
     body.querySelector('#bspRunBtn').addEventListener('click', function(){
       const landPrice = numVal(body.querySelector('#bspLandPrice').value) || 0;
       let r;
-      if (multi){
+      const yy_ = Number(bspDate.slice(0, 4)) || 0;
+      if (yy_ && yy_ < 2026){
+        const list_ = multi ? rows : [rows[0]];
+        let sum_ = 0, err_ = null; const notes_ = [];
+        list_.forEach(function(row){
+          if (err_) return;
+          const rr = calculateBuildingStandardPriceByDateJS({ baseDate: bspDate, structureName: row.structureName, useNo: numVal(row.useNo) || 0, officialLandPricePerSqm: landPrice, builtYear: numVal(row.builtYear) || 0, floorAreaSqm: numVal(row.floorAreaSqm) || 0, taxType: 'transfer' });
+          if (!rr || rr.error){ err_ = (rr && rr.error) || '계산할 수 없습니다.'; return; }
+          sum_ += rr.건물기준시가; notes_.push((row.label ? row.label + ': ' : '') + rr.산식);
+        });
+        r = err_ ? { value: 0, error: err_ } : { value: sum_, error: null, note: notes_.join('<br>') };
+      } else if (multi){
         const cleanRows = rows.map(function(row){
           return { label: row.label, structureName: row.structureName, useNo: numVal(row.useNo) || 0, builtYear: numVal(row.builtYear) || 0, floorAreaSqm: numVal(row.floorAreaSqm) || 0 };
         });
@@ -2968,7 +2997,7 @@ function openBuildingStandardPriceModal_(onApply){
       if (r.error){ resultBox.innerHTML = '<div class="taxcalc-error">' + r.error + '</div>'; return; }
       resultBox.innerHTML = '<div class="taxcalc-result" style="margin-top:10px;">' +
         taxCalcResultRow('건물기준시가', won(r.value), { total: true }) +
-        '</div><button type="button" class="taxcalc-run-btn" id="bspApplyBtn" style="margin-top:8px;">이 값을 반영하기</button>';
+        '</div>' + (r.note ? '<div class="taxcalc-result-note" style="margin-top:6px;">' + r.note + '</div>' : '') + '<button type="button" class="taxcalc-run-btn" id="bspApplyBtn" style="margin-top:8px;">이 값을 반영하기</button>';
       resultBox.querySelector('#bspApplyBtn').addEventListener('click', function(){
         onApply(r.value);
         close();
@@ -15771,13 +15800,13 @@ function handleTaxCalcClick_(e){
     openBuildingStandardPriceModal_(function(value){
       transferAssets[idx].acquisitionStandardPriceForExpense = value;
       renderTransferPane();
-    });
+    }, transferAssets[idx].acquisitionDate);
   } else if (action === 'open-building-standard-price-transfer'){
     const idx = numVal(btn.dataset.idx);
     openBuildingStandardPriceModal_(function(value){
       transferAssets[idx].transferStandardPriceForConversion = value;
       renderTransferPane();
-    });
+    }, transferAssets[idx].transferDate);
   } else if (action === 'open-prenotice-std-helper'){
     const idx = numVal(btn.dataset.idx);
     openPreNoticeStdHelper_(function(value){ transferAssets[idx].lrAcquisitionStandardPrice = value; renderTransferPane(); });
