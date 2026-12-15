@@ -1477,6 +1477,16 @@ const JOB_AI_TOOLS_ = [
     input_schema: { type: 'object', properties: { action: { type: 'string', enum: ['status', 'find', 'flow', 'account', 'clients', 'dash', 'agent', 'open', 'menu', 'screen', 'read', 'save', 'acctPlan', 'vat', 'wht', 'pay', 'efstat', 'efrep', 'inc', 'corp', 'filecheck'] }, q: { type: 'string', description: 'find·flow·account에서 찾을 말' }, rows: { type: 'number', description: '표 속 줄을 몇 줄까지 받을지(기본 60, 400까지)' }, name: { type: 'string', description: '수임처 이름(위하고 목록에 보이는 그대로)' }, bno: { type: 'string', description: '사업자등록번호(같은 이름이 둘이면)' }, part: { type: 'string', enum: ['회계', '급여', '조정'] }, code: { type: 'string', description: '화면 코드(find·menu 결과의 code)' }, tab: { type: 'string', description: 'screen·read에서 고를 안쪽 탭 이름' }, conds: { type: 'object', description: 'screen·read에서 넣을 조회 조건 {조건 이름: 값} — 고르기 칸·글 칸만' }, fill: { type: 'boolean', description: 'agent에서 거래처 대장 빈칸을 채울지' }, max: { type: 'number', description: '화면 글 최대 글자(기본 5000)' }, from: { type: 'string', description: 'vat에서 위하고 조회 기간 시작 YYYY-MM-DD' }, to: { type: 'string', description: 'vat에서 조회 기간 끝 YYYY-MM-DD' }, pay: { type: 'string', description: 'wht에서 불러올 신고서의 지급연월 YYYYMM' }, ym: { type: 'string', description: 'pay(급여자료입력 읽기)의 귀속연월 YYYYMM' }, kind: { type: 'string', description: 'pay의 구분(비우면 급여+상여) · efrep의 세목 wht·inc·corp·vat' }, period: { type: 'string', description: 'efrep 기간 — 원천 지급연월 YYYY-MM, 종소·법인 귀속년도 YYYY' }, key: { type: 'string', description: 'vat·wht·inc·corp에서 읽은 세액을 넣고 넥스 계산과 맞댈 진행판 줄 key(job_lookup bookkeep) — 없으면 읽기만' } }, required: ['action'] }
   },
   {
+    name: 'yangdo_korea',
+    description: '양도코리아(사무실 PC에 깔린 양도·증여·상속 신고 프로그램)를 읽는 도구(토큰 0, 읽기만) — 세무사님이 켜 두신 양도코리아 창을 PC의 「넥스 양도코리아 손」 프로그램이 찍어 글자로 읽어 돌려준다(몸은 양도코리아 서버 — 홈택스·위택스 서버와 따로). '
+      + '쓰는 때: 세무사님이 양도코리아에 넣은 신고서의 세액·칸 값을 넥스 계산과 맞대거나, 양도코리아 화면에 무엇이 떠 있는지 보라고 하실 때. 결과는 PC 손 프로그램이 30초마다 일감을 물어 가져가므로 한 번에 수십 초 걸린다. '
+      + 'action: status(손 프로그램이 마지막으로 다녀간 때·PC 이름·양도코리아 켜짐 수, 먼저 이것부터) · windows(지금 열린 양도코리아 창 — hwnd·title. 양도소득세·증여세·상속세 창이 따로 뜬다) · '
+      + 'read(win=창 제목 일부(예 「증여세」) 또는 hwnd → 그 창을 찍어 글자를 읽고 줄마다 label(칸 이름)·values(숫자 — x는 화면 가로 자리)로 묶어 rows로 준다. x0·x1·y0·y1로 범위를 좁힐 수 있고 lines:true면 줄 글 그대로도 준다. 화면 글자 읽기라 숫자가 한두 자 틀릴 수 있다 — 세액을 확정하거나 세무사님께 숫자를 말할 땐 「양도코리아 화면을 읽은 값」이라 밝히고, 계산은 넥스 계산 도구로 따로 한다) · '
+      + 'children·uia(창 안 부품 목록 — 칸이 어디 있는지 볼 때만). '
+      + '이 도구는 아무것도 누르지 않는다 — 탭 옮기기·저장·마감·전자신고 파일 만들기·칸 넣기는 세무사님이 직접 하신다(넥스는 어느 탭을 열어 두시면 읽겠다고 말씀드린다). need:hand면 사무실 PC가 꺼져 있거나 손 프로그램이 멈춘 것이라 그대로 전한다.',
+    input_schema: { type: 'object', properties: { action: { type: 'string', enum: ['status', 'windows', 'read', 'children', 'uia'] }, win: { type: 'string', description: '창 제목 일부(예: 양도소득세·증여세·상속세)' }, hwnd: { type: 'number', description: 'windows 결과의 창 번호' }, x0: { type: 'number' }, x1: { type: 'number' }, y0: { type: 'number' }, y1: { type: 'number' }, lines: { type: 'boolean', description: 'true면 줄 글 그대로도' } }, required: ['action'] }
+  },
+  {
     name: 'hometax',
     description: '홈택스(세무대리인 화면)를 부리는 도구(토큰 0) — 세무사님이 사무실 PC 크롬에서 세무대리인으로 로그인해 두신 홈택스 탭 하나를 NX 커넥터(1.10.0~)가 손이 되어 열고 읽는다(몸은 세무관청 서버). 홈택스 서버를 직접 두드리지 않고 화면만 다룬다. '
       + '로그인·인증서 암호·비밀번호·주민등록번호는 넣지 않는다 — need:login이면 받은 say 글을 그대로 세무사님께 전한다(넥스는 아무것도 누르지 않음, 세무관청 서버가 텔레그램 한 번). 읽은 값의 주민등록번호는 앞 6자리·뒤 첫 자리만 남는다. '
@@ -2314,6 +2324,8 @@ function doPost(e) {
     if (body.action === '__bklink' && typeof bkLinkEntry_ === 'function') return jsonResponse(bkLinkEntry_(body));
     // [2026-12-11 홈택스] 세무관청 서버(gs-gov) → job 서버. 로그인 없는 입구지만 연결 열쇠(스크립트 속성 GOV_LINK_KEY)가 맞을 때만 — 열쇠 확인·커넥터 열쇠 지문 확인·텔레그램(HtxJob.js govLinkEntry_)
     if (body.action === '__govlink' && typeof govLinkEntry_ === 'function') return jsonResponse(govLinkEntry_(body));
+    // [2026-12-11 양도코리아] 양도코리아 서버(gs-ydk) → job 서버. 로그인 없는 입구지만 연결 열쇠(스크립트 속성 YDK_LINK_KEY)가 맞을 때만 — 열쇠 확인 하나뿐(YdkJob.js ydkLinkEntry_)
+    if (body.action === '__ydklink' && typeof ydkLinkEntry_ === 'function') return jsonResponse(ydkLinkEntry_(body));
 
     // [2026.08] 이 웹앱 배포가 "모든 사용자"(로그인 불필요) 접근으로 되어 있어서, URL만 알면
     // 누구나 파일 조회/업로드/삭제 등을 호출할 수 있는 상태였다. 프론트엔드(config.js)가 매 요청에
@@ -8242,6 +8254,11 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
       if (block.name === 'wehago') { // [2026-12-08 위하고 도구 1단계] 위하고 화면 열기·읽기(WehagoTool.js — 넥스 창·커넥터가 손)
         let r;
         try { r = typeof bkwt_nex_ === 'function' ? bkwt_nex_(block.input || {}) : { ok: false, error: '이 판에 없음' }; } catch (err) { r = { ok: false, error: '위하고 도구 오류: ' + err.message }; }
+        return { type: 'tool_result', tool_use_id: block.id, is_error: !!(r && r.ok === false), content: JSON.stringify(r).slice(0, 30000) };
+      }
+      if (block.name === 'yangdo_korea') { // [2026-12-11 양도코리아] PC 양도코리아 창 읽기(YdkJob.js → 양도코리아 서버 → PC 손 프로그램)
+        let r;
+        try { r = typeof ydk_nex_ === 'function' ? ydk_nex_(block.input || {}) : { ok: false, error: '이 판에 없음' }; } catch (err) { r = { ok: false, error: '양도코리아 도구 오류: ' + err.message }; }
         return { type: 'tool_result', tool_use_id: block.id, is_error: !!(r && r.ok === false), content: JSON.stringify(r).slice(0, 30000) };
       }
       if (block.name === 'hometax') { // [2026-12-11 홈택스 2단계] 홈택스 화면 열기·읽기(HtxJob.js → 세무관청 서버 → 커넥터가 손)
