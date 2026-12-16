@@ -629,8 +629,9 @@ function commSeamList_() {
       if (miss.length) return '서식 목록에 신고서 없음: ' + miss.join(', ');
       if (String(dispatchClientAction0_).indexOf('TAXRET_ACTIONS_') === -1) return '서버 입구가 taxret_ 묶음을 받지 않음';
       if (nxfResolve_('증여세신고서').form !== '증여세과세표준신고서' || nxfResolve_('별지 제84호').form !== '양도소득세과세표준신고서') return '신고서 부르는 말을 서식으로 못 찾음';
-      if (!nxfResolve_('종합소득세과세표준신고서').none) return '목록에 없는 신고서를 「없다」고 하지 않음';
-      var g1 = nxfGate_('종합소득세신고서.md', '# 종합소득세 신고서 초안') || '';
+      // [2026-12-17] 법정서식 471장이 들어와 소득·법인·부가 신고서도 있음 — 「없는 서식」 보기는 지방세 신고서(신고서식은 만들지 않음, 10-02)
+      if (!nxfResolve_('취득세신고서').none) return '목록에 없는 신고서를 「없다」고 하지 않음';
+      var g1 = nxfGate_('취득세신고서.md', '# 취득세 신고서 초안') || '';
       if (g1.indexOf('없습니다') === -1) return '없는 서식 흉내 글 거절에 「없다」 안내가 없음';
       var g2 = nxfGate_('증여세신고서.md', '# 증여세 신고서 초안') || '';
       if (g2.indexOf('do=make') === -1) return '증여세 신고서 흉내 글 거절이 office_form do=make로 안내하지 않음';
