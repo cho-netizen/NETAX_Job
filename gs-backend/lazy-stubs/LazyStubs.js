@@ -3,7 +3,7 @@
 // 이 파일은 job 서버에만 올라간다(하위 폴더라 직결 서버·시험 도구는 읽지 않고 원본 파일을 그대로 쓴다).
 var LAZY_BASE_ = "https://job.netax.kr/app/lazy/";
 var LAZY_MODS_ = {
-  nextools: {"k":"text","h":"93e43d2fe2a0afa56dfb730fb0e0266ad6e439079ef8a9f3c0fbc870b12ae680","f":"nextools.93e43d2fe2a0afa5.txt","c":460065}
+  nextools: {"k":"text","h":"11d2cc92502e74a7a856c8244663244d7c8a9a90753db88a5486f2eb1f2aa38b","f":"nextools.11d2cc92502e74a7.txt","c":460105}
 };
 var LAZY_NAMES_ = {
 

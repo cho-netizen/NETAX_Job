@@ -610,6 +610,22 @@ function commSeamList_() {
       if (String(callClaude).indexOf("'screen_action'") === -1 || String(callClaude).indexOf('nxfGate_') === -1) return '넥스 대화 실행에 screen_action·서식 거절 갈래 없음';
       return '';
     } },
+    // [2026-12-17] 세무사님 「신고서 본체도 만들어라. 그리고 md서식이 없으면 없다고 해야지 무슨 이상한 짓을 하지 못하게 막아라」
+    //  — 국세 신고서 본체(증여 10호·상속 9호·양도 84호) md 서식 = 넥스 office_form do=make = 보고서 탭 「관청 서식 만들기」(taxret_make), 목록에 없는 서식은 「없다」
+    { 길: '국세 신고서 본체 md 서식(저장된 계산 → 엔진 → 원본 칸 지도 → 양식, NexTaxReturn.js) · 없는 서식은 「없다」', fn: function () {
+      if (typeof txrMake_ !== 'function' || typeof txrCodeFns_ !== 'function') return 'NexTaxReturn.js·TxrCodesGen.js가 이 판에 없음(clasp push 필요)';
+      var miss = Object.keys(TXR_FORMS_).filter(function (k) { return REPORT_SFORM_LABELS_.indexOf(k) === -1; });
+      if (miss.length) return '서식 목록에 신고서 없음: ' + miss.join(', ');
+      if (String(dispatchClientAction0_).indexOf('TAXRET_ACTIONS_') === -1) return '서버 입구가 taxret_ 묶음을 받지 않음';
+      if (nxfResolve_('증여세신고서').form !== '증여세과세표준신고서' || nxfResolve_('별지 제84호').form !== '양도소득세과세표준신고서') return '신고서 부르는 말을 서식으로 못 찾음';
+      if (!nxfResolve_('종합소득세과세표준신고서').none) return '목록에 없는 신고서를 「없다」고 하지 않음';
+      var g1 = nxfGate_('종합소득세신고서.md', '# 종합소득세 신고서 초안') || '';
+      if (g1.indexOf('없습니다') === -1) return '없는 서식 흉내 글 거절에 「없다」 안내가 없음';
+      var g2 = nxfGate_('증여세신고서.md', '# 증여세 신고서 초안') || '';
+      if (g2.indexOf('do=make') === -1) return '증여세 신고서 흉내 글 거절이 office_form do=make로 안내하지 않음';
+      try { var nf = txrNF_(); if (!nf.mappers['증여10호'] || !nf.mappers['상속9호'] || !nf.mappers['양도84호']) return '원본 서식 출력 모듈에 신고서 칸 지도 없음'; } catch (e) { return '원본 서식 출력 모듈을 못 받음: ' + String(e && e.message || e).slice(0, 80); }
+      return '';
+    } },
     // [2026-11-27] 세무사님 「그래야 넥스가 위임,해임을 처리할 수 있다」 — 넥스 poa_form = 보고서 탭 「위임장 만들기」 = 같은 서버(Poa.js), 장부 「세무대리 위임」, 규정서식 그리개
     { 길: '세무조사 위임장·위임해지(넥스 poa_form·보고서 탭 단추 → Poa.js → 사건 「보고서」 md·장부 poa.*)', fn: function () {
       if (typeof poa_dispatch_ !== 'function' || typeof poaNexTool_ !== 'function') return 'Poa.js가 이 판에 없음(clasp push 필요)';

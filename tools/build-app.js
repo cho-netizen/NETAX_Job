@@ -95,3 +95,5 @@ try { require('child_process').execFileSync(process.execPath, [path.join(__dirna
 try { require('child_process').execFileSync(process.execPath, [path.join(__dirname, 'build-nex-buttons.js')], { stdio: 'inherit' }); } catch (e) { console.log('⚠ 화면 단추 대장 만들기 실패: ' + e.message); process.exitCode = 1; }
 // [2026-12-17 job 서버 나누기] 쓸 때 받아오는 코드 묶음(app/lazy/)·대리(gs-backend/lazy-stubs/)도 화면 조립 때마다 다시 만든다
 try { require('child_process').execFileSync(process.execPath, [path.join(__dirname, 'build-lazy.js')], { stdio: 'inherit' }); } catch (e) { console.log('⚠ 코드 묶음 만들기 실패: ' + e.message); process.exitCode = 1; }
+// [2026-12-17] 양도 신고서(별지 제84호) 세율구분·자산종류 코드 — 화면 계산기 함수를 서버 gs-backend/TxrCodesGen.js로 옮겨 적음(NexTaxReturn.js가 씀)
+try { require('child_process').execFileSync(process.execPath, [path.join(__dirname, 'build-txr-codes.js')], { stdio: 'inherit' }); } catch (e) { console.log('⚠ 양도 신고서 코드 함수 옮겨 적기 실패 — ' + (e && e.message)); process.exitCode = 1; }
