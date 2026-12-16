@@ -1235,6 +1235,277 @@ function tc_docText_(f) {
   return text;
 }
 
+// =========================================================
+// [2026.10.17 세무사님 원칙 — 모든 서류는 내용 항목별로] 통장 거래내역을 거래 한 줄씩(날짜·시각·구분·적요/상대방·출금·입금·잔액)
+//  서식: ① 구분자 표 — 국민은행 계좌거래내역 .txt("No|거래일시|보낸분/받는분|출금액(원)|입금액(원)|잔액(원)|…")·CSV: 머리줄의 칸 이름으로 칸을 정함
+//        ② 은행 출력물·앱 목록 화면 — 머리글 "거래일시 구분 적요 입금액 출금액 잔액": 날짜마다 한 줄, 금액 순서 = 머리글 순서
+//        ③ 앱 거래내역조회 화면 — "2025.01.04(토)" 날짜 줄 아래 시각 줄마다 한 거래(적요 → ±금액원 → 잔액원)
+//  줄마다 잔액 검산(앞 거래 잔액 − 출금 + 입금 = 이 줄 잔액 — 최신순·오래된순 중 더 많이 맞는 쪽)으로 출금·입금을 확인한다.
+//  글자인식이 줄·칸 순서를 섞어 금액 짝이 불확실하면 그 줄은 짝확인필요로 남긴다(금액을 지어내지 않음).
+//  맞춘 서류: 고객Q "취득 중개수수료 계좌거래"·"물막이공사 계좌입금" PDF와 지출 사진, 고객S 국민은행 계좌거래내역 .txt
+//  돌려주는 것: banktx { 거래: [{ 날짜, 시각, 구분, 내용, 적요, 출금액, 입금액, 금액, 잔액, 입금(true/false/null), 잔액검산, 짝확인필요 }], 통장목록: true }
+// =========================================================
+var BANK_STMT_NAME_RE_ = /(신한|국민|KB|우리|하나|농협|NH|기업|IBK|SC제일|씨티|카카오|토스|케이|수협|부산|대구|경남|광주|전북|제주|새마을|신협|우체국)\s*(은행|뱅크)/;
+
+// =========================================================
+// [2026.10.10] 은행·증권 거래내역(엑셀·CSV) 자동 정리 — 토큰 0, 글자인식 안 씀
+// 세무사님: 통장 스캔본은 오류 위험이 커서 엑셀로 검토하는 게 낫다 → 은행에서 받은 엑셀·CSV만 다루고, 모든 줄을 잔액으로 검산해 오류를 숨기지 않는다.
+// 표본 114개 파일(계좌 218개·거래 44,561줄)로 맞춤: 197개 계좌 전 줄 일치, 불일치 49줄은 사무소 편집본·은행 원본의 실제 이상 줄.
+// =========================================================
+// ---- 은행·증권 거래내역(엑셀·CSV) 정리 — 토큰 0, 글자인식(OCR) 안 씀, ES5 ----
+// 오류 0 원칙: 모든 줄을 "앞 줄 잔액 - 출금 + 입금 = 이번 줄 잔액"으로 검산하고, 안 맞는 줄은 숨기지 않고 ⚠로 드러낸다.
+// 판단(증여·상속 해당 여부)은 하지 않고 거르기·합계만 한다.
+var BANK_COL_ = {
+  date: /^(거래일시|거래일자|거래일|일자|거래날짜|날짜|일시|기산일자|거래일자시간)$/,
+  time: /^(시간|거래시간|처리시각|처리시간)$/,
+  out: /^(출금|출금액|출금금액|찾으신금액|찾은금액|지급|지급액|지급금액|지급\(원\)|출금\(원\)|인출금액|찾으신금액\(원\))$/,
+  inn: /^(입금|입금액|입금금액|맡기신금액|맡긴금액|입금\(원\)|맡기신금액\(원\))$/,
+  amt: /^(거래금액|금액|거래금액\(원\))$/,
+  type: /^(구분|거래구분|입출금구분|입지구분|입출구분)$/,
+  bal: /^(잔액|거래후잔액|남은금액|표면잔액|잔고|거래후잔액\(원\)|잔액\(원\)|거래후\s*잔액)$/,
+  cp: /^(상대계좌예금주명|의뢰인\/수취인|의뢰인|수취인|받는분|보낸분|보낸분\/받는분|받는분\/보낸분|기재내용|상대방|상대예금주)$/,
+  desc: /^(적요|거래내용|내용|기록사항|거래기록사항|거래메모|메모|적요\(의뢰인등\)|비고)$/,
+  acct: /^(계좌|계좌번호)$/,
+  // "은행명"은 대개 이체 상대 은행(국민 상속조회 서식) — 계좌 은행으로 쓰면 한 계좌가 여러 조각으로 갈린다
+  bank: /^(은행|금융기관|기관)$/,
+  branch: /^(거래점|취급점|거래점명|처리점|점)$/
+};
+
+// 머리글 비교용 — 띄어쓰기와 단위 꼬리("(원)", "(₩)")를 떼고 본다(국민은행 "출금액(원)" 등)
+function bankHdrKey_(v) { return bankCell_(v).replace(/\s+/g, '').replace(/\((?:원|₩|KRW|천원)\)$/, ''); }
+
+function bankCell_(v) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim(); }
+
+function bankNum_(v) {
+  var s = bankCell_(v).replace(/[,원₩\s]/g, '');
+  if (s === '' || s === '-') return null;
+  if (/^\(.*\)$/.test(s)) s = '-' + s.slice(1, -1);
+  // 엑셀이 큰 금액을 "2.1136431E7"처럼 지수로 저장하기도 한다
+  return /^-?\d+(\.\d+)?([eE][+-]?\d+)?$/.test(s) ? Number(s) : NaN;
+}
+
+// 날짜 → "yyyy-MM-dd HH:mm:ss"(정렬 가능한 글자). 엑셀 일련번호(45123.5)도 받는다.
+function bankDate_(v, t) {
+  var s = bankCell_(v), m;
+  if (/^\d{5}(\.\d+)?$/.test(s)) {
+    var n = Number(s), d = new Date(Date.UTC(1899, 11, 30) + Math.round(n * 86400000));
+    s = d.toISOString().replace('T', ' ').slice(0, 19);
+  }
+  m = /(\d{4})[.\-\/년\s]*(\d{1,2})[.\-\/월\s]*(\d{1,2})일?(?:\D+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/.exec(s) || /^(\d{4})(\d{2})(\d{2})(?:\s*(\d{2}):?(\d{2}):?(\d{2})?)?$/.exec(s);
+  // 두 자리 연도("16-05-27") — 칸 전체가 날짜 모양일 때만
+  if (!m) { var y2 = /^(\d{2})[.\-\/](\d{2})[.\-\/](\d{2})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/.exec(s); if (y2) { var yy = Number(y2[1]); m = [y2[0], (yy <= (new Date().getFullYear() % 100) ? '20' : '19') + y2[1], y2[2], y2[3], y2[4], y2[5], y2[6]]; } }
+  if (!m) return '';
+  var pad = function (x) { return ('0' + (x || 0)).slice(-2); };
+  var hh = m[4], mi = m[5], ss = m[6];
+  if (!hh && t) { var tm = /(\d{1,2}):?(\d{2}):?(\d{2})?/.exec(bankCell_(t)); if (tm) { hh = tm[1]; mi = tm[2]; ss = tm[3]; } }
+  return m[1] + '-' + pad(m[2]) + '-' + pad(m[3]) + (hh ? ' ' + pad(hh) + ':' + pad(mi) + ':' + pad(ss) : '');
+}
+
+function bankFindHeader_(rows) {
+  var best = -1, bestScore = 0;
+  for (var i = 0; i < Math.min(rows.length, 40); i++) {
+    var sc = 0, hasBal = false, hasDate = false;
+    (rows[i] || []).forEach(function (c) {
+      var k = bankHdrKey_(c);
+      Object.keys(BANK_COL_).forEach(function (f) { if (BANK_COL_[f].test(k)) { sc++; if (f === 'bal') hasBal = true; if (f === 'date') hasDate = true; } });
+    });
+    if (hasBal && hasDate && sc > bestScore) { bestScore = sc; best = i; }
+  }
+  return best;
+}
+
+// 머리글 위 계좌정보(은행·계좌·예금주·조회기간)
+function bankMeta_(rows, upto) {
+  var meta = {}, txt = rows.slice(0, Math.max(upto, 0)).map(function (r) { return (r || []).map(bankCell_).filter(function (x) { return x; }).join(' '); }).join('\n');
+  var m = /(?:계좌번호|계좌)\s*[:：]?\s*([\d-]{8,20})/.exec(txt); if (m) meta.계좌 = '…' + m[1].replace(/\D/g, '').slice(-4);
+  m = /(?:예금주|성명|고객명)\s*[:：]?\s*([가-힣()]{2,20})/.exec(txt); if (m) meta.예금주 = m[1];
+  m = /((?:19|20)\d{2}[.\-\/]\d{1,2}[.\-\/]\d{1,2})\s*~\s*((?:19|20)\d{2}[.\-\/]\d{1,2}[.\-\/]\d{1,2})/.exec(txt); if (m) meta.조회기간 = bankDate_(m[1]) + ' ~ ' + bankDate_(m[2]);
+  m = /([가-힣]{2,8}(?:은행|증권|금고|투자증권|농협|수협|신협|우체국))/.exec(txt); if (m) meta.은행 = m[1];
+  return meta;
+}
+
+// 머리글이 없는 시트 — 날짜 칸 + 세 숫자 칸(출금·입금·잔액)을 잔액 검산이 가장 많이 맞는 조합으로 찾는다
+function bankGuessCols_(rows) {
+  var sample = rows.filter(function (r) { return r && r.some(function (c) { return /^(19|20)\d{2}[.\-\/]\d{2}[.\-\/]\d{2}/.test(bankCell_(c)); }); }).slice(0, 400);
+  if (sample.length < 3) return null;
+  var w = Math.max.apply(null, sample.map(function (r) { return r.length; })), dateCol = -1;
+  for (var c = 0; c < w && dateCol < 0; c++) if (sample.every(function (r) { return /^(19|20)\d{2}/.test(bankCell_(r[c])); })) dateCol = c;
+  if (dateCol < 0) return null;
+  var numCols = [];
+  for (c = 0; c < w; c++) if (c !== dateCol && sample.every(function (r) { var n = bankNum_(r[c]); return n === null || !isNaN(n); }) && sample.some(function (r) { return bankNum_(r[c]); })) numCols.push(c);
+  // 여러 은행 계좌를 날짜순으로 섞어 둔 시트 — 은행 이름 칸이 있으면 은행별로 나눠 검산
+  var bankCol;
+  for (c = 0; c < w && bankCol === undefined; c++) if (c !== dateCol && sample.filter(function (r) { return /(은행|증권|농협|수협|금고|신협|우체국)/.test(bankCell_(r[c])); }).length >= sample.length * 0.8) bankCol = c;
+  var best = null, rev = sample.slice().reverse();
+  // 은행 칸이 상대은행일 수도 있으므로 "나눠서"와 "한 계좌로" 둘 다, 정순·역순(최신순) 둘 다 시험해 가장 잘 맞는 것을 고른다
+  [undefined, bankCol].forEach(function (bc, bi) { if (bi === 1 && bankCol === undefined) return; [sample, rev].forEach(function (S) {
+  numCols.forEach(function (o) { numCols.forEach(function (i) { numCols.forEach(function (b) {
+    if (o === i || i === b || o === b) return;
+    var ok = 0, last = {}, tot = 0;
+    for (var k = 0; k < S.length; k++) {
+      var key = bc !== undefined ? bankCell_(S[k][bc]) : '_', p = last[key], cur = bankNum_(S[k][b]), oo = bankNum_(S[k][o]) || 0, ii = bankNum_(S[k][i]) || 0;
+      if (p !== undefined) { tot++; if (p !== null && cur !== null && Math.abs(p - oo + ii - cur) < 0.5) ok++; }
+      last[key] = cur;
+    }
+    if (tot && (!best || ok / tot > best.ok / best.tot)) best = { ok: ok, tot: tot, date: dateCol, out: o, inn: i, bal: b, bank: bc };
+  }); }); }); }); });
+  return best && best.tot && best.ok >= best.tot * 0.9 ? best : null;
+}
+
+function bankParseRows_(rows) {
+  rows = (rows || []).map(function (r) { return (r || []).map(bankCell_); });
+  var r = { 종류: '거래내역(엑셀)', 계좌들: [], 경고: [] };
+  var hi = bankFindHeader_(rows), col = {}, guessed = false;
+  if (hi >= 0) {
+    rows[hi].forEach(function (c, idx) {
+      var k = bankHdrKey_(c);
+      Object.keys(BANK_COL_).forEach(function (f) { if (col[f] === undefined && BANK_COL_[f].test(k)) col[f] = idx; else if (f === 'desc' && col.desc !== undefined && col.desc !== idx && col.desc2 === undefined && BANK_COL_.desc.test(k)) col.desc2 = idx; }); // [2026.10.18] 적요 칸이 둘이면(농협 "거래내용"+"기록사항" — 받는 사람 이름은 기록사항) 둘째도 남긴다
+    });
+  } else {
+    var g = bankGuessCols_(rows);
+    if (!g) { r.경고.push('거래내역 표(거래일·입출금·잔액 칸)를 찾지 못함 — 은행에서 받은 원본 엑셀인지 확인'); r.거래내역아님 = true; return r; }
+    col = { date: g.date, out: g.out, inn: g.inn, bal: g.bal }; if (g.bank !== undefined) col.bank = g.bank; guessed = true; hi = -1;
+    r.경고.push('머리글이 없는 시트 — 잔액 검산이 맞는 칸 조합(출금·입금·잔액)으로 칸을 정함');
+  }
+  if (col.bal === undefined || (col.out === undefined && col.inn === undefined && col.amt === undefined)) { r.경고.push('입출금·잔액 칸을 찾지 못함'); r.거래내역아님 = true; return r; }
+  // [2026.10.18 정밀분석 원인2] "상대은행 | 계좌번호"처럼 상대 은행 칸 바로 뒤의 계좌번호는 상대방 계좌 — 내 계좌 칸으로 쓰면 거래가 상대 계좌마다 다른 통장으로 쪼개졌다(고객B 우체국.xlsx)
+  if (hi >= 0 && col.acct !== undefined && col.acct > 0 && /상대|받는|보낸|입금은행|출금은행|연동/.test(bankHdrKey_(rows[hi][col.acct - 1]))) { col.cpAcct = col.acct; delete col.acct; }
+  var meta = bankMeta_(rows, hi);
+  // 거래 줄 모으기
+  var tx = [], curAcct = meta.계좌 || '';
+  for (var i = hi + 1; i < rows.length; i++) {
+    var row = rows[i], d = bankDate_(row[col.date], col.time !== undefined ? row[col.time] : '');
+    if (!d) {
+      // 여러 계좌를 위아래로 이어 붙인 시트 — 날짜 없는 줄에 계좌번호가 나오면 거기서 새 계좌가 시작된다
+      var am = /(\d{2,6}-\d{2,6}-\d{2,8}(?:-\d{1,3})?)/.exec(row.join(' '));
+      if (am && col.acct === undefined) curAcct = am[1];
+      continue; // 합계·빈 줄·소계
+    }
+    var o = col.out !== undefined ? bankNum_(row[col.out]) : null, n = col.inn !== undefined ? bankNum_(row[col.inn]) : null;
+    if (col.out === undefined && col.inn === undefined && col.amt !== undefined) {
+      var a = bankNum_(row[col.amt]), ty = col.type !== undefined ? row[col.type] : '';
+      // 구분 칸이 비어 있으면 같은 줄의 다른 칸에서 "입금/출금/지급" 낱말을 찾는다(사무소가 칸을 옮긴 정리본)
+      if (!/입금|맡|출금|지급|찾|인출|^입$|^출$/.test(ty)) { for (var q = 0; q < row.length; q++) if (q !== col.desc && /^(입금|출금|지급|입|출|맡김|찾음)$/.test(row[q])) { ty = row[q]; break; } }
+      if (/입금|맡|^입$/.test(ty)) n = a; else if (/출금|지급|찾|^출$|인출/.test(ty)) o = a;
+      else {
+        // 구분 낱말이 없는 줄("결산이자"·"해지" 등) — 금액·잔액은 남겨 두고, 뒤 검산에서 잔액 차이가 금액과 정확히 같을 때만 방향을 정한다
+        tx.push({ 줄: i + 1, 일시: d, 출금: 0, 입금: 0, 금액미정: isNaN(a) ? null : a, 잔액: bankNum_(row[col.bal]), 상대: col.cp !== undefined ? row[col.cp] : '', 적요: (col.desc !== undefined ? row[col.desc] : '') || ty,
+          계좌: col.acct !== undefined ? row[col.acct] : curAcct, 은행: col.bank !== undefined ? row[col.bank] : (meta.은행 || ''), bad: a === null || isNaN(a) ? '입출금 구분을 읽지 못함: ' + ty : '' });
+        continue;
+      }
+    }
+    var b = bankNum_(row[col.bal]);
+    tx.push({
+      줄: i + 1, 일시: d, 출금: o || 0, 입금: n || 0, 잔액: b,
+      상대: col.cp !== undefined ? row[col.cp] : '', 적요: col.desc !== undefined ? row[col.desc] : '', 적요2: col.desc2 !== undefined ? row[col.desc2] : '',
+      계좌: col.acct !== undefined ? row[col.acct] : curAcct, 은행: col.bank !== undefined ? row[col.bank] : (meta.은행 || ''),
+      bad: (isNaN(o) || isNaN(n) || (b !== null && isNaN(b))) ? '숫자가 아닌 금액 칸' : ''
+    });
+  }
+  if (!tx.length) { r.경고.push('거래 줄이 없음'); r.거래내역아님 = true; return r; }
+  // 계좌별로 나눠 검산(사무소가 여러 계좌를 한 시트에 모은 경우)
+  var groups = {}, order = [];
+  tx.forEach(function (t) { var k = (t.은행 || '') + '|' + (t.계좌 || ''); if (!groups[k]) { groups[k] = []; order.push(k); } groups[k].push(t); });
+  order.forEach(function (k) {
+    var g = groups[k];
+    // 원래 순서(최신순일 수도)로 검산해 보고, 뒤집어서도 해 본 뒤 더 많이 맞는 쪽 — 같은 날 여러 건은 시각 정렬이 불완전하므로 날짜 정렬 대신 원래 줄 순서를 쓴다
+    function check(list) {
+      var bad = [], ok = 0;
+      for (var j = 1; j < list.length; j++) {
+        var p = list[j - 1], c = list[j];
+        if (c.bad || p.bad || p.잔액 === null || c.잔액 === null || (c.금액미정 != null && !c.구분추정)) { bad.push(c); continue; }
+        if (Math.abs(p.잔액 - c.출금 + c.입금 - c.잔액) < 0.5) ok++; else bad.push(c);
+      }
+      return { ok: ok, bad: bad };
+    }
+    // 같은 날 거래는 정리본에서 순서가 섞이기도 한다 — 숫자는 그대로 두고, 같은 날짜 안에서만 잔액이 이어지는 줄을 앞으로 당겨 순서를 바로잡는다
+    function reorder(list) {
+      // 정순·역순 두 번 시험하므로 줄 객체를 복사해 서로 영향이 없게
+      list = list.map(function (t) { var o = {}; for (var kk in t) o[kk] = t[kk]; return o; });
+      for (var j = 1; j < list.length; j++) {
+        var p = list[j - 1], c = list[j];
+        // 방향 미정 줄: 앞 잔액 ± 금액이 이번 잔액과 정확히 같으면 그 방향(금액과 잔액 차이가 같다는 것 자체가 검산)
+        if (c.금액미정 != null && p.잔액 !== null && c.잔액 !== null) {
+          if (Math.abs(p.잔액 + c.금액미정 - c.잔액) < 0.5) { c.입금 = c.금액미정; c.구분추정 = true; }
+          else if (Math.abs(p.잔액 - c.금액미정 - c.잔액) < 0.5) { c.출금 = c.금액미정; c.구분추정 = true; }
+        }
+        // 잔액 칸이 빈 줄인데 앞 잔액을 전부 빼 가면 해지(잔액 0) — 계산으로 정확히 0일 때만 0으로 본다
+        if (c.잔액 === null && !c.bad && p.잔액 !== null && Math.abs(p.잔액 - c.출금 + c.입금) < 0.5 && (c.출금 || c.입금)) { c.잔액 = 0; c.해지추정 = true; continue; }
+        if (p.잔액 === null || c.잔액 === null || c.bad || p.bad) continue;
+        if (Math.abs(p.잔액 - c.출금 + c.입금 - c.잔액) < 0.5) continue;
+        var day = c.일시.slice(0, 10);
+        for (var q = j + 1; q < list.length && list[q].일시.slice(0, 10) === day; q++) {
+          var x = list[q];
+          if (!x.bad && x.잔액 !== null && Math.abs(p.잔액 - x.출금 + x.입금 - x.잔액) < 0.5) { list.splice(q, 1); list.splice(j, 0, x); break; }
+        }
+      }
+      return list;
+    }
+    var gF = reorder(g), gR = reorder(g.slice().reverse());
+    var fw = check(gF), rv = check(gR), useRev = rv.ok > fw.ok, res = useRev ? rv : fw, list = useRev ? gR : gF;
+    var badSet = {}; res.bad.forEach(function (x) { badSet[x.줄] = 1; });
+    list.forEach(function (t) { if (badSet[t.줄] || t.bad) t.검산불일치 = true; });
+    var acct = {
+      은행: list[0].은행, 계좌: list[0].계좌 ? '…' + String(list[0].계좌).replace(/\D/g, '').slice(-4) : (meta.계좌 || ''),
+      예금주: meta.예금주 || '', 조회기간: meta.조회기간 || (list[0].일시.slice(0, 10) + ' ~ ' + list[list.length - 1].일시.slice(0, 10)),
+      거래: list, 검산줄수: list.length - 1, 불일치: res.bad.length + list.filter(function (t) { return t.bad && !badSet[t.줄]; }).length,
+      최신순: useRev, 칸추정: guessed
+    };
+    acct.시작잔액 = list[0].잔액 - list[0].입금 + list[0].출금; acct.끝잔액 = list[list.length - 1].잔액;
+    acct.입금합계 = list.reduce(function (s, t) { return s + t.입금; }, 0);
+    acct.출금합계 = list.reduce(function (s, t) { return s + t.출금; }, 0);
+    // 전체 검산: 시작잔액 + 입금합계 - 출금합계 = 끝잔액
+    acct.총괄검산 = Math.abs(acct.시작잔액 + acct.입금합계 - acct.출금합계 - acct.끝잔액) < 0.5;
+    r.계좌들.push(acct);
+  });
+  r.거래수 = tx.length;
+  r.불일치수 = r.계좌들.reduce(function (s, a) { return s + a.불일치; }, 0);
+  if (r.불일치수) r.경고.push('잔액 검산이 맞지 않는 줄 ' + r.불일치수 + '개 — 칸 인식 오류이거나 원본이 편집됨(해당 줄 ⚠)');
+  var est = r.계좌들.reduce(function (s, a) { return s + a.거래.filter(function (t) { return t.구분추정; }).length; }, 0);
+  if (est) r.경고.push('입출금 구분 낱말이 없는 ' + est + '줄은 잔액 변화(금액과 정확히 같은 경우만)로 입금·출금을 정함');
+  return r;
+}
+
+// 거래내역 파일 읽기(서버) — 글자인식 없이 숫자를 그대로 읽는다.
+// xlsx·xls(진짜 엑셀)는 드라이브가 구글 시트로 바꿔 읽고 임시 시트는 바로 휴지통으로. 은행이 "xls"라며 내려주는 HTML 표·CSV는 글자 그대로 읽는다.
+function bankDecodeBlob_(blob) {
+  var s = blob.getDataAsString('UTF-8');
+  if (/�/.test(s)) { try { s = blob.getDataAsString('EUC-KR'); } catch (e) { /* 그대로 */ } }
+  return s.replace(/^﻿/, '');
+}
+
+function bankHtmlRows_(s) {
+  var dec = function (x) { return x.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim(); };
+  return (s.match(/<tr[\s\S]*?<\/tr>/gi) || []).map(function (tr) { return (tr.match(/<t[dh][\s\S]*?<\/t[dh]>/gi) || []).map(dec); });
+}
+
+function bankReadFile_(fileId) {
+  var f = DriveApp.getFileById(fileId), name = f.getName(), mime = f.getMimeType(), sheets = [];
+  var readSs = function (ss) {
+    var tz = ss.getSpreadsheetTimeZone();
+    ss.getSheets().forEach(function (sh) {
+      var rng = sh.getDataRange(); if (rng.getNumRows() < 2) return;
+      var vals = rng.getValues().map(function (r) { return r.map(function (v) {
+        if (v instanceof Date) return Utilities.formatDate(v, tz, 'yyyy-MM-dd HH:mm:ss');
+        return v === null || v === undefined ? '' : String(v);
+      }); });
+      sheets.push({ sheet: sh.getName(), rows: vals });
+    });
+  };
+  if (mime === MimeType.GOOGLE_SHEETS) { readSs(SpreadsheetApp.openById(fileId)); return { name: name, sheets: sheets }; }
+  var blob = f.getBlob(), bytes = blob.getBytes();
+  var isZip = bytes.length > 3 && bytes[0] === 0x50 && bytes[1] === 0x4B, isBiff = bytes.length > 3 && (bytes[0] & 0xFF) === 0xD0 && (bytes[1] & 0xFF) === 0xCF;
+  if (isZip || isBiff) {
+    var copy = Drive.Files.copy(tcTmpMeta_({ name: '_bank_tmp_' + Date.now(), mimeType: 'application/vnd.google-apps.spreadsheet' }), fileId, { fields: 'id' });
+    try { readSs(SpreadsheetApp.openById(copy.id)); } finally { try { DriveApp.getFileById(copy.id).setTrashed(true); } catch (e) { /* 정리 실패 무시 */ } }
+    return { name: name, sheets: sheets };
+  }
+  var text = bankDecodeBlob_(blob);
+  if (/<table|<tr/i.test(text.slice(0, 5000))) sheets.push({ sheet: 'html', rows: bankHtmlRows_(text) });
+  else sheets.push({ sheet: 'csv', rows: Utilities.parseCsv(text) });
+  return { name: name, sheets: sheets };
+}
+
 // [2026.10.17 조사 묶음06·08 — 통장 사진·은행 앱 캡처] 글자인식이 표 칸·줄 순서를 섞은 사진에서도 잔액 칸은 위에서 아래 순서대로 읽힌다 →
 //  금액 글자(₩·#·W·*·± 붙은 것, 쉼표 금액)를 적힌 순서대로 모아 "앞 잔액 ± 어떤 금액 = 다음 잔액"으로 이어지는 가장 긴 잔액 사슬을 찾고,
 //  사슬의 한 걸음 = 거래 한 줄(금액·출금/입금·거래 뒤 잔액)로 본다. 사슬로 검산된 줄만 금액을 확정한다(지어내지 않음).
@@ -1437,18 +1708,6 @@ function docPassbookParse_(t) {
     + (r.잔액사슬 ? '\n- 잔액(별표 금액끼리 앞 잔액 ± 금액 = 다음 잔액으로 이어진 것): ' + r.잔액사슬.map(function (v) { return v.toLocaleString('ko-KR'); }).join(' → ') + '원 — 마지막 거래일 ' + r.마지막거래일 : '');
   return { type: 'banktx', label: '통장 사본', result: r, md: md };
 }
-
-// =========================================================
-// [2026.10.17 세무사님 원칙 — 모든 서류는 내용 항목별로] 통장 거래내역을 거래 한 줄씩(날짜·시각·구분·적요/상대방·출금·입금·잔액)
-//  서식: ① 구분자 표 — 국민은행 계좌거래내역 .txt("No|거래일시|보낸분/받는분|출금액(원)|입금액(원)|잔액(원)|…")·CSV: 머리줄의 칸 이름으로 칸을 정함
-//        ② 은행 출력물·앱 목록 화면 — 머리글 "거래일시 구분 적요 입금액 출금액 잔액": 날짜마다 한 줄, 금액 순서 = 머리글 순서
-//        ③ 앱 거래내역조회 화면 — "2025.01.04(토)" 날짜 줄 아래 시각 줄마다 한 거래(적요 → ±금액원 → 잔액원)
-//  줄마다 잔액 검산(앞 거래 잔액 − 출금 + 입금 = 이 줄 잔액 — 최신순·오래된순 중 더 많이 맞는 쪽)으로 출금·입금을 확인한다.
-//  글자인식이 줄·칸 순서를 섞어 금액 짝이 불확실하면 그 줄은 짝확인필요로 남긴다(금액을 지어내지 않음).
-//  맞춘 서류: 고객Q "취득 중개수수료 계좌거래"·"물막이공사 계좌입금" PDF와 지출 사진, 고객S 국민은행 계좌거래내역 .txt
-//  돌려주는 것: banktx { 거래: [{ 날짜, 시각, 구분, 내용, 적요, 출금액, 입금액, 금액, 잔액, 입금(true/false/null), 잔액검산, 짝확인필요 }], 통장목록: true }
-// =========================================================
-var BANK_STMT_NAME_RE_ = /(신한|국민|KB|우리|하나|농협|NH|기업|IBK|SC제일|씨티|카카오|토스|케이|수협|부산|대구|경남|광주|전북|제주|새마을|신협|우체국)\s*(은행|뱅크)/;
 
 function docBankStmtNum_(s) {
   var m = /^\s*([+-])?\s*(\d{1,3}(?:,\d{3})+|\d+)\s*원?\s*$/.exec(String(s == null ? '' : s).replace(/"/g, ''));
@@ -1753,262 +2012,3 @@ function docBankStmtParse_(text) {
 }
 
 function docMdTable_(rows) { rows = rows.filter(function (x) { return x[1] !== undefined && x[1] !== null && x[1] !== ''; }); return rows.length ? '| 항목 | 내용 |\n|---|---|\n' + rows.map(function (x) { return '| ' + x[0] + ' | ' + String(x[1]).replace(/\|/g, '/').replace(/\n/g, ' ') + ' |'; }).join('\n') : ''; }
-
-// =========================================================
-// [2026.10.10] 은행·증권 거래내역(엑셀·CSV) 자동 정리 — 토큰 0, 글자인식 안 씀
-// 세무사님: 통장 스캔본은 오류 위험이 커서 엑셀로 검토하는 게 낫다 → 은행에서 받은 엑셀·CSV만 다루고, 모든 줄을 잔액으로 검산해 오류를 숨기지 않는다.
-// 표본 114개 파일(계좌 218개·거래 44,561줄)로 맞춤: 197개 계좌 전 줄 일치, 불일치 49줄은 사무소 편집본·은행 원본의 실제 이상 줄.
-// =========================================================
-// ---- 은행·증권 거래내역(엑셀·CSV) 정리 — 토큰 0, 글자인식(OCR) 안 씀, ES5 ----
-// 오류 0 원칙: 모든 줄을 "앞 줄 잔액 - 출금 + 입금 = 이번 줄 잔액"으로 검산하고, 안 맞는 줄은 숨기지 않고 ⚠로 드러낸다.
-// 판단(증여·상속 해당 여부)은 하지 않고 거르기·합계만 한다.
-var BANK_COL_ = {
-  date: /^(거래일시|거래일자|거래일|일자|거래날짜|날짜|일시|기산일자|거래일자시간)$/,
-  time: /^(시간|거래시간|처리시각|처리시간)$/,
-  out: /^(출금|출금액|출금금액|찾으신금액|찾은금액|지급|지급액|지급금액|지급\(원\)|출금\(원\)|인출금액|찾으신금액\(원\))$/,
-  inn: /^(입금|입금액|입금금액|맡기신금액|맡긴금액|입금\(원\)|맡기신금액\(원\))$/,
-  amt: /^(거래금액|금액|거래금액\(원\))$/,
-  type: /^(구분|거래구분|입출금구분|입지구분|입출구분)$/,
-  bal: /^(잔액|거래후잔액|남은금액|표면잔액|잔고|거래후잔액\(원\)|잔액\(원\)|거래후\s*잔액)$/,
-  cp: /^(상대계좌예금주명|의뢰인\/수취인|의뢰인|수취인|받는분|보낸분|보낸분\/받는분|받는분\/보낸분|기재내용|상대방|상대예금주)$/,
-  desc: /^(적요|거래내용|내용|기록사항|거래기록사항|거래메모|메모|적요\(의뢰인등\)|비고)$/,
-  acct: /^(계좌|계좌번호)$/,
-  // "은행명"은 대개 이체 상대 은행(국민 상속조회 서식) — 계좌 은행으로 쓰면 한 계좌가 여러 조각으로 갈린다
-  bank: /^(은행|금융기관|기관)$/,
-  branch: /^(거래점|취급점|거래점명|처리점|점)$/
-};
-
-// 머리글 비교용 — 띄어쓰기와 단위 꼬리("(원)", "(₩)")를 떼고 본다(국민은행 "출금액(원)" 등)
-function bankHdrKey_(v) { return bankCell_(v).replace(/\s+/g, '').replace(/\((?:원|₩|KRW|천원)\)$/, ''); }
-
-function bankCell_(v) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim(); }
-
-function bankNum_(v) {
-  var s = bankCell_(v).replace(/[,원₩\s]/g, '');
-  if (s === '' || s === '-') return null;
-  if (/^\(.*\)$/.test(s)) s = '-' + s.slice(1, -1);
-  // 엑셀이 큰 금액을 "2.1136431E7"처럼 지수로 저장하기도 한다
-  return /^-?\d+(\.\d+)?([eE][+-]?\d+)?$/.test(s) ? Number(s) : NaN;
-}
-
-// 날짜 → "yyyy-MM-dd HH:mm:ss"(정렬 가능한 글자). 엑셀 일련번호(45123.5)도 받는다.
-function bankDate_(v, t) {
-  var s = bankCell_(v), m;
-  if (/^\d{5}(\.\d+)?$/.test(s)) {
-    var n = Number(s), d = new Date(Date.UTC(1899, 11, 30) + Math.round(n * 86400000));
-    s = d.toISOString().replace('T', ' ').slice(0, 19);
-  }
-  m = /(\d{4})[.\-\/년\s]*(\d{1,2})[.\-\/월\s]*(\d{1,2})일?(?:\D+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/.exec(s) || /^(\d{4})(\d{2})(\d{2})(?:\s*(\d{2}):?(\d{2}):?(\d{2})?)?$/.exec(s);
-  // 두 자리 연도("16-05-27") — 칸 전체가 날짜 모양일 때만
-  if (!m) { var y2 = /^(\d{2})[.\-\/](\d{2})[.\-\/](\d{2})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/.exec(s); if (y2) { var yy = Number(y2[1]); m = [y2[0], (yy <= (new Date().getFullYear() % 100) ? '20' : '19') + y2[1], y2[2], y2[3], y2[4], y2[5], y2[6]]; } }
-  if (!m) return '';
-  var pad = function (x) { return ('0' + (x || 0)).slice(-2); };
-  var hh = m[4], mi = m[5], ss = m[6];
-  if (!hh && t) { var tm = /(\d{1,2}):?(\d{2}):?(\d{2})?/.exec(bankCell_(t)); if (tm) { hh = tm[1]; mi = tm[2]; ss = tm[3]; } }
-  return m[1] + '-' + pad(m[2]) + '-' + pad(m[3]) + (hh ? ' ' + pad(hh) + ':' + pad(mi) + ':' + pad(ss) : '');
-}
-
-function bankFindHeader_(rows) {
-  var best = -1, bestScore = 0;
-  for (var i = 0; i < Math.min(rows.length, 40); i++) {
-    var sc = 0, hasBal = false, hasDate = false;
-    (rows[i] || []).forEach(function (c) {
-      var k = bankHdrKey_(c);
-      Object.keys(BANK_COL_).forEach(function (f) { if (BANK_COL_[f].test(k)) { sc++; if (f === 'bal') hasBal = true; if (f === 'date') hasDate = true; } });
-    });
-    if (hasBal && hasDate && sc > bestScore) { bestScore = sc; best = i; }
-  }
-  return best;
-}
-
-// 머리글 위 계좌정보(은행·계좌·예금주·조회기간)
-function bankMeta_(rows, upto) {
-  var meta = {}, txt = rows.slice(0, Math.max(upto, 0)).map(function (r) { return (r || []).map(bankCell_).filter(function (x) { return x; }).join(' '); }).join('\n');
-  var m = /(?:계좌번호|계좌)\s*[:：]?\s*([\d-]{8,20})/.exec(txt); if (m) meta.계좌 = '…' + m[1].replace(/\D/g, '').slice(-4);
-  m = /(?:예금주|성명|고객명)\s*[:：]?\s*([가-힣()]{2,20})/.exec(txt); if (m) meta.예금주 = m[1];
-  m = /((?:19|20)\d{2}[.\-\/]\d{1,2}[.\-\/]\d{1,2})\s*~\s*((?:19|20)\d{2}[.\-\/]\d{1,2}[.\-\/]\d{1,2})/.exec(txt); if (m) meta.조회기간 = bankDate_(m[1]) + ' ~ ' + bankDate_(m[2]);
-  m = /([가-힣]{2,8}(?:은행|증권|금고|투자증권|농협|수협|신협|우체국))/.exec(txt); if (m) meta.은행 = m[1];
-  return meta;
-}
-
-// 머리글이 없는 시트 — 날짜 칸 + 세 숫자 칸(출금·입금·잔액)을 잔액 검산이 가장 많이 맞는 조합으로 찾는다
-function bankGuessCols_(rows) {
-  var sample = rows.filter(function (r) { return r && r.some(function (c) { return /^(19|20)\d{2}[.\-\/]\d{2}[.\-\/]\d{2}/.test(bankCell_(c)); }); }).slice(0, 400);
-  if (sample.length < 3) return null;
-  var w = Math.max.apply(null, sample.map(function (r) { return r.length; })), dateCol = -1;
-  for (var c = 0; c < w && dateCol < 0; c++) if (sample.every(function (r) { return /^(19|20)\d{2}/.test(bankCell_(r[c])); })) dateCol = c;
-  if (dateCol < 0) return null;
-  var numCols = [];
-  for (c = 0; c < w; c++) if (c !== dateCol && sample.every(function (r) { var n = bankNum_(r[c]); return n === null || !isNaN(n); }) && sample.some(function (r) { return bankNum_(r[c]); })) numCols.push(c);
-  // 여러 은행 계좌를 날짜순으로 섞어 둔 시트 — 은행 이름 칸이 있으면 은행별로 나눠 검산
-  var bankCol;
-  for (c = 0; c < w && bankCol === undefined; c++) if (c !== dateCol && sample.filter(function (r) { return /(은행|증권|농협|수협|금고|신협|우체국)/.test(bankCell_(r[c])); }).length >= sample.length * 0.8) bankCol = c;
-  var best = null, rev = sample.slice().reverse();
-  // 은행 칸이 상대은행일 수도 있으므로 "나눠서"와 "한 계좌로" 둘 다, 정순·역순(최신순) 둘 다 시험해 가장 잘 맞는 것을 고른다
-  [undefined, bankCol].forEach(function (bc, bi) { if (bi === 1 && bankCol === undefined) return; [sample, rev].forEach(function (S) {
-  numCols.forEach(function (o) { numCols.forEach(function (i) { numCols.forEach(function (b) {
-    if (o === i || i === b || o === b) return;
-    var ok = 0, last = {}, tot = 0;
-    for (var k = 0; k < S.length; k++) {
-      var key = bc !== undefined ? bankCell_(S[k][bc]) : '_', p = last[key], cur = bankNum_(S[k][b]), oo = bankNum_(S[k][o]) || 0, ii = bankNum_(S[k][i]) || 0;
-      if (p !== undefined) { tot++; if (p !== null && cur !== null && Math.abs(p - oo + ii - cur) < 0.5) ok++; }
-      last[key] = cur;
-    }
-    if (tot && (!best || ok / tot > best.ok / best.tot)) best = { ok: ok, tot: tot, date: dateCol, out: o, inn: i, bal: b, bank: bc };
-  }); }); }); }); });
-  return best && best.tot && best.ok >= best.tot * 0.9 ? best : null;
-}
-
-function bankParseRows_(rows) {
-  rows = (rows || []).map(function (r) { return (r || []).map(bankCell_); });
-  var r = { 종류: '거래내역(엑셀)', 계좌들: [], 경고: [] };
-  var hi = bankFindHeader_(rows), col = {}, guessed = false;
-  if (hi >= 0) {
-    rows[hi].forEach(function (c, idx) {
-      var k = bankHdrKey_(c);
-      Object.keys(BANK_COL_).forEach(function (f) { if (col[f] === undefined && BANK_COL_[f].test(k)) col[f] = idx; else if (f === 'desc' && col.desc !== undefined && col.desc !== idx && col.desc2 === undefined && BANK_COL_.desc.test(k)) col.desc2 = idx; }); // [2026.10.18] 적요 칸이 둘이면(농협 "거래내용"+"기록사항" — 받는 사람 이름은 기록사항) 둘째도 남긴다
-    });
-  } else {
-    var g = bankGuessCols_(rows);
-    if (!g) { r.경고.push('거래내역 표(거래일·입출금·잔액 칸)를 찾지 못함 — 은행에서 받은 원본 엑셀인지 확인'); r.거래내역아님 = true; return r; }
-    col = { date: g.date, out: g.out, inn: g.inn, bal: g.bal }; if (g.bank !== undefined) col.bank = g.bank; guessed = true; hi = -1;
-    r.경고.push('머리글이 없는 시트 — 잔액 검산이 맞는 칸 조합(출금·입금·잔액)으로 칸을 정함');
-  }
-  if (col.bal === undefined || (col.out === undefined && col.inn === undefined && col.amt === undefined)) { r.경고.push('입출금·잔액 칸을 찾지 못함'); r.거래내역아님 = true; return r; }
-  // [2026.10.18 정밀분석 원인2] "상대은행 | 계좌번호"처럼 상대 은행 칸 바로 뒤의 계좌번호는 상대방 계좌 — 내 계좌 칸으로 쓰면 거래가 상대 계좌마다 다른 통장으로 쪼개졌다(고객B 우체국.xlsx)
-  if (hi >= 0 && col.acct !== undefined && col.acct > 0 && /상대|받는|보낸|입금은행|출금은행|연동/.test(bankHdrKey_(rows[hi][col.acct - 1]))) { col.cpAcct = col.acct; delete col.acct; }
-  var meta = bankMeta_(rows, hi);
-  // 거래 줄 모으기
-  var tx = [], curAcct = meta.계좌 || '';
-  for (var i = hi + 1; i < rows.length; i++) {
-    var row = rows[i], d = bankDate_(row[col.date], col.time !== undefined ? row[col.time] : '');
-    if (!d) {
-      // 여러 계좌를 위아래로 이어 붙인 시트 — 날짜 없는 줄에 계좌번호가 나오면 거기서 새 계좌가 시작된다
-      var am = /(\d{2,6}-\d{2,6}-\d{2,8}(?:-\d{1,3})?)/.exec(row.join(' '));
-      if (am && col.acct === undefined) curAcct = am[1];
-      continue; // 합계·빈 줄·소계
-    }
-    var o = col.out !== undefined ? bankNum_(row[col.out]) : null, n = col.inn !== undefined ? bankNum_(row[col.inn]) : null;
-    if (col.out === undefined && col.inn === undefined && col.amt !== undefined) {
-      var a = bankNum_(row[col.amt]), ty = col.type !== undefined ? row[col.type] : '';
-      // 구분 칸이 비어 있으면 같은 줄의 다른 칸에서 "입금/출금/지급" 낱말을 찾는다(사무소가 칸을 옮긴 정리본)
-      if (!/입금|맡|출금|지급|찾|인출|^입$|^출$/.test(ty)) { for (var q = 0; q < row.length; q++) if (q !== col.desc && /^(입금|출금|지급|입|출|맡김|찾음)$/.test(row[q])) { ty = row[q]; break; } }
-      if (/입금|맡|^입$/.test(ty)) n = a; else if (/출금|지급|찾|^출$|인출/.test(ty)) o = a;
-      else {
-        // 구분 낱말이 없는 줄("결산이자"·"해지" 등) — 금액·잔액은 남겨 두고, 뒤 검산에서 잔액 차이가 금액과 정확히 같을 때만 방향을 정한다
-        tx.push({ 줄: i + 1, 일시: d, 출금: 0, 입금: 0, 금액미정: isNaN(a) ? null : a, 잔액: bankNum_(row[col.bal]), 상대: col.cp !== undefined ? row[col.cp] : '', 적요: (col.desc !== undefined ? row[col.desc] : '') || ty,
-          계좌: col.acct !== undefined ? row[col.acct] : curAcct, 은행: col.bank !== undefined ? row[col.bank] : (meta.은행 || ''), bad: a === null || isNaN(a) ? '입출금 구분을 읽지 못함: ' + ty : '' });
-        continue;
-      }
-    }
-    var b = bankNum_(row[col.bal]);
-    tx.push({
-      줄: i + 1, 일시: d, 출금: o || 0, 입금: n || 0, 잔액: b,
-      상대: col.cp !== undefined ? row[col.cp] : '', 적요: col.desc !== undefined ? row[col.desc] : '', 적요2: col.desc2 !== undefined ? row[col.desc2] : '',
-      계좌: col.acct !== undefined ? row[col.acct] : curAcct, 은행: col.bank !== undefined ? row[col.bank] : (meta.은행 || ''),
-      bad: (isNaN(o) || isNaN(n) || (b !== null && isNaN(b))) ? '숫자가 아닌 금액 칸' : ''
-    });
-  }
-  if (!tx.length) { r.경고.push('거래 줄이 없음'); r.거래내역아님 = true; return r; }
-  // 계좌별로 나눠 검산(사무소가 여러 계좌를 한 시트에 모은 경우)
-  var groups = {}, order = [];
-  tx.forEach(function (t) { var k = (t.은행 || '') + '|' + (t.계좌 || ''); if (!groups[k]) { groups[k] = []; order.push(k); } groups[k].push(t); });
-  order.forEach(function (k) {
-    var g = groups[k];
-    // 원래 순서(최신순일 수도)로 검산해 보고, 뒤집어서도 해 본 뒤 더 많이 맞는 쪽 — 같은 날 여러 건은 시각 정렬이 불완전하므로 날짜 정렬 대신 원래 줄 순서를 쓴다
-    function check(list) {
-      var bad = [], ok = 0;
-      for (var j = 1; j < list.length; j++) {
-        var p = list[j - 1], c = list[j];
-        if (c.bad || p.bad || p.잔액 === null || c.잔액 === null || (c.금액미정 != null && !c.구분추정)) { bad.push(c); continue; }
-        if (Math.abs(p.잔액 - c.출금 + c.입금 - c.잔액) < 0.5) ok++; else bad.push(c);
-      }
-      return { ok: ok, bad: bad };
-    }
-    // 같은 날 거래는 정리본에서 순서가 섞이기도 한다 — 숫자는 그대로 두고, 같은 날짜 안에서만 잔액이 이어지는 줄을 앞으로 당겨 순서를 바로잡는다
-    function reorder(list) {
-      // 정순·역순 두 번 시험하므로 줄 객체를 복사해 서로 영향이 없게
-      list = list.map(function (t) { var o = {}; for (var kk in t) o[kk] = t[kk]; return o; });
-      for (var j = 1; j < list.length; j++) {
-        var p = list[j - 1], c = list[j];
-        // 방향 미정 줄: 앞 잔액 ± 금액이 이번 잔액과 정확히 같으면 그 방향(금액과 잔액 차이가 같다는 것 자체가 검산)
-        if (c.금액미정 != null && p.잔액 !== null && c.잔액 !== null) {
-          if (Math.abs(p.잔액 + c.금액미정 - c.잔액) < 0.5) { c.입금 = c.금액미정; c.구분추정 = true; }
-          else if (Math.abs(p.잔액 - c.금액미정 - c.잔액) < 0.5) { c.출금 = c.금액미정; c.구분추정 = true; }
-        }
-        // 잔액 칸이 빈 줄인데 앞 잔액을 전부 빼 가면 해지(잔액 0) — 계산으로 정확히 0일 때만 0으로 본다
-        if (c.잔액 === null && !c.bad && p.잔액 !== null && Math.abs(p.잔액 - c.출금 + c.입금) < 0.5 && (c.출금 || c.입금)) { c.잔액 = 0; c.해지추정 = true; continue; }
-        if (p.잔액 === null || c.잔액 === null || c.bad || p.bad) continue;
-        if (Math.abs(p.잔액 - c.출금 + c.입금 - c.잔액) < 0.5) continue;
-        var day = c.일시.slice(0, 10);
-        for (var q = j + 1; q < list.length && list[q].일시.slice(0, 10) === day; q++) {
-          var x = list[q];
-          if (!x.bad && x.잔액 !== null && Math.abs(p.잔액 - x.출금 + x.입금 - x.잔액) < 0.5) { list.splice(q, 1); list.splice(j, 0, x); break; }
-        }
-      }
-      return list;
-    }
-    var gF = reorder(g), gR = reorder(g.slice().reverse());
-    var fw = check(gF), rv = check(gR), useRev = rv.ok > fw.ok, res = useRev ? rv : fw, list = useRev ? gR : gF;
-    var badSet = {}; res.bad.forEach(function (x) { badSet[x.줄] = 1; });
-    list.forEach(function (t) { if (badSet[t.줄] || t.bad) t.검산불일치 = true; });
-    var acct = {
-      은행: list[0].은행, 계좌: list[0].계좌 ? '…' + String(list[0].계좌).replace(/\D/g, '').slice(-4) : (meta.계좌 || ''),
-      예금주: meta.예금주 || '', 조회기간: meta.조회기간 || (list[0].일시.slice(0, 10) + ' ~ ' + list[list.length - 1].일시.slice(0, 10)),
-      거래: list, 검산줄수: list.length - 1, 불일치: res.bad.length + list.filter(function (t) { return t.bad && !badSet[t.줄]; }).length,
-      최신순: useRev, 칸추정: guessed
-    };
-    acct.시작잔액 = list[0].잔액 - list[0].입금 + list[0].출금; acct.끝잔액 = list[list.length - 1].잔액;
-    acct.입금합계 = list.reduce(function (s, t) { return s + t.입금; }, 0);
-    acct.출금합계 = list.reduce(function (s, t) { return s + t.출금; }, 0);
-    // 전체 검산: 시작잔액 + 입금합계 - 출금합계 = 끝잔액
-    acct.총괄검산 = Math.abs(acct.시작잔액 + acct.입금합계 - acct.출금합계 - acct.끝잔액) < 0.5;
-    r.계좌들.push(acct);
-  });
-  r.거래수 = tx.length;
-  r.불일치수 = r.계좌들.reduce(function (s, a) { return s + a.불일치; }, 0);
-  if (r.불일치수) r.경고.push('잔액 검산이 맞지 않는 줄 ' + r.불일치수 + '개 — 칸 인식 오류이거나 원본이 편집됨(해당 줄 ⚠)');
-  var est = r.계좌들.reduce(function (s, a) { return s + a.거래.filter(function (t) { return t.구분추정; }).length; }, 0);
-  if (est) r.경고.push('입출금 구분 낱말이 없는 ' + est + '줄은 잔액 변화(금액과 정확히 같은 경우만)로 입금·출금을 정함');
-  return r;
-}
-
-// 거래내역 파일 읽기(서버) — 글자인식 없이 숫자를 그대로 읽는다.
-// xlsx·xls(진짜 엑셀)는 드라이브가 구글 시트로 바꿔 읽고 임시 시트는 바로 휴지통으로. 은행이 "xls"라며 내려주는 HTML 표·CSV는 글자 그대로 읽는다.
-function bankDecodeBlob_(blob) {
-  var s = blob.getDataAsString('UTF-8');
-  if (/�/.test(s)) { try { s = blob.getDataAsString('EUC-KR'); } catch (e) { /* 그대로 */ } }
-  return s.replace(/^﻿/, '');
-}
-
-function bankHtmlRows_(s) {
-  var dec = function (x) { return x.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim(); };
-  return (s.match(/<tr[\s\S]*?<\/tr>/gi) || []).map(function (tr) { return (tr.match(/<t[dh][\s\S]*?<\/t[dh]>/gi) || []).map(dec); });
-}
-
-function bankReadFile_(fileId) {
-  var f = DriveApp.getFileById(fileId), name = f.getName(), mime = f.getMimeType(), sheets = [];
-  var readSs = function (ss) {
-    var tz = ss.getSpreadsheetTimeZone();
-    ss.getSheets().forEach(function (sh) {
-      var rng = sh.getDataRange(); if (rng.getNumRows() < 2) return;
-      var vals = rng.getValues().map(function (r) { return r.map(function (v) {
-        if (v instanceof Date) return Utilities.formatDate(v, tz, 'yyyy-MM-dd HH:mm:ss');
-        return v === null || v === undefined ? '' : String(v);
-      }); });
-      sheets.push({ sheet: sh.getName(), rows: vals });
-    });
-  };
-  if (mime === MimeType.GOOGLE_SHEETS) { readSs(SpreadsheetApp.openById(fileId)); return { name: name, sheets: sheets }; }
-  var blob = f.getBlob(), bytes = blob.getBytes();
-  var isZip = bytes.length > 3 && bytes[0] === 0x50 && bytes[1] === 0x4B, isBiff = bytes.length > 3 && (bytes[0] & 0xFF) === 0xD0 && (bytes[1] & 0xFF) === 0xCF;
-  if (isZip || isBiff) {
-    var copy = Drive.Files.copy(tcTmpMeta_({ name: '_bank_tmp_' + Date.now(), mimeType: 'application/vnd.google-apps.spreadsheet' }), fileId, { fields: 'id' });
-    try { readSs(SpreadsheetApp.openById(copy.id)); } finally { try { DriveApp.getFileById(copy.id).setTrashed(true); } catch (e) { /* 정리 실패 무시 */ } }
-    return { name: name, sheets: sheets };
-  }
-  var text = bankDecodeBlob_(blob);
-  if (/<table|<tr/i.test(text.slice(0, 5000))) sheets.push({ sheet: 'html', rows: bankHtmlRows_(text) });
-  else sheets.push({ sheet: 'csv', rows: Utilities.parseCsv(text) });
-  return { name: name, sheets: sheets };
-}

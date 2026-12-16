@@ -54,7 +54,7 @@ rows.forEach((a) => {
   if (SAMPLE.test(a.text)) return;
   if (/(?<!\d)\d{6}\s*-\s*[1-8]\d{6}(?!\d)/.test(a.text)) block.push('주민등록번호 모양 — ' + at(a));
   if (/(?<!\d)01[016789]-?\d{3,4}-?\d{4}(?!\d)/.test(a.text)) warn.push('전화번호 모양 — ' + at(a) + ' (고객 번호면 지울 것)');
-  if (/(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])/i.test(a.text)) warn.push('64자리 열쇠 모양 글자 — ' + at(a) + ' (출입증·비밀값이면 지울 것)');
+  if (/(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])/i.test(a.text) && !/lazy-stubs\/LazyStubs\.js$/.test(a.file)) warn.push('64자리 열쇠 모양 글자 — ' + at(a) + ' (출입증·비밀값이면 지울 것)');
 });
 // ⚠ 화면: 로그인 확인 없이 타이머·불러오기·변화 감시에서 서버 호출(L2_screen_ui — 10-14 로그인 창 안 뜬 장애)
 const html = rows.filter((a) => /^gs-backend\/manage\/[^/]+\.html$/.test(a.file));
@@ -173,6 +173,8 @@ try {
 try { const nx = require('./nex-tool-check.js'); nx.block.forEach((b) => block.push('넥스 도구 검문: ' + b)); nx.warn.forEach((w) => warn.push('넥스 도구 검문: ' + w)); } catch (e) { warn.push('넥스 도구 검문을 못 돌림: ' + e.message); }
 // [2026-12-16] 넥스 대행 검문(재발 방지) — 화면 단추·서버 입구·서식마다 넥스 길이 있어야 올라간다(세무사님 「내가 수동으로 하는 일은 모두 넥스가 대신할 수 있어야 한다」 — tools/nex-parity-check.js)
 try { const np = require('./nex-parity-check.js'); np.block.forEach((b) => block.push('넥스 대행 검문: ' + b)); np.warn.forEach((w) => warn.push('넥스 대행 검문: ' + w)); } catch (e) { block.push('넥스 대행 검문을 못 돌림: ' + e.message); }
+// [2026-12-17 job 서버 나누기] 쓸 때 받아오는 코드 묶음 — 대리·지문·받아올 파일이 원본과 같아야 올라간다(다르면 job 서버가 받아와도 지문이 안 맞아 못 씀)
+try { require('child_process').execFileSync(process.execPath, [require('path').join(__dirname, 'build-lazy.js'), '--check'], { stdio: 'pipe' }); } catch (e) { block.push('코드 묶음 검문: ' + String((e.stdout || '') + (e.stderr || '')).trim().split('\n').slice(0, 3).join(' / ') + ' — node tools/build-lazy.js'); }
 if (bytes > 9800000) warn.push('서버 용량 ' + (bytes / 1e6).toFixed(2) + 'MB — 10MB 한도 근처(큰 자료는 화면 쪽으로)');
 // [2026-11-13 크기 지킴이] job 서버는 부를 때마다 코드 전체를 싣는다 — 크기가 곧 바닥 시간(11-13 실측: 0.05MB 1.4초 · 1.7MB 2.8초 · 8.8MB 7.5초 넘음,
 //  10-17엔 3MB에 3~5초). 지난 속도 검토들이 서버 안 일만 줄이는 사이 코드가 3배로 늘어 바닥이 두 배가 됐다. 기준(tools/server-size-baseline.json)보다

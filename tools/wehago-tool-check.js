@@ -100,7 +100,7 @@ function world() {
 }
 // 7. 다른 파일에 이어진 줄 — 입구·넥스 도구·진행 답·이음매·화면
 {
-  const code = codeWithBkRoutes_(), nj = fs.readFileSync(path.join(G, 'NexJob.js'), 'utf8'), fed = fs.readFileSync(path.join(G, 'Federation.js'), 'utf8');
+  const code = codeWithBkRoutes_(), nj = fs.readFileSync(path.join(G, 'NexJob.js'), 'utf8'), fed = fs.readFileSync(path.join(G, 'Federation.js'), 'utf8') + fs.readFileSync(path.join(G, 'CommSeams.js'), 'utf8'); // 12-17 이음매 점검표는 CommSeams.js로
   const bk = fs.readFileSync(path.join(G, 'Bookkeep.js'), 'utf8'), scr = fs.readFileSync(path.join(G, 'manage', 'bookkeep.html'), 'utf8'), chat = fs.readFileSync(path.join(G, 'manage', 'aichat.html'), 'utf8');
   ['bkwt_save', 'bkwt_status', 'bkwt_note', 'bkwt_done'].forEach(a => ok(code.includes("body.action === '" + a + "'"), '서버 입구 ' + a));
   ok(/name: 'wehago',/.test(code) && code.includes("block.name === 'wehago'"), '넥스 도구 wehago 정의·실행');

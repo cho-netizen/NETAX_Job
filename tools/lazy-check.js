@@ -1,0 +1,127 @@
+// [2026-12-17 job 서버 나누기] 쓸 때 받아오는 코드 묶음 흉내 시험 — job 서버에 실제로 올라가는 파일만 실은 「가」와
+//  원본 파일을 모두 실은 「나」(직결·시험과 같음)를 나란히 띄워, 같은 일을 시키면 결과가 글자까지 같은지 본다.
+//  가: 받아오기(가짜 job.netax.kr = app/lazy/)·지문 맞대기·6시간 캐시·대리·엔진 판정 서버 길(가짜 판정 서버 = 원본 엔진)
+//  돌리기: node tools/lazy-check.js
+const fs = require('fs'), path = require('path'), vm = require('vm'), crypto = require('crypto'), cp = require('child_process');
+const ROOT = path.join(__dirname, '..'), GS = path.join(ROOT, 'gs-backend');
+let pass = 0, fail = 0; const ok = (c, m) => { if (c) pass++; else { fail++; console.log('✗ ' + m); } };
+const J = (x) => JSON.stringify(x);
+
+// job 서버에 올라가는 파일(clasp 판단 그대로)
+const push = JSON.parse(cp.execSync('clasp status --json', { cwd: GS }).toString()).filesToPush.map((f) => f.replace(/\\/g, '/'));
+const pushJs = push.filter((f) => /\.js$/.test(f) && f !== 'appsscript.json');
+const allTop = fs.readdirSync(GS).filter((f) => /\.js$/.test(f));
+const engineSrc = fs.readFileSync(path.join(GS, 'manage', 'taxcalc-engine.html'), 'utf8');
+
+function makeCtx(files, lazy) {
+  const stats = { fetch: 0, judge: 0, tamper: null, down: false, by: {} };
+  const cache = {};
+  const ctx = {
+    console: { log() {}, warn() {}, error() {} }, Date, Math, JSON,
+    Utilities: {
+      DigestAlgorithm: { SHA_256: 'sha256' }, Charset: { UTF_8: 'utf8' },
+      computeDigest: (alg, s) => Array.from(crypto.createHash('sha256').update(String(s), 'utf8').digest()).map((b) => (b > 127 ? b - 256 : b)),
+      formatDate: (d) => new Date(d).toISOString().slice(0, 10), sleep() {}, newBlob: (d) => ({ getDataAsString: () => d })
+    },
+    CacheService: { getScriptCache: () => ({ get: (k) => (k in cache ? cache[k] : null), getAll: (ks) => { const o = {}; ks.forEach((k) => { if (k in cache) o[k] = cache[k]; }); return o; }, put: (k, v) => { cache[k] = v; }, putAll: (o) => Object.assign(cache, o), remove: (k) => delete cache[k] }) },
+    UrlFetchApp: {
+      fetch: (u, opt) => {
+        if (/job\.netax\.kr\/app\/lazy\//.test(u)) {
+          stats.fetch++; const mk = u.split('/').pop().split('.')[0]; stats.by[mk] = (stats.by[mk] || 0) + 1;
+          if (stats.down) return { getResponseCode: () => 404, getContentText: () => '' };
+          let t = fs.readFileSync(path.join(ROOT, 'app', 'lazy', u.split('/').pop()), 'utf8');
+          if (stats.tamper && u.indexOf(stats.tamper) >= 0) t = t.replace('window.', 'window .');
+          return { getResponseCode: () => 200, getContentText: () => t };
+        }
+        if (/script\.google\.com/.test(u) && opt && opt.payload) {
+          const b = JSON.parse(opt.payload);
+          if (typeof b.eng === 'string') { stats.judge++; const w = {}; new Function('window', engineSrc.replace(/^\s*<script>/, '').replace(/<\/script>\s*$/, ''))(w); return { getResponseCode: () => 200, getContentText: () => J({ r: JSON.parse(J(w[b.eng].apply(null, b.a) === undefined ? null : w[b.eng].apply(null, b.a))) }) }; }
+        }
+        throw new Error('시험에서 막은 바깥 호출: ' + u);
+      }
+    },
+    HtmlService: { createHtmlOutputFromFile: (n) => { if (lazy && push.indexOf(n + '.html') < 0) throw new Error('No HTML file named ' + n); return { getContent: () => fs.readFileSync(path.join(GS, n + '.html'), 'utf8') }; } },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: () => null, getProperties: () => ({}) }), getUserProperties: () => ({ getProperty: () => null }) },
+    LockService: { getScriptLock: () => ({ tryLock: () => true, waitLock() {}, releaseLock() {} }) },
+    ScriptApp: { getProjectTriggers: () => [] }, Session: { getScriptTimeZone: () => 'Asia/Seoul', getActiveUser: () => ({ getEmail: () => '' }) },
+    ContentService: { createTextOutput: (s) => ({ setMimeType() { return this; }, getContent: () => s }), MimeType: { JSON: 'json' } },
+    Logger: { log() {} }
+  };
+  ctx.globalThis = ctx;
+  vm.createContext(ctx);
+  files.forEach((f) => vm.runInContext(fs.readFileSync(path.join(GS, f), 'utf8'), ctx, { filename: f }));
+  ctx.__stats = stats; ctx.__cache = cache;
+  return ctx;
+}
+
+const A = makeCtx(pushJs, true);   // job 서버(받아오기)
+const B = makeCtx(allTop, false);  // 원본 그대로(직결·시험)
+// 다: 나누기 전 job 서버 — 올라가는 파일 그대로에 대리 대신 묶음 원본(점검표 거르기 등 job 서버만의 길까지 같게 견줌)
+const modFiles = ['KnowHow.js', 'EnvWatch.js', 'SysAudit.js', 'SelfImprove.js', 'SelfInnov.js', 'CommSeams.js', 'DocRead.js'];
+const C = makeCtx(pushJs.filter((f) => f !== 'lazy-stubs/LazyStubs.js').concat(modFiles.filter((f) => pushJs.indexOf(f) < 0)), false);
+const NR = (x) => String(x).replace(/\r/g, '');
+ok(typeof A.LAZY_MODS_ === 'object' && Object.keys(A.LAZY_MODS_).length >= 1, '가: 켠 묶음 ' + Object.keys(A.LAZY_MODS_ || {}).join('·'));
+ok(typeof B.LAZY_MODS_ === 'undefined', '나: 받아오기 장치 안 씀(원본 그대로)');
+const ON = A.LAZY_MODS_ || {};
+ok(pushJs.indexOf('DocRead.js') < 0 === !!ON.docread && pushJs.indexOf('CommSeams.js') < 0 === !!ON.night, '켠 묶음 원본은 job 서버에 안 올라감');
+
+// ① 넥스 도구 설명표
+if (ON.nextools) {
+  ok(A.DRIVE_TOOLS.length === B.DRIVE_TOOLS.length && A.DRIVE_TOOLS.length > 50, '① 도구 설명표 수 ' + A.DRIVE_TOOLS.length + ' = ' + B.DRIVE_TOOLS.length);
+  ok(J(A.DRIVE_TOOLS.map((t) => t.name)) === J(B.DRIVE_TOOLS.map((t) => t.name)), '① 도구 이름 차례까지 같음');
+  ok(J(A.DRIVE_TOOLS.find((t) => t.name === 'judge_tax_relief')) === J(B.DRIVE_TOOLS.find((t) => t.name === 'judge_tax_relief')), '① 손질(판정 칸 설명 떼기)까지 같음');
+}
+// ② 세액 엔진 — 넥스 계산 도구 길과 직접 부르는 길
+const calls = [
+  ['calculate_transfer_tax', { transferDate: '2026-03-02', acquisitionDate: '2015-05-10', transferPrice: 900000000, acquisitionPrice: 400000000, assetType: 'land', isRegistered: true }],
+  ['calculate_gift_tax', { giftDate: '2026-04-01', giftAmount: 300000000, relation: '직계존속' }],
+  ['calculate_inheritance_tax', { inheritanceDate: '2026-01-15', taxableEstateAmount: 2000000000, hasSpouse: true, childrenCount: 2 }],
+  ['check_major_shareholder', { marketType: 'kospi', shareRatio: 0.02, marketValue: 6000000000, transferDate: '2026-05-01' }]
+];
+if (ON.engine) {
+  calls.forEach(([n, i]) => { const a = A.runUiEngineCalcTool_(n, i), b = B.runUiEngineCalcTool_(n, i); ok(J(a) === J(b) && a != null, '② ' + n + ' 같음'); });
+  ok(J(A.refundInterestRateAt_('2025-07-01')) === J(B.refundInterestRateAt_('2025-07-01')), '② 환급가산금 이율 같음');
+  ok(J(A.getUiCalcEngine_().listBuildingPriceTablesByYearJS(2020)) === J(B.getUiCalcEngine_().listBuildingPriceTablesByYearJS(2020)), '② 건물 기준시가 표 같음');
+  ok(A.__stats.by.engine === 1 && A.__stats.judge === 0, '② 엔진은 한 번만 받아옴(판정 서버 안 부름) — 받기 ' + J(A.__stats.by));
+  // 다음 실행 — 캐시에서(받아오지 않음)
+  const A2 = makeCtx(pushJs, true); Object.assign(A2.__cache, A.__cache);
+  const r2 = A2.runUiEngineCalcTool_(calls[0][0], calls[0][1]);
+  ok(J(r2) === J(B.runUiEngineCalcTool_(calls[0][0], calls[0][1])) && !A2.__stats.by.engine, '② 다음 실행은 캐시에서(받기 ' + J(A2.__stats.by) + ')');
+  // 바꿔치기한 글 → 실행 안 하고 판정 서버 길로, 결과 같음
+  const A3 = makeCtx(pushJs, true); A3.__stats.tamper = 'engine.';
+  const r3 = A3.runUiEngineCalcTool_(calls[0][0], calls[0][1]);
+  ok(A3.getUiCalcEngine_().__remote === true && /지문/.test(A3.getUiCalcEngine_().__why), '② 지문 다른 글은 실행 안 함 → 판정 서버 길');
+  ok(J(r3) === J(B.runUiEngineCalcTool_(calls[0][0], calls[0][1])) && A3.__stats.judge >= 1, '② 판정 서버 길 결과 같음(부름 ' + A3.__stats.judge + ')');
+  // 페이지가 멈춤 → 판정 서버 길
+  const A4 = makeCtx(pushJs, true); A4.__stats.down = true;
+  { const x = J(A4.runUiEngineCalcTool_(calls[1][0], calls[1][1])), y = J(B.runUiEngineCalcTool_(calls[1][0], calls[1][1])); ok(x === y && A4.getUiCalcEngine_().__remote, '② 받아오지 못하면 판정 서버 길로 같은 결과 — ' + (x === y ? '' : x.slice(0, 160) + ' / ' + y.slice(0, 160))); }
+  ok(typeof A.getUiCalcEngine_().judgeTaxReliefJS === 'function' && typeof A4.getUiCalcEngine_().judgeTaxReliefJS === 'function', '② 두 길 모두 이름 그대로(판정 함수 있음)');
+}
+// ③ 밤 점검·이음매 점검표
+if (ON.night) {
+  const la = A.commSeamList_(), lb = C.commSeamList_();
+  ok(la.length === lb.length && la.length > 200, '③ 이음매 점검표 줄 수 ' + la.length + ' = ' + lb.length);
+  ok(J(la.map((x) => x.길)) === J(lb.map((x) => x.길)), '③ 점검표 줄 이름 같음');
+  ok(NR(A.knhDispatch_).indexOf('knh') >= 0 && NR(A.knhDispatch_) === NR(B.knhDispatch_) && NR(A.docDetectType_) === NR(B.docDetectType_), '③④ 대리의 글은 진짜 함수 글(이음매 점검이 함수 글을 봄)');
+  ok(A.knhDispatch_.name === 'knhDispatch_', '③ 대리 이름 그대로');
+  ok(A.lazyText_('night').indexOf('var SYS_AUDIT_PROBE_') < 0 && typeof A.SYS_AUDIT_PROBE_ === 'object', '③ 같은 것이어야 하는 값(SYS_AUDIT_PROBE_)은 하나만 — 묶음에서 빼고 job 서버에');
+  const seamLazy = la.find((x) => /쓸 때 받아오는 코드 묶음/.test(x.길));
+  ok(seamLazy && seamLazy.fn() === '', '③ 배포 직후 점검 「쓸 때 받아오는 코드 묶음」 통과 — ' + (seamLazy ? seamLazy.fn() : '줄 없음'));
+}
+// ④ 서류 읽기
+if (ON.docread) {
+  const samples = ['부동산 매매계약서\n매도인 홍길동 매수인 김영희\n소재지 경기도 안양시 동안구\n매매대금 금 오억원정(₩500,000,000)\n계약금 50,000,000원 2025년 3월 2일\n잔금 450,000,000원 2025년 5월 30일',
+    '등기사항전부증명서(말소사항 포함) - 토지\n【 갑 구 】\n1 소유권이전 2015년5월10일 제12345호 2015년4월1일 매매 소유자 홍길동 600101-*******',
+    '가족관계증명서\n본인 홍길동 1960년 01월 01일\n가족사항\n부 홍아버지 1930년\n자녀 홍자녀 1990년 02월 02일'];
+  ['docDetectType_', 'ctParseContract_', 'registryParse', 'docParseFamily_', 'ldDetect_', 'ihDetect_'].forEach((fn) => {
+    if (typeof B[fn] !== 'function') { ok(false, '④ 원본에 ' + fn + ' 없음'); return; }
+    samples.forEach((s, k) => { let a, b; try { a = J(A[fn](s)); } catch (e) { a = 'E:' + e.message; } try { b = J(B[fn](s)); } catch (e) { b = 'E:' + e.message; } ok(a === b, '④ ' + fn + ' 견본' + (k + 1) + ' 같음'); });
+  });
+  ok(typeof A.docDetectType_ === 'function' && A.LAZY_EXPORTS_.docread, '④ 서류 읽기 묶음은 부를 때 풀림');
+}
+// 모든 묶음 — 받아와 풀리고 대리 이름이 모두 진짜 함수로 있음
+const chk = A.lazyCheck_();
+ok(chk.length === Object.keys(ON).length && chk.every((x) => x.ok), '모든 묶음 점검 ' + J(chk.map((x) => x.mod + (x.ok ? '✓' : '✗' + (x.오류 || x.없는이름)))));
+// 다른 곳에 같은 이름 대리가 겹치지 않음(올라가는 파일과)
+console.log((fail ? '✗' : '✓') + ' 코드 묶음 흉내 시험 — 통과 ' + pass + ' · 실패 ' + fail);
+process.exit(fail ? 1 : 0);

@@ -126,8 +126,8 @@ while (bq.length) {
 [...judgeNeed].forEach((n) => { if (!isFn(n)) throw new Error('판정 상수를 기장이 씀: ' + n); });
 
 // ---- D. 이음매 점검 줄 가르기 ----
-const fed = read(path.join(GS, 'Federation.js'));
-const fa = fed.indexOf('function commSeamList_()'), fb = fed.indexOf('\nfunction ', fa + 10);
+const fed = read(path.join(GS, 'CommSeams.js')); // [2026-12-17] 이음매 점검표는 CommSeams.js로 옮김
+const fa = fed.indexOf('function commSeamList_()'), fb0 = fed.indexOf('\nfunction ', fa + 10), fb = fb0 < 0 ? fed.length : fb0; // 점검표가 파일 끝에 있으면 끝까지
 const listSrc = fed.slice(fa, fb);
 const locals = (listSrc.match(/^  var ([A-Za-z_$][\w$]*) =/mg) || []).map((s) => s.replace(/^  var | =$/g, ''));
 const stub = new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => '' : stub), apply: () => stub });

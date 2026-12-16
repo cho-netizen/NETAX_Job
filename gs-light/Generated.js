@@ -3638,6 +3638,23 @@ function improve_parseAt_(s) {
   return m ? new Date(m[1] + '-' + m[2] + '-' + m[3] + 'T' + m[4] + ':' + m[5] + ':00+09:00').getTime() : 0;
 }
 
+// 처리개요 물건목록(양도·증여) → 조회 묶음 입력. 상속은 상속재산 목록에서 따로 만든다
+function cpOutsidePropsFromOv_(c) {
+  const ov = c.사건개요 || {}, list = Array.isArray(ov.물건목록) && ov.물건목록.length ? ov.물건목록 : (ov.assetLocation ? [ov] : []);
+  return list.map(function (q, i) {
+    if (!q || !q.assetLocation) return null;
+    const dates = [];
+    if (q.취득일) dates.push({ label: '취득일', date: q.취득일 });
+    if (q.양도일) dates.push({ label: '양도일', date: q.양도일 });
+    if (c.기준일) dates.push({ label: CASEPROC_BASE_LABEL_[c.세목] || '기준일', date: c.기준일 });
+    const loc = String(q.assetLocation) + (q.assetDong && !/동\s*\d/.test(String(q.assetLocation)) ? ' ' + String(q.assetDong).replace(/동$/, '') + '동' : '') + (q.assetHo && !/\d\s*호/.test(String(q.assetLocation)) ? ' ' + String(q.assetHo).replace(/호$/, '') + '호' : '');
+    return { p: 'ovAsset:' + i, loc: loc, kind: q.assetKind === 'land' ? 'land' : (q.assetKind === 'building' || q.assetType === 'house') ? 'building' : '', /* [2026-11-13 4차 15] 주택이면 건축물대장·주택가격도 — 아파트 단지 번지는 토지대장이 안 잡혀 건축물 조회를 건너뛰었다 */ area: Number(q.면적) || 0, jimok: q.assetKind === 'land' ? (q.assetSubType || '') : '', dates: dates };
+  }).filter(Boolean);
+}
+
+// [2026.10.23 ㅌ7] 처리개요 칸의 한국어 이름 — 질문 카드에 코드 이름(giftAmount)이 그대로 보였다(가상증여9, 모든 노출 글은 한국어)
+const CXG_OV_KO_ = { giftAmount: '증여재산가액', giftDebtAssumed: '인수채무액(부담부증여)', giftDebtProven: '인수채무 객관적 입증 서류(§47③ 단서)', giftPriorAmount: '10년 내 같은 증여자 증여 합산액', giftPriorPaidTax: '기증여분 증여 당시 산출세액', giftPriorDeductionUsed: '기증여분 증여재산공제 사용액', giftAppraisalFee: '감정평가수수료', giftDate: '증여일', 기준일: '기준일' };
+
 function docFiledReturnKind_(text) {
   var t = String(text || '').slice(0, 4000);
   // [2026.10.18 정밀분석 3차 고객L] 개인지방소득세(양도소득분) 신고서를 국세 서식보다 먼저 — 첨부서류 줄 "1. 양도소득금액 계산명세서(…) 1부"에 걸려
@@ -3655,23 +3672,6 @@ function docFiledReturnKind_(text) {
   if (m) return { kind: /상/.test(m[1]) ? 'inheritance' : 'gift', doc: '결정 통지' };
   return null;
 }
-
-// 처리개요 물건목록(양도·증여) → 조회 묶음 입력. 상속은 상속재산 목록에서 따로 만든다
-function cpOutsidePropsFromOv_(c) {
-  const ov = c.사건개요 || {}, list = Array.isArray(ov.물건목록) && ov.물건목록.length ? ov.물건목록 : (ov.assetLocation ? [ov] : []);
-  return list.map(function (q, i) {
-    if (!q || !q.assetLocation) return null;
-    const dates = [];
-    if (q.취득일) dates.push({ label: '취득일', date: q.취득일 });
-    if (q.양도일) dates.push({ label: '양도일', date: q.양도일 });
-    if (c.기준일) dates.push({ label: CASEPROC_BASE_LABEL_[c.세목] || '기준일', date: c.기준일 });
-    const loc = String(q.assetLocation) + (q.assetDong && !/동\s*\d/.test(String(q.assetLocation)) ? ' ' + String(q.assetDong).replace(/동$/, '') + '동' : '') + (q.assetHo && !/\d\s*호/.test(String(q.assetLocation)) ? ' ' + String(q.assetHo).replace(/호$/, '') + '호' : '');
-    return { p: 'ovAsset:' + i, loc: loc, kind: q.assetKind === 'land' ? 'land' : (q.assetKind === 'building' || q.assetType === 'house') ? 'building' : '', /* [2026-11-13 4차 15] 주택이면 건축물대장·주택가격도 — 아파트 단지 번지는 토지대장이 안 잡혀 건축물 조회를 건너뛰었다 */ area: Number(q.면적) || 0, jimok: q.assetKind === 'land' ? (q.assetSubType || '') : '', dates: dates };
-  }).filter(Boolean);
-}
-
-// [2026.10.23 ㅌ7] 처리개요 칸의 한국어 이름 — 질문 카드에 코드 이름(giftAmount)이 그대로 보였다(가상증여9, 모든 노출 글은 한국어)
-const CXG_OV_KO_ = { giftAmount: '증여재산가액', giftDebtAssumed: '인수채무액(부담부증여)', giftDebtProven: '인수채무 객관적 입증 서류(§47③ 단서)', giftPriorAmount: '10년 내 같은 증여자 증여 합산액', giftPriorPaidTax: '기증여분 증여 당시 산출세액', giftPriorDeductionUsed: '기증여분 증여재산공제 사용액', giftAppraisalFee: '감정평가수수료', giftDate: '증여일', 기준일: '기준일' };
 
 // ============================================================
 // [2026-11-30 이음챗] 고객 대화방 — 세무사님 「카카오채널을 완전히 없애서 넥스시스템자체로 해결하는 방안」 → 「권장대로 만들고 커푸배하라」

@@ -6,7 +6,7 @@
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const G = process.env.GASIFY_SRC_DIR || path.join(__dirname, '..', 'gs-backend');
 let fail = 0, pass = 0; const ok = (c, m) => { if (!c) { fail++; console.log('  ✗ ' + m); } else { pass++; console.log('  ✓ ' + m); } };
-const src = {}; ['Code.js', 'CaseLedger.js', 'AutoWatch.js', 'Telegram.js', 'Federation.js'].forEach(f => { src[f] = fs.readFileSync(path.join(G, f), 'utf8').replace(/\r\n/g, '\n'); });
+const src = {}; ['Code.js', 'CaseLedger.js', 'AutoWatch.js', 'Telegram.js', 'Federation.js'].forEach(f => { src[f] = (fs.readFileSync(path.join(G, f), 'utf8') + ({ 'Code.js': '\n' + fs.readFileSync(path.join(G, 'DocRead.js'), 'utf8'), 'Federation.js': '\n' + fs.readFileSync(path.join(G, 'CommSeams.js'), 'utf8') }[f] || '')).replace(/\r\n/g, '\n'); }); // 12-17 서류 읽기·이음매 점검표를 새 파일로 옮김
 function grab(file, name) { // 함수 하나를 괄호 짝으로(글자·정규식 안 괄호는 드물어 이 시험 범위에선 괄호 수로 충분)
   const s = src[file], i = s.indexOf('\nfunction ' + name + '(');
   if (i < 0) return null;

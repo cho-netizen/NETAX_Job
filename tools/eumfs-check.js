@@ -65,7 +65,7 @@ r = e3.ctx.eumFs_tick_(); ok(/Address unavailable/.test(r.error), '닿지 못함
 // 8. 받아 적은 값이 없으면 null(옛 고정 줄)
 ok(env({ minute: 0, reply: good() }).ctx.eumFs_uwItem_() === null, '값 없으면 옛 줄');
 // 9. 1분 틱·이음매 점검 자리
-const code = fs.readFileSync(path.join(root, 'gs-backend/Code.js'), 'utf8'), fed = fs.readFileSync(path.join(root, 'gs-backend/Federation.js'), 'utf8'), uw = fs.readFileSync(path.join(root, 'gs-backend/UsageWatch.js'), 'utf8');
+const code = fs.readFileSync(path.join(root, 'gs-backend/Code.js'), 'utf8'), fed = fs.readFileSync(path.join(root, 'gs-backend/Federation.js'), 'utf8') + fs.readFileSync(path.join(root, 'gs-backend/CommSeams.js'), 'utf8') /* 12-17 이음매 점검표는 CommSeams.js로 */, uw = fs.readFileSync(path.join(root, 'gs-backend/UsageWatch.js'), 'utf8');
 ok(/eumFs_tick_\(\)/.test(code), '1분 틱이 부름');
 ok(/eumFs_tick_\(true\)/.test(fed), '배포 직후 점검 줄');
 ok(/eumFs_uwItem_\(\)/.test(uw), '무료 몫 카드가 씀');

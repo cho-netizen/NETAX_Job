@@ -93,3 +93,5 @@ try {
 //  ② 화면 단추 → app/nex-buttons.json(넥스가 찾아 [실행] 카드로 그 단추를 누름)
 try { require('child_process').execFileSync(process.execPath, [path.join(__dirname, 'build-nex-screen.js')], { stdio: 'inherit' }); } catch (e) { console.log('⚠ 서버 입구 대장 만들기 실패: ' + e.message); process.exitCode = 1; }
 try { require('child_process').execFileSync(process.execPath, [path.join(__dirname, 'build-nex-buttons.js')], { stdio: 'inherit' }); } catch (e) { console.log('⚠ 화면 단추 대장 만들기 실패: ' + e.message); process.exitCode = 1; }
+// [2026-12-17 job 서버 나누기] 쓸 때 받아오는 코드 묶음(app/lazy/)·대리(gs-backend/lazy-stubs/)도 화면 조립 때마다 다시 만든다
+try { require('child_process').execFileSync(process.execPath, [path.join(__dirname, 'build-lazy.js')], { stdio: 'inherit' }); } catch (e) { console.log('⚠ 코드 묶음 만들기 실패: ' + e.message); process.exitCode = 1; }

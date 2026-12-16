@@ -326,7 +326,7 @@ global.__dlg = (inner) => { const extra = []; const ROAD = { hwnd: 51, title: '�
 const code = fs.readFileSync(path.join(ROOT, 'gs-backend', 'Code.js'), 'utf8');
 ok(/body\.action === '__ydklink'[^\n]*ydkLinkEntry_/.test(code), 'job doPost 에 __ydklink 입구');
 ok(/name: 'yangdo_korea'/.test(code) && /block\.name === 'yangdo_korea'/.test(code), '넥스 도구 정의·처리부');
-ok(/넥스 도구 「양도코리아」/.test(fs.readFileSync(path.join(ROOT, 'gs-backend', 'Federation.js'), 'utf8')), '소통 이음매 줄');
+ok(/넥스 도구 「양도코리아」/.test(fs.readFileSync(path.join(ROOT, 'gs-backend', 'CommSeams.js'), 'utf8')), '소통 이음매 줄');
 ok(/yangdo_press: \{ gas: 'ydk_press'/.test(code) && /YDK_ACTIONS_\.indexOf\(body\.action\)[^\n]*\n[^\n]*ydk_dispatch_/.test(code.replace(/\r/g, '')), 'Code.js 카드·[실행] 입구');
 ok(!/hometax|htx_/.test(fs.readFileSync(path.join(ROOT, 'gs-ydk', 'Ydk.js'), 'utf8').replace(/\/\/[^\n]*/g, '')), '양도코리아 서버 코드에 홈택스 코드가 섞이지 않음');
 
