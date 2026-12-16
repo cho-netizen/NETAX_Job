@@ -145,8 +145,10 @@ function consult_header_(resp, name) {
 }
 
 function consult_scheduleRun_() {
-  const has = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'consult_runQueue_'; });
-  if (!has) ScriptApp.newTrigger('consult_runQueue_').timeBased().after(1000).create();
+  // [2026-12-17] 예약 손잡이는 _ 없는 consultRunQueue — _ 붙은 이름은 구글 예약 실행이 부르지 못해, 옛 이름 예약이 남아 있으면 「이미 있음」으로 보고 다시 안 걸어 대기열이 영영 멈췄다. 옛 이름은 치운다.
+  let has = false;
+  ScriptApp.getProjectTriggers().forEach(function (t) { const h = t.getHandlerFunction(); if (h === 'consult_runQueue_') ScriptApp.deleteTrigger(t); else if (h === 'consultRunQueue') has = true; });
+  if (!has) ScriptApp.newTrigger('consultRunQueue').timeBased().after(1000).create();
 }
 
 function consult_publicJob_(job) {
@@ -166,8 +168,9 @@ function consult_status_(body) {
 }
 
 // 3) 트리거 — 줄 선 작업을 차례로 처리
+function consultRunQueue() { return consult_runQueue_(); }
 function consult_runQueue_() {
-  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'consult_runQueue_') ScriptApp.deleteTrigger(t); });
+  ScriptApp.getProjectTriggers().forEach(function (t) { const h = t.getHandlerFunction(); if (h === 'consult_runQueue_' || h === 'consultRunQueue') ScriptApp.deleteTrigger(t); });
   // 서버 전체 잠금(LockService)은 쓰지 않는다 — 받아쓰기는 몇 분 걸려서, 그동안 job의 다른 저장(withLock_)이 모두 막힌다.
   // 같은 처리가 두 번 겹치지 않게만 녹음 처리 전용 표시(6분 뒤 자동 해제)를 둔다.
   const cache = CacheService.getScriptCache();
