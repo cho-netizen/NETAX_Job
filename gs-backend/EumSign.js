@@ -304,6 +304,6 @@ function eumSignDone_(au, b) {
   var kind = String(out.row.종류 || '');
   if (kind === 'poa' || kind === 'poa_revoke') { try { poaSigned_(String(c.id), kind === 'poa_revoke', file.getName()); } catch (e) {} }
   try { caseProcLog_(String(c.id), { by: 'GAS', what: '서명본 저장', detail: name + ' — 사건 「보고서」 · 파일 ' + file.getId() }); } catch (e) {}
-  try { if (typeof tg_ready_ === 'function' && tg_ready_()) { var rr = eumRoom_(au.pid); tg_send_('✍ ' + (rr ? rr.room.이름 : '') + ' 님 서명본 받음 — ' + name, { topic: 'work', buttons: [[tg_openBtn_(String(c.id), 'reports', '넥스에서 열기')]] }); } } catch (e) {}
+  try { if (typeof tg_ready_ === 'function' && tg_ready_()) { var rr = eumRoom_(au.pid); tg_send_('✍ ' + (rr ? rr.room.이름 : '') + ' 님 서명본 받음 — ' + name, { bot: 'eum', topic: 'work', buttons: [[tg_openBtn_(String(c.id), 'reports', '넥스에서 열기')]] }); } } catch (e) {}
   return { ok: true, name: name };
 }

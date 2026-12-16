@@ -1,6 +1,6 @@
 // 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/*.js, 생성: tools/build-light.js
 // 조회 시작점: work_getCases, client_getClients, client_getConsultLogs, booking_getBookings, jsonResponse, todoList_, ledgerView_, ledgerFlowBrief_, work_findCaseRow_, work_values_, caseProcRouteTax_, CP_SHEET_MEMO_ON_, eumAuth_, eumRead_, eumFastSend_, eumWait_, eumAdmLight_, eumFbCheck_, eumSeenMark_, tg_parseCmd_, tg_runCmd_, tg_runOnCase_, tg_caseById_, tg_send_, tg_isOwner_, tg_filter_, tg_api_
-// 포함한 최상위 선언 401개 (시트 쓰기가 들어 있는 것: bk_tab_, bk_book_, getOrCreateSubfolder_, client_ensureSheet_, work_getSheet_, ocrFileText_, tcOcrStoreFolder_, tcOcrBlob_, tcBlobText_, tcPptxText_, tc_docText_, eumSheet_, eumAdd_, eumSeenTouch_, eumSeenMark_, tg_curSheet_, tg_curSet_)
+// 포함한 최상위 선언 406개 (시트 쓰기가 들어 있는 것: bk_tab_, bk_book_, getOrCreateSubfolder_, client_ensureSheet_, work_getSheet_, ocrFileText_, tcOcrStoreFolder_, tcOcrBlob_, tcBlobText_, tcPptxText_, tc_docText_, eumSheet_, eumAdd_, eumSeenTouch_, eumSeenMark_, tg_curSheet_, tg_curSet_)
 
 function akReadCase_(caseId) {
   const sheet = work_getSheet_(), col = work_colMap_(sheet.getDataRange().getValues()[0]);
@@ -4332,6 +4332,18 @@ var TG_TOPIC_SYS_PROP_ = 'TG_TOPIC_SYS';
 
 var TG_CHAT_PROP_ = 'TG_CHAT_ID';
 
+// [2026-12-17] 이음챗 봇 따로 — 세무사님 「고객글과 넥스글을 직관적으로 구분하는 방법은 없나?」 → 「권장대로 하자」
+//  (총괄관리자/_기록/텔레그램_봇글_전수검토_20261217.html — 17일 389통 중 고객 글 143통이 넥스 글과 한 대화방에 섞임).
+//  고객 글·고객 서류·답 없음·서명본은 이음챗 봇 대화방으로(대화방 목록에 따로 · 소리를 따로 정할 수 있음). 넥스 답·시스템 알림은 지금 봇 그대로.
+//  이음챗 봇이 아직 없으면 지금처럼 넥스 봇으로 간다(끊김 없음). 받는 길은 job 서버(?tge=) — 고객 답장·「어느 사건?」 단추·「이음챗 열기」만 받는다.
+var TG_EUM_TOKEN_PROP_ = 'TG_EUM_TOKEN';
+
+var TG_EUM_CHAT_PROP_ = 'TG_EUM_CHAT';
+
+function tge_ready_() { var p = tg_props_(); return !!(p.getProperty(TG_EUM_TOKEN_PROP_) && p.getProperty(TG_EUM_CHAT_PROP_)); }
+
+function tge_api_(method, payload) { var t = tg_props_().getProperty(TG_EUM_TOKEN_PROP_); return t ? tg_api_(method, payload, t) : { ok: false, code: 0, error: '이음챗 봇 열쇠 없음' }; }
+
 function tg_props_() { return lightProps_(); }
 
 function tg_scrub_(s) { return String(s || '').replace(/bot\d+:[\w-]+/g, 'bot[열쇠]').replace(/\d{6,}:[\w-]{20,}/g, '[열쇠]'); }
@@ -4372,19 +4384,25 @@ function tg_filter_(text) {
 }
 
 // 보내기 — opt: { buttons:[[{text,data}]], silent }. 성공하면 {ok, mid}
+// opt.bot === 'eum'이면 이음챗 봇 대화방으로(이음챗 봇이 아직 없으면 넥스 봇으로). 돌려주는 bot = 실제로 보낸 봇('eum' | 'main')
 function tg_send_(text, opt) {
   opt = opt || {};
-  var chat = tg_props_().getProperty(TG_CHAT_PROP_);
+  var eum = opt.bot === 'eum' && tge_ready_();
+  var chat = tg_props_().getProperty(eum ? TG_EUM_CHAT_PROP_ : TG_CHAT_PROP_);
   if (!chat) return { ok: false, error: '대화방이 이어져 있지 않음' };
   var body = { chat_id: chat, text: tg_filter_(text).slice(0, 3900), disable_web_page_preview: true };
   if (opt.silent) body.disable_notification = true;
-  // [4단계] 그룹 주제 — opt.thread(받은 말의 주제에 답)가 먼저, 없으면 opt.topic('work'|'sys')로 적어 둔 주제
-  var thread = opt.thread || (opt.topic === 'sys' ? tg_props_().getProperty(TG_TOPIC_SYS_PROP_) : opt.topic === 'work' ? tg_props_().getProperty(TG_TOPIC_WORK_PROP_) : '');
+  // [4단계] 그룹 주제 — opt.thread(받은 말의 주제에 답)가 먼저, 없으면 opt.topic('work'|'sys')로 적어 둔 주제(이음챗 봇은 주제 없음)
+  var thread = eum ? '' : opt.thread || (opt.topic === 'sys' ? tg_props_().getProperty(TG_TOPIC_SYS_PROP_) : opt.topic === 'work' ? tg_props_().getProperty(TG_TOPIC_WORK_PROP_) : '');
   if (thread && /^-/.test(chat)) body.message_thread_id = Number(thread);
-  if (opt.buttons) body.reply_markup = { inline_keyboard: opt.buttons.map(function (row) { return row.map(function (b) { return b.app ? (/^-/.test(chat) ? { text: b.text, url: b.app } : { text: b.text, web_app: { url: b.app } }) : b.url ? { text: b.text, url: b.url } : { text: b.text, callback_data: String(b.data).slice(0, 64) }; }); }) };
-  var r = tg_api_('sendMessage', body);
-  if (!r.ok) { tg_failLog_('보내기', r.error); return { ok: false, error: r.error }; }
-  return { ok: true, mid: r.result && r.result.message_id };
+  if (opt.buttons) body.reply_markup = tg_markup_(opt.buttons, chat);
+  var r = eum ? tge_api_('sendMessage', body) : tg_api_('sendMessage', body);
+  if (!r.ok) { tg_failLog_(eum ? '이음챗 봇 보내기' : '보내기', r.error); return { ok: false, error: r.error }; }
+  return { ok: true, mid: r.result && r.result.message_id, bot: eum ? 'eum' : 'main' };
+}
+
+function tg_markup_(buttons, chat) {
+  return { inline_keyboard: buttons.map(function (row) { return row.map(function (b) { return b.app ? (/^-/.test(String(chat)) ? { text: b.text, url: b.app } : { text: b.text, web_app: { url: b.app } }) : b.url ? { text: b.text, url: b.url } : { text: b.text, callback_data: String(b.data).slice(0, 64) }; }); }) };
 }
 
 // ---------- 미니앱(넥스 화면을 텔레그램 안에서) ----------
