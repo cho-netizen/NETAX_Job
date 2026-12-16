@@ -114,6 +114,9 @@ function lazyCheckRun_(body) {
     for (var i = 0; i < list.length && Date.now() - t0 < 300000; i++) { var a = Date.now(), m = ''; try { m = list[i].fn(); } catch (e) { m = '오류'; } times.push({ 길: String(list[i].길).slice(0, 60), 초: (Date.now() - a) / 1000 }); }
     out.이음매수 = list.length; out.잰수 = times.length; out.느린줄 = times.sort(function (x, y) { return y.초 - x.초; }).slice(0, 12);
   }
+  // 배포 직후 점검 이음매 이어 보기(Code.js deploySeamCont_)가 어디까지 왔나·예약 실행이 걸려 있나
+  try { out.이어보기 = JSON.parse(PropertiesService.getScriptProperties().getProperty('DEPLOY_SEAM_STATE') || 'null'); } catch (e) { out.이어보기 = '오류'; }
+  try { out.예약 = ScriptApp.getProjectTriggers().map(function (t) { return t.getHandlerFunction(); }).filter(function (h) { return /deploy|Seam/i.test(h); }); } catch (e) { out.예약 = '오류: ' + String(e && e.message || e).slice(0, 120); }
   out.걸린초 = (Date.now() - t0) / 1000;
   return out;
 }
