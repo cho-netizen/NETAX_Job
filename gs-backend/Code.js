@@ -34053,7 +34053,12 @@ function deploySeamCont_() {
   const props = PropertiesService.getScriptProperties();
   let st = null; try { st = JSON.parse(props.getProperty(DEPLOY_SEAM_STATE_) || 'null'); } catch (e) {}
   if (!st) return;
-  if (st.report === 1) { // 개선 후보 보고서는 혼자 한 번(3~4분) — 결과를 적고 1분 뒤 이음매로
+  if (st.report === 'running') { // 앞 예약이 보고서를 만들다 6분 한도에 끊김(12-17 운영 325초 — 한도 근처) — 끊김으로 적고 이음매로
+    st.report = { ok: false, msg: '보고서 만들기가 6분 한도에 끊김(개선 후보 보고서 자체가 너무 무거움)', 초: 360 };
+  }
+  if (st.report === 1) { // 개선 후보 보고서는 혼자 한 번(3~5분) — 결과를 적고 1분 뒤 이음매로
+    st.report = 'running'; props.setProperty(DEPLOY_SEAM_STATE_, JSON.stringify(st));
+    deployJobTrigger_('deploySeamCont', 390000); // 끊겨도 6분 반 뒤 다음 예약이 이어 받음(다 만들면 아래에서 1분 뒤로 다시 걺)
     const a = Date.now(); let rep = '';
     try { const r = buildImprovementReport_(); rep = r && r.success ? '' : '보고서를 만들지 못함'; } catch (e) { rep = '오류: ' + String(e && e.message || e).slice(0, 160); }
     st.report = { ok: !rep, msg: rep || '정상', 초: Math.round((Date.now() - a) / 1000) };
