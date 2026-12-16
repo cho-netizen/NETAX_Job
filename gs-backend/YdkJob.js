@@ -371,8 +371,12 @@ function ydk_pressApproved_(p) {
   } catch (e) { return { ok: false, error: '양도코리아 [실행] 오류: ' + String(e && e.message || e).slice(0, 200) }; }
 }
 // 화면·카드 입구(로그인 표가 있어야 닿는 manageApp_call 길) — Code.js가 YDK_ACTIONS_.indexOf(body.action)만 부름
-var YDK_ACTIONS_ = ['ydk_press'];
+// [12-16] 차례표(ydk_plan)·차례표 실행(ydk_autorun)도 화면·GAS가 바로(토큰 0) — 넥스가 부르는 도구는 세무사님 화면에서도 직접 누를 수 있게(공통원칙 1절).
+//  실행은 넣기까지만(마감·전자신고 파일·지우기는 손 프로그램 문이 [실행] 표 없이는 거절), dryRun 기본 true
+var YDK_ACTIONS_ = ['ydk_press', 'ydk_plan', 'ydk_autorun'];
 function ydk_dispatch_(body) {
   if (body.action === 'ydk_press') return ydk_pressApproved_(body);
+  if (body.action === 'ydk_plan') return ydk_plan_(body.caseId, { filingDate: body.filingDate });
+  if (body.action === 'ydk_autorun') return ydk_autorun_(body.caseId, { dryRun: body.dryRun !== false, partial: !!body.partial, save: !!body.save, from: body.from, filingDate: body.filingDate });
   return { error: '알 수 없는 작업: ' + body.action };
 }
