@@ -1126,6 +1126,7 @@ const JOB_PROPOSE_ACTIONS_ = {
   hometax_press: { gas: 'htx_press', label: '홈택스에서 발급·제출 단추 누르기(홈택스에 남는 일)', required: ['menu', 'button', 'what'] },
   // [2026-12-15 양도코리아] 마감·전자신고 파일·지우기·백업/복원·업데이트 — 넥스는 제안만, 세무사님 [실행]이 표(10분·한 번)를 만들고 그 누르기 한 번(YdkJob.js ydk_pressApproved_)
   yangdo_press: { gas: 'ydk_press', label: '양도코리아에서 마감·전자신고 파일·지우기 단추 누르기', required: ['text', 'what'] },
+  wetax_press: { gas: 'wtx_press', label: '위택스에서 신고·신청·등록·발급 단추 누르기(위택스에 남는 일)', required: ['url', 'button', 'what'] }, // [2026-12-11 위택스 2단계] 넥스는 제안만 — 세무사님 [실행]이 승인 표(10분·한 번)
   eum_summary: { gas: 'eum_admin', label: '이음챗 대화 상담 요약을 사건 의뢰서 맨 앞에 남기기', required: ['caseId', 'summary'] },
   receipt_sms: { gas: 'client:receiptSms', label: '현금영수증 사진 문자 창 열기(보내기는 세무사님이 미리 보기에서)', required: [] },
   // [2026-11-27 독립 업무처리] 화면 도구와 같은 입구 — 메일 첨부를 사건 폴더에·압축을 같은 폴더 「압축풀기_이름」에·파일을 시스템 안 보기 창으로(Standalone.js·fileview.html)
@@ -1208,6 +1209,13 @@ function job_buildProposal_(input) {
     if (/결제|카드|계좌이체|납부하기/.test(bt)) return { error: '결제·납부 단추는 넥스가 누르지 않습니다(계획서 — 결제 안 함).' };
     const what = String(params.what || '').slice(0, 600);
     return { action: { type: 'confirm_action', label: spec.label, summary: '홈택스 메뉴 ' + mn + ' 화면에서 「' + bt + '」 단추를 한 번 누릅니다 — 홈택스에 남는 일입니다(승인 표 10분·한 번).\n' + what + '\n인증서 암호·비밀번호가 필요한 창이 뜨면 넥스는 거기서 멈추고 세무사님이 직접 넣습니다.', gasAction: spec.gas, payload: { menu: mn, button: bt, what: what, fields: params.fields || null } } };
+  }
+  if (input.action === 'wetax_press') {
+    const ur = String(params.url || '').trim().slice(0, 80), bt = String(params.button || '').trim().slice(0, 30);
+    if (!/^\/(etr|etq|tcp)\/[A-Za-z0-9\/]+\.do$/.test(ur)) return { error: 'url(위택스 화면 주소 — wetax find의 url)를 주라.' };
+    if (/납부|결제|이체|로그아웃|회원정보/.test(bt)) return { error: '납부·결제·이체 단추는 넥스가 누르지 않습니다.' };
+    const what = String(params.what || '').slice(0, 600);
+    return { action: { type: 'confirm_action', label: spec.label, summary: '위택스 화면 ' + ur + '에서 「' + bt + '」 단추를 한 번 누릅니다 — 위택스에 남는 일입니다(승인 표 10분·한 번).\n' + what + '\n인증서 암호·주민등록번호가 필요한 창이 뜨면 넥스는 거기서 멈추고 세무사님이 직접 넣습니다.', gasAction: spec.gas, payload: { url: ur, button: bt, what: what } } };
   }
   if (input.action === 'wehago_send') {
     const sqs = (Array.isArray(params.sq) ? params.sq : [params.sq]).map(function (x) { return String(x == null ? '' : x).replace(/[^0-9]/g, '').slice(0, 12); }).filter(Boolean);
@@ -1368,6 +1376,7 @@ const JOB_AI_TOOLS_ = [
       + 'eum_draft{pid, text}(이음챗 고객 대화방 입력칸에 네가 쓴 답 초안을 넣는다 — 보내기는 세무사님이 고쳐서 누르신다. 고객에게 바로 보내는 길은 없다. pid는 job_lookup kind=eumchat으로 먼저 본다) / '
       + 'wehago_jnl{client, ym:"2026-01", day, lines:[{side:차변|대변, code, amt, memo}]}(위하고 일반전표입력에 직접 전표를 넣자고 제안 — 차변 합 = 대변 합일 때만, 한 번에 10줄까지, 위하고에 보이는 달이 ym과 다르면 넣지 않음, 세무사님 [실행]으로만) · wehago_send{client, sq:[일련번호…]}(위하고 통장 줄 전표전송을 제안 — 세무사님 [실행]으로만 보내고, 계정이 들어간 확정가능 줄만·한 번에 20줄까지) · wehago_acct{client, rows:[{sq, date, title, amt, code}]}(위하고 통장 미추천 줄에 상대계정을 넣자고 제안 — rows는 wehago action=acctPlan 결과 그대로에 code(계정 앞 세 자리, wehago action=account로 확인)만 정해 넣는다. 세무사님이 정해 주신 계정이나 acctPlan의 안(sug)만 쓰고 짐작으로 채우지 않는다. [실행]을 누르면 그 PC 위하고에서 한 줄씩 넣고 다시 조회해 확인하며, 전표전송은 하지 않는다. 지금은 쓰기 시험 거래처에서만 된다) / '
       + 'hometax_press{menu, button, what, fields(선택)}(홈택스에 남는 일 — 세금계산서·현금영수증 발급, 신고서 제출, 수임동의, 민원증명 발급 신청 등 다 등급 단추를 한 번 누르자고 제안. menu·button은 hometax find로 본 그대로, what은 무엇을 누가 얼마로 하는지 한두 문장. 세무사님 [실행]이 승인 표(10분·한 번)를 만들고 커넥터가 그 단추만 누른다. 결제·납부 단추는 제안하지 않는다) / '
+      + 'wetax_press{url, button, what}(위택스에 남는 일 — 지방소득세 신고서 제출·위임자 등록·수임신청·문서 발급 등 다 등급 단추를 한 번 누르자고 제안. url·button은 wetax find·open으로 본 그대로. 세무사님 [실행]이 승인 표를 만들고 커넥터가 그 단추만 누른다. 납부·결제는 제안하지 않는다) / '
       + 'eum_summary{caseId, summary, range(선택: 「11-28~12-01」처럼 요약한 대화 기간)}(이음챗 대화를 상담 요약으로 정리해 달라시면 — 그 사건 의뢰서 맨 앞 「## 상담기록(날짜 · 이음챗)」에 남긴다. 대화는 job_lookup kind=eumchat caseId로 읽고, 대화에 없는 사실을 덧붙이지 않는다) / '
       + 'receipt_sms{fileId(선택),고객명(선택)}(「1 상담사건」 폴더의 현금영수증 PDF를 고객에게 사진 문자로 보내는 창 — fileId를 주면 그 영수증 미리 보기로 바로 열림. 보내는 순간 수금관리에 적히고 받는 번호는 고객관리에 남는다. 단순 상담 고객에게 영수증을 보내 달라시면 이것) / '
       + 'mail_attach_save{messageId, indexes(선택: 첨부 번호 목록, 없으면 전부), caseId 또는 folderId}(메일 첨부를 사건 폴더에 넣음 — messageId·첨부 번호·맞는 사건 후보는 job_lookup kind=mail_read로 먼저 본다) / '
@@ -1511,6 +1520,14 @@ const JOB_AI_TOOLS_ = [
       + '자주 쓰는 읽기 화면: 0612040000 기장대리 수임납세자 조회 · 0612070000 신고대리/법인외부조정 납세자조회 · 0601010000 사업자 기본사항 · 0601020000 고지내역 · 0601030000 체납내역 · 0601040000 환급금 · 0407010000 전자신고 결과 조회 · 0407030000 전자신고 접수증·납부서 출력 · 0602040000 전자(세금)계산서 조회 · 0602070000 현금영수증 매출총액. '
       + '세금계산서·현금영수증 발급·신고서 제출·수임동의·증명 발급처럼 홈택스에 남는 일(다 등급)은 이 도구로 하지 않는다 — job_propose_action hometax_press 카드로 세무사님 [실행]을 받는다(승인 표 10분·한 번). 결제는 하지 않는다. 읽은 숫자는 화면에 있는 그대로만 옮긴다.',
     input_schema: { type: 'object', properties: { action: { type: 'string', enum: ['status', 'find', 'menus', 'open', 'read'] }, q: { type: 'string', description: 'find·menus에서 찾을 말' }, menu: { type: 'string', description: 'open의 메뉴 번호 10자리(find·menus 결과의 menu)' }, cond: { type: 'object', description: 'open·read에서 넣을 조회 조건 {칸 이름 일부: 값}' }, search: { type: 'string', description: '조건을 넣은 뒤 누를 단추(조회·검색·다음·이전, 기본 조회)' }, rows: { type: 'number', description: '표 줄 수(기본 60, 300까지)' } }, required: ['action'] }
+  },
+  {
+    name: 'wetax',
+    description: '위택스(세무대리인 화면)를 부리는 도구(토큰 0) — 세무사님이 사무실 PC 크롬에서 세무대리인으로 로그인해 두신 위택스 탭 하나를 NX 커넥터(1.11.0~)가 손이 되어 열고 읽는다(몸은 세무관청 서버, 홈택스 도구와 같은 길). 로그인·인증서 암호·비밀번호·주민등록번호는 넣지 않는다 — need:login이면 받은 say 글을 그대로 전한다. 읽은 값의 주민등록번호는 앞 6자리·뒤 첫 자리만 남는다. '
+      + 'action: status(로그인·접근권한·남은 시간) · find(q=화면 이름 일부 → url·경로·등급 〔가 읽기·나 칸 채우기·다 신고/신청/등록/발급〕·메모 — 12-11 세무대리인 차림표 화면 사전, 모르는 화면은 짐작하지 말고 이것부터) · menus(q=차림표 갈래 → 화면 이름) · open(url로 그 화면을 열고 읽음, cond={칸 이름이나 칸 id: 값}이면 조건을 넣고 search 단추(기본 「검색」) 눌러 다시 읽음) · read(지금 화면 다시 읽기) · fill(fields={칸: 값} — 칸만 넣고 저장·다음 단추는 누르지 않음). '
+      + '읽은 결과 read = {title, path, fields, tables(목록 표는 cols·total·rows, 신고서 상세 같은 칸 표는 values), buttons, alerts}. 자주 쓰는 읽기 화면: 위임자 조회 · 양도소득분 신고내역 · 종합소득분 신고내역 · 특별징수 신고내역 · 법인소득분 신고내역 · 지방세 납부내역 · 세무대리 이력조회. '
+      + '신고서 제출·위임자 등록·수임신청·문서 발급처럼 위택스에 남는 일은 이 도구로 하지 않는다 — job_propose_action wetax_press 카드. 납부·결제는 하지 않는다. 지방세 신고서식은 넥스가 따로 만들지 않는다(위택스 화면 칸을 채울 뿐). 읽은 숫자는 화면에 있는 그대로만 옮긴다.',
+    input_schema: { type: 'object', properties: { action: { type: 'string', enum: ['status', 'find', 'menus', 'open', 'read', 'fill'] }, q: { type: 'string', description: 'find·menus에서 찾을 말' }, url: { type: 'string', description: 'open·fill의 화면 주소(find 결과의 url)' }, cond: { type: 'object', description: 'open·read에서 넣을 조회 조건' }, search: { type: 'string', description: '조건을 넣은 뒤 누를 단추(검색·조회·다음·이전)' }, fields: { type: 'object', description: 'fill에서 넣을 칸 {칸 이름이나 id: 값}' }, rows: { type: 'number', description: '표 줄 수(기본 60, 300까지)' } }, required: ['action'] }
   },
   {
     name: 'biz_pay_collect',
@@ -8283,6 +8300,11 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
       if (block.name === 'hometax') { // [2026-12-11 홈택스 2단계] 홈택스 화면 열기·읽기(HtxJob.js → 세무관청 서버 → 커넥터가 손)
         let r;
         try { r = typeof htx_nex_ === 'function' ? htx_nex_(block.input || {}) : { ok: false, error: '이 판에 없음' }; } catch (err) { r = { ok: false, error: '홈택스 도구 오류: ' + err.message }; }
+        return { type: 'tool_result', tool_use_id: block.id, is_error: !!(r && r.ok === false), content: JSON.stringify(r).slice(0, 30000) };
+      }
+      if (block.name === 'wetax') { // [2026-12-11 위택스 2단계] 위택스 화면 열기·읽기·칸 채우기(HtxJob.js wtx_nex_ → 세무관청 서버 → 커넥터)
+        let r;
+        try { r = typeof wtx_nex_ === 'function' ? wtx_nex_(block.input || {}) : { ok: false, error: '이 판에 없음' }; } catch (err) { r = { ok: false, error: '위택스 도구 오류: ' + err.message }; }
         return { type: 'tool_result', tool_use_id: block.id, is_error: !!(r && r.ok === false), content: JSON.stringify(r).slice(0, 30000) };
       }
       if (block.name === 'biz_pay_collect') { // [2026-12-04 원천세 셋째] 지급명세서·간이지급명세서 모음(BookkeepPay.js)

@@ -79,7 +79,7 @@ function htx_conn_(body) {
     var id = String(body.id || '').slice(0, 40); if (!id) return { ok: false, error: 'id 없음' };
     var res = body.result || {};
     c.put('htx_r_' + id, JSON.stringify(res).slice(0, 95000), 300);
-    htx_note_(res);
+    if (res && res.site === 'wetax' && typeof wtx_note_ === 'function') wtx_note_(res); else htx_note_(res); // [12-11] 위택스 일감 답은 위택스 알림으로
     return { ok: true };
   }
   if (op === 'apv') { // 커넥터가 다 등급 단추를 누르기 직전 — 표가 지금도 살아 있는지(한 번 쓰면 없어짐)

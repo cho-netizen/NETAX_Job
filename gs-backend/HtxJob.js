@@ -71,9 +71,46 @@ function htx_pressApproved_(p) {
 }
 
 // 화면·카드 입구(로그인 표가 있어야 닿는 manageApp_call 길) — Code.js가 HTX_ACTIONS_.indexOf(body.action)만 부름
-var HTX_ACTIONS_ = ['htx_status', 'htx_press'];
+var HTX_ACTIONS_ = ['htx_status', 'htx_press', 'wtx_press'];
 function htx_dispatch_(body) {
+  if (body.action === 'wtx_press') return wtx_pressApproved_(body);
   if (body.action === 'htx_status') { try { return { ok: true, server: GOV_SERVER_URL_ ? govRemote_('htx_status_', []) : null, open: !!GOV_SERVER_URL_ }; } catch (e) { return { ok: false, error: e.message }; } }
   if (body.action === 'htx_press') return htx_pressApproved_(body);
   return { error: '알 수 없는 작업: ' + body.action };
+}
+// ============================================================
+// [2026-12-11 위택스 2단계] 넥스 도구 「위택스」 — 홈택스와 같은 세무관청 서버·같은 커넥터 줄(gs-gov/WetaxGov.js). 세무사님 「속행하라」 · 「위텍스에 시스템 문의하지 말고 진행하라」
+//  · 화면은 주소(/etr·/etq·/tcp/….do — wetax find로 찾음). 가 읽기 status·find·menus·open·read · 나 fill(칸만, 저장·다음 단추 안 누름)
+//  · 다(신고·신청·등록·발급)는 넥스 카드 wetax_press → 세무사님 [실행] → 승인 표 → 그 단추 한 번. 납부·결제는 없음.
+// ============================================================
+function wtx_nex_(input) {
+  input = input || {};
+  var a = String(input.action || 'status');
+  try {
+    if (a === 'find') return govRemote_('wtx_find_', [input.q || '']);
+    if (a === 'menus') return govRemote_('wtx_menus_', [input.q || '']);
+    if (a === 'press') return { ok: false, error: '신고·신청·등록·발급 단추는 넥스가 바로 누르지 않습니다 — job_propose_action wetax_press 카드로 세무사님 [실행]을 받으세요' };
+    if (['status', 'open', 'read', 'fill'].indexOf(a) < 0) return { ok: false, error: '위택스 도구가 모르는 action: ' + a };
+    var url = String(input.url || '');
+    if ((a === 'open') && !/^\/(etr|etq|tcp)\/[A-Za-z0-9\/]+\.do$/.test(url)) return { ok: false, error: 'open에는 url(wetax find 결과의 url)이 필요' };
+    var put = govRemote_('wtx_put_', [{ op: a, url: url, cond: input.cond || null, search: input.search || '', rows: input.rows || 60, fields: input.fields || null }]);
+    if (!put || !put.ok) return put || { ok: false, error: '일감을 걸지 못함' };
+    var r = null, n = 0;
+    do { r = govRemote_('wtx_wait_', [put.id]); } while (r && r.__htwait && ++n < 4);
+    if (r && r.__htwait) return { ok: false, error: '위택스 일감이 너무 오래 걸립니다 — 잠시 뒤 다시' };
+    if (r && r.need === 'login') r.say = '위택스 로그인이 풀려 있습니다 — 세무사님께 사무실 PC 크롬에서 위택스에 세무대리인으로 다시 로그인해 달라고 전하세요(인증서 암호는 넥스가 넣지 않음).';
+    return r;
+  } catch (e) { return { ok: false, error: '위택스 도구 오류: ' + String(e && e.message || e).slice(0, 200) }; }
+}
+function wtx_pressApproved_(p) {
+  p = p || {};
+  try {
+    var ap = govRemote_('wtx_approve_', [{ url: p.url, button: p.button, what: p.what, by: '세무사님 [실행]' }]);
+    if (!ap || !ap.ok) return ap || { ok: false, error: '승인 표를 만들지 못함' };
+    var put = govRemote_('wtx_put_', [{ op: 'press', url: String(p.url || ''), button: String(p.button || ''), ticket: ap.ticket }]);
+    if (!put || !put.ok) return put || { ok: false, error: '일감을 걸지 못함' };
+    var r = null, n = 0;
+    do { r = govRemote_('wtx_wait_', [put.id]); } while (r && r.__htwait && ++n < 4);
+    return r && r.__htwait ? { ok: false, error: '위택스가 답하지 않음 — 위택스 화면에서 결과를 확인하세요' } : r;
+  } catch (e) { return { ok: false, error: '위택스 승인 실행 오류: ' + String(e && e.message || e).slice(0, 200) }; }
 }

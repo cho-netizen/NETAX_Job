@@ -590,6 +590,15 @@ function commSeamList_() {
       var v; try { v = ydkRemote_('__ver', []); } catch (e) { return e.message; }
       return v ? '' : '양도코리아 서버가 판을 돌려주지 않음';
     } },
+    { 길: '넥스 도구 「위택스」 — 넥스 wetax(status·find·menus·open·read·fill) → job HtxJob.js wtx_nex_ → 세무관청 서버 WetaxGov.js 일감(홈택스와 같은 줄, site:wetax) → NX 커넥터 1.11.0 직통(htx_conn → wetax-bg.js) → 위택스 탭 / 다 등급은 넥스 카드 wetax_press → 세무사님 [실행] → 승인 표(10분·한 번) → 커넥터가 표·화면 주소를 다시 확인한 뒤 그 단추 한 번', fn: function () {
+      if (typeof wtx_nex_ !== 'function' || typeof wtx_pressApproved_ !== 'function') return 'HtxJob.js 위택스 함수가 없음';
+      if (!JOB_AI_TOOLS_.some(function (t) { return t.name === 'wetax'; })) return '넥스 도구 목록에 wetax가 없음';
+      var sp = (typeof JOB_PROPOSE_ACTIONS_ !== 'undefined') && JOB_PROPOSE_ACTIONS_.wetax_press; if (!sp || sp.gas !== 'wtx_press' || HTX_ACTIONS_.indexOf('wtx_press') < 0) return '넥스 카드 wetax_press → wtx_press 길이 끊김';
+      if (wtx_nex_({ action: 'press' }).ok !== false) return '넥스 도구가 위택스 다 등급 단추를 바로 누름(카드를 거쳐야 함)';
+      if (!GOV_SERVER_URL_) return '세무관청 서버 주소가 없음';
+      var st; try { st = govRemote_('wtx_status_', []); } catch (e) { return e.message; }
+      return st && st.ok ? '' : '세무관청 서버에 위택스 갈래가 없음(gs-gov 올리기 전)';
+    } },
     { 길: 'NX 커넥터 직통 → 기장 서버 바로(1.9.64~) — 커넥터가 job 서버를 거치지 않고 기장 서버 { action:bkwt_conn }로 일감을 묻는다', fn: function () { /* [2026-12-10] job 쪽 몫 — 기장 서버가 그 입구를 받는지(틀린 열쇠면 rekey로 거절해야 함) */ if (typeof BK_SERVER_URL_ !== 'string' || !/^https:\/\/script\.google\.com\//.test(BK_SERVER_URL_)) return '기장 서버 주소가 없음'; var r = null; try { r = JSON.parse(UrlFetchApp.fetch(BK_SERVER_URL_, { method: 'post', contentType: 'text/plain;charset=utf-8', payload: JSON.stringify({ action: 'bkwt_conn', ckey: 'seamcheck_wrong_key_00000000000000000000000000', op: 'poll', quick: 1 }), muteHttpExceptions: true, followRedirects: true }).getContentText()); } catch (e) { return '기장 서버가 답하지 않음: ' + String(e && e.message || e).slice(0, 80); } if (r && r.error === '허용되지 않은 요청입니다.') return '기장 서버가 커넥터 직통 입구를 모름(기장 서버 새 판 올리기 전) — 커넥터는 job 서버로 돌아가 일은 됨'; if (!r || r.ok !== false || !r.rekey) return '기장 서버가 틀린 열쇠를 거절하지 않음'; return ''; } },
     { 길: '위하고 도우미 — 넥스 job_lookup wehago·화면 「위하고 도우미」·순서표 단계 도움말 → app/wehago-kb.json(위하고 공식 FAQ) / 밤 감시 → 위하고 새 공지 → 아침 브리핑 📒 기장', fn: function () { if (typeof wkbNexLookup_ !== 'function' || typeof wkbSearch_ !== 'function' || typeof envWatchWehago_ !== 'function' || typeof wkbBriefLines_ !== 'function') return '받칠 서버 함수(WehagoKb.js)가 없음'; var kb = { 글: [{ i: '1', h: 'T', g: '부가가치세 FAQ', t: '[변환오류] [신용카드매출전표등수령명세서] 레코드길이 오류', a: '첨부 서식을 다시 마감', d: '2026-01-01' }, { i: '2', h: 'T', g: '급여관리 FAQ', t: '[사용방법] [급여자료입력] 엑셀업로드', a: '엑셀불러오기', d: '2026-01-01' }] }; var h = wkbSearch_(kb, '신용카드매출전표등수령명세서 레코드길이 오류입니다'); if (!h.length || h[0].i !== '1') return '찾는 셈이 맞는 글을 맨 위에 못 올림'; return true; } },
     { 길: '위하고 도우미 — job 쪽(넥스 job_lookup kind wehago)', fn: function () { /* [2026-12-10 기장 서버 나누기] job 쪽 몫 */ return String(JOB_AI_TOOLS_[0].input_schema.properties.kind.enum).indexOf('wehago') === -1 ? 'job_lookup kind에 wehago가 없음' : ''; } },
