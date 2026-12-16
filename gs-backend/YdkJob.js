@@ -215,8 +215,12 @@ function ydkLooseMatch_(got, want) {
 }
 // 가산세 창 하나를 열어 넣고 「확인」 — 열린 창은 크기로 찾음(제목이 「양도코리아 2.0」뿐). 어긋나면 「닫기」 없이 멈춤(창은 사람이 봄)
 function ydkPenaltyJob_(j, sheet) {
-  var o = ydkRun_({ op: 'tap', hwnd: sheet.hwnd, x: j.at.x, y: j.at.y, wait: 2500 }) || {}; if (o.ok === false) return o;
-  var wl = ydkRun_({ op: 'windows' }) || {}, M = YDK_SCREEN_MAP_[j.op === 'penalty' ? '신고불성실 가산세' : '납부불성실 가산세'], d = ydkFindWin_(wl.windows, M.w, M.h);
+  // [12-16] 표 칸 ▼는 첫 누름에 칸만 고르고(다른 칸이 글 넣는 중이면 그것부터 끝냄) 두세 번째에 창이 열림 — 실제 양코 창에서 확인
+  var M = YDK_SCREEN_MAP_[j.op === 'penalty' ? '신고불성실 가산세' : '납부불성실 가산세'], d = null;
+  for (var tr = 0; tr < 3 && !d; tr++) {
+    var o = ydkRun_({ op: 'tap', hwnd: sheet.hwnd, x: j.at.x, y: j.at.y, wait: 2500 }) || {}; if (o.ok === false) return o;
+    var wl = ydkRun_({ op: 'windows' }) || {}; d = ydkFindWin_(wl.windows, M.w, M.h);
+  }
   if (!d) return { ok: false, error: (j.op === 'penalty' ? '신고불성실' : '납부불성실') + ' 가산세 창이 안 열림(크기 ' + M.w + '×' + M.h + ')' };
   var r;
   if (j.op === 'penalty') {
@@ -226,7 +230,8 @@ function ydkPenaltyJob_(j, sheet) {
     r = ydkRun_({ op: 'tap', hwnd: b.hwnd, x: M.기준금액창.저장.x, y: M.기준금액창.저장.y, wait: 2000 }) || {}; if (r.ok === false) return r;
     r = ydkRun_({ op: 'pick', hwnd: d.hwnd, x: M.감면.x, y: M.감면.y, option: j.option }) || {}; if (r.ok === false) return r;
   } else {
-    r = ydkRun_({ op: 'type', hwnd: d.hwnd, x: M.납부일.x, y: M.납부일.y, text: j.value, clear: true, tab: true }) || {}; if (r.ok === false) return r;
+    // [12-16] 납부일 칸은 「____-__-__」 틀 칸 — 「-」를 넣으면 거절되고 숫자 8자리만 받음(실제 양코 창에서 확인)
+    r = ydkRun_({ op: 'type', hwnd: d.hwnd, x: M.납부일.x, y: M.납부일.y, text: String(j.value).replace(/\D/g, ''), tab: true }) || {}; if (r.ok === false) return r;
   }
   var rd = ydkRun_({ op: 'read', hwnd: d.hwnd, lines: true }) || {}, txt = (rd.lines || []).map(function (l) { return l.text; }).join(' / ').slice(0, 400);
   if (j.op === 'penalty' && ydkNorm_(txt).indexOf(ydkNorm_(String(j.option).slice(0, 2))) < 0) return { ok: false, error: '감면 칸에 「' + j.option + '」이 안 보임 — 창을 열어 둔 채 멈춤', got: txt };

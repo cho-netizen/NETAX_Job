@@ -265,12 +265,12 @@ ok(job.ydk_dispatch_({ action: 'ydk_press', text: '마감저장', win: '없는�
   // 실제로 돌리기(흉내 손) — 가산세 창은 크기로 찾음
   const WINS = [{ hwnd: 1, title: '양도코리아 2.0 - 양도소득세', w: 1023, h: 767 }, { hwnd: 2, title: '양도코리아 2.0', w: 963, h: 691 }], SHEET = { hwnd: 3, title: '【양도코리아】 을지문덕 ▶ 아파트 ▶ 쌍방실가', w: 1020, h: 772 };
   const PEN = { hwnd: 7, title: '양도코리아 2.0', w: 622, h: 570 }, BASE = { hwnd: 8, title: '양도코리아2.0', w: 698, h: 500 }, PAY = { hwnd: 9, title: '양도코리아 2.0', w: 622, h: 507 };
-  let open = { sheet: false, pen: false, base: false, pay: false }, typed = '', picked = '', calls = [];
+  let open = { sheet: false, pen: false, base: false, pay: false }, typed = '', picked = '', calls = [], payTaps = 0;
   job.ydkRun_ = (j) => { calls.push(j);
     if (j.op === 'windows') return { ok: true, windows: WINS.concat(open.sheet ? [SHEET] : [], open.pen ? [PEN] : [], open.base ? [BASE] : [], open.pay ? [PAY] : []) };
     if (j.op === 'open' && j.text === '아파트') open.sheet = true;
     if (j.op === 'tap' && j.hwnd === 3 && j.x === 485 && j.y === 522) open.pen = true;
-    if (j.op === 'tap' && j.hwnd === 3 && j.x === 485 && j.y === 549) open.pay = true;
+    if (j.op === 'tap' && j.hwnd === 3 && j.x === 485 && j.y === 549 && ++payTaps >= 3) open.pay = true; // 실제 창처럼 세 번째 누름에 열림
     if (j.op === 'tap' && j.hwnd === 7 && j.x === 228) open.base = true;
     if (j.op === 'tap' && j.hwnd === 8) open.base = false;
     if (j.op === 'tap' && (j.hwnd === 7 && j.x === 515 || j.hwnd === 9 && j.x === 499)) { open.pen = open.pay = false; }
@@ -279,7 +279,7 @@ ok(job.ydk_dispatch_({ action: 'ydk_press', text: '마감저장', win: '없는�
     if (j.op === 'read') return j.hwnd === 7 ? { ok: true, lines: [{ text: '④ 가산세 감면 ' + picked }] } : (j.hwnd === 9 ? { ok: true, lines: [{ text: '납부일 ' + typed }] } : { ok: true, lines: [{ words: [221, 384, 549, 624, 864, 892].map(x => ({ x: x - 30, y: (j.y0 || 0) + 16, t: typed })) }] });
     return { ok: true }; };
   const r = job.ydk_autorun_('C1', { partial: true, dryRun: false, save: true, filingDate: '2026-12-11' });
-  ok(r.ok && calls.some(c => c.op === 'pick' && c.hwnd === 7 && c.x === 600 && c.y === 447 && /^6\./.test(c.option)) && calls.some(c => c.op === 'tap' && c.hwnd === 8 && c.x === 578) && calls.some(c => c.op === 'type' && c.hwnd === 9 && c.text === '2026-12-11') && !open.pen && !open.pay, '신고불성실 창: 계산입력 → 기준금액 저장 → 감면 「6」 → 확인 / 납부불성실 창: 납부일 → 확인 — ' + (r.error || ''));
+  ok(r.ok && calls.some(c => c.op === 'pick' && c.hwnd === 7 && c.x === 600 && c.y === 447 && /^6\./.test(c.option)) && calls.some(c => c.op === 'tap' && c.hwnd === 8 && c.x === 578) && calls.some(c => c.op === 'type' && c.hwnd === 9 && c.text === '20261211') && payTaps === 3 && !open.pen && !open.pay, '신고불성실 창: 계산입력 → 기준금액 저장 → 감면 「6」 → 확인 / 납부불성실 창: ▼ 세 번째에 열림 → 납부일 숫자 8자리 → 확인 — ' + (r.error || ''));
   picked = 'x'; job.ydkRun_ = ((inner) => (j) => { const o = inner(j); if (j.op === 'pick') picked = '5.감면없음'; return o; })(job.ydkRun_);
   open = { sheet: false, pen: false, base: false, pay: false };
   const r2 = job.ydk_autorun_('C1', { partial: true, dryRun: false, save: true, filingDate: '2026-12-11' });
