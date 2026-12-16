@@ -102,3 +102,18 @@ function lazyCheck_() {
     } catch (e) { return { mod: mod, ok: false, 오류: String(e && e.message || e).slice(0, 160) }; }
   });
 }
+// [2026-12-17] 받아오는 묶음만 따로 보는 가벼운 점검(입구 lazy_check, 열쇠 있는 PC 도구만) — 배포 직후 점검 전체가 구글 6분 한도를 넘겨
+//  끊기는 동안(12-08부터 결과가 안 남음)에도 이 묶음이 운영에서 받아와지고 풀리는지 바로 본다. seams:true면 이음매 줄마다 걸린 시간도(느린 줄 찾기, 5분에서 멈춤).
+function lazyCheckRun_(body) {
+  var t0 = Date.now(), out = { 묶음: lazyCheck_(), 켠묶음: typeof LAZY_MODS_ === 'undefined' ? [] : Object.keys(LAZY_MODS_) };
+  try { out.도구수 = DRIVE_TOOLS.length; } catch (e) { out.도구수 = '오류: ' + String(e && e.message || e).slice(0, 160); }
+  try { var w = getUiCalcEngine_(); out.엔진 = w && w.__remote ? '판정 서버 길' : '이 서버 안'; out.환급율 = typeof nxRefundRateAt_ === 'function' ? nxRefundRateAt_('2026-06-30') : null; } catch (e) { out.엔진 = '오류: ' + String(e && e.message || e).slice(0, 160); }
+  try { var line = commSeamList_().filter(function (s) { return /^쓸 때 받아오는 코드 묶음/.test(s.길); })[0]; out.이음매줄 = line ? (line.fn() || '정상') : '줄 없음'; } catch (e) { out.이음매줄 = '오류: ' + String(e && e.message || e).slice(0, 200); }
+  if (body && body.seams) {
+    var times = [], list = commSeamList_();
+    for (var i = 0; i < list.length && Date.now() - t0 < 300000; i++) { var a = Date.now(), m = ''; try { m = list[i].fn(); } catch (e) { m = '오류'; } times.push({ 길: String(list[i].길).slice(0, 60), 초: (Date.now() - a) / 1000 }); }
+    out.이음매수 = list.length; out.잰수 = times.length; out.느린줄 = times.sort(function (x, y) { return y.초 - x.초; }).slice(0, 12);
+  }
+  out.걸린초 = (Date.now() - t0) / 1000;
+  return out;
+}
