@@ -232,6 +232,13 @@ ok(job.ydk_dispatch_({ action: 'ydk_press', text: '마감저장', win: '없는�
   typed = ''; job.ydkRun_ = (j) => j.op === 'windows' ? { ok: true, windows: WINS } : (j.op === 'type' ? { ok: true } : (j.op === 'read' ? { ok: true, lines: [{ words: [{ x: 384, y: 205, t: '엉뚱한값' }] }] } : { ok: true }));
   const rw = job.ydk_autorun_('C1', { partial: true, dryRun: false });
   ok(rw.ok === false && /성명/.test(rw.error) && /다시 읽은 글이 다름/.test(rw.error), '자리로 넣은 칸을 다시 읽어 다르면 멈춤');
+  // [12-16 가상사건] 글자 읽기가 한글 이름을 틀리게 읽어도(「O기L」) 그 자리 글 칸의 글이 맞으면 넘어감 — 칸 글까지 다르면 멈춤
+  const W2 = [WINS[0], Object.assign({}, WINS[1], { x: 478, y: 194 })];
+  const runEx = (fieldText) => (j) => j.op === 'windows' ? { ok: true, windows: W2 } : j.op === 'read' ? { ok: true, lines: [{ words: [{ x: 384, y: 205, t: 'O기L' }] }] } : j.op === 'children' ? { ok: true, children: [{ hwnd: 77, cls: 'ThunderRT6TextBox', x: 478 + 322, y: 194 + 202, w: 124, h: 17 }, { hwnd: 78, cls: 'ThunderRT6TextBox', x: 478 + 562, y: 194 + 202, w: 124, h: 17 }] } : j.op === 'gettext' ? { ok: true, text: j.hwnd === 77 ? fieldText : '남의 칸' } : { ok: true, msg: '누름' };
+  job.ydkRun_ = runEx('을지문덕'); const rx = job.ydk_autorun_('C1', { partial: true, dryRun: false });
+  ok(rx.paused && rx.done.every(x => x.ok), '글자 읽기가 틀려도 성명 칸 글이 맞으면 넘어감(' + JSON.stringify(rx.done.map(x => x.msg)) + ')');
+  job.ydkRun_ = runEx('을지문'); const ry = job.ydk_autorun_('C1', { partial: true, dryRun: false });
+  ok(ry.ok === false && /다시 읽은 글이 다름/.test(ry.error), '칸 글까지 다르면 멈춤');
   job.ydkRun_ = (j) => j.op === 'windows' ? { ok: true, windows: [WINS[0], { hwnd: 2, title: '양도코리아 2.0', w: 800, h: 600 }] } : { ok: true };
   ok(/자리 지도/.test(job.ydk_autorun_('C1', { partial: true, dryRun: false }).error || ''), '창 크기가 자리 지도와 다르면 자리로 누르지 않고 멈춤');
   ok(job.ydkLooseMatch_('010-0000℃00이', '010-0000-0000').ok && !job.ydkLooseMatch_('김', '을지문덕').ok, '다시 읽은 글 대강 맞댐(글자 읽기 한두 자 틀림 허용)');

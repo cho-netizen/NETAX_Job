@@ -211,6 +211,17 @@ YDK_SCREEN_MAP_['신고불성실 가산세'] = { w: 622, h: 570, 계산입력: {
 YDK_SCREEN_MAP_['납부불성실 가산세'] = { w: 622, h: 507, 납부일: { x: 465, y: 287 }, 확인: { x: 499, y: 456 } };
 function ydkFindWin_(wins, w, h) { return (wins || []).filter(function (x) { return Math.abs(Number(x.w) - w) <= 8 && (!h || Math.abs(Number(x.h) - h) <= 8); })[0] || null; }
 var YDK_NOTICE_RE_ = /동일 양도인이 여러번|저장하기를\s*눌러|저장하기를 들려/;
+// [12-16] 창(win — 창 목록 한 줄, x·y 는 화면 자리) 안 자리 at(창 기준)에 놓인 글 칸(TextBox·Edit)의 글을 그대로 읽음 — 읽기만. 없거나 못 읽으면 null
+function ydkEditTextAt_(win, at) {
+  try {
+    var ch = ydkRun_({ op: 'children', hwnd: win.hwnd }) || {};
+    var sx = Number(win.x) + Number(at.x), sy = Number(win.y) + Number(at.y);
+    var c = (ch.children || []).filter(function (k) { return /TextBox|Edit/i.test(String(k.cls)) && sx >= k.x - 2 && sx <= k.x + k.w + 2 && sy >= k.y - 4 && sy <= k.y + k.h + 4; }).sort(function (a, b) { return a.w * a.h - b.w * b.h; })[0];
+    if (!c) return null;
+    var g = ydkRun_({ op: 'gettext', hwnd: c.hwnd }) || {};
+    return g.ok === false || g.text == null ? null : String(g.text);
+  } catch (e) { return null; }
+}
 // 글자 읽기로 다시 읽은 값이 넣은 값과 맞는지 — 글자 읽기가 한두 자 틀릴 수 있어 차례대로 맞는 글자 75% 넘으면 맞음(대강)
 function ydkLooseMatch_(got, want) {
   var g = ydkNorm_(got), w = ydkNorm_(want); if (!w) return { ok: true }; if (g.indexOf(w) >= 0) return { ok: true };
@@ -304,6 +315,8 @@ function ydk_autorun_(caseId, opts) {
         var rd = ydkRun_({ op: 'read', hwnd: win.hwnd, scale: 3, lines: true, y0: j.at.y - 18, y1: j.at.y + 10 }) || {};
         var got = (rd.lines || []).map(function (l) { return (l.words || []).filter(function (w) { return w.x >= j.at.x - 64 && w.x <= j.at.x + 62 && w.y >= j.at.y - 18 && w.y <= j.at.y + 10; }).map(function (w) { return w.t; }).join(''); }).join('');
         var mt = ydkLooseMatch_(got, j.value);
+        // [12-16 가상사건 시험] 글자 읽기가 한글 이름을 틀리게 읽음(「윤길남」→「O기L」) — 그 자리에 글 칸(TextBox)이 있으면 칸 글을 그대로 읽어 맞댐(읽기만)
+        if (!mt.ok && !j.secret) { var ex = ydkEditTextAt_(win, j.at); if (ex != null) { got = ex; mt = { ok: String(ex).replace(/[\s,]/g, '') === String(j.value).replace(/[\s,]/g, ''), loose: false }; } }
         r = { ok: mt.ok, msg: mt.ok ? ('넣음' + (mt.loose ? '(글자 읽기로 대강 맞음 — 화면 확인)' : '')) : '넣은 뒤 다시 읽은 글이 다름(넣을 값 ' + j.value.length + '자)' + (j.map === '신고서(양도)' ? ' — 마감된 신고서면 칸이 안 옮겨져 첫 칸(양도일자)에 들어감: 오른쪽 위 빨간 「마감」 표시를 보고 마감해제는 세무사님 [실행] 뒤에' : ''), got: j.secret ? '' : got };
       }
     } else {
