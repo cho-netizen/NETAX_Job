@@ -5,7 +5,7 @@ var LAZY_BASE_ = "https://job.netax.kr/app/lazy/";
 var LAZY_MODS_ = {
   nextools: {"k":"text","h":"11d2cc92502e74a7a856c8244663244d7c8a9a90753db88a5486f2eb1f2aa38b","f":"nextools.11d2cc92502e74a7.txt","c":460105},
   engine: {"k":"text","h":"2afe4cada19e58f823555deb409b271b69751b9a79627d2c05bd23b7522d3e55","f":"engine.2afe4cada19e58f8.txt","c":1198047},
-  night: {"k":"js","h":"a8bda622314f5eee46634b798bacd4250ddde401b2a1f59f1e249e5acd34f447","f":"night.a8bda622314f5eee.txt","c":479227},
+  night: {"k":"js","h":"2fbbc6aa2419a789f4d2ad7f51d25df72996c78b064761a5ed0b84ece9046f03","f":"night.2fbbc6aa2419a789.txt","c":479386},
   docread: {"k":"js","h":"1fd17c6a43a8ee3bd3681f3c77450a04e57510b3e237bc079aafa29b6a74073c","f":"docread.1fd17c6a43a8ee3b.txt","c":602875}
 };
 var LAZY_NAMES_ = {

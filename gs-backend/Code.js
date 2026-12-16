@@ -33986,6 +33986,7 @@ const SYS_FEATURE_CHECK_NAME_ = '빠진 기능 감시(AI 도구·화면 연결)'
 //  항목마다 걸린 초를 남기고, 이음매 점검은 시작 뒤 200초까지만 본 뒤 나머지는 1분 뒤 한 번만 도는 예약 실행(deploySeamCont_)이 이어 보고 이 결과에 채운다.
 const DEPLOY_SEAM_STATE_ = 'DEPLOY_SEAM_STATE';
 const DEPLOY_SEAM_NAME_ = '소통 이음매(세무사님↔넥스↔도구↔개발자)';
+const DEPLOY_REPORT_NAME_ = '개선 후보 보고서 만들기';
 function deploySmoke_() {
   const items = [], t0 = Date.now();
   const check = function (name, fn) {
@@ -34011,7 +34012,8 @@ function deploySmoke_() {
     const p = docParseText_(t);
     return p && p.type === 'payment' && /1,234,000원/.test(p.md || '') ? '' : '견본 납부서를 알아보지 못함(' + (p && p.type) + ')';
   });
-  check('개선 후보 보고서 만들기', function () { const r = buildImprovementReport_(); return r && r.success ? '' : '보고서를 만들지 못함'; });
+  // [2026-12-17] 개선 후보 보고서 만들기는 혼자 178~229초 — 점검을 6분 한도로 끌고 가던 주범. 이어 보기 예약(deploySeamCont)이 맨 먼저 따로 만들어 보고 이 칸에 채운다.
+  items.push({ name: DEPLOY_REPORT_NAME_, ok: true, pending: true, msg: '1분 뒤 따로 만들어 보고 이 칸에 채움', 초: 0 });
   // [2026.10.20] 기능이 소리 없이 빠지는 것 감시(SysAudit.js) — 경로별 AI 도구·화면 연결을 기록하고 직전 배포보다 줄었으면 ⚠(의도된 제거라도 보이게)
   check(SYS_FEATURE_CHECK_NAME_, function () {
     if (typeof sysAuditFeatureRecord_ !== 'function') return 'SysAudit.js가 서버에 없어 기능 목록을 기록하지 못함(clasp push 필요)';
@@ -34028,12 +34030,10 @@ function deploySmoke_() {
     try { deployJobClearTrigger_('deploySeamCont'); } catch (e) {} try { deployJobClearTrigger_('deploySeamCont_'); } catch (e) {} // 12-17 옛 이름으로 걸려 안 도는 예약 치우기
     const sc = commSeamCheck_({ deadline: t0 + 200000 });
     const bad = sc.끊김.map(function (x) { return x.길 + ': ' + x.msg; });
-    if (sc.next >= 0) {
-      seamPending = true;
-      try { PropertiesService.getScriptProperties().setProperty(DEPLOY_SEAM_STATE_, JSON.stringify({ from: sc.next, total: sc.total, bad: bad.slice(0, 20).map(function (b) { return b.slice(0, 300); }), ts: t0, runs: 1 })); } catch (e) {}
-      try { deployJobTrigger_('deploySeamCont', 60000); } catch (e) {}
-      return bad.length ? '끊긴 길 ' + bad.length + '개(앞 ' + sc.next + '/' + sc.total + '줄까지) — ' + bad.join(' / ').slice(0, 400) : '';
-    }
+    seamPending = sc.next >= 0;
+    try { PropertiesService.getScriptProperties().setProperty(DEPLOY_SEAM_STATE_, JSON.stringify({ from: seamPending ? sc.next : -1, total: sc.total, bad: bad.slice(0, 20).map(function (b) { return b.slice(0, 300); }), ts: t0, runs: 1, report: 1 })); } catch (e) {}
+    try { deployJobTrigger_('deploySeamCont', 60000); } catch (e) {}
+    if (seamPending) return bad.length ? '끊긴 길 ' + bad.length + '개(앞 ' + sc.next + '/' + sc.total + '줄까지) — ' + bad.join(' / ').slice(0, 400) : '';
     return sc.ok ? '' : '끊긴 길 ' + bad.length + '개 — ' + bad.join(' / ').slice(0, 400);
   });
   if (seamPending) items.forEach(function (x) { if (x.name === DEPLOY_SEAM_NAME_ && x.ok) { x.msg = '앞부분 정상 — 나머지 줄은 1분 뒤 이어서 보고 이 칸에 채움'; x.pending = true; } });
@@ -34053,10 +34053,16 @@ function deploySeamCont_() {
   const props = PropertiesService.getScriptProperties();
   let st = null; try { st = JSON.parse(props.getProperty(DEPLOY_SEAM_STATE_) || 'null'); } catch (e) {}
   if (!st) return;
-  const sc = commSeamCheck_({ from: st.from, deadline: Date.now() + 300000 });
+  if (st.report === 1) { // 개선 후보 보고서는 혼자 한 번(3~4분) — 결과를 적고 1분 뒤 이음매로
+    const a = Date.now(); let rep = '';
+    try { const r = buildImprovementReport_(); rep = r && r.success ? '' : '보고서를 만들지 못함'; } catch (e) { rep = '오류: ' + String(e && e.message || e).slice(0, 160); }
+    st.report = { ok: !rep, msg: rep || '정상', 초: Math.round((Date.now() - a) / 1000) };
+    if (st.from >= 0) { props.setProperty(DEPLOY_SEAM_STATE_, JSON.stringify(st)); deployJobTrigger_('deploySeamCont', 60000); return; }
+  }
+  const sc = st.from >= 0 ? commSeamCheck_({ from: st.from, deadline: Date.now() + 300000 }) : { 끊김: [], next: -1, total: st.total };
   const bad = (st.bad || []).concat(sc.끊김.map(function (x) { return (x.길 + ': ' + x.msg).slice(0, 300); }));
   if (sc.next >= 0 && (st.runs || 1) < 6) {
-    props.setProperty(DEPLOY_SEAM_STATE_, JSON.stringify({ from: sc.next, total: sc.total, bad: bad.slice(0, 20), ts: st.ts, runs: (st.runs || 1) + 1 }));
+    props.setProperty(DEPLOY_SEAM_STATE_, JSON.stringify({ from: sc.next, total: sc.total, bad: bad.slice(0, 20), ts: st.ts, runs: (st.runs || 1) + 1, report: st.report }));
     deployJobTrigger_('deploySeamCont', 60000);
     return;
   }
@@ -34065,6 +34071,7 @@ function deploySeamCont_() {
   if (!last || last.ts !== st.ts) return; // 그사이 새 배포 점검이 결과를 새로 썼으면 건드리지 않음
   const done = sc.next < 0;
   (last.items || []).forEach(function (x) {
+    if (x.name === DEPLOY_REPORT_NAME_ && st.report && typeof st.report === 'object') { x.pending = false; x.ok = st.report.ok; x.msg = st.report.msg; x.초 = st.report.초; return; }
     if (x.name !== DEPLOY_SEAM_NAME_) return;
     x.pending = false;
     x.ok = done && !bad.length;
@@ -34074,6 +34081,7 @@ function deploySeamCont_() {
   last.seamDoneAt = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm');
   try { props.setProperty('DEPLOY_CHECK_LAST', JSON.stringify(last)); } catch (e) {}
   bad.forEach(function (b) { try { ai_logBug({ entry: { kind: 'deploy', where: '배포 직후 점검 · ' + DEPLOY_SEAM_NAME_, message: b } }); } catch (e) {} });
+  if (st.report && st.report.ok === false) { try { ai_logBug({ entry: { kind: 'deploy', where: '배포 직후 점검 · ' + DEPLOY_REPORT_NAME_, message: st.report.msg } }); } catch (e) {} }
 }
 function deployCheckLast_() {
   let last = null;
