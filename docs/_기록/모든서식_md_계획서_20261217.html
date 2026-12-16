@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>모든 법정서식을 md 서식으로 — 계획서</title>
+<style>
+body{font-family:'Malgun Gothic',sans-serif;max-width:920px;margin:24px auto;padding:0 16px;line-height:1.65;color:#1b2430}
+h1{font-size:22px;border-bottom:3px solid #1f3a5f;padding-bottom:6px}h2{font-size:18px;margin-top:28px;color:#1f3a5f}
+table{border-collapse:collapse;width:100%;margin:8px 0;font-size:14px}th,td{border:1px solid #c9d2dc;padding:5px 8px;text-align:left;vertical-align:top}th{background:#eef2f6}
+td.n{text-align:right;white-space:nowrap}.box{background:#f6f8fa;border-left:4px solid #1f3a5f;padding:8px 12px;margin:10px 0}
+.rec{color:#0b6b2e;font-weight:bold}.warn{color:#a4431f}
+@media(max-width:600px){table{display:block;overflow-x:auto}}
+</style></head><body>
+<h1>모든 법정서식을 md 서식으로 — 계획서</h1>
+<p>2026-12-17 · 세무사님 말씀: 「이 참에 모든 서식을 md서식으로 구현하라.」 · <b>계획서만 — 코드·양식은 아직 만들지 않았습니다.</b></p>
+
+<h2>1. 지금 있는 것</h2>
+<div class="box">드라이브 <b>업무관리자/서식/법제처 원본(PDF)</b>에 받아 둔 법정서식 원본은 <b>650장</b>입니다(목록 파일 「_목록.md」로 셈). 이 가운데 이미 md 서식이 있는 것은 <b>56장</b>, 남은 것은 <b>594장</b>입니다. md 서식은 모두 158장이 있지만, 나머지는 국세기본법·4대보험·근로·계약서처럼 이 목록 밖의 서식입니다.</div>
+<table><tr><th>세목 폴더</th><th>원본</th><th>md 있음</th><th>남음</th><th>어떤 서식인가(예)</th></tr>
+<tr><td>양도</td><td class="n">59</td><td class="n">8</td><td class="n">51</td><td>주택차액 연금계좌 납입 신청서·비거주자 유가증권 양도소득 신고서·농어촌주택 특례적용신고서 …</td></tr>
+<tr><td>증여</td><td class="n">38</td><td class="n">7</td><td class="n">31</td><td>창업자금·가업승계 증여세 과세특례 적용신청서와 부표 …</td></tr>
+<tr><td>상속</td><td class="n">34</td><td class="n">15</td><td class="n">19</td><td>가업상속공제신고서와 부표·영농상속공제신고서 …</td></tr>
+<tr><td>공통</td><td class="n">24</td><td class="n">16</td><td class="n">8</td><td>외국납부세액공제 신청서·재해손실 공제신고서 …(과세표준수정신고서는 12-02 「보류」 말씀대로 뺌)</td></tr>
+<tr><td>종부</td><td class="n">44</td><td class="n">0</td><td class="n">44</td><td>종부세 신고서 본체·합산배제 신고서·1세대 1주택 특례 신청서 …</td></tr>
+<tr><td>부가</td><td class="n">59</td><td class="n">4</td><td class="n">55</td><td>부가세 신고서 본체(일반·간이)·각종 명세서·하치장·임시사업장 신고서 …</td></tr>
+<tr><td>소득</td><td class="n">216</td><td class="n">4</td><td class="n">212</td><td>종합소득세 신고서 본체·원천징수이행상황신고서·원천징수영수증·지급명세서·각종 명세서 …</td></tr>
+<tr><td>법인</td><td class="n">176</td><td class="n">2</td><td class="n">174</td><td>법인세 신고서 본체·세무조정계산서·세무조정 명세서(손금산입·충당금·감가상각 …)</td></tr>
+<tr><th>합계</th><th class="n">650</th><th class="n">56</th><th class="n">594</th><th></th></tr></table>
+<p class="warn">「상속세 및 증여세 사무처리규정」(국세청 훈령) 6종은 법제처에 PDF가 없어 한글(HWPX) 원본으로만 있습니다 — 이것도 함께 셉니다(㉥).</p>
+
+<h2>2. 어떻게 만드나 — 오늘 만든 신고서 세 장과 같은 방법</h2>
+<ol>
+<li><b>원본을 직접 읽고 칸 그대로</b>: 법제처 원본 PDF를 한 장씩 읽어 칸 이름·칸 번호·체크 칸·작성방법을 그대로 md 양식으로 옮깁니다(tools/sform-parts → 양식 만들기 도구). 칸을 줄이거나 이름을 바꾸지 않습니다.</li>
+<li><b>기계 대조</b>: 원본 PDF의 글자와 md 칸 이름을 기계로 맞대어, 원본에 있는데 md에 없는 칸 이름을 서식마다 셉니다. 0이 될 때까지 고칩니다(새 도구 하나).</li>
+<li><b>A4 모양 확인</b>: 서식표 그리개로 그려 A4 한 쪽 넘침·표 깨짐을 셉니다(지금 쓰는 서식 점검과 같은 잣대).</li>
+<li><b>넥스·화면에 저절로 열림</b>: 양식을 더하면 넥스 office_form·보고서 탭 「관청 서식 만들기」·서명 받기에 그대로 들어갑니다(12-16 「만들면 저절로 넥스가 쓰게」 장치). 목록에 없는 서식은 지금처럼 「없습니다」로 멈춥니다.</li>
+<li><b>값 채우기</b>: 모든 서식은 고객관리·장부·세무대리인 값으로 인적사항 칸을 GAS가 채우고 모르는 칸만 ⚠로 남깁니다. <b>금액 칸은 계산기가 있는 신고서 본체만</b> 저장된 계산으로 GAS가 채웁니다(㉡) — 그 밖의 서식 금액은 넥스·세무사님이 채웁니다.</li>
+</ol>
+
+<h2>3. 만드는 차례(권장) — 묶음마다 만들고·시험하고·커푸배</h2>
+<table><tr><th>묶음</th><th>대상</th><th>장수</th><th>까닭</th></tr>
+<tr><td>1</td><td>양도·증여·상속·공통 남은 것</td><td class="n">109</td><td>사무소 주업무(재산제세)</td></tr>
+<tr><td>2</td><td>종합부동산세</td><td class="n">44</td><td>사건 세목으로 이미 들어감(12-04)</td></tr>
+<tr><td>3</td><td>부가가치세</td><td class="n">55</td><td>기장대행 — 신고서 본체(21·44호)는 계산기 금액 채움</td></tr>
+<tr><td>4</td><td>소득(종소·원천·연말정산·지급명세서 먼저, 그 밖 명세서 뒤)</td><td class="n">212</td><td>40호·원천징수이행상황신고서·원천징수영수증은 계산기 금액 채움</td></tr>
+<tr><td>5</td><td>법인(신고서 본체·세무조정계산서 먼저, 세무조정 명세서 뒤)</td><td class="n">174</td><td>3호는 계산기 금액 채움, 명세서는 칸이 가장 많음</td></tr>
+<tr><td>6</td><td>사무처리규정 HWPX</td><td class="n">6</td><td>원본이 한글 파일</td></tr></table>
+<p>걸리는 시간은 서식마다 칸 수가 크게 달라(한 쪽짜리 신고서 ~ 네 쪽 세무조정 명세서) 미리 말씀드릴 수 없습니다. 묶음 하나가 끝날 때마다 장수·대조 결과를 숫자로 보고합니다.</p>
+
+<h2>4. 화면 — 서식이 750장 넘게 되면</h2>
+<p>지금 「관청 서식 만들기」는 묶음을 눌러 고르는 방식이라 수백 장이면 찾기 어렵습니다. 맨 위에 <b>찾기 칸</b>(이름·별지 번호로)을 두고, 묶음은 세목별(양도·증여·상속·종부·부가·소득·법인·공통·4대보험·근로·계약)로 나눕니다(㉣). 넥스는 지금처럼 이름·부르는 말로 찾습니다.</p>
+
+<h2>5. 이 기능이 쓰는 무료 몫</h2>
+<p>GAS 규칙만 쓰고 바깥 AI는 부르지 않습니다(토큰 0). 양식 파일은 깃허브 저장소(화면 쪽)에 두고 쓸 때 받아 오므로 job 서버 크기는 서식 이름 목록만큼(약 30KB) 늘어납니다 — 지금 9.57MB(나누기 ②가 올라가면 줄어듦), 한도 안. 드라이브·예약 실행·파이어베이스 몫은 쓰지 않습니다 → <span class="rec">여유 안</span>.</p>
+
+<h2>6. 정하실 것(권장안)</h2>
+<table><tr><th></th><th>물음</th><th>권장</th></tr>
+<tr><td>㉠</td><td>범위 — 원본 650장 전부인가, 실무에 쓰는 것만인가</td><td class="rec">650장 전부(+HWPX 6) — 말씀대로 「모든 서식」</td></tr>
+<tr><td>㉡</td><td>금액을 GAS가 채울 서식</td><td class="rec">계산기가 있는 신고서 본체만(부가 21·44호, 종소 40호, 원천징수이행상황신고서, 원천징수영수증(근로), 법인 3호, 종부 31·35호) — 나머지는 인적사항만</td></tr>
+<tr><td>㉢</td><td>차례</td><td class="rec">3절 차례(재산제세 → 종부 → 부가 → 소득 → 법인 → HWPX)</td></tr>
+<tr><td>㉣</td><td>고르기 화면</td><td class="rec">찾기 칸 + 세목별 묶음</td></tr>
+<tr><td>㉤</td><td>개정 전 옛 판</td><td class="rec">지금 판만 md로 — 옛 판은 원본 PDF 그대로 둠</td></tr>
+<tr><td>㉥</td><td>사무처리규정 HWPX 6종</td><td class="rec">포함(마지막 묶음)</td></tr>
+<tr><td>㉦</td><td>보류 중인 과세표준수정신고서(12-02 「보류하자」)</td><td class="rec">보류 그대로</td></tr></table>
+</body></html>

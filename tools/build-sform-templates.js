@@ -344,6 +344,8 @@ console.log('관청 서식 ' + names.length + '장: ' + names.join(', '));
   const mb = /const NX_SFORMS_ = \[([\s\S]*?)\n\];/.exec(mr);
   const screenNames = mb ? (mb[1].match(/label: '([^']+)'/g) || []).map(function (x) { return x.slice(8, -1); }) : [];
   const diff = function (a, b) { return a.filter(function (x) { return b.indexOf(x) === -1; }); };
+  // [2026-12-17] 법제처 원본을 옮긴 서식(tools/sform-pdf/catalog.json)도 양식 있는 이름으로 센다
+  try { JSON.parse(fs.readFileSync(path.join(__dirname, 'sform-pdf', 'catalog.json'), 'utf8')).forEach(function (c) { if (names.indexOf(c.label) === -1 && fs.existsSync(path.join(outDir, c.label + '.md'))) names.push(c.label); }); } catch (e) {}
   const bad = [['서버 목록에 없음', diff(names, serverNames)], ['화면 목록에 없음', diff(names, screenNames)], ['양식 없는 서버 이름', diff(serverNames, names)], ['양식 없는 화면 이름', diff(screenNames, names)]].filter(function (x) { return x[1].length; });
   bad.forEach(function (x) { console.log('⚠ ' + x[0] + ': ' + x[1].join(', ')); });
   if (bad.length) process.exitCode = 1;

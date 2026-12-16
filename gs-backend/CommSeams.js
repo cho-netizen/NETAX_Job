@@ -583,7 +583,10 @@ function commSeamList_() {
     // [2026-12-02] 세무사님 「업무별 위임장은 관련규정상 조금씩 다를 수 있으므로 각각 확인해야 한다」 — 관청 서식(서식표) 23장: 보고서 탭 「관청 서식 만들기」·「의뢰인 서식 만들기」 → 양식 = 보고서템플릿 같은 이름 .md, 서명 받기 종류 sform
     { 길: '관청 서식(보고서 탭 「관청 서식 만들기」·「의뢰인 서식 만들기」 → 사건 「보고서」, 양식 = 보고서템플릿 서식 이름 .md, 이음챗 서명 받기)', fn: function () {
       const f = getReportTemplateFolder_(); if (!f) return '보고서템플릿 폴더를 찾지 못함';
-      const miss = REPORT_SFORM_LABELS_.filter(function (l) { return !reportKindOf_(l) || !f.getFilesByName(l + '.md').hasNext(); });
+      // [2026-12-17] 법제처 원본을 옮긴 서식(REPORT_SFORM_PDF_FROM_ 뒤)은 저장소 판 양식을 받아 쓰므로 드라이브 파일은 손 서식만 본다
+      const hand = typeof REPORT_SFORM_PDF_FROM_ === 'number' ? REPORT_SFORM_LABELS_.slice(0, REPORT_SFORM_PDF_FROM_) : REPORT_SFORM_LABELS_;
+      const miss = hand.filter(function (l) { return !reportKindOf_(l) || !f.getFilesByName(l + '.md').hasNext(); });
+      if (REPORT_SFORM_LABELS_.some(function (l) { return !reportKindOf_(l); })) return '관청 서식 종류표에 없는 이름이 있음';
       if (miss.length) return '관청 서식 양식 없음: ' + miss.join('·');
       if (String(eumAdmSignReq_).indexOf('sform') === -1) return '서명 받기가 관청 서식(sform)을 받지 않음';
       return '';

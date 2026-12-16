@@ -1721,15 +1721,42 @@ async function rwAskSform_(c){
   const LIST = NX_SFORMS_.filter(function(f){ return (f.side || 'office') === side; });
   const key = String((c && c.업무유형) || '') + ' ' + String((c && ((typeof WORK_SEMOK_LABELS !== 'undefined' && WORK_SEMOK_LABELS[c.세목]) || c.세목)) || '') + ' ' + String((c && c.사건명) || '');
   const hits = LIST.filter(function(f){ return f.up && f.up.test(key); });
-  const groups = []; LIST.forEach(function(f){ if (groups.indexOf(f.group) === -1) groups.push(f.group); });
+  const groups = []; LIST.forEach(function(f){ if (!f.pdf && groups.indexOf(f.group) === -1) groups.push(f.group); });
+  // [2026-12-17] 법정서식 전부 md(세무사님 「이 참에 모든 서식을 md서식으로 구현하라.」) — 법제처 원본을 옮긴 서식은 한 줄 「법정서식 전부」 안에서 찾기·세목별로
+  const PDF = LIST.filter(function(f){ return f.pdf; });
   for (let n = 0; n < 20; n++) {
     const items = hits.map(function(f){ return { label: f.label, value: '=' + f.label, hint: f.src, hi: true }; }).concat(groups.map(function(g){
       return { label: g + ' ▸', value: g, hint: LIST.filter(function(f){ return f.group === g; }).map(function(f){ return f.label; }).join(' · ') };
     }));
+    if (PDF.length) items.push({ label: '법정서식 전부 ▸ (' + PDF.length + '장)', value: '__pdf', hint: '소득세법·법인세법·부가가치세법·상속세 및 증여세법·종합부동산세법·조세특례제한법·국세기본법 시행규칙 별지 서식 — 법제처 원본 그대로. 이름·별지 번호로 찾거나 세목별로' });
     const v = await rwPickOne_(ttl + ' — 어떤 서식입니까?', items, false);
     if (!v) return null;
     if (v.charAt(0) === '=') return v.slice(1);
+    if (v === '__pdf') { const p = await rwAskSformPdf_(PDF, ttl); if (p === '__back') continue; return p; }
     const w = await rwPickOne_(ttl + ' — ' + v, LIST.filter(function(f){ return f.group === v; }).map(function(f){ return { label: f.label, value: f.label, hint: f.src, hi: hits.indexOf(f) !== -1 }; }), true);
+    if (!w) return null;
+    if (w !== '__back') return w;
+  }
+  return null;
+}
+// [2026-12-17] 법정서식 전부 — 찾기(이름·별지 번호·법령 낱말, 띄어쓰기 무시) 또는 세목별. 고른 서식 이름(없으면 null, 앞으로는 '__back')
+async function rwAskSformPdf_(PDF, ttl){
+  const norm = function(s){ return String(s || '').replace(/\s+/g, '').replace(/서식/g, ''); };
+  const gs = []; PDF.forEach(function(f){ if (gs.indexOf(f.group) === -1) gs.push(f.group); });
+  for (let n = 0; n < 20; n++) {
+    const g = await rwPickOne_(ttl + ' — 법정서식 전부(' + PDF.length + '장)', [{ label: '이름·별지 번호로 찾기', value: '__find', hint: '예: 연부연납 · 제84호 · 농어촌주택' }].concat(gs.map(function(x){
+      const n2 = PDF.filter(function(f){ return f.group === x; }).length; return { label: x.replace(/^법정·/, '') + ' ▸ (' + n2 + '장)', value: x };
+    })), true);
+    if (!g || g === '__back') return g === '__back' ? '__back' : null;
+    let list;
+    if (g === '__find') {
+      const t = await nxPrompt_('찾을 서식 이름이나 별지 번호를 적어 주세요(띄어쓰기 상관없음).', '', '법정서식 찾기');
+      if (t === null || !String(t).trim()) continue;
+      const k = norm(t);
+      list = PDF.filter(function(f){ return norm(f.label).indexOf(k) !== -1 || norm(f.src).indexOf(k) !== -1; });
+      if (!list.length) { showToast('「' + String(t).trim() + '」 서식을 찾지 못했습니다.', 'warning'); continue; }
+    } else list = PDF.filter(function(f){ return f.group === g; });
+    const w = await rwPickOne_(ttl + ' — ' + (g === '__find' ? '찾은 서식 ' + list.length + '장' : g.replace(/^법정·/, '')), list.map(function(f){ return { label: f.label, value: f.label, hint: f.src }; }), true);
     if (!w) return null;
     if (w !== '__back') return w;
   }
@@ -3380,6 +3407,18 @@ async function rwSaveToFolder_(o){
   try { const cs = document.getElementById('rwCaseSelect'); if (cs && cs.value && typeof rwRenderCaseReports_ === 'function') rwRenderCaseReports_(cs.value); } catch (e) {}
   return res;
 }
+// [2026-12-17] 서식 한 쪽을 그림으로 — 원본이 가로인 쪽(.sf-land)은 A4 안에 돌려 넣은 모양을 html2canvas가 그리지 못해(돌린 칸이 빈 쪽으로 나옴)
+//  가로 그대로 그린 뒤 그림을 왼쪽으로 90° 돌려 A4 세로 쪽 그림으로 만든다(인쇄·서명본 모두 210×297 한 장 — 쪽 안 서명 자리 좌표도 그대로 맞음)
+async function rwPageCanvas_(pg){
+  const opt = { scale: 2, useCORS: true, backgroundColor: '#ffffff', scrollY: -window.scrollY, scrollX: -window.scrollX };
+  if (!pg.classList.contains('sf-land')) return html2canvas(pg, opt);
+  pg.classList.add('sf-flat');
+  let lc; try { lc = await html2canvas(pg, opt); } finally { pg.classList.remove('sf-flat'); }
+  const c = document.createElement('canvas'); c.width = lc.height; c.height = lc.width;
+  const g = c.getContext('2d'); g.fillStyle = '#ffffff'; g.fillRect(0, 0, c.width, c.height);
+  g.translate(0, c.height); g.rotate(-Math.PI / 2); g.drawImage(lc, 0, 0);
+  return c;
+}
 async function rwSavePdf_(pdf, d, label){
   return rwSaveToFolder_({ d: d, ext: 'pdf', mimeType: 'application/pdf', base64Data: rwArrayBufferToBase64_(pdf.output('arraybuffer')), label: label });
 }
@@ -3406,7 +3445,7 @@ async function rwFormPdf_(label){
       const pg = pages[i].cloneNode(true);
       pg.style.boxShadow = 'none'; pg.style.margin = '0'; pg.style.zoom = ''; // 보기 칸에 맞춰 줄인 배율은 걷고 A4 원래 크기로
       wrap.innerHTML = ''; wrap.appendChild(pg);
-      const cv = await html2canvas(pg, { scale: 2, useCORS: true, backgroundColor: '#ffffff', scrollY: -window.scrollY, scrollX: -window.scrollX });
+      const cv = await rwPageCanvas_(pg);
       if (i) pdf.addPage();
       pdf.addImage(cv.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, 210, 297);
     }
@@ -3698,7 +3737,7 @@ async function rwSignPackForm_(){
         const right = seal ? seal.getBoundingClientRect().left - 1 : rr.right;
         out.spots.push({ p: i, x: (vr.left - pr.left) / mm, y: (rr.top - pr.top) / mm - 0.5, w: Math.max(20, (right - vr.left) / mm), h: Math.max(5, rr.height / mm + 1), k: 'text', label: label });
       });
-      const cv = await html2canvas(pg, { scale: 2, useCORS: true, backgroundColor: '#ffffff', scrollY: -window.scrollY, scrollX: -window.scrollX });
+      const cv = await rwPageCanvas_(pg);
       out.pages.push(cv.toDataURL('image/jpeg', 0.88));
     }
   } finally { holder.remove(); }
@@ -3924,6 +3963,7 @@ let rwSfPending_ = Promise.resolve();
 function rwSfLiveOn_(out){
   if (!out) return;
   if (out.classList.contains('doc-sform')) out.classList.add('sf-live'); else out.classList.remove('sf-live');
+  if (out.querySelector('.sf-land') && typeof nxFormZoom_ === 'function') nxFormZoom_(out); // [2026-12-17] 원본이 가로인 서식 쪽 — 여기서는 가로로 보이니 배율을 다시 맞춤
   if (out.dataset.sfLiveBound) return;
   out.dataset.sfLiveBound = '1';
   out.addEventListener('click', rwSfClick_);

@@ -74,11 +74,23 @@ ok(plain.length === labels.length - 3, '신고서 본체 3장');
 let allOk = 0;
 plain.forEach((f) => { const gg = T({ do: 'get', form: f }); if (!gg.양식) { ok(false, 'get 실패 ' + f + ' ' + gg.error); return; } const r = T({ do: 'save', form: f, content: gg.양식, detail: '시험' }); if (r.ok) allOk++; else ok(false, '양식 그대로 저장 거절 ' + f + ': ' + r.error); });
 ok(allOk === plain.length, '서식 ' + plain.length + '장 모두 get→save 통과 ' + allOk);
+// [2026-12-17] 법정서식 전부 md(원본 PDF를 옮긴 서식) — 빈 값 칸·고객 성명 칸을 채워 저장해도 받아 주는지(칸 이름은 그대로)
+{
+  const cat = JSON.parse(fs.readFileSync(path.join(__dirname, 'sform-pdf', 'catalog.json'), 'utf8'));
+  ok(cat.every((c) => labels.indexOf(c.label) !== -1), '법정서식 ' + cat.length + '장 모두 서버 목록에');
+  let filledOk = 0, tried = 0;
+  cat.filter((c, i) => i % 15 === 0).forEach((c) => {
+    const gg = T({ do: 'get', form: c.label }); if (!gg.양식) return;
+    let n = 0; const body = gg.양식.split('\n').map((l) => { if (n < 3 && /^\|/.test(l) && /\|\s+\|/.test(l) && !/%\d/.test(l)) { n++; return l.replace(/\|\s+\|/, '| 시험값 |'); } return l; }).join('\n').split('⚠[확인필요: 고객 성명]').join('홍길동');
+    tried++; const r = T({ do: 'save', form: c.label, content: body, detail: '채움시험' }); if (r && !r.error) filledOk++; else ok(false, '채워 저장 거절 ' + c.label + ' ' + (r && r.error));
+  });
+  ok(filledOk === tried && tried > 20, '법정서식 ' + tried + '장 값 채워 저장 통과 ' + filledOk);
+}
 ok(/저장된 증여세 계산이 없습니다/.test(T({ do: 'get', form: '증여세과세표준신고서' }).error || ''), '계산 저장 없으면 신고서 금액을 짓지 않고 거절');
 // 서식 흉내 막기
 // [2026-12-17] 신고서 본체도 md 서식 — PDF가 아니라 office_form do=make, 목록에 없는 서식은 「없다」
 ok(/do=make/.test(ctx.nxfGate_('증여세신고서.md', '# 증여세 과세표준신고 (작성용 초안)') || '') && !/print_pdf\{/.test(ctx.nxfGate_('증여세신고서.md', '# 증여세') || ''), '증여세신고서.md → office_form do=make 안내(PDF 아님)');
-ok(/없습니다/.test(ctx.nxfGate_('종합소득세신고서.md', '# 종합소득세 신고서 초안') || '') && ctx.nxfResolve_('종합소득세신고서').none === true, '없는 서식은 「없다」고 하고 멈춤');
+ok(/없습니다/.test(ctx.nxfGate_('취득세신고서.md', '# 취득세 신고서 초안') || '') && ctx.nxfResolve_('취득세신고서').none === true, '없는 서식은 「없다」고 하고 멈춤');
 ok(/연부연납허가신청서/.test(ctx.nxfGate_('연부연납신청서.md', '# 초안') || ''), '연부연납신청서.md → office_form 길 안내');
 ok(/office_form do=save/.test(ctx.nxfGate_('연부연납허가신청서.md', g.양식) || ''), '양식 채운 글을 저장 도구로 → office_form으로');
 ok(!ctx.nxfGate_('종합검토서.md', '# 종합검토서') && !ctx.nxfGate_('개별검토서_증여건_검토.md', 'x') && !ctx.nxfGate_('경정청구서.md', 'x') && !ctx.nxfGate_('서류목록.md', 'x') && !ctx.nxfGate_('수임계약서_세무조사.md', 'x'), '보고서·글은 그대로');

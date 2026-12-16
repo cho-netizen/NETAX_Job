@@ -74,11 +74,12 @@ ok(ctx.nxfResolve_('증여세 과세표준신고 및 자진납부계산서').for
 ok(ctx.nxfResolve_('상속세신고서').form === '상속세과세표준신고서' && ctx.nxfResolve_('양도세신고서').form === '양도소득세과세표준신고서', '상속·양도 부르는 말');
 ok(ctx.nxfResolve_('별지 제10호서식').form === '증여세과세표준신고서', '별지 제10호');
 // 2) 없으면 없다
-['종합소득세과세표준신고서', '부가가치세신고서', '법인세과세표준신고서'].forEach((f) => { const r = ctx.nxfResolve_(f); ok(r.none === true || /후보/.test(r.error || ''), f + ' — 없음/후보만(지어내지 않음): ' + JSON.stringify(r).slice(0, 80)); });
-const g0 = ctx.nxfGate_('종합소득세신고서.md', '# 종합소득세 신고서 초안') || '';
+// [2026-12-17] 법정서식 전부 md 뒤로는 소득·법인·부가 서식도 있음 — 없는 보기는 지방세 신고서(만들지 않기로 정함, 10-02)
+['취득세신고서', '재산세신고서', '등록면허세신고서'].forEach((f) => { const r = ctx.nxfResolve_(f); ok(r.none === true || /후보/.test(r.error || ''), f + ' — 없음/후보만(지어내지 않음): ' + JSON.stringify(r).slice(0, 80)); });
+const g0 = ctx.nxfGate_('취득세신고서.md', '# 취득세 신고서 초안') || '';
 ok(/md 서식은 넥스에 없습니다/.test(g0) && /멈춘다/.test(g0), '없는 신고서 흉내 글 → 「없다」 말씀드리고 멈춤');
 ok(/do=make/.test(ctx.nxfGate_('증여세신고서.md', '# 증여세 신고서 초안') || ''), '증여세 신고서 흉내 글 → office_form do=make 안내');
-ok(/없습니다/.test((T('c1', { do: 'get', form: '종합소득세과세표준신고서' }).error) || ''), 'office_form으로 없는 서식 → 없다');
+ok(/없습니다/.test((T('c1', { do: 'get', form: '취득세신고서' }).error) || ''), 'office_form으로 없는 서식 → 없다');
 
 // 3) 증여 — 계산 저장본이 둘이면 고르라고
 const e1 = T('c1', { do: 'make', form: '증여세과세표준신고서' });
