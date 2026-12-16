@@ -405,9 +405,10 @@
       '<button type="button" class="ghost-btn sm ec-mode' + (EC_.cust ? ' on' : '') + '" id="ecMode" title="' + (EC_.cust ? '세무사님 화면으로 돌아갑니다' : '이 고객 휴대폰에 보이는 모양 그대로 봅니다(서명 카드·파일 「열기」 포함, 보기만)') + '">' + (EC_.cust ? '넥스 화면' : '고객 화면') + '</button>' +   // [2026-12-01] 세무사님 「종전처럼 넥스화면과 고객화면의 전환버튼을 두는 것이 좋아 보이는데?」 → 「그렇게 만들고 커푸배하라」
       // [2026-12-10] 세무사님 「이미 만들어진 사건이 있으면 버튼을 숨기거나 비활성해야 하는 거 아닌가?」 → 「권커푸배」 — 숨기지 않음(한 분이 사건을 여럿 맡길 수 있음).
       //   진행 중인 사건이 있는 방은 흐린 작은 「새 사건」으로, 누르면 지금처럼 진행 사건을 먼저 보이고 한 번 더 확인.
+      //   [2026-12-16 세무사님 「<사건생성>만 만들고 연결할 사건이 있으면 띄워주는 것은 안되나?」] 이름을 「사건생성」 하나로 — 누르면 이을 사건이 있을 때 창 맨 위에 곧바로 보인다.
       (d.cases.length
-        ? '<button type="button" class="ghost-btn sm ec-faint" id="ecNewCase" title="이미 진행 중인 사건이 ' + d.cases.length + '건 있습니다 — 다른 일을 새 사건으로 만들 때만 누르세요(누르면 진행 중인 사건부터 보이고 한 번 더 확인합니다)">새 사건</button>'
-        : '<button type="button" class="ghost-btn sm" id="ecNewCase" title="이 고객의 새 사건을 이 자리에서 만듭니다(새 문의 방이면 고객관리에도 올림) — 사건 없이 받아 둔 파일은 옮길지 여쭙니다">사건 만들기</button>') +   // [2026-12-01] 세무사님 「이음챗에서 바로 고객사건을 만들수 있도록 하자」
+        ? '<button type="button" class="ghost-btn sm ec-faint" id="ecNewCase" title="이미 진행 중인 사건이 ' + d.cases.length + '건 있습니다 — 다른 일을 새 사건으로 만들 때만 누르세요(누르면 진행 중인 사건부터 보이고 한 번 더 확인합니다)">사건생성</button>'
+        : '<button type="button" class="ghost-btn sm" id="ecNewCase" title="이 고객의 새 사건을 만듭니다 — 고객관리에 같은 이름·같은 번호로 진행 중인 사건이 있으면 창 맨 위에 먼저 보여 그 사건으로 이을 수 있습니다">사건생성</button>') +   // [2026-12-01] 세무사님 「이음챗에서 바로 고객사건을 만들수 있도록 하자」
       '<button type="button" class="ghost-btn sm" id="ecDocReq" title="이 고객 사건의 요청자료를 골라 서류를 보내 달라는 글을 입력칸에 넣습니다(보내기는 직접)">서류 요청</button>' +   // [2026-12-01 나1] 세무사님 「서류 요청을 이음챗 글로. 이것도 구현하자」   // [2026-11-30] 「고객 화면」 전환 단추는 걷음(실제 고객 화면과 같지 않아서 — 세무사님)
       '<button type="button" class="ghost-btn sm" id="ecQuick" title="자주 쓰는 답을 써 두었다가 골라 입력칸에 넣습니다(보내기 전에 고칠 수 있음)">대답 초안</button>' +   // [2026-11-30] 입력칸 옆 「자주 쓰는 답」을 윗줄로 옮기고 이름을 「대답 초안」으로 — 입력칸이 좁아지던 것
       '<button type="button" class="ghost-btn sm" id="ecMoBook" title="예약·상담 화면을 열고 이 고객의 이름·번호를 넣어 둡니다">예약 잡기</button>' +
@@ -674,6 +675,30 @@
     q.addEventListener('input', function(){ clearTimeout(timer); timer = setTimeout(find, 400); });
     setTimeout(function(){ q.focus(); }, 50);
   }
+  // [2026-12-16] 새 문의 방 → 고객관리의 그분(c)·그 사건(k)으로 잇기. 방 위 안내 줄과 「사건 만들기」 창이 같이 쓴다.
+  //   c.part(고객관리 한 줄에 여러 분 — 「홍길동,김영희」)이면 그 줄 고객 본인으로 잇지 않고(1인 1방이 깨짐) 이 분을 새 고객으로 올려 그 사건의 공동 의뢰인으로 잇는다.
+  //   이은 뒤 사건 없이 받아 둔 글·파일을 그 사건으로(adopt — 없으면 0개).
+  function ecJoinCase_(c, k, btn, loose, onDone){
+    var pid = EC_.pid, rm = (EC_.data && EC_.data.room) || {}, me = rm.name || '';
+    var files = (loose || []).length ? '\n받아 둔 파일 ' + loose.length + '개는 「' + k.name + '」 사건 「제출자료」로 옮겨집니다.' : '\n사건 없이 받아 둔 글·파일이 있으면 「' + k.name + '」 사건으로 옮겨집니다.';
+    var msg = c.part
+      ? '「' + me + '」 님을 고객관리에 새 고객으로 올리고 「' + k.name + '」 사건의 공동 의뢰인으로 잇습니다(고객관리 「' + c.name + '」 줄은 그대로 둡니다).' + files + '\n새 사건은 만들지 않습니다.'
+      : '이 대화방을 고객관리 「' + c.name + '」 님으로 잇습니다 — 이 휴대폰 번호가 그분 전화번호에 더해지고, 그분 대화방이 따로 있으면 하나로 합칩니다.' + files + '\n새 사건은 만들지 않습니다.';
+    nxConfirm_(msg, '이미 있는 사건으로 잇기').then(function(ok){
+      if (!ok) return; if (btn) btn.disabled = true;
+      var link = c.part ? ecAdm_('link', { pid: pid, mode: 'new', name: me, caseId: k.id }) : ecAdm_('link', { pid: pid, mode: 'same', clientId: c.clientId });
+      link.then(function(r){
+        var p2 = (r && r.pid) || pid;
+        return ecAdm_('adopt', { pid: p2, caseId: k.id }).catch(function(){ return { moved: 0 }; }).then(function(r2){
+          if (p2 !== pid) EC_.pid = p2;
+          var mv = Number((r2 && r2.moved) || 0);
+          if (onDone) onDone(p2);
+          showToast('「' + k.name + '」 사건으로 이었습니다' + (mv ? ' — 파일 ' + mv + '개를 「제출자료」로 옮김' : '') + '.', 'success');
+          ecLoadRooms_(true); ecLoadRoom_(p2, false);
+        });
+      }).catch(function(e){ if (btn) btn.disabled = false; showToast(nxErrText_(e), 'error'); });
+    });
+  }
   function ecLinkSameGo_(id, nm){
     nxConfirm_('이 대화방을 「' + nm + '」 님 본인의 것으로 잇습니다. 이 번호가 그분 전화번호에 더해지고, 그분 대화방이 따로 있으면 하나로 합칩니다. 가족·다른 분이면 「새 고객으로 올리기」를 쓰세요.').then(function(ok){
       if (!ok) return;
@@ -887,23 +912,27 @@
     var nm = ecEl_('ecNcName'); if (nm) nm.addEventListener('input', function(){ var r = document.querySelector('input[name="ecNcWho"][value="new"]'); if (r) r.checked = true; });
     // [2026-12-01] 세무사님 「이미 사건이 만들어져 있는 것을 깜빡하고 클릭하면 어찌되느냐고?」 — 이미 있는 사건을 창 맨 위에 먼저 보이고,
     //   그 사건으로 잇는 길(새 사건 없이)을 준다. 그래도 「사건 만들기」를 누르시면 한 번 더 묻는다(겹친 사건·겹친 폴더 막기).
-    var have = { own: [], cand: [] }, pidAtOpen = EC_.pid;
-    var haveP = ecAdm_('caseCheck', { pid: pidAtOpen }, true).then(function(r){ have = r || have; ecNcDrawHave_(); }).catch(function(){});
-    var fileList = function(){ return loose.slice(0, 12).map(function(n){ return '· ' + n; }).join('\n') + (loose.length > 12 ? '\n· 그 밖 ' + (loose.length - 12) + '개' : ''); };
+    // [2026-12-16 세무사님 「<사건생성>만 만들고 연결할 사건이 있으면 띄워주는 것은 안되나?」] 이을 사건은 방을 읽을 때 같이 받아 둔 것(room.cands·cases)으로
+    //   창을 여는 즉시 맨 위에 그린다(예전엔 고객관리를 따로 읽어 20~30초 뒤에야 보였음). 뒤에서 한 번 더 읽어(caseCheck) 더 찾으면 다시 그린다.
+    var pidAtOpen = EC_.pid, d0 = EC_.data || {};
+    var have = { own: rm.isNew ? [] : (d0.cases || []), cand: rm.isNew ? (rm.cands || []) : [] }, haveDone = !rm.isNew || !!rm.cands;
+    var haveP = ecAdm_('caseCheck', { pid: pidAtOpen }, true).then(function(r){ if (r && r.success) have = r; haveDone = true; ecNcDrawHave_(); }).catch(function(){ haveDone = true; ecNcDrawHave_(); });
     var done = function(pid2, msg){ ecCloseSheet_(); showToast(msg, 'success'); ecLoadRooms_(true); ecLoadRoom_(pid2, true); };
     function ecNcDrawHave_(){
       var box = ecEl_('ecNcHave'); if (!box || EC_.sheet !== 'case') return;
-      var h = '';
+      var h = '', cands = (have.cand || []).filter(function(c){ return (c.cases && c.cases.length) || !c.part; });
       if ((have.own || []).length){
         h += '<b>진행 중인 사건이 있습니다</b>' + have.own.map(function(c){ return '<div class="row" style="margin:4px 0; gap:6px; align-items:center"><span>「' + ecEsc_(c.name) + '」</span>' + (loose.length ? '<button type="button" class="ghost-btn sm" data-nc-adopt="' + ecEsc_(c.id) + '" data-nm="' + ecEsc_(c.name) + '">받은 파일을 이 사건으로</button>' : '') + '</div>'; }).join('') +
           '<div>이 방은 이미 위 사건에 이어져 있습니다. 다른 일로 새 사건이 필요할 때만 아래에서 만드세요.</div>';
       }
-      (have.cand || []).forEach(function(c){
-        h += '<div style="margin:2px 0 6px"><b>고객관리에 「' + ecEsc_(c.name) + '」 님</b> ' + ecEsc_(c.phone || '') + ' (' + ecEsc_(c.why) + ')' +
-          (c.cases.length ? c.cases.map(function(k){ return '<div class="row" style="margin:4px 0; gap:6px; align-items:center"><span>「' + ecEsc_(k.name) + '」</span><button type="button" class="ghost-btn sm" data-nc-join="' + ecEsc_(c.clientId) + '" data-case="' + ecEsc_(k.id) + '" data-cnm="' + ecEsc_(k.name) + '" data-nm="' + ecEsc_(c.name) + '">이 사건으로 잇기</button></div>'; }).join('')
-            : '<div class="row" style="margin:4px 0"><span>진행 중인 사건 없음</span><button type="button" class="ghost-btn sm" data-nc-join="' + ecEsc_(c.clientId) + '" data-case="" data-cnm="" data-nm="' + ecEsc_(c.name) + '">이분으로 잇기</button></div>') + '</div>';
+      if (cands.length) h += '<b>이을 수 있는 사건</b> — 같은 일이면 새로 만들지 말고 이으세요.';
+      cands.forEach(function(c, ci){
+        h += '<div style="margin:2px 0 6px">고객관리 「' + ecEsc_(c.name) + '」 님 ' + ecEsc_(c.phone || '') + ' (' + ecEsc_(c.why) + ')' + (c.part ? '<div class="ec-meta" style="white-space:normal">이 분을 새 고객으로 올려 그 사건의 공동 의뢰인으로 잇습니다.</div>' : '') +
+          (c.cases.length ? c.cases.map(function(k, ki){ return '<div class="row" style="margin:4px 0; gap:6px; align-items:center"><span>「' + ecEsc_(k.name) + '」</span><button type="button" class="ghost-btn sm" data-nc-join="' + ci + '" data-ck="' + ki + '">이 사건으로 잇기</button></div>'; }).join('')
+            : '<div class="row" style="margin:4px 0"><span>진행 중인 사건 없음</span><button type="button" class="ghost-btn sm" data-nc-join="' + ci + '" data-ck="-1">이분으로 잇기</button></div>') + '</div>';
       });
-      if (!h) return;
+      if (!h && !haveDone) h = '<span class="ec-meta">고객관리에서 이을 사건을 찾는 중…</span>';
+      if (!h) { box.innerHTML = ''; return; }
       box.innerHTML = '<div style="background:#FFF7E0; border:1px solid #E6C77A; border-radius:8px; padding:8px 10px; margin:0 0 10px; font-size:13px; line-height:1.5; white-space:normal">' + h + '</div>';
       Array.prototype.forEach.call(box.querySelectorAll('[data-nc-adopt]'), function(b){ b.addEventListener('click', function(){
         var cid = b.getAttribute('data-nc-adopt'), cnm = b.getAttribute('data-nm');
@@ -911,25 +940,19 @@
         ecAdm_('adopt', { pid: pidAtOpen, caseId: cid }).then(function(r){ done(pidAtOpen, '파일 ' + Number(r.moved || 0) + '개를 「' + cnm + '」 사건 「제출자료」로 옮겼습니다.'); }).catch(function(e){ b.disabled = false; showToast(nxErrText_(e), 'error'); });
       }); });
       Array.prototype.forEach.call(box.querySelectorAll('[data-nc-join]'), function(b){ b.addEventListener('click', function(){
-        var clid = b.getAttribute('data-nc-join'), cid = b.getAttribute('data-case'), cnm = b.getAttribute('data-cnm'), clnm = b.getAttribute('data-nm');
-        var moveTxt = cid && loose.length ? '\n받아 둔 파일 ' + loose.length + '개는 「' + cnm + '」 사건 「제출자료」로 옮겨집니다.\n' + fileList() : '';
-        nxConfirm_('이 대화방을 고객관리 「' + clnm + '」 님으로 잇습니다 — 이 휴대폰 번호가 그분 전화번호에 더해지고, 그분 대화방이 따로 있으면 하나로 합칩니다.' + moveTxt + '\n새 사건은 만들지 않습니다.', '이미 있는 고객·사건으로 잇기').then(function(ok){
-          if (!ok) return; b.disabled = true;
-          ecAdm_('link', { pid: pidAtOpen, mode: 'same', clientId: clid }).then(function(r){
-            var p2 = (r && r.pid) || pidAtOpen; if (p2 !== pidAtOpen) EC_.pid = p2;
-            if (!(cid && loose.length)) { done(p2, '「' + clnm + '」 님으로 이었습니다.'); return; }
-            return ecAdm_('adopt', { pid: p2, caseId: cid }).then(function(r2){ done(p2, '「' + clnm + '」 님으로 잇고 파일 ' + Number(r2.moved || 0) + '개를 「' + cnm + '」 사건 「제출자료」로 옮겼습니다.'); });
-          }).catch(function(e){ b.disabled = false; showToast(nxErrText_(e), 'error'); });
-        });
+        var c = cands[Number(b.getAttribute('data-nc-join'))], ki = Number(b.getAttribute('data-ck')); if (!c) return;
+        if (ki < 0) { ecCloseSheet_(); ecLinkSameGo_(c.clientId, c.name); return; }
+        ecJoinCase_(c, c.cases[ki], b, loose, function(){ ecCloseSheet_(); });
       }); });
     }
+    ecNcDrawHave_();
     var haveCases = function(){ var o = (have.own || []).map(function(c){ return c.name; }); (have.cand || []).forEach(function(c){ c.cases.forEach(function(k){ o.push(k.name + ' (' + c.name + ' 님)'); }); }); return o; };
     ecEl_('ecNcGo').addEventListener('click', function(){
       var btn = this, pid = EC_.pid, pick = document.querySelector('input[name="ecNcWho"]:checked'), mode = pick ? pick.value : '';
       var newName = nm ? nm.value.trim() : '';
       if (mode === 'new' && !newName){ showToast('이름을 적어 주세요.', 'warning'); nm.focus(); return; }
       btn.disabled = true;
-      haveP.then(function(){ var hc = haveCases(); return hc.length ? nxConfirm_('진행 중인 사건이 있습니다:\n' + hc.map(function(n){ return '· ' + n; }).join('\n') + '\n\n그래도 새 사건을 만들까요? 같은 일이면 「취소」하고 창 맨 위에서 그 사건으로 이으세요.', '새 사건 만들기') : true; }).then(function(ok){
+      haveP.then(function(){ var hc = haveCases(); return hc.length ? nxConfirm_('진행 중인 사건이 있습니다:\n' + hc.map(function(n){ return '· ' + n; }).join('\n') + '\n\n그래도 새 사건을 만들까요? 같은 일이면 「취소」하고 창 맨 위 「이 사건으로 잇기」를 누르세요.', '새 사건 만들기') : true; }).then(function(ok){
       if (!ok){ btn.disabled = false; return; }
       btn.textContent = '만드는 중…';
       var linked = !rm.isNew ? Promise.resolve({ clientId: rm.clientId, name: rm.name })
