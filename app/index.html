@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-16 07:24 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-16 07:34 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -68232,11 +68232,12 @@ function bizAdjCalc(i) {
   <div class="view-head ec-head" style="display:flex; align-items:center; gap:6px;">
     <h2><span class="ec-ic">💬 </span>이음챗</h2>
     <button type="button" class="ghost-btn sm" id="ecListFold" title="고객 목록 숨기기">«</button>
-    <span style="flex:1"></span>
-    <button type="button" class="ghost-btn sm" id="ecOpenBtn" title="고객 대화방을 세무사님이 먼저 엽니다 — 고객은 홈페이지 이음챗에서 같은 이름·번호로 본인 확인을 하면 이 방으로 들어옵니다">방 열기</button>
+    <!-- [2026-12-16] 세무사님 「<방 열기>를 <방 생성>으로 변경하고, <QR 보이기>를 <QR 생성>으로 변경하여 <방 생성>바로 우측에 배치하고, 새글확인버튼과 함께 3개의 버튼을 좌측정렬하라. <쓰임>버튼의 기능은 설정탭으로 보내라」 -->
+    <button type="button" class="ghost-btn sm" id="ecOpenBtn" title="고객 대화방을 세무사님이 먼저 엽니다 — 고객은 홈페이지 이음챗에서 같은 이름·번호로 본인 확인을 하면 이 방으로 들어옵니다">방 생성</button>
+    <button type="button" class="ghost-btn sm" id="ecDropBtn" disabled title="열려 있는 고객 방을 목록에서 없앱니다 — 대화는 시트 「이음챗_지운방」·「이음챗_지운글」 탭으로 옮겨 둡니다(받은 파일·사건·고객관리는 그대로). 고객 방을 열면 눌립니다">방 삭제</button>   <!-- [2026-12-16] 세무사님 「<방 지우기>버튼도 <방 삭제>로 변경하여 <방 생성>과 같은 줄에」 → 「바꾸고 커푸배」 -->
+    <button type="button" class="ghost-btn sm" id="ecQr" title="고객이 휴대폰으로 찍어 들어오는 그림">QR 생성</button>
     <button type="button" class="ghost-btn sm" id="ecReload" title="새 글 확인">↻</button>
-    <button type="button" class="ghost-btn sm" id="ecQr" title="고객이 휴대폰으로 찍어 들어오는 그림">QR 보이기</button>
-    <button type="button" class="ghost-btn sm" id="ecStats" title="이음챗이 얼마나 쓰이는지">쓰임</button>
+    <span style="flex:1"></span>
   </div>
   <div class="ec-wrap" id="ecWrap">
     <div class="ec-rooms" id="ecRooms"><div class="ec-empty">불러오는 중…</div></div>
@@ -68293,8 +68294,8 @@ function bizAdjCalc(i) {
       EC_.loaded = true;
       ecEl_('ecReload').addEventListener('click', function(){ ecLoadRooms_(false); if (EC_.pid) ecLoadRoom_(EC_.pid, false); });
       ecEl_('ecOpenBtn').addEventListener('click', function(){ ecShowOpen_(); });
+      ecEl_('ecDropBtn').addEventListener('click', ecDropFor_);
       ecEl_('ecQr').addEventListener('click', ecShowQr_);
-      ecEl_('ecStats').addEventListener('click', ecShowStats_);
       ecEl_('ecBack').addEventListener('click', function(){ ecEl_('ecWrap').classList.remove('open'); });
       (function(){ // [2026.12.03] 왼쪽 고객 목록 숨기기·다시 열기(이 기기에 기억)
         var b = ecEl_('ecListFold'), K = 'ecListHidden';
@@ -68381,7 +68382,7 @@ function bizAdjCalc(i) {
   }
   function ecDrawRooms_(){
     var box = ecEl_('ecRooms');
-    if (!EC_.rooms.length){ box.innerHTML = '<div class="ec-empty">아직 들어온 고객이 없습니다.<br>고객은 홈페이지 맨 위 「이음챗」으로 들어옵니다.<br>맨 위 「방 열기」로 먼저 여실 수도 있습니다.</div>'; return; }
+    if (!EC_.rooms.length){ box.innerHTML = '<div class="ec-empty">아직 들어온 고객이 없습니다.<br>고객은 홈페이지 맨 위 「이음챗」으로 들어옵니다.<br>맨 위 「방 생성」으로 먼저 여실 수도 있습니다.</div>'; return; }
     box.innerHTML = EC_.rooms.map(function(r){
       var tag = r.isNew ? '<span class="ec-chip new">새 문의</span>' : r.cases.length === 1 ? '<span class="ec-chip cs" title="' + ecEsc_(r.cases[0].name) + '">' + ecEsc_(r.cases[0].name) + '</span>' : r.cases.length > 1 ? '<span class="ec-chip">사건 ' + r.cases.length + '건</span>' : '';
       if (r.bk) tag += '<span class="ec-chip" title="기장 거래처 관계자 — 이 방으로 온 파일은 그 거래처 기간 폴더로 갑니다">' + ecEsc_(r.bk) + '</span>'; // [2026-12-08] 기장대행 × 이음챗
@@ -68459,6 +68460,7 @@ function bizAdjCalc(i) {
     ecEl_('ecTop').innerHTML = '<button type="button" class="ghost-btn sm ec-back" id="ecBack">목록</button><span class="ph">' + (hid ? '머리줄 「»」를 눌러 고객 목록을 열고 고객을 고르세요.' : '왼쪽에서 고객을 고르세요.') + '</span>';
     ecEl_('ecBack').addEventListener('click', function(){ ecEl_('ecWrap').classList.remove('open'); });
     ecEl_('ecList').innerHTML = '';
+    ecDropSync_();
   }
   window.ecRoomLoading_ = function(){ return !!(EC_.pid && EC_.busy && !(EC_.data && EC_.data.room && EC_.data.room.pid === EC_.pid)); };
   window.ecShowCase_ = function(cid){
@@ -68471,8 +68473,10 @@ function bizAdjCalc(i) {
     if (room.pid === EC_.pid){ if (EC_.data) ecDrawRoom_(); return; }
     ecOpen_(room.pid);
   };
+  // 맨 위 「방 삭제」는 고객 방이 열려 있을 때만 눌린다
+  function ecDropSync_(){ var b = ecEl_('ecDropBtn'); if (b) b.disabled = !(EC_.pid && EC_.data && EC_.data.room && EC_.data.room.pid === EC_.pid); }
   function ecDrawRoom_(){
-    var d = EC_.data, rm = d.room, top = ecEl_('ecTop');
+    var d = EC_.data, rm = d.room, top = ecEl_('ecTop'); ecDropSync_();
     top.innerHTML = '<button type="button" class="ghost-btn sm ec-back" id="ecBack2">목록</button><span class="who">' + ecEsc_(rm.name) + '</span>' +
       '<button type="button" class="ph" id="ecPh" title="이 대화방에 붙은 번호 — 고객이 쓰지 않는 옛 번호를 떼거나 새 번호를 더합니다">' + ecEsc_(rm.phone || '번호 없음') + ((rm.phones || []).length > 1 ? ' 외 ' + (rm.phones.length - 1) : '') + '</button>' +   // [2026-11-30 옛 번호 구멍 막기] 지금 쓰는 번호 하나만 보이고, 누르면 번호 창
       (rm.pre ? '<span class="ec-chip pre" title="세무사님이 먼저 연 방 — 고객이 홈페이지 이음챗에서 이 이름·번호로 본인 확인을 하면 이 방으로 들어옵니다">아직 안 들어옴</span>' +
@@ -68493,8 +68497,7 @@ function bizAdjCalc(i) {
       '<button type="button" class="ghost-btn sm" id="ecDocReq" title="이 고객 사건의 요청자료를 골라 서류를 보내 달라는 글을 입력칸에 넣습니다(보내기는 직접)">서류 요청</button>' +   // [2026-12-01 나1] 세무사님 「서류 요청을 이음챗 글로. 이것도 구현하자」   // [2026-11-30] 「고객 화면」 전환 단추는 걷음(실제 고객 화면과 같지 않아서 — 세무사님)
       '<button type="button" class="ghost-btn sm" id="ecQuick" title="자주 쓰는 답을 써 두었다가 골라 입력칸에 넣습니다(보내기 전에 고칠 수 있음)">대답 초안</button>' +   // [2026-11-30] 입력칸 옆 「자주 쓰는 답」을 윗줄로 옮기고 이름을 「대답 초안」으로 — 입력칸이 좁아지던 것
       '<button type="button" class="ghost-btn sm" id="ecMoBook" title="예약·상담 화면을 열고 이 고객의 이름·번호를 넣어 둡니다">예약 잡기</button>' +
-      '<button type="button" class="ghost-btn sm" id="ecMoCut" title="이 고객이 다음에 들어올 때 휴대폰 확인(인증번호)을 다시 하게 합니다 — 대화는 그대로 남습니다">확인 끊기</button>' +
-      '<button type="button" class="ghost-btn sm ec-faint" id="ecMoDrop" title="잘못 열리거나 겹친 방을 목록에서 없앱니다 — 대화는 시트 「이음챗_지운방」·「이음챗_지운글」 탭으로 옮겨 둡니다(받은 파일·사건·고객관리는 그대로)">방 지우기</button>';   // [2026-12-16] 세무사님 「방지우기단추 만들고 커푸배」   // [2026-11-30] 「⋯」 창 안에 있던 둘을 밖으로 꺼냄
+      '<button type="button" class="ghost-btn sm" id="ecMoCut" title="이 고객이 다음에 들어올 때 휴대폰 확인(인증번호)을 다시 하게 합니다 — 대화는 그대로 남습니다">확인 끊기</button>';
     ecEl_('ecBack2').addEventListener('click', function(){ ecEl_('ecWrap').classList.remove('open'); });
     ecEl_('ecMode').addEventListener('click', function(){ EC_.cust = !EC_.cust; ecDrawRoom_(); var l = ecEl_('ecList'); l.scrollTop = l.scrollHeight; });
     ecEl_('ecNewWin').addEventListener('click', function(){ var w = window.open(location.pathname + '?v=eumchat:' + encodeURIComponent(EC_.pid), 'nxEum_' + EC_.pid, 'width=560,height=900'); if (!w) showToast('새 창이 막혔습니다 — 브라우저 주소줄의 팝업 허용을 눌러 주세요.', 'error'); else { try { w.focus(); } catch (e) {} } });
@@ -68510,7 +68513,6 @@ function bizAdjCalc(i) {
     if (ecEl_('ecNoReply')) ecEl_('ecNoReply').addEventListener('click', function(){ var pid = EC_.pid; ecAdm_('noReply', { pid: pid }).then(function(){ showToast('기다림 표시를 걷었습니다.', 'success'); ecLoadRoom_(pid, true); ecLoadRooms_(true); }).catch(function(e){ showToast(nxErrText_(e), 'error'); }); });
     ecEl_('ecMoBook').addEventListener('click', ecBookFor_);
     ecEl_('ecMoCut').addEventListener('click', ecCutFor_);
-    ecEl_('ecMoDrop').addEventListener('click', ecDropFor_);
     ecEl_('ecPh').addEventListener('click', ecShowPhones_);
     Array.prototype.forEach.call(top.querySelectorAll('[data-case]'), function(b){ b.addEventListener('click', function(){
       var cid = b.getAttribute('data-case');
@@ -68706,10 +68708,9 @@ function bizAdjCalc(i) {
   function ecSheet_(html, kind){ ecEl_('ecSheet').innerHTML = html; ecEl_('ecVeil').hidden = false; EC_.sheet = kind || ''; ecHeadSync_(); var c = ecEl_('ecSheetClose'); if (c) c.addEventListener('click', ecCloseSheet_); }
   function ecCloseSheet_(){ ecEl_('ecVeil').hidden = true; ecEl_('ecSheet').innerHTML = ''; EC_.sheet = ''; ecHeadSync_(); }
   function ecHeadSync_(){
-    var q = ecEl_('ecQr'), s = ecEl_('ecStats'), o = ecEl_('ecOpenBtn');
-    if (o) { o.textContent = EC_.sheet === 'open' ? '감추기' : '방 열기'; }
-    if (q) { q.textContent = EC_.sheet === 'qr' ? 'QR 감추기' : 'QR 보이기'; q.title = EC_.sheet === 'qr' ? 'QR 그림을 닫습니다' : '고객이 휴대폰으로 찍어 들어오는 그림'; }
-    if (s) { s.textContent = EC_.sheet === 'stats' ? '감추기' : '쓰임'; s.title = EC_.sheet === 'stats' ? '쓰임 표를 닫습니다' : '이음챗이 얼마나 쓰이는지'; }
+    var q = ecEl_('ecQr'), o = ecEl_('ecOpenBtn');
+    if (o) { o.textContent = EC_.sheet === 'open' ? '감추기' : '방 생성'; }
+    if (q) { q.textContent = EC_.sheet === 'qr' ? 'QR 감추기' : 'QR 생성'; q.title = EC_.sheet === 'qr' ? 'QR 그림을 닫습니다' : '고객이 휴대폰으로 찍어 들어오는 그림'; }
   }
   var EC_CLOSE_ = '<div class="row"><button type="button" class="ghost-btn sm" id="ecSheetClose">닫기</button></div>';
   function ecAllCases_(){ // 진행 중인 사건 목록(이미 받아 둔 것을 씀)
@@ -68829,20 +68830,21 @@ function bizAdjCalc(i) {
     var rm = EC_.data.room, pid = EC_.pid;
     nxConfirm_(rm.name + ' 님이 기억해 둔 확인을 지웁니다. 다음에 들어오실 때 문자 확인을 다시 하게 됩니다. 대화는 그대로 남습니다.').then(function(ok){ if (!ok) return; ecAdm_('cut', { pid: pid }).then(function(r){ showToast('확인을 끊었습니다(기기 ' + r.cut + '대).', 'success'); }).catch(function(e){ showToast(nxErrText_(e), 'error'); }); });
   }
-  // [2026-12-16] 방 지우기 — 세무사님 「합치지 않고 없애는 방법은?」 → 「방지우기단추 만들고 커푸배」.
+  // [2026-12-16] 방 삭제(처음 이름 「방 지우기」, 방 머리 → 맨 위 줄로 옮김) — 세무사님 「합치지 않고 없애는 방법은?」 → 「방지우기단추 만들고 커푸배」.
   //   서버가 방 줄·글을 「이음챗_지운방」·「이음챗_지운글」 탭으로 옮기고 기기표를 지운다. 받은 파일·사건·고객관리는 그대로.
   function ecDropFor_(){
-    var rm = EC_.data.room, pid = EC_.pid, b = ecEl_('ecMoDrop'), n = (EC_.data.list || []).filter(function(m){ return !m.live && !m.pend; }).length;
+    if (!(EC_.pid && EC_.data && EC_.data.room)) { showToast('지울 고객 방을 먼저 여세요.', 'warning'); return; }
+    var rm = EC_.data.room, pid = EC_.pid, b = ecEl_('ecDropBtn'), n = (EC_.data.list || []).filter(function(m){ return !m.live && !m.pend; }).length;
     var msg = rm.name + ' 님 방을 목록에서 지웁니다.' + (n ? ' 주고받은 글 ' + n + '개는 시트 「이음챗_지운글」 탭으로 옮겨 둡니다.' : ' 주고받은 글은 없습니다.') +
       (rm.isNew ? '' : ' 이 방은 고객관리에 이어진 방입니다(고객관리·사건은 그대로 둡니다).') + ' 받은 파일은 드라이브에 그대로 남습니다. 이 휴대폰으로 다시 들어오면 휴대폰 확인부터 새로 하고 새 방이 생깁니다.';
-    nxConfirm_(msg, '방 지우기').then(function(ok){
+    nxConfirm_(msg, '방 삭제').then(function(ok){
       if (!ok) return; if (b) b.disabled = true;
       ecAdm_('drop', { pid: pid }).then(function(r){
-        showToast('「' + (r.name || rm.name) + '」 방을 지웠습니다' + (r.msgs ? ' — 글 ' + r.msgs + '개는 시트 「이음챗_지운글」 탭에' : '') + '.', 'success');
+        showToast('「' + (r.name || rm.name) + '」 방을 삭제했습니다' + (r.msgs ? ' — 글 ' + r.msgs + '개는 시트 「이음챗_지운글」 탭에' : '') + '.', 'success');
         EC_.rooms = (EC_.rooms || []).filter(function(x){ return x.pid !== pid; }); ecLc_('rooms', { rooms: EC_.rooms });
-        if (EC_.pid === pid) ecCloseRoom_();
+        if (EC_.pid === pid) ecCloseRoom_(); else ecDropSync_();
         ecLoadRooms_(true);
-      }).catch(function(e){ if (b) b.disabled = false; showToast(nxErrText_(e), 'error'); });
+      }).catch(function(e){ ecDropSync_(); showToast(nxErrText_(e), 'error'); });
     });
   }
   // 대답 초안(옛 이름 「자주 쓰는 답」) — 세무사님이 써 두신 글. 고르면 입력칸에 들어갈 뿐, 보내기는 세무사님이 누르신다.
@@ -68958,14 +68960,7 @@ function bizAdjCalc(i) {
     g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = '#000';
     for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) if (rows[y].charAt(x) === '1') g.fillRect(pad + x * u, pad + y * u, u, u);
   }
-  function ecShowStats_(){
-    if (EC_.sheet === 'stats') { ecCloseSheet_(); return; }
-    ecAdm_('stats', {}).then(function(r){
-      // [2026-11-30] 머리 두 줄 — 윗줄 고객/넥스/문자, 아랫줄 글·파일/글·파일/알림·확인(한 줄에 여섯 이름을 넣으면 좁은 화면에서 서로 겹침)
-      ecSheet_('<h3>이음챗 쓰임</h3><div class="ec-meta" style="margin-bottom:6px">대화방 ' + r.rooms + '개(새 문의 ' + r.newRooms + '개' + (r.openedByT ? ' · 세무사님이 연 방 ' + r.openedByT + '개, 그중 아직 안 들어옴 ' + Number(r.preRooms || 0) + '개' : '') + ')</div><table class="ec-tbl g2"><thead><tr><th rowspan="2" class="mo">달</th><th colspan="2" class="gl">고객</th><th colspan="2" class="gl">넥스</th><th colspan="2" class="gl">문자</th><th rowspan="2" class="gl" title="바탕화면 이음챗(앱)으로 들어온 고객 수">앱</th></tr><tr><th class="gl">글</th><th>파일</th><th class="gl">글</th><th>파일</th><th class="gl">알림</th><th>확인</th></tr></thead><tbody>' +
-        (r.months || []).map(function(m){ return '<tr><td>' + ecEsc_(String(m.month).slice(0, 4) + '-' + String(m.month).slice(4)) + '</td><td class="gl">' + Number(m.고객글 || 0) + '</td><td>' + Number(m.고객파일 || 0) + '</td><td class="gl">' + Number(m.세무사님글 || 0) + '</td><td>' + Number(m.세무사님파일 || 0) + '</td><td class="gl">' + Number(m.알림문자 || 0) + '</td><td>' + Number(m.확인문자 || 0) + '</td><td class="gl">' + Number(m.앱으로들어옴 || 0) + '</td></tr>'; }).join('') + '</tbody></table><div class="ec-meta" style="margin-top:4px">앱 = 그달 바탕화면 이음챗(앱)으로 들어온 고객 수</div>', 'stats');
-    }).catch(function(e){ showToast(nxErrText_(e), 'error'); });
-  }
+  // [2026-12-16] 「쓰임」 표는 설정 › 시스템 관리 「💬 이음챗 쓰임」 카드로 옮김(settings.html)
   // 사건 화면의 「고객 대화」 줄이 부르는 길 — 그 방을 바로 연다
   function nxEumOpenRoom_(pid){ window.nxEumWant_ = pid; if (typeof goToView_ === 'function') goToView_('eumchat'); }
 
@@ -69089,7 +69084,7 @@ function bizAdjCalc(i) {
     if (EC_.sheet === 'open' && !pre) { ecCloseSheet_(); return; }
     pre = pre || {};
     var pick = { id: pre.clientId || '', name: pre.name || '' };
-    ecSheet_('<h3>고객 대화방 열기</h3>' +
+    ecSheet_('<h3>고객 대화방 생성</h3>' +
       '<label>고객관리에서 찾기</label><div class="row" style="margin-top:4px"><input type="text" id="ecOpQ" maxlength="20" style="max-width:none" placeholder="이름이나 번호 일부"></div><div class="ec-oplist" id="ecOpList"></div>' +
       '<label>이름</label><div class="row" style="margin-top:4px"><input type="text" id="ecOpName" maxlength="20" style="max-width:none" placeholder="고객 성함"></div>' +
       '<label>휴대폰</label><div class="row" style="margin-top:4px"><input type="text" id="ecOpPh" inputmode="tel" maxlength="13" placeholder="010-0000-0000"></div>' +
@@ -70128,6 +70123,13 @@ function bizAdjCalc(i) {
       <div style="display:flex; flex-wrap:wrap; gap:6px;"><button type="button" class="ghost-btn" id="stBtnReplyStat">성적 보기</button></div>
       <div id="stReplyStatOut" style="margin-top:8px;"></div>
     </div>
+    <!-- [2026-12-16] 세무사님 「<쓰임>버튼의 기능은 설정탭으로 보내라」 — 이음챗 맨 위 「쓰임」 단추를 걷고 그 표를 여기로(서버 eum_admin stats 그대로, 0원) -->
+    <div class="card" data-sttab="2" id="stEumStatCard">
+      <h3>💬 이음챗 쓰임</h3>
+      <div class="nx-help">이음챗이 달마다 얼마나 쓰이는지 봅니다 — 고객·넥스가 보낸 글과 파일, 고객에게 간 알림·확인 문자, 바탕화면 이음챗(앱)으로 들어온 고객 수.</div>
+      <div style="display:flex; flex-wrap:wrap; gap:6px;"><button type="button" class="ghost-btn" id="stBtnEumStat">쓰임 보기</button></div>
+      <div id="stEumStatOut" style="margin-top:8px; overflow-x:auto;"></div>
+    </div>
     <!-- [2026-12-01 📊 무료 몫] 세무사님 「무료 용량에 여유가 있을 경우 다른 기능까지 추가로 반영할 지 여부도 판단해야 하기 때문이다」 — 서비스마다 남은 몫·흐름·더 얹을 크기, 70%·90% 알림 -->
     <div class="card" data-sttab="2" id="stUsageCard">
       <h3>📊 무료 몫</h3>
@@ -71007,6 +71009,22 @@ function bizAdjCalc(i) {
       };
       b.addEventListener('click', function(){ load('uw_status', '📊 무료 몫을 불러오는 중…'); });
       br.addEventListener('click', function(){ load('uw_run', '📊 지금 재는 중(비용 0, 30초 안팎)…'); });
+    })();
+    // [2026-12-16] 💬 이음챗 쓰임 — 이음챗 화면 맨 위 「쓰임」 단추에서 옮김(서버 eum_admin stats, 0원). 표 모양은 이음챗 화면 꾸밈(.ec-tbl.g2) 그대로
+    (function(){
+      var b = document.getElementById('stBtnEumStat'), out = document.getElementById('stEumStatOut'); if (!b || !out) return;
+      b.addEventListener('click', function(){
+        out.textContent = '이음챗 쓰임을 불러오는 중…'; b.disabled = true;
+        callGas('eum_admin', { op: 'stats' }).then(function(r){
+          b.disabled = false;
+          if (!r || (r.error && !r.success)) throw new Error((r && r.error) || '응답 없음');
+          var n = function(v){ return Number(v || 0); };
+          out.innerHTML = '<div style="font-size:12.5px; margin-bottom:6px;">대화방 ' + n(r.rooms) + '개(새 문의 ' + n(r.newRooms) + '개' + (r.openedByT ? ' · 세무사님이 연 방 ' + n(r.openedByT) + '개, 그중 아직 안 들어옴 ' + n(r.preRooms) + '개' : '') + ')</div>'
+            + '<table class="ec-tbl g2"><thead><tr><th rowspan="2" class="mo">달</th><th colspan="2" class="gl">고객</th><th colspan="2" class="gl">넥스</th><th colspan="2" class="gl">문자</th><th rowspan="2" class="gl" title="바탕화면 이음챗(앱)으로 들어온 고객 수">앱</th></tr><tr><th class="gl">글</th><th>파일</th><th class="gl">글</th><th>파일</th><th class="gl">알림</th><th>확인</th></tr></thead><tbody>'
+            + (r.months || []).map(function(m){ return '<tr><td>' + escapeHtml(String(m.month).slice(0, 4) + '-' + String(m.month).slice(4)) + '</td><td class="gl">' + n(m.고객글) + '</td><td>' + n(m.고객파일) + '</td><td class="gl">' + n(m.세무사님글) + '</td><td>' + n(m.세무사님파일) + '</td><td class="gl">' + n(m.알림문자) + '</td><td>' + n(m.확인문자) + '</td><td class="gl">' + n(m.앱으로들어옴) + '</td></tr>'; }).join('')
+            + '</tbody></table><div style="font-size:12px; color:var(--muted); margin-top:4px;">앱 = 그달 바탕화면 이음챗(앱)으로 들어온 고객 수</div>';
+        }).catch(function(err){ b.disabled = false; out.textContent = '쓰임을 불러오지 못했습니다: ' + (err && err.message ? err.message : err); });
+      });
     })();
     // [2026.11.28 채팅 기조 8절 ⑥] 💬 넥스 답 성적 — 서버 ai_reply_stats(2주 안에 바뀐 대화의 지난 7일 새 답 stat만 모음, 0원)
     (function(){
@@ -72467,7 +72485,7 @@ function bizAdjCalc(i) {
         <li><b>세무대리인 칸·명단</b>: 설정 › 기본 › 세무대리인 정보에 넣어 두시면 한 번으로 끝납니다(생년월일은 YYYYMMDD).</li>
         <li><b>그 밖의 칸</b>(조사기간·제출처 등): 세무사님이 문서에 적습니다 — 고객은 이 칸을 적을 수 없습니다.</li>
       </ul>
-      <p><b>③ 고객 이음챗 방</b> — 서명은 고객의 이음챗 방으로 갑니다. 방이 없으면 이음챗 「방 열기」·사건 화면 「고객 대화」 줄·고객관리 카드 「이음챗」에서 먼저 엽니다(<a href="#help-eumchat">💬 이음챗</a>).</p>
+      <p><b>③ 고객 이음챗 방</b> — 서명은 고객의 이음챗 방으로 갑니다. 방이 없으면 이음챗 「방 생성」·사건 화면 「고객 대화」 줄·고객관리 카드 「이음챗」에서 먼저 엽니다(<a href="#help-eumchat">💬 이음챗</a>).</p>
       <p><b>④ 서명 받기</b> — 문서를 연 채 아이콘 줄 맨 끝 <b>⬇ 파일로 저장</b> → <b>✍ 이음챗으로 서명 받기</b>. 누르는 즉시 나가지 않고 아래 차례를 지납니다.</p>
       <ol>
         <li>확인 창 — 「취소」면 아무것도 나가지 않습니다.</li>
@@ -72560,9 +72578,9 @@ function bizAdjCalc(i) {
         <li><b>고객에게 저절로 나가는 글은 하나뿐</b>입니다 — 파일을 받고 10분 조용하면 「보내 주신 ○○ 잘 받았습니다」. 그사이 세무사님이 답하시면 나가지 않습니다.</li>
         <li><b>알림 문자</b>: 세무사님 글은 3분 뒤(더 쓰시면 묶어서) 글 앞머리와 함께 문자로 알립니다. 고객이 보고 있으면 안 보내고, 밤 9시~아침 8시 글은 아침에 보냅니다. 문자에 주소는 넣지 않습니다.</li>
         <li><b>이음챗에서 사건을 만들거나 이미 있는 사건에 이으려면</b>: 그 방 머리의 「사건생성」(진행 중인 사건이 이미 이어진 방에는 이 단추가 없습니다 — 같은 분의 다른 일은 작업관리 「새 사건」으로 만들고, 방 머리 사건 꼬리표로 고릅니다) → 세목·업무유형·기준일·의뢰 요약을 적고 「사건 만들기」. 새 문의 방이면 같은 창에서 고객관리에도 올립니다(같은 번호의 고객이 있으면 그분으로 고를 수 있음). 사건 없이 받아 둔 고객 파일이 있으면 사건을 만든 뒤 목록을 보여 드리고, 「확인」을 누르시면 그 사건 「제출자료」로 옮깁니다. 나머지(납세자·처리시한 등)는 작업관리 사건 카드에서 고칩니다. 그 고객에게 진행 중인 사건이 있으면(새 문의 방이면 고객관리의 같은 이름·같은 번호 분의 사건까지) 창을 여는 즉시 맨 위에 보이고, 「이 사건으로 잇기」·「받은 파일을 이 사건으로」로 새 사건 없이 이을 수 있습니다(고객관리에 「홍길동,김영희」처럼 여러 분을 한 줄에 적은 경우 그 가운데 한 분과 이름이 같으면, 이 분을 새 고객으로 올려 그 사건의 공동 의뢰인으로 잇습니다). 그래도 창 아래 「사건 만들기」를 누르시면 한 번 더 묻습니다(깜빡하고 같은 사건을 또 만들지 않게).</li>
-        <li><b>방 지우기</b>: 잘못 열리거나 겹친 방은 그 방 머리의 「방 지우기」로 목록에서 없앱니다. 주고받은 글은 지우지 않고 고객 창구 시트의 「이음챗_지운방」·「이음챗_지운글」 탭으로 옮겨 둡니다. 받은 파일·사건·고객관리는 그대로입니다. 같은 휴대폰으로 다시 들어오면 휴대폰 확인부터 새로 하고 새 방이 생깁니다. 같은 분이 이름을 달리 적어 방이 둘이면 지우지 말고 「그 방과 합치기」를 누르세요.</li>
+        <li><b>방 삭제</b>: 잘못 열리거나 겹친 방은 그 방을 연 채 이음챗 맨 위 「방 삭제」로 목록에서 없앱니다. 주고받은 글은 지우지 않고 고객 창구 시트의 「이음챗_지운방」·「이음챗_지운글」 탭으로 옮겨 둡니다. 받은 파일·사건·고객관리는 그대로입니다. 같은 휴대폰으로 다시 들어오면 휴대폰 확인부터 새로 하고 새 방이 생깁니다. 같은 분이 이름을 달리 적어 방이 둘이면 지우지 말고 「그 방과 합치기」를 누르세요.</li>
         <li><b>왼쪽 고객 목록을 숨기려면</b>: 이음챗 이름 옆 「«」를 누르면 목록이 숨고 대화방이 넓어집니다. 「»」를 누르면 다시 열립니다(이 기기에 기억). 휴대폰처럼 좁은 화면은 목록·대화방을 번갈아 보므로 이 단추가 없습니다.</li>
-        <li><b>방을 먼저 열려면</b>: 이음챗 화면 맨 위 「방 열기」(고객관리에서 찾거나 이름·휴대폰을 적음), 사건 화면 「고객 대화(이음챗)」 줄의 「○○ 방 열기」, 고객관리 카드의 「이음챗」 — 셋 다 같습니다. 그 고객 방이 이미 있으면 그 방이 열립니다. 고객은 홈페이지 이음챗에서 <b>같은 이름과 같은 번호</b>로 본인 확인을 하면 이 방으로 들어와 남겨 두신 글을 봅니다. 방을 열면 곧바로 그 번호로 「netax.kr/chat 에서 성함과 이 휴대폰 번호로 들어오시라」는 <b>안내 문자</b>가 갑니다(밤 9시~아침 8시면 아침 8시 뒤에). 고객이 들어오기 전에는 목록에 「아직 안 들어옴」이 붙고, 방 머리 「안내 문자」 단추에 보낸 때가 보이며 눌러 다시 보낼 수 있습니다. 그사이 쓰신 글은 들어오자마자 봅니다.</li>
+        <li><b>방을 먼저 열려면</b>: 이음챗 화면 맨 위 「방 생성」(고객관리에서 찾거나 이름·휴대폰을 적음), 사건 화면 「고객 대화(이음챗)」 줄의 「○○ 방 열기」, 고객관리 카드의 「이음챗」 — 셋 다 같습니다. 그 고객 방이 이미 있으면 그 방이 열립니다. 고객은 홈페이지 이음챗에서 <b>같은 이름과 같은 번호</b>로 본인 확인을 하면 이 방으로 들어와 남겨 두신 글을 봅니다. 방을 열면 곧바로 그 번호로 「netax.kr/chat 에서 성함과 이 휴대폰 번호로 들어오시라」는 <b>안내 문자</b>가 갑니다(밤 9시~아침 8시면 아침 8시 뒤에). 고객이 들어오기 전에는 목록에 「아직 안 들어옴」이 붙고, 방 머리 「안내 문자」 단추에 보낸 때가 보이며 눌러 다시 보낼 수 있습니다. 그사이 쓰신 글은 들어오자마자 봅니다.</li>
         <li><b>새 문의</b>: 고객관리에 없는 번호이거나, 번호는 같은데 이름을 달리 적고 들어온 분입니다. 「새 고객으로 올리기」(가족이면 그 사건의 공동 의뢰인으로 잇기) 또는 「이미 있는 고객 본인」. 같은 번호의 방·고객이 이미 있으면 그 줄에 알려 주고, 같은 분이면 「그 방과 합치기」·「그분으로 잇기」로 바로 합칩니다.</li>
         <li><b>본인 확인</b>: 번호만 맞아서는 그 방이 열리지 않고 <b>이름까지 맞아야</b> 열립니다(해지한 번호를 다른 사람이 받아도 지난 대화를 못 봅니다). 30일 동안 이음챗을 열지 않은 기기는 본인 확인을 다시 합니다.</li>
         <li><b>고객이 번호를 바꾸면</b>: 대화방 윗줄의 <b>번호</b>를 누릅니다 — 「고객이 알려 온 새 번호」를 더하고, 쓰지 않는 옛 번호는 「떼기」. 알림 문자는 마지막으로 확인(또는 더한) 번호로 갑니다. 고객관리의 전화번호는 바뀌지 않습니다.</li>
@@ -72581,7 +72599,7 @@ function bizAdjCalc(i) {
         <li><b>넥스에게 시키기</b>: 「홍길동 이음챗 뭐라고 했어?」·「답 초안 써 줘」·「상담 요약으로 정리해」 — 넥스는 대화를 읽고, 답 초안은 카드 [실행]으로 그 방 입력칸에 넣으며(보내기는 세무사님), 상담 요약은 카드 [실행]으로 사건 의뢰서 맨 앞 「상담기록(날짜 · 이음챗)」에 남깁니다. 넥스는 고객에게 직접 보내지 못합니다.</li>
         <li><b>서명 요청</b>: 보고서 탭에서 수임계약서·위임장을 「✍ 이음챗으로 서명 받기」로 보내면, 고객 휴대폰에는 「서명하기」 카드가, 세무사님 화면에는 그 글 아래 작은 줄이 붙습니다 — 서명 전에는 「요청 거두기」, 서명 뒤에는 「서명본 열기」(차례는 <a href="#help-esign">✍ 계약서·위임장 서명 받기</a>).</li>
         <li><b>고객 화면</b>: 대화방 윗줄 「고객 화면」을 누르면 그 고객 휴대폰에 보이는 모양(휴대폰 폭·색·말풍선·서명 카드·파일 「열기」) 그대로 봅니다. 세무사님께만 보이는 줄(사건 꼬리표 등)은 빠지고, 보기만 하므로 쓰기·파일 보내기는 잠깁니다. 「넥스 화면」으로 돌아옵니다.</li>
-        <li>「QR 보이기」는 마주 앉은 고객이 휴대폰으로 찍어 들어오게 합니다(열려 있는 동안 단추가 「QR 감추기」로 바뀌고, 그것을 누르면 닫힙니다).</li>
+        <li>「QR 생성」은 마주 앉은 고객이 휴대폰으로 찍어 들어오게 합니다(열려 있는 동안 단추가 「QR 감추기」로 바뀌고, 그것을 누르면 닫힙니다).</li>
       </ul>
     </section>
 

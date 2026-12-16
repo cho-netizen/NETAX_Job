@@ -418,6 +418,13 @@
       <div style="display:flex; flex-wrap:wrap; gap:6px;"><button type="button" class="ghost-btn" id="stBtnReplyStat">성적 보기</button></div>
       <div id="stReplyStatOut" style="margin-top:8px;"></div>
     </div>
+    <!-- [2026-12-16] 세무사님 「<쓰임>버튼의 기능은 설정탭으로 보내라」 — 이음챗 맨 위 「쓰임」 단추를 걷고 그 표를 여기로(서버 eum_admin stats 그대로, 0원) -->
+    <div class="card" data-sttab="2" id="stEumStatCard">
+      <h3>💬 이음챗 쓰임</h3>
+      <div class="nx-help">이음챗이 달마다 얼마나 쓰이는지 봅니다 — 고객·넥스가 보낸 글과 파일, 고객에게 간 알림·확인 문자, 바탕화면 이음챗(앱)으로 들어온 고객 수.</div>
+      <div style="display:flex; flex-wrap:wrap; gap:6px;"><button type="button" class="ghost-btn" id="stBtnEumStat">쓰임 보기</button></div>
+      <div id="stEumStatOut" style="margin-top:8px; overflow-x:auto;"></div>
+    </div>
     <!-- [2026-12-01 📊 무료 몫] 세무사님 「무료 용량에 여유가 있을 경우 다른 기능까지 추가로 반영할 지 여부도 판단해야 하기 때문이다」 — 서비스마다 남은 몫·흐름·더 얹을 크기, 70%·90% 알림 -->
     <div class="card" data-sttab="2" id="stUsageCard">
       <h3>📊 무료 몫</h3>
@@ -1297,6 +1304,22 @@
       };
       b.addEventListener('click', function(){ load('uw_status', '📊 무료 몫을 불러오는 중…'); });
       br.addEventListener('click', function(){ load('uw_run', '📊 지금 재는 중(비용 0, 30초 안팎)…'); });
+    })();
+    // [2026-12-16] 💬 이음챗 쓰임 — 이음챗 화면 맨 위 「쓰임」 단추에서 옮김(서버 eum_admin stats, 0원). 표 모양은 이음챗 화면 꾸밈(.ec-tbl.g2) 그대로
+    (function(){
+      var b = document.getElementById('stBtnEumStat'), out = document.getElementById('stEumStatOut'); if (!b || !out) return;
+      b.addEventListener('click', function(){
+        out.textContent = '이음챗 쓰임을 불러오는 중…'; b.disabled = true;
+        callGas('eum_admin', { op: 'stats' }).then(function(r){
+          b.disabled = false;
+          if (!r || (r.error && !r.success)) throw new Error((r && r.error) || '응답 없음');
+          var n = function(v){ return Number(v || 0); };
+          out.innerHTML = '<div style="font-size:12.5px; margin-bottom:6px;">대화방 ' + n(r.rooms) + '개(새 문의 ' + n(r.newRooms) + '개' + (r.openedByT ? ' · 세무사님이 연 방 ' + n(r.openedByT) + '개, 그중 아직 안 들어옴 ' + n(r.preRooms) + '개' : '') + ')</div>'
+            + '<table class="ec-tbl g2"><thead><tr><th rowspan="2" class="mo">달</th><th colspan="2" class="gl">고객</th><th colspan="2" class="gl">넥스</th><th colspan="2" class="gl">문자</th><th rowspan="2" class="gl" title="바탕화면 이음챗(앱)으로 들어온 고객 수">앱</th></tr><tr><th class="gl">글</th><th>파일</th><th class="gl">글</th><th>파일</th><th class="gl">알림</th><th>확인</th></tr></thead><tbody>'
+            + (r.months || []).map(function(m){ return '<tr><td>' + escapeHtml(String(m.month).slice(0, 4) + '-' + String(m.month).slice(4)) + '</td><td class="gl">' + n(m.고객글) + '</td><td>' + n(m.고객파일) + '</td><td class="gl">' + n(m.세무사님글) + '</td><td>' + n(m.세무사님파일) + '</td><td class="gl">' + n(m.알림문자) + '</td><td>' + n(m.확인문자) + '</td><td class="gl">' + n(m.앱으로들어옴) + '</td></tr>'; }).join('')
+            + '</tbody></table><div style="font-size:12px; color:var(--muted); margin-top:4px;">앱 = 그달 바탕화면 이음챗(앱)으로 들어온 고객 수</div>';
+        }).catch(function(err){ b.disabled = false; out.textContent = '쓰임을 불러오지 못했습니다: ' + (err && err.message ? err.message : err); });
+      });
     })();
     // [2026.11.28 채팅 기조 8절 ⑥] 💬 넥스 답 성적 — 서버 ai_reply_stats(2주 안에 바뀐 대화의 지난 7일 새 답 stat만 모음, 0원)
     (function(){
