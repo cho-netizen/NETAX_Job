@@ -52,8 +52,8 @@ function ydk_nex_(input) {
     if (a === 'status') return ydkRemote_('ydk_status_', []);
     if (a === 'find') return ydk_find_(input.q);
     if (a === 'htx_upload') return ydk_htxUpload_(input);
-    if (a === 'plan') return ydk_plan_(input.caseId);
-    if (a === 'autorun') return ydk_autorun_(input.caseId, { dryRun: input.dryRun !== false, partial: !!input.partial, save: !!input.save, from: input.from });
+    if (a === 'plan') return ydk_plan_(input.caseId, { filingDate: input.filingDate });
+    if (a === 'autorun') return ydk_autorun_(input.caseId, { dryRun: input.dryRun !== false, partial: !!input.partial, save: !!input.save, from: input.from, filingDate: input.filingDate });
     if (YDK_NEX_ACTS_.indexOf(a) === -1) return { ok: false, error: '양도코리아 도구가 모르는 action: ' + a + ' (' + YDK_NEX_ACTS_.join('·') + ')' };
     if (a === 'start') return ydkRun_({ op: 'start' });
     var wl = ydkRun_({ op: 'windows' });
@@ -110,7 +110,8 @@ function ydkAssetBtn_(a, c) {
   return null;
 }
 function ydkDocOk_(r) { return !!(r && r.state === '확정' && r.v !== '' && r.v != null && r.src && (r.src.kind === '서류' || r.src.kind === '세무사님' || r.src.file)); }
-function ydk_plan_(caseId) {
+function ydk_plan_(caseId, popts) {
+  popts = popts || {};
   caseId = String(caseId || ''); if (!caseId) return { ok: false, error: 'caseId 가 필요' };
   var L, cs;
   try { L = ledgerLoad_(caseId); cs = ledgerCalcState_(caseId); } catch (e) { return { ok: false, error: '장부를 읽지 못함: ' + String(e && e.message || e).slice(0, 120) }; }
@@ -152,6 +153,7 @@ function ydk_plan_(caseId) {
       if (a.isUnregisteredTransfer != null) steps.push({ screen: scr, field: '등기여부', value: a.isUnregisteredTransfer ? '미등기' : '등기', how: 'open(text=값)', path: 'a' + ai + '.isUnregisteredTransfer' });
       if (a.isNonBusinessLand != null) steps.push({ screen: scr, field: '비사업용토지여부', value: a.isNonBusinessLand ? '예' : '아니오', how: '그 줄의 예·아니오(tap — find 자리)', path: 'a' + ai + '.isNonBusinessLand' });
       if (a.isOneHouseOneFamily != null) steps.push({ screen: scr, field: '비과세주택여부', value: a.isOneHouseOneFamily ? '1세대1주택 비과세' : '과세', how: 'pick', path: 'a' + ai + '.isOneHouseOneFamily' });
+      ydkFilingSteps_(steps, missing, scr, c, popts.filingDate);
     });
   });
   return { ok: true, caseId: caseId, steps: steps, missing: missing, gaps: cs.gaps || [],
@@ -163,6 +165,23 @@ function ydk_plan_(caseId) {
 //  · 넣기만 하고 저장은 opts.save 일 때만(저장 묻는 창은 손이 popup 으로 돌려줌) · 마감·전자신고 파일·지우기는 여기서 안 함(yangdo_press 카드 → 세무사님 [실행])
 //  · 주소 찾기·경비 명세처럼 따로 뜨는 창은 manual 로 남김(넥스가 화면 사전·read 로 마저 하거나 세무사님께) · missing 이 있으면 opts.partial 없이는 시작하지 않음
 //  · dryRun(기본 true) — 일감 목록만 돌려줌(손에 안 보냄)
+// [12-16] 신고 구분·신고일자·무신고가산세 감면 — 세무사님 「가산세 감면은 신고기한과 신고일이 정해지면 자동으로 정해지는 거지」 / 「양코가 자동이 아니면 넥스에 반영해야지」
+//  양도코리아는 신고일자를 넣어도 신고불성실 가산세 창 「④ 가산세 감면」이 「5.감면없음」 그대로이고 사람이 고르게 되어 있다(12-16 실제 창) → 넥스 계산기(transferFilingKindJS —
+//  국세기본법 §48②2호·3호라목, 신고기한은 §105①·§110①·§5①)로 정한 값을 넣는다. 신고일 = 지금 신고하는 날(넥스가 filingDate로 주거나 오늘). 납부일도 같은 날로 둔다.
+function ydkTodayKst_() { return String(Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd')).slice(0, 10); }
+function ydkFilingSteps_(steps, missing, scr, c, filingDate) {
+  var fd = String(filingDate || '').slice(0, 10) || ydkTodayKst_();
+  if (!c || !c.date) { missing.push({ screen: scr, field: '신고구분', path: 'c.date', why: '양도일이 없어 신고 구분·가산세 감면을 정하지 못함' }); return; }
+  var r;
+  try { r = getUiCalcEngine_().transferFilingKindJS({ transferDate: String(c.date).slice(0, 10), filingDate: fd, landPermitDate: c.landPermitDate || '' }); } catch (e) { r = { error: String(e && e.message || e).slice(0, 120) }; }
+  if (!r || r.error) { missing.push({ screen: scr, field: '신고구분', path: 'c.date', why: '신고 구분을 셈하지 못함: ' + (r && r.error || '') }); return; }
+  steps.push({ screen: scr, field: '신고구분', value: r.신고구분, how: 'radio', path: 'filing', note: '예정신고기한 ' + r.예정신고기한 + ' · 확정신고기한 ' + r.확정신고기한 + ' · 신고일 ' + fd });
+  steps.push({ screen: scr, field: '신고일자', value: fd, how: 'fill', path: 'filing.date' });
+  if (/기한후/.test(r.신고구분)) {
+    steps.push({ screen: scr, field: '가산세 감면', value: r.양코감면, how: 'penalty', path: 'filing.reduction', 감면율: r.감면율, 적용조문: r.적용조문, note: '양도코리아 「④ 가산세 감면」은 저절로 안 고름 — 넥스 계산 ' + (r.감면율 ? Math.round(r.감면율 * 100) + '% 감면' : '감면 없음') + '(' + r.적용조문 + ')' });
+    steps.push({ screen: scr, field: '납부일', value: fd, how: 'paylate', path: 'filing.paidDate', note: '납부지연 가산세 창 납부일 — 양도코리아는 납부일까지 셈(법 원문 2026.7.1부터 납부일 전날까지, 1일 차이 [세무사님 판단])' });
+  }
+}
 function ydkNorm_(s) { return String(s == null ? '' : s).replace(/[\s,\-.]/g, ''); }
 // 칸 이름이 그림 글자라 글자 읽기로 못 찾는 창의 자리 지도(12-16 실제 창에서 잼 — 창 안 자리, 창 963×691일 때만 씀)
 //  양도 「납세자 관리」: 칸 이름(성명·주민등록번호·전화번호 등)이 그림이라 fill(label)이 못 찾음 → 칸 가운데를 눌러(tap) 넣고(type) 그 줄을 다시 읽어 맞댐
@@ -176,9 +195,17 @@ var YDK_SCREEN_MAP_ = {
     fields: { 양도일자: { x: 221, y: 198 }, 양도가액: { x: 549, y: 198 }, 취득일자: { x: 221, y: 278 }, 취득가액: { x: 221, y: 430 }, 필요경비: { x: 549, y: 430 }, 전용면적: { x: 221, y: 542 }, 토지면적: { x: 549, y: 542 }, 공용면적: { x: 221, y: 582 } },
     radios: { 등기여부: { 등기: { x: 870, y: 272 }, 미등기: { x: 942, y: 272 } }, 비사업용토지여부: { 아니오: { x: 870, y: 311 }, 예: { x: 944, y: 311 } } },
     // 그림 단추(글자 읽기에 안 잡히거나 이름 없는 「…」) — 누르면 따로 창이 뜸. 저장 단추는 그 창 안에 있음
+    // [12-16] 「양도세 신고서」 탭 — 신고 구분 라디오(y144)·신고일자 칸·가산세 줄 ▼ 단추(누르면 가산세 창)
+    onTab: { 신고구분: '양도세 신고서', 신고일자: '양도세 신고서' },
+    filing: { 신고구분: { 예정신고: { x: 38, y: 144 }, 확정신고: { x: 127, y: 144 }, 수정신고: { x: 215, y: 144 }, 예정기한후신고: { x: 303, y: 144 }, 확정기한후신고: { x: 432, y: 144 } },
+      신고일자: { x: 892, y: 494 }, 신고불성실: { x: 485, y: 522 }, 납부지연: { x: 485, y: 549 } },
     buttons: { 비과세주택여부: { x: 988, y: 188 }, 주택수및과세특례: { x: 988, y: 230 }, 취득원인: { x: 621, y: 370 }, 취득가액상세: { x: 292, y: 432 }, 필요경비상세: { x: 621, y: 432 }, 감면내용: { x: 988, y: 432 }, 마감해제: { x: 968, y: 393, tab: '지방세 신고서', approval: true }, 마감저장: { x: 908, y: 393, tab: '지방세 신고서', approval: true }, 일괄출력: { x: 836, y: 108, tab: '인쇄 및 전자신고' }, 전자신고오류확인: { x: 940, y: 108, tab: '인쇄 및 전자신고' }, 전자신고파일작성: { x: 921, y: 677, tab: '인쇄 및 전자신고', approval: true }, 원격접속: { x: 66, y: 741, never: true } } }
 };
 // 그냥 알리는 안내 창(누르면 닫힘) — 「확인」을 눌러 넘어감. 마감·전자신고·지우기를 묻는 창은 여기 없음(손 프로그램 문이 따로 막음)
+// 가산세 창(12-16 실제 창에서 잼) — 신고불성실: 「계산입력」을 누르면 기준금액 창(698 넓이)이 뜨고 그 「저장」으로 ① 기준금액이 채워짐, ④ 감면은 고르기 칸
+YDK_SCREEN_MAP_['신고불성실 가산세'] = { w: 622, h: 570, 계산입력: { x: 228, y: 188 }, 감면: { x: 600, y: 447 }, 확인: { x: 515, y: 536 }, 기준금액창: { w: 698, 저장: { x: 578, y: 432 } } };
+YDK_SCREEN_MAP_['납부불성실 가산세'] = { w: 622, h: 507, 납부일: { x: 465, y: 287 }, 확인: { x: 499, y: 456 } };
+function ydkFindWin_(wins, w, h) { return (wins || []).filter(function (x) { return Math.abs(Number(x.w) - w) <= 8 && (!h || Math.abs(Number(x.h) - h) <= 8); })[0] || null; }
 var YDK_NOTICE_RE_ = /동일 양도인이 여러번|저장하기를\s*눌러|저장하기를 들려/;
 // 글자 읽기로 다시 읽은 값이 넣은 값과 맞는지 — 글자 읽기가 한두 자 틀릴 수 있어 차례대로 맞는 글자 75% 넘으면 맞음(대강)
 function ydkLooseMatch_(got, want) {
@@ -186,18 +213,38 @@ function ydkLooseMatch_(got, want) {
   var k = 0; for (var i = 0; i < g.length && k < w.length; i++) if (g.charAt(i) === w.charAt(k)) k++;
   return k / w.length >= 0.75 ? { ok: true, loose: true } : { ok: false };
 }
+// 가산세 창 하나를 열어 넣고 「확인」 — 열린 창은 크기로 찾음(제목이 「양도코리아 2.0」뿐). 어긋나면 「닫기」 없이 멈춤(창은 사람이 봄)
+function ydkPenaltyJob_(j, sheet) {
+  var o = ydkRun_({ op: 'tap', hwnd: sheet.hwnd, x: j.at.x, y: j.at.y, wait: 2500 }) || {}; if (o.ok === false) return o;
+  var wl = ydkRun_({ op: 'windows' }) || {}, M = YDK_SCREEN_MAP_[j.op === 'penalty' ? '신고불성실 가산세' : '납부불성실 가산세'], d = ydkFindWin_(wl.windows, M.w, M.h);
+  if (!d) return { ok: false, error: (j.op === 'penalty' ? '신고불성실' : '납부불성실') + ' 가산세 창이 안 열림(크기 ' + M.w + '×' + M.h + ')' };
+  var r;
+  if (j.op === 'penalty') {
+    r = ydkRun_({ op: 'tap', hwnd: d.hwnd, x: M.계산입력.x, y: M.계산입력.y, wait: 2000 }) || {}; if (r.ok === false) return r;
+    var wl2 = ydkRun_({ op: 'windows' }) || {}, b = ydkFindWin_(wl2.windows, M.기준금액창.w);
+    if (!b) return { ok: false, error: '기준금액 창이 안 열림' };
+    r = ydkRun_({ op: 'tap', hwnd: b.hwnd, x: M.기준금액창.저장.x, y: M.기준금액창.저장.y, wait: 2000 }) || {}; if (r.ok === false) return r;
+    r = ydkRun_({ op: 'pick', hwnd: d.hwnd, x: M.감면.x, y: M.감면.y, option: j.option }) || {}; if (r.ok === false) return r;
+  } else {
+    r = ydkRun_({ op: 'type', hwnd: d.hwnd, x: M.납부일.x, y: M.납부일.y, text: j.value, clear: true, tab: true }) || {}; if (r.ok === false) return r;
+  }
+  var rd = ydkRun_({ op: 'read', hwnd: d.hwnd, lines: true }) || {}, txt = (rd.lines || []).map(function (l) { return l.text; }).join(' / ').slice(0, 400);
+  if (j.op === 'penalty' && ydkNorm_(txt).indexOf(ydkNorm_(String(j.option).slice(0, 2))) < 0) return { ok: false, error: '감면 칸에 「' + j.option + '」이 안 보임 — 창을 열어 둔 채 멈춤', got: txt };
+  r = ydkRun_({ op: 'tap', hwnd: d.hwnd, x: M.확인.x, y: M.확인.y, wait: 1500 }) || {};
+  return { ok: r.ok !== false, msg: (j.op === 'penalty' ? '감면 「' + j.option + '」 고르고 확인' : '납부일 ' + j.value + ' 넣고 확인'), got: txt };
+}
 function ydk_autorun_(caseId, opts) {
   opts = opts || {};
-  var plan = ydk_plan_(caseId); if (!plan || !plan.ok) return plan || { ok: false, error: '차례표를 만들지 못함' };
+  var plan = ydk_plan_(caseId, { filingDate: opts.filingDate }); if (!plan || !plan.ok) return plan || { ok: false, error: '차례표를 만들지 못함' };
   if (plan.missing.length && !opts.partial) return { ok: false, need: 'missing', missing: plan.missing, note: '빈 값·서류로 확정 안 된 값이 있어 시작하지 않음 — 세무사님께 묶어 여쭙거나 partial:true(있는 값만 넣기)' };
-  var jobs = [], manual = [], lastScreen = '';
+  var jobs = [], manual = [], lastScreen = '', curTab = '';
   var endGroup = function () { if (/^신고서/.test(lastScreen)) { var sm = YDK_SCREEN_MAP_['신고서(양도)']; jobs.push({ op: 'tap', win: '__dialog', map: '신고서(양도)', x: sm.tabs['양도계산명세'], y: sm.tabY, wait: 2500, why: lastScreen + ' 칸을 남기려고 「양도계산명세」 탭으로 넘김(넘어갈 때 저장됨)' }); }
     if (/^납세자 관리/.test(lastScreen)) jobs.push(opts.save ? { op: 'open', win: '__dialog', text: '저장', wait: 2500, why: lastScreen + ' 저장' } : { op: 'stop', why: lastScreen + ' 칸을 넣음 — 화면을 읽어 맞으면 save:true 로 저장하고 이어서' }); };
   plan.steps.forEach(function (s) {
     if (s.screen === '안내') { manual.push(s); return; }
     var grp = String(s.screen).split(' › ')[0]; // 「납세자 관리 › 주소 찾기」는 같은 납세자 관리 창
     if (grp !== lastScreen) {
-      endGroup();
+      endGroup(); curTab = '';
       if (/^납세자 관리/.test(grp)) {
         jobs.push({ op: 'open', win: '양도소득세', text: '납세자 관리', wait: 2500, why: s.screen + ' 열기' });
         var nm0 = YDK_SCREEN_MAP_['납세자 관리'];
@@ -208,6 +255,12 @@ function ydk_autorun_(caseId, opts) {
     var sheetM = /^신고서/.test(grp) && YDK_SCREEN_MAP_['신고서(양도)'];
     var mapF = /^납세자 관리/.test(grp) ? YDK_SCREEN_MAP_['납세자 관리'].fields[s.field] : (sheetM ? sheetM.fields[s.field] : null);
     var rad = sheetM && sheetM.radios[s.field] && sheetM.radios[s.field][String(s.value)];
+    var fm = sheetM && sheetM.filing, onTab = sheetM && sheetM.onTab[s.field === '가산세 감면' || s.field === '납부일' ? '신고구분' : s.field];
+    if (onTab && onTab !== curTab) { jobs.push({ op: 'tap', win: '__dialog', map: '신고서(양도)', x: sheetM.tabs[onTab], y: sheetM.tabY, wait: 2000, why: s.screen + ' › 「' + onTab + '」 탭' }); curTab = onTab; }
+    if (fm && s.how === 'radio' && fm.신고구분[String(s.value)]) { var fr = fm.신고구분[String(s.value)]; jobs.push({ op: 'tap', win: '__dialog', map: '신고서(양도)', x: fr.x, y: fr.y, wait: 800, why: s.screen + ' › 신고구분 ' + s.value, path: s.path }); return; }
+    if (fm && s.field === '신고일자') { jobs.push({ op: 'put', win: '__dialog', map: '신고서(양도)', at: { x: fm.신고일자.x, y: fm.신고일자.y }, value: String(s.value), why: s.screen + ' › 신고일자', path: s.path }); return; }
+    if (fm && s.how === 'penalty') { jobs.push({ op: 'penalty', win: '__dialog', map: '신고서(양도)', at: fm.신고불성실, option: String(s.value), why: s.screen + ' › 신고불성실 가산세 감면 ' + s.value, path: s.path }); return; }
+    if (fm && s.how === 'paylate') { jobs.push({ op: 'paylate', win: '__dialog', map: '신고서(양도)', at: fm.납부지연, value: String(s.value), why: s.screen + ' › 납부지연 가산세 납부일 ' + s.value, path: s.path }); return; }
     if (s.field === '자산 단추') jobs.push({ op: 'open', win: '양도소득세', text: String(s.value), wait: 2500, why: '자산 단추 ' + s.value, note: s.note || '' });
     else if (rad) jobs.push({ op: 'tap', win: '__dialog', map: '신고서(양도)', x: rad.x, y: rad.y, wait: 600, why: s.screen + ' › ' + s.field + ' ' + s.value, path: s.path });
     else if ((s.how === 'fill' || mapF) && mapF) jobs.push({ op: 'put', win: '__dialog', map: sheetM ? '신고서(양도)' : '납세자 관리', at: { x: mapF.x, y: mapF.y }, secret: !!mapF.secret, value: String(s.value), why: s.screen + ' › ' + s.field, path: s.path });
@@ -232,7 +285,8 @@ function ydk_autorun_(caseId, opts) {
     if (!win) { out.ok = false; out.stopAt = i; out.error = '「' + (j.win === '__dialog' ? '뜬 창(납세자 관리·신고서)' : j.win) + '」 창이 없음 — ' + j.why; out.windows = wins.map(function (w) { return w.title; }); break; }
     if (j.map) { var mp = YDK_SCREEN_MAP_[j.map]; if (mp && (Math.abs(Number(win.w) - mp.w) > 6 || Math.abs(Number(win.h) - mp.h) > 6)) { out.ok = false; out.stopAt = i; out.error = '「' + j.map + '」 창 크기(' + win.w + '×' + win.h + ')가 자리 지도(' + mp.w + '×' + mp.h + ')와 달라 자리로 누르지 않음 — ' + j.why; break; } }
     var r;
-    if (j.op === 'put') {
+    if (j.op === 'penalty' || j.op === 'paylate') r = ydkPenaltyJob_(j, win);
+    else if (j.op === 'put') {
       // 칸 가운데를 누르고 → 그 줄 글을 바꿔 넣고 → 그 칸 둘레를 글자 읽기로 다시 읽어 맞댐
       r = ydkRun_({ op: 'tap', hwnd: win.hwnd, x: j.at.x, y: j.at.y }) || { ok: false, error: '답 없음' };
       // [12-16] type 에도 x·y — 손 2026-12-16a 부터는 같은 차례 안에서 그 칸을 다시 누르고 넣음(신고서 창은 앞으로 올 때마다 커서를 첫 칸으로 돌림). 옛 손은 x·y 를 모름 → 앞의 tap 그대로

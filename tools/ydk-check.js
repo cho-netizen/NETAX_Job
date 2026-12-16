@@ -241,6 +241,52 @@ ok(job.ydk_dispatch_({ action: 'ydk_press', text: '마감저장', win: '없는�
   job.ydkRun_ = keep;
 }
 
+// ---- 신고 구분·신고일자·가산세 감면(12-16 세무사님 「양코가 자동이 아니면 넥스에 반영해야지」) — 넥스 계산기로 정해 양도코리아에 넣음 ----
+{
+  const keep = job.ydkRun_;
+  const W = { NX_HOLIDAY_DATES_: (() => { const c = {}; vm.createContext(c); vm.runInContext(fs.readFileSync(path.join(ROOT, 'gs-backend', 'HolidayDates.js'), 'utf8') + ';this.H=NX_HOLIDAY_DATES_;', c); return c.H; })() };
+  new Function('window', fs.readFileSync(path.join(ROOT, 'gs-backend', 'manage', 'taxcalc-engine.html'), 'utf8').replace(/^\s*<script>/, '').replace(/<\/script>\s*$/, ''))(W);
+  job.getUiCalcEngine_ = () => W;
+  job.ledgerLoad_ = () => ({ rows: { 'seller.name': { v: '을지문덕', state: '확정', src: { kind: '서류', file: '등본.pdf' } } } });
+  job.ledgerCalcState_ = () => ({ state: { transferSellers: [{ name: '을지문덕' }], transferContracts: [{ id: 'trc_c1', date: '2026-06-15', totalPrice: 600000000, totalExpenseItems: [] }], transferAssets: [{ id: 'a1', transferContractId: 'trc_c1', assetType: 'house', assetKind: 'land_building', assetLocation: '서울 종로구 세종로 1 ○○아파트', acquisitionDate: '2019-03-20', acquisitionPrice: 400000000, acquisitionExpenseItems: [] }] }, gaps: [] });
+  const f = (pl, n) => pl.steps.find(s => s.field === n);
+  const p1 = job.ydk_plan_('C1', { filingDate: '2026-12-11' });
+  ok(f(p1, '신고구분').value === '예정기한후신고' && f(p1, '신고일자').value === '2026-12-11' && /^6\./.test(f(p1, '가산세 감면').value) && f(p1, '가산세 감면').감면율 === 0.5 && /3호라목/.test(f(p1, '가산세 감면').적용조문) && f(p1, '납부일').value === '2026-12-11', '예정신고기한 지나 확정신고기한 안 기한후신고 → 양코 감면 「6」(§48②3호라목 50%)·납부일');
+  const p2 = job.ydk_plan_('C1', { filingDate: '2026-08-20' });
+  ok(f(p2, '신고구분').value === '예정신고' && !f(p2, '가산세 감면') && !f(p2, '납부일'), '예정신고기한 안이면 예정신고·가산세 칸 안 건드림');
+  const p3 = job.ydk_plan_('C1', { filingDate: '2027-07-20' });
+  ok(f(p3, '신고구분').value === '확정기한후신고' && /^7\./.test(f(p3, '가산세 감면').value) && f(p3, '가산세 감면').감면율 === 0.3, '확정신고기한 지나 1~3개월 → 「7」 30%');
+  ok(/^5\./.test(f(job.ydk_plan_('C1', { filingDate: '2027-12-31' }), '가산세 감면').value), '6개월 넘으면 「5.감면없음」');
+  ok(f(job.ydk_plan_('C1', {}), '신고일자').value === '2026-12-11', '신고일을 안 주면 오늘');
+  const d = job.ydk_autorun_('C1', { partial: true, filingDate: '2026-12-11' });
+  const ji = (pred) => d.jobs.findIndex(pred);
+  const iTab = ji(j => j.op === 'tap' && j.x === 382 && j.y === 63), iRad = ji(j => j.op === 'tap' && j.x === 303 && j.y === 144), iDate = ji(j => j.op === 'put' && j.at.x === 892 && j.value === '2026-12-11'), iPen = ji(j => j.op === 'penalty'), iPay = ji(j => j.op === 'paylate');
+  ok(iTab >= 0 && iTab < iRad && iRad < iDate && iDate < iPen && iPen < iPay && /^6\./.test(d.jobs[iPen].option), '차례: 「양도세 신고서」 탭 → 예정기한후신고 → 신고일자 → 신고불성실 감면 → 납부지연 납부일');
+  // 실제로 돌리기(흉내 손) — 가산세 창은 크기로 찾음
+  const WINS = [{ hwnd: 1, title: '양도코리아 2.0 - 양도소득세', w: 1023, h: 767 }, { hwnd: 2, title: '양도코리아 2.0', w: 963, h: 691 }], SHEET = { hwnd: 3, title: '【양도코리아】 을지문덕 ▶ 아파트 ▶ 쌍방실가', w: 1020, h: 772 };
+  const PEN = { hwnd: 7, title: '양도코리아 2.0', w: 622, h: 570 }, BASE = { hwnd: 8, title: '양도코리아2.0', w: 698, h: 500 }, PAY = { hwnd: 9, title: '양도코리아 2.0', w: 622, h: 507 };
+  let open = { sheet: false, pen: false, base: false, pay: false }, typed = '', picked = '', calls = [];
+  job.ydkRun_ = (j) => { calls.push(j);
+    if (j.op === 'windows') return { ok: true, windows: WINS.concat(open.sheet ? [SHEET] : [], open.pen ? [PEN] : [], open.base ? [BASE] : [], open.pay ? [PAY] : []) };
+    if (j.op === 'open' && j.text === '아파트') open.sheet = true;
+    if (j.op === 'tap' && j.hwnd === 3 && j.x === 485 && j.y === 522) open.pen = true;
+    if (j.op === 'tap' && j.hwnd === 3 && j.x === 485 && j.y === 549) open.pay = true;
+    if (j.op === 'tap' && j.hwnd === 7 && j.x === 228) open.base = true;
+    if (j.op === 'tap' && j.hwnd === 8) open.base = false;
+    if (j.op === 'tap' && (j.hwnd === 7 && j.x === 515 || j.hwnd === 9 && j.x === 499)) { open.pen = open.pay = false; }
+    if (j.op === 'pick') picked = j.option;
+    if (j.op === 'type') typed = j.text;
+    if (j.op === 'read') return j.hwnd === 7 ? { ok: true, lines: [{ text: '④ 가산세 감면 ' + picked }] } : (j.hwnd === 9 ? { ok: true, lines: [{ text: '납부일 ' + typed }] } : { ok: true, lines: [{ words: [221, 384, 549, 624, 864, 892].map(x => ({ x: x - 30, y: (j.y0 || 0) + 16, t: typed })) }] });
+    return { ok: true }; };
+  const r = job.ydk_autorun_('C1', { partial: true, dryRun: false, save: true, filingDate: '2026-12-11' });
+  ok(r.ok && calls.some(c => c.op === 'pick' && c.hwnd === 7 && c.x === 600 && c.y === 447 && /^6\./.test(c.option)) && calls.some(c => c.op === 'tap' && c.hwnd === 8 && c.x === 578) && calls.some(c => c.op === 'type' && c.hwnd === 9 && c.text === '2026-12-11') && !open.pen && !open.pay, '신고불성실 창: 계산입력 → 기준금액 저장 → 감면 「6」 → 확인 / 납부불성실 창: 납부일 → 확인 — ' + (r.error || ''));
+  picked = 'x'; job.ydkRun_ = ((inner) => (j) => { const o = inner(j); if (j.op === 'pick') picked = '5.감면없음'; return o; })(job.ydkRun_);
+  open = { sheet: false, pen: false, base: false, pay: false };
+  const r2 = job.ydk_autorun_('C1', { partial: true, dryRun: false, save: true, filingDate: '2026-12-11' });
+  ok(r2.ok === false && /감면 칸/.test(r2.error) && open.pen, '감면 칸이 다른 값이면 「확인」 안 누르고 창을 연 채 멈춤');
+  job.ydkRun_ = keep; delete job.getUiCalcEngine_;
+}
+
 // ---- Code.js·Federation.js 맞물림 ----
 const code = fs.readFileSync(path.join(ROOT, 'gs-backend', 'Code.js'), 'utf8');
 ok(/body\.action === '__ydklink'[^\n]*ydkLinkEntry_/.test(code), 'job doPost 에 __ydklink 입구');

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-16 00:19 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-16 01:29 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -19474,6 +19474,27 @@ function nxMdOpenWindow(title, src, opts){
     const y = Number((/^[0-9]{4}-/.test(permit) ? permit : String(transferDate || '')).slice(0, 4));
     return y ? (y + 1) + '-05-31' : '';
   }
+  // [2026.12.16 양도코리아] 양도 신고 날짜로 신고 구분·무신고가산세 감면을 정함(세무사님 「가산세 감면은 신고기한과 신고일이 정해지면 자동으로 정해지는 거지」 /
+  //  「양코가 자동이 아니면 넥스에 반영해야지」) — 양도코리아는 신고불성실 가산세 창 「④ 가산세 감면」을 사람이 고르게 되어 있어(신고일자를 넣어도 「5.감면없음」 그대로)
+  //  넥스가 이 값으로 골라 넣는다. 예정신고기한 = 양도일(토지거래허가면 허가일)이 속한 달 말일부터 2개월(부담부증여 채무 몫 3개월, §105①), 확정신고기한 = 다음 해 5.31.(§110①),
+  //  둘 다 토·일·공휴일이면 다음 날(국세기본법 §5①). 감면율은 calculateFilingPenaltyReductionJS(국세기본법 §48②2호·3호라목)와 같은 셈.
+  window.transferFilingKindJS = function (p) {
+    p = p || {};
+    const td = String(p.transferDate || '').slice(0, 10), fd = String(p.filingDate || '').slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(td) || !/^\d{4}-\d{2}-\d{2}$/.test(fd)) return { error: '양도일과 신고일(YYYY-MM-DD)이 필요합니다.' };
+    const pre = shiftTaxDeadline_(prelimDeadline_(td, p)), fin = shiftTaxDeadline_(confirmDeadlineOf_(td, p));
+    const out = { 예정신고기한: pre, 확정신고기한: fin, 신고일: fd };
+    if (fd <= pre) return Object.assign(out, { 신고구분: '예정신고', 감면율: null, 양코감면: '', 안내: '예정신고기한 안 — 무신고가산세 없음' });
+    const isPre = fd <= fin;
+    const r = window.calculateFilingPenaltyReductionJS({ originalPenaltyAmount: 1000000, filingType: 'late_filing', statutoryFilingDeadline: isPre ? pre : fin, filingDate: fd,
+      isPreliminaryReturn: isPre, finalReturnDeadline: isPre ? fin : '', isAmendedAfterAuditNotice: !!p.isAmendedAfterAuditNotice });
+    if (!r || r.error) return Object.assign(out, { error: (r && r.error) || '감면을 셈하지 못함' });
+    const rate = Number(r.감면율) || 0, art = String(r.적용조문 || '');
+    // 양도코리아 「④ 가산세 감면」 목록(12-16 실제 창): 3.법정신고기한 경과후 1개월이내(50%) · 7.1~3개월이내(30%) · 4.3~6개월이내(20%) · 6.예정신고기한내 무(과소)신고후 확정신고기한까지 · 5.감면없음
+    const opt = rate <= 0 ? '5.감면없음' : /3호라목/.test(art) ? '6.예정신고기한내' : rate >= 0.5 ? '3.법정신고기한' : rate >= 0.3 ? '7.법정신고기한' : '4.법정신고기한';
+    const optLabel = { '5.감면없음': '5.감면없음', '6.예정신고기한내': '6.예정신고기한내 무(과소)신고후 확정신고기한까지', '3.법정신고기한': '3.법정신고기한 경과후 1개월이내(50%)', '7.법정신고기한': '7.법정신고기한 경과후 1~3개월이내(30%)', '4.법정신고기한': '4.법정신고기한 경과후 3~6개월이내(20%)' }[opt];
+    return Object.assign(out, { 신고구분: isPre ? '예정기한후신고' : '확정기한후신고', 법정신고기한: isPre ? pre : fin, 경과구간: r.경과구간, 감면율: rate, 적용조문: art, 양코감면: opt, 양코감면_글: optLabel });
+  };
   // [2026.10.20 N7] 주식등(§94①3호) 예정신고기한 — 양도일이 속하는 반기(2018.1.1. 이후 양도, 법률 제14389호 부칙 제8조) 또는 분기(그 전)의 말일부터 2개월(§105①2호)
   window.stockPrelimDeadlineJS = function (transferDate) {
     const d = String(transferDate || '').slice(0, 10);
