@@ -51,7 +51,7 @@ var NXJOB_TOOL_LABEL_ = {
   law_lookup: '법령 찾기', lookup_statute_article: '법령 찾기', search_tax_precedent: '판례 찾기', lookup_nts_ruling: '예규 원문 보기', law_decisions: '판단 기록 보기', judge_tax_relief: '비과세·감면 판정',
   calc_scenario: '경우별 세액 계산', browse_tax_calculators: '계산기 찾기', calc_fill: '계산 칸 채우기', followup_note: '후속 할 일 적기', lookup_adjusted_area: '조정대상지역 조회',
   search_tax_items: '절세 자료 찾기', read_tax_item: '절세 자료 읽기', list_business_managers: '업무 지침 찾기', load_business_manager: '업무 지침 읽기', job_propose_action: '확인 카드 만들기',
-  case_proc: '사건 처리', save_report: '보고서 저장', read_drive_file: '파일 읽기', bank_merge: '금융거래 보기', poa_form: '위임장', wehago: '위하고 보기'
+  case_proc: '사건 처리', save_report: '보고서 저장', read_drive_file: '파일 읽기', bank_merge: '금융거래 보기', poa_form: '위임장', office_form: '서식 채우기', screen_action: '화면 일', wehago: '위하고 보기'
 };
 function nxJob_toolLabel_(b) {
   const nm = String(b && b.name || ''), inp = (b && b.input) || {};

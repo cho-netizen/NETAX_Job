@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-16 12:43 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-16 13:50 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -75840,6 +75840,30 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
         var pb = document.createElement('div'); pb.className = 'nxai-cp-screen'; pb.style.marginTop = '6px'; card.appendChild(pb);
         nxAiCaseProcRun_(pb, (a.payload && a.payload.caseId) || a.caseId, { gasOnly: true, tool: 'output' });
         finish('서식 PDF 만들기를 시작했습니다 — 아래 상자에서 진행을 보세요(세액계산 화면이 잠시 열렸다 돌아옵니다).', true);
+        return;
+      }
+      // [2026-12-16] 보고서·서식 PDF 저장·이음챗 서명 받기 — 화면(보고서 탭)이 그리는 일이라 넥스는 카드로: [실행] → 보고서 탭에서 그 파일을 열고 같은 단추 일(보기용·인쇄용 PDF / 서명 받기)
+      //  세무사님 12-16 「내가 수동으로 하는 일은 모두 넥스가 대신할 수 있어야 한다」
+      if (a.gasAction === 'client:docAct'){
+        var dp = a.payload || {};
+        if (!dp.fileId || typeof showView !== 'function' || typeof rwLoadFileById_ !== 'function'){ finish('보고서 탭을 열 수 없습니다 — 화면을 새로고침한 뒤 다시 눌러 주세요.', false); return; }
+        finish('보고서 탭에서 그 파일을 열고 ' + (dp.act === 'sign' ? '서명 받기를' : 'PDF 저장을') + ' 시작합니다.', true);
+        (async function(){
+          try {
+            showView('reportwriter');
+            // 서명 받기·저장 자리는 보고서 탭 위 사건 칸을 본다 — 그 사건을 먼저 고른다(「/상담확인」 rwQuickConsult_와 같은 방식)
+            if (dp.caseId && typeof rwInitCaseBar_ === 'function'){
+              try { await (rwCasesLoadPromise_ || rwInitCaseBar_() || Promise.resolve()); } catch (e) {}
+              var cs = document.getElementById('rwCaseSelect');
+              if (cs && cs.value !== dp.caseId && typeof rwCases_ !== 'undefined' && rwCases_.some(function(x){ return x.id === dp.caseId; })){ cs.value = dp.caseId; if (typeof rwRenderCaseReports_ === 'function') rwRenderCaseReports_(dp.caseId); }
+            }
+            var ok = await rwLoadFileById_(dp.fileId, dp.caseId ? { caseId: dp.caseId } : undefined);
+            if (ok === false) { showToast('파일을 열지 못했습니다.', 'error'); return; }
+            if (dp.act === 'sign') { if (typeof rwSignRequest_ === 'function') await rwSignRequest_(); }
+            else if (dp.act === 'printPdf') { if (typeof downloadAsPrintPdf === 'function') await downloadAsPrintPdf(); }
+            else { if (typeof downloadAsPdf === 'function') await downloadAsPdf(); }
+          } catch (e) { showToast('하지 못했습니다: ' + (e && e.message ? e.message : e), 'error'); }
+        })();
         return;
       }
       // [2026-11-25] 현금영수증 사진 문자 — 영수증 그림은 화면이 PDF에서 만들므로 넥스는 창만 연다(보내기는 세무사님이 미리 보기에서 누름)

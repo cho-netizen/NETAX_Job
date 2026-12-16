@@ -7,8 +7,8 @@
 //   다. 검문 — 걸리면 GAS가 먼저 덜고(앞서 여쭌 물음·GAS 이야기·꾸밈), 그래도 길면 가벼운 AI가 줄이고 GAS가 숫자를 원래 답과 대조, 안 맞으면 GAS가 자른다. 원래 답은 버리지 않는다
 //   라. 걸린 수를 날마다 세어 아침 브리핑·셀프개선 장부로
 var NXGATE_LIMIT_ = { talk: 2, save: 3, work: 3, 'case': 6, free: 12 };
-var NXGATE_SAVE_TOOL_ = /^(save_file_to_folder|export_to_google_doc|apply_document_edit|apply_diagram_edit|poa_form)$/;
-var NXGATE_WORK_TOOL_ = /^(case_ledger|calculate_|calc_|biz_[a-z]+_calc|doc_organize|followup_note|bank_note|add_|job_propose_action|tax_gap_case|allocate_)/;
+var NXGATE_SAVE_TOOL_ = /^(save_file_to_folder|export_to_google_doc|apply_document_edit|apply_diagram_edit|poa_form|office_form)$/;
+var NXGATE_WORK_TOOL_ = /^(case_ledger|calculate_|calc_|biz_[a-z]+_calc|doc_organize|followup_note|bank_note|add_|job_propose_action|tax_gap_case|allocate_|screen_action)/;
 var NXGATE_READ_DO_ = /^(get|read|view|list|show|status|open|find|search|check)/;
 // 세무사님이 길게·표로 달라고 하신 차례는 검문하지 않는다
 var NXGATE_EXEMPT_Q_ = /(자세히|자세하게|상세히|상세하게|풀어서|표로|표를|전부|전체|원문|목록|나열|보여 ?줘|보여 ?주|보여 ?달|설명해|설명하라|정리해 ?줘|브리핑|길게)/;

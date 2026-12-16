@@ -1024,6 +1024,23 @@ function commSeamList_() {
       if (String(eumAdmSignReq_).indexOf('sform') === -1) return '서명 받기가 관청 서식(sform)을 받지 않음';
       return '';
     } },
+    // [2026-12-16] 세무사님 「서식을 만들때 내가 장식용으로 만들었겠냐?」 / 「내가 수동으로 하는 일은 모두 넥스가 대신할 수 있어야 한다」
+    //  — 서식 142장 = 넥스 office_form(NexForm.js) = 보고서 탭 「관청 서식 만들기」, 화면 입구 전부 = 넥스 screen_action(NexScreen.js 표), 서식 흉내 글은 저장 거절
+    { 길: '넥스가 화면 일 전부 대행(서식 office_form·화면 입구 screen_action·서식 흉내 저장 거절 nxfGate_)', fn: function () {
+      if (typeof nxfNexTool_ !== 'function' || typeof nexScreenRun_ !== 'function' || typeof NEX_SCREEN_GEN_ === 'undefined') return 'NexForm.js·NexScreen.js·NexScreenGen.js가 이 판에 없음(clasp push 필요)';
+      if (leadTools().indexOf('office_form') === -1) return '사건 대화 도구에 office_form 없음';
+      if (!JOB_AI_TOOLS_.some(function (t) { return t.name === 'screen_action'; })) return '넥스 대화 도구에 screen_action 없음';
+      if (typeof NR_READ_TOOLS_ !== 'undefined' && (NR_READ_TOOLS_.test('office_form') || NR_READ_TOOLS_.test('screen_action'))) return '쓰는 도구라 밤 넥스 읽기 도구에 넣지 않음';
+      var noKind = Object.keys(NEX_SCREEN_GEN_).filter(function (a) { return !NEX_SCREEN_ACTS_[a]; });
+      if (noKind.length) return '화면 입구 중 넥스 갈래가 없는 것 ' + noKind.length + '개: ' + noKind.slice(0, 6).join(', ');
+      var noForm = REPORT_SFORM_LABELS_.filter(function (f) { var r = nxfResolve_(f); return r.error || r.form !== f; });
+      if (noForm.length) return '서식 이름을 넥스가 못 찾음: ' + noForm.slice(0, 5).join(', ');
+      if (!nxfGate_('증여세신고서.md', '# 증여세 과세표준신고서 (작성용 초안)') || !nxfGate_('연부연납신청서.md', '# 연부연납허가신청서 초안')) return '서식 흉내 글 저장 거절이 안 걸림';
+      if (nxfGate_('종합검토서.md', '# 종합검토서') || nxfGate_('경정청구서.md', '# 경정청구 이유')) return '보고서 저장까지 거절함(헛걸림)';
+      if (String(caseProcAiExec_).indexOf("'office_form'") === -1) return '사건 도구 실행에 office_form 갈래 없음';
+      if (String(callClaude).indexOf("'screen_action'") === -1 || String(callClaude).indexOf('nxfGate_') === -1) return '넥스 대화 실행에 screen_action·서식 거절 갈래 없음';
+      return '';
+    } },
     // [2026-11-27] 세무사님 「그래야 넥스가 위임,해임을 처리할 수 있다」 — 넥스 poa_form = 보고서 탭 「위임장 만들기」 = 같은 서버(Poa.js), 장부 「세무대리 위임」, 규정서식 그리개
     { 길: '세무조사 위임장·위임해지(넥스 poa_form·보고서 탭 단추 → Poa.js → 사건 「보고서」 md·장부 poa.*)', fn: function () {
       if (typeof poa_dispatch_ !== 'function' || typeof poaNexTool_ !== 'function') return 'Poa.js가 이 판에 없음(clasp push 필요)';

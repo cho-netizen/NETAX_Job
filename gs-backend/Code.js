@@ -1135,6 +1135,9 @@ const JOB_PROPOSE_ACTIONS_ = {
   file_view: { gas: 'client:fileView', label: '파일을 넥스시스템 안 보기 창으로 열기', required: ['fileId'] },
   // [2026.11.12 2차 ② 계획서 ①(세무사님 "권장대로")] 신고서식 PDF — 서식은 화면이 그려 PDF로 만드는 구조라 넥스가 서버에서 못 만든다. 넥스가 계산·대조까지 끝내고 카드를 띄우면 세무사님 [실행] 한 번에 화면이 세액계산 화면을 열어 필수 서식 PDF를 보고서_내부에 저장(사건처리 상자 '서식 대조'와 같은 길)
   print_pdf: { gas: 'client:printPdf', label: '신고서식 PDF를 사건 폴더(보고서)에 저장', required: ['caseId'] },
+  // [2026-12-16] 보고서·서식 PDF 저장·이음챗 서명 받기 — 보고서 탭 단추(보기용 PDF·인쇄용 PDF·이음챗으로 서명 받기)와 같은 화면 일(aichat client:docAct). 세무사님 「내가 수동으로 하는 일은 모두 넥스가 대신할 수 있어야 한다」
+  doc_pdf: { gas: 'client:docAct', label: '보고서·서식을 PDF로 원본 폴더에 저장', required: ['fileId'] },
+  sign_req: { gas: 'client:docAct', label: '서식·계약서·위임장을 고객 이음챗으로 보내 서명 받기', required: ['fileId'] },
   case_update: { gas: 'work_update_case', label: '사건 정보 수정', required: ['id'] },
   // 메모 저장은 job 메모 화면의 "저장 위치 고르기" 창을 여는 것(어느 고객·사건 메모로 둘지는 사람이 고름)
   memo_save: { gas: 'client:memoSave', label: '메모로 저장', required: ['content'] },
@@ -1235,6 +1238,7 @@ function job_buildProposal_(input) {
     const lines = rws.map(function (x) { return (x.date ? x.date.slice(4, 6) + '-' + x.date.slice(6, 8) + ' ' : '') + x.title + (x.amt ? ' ' + x.amt.toLocaleString() : '') + ' → ' + x.code + ' ' + nm(x.code); });
     return { action: { type: 'confirm_action', label: spec.label, summary: cl + ' 위하고 통장 ' + rws.length + '줄에 상대계정을 넣습니다(전표전송은 하지 않음 — 넣은 뒤에도 바꿀 수 있음):\n' + lines.slice(0, 30).join('\n') + (lines.length > 30 ? '\n…외 ' + (lines.length - 30) + '줄' : ''), gasAction: spec.gas, payload: { client: cl, rows: rws }, kind: input.action } };
   }
+  if (input.action === 'doc_pdf' || input.action === 'sign_req') payload = { fileId: String(params.fileId), caseId: String(params.caseId || ''), act: input.action === 'sign_req' ? 'sign' : (params.print ? 'printPdf' : 'pdf') }; // [2026-12-16] 화면이 할 일을 서버가 정한다
   if (input.action === 'case_update') payload = Object.assign({}, params, { _by: '넥스' }); // [2026.10.29 쓰는 문 하나] 세무사님이 [실행]을 누른 넥스 제안 — 장부에 넥스 값으로
   // [2026.11.12 2차 ② 계획서 ①] 서식 PDF — 저장된 계산이 있어야 제안이 선다(카드 글은 서버가 만든다)
   if (input.action === 'print_pdf') {
@@ -1338,6 +1342,23 @@ function job_buildProposal_(input) {
 }
 
 const JOB_AI_TOOLS_ = [
+  // [2026-12-16] 세무사님 「내가 수동으로 하는 일은 모두 넥스가 대신할 수 있어야 한다」 — 화면 단추가 부르는 서버 입구 전부(NexScreen.js 표)를 넥스도 같은 입구로
+  {
+    name: 'screen_action',
+    description: '화면 일 대행 — 세무사님이 넥스 화면에서 단추로 하시는 일(기장대행 진행판·거래처·위하고 순서표·증명 묶음·기장료, 고객관리 정리, 상담 녹음 받은함, 노하우·판정 정비, 파일 사본·폴더 만들기, 보고서 모음, 셀프개선·점검 돌리기 등)을 화면과 같은 서버 입구로 한다. '
+      + '전용 도구(case_ledger·calc_scenario·office_form·poa_form·wehago·job_lookup·job_propose_action 등)가 있는 일은 그 도구를 먼저 쓰고, 전용 도구가 없는 화면 일일 때 이것. '
+      + '입구 이름을 모르면 먼저 {find:"낱말"}(예: "진행판 일정", "기장료", "고객 합치기")로 찾는다 — 입구·갈래·하는 일·화면이 보내는 값 이름이 돌아온다. '
+      + '부를 때 {action, payload(화면이 보내는 값 이름 그대로), why(카드에 보일 까닭 한 줄)}. 갈래: 조회·넥스가 바로 = 바로 실행해 결과를 돌려줌 / 세무사님 [실행] 카드 = 문자·공개 글처럼 바깥으로 나가거나 지우기·합치기·한꺼번에 바꾸기라 카드만 띄움 / 화면 안 일·세무사님만(열쇠·배포·로그인 허락) = 부르지 않는다.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        find: { type: 'string', description: '입구 찾기 낱말(action 대신)' },
+        action: { type: 'string', description: '화면 입구 이름(find 결과의 입구)' },
+        payload: { type: 'object', description: '화면이 그 입구에 보내는 값(find 결과의 값 이름). 사건 대화면 caseId는 비워도 지금 사건' },
+        why: { type: 'string', description: '[실행] 카드 갈래일 때 카드에 보일 까닭 한 줄' }
+      }
+    }
+  },
   {
     name: 'job_lookup',
     description: 'job 화면의 자료를 조회한다(읽기 전용, 바로 실행). kind: bookings=상담 예약 목록(승인·거절 제안에 필요한 rowIndex 등 포함), booking_link_review=사건에 안 이은 확정 예약과 같은 건일 수 있는 사건 짝(근거: 전화번호 같음·이름 같음 — 이름만 같으면 동명이인일 수 있어 세무사님께 여쭌다), booking_case_candidates=예약 한 줄(rowIndex)의 후보 사건과 최근 사건 — 잇기는 booking_link_case, 같은 건 아님은 booking_dismiss_candidate, 결과(상담완료·노쇼·취소·일정변경)는 booking_result로 제안, consult_logs=고객 상담·자문·수금 기록(search=고객명으로 좁히기), checklist=사건의 요청자료(고객에게 받을 서류)와 확보 여부(caseId 필요), memos=일반메모 목록, case_log=전체 사건 처리일지, reports=사무소 기존 보고서 모음(📚 — 자문보고서·종합검토서·검토서 등; search 낱말로 사건명·파일 이름 좁히기, 본문은 read_drive_file(fileId) — 보고서를 쓸 때 같은 세목·종류 1~2개를 본보기로), bug_log=job 오류 자동기록(최근 100건), '
@@ -1383,7 +1404,8 @@ const JOB_AI_TOOLS_ = [
       + 'zip_unzip{fileId, names(선택: 풀 안 파일 이름들)}(사건 폴더의 zip을 같은 폴더 「압축풀기_이름」에 풂 — 서류 읽기도 그 폴더를 읽는다. 비밀번호 압축은 세무사님이 보기 창에서 비밀번호를 넣어 푼다) / '
       + 'file_view{fileId, name(선택)}(파일을 넥스시스템 안 보기 창으로 엶 — PDF·사진·한글·워드·엑셀·압축·녹음. 세무사님께 "열어 보여 줘"라고 들으면 쓴다) / '
       + 'receipts_scan{}(사건폴더에 저장된 현금영수증 사진·PDF를 읽어 수금내역 반영) /receipts_import{}(0_NX_0 폴더의 홈택스 매출내역 엑셀을 수금내역으로 가져오기) / '
-      + 'print_pdf{caseId}(저장된 세액계산 결과로 필수 신고서식 PDF를 사건 폴더 보고서에 저장 — 서식은 화면이 만들므로 세무사님이 [실행]을 눌러야 하고 세액계산 화면이 잠시 열린다. 먼저 case_ledger do=calc 또는 calc_scenario로 계산을 저장하고 forms_check로 빈 칸이 없는지 본 뒤 제안하라) / '
+      + 'doc_pdf{fileId, caseId, print(true면 세무서 제출·인쇄용 A4 여백)}(보고서·서식 md를 PDF로 원본 폴더에 저장 — 보고서 탭 PDF 단추와 같은 일) / sign_req{fileId, caseId}(office_form·poa_form으로 만든 서식·수임계약서·위임장을 고객 이음챗으로 보내 손가락 서명을 받음 — 보고서 탭 「이음챗으로 서명 받기」와 같은 일, 고객에게 나가므로 카드) / '
+      + 'print_pdf{caseId}(세무사님이 「○○세 신고서 작성·신고서 만들어」라고 하시면 이것 — 보고서 글로 지어 쓰지 않는다. 저장된 세액계산 결과로 필수 신고서식 PDF를 사건 폴더 보고서에 저장 — 서식은 화면이 만들므로 세무사님이 [실행]을 눌러야 하고 세액계산 화면이 잠시 열린다. 먼저 case_ledger do=calc 또는 calc_scenario로 계산을 저장하고 forms_check로 빈 칸이 없는지 본 뒤 제안하라) / '
       + '(장부·질문·계산·읽을 목록은 제안 길이 없다 — 사건 도구 case_ledger·calc_scenario·set_read_scope로 바로 한다)',
     input_schema: {
       type: 'object',
@@ -8345,6 +8367,13 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
         if (r && r.ok && !/^(facts|brief|advice_view|cite)$/.test(String((block.input || {}).do || ''))) clientActions.push({ type: 'ledger_changed', caseId: String((block.input || {}).caseId || ''), do: String((block.input || {}).do || ''), path: String((block.input || {}).path || ''), message: r.message || '', undoable: /^(set|decide)$/.test(String((block.input || {}).do || '')) });
         return { type: 'tool_result', tool_use_id: block.id, is_error: !!(r && r.error && !r.ok), content: JSON.stringify(cxMask_ ? JSON.parse(cxMask_(JSON.stringify(r))) : r).slice(0, 20000) };
       }
+      // [2026-12-16] 화면 일 대행 — 화면 단추와 같은 서버 입구(NexScreen.js). 바깥으로 나가거나 되돌리기 어려운 일은 [실행] 카드로
+      if (block.name === 'screen_action') {
+        const sr = typeof nexScreenRun_ === 'function' ? nexScreenRun_(block.input || {}, nxCaseId_ || '') : { error: '화면 일 대행 길이 이 판에 없음' };
+        if (sr.error) return { type: 'tool_result', tool_use_id: block.id, is_error: true, content: String(sr.error) };
+        if (sr.card) { clientActions.push(sr.card); return { type: 'tool_result', tool_use_id: block.id, content: JSON.stringify({ status: 'proposed', note: '화면에 [실행] 카드를 띄웠다. 아직 실행되지 않았다 — 세무사님이 누르셔야 실행된다.' }) }; }
+        return { type: 'tool_result', tool_use_id: block.id, content: typeof sr.result === 'string' ? sr.result : JSON.stringify(sr.result) };
+      }
       if (block.name === 'job_propose_action') {
         const r = job_buildProposal_(block.input || {});
         if (r.error) return { type: 'tool_result', tool_use_id: block.id, is_error: true, content: r.error };
@@ -8376,6 +8405,8 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
 
       if (block.name === 'save_file_to_folder') {
         const input = block.input || {};
+        // [2026-12-16 서식 흉내 막기] 12-16 실사건 「증여세신고서.md」·「연부연납신청서.md」(보고서 글) — 서식은 원본 서식 길로(NexForm.js nxfGate_)
+        { const fg = typeof nxfGate_ === 'function' ? nxfGate_(input.reportKind ? (input.reportKind + (input.reportDetail ? '_' + input.reportDetail : '')) : input.name, input.content) : null; if (fg) return { type: 'tool_result', tool_use_id: block.id, is_error: true, content: fg }; }
         // path를 모델이 생략했으면, 지금 사용자가 화면에서 보고 있는 폴더(요청에 실려온 currentPath)로 대신한다.
         const targetPath = (Array.isArray(input.path) && input.path.length) ? input.path
           : ((body.context && Array.isArray(body.context.currentPath)) ? body.context.currentPath : []);
@@ -8417,6 +8448,8 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
 
       if (block.name === 'export_to_google_doc') {
         const input = block.input || {};
+        // [2026-12-16 서식 흉내 막기] 「○○신고서·○○신청서」 같은 서식은 보고서 글로 짓지 않는다 — 원본 서식 길(office_form·print_pdf)로(NexForm.js nxfGate_)
+        { const fg = typeof nxfGate_ === 'function' ? nxfGate_(input.title || input.name, input.content) : null; if (fg) return { type: 'tool_result', tool_use_id: block.id, is_error: true, content: fg }; }
         const targetPath = (Array.isArray(input.path) && input.path.length) ? input.path
           : ((body.context && Array.isArray(body.context.currentPath)) ? body.context.currentPath : []);
         // [2026.10.30] 사건 대화에서는 save_file_to_folder와 같이 사건 폴더 기준으로 푼다(nxCaseSaveFolder_)
