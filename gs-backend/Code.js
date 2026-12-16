@@ -2232,7 +2232,7 @@ function dispatchClientAction0_(body) {
     return jsonResponse(handleListGeneralMemos(body));
   }
   // [2026-11-29] 텔레그램 알림 봇(Telegram.js) — 설정 › 기본 › 텔레그램 알림 봇 칸
-  if (body.action === 'tg_status' || body.action === 'tg_connect' || body.action === 'tg_hook' || body.action === 'tg_test' || body.action === 'tg_disconnect') {
+  if (body.action === 'tg_status' || body.action === 'tg_connect' || body.action === 'tg_hook' || body.action === 'tg_test' || body.action === 'tg_disconnect' || body.action === 'tge_connect' || body.action === 'tge_test' || body.action === 'tge_disconnect') {
     return jsonResponse(tg_doPost_(body));
   }
   // [2026-11-30 이음챗] 고객 대화방(EumChat.js) — eum_otp~eum_file은 고객 화면(공개 화면 열쇠 + 휴대폰 확인·기기표), eum_admin은 세무사님 화면(로그인 표)
@@ -2367,6 +2367,8 @@ function doPost(e) {
     // [2026-11-29] 텔레그램 봇 받는 길(Telegram.js) — 텔레그램이 보내는 갱신(update_id). 주소의 비밀 표(?tg=)가 맞고
     //  세무사님 대화방일 때만 처리한다(단추 [확인][보류][나중에] = 알림에서 바로 답하기와 같은 처리).
     // [2026-12-03 서버 여는 시간 ㉠] 관리 서버가 받는 길을 맡으면, 거기서 못 하는 갱신은 그대로·짧은 명령의 「넥스 대화에 남길 줄」(__tgNotes)은 따로 이 입구로 넘어온다
+    // [2026-12-17] 이음챗 봇 받는 길(?tge=) — 고객 글 답장·「어느 사건?」 단추(Telegram.js tge_webhook_)
+    if (body.update_id != null && e.parameter && e.parameter.tge && typeof tge_webhook_ === 'function') return tge_webhook_(e, body);
     if ((body.update_id != null || Array.isArray(body.__tgNotes)) && e.parameter && e.parameter.tg && typeof tg_webhook_ === 'function') {
       return tg_webhook_(e, body);
     }
@@ -10272,11 +10274,9 @@ function notifyOwner_(level, text, caseId) {
     const link = nid ? ' job.netax.kr/m/?a=' + nid : '';
     const r = booking_sendSMS(to, '[NX] ' + text + link);
     if (r && r.success) return;
-  } else if (tgOn) {
-    // 보통 알림 — 그때그때 소리 없이(아침 9시 묶음에도 그대로 들어감). [4단계] 'digest'(넥스 긴급 신고 등)는 시스템 주제, 그 밖은 업무 주제.
-    //  「나중에」로 미루신 것은 세무사님이 방금 누르신 일이라 다시 알리지 않는다(9시 묶음에만).
-    if (!/^\(나중에로 미룸\)/.test(text)) { try { tg_send_('· ' + text, { silent: true, topic: level === 'digest' ? 'sys' : 'work' }); } catch (e) {} }
   }
+  // [2026-12-17 봇 글 줄이기 ⑤] 보통 알림(「· …」 한 줄)은 봇으로 낱개로 보내지 않는다 — 17일 23통 중 22통이 새벽에 휴대폰을 깨웠고,
+  //  같은 내용이 대시보드 「답하실 것」과 아침 8시 브리핑 「밤사이 새 알림 n건」에 이미 나온다(텔레그램_봇글_전수검토_20261217.html). 아래 묶음에만 넣는다.
   try {
     withLockStrict_(5000, function () {
       const p = PropertiesService.getScriptProperties();

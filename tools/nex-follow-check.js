@@ -74,7 +74,9 @@ if (nfSrc) vm.runInContext(nfSrc, ctx);
 { const i = SRC.eum.findIndex(l => l.startsWith('var EUM_DOC_SYN_')); if (i >= 0) { let j = i; while (!/\];\s*$/.test(SRC.eum[j])) j++; vm.runInContext(SRC.eum.slice(i, j + 1).join('\n') + '\n' + ['eumDocNorm_', 'eumDocKey_', 'eumDocSame_'].map(n => pick(SRC.eum, n)).join('\n'), ctx); } }
 vm.runInContext("var TC_NO_NEW_OCR_ = false; var CP_NEXQ_PENDING_ = 'cp_nexq_pending', CP_NEXQ_SUPPRESS_ = false, CP_NEX_MOMENT_ = 'cp_nex_moment';", ctx);
 ['nxJob_dropSeenDocs_', 'nxJob_appendToConv_', 'nxJob_snap_'].forEach(n => { const s = pick(SRC.job, n); if (s) vm.runInContext(s, ctx); });
-{ const s = pick(SRC.tg, 'tg_jobDone_'); if (s) vm.runInContext(s, ctx); }
+// [2026-12-17] 봇 글 줄이기 — 저절로 이어 하기는 🤖 머리·첫 두 줄·「관련 없음」 안 보냄(Telegram.js 도우미 넷 함께)
+['tg_jobDone_', 'tg_autoHead_', 'tg_unrelated_', 'tg_shortLines_'].forEach(n => { const s = pick(SRC.tg, n); if (s) vm.runInContext(s, ctx); });
+ctx.tg_ackDrop_ = () => {};
 { const s = pick(SRC.at, 'atDropDupImgs_'); if (s) vm.runInContext(s, ctx); }
 const has = n => typeof ctx[n] === 'function';
 const min = n => { NOW += n * 60000; };
@@ -141,7 +143,7 @@ console.log('\n⑤ 끝나면');
 if (job) {
   job.status = 'done'; job.reply = '검토서 결론이 조건부에서 비과세 요건 충족으로 바뀌었습니다.\n근거: 계약서 잔금 약정일과 등기접수일이 같습니다.'; job.actions = [];
   SENT = []; ctx.tg_jobDone_(job);
-  ok(SENT.length === 1 && /^📎 가상갑 양도 신고 — 새 서류가 들어와 검토를 이었습니다/.test(SENT[0].text) && /비과세 요건 충족/.test(SENT[0].text) && SENT[0].opt.topic === 'work', '텔레그램 업무 주제로 「무슨 사건·무슨 서류 → 결론」이 간다');
+  ok(SENT.length === 1 && /^🤖 가상갑 양도 신고 — 새 서류가 들어와 검토를 이었습니다/.test(SENT[0].text) && /비과세 요건 충족/.test(SENT[0].text) && SENT[0].opt.topic === 'work', '텔레그램 업무 주제로 「무슨 사건·무슨 서류 → 결론」이 간다');
   ctx.tg_jobDone_(job); ok(SENT.length === 1, '한 번만 보낸다');
   ctx.nxJob_appendToConv_(job);
   const ms = CONVS.convfile.messages, last = ms[ms.length - 1];

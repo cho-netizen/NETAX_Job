@@ -87,7 +87,8 @@ for (const [mins, want] of [[248, '정상'], [256, '주의'], [328, '경고'], [
 {
   const E = makeEnv({ props: { 'UW_RT_20261201_1분 틱': JSON.stringify([1440, 340 * 60000, 60000]), SOLAPI_API_KEY: 'k', SOLAPI_API_SECRET: 's' }, balance: 2000 });
   E.ctx.uwRunNightly_();
-  ok(E.sent.length === 1 && /예약 실행/.test(E.sent[0]) && /문자/.test(E.sent[0]), '텔레그램 경고 한 통에 예약 실행·문자: ' + E.sent.join('|'));
+  // [2026-12-17 봇 글 줄이기] 새벽 봇 경고는 안 보낸다 — 대시보드 「답하실 것」과 아침 브리핑에만
+  ok(E.sent.length === 0 && E.notices.some(n => /예약 실행/.test(JSON.stringify(n))) && E.notices.some(n => /문자/.test(JSON.stringify(n))), '봇 경고 없이 대시보드 알림에 예약 실행·문자: ' + E.notices.length);
   const n1 = E.notices.length; E.ctx.uwRunNightly_();
   ok(E.notices.length === n1 && n1 >= 2, '같은 날 알림은 다시 안 쌓임(' + n1 + ')');
   const E2 = makeEnv({ props: { 'UW_RT_20261201_1분 틱': JSON.stringify([1440, 100 * 60000, 1000]) } });

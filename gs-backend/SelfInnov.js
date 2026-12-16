@@ -106,7 +106,8 @@ function sv_tick_(force) {
     var s = tg_send_((a.ok ? '✅ 셀프혁신 반영 — ' : '⚠ 셀프혁신 반영 못 함 — ') + String(a.title || a.key).slice(0, 160) + (a.note ? '\n' + String(a.note).slice(0, 300) : ''), { topic: 'sys', silent: !!a.ok });
     if (s && s.ok !== false) { sent['a:' + a.key] = sv_now_(); n++; }
   });
-  if (r.j.problem && !sent['p:' + r.j.at]) { var s2 = tg_send_('⚠ 셀프혁신 밤 작업 — ' + String(r.j.problem).slice(0, 300), { topic: 'sys' }); if (s2 && s2.ok !== false) sent['p:' + r.j.at] = sv_now_(); }
+  // [2026-12-17 봇 글 줄이기 ⑬] 밤 작업 문제(메모리 부족·밤 작업 안 돎)는 알기만 하면 되는 것 — 봇으로 보내지 않고 아침 8시 브리핑 셀프혁신 줄에(sv_briefLine_)
+  if (r.j.problem && !sent['p:' + r.j.at]) { p.setProperty('SV_PROBLEM', JSON.stringify({ at: sv_now_(), t: String(r.j.problem).slice(0, 200) })); sent['p:' + r.j.at] = sv_now_(); }
   var ks = Object.keys(sent); if (ks.length > 300) ks.sort(function (a, b) { return sent[a] < sent[b] ? -1 : 1; }).slice(0, ks.length - 300).forEach(function (k) { delete sent[k]; });
   p.setProperty('SV_SENT', JSON.stringify(sent));
   return { sent: n };
@@ -139,8 +140,10 @@ function sv_card_(sum) {
 }
 function sv_briefLine_() {
   var c = null; try { c = JSON.parse(PropertiesService.getScriptProperties().getProperty('SV_CARD') || 'null'); } catch (e) { c = null; }
-  if (!c || String(c.at).slice(0, 10) !== Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd')) return '';
-  var bits = [];
+  var bits = [], pr = null, now = new Date(), d0 = Utilities.formatDate(now, 'Asia/Seoul', 'yyyy-MM-dd'), d1 = Utilities.formatDate(new Date(now.getTime() - 86400000), 'Asia/Seoul', 'yyyy-MM-dd');
+  try { pr = JSON.parse(PropertiesService.getScriptProperties().getProperty('SV_PROBLEM') || 'null'); } catch (e) { pr = null; }
+  if (pr && pr.t && (String(pr.at).slice(0, 10) === d0 || String(pr.at).slice(0, 10) === d1)) bits.push('밤 작업 문제 — ' + String(pr.t).slice(0, 120)); // [2026-12-17] 봇 대신 여기
+  if (!c || String(c.at).slice(0, 10) !== d0) return bits.length ? '· 🌱 셀프혁신: ' + bits.join(' · ') : '';
   if (c.beatsMiss && c.beatsMiss.length) bits.push('밤 일 빠짐 ' + c.beatsMiss.join('·'));
   if (c.pc && c.pc.late) bits.push('PC 밤 작업 안 돎');
   if (c.waiting) bits.push('반영 기다림 ' + c.waiting + '건(텔레그램 단추)');

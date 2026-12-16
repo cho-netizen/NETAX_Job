@@ -214,7 +214,9 @@ function si_sync_(rep, opt) {
   try { p.setProperty('SELFIMP_SUM', JSON.stringify(sum)); } catch (e) {}
   try { si_writeTop_(sum); } catch (e) {}
   try { if (typeof sv_card_ === 'function') sum.innov = sv_card_(sum); } catch (e) {} // [셀프혁신] 성적표 한 줄
-  if (!opt.noTg) { try { si_urgentTg_(rows, today); } catch (e) {} }
+  // [2026-12-17 봇 글 줄이기 ⑩] 긴급 건의 독촉(같은 두 건이 날마다 새벽 「n일째」 — 17일 14통)은 봇으로 보내지 않는다.
+  //  아침 8시 브리핑 「밤 점검」의 개선 후보 줄(긴급 요청)과 설정 › 시스템 관리 「셀프개선 장부」에 그대로 나온다. 함수는 남김(opt.tg로 부르면 보냄).
+  if (opt.tg) { try { si_urgentTg_(rows, today); } catch (e) {} }
   return sum;
 }
 // 화면·대시보드·아침 브리핑·PC 세션 시작용 요약(장부를 열지 않고 속성에서 바로)
