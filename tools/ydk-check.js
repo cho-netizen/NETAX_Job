@@ -184,13 +184,37 @@ ok(job.ydk_dispatch_({ action: 'ydk_press', text: '마감저장', win: '없는�
   ok(/upload: '나'/.test(gov), '세무관청 서버 동작에 upload');
 }
 
+// 주소 찾기·납세자 선택·취득가액 상세 창 흉내 — 누르면 새 창이 뜨고 확인·두 번 누름·저장이면 닫힘
+global.__dlg = (inner) => { const extra = []; const ROAD = { hwnd: 51, title: '양도코리아2.0', w: 640, h: 720, exe: 'yk_yd14' }, SEL = { hwnd: 52, title: '양도코리아 2.0', w: 795, h: 496, exe: 'yk_yd14' }, ACQ = { hwnd: 53, title: '양도코리아 2.0', w: 642, h: 601, exe: 'yk_yd14' };
+  const rm = (h) => { const i = extra.findIndex(w => w.hwnd === h); if (i >= 0) extra.splice(i, 1); };
+  const fn = (j) => { (global.__dc = global.__dc || []).push(j); if (j.op === 'tap' && j.x === 676 && j.y === 249) extra.push(ROAD); if (j.op === 'tap' && j.x === 822 && j.y === 63) extra.push(SEL); if (j.op === 'tap' && j.x === 292 && j.y === 432) extra.push(ACQ);
+    if (j.hwnd === 51 && j.op === 'tap' && j.x === 626) { fn.road = (fn.road || 0) + 1; rm(51); return { ok: true }; }
+    if (j.hwnd === 52 && j.op === 'read') return { ok: true, lines: [{ text: '00028 홍길동', y: 160, h: 14 }, { text: '00029 ' + (fn.nm || '을지문덕'), y: 175, h: 14 }] };
+    if (j.hwnd === 52 && j.op === 'tap' && j.double) { fn.selY = j.y; rm(52); return { ok: true }; }
+    if (j.hwnd === 53 && j.op === 'keys') { (fn.acq = fn.acq || []).push(j.keys); return { ok: true }; }
+    if (j.hwnd === 53 && j.op === 'tap' && j.x === 521) { rm(53); return { ok: true }; }
+    if ([51, 52, 53].indexOf(j.hwnd) >= 0) return { ok: true };
+    const o = inner(j); if (j.op === 'windows' && o && o.windows) return Object.assign({}, o, { windows: o.windows.concat(extra) }); return o; };
+  return fn; };
+
 // ---- 장부 → 칸 짝 표(plan) ----
 {
   job.ledgerLoad_ = () => ({ rows: { 'seller.name': { v: '을지문덕', state: '확정', src: { kind: '서류', file: '등본.pdf' } }, 'seller.regNo': { v: '주민번호-시험값', state: '추정', src: { kind: '넥스' } }, 'seller.address': { v: '서울 종로구 세종대로 209', state: '확정', src: { kind: '서류' } }, 'c0.date': { v: '2026-08-27', state: '확정', src: { kind: '서류' } } } });
   job.ledgerCalcState_ = () => ({ state: { transferSellers: [{ name: '을지문덕', regNo: '주민번호-시험값', address: '서울 종로구 세종대로 209' }], transferContracts: [{ id: 'trc_c1', date: '2026-08-27', totalPrice: 600000000, totalExpenseItems: [{ label: '중개수수료', amount: 3000000 }] }], transferAssets: [{ id: 'a', transferContractId: 'trc_c1', assetType: 'house', assetKind: 'land_building', assetLocation: '서울 종로구 세종로 1 ○○아파트', acquisitionDate: '2019-03-20', acquisitionPrice: 400000000, acquisitionExpenseItems: [{ label: '취득세', amount: 4000000 }] }] }, gaps: [] });
   const p = job.ydk_plan_('C1');
   const f = (n) => p.steps.find(s => s.field === n);
-  ok(p.ok && f('양도가액').value === 600000000 && f('취득일자').value === '2019-03-20' && f('자산 단추').value === '아파트' && f('필요경비').value === 7000000, '장부 → 양도코리아 칸(양도가액·취득일자·자산 단추·필요경비)');
+  ok(p.ok && f('양도가액').value === 600000000 && f('취득일자').value === '2019-03-20' && f('자산 단추').value === '아파트' && f('자산 단추').sil === '쌍방실가', '장부 → 양도코리아 칸(양도가액·취득일자·자산 단추·쌍방실가)');
+  ok(!f('필요경비') && f('취득가액 상세').how === 'acqdetail' && f('취득가액 상세').value === 404000000 && f('취득가액 상세').rows.취득세 === 4000000 && f('필요경비 상세').value === 3000000 && f('필요경비 상세').items[0].side === '양도', '필요경비 칸에 바로 넣지 않음(실제 창에서 0으로 남음) — 취득세는 취득가액 상세 창, 중개수수료는 필요경비 상세(손으로)');
+  ok(f('주소').how === 'road' && f('주소').key === '세종대로 209', '납세자 주소는 도로명 주소 창 검색어(도로명+건물번호)로');
+  ok(f('소재지').how !== 'jibun' && /지번/.test(f('소재지').note || ''), '소재지 지번을 못 찾으면(주소 검색 열쇠·공부 조회 없음) 손으로 남김');
+  ok(!f('비과세주택여부'), '과세면 비과세주택여부 「…」 창을 건드리지 않음');
+  ok(job.ydkRoadKey_('서울특별시 종로구 세종대로 209 가상아파트') === '세종대로 209' && job.ydkRoadKey_('경기도 안양시 동안구 시민대로 180번길 23') === '시민대로 180' && job.ydkRoadKey_('') === '', '도로명 검색어 뽑기');
+  const pj = job.ydkParseJibun_('서울특별시 종로구 세종로 77-6');
+  ok(pj && pj.gu === '종로구' && pj.dong === '세종로' && pj.bon === '77' && pj.bu === '6' && !pj.san && job.ydkParseJibun_('경기도 양평군 양서면 산 12').san === true, '지번 주소 나누기(구·동·번지·호·산)');
+  if (typeof job.ledgerPubKey_ !== 'function') job.ledgerPubKey_ = (loc) => 'pub.' + String(loc || '').replace(/\s+/g, '').slice(0, 100); // CaseLedger.js 와 같은 열쇠
+  job.ledgerLoad_ = () => ({ rows: {}, pub: { [job.ledgerPubKey_('서울 종로구 세종로 1 ○○아파트')]: { v: { jibun: '서울특별시 종로구 세종로 77-6' } } } });
+  const pjp = job.ydk_plan_('C1'); const pjb = (pjp.steps || []).find(s => s.field === '소재지') || {};
+  ok(pjb.how === 'jibun' && pjb.jibun.dong === '세종로' && pjb.jibun.bon === '77' && pjb.jibun.bu === '6' && pjb.jibun.apt === '○○아파트' && pjb.jibun.adong === '', '장부 공부 조회 지번이 있으면 지번 주소 창 일감');
   ok(!f('주민등록번호') && p.missing.some(m => m.field === '주민등록번호' && /서류로 확정되지 않은/.test(m.why)), '서류로 확정 안 된 주민번호는 넣지 않고 여쭐 것으로');
   job.ledgerLoad_ = () => ({ rows: { 'seller.regNo': { v: '주민번호-시험값', state: '확정', src: { kind: '서류', file: '등본.pdf' } } } });
   ok(job.ydk_plan_('C1').steps.some(s => s.field === '주민등록번호'), '서류로 확정된 주민번호는 넣음');
@@ -212,20 +236,23 @@ ok(job.ydk_dispatch_({ action: 'ydk_press', text: '마감저장', win: '없는�
   let bad = '', sheetOpen = false; // 신고서 창(1020×772)은 자산 단추를 누른 뒤에 뜸
   const SHEET = { hwnd: 3, title: '【양도코리아】 을지문덕 ▶ 아파트 ▶ 쌍방실가', w: 1020, h: 772 };
   const winsNow = () => sheetOpen ? WINS.concat([SHEET]) : WINS;
-  job.ydkRun_ = (j) => { calls.push(j); if (j.op === 'windows') return { ok: true, windows: winsNow() }; if (j.op === 'open' && j.text === '아파트') sheetOpen = true; if (j.op === 'type') { typed = (bad === '양도가액' && j.x === 549 && j.y === 198) ? '엉뚱' : j.text; return { ok: true }; } if (j.op === 'read') return readBack(j); return { ok: true, msg: '누름' }; };
+  job.ydkRun_ = __dlg((j) => { calls.push(j); if (j.op === 'windows') return { ok: true, windows: winsNow() }; if (j.op === 'open' && j.text === '아파트') sheetOpen = true; if (j.op === 'type') { typed = (bad === '양도가액' && j.x === 549 && j.y === 198) ? '엉뚱' : j.text; return { ok: true }; } if (j.op === 'read') return readBack(j); return { ok: true, msg: '누름' }; });
   calls = []; sheetOpen = false; const r = job.ydk_autorun_('C1', { partial: true, dryRun: false });
   ok(r.paused === true && r.done.length >= 2 && r.done.every(x => x.ok) && !calls.some(c => c.text === '저장'), '저장 없이 부르면 납세자 칸만 넣고 멈춤(저장 안 누름)');
-  calls = []; sheetOpen = false; const rs = job.ydk_autorun_('C1', { partial: true, dryRun: false, save: true });
+  calls = []; global.__dc = []; sheetOpen = false; const rs = job.ydk_autorun_('C1', { partial: true, dryRun: false, save: true });
   const sheetTypes = calls.filter(c => c.op === 'type' && c.hwnd === 3), tabI = calls.findIndex(c => c.op === 'tap' && c.hwnd === 3 && c.x === 298 && c.y === 63);
-  ok(rs.ok && rs.done.length === rs.jobs.length && rs.done.every(x => x.ok) && sheetTypes.length >= 3 && sheetTypes.every(c => c.x && c.y) && tabI > calls.lastIndexOf(sheetTypes[sheetTypes.length - 1]) && calls.filter(c => c.text === '저장').length === 1, 'save:true면 끝까지 — 신고서 칸은 자리 지도로 눌러 넣고 다시 읽어 맞댐·끝에 「양도계산명세」 탭으로 넘겨 남김·「저장」은 납세자 창만');
+  const rdx = rs.jobs.findIndex(j => j.op === 'addr' && j.kind === 'road'), sdx = rs.jobs.findIndex(j => j.op === 'select'), adx = rs.jobs.findIndex(j => j.op === 'open' && j.text === '아파트'), cdx = rs.jobs.findIndex(j => j.op === 'open' && j.text === '쌍방실가'), qdx = rs.jobs.findIndex(j => j.op === 'acq');
+  ok(rdx > 0 && rs.jobs[rdx + 1].text === '저장' && rs.jobs[rdx + 2].text === '닫기' && sdx === rdx + 3 && adx === sdx + 1 && cdx === adx + 1 && qdx > cdx, '납세자: 주소 찾기 → 저장 → 닫기 → 납세자 선택 → 자산 단추 → 쌍방실가 → … 취득가액 상세');
+  ok(rs.ok && __dc.some(c => c.op === 'type' && c.hwnd === 51 && c.text === '세종대로 209') && __dc.some(c => c.hwnd === 52 && c.double && c.y === 182) && __dc.some(c => c.hwnd === 53 && /\{DEL\}4000000\{ENTER\}/.test(c.keys)), '도로명 창에 검색어·납세자 선택 창 이름 줄 두 번 누름·취득가액 상세 창에 취득세 — ' + (rs.error || ''));
+  ok(rs.ok && rs.done.length === rs.jobs.length && rs.done.every(x => x.ok) && sheetTypes.length >= 3 && sheetTypes.every(c => c.x && c.y) && tabI > calls.lastIndexOf(sheetTypes[sheetTypes.length - 1]) && calls.filter(c => c.text === '저장').length === 1 && calls.filter(c => c.op === 'tap' && c.hwnd === 3 && c.x === 298 && c.y === 63).length === 2, 'save:true면 끝까지 — 신고서 칸은 자리 지도로 눌러 넣고 다시 읽어 맞댐·끝에 「양도계산명세」 탭으로 넘겨 남김·「저장」은 납세자 창만');
   bad = '양도가액'; calls = []; sheetOpen = false; const r2 = job.ydk_autorun_('C1', { partial: true, dryRun: false, save: true });
   ok(r2.ok === false && /양도가액/.test(r2.error) && /마감/.test(r2.error) && r2.done[r2.done.length - 1].ok === false && r2.stopAt != null, '넣은 칸 글이 다르면 거기서 멈춤');
   sheetOpen = true; bad = ''; ok(job.ydk_autorun_('C1', { partial: true, dryRun: false, save: true, from: r2.stopAt }).done[0].i === r2.stopAt, '멈춘 곳부터 이어서(from)');
-  bad = ''; job.ydkRun_ = (j) => j.op === 'windows' ? { ok: true, windows: WINS } : (j.text === '저장' ? { ok: false, need: 'approval', what: '저장' } : (j.op === 'type' ? (typed = j.text, { ok: true }) : (j.op === 'read' ? readBack(j) : { ok: true, got: j.value })));
+  bad = ''; job.ydkRun_ = __dlg((j) => j.op === 'windows' ? { ok: true, windows: WINS } : (j.text === '저장' ? { ok: false, need: 'approval', what: '저장' } : (j.op === 'type' ? (typed = j.text, { ok: true }) : (j.op === 'read' ? readBack(j) : { ok: true, got: j.value }))));
   const r3 = job.ydk_autorun_('C1', { partial: true, dryRun: false, save: true });
   ok(r3.ok === false && r3.need === 'approval', '[실행]이 필요한 단추를 만나면 멈추고 알림');
   // 납세자 관리 칸 이름이 그림이라 자리 지도로 — 신규등록 → 안내 창 「확인」 → 칸 눌러 넣고 다시 읽어 맞댐(12-16 실제 창에서 잰 자리)
-  calls = []; job.ydkRun_ = (j) => { calls.push(j); if (j.op === 'windows') return { ok: true, windows: WINS }; if (j.op === 'tap' && j.x === 743) return { ok: true, popup: { hwnd: 9, text: '동일 양도인이 여러번 양도하는 경우 하나의 납세자 코드를 … 확인' } }; if (j.op === 'type') { typed = j.text; return { ok: true }; } if (j.op === 'read') return readBack(j); return { ok: true, got: j.value }; };
+  calls = []; job.ydkRun_ = __dlg((j) => { calls.push(j); if (j.op === 'windows') return { ok: true, windows: WINS }; if (j.op === 'tap' && j.x === 743) return { ok: true, popup: { hwnd: 9, text: '동일 양도인이 여러번 양도하는 경우 하나의 납세자 코드를 … 확인' } }; if (j.op === 'type') { typed = j.text; return { ok: true }; } if (j.op === 'read') return readBack(j); return { ok: true, got: j.value }; });
   const rm = job.ydk_autorun_('C1', { partial: true, dryRun: false });
   const ti = calls.findIndex(c => c.op === 'tap' && c.x === 743);
   ok(rm.paused && ti > 0 && calls[ti + 1].op === 'open' && calls[ti + 1].hwnd === 9 && calls[ti + 1].text === '확인' && calls.some(c => c.op === 'tap' && c.x === 384 && c.y === 210) && calls.some(c => c.op === 'type' && c.text === '을지문덕' && c.clear) && rm.done.every(x => x.ok), '납세자 관리 — 신규등록·안내 창 확인·성명 칸 자리로 넣고 다시 읽어 맞댐');
@@ -235,9 +262,9 @@ ok(job.ydk_dispatch_({ action: 'ydk_press', text: '마감저장', win: '없는�
   // [12-16 가상사건] 글자 읽기가 한글 이름을 틀리게 읽어도(「O기L」) 그 자리 글 칸의 글이 맞으면 넘어감 — 칸 글까지 다르면 멈춤
   const W2 = [WINS[0], Object.assign({}, WINS[1], { x: 478, y: 194 })];
   const runEx = (fieldText) => (j) => j.op === 'windows' ? { ok: true, windows: W2 } : j.op === 'read' ? { ok: true, lines: [{ words: [{ x: 384, y: 205, t: 'O기L' }] }] } : j.op === 'children' ? { ok: true, children: [{ hwnd: 77, cls: 'ThunderRT6TextBox', x: 478 + 322, y: 194 + 202, w: 124, h: 17 }, { hwnd: 78, cls: 'ThunderRT6TextBox', x: 478 + 562, y: 194 + 202, w: 124, h: 17 }] } : j.op === 'gettext' ? { ok: true, text: j.hwnd === 77 ? fieldText : '남의 칸' } : { ok: true, msg: '누름' };
-  job.ydkRun_ = runEx('을지문덕'); const rx = job.ydk_autorun_('C1', { partial: true, dryRun: false });
+  job.ydkRun_ = __dlg(runEx('을지문덕')); const rx = job.ydk_autorun_('C1', { partial: true, dryRun: false });
   ok(rx.paused && rx.done.every(x => x.ok), '글자 읽기가 틀려도 성명 칸 글이 맞으면 넘어감(' + JSON.stringify(rx.done.map(x => x.msg)) + ')');
-  job.ydkRun_ = runEx('을지문'); const ry = job.ydk_autorun_('C1', { partial: true, dryRun: false });
+  job.ydkRun_ = __dlg(runEx('을지문')); const ry = job.ydk_autorun_('C1', { partial: true, dryRun: false });
   ok(ry.ok === false && /다시 읽은 글이 다름/.test(ry.error), '칸 글까지 다르면 멈춤');
   job.ydkRun_ = (j) => j.op === 'windows' ? { ok: true, windows: [WINS[0], { hwnd: 2, title: '양도코리아 2.0', w: 800, h: 600 }] } : { ok: true };
   ok(/자리 지도/.test(job.ydk_autorun_('C1', { partial: true, dryRun: false }).error || ''), '창 크기가 자리 지도와 다르면 자리로 누르지 않고 멈춤');
@@ -274,7 +301,7 @@ ok(job.ydk_dispatch_({ action: 'ydk_press', text: '마감저장', win: '없는�
   const WINS = [{ hwnd: 1, title: '양도코리아 2.0 - 양도소득세', w: 1023, h: 767 }, { hwnd: 2, title: '양도코리아 2.0', w: 963, h: 691 }], SHEET = { hwnd: 3, title: '【양도코리아】 을지문덕 ▶ 아파트 ▶ 쌍방실가', w: 1020, h: 772 };
   const PEN = { hwnd: 7, title: '양도코리아 2.0', w: 622, h: 570 }, BASE = { hwnd: 8, title: '양도코리아2.0', w: 698, h: 500 }, PAY = { hwnd: 9, title: '양도코리아 2.0', w: 622, h: 507 };
   let open = { sheet: false, pen: false, base: false, pay: false }, typed = '', picked = '', calls = [], payTaps = 0;
-  job.ydkRun_ = (j) => { calls.push(j);
+  job.ydkRun_ = __dlg((j) => { calls.push(j);
     if (j.op === 'windows') return { ok: true, windows: WINS.concat(open.sheet ? [SHEET] : [], open.pen ? [PEN] : [], open.base ? [BASE] : [], open.pay ? [PAY] : []) };
     if (j.op === 'open' && j.text === '아파트') open.sheet = true;
     if (j.op === 'tap' && j.hwnd === 3 && j.x === 485 && j.y === 522) open.pen = true;
@@ -285,7 +312,7 @@ ok(job.ydk_dispatch_({ action: 'ydk_press', text: '마감저장', win: '없는�
     if (j.op === 'pick') picked = j.option;
     if (j.op === 'type') typed = j.text;
     if (j.op === 'read') return j.hwnd === 7 ? { ok: true, lines: [{ text: '④ 가산세 감면 ' + picked }] } : (j.hwnd === 9 ? { ok: true, lines: [{ text: '납부일 ' + typed }] } : { ok: true, lines: [{ words: [221, 384, 549, 624, 864, 892].map(x => ({ x: x - 30, y: (j.y0 || 0) + 16, t: typed })) }] });
-    return { ok: true }; };
+    return { ok: true }; });
   const r = job.ydk_autorun_('C1', { partial: true, dryRun: false, save: true, filingDate: '2026-12-11' });
   ok(r.ok && calls.some(c => c.op === 'pick' && c.hwnd === 7 && c.x === 600 && c.y === 447 && /^6\./.test(c.option)) && calls.some(c => c.op === 'tap' && c.hwnd === 8 && c.x === 578) && calls.some(c => c.op === 'type' && c.hwnd === 9 && c.text === '20261210') && payTaps === 3 && !open.pen && !open.pay, '신고불성실 창: 계산입력 → 기준금액 저장 → 감면 「6」 → 확인 / 납부불성실 창: ▼ 세 번째에 열림 → 납부일 칸에 신고일 전날(법: 납부일 전날까지) 숫자 8자리 → 확인 — ' + (r.error || ''));
   picked = 'x'; job.ydkRun_ = ((inner) => (j) => { const o = inner(j); if (j.op === 'pick') picked = '5.감면없음'; return o; })(job.ydkRun_);
