@@ -391,7 +391,8 @@ function commSeamList_() {
       if (String(tg_handleUpdate_).indexOf('tg_nexAsk_') === -1 || String(tg_handleUpdate_).indexOf('tg_transcribe_') === -1) return '봇이 넥스 질문·음성 메시지를 받지 않음';
       // [2026-11-30 미니앱] 봇 단추 → 텔레그램 안 넥스 화면 → 서명 확인 로그인
       if (typeof tg_webappLogin_ !== 'function' || typeof MANAGE_APP_HTTP_FUNCS_ === 'undefined' || !MANAGE_APP_HTTP_FUNCS_.manageApp_tgLogin) return '미니앱 로그인 입구가 이 판에 없음';
-      if (String(tg_send_).indexOf('web_app') === -1) return '봇 단추가 미니앱으로 열리지 않음';
+      // [2026-12-17] 단추 꾸밈은 tg_markup_ 한 곳으로 옮김(보내기·글 고치기가 같이 씀) — 보내기가 그것을 부르고 그 안에 web_app이 있어야 함
+      if (!(String(tg_send_).indexOf('web_app') !== -1 || (typeof tg_markup_ === 'function' && String(tg_send_).indexOf('tg_markup_') !== -1 && String(tg_markup_).indexOf('web_app') !== -1))) return '봇 단추가 미니앱으로 열리지 않음';
       if (typeof tg_menuEnsure_ !== 'function' || String(tg_remindTick_).indexOf('tg_menuEnsure_') === -1) return '늘 떠 있는 「넥스 열기」 단추를 다는 길이 없음';
       const p = PropertiesService.getScriptProperties();
       if (!p.getProperty('TG_BOT_TOKEN')) return ''; // 아직 봇을 잇지 않음 — 알림은 지금처럼 문자(끊김 아님)
