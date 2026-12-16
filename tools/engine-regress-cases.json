@@ -3611,5 +3611,102 @@
    "추징율": 0.8,
    "산입액": 2400000000
   }
+ },
+ {
+  "이름": "[12-16 양코 시험 사건] 취득세 농특세 — 조정 2주택 8억 8%: (8%−2%)×10% = 0.6% = 4,800,000(농특세법 §5①6호)",
+  "도구": "calculateAcquisitionTaxJS",
+  "고정": true,
+  "입력": {
+   "acquisitionType": "paid",
+   "propertyType": "house",
+   "acquisitionValue": 800000000,
+   "houseCountIncludingThis": 2,
+   "isAdjustedArea": true,
+   "exclusiveAreaSqm": 110
+  },
+  "정답": {
+   "농어촌특별세": 4800000
+  }
+ },
+ {
+  "이름": "[12-16 양코 시험 사건] 취득세 농특세 — 법인 주택 5억 12%: 1.0% = 5,000,000",
+  "도구": "calculateAcquisitionTaxJS",
+  "고정": true,
+  "입력": {
+   "acquisitionType": "paid",
+   "propertyType": "house",
+   "acquisitionValue": 500000000,
+   "isCorporation": true
+  },
+  "정답": {
+   "농어촌특별세": 5000000
+  }
+ },
+ {
+  "이름": "[12-16 양코 시험 사건] 취득세 농특세 — 상속 건물 10억 2.8%: 표준세율을 2%로 = 0.2% = 2,000,000",
+  "도구": "calculateAcquisitionTaxJS",
+  "고정": true,
+  "입력": {
+   "acquisitionType": "inheritance",
+   "propertyType": "other",
+   "acquisitionValue": 1000000000
+  },
+  "정답": {
+   "농어촌특별세": 2000000
+  }
+ },
+ {
+  "이름": "[12-16 양코 시험 사건] 취득세 농특세 — 고급주택 10억(1주택 3% + 사치성 8%p): (2%+8%)×10% = 10,000,000",
+  "도구": "calculateAcquisitionTaxJS",
+  "고정": true,
+  "입력": {
+   "acquisitionType": "paid",
+   "propertyType": "house",
+   "acquisitionValue": 1000000000,
+   "exclusiveAreaSqm": 200,
+   "isLuxuryHouse": true
+  },
+  "정답": {
+   "농어촌특별세": 10000000
+  }
+ },
+ {
+  "이름": "[12-16 양코 시험 사건] 재산세 — 1세대1주택 시가표준액 20억(2026): 공정시장가액비율 45%(시행령 §109①2호 단서 괄호 9억 초과 포함) 과세표준 9억·산출 2,970,000",
+  "도구": "calculatePropertyTaxJS",
+  "고정": true,
+  "입력": {
+   "propertyCategory": "house",
+   "standardPriceValue": 2000000000,
+   "isOneHouseholdOneHouse": true
+  },
+  "정답": {
+   "과세표준": 900000000,
+   "산출세액": 2970000
+  }
+ },
+ {
+  "이름": "[12-16 양코 시험 사건] 이월과세 + 환산 — 증여세 상당액 1천만원도 필요경비(§97의2①3호): 양코 설명서 사례 산출 30,100,660(지방 포함 33,110,726)",
+  "도구": "calculateTransferTaxWithCarryoverJS",
+  "고정": true,
+  "입력": {
+   "assetType": "house",
+   "transferPrice": 700000000,
+   "transferDate": "2023-11-22",
+   "acquisitionStandardPriceForConversion": 404000000,
+   "transferStandardPriceForConversion": 579000000,
+   "multiHouseCount": 1,
+   "giftReceivedDate": "2020-06-19",
+   "donorRelation": "lineal",
+   "donorAcquisitionDate": "2006-05-21",
+   "donorAcquisitionPrice": 0,
+   "donorNecessaryExpenses": 0,
+   "giftTaxPaid": 10000000,
+   "giftTaxableValue": 538000000,
+   "doneeOwnAcquisitionPrice": 538000000,
+   "doneeOwnNecessaryExpenses": 0
+  },
+  "정답": {
+   "이월과세_비교.적용시_세액": 33110726
+  }
  }
 ]

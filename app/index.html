@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-16 07:34 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-16 12:43 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -19770,21 +19770,23 @@ function nxMdOpenWindow(title, src, opts){
     if (acquisitionPriceUsedConversionOrStandardOnly && t.necessaryExpenses && acquisitionStandardPriceForConversion > 0) {
       const est_ = Math.floor(acquisitionStandardPriceForConversion * estimatedRateFor_() + 1e-6);
       // 단서 금액은 자본적지출 + 양도비만 — 화면이 취득 부대비용(취득세·법무사비 등, 부표3 코드 1xx)을 acquisitionIncidentalExpenses로 따로 넘긴다
-      const actual_ = Math.max(0, (Number(t.necessaryExpenses) || 0) - (Number(t.acquisitionIncidentalExpenses) || 0));
+      // [2026.12.16] 이월과세 증여세 상당액(§97의2①3호)은 §97② 환산·개산공제와 따로 더한다 — 단서 비교 금액에서도 뺌
+      const gte_ = Math.max(0, Number(t.carryoverGiftTaxExpense) || 0);
+      const actual_ = Math.max(0, (Number(t.necessaryExpenses) || 0) - (Number(t.acquisitionIncidentalExpenses) || 0) - gte_);
       // [2026.10.20 법령 세션 옛 판 원문 — 조견표 2부-09] §97②2호 단서는 2011.1.1. 판(법률 제10408호) 신설, 부칙 제10조 "이 법 시행 후 최초로 신고하는 분부터" —
       //  신고일을 받지 않으므로 그 자산 예정신고기한(양도월 말일 + 2개월)이 2010.12.31. 이전인 양도(2010.10.31.까지)는 단서 없이 환산 + 개산공제만.
       //  그런 자산을 2011.1.1. 이후 처음 신고(기한후 등)했다면 단서가 적용되니 안내로 알림.
       const d97_ = String(t.transferDate || '').slice(0, 10);
       const noProviso97_ = refHistoryOn_() && /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(d97_) && d97_ < '2010-11-01';
       if (noProviso97_ && actual_ > acquisitionPrice + est_) {
-        necessaryExpenses = est_;
+        necessaryExpenses = est_ + gte_;
         acquisitionPriceMethodNote += (acquisitionPriceMethodNote ? ' ' : '') + '§97②2호 단서(자본적지출 + 양도비가 더 크면 그 금액)는 2011.1.1. 이후 신고분부터라(법률 제10408호 부칙 제10조) 이 양도는 환산 + 개산공제(' + est_ + '원)만 — 2011.1.1. 이후 처음 신고했다면 단서 적용(확인 필요)';
       } else if (actual_ > acquisitionPrice + est_) {
-        necessaryExpenses = actual_ - acquisitionPrice; // 합계(취득가액 + 필요경비) = 자본적지출 + 양도비
+        necessaryExpenses = actual_ - acquisitionPrice + gte_; // 합계(취득가액 + 필요경비) = 자본적지출 + 양도비
         acquisitionPriceMethodNote += (acquisitionPriceMethodNote ? ' ' : '') + '§97②2호 단서: 입력한 필요경비 ' + actual_ + '원(자본적지출 + 양도비)이 (환산취득가액 + 개산공제 ' + est_ + '원)보다 커서 그 금액 전부를 필요경비로 했습니다(환산취득가액 대신).';
       } else {
-        necessaryExpenses = est_;
-        acquisitionPriceMethodNote += (acquisitionPriceMethodNote ? ' ' : '') + '환산취득가액이면 필요경비는 개산공제(' + est_ + '원, 시행령 §163⑥)입니다 — 입력한 비용 ' + (Number(t.necessaryExpenses) || 0) + '원은 빼지 않았습니다(§97②2호, 자본적지출 + 양도비가 환산취득가액 + 개산공제보다 클 때만 단서로 대신 씀).';
+        necessaryExpenses = est_ + gte_;
+        acquisitionPriceMethodNote += (acquisitionPriceMethodNote ? ' ' : '') + (gte_ ? '이월과세 증여세 상당액 ' + gte_ + '원은 §97의2①3호로 따로 필요경비에 넣었습니다. ' : '') + '환산취득가액이면 필요경비는 개산공제(' + est_ + '원, 시행령 §163⑥)입니다 — 입력한 비용 ' + ((Number(t.necessaryExpenses) || 0) - gte_) + '원은 빼지 않았습니다(§97②2호, 자본적지출 + 양도비가 환산취득가액 + 개산공제보다 클 때만 단서로 대신 씀).';
       }
     }
 
@@ -20994,7 +20996,7 @@ function nxMdOpenWindow(title, src, opts){
     //  예전엔 이월과세 판정이 카드 필요경비를 통째로 증여자 필요경비(또는 수증자 따로 입력값)로 바꿔 이 비용이 빠졌다. 증여 취득 때 비용(취득세 등)은 미적용 쪽만(확인 필요 — 적용 쪽은 증여자 취득 기준).
     const hasCard_ = t.doneePostAcqExpenses != null || t.doneeTransferExpenses != null || t.doneeAcqCosts != null;
     const post_ = Number(t.doneePostAcqExpenses) || 0, trx_ = Number(t.doneeTransferExpenses) || 0, acqC_ = Number(t.doneeAcqCosts) || 0;
-    const withoutBasis = { acquisitionPrice: doneeAcquisitionPrice, acquisitionDate: giftReceivedDate, necessaryExpenses: doneeNecessaryExpenses + (hasCard_ ? post_ + trx_ + acqC_ : 0) };
+    const withoutBasis = { acquisitionPrice: doneeAcquisitionPrice, acquisitionDate: giftReceivedDate, necessaryExpenses: doneeNecessaryExpenses + (hasCard_ ? post_ + trx_ + acqC_ : 0), carryoverGiftTaxExpense: 0 };
 
     if (!giftReceivedDate || !isEligibleRelation) {
       return Object.assign({ applied: false, reason: giftReceivedDate ? '배우자·직계존비속으로부터의 증여가 아님' : undefined }, withoutBasis);
@@ -21018,7 +21020,9 @@ function nxMdOpenWindow(title, src, opts){
     const giftTaxEquivalent = giftTaxableValue > 0 ? Math.round(giftTaxPaid * doneeAcquisitionPrice / giftTaxableValue) : 0;
     const necessaryExpenseCap = Math.max(0, (Number(t.transferPrice) || 0) - donorAcqPrice - donorNecessaryExpenses);
     const cappedGiftTaxEquivalent = Math.min(giftTaxEquivalent, necessaryExpenseCap);
-    const withBasis = { acquisitionPrice: donorAcqPrice, acquisitionDate: t.donorAcquisitionDate, necessaryExpenses: donorNecessaryExpenses + cappedGiftTaxEquivalent + (hasCard_ ? post_ + trx_ : 0) };
+    const withBasis = { acquisitionPrice: donorAcqPrice, acquisitionDate: t.donorAcquisitionDate, necessaryExpenses: donorNecessaryExpenses + cappedGiftTaxEquivalent + (hasCard_ ? post_ + trx_ : 0),
+      // [2026.12.16 양코 시험 사건 Y7] §97의2①3호 증여세 상당액은 §97②(환산·개산공제)와 따로 필요경비에 산입 — 환산 갈래가 필요경비를 개산공제로 바꿀 때 빠지지 않게 칸을 따로 넘김
+      carryoverGiftTaxExpense: cappedGiftTaxEquivalent };
 
     const withoutResult = window.calculateTransferTaxSingleJS(Object.assign({}, t, withoutBasis));
     const withResult = window.calculateTransferTaxSingleJS(Object.assign({}, t, withBasis));
@@ -21071,7 +21075,7 @@ function nxMdOpenWindow(title, src, opts){
     t = t || {};
     const basis = resolveCarryoverAcquisitionBasis_(t);
     const result = window.calculateTransferTaxSingleJS(Object.assign({}, t, {
-      acquisitionPrice: basis.acquisitionPrice, acquisitionDate: basis.acquisitionDate, necessaryExpenses: basis.necessaryExpenses
+      acquisitionPrice: basis.acquisitionPrice, acquisitionDate: basis.acquisitionDate, necessaryExpenses: basis.necessaryExpenses, carryoverGiftTaxExpense: basis.carryoverGiftTaxExpense || 0
     }));
     if (result && !result.error) {
       result.이월과세_적용여부 = basis.applied;
@@ -21281,7 +21285,7 @@ function nxMdOpenWindow(title, src, opts){
       if (resolved.giftReceivedDate) {
         const basis = resolveCarryoverAcquisitionBasis_(resolved);
         resolved = Object.assign({}, resolved, {
-          acquisitionPrice: basis.acquisitionPrice, acquisitionDate: basis.acquisitionDate, necessaryExpenses: basis.necessaryExpenses,
+          acquisitionPrice: basis.acquisitionPrice, acquisitionDate: basis.acquisitionDate, necessaryExpenses: basis.necessaryExpenses, carryoverGiftTaxExpense: basis.carryoverGiftTaxExpense || 0,
           _이월과세_적용여부: basis.applied, _이월과세_미적용사유: basis.reason, _이월과세_비교: basis.comparison
         });
       }
@@ -25769,10 +25773,10 @@ function nxMdOpenWindow(title, src, opts){
     let eduRate, naRate;
     if (eduMode === 'naMok') {
       eduRate = 0.004;
-      // 농어촌특별세법§5①6호 — "표준세율을 2%로 하여 산출한 세액을 초과하는 세액의 10%".
-      // naMok(법인·다주택 중과)는 지방교육세와 같은 논리로 중과 전 표준세율을 4%로 보아
-      // (4%-2%)×10%=0.2% 고정(기존 값과 동일, 세율에 따라 달라지지 않음 — 확정).
-      naRate = 0.002;
+      // [2026.12.16 양코 시험 사건 A2 — 법령 원문 대조] 농어촌특별세법§5①6호 과세표준 = 「지방세법 제11조 및 제12조의 표준세율을
+      //  100분의 2로 적용하여 … 산출한 취득세액」, 세율 100분의 10. §13의2 중과세율은 「§11①7호나목 세율(4%) + 중과기준세율의 n배」라
+      //  표준세율 4%만 2%로 바꾸면 (중과세율 − 2%) — 8% → 6%×10% = 0.6%, 12% → 10%×10% = 1.0%(예전 0.2% 고정은 틀림).
+      naRate = Math.max(0, houseRateBeforeLuxury - 0.02) * 0.1;
     } else if (eduMode === 'house118') {
       eduRate = houseRateBeforeLuxury * 0.10;
       // 농어촌특별세법§4 10호 — 지방세법§11①8호에 따라 부과되는 취득세 중 국민주택규모
@@ -25783,12 +25787,13 @@ function nxMdOpenWindow(title, src, opts){
       naRate = (exclusiveArea > 0 && exclusiveArea <= nationalHousingLimit) ? 0 : 0.002;
     } else {
       eduRate = Math.max(0, eduStandardRate - 0.02) * 0.2;
-      // 농어촌특별세법§5①6호 — 표준세율을 2%로 하여 산출한 세액을 초과하는 세액의 10%.
-      // 지방교육세(위 20%)와 같은 기준(표준세율-2%)에 절반 배율(10%)을 적용 — 농지·상속·
-      // 원시취득·분할·이혼분할·일반증여 등 표준세율이 4%가 아닌 경우 더 이상 0.2% 고정이
-      // 아니라 세율에 비례해 정확히 계산된다.
-      naRate = Math.max(0, eduStandardRate - 0.02) * 0.1;
+      // [2026.12.16 양코 시험 사건 A4·A5 — 법령 원문 대조] 농어촌특별세법§5①6호 — 「표준세율을 100분의 2로 적용하여 산출한 취득세액」의 10%
+      //  = 취득가액 × 2% × 10% = 0.2%(상속 2.8%·증여 3.5%·원시 2.8%·농지 3%·4% 모두). 예전 「(표준세율 − 2%) × 10%」는 지방교육세 산식을 잘못 옮긴 것.
+      //  이혼 재산분할(§15①6호 특례, 1.5%)은 §4 10호의4(§15①1~3호만 비과세) 밖이고 특례세율에서 표준세율을 2%로 바꾸는 셈이 법문에 없어 [확인 필요] — 예전 값 그대로 둠.
+      naRate = acquisitionType === 'divorce_division' ? Math.max(0, eduStandardRate - 0.02) * 0.1 : (eduStandardRate > 0 ? 0.002 : 0);
     }
+    // [2026.12.16] 사치성재산(§13⑤) 가산분 8%p는 표준세율이 아니라 중과기준세율 몫이라 농특세 과세표준(표준세율만 2%로 바꾼 세액)에 그대로 남음 → +0.8%
+    if (luxuryFlags.length > 0) naRate += 0.008;
     const eduTax = Math.round(acquisitionValue * eduRate);
     const naTax = naTaxExempt ? 0 : Math.round(acquisitionValue * naRate);
 
@@ -25920,7 +25925,7 @@ function nxMdOpenWindow(title, src, opts){
       무신고가산세: penalties.unreportedPenalty, 신고가산세_감면: penalties.신고가산세_감면 || undefined, 과소신고가산세: penalties.underreportedPenalty, 납부지연가산세: penalties.latePenalty,
       납부지연가산세_상세: penalties.납부지연가산세_상세,
       납부세액_합계: prePenaltyTaxTotal + penaltyTotal,
-      안내: '지방교육세(§151①1호 — 취득 유형별로 세율이 갈립니다: 일반취득은 표준세율에서 중과기준세율 2%를 뺀 세율×20%, §13의2 법인·다주택 중과는 항상 (4%-2%)×20%=0.4% 고정, §11①8호 일반 주택 유상취득은 적용세율(사치성 가산 전)×50%×20%)와 농어촌특별세(§5①6호 — 표준세율을 2%로 하여 산출한 세액을 초과하는 세액의 10%. 일반취득은 (표준세율-2%)×10%로 세율에 비례해 계산하고, 법인·다주택 중과는 지방교육세와 같은 기준으로 (4%-2%)×10%=0.2% 고정입니다. §11①8호 주택은 국민주택규모(85㎡, 읍·면지역은 100㎡) 이하이면 비과세입니다(§4 10호 — 전용면적을 입력하지 않으면 과세 쪽으로 안전하게 0.2%를 적용합니다). 지방세법§15①1~3호 특례(1가구1주택 상속 등)는 §4 10호의4로 비과세)를 함께 계산했습니다.' + relatedPartyGateNote + ' 사치성재산(§13⑤) 가산분(+8%p)은 지방교육세 근거조문(§151①1호 가·나목)이 §13②③⑥⑦·§13의2만 지정하고 있어 이 계산에는 반영하지 않았습니다.' + reliefNote + ' ' + filingDeadlineNote + ' 무신고·과소신고가산세(지방세기본법§53·§54, 각 20%·10%, 부정행위 40%)와 납부지연가산세(§55, 1일 10만분의22 + 고지 후 매월 1만분의66(세목별 45만원 미만 제외, 60개월 상한) + 고지서 지정납부기한까지 미납액의 3% 정액)를 함께 계산했습니다 — filingStatus 등을 넣지 않으면 0으로 계산됩니다. 위 아홉 감면(§36의3·§6①·§29①·§36의5·§36의4①·§33②·§74④⑤·§92①·§73①) 외 지방세특례제한법상 다른 감면은 이 도구가 아직 다루지 않습니다 — 다자녀·전기차·경형자동차·장애인용·국가유공자용 자동차 감면은 자동차 취득세만 해당해 부동산과 무관하고, 인구감소지역주택·빈집정비·개발제한구역주택개량 등은 아직 미반영입니다(주택연금·농지연금은 각각 calculate_registration_license_tax·calculate_property_tax에서 반영됨). 재산세 도시지역분과 마찬가지로 지방자치단체 조례로 세율의 100분의 50 범위에서 가감될 수 있고(§14), 취득 후 5년 이내 본점·주사무소 사업용 부동산·공장 신설증설용 부동산·고급주택·골프장·고급오락장 등으로 용도가 바뀌면 관청이 추징하며(§16), 다주택 여부 등 취득 당시에는 몰랐던 사유로 §13의2① 중과세율 적용대상이 된 경우에는 그 사유가 발생한 날부터 60일 이내에 납세자가 스스로 차액을 신고·납부해야 합니다(§20②).'
+      안내: '지방교육세(§151①1호 — 취득 유형별로 세율이 갈립니다: 일반취득은 표준세율에서 중과기준세율 2%를 뺀 세율×20%, §13의2 법인·다주택 중과는 항상 (4%-2%)×20%=0.4% 고정, §11①8호 일반 주택 유상취득은 적용세율(사치성 가산 전)×50%×20%)와 농어촌특별세(§5①6호 — 표준세율을 2%로 바꿔 산출한 취득세액의 10%. 일반취득은 취득가액의 0.2%, 법인·다주택·조정지역 증여 중과는 (중과세율 − 2%)×10%로 8%면 0.6%, 12%면 1.0%, 사치성재산 가산분은 +0.8%입니다. §11①8호 주택은 국민주택규모(85㎡, 읍·면지역은 100㎡) 이하이면 비과세입니다(§4 10호 — 전용면적을 입력하지 않으면 과세 쪽으로 안전하게 0.2%를 적용합니다). 지방세법§15①1~3호 특례(1가구1주택 상속 등)는 §4 10호의4로 비과세)를 함께 계산했습니다.' + relatedPartyGateNote + ' 사치성재산(§13⑤) 가산분(+8%p)은 지방교육세 근거조문(§151①1호 가·나목)이 §13②③⑥⑦·§13의2만 지정하고 있어 이 계산에는 반영하지 않았습니다.' + reliefNote + ' ' + filingDeadlineNote + ' 무신고·과소신고가산세(지방세기본법§53·§54, 각 20%·10%, 부정행위 40%)와 납부지연가산세(§55, 1일 10만분의22 + 고지 후 매월 1만분의66(세목별 45만원 미만 제외, 60개월 상한) + 고지서 지정납부기한까지 미납액의 3% 정액)를 함께 계산했습니다 — filingStatus 등을 넣지 않으면 0으로 계산됩니다. 위 아홉 감면(§36의3·§6①·§29①·§36의5·§36의4①·§33②·§74④⑤·§92①·§73①) 외 지방세특례제한법상 다른 감면은 이 도구가 아직 다루지 않습니다 — 다자녀·전기차·경형자동차·장애인용·국가유공자용 자동차 감면은 자동차 취득세만 해당해 부동산과 무관하고, 인구감소지역주택·빈집정비·개발제한구역주택개량 등은 아직 미반영입니다(주택연금·농지연금은 각각 calculate_registration_license_tax·calculate_property_tax에서 반영됨). 재산세 도시지역분과 마찬가지로 지방자치단체 조례로 세율의 100분의 50 범위에서 가감될 수 있고(§14), 취득 후 5년 이내 본점·주사무소 사업용 부동산·공장 신설증설용 부동산·고급주택·골프장·고급오락장 등으로 용도가 바뀌면 관청이 추징하며(§16), 다주택 여부 등 취득 당시에는 몰랐던 사유로 §13의2① 중과세율 적용대상이 된 경우에는 그 사유가 발생한 날부터 60일 이내에 납세자가 스스로 차액을 신고·납부해야 합니다(§20②).'
     };
     if (finalTax !== tax) {
       result.감면전_취득세_산출세액 = tax;
@@ -26060,11 +26065,14 @@ function nxMdOpenWindow(title, src, opts){
     if (isShipOrAircraft) {
       taxBase = standardPriceValue; ratioNote = '§110②(선박·항공기는 시가표준액 자체가 과세표준)';
     } else if (category === 'house') {
-      const isOneHouseEligible = !!p.isOneHouseholdOneHouse && standardPriceValue <= 900000000;
+      // [2026.12.16 양코 시험 사건 C2 — 법령 원문 대조] 시행령 §109①2호 단서 괄호 「(시가표준액이 9억원을 초과하는 주택을 포함한다)」 —
+      //  공정시장가액비율 특례는 9억 초과 1세대1주택에도 적용(9억 이하 제한은 §111의2 세율 특례에만). 연도는 gs-fin/BizJong.js bjOneHouseRatio_와 같은 표
+      //  (2022년 45% · 2023~2026년 43/44/45% · 2021년 전 60%, 2027년 뒤는 그 해 시행령 전이라 2026년 값 잠정). taxYear를 안 넣으면 2026.
+      const ptYear_ = Number(p.taxYear) || 2026;
       let ratio;
-      if (isOneHouseEligible) {
-        ratio = standardPriceValue <= 300000000 ? 0.43 : (standardPriceValue <= 600000000 ? 0.44 : 0.45);
-        ratioNote = '시행령§109①2호단서(2026년도 1세대1주택 특례, 시가표준액 9억원이하) — 공정시장가액비율 ' + (ratio * 100) + '%';
+      if (!!p.isOneHouseholdOneHouse && ptYear_ >= 2022) {
+        ratio = ptYear_ === 2022 ? 0.45 : (standardPriceValue <= 300000000 ? 0.43 : (standardPriceValue <= 600000000 ? 0.44 : 0.45));
+        ratioNote = '시행령§109①2호단서(' + ptYear_ + '년도 1세대1주택 특례' + (standardPriceValue > 900000000 ? ', 시가표준액 9억원 초과 주택 포함(괄호)' : '') + ') — 공정시장가액비율 ' + Math.round(ratio * 100) + '%' + (ptYear_ > 2026 ? '(2027년 뒤 시행령 전 — 2026년 값 잠정)' : '');
       } else {
         ratio = 0.60; ratioNote = '시행령§109①2호본문 — 공정시장가액비율 60%';
       }
