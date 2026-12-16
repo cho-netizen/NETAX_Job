@@ -3,16 +3,19 @@
 'use strict';
 const http = require('http'), cp = require('child_process'), path = require('path');
 const P = 18700 + Math.floor(Math.random() * 200), PM = P + 1, PL = P + 2;
-let mon = { reads: 0, readsOps: 0, writes: 0, deletes: 0, code: 200 }, lastQ = null, light = { fb: 1, mode: 'all' };
+let mon = { reads: 0, readsOps: 0, writes: 0, deletes: 0, code: 200 }, lastQ = null, allQ = [], light = { fb: 1, mode: 'all' };
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) pass++; else { fail++; console.log('  ✗ ' + m); } };
 
 http.createServer((req, res) => { // 가짜 Cloud Monitoring
-  lastQ = new URL(req.url, 'http://x');
+  lastQ = new URL(req.url, 'http://x'); allQ.push(lastQ);
   if (req.headers.authorization !== 'Bearer G') { res.writeHead(401); return res.end('{}'); }
   if (mon.code !== 200) { res.writeHead(mon.code); return res.end('{"error":{}}'); }
+  // 진짜 구글처럼 — 기록 이름 하나만 받는다(여럿이면 400)
+  const fm = (lastQ.searchParams.get('filter') || '').match(/firestore\.googleapis\.com\/document\/[a-z_]+/g) || [];
+  if (fm.length !== 1) { res.writeHead(400); return res.end('{"error":{"message":"The provided filter matches more than one metric."}}'); }
   const ts = [];
-  const add = (t, v) => { if (v) ts.push({ metric: { type: 'firestore.googleapis.com/document/' + t }, points: [{ value: { int64Value: String(v) } }] }); };
+  const add = (t, v) => { if (v && fm[0].endsWith('/' + t)) ts.push({ metric: { type: 'firestore.googleapis.com/document/' + t }, points: [{ value: { int64Value: String(v) } }] }); };
   add('read_count', mon.reads); add('read_ops_count', mon.readsOps); add('write_count', mon.writes); add('delete_count', mon.deletes);
   res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ timeSeries: ts }));
 }).listen(PM);
@@ -39,7 +42,7 @@ const C = { kind: 'c', token: 'x'.repeat(50) }, T = { kind: 't', s: 'y'.repeat(2
   for (let i = 0; i < 50; i++) { try { await get('/health'); break; } catch (e) { await new Promise(r => setTimeout(r, 100)); } }
   // 1. 평소 — 열림, 출입증 나옴
   mon = { reads: 4900, readsOps: 0, writes: 300, deletes: 20, code: 200 };
-  let u = await get('/fsuse');
+  allQ = []; let u = await get('/fsuse');
   ok(u.ok === true && u.reads === 4900 && u.writes === 300 && u.deletes === 20, '평소 숫자 ' + JSON.stringify(u));
   ok(u.pct === 9.8 && u.off === false && u.changed === false, '평소 9.8%·열림 ' + u.pct);
   ok(u.use && typeof u.use.sec === 'number' && u.use.n >= 1, '쓴 시간 실림 ' + JSON.stringify(u.use));
@@ -50,8 +53,7 @@ const C = { kind: 'c', token: 'x'.repeat(50) }, T = { kind: 't', s: 'y'.repeat(2
   const la = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(st);
   ok(la === '00:00', '시작이 미국 서부 0시 ' + la);
   const f = lastQ.searchParams.get('filter');
-  ok(/one_of\(/.test(f) && (f.match(/firestore\.googleapis\.com/g) || []).length === 6, '기록 이름 여섯 ' + f);
-  ok(lastQ.searchParams.get('aggregation.groupByFields') === 'metric.type', '이름마다 합');
+  ok(allQ.length === 6 && allQ.every(q => ((q.searchParams.get('filter') || '').match(/firestore\.googleapis\.com/g) || []).length === 1), '기록 이름 여섯을 하나씩 ' + allQ.length + ' ' + f);
   let c = await tok(C); ok(c.ok && c.fb === 1 && c.token === 'FAKE-CT-c-p123', '평소 고객 출입증 ' + JSON.stringify(c));
   let t = await tok(T); ok(t.ok && t.fb === 1 && t.token === 'FAKE-CT-nx-admin', '평소 세무사님 출입증');
   // 2. 새 이름 기록이 더 크면 그것 — 두 이름 중 큰 값

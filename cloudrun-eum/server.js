@@ -61,20 +61,25 @@ async function fsCount(now) {
   const pd = pacificDay(now), end = now || new Date();
   const sec = Math.max(60, Math.ceil((end - pd.start) / 1000));
   const all = [].concat(FS_METRICS.reads, FS_METRICS.writes, FS_METRICS.deletes);
-  const q = new URLSearchParams({
-    filter: 'metric.type = one_of(' + all.map(function (m) { return '"' + m + '"'; }).join(',') + ')',
-    'interval.startTime': pd.start.toISOString(), 'interval.endTime': end.toISOString(),
-    'aggregation.alignmentPeriod': sec + 's', 'aggregation.perSeriesAligner': 'ALIGN_SUM',
-    'aggregation.crossSeriesReducer': 'REDUCE_SUM', 'aggregation.groupByFields': 'metric.type'
-  });
-  const r = await fetch(MON_URL + '?' + q.toString(), { headers: { Authorization: 'Bearer ' + await gToken() } });
-  const t = await r.text();
-  if (!r.ok) { const e = new Error(r.status === 403 ? '사용량 기록을 볼 권한 없음(모니터링 보기)' : '사용량 기록 ' + r.status); e.code = r.status; throw e; }
-  const j = JSON.parse(t || '{}'), by = {};
-  (j.timeSeries || []).forEach(function (ts) {
-    let s = 0; (ts.points || []).forEach(function (pt) { s += Number(pt.value && (pt.value.int64Value || pt.value.doubleValue) || 0); });
-    by[ts.metric.type] = (by[ts.metric.type] || 0) + s;
-  });
+  // [2026-12-17] 구글 사용량 기록은 한 번에 기록 이름 하나만 받는다(여럿이면 400 「filter matches more than one metric」) —
+  //  12-02엔 여섯을 one_of로 한 번에 물어, 권한을 준 뒤에도 늘 400이었다(가짜 기록 서버가 여럿을 받아 줘 시험이 못 잡음). 이름마다 따로 묻는다.
+  const tok = await gToken(), by = {};
+  await Promise.all(all.map(async function (m) {
+    const q = new URLSearchParams({
+      filter: 'metric.type = "' + m + '"',
+      'interval.startTime': pd.start.toISOString(), 'interval.endTime': end.toISOString(),
+      'aggregation.alignmentPeriod': sec + 's', 'aggregation.perSeriesAligner': 'ALIGN_SUM',
+      'aggregation.crossSeriesReducer': 'REDUCE_SUM'
+    });
+    const r = await fetch(MON_URL + '?' + q.toString(), { headers: { Authorization: 'Bearer ' + tok } });
+    const t = await r.text();
+    if (!r.ok) { const e = new Error(r.status === 403 ? '사용량 기록을 볼 권한 없음(모니터링 보기)' : '사용량 기록 ' + r.status + ' ' + t.replace(/\s+/g, ' ').slice(0, 120)); e.code = r.status; throw e; }
+    const j = JSON.parse(t || '{}');
+    (j.timeSeries || []).forEach(function (ts) {
+      let s = 0; (ts.points || []).forEach(function (pt) { s += Number(pt.value && (pt.value.int64Value || pt.value.doubleValue) || 0); });
+      by[m] = (by[m] || 0) + s;
+    });
+  }));
   const pick = function (k) { return Math.max.apply(null, [0].concat(FS_METRICS[k].map(function (m) { return by[m] || 0; }))); };
   return { day: pd.day, reads: pick('reads'), writes: pick('writes'), deletes: pick('deletes') };
 }
