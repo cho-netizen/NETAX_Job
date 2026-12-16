@@ -20,11 +20,23 @@ function nxfResolve_(q) {
   if (all.indexOf(s) >= 0) return { form: s };
   var n = nxfNorm_(s), eq = all.filter(function (f) { return nxfNorm_(f) === n; });
   if (eq.length === 1) return { form: eq[0] };
+  // [2026-12-17] 국세 신고서 본체 부르는 말(「증여세신고서」·「증여세 과세표준신고 및 자진납부계산서」·「별지 제10호」 등)
+  var tx = /^(증여세?|상속세?|양도소득세?|양도세?)(과세표준)?(신고서|신고|신고및자진납부계산서|신고및납부계산서)$/.exec(n.replace(/서식$/, ''));
+  var bj = /별지제?(10|9|84)호(서식)?$/.exec(n);
+  if (tx || bj) { var tk = tx ? tx[1].charAt(0) : { '10': '증', '9': '상', '84': '양' }[bj[1]]; var tf = { '증': '증여세과세표준신고서', '상': '상속세과세표준신고서', '양': '양도소득세과세표준신고서' }[tk]; if (all.indexOf(tf) >= 0) return { form: tf }; }
   var part = all.filter(function (f) { var fn = nxfNorm_(f); return fn.indexOf(n) >= 0 || n.indexOf(fn) >= 0; });
   if (part.length === 1) return { form: part[0] };
   // 앞 네 글자가 같은 서식이 하나뿐이면 그것(「연부연납신청서」 → 연부연납허가신청서)
   if (!part.length && n.length >= 4) { var pre = all.filter(function (f) { return nxfNorm_(f).indexOf(n.slice(0, 4)) === 0; }); if (pre.length === 1) return { form: pre[0] }; part = pre; }
-  return { error: '「' + s + '」 서식을 하나로 정하지 못했습니다' + (part.length ? ' — 후보: ' + part.slice(0, 12).join(', ') : '') + ' (do=list q로 찾으세요)' };
+  // [2026-12-17] 없으면 없다고 — 세무사님 원문 「md서식이 없으면 없다고 해야지 무슨 이상한 짓을 하지 못하게 막아라」
+  if (!part.length) return { none: true, error: NXF_NONE_(s) };
+  return { error: '「' + s + '」 서식을 하나로 정하지 못했습니다 — 후보: ' + part.slice(0, 12).join(', ') + ' (이 가운데 하나로 do=get. 세무사님이 말씀하신 서식이 후보에 없으면 없다고 말씀드리고 멈춘다)' };
+}
+// 서식 목록에 없는 서식 — 「없다」고 말씀드리고 멈춘다. 보고서 글·PDF·비슷한 다른 서식으로 대신 만들지 않는다(12-17)
+function NXF_NONE_(s) {
+  return '「' + s + '」 md 서식은 넥스에 없습니다. 세무사님께 「' + s + ' md 서식이 아직 없습니다」라고 그대로 말씀드리고 이 서식 일은 멈춘다 — '
+    + '보고서 글로 지어 쓰거나, 화면 PDF(print_pdf)로 대신하거나, 이름이 비슷한 다른 서식을 채우지 않는다(세무사님 원문 12-17 「md서식이 없으면 없다고 해야지 무슨 이상한 짓을 하지 못하게 막아라」). '
+    + '있는 서식 이름은 office_form do=list q로 본다.';
 }
 function nxfList_(q) {
   var all = nxfForms_(), w = String(q || '').trim();
@@ -119,6 +131,8 @@ function nxfNexTool_(caseId, input) {
   var cid = String(input.caseId || caseId || '').trim();
   var c = null; if (cid) { try { c = akReadCase_(cid); } catch (e) { c = null; } }
   if (!c) return { error: '사건을 찾지 못했습니다 — 사건이 연결된 대화에서 쓰거나 caseId를 주세요(서식은 그 사건 「보고서」에 저장).' };
+  // [2026-12-17] 국세 신고서 본체(증여·상속·양도) — 금액은 저장된 계산으로 GAS가 채운다(NexTaxReturn.js). 넥스는 인적사항 ⚠ 칸만.
+  if (typeof txrIsForm_ === 'function' && txrIsForm_(form)) return txrNexTool_(c, form, d, input);
   var t = nxfTemplate_(form);
   if (t.error) return { error: t.error };
   if (d === 'get') {
@@ -129,19 +143,23 @@ function nxfNexTool_(caseId, input) {
   if (d !== 'save') return { error: 'do는 list·get·save 가운데 하나입니다.' };
   var content = String(input.content || '');
   if (!NXF_MARK_RE_.test(content)) return { error: '서식표 표시(<!-- 서식표: … -->)가 없습니다 — do=get으로 받은 양식 글을 그대로 두고 값만 채워 주세요(새 글을 지어 쓰지 않음).' };
-  content = nxfRestore_(nxfUnmask_(content, c), t.md);
-  var miss = nxfCheck_(t.md, content);
+  return nxfSave_(c, form, nxfUnmask_(content, c), String(input.detail || ''), input.overwrite === true, t.md);
+}
+// 저장 — 원본 칸 이름 대조 → 사건 「보고서」 정식 이름(덮어쓰기는 overwrite일 때만, 옛 판은 _이전판). 넥스 office_form·화면 신고서 만들기가 같이 씀
+function nxfSave_(c, form, content, detail, overwrite, tplMd) {
+  content = nxfRestore_(String(content || ''), tplMd);
+  var miss = nxfCheck_(tplMd, content);
   if (miss.length) return { error: '원본 서식의 칸 이름·제목이 바뀌었거나 빠졌습니다 — 저장하지 않았습니다. 빠진 것: ' + miss.slice(0, 12).join(' / ') + (miss.length > 12 ? ' 외 ' + (miss.length - 12) + '곳' : '') + ' (do=get 양식에서 값만 채우세요)' };
-  var tgt = reportSaveTarget_(c, { kind: form, detail: String(input.detail || '') });
+  var tgt = reportSaveTarget_(c, { kind: form, detail: String(detail || '') });
   if (!tgt || !tgt.ok) return { error: (tgt && tgt.error) || '저장 자리를 정하지 못했습니다.' };
   var ex = tgt.folder.getFilesByName(tgt.name), file;
   if (ex.hasNext()) {
-    if (input.overwrite !== true) { var f0 = ex.next(); return { error: '「보고서」 폴더에 ' + tgt.name + '이(가) 이미 있습니다 — 덮어쓰지 않았습니다. 같은 서식을 또 만들면 detail(예: 신청인 이름)을, 세무사님이 그 서식을 고치라고 하셨으면 overwrite:true를 주세요.', fileId: f0.getId(), name: tgt.name }; }
+    if (overwrite !== true) { var f0 = ex.next(); return { error: '「보고서」 폴더에 ' + tgt.name + '이(가) 이미 있습니다 — 덮어쓰지 않았습니다. 같은 서식을 또 만들면 detail(예: 신청인 이름)을, 세무사님이 그 서식을 고치라고 하셨으면 overwrite:true를 주세요.', fileId: f0.getId(), name: tgt.name }; }
     file = ex.next();
     try { var prev = file.getBlob().getDataAsString('UTF-8'); var keep = reportFolderOf_(tgt.caseFolder, true); var old = keep.getFoldersByName('_이전판'); var od = old.hasNext() ? old.next() : keep.createFolder('_이전판'); od.createFile(Utilities.newBlob(prev, 'text/markdown', tgt.name.replace(/\.md$/, '') + '_' + Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyyMMdd-HHmm') + '.md')); } catch (e) {}
     file.setContent(content);
   } else file = tgt.folder.createFile(Utilities.newBlob(content, 'text/markdown', tgt.name));
-  try { if (typeof workAppendLog_ === 'function') workAppendLog_({ caseId: c.id, text: '넥스가 ' + form + ' 서식을 채워 「보고서」에 저장: ' + tgt.name }); } catch (e) {}
+  try { if (typeof workAppendLog_ === 'function') workAppendLog_({ caseId: c.id, text: form + ' 서식을 채워 「보고서」에 저장: ' + tgt.name }); } catch (e) {}
   var left = nxfLeft_(content);
   return { ok: true, fileId: file.getId(), name: tgt.name, 남은칸: left,
     안내: tgt.name + '을(를) 사건 「보고서」에 저장 — 보고서 탭에서 원본 서식 모양으로 보이고 인쇄·PDF·이음챗 서명 받기가 된다' + (left.length ? '. 아직 채우지 못한 칸 ' + left.length + '곳(세무사님께 여쭐 것): ' + left.slice(0, 10).join(' / ') : '') + '. 세무서에 내는 것(서명·날인·제출)은 세무사님.' };
@@ -159,10 +177,11 @@ function nxfGate_(name, content) {
   var fr = nxfResolve_(head);
   var isForm = !fr.error || /(과세표준|신고서|신청서|청구서|위임장|신고서식)$/.test(nxfNorm_(head));
   if (!isForm) return null;
-  var tax = /(양도|증여|상속|종합소득|부가|법인|원천|종부|종합부동산)[가-힣]*(세)?(과세표준)?신고서$/.test(nxfNorm_(head)) || /과세표준.*신고/.test(head);
+  // [2026-12-17] 서식 목록에 없으면 「없다」고만 — 예전엔 국세 신고서를 print_pdf로 돌려 넥스가 PDF를 제안하고 멈췄다
+  if (fr.none) return '「' + base + '」은(는) 서식인데 ' + NXF_NONE_(base);
+  if (fr.error) return '「' + base + '」은(는) 서식입니다 — 보고서 글로 지어 저장하지 않는다. ' + fr.error;
+  var tax = typeof txrIsForm_ === 'function' && txrIsForm_(fr.form);
   return '「' + base + '」은(는) 서식입니다 — 보고서 글로 지어 저장하지 않는다. '
-    + (tax ? '국세 신고서(과세표준신고서·계산서)는 계산을 저장(case_ledger do=calc 또는 calc_scenario)하고 forms_check로 빈 칸을 본 뒤 job_propose_action print_pdf{caseId}로 신고서식 PDF를 제안한다(세무사님 [실행] 한 번에 원본 서식 PDF가 「보고서」에 저장). '
-      : '')
-    + (fr.error ? '관청·의뢰인 서식은 office_form do=list q로 서식 이름을 찾아 ' : '관청·의뢰인 서식 「' + fr.form + '」은 office_form do=get으로 원본 양식을 받아 ')
-    + '값만 채운 뒤 office_form do=save로 저장한다(원본 서식 모양·인쇄·서명 받기가 된다).';
+    + (tax ? '국세 신고서 「' + fr.form + '」은 office_form do=make{form, calcId}로 GAS가 저장된 계산으로 채워 바로 저장한다(금액은 GAS — 넥스가 숫자를 짓지 않음, 계산 저장본이 여럿이면 calcId로 고름).'
+      : '관청·의뢰인 서식 「' + fr.form + '」은 office_form do=get으로 원본 양식을 받아 값만 채운 뒤 office_form do=save로 저장한다(원본 서식 모양·인쇄·서명 받기가 된다).');
 }

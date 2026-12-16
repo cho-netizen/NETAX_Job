@@ -1451,6 +1451,8 @@ async function createNewDoc(kind, opts){
     if (kind === 'sform') {
       const sf = opts.sform || await rwAskSform_(c);
       if (!sf) return; // 취소
+      // [2026-12-17] 국세 신고서 본체(증여·상속·양도) — 금액은 저장된 세액계산으로 서버가 채워 저장한다(손으로·넥스가 숫자를 짓지 않음)
+      if (NX_SFORMS_.some(function(f){ return f.label === sf && f.calc; })) return rwMakeTaxReturn_(sf, c);
       tpl.fallbackName = sf; tpl.promptDefault = sf;
       // [2026-12-09] 세무사님 「2번이다」 — 서식은 「상담확인서」 하나, 1세대 1주택 비과세 상담을 고르면 비과세 확인 칸이 들어간다
       if (sf === '상담확인서') {
@@ -1771,6 +1773,45 @@ async function rwMakePoa_(revoke){
   (r.알림 || []).forEach(function(x){ lines.push('· ' + x); });
   if (r.확인할칸 && r.확인할칸.length) lines.push('· 채울 칸(노란 ⚠): ' + r.확인할칸.join(' / '));
   if (typeof nxAlert_ === 'function') nxAlert_(lines.join('\n'), label); else showToast(lines[0], 'info');
+}
+// [2026-12-17] 국세 신고서 본체 md 서식 — 세무사님 「신고서 본체도 만들어라」. 넥스 office_form do=make와 같은 서버(NexTaxReturn.js)를 부른다.
+//  사건의 그 세목 계산 저장본(장부 계산·경우(안)·화면 저장)이 여럿이면 고르고 → 서버가 엔진으로 다시 셈해 원본 칸 지도로 채워 「보고서」에 저장 → 연다.
+async function rwMakeTaxReturn_(form, c){
+  if (!c || !c.id) { showToast('신고서는 사건을 고른 뒤 만듭니다(금액을 그 사건에 저장된 세액계산으로 채움).', 'warning'); return; }
+  let lst;
+  try { lst = await callGas('taxret_make', { caseId: c.id, form: form, list: true }); }
+  catch (err) { showToast(form + '을(를) 만들지 못했습니다: ' + (err && err.message ? err.message : err), 'error'); return; }
+  const calcs = (lst && lst.계산저장본) || [];
+  if (!calcs.length) { if (typeof nxAlert_ === 'function') nxAlert_('이 사건에 저장된 세액계산이 없습니다.\n세액계산 탭에서 계산하고 「저장」한 뒤(또는 넥스에게 계산을 저장하게 한 뒤) 다시 만드세요.\n신고서 금액은 저장된 계산으로만 채웁니다.', form); return; }
+  let calcId = calcs[0].id;
+  if (calcs.length > 1) {
+    const won = function(v){ return Number.isFinite(Number(v)) ? Number(v).toLocaleString('ko-KR') + '원' : ''; };
+    calcId = await rwPickOne_(form + ' — 어느 계산으로 채울까요?', calcs.map(function(e){ return { label: e.이름 + (e.납세자 ? ' · ' + e.납세자 : '') + (won(e.최종세액) ? ' · 낼 세액 ' + won(e.최종세액) : ''), value: e.id, hint: (e.계산일 || '') + ' · ' + e.id }; }), false);
+    if (!calcId) return;
+  }
+  const make = async function(extra){ return callGas('taxret_make', Object.assign({ caseId: c.id, form: form, calcId: calcId }, extra || {})); };
+  showToast(form + '을(를) 채우는 중…', 'info');
+  let r;
+  try { r = await make(); } catch (err) { showToast(form + '을(를) 만들지 못했습니다: ' + (err && err.message ? err.message : err), 'error'); return; }
+  if (r && !r.success && /신고인이 \d+명/.test(String(r.error || ''))) {
+    const who = await nxPrompt_(r.error + '\n\n신고서를 만들 사람 이름을 적으세요.', '');
+    if (!who) return;
+    try { r = await make({ who: String(who).trim() }); } catch (err) { showToast(String(err && err.message || err), 'error'); return; }
+  }
+  if (r && !r.success && r.fileId && /이미 있습니다/.test(String(r.error || ''))) {
+    const d = await nxPrompt_(r.error + '\n\n같은 신고서를 따로 하나 더 만들려면 세부명칭을 적으세요. 비워 두고 확인을 누르면 있는 파일을 엽니다.', '');
+    if (d === null) return;
+    if (!String(d).trim()) { await rwLoadFileById_(r.fileId, { caseId: c.id }); return; }
+    try { r = await make({ detail: String(d).trim() }); } catch (err) { showToast(String(err && err.message || err), 'error'); return; }
+  }
+  if (!r || !r.success) { showToast((r && r.error) || (form + '을(를) 만들지 못했습니다.'), 'error'); return; }
+  try { rwRenderCaseReports_(c.id); } catch (e) {}
+  await rwLoadFileById_(r.fileId, { caseId: c.id });
+  const lines = [r.name + ' — 금액은 계산저장본 ' + r.calcId + '(으)로 채웠습니다(신고인 ' + (r.신고인 || '') + ').'];
+  (r.알림 || []).forEach(function(x){ lines.push('⚠ ' + x); });
+  if (r.남은칸 && r.남은칸.length) lines.push('· 채울 칸(노란 ⚠): ' + r.남은칸.join(' / '));
+  if (r.비운칸 && r.비운칸.length) lines.push('· 계산기에 없어 비운 칸: ' + r.비운칸.slice(0, 12).join(' / '));
+  if (typeof nxAlert_ === 'function') nxAlert_(lines.join('\n'), form); else showToast(lines[0], 'info');
 }
 function addPoaDoc(){ rwMakePoa_(false); }
 function addPoaRevokeDoc(){ rwMakePoa_(true); }

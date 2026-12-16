@@ -93,3 +93,5 @@ try {
 //  ② 화면 단추 → app/nex-buttons.json(넥스가 찾아 [실행] 카드로 그 단추를 누름)
 try { require('child_process').execFileSync(process.execPath, [path.join(__dirname, 'build-nex-screen.js')], { stdio: 'inherit' }); } catch (e) { console.log('⚠ 서버 입구 대장 만들기 실패: ' + e.message); process.exitCode = 1; }
 try { require('child_process').execFileSync(process.execPath, [path.join(__dirname, 'build-nex-buttons.js')], { stdio: 'inherit' }); } catch (e) { console.log('⚠ 화면 단추 대장 만들기 실패: ' + e.message); process.exitCode = 1; }
+// [2026-12-17] 양도 신고서(별지 제84호) 세율구분·자산종류 코드 — 화면 계산기 함수를 서버 gs-backend/TxrCodesGen.js로 옮겨 적음(NexTaxReturn.js가 씀)
+try { require('child_process').execFileSync(process.execPath, [path.join(__dirname, 'build-txr-codes.js')], { stdio: 'inherit' }); } catch (e) { console.log('⚠ 양도 신고서 코드 함수 옮겨 적기 실패 — ' + (e && e.message)); process.exitCode = 1; }

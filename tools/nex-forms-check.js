@@ -31,7 +31,7 @@ const ctx = {
   dispatchClientAction_: (body) => { dispatched.push(body); return { getContent: () => JSON.stringify({ success: true, echo: body.action }) }; }
 };
 vm.createContext(ctx);
-['NexForm.js', 'NexScreenGen.js', 'NexScreen.js'].forEach((f) => vm.runInContext(fs.readFileSync(path.join(be, f), 'utf8'), ctx, { filename: f }));
+['NexForm.js', 'NexTaxReturn.js', 'NexScreenGen.js', 'NexScreen.js'].forEach((f) => vm.runInContext(fs.readFileSync(path.join(be, f), 'utf8'), ctx, { filename: f }));
 const T = (i) => ctx.nxfNexTool_('c1', i);
 
 // 서식 찾기
@@ -68,11 +68,17 @@ ok(/칸 이름·제목이 바뀌었거나/.test(T({ do: 'save', form: '연부연
 ok(/서식표 표시/.test(T({ do: 'save', form: '연부연납허가신청서', content: '# 연부연납허가신청서 (작성용 초안)\n| 회차 | 금액 |', detail: '김영희' }).error || ''), '지어낸 글 거절');
 ok(!!ctx.nxfNexTool_('', { do: 'get', form: '연부연납허가신청서' }).error, '사건 없으면 오류');
 // 모든 서식 get → 그대로 save 통과(뼈대 대조가 원본 양식에서 헛걸리지 않는지)
+// 국세 신고서 본체 3장은 저장된 계산이 있어야 채움 — tools/tax-return-check.js에서 따로 본다
+const plain = labels.filter((f) => !ctx.txrIsForm_(f));
+ok(plain.length === labels.length - 3, '신고서 본체 3장');
 let allOk = 0;
-labels.forEach((f) => { const gg = T({ do: 'get', form: f }); if (!gg.양식) { ok(false, 'get 실패 ' + f + ' ' + gg.error); return; } const r = T({ do: 'save', form: f, content: gg.양식, detail: '시험' }); if (r.ok) allOk++; else ok(false, '양식 그대로 저장 거절 ' + f + ': ' + r.error); });
-ok(allOk === labels.length, '서식 ' + labels.length + '장 모두 get→save 통과 ' + allOk);
+plain.forEach((f) => { const gg = T({ do: 'get', form: f }); if (!gg.양식) { ok(false, 'get 실패 ' + f + ' ' + gg.error); return; } const r = T({ do: 'save', form: f, content: gg.양식, detail: '시험' }); if (r.ok) allOk++; else ok(false, '양식 그대로 저장 거절 ' + f + ': ' + r.error); });
+ok(allOk === plain.length, '서식 ' + plain.length + '장 모두 get→save 통과 ' + allOk);
+ok(/저장된 증여세 계산이 없습니다/.test(T({ do: 'get', form: '증여세과세표준신고서' }).error || ''), '계산 저장 없으면 신고서 금액을 짓지 않고 거절');
 // 서식 흉내 막기
-ok(/print_pdf/.test(ctx.nxfGate_('증여세신고서.md', '# 증여세 과세표준신고 (작성용 초안)') || ''), '증여세신고서.md → print_pdf 길 안내');
+// [2026-12-17] 신고서 본체도 md 서식 — PDF가 아니라 office_form do=make, 목록에 없는 서식은 「없다」
+ok(/do=make/.test(ctx.nxfGate_('증여세신고서.md', '# 증여세 과세표준신고 (작성용 초안)') || '') && !/print_pdf\{/.test(ctx.nxfGate_('증여세신고서.md', '# 증여세') || ''), '증여세신고서.md → office_form do=make 안내(PDF 아님)');
+ok(/없습니다/.test(ctx.nxfGate_('종합소득세신고서.md', '# 종합소득세 신고서 초안') || '') && ctx.nxfResolve_('종합소득세신고서').none === true, '없는 서식은 「없다」고 하고 멈춤');
 ok(/연부연납허가신청서/.test(ctx.nxfGate_('연부연납신청서.md', '# 초안') || ''), '연부연납신청서.md → office_form 길 안내');
 ok(/office_form do=save/.test(ctx.nxfGate_('연부연납허가신청서.md', g.양식) || ''), '양식 채운 글을 저장 도구로 → office_form으로');
 ok(!ctx.nxfGate_('종합검토서.md', '# 종합검토서') && !ctx.nxfGate_('개별검토서_증여건_검토.md', 'x') && !ctx.nxfGate_('경정청구서.md', 'x') && !ctx.nxfGate_('서류목록.md', 'x') && !ctx.nxfGate_('수임계약서_세무조사.md', 'x'), '보고서·글은 그대로');
