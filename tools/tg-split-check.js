@@ -127,6 +127,22 @@ console.log('4. 대화방 잇기·상태·끊기');
   ok(E.ctx.tg_send_('x', { bot: 'eum' }).bot === 'main', '끊은 뒤 고객 글은 다시 넥스 봇으로');
 }
 
+console.log('4-2. 대화방을 못 찾은 뒤 — 봇에 말을 보내면 저절로 이어짐');
+{
+  const E = server({ props: { TG_EUM_TOKEN: EUM }, updates: [] });
+  const r = E.ctx.tge_connect_();
+  const hook = E.log.find(x => x.method === 'setWebhook');
+  ok(!r.success && /저절로 이어집니다/.test(r.message) && hook && hook.body.drop_pending_updates === false, '못 찾으면 쌓인 말을 버리지 않고 받는 길만 걺·다음 말에 이어진다고 안내');
+  const sec = E.props.TG_EUM_SECRET;
+  E.ctx.tge_webhook_({ parameter: { tge: sec } }, { update_id: 900, message: { message_id: 1, chat: { id: 8888, type: 'private' }, from: { id: 8888 }, text: '안녕' } });
+  ok(!E.props.TG_EUM_CHAT && JSON.parse(E.props.TG_EUM_SEEN).match === false, '다른 사람 말로는 안 이어짐(받은 흔적만 — 상태 칸에 ⚠)');
+  E.ctx.tge_webhook_({ parameter: { tge: sec } }, { update_id: 901, message: { message_id: 2, chat: { id: 7001, type: 'private' }, from: { id: 7001 }, text: '안녕' } });
+  ok(E.props.TG_EUM_CHAT === '7001' && /이음챗 봇에 이어졌습니다/.test(E.sends()[E.sends().length - 1].body.text) && E.sends()[E.sends().length - 1].token === EUM, '세무사님 말 → 그 자리에서 이어지고 이음챗 봇으로 알림');
+  E.ctx.tge_webhook_({ parameter: { tge: sec } }, { update_id: 902, message: { message_id: 3, chat: { id: 7001, type: 'private' }, from: { id: 7001 }, text: '고객 답', reply_to_message: { message_id: 55 } } });
+  ok(E.ctx.eumReplies.length === 1, '이어진 뒤 답장은 고객에게');
+  const N = server({ props: { TG_EUM_TOKEN: EUM }, updates: [{ update_id: 3, message: { chat: { id: 8888, type: 'private' }, from: { id: 8888 }, text: '/start' } }] });
+  const r2 = N.ctx.tge_connect_(); ok(!r2.success && /다른 텔레그램 계정/.test(r2.message), '남의 말만 있으면 까닭을 알려 줌');
+}
 console.log('5. 미니앱 로그인 — 이음챗 봇 단추로 열어도');
 {
   const E = server({ props: { TG_EUM_TOKEN: EUM, TG_EUM_CHAT: ECHAT } });

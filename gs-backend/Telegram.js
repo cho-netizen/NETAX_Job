@@ -893,6 +893,18 @@ function tge_webhook_(e, body) {
   } catch (err) { tg_failLog_('이음챗 봇 받기', err && err.message || err); }
   return out;
 }
+// 세무사님 텔레그램 사람 번호 — 넥스 봇을 이을 때 적어 둔 것(없으면 1:1 대화방 번호 = 사람 번호)
+function tge_owner_() { var p = tg_props_(), o = String(p.getProperty(TG_OWNER_PROP_) || ''), c = String(p.getProperty(TG_CHAT_PROP_) || ''); return o || (/^\d+$/.test(c) ? c : ''); }
+// [2026-12-17] 대화방이 아직 안 이어졌을 때 세무사님이 이음챗 봇에 말을 보내시면 그 자리에서 잇는다(「대화방 잇기」가 말을 못 찾은 뒤에도)
+function tge_autoConnect_(m) {
+  var p = tg_props_(), who = String(m.from && m.from.id || ''), owner = tge_owner_();
+  p.setProperty('TG_EUM_SEEN', JSON.stringify({ at: tg_now_(), type: m.chat.type, match: !!(owner && who === owner) }));
+  if (m.chat.type !== 'private' || !owner || who !== owner) return false;
+  p.setProperty(TG_EUM_CHAT_PROP_, String(m.chat.id));
+  try { tge_menuEnsure_(true); } catch (e) {}
+  tg_send_('이음챗 봇에 이어졌습니다. 이제 고객 글·고객 서류·답 없음 알림·서명본이 넥스 봇 대신 여기로 옵니다. 고객 글에 「답장」으로 쓰시면 그 고객에게 갑니다.', { bot: 'eum' });
+  return true;
+}
 function tge_isOwner_(chatId, fromId) {
   var p = tg_props_(), chat = String(p.getProperty(TG_EUM_CHAT_PROP_) || ''), owner = String(p.getProperty(TG_OWNER_PROP_) || '');
   if (!chat || String(chatId) !== chat) return false;
@@ -918,6 +930,7 @@ function tge_handleUpdate_(u) {
     return { ignored: true };
   }
   var m = u.message; // 고친 글(edited_message)은 고객에게 다시 보내지 않는다
+  if (m && m.chat && !chat) return { connected: tge_autoConnect_(m) };
   if (!m || !m.chat || !tge_isOwner_(m.chat.id, m.from && m.from.id)) return { ignored: true };
   var text = String(m.text || m.caption || '');
   if (/^\/start\b/.test(text)) { tg_send_('이음챗 봇입니다. 고객 글·고객 서류가 여기로 옵니다. 고객 글에 「답장」으로 쓰시면 그 고객에게 갑니다.', { bot: 'eum' }); return { start: true }; }
@@ -940,11 +953,11 @@ function tge_menuEnsure_(force) { // 입력칸 옆 「이음챗 열기」 — �
   p.setProperty(TG_EUM_MENU_PROP_, r.ok ? chat : 'fail:' + chat);
   if (!r.ok) tg_failLog_('이음챗 열기 단추', r.error);
 }
-function tge_setHook_() {
+function tge_setHook_(keep) {
   var p = tg_props_(), sec = p.getProperty(TG_EUM_SECRET_PROP_);
   if (!sec) { sec = Utilities.getUuid().replace(/-/g, ''); p.setProperty(TG_EUM_SECRET_PROP_, sec); }
   try { tge_menuEnsure_(true); } catch (e) {}
-  return tge_api_('setWebhook', { url: tge_hookUrl_(sec), allowed_updates: ['message', 'callback_query'], drop_pending_updates: true });
+  return tge_api_('setWebhook', { url: tge_hookUrl_(sec), allowed_updates: ['message', 'callback_query'], drop_pending_updates: !keep });
 }
 // 대화방 잇기 — 세무사님이 이음챗 봇에게 「시작」을 누르신 뒤. 넥스 봇과 같은 분(TG_OWNER_ID)의 1:1 대화방만 잇는다.
 function tge_connect_() {
@@ -956,21 +969,25 @@ function tge_connect_() {
   tge_api_('deleteWebhook', { drop_pending_updates: false });
   var up = tge_api_('getUpdates', { limit: 50, timeout: 0 });
   if (!up.ok) return { success: false, message: '최근 말을 읽지 못했습니다: ' + up.error };
-  var known = String(p.getProperty(TG_OWNER_PROP_) || ''), mainChat = String(p.getProperty(TG_CHAT_PROP_) || ''), found = null;
-  if (!known && /^\d+$/.test(mainChat)) known = mainChat;
+  var known = tge_owner_(), found = null, nAll = 0, nPriv = 0;
   (up.result || []).forEach(function (u) {
-    var m = u.message; if (!m || !m.chat || m.chat.type !== 'private') return;
-    if (known && String(m.from && m.from.id || '') !== known) return;
+    var m = u.message; nAll++; if (!m || !m.chat || m.chat.type !== 'private') return;
+    nPriv++; if (!known || String(m.from && m.from.id || '') !== known) return;
     found = m.chat;
   });
-  if (!found) { tge_setHook_(); return { success: false, message: '이음챗 봇에게 온 말을 찾지 못했습니다. 텔레그램에서 @' + me.result.username + ' 대화방을 열고 「시작」을 누른 뒤 다시 눌러 주세요.' }; }
+  if (!found) {
+    tge_setHook_(true); // 쌓인 말은 버리지 않는다 — 세무사님이 봇에 말을 보내시면 받는 길(tge_autoConnect_)이 그 자리에서 잇는다
+    var why = !known ? ' (넥스 봇의 세무사님 번호를 모릅니다 — 넥스 봇 「대화방 잇기」부터)' : nPriv ? ' (봇이 받은 1:1 말 ' + nPriv + '개가 모두 넥스 봇과 다른 텔레그램 계정에서 왔습니다 — 넥스 봇과 같은 계정으로 보내 주세요)' : ' (봇이 받은 말 ' + nAll + '개)';
+    return { success: false, message: '이음챗 봇에게 온 세무사님 말을 찾지 못했습니다' + why + '. 텔레그램 @' + me.result.username + ' 대화방에 아무 말이나 한 번 보내 주시면 저절로 이어집니다.' };
+  }
   p.setProperty(TG_EUM_CHAT_PROP_, String(found.id));
-  var h = tge_setHook_();
+  var h = tge_setHook_(false);
   tg_send_('이음챗 봇에 이어졌습니다. 이제 고객 글·고객 서류·답 없음 알림·서명본이 넥스 봇 대신 여기로 옵니다. 고객 글에 「답장」으로 쓰시면 그 고객에게 갑니다.', { bot: 'eum' });
   return { success: true, message: '이음챗 봇 대화방을 이었습니다.' + (h.ok ? '' : ' 받는 길 걸기 실패: ' + h.error) };
 }
 function tge_status_() {
   var p = tg_props_(), token = p.getProperty(TG_EUM_TOKEN_PROP_), out = { token: !!token, chat: !!p.getProperty(TG_EUM_CHAT_PROP_) };
+  try { out.seen = JSON.parse(p.getProperty('TG_EUM_SEEN') || 'null'); } catch (e) { out.seen = null; }
   if (!token) return out;
   var me = tge_api_('getMe', {}); out.botOk = me.ok; out.bot = me.ok ? '@' + me.result.username : ''; out.botError = me.ok ? '' : me.error;
   if (me.ok) {

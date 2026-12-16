@@ -152,7 +152,8 @@
         }
         ek.style.display = 'none'; eb.style.display = 'flex';
         if (!e.botOk){ est.innerHTML = '⚠ 이음챗 봇 열쇠가 맞지 않습니다(' + h(e.botError) + ') — 고객 글은 넥스 봇으로 갑니다. 새 열쇠를 넣으세요.'; ek.style.display = 'flex'; showBtn('stTgEumConnect', false); showBtn('stTgEumTest', false); showBtn('stTgEumOff', true); return; }
-        if (!e.chat){ est.innerHTML = '이음챗 봇 <b>' + h(e.bot) + '</b> 확인됨.<br>텔레그램에서 <b>' + h(e.bot) + '</b> 대화방을 열고 <b>시작</b>을 누른 뒤 <b>대화방 잇기</b>를 누르세요.'; showBtn('stTgEumConnect', true); showBtn('stTgEumTest', false); showBtn('stTgEumOff', false); return; }
+        if (!e.chat){ var sn = e.seen ? '<br>마지막으로 봇이 받은 말: ' + h(e.seen.at) + (e.seen.match ? '' : ' — ⚠ 넥스 봇과 다른 텔레그램 계정이거나 1:1 대화방이 아님') : '';
+          est.innerHTML = '이음챗 봇 <b>' + h(e.bot) + '</b> 확인됨.<br>텔레그램에서 <b>' + h(e.bot) + '</b> 대화방에 <b>아무 말이나 한 번</b> 보내시면 저절로 이어집니다(또는 아래 <b>대화방 잇기</b>).' + sn; showBtn('stTgEumConnect', true); showBtn('stTgEumTest', false); showBtn('stTgEumOff', false); return; }
         est.innerHTML = '✅ <b>' + h(e.bot) + '</b>에 이어짐 — 고객 글·고객 서류·답 없음 알림·서명본이 이 대화방으로 갑니다. 고객 글에 「답장」으로 쓰시면 그 고객에게 갑니다.<br>'
           + (e.hook ? (e.hookError ? '⚠ 받는 길 오류: ' + h(e.hookError) : '✅ 받는 길 걸림') : '⚠ 받는 길이 걸려 있지 않음 — 「대화방 잇기」를 한 번 더 누르세요')
           + '<br>입력칸 옆 「이음챗 열기」 단추: ' + (e.menu === 'on' ? '달림' : e.menu === 'fail' ? '⚠ 달지 못함' : '아직');
