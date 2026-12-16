@@ -466,15 +466,20 @@ function commDevAnswer_(body) {
 //  배포 직후 점검(Code.js deploySmoke_)이 배포마다(PC·「수정 반영」·「되돌리기」) 자동으로 부른다. 토큰 0 — AI를 부르지 않고 "말이 오가는 길"이 살아 있는지만 본다.
 //  새 AI 경로·도구·소통 길을 만들면 여기 한 줄을 더한다(Claude작업원칙 L2_comm.md). 끊긴 길은 오류 기록 → 주간 개선 보고서·설정 › 운영·반영 탭 「운영 버전·오류 기록」 카드에 뜬다.
 var COMM_SEAM_TEST_SAID_ = '소통점검시험말씀', COMM_SEAM_TEST_CHAT_ = '소통점검시험대화';
-function commSeamCheck_() {
-  var out = [];
-  commSeamList_().forEach(function (s) {
+// [2026-12-17] opt.from·opt.deadline — 배포 직후 점검이 구글 6분 한도를 넘겨 끊기던 것(12-08부터 결과 안 남음, 이음매 줄 308개만 231초):
+//  정한 때까지만 보고 멈추면 next(이어 볼 자리)를 돌려준다. 이어 보는 쪽(Code.js deploySeamCont_)이 next부터 다시 부른다.
+function commSeamCheck_(opt) {
+  opt = opt || {};
+  var out = [], list = commSeamList_(), from = Math.max(0, opt.from || 0), next = -1;
+  list.slice(from).forEach(function (s, k) {
+    if (next >= 0) return;
+    if (opt.deadline && Date.now() > opt.deadline) { next = from + k; return; }
     var msg = '';
     // [2026.11.04] 판정 묶음 이음매는 참/거짓으로 답한다 — 참은 정상, 거짓은 끊김으로 바꿔 센다(예전엔 참이 끊김·거짓이 정상으로 뒤집혀 셌음)
     try { msg = s.fn(); if (msg === true) msg = ''; else if (msg === false) msg = '판정 결과가 기대와 다름'; else msg = msg || ''; } catch (e) { msg = '오류: ' + String(e && e.message || e).slice(0, 120); }
     out.push({ 길: s.길, ok: !msg, msg: msg });
   });
-  return { ok: out.every(function (x) { return x.ok; }), 길: out, 끊김: out.filter(function (x) { return !x.ok; }) };
+  return { ok: out.every(function (x) { return x.ok; }), 길: out, 끊김: out.filter(function (x) { return !x.ok; }), next: next, total: list.length, from: from };
 }
 // ⑦ [2026.10.22] 카카오 봇 오류 기록 — 세무사님 "진행하고 일괄배포": 카카오 봇(NETAX_Kakao, 별도 서버)이 실패하면 사건 시트 "카카오오류" 탭에
 //  한 줄씩(시각·종류·접속코드·내용) 남긴다. job은 그것을 읽어 대시보드·주간 개선 보고서에 띄운다(파일 저장 실패는 봇이 세무사님께 바로 문자도).
