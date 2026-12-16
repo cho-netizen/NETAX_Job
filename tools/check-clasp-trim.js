@@ -7,7 +7,11 @@
 'use strict';
 const fs = require('fs'), path = require('path');
 const GS = path.join(__dirname, '..', 'gs-backend');
-const SERVER_HTML = ['manage/taxcalc-engine.html']; // Code.js getUiCalcEngine_ — 서버 세액 엔진
+// [2026-12-17 job 서버 나누기] 쓸 때 받아오는 묶음(tools/lazy-mods.json)에 든 화면 파일은 서버에 없어도 됨 — 서버는 lazyOn_으로 갈라 받아 쓴다
+const LAZY_ON = (JSON.parse(fs.readFileSync(path.join(__dirname, 'lazy-mods.json'), 'utf8')).enabled || []);
+const LAZY_HTML = { nextools: 'NexTools.html', engine: 'manage/taxcalc-engine.html' };
+const LAZY_FILES = LAZY_ON.map((m) => LAZY_HTML[m]).filter(Boolean);
+const SERVER_HTML = ['manage/taxcalc-engine.html'].filter((f) => LAZY_FILES.indexOf(f) < 0); // Code.js getUiCalcEngine_ — 서버 세액 엔진(받아오는 묶음이면 서버에 없음)
 const ignore = fs.readFileSync(path.join(GS, '.claspignore'), 'utf8').split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
 const problems = [];
 fs.readdirSync(path.join(GS, 'manage')).filter((f) => /\.html$/.test(f)).forEach((f) => {
@@ -22,8 +26,9 @@ fs.readdirSync(GS).filter((f) => /\.js$/.test(f) && !ignore.includes(f)).forEach
   let m;
   while ((m = re.exec(src))) {
     const rel = m[1] + '.html';
+    if (LAZY_FILES.indexOf(rel) >= 0 && /lazyOn_\(/.test(src.slice(Math.max(0, m.index - 400), m.index))) continue; // 받아오는 묶음 — lazyOn_으로 갈라 직결·시험에서만 파일을 읽음
     if (ignore.includes(rel)) problems.push(f + '이(가) 서버에 없는 ' + rel + '을(를) 부름(줄 ' + (src.slice(0, m.index).split('\n').length) + ')');
   }
 });
 if (problems.length) { console.log('⚠ 서버 화면 파일 점검 ' + problems.length + '건\n- ' + problems.join('\n- ')); process.exit(1); }
-console.log('✓ 서버 화면 파일 점검 통과 — 서버에 올라가는 화면 파일: ' + SERVER_HTML.join(', '));
+console.log('✓ 서버 화면 파일 점검 통과 — 서버에 올라가는 화면 파일: ' + (SERVER_HTML.join(', ') || '없음') + (LAZY_FILES.length ? ' · 받아오는 묶음: ' + LAZY_FILES.join(', ') : ''));

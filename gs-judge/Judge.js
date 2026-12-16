@@ -20,7 +20,18 @@ function doPost(e) {
   try { body = JSON.parse(e.postData.contents); } catch (err) { return jsonResponse({ error: '요청 형식 오류' }); }
   if (body && body.seams === true) return jsonResponse({ r: judgeSeamsRun_() });
   if (body && body.ver === true) return jsonResponse({ r: typeof JUDGE_BUILD_ === 'string' ? JUDGE_BUILD_ : '' }); // 판 확인(job 서버 이음매 점검)
+  if (body && typeof body.eng === 'string') return jsonResponse(judgeEngine_(body)); // [2026-12-17] job 서버가 엔진을 받아오지 못할 때 대신 계산
   return jsonResponse(judgeServe_(body));
+}
+
+// [2026-12-17 job 서버 나누기 ②] { eng: '엔진 함수 이름', a: [넣을 값…] } — job 서버(gs-backend/Lazy.js engineRemote_)가 엔진 글을
+//  받아오지 못했을 때만 부른다. 엔진은 이 서버의 사본(tools/build-judge.js가 같은 원본에서 복사) — 계산은 사실을 받아 결과만 돌려줌(시트·장부 안 씀)
+function judgeEngine_(body) {
+  var w;
+  try { w = getUiCalcEngine_(); } catch (err) { return { error: '판정 서버 엔진을 읽지 못함: ' + String(err && err.message || err) }; }
+  if (!/^[A-Za-z_$][\w$]*$/.test(body.eng) || typeof w[body.eng] !== 'function') return { error: '엔진에 없는 함수: ' + body.eng };
+  try { var r = w[body.eng].apply(null, Array.isArray(body.a) ? body.a : []); return { r: r === undefined ? null : JSON.parse(JSON.stringify(r)) }; }
+  catch (err) { return { error: String(err && err.message || err) }; }
 }
 
 // { fn: 'judgeXxx_', p } — 이름 있는 판정 함수 / { key: '계약해제', p } — 이름 없는(감싼) 묶음

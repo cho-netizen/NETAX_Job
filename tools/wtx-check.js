@@ -103,7 +103,7 @@ ok(job.wtx_nex_({ action: 'find', q: '위임자' }).count >= 2, 'job find');
 ok(job.HTX_ACTIONS_.indexOf('wtx_press') >= 0, '카드 입구 wtx_press');
 const code = fs.readFileSync(path.join(ROOT, 'gs-backend', 'Code.js'), 'utf8');
 ok(/wetax_press: \{ gas: 'wtx_press'/.test(code) && /name: 'wetax',/.test(code) && /block\.name === 'wetax'/.test(code), 'Code.js 도구·카드·실행 길');
-ok(/JOB_PROPOSE_ACTIONS_\.wetax_press/.test(fs.readFileSync(path.join(ROOT, 'gs-backend', 'Federation.js'), 'utf8')), '이음매 점검 줄');
+ok(/JOB_PROPOSE_ACTIONS_\.wetax_press/.test(fs.readFileSync(path.join(ROOT, 'gs-backend', 'CommSeams.js'), 'utf8')), '이음매 점검 줄');
 
 // ---- 커넥터 ----
 (async () => {

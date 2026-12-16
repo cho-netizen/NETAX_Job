@@ -51,8 +51,8 @@ const judgeDecls = new Set(declsOf(read(path.join(GJ, 'Generated.js'))));
 const jmDecls = new Set(declsOf(read(path.join(GS, 'JudgeMore.js'))));
 
 // 3) 이음매 점검 줄 가르기 — 줄이 쓰는 맨 위 이름이 모두 판정 서버에 있으면 판정 서버에서 돈다
-const fed = read(path.join(GS, 'Federation.js'));
-const a = fed.indexOf('function commSeamList_()'), b = fed.indexOf('\nfunction ', a + 10);
+const fed = read(path.join(GS, 'CommSeams.js')); // [2026-12-17] 이음매 점검표는 CommSeams.js로 옮김
+const a = fed.indexOf('function commSeamList_()'), b0 = fed.indexOf('\nfunction ', a + 10), b = b0 < 0 ? fed.length : b0; // 점검표가 파일 끝에 있으면 끝까지
 if (a < 0 || b < 0) throw new Error('commSeamList_를 찾지 못함');
 const listSrc = fed.slice(a, b);
 const locals = (listSrc.match(/^  var ([A-Za-z_$][\w$]*) =/mg) || []).map((s) => s.replace(/^  var | =$/g, ''));
