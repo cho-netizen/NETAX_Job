@@ -34025,13 +34025,13 @@ function deploySmoke_() {
   check(DEPLOY_SEAM_NAME_, function () {
     if (typeof commSeamCheck_ !== 'function') return 'Federation.js 소통 점검이 서버에 없음(clasp push 필요)';
     try { PropertiesService.getScriptProperties().deleteProperty(DEPLOY_SEAM_STATE_); } catch (e) {}
-    try { deployJobClearTrigger_('deploySeamCont_'); } catch (e) {}
+    try { deployJobClearTrigger_('deploySeamCont'); } catch (e) {} try { deployJobClearTrigger_('deploySeamCont_'); } catch (e) {} // 12-17 옛 이름으로 걸려 안 도는 예약 치우기
     const sc = commSeamCheck_({ deadline: t0 + 200000 });
     const bad = sc.끊김.map(function (x) { return x.길 + ': ' + x.msg; });
     if (sc.next >= 0) {
       seamPending = true;
       try { PropertiesService.getScriptProperties().setProperty(DEPLOY_SEAM_STATE_, JSON.stringify({ from: sc.next, total: sc.total, bad: bad.slice(0, 20).map(function (b) { return b.slice(0, 300); }), ts: t0, runs: 1 })); } catch (e) {}
-      try { deployJobTrigger_('deploySeamCont_', 60000); } catch (e) {}
+      try { deployJobTrigger_('deploySeamCont', 60000); } catch (e) {}
       return bad.length ? '끊긴 길 ' + bad.length + '개(앞 ' + sc.next + '/' + sc.total + '줄까지) — ' + bad.join(' / ').slice(0, 400) : '';
     }
     return sc.ok ? '' : '끊긴 길 ' + bad.length + '개 — ' + bad.join(' / ').slice(0, 400);
@@ -34046,8 +34046,10 @@ function deploySmoke_() {
 }
 // [2026-12-17] 배포 직후 점검의 이음매 나머지 줄 — 1분 뒤 한 번 도는 예약 실행. 5분까지 보고 다 못 보면 다시 1분 뒤로(최대 6번).
 //  다 보면 DEPLOY_CHECK_LAST의 이음매 칸·전체 ok를 고쳐 쓰고, 끊긴 길은 예전처럼 오류 기록(ai_logBug)에 남긴다.
+// 예약 실행 손잡이 — 이름 끝에 _가 붙은 함수는 구글이 숨은 함수로 봐 예약 실행이 부르지 못한다(12-17 운영: 예약은 걸렸는데 12분 동안 안 돎). 그래서 _ 없는 이름으로 받는다.
+function deploySeamCont() { return deploySeamCont_(); }
 function deploySeamCont_() {
-  deployJobClearTrigger_('deploySeamCont_');
+  deployJobClearTrigger_('deploySeamCont');
   const props = PropertiesService.getScriptProperties();
   let st = null; try { st = JSON.parse(props.getProperty(DEPLOY_SEAM_STATE_) || 'null'); } catch (e) {}
   if (!st) return;
@@ -34055,7 +34057,7 @@ function deploySeamCont_() {
   const bad = (st.bad || []).concat(sc.끊김.map(function (x) { return (x.길 + ': ' + x.msg).slice(0, 300); }));
   if (sc.next >= 0 && (st.runs || 1) < 6) {
     props.setProperty(DEPLOY_SEAM_STATE_, JSON.stringify({ from: sc.next, total: sc.total, bad: bad.slice(0, 20), ts: st.ts, runs: (st.runs || 1) + 1 }));
-    deployJobTrigger_('deploySeamCont_', 60000);
+    deployJobTrigger_('deploySeamCont', 60000);
     return;
   }
   props.deleteProperty(DEPLOY_SEAM_STATE_);
