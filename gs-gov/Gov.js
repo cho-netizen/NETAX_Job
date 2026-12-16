@@ -9,11 +9,11 @@
 //     처음 보는 열쇠는 job 서버에 한 번 물어(op:'verify') 맞으면 지문을 기억(GOV_LINK_HASH). 그 열쇠로 job 서버에도 되묻는다(govJob_ — GOV_JOB_FNS_만).
 //  ② PC 크롬 NX 커넥터(1.10.0~) 직통 { action:'htx_conn' } — 커넥터 열쇠 지문이 맞을 때만(HometaxGov.js htx_conn_)
 // 이 프로젝트에 비밀값은 없다(연결 열쇠는 job 서버가 처음 보낼 때 받아 이 서버 속성에만 둠). 고객 자료를 시트·드라이브에 남기지 않는다(답은 캐시 5분).
-// 파일: Gov.js(입구) · HometaxGov.js(홈택스 도구 서버 쪽)
+// 파일: Gov.js(입구) · HometaxGov.js(홈택스 도구 서버 쪽) · WetaxGov.js(위택스 도구 — 12-11 「속행하라」, 같은 일감 줄·커넥터 직통)
 // ============================================================
-var GOV_VERSION_ = '2026-12-11a';
+var GOV_VERSION_ = '2026-12-11b';
 var GOV_JOB_URL_ = 'https://script.google.com/macros/s/AKfycbyFbvXiV6rSzCvhtc_T2WrzNF5ZxhOFWtSSsgzSavzPbjv4LBGhjXhu_Q2_8m-PDj8s/exec';
-var GOV_FNS_ = ['htx_put_', 'htx_wait_', 'htx_find_', 'htx_status_', 'htx_approve_'];
+var GOV_FNS_ = ['htx_put_', 'htx_wait_', 'htx_find_', 'htx_status_', 'htx_approve_', 'wtx_put_', 'wtx_wait_', 'wtx_find_', 'wtx_menus_', 'wtx_status_', 'wtx_approve_'];
 var GOV_JOB_FNS_ = ['htx_keyHas_', 'tg_send_', 'tg_ready_'];
 
 function doGet(e) {

@@ -1,6 +1,6 @@
 // 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/*.js, 생성: tools/build-light.js
 // 조회 시작점: work_getCases, client_getClients, client_getConsultLogs, booking_getBookings, jsonResponse, todoList_, ledgerView_, ledgerFlowBrief_, work_findCaseRow_, work_values_, caseProcRouteTax_, CP_SHEET_MEMO_ON_, eumAuth_, eumRead_, eumFastSend_, eumWait_, eumAdmLight_, eumFbCheck_, eumSeenMark_, tg_parseCmd_, tg_runCmd_, tg_runOnCase_, tg_caseById_, tg_send_, tg_isOwner_, tg_filter_, tg_api_
-// 포함한 최상위 선언 398개 (시트 쓰기가 들어 있는 것: bk_tab_, bk_book_, getOrCreateSubfolder_, client_ensureSheet_, work_getSheet_, ocrFileText_, tcOcrStoreFolder_, tcOcrBlob_, tcBlobText_, tcPptxText_, tc_docText_, eumSheet_, eumAdd_, eumSeenTouch_, eumSeenMark_, tg_curSheet_, tg_curSet_)
+// 포함한 최상위 선언 401개 (시트 쓰기가 들어 있는 것: bk_tab_, bk_book_, getOrCreateSubfolder_, client_ensureSheet_, work_getSheet_, ocrFileText_, tcOcrStoreFolder_, tcOcrBlob_, tcBlobText_, tcPptxText_, tc_docText_, eumSheet_, eumAdd_, eumSeenTouch_, eumSeenMark_, tg_curSheet_, tg_curSet_)
 
 function akReadCase_(caseId) {
   const sheet = work_getSheet_(), col = work_colMap_(sheet.getDataRange().getValues()[0]);
@@ -3704,6 +3704,8 @@ function eumId_(p) { return p + eumNow_().toString(36) + eumRand_().slice(0, 4);
 
 function eumDigits_(s) { return String(s == null ? '' : s).replace(/\D/g, ''); }
 
+function eumPhoneOk_(d) { return /^01[016789]\d{7,8}$/.test(d); }
+
 function eumPhoneFmt_(d) { d = eumDigits_(d); return d.length === 11 ? d.slice(0, 3) + '-' + d.slice(3, 7) + '-' + d.slice(7) : d.length === 10 ? d.slice(0, 3) + '-' + d.slice(3, 6) + '-' + d.slice(6) : d; }
 
 function eumPhoneMask_(d) { d = eumDigits_(d); return d.length >= 8 ? d.slice(0, 3) + '-····-' + d.slice(-4) : d; }
@@ -4086,10 +4088,49 @@ function eumAdmRoomCore_(b) {
     var dc = eumClientByPhone_(cur);
     if (dr.length || was.length || dc) dup = { rooms: dr, was: was, client: dc ? { id: dc.id, name: dc.name } : null };
   }
-  return { success: true, room: { pid: pid, fb: eumFbOk_(rr.room) ? 1 : 0, name: String(rr.room.이름 || ''), phone: eumPhoneFmt_(cur), phones: eumRoomPhones_(rr.room).map(function (d) { return { n: eumPhoneFmt_(d), cur: d === cur }; }), clientId: String(rr.room.고객ID || ''), isNew: !rr.room.고객ID, typed: m.typed || '', seen: RD.pairs.reduce(function (z, q) { return Math.max(z, q[1]); }, RD.old), seenOld: RD.old, custUnread: custUnread, dup: dup, pre: m.pre ? 1 : 0, invAt: Number(m.invAt || 0), invDue: m.inv && m.smsDue ? Number(m.smsDue) : 0, wait: m.wait ? Number(m.wait) : 0, group: eumRoomGroup_(cs.own) },
+  // [2026-12-16 세무사님 「○○○ 님 채팅을 사건에 연결할 수가 없구나」 → 「고치고 커푸배」] 새 문의 방이면 고객관리의 같은 이름(이름 한 몫 포함) 분과
+  //   그분의 진행 사건을 방 읽을 때 같이 돌려준다 — 화면이 방 위 안내 줄에 「이 사건으로 잇기」를 곧바로 단다(예전엔 「사건 만들기」 창 안에서 20~30초 뒤에야 보였음)
+  var cands = [];
+  if (!rr.room.고객ID) { cands = eumNameCands_(rr.room, all, 4) || []; if (dup && dup.client) cands = cands.filter(function (c) { return c.clientId !== dup.client.id || c.cases.length; }); }
+  return { success: true, room: { pid: pid, fb: eumFbOk_(rr.room) ? 1 : 0, name: String(rr.room.이름 || ''), phone: eumPhoneFmt_(cur), phones: eumRoomPhones_(rr.room).map(function (d) { return { n: eumPhoneFmt_(d), cur: d === cur }; }), clientId: String(rr.room.고객ID || ''), isNew: !rr.room.고객ID, typed: m.typed || '', seen: RD.pairs.reduce(function (z, q) { return Math.max(z, q[1]); }, RD.old), seenOld: RD.old, custUnread: custUnread, dup: dup, cands: cands, pre: m.pre ? 1 : 0, invAt: Number(m.invAt || 0), invDue: m.inv && m.smsDue ? Number(m.smsDue) : 0, wait: m.wait ? Number(m.wait) : 0, group: eumRoomGroup_(cs.own) },
     cases: cs.own.map(eumCaseBrief_), others: cs.other.map(eumCaseBrief_), caseNames: names, list: list, signs: eumSignStates_(pid),
     caseFolders: (function () { var o = {}; cs.own.forEach(function (c) { if (c.폴더ID) o[String(c.id)] = String(c.폴더ID); }); return o; })(),
     unreadWas: Number(rr.room.세무사안읽음 || 0) };
+}
+
+// [2026-12-16 세무사님 「○○○ 님 채팅을 사건에 연결할 수가 없구나」 → 「고치고 커푸배」] 새 문의 방의 고객관리 후보 — 같은 번호·같은 이름·이름 한 몫
+//   (고객관리 성명이 「홍길동,김영희」처럼 여러 분을 한 줄에 적은 경우 그 가운데 한 분). 방 읽기(방 위 안내 줄)와 「사건 만들기」 창이 같이 쓴다.
+//   part = 1 이면 여러 분 줄의 한 분 — 그 줄 고객 「본인」으로 잇지 않고(1인 1방이 깨짐) 새 고객으로 올려 그 사건의 공동 의뢰인으로 잇는다.
+//   고객관리를 못 읽으면 null.
+function eumNameParts_(nm) { return String(nm || '').split(/\s*[,，、·\/&+]\s*|\s+(?:와|과|및)\s+/).map(eumNameKey_).filter(function (k) { return k.length >= 2; }); }
+
+function eumNameCands_(room, all, max) {
+  var m = eumRoomMemo_(room), keys = [eumNameKey_(room.이름), eumNameKey_(m.typed || '')].filter(function (k) { return k.length >= 2; }), phones = eumRoomPhones_(room), cand = [];
+  var brief = function (c) { return { id: String(c.id), name: eumCaseLabel_(c) }; };
+  try {
+    var d = client_getSheets_().clients.getDataRange().getValues(), col = client_colMap_(d[0], CLIENT_HEADERS);
+    for (var i = 1; i < d.length && cand.length < (max || 8); i++) {
+      var id = String(d[i][col.id] || ''), nm = String(d[i][col.성명] || '').trim(); if (!id || !nm) continue;
+      var nums = client_splitPhoneNumbers_(d[i][col.전화번호]).map(eumDigits_), nk = eumNameKey_(nm), parts = eumNameParts_(nm);
+      var byPhone = phones.some(function (p) { return nums.indexOf(p) !== -1; }), byName = keys.indexOf(nk) !== -1;
+      var byPart = !byName && parts.length > 1 && keys.some(function (k) { return parts.indexOf(k) !== -1; });
+      if (!byPhone && !byName && !byPart) continue;
+      var mob = nums.filter(eumPhoneOk_)[0] || '';
+      cand.push({ clientId: id, name: nm, phone: mob ? eumPhoneFmt_(mob) : '', why: byPhone ? '같은 번호' : byName ? '같은 이름' : '여러 분 줄에 같은 이름', part: (byPart && !byName) ? 1 : 0, cases: eumCasesOf_(id, all || eumCases_()).own.map(brief) });
+    }
+  } catch (e) { return null; }
+  // 사건 이름 안에 같은 이름이 든 진행 사건(「갑(을,병)_증여_신고」의 을·병) — 그 사건의 주 고객 줄이 다른 분이라 위에서 못 찾는 경우.
+  //   이 분을 새 고객으로 올려 그 사건의 공동 의뢰인으로 잇는다(part 1). 이미 위 후보에 든 사건은 빼고.
+  var seen = {}; cand.forEach(function (c) { c.cases.forEach(function (k) { seen[k.id] = 1; }); });
+  (all || eumCases_()).forEach(function (c) {
+    if (cand.length >= (max || 8) || seen[String(c.id)] || !eumCaseOpen_(c)) return;
+    var toks = String(c.사건명 || '').split(/[^가-힣A-Za-z]+/).map(eumNameKey_).filter(function (k) { return k.length >= 2; });
+    if (!keys.some(function (k) { return toks.indexOf(k) !== -1; })) return;
+    seen[String(c.id)] = 1;
+    cand.push({ clientId: String(c.고객ID || ''), name: String(c.고객명 || '').trim() || eumCaseLabel_(c), phone: '', why: '사건 이름에 같은 이름', part: 1, cases: [brief(c)] });
+  });
+  cand.sort(function (a, b2) { return (b2.why === '같은 번호') - (a.why === '같은 번호') || a.part - b2.part || b2.cases.length - a.cases.length; });
+  return cand;
 }
 
 // [2026-12-01] 이음챗 서명 받기 — 수임계약서·위임장을 고객이 이음챗에서 손가락으로 서명
