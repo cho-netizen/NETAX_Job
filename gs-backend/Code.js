@@ -34782,13 +34782,19 @@ function deployJobStage_(stage, label, info) {
   if (j.steps.length > 12) j.steps = j.steps.slice(-12);
   deployJobPut_(j);
 }
+// [2026-12-17] 예약 실행 손잡이는 이름 끝에 _가 없어야 한다 — _ 붙은 함수는 구글이 숨은 함수로 봐 예약 실행이 부르지 못한다
+//  (12-17 운영: deploySeamCont_ 예약이 걸리기만 하고 12분 동안 안 돎 → _ 없는 이름으로 바꾸니 1분 안에 돎). 그래서 _ 붙은 이름이 오면 _ 뗀 이름(받는 함수)으로 걸고,
+//  치울 땐 두 이름 다 치운다. 받는 함수: deployJobRun·deployJobCheck·deploySeamCont.
 function deployJobTrigger_(fn, ms) {
   deployJobClearTrigger_(fn);
-  ScriptApp.newTrigger(fn).timeBased().after(ms).create();
+  ScriptApp.newTrigger(String(fn).replace(/_$/, '')).timeBased().after(ms).create();
 }
 function deployJobClearTrigger_(fn) {
-  try { ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === fn) ScriptApp.deleteTrigger(t); }); } catch (e) {}
+  const a = String(fn).replace(/_$/, ''), b = a + '_';
+  try { ScriptApp.getProjectTriggers().forEach(function (t) { const h = t.getHandlerFunction(); if (h === a || h === b) ScriptApp.deleteTrigger(t); }); } catch (e) {}
 }
+function deployJobRun() { return deployJobRun_(); }
+function deployJobCheck() { return deployJobCheck_(); }
 function deployJobStart_(body) {
   const kind = String(body.kind || '');
   if (!DEPLOY_KIND_LABEL_[kind] || kind === 'pc') return { success: false, error: '알 수 없는 반영 종류입니다.' };
