@@ -4119,6 +4119,16 @@ function eumNameCands_(room, all, max) {
       cand.push({ clientId: id, name: nm, phone: mob ? eumPhoneFmt_(mob) : '', why: byPhone ? '같은 번호' : byName ? '같은 이름' : '여러 분 줄에 같은 이름', part: (byPart && !byName) ? 1 : 0, cases: eumCasesOf_(id, all || eumCases_()).own.map(brief) });
     }
   } catch (e) { return null; }
+  // 사건 이름 안에 같은 이름이 든 진행 사건(「갑(을,병)_증여_신고」의 을·병) — 그 사건의 주 고객 줄이 다른 분이라 위에서 못 찾는 경우.
+  //   이 분을 새 고객으로 올려 그 사건의 공동 의뢰인으로 잇는다(part 1). 이미 위 후보에 든 사건은 빼고.
+  var seen = {}; cand.forEach(function (c) { c.cases.forEach(function (k) { seen[k.id] = 1; }); });
+  (all || eumCases_()).forEach(function (c) {
+    if (cand.length >= (max || 8) || seen[String(c.id)] || !eumCaseOpen_(c)) return;
+    var toks = String(c.사건명 || '').split(/[^가-힣A-Za-z]+/).map(eumNameKey_).filter(function (k) { return k.length >= 2; });
+    if (!keys.some(function (k) { return toks.indexOf(k) !== -1; })) return;
+    seen[String(c.id)] = 1;
+    cand.push({ clientId: String(c.고객ID || ''), name: String(c.고객명 || '').trim() || eumCaseLabel_(c), phone: '', why: '사건 이름에 같은 이름', part: 1, cases: [brief(c)] });
+  });
   cand.sort(function (a, b2) { return (b2.why === '같은 번호') - (a.why === '같은 번호') || a.part - b2.part || b2.cases.length - a.cases.length; });
   return cand;
 }
