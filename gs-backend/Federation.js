@@ -1026,13 +1026,19 @@ function commSeamList_() {
     } },
     // [2026-12-16] 세무사님 「서식을 만들때 내가 장식용으로 만들었겠냐?」 / 「내가 수동으로 하는 일은 모두 넥스가 대신할 수 있어야 한다」
     //  — 서식 142장 = 넥스 office_form(NexForm.js) = 보고서 탭 「관청 서식 만들기」, 화면 입구 전부 = 넥스 screen_action(NexScreen.js 표), 서식 흉내 글은 저장 거절
-    { 길: '넥스가 화면 일 전부 대행(서식 office_form·화면 입구 screen_action·서식 흉내 저장 거절 nxfGate_)', fn: function () {
+    { 길: '넥스가 화면 일 전부 대행(서식 office_form·화면 입구·화면 단추 대장 screen_action·서식 흉내 저장 거절 nxfGate_)', fn: function () {
       if (typeof nxfNexTool_ !== 'function' || typeof nexScreenRun_ !== 'function' || typeof NEX_SCREEN_GEN_ === 'undefined') return 'NexForm.js·NexScreen.js·NexScreenGen.js가 이 판에 없음(clasp push 필요)';
       if (leadTools().indexOf('office_form') === -1) return '사건 대화 도구에 office_form 없음';
       if (!JOB_AI_TOOLS_.some(function (t) { return t.name === 'screen_action'; })) return '넥스 대화 도구에 screen_action 없음';
       if (typeof NR_READ_TOOLS_ !== 'undefined' && (NR_READ_TOOLS_.test('office_form') || NR_READ_TOOLS_.test('screen_action'))) return '쓰는 도구라 밤 넥스 읽기 도구에 넣지 않음';
-      var noKind = Object.keys(NEX_SCREEN_GEN_).filter(function (a) { return !NEX_SCREEN_ACTS_[a]; });
-      if (noKind.length) return '화면 입구 중 넥스 갈래가 없는 것 ' + noKind.length + '개: ' + noKind.slice(0, 6).join(', ');
+      var noKind = Object.keys(NEX_SCREEN_GEN_).filter(function (a) { return !nexScreenSpec_(a); });
+      if (noKind.length) return '화면 입구 중 넥스가 못 쓰는 것 ' + noKind.length + '개: ' + noKind.slice(0, 6).join(', ');
+      // [12-16 「권커푸배」] 화면 단추 대장(화면 조립 때 저절로) — 서버가 읽고, 단추 하나를 [실행] 카드로 내고, 세무사님만 하실 단추는 거절하나
+      var btns; try { btns = nexScreenButtons_(true); } catch (e) { return '화면 단추 대장을 못 읽음: ' + e.message; }
+      if (btns.length < 800) return '화면 단추 대장이 너무 적음(' + btns.length + '개)';
+      var pr = nexScreenPress_('reportwriter|#dlPdf', {}, '');
+      if (!pr.card || pr.card.gasAction !== 'client:press') return '화면 단추 누르기 카드가 안 나옴: ' + JSON.stringify(pr).slice(0, 120);
+      if (!nexScreenPress_('settings|#stBtnGhToken', {}, '').error) return '세무사님만 하실 단추(깃허브 열쇠)를 넥스가 누르려 함';
       var noForm = REPORT_SFORM_LABELS_.filter(function (f) { var r = nxfResolve_(f); return r.error || r.form !== f; });
       if (noForm.length) return '서식 이름을 넥스가 못 찾음: ' + noForm.slice(0, 5).join(', ');
       if (!nxfGate_('증여세신고서.md', '# 증여세 과세표준신고서 (작성용 초안)') || !nxfGate_('연부연납신청서.md', '# 연부연납허가신청서 초안')) return '서식 흉내 글 저장 거절이 안 걸림';

@@ -16,7 +16,7 @@ const logs = [], dispatched = [];
 const ctx = {
   console, REPORT_SFORM_LABELS_: labels,
   Utilities: { newBlob: (d, t, n) => ({ data: d, name: n }), formatDate: () => '20261216-2300' },
-  UrlFetchApp: { fetch: (u) => { const n = decodeURIComponent(u.split('/').pop()); const p = path.join(be, 'templates', '보고서', n); return { getResponseCode: () => fs.existsSync(p) ? 200 : 404, getContentText: () => fs.readFileSync(p, 'utf8') }; } },
+  UrlFetchApp: { fetch: (u) => { if (/nex-buttons\.json/.test(u)) { ctx.__btnFetch = (ctx.__btnFetch || 0) + 1; const b = fs.readFileSync(path.join(be, '..', 'app', 'nex-buttons.json'), 'utf8'); return { getResponseCode: () => 200, getContentText: () => b }; } const n = decodeURIComponent(u.split('/').pop()); const p = path.join(be, 'templates', '보고서', n); return { getResponseCode: () => fs.existsSync(p) ? 200 : 404, getContentText: () => fs.readFileSync(p, 'utf8') }; } },
   handleGetReportTemplate: () => ({ found: false }), // 드라이브 판이 없으면 저장소 판
   akReadCase_: (id) => id === 'c1' ? { id: 'c1', 고객명: '홍길동', 사건명: '가상_증여', 고객ID: 'k1', 폴더ID: 'F1' } : null,
   eumAdmSignPrefill_: () => ({ success: true, name: '홍길동', addr: '경기도 안양시 동안구 경수대로610번길 39', phone: '010-1234-5678', birth: '1987-08-11', regNo: '870811-1******', agent: { phone: '032-342-9354', birth: '' } }),
@@ -26,6 +26,7 @@ const ctx = {
   workAppendLog_: (b) => logs.push(b),
   caseProcAiMask_: (s) => String(s).replace(/(01[016789])\s*-?\s*\d{3,4}\s*-?\s*(\d{4})/g, '$1-****-$2'),
   MANAGE_APP_RPT_ADMIN_ACTIONS_: ['admin_list'], MANAGE_APP_MY_ADMIN_ACTIONS_: [],
+  CacheService: { getScriptCache: () => ({ _m: (ctx.__cm = ctx.__cm || {}), get(k) { return this._m[k] == null ? null : this._m[k]; }, getAll(ks) { const o = {}; ks.forEach((k) => { if (this._m[k] != null) o[k] = this._m[k]; }); return o; }, putAll(o) { Object.assign(this._m, o); } }) },
   PropertiesService: { getScriptProperties: () => ({ getProperty: () => 'X' }) },
   dispatchClientAction_: (body) => { dispatched.push(body); return { getContent: () => JSON.stringify({ success: true, echo: body.action }) }; }
 };
@@ -96,5 +97,27 @@ ok(dispatched.slice(-1)[0].caseId === 'c1', '사건 대화면 caseId 채움');
 ok(Object.keys(ctx.NEX_SCREEN_GEN_).every((a) => ctx.NEX_SCREEN_ACTS_[a]), '화면 입구 ' + Object.keys(ctx.NEX_SCREEN_GEN_).length + '개 모두 갈래');
 const kinds = {}; Object.keys(ctx.NEX_SCREEN_ACTS_).forEach((a) => { const k = ctx.NEX_SCREEN_ACTS_[a][0]; kinds[k] = (kinds[k] || 0) + 1; });
 console.log('갈래', JSON.stringify(kinds));
+// [12-16 「권커푸배」] 표에 없는 새 입구도 저절로 넥스 길 · 화면 단추 대장으로 단추 누르기
+ctx.NEX_SCREEN_GEN_.zz_new_save = { f: ['bookkeep'], k: ['id'] }; ctx.NEX_SCREEN_GEN_.zz_list_things = { f: ['bookkeep'], k: [] };
+const a1 = ctx.nexScreenRun_({ action: 'zz_new_save', payload: { id: 1 } }, '');
+ok(a1.card && a1.card.gasAction === 'zz_new_save', '표에 없는 새 쓰기 입구 → 저절로 [실행] 카드');
+const a2 = ctx.nexScreenRun_({ action: 'zz_list_things' }, '');
+ok(a2.result && a2.result.echo === 'zz_list_things', '표에 없는 새 조회 입구 → 저절로 바로');
+delete ctx.NEX_SCREEN_GEN_.zz_new_save; delete ctx.NEX_SCREEN_GEN_.zz_list_things;
+const fb = ctx.nexScreenRun_({ find: '인쇄용 PDF' }, '');
+ok(fb.result.단추.some((b) => b.단추 === 'btn:reportwriter|#dlPrintPdf'), 'find에 화면 단추(인쇄용 PDF) 나옴');
+const fc = ctx.nexScreenRun_({ find: '부동산 주식등' }, '');
+ok(fc.result.찾은단추 >= 0, 'find 단추 낱말 여럿');
+const ft = ctx.nexScreenRun_({ find: '토지정보' }, '');
+const tbtn = ft.result.단추.find((b) => /토지정보/.test(b.글자));
+ok(!!tbtn && tbtn.화면 === 'taxcalc', '세액계산 화면 단추(토지정보)도 대장에 — 서버 입구 없이 화면이 하는 일');
+const pr = ctx.nexScreenRun_({ action: tbtn.단추, payload: { fill: { 주소: '서울' } }, why: '토지정보 확인' }, 'c1');
+ok(pr.card && pr.card.gasAction === 'client:press' && pr.card.payload.v === 'taxcalc' && pr.card.payload.caseId === 'c1' && pr.card.payload.fill.주소 === '서울', '단추 누르기 → [실행] 카드(화면·사건·채울 칸)');
+const po = ctx.nexScreenRun_({ action: 'btn:settings|#stBtnGhToken' }, '');
+ok(!!po.error && /보안/.test(po.error), '세무사님만 하실 단추(깃허브 열쇠) 거절');
+ok(!!ctx.nexScreenRun_({ action: 'btn:없는|단추' }).error, '대장에 없는 단추 거절');
+const before = ctx.__btnFetch; ctx.nexScreenRun_({ find: 'PDF' }, ''); ok(ctx.__btnFetch === before, '대장은 한 번 읽고 기억(다시 안 받음)');
+const bl = JSON.parse(fs.readFileSync(path.join(be, '..', 'app', 'nex-buttons.json'), 'utf8')).b;
+ok(bl.length > 1000 && bl.every((b) => b[0] && (b[2] || b[3])), '대장 ' + bl.length + '개 모두 이름·글자 있음');
 console.log((fail ? '✗ ' : '✓ ') + '통과 ' + pass + ' / 실패 ' + fail);
 process.exit(fail ? 1 : 0);

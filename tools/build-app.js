@@ -86,3 +86,10 @@ try {
   const r = require('./check-names.js').scan();
   if (r.hits.length) console.log('⚠ 실명 의심 ' + r.hits.length + '곳 — node tools/check-names.js 로 위치 확인' + (r.mapLoaded ? '' : ' (대응표 없음: 꼴 검사만)'));
 } catch (e) { console.log('⚠ 실명 검사 실패(빌드는 계속): ' + e.message); }
+
+// [2026-12-16 「권커푸배」] 넥스가 세무사님 화면 일을 저절로 쓰게 — 화면을 조립할 때마다 두 대장을 저절로 다시 만든다(손으로 적는 표 없음).
+//  세무사님 원문: 「모든 기능이나 도구를 만들면 자동으로 넥스가 사용할 수 있도록 제공하는 것을 누락하지 않도록 하는 대책을 강구하라」
+//  ① 화면이 부르는 서버 입구 → gs-backend/NexScreenGen.js(넥스 screen_action이 같은 입구로 부름, 새 입구는 저절로 조회 바로/[실행] 카드)
+//  ② 화면 단추 → app/nex-buttons.json(넥스가 찾아 [실행] 카드로 그 단추를 누름)
+try { require('child_process').execFileSync(process.execPath, [path.join(__dirname, 'build-nex-screen.js')], { stdio: 'inherit' }); } catch (e) { console.log('⚠ 서버 입구 대장 만들기 실패: ' + e.message); process.exitCode = 1; }
+try { require('child_process').execFileSync(process.execPath, [path.join(__dirname, 'build-nex-buttons.js')], { stdio: 'inherit' }); } catch (e) { console.log('⚠ 화면 단추 대장 만들기 실패: ' + e.message); process.exitCode = 1; }

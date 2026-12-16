@@ -1347,14 +1347,15 @@ const JOB_AI_TOOLS_ = [
     name: 'screen_action',
     description: '화면 일 대행 — 세무사님이 넥스 화면에서 단추로 하시는 일(기장대행 진행판·거래처·위하고 순서표·증명 묶음·기장료, 고객관리 정리, 상담 녹음 받은함, 노하우·판정 정비, 파일 사본·폴더 만들기, 보고서 모음, 셀프개선·점검 돌리기 등)을 화면과 같은 서버 입구로 한다. '
       + '전용 도구(case_ledger·calc_scenario·office_form·poa_form·wehago·job_lookup·job_propose_action 등)가 있는 일은 그 도구를 먼저 쓰고, 전용 도구가 없는 화면 일일 때 이것. '
+      + '세무사님이 화면에서 손으로 하실 수 있는 일은 모두 여기서 찾을 수 있다(새로 만든 기능도 저절로 들어옴: 서버 입구 + 화면 단추 대장 — 계산기·인쇄·PDF·보기 바꾸기처럼 화면에서만 하는 일 포함). 「못 한다·그런 기능 없다」고 말하기 전에 반드시 {find}로 찾는다. 화면 단추(btn:…)는 늘 [실행] 카드 — 누르시면 그 화면을 열고 사건을 고르고 fill의 칸을 채운 뒤 그 단추를 누른다. '
       + '입구 이름을 모르면 먼저 {find:"낱말"}(예: "진행판 일정", "기장료", "고객 합치기")로 찾는다 — 입구·갈래·하는 일·화면이 보내는 값 이름이 돌아온다. '
       + '부를 때 {action, payload(화면이 보내는 값 이름 그대로), why(카드에 보일 까닭 한 줄)}. 갈래: 조회·넥스가 바로 = 바로 실행해 결과를 돌려줌 / 세무사님 [실행] 카드 = 문자·공개 글처럼 바깥으로 나가거나 지우기·합치기·한꺼번에 바꾸기라 카드만 띄움 / 화면 안 일·세무사님만(열쇠·배포·로그인 허락) = 부르지 않는다.',
     input_schema: {
       type: 'object',
       properties: {
         find: { type: 'string', description: '입구 찾기 낱말(action 대신)' },
-        action: { type: 'string', description: '화면 입구 이름(find 결과의 입구)' },
-        payload: { type: 'object', description: '화면이 그 입구에 보내는 값(find 결과의 값 이름). 사건 대화면 caseId는 비워도 지금 사건' },
+        action: { type: 'string', description: '화면 입구 이름(find 결과의 입구) 또는 화면 단추(find 결과의 btn:…)' },
+        payload: { type: 'object', description: '화면이 그 입구에 보내는 값(find 결과의 값 이름). 사건 대화면 caseId는 비워도 지금 사건. 화면 단추면 {caseId, fill:{칸 id 또는 칸 안내 글자: 값}}' },
         why: { type: 'string', description: '[실행] 카드 갈래일 때 카드에 보일 까닭 한 줄' }
       }
     }

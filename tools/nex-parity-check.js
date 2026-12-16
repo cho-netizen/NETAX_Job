@@ -4,10 +4,11 @@
 //   화면에 단추를 만들 때 넥스 길을 같이 내는지를 사람 기억에 맡겨 둔 것이 원인 — 그래서 기계가 막는다.
 //  보는 것(하나라도 걸리면 🚫 — change-check.js가 올리기(clasp push·git push) 전에 부른다):
 //   ① 화면 원본이 부르는 서버 입구(callGas)가 NexScreenGen.js와 같은가(새 단추 → 생성 파일 다시 만들기)
-//   ② 그 입구마다 넥스 갈래(NexScreen.js NEX_SCREEN_ACTS_ — 조회·넥스가 바로·[실행] 카드·화면 안 일·세무사님만)가 있는가
+//   ② [12-16 「권커푸배」] 표에 없는 새 입구도 넥스에게 저절로 열린다(nexScreenSpec_ — 조회 이름이면 바로, 그 밖은 [실행] 카드) — 막지 않고 수만 알림.
+//      표에 있는 줄은 모양·까닭만 본다
 //      화면 안 일·세무사님만은 까닭이 적혀 있는가(「—」 또는 「(…)」)
 //   ③ 서식(REPORT_SFORM_LABELS_)마다 양식 파일이 있고 넥스 서식 도구(office_form)가 그 이름을 찾는가
-//   ④ 보고서 탭 「＋ 새 문서」·「내려받기」 단추(서버 입구 없이 화면이 하는 일)마다 넥스 길(NEX_SCREEN_UI_)이 있고, 그 길의 도구 이름이 실제 넥스 도구인가
+//   ④ 화면 단추 대장(app/nex-buttons.json — 화면 조립 때 저절로)이 화면 원본과 같은가(조립을 안 하고 올리면 막음), 보고서 탭 단추가 대장에 있는가
 //   ⑤ 넥스 대화·사건 도구에 screen_action·office_form이 있고 실행 갈래가 이어져 있는가
 //  돌리기: node tools/nex-parity-check.js
 const fs = require('fs'), path = require('path'), vm = require('vm');
@@ -31,28 +32,31 @@ try {
   const ns = load(['NexScreen.js']);
   const acts = ns.NEX_SCREEN_ACTS_ || {};
   const no = Object.keys(gen).filter((a) => !acts[a]);
-  if (no.length) block.push('넥스 길이 없는 화면 입구 ' + no.length + '개(NexScreen.js NEX_SCREEN_ACTS_에 갈래·하는 일을 적을 것 — 세무사님 「수동으로 하는 일은 모두 넥스가」): ' + no.join(', '));
+  if (no.length && false) block.push('넥스 길이 없는 화면 입구 ' + no.length + '개(NexScreen.js NEX_SCREEN_ACTS_에 갈래·하는 일을 적을 것 — 세무사님 「수동으로 하는 일은 모두 넥스가」): ' + no.join(', '));
   Object.keys(acts).forEach((a) => {
     const s = acts[a];
     if (!Array.isArray(s) || !/^[rwcio]$/.test(s[0]) || !String(s[1] || '').trim()) block.push('갈래 표 모양이 틀림: ' + a);
     else if (/^[io]$/.test(s[0]) && !/(—|\()/.test(s[1])) block.push('「화면 안 일·세무사님만」은 까닭을 적어야 함(넥스가 왜 안 하는지): ' + a);
     if (!gen[a]) warn.push('화면에서 안 부르는 입구가 갈래 표에 남음(지워도 됨): ' + a);
   });
-  // ④ 보고서 탭 화면 전용 단추
-  const rw = fs.readFileSync(path.join(be, 'manage', 'reportwriter.html'), 'utf8');
-  const ids = Array.from(new Set((rw.match(/id="(?:dl|add)[A-Za-z]*"/g) || []).map((m) => m.slice(4, -1))));
-  const ui = ns.NEX_SCREEN_UI_ || {};
-  const noUi = ids.filter((id) => !ui[id]);
-  if (noUi.length) block.push('보고서 탭 단추에 넥스 길이 없음(NexScreen.js NEX_SCREEN_UI_): ' + noUi.join(', '));
-  // 넥스 도구 이름이 실제로 있나
+  if (no.length) warn.push('표에 갈래를 안 적은 화면 입구 ' + no.length + '개 — 넥스에게 저절로 열려 있음(조회 이름은 바로, 그 밖은 [실행] 카드). 다듬으려면 NEX_SCREEN_ACTS_에: ' + no.slice(0, 12).join(', '));
+  // ④ 화면 단추 대장 — 손으로 적는 표가 아니라 화면 조립(tools/build-app.js)이 저절로 만든다
   const allSrc = fs.readdirSync(be).filter((f) => /\.(js|html)$/.test(f)).map((f) => fs.readFileSync(path.join(be, f), 'utf8')).join('\n');
-  Object.keys(ui).forEach((id) => {
-    const v = String(ui[id]); if (/^[io] /.test(v)) { if (!/—|\(/.test(v)) block.push('보고서 탭 단추 「세무사님만·화면 안 일」은 까닭을 적어야 함: ' + id); return; }
-    const tool = v.split(/\s/)[0];
-    if (!new RegExp("name:\\s*'" + tool + "'").test(allSrc)) block.push('보고서 탭 단추 ' + id + '의 넥스 길 「' + tool + '」가 넥스 도구에 없음');
-    const prop = (v.match(/job_propose_action (\w+)/) || [])[1];
-    if (prop && !new RegExp('\\n\\s*' + prop + ':\\s*\\{\\s*gas:').test(allSrc)) block.push('보고서 탭 단추 ' + id + '의 제안 카드 「' + prop + '」가 JOB_PROPOSE_ACTIONS_에 없음');
-  });
+  try {
+    const bn = require('./build-nex-buttons.js');
+    const now = bn.scan(), outP = bn.OUT;
+    const old = fs.existsSync(outP) ? JSON.parse(fs.readFileSync(outP, 'utf8')) : { b: [] };
+    const oldKeys = new Set(old.b.map((x) => x[0])), nowKeys = new Set(now.map((x) => x.k));
+    const miss = now.filter((x) => !oldKeys.has(x.k)).map((x) => x.k), gone = old.b.filter((x) => !nowKeys.has(x[0])).map((x) => x[0]);
+    if (miss.length || gone.length) block.push('화면 단추가 바뀌었는데 화면 단추 대장을 다시 만들지 않음(node tools/build-app.js) — 새 단추 ' + miss.slice(0, 8).join(', ') + (gone.length ? ' / 없어진 단추 ' + gone.slice(0, 8).join(', ') : ''));
+    const rw = fs.readFileSync(path.join(be, 'manage', 'reportwriter.html'), 'utf8');
+    const ids = Array.from(new Set((rw.match(/<button\b[^>]*\bid="(?:dl|add)[A-Za-z]*"/g) || []).map((m) => m.match(/id="([^"]+)"/)[1])));
+    const noIn = ids.filter((id) => !now.some((x) => x.id === id));
+    if (noIn.length) block.push('보고서 탭 단추가 화면 단추 대장에 안 잡힘(build-nex-buttons.js 훑기 고칠 것): ' + noIn.join(', '));
+    if (now.length < 800) block.push('화면 단추 대장이 너무 적음(' + now.length + '개) — 훑기가 깨졌을 수 있음');
+  } catch (e) { block.push('화면 단추 대장을 못 봄: ' + e.message); }
+  if (!/gasAction === 'client:press'/.test(fs.readFileSync(path.join(be, 'manage', 'aichat.html'), 'utf8'))) block.push('넥스 카드 「화면 단추 누르기」(client:press)를 화면이 받지 않음');
+  if (!/function nexScreenPress_/.test(allSrc) || !/function nexScreenSpec_/.test(allSrc)) block.push('넥스 화면 단추 누르기·새 입구 저절로 열기 함수가 없음');
   // ⑤ 도구가 실제로 붙어 있나
   if (!/name:\s*'screen_action'/.test(allSrc) || !/block\.name === 'screen_action'/.test(allSrc)) block.push('넥스 대화에 screen_action 도구·실행 갈래가 없음');
   if (!/name:\s*'office_form'/.test(allSrc) || !/name === 'office_form'/.test(allSrc)) block.push('사건 도구에 office_form 도구·실행 갈래가 없음');

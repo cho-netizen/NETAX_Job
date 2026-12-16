@@ -3,7 +3,8 @@
 //   (10-27 「ai는 내가 직접 작업하는 것을 완전히 대행할 수 있어야 한다」 — 공통원칙 1절)
 //  전수조사(12-16): 화면 원본이 부르는 서버 입구 212개 중 넥스가 닿는 길이 없던 것 159개(기장대행 진행판·노하우·고객관리 정리·
 //   상담 녹음·서식 양식·파일 복사/공유·보고서 모음·설정 등). 하나씩 넥스 도구를 따로 만들지 않고, 화면과 같은 입구(dispatchClientAction_)를
-//   넥스가 부르는 길 하나로 잇는다 — 화면에 단추가 늘면 이 표에 한 줄이 늘어야 하고, 빠지면 tools/nex-parity-check.js가 올리기 전에 막는다.
+//   넥스가 부르는 길 하나로 잇는다. [12-16 「권커푸배」] 이 표는 다듬기일 뿐 — 표에 없는 새 입구도 넥스에게 저절로 열린다(조회 이름이면 바로,
+//   그 밖은 세무사님 [실행] 카드). 화면에서만 하는 일(단추)은 화면 조립 때 저절로 만드는 단추 대장(app/nex-buttons.json)으로 누른다.
 //  갈래(세무사님 공통원칙 1절·L2 — 위험한 일 전 허락):
 //   r 조회 — 넥스가 바로 / w 넥스가 바로 함(시스템 안 기록·저장·만들기, 작업일지에 「넥스」로 남김) /
 //   c 세무사님 [실행] 카드 — 바깥으로 나가는 일(문자·글 게시·고객에게 감)·지우기·합치기·한꺼번에 바꾸기·되돌리기 어려운 일 /
@@ -227,12 +228,46 @@ var NEX_SCREEN_ACTS_ = {
 var NEX_SCREEN_KIND_WORD_ = { r: '조회', w: '넥스가 바로', c: '세무사님 [실행] 카드', i: '화면 안 일', o: '세무사님만' };
 
 function nexScreenGen_() { return typeof NEX_SCREEN_GEN_ !== 'undefined' ? NEX_SCREEN_GEN_ : {}; }
-// 찾기 — 낱말로 입구 고르기(넥스가 이름을 모를 때)
+// 입구 갈래 — 표에 있으면 표대로, 없으면 저절로(세무사님 12-16 「모든 기능이나 도구를 만들면 자동으로 넥스가 사용할 수 있도록」 → 권장 ㉠ 조회만 바로)
+var NEX_SCREEN_READ_RE_ = /(^|_)(get|list|lists|read|load|search|find|status|stats|view|peek|preview|lookup|query|count|check|info|detail|history|log|logs|summary|overview|fetch)(_|$)/i;
+function nexScreenSpec_(action) {
+  if (NEX_SCREEN_ACTS_[action]) return NEX_SCREEN_ACTS_[action];
+  var g = nexScreenGen_()[action];
+  if (!g) return null;
+  var where = '화면 「' + (g.f || []).join('·') + '」의 단추가 부르는 일(' + action + ')';
+  return [NEX_SCREEN_READ_RE_.test(action) ? 'r' : 'c', where, 1]; // 셋째 칸 1 = 저절로 연 길(표에 없음)
+}
+// 화면 단추 대장 — 화면 조립 때 저절로 만든 app/nex-buttons.json(tools/build-nex-buttons.js). 서버 용량을 쓰지 않으려고 화면 쪽에 두고 읽어 6시간 기억한다.
+var NEX_BTN_URL_ = 'https://job.netax.kr/app/nex-buttons.json';
+function nexScreenButtons_(fresh) {
+  var cache = CacheService.getScriptCache(), n = fresh ? null : cache.get('nxbtn_n');
+  if (n) {
+    var parts = cache.getAll(Array.apply(null, { length: +n }).map(function (_, i) { return 'nxbtn_' + i; }));
+    var txt = ''; for (var i = 0; i < +n; i++) { if (parts['nxbtn_' + i] == null) { txt = ''; break; } txt += parts['nxbtn_' + i]; }
+    if (txt) { try { return JSON.parse(txt).b || []; } catch (e) {} }
+  }
+  var res = UrlFetchApp.fetch(NEX_BTN_URL_ + '?t=' + Date.now(), { muteHttpExceptions: true });
+  if (res.getResponseCode() !== 200) throw new Error('화면 단추 대장을 읽지 못함(HTTP ' + res.getResponseCode() + ')');
+  var body = res.getContentText(), list = JSON.parse(body).b || [];
+  try { var put = {}, k = 0; for (var p = 0; p < body.length; p += 90000) put['nxbtn_' + (k++)] = body.slice(p, p + 90000); put.nxbtn_n = String(k); cache.putAll(put, 21600); } catch (e) {}
+  return list;
+}
+// 찾기 — 낱말로 서버 입구와 화면 단추를 함께 고르기(넥스가 이름을 모를 때). 「못 한다」고 하기 전에 반드시 여기서 찾는다.
 function nexScreenFind_(q) {
-  var w = String(q || '').trim(), gen = nexScreenGen_();
-  var rows = Object.keys(NEX_SCREEN_ACTS_).map(function (a) { var s = NEX_SCREEN_ACTS_[a], g = gen[a] || {}; return { 입구: a, 갈래: NEX_SCREEN_KIND_WORD_[s[0]], 하는일: s[1], 값: (g.k || []).join(','), 화면: (g.f || []).join(',') }; });
-  if (w) { var ws = w.split(/\s+/); rows = rows.filter(function (r) { var t = r.입구 + ' ' + r.하는일 + ' ' + r.화면; return ws.every(function (x) { return t.indexOf(x) >= 0; }); }); }
-  return { 찾은것: rows.length, 입구: rows.slice(0, 60), 안내: '하는일이 맞는 입구를 골라 screen_action{action, payload(값 — 화면이 보내는 값 이름 그대로)}로 부른다. 「세무사님 [실행] 카드」는 카드만 띄우고, 「화면 안 일」·「세무사님만」은 부르지 않는다.' };
+  var w = String(q || '').trim(), gen = nexScreenGen_(), ws = w ? w.split(/\s+/) : [];
+  var hit = function (t) { return ws.every(function (x) { return t.indexOf(x) >= 0; }); };
+  var names = {}; Object.keys(NEX_SCREEN_ACTS_).forEach(function (a) { names[a] = 1; }); Object.keys(gen).forEach(function (a) { names[a] = 1; });
+  var rows = Object.keys(names).map(function (a) { var s = nexScreenSpec_(a), g = gen[a] || {}; return { 입구: a, 갈래: NEX_SCREEN_KIND_WORD_[s[0]], 하는일: s[1], 값: (g.k || []).join(','), 화면: (g.f || []).join(',') }; });
+  if (ws.length) rows = rows.filter(function (r) { return hit(r.입구 + ' ' + r.하는일 + ' ' + r.화면); });
+  var btns = [], berr = '';
+  try {
+    btns = nexScreenButtons_().filter(function (b) { return !ws.length || hit(b[0] + ' ' + b[1] + ' ' + b[2] + ' ' + b[3]); })
+      .map(function (b) { return { 단추: 'btn:' + b[0], 화면: b[1], 글자: b[2], 풀이: b[3], 갈래: b[7] === 'o' ? '세무사님만' : '세무사님 [실행] 카드(화면을 열고 그 단추를 누름)' }; });
+  } catch (e) { berr = e.message; }
+  return {
+    찾은입구: rows.length, 입구: rows.slice(0, 40), 찾은단추: btns.length, 단추: btns.slice(0, 40), 단추오류: berr || undefined,
+    안내: '입구는 screen_action{action:입구, payload(화면이 보내는 값 이름 그대로)}, 화면 단추는 screen_action{action:"btn:…", payload:{caseId, fill:{칸 id 또는 안내 글자: 값}}}로 부른다. 「세무사님 [실행] 카드」는 카드만 띄우고, 「화면 안 일」·「세무사님만」은 부르지 않는다. 너무 많으면 낱말을 더 붙여 좁힌다.'
+  };
 }
 // 화면과 같은 입구 — manageApp_call에서 로그인 표 검사만 빼고 똑같이(관리 열쇠 붙이기도 같게)
 function nexScreenDispatch_(action, payload) {
@@ -244,13 +279,27 @@ function nexScreenDispatch_(action, payload) {
   if (!out) return { error: '알 수 없는 작업: ' + action };
   try { return JSON.parse(out.getContent()); } catch (e) { return { error: '응답을 읽지 못함: ' + e.message }; }
 }
+// 화면 단추 누르기 — 늘 [실행] 카드(세무사님이 누르시면 화면이 그 화면을 열고 사건을 고르고 칸을 채운 뒤 그 단추를 누름: aichat.html client:press)
+function nexScreenPress_(key, input, caseId) {
+  var list; try { list = nexScreenButtons_(); } catch (e) { return { error: e.message }; }
+  var b = null; for (var i = 0; i < list.length; i++) { if (list[i][0] === key) { b = list[i]; break; } }
+  if (!b) { try { list = nexScreenButtons_(true); for (var j = 0; j < list.length; j++) { if (list[j][0] === key) { b = list[j]; break; } } } catch (e) {} }
+  if (!b) return { error: '화면 단추 「' + key + '」가 대장에 없습니다 — screen_action{find:"낱말"}로 다시 찾으세요.' };
+  var label = b[2] || b[3];
+  if (b[7] === 'o') return { error: '「' + label + '」 — 열쇠·비밀번호·로그인·배포 같은 보안 일이라 넥스가 하지 않음. 세무사님께 화면에서 직접 하시도록 말씀드린다.' };
+  var p = (input.payload && typeof input.payload === 'object') ? input.payload : {};
+  var sum = String(input.why || input.summary || '').trim().slice(0, 500);
+  return { card: { type: 'confirm_action', label: '화면 단추 누르기 — 「' + label + '」', summary: (sum ? sum + '\n' : '') + (b[1] ? '「' + b[1] + '」 화면을 열고 ' : '') + '「' + label + '」 단추를 누릅니다(세무사님이 누르시는 것과 같음).',
+    gasAction: 'client:press', payload: { k: b[0], v: b[1], l: b[2], t: b[3], id: b[4], a: b[5], d: b[6], caseId: p.caseId || caseId || '', fill: p.fill || null }, kind: 'screen_press' } };
+}
 // 넥스 도구 — 돌려줌: { result } | { card } | { error }
 function nexScreenRun_(input, caseId) {
   input = input || {};
   var action = String(input.action || '').trim();
   if (!action || action === '?' || input.find) return { result: nexScreenFind_(input.find || input.q || '') };
-  var spec = NEX_SCREEN_ACTS_[action];
-  if (!spec) return { error: '화면 입구 「' + action + '」가 표에 없습니다 — screen_action{find:"낱말"}로 찾으세요.' };
+  if (/^btn:/.test(action)) return nexScreenPress_(action.slice(4), input, caseId);
+  var spec = nexScreenSpec_(action);
+  if (!spec) return { error: '화면 입구 「' + action + '」가 없습니다 — screen_action{find:"낱말"}로 찾으세요.' };
   var k = spec[0], what = spec[1];
   var payload = (input.payload && typeof input.payload === 'object') ? Object.assign({}, input.payload) : {};
   if (caseId && !payload.caseId && (nexScreenGen_()[action] || { k: [] }).k.indexOf('caseId') >= 0) payload.caseId = caseId;
@@ -268,36 +317,3 @@ function nexScreenRun_(input, caseId) {
   var txt = ''; try { txt = JSON.stringify(r); } catch (e) { txt = String(r); }
   return { result: txt.length > 12000 ? txt.slice(0, 12000) + '…(잘림 — 더 좁혀 부르세요)' : r };
 }
-
-// [2026-12-16] 화면에서만 하는 일(서버 입구 없이 화면이 그리거나 고르는 단추) ↔ 넥스 길 — 보고서 탭 「＋ 새 문서」·「내려받기」 단추.
-//  tools/nex-parity-check.js가 보고서 탭의 add·dl 단추가 모두 여기 있는지 본다(새 단추를 만들고 넥스 길을 안 내면 올리기 전에 막힘).
-var NEX_SCREEN_UI_ = {
-  addReviewOpt: 'save_file_to_folder reportKind=종합검토서(report_parts do=template로 틀)',
-  addReviewSpecificOpt: 'save_file_to_folder reportKind=개별검토서',
-  addAdvisoryOpt: 'save_file_to_folder reportKind=자문보고서',
-  addFilingOpt: 'save_file_to_folder reportKind=신고보고서',
-  addProgressOpt: 'save_file_to_folder reportKind=진행보고서',
-  addSummaryOpt: 'save_file_to_folder reportKind=요약보고서',
-  addReferenceOpt: 'save_file_to_folder reportKind=검토조서',
-  addAppealOpt: 'save_file_to_folder reportKind=불복청구서',
-  addAuditOpinionOpt: 'save_file_to_folder reportKind=조사의견서',
-  addExplanationOpt: 'save_file_to_folder reportKind=소명서',
-  addRefundClaimOpt: 'save_file_to_folder reportKind=경정청구서',
-  addTranslationOpt: 'save_file_to_folder reportKind=번역서',
-  addBlankOpt: 'save_file_to_folder',
-  addContractOpt: 'save_file_to_folder reportKind=수임계약서(양식 read_drive_file)',
-  addProposalOpt: 'save_file_to_folder reportKind=용역제안서(양식 read_drive_file)',
-  addPoaOpt: 'poa_form do=make',
-  addPoaRevokeOpt: 'poa_form do=revoke',
-  addSformOpt: 'office_form',
-  addClientFormOpt: 'office_form',
-  addFromFile: 'read_drive_file',
-  addPopup: 'i 화면 차림표(단추 묶음)',
-  dlPdf: 'job_propose_action doc_pdf',
-  dlPrintPdf: 'job_propose_action doc_pdf print',
-  dlSign: 'job_propose_action sign_req',
-  dlDoc: 'export_to_google_doc',
-  dlHtml: 'screen_action report_register',
-  dlPrint: 'o 종이 인쇄 — 프린터 앞에서 세무사님(넥스는 doc_pdf로 인쇄용 PDF까지)',
-  dlSignHere: 'o 마주 앉아 이 화면에 받는 서명 — 고객이 세무사님 기기에 직접(넥스는 sign_req로 이음챗 서명)'
-};
