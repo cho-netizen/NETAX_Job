@@ -88,6 +88,21 @@
       <div class="nx-help">봇을 이으면 지금 휴대폰 문자로 받으시는 알림 넷(급한 알림·아침 8시 브리핑·새 상담신청·예약 확정)이 텔레그램으로 옵니다. 급한 알림에는 [확인][보류][나중에] 단추가 붙고, 30분 안에 안 누르시면 한 번 더 옵니다. 봇 보내기가 실패하면 그 알림만 지금처럼 문자로 갑니다. 고객 이름은 그대로 실리고 전화번호·주민번호·계좌·금액은 빠집니다.<br>
         봇에 짧게 시키기: 「브리핑」「오늘」「마감」「예약」「진행」「상태 홍길동」「사건 홍길동 양도」「메모 ○○」「홍길동 서류 받았음」(0원). 그 밖의 말은 넥스에게 맡기고 끝나면 봇으로 답합니다(넥스 호출만큼 비용). 음성 메시지도 받아써서 같은 차례로 처리합니다.<br>
         알림을 나눠 받으려면: 텔레그램에서 세무사님과 봇만 든 그룹을 만들고 주제(토픽)를 켜고 봇을 관리자로 → 그 그룹에서 아무 말 → 여기서 「대화방 잇기」 → 「업무」 주제에서 /work, 「시스템」 주제에서 /sys를 한 번씩.</div>
+      <!-- [2026-12-17] 이음챗 봇 — 세무사님 「고객글과 넥스글을 직관적으로 구분하는 방법은 없나?」 → 「권장대로 하자」
+           고객 글·고객 서류·답 없음·서명본은 이음챗 봇 대화방으로, 넥스 일·브리핑·시스템은 넥스 봇으로(총괄관리자/_기록/텔레그램_봇글_전수검토_20261217.html) -->
+      <div id="stTgEum" style="display:none; margin-top:12px; padding-top:10px; border-top:1px solid var(--border, #ddd);">
+        <div style="font-weight:600; font-size:14px; margin-bottom:6px;">이음챗 봇(고객 글 전용)</div>
+        <div id="stTgEumState" style="font-size:13px; margin-bottom:8px; line-height:1.55;"></div>
+        <form id="stTgEumKeyRow" style="display:none; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:8px;" autocomplete="off">
+          <input type="password" id="stTgEumKey" placeholder="BotFather가 준 이음챗 봇 열쇠" autocomplete="new-password" style="flex:1 1 220px; min-width:0;">
+          <button type="submit" class="ghost-btn">열쇠 넣기</button>
+        </form>
+        <div id="stTgEumBtns" style="display:none; flex-wrap:wrap; gap:8px;">
+          <button type="button" class="ghost-btn" id="stTgEumConnect">대화방 잇기</button>
+          <button type="button" class="ghost-btn" id="stTgEumTest">시험 알림</button>
+          <button type="button" class="ghost-btn" id="stTgEumOff">끊기</button>
+        </div>
+      </div>
     </div>
     <script>
     (function(){
@@ -126,11 +141,29 @@
           + (r.lastButton ? '<br>마지막으로 받은 시험 단추: ' + h(r.lastButton) : '');
         showBtn('stTgConnect', false); showBtn('stTgTest', true); showBtn('stTgHook', !r.hook || !!r.hookError || r.menu === 'fail' || r.hookAt === 'job'); showBtn('stTgHookJob', r.hookAt === 'light'); showBtn('stTgOff', true); // 넥스 열기 단추를 못 달았을 때도 다시 걸기 단추를 보인다
       }
+      // [2026-12-17] 이음챗 봇 칸 — 넥스 봇이 이어진 뒤에만 보인다
+      function paintEum(r){
+        var box = document.getElementById('stTgEum'), est = document.getElementById('stTgEumState'), ek = document.getElementById('stTgEumKeyRow'), eb = document.getElementById('stTgEumBtns');
+        if (!r || r.success === false || !r.token || !r.botOk || !r.chat){ box.style.display = 'none'; return; }
+        var e = r.eum || {}; box.style.display = '';
+        if (!e.token){
+          est.innerHTML = '아직 없습니다 — 고객 글도 넥스 봇 대화방으로 갑니다.<br>① @BotFather에서 <b>/newbot</b> → 이름 <b>이음챗</b> → 사용자명(끝이 bot) ② 받은 열쇠를 아래 칸에 넣기 ③ 이음챗 봇 대화방에서 <b>시작</b> ④ <b>대화방 잇기</b>';
+          ek.style.display = 'flex'; eb.style.display = 'none'; return;
+        }
+        ek.style.display = 'none'; eb.style.display = 'flex';
+        if (!e.botOk){ est.innerHTML = '⚠ 이음챗 봇 열쇠가 맞지 않습니다(' + h(e.botError) + ') — 고객 글은 넥스 봇으로 갑니다. 새 열쇠를 넣으세요.'; ek.style.display = 'flex'; showBtn('stTgEumConnect', false); showBtn('stTgEumTest', false); showBtn('stTgEumOff', true); return; }
+        if (!e.chat){ var sn = e.seen ? '<br>마지막으로 봇이 받은 말: ' + h(e.seen.at) + (e.seen.match ? '' : ' — ⚠ 넥스 봇과 다른 텔레그램 계정이거나 1:1 대화방이 아님') : '';
+          est.innerHTML = '이음챗 봇 <b>' + h(e.bot) + '</b> 확인됨.<br>텔레그램에서 <b>' + h(e.bot) + '</b> 대화방에 <b>아무 말이나 한 번</b> 보내시면 저절로 이어집니다(또는 아래 <b>대화방 잇기</b>).' + sn; showBtn('stTgEumConnect', true); showBtn('stTgEumTest', false); showBtn('stTgEumOff', false); return; }
+        est.innerHTML = '✅ <b>' + h(e.bot) + '</b>에 이어짐 — 고객 글·고객 서류·답 없음 알림·서명본이 이 대화방으로 갑니다. 고객 글에 「답장」으로 쓰시면 그 고객에게 갑니다.<br>'
+          + (e.hook ? (e.hookError ? '⚠ 받는 길 오류: ' + h(e.hookError) : '✅ 받는 길 걸림') : '⚠ 받는 길이 걸려 있지 않음 — 「대화방 잇기」를 한 번 더 누르세요')
+          + '<br>입력칸 옆 「이음챗 열기」 단추: ' + (e.menu === 'on' ? '달림' : e.menu === 'fail' ? '⚠ 달지 못함' : '아직');
+        showBtn('stTgEumConnect', !e.hook || !!e.hookError || e.menu !== 'on'); showBtn('stTgEumTest', true); showBtn('stTgEumOff', true);
+      }
       function load(force){
         var tok = ''; try { tok = sessionStorage.getItem('nxManageSessionToken') || ''; } catch (e) {}
         if (!tok || busy || (!force && Date.now() - lastAt < 60000)) return; // 로그인 전에는 서버를 부르지 않는다
         busy = true; lastAt = Date.now(); st.textContent = '불러오는 중…';
-        nxCacheFirstOnce_('tg_status', {}).then(function(r){ busy = false; paint(r); }) /* [2026-12-02 여는 속도] 지난 값 먼저 */.catch(function(e){ busy = false; st.textContent = '불러오지 못했습니다: ' + nxErrText_(e); });
+        nxCacheFirstOnce_('tg_status', {}).then(function(r){ busy = false; paint(r); paintEum(r); }) /* [2026-12-02 여는 속도] 지난 값 먼저 */.catch(function(e){ busy = false; st.textContent = '불러오지 못했습니다: ' + nxErrText_(e); });
       }
       function act(action, doneMsg, confirmMsg, payload){
         if (confirmMsg && !nxConfirmGate_('stTg_' + action, confirmMsg)) return;
@@ -148,6 +181,20 @@
           else { st.textContent = '넣지 못했습니다: ' + ((r && (r.error || r.message)) || ''); }
         }).catch(function(e){ document.getElementById('stTgKey').value = ''; st.textContent = '넣지 못했습니다: ' + nxErrText_(e); });
       });
+      document.getElementById('stTgEumKeyRow').addEventListener('submit', function(e){
+        e.preventDefault();
+        var v = document.getElementById('stTgEumKey').value.trim(), est = document.getElementById('stTgEumState');
+        if (!v){ toast('이음챗 봇 열쇠를 넣으세요.'); return; }
+        est.textContent = '열쇠를 확인하는 중…';
+        callGas('key_set', { name: 'TG_EUM_TOKEN', value: v }).then(function(r){
+          document.getElementById('stTgEumKey').value = '';
+          if (r && r.success) { toast('이음챗 봇 열쇠를 넣었습니다.'); load(true); }
+          else { est.textContent = '넣지 못했습니다: ' + ((r && (r.error || r.message)) || ''); }
+        }).catch(function(e){ document.getElementById('stTgEumKey').value = ''; est.textContent = '넣지 못했습니다: ' + nxErrText_(e); });
+      });
+      document.getElementById('stTgEumConnect').addEventListener('click', function(){ act('tge_connect', '이음챗 봇 대화방을 이었습니다.'); });
+      document.getElementById('stTgEumTest').addEventListener('click', function(){ act('tge_test', '이음챗 봇으로 시험 알림을 보냈습니다.'); });
+      document.getElementById('stTgEumOff').addEventListener('click', function(){ act('tge_disconnect', '이음챗 봇을 끊었습니다.', '이음챗 봇을 끊을까요?\n고객 글은 다시 넥스 봇 대화방으로 갑니다.'); });
       document.getElementById('stTgConnect').addEventListener('click', function(){ act('tg_connect', '대화방을 이었습니다.'); });
       document.getElementById('stTgTest').addEventListener('click', function(){ act('tg_test', '시험 알림을 보냈습니다.'); });
       document.getElementById('stTgHook').addEventListener('click', function(){ act('tg_hook', '받는 길을 다시 걸었습니다.'); });

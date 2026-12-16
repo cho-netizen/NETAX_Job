@@ -420,6 +420,9 @@ function eumFastFinish_(pid) {
       if (!mm.wait) { mm.wait = Number(mine[0].때); delete mm.waitTold; }
       x.room.메모 = JSON.stringify(mm); x.room.마지막때 = Math.max(Number(x.room.마지막때 || 0), Number(last.때)); x.room.세무사안읽음 = Number(x.room.세무사안읽음 || 0) + mine.length;
       eumPut_(x.sh, EUM_RH_, x.room);
+      // [2026-12-17] 잠금을 풀기 전에 시트에 확정 — 안 하면 곧바로 뒤따른 다른 실행(고객 화면 eum_after·1분 틱)이 옛 「fast」 표시를 읽고
+      //  같은 글을 한 번 더 알렸다(17일 봇 대화방에 같은 고객 글 두 번 9쌍 — 텔레그램_봇글_전수검토_20261217.html)
+      try { SpreadsheetApp.flush(); } catch (e) {}
       return { room: x.room, msgs: mine };
     });
     if (!out) return;
@@ -522,14 +525,41 @@ function eumAdmLight_(b) {
 // 봇으로 세무사님께 — 고객의 말은 곧바로(파일은 틱이 묶어서)
 function eumRoomTag_(room, own) { return own && own.length === 1 ? eumCaseLabel_(own[0]) : own && own.length > 1 ? '사건 ' + own.length + '건' : (room.고객ID ? '진행 사건 없음' : '새 문의 ' + eumPhoneMask_(eumRoomCur_(room))); }
 function eumOpenBtn_(room, own) { return tg_openBtn_(own && own.length === 1 ? String(own[0].id) : '', 'eumchat:' + room.pid, '넥스에서 열기'); }
+// [2026-12-17] 고객 쪽 봇 알림 한 길 — 세무사님 「고객글과 넥스글을 직관적으로 구분」 → 「권장대로 하자」(텔레그램_봇글_전수검토_20261217.html)
+//  ① 이음챗 봇 대화방으로(이음챗 봇이 아직 없으면 넥스 봇으로 — tg_send_ bot 'eum')
+//  ② 같은 방에서 2분 안에 이어 온 글·서류는 앞 알림 글에 덧붙여 고친다(고친 글은 휴대폰을 다시 울리지 않음 — 17일 고객 글 143통 중 42통이 2분 안 이어 온 것)
+//  ③ 같은 글이 2분 안에 또 오면 덧붙이지 않는다(17일 9쌍 — 몇 초 안에 똑같은 글 두 번)
+//  돌려주는 key = 봇글 칸에 적는 값(이음챗 봇 글은 'e:번호' — 「답장」을 받을 때 어느 봇 글인지 가림). merge:false면 새 글로(「어느 사건?」 단추가 붙는 것 등)
+var EUM_TG_MERGE_MS_ = 120000;
+function eumTgSend_(room, own, head, body, opt) {
+  opt = opt || {};
+  if (typeof tg_ready_ !== 'function' || !tg_ready_()) return { ok: false };
+  var c = CacheService.getScriptCache(), ck = 'eumtg_' + room.pid, last = null, now = eumNow_();
+  try { last = JSON.parse(c.get(ck) || 'null'); } catch (e) { last = null; }
+  var open = [[eumOpenBtn_(room, own)]];
+  if (opt.merge !== false && last && last.mid && now - Number(last.at || 0) <= EUM_TG_MERGE_MS_) {
+    var tail = opt.tail || body; // 덧붙일 때의 모양(서류는 앞에 📎)
+    if ((last.bodies || []).indexOf(tail) !== -1) return { ok: true, key: last.key, dup: true }; // ③ 같은 글
+    var bodies = (last.bodies || []).concat([tail]), text = last.head + '\n' + bodies.join('\n');
+    if (text.length < 3500) {
+      var er = tg_edit_(last.b, last.mid, text, open);
+      if (er && er.ok) { last.bodies = bodies; last.at = now; c.put(ck, JSON.stringify(last), 180); return { ok: true, key: last.key, merged: true }; }
+    }
+  }
+  var r = tg_send_(head + '\n' + body, { bot: 'eum', topic: 'work', buttons: opt.buttons || open });
+  if (!r || !r.ok) return { ok: false };
+  var key = (r.bot === 'eum' ? 'e:' : '') + String(r.mid || '');
+  if (opt.merge !== false) c.put(ck, JSON.stringify({ b: r.bot, mid: r.mid, key: key, at: now, head: head, bodies: [body] }), 180); else c.remove(ck);
+  return { ok: true, key: key };
+}
 function eumTellText_(room, msg, own) {
-  var head = '💬 ' + room.이름 + ' (' + eumRoomTag_(room, own) + ')\n';
+  var head = '💬 ' + room.이름 + ' (' + eumRoomTag_(room, own) + ')';
   var ok = false, tmid = '';
   if (typeof tg_ready_ === 'function' && tg_ready_()) {
     var hint = ''; // [2026-12-03 기장 차] 「○○ 제출용」 같은 말이면 증명 묶음표 이름을 세무사님 알림에만 한 줄(고객에게 나가는 말 없음)
     try { var bn = typeof bkcert_guess_ === 'function' ? bkcert_guess_(msg.글) : ''; if (bn) hint = '\n📒 증명 요청 같습니다 — 진행판 「일 더하기 › 민원증명」 묶음 「' + bn + '」'; } catch (e) { hint = ''; }
-    var r = tg_send_(head + msg.글 + hint, { topic: 'work', buttons: [[eumOpenBtn_(room, own)]] });
-    ok = !!(r && r.ok); tmid = ok ? String(r.mid || '') : '';
+    var r = eumTgSend_(room, own, head, String(msg.글 || '') + hint, {});
+    ok = !!(r && r.ok); tmid = ok ? String(r.key || '') : '';
   }
   if (ok && tmid) eumSetTg_([msg.mid], tmid);
   if (!ok) { // 봇이 안 되면 급한 알림 한 통로로(10분에 한 번)
@@ -1234,7 +1264,7 @@ function eumTickTell_(pid, all) {
   var M = eumRows_(EUM_M_, EUM_MH_), msgs = M.rows.filter(function (g) { return mids.indexOf(g.mid) !== -1; }), files = [];
   msgs.forEach(function (g) { eumJson_(g.파일, []).forEach(function (f) { files.push(f); }); });
   var cs = eumCasesOf_(x.room.고객ID, all), own = cs.own, hold = files.some(function (f) { return f.hold; });
-  var line = '📎 ' + x.room.이름 + ' (' + eumRoomTag_(x.room, own) + ') — ' + eumCountFiles_(files);
+  var line = '📎 ' + eumCountFiles_(files);
   var buttons = [];
   if (hold && own.length > 1) { line += '\n어느 사건입니까?'; own.slice(0, 6).forEach(function (c) { msgs.slice(0, 1).forEach(function (g) { buttons.push([{ text: eumCaseLabel_(c).slice(0, 30), data: 'ec|' + g.mid + '|' + c.id }]); }); }); }
   else if (own.length === 1) line += ' → 제출자료에 넣음';
@@ -1242,7 +1272,8 @@ function eumTickTell_(pid, all) {
   else line += ' → 「1 상담사건/이음챗」에 받아 둠';
   buttons.push([eumOpenBtn_(x.room, own)]);
   var tmid = '';
-  if (typeof tg_ready_ === 'function' && tg_ready_()) { var r = tg_send_(line, { topic: 'work', buttons: buttons }); if (r && r.ok) tmid = String(r.mid || ''); }
+  // [2026-12-17] 이음챗 봇으로 · 같은 방 2분 안 글과 한 통(「어느 사건?」 단추가 붙는 묶음은 새 글로)
+  if (typeof tg_ready_ === 'function' && tg_ready_()) { var askCase = buttons.length > 1; var r = eumTgSend_(x.room, own, '📎 ' + x.room.이름 + ' (' + eumRoomTag_(x.room, own) + ')', line.replace(/^📎 /, ''), askCase ? { merge: false, buttons: buttons } : { tail: line }); if (r && r.ok) tmid = String(r.key || ''); }
   if (!tmid) { try { notifyOwner_('urgent', '이음챗 — ' + x.room.이름 + ' 님 서류 도착(' + eumCountFiles_(files) + ')', own.length === 1 ? String(own[0].id) : ''); } catch (e) {} }
   if (own.length === 1) { try { workAppendLog_({ caseId: String(own[0].id), text: '[이음챗] 고객 서류 받음 — ' + eumCountFiles_(files) + ' (' + x.room.이름 + ')' }); } catch (e) {} }
   // 단추가 여러 글에 걸리면 한 번에 옮기도록 묶음의 다른 글도 같은 봇 글 번호로 적어 둔다

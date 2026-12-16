@@ -289,7 +289,7 @@ function uwRunNightly_() {
     var line = '📊 ' + x.name + ' — ' + uwShort_(x);
     try { if (typeof awNoticeAdd_ === 'function') awNoticeAdd_('무료 몫', line, '', 'uw:' + x.id + ':' + r.d, false); } catch (e) {}
   });
-  if (bad.length) { try { if (typeof tg_sys_ === 'function') tg_sys_('무료 몫 경고 ' + bad.length + '건\n' + bad.slice(0, 6).map(function (x) { return '· ' + x.name + ' — ' + uwShort_(x); }).join('\n')); } catch (e) {} }
+  // [2026-12-17 봇 글 줄이기 ⑨] 봇으로 새벽에 보내지 않는다 — 대시보드 「답하실 것」(위)과 아침 8시 브리핑(uwBrief_ — 70% 넘은 몫 한 줄씩)에 나온다.
   return r;
 }
 function uwShort_(x) {

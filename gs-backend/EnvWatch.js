@@ -395,6 +395,7 @@ var ENV_KEY_CATALOG_ = [
   { k: 'SOLAPI_API_SECRET', use: '문자 보내기(솔라피) 비밀 열쇠', url: 'https://console.solapi.com/credentials', bad: '문자 서비스\\(SOLAPI\\)' },
   { k: 'SOLAPI_SENDER_PHONE', use: '문자 발신번호', url: 'https://console.solapi.com/senderids', bad: '문자 서비스\\(SOLAPI\\) 열쇠·발신번호' },
   { k: 'TG_BOT_TOKEN', use: '텔레그램 알림 봇(세무사님 알림 — 없으면 문자)', url: 'https://t.me/BotFather', bad: '텔레그램 알림 봇', opt: 1, live: 'telegram' }, // [2026-11-29] Telegram.js
+  { k: 'TG_EUM_TOKEN', use: '이음챗 봇(고객 글·고객 서류 알림 — 없으면 넥스 봇으로)', url: 'https://t.me/BotFather', bad: '이음챗 봇', opt: 1, live: 'telegram' }, // [2026-12-17] 고객 글과 넥스 글을 대화방으로 나눔
   { k: 'TG_CHAT_ID', use: '텔레그램 알림 받는 대화방', bad: '텔레그램 알림 봇', opt: 1, sys: 1 },
   { k: 'TG_HOOK_SECRET', use: '텔레그램 받는 길 비밀 표', bad: '텔레그램 알림 봇', opt: 1, sys: 1 },
   { k: 'GH_TOKEN', use: '「수정 반영」·「수정안」(✅ 승인)', url: 'https://github.com/settings/personal-access-tokens', bad: '깃허브 열쇠\\(GH_TOKEN\\)', live: 'gh' },
@@ -659,7 +660,9 @@ function runEnvWatchNightlyBody_() {
   try {
     var w = typeof envWatchLast_ === 'function' ? envWatchLast_() : null, its = (w && w.tech && w.tech.items) || [];
     var bad = its.filter(function (x) { return x.수준 === '경고'; });
-    if (bad.length && typeof tg_sys_ === 'function') tg_sys_('밤 감시 경고 ' + bad.length + '건\n' + bad.slice(0, 5).map(function (x) { return '· ' + String(x.항목).slice(0, 120); }).join('\n'));
+    // [2026-12-17 봇 글 줄이기 ⑧] 봇으로는 보내지 않는다 — 17일 16통 모두 새벽, 거의 같은 경고(브이월드 502)가 날마다 되풀이됐고
+    //  아침 8시 브리핑 「밤 점검」 줄(환경 감시 확인·기술 경고)에 같은 내용이 나온다(텔레그램_봇글_전수검토_20261217.html).
+    void bad;
   } catch (e) {}
   try { buildImprovementReport_(); } catch (e) { console.error('개선 후보 보고서 실패: ' + (e && e.message)); }
   try { CacheService.getScriptCache().remove('dsc_ver_getNightlyStatus'); } catch (e) {}

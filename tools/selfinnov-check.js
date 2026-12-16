@@ -114,10 +114,10 @@ const putFile = (e, n, o) => { e.files[n] = JSON.stringify(o); e.upd[n] = new Da
   // 성적표 — 반영 기다림·오늘 밤 반영 셈
   const card = e.ctx.sv_card_({ open: 1, urgent: 0, again: 0, okMonth: 0 });
   ok(card.waiting === 2 && card.toApply === 0, '기다림 2(3·4번)·반영할 것 0(1번은 이미 올림) — ' + card.waiting + '/' + card.toApply);
-  // 밤 작업이 문제를 적으면 한 번 알림
+  // [2026-12-17 봇 글 줄이기] 밤 작업 문제는 봇으로 안 보내고 아침 브리핑 셀프혁신 줄에
   putFile(e, '_셀프혁신_준비.json', { at: '2026-12-06 01:40', items: [], problem: '배포가 자동 점검에 막힘' });
   const n1 = e.tg.length; e.ctx.sv_tick_(true); e.ctx.sv_tick_(true);
-  ok(e.tg.length === n1 + 1 && /막힘/.test(e.tg[n1].t), '문제 한 번 알림');
+  ok(e.tg.length === n1 && /밤 작업 문제 — 배포가 자동 점검에 막힘/.test(e.ctx.sv_briefLine_()), '문제는 봇으로 안 보내고 아침 브리핑 줄에 — ' + e.ctx.sv_briefLine_());
 }
 // 5. 비용 셈 — 1시간 캐시는 2배(Code.js 고친 줄 그대로 확인)
 {

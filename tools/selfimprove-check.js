@@ -52,7 +52,7 @@ ok(/^S-\d{4}$/.test(req.id), '번호 S-0000 꼴 ' + req.id);
 ok(new Set(rows.map(o => o.id)).size === rows.length, '번호 겹침 없음');
 ok(s.open >= 2 && s.urgent === 1 && s.top.length >= 1 && s.top[0].id === req.id, '요약 위 줄 = 긴급 건의 ' + JSON.stringify(s.top[0]));
 ok(e.files['_셀프개선_요약.json'] && JSON.parse(e.files['_셀프개선_요약.json']).top.length >= 1, 'PC 세션용 요약 파일');
-ok(e.tg.length === 1 && req.first === '2026-11-16', '처음 본 날 = 건의 날짜(11-16) — 이미 3일 넘어 첫날 한 번 알림 ' + req.first);
+ok(e.tg.length === 0 && req.first === '2026-11-16', '처음 본 날 = 건의 날짜(11-16) — 봇 독촉은 안 보냄(12-17 봇 글 줄이기, 아침 브리핑에) ' + req.first);
 // 2. 같은 날 다시 — 새 줄·본 횟수 그대로(멱등)
 const n1 = e.rows().length;
 e.ctx.si_sync_(R({ errors: [err('표가 없음 99')], requests: [{ id: 'R2611161717', text: '증여세', urgent: true, status: '접수' }] }));
@@ -63,7 +63,9 @@ ok(byFp(e, errFp).seen === 2 && byFp(e, errFp).last === '2026-12-04', '다음 �
 // 4. 긴급 3일 넘게 새로 → 하루 한 번 텔레그램
 e.day('2026-12-06'); e.ctx.si_sync_(R({ requests: [{ id: 'R2611161717', text: '증여세', urgent: true, status: '접수' }], errors: [err('표가 없음 1')] }));
 e.ctx.si_sync_(R({ requests: [{ id: 'R2611161717', text: '증여세', urgent: true, status: '접수' }], errors: [err('표가 없음 1')] }));
-ok(e.tg.length === 3 && /긴급 건의 1건/.test(e.tg[2]) && /3일 넘게/.test(e.tg[2]), '긴급 묵음 하루 한 번(12-03·12-04·12-06 세 번, 같은 날 두 번 돌려도 한 번) ' + e.tg.length);
+ok(e.tg.length === 0, '긴급 건의가 묵어도 날마다 봇 독촉 안 함(17일 14통 — 12-17 봇 글 줄이기) ' + e.tg.length);
+e.ctx.si_sync_(R({ requests: [{ id: 'R2611161717', text: '증여세', urgent: true, status: '접수' }], errors: [err('표가 없음 1')] }), { tg: true });
+ok(e.tg.length <= 1 && (e.tg.length === 0 || /긴급 건의/.test(e.tg[0])), '일부러 부르면(opt.tg) 예전 알림 함수는 그대로 ' + e.tg.length);
 let e6 = env(); e6.ctx.si_sync_(R({ requests: [{ id: 'R9', at: '2026-12-02 10:00', text: '새 긴급', urgent: true, status: '접수' }] })); ok(e6.tg.length === 0, '3일 안 된 긴급은 알림 없음');
 // 끝 빈칸 지문 — 같은 날 두 번 맞춰도 줄이 늘지 않음
 let e7 = env(); const tail = { kind: 'tool', where: 'case_ledger', message: '넣지 않음 — 근거 서류 원문에 그 문구가 없음 긴 글 ' + 'ㄱ'.repeat(10) + ' 끝', count: 3 }; e7.ctx.si_sync_(R({ errors: [tail, err('공백 끝 메시지' + ' '.repeat(5) + '꼬리')] })); const k7 = e7.rows().length; e7.ctx.si_sync_(R({ errors: [tail, err('공백 끝 메시지' + ' '.repeat(5) + '꼬리')] })); ok(e7.rows().length === k7, '같은 날 두 번 맞춰도 줄 수 같음');

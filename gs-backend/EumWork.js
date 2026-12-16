@@ -131,13 +131,21 @@ function eumWaitAgo_(t, now) { var h = Math.floor((now - Number(t)) / 3600000); 
 function eumTickWait_(pid) {
   var x = eumRoom_(pid); if (!x) return false;
   var m = eumRoomMemo_(x.room), now = eumNow_(); if (!eumWaitDue_(m, now)) return false;
+  // [2026-12-17 봇 글 줄이기 ④] 고객의 마지막 말이 짧은 대답·인사(「넵」「감사합니다」「반가워~~」)면 답할 필요가 없다 — 알리지 않고 기다림만 접는다
+  if (m.last && m.last.w === 'c' && eumAckOnly_(m.last.t)) { withLockStrict_(5000, function () { var y = eumRoom_(pid); if (!y) return; var mm = eumRoomMemo_(y.room); if (mm.wait) { mm.waitTold = now; y.room.메모 = JSON.stringify(mm); eumPut_(y.sh, EUM_RH_, y.room); } }); return false; }
   var own = eumCasesOf_(x.room.고객ID).own;
   var line = '⏰ 이음챗 ' + x.room.이름 + ' (' + eumRoomTag_(x.room, own) + ') — 고객 글에 ' + eumWaitAgo_(m.wait, now) + '째 답이 없습니다' + (m.last && m.last.w === 'c' ? '\n「' + String(m.last.t || '').slice(0, 60) + '」' : '');
   var sent = false;
-  if (typeof tg_ready_ === 'function' && tg_ready_()) { var r = tg_send_(line, { topic: 'work', buttons: [[eumOpenBtn_(x.room, own)]] }); sent = !!(r && r.ok); }
+  if (typeof tg_ready_ === 'function' && tg_ready_()) { var r = tg_send_(line, { bot: 'eum', topic: 'work', buttons: [[eumOpenBtn_(x.room, own)]] }); sent = !!(r && r.ok); } // [2026-12-17] 이음챗 봇으로
   if (!sent) { try { notifyOwner_('normal', line.replace(/\n/g, ' '), own.length === 1 ? String(own[0].id) : ''); } catch (e) {} }
   withLockStrict_(5000, function () { var y = eumRoom_(pid); if (!y) return; var mm = eumRoomMemo_(y.room); if (mm.wait) { mm.waitTold = now; y.room.메모 = JSON.stringify(mm); eumPut_(y.sh, EUM_RH_, y.room); } });
   return true;
+}
+// 답할 필요 없는 짧은 대답·인사인가(12자 안 — 네·넵·감사·알겠·안녕·반가·좋아요·ㅎㅎ 등만, 물음표가 있으면 아님)
+function eumAckOnly_(t) {
+  var s = String(t || '').replace(/[\s~!.^ㅎㅋ♡❤😊🙏👍]+/g, '');
+  if (!s || s.length > 12 || /[?？]/.test(String(t || ''))) return !s;
+  return /^(네|넵|넹|예|응|ㅇㅇ|ㅇㅋ|오케이|ok|알겠습니다|알겠어요|알았습니다|알았어요|감사합니다|감사해요|감사드립니다|고맙습니다|고마워요|수고하세요|수고하셨습니다|안녕하세요|안녕허세요|안녕하십니까|반가워|반갑습니다|좋아요|좋습니다|넵감사합니다|네감사합니다|네알겠습니다|확인했습니다|확인감사합니다)$/i.test(s);
 }
 // 세무사님이 「답 안 해도 됨」을 누르심 — 기다림 표시만 걷는다(고객에게는 아무것도 안 나감)
 function eumAdmNoReply_(b) {

@@ -397,6 +397,17 @@ function commSeamList_() {
       if (!p.getProperty('TG_BOT_TOKEN')) return ''; // 아직 봇을 잇지 않음 — 알림은 지금처럼 문자(끊김 아님)
       return p.getProperty('TG_CHAT_ID') ? '' : '봇 열쇠는 있는데 대화방이 이어지지 않음(설정 › 기본 › 텔레그램 알림 봇 「대화방 잇기」)';
     } },
+    // [2026-12-17] 세무사님 「고객글과 넥스글을 직관적으로 구분하는 방법은 없나?」 → 「권장대로 하자」 — 고객 글은 이음챗 봇, 넥스 일은 넥스 봇
+    { 길: '이음챗 봇(고객 글·고객 서류·답 없음·서명본 → 이음챗 봇 대화방 · 그 글에 「답장」 → 고객 · 같은 방 2분 안 글은 한 통 · 같은 글 두 번 막기)', fn: function () {
+      if (typeof tge_webhook_ !== 'function' || typeof eumTgSend_ !== 'function') return '이음챗 봇 길이 이 판에 없음(clasp push 필요)';
+      if (String(doPost).indexOf('tge_webhook_') === -1) return '서버 입구가 이음챗 봇 받는 길(?tge=)을 받지 않음';
+      if (String(eumTellText_).indexOf('eumTgSend_') === -1 || String(eumTickTell_).indexOf('eumTgSend_') === -1) return '고객 글·서류 알림이 이음챗 봇 길을 안 거침';
+      if (String(tge_handleUpdate_).indexOf('eumTgReply_') === -1 || String(tge_handleUpdate_).indexOf("'e:'") === -1) return '이음챗 봇 「답장」이 고객에게 가지 않음';
+      if (String(eumFastFinish_).indexOf('SpreadsheetApp.flush') === -1) return '빠른 마무리가 잠금 풀기 전에 시트를 확정하지 않음 — 같은 고객 글이 두 번 갈 수 있음';
+      const p = PropertiesService.getScriptProperties();
+      if (!p.getProperty('TG_EUM_TOKEN')) return ''; // 아직 이음챗 봇 없음 — 고객 글은 넥스 봇으로(끊김 아님)
+      return p.getProperty('TG_EUM_CHAT') ? '' : '이음챗 봇 열쇠는 있는데 대화방이 이어지지 않음(설정 › 기본 › 텔레그램 알림 봇 「이음챗 봇 — 대화방 잇기」)';
+    } },
     // [2026-11-30] 세무사님 「카카오채널을 완전히 없애서 넥스시스템자체로」 — 고객 ↔ 세무사님 대화방. 파일은 조용히 사건에, 대화는 세무사님이(기계가 고객 말에 답하지 않음)
     { 길: '이음챗(고객 글·파일 → 대화방·사건 제출자료·봇 알림 · 세무사님 화면/봇 답장 → 고객 대화방·알림 문자 · 받은 파일 확인 글은 틱이 모아서 한 번)', fn: function () {
       if (typeof eumApi_ !== 'function' || typeof eumAdmin_ !== 'function') return 'EumChat.js가 이 판에 없음(clasp push 필요)';

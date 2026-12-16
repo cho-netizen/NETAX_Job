@@ -147,13 +147,16 @@ function bkwt_autoDone_(body) {
   if (res.ok && res.rows && res.rows.length) {
     var sv = bkwt_save_({ rows: res.rows, who: 'GAS(저절로)' });
     if (slot) p.setProperty('BKWT_AUTO_LAST', slot);
+    p.deleteProperty('BKWT_LOGIN_TOLD'); // 다시 읽혔으니 다음에 풀리면 또 알린다
     try { CacheService.getScriptCache().put('bkwt_auto_dash', '1', 600); } catch (e) {} // 이어서 대시보드(신고현황·오늘할일)도 한 번
     return { ok: !!(sv && sv.ok) };
   }
   if (res.need === 'login') { // 이 차례는 접고 한 번만 알림
     if (slot) p.setProperty('BKWT_AUTO_LAST', slot);
     bkwt_log_(null, 'GAS(저절로)', '수임처 읽기', '', '', '위하고 로그인이 풀려 있어 건너뜀');
-    try { if (typeof tg_ready_ === 'function' && tg_ready_()) tg_send_('🖥 위하고 로그인이 풀려 있어 미처리 건수를 읽지 못했습니다. 사무실 PC의 위하고 창에서 로그인해 주세요.', { silent: true }); } catch (e) {}
+    // [2026-12-17 봇 글 줄이기 ⑥] 8·13·18시 읽기마다 같은 글이 갔다(17일 16통) — 홈택스(HTX_LOGIN_TOLD)처럼 다시 읽힐 때까지 한 번만
+    if (!p.getProperty('BKWT_LOGIN_TOLD')) { p.setProperty('BKWT_LOGIN_TOLD', new Date().toISOString());
+      try { if (typeof tg_ready_ === 'function' && tg_ready_()) tg_send_('🖥 위하고 로그인이 풀려 있어 미처리 건수를 읽지 못했습니다. 사무실 PC의 위하고 창에서 로그인해 주세요.', { silent: true }); } catch (e) {} }
     return { ok: true, skipped: 'login' };
   }
   bkwt_log_(null, 'GAS(저절로)', '수임처 읽기', '', '', '못 읽음: ' + bk_str_(res.error || '빈 답', 200)); // 다음에 물으러 올 때(5분 뒤) 다시
