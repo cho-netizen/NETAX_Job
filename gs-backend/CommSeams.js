@@ -587,7 +587,14 @@ function commSeamList_() {
       const hand = typeof REPORT_SFORM_PDF_FROM_ === 'number' ? REPORT_SFORM_LABELS_.slice(0, REPORT_SFORM_PDF_FROM_) : REPORT_SFORM_LABELS_;
       const miss = hand.filter(function (l) { return !reportKindOf_(l) || !f.getFilesByName(l + '.md').hasNext(); });
       if (REPORT_SFORM_LABELS_.some(function (l) { return !reportKindOf_(l); })) return '관청 서식 종류표에 없는 이름이 있음';
-      if (miss.length) return '관청 서식 양식 없음: ' + miss.join('·');
+      // [2026-12-17] 드라이브에 없어도 저장소 판(NXF_TPL_URL_)이 있으면 넥스·화면 모두 받아 쓴다 — 둘 다 없을 때만 끊김. 원본 옮긴 서식은 처음·끝 두 장만 저장소 판 확인
+      const pdf = typeof REPORT_SFORM_PDF_FROM_ === 'number' ? REPORT_SFORM_LABELS_.slice(REPORT_SFORM_PDF_FROM_) : [];
+      const probe = miss.concat(pdf.length ? [pdf[0], pdf[pdf.length - 1]] : []);
+      if (probe.length && typeof NXF_TPL_URL_ === 'string') {
+        const rs = UrlFetchApp.fetchAll(probe.map(function (l) { return { url: NXF_TPL_URL_ + encodeURIComponent(l) + '.md', muteHttpExceptions: true }; }));
+        const none = probe.filter(function (l, i) { return rs[i].getResponseCode() !== 200 || !NXF_MARK_RE_.test(rs[i].getContentText('UTF-8')); });
+        if (none.length) return '관청 서식 양식 없음(드라이브·저장소 판 모두): ' + none.join('·');
+      } else if (miss.length) return '관청 서식 양식 없음: ' + miss.join('·');
       if (String(eumAdmSignReq_).indexOf('sform') === -1) return '서명 받기가 관청 서식(sform)을 받지 않음';
       return '';
     } },
