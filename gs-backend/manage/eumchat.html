@@ -412,7 +412,8 @@
       '<button type="button" class="ghost-btn sm" id="ecDocReq" title="이 고객 사건의 요청자료를 골라 서류를 보내 달라는 글을 입력칸에 넣습니다(보내기는 직접)">서류 요청</button>' +   // [2026-12-01 나1] 세무사님 「서류 요청을 이음챗 글로. 이것도 구현하자」   // [2026-11-30] 「고객 화면」 전환 단추는 걷음(실제 고객 화면과 같지 않아서 — 세무사님)
       '<button type="button" class="ghost-btn sm" id="ecQuick" title="자주 쓰는 답을 써 두었다가 골라 입력칸에 넣습니다(보내기 전에 고칠 수 있음)">대답 초안</button>' +   // [2026-11-30] 입력칸 옆 「자주 쓰는 답」을 윗줄로 옮기고 이름을 「대답 초안」으로 — 입력칸이 좁아지던 것
       '<button type="button" class="ghost-btn sm" id="ecMoBook" title="예약·상담 화면을 열고 이 고객의 이름·번호를 넣어 둡니다">예약 잡기</button>' +
-      '<button type="button" class="ghost-btn sm" id="ecMoCut" title="이 고객이 다음에 들어올 때 휴대폰 확인(인증번호)을 다시 하게 합니다 — 대화는 그대로 남습니다">확인 끊기</button>';   // [2026-11-30] 「⋯」 창 안에 있던 둘을 밖으로 꺼냄
+      '<button type="button" class="ghost-btn sm" id="ecMoCut" title="이 고객이 다음에 들어올 때 휴대폰 확인(인증번호)을 다시 하게 합니다 — 대화는 그대로 남습니다">확인 끊기</button>' +
+      '<button type="button" class="ghost-btn sm ec-faint" id="ecMoDrop" title="잘못 열리거나 겹친 방을 목록에서 없앱니다 — 대화는 시트 「이음챗_지운방」·「이음챗_지운글」 탭으로 옮겨 둡니다(받은 파일·사건·고객관리는 그대로)">방 지우기</button>';   // [2026-12-16] 세무사님 「방지우기단추 만들고 커푸배」   // [2026-11-30] 「⋯」 창 안에 있던 둘을 밖으로 꺼냄
     ecEl_('ecBack2').addEventListener('click', function(){ ecEl_('ecWrap').classList.remove('open'); });
     ecEl_('ecMode').addEventListener('click', function(){ EC_.cust = !EC_.cust; ecDrawRoom_(); var l = ecEl_('ecList'); l.scrollTop = l.scrollHeight; });
     ecEl_('ecNewWin').addEventListener('click', function(){ var w = window.open(location.pathname + '?v=eumchat:' + encodeURIComponent(EC_.pid), 'nxEum_' + EC_.pid, 'width=560,height=900'); if (!w) showToast('새 창이 막혔습니다 — 브라우저 주소줄의 팝업 허용을 눌러 주세요.', 'error'); else { try { w.focus(); } catch (e) {} } });
@@ -428,6 +429,7 @@
     if (ecEl_('ecNoReply')) ecEl_('ecNoReply').addEventListener('click', function(){ var pid = EC_.pid; ecAdm_('noReply', { pid: pid }).then(function(){ showToast('기다림 표시를 걷었습니다.', 'success'); ecLoadRoom_(pid, true); ecLoadRooms_(true); }).catch(function(e){ showToast(nxErrText_(e), 'error'); }); });
     ecEl_('ecMoBook').addEventListener('click', ecBookFor_);
     ecEl_('ecMoCut').addEventListener('click', ecCutFor_);
+    ecEl_('ecMoDrop').addEventListener('click', ecDropFor_);
     ecEl_('ecPh').addEventListener('click', ecShowPhones_);
     Array.prototype.forEach.call(top.querySelectorAll('[data-case]'), function(b){ b.addEventListener('click', function(){
       var cid = b.getAttribute('data-case');
@@ -745,6 +747,22 @@
   function ecCutFor_(){
     var rm = EC_.data.room, pid = EC_.pid;
     nxConfirm_(rm.name + ' 님이 기억해 둔 확인을 지웁니다. 다음에 들어오실 때 문자 확인을 다시 하게 됩니다. 대화는 그대로 남습니다.').then(function(ok){ if (!ok) return; ecAdm_('cut', { pid: pid }).then(function(r){ showToast('확인을 끊었습니다(기기 ' + r.cut + '대).', 'success'); }).catch(function(e){ showToast(nxErrText_(e), 'error'); }); });
+  }
+  // [2026-12-16] 방 지우기 — 세무사님 「합치지 않고 없애는 방법은?」 → 「방지우기단추 만들고 커푸배」.
+  //   서버가 방 줄·글을 「이음챗_지운방」·「이음챗_지운글」 탭으로 옮기고 기기표를 지운다. 받은 파일·사건·고객관리는 그대로.
+  function ecDropFor_(){
+    var rm = EC_.data.room, pid = EC_.pid, b = ecEl_('ecMoDrop'), n = (EC_.data.list || []).filter(function(m){ return !m.live && !m.pend; }).length;
+    var msg = rm.name + ' 님 방을 목록에서 지웁니다.' + (n ? ' 주고받은 글 ' + n + '개는 시트 「이음챗_지운글」 탭으로 옮겨 둡니다.' : ' 주고받은 글은 없습니다.') +
+      (rm.isNew ? '' : ' 이 방은 고객관리에 이어진 방입니다(고객관리·사건은 그대로 둡니다).') + ' 받은 파일은 드라이브에 그대로 남습니다. 이 휴대폰으로 다시 들어오면 휴대폰 확인부터 새로 하고 새 방이 생깁니다.';
+    nxConfirm_(msg, '방 지우기').then(function(ok){
+      if (!ok) return; if (b) b.disabled = true;
+      ecAdm_('drop', { pid: pid }).then(function(r){
+        showToast('「' + (r.name || rm.name) + '」 방을 지웠습니다' + (r.msgs ? ' — 글 ' + r.msgs + '개는 시트 「이음챗_지운글」 탭에' : '') + '.', 'success');
+        EC_.rooms = (EC_.rooms || []).filter(function(x){ return x.pid !== pid; }); ecLc_('rooms', { rooms: EC_.rooms });
+        if (EC_.pid === pid) ecCloseRoom_();
+        ecLoadRooms_(true);
+      }).catch(function(e){ if (b) b.disabled = false; showToast(nxErrText_(e), 'error'); });
+    });
   }
   // 대답 초안(옛 이름 「자주 쓰는 답」) — 세무사님이 써 두신 글. 고르면 입력칸에 들어갈 뿐, 보내기는 세무사님이 누르신다.
   // [2026-12-01] 세무사님 「대답 초안은 업무별로 만들어 주라」 — 업무 탭(공통·양도·증여·상속·세무조사·불복·경정·가족법인). 처음엔 이 방 사건의 업무 탭이 열린다.

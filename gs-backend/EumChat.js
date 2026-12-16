@@ -623,6 +623,7 @@ function eumAdmin_(body) {
     if (op === 'tag') return eumAdmTag_(body);
     if (op === 'link') return eumAdmLink_(body);
     if (op === 'cut') return eumAdmCut_(body);
+    if (op === 'drop') return eumAdmDrop_(body); // [2026-12-16] 방 지우기
     if (op === 'dropPhone') return eumAdmDropPhone_(body);
     if (op === 'addPhone') return eumAdmAddPhone_(body);
     if (op === 'merge') return eumAdmMerge_(body);
@@ -1127,6 +1128,31 @@ function eumAdmCut_(b) {
   var pid = String(b.pid || ''), n = 0;
   withLockStrict_(10000, function () { var D = eumRows_(EUM_D_, EUM_DH_); D.rows.slice().reverse().forEach(function (d) { if (d.pid === pid) { D.sh.deleteRow(d._r); n++; try { CacheService.getScriptCache().remove('eum_tk_' + d.표); } catch (e) {} } }); });
   return { success: true, cut: n };
+}
+// [2026-12-16] 방 지우기 — 세무사님 「합치지 않고 없애는 방법은?」 → 「방지우기단추 만들고 커푸배」.
+//   잘못 열리거나 겹친 방을 목록에서 없앤다. 바로 지우지 않고 「이음챗_지운방」·「이음챗_지운글」 탭으로 옮겨 둔다(시트에서 되살릴 수 있게).
+//   그 방 기기표(기억해 둔 확인)는 지운다 — 그 휴대폰으로 다시 들어오면 휴대폰 확인부터 새로 하고 새 방이 생긴다.
+//   받은 파일(드라이브)·사건·고객관리는 건드리지 않는다.
+var EUM_DROPR_ = '이음챗_지운방', EUM_DROPM_ = '이음챗_지운글';
+function eumAdmDrop_(b) {
+  var pid = String(b.pid || '');
+  if (!pid) return { success: false, error: '지울 방을 다시 골라 주세요.' };
+  return withLockStrict_(20000, function () {
+    var x = eumRoom_(pid); if (!x) throw new Error('그 대화방을 찾지 못했습니다(이미 지워졌을 수 있습니다).');
+    var now = eumNow_(), nm = 0, nd = 0;
+    var RH = ['지운때'].concat(EUM_RH_), MH = ['지운때'].concat(EUM_MH_);
+    var rs = eumSheet_(EUM_DROPR_, RH); rs.appendRow([Utilities.formatDate(new Date(now), 'Asia/Seoul', 'yyyy-MM-dd HH:mm')].concat(eumRowArr_(EUM_RH_, x.room)));
+    var M = eumRows_(EUM_M_, EUM_MH_), mine = M.rows.filter(function (m) { return m.pid === pid; });
+    if (mine.length) {
+      var ms = eumSheet_(EUM_DROPM_, MH), when = Utilities.formatDate(new Date(now), 'Asia/Seoul', 'yyyy-MM-dd HH:mm');
+      ms.getRange(ms.getLastRow() + 1, 1, mine.length, MH.length).setValues(mine.map(function (m) { return [when].concat(eumRowArr_(EUM_MH_, m)); }));
+      mine.slice().sort(function (a, c) { return c._r - a._r; }).forEach(function (m) { M.sh.deleteRow(m._r); nm++; });
+    }
+    var D = eumRows_(EUM_D_, EUM_DH_);
+    D.rows.slice().reverse().forEach(function (d) { if (d.pid === pid) { D.sh.deleteRow(d._r); nd++; try { CacheService.getScriptCache().remove('eum_tk_' + d.표); } catch (e) {} } });
+    var x2 = eumRoom_(pid); if (x2) x2.sh.deleteRow(x2.room._r); // 글·기기 줄을 지우는 동안 방 줄 번호는 그대로(다른 탭)지만 한 번 더 읽어 지운다
+    return { success: true, dropped: 1, msgs: nm, devices: nd, name: String(x.room.이름 || '') };
+  });
 }
 // 자주 쓰는 답 — 세무사님이 써 두신 글(골라서 고쳐 보내심). 기계가 저절로 보내지 않는다.
 // [2026-12-01] 세무사님 「대답 초안은 업무별로 만들어 주라」 — 글마다 업무 갈래(g: 공통·양도·증여·상속·세무조사·불복·경정·가족법인). 처음 한 번 기본 초안(의뢰서 구비서류)을 넣어 둔다(EumWork.js)

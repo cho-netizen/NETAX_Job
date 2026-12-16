@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-16 06:40 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-16 07:05 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -68493,7 +68493,8 @@ function bizAdjCalc(i) {
       '<button type="button" class="ghost-btn sm" id="ecDocReq" title="이 고객 사건의 요청자료를 골라 서류를 보내 달라는 글을 입력칸에 넣습니다(보내기는 직접)">서류 요청</button>' +   // [2026-12-01 나1] 세무사님 「서류 요청을 이음챗 글로. 이것도 구현하자」   // [2026-11-30] 「고객 화면」 전환 단추는 걷음(실제 고객 화면과 같지 않아서 — 세무사님)
       '<button type="button" class="ghost-btn sm" id="ecQuick" title="자주 쓰는 답을 써 두었다가 골라 입력칸에 넣습니다(보내기 전에 고칠 수 있음)">대답 초안</button>' +   // [2026-11-30] 입력칸 옆 「자주 쓰는 답」을 윗줄로 옮기고 이름을 「대답 초안」으로 — 입력칸이 좁아지던 것
       '<button type="button" class="ghost-btn sm" id="ecMoBook" title="예약·상담 화면을 열고 이 고객의 이름·번호를 넣어 둡니다">예약 잡기</button>' +
-      '<button type="button" class="ghost-btn sm" id="ecMoCut" title="이 고객이 다음에 들어올 때 휴대폰 확인(인증번호)을 다시 하게 합니다 — 대화는 그대로 남습니다">확인 끊기</button>';   // [2026-11-30] 「⋯」 창 안에 있던 둘을 밖으로 꺼냄
+      '<button type="button" class="ghost-btn sm" id="ecMoCut" title="이 고객이 다음에 들어올 때 휴대폰 확인(인증번호)을 다시 하게 합니다 — 대화는 그대로 남습니다">확인 끊기</button>' +
+      '<button type="button" class="ghost-btn sm ec-faint" id="ecMoDrop" title="잘못 열리거나 겹친 방을 목록에서 없앱니다 — 대화는 시트 「이음챗_지운방」·「이음챗_지운글」 탭으로 옮겨 둡니다(받은 파일·사건·고객관리는 그대로)">방 지우기</button>';   // [2026-12-16] 세무사님 「방지우기단추 만들고 커푸배」   // [2026-11-30] 「⋯」 창 안에 있던 둘을 밖으로 꺼냄
     ecEl_('ecBack2').addEventListener('click', function(){ ecEl_('ecWrap').classList.remove('open'); });
     ecEl_('ecMode').addEventListener('click', function(){ EC_.cust = !EC_.cust; ecDrawRoom_(); var l = ecEl_('ecList'); l.scrollTop = l.scrollHeight; });
     ecEl_('ecNewWin').addEventListener('click', function(){ var w = window.open(location.pathname + '?v=eumchat:' + encodeURIComponent(EC_.pid), 'nxEum_' + EC_.pid, 'width=560,height=900'); if (!w) showToast('새 창이 막혔습니다 — 브라우저 주소줄의 팝업 허용을 눌러 주세요.', 'error'); else { try { w.focus(); } catch (e) {} } });
@@ -68509,6 +68510,7 @@ function bizAdjCalc(i) {
     if (ecEl_('ecNoReply')) ecEl_('ecNoReply').addEventListener('click', function(){ var pid = EC_.pid; ecAdm_('noReply', { pid: pid }).then(function(){ showToast('기다림 표시를 걷었습니다.', 'success'); ecLoadRoom_(pid, true); ecLoadRooms_(true); }).catch(function(e){ showToast(nxErrText_(e), 'error'); }); });
     ecEl_('ecMoBook').addEventListener('click', ecBookFor_);
     ecEl_('ecMoCut').addEventListener('click', ecCutFor_);
+    ecEl_('ecMoDrop').addEventListener('click', ecDropFor_);
     ecEl_('ecPh').addEventListener('click', ecShowPhones_);
     Array.prototype.forEach.call(top.querySelectorAll('[data-case]'), function(b){ b.addEventListener('click', function(){
       var cid = b.getAttribute('data-case');
@@ -68826,6 +68828,22 @@ function bizAdjCalc(i) {
   function ecCutFor_(){
     var rm = EC_.data.room, pid = EC_.pid;
     nxConfirm_(rm.name + ' 님이 기억해 둔 확인을 지웁니다. 다음에 들어오실 때 문자 확인을 다시 하게 됩니다. 대화는 그대로 남습니다.').then(function(ok){ if (!ok) return; ecAdm_('cut', { pid: pid }).then(function(r){ showToast('확인을 끊었습니다(기기 ' + r.cut + '대).', 'success'); }).catch(function(e){ showToast(nxErrText_(e), 'error'); }); });
+  }
+  // [2026-12-16] 방 지우기 — 세무사님 「합치지 않고 없애는 방법은?」 → 「방지우기단추 만들고 커푸배」.
+  //   서버가 방 줄·글을 「이음챗_지운방」·「이음챗_지운글」 탭으로 옮기고 기기표를 지운다. 받은 파일·사건·고객관리는 그대로.
+  function ecDropFor_(){
+    var rm = EC_.data.room, pid = EC_.pid, b = ecEl_('ecMoDrop'), n = (EC_.data.list || []).filter(function(m){ return !m.live && !m.pend; }).length;
+    var msg = rm.name + ' 님 방을 목록에서 지웁니다.' + (n ? ' 주고받은 글 ' + n + '개는 시트 「이음챗_지운글」 탭으로 옮겨 둡니다.' : ' 주고받은 글은 없습니다.') +
+      (rm.isNew ? '' : ' 이 방은 고객관리에 이어진 방입니다(고객관리·사건은 그대로 둡니다).') + ' 받은 파일은 드라이브에 그대로 남습니다. 이 휴대폰으로 다시 들어오면 휴대폰 확인부터 새로 하고 새 방이 생깁니다.';
+    nxConfirm_(msg, '방 지우기').then(function(ok){
+      if (!ok) return; if (b) b.disabled = true;
+      ecAdm_('drop', { pid: pid }).then(function(r){
+        showToast('「' + (r.name || rm.name) + '」 방을 지웠습니다' + (r.msgs ? ' — 글 ' + r.msgs + '개는 시트 「이음챗_지운글」 탭에' : '') + '.', 'success');
+        EC_.rooms = (EC_.rooms || []).filter(function(x){ return x.pid !== pid; }); ecLc_('rooms', { rooms: EC_.rooms });
+        if (EC_.pid === pid) ecCloseRoom_();
+        ecLoadRooms_(true);
+      }).catch(function(e){ if (b) b.disabled = false; showToast(nxErrText_(e), 'error'); });
+    });
   }
   // 대답 초안(옛 이름 「자주 쓰는 답」) — 세무사님이 써 두신 글. 고르면 입력칸에 들어갈 뿐, 보내기는 세무사님이 누르신다.
   // [2026-12-01] 세무사님 「대답 초안은 업무별로 만들어 주라」 — 업무 탭(공통·양도·증여·상속·세무조사·불복·경정·가족법인). 처음엔 이 방 사건의 업무 탭이 열린다.
@@ -72542,6 +72560,7 @@ function bizAdjCalc(i) {
         <li><b>고객에게 저절로 나가는 글은 하나뿐</b>입니다 — 파일을 받고 10분 조용하면 「보내 주신 ○○ 잘 받았습니다」. 그사이 세무사님이 답하시면 나가지 않습니다.</li>
         <li><b>알림 문자</b>: 세무사님 글은 3분 뒤(더 쓰시면 묶어서) 글 앞머리와 함께 문자로 알립니다. 고객이 보고 있으면 안 보내고, 밤 9시~아침 8시 글은 아침에 보냅니다. 문자에 주소는 넣지 않습니다.</li>
         <li><b>이음챗에서 사건을 만들거나 이미 있는 사건에 이으려면</b>: 그 방 머리의 「사건생성」 → 세목·업무유형·기준일·의뢰 요약을 적고 「사건 만들기」. 새 문의 방이면 같은 창에서 고객관리에도 올립니다(같은 번호의 고객이 있으면 그분으로 고를 수 있음). 사건 없이 받아 둔 고객 파일이 있으면 사건을 만든 뒤 목록을 보여 드리고, 「확인」을 누르시면 그 사건 「제출자료」로 옮깁니다. 나머지(납세자·처리시한 등)는 작업관리 사건 카드에서 고칩니다. 그 고객에게 진행 중인 사건이 있으면(새 문의 방이면 고객관리의 같은 이름·같은 번호 분의 사건까지) 창을 여는 즉시 맨 위에 보이고, 「이 사건으로 잇기」·「받은 파일을 이 사건으로」로 새 사건 없이 이을 수 있습니다(고객관리에 「홍길동,김영희」처럼 여러 분을 한 줄에 적은 경우 그 가운데 한 분과 이름이 같으면, 이 분을 새 고객으로 올려 그 사건의 공동 의뢰인으로 잇습니다). 그래도 창 아래 「사건 만들기」를 누르시면 한 번 더 묻습니다(깜빡하고 같은 사건을 또 만들지 않게).</li>
+        <li><b>방 지우기</b>: 잘못 열리거나 겹친 방은 그 방 머리의 「방 지우기」로 목록에서 없앱니다. 주고받은 글은 지우지 않고 고객 창구 시트의 「이음챗_지운방」·「이음챗_지운글」 탭으로 옮겨 둡니다. 받은 파일·사건·고객관리는 그대로입니다. 같은 휴대폰으로 다시 들어오면 휴대폰 확인부터 새로 하고 새 방이 생깁니다. 같은 분이 이름을 달리 적어 방이 둘이면 지우지 말고 「그 방과 합치기」를 누르세요.</li>
         <li><b>왼쪽 고객 목록을 숨기려면</b>: 이음챗 이름 옆 「«」를 누르면 목록이 숨고 대화방이 넓어집니다. 「»」를 누르면 다시 열립니다(이 기기에 기억). 휴대폰처럼 좁은 화면은 목록·대화방을 번갈아 보므로 이 단추가 없습니다.</li>
         <li><b>방을 먼저 열려면</b>: 이음챗 화면 맨 위 「방 열기」(고객관리에서 찾거나 이름·휴대폰을 적음), 사건 화면 「고객 대화(이음챗)」 줄의 「○○ 방 열기」, 고객관리 카드의 「이음챗」 — 셋 다 같습니다. 그 고객 방이 이미 있으면 그 방이 열립니다. 고객은 홈페이지 이음챗에서 <b>같은 이름과 같은 번호</b>로 본인 확인을 하면 이 방으로 들어와 남겨 두신 글을 봅니다. 방을 열면 곧바로 그 번호로 「netax.kr/chat 에서 성함과 이 휴대폰 번호로 들어오시라」는 <b>안내 문자</b>가 갑니다(밤 9시~아침 8시면 아침 8시 뒤에). 고객이 들어오기 전에는 목록에 「아직 안 들어옴」이 붙고, 방 머리 「안내 문자」 단추에 보낸 때가 보이며 눌러 다시 보낼 수 있습니다. 그사이 쓰신 글은 들어오자마자 봅니다.</li>
         <li><b>새 문의</b>: 고객관리에 없는 번호이거나, 번호는 같은데 이름을 달리 적고 들어온 분입니다. 「새 고객으로 올리기」(가족이면 그 사건의 공동 의뢰인으로 잇기) 또는 「이미 있는 고객 본인」. 같은 번호의 방·고객이 이미 있으면 그 줄에 알려 주고, 같은 분이면 「그 방과 합치기」·「그분으로 잇기」로 바로 합칩니다.</li>
