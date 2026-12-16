@@ -129,7 +129,7 @@ function citeTaxFigures_(c, text) {
   const list = Array.isArray(c && c.세액계산결과) ? c.세액계산결과 : [];
   list.forEach(function (e) { walk(e, 0); });
   const found = [], missing = [], seen = {};
-  let ydkSec = false; // [2026.12.16 강복순 사건 — 손셈 검문] 양도코리아(양코) 계산 숫자를 다룬 절
+  let ydkSec = false; // [2026.12.16 실사건 — 손셈 검문] 양도코리아(양코) 계산 숫자를 다룬 절
   let factSec = false; // [2026.11.13 5차 아] 「사실관계·확인된 사실·서류·증빙」 절 안의 숫자는 서류에서 읽은 값이지 이 사건 세액이 아니다
   String(text || '').split('\n').forEach(function (line) {
     const hm = /^\s*#{1,6}\s*(.+)$/.exec(line); if (hm) { factSec = /사실|서류|증빙|자료|현황|경위|개요/.test(hm[1]) && !/세액|계산|결론|비교|안/.test(hm[1]); ydkSec = /양도코리아|양코/.test(hm[1]); return; }
