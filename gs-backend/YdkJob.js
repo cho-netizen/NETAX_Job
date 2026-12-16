@@ -179,7 +179,11 @@ function ydkFilingSteps_(steps, missing, scr, c, filingDate) {
   steps.push({ screen: scr, field: '신고일자', value: fd, how: 'fill', path: 'filing.date' });
   if (/기한후/.test(r.신고구분)) {
     steps.push({ screen: scr, field: '가산세 감면', value: r.양코감면, how: 'penalty', path: 'filing.reduction', 감면율: r.감면율, 적용조문: r.적용조문, note: '양도코리아 「④ 가산세 감면」은 저절로 안 고름 — 넥스 계산 ' + (r.감면율 ? Math.round(r.감면율 * 100) + '% 감면' : '감면 없음') + '(' + r.적용조문 + ')' });
-    steps.push({ screen: scr, field: '납부일', value: fd, how: 'paylate', path: 'filing.paidDate', note: '납부지연 가산세 창 납부일 — 양도코리아는 납부일까지 셈(법 원문 2026.7.1부터 납부일 전날까지, 1일 차이 [세무사님 판단])' });
+    // [12-16] 세무사님 「납부지연일수가 넥스계산이 맞는 것으로 법령검토를 마쳤으면 소신있게 하라」 — 국세기본법 §47의4①1호(법률 제21212호, 2026.7.1 시행)는
+    //  「법정납부기한의 다음 날부터 납부일의 전날까지」. 양도코리아 납부불성실 창은 납부일 그날까지 세므로(실제 창 102일) 칸에는 납부일 전날을 넣어
+    //  미납기간·미납일수·가산세가 법과 같게 함(실제 창: 2026-12-10 → 2026.09.01~2026.12.10 101일 951,815원). 2026.6.30 이전 납부는 종전 법(납부일까지)대로 그날.
+    var yp = fd >= '2026-07-01' ? new Date(Date.UTC(Number(fd.slice(0, 4)), Number(fd.slice(5, 7)) - 1, Number(fd.slice(8, 10)) - 1)).toISOString().slice(0, 10) : fd;
+    steps.push({ screen: scr, field: '납부일', value: yp, how: 'paylate', path: 'filing.paidDate', 실제납부일: fd, note: '납부지연 가산세 창 납부일 칸 — 실제 납부일 ' + fd + (yp !== fd ? '의 전날 ' + yp + '을 넣음(양도코리아는 칸의 날까지 셈, 법은 납부일 전날까지 — 국세기본법 §47의4①1호)' : '') });
   }
 }
 function ydkNorm_(s) { return String(s == null ? '' : s).replace(/[\s,\-.]/g, ''); }

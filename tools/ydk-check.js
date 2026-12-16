@@ -251,8 +251,9 @@ ok(job.ydk_dispatch_({ action: 'ydk_press', text: '마감저장', win: '없는�
   job.ledgerCalcState_ = () => ({ state: { transferSellers: [{ name: '을지문덕' }], transferContracts: [{ id: 'trc_c1', date: '2026-06-15', totalPrice: 600000000, totalExpenseItems: [] }], transferAssets: [{ id: 'a1', transferContractId: 'trc_c1', assetType: 'house', assetKind: 'land_building', assetLocation: '서울 종로구 세종로 1 ○○아파트', acquisitionDate: '2019-03-20', acquisitionPrice: 400000000, acquisitionExpenseItems: [] }] }, gaps: [] });
   const f = (pl, n) => pl.steps.find(s => s.field === n);
   const p1 = job.ydk_plan_('C1', { filingDate: '2026-12-11' });
-  ok(f(p1, '신고구분').value === '예정기한후신고' && f(p1, '신고일자').value === '2026-12-11' && /^6\./.test(f(p1, '가산세 감면').value) && f(p1, '가산세 감면').감면율 === 0.5 && /3호라목/.test(f(p1, '가산세 감면').적용조문) && f(p1, '납부일').value === '2026-12-11', '예정신고기한 지나 확정신고기한 안 기한후신고 → 양코 감면 「6」(§48②3호라목 50%)·납부일');
+  ok(f(p1, '신고구분').value === '예정기한후신고' && f(p1, '신고일자').value === '2026-12-11' && /^6\./.test(f(p1, '가산세 감면').value) && f(p1, '가산세 감면').감면율 === 0.5 && /3호라목/.test(f(p1, '가산세 감면').적용조문) && f(p1, '납부일').value === '2026-12-10', '예정신고기한 지나 확정신고기한 안 기한후신고 → 양코 감면 「6」(§48②3호라목 50%)·납부일');
   const p2 = job.ydk_plan_('C1', { filingDate: '2026-08-20' });
+  ok(f(p1, '납부일').value === '2026-12-10' && f(p1, '납부일').실제납부일 === '2026-12-11', '납부일 칸은 실제 납부일 전날(국세기본법 §47의4①1호 납부일 전날까지 — 양코는 칸의 날까지 셈)');
   ok(f(p2, '신고구분').value === '예정신고' && !f(p2, '가산세 감면') && !f(p2, '납부일'), '예정신고기한 안이면 예정신고·가산세 칸 안 건드림');
   const p3 = job.ydk_plan_('C1', { filingDate: '2027-07-20' });
   ok(f(p3, '신고구분').value === '확정기한후신고' && /^7\./.test(f(p3, '가산세 감면').value) && f(p3, '가산세 감면').감면율 === 0.3, '확정신고기한 지나 1~3개월 → 「7」 30%');
@@ -279,7 +280,7 @@ ok(job.ydk_dispatch_({ action: 'ydk_press', text: '마감저장', win: '없는�
     if (j.op === 'read') return j.hwnd === 7 ? { ok: true, lines: [{ text: '④ 가산세 감면 ' + picked }] } : (j.hwnd === 9 ? { ok: true, lines: [{ text: '납부일 ' + typed }] } : { ok: true, lines: [{ words: [221, 384, 549, 624, 864, 892].map(x => ({ x: x - 30, y: (j.y0 || 0) + 16, t: typed })) }] });
     return { ok: true }; };
   const r = job.ydk_autorun_('C1', { partial: true, dryRun: false, save: true, filingDate: '2026-12-11' });
-  ok(r.ok && calls.some(c => c.op === 'pick' && c.hwnd === 7 && c.x === 600 && c.y === 447 && /^6\./.test(c.option)) && calls.some(c => c.op === 'tap' && c.hwnd === 8 && c.x === 578) && calls.some(c => c.op === 'type' && c.hwnd === 9 && c.text === '20261211') && payTaps === 3 && !open.pen && !open.pay, '신고불성실 창: 계산입력 → 기준금액 저장 → 감면 「6」 → 확인 / 납부불성실 창: ▼ 세 번째에 열림 → 납부일 숫자 8자리 → 확인 — ' + (r.error || ''));
+  ok(r.ok && calls.some(c => c.op === 'pick' && c.hwnd === 7 && c.x === 600 && c.y === 447 && /^6\./.test(c.option)) && calls.some(c => c.op === 'tap' && c.hwnd === 8 && c.x === 578) && calls.some(c => c.op === 'type' && c.hwnd === 9 && c.text === '20261210') && payTaps === 3 && !open.pen && !open.pay, '신고불성실 창: 계산입력 → 기준금액 저장 → 감면 「6」 → 확인 / 납부불성실 창: ▼ 세 번째에 열림 → 납부일 칸에 신고일 전날(법: 납부일 전날까지) 숫자 8자리 → 확인 — ' + (r.error || ''));
   picked = 'x'; job.ydkRun_ = ((inner) => (j) => { const o = inner(j); if (j.op === 'pick') picked = '5.감면없음'; return o; })(job.ydkRun_);
   open = { sheet: false, pen: false, base: false, pay: false };
   const r2 = job.ydk_autorun_('C1', { partial: true, dryRun: false, save: true, filingDate: '2026-12-11' });

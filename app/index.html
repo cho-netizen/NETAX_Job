@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-16 01:29 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-16 03:19 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -19415,7 +19415,7 @@ function nxMdOpenWindow(title, src, opts){
       if (!(end >= start)) { out.rows.push({ 몫: p.label, 세액: p.base, 기한: shiftTaxDeadline_(p.deadline), 일수: 0, 가산세: 0 }); return; }
       const segs = splitByHistory_(start, end, DAILY_FIXED_RATE_HISTORY_);
       const days = segs.reduce(function (s, g) { return s + g.days; }, 0);
-      const amt = Math.round(segs.reduce(function (s, g) { return s + p.base * g.days * (refHistoryOn_() ? g.rate : 0.00022); }, 0));
+      const amt = Math.floor(segs.reduce(function (s, g) { return s + p.base * g.days * (refHistoryOn_() ? g.rate : 0.00022); }, 0) + 1e-6); // [2026.12.16] 원 미만 버림(국고금 관리법 §47 — 양도코리아 납부불성실 창과 같음)
       out.total += amt;
       out.rows.push({ 몫: p.label, 세액: p.base, 기한: shiftTaxDeadline_(p.deadline), 기산일: start, 일수: days, 가산세: amt });
     });
@@ -22535,7 +22535,8 @@ function nxMdOpenWindow(title, src, opts){
     const days_ = Number(unpaidDays) || 0;
     const st_ = String(unpaidStartDate || '');
     const segs_ = (refHistoryOn_() && days_ > 0 && /^\d{4}-\d{2}-\d{2}$/.test(st_) && st_ < '2022-02-15') ? splitByHistory_(st_, addDaysStr_(st_, days_ - 1), DAILY_FIXED_RATE_HISTORY_) : null;
-    const dailyInterestPenalty = segs_ ? Math.round(segs_.reduce(function (s, g) { return s + base * g.days * g.rate; }, 0)) : Math.round(base * days_ * 0.00022);
+    // [2026.12.16] 납부지연가산세 원 미만 버림(국고금 관리법 §47 — 엔진 끝수 원칙·양도코리아 납부불성실 창과 같음, 전엔 반올림이라 1원 많던 것)
+    const dailyInterestPenalty = segs_ ? Math.floor(segs_.reduce(function (s, g) { return s + base * g.days * g.rate; }, 0) + 1e-6) : Math.floor(base * days_ * 0.00022 + 1e-6);
     const unpaidAtDesignated = Number(unpaidTaxAtDesignatedDueDate) || 0;
     // [2026.10.19 서식 감사] 지정납부기한 날짜·납부일을 받으면(lateCtx_) 법률 제21212호 부칙 제3조대로 판정 — 기한이 2026.6.30 이전에 지났으면
     //  종전 §47의4①1호·⑦·⑧(지정납부기한 다음 날부터 납부일까지 1일 율, 5년 상한, 150만 원 미만 제외), 그 뒤면 개정 1의2호(경과 개월 × 월 1만분의 67, 60개월).
@@ -22547,12 +22548,12 @@ function nxMdOpenWindow(title, src, opts){
       lateRule_ = '종전(부칙 제3조)';
       const cap_ = addDaysStr_(String(Number(lc_.due.slice(0, 4)) + 5) + lc_.due.slice(4), 0); // ⑦ 지정납부기한 다음 날부터 5년
       const end_ = lc_.pay < cap_ ? lc_.pay : cap_;
-      if (unpaidAtDesignated >= 1500000) monthlyInterestPenalty = Math.round(splitByHistory_(nextDayStr_(lc_.due), end_, DAILY_FIXED_RATE_HISTORY_).reduce(function (t, g) { return t + unpaidAtDesignated * g.days * g.rate; }, 0));
+      if (unpaidAtDesignated >= 1500000) monthlyInterestPenalty = Math.floor(splitByHistory_(nextDayStr_(lc_.due), end_, DAILY_FIXED_RATE_HISTORY_).reduce(function (t, g) { return t + unpaidAtDesignated * g.days * g.rate; }, 0) + 1e-6);
     } else {
       let months_ = Number(lc_ ? lc_.months : monthsAfterDesignatedDueDate) || 0;
       if (lateDates_) { lateRule_ = '개정(1의2호)'; const st = nextDayStr_(lc_.due); months_ = 0; while (months_ < 61) { const d = new Date(st + 'T00:00:00'); const day = d.getDate(); d.setMonth(d.getMonth() + months_ + 1); if (d.getDate() !== day) d.setDate(0); const nx = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); if (nx > lc_.pay) break; months_++; } } // 지정납부기한 다음 날부터 납부일 전날까지 경과한 개월 수
       const cappedMonths = Math.min(months_, 60);
-      monthlyInterestPenalty = (unpaidAtDesignated >= 1500000 && cappedMonths > 0) ? Math.round(unpaidAtDesignated * cappedMonths * 0.0067) : 0;
+      monthlyInterestPenalty = (unpaidAtDesignated >= 1500000 && cappedMonths > 0) ? Math.floor(unpaidAtDesignated * cappedMonths * 0.0067 + 1e-6) : 0;
     }
     // [2026.12.16] §48② 감면(위 filing48Ctx_) — 무신고는 2호(기한후신고, §47의2만), 과소는 1호(수정신고, §47의3만). 납부지연가산세는 감면 없음.
     let red48_ = null;
@@ -22570,7 +22571,7 @@ function nxMdOpenWindow(title, src, opts){
         }
       }
     }
-    const designatedDueDatePenalty = unpaidAtDesignated > 0 ? Math.round(unpaidAtDesignated * 0.03) : 0;
+    const designatedDueDatePenalty = unpaidAtDesignated > 0 ? Math.floor(unpaidAtDesignated * 0.03 + 1e-6) : 0;
     const latePenalty = dailyInterestPenalty + monthlyInterestPenalty + designatedDueDatePenalty;
     return {
       unreportedPenalty: unreportedPenalty, underreportedPenalty: underreportedPenalty, latePenalty: latePenalty, 신고가산세_감면: red48_ || undefined,
@@ -25570,7 +25571,7 @@ function nxMdOpenWindow(title, src, opts){
         underreportedPenalty = Math.round(total * 0.10);
       }
     }
-    const dailyInterestPenalty = Math.round(taxAfterCredit * (Number(unpaidDays) || 0) * 0.00022);
+    const dailyInterestPenalty = Math.floor(taxAfterCredit * (Number(unpaidDays) || 0) * 0.00022 + 1e-6); // [2026.12.16] 원 미만 버림(국고금 관리법 §47)
     const unpaidAtDesignated = Number(unpaidTaxAtDesignatedDueDate) || 0;
     const cappedMonths = Math.min(Number(monthsAfterDesignatedDueDate) || 0, 60);
     const monthlyInterestPenalty = (unpaidAtDesignated >= 450000 && cappedMonths > 0) ? Math.round(unpaidAtDesignated * cappedMonths * 0.0066) : 0;
