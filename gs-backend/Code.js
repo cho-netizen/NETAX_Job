@@ -33982,11 +33982,16 @@ function changeCheckRecord_() {
 }
 // ③ 배포 직후 자동 점검 — 새 코드로 주요 기능을 한 바퀴 돌려 본다(토큰 0). PC 배포 후 mark-deployed와 「수정 반영」·「되돌리기」 단추 뒤에 자동 실행.
 const SYS_FEATURE_CHECK_NAME_ = '빠진 기능 감시(AI 도구·화면 연결)';
+// [2026-12-17] 배포 직후 점검이 구글 6분 한도를 넘겨 끊겨 12-08부터 결과가 안 남았다(12-17 직접 불러 370초에 끊김 — 이음매 줄 308개만 231초).
+//  항목마다 걸린 초를 남기고, 이음매 점검은 시작 뒤 200초까지만 본 뒤 나머지는 1분 뒤 한 번만 도는 예약 실행(deploySeamCont_)이 이어 보고 이 결과에 채운다.
+const DEPLOY_SEAM_STATE_ = 'DEPLOY_SEAM_STATE';
+const DEPLOY_SEAM_NAME_ = '소통 이음매(세무사님↔넥스↔도구↔개발자)';
 function deploySmoke_() {
-  const items = [];
+  const items = [], t0 = Date.now();
   const check = function (name, fn) {
-    try { const msg = fn(); items.push({ name: name, ok: !msg, msg: msg || '정상' }); }
-    catch (e) { items.push({ name: name, ok: false, msg: '오류: ' + String(e && e.message || e).slice(0, 160) }); }
+    const a = Date.now();
+    try { const msg = fn(); items.push({ name: name, ok: !msg, msg: msg || '정상', 초: Math.round((Date.now() - a) / 100) / 10 }); }
+    catch (e) { items.push({ name: name, ok: false, msg: '오류: ' + String(e && e.message || e).slice(0, 160), 초: Math.round((Date.now() - a) / 100) / 10 }); }
   };
   const asObj = function (r) { return r && r.getContent ? JSON.parse(r.getContent()) : r; };
   check('사건 목록', function () { const o = asObj(work_getCases({})); return o && Array.isArray(o.cases) ? '' : '사건 목록을 읽지 못함'; });
@@ -34016,17 +34021,57 @@ function deploySmoke_() {
   // [2026.10.22] 변경 점검표(보안·개인정보·비용·용량) — 세무사님 "1.2.번 만들고 일괄배포하라": 직전 배포와 비교해 늘었으면 ⚠(고장이 아니라 알려 드림)
   check(CHANGE_CHECK_NAME_, function () { return changeCheckRecord_().text; });
   // [2026.10.22] 소통 이음매 점검(Federation.js commSeamCheck_) — 세무사님 "시스템 변경시 소통점검이 보안점검처럼 항상 이루지도록" — 배포마다 자동
-  check('소통 이음매(세무사님↔넥스↔도구↔개발자)', function () {
+  let seamPending = false;
+  check(DEPLOY_SEAM_NAME_, function () {
     if (typeof commSeamCheck_ !== 'function') return 'Federation.js 소통 점검이 서버에 없음(clasp push 필요)';
-    const sc = commSeamCheck_();
-    return sc.ok ? '' : '끊긴 길 ' + sc.끊김.length + '개 — ' + sc.끊김.map(function (x) { return x.길 + ': ' + x.msg; }).join(' / ').slice(0, 400);
+    try { PropertiesService.getScriptProperties().deleteProperty(DEPLOY_SEAM_STATE_); } catch (e) {}
+    try { deployJobClearTrigger_('deploySeamCont_'); } catch (e) {}
+    const sc = commSeamCheck_({ deadline: t0 + 200000 });
+    const bad = sc.끊김.map(function (x) { return x.길 + ': ' + x.msg; });
+    if (sc.next >= 0) {
+      seamPending = true;
+      try { PropertiesService.getScriptProperties().setProperty(DEPLOY_SEAM_STATE_, JSON.stringify({ from: sc.next, total: sc.total, bad: bad.slice(0, 20).map(function (b) { return b.slice(0, 300); }), ts: t0, runs: 1 })); } catch (e) {}
+      try { deployJobTrigger_('deploySeamCont_', 60000); } catch (e) {}
+      return bad.length ? '끊긴 길 ' + bad.length + '개(앞 ' + sc.next + '/' + sc.total + '줄까지) — ' + bad.join(' / ').slice(0, 400) : '';
+    }
+    return sc.ok ? '' : '끊긴 길 ' + bad.length + '개 — ' + bad.join(' / ').slice(0, 400);
   });
+  if (seamPending) items.forEach(function (x) { if (x.name === DEPLOY_SEAM_NAME_ && x.ok) { x.msg = '앞부분 정상 — 나머지 줄은 1분 뒤 이어서 보고 이 칸에 채움'; x.pending = true; } });
   const ok = items.every(function (x) { return x.ok; });
-  const last = { at: Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm'), ts: Date.now(), ok: ok, items: items };
+  const last = { at: Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm'), ts: t0, ok: ok, items: items, 초: Math.round((Date.now() - t0) / 1000) };
   try { PropertiesService.getScriptProperties().setProperty('DEPLOY_CHECK_LAST', JSON.stringify(last)); } catch (e) {}
   // 빠진 기능 알림은 고장이 아니라 "알려 드림"이라 오류 기록(개선 루틴이 고치려 드는 곳)에는 남기지 않는다
   if (!ok) items.filter(function (x) { return !x.ok && x.name !== SYS_FEATURE_CHECK_NAME_ && x.name !== CHANGE_CHECK_NAME_; }).forEach(function (x) { try { ai_logBug({ entry: { kind: 'deploy', where: '배포 직후 점검 · ' + x.name, message: x.msg } }); } catch (e) {} });
   return { success: true, last: last };
+}
+// [2026-12-17] 배포 직후 점검의 이음매 나머지 줄 — 1분 뒤 한 번 도는 예약 실행. 5분까지 보고 다 못 보면 다시 1분 뒤로(최대 6번).
+//  다 보면 DEPLOY_CHECK_LAST의 이음매 칸·전체 ok를 고쳐 쓰고, 끊긴 길은 예전처럼 오류 기록(ai_logBug)에 남긴다.
+function deploySeamCont_() {
+  deployJobClearTrigger_('deploySeamCont_');
+  const props = PropertiesService.getScriptProperties();
+  let st = null; try { st = JSON.parse(props.getProperty(DEPLOY_SEAM_STATE_) || 'null'); } catch (e) {}
+  if (!st) return;
+  const sc = commSeamCheck_({ from: st.from, deadline: Date.now() + 300000 });
+  const bad = (st.bad || []).concat(sc.끊김.map(function (x) { return (x.길 + ': ' + x.msg).slice(0, 300); }));
+  if (sc.next >= 0 && (st.runs || 1) < 6) {
+    props.setProperty(DEPLOY_SEAM_STATE_, JSON.stringify({ from: sc.next, total: sc.total, bad: bad.slice(0, 20), ts: st.ts, runs: (st.runs || 1) + 1 }));
+    deployJobTrigger_('deploySeamCont_', 60000);
+    return;
+  }
+  props.deleteProperty(DEPLOY_SEAM_STATE_);
+  let last = null; try { last = JSON.parse(props.getProperty('DEPLOY_CHECK_LAST') || 'null'); } catch (e) {}
+  if (!last || last.ts !== st.ts) return; // 그사이 새 배포 점검이 결과를 새로 썼으면 건드리지 않음
+  const done = sc.next < 0;
+  (last.items || []).forEach(function (x) {
+    if (x.name !== DEPLOY_SEAM_NAME_) return;
+    x.pending = false;
+    x.ok = done && !bad.length;
+    x.msg = bad.length ? '끊긴 길 ' + bad.length + '개 — ' + bad.join(' / ').slice(0, 400) : (done ? '정상(이어서 본 줄 포함 ' + sc.total + '줄)' : '6번 이어 봐도 다 못 봄(' + sc.next + '/' + sc.total + '줄까지 정상)');
+  });
+  last.ok = (last.items || []).every(function (x) { return x.ok; });
+  last.seamDoneAt = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm');
+  try { props.setProperty('DEPLOY_CHECK_LAST', JSON.stringify(last)); } catch (e) {}
+  bad.forEach(function (b) { try { ai_logBug({ entry: { kind: 'deploy', where: '배포 직후 점검 · ' + DEPLOY_SEAM_NAME_, message: b } }); } catch (e) {} });
 }
 function deployCheckLast_() {
   let last = null;
