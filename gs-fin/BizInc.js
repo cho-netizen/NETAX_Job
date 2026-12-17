@@ -67,7 +67,7 @@ function biEstimate_(rev, e, B, P, notes, warn) {
   if (how === '단순') { out.소득금액 = sInc; out.줄 = [{ 이름: '단순경비율 필요경비' + (simple940 && rev > 40000000 ? '(4천만원까지 ' + sRate + '% · 넘는 부분 ' + sOver + '% — 고시 제4조)' : '(' + sRate + '%)'), 금액: sCost }, { 이름: '추계 소득금액(단순경비율)', 금액: sInc }]; }
   else {
     var main = Math.max(0, bvNum_(e.주요경비)), pay = Math.max(0, bvNum_(e.인건비)), kCost = biPct_(rev, kRate || 0, book ? 2 : 1);
-    var ded = Math.min(rev, main + pay + kCost), kInc = rev - ded, mult = book ? 3.4 : 2.8, cap = Math.floor(sInc * mult);
+    var ded = Math.min(rev, main + pay + kCost), kInc = rev - ded, mult = book ? 3.4 : 2.8, cap = Math.floor(sInc * mult + 1e-6); // [2026.12.17 양코 시험 사건 B3] 85,920,000 × 2.8 = 240,575,999.99…(소수 오차)로 1원 덜 나오던 것 — 작은 여유를 두고 원 미만 버림
     out.기준소득금액 = kInc; out.배율 = mult; out.배율소득금액 = sRate == null ? null : cap;
     out.소득금액 = sRate != null && kInc >= cap ? cap : kInc;
     out.줄 = [{ 이름: '주요경비(매입비용·임차료)', 금액: main }, { 이름: '인건비', 금액: pay }, { 이름: '수입금액 × 기준경비율 ' + kRate + '%' + (book ? ' × ½(복식부기의무자)' : ''), 금액: kCost }, { 이름: '기준소득금액(수입 − 공제 합계)', 금액: kInc }];

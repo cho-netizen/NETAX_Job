@@ -44,6 +44,11 @@ const TARGETS = {
 // [2026-12-03] 대상 서버에서 원본을 끌어오지 않을 이름 — 그 서버의 덮어쓰기 파일(readonly-overrides.txt)에 같은 이름을 따로 둔다.
 //  텔레그램 봇이 부르는 넥스 대화 기록(tg_convNote_ → 넥스 대화 저장 전체)·브리핑(brfBuild_)·오류 기록(tg_failLog_)은 job 서버 몫이라 관리 서버에 싣지 않는다.
 const STUBS = { 'gs-light': ['tg_convNote_', 'brfBuild_', 'tg_failLog_'] };
+// [2026-12-17 묶음 셋째 판 ㉢] 판정 서버는 세액 엔진 묶음을 받아 쓰지만 드라이브 예비 사본은 job 서버 몫 — 원본을 끌어오지 않고 빈 함수로(판정 서버에 드라이브 권한이 생기지 않게)
+const STUB_INLINE = { 'gs-judge': {
+  lazyBakSave_: 'function lazyBakSave_() { /* 판정 서버는 드라이브 예비 사본을 적지 않음(job 서버 몫) */ }',
+  lazyBakLoad_: 'function lazyBakLoad_() { return null; }'
+} };
 
 // 최상위 선언 하나 = 한 덩어리. 이 저장소 코드는 최상위 선언이 항상 줄 맨 앞에서 시작한다.
 const DECL_RE = /^(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(|^(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=/;
@@ -139,6 +144,7 @@ function build(target, ENTRIES, opts) {
     const n = queue.shift();
     if (need.has(n)) continue;
     if ((STUBS[target] || []).indexOf(n) !== -1) continue;
+    if (STUB_INLINE[target] && STUB_INLINE[target][n]) continue;
     const c = byName[n];
     if (!c) throw new Error('함수를 찾지 못함: ' + n);
     need.add(n);
@@ -158,6 +164,7 @@ function build(target, ENTRIES, opts) {
   //  ② 읽는 길 안의 쓰기(장부 고치기·잠금·파일 덮어쓰기·폴더 만들기·옛 기록 옮기기)는 같은 이름 함수를 맨 뒤에 다시 적어 「쓰지 않고 job 서버로 넘김」 오류로 바꾼다
   //     (한 파일 안에서 같은 이름 함수는 뒤의 것이 이긴다). 드라이브 권한도 읽기 전용이라 빠뜨린 쓰기가 있어도 구글이 막고 화면은 job 서버로 다시 묻는다.
   (STUBS[target] || []).forEach(function (n) { const ov = fs.readFileSync(path.join(ROOT, target, 'readonly-overrides.txt'), 'utf8'); if (ov.indexOf('function ' + n + '(') === -1) throw new Error('덮어쓰기 파일에 ' + n + '이 없음 — STUBS에 넣은 이름은 readonly-overrides.txt에 같은 이름을 둔다'); });
+  if (STUB_INLINE[target]) body += '\n\n' + Object.keys(STUB_INLINE[target]).map(function (n) { return STUB_INLINE[target][n]; }).join('\n');
   if (target === 'gs-light') {
     body = body.replace(/PropertiesService\.getScriptProperties\(\)/g, 'lightProps_()');
     body += '\n\n' + fs.readFileSync(path.join(ROOT, target, 'readonly-overrides.txt'), 'utf8').replace(/\s+$/, '');

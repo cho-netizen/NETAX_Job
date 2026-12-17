@@ -15,6 +15,54 @@
 // ============================================================
 var LAZY_TEXT_ = {};
 var LAZY_EXPORTS_ = {};
+// [2026-12-17 묶음 셋째 판 0단계] 묶음을 풀 때마다 어디서 받았나(캐시·job.netax.kr·드라이브 예비)·몇 ms·어느 함수가 불렀나를 오늘 칸에 셈
+//  (캐시 3일 — 입구 lazy_check가 보여 줌). 이 값으로 넥스·장부 묶음(3단계)을 할지 정한다.
+var LAZY_STAT_ = {};
+var LAZY_FIRST_ = {};
+function lazyStatKey_(d) { return 'lz_stat_' + Utilities.formatDate(d || new Date(), 'Asia/Seoul', 'yyyyMMdd'); }
+function lazyStatAdd_(mod, part) {
+  try {
+    var c = CacheService.getScriptCache(), k = lazyStatKey_(), o = {};
+    try { o = JSON.parse(c.get(k) || '{}') || {}; } catch (e) { o = {}; }
+    var m = o[mod] || (o[mod] = { n: 0, 캐시: 0, 받음: 0, 예비: 0, 글ms: 0, 풀기ms: 0, 부른것: {} });
+    m.n++; m[part.from] = (m[part.from] || 0) + 1; m.글ms += part.textMs || 0; m.풀기ms += part.evalMs || 0;
+    if (part.by) m.부른것[part.by] = (m.부른것[part.by] || 0) + 1;
+    var by = Object.keys(m.부른것); if (by.length > 40) { by.sort(function (a, b) { return m.부른것[a] - m.부른것[b]; }).slice(0, by.length - 40).forEach(function (x) { delete m.부른것[x]; }); }
+    c.put(k, JSON.stringify(o), 259200);
+  } catch (e) { /* 세기는 일을 막지 않음 */ }
+}
+function lazyStats_() {
+  var out = {}; try { var c = CacheService.getScriptCache(); [0, 1, 2].forEach(function (d) { var k = lazyStatKey_(new Date(Date.now() - d * 86400000)); var v = c.get(k); if (v) out[k.slice(8)] = JSON.parse(v); }); } catch (e) { out.오류 = String(e && e.message || e).slice(0, 120); }
+  return out;
+}
+// [2026-12-17 묶음 셋째 판 ㉢] 드라이브 예비 사본 — job.netax.kr(깃허브 페이지)이 멈추고 6시간 캐시도 비면 드라이브의 같은 글(지문 같을 때만)로 돈다.
+//  받아온 판이 바뀔 때 한 번 「_코드묶음예비」 폴더(NETAX 맨 위)에 적어 둔다.
+function lazyBakFolder_() {
+  var P = PropertiesService.getScriptProperties(), id = P.getProperty('LZ_BAK_DIR');
+  if (id) { try { return DriveApp.getFolderById(id); } catch (e) { /* 지워졌으면 다시 */ } }
+  var root = getNetaxRootFolder_(), it = root.getFoldersByName('_코드묶음예비');
+  var f = it.hasNext() ? it.next() : root.createFolder('_코드묶음예비');
+  P.setProperty('LZ_BAK_DIR', f.getId());
+  return f;
+}
+function lazyBakSave_(mod, m, txt) {
+  try {
+    var P = PropertiesService.getScriptProperties(), cur = String(P.getProperty('LZ_BAK_' + mod) || '');
+    if (cur.indexOf(m.h + '|') === 0) return;
+    var dir = lazyBakFolder_(), file = dir.createFile(m.f, txt, 'text/plain');
+    P.setProperty('LZ_BAK_' + mod, m.h + '|' + file.getId());
+    var old = cur.split('|')[1]; if (old) { try { DriveApp.getFileById(old).setTrashed(true); } catch (e) {} }
+  } catch (e) { /* 예비를 못 적어도 이번 실행은 그대로 */ }
+}
+function lazyBakLoad_(mod, m) {
+  try {
+    var cur = String(PropertiesService.getScriptProperties().getProperty('LZ_BAK_' + mod) || ''), p = cur.split('|');
+    if (p[0] !== m.h || !p[1]) return null;
+    var txt = DriveApp.getFileById(p[1]).getBlob().getDataAsString('UTF-8');
+    var h = lazyHex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, txt, Utilities.Charset.UTF_8));
+    return h === m.h ? txt : null;
+  } catch (e) { return null; }
+}
 
 function lazyOn_(mod) { return typeof LAZY_MODS_ !== 'undefined' && !!LAZY_MODS_ && !!LAZY_MODS_[mod]; }
 
@@ -28,7 +76,7 @@ function lazyHex_(bytes) {
 function lazyText_(mod) {
   if (LAZY_TEXT_[mod] != null) return LAZY_TEXT_[mod];
   if (!lazyOn_(mod)) throw new Error('코드 묶음 「' + mod + '」이 없음');
-  var m = LAZY_MODS_[mod], key = 'lz_' + m.h.slice(0, 20), txt = null, cache = null;
+  var m = LAZY_MODS_[mod], key = 'lz_' + m.h.slice(0, 20), txt = null, cache = null, t0 = Date.now(), from = '캐시';
   try { cache = CacheService.getScriptCache(); } catch (e) { cache = null; }
   if (cache) {
     try {
@@ -43,13 +91,21 @@ function lazyText_(mod) {
     } catch (e) { txt = null; }
   }
   if (txt == null) {
-    var res;
+    var res = null, why = '';
+    from = '받음';
     try { res = UrlFetchApp.fetch(LAZY_BASE_ + m.f, { muteHttpExceptions: true }); }
-    catch (e) { throw new Error('코드 묶음 「' + mod + '」을 받아오지 못함: ' + String(e && e.message || e).slice(0, 120)); }
-    if (res.getResponseCode() !== 200) throw new Error('코드 묶음 「' + mod + '」을 받아오지 못함(HTTP ' + res.getResponseCode() + ') — 배포 직후면 1~2분 뒤 다시');
-    txt = res.getContentText('UTF-8');
-    var h = lazyHex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, txt, Utilities.Charset.UTF_8));
-    if (h !== m.h) throw new Error('코드 묶음 「' + mod + '」의 지문이 서버에 적힌 것과 다름 — 실행하지 않음');
+    catch (e) { why = '코드 묶음 「' + mod + '」을 받아오지 못함: ' + String(e && e.message || e).slice(0, 120); }
+    if (res && res.getResponseCode() !== 200) { why = '코드 묶음 「' + mod + '」을 받아오지 못함(HTTP ' + res.getResponseCode() + ') — 배포 직후면 1~2분 뒤 다시'; res = null; }
+    if (res) {
+      txt = res.getContentText('UTF-8');
+      var h = lazyHex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, txt, Utilities.Charset.UTF_8));
+      if (h !== m.h) throw new Error('코드 묶음 「' + mod + '」의 지문이 서버에 적힌 것과 다름 — 실행하지 않음');
+      lazyBakSave_(mod, m, txt);
+    } else {
+      txt = lazyBakLoad_(mod, m); // ㉢ 드라이브 예비 사본(지문 같을 때만)
+      if (txt == null) throw new Error(why + ' · 드라이브 예비 사본도 없음');
+      from = '예비';
+    }
     if (cache) {
       try {
         var put = {}, CH = 30000, k = 0; // 한 칸 100KB 한도 — 글자 3바이트여도 넘지 않게 3만 자씩
@@ -60,16 +116,20 @@ function lazyText_(mod) {
     }
   }
   LAZY_TEXT_[mod] = txt;
+  LAZY_STAT_[mod] = { from: from, textMs: Date.now() - t0 };
   return txt;
 }
 
 // 코드 묶음(③·④) — 받아온 글은 「(function () { …원본… return {이름: 함수…}; })」 모양. 한 실행에 한 번만 푼다
 function lazyExports_(mod) {
   if (LAZY_EXPORTS_[mod]) return LAZY_EXPORTS_[mod];
-  var mk = (new Function('return ' + lazyText_(mod) + ';'))();
+  var src = lazyText_(mod), t1 = Date.now();
+  var mk = (new Function('return ' + src + ';'))();
   var ex = mk();
   if (!ex || typeof ex !== 'object') throw new Error('코드 묶음 「' + mod + '」을 풀지 못함');
   LAZY_EXPORTS_[mod] = ex;
+  var st = LAZY_STAT_[mod] || {};
+  lazyStatAdd_(mod, { from: st.from || '캐시', textMs: st.textMs || 0, evalMs: Date.now() - t1, by: LAZY_FIRST_[mod] || '' });
   return ex;
 }
 function lazyFn_(mod, name) {
@@ -77,7 +137,7 @@ function lazyFn_(mod, name) {
   if (typeof f !== 'function') throw new Error('코드 묶음 「' + mod + '」에 ' + name + '이(가) 없음');
   return f;
 }
-function lazyCall_(mod, name, self, args) { return lazyFn_(mod, name).apply(self, args); }
+function lazyCall_(mod, name, self, args) { if (!LAZY_EXPORTS_[mod] && !LAZY_FIRST_[mod]) LAZY_FIRST_[mod] = name; return lazyFn_(mod, name).apply(self, args); }
 
 // 엔진을 받아오지 못할 때 — 엔진이 내놓는 이름 그대로, 판정 서버(같은 원본 엔진 사본)에 물어 계산하는 대리
 function engineRemote_(why) {
@@ -117,6 +177,8 @@ function lazyCheckRun_(body) {
   // 배포 직후 점검 이음매 이어 보기(Code.js deploySeamCont_)가 어디까지 왔나·예약 실행이 걸려 있나
   try { out.이어보기 = JSON.parse(PropertiesService.getScriptProperties().getProperty('DEPLOY_SEAM_STATE') || 'null'); } catch (e) { out.이어보기 = '오류'; }
   try { out.예약 = ScriptApp.getProjectTriggers().map(function (t) { return t.getHandlerFunction(); }).filter(function (h) { return /deploy|Seam/i.test(h); }); } catch (e) { out.예약 = '오류: ' + String(e && e.message || e).slice(0, 120); }
+  out.쓰임 = lazyStats_(); // 0단계 — 날마다 묶음별 푼 횟수·어디서 받았나·글/풀기 ms·처음 부른 함수
+  try { var P0 = PropertiesService.getScriptProperties(); out.예비 = Object.keys(LAZY_MODS_ || {}).map(function (m) { return m + ':' + (String(P0.getProperty('LZ_BAK_' + m) || '').indexOf(LAZY_MODS_[m].h + '|') === 0 ? '있음' : '없음'); }).join(' '); } catch (e) {}
   out.걸린초 = (Date.now() - t0) / 1000;
   return out;
 }

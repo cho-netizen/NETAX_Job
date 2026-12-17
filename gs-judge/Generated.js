@@ -1,6 +1,6 @@
 // 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/*.js, 생성: tools/build-light.js
 // 조회 시작점: JUDGE_MORE_, jsonResponse
-// 포함한 최상위 선언 165개
+// 포함한 최상위 선언 166개
 
 // ============================================================
 // [2026.10.08] AI 세액계산 도구 → 세액계산 화면 엔진 일원화
@@ -12179,6 +12179,10 @@ var JUDGE_MORE_ = { '인적공제': judgeHeirPersonalDeduction_, '일괄공제':
 // ============================================================
 var LAZY_TEXT_ = {};
 
+// [2026-12-17 묶음 셋째 판 0단계] 묶음을 풀 때마다 어디서 받았나(캐시·job.netax.kr·드라이브 예비)·몇 ms·어느 함수가 불렀나를 오늘 칸에 셈
+//  (캐시 3일 — 입구 lazy_check가 보여 줌). 이 값으로 넥스·장부 묶음(3단계)을 할지 정한다.
+var LAZY_STAT_ = {};
+
 function lazyOn_(mod) { return typeof LAZY_MODS_ !== 'undefined' && !!LAZY_MODS_ && !!LAZY_MODS_[mod]; }
 
 function lazyHex_(bytes) {
@@ -12191,7 +12195,7 @@ function lazyHex_(bytes) {
 function lazyText_(mod) {
   if (LAZY_TEXT_[mod] != null) return LAZY_TEXT_[mod];
   if (!lazyOn_(mod)) throw new Error('코드 묶음 「' + mod + '」이 없음');
-  var m = LAZY_MODS_[mod], key = 'lz_' + m.h.slice(0, 20), txt = null, cache = null;
+  var m = LAZY_MODS_[mod], key = 'lz_' + m.h.slice(0, 20), txt = null, cache = null, t0 = Date.now(), from = '캐시';
   try { cache = CacheService.getScriptCache(); } catch (e) { cache = null; }
   if (cache) {
     try {
@@ -12206,13 +12210,21 @@ function lazyText_(mod) {
     } catch (e) { txt = null; }
   }
   if (txt == null) {
-    var res;
+    var res = null, why = '';
+    from = '받음';
     try { res = UrlFetchApp.fetch(LAZY_BASE_ + m.f, { muteHttpExceptions: true }); }
-    catch (e) { throw new Error('코드 묶음 「' + mod + '」을 받아오지 못함: ' + String(e && e.message || e).slice(0, 120)); }
-    if (res.getResponseCode() !== 200) throw new Error('코드 묶음 「' + mod + '」을 받아오지 못함(HTTP ' + res.getResponseCode() + ') — 배포 직후면 1~2분 뒤 다시');
-    txt = res.getContentText('UTF-8');
-    var h = lazyHex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, txt, Utilities.Charset.UTF_8));
-    if (h !== m.h) throw new Error('코드 묶음 「' + mod + '」의 지문이 서버에 적힌 것과 다름 — 실행하지 않음');
+    catch (e) { why = '코드 묶음 「' + mod + '」을 받아오지 못함: ' + String(e && e.message || e).slice(0, 120); }
+    if (res && res.getResponseCode() !== 200) { why = '코드 묶음 「' + mod + '」을 받아오지 못함(HTTP ' + res.getResponseCode() + ') — 배포 직후면 1~2분 뒤 다시'; res = null; }
+    if (res) {
+      txt = res.getContentText('UTF-8');
+      var h = lazyHex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, txt, Utilities.Charset.UTF_8));
+      if (h !== m.h) throw new Error('코드 묶음 「' + mod + '」의 지문이 서버에 적힌 것과 다름 — 실행하지 않음');
+      lazyBakSave_(mod, m, txt);
+    } else {
+      txt = lazyBakLoad_(mod, m); // ㉢ 드라이브 예비 사본(지문 같을 때만)
+      if (txt == null) throw new Error(why + ' · 드라이브 예비 사본도 없음');
+      from = '예비';
+    }
     if (cache) {
       try {
         var put = {}, CH = 30000, k = 0; // 한 칸 100KB 한도 — 글자 3바이트여도 넘지 않게 3만 자씩
@@ -12223,6 +12235,7 @@ function lazyText_(mod) {
     }
   }
   LAZY_TEXT_[mod] = txt;
+  LAZY_STAT_[mod] = { from: from, textMs: Date.now() - t0 };
   return txt;
 }
 
@@ -12234,3 +12247,6 @@ function engineRemote_(why) {
   });
   return w;
 }
+
+function lazyBakSave_() { /* 판정 서버는 드라이브 예비 사본을 적지 않음(job 서버 몫) */ }
+function lazyBakLoad_() { return null; }

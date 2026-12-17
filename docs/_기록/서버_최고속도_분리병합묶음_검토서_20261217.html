@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>job 서버 나누기·묶음 상세 검토서 (셋째 판, 2026-12-17)</title>
+<style>
+body{font-family:'Malgun Gothic','Apple SD Gothic Neo',sans-serif;max-width:1000px;margin:24px auto;padding:0 16px;color:#1d2433;line-height:1.65;font-size:15px}
+h1{font-size:22px;border-bottom:3px solid #1f3a68;padding-bottom:8px}h2{font-size:18px;color:#1f3a68;margin-top:34px;border-left:5px solid #1f3a68;padding-left:10px}h3{font-size:16px;margin-top:20px}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:14px}th,td{border:1px solid #c8cfdb;padding:6px 8px;text-align:left;vertical-align:top}
+th{background:#eef2f8}td.n{text-align:right;white-space:nowrap}
+.box{background:#f6f8fb;border:1px solid #d6dce6;border-radius:8px;padding:12px 16px;margin:12px 0}
+.warn{background:#fff6e5;border-color:#f0c36d}.good{background:#eef8ef;border-color:#9fd3a6}
+.up{color:#137333;font-weight:bold}.down{color:#b3261e;font-weight:bold}
+.wrap{overflow-x:auto}small{color:#5a6475}
+</style></head><body>
+<h1>job 서버 나누기·묶음 상세 검토서 <small>(셋째 판)</small></h1>
+<p><small>2026-12-17 · 세무사님 「합치기는 보류하고 JOB서버를 분리하거나 묶음처리하는 것을 보다 상세하게 검토하라」 · 검토만, 코드 안 고침 · 앞 판은 같은 폴더 _v1(첫째)·_v2(둘째, 합치기 견줌 — 보류)</small></p>
+
+<div class="box good"><b>한 줄 결론</b><br>
+· job 서버는 <b>여러 서버로 나누면(분리) 손해</b>입니다. 넘길 때마다 서버를 오가는 기다림이 생기고, 같은 장부를 두 곳에서 고치면 서로 덮어쓸 위험이 생깁니다. 게다가 구글이 주는 실행 시간은 서버마다가 아니라 <b>계정 하나에 하루 6시간</b>이라, 나눠도 몫이 늘지 않습니다.<br>
+· <b>묶음으로 빼는 것이 답</b>입니다. 쓸 때만 받아 job 안에서 돌리므로 오가는 기다림이 없습니다.<br>
+· 차례대로 빼면 job 서버 크기는 <b>6.47MB → 약 3.2MB → 약 1.7MB</b>로 줄고, 여는 시간은 <b>6.4초 → 약 3.8초 → 약 2.6초</b>가 됩니다(어림).<br>
+· 세무사님 일로는 이렇게 달라집니다: 사건 저장 <b>7초 → 약 4.4초(끝까지 하면 약 3.3초)</b>, 넥스 한 마디마다 서버를 여는 기다림 <b>26초 → 약 15초(끝까지 하면 약 11~13초)</b>.</div>
+
+<h2>1. job 서버가 느린 까닭 — 잰 값</h2>
+<ul>
+<li>구글 서버는 부를 때마다 올려 둔 코드 전체를 다시 엽니다. 오늘 잰 값으로는 <b>바닥 약 1.3초에 코드 1MB마다 약 0.79초</b>가 더해집니다. job 서버(6.47MB)를 여는 데 6.4초가 듭니다.</li>
+<li>오늘 아침 네 묶음(넥스 도구 설명표·세액 엔진·밤 점검·서류 읽기, 3.77MB)을 뺀 것이 실제로 빈 호출을 약 2.3초 줄였습니다(10.25 → 6.48MB). 위 어림과 맞습니다.</li>
+<li>job은 <b>세무사님 화면 저장, 넥스가 차례마다 부르는 것, 1분 틱이 모두 거치는 한 곳</b>이라, 여기서 줄인 1초가 거의 모든 일에 그대로 듣습니다.</li>
+</ul>
+
+<h2>2. job 서버 6.47MB 안에 무엇이 있나</h2>
+<div class="wrap"><table>
+<tr><th>하는 일</th><th>크기</th><th>누가 얼마나 자주 쓰나</th><th>묶음으로 뺄 수 있나</th></tr>
+<tr><td><b>사건처리·교차검증</b> (서류 → 계산기 칸, 상속·증여 사실 읽기, 가족 지도, 정답지 점검)</td><td class="n"><b>2.63MB</b></td><td>화면 「서류 읽기」·「이 사건 처리하자」, 넥스가 새 서류를 볼 때, 1분 틱이 <u>새 서류가 들어온 때만</u></td><td><b>예 — 가장 큰 몫.</b> 다만 시각 적기·사건 불러오기 같은 작은 공용 도우미(약 0.2MB, 바깥에서 201곳이 부름)는 남겨야 함 → 뺄 수 있는 것 약 2.43MB</td></tr>
+<tr><td><b>넥스 대화·지휘</b> (AI 부르기·지시문·도구 실행·넥스 일감·사건 지휘)</td><td class="n">1.11MB</td><td>넥스 차례마다 매번(하루 약 100번)</td><td>되지만 <b>넥스가 매번 풀어야 함</b> — 풀기 값을 재고 정함</td></tr>
+<tr><td><b>장부</b></td><td class="n">0.39MB</td><td>넥스 장부 도구(17일 485번)·화면 사실 탭</td><td>넥스와 같이 정함</td></tr>
+<tr><td><b>화면 저장·조회</b> (사건·고객·예약·할 일·달력·입구)</td><td class="n">0.51MB</td><td>화면에서 누를 때마다</td><td><b>남김</b>(입구·잠금·저장은 늘 필요)</td></tr>
+<tr><td><b>이음챗·텔레그램·알림·브리핑</b></td><td class="n">0.43MB</td><td>1분 틱이 매번</td><td><b>남김</b></td></tr>
+<tr><td><b>1분 틱·감시·정리</b></td><td class="n">0.19MB</td><td>매분</td><td><b>남김</b></td></tr>
+<tr><td><b>다른 서버 대리 파일</b> (판정·기장·묶음 이름표·양도코리아·홈택스·금융)</td><td class="n">0.34MB</td><td>그 서버를 부를 때</td><td>판정 대리 163KB·묶음 이름표 54KB·기장 대리 31KB는 <b>함수 이름 목록 한 줄로 줄이면 약 25KB</b>(빼는 것이 아니라 줄임)</td></tr>
+<tr><td><b>가끔 쓰는 것</b> (양도코리아 도구 67KB·정답지 점검 94KB·조정지역 31KB·상담 녹음 32KB·위임장 23KB·서식 판정 24KB·국세 신고서 20KB·근거 확인 34KB·개선 후보 보고서 등)</td><td class="n">약 0.6MB</td><td>하루 몇 번 이하</td><td><b>예</b></td></tr>
+<tr><td>그 밖(Code.js 안 자잘한 것)</td><td class="n">약 0.3MB</td><td>섞여 있음</td><td>하나씩 가려야 함</td></tr>
+</table></div>
+
+<h2>3. 나누기(분리)와 묶음 견주기</h2>
+<div class="wrap"><table>
+<tr><th></th><th>나누기 — 따로 서버로</th><th>묶음 — 쓸 때 받아 job 안에서</th></tr>
+<tr><td>job 여는 시간</td><td>줄어듦(같음)</td><td>줄어듦(같음)</td></tr>
+<tr><td>그 일을 쓸 때</td><td><span class="down">따로 선 서버를 여는 1.3~3초 + 오가기</span>. 그 서버가 다시 job에 물을 일이 있으면 <span class="down">+6.4초 더</span>(지금 기장 서버가 그렇게 16가지를 job에 되물음)</td><td><span class="up">받아 둔 묶음을 푸는 0.13~0.4초/MB</span>(오가기 없음). 6시간에 한 번은 job.netax.kr에서 새로 받음(+약 1초)</td></tr>
+<tr><td>장부·잠금·저장 값</td><td><span class="down">서버마다 따로</span> — 두 곳이 같은 장부를 고치면 서로 덮어씀. 넥스 도구는 장부·사건·드라이브를 다 건드려 떼기 어려움</td><td><span class="up">하나</span>(지금과 같음)</td></tr>
+<tr><td>구글 몫</td><td>실행 시간 하루 6시간·동시 실행 30개는 <b>계정마다</b>라 늘지 않음(구글 공식 안내 「Quotas are per user」)</td><td>같음</td></tr>
+<tr><td>올리는 일</td><td>서버가 늘어 「수정 반영」 단추 밖 수동 올리기가 늘어남</td><td>main을 먼저 올리고 job을 올리는 차례 하나(오늘 네 묶음과 같음)</td></tr>
+<tr><td><b>판단</b></td><td><b>안 함</b>(지금 있는 읽기 전용 관리 서버만 그대로)</td><td><b>이 길로</b></td></tr>
+</table></div>
+
+<h2>4. 묶음으로 빼는 차례와 세무사님 일에서 달라지는 것</h2>
+<div class="wrap"><table>
+<tr><th>단계</th><th>하는 것</th><th>job 크기</th><th>여는 시간(어림)</th><th>대신 생기는 것</th></tr>
+<tr><td>지금</td><td>—</td><td class="n">6.47MB</td><td class="n">6.4초</td><td>—</td></tr>
+<tr><td><b>0</b></td><td>재기 장치(묶음 풀기 시간·어느 일이 어느 묶음을 부르는지 하루치 기록)</td><td class="n">그대로</td><td class="n">그대로</td><td>—</td></tr>
+<tr><td><b>1</b></td><td>대리 파일 셋을 이름 목록으로 줄이기 + 가끔 쓰는 것 묶음</td><td class="n">약 5.6MB</td><td class="n">약 5.7초</td><td>가끔 쓰는 일 처음 부를 때 +0.1~0.3초</td></tr>
+<tr><td><b>2</b></td><td>사건처리·교차검증 묶음(공용 도우미는 남김)</td><td class="n">약 3.2MB</td><td class="n"><b>약 3.8초</b></td><td>서류 읽기·사건처리를 부를 때 +0.3~1초</td></tr>
+<tr><td><b>3</b> (0단계 잰 값 보고 정함)</td><td>넥스 대화·지휘·장부 묶음</td><td class="n">약 1.7MB</td><td class="n"><b>약 2.6초</b></td><td>넥스 차례마다 +0.2~0.6초</td></tr>
+</table></div>
+
+<h3>세무사님 일로 본 것</h3>
+<div class="wrap"><table>
+<tr><th>일</th><th>지금</th><th>2단계 뒤</th><th>3단계 뒤</th></tr>
+<tr><td>사건·고객 저장</td><td class="n">약 7초</td><td class="n"><b>약 4.4초</b></td><td class="n"><b>약 3.3초</b></td></tr>
+<tr><td>넥스 한 마디 — 서버 여는 기다림(보통 4번)</td><td class="n">약 26초</td><td class="n"><b>약 15초</b>(새 서류 볼 땐 +1초)</td><td class="n"><b>약 11~13초</b></td></tr>
+<tr><td>넥스 긴 일(열에 하나, 17번)</td><td class="n">약 109초</td><td class="n">약 65초</td><td class="n">약 48~55초</td></tr>
+<tr><td>넥스 한 마디 전체(보통)</td><td class="n">162초</td><td class="n">약 151초</td><td class="n">약 148초</td></tr>
+<tr><td>화면 「서류 읽기」</td><td class="n">여는 6.4초 + 일</td><td class="n">3.8초 + 풀기 0.3~1초 + 일</td><td class="n">같음</td></tr>
+<tr><td>금융거래 다시 셈 · 기장 서버의 job 되묻기</td><td class="n">job 6.4초 몫</td><td class="n">3.8초</td><td class="n">2.6초</td></tr>
+<tr><td>1분 틱 한 번(평균 75초)</td><td class="n">여는 6.4초 포함</td><td class="n">−2.6초</td><td class="n">−3.8초</td></tr>
+<tr><td>1분 틱 하루 실행 시간(778번)</td><td class="n">1,029분</td><td class="n">약 995분</td><td class="n">약 980분</td></tr>
+</table></div>
+<p><small>넥스 「보통 4번」·「긴 일 17번」은 지난 17일 넥스 일 218건의 차례 수(가운데·열에 아홉)에서. 저절로 이어 하기·텔레그램으로 시킨 넥스 일은 1분 틱 안에서 차례를 이어 돌아 여는 기다림이 처음 한 번뿐입니다.</small></p>
+
+<div class="box warn"><b>솔직히 말씀드릴 것</b><br>
+· <b>1분 틱의 실행 시간 문제(몫의 286%)는 묶음으로 풀리지 않습니다.</b> 한 번 75초 가운데 여는 시간은 6초뿐이라 3% 남짓 줄 뿐이고, 나머지는 틱 안에서 하는 일입니다. 이것은 「바뀐 것이 있을 때만 무거운 일을 하게」로 따로 고쳐야 합니다(둘째 판의 1분 틱 둘로 나누기).<br>
+· 실행 시간은 계정마다 하루 6시간이라, 틱을 관리 서버로 옮겨도 몫은 늘지 않습니다. 여는 시간만 줄어듭니다.<br>
+· 묶음을 푸는 값이 이 검토의 열쇠인데 아직 정확히 못 쟀습니다. 12-17 새벽 묶음 넷(274만 자)을 함께 푼 점검이 0.37초였고, 오늘 아침에는 같은 점검이 4.1~4.8초였습니다. 오늘 값에는 판정 서버를 오가는 약 3초가 섞여 있어, 묶음 푸는 몫만은 가르지 못했습니다. 그래서 <b>0단계 「재기 장치」부터</b> 넣습니다.<br>
+· 묶음은 job.netax.kr(깃허브 페이지)에서 받아옵니다. 그곳이 멈추고 6시간 캐시도 비면 그 묶음의 일이 오류가 됩니다. 세액 엔진만 판정 서버 사본으로 대신 돌아갑니다. 사건처리를 묶음으로 빼면 <b>예비 사본을 드라이브에 두는 길</b>을 함께 만들어야 합니다.<br>
+· 「어림」은 「바닥 1.3초 + 1MB당 0.79초」로 셈한 것입니다. 단계마다 운영에서 다시 재서 고쳐 적겠습니다.</div>
+
+<h2>5. 묶음으로 뺄 때 조심할 것</h2>
+<ul>
+<li><b>경계</b> — 사건처리 묶음 안 함수 가운데 201개를 바깥에서 부릅니다. 작은 공용 도우미 약 0.2MB는 job에 남기고, 큰 것만 이름표로 바꿉니다. 이름표는 처음 부를 때 묶음을 받아 풉니다(오늘 네 묶음과 같은 틀).</li>
+<li><b>직결 서버</b>(Cloud Run 서류 읽기) — 원본 파일을 그대로 읽으므로 영향이 없습니다.</li>
+<li><b>시험</b> — 묶음으로 뺀 뒤에도 같은 답이 나오는지 봅니다. 기존 시험 전부, 서류 읽기 실제 사건 하나, 넥스 도구 검문, 이음매 점검으로 확인합니다.</li>
+<li><b>올리는 차례</b> — main을 먼저 올려 job.netax.kr에 새 묶음이 뜬 뒤에 job 서버를 올립니다(오늘 쓴 장치 그대로).</li>
+<li><b>되돌리기</b> — 묶음 목록에서 그 묶음을 끄고 다시 올리면 원래대로 돌아갑니다.</li>
+</ul>
+
+<h2>6. 정할 것</h2>
+<ul>
+<li>㉠ 나누기는 하지 않고 묶음으로만 — <b>권장: 그대로</b></li>
+<li>㉡ 차례 0 → 1 → 2, 3단계(넥스·장부)는 0단계 잰 값을 보고 다시 여쭘 — <b>권장: 그대로</b></li>
+<li>㉢ 사건처리 묶음의 예비 사본을 드라이브에 둠 — <b>권장: 둠</b></li>
+<li>㉣ 1분 틱 「바뀐 것 있을 때만」은 따로 — <b>권장: 묶음과 함께 가되 따로 계획서</b></li>
+</ul>
+<p>정하시면 0~2단계 계획서(만드는 차례·시험·되돌리기·쓰는 무료 몫)를 올려 승인받고 만듭니다.</p>
+
+<h2>잰 방법</h2>
+<ul>
+<li>크기: 구글에 실제로 올라가는 파일만(.claspignore 뺌), main e620df5e 기준. 하는 일별 묶음은 함수 이름·파일 이름으로 가름.</li>
+<li>경계: 사건처리 묶음 후보 875개 선언 가운데 바깥 코드에서 이름이 나오는 것을 셈(201개).</li>
+<li>여는 시간: 오늘 05시대 빈 호출 6번 가운데값. 넥스 차례 수: 드라이브 「_AI대화기록/_넥스일감」 218건.</li>
+<li>구글 몫: developers.google.com/apps-script/guides/services/quotas — 「Triggers total runtime 6 hr / day」, 「Simultaneous executions per user 30」, 「Quotas are per user」.</li>
+<li>묶음 풀기: 운영 점검 입구(lazy_check) 12-17 새벽 0.37초 · 오늘 06시 4.1~4.8초(판정 서버 오가기 포함).</li>
+</ul>
+</body></html>

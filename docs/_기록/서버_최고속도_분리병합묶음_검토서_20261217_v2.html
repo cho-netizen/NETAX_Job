@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>서버 최고 속도 — 분리·병합·묶음 종합 검토서 (둘째 판, 2026-12-17)</title>
+<style>
+body{font-family:'Malgun Gothic','Apple SD Gothic Neo',sans-serif;max-width:1000px;margin:24px auto;padding:0 16px;color:#1d2433;line-height:1.65;font-size:15px}
+h1{font-size:22px;border-bottom:3px solid #1f3a68;padding-bottom:8px}h2{font-size:18px;color:#1f3a68;margin-top:34px;border-left:5px solid #1f3a68;padding-left:10px}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:14px}th,td{border:1px solid #c8cfdb;padding:6px 8px;text-align:left;vertical-align:top}
+th{background:#eef2f8}td.n{text-align:right;white-space:nowrap}
+.box{background:#f6f8fb;border:1px solid #d6dce6;border-radius:8px;padding:12px 16px;margin:12px 0}
+.warn{background:#fff6e5;border-color:#f0c36d}.good{background:#eef8ef;border-color:#9fd3a6}
+.up{color:#137333;font-weight:bold}.down{color:#b3261e;font-weight:bold}.same{color:#5a6475}
+.wrap{overflow-x:auto}small{color:#5a6475}
+</style></head><body>
+<h1>서버 최고 속도 — 분리·병합·묶음 종합 검토서 <small>(둘째 판)</small></h1>
+<p><small>2026-12-17 · 세무사님 「최고속도를 달성할 수 있는 방향으로 전체 서버의 분리 병합 묶음 방안을 종합적으로 검토하라」 → 「권장대로 했을때 어떻게 개선된다는 것인지 알 수가 없다. 그리고 비슷한 유형의 서버들을 병합하는 것은 고려하지 않았구나」 · 검토만, 코드 안 고침 · 첫째 판은 같은 폴더 _v1</small></p>
+
+<div class="box good"><b>한 줄 결론</b><br>
+· 세무사님이 가장 많이 기다리시는 곳은 <b>넥스에게 시킨 일</b>입니다. 넥스는 한 번 답하는 동안 job 서버를 보통 4번 여는데, 열 때마다 6.4초씩 기다립니다(보통 한 번에 약 26초).<br>
+· 그래서 <b>job 서버를 가볍게 하는 것</b>이 가장 크게 듣습니다. 넥스 한 번에 <b>7~29초</b>가 줄고, 저장 등 job을 부르는 모든 일이 1.7초씩 빨라집니다.<br>
+· 비슷한 서버 합치기는 넷을 견줬습니다. <b>관리+부가만 합칠 만합니다</b>(속도는 그대로, 관리만 쉬워짐). <b>기장+금융은 오히려 느려집니다.</b> 판정은 job 안으로 들이면 판정마다 약 2.5초 빨라지지만 쓰는 횟수가 적습니다.</div>
+
+<h2>1. 지금 세무사님 일이 걸리는 시간 — 오늘 운영에서 잰 값</h2>
+<p>job 서버에 실제로 일을 시켜 세 번씩 잰 가운데값, 그리고 지난 17일(11-27~12-16) 넥스 일 기록 218건입니다. 사건 저장처럼 자료가 바뀌는 일은 시험하지 않았고, 「서버 여는 시간 + 서버 안 일」로 셈했습니다.</p>
+<div class="wrap"><table>
+<tr><th>일</th><th>거치는 서버</th><th>지금 걸리는 시간</th><th>그 가운데 서버 여는 기다림</th></tr>
+<tr><td><b>넥스에게 한 마디</b>(보통)</td><td>화면 → 넥스 대화(클라우드) → job 서버를 차례마다 다시 부름(보통 4번 — 시작 1 + 차례 3)</td><td class="n">가운데 <b>162초</b></td><td class="n">약 <b>26초</b>(6.4초 × 4번)</td></tr>
+<tr><td>넥스에게 한 마디(긴 일, 열에 하나)</td><td>위와 같음, job 17번</td><td class="n">약 23분</td><td class="n">약 109초</td></tr>
+<tr><td>넥스 저절로 이어 하기(새 서류·고객 글)·텔레그램</td><td>job 1분 틱 안에서 차례를 이어 돎</td><td class="n">가운데 697초</td><td class="n">처음 한 번(6.4초)만</td></tr>
+<tr><td>사건 저장·고객 저장</td><td>화면 → job</td><td class="n">약 7초</td><td class="n">6.4초</td></tr>
+<tr><td>사건 목록 열기</td><td>화면 → 관리 서버</td><td class="n">약 3.3초</td><td class="n">2.0초</td></tr>
+<tr><td>오늘 할 일</td><td>화면 → 관리 서버</td><td class="n">약 8~9초</td><td class="n">2.0초(나머지 7초는 서버 안 일: 사건 목록 2.4·예약 2.3·개선요구 1.2초)</td></tr>
+<tr><td>판정 한 번(넥스·화면 판정 창)</td><td>job → 판정 서버</td><td class="n">job 일 + 약 3초</td><td class="n">판정 서버 2.7초</td></tr>
+<tr><td>금융거래 「지금 다시 셈」</td><td>화면 → job → 금융 서버</td><td class="n">8.5초 + 셈</td><td class="n">6.4 + 2.1초</td></tr>
+<tr><td>기장 진행판·위하고</td><td>화면·커넥터 → 기장 서버</td><td class="n">약 1.6초 + 일</td><td class="n">1.6초</td></tr>
+<tr><td>기장 서버가 텔레그램 보내기·고객관리 기록·금융 부르기</td><td>기장 → job (→ 금융)</td><td class="n">+6.4초(금융은 +8.5초)</td><td class="n">job 6.4초</td></tr>
+<tr><td>이음챗 글 주고받기</td><td>실시간 저장소</td><td class="n">0.2초</td><td class="n">없음</td></tr>
+<tr><td>텔레그램 짧은 명령(오늘 일정 등)</td><td>텔레그램 → 관리 서버</td><td class="n">약 3~5초</td><td class="n">2.0초</td></tr>
+<tr><td>1분마다 하는 알림·확인</td><td>job 1분 틱</td><td class="n">한 번 평균 75초 — 하루 1,440번 중 778번만 돎, 알림이 1~2분 밀림</td><td class="n">하루 약 83분</td></tr>
+</table></div>
+<p><small>서버 여는 시간(빈 호출 6번 가운데값): job 6.4 · 판정 2.7 · 금융 2.1 · 관리 2.0 · 기장 1.6 · 부가 1.5 · 세무관청 1.5 · 양도코리아 1.3초. 아무리 작아도 바닥 약 1.3초, 그 위로 1MB마다 약 0.75초.</small><br>
+<small>넥스 일 수: 최근 1주 하루 20~37번(평균 약 24번). 넥스가 가장 많이 쓴 도구: 파일 읽기 679 · 장부 485 · 조회 198 · 조문 171번(17일). 판정 도구는 25번뿐.</small></p>
+
+<h2>2. 방안마다 무엇이 얼마나 빨라지나</h2>
+<div class="wrap"><table>
+<tr><th>방안</th><th>바뀌는 것</th><th>세무사님 일에서</th><th>하루로 치면</th></tr>
+<tr><td><b>가. job 서버 가볍게</b><br><small>사건처리 코드 2.3MB를 묶음으로(6.48 → 약 4.2MB)</small></td><td>job 여는 시간 6.4 → 약 4.7초</td><td>
+· 넥스 한 마디: 162 → <span class="up">약 155초(−7초)</span>, 긴 일 −29초<br>
+· 저장마다 <span class="up">−1.7초</span><br>
+· 금융 다시 셈·기장의 job 부르기 <span class="up">−1.7초</span><br>
+· 서류 읽기 첫 번째만 묶음 받기 +0.3초</td><td>넥스 기다림 약 <b>3분</b> 줄어듦 · 1분 틱 실행 시간 하루 약 22분 줄어듦</td></tr>
+<tr><td><b>나. 1분 틱 둘로</b><br><small>가벼운 알림은 관리 서버, 무거운 일은 job에서 바뀐 것 있을 때만</small></td><td>알림이 매분 제때 · job을 매분 열지 않음</td><td>· 텔레그램 다시 알림·영수증 도착·이음챗 확인 1~2분 밀림 → <span class="up">1분 안</span><br>· 틱이 job을 덜 잡아 화면 저장이 덜 기다림</td><td>예약 실행 시간 하루 1,029분(몫의 286%) → 몫 안쪽 목표 <small>[얼마나 줄지는 틱 안 일마다 시간을 재 봐야 앎]</small></td></tr>
+<tr><td><b>다. 판정을 job 안으로</b><br><small>판정 묶음 1.79MB를 받아오기, 판정 서버는 예비</small></td><td>판정 서버 오가기 없어짐</td><td>판정 한 번 <span class="up">약 −2.5초</span>(넥스·화면 판정 창·기장)</td><td>하루 1~3번 쓰셔서 <b>하루 10초 안쪽</b></td></tr>
+<tr><td><b>라. 기장 서버가 텔레그램을 바로 보내기</b></td><td>기장 → job 오가기 없어짐</td><td>기장 알림마다 <span class="up">−6.4초</span></td><td>기장 알림 수만큼</td></tr>
+</table></div>
+
+<h2>3. 비슷한 서버 합치기 — 넷을 견줌</h2>
+<div class="wrap"><table>
+<tr><th>합칠 후보</th><th>비슷한 점</th><th>합치면 크기·여는 시간</th><th>속도</th><th>그 밖에 얻는 것·잃는 것</th><th>판단</th></tr>
+<tr><td><b>관리 + 부가</b></td><td>둘 다 화면 「읽기」를 job 대신 답함(목록·폴더·서식·메모)</td><td>0.46MB · 약 2.0초</td><td>목록 그대로 · 폴더·서식 보기 1.5 → 2.0초 <span class="down">(+0.5초)</span> · 로그인 확인을 6시간에 한 번만 job에 물음 <span class="up">(−6.4초 한 번)</span></td><td>올릴 곳·주소 하나 줄어듦. 앞으로 화면 읽기를 더 옮길 한 곳이 생김</td><td><b>합칠 만함</b><br><small>속도는 비김, 관리가 쉬워짐</small></td></tr>
+<tr><td><b>세무관청 + 양도코리아</b></td><td>둘 다 바깥 프로그램(커넥터·PC 손)에 줄 일감을 쌓아 두는 곳</td><td>0.04MB · 약 1.4초</td><td><span class="same">그대로</span></td><td>주소 하나 줄어듦. 세무사님이 12-11 「별도서버에 구축하라」로 따로 세우신 것</td><td><b>그대로 둠</b><br><small>얻는 속도 없음</small></td></tr>
+<tr><td><b>기장 + 금융</b></td><td>둘 다 기장·돈 다룸. 위하고 카드 엑셀은 기장 → job → 금융을 거침</td><td>1.57MB · 약 2.5초</td><td>기장 → 금융 오가기 없어짐 <span class="up">(−8.5초, 달에 몇 번)</span> · 그러나 기장 서버를 부르는 모든 일이 <span class="down">+0.9초</span> — 커넥터가 30초마다(하루 2,880번) 묻고 진행판도 자주 엶</td><td>금융의 4분 넘는 긴 셈이 기장 서버의 동시 실행 몫을 같이 씀</td><td><b>안 합침</b><br><small>자주 쓰는 쪽이 느려짐</small></td></tr>
+<tr><td><b>판정 → job</b></td><td>판정은 job·기장이 불러 씀</td><td>job 크기 그대로(묶음)</td><td>판정마다 <span class="up">−2.5초</span></td><td>판정 서버는 예비로 남음</td><td><b>할 만함</b><br><small>횟수가 적어 뒤로</small></td></tr>
+<tr><td>금융 → job</td><td>—</td><td>job 크기 그대로(묶음)</td><td>다시 셈 −2.1초</td><td>금융 긴 셈(최대 4분 30초)이 job의 실행 시간·동시 실행을 잡음 — job이 이미 몫을 넘김</td><td><b>안 함</b></td></tr>
+</table></div>
+
+<h2>4. 권장 순서 — 다 했을 때 세무사님 일</h2>
+<div class="wrap"><table>
+<tr><th>일</th><th>지금</th><th>가+나+다+라 뒤</th></tr>
+<tr><td>넥스에게 한 마디(보통)</td><td class="n">162초</td><td class="n"><b>약 155초</b> (판정 쓰면 −2.5초씩 더)</td></tr>
+<tr><td>넥스 긴 일(열에 하나)</td><td class="n">약 23분</td><td class="n"><b>약 22분 30초</b></td></tr>
+<tr><td>넥스 저절로 이어 하기</td><td class="n">697초</td><td class="n">약 695초 <small>(틱 안에서 이어 돌아 거의 그대로)</small></td></tr>
+<tr><td>사건 저장</td><td class="n">약 7초</td><td class="n"><b>약 5초</b></td></tr>
+<tr><td>사건 목록 · 오늘 할 일</td><td class="n">3.3 · 8~9초</td><td class="n">그대로 <small>(오늘 할 일은 서버 안 일 7초를 따로 줄여야 함)</small></td></tr>
+<tr><td>판정 한 번</td><td class="n">job + 약 3초</td><td class="n">job + 0.5초 안쪽</td></tr>
+<tr><td>금융 다시 셈</td><td class="n">8.5초 + 셈</td><td class="n">6.8초 + 셈</td></tr>
+<tr><td>1분마다 알림</td><td class="n">1~2분 밀림</td><td class="n"><b>1분 안</b></td></tr>
+<tr><td>예약 실행 시간</td><td class="n">하루 1,029분(286%)</td><td class="n">몫 안쪽 목표</td></tr>
+</table></div>
+<p>차례: <b>나(1분 틱) → 가(job 가볍게) → 라(기장 텔레그램) → 다(판정) → 관리+부가 합치기</b>.<br>
+1분 틱을 먼저 하는 까닭: 예약 실행 몫을 세 배 가까이 넘긴 채 쓰고 있어, 구글이 막으면 1분 틱·밤 점검·아침 브리핑·달력이 모두 멈춥니다.</p>
+<div class="box warn"><b>솔직히 말씀드릴 것</b><br>
+· 넥스 한 번이 162초 걸리는 대부분(약 130초)은 AI가 생각하는 시간과 도구가 일하는 시간입니다. 서버를 어떻게 나누고 합쳐도 그 몫은 줄지 않습니다. 서버 구조로 줄일 수 있는 것은 여는 기다림 26초 가운데 약 7초입니다.<br>
+· 오늘 할 일 8~9초 가운데 7초는 서버 안 일(사건 목록·예약 읽기)이라 서버 나누기와 상관없습니다.<br>
+· 「어림」 숫자는 「바닥 1.3초 + 1MB당 0.75초」로 셈한 것입니다. 하나씩 만들 때마다 다시 재서 고쳐 적겠습니다.<br>
+· 첫째 판의 「관리 서버 읽기마다 job에 한 번 더 묻는다」는 틀렸습니다. 코드를 다시 보니 화면마다 하루 한 번만 묻습니다. 그 「정할 것 ㉢」은 뺐습니다.</div>
+
+<h2>5. 정할 것</h2>
+<ul>
+<li>㉠ 차례 나 → 가 → 라 → 다 → 관리+부가 합치기 — <b>권장: 그대로</b></li>
+<li>㉡ 관리+부가 합치기 — <b>권장: 합침</b>(속도는 비김)</li>
+<li>㉢ 세무관청+양도코리아 — <b>권장: 그대로 둠</b>(12-11 정하신 대로, 얻는 속도 없음)</li>
+<li>㉣ 기장+금융 — <b>권장: 안 합침</b></li>
+</ul>
+<p>정하시면 차례마다 계획서(만드는 차례·시험·되돌리기·쓰는 무료 몫)를 올려 승인받고 만듭니다.</p>
+
+<h2>잰 방법</h2>
+<ul>
+<li>서버 여는 시간: 오늘 05시대, 여덟 서버를 빈 호출로 6번씩.</li>
+<li>job 일 시간: 오늘 06시대, 사건 목록·고객 목록·예약 목록·오늘 할 일·달력을 job에 직접 3번씩 시킨 가운데값(읽기만). 관리 서버 쪽은 「관리 서버 여는 2.0초 + 같은 일의 서버 안 시간」으로 셈.</li>
+<li>넥스: 드라이브 「_AI대화기록/_넥스일감」 218건(11-27~12-16)의 시작·끝 시각·차례 수·도구 이름.</li>
+<li>예약 실행 시간: 설정 › 시스템 관리 「📊 무료 몫」 카드(04:17).</li>
+<li>서버끼리 부르는 길: 저장소 코드에서 서버 주소를 쓰는 곳을 셈.</li>
+</ul>
+</body></html>

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-16 21:28 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-17 00:41 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -21118,7 +21118,10 @@ function nxMdOpenWindow(title, src, opts){
     });
     let left = Math.max(0, Number(o.basic) || 0);
     ord.forEach(function (a) { const u = Math.min(left, S[a.idx].other); left -= u; });
-    ord.forEach(function (a) { if (!(a.reds && a.reds.length)) return; const s = S[a.idx]; const u = Math.min(left, s.B); s.C = u; left -= u; });
+    // [2026.12.17 양코 시험 사건 Y6] 감면소득끼리는 감면율이 낮은 자산부터(같은 율이면 먼저 양도한 자산부터) — 위 basicOf_ 배분과 같은 차례(양도코리아와 같음)
+    const rateSum90_ = function (a) { return (a.reds || []).reduce(function (t, r) { return t + (Number(r.rate) || 0); }, 0); };
+    ord.slice().sort(function (a, b) { return (rateSum90_(a) - rateSum90_(b)) || 0; })
+      .forEach(function (a) { if (!(a.reds && a.reds.length)) return; const s = S[a.idx]; const u = Math.min(left, s.B); s.C = u; left -= u; });
     const reds = [];
     ord.forEach(function (a) {
       const s = S[a.idx];
@@ -21416,7 +21419,9 @@ function nxMdOpenWindow(title, src, opts){
       penalties.latePenalty = Math.max(0, penalties.latePenalty - old_ + lateSplitS_.total);
       if (penalties.납부지연가산세_상세) penalties.납부지연가산세_상세.사전이자분_1호 = lateSplitS_.total;
     }
-    const localIncomeTax = Math.round(calculatedTax * 0.1);
+    // [2026.12.17 양코 시험 사건 Y6] 지방세특례제한법 §167의2① — 개인지방소득세 감면은 소득세 감면액(§133 한도 뒤 최종 금액)의 100분의 10. 감면 전 세액의 10%에서 감면액 10%(원 미만 버림)를 뺀다 — 감면 뒤 세액에 10%를 곱하면 1원 어긋남(양도코리아와 같게)
+    const red167_ = Math.max(0, farmlandReduction + compensationReduction);
+    const localIncomeTax = red167_ > 0 ? Math.max(0, Math.round((calculatedTax + red167_) * 0.1) - Math.floor(red167_ * 0.1 + 1e-6)) : Math.round(calculatedTax * 0.1);
     const totalTax = Math.max(0, calculatedTax - pensionAccountCredit - eFilingCredit + core.conversionValuePenalty
       + penalties.unreportedPenalty + penalties.underreportedPenalty + penalties.latePenalty + localIncomeTax + pensionAccountClawback);
     return {
@@ -21804,6 +21809,27 @@ function nxMdOpenWindow(title, src, opts){
     });
     const errorOne = cores.find(function (c) { return c.error; });
     if (errorOne) return { error: txLabels_[errorOne.idx] + ': ' + errorOne.error };
+    // [2026.12.17 양코 시험 사건 Y6] 한 필지 보상금을 현금·채권으로 나눠 넣은 조각(또는 parcelGroup이 같은 조각)은 한 자산 — 장기보유특별공제(§95②)를 조각마다
+    //  원 미만 버리면 합이 1원씩 모자라 과세표준이 1원 커진다. 한 필지 양도차익 × 공제율로 한 번 버리고 남는 원은 가장 큰 조각에 얹는다(양도코리아와 같음).
+    (function () {
+      const g_ = {};
+      cores.forEach(function (c) {
+        const t = c.raw || {}; if (c.exempt || c.isUnregistered || !(c.longTermRate > 0)) return;
+        const k = t.parcelGroup ? 'p|' + t.parcelGroup : (['cash', 'bond', 'bond_3y', 'bond_5y'].indexOf(t.compensationType) !== -1 ? 'c|' + [t.assetType, t.acquisitionDate, t.transferDate, t.publicNoticeDate || ''].join('|') : null);
+        if (k) (g_[k] = g_[k] || []).push(c);
+      });
+      Object.keys(g_).forEach(function (k) {
+        const L = g_[k]; if (L.length < 2) return;
+        if (k.charAt(0) === 'c' && L.map(function (c) { return c.raw.compensationType; }).filter(function (v, i, a) { return a.indexOf(v) === i; }).length < 2) return;
+        const r = L[0].longTermRate;
+        if (L.some(function (c) { return c.longTermRate !== r || c.longTermDeductionAmount !== Math.floor(Math.max(0, c.taxableGain) * r + 1e-6); })) return;
+        const whole = Math.floor(L.reduce(function (t, c) { return t + Math.max(0, c.taxableGain); }, 0) * r + 1e-6);
+        const diff = whole - L.reduce(function (t, c) { return t + c.longTermDeductionAmount; }, 0);
+        if (!diff) return;
+        const big = L.reduce(function (m, c) { return c.taxableGain > m.taxableGain ? c : m; }, L[0]);
+        big.longTermDeductionAmount += diff; big.incomeAmount -= diff;
+      });
+    })();
     const lrErr_ = transactionsResolved.findIndex(function (t) { return t && t._장기임대감면_오류; }); // [2026.10.20 J30]
     if (lrErr_ !== -1) return { error: txLabels_[lrErr_] + ': ' + transactionsResolved[lrErr_]._장기임대감면_오류 };
 
@@ -22042,7 +22068,11 @@ function nxMdOpenWindow(title, src, opts){
       const incOf_ = function (c) { return Math.max(0, c.isPoolable ? (poolBucket_ ? (poolNet_[c.idx] || 0) : c.incomeAmount) : (nettedIncomeByIdx_[c.idx] !== undefined ? nettedIncomeByIdx_[c.idx] : c.incomeAmount)); };
       const ord_ = pooled.concat(shortTerm).sort(function (a, b) { return String((a.raw && a.raw.transferDate) || '').localeCompare(String((b.raw && b.raw.transferDate) || '')) || (a.idx - b.idx); });
       ord_.forEach(function (c) { const other = incOf_(c) * (1 - (redRatio_[c.idx] || 0)); const u = Math.min(left, other); basicOf_[c.idx] = u; left -= u; });
-      ord_.forEach(function (c) { if (!(c.idx in redRatio_)) return; const red = incOf_(c) * redRatio_[c.idx]; const u = Math.min(left, red); basicOf_[c.idx] += u; left -= u; });
+      // [2026.12.17 양코 시험 사건 Y6] §103②은 「감면소득금액 외」 먼저·그 안에서는 먼저 양도한 자산부터만 정하고 감면소득끼리의 차례는 정하지 않는다 —
+      //  같은 취지(감면을 덜 깎는 쪽)로 감면율이 낮은 자산부터 뺀다(같은 율이면 먼저 양도한 자산부터). 양도코리아도 이 차례(현금 보상 15% 몫에서 먼저) [법 글자에 차례 없음 — 양코와 같게]
+      const rateOf90_ = {}; red90Assets_.forEach(function (a) { rateOf90_[a.idx] = (a.reds || []).reduce(function (t, r) { return t + (Number(r.rate) || 0); }, 0); });
+      ord_.slice().sort(function (a, b) { return ((rateOf90_[a.idx] || 0) - (rateOf90_[b.idx] || 0)) || 0; })
+        .forEach(function (c) { if (!(c.idx in redRatio_)) return; const red = incOf_(c) * redRatio_[c.idx]; const u = Math.min(left, red); basicOf_[c.idx] += u; left -= u; });
     })();
     const basicPool_ = pooled.reduce(function (t, c) { return t + (basicOf_[c.idx] || 0); }, 0);
     const basicTotal_ = pooled.concat(shortTerm).reduce(function (t, c) { return t + (basicOf_[c.idx] || 0); }, 0);
@@ -22218,6 +22248,8 @@ function nxMdOpenWindow(title, src, opts){
       const groupShortTermTaxSum = g.items.reduce(function (s, it) { return s + it.shortTermTax; }, 0);
       const groupAltTax = progressiveTax(groupBaseSum, transferBracketsAt_(poolDate_)) + Math.round(groupBaseSum * g.surchargePct / 100);
       const groupTax = Math.max(groupShortTermTaxSum, groupAltTax);
+      const altWins_ = groupAltTax > groupShortTermTaxSum; // [2026.12.17 양코 시험 사건 Y11] 세율별 자산 표시 글에 어느 세율이 적용됐는지 남김
+      g.items.forEach(function (it) { it.altWins = altWins_; });
       // 합산 세액을 자산별 과세표준 비중으로 재배분한다(개별 세액은 참고용 표시일 뿐, 합계만 정확하면 됨).
       let allocated = 0;
       g.items.forEach(function (it, i) {
@@ -22277,7 +22309,9 @@ function nxMdOpenWindow(title, src, opts){
       });
       shortItems.forEach(function (it, i) {
         const inc = nettedIncomeByIdx_[it.c.idx] !== undefined ? nettedIncomeByIdx_[it.c.idx] : it.c.incomeAmount;
-        rateRows_.push({ idx: it.c.idx, 묶음: '단기', 소득금액: Math.round(inc), 기본공제: it.bd, 과세표준: it.base, 산출세액: shortResults[i], 세율: it.rate });
+        // [2026.12.17 양코 시험 사건 Y11] 단기 자산이 중과(기본세율 + 가산)와 견줘 중과 세액이 커서 그쪽이 적용되면(§104⑦·①8호 후단) 표시 글도 그렇게 — 예전엔 늘 「단기 · 세율」만 적어 세액과 어긋나 보였다
+        const alt_ = it.dualRateEligible && it.altWins;
+        rateRows_.push({ idx: it.c.idx, 묶음: alt_ ? '단기(중과 세율이 커서 중과 적용)' : '단기', 소득금액: Math.round(inc), 기본공제: it.bd, 과세표준: it.base, 산출세액: shortResults[i], 세율: it.rate, 중과적용: alt_ || undefined, 적용세율: alt_ ? '기본세율 + ' + it.surchargePct + '%p(단기 ' + Math.round(it.rate * 100) + '%보다 커서)' : undefined });
       });
       unregistered.forEach(function (c, i) {
         const inc = nettedIncomeByIdx_[c.idx] !== undefined ? nettedIncomeByIdx_[c.idx] : c.gainBeforeDeduction;
@@ -22482,7 +22516,10 @@ function nxMdOpenWindow(title, src, opts){
         합계: pn_.unreportedPenalty + pn_.underreportedPenalty + late_,
         안내: filingStatus === 'underreported' && !(ntUnderIn_ > 0) ? '과소신고한 농특세를 넣지 않아 본세 과소 비율로 추정(' + ntUnder_.toLocaleString('ko-KR') + '원)' : undefined };
     }
-    const localIncomeTax = Math.round(Math.max(0, totalCalculatedTax - priorTax107_) * 0.1); // [§107②] 이미 신고한 세액(⑰)을 뺀 몫에
+    // [2026.12.17 양코 시험 사건 Y6] 지방세특례제한법 §167의2① — 개인지방소득세 감면은 소득세 감면액(§133 한도 뒤 최종 금액)의 100분의 10. 감면 전 세액의 10%에서 감면액 10%(원 미만 버림)를 뺀다 — 감면 뒤 세액에 10%를 곱하면 1원 어긋남(양도코리아와 같게)
+    const red167m_ = Math.max(0, (Number(farmlandReductionTotal) || 0) + (Number(percentTaxReductionTotal) || 0) + (Number(compensationReductionTotal) || 0));
+    const localBase_ = Math.max(0, totalCalculatedTax - priorTax107_);
+    const localIncomeTax = red167m_ > 0 ? Math.max(0, Math.round((localBase_ + red167m_) * 0.1) - Math.floor(red167m_ * 0.1 + 1e-6)) : Math.round(localBase_ * 0.1); // [§107②] 이미 신고한 세액(⑰)을 뺀 몫에
     const grandTotal = Math.max(0, totalCalculatedTax - priorTax107_ - pensionAccountCreditTotal - eFilingCredit + conversionValuePenaltyTotal
       + penalties.unreportedPenalty + penalties.underreportedPenalty + penalties.latePenalty + localIncomeTax + pensionAccountClawbackTotal);
 
@@ -22789,8 +22826,8 @@ function nxMdOpenWindow(title, src, opts){
     }
 
     let pricePerSqm = BUILDING_BASE_PRICE_2026 * (structure.index / 100) * (use.index / 100) * (locationIndex / 100) * depreciationRate * adjustmentMultiplier;
-    pricePerSqm = Math.floor(pricePerSqm / 1000) * 1000;
-    const totalPrice = Math.floor(pricePerSqm * floorAreaSqm);
+    pricePerSqm = Math.floor(pricePerSqm / 1000 + 1e-9) * 1000;
+    const totalPrice = Math.floor(pricePerSqm * floorAreaSqm + 1e-6);
 
     return {
       입력값: {
@@ -22938,8 +22975,8 @@ function nxMdOpenWindow(title, src, opts){
     let adj = 1;
     if (taxType === 'inheritance_gift' && Number(o.adjustmentRate) > 0) adj = Number(o.adjustmentRate);
     let perSqm = base * (st.index / 100) * (use[1] / 100) * (locIdx / 100) * resid * adj;
-    perSqm = Math.floor(perSqm / 1000) * 1000;
-    const price = Math.floor(perSqm * Number(o.floorAreaSqm));
+    perSqm = Math.floor(perSqm / 1000 + 1e-9) * 1000;
+    const price = Math.floor(perSqm * Number(o.floorAreaSqm) + 1e-6);
     const res = {
       입력값: { 기준일: d, 구조: st.name, 구조지수: st.index, 잔가율그룹: G.group + '(내용연수 ' + G.life + '년, 최종잔가율 ' + G.final + ')', 용도번호: use[0], 용도: use[2], 용도지수: use[1], '공시지가_㎡당': Number(o.officialLandPricePerSqm), 위치지수: locIdx, 신축연도: builtYear, 경과연수별잔가율: resid, 신축가격기준액: base, 조정률: adj },
       적용고시: calcYear + '.1.1. 시행 국세청 건물 기준시가 고시',
@@ -22959,7 +22996,7 @@ function nxMdOpenWindow(title, src, opts){
     if (!rt.t[bKey]) { const lo = keys[0]; if (builtYear < lo) bKey = Object.keys(rt.t).find(function (k) { return /이전$/.test(k); }) || String(lo); }
     const rate = rt.t[bKey] && rt.t[bKey][acqKey];
     if (!(rate > 0)) return { error: '기준율 표에 신축연도 ' + builtYear + ' · 취득연도 ' + acqKey + ' 칸이 없습니다(신축연도가 취득연도보다 뒤이거나 표 밖).', 계산_2001년고시값: price };
-    const acqPrice = Math.floor(price * rate);
+    const acqPrice = Math.floor(price * rate + 1e-6); // [2026.12.17 양코 시험 사건 Y4-2] 소수 곱셈 오차(42,600,000 × 1.019 = 43,409,399.999…)로 1원 덜 나오던 것 — 작은 여유를 두고 원 미만 버림
     res.고시_2001년_기준시가 = price;
     res.기준율 = { 그룹: G01.group, 신축연도: bKey, 취득연도: acqKey, 율: rate };
     res.건물기준시가 = acqPrice;
@@ -26200,7 +26237,17 @@ function nxMdOpenWindow(title, src, opts){
       rate = 0.015; basis = '§15①6호(이혼에 따른 재산분할) — §11①2호 무상취득세율(3.5%)에서 중과기준세율(2%)을 뺀 1.5%';
       eduStandardRate = 0.035;
     } else if (acquisitionType === 'gift') {
-      if (propertyType === 'house' && p.isAdjustedAreaHighValueGift && !p.isExemptSpouseOrLinealGift) {
+      // [2026.12.17 양코 시험 사건 A4-b] §13의2②·시행령§28의6① 「취득 당시 법 제4조에 따른 시가표준액(지분·부속토지만 취득하면 전체 주택의 시가표준액)이 3억원 이상」 —
+      //  전체 주택 시가표준액(giftHouseStandardPriceValue)과 조정대상지역 여부(isAdjustedArea)를 주면 표시(isAdjustedAreaHighValueGift)를 믿지 않고 금액으로 가른다
+      //  (양도코리아는 사람이 고른 「3억원 이상」을 그대로 써 299,999,999원도 12%로 셈).
+      const ghSp_ = Number(p.giftHouseStandardPriceValue);
+      let highGift_ = !!p.isAdjustedAreaHighValueGift;
+      if (propertyType === 'house' && ghSp_ > 0 && p.isAdjustedArea !== undefined && p.isAdjustedArea !== null && p.isAdjustedArea !== '') {
+        const byLaw_ = !!p.isAdjustedArea && ghSp_ >= 300000000;
+        if (p.isAdjustedAreaHighValueGift !== undefined && !!p.isAdjustedAreaHighValueGift !== byLaw_) relatedPartyGateNote += ' 시행령§28의6① — 넣은 「조정대상지역 3억원 이상 주택」 표시(' + (p.isAdjustedAreaHighValueGift ? '해당' : '해당 아님') + ')와 달리 전체 주택 시가표준액 ' + ghSp_.toLocaleString('ko-KR') + '원·조정대상지역 ' + (p.isAdjustedArea ? '예' : '아니오') + '로 가려 ' + (byLaw_ ? '중과' : '중과 아님') + '으로 셈했습니다.';
+        highGift_ = byLaw_;
+      }
+      if (propertyType === 'house' && highGift_ && !p.isExemptSpouseOrLinealGift) {
         rate = 0.12; basis = '§13의2②·시행령§28의6①(조정대상지역 내 시가표준액 3억원 이상 주택 무상취득 중과) — 4%+8%=12%';
         eduMode = 'naMok';
       } else {
@@ -26568,6 +26615,18 @@ function nxMdOpenWindow(title, src, opts){
         ratio = 0.60; ratioNote = '시행령§109①2호본문 — 공정시장가액비율 60%';
       }
       taxBase = Math.round(standardPriceValue * ratio);
+      // [2026.12.17 양코 시험 사건 C1 — 법령 원문 대조] 지방세법 §110③(2023.3.14 신설, 부칙 2024.1.1 시행) 과세표준상한액
+      //  = 직전 연도 해당 주택의 과세표준 상당액 + (올해 시가표준액으로 산정한 과세표준 × 과세표준상한율)
+      //  시행령 §109의2① 직전 과세표준 상당액 = 직전 연도 시가표준액 × 과세기준일 현재 그 주택의 공정시장가액비율(직전 시가표준액이 없으면 올해 값)
+      //  ② 과세표준상한율 100분의 5. 직전 시가표준액(priorYearStandardPriceValue)을 넣었을 때만 판정.
+      const priorSp_ = Number(p.priorYearStandardPriceValue);
+      if (ptYear_ >= 2024 && priorSp_ > 0) {
+        const capBase_ = Math.round(priorSp_ * ratio) + Math.round(taxBase * 0.05);
+        if (taxBase > capBase_) {
+          ratioNote += ' / §110③·시행령§109의2(과세표준상한) — 직전 시가표준액 ' + priorSp_ + '원×' + Math.round(ratio * 100) + '% + 올해 과세표준 ' + taxBase + '원×5% = ' + capBase_ + '원으로 과세표준 상한';
+          taxBase = capBase_;
+        }
+      }
     } else {
       taxBase = Math.round(standardPriceValue * 0.70); ratioNote = '시행령§109①1호(토지·건축물) — 공정시장가액비율 70%';
     }
@@ -26649,12 +26708,23 @@ function nxMdOpenWindow(title, src, opts){
     }
 
     const eduTax = Math.round(finalTax * 0.20);
+    // [2026.12.17 양코 시험 사건 C — 법령 원문 대조] 지방세법 §112① 재산세 도시지역분 = 토지등의 과세표준 × 1천분의 1.4(②조례로 1천분의 2.3 이하),
+    //  도시지역 중 지방의회 의결로 고시한 지역 안의 토지·건축물·주택만 — 그 지역인지는 사건 주소로 정해 isUrbanAreaSurtax로 넣음. 지방교육세 과세표준에서는 뺌(§151①6호 괄호)
+    let urbanTax = 0, urbanRate = 0;
+    if (p.isUrbanAreaSurtax && !isShipOrAircraft) {
+      urbanRate = Number(p.urbanAreaRate) > 0 ? Math.min(Number(p.urbanAreaRate), 0.0023) : 0.0014;
+      urbanTax = Math.round(taxBase * urbanRate);
+    }
 
     const result = {
-      시가표준액: standardPriceValue, 과세표준: taxBase, 산출세액: tax, 지방교육세: eduTax, 납부세액_합계: finalTax + eduTax,
+      시가표준액: standardPriceValue, 과세표준: taxBase, 산출세액: tax, 지방교육세: eduTax, 납부세액_합계: finalTax + eduTax + urbanTax,
       적용근거: ratioNote + ' / ' + basis + capNote,
-      안내: '지방교육세(§151①6호 — 재산세액의 20%, 재산세 도시지역분은 제외)를 함께 계산했습니다. 재산세 도시지역분(§112, 지방의회 의결로 고시한 지역에서 조례에 따라 과세표준×최대 0.23%를 추가 부과할 수 있음)과 농어촌특별세(감면을 받는 경우에만 그 감면세액의 20%로 부과, §5①1호 — 이 도구는 지방세특례제한법상 감면 여부를 판단하지 않아 미포함)는 이 도구에 포함되지 않습니다. 토지가 종합합산·별도합산·분리과세 중 어디에 해당하는지는 실제 이용현황에 대한 사실판단이 필요하므로(§106①) 그 판정 자체는 이 도구가 대신하지 않습니다.' + reliefNote
+      안내: '지방교육세(§151①6호 — 재산세액의 20%, 재산세 도시지역분은 제외)를 함께 계산했습니다. 재산세 도시지역분(§112①, 도시지역 중 지방의회 의결로 고시한 지역 — 과세표준×0.14%, 조례로 0.23%까지)은 ' + (urbanTax > 0 ? '납부세액_합계에 넣었습니다' : '그 지역 물건이면 isUrbanAreaSurtax를 넣어야 셉니다') + '. 농어촌특별세(감면을 받는 경우에만 그 감면세액의 20%로 부과, §5①1호 — 이 도구는 지방세특례제한법상 감면 여부를 판단하지 않아 미포함)는 이 도구에 포함되지 않습니다. 토지가 종합합산·별도합산·분리과세 중 어디에 해당하는지는 실제 이용현황에 대한 사실판단이 필요하므로(§106①) 그 판정 자체는 이 도구가 대신하지 않습니다.' + reliefNote
     };
+    if (urbanTax > 0) {
+      result.재산세_도시지역분 = urbanTax;
+      result.적용근거 += ' / §112①(재산세 도시지역분) 과세표준×' + Math.round(urbanRate * 10000) / 10 + '/1,000';
+    }
     if (finalTax !== tax) {
       result.감면전_재산세_산출세액 = tax;
       result.재산세_감면세액 = tax - finalTax;
@@ -32388,7 +32458,7 @@ function nxMdOpenWindow(title, src, opts){
     if (!special) {
       const iv = r.입력값 || {};
       formCheckPush_(L, F, '전체 양도차익', '전체 양도차익 = ⑪ 양도가액 − ⑫ 취득가액 − ⑬ 토지초과이득세 − ⑭ 기타 필요경비', r.양도차익, (Number(iv.양도가액) || 0) - (Number(iv.취득가액) || 0) - (Number(iv.필요경비) || 0));
-      formCheckPush_(L, F, '⑯', '장기보유특별공제 = ⑮ 과세대상 양도차익 × 공제율', r.장기보유특별공제액, Math.floor(Number(r.과세대상양도차익) * Number(r.장기보유특별공제율) + 1e-6));
+      formCheckPush_(L, F, '⑯', '장기보유특별공제 = ⑮ 과세대상 양도차익 × 공제율', r.장기보유특별공제액, Math.floor(Math.max(0, Number(r.과세대상양도차익)) * Number(r.장기보유특별공제율) + 1e-6)); // [2026.12.17 양코 시험 사건 Y11] 차손(⑮ < 0)이면 공제 0 — 계산기와 같게(서식검산 헛경고 막음)
     }
     formCheckPush_(L, F, '⑱', '양도소득금액 = ⑮ − ⑯', r.양도소득금액, Number(r.과세대상양도차익) - Number(r.장기보유특별공제액));
     formCheckPush_(L, '별지 제84호', '⑧', '과세표준 = ④ 양도소득금액 − ⑦ 기본공제(⑤⑥ 없을 때)', r.과세표준, Math.max(0, Number(r.양도소득금액) - Number(r.기본공제)));
@@ -43218,7 +43288,7 @@ function trRateDetailRowsDomestic_(r, assets){
     if (!byCode[code]){ byCode[code] = { inc: 0, bd: 0, base: 0, tax: 0, prog: false, klass: '', rates: {} }; order.push(code); }
     const g = byCode[code];
     g.inc += Number(row.소득금액) || 0; g.bd += Number(row.기본공제) || 0; g.base += Number(row.과세표준) || 0; g.tax += Number(row.산출세액) || 0;
-    if (row.묶음 === '누진'){ g.prog = true; if (row.세율묶음) g.klass = row.세율묶음; } else g.rates[String(row.세율)] = true;
+    if (row.묶음 === '누진'){ g.prog = true; if (row.세율묶음) g.klass = row.세율묶음; } else if (row.중과적용) g.prog = true; else g.rates[String(row.세율)] = true; // [2026.12.17 양코 Y11] 단기 자산이 중과(기본세율+가산)로 셈해졌으면 단일세율 칸에 단기율을 적지 않음
   });
   order.sort(function(x, y){ return Number(x) - Number(y); });
   const use1 = !!(r.비교과세_104조5항 && r.비교과세_104조5항.적용 === '1호'); // §104⑤1호 채택 해 — 산출세액이 하나라 합계에만(84호 작성방법 8)
@@ -65580,7 +65650,7 @@ function biEstimate_(rev, e, B, P, notes, warn) {
   if (how === '단순') { out.소득금액 = sInc; out.줄 = [{ 이름: '단순경비율 필요경비' + (simple940 && rev > 40000000 ? '(4천만원까지 ' + sRate + '% · 넘는 부분 ' + sOver + '% — 고시 제4조)' : '(' + sRate + '%)'), 금액: sCost }, { 이름: '추계 소득금액(단순경비율)', 금액: sInc }]; }
   else {
     var main = Math.max(0, bvNum_(e.주요경비)), pay = Math.max(0, bvNum_(e.인건비)), kCost = biPct_(rev, kRate || 0, book ? 2 : 1);
-    var ded = Math.min(rev, main + pay + kCost), kInc = rev - ded, mult = book ? 3.4 : 2.8, cap = Math.floor(sInc * mult);
+    var ded = Math.min(rev, main + pay + kCost), kInc = rev - ded, mult = book ? 3.4 : 2.8, cap = Math.floor(sInc * mult + 1e-6); // [2026.12.17 양코 시험 사건 B3] 85,920,000 × 2.8 = 240,575,999.99…(소수 오차)로 1원 덜 나오던 것 — 작은 여유를 두고 원 미만 버림
     out.기준소득금액 = kInc; out.배율 = mult; out.배율소득금액 = sRate == null ? null : cap;
     out.소득금액 = sRate != null && kInc >= cap ? cap : kInc;
     out.줄 = [{ 이름: '주요경비(매입비용·임차료)', 금액: main }, { 이름: '인건비', 금액: pay }, { 이름: '수입금액 × 기준경비율 ' + kRate + '%' + (book ? ' × ½(복식부기의무자)' : ''), 금액: kCost }, { 이름: '기준소득금액(수입 − 공제 합계)', 금액: kInc }];
@@ -67119,6 +67189,13 @@ function bjOneHouseRatio_(price, y) { y = Number(y) || 2026; if (y < 2022) retur
 function bjAgeRate_(a) { a = Number(a) || 0; return a >= 70 ? 40 : a >= 65 ? 30 : a >= 60 ? 20 : 0; } // §9⑥
 function bjHoldRate_(h) { h = Number(h) || 0; return h >= 15 ? 50 : h >= 10 ? 40 : h >= 5 ? 20 : 0; } // §9⑧
 
+// 재산세 부과액을 비워 둔 주택의 재산세(잠정) — 지방세법 §111①3호 표준세율. 과세표준은 공시가격 × 공정시장가액비율이되
+//  §110③·시행령 §109의2(2024년부터) 과세표준상한 = 직전 공시가격 × 올해 공정비율 + 올해 과세표준 × 100분의 5 를 넘지 못함(2026.12.17 양코 시험 C1)
+function bjPtGuess_(p, ratio, prev, y) {
+  var base = Math.round(Math.max(0, Number(p) || 0) * ratio / 100);
+  if ((Number(y) || 0) >= 2024 && Number(prev) > 0) base = Math.min(base, Math.round(Number(prev) * ratio / 100) + Math.round(base * 0.05));
+  return bjFl_(bjProg_(base, BJ_PT_HOUSE_));
+}
 // 주택분 한 해 셈(해당 연도·직전 연도 모두 이 함수) — 서식 35호 (1)(2)
 function bjHouseYear_(H, o) {
   // H: [{공시, 재산세율(%), 특례, 제외}], o: {연도, 납세자, 일세대, 나이, 보유, 주택수, 재산세(부과·상당), 직전}
@@ -67177,7 +67254,7 @@ function bjCore_(i) {
   var house = null;
   if (H.some(function (h) { return h.공시 > 0; })) {
     var cur = H.filter(function (h) { return h.공시 > 0; }).map(function (h) { return { 공시: h.공시, 재산세율: h.재산세율, 특례: h.특례 }; });
-    var ptGuess = hPtMissing ? H.reduce(function (s, h) { return s + (h.부과 > 0 ? h.부과 : bjFl_(bjProg_(h.공시 * h.재산세율 / 100, BJ_PT_HOUSE_))); }, 0) : hPt;
+    var ptGuess = hPtMissing ? H.reduce(function (s, h) { return s + (h.부과 > 0 ? h.부과 : bjPtGuess_(h.공시, h.재산세율, h.직전공시, y)); }, 0) : hPt;
     if (hPtMissing) note.push('주택분 재산세 부과액이 빈 주택은 표준세율로 셈한 재산세(잠정)로 공제했습니다 — 7·9월 재산세 고지서의 주택분 금액(지방교육세·도시지역분 빼고)을 넣으세요(서식 32호 작성방법 16)');
     house = bjHouseYear_(cur, { 연도: y, 납세자: who, 일세대: one, 나이: i.나이, 보유: i.보유연수, 주택수: cnt, 재산세: ptGuess });
     house.재산세잠정 = hPtMissing;
@@ -67364,7 +67441,9 @@ function bjMain_(i) {
   // 각자 — 지분만큼 나눠 두 사람
   function part(pct, mine) {
     var B = mine ? clone(i) : { 연도: i.연도, 납세자: '개인' }; delete B.공동명의1주택; B.일세대일주택 = false; B.주택수 = 1;
-    B.주택 = [{ 이름: (h0.이름 || '주택') + ' 지분 ' + pct + '%', 공시가격: Math.floor(whole * pct / 100), 재산세부과액: Math.floor(n(h0.재산세부과액) * pct / 100),
+    // 재산세는 집 전체로 셈해 지분만큼(공동소유 주택 — 종부 시행령 §4의3①의 「재산세로 부과된 세액」) — 부과액을 비우면 집 전체 잠정 재산세 × 지분(2026.12.17 양코 시험 C3-a)
+    var wholePt = n(h0.재산세부과액) > 0 ? n(h0.재산세부과액) : bjPtGuess_(whole, pr, wholePrev, y);
+    B.주택 = [{ 이름: (h0.이름 || '주택') + ' 지분 ' + pct + '%', 공시가격: Math.floor(whole * pct / 100), 재산세부과액: Math.floor(wholePt * pct / 100),
       재산세공정비율: pr, 직전공시가격: wholePrev ? Math.floor(wholePrev * pct / 100) : '', 직전재산세공정비율: prPrev }];
     if (B.직전) { B.직전 = clone(B.직전); delete B.직전.주택총세액상당액; }
     return bjCore_(B);
@@ -67388,6 +67467,7 @@ function bjMain_(i) {
     T.두사람합계 = true;
   }
   R.공동명의비교 = cmp;
+  if (!(n(h0.재산세부과액) > 0)) R.메모.push('재산세 부과액을 비워 두어 각자 과세 쪽 공제할 재산세는 집 전체 재산세(잠정 — 공시가격 × 1세대1주택 공정비율, 직전 공시가격이 있으면 지방세법 §110③ 과세표준상한까지)를 지분으로 나눠 셈했습니다 — 9월 재산세 고지서 금액(집 전체)을 넣으면 그 값으로 다시 셈합니다.');
   return R;
 }
 
