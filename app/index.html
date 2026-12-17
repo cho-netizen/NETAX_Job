@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-17 06:35 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-17 06:52 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -69278,23 +69278,51 @@ function bizAdjCalc(i) {
   function ecCaseName_(id){ return (EC_.data && EC_.data.caseNames && EC_.data.caseNames[id]) || ''; }
   // [2026-12-02] 넥스 옆 창이 따라갈 사건(aichat.html nxAiScreenCaseId_가 읽음) — 열린 방의 진행 사건이 하나면 그 사건,
   //  둘 이상이면 세무사님이 꼬리표로 고른 사건만, 새 문의·사건 없는 방·방을 닫은 목록 화면은 ''(일반 대화)
-  function ecScreenCaseId_(){
-    if (!EC_.pid && EC_.nxHold) return EC_.nxHold; // [2026-12-03] 넥스에서 이음챗 방이 없는 사건을 고르셨을 때 — 방을 닫은 채 넥스는 그 사건에 둔다(일반 대화로 되돌리지 않게)
-    var d = EC_.data, w = ecEl_('ecWrap');
-    if (!d || !d.room || d.room.pid !== EC_.pid || !w) return '';
-    if (w.classList.contains('narrow') && !w.classList.contains('open')) return '';
-    var cs = d.cases || [];
-    if (cs.length === 1) return cs[0].id;
-    var pick = EC_.nxCase && EC_.nxCase[EC_.pid];
-    if (pick && cs.some(function(c){ return c.id === pick; })) return pick;
-    // [2026-12-03 세무사님 「이음챗을 변경해도 넥스창이 따라오지 않는가?」] 전에는 사건이 둘 이상이면 일반 대화로 갔다 —
-    //  넥스가 이미 그 고객 사건 대화에 있으면 그대로, 아니면 가장 최근에 쓴 사건 대화(aichat.html nxAiCaseHint_). 꼬리표로 바꾸는 것은 그대로
-    if (cs.length > 1 && typeof window.nxAiCaseHint_ === 'function'){
-      var h = window.nxAiCaseHint_(cs.map(function(c){ return c.id; }));
-      if (h){ EC_.nxCase = EC_.nxCase || {}; EC_.nxCase[EC_.pid] = h; return h; }
-    }
-    return '';
+  // [2026-12-17 세무사님 「왜 이음챗과 넥스창 자동연결이 자꾸 끊기나?」 → 「제발 제대로 고쳐라 한두번이 아니잖아」]
+  //  원인: 방↔사건 잇기를 어디에도 기억하지 않고 1.5초마다 짐작했고, 짐작이 안 서면(방을 닫음·좁은 화면 목록·방을 여는 중·
+  //  보류/완료 사건·다른 역할로만 걸린 사건) 넥스를 일반 대화로 끌고 갔다. 이제:
+  //   ① null = 「모름 — 넥스 대화를 그대로 둔다」(방을 닫았거나 목록만 보이거나 방을 여는 중). '' = 이 방은 이을 사건이 없음(일반 대화).
+  //   ② 꼬리표·넥스에서 고른 사건은 방마다 이 기기에 기억(nxEumNxCase) — 새로 고쳐도 그대로.
+  //   ③ 진행 사건(주 고객)이 없으면 그분이 다른 역할로 걸린 진행 사건 → 그분의 보류·완료 사건(가장 최근) 차례로 잇는다.
+  var EC_NXKEY_ = 'nxEumNxCase';
+  function ecNxLoad_(){ if (EC_.nxCase) return EC_.nxCase; try { EC_.nxCase = JSON.parse(localStorage.getItem(EC_NXKEY_) || '{}') || {}; } catch (e) { EC_.nxCase = {}; } return EC_.nxCase; }
+  function ecNxPick_(pid, cid){ if (!pid) return; var m = ecNxLoad_(); if (cid) m[pid] = String(cid); else delete m[pid]; try { localStorage.setItem(EC_NXKEY_, JSON.stringify(m)); } catch (e) {} }
+  // 이 방이 넥스와 이을 수 있는 사건들 — kind: own(주 고객 진행) · other(다른 역할 진행) · hold(보류) · done(완료)
+  function ecNxCands_(d){
+    var out = [], seen = {};
+    var add = function(id, name, kind){ id = String(id || ''); if (!id || seen[id]) return; seen[id] = 1; out.push({ id: id, name: name || ecCaseName_(id) || '', kind: kind }); };
+    (d.cases || []).forEach(function(c){ add(c.id, c.name, 'own'); });
+    (d.others || []).forEach(function(c){ add(c.id, c.name, 'other'); });
+    var cid = d.room && d.room.clientId;
+    if (cid && typeof window.nxAiClientCases_ === 'function') (window.nxAiClientCases_(cid) || []).forEach(function(c){ add(c.id, c.name, c.kind); });
+    return out;
   }
+  function ecScreenCaseId_(){
+    if (!EC_.pid) return EC_.nxHold || null; // 방을 닫았거나 목록만 — 넥스는 그대로(일반 대화로 끌고 가지 않음)
+    var d = EC_.data, w = ecEl_('ecWrap');
+    if (!d || !d.room || d.room.pid !== EC_.pid || !w) return null; // 방을 여는 중 — 그대로
+    if (w.classList.contains('narrow') && !w.classList.contains('open')) return null; // 좁은 화면에서 목록을 보는 중 — 그대로
+    var cands = ecNxCands_(d);
+    var pick = ecNxLoad_()[EC_.pid];
+    if (pick && cands.some(function(c){ return c.id === pick; })) return pick;
+    var tier = function(kinds){ return cands.filter(function(c){ return kinds.indexOf(c.kind) !== -1; }); };
+    var pool = tier(['own']); if (!pool.length) pool = tier(['other']); if (!pool.length) pool = tier(['hold', 'done']);
+    if (!pool.length) return '';
+    if (pool.length === 1 || pool[0].kind === 'hold' || pool[0].kind === 'done') return pool[0].id; // 보류·완료는 가장 최근 하나
+    // 진행 사건이 둘 이상 — 넥스가 이미 그중 한 사건 대화에 있으면 그대로, 아니면 가장 최근에 쓴 사건 대화(aichat.html nxAiCaseHint_). 꼬리표로 바꾸면 기억
+    if (typeof window.nxAiCaseHint_ === 'function'){ var h = window.nxAiCaseHint_(pool.map(function(c){ return c.id; })); if (h) return h; }
+    return pool[0].id;
+  }
+  // 넥스가 이 방을 사건과 잇지 못할 때 까닭(aichat.html이 방마다 한 번 알림) — 이을 사건이 없을 때만 글을 돌려준다
+  window.ecNxWhy_ = function(){
+    var d = EC_.data; if (!EC_.pid || !d || !d.room || d.room.pid !== EC_.pid) return '';
+    if (ecNxCands_(d).length) return '';
+    var nm = d.room.name || '이 분';
+    return d.room.isNew ? '「' + nm + '」 방은 고객관리와 이어지지 않은 새 문의 방이라 넥스는 일반 대화로 둡니다 — 방 위 단추로 고객·사건과 이으면 그 사건 대화로 갑니다.'
+      : '「' + nm + '」 님은 이을 사건(진행·보류·완료)이 없어 넥스는 일반 대화로 둡니다.';
+  };
+  // 넥스 사건 목록이 늦게 들어오면(보류·완료 사건) 방 머리 꼬리표를 다시 그린다
+  window.ecNxRefresh_ = function(){ if (EC_.pid && EC_.data && EC_.data.room && EC_.data.room.pid === EC_.pid) ecDrawRoom_(); };
   window.ecScreenCaseId_ = ecScreenCaseId_;
   // [2026-12-03 세무사님 「넥스창을 변경해도 이음챗이 따라오고 상호 연동되어야」] 넥스에서 대화를 바꾸면(aichat.html nxAiTellScreen_) 그 사건 고객의 방을 연다.
   //  일반 대화면 방을 닫고 목록으로. 방이 없는 고객이면 방을 닫고 한 줄 알림(열린 방이 넥스를 원래 사건으로 되돌리지 않게)
@@ -69315,8 +69343,10 @@ function bizAdjCalc(i) {
     EC_.nxHold = '';
     if (!cid){ if (EC_.pid) ecCloseRoom_(); return; }
     var room = (EC_.rooms || []).filter(function(r){ return (r.cases || []).some(function(c){ return String(c.id) === cid; }); })[0];
+    // [2026-12-17] 보류·완료 사건이거나 다른 역할로 걸린 사건이면 방 목록 줄에 없다 — 그 사건 주 고객의 방으로 찾는다
+    if (!room && typeof window.nxAiCaseClient_ === 'function'){ var cl = window.nxAiCaseClient_(cid); if (cl) room = (EC_.rooms || []).filter(function(r){ return String(r.clientId || '') === cl; })[0]; }
     if (!room){ if (EC_.pid) ecCloseRoom_(); EC_.nxHold = cid; showToast('이 사건 고객은 이음챗 방이 없습니다 — 넥스 대화만 바꿨습니다.', 'info'); return; }
-    if ((room.cases || []).length > 1){ EC_.nxCase = EC_.nxCase || {}; EC_.nxCase[room.pid] = cid; }
+    ecNxPick_(room.pid, cid); // [2026-12-17] 넥스에서 고른 사건을 그 방에 기억 — 다시 열어도 그 사건으로
     if (room.pid === EC_.pid){ if (EC_.data) ecDrawRoom_(); return; }
     ecOpen_(room.pid);
   };
@@ -69331,6 +69361,10 @@ function bizAdjCalc(i) {
       // [2026-12-02 세무사님 「이음챗에서 특정고객의 방을 열면 왜 사이드바에서 그 사건으로 넥스창이 연결되지 않는가?」 → 「그렇게 고치고 커푸배하라」]
       //  사건이 하나면 넥스 옆 창이 저절로 그 사건 대화로 따라간다(누르면 사건 화면). 둘 이상이면 짐작하지 않는다 — 누른 사건으로 넥스가 따라가고, 그 꼬리표를 한 번 더 누르면 사건 화면.
       d.cases.map(function(c){ var multi = d.cases.length > 1, on = ecScreenCaseId_() === c.id; return '<button type="button" class="ec-chip' + (on ? ' nx' : '') + '" data-case="' + ecEsc_(c.id) + '" title="' + (!multi ? '넥스 옆 창이 이 사건 대화로 따라갑니다 — 누르면 사건 화면을 엽니다' : on ? '넥스 옆 창이 이 사건 대화입니다 — 한 번 더 누르면 사건 화면을 엽니다' : '누르면 넥스 옆 창이 이 사건 대화로 갑니다') + '">' + ecEsc_(c.name) + '</button>'; }).join('') +
+      // [2026-12-17] 넥스가 진행 사건 밖(다른 역할·보류·완료) 사건과 이어졌으면 그 사건도 꼬리표로 보인다 — 어느 사건 대화인지 늘 보이게
+      (function(){ var sc = ecScreenCaseId_(); if (!sc || d.cases.some(function(c){ return c.id === sc; })) return ''; var c = ecNxCands_(d).filter(function(x){ return x.id === sc; })[0]; if (!c) return '';
+        var lab = c.kind === 'other' ? '다른 역할' : c.kind === 'hold' ? '보류' : c.kind === 'done' ? '완료' : '';
+        return '<button type="button" class="ec-chip nx" data-case="' + ecEsc_(c.id) + '" title="넥스 옆 창이 이 사건 대화입니다(진행 중인 주 고객 사건이 없어 이 사건으로 이었습니다) — 누르면 사건 화면을 엽니다">' + ecEsc_(c.name || '사건') + (lab ? ' · ' + lab : '') + '</button>'; })() +
       (rm.wait ? '<span class="ec-chip wait" title="고객 글에 아직 답하지 않으셨습니다">답 기다림 ' + ecAgo_(rm.wait) + '</span><button type="button" class="ghost-btn sm" id="ecNoReply" title="이 글에는 답하지 않아도 됩니다 — 기다림 표시와 다시 알림만 걷습니다(고객에게는 아무것도 가지 않음)">답 안 해도 됨</button>' : '') +   // [2026-12-01 다3]
       '<span class="sp"></span>' +
       '<button type="button" class="ghost-btn sm" id="ecNewWin" title="이 대화방을 따로 창으로 엽니다 — 이 창에서는 보고서·사건 화면을 보며 답할 수 있습니다">새 창</button>' + // [2026-12-01] 세무사님 「이음챗을 새창으로 열기하면 어떤가?」
@@ -69364,7 +69398,7 @@ function bizAdjCalc(i) {
     Array.prototype.forEach.call(top.querySelectorAll('[data-case]'), function(b){ b.addEventListener('click', function(){
       var cid = b.getAttribute('data-case');
       var cs = (EC_.data && EC_.data.cases) || [];
-      if (cs.length > 1 && ecScreenCaseId_() !== cid){ EC_.nxCase = EC_.nxCase || {}; EC_.nxCase[EC_.pid] = cid; ecDrawRoom_(); showToast('넥스 옆 창이 「' + (b.textContent || '') + '」 사건 대화로 갑니다.', 'info'); return; }
+      if (cs.length > 1 && ecScreenCaseId_() !== cid){ ecNxPick_(EC_.pid, cid); ecDrawRoom_(); showToast('넥스 옆 창이 「' + (b.textContent || '') + '」 사건 대화로 갑니다.', 'info'); return; }
       if (typeof goToCaseHandling_ === 'function') goToCaseHandling_(cid);
     }); });
     var nb = ecEl_('ecNewBar');
@@ -75485,11 +75519,13 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       if (v === 'reporthub' && typeof window.rhScreenCaseId_ === 'function') return window.rhScreenCaseId_() || '';
       // [2026-12-02 세무사님 「이음챗에서 특정고객의 방을 열면 왜 사이드바에서 그 사건으로 넥스창이 연결되지 않는가?」] 이음챗(11-30)을 이 목록에 넣지 않았었다 —
       //  열린 방의 진행 사건이 하나면 그 사건, 둘 이상이면 꼬리표로 고른 사건(eumchat.html ecScreenCaseId_)
-      if (v === 'eumchat' && typeof window.ecScreenCaseId_ === 'function') return window.ecScreenCaseId_() || '';
+      // [2026-12-17] null = 이음챗이 「모름」(방을 닫음·목록·방 여는 중) — 넥스 대화를 그대로 둔다(일반 대화로 끌고 가지 않음)
+      if (v === 'eumchat' && typeof window.ecScreenCaseId_ === 'function'){ var ev = window.ecScreenCaseId_(); return ev === null ? null : (ev || ''); }
     } catch (e) {}
     return '';
   }
   var nxAiSyncBusy_ = false, nxAiLastSyncedScreenCase_ = '';
+  var nxAiPickScreen_ = undefined, nxAiWhyShown_ = ''; // [2026-12-17] 고르기 단추가 뜰 때의 화면 사건 · 이음챗 「이을 사건 없음」 알림을 방마다 한 번
   // [2026.11.14 세무사님 "1번은 권장대로"] 넥스 대화는 화면을 따라간다 — 화면이 잡은 사건이 있으면 그 사건 대화, 없으면(대시보드·고객·예약·수금·설정) 일반 대화.
   //  옆 창을 접어 두어도 맞춰 둔다. 넓은 넥스 화면(mode tab)은 들어오기 직전 대화 그대로(세무사님 "좁은 넥스탭에서 넓은 넥스탭으로 가면 당연히 사건연결 정보가 이어져야").
   //  예외: 넥스가 답하는 중·사건 처리가 도는 중·고르실 단추가 떠 있는 동안은 바꾸지 않고, 끝난 뒤 다음 확인 때 맞춘다.
@@ -75517,18 +75553,67 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     (nxAiConvList || []).concat(nxAiWorkList || []).forEach(function(x){ var k = String(x.caseId || ''); if (k && ids.indexOf(k) !== -1 && String(x.updatedAt || '') > at){ at = String(x.updatedAt || ''); best = k; } });
     return best || ids[0];
   };
+  // [2026-12-17] 이음챗이 방을 사건과 이을 때 쓰는 넥스 사건 목록 — 그분(주 고객·공동 의뢰인·상속인)의 보류·완료 사건(보류 먼저, 그다음 의뢰일 최근).
+  //  목록을 아직 안 받았으면 한 번 받아 오고 이음챗 방 머리를 다시 그린다(그동안은 진행 사건만으로 잇는다)
+  var nxAiCaseCacheLoading_ = false;
+  function nxAiCasesNeed_(){
+    if (nxAiCaseCache || nxAiCaseCacheLoading_) return;
+    var tok = null; try { tok = sessionStorage.getItem('nxManageSessionToken'); } catch (e) {}
+    if (!tok) return;
+    nxAiCaseCacheLoading_ = true;
+    callGas('work_get_cases', {}).then(function(res){ nxAiCaseCache = (res && res.cases) || []; if (typeof window.ecNxRefresh_ === 'function') window.ecNxRefresh_(); })
+      .catch(function(){}).then(function(){ nxAiCaseCacheLoading_ = false; });
+  }
+  window.nxAiClientCases_ = function(clientId){
+    clientId = String(clientId || ''); if (!clientId) return [];
+    if (!nxAiCaseCache){ nxAiCasesNeed_(); return []; }
+    var mine = function(c){
+      if (String(c.고객ID || '') === clientId) return true;
+      var ov = (c.사건개요 && typeof c.사건개요 === 'object') ? c.사건개요 : {};
+      return ['고객추가ID목록', '상속인추가ID목록'].some(function(k){ return Array.isArray(ov[k]) && ov[k].map(String).indexOf(clientId) !== -1; }) || String(ov.상속인ID || '') === clientId;
+    };
+    var st = function(c){ return String(c.상태 || '').trim(); };
+    return nxAiCaseCache.filter(function(c){ return mine(c) && (st(c) === '보류' || st(c) === '완료') && !/^(가상|모의|시험)/.test(String(c.사건명 || c.고객명 || '')); })
+      .sort(function(a, b){ var ka = st(a) === '보류' ? 1 : 0, kb = st(b) === '보류' ? 1 : 0; if (ka !== kb) return kb - ka; return String(b.의뢰일 || '').localeCompare(String(a.의뢰일 || '')); })
+      .map(function(c){ return { id: String(c.id), name: String(c.사건명 || c.고객명 || ''), kind: st(c) === '보류' ? 'hold' : 'done' }; });
+  };
+  // 사건의 주 고객 — 넥스에서 보류·완료 사건을 고르셨을 때 이음챗이 그분 방을 찾는 데 쓴다
+  window.nxAiCaseClient_ = function(caseId){
+    if (!nxAiCaseCache){ nxAiCasesNeed_(); return ''; }
+    var c = nxAiCaseCache.filter(function(x){ return String(x.id) === String(caseId); })[0];
+    return c ? String(c.고객ID || '') : '';
+  };
   function nxAiSyncToScreenCase_(){
     if (nxAiMode !== 'side' || nxAiSyncBusy_ || nxAiGoBusy_ || !nxAiCanLeave_()) return; // [2026-12-08] 넥스가 답하는 중에도 따라간다(하던 일은 뒤에서)
     if (nxAiEumShown_() && typeof window.ecRoomLoading_ === 'function' && window.ecRoomLoading_()) return; // [2026-12-03] 이음챗 방을 여는 중(사건을 아직 모름)이면 기다린다 — 그 사이 일반 대화로 갔다 오던 것
     // [2026.11.27 플립 보완 G3] 접는 폰 커버화면은 화면(요약·고객 카드)에 사건이 없어 여기서 늘 관리 대화로 되돌렸다 —
     //  커버화면의 넥스 대화는 맨 위 「지금 사건」 띠(고객 카드 사건 누르기·말로 「○○ 사건」·띠 누르기)로만 바뀐다(script.html nxCoverBandSync_)
     if (window.nxCover) return;
-    if (typeof nxAiCaseProcBusy_ === 'function' && nxAiCaseProcBusy_()) return;
+    if (typeof nxAiCaseProcBusy_ === 'function' && nxAiCaseProcBusy_()){
+      // [2026-12-17] 사건처리가 도는 동안은 대화를 바꾸지 않는다 — 화면 사건이 다르면 까닭을 한 번 알림(끝나면 저절로 따라감)
+      var bs = nxAiScreenCaseId_();
+      if (bs !== null && (bs || '') !== (nxAiConv.caseId || '') && nxAiWhyShown_ !== 'busy:' + bs){ nxAiWhyShown_ = 'busy:' + bs; nxAiToast_('넥스가 사건처리를 하는 중이라 대화를 그대로 둡니다 — 끝나면 지금 화면의 사건 대화로 따라갑니다.'); }
+      return;
+    }
     // [2026.10.14 긴급수정] 로그인 전에는 하지 않는다(로그인 창을 덮던 사고)
     var tok = null; try { tok = sessionStorage.getItem('nxManageSessionToken'); } catch (e) {}
     if (!tok) return;
-    var caseId = nxAiScreenCaseId_() || '';
-    if ((caseId === (nxAiConv.caseId || '') && (nxAiConv.id || nxAiConv.messages.length || nxAiConv._resolved)) || nxAiWaitingPick_()) return;
+    var sc = nxAiScreenCaseId_();
+    if (sc === null) return; // [2026-12-17] 화면이 「모름」 — 지금 대화 그대로
+    var caseId = sc || '';
+    if (caseId === (nxAiConv.caseId || '') && (nxAiConv.id || nxAiConv.messages.length || nxAiConv._resolved)){ nxAiPickScreen_ = undefined; return; }
+    // [2026-12-17 세무사님 「왜 이음챗과 넥스창 자동연결이 자꾸 끊기나?」] 「골라 주세요」 단추가 남아 있으면 전에는 고르실 때까지 따라가기가 통째로 멈췄다 —
+    //  단추가 뜰 때의 화면 사건을 기억해 두고, 화면이 그대로면 기다리고, 세무사님이 다른 방·사건으로 옮기시면 따라간다(단추는 그 대화에 남아 돌아오면 그대로 누를 수 있음)
+    if (nxAiWaitingPick_()){
+      if (nxAiPickScreen_ === undefined) nxAiPickScreen_ = caseId;
+      if (caseId === nxAiPickScreen_) return;
+    }
+    nxAiPickScreen_ = undefined;
+    // 이음챗 방이 이을 사건이 없어 일반 대화로 갈 때 — 까닭을 방마다 한 번 알림
+    if (!caseId && nxAiEumShown_() && typeof window.ecNxWhy_ === 'function'){
+      var why = window.ecNxWhy_(), wk = why;
+      if (why && wk !== nxAiWhyShown_){ nxAiWhyShown_ = wk; nxAiToast_(why); }
+    }
     nxAiSyncBusy_ = true; nxAiFromScreen_ = true;
     nxAiGoConv_(caseId).catch(function(){}).then(function(){ nxAiSyncBusy_ = false; nxAiFromScreen_ = false; });
   }
