@@ -1383,18 +1383,17 @@
       // [2026.10.18 탭연결 15번] 열람관리(등록 칸에서 고른 사건)·보고서 모음(글감만들기·쇼츠에서 고른 보고서의 사건)도 따라간다
       if (v === 'reports'){ var rp = document.getElementById('repNewCase'); return rp ? rp.value : ''; }
       if (v === 'reporthub' && typeof window.rhScreenCaseId_ === 'function') return window.rhScreenCaseId_() || '';
-      // [2026-12-02 세무사님 「이음챗에서 특정고객의 방을 열면 왜 사이드바에서 그 사건으로 넥스창이 연결되지 않는가?」] 이음챗(11-30)을 이 목록에 넣지 않았었다 —
-      //  열린 방의 진행 사건이 하나면 그 사건, 둘 이상이면 꼬리표로 고른 사건(eumchat.html ecScreenCaseId_)
-      // [2026-12-17] null = 이음챗이 「모름」(방을 닫음·목록·방 여는 중) — 넥스 대화를 그대로 둔다(일반 대화로 끌고 가지 않음)
+      // 이음챗 — 열린 방과 이어진 사건(eumchat.html ecScreenCaseId_: 방마다 기억한 사건 → 진행 → 다른 역할 → 보류·완료).
+      //  null = 「모름」(방을 닫음·목록·방 여는 중) — 넥스 대화를 그대로 둔다(일반 대화로 끌고 가지 않음)
       if (v === 'eumchat' && typeof window.ecScreenCaseId_ === 'function'){ var ev = window.ecScreenCaseId_(); return ev === null ? null : (ev || ''); }
     } catch (e) {}
     return '';
   }
-  var nxAiSyncBusy_ = false, nxAiLastSyncedScreenCase_ = '';
+  var nxAiSyncBusy_ = false;
   var nxAiPickScreen_ = undefined, nxAiWhyShown_ = ''; // [2026-12-17] 고르기 단추가 뜰 때의 화면 사건 · 이음챗 「이을 사건 없음」 알림을 방마다 한 번
   // [2026.11.14 세무사님 "1번은 권장대로"] 넥스 대화는 화면을 따라간다 — 화면이 잡은 사건이 있으면 그 사건 대화, 없으면(대시보드·고객·예약·수금·설정) 일반 대화.
   //  옆 창을 접어 두어도 맞춰 둔다. 넓은 넥스 화면(mode tab)은 들어오기 직전 대화 그대로(세무사님 "좁은 넥스탭에서 넓은 넥스탭으로 가면 당연히 사건연결 정보가 이어져야").
-  //  예외: 넥스가 답하는 중·사건 처리가 도는 중·고르실 단추가 떠 있는 동안은 바꾸지 않고, 끝난 뒤 다음 확인 때 맞춘다.
+  //  예외: 사건 처리가 도는 중은 바꾸지 않고(까닭 알림), 「골라 주세요」 단추가 떠 있으면 화면이 그 사건 그대로일 때만 기다린다.
   function nxAiWaitingPick_(){
     var last = Array.prototype.slice.call(document.querySelectorAll('#nxAiBody .nxai-msg')).pop();
     // [2026-12-03 세무사님 「모두 띄워둔 상태에서 왜 이음챗을 변경해도 넥스창이 따라오지 않는가?」] 전에는 마지막 답의 단추를 모두 세어
@@ -1451,7 +1450,6 @@
   };
   function nxAiSyncToScreenCase_(){
     if (nxAiMode !== 'side' || nxAiSyncBusy_ || nxAiGoBusy_ || !nxAiCanLeave_()) return; // [2026-12-08] 넥스가 답하는 중에도 따라간다(하던 일은 뒤에서)
-    if (nxAiEumShown_() && typeof window.ecRoomLoading_ === 'function' && window.ecRoomLoading_()) return; // [2026-12-03] 이음챗 방을 여는 중(사건을 아직 모름)이면 기다린다 — 그 사이 일반 대화로 갔다 오던 것
     // [2026.11.27 플립 보완 G3] 접는 폰 커버화면은 화면(요약·고객 카드)에 사건이 없어 여기서 늘 관리 대화로 되돌렸다 —
     //  커버화면의 넥스 대화는 맨 위 「지금 사건」 띠(고객 카드 사건 누르기·말로 「○○ 사건」·띠 누르기)로만 바뀐다(script.html nxCoverBandSync_)
     if (window.nxCover) return;

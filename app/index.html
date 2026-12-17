@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-17 06:52 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-17 07:06 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -69250,7 +69250,7 @@ function bizAdjCalc(i) {
       if (EC_.pid) EC_.drafts[EC_.pid] = ta.value;
       ta.value = EC_.drafts[pid] || ''; ta.style.height = 'auto';
     }
-    EC_.pid = pid; EC_.data = null; EC_.nxHold = '';
+    EC_.pid = pid; EC_.data = null;
     ecEl_('ecWrap').classList.add('open'); ecDrawRooms_();
     ecEl_('ecList').innerHTML = '<div class="ec-empty">불러오는 중…</div>';
     return ecLoadRoom_(pid, false);
@@ -69298,7 +69298,7 @@ function bizAdjCalc(i) {
     return out;
   }
   function ecScreenCaseId_(){
-    if (!EC_.pid) return EC_.nxHold || null; // 방을 닫았거나 목록만 — 넥스는 그대로(일반 대화로 끌고 가지 않음)
+    if (!EC_.pid) return null; // 방을 닫았거나 목록만 — 넥스는 그대로(일반 대화로 끌고 가지 않음)
     var d = EC_.data, w = ecEl_('ecWrap');
     if (!d || !d.room || d.room.pid !== EC_.pid || !w) return null; // 방을 여는 중 — 그대로
     if (w.classList.contains('narrow') && !w.classList.contains('open')) return null; // 좁은 화면에서 목록을 보는 중 — 그대로
@@ -69330,6 +69330,7 @@ function bizAdjCalc(i) {
     var ta = ecEl_('ecText'); if (EC_.pid && ta) EC_.drafts[EC_.pid] = ta.value;
     if (ta){ ta.value = ''; ta.style.height = 'auto'; }
     EC_.pid = ''; EC_.data = null;
+    var nb = ecEl_('ecNewBar'); if (nb) nb.hidden = true; // 앞 방의 「새 문의」 띠가 닫힌 뒤에도 남던 것
     ecEl_('ecWrap').classList.remove('open'); ecDrawRooms_();
     var hid = ecEl_('ecWrap').classList.contains('list-hidden');
     ecEl_('ecTop').innerHTML = '<button type="button" class="ghost-btn sm ec-back" id="ecBack">목록</button><span class="ph">' + (hid ? '머리줄 「»」를 눌러 고객 목록을 열고 고객을 고르세요.' : '왼쪽에서 고객을 고르세요.') + '</span>';
@@ -69337,15 +69338,13 @@ function bizAdjCalc(i) {
     ecEl_('ecList').innerHTML = '';
     ecDropSync_();
   }
-  window.ecRoomLoading_ = function(){ return !!(EC_.pid && EC_.busy && !(EC_.data && EC_.data.room && EC_.data.room.pid === EC_.pid)); };
   window.ecShowCase_ = function(cid){
     cid = String(cid || '');
-    EC_.nxHold = '';
     if (!cid){ if (EC_.pid) ecCloseRoom_(); return; }
     var room = (EC_.rooms || []).filter(function(r){ return (r.cases || []).some(function(c){ return String(c.id) === cid; }); })[0];
     // [2026-12-17] 보류·완료 사건이거나 다른 역할로 걸린 사건이면 방 목록 줄에 없다 — 그 사건 주 고객의 방으로 찾는다
     if (!room && typeof window.nxAiCaseClient_ === 'function'){ var cl = window.nxAiCaseClient_(cid); if (cl) room = (EC_.rooms || []).filter(function(r){ return String(r.clientId || '') === cl; })[0]; }
-    if (!room){ if (EC_.pid) ecCloseRoom_(); EC_.nxHold = cid; showToast('이 사건 고객은 이음챗 방이 없습니다 — 넥스 대화만 바꿨습니다.', 'info'); return; }
+    if (!room){ if (EC_.pid) ecCloseRoom_(); showToast('이 사건 고객은 이음챗 방이 없습니다 — 넥스 대화만 바꿨습니다.', 'info'); return; }
     ecNxPick_(room.pid, cid); // [2026-12-17] 넥스에서 고른 사건을 그 방에 기억 — 다시 열어도 그 사건으로
     if (room.pid === EC_.pid){ if (EC_.data) ecDrawRoom_(); return; }
     ecOpen_(room.pid);
@@ -69358,8 +69357,7 @@ function bizAdjCalc(i) {
       '<button type="button" class="ph" id="ecPh" title="이 대화방에 붙은 번호 — 고객이 쓰지 않는 옛 번호를 떼거나 새 번호를 더합니다">' + ecEsc_(rm.phone || '번호 없음') + ((rm.phones || []).length > 1 ? ' 외 ' + (rm.phones.length - 1) : '') + '</button>' +   // [2026-11-30 옛 번호 구멍 막기] 지금 쓰는 번호 하나만 보이고, 누르면 번호 창
       (rm.pre ? '<span class="ec-chip pre" title="세무사님이 먼저 연 방 — 고객이 홈페이지 이음챗에서 이 이름·번호로 본인 확인을 하면 이 방으로 들어옵니다">아직 안 들어옴</span>' +
         '<button type="button" class="ghost-btn sm" id="ecInvite" title="' + (rm.invAt ? '안내 문자를 ' + ecAgo_(rm.invAt) + ' 전 보냈습니다 — 누르면 다시 보냅니다' : (rm.invDue ? '안내 문자가 아침 8시 뒤에 갑니다 — 누르면 지금 보냅니다(밤이면 그대로 아침에)' : '안내 문자를 아직 보내지 않았습니다 — 누르면 보냅니다')) + '">' + (rm.invAt ? '안내 문자 ' + ecAgo_(rm.invAt) + ' 전' : (rm.invDue ? '안내 문자 아침에' : '안내 문자 보내기')) + '</button>' : '') +   // [2026-12-01] 직권으로 연 방 — 들어오는 길을 알리는 안내 문자
-      // [2026-12-02 세무사님 「이음챗에서 특정고객의 방을 열면 왜 사이드바에서 그 사건으로 넥스창이 연결되지 않는가?」 → 「그렇게 고치고 커푸배하라」]
-      //  사건이 하나면 넥스 옆 창이 저절로 그 사건 대화로 따라간다(누르면 사건 화면). 둘 이상이면 짐작하지 않는다 — 누른 사건으로 넥스가 따라가고, 그 꼬리표를 한 번 더 누르면 사건 화면.
+      // 진행 사건 꼬리표 — 넥스와 이어진 사건은 진하게(ecScreenCaseId_). 둘 이상이면 누른 사건으로 넥스가 따라가고(방마다 기억), 한 번 더 누르면 사건 화면.
       d.cases.map(function(c){ var multi = d.cases.length > 1, on = ecScreenCaseId_() === c.id; return '<button type="button" class="ec-chip' + (on ? ' nx' : '') + '" data-case="' + ecEsc_(c.id) + '" title="' + (!multi ? '넥스 옆 창이 이 사건 대화로 따라갑니다 — 누르면 사건 화면을 엽니다' : on ? '넥스 옆 창이 이 사건 대화입니다 — 한 번 더 누르면 사건 화면을 엽니다' : '누르면 넥스 옆 창이 이 사건 대화로 갑니다') + '">' + ecEsc_(c.name) + '</button>'; }).join('') +
       // [2026-12-17] 넥스가 진행 사건 밖(다른 역할·보류·완료) 사건과 이어졌으면 그 사건도 꼬리표로 보인다 — 어느 사건 대화인지 늘 보이게
       (function(){ var sc = ecScreenCaseId_(); if (!sc || d.cases.some(function(c){ return c.id === sc; })) return ''; var c = ecNxCands_(d).filter(function(x){ return x.id === sc; })[0]; if (!c) return '';
@@ -75517,18 +75515,17 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       // [2026.10.18 탭연결 15번] 열람관리(등록 칸에서 고른 사건)·보고서 모음(글감만들기·쇼츠에서 고른 보고서의 사건)도 따라간다
       if (v === 'reports'){ var rp = document.getElementById('repNewCase'); return rp ? rp.value : ''; }
       if (v === 'reporthub' && typeof window.rhScreenCaseId_ === 'function') return window.rhScreenCaseId_() || '';
-      // [2026-12-02 세무사님 「이음챗에서 특정고객의 방을 열면 왜 사이드바에서 그 사건으로 넥스창이 연결되지 않는가?」] 이음챗(11-30)을 이 목록에 넣지 않았었다 —
-      //  열린 방의 진행 사건이 하나면 그 사건, 둘 이상이면 꼬리표로 고른 사건(eumchat.html ecScreenCaseId_)
-      // [2026-12-17] null = 이음챗이 「모름」(방을 닫음·목록·방 여는 중) — 넥스 대화를 그대로 둔다(일반 대화로 끌고 가지 않음)
+      // 이음챗 — 열린 방과 이어진 사건(eumchat.html ecScreenCaseId_: 방마다 기억한 사건 → 진행 → 다른 역할 → 보류·완료).
+      //  null = 「모름」(방을 닫음·목록·방 여는 중) — 넥스 대화를 그대로 둔다(일반 대화로 끌고 가지 않음)
       if (v === 'eumchat' && typeof window.ecScreenCaseId_ === 'function'){ var ev = window.ecScreenCaseId_(); return ev === null ? null : (ev || ''); }
     } catch (e) {}
     return '';
   }
-  var nxAiSyncBusy_ = false, nxAiLastSyncedScreenCase_ = '';
+  var nxAiSyncBusy_ = false;
   var nxAiPickScreen_ = undefined, nxAiWhyShown_ = ''; // [2026-12-17] 고르기 단추가 뜰 때의 화면 사건 · 이음챗 「이을 사건 없음」 알림을 방마다 한 번
   // [2026.11.14 세무사님 "1번은 권장대로"] 넥스 대화는 화면을 따라간다 — 화면이 잡은 사건이 있으면 그 사건 대화, 없으면(대시보드·고객·예약·수금·설정) 일반 대화.
   //  옆 창을 접어 두어도 맞춰 둔다. 넓은 넥스 화면(mode tab)은 들어오기 직전 대화 그대로(세무사님 "좁은 넥스탭에서 넓은 넥스탭으로 가면 당연히 사건연결 정보가 이어져야").
-  //  예외: 넥스가 답하는 중·사건 처리가 도는 중·고르실 단추가 떠 있는 동안은 바꾸지 않고, 끝난 뒤 다음 확인 때 맞춘다.
+  //  예외: 사건 처리가 도는 중은 바꾸지 않고(까닭 알림), 「골라 주세요」 단추가 떠 있으면 화면이 그 사건 그대로일 때만 기다린다.
   function nxAiWaitingPick_(){
     var last = Array.prototype.slice.call(document.querySelectorAll('#nxAiBody .nxai-msg')).pop();
     // [2026-12-03 세무사님 「모두 띄워둔 상태에서 왜 이음챗을 변경해도 넥스창이 따라오지 않는가?」] 전에는 마지막 답의 단추를 모두 세어
@@ -75585,7 +75582,6 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   };
   function nxAiSyncToScreenCase_(){
     if (nxAiMode !== 'side' || nxAiSyncBusy_ || nxAiGoBusy_ || !nxAiCanLeave_()) return; // [2026-12-08] 넥스가 답하는 중에도 따라간다(하던 일은 뒤에서)
-    if (nxAiEumShown_() && typeof window.ecRoomLoading_ === 'function' && window.ecRoomLoading_()) return; // [2026-12-03] 이음챗 방을 여는 중(사건을 아직 모름)이면 기다린다 — 그 사이 일반 대화로 갔다 오던 것
     // [2026.11.27 플립 보완 G3] 접는 폰 커버화면은 화면(요약·고객 카드)에 사건이 없어 여기서 늘 관리 대화로 되돌렸다 —
     //  커버화면의 넥스 대화는 맨 위 「지금 사건」 띠(고객 카드 사건 누르기·말로 「○○ 사건」·띠 누르기)로만 바뀐다(script.html nxCoverBandSync_)
     if (window.nxCover) return;

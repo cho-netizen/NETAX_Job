@@ -339,7 +339,7 @@
       if (EC_.pid) EC_.drafts[EC_.pid] = ta.value;
       ta.value = EC_.drafts[pid] || ''; ta.style.height = 'auto';
     }
-    EC_.pid = pid; EC_.data = null; EC_.nxHold = '';
+    EC_.pid = pid; EC_.data = null;
     ecEl_('ecWrap').classList.add('open'); ecDrawRooms_();
     ecEl_('ecList').innerHTML = '<div class="ec-empty">불러오는 중…</div>';
     return ecLoadRoom_(pid, false);
@@ -387,7 +387,7 @@
     return out;
   }
   function ecScreenCaseId_(){
-    if (!EC_.pid) return EC_.nxHold || null; // 방을 닫았거나 목록만 — 넥스는 그대로(일반 대화로 끌고 가지 않음)
+    if (!EC_.pid) return null; // 방을 닫았거나 목록만 — 넥스는 그대로(일반 대화로 끌고 가지 않음)
     var d = EC_.data, w = ecEl_('ecWrap');
     if (!d || !d.room || d.room.pid !== EC_.pid || !w) return null; // 방을 여는 중 — 그대로
     if (w.classList.contains('narrow') && !w.classList.contains('open')) return null; // 좁은 화면에서 목록을 보는 중 — 그대로
@@ -419,6 +419,7 @@
     var ta = ecEl_('ecText'); if (EC_.pid && ta) EC_.drafts[EC_.pid] = ta.value;
     if (ta){ ta.value = ''; ta.style.height = 'auto'; }
     EC_.pid = ''; EC_.data = null;
+    var nb = ecEl_('ecNewBar'); if (nb) nb.hidden = true; // 앞 방의 「새 문의」 띠가 닫힌 뒤에도 남던 것
     ecEl_('ecWrap').classList.remove('open'); ecDrawRooms_();
     var hid = ecEl_('ecWrap').classList.contains('list-hidden');
     ecEl_('ecTop').innerHTML = '<button type="button" class="ghost-btn sm ec-back" id="ecBack">목록</button><span class="ph">' + (hid ? '머리줄 「»」를 눌러 고객 목록을 열고 고객을 고르세요.' : '왼쪽에서 고객을 고르세요.') + '</span>';
@@ -426,15 +427,13 @@
     ecEl_('ecList').innerHTML = '';
     ecDropSync_();
   }
-  window.ecRoomLoading_ = function(){ return !!(EC_.pid && EC_.busy && !(EC_.data && EC_.data.room && EC_.data.room.pid === EC_.pid)); };
   window.ecShowCase_ = function(cid){
     cid = String(cid || '');
-    EC_.nxHold = '';
     if (!cid){ if (EC_.pid) ecCloseRoom_(); return; }
     var room = (EC_.rooms || []).filter(function(r){ return (r.cases || []).some(function(c){ return String(c.id) === cid; }); })[0];
     // [2026-12-17] 보류·완료 사건이거나 다른 역할로 걸린 사건이면 방 목록 줄에 없다 — 그 사건 주 고객의 방으로 찾는다
     if (!room && typeof window.nxAiCaseClient_ === 'function'){ var cl = window.nxAiCaseClient_(cid); if (cl) room = (EC_.rooms || []).filter(function(r){ return String(r.clientId || '') === cl; })[0]; }
-    if (!room){ if (EC_.pid) ecCloseRoom_(); EC_.nxHold = cid; showToast('이 사건 고객은 이음챗 방이 없습니다 — 넥스 대화만 바꿨습니다.', 'info'); return; }
+    if (!room){ if (EC_.pid) ecCloseRoom_(); showToast('이 사건 고객은 이음챗 방이 없습니다 — 넥스 대화만 바꿨습니다.', 'info'); return; }
     ecNxPick_(room.pid, cid); // [2026-12-17] 넥스에서 고른 사건을 그 방에 기억 — 다시 열어도 그 사건으로
     if (room.pid === EC_.pid){ if (EC_.data) ecDrawRoom_(); return; }
     ecOpen_(room.pid);
@@ -447,8 +446,7 @@
       '<button type="button" class="ph" id="ecPh" title="이 대화방에 붙은 번호 — 고객이 쓰지 않는 옛 번호를 떼거나 새 번호를 더합니다">' + ecEsc_(rm.phone || '번호 없음') + ((rm.phones || []).length > 1 ? ' 외 ' + (rm.phones.length - 1) : '') + '</button>' +   // [2026-11-30 옛 번호 구멍 막기] 지금 쓰는 번호 하나만 보이고, 누르면 번호 창
       (rm.pre ? '<span class="ec-chip pre" title="세무사님이 먼저 연 방 — 고객이 홈페이지 이음챗에서 이 이름·번호로 본인 확인을 하면 이 방으로 들어옵니다">아직 안 들어옴</span>' +
         '<button type="button" class="ghost-btn sm" id="ecInvite" title="' + (rm.invAt ? '안내 문자를 ' + ecAgo_(rm.invAt) + ' 전 보냈습니다 — 누르면 다시 보냅니다' : (rm.invDue ? '안내 문자가 아침 8시 뒤에 갑니다 — 누르면 지금 보냅니다(밤이면 그대로 아침에)' : '안내 문자를 아직 보내지 않았습니다 — 누르면 보냅니다')) + '">' + (rm.invAt ? '안내 문자 ' + ecAgo_(rm.invAt) + ' 전' : (rm.invDue ? '안내 문자 아침에' : '안내 문자 보내기')) + '</button>' : '') +   // [2026-12-01] 직권으로 연 방 — 들어오는 길을 알리는 안내 문자
-      // [2026-12-02 세무사님 「이음챗에서 특정고객의 방을 열면 왜 사이드바에서 그 사건으로 넥스창이 연결되지 않는가?」 → 「그렇게 고치고 커푸배하라」]
-      //  사건이 하나면 넥스 옆 창이 저절로 그 사건 대화로 따라간다(누르면 사건 화면). 둘 이상이면 짐작하지 않는다 — 누른 사건으로 넥스가 따라가고, 그 꼬리표를 한 번 더 누르면 사건 화면.
+      // 진행 사건 꼬리표 — 넥스와 이어진 사건은 진하게(ecScreenCaseId_). 둘 이상이면 누른 사건으로 넥스가 따라가고(방마다 기억), 한 번 더 누르면 사건 화면.
       d.cases.map(function(c){ var multi = d.cases.length > 1, on = ecScreenCaseId_() === c.id; return '<button type="button" class="ec-chip' + (on ? ' nx' : '') + '" data-case="' + ecEsc_(c.id) + '" title="' + (!multi ? '넥스 옆 창이 이 사건 대화로 따라갑니다 — 누르면 사건 화면을 엽니다' : on ? '넥스 옆 창이 이 사건 대화입니다 — 한 번 더 누르면 사건 화면을 엽니다' : '누르면 넥스 옆 창이 이 사건 대화로 갑니다') + '">' + ecEsc_(c.name) + '</button>'; }).join('') +
       // [2026-12-17] 넥스가 진행 사건 밖(다른 역할·보류·완료) 사건과 이어졌으면 그 사건도 꼬리표로 보인다 — 어느 사건 대화인지 늘 보이게
       (function(){ var sc = ecScreenCaseId_(); if (!sc || d.cases.some(function(c){ return c.id === sc; })) return ''; var c = ecNxCands_(d).filter(function(x){ return x.id === sc; })[0]; if (!c) return '';
