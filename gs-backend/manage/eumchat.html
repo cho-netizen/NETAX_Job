@@ -27,6 +27,13 @@
   #view-eumchat:has(.ec-wrap:not(.narrow):not(.list-hidden)) .ec-head{ width:300px; z-index:3; border-right:1px solid var(--line); }
   #view-eumchat:has(.ec-wrap:not(.narrow):not(.list-hidden)) .ec-wrap{ top:0; }
   #view-eumchat:has(.ec-wrap:not(.narrow):not(.list-hidden)) .ec-rooms{ margin-top:52px; }   /* 맨 위 줄 높이(최소 52)만큼 목록을 내림 */
+  /* [2026-12-17] 세무사님 「그리고 그 자리에 고객명 전화번호 하단버튼들이 자리해야 한다」 — 대화방 머리(고객명·전화번호·단추)가 왼쪽 「이음챗 방생성 QR «」 줄과 같은 높이(52)의 한 줄로 나란히 서게 */
+  #view-eumchat:has(.ec-wrap:not(.narrow):not(.list-hidden)) #ecTop{ min-height:52px; box-sizing:border-box; align-content:center; }
+  /* [2026-12-17] 세무사님 「목록이 숨겨졌을 때는 QR버튼 뒤로 고객명부터 쭉 나오면 된다」 — 목록을 접으면 맨 위 줄 「이음챗 » 방생성 QR」은 제 폭만 쓰고,
+     그 바로 뒤(같은 줄)에 대화방 머리(고객명·전화번호·단추)가 이어진다. 앞 칸 폭은 화면 코드가 재어 --ec-hw로 넣는다(아래 ResizeObserver). */
+  html:not(.ec-solo) #view-eumchat:has(.ec-wrap:not(.narrow).list-hidden) .ec-head{ width:max-content; z-index:3; border-bottom:0; }
+  html:not(.ec-solo) #view-eumchat:has(.ec-wrap:not(.narrow).list-hidden) .ec-wrap{ top:0; }
+  html:not(.ec-solo) #view-eumchat:has(.ec-wrap:not(.narrow).list-hidden) #ecTop{ padding-left:var(--ec-hw, 270px); min-height:52px; box-sizing:border-box; align-content:center; }
   .ec-room{ display:block; width:100%; text-align:left; background:none; border:0; border-bottom:1px solid var(--line); padding:9px 12px; cursor:pointer; color:inherit; font:inherit; }
   .ec-room.on{ background:rgba(31,111,235,0.08); }
   .ec-room .r1{ display:flex; gap:6px; align-items:baseline; }
@@ -293,6 +300,7 @@
         var saved = false; try { saved = localStorage.getItem(K) === '1'; } catch (e) {}
         set(saved);
         b.addEventListener('click', function(){ set(!ecEl_('ecWrap').classList.contains('list-hidden')); });
+        try { var hd = document.querySelector('#view-eumchat .ec-head'); new ResizeObserver(function(){ if (hd.offsetWidth) ecEl_('view-eumchat').style.setProperty('--ec-hw', hd.offsetWidth + 'px'); }).observe(hd); } catch (e) {}   // [2026-12-17] 목록 접었을 때 대화방 머리가 「QR」 바로 뒤에서 시작하게 — 맨 위 줄 폭을 잼
       })();
       ecEl_('ecBar').addEventListener('submit', function(e){ e.preventDefault(); ecSend_(); });
       ecEl_('ecClip').addEventListener('click', ecShowFiles_);
