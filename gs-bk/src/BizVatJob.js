@@ -345,6 +345,7 @@ function bkinc_nexCalc_(input) {
   var inp = input.input || input; if (input.input == null) { inp = JSON.parse(JSON.stringify(input)); delete inp.key; delete inp.save; delete inp.caseId; delete inp.name; }
   var r = finProxyCall_('fin_biz_inc', { input: inp });
   if (!r || r.error || r.ok === false) return { ok: false, error: (r && r.error) || '계산하지 못했습니다' };
+  if (r.세목 === '토지등 매매차익예정신고') return r; // [2026-12-17 양코 흡수] 매매업 예정신고(input.매매차익예정) — 결과 그대로, 저장 길 없음
   var out = { ok: true, 세목: r.세목, 요약: r.요약, 칸: bkvat_nonZero_(r.칸), 공제줄: r.공제줄, 가산세줄: r.가산세줄, 알림: r.알림, 경고: r.경고, 판: r.판 };
   if (input.key && input.save !== false) {
     var s = bkvat_save_({ key: input.key, input: inp, result: r, by: '넥스' });
@@ -400,7 +401,7 @@ function bkjong_nexCalc_(input) {
   input = input || {}; var inp = input.input || input;
   var r = finProxyCall_('fin_biz_jong', { input: inp });
   if (!r || r.error || r.ok === false) return { ok: false, error: (r && r.error) || '계산하지 못했습니다' };
-  var out = { ok: true, 세목: r.세목, 판: r.판, 연도: r.연도, 납세자: r.납세자, 일세대일주택: r.일세대일주택, 주택수: r.주택수, 구분: r.구분, 합계: r.합계, 경고: r.경고, 메모: r.메모, 근거: r.근거 };
+  var out = { ok: true, 세목: r.세목, 판: r.판, 연도: r.연도, 납세자: r.납세자, 일세대일주택: r.일세대일주택, 주택수: r.주택수, 구분: r.구분, 합계: r.합계, 경고: r.경고, 메모: r.메모, 근거: r.근거, 공동명의비교: r.공동명의비교, 납부유예: r.납부유예, 추징: r.추징, 연도별예상: r.연도별예상 }; // (2026.12.17) 공동명의·납부유예·추징 결과가 넥스에게 안 가던 것도 함께
   if (input.caseId) out.저장 = bkjong_caseSave_(String(input.caseId), String(input.name || '').trim(), inp, r, '넥스');
   return out;
 }
