@@ -53,6 +53,7 @@
      이어서 「아랫줄 버튼이 2줄로 행넘김되는 것이 보기 좋지 않은데?」 — → 「자주사용하는 버튼만 남기고 나머지는 모아 놓으면 어떤가?」 — 자주 쓰는 단추만 한 줄(줄을 넘기지 않음), 나머지는 「더보기」 창에 */
   .ec-top{ position:relative; }
   .ec-btns{ display:flex; flex-wrap:nowrap; gap:6px 8px; align-items:center; flex:none; }
+  .ec-btns .ec-more{ font-weight:700; min-width:34px; }   /* 「⋯」 단추 — 너무 가늘지 않게 */
   .ec-btns .ec-more.on{ background:#0D1B3D; color:#fff; border-color:#0D1B3D; }
   .ec-btns > button{ flex:none; }
   .ec-btns > button[hidden]{ display:none; }
@@ -513,7 +514,7 @@
       '<button type="button" class="ghost-btn sm" id="ecMoCut" title="이 고객이 다음에 들어올 때 휴대폰 확인(인증번호)을 다시 하게 합니다 — 대화는 그대로 남습니다">확인끊기</button>' +
       '<button type="button" class="ghost-btn sm" id="ecReload" title="이 방과 고객 목록을 서버에서 다시 읽습니다 — 새 글은 저절로 들어오므로, 인터넷이 끊겼다 이어졌거나 다른 화면에서 바꾼 사건·번호를 곧바로 보실 때만">새로고침</button>' +   // [2026-12-17] 맨 위 줄 ↻에서 옮김
       '<button type="button" class="ghost-btn sm" id="ecDropBtn" title="이 고객 방을 목록에서 없앱니다 — 대화는 시트 「이음챗_지운방」·「이음챗_지운글」 탭으로 옮겨 둡니다(받은 파일·사건·고객관리는 그대로)">방삭제</button>' +   // [2026-12-17] 맨 위 줄에서 옮김(권장안 1·3)
-      '<button type="button" class="ghost-btn sm ec-more" id="ecMore" title="줄에 다 들어가지 않은 단추" hidden>더보기</button></span>' +
+      '<button type="button" class="ghost-btn sm ec-more" id="ecMore" title="더보기 — 줄에 다 들어가지 않은 단추" aria-label="더보기" hidden>⋯</button></span>' +   // [2026-12-17] 세무사님 「<더보기> 이상하지 않나? ...이나 유사한 기호나 아이콘이 없을까?」 → 「⋯」(권장대로)
       '<div class="ec-more-pop" id="ecMorePop" hidden></div>';
     ecEl_('ecBack2').addEventListener('click', function(){ ecEl_('ecWrap').classList.remove('open'); });
     ecMoreBind_(); ecFitBtns_();
