@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-17 05:08 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-17 05:41 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -20902,13 +20902,17 @@ function nxMdOpenWindow(title, src, opts){
     const byStd = hs > 0 && ns > 0, r = byStd ? hs / (hs + ns) : ha / (ha + na);
     const why = (ha > na ? '고가주택인 겸용주택 — 주택 외 부분은 주택이 아님(시행령 §160① 괄호, 2022.1.1 이후 양도)' : '주택 연면적이 주택 외 부분보다 크지 않아 주택 부분만 주택(시행령 §154③ 단서·④)')
       + ' · 나눈 비율 주택 ' + (Math.round(r * 10000) / 100) + '%(' + (byStd ? '기준시가 비율' : '연면적 비율 — 기준시가를 넣으면 그 비율로 다시 나눔') + ')'
-      + (Number(t.mixedUseHouseAcqStdPrice) > 0 && Number(t.mixedUseOtherAcqStdPrice) > 0 ? ' · 취득가액은 취득 당시 기준시가 비율 주택 ' + (Math.round(Number(t.mixedUseHouseAcqStdPrice) / (Number(t.mixedUseHouseAcqStdPrice) + Number(t.mixedUseOtherAcqStdPrice)) * 10000) / 100) + '%(§100②·부가령 §64①1호)' : '');
+      + (Number(t.mixedUseHouseAcqStdPrice) > 0 && Number(t.mixedUseOtherAcqStdPrice) > 0 ? ' · 취득가액·취득 관련 필요경비는 취득 당시 기준시가 비율 주택 ' + (Math.round(Number(t.mixedUseHouseAcqStdPrice) / (Number(t.mixedUseHouseAcqStdPrice) + Number(t.mixedUseOtherAcqStdPrice)) * 10000) / 100) + '%(§100②·부가령 §64①1호)' : '');
     // [2026.12.17 양코 흡수 ㉱] 취득가액은 취득 당시 기준시가 비율 — 소득세법 §100② 「취득 또는 양도 당시의 기준시가」·시행령 §166⑥ → 부가가치세법 시행령 §64①1호 「공급계약일 현재의 기준시가」.
     //  mixedUseHouseAcqStdPrice·mixedUseOtherAcqStdPrice(취득 당시 주택분·주택 외분 기준시가)를 넣으면 취득가액·취득 기준시가는 그 비율, 양도가액·양도 기준시가는 양도 당시 비율.
-    //  필요경비(§100② 후단 「해당 자산의 가액에 비례」)는 양도 당시 비율 그대로 — 취득 당시 비율로 나누는 읽기도 있어 확인 필요(양코는 취득 당시 비율).
+    //  필요경비(세무사님 12-17 「일반적으로 필요경비는 취득관련 비용을 말하므로 취득기준시가로 나누는 것이 맞다. 하지만 양도비용이라면 양도기준시가 기준」):
+    //  necessaryExpenses 가운데 양도비용(transferExpensePart — 중개수수료 등 양도 때 쓴 비용)은 양도 당시 비율, 나머지(취득 관련 비용·자본적지출)는 취득 당시 비율(rA 없으면 양도 당시 비율).
     const ah = Number(t.mixedUseHouseAcqStdPrice) || 0, an = Number(t.mixedUseOtherAcqStdPrice) || 0, rA = ah > 0 && an > 0 ? ah / (ah + an) : null;
     const part = function (v, k, rr) { if (v == null || v === '') return v; const n = Number(v) || 0, q = rr == null ? r : rr, h = Math.floor(n * q + 1e-6); return k ? h : n - h; }; // 원 미만 버림(㉰)
-    const scaled = function (k) { const o = {}; ['transferPrice', 'acquisitionPrice', 'necessaryExpenses', 'transferStandardPriceForConversion', 'acquisitionStandardPriceForConversion'].forEach(function (f) { if (t[f] != null && t[f] !== '') o[f] = part(t[f], k, /^acquisition/.test(f) ? rA : null); }); return o; };
+    const tePart = Math.min(Math.max(0, Number(t.transferExpensePart) || 0), Math.max(0, Number(t.necessaryExpenses) || 0));
+    const scaled = function (k) { const o = {}; ['transferPrice', 'acquisitionPrice', 'transferStandardPriceForConversion', 'acquisitionStandardPriceForConversion'].forEach(function (f) { if (t[f] != null && t[f] !== '') o[f] = part(t[f], k, /^acquisition/.test(f) ? rA : null); });
+      if (t.necessaryExpenses != null && t.necessaryExpenses !== '') { const ne = Number(t.necessaryExpenses) || 0; o.necessaryExpenses = part(ne - tePart, k, rA) + part(tePart, k, null); if (tePart) o.transferExpensePart = part(tePart, k, null); }
+      return o; };
     const house = Object.assign({}, t, scaled(true), { _겸용주택: '주택 부분 · ' + why, mixedUseHouseArea: null, mixedUseOtherArea: null });
     const other = Object.assign({}, t, scaled(false), { assetType: 'other', isOneHouseOneFamily: false, _겸용주택: '주택 외 부분(상가 등, 일반 자산) · ' + why, mixedUseHouseArea: null, mixedUseOtherArea: null });
     if (high) house._고가주택판정양도가액 = price;

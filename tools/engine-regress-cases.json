@@ -3872,5 +3872,60 @@
    "과세표준": 197500000,
    "산출세액": 55110000
   }
+ },
+ {
+  "이름": "[12-17 양코 ㉱] 겸용주택 필요경비 — 취득 관련 비용은 취득 당시 기준시가 비율(상가 50%), 양도가액은 양도 당시(상가 62.5%) — 세무사님 12-17 「필요경비는 취득관련 비용 … 취득기준시가」 · 소득세법 §100②",
+  "도구": "calculateTransferTaxMultiJS",
+  "고정": false,
+  "입력": [
+   {
+    "assetType": "house",
+    "acquisitionDate": "2015-05-01",
+    "transferDate": "2026-05-01",
+    "transferPrice": 1000000000,
+    "acquisitionPrice": 500000000,
+    "necessaryExpenses": 30000000,
+    "mixedUseHouseArea": 100,
+    "mixedUseOtherArea": 150,
+    "mixedUseHouseStdPrice": 300000000,
+    "mixedUseOtherStdPrice": 500000000,
+    "mixedUseHouseAcqStdPrice": 200000000,
+    "mixedUseOtherAcqStdPrice": 200000000,
+    "isOneHouseOneFamily": true,
+    "residencePeriodYears": 11
+   }
+  ],
+  "정답": {
+   "합산소득금액": 280800000,
+   "산출세액_합계": 85814000
+  }
+ },
+ {
+  "이름": "[12-17 양코 ㉱] 겸용주택 양도비용 1천만은 양도 당시 비율 — 「양도비용이라면 양도기준시가 기준」 (transferExpensePart)",
+  "도구": "calculateTransferTaxMultiJS",
+  "고정": false,
+  "입력": [
+   {
+    "assetType": "house",
+    "acquisitionDate": "2015-05-01",
+    "transferDate": "2026-05-01",
+    "transferPrice": 1000000000,
+    "acquisitionPrice": 500000000,
+    "necessaryExpenses": 30000000,
+    "mixedUseHouseArea": 100,
+    "mixedUseOtherArea": 150,
+    "mixedUseHouseStdPrice": 300000000,
+    "mixedUseOtherStdPrice": 500000000,
+    "mixedUseHouseAcqStdPrice": 200000000,
+    "mixedUseOtherAcqStdPrice": 200000000,
+    "isOneHouseOneFamily": true,
+    "residencePeriodYears": 11,
+    "transferExpensePart": 10000000
+   }
+  ],
+  "정답": {
+   "합산소득금액": 279825000,
+   "산출세액_합계": 85443500
+  }
  }
 ]
