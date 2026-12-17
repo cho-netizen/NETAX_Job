@@ -177,7 +177,7 @@ console.log('7. 답 없음 — 짧은 대답·인사엔 안 알림');
 {
   const S = server();
   [['넵', true], ['감사합니다~~', true], ['반가워~~', true], ['네 알겠습니다', true], ['아니요 전세입니다', false], ['서류검토 아직일까요', false], ['네?', false], ['입금했습니다', false]]
-    .forEach(([t, want]) => ok(S.ctx.eumAckOnly_(t) === want, '「' + t + '」 → ' + (want ? '답 안 해도 됨' : '답 기다림')));
+    .forEach(([t, want]) => ok(S.ctx.eumAckOnly_(t) === want, '「' + t + '」 → ' + (want ? '답장 생략' : '답 기다림')));
 }
 
 console.log('8. 이음매·서버 코드에 줄이 들어 있나');
