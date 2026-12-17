@@ -21,10 +21,12 @@
      목록을 접으면 »는 「이음챗」 옆 그 자리(접힌 목록의 자리)로 돌아온다. */
   #view-eumchat .ec-head{ position:relative; }
   #view-eumchat:has(.ec-wrap:not(.narrow):not(.list-hidden)) #ecListFold{ position:absolute; right:calc(100% - 300px + 8px); top:50%; transform:translateY(-50%); }
-  /* [2026-12-17] 세무사님 「상단버튼들을 목록버튼에 붙여서 배치해야 겠다」 — 목록이 펼쳐져 있으면 「이음챗」 글자는 왼쪽에 그대로 두고, 방생성·QR은 목록 경계선 바로 뒤
-     (목록 300 + 대화방 머리 안쪽 12 = 312px — 아래 대화방 단추 줄 첫 단추와 같은 세로 줄)에서 시작한다. 목록을 접거나 좁은 화면이면 « 또는 「이음챗」 바로 뒤에 붙는다. */
-  #view-eumchat:has(.ec-wrap:not(.narrow):not(.list-hidden)) .ec-head{ padding-left:312px !important; }
-  #view-eumchat:has(.ec-wrap:not(.narrow):not(.list-hidden)) .ec-head h2{ position:absolute; left:22px; top:50%; transform:translateY(-50%); }
+  /* [2026-12-17] 세무사님 「상단버튼들을 목록버튼에 붙여서 배치해야 겠다」 → 「상단버튼을 목록버튼 좌측에 배치하면 상단으로 올릴수 있나?」 → 「고커푸배」
+     목록이 펼쳐져 있으면 맨 위 줄은 목록 칸 폭(300)만 쓴다 — 「이음챗 방생성 QR …… «」. 오른쪽 대화방 칸은 맨 위까지 올라가(이름 줄·단추 줄이 화면 맨 위) 대화 칸이 그만큼 길어진다.
+     목록을 접거나 좁은 화면·새창은 예전대로(맨 위 줄이 화면 폭 전체). */
+  #view-eumchat:has(.ec-wrap:not(.narrow):not(.list-hidden)) .ec-head{ width:300px; z-index:3; border-right:1px solid var(--line); }
+  #view-eumchat:has(.ec-wrap:not(.narrow):not(.list-hidden)) .ec-wrap{ top:0; }
+  #view-eumchat:has(.ec-wrap:not(.narrow):not(.list-hidden)) .ec-rooms{ margin-top:52px; }   /* 맨 위 줄 높이(최소 52)만큼 목록을 내림 */
   .ec-room{ display:block; width:100%; text-align:left; background:none; border:0; border-bottom:1px solid var(--line); padding:9px 12px; cursor:pointer; color:inherit; font:inherit; }
   .ec-room.on{ background:rgba(31,111,235,0.08); }
   .ec-room .r1{ display:flex; gap:6px; align-items:baseline; }
