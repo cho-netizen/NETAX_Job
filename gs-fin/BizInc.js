@@ -409,8 +409,84 @@ function biIncCore_(i, sep, sepP) {
 //  시행령 §122의2⑦3호 — 등록·미등록이 섞이면 추가 차감 = 등록 수입 / 총 수입 × 400만원 + 미등록 수입 / 총 수입 × 200만원
 //  §14③7호 — 주택임대 총수입금액 합계가 2천만원 이하일 때만 분리과세(넘으면 종합과세)
 //  i.소득.주택임대분리 = { 등록수입금액, 미등록수입금액(시행령 §122의2① 요건 안 갖춘 주택), 조특96감면(감면세액), 필요경비·소득금액(종합과세로 셀 때 장부 — 1호용), 선택:''|'분리'|'종합' }
+// [2026-12-17 양코 흡수] 부동산매매업자 토지등 매매차익예정신고(양도코리아 「매매업 예정신고」) — 소득세법 §69(2026.7.1 시행판 원문)·§77·§107②·시행령 §128·§129·§140·지방세법 §93⑤⑥
+//  §69① 매매일이 속하는 달의 말일부터 2개월 안 신고(차손이어도) · ③ 산출세액 = (매매가액 − §97 준용 필요경비) × §104 세율, 보유 2년 미만이어도 §104①2·3호 대신 1호(기본세율)
+//  시행령 §128① 매매차익 = 매매가액 − 필요경비(시행령 §163①~⑤) − 건설자금이자 − 매도 때 법률상 공과금 − 장기보유특별공제(§95②) · ③ 함께 판 자산의 공통 필요경비는 가액으로 안분
+//  시행령 §129①2호 장부·증빙이 없으면(§143①) 매매가액에 §143③(기준·단순경비율) 적용 · §69⑤ → §107② 같은 해 2회째부터 이미 신고한 것과 합산해 누진, 이미 신고한 산출세액 차감
+//  양도소득 기본공제(§103)는 시행령 §128①에 없어 빼지 않음 · §77·시행령 §140 1천만원 넘으면 분납(2천만원 이하 초과분, 넘으면 ½ 이하) · 지방소득세는 지방세법 §103의3 세율(소득세 세율의 10분의 1)
+//  E = { 매매일, 자산:[{이름, 매매가액, 기준시가(일괄매매 안분용), 필요경비, 공통필요경비여부, 건설자금이자, 공과금, 장기보유특별공제(또는 보유연수), 미등기, 비사업용토지, 세율('누진'|'누진10'|'누진20'|'누진30')}],
+//        일괄매매가액(값을 나누지 않고 함께 판 경우 — 기준시가로 안분, 잠정), 공통필요경비, 추계:{업종코드, 방법, 주요경비, 인건비, 업종군, 신규, 직전수입금액}(장부 없을 때), 기장의무, 기신고:[{세율, 매매차익, 산출세액}] }
+function biRaw_(base) { base = Math.max(0, base); for (var k = 0; k < BI_RATES_.length; k++) if (base <= BI_RATES_[k][0]) return base * Math.round(BI_RATES_[k][1] * 100) / 100 - BI_RATES_[k][2]; return 0; } // 율을 정수로 곱해 소수 오차 막음(biTax_와 같음)
+function biLtRate_(y) { y = Math.floor(Number(y) || 0); return y < 3 ? 0 : Math.min(30, 6 + (y - 3) * 2); } // §95② 표 1
+function bizDealPrelim_(E) {
+  var n = bvNum_, warn = [], notes = [], rows = [];
+  var A = (Array.isArray(E.자산) ? E.자산 : []).filter(function (a) { return a && (n(a.매매가액) > 0 || n(a.기준시가) > 0); });
+  if (!A.length) return { error: '매매한 토지·건물(매매가액 또는 기준시가)이 없습니다' };
+  var bulk = n(E.일괄매매가액);
+  if (bulk > 0) {
+    var sb = A.reduce(function (s, a) { return s + n(a.기준시가); }, 0);
+    if (!(sb > 0)) return { error: '일괄매매가액을 나누려면 자산마다 기준시가가 있어야 합니다' };
+    var left = bulk; A.forEach(function (a, k) { a._가액 = k === A.length - 1 ? left : Math.floor(bulk * n(a.기준시가) / sb); left -= a._가액; });
+    notes.push('일괄매매가액 ' + bulk.toLocaleString() + '원을 기준시가 비율로 나눔(잠정 — 계약서에 자산별 값이 있으면 그 값을 넣으십시오; 함께 판 자산의 가액 구분 [확인 필요: §69③은 §97만 준용, 가액 안분 조문 없음 — 양도의 §100②를 빌린 셈])');
+  } else A.forEach(function (a) { a._가액 = n(a.매매가액); });
+  var sumP = A.reduce(function (s, a) { return s + a._가액; }, 0), common = n(E.공통필요경비);
+  if (common > 0) notes.push('공통 필요경비 ' + common.toLocaleString() + '원을 매매가액으로 안분(시행령 §128③)');
+  var est = null;
+  if (E.추계 && String(E.추계.업종코드 || '').trim()) {
+    est = biEstimate_(sumP, E.추계, { 기장의무: E.기장의무 || '' }, { 연: String(E.매매일 || '').slice(0, 4) }, notes, warn);
+    if (est) notes.push('장부·증빙이 없어 매매가액 ' + sumP.toLocaleString() + '원에 경비율을 적용한 추계(시행령 §129①2호 → §143③) — 매매차익 ' + est.소득금액.toLocaleString() + '원');
+  }
+  A.forEach(function (a, k) {
+    var key = a.미등기 ? '70' : String(a.세율 || (a.비사업용토지 ? '누진10' : '누진')).replace(/\s|%/g, '').replace(/^누진\+?/, '누진');
+    if (key === '누진0') key = '누진';
+    if (['누진', '누진10', '누진20', '누진30', '70'].indexOf(key) < 0) { warn.push((a.이름 || (k + 1) + '번째') + ' 세율 「' + a.세율 + '」 — 매매업 예정신고는 보유기간이 짧아도 단기세율(§104①2·3호)을 쓰지 않아(§69③ 단서) 기본세율로 셈(비사업용 토지는 「비사업용토지」·취득일로 단기세율과 견줌)'); key = '누진'; }
+    // 비사업용 토지 2년 미만 — 국세청 예규 서면-2020-소득-6309(2021.6.9.)·별지 제16호서식 세율표(비사업용 1년 미만 50%/1~2년 40%와 16~55% 함께): §69③ 단서를 쓰지 않고 §104① 후단 큰 세액
+    //  보유기간은 취득일(초일 산입)부터 매매일까지(§95④·양도 집행기준 89-154-20) — 2026-12-17 양코 시험 B4-a
+    var short = '';
+    if (!a.미등기 && key === '누진10' && /^\d{4}-\d{2}-\d{2}$/.test(String(a.취득일 || '')) && /^\d{4}-\d{2}-\d{2}$/.test(String(E.매매일 || ''))) {
+      var addY = function (ds, y) { var t = new Date(Date.UTC(Number(ds.slice(0, 4)) + y, Number(ds.slice(5, 7)) - 1, Number(ds.slice(8, 10)) - 1)); return t.toISOString().slice(0, 10); }; // 초일 산입 — y년 되는 날 = 취득일 + y년 − 1일
+      var sd = String(E.매매일).slice(0, 10), ad = String(a.취득일).slice(0, 10);
+      short = sd < addY(ad, 1) ? '50' : sd < addY(ad, 2) ? '40' : '';
+    }
+    var share = common > 0 && sumP > 0 ? Math.floor(common * a._가액 / sumP) : 0;
+    var cost = n(a.필요경비) + share + n(a.건설자금이자) + n(a.공과금);
+    var ltDed = 0;
+    if (!a.미등기) {
+      if (a.장기보유특별공제 != null && a.장기보유특별공제 !== '') ltDed = Math.max(0, n(a.장기보유특별공제));
+      else if (n(a.보유연수) >= 3) ltDed = Math.floor(Math.max(0, a._가액 - cost) * biLtRate_(a.보유연수) / 100);
+    }
+    var gain = est ? (sumP > 0 ? Math.floor(est.소득금액 * a._가액 / sumP) : 0) : a._가액 - cost - ltDed;
+    if (short) { // 따로 셈해 큰 쪽(합산 누진 전 비교 — 잠정)
+      var tN = Math.floor(biRaw_(Math.max(0, gain)) + Math.max(0, gain) * 10 / 100), tS = Math.floor(Math.max(0, gain) * Number(short) / 100);
+      notes.push((a.이름 || (k + 1) + '번째') + ' 비사업용 토지 보유 ' + (short === '50' ? '1년 미만' : '1년 이상 2년 미만') + ' — 기본세율+10%p ' + tN.toLocaleString() + '원과 단기 ' + short + '% ' + tS.toLocaleString() + '원 가운데 큰 세액(§104① 후단·예규 서면-2020-소득-6309·별지 제16호서식 세율표)');
+      if (tS > tN) key = short;
+    }
+    rows.push({ 이름: a.이름 || ('자산' + (k + 1)), 세율: key, 매매가액: a._가액, 필요경비: est ? null : cost, 공통안분: share, 장기보유특별공제: est ? null : ltDed, 매매차익: gain });
+  });
+  var groups = {}, prior = Array.isArray(E.기신고) ? E.기신고 : [];
+  rows.forEach(function (r) { var g = groups[r.세율] || (groups[r.세율] = { 세율: r.세율, 이번차익: 0, 기신고차익: 0, 기신고세액: 0 }); g.이번차익 += r.매매차익; });
+  prior.forEach(function (p) { var key = String(p.세율 || '누진').replace(/\s|%/g, '').replace(/^누진\+?/, '누진'); var g = groups[key]; if (!g) return; g.기신고차익 += n(p.매매차익); g.기신고세액 += n(p.산출세액); });
+  var tot = 0, local = 0, out = [];
+  Object.keys(groups).forEach(function (key) {
+    var flat = ({ '70': 70, '50': 50, '40': 40 })[key] || 0;
+    var g = groups[key], base = Math.max(0, g.이번차익 + (flat ? 0 : g.기신고차익)), add = flat ? 0 : ({ '누진': 0, '누진10': 10, '누진20': 20, '누진30': 30 })[key];
+    var raw = flat ? base * flat / 100 : biRaw_(base) + base * add / 100;
+    var tax = Math.max(0, Math.floor(raw) - (flat ? 0 : g.기신고세액)), ltax = Math.max(0, Math.floor(raw / 10) - (flat ? 0 : Math.floor(g.기신고세액 / 10)));
+    if (g.기신고차익 && !flat) notes.push(key + ' 세율 자산 — 같은 해 이미 신고한 매매차익 ' + g.기신고차익.toLocaleString() + '원과 합산해 누진, 이미 신고한 산출세액 ' + g.기신고세액.toLocaleString() + '원 차감(§69⑤ → §107②)');
+    g.과세표준 = base; g.산출세액 = tax; g.지방소득세 = ltax; out.push(g); tot += tax; local += ltax;
+  });
+  var due = '', d = String(E.매매일 || '').match(/^(\d{4})-(\d{2})/);
+  if (d) { var dt = new Date(Number(d[1]), Number(d[2]) + 2, 0); due = dt.getFullYear() + '-' + ('0' + (dt.getMonth() + 1)).slice(-2) + '-' + ('0' + dt.getDate()).slice(-2); }
+  var split = tot > 20000000 ? Math.floor(tot / 2) : tot > 10000000 ? tot - 10000000 : 0;
+  if (rows.some(function (r) { return r.매매차익 < 0; })) notes.push('매매차손이 있어도 예정신고는 해야 합니다(§69① 후단)');
+  notes.push('양도소득 기본공제(§103)는 매매차익 계산(시행령 §128①)에 없어 빼지 않았습니다 · 신고기한은 토·일·공휴일이면 다음 날(국세기본법 §5①)');
+  return { ok: true, 세목: '토지등 매매차익예정신고', 판: BIZINC_VERSION_, 자산: rows, 세율별: out, 추계: est,
+    합계: { 산출세액: tot, 분납가능: split, 기한내납부: tot - split, 지방소득세: local, 합계: tot + local, 신고기한: due, 분납기한: due ? '신고기한 다음 날부터 2개월(§77)' : '' },
+    알림: notes, 경고: warn, 근거: '소득세법 §69·§77·§95②·§104①·§107② · 시행령 §128·§129·§140·§143③ · 지방세법 §93⑤⑥·§103의3' };
+}
 function bizIncCalc(i) {
-  i = i || {}; var n = bvNum_, S = i.소득 || {}, H = S.주택임대분리 || null, PN = S.연금 || {}, P = i.기간 || {};
+  i = i || {}; if (i.매매차익예정) return bizDealPrelim_(i.매매차익예정);
+  var n = bvNum_, S = i.소득 || {}, H = S.주택임대분리 || null, PN = S.연금 || {}, P = i.기간 || {};
   var reg = H ? Math.max(0, n(H.등록수입금액)) : 0, unreg = H ? Math.max(0, n(H.미등록수입금액)) : 0, rev = reg + unreg;
   var penAll = Math.max(0, n(PN.총연금액)), priv = Math.min(Math.max(0, n(PN.사적연금)), penAll), yr = n(P.연);
   var privOld = priv > 0 && yr && yr < 2023; if (privOld) priv = 0; // §64의4는 2023.1.1 이후 발생분(서식 「분리과세 소득 결정세액 계산서」 작성방법 1)

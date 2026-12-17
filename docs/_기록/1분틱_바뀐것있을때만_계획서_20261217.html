@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>1분 틱 — 바뀐 것이 있을 때만 일하기 계획서</title>
+<style>
+body{font-family:'Malgun Gothic',sans-serif;max-width:900px;margin:24px auto;padding:0 16px;line-height:1.7;color:#1d2433}
+h1{font-size:22px;border-bottom:2px solid #1d3557;padding-bottom:8px}h2{font-size:17px;margin-top:28px;color:#1d3557}
+table{border-collapse:collapse;width:100%;margin:8px 0;font-size:14px}th,td{border:1px solid #c9d1dc;padding:6px 8px;vertical-align:top}th{background:#eef2f7;text-align:left}
+.box{background:#f6f8fb;border-left:4px solid #1d3557;padding:10px 14px;margin:10px 0}.warn{border-left-color:#c0392b;background:#fdf3f2}
+.num{text-align:right;white-space:nowrap}small{color:#5a6478}
+</style></head><body>
+<h1>1분 틱 — 바뀐 것이 있을 때만 일하기 계획서</h1>
+<p><small>2026-12-17 · 검토서 셋째 판 ㉣(「1분 틱의 실행 시간은 묶음으로 풀리지 않으니 따로 계획」) · 계획서만 — 코드는 확정 뒤</small></p>
+
+<div class="box"><b>한 줄로</b> — 1분 틱이 바뀐 것이 없어도 매분 같은 일을 되풀이해, 구글 예약 실행 하루 몫(6시간)의 약 2.9배를 씁니다.
+맨 앞에서 「바뀐 것이 있나」만 싸게 보고, 없으면 1초 안에 끝내게 바꿉니다.</div>
+
+<h2>1. 지금</h2>
+<table>
+<tr><th>잰 것</th><th class="num">값</th><th>출처</th></tr>
+<tr><td>1분 틱 한 번 걸린 시간(평균)</td><td class="num">약 75초</td><td>검토서 셋째 판(무료 몫 기록)</td></tr>
+<tr><td>하루 실행 횟수</td><td class="num">778번</td><td>같은 곳</td></tr>
+<tr><td>하루 실행 시간</td><td class="num">1,029분</td><td>예약 실행 하루 몫 360분의 <b>286%</b></td></tr>
+<tr><td>사건처리 묶음을 푼 횟수(오늘 09:36~09:50, 0단계 새 기록)</td><td class="num">14분에 29번</td><td>운영 묶음 점검 — 파일 목록 읽기 11·사건처리 13·그 밖 5</td></tr>
+</table>
+<p>틱은 매분 이 일을 차례로 합니다: 뒤 일 줄 · 텔레그램 다시 알림 · 이음챗 · 영수증 문자 도착 확인 · 넥스 일감 이어 하기(최대 2분) · 이음챗 이름 고치기 ·
+드라이브 바뀐 파일 검색 세 가지(수정 시각·만든 시각·바뀐 것 목록) · <b>진행 사건 하나 돌아가며 보기</b> · 글자 기억 적기 · 저절로 정리 · 사건 감시(장부 갱신·미리 읽기·넥스 깨우기·질문 풀기·첫 바퀴·장부 적기·중요한 순간·금융 합치기) · 직결 깨워 두기.</p>
+<div class="box warn">바뀐 것이 없는 분에도 「돌아가며 보기」가 사건 하나의 파일 목록을 다시 읽어, 그때마다 사건처리 묶음까지 풉니다. 0단계 기록 29번 가운데 대부분이 이것입니다.</div>
+
+<h2>2. 고칠 것</h2>
+<table>
+<tr><th>#</th><th>무엇을</th><th>어떻게</th></tr>
+<tr><td>가</td><td>맨 앞 문턱</td><td>틱 처음에 싼 확인만: 드라이브 바뀐 것 목록(쪽 표 한 번) · 화면이 올린 읽기 줄 · 넥스 일감 줄 · 이음챗 새 글 표 · 뒤 일 줄 · 장부 갱신 미룸 줄 · 넥스 질문 줄 · 영수증 문자 기다림.
+모두 비었으면 무거운 일을 건너뛰고 끝(목표 1초 안).</td></tr>
+<tr><td>나</td><td>돌아가며 보기</td><td>매분 → <b>10분마다 한 사건</b>(진행 사건 수가 적으면 한 바퀴가 길어지지 않게 최소 1시간 한 바퀴). 바뀐 것이 있는 사건은 지금처럼 바로.</td></tr>
+<tr><td>다</td><td>일마다 「다음에 볼 때」</td><td>이음챗 이름 고치기·직결 깨워 두기·첫 바퀴처럼 매분 볼 필요 없는 것은 일마다 다음 시각을 적어 그 전엔 건너뜀(직결 깨워 두기는 근무 시간만).</td></tr>
+<tr><td>라</td><td>재기</td><td>틱 안 일마다 걸린 ms를 날마다 셈 → 설정 › 시스템 관리 「📊 무료 몫」 카드에 「1분 틱 — 일별 시간」 줄. 0단계 묶음 기록과 함께 줄어든 것을 숫자로 확인.</td></tr>
+</table>
+
+<h2>3. 하지 않는 것</h2>
+<ul>
+<li>틱을 5분·10분마다로 늦추기 — 이음챗 새 글·넥스 일감 이어 하기가 늦어짐(세무사님 「이음챗은 즉시 반영」).</li>
+<li>틱을 둘로 나누기(둘째 판 안) — 구글 몫은 계정 하나에 하루 6시간이라 나눠도 몫이 안 늘어남(검토서 셋째 판).</li>
+<li>바뀐 것이 있을 때 하는 일(서류 읽기·장부 갱신·넥스 깨우기)은 그대로.</li>
+</ul>
+
+<h2>4. 이 기능이 쓰는 무료 몫</h2>
+<p>예약 실행 시간: 지금 하루 약 1,029분(몫의 286%) → 바뀐 것 없는 분이 대부분이라 <b>약 200~350분(몫의 55~100%) 어림</b> — 「📊 무료 몫」 카드 남은 몫과 견주면 지금은 <b>넘음</b>, 고친 뒤 어림은 <b>빠듯</b>. 바깥 호출·드라이브는 줄어듦, 넥스 비용 0원. 어림의 근거는 고친 뒤 「라」 기록으로 바로잡음.</p>
+
+<h2>5. 정할 것</h2>
+<table>
+<tr><th>#</th><th>물음</th><th>권장</th></tr>
+<tr><td>㉠</td><td>돌아가며 보기 간격</td><td>10분마다 한 사건(한 바퀴 최소 1시간)</td></tr>
+<tr><td>㉡</td><td>밤(21~8시) 문턱</td><td>밤엔 바뀐 것이 있어도 넥스 깨우기만 아침으로 미루고 GAS 일(읽기·장부)은 그대로</td></tr>
+<tr><td>㉢</td><td>직결 깨워 두기</td><td>근무 시간(8~21시)에만</td></tr>
+<tr><td>㉣</td><td>고친 뒤 확인</td><td>1주일 「라」 기록 — 하루 실행 시간이 몫 안(360분)에 드는지, 새 서류·이음챗 반응이 늦어지지 않았는지</td></tr>
+</table>
+
+<h2>6. 차례·확인</h2>
+<ol>
+<li>「라」 재기부터(고치기 전 숫자) → 하루 기록</li>
+<li>「가」 문턱 · 「나」 돌아가며 보기 · 「다」 다음에 볼 때</li>
+<li>시험: 흉내 시험(바뀐 것 없음 → 무거운 일 0번 / 새 파일·새 글·넥스 일감 하나씩 → 그 일만) · 기존 틱 시험(tidy-watch·eum-react·nex-follow)</li>
+<li>커푸배 → 운영 하루 뒤 「라」 숫자·0단계 묶음 푼 횟수로 줄었는지 확인</li>
+</ol>
+</body></html>

@@ -80,6 +80,7 @@ function bkinc_nexCalc_(input) {
   var inp = input.input || input; if (input.input == null) { inp = JSON.parse(JSON.stringify(input)); delete inp.key; delete inp.save; delete inp.caseId; delete inp.name; }
   var r = finProxyCall_('fin_biz_inc', { input: inp });
   if (!r || r.error || r.ok === false) return { ok: false, error: (r && r.error) || '계산하지 못했습니다' };
+  if (r.세목 === '토지등 매매차익예정신고') return r; // [2026-12-17 양코 흡수] 매매업 예정신고(input.매매차익예정) — 결과 그대로, 저장 길 없음
   var out = { ok: true, 세목: r.세목, 요약: r.요약, 칸: bkvat_nonZero_(r.칸), 공제줄: r.공제줄, 가산세줄: r.가산세줄, 알림: r.알림, 경고: r.경고, 판: r.판 };
   if (input.key && input.save !== false) {
     var s = bkvat_save_({ key: input.key, input: inp, result: r, by: '넥스' });
@@ -135,7 +136,7 @@ function bkjong_nexCalc_(input) {
   input = input || {}; var inp = input.input || input;
   var r = finProxyCall_('fin_biz_jong', { input: inp });
   if (!r || r.error || r.ok === false) return { ok: false, error: (r && r.error) || '계산하지 못했습니다' };
-  var out = { ok: true, 세목: r.세목, 판: r.판, 연도: r.연도, 납세자: r.납세자, 일세대일주택: r.일세대일주택, 주택수: r.주택수, 구분: r.구분, 합계: r.합계, 경고: r.경고, 메모: r.메모, 근거: r.근거 };
+  var out = { ok: true, 세목: r.세목, 판: r.판, 연도: r.연도, 납세자: r.납세자, 일세대일주택: r.일세대일주택, 주택수: r.주택수, 구분: r.구분, 합계: r.합계, 경고: r.경고, 메모: r.메모, 근거: r.근거, 공동명의비교: r.공동명의비교, 납부유예: r.납부유예, 추징: r.추징, 연도별예상: r.연도별예상 }; // (2026.12.17) 공동명의·납부유예·추징 결과가 넥스에게 안 가던 것도 함께
   if (input.caseId) out.저장 = bkjong_caseSave_(String(input.caseId), String(input.name || '').trim(), inp, r, '넥스');
   return out;
 }
@@ -242,7 +243,7 @@ var BK_SEAM_NAMES_ = ["기장대행 × 이음챗(BookkeepEum.js) — 거래처 �
 function bkSeamFilter_(list) {
   var memo = null;
   var get = function () { if (!memo) { try { memo = { r: bkRemote_('__seams', []) || [] }; } catch (e) { memo = { err: e.message }; } } return memo; };
-  var ver = { 길: 'job 서버 → 기장 서버(닿는지·같은 판인지·연결 열쇠)', fn: function () { var v; try { v = bkRemote_('__ver', []); } catch (e) { return e.message; } return v === "4a622cd2a376" ? '' : '기장 서버 판이 다름(' + v + ' ≠ 4a622cd2a376) — node tools/build-bk.js 뒤 gs-bk 를 clasp push·deploy -i 로 다시 올릴 것'; } };
+  var ver = { 길: 'job 서버 → 기장 서버(닿는지·같은 판인지·연결 열쇠)', fn: function () { var v; try { v = bkRemote_('__ver', []); } catch (e) { return e.message; } return v === "b8db26cf3245" ? '' : '기장 서버 판이 다름(' + v + ' ≠ b8db26cf3245) — node tools/build-bk.js 뒤 gs-bk 를 clasp push·deploy -i 로 다시 올릴 것'; } };
   return [ver].concat(list.map(function (s) {
     if (BK_SEAM_NAMES_.indexOf(s.길) === -1) return s;
     return { 길: s.길 + ' (기장 서버)', fn: function () { var m = get(); if (m.err) return m.err; var x = m.r.filter(function (y) { return y.길 === s.길; })[0]; return x ? x.msg : '기장 서버에 이 줄이 없음(기장 서버를 다시 올릴 것)'; } };

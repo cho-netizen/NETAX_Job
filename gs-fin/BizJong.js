@@ -19,7 +19,7 @@
 //     §47① 「10원 미만의 끝수가 있을 때에는 그 끝수는 계산하지 아니하고」 → 납부할 세액 10원 미만 버림 · 분납은 시행령 §109의2① — 끝수를 처음 낼 몫에 더함
 //  (12-05) 공동명의 1주택자 특례(§10의2·시행령 §5의2)는 넣음 — 아래 bizJongCalc가 부부 각자 과세와 특례를 둘 다 셈해 견줌
 //  쓰는 곳: 금융 서버 fin_biz_jong(넥스 biz_jong_calc) · 화면 「세액계산 › 종합부동산세」 — 한 벌.
-var BIZJONG_VERSION_ = '2026-12-05c';
+var BIZJONG_VERSION_ = '2026-12-17a';
 function bjFl_(v) { return Math.floor(Number(v) || 0); }
 function bjFl10_(v) { return Math.floor((Number(v) || 0) / 10) * 10; } // 국고금 관리법 §47①
 function bjProg_(x, T) { // T = [[상한, 율(1천분의), 기초세액]] — 법 표의 「기초 + 초과 금액의 율」 그대로
@@ -49,10 +49,43 @@ function bjHoldRate_(h) { h = Number(h) || 0; return h >= 15 ? 50 : h >= 10 ? 40
 
 // 재산세 부과액을 비워 둔 주택의 재산세(잠정) — 지방세법 §111①3호 표준세율. 과세표준은 공시가격 × 공정시장가액비율이되
 //  §110③·시행령 §109의2(2024년부터) 과세표준상한 = 직전 공시가격 × 올해 공정비율 + 올해 과세표준 × 100분의 5 를 넘지 못함(2026.12.17 양코 시험 C1)
-function bjPtGuess_(p, ratio, prev, y) {
+//  (2026.12.17 양코 흡수) one = 1세대 1주택이면 시가표준액(공시가격) 9억원 이하는 지방세법 §111의2① 특례세율(1천분의 0.5~3.5)
+var BJ_PT_HOUSE_ONE_ = [[6e7, 0.5, 0], [15e7, 1, 30000], [3e8, 2, 120000], [null, 3.5, 420000]];
+function bjPtGuess_(p, ratio, prev, y, one) {
   var base = Math.round(Math.max(0, Number(p) || 0) * ratio / 100);
   if ((Number(y) || 0) >= 2024 && Number(prev) > 0) base = Math.min(base, Math.round(Number(prev) * ratio / 100) + Math.round(base * 0.05));
-  return bjFl_(bjProg_(base, BJ_PT_HOUSE_));
+  return bjFl_(bjProg_(base, one && (Number(p) || 0) <= 9e8 ? BJ_PT_HOUSE_ONE_ : BJ_PT_HOUSE_));
+}
+// 보유세 연도별 예상(2026.12.17 양코 흡수 — 양도코리아 「보유세 예상」: 공시가격 예상 상승률로 몇 해 재산세·종부세·합계·증감률)
+//  i.예상 = { 연수(1~10), 상승률(%/해, 음수 가능) } — 첫 해는 넣은 그대로, 그 뒤 해는 공시가격 × (1+상승률)^k, 직전 공시가격 = 앞 해 값,
+//  재산세 부과액·공정비율은 비워 잠정(지방세법 §110③ 과세표준상한·§111·§111의2) · 나이·보유연수는 해마다 1씩 · 직전 총세액상당액은 첫 해만.
+//  재산세는 본세(잠정)만 — 도시지역분(§112)·지방교육세는 빠짐. 공시가격이 해마다 같은 비율로 오른다는 가정일 뿐 예측이 아님.
+function bjForecast_(i) {
+  var n = bvNum_, F = i.예상 || {}, yrs = Math.min(10, Math.max(1, Math.floor(n(F.연수) || 5))), r = n(F.상승률) / 100;
+  var y0 = parseInt(i.연도, 10) || new Date().getFullYear(), rows = [], prev = null;
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function grow(arr, k) {
+    return (arr || []).map(function (h) {
+      var b = Math.max(0, n(h && h.공시가격)); if (!h || k === 0) return h;
+      var x = clone(h); x.공시가격 = Math.floor(b * Math.pow(1 + r, k)); x.직전공시가격 = Math.floor(b * Math.pow(1 + r, k - 1));
+      x.재산세부과액 = ''; x.재산세공정비율 = ''; x.직전재산세공정비율 = ''; return x;
+    });
+  }
+  for (var k = 0; k < yrs; k++) {
+    var A = clone(i); delete A.예상; delete A.납부유예; delete A.추징; delete A.추징줄;
+    A.연도 = y0 + k; A.주택 = grow(i.주택, k); A.종합합산 = grow(i.종합합산, k); A.별도합산 = grow(i.별도합산, k);
+    if (k > 0) { delete A.직전; if (n(i.나이) > 0) A.나이 = n(i.나이) + k; if (n(i.보유연수) > 0) A.보유연수 = n(i.보유연수) + k; }
+    var R = bjMain_(A);
+    if (!R || !R.ok) { rows.push({ 연도: y0 + k, 오류: (R && R.error) || '셈 못 함' }); continue; }
+    var pt = 0, pub = 0; ['주택', '종합합산', '별도합산'].forEach(function (kk) { var o = R.구분 && R.구분[kk]; if (o) { pt += n(o.해당재산세액); pub += n(o.공시가격); } });
+    var jb = R.합계.결정세액, ntax = R.합계.농어촌특별세, tot = pt + jb + ntax;
+    rows.push({ 연도: y0 + k, 공시가격합계: pub, 재산세: pt, 종부세: jb, 농어촌특별세: ntax, 합계: tot,
+      증감률: prev > 0 ? Math.round((tot - prev) / prev * 10000) / 100 : null, 재산세잠정: !!(R.구분 && R.구분.주택 && R.구분.주택.재산세잠정) || k > 0 });
+    prev = tot;
+  }
+  return { 상승률: n(F.상승률), 연수: yrs, 행: rows,
+    알림: ['공시가격이 해마다 ' + n(F.상승률) + '%씩 바뀐다고 본 가정 셈입니다(예측이 아님) — 첫 해 다음부터 재산세는 표준세율 잠정(§110③ 과세표준상한·1세대1주택 §111의2 특례세율 포함), 도시지역분·지방교육세 빠짐',
+      '1세대 1주택 재산세 공정시장가액비율 43·44·45%는 2026년 시행령 글자 — 그 뒤 해는 같은 값으로 둠(잠정)'] };
 }
 // 주택분 한 해 셈(해당 연도·직전 연도 모두 이 함수) — 서식 35호 (1)(2)
 function bjHouseYear_(H, o) {
@@ -112,7 +145,7 @@ function bjCore_(i) {
   var house = null;
   if (H.some(function (h) { return h.공시 > 0; })) {
     var cur = H.filter(function (h) { return h.공시 > 0; }).map(function (h) { return { 공시: h.공시, 재산세율: h.재산세율, 특례: h.특례 }; });
-    var ptGuess = hPtMissing ? H.reduce(function (s, h) { return s + (h.부과 > 0 ? h.부과 : bjPtGuess_(h.공시, h.재산세율, h.직전공시, y)); }, 0) : hPt;
+    var ptGuess = hPtMissing ? H.reduce(function (s, h) { return s + (h.부과 > 0 ? h.부과 : bjPtGuess_(h.공시, h.재산세율, h.직전공시, y, one)); }, 0) : hPt;
     if (hPtMissing) note.push('주택분 재산세 부과액이 빈 주택은 표준세율로 셈한 재산세(잠정)로 공제했습니다 — 7·9월 재산세 고지서의 주택분 금액(지방교육세·도시지역분 빼고)을 넣으세요(서식 32호 작성방법 16)');
     house = bjHouseYear_(cur, { 연도: y, 납세자: who, 일세대: one, 나이: i.나이, 보유: i.보유연수, 주택수: cnt, 재산세: ptGuess });
     house.재산세잠정 = hPtMissing;
@@ -209,6 +242,7 @@ function bizJongCalc(i) {
     if (C.오류) R.경고.push('이자상당가산액 추징(§17⑤) — ' + C.오류);
     else { R.메모.push('이자상당가산액 추징(§17⑤): 경감받은 세액 ' + C.추징세액.toLocaleString() + '원 + 이자상당가산액 ' + C.이자상당가산액.toLocaleString() + '원 = ' + C.합계.toLocaleString() + '원(고지일 ' + C.고지일 + ') — ' + C.줄.map(function (x) { return x.연도 + '년 ' + x.경감세액.toLocaleString() + '원 × ' + x.일수 + '일 → ' + x.이자상당가산액.toLocaleString() + '원'; }).join(' · ')); C.알림.forEach(function (x) { R.메모.push(x); }); }
   }
+  if (i.예상 && bvNum_(i.예상.연수) > 0) R.연도별예상 = bjForecast_(i);
   return R;
 }
 // 날짜 'YYYY-MM-DD' → Date(없으면 null) · 일수 차이
@@ -300,7 +334,7 @@ function bjMain_(i) {
   function part(pct, mine) {
     var B = mine ? clone(i) : { 연도: i.연도, 납세자: '개인' }; delete B.공동명의1주택; B.일세대일주택 = false; B.주택수 = 1;
     // 재산세는 집 전체로 셈해 지분만큼(공동소유 주택 — 종부 시행령 §4의3①의 「재산세로 부과된 세액」) — 부과액을 비우면 집 전체 잠정 재산세 × 지분(2026.12.17 양코 시험 C3-a)
-    var wholePt = n(h0.재산세부과액) > 0 ? n(h0.재산세부과액) : bjPtGuess_(whole, pr, wholePrev, y);
+    var wholePt = n(h0.재산세부과액) > 0 ? n(h0.재산세부과액) : bjPtGuess_(whole, pr, wholePrev, y, true);
     B.주택 = [{ 이름: (h0.이름 || '주택') + ' 지분 ' + pct + '%', 공시가격: Math.floor(whole * pct / 100), 재산세부과액: Math.floor(wholePt * pct / 100),
       재산세공정비율: pr, 직전공시가격: wholePrev ? Math.floor(wholePrev * pct / 100) : '', 직전재산세공정비율: prPrev }];
     if (B.직전) { B.직전 = clone(B.직전); delete B.직전.주택총세액상당액; }

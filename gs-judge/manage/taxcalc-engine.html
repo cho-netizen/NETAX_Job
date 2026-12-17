@@ -604,6 +604,13 @@
     return years;
   }
 
+  // [2026.12.17 양코 흡수 ㉮] 보유기간 — 소득세법 §95④·§104② 「취득일부터 양도일까지」, 양도소득세 집행기준 89-154-20 「취득한 날의 초일을 산입하여 양도한 날까지로 계산」
+  //  (예규 서면인터넷방문상담4팀-2054 2004.12.16. 「민법 제157조 초일불산입에 불구하고 초일을 산입」) → 2021-03-15 취득이면 2024-03-14에 3년. 양도일 다음 날로 셈해 초일을 넣는다.
+  //  장특·단기세율·비과세 보유 판정 자리만 씀. 「취득일부터 ○년 이내」 같은 기한(일시적 2주택 등)·증여 뒤 이월과세 기간·§77 2년은 이 함수를 쓰지 않음(초일 불산입으로 본 심판례가 있다는 자료 — 확인 필요).
+  function holdYearsElapsed(startDateStr, endDateStr) {
+    const e = new Date(String(endDateStr).slice(0, 10) + 'T00:00:00Z'); if (isNaN(e)) return fullYearsElapsed(startDateStr, endDateStr);
+    e.setUTCDate(e.getUTCDate() + 1); return fullYearsElapsed(startDateStr, e.toISOString().slice(0, 10));
+  }
   // [2026.10.21 오류 고침] 경과 개월 수 — fullYearsElapsed와 같은 날짜 기준(끝 날의 '일'이 시작 날보다 작으면 한 달 덜 셈).
   //  주식 이월과세의 세율 판정 보유기간(소득세법 §104②2호: 증여자 취득일부터)에서 "1년(12개월) 미만" 판정에 쓴다.
   //  예전엔 상생임대 함수 안에만 있는 monthsBetween_를 불러 "monthsBetween_ is not defined"로 계산이 멈췄다.
@@ -1295,12 +1302,12 @@
     if (!t.isReconstructionRights && (!acquisitionPrice || acquisitionPrice < 0)) return { error: '취득가액이 필요합니다(실지거래가액을 모르면 매매사례가액·감정가액·취득당시기준시가 중 하나 이상을 입력하면 자동으로 산정합니다).' };
     if (!t.acquisitionDate || !t.transferDate) return { error: '취득일과 양도일이 필요합니다.' };
 
-    const holdingYears = fullYearsElapsed(deemedAcquisitionDate(t.acquisitionDate), t.transferDate);
+    const holdingYears = holdYearsElapsed(deemedAcquisitionDate(t.acquisitionDate), t.transferDate);
     if (holdingYears < 0) return { error: '양도일이 취득일보다 빠릅니다.' };
     // [2026.10.19 세액 고침] §104②1호 — 세율(단기·분양권 등 1년·2년 판정)의 보유기간은 상속받은 자산이면 "피상속인이 그 자산을 취득한 날"부터.
     //  예전엔 상속개시일부터 세어 상속 뒤 2년 안 양도에 단기세율(40~70%)이 잘못 붙을 수 있었다. 장특공 보유기간은 §95④대로 상속개시일부터(위 holdingYears 그대로).
     const decedentAcqForRate_ = (t.isInheritedAsset || bizSuccessionRatio > 0) ? (t.inheritedDecedentAcquisitionDate || t.decedentAcquisitionDate || '') : '';
-    const rateHoldingYears = decedentAcqForRate_ ? Math.max(holdingYears, fullYearsElapsed(deemedAcquisitionDate(decedentAcqForRate_), t.transferDate)) : holdingYears;
+    const rateHoldingYears = decedentAcqForRate_ ? Math.max(holdingYears, holdYearsElapsed(deemedAcquisitionDate(decedentAcqForRate_), t.transferDate)) : holdingYears;
 
     // 개산공제율(시행령§163⑥1호·2호) — 원칙 3/100(3%)이나, 미등기양도자산은 3/1000(0.3%)로 10분의 1이다.
     // [2026.09 버그수정] 환산취득가액·취득당시기준시가로 취득가액을 대체한 경우는 실제 필요경비
@@ -1526,7 +1533,7 @@
       const g12 = g1 + g2 - receivedGain;
       const settleRatio = (settlementPaidS > 0 && t.assetType === 'house') ? settlementPaidS / (rightsValueS + settlementPaidS) : 0;
       const g3Settle = g3 * settleRatio, g3Rest = g3 - g3Settle;
-      const holdingYearsSinceCompletion = fullYearsElapsed(completionDate, t.transferDate);
+      const holdingYearsSinceCompletion = holdYearsElapsed(completionDate, t.transferDate);
       const ltRateOld = rcUseTable2 ? rcTable2Rate_(holdingYears, rcLiveTotal) : longTermRateAt_(holdingYears, t.transferDate); // [2026.10.22 검토대상 양도-11] 표1도 양도일 연혁(2018.12.31. 이전 양도는 옛 표1)
       const ltRateSettleS = rcUseTable2 ? rcTable2Rate_(holdingYearsSinceCompletion, rcLiveNew || 0) : longTermRateAt_(holdingYearsSinceCompletion, t.transferDate);
       taxableGain = g12 + g3;
@@ -1583,7 +1590,7 @@
       // 관리처분계획등인가후양도차익 = 양도가액-(평가액+납부한청산금)-필요경비(§97①2·3호)
       const gainAfterApproval = transferPrice - (rightsValue + settlementPaid) - necessaryExpenses;
 
-      const holdingYearsBeforeApproval = fullYearsElapsed(deemedAcquisitionDate(t.acquisitionDate), managementDispositionDate);
+      const holdingYearsBeforeApproval = fullYearsElapsed(deemedAcquisitionDate(t.acquisitionDate), managementDispositionDate); // 두 구간으로 나눈 기간 — 초일 산입은 한 번만 넣어야 해 그대로(확인 필요)
       const holdingYearsSinceApproval = fullYearsElapsed(managementDispositionDate, t.transferDate);
 
       if (!t.isCompletedNewHousing) {
@@ -1611,7 +1618,7 @@
         // ②1호 — 준공된 신축주택을 양도(청산금납부). 인가후양도차익을 "청산금납부분"과 "기존건물분"으로
         // (청산금납부액:평가액) 비율로 재분배하고, 각각 다른 보유기간(§166⑤2호가·나목)으로 장특공제를 적용한다.
         const denom = rightsValue + settlementPaid;
-        const settlementPortionGain = denom > 0 ? gainAfterApproval * settlementPaid / denom : 0;
+        const settlementPortionGain = denom > 0 ? Math.floor(gainAfterApproval * settlementPaid / denom + 1e-6) : 0; // [2026.12.17 양코 흡수 ㉰] 청산금분 원 미만 버림, 나머지는 기존건물분(양코 Y9-1)
         const existingPortionGain = (gainAfterApproval - settlementPortionGain) + gainBeforeApproval;
         taxableGain = settlementPortionGain + existingPortionGain;
         const ltRateSettlement = rcUseTable2 ? rcTable2Rate_(holdingYearsSinceApproval, rcLiveNew || 0) : longTermRateAt_(holdingYearsSinceApproval, t.transferDate); // [2026.10.22 양도-11] 양도일 연혁
@@ -1680,7 +1687,7 @@
       // §95④단서 — 가업상속공제가 적용된 비율에 해당하는 자산은 장기보유특별공제의 보유기간 기산일이
       // "피상속인이 해당 자산을 취득한 날"이다(나머지 비율은 상속개시일 기산인 일반 상속재산과 동일).
       // (세율 판정 보유기간은 §104②1호대로 피상속인 취득일부터 — rateHoldingYears. 여기 장특공은 위 §95④단서의 비율 안분)
-      const decedentHoldingYears = fullYearsElapsed(deemedAcquisitionDate(t.decedentAcquisitionDate), t.transferDate);
+      const decedentHoldingYears = holdYearsElapsed(deemedAcquisitionDate(t.decedentAcquisitionDate), t.transferDate);
       ltRate = longTermRateAt_(decedentHoldingYears, t.transferDate) * bizSuccessionRatio + longTermRateAt_(holdingYears, t.transferDate) * (1 - bizSuccessionRatio);
     } else {
       ltRate = longTermRateAt_(holdingYears, t.transferDate);
@@ -1971,9 +1978,18 @@
     const hs = Number(t.mixedUseHouseStdPrice) || 0, ns = Number(t.mixedUseOtherStdPrice) || 0;
     const byStd = hs > 0 && ns > 0, r = byStd ? hs / (hs + ns) : ha / (ha + na);
     const why = (ha > na ? '고가주택인 겸용주택 — 주택 외 부분은 주택이 아님(시행령 §160① 괄호, 2022.1.1 이후 양도)' : '주택 연면적이 주택 외 부분보다 크지 않아 주택 부분만 주택(시행령 §154③ 단서·④)')
-      + ' · 나눈 비율 주택 ' + (Math.round(r * 10000) / 100) + '%(' + (byStd ? '기준시가 비율' : '연면적 비율 — 기준시가를 넣으면 그 비율로 다시 나눔') + ')';
-    const part = function (v, k) { if (v == null || v === '') return v; const n = Number(v) || 0; return k ? Math.round(n * r) : n - Math.round(n * r); };
-    const scaled = function (k) { const o = {}; ['transferPrice', 'acquisitionPrice', 'necessaryExpenses', 'transferStandardPriceForConversion', 'acquisitionStandardPriceForConversion'].forEach(function (f) { if (t[f] != null && t[f] !== '') o[f] = part(t[f], k); }); return o; };
+      + ' · 나눈 비율 주택 ' + (Math.round(r * 10000) / 100) + '%(' + (byStd ? '기준시가 비율' : '연면적 비율 — 기준시가를 넣으면 그 비율로 다시 나눔') + ')'
+      + (Number(t.mixedUseHouseAcqStdPrice) > 0 && Number(t.mixedUseOtherAcqStdPrice) > 0 ? ' · 취득가액·취득 관련 필요경비는 취득 당시 기준시가 비율 주택 ' + (Math.round(Number(t.mixedUseHouseAcqStdPrice) / (Number(t.mixedUseHouseAcqStdPrice) + Number(t.mixedUseOtherAcqStdPrice)) * 10000) / 100) + '%(§100②·부가령 §64①1호)' : '');
+    // [2026.12.17 양코 흡수 ㉱] 취득가액은 취득 당시 기준시가 비율 — 소득세법 §100② 「취득 또는 양도 당시의 기준시가」·시행령 §166⑥ → 부가가치세법 시행령 §64①1호 「공급계약일 현재의 기준시가」.
+    //  mixedUseHouseAcqStdPrice·mixedUseOtherAcqStdPrice(취득 당시 주택분·주택 외분 기준시가)를 넣으면 취득가액·취득 기준시가는 그 비율, 양도가액·양도 기준시가는 양도 당시 비율.
+    //  필요경비(세무사님 12-17 「일반적으로 필요경비는 취득관련 비용을 말하므로 취득기준시가로 나누는 것이 맞다. 하지만 양도비용이라면 양도기준시가 기준」):
+    //  necessaryExpenses 가운데 양도비용(transferExpensePart — 중개수수료 등 양도 때 쓴 비용)은 양도 당시 비율, 나머지(취득 관련 비용·자본적지출)는 취득 당시 비율(rA 없으면 양도 당시 비율).
+    const ah = Number(t.mixedUseHouseAcqStdPrice) || 0, an = Number(t.mixedUseOtherAcqStdPrice) || 0, rA = ah > 0 && an > 0 ? ah / (ah + an) : null;
+    const part = function (v, k, rr) { if (v == null || v === '') return v; const n = Number(v) || 0, q = rr == null ? r : rr, h = Math.floor(n * q + 1e-6); return k ? h : n - h; }; // 원 미만 버림(㉰)
+    const tePart = Math.min(Math.max(0, Number(t.transferExpensePart) || 0), Math.max(0, Number(t.necessaryExpenses) || 0));
+    const scaled = function (k) { const o = {}; ['transferPrice', 'acquisitionPrice', 'transferStandardPriceForConversion', 'acquisitionStandardPriceForConversion'].forEach(function (f) { if (t[f] != null && t[f] !== '') o[f] = part(t[f], k, /^acquisition/.test(f) ? rA : null); });
+      if (t.necessaryExpenses != null && t.necessaryExpenses !== '') { const ne = Number(t.necessaryExpenses) || 0; o.necessaryExpenses = part(ne - tePart, k, rA) + part(tePart, k, null); if (tePart) o.transferExpensePart = part(tePart, k, null); }
+      return o; };
     const house = Object.assign({}, t, scaled(true), { _겸용주택: '주택 부분 · ' + why, mixedUseHouseArea: null, mixedUseOtherArea: null });
     const other = Object.assign({}, t, scaled(false), { assetType: 'other', isOneHouseOneFamily: false, _겸용주택: '주택 외 부분(상가 등, 일반 자산) · ' + why, mixedUseHouseArea: null, mixedUseOtherArea: null });
     if (high) house._고가주택판정양도가액 = price;
@@ -2275,8 +2291,8 @@
     if (core.error) return { error: core.error };
 
     if (core.isUnregistered) {
-      const tax = Math.max(0, Math.round(core.gainBeforeDeduction * 0.7));
-      const local = Math.round(tax * 0.1);
+      const tax = Math.max(0, Math.floor(core.gainBeforeDeduction * 0.7 + 1e-6));
+      const local = Math.floor(tax * 0.1 + 1e-6);
       return {
         입력값: { 양도가액: core.transferPrice, 취득가액: core.acquisitionPrice, 필요경비: core.necessaryExpenses, 미등기양도: true },
         취득가액_산정방법: core.acquisitionPriceMethodNote || undefined,
@@ -2291,7 +2307,7 @@
         const wouldBeResult = window.calculateTransferTaxSingleJS(Object.assign({}, t, { isOneHouseOneFamily: false, downContractPriceDifference: 0 }));
         const wouldBeTax = (wouldBeResult && typeof wouldBeResult.산출세액 === 'number') ? wouldBeResult.산출세액 : 0; // [2026.10.20 세액 고침] §91②1호 산출세액과 비교
         const clawback = Math.min(wouldBeTax, downContractDiff);
-        const clawbackLocal_ = Math.round(clawback * 0.1);
+        const clawbackLocal_ = Math.floor(clawback * 0.1 + 1e-6);
         return {
           입력값: { 양도가액: core.transferPrice, 취득가액: core.acquisitionPrice, 필요경비: core.necessaryExpenses, 보유기간_년: core.holdingYears },
           취득가액_산정방법: core.acquisitionPriceMethodNote || undefined,
@@ -2498,7 +2514,7 @@
     }
     // [2026.12.17 양코 시험 사건 Y6] 지방세특례제한법 §167의2① — 개인지방소득세 감면은 소득세 감면액(§133 한도 뒤 최종 금액)의 100분의 10. 감면 전 세액의 10%에서 감면액 10%(원 미만 버림)를 뺀다 — 감면 뒤 세액에 10%를 곱하면 1원 어긋남(양도코리아와 같게)
     const red167_ = Math.max(0, farmlandReduction + compensationReduction);
-    const localIncomeTax = red167_ > 0 ? Math.max(0, Math.round((calculatedTax + red167_) * 0.1) - Math.floor(red167_ * 0.1 + 1e-6)) : Math.round(calculatedTax * 0.1);
+    const localIncomeTax = red167_ > 0 ? Math.max(0, Math.floor((calculatedTax + red167_) * 0.1 + 1e-6) - Math.floor(red167_ * 0.1 + 1e-6)) : Math.floor(calculatedTax * 0.1 + 1e-6); // [2026.12.17 양코 흡수 ㉰] 지방소득세 원 미만 버림 — 지방세법 §103의3 「과세표준 × 세율」, 양코와 같음
     const totalTax = Math.max(0, calculatedTax - pensionAccountCredit - eFilingCredit + core.conversionValuePenalty
       + penalties.unreportedPenalty + penalties.underreportedPenalty + penalties.latePenalty + localIncomeTax + pensionAccountClawback);
     return {
@@ -3596,7 +3612,7 @@
     // [2026.12.17 양코 시험 사건 Y6] 지방세특례제한법 §167의2① — 개인지방소득세 감면은 소득세 감면액(§133 한도 뒤 최종 금액)의 100분의 10. 감면 전 세액의 10%에서 감면액 10%(원 미만 버림)를 뺀다 — 감면 뒤 세액에 10%를 곱하면 1원 어긋남(양도코리아와 같게)
     const red167m_ = Math.max(0, (Number(farmlandReductionTotal) || 0) + (Number(percentTaxReductionTotal) || 0) + (Number(compensationReductionTotal) || 0));
     const localBase_ = Math.max(0, totalCalculatedTax - priorTax107_);
-    const localIncomeTax = red167m_ > 0 ? Math.max(0, Math.round((localBase_ + red167m_) * 0.1) - Math.floor(red167m_ * 0.1 + 1e-6)) : Math.round(localBase_ * 0.1); // [§107②] 이미 신고한 세액(⑰)을 뺀 몫에
+    const localIncomeTax = red167m_ > 0 ? Math.max(0, Math.floor((localBase_ + red167m_) * 0.1 + 1e-6) - Math.floor(red167m_ * 0.1 + 1e-6)) : Math.floor(localBase_ * 0.1 + 1e-6); // [§107②] 이미 신고한 세액(⑰)을 뺀 몫에
     const grandTotal = Math.max(0, totalCalculatedTax - priorTax107_ - pensionAccountCreditTotal - eFilingCredit + conversionValuePenaltyTotal
       + penalties.unreportedPenalty + penalties.underreportedPenalty + penalties.latePenalty + localIncomeTax + pensionAccountClawbackTotal);
 
@@ -4752,7 +4768,7 @@
     const totalGrossEstateValue = totalGrossEstateInput_ > 0 ? totalGrossEstateInput_ : totalGrossAuto_;
     let businessInheritanceDeferralEligibleAmount = null;
     if (businessInheritanceDetail && totalGrossEstateValue > 0) {
-      businessInheritanceDeferralEligibleAmount = Math.round(deferralTax8_ * businessInheritanceDetail.targetAmount / totalGrossEstateValue);
+      businessInheritanceDeferralEligibleAmount = Math.floor(deferralTax8_ * businessInheritanceDetail.targetAmount / totalGrossEstateValue + 1e-6); // [2026.12.17 양코 흡수 ㉰] 부표1 ⑩ 원 미만 버림
     }
     // 실제로 빼는 납부유예세액 — 공제를 받았으면 0(§72의2①2호), 아니면 입력값(비우고 납부유예를 선택했으면 가능세액).
     //  [J28] 입력값이 가능세액(⑩)을 넘으면 ⑩으로 줄이고 알린다(본표 '바' ≤ 부표1 ⑩) — ⑨가 없어 ⑩을 못 내면 입력값 그대로.
@@ -7383,7 +7399,7 @@
       luxuryNote = ' §13⑤·§13의2③(사치성재산: ' + luxuryFlags.join(', ') + ') — 위 세율에 중과기준세율(2%)의 100분의 400인 8%p를 가산했습니다.';
     }
 
-    const tax = Math.round(acquisitionValue * rate);
+    const tax = Math.floor(acquisitionValue * rate + 1e-6); // [2026.12.17 양코 흡수 ㉰] 원 미만 버림(양코 A4-b 299,999,999 × 3.5% = 10,499,999)
 
     let eduRate, naRate;
     if (eduMode === 'naMok') {
@@ -7409,8 +7425,8 @@
     }
     // [2026.12.16] 사치성재산(§13⑤) 가산분 8%p는 표준세율이 아니라 중과기준세율 몫이라 농특세 과세표준(표준세율만 2%로 바꾼 세액)에 그대로 남음 → +0.8%
     if (luxuryFlags.length > 0) naRate += 0.008;
-    const eduTax = Math.round(acquisitionValue * eduRate);
-    const naTax = naTaxExempt ? 0 : Math.round(acquisitionValue * naRate);
+    const eduTax = Math.floor(acquisitionValue * eduRate + 1e-6);
+    const naTax = naTaxExempt ? 0 : Math.floor(acquisitionValue * naRate + 1e-6);
 
     const candidates = [];
     if (acquisitionType === 'paid' && propertyType === 'house' && p.isFirstTimeHomeBuyer && eduMode === 'house118') {
@@ -8372,7 +8388,7 @@
       }
     }
 
-    const localIncomeTax = Math.round(taxAfterCredit * 0.1);
+    const localIncomeTax = Math.floor(taxAfterCredit * 0.1 + 1e-6);
     const totalTax = Math.max(0, taxAfterCredit + penalties.unreportedPenalty + penalties.underreportedPenalty + penalties.latePenalty + bookkeepingPenalty + localIncomeTax);
 
     // [2026.11.03 복잡사건 113] 예정신고 기한은 자산 종류마다 다르다(소득세법 §105①) — 1호: 기타자산(§94①4호)·신탁 수익권(6호)은 양도일이 속하는 달의 말일부터 2개월,
@@ -8494,7 +8510,7 @@
     if (p.holdingReportNotFiled && Number(p.faceValueForPenalty) > 0){
       holdingReportPenalty = Math.round(Number(p.faceValueForPenalty) * 0.02);
     }
-    const localIncomeTax = Math.round(taxAfterCredit * 0.1);
+    const localIncomeTax = Math.floor(taxAfterCredit * 0.1 + 1e-6);
     const totalTax = Math.max(0, taxAfterCredit + holdingReportPenalty) + localIncomeTax;
     // [2026.11.02 복잡사건 「유씨 해외이주」] 기한 묶음 — 세액만 내고 날짜가 없어 납부유예·재입국 환급을 견줄 수 없었다.
     //  §118의15①(출국일 전날)·②(출국일이 속하는 달 말일부터 3개월, 납세관리인 신고 시 다음 해 5월 확정신고기간) · §118의16②(유예 뒤 5년(유학 등 10년) 안
@@ -8564,7 +8580,7 @@
     const filingStatus = ['ontime', 'unreported', 'underreported'].indexOf(p.filingStatus) !== -1 ? p.filingStatus : 'ontime';
     const penalties = giftFilingPenalties(calculatedTax, filingStatus, !!p.isFraudulent, p.underreportedTaxAmount, p.unpaidDays, Number(p.unpaidTaxForLatePenalty), false, lateCtx_(p), Number(p.unpaidTaxAtDesignatedDueDate), p.fraudulentUnderreportedTaxAmount);
 
-    const localIncomeTax = Math.round(calculatedTax * 0.1);
+    const localIncomeTax = Math.floor(calculatedTax * 0.1 + 1e-6);
     const totalTax = Math.max(0, calculatedTax + penalties.unreportedPenalty + penalties.underreportedPenalty + penalties.latePenalty + localIncomeTax);
 
     return {
@@ -10476,7 +10492,7 @@
 
     const filingStatus = ['ontime', 'unreported', 'underreported'].indexOf(p.filingStatus) !== -1 ? p.filingStatus : 'ontime';
     const penalties = giftFilingPenalties(taxAfterCredit, filingStatus, !!p.isFraudulent, p.underreportedTaxAmount, p.unpaidDays, Number(p.unpaidTaxForLatePenalty), offshore60_(p), lateCtx_(p), Number(p.unpaidTaxAtDesignatedDueDate), p.fraudulentUnderreportedTaxAmount);
-    const localIncomeTax = Math.round(taxAfterCredit * 0.1);
+    const localIncomeTax = Math.floor(taxAfterCredit * 0.1 + 1e-6);
     const totalTax = Math.max(0, taxAfterCredit + penalties.unreportedPenalty + penalties.underreportedPenalty + penalties.latePenalty + localIncomeTax);
 
     return { 외화환산: fxNotes_.length ? fxNotes_ : undefined,
@@ -10585,7 +10601,7 @@
 
     const filingStatus = ['ontime', 'unreported', 'underreported'].indexOf(filingParams.filingStatus) !== -1 ? filingParams.filingStatus : 'ontime';
     const penalties = giftFilingPenalties(taxAfterCredit, filingStatus, !!filingParams.isFraudulent, filingParams.underreportedTaxAmount, filingParams.unpaidDays, Number(filingParams.unpaidTaxForLatePenalty), offshore60_(filingParams, (Array.isArray(transactions) ? transactions : []).map(function (x) { return x && x.transferDate; }).filter(Boolean).sort().pop()), lateCtx_(filingParams), Number(filingParams.unpaidTaxAtDesignatedDueDate), filingParams.fraudulentUnderreportedTaxAmount);
-    const localIncomeTax = Math.round(taxAfterCredit * 0.1);
+    const localIncomeTax = Math.floor(taxAfterCredit * 0.1 + 1e-6);
     const totalTax = Math.max(0, taxAfterCredit + penalties.unreportedPenalty + penalties.underreportedPenalty + penalties.latePenalty + localIncomeTax + overseasCvp_);
 
     return { 외화환산: fxAll_.length ? fxAll_ : undefined,
@@ -11673,7 +11689,7 @@
     if (otherAssetsGiftValueSum > 0) {
       // §159② — 양도세 과세대상 자산과 비과세대상 자산을 함께 부담부증여하는 경우의 채무액 안분
       const totalGiftValue = assetGiftValue + otherAssetsGiftValueSum;
-      allocatedDebtToAsset = Math.min(totalDebtAmount, Math.round(totalDebtAmount * assetGiftValue / totalGiftValue));
+      allocatedDebtToAsset = Math.min(totalDebtAmount, Math.floor(totalDebtAmount * assetGiftValue / totalGiftValue + 1e-6));
       note = '§159②에 따라 총채무액을 양도세 과세대상 자산가액 비율로 먼저 안분한 채무액(' + allocatedDebtToAsset + '원)을 기준으로 계산했습니다. ';
     } else {
       allocatedDebtToAsset = Math.min(totalDebtAmount, assetGiftValue);
@@ -11681,8 +11697,9 @@
     }
 
     const debtRatio = assetGiftValue > 0 ? allocatedDebtToAsset / assetGiftValue : 0;
-    const transferPortionAcquisitionPrice = Math.round(assetAcquisitionPrice * debtRatio);
-    const transferPortionTransferPrice = Math.round(assetGiftValue * debtRatio);
+    // [2026.12.17 양코 흡수 ㉰] 안분한 값은 원 미만 버림(양코와 같음 — 중간 값 끝수 조문 없음, 세무사님 12-17 「권장대로」)
+    const transferPortionAcquisitionPrice = Math.floor(assetAcquisitionPrice * debtRatio + 1e-6);
+    const transferPortionTransferPrice = Math.floor(assetGiftValue * debtRatio + 1e-6);
     const gain = transferPortionTransferPrice - transferPortionAcquisitionPrice - necessaryExpenses;
 
     return {
@@ -12753,10 +12770,11 @@
     // 발행주식총수 기준)을 먼저 구한 뒤 3:2:1로 가중평균한다 — 3개년 순손익액을 먼저 가중합산한 뒤
     // 하나의(평가기준일 현재) 발행주식총수로 나누면, 그 사이 증자·감자가 있었을 때 왜곡된다.
     // [2026.10.22 검토대상 증여-4] 시행령 §56① 후단 "그 가액이 음수인 경우에는 영으로 한다"(2011.7.25.판부터 "0원 이하 → 0원"), §55① "순자산가액이 0원 이하인 경우에는 0원"(법제처 원문)
-    const weightedNetProfitPerShare = Math.max(0, ((Number(netProfit1YearAgo) || 0) / s1 * 3 + (Number(netProfit2YearsAgo) || 0) / s2 * 2 + (Number(netProfit3YearsAgo) || 0) / s3 * 1) / 6);
+    // [2026.12.17 양코 흡수 ㉰] 1주당 가중평균 순손익액·순자산가치·평가액은 원 미만 버림(양코와 같음 — 가중평균 2,333 → ÷10% = 23,330, 세무사님 12-17 「권장대로」)
+    const weightedNetProfitPerShare = Math.max(0, Math.floor(((Number(netProfit1YearAgo) || 0) / s1 * 3 + (Number(netProfit2YearsAgo) || 0) / s2 * 2 + (Number(netProfit3YearsAgo) || 0) / s3 * 1) / 6 + 1e-6));
     // [2026.11.03 복잡사건 118] 일시·우발 사건으로 최근 3년 순손익이 왜곡되면 신용평가기관·회계법인·세무법인 둘 이상이 낸 1주당 추정이익 평균을 가중평균 대신 쓴다(상증령 §56② 1~4호 요건 — judge 「비상장평가」가 가림)
-    const profitValuePerShare = ((netAssetOnlyFlags && Number(netAssetOnlyFlags.estimatedProfitPerShare) > 0) ? Number(netAssetOnlyFlags.estimatedProfitPerShare) : weightedNetProfitPerShare) / 0.10;
-    const netAssetValuePerShare = Math.max(0, Number(netAssetValue) || 0) / shares;
+    const profitValuePerShare = Math.round(((netAssetOnlyFlags && Number(netAssetOnlyFlags.estimatedProfitPerShare) > 0) ? Number(netAssetOnlyFlags.estimatedProfitPerShare) : weightedNetProfitPerShare) / 0.10);
+    const netAssetValuePerShare = Math.floor(Math.max(0, Number(netAssetValue) || 0) / shares + 1e-6);
     const weights = isRealEstateHeavy ? [2, 3] : [3, 2];
     let valuePerShare = (profitValuePerShare * weights[0] + netAssetValuePerShare * weights[1]) / (weights[0] + weights[1]);
 
@@ -12766,13 +12784,13 @@
     const netAssetOnlyApplied = unconditionalForce || conditionalForce;
     if (netAssetOnlyApplied) {
       valuePerShare = netAssetValuePerShare;
-      return { 순손익가치_1주당: Math.round(profitValuePerShare), 순자산가치_1주당: Math.round(netAssetValuePerShare), 평가액_1주당: Math.round(valuePerShare), 순자산가치100퍼센트_적용: true, 순자산가치80퍼센트_하한적용: false };
+      return { 순손익가치_1주당: Math.round(profitValuePerShare), 순자산가치_1주당: Math.round(netAssetValuePerShare), 평가액_1주당: Math.floor(valuePerShare + 1e-6), 순자산가치100퍼센트_적용: true, 순자산가치80퍼센트_하한적용: false };
     }
     const floorRate_ = unlistedFloorRateAt_(valuationDate);
     const floor = netAssetValuePerShare * floorRate_;
     const floorApplied = floorRate_ > 0 && valuePerShare < floor;
     if (floorApplied) valuePerShare = floor;
-    return { 순손익가치_1주당: Math.round(profitValuePerShare), 순자산가치_1주당: Math.round(netAssetValuePerShare), 평가액_1주당: Math.round(valuePerShare), 순자산가치100퍼센트_적용: false, 순자산가치80퍼센트_하한적용: floorApplied, 순자산가치_하한율: floorRate_ };
+    return { 순손익가치_1주당: Math.round(profitValuePerShare), 순자산가치_1주당: Math.round(netAssetValuePerShare), 평가액_1주당: Math.floor(valuePerShare + 1e-6), 순자산가치100퍼센트_적용: false, 순자산가치80퍼센트_하한적용: floorApplied, 순자산가치_하한율: floorRate_ };
   }
 
   window.calculateUnlistedStockValueJS = function (p) {
@@ -12802,7 +12820,49 @@
       hasFixedDissolutionWithin3Years: p.hasFixedDissolutionWithin3Years,
       estimatedProfitPerShare: p.estimatedProfitPerShare
     };
-    const result = unlistedStockValuePerShare(p.netProfit1YearAgo, p.netProfit2YearsAgo, p.netProfit3YearsAgo, totalIssuedShares, p.netAssetValue, isRealEstateHeavy_, netAssetOnlyFlags, p.totalIssuedShares1YearAgo, p.totalIssuedShares2YearsAgo, p.totalIssuedShares3YearsAgo, p.valuationDate);
+    // [2026.12.17 양도코리아 흡수 — 주식평가 「유상증(감)자 반영액」] 상증령 §56⑤: 평가기준일이 속하는 사업연도 이전 3년 이내 유상증자·유상감자가 있으면
+    //  그 사업연도와 그 이전 사업연도의 순손익액에 「유상증자 1주당 납입금액 × 증가 주식 수 × 율」을 더하고 「유상감자 1주당 지급액 × 감소 주식 수 × 율」을 뺀다.
+    //  율 = 상증칙 §17의3⑥ → §17 연 10%. 증자·감자를 한 사업연도는 개시일부터 그날까지 월할(1개월 미만은 1개월).
+    //  paidCapitalChanges: [{ date:'YYYY-MM-DD', kind:'increase'|'decrease', perShareAmount, shares }] · fiscalYearEndMonth(기본 12).
+    //  평가기준일이 속하는 사업연도 중의 증자·감자는 세 해 모두 「그 이전 사업연도」로 보아 1년치를 더한다(조문 글 「이전 3년 이내」를 그 해도 포함으로 읽음 — 확인 필요 표시).
+    const np_ = [p.netProfit1YearAgo, p.netProfit2YearsAgo, p.netProfit3YearsAgo];
+    let paidCapAdj_ = null;
+    if (Array.isArray(p.paidCapitalChanges) && p.paidCapitalChanges.length && /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(String(p.valuationDate || '').slice(0, 10))) {
+      const vd_ = String(p.valuationDate).slice(0, 10);
+      const em_ = Math.min(12, Math.max(1, Number(p.fiscalYearEndMonth) || 12));
+      const ymd_ = function (y, m, d) { return y + '-' + ('0' + m).slice(-2) + '-' + ('0' + d).slice(-2); };
+      const lastDay_ = function (y, m) { return new Date(Date.UTC(y, m, 0)).getUTCDate(); };
+      // 평가기준일이 속하는 사업연도의 끝(FY0 end)
+      let fy0EndY_ = Number(vd_.slice(0, 4));
+      if (vd_ > ymd_(fy0EndY_, em_, lastDay_(fy0EndY_, em_))) fy0EndY_ += 1;
+      const fyStart_ = function (k) { const ey = fy0EndY_ - k; const sm = em_ === 12 ? 1 : em_ + 1; const sy = em_ === 12 ? ey : ey - 1; return ymd_(sy, sm, 1); };
+      const fyEnd_ = function (k) { const ey = fy0EndY_ - k; return ymd_(ey, em_, lastDay_(ey, em_)); };
+      const adj_ = [0, 0, 0], rows_ = [];
+      p.paidCapitalChanges.forEach(function (c) {
+        const d = String(c && c.date || '').slice(0, 10);
+        const amt = Math.floor((Number(c && c.perShareAmount) || 0) * (Number(c && c.shares) || 0) * 0.10);
+        if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(d) || !(amt > 0)) return;
+        if (d > vd_ || d < fyStart_(3)) { rows_.push({ 날짜: d, 구분: c.kind === 'decrease' ? '유상감자' : '유상증자', 반영: '3년 밖이거나 평가기준일 뒤 — 반영 안 함' }); return; }
+        const sign = c.kind === 'decrease' ? -1 : 1;
+        let k0 = 0; for (let k = 0; k <= 3; k++) { if (d >= fyStart_(k) && d <= fyEnd_(k)) { k0 = k; break; } }
+        for (let k = 1; k <= 3; k++) {
+          if (k < k0) continue;
+          let a = amt;
+          if (k === k0) { // 그 사업연도: 개시일부터 그날까지 월할, 1개월 미만은 1개월
+            const s = fyStart_(k), sy = Number(s.slice(0, 4)), sm = Number(s.slice(5, 7));
+            const dy = Number(d.slice(0, 4)), dm = Number(d.slice(5, 7)), dd = Number(d.slice(8, 10));
+            let months = (dy - sy) * 12 + (dm - sm) + (dd > 0 ? 1 : 0); months = Math.max(1, Math.min(12, months));
+            a = Math.floor(amt * months / 12);
+          }
+          adj_[k - 1] += sign * a;
+        }
+        rows_.push({ 날짜: d, 구분: sign > 0 ? '유상증자' : '유상감자', 연_10퍼센트_금액: amt, 든_사업연도: k0 === 0 ? '평가기준일이 속하는 사업연도(세 해 모두 1년치 — 확인 필요)' : k0 + '년 전 사업연도(그 해 월할·그 앞 해 1년치)' });
+      });
+      for (let i = 0; i < 3; i++) if (adj_[i]) np_[i] = (Number(np_[i]) || 0) + adj_[i];
+      paidCapAdj_ = { 근거: '상증령 §56⑤·상증칙 §17의3⑥·§17(연 10%)', 반영액_1년전: adj_[0], 반영액_2년전: adj_[1], 반영액_3년전: adj_[2], 반영후_순손익액: { '1년전': np_[0], '2년전': np_[1], '3년전': np_[2] }, 건별: rows_ };
+    }
+    const result = unlistedStockValuePerShare(np_[0], np_[1], np_[2], totalIssuedShares, p.netAssetValue, isRealEstateHeavy_, netAssetOnlyFlags, p.totalIssuedShares1YearAgo, p.totalIssuedShares2YearsAgo, p.totalIssuedShares3YearsAgo, p.valuationDate);
+    if (paidCapAdj_) result.유상증감자_반영 = paidCapAdj_;
     let totalValue = Math.round(result.평가액_1주당 * ownedShares);
     // §53⑧ — 최대주주등 할증평가(20%) 배제사유 9개. 9호(중소·중견기업)만 구현돼 있던 것을
     // 나머지 8개(1~8호)까지 전부 반영한다.
@@ -13848,7 +13908,7 @@
     const msg_ = function (ts) {
       const hit = (ts || []).filter(function (t) {
         return t && t.isInheritedAsset && !(t.inheritedDecedentAcquisitionDate || t.decedentAcquisitionDate) && t.acquisitionDate && t.transferDate
-          && fullYearsElapsed(deemedAcquisitionDate(t.acquisitionDate), t.transferDate) < 2;
+          && holdYearsElapsed(deemedAcquisitionDate(t.acquisitionDate), t.transferDate) < 2;
       });
       if (!hit.length) return '';
       return '⚠ 상속받은 자산' + (ts.length > 1 ? '(' + hit.length + '건)' : '') + '인데 돌아가신 분(피상속인)의 취득일이 없어 세율을 정하는 보유기간을 상속개시일부터 셌습니다(2년 미만이라 단기세율이 붙었을 수 있음). 소득세법 §104②1호에 따라 피상속인이 취득한 날부터 세므로 그 날을 넣고 다시 계산하세요(장기보유특별공제 기간은 상속개시일부터 — §95④).';
@@ -14121,7 +14181,7 @@
     if (exBoth) row('보유기간', '보유·거주기간 제한 없음 — ' + (ex.안내 || ''), '시행령 §154① 단서(1~3호)', '충족');
     else if (!isDate_(st) || !isDate_(T)) { row('보유기간', !isDate_(st) ? '취득일 모름' : '양도일 모름', '시행령 §154①·⑤', '모름'); if (!isDate_(st)) unk('취득일', '등기부등본'); }
     else {
-      const y = fullYearsElapsed(String(st).slice(0, 10), T);
+      const y = holdYearsElapsed(String(st).slice(0, 10), T);
       const r = row('보유기간 ' + needY + '년 이상', String(st).slice(0, 10) + ' ~ ' + T + ' · ' + y + '년' + (resetFrom_ ? ' (최종 1주택이 된 날부터 재기산 — 구 시행령 §154⑤)' : isDate_(tg.통산시작일) ? ' (통산 — 시행령 §154⑧)' : isDate_(tg.주거사용시작일) ? ' (주거용으로 쓴 날부터 — 시행령 §154⑤ 단서)' : ''), '시행령 §154①·⑤' + (needY === 3 ? '·⑧2호' : ''), y >= needY ? '충족' : '안 됨');
       if (r === '안 됨') bad = true;
     }

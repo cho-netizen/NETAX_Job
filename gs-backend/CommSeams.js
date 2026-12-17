@@ -84,6 +84,18 @@ function commSeamList_() {
     { 길: '금융거래 2단계 — 1분 틱 → 금융거래 서버 추려내기(짚을 곳 A~D·§15·§13) → 사건 기록부 한 줄 · 넥스 bank_merge·💰 요약 · 밤 검토서 갱신(11-24)', fn: function () { if (typeof finReviewLine_ !== 'function') return 'FinProxy.js finReviewLine_ 없음'; if (String(finAutoRun_).indexOf('finReviewLine_') === -1) return '1분 틱이 2단계 결과를 기록하지 않음'; if (String(finProxyNex_).indexOf('검토') === -1) return '넥스 bank_merge가 2단계 요약을 안 돌려줌'; if (typeof NR_READ_TOOLS_ !== 'undefined' && !NR_READ_TOOLS_.test('bank_merge')) return '밤 검토서 갱신이 bank_merge를 못 씀'; var t = finReviewLine_({ changed: true, 요약: { 짚을곳: { A: 1, B: 0, C: 0, D: 0, 남은것: 1 }, 상속개시일: '', 추정상속: [] } }); return /짚을 곳 A1/.test(t) ? '' : '2단계 기록 줄 모양 이상'; } },
     // [2026.11.25] 금융거래 3단계 — 금융거래 서버가 증감분석·분석대상자·자체 학습 뒤 사건 폴더 「보고서/개별검토서_금융거래.md」의 GAS 칸을 채우고, 밤 내부검토서 갱신(넥스)이 같은 파일의 의견 문단을 다듬는다(GAS 칸은 넥스가 손대지 않는 문단으로 잡힘)
     { 길: '금융거래 3단계 — 금융거래 서버 보고서 GAS 칸(개별검토서_금융거래.md) → 밤 내부검토서 갱신(넥스) 의견 문단(11-25)', fn: function () { if (typeof NR_REVIEW_RE_ === 'undefined' || !NR_REVIEW_RE_.test('개별검토서_금융거래.md')) return '밤 내부검토서 갱신이 개별검토서_금융거래.md를 안 봄'; if (typeof finProxyNex_ !== 'function') return 'FinProxy.js finProxyNex_ 없음'; return ''; } },
+    // [2026-12-17] 이음챗 잘못 보낸 글 회수·고객 글 숨김 — 세무사님 화면(eum_admin op=recall/unhide) → 시트 「이음챗_지운글」·방 메모 gone → 고객 읽기 답 gone(흔적 없이 걷기)·세무사님 방·넥스·처리일지에서 숨긴 글 빠짐
+    { 길: '이음챗 글 회수·숨김(EumChat.js eumAdmRecall_) → 고객 화면 gone·넥스/처리일지 숨김 거름·실시간 사본 지우기(출입증 서버 kind drop)', fn: function () {
+      if (typeof eumAdmRecall_ !== 'function' || typeof eumAdmUnhide_ !== 'function' || typeof eumHid_ !== 'function' || typeof eumGoneOf_ !== 'function') return '회수·숨김 함수 빠짐';
+      var adm = String(eumAdmin_);
+      if (adm.indexOf("op === 'recall'") === -1 || adm.indexOf("op === 'unhide'") === -1) return '세무사님 입구(eum_admin)에 recall·unhide 없음';
+      if (String(eumRead_).indexOf('eumGoneOf_') === -1) return '고객 읽기 답에 회수한 글(gone) 없음 — 고객 화면에 회수한 글이 남음';
+      if (String(eumAdmRoomCore_).indexOf('eumHid_') === -1) return '세무사님 방 읽기가 숨긴 고객 글을 안 거름';
+      if (typeof eumNexLookup_ === 'function' && String(eumNexLookup_).indexOf('eumHid_') === -1) return '넥스가 숨긴 고객 글을 읽음';
+      if (typeof eumLogTick_ === 'function' && String(eumLogTick_).indexOf('|hid') === -1) return '처리일지가 숨긴 고객 글을 옮김';
+      if (String(eumAdmRecall_).indexOf('EUM_DROPM_') === -1) return '회수한 글을 「이음챗_지운글」로 옮기지 않음(되살릴 길 없음)';
+      return '';
+    } },
     // [2026-12-03] 기장 거래처 대장 — 화면(기장대행 › 거래처)과 서버 입구 여섯이 같은 장부(드라이브 정기-기장대행 「기장 거래처 대장」)를 본다
     { 길: '기장대행 × 이음챗(BookkeepEum.js) — 거래처 관계자 · 관계자 방 파일 → 거래처 · 안내 셋(봇 초안 [보내기]) · 들어온 파일 저절로 처리', fn: function () {
       if (typeof bke_list_ !== 'function' || typeof bke_save_ !== 'function' || typeof bke_open_ !== 'function' || typeof bke_tick_ !== 'function' || typeof bke_tgButton_ !== 'function' || typeof bke_eumTarget_ !== 'function') return '받칠 서버 함수(BookkeepEum.js)가 이 판에 없음';
@@ -426,6 +438,8 @@ function commSeamList_() {
       if (String(eumAuth_).indexOf('EUM_IDLE_DAYS_') === -1) return '이음챗 — 오래 안 연 기기도 본인 확인 없이 열림(마지막으로 연 때를 따지는 줄이 빠짐)';
       // [2026-12-01] 세무사님이 먼저 여는 방 — 입구가 있고, 고객이 아직 안 들어온 방의 문자에는 글 앞부분이 실리지 않으며, 고객이 들어오면 그 표시가 지워지는지
       if (typeof eumAdmOpen_ !== 'function' || String(eumAdmin_).indexOf("'open'") === -1) return '이음챗 — 세무사님이 고객 방을 먼저 여는 입구가 없음';
+      // [2026-12-17] 세무사님 황인택 사건 「pdf뷰어 어플이 사용기간 만료」·「당초분만 보고 있었던 것」 → 「ㄱ으로 하자」 — 고객 화면 「열기」는 이음챗 안 보기 창(휴대폰 PDF 앱·다운로드 폴더를 거치지 않음), 같은 이름 다시 보낸 파일은 판 표시
+      try { var hp = UrlFetchApp.fetch('https://netax.kr/chat/?t=' + Date.now(), { muteHttpExceptions: true }); if (hp.getResponseCode() === 200) { var hs = hp.getContentText(); if (hs.indexOf('function pvOpen') === -1 || hs.indexOf('function fileVers') === -1) return '이음챗 — 고객 화면 「열기」가 보기 창이 아니라 내려받기로 돌아감(휴대폰 PDF 앱이 없으면 못 엶) 또는 같은 이름 파일 판 표시가 빠짐'; } } catch (e) {}
       // [2026-12-02] 고객관리에 휴대폰이 없는 같은 이름 고객을 열기 전에 여쭙고(새 문의 방으로 갈라지지 않게), 고르시면 그 방을 그분으로 잇는지
       if (typeof eumNoPhoneSameName_ !== 'function' || String(eumAdmOpen_).indexOf('eumNoPhoneSameName_') === -1 || String(eumAdmOpen_).indexOf('eumAdmLink_') === -1) return '이음챗 — 고객관리에 번호 없는 고객으로 방을 열면 사건에 이어지지 않는 새 문의 방이 됨';
       // [2026-12-01] 세무사님 「직권으로 방을 열면 자동으로 안내문자를 보내서 들어오도록 해야지」 — 여는 길이 안내 문자를 부르고, 문자 길이 안내 문자를 고르는지
@@ -494,6 +508,17 @@ function commSeamList_() {
       if (String(buildContextSystemPrompt).indexOf('eumNexCaseHint_') === -1) return '넥스 사건 대화에 이음챗 한 줄이 붙지 않음 — 넥스가 이음챗 글이 있는지 모름';
       if (String(ledgerNexSetBasis_).indexOf("'eum'") === -1 || String(ledgerNexGate_).indexOf('eumQuoteCheck_') === -1) return '장부가 이음챗 고객 글을 근거로 받지 않음 — 넥스 값이 「근거 서류 없음」으로 거절되어 비용만 듦';
       if ([eumCaseSync_, eumLogTick_, eumNexCaseHint_].some(function (f) { var t = String(f); return t.indexOf('booking_sendSMS') !== -1 || t.indexOf('UrlFetchApp') !== -1 || t.indexOf('nxChatRound_') !== -1; })) return '사건 잇기·처리일지·한 줄 길이 문자·바깥 서비스·넥스(AI)를 부름 — GAS만·0원이어야 함';
+      return '';
+    } },
+    // [2026-12-17] 세무사님 「왜 ○○○ 사건이 이음챗과 넥스창이 자동연결되지 않나?」 → 권장 (나) 「권커푸배」 — 고객관리에 번호가 없어 「새 문의」가 된 방을
+    //   같은 이름 고객·사건과 텔레그램 단추로 잇는다(저절로 잇지 않음)
+    { 길: '이음챗 새 문의 방 ↔ 같은 이름 고객 사건(텔레그램 「이 사건으로 잇기」 → 넥스 창·이음챗이 서로 따라감)', fn: function () {
+      if (typeof eumNameAskTick_ !== 'function' || typeof eumTgNameLink_ !== 'function') return 'EumChat.js 새 판이 이 서버에 없음(clasp push 필요)';
+      if (String(eumCaseTick_).indexOf('eumNameAskTick_') === -1) return '5분 틱이 새 문의 방을 같은 이름 고객과 견주지 않음 — 번호 없는 고객이 들어오면 사건과 안 이어짐';
+      if (String(eumNameAskTick_).indexOf('byT') === -1 || String(eumNameAskTick_).indexOf('nlNo') === -1) return '세무사님이 직접 여신 방·「잇지 않음」 하신 방에도 또 물음';
+      if (String(eumNameAskTick_).indexOf('eumAdmLink_') !== -1) return '같은 이름만으로 저절로 이음 — 동명이인이 잘못 이어질 수 있음(세무사님 단추로만)';
+      if (String(tg_handleUpdate_).indexOf('eumTgNameLink_') === -1 || String(tge_handleUpdate_).indexOf('eumTgNameLink_') === -1) return '넥스 봇·이음챗 봇이 「이 사건으로 잇기」 단추를 받지 않음';
+      if (String(eumTgNameLink_).indexOf('eumAdmLink_') === -1) return '단추가 화면 「이 사건으로 잇기」와 다른 길로 잇는다';
       return '';
     } },
     // [2026-12-02] 세무사님 「받은 파일을 반영하여 검토하라고 했는데 뭘 이렇게 헤메고 있나?」 → 「철저히 분석하여 조치하라 … 관련된 파일이 들어오면 자동으로 넥스가 검토를 이어서 하고 결과를 텔레그람으로 보고」

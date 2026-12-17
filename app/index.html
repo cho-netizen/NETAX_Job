@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-17 12:16 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-17 12:18 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -19554,6 +19554,13 @@ function nxMdOpenWindow(title, src, opts){
     return years;
   }
 
+  // [2026.12.17 양코 흡수 ㉮] 보유기간 — 소득세법 §95④·§104② 「취득일부터 양도일까지」, 양도소득세 집행기준 89-154-20 「취득한 날의 초일을 산입하여 양도한 날까지로 계산」
+  //  (예규 서면인터넷방문상담4팀-2054 2004.12.16. 「민법 제157조 초일불산입에 불구하고 초일을 산입」) → 2021-03-15 취득이면 2024-03-14에 3년. 양도일 다음 날로 셈해 초일을 넣는다.
+  //  장특·단기세율·비과세 보유 판정 자리만 씀. 「취득일부터 ○년 이내」 같은 기한(일시적 2주택 등)·증여 뒤 이월과세 기간·§77 2년은 이 함수를 쓰지 않음(초일 불산입으로 본 심판례가 있다는 자료 — 확인 필요).
+  function holdYearsElapsed(startDateStr, endDateStr) {
+    const e = new Date(String(endDateStr).slice(0, 10) + 'T00:00:00Z'); if (isNaN(e)) return fullYearsElapsed(startDateStr, endDateStr);
+    e.setUTCDate(e.getUTCDate() + 1); return fullYearsElapsed(startDateStr, e.toISOString().slice(0, 10));
+  }
   // [2026.10.21 오류 고침] 경과 개월 수 — fullYearsElapsed와 같은 날짜 기준(끝 날의 '일'이 시작 날보다 작으면 한 달 덜 셈).
   //  주식 이월과세의 세율 판정 보유기간(소득세법 §104②2호: 증여자 취득일부터)에서 "1년(12개월) 미만" 판정에 쓴다.
   //  예전엔 상생임대 함수 안에만 있는 monthsBetween_를 불러 "monthsBetween_ is not defined"로 계산이 멈췄다.
@@ -20245,12 +20252,12 @@ function nxMdOpenWindow(title, src, opts){
     if (!t.isReconstructionRights && (!acquisitionPrice || acquisitionPrice < 0)) return { error: '취득가액이 필요합니다(실지거래가액을 모르면 매매사례가액·감정가액·취득당시기준시가 중 하나 이상을 입력하면 자동으로 산정합니다).' };
     if (!t.acquisitionDate || !t.transferDate) return { error: '취득일과 양도일이 필요합니다.' };
 
-    const holdingYears = fullYearsElapsed(deemedAcquisitionDate(t.acquisitionDate), t.transferDate);
+    const holdingYears = holdYearsElapsed(deemedAcquisitionDate(t.acquisitionDate), t.transferDate);
     if (holdingYears < 0) return { error: '양도일이 취득일보다 빠릅니다.' };
     // [2026.10.19 세액 고침] §104②1호 — 세율(단기·분양권 등 1년·2년 판정)의 보유기간은 상속받은 자산이면 "피상속인이 그 자산을 취득한 날"부터.
     //  예전엔 상속개시일부터 세어 상속 뒤 2년 안 양도에 단기세율(40~70%)이 잘못 붙을 수 있었다. 장특공 보유기간은 §95④대로 상속개시일부터(위 holdingYears 그대로).
     const decedentAcqForRate_ = (t.isInheritedAsset || bizSuccessionRatio > 0) ? (t.inheritedDecedentAcquisitionDate || t.decedentAcquisitionDate || '') : '';
-    const rateHoldingYears = decedentAcqForRate_ ? Math.max(holdingYears, fullYearsElapsed(deemedAcquisitionDate(decedentAcqForRate_), t.transferDate)) : holdingYears;
+    const rateHoldingYears = decedentAcqForRate_ ? Math.max(holdingYears, holdYearsElapsed(deemedAcquisitionDate(decedentAcqForRate_), t.transferDate)) : holdingYears;
 
     // 개산공제율(시행령§163⑥1호·2호) — 원칙 3/100(3%)이나, 미등기양도자산은 3/1000(0.3%)로 10분의 1이다.
     // [2026.09 버그수정] 환산취득가액·취득당시기준시가로 취득가액을 대체한 경우는 실제 필요경비
@@ -20476,7 +20483,7 @@ function nxMdOpenWindow(title, src, opts){
       const g12 = g1 + g2 - receivedGain;
       const settleRatio = (settlementPaidS > 0 && t.assetType === 'house') ? settlementPaidS / (rightsValueS + settlementPaidS) : 0;
       const g3Settle = g3 * settleRatio, g3Rest = g3 - g3Settle;
-      const holdingYearsSinceCompletion = fullYearsElapsed(completionDate, t.transferDate);
+      const holdingYearsSinceCompletion = holdYearsElapsed(completionDate, t.transferDate);
       const ltRateOld = rcUseTable2 ? rcTable2Rate_(holdingYears, rcLiveTotal) : longTermRateAt_(holdingYears, t.transferDate); // [2026.10.22 검토대상 양도-11] 표1도 양도일 연혁(2018.12.31. 이전 양도는 옛 표1)
       const ltRateSettleS = rcUseTable2 ? rcTable2Rate_(holdingYearsSinceCompletion, rcLiveNew || 0) : longTermRateAt_(holdingYearsSinceCompletion, t.transferDate);
       taxableGain = g12 + g3;
@@ -20533,7 +20540,7 @@ function nxMdOpenWindow(title, src, opts){
       // 관리처분계획등인가후양도차익 = 양도가액-(평가액+납부한청산금)-필요경비(§97①2·3호)
       const gainAfterApproval = transferPrice - (rightsValue + settlementPaid) - necessaryExpenses;
 
-      const holdingYearsBeforeApproval = fullYearsElapsed(deemedAcquisitionDate(t.acquisitionDate), managementDispositionDate);
+      const holdingYearsBeforeApproval = fullYearsElapsed(deemedAcquisitionDate(t.acquisitionDate), managementDispositionDate); // 두 구간으로 나눈 기간 — 초일 산입은 한 번만 넣어야 해 그대로(확인 필요)
       const holdingYearsSinceApproval = fullYearsElapsed(managementDispositionDate, t.transferDate);
 
       if (!t.isCompletedNewHousing) {
@@ -20561,7 +20568,7 @@ function nxMdOpenWindow(title, src, opts){
         // ②1호 — 준공된 신축주택을 양도(청산금납부). 인가후양도차익을 "청산금납부분"과 "기존건물분"으로
         // (청산금납부액:평가액) 비율로 재분배하고, 각각 다른 보유기간(§166⑤2호가·나목)으로 장특공제를 적용한다.
         const denom = rightsValue + settlementPaid;
-        const settlementPortionGain = denom > 0 ? gainAfterApproval * settlementPaid / denom : 0;
+        const settlementPortionGain = denom > 0 ? Math.floor(gainAfterApproval * settlementPaid / denom + 1e-6) : 0; // [2026.12.17 양코 흡수 ㉰] 청산금분 원 미만 버림, 나머지는 기존건물분(양코 Y9-1)
         const existingPortionGain = (gainAfterApproval - settlementPortionGain) + gainBeforeApproval;
         taxableGain = settlementPortionGain + existingPortionGain;
         const ltRateSettlement = rcUseTable2 ? rcTable2Rate_(holdingYearsSinceApproval, rcLiveNew || 0) : longTermRateAt_(holdingYearsSinceApproval, t.transferDate); // [2026.10.22 양도-11] 양도일 연혁
@@ -20630,7 +20637,7 @@ function nxMdOpenWindow(title, src, opts){
       // §95④단서 — 가업상속공제가 적용된 비율에 해당하는 자산은 장기보유특별공제의 보유기간 기산일이
       // "피상속인이 해당 자산을 취득한 날"이다(나머지 비율은 상속개시일 기산인 일반 상속재산과 동일).
       // (세율 판정 보유기간은 §104②1호대로 피상속인 취득일부터 — rateHoldingYears. 여기 장특공은 위 §95④단서의 비율 안분)
-      const decedentHoldingYears = fullYearsElapsed(deemedAcquisitionDate(t.decedentAcquisitionDate), t.transferDate);
+      const decedentHoldingYears = holdYearsElapsed(deemedAcquisitionDate(t.decedentAcquisitionDate), t.transferDate);
       ltRate = longTermRateAt_(decedentHoldingYears, t.transferDate) * bizSuccessionRatio + longTermRateAt_(holdingYears, t.transferDate) * (1 - bizSuccessionRatio);
     } else {
       ltRate = longTermRateAt_(holdingYears, t.transferDate);
@@ -20921,9 +20928,18 @@ function nxMdOpenWindow(title, src, opts){
     const hs = Number(t.mixedUseHouseStdPrice) || 0, ns = Number(t.mixedUseOtherStdPrice) || 0;
     const byStd = hs > 0 && ns > 0, r = byStd ? hs / (hs + ns) : ha / (ha + na);
     const why = (ha > na ? '고가주택인 겸용주택 — 주택 외 부분은 주택이 아님(시행령 §160① 괄호, 2022.1.1 이후 양도)' : '주택 연면적이 주택 외 부분보다 크지 않아 주택 부분만 주택(시행령 §154③ 단서·④)')
-      + ' · 나눈 비율 주택 ' + (Math.round(r * 10000) / 100) + '%(' + (byStd ? '기준시가 비율' : '연면적 비율 — 기준시가를 넣으면 그 비율로 다시 나눔') + ')';
-    const part = function (v, k) { if (v == null || v === '') return v; const n = Number(v) || 0; return k ? Math.round(n * r) : n - Math.round(n * r); };
-    const scaled = function (k) { const o = {}; ['transferPrice', 'acquisitionPrice', 'necessaryExpenses', 'transferStandardPriceForConversion', 'acquisitionStandardPriceForConversion'].forEach(function (f) { if (t[f] != null && t[f] !== '') o[f] = part(t[f], k); }); return o; };
+      + ' · 나눈 비율 주택 ' + (Math.round(r * 10000) / 100) + '%(' + (byStd ? '기준시가 비율' : '연면적 비율 — 기준시가를 넣으면 그 비율로 다시 나눔') + ')'
+      + (Number(t.mixedUseHouseAcqStdPrice) > 0 && Number(t.mixedUseOtherAcqStdPrice) > 0 ? ' · 취득가액·취득 관련 필요경비는 취득 당시 기준시가 비율 주택 ' + (Math.round(Number(t.mixedUseHouseAcqStdPrice) / (Number(t.mixedUseHouseAcqStdPrice) + Number(t.mixedUseOtherAcqStdPrice)) * 10000) / 100) + '%(§100②·부가령 §64①1호)' : '');
+    // [2026.12.17 양코 흡수 ㉱] 취득가액은 취득 당시 기준시가 비율 — 소득세법 §100② 「취득 또는 양도 당시의 기준시가」·시행령 §166⑥ → 부가가치세법 시행령 §64①1호 「공급계약일 현재의 기준시가」.
+    //  mixedUseHouseAcqStdPrice·mixedUseOtherAcqStdPrice(취득 당시 주택분·주택 외분 기준시가)를 넣으면 취득가액·취득 기준시가는 그 비율, 양도가액·양도 기준시가는 양도 당시 비율.
+    //  필요경비(세무사님 12-17 「일반적으로 필요경비는 취득관련 비용을 말하므로 취득기준시가로 나누는 것이 맞다. 하지만 양도비용이라면 양도기준시가 기준」):
+    //  necessaryExpenses 가운데 양도비용(transferExpensePart — 중개수수료 등 양도 때 쓴 비용)은 양도 당시 비율, 나머지(취득 관련 비용·자본적지출)는 취득 당시 비율(rA 없으면 양도 당시 비율).
+    const ah = Number(t.mixedUseHouseAcqStdPrice) || 0, an = Number(t.mixedUseOtherAcqStdPrice) || 0, rA = ah > 0 && an > 0 ? ah / (ah + an) : null;
+    const part = function (v, k, rr) { if (v == null || v === '') return v; const n = Number(v) || 0, q = rr == null ? r : rr, h = Math.floor(n * q + 1e-6); return k ? h : n - h; }; // 원 미만 버림(㉰)
+    const tePart = Math.min(Math.max(0, Number(t.transferExpensePart) || 0), Math.max(0, Number(t.necessaryExpenses) || 0));
+    const scaled = function (k) { const o = {}; ['transferPrice', 'acquisitionPrice', 'transferStandardPriceForConversion', 'acquisitionStandardPriceForConversion'].forEach(function (f) { if (t[f] != null && t[f] !== '') o[f] = part(t[f], k, /^acquisition/.test(f) ? rA : null); });
+      if (t.necessaryExpenses != null && t.necessaryExpenses !== '') { const ne = Number(t.necessaryExpenses) || 0; o.necessaryExpenses = part(ne - tePart, k, rA) + part(tePart, k, null); if (tePart) o.transferExpensePart = part(tePart, k, null); }
+      return o; };
     const house = Object.assign({}, t, scaled(true), { _겸용주택: '주택 부분 · ' + why, mixedUseHouseArea: null, mixedUseOtherArea: null });
     const other = Object.assign({}, t, scaled(false), { assetType: 'other', isOneHouseOneFamily: false, _겸용주택: '주택 외 부분(상가 등, 일반 자산) · ' + why, mixedUseHouseArea: null, mixedUseOtherArea: null });
     if (high) house._고가주택판정양도가액 = price;
@@ -21225,8 +21241,8 @@ function nxMdOpenWindow(title, src, opts){
     if (core.error) return { error: core.error };
 
     if (core.isUnregistered) {
-      const tax = Math.max(0, Math.round(core.gainBeforeDeduction * 0.7));
-      const local = Math.round(tax * 0.1);
+      const tax = Math.max(0, Math.floor(core.gainBeforeDeduction * 0.7 + 1e-6));
+      const local = Math.floor(tax * 0.1 + 1e-6);
       return {
         입력값: { 양도가액: core.transferPrice, 취득가액: core.acquisitionPrice, 필요경비: core.necessaryExpenses, 미등기양도: true },
         취득가액_산정방법: core.acquisitionPriceMethodNote || undefined,
@@ -21241,7 +21257,7 @@ function nxMdOpenWindow(title, src, opts){
         const wouldBeResult = window.calculateTransferTaxSingleJS(Object.assign({}, t, { isOneHouseOneFamily: false, downContractPriceDifference: 0 }));
         const wouldBeTax = (wouldBeResult && typeof wouldBeResult.산출세액 === 'number') ? wouldBeResult.산출세액 : 0; // [2026.10.20 세액 고침] §91②1호 산출세액과 비교
         const clawback = Math.min(wouldBeTax, downContractDiff);
-        const clawbackLocal_ = Math.round(clawback * 0.1);
+        const clawbackLocal_ = Math.floor(clawback * 0.1 + 1e-6);
         return {
           입력값: { 양도가액: core.transferPrice, 취득가액: core.acquisitionPrice, 필요경비: core.necessaryExpenses, 보유기간_년: core.holdingYears },
           취득가액_산정방법: core.acquisitionPriceMethodNote || undefined,
@@ -21448,7 +21464,7 @@ function nxMdOpenWindow(title, src, opts){
     }
     // [2026.12.17 양코 시험 사건 Y6] 지방세특례제한법 §167의2① — 개인지방소득세 감면은 소득세 감면액(§133 한도 뒤 최종 금액)의 100분의 10. 감면 전 세액의 10%에서 감면액 10%(원 미만 버림)를 뺀다 — 감면 뒤 세액에 10%를 곱하면 1원 어긋남(양도코리아와 같게)
     const red167_ = Math.max(0, farmlandReduction + compensationReduction);
-    const localIncomeTax = red167_ > 0 ? Math.max(0, Math.round((calculatedTax + red167_) * 0.1) - Math.floor(red167_ * 0.1 + 1e-6)) : Math.round(calculatedTax * 0.1);
+    const localIncomeTax = red167_ > 0 ? Math.max(0, Math.floor((calculatedTax + red167_) * 0.1 + 1e-6) - Math.floor(red167_ * 0.1 + 1e-6)) : Math.floor(calculatedTax * 0.1 + 1e-6); // [2026.12.17 양코 흡수 ㉰] 지방소득세 원 미만 버림 — 지방세법 §103의3 「과세표준 × 세율」, 양코와 같음
     const totalTax = Math.max(0, calculatedTax - pensionAccountCredit - eFilingCredit + core.conversionValuePenalty
       + penalties.unreportedPenalty + penalties.underreportedPenalty + penalties.latePenalty + localIncomeTax + pensionAccountClawback);
     return {
@@ -22546,7 +22562,7 @@ function nxMdOpenWindow(title, src, opts){
     // [2026.12.17 양코 시험 사건 Y6] 지방세특례제한법 §167의2① — 개인지방소득세 감면은 소득세 감면액(§133 한도 뒤 최종 금액)의 100분의 10. 감면 전 세액의 10%에서 감면액 10%(원 미만 버림)를 뺀다 — 감면 뒤 세액에 10%를 곱하면 1원 어긋남(양도코리아와 같게)
     const red167m_ = Math.max(0, (Number(farmlandReductionTotal) || 0) + (Number(percentTaxReductionTotal) || 0) + (Number(compensationReductionTotal) || 0));
     const localBase_ = Math.max(0, totalCalculatedTax - priorTax107_);
-    const localIncomeTax = red167m_ > 0 ? Math.max(0, Math.round((localBase_ + red167m_) * 0.1) - Math.floor(red167m_ * 0.1 + 1e-6)) : Math.round(localBase_ * 0.1); // [§107②] 이미 신고한 세액(⑰)을 뺀 몫에
+    const localIncomeTax = red167m_ > 0 ? Math.max(0, Math.floor((localBase_ + red167m_) * 0.1 + 1e-6) - Math.floor(red167m_ * 0.1 + 1e-6)) : Math.floor(localBase_ * 0.1 + 1e-6); // [§107②] 이미 신고한 세액(⑰)을 뺀 몫에
     const grandTotal = Math.max(0, totalCalculatedTax - priorTax107_ - pensionAccountCreditTotal - eFilingCredit + conversionValuePenaltyTotal
       + penalties.unreportedPenalty + penalties.underreportedPenalty + penalties.latePenalty + localIncomeTax + pensionAccountClawbackTotal);
 
@@ -23702,7 +23718,7 @@ function nxMdOpenWindow(title, src, opts){
     const totalGrossEstateValue = totalGrossEstateInput_ > 0 ? totalGrossEstateInput_ : totalGrossAuto_;
     let businessInheritanceDeferralEligibleAmount = null;
     if (businessInheritanceDetail && totalGrossEstateValue > 0) {
-      businessInheritanceDeferralEligibleAmount = Math.round(deferralTax8_ * businessInheritanceDetail.targetAmount / totalGrossEstateValue);
+      businessInheritanceDeferralEligibleAmount = Math.floor(deferralTax8_ * businessInheritanceDetail.targetAmount / totalGrossEstateValue + 1e-6); // [2026.12.17 양코 흡수 ㉰] 부표1 ⑩ 원 미만 버림
     }
     // 실제로 빼는 납부유예세액 — 공제를 받았으면 0(§72의2①2호), 아니면 입력값(비우고 납부유예를 선택했으면 가능세액).
     //  [J28] 입력값이 가능세액(⑩)을 넘으면 ⑩으로 줄이고 알린다(본표 '바' ≤ 부표1 ⑩) — ⑨가 없어 ⑩을 못 내면 입력값 그대로.
@@ -26333,7 +26349,7 @@ function nxMdOpenWindow(title, src, opts){
       luxuryNote = ' §13⑤·§13의2③(사치성재산: ' + luxuryFlags.join(', ') + ') — 위 세율에 중과기준세율(2%)의 100분의 400인 8%p를 가산했습니다.';
     }
 
-    const tax = Math.round(acquisitionValue * rate);
+    const tax = Math.floor(acquisitionValue * rate + 1e-6); // [2026.12.17 양코 흡수 ㉰] 원 미만 버림(양코 A4-b 299,999,999 × 3.5% = 10,499,999)
 
     let eduRate, naRate;
     if (eduMode === 'naMok') {
@@ -26359,8 +26375,8 @@ function nxMdOpenWindow(title, src, opts){
     }
     // [2026.12.16] 사치성재산(§13⑤) 가산분 8%p는 표준세율이 아니라 중과기준세율 몫이라 농특세 과세표준(표준세율만 2%로 바꾼 세액)에 그대로 남음 → +0.8%
     if (luxuryFlags.length > 0) naRate += 0.008;
-    const eduTax = Math.round(acquisitionValue * eduRate);
-    const naTax = naTaxExempt ? 0 : Math.round(acquisitionValue * naRate);
+    const eduTax = Math.floor(acquisitionValue * eduRate + 1e-6);
+    const naTax = naTaxExempt ? 0 : Math.floor(acquisitionValue * naRate + 1e-6);
 
     const candidates = [];
     if (acquisitionType === 'paid' && propertyType === 'house' && p.isFirstTimeHomeBuyer && eduMode === 'house118') {
@@ -27322,7 +27338,7 @@ function nxMdOpenWindow(title, src, opts){
       }
     }
 
-    const localIncomeTax = Math.round(taxAfterCredit * 0.1);
+    const localIncomeTax = Math.floor(taxAfterCredit * 0.1 + 1e-6);
     const totalTax = Math.max(0, taxAfterCredit + penalties.unreportedPenalty + penalties.underreportedPenalty + penalties.latePenalty + bookkeepingPenalty + localIncomeTax);
 
     // [2026.11.03 복잡사건 113] 예정신고 기한은 자산 종류마다 다르다(소득세법 §105①) — 1호: 기타자산(§94①4호)·신탁 수익권(6호)은 양도일이 속하는 달의 말일부터 2개월,
@@ -27444,7 +27460,7 @@ function nxMdOpenWindow(title, src, opts){
     if (p.holdingReportNotFiled && Number(p.faceValueForPenalty) > 0){
       holdingReportPenalty = Math.round(Number(p.faceValueForPenalty) * 0.02);
     }
-    const localIncomeTax = Math.round(taxAfterCredit * 0.1);
+    const localIncomeTax = Math.floor(taxAfterCredit * 0.1 + 1e-6);
     const totalTax = Math.max(0, taxAfterCredit + holdingReportPenalty) + localIncomeTax;
     // [2026.11.02 복잡사건 「유씨 해외이주」] 기한 묶음 — 세액만 내고 날짜가 없어 납부유예·재입국 환급을 견줄 수 없었다.
     //  §118의15①(출국일 전날)·②(출국일이 속하는 달 말일부터 3개월, 납세관리인 신고 시 다음 해 5월 확정신고기간) · §118의16②(유예 뒤 5년(유학 등 10년) 안
@@ -27514,7 +27530,7 @@ function nxMdOpenWindow(title, src, opts){
     const filingStatus = ['ontime', 'unreported', 'underreported'].indexOf(p.filingStatus) !== -1 ? p.filingStatus : 'ontime';
     const penalties = giftFilingPenalties(calculatedTax, filingStatus, !!p.isFraudulent, p.underreportedTaxAmount, p.unpaidDays, Number(p.unpaidTaxForLatePenalty), false, lateCtx_(p), Number(p.unpaidTaxAtDesignatedDueDate), p.fraudulentUnderreportedTaxAmount);
 
-    const localIncomeTax = Math.round(calculatedTax * 0.1);
+    const localIncomeTax = Math.floor(calculatedTax * 0.1 + 1e-6);
     const totalTax = Math.max(0, calculatedTax + penalties.unreportedPenalty + penalties.underreportedPenalty + penalties.latePenalty + localIncomeTax);
 
     return {
@@ -29426,7 +29442,7 @@ function nxMdOpenWindow(title, src, opts){
 
     const filingStatus = ['ontime', 'unreported', 'underreported'].indexOf(p.filingStatus) !== -1 ? p.filingStatus : 'ontime';
     const penalties = giftFilingPenalties(taxAfterCredit, filingStatus, !!p.isFraudulent, p.underreportedTaxAmount, p.unpaidDays, Number(p.unpaidTaxForLatePenalty), offshore60_(p), lateCtx_(p), Number(p.unpaidTaxAtDesignatedDueDate), p.fraudulentUnderreportedTaxAmount);
-    const localIncomeTax = Math.round(taxAfterCredit * 0.1);
+    const localIncomeTax = Math.floor(taxAfterCredit * 0.1 + 1e-6);
     const totalTax = Math.max(0, taxAfterCredit + penalties.unreportedPenalty + penalties.underreportedPenalty + penalties.latePenalty + localIncomeTax);
 
     return { 외화환산: fxNotes_.length ? fxNotes_ : undefined,
@@ -29535,7 +29551,7 @@ function nxMdOpenWindow(title, src, opts){
 
     const filingStatus = ['ontime', 'unreported', 'underreported'].indexOf(filingParams.filingStatus) !== -1 ? filingParams.filingStatus : 'ontime';
     const penalties = giftFilingPenalties(taxAfterCredit, filingStatus, !!filingParams.isFraudulent, filingParams.underreportedTaxAmount, filingParams.unpaidDays, Number(filingParams.unpaidTaxForLatePenalty), offshore60_(filingParams, (Array.isArray(transactions) ? transactions : []).map(function (x) { return x && x.transferDate; }).filter(Boolean).sort().pop()), lateCtx_(filingParams), Number(filingParams.unpaidTaxAtDesignatedDueDate), filingParams.fraudulentUnderreportedTaxAmount);
-    const localIncomeTax = Math.round(taxAfterCredit * 0.1);
+    const localIncomeTax = Math.floor(taxAfterCredit * 0.1 + 1e-6);
     const totalTax = Math.max(0, taxAfterCredit + penalties.unreportedPenalty + penalties.underreportedPenalty + penalties.latePenalty + localIncomeTax + overseasCvp_);
 
     return { 외화환산: fxAll_.length ? fxAll_ : undefined,
@@ -30623,7 +30639,7 @@ function nxMdOpenWindow(title, src, opts){
     if (otherAssetsGiftValueSum > 0) {
       // §159② — 양도세 과세대상 자산과 비과세대상 자산을 함께 부담부증여하는 경우의 채무액 안분
       const totalGiftValue = assetGiftValue + otherAssetsGiftValueSum;
-      allocatedDebtToAsset = Math.min(totalDebtAmount, Math.round(totalDebtAmount * assetGiftValue / totalGiftValue));
+      allocatedDebtToAsset = Math.min(totalDebtAmount, Math.floor(totalDebtAmount * assetGiftValue / totalGiftValue + 1e-6));
       note = '§159②에 따라 총채무액을 양도세 과세대상 자산가액 비율로 먼저 안분한 채무액(' + allocatedDebtToAsset + '원)을 기준으로 계산했습니다. ';
     } else {
       allocatedDebtToAsset = Math.min(totalDebtAmount, assetGiftValue);
@@ -30631,8 +30647,9 @@ function nxMdOpenWindow(title, src, opts){
     }
 
     const debtRatio = assetGiftValue > 0 ? allocatedDebtToAsset / assetGiftValue : 0;
-    const transferPortionAcquisitionPrice = Math.round(assetAcquisitionPrice * debtRatio);
-    const transferPortionTransferPrice = Math.round(assetGiftValue * debtRatio);
+    // [2026.12.17 양코 흡수 ㉰] 안분한 값은 원 미만 버림(양코와 같음 — 중간 값 끝수 조문 없음, 세무사님 12-17 「권장대로」)
+    const transferPortionAcquisitionPrice = Math.floor(assetAcquisitionPrice * debtRatio + 1e-6);
+    const transferPortionTransferPrice = Math.floor(assetGiftValue * debtRatio + 1e-6);
     const gain = transferPortionTransferPrice - transferPortionAcquisitionPrice - necessaryExpenses;
 
     return {
@@ -31703,10 +31720,11 @@ function nxMdOpenWindow(title, src, opts){
     // 발행주식총수 기준)을 먼저 구한 뒤 3:2:1로 가중평균한다 — 3개년 순손익액을 먼저 가중합산한 뒤
     // 하나의(평가기준일 현재) 발행주식총수로 나누면, 그 사이 증자·감자가 있었을 때 왜곡된다.
     // [2026.10.22 검토대상 증여-4] 시행령 §56① 후단 "그 가액이 음수인 경우에는 영으로 한다"(2011.7.25.판부터 "0원 이하 → 0원"), §55① "순자산가액이 0원 이하인 경우에는 0원"(법제처 원문)
-    const weightedNetProfitPerShare = Math.max(0, ((Number(netProfit1YearAgo) || 0) / s1 * 3 + (Number(netProfit2YearsAgo) || 0) / s2 * 2 + (Number(netProfit3YearsAgo) || 0) / s3 * 1) / 6);
+    // [2026.12.17 양코 흡수 ㉰] 1주당 가중평균 순손익액·순자산가치·평가액은 원 미만 버림(양코와 같음 — 가중평균 2,333 → ÷10% = 23,330, 세무사님 12-17 「권장대로」)
+    const weightedNetProfitPerShare = Math.max(0, Math.floor(((Number(netProfit1YearAgo) || 0) / s1 * 3 + (Number(netProfit2YearsAgo) || 0) / s2 * 2 + (Number(netProfit3YearsAgo) || 0) / s3 * 1) / 6 + 1e-6));
     // [2026.11.03 복잡사건 118] 일시·우발 사건으로 최근 3년 순손익이 왜곡되면 신용평가기관·회계법인·세무법인 둘 이상이 낸 1주당 추정이익 평균을 가중평균 대신 쓴다(상증령 §56② 1~4호 요건 — judge 「비상장평가」가 가림)
-    const profitValuePerShare = ((netAssetOnlyFlags && Number(netAssetOnlyFlags.estimatedProfitPerShare) > 0) ? Number(netAssetOnlyFlags.estimatedProfitPerShare) : weightedNetProfitPerShare) / 0.10;
-    const netAssetValuePerShare = Math.max(0, Number(netAssetValue) || 0) / shares;
+    const profitValuePerShare = Math.round(((netAssetOnlyFlags && Number(netAssetOnlyFlags.estimatedProfitPerShare) > 0) ? Number(netAssetOnlyFlags.estimatedProfitPerShare) : weightedNetProfitPerShare) / 0.10);
+    const netAssetValuePerShare = Math.floor(Math.max(0, Number(netAssetValue) || 0) / shares + 1e-6);
     const weights = isRealEstateHeavy ? [2, 3] : [3, 2];
     let valuePerShare = (profitValuePerShare * weights[0] + netAssetValuePerShare * weights[1]) / (weights[0] + weights[1]);
 
@@ -31716,13 +31734,13 @@ function nxMdOpenWindow(title, src, opts){
     const netAssetOnlyApplied = unconditionalForce || conditionalForce;
     if (netAssetOnlyApplied) {
       valuePerShare = netAssetValuePerShare;
-      return { 순손익가치_1주당: Math.round(profitValuePerShare), 순자산가치_1주당: Math.round(netAssetValuePerShare), 평가액_1주당: Math.round(valuePerShare), 순자산가치100퍼센트_적용: true, 순자산가치80퍼센트_하한적용: false };
+      return { 순손익가치_1주당: Math.round(profitValuePerShare), 순자산가치_1주당: Math.round(netAssetValuePerShare), 평가액_1주당: Math.floor(valuePerShare + 1e-6), 순자산가치100퍼센트_적용: true, 순자산가치80퍼센트_하한적용: false };
     }
     const floorRate_ = unlistedFloorRateAt_(valuationDate);
     const floor = netAssetValuePerShare * floorRate_;
     const floorApplied = floorRate_ > 0 && valuePerShare < floor;
     if (floorApplied) valuePerShare = floor;
-    return { 순손익가치_1주당: Math.round(profitValuePerShare), 순자산가치_1주당: Math.round(netAssetValuePerShare), 평가액_1주당: Math.round(valuePerShare), 순자산가치100퍼센트_적용: false, 순자산가치80퍼센트_하한적용: floorApplied, 순자산가치_하한율: floorRate_ };
+    return { 순손익가치_1주당: Math.round(profitValuePerShare), 순자산가치_1주당: Math.round(netAssetValuePerShare), 평가액_1주당: Math.floor(valuePerShare + 1e-6), 순자산가치100퍼센트_적용: false, 순자산가치80퍼센트_하한적용: floorApplied, 순자산가치_하한율: floorRate_ };
   }
 
   window.calculateUnlistedStockValueJS = function (p) {
@@ -31752,7 +31770,49 @@ function nxMdOpenWindow(title, src, opts){
       hasFixedDissolutionWithin3Years: p.hasFixedDissolutionWithin3Years,
       estimatedProfitPerShare: p.estimatedProfitPerShare
     };
-    const result = unlistedStockValuePerShare(p.netProfit1YearAgo, p.netProfit2YearsAgo, p.netProfit3YearsAgo, totalIssuedShares, p.netAssetValue, isRealEstateHeavy_, netAssetOnlyFlags, p.totalIssuedShares1YearAgo, p.totalIssuedShares2YearsAgo, p.totalIssuedShares3YearsAgo, p.valuationDate);
+    // [2026.12.17 양도코리아 흡수 — 주식평가 「유상증(감)자 반영액」] 상증령 §56⑤: 평가기준일이 속하는 사업연도 이전 3년 이내 유상증자·유상감자가 있으면
+    //  그 사업연도와 그 이전 사업연도의 순손익액에 「유상증자 1주당 납입금액 × 증가 주식 수 × 율」을 더하고 「유상감자 1주당 지급액 × 감소 주식 수 × 율」을 뺀다.
+    //  율 = 상증칙 §17의3⑥ → §17 연 10%. 증자·감자를 한 사업연도는 개시일부터 그날까지 월할(1개월 미만은 1개월).
+    //  paidCapitalChanges: [{ date:'YYYY-MM-DD', kind:'increase'|'decrease', perShareAmount, shares }] · fiscalYearEndMonth(기본 12).
+    //  평가기준일이 속하는 사업연도 중의 증자·감자는 세 해 모두 「그 이전 사업연도」로 보아 1년치를 더한다(조문 글 「이전 3년 이내」를 그 해도 포함으로 읽음 — 확인 필요 표시).
+    const np_ = [p.netProfit1YearAgo, p.netProfit2YearsAgo, p.netProfit3YearsAgo];
+    let paidCapAdj_ = null;
+    if (Array.isArray(p.paidCapitalChanges) && p.paidCapitalChanges.length && /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(String(p.valuationDate || '').slice(0, 10))) {
+      const vd_ = String(p.valuationDate).slice(0, 10);
+      const em_ = Math.min(12, Math.max(1, Number(p.fiscalYearEndMonth) || 12));
+      const ymd_ = function (y, m, d) { return y + '-' + ('0' + m).slice(-2) + '-' + ('0' + d).slice(-2); };
+      const lastDay_ = function (y, m) { return new Date(Date.UTC(y, m, 0)).getUTCDate(); };
+      // 평가기준일이 속하는 사업연도의 끝(FY0 end)
+      let fy0EndY_ = Number(vd_.slice(0, 4));
+      if (vd_ > ymd_(fy0EndY_, em_, lastDay_(fy0EndY_, em_))) fy0EndY_ += 1;
+      const fyStart_ = function (k) { const ey = fy0EndY_ - k; const sm = em_ === 12 ? 1 : em_ + 1; const sy = em_ === 12 ? ey : ey - 1; return ymd_(sy, sm, 1); };
+      const fyEnd_ = function (k) { const ey = fy0EndY_ - k; return ymd_(ey, em_, lastDay_(ey, em_)); };
+      const adj_ = [0, 0, 0], rows_ = [];
+      p.paidCapitalChanges.forEach(function (c) {
+        const d = String(c && c.date || '').slice(0, 10);
+        const amt = Math.floor((Number(c && c.perShareAmount) || 0) * (Number(c && c.shares) || 0) * 0.10);
+        if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(d) || !(amt > 0)) return;
+        if (d > vd_ || d < fyStart_(3)) { rows_.push({ 날짜: d, 구분: c.kind === 'decrease' ? '유상감자' : '유상증자', 반영: '3년 밖이거나 평가기준일 뒤 — 반영 안 함' }); return; }
+        const sign = c.kind === 'decrease' ? -1 : 1;
+        let k0 = 0; for (let k = 0; k <= 3; k++) { if (d >= fyStart_(k) && d <= fyEnd_(k)) { k0 = k; break; } }
+        for (let k = 1; k <= 3; k++) {
+          if (k < k0) continue;
+          let a = amt;
+          if (k === k0) { // 그 사업연도: 개시일부터 그날까지 월할, 1개월 미만은 1개월
+            const s = fyStart_(k), sy = Number(s.slice(0, 4)), sm = Number(s.slice(5, 7));
+            const dy = Number(d.slice(0, 4)), dm = Number(d.slice(5, 7)), dd = Number(d.slice(8, 10));
+            let months = (dy - sy) * 12 + (dm - sm) + (dd > 0 ? 1 : 0); months = Math.max(1, Math.min(12, months));
+            a = Math.floor(amt * months / 12);
+          }
+          adj_[k - 1] += sign * a;
+        }
+        rows_.push({ 날짜: d, 구분: sign > 0 ? '유상증자' : '유상감자', 연_10퍼센트_금액: amt, 든_사업연도: k0 === 0 ? '평가기준일이 속하는 사업연도(세 해 모두 1년치 — 확인 필요)' : k0 + '년 전 사업연도(그 해 월할·그 앞 해 1년치)' });
+      });
+      for (let i = 0; i < 3; i++) if (adj_[i]) np_[i] = (Number(np_[i]) || 0) + adj_[i];
+      paidCapAdj_ = { 근거: '상증령 §56⑤·상증칙 §17의3⑥·§17(연 10%)', 반영액_1년전: adj_[0], 반영액_2년전: adj_[1], 반영액_3년전: adj_[2], 반영후_순손익액: { '1년전': np_[0], '2년전': np_[1], '3년전': np_[2] }, 건별: rows_ };
+    }
+    const result = unlistedStockValuePerShare(np_[0], np_[1], np_[2], totalIssuedShares, p.netAssetValue, isRealEstateHeavy_, netAssetOnlyFlags, p.totalIssuedShares1YearAgo, p.totalIssuedShares2YearsAgo, p.totalIssuedShares3YearsAgo, p.valuationDate);
+    if (paidCapAdj_) result.유상증감자_반영 = paidCapAdj_;
     let totalValue = Math.round(result.평가액_1주당 * ownedShares);
     // §53⑧ — 최대주주등 할증평가(20%) 배제사유 9개. 9호(중소·중견기업)만 구현돼 있던 것을
     // 나머지 8개(1~8호)까지 전부 반영한다.
@@ -32798,7 +32858,7 @@ function nxMdOpenWindow(title, src, opts){
     const msg_ = function (ts) {
       const hit = (ts || []).filter(function (t) {
         return t && t.isInheritedAsset && !(t.inheritedDecedentAcquisitionDate || t.decedentAcquisitionDate) && t.acquisitionDate && t.transferDate
-          && fullYearsElapsed(deemedAcquisitionDate(t.acquisitionDate), t.transferDate) < 2;
+          && holdYearsElapsed(deemedAcquisitionDate(t.acquisitionDate), t.transferDate) < 2;
       });
       if (!hit.length) return '';
       return '⚠ 상속받은 자산' + (ts.length > 1 ? '(' + hit.length + '건)' : '') + '인데 돌아가신 분(피상속인)의 취득일이 없어 세율을 정하는 보유기간을 상속개시일부터 셌습니다(2년 미만이라 단기세율이 붙었을 수 있음). 소득세법 §104②1호에 따라 피상속인이 취득한 날부터 세므로 그 날을 넣고 다시 계산하세요(장기보유특별공제 기간은 상속개시일부터 — §95④).';
@@ -33071,7 +33131,7 @@ function nxMdOpenWindow(title, src, opts){
     if (exBoth) row('보유기간', '보유·거주기간 제한 없음 — ' + (ex.안내 || ''), '시행령 §154① 단서(1~3호)', '충족');
     else if (!isDate_(st) || !isDate_(T)) { row('보유기간', !isDate_(st) ? '취득일 모름' : '양도일 모름', '시행령 §154①·⑤', '모름'); if (!isDate_(st)) unk('취득일', '등기부등본'); }
     else {
-      const y = fullYearsElapsed(String(st).slice(0, 10), T);
+      const y = holdYearsElapsed(String(st).slice(0, 10), T);
       const r = row('보유기간 ' + needY + '년 이상', String(st).slice(0, 10) + ' ~ ' + T + ' · ' + y + '년' + (resetFrom_ ? ' (최종 1주택이 된 날부터 재기산 — 구 시행령 §154⑤)' : isDate_(tg.통산시작일) ? ' (통산 — 시행령 §154⑧)' : isDate_(tg.주거사용시작일) ? ' (주거용으로 쓴 날부터 — 시행령 §154⑤ 단서)' : ''), '시행령 §154①·⑤' + (needY === 3 ? '·⑧2호' : ''), y >= needY ? '충족' : '안 됨');
       if (r === '안 됨') bad = true;
     }
@@ -66027,8 +66087,84 @@ function biIncCore_(i, sep, sepP) {
 //  시행령 §122의2⑦3호 — 등록·미등록이 섞이면 추가 차감 = 등록 수입 / 총 수입 × 400만원 + 미등록 수입 / 총 수입 × 200만원
 //  §14③7호 — 주택임대 총수입금액 합계가 2천만원 이하일 때만 분리과세(넘으면 종합과세)
 //  i.소득.주택임대분리 = { 등록수입금액, 미등록수입금액(시행령 §122의2① 요건 안 갖춘 주택), 조특96감면(감면세액), 필요경비·소득금액(종합과세로 셀 때 장부 — 1호용), 선택:''|'분리'|'종합' }
+// [2026-12-17 양코 흡수] 부동산매매업자 토지등 매매차익예정신고(양도코리아 「매매업 예정신고」) — 소득세법 §69(2026.7.1 시행판 원문)·§77·§107②·시행령 §128·§129·§140·지방세법 §93⑤⑥
+//  §69① 매매일이 속하는 달의 말일부터 2개월 안 신고(차손이어도) · ③ 산출세액 = (매매가액 − §97 준용 필요경비) × §104 세율, 보유 2년 미만이어도 §104①2·3호 대신 1호(기본세율)
+//  시행령 §128① 매매차익 = 매매가액 − 필요경비(시행령 §163①~⑤) − 건설자금이자 − 매도 때 법률상 공과금 − 장기보유특별공제(§95②) · ③ 함께 판 자산의 공통 필요경비는 가액으로 안분
+//  시행령 §129①2호 장부·증빙이 없으면(§143①) 매매가액에 §143③(기준·단순경비율) 적용 · §69⑤ → §107② 같은 해 2회째부터 이미 신고한 것과 합산해 누진, 이미 신고한 산출세액 차감
+//  양도소득 기본공제(§103)는 시행령 §128①에 없어 빼지 않음 · §77·시행령 §140 1천만원 넘으면 분납(2천만원 이하 초과분, 넘으면 ½ 이하) · 지방소득세는 지방세법 §103의3 세율(소득세 세율의 10분의 1)
+//  E = { 매매일, 자산:[{이름, 매매가액, 기준시가(일괄매매 안분용), 필요경비, 공통필요경비여부, 건설자금이자, 공과금, 장기보유특별공제(또는 보유연수), 미등기, 비사업용토지, 세율('누진'|'누진10'|'누진20'|'누진30')}],
+//        일괄매매가액(값을 나누지 않고 함께 판 경우 — 기준시가로 안분, 잠정), 공통필요경비, 추계:{업종코드, 방법, 주요경비, 인건비, 업종군, 신규, 직전수입금액}(장부 없을 때), 기장의무, 기신고:[{세율, 매매차익, 산출세액}] }
+function biRaw_(base) { base = Math.max(0, base); for (var k = 0; k < BI_RATES_.length; k++) if (base <= BI_RATES_[k][0]) return base * Math.round(BI_RATES_[k][1] * 100) / 100 - BI_RATES_[k][2]; return 0; } // 율을 정수로 곱해 소수 오차 막음(biTax_와 같음)
+function biLtRate_(y) { y = Math.floor(Number(y) || 0); return y < 3 ? 0 : Math.min(30, 6 + (y - 3) * 2); } // §95② 표 1
+function bizDealPrelim_(E) {
+  var n = bvNum_, warn = [], notes = [], rows = [];
+  var A = (Array.isArray(E.자산) ? E.자산 : []).filter(function (a) { return a && (n(a.매매가액) > 0 || n(a.기준시가) > 0); });
+  if (!A.length) return { error: '매매한 토지·건물(매매가액 또는 기준시가)이 없습니다' };
+  var bulk = n(E.일괄매매가액);
+  if (bulk > 0) {
+    var sb = A.reduce(function (s, a) { return s + n(a.기준시가); }, 0);
+    if (!(sb > 0)) return { error: '일괄매매가액을 나누려면 자산마다 기준시가가 있어야 합니다' };
+    var left = bulk; A.forEach(function (a, k) { a._가액 = k === A.length - 1 ? left : Math.floor(bulk * n(a.기준시가) / sb); left -= a._가액; });
+    notes.push('일괄매매가액 ' + bulk.toLocaleString() + '원을 기준시가 비율로 나눔(잠정 — 계약서에 자산별 값이 있으면 그 값을 넣으십시오; 함께 판 자산의 가액 구분 [확인 필요: §69③은 §97만 준용, 가액 안분 조문 없음 — 양도의 §100②를 빌린 셈])');
+  } else A.forEach(function (a) { a._가액 = n(a.매매가액); });
+  var sumP = A.reduce(function (s, a) { return s + a._가액; }, 0), common = n(E.공통필요경비);
+  if (common > 0) notes.push('공통 필요경비 ' + common.toLocaleString() + '원을 매매가액으로 안분(시행령 §128③)');
+  var est = null;
+  if (E.추계 && String(E.추계.업종코드 || '').trim()) {
+    est = biEstimate_(sumP, E.추계, { 기장의무: E.기장의무 || '' }, { 연: String(E.매매일 || '').slice(0, 4) }, notes, warn);
+    if (est) notes.push('장부·증빙이 없어 매매가액 ' + sumP.toLocaleString() + '원에 경비율을 적용한 추계(시행령 §129①2호 → §143③) — 매매차익 ' + est.소득금액.toLocaleString() + '원');
+  }
+  A.forEach(function (a, k) {
+    var key = a.미등기 ? '70' : String(a.세율 || (a.비사업용토지 ? '누진10' : '누진')).replace(/\s|%/g, '').replace(/^누진\+?/, '누진');
+    if (key === '누진0') key = '누진';
+    if (['누진', '누진10', '누진20', '누진30', '70'].indexOf(key) < 0) { warn.push((a.이름 || (k + 1) + '번째') + ' 세율 「' + a.세율 + '」 — 매매업 예정신고는 보유기간이 짧아도 단기세율(§104①2·3호)을 쓰지 않아(§69③ 단서) 기본세율로 셈(비사업용 토지는 「비사업용토지」·취득일로 단기세율과 견줌)'); key = '누진'; }
+    // 비사업용 토지 2년 미만 — 국세청 예규 서면-2020-소득-6309(2021.6.9.)·별지 제16호서식 세율표(비사업용 1년 미만 50%/1~2년 40%와 16~55% 함께): §69③ 단서를 쓰지 않고 §104① 후단 큰 세액
+    //  보유기간은 취득일(초일 산입)부터 매매일까지(§95④·양도 집행기준 89-154-20) — 2026-12-17 양코 시험 B4-a
+    var short = '';
+    if (!a.미등기 && key === '누진10' && /^\d{4}-\d{2}-\d{2}$/.test(String(a.취득일 || '')) && /^\d{4}-\d{2}-\d{2}$/.test(String(E.매매일 || ''))) {
+      var addY = function (ds, y) { var t = new Date(Date.UTC(Number(ds.slice(0, 4)) + y, Number(ds.slice(5, 7)) - 1, Number(ds.slice(8, 10)) - 1)); return t.toISOString().slice(0, 10); }; // 초일 산입 — y년 되는 날 = 취득일 + y년 − 1일
+      var sd = String(E.매매일).slice(0, 10), ad = String(a.취득일).slice(0, 10);
+      short = sd < addY(ad, 1) ? '50' : sd < addY(ad, 2) ? '40' : '';
+    }
+    var share = common > 0 && sumP > 0 ? Math.floor(common * a._가액 / sumP) : 0;
+    var cost = n(a.필요경비) + share + n(a.건설자금이자) + n(a.공과금);
+    var ltDed = 0;
+    if (!a.미등기) {
+      if (a.장기보유특별공제 != null && a.장기보유특별공제 !== '') ltDed = Math.max(0, n(a.장기보유특별공제));
+      else if (n(a.보유연수) >= 3) ltDed = Math.floor(Math.max(0, a._가액 - cost) * biLtRate_(a.보유연수) / 100);
+    }
+    var gain = est ? (sumP > 0 ? Math.floor(est.소득금액 * a._가액 / sumP) : 0) : a._가액 - cost - ltDed;
+    if (short) { // 따로 셈해 큰 쪽(합산 누진 전 비교 — 잠정)
+      var tN = Math.floor(biRaw_(Math.max(0, gain)) + Math.max(0, gain) * 10 / 100), tS = Math.floor(Math.max(0, gain) * Number(short) / 100);
+      notes.push((a.이름 || (k + 1) + '번째') + ' 비사업용 토지 보유 ' + (short === '50' ? '1년 미만' : '1년 이상 2년 미만') + ' — 기본세율+10%p ' + tN.toLocaleString() + '원과 단기 ' + short + '% ' + tS.toLocaleString() + '원 가운데 큰 세액(§104① 후단·예규 서면-2020-소득-6309·별지 제16호서식 세율표)');
+      if (tS > tN) key = short;
+    }
+    rows.push({ 이름: a.이름 || ('자산' + (k + 1)), 세율: key, 매매가액: a._가액, 필요경비: est ? null : cost, 공통안분: share, 장기보유특별공제: est ? null : ltDed, 매매차익: gain });
+  });
+  var groups = {}, prior = Array.isArray(E.기신고) ? E.기신고 : [];
+  rows.forEach(function (r) { var g = groups[r.세율] || (groups[r.세율] = { 세율: r.세율, 이번차익: 0, 기신고차익: 0, 기신고세액: 0 }); g.이번차익 += r.매매차익; });
+  prior.forEach(function (p) { var key = String(p.세율 || '누진').replace(/\s|%/g, '').replace(/^누진\+?/, '누진'); var g = groups[key]; if (!g) return; g.기신고차익 += n(p.매매차익); g.기신고세액 += n(p.산출세액); });
+  var tot = 0, local = 0, out = [];
+  Object.keys(groups).forEach(function (key) {
+    var flat = ({ '70': 70, '50': 50, '40': 40 })[key] || 0;
+    var g = groups[key], base = Math.max(0, g.이번차익 + (flat ? 0 : g.기신고차익)), add = flat ? 0 : ({ '누진': 0, '누진10': 10, '누진20': 20, '누진30': 30 })[key];
+    var raw = flat ? base * flat / 100 : biRaw_(base) + base * add / 100;
+    var tax = Math.max(0, Math.floor(raw) - (flat ? 0 : g.기신고세액)), ltax = Math.max(0, Math.floor(raw / 10) - (flat ? 0 : Math.floor(g.기신고세액 / 10)));
+    if (g.기신고차익 && !flat) notes.push(key + ' 세율 자산 — 같은 해 이미 신고한 매매차익 ' + g.기신고차익.toLocaleString() + '원과 합산해 누진, 이미 신고한 산출세액 ' + g.기신고세액.toLocaleString() + '원 차감(§69⑤ → §107②)');
+    g.과세표준 = base; g.산출세액 = tax; g.지방소득세 = ltax; out.push(g); tot += tax; local += ltax;
+  });
+  var due = '', d = String(E.매매일 || '').match(/^(\d{4})-(\d{2})/);
+  if (d) { var dt = new Date(Number(d[1]), Number(d[2]) + 2, 0); due = dt.getFullYear() + '-' + ('0' + (dt.getMonth() + 1)).slice(-2) + '-' + ('0' + dt.getDate()).slice(-2); }
+  var split = tot > 20000000 ? Math.floor(tot / 2) : tot > 10000000 ? tot - 10000000 : 0;
+  if (rows.some(function (r) { return r.매매차익 < 0; })) notes.push('매매차손이 있어도 예정신고는 해야 합니다(§69① 후단)');
+  notes.push('양도소득 기본공제(§103)는 매매차익 계산(시행령 §128①)에 없어 빼지 않았습니다 · 신고기한은 토·일·공휴일이면 다음 날(국세기본법 §5①)');
+  return { ok: true, 세목: '토지등 매매차익예정신고', 판: BIZINC_VERSION_, 자산: rows, 세율별: out, 추계: est,
+    합계: { 산출세액: tot, 분납가능: split, 기한내납부: tot - split, 지방소득세: local, 합계: tot + local, 신고기한: due, 분납기한: due ? '신고기한 다음 날부터 2개월(§77)' : '' },
+    알림: notes, 경고: warn, 근거: '소득세법 §69·§77·§95②·§104①·§107② · 시행령 §128·§129·§140·§143③ · 지방세법 §93⑤⑥·§103의3' };
+}
 function bizIncCalc(i) {
-  i = i || {}; var n = bvNum_, S = i.소득 || {}, H = S.주택임대분리 || null, PN = S.연금 || {}, P = i.기간 || {};
+  i = i || {}; if (i.매매차익예정) return bizDealPrelim_(i.매매차익예정);
+  var n = bvNum_, S = i.소득 || {}, H = S.주택임대분리 || null, PN = S.연금 || {}, P = i.기간 || {};
   var reg = H ? Math.max(0, n(H.등록수입금액)) : 0, unreg = H ? Math.max(0, n(H.미등록수입금액)) : 0, rev = reg + unreg;
   var penAll = Math.max(0, n(PN.총연금액)), priv = Math.min(Math.max(0, n(PN.사적연금)), penAll), yr = n(P.연);
   var privOld = priv > 0 && yr && yr < 2023; if (privOld) priv = 0; // §64의4는 2023.1.1 이후 발생분(서식 「분리과세 소득 결정세액 계산서」 작성방법 1)
@@ -67196,7 +67332,7 @@ function bizInsCalc(i) {
 //     §47① 「10원 미만의 끝수가 있을 때에는 그 끝수는 계산하지 아니하고」 → 납부할 세액 10원 미만 버림 · 분납은 시행령 §109의2① — 끝수를 처음 낼 몫에 더함
 //  (12-05) 공동명의 1주택자 특례(§10의2·시행령 §5의2)는 넣음 — 아래 bizJongCalc가 부부 각자 과세와 특례를 둘 다 셈해 견줌
 //  쓰는 곳: 금융 서버 fin_biz_jong(넥스 biz_jong_calc) · 화면 「세액계산 › 종합부동산세」 — 한 벌.
-var BIZJONG_VERSION_ = '2026-12-05c';
+var BIZJONG_VERSION_ = '2026-12-17a';
 function bjFl_(v) { return Math.floor(Number(v) || 0); }
 function bjFl10_(v) { return Math.floor((Number(v) || 0) / 10) * 10; } // 국고금 관리법 §47①
 function bjProg_(x, T) { // T = [[상한, 율(1천분의), 기초세액]] — 법 표의 「기초 + 초과 금액의 율」 그대로
@@ -67226,10 +67362,43 @@ function bjHoldRate_(h) { h = Number(h) || 0; return h >= 15 ? 50 : h >= 10 ? 40
 
 // 재산세 부과액을 비워 둔 주택의 재산세(잠정) — 지방세법 §111①3호 표준세율. 과세표준은 공시가격 × 공정시장가액비율이되
 //  §110③·시행령 §109의2(2024년부터) 과세표준상한 = 직전 공시가격 × 올해 공정비율 + 올해 과세표준 × 100분의 5 를 넘지 못함(2026.12.17 양코 시험 C1)
-function bjPtGuess_(p, ratio, prev, y) {
+//  (2026.12.17 양코 흡수) one = 1세대 1주택이면 시가표준액(공시가격) 9억원 이하는 지방세법 §111의2① 특례세율(1천분의 0.5~3.5)
+var BJ_PT_HOUSE_ONE_ = [[6e7, 0.5, 0], [15e7, 1, 30000], [3e8, 2, 120000], [null, 3.5, 420000]];
+function bjPtGuess_(p, ratio, prev, y, one) {
   var base = Math.round(Math.max(0, Number(p) || 0) * ratio / 100);
   if ((Number(y) || 0) >= 2024 && Number(prev) > 0) base = Math.min(base, Math.round(Number(prev) * ratio / 100) + Math.round(base * 0.05));
-  return bjFl_(bjProg_(base, BJ_PT_HOUSE_));
+  return bjFl_(bjProg_(base, one && (Number(p) || 0) <= 9e8 ? BJ_PT_HOUSE_ONE_ : BJ_PT_HOUSE_));
+}
+// 보유세 연도별 예상(2026.12.17 양코 흡수 — 양도코리아 「보유세 예상」: 공시가격 예상 상승률로 몇 해 재산세·종부세·합계·증감률)
+//  i.예상 = { 연수(1~10), 상승률(%/해, 음수 가능) } — 첫 해는 넣은 그대로, 그 뒤 해는 공시가격 × (1+상승률)^k, 직전 공시가격 = 앞 해 값,
+//  재산세 부과액·공정비율은 비워 잠정(지방세법 §110③ 과세표준상한·§111·§111의2) · 나이·보유연수는 해마다 1씩 · 직전 총세액상당액은 첫 해만.
+//  재산세는 본세(잠정)만 — 도시지역분(§112)·지방교육세는 빠짐. 공시가격이 해마다 같은 비율로 오른다는 가정일 뿐 예측이 아님.
+function bjForecast_(i) {
+  var n = bvNum_, F = i.예상 || {}, yrs = Math.min(10, Math.max(1, Math.floor(n(F.연수) || 5))), r = n(F.상승률) / 100;
+  var y0 = parseInt(i.연도, 10) || new Date().getFullYear(), rows = [], prev = null;
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function grow(arr, k) {
+    return (arr || []).map(function (h) {
+      var b = Math.max(0, n(h && h.공시가격)); if (!h || k === 0) return h;
+      var x = clone(h); x.공시가격 = Math.floor(b * Math.pow(1 + r, k)); x.직전공시가격 = Math.floor(b * Math.pow(1 + r, k - 1));
+      x.재산세부과액 = ''; x.재산세공정비율 = ''; x.직전재산세공정비율 = ''; return x;
+    });
+  }
+  for (var k = 0; k < yrs; k++) {
+    var A = clone(i); delete A.예상; delete A.납부유예; delete A.추징; delete A.추징줄;
+    A.연도 = y0 + k; A.주택 = grow(i.주택, k); A.종합합산 = grow(i.종합합산, k); A.별도합산 = grow(i.별도합산, k);
+    if (k > 0) { delete A.직전; if (n(i.나이) > 0) A.나이 = n(i.나이) + k; if (n(i.보유연수) > 0) A.보유연수 = n(i.보유연수) + k; }
+    var R = bjMain_(A);
+    if (!R || !R.ok) { rows.push({ 연도: y0 + k, 오류: (R && R.error) || '셈 못 함' }); continue; }
+    var pt = 0, pub = 0; ['주택', '종합합산', '별도합산'].forEach(function (kk) { var o = R.구분 && R.구분[kk]; if (o) { pt += n(o.해당재산세액); pub += n(o.공시가격); } });
+    var jb = R.합계.결정세액, ntax = R.합계.농어촌특별세, tot = pt + jb + ntax;
+    rows.push({ 연도: y0 + k, 공시가격합계: pub, 재산세: pt, 종부세: jb, 농어촌특별세: ntax, 합계: tot,
+      증감률: prev > 0 ? Math.round((tot - prev) / prev * 10000) / 100 : null, 재산세잠정: !!(R.구분 && R.구분.주택 && R.구분.주택.재산세잠정) || k > 0 });
+    prev = tot;
+  }
+  return { 상승률: n(F.상승률), 연수: yrs, 행: rows,
+    알림: ['공시가격이 해마다 ' + n(F.상승률) + '%씩 바뀐다고 본 가정 셈입니다(예측이 아님) — 첫 해 다음부터 재산세는 표준세율 잠정(§110③ 과세표준상한·1세대1주택 §111의2 특례세율 포함), 도시지역분·지방교육세 빠짐',
+      '1세대 1주택 재산세 공정시장가액비율 43·44·45%는 2026년 시행령 글자 — 그 뒤 해는 같은 값으로 둠(잠정)'] };
 }
 // 주택분 한 해 셈(해당 연도·직전 연도 모두 이 함수) — 서식 35호 (1)(2)
 function bjHouseYear_(H, o) {
@@ -67289,7 +67458,7 @@ function bjCore_(i) {
   var house = null;
   if (H.some(function (h) { return h.공시 > 0; })) {
     var cur = H.filter(function (h) { return h.공시 > 0; }).map(function (h) { return { 공시: h.공시, 재산세율: h.재산세율, 특례: h.특례 }; });
-    var ptGuess = hPtMissing ? H.reduce(function (s, h) { return s + (h.부과 > 0 ? h.부과 : bjPtGuess_(h.공시, h.재산세율, h.직전공시, y)); }, 0) : hPt;
+    var ptGuess = hPtMissing ? H.reduce(function (s, h) { return s + (h.부과 > 0 ? h.부과 : bjPtGuess_(h.공시, h.재산세율, h.직전공시, y, one)); }, 0) : hPt;
     if (hPtMissing) note.push('주택분 재산세 부과액이 빈 주택은 표준세율로 셈한 재산세(잠정)로 공제했습니다 — 7·9월 재산세 고지서의 주택분 금액(지방교육세·도시지역분 빼고)을 넣으세요(서식 32호 작성방법 16)');
     house = bjHouseYear_(cur, { 연도: y, 납세자: who, 일세대: one, 나이: i.나이, 보유: i.보유연수, 주택수: cnt, 재산세: ptGuess });
     house.재산세잠정 = hPtMissing;
@@ -67386,6 +67555,7 @@ function bizJongCalc(i) {
     if (C.오류) R.경고.push('이자상당가산액 추징(§17⑤) — ' + C.오류);
     else { R.메모.push('이자상당가산액 추징(§17⑤): 경감받은 세액 ' + C.추징세액.toLocaleString() + '원 + 이자상당가산액 ' + C.이자상당가산액.toLocaleString() + '원 = ' + C.합계.toLocaleString() + '원(고지일 ' + C.고지일 + ') — ' + C.줄.map(function (x) { return x.연도 + '년 ' + x.경감세액.toLocaleString() + '원 × ' + x.일수 + '일 → ' + x.이자상당가산액.toLocaleString() + '원'; }).join(' · ')); C.알림.forEach(function (x) { R.메모.push(x); }); }
   }
+  if (i.예상 && bvNum_(i.예상.연수) > 0) R.연도별예상 = bjForecast_(i);
   return R;
 }
 // 날짜 'YYYY-MM-DD' → Date(없으면 null) · 일수 차이
@@ -67477,7 +67647,7 @@ function bjMain_(i) {
   function part(pct, mine) {
     var B = mine ? clone(i) : { 연도: i.연도, 납세자: '개인' }; delete B.공동명의1주택; B.일세대일주택 = false; B.주택수 = 1;
     // 재산세는 집 전체로 셈해 지분만큼(공동소유 주택 — 종부 시행령 §4의3①의 「재산세로 부과된 세액」) — 부과액을 비우면 집 전체 잠정 재산세 × 지분(2026.12.17 양코 시험 C3-a)
-    var wholePt = n(h0.재산세부과액) > 0 ? n(h0.재산세부과액) : bjPtGuess_(whole, pr, wholePrev, y);
+    var wholePt = n(h0.재산세부과액) > 0 ? n(h0.재산세부과액) : bjPtGuess_(whole, pr, wholePrev, y, true);
     B.주택 = [{ 이름: (h0.이름 || '주택') + ' 지분 ' + pct + '%', 공시가격: Math.floor(whole * pct / 100), 재산세부과액: Math.floor(wholePt * pct / 100),
       재산세공정비율: pr, 직전공시가격: wholePrev ? Math.floor(wholePrev * pct / 100) : '', 직전재산세공정비율: prPrev }];
     if (B.직전) { B.직전 = clone(B.직전); delete B.직전.주택총세액상당액; }
@@ -68793,6 +68963,26 @@ function bizAdjCalc(i) {
   .ec-wrap.list-hidden:not(.narrow) .ec-rooms{ display:none; }
   #ecListFold{ font-size:15px; font-weight:700; line-height:1; min-width:30px; }
   #view-eumchat:has(.ec-wrap.narrow) #ecListFold{ display:none; }
+  /* [2026-12-17] 세무사님 「목록버튼 >> 은 목록라인 상에 위치해야 하는데」 — 목록이 펼쳐져 있으면 «를 목록 칸 오른쪽 끝(목록 경계선) 바로 안쪽에 세운다.
+     목록을 접으면 »는 「이음챗」 옆 그 자리(접힌 목록의 자리)로 돌아온다. */
+  #view-eumchat .ec-head{ position:relative; }
+  #view-eumchat:has(.ec-wrap:not(.narrow):not(.list-hidden)) #ecListFold{ position:absolute; right:calc(100% - 300px + 8px); top:50%; transform:translateY(-50%); }
+  /* [2026-12-17] 세무사님 「상단버튼들을 목록버튼에 붙여서 배치해야 겠다」 → 「상단버튼을 목록버튼 좌측에 배치하면 상단으로 올릴수 있나?」 → 「고커푸배」
+     목록이 펼쳐져 있으면 맨 위 줄은 목록 칸 폭(300)만 쓴다 — 「이음챗 방생성 QR …… «」. 오른쪽 대화방 칸은 맨 위까지 올라가(이름 줄·단추 줄이 화면 맨 위) 대화 칸이 그만큼 길어진다.
+     목록을 접거나 좁은 화면·새창은 예전대로(맨 위 줄이 화면 폭 전체). */
+  #view-eumchat:has(.ec-wrap:not(.narrow):not(.list-hidden)) .ec-head{ width:300px; z-index:3; border-right:1px solid var(--line); }
+  /* [2026-12-17] 세무사님 「방생성과 QR을 목록숨기기버튼에 붙이라고 했잖아」 — 방생성·QR을 오른쪽으로 밀어 « 바로 왼쪽에 붙인다(« 자리 8+30 + 단추 사이 6 = 44px 비움) */
+  #view-eumchat:has(.ec-wrap:not(.narrow):not(.list-hidden)) .ec-head{ padding-right:44px !important; }
+  #view-eumchat:has(.ec-wrap:not(.narrow):not(.list-hidden)) #ecOpenBtn{ margin-left:auto; }
+  #view-eumchat:has(.ec-wrap:not(.narrow):not(.list-hidden)) .ec-wrap{ top:0; }
+  #view-eumchat:has(.ec-wrap:not(.narrow):not(.list-hidden)) .ec-rooms{ margin-top:52px; }   /* 맨 위 줄 높이(최소 52)만큼 목록을 내림 */
+  /* [2026-12-17] 세무사님 「그리고 그 자리에 고객명 전화번호 하단버튼들이 자리해야 한다」 — 대화방 머리(고객명·전화번호·단추)가 왼쪽 「이음챗 방생성 QR «」 줄과 같은 높이(52)의 한 줄로 나란히 서게 */
+  #view-eumchat:has(.ec-wrap:not(.narrow):not(.list-hidden)) #ecTop{ min-height:52px; box-sizing:border-box; align-content:center; }
+  /* [2026-12-17] 세무사님 「목록이 숨겨졌을 때는 QR버튼 뒤로 고객명부터 쭉 나오면 된다」 — 목록을 접으면 맨 위 줄 「이음챗 » 방생성 QR」은 제 폭만 쓰고,
+     그 바로 뒤(같은 줄)에 대화방 머리(고객명·전화번호·단추)가 이어진다. 앞 칸 폭은 화면 코드가 재어 --ec-hw로 넣는다(아래 ResizeObserver). */
+  html:not(.ec-solo) #view-eumchat:has(.ec-wrap:not(.narrow).list-hidden) .ec-head{ width:max-content; z-index:3; border-bottom:0; }
+  html:not(.ec-solo) #view-eumchat:has(.ec-wrap:not(.narrow).list-hidden) .ec-wrap{ top:0; }
+  html:not(.ec-solo) #view-eumchat:has(.ec-wrap:not(.narrow).list-hidden) #ecTop{ padding-left:var(--ec-hw, 270px); min-height:52px; box-sizing:border-box; align-content:center; }
   .ec-room{ display:block; width:100%; text-align:left; background:none; border:0; border-bottom:1px solid var(--line); padding:9px 12px; cursor:pointer; color:inherit; font:inherit; }
   .ec-room.on{ background:rgba(31,111,235,0.08); }
   .ec-room .r1{ display:flex; gap:6px; align-items:baseline; }
@@ -68821,7 +69011,25 @@ function bizAdjCalc(i) {
   .ec-top{ flex:none; display:flex; flex-wrap:wrap; gap:6px 8px; align-items:center; padding:7px 12px; border-bottom:1px solid var(--line); }
   .ec-top .who{ font-weight:700; }
   .ec-top .ph{ font:inherit; font-size:12.5px; color:var(--sub); background:none; border:0; border-bottom:1px dotted var(--sub); padding:0 0 1px; cursor:pointer; white-space:nowrap; }   /* [2026-11-30] 번호를 누르면 이 방의 번호 창(옛 번호 떼기·새 번호 더하기) */
-  .ec-top .sp{ flex:1; }
+  /* [2026-12-17] 세무사님 「하단버튼들의 정렬이 이상하다 … 창이 넓을때 가운데가 공백이 생긴다. 통일해야 하는 거 아닌가?」 — 단추를 오른쪽으로 밀던 빈칸을 걷어 왼쪽부터 붙인다(맨 위 줄 왼쪽 정렬과 같게).
+     이어서 「아랫줄 버튼이 2줄로 행넘김되는 것이 보기 좋지 않은데?」 — → 「자주사용하는 버튼만 남기고 나머지는 모아 놓으면 어떤가?」 — 자주 쓰는 단추만 한 줄(줄을 넘기지 않음), 나머지는 「더보기」 창에 */
+  .ec-top{ position:relative; }
+  .ec-btns{ display:flex; flex-wrap:nowrap; gap:6px 8px; align-items:center; flex:none; }
+  .ec-btns .ec-more{ font-weight:700; min-width:34px; }   /* 「⋯」 단추 — 너무 가늘지 않게 */
+  .ec-btns .ec-more.on{ background:#0D1B3D; color:#fff; border-color:#0D1B3D; }
+  .ec-btns > button{ flex:none; }
+  .ec-btns > button[hidden]{ display:none; }
+  .ec-more-pop{ position:absolute; z-index:30; display:flex; flex-direction:column; gap:4px; padding:6px; background:var(--panel,#fff); color:inherit; border:1px solid var(--line); border-radius:10px; box-shadow:0 6px 18px rgba(0,0,0,.14); }
+  .ec-more-pop[hidden]{ display:none; }
+  .ec-more-pop > button{ text-align:left; white-space:nowrap; }
+  /* [2026-12-17] 세무사님 「이 대화방을 새창으로 열었는데, 쓸데없는 것들이 많이 들어있구나. 방생성, QR생성, 새창, 사건연결, 하단메뉴는 필요없지 않나?」 → 권장안 5 「맘에 든다」
+     대화방 「새 창」으로 연 창(창 이름표 nxEum_…)에서만 숨긴다 — 텔레그램 「넥스에서 열기」는 같은 주소라도 이름표가 없어 앱 전체 그대로.
+     숨기는 것: 맨 위 줄(이음챗·«·방 생성·QR)·왼쪽 메뉴·넥스 옆 창·아래 메뉴줄·떠 있는 단추 · 대화방 목록·새 창·방 삭제·예약 잡기(누르면 이 창이 예약 화면으로 넘어가 돌아올 길이 없음)·사건 꼬리표 */
+  html.ec-solo #sideMenu, html.ec-solo #sideAI, html.ec-solo #nxPhoneBar, html.ec-solo #globalHelpBtn, html.ec-solo #nxSuggestBtn, html.ec-solo #nxHandMemoBtn, html.ec-solo #nxPresentBtn, html.ec-solo #nxFabMore{ display:none !important; }
+  html.ec-solo #centerWork > .view{ bottom:0 !important; }
+  html.ec-solo #view-eumchat .ec-head, html.ec-solo #ecBack2, html.ec-solo #ecNewWin, html.ec-solo #ecDropBtn, html.ec-solo #ecMoBook, html.ec-solo #ecTop .ec-chip[data-case]{ display:none !important; }
+  html.ec-solo #view-eumchat .ec-wrap{ top:0 !important; }
+  .ec-chip .ec-x{ border:0; background:none; color:inherit; font:inherit; font-weight:700; padding:0 0 0 6px; margin:0; cursor:pointer; line-height:1; }   /* [2026-12-17] 답대기 칩 안 ✕ = 답장 생략 */
   .ec-chip.wait{ border-color:#C77A00; color:#9A5A00; background:#FFF3DC; }   /* [2026-12-01 다3] 답 기다림 */
   .ec-chip.got{ border-color:#2E7D4F; color:#1F6B3F; background:#E7F5EC; }   /* [2026-12-01 다2] 이음챗으로 받음 */
   .ec-qtabs{ display:flex; flex-wrap:wrap; gap:4px; margin:2px 0 8px; }
@@ -68844,17 +69052,46 @@ function bizAdjCalc(i) {
   .ec-meta .rd-y{ color:#2E7D5B; }
   .ec-meta .rd-n{ color:#B5651D; font-weight:600; }
   .ec-room .cu{ flex:none; font-size:11px; color:#B5651D; white-space:nowrap; }
+  /* [2026-12-17] 잘못 보낸 글 회수·고객 글 숨김 — 말풍선 오른쪽 단추(휴대폰은 길게 누름) 차림표·「글정리」 고르기·되돌리기 띠 */
+  .ec-row.hid .ec-bub{ opacity:.45; }
+  .ec-row.rc-on .ec-bub{ outline:2px solid #2F6FD6; outline-offset:2px; }
+  .ec-list.rc-sel .ec-row[data-mid]{ cursor:pointer; }
+  .ec-ck{ flex:none; align-self:center; width:17px; height:17px; border:1.5px solid #9AA1B2; border-radius:4px; background:#fff; font-size:12px; line-height:14px; text-align:center; color:#fff; }
+  .ec-row.rc-on .ec-ck{ background:#2F6FD6; border-color:#2F6FD6; }
+  .ec-row.t .ec-ck{ order:-1; }
+  .ec-selbar{ display:flex; flex-wrap:wrap; gap:6px 8px; align-items:center; padding:6px 10px; background:#FFF8E5; border-bottom:1px solid #E8DDB8; font-size:13px; }
+  .ec-selbar[hidden]{ display:none; }
+  .ec-ctx{ position:fixed; z-index:9999; background:#fff; border:1px solid #D7D2C6; border-radius:10px; box-shadow:0 6px 24px rgba(0,0,0,.18); padding:4px; min-width:210px; max-width:300px; color:#22293A; }
+  .ec-ctx button{ display:block; width:100%; text-align:left; background:none; border:0; padding:8px 10px; font:inherit; font-size:13.5px; border-radius:7px; cursor:pointer; color:inherit; }
+  .ec-ctx button:hover, .ec-ctx button:focus{ background:#F1EEE6; outline:none; }
+  .ec-ctx button[disabled]{ opacity:.5; cursor:default; }
+  .ec-ctx .sub{ display:block; font-size:11.5px; color:#7A8194; margin-top:1px; }
+  .ec-undo{ position:fixed; z-index:9998; transform:translateX(-50%); background:#0D1B3D; color:#fff; border-radius:10px; padding:8px 12px; display:flex; gap:12px; align-items:center; font-size:13px; box-shadow:0 4px 16px rgba(0,0,0,.25); max-width:92vw; }
+  .ec-undo button{ background:none; border:1px solid rgba(255,255,255,.6); color:#fff; border-radius:7px; padding:3px 10px; font:inherit; cursor:pointer; white-space:nowrap; }
   .ec-under{ display:flex; flex-wrap:wrap; gap:4px 6px; align-items:center; margin:1px 2px 3px; font-size:11.5px; color:#7A8194; }
   .ec-file{ display:flex; gap:7px; align-items:center; padding:0; min-width:0; }   /* [2026-11-30] 파일 말풍선 두께 = 글 한 줄 말풍선 두께(위아래 여백 2px씩 더 두껍던 것) */
   .ec-file + .ec-file{ margin-top:4px; }
   .ec-file a{ color:inherit; text-decoration:underline; cursor:pointer; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .ec-file .k{ flex:none; font-size:10.5px; font-weight:700; border-radius:5px; padding:1px 5px; background:rgba(127,127,127,0.18); }
+  /* [2026-12-17] 판 표시 — 같은 이름을 다시 보낸 것은 「수정 n」, 옛 판은 흐리게(고객 화면과 같은 셈) */
+  .ec-file .ver{ flex:none; font-size:10.5px; border-radius:6px; padding:0 5px; background:#FFF1C2; color:#7A5A00; border:1px solid #D9B44A; }
+  .ec-file.old a, .ec-file.old .k{ opacity:.5; }
+  .ec-oldnote{ font-size:11.5px; opacity:.7; margin-top:1px; }
   .ec-bar{ flex:none; display:flex; gap:6px; align-items:flex-end; padding:8px 10px; border-top:1px solid var(--line); background:var(--panel); }
   .ec-bar textarea{ flex:1; min-width:0; resize:none; min-height:var(--ctl-h, 30px); max-height:140px; font:inherit; font-size:14px; line-height:20px; padding:4px 11px; box-sizing:border-box; border:1px solid var(--line); border-radius:10px; background:var(--bg,#fff); color:inherit; }
   .ec-empty{ padding:30px 16px; text-align:center; color:var(--sub); font-size:13.5px; }
   .ec-veil{ position:absolute; inset:0; background:rgba(13,27,61,0.35); z-index:30; display:flex; align-items:center; justify-content:center; padding:14px; }
   .ec-sheet{ width:100%; max-width:460px; max-height:100%; overflow:auto; background:var(--panel,#fff); color:inherit; border:1px solid var(--line); border-radius:12px; padding:14px 16px; }
   .ec-sheet h3{ margin:0 0 8px; font-size:15px; }
+  /* [2026-12-17] 파일 보내기 창 — 여러 개 고르는 동안 창 높이가 바뀌어 줄이 움직이지 않게 높이를 묶고 목록만 굴린다 */
+  .ec-sheet.fs{ height:min(620px, 100%); display:flex; flex-direction:column; box-sizing:border-box; }
+  .ec-sheet.fs > *{ flex-shrink:0; }
+  .ec-sheet.fs #ecFsBox{ flex:1 1 auto; min-height:0; overflow:auto; }
+  .ec-sheet.fs #ecFsTray{ flex:none; max-height:40%; overflow:auto; border-top:1px solid var(--line); }
+  .ec-sheet.fs #ecFsTray:empty{ border-top:0; }
+  .ec-sheet.fs .it[aria-pressed="true"] .g{ font-weight:700; }
+  .ec-sheet.fs .ec-meta{ white-space:normal; overflow-wrap:anywhere; }   /* 좁은 휴대폰에서 안내·폴더 길 글이 옆으로 넘치지 않게 */
+  .ec-sheet.fs .ln .g{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .ec-sheet .it{ display:flex; gap:8px; align-items:center; width:100%; text-align:left; background:none; border:0; border-top:1px solid var(--line); padding:9px 2px; cursor:pointer; color:inherit; font:inherit; font-size:13.5px; }
   .ec-sheet .it:first-of-type{ border-top:0; }
   .ec-sheet .ln{ display:flex; gap:8px; align-items:center; border-top:1px solid var(--line); padding:7px 2px; font-size:13.5px; }   /* 누르는 줄이 아닌 줄(번호 한 줄 + 오른쪽 단추) */
@@ -68890,6 +69127,9 @@ function bizAdjCalc(i) {
   .cu-file .ic{ flex:none; width:30px; height:22px; border-radius:6px; background:rgba(255,255,255,.16); display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:700; }
   .cu-row.tax .cu-file .ic{ background:#F6EDD6; color:#8F6A18; }
   .cu-file .nm{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:14.5px; }
+  .cu-file .ver{ flex:none; font-size:11.5px; background:#FFF1C2; color:#7A5A00; border:1px solid #D9B44A; border-radius:8px; padding:0 6px; line-height:18px; }
+  .cu-file.old .nm, .cu-file.old .ic{ opacity:.5; }
+  .cu-oldnote{ font-size:12px; color:#8A8F9C; margin:2px 0 0 38px; }
   .cu-file .bt, .cu-sign .bt{ flex:none; display:inline-flex; align-items:center; border:1px solid #B08A2A; background:#F3E3B8; color:#0D1B3D; border-radius:8px; height:30px; margin:-3px 0; padding:0 10px; font-size:13.5px; font-weight:500; cursor:default; }
   .cu-sign{ margin-top:8px; padding:9px 10px; border:1.5px solid #C8A244; border-radius:10px; background:#FFFBF0; display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; }
   .cu-sign .sn{ flex:1 1 150px; font-weight:700; color:#0D1B3D; font-size:15px; }
@@ -68927,18 +69167,19 @@ function bizAdjCalc(i) {
   <div class="view-head ec-head" style="display:flex; align-items:center; gap:6px;">
     <h2><span class="ec-ic">💬 </span>이음챗</h2>
     <button type="button" class="ghost-btn sm" id="ecListFold" title="고객 목록 숨기기">«</button>
+    <!-- [2026-12-17] 세무사님 「상단버튼들을 목록버튼에 붙여서 배치해야 겠다」 — 오른쪽 끝으로 밀던 빈칸을 걷고 방생성·QR을 « 바로 뒤에(목록이 펼쳐져 있으면 대화방 단추 줄과 같은 세로 줄에서 시작) -->
     <!-- [2026-12-16] 세무사님 「<방 열기>를 <방 생성>으로 변경하고, <QR 보이기>를 <QR 생성>으로 변경하여 <방 생성>바로 우측에 배치하고, 새글확인버튼과 함께 3개의 버튼을 좌측정렬하라. <쓰임>버튼의 기능은 설정탭으로 보내라」 -->
-    <button type="button" class="ghost-btn sm" id="ecOpenBtn" title="고객 대화방을 세무사님이 먼저 엽니다 — 고객은 홈페이지 이음챗에서 같은 이름·번호로 본인 확인을 하면 이 방으로 들어옵니다">방 생성</button>
-    <button type="button" class="ghost-btn sm" id="ecDropBtn" disabled title="열려 있는 고객 방을 목록에서 없앱니다 — 대화는 시트 「이음챗_지운방」·「이음챗_지운글」 탭으로 옮겨 둡니다(받은 파일·사건·고객관리는 그대로). 고객 방을 열면 눌립니다">방 삭제</button>   <!-- [2026-12-16] 세무사님 「<방 지우기>버튼도 <방 삭제>로 변경하여 <방 생성>과 같은 줄에」 → 「바꾸고 커푸배」 -->
-    <button type="button" class="ghost-btn sm" id="ecQr" title="고객이 휴대폰으로 찍어 들어오는 그림">QR 생성</button>
-    <button type="button" class="ghost-btn sm" id="ecReload" title="새 글 확인">↻</button>
-    <span style="flex:1"></span>
+    <button type="button" class="ghost-btn sm" id="ecOpenBtn" title="고객 대화방을 세무사님이 먼저 엽니다 — 고객은 홈페이지 이음챗에서 같은 이름·번호로 본인 확인을 하면 이 방으로 들어옵니다">방생성</button>
+    <!-- [2026-12-17] 세무사님 권장안 1·3 「맘에 든다」 「더보기 속에 넣어 놓으면 되지 않나?」 — 「방 삭제」는 지금 연 방 하나에 쓰는 단추라 맨 위 줄에서 빼어 대화방 「더보기」 안으로(ecDrawRoom_) -->
+    <button type="button" class="ghost-btn sm" id="ecQr" title="고객이 휴대폰으로 찍어 이음챗(netax.kr/chat)에 들어오는 그림 — 늘 같은 그림입니다">QR</button>   <!-- [2026-12-17] 세무사님 권장안 2 「맘에 든다」 — 만드는 것이 없어 「QR 생성」→「QR」 -->
+    <!-- [2026-12-17] 세무사님 「그럼 새로고침은 목록과는 관계없이 창내 기능이잖아」 — ↻는 맨 위 줄에서 빼어 대화방 「더보기」 안 「새로 고침」으로(ecDrawRoom_) -->
   </div>
   <div class="ec-wrap" id="ecWrap">
     <div class="ec-rooms" id="ecRooms"><div class="ec-empty">불러오는 중…</div></div>
     <div class="ec-conv">
       <div class="ec-top" id="ecTop"><button type="button" class="ghost-btn sm ec-back" id="ecBack">목록</button><span class="ph">왼쪽에서 고객을 고르세요.</span></div>
       <div class="ec-newbar" id="ecNewBar" hidden></div>
+      <div class="ec-selbar" id="ecSelBar" hidden></div>
       <div class="ec-list" id="ecList"></div>
       <form class="ec-bar" id="ecBar" hidden>
         <button type="button" class="ghost-btn sm" id="ecClip" title="고객에게 파일 보내기">📎</button>
@@ -68951,6 +69192,8 @@ function bizAdjCalc(i) {
 </div>
 <script>
   // 서버는 로그인 뒤에만(10-14 원칙) — initEumChat은 showView에서만 불리고, 주기 확인은 로그인 표가 있을 때만 돈다
+  var EC_SOLO_ = /^nxEum_/.test(window.name || ''); // [2026-12-17] 대화방 「새 창」으로 연 창 — 쓸모없는 단추·메뉴를 숨긴다(위 html.ec-solo)
+  if (EC_SOLO_) document.documentElement.classList.add('ec-solo');
   var EC_ = { fsTok_: 0, rooms: [], pid: '', data: null, loaded: false, timer: null, busy: false, cases: null, drafts: {}, lightFails: 0, lightOffUntil: 0, waiting: false, mark: 0, ver: '', lastFull: 0, pend: {}, consultFolderId: '' };
   var EC_QR_ = '1111111000010000101111111/1000001000101101101000001/1011101010111010101011101/1011101011100110001011101/1011101011101100001011101/1000001010010001001000001/1111111010101010101111111/0000000011010000000000000/1011111001011111101111100/0110000001011000100100010/1111111011000001111011011/0000100110010010011110001/0001111111010110011010111/1000100110101010110101010/1010111100100011011111011/1000100011101000101110001/1111111001101100111110100/0000000010100101100011000/1111111001111110101010111/1000001011010011100011000/1011101011010001111110111/1011101011001101011011111/1011101010100111100001101/1000001000001100101111001/1111111010001010011111111'; // https://netax.kr/chat/ (25×25, 만들고 다시 읽어 확인한 칸)
   function ecEl_(id){ return document.getElementById(id); }
@@ -68982,14 +69225,22 @@ function bizAdjCalc(i) {
   // [2026-12-03] 고객이 읽었나 — read: 0 안 읽음 · 1 읽음(때 모름 — 이 기능 전 글) · 읽은 때. 오늘이 아니면 날짜도
   function ecReadTxt_(rd, seen){ if (!rd) return '<span class="rd-n" title="고객이 아직 이 글을 보지 않았습니다">안 읽음</span>'; if (rd === 1){ if (!seen) return '<span class="rd-y" title="고객이 보았습니다">읽음</span>'; var s = new Date(seen); return '<span class="rd-y" title="이 기능 전에 보낸 글 — 고객이 늦어도 이때까지는 보았습니다(고객이 마지막으로 본 때)">읽음 ~' + (s.toDateString() === new Date().toDateString() ? '' : (s.getMonth() + 1) + '/' + s.getDate() + ' ') + ecHm_(seen) + '</span>'; } var d = new Date(rd), same = d.toDateString() === new Date().toDateString(); return '<span class="rd-y" title="고객이 이 글을 본 때">읽음 ' + (same ? '' : (d.getMonth() + 1) + '/' + d.getDate() + ' ') + ecHm_(rd) + '</span>'; }
   function ecWhen_(t){ if (!t) return ''; var d = new Date(t), n = new Date(); return d.toDateString() === n.toDateString() ? ecHm_(t) : (d.getMonth() + 1) + '/' + d.getDate(); }
+  // [2026-12-17] 판 표시 — 세무사님이 같은 이름 파일을 다시 보내면 뒤의 것 「수정 n」, 앞의 것 「지난 판」(고객 이음챗 화면 fileVers와 같은 셈)
+  function ecFileVers_(list){
+    var out = {}, cnt = {}, last = {};
+    (list || []).slice().sort(function(a, b){ return a.at - b.at; }).forEach(function(m){
+      if (m.who !== 't') return;
+      (m.files || []).forEach(function(f, i){ var k = String(f.name || '').trim().toLowerCase(); if (!k) return; var key = m.id + '#' + i; cnt[k] = (cnt[k] || 0) + 1; out[key] = { n: cnt[k], k: k }; last[k] = key; });
+    });
+    Object.keys(out).forEach(function(key){ out[key].old = last[out[key].k] !== key; });
+    return out;
+  }
   function ecKind_(f){ var n = String(f.name || ''), m = String(f.mime || ''); return /^image\//.test(m) || /\.(jpe?g|png|gif|webp|heic|heif|bmp|tiff?)$/i.test(n) ? '사진' : (/pdf/.test(m) || /\.pdf$/i.test(n)) ? 'PDF' : '파일'; }
 
   function initEumChat(){
     if (!EC_.loaded){
       EC_.loaded = true;
-      ecEl_('ecReload').addEventListener('click', function(){ ecLoadRooms_(false); if (EC_.pid) ecLoadRoom_(EC_.pid, false); });
       ecEl_('ecOpenBtn').addEventListener('click', function(){ ecShowOpen_(); });
-      ecEl_('ecDropBtn').addEventListener('click', ecDropFor_);
       ecEl_('ecQr').addEventListener('click', ecShowQr_);
       ecEl_('ecBack').addEventListener('click', function(){ ecEl_('ecWrap').classList.remove('open'); });
       (function(){ // [2026.12.03] 왼쪽 고객 목록 숨기기·다시 열기(이 기기에 기억)
@@ -68998,6 +69249,7 @@ function bizAdjCalc(i) {
         var saved = false; try { saved = localStorage.getItem(K) === '1'; } catch (e) {}
         set(saved);
         b.addEventListener('click', function(){ set(!ecEl_('ecWrap').classList.contains('list-hidden')); });
+        try { var hd = document.querySelector('#view-eumchat .ec-head'); new ResizeObserver(function(){ if (hd.offsetWidth) ecEl_('view-eumchat').style.setProperty('--ec-hw', hd.offsetWidth + 'px'); }).observe(hd); } catch (e) {}   // [2026-12-17] 목록 접었을 때 대화방 머리가 「QR」 바로 뒤에서 시작하게 — 맨 위 줄 폭을 잼
       })();
       ecEl_('ecBar').addEventListener('submit', function(e){ e.preventDefault(); ecSend_(); });
       ecEl_('ecClip').addEventListener('click', ecShowFiles_);
@@ -69007,7 +69259,7 @@ function bizAdjCalc(i) {
         if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.isComposing){ e.preventDefault(); ecSend_(); }
       });
       ecEl_('ecVeil').addEventListener('click', function(e){ if (e.target === this) ecCloseSheet_(); });
-      try { new ResizeObserver(function(){ ecEl_('ecWrap').classList.toggle('narrow', ecEl_('ecWrap').clientWidth < 680); ecFabPad_(); }).observe(ecEl_('ecWrap')); } catch (e) {}
+      try { new ResizeObserver(function(){ ecEl_('ecWrap').classList.toggle('narrow', ecEl_('ecWrap').clientWidth < 680); ecFabPad_(); var w = ecEl_('ecWrap').clientWidth; if (w !== EC_.fitW_) { EC_.fitW_ = w; ecFitBtns_(); } }).observe(ecEl_('ecWrap')); } catch (e) {}
       // [2026-12-01 최고 속도] 예전엔 20초마다 job 서버에 새 글을 물었다(한 번에 5~10초 + 위 진행 막대가 거의 늘 켜짐).
       //  이제 작은 서버에 「새 글이 오면 알려 달라」고 물어 두고(최대 20초 잡고 있다가 오는 순간 답함) 답을 받자마자 다시 묻는다 — ecWait_.
       //  이 타이머는 화면이 다시 보일 때 기다림을 되살리고, 작은 서버가 안 될 때만 15초마다 조용히(진행 막대 없이) job 서버에 묻는다.
@@ -69082,7 +69334,7 @@ function bizAdjCalc(i) {
       var tag = r.isNew ? '<span class="ec-chip new">새 문의</span>' : r.cases.length === 1 ? '<span class="ec-chip cs" title="' + ecEsc_(r.cases[0].name) + '">' + ecEsc_(r.cases[0].name) + '</span>' : r.cases.length > 1 ? '<span class="ec-chip">사건 ' + r.cases.length + '건</span>' : '';
       if (r.bk) tag += '<span class="ec-chip" title="기장 거래처 관계자 — 이 방으로 온 파일은 그 거래처 기간 폴더로 갑니다">' + ecEsc_(r.bk) + '</span>'; // [2026-12-08] 기장대행 × 이음챗
       if (r.pre) tag += '<span class="ec-chip pre" title="세무사님이 먼저 연 방 — 고객이 아직 이음챗에 들어오지 않았습니다">아직 안 들어옴</span>';
-      if (r.wait) tag += '<span class="ec-chip wait" title="고객 글에 아직 답하지 않으셨습니다 — 낮에 온 글은 3시간 지나면 텔레그램으로 한 번 더 알려 드립니다">답 기다림 ' + ecAgo_(r.wait) + '</span>'; // [2026-12-01 다3]
+      if (r.wait) tag += '<span class="ec-chip wait" title="고객 글에 아직 답하지 않으셨습니다 — 낮에 온 글은 3시간 지나면 텔레그램으로 한 번 더 알려 드립니다">답대기 ' + ecAgo_(r.wait) + '</span>'; // [2026-12-01 다3]
       var last = r.last ? (r.last.w === 't' ? '나: ' : '') + r.last.t : '';
       return '<button type="button" class="ec-room' + (r.pid === EC_.pid ? ' on' : '') + '" data-pid="' + ecEsc_(r.pid) + '">' +
         '<div class="r1"><span class="nm">' + ecEsc_(r.name || '(이름 없음)') + '</span>' + tag + '<span class="tm">' + ecWhen_(r.at) + '</span></div>' +
@@ -69098,7 +69350,8 @@ function bizAdjCalc(i) {
       if (EC_.pid) EC_.drafts[EC_.pid] = ta.value;
       ta.value = EC_.drafts[pid] || ''; ta.style.height = 'auto';
     }
-    EC_.pid = pid; EC_.data = null; EC_.nxHold = '';
+    EC_.pid = pid; EC_.data = null; EC_.sel = null; // [2026-12-17] 세무사님 「여러개 고르기 상태가 계속 유지되고 있네」 — 방을 열면(같은 방을 다시 열어도) 고르기를 끝낸다
+    var sbr = ecEl_('ecSelBar'); if (sbr){ sbr.hidden = true; sbr.innerHTML = ''; } // 새 방 글을 읽기 전에도(못 읽어도) 앞 방 띠가 남지 않게
     ecEl_('ecWrap').classList.add('open'); ecDrawRooms_();
     ecEl_('ecList').innerHTML = '<div class="ec-empty">불러오는 중…</div>';
     return ecLoadRoom_(pid, false);
@@ -69106,7 +69359,7 @@ function bizAdjCalc(i) {
   function ecLoadRoom_(pid, quiet){
     EC_.busy = true;
     if (!quiet && !(EC_.data && EC_.data.room && EC_.data.room.pid === pid)){ var oldR = ecLc_('room_' + pid); if (oldR && oldR.room && oldR.room.pid === pid && Array.isArray(oldR.list)){ EC_.data = oldR; try { ecDrawRoom_(); var l0 = ecEl_('ecList'); l0.scrollTop = l0.scrollHeight; } catch (e) {} } }
-    return ecRead_('room', { pid: pid }).then(function(r){
+    return ecRead_('room', EC_.hidPid === pid ? { pid: pid, hid: 1 } : { pid: pid }).then(function(r){
       EC_.busy = false; if (pid !== EC_.pid) return;
       ecLc_('room_' + pid, r);
       if (!r.consultFolderId) r.consultFolderId = EC_.consultFolderId; else EC_.consultFolderId = r.consultFolderId;
@@ -69126,30 +69379,59 @@ function bizAdjCalc(i) {
   function ecCaseName_(id){ return (EC_.data && EC_.data.caseNames && EC_.data.caseNames[id]) || ''; }
   // [2026-12-02] 넥스 옆 창이 따라갈 사건(aichat.html nxAiScreenCaseId_가 읽음) — 열린 방의 진행 사건이 하나면 그 사건,
   //  둘 이상이면 세무사님이 꼬리표로 고른 사건만, 새 문의·사건 없는 방·방을 닫은 목록 화면은 ''(일반 대화)
-  function ecScreenCaseId_(){
-    if (!EC_.pid && EC_.nxHold) return EC_.nxHold; // [2026-12-03] 넥스에서 이음챗 방이 없는 사건을 고르셨을 때 — 방을 닫은 채 넥스는 그 사건에 둔다(일반 대화로 되돌리지 않게)
-    var d = EC_.data, w = ecEl_('ecWrap');
-    if (!d || !d.room || d.room.pid !== EC_.pid || !w) return '';
-    if (w.classList.contains('narrow') && !w.classList.contains('open')) return '';
-    var cs = d.cases || [];
-    if (cs.length === 1) return cs[0].id;
-    var pick = EC_.nxCase && EC_.nxCase[EC_.pid];
-    if (pick && cs.some(function(c){ return c.id === pick; })) return pick;
-    // [2026-12-03 세무사님 「이음챗을 변경해도 넥스창이 따라오지 않는가?」] 전에는 사건이 둘 이상이면 일반 대화로 갔다 —
-    //  넥스가 이미 그 고객 사건 대화에 있으면 그대로, 아니면 가장 최근에 쓴 사건 대화(aichat.html nxAiCaseHint_). 꼬리표로 바꾸는 것은 그대로
-    if (cs.length > 1 && typeof window.nxAiCaseHint_ === 'function'){
-      var h = window.nxAiCaseHint_(cs.map(function(c){ return c.id; }));
-      if (h){ EC_.nxCase = EC_.nxCase || {}; EC_.nxCase[EC_.pid] = h; return h; }
-    }
-    return '';
+  // [2026-12-17 세무사님 「왜 이음챗과 넥스창 자동연결이 자꾸 끊기나?」 → 「제발 제대로 고쳐라 한두번이 아니잖아」]
+  //  원인: 방↔사건 잇기를 어디에도 기억하지 않고 1.5초마다 짐작했고, 짐작이 안 서면(방을 닫음·좁은 화면 목록·방을 여는 중·
+  //  보류/완료 사건·다른 역할로만 걸린 사건) 넥스를 일반 대화로 끌고 갔다. 이제:
+  //   ① null = 「모름 — 넥스 대화를 그대로 둔다」(방을 닫았거나 목록만 보이거나 방을 여는 중). '' = 이 방은 이을 사건이 없음(일반 대화).
+  //   ② 꼬리표·넥스에서 고른 사건은 방마다 이 기기에 기억(nxEumNxCase) — 새로 고쳐도 그대로.
+  //   ③ 진행 사건(주 고객)이 없으면 그분이 다른 역할로 걸린 진행 사건 → 그분의 보류·완료 사건(가장 최근) 차례로 잇는다.
+  var EC_NXKEY_ = 'nxEumNxCase';
+  function ecNxLoad_(){ if (EC_.nxCase) return EC_.nxCase; try { EC_.nxCase = JSON.parse(localStorage.getItem(EC_NXKEY_) || '{}') || {}; } catch (e) { EC_.nxCase = {}; } return EC_.nxCase; }
+  function ecNxPick_(pid, cid){ if (!pid) return; var m = ecNxLoad_(); if (cid) m[pid] = String(cid); else delete m[pid]; try { localStorage.setItem(EC_NXKEY_, JSON.stringify(m)); } catch (e) {} }
+  // 이 방이 넥스와 이을 수 있는 사건들 — kind: own(주 고객 진행) · other(다른 역할 진행) · hold(보류) · done(완료)
+  function ecNxCands_(d){
+    var out = [], seen = {};
+    var add = function(id, name, kind){ id = String(id || ''); if (!id || seen[id]) return; seen[id] = 1; out.push({ id: id, name: name || ecCaseName_(id) || '', kind: kind }); };
+    (d.cases || []).forEach(function(c){ add(c.id, c.name, 'own'); });
+    (d.others || []).forEach(function(c){ add(c.id, c.name, 'other'); });
+    var cid = d.room && d.room.clientId;
+    if (cid && typeof window.nxAiClientCases_ === 'function') (window.nxAiClientCases_(cid) || []).forEach(function(c){ add(c.id, c.name, c.kind); });
+    return out;
   }
+  function ecScreenCaseId_(){
+    if (!EC_.pid) return null; // 방을 닫았거나 목록만 — 넥스는 그대로(일반 대화로 끌고 가지 않음)
+    var d = EC_.data, w = ecEl_('ecWrap');
+    if (!d || !d.room || d.room.pid !== EC_.pid || !w) return null; // 방을 여는 중 — 그대로
+    if (w.classList.contains('narrow') && !w.classList.contains('open')) return null; // 좁은 화면에서 목록을 보는 중 — 그대로
+    var cands = ecNxCands_(d);
+    var pick = ecNxLoad_()[EC_.pid];
+    if (pick && cands.some(function(c){ return c.id === pick; })) return pick;
+    var tier = function(kinds){ return cands.filter(function(c){ return kinds.indexOf(c.kind) !== -1; }); };
+    var pool = tier(['own']); if (!pool.length) pool = tier(['other']); if (!pool.length) pool = tier(['hold', 'done']);
+    if (!pool.length) return '';
+    if (pool.length === 1 || pool[0].kind === 'hold' || pool[0].kind === 'done') return pool[0].id; // 보류·완료는 가장 최근 하나
+    // 진행 사건이 둘 이상 — 넥스가 이미 그중 한 사건 대화에 있으면 그대로, 아니면 가장 최근에 쓴 사건 대화(aichat.html nxAiCaseHint_). 꼬리표로 바꾸면 기억
+    if (typeof window.nxAiCaseHint_ === 'function'){ var h = window.nxAiCaseHint_(pool.map(function(c){ return c.id; })); if (h) return h; }
+    return pool[0].id;
+  }
+  // 넥스가 이 방을 사건과 잇지 못할 때 까닭(aichat.html이 방마다 한 번 알림) — 이을 사건이 없을 때만 글을 돌려준다
+  window.ecNxWhy_ = function(){
+    var d = EC_.data; if (!EC_.pid || !d || !d.room || d.room.pid !== EC_.pid) return '';
+    if (ecNxCands_(d).length) return '';
+    var nm = d.room.name || '이 분';
+    return d.room.isNew ? '「' + nm + '」 방은 고객관리와 이어지지 않은 새 문의 방이라 넥스는 일반 대화로 둡니다 — 방 위 단추로 고객·사건과 이으면 그 사건 대화로 갑니다.'
+      : '「' + nm + '」 님은 이을 사건(진행·보류·완료)이 없어 넥스는 일반 대화로 둡니다.';
+  };
+  // 넥스 사건 목록이 늦게 들어오면(보류·완료 사건) 방 머리 꼬리표를 다시 그린다
+  window.ecNxRefresh_ = function(){ if (EC_.pid && EC_.data && EC_.data.room && EC_.data.room.pid === EC_.pid) ecDrawRoom_(); };
   window.ecScreenCaseId_ = ecScreenCaseId_;
   // [2026-12-03 세무사님 「넥스창을 변경해도 이음챗이 따라오고 상호 연동되어야」] 넥스에서 대화를 바꾸면(aichat.html nxAiTellScreen_) 그 사건 고객의 방을 연다.
   //  일반 대화면 방을 닫고 목록으로. 방이 없는 고객이면 방을 닫고 한 줄 알림(열린 방이 넥스를 원래 사건으로 되돌리지 않게)
   function ecCloseRoom_(){
     var ta = ecEl_('ecText'); if (EC_.pid && ta) EC_.drafts[EC_.pid] = ta.value;
     if (ta){ ta.value = ''; ta.style.height = 'auto'; }
-    EC_.pid = ''; EC_.data = null;
+    EC_.pid = ''; EC_.data = null; EC_.sel = null;
+    var nb = ecEl_('ecNewBar'); if (nb) nb.hidden = true; // 앞 방의 「새 문의」 띠가 닫힌 뒤에도 남던 것
     ecEl_('ecWrap').classList.remove('open'); ecDrawRooms_();
     var hid = ecEl_('ecWrap').classList.contains('list-hidden');
     ecEl_('ecTop').innerHTML = '<button type="button" class="ghost-btn sm ec-back" id="ecBack">목록</button><span class="ph">' + (hid ? '머리줄 「»」를 눌러 고객 목록을 열고 고객을 고르세요.' : '왼쪽에서 고객을 고르세요.') + '</span>';
@@ -69157,46 +69439,64 @@ function bizAdjCalc(i) {
     ecEl_('ecList').innerHTML = '';
     ecDropSync_();
   }
-  window.ecRoomLoading_ = function(){ return !!(EC_.pid && EC_.busy && !(EC_.data && EC_.data.room && EC_.data.room.pid === EC_.pid)); };
   window.ecShowCase_ = function(cid){
     cid = String(cid || '');
-    EC_.nxHold = '';
     if (!cid){ if (EC_.pid) ecCloseRoom_(); return; }
     var room = (EC_.rooms || []).filter(function(r){ return (r.cases || []).some(function(c){ return String(c.id) === cid; }); })[0];
-    if (!room){ if (EC_.pid) ecCloseRoom_(); EC_.nxHold = cid; showToast('이 사건 고객은 이음챗 방이 없습니다 — 넥스 대화만 바꿨습니다.', 'info'); return; }
-    if ((room.cases || []).length > 1){ EC_.nxCase = EC_.nxCase || {}; EC_.nxCase[room.pid] = cid; }
+    // [2026-12-17] 보류·완료 사건이거나 다른 역할로 걸린 사건이면 방 목록 줄에 없다 — 그 사건 주 고객의 방으로 찾는다
+    if (!room && typeof window.nxAiCaseClient_ === 'function'){ var cl = window.nxAiCaseClient_(cid); if (cl) room = (EC_.rooms || []).filter(function(r){ return String(r.clientId || '') === cl; })[0]; }
+    if (!room){ if (EC_.pid) ecCloseRoom_(); showToast('이 사건 고객은 이음챗 방이 없습니다 — 넥스 대화만 바꿨습니다.', 'info'); return; }
+    ecNxPick_(room.pid, cid); // [2026-12-17] 넥스에서 고른 사건을 그 방에 기억 — 다시 열어도 그 사건으로
     if (room.pid === EC_.pid){ if (EC_.data) ecDrawRoom_(); return; }
     ecOpen_(room.pid);
   };
-  // 맨 위 「방 삭제」는 고객 방이 열려 있을 때만 눌린다
+  // 「방 삭제」는 대화방 「더보기」 안에 있어 고객 방이 열려 있을 때만 보인다(2026-12-17 맨 위 줄에서 옮김)
   function ecDropSync_(){ var b = ecEl_('ecDropBtn'); if (b) b.disabled = !(EC_.pid && EC_.data && EC_.data.room && EC_.data.room.pid === EC_.pid); }
   function ecDrawRoom_(){
     var d = EC_.data, rm = d.room, top = ecEl_('ecTop'); ecDropSync_();
     top.innerHTML = '<button type="button" class="ghost-btn sm ec-back" id="ecBack2">목록</button><span class="who">' + ecEsc_(rm.name) + '</span>' +
       '<button type="button" class="ph" id="ecPh" title="이 대화방에 붙은 번호 — 고객이 쓰지 않는 옛 번호를 떼거나 새 번호를 더합니다">' + ecEsc_(rm.phone || '번호 없음') + ((rm.phones || []).length > 1 ? ' 외 ' + (rm.phones.length - 1) : '') + '</button>' +   // [2026-11-30 옛 번호 구멍 막기] 지금 쓰는 번호 하나만 보이고, 누르면 번호 창
       (rm.pre ? '<span class="ec-chip pre" title="세무사님이 먼저 연 방 — 고객이 홈페이지 이음챗에서 이 이름·번호로 본인 확인을 하면 이 방으로 들어옵니다">아직 안 들어옴</span>' +
-        '<button type="button" class="ghost-btn sm" id="ecInvite" title="' + (rm.invAt ? '안내 문자를 ' + ecAgo_(rm.invAt) + ' 전 보냈습니다 — 누르면 다시 보냅니다' : (rm.invDue ? '안내 문자가 아침 8시 뒤에 갑니다 — 누르면 지금 보냅니다(밤이면 그대로 아침에)' : '안내 문자를 아직 보내지 않았습니다 — 누르면 보냅니다')) + '">' + (rm.invAt ? '안내 문자 ' + ecAgo_(rm.invAt) + ' 전' : (rm.invDue ? '안내 문자 아침에' : '안내 문자 보내기')) + '</button>' : '') +   // [2026-12-01] 직권으로 연 방 — 들어오는 길을 알리는 안내 문자
-      // [2026-12-02 세무사님 「이음챗에서 특정고객의 방을 열면 왜 사이드바에서 그 사건으로 넥스창이 연결되지 않는가?」 → 「그렇게 고치고 커푸배하라」]
-      //  사건이 하나면 넥스 옆 창이 저절로 그 사건 대화로 따라간다(누르면 사건 화면). 둘 이상이면 짐작하지 않는다 — 누른 사건으로 넥스가 따라가고, 그 꼬리표를 한 번 더 누르면 사건 화면.
+        '<button type="button" class="ghost-btn sm" id="ecInvite" title="' + (rm.invAt ? '안내 문자를 ' + ecAgo_(rm.invAt) + ' 전 보냈습니다 — 누르면 다시 보냅니다' : (rm.invDue ? '안내 문자가 아침 8시 뒤에 갑니다 — 누르면 지금 보냅니다(밤이면 그대로 아침에)' : '안내 문자를 아직 보내지 않았습니다 — 누르면 보냅니다')) + '">' + (rm.invAt ? '안내문자 ' + ecAgo_(rm.invAt) + '전' : (rm.invDue ? '안내문자 아침에' : '안내문자 보내기')) + '</button>' : '') +   // [2026-12-01] 직권으로 연 방 — 들어오는 길을 알리는 안내 문자
+      // 진행 사건 꼬리표 — 넥스와 이어진 사건은 진하게(ecScreenCaseId_). 둘 이상이면 누른 사건으로 넥스가 따라가고(방마다 기억), 한 번 더 누르면 사건 화면.
       d.cases.map(function(c){ var multi = d.cases.length > 1, on = ecScreenCaseId_() === c.id; return '<button type="button" class="ec-chip' + (on ? ' nx' : '') + '" data-case="' + ecEsc_(c.id) + '" title="' + (!multi ? '넥스 옆 창이 이 사건 대화로 따라갑니다 — 누르면 사건 화면을 엽니다' : on ? '넥스 옆 창이 이 사건 대화입니다 — 한 번 더 누르면 사건 화면을 엽니다' : '누르면 넥스 옆 창이 이 사건 대화로 갑니다') + '">' + ecEsc_(c.name) + '</button>'; }).join('') +
-      (rm.wait ? '<span class="ec-chip wait" title="고객 글에 아직 답하지 않으셨습니다">답 기다림 ' + ecAgo_(rm.wait) + '</span><button type="button" class="ghost-btn sm" id="ecNoReply" title="이 글에는 답하지 않아도 됩니다 — 기다림 표시와 다시 알림만 걷습니다(고객에게는 아무것도 가지 않음)">답 안 해도 됨</button>' : '') +   // [2026-12-01 다3]
-      '<span class="sp"></span>' +
-      '<button type="button" class="ghost-btn sm" id="ecNewWin" title="이 대화방을 따로 창으로 엽니다 — 이 창에서는 보고서·사건 화면을 보며 답할 수 있습니다">새 창</button>' + // [2026-12-01] 세무사님 「이음챗을 새창으로 열기하면 어떤가?」
-      '<button type="button" class="ghost-btn sm ec-mode' + (EC_.cust ? ' on' : '') + '" id="ecMode" title="' + (EC_.cust ? '세무사님 화면으로 돌아갑니다' : '이 고객 휴대폰에 보이는 모양 그대로 봅니다(서명 카드·파일 「열기」 포함, 보기만)') + '">' + (EC_.cust ? '넥스 화면' : '고객 화면') + '</button>' +   // [2026-12-01] 세무사님 「종전처럼 넥스화면과 고객화면의 전환버튼을 두는 것이 좋아 보이는데?」 → 「그렇게 만들고 커푸배하라」
+      // [2026-12-17] 넥스가 진행 사건 밖(다른 역할·보류·완료) 사건과 이어졌으면 그 사건도 꼬리표로 보인다 — 어느 사건 대화인지 늘 보이게
+      (function(){ var sc = ecScreenCaseId_(); if (!sc || d.cases.some(function(c){ return c.id === sc; })) return ''; var c = ecNxCands_(d).filter(function(x){ return x.id === sc; })[0]; if (!c) return '';
+        var lab = c.kind === 'other' ? '다른 역할' : c.kind === 'hold' ? '보류' : c.kind === 'done' ? '완료' : '';
+        return '<button type="button" class="ec-chip nx" data-case="' + ecEsc_(c.id) + '" title="넥스 옆 창이 이 사건 대화입니다(진행 중인 주 고객 사건이 없어 이 사건으로 이었습니다) — 누르면 사건 화면을 엽니다">' + ecEsc_(c.name || '사건') + (lab ? ' · ' + lab : '') + '</button>'; })() +
+      (rm.wait ? '<span class="ec-chip wait" title="고객 글에 아직 답하지 않으셨습니다(지난 시간) — 답을 보내시면 저절로 없어집니다">답대기 ' + ecAgo_(rm.wait) + '<button type="button" class="ec-x" id="ecNoReply" title="답장 생략 — 답하지 않아도 되는 글이면 이 표시와 다시 알림만 걷습니다(고객에게는 아무것도 가지 않음)">✕</button></span>' : '') +   // [2026-12-17] 세무사님 「너무 지저분해서 … 의미전달을 되면서 줄일 수 있는 방법은 없을까?」 — 「답 기다림 ○」 칩과 「답장 생략」 단추를 칩 하나로(✕ = 답장 생략)
+        // [2026-12-01 다3]
+      // [2026-12-17] 세무사님 「아랫줄 버튼이 2줄로 행넘김되는 것이 보기 좋지 않은데?」 → 「자주사용하는 버튼만 남기고 나머지는 모아 놓으면 어떤가?」
+      //   늘 보이는 것: 사건생성(이어진 사건이 없을 때)·서류 요청·대답 초안 / 「더보기」 안: 새 창·고객 화면·예약 잡기·확인 끊기. 고객 화면을 보는 동안은 「넥스 화면」을 밖에 둔다(돌아갈 길).
+      (function(){ EC_.modeBtn_ = '<button type="button" class="ghost-btn sm ec-mode' + (EC_.cust ? ' on' : '') + '" id="ecMode" title="' + (EC_.cust ? '세무사님 화면으로 돌아갑니다' : '이 고객 휴대폰에 보이는 모양 그대로 봅니다(서명 카드·파일 「열기」 포함, 보기만)') + '">' + (EC_.cust ? '넥스화면' : '고객화면') + '</button>'; return ""; })() +
+      '<span class="ec-btns" id="ecBtns">' +   // [2026-12-17] 세무사님 「그냥 원래 있던 자리에 배치하지」 — 고객 화면을 보는 동안에도 「넥스화면」은 맨 앞으로 옮기지 않고 원래 자리(새창 다음)에
       // [2026-12-10] 세무사님 「이미 만들어진 사건이 있으면 버튼을 숨기거나 비활성해야 하는 거 아닌가?」 → 「권커푸배」 — 숨기지 않음(한 분이 사건을 여럿 맡길 수 있음).
       //   진행 중인 사건이 있는 방은 흐린 작은 「새 사건」으로, 누르면 지금처럼 진행 사건을 먼저 보이고 한 번 더 확인.
       //   [2026-12-16 세무사님 「<사건생성>만 만들고 연결할 사건이 있으면 띄워주는 것은 안되나?」] 이름을 「사건생성」 하나로 — 누르면 이을 사건이 있을 때 창 맨 위에 곧바로 보인다.
       //   [2026-12-16 세무사님 「사건에 연결되었을 경우 사건생성 단추는 숨겨도 되나?」 → 「숨기고 커푸배」] 진행 중인 사건이 이어진 방은 단추를 숨긴다 — 같은 분의 다른 일은 작업관리 「새 사건」으로.
       (d.cases.length ? ''
         : '<button type="button" class="ghost-btn sm" id="ecNewCase" title="이 고객의 새 사건을 만듭니다 — 고객관리에 같은 이름·같은 번호로 진행 중인 사건이 있으면 창 맨 위에 먼저 보여 그 사건으로 이을 수 있습니다">사건생성</button>') +   // [2026-12-01] 세무사님 「이음챗에서 바로 고객사건을 만들수 있도록 하자」
-      '<button type="button" class="ghost-btn sm" id="ecDocReq" title="이 고객 사건의 요청자료를 골라 서류를 보내 달라는 글을 입력칸에 넣습니다(보내기는 직접)">서류 요청</button>' +   // [2026-12-01 나1] 세무사님 「서류 요청을 이음챗 글로. 이것도 구현하자」   // [2026-11-30] 「고객 화면」 전환 단추는 걷음(실제 고객 화면과 같지 않아서 — 세무사님)
-      '<button type="button" class="ghost-btn sm" id="ecQuick" title="자주 쓰는 답을 써 두었다가 골라 입력칸에 넣습니다(보내기 전에 고칠 수 있음)">대답 초안</button>' +   // [2026-11-30] 입력칸 옆 「자주 쓰는 답」을 윗줄로 옮기고 이름을 「대답 초안」으로 — 입력칸이 좁아지던 것
-      '<button type="button" class="ghost-btn sm" id="ecMoBook" title="예약·상담 화면을 열고 이 고객의 이름·번호를 넣어 둡니다">예약 잡기</button>' +
-      '<button type="button" class="ghost-btn sm" id="ecMoCut" title="이 고객이 다음에 들어올 때 휴대폰 확인(인증번호)을 다시 하게 합니다 — 대화는 그대로 남습니다">확인 끊기</button>';
+      '<button type="button" class="ghost-btn sm" id="ecDocReq" title="이 고객 사건의 요청자료를 골라 서류를 보내 달라는 글을 입력칸에 넣습니다(보내기는 직접)">서류요청</button>' +   // [2026-12-01 나1] 세무사님 「서류 요청을 이음챗 글로. 이것도 구현하자」   // [2026-11-30] 「고객 화면」 전환 단추는 걷음(실제 고객 화면과 같지 않아서 — 세무사님)
+      '<button type="button" class="ghost-btn sm' + (EC_.sel ? ' on' : '') + '" id="ecTidy" title="잘못 보낸 글을 골라 회수하거나(고객 화면에서도 흔적 없이) 고객 글을 내 화면에서만 숨깁니다 — 말풍선을 오른쪽 단추로 누르거나(휴대폰은 길게 누름) 여기서 여러 개를 고릅니다">글정리</button>' +   // [2026-12-17] 세무사님 「회수든 삭제든 정리하고 싶다」
+      '<button type="button" class="ghost-btn sm" id="ecQuick" title="자주 쓰는 답을 써 두었다가 골라 입력칸에 넣습니다(보내기 전에 고칠 수 있음)">대답초안</button>' +   // [2026-11-30] 입력칸 옆 「자주 쓰는 답」을 윗줄로 옮기고 이름을 「대답 초안」으로 — 입력칸이 좁아지던 것
+      // [2026-12-17] 세무사님 「더보기 버튼은 반응형으로 만들어야 하는 거 아닌가? 버튼을 1줄만 배치하는 기준을 잡고 우측에 공간이 없을때 더보기버튼속으로 넣어야 하는 거 아닌가?」
+      //   단추는 모두 이 한 줄에 차례대로 두고, 줄 폭을 넘는 것만 뒤에서부터 「더보기」 안으로 옮긴다(ecFitBtns_). 다 들어가면 「더보기」는 숨는다.
+      '<button type="button" class="ghost-btn sm" id="ecNewWin" title="이 대화방을 따로 창으로 엽니다 — 이 창에서는 보고서·사건 화면을 보며 답할 수 있습니다">새창</button>' +   // [2026-12-01] 세무사님 「이음챗을 새창으로 열기하면 어떤가?」
+      EC_.modeBtn_ +   // [2026-12-01] 세무사님 「종전처럼 넥스화면과 고객화면의 전환버튼을 두는 것이 좋아 보이는데?」 → 「그렇게 만들고 커푸배하라」
+      '<button type="button" class="ghost-btn sm" id="ecMoBook" title="예약·상담 화면을 열고 이 고객의 이름·번호를 넣어 둡니다">예약잡기</button>' +
+      '<button type="button" class="ghost-btn sm" id="ecMoCut" title="이 고객이 다음에 들어올 때 휴대폰 확인(인증번호)을 다시 하게 합니다 — 대화는 그대로 남습니다">확인끊기</button>' +
+      '<button type="button" class="ghost-btn sm" id="ecReload" title="이 방과 고객 목록을 서버에서 다시 읽습니다 — 새 글은 저절로 들어오므로, 인터넷이 끊겼다 이어졌거나 다른 화면에서 바꾼 사건·번호를 곧바로 보실 때만">새로고침</button>' +   // [2026-12-17] 맨 위 줄 ↻에서 옮김
+      '<button type="button" class="ghost-btn sm" id="ecDropBtn" title="이 고객 방을 목록에서 없앱니다 — 대화는 시트 「이음챗_지운방」·「이음챗_지운글」 탭으로 옮겨 둡니다(받은 파일·사건·고객관리는 그대로)">방삭제</button>' +   // [2026-12-17] 맨 위 줄에서 옮김(권장안 1·3)
+      '<button type="button" class="ghost-btn sm ec-more" id="ecMore" title="더보기 — 줄에 다 들어가지 않은 단추" aria-label="더보기" hidden>⋯</button></span>' +   // [2026-12-17] 세무사님 「<더보기> 이상하지 않나? ...이나 유사한 기호나 아이콘이 없을까?」 → 「⋯」(권장대로)
+      '<div class="ec-more-pop" id="ecMorePop" hidden></div>';
     ecEl_('ecBack2').addEventListener('click', function(){ ecEl_('ecWrap').classList.remove('open'); });
+    ecMoreBind_(); ecFitBtns_();
+    ecEl_('ecDropBtn').addEventListener('click', ecDropFor_);
+    ecEl_('ecReload').addEventListener('click', function(){ ecLoadRooms_(false); if (EC_.pid) ecLoadRoom_(EC_.pid, false); });
     ecEl_('ecMode').addEventListener('click', function(){ EC_.cust = !EC_.cust; ecDrawRoom_(); var l = ecEl_('ecList'); l.scrollTop = l.scrollHeight; });
     ecEl_('ecNewWin').addEventListener('click', function(){ var w = window.open(location.pathname + '?v=eumchat:' + encodeURIComponent(EC_.pid), 'nxEum_' + EC_.pid, 'width=560,height=900'); if (!w) showToast('새 창이 막혔습니다 — 브라우저 주소줄의 팝업 허용을 눌러 주세요.', 'error'); else { try { w.focus(); } catch (e) {} } });
     ecEl_('ecQuick').addEventListener('click', function(){ ecShowQuick_(); });
+    ecEl_('ecTidy').addEventListener('click', function(){ EC_.sel = EC_.sel ? null : {}; EC_.selPid = EC_.pid; ecRcHide_(); ecDrawRoom_(); });
     ecEl_('ecDocReq').addEventListener('click', ecShowDocReq_);
     if (ecEl_('ecNewCase')) ecEl_('ecNewCase').addEventListener('click', ecShowNewCase_);
     if (ecEl_('ecInvite')) ecEl_('ecInvite').addEventListener('click', function(){
@@ -69212,7 +69512,7 @@ function bizAdjCalc(i) {
     Array.prototype.forEach.call(top.querySelectorAll('[data-case]'), function(b){ b.addEventListener('click', function(){
       var cid = b.getAttribute('data-case');
       var cs = (EC_.data && EC_.data.cases) || [];
-      if (cs.length > 1 && ecScreenCaseId_() !== cid){ EC_.nxCase = EC_.nxCase || {}; EC_.nxCase[EC_.pid] = cid; ecDrawRoom_(); showToast('넥스 옆 창이 「' + (b.textContent || '') + '」 사건 대화로 갑니다.', 'info'); return; }
+      if (cs.length > 1 && ecScreenCaseId_() !== cid){ ecNxPick_(EC_.pid, cid); ecDrawRoom_(); showToast('넥스 옆 창이 「' + (b.textContent || '') + '」 사건 대화로 갑니다.', 'info'); return; }
       if (typeof goToCaseHandling_ === 'function') goToCaseHandling_(cid);
     }); });
     var nb = ecEl_('ecNewBar');
@@ -69235,14 +69535,23 @@ function bizAdjCalc(i) {
     ecEl_('ecList').classList.remove('cust');
     var list = ecEl_('ecList'), html = '', day = '';
     if (!d.list.length) html = '<div class="ec-empty">아직 주고받은 글이 없습니다.' + (rm.pre ? '<br>고객이 아직 들어오지 않았습니다 — ' + (rm.invAt ? '안내 문자를 ' + ecAgo_(rm.invAt) + ' 전 보냈습니다.' : (rm.invDue ? '안내 문자가 아침 8시 뒤에 갑니다.' : '맨 위 「안내 문자 보내기」로 들어오는 길을 알리세요.')) + '<br>글을 남겨 두시면 들어오자마자 봅니다.' : '') + '</div>';
+    var vers = ecFileVers_(d.list);
+    if (EC_.sel && EC_.selPid !== rm.pid) EC_.sel = null; // 다른 방으로 옮겨 가면(합치기·잇기로 방이 바뀌어도) 고르기는 끝 — 앞 방에서 고른 글이 딸려 가지 않게
+    if (EC_.sel) EC_.selPid = rm.pid;
+    ecSelBar_(d); list.classList.toggle('rc-sel', !!EC_.sel);
+    if (d.hidN > 0 || EC_.hidPid === rm.pid) html += '<div class="ec-day"><button type="button" class="ec-chip" id="ecHidTg" title="내 화면에서만 숨긴 고객 글(고객 화면엔 그대로 있음)">' + (EC_.hidPid === rm.pid ? '숨긴 고객 글 감추기' : '숨긴 고객 글 ' + d.hidN + '개 보기') + '</button></div>';
     d.list.forEach(function(m){
+      if (ecRcOut_(m)) return;
+      var ck = EC_.sel && !m.sending && !m.fail ? '<span class="ec-ck">' + (EC_.sel[m.id] ? '✓' : '') + '</span>' : '';
+      var rcA = !m.sending ? ' data-mid="' + ecEsc_(m.id) + '"' : '', rcC = (EC_.sel && EC_.sel[m.id] ? ' rc-on' : '') + (m.hid ? ' hid' : '');
       var dd = ecDay_(m.at); if (dd !== day){ day = dd; html += '<div class="ec-day">' + dd + '</div>'; }
-      if (m.who === 's'){ html += '<div class="ec-row s"><div class="ec-bub">' + ecEsc_(m.text) + '</div></div>'; return; }
-      var files = (m.files || []).map(function(f){ return '<div class="ec-file"><span class="k">' + ecKind_(f) + '</span><a data-fid="' + ecEsc_(f.fid) + '" title="열어 보기">' + ecEsc_(f.name) + '</a></div>'; }).join('');
+      if (m.who === 's'){ html += '<div class="ec-row s' + rcC + '"' + rcA + '>' + ck + '<div class="ec-bub">' + ecEsc_(m.text) + '</div></div>'; return; }
+      var files = (m.files || []).map(function(f, i){ var v = m.who === 't' ? vers[m.id + '#' + i] : null; return '<div class="ec-file' + (v && v.old ? ' old' : '') + '"><span class="k">' + ecKind_(f) + '</span><a data-fid="' + ecEsc_(f.fid) + '" title="열어 보기">' + ecEsc_(f.name) + '</a>' + (v && v.n > 1 ? '<span class="ver">수정 ' + (v.n - 1) + '</span>' : '') + '</div>' + (v && v.old ? '<div class="ec-oldnote">지난 판 — 아래에 새 판이 있습니다</div>' : ''); }).join('');
       var meta = m.fail ? '<span class="ec-meta" style="color:#c0392b;cursor:pointer" data-retry="' + ecEsc_(m.id) + '" title="누르면 다시 보냅니다">보내지 못했습니다 · 다시 보내기</span>'
         : m.who === 't' && !m.sending && m.read !== undefined ? '<span class="ec-meta rd">' + ecReadTxt_(m.read, rm.seenOld || rm.seen) + '<span>' + ecHm_(m.at) + '</span></span>' // [2026-12-03] 고객이 읽었나
         : '<span class="ec-meta"' + (m.sending ? ' style="opacity:.55" title="보내는 중"' : '') + '>' + ecHm_(m.at) + '</span>'; // [2026-12-01 최고 속도] 누르는 즉시 말풍선 — 서버 답이 오면 진하게
-      html += '<div class="ec-row ' + m.who + '"><div class="ec-bub">' + files + (m.text ? '<div>' + ecEsc_(m.text) + '</div>' : '') + '</div>' + meta + '</div>';
+      html += '<div class="ec-row ' + m.who + rcC + '"' + rcA + '>' + (m.who === 'c' ? ck : '') + '<div class="ec-bub">' + files + (m.text ? '<div>' + ecEsc_(m.text) + '</div>' : '') + '</div>' + meta + (m.who !== 'c' ? ck : '') + '</div>';
+      if (m.hid){ html += '<div class="ec-under"><span>숨긴 글 — 고객 화면엔 그대로 있습니다</span><button type="button" class="ec-chip" data-unhide="' + ecEsc_(m.id) + '">다시 보이기</button></div>'; return; }
       if (m.who === 'c'){ // 세무사님께만 보이는 줄 — 어느 사건 것인지, 파일을 어디에 두었는지
         var hold = (m.files || []).some(function(f){ return f.hold; }), nm = ecCaseName_(m.caseId);
         var note = (m.files || []).length ? (hold ? '받은 자리에 둠' : nm ? '「' + nm + '」 제출자료에 넣음' : '「1 상담사건/이음챗」에 받아 둠') : '';
@@ -69257,6 +69566,9 @@ function bizAdjCalc(i) {
     if (d.room.seen) html += '<div class="ec-day">고객이 마지막으로 본 때 ' + ecWhen_(d.room.seen) + ' ' + (new Date(d.room.seen).toDateString() === new Date().toDateString() ? '' : ecHm_(d.room.seen)) + '</div>'; // [2026-12-03] 걷었다가 되살림 — 예전 글은 읽은 때를 모르니 이 줄이 있어야 함
     list.innerHTML = html;
     Array.prototype.forEach.call(list.querySelectorAll('[data-fid]'), function(a){ a.addEventListener('click', function(){ window.open('https://drive.google.com/file/d/' + a.getAttribute('data-fid') + '/view', '_blank'); }); });
+    Array.prototype.forEach.call(list.querySelectorAll('[data-unhide]'), function(b){ b.addEventListener('click', function(){ ecUnhide_([b.getAttribute('data-unhide')]); }); });
+    if (ecEl_('ecHidTg')) ecEl_('ecHidTg').addEventListener('click', function(){ EC_.hidPid = EC_.hidPid === EC_.pid ? '' : EC_.pid; ecLoadRoom_(EC_.pid, true); });
+    ecRcBind_();
     Array.prototype.forEach.call(list.querySelectorAll('[data-tag]'), function(b){ b.addEventListener('click', function(){ ecShowTag_(b.getAttribute('data-tag')); }); });
     Array.prototype.forEach.call(list.querySelectorAll('[data-retry]'), function(b){ b.addEventListener('click', function(){ var id = b.getAttribute('data-retry'), m = (EC_.pend[EC_.pid] || []).filter(function(x){ return x.id === id; })[0]; if (m) { ecPush_(EC_.pid, m); ecDrawRoom_(); } }); });
     Array.prototype.forEach.call(list.querySelectorAll('[data-signcancel]'), function(b){ b.addEventListener('click', function(){
@@ -69279,15 +69591,15 @@ function bizAdjCalc(i) {
     var link = function(s){ return ecEsc_(s).replace(/(https?:\/\/[^\s<>"']+)/g, '<a>$1</a>'); };
     var hd = '<div class="cu-hd"><b>이음챗</b><span>' + ecEsc_(d.room.name || '') + ' 님 휴대폰에 보이는 모양(휴대폰 폭) · 보기만</span></div>';
     if (!d.list.length) return '<div class="cu-app">' + hd + '<div class="cu-empty">하실 말씀을 적거나, 아래 「파일 제출」·「촬영 제출」로 서류를 보내 주세요.</div></div>';
-    var html = '<div class="cu-app">' + hd, day = '', prev = '';
+    var html = '<div class="cu-app">' + hd, day = '', prev = '', vers = ecFileVers_(d.list);
     d.list.forEach(function(m){
       var dd = ymd(m.at); if (dd !== day){ day = dd; html += '<div class="cu-day">' + dd + '</div>'; prev = ''; }
       var who = m.who === 'c' ? 'me' : m.who === 's' ? 'sys' : 'tax';
       if (who === 'sys'){ html += '<div class="cu-row sys"><div class="cu-bub">' + ecEsc_(m.text) + '</div></div>'; prev = 'sys'; return; }
       if (who === 'tax' && prev !== 'tax') html += '<div class="cu-who">이음세무컨설팅 세무사</div>';
-      var b = (m.files || []).map(function(f){
-        var nm = f.was || f.name || '';
-        return '<div class="cu-file"><span class="ic">' + ecKind_({ name: nm, mime: f.mime }) + '</span><span class="nm">' + ecEsc_(nm) + '</span>' + (who === 'tax' ? '<span class="bt">열기</span>' : '') + '</div>';
+      var b = (m.files || []).map(function(f, i){
+        var nm = f.was || f.name || '', v = who === 'tax' ? vers[m.id + '#' + i] : null;
+        return '<div class="cu-file' + (v && v.old ? ' old' : '') + '"><span class="ic">' + ecKind_({ name: nm, mime: f.mime }) + '</span><span class="nm">' + ecEsc_(nm) + '</span>' + (v && v.n > 1 ? '<span class="ver">수정 ' + (v.n - 1) + '</span>' : '') + (who === 'tax' ? '<span class="bt">열기</span>' : '') + '</div>' + (v && v.old ? '<div class="cu-oldnote">지난 판 — 아래에 새 판이 있습니다</div>' : '');
       }).join('');
       if (m.text) b += '<div>' + link(m.text) + '</div>';
       if (who === 'tax' && /^sign:/.test(m.mark || '')){
@@ -69332,6 +69644,110 @@ function bizAdjCalc(i) {
     });
   }
 
+  // ── [2026-12-17] 잘못 보낸 글 회수·대화 정리 — 세무사님 「어라 이음챗에서 실수로 보낸 메시지를 회수하는 기능이 없다」 / 「회수든 삭제든 정리하고 싶다」
+  //  / 「읽은 글도 흔적없이 없애는 것이 깔끔하지 않나?」 → 「권커푸배」. 계획서 총괄관리자/_기록/이음챗_글회수_정리_계획서_20261217.html
+  //  · 말풍선을 오른쪽 단추로 누르면(휴대폰·태블릿은 길게 누르면) 차림표: 내 글·저절로 나간 글은 「회수」(고객 화면에서도 흔적 없이), 고객 글은 「숨김」(내 화면에서만).
+  //  · 「글정리」를 누르면 말풍선마다 네모 — 여러 개를 골라 한 번에. 누른 뒤 8초 동안 「되돌리기」(서버에는 그 뒤에 보냄 — 창을 닫으면 곧바로 보냄).
+  //  · 서버(eum_admin op=recall)가 시트에서 옮긴 뒤, 실시간 사본은 출입증 서버(kind 'drop')가 지운다 — 못 지워도 고객 화면은 서버 목록으로 걷는다.
+  EC_.rc = null; EC_.rcGone = {}; EC_.sel = null; EC_.selPid = ''; EC_.hidPid = '';
+  if (!EC_.selEsc_) { EC_.selEsc_ = 1; document.addEventListener('keydown', function(e){ if (e.key !== 'Escape' || !EC_.sel || ecEl_('ecCtx')) return; EC_.sel = null; if (EC_.data) ecDrawRoom_(); }); } // Esc = 고르기 끝
+  function ecRcOut_(m){ if (EC_.rcGone[m.id]) return true; var rc = EC_.rc; return !!(rc && rc.pid === EC_.pid && rc.ids.indexOf(m.id) !== -1); }
+  function ecRcMsg_(id){ return ((EC_.data && EC_.data.list) || []).filter(function(x){ return x.id === id; })[0] || null; }
+  function ecRcSigned_(m){ if (!/^sign:/.test(m.mark || '')) return false; var st = (((EC_.data && EC_.data.signs) || {})[m.mark.slice(5)] || {}).state || ''; return st === '서명함' || st === '끝'; }
+  function ecRcHide_(){ var c = ecEl_('ecCtx'); if (c) c.remove(); }
+  function ecSelBar_(d){
+    var bar = ecEl_('ecSelBar'); if (!bar) return;
+    if (!EC_.sel){ bar.hidden = true; bar.innerHTML = ''; return; }
+    var ids = Object.keys(EC_.sel), ms = ids.map(ecRcMsg_).filter(Boolean), nC = ms.filter(function(m){ return m.who === 'c'; }).length, nT = ms.length - nC;
+    bar.hidden = false;
+    bar.innerHTML = '<span>' + (ms.length ? '고른 글 ' + ms.length + '개' + (nT && nC ? ' (내 글 ' + nT + ' · 고객 글 ' + nC + ')' : '') : '정리할 글을 눌러 고르세요') + '</span>' +
+      (ms.length ? '<button type="button" class="ghost-btn sm" id="ecSelGo">' + (nT && !nC ? '회수(' + nT + ')' : nC && !nT ? '숨김(' + nC + ')' : '회수·숨김') + '</button>' : '') +
+      '<button type="button" class="ghost-btn sm" id="ecSelEnd">그만</button><span style="color:#7A8194;font-size:11.5px">내 글은 고객 화면에서도 흔적 없이 · 고객 글은 내 화면에서만 숨김</span>';
+    if (ecEl_('ecSelGo')) ecEl_('ecSelGo').addEventListener('click', function(){ var go = Object.keys(EC_.sel || {}); EC_.sel = null; ecRecallGo_(go); });
+    ecEl_('ecSelEnd').addEventListener('click', function(){ EC_.sel = null; ecDrawRoom_(); });
+  }
+  function ecRcBind_(){
+    var list = ecEl_('ecList'); if (!list || list.getAttribute('data-rc')) return; list.setAttribute('data-rc', '1');
+    var rowOf = function(e){ var r = e.target && e.target.closest ? e.target.closest('.ec-row[data-mid]') : null; return r && !EC_.cust ? r : null; };
+    list.addEventListener('contextmenu', function(e){ var r = rowOf(e); if (!r) return; e.preventDefault(); ecRcMenu_(r.getAttribute('data-mid'), e.clientX, e.clientY); });
+    list.addEventListener('click', function(e){
+      if (!EC_.sel) return; var r = rowOf(e); if (!r || (e.target.closest && e.target.closest('a,button'))) return;
+      var id = r.getAttribute('data-mid'), m = ecRcMsg_(id); if (!m || m.fail) return;
+      if (EC_.sel[id]) delete EC_.sel[id]; else EC_.sel[id] = 1; ecDrawRoom_();
+    });
+    var lp = null; // 휴대폰·태블릿 — 길게 누르면 같은 차림표
+    list.addEventListener('touchstart', function(e){ var r = rowOf(e); if (!r || EC_.sel || e.touches.length !== 1) return; var t = e.touches[0], x = t.clientX, y = t.clientY;
+      lp = setTimeout(function(){ lp = null; ecRcMenu_(r.getAttribute('data-mid'), x, y); try { navigator.vibrate && navigator.vibrate(15); } catch (er) {} }, 550); }, { passive: true });
+    ['touchend', 'touchmove', 'touchcancel'].forEach(function(n){ list.addEventListener(n, function(){ if (lp){ clearTimeout(lp); lp = null; } }, { passive: true }); });
+  }
+  function ecRcMenu_(id, x, y){
+    ecRcHide_(); var m = ecRcMsg_(id); if (!m) return;
+    var items = [];
+    if (m.fail) items.push(['drop', '이 글 지우기', '보내지 못한 글이라 고객에게 가지 않았습니다']);
+    else if (m.who === 'c') items.push(m.hid ? ['unhide', '다시 보이기', '숨긴 고객 글을 내 화면에 다시 보입니다'] : ['hide', '숨김 — 내 화면에서만', '고객 화면엔 그대로 남습니다(넥스·처리일지에서도 빠짐)']);
+    else if (ecRcSigned_(m)) items.push(['', '회수할 수 없음', '고객이 이미 서명한 요청입니다']);
+    else items.push(['recall', '회수 — 고객 화면에서도 없앰', '읽었든 안 읽었든 흔적 없이 사라집니다' + (/^sign:/.test(m.mark || '') ? ' · 서명 요청도 거둡니다' : '') + ' (이미 나간 알림 문자는 되돌리지 못함)']);
+    if (!m.fail) items.push(['sel', '여러 개 고르기', '이 글부터 골라 한 번에 정리합니다']);
+    var box = document.createElement('div'); box.className = 'ec-ctx'; box.id = 'ecCtx';
+    box.innerHTML = items.map(function(it){ return '<button type="button" data-k="' + it[0] + '"' + (it[0] ? '' : ' disabled') + '>' + ecEsc_(it[1]) + '<span class="sub">' + ecEsc_(it[2]) + '</span></button>'; }).join('');
+    document.body.appendChild(box);
+    var w = box.offsetWidth, h = box.offsetHeight; box.style.left = Math.max(6, Math.min(x, window.innerWidth - w - 6)) + 'px'; box.style.top = Math.max(6, Math.min(y, window.innerHeight - h - 6)) + 'px';
+    Array.prototype.forEach.call(box.querySelectorAll('button[data-k]'), function(b){ b.addEventListener('click', function(){
+      var k = b.getAttribute('data-k'); ecRcHide_();
+      if (k === 'recall' || k === 'hide') ecRecallGo_([id]);
+      else if (k === 'unhide') ecUnhide_([id]);
+      else if (k === 'sel'){ EC_.sel = {}; EC_.sel[id] = 1; EC_.selPid = EC_.pid; ecDrawRoom_(); }
+      else if (k === 'drop'){ EC_.pend[EC_.pid] = (EC_.pend[EC_.pid] || []).filter(function(z){ return z !== m; }); EC_.data.list = EC_.data.list.filter(function(z){ return z !== m; }); ecDrawRoom_(); }
+    }); });
+    var b0 = box.querySelector('button:not([disabled])'); if (b0) b0.focus();
+    setTimeout(function(){ var off = function(e){ if (e.type === 'keydown' && e.key !== 'Escape') return; if (e.type !== 'keydown' && box.contains(e.target)) return; ecRcHide_(); document.removeEventListener('mousedown', off, true); document.removeEventListener('touchstart', off, true); document.removeEventListener('keydown', off, true); };
+      document.addEventListener('mousedown', off, true); document.addEventListener('touchstart', off, true); document.addEventListener('keydown', off, true); }, 0);
+  }
+  function ecUndoBar_(txt){
+    var u = ecEl_('ecUndo'); if (u) u.remove(); if (!txt) return;
+    u = document.createElement('div'); u.className = 'ec-undo'; u.id = 'ecUndo';
+    u.innerHTML = '<span>' + ecEsc_(txt) + '</span><button type="button" id="ecUndoBtn">되돌리기</button>';
+    var l = ecEl_('ecList'), rc = l ? l.getBoundingClientRect() : null;
+    u.style.left = (rc && rc.width ? rc.left + rc.width / 2 : window.innerWidth / 2) + 'px'; u.style.top = ((rc && rc.height ? rc.bottom : window.innerHeight) - 54) + 'px';
+    document.body.appendChild(u);
+    ecEl_('ecUndoBtn').addEventListener('click', ecRecallUndo_);
+  }
+  function ecRecallGo_(ids){
+    ecRecallFlush_();
+    var pid = EC_.pid, ms = ids.map(ecRcMsg_).filter(function(m){ return m && !m.sending && !m.fail && !(m.who !== 'c' && ecRcSigned_(m)); });
+    if (!pid || !ms.length){ if (ids.length) showToast('고른 글 가운데 정리할 수 있는 글이 없습니다(이미 서명한 요청 글은 회수하지 않습니다).', 'warning'); ecDrawRoom_(); return; }
+    var nC = ms.filter(function(m){ return m.who === 'c'; }).length, nT = ms.length - nC;
+    EC_.rc = { pid: pid, ids: ms.map(function(m){ return m.id; }), t: setTimeout(ecRecallFlush_, 8000) };
+    ecDrawRoom_();
+    var nS = ids.map(ecRcMsg_).filter(function(m){ return m && m.who !== 'c' && ecRcSigned_(m); }).length;
+    ecUndoBar_((nT ? '글 ' + nT + '개를 회수합니다' : '') + (nT && nC ? ' · ' : '') + (nC ? '고객 글 ' + nC + '개를 숨깁니다' : '') + (nS ? ' (이미 서명한 요청 ' + nS + '개는 그대로)' : ''));
+  }
+  function ecRecallUndo_(){ var rc = EC_.rc; if (!rc) return; clearTimeout(rc.t); EC_.rc = null; ecUndoBar_(''); if (rc.pid === EC_.pid) ecDrawRoom_(); showToast('되돌렸습니다 — 아무것도 바뀌지 않았습니다.', 'info'); }
+  function ecRecallFlush_(){
+    var rc = EC_.rc; if (!rc) return; EC_.rc = null; clearTimeout(rc.t); ecUndoBar_('');
+    rc.ids.forEach(function(id){ var m = ecRcMsg_(id); if (m && m.who !== 'c') EC_.rcGone[id] = 1; });
+    ecAdm_('recall', { pid: rc.pid, ids: rc.ids }, true).then(function(r){
+      if ((r.gone || []).length) ecFbDrop_(rc.pid, r.gone);
+      var said = [];
+      if ((r.gone || []).length) said.push('글 ' + r.gone.length + '개를 회수했습니다 — 고객 화면에서 사라졌습니다.');
+      if ((r.hid || []).length) said.push('고객 글 ' + r.hid.length + '개를 숨겼습니다(고객 화면엔 그대로).');
+      if (r.signCancelled) said.push('서명 요청도 거뒀습니다.');
+      if (r.sms === 'cancel') said.push('아직 안 나간 알림 문자도 취소했습니다.'); else if (r.sms === 'fix') said.push('보낼 알림 문자는 남은 글로 고쳤습니다.');
+      if (r.logLines) said.push('처리일지에 회수 한 줄을 남겼습니다.');
+      (r.skip || []).forEach(function(s){ said.push('한 개는 그대로 — ' + s.why); if (s.id) delete EC_.rcGone[s.id]; });
+      rc.ids.forEach(function(id){ if ((r.gone || []).indexOf(id) === -1) delete EC_.rcGone[id]; });
+      showToast(said.join(' ') || '바뀐 글이 없습니다.', (r.skip || []).length ? 'warning' : 'success');
+      if (rc.pid === EC_.pid) ecLoadRoom_(rc.pid, true); ecLoadRooms_(true);
+    }).catch(function(e){ rc.ids.forEach(function(id){ delete EC_.rcGone[id]; }); if (rc.pid === EC_.pid) ecDrawRoom_(); showToast('정리하지 못했습니다: ' + nxErrText_(e), 'error'); });
+  }
+  function ecUnhide_(ids){ var pid = EC_.pid; ecAdm_('unhide', { pid: pid, ids: ids }).then(function(){ showToast('다시 보입니다.', 'success'); if (pid === EC_.pid) ecLoadRoom_(pid, true); }).catch(function(e){ showToast('다시 보이지 못했습니다: ' + nxErrText_(e), 'error'); }); }
+  function ecFbDrop_(pid, ids){
+    var tok = null; try { tok = sessionStorage.getItem('nxManageSessionToken'); } catch (e) {}
+    if (!tok || typeof fetch !== 'function') return;
+    fetch(EC_FB_.tokenUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ kind: 'drop', s: tok, pid: pid, ids: ids }), keepalive: true }).catch(function(){});
+  }
+  window.addEventListener('pagehide', function(){ ecRecallFlush_(); });
+
   // ── [2026-12-01 파이어베이스 실시간] 세무사님 「권장대로 구현하라」 ───────────────
   //  출입증 서버가 로그인 표를 확인하고 내준 출입증으로 파이어베이스(Firestore)에 들어가, 방 머리(rooms)와 지금 연 방의 글을 듣는다.
   //  고객 글은 오는 순간 그 방에 뜨고(목록은 작은 서버로 다시 읽음), 내 글은 같은 번호로 파이어베이스에도 써 고객 화면에 곧바로.
@@ -69375,11 +69791,13 @@ function bizAdjCalc(i) {
       if (pid !== EC_.pid || !EC_.data) return;
       var got = 0;
       snap.docChanges().forEach(function(ch){
+        if (ch.type === 'removed'){ var rid = ch.doc.id, n0 = EC_.data.list.length; EC_.data.list = EC_.data.list.filter(function(x){ return x.id !== rid || x.who === 'c'; }); if (EC_.data.list.length !== n0){ EC_.rcGone[rid] = 1; got++; } return; } // [2026-12-17] 다른 창에서 회수한 내 글
         if (ch.type !== 'added') return; var d = ch.doc.data(), id = ch.doc.id;
         if (d.w !== 'c' || EC_.data.list.some(function(x){ return x.id === id; })) return;
         EC_.data.list.push({ id: id, at: Number(d.at) || Date.now(), who: 'c', text: String(d.t || ''), files: [], caseId: '', mark: '', live: true }); got++;
       });
       if (!got) return;
+      EC_.data.list = EC_.data.list.filter(function(x){ return !EC_.rcGone[x.id]; });
       var l = ecEl_('ecList'), stick = l.scrollHeight - l.scrollTop - l.clientHeight < 80;
       EC_.data.list.sort(function(a, b){ return a.at - b.at; }); ecDrawRoom_(); if (stick) l.scrollTop = l.scrollHeight;
     }, function(){ ECF_.msgs = null; ECF_.pid = ''; });
@@ -69400,12 +69818,12 @@ function bizAdjCalc(i) {
 
   // ── 작은 창 ───────────────────────────────────────────
   // [2026-11-30] 맨 위 단추로 여는 창(QR·쓰임)은 「닫기」 단추를 따로 두지 않는다 — 연 단추가 「감추기」로 바뀌어 그것으로 닫는다(kind = 'qr'·'stats')
-  function ecSheet_(html, kind){ ecEl_('ecSheet').innerHTML = html; ecEl_('ecVeil').hidden = false; EC_.sheet = kind || ''; ecHeadSync_(); var c = ecEl_('ecSheetClose'); if (c) c.addEventListener('click', ecCloseSheet_); }
-  function ecCloseSheet_(){ ecEl_('ecVeil').hidden = true; ecEl_('ecSheet').innerHTML = ''; EC_.sheet = ''; ecHeadSync_(); }
+  function ecSheet_(html, kind){ ecEl_('ecSheet').innerHTML = html; ecEl_('ecSheet').classList.toggle('fs', kind === 'files'); ecEl_('ecVeil').hidden = false; EC_.sheet = kind || ''; ecHeadSync_(); var c = ecEl_('ecSheetClose'); if (c) c.addEventListener('click', ecCloseSheet_); }
+  function ecCloseSheet_(){ ecEl_('ecVeil').hidden = true; ecEl_('ecSheet').innerHTML = ''; ecEl_('ecSheet').classList.remove('fs'); EC_.sheet = ''; ecHeadSync_(); }
   function ecHeadSync_(){
     var q = ecEl_('ecQr'), o = ecEl_('ecOpenBtn');
-    if (o) { o.textContent = EC_.sheet === 'open' ? '감추기' : '방 생성'; }
-    if (q) { q.textContent = EC_.sheet === 'qr' ? 'QR 감추기' : 'QR 생성'; q.title = EC_.sheet === 'qr' ? 'QR 그림을 닫습니다' : '고객이 휴대폰으로 찍어 들어오는 그림'; }
+    if (o) { o.textContent = EC_.sheet === 'open' ? '감추기' : '방생성'; }
+    if (q) { q.textContent = EC_.sheet === 'qr' ? 'QR감추기' : 'QR'; q.title = EC_.sheet === 'qr' ? 'QR 그림을 닫습니다' : '고객이 휴대폰으로 찍어 이음챗(netax.kr/chat)에 들어오는 그림 — 늘 같은 그림입니다'; }
   }
   var EC_CLOSE_ = '<div class="row"><button type="button" class="ghost-btn sm" id="ecSheetClose">닫기</button></div>';
   function ecAllCases_(){ // 진행 중인 사건 목록(이미 받아 둔 것을 씀)
@@ -69515,6 +69933,38 @@ function bizAdjCalc(i) {
     ecEl_('ecPhAdd').addEventListener('click', add);
     ecEl_('ecPhNew').addEventListener('keydown', function(e){ if (e.key === 'Enter' && !e.isComposing){ e.preventDefault(); add(); } });
   }
+  // [2026-12-17] 「더보기」 — 누르면 그 단추 밑에 창이 열리고, 안의 단추를 누르거나 바깥을 누르면 닫힌다(안 단추는 하는 일 그대로)
+  // [2026-12-17] 대화방 단추 한 줄 맞추기 — 「더보기」 안에 들어갔던 단추를 제자리(원래 차례)로 되돌린 뒤, 단추 줄이 머리 줄 폭을 넘으면 뒤에서부터 하나씩 「더보기」 안으로 옮긴다.
+  //   고객 화면을 보는 동안의 「넥스 화면」은 돌아오는 단추라 늘 밖에 둔다. 새 창에서 숨긴 단추(html.ec-solo)는 세지 않는다.
+  function ecFitBtns_(){
+    var row = ecEl_('ecBtns'), pop = ecEl_('ecMorePop'), more = ecEl_('ecMore'), top = ecEl_('ecTop'); if (!row || !pop || !more || !top) return;
+    ecMoreClose_();
+    var all = [].slice.call(row.children).concat([].slice.call(pop.children)).filter(function(b){ return b !== more; });
+    all.forEach(function(b, i){ if (b.dataset.ord == null) b.dataset.ord = String(b.parentNode === row ? i : 100 + i); });
+    all.sort(function(a, b){ return a.dataset.ord - b.dataset.ord; }).forEach(function(b){ row.insertBefore(b, more); });
+    more.hidden = true;
+    var cs = getComputedStyle(top), room = top.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    if (!room || row.offsetWidth <= room) return;
+    more.hidden = false;
+    var vis = function(b){ return getComputedStyle(b).display !== 'none'; };
+    var cand = [].slice.call(row.children).filter(function(b){ return b !== more && !(EC_.cust && b.id === 'ecMode') && vis(b); });
+    while (row.offsetWidth > room && cand.length) pop.insertBefore(cand.pop(), pop.firstChild);
+    if (![].slice.call(pop.children).some(vis)) more.hidden = true;
+  }
+  function ecMoreClose_(){ var p = ecEl_('ecMorePop'), b = ecEl_('ecMore'); if (p) p.hidden = true; if (b) b.classList.remove('on'); }
+  function ecMoreBind_(){
+    var b = ecEl_('ecMore'), p = ecEl_('ecMorePop'); if (!b || !p) return;
+    // [2026-12-17] 세무사님 「더보기단추는 클릭하지 않아도 저절로 펼쳐져야 하지 않나?」 — 마우스를 올리면 펼치고, 단추·펼친 창에서 마우스가 나가면 잠시 뒤 접는다.
+    //   손가락(휴대폰·태블릿)은 올림이 없어 지금처럼 누르면 펼친다. 올려서 펼친 것은 눌러도 접지 않는다(마우스가 나가면 접힘).
+    var open = function(){ p.style.left = b.offsetLeft + 'px'; p.style.top = (b.offsetTop + b.offsetHeight + 4) + 'px'; p.hidden = false; var over = p.offsetLeft + p.offsetWidth - p.parentNode.clientWidth + 8; if (over > 0) p.style.left = Math.max(4, b.offsetLeft - over) + 'px'; b.classList.add('on'); };
+    var hov = 0, shut = null, hold = function(){ clearTimeout(shut); };
+    var enter = function(e){ if (e.pointerType !== 'mouse') return; hold(); if (p.hidden) { open(); hov = 1; } };
+    var leave = function(e){ if (e.pointerType !== 'mouse') return; hold(); shut = setTimeout(function(){ if (!p.hidden && !b.matches(':hover') && !p.matches(':hover')) ecMoreClose_(); }, 300); };
+    b.addEventListener('pointerenter', enter); b.addEventListener('pointerleave', leave); p.addEventListener('pointerenter', hold); p.addEventListener('pointerleave', leave);
+    b.addEventListener('click', function(e){ e.stopPropagation(); if (!p.hidden) { if (hov) return; ecMoreClose_(); return; } hov = 0; open(); });
+    p.addEventListener('click', function(e){ if (e.target.closest('button')) ecMoreClose_(); });
+    if (!EC_.moreDoc_) { EC_.moreDoc_ = 1; document.addEventListener('click', function(e){ var q = ecEl_('ecMorePop'); if (q && !q.hidden && !q.contains(e.target)) ecMoreClose_(); }); document.addEventListener('keydown', function(e){ if (e.key === 'Escape') ecMoreClose_(); }); }
+  }
   // 대화방 윗줄 「예약 잡기」·「확인 끊기」([2026-11-30] 「⋯」 창을 걷고 단추 둘을 밖으로 — 하는 일은 그대로)
   function ecBookFor_(){
     var rm = EC_.data.room;
@@ -69621,9 +70071,52 @@ function bizAdjCalc(i) {
       var pid = EC_.pid, tmp = { id: ecMid_(), at: Date.now(), who: 't', text: '📎 ' + name + ' (보내는 중…)', files: [], caseId: caseId, mark: '', sending: true };
       var off = function(){ if (EC_.data && EC_.pid === pid){ EC_.data.list = EC_.data.list.filter(function(x){ return x !== tmp; }); ecDrawRoom_(); } };
       if (EC_.data){ EC_.data.list.push(tmp); ecDrawRoom_(); var l = ecEl_('ecList'); if (l) l.scrollTop = l.scrollHeight; }
-      ecAdm_(act, Object.assign({ pid: pid, caseId: caseId }, data)).then(function(){ showToast('「' + name + '」을 보냈습니다.', 'success'); off(); if (EC_.pid === pid) ecLoadRoom_(pid, true); }).catch(function(e){ off(); showToast('보내지 못했습니다: ' + nxErrText_(e), 'error'); });
+      ecAdm_(act, Object.assign({ pid: pid, caseId: caseId }, data)).then(function(){ showToast('보냈습니다 — ' + name, 'success'); off(); if (EC_.pid === pid) ecLoadRoom_(pid, true); }).catch(function(e){ off(); showToast('보내지 못했습니다: ' + nxErrText_(e), 'error'); });
     };
-    var sendIds = function(ids, name){ sendTmp(name, 'sendFile', { fileIds: ids }); };
+    // [2026-12-17 세무사님 「파일을 1개씩 밖에 보낼수 없어서 불편하다. 다중선택으로 한방에 보낼 수 있도록 해 달라」]
+    //   폴더 줄을 누르면 고름/풀림(폴더를 옮겨 다녀도 고른 것은 남음)·내 컴퓨터에서도 여러 개를 함께 고름 → 「n개 보내기」 한 번에 한 말풍선.
+    //   한 번에 10개까지(서버 eumAdmSendFile_·eumAdmSendUpload_ 같은 한도). 내 컴퓨터 파일이 합쳐 20MB를 넘으면 그 앞에서 끊어 말풍선을 나눔.
+    var PICK_MAX = 10, BATCH_MAX = 20 * 1024 * 1024;
+    var picked = []; // { kind:'d', id, name } | { kind:'p', file, name }
+    var pickedHas = function(id){ return picked.some(function(p){ return p.kind === 'd' && p.id === id; }); };
+    var drawPicked = function(){
+      var t = ecEl_('ecFsTray'), go = ecEl_('ecFsGo'); if (!t || !go) return;
+      t.innerHTML = picked.length ? '<div class="ec-meta" style="margin:2px 0 4px">고른 파일 ' + picked.length + '개' + (picked.length >= PICK_MAX ? ' (한 번에 ' + PICK_MAX + '개까지)' : '') + '</div>' +
+        picked.map(function(p, i){ return '<div class="ln"><span class="g" title="' + ecEsc_(p.name) + '">' + (p.kind === 'p' ? '💻 ' : '📄 ') + ecEsc_(p.name) + '</span><button type="button" class="ghost-btn sm" data-unpick="' + i + '" title="고른 것에서 뺍니다">빼기</button></div>'; }).join('') : '';
+      go.disabled = !picked.length; go.textContent = picked.length ? picked.length + '개 보내기' : '보내기';
+      Array.prototype.forEach.call(t.querySelectorAll('[data-unpick]'), function(b){ b.addEventListener('click', function(){ picked.splice(+b.getAttribute('data-unpick'), 1); drawPicked(); syncMarks(); }); });
+    };
+    var syncMarks = function(){
+      var box = ecEl_('ecFsBox'); if (!box) return;
+      Array.prototype.forEach.call(box.querySelectorAll('[data-fi]'), function(b){ var on = pickedHas(b.getAttribute('data-fi')); var c = b.querySelector('input[type=checkbox]'); if (c) c.checked = on; b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+    };
+    var addPick = function(p){ if (picked.length >= PICK_MAX){ showToast('한 번에 ' + PICK_MAX + '개까지 보낼 수 있습니다 — 먼저 보내고 이어서 고르세요.', 'warning'); return false; } picked.push(p); return true; };
+    var readB64 = function(f){ return new Promise(function(ok, no){ var rd = new FileReader(); rd.onload = function(){ ok(String(rd.result).split(',')[1] || ''); }; rd.onerror = function(){ no(new Error('「' + f.name + '」을 읽지 못했습니다.')); }; rd.readAsDataURL(f); }); };
+    var sendPicked = function(){
+      if (!picked.length) return;
+      var list = picked.slice(), names = list.map(function(p){ return p.name; });
+      nxConfirm_(d.room.name + ' 님께 파일 ' + list.length + '개를 한 번에 보낼까요?\n\n' + names.map(function(n){ return '· ' + n; }).join('\n')).then(function(ok){
+        if (!ok) return;
+        var ids = list.filter(function(p){ return p.kind === 'd'; }).map(function(p){ return p.id; });
+        var pcs = list.filter(function(p){ return p.kind === 'p'; });
+        if (!pcs.length){ sendTmp(list.length === 1 ? list[0].name : '파일 ' + list.length + '개', 'sendFile', { fileIds: ids }); return; }
+        // 내 컴퓨터 파일 — 20MB씩 묶음(첫 묶음에 드라이브 파일도 함께). 묶음마다 말풍선 하나
+        var batches = [], cur = [], size = 0;
+        pcs.forEach(function(p){ if (cur.length && size + p.file.size > BATCH_MAX){ batches.push(cur); cur = []; size = 0; } cur.push(p); size += p.file.size; });
+        batches.push(cur);
+        var run = function(i){
+          if (i >= batches.length) return;
+          var b = batches[i], idsHere = i === 0 ? ids : [];
+          Promise.all(b.map(function(p){ return readB64(p.file); })).then(function(arr){
+            var ups = b.map(function(p, k){ return { name: p.file.name, mime: p.file.type, b64: arr[k] }; });
+            var n = ups.length + idsHere.length;
+            sendTmp(n === 1 ? (ups[0] ? ups[0].name : list[0].name) : '파일 ' + n + '개', 'sendUpload', { uploads: ups, fileIds: idsHere });
+            run(i + 1);
+          }).catch(function(e){ showToast(nxErrText_(e), 'error'); });
+        };
+        run(0);
+      });
+    };
     var browse = function(st){
       ecEl_('ecFsBox').innerHTML = '<div class="ec-empty">불러오는 중…</div>';
       var fsTok = ++EC_.fsTok_;
@@ -69631,20 +70124,27 @@ function bizAdjCalc(i) {
         var box = ecEl_('ecFsBox'); if (!box || fsTok !== EC_.fsTok_) return;
         if (!r || r.error){ box.innerHTML = '<div class="ec-empty">' + ecEsc_((r && r.error) || '폴더를 열지 못했습니다.') + '</div>'; return; }
         box.innerHTML = '<div class="ec-meta" style="margin:4px 0">' + ecEsc_(st.name) + '</div>' + (r.folders || []).map(function(f){ return '<button type="button" class="it" data-fo="' + ecEsc_(f.id) + '" data-nm="' + ecEsc_(f.name) + '"><span class="g">📁 ' + ecEsc_(f.name) + '</span></button>'; }).join('') +
-          (r.files || []).map(function(f){ return '<button type="button" class="it" data-fi="' + ecEsc_(f.id) + '" data-nm="' + ecEsc_(f.name) + '"><span class="g">' + ecEsc_(f.name) + '</span><span class="ec-meta">보내기</span></button>'; }).join('') || '<div class="ec-empty">비어 있습니다.</div>';
+          (r.files || []).map(function(f){ return '<button type="button" class="it" data-fi="' + ecEsc_(f.id) + '" data-nm="' + ecEsc_(f.name) + '" aria-pressed="false"><input type="checkbox" tabindex="-1" style="margin:0; pointer-events:none; flex:none"><span class="g">' + ecEsc_(f.name) + '</span></button>'; }).join('') || '<div class="ec-empty">비어 있습니다.</div>';
         Array.prototype.forEach.call(box.querySelectorAll('[data-fo]'), function(b){ b.addEventListener('click', function(){ browse({ id: b.getAttribute('data-fo'), name: st.name + ' / ' + b.getAttribute('data-nm'), caseId: st.caseId }); }); });
-        Array.prototype.forEach.call(box.querySelectorAll('[data-fi]'), function(b){ b.addEventListener('click', function(){ var nm = b.getAttribute('data-nm'), id = b.getAttribute('data-fi'); nxConfirm_('「' + nm + '」을 ' + d.room.name + ' 님께 보낼까요?').then(function(ok){ if (ok) sendIds([id], nm); }); }); });
+        Array.prototype.forEach.call(box.querySelectorAll('[data-fi]'), function(b){ b.addEventListener('click', function(){
+          var nm = b.getAttribute('data-nm'), id = b.getAttribute('data-fi');
+          if (pickedHas(id)) picked = picked.filter(function(p){ return !(p.kind === 'd' && p.id === id); });
+          else addPick({ kind: 'd', id: id, name: nm });
+          drawPicked(); syncMarks();
+        }); });
+        syncMarks();
       }).catch(function(e){ var box = ecEl_('ecFsBox'); if (box) box.innerHTML = '<div class="ec-empty">' + ecEsc_(nxErrText_(e)) + '</div>'; });
     };
-    ecSheet_('<h3>' + ecEsc_(d.room.name) + ' 님께 파일 보내기</h3><div class="row" style="margin-top:0"><button type="button" class="ghost-btn sm" id="ecFsPc">내 컴퓨터에서 고르기</button>' + starts.map(function(s, i){ return '<button type="button" class="ghost-btn sm" data-st="' + i + '">' + ecEsc_(s.name) + '</button>'; }).join('') + '</div><input type="file" id="ecFsPick" hidden><div id="ecFsBox"></div>' + EC_CLOSE_);
+    ecSheet_('<h3>' + ecEsc_(d.room.name) + ' 님께 파일 보내기</h3><div class="row" style="margin-top:0"><button type="button" class="ghost-btn sm" id="ecFsPc">내 컴퓨터에서 고르기</button>' + starts.map(function(s, i){ return '<button type="button" class="ghost-btn sm" data-st="' + i + '">' + ecEsc_(s.name) + '</button>'; }).join('') + '</div><div class="ec-meta" style="margin:6px 0 2px; white-space:normal">여러 개를 눌러 고른 뒤 한 번에 보냅니다(한 번에 ' + PICK_MAX + '개까지).</div><input type="file" id="ecFsPick" multiple hidden><div id="ecFsBox"></div><div id="ecFsTray"></div>' +
+      '<div class="row" style="flex:none"><button type="button" class="save-btn" id="ecFsGo" disabled>보내기</button><button type="button" class="ghost-btn sm" id="ecSheetClose">닫기</button></div>', 'files');
     Array.prototype.forEach.call(ecEl_('ecSheet').querySelectorAll('[data-st]'), function(b){ b.addEventListener('click', function(){ browse(starts[+b.getAttribute('data-st')]); }); });
     ecEl_('ecFsPc').addEventListener('click', function(){ ecEl_('ecFsPick').click(); });
+    ecEl_('ecFsGo').addEventListener('click', sendPicked);
     ecEl_('ecFsPick').addEventListener('change', function(){
-      var f = this.files && this.files[0]; if (!f) return;
-      if (f.size > 10 * 1024 * 1024){ showToast('10MB가 넘는 파일은 보낼 수 없습니다.', 'warning'); return; }
-      var rd = new FileReader();
-      rd.onload = function(){ var b64 = String(rd.result).split(',')[1] || ''; sendTmp(f.name, 'sendUpload', { name: f.name, mime: f.type, b64: b64 }); };
-      rd.readAsDataURL(f);
+      var fs = Array.prototype.slice.call(this.files || []), big = [];
+      fs.forEach(function(f){ if (f.size > 10 * 1024 * 1024){ big.push(f.name); return; } addPick({ kind: 'p', file: f, name: f.name }); });
+      if (big.length) showToast('10MB가 넘어 빼 둔 파일: ' + big.join(', '), 'warning');
+      this.value = ''; drawPicked();
     });
     if (starts.length) browse(starts[0]);
   }
@@ -73232,7 +73732,7 @@ function bizAdjCalc(i) {
         <li><b>세무대리인 칸·명단</b>: 설정 › 기본 › 세무대리인 정보에 넣어 두시면 한 번으로 끝납니다(생년월일은 YYYYMMDD).</li>
         <li><b>그 밖의 칸</b>(조사기간·제출처 등): 세무사님이 문서에 적습니다 — 고객은 이 칸을 적을 수 없습니다.</li>
       </ul>
-      <p><b>③ 고객 이음챗 방</b> — 서명은 고객의 이음챗 방으로 갑니다. 방이 없으면 이음챗 「방 생성」·사건 화면 「고객 대화」 줄·고객관리 카드 「이음챗」에서 먼저 엽니다(<a href="#help-eumchat">💬 이음챗</a>).</p>
+      <p><b>③ 고객 이음챗 방</b> — 서명은 고객의 이음챗 방으로 갑니다. 방이 없으면 이음챗 「방생성」·사건 화면 「고객 대화」 줄·고객관리 카드 「이음챗」에서 먼저 엽니다(<a href="#help-eumchat">💬 이음챗</a>).</p>
       <p><b>④ 서명 받기</b> — 문서를 연 채 아이콘 줄 맨 끝 <b>⬇ 파일로 저장</b> → <b>✍ 이음챗으로 서명 받기</b>. 누르는 즉시 나가지 않고 아래 차례를 지납니다.</p>
       <ol>
         <li>확인 창 — 「취소」면 아무것도 나가지 않습니다.</li>
@@ -73240,7 +73740,7 @@ function bizAdjCalc(i) {
         <li>그래도 고객이 적지 않는 칸에 ⚠가 남았으면 <b>「아직 채우지 못한 칸」</b> 창에 칸 이름이 나옵니다 — 「그만두기」(보내지 않음, 문서에서 채우고 다시 누름) / 「빈 칸으로 두고 보내기」(⚠ 글자만 지우고 빈 칸으로).</li>
         <li>채운 내용을 드라이브 원본에도 저장합니다(고객에게 가는 판 = 원본).</li>
         <li>고객 방에 「○○에 서명을 부탁드립니다」 글과 <b>서명하기</b> 카드가 올라갑니다. 고객이 바로 안 읽으면 평소 글처럼 알림 문자가 갑니다. 수임계약서는 을 자리에 설정의 도장 그림이 찍힙니다.</li>
-        <li>세무사님 이음챗 화면에는 그 글 아래 작은 줄 「✍ ○○ 서명 기다림 · 요청 거두기」만 붙습니다. 고객 휴대폰에 카드가 어떻게 보이는지는 대화방 윗줄 <b>고객 화면</b>을 누르면 그대로 보입니다(「넥스 화면」으로 돌아옴).</li>
+        <li>세무사님 이음챗 화면에는 그 글 아래 작은 줄 「✍ ○○ 서명 기다림 · 요청 거두기」만 붙습니다. 고객 휴대폰에 카드가 어떻게 보이는지는 대화방 윗줄 <b>고객화면</b>을 누르면 그대로 보입니다(「넥스화면」으로 돌아옴).</li>
       </ol>
       <p><b>⑤ 고객 서명(휴대폰)</b> — 카드의 「서명하기」 → 생년월일 6자리 확인(고객관리에 주민번호가 있을 때) → 문서를 끝까지 보며 파란 점선 칸(빈 위임자 칸)을 아래 입력칸에 적고 → 「서명 쓰기」로 손가락 서명 → 동의 체크 → 「서명 보내기」. 빈 칸·서명·동의가 다 있어야 보내집니다.</p>
       <p><b>⑥ 서명본 받음</b> — 사건 「보고서」에 <b>…_서명본.pdf</b>(끝에 서명 기록 쪽, 앞 서명본은 덮어쓰지 않음) · 텔레그램 「서명본 받음」 알림 · 이음챗 화면 카드가 「서명본 받음 · 서명본 열기」로 · 고객 방에 「서명했습니다」 한 줄 · 사건 처리 기록.</p>
@@ -73325,17 +73825,19 @@ function bizAdjCalc(i) {
         <li><b>고객에게 저절로 나가는 글은 하나뿐</b>입니다 — 파일을 받고 10분 조용하면 「보내 주신 ○○ 잘 받았습니다」. 그사이 세무사님이 답하시면 나가지 않습니다.</li>
         <li><b>알림 문자</b>: 세무사님 글은 3분 뒤(더 쓰시면 묶어서) 글 앞머리와 함께 문자로 알립니다. 고객이 보고 있으면 안 보내고, 밤 9시~아침 8시 글은 아침에 보냅니다. 문자에 주소는 넣지 않습니다.</li>
         <li><b>이음챗에서 사건을 만들거나 이미 있는 사건에 이으려면</b>: 그 방 머리의 「사건생성」(진행 중인 사건이 이미 이어진 방에는 이 단추가 없습니다 — 같은 분의 다른 일은 작업관리 「새 사건」으로 만들고, 방 머리 사건 꼬리표로 고릅니다) → 세목·업무유형·기준일·의뢰 요약을 적고 「사건 만들기」. 새 문의 방이면 같은 창에서 고객관리에도 올립니다(같은 번호의 고객이 있으면 그분으로 고를 수 있음). 사건 없이 받아 둔 고객 파일이 있으면 사건을 만든 뒤 목록을 보여 드리고, 「확인」을 누르시면 그 사건 「제출자료」로 옮깁니다. 나머지(납세자·처리시한 등)는 작업관리 사건 카드에서 고칩니다. 그 고객에게 진행 중인 사건이 있으면(새 문의 방이면 고객관리의 같은 이름·같은 번호 분의 사건까지) 창을 여는 즉시 맨 위에 보이고, 「이 사건으로 잇기」·「받은 파일을 이 사건으로」로 새 사건 없이 이을 수 있습니다(고객관리에 「홍길동,김영희」처럼 여러 분을 한 줄에 적은 경우 그 가운데 한 분과 이름이 같으면, 이 분을 새 고객으로 올려 그 사건의 공동 의뢰인으로 잇습니다). 그래도 창 아래 「사건 만들기」를 누르시면 한 번 더 묻습니다(깜빡하고 같은 사건을 또 만들지 않게).</li>
-        <li><b>방 삭제</b>: 잘못 열리거나 겹친 방은 그 방을 연 채 이음챗 맨 위 「방 삭제」로 목록에서 없앱니다. 주고받은 글은 지우지 않고 고객 창구 시트의 「이음챗_지운방」·「이음챗_지운글」 탭으로 옮겨 둡니다. 받은 파일·사건·고객관리는 그대로입니다. 같은 휴대폰으로 다시 들어오면 휴대폰 확인부터 새로 하고 새 방이 생깁니다. 같은 분이 이름을 달리 적어 방이 둘이면 지우지 말고 「그 방과 합치기」를 누르세요.</li>
+        <li><b>방 삭제</b>: 잘못 열리거나 겹친 방은 그 방을 연 채 대화방 「⋯」(더보기) 안 「방삭제」로 목록에서 없앱니다. 주고받은 글은 지우지 않고 고객 창구 시트의 「이음챗_지운방」·「이음챗_지운글」 탭으로 옮겨 둡니다. 받은 파일·사건·고객관리는 그대로입니다. 같은 휴대폰으로 다시 들어오면 휴대폰 확인부터 새로 하고 새 방이 생깁니다. 같은 분이 이름을 달리 적어 방이 둘이면 지우지 말고 「그 방과 합치기」를 누르세요.</li>
+        <li><b>잘못 보낸 글 회수·대화 정리</b>(12-17): 말풍선을 마우스 오른쪽 단추로 누르면(휴대폰·태블릿은 길게 누르면) 차림표가 뜹니다. 세무사님 글·저절로 나간 글은 <b>회수</b> — 고객 화면에서도 읽었든 안 읽었든 흔적 없이 사라집니다(시트 「이음챗_지운글」 탭에는 남아 되살릴 수 있음). 고객 글은 <b>숨김</b> — 세무사님 화면·넥스·처리일지에서만 빠지고 고객 화면엔 그대로입니다(목록 위 「숨긴 고객 글 n개 보기」에서 「다시 보이기」). 여러 개는 대화방 「글정리」로 골라 한 번에. 누른 뒤 8초 동안 아래 띠의 「되돌리기」로 취소할 수 있습니다. 아직 안 나간 알림 문자는 남은 글로 고치거나 취소되지만, 이미 나간 문자는 되돌리지 못합니다. 서명 요청 글은 고객이 아직 서명하지 않았으면 요청도 함께 거두고, 이미 서명했으면 회수하지 않습니다.</li>
         <li><b>왼쪽 고객 목록을 숨기려면</b>: 이음챗 이름 옆 「«」를 누르면 목록이 숨고 대화방이 넓어집니다. 「»」를 누르면 다시 열립니다(이 기기에 기억). 휴대폰처럼 좁은 화면은 목록·대화방을 번갈아 보므로 이 단추가 없습니다.</li>
-        <li><b>방을 먼저 열려면</b>: 이음챗 화면 맨 위 「방 생성」(고객관리에서 찾거나 이름·휴대폰을 적음), 사건 화면 「고객 대화(이음챗)」 줄의 「○○ 방 열기」, 고객관리 카드의 「이음챗」 — 셋 다 같습니다. 그 고객 방이 이미 있으면 그 방이 열립니다. 고객은 홈페이지 이음챗에서 <b>같은 이름과 같은 번호</b>로 본인 확인을 하면 이 방으로 들어와 남겨 두신 글을 봅니다. 방을 열면 곧바로 그 번호로 「netax.kr/chat 에서 성함과 이 휴대폰 번호로 들어오시라」는 <b>안내 문자</b>가 갑니다(밤 9시~아침 8시면 아침 8시 뒤에). 고객이 들어오기 전에는 목록에 「아직 안 들어옴」이 붙고, 방 머리 「안내 문자」 단추에 보낸 때가 보이며 눌러 다시 보낼 수 있습니다. 그사이 쓰신 글은 들어오자마자 봅니다.</li>
+        <li><b>방을 먼저 열려면</b>: 이음챗 화면 맨 위 「방생성」(고객관리에서 찾거나 이름·휴대폰을 적음), 사건 화면 「고객 대화(이음챗)」 줄의 「○○ 방 열기」, 고객관리 카드의 「이음챗」 — 셋 다 같습니다. 그 고객 방이 이미 있으면 그 방이 열립니다. 고객은 홈페이지 이음챗에서 <b>같은 이름과 같은 번호</b>로 본인 확인을 하면 이 방으로 들어와 남겨 두신 글을 봅니다. 방을 열면 곧바로 그 번호로 「netax.kr/chat 에서 성함과 이 휴대폰 번호로 들어오시라」는 <b>안내 문자</b>가 갑니다(밤 9시~아침 8시면 아침 8시 뒤에). 고객이 들어오기 전에는 목록에 「아직 안 들어옴」이 붙고, 방 머리 「안내문자」 단추에 보낸 때가 보이며 눌러 다시 보낼 수 있습니다. 그사이 쓰신 글은 들어오자마자 봅니다.</li>
         <li><b>새 문의</b>: 고객관리에 없는 번호이거나, 번호는 같은데 이름을 달리 적고 들어온 분입니다. 「새 고객으로 올리기」(가족이면 그 사건의 공동 의뢰인으로 잇기) 또는 「이미 있는 고객 본인」. 같은 번호의 방·고객이 이미 있으면 그 줄에 알려 주고, 같은 분이면 「그 방과 합치기」·「그분으로 잇기」로 바로 합칩니다.</li>
         <li><b>본인 확인</b>: 번호만 맞아서는 그 방이 열리지 않고 <b>이름까지 맞아야</b> 열립니다(해지한 번호를 다른 사람이 받아도 지난 대화를 못 봅니다). 30일 동안 이음챗을 열지 않은 기기는 본인 확인을 다시 합니다.</li>
         <li><b>고객이 번호를 바꾸면</b>: 대화방 윗줄의 <b>번호</b>를 누릅니다 — 「고객이 알려 온 새 번호」를 더하고, 쓰지 않는 옛 번호는 「떼기」. 알림 문자는 마지막으로 확인(또는 더한) 번호로 갑니다. 고객관리의 전화번호는 바뀌지 않습니다.</li>
         <li><b>파일 보내기</b>: 📎 — 사건 폴더에서 고르거나 내 컴퓨터에서 올립니다. 고객은 열 때 생년월일 6자리를 한 번 확인합니다(고객관리에 주민번호가 있을 때).</li>
-        <li><b>대답 초안</b>: 대화방 윗줄 「대답 초안」 — 업무별 탭(공통·양도·증여·상속·세무조사·불복·경정·가족법인)으로 나뉘고, 그 고객 사건의 업무 탭이 먼저 열립니다. 「넣기」는 입력칸에 넣을 뿐이고 보내기는 직접 누르십니다. 처음에 업무별 「서류 안내」(의뢰서 구비서류)와 공통 인사말 몇 개가 들어 있습니다 — 「고침」으로 고치시거나 ✕로 지우시면 다시 생기지 않습니다.</li>
-        <li><b>서류 요청</b>: 대화방 윗줄 「서류 요청」 — 그 사건의 요청자료(서류 화면 증빙) 가운데 아직 확보하지 않은 것을 골라 「입력칸에 넣기」. 「○○ 님, 아래 서류를 준비해 주세요. 1. … 」 글이 들어가고, 고쳐서 보내십니다. 사건이 둘이면 사건부터 고릅니다.</li>
+        <li><b>고객이 파일을 여는 모양</b>(12-17): 고객 휴대폰 이음챗의 「열기」는 PDF·사진을 이음챗 화면 안에서 바로 보여 줍니다(휴대폰 PDF 앱이 없거나 기간이 끝나도 보임 · 쪽 넘김·크게 보기·「휴대폰에 저장」). 한글·엑셀 같은 파일만 휴대폰에 저장됩니다. 같은 이름 파일을 다시 보내시면 뒤의 것에 「수정 1」·「수정 2」가 붙고, 앞의 것은 흐리게 「지난 판 — 아래에 새 판이 있습니다」로 보입니다(세무사님 화면도 같음 · 드라이브 파일 이름은 그대로).</li>
+        <li><b>대답 초안</b>: 대화방 윗줄 「대답초안」 — 업무별 탭(공통·양도·증여·상속·세무조사·불복·경정·가족법인)으로 나뉘고, 그 고객 사건의 업무 탭이 먼저 열립니다. 「넣기」는 입력칸에 넣을 뿐이고 보내기는 직접 누르십니다. 처음에 업무별 「서류 안내」(의뢰서 구비서류)와 공통 인사말 몇 개가 들어 있습니다 — 「고침」으로 고치시거나 ✕로 지우시면 다시 생기지 않습니다.</li>
+        <li><b>서류 요청</b>: 대화방 윗줄 「서류요청」 — 그 사건의 요청자료(서류 화면 증빙) 가운데 아직 확보하지 않은 것을 골라 「입력칸에 넣기」. 「○○ 님, 아래 서류를 준비해 주세요. 1. … 」 글이 들어가고, 고쳐서 보내십니다. 사건이 둘이면 사건부터 고릅니다.</li>
         <li><b>받음 표시</b>: 이음챗으로 받은 서류의 종류가 요청자료 하나와 맞으면(예: 등기사항전부증명서 → 「등기부등본」) 서류 화면 요청자료에 <b>받음(이음챗 날짜)</b>이 붙습니다. 확보 완료는 보시고 「확보완료」를 누르십니다. 한 종류가 요청자료 둘과 맞으면(매매계약서 → 취득·양도) 붙이지 않습니다.</li>
-        <li><b>답 기다림</b>: 고객 글에 아직 답하지 않은 방은 「답 기다림 ○시간」이 붙습니다. 낮(8~21시)에 온 글은 3시간 지나도 답이 없으면 텔레그램으로 한 번 더 알려 드리고, 밤에 온 글은 아침 8시 브리핑 「오늘 할 일」에 나옵니다. 답하지 않아도 되는 글이면 「답 안 해도 됨」(고객에게는 아무것도 가지 않음).</li>
+        <li><b>답대기</b>: 고객 글에 아직 답하지 않은 방은 「답대기 ○시간」이 붙습니다(답을 보내시면 저절로 없어짐). 낮(8~21시)에 온 글은 3시간 지나도 답이 없으면 텔레그램으로 한 번 더 알려 드리고, 밤에 온 글은 아침 8시 브리핑 「오늘 할 일」에 나옵니다. 답하지 않아도 되는 글이면 그 표시 끝의 ✕(답장 생략 — 고객에게는 아무것도 가지 않음).</li>
         <li><b>처리일지에 저절로</b>: 사건에 이어진 대화는 서버가 5분마다 살펴, 대화 한 덩어리(30분 동안 글이 없으면 끝)를 처리일지 한 줄 「[이음챗 12-02 10:40~10:58] 고객: … / 세무사: …」로 남깁니다(앞 500자, 전문은 이음챗 방). 받은 파일 확인 글은 빼고, 따로 누를 단추는 없습니다.</li>
         <li><b>새 서류가 오면 넥스가 검토를 잇습니다</b>(12-02): 사건 「보고서」 폴더에 검토서(이름에 「검토서」가 든 글 파일)가 있는 진행 사건에 새 서류가 들어오면 — 이음챗으로 받든 폴더에 직접 넣든 — 마지막으로 들어온 것 뒤 10분 조용해지면(고객이 이어 보내면 첫 것부터 1시간에 한 번) 그동안 들어온 것을 모아 넥스가 한 번에 읽습니다. 검토서의 「확인 필요 사항」·받기로 한 증빙과 관련이 있으면 장부와 검토서를 그 서류로 달라지는 만큼 고치고(직전 판은 「_이전판」), 결과를 텔레그램 업무 주제와 그 사건 넥스 대화에 「📎 … 새 서류가 들어와 검토를 이었습니다」로 보고합니다. 넥스를 부르기 전에 GAS가 먼저 가릅니다(0원): 서류 종류가 받기로 한 증빙·열린 물음·검토서 「확인 필요 사항」과 맞거나 장부 물건의 소재지·세대원 이름이 서류에 나오면 「관련」(넥스가 검토를 이음), 글이 읽혔고 종류도 아는데 어느 것과도 안 겹치면 「무관」(넥스를 부르지 않고 그 사건 대화에 「GAS 새 서류 확인」 한 줄만, 텔레그램 없음 — 반영이 필요하면 시키시면 됩니다), 글을 못 읽었거나 종류를 모르면 넥스가 읽어 보고 정합니다. 납세자 본인 이름은 거의 모든 서류에 나오므로 겹침으로 치지 않습니다. 사건당 하루 4번까지이고, 세무사님이 먼저 넥스에게 시키셨으면 그 일이 끝난 뒤 넥스가 읽지 않은 서류만 봅니다. 끄려면 그 사건의 「넥스 미리 읽기 끔」(전체는 스크립트 속성 NF_FOLLOW_OFF = 1). 넥스가 그 사건 일을 하는 동안에는 뒤에서 도는 넥스 글(물음 풀기·미리 읽기·중요한 순간)이 끼어들지 않고 끝난 뒤에 붙습니다.</li>
         <li><b>이음챗 고객 글에도 반응합니다</b>(12-10): 사건에 이어진 고객 글(그 고객의 진행 사건이 하나이거나, 세무사님이 사건 꼬리표를 고르신 글)은 1분 틱이 사건 기록과 사건 장부 기록(「고객 · 이음챗 글」)에 올립니다. GAS가 먼저 가릅니다(0원) — 인사·「네」「감사합니다」 같은 짧은 대답·일정만 묻는 글은 기록만 하고 넥스를 깨우지 않고, 금액·날짜·주택·가족·거주 같은 사실이 있는 글은 서류와 같은 사건 시계(마지막 것 뒤 10분, 이어 들어오면 1시간)에 올라 — 검토서가 있으면 넥스가 검토를 잇고(장부에는 「고객 진술·잠정」), 검토서가 없으면 넥스 미리 읽기가 읽어 사건이 달라질 만하면 알립니다. 넥스는 고객에게 직접 답하지 않습니다. 하루 4번을 넘긴 것은 밤 검토서 갱신이 「바뀐 것」으로 받아 읽습니다. 다른 폴더에서 옮겨 넣은 파일도 드라이브 「바뀐 것 목록」으로 다음 틱에 잡힙니다.</li>
@@ -73345,8 +73847,9 @@ function bizAdjCalc(i) {
         <li><b>넥스가 답하는 중에도 따라갑니다(2026.12.08)</b>: 넥스가 답하는 중에 다른 대화방·사건으로 넘어가도 넥스 옆 창이 바로 따라갑니다. 하던 일은 뒤에서 끝까지 하고 답은 그 사건 대화에 들어갑니다(비용도 그대로 듭니다). 넥스 창 맨 위에 「⏳ ○○ — 넥스가 일하는 중」 표시가 뜨고, 끝나면 「✅ ○○ — 넥스 답이 왔습니다」로 바뀌며 알림이 한 줄 뜹니다 — 표시를 누르면 그 대화로 갑니다. 넘어간 대화에서 넥스에게 다른 일을 또 시킬 수 있습니다. 「먼저 무료로 확인 중(Gemini)」 단계 몇 초 동안만은 예전처럼 끝난 뒤에 따라갑니다.</li>
         <li><b>넥스에게 시키기</b>: 「홍길동 이음챗 뭐라고 했어?」·「답 초안 써 줘」·「상담 요약으로 정리해」 — 넥스는 대화를 읽고, 답 초안은 카드 [실행]으로 그 방 입력칸에 넣으며(보내기는 세무사님), 상담 요약은 카드 [실행]으로 사건 의뢰서 맨 앞 「상담기록(날짜 · 이음챗)」에 남깁니다. 넥스는 고객에게 직접 보내지 못합니다.</li>
         <li><b>서명 요청</b>: 보고서 탭에서 수임계약서·위임장을 「✍ 이음챗으로 서명 받기」로 보내면, 고객 휴대폰에는 「서명하기」 카드가, 세무사님 화면에는 그 글 아래 작은 줄이 붙습니다 — 서명 전에는 「요청 거두기」, 서명 뒤에는 「서명본 열기」(차례는 <a href="#help-esign">✍ 계약서·위임장 서명 받기</a>).</li>
-        <li><b>고객 화면</b>: 대화방 윗줄 「고객 화면」을 누르면 그 고객 휴대폰에 보이는 모양(휴대폰 폭·색·말풍선·서명 카드·파일 「열기」) 그대로 봅니다. 세무사님께만 보이는 줄(사건 꼬리표 등)은 빠지고, 보기만 하므로 쓰기·파일 보내기는 잠깁니다. 「넥스 화면」으로 돌아옵니다.</li>
-        <li>「QR 생성」은 마주 앉은 고객이 휴대폰으로 찍어 들어오게 합니다(열려 있는 동안 단추가 「QR 감추기」로 바뀌고, 그것을 누르면 닫힙니다).</li>
+        <li><b>고객 화면</b>: 대화방 「⋯」(더보기) 안 「고객화면」을 누르면 그 고객 휴대폰에 보이는 모양(휴대폰 폭·색·말풍선·서명 카드·파일 「열기」) 그대로 봅니다. 세무사님께만 보이는 줄(사건 꼬리표 등)은 빠지고, 보기만 하므로 쓰기·파일 보내기는 잠깁니다. 「넥스화면」으로 돌아옵니다.</li>
+        <li><b>대화방 단추</b>(12-17): 「사건생성」(사건이 이어지지 않은 방만)·「서류요청」·「대답초안」·「새창」·「고객화면」·「예약잡기」·「확인끊기」·「새로고침」·「방삭제」가 이 차례로 한 줄에 놓이고, 창이 좁아 줄에 다 들어가지 않으면 뒤에서부터 「⋯」(더보기) 안으로 들어갑니다(다 들어가면 「⋯」(더보기)는 보이지 않음). 「⋯」(더보기)는 마우스를 올리면 저절로 펼쳐지고, 휴대폰·태블릿에서는 누르면 펼쳐집니다. 「새로고침」은 거의 쓸 일이 없습니다 — 새 글은 저절로 들어오고, 인터넷이 끊겼다 이어졌거나 다른 화면에서 바꾼 사건·번호를 곧바로 보실 때만 누르십시오. 「새창」으로 연 창에는 대화와 이 단추들만 남고 맨 위 줄·메뉴·목록은 숨습니다.</li>
+        <li>「QR」은 마주 앉은 고객이 휴대폰으로 찍어 들어오게 합니다(열려 있는 동안 단추가 「QR감추기」로 바뀌고, 그것을 누르면 닫힙니다).</li>
       </ul>
     </section>
 
@@ -75334,16 +75837,17 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       // [2026.10.18 탭연결 15번] 열람관리(등록 칸에서 고른 사건)·보고서 모음(글감만들기·쇼츠에서 고른 보고서의 사건)도 따라간다
       if (v === 'reports'){ var rp = document.getElementById('repNewCase'); return rp ? rp.value : ''; }
       if (v === 'reporthub' && typeof window.rhScreenCaseId_ === 'function') return window.rhScreenCaseId_() || '';
-      // [2026-12-02 세무사님 「이음챗에서 특정고객의 방을 열면 왜 사이드바에서 그 사건으로 넥스창이 연결되지 않는가?」] 이음챗(11-30)을 이 목록에 넣지 않았었다 —
-      //  열린 방의 진행 사건이 하나면 그 사건, 둘 이상이면 꼬리표로 고른 사건(eumchat.html ecScreenCaseId_)
-      if (v === 'eumchat' && typeof window.ecScreenCaseId_ === 'function') return window.ecScreenCaseId_() || '';
+      // 이음챗 — 열린 방과 이어진 사건(eumchat.html ecScreenCaseId_: 방마다 기억한 사건 → 진행 → 다른 역할 → 보류·완료).
+      //  null = 「모름」(방을 닫음·목록·방 여는 중) — 넥스 대화를 그대로 둔다(일반 대화로 끌고 가지 않음)
+      if (v === 'eumchat' && typeof window.ecScreenCaseId_ === 'function'){ var ev = window.ecScreenCaseId_(); return ev === null ? null : (ev || ''); }
     } catch (e) {}
     return '';
   }
-  var nxAiSyncBusy_ = false, nxAiLastSyncedScreenCase_ = '';
+  var nxAiSyncBusy_ = false;
+  var nxAiPickScreen_ = undefined, nxAiWhyShown_ = ''; // [2026-12-17] 고르기 단추가 뜰 때의 화면 사건 · 이음챗 「이을 사건 없음」 알림을 방마다 한 번
   // [2026.11.14 세무사님 "1번은 권장대로"] 넥스 대화는 화면을 따라간다 — 화면이 잡은 사건이 있으면 그 사건 대화, 없으면(대시보드·고객·예약·수금·설정) 일반 대화.
   //  옆 창을 접어 두어도 맞춰 둔다. 넓은 넥스 화면(mode tab)은 들어오기 직전 대화 그대로(세무사님 "좁은 넥스탭에서 넓은 넥스탭으로 가면 당연히 사건연결 정보가 이어져야").
-  //  예외: 넥스가 답하는 중·사건 처리가 도는 중·고르실 단추가 떠 있는 동안은 바꾸지 않고, 끝난 뒤 다음 확인 때 맞춘다.
+  //  예외: 사건 처리가 도는 중은 바꾸지 않고(까닭 알림), 「골라 주세요」 단추가 떠 있으면 화면이 그 사건 그대로일 때만 기다린다.
   function nxAiWaitingPick_(){
     var last = Array.prototype.slice.call(document.querySelectorAll('#nxAiBody .nxai-msg')).pop();
     // [2026-12-03 세무사님 「모두 띄워둔 상태에서 왜 이음챗을 변경해도 넥스창이 따라오지 않는가?」] 전에는 마지막 답의 단추를 모두 세어
@@ -75368,18 +75872,66 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     (nxAiConvList || []).concat(nxAiWorkList || []).forEach(function(x){ var k = String(x.caseId || ''); if (k && ids.indexOf(k) !== -1 && String(x.updatedAt || '') > at){ at = String(x.updatedAt || ''); best = k; } });
     return best || ids[0];
   };
+  // [2026-12-17] 이음챗이 방을 사건과 이을 때 쓰는 넥스 사건 목록 — 그분(주 고객·공동 의뢰인·상속인)의 보류·완료 사건(보류 먼저, 그다음 의뢰일 최근).
+  //  목록을 아직 안 받았으면 한 번 받아 오고 이음챗 방 머리를 다시 그린다(그동안은 진행 사건만으로 잇는다)
+  var nxAiCaseCacheLoading_ = false;
+  function nxAiCasesNeed_(){
+    if (nxAiCaseCache || nxAiCaseCacheLoading_) return;
+    var tok = null; try { tok = sessionStorage.getItem('nxManageSessionToken'); } catch (e) {}
+    if (!tok) return;
+    nxAiCaseCacheLoading_ = true;
+    callGas('work_get_cases', {}).then(function(res){ nxAiCaseCache = (res && res.cases) || []; if (typeof window.ecNxRefresh_ === 'function') window.ecNxRefresh_(); })
+      .catch(function(){}).then(function(){ nxAiCaseCacheLoading_ = false; });
+  }
+  window.nxAiClientCases_ = function(clientId){
+    clientId = String(clientId || ''); if (!clientId) return [];
+    if (!nxAiCaseCache){ nxAiCasesNeed_(); return []; }
+    var mine = function(c){
+      if (String(c.고객ID || '') === clientId) return true;
+      var ov = (c.사건개요 && typeof c.사건개요 === 'object') ? c.사건개요 : {};
+      return ['고객추가ID목록', '상속인추가ID목록'].some(function(k){ return Array.isArray(ov[k]) && ov[k].map(String).indexOf(clientId) !== -1; }) || String(ov.상속인ID || '') === clientId;
+    };
+    var st = function(c){ return String(c.상태 || '').trim(); };
+    return nxAiCaseCache.filter(function(c){ return mine(c) && (st(c) === '보류' || st(c) === '완료') && !/^(가상|모의|시험)/.test(String(c.사건명 || c.고객명 || '')); })
+      .sort(function(a, b){ var ka = st(a) === '보류' ? 1 : 0, kb = st(b) === '보류' ? 1 : 0; if (ka !== kb) return kb - ka; return String(b.의뢰일 || '').localeCompare(String(a.의뢰일 || '')); })
+      .map(function(c){ return { id: String(c.id), name: String(c.사건명 || c.고객명 || ''), kind: st(c) === '보류' ? 'hold' : 'done' }; });
+  };
+  // 사건의 주 고객 — 넥스에서 보류·완료 사건을 고르셨을 때 이음챗이 그분 방을 찾는 데 쓴다
+  window.nxAiCaseClient_ = function(caseId){
+    if (!nxAiCaseCache){ nxAiCasesNeed_(); return ''; }
+    var c = nxAiCaseCache.filter(function(x){ return String(x.id) === String(caseId); })[0];
+    return c ? String(c.고객ID || '') : '';
+  };
   function nxAiSyncToScreenCase_(){
     if (nxAiMode !== 'side' || nxAiSyncBusy_ || nxAiGoBusy_ || !nxAiCanLeave_()) return; // [2026-12-08] 넥스가 답하는 중에도 따라간다(하던 일은 뒤에서)
-    if (nxAiEumShown_() && typeof window.ecRoomLoading_ === 'function' && window.ecRoomLoading_()) return; // [2026-12-03] 이음챗 방을 여는 중(사건을 아직 모름)이면 기다린다 — 그 사이 일반 대화로 갔다 오던 것
     // [2026.11.27 플립 보완 G3] 접는 폰 커버화면은 화면(요약·고객 카드)에 사건이 없어 여기서 늘 관리 대화로 되돌렸다 —
     //  커버화면의 넥스 대화는 맨 위 「지금 사건」 띠(고객 카드 사건 누르기·말로 「○○ 사건」·띠 누르기)로만 바뀐다(script.html nxCoverBandSync_)
     if (window.nxCover) return;
-    if (typeof nxAiCaseProcBusy_ === 'function' && nxAiCaseProcBusy_()) return;
+    if (typeof nxAiCaseProcBusy_ === 'function' && nxAiCaseProcBusy_()){
+      // [2026-12-17] 사건처리가 도는 동안은 대화를 바꾸지 않는다 — 화면 사건이 다르면 까닭을 한 번 알림(끝나면 저절로 따라감)
+      var bs = nxAiScreenCaseId_();
+      if (bs !== null && (bs || '') !== (nxAiConv.caseId || '') && nxAiWhyShown_ !== 'busy:' + bs){ nxAiWhyShown_ = 'busy:' + bs; nxAiToast_('넥스가 사건처리를 하는 중이라 대화를 그대로 둡니다 — 끝나면 지금 화면의 사건 대화로 따라갑니다.'); }
+      return;
+    }
     // [2026.10.14 긴급수정] 로그인 전에는 하지 않는다(로그인 창을 덮던 사고)
     var tok = null; try { tok = sessionStorage.getItem('nxManageSessionToken'); } catch (e) {}
     if (!tok) return;
-    var caseId = nxAiScreenCaseId_() || '';
-    if ((caseId === (nxAiConv.caseId || '') && (nxAiConv.id || nxAiConv.messages.length || nxAiConv._resolved)) || nxAiWaitingPick_()) return;
+    var sc = nxAiScreenCaseId_();
+    if (sc === null) return; // [2026-12-17] 화면이 「모름」 — 지금 대화 그대로
+    var caseId = sc || '';
+    if (caseId === (nxAiConv.caseId || '') && (nxAiConv.id || nxAiConv.messages.length || nxAiConv._resolved)){ nxAiPickScreen_ = undefined; return; }
+    // [2026-12-17 세무사님 「왜 이음챗과 넥스창 자동연결이 자꾸 끊기나?」] 「골라 주세요」 단추가 남아 있으면 전에는 고르실 때까지 따라가기가 통째로 멈췄다 —
+    //  단추가 뜰 때의 화면 사건을 기억해 두고, 화면이 그대로면 기다리고, 세무사님이 다른 방·사건으로 옮기시면 따라간다(단추는 그 대화에 남아 돌아오면 그대로 누를 수 있음)
+    if (nxAiWaitingPick_()){
+      if (nxAiPickScreen_ === undefined) nxAiPickScreen_ = caseId;
+      if (caseId === nxAiPickScreen_) return;
+    }
+    nxAiPickScreen_ = undefined;
+    // 이음챗 방이 이을 사건이 없어 일반 대화로 갈 때 — 까닭을 방마다 한 번 알림
+    if (!caseId && nxAiEumShown_() && typeof window.ecNxWhy_ === 'function'){
+      var why = window.ecNxWhy_(), wk = why;
+      if (why && wk !== nxAiWhyShown_){ nxAiWhyShown_ = wk; nxAiToast_(why); }
+    }
     nxAiSyncBusy_ = true; nxAiFromScreen_ = true;
     nxAiGoConv_(caseId).catch(function(){}).then(function(){ nxAiSyncBusy_ = false; nxAiFromScreen_ = false; });
   }
