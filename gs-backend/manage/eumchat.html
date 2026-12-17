@@ -25,6 +25,9 @@
      목록이 펼쳐져 있으면 맨 위 줄은 목록 칸 폭(300)만 쓴다 — 「이음챗 방생성 QR …… «」. 오른쪽 대화방 칸은 맨 위까지 올라가(이름 줄·단추 줄이 화면 맨 위) 대화 칸이 그만큼 길어진다.
      목록을 접거나 좁은 화면·새창은 예전대로(맨 위 줄이 화면 폭 전체). */
   #view-eumchat:has(.ec-wrap:not(.narrow):not(.list-hidden)) .ec-head{ width:300px; z-index:3; border-right:1px solid var(--line); }
+  /* [2026-12-17] 세무사님 「방생성과 QR을 목록숨기기버튼에 붙이라고 했잖아」 — 방생성·QR을 오른쪽으로 밀어 « 바로 왼쪽에 붙인다(« 자리 8+30 + 단추 사이 6 = 44px 비움) */
+  #view-eumchat:has(.ec-wrap:not(.narrow):not(.list-hidden)) .ec-head{ padding-right:44px !important; }
+  #view-eumchat:has(.ec-wrap:not(.narrow):not(.list-hidden)) #ecOpenBtn{ margin-left:auto; }
   #view-eumchat:has(.ec-wrap:not(.narrow):not(.list-hidden)) .ec-wrap{ top:0; }
   #view-eumchat:has(.ec-wrap:not(.narrow):not(.list-hidden)) .ec-rooms{ margin-top:52px; }   /* 맨 위 줄 높이(최소 52)만큼 목록을 내림 */
   /* [2026-12-17] 세무사님 「그리고 그 자리에 고객명 전화번호 하단버튼들이 자리해야 한다」 — 대화방 머리(고객명·전화번호·단추)가 왼쪽 「이음챗 방생성 QR «」 줄과 같은 높이(52)의 한 줄로 나란히 서게 */
