@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-17 07:50 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-17 07:57 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -69755,7 +69755,14 @@ function bizAdjCalc(i) {
   function ecMoreClose_(){ var p = ecEl_('ecMorePop'), b = ecEl_('ecMore'); if (p) p.hidden = true; if (b) b.classList.remove('on'); }
   function ecMoreBind_(){
     var b = ecEl_('ecMore'), p = ecEl_('ecMorePop'); if (!b || !p) return;
-    b.addEventListener('click', function(e){ e.stopPropagation(); if (!p.hidden) { ecMoreClose_(); return; } p.style.left = b.offsetLeft + 'px'; p.style.top = (b.offsetTop + b.offsetHeight + 4) + 'px'; p.hidden = false; var over = p.offsetLeft + p.offsetWidth - p.parentNode.clientWidth + 8; if (over > 0) p.style.left = Math.max(4, b.offsetLeft - over) + 'px'; b.classList.add('on'); });
+    // [2026-12-17] 세무사님 「더보기단추는 클릭하지 않아도 저절로 펼쳐져야 하지 않나?」 — 마우스를 올리면 펼치고, 단추·펼친 창에서 마우스가 나가면 잠시 뒤 접는다.
+    //   손가락(휴대폰·태블릿)은 올림이 없어 지금처럼 누르면 펼친다. 올려서 펼친 것은 눌러도 접지 않는다(마우스가 나가면 접힘).
+    var open = function(){ p.style.left = b.offsetLeft + 'px'; p.style.top = (b.offsetTop + b.offsetHeight + 4) + 'px'; p.hidden = false; var over = p.offsetLeft + p.offsetWidth - p.parentNode.clientWidth + 8; if (over > 0) p.style.left = Math.max(4, b.offsetLeft - over) + 'px'; b.classList.add('on'); };
+    var hov = 0, shut = null, hold = function(){ clearTimeout(shut); };
+    var enter = function(e){ if (e.pointerType !== 'mouse') return; hold(); if (p.hidden) { open(); hov = 1; } };
+    var leave = function(e){ if (e.pointerType !== 'mouse') return; hold(); shut = setTimeout(function(){ if (!p.hidden && !b.matches(':hover') && !p.matches(':hover')) ecMoreClose_(); }, 300); };
+    b.addEventListener('pointerenter', enter); b.addEventListener('pointerleave', leave); p.addEventListener('pointerenter', hold); p.addEventListener('pointerleave', leave);
+    b.addEventListener('click', function(e){ e.stopPropagation(); if (!p.hidden) { if (hov) return; ecMoreClose_(); return; } hov = 0; open(); });
     p.addEventListener('click', function(e){ if (e.target.closest('button')) ecMoreClose_(); });
     if (!EC_.moreDoc_) { EC_.moreDoc_ = 1; document.addEventListener('click', function(e){ var q = ecEl_('ecMorePop'); if (q && !q.hidden && !q.contains(e.target)) ecMoreClose_(); }); document.addEventListener('keydown', function(e){ if (e.key === 'Escape') ecMoreClose_(); }); }
   }
@@ -73586,7 +73593,7 @@ function bizAdjCalc(i) {
         <li><b>넥스에게 시키기</b>: 「홍길동 이음챗 뭐라고 했어?」·「답 초안 써 줘」·「상담 요약으로 정리해」 — 넥스는 대화를 읽고, 답 초안은 카드 [실행]으로 그 방 입력칸에 넣으며(보내기는 세무사님), 상담 요약은 카드 [실행]으로 사건 의뢰서 맨 앞 「상담기록(날짜 · 이음챗)」에 남깁니다. 넥스는 고객에게 직접 보내지 못합니다.</li>
         <li><b>서명 요청</b>: 보고서 탭에서 수임계약서·위임장을 「✍ 이음챗으로 서명 받기」로 보내면, 고객 휴대폰에는 「서명하기」 카드가, 세무사님 화면에는 그 글 아래 작은 줄이 붙습니다 — 서명 전에는 「요청 거두기」, 서명 뒤에는 「서명본 열기」(차례는 <a href="#help-esign">✍ 계약서·위임장 서명 받기</a>).</li>
         <li><b>고객 화면</b>: 대화방 「더보기」 안 「고객화면」을 누르면 그 고객 휴대폰에 보이는 모양(휴대폰 폭·색·말풍선·서명 카드·파일 「열기」) 그대로 봅니다. 세무사님께만 보이는 줄(사건 꼬리표 등)은 빠지고, 보기만 하므로 쓰기·파일 보내기는 잠깁니다. 「넥스화면」으로 돌아옵니다.</li>
-        <li><b>대화방 단추</b>(12-17): 「사건생성」(사건이 이어지지 않은 방만)·「서류요청」·「대답초안」·「새창」·「고객화면」·「예약잡기」·「확인끊기」·「새로고침」·「방삭제」가 이 차례로 한 줄에 놓이고, 창이 좁아 줄에 다 들어가지 않으면 뒤에서부터 「더보기」 안으로 들어갑니다(다 들어가면 「더보기」는 보이지 않음). 「새로고침」은 거의 쓸 일이 없습니다 — 새 글은 저절로 들어오고, 인터넷이 끊겼다 이어졌거나 다른 화면에서 바꾼 사건·번호를 곧바로 보실 때만 누르십시오. 「새창」으로 연 창에는 대화와 이 단추들만 남고 맨 위 줄·메뉴·목록은 숨습니다.</li>
+        <li><b>대화방 단추</b>(12-17): 「사건생성」(사건이 이어지지 않은 방만)·「서류요청」·「대답초안」·「새창」·「고객화면」·「예약잡기」·「확인끊기」·「새로고침」·「방삭제」가 이 차례로 한 줄에 놓이고, 창이 좁아 줄에 다 들어가지 않으면 뒤에서부터 「더보기」 안으로 들어갑니다(다 들어가면 「더보기」는 보이지 않음). 「더보기」는 마우스를 올리면 저절로 펼쳐지고, 휴대폰·태블릿에서는 누르면 펼쳐집니다. 「새로고침」은 거의 쓸 일이 없습니다 — 새 글은 저절로 들어오고, 인터넷이 끊겼다 이어졌거나 다른 화면에서 바꾼 사건·번호를 곧바로 보실 때만 누르십시오. 「새창」으로 연 창에는 대화와 이 단추들만 남고 맨 위 줄·메뉴·목록은 숨습니다.</li>
         <li>「QR」은 마주 앉은 고객이 휴대폰으로 찍어 들어오게 합니다(열려 있는 동안 단추가 「QR감추기」로 바뀌고, 그것을 누르면 닫힙니다).</li>
       </ul>
     </section>

@@ -844,7 +844,14 @@
   function ecMoreClose_(){ var p = ecEl_('ecMorePop'), b = ecEl_('ecMore'); if (p) p.hidden = true; if (b) b.classList.remove('on'); }
   function ecMoreBind_(){
     var b = ecEl_('ecMore'), p = ecEl_('ecMorePop'); if (!b || !p) return;
-    b.addEventListener('click', function(e){ e.stopPropagation(); if (!p.hidden) { ecMoreClose_(); return; } p.style.left = b.offsetLeft + 'px'; p.style.top = (b.offsetTop + b.offsetHeight + 4) + 'px'; p.hidden = false; var over = p.offsetLeft + p.offsetWidth - p.parentNode.clientWidth + 8; if (over > 0) p.style.left = Math.max(4, b.offsetLeft - over) + 'px'; b.classList.add('on'); });
+    // [2026-12-17] 세무사님 「더보기단추는 클릭하지 않아도 저절로 펼쳐져야 하지 않나?」 — 마우스를 올리면 펼치고, 단추·펼친 창에서 마우스가 나가면 잠시 뒤 접는다.
+    //   손가락(휴대폰·태블릿)은 올림이 없어 지금처럼 누르면 펼친다. 올려서 펼친 것은 눌러도 접지 않는다(마우스가 나가면 접힘).
+    var open = function(){ p.style.left = b.offsetLeft + 'px'; p.style.top = (b.offsetTop + b.offsetHeight + 4) + 'px'; p.hidden = false; var over = p.offsetLeft + p.offsetWidth - p.parentNode.clientWidth + 8; if (over > 0) p.style.left = Math.max(4, b.offsetLeft - over) + 'px'; b.classList.add('on'); };
+    var hov = 0, shut = null, hold = function(){ clearTimeout(shut); };
+    var enter = function(e){ if (e.pointerType !== 'mouse') return; hold(); if (p.hidden) { open(); hov = 1; } };
+    var leave = function(e){ if (e.pointerType !== 'mouse') return; hold(); shut = setTimeout(function(){ if (!p.hidden && !b.matches(':hover') && !p.matches(':hover')) ecMoreClose_(); }, 300); };
+    b.addEventListener('pointerenter', enter); b.addEventListener('pointerleave', leave); p.addEventListener('pointerenter', hold); p.addEventListener('pointerleave', leave);
+    b.addEventListener('click', function(e){ e.stopPropagation(); if (!p.hidden) { if (hov) return; ecMoreClose_(); return; } hov = 0; open(); });
     p.addEventListener('click', function(e){ if (e.target.closest('button')) ecMoreClose_(); });
     if (!EC_.moreDoc_) { EC_.moreDoc_ = 1; document.addEventListener('click', function(e){ var q = ecEl_('ecMorePop'); if (q && !q.hidden && !q.contains(e.target)) ecMoreClose_(); }); document.addEventListener('keydown', function(e){ if (e.key === 'Escape') ecMoreClose_(); }); }
   }
