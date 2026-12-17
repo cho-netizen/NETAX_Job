@@ -337,6 +337,12 @@ function tg_handleUpdate_(u) {
       if (w && w.success) tg_convNote_(memo.caseId, memo.name, '메모 ' + memo.text, done);
       return { memo: w && w.success ? 'saved' : 'fail' };
     }
+    if (parts[0] === 'el') { // [2026-12-17] 이음챗 새 문의 방 — 같은 이름 고객 「이 사건으로 잇기」/「잇지 않음」(EumChat.js eumTgNameLink_)
+      var lr = typeof eumTgNameLink_ === 'function' ? eumTgNameLink_(parts[1], parts[2]) : { ok: false, text: '이음챗이 없습니다' };
+      tg_api_('answerCallbackQuery', { callback_query_id: cq.id, text: lr.text, show_alert: !lr.ok });
+      if (lr.ok) tg_api_('editMessageText', { chat_id: chat, message_id: cq.message.message_id, text: tg_filter_(String(cq.message.text || '') + '\n✅ ' + lr.text), reply_markup: { inline_keyboard: [] } });
+      return { eum: lr.ok };
+    }
     if (parts[0] === 'ec') { // [2026-11-30 이음챗] 「어느 사건입니까?」 단추 — 받은 자리에 둔 고객 파일을 고른 사건의 제출자료로
       var er = typeof eumTgPick_ === 'function' ? eumTgPick_(parts[1], parts[2]) : { ok: false, text: '이음챗이 없습니다' };
       tg_api_('answerCallbackQuery', { callback_query_id: cq.id, text: er.text, show_alert: !er.ok });
@@ -915,6 +921,12 @@ function tge_handleUpdate_(u) {
   if (u.callback_query) {
     var cq = u.callback_query, parts = String(cq.data || '').split('|');
     if (!tge_isOwner_(cq.message && cq.message.chat && cq.message.chat.id, cq.from && cq.from.id)) { tge_api_('answerCallbackQuery', { callback_query_id: cq.id }); return { ignored: true }; }
+    if (parts[0] === 'el') { // [2026-12-17] 새 문의 방 — 같은 이름 고객 「이 사건으로 잇기」/「잇지 않음」
+      var lr = typeof eumTgNameLink_ === 'function' ? eumTgNameLink_(parts[1], parts[2]) : { ok: false, text: '이음챗이 없습니다' };
+      tge_api_('answerCallbackQuery', { callback_query_id: cq.id, text: lr.text, show_alert: !lr.ok });
+      if (lr.ok) tge_api_('editMessageText', { chat_id: chat, message_id: cq.message.message_id, text: tg_filter_(String(cq.message.text || '') + '\n✅ ' + lr.text), reply_markup: { inline_keyboard: [] } });
+      return { eum: lr.ok };
+    }
     if (parts[0] === 'ec') { // 「어느 사건입니까?」
       var er = typeof eumTgPick_ === 'function' ? eumTgPick_(parts[1], parts[2]) : { ok: false, text: '이음챗이 없습니다' };
       tge_api_('answerCallbackQuery', { callback_query_id: cq.id, text: er.text, show_alert: !er.ok });
