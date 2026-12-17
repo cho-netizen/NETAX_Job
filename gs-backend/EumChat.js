@@ -920,7 +920,68 @@ function eumCaseTick_(force) {
   P.setProperty(EUM_CASE_TICK_PROP_, String(now));
   var all = eumCases_(), out = { sync: eumCaseSync_(all) };
   if (typeof eumLogTick_ === 'function') out.log = eumLogTick_(all);
+  try { out.ask = eumNameAskTick_(all); } catch (e) { try { console.error('이음챗 같은 이름 잇기 여쭘(틱): ' + (e && e.message || e)); } catch (e2) {} }
   return out;
+}
+// [2026-12-17 세무사님 「왜 ○○○ 사건이 이음챗과 넥스창이 자동연결되지 않나?」 → 권장 (나) 「권커푸배」]
+//   고객이 스스로 들어온 방은 고객관리에 그 휴대폰 번호가 적혀 있어야 저절로 이어진다 — 번호 칸이 비어 있으면 늘 「새 문의」 방이 되고,
+//   방에 이어진 사건이 없으니 넥스 창·이음챗이 서로 따라가지 못했다(12-16 고침은 「사건 만들기」 창 안에만 「이 사건으로 잇기」를 보였음).
+//   그래서 그런 방이 생기면 같은 이름(같은 번호·사건 이름 속 이름 포함, eumNameCands_) 고객과 그분 진행 사건을 텔레그램으로 알려 드리고,
+//   세무사님이 단추를 누르셔야 잇는다(저절로 잇지 않음 — 동명이인). 한 방에 한 번만 여쭘. 「잇지 않음」을 누르시면 다시 묻지 않는다.
+//   세무사님이 직접 여신 방(byT)은 방을 열 때 이미 고르셨으므로 묻지 않는다. 후보가 없던 방은 6시간 뒤 다시 본다(그사이 사건이 생길 수 있음).
+var EUM_NL_RECHECK_MS_ = 6 * 3600000, EUM_NL_ACTIVE_MS_ = 30 * 86400000;
+function eumNameAskOpts_(room, all) {
+  var cands = eumNameCands_(room, all, 4) || [], opts = [];
+  cands.forEach(function (c) {
+    if (c.cases.length) c.cases.slice(0, 3).forEach(function (k) { opts.push({ c: String(c.clientId || ''), k: String(k.id), n: String(k.name || ''), p: c.part ? 1 : 0, who: String(c.name || ''), why: String(c.why || '') }); });
+    else if (!c.part && c.clientId) opts.push({ c: String(c.clientId), k: '', n: '', p: 0, who: String(c.name || ''), why: String(c.why || '') });
+  });
+  return opts.slice(0, 5);
+}
+function eumNameAskTick_(all) {
+  if (typeof tg_ready_ !== 'function' || !tg_ready_()) return { n: 0, tg: false };
+  var R = eumRows_(EUM_R_, EUM_RH_), now = eumNow_(), sent = 0, seen = 0;
+  R.rows.forEach(function (r) {
+    if (r.고객ID || sent >= 3) return;
+    var m = eumRoomMemo_(r);
+    if (m.byT || m.nlNo || (m.nlAsk && (m.nlAsk.opts || []).length)) return;
+    if (m.nlAsk && now - Number(m.nlAsk.at || 0) < EUM_NL_RECHECK_MS_) return;
+    if (now - Number(r.마지막때 || r.만든때 || 0) > EUM_NL_ACTIVE_MS_) return; // 한 달 넘게 조용한 옛 방은 건드리지 않는다
+    seen++;
+    var opts = eumNameAskOpts_(r, all || eumCases_());
+    if (opts.length) {
+      var res = eumNameAskSend_(r, opts); if (!res || !res.ok) return; // 못 보냈으면 표시하지 않고 다음 틱에 다시
+      sent++;
+    }
+    withLockStrict_(8000, function () { var y = eumRoom_(r.pid); if (!y || y.room.고객ID) return; var mm = eumRoomMemo_(y.room); mm.nlAsk = { at: now, opts: opts }; y.room.메모 = JSON.stringify(mm); eumPut_(y.sh, EUM_RH_, y.room); });
+  });
+  return { n: sent, seen: seen };
+}
+function eumNameAskSend_(room, opts) {
+  var head = '🔗 ' + room.이름 + ' (새 문의 ' + eumPhoneMask_(eumRoomCur_(room)) + ')';
+  var who = opts[0].who, why = opts[0].why;
+  var body = '고객관리에 이 번호가 없어 아직 고객·사건과 이어지지 않은 방입니다 — 그래서 넥스 창과 이음챗이 서로 따라가지 않습니다.\n' +
+    '고객관리 「' + who + '」 님(' + why + ')과 같은 분이면 아래에서 누르세요. 이으면 이 번호가 고객관리에 적히고, 받아 둔 글·파일이 그 사건으로 옮겨집니다.';
+  var buttons = opts.map(function (o, i) { return [{ text: (o.n ? '「' + o.n + '」로 잇기' : o.who + ' 님으로 잇기').slice(0, 40), data: 'el|' + room.pid + '|' + i }]; });
+  buttons.push([{ text: '다른 분 — 잇지 않음', data: 'el|' + room.pid + '|x' }]);
+  buttons.push([eumOpenBtn_(room, [])]);
+  return eumTgSend_(room, [], head, body, { merge: false, buttons: buttons });
+}
+// 텔레그램 단추 — 넥스 봇·이음챗 봇 받는 길이 부른다(Telegram.js 'el'). 화면 「이 사건으로 잇기」와 같은 서버 길(eumAdmLink_ → eumAdmAdopt_)
+function eumTgNameLink_(pid, idx) {
+  var x = eumRoom_(String(pid || '')); if (!x) return { ok: false, text: '그 대화방을 찾지 못했습니다' };
+  if (idx === 'x') {
+    withLockStrict_(8000, function () { var y = eumRoom_(pid); if (!y) return; var mm = eumRoomMemo_(y.room); mm.nlNo = 1; y.room.메모 = JSON.stringify(mm); eumPut_(y.sh, EUM_RH_, y.room); });
+    return { ok: true, text: '잇지 않고 새 문의로 둡니다 — 다시 묻지 않습니다' };
+  }
+  if (x.room.고객ID) return { ok: false, text: '이 방은 이미 고객과 이어져 있습니다' };
+  var o = ((eumRoomMemo_(x.room).nlAsk || {}).opts || [])[Number(idx)];
+  if (!o) return { ok: false, text: '지난 단추입니다 — 넥스 이음챗 화면에서 이어 주세요' };
+  var r = o.p ? eumAdmLink_({ pid: pid, mode: 'new', name: x.room.이름, caseId: o.k }) : eumAdmLink_({ pid: pid, mode: 'same', clientId: o.c });
+  if (!r || !r.success) return { ok: false, text: (r && r.error) || '잇지 못했습니다' };
+  var moved = Number(r.moved || 0) || 0;
+  if (o.k) { try { var ad = eumAdmAdopt_({ pid: r.pid || pid, caseId: o.k }); if (ad && ad.success) moved += Number(ad.moved || 0) || 0; } catch (e) {} }
+  return { ok: true, text: (o.n ? '「' + o.n + '」 사건으로 이었습니다' : o.who + ' 님으로 이었습니다') + (moved ? ' — 파일 ' + moved + '개 옮김' : '') };
 }
 // 「사건 만들기」 창을 열 때 — 이미 있는 사건을 먼저 보여 드린다(세무사님 「이미 사건이 만들어져 있는 것을 깜빡하고 클릭하면 어찌되느냐고?」 — 겹친 사건 막기)
 //   own: 이 방 고객의 진행 중 사건 / cand: 새 문의 방이면 고객관리에서 같은 이름이나 같은 번호인 분과 그분의 진행 중 사건

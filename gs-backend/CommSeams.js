@@ -496,6 +496,17 @@ function commSeamList_() {
       if ([eumCaseSync_, eumLogTick_, eumNexCaseHint_].some(function (f) { var t = String(f); return t.indexOf('booking_sendSMS') !== -1 || t.indexOf('UrlFetchApp') !== -1 || t.indexOf('nxChatRound_') !== -1; })) return '사건 잇기·처리일지·한 줄 길이 문자·바깥 서비스·넥스(AI)를 부름 — GAS만·0원이어야 함';
       return '';
     } },
+    // [2026-12-17] 세무사님 「왜 ○○○ 사건이 이음챗과 넥스창이 자동연결되지 않나?」 → 권장 (나) 「권커푸배」 — 고객관리에 번호가 없어 「새 문의」가 된 방을
+    //   같은 이름 고객·사건과 텔레그램 단추로 잇는다(저절로 잇지 않음)
+    { 길: '이음챗 새 문의 방 ↔ 같은 이름 고객 사건(텔레그램 「이 사건으로 잇기」 → 넥스 창·이음챗이 서로 따라감)', fn: function () {
+      if (typeof eumNameAskTick_ !== 'function' || typeof eumTgNameLink_ !== 'function') return 'EumChat.js 새 판이 이 서버에 없음(clasp push 필요)';
+      if (String(eumCaseTick_).indexOf('eumNameAskTick_') === -1) return '5분 틱이 새 문의 방을 같은 이름 고객과 견주지 않음 — 번호 없는 고객이 들어오면 사건과 안 이어짐';
+      if (String(eumNameAskTick_).indexOf('byT') === -1 || String(eumNameAskTick_).indexOf('nlNo') === -1) return '세무사님이 직접 여신 방·「잇지 않음」 하신 방에도 또 물음';
+      if (String(eumNameAskTick_).indexOf('eumAdmLink_') !== -1) return '같은 이름만으로 저절로 이음 — 동명이인이 잘못 이어질 수 있음(세무사님 단추로만)';
+      if (String(tg_handleUpdate_).indexOf('eumTgNameLink_') === -1 || String(tge_handleUpdate_).indexOf('eumTgNameLink_') === -1) return '넥스 봇·이음챗 봇이 「이 사건으로 잇기」 단추를 받지 않음';
+      if (String(eumTgNameLink_).indexOf('eumAdmLink_') === -1) return '단추가 화면 「이 사건으로 잇기」와 다른 길로 잇는다';
+      return '';
+    } },
     // [2026-12-02] 세무사님 「받은 파일을 반영하여 검토하라고 했는데 뭘 이렇게 헤메고 있나?」 → 「철저히 분석하여 조치하라 … 관련된 파일이 들어오면 자동으로 넥스가 검토를 이어서 하고 결과를 텔레그람으로 보고」
     { 길: '새 서류 ↔ 넥스 이어 하기(보관 폴더 사본은 안 깨움·뒤 일에 사건 형편·넥스가 일하는 동안 뒤 일 미룸·검토서 작성 중이면 저절로 이어 텔레그램 보고)', fn: function () {
       if (typeof nfRun_ !== 'function' || typeof nfNote_ !== 'function' || typeof nfBgContext_ !== 'function' || typeof nfChatBusy_ !== 'function') return 'NexFollow.js가 이 판에 없음(clasp push 필요)';
