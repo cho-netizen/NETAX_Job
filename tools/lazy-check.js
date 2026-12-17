@@ -140,6 +140,20 @@ if (ON.caseproc) {
   // 남긴 1분 틱 길은 job 서버에 그대로(대리 아님)
   ok(['cpPrereadTick', 'cpWatchTick_', 'cpFlowQueueRun_', 'caseProcLoad_', 'caseProcNow_'].every((n) => typeof A[n] === 'function' && (A.LAZY_NAMES_.caseproc || []).indexOf(n) < 0), '⑤ 1분 틱이 매번 부르는 함수·작은 도우미는 job 서버에 그대로');
 }
+// [12-17 배포 직후 점검에서 찾음] 묶음 안에만 있는 값을 묶음 밖(올림 파일)·다른 묶음이 쓰면 그 자리에서 「is not defined」 —
+//  묶음끼리는 서로의 이름을 못 봄(이음매 점검표(③)가 ⑥의 YDK_SERVER_URL_·TXR_FORMS_를 못 찾았음). 한 줄에 여럿 선언한 값까지 본다.
+{
+  const jsMods = Object.keys(ON).filter((m) => m !== 'engine');
+  const T = {}; jsMods.forEach((m) => { T[m] = A.lazyText_(m); });
+  const pushTxt = pushJs.map((f) => fs.readFileSync(path.join(GS, f), 'utf8')).join('\n');
+  const esc = (n) => n.replace(/\$/g, '\\$');
+  const valNames = (t) => { const out = new Set(); t.split('\n').forEach((l) => { const m = /^(var|const|let)\s+(.*)/.exec(l); if (!m) return; const re = /(?:^|,)\s*([A-Za-z_$][\w$]*)\s*=/g; let x; while ((x = re.exec(m[2].split(';')[0]))) out.add(x[1]); }); return out; };
+  jsMods.forEach((m) => {
+    const outside = pushTxt + '\n' + jsMods.filter((o) => o !== m).map((o) => T[o]).join('\n');
+    const bad = [...valNames(T[m])].filter((n) => new RegExp('(^|[^\\w$.])' + esc(n) + '(?![\\w$])').test(outside));
+    ok(!bad.length, '묶음 「' + m + '」 안에만 있는 값을 밖·다른 묶음이 쓰지 않음' + (bad.length ? ' — ' + bad.join(', ') : ''));
+  });
+}
 // 모든 묶음 — 받아와 풀리고 대리 이름이 모두 진짜 함수로 있음
 const chk = A.lazyCheck_();
 ok(chk.length === Object.keys(ON).length && chk.every((x) => x.ok), '모든 묶음 점검 ' + J(chk.map((x) => x.mod + (x.ok ? '✓' : '✗' + (x.오류 || x.없는이름)))));

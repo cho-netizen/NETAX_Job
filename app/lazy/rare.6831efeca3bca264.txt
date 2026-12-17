@@ -1,18 +1,5 @@
 (function () {
 // ── YdkJob.js ──
-// ============================================================
-// [2026-12-11] 넥스 도구 「양도코리아」 — job 서버 쪽 대리(가벼움). 몸은 양도코리아 서버(gs-ydk/Ydk.js).
-// 세무사님 12-11 「양도코리아관련하여 허락한다」 → 「별도서버에 구축하라」(세무관청 서버 gs-gov 와 따로).
-//  · ydk_nex_(input) — 넥스 도구 yangdo_korea. 넥스가 양도코리아를 부림(12-15 세무사님 「모두 알아서 해야 하는데」·「을지문덕 사건 처리하면서
-//    양도코리아로 신고하라 라고 하면 임무 완수를 할 수 있나?」 → 「맞다」): status · windows · read · children · uia · start
-//    · open(글자 누르기)·tap(자리 누르기)·fill(칸 이름으로 값)·type·pick(고르기)·key·close·esc·scroll.
-//    마감·전자신고 파일·지우기·백업/복원·업데이트는 넥스가 바로 못 누름 → job_propose_action yangdo_press 카드 → 세무사님 [실행] → ydk_pressApproved_.
-//    일감을 양도코리아 서버에 걸고(ydk_put_) PC 손 프로그램이 가져가 한 결과를 기다린다(ydk_wait_, 40초씩 4번까지).
-//  · ydkLinkEntry_ — 양도코리아 서버 → job 서버 { action:'__ydklink', op:'verify' }: 연결 열쇠 확인만(되묻는 함수 없음)
-// 비밀번호·인증서 칸에는 넣지 않는다(파일 비밀번호·인증서 암호는 세무사님). 주민번호는 서류로 확인된 장부 값일 때만(12-15 「맞다」 — 넥스 지시문).
-// ============================================================
-var YDK_SERVER_URL_ = 'https://script.google.com/macros/s/AKfycbxsrnDBpsN4F-HZwrqM93GWjxcQS40aZP8gWD3M_KwALA0VXjwhiV6ufwmW8RgdPMs2/exec'; // 양도코리아 서버 웹 앱 주소(/exec) — 세무사님 편집기 첫 배포 뒤 채움(gs-ydk/server-url.txt와 같게)
-
 function ydkLinkKey_() {
   var P = PropertiesService.getScriptProperties(), k = P.getProperty('YDK_LINK_KEY');
   if (!k) { k = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, ''); P.setProperty('YDK_LINK_KEY', k); }
@@ -1864,27 +1851,6 @@ function judgeAskSync_(L, r, oid, who) {
 }
 
 // ── NexTaxReturn.js ──
-// [2026-12-17] 국세 과세표준신고서 본체(증여 별지 제10호·상속 제9호·양도 제84호 본표)를 md 서식으로 채운다.
-//  세무사님 원문(12-17): 「…증여세신고서를 pdf로 만든다고 대답하고서는 멈췄다. 아니 내가 요구하는 것은 md서식에 데이타를 채워넣는 서식작성이었다.」
-//   → 「신고서 본체도 만들어라. 그리고 md서식이 없으면 없다고 해야지 무슨 이상한 짓을 하지 못하게 막아라」
-//  원인: 12-02 서식 목록에서 국세 신고서 본체만 「화면 PDF」 길(print_pdf)로 남겨 md 서식이 없었다 — 넥스가 PDF를 제안하고 멈춤.
-//  길: 사건에 저장된 세액계산(장부 계산·경우(안)·화면 저장) 하나를 고른다 → 저장된 입력으로 엔진을 다시 돌린다(runUiEngineCalcTool_)
-//   → 원본 서식 출력 모듈(job.netax.kr/app/formprint/mappers.js — 화면 원본 PDF와 같은 칸 지도)이 칸 값을 낸다
-//   → 양식(templates/보고서/<서식>.md, tools/sform-parts/l-taxreturn.js)의 ⚠[확인필요: 칸 키] 자리에 넣는다. 넥스·사람은 금액을 짓지 않는다.
-//  인적사항은 사건 장부(수증자·증여자·피상속인 칸)·고객관리·세무대리인 정보로 채우고, 모르는 칸은 ⚠로 남겨 여쭌다.
-var TXR_FORMS_ = {
-  '증여세과세표준신고서': { tax: '증여세', map: '증여10호', tool: 'calculate_gift_tax', rate: '㉟',
-    ask: ['①', '②', '④', '⑦', '⑧', '⑨', '⑩', '⑪', '⑮', '서명~신고인 성명(서명란)', '서명~관할 세무서 이름("세무서장" 앞)'],
-    phones: [['⑥~전화번호(자택) (수증자)', '⑥~전화번호(휴대전화) (수증자)'], ['⑫~전화번호(자택) (증여자)', '⑫~전화번호(휴대전화) (증여자)']],
-    pays: [['51~납부방법 — 연부연납 금액', '51~납부방법 — 연부연납 납부 및 신청일'], ['52~납부방법 — 분납 금액', '52~납부방법 — 분납 납부 및 신청일'], ['53~납부방법 — 신고납부 금액', '53~납부방법 — 신고납부 납부 및 신청일']] },
-  '상속세과세표준신고서': { tax: '상속세', map: '상속9호', tool: 'calculate_inheritance_tax', rate: '㉒',
-    ask: ['①', '②', '④', '⑤', '⑧', '⑨', '⑪', '⑬', '⑭~⑰~세무대리인 관리번호(⑯)', '신고인(서명)', '세무서장'],
-    phones: [['⑥~전화번호(자택)', '⑥~전화번호(휴대전화)']],
-    pays: [['㊷~연부연납 (납부·신청 일자)', '㊷~연부연납 — 납부·신청 일자'], ['㊸~물납', '㊸~물납 — 납부·신청 일자'], ['㊹~분납 (현금)', '㊹~분납 — 납부·신청 일자'], ['㊺~신고납부 (현금)', '㊺~신고납부 — 납부·신청 일자']] },
-  '양도소득세과세표준신고서': { tax: '양도소득세', map: '양도84호', tool: 'calculate_transfer_tax_multi', rate: '',
-    ask: ['귀속연도', '①@성명', '①@주민등록번호', '①@주소', '①@전화번호', '②@성명', '②@주민등록번호', '②@양도자산소재지', '②@관계', '신고인서명', '세무서', '세무대리인@관리번호'],
-    phones: [], pays: [] }
-};
 var TXR_MAP_URL_ = 'https://job.netax.kr/app/formprint/mappers.js';
 var TXR_NF_ = null;
 var TXR_FILING_ = { ontime: '기한 내 신고', underreported: '수정신고', unreported: '기한 후 신고' };

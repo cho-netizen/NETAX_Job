@@ -65,7 +65,9 @@ const esc = (n) => n.replace(/\$/g, '\\$');
 let carve = null;
 if (CARVE_ON) {
   const code = rd('Code.js'), { L, st } = chunks(code);
-  const others = pushedJs().filter((f) => f !== 'Code.js').map((f) => rd(f)).join('\n');
+  // 남는 글 = 다른 올림 파일 + ⑤ 말고 다른 묶음 파일(묶음끼리 서로의 값은 못 보므로 거기서 쓰는 값도 남김)
+  const others = pushedJs().filter((f) => f !== 'Code.js').map((f) => rd(f))
+    .concat(ON.filter((m) => m !== 'caseproc' && MODS[m].k === 'js').map((m) => MODS[m].files.map((f) => rd(f)).join('\n'))).join('\n');
   const cand = new Set(st.filter((c) => CARVE_RE.test(c.name) && !CARVE_KEEP.test(c.name)).map((c) => c.name));
   const byName = {}; st.forEach((c) => { byName[c.name] = c; });
   const refRe = (n) => new RegExp('(^|[^\\w$.])' + esc(n) + '(?![\\w$])');
@@ -98,6 +100,10 @@ pushedJs().forEach((f) => chunks(rdPushed(f)).st.forEach((c) => outsideDecl.add(
 const sha = (t) => crypto.createHash('sha256').update(t, 'utf8').digest('hex');
 const meta = {}, names = {}, shared = [], warn = [];
 let engineNames = [];
+// [12-17] 다른 묶음 안에서 쓰는 값도 「밖에서 쓰는 값」 — 묶음끼리는 서로의 이름을 못 봄
+//  (배포 직후 점검: 이음매 점검표(③ 밤 묶음)가 ⑥의 YDK_SERVER_URL_·TXR_FORMS_를 못 찾음)
+const otherModText = (mod) => ON.filter((m) => m !== mod && MODS[m].k === 'js')
+  .map((m) => MODS[m].files.map((f) => rd(f)).join('\n') + (MODS[m].carve && carve ? '\n' + carve.carvedText : '')).join('\n');
 ON.forEach((mod) => {
   const M = MODS[mod];
   let text;
@@ -112,7 +118,7 @@ ON.forEach((mod) => {
       // 묶음 밖(올라가는 파일)에서 쓰는 값은 묶음에서 빼서 대리 파일로 — 같은 것이 하나여야 함(SYS_AUDIT_PROBE_처럼 같은지 맞대는 값)
       st.forEach((c) => {
         if (c.fn) return;
-        if (new RegExp('\\b' + c.name.replace(/\$/g, '\\$') + '\\b').test(outsideText)) { shared.push({ mod, name: c.name, text: c.text }); skip.add(c.name); }
+        if (new RegExp('\\b' + c.name.replace(/\$/g, '\\$') + '\\b').test(outsideText + '\n' + otherModText(mod))) { shared.push({ mod, name: c.name, text: c.text }); skip.add(c.name); }
       });
       const src = rd(f);
       const { L, st: st2 } = chunks(src);

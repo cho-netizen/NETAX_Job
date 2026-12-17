@@ -1053,6 +1053,31 @@ function job_lookup_(input) {
   return { error: '알 수 없는 kind: ' + kind };
 }
 
+// [2026.10.27 10-27 B-1] 말로 한 경비 글 → 항목 목록(화면 aichat nxAiCpExpAmounts_와 같은 규칙을 서버에도) — "중개보수 448만원·취득세 8,160,000원" → [{label, amount, kind}]
+function cpExpAmountsFromText_(text) {
+  const s = String(text || ''), out = [];
+  const krMoney = function (t) {
+    t = String(t || '').replace(/,/g, '').replace(/\s+/g, '');
+    let m = /(\d+(?:\.\d+)?)억(?:(\d+(?:\.\d+)?)(천만|천|백만|백|만)?)?/.exec(t);
+    if (m) { let v = Number(m[1]) * 1e8; if (m[2]) { let u = { 천만: 1e7, 천: 1e7, 백만: 1e6, 백: 1e6, 만: 1e4 }[m[3] || '']; if (!u) u = Number(m[2]) < 10 ? 1e7 : 1e4; v += Number(m[2]) * u; } return Math.round(v); }
+    m = /(\d+(?:\.\d+)?)(천만|백만|만)원?/.exec(t); if (m) return Math.round(Number(m[1]) * { 천만: 1e7, 백만: 1e6, 만: 1e4 }[m[2]]);
+    m = /(\d+(?:\.\d+)?)천원/.exec(t); if (m) return Math.round(Number(m[1]) * 1e3);
+    m = /\d{4,}/.exec(t); return m ? Number(m[0]) : 0;
+  };
+  const re = /(\d+(?:\.\d+)?억(?:\s*\d+(?:\.\d+)?\s*(?:천만|천|백만|백|만)?)?\s*원?|\d+(?:\.\d+)?\s*(?:천만|백만|만)\s*원?|\d{1,3}(?:,\d{3})+\s*원?|\d{4,}\s*원)/g;
+  let m;
+  while ((m = re.exec(s))) {
+    const amt = krMoney(m[1]); if (!amt || amt < 1000) continue;
+    if (/(?:19|20)\d{2}\s*[.\-/년]/.test(m[1]) || /^\s*[.\-/]/.test(s.slice(m.index + m[1].length, m.index + m[1].length + 2))) continue; // 날짜·연도는 금액이 아님
+    const before = s.slice(0, m.index).replace(/[(（][^)）]*$/, '');
+    let ws = before.replace(/[은는이가을를의:]\s*$/, '').trim().split(/[\s,·/+]+/).filter(Boolean).slice(-2);
+    ws = ws.filter(function (w, wi) { return /^[가-힣A-Za-z·]+$/.test(w) && !(wi < ws.length - 1 && /(하고|고|며|중|및|과|와|의|은|는|이|가|을|를|등)$/.test(w)); });
+    let label = ws.join(' ').replace(/^(그리고|또|및|필요경비|경비|비용)\s*/, '').trim();
+    if (!label || /^(필요경비|경비|비용|합계|총)$/.test(label)) label = '필요경비';
+    out.push({ label: label.slice(0, 60), amount: amt, kind: /취득|등록|등기|법무|채권|인지|소유권/.test(label) ? '취득' : '양도', file: '', date: '' });
+  }
+  return out;
+}
 const JOB_PROPOSE_ACTIONS_ = {
   booking_approve: { gas: 'approve', label: '상담 예약 승인(고객에게 확정 문자가 갑니다)', required: ['rowIndex', 'eventId', 'phone', 'reservedDate', 'reservedTime'] },
   booking_reject: { gas: 'reject', label: '상담 예약 거절(고객에게 안내 문자가 갑니다)', required: ['rowIndex', 'phone'] },
@@ -19880,6 +19905,12 @@ function cpNexFileMark_(sv, f) { // 목록 한 줄의 표시 — 🆕 새 / ✏ 
   if (ch) return ch.kind === '바뀜' ? '✏ 바뀜(' + ch.at + ')' : '🆕 새 파일(' + ch.at + ')';
   return '';
 }
+// 사건별 스위치 — 처리개요 사건 현황 칸 🤖 넥스 줄 "넥스 미리 읽기 끔/켬"
+function cpNexPrereadSwitch_(c, body, by) {
+  const off = !!(body && body.off);
+  caseProcPatch_(c.id, function (sv) { sv.nexPreread = sv.nexPreread || {}; sv.nexPreread.off = off; caseProcLogTo_(sv, { by: by || '세무사님', what: '넥스 미리 읽기 ' + (off ? '끔' : '켬'), detail: '' }); });
+  return { ok: true, off: off, message: off ? '이 사건은 새 서류가 들어와도 넥스를 깨우지 않습니다(GAS 감시는 계속).' : '새 서류가 들어오면 넥스가 미리 읽습니다.' };
+}
 // 채팅 기록에 한 줄 — 이 사건에 연결된 최근 AI 대화에 넥스 글로 붙인다(없으면 "넥스 미리 읽기 — 사건명" 대화를 새로). 세무사님이 AI 탭을 여시면 보인다
 function cpNexChatNote_(c, text, tag) {
   try {
@@ -20087,6 +20118,26 @@ function cpNexMomentRun_(started, DEADLINE) {
     done.push(String(c.사건명 || item.id) + ': ' + (r.skipped || r.error || ((r.impact ? '보고 — ' + String(r.line).slice(0, 60) : '말 걸 일 없음') + ' · ' + r.won + '원')));
   }
   return done;
+}
+// [2026-12-03 넥스작업의 GAS화 T2] 받을 서류만 생긴 「중요한 순간」 — GAS가 정해진 글로 알린다. 같은 줄은 한 번만(예전엔 같은 목록이 22번까지 되풀이해 넥스를 깨움)
+function cpNexMomentGas_(c, sv, items) {
+  const list = (items || []).map(function (x) { return String(x || ''); }).filter(Boolean);
+  if (!list.length || !list.every(function (x) { return /^새로 받을 서류\s*[—–-]/.test(x); })) return null;
+  const said = (sv && sv.nexPreread && Array.isArray(sv.nexPreread.gasDocsSaid)) ? sv.nexPreread.gasDocsSaid : [];
+  const fresh = list.filter(function (x) { return said.indexOf(x) === -1; });
+  const names = fresh.map(function (x) { return x.replace(/^새로 받을 서류\s*[—–-]\s*/, '').replace(/\s*\(.*$/, '').trim(); }).filter(Boolean);
+  const line = names.length ? '받을 서류 ' + names.length + '가지가 새로 생겼습니다 — ' + names.slice(0, 8).join(' · ') + (names.length > 8 ? ' 외 ' + (names.length - 8) + '가지' : '') : '';
+  const now = caseProcNow_();
+  caseProcPatch_(c.id, function (sv2) {
+    sv2.nexPreread = sv2.nexPreread || {};
+    sv2.nexPreread.gasDocsSaid = (Array.isArray(sv2.nexPreread.gasDocsSaid) ? sv2.nexPreread.gasDocsSaid : []).concat(fresh).slice(-80);
+    sv2.nexPreread.moments = (sv2.nexPreread.moments || []).concat([{ at: now, items: list.slice(0, 10), won: 0, impact: !!line, line: line, calls: [], err: '', by: 'GAS' }]).slice(-20);
+    caseProcLogTo_(sv2, { by: 'GAS', what: '중요한 순간', detail: '받을 서류만 ' + list.length + '가지 → ' + (line ? 'GAS가 바로 알림(0원)' : '이미 알린 목록 — 알리지 않음') });
+    if (line) caseProcAlertTo_(sv2, 'GAS — 받을 서류', line);
+  });
+  let chat = null;
+  if (line) { try { chat = cpNexChatNote_(c, line, 'GAS — 받을 서류'); } catch (e) { chat = null; } }
+  return { ok: true, gas: true, impact: !!line, line: line, won: 0, rounds: 0, calls: [], chat: chat };
 }
 function cpWatchDefer_(caseId) { try { const props = PropertiesService.getScriptProperties(); let q = []; try { q = JSON.parse(props.getProperty(CP_WATCH_PENDING_) || '[]'); } catch (e) { q = []; } if (q.indexOf(caseId) === -1) q.push(caseId); props.setProperty(CP_WATCH_PENDING_, JSON.stringify(q.slice(-100))); } catch (e) {} }
 // 틱 끝에서 — 이번 틱에 파일이 바뀐 사건 폴더들을 대조하고, 변동이 있으면 넥스를 깨운다(밤이면 미룸). 아침 첫 틱은 미뤄 둔 사건부터
@@ -21540,6 +21591,44 @@ function caseProcPrevValue_(c, sv, target) {
   if ((m = /^case:(.+)$/.exec(target))) return c[m[1]] ? { v: c[m[1]], src: '사건 정보', at: '', who: '세무사님' } : null;
   return null;
 }
+function caseProcValueFix_(c, body) {
+  const target = String(body.target || '').trim();
+  if (!target) return { ok: false, error: '고칠 칸(target)이 필요합니다.' };
+  if (body.value === undefined || body.value === null || String(body.value).trim() === '') return { ok: false, error: '넣을 값이 필요합니다.' };
+  const by = caseProcWho_('', body.by) === '넥스' ? '넥스' : '세무사님';
+  const sv = caseProcLoad_(c.id) || {};
+  const prev = caseProcPrevValue_(c, sv, target);
+  const label = String(body.label || caseProcFieldLabel_(target) || target).slice(0, 40);
+  const prevTxt = prev ? caseProcValueText_(prev.v).slice(0, 120) : '(비어 있음)';
+  // 공통원칙: 세무사님이 직접 넣거나 정한 값은 넥스가 바꾸지 않는다 — 어긋나 보이면 말씀만. 세무사님 확인(confirmed)이 있을 때만 바꾼다
+  if (by === '넥스' && prev && prev.who === '세무사님' && !body.confirmed) {
+    return { ok: false, needConfirm: true, prev: { v: prev.v, src: prev.src, at: prev.at, shown: prevTxt }, label: label,
+      message: '「' + label + '」은 세무사님이 정하신 값(' + prevTxt + (prev.src ? ' · ' + prev.src.slice(0, 50) : '') + ')입니다 — 넥스는 바꾸지 않습니다. 세무사님께 지금 값과 서류 쪽 값을 말씀드리고, 바꾸자고 하시면 그때 바꿉니다.' };
+  }
+  const why = String(body.why || '').slice(0, 80);
+  const src = (by === '넥스' ? '🤖 넥스 값 고침' : '세무사님 값 고침') + (why ? ': ' + why : '');
+  // 필요경비·채무처럼 목록 칸은 글("취득세 3,583,600원, 법무사수수료 385,000원")을 항목으로 풀어 넣는다 — 못 풀면 0건으로 저장하지 않고 거절
+  let value = body.value;
+  if (target === 'expenses' || target === 'ihdebts') { const nv = cpAnswerValueNorm_(target, value, null); if (nv.error) return { ok: false, error: nv.error }; value = nv.value; }
+  const r = caseProcApply_(c, Object.assign({}, body, { target: target, value: value, src: src.slice(0, 80), by: by, label: label }));
+  if (!r || r.ok === false) return r || { ok: false, error: '반영 실패' };
+  const nextTxt = caseProcValueText_(value).slice(0, 120);
+  let closedN = 0;
+  caseProcPatch_(c.id, function (s) {
+    // [2026.10.28 값 이력 단일화] 고침 기록은 장부 줄 이력이 남긴다(값을 넣은 이·전 값·이유) — 따로 적지 않는다
+    caseProcLogTo_(s, { by: by, what: '값 고침', key: target, detail: label + ' ' + prevTxt.slice(0, 60) + ' → ' + nextTxt.slice(0, 60) + (prev && prev.src ? ' (전: ' + prev.src.slice(0, 36) + ')' : '') + (why ? ' · ' + why.slice(0, 50) : '') });
+    // 그 칸이 걸린 남은 질문은 닫는다(다음 바퀴에 다시 묻지 않게)
+    s.decisions = s.decisions || {};
+    (s.remaining || []).forEach(function (it) {
+      if (!it || !it.ask || it.ask.target !== target) return;
+      const d = s.decisions[it.id] && s.decisions[it.id].d; if (d === 'done' || d === '무시') return;
+      s.decisions[it.id] = { d: 'done', at: caseProcToday_(), text: String(it.text || '').slice(0, 200), note: '값 고침으로 닫힘: ' + nextTxt.slice(0, 80) };
+      s.closed = (s.closed || []).filter(function (x) { return x.id !== it.id; }).concat([{ id: it.id, d: '확인', text: String(it.text || '').slice(0, 120) }]).slice(-60);
+      closedN++;
+    });
+  });
+  return { ok: true, message: label + ' ' + prevTxt.slice(0, 60) + ' → ' + nextTxt.slice(0, 60) + (closedN ? ' · 걸린 질문 ' + closedN + '건 닫음' : '') + ' — 세액계산을 다시 하면 이 값으로 계산됩니다.', prev: prev ? { v: prev.v, src: prev.src, who: prev.who } : null, by: by, closedQuestions: closedN, recalc: true };
+}
 // 질문 닫기 — 넥스가 서류로 풀었거나 세무사님이 답한 질문을 결정으로(done=확인·보류·무시·예정). 화면 결정(caseProcSave_)과 같은 저장소(sv.decisions)
 function caseProcDecide_(c, body) {
   const qids = (Array.isArray(body.qids) ? body.qids : (body.qid ? [body.qid] : [])).map(String).filter(Boolean).slice(0, 40);
@@ -21580,6 +21669,27 @@ function caseProcAlertTo_(sv, kind, text) {
   sv.alerts = (sv.alerts || []).filter(function (x) { return !(x.kind === kind && x.text === text); }).concat([{ at: caseProcNow_(), kind: kind, text: String(text).slice(0, 300), seen: false }]).slice(-30);
 }
 function caseProcAlert_(caseId, kind, text) { try { if (caseProcFile_(caseId, false)) caseProcPatch_(caseId, function (sv) { caseProcAlertTo_(sv, kind, text); }); } catch (e) {} }
+// [2026.11.04 판단거리 2차 ⑨] 사실 지도·서류 다시 뒤지기·쟁점 묶음 — 넥스 도구와 같은 함수(0원), 질문 목록은 저장된 남은 질문에서
+function caseProcNexToolView_(c, body) {
+  const cc = akReadCase_(c.id) || c;
+  const items = (function () { try { return caseProcAiSlimItems_(((caseProcLoad_(c.id) || {}).remaining) || []); } catch (e) { return []; } })();
+  const mask = function (o) { try { return JSON.parse(caseProcAiMask_(JSON.stringify(o))); } catch (e) { return o; } };
+  if (body.step === 'factMap') {
+    if (typeof caseProcAiFactMap_ !== 'function') return { error: '사실 지도 도구가 이 판에 없음' };
+    return mask(Object.assign({ ok: true }, caseProcAiFactMap_(cc, items)));
+  }
+  if (body.step === 'docFind') {
+    if (typeof caseProcAiDocFind_ !== 'function') return { error: '서류 찾기 도구가 이 판에 없음' };
+    if (!String(body.file || '').trim()) return { error: '찾을 서류 이름을 넣어 주세요' };
+    return mask(Object.assign({ ok: true }, caseProcAiDocFind_(cc, { file: String(body.file).slice(0, 200), want: String(body.want || 'keyword'), keyword: String(body.keyword || '').slice(0, 60) })));
+  }
+  // issueBundle — 질문 id 없으면 목록만
+  if (!body.itemId) return { ok: true, 질문목록: items.map(function (it) { return { id: it.id, 질문: it.text, 묶음있음: !!(it.ask && it.ask.aiJudge && it.ask.aiJudge.q) }; }).slice(0, 80) };
+  const it = items.filter(function (x) { return x.id === body.itemId; })[0];
+  if (!it) return { error: '그 질문이 지금 남은 질문에 없음 — 칸 채우기를 먼저 돌려 주세요' };
+  const aj = (it.ask && it.ask.aiJudge) || null;
+  return mask({ ok: true, 질문: it.text, 자세히: it.detail || '', 후보: ((it.ask && it.ask.cands) || []).slice(0, 8), 쟁점묶음: aj && aj.q ? String(aj.q).slice(0, 2500) : '(묶음 없음)', 저비용답: aj ? { 값: aj.value, 확실: aj.sure, 근거: aj.why, 모자란정보: aj.need || [] } : null });
+}
 function caseIsFiledReturnFolder_(name) { return /^\s*양도\s*코리아\s*$/.test(String(name || '')); }
 function caseIsAnswerKeyFile_(name) { return /^_정답지/.test(String(name || '')); }
 function caseIsAnswerKeyFileId_(fileId) { if (!fileId) return false; try { return caseIsAnswerKeyFile_(DriveApp.getFileById(String(fileId)).getName()); } catch (e) { return false; } }
@@ -21618,6 +21728,7 @@ function caseProcFiles_(c, opt) {
 //  체크 목록(겹2)의 기본 체크가 곧 이 판정 결과다 — 목록이 없는 사건도 이 판정 결과만 읽는다(전체가 아님).
 // =========================================================
 var CASEPROC_SKIP_DIR_RE_ = /^(보고서|보고서_내부|보고서_외부|_이전판|_보관|이전버전|_원본사진|_글자인식기억|_사건처리점검|_도구|도구|_휴대폰받은파일)$/;
+var CASEPROC_IMAGE_RE_ = /\.(jpe?g|png|gif|bmp|heic|heif|webp|tiff?)$/i;
 function caseProcFolderRule_(name, c, opt) {
   const n = String(name || '').trim(), inc = !!(opt && opt.includeFiled);
   if (CASEPROC_SKIP_DIR_RE_.test(n)) return { kind: 'skip', why: '산출물·보관 폴더(읽지 않음)' };
@@ -21626,6 +21737,30 @@ function caseProcFolderRule_(name, c, opt) {
   if (caseProcRefDirName_(n)) return { kind: 'ref', why: '참고자료 폴더(판례·예규·질의회신) — 사건 증빙이 아님' };
   if (tcIsOrigPhotoDir_(n)) return { kind: 'orig', why: '변환 전 원본 사진 폴더 — PDF 짝이 있는 사진은 읽지 않음' };
   return { kind: 'input', why: '' };
+}
+// 파일 하나의 기본 체크 — { on, why, kind: 'doc'|'memo'|'image'|'system'|'output' }
+function caseProcFileRule_(f, c, dirKind) {
+  const n = String((f && f.name) || ''), mt = String((f && f.mimeType) || '');
+  if (typeof caseProcIsIntakeMemo_ === 'function' && caseProcIsIntakeMemo_(f)) return { on: false, kind: 'memo', why: '사건파악 전용(의뢰서·관련법령) — 늘 읽되 증빙 후보로는 안 씀' };
+  if (n === T6_OCRMEM_FILE_ || /^_|^~\$/.test(n) || /\.(json|lnk|ini|db)$/i.test(n)) return { on: false, kind: 'system', why: '시스템·임시 파일' };
+  if (dirKind && dirKind !== 'input' && dirKind !== 'filed' && dirKind !== 'submit' && dirKind !== 'orig') return { on: false, kind: 'skipdir', why: (dirKind === 'ref' ? '참고자료 폴더' : '산출물·보관 폴더') + ' — 읽지 않음' };
+  if (/^image\//.test(mt) || CASEPROC_IMAGE_RE_.test(n)) return { on: false, kind: 'image', why: '이미지 — 📂 사건 폴더 정리로 PDF로 바꾼 뒤 읽음(사진은 어디 있든 읽지 않음, 10-27 결정)' };
+  if (/종합검토서|_검토서_|_신고서식\.pdf$|^계산기\.json|^관련법령_/.test(n)) return { on: false, kind: 'output', why: '도구가 만든 산출물(검토서·신고서식) — 입력이 아님' };
+  if (/\.html?$/i.test(n)) return { on: false, kind: 'system', why: '화면용 사본' };
+  return { on: true, kind: 'doc', why: dirKind === 'filed' ? '이미 낸 신고서(경정·수정·불복 입력)' : dirKind === 'orig' ? '변환 전 원본 사진 폴더의 파일' : '' };
+}
+function caseProcScopeView_(c) {
+  let all = []; try { all = caseProcFiles_(c, { raw: true, noScope: true }) || []; } catch (e) { all = []; }
+  const dirs = {}; all.forEach(function (f) { const d = String(f.dir || ''); dirs[d] = (dirs[d] || 0) + 1; });
+  const sv = caseProcLoad_(c.id) || {};
+  return { ok: true, 폴더: Object.keys(dirs).sort().map(function (d) { return { dir: d, label: d || '(사건 폴더 바로 아래)', n: dirs[d] }; }), 파일: all.slice(0, 300).map(function (f) { return { id: f.id, name: f.name, dir: f.dir || '' }; }), 범위: sv.readScope || null };
+}
+// 목록 기준으로 "새 파일"(목록을 만든 뒤 들어온 파일, 사건파악 전용·시스템 산출물 제외) — 처리개요 "다음 할 일"·넥스 현황에 올린다. 목록이 없으면 빈 배열
+function caseProcNewFiles_(c, sv) {
+  const scope = sv && sv.readScope; if (!scope || scope.mode !== 'list') return [];
+  const seen = {}; (scope.seen || []).forEach(function (x) { seen[String(x)] = 1; });
+  let all = []; try { all = caseProcFiles_(c, { raw: true, noScope: true, everything: true }) || []; } catch (e) { return []; }
+  return all.filter(function (f) { return !seen[f.id] && f.kind !== 'memo' && f.kind !== 'system' && f.kind !== 'output' && f.kind !== 'skipdir' && f.id !== sv.draftFileId; }).slice(0, 30).map(function (f) { return { id: f.id, name: f.name, dir: f.dir || '' }; });
 }
 // [2026.10.28 넥스 폭넓은 파일 읽기] 세무사님 원문: "그러니까 ai가 읽어야할 파일과 gas가 읽어야할 파일이 달라야 하겠구나. 즉 ai는 포괄적으로 파일에 접근할 수 있어야 하지만 gas는 구체적으로 필요한 것만 콕 집어서 알려주어야 한다는 것이다.
 //  따라서 gas에게 읽을 파일을 지정하여 주는 파일선택 기능과 ai가 파일에 접근하는 것과 혼동하지 마라. 다시한번 말하지만 ai는 사용자의 대리인의 위치이지. gas와 동급이 아니다"
@@ -21707,6 +21842,9 @@ function caseProcLastCalc_(c) {
 }
 
 var CP_BASIC_T_ = null;
+// 사건 폴더 바로 아래 의뢰서_*.md(작업지시서)·관련법령_*.md(법령 탭이 만든 참고) — 증빙이 아니라 지시·참고 글(2026-10-28 세무사님 결정)
+//  의뢰서_*.md는 사건 폴더 바로 아래, 관련법령_*.md는 법령 탭이 보고서_내부에 두므로 폴더를 가리지 않음(가상양도23: 보고서_내부/관련법령_….md)
+function caseProcIsIntakeMemo_(f) { if (!f) return false; const n = String(f.name || ''); return (/^관련법령_.*\.md$/i.test(n)) || (!String(f.dir || '') && /^의뢰서_.*\.md$/i.test(n)); }
 // =========================================================
 // [2026.10.18 1번 세션 — 최대 수집] 사실 목록 cpFacts_(c) — 사건 폴더의 모든 파일에서 정보를 "사실 한 건"(두세션_공통 3절 모양) 목록으로.
 //  세무사님 원칙 ①최대 입수: 서식에 있는 칸을 넓게 받고, 서류끼리 잇는 열쇠(지번·호실·사람·계좌·날짜·번호)를 먼저 챙긴다.
@@ -21884,11 +22022,68 @@ const OV_SECTIONS_ = [
 // 미국식 날짜 글자(정규식 조각) — 칸 이름 뒤 같은 줄·다음 줄의 날짜를 짝짓는 데 씀
 const OV_DATE_SRC_ = '(\\d{1,2}\\/\\d{1,2}\\/\\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\\.?\\s+\\d{1,2},?\\s+(?:19|20)\\d{2})';
 var CP_OV_T_ = {}; // [2026.10.23 속도 ㅅ3차] caseProcOverview0_ 양도 길 안쪽 시간(서류 정리·교차검증·조립) — 겉 함수가 ⏱ 줄에 싣는다
+// 현금·예금 증여 — 증여계약서(금액·검산·증여자·수증자·계약일)와 은행 거래내역(이체일·금액·적요)으로 증여재산가액·증여일을 확정.
+// 증여일 = 상증령 §24 "인도한 날 또는 사실상 사용한 날" → 이체일이 있으면 그 날, 없으면 계약서 기준(계약일 — 이체내역 확보 시 대조).
+// [2026.10.15] 이름 비교 — 손글씨·사진 글자인식은 한 글자를 틀리게 읽는다(홍길동→홍길돔). exact가 아니면 같은 길이에서 한 글자까지 다른 것은 같은 사람으로 본다(성은 같아야 함)
+function caseProcNameLike_(a, b, exact) {
+  const norm = function (x) { return String(x || '').replace(/\([^)]*\)/g, '').replace(/[\s*]+/g, ''); };
+  a = norm(a); b = norm(b);
+  if (!a || !b) return false;
+  if (a === b || (a.length >= 2 && b.indexOf(a) !== -1) || (b.length >= 2 && a.indexOf(b) !== -1)) return true;
+  if (exact || a.length !== b.length || a.length < 3 || a[0] !== b[0]) return false;
+  let diff = 0; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) diff++;
+  return diff <= 1;
+}
 // 확정한 처리개요 값과 출처 기억 — 반영 현황표의 "출처", 추정값 재질문 방지
 function caseProcRememberFill_(caseId, key, value, src) {
   try {
     caseProcPatch_(caseId, function (saved) { saved.filled = saved.filled || {}; saved.filled[key] = { v: String(value == null ? '' : value), src: String(src || '').slice(0, 120), at: caseProcToday_() }; });
   } catch (e) {}
+}
+// [2026.10.15 일괄점검] 이전 작업(옛 채팅·검토)이 만든 보고서 — 결론·세액이 들어 있어 입력으로 읽으면 답을 베끼게 된다. 원시자료(의뢰서·상담 메모·번역본)는 읽는다.
+// [2026.10.22 꿰맞추기 점검 묶음1] 일반 규칙: 우리 사무소가 만든 보고서인지는 내용(사무소 상호·사업자번호 + 계산·검토 내용 — caseProcOfficeAuthoredWhy_) 먼저 보고,
+//  내용에 기관(세무서·지자체·사업시행자)·다른 전문가(감정평가·법무·회계·세무법인)가 쓴 표시가 있으면 이름이 "검토서·계산근거"여도 살린다.
+//  파일 이름은 글자를 못 읽었을 때(text 없음)의 보조 — 그때도 이름에 기관·다른 전문가 낱말이 있으면 살린다(예: LH 「보상금 계산근거」, 감정평가 「검토서」).
+//  text: 이미 읽은 글자(없으면 이름만 봄 — 예전 부르는 곳은 그대로)
+function caseProcIsPriorReport_(name, text) {
+  const n = String(name || '').replace(/\s+/g, '');
+  const nameHit = /(종합검토서|신고보고서|검토서|검토내용|검토\s*자료|검토\s*보고서|자문보고서|경과지|작업진행|체크리스트|계산근거|추징\s*예상|예상\s*세액|해명\s*자료|(상속|증여|양도)세\s*계산|구비\s*서류)/.test(n) && !/의뢰서/.test(n);
+  const tx = caseProcReadableText_(text);
+  if (tx) {
+    if (caseProcOfficeAuthoredWhy_(name, tx)) return true; // 내용으로 사무소 작성물
+    if (!nameHit) return false;
+    return !caseProcOtherAuthorText_(tx); // 이름은 보고서인데 기관·다른 전문가 글이면 살림, 아니면 이름으로 짐작
+  }
+  if (!nameHit) return false;
+  return !CASEPROC_OTHER_AUTHOR_NAME_RE_.test(n);
+}
+// [2026.10.22 꿰맞추기 점검 묶음1] 판정에 쓸 만큼 읽힌 글자인지 — 한글 40자 이상(흐린 사진·빈 글자는 이름 보조로)
+function caseProcReadableText_(text) {
+  if (text === null || text === undefined) return '';
+  const t = String(text);
+  return (t.slice(0, 20000).match(/[가-힣]/g) || []).length >= 40 ? t : '';
+}
+// [2026.10.22 꿰맞추기 점검 묶음1] 사무소가 만든 보고서·초안인지(내용) — 이 사무소 표시(상호 「이음 세무컨설팅」·사업자번호)와 계산·검토 내용(세액 계산 칸·
+//  ㅇ 머리표 검토 항목·검토의견·결론)이 함께 있을 때. 사무소 발행 영수증(상호만 있음)은 따로(사무소발행 영수증 규칙).
+//  사무소 계산표의 의뢰·사실 구획을 살리는 판정(caseProcOfficeCalcWhy_)·마크다운 메모·바탕 템플릿으로 만든 의뢰서는 여기서 통째로 빼지 않는다(그쪽 규칙이 따로 봄)
+var CASEPROC_OFFICE_MARK_RE_ = /이\s*음\s*세\s*무\s*컨\s*설\s*팅|112\s*-\s*36\s*-\s*31504/;
+var CASEPROC_OTHER_AUTHOR_NAME_RE_ = /LH|한국토지주택공사|토지주택공사|공사|감정평가|법무법인|법무사|회계법인|세무법인|세무회계|세무서|국세청|시청|구청|군청|은행|증권|보상/;
+function caseProcOfficeAuthoredWhy_(name, text) {
+  const t = String(text || '').slice(0, 20000);
+  if (!CASEPROC_OFFICE_MARK_RE_.test(t)) return '';
+  // 신고 서식·접수증·납부서는 보고서가 아니다 — 우리가 대리해 낸 신고서에도 세무대리인 상호가 찍힌다(경정·수정 사건의 당초 신고서는 입력, 결과물 규칙이 따로 봄)
+  const ok = caseProcOutputKind_(t);
+  if (ok === 'own' || ok === 'gi' || caseProcFilingSlipKind_(t)) return '';
+  const calc = [/과\s*세\s*표\s*준/, /산\s*출\s*세\s*액/, /총\s*부\s*담\s*세\s*액|결\s*정\s*세\s*액|추\s*징\s*(?:예\s*상\s*)?세\s*액|예\s*상\s*세\s*액|납\s*부\s*할\s*세\s*액/].filter(function (re) { return re.test(t); }).length;
+  const review = (t.match(/(?:^|\n|\t)\s*ㅇ\s*[가-힣]/g) || []).length >= 2 || /검\s*토\s*의\s*견|검\s*토\s*결\s*과|결\s*론|처\s*리\s*방\s*향|자\s*본\s*적\s*지\s*출\s*검\s*토/.test(t);
+  return calc >= 1 || review ? '사무소 작성 표시(상호·사업자번호)와 계산·검토 내용' : '';
+}
+// [2026.10.22 꿰맞추기 점검 묶음1] 기관·다른 전문가가 쓴 글 표시(직인·기관장·법인 이름) — 우리 사무소 작성물이 아니다
+//  본문 속 "세무서장에게 청구" 같은 설명 문장에 걸리지 않게 글 머리·끝(각 800자 — 발신 기관·직인·작성자 자리)만 본다
+function caseProcOtherAuthorText_(text) {
+  const s = String(text || ''), t = s.length > 1600 ? s.slice(0, 800) + '\n' + s.slice(-800) : s;
+  if (CASEPROC_OFFICE_MARK_RE_.test(s.slice(0, 20000))) return false;
+  return /세\s*무\s*서\s*장|지\s*방\s*국\s*세\s*청\s*장|국\s*세\s*청\s*장|감\s*정\s*평\s*가\s*(?:법\s*인|사\s*사\s*무\s*소)|법\s*무\s*법\s*인|법\s*무\s*사\s*사\s*무\s*소|회\s*계\s*법\s*인|세\s*무\s*법\s*인|세\s*무\s*회\s*계|세\s*무\s*사\s*사\s*무\s*소|회\s*계\s*사\s*무\s*소|한\s*국\s*토\s*지\s*주\s*택\s*공\s*사|사\s*업\s*시\s*행\s*자|(?:시|구|군)\s*청\s*장|(?:특\s*별|광\s*역)\s*시\s*장|도\s*지\s*사/.test(t);
 }
 // [2026.10.17 묶음11] 마크다운으로 쓴 우리 메모 — 글자인식 원문에 마크다운 표시가 그대로 남는다. 고객 서류(관공서·은행·법무사 출력물)에는 이런 줄이 없다.
 function caseProcLooksOurMemo_(t) {
@@ -21986,6 +22181,21 @@ function caseProcRouteTax_(c) {
   if (!c || CASEPROC_TAX_LABEL_[c.세목] || !caseProcIsAmend_(c) || caseProcIsAppeal_(c)) return '';
   return caseProcDocTax_(c);
 }
+// [2026.10.17 묶음11] 사건 폴더에 함께 넣어 둔 참고자료(국세청 질의회신·예규·판례·유권해석·관련 법령·신문 기사) — 고객 서류가 아니라 판단 참고용.
+//  본문에 계약·금액 서술이 있어 증빙으로 판별되면 엉뚱한 값·질문이 생긴다(고객AD 사건 질의회신 19건). 이름으로만 거른다(본문 판별 없음).
+function caseProcIsReference_(name) {
+  const n = String(name || '');
+  if (/질의\s*회신|예규|판례|유권\s*해석|관련\s*법령|법령\s*해석|신문\s*기사|뉴스\s*기사/.test(n)) return true;
+  // [2026.10.18 정밀분석 12 블라인드] 이름 규칙 보강 — 오타(「에규」·「핀례」), "관련법·관련법규·관련조문", 기사, 법제처 내려받기 이름("…(법률)(제21738호)(20260602)"),
+  //  국세 해석 문서번호 형식(서면-2021-…·사전-2022-…·기준-…·재산세과-3294·부동산거래관리과-532·서면인터넷방문상담4팀-3478·재일46014-… 등)
+  //  (고객AZ 「관련에규」·고객N 지방세특례제한법(법률)·고객R·고객AR·3733 해석 PDF가 "종류 미정"·"선명한 PDF로 다시 넣어 주세요"로 새어 들어왔다)
+  if (/에\s*규|핀\s*례|관\s*련\s*법\s*(?:규|률)|관\s*련\s*법(?=[\s._()\-]|$)|관\s*련\s*조\s*문|법\s*조\s*문|(?:^|[^가-힣])기사(?=[\s._()\-]|$)/.test(n)) return true;
+  if (/\(\s*(?:법\s*률|대\s*통\s*령\s*령|총\s*리\s*령|[가-힣]{0,10}부\s*령)\s*\)\s*\(\s*제?\s*\d{2,6}\s*호\s*\)/.test(n)) return true;
+  if (/(?:^|[^가-힣])(?:서면|사전|기준|법규)\s*-\s*(?:19|20)\d{2}\s*-/.test(n)) return true;
+  if (/(?:^|[^가-힣])(?:서면인터넷방문상담\s*\d\s*팀|서면\s*\d\s*팀|재산세과|소득세과|법인세과|부가가치세과|부가세과|징세과|법규과|부동산거래관리과?)\s*-\s*\d{2,6}/.test(n)) return true;
+  if (/(?:^|[^가-힣])(?:서일|서이|서삼|재일|재산|재소득|재경)\s*\d{5}\s*-\s*\d{2,5}/.test(n)) return true;
+  return false;
+}
 // [2026.10.18 정밀분석 원인1] 내용(서식 제목)으로 본 이미 낸 신고서·명세서를 입력에서 뺄지 — 정리 결과 p(caseProcParsed_)로. 이 사건 세목의 결과물만 뺀다.
 //  간편계산 결과(calc)·우리 메모(memo)는 어느 사건이든 입력이 아니다. 경정·수정·불복·조사·신고 뒤 업무는 기신고서가 입력.
 //  양도 사건의 증여·상속세 서식(outGI)은 취득가액 근거(§163⑨), 상속 사건의 증여세 신고서(ot gift)는 사전증여재산 합산(상증법 §13)·증여세액공제(§28) 근거라 입력.
@@ -22029,6 +22239,155 @@ function caseProcOutputTax_(text, k) {
   if (k !== 'gi') return '';
   const t = String(text || '').slice(0, 3000), g = t.search(/증\s*여\s*세|증\s*여\s*재\s*산/), h = t.search(/상\s*속\s*세/);
   return g !== -1 && (h === -1 || g < h) ? 'gift' : h !== -1 ? 'inheritance' : '';
+}
+// [2026.10.22 꿰맞추기 점검 묶음1] 일반 규칙: 결과물(이미 낸 신고서·명세서) 판정은 글자 내용 먼저, 파일 이름은 글자를 못 읽었을 때의 보조.
+//  고객이 기관·업체에서 받은 고지·영수 서류(취득세 납부서·재산세 과세표준·진료비 계산서·법무사 비용 계산서)는 결과물이 아니다 —
+//  이름의 "납부서·계산서·과세표준"은 국세(양도소득세·증여세·상속세) 낱말과 함께 있을 때만 이름으로 결과물로 본다.
+//  text: 이미 읽은 글자(있으면 내용으로 정하고 이름은 보지 않음). 예전처럼 이름만 주면 이름 보조 규칙
+var CASEPROC_NAT_TAX_NAME_RE_ = /양도소득|양도세|증여세|증여재산|상속세|상속재산/;
+// 내용으로 본 국세 신고 접수증·납부서(서식 제목에 안 잡히는 홈택스 접수증·국세 납부서) — 'own'(양도소득세) · 'gi'(증여·상속세) · ''
+//  지방세(취득세·등록면허세·재산세·지방교육세) 납부서·영수증은 고객 증빙(필요경비)이라 결과물이 아니다
+//  서식 제목 판정(caseProcOutputKind_)이 못 잡는 짧은 제목 — 글 머리 400자에 "증여세 과세표준신고서"·"양도소득세 신고서"처럼 국세 신고서 제목이 있고
+//  본문에 과세표준·산출세액·납부세액 칸이 있는 것도 신고서로 본다(사본·요약 출력물)
+function caseProcFilingSlipKind_(text) {
+  const t = String(text || '').slice(0, 3000);
+  const receipt = /접\s*수\s*증/.test(t) && /접\s*수\s*(?:번\s*호|일\s*시)/.test(t);
+  const slip = /납\s*부\s*서/.test(t) && /전\s*자\s*납\s*부\s*번\s*호|납\s*부\s*번\s*호/.test(t) && !/취\s*득\s*세|등\s*록\s*면\s*허\s*세|재\s*산\s*세|지\s*방\s*교\s*육\s*세|주\s*민\s*세|자\s*동\s*차\s*세/.test(t);
+  const title = /(양\s*도\s*소\s*득\s*세?|증\s*여\s*세|상\s*속\s*세)\s*(?:과\s*세\s*표\s*준\s*)?(?:예\s*정\s*|확\s*정\s*|기\s*한\s*후\s*|수\s*정\s*)?신\s*고\s*서/.test(t.slice(0, 400)) && [/과\s*세\s*표\s*준/, /산\s*출\s*세\s*액/, /납\s*부\s*(?:할\s*)?세\s*액/].filter(function (re) { return re.test(t); }).length >= 2;
+  if (!receipt && !slip && !title) return '';
+  if (/양\s*도\s*소\s*득\s*세/.test(t)) return 'own';
+  if (/증\s*여\s*세|상\s*속\s*세/.test(t)) return 'gi';
+  return '';
+}
+// [2026.10.22 꿰맞추기 점검 묶음1] 세액 계산 과정을 식으로 풀어 쓴 글(계산근거 — "⊙ 양도차익 = 양도가액 - 취득가액 - 필요경비 / 315,813,363 = …")인지 —
+//  계산 칸 이름 = 식 줄이 세 종류 이상. 고객·기관 원시증빙(계약서·영수증·대장)에는 이런 식 줄이 없다. 서식 제목이 잘린 계산 프로그램 출력물·사무소 계산근거를 잡는다
+function caseProcCalcDerivText_(text) {
+  const t = String(text || '').slice(0, 20000), seen = {};
+  const re = /(?:^|\n)[ \t]*[⊙○●□■ㅇ·\-*]?[ \t]*(양\s*도\s*가\s*액|취\s*득\s*가\s*액|필\s*요\s*경\s*비|양\s*도\s*차\s*익|장\s*기\s*보\s*유\s*특\s*별\s*공\s*제\s*액?|양\s*도\s*소\s*득\s*금\s*액|과\s*세\s*표\s*준|산\s*출\s*세\s*액|결\s*정\s*세\s*액|납\s*부\s*할\s*세\s*액|증\s*여\s*재\s*산\s*가\s*액|상\s*속\s*세\s*과\s*세\s*가\s*액)[ \t]*=/g;
+  let m; while ((m = re.exec(t))) seen[m[1].replace(/\s+/g, '')] = 1;
+  return Object.keys(seen).length >= 3;
+}
+function caseProcIsOutputDoc_(name, text) {
+  const n = String(name || '');
+  if (/^양코_/.test(n)) return true; // 도구가 만든 양도코리아 출력물 이름(우리 도구의 이름 규칙)
+  const tx = caseProcReadableText_(text);
+  if (tx) { // [2026.10.22 꿰맞추기 점검 묶음1] 내용 먼저 — 참고자료·사무소 보고서·결과물 서식 제목·국세 접수증/납부서
+    if (docIsReferenceText_(tx) || caseProcIsReference_(n) || caseProcIsPriorReport_(n, tx)) return true; // 참고자료 이름 규칙은 이 묶음 밖(그대로 둠)
+    if (caseProcCalcDerivText_(tx) && !caseProcOtherAuthorText_(tx)) return true; // 세액 계산근거(식 줄)
+    return !!(caseProcOutputKind_(tx) || caseProcFilingSlipKind_(tx)); // 계약서 묶음 파일도 서식 제목이 없으면 결과물 아님(글자 안 계약서 내용은 살림)
+  }
+  // ↓ 글자를 못 읽었을 때만 — 파일 이름으로 짐작
+  // [2026.10.15] "양도소득 과세표준 신고 및 납부계산서", "…금액계산명서"(오타), "필요경비명세서", "평가명세서", "추가자진납부", "세액계산"도 이미 낸(또는 세무사가 만든) 발생문서 —
+  //  입력으로 읽으면 신고 숫자를 그대로 베끼게 된다. 거래처가 준 "거래명세서"는 원시증빙이라 제외하지 않는다.
+  if (caseProcIsReference_(n)) return true; // [2026.10.17 묶음11] 질의회신·예규·판례·법령 — 사건 증빙이 아닌 참고자료
+  if (caseProcIsPriorReport_(n)) return true; // [2026.10.16] 이전 작업이 만든 검토자료·해명자료도 입력으로 읽지 않는다(고객C: 해명자료 제출서·신고 검토자료를 원시서류로 읽어 판독 질문)
+  // [2026.10.16] 원시서류(계약서)를 함께 묶은 파일("매매계약서, 증여세신고서.pdf" — 고객Y)은 결과물이 아니라 입력 — 계약서를 통째로 버리던 것
+  //  (이 사건의 신고 결과물은 양도코리아 폴더·이름 규칙으로 따로 거른다)
+  if (/계약서/.test(n) && /[,·+&]|및|와\s|과\s/.test(n)) return false;
+  // [2026.10.18 정밀분석 원인12] 이름이 잘린 양도코리아 출력물 "세양도소득금액계산명.pdf"(고객X)도 — '소득금액계산'
+  // [2026.10.22 꿰맞추기 점검 묶음1] "계산서·납부서·과세표준"은 기관·업체가 고객에게 준 서류 이름에도 쓰인다(진료비계산서·법무사 비용 계산서·취득세 납부서·
+  //  재산세 과세표준) — 국세 세목 낱말과 함께일 때만 결과물로 짐작. 신고서·계산명세·접수증 등 신고 서식에만 쓰는 낱말은 그대로
+  const nn = n.replace(/\s+/g, '');
+  if (/(신고서|계산명세|계산명서|소득금액계산|접수증|세액계산|자진납부|평가명세서|경비명세서|금액명세서|납세담보제공|연부연납신청)/.test(nn)) return !/임대차계약신고|거래신고/.test(nn);
+  if (/((?<!세금)계산서|납부서|과세표준)/.test(nn) && CASEPROC_NAT_TAX_NAME_RE_.test(nn)) return true;
+  return /(상속세|증여세|양도소득세|양도세)/.test(n) && /(신고|명세서|계산서|공제)/.test(n);
+}
+// [2026.10.17 사무소 계산표·검토표] 이름·내용으로 본 사무소 작성 계산표·검토표 — 이유 글('' = 아님). 의뢰서·요청 글은 고객 자료라 아님.
+//  이름: 검토표·검토메모·평가표·계산표·보수 검토, 표 파일 "검토"·"자산평가". 내용(표·문서 파일): 사무소 항목 표시(ㅇ)와 세액 계산 칸(과세표준·산출세액·총부담세액)이 함께,
+//  또는 마크다운 메모(# 제목·| 표)의 제목이 결론·검토·세액 계산.
+// [2026.10.18 정밀분석 12 블라인드] 메모·문서에서 세액계산 부분만 덜어 낸다 — 예전엔 "세액 계산·과세표준·산출세액"이 처음 나온 자리 뒤를 통째로 잘라,
+//  산문 속 "환산취득가액을 적용하여 세액 계산"(고객AY 세무서제출용 시트 205자째)·"과세표준 1억원"(고객A)에서 잘려 뒤의 사실 표(양도일·양도가액·상속 취득일·임대 이력)가 사라졌다.
+//  이제는 제목 줄(줄 머리 ㅇ·■·1.·(1)·# 뒤 짧은 줄)로 구획을 나눠 제목에 계산·검토·결론 낱말이 있는 구획(그 아래 작은 구획까지)만 빼고,
+//  남긴 구획 안에서도 계산표 칸 줄("과세표준<탭>250,000,000" — 줄 머리 칸 이름 + 숫자)만 뺀다. 엑셀은 시트마다 따로(뒤 시트의 임대 현황·시세를 살림).
+//  factsOnly: 사무소 계산표로 판정된 파일 — 제목이 의뢰·사실·현황 낱말인 큰 구획만 남긴다(남는 구획이 없으면 '')
+//  ("비교"·"예상"은 넣지 않는다 — 감정평가서 번역본의 "비교사례법" 구획(감정가액 $900,000)이 통째로 빠졌다(고객AM). 세액 비교·예상세액은 "세액"으로 걸린다)
+//  상담 메모(사무소 계산표 아님)는 세액계산 제목만 자른다 — "ㅇ 1세대1주택 검토" 아래 전입·세대 사실(고객AA)·"검토할 사항" 목록(고객N)은 사실이라 남긴다.
+//  사무소 계산표(factsOnly)는 검토·결론·CASE·절세 구획도 뺀다(CASEPROC_REVIEW_SEC_RE_)
+var CASEPROC_CALC_SEC_RE_ = /세\s*액|세\s*(?:금\s*)?계\s*산|과\s*세\s*표\s*준|산\s*출\s*세|환\s*산\s*취\s*득|예\s*상\s*세/;
+var CASEPROC_REVIEW_SEC_RE_ = /계\s*산|검\s*토|결\s*론|C\s*A\s*S\s*E|케\s*이\s*스|시\s*나\s*리\s*오|절\s*세|추\s*징|처\s*리\s*방\s*향/i;
+var CASEPROC_FACT_SEC_RE_ = /의\s*뢰|요\s*청|상\s*담|면\s*담|사\s*실|현\s*황|개\s*요|인\s*적|경\s*위|이\s*력|내\s*역|가\s*족|보\s*유|타\s*주\s*택|취\s*득|양\s*도|증\s*여|상\s*속|부\s*동\s*산|자\s*산|계\s*약|임\s*대|내\s*용/;
+var CASEPROC_CALC_ROW_RE_ = /^(?:과\s*세\s*표\s*준|산\s*출\s*세\s*액|결\s*정\s*세\s*액|납\s*부\s*할?\s*세\s*액|자\s*진\s*납\s*부\s*할?\s*세\s*액|신\s*고\s*세\s*액(?:\s*공\s*제)?|분\s*납\s*세\s*액|총\s*부\s*담\s*세\s*액|양\s*도\s*차\s*익|양\s*도\s*소\s*득\s*금\s*액|양\s*도\s*소\s*득\s*과\s*세\s*표\s*준|(?:증\s*여\s*세\s*|상\s*속\s*세\s*)?과\s*세\s*가\s*액|환\s*산\s*취\s*득\s*가\s*액|장\s*기\s*보\s*유\s*특\s*별\s*공\s*제(?:\s*액)?|누\s*진\s*공\s*제|세\s*율|감\s*면\s*세\s*액|농\s*어\s*촌\s*특\s*별\s*세)\s*(?:\t|[:：|=])\s*-?[\d,.]+/;
+function caseProcCalcSections_(t, sheet, factsOnly) {
+  const segs = sheet ? String(t || '').split(/\n\n+/) : [String(t || '')];
+  let cut = false, keptFact = 0;
+  const outSegs = segs.map(function (seg) {
+    const lines = seg.split('\n'), keep = [];
+    let l1Drop = false, l2Drop = false, l1Seen = false;
+    lines.forEach(function (ln) {
+      const s = ln.trim(), tabbed = /\t/.test(ln), short = s.length <= 80;
+      const m1 = !tabbed && short && /^(?:[ㅇ○●■□▣◆◇◎▶►⊙]\s*\S|\d{1,2}\s*\.\s+\S|[IVX]{1,4}\s*\.\s+\S|#{1,3}\s+\S)/.test(s);
+      const m2 = !m1 && !tabbed && short && /^(?:\(\s*\d{1,2}\s*\)|[가-하]\s*[.)]\s)/.test(s);
+      if (m1) {
+        l1Seen = true; l2Drop = false;
+        const h = s.replace(/^(?:[ㅇ○●■□▣◆◇◎▶►⊙]|\d{1,2}\s*\.|[IVX]{1,4}\s*\.|#{1,3})\s*/, '');
+        l1Drop = CASEPROC_CALC_SEC_RE_.test(h) || (factsOnly && (CASEPROC_REVIEW_SEC_RE_.test(h) || !CASEPROC_FACT_SEC_RE_.test(h)));
+        if (!l1Drop && factsOnly) keptFact++;
+        if (l1Drop) { cut = true; return; }
+        keep.push(ln); return;
+      }
+      if (l1Drop) return;
+      if (m2) { const h2 = s.replace(/^(?:\(\s*\d{1,2}\s*\)|[가-하]\s*[.)])\s*/, ''); l2Drop = CASEPROC_CALC_SEC_RE_.test(h2) || (factsOnly && CASEPROC_REVIEW_SEC_RE_.test(h2)); if (l2Drop) { cut = true; return; } keep.push(ln); return; }
+      if (l2Drop) return;
+      if (factsOnly && !l1Seen && /\d{1,3}(?:,\d{3}){1,}/.test(s)) { cut = true; return; } // 사무소 계산표 머리(첫 구획 전)의 금액 줄은 결과물
+      if (CASEPROC_CALC_ROW_RE_.test(s.replace(/^[\s\-·•*]+/, ''))) { cut = true; return; }
+      keep.push(ln);
+    });
+    return keep.join('\n');
+  });
+  let text = outSegs.join('\n\n').replace(/\n{3,}/g, '\n\n');
+  // [2026.10.18 정밀분석 12] 고객 글 뒤에 구분선(----- / =====)으로 붙여 둔 AI 답변("…정리해 드리겠습니다 · 선생님의 상황에서는 … 유리합니다")은 사실이 아니라 남의 의견 —
+  //  구분선으로 나눈 조각 중 답변체 낱말이 3번 넘게 나오는 조각만 뺀다(고객의 짧은 추가 질문 조각은 남김). 고객G "노후 자산 … 포트폴리오.txt"의
+  //  "최대 1억 5천만 원까지 증여가 가능합니다"가 메모 속 사실 후보·가설이 됐다
+  if (!factsOnly && /(?:^|\n)\s*(?:-{5,}|={5,})\s*(?:\n|$)/.test(text)) {
+    const parts = text.split(/\n\s*(?:-{5,}|={5,})\s*(?=\n|$)/);
+    const keepP = parts.filter(function (p0, i) { if (i === 0) return true; const sc = (p0.match(/드리겠습니다|드립니다|하시는\s*것이|추천\s*(?:드립|합)|선생님|유리합니다|좋습니다|가능합니다|다음과\s*같습니다/g) || []).length + ((p0.match(/니다[.!]/g) || []).length >= 6 ? 2 : 0); if (sc >= 3) { cut = true; return false; } return true; });
+    text = keepP.join('\n----------');
+  }
+  return { text: factsOnly && !keptFact ? '' : text, cut: cut };
+}
+function caseProcOfficeFactPart_(t, sheet) { const r = caseProcCalcSections_(t, sheet, true); return (r.text.match(/[가-힣]/g) || []).length >= 15 ? r.text.trim() : ''; }
+function caseProcOfficeCalcWhy_(name, text) {
+  const n = String(name || ''), nn = n.replace(/\s+/g, ''), sheet = /\.(xlsx?|xlsm|gsheet|ods)$/i.test(n);
+  // [2026.10.18 정밀분석 12 블라인드] 마크다운 제목(#)에 결론·처리방향·검토 결과·계산 결과가 있으면 우리(사무소·AI)가 쓴 메모 — 표·코드블록이 없어도(마크 하나),
+  //  이름이 '의뢰서'여도(이름 예외보다 먼저 본다), md뿐 아니라 txt·hwpx·docx도(고객은 # 제목을 쓰지 않는다).
+  //  고객I(고객I 납세자) "이모_…_검토.md"의 "## 결론 … 비과세 가능성이 높다"가 사실 메모로 읽혀 질문 힌트로 노출, 고객Z "추가분/의뢰서.md"(## 결론 / 처리방향 · 잠정 세액),
+  //  고객G "법무사 증여 위탁.hwpx"(# 증여세 및 취득세 계산 결과)의 126,949,200원이 증여재산가액 후보로 들어갔다. 빈 의뢰서 양식의 "## 세액계산 확정 근거" 제목은 여기 걸리지 않는다
+  if (/\.(md|txt|hwpx?|docx|gdoc|rtf|gslides)$/i.test(n) && /(?:^|\n)[ \t]*#{1,4}[ \t]*[^\n]*?(결\s*론|처\s*리\s*방\s*향|검\s*토\s*(?:결\s*과|의\s*견|요\s*약|사\s*항)|계\s*산\s*결\s*과|추\s*징\s*(?:예\s*상)?\s*세\s*액|잠\s*정\s*세\s*액)/.test(String(text || '').slice(0, 20000))) return '사무소가 쓴 검토 메모(마크다운 제목 — 결론·검토·계산 결과)';
+  // [2026.10.22 꿰맞추기 점검 묶음1] 일반 규칙: 내용 판정(아래 계산 칸·검토 항목)을 먼저 하고, 파일 이름은 내용으로 못 정할 때의 보조.
+  //  예전엔 이름이 "의뢰·요청"이면 내용을 아예 안 봤고 "평가표·계산표"면 내용 없이 사무소 계산표로 정했다. 이제 의뢰서 이름이어도 내용에 세액 계산 칸·검토 항목이 있으면
+  //  사무소 계산표로 보고 의뢰·사실 구획만 살린다(부르는 쪽 caseProcOfficeFactPart_). 이름으로만 정한 것은 "(파일 이름으로 짐작)"으로 드러낸다
+  const t = String(text || '').slice(0, 20000);
+  const byContent = caseProcOfficeCalcContentWhy_(n, text);
+  if (byContent) return byContent;
+  if (/의뢰|요청|부탁|안내문/.test(nn)) return '';
+  // 이름 보조 — 사무소 안에서만 쓰는 낱말(검토표·검토메모·보수검토)은 이름으로, 고객·업체도 쓰는 낱말(평가표·계산표·시트 이름의 검토·자산평가)은 글자가 거의 없거나
+  //  세액 계산 칸이 하나라도 있을 때만(고객이 만든 공사비 계산표·감정 평가표를 통째로 버리지 않게)
+  if (/검토표|검토메모|보수검토/.test(nn)) return '사무소가 만든 계산표·검토표(파일 이름으로 짐작)';
+  if (/평가표|계산표/.test(nn) || (sheet && /검토|자산평가/.test(nn))) {
+    if (!caseProcReadableText_(t) || /과\s*세\s*표\s*준|산\s*출\s*세\s*액|누\s*진\s*공\s*제|결\s*정\s*세\s*액|납\s*부\s*할\s*세\s*액/.test(t)) return '사무소가 만든 계산표·검토표(파일 이름으로 짐작)';
+  }
+  return '';
+}
+// [2026.10.22 꿰맞추기 점검 묶음1] caseProcOfficeCalcWhy_의 내용 판정 부분 — 이름과 상관없이 글자로만(확장자는 표·문서 형식 구분에만 씀)
+function caseProcOfficeCalcContentWhy_(name, text) {
+  const n = String(name || ''), sheet = /\.(xlsx?|xlsm|gsheet|ods)$/i.test(n);
+  const t = String(text || '').slice(0, 20000);
+  // [2026.10.18 1번 세션 71b4536을 3번이 넘겨받음] 옛 한글 hwp도 이제 읽히므로(tcHwpText_) hwpx와 같은 사무소 작성물 판정을 받는다(고객AF 「양도소득세 자문보고서.hwp」의 예상세액이 입력으로 새지 않게)
+  if (sheet || /\.(docx|hwpx?|gdoc|rtf|gslides)$/i.test(n)) { // [2026.10.18 3번 세션] rtf·구글 프레젠테이션도 이제 읽히므로 같은 판정
+    const calc = [/과\s*세\s*표\s*준/, /산\s*출\s*세\s*액/, /총\s*부\s*담\s*세\s*액|결\s*정\s*세\s*액|추\s*징\s*(?:예\s*상\s*)?세\s*액/].filter(function (re) { return re.test(t); }).length;
+    const office = (t.match(/(?:^|\n|\t)\s*ㅇ\s*[가-힣]/g) || []).length;
+    if (calc >= 2 && (office >= 2 || /자\s*본\s*적\s*지\s*출\s*검\s*토|증\s*빙\s*목\s*록|검\s*토\s*의\s*견|추\s*징/.test(t))) return '사무소가 만든 계산표·검토표(내용: 세액 계산 칸·검토 항목)';
+  }
+  // [2026.10.18 정밀분석 12 블라인드] ㅇ 머리표가 없는 순수 계산표(고객BB "증여가액·채무인수액·과세표준·세율·누진공제·산출세액" 표, 고객AY 세무서제출용·양도세계산 시트) —
+  //  한 시트에 줄 머리 계산 칸 이름(과세표준·산출세액·누진공제·세율·양도차익·장기보유공제·양도소득공제·납부할세액·증여재산공제·결정세액)이 3개 이상이면 계산표.
+  //  시트마다 본다(처음 2만 자만 보던 때는 고객L처럼 계산 칸이 뒤에 있으면 못 봤다). 의뢰·사실 구획은 부르는 쪽(caseProcOfficeFactPart_)이 살린다
+  if (sheet) {
+    const labs = [/과\s*세\s*표\s*준/, /산\s*출\s*세\s*액/, /누\s*진\s*공\s*제/, /세\s*율/, /양\s*도\s*차\s*익/, /장\s*기\s*보\s*유\s*(?:특\s*별\s*)?공\s*제/, /양\s*도\s*소\s*득\s*(?:기\s*본\s*)?공\s*제/, /납\s*부\s*할?\s*세\s*액/, /증\s*여\s*(?:재\s*산\s*)?공\s*제/, /결\s*정\s*세\s*액/];
+    const hit = String(text || '').split(/\n\n+/).some(function (sh) { const heads = sh.split('\n').map(function (l) { return l.split('\t')[0].trim(); }); return labs.filter(function (re) { return heads.some(function (h) { return h.length <= 14 && new RegExp('^' + re.source).test(h); }); }).length >= 3; });
+    if (hit) return '사무소가 만든 계산표·검토표(내용: 계산 칸 이름 줄 — 과세표준·세율·산출세액 등)';
+  }
+  if (/\.md$/i.test(n) && caseProcLooksOurMemo_(t) && /(?:^|\n)\s*#{1,4}\s*[^\n]*(결\s*론|검\s*토|세\s*액\s*계\s*산|산\s*출\s*세\s*액|추\s*징)/.test(t)) return '사무소가 쓴 검토 메모(마크다운 — 결론·검토 제목)';
+  return '';
 }
 var CASEPROC_PARSEALL_MEMO_ = null;
 function caseProcParseAll_(c) {
@@ -26015,6 +26374,30 @@ function caseProcDocRank_(c, name) {
   const n = String(name || '');
   for (let i = 0; i < r.length; i++) if (r[i].test(n)) return i;
   return r.length;
+}
+// 같은 지번인지(읍면동·리·가 + 번지) — 한쪽에만 동·호가 붙어 있어도 같은 땅
+function trcSameLot_(a, b) {
+  const k = function (s) { const m = /([가-힣\d]+(?:동|리|가))\s*(산?\s*\d+(?:-\d+)?)(?!\s*호)/.exec(String(s || '').replace(/번지/g, '')); return m ? m[1] + ' ' + m[2].replace(/\s+/g, '') : ''; };
+  const ka = k(a), kb = k(b);
+  return !!ka && ka === kb;
+}
+// 공적 조회가 소재지 때문에 막히면(동·호 없음, 주소를 못 찾음) 같은 지번의 등기부·건축물대장·공시가격 서류로 돌아가 더 자세한 소재지를 찾는다
+function trcLocAlt_(c, loc) {
+  let out = null;
+  try {
+    caseProcParseAll_(c).some(function (x) {
+      const t = x.p.type, r = x.p.result || {};
+      if (!/^(registry|bldledger|pubprice)$/.test(t || '')) return false;
+      const locs = t === 'registry' && r.docs ? r.docs.map(function (d) { return { l: d.소재지, k: d.종류 }; }) : [{ l: r.소재지, k: r.종류 }];
+      return locs.some(function (q) {
+        const l = String(q.l || '').replace(/\s+/g, ' ').trim();
+        if (!l || l === loc || !trcSameLot_(l, loc) || !/\d\s*호(?![가-힣])/.test(l)) return false;
+        out = { loc: l, src: ({ registry: '등기부', bldledger: '건축물대장', pubprice: '공시가격' })[t] + '(' + x.f.name + ')' };
+        return true;
+      });
+    });
+  } catch (e) {}
+  return out;
 }
 // [2026.10.31 세 길 합치기 1 — 세무사님 "권장안대로"] 칸 → 그 칸 값이 적히는 서류 이름 중 서류 종류(TRC_NEED_DOC_TYPES_)로 없는 것 — 장부 받을 증빙 짜기(caseFlowEvidence_)가 함께 본다.
 //  예전엔 칸 채우기 끝(trcNeedEvidence_)이 이 서류들을 받을 증빙 목록에 넣기만 하고 빼지 않아 한 번 들어가면 남았다(받을 증빙 판단이 세 곳)
