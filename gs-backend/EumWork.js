@@ -193,7 +193,7 @@ function eumLogTick_(all, M) {
     var logged = eumRoomMemo_(r).logged || {};
     var mine = M.rows.filter(function (m) {
       var cid = String(m.사건ID || ''), mk = String(m.표시 || '');
-      return m.pid === r.pid && m.누가 !== 's' && cid && ids.indexOf(cid) !== -1 && mk.indexOf('|lg') === -1 && !/^fast/.test(mk) && Number(m.때) > Number(logged[cid] || 0);
+      return m.pid === r.pid && m.누가 !== 's' && cid && ids.indexOf(cid) !== -1 && mk.indexOf('|lg') === -1 && mk.indexOf('|hid') === -1 && !/^fast/.test(mk) && Number(m.때) > Number(logged[cid] || 0);
     }).sort(function (a, b) { return Number(a.때) - Number(b.때); });
     ids.forEach(function (cid) {
       var xs = mine.filter(function (m) { return String(m.사건ID) === cid; }), chunk = [];
@@ -225,7 +225,7 @@ function eumLogTick_(all, M) {
 function eumCaseRooms_(caseId, all) {
   return eumRows_(EUM_R_, EUM_RH_).rows.filter(function (r) { return r.고객ID && eumCasesOf_(r.고객ID, all).own.some(function (c) { return String(c.id) === String(caseId); }); });
 }
-function eumMsgOfCase_(m, caseId, roomOwnN) { return m.누가 !== 's' && (String(m.사건ID || '') === String(caseId) || (!String(m.사건ID || '') && roomOwnN === 1)); }
+function eumMsgOfCase_(m, caseId, roomOwnN) { return m.누가 !== 's' && !eumHid_(m) && (String(m.사건ID || '') === String(caseId) || (!String(m.사건ID || '') && roomOwnN === 1)); }
 function eumNexCaseHint_(caseId) {
   if (!caseId) return '';
   var all = eumCases_(), rooms = eumCaseRooms_(caseId, all); if (!rooms.length) return '';
@@ -291,7 +291,8 @@ function eumNexLookup_(input) {
   if (!pick.length) return { 방: [], 안내: '그 조건의 이음챗 대화방이 없습니다.' };
   var M = eumRows_(EUM_M_, EUM_MH_), max = Math.min(Number(input.max) || 40, 120);
   var rooms = pick.slice(0, 5).map(function (r) {
-    var msgs = M.rows.filter(function (m) { return m.pid === r.pid; }).sort(function (a, b) { return Number(a.때) - Number(b.때); }).slice(-max);
+    var msgs = M.rows.filter(function (m) { return m.pid === r.pid && !eumHid_(m); }) // [2026-12-17] 세무사님이 숨기신 고객 글은 넥스에게도 안 보인다
+     .sort(function (a, b) { return Number(a.때) - Number(b.때); }).slice(-max);
     var o = brief(r);
     o.대화 = msgs.map(function (m) { var fs = eumJson_(m.파일, []); return { 때: eumHm_(m.때), 누가: m.누가 === 'c' ? '고객' : m.누가 === 't' ? '세무사님' : '받은 파일 확인 글(저절로)', 글: String(m.글 || '').slice(0, 1500), 파일: fs.map(function (f) { return String(f.nm || f.name || ''); }), 사건ID: String(m.사건ID || '') }; });
     return o;
