@@ -611,6 +611,12 @@
     const e = new Date(String(endDateStr).slice(0, 10) + 'T00:00:00Z'); if (isNaN(e)) return fullYearsElapsed(startDateStr, endDateStr);
     e.setUTCDate(e.getUTCDate() + 1); return fullYearsElapsed(startDateStr, e.toISOString().slice(0, 10));
   }
+  // [2026.12.17 양코 흡수 — 기간 첫날] 「○년 이내」·「○년 이상 지난 후」는 국세기본법 §4 → 민법 §157 초일 불산입(거꾸로 세는 기간도 같음 — 예규
+  //  재삼46014-1691 1996.7.13.). n년 뒤 같은 날(2/29이면 2/28 — 민법 §160③)까지가 그 기간. 일시적 2주택 「1년 이상 지난 후」는 1년 뒤 같은 날 취득은
+  //  안 됨(서면-2021-부동산-2222·기준-2017-법령해석재산-0273), 「3년 이내」는 3년 뒤 같은 날까지 됨(사전-2019-법령해석재산-0538).
+  function sameDayYears_(d, n) { d = String(d || '').slice(0, 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return ''; let s = (Number(d.slice(0, 4)) + n) + d.slice(4); if (s.slice(5) === '02-29') s = s.slice(0, 5) + '02-28'; return s; }
+  // b가 「a부터 n년 이내」(a의 n년 뒤 같은 날까지)인가 — 날짜가 아니면 null
+  function withinYears_(a, b, n) { const e = sameDayYears_(a, n), bb = String(b || '').slice(0, 10); return e && /^\d{4}-\d{2}-\d{2}$/.test(bb) ? bb <= e : null; }
   // [2026.10.21 오류 고침] 경과 개월 수 — fullYearsElapsed와 같은 날짜 기준(끝 날의 '일'이 시작 날보다 작으면 한 달 덜 셈).
   //  주식 이월과세의 세율 판정 보유기간(소득세법 §104②2호: 증여자 취득일부터)에서 "1년(12개월) 미만" 판정에 쓴다.
   //  예전엔 상생임대 함수 안에만 있는 monthsBetween_를 불러 "monthsBetween_ is not defined"로 계산이 멈췄다.
@@ -1979,13 +1985,17 @@
     const byStd = hs > 0 && ns > 0, r = byStd ? hs / (hs + ns) : ha / (ha + na);
     const why = (ha > na ? '고가주택인 겸용주택 — 주택 외 부분은 주택이 아님(시행령 §160① 괄호, 2022.1.1 이후 양도)' : '주택 연면적이 주택 외 부분보다 크지 않아 주택 부분만 주택(시행령 §154③ 단서·④)')
       + ' · 나눈 비율 주택 ' + (Math.round(r * 10000) / 100) + '%(' + (byStd ? '기준시가 비율' : '연면적 비율 — 기준시가를 넣으면 그 비율로 다시 나눔') + ')'
-      + (Number(t.mixedUseHouseAcqStdPrice) > 0 && Number(t.mixedUseOtherAcqStdPrice) > 0 ? ' · 취득가액은 취득 당시 기준시가 비율 주택 ' + (Math.round(Number(t.mixedUseHouseAcqStdPrice) / (Number(t.mixedUseHouseAcqStdPrice) + Number(t.mixedUseOtherAcqStdPrice)) * 10000) / 100) + '%(§100②·부가령 §64①1호)' : '');
+      + (Number(t.mixedUseHouseAcqStdPrice) > 0 && Number(t.mixedUseOtherAcqStdPrice) > 0 ? ' · 취득가액·취득 관련 필요경비는 취득 당시 기준시가 비율 주택 ' + (Math.round(Number(t.mixedUseHouseAcqStdPrice) / (Number(t.mixedUseHouseAcqStdPrice) + Number(t.mixedUseOtherAcqStdPrice)) * 10000) / 100) + '%(§100②·부가령 §64①1호)' : '');
     // [2026.12.17 양코 흡수 ㉱] 취득가액은 취득 당시 기준시가 비율 — 소득세법 §100② 「취득 또는 양도 당시의 기준시가」·시행령 §166⑥ → 부가가치세법 시행령 §64①1호 「공급계약일 현재의 기준시가」.
     //  mixedUseHouseAcqStdPrice·mixedUseOtherAcqStdPrice(취득 당시 주택분·주택 외분 기준시가)를 넣으면 취득가액·취득 기준시가는 그 비율, 양도가액·양도 기준시가는 양도 당시 비율.
-    //  필요경비(§100② 후단 「해당 자산의 가액에 비례」)는 양도 당시 비율 그대로 — 취득 당시 비율로 나누는 읽기도 있어 확인 필요(양코는 취득 당시 비율).
+    //  필요경비(세무사님 12-17 「일반적으로 필요경비는 취득관련 비용을 말하므로 취득기준시가로 나누는 것이 맞다. 하지만 양도비용이라면 양도기준시가 기준」):
+    //  necessaryExpenses 가운데 양도비용(transferExpensePart — 중개수수료 등 양도 때 쓴 비용)은 양도 당시 비율, 나머지(취득 관련 비용·자본적지출)는 취득 당시 비율(rA 없으면 양도 당시 비율).
     const ah = Number(t.mixedUseHouseAcqStdPrice) || 0, an = Number(t.mixedUseOtherAcqStdPrice) || 0, rA = ah > 0 && an > 0 ? ah / (ah + an) : null;
     const part = function (v, k, rr) { if (v == null || v === '') return v; const n = Number(v) || 0, q = rr == null ? r : rr, h = Math.floor(n * q + 1e-6); return k ? h : n - h; }; // 원 미만 버림(㉰)
-    const scaled = function (k) { const o = {}; ['transferPrice', 'acquisitionPrice', 'necessaryExpenses', 'transferStandardPriceForConversion', 'acquisitionStandardPriceForConversion'].forEach(function (f) { if (t[f] != null && t[f] !== '') o[f] = part(t[f], k, /^acquisition/.test(f) ? rA : null); }); return o; };
+    const tePart = Math.min(Math.max(0, Number(t.transferExpensePart) || 0), Math.max(0, Number(t.necessaryExpenses) || 0));
+    const scaled = function (k) { const o = {}; ['transferPrice', 'acquisitionPrice', 'transferStandardPriceForConversion', 'acquisitionStandardPriceForConversion'].forEach(function (f) { if (t[f] != null && t[f] !== '') o[f] = part(t[f], k, /^acquisition/.test(f) ? rA : null); });
+      if (t.necessaryExpenses != null && t.necessaryExpenses !== '') { const ne = Number(t.necessaryExpenses) || 0; o.necessaryExpenses = part(ne - tePart, k, rA) + part(tePart, k, null); if (tePart) o.transferExpensePart = part(tePart, k, null); }
+      return o; };
     const house = Object.assign({}, t, scaled(true), { _겸용주택: '주택 부분 · ' + why, mixedUseHouseArea: null, mixedUseOtherArea: null });
     const other = Object.assign({}, t, scaled(false), { assetType: 'other', isOneHouseOneFamily: false, _겸용주택: '주택 외 부분(상가 등, 일반 자산) · ' + why, mixedUseHouseArea: null, mixedUseOtherArea: null });
     if (high) house._고가주택판정양도가액 = price;
@@ -2588,7 +2598,9 @@
     }
     const yearsSinceGift = t.transferDate ? fullYearsElapsed(giftReceivedDate, t.transferDate) : Infinity;
     const windowYears_ = carryoverWindowYearsAt_(giftReceivedDate); // [2026.10.19 조견표 2부-32] 2023.1.1. 전 증여받은 자산은 5년
-    const isWithinWindow = yearsSinceGift < windowYears_ || (yearsSinceGift === windowYears_ && giftReceivedDate === t.transferDate);
+    // [2026.12.17 양코 흡수 — 기간 첫날] 「양도일부터 소급하여 ○년 이내」 — 소급 기간도 초일 불산입(재삼46014-1691)이라 ○년 전 같은 날 증여도 안(§101② 판정과 같음)
+    const win_ = withinYears_(giftReceivedDate, t.transferDate, windowYears_);
+    const isWithinWindow = win_ != null ? win_ : (yearsSinceGift < windowYears_ || (yearsSinceGift === windowYears_ && giftReceivedDate === t.transferDate));
     const isEminentDomainExcluded = !!t.isEminentDomainExcludedFromCarryover; // §97의2②1호
     if (!isWithinWindow || isEminentDomainExcluded) {
       return Object.assign({ applied: false, reason: !isWithinWindow ? '증여일로부터 ' + windowYears_ + '년 경과' + (windowYears_ === 5 ? '(2023.1.1. 전 증여는 5년 — 법률 제19196호 부칙 제18조)' : '') : '수용 특례(§97의2②1호) 해당' }, withoutBasis);
@@ -4663,7 +4675,17 @@
     // 최종세액·가산세 계산에만 쓴다.
     const taxBeforePremium = calculatedTax;
 
-    const generationSkipHeirRatio = Math.max(0, Math.min(1, Number(p.generationSkipHeirRatio) || 0));
+    // [2026.12.17 양코 흡수 — 세대생략 분모] §27 「상속재산 중 그 상속인·수유자가 받았거나 받을 재산이 차지하는 비율」의 분모(기본통칙·집행기준 27-0-3
+    //  「총상속재산가액」)를 국세청은 「상속세 과세가액 상당액」으로 풀이하고, 상속인·수유자 아닌 자가 받은 §13 가산 증여재산은 뺀다
+    //  (서면4팀-1447 2008.6.17, 서일46014-10683 2003.5.28, 서면4팀-538 2005.4.11). 그래서 세대생략 몫 금액(generationSkipHeirAmount 또는
+    //  generationSkipHeirs 합)을 받으면 분모 = 장례비까지 뺀 과세가액(estateTaxableAfterFuneral) − nonHeirPriorGiftAmountTotal 로 엔진이 직접 나눈다.
+    //  금액 없이 비율만 받으면 예전처럼 그 비율을 그대로 쓴다.
+    const gsNumer_ = (Array.isArray(p.generationSkipHeirs) ? p.generationSkipHeirs.reduce(function (s, h) { return s + (h && Number(h.amount) > 0 ? Number(h.amount) : 0); }, 0) : 0)
+      || Math.max(0, Number(p.generationSkipHeirAmount) || 0);
+    const gsDenom_ = Math.max(0, estateTaxableAfterFuneral - Math.max(0, Number(p.nonHeirPriorGiftAmountTotal) || 0));
+    const generationSkipHeirRatio = (gsNumer_ > 0 && gsDenom_ > 0)
+      ? Math.min(1, gsNumer_ / gsDenom_)
+      : Math.max(0, Math.min(1, Number(p.generationSkipHeirRatio) || 0));
     // §27① 괄호 — 40%는 "피상속인의 자녀를 제외한 직계비속이면서 미성년자인 상속인·수유자가 20억원
     // 초과분을 받은 경우"에 한정. 미성년 요건 없이 20억 초과만으로 40%를 적용하면 과다할증이 되므로
     // generationSkipMinorHeir(세대생략 상속인 중 미성년자 여부)도 함께 확인한다. 30%가 원칙(기본값)이고
@@ -4849,7 +4871,7 @@
       상속세과세가액_서식: estateTaxableAfterFuneral, 공제적용한도액: overallDeductionLimit, 상속공제_서식합계: limitedDeduction,
       공제적용한도_차감내역: { 상속인아닌자유증등: Number(p.nonHeirBequestAmount) || 0, 상속포기후다음순위상속분: Number(p.disclaimedShareRedistributedAmount) || 0,
         가산증여재산과세표준: estateTaxableAfterFuneral > smallEstateMax_ ? s24GiftAmount_ : 0 }, // [2026.10.22 상속-10 A⑧] §24 3호 금액(감정평가수수료 되돌림)
-      산출세액: calculatedTax, 세대생략가산액: generationSkipPremium,
+      산출세액: calculatedTax, 세대생략가산액: generationSkipPremium, 세대생략할증_적용비율: generationSkipPremium ? generationSkipHeirRatio : undefined, 세대생략할증_분모: (generationSkipPremium && gsNumer_ > 0 && gsDenom_ > 0) ? gsDenom_ : undefined,
       세대생략할증_미성년자여부확인필요: generationSkipMinorStatusUnverified,
       기납부증여세액공제: priorGiftTaxCredit, 증여세액공제_상속분입력필요: !!priorGiftCreditResult.needsActualValue, 증여세액공제_잠정: (priorGiftHeirs.length && !priorGiftHeirsPrecise_ && !giftCreditExcludedBySmallEstate) ? '잠정 — 상속인 칸에 법정상속분·승계 채무가 없어 증여세액공제 한도를 근사(실제 상속 비율)로 셈함(상증법 §28②·시행령 §21의2). 판정 묶음 「상속인」을 돌려 heirLegalShares를 넣거나 상속인마다 legalShareRatio·assumedDebtAmount를 넣을 것' : undefined, 기납부증여세액공제_상속인외: nonHeirPriorGiftTaxCredit, 기납부증여세액공제_상속인외한도: nonHeirPriorGiftCreditLimit, 증여세액공제_5억이하배제: giftCreditExcludedBySmallEstate, 증여세액공제_상속인별내역: priorGiftCreditResult.perHeir, 증여세액공제_상속인별과세가액_정밀: !!priorGiftCreditResult.precise,
       특례증여세액공제: specialGiftTaxCredit, 외국납부세액공제: foreignTaxCredit, 외국납부세액공제_비율한도: foreignTaxCreditByFormula, 외국납부세액공제_안내: (!isDecedentResident && foreignTaxPaidAmount > 0) ? '비거주자 피상속인은 외국납부세액공제를 받지 못합니다(상증법 §29 "거주자의 사망으로" 한정).' : (foreignTaxPaidAmount > 0 && !(foreignEstateTaxBase > 0)) ? '⚠ 외국 과세표준(국외 재산 몫) 칸이 비어 비율 한도(상증법 시행령 §21① 산식)를 못 셌습니다 — 낸 외국 세액을 한도 없이 공제했습니다. 판정 「상속외국납부」로 국외 재산 몫 과세표준을 넣어 다시 계산하세요.' : undefined /* [2026.11.04 판단거리 2차 138] 값은 그대로, 알림만 */, 단기재상속세액공제: shortTermCredit, 그밖의공제: otherCreditsAmount, // [2026.10.19 서식감사 차] 비율한도 = [별지 제7호서식] ④
@@ -8606,7 +8628,8 @@
     const donorRelation = p.donorRelation;
     const isEligibleRelation = donorRelation === 'spouse' || donorRelation === 'lineal';
     const yearsSinceGift = (giftReceivedDate && p.transferDate) ? fullYearsElapsed(giftReceivedDate, p.transferDate) : Infinity;
-    const isWithinWindow = stockCarryoverAppliesAt_(giftReceivedDate) && (yearsSinceGift < 1 || (yearsSinceGift === 1 && giftReceivedDate === p.transferDate)); // [2026.10.19 2부-32] 2025.1.1. 전 증여 주식은 이월과세 없음
+    const win1_ = withinYears_(giftReceivedDate, p.transferDate, 1); // [2026.12.17] 1년 전 같은 날 증여도 안(초일 불산입, 재삼46014-1691)
+    const isWithinWindow = stockCarryoverAppliesAt_(giftReceivedDate) && (win1_ != null ? win1_ : (yearsSinceGift < 1 || (yearsSinceGift === 1 && giftReceivedDate === p.transferDate))); // [2026.10.19 2부-32] 2025.1.1. 전 증여 주식은 이월과세 없음
 
     const withoutCarryoverParams = Object.assign({}, p, {
       acquisitionPrice: Number(p.doneeOwnAcquisitionPrice) || 0
@@ -9332,8 +9355,8 @@
     const formerAcq = p.formerHouseAcquisitionDate, rightAcq = p.unionMembershipRightAcquisitionDate, formerTransfer = p.formerHouseTransferDate;
     if (!formerAcq || !rightAcq || !formerTransfer) return { error: '종전주택 취득일·조합원입주권 취득일·종전주택 양도일이 모두 필요합니다.' };
     const addYears_ = function (dateStr, n) { const d = new Date(dateStr); d.setFullYear(d.getFullYear() + n); return d.getTime(); };
-    if (!p.meetsHoldingPeriodException && new Date(rightAcq).getTime() < addYears_(formerAcq, 1)) {
-      return { 적용여부: false, 안내: '종전주택을 취득한 날부터 1년이 지나기 전에 조합원입주권을 취득해 시행령§156의2③의 요건을 충족하지 못합니다(시행령§154①1호·2호가목·3호 예외사유 해당시 면제).' };
+    if (!p.meetsHoldingPeriodException && (withinYears_(formerAcq, rightAcq, 1) != null ? withinYears_(formerAcq, rightAcq, 1) : new Date(rightAcq).getTime() < addYears_(formerAcq, 1))) { // [2026.12.17] 1년 뒤 같은 날 취득도 안 됨(초일 불산입)
+      return { 적용여부: false, 안내: '종전주택을 취득한 날부터 1년이 지나기 전(1년이 되는 같은 날 포함 — 초일 불산입, 서면-2021-부동산-2222)에 조합원입주권을 취득해 시행령§156의2③의 요건을 충족하지 못합니다(시행령§154①1호·2호가목·3호 예외사유 해당시 면제).' };
     }
     const withinThreeYears = new Date(formerTransfer).getTime() <= addYears_(rightAcq, 3);
     if (withinThreeYears || p.unableToTransferWithinThreeYearsReason) {
@@ -9973,10 +9996,10 @@
     const addYears_ = function (dateStr, n) { const d = new Date(dateStr); d.setFullYear(d.getFullYear() + n); return d.getTime(); };
     const formerHouseAcqTime = new Date(formerHouseAcquisitionDate).getTime();
     const formerHouseTransferTime = new Date(formerHouseTransferDate).getTime();
-    if (!p.meetsHoldingPeriodException && presaleRightAcqTime < addYears_(formerHouseAcquisitionDate, 1)) {
+    if (!p.meetsHoldingPeriodException && (withinYears_(formerHouseAcquisitionDate, presaleRightAcquisitionDate, 1) != null ? withinYears_(formerHouseAcquisitionDate, presaleRightAcquisitionDate, 1) : presaleRightAcqTime < addYears_(formerHouseAcquisitionDate, 1))) { // [2026.12.17] 1년 뒤 같은 날 취득도 안 됨(초일 불산입)
       return {
         적용여부: false,
-        안내: '종전주택을 취득한 날부터 1년이 지나기 전에 분양권을 취득해 시행령§156의3②의 요건을 충족하지 못합니다(소득세법시행령§154①1호·2호가목·3호의 예외사유에 해당하면 이 요건 자체가 면제되니, 해당되면 meetsHoldingPeriodException을 체크하세요).'
+        안내: '종전주택을 취득한 날부터 1년이 지나기 전(1년이 되는 같은 날 포함 — 초일 불산입, 서면-2021-부동산-2222)에 분양권을 취득해 시행령§156의3②의 요건을 충족하지 못합니다(소득세법시행령§154①1호·2호가목·3호의 예외사유에 해당하면 이 요건 자체가 면제되니, 해당되면 meetsHoldingPeriodException을 체크하세요).'
       };
     }
     const withinThreeYears = formerHouseTransferTime <= addYears_(presaleRightAcquisitionDate, 3);
@@ -10027,8 +10050,8 @@
     const addYears_ = function (dateStr, n) { const d = new Date(dateStr); d.setFullYear(d.getFullYear() + n); return d.getTime(); };
     const newAcqTime = new Date(newAcq).getTime();
     const formerTransferTime = new Date(formerTransfer).getTime();
-    if (!p.meetsHoldingPeriodException && !p.isCorporateOrPublicRelocation && newAcqTime < addYears_(formerAcq, 1)) {
-      return { 적용여부: false, 안내: '종전주택을 취득한 날부터 1년이 지나기 전에 신규주택을 취득해 시행령§155①의 요건을 충족하지 못합니다(시행령§154①1호·2호가목·3호의 예외사유, 또는 법인·공공기관 지방이전(§155⑯)에 해당하면 이 요건 자체가 면제되니, 해당되면 체크하세요).' };
+    if (!p.meetsHoldingPeriodException && !p.isCorporateOrPublicRelocation && (withinYears_(formerAcq, newAcq, 1) != null ? withinYears_(formerAcq, newAcq, 1) : new Date(newAcq).getTime() < addYears_(formerAcq, 1))) { // [2026.12.17] 1년 뒤 같은 날 취득도 안 됨(초일 불산입)
+      return { 적용여부: false, 안내: '종전주택을 취득한 날부터 1년이 지나기 전(1년이 되는 같은 날 포함 — 초일 불산입, 서면-2021-부동산-2222)에 신규주택을 취득해 시행령§155①의 요건을 충족하지 못합니다(시행령§154①1호·2호가목·3호의 예외사유, 또는 법인·공공기관 지방이전(§155⑯)에 해당하면 이 요건 자체가 면제되니, 해당되면 체크하세요).' };
     }
     let deadlineYears = 3;
     // [2026.10.19 세액 고침] 2년 규정(§155①1호, 대통령령 제36737호 2026.9.30 공포·10.1 시행)은 부칙 제2조대로만 — ①조정대상지역에

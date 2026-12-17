@@ -31249,7 +31249,7 @@ function caseProcInhBankRoute_(banks, o) {
   // ② §15 — 사망 전 1년·2년 출금
   const pre = all.filter(function (g) { return g.phase === 'pre'; });
   const win = function (from) {
-    const outs = pre.filter(function (g) { return g.입금 === false && g.날짜 > from; });
+    const outs = pre.filter(function (g) { return g.입금 === false && g.날짜 >= from; }); // [2026.12.17] 1·2년 전 같은 날도 안 — 거꾸로 세는 기간도 초일 불산입(재삼46014-1691)
     // [2026.10.18 교차검증 2번] 사전증여 질문이 판정하는 줄(pgName)은 §15 소명 후보(용도 보이는 출금·상속인 앞 이체)에서 뺀다 —
     //  증여로 답한 몫(gift, 받은 사람마다 답한 금액과 이 기간 이체 합 중 작은 것)은 소명된 것으로 자동 반영, 질문이 열린 몫(pend)은 그 답을 기다린다
     const judged = function (g) { return !!(g.pgName && pgState[g.pgName] && pgState[g.pgName] !== 'no'); };
@@ -32918,7 +32918,7 @@ function caseProcInhFacts0_(c, parsed) {
     const coreH = function (s) { return nmH(s).replace(/(?:재가노인복지센터|노인복지센터|복지센터|요양병원|요양원|센터|병원|의원|약국)$/, ''); };
     const sameH = function (a, b) { a = coreH(a); b = coreH(b); return a.length >= 2 && b.length >= 2 && (a.indexOf(b) !== -1 || b.indexOf(a) !== -1); };
     const amtRe = function (v) { return new RegExp('(^|[^\\d])' + v.toLocaleString('en-US').replace(/,/g, '\\s?[,.]\\s?') + '(?![\\d])'); };
-    const twoY = baseD ? new Date(baseD.getTime() - 730 * 86400000).toISOString().slice(0, 10) : '';
+    const twoY = (function () { if (!baseD) return ''; const t = baseD.toISOString().slice(0, 10); let s = (Number(t.slice(0, 4)) - 2) + t.slice(4); if (s.slice(5) === '02-29') s = s.slice(0, 5) + '02-28'; return s; })(); // [2026.12.17] 2년 전 같은 날(730일이면 윤일 낀 해에 하루 빠짐 — 초일 불산입)
     const bankRows = [];
     by('banktx').forEach(function (x) { ((x.p.result || {}).거래 || []).forEach(function (q) { if (q.출금액) bankRows.push({ q: q, file: x.f.name }); }); });
     const sumSeen = [];

@@ -4024,5 +4024,73 @@
    "세대생략가산액": 224383210,
    "납부세액": 966177891
   }
+ },
+ {
+  "이름": "[12-17 기간 첫날] 일시적 2주택 — 2014.12.30. 취득·2015.12.30. 신규 취득: 1년이 되는 같은 날은 「1년 이상 지난 후」 아님(서면-2021-부동산-2222·기준-2017-법령해석재산-0273)",
+  "도구": "calculateTemporaryTwoHouseExclusionJS",
+  "고정": true,
+  "입력": {
+   "formerHouseAcquisitionDate": "2014-12-30",
+   "newHouseAcquisitionDate": "2015-12-30",
+   "formerHouseTransferDate": "2017-01-10"
+  },
+  "정답": {
+   "적용여부": false
+  }
+ },
+ {
+  "이름": "[12-17 기간 첫날] 일시적 2주택 — 같은 사례 2015.12.31. 신규 취득: 1년 이상 지난 후(기준-2017-법령해석재산-0273)",
+  "도구": "calculateTemporaryTwoHouseExclusionJS",
+  "고정": true,
+  "입력": {
+   "formerHouseAcquisitionDate": "2014-12-30",
+   "newHouseAcquisitionDate": "2015-12-31",
+   "formerHouseTransferDate": "2017-01-10"
+  },
+  "정답": {
+   "적용여부": true
+  }
+ },
+ {
+  "이름": "[12-17 기간 첫날] 이월과세 — 2018.6.15. 증여·2023.6.15. 양도: 양도일부터 소급 5년 이내(소급 기간도 초일 불산입, 재삼46014-1691) → 이월과세",
+  "도구": "calculateTransferTaxWithCarryoverJS",
+  "고정": true,
+  "입력": {
+   "assetCategory": "land",
+   "transferPrice": 1000000000,
+   "donorRelation": "lineal",
+   "doneeOwnAcquisitionPrice": 800000000,
+   "donorAcquisitionPrice": 200000000,
+   "donorAcquisitionDate": "2005-01-01",
+   "giftTaxPaid": 100000000,
+   "isRegistered": true,
+   "giftReceivedDate": "2018-06-15",
+   "transferDate": "2023-06-15"
+  },
+  "정답": {
+   "이월과세_적용여부": true,
+   "산출세액": 198210000
+  }
+ },
+ {
+  "이름": "[12-17 기간 첫날] 이월과세 — 같은 사례 2023.6.16. 양도: 5년 지남 → 이월과세 안 함",
+  "도구": "calculateTransferTaxWithCarryoverJS",
+  "고정": true,
+  "입력": {
+   "assetCategory": "land",
+   "transferPrice": 1000000000,
+   "donorRelation": "lineal",
+   "doneeOwnAcquisitionPrice": 800000000,
+   "donorAcquisitionPrice": 200000000,
+   "donorAcquisitionDate": "2005-01-01",
+   "giftTaxPaid": 100000000,
+   "isRegistered": true,
+   "giftReceivedDate": "2018-06-15",
+   "transferDate": "2023-06-16"
+  },
+  "정답": {
+   "이월과세_적용여부": false,
+   "산출세액": 47510000
+  }
  }
 ]
