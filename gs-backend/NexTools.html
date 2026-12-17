@@ -1146,6 +1146,7 @@
         isCulturalHeritageHouse: { type: 'boolean', description: 'acquisitionType이 paid이고 propertyType이 house일 때 — 시행령§28의2 4호의 지정문화유산·등록문화유산·천연기념물등에 해당하는 주택인지. true면 다주택 중과를 적용하지 않는다.' },
         isHomeDaycareCenter: { type: 'boolean', description: 'acquisitionType이 paid이고 propertyType이 house일 때 — 영유아보육법§10조5호의 가정어린이집으로 운영할 목적으로 취득하는 주택인지(시행령§28의2 6호). true면 다주택 중과를 적용하지 않는다. 취득일부터 1년 이내 미사용 또는 3년 미만 사용 후 매각·증여·다른 용도 사용시 추징되나(단서) 이 도구는 그 사후관리를 판정하지 않는다.' },
         isRuralFarmhouse: { type: 'boolean', description: 'acquisitionType이 paid이고 propertyType이 house일 때 — 시행령§28의2 11호의 농어촌주택(읍·면 지역 소재, 대지 660㎡ 이내·건축물 연면적 150㎡ 이내, 건축물 가액 6,500만원 이내, 광역시 군지역·수도권·도시지역·토지거래허가구역·투기지역 등이 아닌 지역)의 각 호 요건을 모두 충족하는지. true면 다주택 중과를 적용하지 않는다(1주택 소유자가 농어촌주택을 추가로 취득해도 종전 주택 수에 합산하지 않음).' },
+        giftHouseStandardPriceValue: { type: 'number', description: 'acquisitionType이 gift이고 propertyType이 house일 때 — 취득 당시 그 주택 전체의 시가표준액(원, 지분·부속토지만 받아도 전체 주택 값). isAdjustedArea와 함께 넣으면 지방세법§13의2②·시행령§28의6①(조정대상지역 3억원 이상 주택 무상취득 중과)을 금액으로 저절로 가른다 — 그때 isAdjustedAreaHighValueGift는 안 넣어도 된다.' },
         isAdjustedAreaHighValueGift: { type: 'boolean', description: 'acquisitionType이 gift이고 propertyType이 house일 때 — 조정대상지역에 있고 시가표준액 3억원 이상인 주택의 무상취득(증여)인지(시행령§28의6①). true면 §13의2②로 12% 중과 대상.' },
         isExemptSpouseOrLinealGift: { type: 'boolean', description: 'isAdjustedAreaHighValueGift가 true일 때 — 1세대1주택자가 소유한 주택을 그 배우자 또는 직계존비속이 무상취득하는 경우 등 시행령§28의6②의 예외에 해당하는지. true면 12% 중과를 적용하지 않고 일반 무상취득세율(3.5%)을 적용한다.' },
         isLuxuryHouse: { type: 'boolean', description: '§13⑤3호·시행령§28④의 고급주택에 해당하는지 — 연면적 331㎡ 초과 단독주택·대지 662㎡ 초과·엘리베이터(적재하중 200kg 초과) 설치·공동주택 연면적 245㎡ 초과(복층 274㎡)는 시가표준액 9억원 초과일 때만 해당하지만, 에스컬레이터 또는 67㎡ 이상 수영장 설치는 시가표준액과 무관하게(9억원 이하여도) 해당한다. true면 위에서 계산된 세율에 8%p(중과기준세율 2%×400%)를 가산한다.' },
@@ -1199,7 +1200,7 @@
   },
   {
     name: 'calculate_property_tax',
-    description: '지방세법상 재산세(토지·건축물·주택, §104~§111의2, §122)를 계산한다. 과세표준=시가표준액×공정시장가액비율(토지·건축물 70%, 주택 60%, 시행령§109 — 2026년도분 1세대1주택(시가표준액 9억원 이하)은 3억이하 43%/3~6억 44%/6억초과 45%로 특례)이며, 토지는 종합합산·별도합산·분리과세(전답과수원목장및임야 0.07%, 골프장·고급오락장 4%, 그밖의토지 0.2%)로, 건축물은 일반(0.25%)·특정지역공장(0.5%)·골프장고급오락장(4%)으로 세율이 갈린다. 주택은 누진세율(1세대1주택은 §111의2 경감세율)이 적용되고, §122 세부담상한(직전연도세액의 150%)은 주택을 제외한 토지·건축물·선박·항공기에만 적용된다. 지방교육세(§151①6호, 재산세액의 20%)를 함께 계산한다. 재산세 도시지역분(§112, 지자체 조례로 최대 0.23% 추가)과 농어촌특별세(지방세특례제한법상 감면시에만 그 감면세액의 20%, §5①1호)는 이 도구에 포함되지 않는다.',
+    description: '지방세법상 재산세(토지·건축물·주택, §104~§111의2, §122)를 계산한다. 과세표준=시가표준액×공정시장가액비율(토지·건축물 70%, 주택 60%, 시행령§109 — 2026년도분 1세대1주택은 3억이하 43%/3~6억 44%/6억초과 45%로 특례 — 9억원 초과 주택도 포함(§109①2호 단서 괄호), 9억 이하 조건은 §111의2 경감세율에만)이며, 토지는 종합합산·별도합산·분리과세(전답과수원목장및임야 0.07%, 골프장·고급오락장 4%, 그밖의토지 0.2%)로, 건축물은 일반(0.25%)·특정지역공장(0.5%)·골프장고급오락장(4%)으로 세율이 갈린다. 주택은 누진세율(1세대1주택은 §111의2 경감세율)이 적용되고, §122 세부담상한(직전연도세액의 150%)은 주택을 제외한 토지·건축물·선박·항공기에만 적용된다. 지방교육세(§151①6호, 재산세액의 20%)를 함께 계산한다. 주택은 priorYearStandardPriceValue를 넣으면 §110③ 과세표준상한(2024년부터)을, isUrbanAreaSurtax를 넣으면 §112 도시지역분(과세표준×0.14%)을 함께 셈한다. 재산세 도시지역분(§112, 지자체 조례로 최대 0.23% 추가)과 농어촌특별세(지방세특례제한법상 감면시에만 그 감면세액의 20%, §5①1호)는 이 도구에 포함되지 않는다.',
     input_schema: {
       type: 'object',
       properties: {
@@ -1207,6 +1208,10 @@
         standardPriceValue: { type: 'number', description: '재산세 과세기준일(매년 6월 1일) 현재 시가표준액(원). 선박·항공기는 이 값 자체가 과세표준이 되고(§110②), 그 외는 공정시장가액비율을 곱해 과세표준을 산정한다.' },
         isOneHouseholdOneHouse: { type: 'boolean', description: 'propertyCategory가 house일 때 — 시행령§110의2의 1세대1주택(세대별 주민등록표상 1세대가 국내에 예외 유형이 아닌 주택을 1개만 소유)에 해당하는지. true이고 시가표준액이 9억원 이하이면 §111의2 경감세율과 우대 공정시장가액비율(43~45%)이 적용된다.' },
         priorYearTaxAmount: { type: 'number', description: '직전 연도 이 재산에 대한 재산세액 상당액(원, 시행령이 정하는 방법으로 계산한 값). propertyCategory가 house가 아닐 때만 §122 세부담상한(150%)을 판정하는 데 사용한다. 없으면 세부담상한을 적용하지 않는다.' },
+        taxYear: { type: 'number', description: '재산세 과세 연도(과세기준일 6월 1일이 든 해). 1세대1주택 공정시장가액비율(시행령§109①2호 단서)과 §110③ 과세표준상한(2024년부터)을 연도로 가린다. 비우면 2026.' },
+        priorYearStandardPriceValue: { type: 'number', description: 'propertyCategory가 house일 때 — 직전 연도 이 주택의 시가표준액(공시가격, 원). 넣으면 지방세법§110③·시행령§109의2 과세표준상한(직전 시가표준액×올해 공정시장가액비율 + 올해 과세표준×5%)을 넘는 과세표준을 상한으로 줄인다. 없으면 상한 판정 안 함.' },
+        isUrbanAreaSurtax: { type: 'boolean', description: '지방세법§112① 재산세 도시지역분 적용대상 지역(도시지역 중 지방의회 의결로 고시한 지역) 안의 토지·건축물·주택인지. true면 과세표준×0.14%를 도시지역분으로 더한다(지방교육세 과세표준에서는 뺌).' },
+        urbanAreaRate: { type: 'number', description: 'isUrbanAreaSurtax가 true일 때 — 조례로 정한 도시지역분 세율(예: 0.0014). §112②로 1천분의 2.3을 넘지 못한다. 비우면 0.0014.' },
         isJeonseFraudVictimHousing: { type: 'boolean', description: '지방세특례제한법§36의4②(전세사기피해자 지원 감면) — propertyCategory가 house일 때, 「전세사기피해자 지원 및 주거안정에 관한 특별법」상 전세사기피해자가 소유한 전세사기피해주택인지. true면 재산세 납세의무가 최초로 성립하는 날부터 3년간 isSmallUnit60sqmOrLess 여부에 따라 50%(60㎡이하) 또는 25%(60㎡초과) 경감한다(지방교육세도 같은 비율로 감면).' },
         isSmallUnit60sqmOrLess: { type: 'boolean', description: 'isJeonseFraudVictimHousing이 true일 때 — 전용면적 60제곱미터 이하인지. true면 50% 경감, false면 25% 경감(§36의4②).' },
         isReverseAnnuityMortgageHousing: { type: 'boolean', description: '지방세특례제한법§35②(주택담보노후연금보증 감면) — propertyCategory가 house이고 isOneHouseholdOneHouse가 true일 때, 한국주택금융공사 주택연금(역모기지)의 담보로 제공된 주택인지(신탁등기한 주택 포함). true면 시가표준액 5억원 이하는 25% 경감, 초과분은 5억원 상당 재산세액의 25%를 공제한다(2027.12.31까지).' },
