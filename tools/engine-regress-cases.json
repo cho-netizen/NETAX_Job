@@ -3502,7 +3502,7 @@
   }
  },
  {
-  "이름": "[2026.10.22 상속-10 A⑨] 세대생략 상속인 둘(미성년 25억·성년 5억) — 40%는 미성년·20억 초과인 사람 몫에만(§27 괄호): 산출 22.875억 × 0.5 × (25/30×40% + 5/30×30%) = 438,437,500",
+  "이름": "[2026.10.22 상속-10 A⑨ · 12-17 분모 고침] 세대생략 상속인 둘(미성년 25억·성년 5억) — 40%는 미성년·20억 초과인 사람 몫에만(§27 괄호). 분모는 장례비(최소 500만)까지 뺀 과세가액 59.95억(서면4팀-1447): 산출 22.875억 × 30/59.95 × (25/30×40% + 5/30×30%) = 438,803,169",
   "도구": "calculateInheritanceTaxJS",
   "입력": {
    "taxableEstateAmount": 6000000000,
@@ -3524,7 +3524,7 @@
    ]
   },
   "정답": {
-   "세대생략가산액": 438437500
+   "세대생략가산액": 438803169
   }
  },
  {
@@ -3926,6 +3926,103 @@
   "정답": {
    "합산소득금액": 279825000,
    "산출세액_합계": 85443500
+  }
+ },
+ {
+  "이름": "[12-17 양코 세대생략 분모] 손자 수유자(미성년) 21억 — 분모 = 장례비까지 뺀 과세가액 − 상속인 아닌 자 사전증여 5천만(국세청 서면4팀-1447·서일46014-10683: 기본통칙·집행기준 27-0-3 「총상속재산가액」은 과세가액 상당액). 양코 H1-g와 원 단위 같음",
+  "도구": "calculateInheritanceTaxJS",
+  "입력": {
+   "dateOfDeath": "2026-12-05",
+   "taxableEstateAmount": 3109691178,
+   "grossEstateValue": 2714691178,
+   "disposalPresumptionItems": [
+    {
+     "category": "부동산",
+     "twoYearAmount": 600000000,
+     "twoYearExplained": 400000000
+    }
+   ],
+   "hasSpouse": true,
+   "childCount": 1,
+   "minorHeirRemainingYears": 10,
+   "elderlyHeirCount": 1,
+   "disabledHeirRemainingYears": 18,
+   "spouseActualInheritedAmount": 309857143,
+   "spouseLegalShareRatio": 0.42857142857142855,
+   "priorGiftedAmountIncludedInEstate": 395000000,
+   "giftToHeirsWithin10Years": 345000000,
+   "spouseTaxableBaseOfPriorGift": 0,
+   "nonHeirBequestAmount": 2141691178,
+   "nonHeirPriorGiftAmountTotal": 50000000,
+   "nonHeirPriorGiftTaxableBaseTotal": 50000000,
+   "nonHeirPriorGiftTaxPaidTotal": 5000000,
+   "netFinancialAssets": 116691178,
+   "funeralCostAmount": 12000000,
+   "funeralNicheCostAmount": 6000000,
+   "cohabitingHouseValue": 468000000,
+   "cohabitingHouseShareRatio": 0.28571428632478635,
+   "hasCohabitingHouseDeduction": true,
+   "generationSkipHeirRatio": 0.6688555915036558,
+   "generationSkipHeirs": [
+    {
+     "amount": 2100000000,
+     "isMinor": true
+    }
+   ],
+   "generationSkipOver2Billion": true,
+   "generationSkipMinorHeir": true,
+   "priorInheritanceDate": "2019-04-20",
+   "priorInheritanceTax": 90000000,
+   "priorInheritanceTotalPropertyValue": 900000000,
+   "priorInheritanceTaxableBase": 800000000,
+   "reinheritedPropertyValue": 300000000,
+   "filingStatus": "ontime",
+   "priorGiftHeirs": [
+    {
+     "name": "김길순",
+     "relation": "배우자",
+     "actualInheritedValue": 309857143,
+     "legalShareRatio": 0.42857142857142855,
+     "assumedDebtAmount": 0
+    },
+    {
+     "name": "윤길동",
+     "relation": "자녀",
+     "actualInheritedValue": 186571429,
+     "legalShareRatio": 0.2857142857142857,
+     "priorGiftAmount": 345000000,
+     "priorGiftTaxableBase": 295000000,
+     "priorGiftTaxPaid": 49000000
+    },
+    {
+     "name": "최길자",
+     "relation": "자부(대습)",
+     "actualInheritedValue": 93942857,
+     "legalShareRatio": 0.17142857142857143
+    },
+    {
+     "name": "윤소리",
+     "relation": "손(대습)",
+     "actualInheritedValue": 62628571,
+     "legalShareRatio": 0.1142857142857143
+    },
+    {
+     "name": "윤길삼",
+     "relation": "수유자(제)",
+     "actualInheritedValue": 41691178,
+     "legalShareRatio": 0
+    },
+    {
+     "name": "윤한별",
+     "relation": "수유자(손, 대습 아님)",
+     "actualInheritedValue": 2100000000,
+     "legalShareRatio": 0
+    }
+   ]
+  },
+  "정답": {
+   "세대생략가산액": 224383210,
+   "납부세액": 966177891
   }
  }
 ]

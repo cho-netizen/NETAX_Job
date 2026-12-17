@@ -4667,7 +4667,17 @@
     // 최종세액·가산세 계산에만 쓴다.
     const taxBeforePremium = calculatedTax;
 
-    const generationSkipHeirRatio = Math.max(0, Math.min(1, Number(p.generationSkipHeirRatio) || 0));
+    // [2026.12.17 양코 흡수 — 세대생략 분모] §27 「상속재산 중 그 상속인·수유자가 받았거나 받을 재산이 차지하는 비율」의 분모(기본통칙·집행기준 27-0-3
+    //  「총상속재산가액」)를 국세청은 「상속세 과세가액 상당액」으로 풀이하고, 상속인·수유자 아닌 자가 받은 §13 가산 증여재산은 뺀다
+    //  (서면4팀-1447 2008.6.17, 서일46014-10683 2003.5.28, 서면4팀-538 2005.4.11). 그래서 세대생략 몫 금액(generationSkipHeirAmount 또는
+    //  generationSkipHeirs 합)을 받으면 분모 = 장례비까지 뺀 과세가액(estateTaxableAfterFuneral) − nonHeirPriorGiftAmountTotal 로 엔진이 직접 나눈다.
+    //  금액 없이 비율만 받으면 예전처럼 그 비율을 그대로 쓴다.
+    const gsNumer_ = (Array.isArray(p.generationSkipHeirs) ? p.generationSkipHeirs.reduce(function (s, h) { return s + (h && Number(h.amount) > 0 ? Number(h.amount) : 0); }, 0) : 0)
+      || Math.max(0, Number(p.generationSkipHeirAmount) || 0);
+    const gsDenom_ = Math.max(0, estateTaxableAfterFuneral - Math.max(0, Number(p.nonHeirPriorGiftAmountTotal) || 0));
+    const generationSkipHeirRatio = (gsNumer_ > 0 && gsDenom_ > 0)
+      ? Math.min(1, gsNumer_ / gsDenom_)
+      : Math.max(0, Math.min(1, Number(p.generationSkipHeirRatio) || 0));
     // §27① 괄호 — 40%는 "피상속인의 자녀를 제외한 직계비속이면서 미성년자인 상속인·수유자가 20억원
     // 초과분을 받은 경우"에 한정. 미성년 요건 없이 20억 초과만으로 40%를 적용하면 과다할증이 되므로
     // generationSkipMinorHeir(세대생략 상속인 중 미성년자 여부)도 함께 확인한다. 30%가 원칙(기본값)이고
@@ -4853,7 +4863,7 @@
       상속세과세가액_서식: estateTaxableAfterFuneral, 공제적용한도액: overallDeductionLimit, 상속공제_서식합계: limitedDeduction,
       공제적용한도_차감내역: { 상속인아닌자유증등: Number(p.nonHeirBequestAmount) || 0, 상속포기후다음순위상속분: Number(p.disclaimedShareRedistributedAmount) || 0,
         가산증여재산과세표준: estateTaxableAfterFuneral > smallEstateMax_ ? s24GiftAmount_ : 0 }, // [2026.10.22 상속-10 A⑧] §24 3호 금액(감정평가수수료 되돌림)
-      산출세액: calculatedTax, 세대생략가산액: generationSkipPremium,
+      산출세액: calculatedTax, 세대생략가산액: generationSkipPremium, 세대생략할증_적용비율: generationSkipPremium ? generationSkipHeirRatio : undefined, 세대생략할증_분모: (generationSkipPremium && gsNumer_ > 0 && gsDenom_ > 0) ? gsDenom_ : undefined,
       세대생략할증_미성년자여부확인필요: generationSkipMinorStatusUnverified,
       기납부증여세액공제: priorGiftTaxCredit, 증여세액공제_상속분입력필요: !!priorGiftCreditResult.needsActualValue, 증여세액공제_잠정: (priorGiftHeirs.length && !priorGiftHeirsPrecise_ && !giftCreditExcludedBySmallEstate) ? '잠정 — 상속인 칸에 법정상속분·승계 채무가 없어 증여세액공제 한도를 근사(실제 상속 비율)로 셈함(상증법 §28②·시행령 §21의2). 판정 묶음 「상속인」을 돌려 heirLegalShares를 넣거나 상속인마다 legalShareRatio·assumedDebtAmount를 넣을 것' : undefined, 기납부증여세액공제_상속인외: nonHeirPriorGiftTaxCredit, 기납부증여세액공제_상속인외한도: nonHeirPriorGiftCreditLimit, 증여세액공제_5억이하배제: giftCreditExcludedBySmallEstate, 증여세액공제_상속인별내역: priorGiftCreditResult.perHeir, 증여세액공제_상속인별과세가액_정밀: !!priorGiftCreditResult.precise,
       특례증여세액공제: specialGiftTaxCredit, 외국납부세액공제: foreignTaxCredit, 외국납부세액공제_비율한도: foreignTaxCreditByFormula, 외국납부세액공제_안내: (!isDecedentResident && foreignTaxPaidAmount > 0) ? '비거주자 피상속인은 외국납부세액공제를 받지 못합니다(상증법 §29 "거주자의 사망으로" 한정).' : (foreignTaxPaidAmount > 0 && !(foreignEstateTaxBase > 0)) ? '⚠ 외국 과세표준(국외 재산 몫) 칸이 비어 비율 한도(상증법 시행령 §21① 산식)를 못 셌습니다 — 낸 외국 세액을 한도 없이 공제했습니다. 판정 「상속외국납부」로 국외 재산 몫 과세표준을 넣어 다시 계산하세요.' : undefined /* [2026.11.04 판단거리 2차 138] 값은 그대로, 알림만 */, 단기재상속세액공제: shortTermCredit, 그밖의공제: otherCreditsAmount, // [2026.10.19 서식감사 차] 비율한도 = [별지 제7호서식] ④

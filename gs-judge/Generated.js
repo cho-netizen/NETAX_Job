@@ -6338,7 +6338,8 @@ function judgeTrustInheritance_(p) {
   if (합 > 0) {
     const gs = 과세 > 0 && 손자몫 > 0 ? Math.round(손자몫 / 과세 * 10000) / 10000 : undefined;
     const 공통 = { taxableEstateAmount: 과세, netFinancialAssets: num(base.netFinancialAssets) + 금전 || undefined };
-    if (gs) { 공통.isGenerationSkip = true; 공통.generationSkipHeirRatio = gs; }
+    // [2026.12.17] 세대생략 몫 금액도 넘김 — 엔진이 분모(장례비까지 뺀 과세가액 − 상속인 아닌 자 사전증여, 서면4팀-1447)로 직접 나눔. 비율은 예전 엔진용
+    if (gs) { 공통.isGenerationSkip = true; 공통.generationSkipHeirRatio = gs; 공통.generationSkipHeirAmount = 손자몫; }
     const 배다른 = num(p.배우자다른상속액);
     const 배넣음 = base.hasSpouse ? { spouseActualInheritedAmount: 배다른 + 배우자몫 } : {};
     const 배뺌 = base.hasSpouse ? { spouseActualInheritedAmount: 배다른 } : {};
@@ -10785,7 +10786,8 @@ function judgeInsuranceTax_(p) {
     b.taxableEstateAmount = (Number(b.taxableEstateAmount) || 0) + 더함;
     b.grossEstateValue = (Number(b.grossEstateValue) || Number(기본.taxableEstateAmount) || 0) + 더함;
     b.netFinancialAssets = (Number(b.netFinancialAssets) || 0) + 더함;
-    if (세대 > 0) { const 앞 = (Number(기본.generationSkipHeirRatio) || 0) * (Number(기본.grossEstateValue) || Number(기본.taxableEstateAmount) || 0); b.generationSkipHeirRatio = Math.min(1, (앞 + 세대) / b.grossEstateValue); }
+    // [2026.12.17] 세대생략 분모는 총상속재산가액이 아니라 장례비까지 뺀 과세가액 − 상속인 아닌 자 사전증여(서면4팀-1447) — 몫 금액을 넘겨 엔진이 나눔
+    if (세대 > 0) { const 앞 = Number(기본.generationSkipHeirAmount) || (Number(기본.generationSkipHeirRatio) || 0) * (Number(기본.taxableEstateAmount) || 0); b.generationSkipHeirAmount = 앞 + 세대; b.generationSkipHeirRatio = Math.min(1, (앞 + 세대) / Math.max(1, b.taxableEstateAmount)); }
     if (수유) b.nonHeirBequestAmount = (Number(b.nonHeirBequestAmount) || 0) + 수유;
     return b;
   };
