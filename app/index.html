@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-17 08:56 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-17 09:05 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -68932,6 +68932,10 @@ function bizAdjCalc(i) {
      목록을 접으면 »는 「이음챗」 옆 그 자리(접힌 목록의 자리)로 돌아온다. */
   #view-eumchat .ec-head{ position:relative; }
   #view-eumchat:has(.ec-wrap:not(.narrow):not(.list-hidden)) #ecListFold{ position:absolute; right:calc(100% - 300px + 8px); top:50%; transform:translateY(-50%); }
+  /* [2026-12-17] 세무사님 「상단버튼들을 목록버튼에 붙여서 배치해야 겠다」 — 목록이 펼쳐져 있으면 「이음챗」 글자는 왼쪽에 그대로 두고, 방생성·QR은 목록 경계선 바로 뒤
+     (목록 300 + 대화방 머리 안쪽 12 = 312px — 아래 대화방 단추 줄 첫 단추와 같은 세로 줄)에서 시작한다. 목록을 접거나 좁은 화면이면 « 또는 「이음챗」 바로 뒤에 붙는다. */
+  #view-eumchat:has(.ec-wrap:not(.narrow):not(.list-hidden)) .ec-head{ padding-left:312px !important; }
+  #view-eumchat:has(.ec-wrap:not(.narrow):not(.list-hidden)) .ec-head h2{ position:absolute; left:22px; top:50%; transform:translateY(-50%); }
   .ec-room{ display:block; width:100%; text-align:left; background:none; border:0; border-bottom:1px solid var(--line); padding:9px 12px; cursor:pointer; color:inherit; font:inherit; }
   .ec-room.on{ background:rgba(31,111,235,0.08); }
   .ec-room .r1{ display:flex; gap:6px; align-items:baseline; }
@@ -69116,7 +69120,7 @@ function bizAdjCalc(i) {
   <div class="view-head ec-head" style="display:flex; align-items:center; gap:6px;">
     <h2><span class="ec-ic">💬 </span>이음챗</h2>
     <button type="button" class="ghost-btn sm" id="ecListFold" title="고객 목록 숨기기">«</button>
-    <span style="flex:1"></span>   <!-- [2026-12-17] 세무사님 「그러면 윗줄버튼들을 다시 우측정렬해야 보기 흉하지 않겠구나」 — 방 생성·QR은 오른쪽 끝으로(«는 왼쪽 고객 목록을 접는 단추라 이음챗 옆에 둠) -->
+    <!-- [2026-12-17] 세무사님 「상단버튼들을 목록버튼에 붙여서 배치해야 겠다」 — 오른쪽 끝으로 밀던 빈칸을 걷고 방생성·QR을 « 바로 뒤에(목록이 펼쳐져 있으면 대화방 단추 줄과 같은 세로 줄에서 시작) -->
     <!-- [2026-12-16] 세무사님 「<방 열기>를 <방 생성>으로 변경하고, <QR 보이기>를 <QR 생성>으로 변경하여 <방 생성>바로 우측에 배치하고, 새글확인버튼과 함께 3개의 버튼을 좌측정렬하라. <쓰임>버튼의 기능은 설정탭으로 보내라」 -->
     <button type="button" class="ghost-btn sm" id="ecOpenBtn" title="고객 대화방을 세무사님이 먼저 엽니다 — 고객은 홈페이지 이음챗에서 같은 이름·번호로 본인 확인을 하면 이 방으로 들어옵니다">방생성</button>
     <!-- [2026-12-17] 세무사님 권장안 1·3 「맘에 든다」 「더보기 속에 넣어 놓으면 되지 않나?」 — 「방 삭제」는 지금 연 방 하나에 쓰는 단추라 맨 위 줄에서 빼어 대화방 「더보기」 안으로(ecDrawRoom_) -->
