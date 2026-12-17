@@ -904,10 +904,11 @@ ok(xs3.양도부분 && xs3.양도부분.양도일 === '2026-07-01' && xs3.양도
   const va = A.경우.map(v), vb = B.경우.map(v);
   console.log('118', JSON.stringify(A.경우.map(function (k, i) { return [k.이름.slice(0, 40), va[i], gt(va[i])]; })), JSON.stringify(B.경우.map(function (k, i) { return [k.이름.slice(0, 40), vb[i], gt(vb[i])]; })),
     JSON.stringify([v(C.경우[0]), v(D.경우[0]), v(E.경우[0]), F.잠정, F.경우.map(function (k) { return k.이름.slice(0, 20); }), v(G.경우[0]), G.할증배제]), JSON.stringify(A.할일.map(function (h) { return h.때; })));
+  // [2026.12.17 양코 흡수 ㉰] 1주당 가중평균 순손익액을 원 미만 버림 — 2,719,992,000 → 2,719,968,000 · 3,120,000,000 → 3,119,952,000
   ok(A.가중치 === '2:3' && A.부동산비율 === 55 && A.추정이익사용 && A.할증 && A.신고기한 === '2026-09-30' && va[0] === 1536000000 && A.할일[0].때 === '2026-07-22까지'
-    && vb[0] === 2719992000 && B.경우.some(function (k) { return /3:2/.test(k.이름); }) && vb[B.경우.findIndex(function (k) { return /3:2/.test(k.이름); })] === 3120000000
+    && vb[0] === 2719968000 && B.경우.some(function (k) { return /3:2/.test(k.이름); }) && vb[B.경우.findIndex(function (k) { return /3:2/.test(k.이름); })] === 3119952000
     && B.경우.some(function (k) { return /추정이익 없이/.test(k.이름); })
-    && A.결론 === '충족' && !A.잠정 && C.순자산가치만 && v(C.경우[0]) === 1920000000 && v(D.경우[0]) === 1920000000 && !E.추정이익사용 && E.추정요건.some(function (r) { return r.결과 === '✘'; }) && !E.잠정 && v(E.경우[0]) === 2719992000
+    && A.결론 === '충족' && !A.잠정 && C.순자산가치만 && v(C.경우[0]) === 1920000000 && v(D.경우[0]) === 1920000000 && !E.추정이익사용 && E.추정요건.some(function (r) { return r.결과 === '✘'; }) && !E.잠정 && v(E.경우[0]) === 2719968000
     && F.잠정 && !F.추정이익사용 && F.경우.some(function (k) { return /\[모름\]/.test(k.이름); }) && !G.할증 && v(G.경우[0]) === 1280000000,
     '비상장평가 — 2:3·추정이익·신고기한 넘긴 평가서·개시 3년·부동산 80%·모름·할증 배제', JSON.stringify([A.표시, B.표시, C.표시, D.표시, E.표시, F.표시, G.표시, va, vb]));
 }
