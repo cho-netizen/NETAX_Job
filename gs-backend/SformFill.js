@@ -83,7 +83,7 @@ function sfClassify_(key) {
   if (/^(소재지|소재 ?지|양도자산소재지|자산소재지|부동산소재지)/.test(n) || /^소재지/.test(n)) { r.kind = 'fill'; r.field = 'assetLoc'; return r; }
   if (/^(양도가액|양도금액|양도대가|매매계약서금액)/.test(n)) { r.kind = 'fill'; r.field = 'trPrice'; return r; }
   if (/^취득가액/.test(n)) { r.kind = 'fill'; r.field = 'acqPrice'; return r; }
-  if (/면적/.test(n) && !/금액/.test(n)) { r.kind = 'fill'; r.field = 'area'; return r; }
+  if (/면적/.test(n) && !/금액/.test(n)) { r.kind = 'fill'; r.field = /토지|대지/.test(n) ? 'areaLand' : /건물|건축|연면적|전용/.test(n) ? 'areaBldg' : 'area'; return r; } // 토지·건물 면적은 따로(장부 자산 면적 하나를 두 칸에 같이 넣지 않음)
   if (/(금액|가액|세액|과세표준|합계|세율|공제|차익|소득금액|산출|누진|감면|단가|평균|할증|비율|지분율|주식수|건수|^계$|세$|기준시가|평가액)/.test(n)) { r.kind = 'derive'; return r; }
   return r;
 }
@@ -131,6 +131,12 @@ function sfValue_(S, r) {
   var ai = 'a' + Math.max(0, idx - 1);
   if (f === 'assetLoc') return led(ai + '.assetLocation', '자산' + idx + ' 소재지');
   if (f === 'area') return led(ai + '.assetArea', '자산' + idx + ' 면적');
+  if (f === 'areaLand' || f === 'areaBldg') { // 자산 종류가 토지(건물)뿐일 때만 장부 면적을 그 칸에 — 토지+건물이면 따로 받은 값(sf.○.토지면적·건물면적)을 청함
+    var kd = sfRow_(S, ai + '.assetKind'), kv = String((kd && kd.v) || ''), want = f === 'areaLand' ? 'land' : 'building';
+    if (kv === want) return led(ai + '.assetArea', '자산' + idx + ' 면적');
+    var sub = f === 'areaLand' ? '토지면적' : '건물면적';
+    return led('sf.' + ai + '.' + sub, '자산' + idx + ' ' + sub);
+  }
   if (f === 'acqDate') { var y = led(ai + '.acquisitionDate', '자산' + idx + ' 취득일'); y.v = y.v ? sfDot_(y.v) : ''; return y; }
   if (f === 'acqPrice') { var z = led(ai + '.acquisitionPrice', '자산' + idx + ' 취득가액'); z.v = z.v ? sfNum_(z.v) : ''; return z; }
   if (f === 'trPrice') { var w = led('c' + Math.max(0, idx - 1) + '.totalPrice', '양도가액'); w.v = w.v ? sfNum_(w.v) : ''; return w; }

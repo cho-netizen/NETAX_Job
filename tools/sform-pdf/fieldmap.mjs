@@ -41,7 +41,23 @@ function mapTable(lines, stat) {
   const origin = (i, j) => { let a = i, b = j, n = 0; while (n++ < 400) { const t = at(a, b); if (t === '<' && b > 0) { b--; continue; } if (t === '^' && a > 0) { a--; continue; } break; } return [a, b]; };
   const rowSpan = (i, j) => { let n = 1; while (i + n < R && at(i + n, j) === '^') n++; return n; };
   const isHeadRow = (i) => { let lab = 0, emp = 0; for (let j = 0; j < C; j++) { const t = at(i, j); if (t === '<' || t === '^') continue; if (isBold(t)) lab++; else if (!t) emp++; else return false; } return lab >= 2 && emp === 0; };
+  // [2026-12-17] 값 칸 없이 줄 끝까지 합쳐진 이름표 — 원본 PDF에서 이름표와 쓰는 자리가 한 칸으로 옮겨진 것(예: 「② 생년월일 | <」·「③ 주소(전화번호: ) | < | <」).
+  //  사람·자산 칸 이름이면 이름표는 첫 칸만 쓰고 나머지를 값 칸으로 연다(머리 줄·제목 줄은 그대로).
+  const opened = {};
+  const VALUE_LABEL = /^(성명|생년월일|주민등록번호|외국인등록번호|주소|거소|전화번호|휴대전화|사업자등록번호|고유번호|법인등록번호|상호|법인명|대표자|소재지|사업장 ?소재지|본점 ?소재지|면적|취득일|양도일|증여일|상속개시일|사망일|관계|직업|전자우편)/;
+  for (let i = 0; i < R; i++) {
+    if (isHeadRow(i)) continue;
+    for (let j = 1; j < C; j++) {
+      const t = at(i, j); if (!isBold(t)) continue;
+      let e = j + 1; while (e < C && at(i, e) === '<') e++;
+      if (e !== C || e === j + 1) continue; // 줄 끝까지 「<」로 이어진 이름표만
+      if (!VALUE_LABEL.test(cleanName(t).replace(/\([^)]*\)/g, '').trim())) continue;
+      G[i][j + 1] = ''; opened[i + ',' + (j + 1)] = 1; stat.opened = (stat.opened || 0) + 1;
+    }
+  }
   const used = {};
+  // 이미 붙은 칸 이름은 다시 쓰지 않게(다시 돌려도 같은 이름이 둘 생기지 않음)
+  for (let i = 0; i < R; i++) for (let j = 0; j < C; j++) { const m = /^⚠\[확인필요: (.+)\]$/.exec(at(i, j)); if (m) { const b = m[1].replace(/ \(\d+\)$/, ''); used[b] = (used[b] || 0) + 1; } }
   const out = G.map(r => r.slice());
   for (let i = 0; i < R; i++) {
     // 줄 전체가 비면(띄움 줄) 건너뜀
@@ -65,7 +81,8 @@ function mapTable(lines, stat) {
       for (let k = i - 1; k >= 0; k--) { if (!isHeadRow(k)) continue; const [a, b] = origin(k, j); const t = at(a, b); if (isBold(t)) { up = t; headRow = k; } break; }
       let name = '';
       const L = cleanName(left), U = cleanName(up), Gn = cleanName(group);
-      if (L && U && headRow >= 0 && headRow < i) name = L + ' ' + U;
+      if (opened[i + ',' + j] && L) name = (Gn ? Gn + ' ' : '') + L; // 새로 연 값 칸은 제 이름표로만(위 머리 줄과 섞지 않음)
+      else if (L && U && headRow >= 0 && headRow < i) name = L + ' ' + U;
       else if (L) name = (Gn ? Gn + ' ' : '') + L;
       else if (U) {
         // 목록 표 — 머리 줄 아래 몇 번째 줄인가
@@ -95,7 +112,7 @@ function inlineSlots(line, stat) {
 
 export function fieldmap(md) {
   const stat = { cells: 0, named: 0, unnamed: 0, inline: 0 };
-  if (/⚠\[확인필요:/.test(md.replace(/>>.*$/gm, ''))) { stat.skipped = true; return { md, stat }; } // 이미 붙인 양식
+  // 이미 붙인 양식도 다시 돌려도 된다 — 새로 연 값 칸·빈 칸만 이름을 붙이고, 붙은 이름은 그대로 둔다
   const lines = md.split('\n'); const out = [];
   for (let i = 0; i < lines.length; i++) {
     if (/^\s*\|/.test(lines[i])) {
@@ -114,14 +131,14 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const cat = JSON.parse(fs.readFileSync(path.join(here, 'catalog.json'), 'utf8'));
   const dir = path.join(here, '..', '..', 'gs-backend', 'templates', '보고서');
   const dry = process.argv.includes('--dry');
-  const tot = { files: 0, cells: 0, named: 0, unnamed: 0, inline: 0 }; const names = {};
+  const tot = { files: 0, cells: 0, named: 0, unnamed: 0, inline: 0, opened: 0, changed: 0 }; const names = {};
   for (const c of cat) {
     const f = path.join(dir, c.label + '.md'); if (!fs.existsSync(f)) continue;
     const src = fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
     const { md, stat } = fieldmap(src);
-    tot.files++; ['cells', 'named', 'unnamed', 'inline'].forEach(k => tot[k] += stat[k] || 0);
+    tot.files++; ['cells', 'named', 'unnamed', 'inline', 'opened'].forEach(k => tot[k] += stat[k] || 0);
     (md.match(/⚠\[확인필요: ([^\]]+)\]/g) || []).forEach(m => { const n = m.slice(8, -1).replace(/ \(\d+\)$/, '').replace(/ \(줄 \d+\)$/, ''); names[n] = (names[n] || 0) + 1; });
-    if (!dry && md !== src) fs.writeFileSync(f, md);
+    if (md !== src) { tot.changed++; if (!dry) fs.writeFileSync(f, md); }
   }
   console.log(JSON.stringify(tot));
   if (process.argv.includes('--names')) console.log(Object.entries(names).sort((a, b) => b[1] - a[1]).slice(0, 120).map(x => x[1] + ' ' + x[0]).join('\n'));

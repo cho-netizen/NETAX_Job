@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-17 00:41 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-17 12:16 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -2954,7 +2954,7 @@
   .doc-form .nxf-foot{ left:2.8mm; right:2.8mm; top:197.8mm; line-height:7.1mm; font-size:10.5pt; padding-left:4.4mm; text-indent:-4.4mm; }
   .doc-form .nxf-sub{ left:2.8mm; top:21mm; line-height:6mm; font-family:'Malgun Gothic','Noto Sans KR',sans-serif; font-weight:700; }
   .doc-form table.nxf-tbl{ left:6.2mm; top:31.8mm; width:152.1mm; border-collapse:collapse; table-layout:fixed; font-size:10.5pt; }
-  .doc-form table.nxf-tbl th, .doc-form table.nxf-tbl td{ border:0.8pt solid #000; text-align:center; vertical-align:middle; padding:0 1mm; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-weight:400; }
+  .doc-form table.nxf-tbl th, .doc-form table.nxf-tbl td{ border:0.8pt solid #000; text-align:center; vertical-align:middle; padding:0 1mm; overflow:hidden; white-space:normal; word-break:keep-all; overflow-wrap:anywhere; line-height:1.15; font-weight:400; } /* [2026-12-17] 「…」로 자르지 않고 칸 안 줄바꿈 */
   .doc-form table.nxf-tbl th{ height:12.8mm; }
   .doc-form table.nxf-tbl td{ height:15.6mm; }
   .doc-form .nxf-p2 .nxf-rule{ top:205.6mm; }
@@ -2998,7 +2998,11 @@
 .doc-sform .sf-page.sf-land.sf-flat{ width:297mm; height:210mm; } .doc-sform .sf-land.sf-flat > .sf-rot{ top:0; transform:none; } /* PDF로 그릴 때 잠깐 가로 그대로(rwPageCanvas_) */
 .doc-sform .sf-land > .sf-rot{ position:absolute; left:0; top:297mm; width:297mm; height:210mm; box-sizing:border-box; padding:10mm 13mm 9mm 15mm; transform-origin:0 0; transform:rotate(-90deg); overflow:hidden; }
   @media screen{ .doc-sform.sf-live .sf-page.sf-land{ width:297mm; height:210mm; } .doc-sform.sf-live .sf-land > .sf-rot{ top:0; transform:none; } } /* 보고서 탭에서 칸을 채울 때는 가로 그대로(PDF·서명본·인쇄는 돌린 모양) */
-  .doc-sform .nxf-need{ font-size:.91em; } .doc-sform table.sf-t + table.sf-t{ margin-top:-1.6mm; border-top:none; }
+  .doc-sform .nxf-need{ font-size:.91em; }
+  /* [2026-12-17] 값 칸 정렬(기재 규칙) · 긴 값 줄바꿈 · 종이(PDF·서명본·인쇄)엔 아직 안 채운 칸 이름 글자를 찍지 않음(빈칸) */
+  .doc-sform td.sf-ac{ text-align:center; } .doc-sform td.sf-ar{ text-align:right; padding-right:1.6mm; } .doc-sform td.sf-al{ text-align:left; }
+  .doc-sform td.sf-v.sf-wrap{ word-break:break-all; line-height:1.1; }
+  .doc-form.sf-paper .nxf-need{ color:transparent !important; background:none !important; } .doc-sform table.sf-t + table.sf-t{ margin-top:-1.6mm; border-top:none; }
 
   /* =========================================================
      테마 6 : 수임계약서 (사무소와 고객이 맺는 업무 위임 계약서)
@@ -3089,6 +3093,7 @@
     .doc-form .nxf-page{ page:nxform; box-shadow:none; margin:0; break-after:page; page-break-after:always; zoom:1 !important; }
     .doc-form .nxf-page:last-child{ break-after:auto; page-break-after:auto; }
     .doc-form .nxf-need{ background:none; }
+    .doc-sform .nxf-need{ color:transparent; }
   }
 
   /* [2026.10.30] 인쇄용 PDF(작성관리 내려받기 "인쇄용 PDF") — 위 @media print와 같은 모양으로 문서를 다시 그릴 때 붙는 표시(.nx-pdfprint).
@@ -4230,9 +4235,23 @@ function nxFormHtml_(src){
 // 보기 칸이 쪽(A4 210mm)보다 좁으면 쪽을 칸 너비에 맞춰 줄여 보인다(작성관리 미리보기·AI탭 보기 칸). 칸 너비가 바뀌면 다시 맞춤.
 //  인쇄·PDF는 늘 원래 크기(@media print에서 zoom 1, rwFormPdf_는 사본의 zoom을 걷음).
 // [2026-12-02] 서식표 쪽이 A4를 넘으면 글자를 조금씩 줄여 한 쪽에 들게 한다(쪽은 넘친 부분을 잘라 감추므로 — 값이 길게 들어간 칸 대비). 보이지 않는 칸이면 보일 때 다시
+// [2026-12-17] 긴 값 — 칸 너비는 고정(원본 칸 너비) · 그 칸 글자를 70%까지 줄여 한 줄에 · 그래도 길면 칸 안에서 줄바꿈 · 그다음 쪽 맞춤(아래) — 「…」로 자르지 않는다
+function nxSformCellFit_(pg){
+  pg.querySelectorAll('td.sf-v').forEach(function(td){
+    td.style.fontSize = ''; td.classList.remove('sf-wrap');
+    const txt = td.textContent.trim(); if (!txt || td.querySelector('br') || td.querySelector('.sf-cb')) return;
+    const w = td.clientWidth - 4; if (w <= 0) return;
+    const probe = document.createElement('span'); probe.style.cssText = 'position:absolute; visibility:hidden; white-space:nowrap; font:inherit;'; probe.textContent = txt; td.appendChild(probe);
+    const need = probe.offsetWidth; td.removeChild(probe);
+    if (need <= w) return;
+    const k = Math.max(0.7, Math.floor(w / need * 100) / 100); td.style.fontSize = k + 'em';
+    if (k === 0.7 && need * 0.7 > w) td.classList.add('sf-wrap');
+  });
+}
 function nxSformFit_(out){
   out.querySelectorAll('.sf-page').forEach(function(pg){
     if (!pg.clientHeight) return;
+    try { nxSformCellFit_(pg); } catch (e) {}
     const p = pg.querySelector(':scope > .sf-rot') || pg, tc = pg.classList.contains('sf-pdf'); // [2026-12-17] 가로 쪽은 돌린 칸 안을 재고, 원본을 옮긴 촘촘한 표는 더 작은 글자까지
     // 내용 아래 끝(쪽 안 자리) + 아래 여백이 쪽 높이를 넘는지 — 쪽에 배율(zoom)이 걸려 있어도 같은 비율이라 그대로 견준다
     const over = function(){ let b = 0; for (let k = 0; k < p.children.length; k++) { const c = p.children[k]; b = Math.max(b, c.offsetTop + c.offsetHeight); } return b + parseFloat(getComputedStyle(p).paddingBottom || '0') > p.clientHeight; };
@@ -4286,6 +4305,14 @@ function nxSformInl_(t, ctx){
     })
     .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
 }
+// [2026-12-17] 기재 규칙 — 세무사님 「기본사항에서는 모든데이타가 중앙정렬되어야 하고 숫자데이타의 경우 각란에서 우측정렬이 되어야 하는 등의 원칙」
+//  값 칸: 숫자(금액·면적·세율) = 오른쪽+여백 / 짧은 기본사항(성명·날짜·번호·칸 표시) = 가운데 / 긴 글·여러 줄·인쇄 문장(네모·년 월 일 등) = 왼쪽
+function nxSformAlign_(t){
+  const s = String(t || '').trim(), plain = s.replace(/⚠\[확인필요:\s*[^\]]*\]/g, '').trim();
+  if (/^[△▲\-]?\s*[\d,]+(\.\d+)?\s*(원|%|㎡|주|명|건|개월|년)?$/.test(plain) && /\d/.test(plain)) return 'sf-ar';
+  if (/<br|\[\s*[√xXvV✓]?\s*\]|※|\{|년\s+월\s+일|^\(|\)$/.test(s) || plain.length > 26) return 'sf-al';
+  return 'sf-ac';
+}
 function nxSformTable_(rows, lineNos){
   const cells = function(r){ return r.trim().replace(/^\||\|$/g, '').split('|').map(function(c){ return c.trim(); }); };
   const keep = []; rows.forEach(function(r, k){ if (!/^\s*\|(?=.*-)[\s:|-]+\|\s*$/.test(r)) keep.push(k); });
@@ -4313,7 +4340,7 @@ function nxSformTable_(rows, lineNos){
       if (c.skip) return;
       const lab = /^\*\*[\s\S]*\*\*$/.test(c.t);
       const txt = lab ? c.t.replace(/^\*\*|\*\*$/g, '') : c.t;
-      h += '<td' + (lab ? ' class="sf-k"' : (ctx ? ' data-sl="' + ctx.l + '" data-sc="' + j + '"' : '')) + (c.cs > 1 ? ' colspan="' + c.cs + '"' : '') + (c.rs > 1 ? ' rowspan="' + c.rs + '"' : '') + '>' + nxSformInl_(txt, ctx) + '</td>';
+      h += '<td' + (lab ? ' class="sf-k"' : ' class="sf-v ' + nxSformAlign_(txt) + '"' + (ctx ? ' data-sl="' + ctx.l + '" data-sc="' + j + '"' : '')) + (c.cs > 1 ? ' colspan="' + c.cs + '"' : '') + (c.rs > 1 ? ' rowspan="' + c.rs + '"' : '') + '>' + nxSformInl_(txt, ctx) + '</td>';
     });
     h += '</tr>';
   });
@@ -54959,7 +54986,7 @@ async function createNewDoc(kind, opts){
     const okTpl = kind === 'contract' ? /수임\s*계약서/ : (kind === 'proposal' ? /용역\s*제안서/ : /<!--\s*서식표\s*[:：]/);
     if (!mdContent || !okTpl.test(mdContent)) { showToast(tname + ' 양식을 찾지 못했습니다 — 드라이브 업무관리자/보고서템플릿에 ' + tname + '.md가 있는지 확인해 주세요.', 'error'); return; }
     if (kind === 'sform') {
-      mdContent = await rwFillSform_(mdContent, c);
+      mdContent = await rwFillSform_(mdContent, c, tname);
       if (tpl.fallbackName === '상담확인서') mdContent = rwConsultShape_(mdContent, { nontax: rwNontax_, fill: opts.fill || null });
     }
     else mdContent = rwShapeContract_(mdContent, { work: tpl.contractWork || '', corp: !!tpl.contractCorp, client: c ? (c.고객명 || '') : '' });
@@ -55234,7 +55261,15 @@ async function rwAskSformPdf_(PDF, ttl){
   return null;
 }
 // 관청 서식 칸 채우기 — ⚠[확인필요: 고객 …]·[세무사 …] 칸을 고객관리·설정(세무대리인 정보) 값으로. 값이 없는 칸은 ⚠ 그대로(서명 받기 전에 다시 알림)
-async function rwFillSform_(md, c){
+// [2026-12-17] 칸 지도 자동채움 — 세무사님 「자동채움 목적으로 이 MD서식을 구현하는 것이다」. 서버 한 함수(SformFill.js sfFill_)가 칸 이름으로 갈래를 갈라
+//  사건 정보(고객관리·설정 세무대리인·사건·장부)에서 채우고, 못 받은 칸은 장부 「물어볼 것」으로 청한다(확보 고리). 넥스 office_form도 같은 함수.
+async function rwFillSform_(md, c, form){
+  if (c && c.id) {
+    try {
+      const r = await callGas('sform_fill', { caseId: c.id, md: String(md || ''), form: form || '', ask: true });
+      if (r && r.success && typeof r.md === 'string') { if (r.요약) showToast(r.요약 + (r.asked && r.asked.length ? ' — 빠진 정보는 사건 장부 「물어볼 것」에 올렸습니다' : ''), 'info'); return r.md; }
+    } catch (e) { /* 아래 예전 채움으로 */ }
+  }
   let out = String(md || '');
   let pf = null;
   if (c && c.id) { try { pf = await callGas('eum_admin', { op: 'signPrefill', caseId: c.id }); } catch (e) { pf = null; } }
@@ -56905,7 +56940,7 @@ async function rwFormPdf_(label){
   const holder = document.createElement('div');
   holder.style.cssText = 'position:absolute; left:0; top:0; z-index:-1; pointer-events:none; background:#fff;';
   const wrap = document.createElement('div');
-  wrap.className = src.classList.contains('doc-sform') ? 'doc-form doc-sform' : 'doc-form'; // 관청 서식은 서식표 모양(.doc-sform)까지
+  wrap.className = src.classList.contains('doc-sform') ? 'doc-form doc-sform sf-paper' : 'doc-form'; // [2026-12-17 sf-paper = 종이엔 빈 칸 이름 안 찍음] 관청 서식은 서식표 모양(.doc-sform)까지
   holder.appendChild(wrap);
   document.body.appendChild(holder);
   try {
@@ -57165,7 +57200,7 @@ async function rwSignPackForm_(){
   const pages = src.querySelectorAll('.nxf-page');
   const holder = document.createElement('div');
   holder.style.cssText = 'position:absolute; left:0; top:0; z-index:-1; pointer-events:none; background:#fff;';
-  const wrap = document.createElement('div'); wrap.className = src.classList.contains('doc-sform') ? 'doc-form doc-sform' : 'doc-form'; holder.appendChild(wrap);
+  const wrap = document.createElement('div'); wrap.className = src.classList.contains('doc-sform') ? 'doc-form doc-sform sf-paper' : 'doc-form'; holder.appendChild(wrap);
   document.body.appendChild(holder);
   const out = { pages: [], spots: [] };
   try {
@@ -57571,9 +57606,9 @@ async function rwAdoptAsk_(caseId){
   if (pick === 'y') {
     d.caseId = caseId;
     // 서식이면 아직 빈 고객 칸(성명·생년월일·주소·연락처)을 이 사건 고객 값으로 — 사건에서 처음 만들 때와 같게
-    if (d.docType === 'sform' && String(d.md || '').indexOf('⚠[확인필요: 고객') >= 0) {
+    if (d.docType === 'sform' && String(d.md || '').indexOf('⚠[확인필요:') >= 0) {
       try {
-        const md2 = await rwFillSform_(d.md, c);
+        const md2 = await rwFillSform_(d.md, c, d.name || '');
         if (md2 !== d.md) { d.md = md2; const mi = document.getElementById('mdInput'); if (mi && getSelected() === d) { mi.value = md2; await render(); } }
       } catch (e) {}
     }
@@ -71338,9 +71373,12 @@ function bizAdjCalc(i) {
       '<input title="세무대리인 생년월일(8자리)" type="text" id="setTaxAgentBirth" style="width:110px;" placeholder="YYYYMMDD"></div>' +
       '<div><label style="display:block; font-size:12px; color:var(--sub); margin-bottom:3px;">홈택스 사용자ID <span class="tc-x">전자신고 파일 머리 줄에 들어가는 사용자ID</span></label>' +
       '<input type="text" id="setHometaxUserId" style="width:150px;"></div>' +
+      // [2026-12-17 세무사님 「대리인정보도 채워도 된다」] 서식의 대리인·위임받은 자 주민등록번호 칸을 채울 값 — 서버에 암호로, 화면엔 가린 꼴만
+      '<div><label style="display:block; font-size:12px; color:var(--sub); margin-bottom:3px;">주민등록번호 <span class="tc-x">서식의 대리인·위임받은 자 주민등록번호 칸에 채웁니다(암호로 보관, 화면엔 가림)</span></label>' +
+      '<input title="세무대리인 주민등록번호(13자리) — 고칠 때만 새로 적으세요. 비우고 저장하면 지웁니다" type="text" id="setTaxAgentRrn" style="width:150px;" placeholder="000000-0000000" autocomplete="off"></div>' +
       '<button type="button" id="setBtnTaxAgentSave" class="save-btn">저장</button>' +
       '</div>' +
-      '<div style="font-size:12px; color:var(--sub);">대표자 주민등록번호는 저장하지 않습니다 — 양도 전자신고 파일을 만들 때만 받고 지웁니다.</div>' +
+      '<div style="font-size:12px; color:var(--sub);">주민등록번호는 서식 칸 채움에만 씁니다(서버에 암호로 보관, 이 화면엔 가린 꼴만 보임). 양도 전자신고 파일의 대표자 주민등록번호는 지금처럼 파일을 만들 때 받습니다.</div>' +
       '<div id="setTaxAgentMsg" style="font-size:12px; min-height:16px;"></div>' +
       // [2026-12-01] 서명 받기(보고서 탭 「✍ 서명 받기」) — 수임계약서 을(수임자) 자리에 찍을 도장 그림. 그림은 드라이브에서 그때그때 읽음(공개 저장소에 두지 않음)
       '<div style="display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; border-top:1px solid var(--line, #e3e3e3); padding-top:8px;">' +
@@ -71369,6 +71407,7 @@ function bizAdjCalc(i) {
       put('setTaxAgentFirm', res.taxAgentFirm);
       put('setTaxAgentQual', res.taxAgentQual);
       put('setTaxAgentAddr', res.taxAgentAddr);
+      put('setTaxAgentRrn', res.taxAgentRrnMasked);
     }).catch(function(err){
       document.getElementById('setTaxAgentMsg').textContent = '불러오기 오류: ' + (err && err.message ? err.message : err);
     });
@@ -71385,7 +71424,8 @@ function bizAdjCalc(i) {
         hometaxUserId: document.getElementById('setHometaxUserId').value,
         taxAgentFirm: document.getElementById('setTaxAgentFirm').value,
         taxAgentQual: document.getElementById('setTaxAgentQual').value,
-        taxAgentAddr: document.getElementById('setTaxAgentAddr').value
+        taxAgentAddr: document.getElementById('setTaxAgentAddr').value,
+        taxAgentRrn: document.getElementById('setTaxAgentRrn').value
       }).then(function(res){
         btn.disabled = false;
         if (res && res.success){

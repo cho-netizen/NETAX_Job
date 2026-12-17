@@ -2044,10 +2044,14 @@ function dispatchClientAction0_(body) {
   // 신고서에 반영"). 사용자가 한 명뿐인 단일 테넌트 앱이라 PropertiesService(스크립트 속성)에
   // 그대로 저장한다 — API 키·폴더ID 등 기존 전역설정값과 같은 저장소·같은 패턴.
   if (body.action === 'get_tax_agent_settings') {
-    return jsonResponse(getTaxAgentSettings_());
+    // [2026-12-17 세무사님 「대리인정보도 채워도 된다」] 세무대리인 주민등록번호는 암호로 두고 화면엔 가린 꼴만(SformFill.js)
+    const tas = getTaxAgentSettings_(); try { tas.taxAgentRrnMasked = sfAgentRrnMasked_(); } catch (e) {}
+    return jsonResponse(tas);
   }
   if (body.action === 'save_tax_agent_settings') {
-    return jsonResponse(saveTaxAgentSettings_(body));
+    const r0 = saveTaxAgentSettings_(body);
+    if (r0 && r0.success && body.taxAgentRrn !== undefined && String(body.taxAgentRrn).indexOf('*') === -1) { const rr = sfAgentRrnSave_(body.taxAgentRrn); if (!rr.success) return jsonResponse(rr); }
+    return jsonResponse(r0);
   }
   // (함수 정의는 getTaxAgentSettings_/saveTaxAgentSettings_ 참고 — 파일 하단)
   if (body.action === 'send_email') return jsonResponse({ success: false, error: '메일 바로 보내기 입구는 닫았습니다 — 메일은 초안으로만 만듭니다' }); // [2026.10.31 정리] 화면 단추 없음·넥스 도구는 10-19부터 초안만(toolDraftEmail_)인데 이 입구만 바로 보냈다
@@ -2230,6 +2234,10 @@ function dispatchClientAction0_(body) {
   // [2026-12-17] 국세 신고서 본체 md 서식(NexTaxReturn.js) — 보고서 탭 「관청 서식 만들기」에서 신고서를 고르면 저장된 계산으로 GAS가 채워 저장
   if (typeof TAXRET_ACTIONS_ !== 'undefined' && TAXRET_ACTIONS_.indexOf(body.action) !== -1) {
     return jsonResponse(taxret_dispatch_(body));
+  }
+  // [2026-12-17] md 서식 자동채움(SformFill.js) — 보고서 탭 「관청 서식 만들기」가 사건 정보로 칸을 채우고, 못 받은 칸은 장부에 청함
+  if (typeof SFORM_ACTIONS_ !== 'undefined' && SFORM_ACTIONS_.indexOf(body.action) !== -1) {
+    return jsonResponse(sform_dispatch_(body));
   }
   if (body.action === 'scan_cash_receipts') {
     return jsonResponse(handleScanCashReceipts(body));
