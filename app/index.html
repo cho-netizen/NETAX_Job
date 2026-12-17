@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-17 09:11 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-17 09:14 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -68932,6 +68932,10 @@ function bizAdjCalc(i) {
      목록을 접으면 »는 「이음챗」 옆 그 자리(접힌 목록의 자리)로 돌아온다. */
   #view-eumchat .ec-head{ position:relative; }
   #view-eumchat:has(.ec-wrap:not(.narrow):not(.list-hidden)) #ecListFold{ position:absolute; right:calc(100% - 300px + 8px); top:50%; transform:translateY(-50%); }
+  /* [2026-12-17] 세무사님 「상단버튼들을 목록버튼에 붙여서 배치해야 겠다」 — 목록이 펼쳐져 있으면 「이음챗」 글자는 왼쪽에 그대로 두고, 방생성·QR은 목록 경계선 바로 뒤
+     (목록 300 + 대화방 머리 안쪽 12 = 312px — 아래 대화방 단추 줄 첫 단추와 같은 세로 줄)에서 시작한다. 목록을 접거나 좁은 화면이면 « 또는 「이음챗」 바로 뒤에 붙는다. */
+  #view-eumchat:has(.ec-wrap:not(.narrow):not(.list-hidden)) .ec-head{ padding-left:312px !important; }
+  #view-eumchat:has(.ec-wrap:not(.narrow):not(.list-hidden)) .ec-head h2{ position:absolute; left:22px; top:50%; transform:translateY(-50%); }
   .ec-room{ display:block; width:100%; text-align:left; background:none; border:0; border-bottom:1px solid var(--line); padding:9px 12px; cursor:pointer; color:inherit; font:inherit; }
   .ec-room.on{ background:rgba(31,111,235,0.08); }
   .ec-room .r1{ display:flex; gap:6px; align-items:baseline; }
@@ -69032,6 +69036,15 @@ function bizAdjCalc(i) {
   .ec-veil{ position:absolute; inset:0; background:rgba(13,27,61,0.35); z-index:30; display:flex; align-items:center; justify-content:center; padding:14px; }
   .ec-sheet{ width:100%; max-width:460px; max-height:100%; overflow:auto; background:var(--panel,#fff); color:inherit; border:1px solid var(--line); border-radius:12px; padding:14px 16px; }
   .ec-sheet h3{ margin:0 0 8px; font-size:15px; }
+  /* [2026-12-17] 파일 보내기 창 — 여러 개 고르는 동안 창 높이가 바뀌어 줄이 움직이지 않게 높이를 묶고 목록만 굴린다 */
+  .ec-sheet.fs{ height:min(620px, 100%); display:flex; flex-direction:column; box-sizing:border-box; }
+  .ec-sheet.fs > *{ flex-shrink:0; }
+  .ec-sheet.fs #ecFsBox{ flex:1 1 auto; min-height:0; overflow:auto; }
+  .ec-sheet.fs #ecFsTray{ flex:none; max-height:40%; overflow:auto; border-top:1px solid var(--line); }
+  .ec-sheet.fs #ecFsTray:empty{ border-top:0; }
+  .ec-sheet.fs .it[aria-pressed="true"] .g{ font-weight:700; }
+  .ec-sheet.fs .ec-meta{ white-space:normal; overflow-wrap:anywhere; }   /* 좁은 휴대폰에서 안내·폴더 길 글이 옆으로 넘치지 않게 */
+  .ec-sheet.fs .ln .g{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .ec-sheet .it{ display:flex; gap:8px; align-items:center; width:100%; text-align:left; background:none; border:0; border-top:1px solid var(--line); padding:9px 2px; cursor:pointer; color:inherit; font:inherit; font-size:13.5px; }
   .ec-sheet .it:first-of-type{ border-top:0; }
   .ec-sheet .ln{ display:flex; gap:8px; align-items:center; border-top:1px solid var(--line); padding:7px 2px; font-size:13.5px; }   /* 누르는 줄이 아닌 줄(번호 한 줄 + 오른쪽 단추) */
@@ -69107,7 +69120,7 @@ function bizAdjCalc(i) {
   <div class="view-head ec-head" style="display:flex; align-items:center; gap:6px;">
     <h2><span class="ec-ic">💬 </span>이음챗</h2>
     <button type="button" class="ghost-btn sm" id="ecListFold" title="고객 목록 숨기기">«</button>
-    <span style="flex:1"></span>   <!-- [2026-12-17] 세무사님 「그러면 윗줄버튼들을 다시 우측정렬해야 보기 흉하지 않겠구나」 — 방 생성·QR은 오른쪽 끝으로(«는 왼쪽 고객 목록을 접는 단추라 이음챗 옆에 둠) -->
+    <!-- [2026-12-17] 세무사님 「상단버튼들을 목록버튼에 붙여서 배치해야 겠다」 — 오른쪽 끝으로 밀던 빈칸을 걷고 방생성·QR을 « 바로 뒤에(목록이 펼쳐져 있으면 대화방 단추 줄과 같은 세로 줄에서 시작) -->
     <!-- [2026-12-16] 세무사님 「<방 열기>를 <방 생성>으로 변경하고, <QR 보이기>를 <QR 생성>으로 변경하여 <방 생성>바로 우측에 배치하고, 새글확인버튼과 함께 3개의 버튼을 좌측정렬하라. <쓰임>버튼의 기능은 설정탭으로 보내라」 -->
     <button type="button" class="ghost-btn sm" id="ecOpenBtn" title="고객 대화방을 세무사님이 먼저 엽니다 — 고객은 홈페이지 이음챗에서 같은 이름·번호로 본인 확인을 하면 이 방으로 들어옵니다">방생성</button>
     <!-- [2026-12-17] 세무사님 권장안 1·3 「맘에 든다」 「더보기 속에 넣어 놓으면 되지 않나?」 — 「방 삭제」는 지금 연 방 하나에 쓰는 단추라 맨 위 줄에서 빼어 대화방 「더보기」 안으로(ecDrawRoom_) -->
@@ -69757,8 +69770,8 @@ function bizAdjCalc(i) {
 
   // ── 작은 창 ───────────────────────────────────────────
   // [2026-11-30] 맨 위 단추로 여는 창(QR·쓰임)은 「닫기」 단추를 따로 두지 않는다 — 연 단추가 「감추기」로 바뀌어 그것으로 닫는다(kind = 'qr'·'stats')
-  function ecSheet_(html, kind){ ecEl_('ecSheet').innerHTML = html; ecEl_('ecVeil').hidden = false; EC_.sheet = kind || ''; ecHeadSync_(); var c = ecEl_('ecSheetClose'); if (c) c.addEventListener('click', ecCloseSheet_); }
-  function ecCloseSheet_(){ ecEl_('ecVeil').hidden = true; ecEl_('ecSheet').innerHTML = ''; EC_.sheet = ''; ecHeadSync_(); }
+  function ecSheet_(html, kind){ ecEl_('ecSheet').innerHTML = html; ecEl_('ecSheet').classList.toggle('fs', kind === 'files'); ecEl_('ecVeil').hidden = false; EC_.sheet = kind || ''; ecHeadSync_(); var c = ecEl_('ecSheetClose'); if (c) c.addEventListener('click', ecCloseSheet_); }
+  function ecCloseSheet_(){ ecEl_('ecVeil').hidden = true; ecEl_('ecSheet').innerHTML = ''; ecEl_('ecSheet').classList.remove('fs'); EC_.sheet = ''; ecHeadSync_(); }
   function ecHeadSync_(){
     var q = ecEl_('ecQr'), o = ecEl_('ecOpenBtn');
     if (o) { o.textContent = EC_.sheet === 'open' ? '감추기' : '방생성'; }
@@ -70010,9 +70023,52 @@ function bizAdjCalc(i) {
       var pid = EC_.pid, tmp = { id: ecMid_(), at: Date.now(), who: 't', text: '📎 ' + name + ' (보내는 중…)', files: [], caseId: caseId, mark: '', sending: true };
       var off = function(){ if (EC_.data && EC_.pid === pid){ EC_.data.list = EC_.data.list.filter(function(x){ return x !== tmp; }); ecDrawRoom_(); } };
       if (EC_.data){ EC_.data.list.push(tmp); ecDrawRoom_(); var l = ecEl_('ecList'); if (l) l.scrollTop = l.scrollHeight; }
-      ecAdm_(act, Object.assign({ pid: pid, caseId: caseId }, data)).then(function(){ showToast('「' + name + '」을 보냈습니다.', 'success'); off(); if (EC_.pid === pid) ecLoadRoom_(pid, true); }).catch(function(e){ off(); showToast('보내지 못했습니다: ' + nxErrText_(e), 'error'); });
+      ecAdm_(act, Object.assign({ pid: pid, caseId: caseId }, data)).then(function(){ showToast('보냈습니다 — ' + name, 'success'); off(); if (EC_.pid === pid) ecLoadRoom_(pid, true); }).catch(function(e){ off(); showToast('보내지 못했습니다: ' + nxErrText_(e), 'error'); });
     };
-    var sendIds = function(ids, name){ sendTmp(name, 'sendFile', { fileIds: ids }); };
+    // [2026-12-17 세무사님 「파일을 1개씩 밖에 보낼수 없어서 불편하다. 다중선택으로 한방에 보낼 수 있도록 해 달라」]
+    //   폴더 줄을 누르면 고름/풀림(폴더를 옮겨 다녀도 고른 것은 남음)·내 컴퓨터에서도 여러 개를 함께 고름 → 「n개 보내기」 한 번에 한 말풍선.
+    //   한 번에 10개까지(서버 eumAdmSendFile_·eumAdmSendUpload_ 같은 한도). 내 컴퓨터 파일이 합쳐 20MB를 넘으면 그 앞에서 끊어 말풍선을 나눔.
+    var PICK_MAX = 10, BATCH_MAX = 20 * 1024 * 1024;
+    var picked = []; // { kind:'d', id, name } | { kind:'p', file, name }
+    var pickedHas = function(id){ return picked.some(function(p){ return p.kind === 'd' && p.id === id; }); };
+    var drawPicked = function(){
+      var t = ecEl_('ecFsTray'), go = ecEl_('ecFsGo'); if (!t || !go) return;
+      t.innerHTML = picked.length ? '<div class="ec-meta" style="margin:2px 0 4px">고른 파일 ' + picked.length + '개' + (picked.length >= PICK_MAX ? ' (한 번에 ' + PICK_MAX + '개까지)' : '') + '</div>' +
+        picked.map(function(p, i){ return '<div class="ln"><span class="g" title="' + ecEsc_(p.name) + '">' + (p.kind === 'p' ? '💻 ' : '📄 ') + ecEsc_(p.name) + '</span><button type="button" class="ghost-btn sm" data-unpick="' + i + '" title="고른 것에서 뺍니다">빼기</button></div>'; }).join('') : '';
+      go.disabled = !picked.length; go.textContent = picked.length ? picked.length + '개 보내기' : '보내기';
+      Array.prototype.forEach.call(t.querySelectorAll('[data-unpick]'), function(b){ b.addEventListener('click', function(){ picked.splice(+b.getAttribute('data-unpick'), 1); drawPicked(); syncMarks(); }); });
+    };
+    var syncMarks = function(){
+      var box = ecEl_('ecFsBox'); if (!box) return;
+      Array.prototype.forEach.call(box.querySelectorAll('[data-fi]'), function(b){ var on = pickedHas(b.getAttribute('data-fi')); var c = b.querySelector('input[type=checkbox]'); if (c) c.checked = on; b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+    };
+    var addPick = function(p){ if (picked.length >= PICK_MAX){ showToast('한 번에 ' + PICK_MAX + '개까지 보낼 수 있습니다 — 먼저 보내고 이어서 고르세요.', 'warning'); return false; } picked.push(p); return true; };
+    var readB64 = function(f){ return new Promise(function(ok, no){ var rd = new FileReader(); rd.onload = function(){ ok(String(rd.result).split(',')[1] || ''); }; rd.onerror = function(){ no(new Error('「' + f.name + '」을 읽지 못했습니다.')); }; rd.readAsDataURL(f); }); };
+    var sendPicked = function(){
+      if (!picked.length) return;
+      var list = picked.slice(), names = list.map(function(p){ return p.name; });
+      nxConfirm_(d.room.name + ' 님께 파일 ' + list.length + '개를 한 번에 보낼까요?\n\n' + names.map(function(n){ return '· ' + n; }).join('\n')).then(function(ok){
+        if (!ok) return;
+        var ids = list.filter(function(p){ return p.kind === 'd'; }).map(function(p){ return p.id; });
+        var pcs = list.filter(function(p){ return p.kind === 'p'; });
+        if (!pcs.length){ sendTmp(list.length === 1 ? list[0].name : '파일 ' + list.length + '개', 'sendFile', { fileIds: ids }); return; }
+        // 내 컴퓨터 파일 — 20MB씩 묶음(첫 묶음에 드라이브 파일도 함께). 묶음마다 말풍선 하나
+        var batches = [], cur = [], size = 0;
+        pcs.forEach(function(p){ if (cur.length && size + p.file.size > BATCH_MAX){ batches.push(cur); cur = []; size = 0; } cur.push(p); size += p.file.size; });
+        batches.push(cur);
+        var run = function(i){
+          if (i >= batches.length) return;
+          var b = batches[i], idsHere = i === 0 ? ids : [];
+          Promise.all(b.map(function(p){ return readB64(p.file); })).then(function(arr){
+            var ups = b.map(function(p, k){ return { name: p.file.name, mime: p.file.type, b64: arr[k] }; });
+            var n = ups.length + idsHere.length;
+            sendTmp(n === 1 ? (ups[0] ? ups[0].name : list[0].name) : '파일 ' + n + '개', 'sendUpload', { uploads: ups, fileIds: idsHere });
+            run(i + 1);
+          }).catch(function(e){ showToast(nxErrText_(e), 'error'); });
+        };
+        run(0);
+      });
+    };
     var browse = function(st){
       ecEl_('ecFsBox').innerHTML = '<div class="ec-empty">불러오는 중…</div>';
       var fsTok = ++EC_.fsTok_;
@@ -70020,20 +70076,27 @@ function bizAdjCalc(i) {
         var box = ecEl_('ecFsBox'); if (!box || fsTok !== EC_.fsTok_) return;
         if (!r || r.error){ box.innerHTML = '<div class="ec-empty">' + ecEsc_((r && r.error) || '폴더를 열지 못했습니다.') + '</div>'; return; }
         box.innerHTML = '<div class="ec-meta" style="margin:4px 0">' + ecEsc_(st.name) + '</div>' + (r.folders || []).map(function(f){ return '<button type="button" class="it" data-fo="' + ecEsc_(f.id) + '" data-nm="' + ecEsc_(f.name) + '"><span class="g">📁 ' + ecEsc_(f.name) + '</span></button>'; }).join('') +
-          (r.files || []).map(function(f){ return '<button type="button" class="it" data-fi="' + ecEsc_(f.id) + '" data-nm="' + ecEsc_(f.name) + '"><span class="g">' + ecEsc_(f.name) + '</span><span class="ec-meta">보내기</span></button>'; }).join('') || '<div class="ec-empty">비어 있습니다.</div>';
+          (r.files || []).map(function(f){ return '<button type="button" class="it" data-fi="' + ecEsc_(f.id) + '" data-nm="' + ecEsc_(f.name) + '" aria-pressed="false"><input type="checkbox" tabindex="-1" style="margin:0; pointer-events:none; flex:none"><span class="g">' + ecEsc_(f.name) + '</span></button>'; }).join('') || '<div class="ec-empty">비어 있습니다.</div>';
         Array.prototype.forEach.call(box.querySelectorAll('[data-fo]'), function(b){ b.addEventListener('click', function(){ browse({ id: b.getAttribute('data-fo'), name: st.name + ' / ' + b.getAttribute('data-nm'), caseId: st.caseId }); }); });
-        Array.prototype.forEach.call(box.querySelectorAll('[data-fi]'), function(b){ b.addEventListener('click', function(){ var nm = b.getAttribute('data-nm'), id = b.getAttribute('data-fi'); nxConfirm_('「' + nm + '」을 ' + d.room.name + ' 님께 보낼까요?').then(function(ok){ if (ok) sendIds([id], nm); }); }); });
+        Array.prototype.forEach.call(box.querySelectorAll('[data-fi]'), function(b){ b.addEventListener('click', function(){
+          var nm = b.getAttribute('data-nm'), id = b.getAttribute('data-fi');
+          if (pickedHas(id)) picked = picked.filter(function(p){ return !(p.kind === 'd' && p.id === id); });
+          else addPick({ kind: 'd', id: id, name: nm });
+          drawPicked(); syncMarks();
+        }); });
+        syncMarks();
       }).catch(function(e){ var box = ecEl_('ecFsBox'); if (box) box.innerHTML = '<div class="ec-empty">' + ecEsc_(nxErrText_(e)) + '</div>'; });
     };
-    ecSheet_('<h3>' + ecEsc_(d.room.name) + ' 님께 파일 보내기</h3><div class="row" style="margin-top:0"><button type="button" class="ghost-btn sm" id="ecFsPc">내 컴퓨터에서 고르기</button>' + starts.map(function(s, i){ return '<button type="button" class="ghost-btn sm" data-st="' + i + '">' + ecEsc_(s.name) + '</button>'; }).join('') + '</div><input type="file" id="ecFsPick" hidden><div id="ecFsBox"></div>' + EC_CLOSE_);
+    ecSheet_('<h3>' + ecEsc_(d.room.name) + ' 님께 파일 보내기</h3><div class="row" style="margin-top:0"><button type="button" class="ghost-btn sm" id="ecFsPc">내 컴퓨터에서 고르기</button>' + starts.map(function(s, i){ return '<button type="button" class="ghost-btn sm" data-st="' + i + '">' + ecEsc_(s.name) + '</button>'; }).join('') + '</div><div class="ec-meta" style="margin:6px 0 2px; white-space:normal">여러 개를 눌러 고른 뒤 한 번에 보냅니다(한 번에 ' + PICK_MAX + '개까지).</div><input type="file" id="ecFsPick" multiple hidden><div id="ecFsBox"></div><div id="ecFsTray"></div>' +
+      '<div class="row" style="flex:none"><button type="button" class="save-btn" id="ecFsGo" disabled>보내기</button><button type="button" class="ghost-btn sm" id="ecSheetClose">닫기</button></div>', 'files');
     Array.prototype.forEach.call(ecEl_('ecSheet').querySelectorAll('[data-st]'), function(b){ b.addEventListener('click', function(){ browse(starts[+b.getAttribute('data-st')]); }); });
     ecEl_('ecFsPc').addEventListener('click', function(){ ecEl_('ecFsPick').click(); });
+    ecEl_('ecFsGo').addEventListener('click', sendPicked);
     ecEl_('ecFsPick').addEventListener('change', function(){
-      var f = this.files && this.files[0]; if (!f) return;
-      if (f.size > 10 * 1024 * 1024){ showToast('10MB가 넘는 파일은 보낼 수 없습니다.', 'warning'); return; }
-      var rd = new FileReader();
-      rd.onload = function(){ var b64 = String(rd.result).split(',')[1] || ''; sendTmp(f.name, 'sendUpload', { name: f.name, mime: f.type, b64: b64 }); };
-      rd.readAsDataURL(f);
+      var fs = Array.prototype.slice.call(this.files || []), big = [];
+      fs.forEach(function(f){ if (f.size > 10 * 1024 * 1024){ big.push(f.name); return; } addPick({ kind: 'p', file: f, name: f.name }); });
+      if (big.length) showToast('10MB가 넘어 빼 둔 파일: ' + big.join(', '), 'warning');
+      this.value = ''; drawPicked();
     });
     if (starts.length) browse(starts[0]);
   }
