@@ -73,6 +73,10 @@
   .ec-file + .ec-file{ margin-top:4px; }
   .ec-file a{ color:inherit; text-decoration:underline; cursor:pointer; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .ec-file .k{ flex:none; font-size:10.5px; font-weight:700; border-radius:5px; padding:1px 5px; background:rgba(127,127,127,0.18); }
+  /* [2026-12-17] 판 표시 — 같은 이름을 다시 보낸 것은 「수정 n」, 옛 판은 흐리게(고객 화면과 같은 셈) */
+  .ec-file .ver{ flex:none; font-size:10.5px; border-radius:6px; padding:0 5px; background:#FFF1C2; color:#7A5A00; border:1px solid #D9B44A; }
+  .ec-file.old a, .ec-file.old .k{ opacity:.5; }
+  .ec-oldnote{ font-size:11.5px; opacity:.7; margin-top:1px; }
   .ec-bar{ flex:none; display:flex; gap:6px; align-items:flex-end; padding:8px 10px; border-top:1px solid var(--line); background:var(--panel); }
   .ec-bar textarea{ flex:1; min-width:0; resize:none; min-height:var(--ctl-h, 30px); max-height:140px; font:inherit; font-size:14px; line-height:20px; padding:4px 11px; box-sizing:border-box; border:1px solid var(--line); border-radius:10px; background:var(--bg,#fff); color:inherit; }
   .ec-empty{ padding:30px 16px; text-align:center; color:var(--sub); font-size:13.5px; }
@@ -114,6 +118,9 @@
   .cu-file .ic{ flex:none; width:30px; height:22px; border-radius:6px; background:rgba(255,255,255,.16); display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:700; }
   .cu-row.tax .cu-file .ic{ background:#F6EDD6; color:#8F6A18; }
   .cu-file .nm{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:14.5px; }
+  .cu-file .ver{ flex:none; font-size:11.5px; background:#FFF1C2; color:#7A5A00; border:1px solid #D9B44A; border-radius:8px; padding:0 6px; line-height:18px; }
+  .cu-file.old .nm, .cu-file.old .ic{ opacity:.5; }
+  .cu-oldnote{ font-size:12px; color:#8A8F9C; margin:2px 0 0 38px; }
   .cu-file .bt, .cu-sign .bt{ flex:none; display:inline-flex; align-items:center; border:1px solid #B08A2A; background:#F3E3B8; color:#0D1B3D; border-radius:8px; height:30px; margin:-3px 0; padding:0 10px; font-size:13.5px; font-weight:500; cursor:default; }
   .cu-sign{ margin-top:8px; padding:9px 10px; border:1.5px solid #C8A244; border-radius:10px; background:#FFFBF0; display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; }
   .cu-sign .sn{ flex:1 1 150px; font-weight:700; color:#0D1B3D; font-size:15px; }
@@ -206,6 +213,16 @@
   // [2026-12-03] 고객이 읽었나 — read: 0 안 읽음 · 1 읽음(때 모름 — 이 기능 전 글) · 읽은 때. 오늘이 아니면 날짜도
   function ecReadTxt_(rd, seen){ if (!rd) return '<span class="rd-n" title="고객이 아직 이 글을 보지 않았습니다">안 읽음</span>'; if (rd === 1){ if (!seen) return '<span class="rd-y" title="고객이 보았습니다">읽음</span>'; var s = new Date(seen); return '<span class="rd-y" title="이 기능 전에 보낸 글 — 고객이 늦어도 이때까지는 보았습니다(고객이 마지막으로 본 때)">읽음 ~' + (s.toDateString() === new Date().toDateString() ? '' : (s.getMonth() + 1) + '/' + s.getDate() + ' ') + ecHm_(seen) + '</span>'; } var d = new Date(rd), same = d.toDateString() === new Date().toDateString(); return '<span class="rd-y" title="고객이 이 글을 본 때">읽음 ' + (same ? '' : (d.getMonth() + 1) + '/' + d.getDate() + ' ') + ecHm_(rd) + '</span>'; }
   function ecWhen_(t){ if (!t) return ''; var d = new Date(t), n = new Date(); return d.toDateString() === n.toDateString() ? ecHm_(t) : (d.getMonth() + 1) + '/' + d.getDate(); }
+  // [2026-12-17] 판 표시 — 세무사님이 같은 이름 파일을 다시 보내면 뒤의 것 「수정 n」, 앞의 것 「지난 판」(고객 이음챗 화면 fileVers와 같은 셈)
+  function ecFileVers_(list){
+    var out = {}, cnt = {}, last = {};
+    (list || []).slice().sort(function(a, b){ return a.at - b.at; }).forEach(function(m){
+      if (m.who !== 't') return;
+      (m.files || []).forEach(function(f, i){ var k = String(f.name || '').trim().toLowerCase(); if (!k) return; var key = m.id + '#' + i; cnt[k] = (cnt[k] || 0) + 1; out[key] = { n: cnt[k], k: k }; last[k] = key; });
+    });
+    Object.keys(out).forEach(function(key){ out[key].old = last[out[key].k] !== key; });
+    return out;
+  }
   function ecKind_(f){ var n = String(f.name || ''), m = String(f.mime || ''); return /^image\//.test(m) || /\.(jpe?g|png|gif|webp|heic|heif|bmp|tiff?)$/i.test(n) ? '사진' : (/pdf/.test(m) || /\.pdf$/i.test(n)) ? 'PDF' : '파일'; }
 
   function initEumChat(){
@@ -459,10 +476,11 @@
     ecEl_('ecList').classList.remove('cust');
     var list = ecEl_('ecList'), html = '', day = '';
     if (!d.list.length) html = '<div class="ec-empty">아직 주고받은 글이 없습니다.' + (rm.pre ? '<br>고객이 아직 들어오지 않았습니다 — ' + (rm.invAt ? '안내 문자를 ' + ecAgo_(rm.invAt) + ' 전 보냈습니다.' : (rm.invDue ? '안내 문자가 아침 8시 뒤에 갑니다.' : '맨 위 「안내 문자 보내기」로 들어오는 길을 알리세요.')) + '<br>글을 남겨 두시면 들어오자마자 봅니다.' : '') + '</div>';
+    var vers = ecFileVers_(d.list);
     d.list.forEach(function(m){
       var dd = ecDay_(m.at); if (dd !== day){ day = dd; html += '<div class="ec-day">' + dd + '</div>'; }
       if (m.who === 's'){ html += '<div class="ec-row s"><div class="ec-bub">' + ecEsc_(m.text) + '</div></div>'; return; }
-      var files = (m.files || []).map(function(f){ return '<div class="ec-file"><span class="k">' + ecKind_(f) + '</span><a data-fid="' + ecEsc_(f.fid) + '" title="열어 보기">' + ecEsc_(f.name) + '</a></div>'; }).join('');
+      var files = (m.files || []).map(function(f, i){ var v = m.who === 't' ? vers[m.id + '#' + i] : null; return '<div class="ec-file' + (v && v.old ? ' old' : '') + '"><span class="k">' + ecKind_(f) + '</span><a data-fid="' + ecEsc_(f.fid) + '" title="열어 보기">' + ecEsc_(f.name) + '</a>' + (v && v.n > 1 ? '<span class="ver">수정 ' + (v.n - 1) + '</span>' : '') + '</div>' + (v && v.old ? '<div class="ec-oldnote">지난 판 — 아래에 새 판이 있습니다</div>' : ''); }).join('');
       var meta = m.fail ? '<span class="ec-meta" style="color:#c0392b;cursor:pointer" data-retry="' + ecEsc_(m.id) + '" title="누르면 다시 보냅니다">보내지 못했습니다 · 다시 보내기</span>'
         : m.who === 't' && !m.sending && m.read !== undefined ? '<span class="ec-meta rd">' + ecReadTxt_(m.read, rm.seenOld || rm.seen) + '<span>' + ecHm_(m.at) + '</span></span>' // [2026-12-03] 고객이 읽었나
         : '<span class="ec-meta"' + (m.sending ? ' style="opacity:.55" title="보내는 중"' : '') + '>' + ecHm_(m.at) + '</span>'; // [2026-12-01 최고 속도] 누르는 즉시 말풍선 — 서버 답이 오면 진하게
@@ -503,15 +521,15 @@
     var link = function(s){ return ecEsc_(s).replace(/(https?:\/\/[^\s<>"']+)/g, '<a>$1</a>'); };
     var hd = '<div class="cu-hd"><b>이음챗</b><span>' + ecEsc_(d.room.name || '') + ' 님 휴대폰에 보이는 모양(휴대폰 폭) · 보기만</span></div>';
     if (!d.list.length) return '<div class="cu-app">' + hd + '<div class="cu-empty">하실 말씀을 적거나, 아래 「파일 제출」·「촬영 제출」로 서류를 보내 주세요.</div></div>';
-    var html = '<div class="cu-app">' + hd, day = '', prev = '';
+    var html = '<div class="cu-app">' + hd, day = '', prev = '', vers = ecFileVers_(d.list);
     d.list.forEach(function(m){
       var dd = ymd(m.at); if (dd !== day){ day = dd; html += '<div class="cu-day">' + dd + '</div>'; prev = ''; }
       var who = m.who === 'c' ? 'me' : m.who === 's' ? 'sys' : 'tax';
       if (who === 'sys'){ html += '<div class="cu-row sys"><div class="cu-bub">' + ecEsc_(m.text) + '</div></div>'; prev = 'sys'; return; }
       if (who === 'tax' && prev !== 'tax') html += '<div class="cu-who">이음세무컨설팅 세무사</div>';
-      var b = (m.files || []).map(function(f){
-        var nm = f.was || f.name || '';
-        return '<div class="cu-file"><span class="ic">' + ecKind_({ name: nm, mime: f.mime }) + '</span><span class="nm">' + ecEsc_(nm) + '</span>' + (who === 'tax' ? '<span class="bt">열기</span>' : '') + '</div>';
+      var b = (m.files || []).map(function(f, i){
+        var nm = f.was || f.name || '', v = who === 'tax' ? vers[m.id + '#' + i] : null;
+        return '<div class="cu-file' + (v && v.old ? ' old' : '') + '"><span class="ic">' + ecKind_({ name: nm, mime: f.mime }) + '</span><span class="nm">' + ecEsc_(nm) + '</span>' + (v && v.n > 1 ? '<span class="ver">수정 ' + (v.n - 1) + '</span>' : '') + (who === 'tax' ? '<span class="bt">열기</span>' : '') + '</div>' + (v && v.old ? '<div class="cu-oldnote">지난 판 — 아래에 새 판이 있습니다</div>' : '');
       }).join('');
       if (m.text) b += '<div>' + link(m.text) + '</div>';
       if (who === 'tax' && /^sign:/.test(m.mark || '')){

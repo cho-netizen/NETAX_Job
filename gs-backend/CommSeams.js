@@ -426,6 +426,8 @@ function commSeamList_() {
       if (String(eumAuth_).indexOf('EUM_IDLE_DAYS_') === -1) return '이음챗 — 오래 안 연 기기도 본인 확인 없이 열림(마지막으로 연 때를 따지는 줄이 빠짐)';
       // [2026-12-01] 세무사님이 먼저 여는 방 — 입구가 있고, 고객이 아직 안 들어온 방의 문자에는 글 앞부분이 실리지 않으며, 고객이 들어오면 그 표시가 지워지는지
       if (typeof eumAdmOpen_ !== 'function' || String(eumAdmin_).indexOf("'open'") === -1) return '이음챗 — 세무사님이 고객 방을 먼저 여는 입구가 없음';
+      // [2026-12-17] 세무사님 황인택 사건 「pdf뷰어 어플이 사용기간 만료」·「당초분만 보고 있었던 것」 → 「ㄱ으로 하자」 — 고객 화면 「열기」는 이음챗 안 보기 창(휴대폰 PDF 앱·다운로드 폴더를 거치지 않음), 같은 이름 다시 보낸 파일은 판 표시
+      try { var hp = UrlFetchApp.fetch('https://netax.kr/chat/?t=' + Date.now(), { muteHttpExceptions: true }); if (hp.getResponseCode() === 200) { var hs = hp.getContentText(); if (hs.indexOf('function pvOpen') === -1 || hs.indexOf('function fileVers') === -1) return '이음챗 — 고객 화면 「열기」가 보기 창이 아니라 내려받기로 돌아감(휴대폰 PDF 앱이 없으면 못 엶) 또는 같은 이름 파일 판 표시가 빠짐'; } } catch (e) {}
       // [2026-12-02] 고객관리에 휴대폰이 없는 같은 이름 고객을 열기 전에 여쭙고(새 문의 방으로 갈라지지 않게), 고르시면 그 방을 그분으로 잇는지
       if (typeof eumNoPhoneSameName_ !== 'function' || String(eumAdmOpen_).indexOf('eumNoPhoneSameName_') === -1 || String(eumAdmOpen_).indexOf('eumAdmLink_') === -1) return '이음챗 — 고객관리에 번호 없는 고객으로 방을 열면 사건에 이어지지 않는 새 문의 방이 됨';
       // [2026-12-01] 세무사님 「직권으로 방을 열면 자동으로 안내문자를 보내서 들어오도록 해야지」 — 여는 길이 안내 문자를 부르고, 문자 길이 안내 문자를 고르는지
