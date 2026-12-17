@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-17 08:24 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-17 09:11 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -69289,7 +69289,8 @@ function bizAdjCalc(i) {
       if (EC_.pid) EC_.drafts[EC_.pid] = ta.value;
       ta.value = EC_.drafts[pid] || ''; ta.style.height = 'auto';
     }
-    EC_.pid = pid; EC_.data = null;
+    EC_.pid = pid; EC_.data = null; EC_.sel = null; // [2026-12-17] 세무사님 「여러개 고르기 상태가 계속 유지되고 있네」 — 방을 열면(같은 방을 다시 열어도) 고르기를 끝낸다
+    var sbr = ecEl_('ecSelBar'); if (sbr){ sbr.hidden = true; sbr.innerHTML = ''; } // 새 방 글을 읽기 전에도(못 읽어도) 앞 방 띠가 남지 않게
     ecEl_('ecWrap').classList.add('open'); ecDrawRooms_();
     ecEl_('ecList').innerHTML = '<div class="ec-empty">불러오는 중…</div>';
     return ecLoadRoom_(pid, false);
@@ -69368,7 +69369,7 @@ function bizAdjCalc(i) {
   function ecCloseRoom_(){
     var ta = ecEl_('ecText'); if (EC_.pid && ta) EC_.drafts[EC_.pid] = ta.value;
     if (ta){ ta.value = ''; ta.style.height = 'auto'; }
-    EC_.pid = ''; EC_.data = null;
+    EC_.pid = ''; EC_.data = null; EC_.sel = null;
     var nb = ecEl_('ecNewBar'); if (nb) nb.hidden = true; // 앞 방의 「새 문의」 띠가 닫힌 뒤에도 남던 것
     ecEl_('ecWrap').classList.remove('open'); ecDrawRooms_();
     var hid = ecEl_('ecWrap').classList.contains('list-hidden');
@@ -69434,7 +69435,7 @@ function bizAdjCalc(i) {
     ecEl_('ecMode').addEventListener('click', function(){ EC_.cust = !EC_.cust; ecDrawRoom_(); var l = ecEl_('ecList'); l.scrollTop = l.scrollHeight; });
     ecEl_('ecNewWin').addEventListener('click', function(){ var w = window.open(location.pathname + '?v=eumchat:' + encodeURIComponent(EC_.pid), 'nxEum_' + EC_.pid, 'width=560,height=900'); if (!w) showToast('새 창이 막혔습니다 — 브라우저 주소줄의 팝업 허용을 눌러 주세요.', 'error'); else { try { w.focus(); } catch (e) {} } });
     ecEl_('ecQuick').addEventListener('click', function(){ ecShowQuick_(); });
-    ecEl_('ecTidy').addEventListener('click', function(){ EC_.sel = EC_.sel ? null : {}; ecRcHide_(); ecDrawRoom_(); });
+    ecEl_('ecTidy').addEventListener('click', function(){ EC_.sel = EC_.sel ? null : {}; EC_.selPid = EC_.pid; ecRcHide_(); ecDrawRoom_(); });
     ecEl_('ecDocReq').addEventListener('click', ecShowDocReq_);
     if (ecEl_('ecNewCase')) ecEl_('ecNewCase').addEventListener('click', ecShowNewCase_);
     if (ecEl_('ecInvite')) ecEl_('ecInvite').addEventListener('click', function(){
@@ -69474,6 +69475,8 @@ function bizAdjCalc(i) {
     var list = ecEl_('ecList'), html = '', day = '';
     if (!d.list.length) html = '<div class="ec-empty">아직 주고받은 글이 없습니다.' + (rm.pre ? '<br>고객이 아직 들어오지 않았습니다 — ' + (rm.invAt ? '안내 문자를 ' + ecAgo_(rm.invAt) + ' 전 보냈습니다.' : (rm.invDue ? '안내 문자가 아침 8시 뒤에 갑니다.' : '맨 위 「안내 문자 보내기」로 들어오는 길을 알리세요.')) + '<br>글을 남겨 두시면 들어오자마자 봅니다.' : '') + '</div>';
     var vers = ecFileVers_(d.list);
+    if (EC_.sel && EC_.selPid !== rm.pid) EC_.sel = null; // 다른 방으로 옮겨 가면(합치기·잇기로 방이 바뀌어도) 고르기는 끝 — 앞 방에서 고른 글이 딸려 가지 않게
+    if (EC_.sel) EC_.selPid = rm.pid;
     ecSelBar_(d); list.classList.toggle('rc-sel', !!EC_.sel);
     if (d.hidN > 0 || EC_.hidPid === rm.pid) html += '<div class="ec-day"><button type="button" class="ec-chip" id="ecHidTg" title="내 화면에서만 숨긴 고객 글(고객 화면엔 그대로 있음)">' + (EC_.hidPid === rm.pid ? '숨긴 고객 글 감추기' : '숨긴 고객 글 ' + d.hidN + '개 보기') + '</button></div>';
     d.list.forEach(function(m){
@@ -69585,7 +69588,8 @@ function bizAdjCalc(i) {
   //  · 말풍선을 오른쪽 단추로 누르면(휴대폰·태블릿은 길게 누르면) 차림표: 내 글·저절로 나간 글은 「회수」(고객 화면에서도 흔적 없이), 고객 글은 「숨김」(내 화면에서만).
   //  · 「글정리」를 누르면 말풍선마다 네모 — 여러 개를 골라 한 번에. 누른 뒤 8초 동안 「되돌리기」(서버에는 그 뒤에 보냄 — 창을 닫으면 곧바로 보냄).
   //  · 서버(eum_admin op=recall)가 시트에서 옮긴 뒤, 실시간 사본은 출입증 서버(kind 'drop')가 지운다 — 못 지워도 고객 화면은 서버 목록으로 걷는다.
-  EC_.rc = null; EC_.rcGone = {}; EC_.sel = null; EC_.hidPid = '';
+  EC_.rc = null; EC_.rcGone = {}; EC_.sel = null; EC_.selPid = ''; EC_.hidPid = '';
+  if (!EC_.selEsc_) { EC_.selEsc_ = 1; document.addEventListener('keydown', function(e){ if (e.key !== 'Escape' || !EC_.sel || ecEl_('ecCtx')) return; EC_.sel = null; if (EC_.data) ecDrawRoom_(); }); } // Esc = 고르기 끝
   function ecRcOut_(m){ if (EC_.rcGone[m.id]) return true; var rc = EC_.rc; return !!(rc && rc.pid === EC_.pid && rc.ids.indexOf(m.id) !== -1); }
   function ecRcMsg_(id){ return ((EC_.data && EC_.data.list) || []).filter(function(x){ return x.id === id; })[0] || null; }
   function ecRcSigned_(m){ if (!/^sign:/.test(m.mark || '')) return false; var st = (((EC_.data && EC_.data.signs) || {})[m.mark.slice(5)] || {}).state || ''; return st === '서명함' || st === '끝'; }
@@ -69631,7 +69635,7 @@ function bizAdjCalc(i) {
       var k = b.getAttribute('data-k'); ecRcHide_();
       if (k === 'recall' || k === 'hide') ecRecallGo_([id]);
       else if (k === 'unhide') ecUnhide_([id]);
-      else if (k === 'sel'){ EC_.sel = {}; EC_.sel[id] = 1; ecDrawRoom_(); }
+      else if (k === 'sel'){ EC_.sel = {}; EC_.sel[id] = 1; EC_.selPid = EC_.pid; ecDrawRoom_(); }
       else if (k === 'drop'){ EC_.pend[EC_.pid] = (EC_.pend[EC_.pid] || []).filter(function(z){ return z !== m; }); EC_.data.list = EC_.data.list.filter(function(z){ return z !== m; }); ecDrawRoom_(); }
     }); });
     var b0 = box.querySelector('button:not([disabled])'); if (b0) b0.focus();
