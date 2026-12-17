@@ -119,6 +119,27 @@ if (ON.docread) {
   });
   ok(typeof A.docDetectType_ === 'function' && A.LAZY_EXPORTS_.docread, '④ 서류 읽기 묶음은 부를 때 풀림');
 }
+// ⑤ 사건처리·교차검증(Code.js에서 뺀 것 + CrossCheck 등) · ⑥ 가끔 쓰는 것 — [12-17 묶음 셋째 판]
+if (ON.caseproc || ON.rare) {
+  const A0 = makeCtx(pushJs, true);
+  ok(!A0.LAZY_EXPORTS_.caseproc && !A0.LAZY_EXPORTS_.rare && !A0.__stats.fetch, '⑤⑥ 서버를 열기만 해서는 묶음을 안 받음(올림 파일 차례대로 실음 — 받기 ' + A0.__stats.fetch + ')');
+  ok(pushJs.indexOf('Code.js') < 0 === !!ON.caseproc && (!ON.caseproc || pushJs.indexOf('code-core/CodeCore.js') === pushJs.indexOf('CiteCheck.js') + 1), '⑤ 원본 Code.js 대신 올림 사본이 Code.js 자리(CiteCheck.js 다음)에');
+  ['caseproc', 'rare'].filter((m) => ON[m]).forEach((m) => {
+    const names = A.LAZY_NAMES_[m] || [], bad = names.filter((n) => typeof B[n] !== 'function' || NR(A[n]) !== NR(B[n]));
+    ok(names.length > 20 && !bad.length, (m === 'caseproc' ? '⑤' : '⑥') + ' 대리 ' + names.length + '개 모두 원본 함수 글과 같음' + (bad.length ? ' — 다름 ' + bad.slice(0, 5).join(',') : ''));
+  });
+}
+if (ON.caseproc) {
+  const docs = ['부동산 매매계약서\n매도인 홍길동 매수인 김영희\n소재지 경기도 안양시 동안구 평촌동 100\n매매대금 금 오억원정(₩500,000,000)\n계약금 50,000,000원 2025년 3월 2일 지급\n잔금 450,000,000원 2025년 5월 31일',
+    '취득세 영수필 확인서\n납세자 홍길동\n과세표준 400,000,000\n취득세 4,000,000 지방교육세 400,000\n납부일 2015-05-10'];
+  docs.forEach((d, k) => { let a, b; try { a = J(A.cpfCommon_(d, {}, {}, null)); } catch (e) { a = 'E:' + e.message; } try { b = J(B.cpfCommon_(d, {}, {}, null)); } catch (e) { b = 'E:' + e.message; } ok(a === b && !/^E:/.test(a), '⑤ 서류 글에서 칸 뽑기(cpfCommon_) 견본' + (k + 1) + ' 같음'); });
+  ['KakaoTalk_20251201_120000.jpg', '스캔_0001.pdf', '매매계약서_홍길동.pdf'].forEach((n) => ok(J(A.tcBlandName_(n)) === J(B.tcBlandName_(n)), '⑤ 뜻 없는 이름 가름 ' + n + ' 같음'));
+  ok(J(A.caseProcValueText_({ v: 500000000, src: '계약서' })) === J(B.caseProcValueText_({ v: 500000000, src: '계약서' })), '⑤ 값 글로 적기 같음');
+  ok(A.LAZY_EXPORTS_.caseproc && A.__stats.by.caseproc === 1, '⑤ 사건처리 묶음은 부를 때 한 번만 받아 풂(받기 ' + J(A.__stats.by) + ')');
+  ok(A.lazyText_('caseproc').indexOf('var AK_IN_SANDBOX_') < 0 && A.AK_IN_SANDBOX_ === false, '⑤ 밖에서도 쓰는 값(AK_IN_SANDBOX_)은 묶음에서 빼고 job 서버에 하나만');
+  // 남긴 1분 틱 길은 job 서버에 그대로(대리 아님)
+  ok(['cpPrereadTick', 'cpWatchTick_', 'cpFlowQueueRun_', 'caseProcLoad_', 'caseProcNow_'].every((n) => typeof A[n] === 'function' && (A.LAZY_NAMES_.caseproc || []).indexOf(n) < 0), '⑤ 1분 틱이 매번 부르는 함수·작은 도우미는 job 서버에 그대로');
+}
 // 모든 묶음 — 받아와 풀리고 대리 이름이 모두 진짜 함수로 있음
 const chk = A.lazyCheck_();
 ok(chk.length === Object.keys(ON).length && chk.every((x) => x.ok), '모든 묶음 점검 ' + J(chk.map((x) => x.mod + (x.ok ? '✓' : '✗' + (x.오류 || x.없는이름)))));

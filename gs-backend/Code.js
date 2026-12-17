@@ -34717,7 +34717,7 @@ function gh_deployApply_(body, stage) {
     const cur = api('get', '/content');
     const extOf = { SERVER_JS: '.js', HTML: '.html', JSON: '.json' };
     const paths = (cur.files || []).filter(function (f) { return extOf[f.type]; }).map(function (f) { return 'gs-backend/' + f.name + extOf[f.type]; });
-    if (paths.indexOf('gs-backend/Code.js') === -1 || paths.indexOf('gs-backend/appsscript.json') === -1) throw new Error('job 파일 목록에서 Code/appsscript를 찾지 못했습니다 — 반영하지 않음');
+    if ((paths.indexOf('gs-backend/Code.js') === -1 && paths.indexOf('gs-backend/code-core/CodeCore.js') === -1) || paths.indexOf('gs-backend/appsscript.json') === -1) /* [12-17 묶음 셋째 판] 사건처리 묶음을 켜면 Code.js 대신 code-core/CodeCore.js가 올라감 */ throw new Error('job 파일 목록에서 Code/appsscript를 찾지 못했습니다 — 반영하지 않음');
     const reqs = paths.map(function (p) { return { url: 'https://raw.githubusercontent.com/' + GH_REPO_ + '/' + head.sha + '/' + p.split('/').map(encodeURIComponent).join('/'), muteHttpExceptions: true }; });
     const resps = UrlFetchApp.fetchAll(reqs);
     const files = paths.map(function (p, i) {
@@ -34727,7 +34727,7 @@ function gh_deployApply_(body, stage) {
       return { name: rel.replace(/\.[^.]+$/, ''), type: ext === 'html' ? 'HTML' : ext === 'json' ? 'JSON' : 'SERVER_JS', source: resps[i].getContentText('UTF-8') };
     });
     // 안전장치: 받은 Code.js가 너무 작거나 doPost·이 반영 기능이 없으면(잘린 파일) 반영하지 않는다
-    const code = files.filter(function (f) { return f.name === 'Code'; })[0];
+    const code = files.filter(function (f) { return f.name === 'Code' || f.name === 'code-core/CodeCore'; })[0];
     if (!code || code.source.length < 100000 || code.source.indexOf('function doPost(') === -1 || code.source.indexOf('function gh_deployApply_(') === -1) throw new Error('받은 Code.js가 비정상입니다 — 반영하지 않음');
     stage('swap', '서버 교체 중(새 코드 올리기·새 버전 만들기·배포 바꾸기)');
     api('put', '/content', { files: files });

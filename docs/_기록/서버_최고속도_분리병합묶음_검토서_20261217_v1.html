@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>서버 최고 속도 — 분리·병합·묶음 종합 검토서 (2026-12-17)</title>
+<style>
+body{font-family:'Malgun Gothic','Apple SD Gothic Neo',sans-serif;max-width:980px;margin:24px auto;padding:0 16px;color:#1d2433;line-height:1.65;font-size:15px}
+h1{font-size:22px;border-bottom:3px solid #1f3a68;padding-bottom:8px}h2{font-size:18px;color:#1f3a68;margin-top:34px;border-left:5px solid #1f3a68;padding-left:10px}
+h3{font-size:16px;margin-top:22px}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:14px}th,td{border:1px solid #c8cfdb;padding:6px 8px;text-align:left;vertical-align:top}
+th{background:#eef2f8}td.n{text-align:right;white-space:nowrap}
+.box{background:#f6f8fb;border:1px solid #d6dce6;border-radius:8px;padding:12px 16px;margin:12px 0}
+.warn{background:#fff6e5;border-color:#f0c36d}.good{background:#eef8ef;border-color:#9fd3a6}
+.tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;background:#e3e8f1;margin-right:4px}
+.wrap{overflow-x:auto}small{color:#5a6475}
+</style></head><body>
+<h1>서버 최고 속도 — 분리·병합·묶음 종합 검토서</h1>
+<p><small>2026-12-17 · 세무사님 「최고속도를 달성할 수 있는 방향으로 전체 서버의 분리 병합 묶음 방안을 종합적으로 검토하라」 · 검토만, 코드 안 고침 · 숫자는 오늘 운영에서 잰 값(잰 방법은 맨 아래)</small></p>
+
+<div class="box good"><b>한 줄 결론</b> — 서버를 더 쪼개거나 합치는 것보다, <b>① job 서버를 더 가볍게(묶음으로 빼기) ② 판정을 job 안으로(묶음) ③ 1분 틱을 둘로 나눠 가벼운 일은 작은 서버로</b> — 이 셋이 속도를 가장 크게 올립니다. 작은 서버들(관리·부가·기장·금융·세무관청·양도코리아)은 이미 바닥 속도라 합쳐도 빨라지지 않고, 서버를 더 늘리면 서버 사이를 오갈 때마다 최소 1.3초씩 더해져 오히려 느려집니다.</div>
+
+<h2>1. 속도를 정하는 규칙 — 오늘 잰 값</h2>
+<p>구글 서버는 부를 때마다 <b>자기 프로그램 전체를 다시 여는 시간</b>이 먼저 듭니다. 여덟 서버를 여섯 번씩 빈 호출로 잰 가운데값입니다.</p>
+<div class="wrap"><table>
+<tr><th>서버</th><th>하는 일</th><th>올린 크기</th><th>여는 시간(가운데)</th><th>범위</th></tr>
+<tr><td>job 서버(넥스 본체)</td><td>저장·넥스·사건처리·1분 틱 거의 전부</td><td class="n">6.48MB</td><td class="n"><b>6.3초</b></td><td class="n">4.0~7.5</td></tr>
+<tr><td>판정 서버</td><td>판정 묶음 약 100개 + 세액 엔진 예비</td><td class="n">3.58MB</td><td class="n">2.7초</td><td class="n">2.4~3.2</td></tr>
+<tr><td>금융 서버</td><td>금융거래 합치기·사업 세액계산</td><td class="n">1.05MB</td><td class="n">2.1초</td><td class="n">1.8~2.5</td></tr>
+<tr><td>관리 서버</td><td>사건·고객·예약 목록 읽기, 이음챗, 텔레그램 받기</td><td class="n">0.41MB</td><td class="n">2.0초</td><td class="n">1.3~3.1</td></tr>
+<tr><td>기장 서버</td><td>기장대행·위하고</td><td class="n">0.52MB</td><td class="n">1.6초</td><td class="n">1.5~1.9</td></tr>
+<tr><td>부가 서버</td><td>폴더 보기·서식·보고서 모음</td><td class="n">0.05MB</td><td class="n">1.5초</td><td class="n">1.3~1.6</td></tr>
+<tr><td>세무관청 서버</td><td>홈택스·위택스 일감 줄</td><td class="n">0.02MB</td><td class="n">1.5초</td><td class="n">1.3~1.6</td></tr>
+<tr><td>양도코리아 서버</td><td>양도코리아 일감 줄</td><td class="n">0.02MB</td><td class="n">1.3초</td><td class="n">1.1~1.8</td></tr>
+</table></div>
+<div class="box">
+<b>여기서 나오는 규칙 셋</b><br>
+① <b>바닥 1.3초</b> — 아무리 작은 서버도 구글이 여는 데 약 1.3초가 듭니다. 서버를 하나 거칠 때마다 이만큼 더해집니다.<br>
+② <b>1MB당 약 0.75초</b> — 그 위로는 크기에 비례합니다(job 6.5MB → 6.3초, 판정 3.6MB → 2.7초).<br>
+③ <b>묶음은 서버가 아니다</b> — 「쓸 때 받아오는 묶음」은 job 서버가 job.netax.kr에서 받아 <u>자기 안에서</u> 돌립니다. 6시간 기억해 두어, 네 묶음을 꺼내 푸는 데 운영에서 <b>0.37초</b>였습니다. 서버를 오가는 1.3초가 생기지 않습니다.
+</div>
+<p>그래서 <b>빨라지는 길은 「job 서버를 가볍게」와 「서버 사이 오가기를 줄이기」</b> 둘입니다. 작은 서버를 합치면 job이 커지거나 오가기가 그대로라 빨라지지 않고, 새로 쪼개면 오가기가 늘어 느려집니다.</p>
+
+<h2>2. 지금 가장 큰 문제 — 1분 틱이 예약 실행 몫의 3배를 씀</h2>
+<div class="box warn">
+설정 › 시스템 관리 「📊 무료 몫」 카드(오늘 04:17 잼): <b>job 서버 예약 실행 시간 어제 1,029분 / 하루 몫 360분 = 286%</b><br>
+· 1분 틱 968분(778번, 한 번 평균 <b>75초</b>) · 밤 검토서 30분 · 텔레그램 넥스 일 9분<br>
+· 7일 평균 1,113분, 30일 평균 999분 — 한 달째 몫의 세 배 가까이입니다.
+</div>
+<p>1분 틱 한 번이 하는 일: 뒤에서 할 일(달력·문자) · 텔레그램 다시 알림 · 이음챗 · 영수증 문자 도착 확인 · <b>넥스 일감 이어 돌리기(최대 120초)</b> · 이음챗 이름 고치기 · <b>드라이브 바뀐 파일 찾아 미리 읽기(글자 읽기)</b> · 사건 폴더 감시 · 저절로 정리 · 직결 깨우기 · 넥스 대화 지킴이 · 셀프혁신 · 파이어베이스 지킴이 · 무료 몫 받아 적기.</p>
+<p>문제는 셋입니다.</p>
+<ul>
+<li><b>가벼운 일까지 무거운 job 서버를 매분 엽니다.</b> 여는 데만 하루 778번 × 약 5초 ≈ <b>하루 65분</b>.</li>
+<li><b>앞 틱이 안 끝나면 다음 틱을 건너뜁니다</b>(하루 1,440번 중 778번만 돎). 그래서 「1분마다」 알림·확인이 실제로는 몇 분씩 밀립니다.</li>
+<li>몫을 넘긴 채 계속 쓰고 있습니다. 구글이 언제 막을지 모르고, 막히면 <b>모든 예약 실행(1분 틱·밤 점검·아침 브리핑·달력)이 한꺼번에 멈춥니다</b>. 속도 문제이자 안전 문제입니다.</li>
+</ul>
+
+<h2>3. job 서버 안 — 무엇이 6.48MB를 차지하나</h2>
+<p>Code.js 한 파일이 <b>4.07MB</b>로 3분의 2입니다. 그 안을 하는 일별로 나눴습니다.</p>
+<div class="wrap"><table>
+<tr><th>묶음(이름 머리)</th><th>하는 일</th><th>크기</th><th>얼마나 자주 쓰나</th></tr>
+<tr><td>caseProc*</td><td>사건처리 — 서류 읽어 칸 채우기·교차검증(가장 큰 함수 상속 사실 201KB)</td><td class="n">1,028KB</td><td>사건처리·서류 읽기·1분 틱 미리 읽기 때</td></tr>
+<tr><td>tc*</td><td>세액계산기 칸 규칙(양도 사실 규칙 155KB 등)</td><td class="n">497KB</td><td>사건처리·계산 때</td></tr>
+<tr><td>trc*</td><td>칸별 물음·근거</td><td class="n">238KB</td><td>사건처리 때</td></tr>
+<tr><td>cp* · cpf*</td><td>사건처리 화면 입구·파일 장부</td><td class="n">317KB</td><td>사건처리 때</td></tr>
+<tr><td>work* · client* · booking*</td><td>사건·고객·예약 저장</td><td class="n">305KB</td><td><b>매일 자주</b></td></tr>
+<tr><td>callClaude · 넥스 지시문 · 넥스 도구표</td><td>넥스 대화</td><td class="n">약 260KB</td><td><b>넥스 쓸 때마다</b></td></tr>
+<tr><td>그 밖</td><td>입구·배포·알림·보고서 등</td><td class="n">약 1.4MB</td><td>섞여 있음</td></tr>
+</table></div>
+<p>Code.js 밖 큰 파일: 장부(CaseLedger) 390KB · 판정 대리 163KB · 이음챗 129KB · 넥스 지휘(AiLeadLive) 127KB · 정답지 점검(AnswerKey) 93KB · 교차검증 4개 약 270KB · 가족 지도 83KB.</p>
+<div class="box"><b>사건처리 한 덩어리(caseProc·tc·trc·cp·cpf·교차검증) ≈ 2.3MB</b>는 「사건을 처리할 때」만 씁니다. 저장·목록·이음챗 같은 매일 자주 쓰는 일은 이 2.3MB가 필요 없는데도 매번 함께 열고 있습니다.</div>
+
+<h2>4. 방안 견주기</h2>
+<div class="wrap"><table>
+<tr><th>방안</th><th>내용</th><th>속도 효과(어림)</th><th>조심할 것</th><th>판단</th></tr>
+<tr><td><b>가. 사건처리 묶음</b></td><td>위 2.3MB를 다섯째 묶음으로 job.netax.kr에(오늘 네 묶음과 같은 방식)</td><td><b>job 여는 시간 6.3초 → 약 4.6초</b> — 저장·목록·넥스 등 <u>job을 부르는 모든 일</u>과 1분 틱이 1.5~2초씩 빨라짐</td><td>사건처리 코드가 커서 이름표가 많음 · 직결(Cloud Run)도 같은 코드를 쓰니 함께 맞춤 · 화면 「서류 읽기」 첫 호출만 받아오기 몇백 ms</td><td class="n"><span class="tag">권장 1</span></td></tr>
+<tr><td><b>나. 판정을 job 안으로(묶음)</b></td><td>판정 묶음 1.79MB를 job이 받아 자기 안에서 돌림. 판정 서버는 예비로 남김</td><td>판정 한 번마다 <b>약 3초</b>(판정 서버 2.7초 + 주고받기) 없어짐. job 크기는 그대로</td><td>판정+엔진이 한 실행에 같이 풀리면 약 3.5MB — 기억 공간 시험 필요</td><td class="n"><span class="tag">권장 2</span></td></tr>
+<tr><td><b>다. 1분 틱 둘로</b></td><td>가벼운 알림·확인(텔레그램·이음챗·영수증 도착·직결 깨우기·지킴이들)은 <b>관리 서버</b> 1분 예약으로. 무거운 일(넥스 일감·미리 읽기·감시·정리)은 job에 두되 <b>바뀐 것이 있을 때만</b> 돎</td><td>알림이 매분 제때(지금은 밀림) · 예약 실행 몫 286% → <b>100% 아래 목표</b> · job 동시 실행 여유</td><td>관리 서버는 「수정 반영」 단추로 안 올라가 clasp로 올려야 함 · 같은 일을 두 서버가 겹쳐 하지 않게 잠금</td><td class="n"><span class="tag">권장 3</span><br><small>속도+안전</small></td></tr>
+<tr><td>라. 자주 읽는 화면 호출을 관리 서버로 더</td><td>지금 관리 서버로 가는 읽기 7가지(사건·고객·예약 목록·오늘 할 일·장부 보기)에 더 얹기</td><td>옮긴 화면만 6.3초 → 약 2초</td><td>관리 서버는 job 코드의 읽기 사본 — 읽기만, 저장은 job<br>지금은 읽기마다 job에도 한 번 더 물어 답을 견줌(뒤에서) — job 부담 두 배</td><td class="n"><span class="tag">가·다 뒤에</span></td></tr>
+<tr><td>마. 작은 서버 합치기</td><td>부가·세무관청·양도코리아·기장을 하나로</td><td><b>없음</b> — 이미 바닥(1.3~1.6초)</td><td>세무관청·양도코리아는 세무사님이 「별도서버」로 정하신 것(권한 따로)</td><td class="n">안 함</td></tr>
+<tr><td>바. 더 쪼개기</td><td>job을 서버 여러 개로</td><td><b>나빠짐</b> — 넘길 때마다 +1.3초 이상</td><td>저장·잠금·속성이 여러 서버로 흩어짐</td><td class="n">안 함</td></tr>
+<tr><td>사. job을 Cloud Run으로</td><td>구글 서버 대신 늘 켜 둔 Cloud Run</td><td>여는 시간 거의 0</td><td>드라이브·시트·메일 등 구글 서비스를 그대로 못 씀 — 사실상 새로 짓기 · 무료 몫 넘으면 돈</td><td class="n">안 함</td></tr>
+</table></div>
+
+<h2>5. 권장 순서와 기대 숫자</h2>
+<div class="wrap"><table>
+<tr><th>차례</th><th>할 일</th><th>job 서버 크기</th><th>job 여는 시간(어림)</th><th>그 밖</th></tr>
+<tr><td>지금</td><td>—</td><td class="n">6.48MB</td><td class="n">6.3초</td><td>판정 1번 +약 3초 · 예약 몫 286%</td></tr>
+<tr><td>1</td><td>다. 1분 틱 둘로(먼저 틱 안 일마다 걸린 시간을 재어 어느 일이 75초를 쓰는지 확인)</td><td class="n">6.48MB</td><td class="n">6.3초</td><td>예약 몫 100% 아래 · 알림 매분</td></tr>
+<tr><td>2</td><td>가. 사건처리 묶음</td><td class="n">약 4.2MB</td><td class="n"><b>약 4.6초</b></td><td>틱도 같이 빨라짐</td></tr>
+<tr><td>3</td><td>나. 판정을 job 안으로</td><td class="n">약 4.2MB</td><td class="n">약 4.6초</td><td>판정 1번 +3초 → +1초 안쪽</td></tr>
+<tr><td>4</td><td>라. 자주 읽는 화면을 관리 서버로 더</td><td class="n">—</td><td class="n">—</td><td>그 화면 약 2초</td></tr>
+</table></div>
+<p><b>왜 1분 틱이 먼저인가</b> — 몫을 세 배 넘긴 채 쓰는 중이라, 구글이 막으면 속도를 넘어 모든 예약 실행이 멈춥니다. 그리고 틱 안 어느 일이 75초를 쓰는지 먼저 재야, 가·나에서 무엇을 묶음으로 뺄지도 정확해집니다.</p>
+
+<h2>6. 남기는 것 — 서버 지도(권장안대로 했을 때)</h2>
+<div class="wrap"><table>
+<tr><th>서버</th><th>맡는 일</th><th>까닭</th></tr>
+<tr><td>job 서버(약 4.2MB)</td><td>저장·넥스·잠금·무거운 틱 + 묶음 다섯(엔진·서류 읽기·도구표·밤 점검·사건처리) + 판정 묶음</td><td>모든 쓰기를 한 곳에서(잠금·속성이 하나)</td></tr>
+<tr><td>관리 서버</td><td>자주 읽는 목록 · 이음챗 · 텔레그램 받기 · <b>가벼운 1분 틱</b></td><td>작아서 빠름(2초)</td></tr>
+<tr><td>판정 서버</td><td>판정·엔진 <b>예비</b>(job.netax.kr에서 못 받아올 때만)</td><td>안전망</td></tr>
+<tr><td>금융·기장·부가</td><td>지금 그대로</td><td>화면·커넥터가 바로 부름, 이미 빠름</td></tr>
+<tr><td>세무관청·양도코리아</td><td>지금 그대로</td><td>세무사님 결정(별도 서버·권한 분리)</td></tr>
+<tr><td>Cloud Run 셋(직결·넥스 대화·이음챗 출입증)</td><td>지금 그대로</td><td>무료 몫 12%</td></tr>
+</table></div>
+
+<h2>7. 정할 것</h2>
+<ul>
+<li>㉠ 권장 차례(다 → 가 → 나 → 라)대로 갈지 — <b>권장: 그대로</b></li>
+<li>㉡ 1분 틱 무거운 일을 「바뀐 것 있을 때만」으로 — <b>권장: 그렇게</b>(파일·글이 안 바뀐 분에는 job을 열지 않음)</li>
+<li>㉢ 관리 서버 읽기의 뒤 견주기(job에 한 번 더 묻기)를 몇 번에 한 번으로 줄일지 — <b>권장: 열 번에 한 번</b></li>
+</ul>
+<p>정하시면 차례마다 계획서(만드는 차례·시험·되돌리기·쓰는 무료 몫)를 따로 올려 승인받고 만듭니다.</p>
+
+<h2>잰 방법</h2>
+<ul>
+<li>여는 시간: 2026-12-17 05시대, 여덟 서버 주소를 빈 호출(GET)로 돌아가며 여섯 번씩, 내려받기 끝까지 걸린 초. 흔들림이 있어 가운데값으로 적음.</li>
+<li>크기: 구글에 실제로 올라가는 파일만(.claspignore로 빠지는 것 뺌), 저장소 main e620df5e 기준.</li>
+<li>예약 실행 시간: 넥스가 스스로 적는 하루 합(설정 › 시스템 관리 「📊 무료 몫」 카드, 04:17 잰 값).</li>
+<li>묶음 꺼내 풀기: 운영 점검 입구(lazy_check) 0.37초 — 네 묶음 모두.</li>
+<li>「어림」이라 적은 숫자는 「바닥 1.3초 + 1MB당 0.75초」로 셈한 것 — 만든 뒤 다시 잽니다.</li>
+</ul>
+</body></html>

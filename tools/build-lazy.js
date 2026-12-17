@@ -21,8 +21,21 @@ const MODS = {
   nextools: { k: 'text', files: ['NexTools.html'], label: '① 넥스 도구 설명표' },
   engine: { k: 'text', files: ['manage/taxcalc-engine.html'], label: '② 세액계산 엔진' },
   night: { k: 'js', files: ['KnowHow.js', 'EnvWatch.js', 'SysAudit.js', 'SelfImprove.js', 'SelfInnov.js', 'CommSeams.js'], label: '③ 밤 점검·이음매 점검표' },
-  docread: { k: 'js', files: ['DocRead.js'], label: '④ 서류 읽기' }
+  docread: { k: 'js', files: ['DocRead.js'], label: '④ 서류 읽기' },
+  // [2026-12-17 job 서버 묶음 셋째 판] 세무사님 「합치기는 보류하고 JOB서버를 분리하거나 묶음처리하는 것을 보다 상세하게 검토하라」 → 「권커푸배」
+  //  (docs/_기록/서버_최고속도_분리병합묶음_검토서_20261217.html 셋째 판 — 나누기 안 함·묶음으로만·0→1→2단계·예비 사본)
+  // ⑤ 사건처리·교차검증 — Code.js 안의 사건처리 함수(이름으로 가름)는 원본을 그대로 두고 job 서버에 올리는 사본(code-core/CodeCore.js)에서만 뺀다.
+  caseproc: { k: 'js', files: ['CrossCheck.js', 'CrossCheckGraph.js', 'CrossCheckBind.js', 'CrossCheckMoneyTime.js', 'CrossCheckAsk.js', 'FamilyMap.js', 'AnswerKey.js'], carve: true, label: '⑤ 사건처리·교차검증' },
+  // ⑥ 가끔 쓰는 것 — 양도코리아 일감·조정지역·상담 녹음·위임장·판정 서식·국세 신고서·건전세정·납세자 고침
+  rare: { k: 'js', files: ['YdkJob.js', 'AdjArea.js', 'Consult.js', 'Poa.js', 'JudgeForm.js', 'NexTaxReturn.js', 'TaxGap.js', 'TaxpayerFix.js'], label: '⑥ 가끔 쓰는 것' }
 };
+// ⑤에서 Code.js의 어느 선언을 빼나 — 사건처리 이름이면 빼되, 1분 틱이 매번 부르는 것·묶음 밖에서 부르는 작은 도우미(4KB 아래)·
+//  묶음 밖에서 이름이 나오는 값(상수)은 남긴다(남긴 작은 도우미가 큰 함수를 부르면 그때만 묶음을 받음).
+//  원본 Code.js는 그대로 — 화면 조립·직결 서버·판정/기장/관리 서버 사본·시험 도구는 원본을 읽는다. job 서버에는 code-core/CodeCore.js가
+//  Code.js 자리(clasp 차례: CiteCheck.js 다음)에 올라간다.
+const CARVE_RE = /^(caseProc|CASEPROC|cp[A-Z_]|cpf|tc[A-Z_]|tc_|trc|TRC|TC_|ocrb|cx[A-Z]|CX_|ak[A-Z]|AK_|SELF_CHECK|selfCheck)/;
+const CARVE_KEEP = /^(cpPreread|cpWatch|cpOcrBatchTick|tcPdfConvPendingTick|caseProcNow_|caseProcToday_|cpLedgerStaleRun_|cpNexQuestionRun_|cpFirstPassScan_|cpFlowQueueRun_|cpNexMomentRun_)/; // 1분 틱이 매번 부르는 것은 남김
+const CORE = path.join(GS, 'code-core', 'CodeCore.js');
 const CHECK = process.argv.indexOf('--check') >= 0;
 const cfg = JSON.parse(fs.readFileSync(path.join(__dirname, 'lazy-mods.json'), 'utf8'));
 const ON = (cfg.enabled || []).filter((m) => MODS[m]);
@@ -42,13 +55,45 @@ const onFiles = new Set([].concat.apply([], ON.map((m) => MODS[m].files)));
 const ignored = new Set(fs.readFileSync(IGN, 'utf8').split(/\r?\n/).map((s) => s.trim()).filter(Boolean));
 function pushedJs() {
   const out = [];
-  fs.readdirSync(GS).forEach((f) => { if (/\.js$/.test(f) && !onFiles.has(f) && !ignored.has(f)) out.push(f); });
+  fs.readdirSync(GS).forEach((f) => { if (/\.js$/.test(f) && !onFiles.has(f) && (!ignored.has(f) || (f === 'Code.js' && CARVE_ON))) out.push(f); });
   ['judge-remote', 'bk-remote'].forEach((d) => { const p = path.join(GS, d); if (fs.existsSync(p)) fs.readdirSync(p).forEach((f) => { if (/\.js$/.test(f)) out.push(d + '/' + f); }); });
   return out;
 }
-const outsideText = pushedJs().map((f) => rd(f)).join('\n');
+// ⑤ 켰으면 Code.js를 둘로 — 남는 것(job 서버에 올라가는 code-core/CodeCore.js)과 빼는 것(묶음 맨 앞에 붙임)
+const CARVE_ON = ON.indexOf('caseproc') >= 0;
+const esc = (n) => n.replace(/\$/g, '\\$');
+let carve = null;
+if (CARVE_ON) {
+  const code = rd('Code.js'), { L, st } = chunks(code);
+  const others = pushedJs().filter((f) => f !== 'Code.js').map((f) => rd(f)).join('\n');
+  const cand = new Set(st.filter((c) => CARVE_RE.test(c.name) && !CARVE_KEEP.test(c.name)).map((c) => c.name));
+  const byName = {}; st.forEach((c) => { byName[c.name] = c; });
+  const refRe = (n) => new RegExp('(^|[^\\w$.])' + esc(n) + '(?![\\w$])');
+  // 남길 것이 더 안 생길 때까지 — 남는 글(다른 올림 파일 + Code.js 남는 덩어리)에서 이름이 나오는 상수·작은 함수는 남김
+  let changed = true;
+  while (changed) {
+    changed = false;
+    const kept = others + '\n' + st.filter((c) => !cand.has(c.name)).map((c) => c.text).join('\n');
+    [...cand].forEach((n) => {
+      const c = byName[n];
+      if (!refRe(n).test(kept)) return;
+      if (!c.fn || Buffer.byteLength(c.text) < 4000) { cand.delete(n); changed = true; }
+    });
+  }
+  const keep = new Array(L.length).fill(true);
+  st.forEach((c) => { if (cand.has(c.name)) for (let i = c.s; i < c.e; i++) keep[i] = false; });
+  const coreText = '// 자동 생성 — 직접 고치지 말 것. 원본 gs-backend/Code.js에서 사건처리 함수(쓸 때 받아오는 묶음 ⑤)를 뺀 job 서버 올림 사본. 생성: tools/build-lazy.js\n' +
+    L.filter((_, i) => keep[i]).join('\n');
+  const carvedText = '// ── Code.js(사건처리) ──\n' + st.filter((c) => cand.has(c.name)).map((c) => c.text).join('\n');
+  // 남긴 값의 첫 줄(초기값)이 뺀 함수를 부르면 서버를 열 때마다 묶음을 받게 됨 — 알림
+  const fnCand = [...cand].filter((n) => byName[n].fn);
+  const loadWarn = st.filter((c) => !cand.has(c.name) && !c.fn && fnCand.some((n) => new RegExp('\\b' + esc(n) + '\\s*\\(').test(c.text.split('\n').filter((l) => !/^\/\//.test(l))[0] || ''))).map((c) => c.name);
+  carve = { coreText, carvedText, names: [...cand], fnNames: fnCand, loadWarn, bytes: Buffer.byteLength(carvedText), coreBytes: Buffer.byteLength(coreText) };
+}
+const rdPushed = (f) => (f === 'Code.js' && carve ? carve.coreText : rd(f));
+const outsideText = pushedJs().map((f) => rdPushed(f)).join('\n');
 const outsideDecl = new Set();
-pushedJs().forEach((f) => chunks(rd(f)).st.forEach((c) => outsideDecl.add(c.name)));
+pushedJs().forEach((f) => chunks(rdPushed(f)).st.forEach((c) => outsideDecl.add(c.name)));
 
 const sha = (t) => crypto.createHash('sha256').update(t, 'utf8').digest('hex');
 const meta = {}, names = {}, shared = [], warn = [];
@@ -61,6 +106,7 @@ ON.forEach((mod) => {
     if (mod === 'engine') { const re = /window\.([A-Za-z_$][\w$]*)\s*=/g; let m; const s = new Set(); while ((m = re.exec(text))) s.add(m[1]); engineNames = [...s].sort(); }
   } else {
     const parts = [], fns = new Set(), skip = new Set();
+    if (M.carve && carve) { parts.push(carve.carvedText); carve.fnNames.forEach((n) => fns.add(n)); }
     M.files.forEach((f) => {
       const { st } = chunks(rd(f));
       // 묶음 밖(올라가는 파일)에서 쓰는 값은 묶음에서 빼서 대리 파일로 — 같은 것이 하나여야 함(SYS_AUDIT_PROBE_처럼 같은지 맞대는 값)
@@ -108,6 +154,8 @@ const ignLines = fs.readFileSync(IGN, 'utf8').split(/\r?\n/).filter((s) => s.tri
 const all = new Set([].concat.apply([], Object.keys(MODS).map((m) => MODS[m].files)));
 let ignNew = ignLines.filter((l) => !all.has(l.trim()) || onFiles.has(l.trim()));
 onFiles.forEach((f) => { if (ignNew.indexOf(f) < 0) ignNew.push(f); });
+// ⑤를 켜면 원본 Code.js 대신 code-core/CodeCore.js가 올라간다(끄면 Code.js를 다시 올림)
+if (CARVE_ON) { if (ignNew.indexOf('Code.js') < 0) ignNew.push('Code.js'); } else ignNew = ignNew.filter((l) => l.trim() !== 'Code.js');
 const ignText = ignNew.join('\n') + '\n';
 
 if (CHECK) {
@@ -115,6 +163,8 @@ if (CHECK) {
   if (!fs.existsSync(STUB) || fs.readFileSync(STUB, 'utf8').replace(/\r\n/g, '\n') !== stub) bad.push('대리 파일(gs-backend/lazy-stubs/LazyStubs.js)이 원본과 다름 — node tools/build-lazy.js');
   ON.forEach((m) => { const p = path.join(LZ, meta[m].f); if (!fs.existsSync(p) || fs.readFileSync(p, 'utf8') !== meta[m].text) bad.push('받아올 파일 app/lazy/' + meta[m].f + '이(가) 없거나 다름'); });
   if (fs.readFileSync(IGN, 'utf8').replace(/\r\n/g, '\n').split('\n').filter(Boolean).sort().join('|') !== ignNew.slice().sort().join('|')) bad.push('.claspignore가 켠 묶음과 다름');
+  if (carve && (!fs.existsSync(CORE) || fs.readFileSync(CORE, 'utf8').replace(/\r\n/g, '\n') !== carve.coreText)) bad.push('job 서버 올림 사본(gs-backend/code-core/CodeCore.js)이 Code.js와 다름 — node tools/build-lazy.js');
+  if (!carve && fs.existsSync(CORE)) bad.push('묶음 ⑤를 껐는데 code-core/CodeCore.js가 남아 있음 — node tools/build-lazy.js');
   if (bad.length) { console.log('🚫 ' + bad.join('\n🚫 ')); process.exit(1); }
   console.log('코드 묶음 그대로(' + ON.join('·') + ')');
   process.exit(0);
@@ -130,8 +180,14 @@ ON.forEach((m) => {
 Object.keys(MODS).filter((m) => ON.indexOf(m) < 0).forEach((m) => fs.readdirSync(LZ).forEach((f) => { if (f.indexOf(m + '.') === 0) fs.unlinkSync(path.join(LZ, f)); }));
 fs.writeFileSync(STUB, stub);
 fs.writeFileSync(IGN, ignText);
+if (carve) { fs.mkdirSync(path.dirname(CORE), { recursive: true }); fs.writeFileSync(CORE, carve.coreText); }
+else if (fs.existsSync(CORE)) fs.unlinkSync(CORE);
 ON.forEach((m) => console.log(MODS[m].label + ': ' + (meta[m].b / 1024).toFixed(0) + 'KB → app/lazy/' + meta[m].f + (names[m] ? ' · 대리 ' + names[m].length + '개' : '')));
 if (shared.length) console.log('묶음 밖에서도 쓰는 값: ' + shared.map((s) => s.name).join(', '));
 if (engineNames.length) console.log('엔진 이름 ' + engineNames.length + '개');
 warn.forEach((w) => console.log('⚠ ' + w));
 console.log('대리 파일 ' + (Buffer.byteLength(stub) / 1024).toFixed(0) + 'KB');
+if (carve) {
+  console.log('⑤ Code.js에서 뺀 것 ' + carve.names.length + '개 ' + (carve.bytes / 1e6).toFixed(2) + 'MB · job 서버 올림 사본 ' + (carve.coreBytes / 1e6).toFixed(2) + 'MB');
+  if (carve.loadWarn.length) console.log('⚠ 남긴 값의 초기값이 뺀 함수를 부름(서버 열 때마다 묶음을 받음): ' + carve.loadWarn.join(', '));
+}
