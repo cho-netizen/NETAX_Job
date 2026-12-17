@@ -973,9 +973,12 @@
       '<input title="세무대리인 생년월일(8자리)" type="text" id="setTaxAgentBirth" style="width:110px;" placeholder="YYYYMMDD"></div>' +
       '<div><label style="display:block; font-size:12px; color:var(--sub); margin-bottom:3px;">홈택스 사용자ID <span class="tc-x">전자신고 파일 머리 줄에 들어가는 사용자ID</span></label>' +
       '<input type="text" id="setHometaxUserId" style="width:150px;"></div>' +
+      // [2026-12-17 세무사님 「대리인정보도 채워도 된다」] 서식의 대리인·위임받은 자 주민등록번호 칸을 채울 값 — 서버에 암호로, 화면엔 가린 꼴만
+      '<div><label style="display:block; font-size:12px; color:var(--sub); margin-bottom:3px;">주민등록번호 <span class="tc-x">서식의 대리인·위임받은 자 주민등록번호 칸에 채웁니다(암호로 보관, 화면엔 가림)</span></label>' +
+      '<input title="세무대리인 주민등록번호(13자리) — 고칠 때만 새로 적으세요. 비우고 저장하면 지웁니다" type="text" id="setTaxAgentRrn" style="width:150px;" placeholder="000000-0000000" autocomplete="off"></div>' +
       '<button type="button" id="setBtnTaxAgentSave" class="save-btn">저장</button>' +
       '</div>' +
-      '<div style="font-size:12px; color:var(--sub);">대표자 주민등록번호는 저장하지 않습니다 — 양도 전자신고 파일을 만들 때만 받고 지웁니다.</div>' +
+      '<div style="font-size:12px; color:var(--sub);">주민등록번호는 서식 칸 채움에만 씁니다(서버에 암호로 보관, 이 화면엔 가린 꼴만 보임). 양도 전자신고 파일의 대표자 주민등록번호는 지금처럼 파일을 만들 때 받습니다.</div>' +
       '<div id="setTaxAgentMsg" style="font-size:12px; min-height:16px;"></div>' +
       // [2026-12-01] 서명 받기(보고서 탭 「✍ 서명 받기」) — 수임계약서 을(수임자) 자리에 찍을 도장 그림. 그림은 드라이브에서 그때그때 읽음(공개 저장소에 두지 않음)
       '<div style="display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; border-top:1px solid var(--line, #e3e3e3); padding-top:8px;">' +
@@ -1004,6 +1007,7 @@
       put('setTaxAgentFirm', res.taxAgentFirm);
       put('setTaxAgentQual', res.taxAgentQual);
       put('setTaxAgentAddr', res.taxAgentAddr);
+      put('setTaxAgentRrn', res.taxAgentRrnMasked);
     }).catch(function(err){
       document.getElementById('setTaxAgentMsg').textContent = '불러오기 오류: ' + (err && err.message ? err.message : err);
     });
@@ -1020,7 +1024,8 @@
         hometaxUserId: document.getElementById('setHometaxUserId').value,
         taxAgentFirm: document.getElementById('setTaxAgentFirm').value,
         taxAgentQual: document.getElementById('setTaxAgentQual').value,
-        taxAgentAddr: document.getElementById('setTaxAgentAddr').value
+        taxAgentAddr: document.getElementById('setTaxAgentAddr').value,
+        taxAgentRrn: document.getElementById('setTaxAgentRrn').value
       }).then(function(res){
         btn.disabled = false;
         if (res && res.success){

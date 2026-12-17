@@ -58,7 +58,13 @@ function nxfTemplate_(form) {
   return { md: md };
 }
 // 미리 채우기 — 화면 rwFillSform_과 같은 칸(고객관리·세무대리인 정보, 주민번호는 앞 6자리와 뒤 첫 자리까지)
-function nxfPrefill_(md, c) {
+// [2026-12-17] 칸 지도 자동채움(SformFill.js sfFill_) — 화면 「관청 서식 만들기」와 같은 한 함수. 못 받은 칸은 장부에 물어볼 것으로 청한다
+function nxfPrefill_(md, c, ask) {
+  if (typeof sfFill_ === 'function' && c && c.id) { try { return sfFill_(md, c, { ask: ask === true }).md; } catch (e) {} }
+  return nxfPrefillOld_(md, c);
+}
+// 예전 채움(고객 칸 일곱) — 신고서 본체(NexTaxReturn.js)는 칸 지도가 mappers라 이것을 그대로 쓴다
+function nxfPrefillOld_(md, c) {
   var out = String(md || ''), pf = null;
   try { pf = c && c.id ? eumAdmSignPrefill_({ caseId: c.id }) : null; } catch (e) { pf = null; }
   var cl = (pf && !pf.none && pf.success !== false) ? pf : {}, ag = (pf && pf.agent) || {};
@@ -136,8 +142,9 @@ function nxfNexTool_(caseId, input) {
   var t = nxfTemplate_(form);
   if (t.error) return { error: t.error };
   if (d === 'get') {
-    var pre = nxfStripNotes_(nxfPrefill_(t.md, c));
-    return { 서식: form, 양식: pre.md, 남은칸: nxfLeft_(pre.md), 작성안내: pre.notes.slice(0, 2500),
+    var sf = (typeof sfFill_ === 'function') ? sfFill_(t.md, c, { form: form, ask: true }) : null;
+    var pre = nxfStripNotes_(sf ? sf.md : nxfPrefill_(t.md, c));
+    return { 서식: form, 양식: pre.md, 남은칸: nxfLeft_(pre.md), 채움: sf ? { 요약: sf.요약, 셈해넣을칸: sf.left.derive.slice(0, 40), 쓸칸: sf.left.write.slice(0, 20), 장부에청한칸: sf.asked, 사람이적을칸: sf.left.person.slice(0, 20), 그밖칸: sf.left.other.slice(0, 40), 안내: '채운 칸은 사건 정보 값. 셈해넣을칸은 계산 도구·장부 값으로, 쓸칸은 사건을 보고 쓰고, 그밖칸은 서류·장부에서 찾아 넣는다(근거 없으면 ⚠ 그대로). 사건 정보에 없던 채움 칸은 장부에 물어볼 것으로 올라 있다 — 값을 알면 장부 sf.… 줄에 적으면 다음부터 저절로 채운다' } : null, 작성안내: pre.notes.slice(0, 2500),
       안내: '이 양식 글을 그대로 두고 값만 채운다 — 굵은 칸 이름·제목·인쇄 문장·「^」「<」 표시·{서명}은 바꾸지 않는다. ⚠[확인필요: …] 칸과 빈 값 칸에 사건 장부·저장된 계산 값을 넣고, 근거 없는 값은 ⚠ 그대로 둔다(지어내지 않음). 체크 칸은 [ ]를 [√]로. 맨 위 <!-- 서식표 --> 줄은 지우지 않는다(작성 안내 주석은 GAS가 저장할 때 다시 붙인다 — 작성안내 칸에 따로 줌). 다 채우면 do=save{form, content(전체), detail(같은 서식이 둘 이상이면 — 예: 신청인 이름)}.' };
   }
   if (d !== 'save') return { error: 'do는 list·get·save 가운데 하나입니다.' };

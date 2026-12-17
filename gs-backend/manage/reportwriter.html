@@ -1488,7 +1488,7 @@ async function createNewDoc(kind, opts){
     const okTpl = kind === 'contract' ? /수임\s*계약서/ : (kind === 'proposal' ? /용역\s*제안서/ : /<!--\s*서식표\s*[:：]/);
     if (!mdContent || !okTpl.test(mdContent)) { showToast(tname + ' 양식을 찾지 못했습니다 — 드라이브 업무관리자/보고서템플릿에 ' + tname + '.md가 있는지 확인해 주세요.', 'error'); return; }
     if (kind === 'sform') {
-      mdContent = await rwFillSform_(mdContent, c);
+      mdContent = await rwFillSform_(mdContent, c, tname);
       if (tpl.fallbackName === '상담확인서') mdContent = rwConsultShape_(mdContent, { nontax: rwNontax_, fill: opts.fill || null });
     }
     else mdContent = rwShapeContract_(mdContent, { work: tpl.contractWork || '', corp: !!tpl.contractCorp, client: c ? (c.고객명 || '') : '' });
@@ -1763,7 +1763,15 @@ async function rwAskSformPdf_(PDF, ttl){
   return null;
 }
 // 관청 서식 칸 채우기 — ⚠[확인필요: 고객 …]·[세무사 …] 칸을 고객관리·설정(세무대리인 정보) 값으로. 값이 없는 칸은 ⚠ 그대로(서명 받기 전에 다시 알림)
-async function rwFillSform_(md, c){
+// [2026-12-17] 칸 지도 자동채움 — 세무사님 「자동채움 목적으로 이 MD서식을 구현하는 것이다」. 서버 한 함수(SformFill.js sfFill_)가 칸 이름으로 갈래를 갈라
+//  사건 정보(고객관리·설정 세무대리인·사건·장부)에서 채우고, 못 받은 칸은 장부 「물어볼 것」으로 청한다(확보 고리). 넥스 office_form도 같은 함수.
+async function rwFillSform_(md, c, form){
+  if (c && c.id) {
+    try {
+      const r = await callGas('sform_fill', { caseId: c.id, md: String(md || ''), form: form || '', ask: true });
+      if (r && r.success && typeof r.md === 'string') { if (r.요약) showToast(r.요약 + (r.asked && r.asked.length ? ' — 빠진 정보는 사건 장부 「물어볼 것」에 올렸습니다' : ''), 'info'); return r.md; }
+    } catch (e) { /* 아래 예전 채움으로 */ }
+  }
   let out = String(md || '');
   let pf = null;
   if (c && c.id) { try { pf = await callGas('eum_admin', { op: 'signPrefill', caseId: c.id }); } catch (e) { pf = null; } }
@@ -3434,7 +3442,7 @@ async function rwFormPdf_(label){
   const holder = document.createElement('div');
   holder.style.cssText = 'position:absolute; left:0; top:0; z-index:-1; pointer-events:none; background:#fff;';
   const wrap = document.createElement('div');
-  wrap.className = src.classList.contains('doc-sform') ? 'doc-form doc-sform' : 'doc-form'; // 관청 서식은 서식표 모양(.doc-sform)까지
+  wrap.className = src.classList.contains('doc-sform') ? 'doc-form doc-sform sf-paper' : 'doc-form'; // [2026-12-17 sf-paper = 종이엔 빈 칸 이름 안 찍음] 관청 서식은 서식표 모양(.doc-sform)까지
   holder.appendChild(wrap);
   document.body.appendChild(holder);
   try {
@@ -3694,7 +3702,7 @@ async function rwSignPackForm_(){
   const pages = src.querySelectorAll('.nxf-page');
   const holder = document.createElement('div');
   holder.style.cssText = 'position:absolute; left:0; top:0; z-index:-1; pointer-events:none; background:#fff;';
-  const wrap = document.createElement('div'); wrap.className = src.classList.contains('doc-sform') ? 'doc-form doc-sform' : 'doc-form'; holder.appendChild(wrap);
+  const wrap = document.createElement('div'); wrap.className = src.classList.contains('doc-sform') ? 'doc-form doc-sform sf-paper' : 'doc-form'; holder.appendChild(wrap);
   document.body.appendChild(holder);
   const out = { pages: [], spots: [] };
   try {
@@ -4100,9 +4108,9 @@ async function rwAdoptAsk_(caseId){
   if (pick === 'y') {
     d.caseId = caseId;
     // 서식이면 아직 빈 고객 칸(성명·생년월일·주소·연락처)을 이 사건 고객 값으로 — 사건에서 처음 만들 때와 같게
-    if (d.docType === 'sform' && String(d.md || '').indexOf('⚠[확인필요: 고객') >= 0) {
+    if (d.docType === 'sform' && String(d.md || '').indexOf('⚠[확인필요:') >= 0) {
       try {
-        const md2 = await rwFillSform_(d.md, c);
+        const md2 = await rwFillSform_(d.md, c, d.name || '');
         if (md2 !== d.md) { d.md = md2; const mi = document.getElementById('mdInput'); if (mi && getSelected() === d) { mi.value = md2; await render(); } }
       } catch (e) {}
     }

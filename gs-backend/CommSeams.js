@@ -621,6 +621,17 @@ function commSeamList_() {
       if (String(callClaude).indexOf("'screen_action'") === -1 || String(callClaude).indexOf('nxfGate_') === -1) return '넥스 대화 실행에 screen_action·서식 거절 갈래 없음';
       return '';
     } },
+    // [2026-12-17] 세무사님 「자동채움 목적으로 이 MD서식을 구현하는 것이다」 — 칸 지도 자동채움 한 함수(SformFill.js)를 보고서 탭(sform_fill)·넥스 office_form이 같이 씀,
+    //  못 받은 칸은 장부 「물어볼 것」으로 청함(확보 고리)
+    { 길: '서식 칸 지도 자동채움(SformFill.js sfFill_) — 보고서 탭 sform_fill · 넥스 office_form do=get · 장부에 청함', fn: function () {
+      if (typeof sfFill_ !== 'function' || typeof sfClassify_ !== 'function') return 'SformFill.js가 이 판에 없음(서버에 올려야 함)';
+      if (String(dispatchClientAction0_).indexOf('SFORM_ACTIONS_') === -1) return '서버 입구가 sform_ 묶음을 받지 않음';
+      if (String(nxfNexTool_).indexOf('sfFill_') === -1) return '넥스 office_form이 자동채움 함수를 안 씀';
+      var a = sfClassify_('신청인 (양도자) 성명'), b = sfClassify_('접수번호'), d = sfClassify_('세무대리인 주민등록번호');
+      if (a.kind !== 'fill' || a.field !== 'name' || b.kind !== 'office' || d.party !== 'agent' || d.field !== 'regNo') return '칸 이름 갈래 가르기가 어긋남';
+      try { var tp = nxfTemplate_('농어촌주택등취득자에대한과세특례신고서'); if (tp.error) return '법정서식 양식을 못 받음: ' + tp.error; if ((tp.md.match(/⚠\[확인필요:/g) || []).length < 10) return '법정서식 양식에 칸 지도(칸 표시)가 없음'; } catch (e) { return '법정서식 양식 읽기 오류: ' + e; }
+      return '';
+    } },
     // [2026-12-17] 세무사님 「신고서 본체도 만들어라. 그리고 md서식이 없으면 없다고 해야지 무슨 이상한 짓을 하지 못하게 막아라」
     //  — 국세 신고서 본체(증여 10호·상속 9호·양도 84호) md 서식 = 넥스 office_form do=make = 보고서 탭 「관청 서식 만들기」(taxret_make), 목록에 없는 서식은 「없다」
     { 길: '국세 신고서 본체 md 서식(저장된 계산 → 엔진 → 원본 칸 지도 → 양식, NexTaxReturn.js) · 없는 서식은 「없다」', fn: function () {

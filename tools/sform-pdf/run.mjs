@@ -4,6 +4,7 @@
 import fs from 'fs';
 import path from 'path';
 import { convert } from './convert.mjs';
+import { fieldmap } from './fieldmap.mjs'; // [2026-12-17] 값 칸마다 칸 이름 표시(자동채움 칸 지도)
 
 const [, , ROWS, PDF, GSB, CAT, ONLY] = process.argv;
 const rows = JSON.parse(fs.readFileSync(ROWS, 'utf8'));
@@ -68,7 +69,7 @@ for (const [url, rs] of byUrl) {
     + '· 양식은 tools/sform-pdf/run.mjs로 만듭니다. -->\n';
   // 작성방법 속 견본 번호(예: 123456-5000000)도 주민번호 모양이면 뒤 여섯 자리를 가림 — 저장소에 주민번호 모양 글자를 두지 않음(올리기 전 점검)
   const body = r.md.replace(/(^|[^0-9])([0-9]{6}) *- *([1-8])[0-9]{6}(?![0-9])/g, '$1$2-$3******');
-  fs.writeFileSync(path.join(TPL, label + '.md'), head + body + '\n');
+  fs.writeFileSync(path.join(TPL, label + '.md'), fieldmap(head + body + '\n').md);
   // 원본 글자가 md에 다 들어갔나(글자 수로 맞대기)
   const cnt = s => { const m = {}; for (const ch of s.replace(/\s/g, '')) m[ch] = (m[ch] || 0) + 1; return m; };
   const a = cnt(r.allText.replace(/□/g, '[ ]')), b = cnt(r.md.replace(/<br>|\*\*|\{서명\}|\| %[\d.]+/g, ' ').replace(/\|\s*[<^](?=\s*\|)/g, ' ').replace(/^(#+|>>?)\s/gm, ' ').replace(/[|]|={3}/g, ' ') + ' (서명또는인)'.repeat(20));

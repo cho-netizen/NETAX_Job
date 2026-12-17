@@ -143,7 +143,7 @@ function txrMake_(c, form, opts) {
   var rr = txrRuns_(c, def, pk.entry, opts); if (rr.error) return Object.assign(rr, { 계산저장본: txrCalcs_(c, def) });
   var t = nxfTemplate_(form); if (t.error) return t;
   var out = txrNF_().mappers[def.map](rr.run.ctx);
-  var md = txrFill_(nxfPrefill_(t.md, c), def, out, pk.entry.id);
+  var md = txrFill_(nxfPrefillOld_(t.md, c), def, out, pk.entry.id);
   var r = rr.run.r || {}, warn = [];
   var pay = Number(r.납부세액 != null ? r.납부세액 : r.납부세액_합계);
   if (pk.entry.최종세액 != null && isFinite(pay) && Math.abs(pay - Number(pk.entry.최종세액)) > 0) warn.push('저장할 때 세액 ' + pk.entry.최종세액 + '원과 지금 엔진으로 다시 셈한 ' + pay + '원이 다릅니다 — 계산을 다시 저장해 맞춘 뒤 만드세요(신고서는 지금 엔진 값).');
