@@ -1421,7 +1421,7 @@
   }
  },
  {
-  "이름": "양도 합산 토지 + 장기임대주택(§97① 단서 10년 면제) — 면제는 소득세법 §90① 세액감면: 산출 154,620,000 × 2.079억 ÷ 4.514억 = 감면 71,212,888 → 납부 83,407,112(+지방 10%), 농특세 14,242,577",
+  "이름": "양도 합산 토지 + 장기임대주택(§97① 단서 10년 면제) — 면제는 소득세법 §90① 세액감면: 산출 154,620,000 × 2.079억 ÷ 4.514억 = 감면 71,212,888 → 납부 83,407,112(+지방 10%), 농특세 14,242,577 · [12-17] 지방소득세 = 감면 전 산출 10% − 감면액 10%(원 미만 버림, 지방세특례제한법 §167의2①) — 양도코리아 Y6와 같은 끝수로 1원 늘어남",
   "도구": "calculateTransferTaxMultiJS",
   "고정": true,
   "입력": [
@@ -1445,7 +1445,7 @@
    }
   ],
   "정답": {
-   "납부세액_합계": 91747823,
+   "납부세액_합계": 91747824,
    "농어촌특별세": 14242577
   }
  },
@@ -3707,6 +3707,137 @@
   },
   "정답": {
    "이월과세_비교.적용시_세액": 33110726
+  }
+ },
+ {
+  "이름": "[12-17 양코 Y6] 수용 보상 9억(채권 5억·현금 4억 — 한 필지를 두 줄로) — 장특을 한 필지로 버림(과세표준 1원), 기본공제는 감면율 낮은 현금 15% 몫에서 먼저, 지방 = 산출 10% − 감면 10% 버림 — 양도코리아 값",
+  "도구": "calculateTransferTaxMultiJS",
+  "고정": true,
+  "입력": [
+   {
+    "assetType": "other",
+    "acquisitionDate": "2008-04-10",
+    "transferDate": "2026-07-10",
+    "publicNoticeDate": "2022-03-15",
+    "transferPrice": 500000000,
+    "acquisitionPrice": 138888889,
+    "necessaryExpenses": 4444444,
+    "compensationType": "bond"
+   },
+   {
+    "assetType": "other",
+    "acquisitionDate": "2008-04-10",
+    "transferDate": "2026-07-10",
+    "publicNoticeDate": "2022-03-15",
+    "transferPrice": 400000000,
+    "acquisitionPrice": 111111111,
+    "necessaryExpenses": 3555556,
+    "compensationType": "cash"
+   }
+  ],
+  "정답": {
+   "합산과세표준": 446900000,
+   "합산수용감면액": 27191746,
+   "농어촌특별세": 5438349,
+   "지방소득세": 12562826
+  }
+ },
+ {
+  "이름": "[12-17 양코 Y6-2] 수용 채권 3년 만기 특약(35%)·현금(15%) — 양도코리아 값",
+  "도구": "calculateTransferTaxMultiJS",
+  "고정": true,
+  "입력": [
+   {
+    "assetType": "other",
+    "acquisitionDate": "2008-04-10",
+    "transferDate": "2026-07-10",
+    "publicNoticeDate": "2022-03-15",
+    "transferPrice": 500000000,
+    "acquisitionPrice": 138888889,
+    "necessaryExpenses": 4444444,
+    "compensationType": "bond_3y"
+   },
+   {
+    "assetType": "other",
+    "acquisitionDate": "2008-04-10",
+    "transferDate": "2026-07-10",
+    "publicNoticeDate": "2022-03-15",
+    "transferPrice": 400000000,
+    "acquisitionPrice": 111111111,
+    "necessaryExpenses": 3555556,
+    "compensationType": "cash"
+   }
+  ],
+  "정답": {
+   "합산수용감면액": 39997987,
+   "농어촌특별세": 7999597,
+   "지방소득세": 11282202
+  }
+ },
+ {
+  "이름": "[12-17 양코 C1] 재산세 주택 9.5억, 직전 시가표준액 9억 — 지방세법 §110③·시행령 §109의2 과세표준상한 568,500,000 — 양도코리아 값",
+  "도구": "calculatePropertyTaxJS",
+  "고정": true,
+  "입력": {
+   "propertyCategory": "house",
+   "standardPriceValue": 950000000,
+   "priorYearStandardPriceValue": 900000000,
+   "taxYear": 2026
+  },
+  "정답": {
+   "과세표준": 568500000,
+   "산출세액": 1644000
+  }
+ },
+ {
+  "이름": "[12-17 양코 C2-a] 재산세 1세대1주택 12억 + 도시지역분(§112① 0.14%) — 양도코리아 2,592,000",
+  "도구": "calculatePropertyTaxJS",
+  "고정": true,
+  "입력": {
+   "propertyCategory": "house",
+   "standardPriceValue": 1200000000,
+   "isOneHouseholdOneHouse": true,
+   "taxYear": 2026,
+   "isUrbanAreaSurtax": true
+  },
+  "정답": {
+   "산출세액": 1530000,
+   "재산세_도시지역분": 756000,
+   "지방교육세": 306000,
+   "납부세액_합계": 2592000
+  }
+ },
+ {
+  "이름": "[12-17 양코 A4-b] 조정지역 증여 주택 시가표준액 299,999,999원 — 「3억 이상」 표시를 넣어도 금액으로 가려 중과 아님 3.5%",
+  "도구": "calculateAcquisitionTaxJS",
+  "고정": true,
+  "입력": {
+   "acquisitionType": "gift",
+   "propertyType": "house",
+   "acquisitionValue": 299999999,
+   "giftHouseStandardPriceValue": 299999999,
+   "isAdjustedArea": true,
+   "isAdjustedAreaHighValueGift": true
+  },
+  "정답": {
+   "적용세율": 3.5
+  }
+ },
+ {
+  "이름": "[12-17 양코 Y4-2] 2000년 전 취득 건물 기준시가 — 2001 고시 ㎡당 355,000 × 120㎡ × 기준율 1.019 = 43,409,400(소수 곱셈 오차로 1원 덜 나오던 것)",
+  "도구": "calculateBuildingStandardPriceByDateJS",
+  "고정": true,
+  "입력": {
+   "baseDate": "1998-11-20",
+   "structureName": "철근콘크리트조",
+   "useNo": 27,
+   "officialLandPricePerSqm": 1500000,
+   "builtYear": 1998,
+   "floorAreaSqm": 120,
+   "taxType": "transfer"
+  },
+  "정답": {
+   "건물기준시가": 43409400
   }
  }
 ]

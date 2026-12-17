@@ -9761,7 +9761,7 @@ function trRateDetailRowsDomestic_(r, assets){
     if (!byCode[code]){ byCode[code] = { inc: 0, bd: 0, base: 0, tax: 0, prog: false, klass: '', rates: {} }; order.push(code); }
     const g = byCode[code];
     g.inc += Number(row.소득금액) || 0; g.bd += Number(row.기본공제) || 0; g.base += Number(row.과세표준) || 0; g.tax += Number(row.산출세액) || 0;
-    if (row.묶음 === '누진'){ g.prog = true; if (row.세율묶음) g.klass = row.세율묶음; } else g.rates[String(row.세율)] = true;
+    if (row.묶음 === '누진'){ g.prog = true; if (row.세율묶음) g.klass = row.세율묶음; } else if (row.중과적용) g.prog = true; else g.rates[String(row.세율)] = true; // [2026.12.17 양코 Y11] 단기 자산이 중과(기본세율+가산)로 셈해졌으면 단일세율 칸에 단기율을 적지 않음
   });
   order.sort(function(x, y){ return Number(x) - Number(y); });
   const use1 = !!(r.비교과세_104조5항 && r.비교과세_104조5항.적용 === '1호'); // §104⑤1호 채택 해 — 산출세액이 하나라 합계에만(84호 작성방법 8)

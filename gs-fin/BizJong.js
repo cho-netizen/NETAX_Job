@@ -47,6 +47,13 @@ function bjOneHouseRatio_(price, y) { y = Number(y) || 2026; if (y < 2022) retur
 function bjAgeRate_(a) { a = Number(a) || 0; return a >= 70 ? 40 : a >= 65 ? 30 : a >= 60 ? 20 : 0; } // §9⑥
 function bjHoldRate_(h) { h = Number(h) || 0; return h >= 15 ? 50 : h >= 10 ? 40 : h >= 5 ? 20 : 0; } // §9⑧
 
+// 재산세 부과액을 비워 둔 주택의 재산세(잠정) — 지방세법 §111①3호 표준세율. 과세표준은 공시가격 × 공정시장가액비율이되
+//  §110③·시행령 §109의2(2024년부터) 과세표준상한 = 직전 공시가격 × 올해 공정비율 + 올해 과세표준 × 100분의 5 를 넘지 못함(2026.12.17 양코 시험 C1)
+function bjPtGuess_(p, ratio, prev, y) {
+  var base = Math.round(Math.max(0, Number(p) || 0) * ratio / 100);
+  if ((Number(y) || 0) >= 2024 && Number(prev) > 0) base = Math.min(base, Math.round(Number(prev) * ratio / 100) + Math.round(base * 0.05));
+  return bjFl_(bjProg_(base, BJ_PT_HOUSE_));
+}
 // 주택분 한 해 셈(해당 연도·직전 연도 모두 이 함수) — 서식 35호 (1)(2)
 function bjHouseYear_(H, o) {
   // H: [{공시, 재산세율(%), 특례, 제외}], o: {연도, 납세자, 일세대, 나이, 보유, 주택수, 재산세(부과·상당), 직전}
@@ -105,7 +112,7 @@ function bjCore_(i) {
   var house = null;
   if (H.some(function (h) { return h.공시 > 0; })) {
     var cur = H.filter(function (h) { return h.공시 > 0; }).map(function (h) { return { 공시: h.공시, 재산세율: h.재산세율, 특례: h.특례 }; });
-    var ptGuess = hPtMissing ? H.reduce(function (s, h) { return s + (h.부과 > 0 ? h.부과 : bjFl_(bjProg_(h.공시 * h.재산세율 / 100, BJ_PT_HOUSE_))); }, 0) : hPt;
+    var ptGuess = hPtMissing ? H.reduce(function (s, h) { return s + (h.부과 > 0 ? h.부과 : bjPtGuess_(h.공시, h.재산세율, h.직전공시, y)); }, 0) : hPt;
     if (hPtMissing) note.push('주택분 재산세 부과액이 빈 주택은 표준세율로 셈한 재산세(잠정)로 공제했습니다 — 7·9월 재산세 고지서의 주택분 금액(지방교육세·도시지역분 빼고)을 넣으세요(서식 32호 작성방법 16)');
     house = bjHouseYear_(cur, { 연도: y, 납세자: who, 일세대: one, 나이: i.나이, 보유: i.보유연수, 주택수: cnt, 재산세: ptGuess });
     house.재산세잠정 = hPtMissing;
@@ -292,7 +299,9 @@ function bjMain_(i) {
   // 각자 — 지분만큼 나눠 두 사람
   function part(pct, mine) {
     var B = mine ? clone(i) : { 연도: i.연도, 납세자: '개인' }; delete B.공동명의1주택; B.일세대일주택 = false; B.주택수 = 1;
-    B.주택 = [{ 이름: (h0.이름 || '주택') + ' 지분 ' + pct + '%', 공시가격: Math.floor(whole * pct / 100), 재산세부과액: Math.floor(n(h0.재산세부과액) * pct / 100),
+    // 재산세는 집 전체로 셈해 지분만큼(공동소유 주택 — 종부 시행령 §4의3①의 「재산세로 부과된 세액」) — 부과액을 비우면 집 전체 잠정 재산세 × 지분(2026.12.17 양코 시험 C3-a)
+    var wholePt = n(h0.재산세부과액) > 0 ? n(h0.재산세부과액) : bjPtGuess_(whole, pr, wholePrev, y);
+    B.주택 = [{ 이름: (h0.이름 || '주택') + ' 지분 ' + pct + '%', 공시가격: Math.floor(whole * pct / 100), 재산세부과액: Math.floor(wholePt * pct / 100),
       재산세공정비율: pr, 직전공시가격: wholePrev ? Math.floor(wholePrev * pct / 100) : '', 직전재산세공정비율: prPrev }];
     if (B.직전) { B.직전 = clone(B.직전); delete B.직전.주택총세액상당액; }
     return bjCore_(B);
@@ -316,5 +325,6 @@ function bjMain_(i) {
     T.두사람합계 = true;
   }
   R.공동명의비교 = cmp;
+  if (!(n(h0.재산세부과액) > 0)) R.메모.push('재산세 부과액을 비워 두어 각자 과세 쪽 공제할 재산세는 집 전체 재산세(잠정 — 공시가격 × 1세대1주택 공정비율, 직전 공시가격이 있으면 지방세법 §110③ 과세표준상한까지)를 지분으로 나눠 셈했습니다 — 9월 재산세 고지서 금액(집 전체)을 넣으면 그 값으로 다시 셈합니다.');
   return R;
 }
