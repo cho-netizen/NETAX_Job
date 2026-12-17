@@ -1080,15 +1080,30 @@ function eumAdmSendFile_(b) {
   return eumAdmReply_({ pid: b.pid, text: String(b.text || ''), files: files, caseId: b.caseId, via: b.via });
 }
 // 세무사님 컴퓨터의 파일을 올려 보내기 — 사건 폴더 밖 「1 상담사건/이음챗 보낸 파일/이름」에 둔다(사건 서류로 읽히지 않게)
+// [2026-12-17 세무사님 「다중선택으로 한방에 보낼 수 있도록」] 여러 개를 한 번에(uploads 배열) — 드라이브에서 고른 것(fileIds)도 같은 말풍선에. 한 번에 10개까지.
+//   옛 한 개 모양(name·mime·b64)도 그대로 받는다.
 function eumAdmSendUpload_(b) {
   var rr = eumRoom_(String(b.pid || '')); if (!rr) return { success: false, error: '그 대화방을 찾지 못했습니다.' };
-  var name = eumSafeName_(b.name), b64 = String(b.b64 || '');
-  if (!b64) return { success: false, error: '파일이 비어 있습니다.' };
-  if (b64.length > EUM_MAX_B64_) return { success: false, error: '파일이 너무 큽니다(한 개 10MB까지).' };
-  var base = getOrCreateSubfolder_(getConsultSharedFolder_(), '이음챗 보낸 파일');
-  var folder = getOrCreateSubfolder_(base, eumSafeName_(String(rr.room.이름 || '이름없음')) + '_' + eumFolderKey_(rr.room));
-  var file = folder.createFile(Utilities.newBlob(Utilities.base64Decode(b64), String(b.mime || 'application/octet-stream'), name));
-  return eumAdmReply_({ pid: b.pid, text: String(b.text || ''), files: [{ fid: file.getId(), name: name, mime: String(b.mime || ''), size: Math.round(b64.length * 0.75) }], caseId: b.caseId });
+  var ups = Array.isArray(b.uploads) ? b.uploads : (b.b64 ? [{ name: b.name, mime: b.mime, b64: b.b64 }] : []);
+  var ids = Array.isArray(b.fileIds) ? b.fileIds : [];
+  if (!ups.length && !ids.length) return { success: false, error: '파일이 비어 있습니다.' };
+  if (ups.length + ids.length > 10) return { success: false, error: '한 번에 10개까지 보낼 수 있습니다.' };
+  for (var i = 0; i < ups.length; i++) {
+    var len = String(ups[i].b64 || '').length;
+    if (!len) return { success: false, error: '「' + eumSafeName_(ups[i].name) + '」 파일이 비어 있습니다.' };
+    if (len > EUM_MAX_B64_) return { success: false, error: '「' + eumSafeName_(ups[i].name) + '」 파일이 너무 큽니다(한 개 10MB까지).' };
+  }
+  var files = ids.map(function (id) { var f = DriveApp.getFileById(String(id)); return { fid: f.getId(), name: f.getName(), mime: f.getMimeType(), size: f.getSize() }; });
+  if (ups.length) {
+    var base = getOrCreateSubfolder_(getConsultSharedFolder_(), '이음챗 보낸 파일');
+    var folder = getOrCreateSubfolder_(base, eumSafeName_(String(rr.room.이름 || '이름없음')) + '_' + eumFolderKey_(rr.room));
+    ups.forEach(function (u) {
+      var name = eumSafeName_(u.name), b64 = String(u.b64 || ''), mime = String(u.mime || '');
+      var file = folder.createFile(Utilities.newBlob(Utilities.base64Decode(b64), mime || 'application/octet-stream', name));
+      files.push({ fid: file.getId(), name: name, mime: mime, size: Math.round(b64.length * 0.75) });
+    });
+  }
+  return eumAdmReply_({ pid: b.pid, text: String(b.text || ''), files: files, caseId: b.caseId });
 }
 // 사건 꼬리표 바꾸기 — 받은 자리에 있던 파일은 그 사건 「제출자료」로 옮긴다(옮긴 기록은 글에 남음)
 function eumAdmTag_(b) {
