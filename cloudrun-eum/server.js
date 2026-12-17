@@ -156,6 +156,19 @@ async function handle(req, res, body) {
     const token = await admin.auth().createCustomToken('nx-admin', { adm: true });
     return send(res, 200, { ok: true, fb: 1, mode: r.mode, token: token, config: WEB }, origin);
   }
+  // [2026-12-17] 이음챗 글 회수 — 세무사님 화면이 job 서버에서 회수한 뒤, 같은 글의 실시간 사본을 지우라고 부른다(저장소 규칙은 그대로: 화면은 못 지움).
+  //  세무사님 로그인 표를 관리 서버(fbok)로 확인한 뒤 그 방·그 번호 문서만 지운다. 고객 화면·세무사님 다른 창은 「removed」를 받아 곧바로 걷는다.
+  if (q.kind === 'drop') {
+    if (typeof q.s !== 'string' || q.s.length < 10 || q.s.length > 200) return send(res, 200, { ok: false }, origin);
+    const pid = String(q.pid || ''), ids = Array.isArray(q.ids) ? q.ids.filter(function (x) { return typeof x === 'string' && /^m[a-z0-9]{8,20}$/.test(x); }).slice(0, 100) : [];
+    if (!/^[A-Za-z0-9_-]{4,60}$/.test(pid) || !ids.length) return send(res, 200, { ok: false }, origin);
+    const r = await light({ __eumAdm: { op: 'fbok', token: q.s } });
+    if (!r || r.success !== true) return send(res, 200, { ok: false }, origin);
+    const col = db.collection('rooms').doc(pid).collection('msgs'), b = db.batch();
+    ids.forEach(function (id) { b.delete(col.doc(id)); });
+    await b.commit();
+    return send(res, 200, { ok: true, n: ids.length }, origin);
+  }
   return send(res, 400, { ok: false }, origin);
 }
 
