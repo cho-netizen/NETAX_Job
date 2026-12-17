@@ -23,7 +23,7 @@ http.createServer((req, res) => { // 가짜 관리 서버(gs-light)
   let s = ''; req.on('data', d => s += d); req.on('end', () => {
     const b = JSON.parse(s || '{}'); res.writeHead(200, { 'Content-Type': 'application/json' });
     if (b.action === 'eum_fbok') return res.end(JSON.stringify({ ok: true, pid: 'p123', fb: light.fb }));
-    if (b.__eumAdm) return res.end(JSON.stringify({ success: true, mode: light.mode }));
+    if (b.__eumAdm) return res.end(JSON.stringify(b.__eumAdm.token === 'bad'.repeat(5) ? { success: false } : { success: true, mode: light.mode }));
     res.end('{}');
   });
 }).listen(PL);
@@ -78,6 +78,15 @@ const C = { kind: 'c', token: 'x'.repeat(50) }, T = { kind: 't', s: 'y'.repeat(2
   c = await tok(C); ok(c.fb === 1, '못 재도 열린 채(돈 안 나가는 쪽이 아니라 쓰던 쪽 그대로)');
   // 7. 관리 서버가 fb 0이면 지킴이와 무관하게 0
   mon.code = 200; light.fb = 0; c = await tok(C); ok(c.fb === 0 && !c.guard, '방이 실시간 길 아님');
+  // 8. [2026-12-17] 회수한 글 실시간 사본 지우기 — 세무사님 표 확인 뒤 그 방 그 번호만
+  out = '';
+  let d = await tok({ kind: 'drop', s: 'y'.repeat(20), pid: 'r123abc', ids: ['mabcdefgh12', 'bad id', 'mzzzzzzzz9'] });
+  await new Promise(r => setTimeout(r, 200));
+  ok(d.ok && d.n === 2, '지우기 두 개(이상한 번호 뺌) ' + JSON.stringify(d));
+  ok(/FAKEDEL rooms\/r123abc\/msgs\/mabcdefgh12/.test(out) && /FAKEDEL rooms\/r123abc\/msgs\/mzzzzzzzz9/.test(out) && !/bad id/.test(out), '그 방 그 번호 문서만 지움 ' + out.slice(0, 200));
+  d = await tok({ kind: 'drop', s: 'bad'.repeat(5), pid: 'r123abc', ids: ['mabcdefgh12'] }); ok(d.ok === false, '세무사님 표가 아니면 거절');
+  d = await tok({ kind: 'drop', s: 'y'.repeat(20), pid: '../x', ids: ['mabcdefgh12'] }); ok(d.ok === false, '방 번호가 이상하면 거절');
+  d = await tok({ kind: 'drop', s: 'y'.repeat(20), pid: 'r123abc', ids: [] }); ok(d.ok === false, '지울 번호 없으면 거절');
   console.log(fail ? '실패 ' + fail + ' · 통과 ' + pass : '모두 통과 ' + pass);
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.log('시험 오류', e); process.exit(1); });

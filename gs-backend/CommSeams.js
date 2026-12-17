@@ -84,6 +84,18 @@ function commSeamList_() {
     { 길: '금융거래 2단계 — 1분 틱 → 금융거래 서버 추려내기(짚을 곳 A~D·§15·§13) → 사건 기록부 한 줄 · 넥스 bank_merge·💰 요약 · 밤 검토서 갱신(11-24)', fn: function () { if (typeof finReviewLine_ !== 'function') return 'FinProxy.js finReviewLine_ 없음'; if (String(finAutoRun_).indexOf('finReviewLine_') === -1) return '1분 틱이 2단계 결과를 기록하지 않음'; if (String(finProxyNex_).indexOf('검토') === -1) return '넥스 bank_merge가 2단계 요약을 안 돌려줌'; if (typeof NR_READ_TOOLS_ !== 'undefined' && !NR_READ_TOOLS_.test('bank_merge')) return '밤 검토서 갱신이 bank_merge를 못 씀'; var t = finReviewLine_({ changed: true, 요약: { 짚을곳: { A: 1, B: 0, C: 0, D: 0, 남은것: 1 }, 상속개시일: '', 추정상속: [] } }); return /짚을 곳 A1/.test(t) ? '' : '2단계 기록 줄 모양 이상'; } },
     // [2026.11.25] 금융거래 3단계 — 금융거래 서버가 증감분석·분석대상자·자체 학습 뒤 사건 폴더 「보고서/개별검토서_금융거래.md」의 GAS 칸을 채우고, 밤 내부검토서 갱신(넥스)이 같은 파일의 의견 문단을 다듬는다(GAS 칸은 넥스가 손대지 않는 문단으로 잡힘)
     { 길: '금융거래 3단계 — 금융거래 서버 보고서 GAS 칸(개별검토서_금융거래.md) → 밤 내부검토서 갱신(넥스) 의견 문단(11-25)', fn: function () { if (typeof NR_REVIEW_RE_ === 'undefined' || !NR_REVIEW_RE_.test('개별검토서_금융거래.md')) return '밤 내부검토서 갱신이 개별검토서_금융거래.md를 안 봄'; if (typeof finProxyNex_ !== 'function') return 'FinProxy.js finProxyNex_ 없음'; return ''; } },
+    // [2026-12-17] 이음챗 잘못 보낸 글 회수·고객 글 숨김 — 세무사님 화면(eum_admin op=recall/unhide) → 시트 「이음챗_지운글」·방 메모 gone → 고객 읽기 답 gone(흔적 없이 걷기)·세무사님 방·넥스·처리일지에서 숨긴 글 빠짐
+    { 길: '이음챗 글 회수·숨김(EumChat.js eumAdmRecall_) → 고객 화면 gone·넥스/처리일지 숨김 거름·실시간 사본 지우기(출입증 서버 kind drop)', fn: function () {
+      if (typeof eumAdmRecall_ !== 'function' || typeof eumAdmUnhide_ !== 'function' || typeof eumHid_ !== 'function' || typeof eumGoneOf_ !== 'function') return '회수·숨김 함수 빠짐';
+      var adm = String(eumAdmin_);
+      if (adm.indexOf("op === 'recall'") === -1 || adm.indexOf("op === 'unhide'") === -1) return '세무사님 입구(eum_admin)에 recall·unhide 없음';
+      if (String(eumRead_).indexOf('eumGoneOf_') === -1) return '고객 읽기 답에 회수한 글(gone) 없음 — 고객 화면에 회수한 글이 남음';
+      if (String(eumAdmRoomCore_).indexOf('eumHid_') === -1) return '세무사님 방 읽기가 숨긴 고객 글을 안 거름';
+      if (typeof eumNexLookup_ === 'function' && String(eumNexLookup_).indexOf('eumHid_') === -1) return '넥스가 숨긴 고객 글을 읽음';
+      if (typeof eumLogTick_ === 'function' && String(eumLogTick_).indexOf('|hid') === -1) return '처리일지가 숨긴 고객 글을 옮김';
+      if (String(eumAdmRecall_).indexOf('EUM_DROPM_') === -1) return '회수한 글을 「이음챗_지운글」로 옮기지 않음(되살릴 길 없음)';
+      return '';
+    } },
     // [2026-12-03] 기장 거래처 대장 — 화면(기장대행 › 거래처)과 서버 입구 여섯이 같은 장부(드라이브 정기-기장대행 「기장 거래처 대장」)를 본다
     { 길: '기장대행 × 이음챗(BookkeepEum.js) — 거래처 관계자 · 관계자 방 파일 → 거래처 · 안내 셋(봇 초안 [보내기]) · 들어온 파일 저절로 처리', fn: function () {
       if (typeof bke_list_ !== 'function' || typeof bke_save_ !== 'function' || typeof bke_open_ !== 'function' || typeof bke_tick_ !== 'function' || typeof bke_tgButton_ !== 'function' || typeof bke_eumTarget_ !== 'function') return '받칠 서버 함수(BookkeepEum.js)가 이 판에 없음';

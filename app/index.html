@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-17 08:06 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-17 08:56 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -68964,6 +68964,7 @@ function bizAdjCalc(i) {
      이어서 「아랫줄 버튼이 2줄로 행넘김되는 것이 보기 좋지 않은데?」 — → 「자주사용하는 버튼만 남기고 나머지는 모아 놓으면 어떤가?」 — 자주 쓰는 단추만 한 줄(줄을 넘기지 않음), 나머지는 「더보기」 창에 */
   .ec-top{ position:relative; }
   .ec-btns{ display:flex; flex-wrap:nowrap; gap:6px 8px; align-items:center; flex:none; }
+  .ec-btns .ec-more{ font-weight:700; min-width:34px; }   /* 「⋯」 단추 — 너무 가늘지 않게 */
   .ec-btns .ec-more.on{ background:#0D1B3D; color:#fff; border-color:#0D1B3D; }
   .ec-btns > button{ flex:none; }
   .ec-btns > button[hidden]{ display:none; }
@@ -69000,6 +69001,22 @@ function bizAdjCalc(i) {
   .ec-meta .rd-y{ color:#2E7D5B; }
   .ec-meta .rd-n{ color:#B5651D; font-weight:600; }
   .ec-room .cu{ flex:none; font-size:11px; color:#B5651D; white-space:nowrap; }
+  /* [2026-12-17] 잘못 보낸 글 회수·고객 글 숨김 — 말풍선 오른쪽 단추(휴대폰은 길게 누름) 차림표·「글정리」 고르기·되돌리기 띠 */
+  .ec-row.hid .ec-bub{ opacity:.45; }
+  .ec-row.rc-on .ec-bub{ outline:2px solid #2F6FD6; outline-offset:2px; }
+  .ec-list.rc-sel .ec-row[data-mid]{ cursor:pointer; }
+  .ec-ck{ flex:none; align-self:center; width:17px; height:17px; border:1.5px solid #9AA1B2; border-radius:4px; background:#fff; font-size:12px; line-height:14px; text-align:center; color:#fff; }
+  .ec-row.rc-on .ec-ck{ background:#2F6FD6; border-color:#2F6FD6; }
+  .ec-row.t .ec-ck{ order:-1; }
+  .ec-selbar{ display:flex; flex-wrap:wrap; gap:6px 8px; align-items:center; padding:6px 10px; background:#FFF8E5; border-bottom:1px solid #E8DDB8; font-size:13px; }
+  .ec-selbar[hidden]{ display:none; }
+  .ec-ctx{ position:fixed; z-index:9999; background:#fff; border:1px solid #D7D2C6; border-radius:10px; box-shadow:0 6px 24px rgba(0,0,0,.18); padding:4px; min-width:210px; max-width:300px; color:#22293A; }
+  .ec-ctx button{ display:block; width:100%; text-align:left; background:none; border:0; padding:8px 10px; font:inherit; font-size:13.5px; border-radius:7px; cursor:pointer; color:inherit; }
+  .ec-ctx button:hover, .ec-ctx button:focus{ background:#F1EEE6; outline:none; }
+  .ec-ctx button[disabled]{ opacity:.5; cursor:default; }
+  .ec-ctx .sub{ display:block; font-size:11.5px; color:#7A8194; margin-top:1px; }
+  .ec-undo{ position:fixed; z-index:9998; transform:translateX(-50%); background:#0D1B3D; color:#fff; border-radius:10px; padding:8px 12px; display:flex; gap:12px; align-items:center; font-size:13px; box-shadow:0 4px 16px rgba(0,0,0,.25); max-width:92vw; }
+  .ec-undo button{ background:none; border:1px solid rgba(255,255,255,.6); color:#fff; border-radius:7px; padding:3px 10px; font:inherit; cursor:pointer; white-space:nowrap; }
   .ec-under{ display:flex; flex-wrap:wrap; gap:4px 6px; align-items:center; margin:1px 2px 3px; font-size:11.5px; color:#7A8194; }
   .ec-file{ display:flex; gap:7px; align-items:center; padding:0; min-width:0; }   /* [2026-11-30] 파일 말풍선 두께 = 글 한 줄 말풍선 두께(위아래 여백 2px씩 더 두껍던 것) */
   .ec-file + .ec-file{ margin-top:4px; }
@@ -69111,6 +69128,7 @@ function bizAdjCalc(i) {
     <div class="ec-conv">
       <div class="ec-top" id="ecTop"><button type="button" class="ghost-btn sm ec-back" id="ecBack">목록</button><span class="ph">왼쪽에서 고객을 고르세요.</span></div>
       <div class="ec-newbar" id="ecNewBar" hidden></div>
+      <div class="ec-selbar" id="ecSelBar" hidden></div>
       <div class="ec-list" id="ecList"></div>
       <form class="ec-bar" id="ecBar" hidden>
         <button type="button" class="ghost-btn sm" id="ecClip" title="고객에게 파일 보내기">📎</button>
@@ -69288,7 +69306,7 @@ function bizAdjCalc(i) {
   function ecLoadRoom_(pid, quiet){
     EC_.busy = true;
     if (!quiet && !(EC_.data && EC_.data.room && EC_.data.room.pid === pid)){ var oldR = ecLc_('room_' + pid); if (oldR && oldR.room && oldR.room.pid === pid && Array.isArray(oldR.list)){ EC_.data = oldR; try { ecDrawRoom_(); var l0 = ecEl_('ecList'); l0.scrollTop = l0.scrollHeight; } catch (e) {} } }
-    return ecRead_('room', { pid: pid }).then(function(r){
+    return ecRead_('room', EC_.hidPid === pid ? { pid: pid, hid: 1 } : { pid: pid }).then(function(r){
       EC_.busy = false; if (pid !== EC_.pid) return;
       ecLc_('room_' + pid, r);
       if (!r.consultFolderId) r.consultFolderId = EC_.consultFolderId; else EC_.consultFolderId = r.consultFolderId;
@@ -69406,6 +69424,7 @@ function bizAdjCalc(i) {
       (d.cases.length ? ''
         : '<button type="button" class="ghost-btn sm" id="ecNewCase" title="이 고객의 새 사건을 만듭니다 — 고객관리에 같은 이름·같은 번호로 진행 중인 사건이 있으면 창 맨 위에 먼저 보여 그 사건으로 이을 수 있습니다">사건생성</button>') +   // [2026-12-01] 세무사님 「이음챗에서 바로 고객사건을 만들수 있도록 하자」
       '<button type="button" class="ghost-btn sm" id="ecDocReq" title="이 고객 사건의 요청자료를 골라 서류를 보내 달라는 글을 입력칸에 넣습니다(보내기는 직접)">서류요청</button>' +   // [2026-12-01 나1] 세무사님 「서류 요청을 이음챗 글로. 이것도 구현하자」   // [2026-11-30] 「고객 화면」 전환 단추는 걷음(실제 고객 화면과 같지 않아서 — 세무사님)
+      '<button type="button" class="ghost-btn sm' + (EC_.sel ? ' on' : '') + '" id="ecTidy" title="잘못 보낸 글을 골라 회수하거나(고객 화면에서도 흔적 없이) 고객 글을 내 화면에서만 숨깁니다 — 말풍선을 오른쪽 단추로 누르거나(휴대폰은 길게 누름) 여기서 여러 개를 고릅니다">글정리</button>' +   // [2026-12-17] 세무사님 「회수든 삭제든 정리하고 싶다」
       '<button type="button" class="ghost-btn sm" id="ecQuick" title="자주 쓰는 답을 써 두었다가 골라 입력칸에 넣습니다(보내기 전에 고칠 수 있음)">대답초안</button>' +   // [2026-11-30] 입력칸 옆 「자주 쓰는 답」을 윗줄로 옮기고 이름을 「대답 초안」으로 — 입력칸이 좁아지던 것
       // [2026-12-17] 세무사님 「더보기 버튼은 반응형으로 만들어야 하는 거 아닌가? 버튼을 1줄만 배치하는 기준을 잡고 우측에 공간이 없을때 더보기버튼속으로 넣어야 하는 거 아닌가?」
       //   단추는 모두 이 한 줄에 차례대로 두고, 줄 폭을 넘는 것만 뒤에서부터 「더보기」 안으로 옮긴다(ecFitBtns_). 다 들어가면 「더보기」는 숨는다.
@@ -69415,7 +69434,7 @@ function bizAdjCalc(i) {
       '<button type="button" class="ghost-btn sm" id="ecMoCut" title="이 고객이 다음에 들어올 때 휴대폰 확인(인증번호)을 다시 하게 합니다 — 대화는 그대로 남습니다">확인끊기</button>' +
       '<button type="button" class="ghost-btn sm" id="ecReload" title="이 방과 고객 목록을 서버에서 다시 읽습니다 — 새 글은 저절로 들어오므로, 인터넷이 끊겼다 이어졌거나 다른 화면에서 바꾼 사건·번호를 곧바로 보실 때만">새로고침</button>' +   // [2026-12-17] 맨 위 줄 ↻에서 옮김
       '<button type="button" class="ghost-btn sm" id="ecDropBtn" title="이 고객 방을 목록에서 없앱니다 — 대화는 시트 「이음챗_지운방」·「이음챗_지운글」 탭으로 옮겨 둡니다(받은 파일·사건·고객관리는 그대로)">방삭제</button>' +   // [2026-12-17] 맨 위 줄에서 옮김(권장안 1·3)
-      '<button type="button" class="ghost-btn sm ec-more" id="ecMore" title="줄에 다 들어가지 않은 단추" hidden>더보기</button></span>' +
+      '<button type="button" class="ghost-btn sm ec-more" id="ecMore" title="더보기 — 줄에 다 들어가지 않은 단추" aria-label="더보기" hidden>⋯</button></span>' +   // [2026-12-17] 세무사님 「<더보기> 이상하지 않나? ...이나 유사한 기호나 아이콘이 없을까?」 → 「⋯」(권장대로)
       '<div class="ec-more-pop" id="ecMorePop" hidden></div>';
     ecEl_('ecBack2').addEventListener('click', function(){ ecEl_('ecWrap').classList.remove('open'); });
     ecMoreBind_(); ecFitBtns_();
@@ -69424,6 +69443,7 @@ function bizAdjCalc(i) {
     ecEl_('ecMode').addEventListener('click', function(){ EC_.cust = !EC_.cust; ecDrawRoom_(); var l = ecEl_('ecList'); l.scrollTop = l.scrollHeight; });
     ecEl_('ecNewWin').addEventListener('click', function(){ var w = window.open(location.pathname + '?v=eumchat:' + encodeURIComponent(EC_.pid), 'nxEum_' + EC_.pid, 'width=560,height=900'); if (!w) showToast('새 창이 막혔습니다 — 브라우저 주소줄의 팝업 허용을 눌러 주세요.', 'error'); else { try { w.focus(); } catch (e) {} } });
     ecEl_('ecQuick').addEventListener('click', function(){ ecShowQuick_(); });
+    ecEl_('ecTidy').addEventListener('click', function(){ EC_.sel = EC_.sel ? null : {}; ecRcHide_(); ecDrawRoom_(); });
     ecEl_('ecDocReq').addEventListener('click', ecShowDocReq_);
     if (ecEl_('ecNewCase')) ecEl_('ecNewCase').addEventListener('click', ecShowNewCase_);
     if (ecEl_('ecInvite')) ecEl_('ecInvite').addEventListener('click', function(){
@@ -69463,14 +69483,20 @@ function bizAdjCalc(i) {
     var list = ecEl_('ecList'), html = '', day = '';
     if (!d.list.length) html = '<div class="ec-empty">아직 주고받은 글이 없습니다.' + (rm.pre ? '<br>고객이 아직 들어오지 않았습니다 — ' + (rm.invAt ? '안내 문자를 ' + ecAgo_(rm.invAt) + ' 전 보냈습니다.' : (rm.invDue ? '안내 문자가 아침 8시 뒤에 갑니다.' : '맨 위 「안내 문자 보내기」로 들어오는 길을 알리세요.')) + '<br>글을 남겨 두시면 들어오자마자 봅니다.' : '') + '</div>';
     var vers = ecFileVers_(d.list);
+    ecSelBar_(d); list.classList.toggle('rc-sel', !!EC_.sel);
+    if (d.hidN > 0 || EC_.hidPid === rm.pid) html += '<div class="ec-day"><button type="button" class="ec-chip" id="ecHidTg" title="내 화면에서만 숨긴 고객 글(고객 화면엔 그대로 있음)">' + (EC_.hidPid === rm.pid ? '숨긴 고객 글 감추기' : '숨긴 고객 글 ' + d.hidN + '개 보기') + '</button></div>';
     d.list.forEach(function(m){
+      if (ecRcOut_(m)) return;
+      var ck = EC_.sel && !m.sending && !m.fail ? '<span class="ec-ck">' + (EC_.sel[m.id] ? '✓' : '') + '</span>' : '';
+      var rcA = !m.sending ? ' data-mid="' + ecEsc_(m.id) + '"' : '', rcC = (EC_.sel && EC_.sel[m.id] ? ' rc-on' : '') + (m.hid ? ' hid' : '');
       var dd = ecDay_(m.at); if (dd !== day){ day = dd; html += '<div class="ec-day">' + dd + '</div>'; }
-      if (m.who === 's'){ html += '<div class="ec-row s"><div class="ec-bub">' + ecEsc_(m.text) + '</div></div>'; return; }
+      if (m.who === 's'){ html += '<div class="ec-row s' + rcC + '"' + rcA + '>' + ck + '<div class="ec-bub">' + ecEsc_(m.text) + '</div></div>'; return; }
       var files = (m.files || []).map(function(f, i){ var v = m.who === 't' ? vers[m.id + '#' + i] : null; return '<div class="ec-file' + (v && v.old ? ' old' : '') + '"><span class="k">' + ecKind_(f) + '</span><a data-fid="' + ecEsc_(f.fid) + '" title="열어 보기">' + ecEsc_(f.name) + '</a>' + (v && v.n > 1 ? '<span class="ver">수정 ' + (v.n - 1) + '</span>' : '') + '</div>' + (v && v.old ? '<div class="ec-oldnote">지난 판 — 아래에 새 판이 있습니다</div>' : ''); }).join('');
       var meta = m.fail ? '<span class="ec-meta" style="color:#c0392b;cursor:pointer" data-retry="' + ecEsc_(m.id) + '" title="누르면 다시 보냅니다">보내지 못했습니다 · 다시 보내기</span>'
         : m.who === 't' && !m.sending && m.read !== undefined ? '<span class="ec-meta rd">' + ecReadTxt_(m.read, rm.seenOld || rm.seen) + '<span>' + ecHm_(m.at) + '</span></span>' // [2026-12-03] 고객이 읽었나
         : '<span class="ec-meta"' + (m.sending ? ' style="opacity:.55" title="보내는 중"' : '') + '>' + ecHm_(m.at) + '</span>'; // [2026-12-01 최고 속도] 누르는 즉시 말풍선 — 서버 답이 오면 진하게
-      html += '<div class="ec-row ' + m.who + '"><div class="ec-bub">' + files + (m.text ? '<div>' + ecEsc_(m.text) + '</div>' : '') + '</div>' + meta + '</div>';
+      html += '<div class="ec-row ' + m.who + rcC + '"' + rcA + '>' + (m.who === 'c' ? ck : '') + '<div class="ec-bub">' + files + (m.text ? '<div>' + ecEsc_(m.text) + '</div>' : '') + '</div>' + meta + (m.who !== 'c' ? ck : '') + '</div>';
+      if (m.hid){ html += '<div class="ec-under"><span>숨긴 글 — 고객 화면엔 그대로 있습니다</span><button type="button" class="ec-chip" data-unhide="' + ecEsc_(m.id) + '">다시 보이기</button></div>'; return; }
       if (m.who === 'c'){ // 세무사님께만 보이는 줄 — 어느 사건 것인지, 파일을 어디에 두었는지
         var hold = (m.files || []).some(function(f){ return f.hold; }), nm = ecCaseName_(m.caseId);
         var note = (m.files || []).length ? (hold ? '받은 자리에 둠' : nm ? '「' + nm + '」 제출자료에 넣음' : '「1 상담사건/이음챗」에 받아 둠') : '';
@@ -69485,6 +69511,9 @@ function bizAdjCalc(i) {
     if (d.room.seen) html += '<div class="ec-day">고객이 마지막으로 본 때 ' + ecWhen_(d.room.seen) + ' ' + (new Date(d.room.seen).toDateString() === new Date().toDateString() ? '' : ecHm_(d.room.seen)) + '</div>'; // [2026-12-03] 걷었다가 되살림 — 예전 글은 읽은 때를 모르니 이 줄이 있어야 함
     list.innerHTML = html;
     Array.prototype.forEach.call(list.querySelectorAll('[data-fid]'), function(a){ a.addEventListener('click', function(){ window.open('https://drive.google.com/file/d/' + a.getAttribute('data-fid') + '/view', '_blank'); }); });
+    Array.prototype.forEach.call(list.querySelectorAll('[data-unhide]'), function(b){ b.addEventListener('click', function(){ ecUnhide_([b.getAttribute('data-unhide')]); }); });
+    if (ecEl_('ecHidTg')) ecEl_('ecHidTg').addEventListener('click', function(){ EC_.hidPid = EC_.hidPid === EC_.pid ? '' : EC_.pid; ecLoadRoom_(EC_.pid, true); });
+    ecRcBind_();
     Array.prototype.forEach.call(list.querySelectorAll('[data-tag]'), function(b){ b.addEventListener('click', function(){ ecShowTag_(b.getAttribute('data-tag')); }); });
     Array.prototype.forEach.call(list.querySelectorAll('[data-retry]'), function(b){ b.addEventListener('click', function(){ var id = b.getAttribute('data-retry'), m = (EC_.pend[EC_.pid] || []).filter(function(x){ return x.id === id; })[0]; if (m) { ecPush_(EC_.pid, m); ecDrawRoom_(); } }); });
     Array.prototype.forEach.call(list.querySelectorAll('[data-signcancel]'), function(b){ b.addEventListener('click', function(){
@@ -69560,6 +69589,109 @@ function bizAdjCalc(i) {
     });
   }
 
+  // ── [2026-12-17] 잘못 보낸 글 회수·대화 정리 — 세무사님 「어라 이음챗에서 실수로 보낸 메시지를 회수하는 기능이 없다」 / 「회수든 삭제든 정리하고 싶다」
+  //  / 「읽은 글도 흔적없이 없애는 것이 깔끔하지 않나?」 → 「권커푸배」. 계획서 총괄관리자/_기록/이음챗_글회수_정리_계획서_20261217.html
+  //  · 말풍선을 오른쪽 단추로 누르면(휴대폰·태블릿은 길게 누르면) 차림표: 내 글·저절로 나간 글은 「회수」(고객 화면에서도 흔적 없이), 고객 글은 「숨김」(내 화면에서만).
+  //  · 「글정리」를 누르면 말풍선마다 네모 — 여러 개를 골라 한 번에. 누른 뒤 8초 동안 「되돌리기」(서버에는 그 뒤에 보냄 — 창을 닫으면 곧바로 보냄).
+  //  · 서버(eum_admin op=recall)가 시트에서 옮긴 뒤, 실시간 사본은 출입증 서버(kind 'drop')가 지운다 — 못 지워도 고객 화면은 서버 목록으로 걷는다.
+  EC_.rc = null; EC_.rcGone = {}; EC_.sel = null; EC_.hidPid = '';
+  function ecRcOut_(m){ if (EC_.rcGone[m.id]) return true; var rc = EC_.rc; return !!(rc && rc.pid === EC_.pid && rc.ids.indexOf(m.id) !== -1); }
+  function ecRcMsg_(id){ return ((EC_.data && EC_.data.list) || []).filter(function(x){ return x.id === id; })[0] || null; }
+  function ecRcSigned_(m){ if (!/^sign:/.test(m.mark || '')) return false; var st = (((EC_.data && EC_.data.signs) || {})[m.mark.slice(5)] || {}).state || ''; return st === '서명함' || st === '끝'; }
+  function ecRcHide_(){ var c = ecEl_('ecCtx'); if (c) c.remove(); }
+  function ecSelBar_(d){
+    var bar = ecEl_('ecSelBar'); if (!bar) return;
+    if (!EC_.sel){ bar.hidden = true; bar.innerHTML = ''; return; }
+    var ids = Object.keys(EC_.sel), ms = ids.map(ecRcMsg_).filter(Boolean), nC = ms.filter(function(m){ return m.who === 'c'; }).length, nT = ms.length - nC;
+    bar.hidden = false;
+    bar.innerHTML = '<span>' + (ms.length ? '고른 글 ' + ms.length + '개' + (nT && nC ? ' (내 글 ' + nT + ' · 고객 글 ' + nC + ')' : '') : '정리할 글을 눌러 고르세요') + '</span>' +
+      (ms.length ? '<button type="button" class="ghost-btn sm" id="ecSelGo">' + (nT && !nC ? '회수(' + nT + ')' : nC && !nT ? '숨김(' + nC + ')' : '회수·숨김') + '</button>' : '') +
+      '<button type="button" class="ghost-btn sm" id="ecSelEnd">그만</button><span style="color:#7A8194;font-size:11.5px">내 글은 고객 화면에서도 흔적 없이 · 고객 글은 내 화면에서만 숨김</span>';
+    if (ecEl_('ecSelGo')) ecEl_('ecSelGo').addEventListener('click', function(){ var go = Object.keys(EC_.sel || {}); EC_.sel = null; ecRecallGo_(go); });
+    ecEl_('ecSelEnd').addEventListener('click', function(){ EC_.sel = null; ecDrawRoom_(); });
+  }
+  function ecRcBind_(){
+    var list = ecEl_('ecList'); if (!list || list.getAttribute('data-rc')) return; list.setAttribute('data-rc', '1');
+    var rowOf = function(e){ var r = e.target && e.target.closest ? e.target.closest('.ec-row[data-mid]') : null; return r && !EC_.cust ? r : null; };
+    list.addEventListener('contextmenu', function(e){ var r = rowOf(e); if (!r) return; e.preventDefault(); ecRcMenu_(r.getAttribute('data-mid'), e.clientX, e.clientY); });
+    list.addEventListener('click', function(e){
+      if (!EC_.sel) return; var r = rowOf(e); if (!r || (e.target.closest && e.target.closest('a,button'))) return;
+      var id = r.getAttribute('data-mid'), m = ecRcMsg_(id); if (!m || m.fail) return;
+      if (EC_.sel[id]) delete EC_.sel[id]; else EC_.sel[id] = 1; ecDrawRoom_();
+    });
+    var lp = null; // 휴대폰·태블릿 — 길게 누르면 같은 차림표
+    list.addEventListener('touchstart', function(e){ var r = rowOf(e); if (!r || EC_.sel || e.touches.length !== 1) return; var t = e.touches[0], x = t.clientX, y = t.clientY;
+      lp = setTimeout(function(){ lp = null; ecRcMenu_(r.getAttribute('data-mid'), x, y); try { navigator.vibrate && navigator.vibrate(15); } catch (er) {} }, 550); }, { passive: true });
+    ['touchend', 'touchmove', 'touchcancel'].forEach(function(n){ list.addEventListener(n, function(){ if (lp){ clearTimeout(lp); lp = null; } }, { passive: true }); });
+  }
+  function ecRcMenu_(id, x, y){
+    ecRcHide_(); var m = ecRcMsg_(id); if (!m) return;
+    var items = [];
+    if (m.fail) items.push(['drop', '이 글 지우기', '보내지 못한 글이라 고객에게 가지 않았습니다']);
+    else if (m.who === 'c') items.push(m.hid ? ['unhide', '다시 보이기', '숨긴 고객 글을 내 화면에 다시 보입니다'] : ['hide', '숨김 — 내 화면에서만', '고객 화면엔 그대로 남습니다(넥스·처리일지에서도 빠짐)']);
+    else if (ecRcSigned_(m)) items.push(['', '회수할 수 없음', '고객이 이미 서명한 요청입니다']);
+    else items.push(['recall', '회수 — 고객 화면에서도 없앰', '읽었든 안 읽었든 흔적 없이 사라집니다' + (/^sign:/.test(m.mark || '') ? ' · 서명 요청도 거둡니다' : '') + ' (이미 나간 알림 문자는 되돌리지 못함)']);
+    if (!m.fail) items.push(['sel', '여러 개 고르기', '이 글부터 골라 한 번에 정리합니다']);
+    var box = document.createElement('div'); box.className = 'ec-ctx'; box.id = 'ecCtx';
+    box.innerHTML = items.map(function(it){ return '<button type="button" data-k="' + it[0] + '"' + (it[0] ? '' : ' disabled') + '>' + ecEsc_(it[1]) + '<span class="sub">' + ecEsc_(it[2]) + '</span></button>'; }).join('');
+    document.body.appendChild(box);
+    var w = box.offsetWidth, h = box.offsetHeight; box.style.left = Math.max(6, Math.min(x, window.innerWidth - w - 6)) + 'px'; box.style.top = Math.max(6, Math.min(y, window.innerHeight - h - 6)) + 'px';
+    Array.prototype.forEach.call(box.querySelectorAll('button[data-k]'), function(b){ b.addEventListener('click', function(){
+      var k = b.getAttribute('data-k'); ecRcHide_();
+      if (k === 'recall' || k === 'hide') ecRecallGo_([id]);
+      else if (k === 'unhide') ecUnhide_([id]);
+      else if (k === 'sel'){ EC_.sel = {}; EC_.sel[id] = 1; ecDrawRoom_(); }
+      else if (k === 'drop'){ EC_.pend[EC_.pid] = (EC_.pend[EC_.pid] || []).filter(function(z){ return z !== m; }); EC_.data.list = EC_.data.list.filter(function(z){ return z !== m; }); ecDrawRoom_(); }
+    }); });
+    var b0 = box.querySelector('button:not([disabled])'); if (b0) b0.focus();
+    setTimeout(function(){ var off = function(e){ if (e.type === 'keydown' && e.key !== 'Escape') return; if (e.type !== 'keydown' && box.contains(e.target)) return; ecRcHide_(); document.removeEventListener('mousedown', off, true); document.removeEventListener('touchstart', off, true); document.removeEventListener('keydown', off, true); };
+      document.addEventListener('mousedown', off, true); document.addEventListener('touchstart', off, true); document.addEventListener('keydown', off, true); }, 0);
+  }
+  function ecUndoBar_(txt){
+    var u = ecEl_('ecUndo'); if (u) u.remove(); if (!txt) return;
+    u = document.createElement('div'); u.className = 'ec-undo'; u.id = 'ecUndo';
+    u.innerHTML = '<span>' + ecEsc_(txt) + '</span><button type="button" id="ecUndoBtn">되돌리기</button>';
+    var l = ecEl_('ecList'), rc = l ? l.getBoundingClientRect() : null;
+    u.style.left = (rc && rc.width ? rc.left + rc.width / 2 : window.innerWidth / 2) + 'px'; u.style.top = ((rc && rc.height ? rc.bottom : window.innerHeight) - 54) + 'px';
+    document.body.appendChild(u);
+    ecEl_('ecUndoBtn').addEventListener('click', ecRecallUndo_);
+  }
+  function ecRecallGo_(ids){
+    ecRecallFlush_();
+    var pid = EC_.pid, ms = ids.map(ecRcMsg_).filter(function(m){ return m && !m.sending && !m.fail && !(m.who !== 'c' && ecRcSigned_(m)); });
+    if (!pid || !ms.length){ if (ids.length) showToast('고른 글 가운데 정리할 수 있는 글이 없습니다(이미 서명한 요청 글은 회수하지 않습니다).', 'warning'); ecDrawRoom_(); return; }
+    var nC = ms.filter(function(m){ return m.who === 'c'; }).length, nT = ms.length - nC;
+    EC_.rc = { pid: pid, ids: ms.map(function(m){ return m.id; }), t: setTimeout(ecRecallFlush_, 8000) };
+    ecDrawRoom_();
+    var nS = ids.map(ecRcMsg_).filter(function(m){ return m && m.who !== 'c' && ecRcSigned_(m); }).length;
+    ecUndoBar_((nT ? '글 ' + nT + '개를 회수합니다' : '') + (nT && nC ? ' · ' : '') + (nC ? '고객 글 ' + nC + '개를 숨깁니다' : '') + (nS ? ' (이미 서명한 요청 ' + nS + '개는 그대로)' : ''));
+  }
+  function ecRecallUndo_(){ var rc = EC_.rc; if (!rc) return; clearTimeout(rc.t); EC_.rc = null; ecUndoBar_(''); if (rc.pid === EC_.pid) ecDrawRoom_(); showToast('되돌렸습니다 — 아무것도 바뀌지 않았습니다.', 'info'); }
+  function ecRecallFlush_(){
+    var rc = EC_.rc; if (!rc) return; EC_.rc = null; clearTimeout(rc.t); ecUndoBar_('');
+    rc.ids.forEach(function(id){ var m = ecRcMsg_(id); if (m && m.who !== 'c') EC_.rcGone[id] = 1; });
+    ecAdm_('recall', { pid: rc.pid, ids: rc.ids }, true).then(function(r){
+      if ((r.gone || []).length) ecFbDrop_(rc.pid, r.gone);
+      var said = [];
+      if ((r.gone || []).length) said.push('글 ' + r.gone.length + '개를 회수했습니다 — 고객 화면에서 사라졌습니다.');
+      if ((r.hid || []).length) said.push('고객 글 ' + r.hid.length + '개를 숨겼습니다(고객 화면엔 그대로).');
+      if (r.signCancelled) said.push('서명 요청도 거뒀습니다.');
+      if (r.sms === 'cancel') said.push('아직 안 나간 알림 문자도 취소했습니다.'); else if (r.sms === 'fix') said.push('보낼 알림 문자는 남은 글로 고쳤습니다.');
+      if (r.logLines) said.push('처리일지에 회수 한 줄을 남겼습니다.');
+      (r.skip || []).forEach(function(s){ said.push('한 개는 그대로 — ' + s.why); if (s.id) delete EC_.rcGone[s.id]; });
+      rc.ids.forEach(function(id){ if ((r.gone || []).indexOf(id) === -1) delete EC_.rcGone[id]; });
+      showToast(said.join(' ') || '바뀐 글이 없습니다.', (r.skip || []).length ? 'warning' : 'success');
+      if (rc.pid === EC_.pid) ecLoadRoom_(rc.pid, true); ecLoadRooms_(true);
+    }).catch(function(e){ rc.ids.forEach(function(id){ delete EC_.rcGone[id]; }); if (rc.pid === EC_.pid) ecDrawRoom_(); showToast('정리하지 못했습니다: ' + nxErrText_(e), 'error'); });
+  }
+  function ecUnhide_(ids){ var pid = EC_.pid; ecAdm_('unhide', { pid: pid, ids: ids }).then(function(){ showToast('다시 보입니다.', 'success'); if (pid === EC_.pid) ecLoadRoom_(pid, true); }).catch(function(e){ showToast('다시 보이지 못했습니다: ' + nxErrText_(e), 'error'); }); }
+  function ecFbDrop_(pid, ids){
+    var tok = null; try { tok = sessionStorage.getItem('nxManageSessionToken'); } catch (e) {}
+    if (!tok || typeof fetch !== 'function') return;
+    fetch(EC_FB_.tokenUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ kind: 'drop', s: tok, pid: pid, ids: ids }), keepalive: true }).catch(function(){});
+  }
+  window.addEventListener('pagehide', function(){ ecRecallFlush_(); });
+
   // ── [2026-12-01 파이어베이스 실시간] 세무사님 「권장대로 구현하라」 ───────────────
   //  출입증 서버가 로그인 표를 확인하고 내준 출입증으로 파이어베이스(Firestore)에 들어가, 방 머리(rooms)와 지금 연 방의 글을 듣는다.
   //  고객 글은 오는 순간 그 방에 뜨고(목록은 작은 서버로 다시 읽음), 내 글은 같은 번호로 파이어베이스에도 써 고객 화면에 곧바로.
@@ -69603,11 +69735,13 @@ function bizAdjCalc(i) {
       if (pid !== EC_.pid || !EC_.data) return;
       var got = 0;
       snap.docChanges().forEach(function(ch){
+        if (ch.type === 'removed'){ var rid = ch.doc.id, n0 = EC_.data.list.length; EC_.data.list = EC_.data.list.filter(function(x){ return x.id !== rid || x.who === 'c'; }); if (EC_.data.list.length !== n0){ EC_.rcGone[rid] = 1; got++; } return; } // [2026-12-17] 다른 창에서 회수한 내 글
         if (ch.type !== 'added') return; var d = ch.doc.data(), id = ch.doc.id;
         if (d.w !== 'c' || EC_.data.list.some(function(x){ return x.id === id; })) return;
         EC_.data.list.push({ id: id, at: Number(d.at) || Date.now(), who: 'c', text: String(d.t || ''), files: [], caseId: '', mark: '', live: true }); got++;
       });
       if (!got) return;
+      EC_.data.list = EC_.data.list.filter(function(x){ return !EC_.rcGone[x.id]; });
       var l = ecEl_('ecList'), stick = l.scrollHeight - l.scrollTop - l.clientHeight < 80;
       EC_.data.list.sort(function(a, b){ return a.at - b.at; }); ecDrawRoom_(); if (stick) l.scrollTop = l.scrollHeight;
     }, function(){ ECF_.msgs = null; ECF_.pid = ''; });
@@ -69764,7 +69898,14 @@ function bizAdjCalc(i) {
   function ecMoreClose_(){ var p = ecEl_('ecMorePop'), b = ecEl_('ecMore'); if (p) p.hidden = true; if (b) b.classList.remove('on'); }
   function ecMoreBind_(){
     var b = ecEl_('ecMore'), p = ecEl_('ecMorePop'); if (!b || !p) return;
-    b.addEventListener('click', function(e){ e.stopPropagation(); if (!p.hidden) { ecMoreClose_(); return; } p.style.left = b.offsetLeft + 'px'; p.style.top = (b.offsetTop + b.offsetHeight + 4) + 'px'; p.hidden = false; var over = p.offsetLeft + p.offsetWidth - p.parentNode.clientWidth + 8; if (over > 0) p.style.left = Math.max(4, b.offsetLeft - over) + 'px'; b.classList.add('on'); });
+    // [2026-12-17] 세무사님 「더보기단추는 클릭하지 않아도 저절로 펼쳐져야 하지 않나?」 — 마우스를 올리면 펼치고, 단추·펼친 창에서 마우스가 나가면 잠시 뒤 접는다.
+    //   손가락(휴대폰·태블릿)은 올림이 없어 지금처럼 누르면 펼친다. 올려서 펼친 것은 눌러도 접지 않는다(마우스가 나가면 접힘).
+    var open = function(){ p.style.left = b.offsetLeft + 'px'; p.style.top = (b.offsetTop + b.offsetHeight + 4) + 'px'; p.hidden = false; var over = p.offsetLeft + p.offsetWidth - p.parentNode.clientWidth + 8; if (over > 0) p.style.left = Math.max(4, b.offsetLeft - over) + 'px'; b.classList.add('on'); };
+    var hov = 0, shut = null, hold = function(){ clearTimeout(shut); };
+    var enter = function(e){ if (e.pointerType !== 'mouse') return; hold(); if (p.hidden) { open(); hov = 1; } };
+    var leave = function(e){ if (e.pointerType !== 'mouse') return; hold(); shut = setTimeout(function(){ if (!p.hidden && !b.matches(':hover') && !p.matches(':hover')) ecMoreClose_(); }, 300); };
+    b.addEventListener('pointerenter', enter); b.addEventListener('pointerleave', leave); p.addEventListener('pointerenter', hold); p.addEventListener('pointerleave', leave);
+    b.addEventListener('click', function(e){ e.stopPropagation(); if (!p.hidden) { if (hov) return; ecMoreClose_(); return; } hov = 0; open(); });
     p.addEventListener('click', function(e){ if (e.target.closest('button')) ecMoreClose_(); });
     if (!EC_.moreDoc_) { EC_.moreDoc_ = 1; document.addEventListener('click', function(e){ var q = ecEl_('ecMorePop'); if (q && !q.hidden && !q.contains(e.target)) ecMoreClose_(); }); document.addEventListener('keydown', function(e){ if (e.key === 'Escape') ecMoreClose_(); }); }
   }
@@ -73623,7 +73764,8 @@ function bizAdjCalc(i) {
         <li><b>고객에게 저절로 나가는 글은 하나뿐</b>입니다 — 파일을 받고 10분 조용하면 「보내 주신 ○○ 잘 받았습니다」. 그사이 세무사님이 답하시면 나가지 않습니다.</li>
         <li><b>알림 문자</b>: 세무사님 글은 3분 뒤(더 쓰시면 묶어서) 글 앞머리와 함께 문자로 알립니다. 고객이 보고 있으면 안 보내고, 밤 9시~아침 8시 글은 아침에 보냅니다. 문자에 주소는 넣지 않습니다.</li>
         <li><b>이음챗에서 사건을 만들거나 이미 있는 사건에 이으려면</b>: 그 방 머리의 「사건생성」(진행 중인 사건이 이미 이어진 방에는 이 단추가 없습니다 — 같은 분의 다른 일은 작업관리 「새 사건」으로 만들고, 방 머리 사건 꼬리표로 고릅니다) → 세목·업무유형·기준일·의뢰 요약을 적고 「사건 만들기」. 새 문의 방이면 같은 창에서 고객관리에도 올립니다(같은 번호의 고객이 있으면 그분으로 고를 수 있음). 사건 없이 받아 둔 고객 파일이 있으면 사건을 만든 뒤 목록을 보여 드리고, 「확인」을 누르시면 그 사건 「제출자료」로 옮깁니다. 나머지(납세자·처리시한 등)는 작업관리 사건 카드에서 고칩니다. 그 고객에게 진행 중인 사건이 있으면(새 문의 방이면 고객관리의 같은 이름·같은 번호 분의 사건까지) 창을 여는 즉시 맨 위에 보이고, 「이 사건으로 잇기」·「받은 파일을 이 사건으로」로 새 사건 없이 이을 수 있습니다(고객관리에 「홍길동,김영희」처럼 여러 분을 한 줄에 적은 경우 그 가운데 한 분과 이름이 같으면, 이 분을 새 고객으로 올려 그 사건의 공동 의뢰인으로 잇습니다). 그래도 창 아래 「사건 만들기」를 누르시면 한 번 더 묻습니다(깜빡하고 같은 사건을 또 만들지 않게).</li>
-        <li><b>방 삭제</b>: 잘못 열리거나 겹친 방은 그 방을 연 채 대화방 「더보기」 안 「방삭제」로 목록에서 없앱니다. 주고받은 글은 지우지 않고 고객 창구 시트의 「이음챗_지운방」·「이음챗_지운글」 탭으로 옮겨 둡니다. 받은 파일·사건·고객관리는 그대로입니다. 같은 휴대폰으로 다시 들어오면 휴대폰 확인부터 새로 하고 새 방이 생깁니다. 같은 분이 이름을 달리 적어 방이 둘이면 지우지 말고 「그 방과 합치기」를 누르세요.</li>
+        <li><b>방 삭제</b>: 잘못 열리거나 겹친 방은 그 방을 연 채 대화방 「⋯」(더보기) 안 「방삭제」로 목록에서 없앱니다. 주고받은 글은 지우지 않고 고객 창구 시트의 「이음챗_지운방」·「이음챗_지운글」 탭으로 옮겨 둡니다. 받은 파일·사건·고객관리는 그대로입니다. 같은 휴대폰으로 다시 들어오면 휴대폰 확인부터 새로 하고 새 방이 생깁니다. 같은 분이 이름을 달리 적어 방이 둘이면 지우지 말고 「그 방과 합치기」를 누르세요.</li>
+        <li><b>잘못 보낸 글 회수·대화 정리</b>(12-17): 말풍선을 마우스 오른쪽 단추로 누르면(휴대폰·태블릿은 길게 누르면) 차림표가 뜹니다. 세무사님 글·저절로 나간 글은 <b>회수</b> — 고객 화면에서도 읽었든 안 읽었든 흔적 없이 사라집니다(시트 「이음챗_지운글」 탭에는 남아 되살릴 수 있음). 고객 글은 <b>숨김</b> — 세무사님 화면·넥스·처리일지에서만 빠지고 고객 화면엔 그대로입니다(목록 위 「숨긴 고객 글 n개 보기」에서 「다시 보이기」). 여러 개는 대화방 「글정리」로 골라 한 번에. 누른 뒤 8초 동안 아래 띠의 「되돌리기」로 취소할 수 있습니다. 아직 안 나간 알림 문자는 남은 글로 고치거나 취소되지만, 이미 나간 문자는 되돌리지 못합니다. 서명 요청 글은 고객이 아직 서명하지 않았으면 요청도 함께 거두고, 이미 서명했으면 회수하지 않습니다.</li>
         <li><b>왼쪽 고객 목록을 숨기려면</b>: 이음챗 이름 옆 「«」를 누르면 목록이 숨고 대화방이 넓어집니다. 「»」를 누르면 다시 열립니다(이 기기에 기억). 휴대폰처럼 좁은 화면은 목록·대화방을 번갈아 보므로 이 단추가 없습니다.</li>
         <li><b>방을 먼저 열려면</b>: 이음챗 화면 맨 위 「방생성」(고객관리에서 찾거나 이름·휴대폰을 적음), 사건 화면 「고객 대화(이음챗)」 줄의 「○○ 방 열기」, 고객관리 카드의 「이음챗」 — 셋 다 같습니다. 그 고객 방이 이미 있으면 그 방이 열립니다. 고객은 홈페이지 이음챗에서 <b>같은 이름과 같은 번호</b>로 본인 확인을 하면 이 방으로 들어와 남겨 두신 글을 봅니다. 방을 열면 곧바로 그 번호로 「netax.kr/chat 에서 성함과 이 휴대폰 번호로 들어오시라」는 <b>안내 문자</b>가 갑니다(밤 9시~아침 8시면 아침 8시 뒤에). 고객이 들어오기 전에는 목록에 「아직 안 들어옴」이 붙고, 방 머리 「안내문자」 단추에 보낸 때가 보이며 눌러 다시 보낼 수 있습니다. 그사이 쓰신 글은 들어오자마자 봅니다.</li>
         <li><b>새 문의</b>: 고객관리에 없는 번호이거나, 번호는 같은데 이름을 달리 적고 들어온 분입니다. 「새 고객으로 올리기」(가족이면 그 사건의 공동 의뢰인으로 잇기) 또는 「이미 있는 고객 본인」. 같은 번호의 방·고객이 이미 있으면 그 줄에 알려 주고, 같은 분이면 「그 방과 합치기」·「그분으로 잇기」로 바로 합칩니다.</li>
@@ -73644,8 +73786,8 @@ function bizAdjCalc(i) {
         <li><b>넥스가 답하는 중에도 따라갑니다(2026.12.08)</b>: 넥스가 답하는 중에 다른 대화방·사건으로 넘어가도 넥스 옆 창이 바로 따라갑니다. 하던 일은 뒤에서 끝까지 하고 답은 그 사건 대화에 들어갑니다(비용도 그대로 듭니다). 넥스 창 맨 위에 「⏳ ○○ — 넥스가 일하는 중」 표시가 뜨고, 끝나면 「✅ ○○ — 넥스 답이 왔습니다」로 바뀌며 알림이 한 줄 뜹니다 — 표시를 누르면 그 대화로 갑니다. 넘어간 대화에서 넥스에게 다른 일을 또 시킬 수 있습니다. 「먼저 무료로 확인 중(Gemini)」 단계 몇 초 동안만은 예전처럼 끝난 뒤에 따라갑니다.</li>
         <li><b>넥스에게 시키기</b>: 「홍길동 이음챗 뭐라고 했어?」·「답 초안 써 줘」·「상담 요약으로 정리해」 — 넥스는 대화를 읽고, 답 초안은 카드 [실행]으로 그 방 입력칸에 넣으며(보내기는 세무사님), 상담 요약은 카드 [실행]으로 사건 의뢰서 맨 앞 「상담기록(날짜 · 이음챗)」에 남깁니다. 넥스는 고객에게 직접 보내지 못합니다.</li>
         <li><b>서명 요청</b>: 보고서 탭에서 수임계약서·위임장을 「✍ 이음챗으로 서명 받기」로 보내면, 고객 휴대폰에는 「서명하기」 카드가, 세무사님 화면에는 그 글 아래 작은 줄이 붙습니다 — 서명 전에는 「요청 거두기」, 서명 뒤에는 「서명본 열기」(차례는 <a href="#help-esign">✍ 계약서·위임장 서명 받기</a>).</li>
-        <li><b>고객 화면</b>: 대화방 「더보기」 안 「고객화면」을 누르면 그 고객 휴대폰에 보이는 모양(휴대폰 폭·색·말풍선·서명 카드·파일 「열기」) 그대로 봅니다. 세무사님께만 보이는 줄(사건 꼬리표 등)은 빠지고, 보기만 하므로 쓰기·파일 보내기는 잠깁니다. 「넥스화면」으로 돌아옵니다.</li>
-        <li><b>대화방 단추</b>(12-17): 「사건생성」(사건이 이어지지 않은 방만)·「서류요청」·「대답초안」·「새창」·「고객화면」·「예약잡기」·「확인끊기」·「새로고침」·「방삭제」가 이 차례로 한 줄에 놓이고, 창이 좁아 줄에 다 들어가지 않으면 뒤에서부터 「더보기」 안으로 들어갑니다(다 들어가면 「더보기」는 보이지 않음). 「새로고침」은 거의 쓸 일이 없습니다 — 새 글은 저절로 들어오고, 인터넷이 끊겼다 이어졌거나 다른 화면에서 바꾼 사건·번호를 곧바로 보실 때만 누르십시오. 「새창」으로 연 창에는 대화와 이 단추들만 남고 맨 위 줄·메뉴·목록은 숨습니다.</li>
+        <li><b>고객 화면</b>: 대화방 「⋯」(더보기) 안 「고객화면」을 누르면 그 고객 휴대폰에 보이는 모양(휴대폰 폭·색·말풍선·서명 카드·파일 「열기」) 그대로 봅니다. 세무사님께만 보이는 줄(사건 꼬리표 등)은 빠지고, 보기만 하므로 쓰기·파일 보내기는 잠깁니다. 「넥스화면」으로 돌아옵니다.</li>
+        <li><b>대화방 단추</b>(12-17): 「사건생성」(사건이 이어지지 않은 방만)·「서류요청」·「대답초안」·「새창」·「고객화면」·「예약잡기」·「확인끊기」·「새로고침」·「방삭제」가 이 차례로 한 줄에 놓이고, 창이 좁아 줄에 다 들어가지 않으면 뒤에서부터 「⋯」(더보기) 안으로 들어갑니다(다 들어가면 「⋯」(더보기)는 보이지 않음). 「⋯」(더보기)는 마우스를 올리면 저절로 펼쳐지고, 휴대폰·태블릿에서는 누르면 펼쳐집니다. 「새로고침」은 거의 쓸 일이 없습니다 — 새 글은 저절로 들어오고, 인터넷이 끊겼다 이어졌거나 다른 화면에서 바꾼 사건·번호를 곧바로 보실 때만 누르십시오. 「새창」으로 연 창에는 대화와 이 단추들만 남고 맨 위 줄·메뉴·목록은 숨습니다.</li>
         <li>「QR」은 마주 앉은 고객이 휴대폰으로 찍어 들어오게 합니다(열려 있는 동안 단추가 「QR감추기」로 바뀌고, 그것을 누르면 닫힙니다).</li>
       </ul>
     </section>
