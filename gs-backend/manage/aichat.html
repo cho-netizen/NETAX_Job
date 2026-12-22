@@ -736,7 +736,10 @@
   var nxAiPvFolder = null;              // 사건 자료 칸이 보고 있는 폴더 {folderId, path}
   var nxAiConvFolderId = null;          // _AI대화기록 폴더 — 사건 없는 대화의 업로드 위치
 
-  function nxAiBlankConv_(){ return { id: null, sourceFileId: '', title: '', caseId: '', caseName: '', caseFolderId: '', casePath: null, messages: [], browsed: [] }; } // browsed: [2026.11.04] 이 대화에서 열람한 계산기 분야(다음 요청에도 계산기가 열려 있게)
+  function nxAiBlankConv_(){ return { id: null, sourceFileId: '', title: '', caseId: '', caseName: '', caseFolderId: '', casePath: null, messages: [], browsed: [], roomPid: '', roomName: '' }; }
+  // [2026-12-22 왼쪽 위아래] 대화 열쇠 — 사건 대화 = 사건 번호 · 사람 대화(사건 없는 이음챗 방) = 'p:' + 방 번호 · 일반 대화 = ''
+  //  세무사님 「어느 경우든 넥스창은 연결되어야 한다」 — 사건 없는 방은 그분 「사람 대화」로(사건이 생기면 그 사건 대화에 이어 붙음, 서버 ai_conv_unify pid)
+  function nxAiKey_(c){ return c ? (c.caseId ? String(c.caseId) : (c.roomPid ? 'p:' + c.roomPid : '')) : ''; } // browsed: [2026.11.04] 이 대화에서 열람한 계산기 분야(다음 요청에도 계산기가 열려 있게)
   function nxAiEl_(id){ return document.getElementById(id); }
   function nxAiApplyPvPos_(){
     var root = nxAiEl_('nxAi');
@@ -952,23 +955,23 @@
     if (!body) return;
     var q = (nxAiEl_('nxAiListSearch').value || '').trim();
     var seen = {}, items = [], old = [];
-    nxAiConvList.forEach(function(c){ var k = c.caseId || ''; if (seen[k]) return; seen[k] = 1; items.push({ c: c, at: c.updatedAt || '' }); });
+    nxAiConvList.forEach(function(c){ var k = nxAiKey_(c); if (seen[k]) return; seen[k] = 1; items.push({ c: c, at: c.updatedAt || '' }); });
     nxAiWorkList.forEach(function(w){
       if (w.caseId && !w.notCase){ if (!seen[w.caseId]){ seen[w.caseId] = 1; items.push({ c: { id: '', caseId: w.caseId, caseName: w.caseName || w.folderName, title: 'work 대화', updatedAt: w.updatedAt }, at: w.updatedAt || '', work: true }); } }
       else old.push(w);
     });
     if (!seen['']) items.push({ c: { id: '', caseId: '', caseName: '', title: '일반 대화' }, at: '' });
     // [2026-12-03] 화면을 따라 막 연 사건 대화는 아직 저장 전이라 목록에 없어 어디로 갔는지 안 보였다 — 지금 대화 줄을 맨 위에 넣는다
-    var curK = (nxAiConv && nxAiConv.caseId) || '';
-    if (curK && !seen[curK]){ seen[curK] = 1; items.push({ c: { id: '', caseId: curK, caseName: nxAiConv.caseName || '', title: '새 대화', updatedAt: '' }, at: '9' }); }
-    var hay = function(it){ return [it.c.title, it.c.caseName].join(' '); };
+    var curK = nxAiKey_(nxAiConv);
+    if (curK && !seen[curK]){ seen[curK] = 1; items.push({ c: { id: '', caseId: nxAiConv.caseId || '', caseName: nxAiConv.caseName || '', roomPid: nxAiConv.caseId ? '' : (nxAiConv.roomPid || ''), roomName: nxAiConv.roomName || '', title: '새 대화', updatedAt: '' }, at: '9' }); }
+    var hay = function(it){ return [it.c.title, it.c.caseName, it.c.roomName].join(' '); };
     if (q){ items = items.filter(function(it){ return hay(it).indexOf(q) !== -1; }); old = old.filter(function(w){ return [w.caseName, w.folderName].join(' ').indexOf(q) !== -1; }); }
     // [2026.11.01 화면구조 개편 ④] 시험 대화(「가상」으로 시작)는 기본으로 숨김 — 지금 열린 대화는 늘 보임
     var t = typeof nxIsTestName_ === 'function' ? nxIsTestName_ : function(){ return false; };
     var isTest = function(it){ return t(it.c.title) || t(it.c.caseName); };
     if (typeof nxTestToggleSync_ === 'function') nxTestToggleSync_('ai', items.filter(isTest).length);
-    if (!(typeof nxShowTest_ === 'function' && nxShowTest_())) items = items.filter(function(it){ return !isTest(it) || (it.c.caseId || '') === (nxAiConv.caseId || ''); });
-    items.sort(function(a, b){ return (a.c.caseId ? 1 : 0) - (b.c.caseId ? 1 : 0) || String(b.at).localeCompare(String(a.at)); }); // 일반 대화가 맨 위
+    if (!(typeof nxShowTest_ === 'function' && nxShowTest_())) items = items.filter(function(it){ return !isTest(it) || nxAiKey_(it.c) === nxAiKey_(nxAiConv); });
+    items.sort(function(a, b){ return (nxAiKey_(a.c) ? 1 : 0) - (nxAiKey_(b.c) ? 1 : 0) || String(b.at).localeCompare(String(a.at)); }); // 일반 대화가 맨 위
     if (nxAiListState === 'loading' && !nxAiConvList.length){ body.innerHTML = '<div class="nxai-muted">대화 목록을 불러오는 중…</div>'; return; }
     if (nxAiListState === 'error' && !nxAiConvList.length){
       body.innerHTML = '<div class="nxai-muted">대화 목록을 불러오지 못했습니다. <a href="#" id="nxAiListRetry">다시 시도</a></div>';
@@ -978,10 +981,11 @@
     body.innerHTML = '';
     items.forEach(function(it){
       var c = it.c, row = document.createElement('div');
-      row.className = 'nxai-conv' + ((c.caseId || '') === (nxAiConv.caseId || '') ? ' on' : '');
-      row.innerHTML = '<span class="t">' + (it.work ? '<span class="nxai-badge" title="work에서 하던 대화 — 누르면 이 사건 대화에 이어 붙여 엽니다">work</span>' : '') + nxAiEsc_(c.caseId ? (c.caseName || '사건') : '💬 일반 대화') + '</span>'
-        + '<span class="m"><span>' + nxAiEsc_(c.caseId ? (c.title || '') : '사건 없는 대화') + '</span><span>' + nxAiEsc_(nxAiFmtTime_(c.updatedAt)) + '</span></span>';
-      row.addEventListener('click', function(){ nxAiPickCase_(c.caseId ? { id: c.caseId, 사건명: c.caseName } : null); });
+      var person = !c.caseId && c.roomPid;
+      row.className = 'nxai-conv' + (nxAiKey_(c) === nxAiKey_(nxAiConv) ? ' on' : '');
+      row.innerHTML = '<span class="t">' + (it.work ? '<span class="nxai-badge" title="work에서 하던 대화 — 누르면 이 사건 대화에 이어 붙여 엽니다">work</span>' : '') + nxAiEsc_(c.caseId ? (c.caseName || '사건') : person ? '👤 ' + (c.roomName || '고객') + ' 님' : '💬 일반 대화') + '</span>'
+        + '<span class="m"><span>' + nxAiEsc_(c.caseId ? (c.title || '') : person ? '사건 없음 · 이음챗' : '사건 없는 대화') + '</span><span>' + nxAiEsc_(nxAiFmtTime_(c.updatedAt)) + '</span></span>';
+      row.addEventListener('click', function(){ if (person){ nxAiEl_('nxAiCaseOverlay').hidden = true; nxAiGoConv_('p:' + c.roomPid, { name: c.roomName }); return; } nxAiPickCase_(c.caseId ? { id: c.caseId, 사건명: c.caseName } : null); });
       if (c.id) row.addEventListener('contextmenu', function(e){
         e.preventDefault();
         nxAiShowMenu_(e.clientX, e.clientY, [{ label: '✏️ 제목 바꾸기', action: function(){ nxAiRenameConv_(c.id, c.title); } }, { label: '🗑 대화 삭제(휴지통)', action: function(){ nxAiDeleteConv_(c.id); } }]);
@@ -1123,23 +1127,29 @@
   }
   function nxAiGoConv_(caseId, c){
     caseId = caseId || '';
-    if ((nxAiConv.caseId || '') === caseId && (nxAiConv.id || nxAiConv.messages.length || nxAiConv._resolved)) return Promise.resolve(true); // 빈 대화면 그 사건(일반) 대화가 이미 있는지 한 번 찾아본다
+    var c0 = c, key = caseId, pid = /^p:/.test(caseId) ? caseId.slice(2) : '';
+    if (pid){ caseId = ''; c = null; }
+    if (nxAiKey_(nxAiConv) === key && (nxAiConv.id || nxAiConv.messages.length || nxAiConv._resolved)) return Promise.resolve(true); // 빈 대화면 그 사건(일반) 대화가 이미 있는지 한 번 찾아본다
     if (!nxAiCanLeave_() || nxAiGoBusy_) return Promise.resolve(false); // [2026-12-08] 답하는 중이어도 간다 — 무료 확인(제미니) 단계만 기다림
     nxAiGoBusy_ = true;
     var rowP = caseId && !c ? nxAiCaseRow_(caseId) : Promise.resolve(c || null);
     return nxAiLeaveOk_().then(function(ok){
       if (!ok) return false;
       nxAiPark_();
-      var bgE = nxAiBgByCase_(caseId);
+      var bgE = pid ? null : nxAiBgByCase_(caseId);
       if (bgE) return nxAiBgRestore_(bgE).then(function(){ return true; });
       return Promise.all([rowP, nxAiListState === 'ok' ? null : nxAiLoadConvListOnly_()]).then(function(r){
         var row = r[0] || {};
         var name = row.사건명 || row.고객명 || '', folder = row.폴더ID || '';
-        var mine = nxAiConvList.filter(function(x){ return (x.caseId || '') === caseId; });
+        var mine = nxAiConvList.filter(function(x){ return nxAiKey_(x) === key; });
         var works = caseId ? nxAiWorkList.filter(function(w){ return w.caseId === caseId; }) : [];
+        // [2026-12-22] 사람 대화 — 이 사건이 지금 열린 이음챗 방의 사건이면, 그 방의 사람 대화(사건 생기기 전 이야기)를 이 사건 대화에 이어 붙인다
+        var roomPid = pid || (caseId && typeof window.ecCurPid_ === 'function' && typeof window.ecScreenCaseId_ === 'function' && window.ecScreenCaseId_() === caseId ? (window.ecCurPid_() || '') : '');
+        var personOld = (!pid && roomPid) ? nxAiConvList.filter(function(x){ return !x.caseId && x.roomPid === roomPid; }) : [];
+        var roomName = pid ? ((typeof window.ecPidName_ === 'function' && window.ecPidName_(pid)) || (c0 && c0.name) || '') : '';
         if (nxAiListState === 'idle') nxAiLoadConvList_(true); // work 기록 목록은 뒤에서(드라이브 검색이 느림) — 다음에 열 때 이어 붙임
-        var idP = (mine.length > 1 || works.length)
-          ? callGas('ai_conv_unify', { caseId: caseId, caseName: name, caseFolderId: folder }).then(function(u){
+        var idP = (mine.length > 1 || works.length || personOld.length)
+          ? callGas('ai_conv_unify', { caseId: caseId, caseName: name, caseFolderId: folder, pid: roomPid, roomName: roomName }).then(function(u){
               if (!u || u.error) throw new Error((u && u.error) || '대화를 하나로 잇지 못함');
               nxAiWorkList = nxAiWorkList.filter(function(w){ return w.caseId !== caseId; });
               return nxAiLoadConvListOnly_().then(function(){ return u.id; });
@@ -1147,17 +1157,17 @@
           : Promise.resolve(mine.length ? mine[0].id : '');
         return idP.then(function(id){
           if (id) return Promise.resolve(nxAiOpenConv_(id)).then(function(x){ return x !== false; });
-          nxAiConv = Object.assign(nxAiBlankConv_(), caseId ? { caseId: caseId, caseName: name, caseFolderId: folder } : {}, { _resolved: true });
+          nxAiConv = Object.assign(nxAiBlankConv_(), caseId ? { caseId: caseId, caseName: name, caseFolderId: folder } : pid ? { roomPid: pid, roomName: roomName } : {}, { _resolved: true });
           nxAiRenderConversation_(); nxAiRenderConvList_(); nxAiRefreshCaseUi_(); nxAiPvSyncCase_(row.id ? row : undefined);
           return true;
         });
       });
-    }).then(function(x){ nxAiGoBusy_ = false; if (x) nxAiTellScreen_(caseId); return x; }, function(e){ nxAiGoBusy_ = false; nxAiToast_('넥스 대화를 열지 못했습니다: ' + nxErrText_(e)); return false; });
+    }).then(function(x){ nxAiGoBusy_ = false; if (x) nxAiTellScreen_(key); return x; }, function(e){ nxAiGoBusy_ = false; nxAiToast_('넥스 대화를 열지 못했습니다: ' + nxErrText_(e)); return false; });
   }
   // 사건 고르기(🔗 표시·대화 목록) — 옆 창이면 그 사건 화면(개요)으로 가서 화면·대화가 같은 사건을 보게, 넓은 넥스 화면이면 대화만 바꾼다
   function nxAiPickCase_(c){
     nxAiEl_('nxAiCaseOverlay').hidden = true;
-    var eum = nxAiMode === 'side' && nxAiEumShown_(); // [2026-12-03] 왼쪽이 이음챗이면 화면을 바꾸지 않고 그 고객 방으로(nxAiTellScreen_)
+    var eum = nxAiMode === 'side' && (nxAiEumShown_() || (!!c && typeof window.nxSplitOn_ === 'function' && window.nxSplitOn_())); // [2026-12-03] 왼쪽이 이음챗이면 화면을 바꾸지 않고 그 고객 방으로(nxAiTellScreen_) · [2026-12-22] 나눈 화면은 사건 목록 카드(nxSplitFromNex_)
     if (c && nxAiMode === 'side' && !eum && typeof goToCaseHandling_ === 'function') goToCaseHandling_(c.id);
     if (!c && nxAiMode === 'side' && !eum && typeof goToView_ === 'function') goToView_('dashboard');
     return nxAiGoConv_(c ? c.id : '', c || null);
@@ -1198,7 +1208,7 @@
     }
     var convAtSave = nxAiConv;
     return callGas('ai_conv_save', { conversation: {
-      id: convAtSave.id, title: convAtSave.title, caseId: convAtSave.caseId, caseName: convAtSave.caseName,
+      id: convAtSave.id, title: convAtSave.title, caseId: convAtSave.caseId, caseName: convAtSave.caseName, roomPid: convAtSave.roomPid || '', roomName: convAtSave.roomName || '',
       caseFolderId: convAtSave.caseFolderId, casePath: convAtSave.casePath, sourceFileId: convAtSave.sourceFileId || '', messages: convAtSave.messages.slice(-NXAI_MAX_MESSAGES),
       browsed: convAtSave.browsed || [], // [2026.11.04 전용택 — 넥스 암산 원인] 열람한 계산기 분야를 대화와 함께 저장
       baseUpdatedAt: convAtSave.updatedAt || '' // [2026.11.13 PC 여러 창 ④] 이 창이 마지막으로 불러오거나 저장한 시각 — 서버가 그 뒤 다른 창이 저장했으면 덮어쓰지 않는다
@@ -1209,7 +1219,7 @@
       convAtSave.id = res.id;
       convAtSave.updatedAt = res.updatedAt; // [2026.11.13 ④] 다음 저장의 기준 시각
       var existing = nxAiConvList.find(function(c){ return c.id === res.id; });
-      var meta = { id: res.id, sourceFileId: convAtSave.sourceFileId || '', title: convAtSave.title, caseId: convAtSave.caseId, caseName: convAtSave.caseName, caseFolderId: convAtSave.caseFolderId, updatedAt: res.updatedAt, count: convAtSave.messages.length };
+      var meta = { id: res.id, sourceFileId: convAtSave.sourceFileId || '', title: convAtSave.title, caseId: convAtSave.caseId, caseName: convAtSave.caseName, caseFolderId: convAtSave.caseFolderId, roomPid: convAtSave.caseId ? '' : (convAtSave.roomPid || ''), roomName: convAtSave.caseId ? '' : (convAtSave.roomName || ''), updatedAt: res.updatedAt, count: convAtSave.messages.length };
       if (existing) Object.assign(existing, meta); else nxAiConvList.unshift(meta);
       nxAiConvList.sort(function(a, b){ return String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')); });
       nxAiRenderConvList_();
@@ -1270,7 +1280,7 @@
       // [2026.11.03 전수조사 다시] 목록에서 바로 빼고 서버엔 보낼 함으로 뒤에서 — 실패하면 목록에 되살린다
       var before = nxAiConvList.slice();
       nxAiConvList = nxAiConvList.filter(function(c){ return c.id !== id; });
-      if (nxAiConv.id === id){ nxAiConv = Object.assign(nxAiBlankConv_(), { caseId: nxAiConv.caseId, caseName: nxAiConv.caseName, caseFolderId: nxAiConv.caseFolderId, _resolved: true }); nxAiRenderConversation_(); nxAiRefreshCaseUi_(); } // [2026.11.14] 지운 뒤에도 같은 사건(일반) 대화 자리
+      if (nxAiConv.id === id){ nxAiConv = Object.assign(nxAiBlankConv_(), { caseId: nxAiConv.caseId, caseName: nxAiConv.caseName, caseFolderId: nxAiConv.caseFolderId, roomPid: nxAiConv.roomPid || '', roomName: nxAiConv.roomName || '', _resolved: true }); nxAiRenderConversation_(); nxAiRefreshCaseUi_(); } // [2026.11.14] 지운 뒤에도 같은 사건(일반) 대화 자리
       nxAiRenderConvList_();
       nxSaveLater_('ai_conv_delete', { id: id }, { key: 'aiconv_' + id, label: '대화 삭제', onFail: function(){ nxAiConvList = before; nxAiRenderConvList_(); },
         redo: function(){ nxAiConvList = nxAiConvList.filter(function(c){ return c.id !== id; }); nxAiRenderConvList_(); } });
@@ -1352,7 +1362,7 @@
   }
   function nxAiRefreshCaseUi_(){
     var chip = nxAiEl_('nxAiCaseChip');
-    chip.textContent = nxAiConv.caseId ? ('🔗 ' + (nxAiConv.caseName || '사건')) : '💬 일반 대화'; // [2026.11.14] 지금 대화가 어느 사건 대화인지(없으면 일반) — 누르면 사건 고르기
+    chip.textContent = nxAiConv.caseId ? ('🔗 ' + (nxAiConv.caseName || '사건')) : nxAiConv.roomPid ? ('👤 ' + (nxAiConv.roomName || '고객') + ' 님 · 사건 없음') : '💬 일반 대화'; // [2026.11.14] 지금 대화가 어느 사건 대화인지(없으면 일반) — 누르면 사건 고르기
     chip.classList.toggle('linked', !!nxAiConv.caseName);
     nxAiRefreshTitle_();
     if (typeof nxCoverBandSync_ === 'function') try { nxCoverBandSync_(); } catch (e) {} // [2026.11.27 플립 보완 G3] 커버화면 맨 위 「지금 사건」 띠
@@ -1363,6 +1373,22 @@
   //  · 지금 대화가 비어 있으면 → 그 사건에 바로 연결
   //  · 다른 사건(또는 사건 없는) 대화를 하던 중이면 → 그 사건의 가장 최근 대화로 바꾸고, 없으면 그 사건의 새 대화
   //    (하던 대화는 목록에 저장돼 있다). 답변을 받는 중에는 바꾸지 않는다.
+  // [2026-12-22] 위 칸(메뉴로 고른 화면)의 사건 — 왼쪽 위아래로 나눈 화면에서 script.html이 이음챗 방을 맞출 때 쓴다(이음챗은 보지 않음)
+  window.nxTopCaseId_ = function(){ var v = document.querySelector('#centerWork > .view.active'); if (v && v.id === 'view-eumchat') return ''; var r = nxAiScreenCaseId_(); return r == null ? '' : r; };
+  // 화면이 가리키는 넥스 대화 열쇠 — 사건 번호 / 'p:'+방 번호(사건 없는 이음챗 방) / ''(일반) / null(모름 — 그대로 둠)
+  function nxAiScreenKey_(){
+    var split = typeof window.nxSplitOn_ === 'function' && window.nxSplitOn_();
+    var pidNow = function(){ return typeof window.ecCurPid_ === 'function' ? (window.ecCurPid_() || '') : ''; };
+    if (split){
+      // 위 칸이 「사건 없음」 띠(방에 이어진 사건이 없음) — 그분 사람 대화(띠 뒤에 남은 앞 화면 사건은 보지 않음)
+      if (document.body.classList.contains('nx-split-locked') && document.body.classList.contains('nx-top-band')) return pidNow() ? 'p:' + pidNow() : null;
+      var t = window.nxTopCaseId_();
+      return t ? t : null; // 사건 없는 화면(오늘·수금 등) — 넥스 대화 그대로
+    }
+    var sc = nxAiScreenCaseId_();
+    if (sc === '' && nxAiEumShown_() && pidNow()) return 'p:' + pidNow(); // 이음챗 방이 사건과 안 이어짐 — 일반 대화 대신 그분 사람 대화
+    return sc;
+  }
   function nxAiScreenCaseId_(){
     // [2026.11.13 세무사님 "사건목록에서 처리한 사건을 클릭하면 … 왜 채팅은 가져오지 않는가?"] 왼쪽 메뉴의 불은 사건 화면이면 늘 「사건 작업」에 켜져 있어,
     //  사건 목록을 보고 있어도 "사건 작업 화면"으로 읽고 거기서 고른 사건(없음)을 찾았다 — 그래서 사건 목록에서 사건을 눌러도 넥스 창이 따라가지 않았다.
@@ -1405,7 +1431,10 @@
   var nxAiFromScreen_ = false;
   function nxAiEumShown_(){ var v = document.querySelector('#centerWork > .view.active'); return !!(v && v.id === 'view-eumchat'); }
   function nxAiTellScreen_(caseId){
-    if (nxAiFromScreen_ || nxAiMode !== 'side' || !nxAiEumShown_() || typeof window.ecShowCase_ !== 'function') return;
+    if (nxAiFromScreen_ || nxAiMode !== 'side') return;
+    if (typeof window.nxSplitOn_ === 'function' && window.nxSplitOn_()){ try { window.nxSplitFromNex_(caseId || ''); } catch (e) {} return; } // [2026-12-22] 나눈 화면 — 위 칸 사건 목록 카드(㉠)·아래 칸 그 고객 방
+    if (/^p:/.test(caseId || '')){ if (nxAiEumShown_() && typeof window.ecOpenPid_ === 'function') window.ecOpenPid_(caseId.slice(2)); return; }
+    if (!nxAiEumShown_() || typeof window.ecShowCase_ !== 'function') return;
     if ((nxAiScreenCaseId_() || '') === (caseId || '')) return;
     try { window.ecShowCase_(caseId || ''); } catch (e) {}
   }
@@ -1455,17 +1484,17 @@
     if (window.nxCover) return;
     if (typeof nxAiCaseProcBusy_ === 'function' && nxAiCaseProcBusy_()){
       // [2026-12-17] 사건처리가 도는 동안은 대화를 바꾸지 않는다 — 화면 사건이 다르면 까닭을 한 번 알림(끝나면 저절로 따라감)
-      var bs = nxAiScreenCaseId_();
-      if (bs !== null && (bs || '') !== (nxAiConv.caseId || '') && nxAiWhyShown_ !== 'busy:' + bs){ nxAiWhyShown_ = 'busy:' + bs; nxAiToast_('넥스가 사건처리를 하는 중이라 대화를 그대로 둡니다 — 끝나면 지금 화면의 사건 대화로 따라갑니다.'); }
+      var bs = nxAiScreenKey_();
+      if (bs !== null && (bs || '') !== nxAiKey_(nxAiConv) && nxAiWhyShown_ !== 'busy:' + bs){ nxAiWhyShown_ = 'busy:' + bs; nxAiToast_('넥스가 사건처리를 하는 중이라 대화를 그대로 둡니다 — 끝나면 지금 화면의 사건 대화로 따라갑니다.'); }
       return;
     }
     // [2026.10.14 긴급수정] 로그인 전에는 하지 않는다(로그인 창을 덮던 사고)
     var tok = null; try { tok = sessionStorage.getItem('nxManageSessionToken'); } catch (e) {}
     if (!tok) return;
-    var sc = nxAiScreenCaseId_();
+    var sc = nxAiScreenKey_();
     if (sc === null) return; // [2026-12-17] 화면이 「모름」 — 지금 대화 그대로
     var caseId = sc || '';
-    if (caseId === (nxAiConv.caseId || '') && (nxAiConv.id || nxAiConv.messages.length || nxAiConv._resolved)){ nxAiPickScreen_ = undefined; return; }
+    if (caseId === nxAiKey_(nxAiConv) && (nxAiConv.id || nxAiConv.messages.length || nxAiConv._resolved)){ nxAiPickScreen_ = undefined; return; }
     // [2026-12-17 세무사님 「왜 이음챗과 넥스창 자동연결이 자꾸 끊기나?」] 「골라 주세요」 단추가 남아 있으면 전에는 고르실 때까지 따라가기가 통째로 멈췄다 —
     //  단추가 뜰 때의 화면 사건을 기억해 두고, 화면이 그대로면 기다리고, 세무사님이 다른 방·사건으로 옮기시면 따라간다(단추는 그 대화에 남아 돌아오면 그대로 누를 수 있음)
     if (nxAiWaitingPick_()){
@@ -3668,6 +3697,7 @@
       voiceTalk: !!(window.nxCover && typeof nxAiTalkMode_ === 'function' && nxAiTalkMode_() === 'voice'), // [2026.11.27 플립 보완 G5] 첫 단락을 소리로 읽을 결론으로(Code.js [소리 답])
       currentPath: nxAiCurrentPath_(),
       linkedCase: nxAiConv.caseId ? { id: nxAiConv.caseId, name: nxAiConv.caseName } : null,
+      linkedPerson: (!nxAiConv.caseId && nxAiConv.roomPid) ? { pid: nxAiConv.roomPid, name: nxAiConv.roomName || '' } : null, // [2026-12-22] 사건 없는 이음챗 방의 사람 대화 — 서버가 그 방 사정(eumNexPersonHint_)을 붙인다
       browsedCategories: (nxAiConv.browsed || []).slice(0, 10), // [2026.11.04] 이 대화에서 이미 열람한 계산기 분야 — 서버가 그 분야 계산기를 바로 연다(열람 기록은 대화 글자에 남지 않으므로)
       openFile: nxAiOpenFileContext_(),
       attachedItems: [],

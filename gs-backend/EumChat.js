@@ -712,7 +712,7 @@ function eumAdmRooms_() {
 function eumAdmMsg_(m) { return { id: m.mid, at: Number(m.때), who: m.누가, text: String(m.글 || ''), files: eumJson_(m.파일, []).map(function (f) { if (f && f.nm) { f.was = String(f.name || ''); f.name = String(f.nm); } return f; }), caseId: String(m.사건ID || ''), mark: String(m.표시 || '').replace(/\|hid/g, ''), hid: eumHid_(m) ? 1 : undefined }; }
 function eumAdmRoom_(b) {
   var r = eumAdmRoomCore_(b); if (!r || !r.success) return r;
-  if (r.unreadWas > 0) eumAdmSeen_(b);
+  if (r.unreadWas > 0 && !b.noSeen) eumAdmSeen_(b); // [2026-12-22 왼쪽 위아래 ㉣] 이음챗이 늘 아래 칸에 떠 있으므로 화면이 「세무사님이 보고 계시지 않음」(창이 뒤·2분 넘게 손을 안 댐)이라 하면 안 읽음을 걷지 않는다
   r.consultFolderId = (function () { try { return getConsultSharedFolder_().getId(); } catch (e) { return ''; } })();
   return r;
 }

@@ -245,6 +245,19 @@ function eumNexCaseHint_(caseId) {
     + (everRead ? (fresh ? ' · 네가 지난번 읽은 뒤 새 글 ' + fresh + '개' : ' · 지난번 읽은 뒤 새 글 없음') : ' · 아직 읽지 않음')
     + '. 일을 시작할 때와 새 글이 있을 때 job_lookup kind=eumchat caseId=' + caseId + '로 읽고, 고객이 말한 사실(취득일·금액·세대·출국 등)은 case_ledger do=set에 from=eum·quote=고객 글 그대로(4자 이상)로 넣는다(고객 진술 — 잠정, 받을 서류로 확인).';
 }
+// [2026-12-22 왼쪽 위아래 — 세무사님 「사건이 없거나 이음챗이 없으면 그 창을 최소한으로 하여 1줄로 왜 없는지 알려주면 되지 않나?」·「어느 경우든 넥스창은 연결되어야 한다」]
+//  사건 없는 방(새 문의·이을 사건 없음)의 넥스 「사람 대화」 — 그분이 누구인지·대화가 얼마나 있는지·받아 둔 파일 자리를 한 줄로(0원)
+function eumNexPersonHint_(pid) {
+  pid = String(pid || ''); if (!pid) return '';
+  var R = eumRows_(EUM_R_, EUM_RH_), r = R.rows.filter(function (x) { return x.pid === pid; })[0]; if (!r) return '';
+  var all = eumCases_(), cs = r.고객ID ? eumCasesOf_(r.고객ID, all) : { own: [] };
+  var M = eumRows_(EUM_M_, EUM_MH_), n = 0, cn = 0, last = null;
+  M.rows.forEach(function (m) { if (m.pid !== pid || eumHid_(m)) return; n++; if (m.누가 === 'c') cn++; if (!last || Number(m.때) > Number(last.때)) last = m; });
+  var nm = String(r.이름 || '이름 없음');
+  return '[이 대화의 이음챗 고객] 「' + nm + '」 님 대화방(pid ' + pid + ') — ' + (!r.고객ID ? '고객관리와 이어지지 않은 새 문의 방' : '고객관리 고객(고객ID ' + r.고객ID + ')·진행 사건 ' + cs.own.length + '건')
+    + ' · 글 ' + n + '개(고객 ' + cn + ')' + (last ? ' · 마지막 ' + eumHm_(last.때) + '(' + (last.누가 === 'c' ? '고객' : '세무사님') + ')' : '')
+    + '. 아직 이 대화와 이어진 사건이 없다 — 이 분 일은 job_lookup kind=eumchat pid=' + pid + '로 대화 원문·받은 파일(「1 상담사건/이음챗/' + nm + '_…」에 받아 둠)을 읽고 답한다. 사건을 만들자고 하시면 세무사님이 방 위 「사건 만들기」로 만드신다 — 그러면 이 대화는 그 사건 대화 앞에 저절로 이어진다.';
+}
 // [2026-12-02 세무사님 「권장대로 고치고 커푸배하라」] 장부 근거 「이음챗 고객 글」 — 넥스가 적은 문구가 이 사건 고객의 이음챗 글에 그대로 있는지(GAS·0원). CaseLedger.js ledgerNexGate_가 부른다.
 function eumQuoteCheck_(caseId, quote) {
   var q = String(quote || '').replace(/\s+/g, '');

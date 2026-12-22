@@ -298,11 +298,12 @@
       ecEl_('ecQr').addEventListener('click', ecShowQr_);
       ecEl_('ecBack').addEventListener('click', function(){ ecEl_('ecWrap').classList.remove('open'); });
       (function(){ // [2026.12.03] 왼쪽 고객 목록 숨기기·다시 열기(이 기기에 기억)
-        var b = ecEl_('ecListFold'), K = 'ecListHidden';
+        var b = ecEl_('ecListFold'), Kfn = function(){ return document.body.classList.contains('nx-split') ? 'ecListHiddenSplit' : 'ecListHidden'; }; // [2026-12-22 ㉢] 왼쪽 위아래로 나눈 화면은 아래 칸이 좁아 처음엔 고객 목록을 숨김(따로 기억)
         var set = function(h){ ecEl_('ecWrap').classList.toggle('list-hidden', h); b.textContent = h ? '»' : '«'; b.title = h ? '고객 목록 열기' : '고객 목록 숨기기'; var ph = ecEl_('ecTop').querySelector('span.ph'); if (ph) ph.textContent = h ? '머리줄 「»」를 눌러 고객 목록을 열고 고객을 고르세요.' : '왼쪽에서 고객을 고르세요.'; try { localStorage.setItem(K, h ? '1' : '0'); } catch (e) {} };
-        var saved = false; try { saved = localStorage.getItem(K) === '1'; } catch (e) {}
-        set(saved);
-        b.addEventListener('click', function(){ set(!ecEl_('ecWrap').classList.contains('list-hidden')); });
+        var load = function(){ var K = Kfn(), v = null; try { v = localStorage.getItem(K); } catch (e) {} return v === null ? K === 'ecListHiddenSplit' : v === '1'; };
+        set(load());
+        EC_.setFold = set; window.ecFoldReapply_ = function(){ set(load()); };
+        b.addEventListener('click', function(){ var h = !ecEl_('ecWrap').classList.contains('list-hidden'); set(h); try { localStorage.setItem(Kfn(), h ? '1' : '0'); } catch (e) {} });
         try { var hd = document.querySelector('#view-eumchat .ec-head'); new ResizeObserver(function(){ if (hd.offsetWidth) ecEl_('view-eumchat').style.setProperty('--ec-hw', hd.offsetWidth + 'px'); }).observe(hd); } catch (e) {}   // [2026-12-17] 목록 접었을 때 대화방 머리가 「QR」 바로 뒤에서 시작하게 — 맨 위 줄 폭을 잼
       })();
       ecEl_('ecBar').addEventListener('submit', function(e){ e.preventDefault(); ecSend_(); });
@@ -350,7 +351,7 @@
   function ecLive_(){ // 로그인했고, 이음챗 화면이 지금 보이는 때만
     var tok = null; try { tok = sessionStorage.getItem('nxManageSessionToken'); } catch (e) {}
     var v = ecEl_('view-eumchat');
-    return !!(tok && !document.hidden && v && v.offsetParent !== null);
+    return !!(tok && !document.hidden && v && v.offsetParent !== null && !document.body.classList.contains('nx-eum-band')); // [2026-12-22] 나눈 화면에서 아래 칸을 한 줄로 줄여 두면 기다리지 않는다
   }
   function ecWait_(){
     if (EC_.waiting || !ecLive_() || Date.now() < EC_.lightOffUntil) return;
@@ -374,7 +375,7 @@
       ecLc_('rooms', { rooms: r.rooms || [] });
       EC_.rooms = r.rooms || [];
       // 지금 열어 보고 있는 방은 안읽음으로 세지 않는다(고객 글 마무리가 뒤에서 늦게 끝나 안읽음이 다시 붙은 것) — job 서버에 뒤에서 걷기
-      var open = EC_.pid && ecEl_('ecWrap').classList.contains('open') || (EC_.pid && !ecEl_('ecWrap').classList.contains('narrow'));
+      var open = (EC_.pid && ecEl_('ecWrap').classList.contains('open') || (EC_.pid && !ecEl_('ecWrap').classList.contains('narrow'))) && ecUserHere_(); // [2026-12-22 ㉣] 화면에 늘 붙어 있어도 세무사님이 앞에 계실 때만 「읽음」
       EC_.rooms.forEach(function(x){ if (open && x.pid === EC_.pid && x.unread){ x.unread = 0; ecAdm_('seen', { pid: x.pid }, true).catch(function(){}); } });
       ecDrawRooms_();
     }).catch(function(e){
@@ -413,7 +414,9 @@
   function ecLoadRoom_(pid, quiet){
     EC_.busy = true;
     if (!quiet && !(EC_.data && EC_.data.room && EC_.data.room.pid === pid)){ var oldR = ecLc_('room_' + pid); if (oldR && oldR.room && oldR.room.pid === pid && Array.isArray(oldR.list)){ EC_.data = oldR; try { ecDrawRoom_(); var l0 = ecEl_('ecList'); l0.scrollTop = l0.scrollHeight; } catch (e) {} } }
-    return ecRead_('room', EC_.hidPid === pid ? { pid: pid, hid: 1 } : { pid: pid }).then(function(r){
+    var here = ecUserHere_(), q = EC_.hidPid === pid ? { pid: pid, hid: 1 } : { pid: pid };
+    if (!here) q.noSeen = 1; // [2026-12-22 ㉣] 자리에 안 계시면 서버도 안읽음을 걷지 않는다(EumChat.js eumAdmRoom_)
+    return ecRead_('room', q).then(function(r){
       EC_.busy = false; if (pid !== EC_.pid) return;
       ecLc_('room_' + pid, r);
       if (!r.consultFolderId) r.consultFolderId = EC_.consultFolderId; else EC_.consultFolderId = r.consultFolderId;
@@ -426,8 +429,10 @@
       if (live.length) r.list = r.list.concat(live).sort(function(a, b){ return a.at - b.at; });
       EC_.data = r; ecDrawRoom_(); if (stick || r.list.length !== had) list.scrollTop = list.scrollHeight;
       ecFbRoom_(pid, r.room && r.room.fb);
-      if (r.unreadWas > 0 && r.fast) ecAdm_('seen', { pid: pid }, true).catch(function(){}); // 작은 서버는 방 줄을 쓰지 않는다 — 안읽음 걷기는 job 서버가 뒤에서
-      var row = EC_.rooms.filter(function(x){ return x.pid === pid; })[0]; if (row && row.unread){ row.unread = 0; ecDrawRooms_(); }
+      if (r.unreadWas > 0 && r.fast && here) ecAdm_('seen', { pid: pid }, true).catch(function(){}); // 작은 서버는 방 줄을 쓰지 않는다 — 안읽음 걷기는 job 서버가 뒤에서
+      var row = EC_.rooms.filter(function(x){ return x.pid === pid; })[0]; if (row && row.unread && here){ row.unread = 0; ecDrawRooms_(); }
+      if (!quiet && typeof window.nxSplitFromRoom_ === 'function'){ if (EC_.fromNexPid === pid) EC_.fromNexPid = ''; else window.nxSplitFromRoom_(); } // [2026-12-22] 방을 고르셨으면 위 칸을 그 사건 카드로(넥스가 연 방은 되돌려 보내지 않음)
+      if (typeof window.nxSplitLayout_ === 'function') window.nxSplitLayout_();
     }).catch(function(e){ EC_.busy = false; if (!quiet) ecEl_('ecList').innerHTML = '<div class="ec-empty">' + ecEsc_(nxErrText_(e)) + '</div>'; });
   }
   function ecCaseName_(id){ return (EC_.data && EC_.data.caseNames && EC_.data.caseNames[id]) || ''; }
@@ -499,11 +504,47 @@
     var room = (EC_.rooms || []).filter(function(r){ return (r.cases || []).some(function(c){ return String(c.id) === cid; }); })[0];
     // [2026-12-17] 보류·완료 사건이거나 다른 역할로 걸린 사건이면 방 목록 줄에 없다 — 그 사건 주 고객의 방으로 찾는다
     if (!room && typeof window.nxAiCaseClient_ === 'function'){ var cl = window.nxAiCaseClient_(cid); if (cl) room = (EC_.rooms || []).filter(function(r){ return String(r.clientId || '') === cl; })[0]; }
-    if (!room){ if (EC_.pid) ecCloseRoom_(); showToast('이 사건 고객은 이음챗 방이 없습니다 — 넥스 대화만 바꿨습니다.', 'info'); return; }
+    if (!room){
+      if (EC_.pid) ecCloseRoom_();
+      // [2026-12-22 왼쪽 위아래] 세무사님 「사건이 없거나 이음챗이 없으면 그 창을 최소한으로 하여 1줄로 왜 없는지 알려주면」 — 알림 대신 아래 칸 회색 한 줄
+      if (typeof window.nxSplitEumNone_ === 'function' && window.nxSplitEumNone_(ecWhyNoRoom_(cid))) return;
+      showToast('이 사건 고객은 이음챗 방이 없습니다 — 넥스 대화만 바꿨습니다.', 'info'); return;
+    }
+    if (typeof window.nxSplitEumOk_ === 'function') window.nxSplitEumOk_();
     ecNxPick_(room.pid, cid); // [2026-12-17] 넥스에서 고른 사건을 그 방에 기억 — 다시 열어도 그 사건으로
     if (room.pid === EC_.pid){ if (EC_.data) ecDrawRoom_(); return; }
+    EC_.fromNexPid = room.pid; // 이 방을 연 것은 위 칸·넥스 쪽 — 방이 열려도 위 칸을 다시 바꾸지 않는다
     ecOpen_(room.pid);
   };
+  // ── [2026-12-22] 왼쪽 위아래로 나눈 화면(script.html NX_SPLIT_)·넥스 사람 대화(aichat.html nxAiKey_)가 쓰는 것 ──
+  var EC_LAST_IN_ = Date.now();
+  ['keydown', 'pointerdown', 'wheel', 'touchstart'].forEach(function(t){ window.addEventListener(t, function(){ EC_LAST_IN_ = Date.now(); }, { capture: true, passive: true }); });
+  // ㉣ 세무사님이 지금 자리에 계신가 — 이 창이 앞에 있고, 화면이 보이고, 2분 안에 손대신 기록이 있을 때만 고객 글을 「읽음」으로 걷는다
+  //  (이음챗이 늘 아래 칸에 붙어 있어 자리를 비우신 사이 들어온 글까지 읽음으로 걷히지 않게)
+  function ecUserHere_(){
+    if (document.hidden || document.body.classList.contains('nx-eum-band')) return false;
+    var f = true; try { f = document.hasFocus(); } catch (e) {}
+    return f && Date.now() - EC_LAST_IN_ < 120000;
+  }
+  window.ecCurPid_ = function(){ return EC_.pid && EC_.data && EC_.data.room && EC_.data.room.pid === EC_.pid ? EC_.pid : ''; };
+  window.ecPidName_ = function(pid){ var r = (EC_.rooms || []).filter(function(x){ return x.pid === pid; })[0] || (EC_.data && EC_.data.room && EC_.data.room.pid === pid ? EC_.data.room : null); return r ? (r.name || '') : ''; };
+  window.ecOpenPid_ = function(pid){ if (!pid || pid === EC_.pid) return; EC_.fromNexPid = pid; ecOpen_(pid); };
+  window.ecShowList_ = function(){ if (EC_.pid) ecCloseRoom_(); if (EC_.setFold) EC_.setFold(false); };
+  // 방에 이어진 사건이 없는 까닭(위 칸 회색 한 줄)
+  window.ecWhyNoCase_ = function(){
+    var d = EC_.data; if (!d || !d.room) return '';
+    var nm = d.room.name || '이 분';
+    return d.room.isNew ? '「' + nm + '」 방은 고객관리와 이어지지 않은 새 문의 방입니다 — 방 위 「사건 만들기」로 이을 수 있습니다'
+      : '「' + nm + '」 님은 맡은 사건이 없습니다(진행·보류·완료 없음 — 취소만 있는 경우 포함) — 방 위 「사건 만들기」로 만들 수 있습니다';
+  };
+  // 사건 고객의 방이 없는 까닭(아래 칸 회색 한 줄) — 그분 방이 없으면 아직 안 들어오셨거나, 고객관리와 안 이어진 같은 이름 새 문의 방으로 따로 있다
+  function ecWhyNoRoom_(cid){
+    var cl = typeof window.nxAiCaseClient_ === 'function' ? window.nxAiCaseClient_(cid) : '';
+    var nm = String(cl || '').replace(/\s*님$/, '');
+    var twin = nm ? (EC_.rooms || []).filter(function(r){ return r.isNew && String(r.name || '').replace(/\s+/g, '') === nm.replace(/\s+/g, ''); })[0] : null;
+    if (twin) return '이 사건 고객의 방이 고객관리와 안 이어진 같은 이름 새 문의 방(「' + twin.name + '」)으로 따로 있습니다 — 그 방 위 단추로 이으면 됩니다';
+    return '이 사건 고객은 이음챗 방이 없습니다 — 아직 들어오지 않으셨거나 휴대폰 번호가 없습니다(맨 위 「방 생성」으로 열 수 있음)';
+  }
   // 「방 삭제」는 대화방 「더보기」 안에 있어 고객 방이 열려 있을 때만 보인다(2026-12-17 맨 위 줄에서 옮김)
   function ecDropSync_(){ var b = ecEl_('ecDropBtn'); if (b) b.disabled = !(EC_.pid && EC_.data && EC_.data.room && EC_.data.room.pid === EC_.pid); }
   function ecDrawRoom_(){
@@ -566,7 +607,7 @@
     Array.prototype.forEach.call(top.querySelectorAll('[data-case]'), function(b){ b.addEventListener('click', function(){
       var cid = b.getAttribute('data-case');
       var cs = (EC_.data && EC_.data.cases) || [];
-      if (cs.length > 1 && ecScreenCaseId_() !== cid){ ecNxPick_(EC_.pid, cid); ecDrawRoom_(); showToast('넥스 옆 창이 「' + (b.textContent || '') + '」 사건 대화로 갑니다.', 'info'); return; }
+      if (cs.length > 1 && ecScreenCaseId_() !== cid){ ecNxPick_(EC_.pid, cid); ecDrawRoom_(); if (window.nxSplitOn_ && window.nxSplitOn_()){ window.nxSplitFromRoom_(); return; } showToast('넥스 옆 창이 「' + (b.textContent || '') + '」 사건 대화로 갑니다.', 'info'); return; }
       if (typeof goToCaseHandling_ === 'function') goToCaseHandling_(cid);
     }); });
     var nb = ecEl_('ecNewBar');

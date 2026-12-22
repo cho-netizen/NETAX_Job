@@ -114,7 +114,9 @@
         var box = listBox.closest('.manage-split-list');
         if (row && box && mode === 'both') { var rb = row.getBoundingClientRect(), bb = box.getBoundingClientRect(); if (rb.top < bb.top || rb.bottom > bb.bottom) box.scrollTop += (rb.top - bb.top) - 8; }
       },
-      refresh: refresh
+      refresh: refresh,
+      cardMode: function(){ if (mode !== 'card') setMode('card', false); detailCol.scrollTop = 0; }, // [2026-12-22 왼쪽 위아래] 이음챗 방·넥스에서 고른 사건은 사건 목록 「카드만」으로(저장은 안 함)
+      listMode: function(){ if (mode !== 'list') setMode('list', false); }
     };
   }
 
@@ -1155,6 +1157,8 @@
   // [2026.09.15 신규] 수금관리 등 다른 화면에서 사건명을 눌러 작업관리로 바로 이동할 때 씀
   // (casehandling.html의 goToCaseHandling_과 같은 패턴).
   var workJumpWidenFilter_ = false;
+  window.wcCardMode_ = function(){ if (wcViews_ && wcViews_.cardMode) wcViews_.cardMode(); };
+  window.wcListMode_ = function(){ if (wcViews_ && wcViews_.listMode) wcViews_.listMode(); };
   function goToWorkManage_(caseId){
     if (typeof goToView_ === 'function') goToView_('workmanage');
     // [2026-11-14 전수조사] 다른 화면(대시보드·처리개요·수금·고객·넥스 창·사건 바꾸기)에서 와도 고치던 카드를 묻지 않고 갈아끼우지 않는다. 같은 사건이면 그대로 보여 준다

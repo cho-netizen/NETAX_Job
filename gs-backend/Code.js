@@ -740,6 +740,9 @@ function ai_convSave(body) {
       caseId: c.caseId || '',
       caseName: c.caseName || '',
       caseFolderId: c.caseFolderId || '',
+      // [2026-12-22 왼쪽 위아래] 사건 없는 이음챗 방의 「사람 대화」 — 방 번호·이름(사건이 생기면 ai_convUnify가 그 사건 대화로 이어 붙인다)
+      roomPid: c.caseId ? '' : String(c.roomPid || ''),
+      roomName: c.caseId ? '' : String(c.roomName || '').slice(0, 40),
       updatedAt: now,
       // [2026.11.04 전용택 — 넥스 암산 원인] 이 대화에서 열람한 계산기 분야 — 다음 요청에도 계산기가 열려 있게 화면이 문맥으로 보낸다
       browsed: (Array.isArray(c.browsed) ? c.browsed : []).map(String).filter(function (k, i, a) { return k && a.indexOf(k) === i; }).slice(0, 10),
@@ -762,7 +765,7 @@ function ai_convSave(body) {
       // 파일이 지워졌거나 접근 불가하면 새로 만든다(목록과 실제 파일이 어긋난 경우 자동 복구)
       fileId = folder.createFile(id + '.json', text, 'application/json').getId();
     }
-    const meta = { id: id, sourceFileId: conv.sourceFileId, sourceSyncedAt: conv.sourceSyncedAt, sourceFileIds: c.sourceFileIds || (prevEntry && prevEntry.sourceFileIds) || [], archived: conv.archived || 0, title: conv.title, caseId: conv.caseId, caseName: conv.caseName, caseFolderId: conv.caseFolderId, updatedAt: now, count: conv.messages.length, fileId: fileId,
+    const meta = { id: id, sourceFileId: conv.sourceFileId, sourceSyncedAt: conv.sourceSyncedAt, sourceFileIds: c.sourceFileIds || (prevEntry && prevEntry.sourceFileIds) || [], archived: conv.archived || 0, title: conv.title, caseId: conv.caseId, caseName: conv.caseName, caseFolderId: conv.caseFolderId, roomPid: conv.roomPid, roomName: conv.roomName, updatedAt: now, count: conv.messages.length, fileId: fileId,
       userUpdatedAt: body.bg ? (userAt0 || now) : now }; // [2026.11.13 5차 재점검 E] 뒤 일 글은 세무사님 쪽 저장 시각을 바꾸지 않는다
     if (conv.caseId && typeof caseProcHypTextsForget_ === 'function') caseProcHypTextsForget_(conv.caseId); // [2026.10.28 속도 B] 대화가 바뀌면 가설 출처 글 기억을 지운다
     if (entry) Object.assign(entry, meta); else idx.list.push(meta);
@@ -804,21 +807,28 @@ function ai_convArchive(body) {
 // [2026.11.14 세무사님 "사건에 연결되면 당연히 그 사건의 대화가 연결되는 것" / work 기록 중 진행 사건은 가져와야] 한 사건(caseId ''면 일반)의 대화를
 //  하나로: 아직 안 가져온 work 기록 + 그 사건 대화들을 오래된 순으로 이어 붙여 가장 최근 대화에 넣고, 나머지 대화 파일은 「_이전판」으로 옮긴다
 function ai_convUnify(body) {
-  const cid = String(body.caseId || ''), folder = ai_convFolder_();
-  const mine = ai_convReadIndex_(folder).list.filter(function (e) { return String(e.caseId || '') === cid; }).sort(function (a, b) { return String(a.updatedAt).localeCompare(String(b.updatedAt)); });
+  const cid = String(body.caseId || ''), pid = String(body.pid || ''), folder = ai_convFolder_();
+  // [2026-12-22 왼쪽 위아래] 사건 없는 이음챗 방의 「사람 대화」(roomPid) — 사건 대화를 잇을 때 그 방 사람 대화도 앞에 이어 붙인다(사건이 생긴 뒤).
+  //  사건 없이 pid만 주면 그 방 사람 대화끼리 · 둘 다 없으면 일반 대화끼리(사람 대화는 빼고)
+  const isMine = function (e) { const ec = String(e.caseId || ''), ep = String(e.roomPid || ''); if (cid) return ec === cid || (!!pid && !ec && ep === pid); if (pid) return !ec && ep === pid; return !ec && !ep; };
+  const mine = ai_convReadIndex_(folder).list.filter(isMine).sort(function (a, b) { return String(a.updatedAt).localeCompare(String(b.updatedAt)); });
+  const hasPerson = !!cid && mine.some(function (e) { return !String(e.caseId || ''); });
   const works = cid ? (ai_workHistories({}).workHistories || []).filter(function (w) { return w.caseId === cid; }).sort(function (a, b) { return String(a.updatedAt).localeCompare(String(b.updatedAt)); }) : [];
-  if (mine.length + works.length < 2) { if (works.length) { const r = ai_convImportWork({ fileId: works[0].fileId, caseId: cid, caseName: body.caseName, caseFolderId: body.caseFolderId }); return r.error ? r : { success: true, id: r.conversation.id }; } return { success: true, id: mine.length ? mine[0].id : '' }; }
-  let msgs = [], ids = [], tgt = mine.length ? ai_convLoad({ id: mine[mine.length - 1].id }).conversation : null;
+  if (mine.length + works.length < 2 && !hasPerson) { if (works.length) { const r = ai_convImportWork({ fileId: works[0].fileId, caseId: cid, caseName: body.caseName, caseFolderId: body.caseFolderId }); return r.error ? r : { success: true, id: r.conversation.id }; } return { success: true, id: mine.length ? mine[0].id : '' }; }
+  const tgtPool = cid ? mine.filter(function (e) { return String(e.caseId || '') === cid; }) : mine;
+  let msgs = [], ids = [], tgt = tgtPool.length ? ai_convLoad({ id: tgtPool[tgtPool.length - 1].id }).conversation : (mine.length ? ai_convLoad({ id: mine[mine.length - 1].id }).conversation : null);
   const seg = function (title, at, m) { if (!m.length) return; if (msgs.length) msgs.push({ role: 'assistant', content: '— 여기부터 「' + title + '」(' + String(at).slice(0, 10) + ') 대화 —', divider: true }); msgs = msgs.concat(m); };
   works.forEach(function (w) { seg('work 대화', w.updatedAt, ai_readWorkHistory_(w.fileId).msgs); ids.push(w.fileId); });
   mine.forEach(function (e) { const cv = ai_convLoad({ id: e.id }).conversation; if (!cv) return; seg(cv.title || '대화', e.updatedAt, ai_convArchive({ id: e.id }).messages.concat(cv.messages || [])); (e.sourceFileIds || []).concat(e.sourceFileId ? [e.sourceFileId] : []).forEach(function (s) { ids.push(s); }); });
   if (tgt) { const ta = folder.getFilesByName(tgt.id + '_지난말.json'); if (ta.hasNext()) ta.next().setTrashed(true); } // 이어 붙인 글에 이미 들어 있음
-  if (!tgt) tgt = { title: 'work 대화 — ' + (body.caseName || ''), caseId: cid, caseName: body.caseName || '', caseFolderId: body.caseFolderId || '' };
-  const saved = ai_convSave({ conversation: Object.assign({}, tgt, { messages: msgs, sourceFileId: '', sourceFileIds: ids, baseUpdatedAt: '' }) });
+  if (!tgt) tgt = { title: cid ? 'work 대화 — ' + (body.caseName || '') : String(body.roomName || '') + ' 님 대화', caseId: cid, caseName: body.caseName || '', caseFolderId: body.caseFolderId || '' };
+  const fix = cid ? { caseId: cid, caseName: body.caseName || tgt.caseName || '', caseFolderId: body.caseFolderId || tgt.caseFolderId || '', roomPid: '', roomName: '' } : { caseId: '', caseName: '', caseFolderId: '', roomPid: pid, roomName: String(body.roomName || tgt.roomName || '') };
+  const saved = ai_convSave({ conversation: Object.assign({}, tgt, { messages: msgs, sourceFileId: '', sourceFileIds: ids, baseUpdatedAt: '' }, fix) });
   if (saved.error) return saved;
   try { const old = ai_convFolder_(), arc = my_getOrCreateSubfolder_(old, '_이전판');
     mine.forEach(function (e) { if (e.id === saved.id) return; try { DriveApp.getFileById(e.fileId).moveTo(arc); const z = old.getFilesByName(e.id + '_지난말.json'); if (z.hasNext()) z.next().moveTo(arc); } catch (x) {} });
-    withLock_(10000, function () { const i2 = ai_convReadIndex_(old); ai_convWriteIndex_(old, i2, i2.list.filter(function (e) { return e.id === saved.id || String(e.caseId || '') !== cid; })); });
+    const gone = {}; mine.forEach(function (e) { if (e.id !== saved.id) gone[e.id] = 1; });
+    withLock_(10000, function () { const i2 = ai_convReadIndex_(old); ai_convWriteIndex_(old, i2, i2.list.filter(function (e) { return !gone[e.id]; })); });
   } catch (e) {}
   return { success: true, id: saved.id, merged: mine.length + works.length };
 }
@@ -2661,6 +2671,7 @@ function buildContextSystemPrompt(basePrompt, body) {
   if (ctx.aiPanel) {
     dynamicExtra += '\n[job 기능] 예약·상담/수금 기록·증빙 체크리스트·메모·처리일지·보고서 목록은 job_lookup으로 조회하고, 예약 승인·거절·문자 발송·체크리스트 표시·사건정보 수정은 job_propose_action으로 "제안"만 하라(사용자가 [실행]을 눌러야 실행됨). 화면을 보여줄 때는 job_open_screen.';
   }
+  if (!(ctx.linkedCase && ctx.linkedCase.id) && ctx.linkedPerson && ctx.linkedPerson.pid && typeof eumNexPersonHint_ === 'function') { try { const ph = eumNexPersonHint_(ctx.linkedPerson.pid); if (ph) dynamicExtra += '\n' + ph; } catch (e) {} } // [2026-12-22 왼쪽 위아래] 사건 없는 이음챗 방의 사람 대화
   if (ctx.linkedCase && ctx.linkedCase.name) {
     dynamicExtra += '\n[이 대화에 연결된 사건] "' + ctx.linkedCase.name + '"'
       + (ctx.linkedCase.id ? ' (작업관리 사건ID: ' + ctx.linkedCase.id + ')' : '')

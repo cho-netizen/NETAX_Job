@@ -163,6 +163,36 @@
   /* [2026.11.15] 메모 창 안에서는 떠 있는 ✍ 숨김(창 안 [글/손]과 같은 일) — 태블릿 「⋯」 펼침에서는 그 자리를 다음 단추가 채움 */
   body.nx-in-memo #nxHandMemoBtn{ display:none !important; }
   body.lay-tablet.nx-fab-open.nx-in-memo:not(.nx-present) #nxPresentBtn{ bottom:176px; }
+  /* [2026-12-22] 왼쪽 위아래 — 세무사님 「좌측에 창을 상하로 나누어 상단은 사건목록을 하단에는 이음챗으로 하고 상하 영역의 크기를 조절할 수 있도록」 /
+     「좌측 상단창에 사건관련창이 자리하면 되지 않나? 사건목록이든 사건작업이든 수금이든 뭐든 간에」 / 「최소크기와 없을때의 크기가 같아야 하지 않나?」 → 「계획서에 반영하고 만들고 커푸배하라」
+     (총괄관리자/_기록/화면_왼쪽위아래_이음챗_계획서_20261222.html 넷째 판). 위 칸 = 지금처럼 메뉴로 고른 화면 · 아래 칸 = 이음챗(늘). 크기는 한 줄(28px)~남은 높이 전부, 끌어서.
+     한 줄 띠: 금색 = 줄여 둠(누르면 펼침) · 회색 = 없음(까닭 한 줄, 끌기 막힘, 누르면 사건 목록·이음챗 고객 목록). script.html NX_SPLIT_ 가 크기·띠를 정한다. 폰·커버·왼쪽 폭 700 미만·보여주기·인쇄는 나누지 않는다. */
+  #nxSplitBar, #nxTopBand, #nxEumBand{ display:none; }
+  body.nx-split #centerWork > .view{ bottom:calc(var(--nx-eum-h, 40%) + 6px); }
+  body.nx-split #centerWork > #view-eumchat{ display:block; top:auto; bottom:0; height:var(--nx-eum-h, 40%); padding-bottom:0; overflow:hidden; border-top:1px solid var(--line); }
+  body.nx-split #nxSplitBar{ display:block; position:absolute; left:0; right:0; bottom:var(--nx-eum-h, 40%); height:6px; z-index:30; cursor:row-resize; touch-action:none;
+    background:linear-gradient(var(--line), var(--line)) center/44px 2px no-repeat, var(--panel); border-top:1px solid var(--line); border-bottom:1px solid var(--line); box-sizing:border-box; }
+  body.nx-split #nxSplitBar:hover, body.nx-split #nxSplitBar.dragging{ background:linear-gradient(var(--gold), var(--gold)) center/60px 3px no-repeat, var(--panel); }
+  body.nx-split.nx-split-locked #nxSplitBar{ cursor:default; }
+  body.nx-split.nx-split-locked #nxSplitBar:hover{ background:linear-gradient(var(--line), var(--line)) center/44px 2px no-repeat, var(--panel); }
+  .nx-band{ position:absolute; left:0; right:0; height:28px; z-index:31; display:flex; align-items:center; gap:8px; padding:0 12px; box-sizing:border-box; font-size:13px; line-height:1;
+    cursor:pointer; white-space:nowrap; overflow:hidden; border:0; width:100%; text-align:left; font-family:inherit; }
+  .nx-band .bt{ overflow:hidden; text-overflow:ellipsis; min-width:0; flex:1 1 auto; }
+  .nx-band .bk{ flex:0 0 auto; font-weight:700; }
+  .nx-band.mini{ background:#f6ecd0; color:#5a4210; border-top:1px solid #d9bd73; border-bottom:1px solid #d9bd73; }
+  .nx-band.none{ background:#eceff3; color:#4b5563; border-top:1px solid #cfd5dd; border-bottom:1px solid #cfd5dd; }
+  html.nx-dark .nx-band.mini{ background:#3a2f14; color:#f2dc9b; border-color:#6b5520; }
+  html.nx-dark .nx-band.none{ background:#232a36; color:#c3cad6; border-color:#3a4252; }
+  body.nx-split.nx-top-band #nxTopBand{ display:flex; top:0; }
+  body.nx-split.nx-eum-band #nxEumBand{ display:flex; bottom:0; }
+  body.nx-split.nx-top-band #nxCaseBar{ visibility:hidden; }
+  body.nx-split.nx-eum-band #centerWork > #view-eumchat{ visibility:hidden; }
+  /* 떠 있는 단추(도움말·건의·메모·보여주기)는 예전 자리(왼쪽 오른쪽 아래 = 이음챗 칸 오른쪽 아래) 그대로 — 이음챗 「보내기」는 ecFabPad_가 비켜 준다.
+     위 칸으로 올렸더니 위 칸이 낮을 때 사건 카드 「저장」을 덮었다(시험 화면에서 찾음) */
+  @media print{
+    body.nx-split #centerWork > #view-eumchat, body.nx-split #nxSplitBar, body.nx-split .nx-band{ display:none !important; }
+    body.nx-split #centerWork > .view{ bottom:0 !important; }
+  }
   /* [2026-11-13 4차 44] 태블릿에서 메뉴 여는 곳이 왼쪽 끝 좁은 띠뿐이었다 — 세무사님 "권장대로": 왼쪽 위에 보이는 ☰ 단추. 띠를 단추 폭(32px)으로 넓혀 본문 글을 덮지 않게 하고, 밀기 동작은 그대로. */
   #nxMenuHandle{ display:none; }
   body.lay-tablet:not(.lay-cover):not(.nx-present) #sideMenu:not(.expanded), body.lay-tablet:not(.lay-cover):not(.nx-present) #sideMenu.peek{ width:32px; }

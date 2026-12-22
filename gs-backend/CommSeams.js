@@ -510,6 +510,16 @@ function commSeamList_() {
       if ([eumCaseSync_, eumLogTick_, eumNexCaseHint_].some(function (f) { var t = String(f); return t.indexOf('booking_sendSMS') !== -1 || t.indexOf('UrlFetchApp') !== -1 || t.indexOf('nxChatRound_') !== -1; })) return '사건 잇기·처리일지·한 줄 길이 문자·바깥 서비스·넥스(AI)를 부름 — GAS만·0원이어야 함';
       return '';
     } },
+    // [2026-12-22] 세무사님 「좌측에 창을 상하로 나누어 … 하단에는 이음챗」 / 「어느 경우든 넥스창은 연결되어야 한다」 → 「계획서에 반영하고 만들고 커푸배하라」
+    //   사건 없는 이음챗 방은 넥스 「사람 대화」(방 번호로 묶음) — 사건이 생기면 그 사건 대화 앞에 이어 붙는다 · 늘 떠 있는 아래 칸이 안 읽음을 마음대로 걷지 않게
+    { 길: '왼쪽 위아래(이음챗 늘 아래) — 사건 없는 방 = 넥스 사람 대화 · 사건 생기면 사건 대화로 이어 붙음 · 안 읽음은 보고 계실 때만', fn: function () {
+      if (typeof eumNexPersonHint_ !== 'function') return 'EumWork.js 새 판이 이 서버에 없음(clasp push 필요)';
+      if (String(buildContextSystemPrompt).indexOf('eumNexPersonHint_') === -1) return '넥스 사람 대화에 그분 이음챗 한 줄이 붙지 않음 — 넥스가 누구와 이야기하는지 모름';
+      if (String(ai_convSave).indexOf('roomPid') === -1 || String(ai_convUnify).indexOf('roomPid') === -1) return '넥스 대화가 이음챗 방 번호를 남기지 않음 — 사건 없는 방마다 대화가 갈리지 않거나, 사건이 생겨도 이어 붙지 않음';
+      if (String(eumAdmRoom_).indexOf('noSeen') === -1) return '이음챗 방 읽기가 늘 안 읽음을 걷음 — 아래 칸에 떠 있기만 해도 고객 글이 읽은 것으로 됨';
+      if (String(eumNexPersonHint_).indexOf('nxChatRound_') !== -1 || String(eumNexPersonHint_).indexOf('UrlFetchApp') !== -1) return '사람 대화 한 줄이 넥스·바깥 서비스를 부름 — GAS만·0원이어야 함';
+      return '';
+    } },
     // [2026-12-17] 세무사님 「왜 ○○○ 사건이 이음챗과 넥스창이 자동연결되지 않나?」 → 권장 (나) 「권커푸배」 — 고객관리에 번호가 없어 「새 문의」가 된 방을
     //   같은 이름 고객·사건과 텔레그램 단추로 잇는다(저절로 잇지 않음)
     { 길: '이음챗 새 문의 방 ↔ 같은 이름 고객 사건(텔레그램 「이 사건으로 잇기」 → 넥스 창·이음챗이 서로 따라감)', fn: function () {
