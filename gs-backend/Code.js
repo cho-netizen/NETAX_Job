@@ -193,12 +193,12 @@ const BASIC_TOOL_NAMES_ = new Set([
 // 실제 세법 영역대로 묶은 것. 이름이 바뀌거나 새 계산기가 추가되면 여기도 같이 확인할 것 —
 // 빠뜨리면 그 계산기는 browse_tax_calculators로도 영원히 안 나온다(테스트로 매번 카운트 확인 권장).
 const TAX_TOOL_CATEGORIES_ = {
-  transfer: { label: '양도소득세', tools: ['calculate_transfer_tax', 'calculate_transfer_tax_multi', 'calculate_non_business_land', 'calculate_transfer_tax_with_carryover', 'calculate_business_transfer_carryover', 'calculate_transfer_related_party_price_adjustment', 'check_major_shareholder', 'calculate_stock_transfer_tax', 'calculate_stock_transfer_tax_with_carryover', 'calculate_overseas_asset_transfer_tax', 'calculate_overseas_asset_transfer_tax_multi', 'calculate_burdened_gift_transfer', 'calculate_unsold_house_one_house_exclusion', 'calculate_rural_house_one_house_exclusion', 'calculate_population_decline_area_house_exclusion'] },
-  gift_basic: { label: '증여세(기본)', tools: ['calculate_gift_tax', 'calculate_special_rate_gift_tax', 'calculate_special_rate_gift_tax_clawback', 'calculate_nontaxable_gift_property', 'calculate_gift_special_provision_overlap'] },
-  gift_deemed: { label: '증여세(특수관계자간 이익증여 의제)', tools: ['calculate_related_party_transaction_gift_tax', 'calculate_business_opportunity_gift_tax', 'calculate_low_price_transfer_gift_amount', 'calculate_debt_forgiveness_gift_tax', 'calculate_free_property_use_gift_tax', 'calculate_interest_free_loan_gift_amount', 'calculate_property_use_service_gift_tax', 'calculate_insurance_proceeds_gift_tax', 'calculate_excess_dividend_gift_tax', 'calculate_donor_direct_transfer_deemed', 'calculate_property_acquisition_funds_gift_tax', 'calculate_spouse_property_transfer_gift_tax', 'calculate_nominee_trust_gift_tax', 'calculate_trust_income_gift_tax'] },
+  transfer: { label: '양도소득세', tools: ['calculate_transfer_tax', 'calculate_transfer_tax_multi', 'calculate_non_business_land', 'calculate_transfer_tax_with_carryover', 'calculate_business_transfer_carryover', 'calculate_transfer_related_party_price_adjustment', 'check_major_shareholder', 'calculate_stock_transfer_tax', 'calculate_stock_transfer_tax_with_carryover', 'calculate_overseas_asset_transfer_tax', 'calculate_overseas_asset_transfer_tax_multi', 'calculate_burdened_gift_transfer', 'calculate_unsold_house_one_house_exclusion', 'calculate_rural_house_one_house_exclusion', 'calculate_population_decline_area_house_exclusion', 'calculate_exit_tax', 'calculate_derivative_transfer_tax', 'calculate_controlling_shareholder_stock', 'calculate_acquisition_allocation', 'calculate_pre_notice_standard_price', 'calculate_pre1990_acquisition_standard_price', 'calculate_return_farm_house_clawback', 'calculate_rental_housing_residence_clawback', 'calculate_inherited_house_undivided_registration_clawback'] },
+  gift_basic: { label: '증여세(기본)', tools: ['calculate_gift_tax', 'calculate_special_rate_gift_tax', 'calculate_special_rate_gift_tax_clawback', 'calculate_nontaxable_gift_property', 'calculate_gift_special_provision_overlap', 'calculate_gift_return'] },
+  gift_deemed: { label: '증여세(특수관계자간 이익증여 의제)', tools: ['calculate_related_party_transaction_gift_tax', 'calculate_business_opportunity_gift_tax', 'calculate_low_price_transfer_gift_amount', 'calculate_debt_forgiveness_gift_tax', 'calculate_free_property_use_gift_tax', 'calculate_interest_free_loan_gift_amount', 'calculate_property_use_service_gift_tax', 'calculate_insurance_proceeds_gift_tax', 'calculate_excess_dividend_gift_tax', 'calculate_donor_direct_transfer_deemed', 'calculate_property_acquisition_funds_gift_tax', 'calculate_spouse_property_transfer_gift_tax', 'calculate_nominee_trust_gift_tax', 'calculate_trust_income_gift_tax', 'calculate_opportunity_segment_profit'] },
   gift_corporate: { label: '증여세(법인·주식 관련 이익증여)', tools: ['calculate_merger_benefit_gift_tax', 'calculate_capital_increase_gift_tax', 'calculate_capital_reduction_gift_tax', 'calculate_org_change_gift_tax', 'calculate_convertible_bond_gift_tax', 'calculate_stock_listing_gift_tax', 'calculate_property_value_increase_gift_tax', 'calculate_in_kind_contribution_gift_tax', 'calculate_specific_corporation_gift_tax', 'calculate_share_swap_gain_recognition', 'calculate_holding_company_contribution_deferral', 'calculate_project_reit_contribution_deferral'] },
   gift_succession: { label: '증여세(가업승계 특례)', tools: ['calculate_business_succession_deferral_amount', 'calculate_business_succession_deferral_clawback', 'calculate_farmland_gift_tax_reduction'] },
-  inheritance: { label: '상속세', tools: ['calculate_inheritance_tax', 'calculate_succession_deduction_clawback', 'calculate_deemed_inheritance_property', 'calculate_nontaxable_inheritance_property', 'allocate_inheritance_tax_by_heir'] },
+  inheritance: { label: '상속세', tools: ['calculate_inheritance_tax', 'calculate_succession_deduction_clawback', 'calculate_deemed_inheritance_property', 'calculate_nontaxable_inheritance_property', 'allocate_inheritance_tax_by_heir', 'calculate_inheritance_redivision_gift', 'calculate_forced_share_return'] },
   valuation: { label: '자산평가(증여·상속 공통 — 비상장주식·부동산·권리 등)', tools: ['calculate_unlisted_stock_value', 'calculate_land_value', 'calculate_house_value', 'calculate_listed_stock_value', 'calculate_rental_conversion_value', 'calculate_mortgaged_or_leased_property_value', 'calculate_goodwill_value', 'calculate_ground_right_value', 'calculate_patent_right_value', 'calculate_mining_right_value', 'calculate_member_right_value', 'calculate_dividend_difference', 'calculate_adjusted_share_count', 'calculate_other_tangible_property_value', 'calculate_trust_benefit_value', 'calculate_pre_ipo_stock_value', 'calculate_virtual_asset_value', 'calculate_periodic_payment_right_value', 'calculate_building_standard_price', 'calculate_building_standard_price_multi', 'explain_conditional_right_valuation_factors', 'calculate_proportional_allocation'] },
   local_tax: { label: '지방세(취득세·등록면허세·재산세)', tools: ['calculate_acquisition_tax', 'calculate_registration_license_tax', 'calculate_property_tax', 'calculate_new_house_acquisition_reduction', 'calculate_unsold_house_acquisition_reduction'] },
   reduction_special: { label: '감면·특례(농지·문화재·공익 등)', tools: ['calculate_farmland_repurchase_refund', 'calculate_national_forest_land_reduction', 'calculate_public_rental_housing_land_reduction', 'calculate_industrial_complex_relocation_lot_rate', 'calculate_museum_relocation_installment', 'calculate_long_term_rental_house_reduction', 'calculate_restructuring_property_reduction', 'calculate_cultural_heritage_tax_deferral', 'calculate_charity_donation_tax_exclusion', 'calculate_public_interest_org_penalty', 'calculate_disabled_person_trust_exclusion'] },
@@ -1661,7 +1661,7 @@ const JOB_AI_TOOLS_ = [
         kind: { type: 'string', enum: ['세무사님', '넥스', '추정'], description: 'set일 때 값의 주인 — 세무사님이 말한 값은 꼭 세무사님' },
         file: { type: 'string', description: '근거 파일 이름(선택)' },
         page: { type: 'string', description: '근거 쪽(선택)' },
-        quote: { type: 'string', description: '근거 원문 한 줄(선택)' },
+        quote: { type: 'string', description: '근거 원문 한 줄(선택) — 그 값이 보이는 줄을 그대로. 값이 원문과 맞으면 확정, 맞추지 못하면 막지 않고 「잠정 — 넥스 판단」으로 들어가 세무사님 화면에 표시된다(같은 값을 글귀만 바꿔 다시 내지 말 것). GAS 규칙이 정한 서류 역할·판정(예: 「기타」)이 틀렸으면 kind 넥스로 고쳐 적고 why에 까닭 — 세무사님 값만 못 바꾼다' },
         from: { type: 'string', enum: ['eum'], description: 'set일 때 근거가 이음챗 고객 글이면 eum — quote에 고객 글을 그대로(4자 이상). 그 문구가 이 사건 고객의 이음챗 글에 있으면 고객 진술(잠정)로 받는다. file에 「이음챗」을 적지 않는다(서류 대조라 거절됨)' },
         why: { type: 'string', description: '이유·근거 한 줄' },
         question: { type: 'string', description: 'ask일 때 무엇이 왜 애매한지' },
@@ -8047,7 +8047,8 @@ function isLikelyTruncatedContentToolCall_(result) {
 // AI가 쓴 글·그림은 그대로 둔다. 같은 글은 늘 같게 가려지므로 프롬프트 캐시는 깨지지 않는다.
 // [2026.11.04] 보내기 직전 여분 칸 떼기 — 화면·대화 파일에 저장된 메시지엔 role·content 말고 표시용 칸(preread 등)이 붙을 수 있다. 그대로 보내면 AI 회사가 "Extra inputs are not permitted"로 거절해 그 대화방 전체가 막힌다(11-04 넥스 미리 읽기 글이 붙은 대화방).
 function aiPlainMessages_(messages) {
-  return (messages || []).filter(function (m) { return m && m.role && m.content != null; }).map(function (m) { return { role: m.role, content: m.content }; });
+  // [2026-12-22 넥스↔GAS 2차 점검 ①] GAS가 줄여 보인 답은 화면용 — 넥스 기억(다음 차례에 넥스가 받는 대화)에는 넥스가 실제로 한 원래 답을 넣는다(gate.raw)
+  return (messages || []).filter(function (m) { return m && m.role && m.content != null; }).map(function (m) { return { role: m.role, content: (m.role === 'assistant' && m.gate && typeof m.gate.raw === 'string' && m.gate.raw.trim() && typeof m.content === 'string') ? m.gate.raw : m.content }; });
 }
 
 function aiMaskMessages_(messages) {
@@ -8225,6 +8226,15 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
   // [2026-12-02 넥스 대화 Cloud Run — 세무사님 「나로 하자」·「권장대로 만들고 커푸배하라」] 넥스 창 대화는 Claude 부르기만 Cloud Run(netax-nex-talk)이 한다.
   //  짐 꾸리기(__remotePrep): 여기까지 꾸린 요청을 그대로 돌려준다(부르지 않음). 받은 답 처리(__remoteResult): Cloud Run이 받은 답을 부른 결과로 쓰고 아래(도구 실행)를 그대로 돈다.
   //  같은 요청을 다시 보내야 하면(pause_turn·잘린 내용) 다시 보낼 요청을 돌려준다 — Cloud Run이 보내고 다시 맡긴다. 나머지 길(1분 틱·텔레그램·밤)은 예전 그대로.
+  // [2026-12-22 넥스↔GAS 2차 점검] 세무사님 「권커푸배」 — 단계 한도가 차면 예전엔 도구만 말없이 거뒀다(넥스는 왜 도구가 없는지 몰랐다). 이제 넥스에게 알린다
+  if (body.forceWrapUp && messages.length) {
+    const lmW = messages[messages.length - 1];
+    if (lmW && lmW.role === 'user') {
+      const noteW = { type: 'text', text: '[GAS 알림 — 넥스만 보는 줄] 이번 차례의 도구 단계 한도가 찼다. 이번 답에서는 도구를 더 쓸 수 없다 — 지금까지 한 일로 답을 마무리하고, 끝내지 못한 일과 남은 일을 세무사님께 한두 줄로 적어라(다음 말씀 때 이어서 할 수 있다).' };
+      const cW = typeof lmW.content === 'string' ? [{ type: 'text', text: lmW.content }, noteW] : (Array.isArray(lmW.content) ? lmW.content.concat([noteW]) : lmW.content);
+      messages = messages.slice(0, -1).concat([Object.assign({}, lmW, { content: cW })]);
+    }
+  }
   const remoteBeta_ = betaFlags.length > 0 ? betaFlags.join(',') : '';
   if (body.__remotePrep) { payload.messages = messages; return { remotePayload: payload, remoteBeta: remoteBeta_ }; }
 
