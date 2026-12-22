@@ -108,6 +108,17 @@ function commSeamList_() {
       if (String(eumAdmRecall_).indexOf('EUM_DROPM_') === -1) return '회수한 글을 「이음챗_지운글」로 옮기지 않음(되살릴 길 없음)';
       return '';
     } },
+    // [2026-12-23 차례 2] netax.kr 창구 「자문 의뢰」 — 고객 창구(기기표) → eum_ask → 예약 시트 줄(검토 뒤 「의뢰」/먼저 방문 「신청」+달력 대기) · 방 의뢰 글(표시 ask) · 이음챗 봇 · 방 메모 착수금 입금 대기
+    { 길: '창구 자문 의뢰(EumAsk.js) → 예약 시트 줄·방 의뢰 글·이음챗 봇·착수금 입금 대기 · 입금 전엔 넥스가 안 읽음(표시 ask·hold)', fn: function () {
+      if (typeof eumAsk_ !== 'function' || typeof eumAskInfo_ !== 'function' || typeof booking_createCore_ !== 'function') return '자문 의뢰 함수 빠짐';
+      if (String(eumApi_).indexOf("'eum_ask'") === -1) return '고객 입구(eumApi_)에 eum_ask 없음';
+      if (PUBLIC_ACTIONS_.indexOf('eum_ask') === -1 || PUBLIC_ACTIONS_.indexOf('eum_ask_info') === -1) return '공개 입구 목록에 eum_ask 없음 — 창구에서 의뢰가 안 들어옴';
+      var f = String(eumAsk_);
+      if (f.indexOf('eumAskBlocked_') === -1 || f.indexOf('ok4') === -1 || f.indexOf('consent') === -1 || f.indexOf('nontax') === -1) return '자문 의뢰 막는 것(차단·확인 네 줄·동의·양도 전 비과세) 빠짐';
+      if (f.indexOf("표시: 'ask'") === -1 || String(eumCaseSync_).indexOf('ask') === -1) return '의뢰 글이 사건 잇기 맞추기에 섞임(입금 전 넥스가 읽을 수 있음)';
+      if (String(eumUpload_).indexOf('askUp') === -1) return '의뢰와 함께 보낸 자료가 사건 폴더로 감(입금 전 넥스가 읽을 수 있음)';
+      return '';
+    } },
     // [2026-12-03] 기장 거래처 대장 — 화면(기장대행 › 거래처)과 서버 입구 여섯이 같은 장부(드라이브 정기-기장대행 「기장 거래처 대장」)를 본다
     { 길: '기장대행 × 이음챗(BookkeepEum.js) — 거래처 관계자 · 관계자 방 파일 → 거래처 · 안내 셋(봇 초안 [보내기]) · 들어온 파일 저절로 처리', fn: function () {
       if (typeof bke_list_ !== 'function' || typeof bke_save_ !== 'function' || typeof bke_open_ !== 'function' || typeof bke_tick_ !== 'function' || typeof bke_tgButton_ !== 'function' || typeof bke_eumTarget_ !== 'function') return '받칠 서버 함수(BookkeepEum.js)가 이 판에 없음';

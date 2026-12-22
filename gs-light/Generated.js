@@ -1723,7 +1723,9 @@ function booking_getBookings() {
       result: data[i][14] || '',
       resultDate: data[i][15] ? (typeof data[i][15] === 'object' ? Utilities.formatDate(new Date(data[i][15]), 'Asia/Seoul', 'yyyy-MM-dd') : String(data[i][15]).slice(0, 10)) : '',
       resultMemo: data[i][16] || '',
-      linkCandidates: (function (t) { if (!t) return []; try { const a = JSON.parse(String(t)); return Array.isArray(a) ? a : []; } catch (e) { return []; } })(data[i][18])
+      linkCandidates: (function (t) { if (!t) return []; try { const a = JSON.parse(String(t)); return Array.isArray(a) ? a : []; } catch (e) { return []; } })(data[i][18]),
+      // [2026-12-23 차례 2] 창구 「자문 의뢰」 — 방번호·의뢰방식(검토 뒤/먼저 방문)·착수금·입금상태
+      pid: data[i][19] || '', askMode: data[i][20] || '', deposit: data[i][21] || '', payState: data[i][22] || ''
     });
   }
 
