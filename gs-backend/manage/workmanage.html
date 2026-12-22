@@ -473,7 +473,7 @@
       // [2026-11-13 3차 3] 사건 카드가 화면 읽기·자동 점검에 이름 없는 단추로 잡혔다 — 사건명·기한·상태를 이름으로
       row.setAttribute('role', 'button'); row.setAttribute('tabindex', '0');
       row.setAttribute('aria-label', String(c.사건명 || c.고객명 || '사건') + ' — ' + (c.법정일 ? '기한 ' + c.법정일 : '기한 없음') + ' · ' + String(c.상태 || ''));
-      if (c.id === workSelectedCaseId) row.style.outline = '2px solid var(--navy)';
+      if (c.id === workSelectedCaseId) row.classList.add('ms-on'); // [2026-12-22] 고른 줄 = 위아래 두 줄(이음챗 목록과 같은 모양, style.html)
       var noDeadlineText = workDeadlineFieldLabel_(c.업무유형) === '처리시한' ? '시한없음' : '기한없음';
       var dateStyle = nxCaseClosed_(c) ? ' style="color:var(--sub);"' : '';
       // [2026.09 버그수정] 사건명 명명규칙이 "고객명(납세자)_세목_업무유형"으로 바뀌면서(납세자가

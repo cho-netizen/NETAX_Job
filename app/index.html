@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-22 11:36 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-22 17:18 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -508,6 +508,12 @@
   html.nx-dark body.nx-split{ --nx-split-bar:#8a99b8; --nx-split-head:#9fb2d4; --nx-split-head2:#bccae2; }   /* 뒤집히면 또렷한 남색 띠 */
   body.nx-split #nxSplitBar, body.nx-split.nx-split-locked #nxSplitBar:hover{ background:linear-gradient(var(--gold), var(--gold)) center/56px 2px no-repeat, var(--nx-split-bar); border-color:var(--nx-split-bar); }
   body.nx-split #nxSplitBar:hover, body.nx-split #nxSplitBar.dragging{ background:linear-gradient(var(--gold), var(--gold)) center/80px 3px no-repeat, var(--nx-split-bar); }
+  /* [2026-12-22 밤] 세무사님 「상단 사건창과 하단 이음챗창의 구분선이 너무 두껍다」 — 6px 띠 → 1px 선(넥스 창 구분선처럼). 잡는 자리는 선 위아래 4px씩 보이지 않게 남김 */
+  body.nx-split #centerWork > .view{ bottom:calc(var(--nx-eum-h, 40%) + 1px); }
+  body.nx-split #centerWork > #view-eumchat{ border-top:0; }
+  body.nx-split #nxSplitBar, body.nx-split.nx-split-locked #nxSplitBar:hover{ height:1px; border:0; background:var(--nx-split-bar); }
+  body.nx-split #nxSplitBar:hover, body.nx-split #nxSplitBar.dragging{ background:var(--gold); box-shadow:0 0 0 1px var(--gold); }
+  body.nx-split #nxSplitBar::before{ content:""; position:absolute; left:0; right:0; top:-4px; bottom:-4px; }
   body.nx-split #centerWork > .view.active:not(#view-eumchat) > div.editor-toolbar:first-of-type, body.nx-split #centerWork > .view.active:not(#view-eumchat) > div.view-head:first-of-type{ background:var(--nx-split-head); border-bottom:1px solid var(--line); }
   body.nx-split #view-eumchat > .ec-head{ background:var(--nx-split-head); border-bottom:1px solid var(--line); }
   body.nx-split #view-eumchat .ec-top{ background:var(--nx-split-head2); }
@@ -1670,6 +1676,7 @@
   /* [2026-12-22] 세무사님 「사건목록의 왼쪽의 [모양으로 구분해 주고 있는데 이음챗에서는 그렇게 되어 있지 않다 … 화면 절약을 위해 없는 것으로 통일」 — 이음챗 목록처럼 카드 테·왼쪽 띠·둥근 모서리 없이 밑줄 한 줄로(고른 줄 남색 네모는 그대로) */
   #workCaseList{ gap:0; padding:0; }
   #workCaseList > .log-entry{ border:0; border-bottom:1px solid var(--line); border-radius:0; background:transparent; }
+  #workCaseList > .log-entry.ms-on{ box-shadow:inset 0 2px 0 var(--navy), inset 0 -2px 0 var(--navy); }   /* 고른 줄 = 위아래 두 줄(이음챗 .ec-room.on과 같음) */
 
   /* [2026.11.01] 세액계산 항목명 괄호 설명 → 끝의 작은 「?」(마우스 올리면 전체 글) — 글은 그대로 두고 보이기만 */
   .tc-x{ font-size:0; display:inline-block; vertical-align:1px; margin-left:4px; cursor:help; }
@@ -8729,7 +8736,7 @@ function nxMdOpenWindow(title, src, opts){
       // [2026-11-13 3차 3] 사건 카드가 화면 읽기·자동 점검에 이름 없는 단추로 잡혔다 — 사건명·기한·상태를 이름으로
       row.setAttribute('role', 'button'); row.setAttribute('tabindex', '0');
       row.setAttribute('aria-label', String(c.사건명 || c.고객명 || '사건') + ' — ' + (c.법정일 ? '기한 ' + c.법정일 : '기한 없음') + ' · ' + String(c.상태 || ''));
-      if (c.id === workSelectedCaseId) row.style.outline = '2px solid var(--navy)';
+      if (c.id === workSelectedCaseId) row.classList.add('ms-on'); // [2026-12-22] 고른 줄 = 위아래 두 줄(이음챗 목록과 같은 모양, style.html)
       var noDeadlineText = workDeadlineFieldLabel_(c.업무유형) === '처리시한' ? '시한없음' : '기한없음';
       var dateStyle = nxCaseClosed_(c) ? ' style="color:var(--sub);"' : '';
       // [2026.09 버그수정] 사건명 명명규칙이 "고객명(납세자)_세목_업무유형"으로 바뀌면서(납세자가
@@ -69419,7 +69426,7 @@ function bizAdjCalc(i) {
   #view-eumchat:has(.ec-wrap.list-only:not(.narrow)) #ecOpenBtn{ margin-left:0; }   /* 목록만 볼 때 방생성·QR은 「이음챗」 바로 옆 */
   #view-eumchat:has(.ec-wrap.list-only:not(.narrow)) .ec-head{ width:auto !important; border-right:0 !important; padding-right:220px !important; border-bottom:1px solid var(--line); }
   .ec-room{ display:block; width:100%; text-align:left; background:none; border:0; border-bottom:1px solid var(--line); padding:9px 12px; cursor:pointer; color:inherit; font:inherit; }
-  .ec-room.on{ background:rgba(31,111,235,0.08); outline:2px solid var(--navy); outline-offset:-2px; border-radius:6px; }   /* [2026-12-22] 세무사님 「사건목록은 선택한 사건에 네모가 쳐지면서 … 이음챗목록은 뭐가 선택되었지 알려주지 않는구나 … 일치시켜라」 — 사건 목록 고른 줄과 같은 2px 남색 네모 */
+  .ec-room.on{ box-shadow:inset 0 2px 0 var(--navy), inset 0 -2px 0 var(--navy); }   /* [2026-12-22 밤] 세무사님 「선택된 건이 사건목록은 상하줄이고 이음챗은 상하좌우줄(네모)이네 … 사건목록처럼 통일하라」 — 위아래 두 줄만(사건 목록 .ms-on과 같은 모양) */   /* [2026-12-22] 세무사님 「사건목록은 선택한 사건에 네모가 쳐지면서 … 이음챗목록은 뭐가 선택되었지 알려주지 않는구나 … 일치시켜라」 — 사건 목록 고른 줄과 같은 2px 남색 네모 */
   .ec-room .r1{ display:flex; gap:6px; align-items:baseline; }
   .ec-room .nm{ font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .ec-room .tm{ margin-left:auto; font-size:11.5px; color:var(--sub); white-space:nowrap; flex:none; }
