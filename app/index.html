@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-22 09:25 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-22 09:26 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -421,16 +421,13 @@
   /* [2026.11.02] 스크롤 막대는 모든 화면 한 모양 — 세무사님 "사실(장부) 속에 데이타가 길 경우 … 가로스크롤바 … 너무 두꺼워 지저분하다. 기존에 있던 다른 스크롤바와 일관성있게 통일하라".
      기준 = 문서작성 편집창·미리보기에 있던 얇고 은은한 막대(손잡이 6px·회색·마우스를 올리면 진하게). 표 칸 안 막대만 더 얇게(손잡이 4px, 법령 서식 표 칸에 있던 것) — 행 높이가 거의 안 늘게.
      scrollbar-width·scrollbar-color를 주면 크롬이 아래 모양을 무시하므로 그 둘은 이 모양을 못 그리는 브라우저(파이어폭스)에만 준다. */
-  ::-webkit-scrollbar{ width:10px; height:10px; }
+  ::-webkit-scrollbar{ width:5px; height:5px; }   /* [2026-12-22] 세무사님 「스크롤바는 목록에서의 문제가 아니라 모든 창에서의 문제 … 폭을 줄이자」 — 10px → 5px */
   ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner{ background:transparent; }
-  ::-webkit-scrollbar-thumb{ background:#b0b6c0; border-radius:6px; border:2px solid transparent; background-clip:padding-box; }
+  ::-webkit-scrollbar-thumb{ background:#b0b6c0; border-radius:3px; border:1px solid transparent; background-clip:padding-box; }
   ::-webkit-scrollbar-thumb:hover{ background:#8f96a3; background-clip:padding-box; }
-  :is(td, th, .lsi-cell) ::-webkit-scrollbar, :is(td, th, .lsi-cell)::-webkit-scrollbar{ width:6px; height:6px; }
   :is(td, th, .lsi-cell) ::-webkit-scrollbar-thumb, :is(td, th, .lsi-cell)::-webkit-scrollbar-thumb{ border-width:1px; border-radius:3px; }
   @supports not selector(::-webkit-scrollbar){ *{ scrollbar-width:thin; scrollbar-color:#b0b6c0 transparent; } }
   /* [2026-12-22] 세무사님 「스크롤바가 너무 두껍다 반으로 줄여라」 — 사건·고객 목록 칸과 이음챗 고객 목록 칸의 세로 막대를 10px → 5px(두 칸 같은 모양) */
-  :is(.manage-split-list, #clientSplitList, .ec-rooms)::-webkit-scrollbar{ width:5px; height:5px; }
-  :is(.manage-split-list, #clientSplitList, .ec-rooms)::-webkit-scrollbar-thumb{ border-width:1px; border-radius:3px; }
   /* [2026-12-22] 세무사님 「태블릿이나 폰에서 스크롤바를 잡아서 끄는 것이 아니라 창을 잡아서 끄는 것이라면 스크롤바가 없어도 되는 것 아닌가? 구분선만 들어가면 될 것 같다」 —
      손가락으로 미는 기기(태블릿·폰)는 세 목록 칸의 막대를 감추고 6px 경계 띠만 둔다(밀어 올리기는 그대로). 마우스 PC는 5px 막대 그대로 */
   @media (pointer:coarse){ :is(.manage-split-list, #clientSplitList, .ec-rooms){ scrollbar-width:none; } :is(.manage-split-list, #clientSplitList, .ec-rooms)::-webkit-scrollbar{ display:none; } }
