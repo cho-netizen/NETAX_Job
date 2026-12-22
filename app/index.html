@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-22 09:22 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-22 09:24 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -431,6 +431,9 @@
   /* [2026-12-22] 세무사님 「스크롤바가 너무 두껍다 반으로 줄여라」 — 사건·고객 목록 칸과 이음챗 고객 목록 칸의 세로 막대를 10px → 5px(두 칸 같은 모양) */
   :is(.manage-split-list, #clientSplitList, .ec-rooms)::-webkit-scrollbar{ width:5px; height:5px; }
   :is(.manage-split-list, #clientSplitList, .ec-rooms)::-webkit-scrollbar-thumb{ border-width:1px; border-radius:3px; }
+  /* [2026-12-22] 세무사님 「태블릿이나 폰에서 스크롤바를 잡아서 끄는 것이 아니라 창을 잡아서 끄는 것이라면 스크롤바가 없어도 되는 것 아닌가? 구분선만 들어가면 될 것 같다」 —
+     손가락으로 미는 기기(태블릿·폰)는 세 목록 칸의 막대를 감추고 6px 경계 띠만 둔다(밀어 올리기는 그대로). 마우스 PC는 5px 막대 그대로 */
+  @media (pointer:coarse){ :is(.manage-split-list, #clientSplitList, .ec-rooms){ scrollbar-width:none; } :is(.manage-split-list, #clientSplitList, .ec-rooms)::-webkit-scrollbar{ display:none; } }
   #sideMenuInner{ scrollbar-width:none; }
   #sideMenuInner::-webkit-scrollbar{ display:none; }
   .sm-scroll{ display:none; position:absolute; left:0; width:min(var(--side-expanded-w, 190px), 80vw); height:24px; border:none; padding:0; z-index:2; cursor:pointer; color:var(--gold-light); font-size:10px; background:var(--navy); }
