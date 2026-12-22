@@ -2104,6 +2104,8 @@
     // [2026-12-22 왼쪽 위아래 ㉤] 나눈 화면에서는 이음챗이 늘 아래 칸에 있다 — 메뉴 「💬 이음챗」은 위 칸을 한 줄로 줄이고 아래 칸을 크게(위 화면은 그대로)
     if (name === 'eumchat' && NX_SPLIT_ && NX_SPLIT_.on){ NX_SPLIT_.min = 'top'; nxSplitLayout_(); if (typeof initEumChat === 'function') initEumChat(); return; }
     if (NX_SPLIT_ && NX_SPLIT_.on && name !== 'eumchat'){ NX_SPLIT_.topNone = ''; if (NX_SPLIT_.min === 'top') NX_SPLIT_.min = ''; setTimeout(nxSplitLayout_, 0); } // 위 칸 화면을 고르셨으면 위 칸을 편다
+    // [2026-12-22] 사건 목록·이음챗을 새로 열면 목록과 내용을 같이(세무사님 「… <같이>열리는 것을 디폴트로 하라」)
+    if (!(NX_SPLIT_ && NX_SPLIT_.inner)){ var actV_ = document.querySelector('#centerWork > .view.active'); if (name === 'workmanage' && !(actV_ && actV_.id === 'view-workmanage') && typeof window.wcOpenMode_ === 'function') window.wcOpenMode_(); if (name === 'eumchat' && typeof window.ecFoldReapply_ === 'function') window.ecFoldReapply_(); }
     if (name === 'memo-hand'){ window.nxMemoWantTab_ = 'hand'; name = 'memo-text'; } // [2026.11.14 메모 한 창] 옛 「필기메모」 화면 이름 → 「메모」 창 손글씨 탭
     // [2026.09 신규] 작성관리(보고서)를 보고 있다가 드라이브에 저장하지 않은 내용을 남긴 채
     // 다른 메뉴로 넘어가려 하면 한 번 확인한다 — rwHasUnsavedDriveChanges_()는
