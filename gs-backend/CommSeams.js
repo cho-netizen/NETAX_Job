@@ -588,6 +588,17 @@ function commSeamList_() {
       if (typeof tcUnzip_ !== 'function') return '압축 풀기 함수(tcUnzip_)가 없음(서류 읽기와 같은 함수여야 함)';
       return '';
     } },
+    // [2026-12-22] 세무사님 「사건폴더 안에 있는 것을 눌렀다는 것은 … 사건폴더 밖에 있는 것을 눌렀다는 것은, 사건폴더 안으로 가져오려고 하는 것이다」 / 「넥스에 내재되어 있는 기능을 바로 수행하려고 누를 수도 있다」
+    { 길: '탐색기 보내기 › 넥스 파일 창(옮기기·가져오기·되돌리기·처리일지 — 화면 FV.panel과 넥스 screen_action이 같은 입구)', fn: function () {
+      if (typeof sfFpInfo_ !== 'function' || typeof sfFpMove_ !== 'function' || typeof sfFpUndo_ !== 'function') return 'Standalone.js 파일 창 입구가 이 판에 없음(clasp push 필요)';
+      if (['sf_fp_info', 'sf_fp_subs', 'sf_fp_move', 'sf_fp_undo', 'sf_fp_log', 'sf_fp_text'].some(function (a) { return SF_ACTIONS_.indexOf(a) === -1; })) return 'sf_ 묶음에 파일 창 입구가 빠짐';
+      var mv = String(sfFpMove_);
+      if (mv.indexOf('사건 폴더는 옮기지 않습니다') === -1) return '파일 창이 사건 폴더 자체를 옮기는 것을 막지 않음';
+      if (mv.indexOf('makeCopy') === -1 || mv.indexOf('sfFpSystem_') === -1) return '업무관리자·총괄관리자 파일을 옮기지 않고 복사하는 길이 없음';
+      if (mv.indexOf('sfFpJournal_') === -1 || mv.indexOf('fp_undo_') === -1) return '파일 창이 처리일지·되돌리기 기록을 남기지 않음';
+      if (mv.indexOf('UrlFetchApp') !== -1 || mv.indexOf('callClaude') !== -1) return '파일 창이 바깥 서비스·AI를 부름 — 0원이어야 함';
+      return '';
+    } },
     // [2026.11.29] 세무사님 「나는 채팅창이 뜨고 오른쪽에 창을 두고 보고 작업하는 것이 대부분이다」 — 저절로 정리: 1분 틱 → 넥스 창이 뒤에서 펴기·나누기 → 채팅 GAS 줄·오른쪽 칸 → 넥스도 같은 되돌리기
     { 길: '서류 저절로 정리(1분 틱 → 넥스 창 뒤 일 → 채팅 GAS 줄·사건 자료 칸, 넥스 doc_organize tidy_*)', fn: function () {
       if (typeof atRun_ !== 'function' || typeof atScreenJob_ !== 'function' || typeof atSplitDone_ !== 'function') return 'AutoTidy.js가 이 판에 없음(clasp push 필요)';

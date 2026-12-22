@@ -59,6 +59,18 @@
         ],
         "application/msword": [
           ".doc"
+        ],
+        "text/csv": [
+          ".csv"
+        ],
+        "text/plain": [
+          ".txt"
+        ],
+        "audio/mpeg": [
+          ".mp3"
+        ],
+        "audio/mp4": [
+          ".m4a"
         ]
       }
     }
