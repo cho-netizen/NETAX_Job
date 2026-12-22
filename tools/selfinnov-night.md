@@ -3,7 +3,8 @@
 - 세무사님 말씀(2026-12-03): 「스스로 성장하는 셀프혁신기능을 구현하고 싶다 … 즉시 또는 야간작업으로 … 하루단위로 대응」 → 「권장대로 만들고 커푸배 하라」 → 「내가 더이상 시스템 업그레이드에 신경쓰지 않을 수준으로 구현하라」.
 - 설계: 드라이브 `0 NETAX/총괄관리자/_기록/셀프혁신_검토서_20261203.html`(일곱째 판, 권장안 확정). 이 지시서는 그 9절 「처방 네 단계」와 13절 차례를 PC 쪽에서 맡는다.
 - 맡기신 범위: 날마다 밤에 ① 세무사님이 텔레그램 [반영]을 누르신 고침만 main에 합쳐 정해진 배포 차례대로 올리고 ② 새 고침을 가지(branch)에 만들어 시험까지 마친 뒤 가지에 커밋·푸시해 [반영]/[보류] 단추로 올린다. 이 두 가지는 세무사님이 이 예약 작업으로 맡기신 커밋·푸시·배포다. 그 밖의 커밋·배포는 하지 않는다.
-- 이 작업은 혼자 돈다. 세무사님께 묻는 상자·단추를 띄우지 않는다. 막히면 그 일을 건너뛰고 준비 파일의 `problem`에 한 줄 적는다(서버가 아침에 텔레그램으로 알림).
+- 이 작업은 혼자 돈다. 세무사님께 묻는 상자·단추를 띄우지 않는다. 막히면 그 일을 건너뛰고 준비 파일의 `problem`에 한 줄 적는다(서버가 아침 브리핑 셀프혁신 줄에 싣는다).
+- [2026-12-22 고리 고침 — 세무사님 「원인이 맞다」 → 「권커푸배」, 계획서 `총괄관리자/_기록/유지보수_성능개선_고리_고칠계획서_20261222.html`] 고리는 이 밤 작업 하나다 — 주간 웹 루틴은 껐다(㉠). 이 작업이 멈추면(노트북 꺼짐·Claude 사용 한도) 서버가 「고칠 준비 멈춤」으로 알린다.
 
 ## 0. 늘 지킬 것 (✕ 절대 안 함)
 - ✕ 세법 문장·세액 값·서식 칸 산식·조견표·법령 자료를 바꾸지 않는다(세무사님 판단 몫 — 장부 줄을 「세무사님」으로 남김).
@@ -24,10 +25,13 @@
 - `_셀프혁신_반영.json`의 `d`에서 `d === '반영'`이고 준비 파일 `applied`에 아직 없는 열쇠마다, 준비 파일 `items`에서 같은 `key`의 가지(`branch`)를 찾는다.
 - 차례(작업원칙 2층 L2_deploy.md 그대로): ① `C:/GitHub/NETAX_Job/.deploy-lock`을 열어 본다 — 남이 걸었으면 이번 밤엔 올리지 않고 `applied`에 `{key, ok:false, note:'배포 잠금 — 다음 밤'}`(다음 밤 다시) ② 비었으면 「selfinnov-night · 셀프혁신 반영 · 시각」으로 건다 ③ 새 작업 폴더에서 origin/main 위에 그 가지를 합친다(부딪히면 접고 note) ④ 화면 파일을 고쳤으면 `node tools/build-app.js` ⑤ 그 고침이 든 시험(tools/*-check.js)과 `node tools/change-check.js` — 🚫면 접음 ⑥ 서버(gs-backend) 파일을 고쳤으면 `gs-backend`에서 바로 앞에 `git fetch` + `git merge-base --is-ancestor origin/main HEAD` 확인 뒤 `clasp push`(출력에 Pushed 확인) → `clasp deploy -i AKfycbyFbvXiV6rSzCvhtc_T2WrzNF5ZxhOFWtSSsgzSavzPbjv4LBGhjXhu_Q2_8m-PDj8s -d "selfinnov-<key>"`(Deployed @NNNN 확인) ⑦ `git push origin HEAD:main` ⑧ 서버·사건처리 코드면 Cloud Run 직결도 다시 빌드(cloudrun/README.md) ⑨ `node tools/mark-deployed.js` ⑩ 잠금을 그 자리에서 지운다 ⑪ job.netax.kr/app/에 새 글자가 있는지(화면 고침일 때) 확인.
 - 어느 단계든 자동 점검·권한에 막히면 우회하지 않는다 — 잠금을 풀고 `applied`에 `{key, ok:false, note:'막힘: 무엇'}`, `problem`에 한 줄.
-- 다 되면 `applied`에 `{key, ok:true, title, note:'운영 @NNNN · main <sha>'}`. 장부 번호가 있으면 커밋 제목에 `[개선#S-xxxx]`가 있어 배포 기록이 「반영됨」으로 바꾼다.
+- 다 되면 `applied`에 `{key, ok:true, title, sid, sha, at:'yyyy-MM-dd HH:mm', note:'운영 @NNNN · main <sha>'}`. 장부 번호(sid)는 커밋 제목 `[개선#S-xxxx]`와 applied의 sid 두 곳에 — 서버가 둘 다로 장부를 「반영됨」으로 바꾼다(12-22: 그전엔 225커밋에 표시 0개라 장부가 고침을 몰랐다).
+- 올리기 전 가지가 main보다 많이 뒤처졌으면(합칠 때 부딪힘) 접지 말고 새 작업 폴더에서 최신 main 위에 같은 고침을 다시 만들어 시험한 뒤 올린다(12-22: 준비 가지가 60~171커밋 뒤처져 있었다).
+- **저절로 반영(㉡ (가))**: items 가운데 `auto:true`이고 바꾼 파일이 모두 아래 갈래뿐인 것은 [반영]을 기다리지 않고 같은 밤에 위 차례로 올린다 — applied에 `auto:true`(서버가 「✅ 셀프혁신 반영(저절로)」로 알림). 갈래: 화면 글자만 바꾼 `gs-backend/manage/*.html`(+조립된 `app/index.html`) · 자가점검 셈 `gs-backend/CommSeams.js`·`gs-backend/SysAudit.js` · 위하고 도우미 자료 `app/wehago-kb.json` · 시험 파일 `tools/*-check.js`. 이 밖의 파일이 하나라도 있거나 동작·셈·세법·서식이 바뀌면 `auto`를 붙이지 않는다.
 - `d === '보류'`인 열쇠는 그 가지를 두고 일지에 한 줄(다시 올리지 않음).
 
-## 3. 새 고침 만들기 (한 밤에 많아야 3건)
+## 3. 새 고침 만들기 (한 밤에 많아야 2건)
+- **기다림 상한(12-22)**: 준비 파일 items 가운데 [반영]/[보류] 답이 없는(저절로 반영 아닌) 것이 3건을 넘으면 이 절을 건너뛴다 — 그 대신 기다리는 것 가운데 가장 오래된 것부터 최신 main 위에 다시 얹어 시험하고(부딪히면 다시 만듦) 가지를 새로 바꾼다. 서버가 3일 뒤 카드를 다시 보내고 7일이면 「답하실 것」에 올린다.
 고를 차례 — 위에서부터, 이미 준비 파일에 있거나 보류된 것은 건너뜀:
 1. 장부 위 줄(`_셀프개선_요약.json`의 top) 가운데 급함 1·「다시 생김」, `who`가 Claude인 것.
 2. `_오류기록.json`에서 최근 7일 같은 꼴 오류가 3번 넘는 것(바깥 탓 — 5xx·한도·시간 초과 — 은 뺌).
@@ -40,7 +44,7 @@
 - 고친 뒤: 그 기능의 흉내 시험(없으면 tools/에 새로 — 고치기 전 판에서 실패하는지도 본다) · 관련 회귀(tools/*-check.js 가운데 그 파일을 싣는 것) · `node tools/change-check.js` · 화면이면 `node tools/build-app.js` 뒤 가짜 서버 시험 사본을 브라우저로 실제 클릭(작업원칙 L2_screen_ui 3절).
 - 하나라도 실패하면 그 고침은 접고(가지를 지움) 일지에 까닭.
 - 통과하면 가지에 커밋(한국어, 무엇을 왜, 장부 번호 있으면 `[개선#S-xxxx]`, 끝에 `Co-Authored-By` 줄) → `git push origin claude/selfinnov-<날짜>-<n>`.
-- items에 한 줄: `{ key: 'si<날짜><n>'(영문·숫자 50자 안), sid, title, why, what, tests, risk, branch, sha, kind: 'fix'|'plan', files }` — 글은 쉬운 한국어, 고객 이름 없이.
+- items에 한 줄: `{ key: 'si<날짜><n>'(영문·숫자 50자 안), sid, title, why, what, tests, risk, branch, sha, kind: 'fix'|'plan', files, at:'yyyy-MM-dd HH:mm', auto }` — 글은 쉬운 한국어, 고객 이름 없이. **sid(장부 번호 S-xxxx)는 꼭 적는다** — 장부 줄에서 고른 것이면 그 번호, 장부에 없는 것(오류 기록 등)이면 `sid:''`로 두되 커밋 제목엔 표시 없이. files는 바꾼 파일 경로 목록(저절로 반영 판정에 씀).
 
 ## 4. 주마다(월요일 밤만)
 - 새 무료·저가 기능 찾기(검토서 7-1): Anthropic·구글 Apps Script·Gemini·Cloud Run·텔레그램 봇 새 소식을 웹에서 찾아, 지금 코드가 쓰는 것과 맞대 「이제 이것도 됩니다」·「이걸로 바꾸면 싸집니다」 후보를 많아야 3개 — items에 `kind:'idea'`(코드 없음, 계획서 한 장).

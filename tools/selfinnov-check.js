@@ -8,10 +8,10 @@ const ok = (c, m) => { if (c) pass++; else { fail++; console.log('✗ ' + m); } 
 const SRC = fs.readFileSync(path.join(root, 'gs-backend/SelfImprove.js'), 'utf8') + '\n' + fs.readFileSync(path.join(root, 'gs-backend/SelfInnov.js'), 'utf8');
 
 function env() {
-  const props = {}, tg = [], api = [], files = {}, cache = {}, upd = {};
+  const props = {}, tg = [], api = [], files = {}, cache = {}, upd = {}, fu = [];
   let grid = [], now = new Date('2026-12-04T05:10:00+09:00');
   const fmt = (d, f) => { const k = new Date(d.getTime() + 9 * 3600000).toISOString(); const y = k.slice(0, 4), M = k.slice(5, 7), D = k.slice(8, 10), h = k.slice(11, 13), m = k.slice(14, 16);
-    return f === 'yyyy-MM-dd' ? y + '-' + M + '-' + D : f === 'yyyyMMdd' ? y + M + D : f === 'MM-dd HH:mm' ? M + '-' + D + ' ' + h + ':' + m : y + '-' + M + '-' + D + ' ' + h + ':' + m; };
+    return f === 'HH:mm' ? h + ':' + m : f === 'yyyy-MM-dd' ? y + '-' + M + '-' + D : f === 'yyyyMMdd' ? y + M + D : f === 'MM-dd HH:mm' ? M + '-' + D + ' ' + h + ':' + m : y + '-' + M + '-' + D + ' ' + h + ':' + m; };
   const range = (r, c, nr, nc) => ({
     setValues: v => { for (let i = 0; i < nr; i++) { grid[r - 1 + i] = grid[r - 1 + i] || []; for (let j = 0; j < nc; j++) grid[r - 1 + i][c - 1 + j] = v[i][j]; } return range(r, c, nr, nc); },
     getDisplayValues: () => { const o = []; for (let i = 0; i < nr; i++) { const row = []; for (let j = 0; j < nc; j++) row.push(String(((grid[r - 1 + i] || [])[c - 1 + j]) ?? '')); o.push(row); } return o; },
@@ -31,6 +31,7 @@ function env() {
     ai_convFolder_: () => ({ getFilesByName: n => ({ hasNext: () => n in files, next: () => fileObj(n) }), createFile: (n, t) => { files[n] = t; upd[n] = new Date(now); } }),
     commRoutineLog_: () => ({ last: { date: '2026-11-30' } }),
     withLock_: (ms, fn) => fn(), tg_ready_: () => true, tg_filter_: t => t,
+    followupChange_: (b, k) => { fu.push({ b, k }); return { ok: true }; },
     tg_send_: (t, o) => { tg.push({ t, o }); return { ok: true }; }, tg_api_: (m, b) => { api.push({ m, b }); return { ok: true }; },
     UW_RT_PREFIX_: 'UW_RT_'
   };
@@ -39,7 +40,7 @@ function env() {
   // 시험 안의 「지금」 — Date를 흉내 내지 않고 sv_beats_에 now를 넘기는 대신, new Date()를 바꾼다
   ctx.Date = class extends Date { constructor(...a) { if (!a.length) super(now.getTime()); else super(...a); } static now() { return now.getTime(); } };
   vm.runInContext('Date = this.Date;', ctx);
-  return { ctx, props, tg, api, files, cache, upd, at: d => { now = new Date(d); }, rows: () => ctx.si_read_(ctx.si_book_().sh) };
+  return { ctx, props, tg, api, files, cache, upd, fu, cards: () => tg.filter(x => x.o && x.o.buttons && /^sv\|/.test(x.o.buttons[0][0].data)), at: d => { now = new Date(d); }, rows: () => ctx.si_read_(ctx.si_book_().sh) };
 }
 const R = () => ({ requestsOk: true, requests: [], requestsAwaitingConfirm: [], errors: [], selfCheck: { fails: [] }, paid: { repeats: [] }, headline: [] });
 const beat = (e, ymd, label) => { e.props['UW_RT_' + ymd + '_' + label] = '[1,1000,1000]'; };
@@ -51,14 +52,16 @@ const putFile = (e, n, o) => { e.files[n] = JSON.stringify(o); e.upd[n] = new Da
   ['밤 점검(2시)', '규칙·AI 점검', '밤 감시(4시)', '1분 틱'].forEach(l => beat(e, '20261204', l));
   ['아침 브리핑', 'AI 명단 점검'].forEach(l => beat(e, '20261203', l));
   putFile(e, '_셀프혁신_준비.json', { at: '2026-12-04 01:40', items: [] });
+  e.at('2026-12-04T08:10:00+09:00');
   const b = e.ctx.sv_beats_();
   ok(b.miss.length === 0, '다 돈 날 빠짐 0 — ' + JSON.stringify(b.miss));
-  ok(b.pc && !b.pc.late, 'PC 밤 작업 3시간 전 = 돎');
+  ok(b.pc && !b.pc.late, 'PC 밤 작업 7시간 전 = 돎');
 }
 // 2. 빠진 밤 일·PC 안 돎 → 장부 급함 1·세무사님 줄
 {
   const e = env();
   ['밤 점검(2시)', '1분 틱'].forEach(l => beat(e, '20261204', l));
+  e.at('2026-12-04T08:10:00+09:00');
   const sum = e.ctx.si_sync_(R(), { today: '2026-12-04', noTg: true });
   const rows = e.rows();
   const hb = rows.filter(o => /^sv:hb:/.test(o.fp));
@@ -69,7 +72,7 @@ const putFile = (e, n, o) => { e.files[n] = JSON.stringify(o); e.upd[n] = new Da
   ok(/밤 일 빠짐/.test(line) && /PC 밤 작업 안 돎/.test(line), '브리핑 줄 — ' + line);
   ok(e.files['_셀프혁신_성적표.json'] && JSON.parse(e.files['_셀프혁신_성적표.json']).days.length === 1, '성적표 파일 하루 한 줄');
   // 다음 날 다 돌면 같은 줄은 새 줄 없이(14일 안 보이면 안 보임)
-  e.at('2026-12-05T05:10:00+09:00');
+  e.at('2026-12-05T08:10:00+09:00');
   ['밤 점검(2시)', '규칙·AI 점검', '밤 감시(4시)', '1분 틱'].forEach(l => beat(e, '20261205', l)); ['아침 브리핑', 'AI 명단 점검'].forEach(l => beat(e, '20261204', l));
   putFile(e, '_셀프혁신_준비.json', { at: '2026-12-05 01:40', items: [] }); e.upd['_셀프혁신_준비.json'] = new Date('2026-12-05T01:40:00+09:00');
   const sum2 = e.ctx.si_sync_(R(), { today: '2026-12-05', noTg: true });
@@ -94,10 +97,10 @@ const putFile = (e, n, o) => { e.files[n] = JSON.stringify(o); e.upd[n] = new Da
   putFile(e, '_셀프혁신_준비.json', { at: '2026-12-04 01:40', items });
   ok(/밤/.test((e.ctx.sv_tick_() || {}).skip || ''), '새벽 5시엔 안 보냄(아침 8시부터)');
   let r = e.ctx.sv_tick_(true);
-  ok(r.sent === 3 && e.tg.length === 3, '세 건까지 보냄 — ' + JSON.stringify(r));
+  ok(r.sent === 3 && e.cards().length === 3, '세 건까지 보냄 — ' + JSON.stringify(r));
   ok(e.tg[0].o.buttons[0][0].data === 'sv|ok|k20261201' && e.tg[0].o.topic === 'sys', '단추 자료·시스템 주제');
   r = e.ctx.sv_tick_(); ok(r === null, '10분 안 다시 안 봄');
-  r = e.ctx.sv_tick_(true); ok(r.sent === 1 && e.tg.length === 4, '나머지 한 건만 — 같은 것 두 번 안 보냄');
+  r = e.ctx.sv_tick_(true); ok(r.sent === 1 && e.cards().length === 4, '나머지 한 건만 — 같은 것 두 번 안 보냄');
   const cq = { message: { message_id: 9, text: e.tg[0].t } };
   const b = e.ctx.sv_tgButton_(['sv', 'ok', 'k20261201'], cq, 'C');
   ok(b.ok && /반영/.test(b.text), '반영 단추');
@@ -118,6 +121,70 @@ const putFile = (e, n, o) => { e.files[n] = JSON.stringify(o); e.upd[n] = new Da
   putFile(e, '_셀프혁신_준비.json', { at: '2026-12-06 01:40', items: [], problem: '배포가 자동 점검에 막힘' });
   const n1 = e.tg.length; e.ctx.sv_tick_(true); e.ctx.sv_tick_(true);
   ok(e.tg.length === n1 && /밤 작업 문제 — 배포가 자동 점검에 막힘/.test(e.ctx.sv_briefLine_()), '문제는 봇으로 안 보내고 아침 브리핑 줄에 — ' + e.ctx.sv_briefLine_());
+}
+// 6. [2026-12-22 고리 고침] 헛경보·고리 한 바퀴 점검·다시 여쭘·답하실 것·저절로 반영·장부 잇기
+{
+  // 6-1 헛경보: 2시 밤 점검 안(02:20)에서 셀 때 — 오늘 2·3·4시 일은 아직, 어제 것이 있으면 빠짐 없음
+  const e = env();
+  ['밤 점검(2시)', '규칙·AI 점검', '밤 감시(4시)', '1분 틱', '아침 브리핑', 'AI 명단 점검'].forEach(l => beat(e, '20261203', l)); beat(e, '20261204', '1분 틱');
+  putFile(e, '_셀프혁신_준비.json', { at: '2026-12-04 01:40', items: [] });
+  e.at('2026-12-04T02:20:00+09:00');
+  ok(e.ctx.sv_beats_().miss.length === 0, '02:20 셈 — 오늘 2·3·4시 일을 「안 돎」으로 안 셈 ' + JSON.stringify(e.ctx.sv_beats_().miss));
+  e.at('2026-12-04T05:52:00+09:00');
+  ok(e.ctx.sv_beats_().miss.length === 0, '05:52 셈(4시 밤 감시 안) — 헛경보 없음');
+  e.at('2026-12-04T08:10:00+09:00');
+  ok(e.ctx.sv_beats_().miss.join() === '밤 점검(2시),규칙·AI 점검,밤 감시(4시)', '08:10에도 오늘 기록 없으면 진짜 빠짐 — ' + e.ctx.sv_beats_().miss.join());
+  // 6-2 이미 올라간 헛경보 줄 한 번 닫기
+  const e2 = env();
+  ['밤 점검(2시)', '규칙·AI 점검', '밤 감시(4시)', '1분 틱', '아침 브리핑', 'AI 명단 점검'].forEach(l => beat(e2, '20261203', l)); beat(e2, '20261204', '1분 틱');
+  putFile(e2, '_셀프혁신_준비.json', { at: '2026-12-04 01:40', items: [] });
+  e2.at('2026-12-02T08:10:00+09:00'); e2.props.SELFIMP_HB_FIX = '1';
+  e2.ctx.si_sync_(R(), { today: '2026-12-02', noTg: true }); // 12-02 2·3·4시 기록이 없던 날 — 줄이 생김
+  const hb0 = e2.rows().filter(o => /^sv:hb:(밤|규칙)/.test(o.fp));
+  ok(hb0.length === 3 && hb0.every(o => o.status === '새로'), '옛 셈으로 생긴 헛경보 줄 셋 ' + hb0.length);
+  delete e2.props.SELFIMP_HB_FIX; e2.at('2026-12-04T02:20:00+09:00');
+  e2.ctx.si_sync_(R(), { today: '2026-12-04', noTg: true });
+  const hb1 = e2.rows().filter(o => /^sv:hb:(밤|규칙)/.test(o.fp));
+  ok(hb1.every(o => o.status === '닫음' && /헛경보/.test(o.why)), '고친 뒤 한 번 닫음 — ' + hb1.map(o => o.status + ':' + o.why).join(' / '));
+  // 6-3 고리 다섯 단계 · 다시 여쭘(3일) · 답하실 것(7일) · 저절로 반영은 안 물음
+  const e3 = env();
+  ['밤 점검(2시)', '규칙·AI 점검', '밤 감시(4시)', '1분 틱'].forEach(l => { beat(e3, '20261210', l); beat(e3, '20261213', l); beat(e3, '20261217', l); });
+  ['아침 브리핑', 'AI 명단 점검'].forEach(l => { beat(e3, '20261209', l); beat(e3, '20261212', l); beat(e3, '20261216', l); });
+  const items = [{ key: 'kA', sid: 'S-0001', title: '고침 A', files: ['gs-backend/CaseLedger.js'] }, { key: 'kB', sid: '', title: '화면 글자', auto: true, files: ['gs-backend/manage/dashboard.html', 'app/index.html'] },
+    { key: 'kC', title: '자동이라 적었지만 서버 파일', auto: true, files: ['gs-backend/Code.js'] }];
+  e3.at('2026-12-10T09:00:00+09:00'); putFile(e3, '_셀프혁신_준비.json', { at: '2026-12-10 01:40', items }); e3.upd['_셀프혁신_준비.json'] = new Date('2026-12-10T01:40:00+09:00');
+  e3.ctx.sv_tick_(true);
+  ok(e3.cards().length === 2 && !e3.cards().some(c => /화면 글자/.test(c.t)), '저절로 반영(화면 글자)은 묻지 않음, 서버 파일 섞인 auto는 물음 — ' + e3.cards().length);
+  let lp = e3.ctx.sv_loop_(); ok(lp.stages.length === 5 && lp.stalled.length === 0, '첫날 고리 멈춤 없음 — ' + JSON.stringify(lp.stalled));
+  e3.at('2026-12-13T09:00:00+09:00'); e3.upd['_셀프혁신_준비.json'] = new Date('2026-12-13T01:40:00+09:00');
+  e3.ctx.sv_tick_(true);
+  ok(e3.tg.filter(x => /🔁 다시 여쭘/.test(x.t)).length === 2, '3일 답 없으면 한 번 다시 여쭘(두 건)');
+  e3.ctx.sv_tick_(true); ok(e3.tg.filter(x => /🔁 다시 여쭘/.test(x.t)).length === 2, '다시 여쭘은 한 번만');
+  e3.at('2026-12-17T09:00:00+09:00'); e3.upd['_셀프혁신_준비.json'] = new Date('2026-12-17T01:40:00+09:00');
+  e3.ctx.sv_tick_(true);
+  ok(e3.fu.length === 2 && e3.fu.every(f => f.b.section === '결정할 것' && f.k === 'add') && /S-0001/.test(e3.fu[0].b.text), '7일이면 「답하실 것」 두 건 — ' + e3.fu.length);
+  e3.at('2026-12-18T09:00:00+09:00'); e3.ctx.sv_tick_(true); ok(e3.fu.length === 2, '「답하실 것」도 한 번만');
+  lp = e3.ctx.sv_loop_(); ok(lp.stalled.some(s => s.k === 'approve'), '8일 답 없음 → 승인 단계 멈춤');
+  ok(e3.tg.some(x => /⛔ 셀프혁신 고리 멈춤/.test(x.t)), '고리 멈춤 텔레그램');
+  const nStop = e3.tg.filter(x => /⛔/.test(x.t)).length; e3.ctx.sv_tick_(true); ok(e3.tg.filter(x => /⛔/.test(x.t)).length === nStop, '멈춤 알림은 하루 한 통');
+  ok(/⛔ 고리 멈춤 — .*승인/.test(e3.ctx.sv_briefLine_()), '아침 브리핑 맨 앞 — ' + e3.ctx.sv_briefLine_());
+  // 고칠 준비 멈춤: 준비 파일 3일 안 바뀜
+  e3.at('2026-12-21T09:00:00+09:00');
+  lp = e3.ctx.sv_loop_(); ok(lp.stalled.some(s => s.k === 'prep' && /사용 한도/.test(s.note)), '준비 파일 3일 → 고칠 준비 멈춤(까닭 글)');
+  const cands = e3.ctx.sv_cands_(); ok(cands.some(c => c.fp === 'sv:hb:pc' && +c.pri === 1) && cands.some(c => c.fp === 'sv:loop:approve' && +c.pri === 1), '멈춘 단계 → 장부 급함 1 줄');
+  // 6-4 반영 → 장부 번호로 반영됨 · 반영 단계 멈춤
+  e3.ctx.si_sync_(R(), { today: '2026-12-21', noTg: true });
+  const tgt = e3.rows()[0]; ok(!!tgt, '장부 줄 있음');
+  e3.ctx.sv_decide_('kA', '반영');
+  e3.at('2026-12-24T09:00:00+09:00');
+  lp = e3.ctx.sv_loop_(); ok(lp.stalled.some(s => s.k === 'apply'), '[반영] 뒤 2일 넘게 안 올라감 → 반영 단계 멈춤');
+  items[0].sid = tgt.id;
+  putFile(e3, '_셀프혁신_준비.json', { at: '2026-12-24 01:40', items, applied: [{ key: 'kA', ok: true, title: '고침 A', sha: 'abc1234def', at: '2026-12-24 01:50' }] }); e3.upd['_셀프혁신_준비.json'] = new Date('2026-12-24T01:40:00+09:00');
+  e3.ctx.sv_tick_(true);
+  const after = e3.rows().filter(o => o.id === tgt.id)[0];
+  ok(after.status === '반영됨' && after.commit === 'abc1234' && after.shipped === '2026-12-24', '준비 파일 sid로 장부 반영됨 — ' + after.status + '/' + after.commit);
+  lp = e3.ctx.sv_loop_(); ok(!lp.stalled.some(s => s.k === 'apply'), '올라간 뒤 반영 단계 정상');
+  ok(!e3.ctx.sv_autoOk_({ auto: true, files: ['gs-backend/SelfInnov.js'] }) && e3.ctx.sv_autoOk_({ auto: true, files: ['tools/a-check.js'] }) && !e3.ctx.sv_autoOk_({ files: ['tools/a-check.js'] }), '저절로 반영 갈래 판정');
 }
 // 5. 비용 셈 — 1시간 캐시는 2배(Code.js 고친 줄 그대로 확인)
 {

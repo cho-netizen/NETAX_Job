@@ -146,6 +146,7 @@ function nxGateAiOk_(short, base, kind) {
   for (var k in got) if (!have[k]) return false;
   var asksB = kind === 'talk' ? nxGateTalkParts_(base).asks.length : nxGateLines_(base).filter(nxGateIsAsk_).length, asksS = kind === 'talk' ? nxGateTalkParts_(s).asks.length : nxGateLines_(s).filter(nxGateIsAsk_).length;
   if (asksS > asksB) return false;
+  if (asksS < asksB) return false; // [2026-12-22 2차 점검 ①] 줄이면서 세무사님께 여쭐 물음을 빠뜨리면 쓰지 않는다(GAS 자르기는 물음을 그대로 둔다)
   return true;
 }
 // 검문 본체(순수 함수 — 시험은 tools/nexgate-check.js). o = { kind, q, prior, aiFn }
@@ -168,8 +169,31 @@ function nxGateRun_(raw, o) {
     else { t = nxGateCut_(t, kind); res.cut = 'gas'; }
   } else if (t !== raw) res.cut = 'tidy';
   if (!t.trim()) { t = raw; res.cut = ''; }
+  if (res.cut === 'ai' || res.cut === 'gas') { var kc = nxGateKeepCaveats_(raw, t, kind); t = kc.text; res.caveats = kc.n; }
   res.text = t;
   return res;
+}
+// [2026-12-22 넥스↔GAS 2차 점검 ①] 세무사님 「권커푸배」 — 줄인 답 36개 중 27개에서 「확인 필요·추정·아직 못 했다」 단서가 빠져
+//  추정이 확정처럼 보였다(예: 「…7.5만원은 초과입니다. 이 숫자는 전환율을 원문으로 확인하기 전의 개략 추정입니다」 → 뒷문장 삭제).
+//  줄이는 것은 길이만 — 넥스가 붙인 단서 문장은 GAS·가벼운 AI가 지우지 못한다. 빠졌으면 원래 글자 그대로 되붙인다(최대 4문장)
+var NXGATE_CAVEAT_RE_ = /(확인 ?필요|\[확인|추정|잠정|가정(하면|한|으로|입니다)|확인하지 ?못|확인 ?전|못했|하지 ?못했|아직 .{0,16}(못|않았|안 ?했|없습)|불확실|미확인|확인되지 ?않|판단 ?대기|단서)/;
+function nxGateCaveatSents_(t) { return nxGateSentences_(t).filter(function (s) { return NXGATE_CAVEAT_RE_.test(s) && !nxGateIsAsk_(s) && !NXGATE_GAS_RE_.test(s); }); }
+function nxGateKeepCaveats_(raw, t, kind) {
+  var flat = function (s) { return String(s || '').replace(/[\s*_`]/g, ''); };
+  var have = flat(t), add = [];
+  nxGateCaveatSents_(raw).forEach(function (s) {
+    var c = s.replace(/^\s*([-*•]\s+|\d{1,2}[.)]\s+)/, '').replace(/\*\*/g, '').trim();
+    if (!c || have.indexOf(flat(c)) !== -1 || add.indexOf(c) !== -1) return;
+    add.push(c);
+  });
+  if (!add.length) return { text: t, n: 0 };
+  add = add.slice(0, 4);
+  if (kind === 'talk') { var tp = nxGateTalkParts_(t); return { text: nxGateTalkText_(tp.body.concat(add.slice(0, 1)), tp.asks), n: 1 }; }
+  var ls = String(t).split('\n'), at = ls.length;
+  for (var i = 0; i < ls.length; i++) if (/^\s*정하실 것[:：]?\s*$/.test(ls[i]) || nxGateIsAsk_(ls[i])) { at = i; break; }
+  while (at > 0 && !ls[at - 1].trim()) at--;
+  var out = ls.slice(0, at).concat(add.map(function (c) { return '단서: ' + c; })).concat(at < ls.length ? [''].concat(ls.slice(at)) : []);
+  return { text: out.join('\n').replace(/\n{3,}/g, '\n\n').trim(), n: add.length };
 }
 // 가벼운 AI에게 줄여 달라고(약 4원) — 주민번호·전화·계좌 모양이 든 답은 보내지 않고 GAS가 자른다
 function nxGateAi_(text, o) {

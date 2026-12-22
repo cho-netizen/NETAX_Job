@@ -198,11 +198,18 @@ function si_sync_(rep, opt) {
     if ((o.status === '반영됨' || o.status === '효과 확인') && o.shipped && today > o.shipped) { set(o, '다시 생김', '반영(' + o.shipped + ') 뒤 또 보임'); return; }
     if (o.status === '안 보임') set(o, '새로');
   });
+  // [2026-12-22 고리 고침] 헛경보 줄 한 번 닫기 — 개선 후보 보고서가 2시 밤 점검·4시 밤 감시 「안에서」, 그 일이 끝났다고 적기 전에 셈해
+  //  오늘 2·3·4시 일을 날마다 「안 돎」으로 셌다(SelfInnov.js SV_BEATS_ due로 고침). 이미 올라간 줄은 셈 결함이라 까닭과 함께 닫는다.
+  if (p.getProperty('SELFIMP_HB_FIX') !== '1') {
+    rows.forEach(function (o) { if (/^sv:hb:(밤 점검\(2시\)|규칙·AI 점검|밤 감시\(4시\))$/.test(o.fp) && SI_OPEN_[o.status] && !seenFp[o.fp]) set(o, '닫음', '헛경보 — 셈 차례 결함(12-22 고침, 그 일은 날마다 돎)'); });
+    p.setProperty('SELFIMP_HB_FIX', '1');
+  }
   // 이번에 안 보인 줄
   rows.forEach(function (o) {
     if (seenFp[o.fp]) return;
     if (/^req:/.test(o.fp)) { if (o.status !== '닫음' && o.status !== '넘김' && o.status !== '효과 확인' && rep && rep.requestsOk) { set(o, '효과 확인'); o.confirmed = today; } return; } // 요청이 열린 것·확인 대기 어디에도 없음 = 세무사님 「잘 됨 — 끝」
-    if (/^man:/.test(o.fp)) return; // 손으로 올린 줄(GAS화 씨앗)은 밤 셈으로 바꾸지 않음
+    // 손으로 올린 줄(GAS화 씨앗)은 밤 셈으로 바꾸지 않음 — [2026-12-22 고리 고침] 다만 반영 뒤 7일이면 「효과 확인」(닫는 길이 막혀 「반영됨」에 머물던 것)
+    if (/^man:/.test(o.fp)) { if (o.status === '반영됨' && o.shipped && si_days_(o.shipped, today) >= SI_EFFECT_DAYS_) { set(o, '효과 확인'); o.confirmed = today; } return; }
     if (o.status === '반영됨' && o.shipped && si_days_(o.shipped, today) >= SI_EFFECT_DAYS_ && si_days_(o.last, o.shipped) >= 0) { set(o, '효과 확인'); o.confirmed = today; return; }
     if ((o.status === '새로' || o.status === '다시 생김') && si_days_(o.last, today) >= SI_HIDE_DAYS_) set(o, '안 보임', '고친 기록 없이 ' + SI_HIDE_DAYS_ + '일 안 보임');
   });
@@ -229,9 +236,12 @@ function si_summarize_(rows, today, url, newIds) {
   var month = String(today).slice(0, 7), okMonth = rows.filter(function (o) { return o.status === '효과 확인' && String(o.confirmed).slice(0, 7) === month; }).length;
   var top = open.filter(function (o) { return o.who === 'Claude'; }).slice(0, 3).map(function (o) { return { id: o.id, pri: +o.pri, status: o.status, src: o.src, text: String(o.text).slice(0, 120), days: si_days_(o.first, today) }; });
   var rt = null; try { var rl = typeof commRoutineLog_ === 'function' ? commRoutineLog_().last : null; if (rl && rl.date) rt = { date: String(rl.date).slice(0, 10), weeks: Math.floor(si_days_(rl.date, today) / 7) }; } catch (e) {}
+  // [2026-12-22 고리 고침] 고리 한 바퀴 점검(SelfInnov.js sv_loop_)용 — 반영 뒤 21일 넘게 「반영됨」에 머문 줄·마지막 효과 확인 날
+  var stuckShip = rows.filter(function (o) { return o.status === '반영됨' && o.shipped && si_days_(o.shipped, today) > 21; }).length;
+  var lastConfirm = rows.reduce(function (m, o) { return o.confirmed && o.confirmed > m ? o.confirmed : m; }, '');
   var newUrgent = rows.filter(function (o) { return (newIds || []).indexOf(o.id) !== -1 && +o.pri === 1; }).map(function (o) { return o.id + ' ' + String(o.text).slice(0, 60); });
   return { at: Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm'), url: url || '', count: cnt, open: open.length, urgent: urgent.length, again: cnt['다시 생김'] || 0,
-    oldest: oldest, okMonth: okMonth, top: top, routine: rt, newUrgent: newUrgent, total: rows.length };
+    oldest: oldest, okMonth: okMonth, top: top, routine: rt, newUrgent: newUrgent, total: rows.length, stuckShip: stuckShip, lastConfirm: lastConfirm };
 }
 function si_summary_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('SELFIMP_SUM') || 'null'); } catch (e) { return null; } }
 // PC Claude 세션 시작용 — _AI대화기록/_셀프개선_요약.json(훅이 읽어 「장부 위 3줄」로 붙임, 고객 이름은 보고서가 이미 가림)
@@ -264,6 +274,20 @@ function si_markShipped_(fresh) {
   });
   if (n) { si_write_(book.sh, rows); try { PropertiesService.getScriptProperties().setProperty('SELFIMP_SUM', JSON.stringify(si_summarize_(rows, today, book.url, []))); } catch (e) {} }
   return n;
+}
+// [2026-12-22 고리 고침] 장부 번호로 바로 「반영됨」 — 셀프혁신 밤 작업이 올린 고침(준비 파일 sid)을 커밋 제목을 거치지 않고도 장부가 알게
+function si_markIds_(ids, sha) {
+  ids = (ids || []).map(function (x) { return String(x || '').trim(); }).filter(function (x) { return /^S-\d+$/.test(x); });
+  if (!ids.length) return 0;
+  return withLock_(10000, function () {
+    var book = si_book_(), rows = si_read_(book.sh), today = si_today_(), n = 0;
+    rows.forEach(function (o) {
+      if (ids.indexOf(o.id) === -1 || o.status === '닫음' || o.status === '넘김' || o.status === '효과 확인' || o.status === '반영됨') return;
+      o.status = '반영됨'; o.shipped = today; o.changed = today; o.why = ''; if (sha) o.commit = String(sha).slice(0, 7); n++;
+    });
+    if (n) { si_write_(book.sh, rows); try { PropertiesService.getScriptProperties().setProperty('SELFIMP_SUM', JSON.stringify(si_summarize_(rows, today, book.url, []))); } catch (e) {} }
+    return n;
+  });
 }
 // ---- 화면(설정 › 운영·반영 탭 「셀프개선 장부」 카드) ----
 function si_get_(body) {

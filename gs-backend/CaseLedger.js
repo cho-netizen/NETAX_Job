@@ -1705,7 +1705,7 @@ function ledgerToolRun_(input, by) {
   else if (d === 'set' && kind !== '세무사님') { // [2026.10.31 세 길 합치기 3] 넥스 값은 한 문(ledgerNexGate_)을 지난다
     const g = ledgerNexGate_(c, input.value, ledgerNexSetBasis_(input), input.path);
     if (!g.ok) r = { ok: false, refused: true, error: '넣지 않음 — ' + g.why + (g.retry ? ' (값은 그대로, file과 quote(그 판단을 받치는 원문 문구)를 붙여 다시)' : '') };
-    else r = ledgerSet_(c.id, { path: input.path, value: input.value, kind: g.kind, by: who, file: g.kind === '넥스' && !g.eum ? input.file : '', page: input.page, quote: input.quote, why: [input.why, g.provisional || !input.file || g.eum ? g.why : ''].filter(Boolean).join(' · '), label: input.label, cands: input.cands });
+    else r = ledgerSet_(c.id, { path: input.path, value: input.value, kind: g.kind, estimate: g.kind === '넥스' && g.provisional ? true : undefined, by: who, file: g.kind === '넥스' && !g.eum ? input.file : '', page: input.page, quote: input.quote, why: [input.why, g.provisional || !input.file || g.eum ? g.why : ''].filter(Boolean).join(' · '), label: input.label, cands: input.cands });
   }
   else if (d === 'set') r = ledgerSet_(c.id, { path: input.path, value: input.value, kind: kind, by: who, file: input.file, page: input.page, quote: input.quote, why: input.why, label: input.label, cands: input.cands });
   else if (d === 'ask') r = ledgerAsk_(c.id, { path: input.path, label: input.label, question: input.question || input.why, cands: input.cands, needDoc: !!input.needDoc, by: who, group: input.group, turn: who === '넥스' ? '세무사님' : undefined }); // [2026.11.12 질문 정리 ②] 넥스가 넘기면 세무사님 차례·묶음
@@ -1752,8 +1752,20 @@ function ledgerNexGate_(c, value, basis, itemId) {
   basis = basis || {};
   const k = basis.kind || (basis.file ? 'doc' : '');
   if (k === 'doc') {
+    // [2026-12-22 넥스↔GAS 2차 점검 ②③] 세무사님 「권커푸배」 — 예전엔 「근거로 댄 글귀가 원문에 글자 그대로 있나」만 보고 아니면 막았다.
+    //  12-10~22 넥스 장부 기록 278건 중 41건이 막혔고(대부분 서류에서 바로 찾은 값 — 글귀를 이어 붙였거나 띄어쓰기·₩ 표기가 달라서),
+    //  넥스가 글귀를 바꿔 다시 내느라 비용이 들었고, 끝내 통과한 근거는 「위 금액을 영수 합니다」·「1,317,740」처럼 값을 증명하지 못하는 글귀였다.
+    //  취득 중개수수료 130만원은 끝내 못 들어갔고, GAS 규칙이 「기타」로 잘못 정한 서류 역할을 넥스가 고치지 못했다.
+    //  이제: 값이 원문에 있으면 확정 / 글귀만 맞고 숫자 값은 원문에 없으면 잠정 / 맞추지 못하면 막지 않고 잠정(넥스 판단)으로 받아 세무사님 화면·검토서에 표시.
+    //  넥스는 세무사님 다음 차례라 GAS 규칙·서류 판정(「기타」 등)을 잠정으로라도 고칠 수 있다. 가린 값(****)만 계속 막는다
+    if (/\*{3,}/.test(typeof value === 'string' ? value : '')) return { ok: false, why: '가린 값(****)은 넣지 않음 — 원래 값이 필요하면 세무사님께 여쭤라(do=ask)' };
     const chk = caseProcAiCheckBasis_(c, value, Object.assign({}, basis, { kind: 'doc' }), itemId || '', c.id);
-    return chk.ok ? { ok: true, kind: '넥스', why: chk.why, file: chk.file || basis.file || '' } : { ok: false, why: chk.why, retry: !!chk.retry, file: chk.file || '' };
+    if (chk.ok && basis.quote && /\d/.test(String(value)) && typeof value !== 'object') {
+      const v2 = caseProcAiCheckBasis_(c, value, { kind: 'doc', file: basis.file, page: basis.page }, itemId || '', c.id);
+      if (!v2.ok) return { ok: true, kind: '넥스', provisional: true, why: '잠정 — 근거 글귀는 원문에 있으나 그 값(' + String(value).slice(0, 20) + ')은 원문에서 찾지 못함, 세무사님 확인', file: chk.file || basis.file || '' };
+    }
+    if (chk.ok) return { ok: true, kind: '넥스', why: chk.why, file: chk.file || basis.file || '' };
+    return { ok: true, kind: '넥스', provisional: true, why: '잠정 — 넥스 판단(원문 대조 안 됨: ' + String(chk.why || '').replace(/\s*—\s*(지어낸|값은 그대로|원문에서 그 낱말).*$/, '').slice(0, 60) + '), 세무사님 확인', file: chk.file || basis.file || '' };
   }
   if (k === 'cand' || k === 'lookup') { const chk = caseProcAiCheckBasis_(c, value, basis, itemId || '', c.id); return chk.ok ? { ok: true, kind: '넥스', why: chk.why } : { ok: false, why: chk.why }; }
   if (k === 'user' || k === 'memo') return { ok: true, kind: '넥스', why: k === 'user' ? '세무사님 말씀 기준(잠정 — 서류로 확인할 것)' : '상담 메모 기준(잠정 — 서류로 확인할 것)' };
