@@ -631,11 +631,11 @@ function ledgerFromGiftInh_(c, items) {
   try { const kb = ledgerKbLoad_(c.id); if (kb && kb.facts) res.offered = ledgerKbOffer_(c.id, kb.facts); } catch (e) {} // [2026.10.29] 방금 쓴 칸이 추정·물음이면 장부가 모은 서류 사실을 후보로
   return res;
 }
-function ledgerGiftInput_(c, L, k) {
+function ledgerGiftInput_(c, L, k, ovr) { // [2026-12-17 셀프혁신] ovr = 이번 계산 가정(over)의 giftAmount·relation — 장부 칸이 비었을 때만 채움(장부 값은 그대로)
   const P = Number(k) > 0 ? 'g' + Number(k) + '.' : 'g.'; // [2026-11-10] 둘째 증여부터 g1.*·g2.*
   const row = function (p) { const ok = function (r) { return r && (r.state === '확정' || r.state === '추정'); }; let r = ledgerAliasRow_(L, p); if (!ok(r) && P === 'g.' && p.indexOf('g.') === 0) r = L.rows['g0.' + p.slice(2)]; return ok(r) ? r.v : ''; }; // [2026-11-10] 첫 증여를 g0.*로 적어도 받음(운영 넥스 시험에서 넥스가 g0.*로 적어 한 번 헛돎)
   const dg = function (x) { return Number(String(x == null ? '' : x).replace(/[^\d]/g, '')) || 0; };
-  const amt = dg(row(P + 'giftAmount')), rel0 = String(row(P + 'giftRelation') || '');
+  const ov = ovr || {}, amt = dg(row(P + 'giftAmount')) || dg(ov.giftAmount), rel0 = String(row(P + 'giftRelation') || ov.relation || '');
   // [2026-11-27 ③] 예전에 글로 들어간 관계(「아버지」 등)는 분류로 못 바꾸면 빈칸으로 본다(계산을 막고 여쭘) — 말없이 「기타」로 계산하지 않는다
   const rel = rel0 ? ledgerEnumGuess_('giftRelation', rel0) : '';
   const gaps = []; if (!amt) gaps.push(P + 'giftAmount'); if (!rel) gaps.push(P + 'giftRelation');
@@ -794,6 +794,8 @@ function ledgerCalcGiftInh_(c, body, tax) {
   }
   const gno = gift ? (Number(body && body.giftNo) || 0) : 0;
   let b = gift ? ledgerGiftInput_(c, L, gno) : ledgerInhInput_(c, L);
+  // [2026-12-17 셀프혁신] 장부에 증여재산가액은 있고 관계만 빈 사건에서 넥스가 over로 relation만 주어도 「필수 칸 없음」으로 거절하던 것(12-16 같은 사건 5번) — over 값으로 빈 칸만 채워 계산
+  if (gift && !b.input) { const ovq = {}; (Array.isArray(body && body.over) ? body.over : []).forEach(function (x) { if (x && x.path) ovq[String(x.path).trim()] = x.value; }); if (ovq.relation || ovq.giftAmount) { const b2 = ledgerGiftInput_(c, L, gno, ovq); if (b2.input) b = Object.assign(b2, { gaps: (b2.gaps || []).concat(['장부 빈 칸(' + (b.gaps || []).map(ledgerLabel_).join('·') + ')을 가정(over) 값으로 채워 계산 — 장부는 그대로']) }); } }
   // [2026.11.01 종합 컨설팅 점검 ⑧] 장부 증여 칸(g.*)은 한 건뿐이다 — 문의마다 다른 증여(배우자에게·자녀에게 …)를 견주려면
   //  장부가 비어 있어도 가정(over)에 giftAmount·relation(상속은 taxableEstateAmount)을 주면 그 값으로 계산한다(장부 값은 그대로)
   const ov0 = {}; (Array.isArray(body && body.over) ? body.over : []).forEach(function (x) { if (x && x.path) ov0[String(x.path).trim()] = x.value; });
@@ -833,6 +835,7 @@ function ledgerCalcGiftInh_(c, body, tax) {
     const k = String((x && x.path) || '').trim(); if (!k) return;
     const prev = b.input[k]; let v = x.value;
     if (typeof prev === 'number' || /Amount|Count|Value|Price|Years|Total|Fee|Within/.test(k)) v = Number(String(v == null ? '' : v).replace(/[^\d.-]/g, '')) || 0; else if (typeof prev === 'boolean' || /^(is|has)[A-Z]/.test(k)) v = /^(true|1|예|있음|해당|적용|yes|y)$/i.test(String(v).trim()); else v = String(v == null ? '' : v).trim();
+    if (gift && k === 'relation') { const g0 = ledgerEnumGuess_('giftRelation', v); if (g0) { v = /^배우자/.test(g0) ? '배우자' : /^직계존속/.test(g0) ? '직계존속' : /^직계비속/.test(g0) ? '직계비속' : /기타친족/.test(g0) ? '기타친족' : '기타'; if (/2촌/.test(g0)) b.input.isGenerationSkip = true; } } // [2026-12-17 셀프혁신] 장부 고르기 칸 글(「직계존속(2촌 이상…)」)로 줘도 엔진 낱말로
     b.input[k] = v; assumed.push({ 칸: k, 이름: k, 전: prev == null ? '(비어 있음)' : String(prev), 후: String(v) });
   });
   if (chainAdd) { b.input.priorGiftedAmountIncludedInEstate = (Number(b.input.priorGiftedAmountIncludedInEstate) || 0) + chainAdd; b.input.taxableEstateAmount = (Number(b.input.taxableEstateAmount) || 0) + chainAdd; }
@@ -3201,11 +3204,33 @@ function ledgerObjList_(c, L) {
   const cnt = function (v) { return list.filter(function (o) { return o.주택수 === v; }).length; };
   return { ok: true, 물건: list, 요약: { 줄: list.length, 소재지모름: list.filter(function (o) { return !o.소재지; }).length, 주택수: { 든다: cnt('든다'), 모름: cnt('모름'), 안든다: cnt('안 든다') } }, 칸: LEDGER_OBJ_FIELDS_, 고르기: LEDGER_OBJ_ENUM_ };
 }
+// [2026-12-06 셀프혁신] 고르기 칸(쓰임·주택수·쓸곳)에 「주거(전세임대)」·「양도(2027.3 매도계획)」처럼 고르는 값 뒤에 덧말이 붙어 오면
+//  값만 남기고 덧말은 메모(메모 칸을 함께 넘겼을 때) 또는 근거 글(why)로 옮긴다 — 넥스가 같은 물건을 거절받고 다시 넣던 것(12-04 오류 기록 6번).
+//  값 바로 뒤가 띄어쓰기·괄호·쌍점·쉼표일 때만(「주거용」처럼 붙은 글자는 그대로 거절), 고르는 값이 아닌 글은 지금처럼 거절.
+function ledgerObjEnumTrim_(f, input) {
+  const done = [];
+  Object.keys(LEDGER_OBJ_ENUM_).forEach(function (k) {
+    if (f[k] == null || f[k] === '') return;
+    const s = String(f[k]).trim(), opts = LEDGER_OBJ_ENUM_[k].filter(Boolean);
+    if (opts.indexOf(s) !== -1) return;
+    const hit = opts.filter(function (o) { return s.indexOf(o) === 0 && /^[\s(（:：,，·-]/.test(s.slice(o.length)); }).sort(function (a, b) { return b.length - a.length; })[0];
+    if (!hit) return;
+    const rest = s.slice(hit.length).replace(/^[\s(（:：,，·-]+/, '').replace(/[)）\s]+$/, '').trim();
+    f[k] = hit;
+    if (!rest) return;
+    const note = k + ': ' + rest;
+    if (typeof f.메모 === 'string' && f.메모.trim()) f.메모 = f.메모.trim() + ' · ' + note;
+    else if (input) input.why = (input.why ? String(input.why) + ' · ' : '') + note;
+    done.push(k + ' ' + s + '→' + hit);
+  });
+  return done;
+}
 // 더하기·고치기 — input: { id?(없으면 새 줄), f:{칸:값}, file?, quote?, why? }. who: 세무사님 | 넥스
 function ledgerObjSet_(c, input, who) {
   input = input || {};
   const kind = who === '세무사님' ? '세무사님' : '넥스', rank = LEDGER_RANK_[kind] || 0;
   const f = Object.assign({}, input.f || {});
+  const trimmed = ledgerObjEnumTrim_(f, input);
   const bad = Object.keys(f).filter(function (k) { return LEDGER_OBJ_FIELDS_.indexOf(k) === -1 || (LEDGER_OBJ_ENUM_[k] && f[k] !== '' && LEDGER_OBJ_ENUM_[k].indexOf(String(f[k])) === -1); });
   if (bad.length) return { ok: false, error: '받지 않는 칸·값: ' + bad.map(function (k) { return k + (LEDGER_OBJ_ENUM_[k] ? '(' + LEDGER_OBJ_ENUM_[k].filter(Boolean).join('|') + ')' : ''); }).join(', ') + ' — 칸은 ' + LEDGER_OBJ_FIELDS_.join('·') };
   if (f.종류) { const k2 = ledgerObjKind_(f.종류); if (k2) f.종류 = k2; }
@@ -3239,6 +3264,7 @@ function ledgerObjSet_(c, input, who) {
     return { ok: true, 줄: ledgerObjOut_(row, O.list.indexOf(row)), refused: refused, message: (isNew ? '물건 더함 ' : '물건 고침 ') + row.id + (refused.length ? ' — 못 바꿈 ' + refused.join(', ') : '') };
   });
   if (r && r.ok && !r.same && typeof cpFlowQueueAdd_ === 'function') cpFlowQueueAdd_(c.id, kind + ' 물건 목록 — ' + (r.줄 && r.줄.id));
+  if (r && trimmed.length) r.다듬음 = '고르기 칸 덧말을 뗌(덧말은 메모·근거로): ' + trimmed.join(', ');
   return r;
 }
 // 지우기 — 세무사님이 적은 칸이 있는 줄은 세무사님만
