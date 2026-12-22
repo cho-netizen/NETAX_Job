@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-22 11:24 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-22 11:28 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -637,6 +637,12 @@
     min-height:52px; padding:6px 22px !important; background:#f9fafb; border-bottom:1px solid var(--line); flex-shrink:0; }
   .view-head h2, .editor-toolbar > h2.tb-title{ margin:0 4px 0 0; font-size:19px; font-weight:700; color:var(--navy); line-height:1.3; white-space:nowrap; }
   .view-head + .view-body{ padding-top:14px; }
+  /* [2026-12-22] 세무사님 「사건목록과 이음챗의 타이틀라인의 두께가 너무 두껍다. 줄여달라」 — 왼쪽을 위아래로 나눈 화면에서는 위 칸 제목 줄·아래 칸 이음챗 제목 줄을 52→36px(제목 19→16px) */
+  body.nx-split #centerWork > .view.active > :is(.view-head, .editor-toolbar:has(> h2.tb-title)), body.nx-split #view-eumchat > .ec-head{ min-height:36px; padding-top:2px !important; padding-bottom:2px !important; }
+  body.nx-split #centerWork > .view.active > :is(.view-head, .editor-toolbar) > h2, body.nx-split #view-eumchat > .ec-head h2{ font-size:16px; }
+  body.nx-split #view-eumchat:has(.ec-wrap:not(.narrow):not(.list-hidden)) .ec-rooms{ margin-top:36px; }
+  body.nx-split #view-eumchat:has(.ec-wrap:not(.narrow)) #ecTop{ min-height:36px; padding-top:2px; padding-bottom:2px; }
+  body.nx-split #ecModes{ top:18px; }
   .view-body{ padding:0 22px 24px; }
 
   /* [2026.09 버그수정] 접힌 상태 배경이 #f1f2f5로 중앙 작업영역 배경(--bg:#e9eaee)과 거의
@@ -1661,6 +1667,9 @@
   /* [2026.11.01] 사건 목록 촘촘하게 — 세무사님 "불필요하게 화면을 많이 사용해도 안되고": 카드 사이 10→4, 안쪽 10→6 */
   #workCaseList{ gap:4px; padding:8px; }
   #workCaseList .log-entry{ padding:6px 10px; gap:10px; }
+  /* [2026-12-22] 세무사님 「사건목록의 왼쪽의 [모양으로 구분해 주고 있는데 이음챗에서는 그렇게 되어 있지 않다 … 화면 절약을 위해 없는 것으로 통일」 — 이음챗 목록처럼 카드 테·왼쪽 띠·둥근 모서리 없이 밑줄 한 줄로(고른 줄 남색 네모는 그대로) */
+  #workCaseList{ gap:0; padding:0; }
+  #workCaseList > .log-entry{ border:0; border-bottom:1px solid var(--line); border-radius:0; background:transparent; }
 
   /* [2026.11.01] 세액계산 항목명 괄호 설명 → 끝의 작은 「?」(마우스 올리면 전체 글) — 글은 그대로 두고 보이기만 */
   .tc-x{ font-size:0; display:inline-block; vertical-align:1px; margin-left:4px; cursor:help; }
