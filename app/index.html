@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-22 08:47 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-22 09:18 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -498,6 +498,21 @@
   body.nx-split #nxSplitBar:hover, body.nx-split #nxSplitBar.dragging{ background:linear-gradient(var(--gold), var(--gold)) center/60px 3px no-repeat, var(--panel); }
   body.nx-split.nx-split-locked #nxSplitBar{ cursor:default; }
   body.nx-split.nx-split-locked #nxSplitBar:hover{ background:linear-gradient(var(--line), var(--line)) center/44px 2px no-repeat, var(--panel); }
+  /* [2026-12-22] 세무사님 「상하 창의 구분이 되지 않는다. 타이틀라인의 배경색이 잘 구분되지 않아서 뭐가 뭔지 분간이 되지 않는다」 —
+     나눴을 때만: 손잡이를 짙은 띠(가운데 금색 줄)로, 위 칸 제목 줄과 이음챗 제목 줄(맨 위·방 머리)에 바탕색을 주어 두 칸이 한눈에 갈리게 */
+  /* 어두운 화면은 화면 칸을 뒤집어 그리므로(아래 html.nx-dark … filter:invert) 제목 줄 색은 밝은 색 하나로 둔다 — 뒤집히면 짙은 남색이 된다. 손잡이는 칸 밖이라 따로 */
+  body.nx-split{ --nx-split-head:#d3dcea; --nx-split-head2:#e6ebf3; --nx-split-bar:#5b6b85; }
+  html.nx-dark body.nx-split{ --nx-split-bar:#8a99b8; --nx-split-head:#9fb2d4; --nx-split-head2:#bccae2; }   /* 뒤집히면 또렷한 남색 띠 */
+  body.nx-split #nxSplitBar, body.nx-split.nx-split-locked #nxSplitBar:hover{ background:linear-gradient(var(--gold), var(--gold)) center/56px 2px no-repeat, var(--nx-split-bar); border-color:var(--nx-split-bar); }
+  body.nx-split #nxSplitBar:hover, body.nx-split #nxSplitBar.dragging{ background:linear-gradient(var(--gold), var(--gold)) center/80px 3px no-repeat, var(--nx-split-bar); }
+  body.nx-split #centerWork > .view.active:not(#view-eumchat) > div.editor-toolbar:first-of-type, body.nx-split #centerWork > .view.active:not(#view-eumchat) > div.view-head:first-of-type{ background:var(--nx-split-head); border-bottom:1px solid var(--line); }
+  body.nx-split #view-eumchat > .ec-head{ background:var(--nx-split-head); border-bottom:1px solid var(--line); }
+  body.nx-split #view-eumchat .ec-top{ background:var(--nx-split-head2); }
+  /* [2026-12-22] 세무사님 「사건목록 너비와 이음챗의 목록 너비가 일치하지 않아서 매우 흉하다 사건목록너비와 일치시켜라」 —
+     나눴을 때 이음챗 고객 목록 칸(맨 위 「이음챗 방생성 QR «」 줄 포함)을 사건 목록 칸과 같은 280px·같은 6px 경계 띠로(.manage-split-list) */
+  body.nx-split #view-eumchat:has(.ec-wrap:not(.narrow):not(.list-hidden):not(.list-only)) .ec-rooms{ flex:0 0 280px; box-sizing:border-box; border-right:6px solid rgba(13,27,61,0.22); }
+  body.nx-split #view-eumchat:has(.ec-wrap:not(.narrow):not(.list-hidden):not(.list-only)) .ec-head{ width:280px; box-sizing:border-box; border-right:6px solid rgba(13,27,61,0.22); }
+  body.nx-split #view-eumchat:has(.ec-wrap:not(.narrow):not(.list-hidden):not(.list-only)) #ecListFold{ right:8px; }
   .nx-band{ position:absolute; left:0; right:0; height:28px; z-index:31; display:flex; align-items:center; gap:8px; padding:0 12px; box-sizing:border-box; font-size:13px; line-height:1;
     cursor:pointer; white-space:nowrap; overflow:hidden; border:0; width:100%; text-align:left; font-family:inherit; }
   .nx-band .bt{ overflow:hidden; text-overflow:ellipsis; min-width:0; flex:1 1 auto; }
@@ -69045,6 +69060,17 @@ function bizAdjCalc(i) {
   html:not(.ec-solo) #view-eumchat:has(.ec-wrap:not(.narrow).list-hidden) .ec-head{ width:max-content; z-index:3; border-bottom:0; }
   html:not(.ec-solo) #view-eumchat:has(.ec-wrap:not(.narrow).list-hidden) .ec-wrap{ top:0; }
   html:not(.ec-solo) #view-eumchat:has(.ec-wrap:not(.narrow).list-hidden) #ecTop{ padding-left:var(--ec-hw, 270px); min-height:52px; box-sizing:border-box; align-content:center; }
+  /* [2026-12-22] 세무사님 「사건목록과 같게 할 수 있나?」 — 「«」 대신 세 보기 ☰ 목록·◫ 같이·▭ 대화(사건 목록 맨 위 오른쪽 세 단추와 같은 모양·자리).
+     단추 묶음은 이음챗 화면 맨 위 줄 오른쪽 끝에 떠 있고, 대화방 머리(#ecTop)는 그만큼 오른쪽을 비운다. 좁은 화면은 예전대로(「목록」 단추). */
+  #ecListFold{ display:none !important; }
+  #ecModes{ position:absolute; right:12px; top:26px; transform:translateY(-50%); z-index:5; margin:0; }
+  #view-eumchat:has(.ec-wrap.narrow) #ecModes{ display:none; }
+  #view-eumchat:has(.ec-wrap:not(.narrow)) #ecTop{ padding-right:220px; }
+  .ec-wrap.list-only:not(.narrow) .ec-conv{ display:none; }
+  .ec-wrap.list-only:not(.narrow) .ec-rooms{ flex:1 1 auto; border-right:0; display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); align-content:start; }
+  .ec-wrap.list-only:not(.narrow) .ec-room{ border-right:1px solid var(--line); }
+  #view-eumchat:has(.ec-wrap.list-only:not(.narrow)) #ecOpenBtn{ margin-left:0; }   /* 목록만 볼 때 방생성·QR은 「이음챗」 바로 옆 */
+  #view-eumchat:has(.ec-wrap.list-only:not(.narrow)) .ec-head{ width:auto !important; border-right:0 !important; padding-right:220px !important; border-bottom:1px solid var(--line); }
   .ec-room{ display:block; width:100%; text-align:left; background:none; border:0; border-bottom:1px solid var(--line); padding:9px 12px; cursor:pointer; color:inherit; font:inherit; }
   .ec-room.on{ background:rgba(31,111,235,0.08); }
   .ec-room .r1{ display:flex; gap:6px; align-items:baseline; }
@@ -69229,6 +69255,7 @@ function bizAdjCalc(i) {
   <div class="view-head ec-head" style="display:flex; align-items:center; gap:6px;">
     <h2><span class="ec-ic">💬 </span>이음챗</h2>
     <button type="button" class="ghost-btn sm" id="ecListFold" title="고객 목록 숨기기">«</button>
+    <span class="ms-modes ec-modes" id="ecModes" role="group" aria-label="보기 바꾸기"><button type="button" class="ghost-btn sm" data-ec-mode="list" title="고객 목록만 크게" aria-label="고객 목록만 크게">☰ 목록</button><button type="button" class="ghost-btn sm" data-ec-mode="both" title="고객 목록과 대화방을 같이" aria-label="고객 목록과 대화방을 같이">◫ 같이</button><button type="button" class="ghost-btn sm" data-ec-mode="chat" title="대화방만 크게" aria-label="대화방만 크게">▭ 대화</button></span>   <!-- [2026-12-22] 사건 목록과 같은 세 보기 -->
     <!-- [2026-12-17] 세무사님 「상단버튼들을 목록버튼에 붙여서 배치해야 겠다」 — 오른쪽 끝으로 밀던 빈칸을 걷고 방생성·QR을 « 바로 뒤에(목록이 펼쳐져 있으면 대화방 단추 줄과 같은 세로 줄에서 시작) -->
     <!-- [2026-12-16] 세무사님 「<방 열기>를 <방 생성>으로 변경하고, <QR 보이기>를 <QR 생성>으로 변경하여 <방 생성>바로 우측에 배치하고, 새글확인버튼과 함께 3개의 버튼을 좌측정렬하라. <쓰임>버튼의 기능은 설정탭으로 보내라」 -->
     <button type="button" class="ghost-btn sm" id="ecOpenBtn" title="고객 대화방을 세무사님이 먼저 엽니다 — 고객은 홈페이지 이음챗에서 같은 이름·번호로 본인 확인을 하면 이 방으로 들어옵니다">방생성</button>
@@ -69306,12 +69333,22 @@ function bizAdjCalc(i) {
       ecEl_('ecQr').addEventListener('click', ecShowQr_);
       ecEl_('ecBack').addEventListener('click', function(){ ecEl_('ecWrap').classList.remove('open'); });
       (function(){ // [2026.12.03] 왼쪽 고객 목록 숨기기·다시 열기(이 기기에 기억)
-        var b = ecEl_('ecListFold'), Kfn = function(){ return document.body.classList.contains('nx-split') ? 'ecListHiddenSplit' : 'ecListHidden'; }; // [2026-12-22 ㉢] 왼쪽 위아래로 나눈 화면은 아래 칸이 좁아 처음엔 고객 목록을 숨김(따로 기억)
-        var set = function(h){ ecEl_('ecWrap').classList.toggle('list-hidden', h); b.textContent = h ? '»' : '«'; b.title = h ? '고객 목록 열기' : '고객 목록 숨기기'; var ph = ecEl_('ecTop').querySelector('span.ph'); if (ph) ph.textContent = h ? '머리줄 「»」를 눌러 고객 목록을 열고 고객을 고르세요.' : '왼쪽에서 고객을 고르세요.'; try { localStorage.setItem(K, h ? '1' : '0'); } catch (e) {} };
-        var load = function(){ var K = Kfn(), v = null; try { v = localStorage.getItem(K); } catch (e) {} return v === null ? K === 'ecListHiddenSplit' : v === '1'; };
+        // [2026-12-22] 세무사님 「사건목록은 목록,같이,카드 3가지로 화면을 볼수 있도록 했는데, 이음챗은 그냥 숨기기버튼만 있다. 사건목록과 같게 할 수 있나?」 —
+        //   「«」 하나 대신 사건 목록과 같은 세 단추 ☰ 목록(고객 목록만 크게)·◫ 같이(목록과 대화방)·▭ 대화(대화방만 크게). 목록만 보기에서 고객을 고르면 대화로 넘어간다(사건 목록 → 카드와 같이).
+        //   좁은 화면(목록·대화방을 번갈아 보는 휴대폰 폭)은 예전대로 「목록」 단추라 세 단추를 감춘다. 왼쪽 위아래로 나눈 화면은 따로 기억(처음엔 대화).
+        var b = ecEl_('ecListFold'), seg = ecEl_('ecModes'); if (seg) ecEl_('view-eumchat').appendChild(seg); var Kfn = function(){ return document.body.classList.contains('nx-split') ? 'ecViewModeSplit' : 'ecViewMode'; };
+        var set = function(m){ var w = ecEl_('ecWrap'); if (m !== 'list' && m !== 'chat') m = 'both'; EC_.mode = m; w.classList.toggle('list-hidden', m === 'chat'); w.classList.toggle('list-only', m === 'list');
+          if (b){ b.textContent = m === 'chat' ? '»' : '«'; b.title = m === 'chat' ? '고객 목록 열기' : '고객 목록 숨기기'; }
+          if (seg) seg.querySelectorAll('[data-ec-mode]').forEach(function(x){ x.setAttribute('aria-pressed', x.getAttribute('data-ec-mode') === m ? 'true' : 'false'); });
+          var ph = ecEl_('ecTop').querySelector('span.ph'); if (ph) ph.textContent = m === 'chat' ? '머리줄 「◫ 같이」나 「☰ 목록」을 눌러 고객을 고르세요.' : '왼쪽에서 고객을 고르세요.'; };
+        var load = function(){ var K = Kfn(), v = null; try { v = localStorage.getItem(K); } catch (e) {} if (v === 'list' || v === 'both' || v === 'chat') return v;
+          var old = null; try { old = localStorage.getItem(K === 'ecViewModeSplit' ? 'ecListHiddenSplit' : 'ecListHidden'); } catch (e) {} // 예전 「«」 기억을 이어받음
+          return old === '1' ? 'chat' : old === '0' ? 'both' : (K === 'ecViewModeSplit' ? 'chat' : 'both'); };
+        var keep = function(m){ set(m); try { localStorage.setItem(Kfn(), EC_.mode); } catch (e) {} };
         set(load());
-        EC_.setFold = set; window.ecFoldReapply_ = function(){ set(load()); };
-        b.addEventListener('click', function(){ var h = !ecEl_('ecWrap').classList.contains('list-hidden'); set(h); try { localStorage.setItem(Kfn(), h ? '1' : '0'); } catch (e) {} });
+        EC_.setFold = function(h){ set(h ? 'chat' : (EC_.mode === 'list' ? 'list' : 'both')); }; EC_.setMode = keep; window.ecFoldReapply_ = function(){ set(load()); };
+        if (b) b.addEventListener('click', function(){ keep(EC_.mode === 'chat' ? 'both' : 'chat'); });
+        if (seg) seg.addEventListener('click', function(e){ var x = e.target.closest && e.target.closest('[data-ec-mode]'); if (x) keep(x.getAttribute('data-ec-mode')); });
         try { var hd = document.querySelector('#view-eumchat .ec-head'); new ResizeObserver(function(){ if (hd.offsetWidth) ecEl_('view-eumchat').style.setProperty('--ec-hw', hd.offsetWidth + 'px'); }).observe(hd); } catch (e) {}   // [2026-12-17] 목록 접었을 때 대화방 머리가 「QR」 바로 뒤에서 시작하게 — 맨 위 줄 폭을 잼
       })();
       ecEl_('ecBar').addEventListener('submit', function(e){ e.preventDefault(); ecSend_(); });
@@ -69408,6 +69445,7 @@ function bizAdjCalc(i) {
 
   // ── 한 고객과의 대화 ─────────────────────────────────────
   function ecOpen_(pid){
+    if (EC_.mode === 'list' && EC_.setMode) EC_.setMode('chat'); // [2026-12-22] 목록만 보기에서 고객을 고르면 대화만 보기로(사건 목록에서 고르면 카드로 넘어가는 것과 같이)
     var ta = ecEl_('ecText');
     if (EC_.pid !== pid){ // 쓰던 글은 그 고객 방에 남겨 둔다 — 다른 고객 방으로 딸려 가 잘못 보내지 않게
       if (EC_.pid) EC_.drafts[EC_.pid] = ta.value;
@@ -69501,7 +69539,7 @@ function bizAdjCalc(i) {
     var nb = ecEl_('ecNewBar'); if (nb) nb.hidden = true; // 앞 방의 「새 문의」 띠가 닫힌 뒤에도 남던 것
     ecEl_('ecWrap').classList.remove('open'); ecDrawRooms_();
     var hid = ecEl_('ecWrap').classList.contains('list-hidden');
-    ecEl_('ecTop').innerHTML = '<button type="button" class="ghost-btn sm ec-back" id="ecBack">목록</button><span class="ph">' + (hid ? '머리줄 「»」를 눌러 고객 목록을 열고 고객을 고르세요.' : '왼쪽에서 고객을 고르세요.') + '</span>';
+    ecEl_('ecTop').innerHTML = '<button type="button" class="ghost-btn sm ec-back" id="ecBack">목록</button><span class="ph">' + (hid ? '머리줄 「◫ 같이」나 「☰ 목록」을 눌러 고객을 고르세요.' : '왼쪽에서 고객을 고르세요.') + '</span>';
     ecEl_('ecBack').addEventListener('click', function(){ ecEl_('ecWrap').classList.remove('open'); });
     ecEl_('ecList').innerHTML = '';
     ecDropSync_();

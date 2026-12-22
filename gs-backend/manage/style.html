@@ -175,6 +175,21 @@
   body.nx-split #nxSplitBar:hover, body.nx-split #nxSplitBar.dragging{ background:linear-gradient(var(--gold), var(--gold)) center/60px 3px no-repeat, var(--panel); }
   body.nx-split.nx-split-locked #nxSplitBar{ cursor:default; }
   body.nx-split.nx-split-locked #nxSplitBar:hover{ background:linear-gradient(var(--line), var(--line)) center/44px 2px no-repeat, var(--panel); }
+  /* [2026-12-22] 세무사님 「상하 창의 구분이 되지 않는다. 타이틀라인의 배경색이 잘 구분되지 않아서 뭐가 뭔지 분간이 되지 않는다」 —
+     나눴을 때만: 손잡이를 짙은 띠(가운데 금색 줄)로, 위 칸 제목 줄과 이음챗 제목 줄(맨 위·방 머리)에 바탕색을 주어 두 칸이 한눈에 갈리게 */
+  /* 어두운 화면은 화면 칸을 뒤집어 그리므로(아래 html.nx-dark … filter:invert) 제목 줄 색은 밝은 색 하나로 둔다 — 뒤집히면 짙은 남색이 된다. 손잡이는 칸 밖이라 따로 */
+  body.nx-split{ --nx-split-head:#d3dcea; --nx-split-head2:#e6ebf3; --nx-split-bar:#5b6b85; }
+  html.nx-dark body.nx-split{ --nx-split-bar:#8a99b8; --nx-split-head:#9fb2d4; --nx-split-head2:#bccae2; }   /* 뒤집히면 또렷한 남색 띠 */
+  body.nx-split #nxSplitBar, body.nx-split.nx-split-locked #nxSplitBar:hover{ background:linear-gradient(var(--gold), var(--gold)) center/56px 2px no-repeat, var(--nx-split-bar); border-color:var(--nx-split-bar); }
+  body.nx-split #nxSplitBar:hover, body.nx-split #nxSplitBar.dragging{ background:linear-gradient(var(--gold), var(--gold)) center/80px 3px no-repeat, var(--nx-split-bar); }
+  body.nx-split #centerWork > .view.active:not(#view-eumchat) > div.editor-toolbar:first-of-type, body.nx-split #centerWork > .view.active:not(#view-eumchat) > div.view-head:first-of-type{ background:var(--nx-split-head); border-bottom:1px solid var(--line); }
+  body.nx-split #view-eumchat > .ec-head{ background:var(--nx-split-head); border-bottom:1px solid var(--line); }
+  body.nx-split #view-eumchat .ec-top{ background:var(--nx-split-head2); }
+  /* [2026-12-22] 세무사님 「사건목록 너비와 이음챗의 목록 너비가 일치하지 않아서 매우 흉하다 사건목록너비와 일치시켜라」 —
+     나눴을 때 이음챗 고객 목록 칸(맨 위 「이음챗 방생성 QR «」 줄 포함)을 사건 목록 칸과 같은 280px·같은 6px 경계 띠로(.manage-split-list) */
+  body.nx-split #view-eumchat:has(.ec-wrap:not(.narrow):not(.list-hidden):not(.list-only)) .ec-rooms{ flex:0 0 280px; box-sizing:border-box; border-right:6px solid rgba(13,27,61,0.22); }
+  body.nx-split #view-eumchat:has(.ec-wrap:not(.narrow):not(.list-hidden):not(.list-only)) .ec-head{ width:280px; box-sizing:border-box; border-right:6px solid rgba(13,27,61,0.22); }
+  body.nx-split #view-eumchat:has(.ec-wrap:not(.narrow):not(.list-hidden):not(.list-only)) #ecListFold{ right:8px; }
   .nx-band{ position:absolute; left:0; right:0; height:28px; z-index:31; display:flex; align-items:center; gap:8px; padding:0 12px; box-sizing:border-box; font-size:13px; line-height:1;
     cursor:pointer; white-space:nowrap; overflow:hidden; border:0; width:100%; text-align:left; font-family:inherit; }
   .nx-band .bt{ overflow:hidden; text-overflow:ellipsis; min-width:0; flex:1 1 auto; }
