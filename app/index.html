@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-22 11:13 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-22 11:26 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -1833,6 +1833,25 @@
   .nxfv-mail .mb{ padding:10px; white-space:pre-wrap; font-size:13.5px; line-height:1.55; max-height:46vh; overflow:auto; }
   .nxfv-mail .ma{ padding:6px 10px; border-top:1px dashed var(--line, #e3e6ec); font-size:13px; }
   .nxfv-mail .ma label{ display:inline-flex; align-items:center; gap:4px; margin:2px 10px 2px 0; }
+  /* [2026-12-22] 보내기 › 넥스 파일 창 */
+  .nxfp{ padding:10px 14px 30px; }
+  .nxfp-tbl td.nxfp-where{ color:var(--muted, #556); font-size:12.5px; }
+  .nxfp-tabs{ display:flex; gap:4px; margin:14px 0 0; border-bottom:2px solid var(--line, #dde); }
+  .nxfp-tab{ padding:7px 18px; border:1px solid var(--line, #ccd); border-bottom:0; border-radius:8px 8px 0 0; background:var(--bg-soft, #f4f6fa); color:inherit; font-size:14px; cursor:pointer; }
+  .nxfp-tab.on{ background:var(--navy, #0D1B3D); color:#fff; border-color:transparent; font-weight:600; }
+  .nxfp-pane{ padding:10px 2px; }
+  .nxfp-grp{ margin:6px 0 10px; }
+  .nxfp-gt{ font-size:12.5px; font-weight:600; color:var(--muted, #556); margin:0 0 4px; }
+  .nxfp-gb{ display:flex; flex-wrap:wrap; gap:6px; }
+  .nxfp-kinds{ display:flex; flex-wrap:wrap; gap:6px 18px; margin:4px 0 10px; font-size:14px; }
+  .nxfp-kinds label{ display:inline-flex; align-items:center; gap:5px; cursor:pointer; }
+  .nxfp-row{ margin:6px 0; display:flex; flex-wrap:wrap; align-items:center; gap:6px; font-size:13.5px; }
+  .nxfp-go{ margin:10px 0 0; }
+  .nxfp-res{ margin:6px 0; font-size:13.5px; }
+  .nxfp-ok{ padding:8px 10px; border-radius:8px; background:rgba(46,160,90,.12); }
+  .nxfp-bad{ padding:6px 10px; border-radius:8px; background:rgba(210,60,60,.12); color:inherit; }
+  .nxfp-warn{ color:#b06a00; }
+  .nxfp-pre{ max-height:46vh; overflow:auto; border:1px solid var(--line, #dde); border-radius:6px; }
   .nxfv-dropzone{ outline:3px dashed #4a7fd6 !important; outline-offset:-6px; background:rgba(74,127,214,.06) !important; }
 </style>
 <script>
@@ -2434,32 +2453,336 @@
     });
   };
 
-  // ---------- PC 탐색기 「연결 프로그램 → NETAX 관리」로 보낸 파일(D2, manifest.json file_handlers) ----------
-  //  윈도 크롬·엣지 102판부터 설치한 앱이 파일을 받는다. 로그인 뒤에 「보기만 / 사건 폴더에 넣기」를 고르게 한다.
+  // ---------- [2026-12-22] 탐색기 「보내기 › 넥스」·「연결 프로그램 → NETAX 관리」 파일 창 ----------
+  //  세무사님 12-22 「사건폴더 안에 있는 것을 눌렀다는 것은, 사건폴더 밖으로 빼거나, 다른 사건으로 보내거나 사건폴더 안에서 하위폴더를 변경하고자 할 때이다.
+  //   사건폴더 밖에 있는 것을 눌렀다는 것은, 사건폴더 안으로 가져오려고 하는 것이다」 / 「이 외에도 넥스에 내재되어 있는 기능을 바로 수행하려고 누를 수도 있다」
+  //   → 계획서 총괄관리자/_기록/보내기_넥스단추_계획서_20261222.html(넷째 판) → 「권커푸배」.
+  //  두 탭: 「바로 하기」(넥스에 이미 있는 파일 기능을 그 자리에서 — 넥스에게 묻기만 비용) · 「옮기기」(서버 sf_fp_move — 되돌리기·처리일지 한 줄).
+  //  드라이브(J:) 파일은 번호로 받아(주소 ?fp=번호,번호) 옮기고, PC 파일은 사건 폴더에 올린다(PC 원본은 그대로).
+  function fpWaitLogin_(fn){
+    var tries = 0;
+    (function w(){ if (!sessionStorage.getItem('nxManageSessionToken') || typeof callGas !== 'function'){ if (++tries < 150) setTimeout(w, 2000); return; } fn(); })();
+  }
+  var fpLast_ = { k: '', t: 0 };
   FV.receiveLocal = function(files){
     files = (files || []).filter(Boolean); if (!files.length) return;
-    var tries = 0;
-    (function wait(){
-      if (!sessionStorage.getItem('nxManageSessionToken') || typeof callGas !== 'function'){ if (++tries < 150) setTimeout(wait, 2000); return; }
-      var c = frame_('PC에서 넥스로 보낸 파일 ' + files.length + '개'); c.body.className = 'nxfv-body plain';
-      var h = '<div class="nxfv-msg"><table class="nxfv-zip">' + files.map(function(f, i){ return '<tr class="clk" data-i="' + i + '"><td class="nm">' + esc(f.name) + '</td><td>' + fsize(f.size) + '</td><td><button type="button" class="nxfv-btn see">👁 보기</button></td></tr>'; }).join('') + '</table>' +
-        '<div style="margin-top:14px">넣을 사건: <select class="nxfv-btn caseSel" style="min-width:240px;max-width:100%"><option value="">사건 목록 불러오는 중…</option></select> <button type="button" class="nxfv-btn pri putBtn">사건 폴더에 넣기</button> <span class="nxfv-info putInfo"></span></div></div>';
-      c.body.innerHTML = h; addClose_(c);
-      c.body.querySelectorAll('.see').forEach(function(b){ b.addEventListener('click', function(){ var f = files[Number(b.closest('tr').dataset.i)]; f.arrayBuffer().then(function(ab){ FV.viewBytes({ name: f.name, mimeType: f.type || '' }, new Uint8Array(ab), { onBack: function(){ FV.receiveLocal(files); } }); }); }); });
-      var sel = c.body.querySelector('.caseSel'), cur = (typeof docsSelectedCaseId_ !== 'undefined' && docsSelectedCaseId_) || (typeof nxAiConv !== 'undefined' && nxAiConv && nxAiConv.caseId) || '';
-      callGas('work_get_cases', {}).then(function(r){
-        var cases = ((r && r.cases) || []).filter(function(k){ return k.폴더ID && !/완료|종결|취소/.test(k.상태 || ''); });
-        sel.innerHTML = '<option value="">사건 고르기…</option>' + cases.map(function(k){ return '<option value="' + esc(k.폴더ID) + '"' + (k.id === cur ? ' selected' : '') + '>' + esc(k.사건명) + '</option>'; }).join('');
+    fpWaitLogin_(function(){ FV.panel({ files: files }); });
+  };
+  FV.receiveIds = function(ids){
+    ids = (ids || []).map(function(x){ return String(x || '').trim(); }).filter(function(x){ return /^[\w-]{10,90}$/.test(x); }).slice(0, 60);
+    if (!ids.length) return;
+    var k = ids.join(','); if (fpLast_.k === k && (fpLast_.wait || Date.now() - fpLast_.t < 15000)) return; // 주소 처리·launchQueue가 같은 열기를 두 번 알려도 한 번만(로그인 기다리는 동안도)
+    fpLast_ = { k: k, t: Date.now(), wait: true };
+    fpWaitLogin_(function(){ fpLast_.wait = false; fpLast_.t = Date.now(); FV.panel({ ids: ids }); });
+  };
+  var FP_DEF_SUB_ = '제출자료';
+  function fpCaseOpt_(k, sel){ return '<option value="' + esc(k.id) + '"' + (sel ? ' selected' : '') + '>' + esc(k.name || k.client || k.id) + (k.closed ? ' (끝남)' : '') + '</option>'; }
+  function fpSubTop_(it){ return String((it && it.sub) || '').split(' › ')[0]; }
+  FV.panel = function(src){
+    src = src || {};
+    var local = (src.files || []).filter(Boolean), ids = (src.ids || []).slice();
+    var c = frame_('넥스 파일 창 — ' + (local.length + ids.length) + '개'); c.body.className = 'nxfv-body plain'; addClose_(c);
+    c.body.innerHTML = '<div class="nxfp"><div class="nxfp-list"><div class="nxfv-note">파일 자리를 알아보는 중…</div></div>' +
+      '<div class="nxfp-tabs"><button type="button" class="nxfp-tab" data-t="do">바로 하기</button><button type="button" class="nxfp-tab" data-t="mv">옮기기</button></div>' +
+      '<div class="nxfp-pane"></div><div class="nxfp-res"></div><div class="nxfp-host"><div class="nxai-cp-tools"></div></div></div>';
+    var S = { items: [], local: local, cases: [], tab: '', res: c.body.querySelector('.nxfp-res'), pane: c.body.querySelector('.nxfp-pane'), list: c.body.querySelector('.nxfp-list') };
+    c.fp = S;
+    var setRes = function(html){ S.res.innerHTML = html || ''; };
+    function load(newIds){
+      var p = (newIds || ids).length ? callGas('sf_fp_info', { ids: newIds || ids }) : callGas('work_get_cases', {}).then(function(r){
+        return { ok: true, items: [], cases: ((r && r.cases) || []).filter(function(k){ return k.폴더ID; }).map(function(k){ return { id: k.id, name: k.사건명 || k.고객명, client: k.고객명, folderId: k.폴더ID, status: k.상태, closed: /완료|취소/.test(k.상태 || '') }; }) };
       });
-      c.body.querySelector('.putBtn').addEventListener('click', function(){
-        var fid = sel.value; if (!fid){ say('넣을 사건을 고르세요.'); return; }
-        var b = this; b.disabled = true; c.body.querySelector('.putInfo').textContent = '올리는 중…';
-        FV.uploadFiles(files, { folderId: fid }).then(function(r){ b.disabled = false; c.body.querySelector('.putInfo').textContent = r.ok + '개 넣음' + (r.bad.length ? ' · 못 넣음 ' + r.bad.length : '') + ' — 서류 읽기가 이어서 읽습니다.'; });
+      return p.then(function(r){
+        if (!r || r.error){ S.list.innerHTML = '<div class="nxfv-msg">파일을 알아보지 못했습니다: ' + esc((r && r.error) || '') + '</div>'; return; }
+        if (newIds) ids = newIds;
+        S.items = (r.items || []).map(function(x){ x.on = !x.missing && !x.isCaseFolder; return x; });
+        S.cases = r.cases || S.cases;
+        // PC 파일의 사건 후보 — 파일 이름에 든 고객 이름(두 글자 넘게, 진행 사건)
+        S.local.forEach(function(f){ f.on = true; f.cand = S.cases.filter(function(k){ var n = String(k.client || '').trim(); return n.length >= 2 && !k.closed && String(f.name).indexOf(n) !== -1; }).map(function(k){ return k.id; }); });
+        renderList();
+        if (!S.tab) S.tab = S.items.some(function(x){ return x.caseId && !x.isCaseFolder; }) ? 'do' : 'mv'; // ㉥ 사건 안 = 바로 하기, 사건 밖 = 옮기기
+        renderTab();
+      }).catch(function(e){ S.list.innerHTML = '<div class="nxfv-msg">파일을 알아보지 못했습니다: ' + esc(e.message || e) + '</div>'; });
+    }
+    function where_(it){
+      if (it.missing) return '<span class="nxfp-bad">' + (it.trashed ? '휴지통에 있음' : '찾지 못함(지워졌거나 권한 없음)') + '</span>';
+      if (it.isCaseFolder) return '사건 폴더 자체 「' + esc(it.caseName) + '」 — 옮기지 않습니다';
+      if (it.caseId) return '사건 「' + esc(it.caseName) + '」' + (it.sub ? ' › ' + esc(it.sub) : ' (맨 위)');
+      return '사건 밖 · ' + esc(it.path || '') + (it.system ? ' <span class="nxfp-warn">(' + esc(it.system) + ' — 옮기지 않고 복사)</span>' : '');
+    }
+    function renderList(){
+      var rows = S.items.map(function(it, i){ return '<tr><td><input type="checkbox" data-k="d' + i + '"' + (it.on ? ' checked' : '') + (it.missing || it.isCaseFolder ? ' disabled' : '') + '></td><td class="nm">' + (it.folder ? '📁 ' : '') + esc(it.name || it.id) + '</td><td>' + (it.folder ? '' : fsize(it.sizeBytes)) + '</td><td class="nm nxfp-where">' + where_(it) + '</td></tr>'; })
+        .concat(S.local.map(function(f, i){ return '<tr><td><input type="checkbox" data-k="l' + i + '"' + (f.on ? ' checked' : '') + '></td><td class="nm">' + esc(f.name) + '</td><td>' + fsize(f.size) + '</td><td class="nm nxfp-where">PC 파일(드라이브 밖)' + (f.cand && f.cand.length ? ' · 이름에 든 고객의 사건 ' + f.cand.length + '개' : '') + '</td></tr>'; }));
+      S.list.innerHTML = '<table class="nxfv-zip nxfp-tbl"><tr><th></th><th>파일</th><th>크기</th><th>있는 자리</th></tr>' + rows.join('') + '</table>';
+      S.list.querySelectorAll('input[type=checkbox]').forEach(function(cb){ cb.addEventListener('change', function(){ var k = cb.dataset.k, i = Number(k.slice(1)); (k[0] === 'd' ? S.items : S.local)[i].on = cb.checked; renderTab(); }); });
+    }
+    c.body.querySelectorAll('.nxfp-tab').forEach(function(b){ b.addEventListener('click', function(){ S.tab = b.dataset.t; S.res.innerHTML = ''; renderTab(); }); }); // 탭을 바꿀 때만 결과 줄을 비운다(옮긴 뒤 목록을 새로 그려도 되돌리기 단추는 남게)
+    function onD(){ return S.items.filter(function(x){ return x.on && !x.missing && !x.isCaseFolder; }); }
+    function onL(){ return S.local.filter(function(x){ return x.on; }); }
+    function fobj(it){ return { id: it.id, name: it.name, mimeType: it.mimeType, sizeBytes: it.sizeBytes, modifiedTime: it.modifiedTime }; }
+    function caseOf(id){ return S.cases.filter(function(k){ return String(k.id) === String(id); })[0] || null; }
+    function renderTab(){
+      c.body.querySelectorAll('.nxfp-tab').forEach(function(b){ b.classList.toggle('on', b.dataset.t === S.tab); });
+      S.pane.innerHTML = ''; c.body.querySelector('.nxfp-host .nxai-cp-tools').innerHTML = '';
+      if (S.tab === 'do') renderDo(); else renderMv();
+    }
+    // ---------- 바로 하기 ----------
+    function grp(title){ var g = document.createElement('div'); g.className = 'nxfp-grp'; g.innerHTML = '<div class="nxfp-gt">' + esc(title) + '</div><div class="nxfp-gb"></div>'; S.pane.appendChild(g); return g.querySelector('.nxfp-gb'); }
+    function put(box, label, title, fn, cls){ var b = btn_(label, title, fn, cls); box.appendChild(b); return b; }
+    function renderDo(){
+      var D = onD(), L = onL(), files = D.filter(function(x){ return !x.folder; });
+      if (!D.length && !L.length){ S.pane.innerHTML = '<div class="nxfv-note">위 목록에서 파일을 골라 주세요.</div>'; return; }
+      var kinds = files.map(function(x){ return FV.kindOf(x); }), one = files.length === 1 && !L.length ? files[0] : null;
+      var pdfs = files.filter(function(x, i){ return kinds[i] === 'pdf'; }), imgs = files.filter(function(x, i){ return kinds[i] === 'image'; });
+      var g1 = grp('보기·내보내기');
+      if (files.length) put(g1, '👁 보기', '넥스 보기 창(드라이브·한컴·탐색기로 나가지 않음)', function(){ var sib = files.map(fobj); FV.open(sib[0], { siblings: sib }); });
+      L.forEach(function(f){ put(g1, '👁 ' + f.name.slice(0, 18), 'PC 파일 보기', function(){ f.arrayBuffer().then(function(ab){ FV.viewBytes({ name: f.name, mimeType: f.type || '' }, new Uint8Array(ab), { onBack: function(){ FV.panel(src); } }); }); }); });
+      if (pdfs.length + imgs.length) put(g1, '🖨 인쇄', 'PDF·사진 인쇄', function(){ var f = (pdfs[0] || imgs[0]); FV.readBin(fobj(f)).then(function(u){ FV.printBytes(u, f.name, f.mimeType); }); });
+      var lp = L.filter(function(f){ return /pdf|image\//.test(f.type || ''); });
+      if (lp.length && !(pdfs.length + imgs.length)) put(g1, '🖨 인쇄', 'PC 파일 인쇄', function(){ lp[0].arrayBuffer().then(function(ab){ FV.printBytes(new Uint8Array(ab), lp[0].name, lp[0].type); }); });
+      if (files.length) put(g1, '⬇ 내려받기', '이 기기로', function(){ files.forEach(function(f){ FV.download(fobj(f)); }); });
+      if (files.length > 1) put(g1, '🗜 묶어 압축', '고른 파일을 zip 하나로 내려받기', function(){ FV.zipFiles(files.map(fobj)); });
+      if (files.length) put(g1, '📄 사본', '같은 폴더에 「이름 - 사본」', function(){ files.reduce(function(p, f){ return p.then(function(){ return FV.copy(fobj(f)); }); }, Promise.resolve()); });
+      if (!D.length){ S.pane.appendChild(Object.assign(document.createElement('div'), { className: 'nxfv-note', textContent: 'PC 파일은 「옮기기」 탭에서 사건으로 가져오면 판독·이음챗·이름 바꾸기 같은 나머지 기능도 씁니다(PC 원본은 그대로).' })); return; }
+      var g2 = grp('손보기');
+      if (pdfs.length && typeof openExistingFileInPdfManager === 'function') put(g2, '📑 PDF관리', '합치기·쪽 돌리기·떼기·텍스트 추출·서명', function(){ closeCur_(); pdfs.reduce(function(p, f){ return p.then(function(){ return openExistingFileInPdfManager(fobj(f)); }); }, Promise.resolve()); });
+      if (imgs.length && typeof openExistingFileInScan === 'function') put(g2, '📷 사진→PDF', '펴기·자르기·PDF로(스캔으로)', function(){ closeCur_(); openExistingFileInScan(fobj(imgs[0])); });
+      if (one && /^(pdf|image)$/.test(kinds[0])) put(g2, '🔤 글자 뽑기', '무료 글자 읽기(0원)', function(){ fpText(one); });
+      var parseable = files.filter(function(x){ return /pdf|image|spreadsheet|excel|csv/.test(x.mimeType || '') || /\.(pdf|png|jpe?g|xlsx|xls|csv)$/i.test(x.name || ''); });
+      if (parseable.length && typeof nxAiRunRegistry_ === 'function') put(g2, '🧾 이 서류 판독', '등기부·통장·가족관계 등을 무료 글자 읽기·규칙으로 표로(0원) — 넥스 창에', function(){ closeCur_(); if (typeof window.nxOpenSideAI_ === 'function') window.nxOpenSideAI_(); setTimeout(function(){ nxAiRunRegistry_(parseable.map(function(x){ return { id: x.id, name: x.name, mimeType: x.mimeType, type: 'file' }; }), '서류 정리'); }, 400); });
+      if (D.length === 1 && !L.length) put(g2, '✏️ 이름 바꾸기', '', function(){ fpRename(D[0]); });
+      put(g2, '🗑 휴지통', '드라이브 휴지통으로(되살리기 있음)', function(){ fpTrash(D); }, '');
+      // 사건 기능 — 고른 것이 모두 한 사건 안일 때
+      var cids = D.map(function(x){ return x.caseId || ''; }).filter(function(v, i, a){ return a.indexOf(v) === i; });
+      if (cids.length === 1 && cids[0]){
+        var k = caseOf(cids[0]) || { id: cids[0], name: D[0].caseName, folderId: D[0].caseFolderId };
+        var g3 = grp('이 사건 — ' + (k.name || ''));
+        if (one) put(g3, '💬 이음챗으로 고객에게', '그 사건 고객의 이음챗 방으로(확인 뒤)', function(){ fpEum(k, one); });
+        if (one) put(g3, '🔗 링크·고객 문자', '공유 링크를 만들고 고객 문자로', function(){ fpShare(k, one); });
+        if (one && /영수증/.test(one.name) && typeof window.nxReceiptSmsOpen_ === 'function') put(g3, '📱 영수증 문자', '현금영수증 사진 문자', function(){ closeCur_(); if (typeof goToView_ === 'function') goToView_('collections'); window.nxReceiptSmsOpen_({ fileId: one.id, name: one.name, 고객명: k.client || '' }); });
+        if (typeof goToDocsTool_ === 'function') put(g3, '📖 이 사건 서류 읽기', '서류를 읽어 장부에(GAS, 0원)', function(){ closeCur_(); goToDocsTool_({ id: k.id, 폴더ID: k.folderId, 사건명: k.name }, 'read'); });
+        if (typeof NXAI_PDFDOC_ !== 'undefined' && k.folderId) put(g3, '🧹 이 사건 정리', '사진→PDF·묶음 나누기·이름 정리·신고제출 묶음 — 미리 보기 먼저', function(){
+          var host = c.body.querySelector('.nxfp-host'); host.querySelector('.nxai-cp-tools').innerHTML = '';
+          NXAI_PDFDOC_.openTidy({ caseId: k.id, case: { id: k.id, 폴더ID: k.folderId, 사건명: k.name, 고객명: k.client }, bubble: host, files: [] });
+        });
+        if (/상속/.test(k.name || '') && typeof window.nxFinMergeOpen_ === 'function') put(g3, '💰 금융거래 다시 셈', '이 사건 금융거래 합치기·검토(0원)', function(){ closeCur_(); window.nxFinMergeOpen_(k.id, k.name); });
+      }
+      var g4 = grp('넥스(AI)');
+      if (typeof nxAiAddFileAttachment_ === 'function') put(g4, '🤖 넥스에게 묻기', '고른 파일을 넥스 창에 붙입니다 — 보내면 비용이 듭니다', function(){
+        closeCur_(); if (typeof window.nxOpenSideAI_ === 'function') window.nxOpenSideAI_();
+        setTimeout(function(){ D.forEach(function(x){ nxAiAddFileAttachment_({ id: x.id, name: x.name, type: x.folder ? 'folder' : 'file', mimeType: x.mimeType, path: x.path }); }); say('넥스 창에 ' + D.length + '개를 붙였습니다 — 물을 말을 적어 보내세요(이때 비용).'); var inp = document.getElementById('nxAiInput'); if (inp) inp.focus(); }, 400);
       });
-    })();
+      var cost = document.createElement('div'); cost.className = 'nxfv-note'; cost.textContent = '넥스에게 묻기만 비용이 들고, 나머지는 0원입니다.'; S.pane.appendChild(cost);
+    }
+    function fpText(it){
+      setRes('<div class="nxfv-note">글자를 읽는 중… (10~40초)</div>');
+      callGas('sf_fp_text', { id: it.id }).then(function(r){
+        if (!r || r.error){ setRes('<div class="nxfp-bad">' + esc((r && r.error) || '글자를 뽑지 못했습니다') + '</div>'); return; }
+        setRes('<div class="nxfp-gt">「' + esc(r.name) + '」 글자' + (r.cut ? '(앞 20만 자)' : '') + ' <button type="button" class="nxfv-btn nxfp-copy">📋 복사</button></div><pre class="nxfv-pre nxfp-pre"></pre>');
+        S.res.querySelector('.nxfp-pre').textContent = r.text || '(읽힌 글자가 없습니다)';
+        S.res.querySelector('.nxfp-copy').addEventListener('click', function(){ try { navigator.clipboard.writeText(r.text || ''); say('복사했습니다.'); } catch (e) { say('복사하지 못했습니다.'); } });
+      });
+    }
+    function fpRename(it){
+      nxPrompt_('새 이름:', it.name, '이름 바꾸기').then(function(nn){
+        nn = String(nn || '').trim(); if (!nn || nn === it.name) return;
+        callGas('renameItem', { id: it.id, type: it.folder ? 'folder' : 'file', newName: nn }).then(function(r){
+          if (!r || r.error){ say('이름을 바꾸지 못했습니다: ' + ((r && r.error) || '')); return; }
+          var old = it.name; it.name = nn; renderList(); renderTab();
+          if (it.caseId) callGas('sf_fp_log', { caseId: it.caseId, text: '[파일 이름 바꿈] 「' + old + '」 → 「' + nn + '」' });
+          say('이름을 바꿨습니다.');
+        });
+      });
+    }
+    function fpTrash(D){
+      nxConfirm_(D.length + '개를 드라이브 휴지통으로 보낼까요?\n\n' + D.slice(0, 5).map(function(x){ return '· ' + x.name; }).join('\n') + (D.length > 5 ? '\n…' : ''), '휴지통').then(function(ok){
+        if (!ok) return;
+        var gone = [];
+        D.reduce(function(p, x){ return p.then(function(){ return callGas('deleteItem', { id: x.id, type: x.folder ? 'folder' : 'file' }).then(function(r){ if (r && !r.error) gone.push(x); }); }); }, Promise.resolve()).then(function(){
+          var byCase = {}; gone.forEach(function(x){ if (x.caseId) (byCase[x.caseId] = byCase[x.caseId] || []).push(x.name); });
+          Object.keys(byCase).forEach(function(cid){ callGas('sf_fp_log', { caseId: cid, text: '[파일 휴지통] 「' + byCase[cid][0] + '」' + (byCase[cid].length > 1 ? ' 외 ' + (byCase[cid].length - 1) + '개' : '') }); });
+          gone.forEach(function(x){ x.trashed = true; x.on = false; x.missing = true; });
+          renderList(); renderTab();
+          setRes('<div class="nxfp-ok">' + gone.length + '개를 휴지통으로 보냈습니다. <button type="button" class="nxfv-btn nxfp-undo">↩ 되살리기</button></div>');
+          S.res.querySelector('.nxfp-undo').addEventListener('click', function(){
+            this.disabled = true;
+            gone.reduce(function(p, x){ return p.then(function(){ return callGas('restoreItem', { id: x.id, type: x.folder ? 'folder' : 'file' }); }); }, Promise.resolve()).then(function(){ setRes('<div class="nxfp-ok">되살렸습니다.</div>'); load(); });
+          });
+        });
+      });
+    }
+    function fpEum(k, f){
+      callGas('eum_admin', { op: 'forCase', caseId: k.id }).then(function(r){
+        var rooms = (r && r.rooms) || [];
+        if (!rooms.length){ say('이 사건 고객의 이음챗 방이 없습니다 — 이음챗 화면 「방 열기」에서 먼저 여세요.'); return null; }
+        if (rooms.length === 1) return rooms[0];
+        return nxDialog_({ title: '받는 분', message: '「' + f.name + '」을 어느 분께 보낼까요?', buttons: rooms.map(function(x, i){ return { label: x.name + ' (' + x.role + ')', value: i, className: 'save-btn' }; }).concat([{ label: '취소', value: -1, className: 'ghost-btn', isCancel: true }]) })
+          .then(function(i){ return (i == null || i < 0) ? null : rooms[i]; });
+      }).then(function(room){
+        if (!room) return;
+        return nxConfirm_('「' + f.name + '」을 ' + room.name + ' 님 이음챗으로 보낼까요?\n\n고객에게 바로 전달됩니다.', '이음챗으로 보내기').then(function(ok){
+          if (!ok) return;
+          return callGas('eum_admin', { op: 'sendFile', pid: room.pid, caseId: k.id, fileIds: [f.id], via: '보내기 › 넥스' }).then(function(res){
+            if (res && res.error && !res.success){ say('보내지 못했습니다: ' + res.error); return; }
+            setRes('<div class="nxfp-ok">「' + esc(f.name) + '」을 ' + esc(room.name) + ' 님 이음챗으로 보냈습니다.</div>');
+          });
+        });
+      }).catch(function(e){ say('이음챗으로 보내지 못했습니다: ' + (e && e.message || e)); });
+    }
+    function fpShare(k, f){
+      callGas('shareItem', { id: f.id, type: 'file' }).then(function(res){
+        if (!res || res.error){ say('링크를 만들지 못했습니다: ' + ((res && res.error) || '')); return; }
+        try { navigator.clipboard.writeText(res.url); } catch (e) {}
+        callGas('work_get_cases', {}).then(function(r){
+          var kk = ((r && r.cases) || []).filter(function(x){ return String(x.id) === String(k.id); })[0];
+          if (!kk || !kk.고객ID){ setRes('<div class="nxfp-ok">링크를 복사했습니다(이 사건에 이어진 고객이 없어 문자는 고객관리에서).</div>'); return; }
+          nxPrompt_('보낼 문자(고쳐서 보낼 수 있습니다):', '[이음세무컨설팅] 「' + f.name + '」 자료 링크입니다: ' + res.url, '고객에게 문자').then(function(msg){
+            if (!msg || !String(msg).trim()){ setRes('<div class="nxfp-ok">링크를 복사했습니다(문자는 안 보냄).</div>'); return; }
+            callGas('client_send_sms', { 고객ID: kk.고객ID, message: String(msg).trim(), caseId: kk.id }).then(function(s){ setRes('<div class="nxfp-ok">' + (s && s.success !== false ? '문자를 보냈습니다(상담 기록에 남음).' : '문자를 보내지 못했습니다: ' + esc((s && s.error) || '')) + '</div>'); });
+          });
+        });
+      });
+    }
+    // ---------- 옮기기 ----------
+    function renderMv(){
+      var D = onD(), L = onL();
+      if (!D.length && !L.length){ S.pane.innerHTML = '<div class="nxfv-note">위 목록에서 옮길 파일을 골라 주세요.</div>'; return; }
+      var inCase = D.filter(function(x){ return x.caseId; }), cids = inCase.map(function(x){ return x.caseId; }).filter(function(v, i, a){ return a.indexOf(v) === i; });
+      var sameCase = cids.length === 1 && inCase.length === D.length && !L.length ? cids[0] : '';
+      var opts = [];
+      if (sameCase) opts.push(['in', '① 이 사건 안 다른 폴더로']);
+      opts.push(['case', inCase.length ? '② 다른 사건으로 보내기' : '④ 사건으로 가져오기']);
+      if (inCase.length) opts.push(['out', '③ 사건 밖으로 빼기']);
+      if (!S.mvKind || !opts.some(function(o){ return o[0] === S.mvKind; })) S.mvKind = opts[0][0];
+      var cand = [].concat.apply([], D.map(function(x){ return x.cand || []; }).concat(L.map(function(f){ return f.cand || []; }))).filter(function(v, i, a){ return a.indexOf(v) === i; });
+      var h = '<div class="nxfp-kinds">' + opts.map(function(o){ return '<label><input type="radio" name="nxfpk" value="' + o[0] + '"' + (o[0] === S.mvKind ? ' checked' : '') + '> ' + esc(o[1]) + '</label>'; }).join('') + '</div><div class="nxfp-dest"></div>';
+      var notes = [];
+      if (D.some(function(x){ return x.system; })) notes.push('업무관리자·총괄관리자·「_」 폴더 파일은 시스템이 그 자리에서 읽으므로 옮기지 않고 복사합니다(원본 그대로).');
+      if (L.length) notes.push('PC 파일은 사건 폴더에 올리고, PC 원본은 그대로 둡니다.');
+      if (S.items.some(function(x){ return x.isCaseFolder; })) notes.push('사건 폴더 자체는 옮기지 않습니다(사건 목록이 그 폴더를 봄).');
+      notes.push('같은 이름이 있으면 「(2)」를 붙입니다 · 옮긴 뒤 되돌리기가 있고, 사건마다 처리일지에 한 줄 남습니다.');
+      h += '<div class="nxfv-note">' + notes.map(esc).join('<br>') + '</div><div class="nxfp-go"></div>';
+      S.pane.innerHTML = h;
+      S.pane.querySelectorAll('input[name=nxfpk]').forEach(function(r){ r.addEventListener('change', function(){ S.mvKind = r.value; renderMv(); }); });
+      var dest = S.pane.querySelector('.nxfp-dest'), go = btn_('옮기기', '', function(){ doMove(); }, 'pri');
+      S.pane.querySelector('.nxfp-go').appendChild(go);
+      S.dest = {};
+      if (S.mvKind === 'out'){
+        dest.innerHTML = '<div class="nxfp-row">→ 고객사건 › _사건밖으로뺀파일 › ' + cids.map(function(id){ var k = caseOf(id); return esc((k && k.name) || id); }).join(' / ') + '</div>';
+        go.textContent = '사건 밖으로 빼기';
+        return;
+      }
+      var subSel = '<select class="nxfv-btn nxfp-sub"><option value="">하위폴더 불러오는 중…</option></select>';
+      if (S.mvKind === 'in'){
+        dest.innerHTML = '<div class="nxfp-row">옮길 폴더: ' + subSel + '</div>';
+        fillSubs(sameCase, '', fpSubTop_(inCase[0]));
+        return;
+      }
+      var cur = (typeof docsSelectedCaseId_ !== 'undefined' && docsSelectedCaseId_) || (typeof nxAiConv !== 'undefined' && nxAiConv && nxAiConv.caseId) || '';
+      var pick = cand[0] || (cids.length === 1 ? '' : '') || cur || '';
+      var open = S.cases.filter(function(k){ return !k.closed && cids.indexOf(String(k.id)) === -1; }), closed = S.cases.filter(function(k){ return k.closed && cids.indexOf(String(k.id)) === -1; });
+      var cs = '<option value="">사건 고르기…</option>' + (cand.length ? '<optgroup label="파일 이름에 든 고객">' + cand.map(function(id){ var k = caseOf(id); return k ? fpCaseOpt_(k, id === pick) : ''; }).join('') + '</optgroup>' : '') +
+        '<optgroup label="진행 사건">' + open.filter(function(k){ return cand.indexOf(String(k.id)) === -1; }).map(function(k){ return fpCaseOpt_(k, String(k.id) === String(pick)); }).join('') + '</optgroup>' +
+        (closed.length ? '<optgroup label="끝난 사건">' + closed.map(function(k){ return fpCaseOpt_(k, false); }).join('') + '</optgroup>' : '');
+      dest.innerHTML = '<div class="nxfp-row">사건: <select class="nxfv-btn nxfp-case" style="min-width:220px;max-width:100%">' + cs + '</select> <input class="nxfv-find nxfp-q" placeholder="이름으로 찾기" style="width:120px"></div><div class="nxfp-row">폴더: ' + subSel + '</div>';
+      var csel = dest.querySelector('.nxfp-case');
+      dest.querySelector('.nxfp-q').addEventListener('input', function(){ var q = this.value.trim(); if (!q) return; var hit = S.cases.filter(function(k){ return String(k.name || '').indexOf(q) !== -1 || String(k.client || '').indexOf(q) !== -1; })[0]; if (hit){ csel.value = hit.id; csel.dispatchEvent(new Event('change')); } });
+      csel.addEventListener('change', function(){ if (csel.value) fillSubs(csel.value, fpSubTop_(inCase[0])); else S.pane.querySelector('.nxfp-sub').innerHTML = '<option value="">사건을 먼저 고르세요</option>'; });
+      if (csel.value) fillSubs(csel.value, fpSubTop_(inCase[0])); else S.pane.querySelector('.nxfp-sub').innerHTML = '<option value="">사건을 먼저 고르세요</option>';
+    }
+    function fillSubs(caseId, want, avoid){
+      var sel = S.pane.querySelector('.nxfp-sub'); if (!sel) return;
+      sel.innerHTML = '<option value="">하위폴더 불러오는 중…</option>';
+      callGas('sf_fp_subs', { caseId: caseId }).then(function(r){
+        if (S.pane.querySelector('.nxfp-sub') !== sel) return;
+        if (!r || r.error){ sel.innerHTML = '<option value="">' + esc((r && r.error) || '못 불러옴') + '</option>'; return; }
+        var subs = r.subs || [], names = subs.map(function(s){ return s.name; });
+        var def = want && names.indexOf(want) !== -1 ? want : FP_DEF_SUB_; // ㉡ 같은 이름 하위폴더, 없으면 제출자료(㉤)
+        if (avoid != null && def === avoid) def = (names.filter(function(n){ return n !== avoid; })[0]) || ''; // ① 같은 사건 안 — 지금 폴더 말고 다른 폴더를 먼저
+        sel.innerHTML = '<option value="@top"' + (avoid != null && !def && avoid ? ' selected' : '') + '>(사건 폴더 맨 위)</option>' + subs.map(function(s){ return '<option value="' + esc(s.id) + '"' + (s.name === def ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('') +
+          (def && names.indexOf(def) === -1 ? '<option value="@new:' + esc(def) + '" selected>' + esc(def) + ' (새로 만듦)</option>' : '') + '<option value="@ask">새 폴더 이름 적기…</option>';
+        sel.dataset.caseId = caseId; sel.dataset.folderId = r.folderId;
+        sel.addEventListener('change', function(){ if (sel.value !== '@ask') return; nxPrompt_('새 하위폴더 이름:', '', '새 폴더').then(function(n){ n = String(n || '').trim(); if (!n){ sel.selectedIndex = 0; return; } var o = document.createElement('option'); o.value = '@new:' + n; o.textContent = n + ' (새로 만듦)'; sel.insertBefore(o, sel.lastChild); sel.value = o.value; }); });
+      });
+    }
+    function destOf_(){
+      var sel = S.pane.querySelector('.nxfp-sub'); if (!sel || !sel.dataset.caseId) return null;
+      var v = sel.value, d = { kind: 'case', caseId: sel.dataset.caseId };
+      if (v === '@top') d.sub = ''; else if (/^@new:/.test(v)) d.sub = v.slice(5); else if (v && v !== '@ask') { d.subId = v; d.sub = sel.options[sel.selectedIndex].textContent; } else return null;
+      d.label = ((caseOf(d.caseId) || {}).name || '') + (d.sub ? ' › ' + d.sub : ' (맨 위)');
+      return d;
+    }
+    function doMove(){
+      var D = onD(), L = onL(); if (!D.length && !L.length) return;
+      var jobs = [];
+      if (S.mvKind === 'out'){
+        var by = {}; D.filter(function(x){ return x.caseId; }).forEach(function(x){ (by[x.caseId] = by[x.caseId] || []).push(x); });
+        Object.keys(by).forEach(function(cid){ var k = caseOf(cid); jobs.push({ items: by[cid], dest: { kind: 'out', fromCaseName: (k && k.name) || by[cid][0].caseName }, label: '_사건밖으로뺀파일 › ' + ((k && k.name) || '') }); });
+        if (D.some(function(x){ return !x.caseId; })) say('사건 밖 파일은 그대로 둡니다.');
+      } else {
+        var d = destOf_(); if (!d){ say('옮길 사건·폴더를 고르세요.'); return; }
+        if (D.length) jobs.push({ items: D, dest: d, label: d.label });
+      }
+      var n = D.length + (S.mvKind === 'case' ? L.length : 0);
+      var lbl = jobs.map(function(j){ return j.label; }).join(' / ') || (destOf_() || {}).label || '';
+      nxConfirm_(n + '개를 옮길까요?\n\n→ ' + lbl + (D.some(function(x){ return x.system; }) && S.mvKind === 'case' ? '\n(업무관리자 등 파일은 복사)' : '') + (L.length && S.mvKind === 'case' ? '\n(PC 파일 ' + L.length + '개는 올림 — PC 원본 그대로)' : ''), '파일 옮기기').then(function(ok){
+        if (!ok) return;
+        setRes('<div class="nxfv-note">옮기는 중…</div>');
+        var undo = [], moved = [], fails = [], up = [];
+        var seq = jobs.reduce(function(p, j){ return p.then(function(){ return callGas('sf_fp_move', { items: j.items.map(function(x){ return { id: x.id }; }), dest: j.dest }).then(function(r){
+          if (!r || r.error && !(r.done || []).length){ fails.push((r && r.error) || '옮기지 못함'); return; }
+          if (r.token) undo.push(r.token); (r.done || []).forEach(function(x){ moved.push(x); }); (r.fail || []).forEach(function(f){ fails.push((f.name || '') + ': ' + f.why); });
+        }); }); }, Promise.resolve());
+        if (L.length && S.mvKind === 'case'){
+          var d2 = destOf_();
+          seq = seq.then(function(){ return callGas('sf_fp_subs', { caseId: d2.caseId, ensure: d2.subId ? null : (d2.sub || '') }); }).then(function(r){
+            var fid = d2.subId || (r && r.ensureId); if (!fid){ fails.push('올릴 폴더를 만들지 못함'); return; }
+            return FV.uploadFiles(L, { folderId: fid, onFileDone: function(t, res, file){ if (res && res.id) up.push({ id: res.id, name: file.name }); } }).then(function(){
+              if (up.length) return callGas('sf_fp_log', { caseId: d2.caseId, text: '[파일 가져옴] 「' + up[0].name + '」' + (up.length > 1 ? ' 외 ' + (up.length - 1) + '개' : '') + ' → ' + d2.label + ' (PC 파일)' });
+            });
+          });
+        }
+        seq.then(function(){
+          var all = moved.length + up.length;
+          var html = '<div class="' + (all ? 'nxfp-ok' : 'nxfp-bad') + '">' + (all ? all + '개를 옮겼습니다 → ' + esc(lbl) + (moved.some(function(x){ return x.copied; }) ? ' (일부 복사)' : '') + (moved.concat(up).some(function(x){ return x.renamed; }) ? ' · 같은 이름이 있어 「(2)」를 붙인 것 있음' : '') + ' · 처리일지에 남김' : '옮긴 것이 없습니다') +
+            (all ? ' <button type="button" class="nxfv-btn nxfp-undo">↩ 되돌리기</button>' : '') + (all && S.mvKind !== 'out' && (destOf_() || {}).caseId ? ' <button type="button" class="nxfv-btn nxfp-open">📂 그 폴더 보기</button>' : '') + '</div>' +
+            (fails.length ? '<div class="nxfp-bad">못 옮김: ' + fails.map(esc).join(' · ') + '</div>' : '');
+          setRes(html);
+          var cid = (destOf_() || {}).caseId;
+          var ub = S.res.querySelector('.nxfp-undo');
+          if (ub) ub.addEventListener('click', function(){
+            ub.disabled = true;
+            undo.reduce(function(p, t){ return p.then(function(){ return callGas('sf_fp_undo', { token: t }); }); }, Promise.resolve())
+              .then(function(){ return up.reduce(function(p, x){ return p.then(function(){ return callGas('deleteItem', { id: x.id, type: 'file' }); }); }, Promise.resolve()); })
+              .then(function(){
+                if (cid && up.length) callGas('sf_fp_log', { caseId: cid, text: '[되돌림] PC에서 올린 ' + up.length + '개를 휴지통으로' });
+                var gone = moved.filter(function(x){ return x.copied; }).map(function(x){ return x.id; }).concat(up.map(function(x){ return x.id; })); // 되돌리며 지운 복사본·올린 파일은 목록에서 뺀다
+                setRes('<div class="nxfp-ok">되돌렸습니다.</div>'); load(ids.filter(function(id){ return gone.indexOf(id) === -1; }));
+              });
+          });
+          var ob = S.res.querySelector('.nxfp-open');
+          if (ob) ob.addEventListener('click', function(){ closeCur_(); if (typeof nxCaseJump_ === 'function') nxCaseJump_('docs', cid); });
+          // 옮긴 파일은 번호가 그대로라 목록을 새로 알아보면 새 자리가 보인다(복사본·올린 파일은 목록에 더함)
+          if (all){
+            var nIds = ids.slice(); moved.concat(up).forEach(function(x){ if (nIds.indexOf(x.id) === -1) nIds.push(x.id); });
+            if (up.length) S.local = S.local.filter(function(f){ return !f.on; });
+            load(nIds);
+          }
+        }).catch(function(e){ setRes('<div class="nxfp-bad">옮기지 못했습니다: ' + esc(e.message || e) + '</div>'); });
+      });
+    }
+    load();
+    return c;
   };
   if ('launchQueue' in window){
-    try { window.launchQueue.setConsumer(function(p){ if (!p || !p.files || !p.files.length) return; Promise.all(p.files.map(function(h){ return h.getFile(); })).then(FV.receiveLocal).catch(function(){}); }); } catch (e) {}
+    try {
+      window.launchQueue.setConsumer(function(p){
+        if (!p) return;
+        if (p.files && p.files.length){ Promise.all(p.files.map(function(h){ return h.getFile(); })).then(FV.receiveLocal).catch(function(){}); return; }
+        // 이미 열린 넥스 창에 「보내기 › 넥스」가 주소(?fp=번호,번호)로 다시 올 때(launch_handler focus-existing)
+        if (p.targetURL){ try { var q = new URL(p.targetURL).searchParams.get('fp'); if (q) FV.receiveIds(q.split(',')); } catch (e) {} }
+      });
+    } catch (e) {}
   }
 
   // ---------- 끌어다 놓기 올리기(C1) — 어떤 칸이든 붙일 수 있게 ----------
@@ -86549,13 +86872,15 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   //  들어온 뒤 한 번만 그 사건의 사건 작업 화면(또는 그 화면)으로 옮기고, 주소에서는 지운다(새로 고침 때 다시 옮겨 가지 않게).
   //  비밀번호로 들어온 브라우저에서도 같다(그룹 대화방의 단추는 브라우저로 열린다).
   function nxDeepLink_(){
-    var c = '', v = '';
+    var c = '', v = '', fp = '';
     try {
-      var q = new URLSearchParams(location.search); c = q.get('c') || ''; v = q.get('v') || '';
-      if (!c && !v) return;
-      q.delete('c'); q.delete('v'); var rest = q.toString();
+      var q = new URLSearchParams(location.search); c = q.get('c') || ''; v = q.get('v') || ''; fp = q.get('fp') || '';
+      if (!c && !v && !fp) return;
+      q.delete('c'); q.delete('v'); q.delete('fp'); var rest = q.toString();
       history.replaceState(history.state, '', location.pathname + (rest ? '?' + rest : '') + location.hash);
     } catch (e) { return; }
+    // [2026-12-22] 탐색기 「보내기 › 넥스」 — ?fp=드라이브번호,번호 면 넥스 파일 창(fileview.html nxFV.receiveIds)
+    if (fp && typeof nxFV !== 'undefined' && nxFV.receiveIds){ nxFV.receiveIds(fp.split(',')); return; }
     if (!/^[\w.\-]{1,80}$/.test(c)) c = '';
     // [2026.11.30 이음챗] 고객 글 알림의 [넥스에서 열기] — v=eumchat:방번호 면 사건 화면이 아니라 그 고객 대화방으로
     var em = /^eumchat(?::(\w{1,40}))?$/.exec(v);
