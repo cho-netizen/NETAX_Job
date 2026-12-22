@@ -60,7 +60,8 @@
     var posEl = nav.querySelector('.ms-pos'), prevBtn = nav.querySelector('[data-ms-go="-1"]'), nextBtn = nav.querySelector('[data-ms-go="1"]');
     var mode = 'both';
     function storeKey_(){ return 'nxSplitView_' + cfg.key + (narrowMq.matches ? '_좁은' : '_넓은'); }
-    function stored_(){ var v = null; try { v = localStorage.getItem(storeKey_()); } catch (e) {} return (v === 'list' || v === 'both' || v === 'card') ? v : (narrowMq.matches ? 'list' : 'both'); }
+    // [2026-12-22] 세무사님 「사건목록과 이음챗 모두 열릴때 목록과 내용이 <같이>열리는 것을 디폴트로 하라」 — 넓은 화면은 열 때마다 같이(마지막 고른 것을 기억해 두지 않음). 좁은 화면(휴대폰)은 예전대로
+    function stored_(){ if (!narrowMq.matches) return 'both'; var v = null; try { v = localStorage.getItem(storeKey_()); } catch (e) {} return (v === 'list' || v === 'both' || v === 'card') ? v : 'list'; }
     function order_(){ return Array.prototype.map.call(listBox.querySelectorAll('[data-ms-id]'), function(el){ return el.getAttribute('data-ms-id'); }); }
     function refresh(){
       var ids = order_(), cur = String(cfg.selectedId() == null ? '' : cfg.selectedId()), i = ids.indexOf(cur);
@@ -122,7 +123,8 @@
         function show_(){ var cur = String(cfg.selectedId() == null ? '' : cfg.selectedId()); var row = cur && listBox.querySelector('[data-ms-id="' + cur.replace(/"/g, '') + '"]'); if (!row || !box || mode !== 'both') return; var rb = row.getBoundingClientRect(), bb = box.getBoundingClientRect(); if (rb.top < bb.top || rb.bottom > bb.bottom) box.scrollTop += (rb.top - bb.top) - 8; }
         setTimeout(show_, 300); setTimeout(show_, 1200);
       },
-      listMode: function(){ if (mode !== 'list') setMode('list', false); }
+      listMode: function(){ if (mode !== 'list') setMode('list', false); },
+      openMode: function(){ var m = stored_(); if (mode !== m) setMode(m, false); }
     };
   }
 
@@ -1165,6 +1167,7 @@
   var workJumpWidenFilter_ = false;
   window.wcCardMode_ = function(){ if (wcViews_ && wcViews_.cardMode) wcViews_.cardMode(); };
   window.wcListMode_ = function(){ if (wcViews_ && wcViews_.listMode) wcViews_.listMode(); };
+  window.wcOpenMode_ = function(){ if (wcViews_ && wcViews_.openMode) wcViews_.openMode(); }; // 사건 목록을 새로 열 때 — 넓은 화면은 같이
   function goToWorkManage_(caseId){
     if (typeof goToView_ === 'function') goToView_('workmanage');
     // [2026-11-14 전수조사] 다른 화면(대시보드·처리개요·수금·고객·넥스 창·사건 바꾸기)에서 와도 고치던 카드를 묻지 않고 갈아끼우지 않는다. 같은 사건이면 그대로 보여 준다

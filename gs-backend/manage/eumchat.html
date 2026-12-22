@@ -318,7 +318,9 @@
           if (b){ b.textContent = m === 'chat' ? '»' : '«'; b.title = m === 'chat' ? '고객 목록 열기' : '고객 목록 숨기기'; }
           if (seg) seg.querySelectorAll('[data-ec-mode]').forEach(function(x){ x.setAttribute('aria-pressed', x.getAttribute('data-ec-mode') === m ? 'true' : 'false'); });
           var ph = ecEl_('ecTop').querySelector('span.ph'); if (ph) ph.textContent = m === 'chat' ? '머리줄 「◫ 같이」나 「☰ 목록」을 눌러 고객을 고르세요.' : '왼쪽에서 고객을 고르세요.'; };
-        var load = function(){ var K = Kfn(), v = null; try { v = localStorage.getItem(K); } catch (e) {} if (v === 'list' || v === 'both' || v === 'chat') return v;
+        // [2026-12-22] 세무사님 「사건목록과 이음챗 모두 열릴때 목록과 내용이 <같이>열리는 것을 디폴트로 하라」 — 열 때마다 같이(나눈 화면도). 지금 연 동안 고르신 것은 그대로
+        var load = function(){ return 'both'; };
+        var loadOld_ = function(){ var K = Kfn(), v = null; try { v = localStorage.getItem(K); } catch (e) {} if (v === 'list' || v === 'both' || v === 'chat') return v;
           var old = null; try { old = localStorage.getItem(K === 'ecViewModeSplit' ? 'ecListHiddenSplit' : 'ecListHidden'); } catch (e) {} // 예전 「«」 기억을 이어받음
           return old === '1' ? 'chat' : old === '0' ? 'both' : (K === 'ecViewModeSplit' ? 'chat' : 'both'); };
         var keep = function(m){ set(m); try { localStorage.setItem(Kfn(), EC_.mode); } catch (e) {} };

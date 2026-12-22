@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-22 11:13 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-22 11:24 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -512,9 +512,9 @@
   body.nx-split #view-eumchat > .ec-head{ background:var(--nx-split-head); border-bottom:1px solid var(--line); }
   body.nx-split #view-eumchat .ec-top{ background:var(--nx-split-head2); }
   /* [2026-12-22] 세무사님 「사건목록 너비와 이음챗의 목록 너비가 일치하지 않아서 매우 흉하다 사건목록너비와 일치시켜라」 —
-     나눴을 때 이음챗 고객 목록 칸(맨 위 「이음챗 방생성 QR «」 줄 포함)을 사건 목록 칸과 같은 280px·같은 6px 경계 띠로(.manage-split-list) */
-  body.nx-split #view-eumchat:has(.ec-wrap:not(.narrow):not(.list-hidden):not(.list-only)) .ec-rooms{ flex:0 0 280px; box-sizing:border-box; border-right:6px solid rgba(13,27,61,0.22); }
-  body.nx-split #view-eumchat:has(.ec-wrap:not(.narrow):not(.list-hidden):not(.list-only)) .ec-head{ width:280px; box-sizing:border-box; border-right:6px solid rgba(13,27,61,0.22); }
+     나눴을 때 이음챗 고객 목록 칸(맨 위 「이음챗 방생성 QR «」 줄 포함)을 사건 목록 칸과 같은 280px·같은 경계선으로(.manage-split-list) — 12-22 세무사님 「구분선을 넥스창의 구분선과 같이 가늘게」로 1px */
+  body.nx-split #view-eumchat:has(.ec-wrap:not(.narrow):not(.list-hidden):not(.list-only)) .ec-rooms{ flex:0 0 280px; box-sizing:border-box; border-right:1px solid var(--line); }
+  body.nx-split #view-eumchat:has(.ec-wrap:not(.narrow):not(.list-hidden):not(.list-only)) .ec-head{ width:280px; box-sizing:border-box; border-right:1px solid var(--line); }
   body.nx-split #view-eumchat:has(.ec-wrap:not(.narrow):not(.list-hidden):not(.list-only)) #ecListFold{ right:8px; }
   .nx-band{ position:absolute; left:0; right:0; height:28px; z-index:31; display:flex; align-items:center; gap:8px; padding:0 12px; box-sizing:border-box; font-size:13px; line-height:1;
     cursor:pointer; white-space:nowrap; overflow:hidden; border:0; width:100%; text-align:left; font-family:inherit; }
@@ -1044,10 +1044,10 @@
   .ms-nav .ms-tolist{ margin-left:auto; }
   /* [2026-11-14] 세무사님 "목록아래에 카드를 배치할때 구분선이 없어서 도무지 분간이 되지 않던데" → (가) "카드는 내용만큼, 남는 높이는 목록이"
      같이 보기: 목록과 카드 사이에 또렷한 띠(넓으면 세로, 좁으면 가로). 좁으면 카드는 내용 높이만큼(창보다 길면 목록 150px만 남기고 카드 안에서 굴림), 나머지 높이는 모두 목록 */
-  .manage-split:not(.ms-mode-list):not(.ms-mode-card) > .manage-split-list{ border-right:6px solid rgba(13,27,61,0.22); }
+  .manage-split:not(.ms-mode-list):not(.ms-mode-card) > .manage-split-list{ border-right:1px solid var(--line); }
   @media (max-width:700px){
     .manage-split:not(.ms-mode-list):not(.ms-mode-card) > .manage-split-list,
-    .manage-split:not(.ms-mode-list):not(.ms-mode-card) > #clientSplitList{ flex:0 1 auto; min-height:0; max-height:none; border-right:none; border-bottom:6px solid rgba(13,27,61,0.22); }
+    .manage-split:not(.ms-mode-list):not(.ms-mode-card) > #clientSplitList{ flex:0 1 auto; min-height:0; max-height:none; border-right:none; border-bottom:1px solid var(--line); }
     #view-workmanage .manage-split:not(.ms-mode-list):not(.ms-mode-card) > .manage-split-detail,
     #view-clientmanage .manage-split:not(.ms-mode-list):not(.ms-mode-card) > .manage-split-detail{ flex:0 0 auto; max-height:calc(100% - 150px); }
   }
@@ -7984,7 +7984,8 @@ function nxMdOpenWindow(title, src, opts){
     var posEl = nav.querySelector('.ms-pos'), prevBtn = nav.querySelector('[data-ms-go="-1"]'), nextBtn = nav.querySelector('[data-ms-go="1"]');
     var mode = 'both';
     function storeKey_(){ return 'nxSplitView_' + cfg.key + (narrowMq.matches ? '_좁은' : '_넓은'); }
-    function stored_(){ var v = null; try { v = localStorage.getItem(storeKey_()); } catch (e) {} return (v === 'list' || v === 'both' || v === 'card') ? v : (narrowMq.matches ? 'list' : 'both'); }
+    // [2026-12-22] 세무사님 「사건목록과 이음챗 모두 열릴때 목록과 내용이 <같이>열리는 것을 디폴트로 하라」 — 넓은 화면은 열 때마다 같이(마지막 고른 것을 기억해 두지 않음). 좁은 화면(휴대폰)은 예전대로
+    function stored_(){ if (!narrowMq.matches) return 'both'; var v = null; try { v = localStorage.getItem(storeKey_()); } catch (e) {} return (v === 'list' || v === 'both' || v === 'card') ? v : 'list'; }
     function order_(){ return Array.prototype.map.call(listBox.querySelectorAll('[data-ms-id]'), function(el){ return el.getAttribute('data-ms-id'); }); }
     function refresh(){
       var ids = order_(), cur = String(cfg.selectedId() == null ? '' : cfg.selectedId()), i = ids.indexOf(cur);
@@ -8046,7 +8047,8 @@ function nxMdOpenWindow(title, src, opts){
         function show_(){ var cur = String(cfg.selectedId() == null ? '' : cfg.selectedId()); var row = cur && listBox.querySelector('[data-ms-id="' + cur.replace(/"/g, '') + '"]'); if (!row || !box || mode !== 'both') return; var rb = row.getBoundingClientRect(), bb = box.getBoundingClientRect(); if (rb.top < bb.top || rb.bottom > bb.bottom) box.scrollTop += (rb.top - bb.top) - 8; }
         setTimeout(show_, 300); setTimeout(show_, 1200);
       },
-      listMode: function(){ if (mode !== 'list') setMode('list', false); }
+      listMode: function(){ if (mode !== 'list') setMode('list', false); },
+      openMode: function(){ var m = stored_(); if (mode !== m) setMode(m, false); }
     };
   }
 
@@ -9089,6 +9091,7 @@ function nxMdOpenWindow(title, src, opts){
   var workJumpWidenFilter_ = false;
   window.wcCardMode_ = function(){ if (wcViews_ && wcViews_.cardMode) wcViews_.cardMode(); };
   window.wcListMode_ = function(){ if (wcViews_ && wcViews_.listMode) wcViews_.listMode(); };
+  window.wcOpenMode_ = function(){ if (wcViews_ && wcViews_.openMode) wcViews_.openMode(); }; // 사건 목록을 새로 열 때 — 넓은 화면은 같이
   function goToWorkManage_(caseId){
     if (typeof goToView_ === 'function') goToView_('workmanage');
     // [2026-11-14 전수조사] 다른 화면(대시보드·처리개요·수금·고객·넥스 창·사건 바꾸기)에서 와도 고치던 카드를 묻지 않고 갈아끼우지 않는다. 같은 사건이면 그대로 보여 준다
@@ -69353,7 +69356,9 @@ function bizAdjCalc(i) {
           if (b){ b.textContent = m === 'chat' ? '»' : '«'; b.title = m === 'chat' ? '고객 목록 열기' : '고객 목록 숨기기'; }
           if (seg) seg.querySelectorAll('[data-ec-mode]').forEach(function(x){ x.setAttribute('aria-pressed', x.getAttribute('data-ec-mode') === m ? 'true' : 'false'); });
           var ph = ecEl_('ecTop').querySelector('span.ph'); if (ph) ph.textContent = m === 'chat' ? '머리줄 「◫ 같이」나 「☰ 목록」을 눌러 고객을 고르세요.' : '왼쪽에서 고객을 고르세요.'; };
-        var load = function(){ var K = Kfn(), v = null; try { v = localStorage.getItem(K); } catch (e) {} if (v === 'list' || v === 'both' || v === 'chat') return v;
+        // [2026-12-22] 세무사님 「사건목록과 이음챗 모두 열릴때 목록과 내용이 <같이>열리는 것을 디폴트로 하라」 — 열 때마다 같이(나눈 화면도). 지금 연 동안 고르신 것은 그대로
+        var load = function(){ return 'both'; };
+        var loadOld_ = function(){ var K = Kfn(), v = null; try { v = localStorage.getItem(K); } catch (e) {} if (v === 'list' || v === 'both' || v === 'chat') return v;
           var old = null; try { old = localStorage.getItem(K === 'ecViewModeSplit' ? 'ecListHiddenSplit' : 'ecListHidden'); } catch (e) {} // 예전 「«」 기억을 이어받음
           return old === '1' ? 'chat' : old === '0' ? 'both' : (K === 'ecViewModeSplit' ? 'chat' : 'both'); };
         var keep = function(m){ set(m); try { localStorage.setItem(Kfn(), EC_.mode); } catch (e) {} };
@@ -86747,6 +86752,8 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     // [2026-12-22 왼쪽 위아래 ㉤] 나눈 화면에서는 이음챗이 늘 아래 칸에 있다 — 메뉴 「💬 이음챗」은 위 칸을 한 줄로 줄이고 아래 칸을 크게(위 화면은 그대로)
     if (name === 'eumchat' && NX_SPLIT_ && NX_SPLIT_.on){ NX_SPLIT_.min = 'top'; nxSplitLayout_(); if (typeof initEumChat === 'function') initEumChat(); return; }
     if (NX_SPLIT_ && NX_SPLIT_.on && name !== 'eumchat'){ NX_SPLIT_.topNone = ''; if (NX_SPLIT_.min === 'top') NX_SPLIT_.min = ''; setTimeout(nxSplitLayout_, 0); } // 위 칸 화면을 고르셨으면 위 칸을 편다
+    // [2026-12-22] 사건 목록·이음챗을 새로 열면 목록과 내용을 같이(세무사님 「… <같이>열리는 것을 디폴트로 하라」)
+    if (!(NX_SPLIT_ && NX_SPLIT_.inner)){ var actV_ = document.querySelector('#centerWork > .view.active'); if (name === 'workmanage' && !(actV_ && actV_.id === 'view-workmanage') && typeof window.wcOpenMode_ === 'function') window.wcOpenMode_(); if (name === 'eumchat' && typeof window.ecFoldReapply_ === 'function') window.ecFoldReapply_(); }
     if (name === 'memo-hand'){ window.nxMemoWantTab_ = 'hand'; name = 'memo-text'; } // [2026.11.14 메모 한 창] 옛 「필기메모」 화면 이름 → 「메모」 창 손글씨 탭
     // [2026.09 신규] 작성관리(보고서)를 보고 있다가 드라이브에 저장하지 않은 내용을 남긴 채
     // 다른 메뉴로 넘어가려 하면 한 번 확인한다 — rwHasUnsavedDriveChanges_()는
