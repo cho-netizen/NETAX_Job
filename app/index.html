@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-22 09:31 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-22 09:42 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -86662,6 +86662,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   function nxBizSemok_(s){ return s === 'jong' || s === 'vat' || s === 'income' || s === 'corp' || s === 'business'; }
   function showView(name){
     name = nxBkAlias_(name);
+    if (NX_SPLIT_ && !NX_SPLIT_.inner && name !== 'eumchat') NX_SPLIT_.eumConn = false; // [2026-12-22] 다른 화면을 고르시면 이음챗 연결을 풂(방을 고르시면 다시 연결 — nxSplitFromRoom_, 사건이 이어진 화면은 사건으로 나뉨)
     // [2026-12-22 왼쪽 위아래 ㉤] 나눈 화면에서는 이음챗이 늘 아래 칸에 있다 — 메뉴 「💬 이음챗」은 위 칸을 한 줄로 줄이고 아래 칸을 크게(위 화면은 그대로)
     if (name === 'eumchat' && NX_SPLIT_ && NX_SPLIT_.on){ NX_SPLIT_.min = 'top'; nxSplitLayout_(); if (typeof initEumChat === 'function') initEumChat(); return; }
     if (NX_SPLIT_ && NX_SPLIT_.on && name !== 'eumchat'){ NX_SPLIT_.topNone = ''; if (NX_SPLIT_.min === 'top') NX_SPLIT_.min = ''; setTimeout(nxSplitLayout_, 0); } // 위 칸 화면을 고르셨으면 위 칸을 편다
@@ -86683,6 +86684,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       document.querySelectorAll('.view').forEach(function(v){ v.classList.remove('active'); });
       var target = document.getElementById('view-' + name);
       if (target) target.classList.add('active');
+      if (NX_SPLIT_ && typeof nxSplitApply_ === 'function') nxSplitApply_(); // [2026-12-22] 화면을 바꾸면 곧바로 나누기 끄고 켬(사건·이음챗 연결) — 처음 열 때(나누기 준비 전)는 건너뜀
       nxCbOnView_(name); // [2026.11.01] 사건 작업공간 머리줄
       window._currentViewLabel = VIEW_LABELS_[name] || name;
       document.body.classList.toggle('nx-in-memo', name === 'memo-text'); // [2026.11.15] 메모 창 안에서는 떠 있는 ✍(손글씨 메모)를 숨김 — 창 안 [글/손]과 겹침(세무사님 "메모탭에서 메모버튼이 떠 있으면 어떻하나?")
@@ -86796,12 +86798,15 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   //  · 같은 사건: 방을 고르면 위 칸 = 그 사건 사건목록 카드(㉠) · 위 칸 사건을 바꾸면 그 고객 방 · 넥스는 화면을 따라(aichat.html nxAiScreenCaseId_)
   //    사건 없는 방 → 위 칸 회색 한 줄 + 넥스 「사람 대화」 / 방 없는 사건 → 아래 칸 회색 한 줄 / 위 칸이 사건 없는 화면(오늘·수금 등) → 방·넥스 그대로
   //  · 폰·커버화면·왼쪽 폭 700 미만·고객에게 보여주기·이음챗 「새 창」은 나누지 않는다(㉧) · 인쇄 때는 아래 칸을 감춘다(style.html)
-  var NX_SPLIT_ = { on: false, ratio: 0.4, min: '', topNone: '', eumNone: '', inited: false, eumStarted: false, lastTop: undefined, want: null };
+  var NX_SPLIT_ = { on: false, ratio: 0.4, min: '', topNone: '', eumNone: '', inited: false, eumStarted: false, lastTop: undefined, want: null, eumConn: false, inner: 0 };
   var NX_SPLIT_BAND_ = 28, NX_SPLIT_BAR_ = 6;
   window.nxSplitOn_ = function(){ return NX_SPLIT_.on; };
   function nxSplitWanted_(){
     var b = document.body, cw = document.getElementById('centerWork');
     if (!cw || b.classList.contains('lay-phone') || b.classList.contains('lay-cover') || b.classList.contains('nx-present') || document.documentElement.classList.contains('ec-solo')) return false;
+    // [2026-12-22] 세무사님 「대시보드에서는 창을 나누면 안되지」 → 「내가 사건에 연결되거나 이음챗에 연결되었을때라고 했잖아」 — 위 칸에 사건이 이어졌거나 이음챗 방을 고르셨을 때만 나눈다(그 밖 화면은 왼쪽 통째)
+    var tcase = typeof window.nxTopCaseId_ === 'function' ? window.nxTopCaseId_() : '';
+    if (!tcase && !NX_SPLIT_.eumConn) return false;
     var w = cw.getBoundingClientRect().width;
     return w >= (NX_SPLIT_.on ? 680 : 700); // 경계에서 깜박이지 않게 조금 띄운다
   }
@@ -86821,7 +86826,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
           if (window.innerHeight < 800) NX_SPLIT_.min = 'eum'; // ㉡ 낮은 창은 아래 칸 한 줄로 시작
         }
         var act = document.querySelector('#centerWork > .view.active');
-        if (act && act.id === 'view-eumchat'){ NX_SPLIT_.min = 'top'; if (typeof goToView_ === 'function') { act.classList.remove('active'); goToView_('workmanage'); NX_SPLIT_.min = 'top'; } } // 이음챗만 보던 중이면 위 칸은 사건 목록(한 줄), 아래 칸 크게
+        if (act && act.id === 'view-eumchat'){ NX_SPLIT_.min = 'top'; if (typeof goToView_ === 'function') { act.classList.remove('active'); NX_SPLIT_.inner++; try { goToView_('workmanage'); } finally { NX_SPLIT_.inner--; } NX_SPLIT_.min = 'top'; } } // 이음챗만 보던 중이면 위 칸은 사건 목록(한 줄), 아래 칸 크게
         NX_SPLIT_.lastTop = undefined;
       } else {
         NX_SPLIT_.topNone = ''; NX_SPLIT_.eumNone = '';
@@ -86871,12 +86876,13 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     var same = act && act.id === 'view-workmanage' && typeof workSelectedCaseId !== 'undefined' && String(workSelectedCaseId || '') === cid;
     NX_SPLIT_.lastTop = cid; NX_SPLIT_.topNone = '';
     if (NX_SPLIT_.min === 'top') NX_SPLIT_.min = '';
-    if (!same){ NX_SPLIT_.want = { cid: cid, at: Date.now() }; if (typeof goToWorkManage_ === 'function') goToWorkManage_(cid); }
+    if (!same){ NX_SPLIT_.want = { cid: cid, at: Date.now() }; if (typeof goToWorkManage_ === 'function'){ NX_SPLIT_.inner++; try { goToWorkManage_(cid); } finally { NX_SPLIT_.inner--; } } }
     if (typeof window.wcCardMode_ === 'function') window.wcCardMode_();
     nxSplitLayout_();
   }
   // 이음챗에서 방을 고르셨을 때(eumchat.html이 부름) — 방의 사건 → 위 칸 사건 목록 카드 / 사건 없는 방 → 위 칸 회색 한 줄(넥스는 사람 대화)
   window.nxSplitFromRoom_ = function(){
+    NX_SPLIT_.eumConn = true; if (!NX_SPLIT_.on) nxSplitApply_(); // [2026-12-22] 이음챗 방을 고르셨다 = 이음챗에 연결
     if (!NX_SPLIT_.on || typeof window.ecScreenCaseId_ !== 'function') return;
     var cid = window.ecScreenCaseId_(); if (cid === null) return;
     NX_SPLIT_.eumNone = '';
@@ -86887,7 +86893,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   window.nxSplitFromNex_ = function(key){
     if (!NX_SPLIT_.on) return;
     key = String(key || '');
-    if (/^p:/.test(key)){ if (typeof window.ecOpenPid_ === 'function') window.ecOpenPid_(key.slice(2)); return; }
+    if (/^p:/.test(key)){ NX_SPLIT_.eumConn = true; if (typeof window.ecOpenPid_ === 'function') window.ecOpenPid_(key.slice(2)); return; }
     if (!key) return;
     nxSplitShowCaseCard_(key);
     if (typeof window.ecShowCase_ === 'function' && (typeof window.ecScreenCaseId_ !== 'function' || window.ecScreenCaseId_() !== key)) window.ecShowCase_(key);
