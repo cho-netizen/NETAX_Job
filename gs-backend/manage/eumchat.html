@@ -49,7 +49,7 @@
   #view-eumchat:has(.ec-wrap.list-only:not(.narrow)) #ecOpenBtn{ margin-left:0; }   /* 목록만 볼 때 방생성·QR은 「이음챗」 바로 옆 */
   #view-eumchat:has(.ec-wrap.list-only:not(.narrow)) .ec-head{ width:auto !important; border-right:0 !important; padding-right:220px !important; border-bottom:1px solid var(--line); }
   .ec-room{ display:block; width:100%; text-align:left; background:none; border:0; border-bottom:1px solid var(--line); padding:9px 12px; cursor:pointer; color:inherit; font:inherit; }
-  .ec-room.on{ background:rgba(31,111,235,0.08); }
+  .ec-room.on{ background:rgba(31,111,235,0.08); outline:2px solid var(--navy); outline-offset:-2px; border-radius:6px; }   /* [2026-12-22] 세무사님 「사건목록은 선택한 사건에 네모가 쳐지면서 … 이음챗목록은 뭐가 선택되었지 알려주지 않는구나 … 일치시켜라」 — 사건 목록 고른 줄과 같은 2px 남색 네모 */
   .ec-room .r1{ display:flex; gap:6px; align-items:baseline; }
   .ec-room .nm{ font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .ec-room .tm{ margin-left:auto; font-size:11.5px; color:var(--sub); white-space:nowrap; flex:none; }
