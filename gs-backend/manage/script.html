@@ -1904,13 +1904,15 @@
   //  들어온 뒤 한 번만 그 사건의 사건 작업 화면(또는 그 화면)으로 옮기고, 주소에서는 지운다(새로 고침 때 다시 옮겨 가지 않게).
   //  비밀번호로 들어온 브라우저에서도 같다(그룹 대화방의 단추는 브라우저로 열린다).
   function nxDeepLink_(){
-    var c = '', v = '';
+    var c = '', v = '', fp = '';
     try {
-      var q = new URLSearchParams(location.search); c = q.get('c') || ''; v = q.get('v') || '';
-      if (!c && !v) return;
-      q.delete('c'); q.delete('v'); var rest = q.toString();
+      var q = new URLSearchParams(location.search); c = q.get('c') || ''; v = q.get('v') || ''; fp = q.get('fp') || '';
+      if (!c && !v && !fp) return;
+      q.delete('c'); q.delete('v'); q.delete('fp'); var rest = q.toString();
       history.replaceState(history.state, '', location.pathname + (rest ? '?' + rest : '') + location.hash);
     } catch (e) { return; }
+    // [2026-12-22] 탐색기 「보내기 › 넥스」 — ?fp=드라이브번호,번호 면 넥스 파일 창(fileview.html nxFV.receiveIds)
+    if (fp && typeof nxFV !== 'undefined' && nxFV.receiveIds){ nxFV.receiveIds(fp.split(',')); return; }
     if (!/^[\w.\-]{1,80}$/.test(c)) c = '';
     // [2026.11.30 이음챗] 고객 글 알림의 [넥스에서 열기] — v=eumchat:방번호 면 사건 화면이 아니라 그 고객 대화방으로
     var em = /^eumchat(?::(\w{1,40}))?$/.exec(v);
