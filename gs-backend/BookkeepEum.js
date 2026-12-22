@@ -210,7 +210,11 @@ function bke_make_(book, o, kind, x, text, files, to) {
     try { tg_send_(head + '\n' + (s.ok ? '저절로 보냈습니다.' : '보내지 못했습니다 — ' + s.message), { topic: 'work', silent: true }); } catch (e) {}
     return rec.gid;
   }
-  try { tg_send_(head + '\n\n' + text.replace(/\{이름\}/g, to[0].name).slice(0, 900) + ((files || []).length ? '\n(파일 ' + files.length + '개 함께)' : ''), { topic: 'work', buttons: [[{ text: '보내기', data: 'bk|go|' + rec.gid }, { text: '건너뛰기', data: 'bk|no|' + rec.gid }]] }); } catch (e) {}
+  // [2026-12-23 ㉦] 고객에게 나갈 글이라 전문을 보인다. 600자가 넘으면 앞 세 줄과 [전체 보기]
+  try {
+    var full = text.replace(/\{이름\}/g, to[0].name), long = full.length > 600, row = [{ text: '보내기', data: 'bk|go|' + rec.gid }, { text: '건너뛰기', data: 'bk|no|' + rec.gid }];
+    tg_send_(head + '\n\n' + (long ? full.split('\n').filter(function (l) { return l.trim(); }).slice(0, 3).join('\n').slice(0, 300) + '\n…(모두 ' + full.length + '자)' : full) + ((files || []).length ? '\n(파일 ' + files.length + '개 함께)' : ''), { topic: 'work', buttons: long ? [row, [{ text: '전체 보기', data: 'bk|vw|' + rec.gid }]] : [row] });
+  } catch (e) {}
   return rec.gid;
 }
 // 초안을 실제로 보낸다(봇 [보내기]·화면 「보내기」·저절로 보내기) — 받는 분마다 그분 이음챗 방으로
@@ -244,6 +248,11 @@ function bke_guide_act_(body) {
 function bke_tgButton_(parts) {
   try {
     if (parts[1] === 'mv') return bke_moveFile_(String(parts[2] || ''), String(parts[3] || ''));
+    if (parts[1] === 'vw') { // [전체 보기] — 안내 기록의 글 그대로. 단추는 걷지 않는다(keep)
+      var g = bke_logs_(bke_book_()).filter(function (r) { return r.gid === String(parts[2] || ''); })[0]; if (!g) return { ok: false, text: '그 안내를 찾지 못했습니다' };
+      var t0 = bke_json_(g.to, [])[0] || {}; tg_send_(String(g.text).replace(/\{이름\}/g, t0.name || ''), { topic: 'work', silent: true });
+      return { ok: true, keep: true, text: '전체 글을 보냈습니다' };
+    }
     var r = bke_guide_act_({ gid: parts[2], act: parts[1] === 'go' ? 'go' : 'no' });
     return { ok: !!r.ok, text: r.message || (r.ok ? '했습니다' : '하지 못했습니다') };
   } catch (e) { return { ok: false, text: String(e && e.message || e).slice(0, 150) }; }

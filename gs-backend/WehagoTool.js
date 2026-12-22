@@ -166,7 +166,10 @@ function bkwt_autoDone_(body) {
 function bkwt_brief_() {
   var s = null; try { s = JSON.parse(PropertiesService.getScriptProperties().getProperty(BKWT_SNAP_PROP_) || 'null'); } catch (e) {}
   var head = '🖥 위하고 미처리', rows = ((s && s.rows) || []).filter(function (r) { return [r.bank, r.bill, r.card, r.cash].some(function (v) { return v && v !== '0'; }); });
-  var dl = bkwt_dashLine_();
+  // [2026-12-23 넥스 봇 글 재검토 ⑦] 하루 넘게 지난 숫자는 지금 숫자처럼 보이므로 싣지 않는다(위하고 로그인이 풀려 며칠째 같은 건수가 나갔음)
+  var dayAgo = Utilities.formatDate(new Date(Date.now() - 86400000), 'Asia/Seoul', 'yyyy-MM-dd HH:mm');
+  if (s && s.at && String(s.at).slice(0, 16) < dayAgo) rows = [];
+  var dl = bkwt_dashLine_(), dg = bkwt_dashGet_(); if (dl && dg && dg.at && String(dg.at).slice(0, 16) < dayAgo) dl = '';
   if (!s || !rows.length) return dl ? { head: '🖥 위하고', lines: [dl], n: 1, quiet: false } : { head: head, lines: [], n: 0, quiet: true };
   var part = function (r) { return [['통장', r.bank], ['계산서', r.bill], ['카드', r.card], ['현금', r.cash]].filter(function (x) { return x[1] && x[1] !== '0'; }).map(function (x) { return x[0] + ' ' + x[1]; }).join(' · '); };
   var lines = rows.slice(0, 8).map(function (r) { return r.name + ' — ' + part(r); }); if (rows.length > 8) lines.push('그 밖 ' + (rows.length - 8) + '곳');

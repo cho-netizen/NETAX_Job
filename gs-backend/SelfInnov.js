@@ -137,8 +137,32 @@ function sv_itemText_(it) {
   return '🛠 셀프혁신 — 고칠 준비 됨' + (it.sid ? ' (' + it.sid + ')' : '') + '\n' + String(it.title || '').slice(0, 200) +
     (it.why ? '\n· 까닭: ' + String(it.why).slice(0, 200) : '') + (it.what ? '\n· 고친 것: ' + String(it.what).slice(0, 300) : '') +
     (it.tests ? '\n· 시험: ' + String(it.tests).slice(0, 160) : '') + (it.risk ? '\n· 조심할 것: ' + String(it.risk).slice(0, 160) : '') +
-    '\n[반영]을 누르시면 다음 밤 작업이 정해진 배포 차례대로 올립니다. [보류]는 올리지 않고 까닭과 함께 남깁니다.';
+    '';
 }
+// ---- 텔레그램 묶음 — 하루 한 통 ----
+// [2026-12-23 넥스 봇 글 재검토] 12-22에 고칠 것마다 카드 한 장씩·다시 여쭘·고리 멈춤·반영 알림이 27분에 12통 왔다 → 「권커푸배」
+//  답 기다리는 고칠 것은 한 통에 한 줄씩(무엇을 고치나 · 조심 정도 · 며칠째)과 [반영]/[보류], 자세한 글은 [자세히]를 누르실 때만. 준비 파일·장부의 원시 글은 그대로 둔다.
+var SV_BUNDLE_MAX_ = 8;
+function sv_care_(it) {
+  if (/^(낮음|보통|높음)$/.test(String(it.care || ''))) return it.care;
+  var r = String(it.risk || '');
+  if (!r || /^\s*(없음|낮)/.test(r)) return '낮음';
+  return /높|위험|세액|신고|고객|되돌릴 수 없/.test(r) ? '높음' : '보통';
+}
+function sv_bundle_(items, sent, stalled, now) {
+  var stop = stalled.map(function (x) { return String(x.label) + ' ' + String(x.note).slice(0, 40); }).join(' / ').slice(0, 110);
+  var shown = items.slice().sort(function (a, b) { return String(sent['i:' + a.key] || '9') < String(sent['i:' + b.key] || '9') ? -1 : 1; }).slice(0, SV_BUNDLE_MAX_);
+  if (!shown.length) return { text: '⛔ 셀프혁신 고리 멈춤 — ' + stop, buttons: null, shown: [] };
+  var text = '🛠 셀프혁신 — 답 기다리는 고칠 것 ' + items.length + '건' + (stop ? '(멈춘 곳: ' + stop + ')' : '') + '\n' + shown.map(function (it, i) {
+    var age = sent['i:' + it.key] ? sv_days_(sent['i:' + it.key], now) || 0 : 0;
+    return (i + 1) + '. ' + String(it.title || it.key).replace(/\s+/g, ' ').slice(0, 45) + ' — 조심 ' + sv_care_(it) + (age ? ' · ' + age + '일째' : '');
+  }).join('\n');
+  var buttons = shown.map(function (it, i) { return [{ text: (i + 1) + ' 반영', data: 'sv|ok|' + it.key }, { text: (i + 1) + ' 보류', data: 'sv|no|' + it.key }]; });
+  buttons.push([{ text: '자세히', data: 'sv|dt|all' }]);
+  return { text: text, buttons: buttons, shown: shown };
+}
+// 세무사님이 PC 대화에서 직접 시켜 올린 것 — 이미 아시므로 알리지 않는다(장부에는 적는다)
+function sv_byHand_(a) { return !!a && (a.by === 'pc' || /PC 세션|손으로 반영|세무사님 (지시|커푸배)|권커푸배/.test(String(a.note || ''))); }
 // 1분 틱이 부름 — 10분에 한 번만 준비 파일을 본다(0원)
 function sv_tick_(force) {
   var c = CacheService.getScriptCache();
@@ -151,44 +175,37 @@ function sv_tick_(force) {
   if (!r || !r.j) return { skip: '준비 파일 없음' };
   var p = PropertiesService.getScriptProperties(), sent = {}; try { sent = JSON.parse(p.getProperty('SV_SENT') || '{}'); } catch (e) { sent = {}; }
   var dec = sv_decisions_(), n = 0, now = new Date();
-  (r.j.items || []).forEach(function (it) {
-    if (!it || !it.key || dec[it.key] || n >= 3) return;
-    if (sv_autoOk_(it)) return; // ㉡ (가) 저절로 반영하는 고침은 묻지 않음 — 올린 뒤 「반영」 알림만(아래 applied)
-    var btn = [[{ text: '반영', data: 'sv|ok|' + it.key }, { text: '보류', data: 'sv|no|' + it.key }]];
-    if (!sent['i:' + it.key]) {
-      var s = tg_send_(sv_itemText_(it), { topic: 'sys', buttons: btn });
-      if (s && s.ok !== false) { sent['i:' + it.key] = sv_now_(); n++; }
-      return;
+  // 묻는 것 — 하루 한 통. 새로 준비됐거나, 물은 지 3일이 또 지났거나, 고리가 멈춘 날만(고리 멈춤은 이 묶음의 첫 줄)
+  var day = Utilities.formatDate(now, 'Asia/Seoul', 'yyyy-MM-dd'), stalled = []; try { stalled = sv_loop_(now).stalled || []; } catch (e) { stalled = []; }
+  var asks = (r.j.items || []).filter(function (it) { return it && it.key && !dec[it.key] && !sv_autoOk_(it); }); // ㉡ (가) 저절로 반영하는 고침은 묻지 않음
+  var due = asks.filter(function (it) { var last = sent['r:' + it.key] || sent['i:' + it.key]; return !last || (sv_days_(last, now) || 0) >= SV_RENOTIFY_D_; });
+  if (!sent['s:' + day] && (due.length || stalled.length)) {
+    var b = sv_bundle_(asks, sent, stalled, now), s = tg_send_(b.text, { topic: 'sys', buttons: b.buttons, alert: { lines: 10, chars: 700 } });
+    if (s && s.ok !== false) {
+      sent['s:' + day] = sv_now_(); n++;
+      b.shown.forEach(function (it) { sent[(sent['i:' + it.key] ? 'r:' : 'i:') + it.key] = sv_now_(); });
     }
-    // [2026-12-22 고리 고침] ㉣ 3일 답이 없으면 한 번 다시 · 7일이면 대시보드 「답하실 것」(예전엔 카드 한 번뿐 — 16일 넘게 묻혔음)
-    var age = sv_days_(sent['i:' + it.key], now) || 0;
-    if (age >= SV_RENOTIFY_D_ && !sent['r:' + it.key]) {
-      var s2 = tg_send_('🔁 다시 여쭘(' + age + '일째 답 없음)\n' + sv_itemText_(it), { topic: 'sys', buttons: btn });
-      if (s2 && s2.ok !== false) { sent['r:' + it.key] = sv_now_(); n++; }
-    }
-    if (age >= SV_LOOP_WAIT_D_ && !sent['f:' + it.key] && typeof followupChange_ === 'function') {
-      var f = followupChange_({ section: '결정할 것', text: '**셀프혁신 고침 「' + String(it.title || it.key).slice(0, 80) + '」 반영할지** — ' + age + '일째 답 없음. 텔레그램 [반영]/[보류] 단추로 답하시면 다음 밤 작업이 올립니다' + (it.sid ? ' (장부 ' + it.sid + ')' : '') + '.' }, 'add');
-      if (f && !f.error) sent['f:' + it.key] = sv_now_();
-    }
+  }
+  // 7일이면 대시보드 「답하실 것」에도 한 번
+  asks.forEach(function (it) {
+    var age = sent['i:' + it.key] ? sv_days_(sent['i:' + it.key], now) || 0 : 0;
+    if (age < SV_LOOP_WAIT_D_ || sent['f:' + it.key] || typeof followupChange_ !== 'function') return;
+    var f = followupChange_({ section: '결정할 것', text: '**셀프혁신 고침 「' + String(it.title || it.key).slice(0, 80) + '」 반영할지** — ' + age + '일째 답 없음. 텔레그램 [반영]/[보류] 단추로 답하시면 다음 밤 작업이 올립니다' + (it.sid ? ' (장부 ' + it.sid + ')' : '') + '.' }, 'add');
+    if (f && !f.error) sent['f:' + it.key] = sv_now_();
   });
-  (r.j.applied || []).forEach(function (a) {
-    if (!a || !a.key || sent['a:' + a.key]) return;
-    var s = tg_send_((a.ok ? '✅ 셀프혁신 반영' + (a.auto ? '(저절로)' : '') + ' — ' : '⚠ 셀프혁신 반영 못 함 — ') + String(a.title || a.key).slice(0, 160) + (a.note ? '\n' + String(a.note).slice(0, 300) : ''), { topic: 'sys', silent: !!a.ok });
-    if (s && s.ok !== false) { sent['a:' + a.key] = sv_now_(); n++; }
-    // [2026-12-22 고리 고침] 반영된 고침의 장부 번호 → 「반영됨」(커밋 제목 [개선#S-]를 놓쳐도 장부가 안다)
-    if (a.ok) { try { var it2 = (r.j.items || []).filter(function (x) { return x && x.key === a.key; })[0], sid = a.sid || (it2 && it2.sid); if (sid && typeof si_markIds_ === 'function') si_markIds_([sid], a.sha || (it2 && it2.sha) || ''); } catch (e) {} }
+  // 올린 것 — 새로 올라간 것을 한 통에. 세무사님이 직접 시키신 것은 빼되 장부 번호는 잇는다
+  var fresh = (r.j.applied || []).filter(function (a) { return a && a.key && !sent['a:' + a.key]; });
+  fresh.forEach(function (a) { // [2026-12-22 고리 고침] 반영된 고침의 장부 번호 → 「반영됨」(커밋 제목 [개선#S-]를 놓쳐도 장부가 안다)
+    if (!a.ok) return;
+    try { var it2 = (r.j.items || []).filter(function (x) { return x && x.key === a.key; })[0], sid = a.sid || (it2 && it2.sid); if (sid && typeof si_markIds_ === 'function') si_markIds_([sid], a.sha || (it2 && it2.sha) || ''); } catch (e) {}
   });
-  // [2026-12-22 고리 고침] ㉢ 고리가 멈추면 텔레그램 하루 한 통(12-17 봇 글 줄이기에서 이 한 갈래만 되돌림 — 세무사님 12-22 「권커푸배」)
-  try {
-    var day = Utilities.formatDate(now, 'Asia/Seoul', 'yyyy-MM-dd');
-    if (!sent['s:' + day]) {
-      var lp = sv_loop_(now);
-      if (lp.stalled.length) {
-        var s3 = tg_send_('⛔ 셀프혁신 고리 멈춤 ' + lp.stalled.length + '곳\n' + lp.stalled.map(function (x) { return '· ' + x.label + ': ' + x.note; }).join('\n') + '\n(설정 › 운영·반영 탭 「셀프개선 장부」·아침 브리핑 맨 위)', { topic: 'sys' });
-        if (s3 && s3.ok !== false) sent['s:' + day] = sv_now_();
-      } else sent['s:' + day] = 'ok';
-    }
-  } catch (e) {}
+  var tell = fresh.filter(function (a) { return !(a.ok && sv_byHand_(a)); }), okA = tell.filter(function (a) { return a.ok; }), badA = tell.filter(function (a) { return !a.ok; }), told = true;
+  if (tell.length) {
+    var ttl = function (a) { return String(a.title || a.key).replace(/\s+/g, ' ').slice(0, 45); };
+    var s4 = tg_send_((okA.length ? '✅ 셀프혁신 반영 ' + okA.length + '건' + okA.map(function (a) { return '\n· ' + ttl(a) + (a.auto ? '(저절로)' : ''); }).join('') : '') + (badA.length ? (okA.length ? '\n' : '') + '⚠ 셀프혁신 반영 못 함 ' + badA.length + '건' + badA.map(function (a) { return '\n· ' + ttl(a) + (a.note ? ' — ' + String(a.note).slice(0, 60) : ''); }).join('') : ''), { topic: 'sys', silent: !badA.length, alert: { lines: 10, chars: 600 } });
+    told = !!(s4 && s4.ok !== false); if (told) n++;
+  }
+  if (told) fresh.forEach(function (a) { sent['a:' + a.key] = sv_now_(); });
   // [2026-12-17 봇 글 줄이기 ⑬] 밤 작업 문제(메모리 부족·밤 작업 안 돎)는 알기만 하면 되는 것 — 봇으로 보내지 않고 아침 8시 브리핑 셀프혁신 줄에(sv_briefLine_)
   if (r.j.problem && !sent['p:' + r.j.at]) { p.setProperty('SV_PROBLEM', JSON.stringify({ at: sv_now_(), t: String(r.j.problem).slice(0, 200) })); sent['p:' + r.j.at] = sv_now_(); }
   var ks = Object.keys(sent); if (ks.length > 300) ks.sort(function (a, b) { return sent[a] < sent[b] ? -1 : 1; }).slice(0, ks.length - 300).forEach(function (k) { delete sent[k]; });
@@ -198,10 +215,26 @@ function sv_tick_(force) {
 // 텔레그램 단추(Telegram.js tg_handleUpdate_ 'sv'가 부름)
 function sv_tgButton_(parts, cq, chat) {
   var key = String(parts[2] || ''), what = parts[1] === 'ok' ? '반영' : '보류';
+  if (parts[1] === 'dt') { // [자세히] — 아직 답 안 하신 것의 까닭·고친 것·시험·조심할 것
+    var rj = sv_readJson_(SV_DIR_FILES_.ready), dd = sv_decisions_();
+    var ls = ((rj && rj.j && rj.j.items) || []).filter(function (it) { return it && it.key && !dd[it.key] && !sv_autoOk_(it); }).slice(0, SV_BUNDLE_MAX_);
+    if (!ls.length) return { ok: false, text: '답 기다리는 고칠 것이 없습니다' };
+    for (var i = 0; i < ls.length; i += 4) tg_send_(ls.slice(i, i + 4).map(sv_itemText_).join('\n\n'), { topic: 'sys', silent: true });
+    return { ok: true, text: '자세한 글을 보냈습니다' };
+  }
   if (!/^[\w.-]{3,50}$/.test(key)) return { ok: false, text: '알 수 없는 단추' };
   var got = sv_decide_(key, what);
-  try { tg_api_('editMessageText', { chat_id: chat, message_id: cq.message.message_id, text: tg_filter_(String(cq.message.text || '').split('\n[반영]을 누르시면')[0] + '\n→ ' + what + ' (' + got.at + ')' + (what === '반영' ? ' — 다음 밤 작업이 올립니다' : '')), reply_markup: { inline_keyboard: [] } }); } catch (e) {}
-  return { ok: true, text: what + ' — 적었습니다' };
+  // 묶음에서 그 줄에만 답을 적고 그 단추만 걷는다 — 다른 고칠 것의 단추는 남는다
+  try {
+    var rows = (cq.message.reply_markup && cq.message.reply_markup.inline_keyboard) || [], mineRow = null;
+    var left = rows.filter(function (row) { var hit = row.some(function (x) { return String(x.callback_data || '').split('|')[2] === key; }); if (hit) mineRow = row; return !hit; });
+    if (!left.some(function (row) { return row.some(function (x) { return /^sv\|(ok|no)\|/.test(String(x.callback_data || '')); }); })) left = [];
+    var no = mineRow ? (/^(\d+) /.exec(String(mineRow[0].text || '')) || [])[1] : '', mark = ' → ' + what + ' (' + got.at + ')', hitLine = false;
+    var txt = String(cq.message.text || '').split('\n[반영]을 누르시면')[0].split('\n').map(function (l) { if (no && l.indexOf(no + '. ') === 0) { hitLine = true; return l + mark; } return l; }).join('\n');
+    if (!hitLine) txt += '\n' + mark.trim();
+    tg_api_('editMessageText', { chat_id: chat, message_id: cq.message.message_id, text: tg_filter_(txt), reply_markup: { inline_keyboard: left } });
+  } catch (e) {}
+  return { ok: true, text: what + ' — 적었습니다' + (what === '반영' ? '. 다음 밤 작업이 올립니다' : '') };
 }
 
 // ---- ④ 성적표 한 줄(5시 맞추기 뒤) ----

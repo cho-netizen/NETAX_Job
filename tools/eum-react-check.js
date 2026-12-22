@@ -126,7 +126,7 @@ ok(Object.keys(JOBS).length === 1, '마지막 글 뒤 11분 — 모아서 넥스
 const J1 = JOBS[Object.keys(JOBS)[0]], P1 = J1 ? J1.messages[0].content : '';
 ok(/고객 이음챗 글/.test(P1) && P1.indexOf('잔금일은 2024.5.30') !== -1 && P1.indexOf('세 주고 있어요') !== -1 && P1.indexOf('네 감사합니다') === -1, '넥스 일감에 고객 글(인사는 뺌)이 한꺼번에');
 ok(/from=eum/.test(P1) && /고객에게 직접 답하지 않는다/.test(P1), '장부엔 고객 진술(from=eum)·고객에게 답하지 않음');
-ok(J1 && /고객 글이 들어와 검토를 이었습니다/.test(J1.tg.head), '텔레그램 머리 글 — 고객 글이 들어와 검토를 이었습니다');
+ok(J1 && / · 고객 글 \d+개$/.test(J1.tg.head), '텔레그램 머리 글 — 사건 이름 · 고객 글 n개 — ' + (J1 && J1.tg.head));
 ok((SV.c1.eumIn || []).filter(x => x.mid === b1.mid || x.mid === b2.mid).every(x => x.seen && x.by === '이어 하기'), '넘긴 고객 글은 본 것으로(미리 읽기가 또 깨지 않음)');
 // 한도 1시간 — 5분마다 이어 오면
 delete props.NF_FOLLOW; JOBS = {}; SV.c1.nexFollow = { runs: [] };

@@ -256,8 +256,8 @@ function si_urgentTg_(rows, today) {
   if (p.getProperty('SELFIMP_TG_DAY') === today) return;
   var late = rows.filter(function (o) { return /^req:/.test(o.fp) && +o.pri === 1 && (o.status === '새로' || o.status === '다시 생김') && si_days_(o.first, today) >= SI_URGENT_DAYS_; });
   if (!late.length) return;
-  var txt = '🚨 셀프개선 — 긴급 건의 ' + late.length + '건이 ' + SI_URGENT_DAYS_ + '일 넘게 그대로입니다\n' + late.slice(0, 5).map(function (o) { return '· ' + o.id + ' ' + String(o.text).slice(0, 80) + ' (' + si_days_(o.first, today) + '일째)'; }).join('\n') + '\nPC Claude에 「셀프개선 처리하라」로 시키실 수 있습니다.';
-  if (typeof tg_ready_ === 'function' && tg_ready_() && typeof tg_send_ === 'function') { var r = tg_send_(txt, { topic: 'sys' }); if (r && r.ok === false) return; p.setProperty('SELFIMP_TG_DAY', today); }
+  var txt = '🚨 셀프개선 — 긴급 건의 ' + late.length + '건이 ' + SI_URGENT_DAYS_ + '일 넘게 그대로입니다\n' + late.slice(0, 4).map(function (o) { return '· ' + String(o.text).replace(/\s+/g, ' ').slice(0, 50) + ' (' + si_days_(o.first, today) + '일째)'; }).join('\n') + '\nPC Claude에 「셀프개선 처리하라」로 시키실 수 있습니다.';
+  if (typeof tg_ready_ === 'function' && tg_ready_() && typeof tg_send_ === 'function') { var r = tg_send_(txt, { topic: 'sys', alert: { lines: 6, chars: 330 } }); if (r && r.ok === false) return; p.setProperty('SELFIMP_TG_DAY', today); }
 }
 // ---- 배포 기록 때 — 커밋 [개선#S-0001] 또는 장부 「고친 커밋」 칸과 같은 커밋 → 「반영됨」 ----
 function si_markShipped_(fresh) {

@@ -11650,8 +11650,9 @@ function booking_createApplication(body) {
     sheet.getRange(newRowIndex, 1, 1, 14).setValues([[new Date(), sanitizeForSheetCell_(name), phoneTrimmed, sanitizeForSheetCell_(type), sanitizeForSheetCell_((statuses || []).join(', ')), sanitizeForSheetCell_(situation), date, time, 'netax.kr', '신청', '', event.getId(), '', sanitizeForSheetCell_(field || '')]]);
 
     // [2026-11-29 텔레그램 봇] 계획서 5-3 ③ — 봇 먼저, 실패하면 문자. 세무사님 「예약상황에 전화번호는 필요없다」 → 전화번호 뺌(이름은 그대로)
-    const ownerMsg = `[새 상담신청] ${name}\n${date} ${time}\n상황: ${situation}`;
-    if (typeof ownerAlert_ === 'function') ownerAlert_(ownerMsg, function () { return booking_sendSMS(BOOKING_OWNER_PHONE, ownerMsg); });
+    //  [2026-12-23] 상황은 60자까지 — 전문은 넥스 「예약·상담」([넥스에서 열기])
+    const sit60 = String(situation || '').replace(/\s+/g, ' ').trim(), ownerMsg = `[새 상담신청] ${name}\n${date} ${time}\n상황: ${sit60.length > 60 ? sit60.slice(0, 59) + '…' : sit60}`;
+    if (typeof ownerAlert_ === 'function') ownerAlert_(ownerMsg, function () { return booking_sendSMS(BOOKING_OWNER_PHONE, ownerMsg); }, typeof tg_openBtn_ === 'function' ? { alert: true, buttons: [[tg_openBtn_('', 'booking')]] } : null);
     else booking_sendSMS(BOOKING_OWNER_PHONE, ownerMsg);
 
     return { success: true, eventId: event.getId() };
@@ -12079,7 +12080,7 @@ function booking_finalizeApproval(rowIndex, eventId, phone, reservedDate, reserv
 
   // [2026-11-29 텔레그램 봇] 계획서 5-3 ④ — 봇 먼저, 실패하면 지금처럼 뒤에서 문자. 전화번호 뺌(이름은 그대로)
   const ownerMsg = `[확정] ${customerName}\n${reservedDate} ${reservedTime}`;
-  if (typeof ownerAlert_ === 'function') ownerAlert_(ownerMsg, function () { return booking_smsLater_(BOOKING_OWNER_PHONE, ownerMsg, customerName + '님 확정 알림(세무사님께)'); });
+  if (typeof ownerAlert_ === 'function') ownerAlert_(ownerMsg, function () { return booking_smsLater_(BOOKING_OWNER_PHONE, ownerMsg, customerName + '님 확정 알림(세무사님께)'); }, typeof tg_openBtn_ === 'function' ? { alert: true, buttons: [[tg_openBtn_('', 'booking')]] } : null);
   else booking_smsLater_(BOOKING_OWNER_PHONE, ownerMsg, customerName + '님 확정 알림(세무사님께)');
 }
 

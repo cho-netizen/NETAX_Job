@@ -51,7 +51,7 @@ function awNoticePrune_(cases) {
 
 // ---------- 「답하실 것」 알림 목록 ----------
 function awNoticeList_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty(AW_NOTICE_PROP_) || '[]'); } catch (e) { return []; } }
-function awNoticeAdd_(kind, text, caseId, key, toDigest) { // 같은 열쇠는 한 번만(이미 있으면 false) — 새로 생긴 것만 아침 문자 줄에
+function awNoticeAdd_(kind, text, caseId, key, toDigest, caseIds) { // 같은 열쇠는 한 번만(이미 있으면 false) — 새로 생긴 것만 아침 문자 줄에
   text = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 300);
   if (!text) return false;
   let added = false;
@@ -61,7 +61,7 @@ function awNoticeAdd_(kind, text, caseId, key, toDigest) { // 같은 열쇠는 �
       let q = []; try { q = JSON.parse(p.getProperty(AW_NOTICE_PROP_) || '[]'); } catch (e) { q = []; }
       const k = String(key || (kind + ':' + text)).slice(0, 120);
       if (q.some(function (x) { return x && x.key === k; })) return;
-      q.push({ id: 'aw_' + Date.now().toString(36) + Math.floor(Math.random() * 1e4), kind: String(kind || '').slice(0, 20), text: text, caseId: String(caseId || ''), key: k, at: caseProcNow_() });
+      q.push({ id: 'aw_' + Date.now().toString(36) + Math.floor(Math.random() * 1e4), kind: String(kind || '').slice(0, 20), text: text, caseId: String(caseId || ''), key: k, at: caseProcNow_(), caseIds: caseIds && caseIds.length ? caseIds.slice(0, 30).map(String) : undefined });
       p.setProperty(AW_NOTICE_PROP_, JSON.stringify(q.slice(-60)));
       added = true;
     });
@@ -119,10 +119,15 @@ function awLawImpact_(lawName, articles, when) {
   res.forEach(function (r) {
     const line = '「' + lawName + '」 ' + (when || '개정') + ' — 바뀐 조문 ' + (r.맞음.length ? r.맞음.map(function (a) { return '§' + a; }).join('·') : '') + (r.잠정.length ? (r.맞음.length ? ' · 잠정 ' : '잠정 ') + r.잠정.map(function (a) { return '§' + a; }).join('·') : '')
       + '을(를) 근거로 쓴 사건 「' + r.사건명 + '」 — 판정·자문을 다시 볼 것';
-    awNoticeAdd_('법령 개정 영향', line, r.caseId, 'law:' + base + ':' + (when || '') + ':' + r.caseId + ':' + arts.slice(0, 6).join(','));
     try { caseProcAlert_(r.caseId, '법령 개정', line); } catch (e) {}
     try { cpNexMomentAdd_(r.caseId, ['법령 개정: ' + line.slice(0, 160)]); } catch (e) {} // 낮에 넥스가 한 줄 — 미리 읽기 스위치가 꺼진 사건은 그쪽에서 걸러짐
   });
+  // [2026-12-23 넥스 봇 글 재검토 ⑦] 알림은 사건마다가 아니라 법 하나에 한 건 — 12-20에 같은 개정이 사건 수만큼 쌓였다. 사건별 기록(위 두 줄)은 그대로, 밤 검토서 갱신은 caseIds로 찾는다
+  if (res.length) {
+    const allArts = res.reduce(function (a, r) { return a.concat(r.맞음, r.잠정); }, []).filter(function (v, i, a) { return a.indexOf(v) === i; });
+    awNoticeAdd_('법령 개정 영향', '「' + lawName + '」 ' + (when || '개정') + ' — 바뀐 조문 ' + allArts.slice(0, 6).map(function (a) { return '§' + a; }).join('·') + (allArts.length > 6 ? ' 외 ' + (allArts.length - 6) : '') + '을(를) 근거로 쓴 사건 ' + res.length + '건: ' + res.slice(0, 8).map(function (r) { return r.사건명; }).join(', ') + (res.length > 8 ? ' 외 ' + (res.length - 8) : '') + ' — 판정·자문을 다시 볼 것',
+      res.length === 1 ? res[0].caseId : '', 'law:' + base + ':' + (when || '') + ':' + arts.slice(0, 6).join(','), undefined, res.map(function (r) { return r.caseId; }));
+  }
   return { cases: res.length, list: res };
 }
 
@@ -395,7 +400,7 @@ function nrChanges_(c, fileIds, since) {
   (Array.isArray(sv.eumIn) ? sv.eumIn : []).forEach(function (x) { if (x && x.v !== '무관' && Number(x.at) > since) add('이음챗 고객 글(' + Utilities.formatDate(new Date(Number(x.at)), 'Asia/Seoul', 'MM-dd HH:mm') + '): 「' + String(x.t || '').slice(0, 100) + '」'); });
   (Array.isArray(c.세액계산결과) ? c.세액계산결과 : []).forEach(function (x) { const m = /^tc_(\d{12,})/.exec(String(x && x.id || '')); if (m && Number(m[1]) > since) add('계산 저장본 새로: ' + [x.세목, x.구분, x.안이름 || x.name].filter(Boolean).join(' ')); });
   const due = awYmd_(c.법정일); if (due) { const t = Date.parse(due + 'T00:00:00+09:00'); if (t > since && t <= Date.now()) add('법정기한 지남: ' + due); }
-  awNoticeList_().forEach(function (n) { if (n && n.caseId === c.id && /법령/.test(String(n.kind || '')) && nrAfter_(n.at, since)) add('법령 개정 알림: ' + String(n.text || '').slice(0, 80)); });
+  awNoticeList_().forEach(function (n) { if (n && (n.caseId === c.id || (n.caseIds || []).indexOf(String(c.id)) !== -1) && /법령/.test(String(n.kind || '')) && nrAfter_(n.at, since)) add('법령 개정 알림: ' + String(n.text || '').slice(0, 80)); });
   return out.slice(0, 40);
 }
 // ── 고치기 — 찾아 바꾸기(한 곳만) → 세무사님 문단이 그대로인지 → 새로 넣은 세액 숫자가 계산 저장본에 있는지
@@ -549,10 +554,10 @@ function nrTick_(h, opt) {
 function nrReport_(st) {
   const done = st.done || [], saved = done.filter(function (d) { return d.saved; });
   const won = Math.round(done.reduce(function (s, d) { return s + (Number(d.won) || 0); }, 0));
-  if (!st.queue && st.waits) { awNoticeAdd_('밤 검토서 갱신', '밤새 job 화면이 켜져 있어 내부 검토서 갱신을 건너뛰었습니다(01~05시 내내 30분 안에 쓰신 흔적).', '', 'nr:' + st.date, true); return; }
+  if (!st.queue && st.waits) { awNoticeAdd_('밤 검토서 갱신', '밤새 job 화면이 켜져 있어 내부 검토서 갱신을 건너뛰었습니다(01~05시 내내 30분 안에 쓰신 흔적).', '', 'nr:' + st.date, false); return; }
   saved.forEach(function (d) { awNoticeAdd_('밤 검토서 갱신', d.name + ' — ' + d.line + (d.won ? ' (' + d.won + '원)' : ''), d.caseId, 'nr:' + st.date + ':' + d.caseId, false); });
   const left = (st.queue || []).length, errs = done.filter(function (d) { return d.error; });
-  if (saved.length || errs.length || left) awNoticeAdd_('밤 검토서 갱신', '고친 사건 ' + saved.length + '건' + (errs.length ? ' · 멈춤 ' + errs.length + '건(' + errs.map(function (d) { return d.name; }).join(', ').slice(0, 80) + ')' : '') + (left ? ' · 못 본 사건 ' + left + '건(05시 넘음)' : '') + ' · 넥스 비용 ' + won + '원', '', 'nr:' + st.date, true);
+  if (saved.length || errs.length || left) awNoticeAdd_('밤 검토서 갱신', '고친 사건 ' + saved.length + '건' + (errs.length ? ' · 멈춤 ' + errs.length + '건(' + errs.map(function (d) { return d.name; }).join(', ').slice(0, 80) + ')' : '') + (left ? ' · 못 본 사건 ' + left + '건(05시 넘음)' : '') + ' · 넥스 비용 ' + won + '원', '', 'nr:' + st.date, false);
 }
 function nrEnsureTrigger_() {
   try { PropertiesService.getScriptProperties().deleteProperty('nr_review_list'); } catch (e) {} // [2026.11.14] 걷어 낸 목록 장부 흔적

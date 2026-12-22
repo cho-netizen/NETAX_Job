@@ -90,30 +90,34 @@ const putFile = (e, n, o) => { e.files[n] = JSON.stringify(o); e.upd[n] = new Da
   ok(w.some(o => /원인분석/.test(o.text) && +o.pri === 1), '3배 갈래 급함 1'); ok(w.some(o => /소통/.test(o.text) && +o.pri === 2), '1.8배 갈래 보통');
   ok(!w.some(o => /속도/.test(o.text)), '평균 그대로 갈래는 줄 없음');
 }
-// 4. 준비 → 단추 한 번만·세 건까지 → [반영]/[보류] → 반영 결과 한 번
+// 4. 준비 → 하루 한 통 묶음(2026-12-23) → [반영]/[보류] → 반영 결과 한 번
 {
   const e = env();
   const items = [1, 2, 3, 4].map(i => ({ key: 'k2026120' + i, sid: 'S-000' + i, title: '고침 ' + i, why: '까닭', what: '바꾼 것', tests: '시험 통과' }));
   putFile(e, '_셀프혁신_준비.json', { at: '2026-12-04 01:40', items });
   ok(/밤/.test((e.ctx.sv_tick_() || {}).skip || ''), '새벽 5시엔 안 보냄(아침 8시부터)');
   let r = e.ctx.sv_tick_(true);
-  ok(r.sent === 3 && e.cards().length === 3, '세 건까지 보냄 — ' + JSON.stringify(r));
+  ok(r.sent === 1 && e.cards().length === 1 && /답 기다리는 고칠 것 4건/.test(e.tg[0].t) && e.tg[0].o.buttons.length === 5 && !/까닭/.test(e.tg[0].t), '넷을 한 통에 한 줄씩 — ' + e.tg[0].t);
   ok(e.tg[0].o.buttons[0][0].data === 'sv|ok|k20261201' && e.tg[0].o.topic === 'sys', '단추 자료·시스템 주제');
   r = e.ctx.sv_tick_(); ok(r === null, '10분 안 다시 안 봄');
-  r = e.ctx.sv_tick_(true); ok(r.sent === 1 && e.cards().length === 4, '나머지 한 건만 — 같은 것 두 번 안 보냄');
-  const cq = { message: { message_id: 9, text: e.tg[0].t } };
+  r = e.ctx.sv_tick_(true); ok(r.sent === 0 && e.cards().length === 1, '같은 날 두 번 안 보냄');
+  const cq = { message: { message_id: 9, text: e.tg[0].t, reply_markup: { inline_keyboard: e.tg[0].o.buttons.map(row => row.map(x => ({ text: x.text, callback_data: x.data }))) } } };
+  { const nd = e.tg.length, dt = e.ctx.sv_tgButton_(['sv', 'dt', 'all'], cq, 'C'); ok(dt.ok && e.tg.length === nd + 1 && /까닭: 까닭/.test(e.tg[nd].t) && /고친 것: 바꾼 것/.test(e.tg[nd].t), '[자세히]면 까닭·고친 것·시험'); }
   const b = e.ctx.sv_tgButton_(['sv', 'ok', 'k20261201'], cq, 'C');
   ok(b.ok && /반영/.test(b.text), '반영 단추');
   e.ctx.sv_tgButton_(['sv', 'no', 'k20261202'], cq, 'C');
   const d = JSON.parse(e.files['_셀프혁신_반영.json']).d;
   ok(d.k20261201.d === '반영' && d.k20261202.d === '보류', '반영 파일에 둘 — ' + JSON.stringify(d));
-  ok(e.api.some(a => a.m === 'editMessageText' && /→ 반영/.test(a.b.text) && a.b.reply_markup.inline_keyboard.length === 0), '단추 걷고 → 반영 표시');
+  ok(e.api.some(a => a.m === 'editMessageText' && /1\. 고침 1 .*→ 반영/.test(a.b.text) && a.b.reply_markup.inline_keyboard.length === 4), '그 줄에 → 반영, 그 단추만 걷음(다른 것은 남음)');
   ok(!e.ctx.sv_tgButton_(['sv', 'ok', 'k 이상한'], cq, 'C').ok, '이상한 열쇠 거절');
   // 반영 결과
   putFile(e, '_셀프혁신_준비.json', { at: '2026-12-05 01:40', items, applied: [{ key: 'k20261201', ok: true, title: '고침 1', note: '운영 @1520' }] });
   const n0 = e.tg.length; e.ctx.sv_tick_(true);
   ok(e.tg.length === n0 + 1 && /✅ 셀프혁신 반영/.test(e.tg[n0].t), '반영 결과 한 번 알림');
   e.ctx.sv_tick_(true); ok(e.tg.length === n0 + 1, '결과 두 번 안 알림');
+  putFile(e, '_셀프혁신_준비.json', { at: '2026-12-05 01:40', items, applied: [{ key: 'k20261201', ok: true, title: '고침 1' }, { key: 'h1', ok: true, title: '손', note: 'PC 세션이 손으로 반영' }, { key: 'z1', ok: true, title: '저절로 하나', auto: true }, { key: 'z2', ok: true, title: '저절로 둘', auto: true }] });
+  e.ctx.sv_tick_(true); ok(e.tg.length === n0 + 2 && /반영 2건/.test(e.tg[n0 + 1].t) && !/손/.test(e.tg[n0 + 1].t), '반영 여럿은 한 통에, PC에서 직접 시키신 것은 안 알림 — ' + (e.tg[n0 + 1] || {}).t);
+  putFile(e, '_셀프혁신_준비.json', { at: '2026-12-05 01:40', items, applied: [{ key: 'k20261201', ok: true, title: '고침 1', note: '운영 @1520' }] });
   // 성적표 — 반영 기다림·오늘 밤 반영 셈
   const card = e.ctx.sv_card_({ open: 1, urgent: 0, again: 0, okMonth: 0 });
   ok(card.waiting === 2 && card.toApply === 0, '기다림 2(3·4번)·반영할 것 0(1번은 이미 올림) — ' + card.waiting + '/' + card.toApply);
@@ -154,19 +158,21 @@ const putFile = (e, n, o) => { e.files[n] = JSON.stringify(o); e.upd[n] = new Da
     { key: 'kC', title: '자동이라 적었지만 서버 파일', auto: true, files: ['gs-backend/Code.js'] }];
   e3.at('2026-12-10T09:00:00+09:00'); putFile(e3, '_셀프혁신_준비.json', { at: '2026-12-10 01:40', items }); e3.upd['_셀프혁신_준비.json'] = new Date('2026-12-10T01:40:00+09:00');
   e3.ctx.sv_tick_(true);
-  ok(e3.cards().length === 2 && !e3.cards().some(c => /화면 글자/.test(c.t)), '저절로 반영(화면 글자)은 묻지 않음, 서버 파일 섞인 auto는 물음 — ' + e3.cards().length);
+  ok(e3.cards().length === 1 && /고칠 것 2건/.test(e3.cards()[0].t) && !e3.cards().some(c => /화면 글자/.test(c.t)), '저절로 반영(화면 글자)은 묻지 않음, 서버 파일 섞인 auto는 물음 — ' + e3.cards().length);
   let lp = e3.ctx.sv_loop_(); ok(lp.stages.length === 5 && lp.stalled.length === 0, '첫날 고리 멈춤 없음 — ' + JSON.stringify(lp.stalled));
   e3.at('2026-12-13T09:00:00+09:00'); e3.upd['_셀프혁신_준비.json'] = new Date('2026-12-13T01:40:00+09:00');
   e3.ctx.sv_tick_(true);
-  ok(e3.tg.filter(x => /🔁 다시 여쭘/.test(x.t)).length === 2, '3일 답 없으면 한 번 다시 여쭘(두 건)');
-  e3.ctx.sv_tick_(true); ok(e3.tg.filter(x => /🔁 다시 여쭘/.test(x.t)).length === 2, '다시 여쭘은 한 번만');
+  ok(e3.cards().length === 2 && /3일째/.test(e3.cards()[1].t), '3일 답 없으면 묶음 한 통으로 다시 — ' + (e3.cards()[1] || {}).t);
+  e3.ctx.sv_tick_(true); ok(e3.cards().length === 2, '다시 여쭘도 하루 한 통');
+  e3.at('2026-12-14T09:00:00+09:00'); e3.upd['_셀프혁신_준비.json'] = new Date('2026-12-14T01:40:00+09:00');
+  ['밤 점검(2시)', '규칙·AI 점검', '밤 감시(4시)', '1분 틱', '아침 브리핑', 'AI 명단 점검'].forEach(l => { beat(e3, '20261213', l); beat(e3, '20261214', l); }); e3.ctx.sv_tick_(true); ok(e3.cards().length === 2, '다음 날은 조용(3일 지나야 다시)');
   e3.at('2026-12-17T09:00:00+09:00'); e3.upd['_셀프혁신_준비.json'] = new Date('2026-12-17T01:40:00+09:00');
   e3.ctx.sv_tick_(true);
   ok(e3.fu.length === 2 && e3.fu.every(f => f.b.section === '결정할 것' && f.k === 'add') && /S-0001/.test(e3.fu[0].b.text), '7일이면 「답하실 것」 두 건 — ' + e3.fu.length);
   e3.at('2026-12-18T09:00:00+09:00'); e3.ctx.sv_tick_(true); ok(e3.fu.length === 2, '「답하실 것」도 한 번만');
   lp = e3.ctx.sv_loop_(); ok(lp.stalled.some(s => s.k === 'approve'), '8일 답 없음 → 승인 단계 멈춤');
-  ok(e3.tg.some(x => /⛔ 셀프혁신 고리 멈춤/.test(x.t)), '고리 멈춤 텔레그램');
-  const nStop = e3.tg.filter(x => /⛔/.test(x.t)).length; e3.ctx.sv_tick_(true); ok(e3.tg.filter(x => /⛔/.test(x.t)).length === nStop, '멈춤 알림은 하루 한 통');
+  ok(e3.tg.some(x => /^🛠 셀프혁신 — .*\(멈춘 곳: /.test(x.t)), '고리 멈춤은 묶음 첫 줄');
+  const nStop = e3.tg.length; e3.ctx.sv_tick_(true); ok(e3.tg.length === nStop, '멈춤 알림은 하루 한 통');
   ok(/⛔ 고리 멈춤 — .*승인/.test(e3.ctx.sv_briefLine_()), '아침 브리핑 맨 앞 — ' + e3.ctx.sv_briefLine_());
   // 고칠 준비 멈춤: 준비 파일 3일 안 바뀜
   e3.at('2026-12-21T09:00:00+09:00');

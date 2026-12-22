@@ -181,6 +181,7 @@ function nxJob_applyRes_(job, res) {
   }
   job.round++;
   job.reply = res.reply || '이번 요청에 답변을 받지 못했습니다. 다시 한 번 보내주세요.';
+  if (job.kind === 'follow' && typeof nfTakeAlert_ === 'function') { try { nfTakeAlert_(job); } catch (eA) {} } // [2026-12-23] 「알림:」 한 줄을 답 검문이 줄이기 전에 떼어 둔다(텔레그램에는 이 줄만)
   if (res.reply && typeof nxGateApply_ === 'function') nxGateApply_(job); // [2026-12-08 넥스 답 검문 다] 세무사님께 나가기 전에 GAS가 재고 거른다 — 원래 답은 job.gate.raw에 남는다
   job.status = 'done';
   return 'done';

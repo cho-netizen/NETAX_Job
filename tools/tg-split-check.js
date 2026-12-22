@@ -41,6 +41,7 @@ function server(opt) {
     GH_DEPLOY_ID_: 'JOBID', TG_LIGHT_ID_: 'LIGHTID', TG_APP_URL_: 'https://job.netax.kr/app/',
   });
   vm.runInContext(src('Telegram.js'), ctx, { filename: 'Telegram.js' });
+  vm.runInContext(pick(src('NexFollow.js'), 'NF_ALERT_RE_') + pick(src('NexFollow.js'), 'nfTakeAlert_'), ctx);
   const eum = src('EumChat.js');
   vm.runInContext(pick(eum, 'EUM_TG_MERGE_MS_') + pick(eum, 'eumTgSend_') + pick(src('EumWork.js'), 'eumAckOnly_'), ctx);
   ctx.eumNow_ = () => clock; ctx.eumOpenBtn_ = () => ({ text: '넥스에서 열기', app: 'https://job.netax.kr/app/?v=eumchat:p1' });
@@ -161,16 +162,24 @@ console.log('6. 넥스 쪽 글 줄이기');
   ok(S.sends().length === 0, '저절로 이어 하기가 「관련 없음」이면 안 보냄(대화에는 남음)');
   S.ctx.tg_jobDone_({ id: 'j2', status: 'done', reply: '취득가액 3억이 확인되어 계산을 고쳤습니다.\n\n양도세 1,200만 원.\n세 번째 줄\n네 번째 줄', base: { tg: { auto: true, head: '📎 홍길동 새 서류' } } });
   const t = S.sends()[0].body.text;
-  ok(/^🤖 홍길동 새 서류\n/.test(t) && /\n양도세 \[금액\]/.test(t) && /넥스에서 열기\)$/.test(t) && !/세 번째 줄/.test(t), '넥스가 한 일은 🤖 머리·첫 두 줄만');
+  ok(/^🤖 홍길동 새 서류 — 바뀜\n취득가액/.test(t) && t.split('\n').length === 2 && t.length <= 150, '넥스가 한 일은 🤖 머리와 한 줄만 — ' + t);
+  // [2026-12-23] 마지막 다듬기
+  const tr = (s, a) => S.ctx.tg_trim_(s, a);
+  ok(tr('운영 @1520 반영됨 abc1234 (설정 › 운영·반영 탭) 끝').text === '반영됨 끝', '판·커밋 번호·화면 길을 뺀다 — ' + tr('운영 @1520 반영됨 abc1234 (설정 › 운영·반영 탭) 끝').text);
+  ok(tr(Array.from({ length: 9 }, (_, i) => '줄' + i).join('\n')).text.split('\n').length === 6 && tr('가'.repeat(400)).text.length <= 150 && tr('짧은 글').cut === false, '여섯 줄·150자에서 자른다');
+  ok(tr('2026-12-23 14:05 홍길동 3,500').text === '2026-12-23 14:05 홍길동 3,500', '날짜·시각·이름·숫자는 그대로');
+  const nS = S.sends().length; S.ctx.tg_send_('가'.repeat(400), { alert: true }); S.ctx.tg_send_('가'.repeat(400), {});
+  const s1 = S.sends()[nS].body, s2 = S.sends()[nS + 1].body;
+  ok(s1.text.length <= 150 && /넥스에서 열기/.test(JSON.stringify(s1.reply_markup)) && s2.text.length === 400, '알림만 줄이고 [넥스에서 열기]를 붙인다 — 물으신 답은 그대로');
   S.ctx.tg_jobDone_({ id: 'j3', status: 'error', error: '세무사님이 멈추셨습니다', base: { tg: { auto: true } } });
-  ok(S.sends().length === 1, '세무사님이 직접 멈추신 것은 알리지 않음');
+  ok(S.sends().length === nS + 2, '세무사님이 직접 멈추신 것은 알리지 않음');
   // 받았습니다 — 1분 안에 답이 오면 안 보냄
   S.ctx.tg_ackAdd_({ id: 'j4', at: S.ctx.Date.now(), name: '홍길동' });
   S.ctx.nxJobs.j4 = { id: 'j4', status: 'done', tgSent: true };
-  S.tick(70000); S.ctx.tg_ackTick_(); ok(S.sends().length === 1 && S.ctx.tg_ackq_().length === 0, '1분 안에 끝난 질문엔 「받았습니다」 없음');
+  S.tick(70000); S.ctx.tg_ackTick_(); ok(S.sends().length === nS + 2 && S.ctx.tg_ackq_().length === 0, '1분 안에 끝난 질문엔 「받았습니다」 없음');
   S.ctx.tg_ackAdd_({ id: 'j5', at: S.ctx.Date.now(), name: '김영희' }); S.ctx.nxJobs.j5 = { id: 'j5', status: 'run' };
-  S.tick(30000); S.ctx.tg_ackTick_(); ok(S.sends().length === 1, '30초 지났을 땐 아직 안 보냄');
-  S.tick(40000); S.ctx.tg_ackTick_(); ok(S.sends().length === 2 && /받았습니다/.test(S.sends()[1].body.text) && S.sends()[1].body.disable_notification === true, '1분 넘게 일하는 중이면 소리 없이 한 번');
+  S.tick(30000); S.ctx.tg_ackTick_(); ok(S.sends().length === nS + 2, '30초 지났을 땐 아직 안 보냄');
+  S.tick(40000); S.ctx.tg_ackTick_(); ok(S.sends().length === nS + 3 && /받았습니다/.test(S.sends()[nS + 2].body.text) && S.sends()[nS + 2].body.disable_notification === true, '1분 넘게 일하는 중이면 소리 없이 한 번');
 }
 
 console.log('7. 답 없음 — 짧은 대답·인사엔 안 알림');

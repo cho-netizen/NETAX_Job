@@ -558,6 +558,10 @@ function commSeamList_() {
       if (String(cpWatchTick_).indexOf('nfChatBusy_') === -1 || String(cpNexQuestionRun_).indexOf('nfChatBusy_') === -1 || String(cpNexMomentRun_).indexOf('nfChatBusy_') === -1) return '넥스가 일하는 동안 뒤 일 글이 답보다 먼저 끼어듦';
       if (typeof nfRelate_ !== 'function' || String(nfStart_).indexOf('nfRelate_') === -1) return 'GAS가 새 서류의 관련성을 먼저 가르지 않음 — 무관한 서류에도 넥스 비용이 듦';
       if (String(tg_jobDone_).indexOf('tg.auto') === -1 || String(nxJob_appendToConv_).indexOf("'follow'") === -1) return '저절로 이어 한 결과가 텔레그램·대화에 제대로 가지 않음';
+      // [2026-12-23 넥스 봇 글 재검토] 알림 한 줄 — 빠지면 텔레그램에 보고 전체가 다시 가거나 「그대로」까지 오고, 같은 일을 두 번 한다
+      if (typeof nfTakeAlert_ !== 'function' || String(nxJob_applyRes_).indexOf('nfTakeAlert_') === -1 || String(nfStart_).indexOf('알림: [바뀜]') === -1) return '이어 하기 보고에서 「알림:」 한 줄을 떼지 않음 — 텔레그램에 긴 글이 다시 감';
+      if (typeof nfClaim_ !== 'function' || String(nfRun_).indexOf('nfClaim_') === -1) return '이어 하기 줄을 꺼내기 전에 시작함 — 1분 틱 둘이 겹치면 같은 일을 두 번 함';
+      if (typeof tg_trim_ !== 'function' || String(tg_send_).indexOf('tg_trim_') === -1 || typeof brfCompose_ !== 'function' || String(brfBuild_).indexOf('brfCompose_') === -1) return '알림 마지막 다듬기·짧은 아침 브리핑이 이 판에 없음(Telegram.js·Briefing.js)';
       if (String(nxJob_applyRes_).indexOf('nxJob_dropSeenDocs_') === -1) return '원본 첨부가 대화에 끝까지 실려 다님 — 한 번 지시에 비용이 몇 배';
       // [2026-12-08 넥스 답 검문] 답이 세무사님께 나가기 전에 GAS가 재고 거르는 길 — 빠지면 넥스 답이 다시 길어지고 GAS 이야기가 섞인다
       if (typeof nxGateApply_ !== 'function' || typeof nxGateStep_ !== 'function' || String(nxJob_applyRes_).indexOf('nxGateApply_') === -1 || String(nxJob_applyRes_).indexOf('nxGateStep_') === -1) return '넥스 답이 검문(차례별 한도·GAS 이야기 거르기) 없이 나감';

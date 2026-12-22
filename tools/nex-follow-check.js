@@ -27,7 +27,7 @@ class FakeDate extends RealDate { constructor(...a) { if (a.length) super(...a);
 const props = {}, cache = {};
 const SV = {}; // 사건 기록
 const CASE = { id: 'c1', 사건명: '가상갑 양도 신고', 상태: '진행', 폴더ID: 'F' };
-let FILES = [], JOBS = {}, OPEN = [], SENT = [], CHAT = [], CONVS = {}, LOGS = [], QUEUE = { q: [], moment: [] }, WOKE = [];
+let FILES = [], JOBS = {}, OPEN = [], SENT = [], CHAT = [], CONVS = {}, LOGS = [], QUEUE = { q: [], moment: [] }, WOKE = [], NIGHTS = [];
 const ctx = {
   Date: FakeDate, JSON, Math, Object, Array, String, Number, RegExp, console,
   Utilities: { formatDate: (d, tz, f) => { const k = new RealDate(d.getTime() + 9 * 3600000).toISOString(); return f === 'yyyy-MM-dd' ? k.slice(0, 10) : f === 'yyyyMMdd_HHmm' ? k.slice(0, 16).replace(/[-:T]/g, '') : k.slice(0, 19).replace('T', ' '); } },
@@ -74,8 +74,9 @@ if (nfSrc) vm.runInContext(nfSrc, ctx);
 { const i = SRC.eum.findIndex(l => l.startsWith('var EUM_DOC_SYN_')); if (i >= 0) { let j = i; while (!/\];\s*$/.test(SRC.eum[j])) j++; vm.runInContext(SRC.eum.slice(i, j + 1).join('\n') + '\n' + ['eumDocNorm_', 'eumDocKey_', 'eumDocSame_'].map(n => pick(SRC.eum, n)).join('\n'), ctx); } }
 vm.runInContext("var TC_NO_NEW_OCR_ = false; var CP_NEXQ_PENDING_ = 'cp_nexq_pending', CP_NEXQ_SUPPRESS_ = false, CP_NEX_MOMENT_ = 'cp_nex_moment';", ctx);
 ['nxJob_dropSeenDocs_', 'nxJob_appendToConv_', 'nxJob_snap_'].forEach(n => { const s = pick(SRC.job, n); if (s) vm.runInContext(s, ctx); });
-// [2026-12-17] 봇 글 줄이기 — 저절로 이어 하기는 🤖 머리·첫 두 줄·「관련 없음」 안 보냄(Telegram.js 도우미 넷 함께)
-['tg_jobDone_', 'tg_autoHead_', 'tg_unrelated_', 'tg_shortLines_'].forEach(n => { const s = pick(SRC.tg, n); if (s) vm.runInContext(s, ctx); });
+// [2026-12-23] 봇 글 재검토 — 저절로 이어 하기는 🤖 머리·「알림:」 한 줄·「그대로」 안 보냄(Telegram.js 도우미 함께)
+ctx.tg_nightNote_ = k => { NIGHTS.push(k); };
+['tg_jobDone_', 'tg_autoHead_', 'tg_unrelated_', 'tg_quiet_'].forEach(n => { const s = pick(SRC.tg, n); if (s) vm.runInContext(s, ctx); });
 ctx.tg_ackDrop_ = () => {};
 { const s = pick(SRC.at, 'atDropDupImgs_'); if (s) vm.runInContext(s, ctx); }
 const has = n => typeof ctx[n] === 'function';
@@ -143,8 +144,26 @@ console.log('\n⑤ 끝나면');
 if (job) {
   job.status = 'done'; job.reply = '검토서 결론이 조건부에서 비과세 요건 충족으로 바뀌었습니다.\n근거: 계약서 잔금 약정일과 등기접수일이 같습니다.'; job.actions = [];
   SENT = []; ctx.tg_jobDone_(job);
-  ok(SENT.length === 1 && /^🤖 가상갑 양도 신고 — 새 서류가 들어와 검토를 이었습니다/.test(SENT[0].text) && /비과세 요건 충족/.test(SENT[0].text) && SENT[0].opt.topic === 'work', '텔레그램 업무 주제로 「무슨 사건·무슨 서류 → 결론」이 간다');
+  ok(SENT.length === 1 && /^🤖 가상갑 양도 신고 · 서류 1개 — 바뀜\n/.test(SENT[0].text) && /비과세 요건 충족/.test(SENT[0].text) && SENT[0].opt.topic === 'work', '텔레그램 업무 주제로 「무슨 사건·무슨 서류 → 결론」이 간다');
   ctx.tg_jobDone_(job); ok(SENT.length === 1, '한 번만 보낸다');
+  // [2026-12-23] 알림 한 줄
+  const al = (reply, did) => { const j = { reply, did }; const a = ctx.nfTakeAlert_(j); return { k: a.k, t: a.t, reply: j.reply }; };
+  let a = al('결론이 바뀌었습니다.\n근거 한 줄\n\n알림: [바뀜] 잔금일이 확인돼 비과세 요건 충족');
+  ok(a.k === '바뀜' && a.t === '잔금일이 확인돼 비과세 요건 충족' && !/알림:/.test(a.reply) && /근거 한 줄/.test(a.reply), '「알림:」 줄을 떼고 보고는 대화에 그대로');
+  a = al('**보고**\n본문\n**알림: [여쭘]** 취득가액을 정해 주셔야 함'); ok(a.k === '여쭘' && a.t === '취득가액을 정해 주셔야 함', '굵은 글씨로 감싸도 알아본다 — ' + JSON.stringify(a));
+  ok(al('검토서는 그대로입니다.').k === '그대로' && al('정리했습니다.', { save: true }).k === '바뀜' && al('관련 없음 — 다른 사건 서류', { work: true }).k === '그대로' && al('취득계약서를 보내 주세요.').k === '여쭘', '표시가 없으면 실제로 한 일로 가른다');
+  a = al('알림: [그대로] 달라진 것 없음'); ok(a.reply === '달라진 것 없음', '알림 줄만 있으면 그 글을 대화에 남긴다');
+  const fin = (alert, hour) => { const j = Object.assign({}, job, { id: 'jx' + Math.random(), tgSent: false, alert }); const keep = NOW; NOW = Date.parse('2026-12-23T' + hour + ':00:00+09:00'); SENT = []; ctx.tg_jobDone_(j); NOW = keep; return SENT.slice(); };
+  ok(fin({ k: '그대로', t: 'x' }, '14').length === 0, '「그대로」는 보내지 않는다');
+  const day = fin({ k: '바뀜', t: 'x' }, '14'); NIGHTS = []; const night = fin({ k: '바뀜', t: 'x' }, '03');
+  ok(!day[0].opt.silent && night[0].opt.silent === true && night[0].opt.alert && NIGHTS.length === 1, '밤 10시~아침 8시는 소리 없이, 밤 건수로 센다');
+  // [2026-12-23] 1분 틱 둘이 겹쳐도 한 번만
+  { const keepStart = ctx.nfStart_; let n = 0; vm.runInContext("nfSet_({ cz: { at: 1, last: 1, ids: ['f1'] } })", ctx);
+    ctx.__inner = () => { n++; if (n === 1) { ctx.__second = vm.runInContext("nfClaim_('cz')", ctx); } return { why: '시험' }; };
+    vm.runInContext("nfStart_ = function () { return __inner(); }; var __e1 = nfClaim_('cz'), __e2 = nfClaim_('cz');", ctx);
+    ok(ctx.__e1 && ctx.__e1.ids[0] === 'f1' && ctx.__e2 === null && !vm.runInContext("nfGet_().cz", ctx), '먼저 꺼낸 틱만 일을 한다(둘째는 빈손)');
+    vm.runInContext("nfSet_({ cz: { at: 5, last: 9, ids: ['f2'] } }); nfPutBack_('cz', __e1); nfFree_('cz');", ctx);
+    const z = vm.runInContext('nfGet_().cz', ctx); ok(z.ids.join() === 'f1,f2' && z.at === 1 && z.last === 9, '되돌릴 때 그사이 온 서류와 합친다'); vm.runInContext('nfSet_({})', ctx); ctx.nfStart_ = keepStart; }
   ctx.nxJob_appendToConv_(job);
   const ms = CONVS.convfile.messages, last = ms[ms.length - 1];
   ok(last.role === 'assistant' && /^📎 저절로 이어 하기 — 새 서류/.test(last.content) && /비과세 요건 충족/.test(last.content), '대화에 넥스 글로 남는다(무슨 일이었는지 머리에)');

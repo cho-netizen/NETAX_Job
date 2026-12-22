@@ -25,7 +25,7 @@
 - `_셀프혁신_반영.json`의 `d`에서 `d === '반영'`이고 준비 파일 `applied`에 아직 없는 열쇠마다, 준비 파일 `items`에서 같은 `key`의 가지(`branch`)를 찾는다.
 - 차례(작업원칙 2층 L2_deploy.md 그대로): ① `C:/GitHub/NETAX_Job/.deploy-lock`을 열어 본다 — 남이 걸었으면 이번 밤엔 올리지 않고 `applied`에 `{key, ok:false, note:'배포 잠금 — 다음 밤'}`(다음 밤 다시) ② 비었으면 「selfinnov-night · 셀프혁신 반영 · 시각」으로 건다 ③ 새 작업 폴더에서 origin/main 위에 그 가지를 합친다(부딪히면 접고 note) ④ 화면 파일을 고쳤으면 `node tools/build-app.js` ⑤ 그 고침이 든 시험(tools/*-check.js)과 `node tools/change-check.js` — 🚫면 접음 ⑥ 서버(gs-backend) 파일을 고쳤으면 `gs-backend`에서 바로 앞에 `git fetch` + `git merge-base --is-ancestor origin/main HEAD` 확인 뒤 `clasp push`(출력에 Pushed 확인) → `clasp deploy -i AKfycbyFbvXiV6rSzCvhtc_T2WrzNF5ZxhOFWtSSsgzSavzPbjv4LBGhjXhu_Q2_8m-PDj8s -d "selfinnov-<key>"`(Deployed @NNNN 확인) ⑦ `git push origin HEAD:main` ⑧ 서버·사건처리 코드면 Cloud Run 직결도 다시 빌드(cloudrun/README.md) ⑨ `node tools/mark-deployed.js` ⑩ 잠금을 그 자리에서 지운다 ⑪ job.netax.kr/app/에 새 글자가 있는지(화면 고침일 때) 확인.
 - 어느 단계든 자동 점검·권한에 막히면 우회하지 않는다 — 잠금을 풀고 `applied`에 `{key, ok:false, note:'막힘: 무엇'}`, `problem`에 한 줄.
-- 다 되면 `applied`에 `{key, ok:true, title, sid, sha, at:'yyyy-MM-dd HH:mm', note:'운영 @NNNN · main <sha>'}`. 장부 번호(sid)는 커밋 제목 `[개선#S-xxxx]`와 applied의 sid 두 곳에 — 서버가 둘 다로 장부를 「반영됨」으로 바꾼다(12-22: 그전엔 225커밋에 표시 0개라 장부가 고침을 몰랐다).
+- 다 되면 `applied`에 `{key, ok:true, title, sid, sha, at:'yyyy-MM-dd HH:mm', note:'운영 @NNNN · main <sha>'}`. 세무사님이 PC 세션에서 직접 시키신 고침을 applied에 적을 땐 `by:'pc'`(그 자리에서 보셨으므로 텔레그램으로 다시 알리지 않음 — 12-23). 장부 번호(sid)는 커밋 제목 `[개선#S-xxxx]`와 applied의 sid 두 곳에 — 서버가 둘 다로 장부를 「반영됨」으로 바꾼다(12-22: 그전엔 225커밋에 표시 0개라 장부가 고침을 몰랐다).
 - 올리기 전 가지가 main보다 많이 뒤처졌으면(합칠 때 부딪힘) 접지 말고 새 작업 폴더에서 최신 main 위에 같은 고침을 다시 만들어 시험한 뒤 올린다(12-22: 준비 가지가 60~171커밋 뒤처져 있었다).
 - **저절로 반영(㉡ (가))**: items 가운데 `auto:true`이고 바꾼 파일이 모두 아래 갈래뿐인 것은 [반영]을 기다리지 않고 같은 밤에 위 차례로 올린다 — applied에 `auto:true`(서버가 「✅ 셀프혁신 반영(저절로)」로 알림). 갈래: 화면 글자만 바꾼 `gs-backend/manage/*.html`(+조립된 `app/index.html`) · 자가점검 셈 `gs-backend/CommSeams.js`·`gs-backend/SysAudit.js` · 위하고 도우미 자료 `app/wehago-kb.json` · 시험 파일 `tools/*-check.js`. 이 밖의 파일이 하나라도 있거나 동작·셈·세법·서식이 바뀌면 `auto`를 붙이지 않는다.
 - `d === '보류'`인 열쇠는 그 가지를 두고 일지에 한 줄(다시 올리지 않음).
@@ -44,7 +44,7 @@
 - 고친 뒤: 그 기능의 흉내 시험(없으면 tools/에 새로 — 고치기 전 판에서 실패하는지도 본다) · 관련 회귀(tools/*-check.js 가운데 그 파일을 싣는 것) · `node tools/change-check.js` · 화면이면 `node tools/build-app.js` 뒤 가짜 서버 시험 사본을 브라우저로 실제 클릭(작업원칙 L2_screen_ui 3절).
 - 하나라도 실패하면 그 고침은 접고(가지를 지움) 일지에 까닭.
 - 통과하면 가지에 커밋(한국어, 무엇을 왜, 장부 번호 있으면 `[개선#S-xxxx]`, 끝에 `Co-Authored-By` 줄) → `git push origin claude/selfinnov-<날짜>-<n>`.
-- items에 한 줄: `{ key: 'si<날짜><n>'(영문·숫자 50자 안), sid, title, why, what, tests, risk, branch, sha, kind: 'fix'|'plan', files, at:'yyyy-MM-dd HH:mm', auto }` — 글은 쉬운 한국어, 고객 이름 없이. **sid(장부 번호 S-xxxx)는 꼭 적는다** — 장부 줄에서 고른 것이면 그 번호, 장부에 없는 것(오류 기록 등)이면 `sid:''`로 두되 커밋 제목엔 표시 없이. files는 바꾼 파일 경로 목록(저절로 반영 판정에 씀).
+- items에 한 줄: `{ key: 'si<날짜><n>'(영문·숫자 50자 안), sid, title, why, what, tests, risk, care, branch, sha, kind: 'fix'|'plan', files, at:'yyyy-MM-dd HH:mm', auto }` — 글은 쉬운 한국어, 고객 이름 없이. **title은 「무엇을 고치나」 한 줄 40자 안**(휴대폰 묶음 알림에 이 줄만 나감 — 12-23), **care는 조심 정도 '낮음'(화면 글·점검)·'보통'·'높음'(세액·신고·고객에게 나가는 것·되돌리기 어려움)**. 까닭·고친 것·시험은 [자세히]를 누르실 때만 보인다. **sid(장부 번호 S-xxxx)는 꼭 적는다** — 장부 줄에서 고른 것이면 그 번호, 장부에 없는 것(오류 기록 등)이면 `sid:''`로 두되 커밋 제목엔 표시 없이. files는 바꾼 파일 경로 목록(저절로 반영 판정에 씀).
 
 ## 4. 주마다(월요일 밤만)
 - 새 무료·저가 기능 찾기(검토서 7-1): Anthropic·구글 Apps Script·Gemini·Cloud Run·텔레그램 봇 새 소식을 웹에서 찾아, 지금 코드가 쓰는 것과 맞대 「이제 이것도 됩니다」·「이걸로 바꾸면 싸집니다」 후보를 많아야 3개 — items에 `kind:'idea'`(코드 없음, 계획서 한 장).

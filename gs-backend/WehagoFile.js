@@ -47,16 +47,24 @@ function bkfile_card_(body) {
   CacheService.getScriptCache().put('bkfc_' + sid, bk_str_(body.key, 200), 21600);
   var x = bkcal_rows_(bk_book_()).filter(function (r) { return r.key === body.key; })[0] || {};
   var amt = String(x.amt || '') === '' ? '' : ' · 낼 세액 ' + Number(String(x.amt).replace(/[^\d.-]/g, '')).toLocaleString('ko-KR') + '원';
-  var text = '📨 신고 승인 — ' + c.name + ' ' + c.period + ' ' + c.tax + amt + '\n'
-    + c.checks.map(function (k) { return (k.ok === 1 ? '✓ ' : (k.ok === 0 ? '△ ' : '✗ ')) + k.t; }).join('\n') + '\n'
+  // [2026-12-23 넥스 봇 글 재검토] 맞는 항목(✓)은 수만, △·✗만 적는다. 손 순서와 모든 항목은 [자세히]
+  var mark = function (k) { return (k.ok === 1 ? '✓ ' : (k.ok === 0 ? '△ ' : '✗ ')) + k.t; }, off = c.checks.filter(function (k) { return k.ok !== 1; });
+  var text = '📨 신고 승인 — ' + c.name + ' ' + c.period + ' ' + c.tax + amt + '\n' + (off.length ? off.map(mark).join('\n') : '점검 ' + c.checks.length + '가지 모두 맞음');
+  var more = '📨 ' + c.name + ' ' + c.period + ' ' + c.tax + '\n' + c.checks.map(mark).join('\n') + '\n'
     + '위하고 「' + c.screen + '」 제작 창을 열어 두었습니다. 위하고 창에 변환파일 비밀번호를 넣으신 뒤 [신고]를 누르시면 커넥터가 검증 → 제출을 누릅니다. 인증서 암호는 세무사님이 넣으십니다.';
-  var sent = typeof tg_send_ === 'function' ? tg_send_(text, { buttons: [[{ text: '신고', data: 'fl|ok|' + sid }, { text: '보류', data: 'fl|no|' + sid }]] }) : null;
+  CacheService.getScriptCache().put('bkfm_' + sid, more.slice(0, 3500), 21600);
+  var sent = typeof tg_send_ === 'function' ? tg_send_(text, { buttons: [[{ text: '신고', data: 'fl|ok|' + sid }, { text: '보류', data: 'fl|no|' + sid }], [{ text: '자세히', data: 'fl|dt|' + sid }]] }) : null;
   return { ok: true, sent: !!(sent && sent.ok !== false) };
 }
 // 텔레그램 [신고]/[보류] — Telegram.js 단추 갈래 'fl'
 function bkfile_tgButton_(parts) {
   var key = CacheService.getScriptCache().get('bkfc_' + String(parts[2] || '').replace(/[^\w]/g, ''));
   if (!key) return { ok: false, text: '시간이 지나 사라졌습니다 — 진행판 「신고 점검」에서 다시' };
+  if (parts[1] === 'dt') { // [자세히] — 점검 항목 모두와 손 순서. 단추는 걷지 않는다(keep)
+    var more = CacheService.getScriptCache().get('bkfm_' + String(parts[2]).replace(/[^\w]/g, ''));
+    if (!more) return { ok: false, text: '시간이 지나 사라졌습니다 — 진행판 「신고 점검」에서 보실 수 있습니다' };
+    tg_send_(more, { silent: true }); return { ok: true, keep: true, text: '자세한 글을 보냈습니다' };
+  }
   if (parts[1] !== 'ok') { try { CacheService.getScriptCache().remove('bkfc_' + parts[2]); } catch (e) {} return { ok: true, text: '보류했습니다 — 제출하지 않음' }; }
   var a = bkfile_approve_({ key: key, who: '세무사님(텔레그램)' });
   if (!a.ok) return { ok: false, text: a.error };

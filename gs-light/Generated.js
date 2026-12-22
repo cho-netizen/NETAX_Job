@@ -1,6 +1,6 @@
 // 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/*.js, 생성: tools/build-light.js
 // 조회 시작점: work_getCases, client_getClients, client_getConsultLogs, booking_getBookings, jsonResponse, todoList_, ledgerView_, ledgerFlowBrief_, work_findCaseRow_, work_values_, caseProcRouteTax_, CP_SHEET_MEMO_ON_, eumAuth_, eumRead_, eumFastSend_, eumWait_, eumAdmLight_, eumFbCheck_, eumSeenMark_, tg_parseCmd_, tg_runCmd_, tg_runOnCase_, tg_caseById_, tg_send_, tg_isOwner_, tg_filter_, tg_api_
-// 포함한 최상위 선언 409개 (시트 쓰기가 들어 있는 것: bk_tab_, bk_book_, getOrCreateSubfolder_, client_ensureSheet_, work_getSheet_, ocrFileText_, tcOcrStoreFolder_, tcOcrBlob_, tcBlobText_, tcPptxText_, tc_docText_, eumSheet_, eumAdd_, eumSeenTouch_, eumSeenMark_, tg_curSheet_, tg_curSet_)
+// 포함한 최상위 선언 412개 (시트 쓰기가 들어 있는 것: bk_tab_, bk_book_, getOrCreateSubfolder_, client_ensureSheet_, work_getSheet_, ocrFileText_, tcOcrStoreFolder_, tcOcrBlob_, tcBlobText_, tcPptxText_, tc_docText_, eumSheet_, eumAdd_, eumSeenTouch_, eumSeenMark_, tg_curSheet_, tg_curSet_)
 
 function akReadCase_(caseId) {
   const sheet = work_getSheet_(), col = work_colMap_(sheet.getDataRange().getValues()[0]);
@@ -4400,19 +4400,50 @@ function tg_filter_(text) {
   return s;
 }
 
-// 보내기 — opt: { buttons:[[{text,data}]], silent }. 성공하면 {ok, mid}
+// ---------- 마지막 다듬기(휴대폰으로 나가기 직전, 한 곳) ----------
+// [2026-12-23] 세무사님 「알림 종류만 정할 것이 아니라 알림내용까지 … 원시알림을 줄일지, 같은 알림을 넥스알림할때 다시 짧게 보정할지」 → 「권커푸배」
+//  자세한 글(기록)은 넥스에 그대로 남고, 휴대폰 알림은 여기서 마지막으로 줄인다. 세무사님이 봇에 물으신 답·이음챗 봇 글·안내 초안 전문에는 쓰지 않는다(opt.alert를 준 알림만).
+//  화면 길(「설정 › …」 괄호)·판 번호·커밋 번호·요청 번호는 휴대폰에서 쓸모가 없어 뺀다. 넘치면 줄 끝에서 자르고 [넥스에서 열기]를 붙인다.
+var TG_ALERT_LINES_ = 6, TG_ALERT_CHARS_ = 150;
+
+function tg_trim_(text, a) {
+  a = a && typeof a === 'object' ? a : {};
+  var maxL = a.lines || TG_ALERT_LINES_, maxC = a.chars || TG_ALERT_CHARS_;
+  var s = String(text || '')
+    .replace(/\s*\(\s*설정\s*›[^()]*\)/g, '')
+    .replace(/\s*\[?요청#R\d{6,}\]?/g, '').replace(/\bR\d{8,}\b/g, '')
+    .replace(/(?:운영\s*)?@\d{3,5}\b/g, '')
+    .replace(/\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b/g, '')
+    .replace(/\(\s*[·,\s]*\)/g, '').replace(/(?:\s*·){2,}/g, ' ·').replace(/[ \t]{2,}/g, ' ');
+  var lines = s.split('\n').map(function (x) { return x.replace(/\s+$/, '').replace(/\s*[·—]$/, ''); });
+  var out = [], n = 0, c = 0, cut = false;
+  for (var i = 0; i < lines.length; i++) {
+    var l = lines[i];
+    if (!l.trim()) { if (out.length && out[out.length - 1] !== '') out.push(''); continue; }
+    if (n >= maxL) { cut = true; break; }
+    if (c + l.length > maxC) { cut = true; var left = maxC - c - 1; if (!n || left >= 24) out.push(l.slice(0, Math.max(left, 1)).replace(/\s+$/, '') + '…'); break; }
+    out.push(l); n++; c += l.length;
+  }
+  return { text: out.join('\n').trim(), cut: cut };
+}
+
+function tg_hasOpen_(buttons) { return (buttons || []).some(function (row) { return (row || []).some(function (b) { return b && (b.app || b.url); }); }); }
+
+// 보내기 — opt: { buttons:[[{text,data}]], silent, alert }. 성공하면 {ok, mid}. alert(true 또는 {lines, chars}) = 알림이라 마지막 다듬기를 거친다
 // opt.bot === 'eum'이면 이음챗 봇 대화방으로(이음챗 봇이 아직 없으면 넥스 봇으로). 돌려주는 bot = 실제로 보낸 봇('eum' | 'main')
 function tg_send_(text, opt) {
   opt = opt || {};
   var eum = opt.bot === 'eum' && tge_ready_();
   var chat = tg_props_().getProperty(eum ? TG_EUM_CHAT_PROP_ : TG_CHAT_PROP_);
   if (!chat) return { ok: false, error: '대화방이 이어져 있지 않음' };
-  var body = { chat_id: chat, text: tg_filter_(text).slice(0, 3900), disable_web_page_preview: true };
+  var outText = tg_filter_(text), btns = opt.buttons;
+  if (opt.alert && !eum) { var tr = tg_trim_(outText, opt.alert); outText = tr.text; if (tr.cut && !tg_hasOpen_(btns)) btns = (btns || []).concat([[tg_openBtn_('')]]); }
+  var body = { chat_id: chat, text: outText.slice(0, 3900), disable_web_page_preview: true };
   if (opt.silent) body.disable_notification = true;
   // [4단계] 그룹 주제 — opt.thread(받은 말의 주제에 답)가 먼저, 없으면 opt.topic('work'|'sys')로 적어 둔 주제(이음챗 봇은 주제 없음)
   var thread = eum ? '' : opt.thread || (opt.topic === 'sys' ? tg_props_().getProperty(TG_TOPIC_SYS_PROP_) : opt.topic === 'work' ? tg_props_().getProperty(TG_TOPIC_WORK_PROP_) : '');
   if (thread && /^-/.test(chat)) body.message_thread_id = Number(thread);
-  if (opt.buttons) body.reply_markup = tg_markup_(opt.buttons, chat);
+  if (btns) body.reply_markup = tg_markup_(btns, chat);
   var r = eum ? tge_api_('sendMessage', body) : tg_api_('sendMessage', body);
   if (!r.ok) { tg_failLog_(eum ? '이음챗 봇 보내기' : '보내기', r.error); return { ok: false, error: r.error }; }
   return { ok: true, mid: r.result && r.result.message_id, bot: eum ? 'eum' : 'main' };

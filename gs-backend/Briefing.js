@@ -53,11 +53,11 @@ function brfNight_(today, yest) {
   } catch (e) { bad.push('· ⚠ 📊 무료 몫: ' + brfErr_(e)); }
   // ③ 밤사이(어제 저녁 6시 뒤) 새로 생긴 알림 — 종류별 건수, 밤 검토서 갱신은 두 줄까지 풀어서
   var notices = typeof awNoticeList_ === 'function' ? awNoticeList_() : [];
-  var fresh = notices.filter(function (x) { return x && String(x.at || '') >= yest + ' 18:00'; });
+  var fresh = notices.filter(function (x) { return x && String(x.at || '') >= yest + ' 08:00'; }); // 어제 아침 브리핑 뒤로 생긴 것(「그 밖에」와 겹치지 않게 여기 한 곳에서만)
   if (fresh.length) {
     var by = {}, order = [];
     fresh.forEach(function (x) { var k = String(x.kind || '알림'); if (!by[k]) { by[k] = []; order.push(k); } by[k].push(String(x.text || '')); });
-    extra.push('· 밤사이 새 알림 ' + fresh.length + '건: ' + order.map(function (k) { return k + ' ' + by[k].length; }).join(' · '));
+    extra.push('· 새 알림 ' + fresh.length + '건: ' + order.map(function (k) { return k + ' ' + by[k].length; }).join(' · '));
     (by['밤 검토서 갱신'] || []).slice(0, 2).forEach(function (t) { extra.push('   - ' + t.slice(0, 90)); });
   }
   // ④ 답하실 것(확인조치사항에서 세무사님 차례인 것)·확인 안 하신 알림
@@ -71,7 +71,7 @@ function brfNight_(today, yest) {
   if (wait.length) extra.push('· ' + wait.join(' · ') + ' 대기');
   var lines = bad.slice(0, 8);
   if (okN) lines.push('· ' + (bad.length ? '그 밖 ' : '') + '점검 ' + okN + '가지 정상');
-  return { head: '🌙 밤 점검 — ' + (bad.length ? '이상 ' + bad.length + '건' : '정상'), lines: lines.concat(extra), n: bad.length, quiet: !bad.length && !extra.length };
+  return { head: '🌙 밤 점검 — ' + (bad.length ? '이상 ' + bad.length + '건' : '정상'), lines: lines.concat(extra), n: bad.length, quiet: !bad.length && !extra.length, bad: bad, extra: extra, okN: okN };
 }
 
 // ---------- 📌 오늘 할 일 ----------
@@ -162,9 +162,9 @@ function brfDeadline_(today, cases) {
   if (soon.length > 5) lines.push('· … 3일 안 그 밖 ' + (soon.length - 5) + '건');
   if (overdue.length) overdue.slice(0, 5).forEach(function (c) { lines.push('· ⚠ 기한 지남: ' + nm(c)); });
   if (overdue.length > 5) lines.push('· … 기한 지난 것 그 밖 ' + (overdue.length - 5) + '건');
-  if (dls.length) { lines.push('· 7일 안 기한(판정) ' + dls.length + '건'); dls.slice(0, 6).forEach(function (t) { lines.push('   ' + String(t).slice(0, 90)); }); }
+  if (dls.length) { lines.push('· 7일 안 기한 ' + dls.length + '건'); dls.slice(0, 6).forEach(function (t) { lines.push('   ' + String(t).slice(0, 90)); }); }
   var n = soon.length + overdue.length + dls.length;
-  return { head: '⏰ 마감' + (n ? ' ' + n + '건' : ' — 3일 안 마감·기한 지난 것 없음'), lines: lines, n: n, quiet: !n };
+  return { head: '⏰ 마감' + (n ? ' ' + n + '건' : ' — 3일 안 마감·기한 지난 것 없음'), lines: lines, n: n, quiet: !n, soon: soon.map(nm), overdue: overdue.map(nm), dls: dls };
 }
 
 // 묶음 하나를 안전하게 — 오류가 나면 「읽지 못함」으로 적는다(빈칸으로 넘기지 않음)
@@ -173,6 +173,70 @@ function brfPart_(name, fn) {
 }
 
 // 브리핑 글 만들기 — opt.take: 알림 묶음(그 밖에)을 꺼내 비운다(아침 보내기만. 봇 「브리핑」 명령은 보기만)
+// ---------- 휴대폰용으로 다시 짜기 ----------
+// [2026-12-23 넥스 봇 글 재검토] 「알림내용까지 검토해야」 → 「권커푸배」 — 묶음 함수들이 낸 줄(원시)은 그대로 두고, 보내기 직전에 15줄 안으로 다시 짠다.
+//  차례 ㉥: 할 일 → 마감 → 일정 → 기장·위하고 → 경고 → 시스템 한 줄. 밤 점검은 어제 브리핑과 같은 줄을 「어제와 같음 n」으로 접고 새것·바뀐 것만 적는다.
+var BRF_PREV_PROP_ = 'BRF_PREV', BRF_MAX_LINES_ = 15;
+// 휴대폰에서 뜻이 없는 글자 빼기 — 요청·장부 번호, 표시 수, 화면 길, 앞머리 그림
+function brfClean_(l) {
+  return String(l || '').replace(/^[\s·\-]+/, '').replace(/^[⚠△⛔📊🌱🛠💬\uFE0F\s]+/, '')
+    .replace(/\s*\(\s*설정\s*›[^()]*\)/g, '').replace(/\[확인 필요\]\s*\d*(?:곳|건)?/g, '').replace(/\b[RS]-?\d{4,}\b/g, '').replace(/(^|\s)#\d+\b/g, '$1')
+    .replace(/\(\s*[·,\s]*\)/g, '').replace(/[ \t]{2,}/g, ' ').replace(/\s*[·—:]\s*$/, '').trim();
+}
+// 어제와 견줄 열쇠 — 날마다 저절로 바뀌는 날짜·지난 시간은 빼고 본다(「…137시간 안 돎」과 「…161시간 안 돎」은 같은 일)
+function brfKey_(l) {
+  return brfClean_(l).replace(/\d{4}-\d{2}-\d{2}|\d{2}-\d{2}(?!\d)/g, '').replace(/\d{1,2}:\d{2}/g, '').replace(/\d+(?:\.\d+)?\s*(?:일째|일 전|일|시간|분|초)/g, '#').replace(/\s+/g, '').slice(0, 60);
+}
+function brfCut_(s, n) { s = String(s || ''); return s.length > n ? s.slice(0, n - 1).replace(/\s+$/, '') + '…' : s; }
+function brfJoin_(a, max, total) { // 들어가는 만큼만 잇고 나머지는 「외 n」
+  var out = [], len = 0; a.every(function (x) { if (out.length && len + x.length > max) return false; out.push(brfCut_(x, max)); len += x.length + 3; return true; });
+  var left = (total == null ? a.length : total) - out.length; return out.join(' · ') + (left > 0 ? ' 외 ' + left : '');
+}
+function brfCompose_(title, P, queued, today, yest, take) {
+  var night = P[0], todo = P[1], sch = P[2], dl = P[3], bk = P[4], wh = P[5];
+  var failed = P.filter(function (p) { return p.failed; });
+  var items = function (p) { return (p.lines || []).filter(function (l) { return !/^\s{2,}/.test(l) && !/^·\s*…/.test(l); }).map(brfClean_).filter(Boolean); };
+  // 밤 점검 — 어제 아침과 견줌
+  var pr = PropertiesService.getScriptProperties(), st = {}; try { st = JSON.parse(pr.getProperty(BRF_PREV_PROP_) || '{}') || {}; } catch (e) { st = {}; }
+  var prevKeys = st.d === today ? (st.prev || []) : (st.keys || []);
+  var bad = night.failed ? [] : (night.bad || []), extra = night.failed ? [] : (night.extra || []).filter(function (l) { return !/^\s/.test(l); });
+  var keep = function (l) { return /^· ⚠ 📊/.test(l); }; // 무료 몫 경고(넘으면 멈추는 것)는 날마다 보인다
+  var same = 0, warn = [], fresh = [];
+  bad.forEach(function (l) { if (keep(l) || prevKeys.indexOf(brfKey_(l)) === -1) warn.push(brfClean_(l)); else same++; });
+  extra.forEach(function (l) { if (prevKeys.indexOf(brfKey_(l)) === -1) fresh.push(brfClean_(l)); else same++; });
+  if (take) { try { pr.setProperty(BRF_PREV_PROP_, JSON.stringify({ d: today, keys: bad.concat(extra).map(brfKey_).slice(0, 40), prev: prevKeys })); } catch (e) {} }
+  var nightDone = ''; try { nightDone = typeof tg_nightBrief_ === 'function' ? tg_nightBrief_(yest) : ''; } catch (e) { nightDone = ''; }
+  var build = function (k) { // k = 할 일·일정에서 따로 적는 줄 수
+    var out = [title];
+    if (!todo.failed && !todo.quiet) {
+      var eum = (todo.lines || []).filter(function (l) { return /이음챗 답 기다리는/.test(l); })[0], ti = items(todo).filter(function (t) { return !/이음챗 답 기다리는/.test(t); });
+      var en = eum ? Number((/방 (\d+)/.exec(eum) || [])[1]) || 0 : 0, tn = Math.max((todo.n || 0) - en, ti.length);
+      if (ti.length) { out.push('📌 오늘 할 일 ' + tn + (k ? '' : ' — ' + brfJoin_(ti, 90, tn))); if (k) { ti.slice(0, k).forEach(function (t, i) { out.push('· ' + brfCut_(t, 60) + (i === Math.min(k, ti.length) - 1 && tn > i + 1 ? ' 외 ' + (tn - i - 1) : '')); }); } }
+      if (eum) out.push('💬 ' + brfCut_(brfClean_(eum), 110));
+    }
+    if (!dl.failed && !dl.quiet) {
+      if ((dl.soon || []).length) out.push('⏰ 3일 안 마감 ' + dl.soon.length + ': ' + brfJoin_(dl.soon, 90));
+      if ((dl.overdue || []).length) out.push('⚠ 기한 지남 ' + dl.overdue.length + ': ' + brfJoin_(dl.overdue, 70));
+      if ((dl.dls || []).length) out.push('⏰ 7일 안 기한 ' + dl.dls.length + ': ' + brfJoin_(dl.dls.map(function (t) { return brfClean_(t); }), 90));
+    }
+    if (!sch.failed) {
+      var si = items(sch), next = si.filter(function (t) { return /^내일 첫 일정/.test(t); })[0], now = si.filter(function (t) { return !/^내일 첫 일정/.test(t); });
+      if (now.length) { out.push('📅 오늘 일정' + (sch.n ? ' ' + sch.n : '') + (k ? '' : ' — ' + brfJoin_(now, 90))); if (k) now.slice(0, k).forEach(function (t, i) { out.push('· ' + brfCut_(t, 60) + (i === Math.min(k, now.length) - 1 && now.length > i + 1 ? ' 외 ' + (now.length - i - 1) : '')); }); if (next) out.push('· ' + brfCut_(next, 60)); }
+      else out.push('📅 일정 없음' + (next ? ' · ' + brfCut_(next, 60) : ''));
+    }
+    if (!bk.failed && !bk.quiet) out.push(bk.head.replace(/건$/, '') + ' — ' + brfJoin_(items(bk), 110));
+    if (!wh.failed && !wh.quiet) out.push(brfCut_(wh.head.replace(/\(읽은 때.*$/, ''), 30) + ' — ' + brfJoin_((wh.lines || []).map(brfClean_).filter(Boolean), 100));
+    failed.forEach(function (p) { out.push('⚠ ' + brfCut_(p.head + ': ' + brfClean_(p.lines[0]), 90)); }); // 못 읽은 묶음은 접지 않는다
+    if (warn.length) out.push('⚠ 경고 ' + warn.length + ': ' + brfJoin_(warn.map(function (t) { return brfCut_(t, 70); }), 150));
+    if (nightDone) out.push('🤖 ' + nightDone);
+    var sys = []; if (fresh.length) sys.push('새로 ' + fresh.length + '(' + brfJoin_(fresh.map(function (t) { return brfCut_(t, 60); }), 120) + ')'); if (same) sys.push('어제와 같음 ' + same); if (!night.failed && night.okN) sys.push('정상 ' + night.okN);
+    if (sys.length) out.push('🧰 시스템: ' + sys.join(' · '));
+    if (queued.length) out.push('📨 그 밖에 ' + queued.length + ': ' + brfJoin_(queued.map(function (t) { return brfCut_(brfClean_(String(t).replace(/^\d{2}-\d{2} \d{2}:\d{2} /, '')), 60); }), 120));
+    return out;
+  };
+  var lines = []; [3, 2, 0].some(function (k) { lines = build(k); return lines.length <= BRF_MAX_LINES_; }); // 0 = 할 일·일정을 한 줄에 이어 적음
+  return lines.join('\n');
+}
 function brfBuild_(opt) {
   opt = opt || {};
   var now = new Date(), today = brfYmd_(now), yest = brfYmd_(new Date(now.getTime() - 86400000)), tomorrow = brfYmd_(new Date(now.getTime() + 86400000));
@@ -191,6 +255,8 @@ function brfBuild_(opt) {
     if (opt.take) queued = notifyDigestTake_();
     else { try { queued = JSON.parse(PropertiesService.getScriptProperties().getProperty(NOTIFY_DIGEST_PROP_) || '[]') || []; } catch (e2) { queued = []; } }
   } catch (e) { queued = []; }
+  // 「밤사이 새 알림」에 이미 센 것은 「그 밖에」에서 뺀다(같은 글이 두 곳에 나오던 것)
+  var rest = queued; try { var nt = (typeof awNoticeList_ === 'function' ? awNoticeList_() : []).filter(function (x) { return x && String(x.at || '') >= yest + ' 08:00'; }).map(function (x) { return String(x.text || '').slice(0, 60); }).filter(Boolean); rest = queued.filter(function (t) { return !nt.some(function (s) { return String(t).indexOf(s) !== -1; }); }); } catch (e) { rest = queued; }
   var title = '☀ 아침 브리핑 ' + today.slice(5) + '(' + BRF_DAYS_[new Date(today + 'T12:00:00+09:00').getUTCDay()] + ')'; // 한국 날짜의 요일(낮 12시는 세계 표준시로도 같은 날)
   var allQuiet = parts.every(function (p) { return p.quiet && !p.failed; }) && !queued.length;
   var text, sms;
@@ -198,8 +264,7 @@ function brfBuild_(opt) {
     text = title + '\n밤 점검 정상 · 할 일 없음 · 일정 없음 · 3일 안 마감 없음';
     sms = text;
   } else {
-    text = title + '\n\n' + parts.map(function (p) { return p.head + (p.lines.length ? '\n' + p.lines.join('\n') : ''); }).join('\n\n');
-    if (queued.length) text += '\n\n📨 그 밖에 ' + queued.length + '건\n' + queued.slice(-8).map(function (t) { return '· ' + String(t).slice(0, 80); }).join('\n');
+    text = brfCompose_(title, parts, rest, today, yest, !!opt.take);
     // 문자로 갈 때 — 묶음마다 머리 줄과 첫 줄만
     sms = '[NX 아침 브리핑 ' + today.slice(5) + ']\n' + parts.map(function (p) { return p.head + (p.lines.length ? '\n' + p.lines[0] : ''); }).join('\n') + (queued.length ? '\n그 밖에 ' + queued.length + '건' : '');
   }
@@ -216,7 +281,7 @@ function brfSendMorning_() {
   if (!tgOn && !smsReady) { smsFailLog_('아침 브리핑', '봇도 문자 서비스 설정도 없어 아침 브리핑을 못 보냄'); return { sent: '' }; }
   var b = brfBuild_({ take: true });
   if (tgOn) {
-    var tr = tg_send_(b.text, { topic: 'work', buttons: [[tg_openBtn_('')]] });
+    var tr = tg_send_(b.text, { topic: 'work', alert: { lines: BRF_MAX_LINES_, chars: 1400 }, buttons: [[tg_openBtn_('')]] });
     if (tr.ok) return { sent: 'telegram', allQuiet: b.allQuiet };
   }
   if (!smsReady) { // 봇도 문자도 안 됨 — 꺼낸 묶음을 되돌려 놓아 다음 아침에 다시
