@@ -105,6 +105,9 @@
   :is(td, th, .lsi-cell) ::-webkit-scrollbar, :is(td, th, .lsi-cell)::-webkit-scrollbar{ width:6px; height:6px; }
   :is(td, th, .lsi-cell) ::-webkit-scrollbar-thumb, :is(td, th, .lsi-cell)::-webkit-scrollbar-thumb{ border-width:1px; border-radius:3px; }
   @supports not selector(::-webkit-scrollbar){ *{ scrollbar-width:thin; scrollbar-color:#b0b6c0 transparent; } }
+  /* [2026-12-22] 세무사님 「스크롤바가 너무 두껍다 반으로 줄여라」 — 사건·고객 목록 칸과 이음챗 고객 목록 칸의 세로 막대를 10px → 5px(두 칸 같은 모양) */
+  :is(.manage-split-list, #clientSplitList, .ec-rooms)::-webkit-scrollbar{ width:5px; height:5px; }
+  :is(.manage-split-list, #clientSplitList, .ec-rooms)::-webkit-scrollbar-thumb{ border-width:1px; border-radius:3px; }
   #sideMenuInner{ scrollbar-width:none; }
   #sideMenuInner::-webkit-scrollbar{ display:none; }
   .sm-scroll{ display:none; position:absolute; left:0; width:min(var(--side-expanded-w, 190px), 80vw); height:24px; border:none; padding:0; z-index:2; cursor:pointer; color:var(--gold-light); font-size:10px; background:var(--navy); }
