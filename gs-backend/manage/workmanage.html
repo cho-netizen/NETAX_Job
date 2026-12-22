@@ -115,7 +115,13 @@
         if (row && box && mode === 'both') { var rb = row.getBoundingClientRect(), bb = box.getBoundingClientRect(); if (rb.top < bb.top || rb.bottom > bb.bottom) box.scrollTop += (rb.top - bb.top) - 8; }
       },
       refresh: refresh,
-      cardMode: function(){ if (mode !== 'card') setMode('card', false); detailCol.scrollTop = 0; }, // [2026-12-22 왼쪽 위아래] 이음챗 방·넥스에서 고른 사건은 사건 목록 「카드만」으로(저장은 안 함)
+      // [2026-12-22] 세무사님 「이음챗을 변경했을때 사건을 카드형으로 보여주라고 했더니 이상하다. <같이> 변경하자」 — 이음챗 방·넥스에서 고른 사건은 「같이」(목록+카드, 저장은 안 함), 목록은 고른 줄까지 굴림
+      cardMode: function(){
+        if (mode !== 'both') setMode('both', false); detailCol.scrollTop = 0;
+        var box = listBox.closest('.manage-split-list');
+        function show_(){ var cur = String(cfg.selectedId() == null ? '' : cfg.selectedId()); var row = cur && listBox.querySelector('[data-ms-id="' + cur.replace(/"/g, '') + '"]'); if (!row || !box || mode !== 'both') return; var rb = row.getBoundingClientRect(), bb = box.getBoundingClientRect(); if (rb.top < bb.top || rb.bottom > bb.bottom) box.scrollTop += (rb.top - bb.top) - 8; }
+        setTimeout(show_, 300); setTimeout(show_, 1200);
+      },
       listMode: function(){ if (mode !== 'list') setMode('list', false); }
     };
   }
