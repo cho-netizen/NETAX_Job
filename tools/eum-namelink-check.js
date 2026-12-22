@@ -153,6 +153,16 @@ ok(e1.linked && e1.calls.some(c => c[0] === 'editMessageText' && /✅/.test(c[1]
 let e2 = route('tg_handleUpdate_', 'tg_api_');
 ok(e2.linked && e2.calls.some(c => c[0] === 'answerCallbackQuery'), '⑩ 넥스 봇 단추 → 잇기' + (e2.out && e2.out.err ? ' (' + e2.out.err + ')' : ''));
 
+// ⑫ [2026-12-22 ㉠] 번호·이름 둘 다 같은 새 문의 방은 묻지 않고 저절로 잇는다 — 이름만 같거나 번호만 같으면 안 잇는다
+CLIENTS.length = 4; reset(); CLIENTS[1][2] = '010-0000-0001'; CLIENTS[2][2] = '010-0000-0006';
+t = ctx.eumCaseTick_(true);
+const g12 = ROOMS.find(x => x.pid === 'r-gap');
+ok(t && t.auto && t.auto.n === 1 && g12.고객ID === 'cl-gap', '⑫ 번호·이름 같은 방(노가람) → 묻지 않고 그분으로 이음');
+ok(ADOPT.length === 1 && ADOPT[0].caseId === 'case-gap', '⑫ 진행 사건 하나 → 받아 둔 글·파일을 그 사건으로');
+ok(SENT.some(s => /저절로 이었습니다/.test(s.text)) && !SENT.some(s => /0001/.test(s.text) && /고객관리에 이 번호가 없어/.test(s.text)), '⑫ 봇에는 「저절로 이었습니다」 알림만(여쭘 단추 없음)');
+ok(!ROOMS.find(x => x.pid === 'r-none').고객ID, '⑫ 번호만 같고 이름이 다른 방(아무개 ↔ 김사건) — 안 이음');
+ok(!ROOMS.find(x => x.pid === 'r-part').고객ID && !ROOMS.find(x => x.pid === 'r-byt').고객ID && !ROOMS.find(x => x.pid === 'r-no').고객ID, '⑫ 이름만 같은 방·잇지 않음 방 — 안 이음');
+CLIENTS[1][2] = ''; CLIENTS[2][2] = '';
 // ⑪ 이음매 줄
 let seamFn = null;
 try { vm.runInContext(seamSrc, ctx); const L = ctx.commSeamList_(); seamFn = L.find(x => /같은 이름 고객 사건/.test(x.길)); } catch (e) { console.log('  이음매 표 싣기: ' + e.message); }

@@ -923,6 +923,7 @@ function eumCaseTick_(force) {
   P.setProperty(EUM_CASE_TICK_PROP_, String(now));
   var all = eumCases_(), out = { sync: eumCaseSync_(all) };
   if (typeof eumLogTick_ === 'function') out.log = eumLogTick_(all);
+  try { out.auto = eumNameAutoLink_(all); } catch (e) { try { console.error('이음챗 번호·이름 같은 방 저절로 잇기(틱): ' + (e && e.message || e)); } catch (e2) {} }
   try { out.ask = eumNameAskTick_(all); } catch (e) { try { console.error('이음챗 같은 이름 잇기 여쭘(틱): ' + (e && e.message || e)); } catch (e2) {} }
   return out;
 }
@@ -940,6 +941,26 @@ function eumNameAskOpts_(room, all) {
     else if (!c.part && c.clientId) opts.push({ c: String(c.clientId), k: '', n: '', p: 0, who: String(c.name || ''), why: String(c.why || '') });
   });
   return opts.slice(0, 5);
+}
+// [2026-12-22] 세무사님 「사건과 이음챗중 하나만 있을때, 없는 사건이나 없는 이음쳇을 자동이나 쉽게 채우는 방안은?」 → 「권커푸배」(㉠ 번호까지 같으면 저절로)
+//   고객관리 한 분과 휴대폰 번호·이름이 둘 다 같은 「새 문의」 방은 묻지 않고 그분으로 잇는다(동명이인 걱정 없음 — 이름만 같으면 지금처럼 텔레그램 단추로 여쭘).
+//   그분 진행 사건이 하나면 받아 둔 글·파일도 그 사건으로. 「잇지 않음」 하신 방·여러 분 줄은 건드리지 않는다. 이은 뒤 봇으로 한 줄 알림(봇이 있으면).
+function eumNameAutoLink_(all) {
+  var R = eumRows_(EUM_R_, EUM_RH_), now = eumNow_(), done = [];
+  R.rows.forEach(function (r) {
+    if (r.고객ID || done.length >= 5) return;
+    var m = eumRoomMemo_(r); if (m.nlNo) return;
+    if (now - Number(r.마지막때 || r.만든때 || 0) > EUM_NL_ACTIVE_MS_) return;
+    var cands = eumNameCands_(r, all, 4) || [], hit = cands.filter(function (c) { return c.both && !c.part && c.clientId; });
+    if (hit.length !== 1) return;
+    var c = hit[0], res = eumAdmLink_({ pid: r.pid, mode: 'same', clientId: c.clientId });
+    if (!res || !res.success) return;
+    var moved = Number(res.moved || 0) || 0, kName = '';
+    if (c.cases.length === 1) { kName = c.cases[0].name; try { var ad = eumAdmAdopt_({ pid: res.pid || r.pid, caseId: c.cases[0].id }); if (ad && ad.success) moved += Number(ad.moved || 0) || 0; } catch (e) {} }
+    done.push({ pid: res.pid || r.pid, name: c.name, k: kName, moved: moved });
+    try { if (typeof tg_ready_ === 'function' && tg_ready_()) eumTgSend_(r, [], '🔗 ' + c.name + ' 님 방을 저절로 이었습니다', '휴대폰 번호와 이름이 고객관리 「' + c.name + '」 님과 같아 그분 방으로 이었습니다' + (kName ? ' — 「' + kName + '」 사건' : '') + (moved ? ', 받아 둔 파일 ' + moved + '개를 그 사건으로 옮김' : '') + '.', { merge: false }); } catch (e) {}
+  });
+  return { n: done.length, list: done };
 }
 function eumNameAskTick_(all) {
   if (typeof tg_ready_ !== 'function' || !tg_ready_()) return { n: 0, tg: false };
@@ -1013,7 +1034,7 @@ function eumNameCands_(room, all, max) {
       var byPart = !byName && parts.length > 1 && keys.some(function (k) { return parts.indexOf(k) !== -1; });
       if (!byPhone && !byName && !byPart) continue;
       var mob = nums.filter(eumPhoneOk_)[0] || '';
-      cand.push({ clientId: id, name: nm, phone: mob ? eumPhoneFmt_(mob) : '', why: byPhone ? '같은 번호' : byName ? '같은 이름' : '여러 분 줄에 같은 이름', part: (byPart && !byName) ? 1 : 0, cases: eumCasesOf_(id, all || eumCases_()).own.map(brief) });
+      cand.push({ clientId: id, name: nm, phone: mob ? eumPhoneFmt_(mob) : '', why: byPhone ? '같은 번호' : byName ? '같은 이름' : '여러 분 줄에 같은 이름', both: (byPhone && byName) ? 1 : 0, part: (byPart && !byName) ? 1 : 0, cases: eumCasesOf_(id, all || eumCases_()).own.map(brief) });
     }
   } catch (e) { return null; }
   // 사건 이름 안에 같은 이름이 든 진행 사건(「갑(을,병)_증여_신고」의 을·병) — 그 사건의 주 고객 줄이 다른 분이라 위에서 못 찾는 경우.

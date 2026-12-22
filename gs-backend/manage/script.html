@@ -2289,21 +2289,35 @@
     var tb = document.getElementById('nxTopBand'), eb = document.getElementById('nxEumBand');
     if (tb){
       tb.className = 'nx-band ' + (NX_SPLIT_.topNone ? 'none' : 'mini');
-      tb.innerHTML = NX_SPLIT_.topNone ? '<span class="bk">사건 없음</span><span class="bt">' + escapeHtml(NX_SPLIT_.topNone) + ' · 누르면 사건 목록</span>'
+      NX_SPLIT_.topActs = NX_SPLIT_.topNone && typeof window.ecNoCaseActs_ === 'function' ? (window.ecNoCaseActs_() || []) : [];
+      tb.innerHTML = NX_SPLIT_.topNone ? '<span class="bk">사건 없음</span><span class="bt">' + escapeHtml(NX_SPLIT_.topNone) + ' · 누르면 사건 목록</span>' + nxSplitActsHtml_(NX_SPLIT_.topActs)
         : '<span class="bk">▾ ' + escapeHtml(window._currentViewLabel || '위 칸') + '</span><span class="bt">줄여 둠 — 누르면 펼칩니다</span>';
       tb.title = NX_SPLIT_.topNone ? NX_SPLIT_.topNone : '위 칸 펼치기';
     }
     if (eb){
       var un = 0; try { (EC_.rooms || []).forEach(function(r){ un += Number(r.unread || 0); }); } catch (e) {}
       eb.className = 'nx-band ' + (NX_SPLIT_.eumNone ? 'none' : 'mini');
-      eb.innerHTML = NX_SPLIT_.eumNone ? '<span class="bk">이음챗 없음</span><span class="bt">' + escapeHtml(NX_SPLIT_.eumNone) + ' · 누르면 이음챗 고객 목록</span>'
+      if (NX_SPLIT_.eumNone && NX_SPLIT_.eumNoneCase && typeof window.ecWhyNoRoom_ === 'function') NX_SPLIT_.eumNone = window.ecWhyNoRoom_(NX_SPLIT_.eumNoneCase) || NX_SPLIT_.eumNone; // 방 목록이 늦게 와도 까닭 글을 다시 맞춤
+      NX_SPLIT_.eumActs = NX_SPLIT_.eumNone && NX_SPLIT_.eumNoneCase && typeof window.ecNoRoomActs_ === 'function' ? (window.ecNoRoomActs_(NX_SPLIT_.eumNoneCase) || []) : [];
+      eb.innerHTML = NX_SPLIT_.eumNone ? '<span class="bk">이음챗 없음</span><span class="bt">' + escapeHtml(NX_SPLIT_.eumNone) + ' · 누르면 이음챗 고객 목록</span>' + nxSplitActsHtml_(NX_SPLIT_.eumActs)
         : '<span class="bk">▴ 💬 이음챗</span><span class="bt">줄여 둠' + (un ? ' · 안 읽은 고객 글 ' + un : '') + ' — 누르면 펼칩니다</span>';
       eb.title = NX_SPLIT_.eumNone ? NX_SPLIT_.eumNone : '이음챗 펼치기';
     }
   }
+  // [2026-12-22] 세무사님 「사건과 이음챗중 하나만 있을때, 없는 사건이나 없는 이음쳇을 자동이나 쉽게 채우는 방안은?」 → 「권커푸배」
+  //   회색 한 줄 안에 곧바로 채우는 단추(이음챗 쪽이 정함 — eumchat.html ecNoRoomActs_·ecNoCaseActs_). 띠 자체를 누르면 지금처럼 목록.
+  function nxSplitActsHtml_(acts){
+    return (acts || []).map(function(a, i){ return '<span class="ba" role="button" tabindex="0" data-act="' + i + '">' + escapeHtml(a.t) + '</span>'; }).join('');
+  }
+  function nxSplitActRun_(e, acts){
+    var a = e.target && e.target.closest ? e.target.closest('[data-act]') : null; if (!a) return false;
+    e.preventDefault(); e.stopPropagation();
+    var f = (acts || [])[Number(a.getAttribute('data-act'))]; if (f && typeof f.fn === 'function') f.fn();
+    return true;
+  }
   window.nxSplitLayout_ = nxSplitLayout_;
   // 이음챗(eumchat.html)이 「이 사건은 방이 없다」를 알릴 때 — 아래 칸 회색 한 줄(까닭)
-  window.nxSplitEumNone_ = function(why){ if (!NX_SPLIT_.on) return false; NX_SPLIT_.eumNone = String(why || '이 사건 고객은 이음챗 방이 없습니다'); nxSplitLayout_(); return true; };
+  window.nxSplitEumNone_ = function(why, cid){ if (!NX_SPLIT_.on) return false; NX_SPLIT_.eumNoneCase = String(cid || ''); NX_SPLIT_.eumNone = String(why || '이 사건 고객은 이음챗 방이 없습니다'); nxSplitLayout_(); return true; };
   window.nxSplitEumOk_ = function(){ if (NX_SPLIT_.eumNone){ NX_SPLIT_.eumNone = ''; nxSplitLayout_(); } };
   // 사건 목록 카드로 — ㉠ 넥스·이음챗 어디서 고르든 위 칸은 그 사건의 사건 목록 카드만
   function nxSplitShowCaseCard_(cid){
@@ -2387,7 +2401,8 @@
       bar.addEventListener('pointermove', move); bar.addEventListener('pointerup', up); bar.addEventListener('pointercancel', up);
     });
     bar.addEventListener('dblclick', function(){ if (NX_SPLIT_.topNone || NX_SPLIT_.eumNone) return; NX_SPLIT_.min = ''; NX_SPLIT_.ratio = 0.4; try { localStorage.setItem('nxSplitRatio', '0.4'); } catch (x) {} nxSplitLayout_(); });
-    if (tb) tb.addEventListener('click', function(){
+    if (tb) tb.addEventListener('click', function(e){
+      if (nxSplitActRun_(e, NX_SPLIT_.topActs)) return;
       if (NX_SPLIT_.topNone){ // 「사건 없음」 — 사건 목록을 연다(방은 그대로)
         NX_SPLIT_.topNone = '';
         try { if (typeof workSelectedCaseId !== 'undefined') workSelectedCaseId = null; } catch (x) {}
@@ -2397,7 +2412,8 @@
       } else if (NX_SPLIT_.min === 'top') NX_SPLIT_.min = '';
       nxSplitLayout_();
     });
-    if (eb) eb.addEventListener('click', function(){
+    if (eb) eb.addEventListener('click', function(e){
+      if (nxSplitActRun_(e, NX_SPLIT_.eumActs)) return;
       if (NX_SPLIT_.eumNone){ NX_SPLIT_.eumNone = ''; if (typeof window.ecShowList_ === 'function') window.ecShowList_(); }
       else if (NX_SPLIT_.min === 'eum') NX_SPLIT_.min = '';
       nxSplitLayout_();
