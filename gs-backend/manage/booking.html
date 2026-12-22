@@ -64,6 +64,7 @@
   }
   function bookingKindRaw_(b, today){
     if (b.status === '신청') return 'apply';
+    if (b.status === '의뢰') return 'apply'; // [2026-12-23 차례 2] 창구 「자문 의뢰 — 검토 뒤」 — 날짜 없는 줄(일정은 검토 뒤 차례 3에서)
     if (b.status === '확정' && !b.caseId){
       var cands = (b.linkCandidates || []).length;
       if (!b.result) return (b.reservedDate && b.reservedDate < today) ? 'needResult' : (cands ? 'needLink' : 'upcoming');
@@ -75,6 +76,7 @@
   function bookingBadge_(b){
     if (b._kind === 'stale') return b.status === '신청' ? '⚪ 처리 안 함' : '⚪ 결과 없음';
     if (b.status === '신청') return '🔴 신청';
+    if (b.status === '의뢰') return '🟣 의뢰' + (b.payState ? ' · ' + esc(b.payState) : '');
     if (b.status === '거절') return '🚫 거절';
     if (b.caseId) return '📁 사건접수';
     if (b.result && BOOKING_RESULT_LABEL_[b.result]) return BOOKING_RESULT_LABEL_[b.result];
@@ -163,7 +165,10 @@
       var hasMemo = !!(b.resultMemo || b.resultDate);
       var badge = '<span style="white-space:nowrap;' + (hasMemo ? ' cursor:pointer; text-decoration:underline dotted;' : '') + '"' + (hasMemo ? ' onclick="bookingShowResultMemo_(' + b._rowIndex + ')" title="눌러서 결과 기록 보기"' : '') + '>' + bookingBadge_(b) + '</span>';
       var actions = '-';
-      if (b.status === '신청'){
+      if (b.status === '의뢰'){
+        // [2026-12-23 차례 2] 날짜 없는 의뢰 — 승인 단추를 두면 빈 날짜로 확정되어 달력이 깨지므로 안 둔다. 방문 일정 제안·입금 확인은 차례 3
+        actions = '<span class="muted" style="white-space:nowrap;" title="창구 자문 의뢰 — 고객 이음챗 방에서 의뢰 내용을 보시고 일정을 정해 주세요">이음챗에서 검토</span>';
+      } else if (b.status === '신청'){
         actions = '<button type="button" class="save-btn" style="white-space:nowrap;" onclick="bookingApprove(' + b._rowIndex + ')">승인</button> ' +
           '<button type="button" class="btn danger" style="white-space:nowrap;" onclick="bookingReject(' + b._rowIndex + ')">거절</button>';
       } else if (b.status === '확정' && !b.caseId){
@@ -185,7 +190,7 @@
       // [2026.09.16 버그수정(2차)] 각 <td>에 실제 폭(px)을 직접 못박는다(colgroup과 별개인 이중 안전장치).
       var td = function(px, extra){ return 'style="max-width:' + px + 'px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;' + (extra || '') + '"'; };
       html += '<tr data-bk-row="' + b._rowIndex + '">' +
-        '<td ' + td(140) + '>' + esc(b.reservedDate) + ' ' + esc(b.reservedTime) + '</td>' +
+        '<td ' + td(140) + '>' + (b.reservedDate ? esc(b.reservedDate) + ' ' + esc(b.reservedTime) : '<span class="muted">검토 뒤 정함</span>') + '</td>' +
         '<td ' + td(70) + '>' + esc(b.name) + '</td>' +
         '<td ' + td(110) + '>' + esc(b.phone) + '</td>' +
         '<td ' + td(80, ' cursor:pointer;') + ' onclick="bookingShowSituation_(' + idx + ', \'type\')">' + esc(b.type) + '</td>' +

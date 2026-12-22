@@ -2253,7 +2253,7 @@ function dispatchClientAction0_(body) {
     return jsonResponse(tg_doPost_(body));
   }
   // [2026-11-30 이음챗] 고객 대화방(EumChat.js) — eum_otp~eum_file은 고객 화면(공개 화면 열쇠 + 휴대폰 확인·기기표), eum_admin은 세무사님 화면(로그인 표)
-  if (body.action === 'eum_otp' || body.action === 'eum_verify' || body.action === 'eum_read' || body.action === 'eum_seen' || body.action === 'eum_send' || body.action === 'eum_after' || body.action === 'eum_upload' || body.action === 'eum_file' || body.action === 'eum_sign_get' || body.action === 'eum_sign_put' || body.action === 'eum_sign_done') { // [2026-12-01] eum_sign_* = 서명 받기(EumSign.js)
+  if (body.action === 'eum_otp' || body.action === 'eum_verify' || body.action === 'eum_read' || body.action === 'eum_seen' || body.action === 'eum_send' || body.action === 'eum_after' || body.action === 'eum_upload' || body.action === 'eum_file' || body.action === 'eum_sign_get' || body.action === 'eum_sign_put' || body.action === 'eum_sign_done' || body.action === 'eum_ask' || body.action === 'eum_ask_info') { // [2026-12-23] eum_ask* = netax.kr 창구 「자문 의뢰」(EumAsk.js) · [2026-12-01] eum_sign_* = 서명 받기(EumSign.js)
     return jsonResponse(eumApi_(body));
   }
   if (body.action === 'eum_admin') { // 공개 화면 열쇠로는 닿지 않는다(PUBLIC_ACTIONS_에 없음) — API_SECRET·로그인 표를 지난 호출만 여기까지 온다
@@ -2368,7 +2368,7 @@ function kakao_handleOpenBuilderSkill_(e, body) {
 //  netax.kr 예약: apply / my.netax.kr 고객 포털: login·get_checklist_status·upload_file·get_report_list·get_report_file(고객 비밀번호 검사)
 //  rpt.netax.kr 보고서 열람: report_access(보고서 비밀번호 검사) / desk.netax.kr: listAll(읽기)·편집 7개(DESK_EDIT_PASSWORD 검사)
 const PUBLIC_ACTIONS_ = ['apply', 'report_access', // [2026.11.30] 옛 고객창구 고객 입구 다섯(login·get_checklist_status·upload_file·get_report_list·get_report_file)은 걷음
-  'eum_otp', 'eum_verify', 'eum_read', 'eum_seen', 'eum_send', 'eum_after', 'eum_upload', 'eum_file', 'eum_sign_get', 'eum_sign_put', 'eum_sign_done', // [2026-11-30 이음챗] 고객 대화방(netax.kr/chat/) — 휴대폰 확인 숫자·기기표를 EumChat.js가 따로 검사한다 · [2026-12-03] eum_seen = 고객 화면의 「여기까지 봤음」(기기표 검사 뒤 기기 줄 한 칸만)
+  'eum_otp', 'eum_verify', 'eum_read', 'eum_seen', 'eum_send', 'eum_after', 'eum_upload', 'eum_file', 'eum_sign_get', 'eum_sign_put', 'eum_sign_done', 'eum_ask', 'eum_ask_info', // [2026-12-23] eum_ask* = 창구 「자문 의뢰」(기기표 검사 뒤에만 — EumAsk.js) · [2026-11-30 이음챗] 고객 대화방(netax.kr/chat/) — 휴대폰 확인 숫자·기기표를 EumChat.js가 따로 검사한다 · [2026-12-03] eum_seen = 고객 화면의 「여기까지 봤음」(기기표 검사 뒤 기기 줄 한 칸만)
   'listAll', 'addFolder', 'deleteFolder', 'addLink', 'deleteLink', 'reorderFolders', 'reorderLinks', 'moveLink'];
 
 function doPost(e) {
@@ -11590,7 +11590,11 @@ function booking_getAvailability(dateStr) {
 const BOOKING_PHONE_RE_ = /^01[0-9]-?\d{3,4}-?\d{4}$/;
 
 // ===== 신청 생성 =====
-function booking_createApplication(body) {
+function booking_createApplication(body) { return booking_createCore_(body, {}); }
+// [2026-12-23 차례 2] netax.kr 창구 「자문 의뢰 — 먼저 뵙고 싶습니다」(EumAsk.js)도 같은 접수 길 — 출처 「창구」, 알림은 이음챗 봇이 따로 보내므로 여기선 안 보냄.
+//  opt는 서버 안에서만 넘긴다(공개 입구 apply의 body로는 바꿀 수 없음). 돌려주는 값에 예약 시트 줄 번호(row)를 더함.
+function booking_createCore_(body, opt) {
+  opt = opt || {};
   const { date, time, name, phone, type, situation, statuses, field } = body;
   const phoneTrimmed = String(phone || '').trim();
   if (!name || !String(name).trim()) return { success: false, error: '이름을 입력해 주세요.' };
@@ -11620,7 +11624,7 @@ function booking_createApplication(body) {
       `현재 세무처리: ${(statuses || []).join(', ') || '-'}`,
       `관련 분야: ${field || '-'}`,
       `상황: ${situation}`,
-      `출처: netax.kr 랜딩페이지`
+      `출처: ${opt.source ? 'netax.kr 창구(자문 의뢰)' : 'netax.kr 랜딩페이지'}`
     ].join('\n');
 
     const event = cal.createEvent(`${name}`, start, end, { description: desc });
@@ -11647,14 +11651,16 @@ function booking_createApplication(body) {
     sheet.getRange(newRowIndex, 3).setNumberFormat('@');
     // [보안] 이름/유형/상황/관련분야는 익명 방문자가 자유롭게 입력하는 값이므로, 수식
     // 인젝션 방지를 위해 쓰기 전에 sanitizeForSheetCell_로 무력화한다.
-    sheet.getRange(newRowIndex, 1, 1, 14).setValues([[new Date(), sanitizeForSheetCell_(name), phoneTrimmed, sanitizeForSheetCell_(type), sanitizeForSheetCell_((statuses || []).join(', ')), sanitizeForSheetCell_(situation), date, time, 'netax.kr', '신청', '', event.getId(), '', sanitizeForSheetCell_(field || '')]]);
+    sheet.getRange(newRowIndex, 1, 1, 14).setValues([[new Date(), sanitizeForSheetCell_(name), phoneTrimmed, sanitizeForSheetCell_(type), sanitizeForSheetCell_((statuses || []).join(', ')), sanitizeForSheetCell_(situation), date, time, opt.source || 'netax.kr', '신청', '', event.getId(), '', sanitizeForSheetCell_(field || '')]]);
 
     // [2026-11-29 텔레그램 봇] 계획서 5-3 ③ — 봇 먼저, 실패하면 문자. 세무사님 「예약상황에 전화번호는 필요없다」 → 전화번호 뺌(이름은 그대로)
-    const ownerMsg = `[새 상담신청] ${name}\n${date} ${time}\n상황: ${situation}`;
-    if (typeof ownerAlert_ === 'function') ownerAlert_(ownerMsg, function () { return booking_sendSMS(BOOKING_OWNER_PHONE, ownerMsg); });
-    else booking_sendSMS(BOOKING_OWNER_PHONE, ownerMsg);
+    if (!opt.quiet) {
+      const ownerMsg = `[새 상담신청] ${name}\n${date} ${time}\n상황: ${situation}`;
+      if (typeof ownerAlert_ === 'function') ownerAlert_(ownerMsg, function () { return booking_sendSMS(BOOKING_OWNER_PHONE, ownerMsg); });
+      else booking_sendSMS(BOOKING_OWNER_PHONE, ownerMsg);
+    }
 
-    return { success: true, eventId: event.getId() };
+    return { success: true, eventId: event.getId(), row: newRowIndex };
   });
 }
 
@@ -11692,7 +11698,9 @@ function booking_getBookings() {
       result: data[i][14] || '',
       resultDate: data[i][15] ? (typeof data[i][15] === 'object' ? Utilities.formatDate(new Date(data[i][15]), 'Asia/Seoul', 'yyyy-MM-dd') : String(data[i][15]).slice(0, 10)) : '',
       resultMemo: data[i][16] || '',
-      linkCandidates: (function (t) { if (!t) return []; try { const a = JSON.parse(String(t)); return Array.isArray(a) ? a : []; } catch (e) { return []; } })(data[i][18])
+      linkCandidates: (function (t) { if (!t) return []; try { const a = JSON.parse(String(t)); return Array.isArray(a) ? a : []; } catch (e) { return []; } })(data[i][18]),
+      // [2026-12-23 차례 2] 창구 「자문 의뢰」 — 방번호·의뢰방식(검토 뒤/먼저 방문)·착수금·입금상태
+      pid: data[i][19] || '', askMode: data[i][20] || '', deposit: data[i][21] || '', payState: data[i][22] || ''
     });
   }
 
@@ -11814,7 +11822,7 @@ function booking_clearCaseLink_(caseId) {
 //  ④ 매일 밤 연결 후보를 시트에 적어 대시보드·예약관리가 0원으로 보인다. 예약 줄은 지우지 않는다(화면이 줄 번호로 예약을 찾기 때문).
 //  시트 칸(1부터): 15 결과 · 16 결과일 · 17 결과메모 · 18 연결제외사건ID(쉼표) · 19 연결후보(JSON, 밤 점검이 씀)
 // =========================================================
-const BOOKING_EXTRA_HEADERS_ = ['결과', '결과일', '결과메모', '연결제외사건ID', '연결후보'];
+const BOOKING_EXTRA_HEADERS_ = ['결과', '결과일', '결과메모', '연결제외사건ID', '연결후보', '방번호', '의뢰방식', '착수금', '입금상태']; // [2026-12-23 차례 2] 창구 「자문 의뢰」 칸 넷(20~23번째 — EumAsk.js)
 const BOOKING_RESULTS_ = ['상담완료', '사건접수', '노쇼', '고객취소', '사무소취소', '일정변경'];
 const BOOKING_MATCH_BEFORE_DAYS_ = 30;   // 예약일 30일 전에 만든 사건부터
 const BOOKING_MATCH_AFTER_DAYS_ = 180;   // 예약일 180일 뒤에 만든 사건까지 후보로 본다

@@ -18,7 +18,7 @@ var EUM_DH_ = ['표', 'pid', '만든때', '만료때', '기기', '생일확인�
 var EUM_CFG_PROP_ = 'EUM_CFG', EUM_QUICK_PROP_ = 'EUM_QUICK';
 var EUM_HOLD_FOLDER_ = '이음챗 받은 자리', EUM_LOOSE_FOLDER_ = '이음챗';
 var EUM_MAX_TEXT_ = 2000, EUM_MAX_B64_ = 14 * 1024 * 1024; // 글 2,000자 · 파일 한 개 약 10MB
-var EUM_OK_EXT_ = /\.(jpe?g|png|gif|webp|heic|heif|bmp|tiff?|pdf|hwpx?|docx?|xlsx?|pptx?|txt|csv|zip)$/i;
+var EUM_OK_EXT_ = /\.(jpe?g|png|gif|webp|heic|heif|bmp|tiff?|pdf|hwpx?|docx?|xlsx?|pptx?|txt|csv|zip|webm|m4a|mp3|ogg|wav|aac)$/i; // [2026-12-23] 녹음(자문 의뢰 「말로 남기기」)
 
 function eumCfg_() {
   var o = {}; try { o = JSON.parse(PropertiesService.getScriptProperties().getProperty(EUM_CFG_PROP_) || '{}') || {}; } catch (e) { o = {}; }
@@ -233,6 +233,9 @@ function eumApi_(body) {
     if (a === 'eum_sign_get') return eumSignGet_(au, body);
     if (a === 'eum_sign_put') return eumSignPut_(au, body);
     if (a === 'eum_sign_done') return eumSignDone_(au, body);
+    // [2026-12-23 차례 2] netax.kr 창구 「자문 의뢰」(EumAsk.js)
+    if (a === 'eum_ask_info') return eumAskInfo_(au);
+    if (a === 'eum_ask') return eumAsk_(au, body);
     return { ok: false, message: '알 수 없는 요청입니다.' };
   } catch (e) {
     try { console.error('이음챗: ' + (e && e.message || e)); } catch (e2) {}
@@ -593,9 +596,11 @@ function eumUpload_(au, b) {
   if (eumDayBump_('ul', au.pid) > 150) return { ok: false, message: '오늘은 더 보낼 수 없습니다. 내일 다시 보내 주세요.' };
   var rr = eumRoom_(au.pid); if (!rr) return { ok: false, auth: false, message: '다시 확인이 필요합니다.' };
   var own = eumCasesOf_(rr.room.고객ID).own, hold = own.length > 1;
+  var askUp = Number(b.ask) === 1; // [2026-12-23 차례 2] 자문 의뢰와 함께 보낸 자료 — 사건에 잇지 않고 받은 자리에 둔다(입금 전엔 넥스가 읽지 않음)
+  if (askUp) { own = []; hold = true; }
   // [2026-12-03] 진행 사건이 없는 기장 거래처 고객이면 거래처 폴더(정기-기장대행)의 자료 받을 기간 폴더로 — 진행판에 받은 자료로 적음(BookkeepCal.js)
-  var bkT = null; if (!own.length && typeof bkcal_eumTarget_ === 'function') { try { bkT = bkcal_eumTarget_(rr.room.고객ID); } catch (e) { bkT = null; } }
-  if (!own.length && !bkT && typeof bke_eumTarget_ === 'function') { try { bkT = bke_eumTarget_(rr.room, name); } catch (e) { bkT = null; } } // [2026-12-08] 방의 주인이 기장 거래처 「관계자」면 그 거래처 기간 폴더로
+  var bkT = null; if (!askUp && !own.length && typeof bkcal_eumTarget_ === 'function') { try { bkT = bkcal_eumTarget_(rr.room.고객ID); } catch (e) { bkT = null; } }
+  if (!askUp && !own.length && !bkT && typeof bke_eumTarget_ === 'function') { try { bkT = bke_eumTarget_(rr.room, name); } catch (e) { bkT = null; } } // [2026-12-08] 방의 주인이 기장 거래처 「관계자」면 그 거래처 기간 폴더로
   var folder = own.length === 1 && own[0].폴더ID ? eumCaseUploadFolder_(own[0]) : (bkT ? bkT.folder : eumLooseFolder_(rr.room, hold));
   var blob = Utilities.newBlob(Utilities.base64Decode(b64), String(b.mime || 'application/octet-stream'), name);
   var file = folder.createFile(blob), fid = file.getId();
@@ -603,7 +608,7 @@ function eumUpload_(au, b) {
   if (inCase) eumFiledToCase_(own[0], fid, name);
   if (bkT && typeof bkcal_eumMark_ === 'function') bkcal_eumMark_(bkT.key, name);
   if (bkT && typeof bke_fileIn_ === 'function') { try { bke_fileIn_(bkT, fid, name); } catch (e) {} } // [2026-12-08] 들어온 파일 저절로 처리 줄(종류 가르기·위하고 엑셀은 1분 틱이)
-  if (typeof bk_regQueue_ === 'function') { try { bk_regQueue_(rr.room.고객ID, fid, name); } catch (e) {} } // [2026-12-04 가] 기장 대장에 있는 고객이면 1분 틱이 사업자등록증·법인 등기부를 읽어 대장 빈칸을 잠정으로(Bookkeep.js)
+  if (!askUp && typeof bk_regQueue_ === 'function') { try { bk_regQueue_(rr.room.고객ID, fid, name); } catch (e) {} } // [2026-12-04 가] 기장 대장에 있는 고객이면 1분 틱이 사업자등록증·법인 등기부를 읽어 대장 빈칸을 잠정으로(Bookkeep.js)
   var batch = String(b.batch || '').slice(0, 24);
   var out = withLockStrict_(15000, function () {
     var x = eumRoom_(au.pid); if (!x) throw new Error('방 없음');
@@ -909,7 +914,7 @@ function eumCaseSync_(all, M, onlyPid) {
   eumRows_(EUM_R_, EUM_RH_).rows.forEach(function (r) {
     if ((onlyPid && r.pid !== onlyPid) || !r.고객ID) return;
     var own = eumCasesOf_(r.고객ID, all).own; if (own.length !== 1 || !own[0].폴더ID) return;
-    var loose = M.rows.filter(function (m) { return m.pid === r.pid && m.누가 !== 's' && !String(m.사건ID || '') && !/^(amb|fast)/.test(String(m.표시 || '')) && !eumJson_(m.파일, []).some(function (f) { return f.hold; }); });
+    var loose = M.rows.filter(function (m) { return m.pid === r.pid && m.누가 !== 's' && !String(m.사건ID || '') && !/^(amb|fast|ask)/.test(String(m.표시 || '')) && !eumJson_(m.파일, []).some(function (f) { return f.hold; }); });
     if (!loose.length) return;
     var x = eumAdoptMsgs_(own[0], loose, '사건에 이음'); out.rooms++; out.msgs += x.tagged; out.moved += x.moved;
   });

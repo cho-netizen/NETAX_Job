@@ -125,7 +125,7 @@ function nfEumScan_(started, DEADLINE) {
   const props = PropertiesService.getScriptProperties(), raw = props.getProperty(NF_EUM_SEEN_PROP_);
   let seen = {}; try { seen = JSON.parse(raw || '{}') || {}; } catch (e) { seen = {}; }
   const now = Date.now(), from = now - NF_EUM_DAYS_ * 86400000, by = {};
-  const isText = function (m) { return m && m.누가 === 'c' && String(m.글 || '').trim() && !/^fast/.test(String(m.표시 || '')); };
+  const isText = function (m) { return m && m.누가 === 'c' && String(m.글 || '').trim() && !/^(fast|ask)/.test(String(m.표시 || '')); }; // [2026-12-23] ask = 창구 자문 의뢰 글(입금 전엔 넥스가 읽지 않음)
   if (raw === null) {
     M.rows.forEach(function (m) { if (isText(m) && Number(m.때) >= from) seen[m.mid] = Number(m.때); });
     props.setProperty(NF_EUM_SEEN_PROP_, JSON.stringify(seen));
