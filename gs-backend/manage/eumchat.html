@@ -530,7 +530,7 @@
     if (!room){
       if (EC_.pid) ecCloseRoom_();
       // [2026-12-22 왼쪽 위아래] 세무사님 「사건이 없거나 이음챗이 없으면 그 창을 최소한으로 하여 1줄로 왜 없는지 알려주면」 — 알림 대신 아래 칸 회색 한 줄
-      if (typeof window.nxSplitEumNone_ === 'function' && window.nxSplitEumNone_(ecWhyNoRoom_(cid))) return;
+      if (typeof window.nxSplitEumNone_ === 'function' && window.nxSplitEumNone_(ecWhyNoRoom_(cid), cid)) return;
       showToast('이 사건 고객은 이음챗 방이 없습니다 — 넥스 대화만 바꿨습니다.', 'info'); return;
     }
     if (typeof window.nxSplitEumOk_ === 'function') window.nxSplitEumOk_();
@@ -557,17 +557,89 @@
   window.ecWhyNoCase_ = function(){
     var d = EC_.data; if (!d || !d.room) return '';
     var nm = d.room.name || '이 분';
-    return d.room.isNew ? '「' + nm + '」 방은 고객관리와 이어지지 않은 새 문의 방입니다 — 방 위 「사건 만들기」로 이을 수 있습니다'
-      : '「' + nm + '」 님은 맡은 사건이 없습니다(진행·보류·완료 없음 — 취소만 있는 경우 포함) — 방 위 「사건 만들기」로 만들 수 있습니다';
+    return d.room.isNew ? '「' + nm + '」 방은 고객관리와 이어지지 않은 새 문의 방입니다'
+      : '「' + nm + '」 님은 맡은 사건이 없습니다(진행·보류·완료 없음 — 취소만 있는 경우 포함)';
+  };
+  // [2026-12-22] 세무사님 「사건과 이음챗중 하나만 있을때, 없는 사건이나 없는 이음쳇을 자동이나 쉽게 채우는 방안은?」 → 「권커푸배」
+  //   한 줄 띠(위 칸 「사건 없음」·아래 칸 「이음챗 없음」) 안에 곧바로 채우는 단추 — script.html nxSplitLayout_가 그린다.
+  //   번호·이름이 둘 다 같은 새 문의 방은 서버 5분 틱이 저절로 잇는다(EumChat.js eumNameAutoLink_), 이름만 같으면 여기 단추로.
+  function ecTwinOf_(cid){
+    var cl = typeof window.nxAiCaseClient_ === 'function' ? window.nxAiCaseClient_(cid) : '';
+    var nm = typeof window.nxAiCaseClientName_ === 'function' ? window.nxAiCaseClientName_(cid).replace(/\s*님$/, '') : '';
+    var twin = nm ? (EC_.rooms || []).filter(function(r){ return r.isNew && String(r.name || '').replace(/\s+/g, '') === nm.replace(/\s+/g, ''); })[0] : null;
+    return { cl: cl, nm: nm, twin: twin };
+  }
+  function ecTwinJoin_(cid){
+    var x = ecTwinOf_(cid); if (!x.twin || !x.cl) return;
+    nxConfirm_('새 문의 방 「' + x.twin.name + '」을 고객관리 「' + x.nm + '」 님 방으로 잇습니다 — 그 방 휴대폰 번호가 그분 전화번호에 더해지고, 사건 없이 받아 둔 글·파일은 이 사건으로 옮겨집니다.\n같은 이름의 다른 분이면 그만두세요.', '방 잇기').then(function(ok){
+      if (!ok) return;
+      ecAdm_('link', { pid: x.twin.pid, mode: 'same', clientId: x.cl }).then(function(r){
+        var p2 = (r && r.pid) || x.twin.pid;
+        return ecAdm_('adopt', { pid: p2, caseId: cid }).catch(function(){ return { moved: 0 }; }).then(function(r2){
+          var mv = Number((r2 && r2.moved) || 0);
+          showToast('「' + x.nm + '」 님 방으로 이었습니다' + (mv ? ' — 파일 ' + mv + '개를 「제출자료」로 옮김' : '') + '.', 'success');
+          if (typeof window.nxSplitEumOk_ === 'function') window.nxSplitEumOk_();
+          return ecLoadRooms_(true).then(function(){ window.ecShowCase_(cid); });
+        });
+      }).catch(function(e){ showToast(nxErrText_(e), 'error'); });
+    });
+  }
+  function ecOpenForCase_(cid){
+    var x = ecTwinOf_(cid); if (!x.cl) { showToast('이 사건 고객을 아직 읽지 못했습니다 — 잠시 뒤 다시 누르세요.', 'warning'); return; }
+    nxConfirm_('「' + x.nm + '」 님 이음챗 방을 열고, 고객관리 휴대폰 번호로 들어오시라는 안내 문자를 보냅니다(밤 9시~아침 8시면 아침에).', '대화방 생성').then(function(ok){
+      if (!ok) return;
+      ecAdm_('open', { clientId: x.cl }).then(function(r){
+        if (r && r.needPhone){ // 번호가 없으면 이름을 채운 「방 생성」 창 — 번호만 적으시면 됨
+          if (typeof window.nxSplitEumOk_ === 'function') window.nxSplitEumOk_();
+          showToast((r.name || x.nm) + ' 님은 고객관리에 휴대폰 번호가 없습니다 — 번호를 적어 여세요.', 'warning');
+          ecShowOpen_({ clientId: x.cl, name: r.name || x.nm }); return;
+        }
+        if (!r || !r.pid){ showToast((r && r.error) || '대화방을 열지 못했습니다.', 'error'); return; }
+        showToast((r.existed ? (r.name || x.nm) + ' 님 대화방이 이미 있습니다.' : (r.name || x.nm) + ' 님 대화방을 열었습니다.') + nxEumInvTxt_(r), r.invite === 'fail' ? 'warning' : 'success');
+        if (typeof window.nxSplitEumOk_ === 'function') window.nxSplitEumOk_();
+        return ecLoadRooms_(true).then(function(){ window.ecShowCase_(cid); });
+      }).catch(function(e){ showToast(nxErrText_(e), 'error'); });
+    });
+  }
+  window.ecNoRoomActs_ = function(cid){
+    cid = String(cid || ''); if (!cid) return [];
+    var x = ecTwinOf_(cid); if (!x.cl) return [];
+    if (x.twin) return [{ t: '「' + x.twin.name + '」 방과 잇기', fn: function(){ ecTwinJoin_(cid); } }];
+    return [{ t: '대화방 생성', fn: function(){ ecOpenForCase_(cid); } }];
+  };
+  // ㉢ 고객 글에서 세목 낱말만 짐작해 「사건 만들기」 창 세목을 미리 고름(GAS·0원) — 맞는지는 세무사님이 보고 고르심
+  var EC_SEMOK_GUESS_ = [['transfer', /양도|매도|팔았|팔려|팔고|매매|분양권|입주권|비과세/g], ['gift', /증여|물려|넘겨\s*주/g], ['inheritance', /상속|돌아가|사망|유산|별세/g],
+    ['objection', /불복|경정|이의신청|심판청구|고지서|추징/g], ['vat', /부가세|부가가치/g], ['income', /종합소득|종소세/g], ['corp', /법인세/g], ['jong', /종부세|종합부동산/g]];
+  function ecGuessSemok_(){
+    var txt = ((EC_.data && EC_.data.list) || []).filter(function(m){ return m.who === 'c' && m.text; }).map(function(m){ return m.text; }).join('\n');
+    if (!txt) return '';
+    var best = '', bn = 0, tie = false;
+    EC_SEMOK_GUESS_.forEach(function(g){ var n = (txt.match(g[1]) || []).length; if (n > bn){ best = g[0]; bn = n; tie = false; } else if (n && n === bn) tie = true; });
+    return tie ? '' : best;
+  }
+  window.ecNoCaseActs_ = function(){
+    if (!EC_.pid || !EC_.data || !EC_.data.room || EC_.data.room.pid !== EC_.pid) return [];
+    var rm = EC_.data.room, acts = [];
+    if (rm.isNew && (rm.cands || []).some(function(c){ return c.cases && c.cases.length; })) acts.push({ t: '이을 사건 보기', fn: function(){ if (EC_.sheet !== 'case') ecShowNewCase_(); } }); // ④ 같은 이름·번호 고객의 사건 — 창 맨 위에 「이 사건으로 잇기」
+    return acts.concat([{ t: '사건 만들기', fn: function(){
+      if (EC_.sheet === 'case') return;
+      ecShowNewCase_();
+      var g = ecGuessSemok_(), sem = ecEl_('ecNcSemok');
+      if (g && sem && WORK_SEMOK_LABELS[g] && sem.querySelector('option[value="' + g + '"]')){
+        sem.value = g; sem.dispatchEvent(new Event('change'));
+        var lab = sem.closest('.row'); if (lab && !ecEl_('ecNcGuess')) lab.insertAdjacentHTML('afterend', '<div class="ec-meta" id="ecNcGuess" style="margin:2px 0 4px">고객 글에서 짐작한 세목입니다 — 맞는지 보고 고르세요.</div>');
+      }
+    } }]);
   };
   // 사건 고객의 방이 없는 까닭(아래 칸 회색 한 줄) — 그분 방이 없으면 아직 안 들어오셨거나, 고객관리와 안 이어진 같은 이름 새 문의 방으로 따로 있다
   function ecWhyNoRoom_(cid){
     var cl = typeof window.nxAiCaseClient_ === 'function' ? window.nxAiCaseClient_(cid) : '';
-    var nm = String(cl || '').replace(/\s*님$/, '');
+    var nm = typeof window.nxAiCaseClientName_ === 'function' ? window.nxAiCaseClientName_(cid).replace(/\s*님$/, '') : '';
     var twin = nm ? (EC_.rooms || []).filter(function(r){ return r.isNew && String(r.name || '').replace(/\s+/g, '') === nm.replace(/\s+/g, ''); })[0] : null;
-    if (twin) return '이 사건 고객의 방이 고객관리와 안 이어진 같은 이름 새 문의 방(「' + twin.name + '」)으로 따로 있습니다 — 그 방 위 단추로 이으면 됩니다';
-    return '이 사건 고객은 이음챗 방이 없습니다 — 아직 들어오지 않으셨거나 휴대폰 번호가 없습니다(맨 위 「방 생성」으로 열 수 있음)';
+    if (twin) return '이 사건 고객의 방이 고객관리와 안 이어진 같은 이름 새 문의 방(「' + twin.name + '」)으로 따로 있습니다';
+    return '이 사건 고객은 이음챗 방이 없습니다 — 아직 방을 열지 않았습니다';
   }
+  window.ecWhyNoRoom_ = ecWhyNoRoom_;
   // 「방 삭제」는 대화방 「더보기」 안에 있어 고객 방이 열려 있을 때만 보인다(2026-12-17 맨 위 줄에서 옮김)
   function ecDropSync_(){ var b = ecEl_('ecDropBtn'); if (b) b.disabled = !(EC_.pid && EC_.data && EC_.data.room && EC_.data.room.pid === EC_.pid); }
   function ecDrawRoom_(){

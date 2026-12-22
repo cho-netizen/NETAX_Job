@@ -195,8 +195,11 @@
   body.nx-split #view-eumchat:has(.ec-wrap:not(.narrow):not(.list-hidden):not(.list-only)) #ecListFold{ right:8px; }
   .nx-band{ position:absolute; left:0; right:0; height:28px; z-index:31; display:flex; align-items:center; gap:8px; padding:0 12px; box-sizing:border-box; font-size:13px; line-height:1;
     cursor:pointer; white-space:nowrap; overflow:hidden; border:0; width:100%; text-align:left; font-family:inherit; }
-  .nx-band .bt{ overflow:hidden; text-overflow:ellipsis; min-width:0; flex:1 1 auto; }
+  .nx-band .bt{ overflow:hidden; text-overflow:ellipsis; min-width:0; flex:0 1 auto; } /* [12-22] 채우는 단추가 글 바로 뒤에 — 오른쪽 끝은 떠 있는 단추 자리 */
   .nx-band .bk{ flex:0 0 auto; font-weight:700; }
+  .nx-band .ba{ flex:0 0 auto; padding:2px 10px; border-radius:6px; background:var(--navy,#1f3a5f); color:#fff; font-size:12px; font-weight:600; cursor:pointer; }
+  .nx-band .ba:hover{ filter:brightness(1.15); }
+  html.nx-dark .nx-band .ba{ background:#3b5b8c; }
   .nx-band.mini{ background:#f6ecd0; color:#5a4210; border-top:1px solid #d9bd73; border-bottom:1px solid #d9bd73; }
   .nx-band.none{ background:#eceff3; color:#4b5563; border-top:1px solid #cfd5dd; border-bottom:1px solid #cfd5dd; }
   html.nx-dark .nx-band.mini{ background:#3a2f14; color:#f2dc9b; border-color:#6b5520; }

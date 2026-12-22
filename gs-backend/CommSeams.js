@@ -543,6 +543,8 @@ function commSeamList_() {
       if (String(eumNameAskTick_).indexOf('eumAdmLink_') !== -1) return '같은 이름만으로 저절로 이음 — 동명이인이 잘못 이어질 수 있음(세무사님 단추로만)';
       if (String(tg_handleUpdate_).indexOf('eumTgNameLink_') === -1 || String(tge_handleUpdate_).indexOf('eumTgNameLink_') === -1) return '넥스 봇·이음챗 봇이 「이 사건으로 잇기」 단추를 받지 않음';
       if (String(eumTgNameLink_).indexOf('eumAdmLink_') === -1) return '단추가 화면 「이 사건으로 잇기」와 다른 길로 잇는다';
+      if (typeof eumNameAutoLink_ !== 'function' || String(eumCaseTick_).indexOf('eumNameAutoLink_') === -1) return '번호·이름 둘 다 같은 새 문의 방을 저절로 잇지 않음(12-22 ㉠)';
+      if (String(eumNameAutoLink_).indexOf('c.both') === -1 || String(eumNameCands_).indexOf('byPhone && byName') === -1) return '번호·이름이 둘 다 같지 않은데도 저절로 이음 — 동명이인이 잘못 이어질 수 있음';
       return '';
     } },
     // [2026-12-02] 세무사님 「받은 파일을 반영하여 검토하라고 했는데 뭘 이렇게 헤메고 있나?」 → 「철저히 분석하여 조치하라 … 관련된 파일이 들어오면 자동으로 넥스가 검토를 이어서 하고 결과를 텔레그람으로 보고」

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-22 09:44 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-22 11:13 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -518,8 +518,11 @@
   body.nx-split #view-eumchat:has(.ec-wrap:not(.narrow):not(.list-hidden):not(.list-only)) #ecListFold{ right:8px; }
   .nx-band{ position:absolute; left:0; right:0; height:28px; z-index:31; display:flex; align-items:center; gap:8px; padding:0 12px; box-sizing:border-box; font-size:13px; line-height:1;
     cursor:pointer; white-space:nowrap; overflow:hidden; border:0; width:100%; text-align:left; font-family:inherit; }
-  .nx-band .bt{ overflow:hidden; text-overflow:ellipsis; min-width:0; flex:1 1 auto; }
+  .nx-band .bt{ overflow:hidden; text-overflow:ellipsis; min-width:0; flex:0 1 auto; } /* [12-22] 채우는 단추가 글 바로 뒤에 — 오른쪽 끝은 떠 있는 단추 자리 */
   .nx-band .bk{ flex:0 0 auto; font-weight:700; }
+  .nx-band .ba{ flex:0 0 auto; padding:2px 10px; border-radius:6px; background:var(--navy,#1f3a5f); color:#fff; font-size:12px; font-weight:600; cursor:pointer; }
+  .nx-band .ba:hover{ filter:brightness(1.15); }
+  html.nx-dark .nx-band .ba{ background:#3b5b8c; }
   .nx-band.mini{ background:#f6ecd0; color:#5a4210; border-top:1px solid #d9bd73; border-bottom:1px solid #d9bd73; }
   .nx-band.none{ background:#eceff3; color:#4b5563; border-top:1px solid #cfd5dd; border-bottom:1px solid #cfd5dd; }
   html.nx-dark .nx-band.mini{ background:#3a2f14; color:#f2dc9b; border-color:#6b5520; }
@@ -69562,7 +69565,7 @@ function bizAdjCalc(i) {
     if (!room){
       if (EC_.pid) ecCloseRoom_();
       // [2026-12-22 왼쪽 위아래] 세무사님 「사건이 없거나 이음챗이 없으면 그 창을 최소한으로 하여 1줄로 왜 없는지 알려주면」 — 알림 대신 아래 칸 회색 한 줄
-      if (typeof window.nxSplitEumNone_ === 'function' && window.nxSplitEumNone_(ecWhyNoRoom_(cid))) return;
+      if (typeof window.nxSplitEumNone_ === 'function' && window.nxSplitEumNone_(ecWhyNoRoom_(cid), cid)) return;
       showToast('이 사건 고객은 이음챗 방이 없습니다 — 넥스 대화만 바꿨습니다.', 'info'); return;
     }
     if (typeof window.nxSplitEumOk_ === 'function') window.nxSplitEumOk_();
@@ -69589,17 +69592,89 @@ function bizAdjCalc(i) {
   window.ecWhyNoCase_ = function(){
     var d = EC_.data; if (!d || !d.room) return '';
     var nm = d.room.name || '이 분';
-    return d.room.isNew ? '「' + nm + '」 방은 고객관리와 이어지지 않은 새 문의 방입니다 — 방 위 「사건 만들기」로 이을 수 있습니다'
-      : '「' + nm + '」 님은 맡은 사건이 없습니다(진행·보류·완료 없음 — 취소만 있는 경우 포함) — 방 위 「사건 만들기」로 만들 수 있습니다';
+    return d.room.isNew ? '「' + nm + '」 방은 고객관리와 이어지지 않은 새 문의 방입니다'
+      : '「' + nm + '」 님은 맡은 사건이 없습니다(진행·보류·완료 없음 — 취소만 있는 경우 포함)';
+  };
+  // [2026-12-22] 세무사님 「사건과 이음챗중 하나만 있을때, 없는 사건이나 없는 이음쳇을 자동이나 쉽게 채우는 방안은?」 → 「권커푸배」
+  //   한 줄 띠(위 칸 「사건 없음」·아래 칸 「이음챗 없음」) 안에 곧바로 채우는 단추 — script.html nxSplitLayout_가 그린다.
+  //   번호·이름이 둘 다 같은 새 문의 방은 서버 5분 틱이 저절로 잇는다(EumChat.js eumNameAutoLink_), 이름만 같으면 여기 단추로.
+  function ecTwinOf_(cid){
+    var cl = typeof window.nxAiCaseClient_ === 'function' ? window.nxAiCaseClient_(cid) : '';
+    var nm = typeof window.nxAiCaseClientName_ === 'function' ? window.nxAiCaseClientName_(cid).replace(/\s*님$/, '') : '';
+    var twin = nm ? (EC_.rooms || []).filter(function(r){ return r.isNew && String(r.name || '').replace(/\s+/g, '') === nm.replace(/\s+/g, ''); })[0] : null;
+    return { cl: cl, nm: nm, twin: twin };
+  }
+  function ecTwinJoin_(cid){
+    var x = ecTwinOf_(cid); if (!x.twin || !x.cl) return;
+    nxConfirm_('새 문의 방 「' + x.twin.name + '」을 고객관리 「' + x.nm + '」 님 방으로 잇습니다 — 그 방 휴대폰 번호가 그분 전화번호에 더해지고, 사건 없이 받아 둔 글·파일은 이 사건으로 옮겨집니다.\n같은 이름의 다른 분이면 그만두세요.', '방 잇기').then(function(ok){
+      if (!ok) return;
+      ecAdm_('link', { pid: x.twin.pid, mode: 'same', clientId: x.cl }).then(function(r){
+        var p2 = (r && r.pid) || x.twin.pid;
+        return ecAdm_('adopt', { pid: p2, caseId: cid }).catch(function(){ return { moved: 0 }; }).then(function(r2){
+          var mv = Number((r2 && r2.moved) || 0);
+          showToast('「' + x.nm + '」 님 방으로 이었습니다' + (mv ? ' — 파일 ' + mv + '개를 「제출자료」로 옮김' : '') + '.', 'success');
+          if (typeof window.nxSplitEumOk_ === 'function') window.nxSplitEumOk_();
+          return ecLoadRooms_(true).then(function(){ window.ecShowCase_(cid); });
+        });
+      }).catch(function(e){ showToast(nxErrText_(e), 'error'); });
+    });
+  }
+  function ecOpenForCase_(cid){
+    var x = ecTwinOf_(cid); if (!x.cl) { showToast('이 사건 고객을 아직 읽지 못했습니다 — 잠시 뒤 다시 누르세요.', 'warning'); return; }
+    nxConfirm_('「' + x.nm + '」 님 이음챗 방을 열고, 고객관리 휴대폰 번호로 들어오시라는 안내 문자를 보냅니다(밤 9시~아침 8시면 아침에).', '대화방 생성').then(function(ok){
+      if (!ok) return;
+      ecAdm_('open', { clientId: x.cl }).then(function(r){
+        if (r && r.needPhone){ // 번호가 없으면 이름을 채운 「방 생성」 창 — 번호만 적으시면 됨
+          if (typeof window.nxSplitEumOk_ === 'function') window.nxSplitEumOk_();
+          showToast((r.name || x.nm) + ' 님은 고객관리에 휴대폰 번호가 없습니다 — 번호를 적어 여세요.', 'warning');
+          ecShowOpen_({ clientId: x.cl, name: r.name || x.nm }); return;
+        }
+        if (!r || !r.pid){ showToast((r && r.error) || '대화방을 열지 못했습니다.', 'error'); return; }
+        showToast((r.existed ? (r.name || x.nm) + ' 님 대화방이 이미 있습니다.' : (r.name || x.nm) + ' 님 대화방을 열었습니다.') + nxEumInvTxt_(r), r.invite === 'fail' ? 'warning' : 'success');
+        if (typeof window.nxSplitEumOk_ === 'function') window.nxSplitEumOk_();
+        return ecLoadRooms_(true).then(function(){ window.ecShowCase_(cid); });
+      }).catch(function(e){ showToast(nxErrText_(e), 'error'); });
+    });
+  }
+  window.ecNoRoomActs_ = function(cid){
+    cid = String(cid || ''); if (!cid) return [];
+    var x = ecTwinOf_(cid); if (!x.cl) return [];
+    if (x.twin) return [{ t: '「' + x.twin.name + '」 방과 잇기', fn: function(){ ecTwinJoin_(cid); } }];
+    return [{ t: '대화방 생성', fn: function(){ ecOpenForCase_(cid); } }];
+  };
+  // ㉢ 고객 글에서 세목 낱말만 짐작해 「사건 만들기」 창 세목을 미리 고름(GAS·0원) — 맞는지는 세무사님이 보고 고르심
+  var EC_SEMOK_GUESS_ = [['transfer', /양도|매도|팔았|팔려|팔고|매매|분양권|입주권|비과세/g], ['gift', /증여|물려|넘겨\s*주/g], ['inheritance', /상속|돌아가|사망|유산|별세/g],
+    ['objection', /불복|경정|이의신청|심판청구|고지서|추징/g], ['vat', /부가세|부가가치/g], ['income', /종합소득|종소세/g], ['corp', /법인세/g], ['jong', /종부세|종합부동산/g]];
+  function ecGuessSemok_(){
+    var txt = ((EC_.data && EC_.data.list) || []).filter(function(m){ return m.who === 'c' && m.text; }).map(function(m){ return m.text; }).join('\n');
+    if (!txt) return '';
+    var best = '', bn = 0, tie = false;
+    EC_SEMOK_GUESS_.forEach(function(g){ var n = (txt.match(g[1]) || []).length; if (n > bn){ best = g[0]; bn = n; tie = false; } else if (n && n === bn) tie = true; });
+    return tie ? '' : best;
+  }
+  window.ecNoCaseActs_ = function(){
+    if (!EC_.pid || !EC_.data || !EC_.data.room || EC_.data.room.pid !== EC_.pid) return [];
+    var rm = EC_.data.room, acts = [];
+    if (rm.isNew && (rm.cands || []).some(function(c){ return c.cases && c.cases.length; })) acts.push({ t: '이을 사건 보기', fn: function(){ if (EC_.sheet !== 'case') ecShowNewCase_(); } }); // ④ 같은 이름·번호 고객의 사건 — 창 맨 위에 「이 사건으로 잇기」
+    return acts.concat([{ t: '사건 만들기', fn: function(){
+      if (EC_.sheet === 'case') return;
+      ecShowNewCase_();
+      var g = ecGuessSemok_(), sem = ecEl_('ecNcSemok');
+      if (g && sem && WORK_SEMOK_LABELS[g] && sem.querySelector('option[value="' + g + '"]')){
+        sem.value = g; sem.dispatchEvent(new Event('change'));
+        var lab = sem.closest('.row'); if (lab && !ecEl_('ecNcGuess')) lab.insertAdjacentHTML('afterend', '<div class="ec-meta" id="ecNcGuess" style="margin:2px 0 4px">고객 글에서 짐작한 세목입니다 — 맞는지 보고 고르세요.</div>');
+      }
+    } }]);
   };
   // 사건 고객의 방이 없는 까닭(아래 칸 회색 한 줄) — 그분 방이 없으면 아직 안 들어오셨거나, 고객관리와 안 이어진 같은 이름 새 문의 방으로 따로 있다
   function ecWhyNoRoom_(cid){
     var cl = typeof window.nxAiCaseClient_ === 'function' ? window.nxAiCaseClient_(cid) : '';
-    var nm = String(cl || '').replace(/\s*님$/, '');
+    var nm = typeof window.nxAiCaseClientName_ === 'function' ? window.nxAiCaseClientName_(cid).replace(/\s*님$/, '') : '';
     var twin = nm ? (EC_.rooms || []).filter(function(r){ return r.isNew && String(r.name || '').replace(/\s+/g, '') === nm.replace(/\s+/g, ''); })[0] : null;
-    if (twin) return '이 사건 고객의 방이 고객관리와 안 이어진 같은 이름 새 문의 방(「' + twin.name + '」)으로 따로 있습니다 — 그 방 위 단추로 이으면 됩니다';
-    return '이 사건 고객은 이음챗 방이 없습니다 — 아직 들어오지 않으셨거나 휴대폰 번호가 없습니다(맨 위 「방 생성」으로 열 수 있음)';
+    if (twin) return '이 사건 고객의 방이 고객관리와 안 이어진 같은 이름 새 문의 방(「' + twin.name + '」)으로 따로 있습니다';
+    return '이 사건 고객은 이음챗 방이 없습니다 — 아직 방을 열지 않았습니다';
   }
+  window.ecWhyNoRoom_ = ecWhyNoRoom_;
   // 「방 삭제」는 대화방 「더보기」 안에 있어 고객 방이 열려 있을 때만 보인다(2026-12-17 맨 위 줄에서 옮김)
   function ecDropSync_(){ var b = ecEl_('ecDropBtn'); if (b) b.disabled = !(EC_.pid && EC_.data && EC_.data.room && EC_.data.room.pid === EC_.pid); }
   function ecDrawRoom_(){
@@ -76088,6 +76163,12 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       .map(function(c){ return { id: String(c.id), name: String(c.사건명 || c.고객명 || ''), kind: st(c) === '보류' ? 'hold' : 'done' }; });
   };
   // 사건의 주 고객 — 넥스에서 보류·완료 사건을 고르셨을 때 이음챗이 그분 방을 찾는 데 쓴다
+  // [2026-12-22] 그 사건 고객 이름(이음챗 「같은 이름 새 문의 방」 찾기용 — 예전엔 고객ID를 이름처럼 견줘 한 번도 안 맞았음)
+  window.nxAiCaseClientName_ = function(caseId){
+    if (!nxAiCaseCache){ nxAiCasesNeed_(); return ''; }
+    var c = nxAiCaseCache.filter(function(x){ return String(x.id) === String(caseId); })[0];
+    return c ? String(c.고객명 || c.납세자 || '').replace(/\(.*$/, '').trim() : '';
+  };
   window.nxAiCaseClient_ = function(caseId){
     if (!nxAiCaseCache){ nxAiCasesNeed_(); return ''; }
     var c = nxAiCaseCache.filter(function(x){ return String(x.id) === String(caseId); })[0];
@@ -86853,21 +86934,35 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     var tb = document.getElementById('nxTopBand'), eb = document.getElementById('nxEumBand');
     if (tb){
       tb.className = 'nx-band ' + (NX_SPLIT_.topNone ? 'none' : 'mini');
-      tb.innerHTML = NX_SPLIT_.topNone ? '<span class="bk">사건 없음</span><span class="bt">' + escapeHtml(NX_SPLIT_.topNone) + ' · 누르면 사건 목록</span>'
+      NX_SPLIT_.topActs = NX_SPLIT_.topNone && typeof window.ecNoCaseActs_ === 'function' ? (window.ecNoCaseActs_() || []) : [];
+      tb.innerHTML = NX_SPLIT_.topNone ? '<span class="bk">사건 없음</span><span class="bt">' + escapeHtml(NX_SPLIT_.topNone) + ' · 누르면 사건 목록</span>' + nxSplitActsHtml_(NX_SPLIT_.topActs)
         : '<span class="bk">▾ ' + escapeHtml(window._currentViewLabel || '위 칸') + '</span><span class="bt">줄여 둠 — 누르면 펼칩니다</span>';
       tb.title = NX_SPLIT_.topNone ? NX_SPLIT_.topNone : '위 칸 펼치기';
     }
     if (eb){
       var un = 0; try { (EC_.rooms || []).forEach(function(r){ un += Number(r.unread || 0); }); } catch (e) {}
       eb.className = 'nx-band ' + (NX_SPLIT_.eumNone ? 'none' : 'mini');
-      eb.innerHTML = NX_SPLIT_.eumNone ? '<span class="bk">이음챗 없음</span><span class="bt">' + escapeHtml(NX_SPLIT_.eumNone) + ' · 누르면 이음챗 고객 목록</span>'
+      if (NX_SPLIT_.eumNone && NX_SPLIT_.eumNoneCase && typeof window.ecWhyNoRoom_ === 'function') NX_SPLIT_.eumNone = window.ecWhyNoRoom_(NX_SPLIT_.eumNoneCase) || NX_SPLIT_.eumNone; // 방 목록이 늦게 와도 까닭 글을 다시 맞춤
+      NX_SPLIT_.eumActs = NX_SPLIT_.eumNone && NX_SPLIT_.eumNoneCase && typeof window.ecNoRoomActs_ === 'function' ? (window.ecNoRoomActs_(NX_SPLIT_.eumNoneCase) || []) : [];
+      eb.innerHTML = NX_SPLIT_.eumNone ? '<span class="bk">이음챗 없음</span><span class="bt">' + escapeHtml(NX_SPLIT_.eumNone) + ' · 누르면 이음챗 고객 목록</span>' + nxSplitActsHtml_(NX_SPLIT_.eumActs)
         : '<span class="bk">▴ 💬 이음챗</span><span class="bt">줄여 둠' + (un ? ' · 안 읽은 고객 글 ' + un : '') + ' — 누르면 펼칩니다</span>';
       eb.title = NX_SPLIT_.eumNone ? NX_SPLIT_.eumNone : '이음챗 펼치기';
     }
   }
+  // [2026-12-22] 세무사님 「사건과 이음챗중 하나만 있을때, 없는 사건이나 없는 이음쳇을 자동이나 쉽게 채우는 방안은?」 → 「권커푸배」
+  //   회색 한 줄 안에 곧바로 채우는 단추(이음챗 쪽이 정함 — eumchat.html ecNoRoomActs_·ecNoCaseActs_). 띠 자체를 누르면 지금처럼 목록.
+  function nxSplitActsHtml_(acts){
+    return (acts || []).map(function(a, i){ return '<span class="ba" role="button" tabindex="0" data-act="' + i + '">' + escapeHtml(a.t) + '</span>'; }).join('');
+  }
+  function nxSplitActRun_(e, acts){
+    var a = e.target && e.target.closest ? e.target.closest('[data-act]') : null; if (!a) return false;
+    e.preventDefault(); e.stopPropagation();
+    var f = (acts || [])[Number(a.getAttribute('data-act'))]; if (f && typeof f.fn === 'function') f.fn();
+    return true;
+  }
   window.nxSplitLayout_ = nxSplitLayout_;
   // 이음챗(eumchat.html)이 「이 사건은 방이 없다」를 알릴 때 — 아래 칸 회색 한 줄(까닭)
-  window.nxSplitEumNone_ = function(why){ if (!NX_SPLIT_.on) return false; NX_SPLIT_.eumNone = String(why || '이 사건 고객은 이음챗 방이 없습니다'); nxSplitLayout_(); return true; };
+  window.nxSplitEumNone_ = function(why, cid){ if (!NX_SPLIT_.on) return false; NX_SPLIT_.eumNoneCase = String(cid || ''); NX_SPLIT_.eumNone = String(why || '이 사건 고객은 이음챗 방이 없습니다'); nxSplitLayout_(); return true; };
   window.nxSplitEumOk_ = function(){ if (NX_SPLIT_.eumNone){ NX_SPLIT_.eumNone = ''; nxSplitLayout_(); } };
   // 사건 목록 카드로 — ㉠ 넥스·이음챗 어디서 고르든 위 칸은 그 사건의 사건 목록 카드만
   function nxSplitShowCaseCard_(cid){
@@ -86951,7 +87046,8 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       bar.addEventListener('pointermove', move); bar.addEventListener('pointerup', up); bar.addEventListener('pointercancel', up);
     });
     bar.addEventListener('dblclick', function(){ if (NX_SPLIT_.topNone || NX_SPLIT_.eumNone) return; NX_SPLIT_.min = ''; NX_SPLIT_.ratio = 0.4; try { localStorage.setItem('nxSplitRatio', '0.4'); } catch (x) {} nxSplitLayout_(); });
-    if (tb) tb.addEventListener('click', function(){
+    if (tb) tb.addEventListener('click', function(e){
+      if (nxSplitActRun_(e, NX_SPLIT_.topActs)) return;
       if (NX_SPLIT_.topNone){ // 「사건 없음」 — 사건 목록을 연다(방은 그대로)
         NX_SPLIT_.topNone = '';
         try { if (typeof workSelectedCaseId !== 'undefined') workSelectedCaseId = null; } catch (x) {}
@@ -86961,7 +87057,8 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       } else if (NX_SPLIT_.min === 'top') NX_SPLIT_.min = '';
       nxSplitLayout_();
     });
-    if (eb) eb.addEventListener('click', function(){
+    if (eb) eb.addEventListener('click', function(e){
+      if (nxSplitActRun_(e, NX_SPLIT_.eumActs)) return;
       if (NX_SPLIT_.eumNone){ NX_SPLIT_.eumNone = ''; if (typeof window.ecShowList_ === 'function') window.ecShowList_(); }
       else if (NX_SPLIT_.min === 'eum') NX_SPLIT_.min = '';
       nxSplitLayout_();
