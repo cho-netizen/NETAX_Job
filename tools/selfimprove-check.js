@@ -80,7 +80,7 @@ ok(e.rows().filter(o => /^man:gasify:[NX]/.test(o.fp) && o.status === '닫음').
 // 7. 반영 뒤 7일 안 보이면 효과 확인(씨앗 손 줄은 밤 셈으로 안 바뀜)
 e.day('2026-12-13'); e.ctx.si_sync_(R({ requests: [{ id: 'R2611161717', text: '증여세', urgent: true, status: '접수' }] }));
 ok(byFp(e, errFp).status === '효과 확인' && byFp(e, errFp).confirmed === '2026-12-13', '7일 안 보임 → 효과 확인');
-ok(e.rows().filter(o => /^man:gasify:T/.test(o.fp) && o.status === '반영됨').length === 4, '손 줄은 반영됨 그대로(세무사님·Claude 확인)');
+ok(e.rows().filter(o => /^man:gasify:T/.test(o.fp) && o.status === '효과 확인').length === 4, '손 줄도 반영 7일 뒤 효과 확인(12-22 고리 고침 — 닫는 길)');
 // 8. 효과 확인 뒤 또 보이면 다시 생김
 e.day('2026-12-14'); e.ctx.si_sync_(R({ errors: [err('표가 없음 3')], requests: [{ id: 'R2611161717', text: '증여세', urgent: true, status: '접수' }] }));
 ok(byFp(e, errFp).status === '다시 생김' && /또 보임/.test(byFp(e, errFp).why), '다시 생김 ' + byFp(e, errFp).status);

@@ -35,6 +35,18 @@ function commSeamList_() {
       if (typeof brfNight_ === 'function' && String(brfNight_).indexOf('sv_briefLine_') === -1) return '아침 브리핑에 셀프혁신 줄이 없음';
       return '';
     } },
+    // [2026-12-22 고리 고침] 세무사님 「도대체 이렇게 개판이 된 것 원인이 뭔가」 → 「원인이 맞다」 → 「권커푸배」 — 고리 한 바퀴(재기→준비→승인→반영→효과 확인)가 멈추면 알고, 답 없는 카드를 다시 묻고, 반영된 고침을 장부가 알게
+    { 길: '셀프혁신 고리 한 바퀴 점검(단계별 마지막 돈 날 → 멈추면 장부 급함 1·아침 브리핑 맨 위·텔레그램 하루 한 통, [반영] 카드 3일 다시·7일 「답하실 것」, 반영 → 장부 번호 반영됨)', fn: function () {
+      if (typeof sv_loop_ !== 'function' || typeof si_markIds_ !== 'function') return '고리 점검 함수가 이 판에 없음';
+      var t = String(sv_tick_);
+      if (t.indexOf("'r:'") === -1 || t.indexOf("'f:'") === -1) return '답 없는 [반영] 카드를 다시 묻지 않음';
+      if (t.indexOf("'s:'") === -1) return '고리가 멈춰도 텔레그램으로 안 알림';
+      if (t.indexOf('si_markIds_') === -1) return '반영된 고침을 장부 번호로 잇지 않음';
+      if (String(sv_briefLine_).indexOf('sv_loop_') === -1) return '아침 브리핑에 고리 멈춤 줄이 없음';
+      if (SV_BEATS_.some(function (b) { return b.when === 'today' && !b.due; })) return '밤 일 셈에 끝날 시각이 없어 헛경보가 다시 남';
+      var lp = sv_loop_(); if (!lp || !lp.stages || lp.stages.length !== 5) return '고리 단계 다섯을 못 잼';
+      return '';
+    } },
     // [2026-12-03 셀프개선 장부] 세무사님 「셀프개선 항목을 효율적으로 관리하는 방안을 강구하라」 — 밤 보고서 → 장부(시트) 맞추기 → 커밋 [개선#S-] 반영됨 → 대시보드·설정 카드·아침 브리핑·PC 세션 시작
     { 길: '셀프개선 장부(밤 개선후보 보고서 → 장부 시트 맞추기 → 배포 기록 [개선#S-…] 반영됨 → 설정 「셀프개선 장부」 카드·대시보드 한 줄·아침 브리핑·PC 세션 시작 위 3줄)', fn: function () {
       if (typeof si_sync_ !== 'function' || typeof si_markShipped_ !== 'function' || typeof si_get_ !== 'function' || typeof si_set_ !== 'function') return '셀프개선 장부 함수가 이 판에 없음';
