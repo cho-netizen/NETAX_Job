@@ -241,7 +241,7 @@
     <!-- [2026-12-16] 세무사님 「<방 열기>를 <방 생성>으로 변경하고, <QR 보이기>를 <QR 생성>으로 변경하여 <방 생성>바로 우측에 배치하고, 새글확인버튼과 함께 3개의 버튼을 좌측정렬하라. <쓰임>버튼의 기능은 설정탭으로 보내라」 -->
     <button type="button" class="ghost-btn sm" id="ecOpenBtn" title="고객 대화방을 세무사님이 먼저 엽니다 — 고객은 홈페이지 「고객 창구」에서 같은 이름·번호로 본인 확인을 하면 이 방으로 들어옵니다">방생성</button>
     <!-- [2026-12-17] 세무사님 권장안 1·3 「맘에 든다」 「더보기 속에 넣어 놓으면 되지 않나?」 — 「방 삭제」는 지금 연 방 하나에 쓰는 단추라 맨 위 줄에서 빼어 대화방 「더보기」 안으로(ecDrawRoom_) -->
-    <button type="button" class="ghost-btn sm" id="ecQr" title="고객이 휴대폰으로 찍어 홈페이지(netax.kr)를 여는 그림 — 늘 같은 그림입니다">QR</button><button type="button" class="ghost-btn sm" id="ecWalk" title="예고 없이 오신 분을 바로 접수합니다 — 고객관리·대화방·예약 줄·착수금까지. 전화 주신 분께 착수금 안내 문자도 여기서">현장접수</button>   <!-- [2026-12-17] 세무사님 권장안 2 「맘에 든다」 — 만드는 것이 없어 「QR 생성」→「QR」 -->
+    <button type="button" class="ghost-btn sm" id="ecWalk" title="예고 없이 오신 분을 바로 접수합니다 — 고객관리·대화방·예약 줄·착수금까지. 전화 주신 분께 착수금 안내 문자도 여기서">현장접수</button>   <!-- [2026-12-17] 세무사님 권장안 2 「맘에 든다」 — 만드는 것이 없어 「QR 생성」→「QR」 -->
     <!-- [2026-12-17] 세무사님 「그럼 새로고침은 목록과는 관계없이 창내 기능이잖아」 — ↻는 맨 위 줄에서 빼어 대화방 「더보기」 안 「새로 고침」으로(ecDrawRoom_) -->
   </div>
   <div class="ec-wrap" id="ecWrap">
@@ -266,7 +266,6 @@
   var EC_SOLO_ = /^nxEum_/.test(window.name || ''); // [2026-12-17] 대화방 「새 창」으로 연 창 — 쓸모없는 단추·메뉴를 숨긴다(위 html.ec-solo)
   if (EC_SOLO_) document.documentElement.classList.add('ec-solo');
   var EC_ = { fsTok_: 0, rooms: [], pid: '', data: null, loaded: false, timer: null, busy: false, cases: null, drafts: {}, lightFails: 0, lightOffUntil: 0, waiting: false, mark: 0, ver: '', lastFull: 0, pend: {}, consultFolderId: '' };
-  var EC_QR_ = '1111111001011001101111111/1000001000110000001000001/1011101011111010101011101/1011101011011000001011101/1011101011000111001011101/1000001011010111001000001/1111111010101010101111111/0000000010111100000000000/1011111001101011101111100/0010010010010000100100010/1001111101000001111011011/0101010110111010011110001/0011001010000000011010111/1011010111001110110101010/1011011011100111011111011/1000010101001100101110001/1111001111101010111110100/0000000011000001100011000/1111111001111000101010111/1000001010010011100011001/1011101011110001111110101/1011101010001111011011111/1011101011100111100001101/1000001000101100101111001/1111111010101010011111111'; // https://netax.kr (25×25, 만들고 다시 읽어 확인한 칸)
   function ecEl_(id){ return document.getElementById(id); }
   function ecEsc_(s){ return escapeHtml(String(s == null ? '' : s)); }
   function ecAdm_(op, data, quiet){
@@ -365,7 +364,6 @@
     if (!EC_.loaded){
       EC_.loaded = true;
       ecEl_('ecOpenBtn').addEventListener('click', function(){ ecShowOpen_(); });
-      ecEl_('ecQr').addEventListener('click', ecShowQr_);
       ecEl_('ecWalk').addEventListener('click', function(){ if (EC_.sheet === 'walk') ecCloseSheet_(); else ecWalkSheet_(); });
       ecEl_('ecBack').addEventListener('click', function(){ ecEl_('ecWrap').classList.remove('open'); });
       (function(){ // [2026.12.03] 왼쪽 고객 목록 숨기기·다시 열기(이 기기에 기억)
@@ -1090,9 +1088,8 @@
   function ecSheet_(html, kind){ ecEl_('ecSheet').innerHTML = html; ecEl_('ecSheet').classList.toggle('fs', kind === 'files'); ecEl_('ecVeil').hidden = false; EC_.sheet = kind || ''; ecHeadSync_(); var c = ecEl_('ecSheetClose'); if (c) c.addEventListener('click', ecCloseSheet_); }
   function ecCloseSheet_(){ ecEl_('ecVeil').hidden = true; ecEl_('ecSheet').innerHTML = ''; ecEl_('ecSheet').classList.remove('fs'); EC_.sheet = ''; ecHeadSync_(); }
   function ecHeadSync_(){
-    var q = ecEl_('ecQr'), o = ecEl_('ecOpenBtn');
+    var o = ecEl_('ecOpenBtn');
     if (o) { o.textContent = EC_.sheet === 'open' ? '감추기' : '방생성'; }
-    if (q) { q.textContent = EC_.sheet === 'qr' ? 'QR감추기' : 'QR'; q.title = EC_.sheet === 'qr' ? 'QR 그림을 닫습니다' : '고객이 휴대폰으로 찍어 홈페이지(netax.kr)를 여는 그림 — 늘 같은 그림입니다'; }
   }
   var EC_CLOSE_ = '<div class="row"><button type="button" class="ghost-btn sm" id="ecSheetClose">닫기</button></div>';
   function ecAllCases_(){ // 진행 중인 사건 목록(이미 받아 둔 것을 씀)
@@ -1437,13 +1434,6 @@
       this.value = ''; drawPicked();
     });
     if (starts.length) browse(starts[0]);
-  }
-  function ecShowQr_(){
-    if (EC_.sheet === 'qr') { ecCloseSheet_(); return; }
-    ecSheet_('<h3>휴대폰 카메라로 찍으면 홈페이지가 열립니다</h3><div style="text-align:center; background:#fff; border-radius:10px; padding:16px;"><canvas id="ecQrCv" width="290" height="290" style="width:232px; height:232px; image-rendering:pixelated;"></canvas><div style="color:#0D1B3D; font-weight:700; font-size:18px; margin-top:8px;">netax.kr</div><div style="color:#4A5266; font-size:13px;">「고객 창구」 또는 「자문 의뢰」를 누르시면 됩니다</div></div>', 'qr');
-    var rows = EC_QR_.split('/'), n = rows.length, cv = ecEl_('ecQrCv'), g = cv.getContext('2d'), u = 10, pad = (cv.width - n * u) / 2;
-    g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = '#000';
-    for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) if (rows[y].charAt(x) === '1') g.fillRect(pad + x * u, pad + y * u, u, u);
   }
   // [2026-12-16] 「쓰임」 표는 설정 › 시스템 관리 「💬 이음챗 쓰임」 카드로 옮김(settings.html)
   // 사건 화면의 「고객 대화」 줄이 부르는 길 — 그 방을 바로 연다
