@@ -728,7 +728,7 @@
   //  아직 안 따라가는 것: 단기·중과 등 특례세율(2부-02), 조합원입주권 장특공 안분, 임대 특례 장특공, 주식·국외자산 세율.
   /*@@REF_ENGINE_BEGIN@@*/
   const REF_TR_BRACKETS_ = [{"from":"2005-01-01","to":"2008-12-31","brackets":[{"max":10000000,"rate":0.09,"deduction":0},{"max":40000000,"rate":0.18,"deduction":900000},{"max":80000000,"rate":0.27,"deduction":4500000},{"max":Infinity,"rate":0.36,"deduction":11700000}]},{"from":"2009-01-01","to":"2009-12-31","brackets":[{"max":12000000,"rate":0.06,"deduction":0},{"max":46000000,"rate":0.16,"deduction":1200000},{"max":88000000,"rate":0.25,"deduction":5340000},{"max":Infinity,"rate":0.35,"deduction":14140000}]},{"from":"2010-01-01","to":"2011-12-31","brackets":[{"max":12000000,"rate":0.06,"deduction":0},{"max":46000000,"rate":0.15,"deduction":1080000},{"max":88000000,"rate":0.24,"deduction":5220000},{"max":Infinity,"rate":0.35,"deduction":14900000}]},{"from":"2012-01-01","to":"2013-12-31","brackets":[{"max":12000000,"rate":0.06,"deduction":0},{"max":46000000,"rate":0.15,"deduction":1080000},{"max":88000000,"rate":0.24,"deduction":5220000},{"max":300000000,"rate":0.35,"deduction":14900000},{"max":Infinity,"rate":0.38,"deduction":23900000}]},{"from":"2014-01-01","to":"2016-12-31","brackets":[{"max":12000000,"rate":0.06,"deduction":0},{"max":46000000,"rate":0.15,"deduction":1080000},{"max":88000000,"rate":0.24,"deduction":5220000},{"max":150000000,"rate":0.35,"deduction":14900000},{"max":Infinity,"rate":0.38,"deduction":19400000}]},{"from":"2017-01-01","to":"2017-12-31","brackets":[{"max":12000000,"rate":0.06,"deduction":0},{"max":46000000,"rate":0.15,"deduction":1080000},{"max":88000000,"rate":0.24,"deduction":5220000},{"max":150000000,"rate":0.35,"deduction":14900000},{"max":500000000,"rate":0.38,"deduction":19400000},{"max":Infinity,"rate":0.4,"deduction":29400000}]},{"from":"2018-01-01","to":"2020-12-31","brackets":[{"max":12000000,"rate":0.06,"deduction":0},{"max":46000000,"rate":0.15,"deduction":1080000},{"max":88000000,"rate":0.24,"deduction":5220000},{"max":150000000,"rate":0.35,"deduction":14900000},{"max":300000000,"rate":0.38,"deduction":19400000},{"max":500000000,"rate":0.4,"deduction":25400000},{"max":Infinity,"rate":0.42,"deduction":35400000}]},{"from":"2021-01-01","to":"2022-12-31","brackets":[{"max":12000000,"rate":0.06,"deduction":0},{"max":46000000,"rate":0.15,"deduction":1080000},{"max":88000000,"rate":0.24,"deduction":5220000},{"max":150000000,"rate":0.35,"deduction":14900000},{"max":300000000,"rate":0.38,"deduction":19400000},{"max":500000000,"rate":0.4,"deduction":25400000},{"max":1000000000,"rate":0.42,"deduction":35400000},{"max":Infinity,"rate":0.45,"deduction":65400000}]},{"from":"2023-01-01","to":null,"brackets":[{"max":14000000,"rate":0.06,"deduction":0},{"max":50000000,"rate":0.15,"deduction":1260000},{"max":88000000,"rate":0.24,"deduction":5760000},{"max":150000000,"rate":0.35,"deduction":15440000},{"max":300000000,"rate":0.38,"deduction":19940000},{"max":500000000,"rate":0.4,"deduction":25940000},{"max":1000000000,"rate":0.42,"deduction":35940000},{"max":Infinity,"rate":0.45,"deduction":65940000}]}];
-  const REF_LT_ = { 표1: [{"from":"2005-01-01","to":"2007-12-31","rates":{"3":10,"5":15,"10":30}},{"from":"2008-01-01","to":"2008-03-20","rates":{"3":10,"4":12,"5":15,"6":18,"7":21,"8":24,"9":27,"10":30}},{"from":"2008-03-21","to":"2018-12-31","rates":{"3":10,"4":12,"5":15,"6":18,"7":21,"8":24,"9":27,"10":30}},{"from":"2019-01-01","to":null,"rates":{"3":6,"4":8,"5":10,"6":12,"7":14,"8":16,"9":18,"10":20,"11":22,"12":24,"13":26,"14":28,"15":30}}], 표2: [{"from":"2005-01-01","to":"2005-12-31","rates":{"3":10,"5":15,"10":30}},{"from":"2006-01-01","to":"2007-12-31","rates":{"3":10,"5":15,"10":30,"15":45}},{"from":"2008-01-01","to":"2008-03-20","rates":{"3":10,"4":12,"5":15,"6":18,"7":21,"8":24,"9":27,"10":30,"11":33,"12":36,"13":39,"14":42,"15":45}},{"from":"2008-03-21","to":"2008-12-31","rates":{"3":12,"4":16,"5":20,"6":24,"7":28,"8":32,"9":36,"10":40,"11":44,"12":48,"13":52,"14":56,"15":60,"16":64,"17":68,"18":72,"19":76,"20":80}},{"from":"2009-01-01","to":"2020-12-31","rates":{"3":24,"4":32,"5":40,"6":48,"7":56,"8":64,"9":72,"10":80}}] };
+  const REF_LT_ = { 표1: [{"from":"2005-01-01","to":"2007-12-31","rates":{"3":10,"5":15,"10":30}},{"from":"2008-01-01","to":"2008-03-20","rates":{"3":10,"4":12,"5":15,"6":18,"7":21,"8":24,"9":27,"10":30}},{"from":"2008-03-21","to":"2018-12-31","rates":{"3":10,"4":12,"5":15,"6":18,"7":21,"8":24,"9":27,"10":30}},{"from":"2019-01-01","to":"2027-12-31","rates":{"3":6,"4":8,"5":10,"6":12,"7":14,"8":16,"9":18,"10":20,"11":22,"12":24,"13":26,"14":28,"15":30}}], 표2: [{"from":"2005-01-01","to":"2005-12-31","rates":{"3":10,"5":15,"10":30}},{"from":"2006-01-01","to":"2007-12-31","rates":{"3":10,"5":15,"10":30,"15":45}},{"from":"2008-01-01","to":"2008-03-20","rates":{"3":10,"4":12,"5":15,"6":18,"7":21,"8":24,"9":27,"10":30,"11":33,"12":36,"13":39,"14":42,"15":45}},{"from":"2008-03-21","to":"2008-12-31","rates":{"3":12,"4":16,"5":20,"6":24,"7":28,"8":32,"9":36,"10":40,"11":44,"12":48,"13":52,"14":56,"15":60,"16":64,"17":68,"18":72,"19":76,"20":80}},{"from":"2009-01-01","to":"2020-12-31","rates":{"3":24,"4":32,"5":40,"6":48,"7":56,"8":64,"9":72,"10":80}}] };
   const REF_HV_ = {"house":[{"from":"2005-02-19","to":"2008-10-06","amount":600000000},{"from":"2008-10-07","to":"2021-12-07","amount":900000000},{"from":"2021-12-08","to":null,"amount":1200000000}],"right":[{"from":"2017-02-03","to":"2021-12-07","amount":900000000},{"from":"2021-12-08","to":null,"amount":1200000000}]};
   const REF_SR_ = {"house":[{"from":"2005-01-01","to":"2013-12-31","lt1":0.5,"lt2":0.4,"ge2":null},{"from":"2014-01-01","to":"2021-05-31","lt1":0.4,"lt2":null,"ge2":null},{"from":"2021-06-01","to":null,"lt1":0.7,"lt2":0.6,"ge2":null}],"other":[{"from":"2005-01-01","to":null,"lt1":0.5,"lt2":0.4,"ge2":null}],"presale":[{"from":"2005-01-01","to":"2017-12-31","lt1":0.5,"lt2":0.4,"ge2":null,"adj":null},{"from":"2018-01-01","to":"2021-05-31","lt1":0.5,"lt2":0.4,"ge2":null,"adj":0.5},{"from":"2021-06-01","to":null,"lt1":0.7,"lt2":0.6,"ge2":0.6,"adj":null}],"multi":[{"from":"2014-01-01","to":"2018-03-31","two":0,"three":0},{"from":"2018-04-01","to":"2021-05-31","two":0.1,"three":0.2},{"from":"2021-06-01","to":null,"two":0.2,"three":0.3}],"nonbiz":[{"from":"2014-01-01","to":"2015-12-31","add":0},{"from":"2016-01-01","to":null,"add":0.1}]};
   const REF_GI_ = {"credit":[{"from":"2005-01-01","to":"2016-12-31","rate":0.1},{"from":"2017-01-01","to":"2017-12-31","rate":0.07},{"from":"2018-01-01","to":"2018-12-31","rate":0.05},{"from":"2019-01-01","to":null,"rate":0.03}],"giftDed":[{"from":"2005-01-01","to":"2007-12-31","spouse":300000000,"asc":30000000,"ascMinor":15000000,"desc":30000000,"other":5000000},{"from":"2008-01-01","to":"2013-12-31","spouse":600000000,"asc":30000000,"ascMinor":15000000,"desc":30000000,"other":5000000},{"from":"2014-01-01","to":"2015-12-31","spouse":600000000,"asc":50000000,"ascMinor":20000000,"desc":30000000,"other":5000000},{"from":"2016-01-01","to":null,"spouse":600000000,"asc":50000000,"ascMinor":20000000,"desc":50000000,"other":10000000}],"marriageFrom":"2024-01-01","personal":[{"from":"2005-01-01","to":"2010-12-31","child":30000000,"minorPerYear":5000000,"elderly":30000000,"disabledPerYear":5000000},{"from":"2011-01-01","to":"2015-12-31","child":30000000,"minorPerYear":5000000,"elderly":30000000,"disabledPerYear":5000000},{"from":"2016-01-01","to":null,"child":50000000,"minorPerYear":10000000,"elderly":50000000,"disabledPerYear":10000000}],"cohabit":[{"from":"2005-01-01","to":"2008-12-31","rate":0,"cap":0},{"from":"2009-01-01","to":"2015-12-31","rate":0.4,"cap":500000000},{"from":"2016-01-01","to":"2019-12-31","rate":0.8,"cap":500000000},{"from":"2020-01-01","to":null,"rate":1,"cap":600000000}],"business":[{"from":"2005-01-01","to":"2007-12-31","tiers":[[5,100000000]]},{"from":"2008-01-01","to":"2008-12-31","tiers":[[15,3000000000]],"rate":0.2,"floor":200000000},{"from":"2009-01-01","to":"2011-12-31","tiers":[[10,6000000000],[15,8000000000],[20,10000000000]],"rate":0.4,"floor":200000000},{"from":"2012-01-01","to":"2013-12-31","tiers":[[10,10000000000],[15,15000000000],[20,30000000000]],"rate":0.7,"floor":200000000},{"from":"2014-01-01","to":"2017-12-31","tiers":[[10,20000000000],[15,30000000000],[20,50000000000]]},{"from":"2018-01-01","to":"2022-12-31","tiers":[[10,20000000000],[20,30000000000],[30,50000000000]]},{"from":"2023-01-01","to":null,"tiers":[[10,30000000000],[20,40000000000],[30,60000000000]]}],"s24":[{"from":"2005-01-01","to":"2015-12-31","over":0},{"from":"2016-01-01","to":null,"over":500000000}],"farming":[{"from":"2005-01-01","to":"2011-12-31","cap":200000000},{"from":"2012-01-01","to":"2015-12-31","cap":500000000},{"from":"2016-01-01","to":"2021-12-31","cap":1500000000},{"from":"2022-01-01","to":"2022-12-31","cap":2000000000},{"from":"2023-01-01","to":null,"cap":3000000000}],"genSkip":[{"from":"2005-01-01","to":"2015-12-31","minor":0.3},{"from":"2016-01-01","to":null,"minor":0.4}]};
@@ -759,8 +759,40 @@
     const r = refRowAt_(REF_LT_.표1, d);
     return r ? refRateAt_(r.rates, years) : longTermRate(years);
   }
+  // [2026.12.24 소득세법 §95 개정 — 법률 제22151호(2026.12.22. 공포), 부칙 제1조1호 2028.1.1. 시행·제11조① 그날 이후 양도분부터, 법제처 원문 대조]
+  //  2028.1.1. 이후 양도: 주택(딸린 토지)·조합원입주권은 "장기거주 소득공제"(②), 주택 아닌 토지·건물은 "장기보유 소득공제"(③ — 옛 표1과 같은 율).
+  //  ② 표1(1세대1주택 아닌 주택) 2029.1.1.~: 거주 2년(보유 3년 이상 한정) 4% … 15년 이상 30%(연 2%)
+  //     2028년 양도: 표1 거주기간별(위와 같음)과 보유기간별(3년 3% … 15년 이상 15%, 연 1%) 중 높은 것
+  //  ② 표2(1세대1주택) 2029.1.1.~: 거주 2년(보유 3년 이상 한정) 16% … 10년 이상 80%(연 8%)
+  //     2028년 양도: 보유기간별(3년 6% … 10년 이상 20%, 연 2%) + 거주기간별(2년 12% … 10년 이상 60%, 연 6%) 합산
+  //  ④ 미등기·§104⑦ 중과 주택·비사업용 토지(2028.1.1.~ 새로)는 ②·③ 없음. ⑤ 장기거주 소득공제 한도(납세자 연간·주택별 10억, 2028년 20억).
+  //  ⑦ 등록임대주택·어린이집 사용기간, ⑧ 재건축 등 공사기간의 50%는 거주기간별 공제율을 더함(한도 1세대1주택 80%·그 밖 30%).
+  //  "대통령령으로 정하는 1세대1주택"(시행령 §159의4 — 보유기간 중 거주 2년 이상)은 2028년 시행령이 아직 없어 지금 판대로 본다 [확인 필요: 2028 시행령].
+  function lt95New_(transferDate) { return String(transferDate || '').slice(0, 10) >= '2028-01-01'; }
+  function ltHouseNon1At_(ownYears, liveYears, transferDate) {
+    const own = Math.floor(Number(ownYears) || 0), live = Math.floor(Number(liveYears) || 0);
+    if (own < 3) return 0;
+    const liveRate = live >= 2 ? Math.min(0.30, live * 0.02) : 0;
+    if (String(transferDate || '').slice(0, 10) >= '2029-01-01') return liveRate;
+    return Math.max(Math.min(0.15, own * 0.01), liveRate);
+  }
+  function ltHouse1At_(ownYears, liveYears, transferDate) {
+    const own = Math.floor(Number(ownYears) || 0), live = Math.floor(Number(liveYears) || 0);
+    if (own < 3) return 0;
+    if (String(transferDate || '').slice(0, 10) >= '2029-01-01') return live >= 2 ? Math.min(0.80, live * 0.08) : 0;
+    return Math.round((Math.min(0.20, own * 0.02) + (live >= 2 ? Math.min(0.60, live * 0.06) : 0)) * 10000) / 10000;
+  }
+  // ⑦·⑧ 더하는 율 — ⑦ 임대·어린이집 기간은 표1 거주기간별, ⑧ 공사기간의 50%는 2029.1.1. 이후 표(1세대1주택 표2·그 밖 표1) 거주기간별(1~2년 8%·2%)
+  function lt95AddRate_(isOne, rentalYears, constructionYears) {
+    const ry = Math.floor(Number(rentalYears) || 0), half = (Number(constructionYears) || 0) / 2;
+    const add7 = ry >= 2 ? Math.min(0.30, ry * 0.02) : 0;
+    const hy = Math.floor(half);
+    const add8 = half >= 2 ? (isOne ? Math.min(0.80, hy * 0.08) : Math.min(0.30, hy * 0.02)) : (half >= 1 ? (isOne ? 0.08 : 0.02) : 0);
+    return { add7: add7, add8: add8 };
+  }
   function longTermRate1HouseAt_(ownYears, liveYears, transferDate) {
     const d = String(transferDate || '').slice(0, 10);
+    if (lt95New_(d)) return Math.floor(Number(liveYears) || 0) < 2 ? ltHouseNon1At_(ownYears, liveYears, d) : ltHouse1At_(ownYears, liveYears, d);
     if (!refHistoryOn_() || !d || d >= '2021-01-01') return longTermRate1House(ownYears, liveYears);
     // 2020-01-01~2020-12-31 양도: 보유기간 중 거주 2년 이상이어야 표2(시행령 §159의3, 대통령령 제29242호 부칙 §3) — 아니면 그때 표1
     if (d >= '2020-01-01' && liveYears < 2) return longTermRateAt_(ownYears, d);
@@ -1497,9 +1529,15 @@
     function rcTable2Rate_(ownYears, liveYears) {
       const d = String(t.transferDate || '').slice(0, 10);
       if (d && d < '2021-01-01') return longTermRate1HouseAt_(ownYears, rcLiveTotal, d);
+      if (lt95New_(d)) return ltHouse1At_(ownYears, liveYears, d); // [2026.12.24 §95② 단서 2028.1.1. 시행] 새 표2
       const ownRate = ownYears >= 3 ? Math.min(0.40, ownYears * 0.04) : 0;
       const liveRate = liveYears >= 2 ? Math.min(0.40, liveYears * 0.04) : 0;
       return Math.round((ownRate + liveRate) * 10000) / 10000;
+    }
+    // [2026.12.24 §95② 본문 2028.1.1. 시행] 1세대1주택이 아닌 주택·조합원입주권(인가 전 주택분) 덩어리 — 2028년 이후 양도는 장기거주 소득공제 표1(거주기간), 그 전은 옛 표1(보유기간)
+    const rcLiveAll_ = rcLiveTotal || (Number(t.residenceYears) || 0);
+    function rcTable1Rate_(ownYears, liveYears) {
+      return lt95New_(t.transferDate) ? ltHouseNon1At_(ownYears, liveYears, t.transferDate) : longTermRateAt_(ownYears, t.transferDate);
     }
 
     let taxableGain = gainBeforeDeduction;
@@ -1542,8 +1580,8 @@
       const settleRatio = (settlementPaidS > 0 && t.assetType === 'house') ? settlementPaidS / (rightsValueS + settlementPaidS) : 0;
       const g3Settle = g3 * settleRatio, g3Rest = g3 - g3Settle;
       const holdingYearsSinceCompletion = holdYearsElapsed(completionDate, t.transferDate);
-      const ltRateOld = rcUseTable2 ? rcTable2Rate_(holdingYears, rcLiveTotal) : longTermRateAt_(holdingYears, t.transferDate); // [2026.10.22 검토대상 양도-11] 표1도 양도일 연혁(2018.12.31. 이전 양도는 옛 표1)
-      const ltRateSettleS = rcUseTable2 ? rcTable2Rate_(holdingYearsSinceCompletion, rcLiveNew || 0) : longTermRateAt_(holdingYearsSinceCompletion, t.transferDate);
+      const ltRateOld = rcUseTable2 ? rcTable2Rate_(holdingYears, rcLiveTotal) : rcTable1Rate_(holdingYears, rcLiveAll_); // [2026.10.22 검토대상 양도-11] 표1도 양도일 연혁(2018.12.31. 이전 양도는 옛 표1)
+      const ltRateSettleS = rcUseTable2 ? rcTable2Rate_(holdingYearsSinceCompletion, rcLiveNew || 0) : rcTable1Rate_(holdingYearsSinceCompletion, rcLiveNew || 0);
       taxableGain = g12 + g3;
       longTermDeductionAmount = Math.floor(Math.max(0, g12 + g3Rest) * ltRateOld + 1e-6) + Math.floor(Math.max(0, g3Settle) * ltRateSettleS + 1e-6);
       incomeAmount = taxableGain - longTermDeductionAmount;
@@ -1607,7 +1645,7 @@
         // §95②본문 괄호 — "조합원으로부터 취득한 것"(승계조합원)은 이 장특공제 대상에서 아예 제외된다.
         taxableGain = gainBeforeApproval + gainAfterApproval;
         const isOriginalMember = t.isOriginalMember !== false;
-        const ltRateBefore = isOriginalMember ? longTermRateAt_(holdingYearsBeforeApproval, t.transferDate) : 0; // [2026.10.22 양도-11] 양도일 연혁
+        const ltRateBefore = isOriginalMember ? rcTable1Rate_(holdingYearsBeforeApproval, rcLiveFormer != null ? rcLiveFormer : (Number(t.residenceYears) || 0)) : 0; // [2026.10.22 양도-11] 양도일 연혁
         longTermDeductionAmount = Math.floor(Math.max(0, gainBeforeApproval) * ltRateBefore + 1e-6);
         incomeAmount = taxableGain - longTermDeductionAmount;
         reconstructionDetail = { 구분: '조합원입주권(준공전) 양도 — §166①1호', 관리처분계획등인가전양도차익: Math.round(gainBeforeApproval), 관리처분계획등인가후양도차익: Math.round(gainAfterApproval), 인가전_보유기간_년: holdingYearsBeforeApproval, 인가전_장특공제율: ltRateBefore };
@@ -1629,8 +1667,8 @@
         const settlementPortionGain = denom > 0 ? Math.floor(gainAfterApproval * settlementPaid / denom + 1e-6) : 0; // [2026.12.17 양코 흡수 ㉰] 청산금분 원 미만 버림, 나머지는 기존건물분(양코 Y9-1)
         const existingPortionGain = (gainAfterApproval - settlementPortionGain) + gainBeforeApproval;
         taxableGain = settlementPortionGain + existingPortionGain;
-        const ltRateSettlement = rcUseTable2 ? rcTable2Rate_(holdingYearsSinceApproval, rcLiveNew || 0) : longTermRateAt_(holdingYearsSinceApproval, t.transferDate); // [2026.10.22 양도-11] 양도일 연혁
-        const ltRateExisting = rcUseTable2 ? rcTable2Rate_(holdingYears, rcLiveTotal) : longTermRateAt_(holdingYears, t.transferDate);
+        const ltRateSettlement = rcUseTable2 ? rcTable2Rate_(holdingYearsSinceApproval, rcLiveNew || 0) : rcTable1Rate_(holdingYearsSinceApproval, rcLiveNew || 0); // [2026.10.22 양도-11] 양도일 연혁
+        const ltRateExisting = rcUseTable2 ? rcTable2Rate_(holdingYears, rcLiveTotal) : rcTable1Rate_(holdingYears, rcLiveAll_);
         longTermDeductionAmount = Math.floor(Math.max(0, settlementPortionGain) * ltRateSettlement + 1e-6) + Math.floor(Math.max(0, existingPortionGain) * ltRateExisting + 1e-6);
         incomeAmount = taxableGain - longTermDeductionAmount;
         reconstructionDetail = {
@@ -1665,12 +1703,19 @@
       const mutualLease_ = /제83호의4서식/.test(String(t.oneHouseSpecialFormNo || '')) || !!t.isMutualLeaseSpecial;
       const live_ = Number(t.residenceYears) || 0;
       ltRate = (mutualLease_ && live_ < 2) ? (holdingYears >= 3 ? Math.min(0.40, Math.floor(holdingYears) * 0.04) : 0) : longTermRate1HouseAt_(holdingYears, live_, t.transferDate);
+      // [2026.12.24 §95② 2028.1.1. 시행] 상생임대(거주 2년 미만)도 2028년 이후 양도는 새 표2 — 2028년은 보유기간별(연 2%)만, 2029년 이후는 거주기간별뿐이라 0.
+      //  상생임대주택에 2028년 시행령이 거주요건을 어떻게 다루는지 아직 없어 [확인 필요].
+      if (mutualLease_ && live_ < 2 && lt95New_(t.transferDate)) {
+        ltRate = String(t.transferDate || '').slice(0, 10) >= '2029-01-01' ? 0 : (holdingYears >= 3 ? Math.min(0.20, Math.floor(holdingYears) * 0.02) : 0);
+        acquisitionPriceMethodNote += (acquisitionPriceMethodNote ? ' ' : '') + '⚠ 상생임대주택 거주 2년 미만 — 2028.1.1. 이후 양도는 소득세법 §95② 새 표2(2028년 보유기간별만·2029년 이후 거주기간별만)로 ' + Math.round(ltRate * 100) + '% [확인 필요: 2028년 시행령의 상생임대 거주요건]';
+      }
       // [2026.10.22 검토대상 양도-4] 소득세법 §95⑤·⑥(2023.12.31. 신설, 법률 제19933호 부칙 제7조 — 2025.1.1. 이후 양도분, 법제처 원문): 주택이 아닌 건물을
       //  사실상 주거용으로 쓰거나 공부상 주택으로 바꾼 1세대1주택은 ① 보유 공제율 = 비주택 기간의 표1 + 주택 기간의 표2 보유율(합 40% 한도)
       //  ② 거주 공제율 = 주택으로 보유한 기간 중 거주기간의 표2 거주율. 주택 기간은 사실상 주거용으로 쓴 날(불분명하면 공부상 용도 변경일)부터(⑥).
       //  t.houseConversionDate(주거용 사용일·용도 변경일)를 주고 그날이 취득일 뒤면 이 식으로. 거주기간(residenceYears)은 주택 기간 중 거주.
       const conv95_ = String(t.houseConversionDate || '').slice(0, 10), trf95_ = String(t.transferDate || '').slice(0, 10), acq95_ = String(t.acquisitionDate || '').slice(0, 10);
-      if (/^\d{4}-\d{2}-\d{2}$/.test(conv95_) && conv95_ > acq95_ && trf95_ >= '2025-01-01' && conv95_ < trf95_ && Math.floor(live_) >= 2 && holdingYears >= 3) {
+      // [2026.12.24] 이 옛 §95⑤·⑥은 2028.1.1. 전 양도분만(법률 제22151호 부칙 제11조⑤) — 2028년 이후 양도는 새 ② 표2(주택 거주기간)로 위에서 셈.
+      if (/^\d{4}-\d{2}-\d{2}$/.test(conv95_) && conv95_ > acq95_ && trf95_ >= '2025-01-01' && trf95_ < '2028-01-01' && conv95_ < trf95_ && Math.floor(live_) >= 2 && holdingYears >= 3) {
         const nonHouseY_ = fullYearsElapsed(acq95_, conv95_), houseY_ = fullYearsElapsed(conv95_, trf95_);
         const own95_ = Math.min(0.40, longTermRate(nonHouseY_) + (houseY_ >= 3 ? Math.min(0.40, houseY_ * 0.04) : 0));
         const live95_ = Math.min(0.40, Math.floor(live_) * 0.04);
@@ -1688,7 +1733,7 @@
       //  출국 2년 안 예외(§154①2호 나·다목)는 §180의2① 단서가 "§89①3호를 적용할 때"만 빼 줘서, 비과세는 받아도 표2까지 받는지는 [확인 필요].
       //  기본은 예전대로(표2), nonResidentTable2Excluded면 문언대로 표1(보유기간별 공제율).
       if (t.isTransferorResident === false && t.nonResidentTable2Excluded) {
-        ltRate = longTermRateAt_(holdingYears, t.transferDate);
+        ltRate = lt95New_(t.transferDate) ? ltHouseNon1At_(holdingYears, live_, t.transferDate) : longTermRateAt_(holdingYears, t.transferDate);
         acquisitionPriceMethodNote += (acquisitionPriceMethodNote ? ' ' : '') + '비거주자 — 출국 2년 안 1주택 비과세는 받되 장특공은 표1 ' + Math.round(ltRate * 100) + '%(소득세법 §121② 단서·시행령 §180의2①, 표2 배제 — 세무사님 11-12 결정: 표1)';
       }
     } else if (bizSuccessionRatio > 0 && t.decedentAcquisitionDate) {
@@ -1697,8 +1742,22 @@
       // (세율 판정 보유기간은 §104②1호대로 피상속인 취득일부터 — rateHoldingYears. 여기 장특공은 위 §95④단서의 비율 안분)
       const decedentHoldingYears = holdYearsElapsed(deemedAcquisitionDate(t.decedentAcquisitionDate), t.transferDate);
       ltRate = longTermRateAt_(decedentHoldingYears, t.transferDate) * bizSuccessionRatio + longTermRateAt_(holdingYears, t.transferDate) * (1 - bizSuccessionRatio);
+    } else if (assetType === 'house' && lt95New_(t.transferDate)) {
+      // [2026.12.24 §95② 본문 2028.1.1. 시행] 1세대1주택이 아닌 주택(딸린 토지 포함) — 장기거주 소득공제 표1(거주기간 입력 필요)
+      ltRate = ltHouseNon1At_(holdingYears, Number(t.residenceYears) || 0, t.transferDate);
     } else {
       ltRate = longTermRateAt_(holdingYears, t.transferDate);
+    }
+    // [2026.12.24 §95⑦·⑧ 2028.1.1. 시행] 주택(1세대1주택 포함) — 등록임대·어린이집 사용기간(⑦, 표1 거주율)·재건축 등 공사기간의 50%(⑧)를 더함, 합산 한도 1세대1주택 80%·그 밖 30%
+    //  ⑦ 사용기간을 따로 안 넣었으면 등록임대 입력(rentalSpecialType·rentalYears)의 임대기간을 씀 — ⑦의 "대통령령으로 정하는 임대주택"은 2028년 시행령이 아직 없어 [확인 필요]
+    const lt95Rent_ = (Number(t.lt95RentalUseYears) || 0) > 0 ? Number(t.lt95RentalUseYears) : (t.rentalSpecialType && (Number(t.rentalYears) || 0) > 0 ? Number(t.rentalYears) : 0);
+    const lt95RentFromRental_ = !((Number(t.lt95RentalUseYears) || 0) > 0) && lt95Rent_ > 0;
+    if (assetType === 'house' && !isReconstruction && lt95New_(t.transferDate) && ltRate >= 0 && (lt95Rent_ > 0 || (Number(t.lt95ConstructionYears) || 0) > 0)) {
+      const add95_ = lt95AddRate_(isOneHouse, lt95Rent_, t.lt95ConstructionYears);
+      const cap95_ = isOneHouse ? 0.80 : 0.30;
+      const before95_ = ltRate;
+      ltRate = Math.min(cap95_, Math.round((ltRate + add95_.add7 + add95_.add8) * 10000) / 10000);
+      if (ltRate !== before95_) acquisitionPriceMethodNote += (acquisitionPriceMethodNote ? ' ' : '') + '장기거주 소득공제 더함(소득세법 §95⑦ 임대·어린이집 ' + Math.round(add95_.add7 * 100) + '%·⑧ 공사기간 ' + Math.round(add95_.add8 * 100) + '%, 합산 한도 ' + Math.round(cap95_ * 100) + '%) → ' + Math.round(ltRate * 100) + '%' + (lt95RentFromRental_ ? ' — 등록임대 임대기간 ' + lt95Rent_ + '년을 ⑦ 사용기간으로 씀 [확인 필요: 2028년 시행령의 ⑦ 대상 임대주택]' : '');
     }
 
     // [2026.11.04 판단거리 2차 137] 조특법 §98의2① — 2008.11.3.~2010.12.31. 취득(그때까지 계약·계약금 포함)한 수도권 밖 미분양주택은
@@ -1801,6 +1860,13 @@
         ltRate = 0;
         acquisitionPriceMethodNote += (acquisitionPriceMethodNote ? ' ' : '') + '2016년 양도 비사업용 토지라 장특공 보유기간은 2016.1.1.부터(§95④ 단서, 법률 제13558호) — 3년 미만이라 장특공 없음';
       }
+      // [2026.12.24 §95④ 2028.1.1. 시행, 법률 제22151호 부칙 제11조①] 비사업용 토지(§104의3)는 ②·③ 공제를 적용하지 않음 — 2028년 이후 양도분부터 새로 빠짐(그 전은 종전대로)
+      if (t.isNonBusinessLand && ltRate > 0 && lt95New_(t.transferDate)) {
+        ltRate = 0;
+        acquisitionPriceMethodNote += (acquisitionPriceMethodNote ? ' ' : '') + '비사업용 토지 — 2028.1.1. 이후 양도라 장기보유 소득공제 없음(소득세법 §95④, 법률 제22151호 부칙 제11조①)';
+      }
+      // [2026.12.24] 조특법 임대 특례(§97의3·§97의4·§97의5)는 소득세법 §95② "보유기간별 공제율"을 가리키는데, 2028.1.1. 이후 §95② 주택 표는 거주기간별이 됨 — 조특법이 아직 따라 바뀌지 않아 그대로 셈
+      if (isRentalSpecial && lt95New_(t.transferDate)) acquisitionPriceMethodNote += (acquisitionPriceMethodNote ? ' ' : '') + '⚠ 2028.1.1. 이후 양도 — 조특법 임대 장특공 특례가 새 소득세법 §95②(장기거주 소득공제)와 어떻게 이어지는지 조특법 개정이 없어 종전 식으로 셈 [확인 필요: 조특법 §97의3·§97의4 개정]';
     }
 
     let rentalPeriodSplit = null;
@@ -1848,6 +1914,23 @@
         incomeAmount = taxableGain - longTermDeductionAmount;
       }
     }
+    // [2026.12.24 §95⑤ 2028.1.1. 시행] 장기거주 소득공제(② 주택·조합원입주권) 한도 — 1호 납세자별 연간 10억원, 2호 양도 주택별 10억원(2028년 과세기간은 둘 다 20억원).
+    //  2호 공동소유·분할 양도는 지분(분할) 비율로 안분 — lt95HouseSharePct(이 사람 지분 %, 비우면 100). 1호는 같은 해 이미 받은 장기거주 소득공제액 lt95UsedThisYear를 빼고 남은 몫.
+    let lt95Cap_ = null;
+    if (assetType === 'house' && !isPresaleRight && lt95New_(t.transferDate) && !isRentalSpecial && longTermDeductionAmount > 0) {
+      const capBase_ = String(t.transferDate).slice(0, 4) === '2028' ? 2000000000 : 1000000000;
+      const shareP_ = Number(t.lt95HouseSharePct);
+      const shareR_ = shareP_ > 0 && shareP_ < 100 ? shareP_ / 100 : 1;
+      const houseCap_ = Math.floor(capBase_ * shareR_);
+      const yearCap_ = Math.max(0, capBase_ - Math.max(0, Number(t.lt95UsedThisYear) || 0));
+      lt95Cap_ = Math.min(houseCap_, yearCap_);
+      if (longTermDeductionAmount > lt95Cap_) {
+        acquisitionPriceMethodNote += (acquisitionPriceMethodNote ? ' ' : '') + '장기거주 소득공제 한도(소득세법 §95⑤ — 주택별 ' + (capBase_ / 100000000) + '억원' + (shareR_ < 1 ? '×지분 ' + shareP_ + '%' : '') + '·납세자 연간 ' + (capBase_ / 100000000) + '억원' + ((Number(t.lt95UsedThisYear) || 0) > 0 ? '(같은 해 이미 받은 ' + Number(t.lt95UsedThisYear).toLocaleString() + '원 뺌)' : '') + ')로 ' + longTermDeductionAmount.toLocaleString() + '원 → ' + lt95Cap_.toLocaleString() + '원';
+        longTermDeductionAmount = lt95Cap_;
+        incomeAmount = taxableGain - longTermDeductionAmount;
+      }
+    }
+    if (assetType === 'house' && !isPresaleRight && lt95New_(t.transferDate) && ltRate > 0) acquisitionPriceMethodNote += (acquisitionPriceMethodNote ? ' ' : '') + (isOneHouse ? '1세대1주택' : '주택') + ' 장기거주 소득공제 ' + Math.round(ltRate * 100) + '%(소득세법 §95② ' + (isOneHouse && (Number(t.residenceYears) || 0) >= 2 ? '표2' : '표1') + ', 2028.1.1. 이후 양도 — 법률 제22151호, 거주 ' + Math.floor(Number(t.residenceYears) || 0) + '년·보유 ' + Math.floor(holdingYears) + '년)';
     // 분양권(§104①1호·2호·3호)은 보유기간과 무관하게 항상 60%(1년미만 70%) 단일세율이고 기본세율
     // 누진과세 대상이 될 수 없으므로(1호가 별도로 분양권 60%를 정함), 합산(pooling) 대상에서 제외한다.
     // [2026.10.19 조견표 2부-02] 양도일별 단일세율(null = 기본세율 누진). 지금 법(2021.6.1.~)에선 예전 식(!분양권 && 2년 이상)과 같고,
@@ -1891,7 +1974,7 @@
       reconstructionDetail, rentalPeriodSplit, acquisitionPriceMethodNote,
       holdingYears, rateHoldingYears, exempt: false, isUnregistered: false, isPoolable, shortRate, multiAddRate,
       transferPrice, acquisitionPrice, necessaryExpenses, assetType, isOneHouse, isRentalSpecial,
-      gainBeforeDeduction, taxableGain, longTermRate: ltRate, longTermDeductionAmount, incomeAmount,
+      gainBeforeDeduction, taxableGain, longTermRate: ltRate, longTermDeductionAmount, incomeAmount, lt95Cap: lt95Cap_,
       // 비사업용토지 가산이 0인 양도일(2014년)은 가산 대상이 아닌 것으로 본다(세율·비교과세 모두 일반 자산과 같음)
       isMultiHouseSurcharge, multiHouseCount, isNonBusinessLand: nonBusinessLandAdd > 0, isEightYearFarmland: !!t.isEightYearFarmland,
       // 조특법§69의2(축사용지)·§69의3(어업용토지)·§70(농지대토) — §69(자경농지)와 마찬가지로 요건
@@ -2533,7 +2616,7 @@
       양도차익: Math.round(core.reconstructionDetail ? core.taxableGain : core.gainBeforeDeduction), 과세대상양도차익: Math.round(core.taxableGain),
       // [2026.11.05 모의사건 181] §89①3호 주택(고가주택이라 12억 초과분만 과세)임을 표시 — 이월과세 배제(§97의2②2호 괄호 「고가주택 포함」) 판정이 읽는다
       고가주택_1세대1주택: (core.isOneHouse || (core.reconstructionDetail && (core.reconstructionDetail.고가주택_12억초과비율 != null || core.reconstructionDetail.고가조합원입주권_12억초과비율 != null))) ? true : undefined,
-      장기보유특별공제율: core.longTermRate, 장기보유특별공제액: core.longTermDeductionAmount,
+      장기보유특별공제율: core.longTermRate, 장기보유특별공제액: core.longTermDeductionAmount, 장기거주소득공제_한도: core.lt95Cap != null ? core.lt95Cap : undefined,
       양도소득금액: Math.round(core.incomeAmount), 기본공제: basicDeduction, 과세표준: taxBase,
       적용세율_설명: appliedRateNote, 세율가산_내역: surchargeNotes, 자경농지감면액: farmlandReduction,
       시점경고: rateHistoryWarning_(core) || undefined, // [2026.10.19] 2023 전 양도 임시 경고(위 RATE_TABLE_FROM_)
@@ -2850,9 +2933,36 @@
   // 개별 계산해서 더하고, 8년자경 감면은 합산세액을 자산별 소득금액 비중으로 안분한 뒤 자산당 1억 한도로 적용한다
   // — 이는 실제 시행령상 안분규정과 100% 일치를 보장하지 않는 단순화이니, 특례가 여러 건 섞인 복잡한 합산은
   // 결과를 참고용으로만 쓰고 반드시 재검토할 것.
+  // [2026.12.24 §95⑤1호 2028.1.1. 시행] 장기거주 소득공제는 납세자별 한 해 10억원(2028년 20억원) — 같은 해 주택을 여럿 양도하면
+  //  앞선 양도(양도일 순)에서 받은 장기거주 소득공제를 뒤 양도의 lt95UsedThisYear에 더해 남은 몫만 받게 한다(세액 합산·자산별 서식이 같은 값을 쓰도록 입력에 넣음).
+  function lt95FillYearUsed_(list) {
+    if (!Array.isArray(list)) return list;
+    const pick = [];
+    list.forEach(function (t, i) { const d = String(t && t.transferDate || '').slice(0, 10); if (t && t.assetType === 'house' && d >= '2028-01-01') pick.push({ i: i, d: d }); });
+    const byY = {};
+    pick.forEach(function (p) { (byY[p.d.slice(0, 4)] = byY[p.d.slice(0, 4)] || []).push(p); });
+    let out = list;
+    Object.keys(byY).forEach(function (y) {
+      const L = byY[y]; if (L.length < 2) return;
+      L.sort(function (p, q) { return p.d < q.d ? -1 : p.d > q.d ? 1 : p.i - q.i; });
+      if (out === list) out = list.slice();
+      let used = L.reduce(function (m, p) { return Math.max(m, Number(out[p.i].lt95UsedThisYear) || 0); }, 0); // 다른 신고에서 이미 받은 몫(여러 칸에 적었으면 가장 큰 값 하나)
+      L.forEach(function (p, k) {
+        const t = Object.assign({}, out[p.i]);
+        t.lt95UsedThisYear = used;
+        out[p.i] = t;
+        let ded = 0;
+        try { const r = window.calculateTransferTaxSingleJS(JSON.parse(JSON.stringify(t))); ded = r && !r.error ? (Number(r.장기보유특별공제액) || 0) : 0; } catch (e) { ded = 0; }
+        used += ded;
+      });
+    });
+    return out;
+  }
+  window.lt95FillYearUsedJS = lt95FillYearUsed_;
   window.calculateTransferTaxMultiJS = function (transactions, filingParams) {
     if (!Array.isArray(transactions) || !transactions.length) return { error: '거래를 1건 이상 입력하세요.' };
     filingParams = filingParams || {};
+    transactions = lt95FillYearUsed_(transactions);
     // [2026.10.19] 환지 증가분(시행령§162①9호 단서)은 보유기간이 다른 별도 거래로 나눈다 — 거래 번호(idx)가
     // 화면의 자산 카드 순서와 어긋나지 않도록 종전분은 제자리에, 증가분은 맨 뒤에 붙이고, 번호→표시이름 표를 돌려준다.
     const txLabels_ = transactions.map(function (_, i) { return (i + 1) + '번째 거래'; });
@@ -13623,7 +13733,7 @@
     if (!special) {
       const iv = r.입력값 || {};
       formCheckPush_(L, F, '전체 양도차익', '전체 양도차익 = ⑪ 양도가액 − ⑫ 취득가액 − ⑬ 토지초과이득세 − ⑭ 기타 필요경비', r.양도차익, (Number(iv.양도가액) || 0) - (Number(iv.취득가액) || 0) - (Number(iv.필요경비) || 0));
-      formCheckPush_(L, F, '⑯', '장기보유특별공제 = ⑮ 과세대상 양도차익 × 공제율', r.장기보유특별공제액, Math.floor(Math.max(0, Number(r.과세대상양도차익)) * Number(r.장기보유특별공제율) + 1e-6)); // [2026.12.17 양코 시험 사건 Y11] 차손(⑮ < 0)이면 공제 0 — 계산기와 같게(서식검산 헛경고 막음)
+      formCheckPush_(L, F, '⑯', '장기보유특별공제 = ⑮ 과세대상 양도차익 × 공제율', r.장기보유특별공제액, Math.min(Math.floor(Math.max(0, Number(r.과세대상양도차익)) * Number(r.장기보유특별공제율) + 1e-6), r.장기거주소득공제_한도 != null ? Number(r.장기거주소득공제_한도) : Infinity)); // [2026.12.24] §95⑤ 한도 // [2026.12.17 양코 시험 사건 Y11] 차손(⑮ < 0)이면 공제 0 — 계산기와 같게(서식검산 헛경고 막음)
     }
     formCheckPush_(L, F, '⑱', '양도소득금액 = ⑮ − ⑯', r.양도소득금액, Number(r.과세대상양도차익) - Number(r.장기보유특별공제액));
     formCheckPush_(L, '별지 제84호', '⑧', '과세표준 = ④ 양도소득금액 − ⑦ 기본공제(⑤⑥ 없을 때)', r.과세표준, Math.max(0, Number(r.양도소득금액) - Number(r.기본공제)));
@@ -13644,7 +13754,7 @@
       if (r && !r.error && Array.isArray(transactions)) {
         try {
           const L = [];
-          transactions.forEach(function (t, i) { const s1 = window.calculateTransferTaxSingleJS(JSON.parse(JSON.stringify(t))); (s1 && s1.서식검산 || []).forEach(function (x) { L.push(Object.assign({}, x, { 서식: x.서식 + (transactions.length > 1 ? '(자산 ' + (i + 1) + ')' : '') })); }); });
+          (window.lt95FillYearUsedJS ? window.lt95FillYearUsedJS(transactions) : transactions).forEach(function (t, i) { const s1 = window.calculateTransferTaxSingleJS(JSON.parse(JSON.stringify(t))); (s1 && s1.서식검산 || []).forEach(function (x) { L.push(Object.assign({}, x, { 서식: x.서식 + (transactions.length > 1 ? '(자산 ' + (i + 1) + ')' : '') })); }); });
           if (L.length) { r.서식검산 = L; const w = formCheckWarning_(L); if (w) r.서식검산경고 = w; }
         } catch (e2) { r.서식검산_오류 = String(e2 && e2.message || e2); }
       }
