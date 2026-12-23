@@ -70,4 +70,9 @@ today = '2026-12-30'; r = H('hpost_publish', { id }); ok(r.success && r.post.pos
 // 5 바깥 판
 r = H('hpost_out_write', { id, where: 'naver' }); ok(r.success && r.text.endsWith('원문: https://netax.kr/글/상속세-신고-언제까지/\n자문 의뢰: https://netax.kr') && H('hpost_get', { id }).outsText.naver === r.text && gh.ai.model === 'light', '바깥 판 다시 쓰기·저장');
 r = H('hpost_out_mark', { id, where: 'naver', url: 'https://blog.naver.com/x/1' }); ok(r.post.outs[0].where === '네이버 블로그' && r.post.outs[0].url && H('hpost_get', { id }).post.state === '올림', '올린 곳 적기'); ok(H('hpost_out_mark', { id, where: 'naver', off: 1 }).post.outs.length === 0, '올린 곳 지우기'); ok(!H('hpost_out_mark', { id, where: 'naver', url: 'javascript:1' }).success, '이상한 주소 거절');
+// 6 화면이 부르는 입구를 배포 직후 점검기가 모두 세는가(@1640 헛경고)
+{ const a = G('SysAudit.js'), cut = f => a.slice(a.indexOf('function ' + f + '('), a.indexOf('\n}', a.indexOf('function ' + f + '(')) + 2), C = {}; vm.createContext(C);
+  vm.runInContext(['sysAuditPrefixRoutes_', 'sysAuditScreenActions_', 'sysAuditServerActions_'].map(cut).join('\n'), C);
+  const scr = C.sysAuditScreenActions_(G('manage/homepost.html')), srv = C.sysAuditServerActions_(G('Code.js'), {}, []), miss = scr.filter(x => srv.indexOf(x) < 0);
+  ok(scr.length >= 10 && !miss.length, '점검기가 못 세는 입구: ' + miss.join(', ')); }
 console.log((bad ? '실패 ' + bad : '모두 통과') + ' / ' + n); process.exit(bad ? 1 : 0);
