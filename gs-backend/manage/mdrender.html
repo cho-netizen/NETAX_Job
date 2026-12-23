@@ -371,6 +371,9 @@
   /* [2026.10.30] 고객에게 나가는 자문·신고·진행보고서도 끝에 발신 서명 한 줄(외부 보고서 양식 점검 5번 — 서명란이 없었음) */
   .doc-advisory .signline, .doc-filing .signline, .doc-progress .signline{ clear:both; text-align:right; margin:12mm 0 4mm; line-height:1.9; }
   .doc-advisory .signline .name, .doc-filing .signline .name, .doc-progress .signline .name{ font-weight:700; letter-spacing:0.1em; }
+  /* [2026-12-24] 고객용 보고서(자문·신고·진행) 서명 아래 명함 QR — nxCardQr_ */
+  .nx-cardqr{ display:flex; justify-content:flex-end; align-items:center; gap:4mm; margin:2mm 0 4mm; text-align:right; font-size:10pt; line-height:1.6; color:#333; break-inside:avoid; page-break-inside:avoid; }
+  .nx-cardqr img{ width:22mm; height:22mm; margin:0; border:0; image-rendering:pixelated; }
   .doc-reference hr{ border:none; border-top:0.5pt solid #999; margin:6mm 0; }
   .doc-reference a{ color:#0D1B3D; }
 
@@ -2604,6 +2607,19 @@ function nxMdThemeForName(name){
 // 마크다운 → 보고서 모양. out: 그릴 칸. opts: theme(작성관리 테마 키), rich(고급 서식 후처리, 기본 켬), statutes(조문 링크, 기본 켬),
 //   extraClass(칸에 더할 클래스 — 좁은 칸은 'nx-md-view'), onChecklist(체크리스트를 눌러 바꿀 때 부를 함수 — 없으면 체크박스는 보기만),
 //   outline(개요번호 제목 변환, 기본 켬 — 보기 화면은 false).
+// [2026-12-24] 고객용 보고서 끝 명함 QR(netax.kr/card/?t=report — 명함이 「이음챗으로 묻기」를 크게 띄운다). 세무사님 「모두 권커푸배」.
+//   발신 서명 줄(.signline)이 있는 자문·신고·진행보고서에만. 세무서 제출용 검토조서·불복청구서에는 붙이지 않는다. 보일 때 그리므로 이미 쓴 보고서에도 나온다(md 글은 그대로).
+const NX_CARDQR_ = '11111110011110100101101111111/10000010100001000011101000001/10111010011000010001001011101/10111010011001001010001011101/10111010110111001001101011101/10000010000000111111001000001/11111110101010101010101111111/00000000001010010101100000000/10101010001010001110100010010/10011000101101011010101001001/01000111100100111000100110111/00001101001111101110010100010/10101110011000110100001001011/01011101100100110110111001001/00001010011101000110010011011/11100100010110010101011001010/11110010000010001100111101011/00101100100101011100111001101/10001010101110111000000110011/01110001001101101110001001010/10100110100100111100111110000/00000000100100110111100010111/11111110011001001011101011011/10000010010110011100100011001/10111010100110000100111110010/10111010000110001000100110100/10111010101100101101010111001/10000010000110000111110110010/11111110101111000100100100011';
+function nxCardQr_(out, theme){
+  if (['advisory', 'filing', 'progress'].indexOf(theme) === -1) return;
+  const sl = out.querySelectorAll('.signline'); if (!sl.length) return;
+  const rows = NX_CARDQR_.split('/'), n = rows.length, u = 10, cv = document.createElement('canvas'); cv.width = cv.height = (n + 4) * u;
+  const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = '#000';
+  rows.forEach((r, y) => { for (let x = 0; x < n; x++) if (r.charAt(x) === '1') g.fillRect((x + 2) * u, (y + 2) * u, u, u); });
+  const d = document.createElement('div'); d.className = 'nx-cardqr';
+  d.innerHTML = '<div>보고서를 읽고 궁금하신 점은<br>QR을 찍어 물어보시면 됩니다<br><b>netax.kr/card</b></div><img alt="전자명함 QR" src="' + cv.toDataURL('image/png') + '">';
+  sl[sl.length - 1].insertAdjacentElement('afterend', d);
+}
 async function nxMdRender(out, src, opts){
   opts = opts || {};
   src = String(src == null ? '' : src);
@@ -2665,6 +2681,7 @@ async function nxMdRender(out, src, opts){
     if (typeof opts.onChecklist === 'function') { cb.disabled = false; cb.addEventListener('change', () => opts.onChecklist(idx)); }
     else cb.disabled = true;
   });
+  nxCardQr_(out, opts.theme);
   if (rich) {
     // rpt.netax.kr 완성본과 같은 순서로 후처리 (mermaid는 비동기라 완료를 기다린 뒤 나머지 실행)
     try {

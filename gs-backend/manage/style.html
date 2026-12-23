@@ -247,7 +247,17 @@
   #nxQrVeil canvas{ width:min(296px, 100%); height:auto; image-rendering:pixelated; }
   #nxQrVeil .u{ font-weight:700; font-size:19px; }
   #nxQrVeil .t{ color:#4A5266; font-size:13px; line-height:1.5; min-height:40px; margin:2px 6px 8px; word-break:keep-all; }
-  #nxQrVeil .x{ width:100%; }
+  #nxQrVeil .n{ display:none; }
+  #nxQrVeil .foot{ display:flex; gap:8px; }
+  #nxQrVeil .foot button{ flex:1; }
+  #nxQrVeil .wide{ width:min(980px, 100%); padding:20px; }
+  #nxQrVeil .wide .tabs, #nxQrVeil .wide:not(.one) .p[data-k="pay"], #nxQrVeil .wide.one .p:not(.sel), #nxQrVeil .wide:not(.one) .all, #nxQrVeil .wide.one .pay{ display:none; }
+  #nxQrVeil .wide .slides{ gap:22px; justify-content:center; overflow:hidden; cursor:default; scroll-snap-type:none; }
+  #nxQrVeil .wide .p{ flex:1 1 0; cursor:pointer; }
+  #nxQrVeil .wide .n{ display:block; font-weight:700; font-size:20px; margin-bottom:2px; }
+  #nxQrVeil .wide .u{ font-size:16px; }
+  #nxQrVeil .wide.one .p{ flex:0 1 480px; }
+  #nxQrVeil .wide.one canvas{ width:min(420px, 58vh); }
   #nxFieldSheet{ position:absolute; left:0; right:0; bottom:56px; z-index:37; background:var(--panel, #fff); border-top:1px solid var(--line); box-shadow:0 -6px 18px rgba(0,0,0,.18); padding:10px 10px 12px; display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; }
   #nxFieldSheet[hidden]{ display:none; }
   #nxFieldSheet button{ border:1px solid var(--line); background:var(--panel, #fff); color:var(--ink, #1b2a41); border-radius:10px; min-height:62px; font-size:12.5px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; cursor:pointer; padding:4px; text-align:center; word-break:keep-all; line-height:1.25; }

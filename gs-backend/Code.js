@@ -12161,6 +12161,8 @@ function booking_linkReview(body) {
 function booking_nightlyLinkReview_() { return booking_linkReview({ write: true }); }
 
 // ===== 신청 승인 (공통 처리 로직) =====
+// [2026-12-24] 오시는 길 — 전자명함이 「길찾기」를 크게 띄우는 문(?t=visit). 확정 문자·이음챗 방문 확정 글이 같이 쓴다. 문자는 단문(90바이트) 안에 들게 짧게
+var BOOKING_WAY_URL_ = 'netax.kr/card/?t=visit';
 function booking_finalizeApproval(rowIndex, eventId, phone, reservedDate, reservedTime) {
   const ss = SpreadsheetApp.openById(BOOKING_SHEET_ID);
   const sheet = ss.getSheetByName('Applications');
@@ -12171,7 +12173,7 @@ function booking_finalizeApproval(rowIndex, eventId, phone, reservedDate, reserv
   // [2026.11.03] 달력 색·문자는 뒤에서(BgQueue.js) — 승인 단추가 시트만 쓰고 바로 답한다
   if (eventId) bgEnqueue_('cal_confirm', { eventId: String(eventId) }, 'cal_ok_' + String(eventId).slice(0, 40), '예약 승인 일정 색');
 
-  const message = `상담신청이 신청하신대로 확정되었습니다. ${reservedDate} ${reservedTime}`;
+  const message = `상담신청이 확정되었습니다. ${reservedDate} ${reservedTime}\n오시는 길 ${BOOKING_WAY_URL_}`;
   const customerName = sheet.getRange(rowIndex, 2).getValue();
   booking_smsLater_(phone, message, customerName + '님 예약 확정 문자');
 

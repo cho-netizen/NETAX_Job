@@ -298,7 +298,7 @@ function eumAdmMeet_(b) {
     if (String(sh.getRange(row, 10).getValue()) === '확정') return { success: false, error: '이미 확정한 방문입니다.' };
     booking_finalizeApproval(row, String(sh.getRange(row, 12).getValue() || ''), phone, a.date, a.time);
     eumMemoSet_(pid, function (m) { m.ask.state = m.ask.revAt ? '검토 중' : '검토 대기'; m.ask.meetOk = eumNow_(); });
-    eumAdmReply_({ pid: pid, text: text || '방문 상담이 확정되었습니다 — ' + eumDayLabel_(a.date, a.time) + '. 그 전에 자료를 이 방으로 보내 주시면 미리 살펴보겠습니다.', via: 'visitok' });
+    eumAdmReply_({ pid: pid, text: text || '방문 상담이 확정되었습니다 — ' + eumDayLabel_(a.date, a.time) + '. 그 전에 자료를 이 방으로 보내 주시면 미리 살펴보겠습니다.\n오시는 길: ' + BOOKING_WAY_URL_, via: 'visitok' });
     return { success: true };
   }
   if (act === 'later') { // 「자료부터 보고 잡겠습니다」 — 달력 대기를 지우고 검토 뒤로
