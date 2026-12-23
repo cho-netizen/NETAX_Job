@@ -92,6 +92,28 @@ async function guardNow(force) {
   catch (e) { GUARD_.t = Date.now(); } // 못 읽으면 지난 값 그대로(처음이면 열림)
   return GUARD_;
 }
+// [2026-12-24 서버·속도 점검] 이번 달 Cloud Run 요청 수(서비스 셋 합) — 「무료 몫」 카드가 12-01에 적어 둔 글 대신 잰 값을 보이게. 6시간에 한 번만 묻고, 못 재면 null(지킴이 일은 그대로)
+//  이미지 저장소 크기 기록(repository/size)은 겹친 층을 거듭 세어 실제 저장(약 1GB)보다 크게 나와 쓰지 않는다
+const CLOUD_MS = Number(process.env.CLOUD_CACHE_MS || 6 * 3600000);
+let CLOUD_ = { t: 0, v: null };
+async function cloudUse() {
+  if (Date.now() - CLOUD_.t < CLOUD_MS) return CLOUD_.v;
+  CLOUD_.t = Date.now();
+  try {
+    const end = new Date(), start = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth(), 1)), sec = Math.max(60, Math.ceil((end - start) / 1000));
+    const q = new URLSearchParams({ filter: 'metric.type = "run.googleapis.com/request_count"', 'interval.startTime': start.toISOString(), 'interval.endTime': end.toISOString(),
+      'aggregation.alignmentPeriod': sec + 's', 'aggregation.perSeriesAligner': 'ALIGN_SUM', 'aggregation.crossSeriesReducer': 'REDUCE_SUM', 'aggregation.groupByFields': 'resource.labels.service_name' });
+    const r = await fetch(MON_URL + '?' + q.toString(), { headers: { Authorization: 'Bearer ' + await gToken() } });
+    if (!r.ok) throw new Error('사용량 기록 ' + r.status);
+    const by = {}; let sum = 0;
+    ((await r.json()).timeSeries || []).forEach(function (ts) {
+      const n = (ts.resource && ts.resource.labels || {}).service_name || '?';
+      (ts.points || []).forEach(function (pt) { const v = Number(pt.value && (pt.value.int64Value || pt.value.doubleValue) || 0); by[n] = (by[n] || 0) + v; sum += v; });
+    });
+    CLOUD_.v = { ym: start.toISOString().slice(0, 7), run: sum, by: by, at: Date.now() };
+  } catch (e) { console.error('Cloud Run 요청 수 못 잼 ' + (e && e.message)); }
+  return CLOUD_.v;
+}
 let FSUSE_ = { t: 0, v: null };
 async function fsUse() {
   if (FSUSE_.v && Date.now() - FSUSE_.t < CACHE_MS) return Object.assign({}, FSUSE_.v, { cached: true });
@@ -177,7 +199,7 @@ http.createServer(function (req, res) {
   res.on('finish', function () { USE_.sec += (Date.now() - t0) / 1000; USE_.n += 1; });
   // job 서버 1분 틱(10분마다)이 부른다 — 숫자만 돌려주고(60초 안 되풀이는 지난 값), 스위치는 이 서버가 스스로 정한다
   if (req.method === 'GET' && req.url === '/fsuse') {
-    return fsUse().then(function (v) { send(res, 200, Object.assign({}, v, { use: takeUse_() }), ''); })
+    return fsUse().then(async function (v) { const cl = await cloudUse(); send(res, 200, Object.assign({}, v, { cloud: cl, use: takeUse_() }), ''); })
       .catch(function (e) { send(res, 200, { ok: false, error: String(e && e.message || e).slice(0, 120), code: e && e.code || 0, use: takeUse_() }, ''); });
   }
   if (req.method === 'OPTIONS') {

@@ -20547,15 +20547,22 @@ function t6PrereadRead_(c, why, budgetMs) {
   return r;
 }
 function cpPrereadTick() { // 시간 트리거가 부르는 이름(끝에 _ 없음)
-  const tp = {}; let tpT = Date.now(); const tpMark = function (n) { const x = Date.now(); tp[n] = (tp[n] || 0) + (x - tpT); tpT = x; }; // [2026.12.23 설정 탭 일소 ㉡ 라] 틱 안 일마다 걸린 ms — 끝에 하루 합(UsageWatch.js uwTickParts_)
+  let tpLease = null; const tp = {}; let tpT = Date.now(); const tpMark = function (n) { const x = Date.now(); tp[n] = (tp[n] || 0) + (x - tpT); tpT = x; if (tpLease) tpLease.renew(); }; // [2026.12.23 설정 탭 일소 ㉡ 라] 틱 안 일마다 걸린 ms — 끝에 하루 합(UsageWatch.js uwTickParts_)
   const uwT0 = Date.now(); // [2026-12-01 무료 몫] 예약 실행 하루 6시간 몫 — 이 틱이 하루 1,440번이라 걸린 시간을 하루 합에 더한다(끝 finally)
   try { if (CacheService.getScriptCache().get('cp_evid_busy')) return; } catch (e) {} // [2026.10.23 속도 ㅅ6차] 화면의 ② 서류 읽기가 도는 중이면 이번 틱은 쉰다(같은 파일 동시 글자인식 방지)
   // [2026.11.03] 세무사님 "권장안대로 하자"(저장 기다림 전수조사 ⑤) — 예전엔 시스템 하나뿐인 저장 잠금을 틱 내내(최대 4분 30초) 쥐어,
   //  그동안 화면의 모든 저장이 "다른 저장 작업이 진행 중"으로 막히거나 기다렸다. 앞 틱과 겹치지 않게 하는 것은 따로 표시(캐시)로 하고,
   //  장부·사건 기록처럼 함께 쓰는 곳은 안에서 저마다 짧게 잠근다(ledgerMutate_ 등 withLock_) — 저장은 파일 하나 읽는 사이사이에 들어갈 수 있다.
   const runCache = CacheService.getScriptCache();
-  try { if (runCache.get('cp_preread_run')) return; runCache.put('cp_preread_run', String(Date.now()), 300); } catch (e) {}
-  const lock = { releaseLock: function () { try { runCache.remove('cp_preread_run'); } catch (e) {} } };
+  // [2026.12.24 서버·속도 점검] 겹침 막기 — 예전 표시는 5분이면 풀리고 끝날 때 남의 것까지 지워, 긴 틱이 최대 넷 함께 돌았다(26시간에 5분 넘은 틱 134번).
+  //  이제 제 이름표로 쥐고 도는 동안 늘리며 제 것만 지운다(BgQueue.js runLease_). 앞 틱이 3분 넘게 도는 중이면 급한 앞일(뒷일·알림·이음챗·넥스 일감)만 이 틱이 하고 끝낸다
+  const lease = runLease_('cp_preread_run', 900);
+  if (!lease.ok && lease.ageMs < 180000) return;
+  if (lease.ok) tpLease = lease;
+  const front = runLease_('cp_tick_front', 400);
+  if (!lease.ok && !front.ok) return;
+  let nxJobT0 = Date.now();
+  if (front.ok) { try { // 앞일 — 다른 틱이 앞일을 하는 중이면 건너뜀
   try { if (typeof bgqDrain_ === 'function') bgqDrain_(20000); } catch (e) {} // 뒤에서 할 일(달력·문자 등)도 이 1분 틱에서 함께 처리 — 트리거를 못 걸었을 때의 안전망
   tpMark('뒤 일 줄');
   try { if (typeof tg_remindTick_ === 'function') tg_remindTick_(); } catch (e) { try { console.log('[텔레그램 다시 알림] 오류: ' + (e && e.message || e)); } catch (e2) {} } // [2026-11-29] 급한 알림 단추를 30분 안 누르시면 봇으로 한 번 더 — 기다리는 것이 없으면 속성 한 번 읽고 끝
@@ -20565,11 +20572,13 @@ function cpPrereadTick() { // 시간 트리거가 부르는 이름(끝에 _ 없�
   try { if (typeof receiptSms_trackTick_ === 'function') receiptSms_trackTick_(20000); } catch (e) { try { console.log('[영수증 문자 도착 확인] 오류: ' + (e && e.message || e)); } catch (e2) {} } // [2026-11-26] 영수증 사진 문자 도착 결과 묻기 — 「확인 중」이 없으면 속성 한 번 읽고 끝
   tpMark('영수증 문자 도착');
   // [2026.11.27 넥스 일감] 화면이 다음 묶음을 부르지 못한(화면 꺼짐·창 닫음·통신 끊김) 넥스 일을 이어 돌리고, 화면이 안 받아 간 답은 대화에 넣는다 — 일감이 없으면 속성 한 번 읽고 끝
-  const nxJobT0 = Date.now();
+  nxJobT0 = Date.now();
   try { if (typeof nxJob_tick_ === 'function') nxJob_tick_(120000); } catch (e) { try { console.log('[넥스 일감] 오류: ' + (e && e.message || e)); } catch (e2) {} }
   tpMark('넥스 일감');
   try { if (typeof eumLooseTick_ === 'function' && !runCache.get('eum_loose_gap')) { runCache.put('eum_loose_gap', '1', 290); eumLooseTick_(30000); } } catch (e) { try { console.log('[이음챗 이름 고치기] 오류: ' + (e && e.message || e)); } catch (e2) {} } // [2026-11-30] 이음챗 — 사건 폴더 밖 받은 파일 이름 고치기 · [2026.12.23 ㉡ 다] 5분마다(매분 이음챗 시트를 읽던 것)
   tpMark('이음챗 이름 고치기');
+  } finally { front.release(); } }
+  if (!lease.ok) { try { if (typeof uwAddRun_ === 'function') uwAddRun_('1분 틱(앞일만)', Date.now() - uwT0); } catch (e) {} return; }
   const started = Date.now(), DEADLINE = Math.max(20000, 270000 - (started - nxJobT0)), props = PropertiesService.getScriptProperties(); // 넥스 일감이 쓴 시간만큼 이 틱의 나머지 일을 줄임(한 실행 6분 안)
   let read = 0, seen = 0, names = [], memFolders = {}, memWrote = 0, touched = {}, watch = null, health = null, tidy = null; // [2026.10.28 감시] touched = 이번 틱에 파일이 바뀐 사건 폴더
   try {
@@ -20580,6 +20589,7 @@ function cpPrereadTick() { // 시간 트리거가 부르는 이름(끝에 _ 없�
     props.setProperty(CP_PREREAD_SINCE_, String(started - 120000)); // 2분 겹치게(동기화가 늦게 끝난 파일도 다음 틱에 잡힘 — 이미 읽은 것은 기억 확인만)
     const one = function (f) {
       if (Date.now() - started > DEADLINE) return false;
+      lease.renew();
       const mt = String(f.getMimeType() || '');
       const name = String(f.getName() || '');
       if (/^_/.test(name) || mt === 'application/vnd.google-apps.folder') return true;
@@ -20654,7 +20664,7 @@ function cpPrereadTick() { // 시간 트리거가 부르는 이름(끝에 _ 없�
     // [2026.10.28 속도 ⓓ] 시험 서비스(Cloud Run) 깨워 두기 — 1분마다 /health 한 번(토큰 없음, 응답 안 기다림). 콜드 스타트(재배포 직후 첫 호출 10초+)로 직결이 12초를 넘겨 GAS로 되돌아가는 것을 막는다. 비용: 요청당 수 ms 과금 — 하루 1,440번이라도 원 단위 안
     try { const hh = Number(Utilities.formatDate(new Date(), 'Asia/Seoul', 'H')); if (hh >= 8 && hh < 21 && Date.now() - started < DEADLINE - 15000 && typeof T6_READER_URL_PROP_ !== 'undefined') { const hu = String(props.getProperty(T6_READER_URL_PROP_) || (typeof T6_READER_URL_DEFAULT_ === 'string' ? T6_READER_URL_DEFAULT_ : '') || '').trim().replace(/\/+$/, ''); if (hu) { const th = Date.now(); const hr = UrlFetchApp.fetch(hu + '/health', { method: 'get', muteHttpExceptions: true }); health = { code: hr.getResponseCode(), ms: Date.now() - th }; if (typeof nxTalk_readerUse_ === 'function') nxTalk_readerUse_(hr.getContentText()); } } } catch (e) { health = { error: String(e && e.message || e).slice(0, 80) }; } // [2026.12.23 ㉡ 다] 깨워 두기는 근무 시간(8~21시)만
     try { if (Date.now() - started < DEADLINE - 15000 && typeof nxTalk_tick_ === 'function') nxTalk_tick_(); } catch (e) {} // [2026-12-02 넥스 대화 Cloud Run] 근무 시간 깨우기·쓴 몫 받아 적기(㉡)
-    try { if (Date.now() - started < DEADLINE - 15000 && typeof sv_tick_ === 'function') sv_tick_(); } catch (e) {} // [2026-12-03 셀프혁신] 10분마다 — PC 밤 작업이 준비한 고침을 텔레그램 [반영]/[보류]로
+    try { const svH = Number(Utilities.formatDate(new Date(), 'Asia/Seoul', 'H')); if (svH >= 8 && svH < 22 && !runCache.get('sv_tick') && Date.now() - started < DEADLINE - 15000 && typeof sv_tick_ === 'function') sv_tick_(); } catch (e) {} // [2026-12-03 셀프혁신] 10분마다(때가 아니면 부르지 않음 — 부르기만 해도 밤 묶음을 받아 풂, 12-24) — PC 밤 작업이 준비한 고침을 텔레그램 [반영]/[보류]로
     try { if (Date.now() - started < DEADLINE - 15000 && typeof eumFs_tick_ === 'function') eumFs_tick_(); } catch (e) {} // [2026-12-02 파이어베이스 지킴이] 10분마다 오늘 몫 받아 적기(닫기·다시 열기는 출입증 서버가)
     tpMark('깨우기·몫 받아 적기');
     if (watch && (watch.changes || watch.woke)) try { console.log('[감시] 사건 ' + watch.cases + ' · 변동 ' + watch.changes + ' · 넥스 깨움 ' + watch.woke + ' · 미룸 ' + watch.deferred + ': ' + watch.lines.join(' / ')); } catch (e) {}
@@ -20663,7 +20673,7 @@ function cpPrereadTick() { // 시간 트리거가 부르는 이름(끝에 _ 없�
   finally {
     // [2026.10.23 속도 특단조치 T1] 마지막 틱 기록 — 트리거가 실제로 도는지를 화면(사건처리 step 'preread')에서 확인할 수 있게. 콘솔 로그는 아무도 보지 않았다
     try { props.setProperty('cp_preread_last', JSON.stringify({ at: caseProcNow_(), ms: Date.now() - started, read: read, seen: seen, memWrote: memWrote, names: names.slice(0, 8), watch: watch ? { cases: watch.cases, changes: watch.changes, woke: watch.woke, deferred: watch.deferred, lines: (watch.lines || []).slice(0, 5), error: watch.error } : null, health: health, tidy: tidy ? tidy.slice(0, 5) : null })); } catch (e3) {}
-    lock.releaseLock();
+    lease.release();
     try { if (typeof uwPollLight_ === 'function') uwPollLight_(); } catch (e) {} // 30분마다 — 관리 서버 이음챗 기다려 받기 동시 수
     try { if (typeof uwAddRun_ === 'function') uwAddRun_('1분 틱', Date.now() - uwT0); } catch (e) {}
     try { tpMark('끝맺음'); if (typeof uwTickParts_ === 'function') uwTickParts_(tp); } catch (e) {}
@@ -21883,7 +21893,7 @@ function tcPdfConvQueue_(fileId) {
       let pend = {}; try { pend = JSON.parse(props.getProperty('PDFCONV_PENDING') || '{}'); } catch (e) { pend = {}; }
       const k = parent.getId(); pend[k] = (pend[k] || []).concat([fileId]).filter(function (v, i, a) { return a.indexOf(v) === i; });
       props.setProperty('PDFCONV_PENDING', JSON.stringify(pend));
-      if (!ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'tcPdfConvPendingTick'; })) ScriptApp.newTrigger('tcPdfConvPendingTick').timeBased().after(90 * 1000).create();
+      soonTrigger_('tcPdfConvPendingTick', 90 * 1000);
     } finally { lock.releaseLock(); }
     return true;
   } catch (e) { return false; }

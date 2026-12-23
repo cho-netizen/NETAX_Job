@@ -57,6 +57,15 @@ function commSeamList_() {
       if (String(buildImprovementReport_).indexOf('answerKeyForReport_()') !== -1) return '버린 잣대(정답지 점검)가 다시 보고서에 들어감';
       return '';
     } },
+    // [2026-12-24 서버·속도 점검] 1분 틱이 최대 넷 겹쳐 돌고, 멈춘 채 남은 「바로 돌리기」 예약 때문에 뒷일·텔레그램 일감이 늦던 것
+    { 길: '예약 실행 겹침 막기·「바로 돌리기」 예약(1분 틱·상담 녹음 → 제 이름표로 쥐고 제 것만 지움 / 뒷일·텔레그램 넥스 일감·상담 녹음 → 멈춘 예약 지우고 다시 걸기)', fn: function () {
+      if (typeof runLease_ !== 'function' || typeof soonTrigger_ !== 'function') return '겹침 막기 함수가 이 판에 없음';
+      if (String(cpPrereadTick).indexOf('runLease_') === -1) return '1분 틱이 겹침 막기 표시를 안 씀';
+      if (String(bgqKick_).indexOf('soonTrigger_') === -1 || String(tg_kickSoon_).indexOf('soonTrigger_') === -1 || String(consult_scheduleRun_).indexOf('soonTrigger_') === -1) return '「바로 돌리기」 예약이 멈춘 예약을 못 치움';
+      const pr = PropertiesService.getScriptProperties();
+      const stuck = ScriptApp.getProjectTriggers().map(function (t) { return t.getHandlerFunction(); }).filter(function (fn) { const due = Number(pr.getProperty('SOON_' + fn) || 0); return due && Date.now() - due > 15 * 60000; });
+      return stuck.length ? '걸어 둔 「바로 돌리기」 예약이 15분 넘게 안 돎: ' + stuck.join(', ') : '';
+    } },
     // [2026-12-01 📊 무료 몫] 세무사님 「무료 용량에 여유가 있을 경우 다른 기능까지 추가로 반영할 지 여부도 판단해야」 — 밤 감시가 몫을 재고, 1분 틱·예약 실행이 걸린 시간을 더하고, 아침 브리핑·설정 표·넥스 조회(usage)가 같은 결과를 읽는다
     { 길: '무료 몫 지켜보기(밤 감시 → 몫 재기 → 아침 브리핑·텔레그램·설정 「📊 무료 몫」·넥스 job_lookup usage, 1분 틱·예약 실행 → 하루 합)', fn: function () {
       if (typeof uwMeasure_ !== 'function' || typeof uwRunNightly_ !== 'function' || typeof uwBrief_ !== 'function' || typeof uwNexLookup_ !== 'function') return '무료 몫 함수가 이 판에 없음';

@@ -8,6 +8,7 @@ let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) pass++; else { fail++; console.log('  ✗ ' + m); } };
 
 http.createServer((req, res) => { // 가짜 Cloud Monitoring
+  if (/run\.googleapis\.com\/request_count/.test(decodeURIComponent(req.url))) { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ timeSeries: [{ resource: { labels: { service_name: 'a' } }, points: [{ value: { int64Value: '18000' } }] }, { resource: { labels: { service_name: 'b' } }, points: [{ value: { int64Value: '2000' } }] }] })); }
   lastQ = new URL(req.url, 'http://x'); allQ.push(lastQ);
   if (req.headers.authorization !== 'Bearer G') { res.writeHead(401); return res.end('{}'); }
   if (mon.code !== 200) { res.writeHead(mon.code); return res.end('{"error":{}}'); }
@@ -53,6 +54,7 @@ const C = { kind: 'c', token: 'x'.repeat(50) }, T = { kind: 't', s: 'y'.repeat(2
   const la = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(st);
   ok(la === '00:00', '시작이 미국 서부 0시 ' + la);
   const f = lastQ.searchParams.get('filter');
+  ok(u.cloud && u.cloud.run === 20000 && u.cloud.by.a === 18000, '이달 Cloud Run 요청 합 ' + JSON.stringify(u.cloud));
   ok(allQ.length === 6 && allQ.every(q => ((q.searchParams.get('filter') || '').match(/firestore\.googleapis\.com/g) || []).length === 1), '기록 이름 여섯을 하나씩 ' + allQ.length + ' ' + f);
   let c = await tok(C); ok(c.ok && c.fb === 1 && c.token === 'FAKE-CT-c-p123', '평소 고객 출입증 ' + JSON.stringify(c));
   let t = await tok(T); ok(t.ok && t.fb === 1 && t.token === 'FAKE-CT-nx-admin', '평소 세무사님 출입증');

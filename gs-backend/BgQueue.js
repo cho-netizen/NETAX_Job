@@ -174,13 +174,48 @@ function bgEnqueue_(kind, args, key, why) {
   }
 }
 
+// [2026.12.24 서버·속도 점검] 한 번짜리 「바로 돌리기」 예약 — 구글이 「사용 중지됨」으로 남겨 둔 예약을 「이미 있음」으로 보고 다시 걸지 않아,
+//  뒷일 일꾼·텔레그램 넥스 일감 예약이 멈춘 채였다(1분 틱이 대신 처리해 늦게만 됨). 걸 때 예정 시각을 적어 두고, 예정보다 5분 넘게 지났거나
+//  적어 둔 시각이 없으면 멈춘 것으로 보고 지운 뒤 새로 건다. 새로 걸었으면 true
+function soonTrigger_(fn, afterMs) {
+  const props = PropertiesService.getScriptProperties(), key = 'SOON_' + fn;
+  const mine = ScriptApp.getProjectTriggers().filter(function (t) { return t.getHandlerFunction() === fn; });
+  if (mine.length) {
+    const due = Number(props.getProperty(key) || 0);
+    if (due && Date.now() - due < 5 * 60000) return false; // 곧 돌 예약이 있음
+    mine.forEach(function (t) { try { ScriptApp.deleteTrigger(t); } catch (e) { console.error('멈춘 예약 지우기 실패(' + fn + '): ' + (e && e.message)); } });
+    console.log('[한 번짜리 예약] 멈춘 예약 ' + mine.length + '개를 지우고 다시 겁니다: ' + fn);
+  }
+  ScriptApp.newTrigger(fn).timeBased().after(afterMs).create();
+  props.setProperty(key, String(Date.now() + afterMs));
+  return true;
+}
+
+// [2026.12.24 서버·속도 점검] 같은 일이 겹쳐 돌지 않게 하는 표시 — 예전엔 5분이면 저절로 풀리고, 끝날 때 남이 새로 건 표시까지 지워 1분 틱이 최대 넷 함께 돌았다.
+//  실행마다 제 이름표(token)를 넣고, 도는 동안 renew로 늘리고, 끝날 때 제 것일 때만 지운다. 못 쥐면 { ok:false, ageMs: 남이 쥔 지 }
+function runLease_(key, ttlSec) {
+  const cache = CacheService.getScriptCache(), token = Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10), at = Date.now();
+  const val = JSON.stringify({ t: token, at: at });
+  const cur = function () { const v = cache.get(key); if (!v) return null; try { const o = JSON.parse(v); return o && o.t ? o : { t: '', at: Number(v) || 0 }; } catch (e) { return { t: '', at: 0 }; } };
+  let renewed = at, done = false; // 푼 뒤에는 늘리지 않음(끝맺음 기록이 푼 표시를 다시 걸지 않게)
+  const lease = { ok: true, ageMs: 0,
+    renew: function () { try { if (done || !lease.ok || Date.now() - renewed < 20000) return; const c = cur(); if (!c || c.t === token) { cache.put(key, val, ttlSec); renewed = Date.now(); } } catch (e) {} },
+    release: function () { done = true; try { const c = cur(); if (c && c.t === token) cache.remove(key); } catch (e) {} } };
+  try {
+    const c0 = cur();
+    if (c0) { lease.ok = false; lease.ageMs = c0.at ? Date.now() - c0.at : 0; return lease; }
+    cache.put(key, val, ttlSec);
+    const c1 = cur(); if (c1 && c1.t !== token) { lease.ok = false; lease.ageMs = 0; } // 같은 순간에 둘이 걸었으면 나중 것만
+  } catch (e) {} // 캐시를 못 쓰면 예전처럼 그냥 돈다
+  return lease;
+}
+
 // 1분 뒤 일꾼 깨우기 — 트리거 목록 읽기(수백 ms)를 저장마다 하지 않게 캐시 표시로 90초에 한 번만
 function bgqKick_() {
   const cache = CacheService.getScriptCache();
   try { if (cache.get('bgq_kick')) return; cache.put('bgq_kick', '1', 90); } catch (e) {}
   try {
-    const has = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'bgqRunSoon'; });
-    if (!has) ScriptApp.newTrigger('bgqRunSoon').timeBased().after(60 * 1000).create();
+    soonTrigger_('bgqRunSoon', 60 * 1000);
   } catch (e) { console.error('뒷일 일꾼 트리거 못 걸음(서류 미리 읽기 1분 틱이 대신 처리): ' + (e && e.message)); }
 }
 

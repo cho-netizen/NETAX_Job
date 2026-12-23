@@ -209,9 +209,10 @@ function eumFs_tick_(force) {
   try { j = JSON.parse(UrlFetchApp.fetch(url + '/fsuse', { method: 'get', muteHttpExceptions: true }).getContentText()); }
   catch (e) { j = { ok: false, error: String(e && e.message || e).slice(0, 100) }; }
   if (j && j.use) nxTalk_useAdd_('eum', j.use);
-  const prev = eumFs_get_(), now = Date.now();
+  const prev = eumFs_get_(), now = Date.now(), cloud = j && j.cloud || prev && prev.cloud || null; // [2026.12.24] 이달 Cloud Run 요청 수(출입증 서버가 6시간마다 잼)
   const rec = j && j.ok ? { at: now, day: j.day, reads: +j.reads || 0, writes: +j.writes || 0, deletes: +j.deletes || 0, pct: +j.pct || 0, off: !!j.off }
     : Object.assign({}, prev || {}, { errAt: now, error: String(j && j.error || '답 없음').slice(0, 120) });
+  if (cloud) rec.cloud = cloud;
   p.setProperty(EUMFS_PROP_, JSON.stringify(rec));
   if (j && j.ok && j.off) { // 닫힌 날 한 번만 알림(시스템 주제)
     const k = 'EUMFS_CLOSED_' + j.day;

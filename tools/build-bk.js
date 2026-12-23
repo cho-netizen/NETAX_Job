@@ -266,7 +266,8 @@ out += '\nvar BK_SEAM_NAMES_ = ' + JSON.stringify(remoteSeams.map((s) => s.길))
   '  var memo = null;\n' +
   '  var get = function () { if (!memo) { try { memo = { r: bkRemote_(\'__seams\', []) || [] }; } catch (e) { memo = { err: e.message }; } } return memo; };\n' +
   '  var ver = { 길: \'job 서버 → 기장 서버(닿는지·같은 판인지·연결 열쇠)\', fn: function () { var v; try { v = bkRemote_(\'__ver\', []); } catch (e) { return e.message; } return v === ' + JSON.stringify(BUILD) + ' ? \'\' : \'기장 서버 판이 다름(\' + v + \' ≠ ' + BUILD + ') — node tools/build-bk.js 뒤 gs-bk 를 clasp push·deploy -i 로 다시 올릴 것\'; } };\n' +
-  '  return [ver].concat(list.map(function (s) {\n' +
+  '  var tick = { 길: \'기장 서버 5분 예약(서류 읽기·기장 이음챗·대장 서류)\', fn: function () { var m = get(); if (m.err) return m.err; var x = m.r.filter(function (y) { return y.길 === tick.길; })[0]; return x ? x.msg : \'기장 서버에 이 줄이 없음(기장 서버를 다시 올릴 것)\'; } };\n' +
+  '  return [ver, tick].concat(list.map(function (s) {\n' +
   '    if (BK_SEAM_NAMES_.indexOf(s.길) === -1) return s;\n' +
   '    return { 길: s.길 + \' (기장 서버)\', fn: function () { var m = get(); if (m.err) return m.err; var x = m.r.filter(function (y) { return y.길 === s.길; })[0]; return x ? x.msg : \'기장 서버에 이 줄이 없음(기장 서버를 다시 올릴 것)\'; } };\n' +
   '  }));\n' +
