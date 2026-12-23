@@ -254,7 +254,8 @@ ok(xs3.양도부분 && xs3.양도부분.양도일 === '2026-07-01' && xs3.양도
 { // [2026.11.02 복잡사건 41 「방씨 상가 신탁」] 수익권 10년 — 첫 지급일 한 번(시행령 §25①3호) vs 받을 때마다(3호 나목)
   const V = W.calculateTrustBenefitValueJS({ trustPropertyValue: 2500000000, sameBeneficiary: false, beneficiaryType: 'income', annualBenefits: Array.from({ length: 10 }, (_, i) => ({ yearsFromValuation: i + 1, annualBenefit: 100000000, withholdingTaxEquivalent: 0 })) });
   const A = W.calculateTrustIncomeGiftTaxJS({ giftAmount: V.평가액, relationDeductionLimit: 50000000, giftDate: '2027-12-31' });
-  ok(V.평가액 === 853020284 && A.납부세액 === 175478902, '위탁자 권리 없음 — 수익권 8억5,302만 한 번 · 납부 1억7,548만', won(A.납부세액));
+  ok(V.평가액 === 853020284 && A.납부세액 === 175478903, // 12-24 신고세액공제 원 미만 버림(양코와 같음)으로 +1원
+  '위탁자 권리 없음 — 수익권 8억5,302만 한 번 · 납부 1억7,548만', won(A.납부세액));
   let pr = 0, pd = 0, tot = 0;
   for (let y = 1; y <= 10; y++) { const r = W.calculateTrustIncomeGiftTaxJS({ giftAmount: 100000000, priorGiftAmount: pr, priorPaidTax: pd, relationDeductionLimit: 50000000, giftDate: (2026 + y) + '-12-31' }); tot += r.납부세액; pd = r.산출세액; pr += 100000000; }
   ok(tot === 218250000, '위탁자가 수익자 변경권 보유 — 해마다 1억씩 10년 합산 · 합계 2억1,825만', won(tot));
@@ -281,7 +282,8 @@ ok(xs3.양도부분 && xs3.양도부분.양도일 === '2026-07-01' && xs3.양도
 { // [2026.11.02 복잡사건 44 「구씨 전환사채」] 전환 이익(합산배제 3천만 공제) · 상장이면 전환 후 시가와 적은 값(시행령 §30⑤1호 단서)
   const b = { caseType: 'conversion', preConversionValuePerShare: 40000, preConversionShares: 200000, conversionPricePerShare: 10000, increasedShares: 300000, bondFaceValueAtMaturity: 3090903000, bondIssueRate: 0.01, yearsToMaturityAtAcquisition: 3, giftDate: '2026-10-01', relationDeductionLimit: 50000000, priorGiftAmount: 300000000 };
   const C = W.calculateConvertibleBondGiftTaxJS(b);
-  ok(C.교부받은주식1주당가액 === 22000 && C.이자손실분 === 546341545 && C.과세표준 === 3023658455 && C.납부세액 === 1020274350, '전환사채 — 1주 22,000 · 이자손실 5억4,634만 · 합산배제(10년 합산·공제 없음) · 납부 10억2,027만', won(C.납부세액));
+  ok(C.교부받은주식1주당가액 === 22000 && C.이자손실분 === 546341545 && C.과세표준 === 3023658455 && C.납부세액 === 1020274351, // 12-24 신고세액공제 원 미만 버림으로 +1원
+  '전환사채 — 1주 22,000 · 이자손실 5억4,634만 · 합산배제(10년 합산·공제 없음) · 납부 10억2,027만', won(C.납부세액));
   const L = W.calculateConvertibleBondGiftTaxJS(Object.assign({}, b, { listedPostConversionValuePerShare: 18000 }));
   ok(L.교부받은주식1주당가액 === 18000 && L.납부세액 === 552379481, '전환사채 — 상장 전환 후 시가 18,000이 적으면 그 값 · 납부 5억5,238만', won(L.납부세액));
   const R = W.calculateConvertibleBondGiftTaxJS({ caseType: 'conversion_reverse', preConversionValuePerShare: 20000, preConversionShares: 200000, conversionPricePerShare: 50000, increasedShares: 60000, relatedPriorOwnershipRatio: 0.8, listedPostConversionValuePerShare: 30000 });

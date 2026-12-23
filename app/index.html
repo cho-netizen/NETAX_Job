@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-23 16:48 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-23 16:57 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -23982,7 +23982,7 @@ function nxMdOpenWindow(title, src, opts){
     const farmlandGiftTaxExemptionAmount = Number(p.farmlandGiftTaxExemptionAmount) || 0;
     const taxAfterPriorCredit = Math.max(0, taxAfterPremium - priorGiftTaxCredit - foreignTaxCredit - otherCreditsAmount - museumDeferredTaxAmount - farmlandGiftTaxExemptionAmount);
     // [2026.10.22 증여-1] 과소신고는 기한 안 신고분 산출세액 몫만큼 공제(상증령 §65의2) — inTimeCreditBase_
-    const reportCredit = Math.round(inTimeCreditBase_(p, filingStatus, taxAfterPremium, taxAfterPriorCredit) * reportCreditRateAt_(p.giftDate || p.giftReceivedDate)); // [2026.10.19 2부-10] 증여일별 율
+    const reportCredit = Math.floor(inTimeCreditBase_(p, filingStatus, taxAfterPremium, taxAfterPriorCredit) * reportCreditRateAt_(p.giftDate || p.giftReceivedDate) + 1e-6); // [2026.12.24 양코 흡수] 신고세액공제 원 미만 버림(양코 증여·상속 기신고 맞대기, ㉰와 같은 원칙) // [2026.10.19 2부-10] 증여일별 율
     const taxAfterCredit = taxAfterPriorCredit - reportCredit;
 
     const penalties = applyOldGiftInhPenalty_(giftFilingPenalties(taxAfterCredit, filingStatus, !!p.isFraudulent, p.underreportedTaxAmount, p.unpaidDays, Number(p.unpaidTaxForLatePenalty), offshore60_(p), lateCtx_(p), Number(p.unpaidTaxAtDesignatedDueDate), p.fraudulentUnderreportedTaxAmount, p.unpaidStartDate || unpaidStartAt_('gift', p.giftDate || p.giftReceivedDate)),
@@ -24345,7 +24345,7 @@ function nxMdOpenWindow(title, src, opts){
     const businessInheritanceDeferralBlocked = businessInheritanceDeferredTaxInput > 0 && (businessInheritanceDeduction > 0 || farmingInheritanceDeduction > 0);
     const taxAfterCredits = Math.max(0, calculatedTax - priorGiftTaxCredit - specialGiftTaxCredit - foreignTaxCredit - shortTermCredit - otherCreditsAmount - culturalPropertyDeferredTaxAmount);
     const reportCreditRate_ = reportCreditRateAt_(inhDate_); // [2026.10.19 2부-10] 2019년 전 상속은 10%·7%·5%
-    const reportCredit = Math.round(inTimeCreditBase_(p, filingStatus, calculatedTax, taxAfterCredits) * reportCreditRate_); // [2026.10.22 상속-1] 과소신고 기한 안 신고분(상증령 §65의2)
+    const reportCredit = Math.floor(inTimeCreditBase_(p, filingStatus, calculatedTax, taxAfterCredits) * reportCreditRate_ + 1e-6); // [2026.12.24 양코 흡수] 신고세액공제 원 미만 버림(양코 증여·상속 기신고 맞대기, ㉰와 같은 원칙) // [2026.10.22 상속-1] 과소신고 기한 안 신고분(상증령 §65의2)
     const taxAfterReportCredit = taxAfterCredits - reportCredit;
 
     const penalties = applyOldGiftInhPenalty_(giftFilingPenalties(taxAfterReportCredit, filingStatus, !!p.isFraudulent, p.underreportedTaxAmount, p.unpaidDays, Number(p.unpaidTaxForLatePenalty), offshore60_(p), lateCtx_(p), Number(p.unpaidTaxAtDesignatedDueDate), p.fraudulentUnderreportedTaxAmount, p.unpaidStartDate || unpaidStartAt_('inheritance', inhDate_, (p.isDecedentResident === false || p.hasForeignAddressHeir) ? 9 : 0)),
@@ -25167,7 +25167,7 @@ function nxMdOpenWindow(title, src, opts){
     const priorTax = Math.max(0, Number(priorCalculatedTax) || 0);
     const taxDue = calculatedTax - priorTax;
     const cb_ = ctx.p ? inTimeCreditBase_(Object.assign({}, ctx.p, { reportedInTime: reportedInTime }), filingStatus, Math.max(0, taxDue), Math.max(0, taxDue)) : (reportedInTime ? Math.max(0, taxDue) : 0);
-    const reportCredit = Math.round(cb_ * (ctx.date ? reportCreditRateAt_(ctx.date) : 0.03));
+    const reportCredit = Math.floor(cb_ * (ctx.date ? reportCreditRateAt_(ctx.date) : 0.03) + 1e-6); // [2026.12.24 양코 흡수] 신고세액공제 원 미만 버림(양코 증여·상속 기신고 맞대기, ㉰와 같은 원칙)
     const taxAfterCredit = Math.max(0, taxDue) - reportCredit;
     const penalties = giftFilingPenalties(taxAfterCredit, filingStatus, isFraudulent, underreportedTaxAmount, unpaidDays, unpaidTaxForLatePenalty, isOffshoreTransaction, monthsAfterDesignatedDueDate, unpaidTaxAtDesignatedDueDate, fraudulentUnderreportedTaxAmount, (ctx.p && ctx.p.unpaidStartDate) || (ctx.date ? unpaidStartAt_('gift', ctx.date) : ''));
     const finalTax = Math.max(0, taxAfterCredit + penalties.unreportedPenalty + penalties.underreportedPenalty + penalties.latePenalty);
@@ -25624,7 +25624,7 @@ function nxMdOpenWindow(title, src, opts){
     const taxAfterCredit = Math.max(0, calculatedTax - priorPaidTax - foreignTaxCredit) + gsx_.amount; // [2026.10.22 증여-17 A⑩] 할증 더함
     const filingStatus = ['ontime', 'unreported', 'underreported'].indexOf(p.filingStatus) !== -1 ? p.filingStatus : 'ontime';
     const reportedInTime = filingStatus === 'ontime' && p.reportedInTime !== false;
-    const reportCredit = Math.round(inTimeCreditBase_(p, filingStatus, calculatedTax, taxAfterCredit) * reportCreditRateAt_(p.giftDate || p.giftReceivedDate)); // [2026.10.22 증여-1] 과소신고 기한 안 신고분 // [2026.10.19 2부-10] 증여일 있으면 그날 율
+    const reportCredit = Math.floor(inTimeCreditBase_(p, filingStatus, calculatedTax, taxAfterCredit) * reportCreditRateAt_(p.giftDate || p.giftReceivedDate) + 1e-6); // [2026.12.24 양코 흡수] 신고세액공제 원 미만 버림(양코 증여·상속 기신고 맞대기, ㉰와 같은 원칙) // [2026.10.22 증여-1] 과소신고 기한 안 신고분 // [2026.10.19 2부-10] 증여일 있으면 그날 율
     const penalties = giftFilingPenalties(taxAfterCredit - reportCredit, filingStatus, !!p.isFraudulent, p.underreportedTaxAmount, p.unpaidDays, Number(p.unpaidTaxForLatePenalty), offshore60_(p), lateCtx_(p), Number(p.unpaidTaxAtDesignatedDueDate), p.fraudulentUnderreportedTaxAmount, p.unpaidStartDate || unpaidStartAt_('gift', p.giftDate || p.giftReceivedDate)); // [2026.10.22 증여-11] 미납 기간 1일 율 연혁
     const finalTax = Math.max(0, taxAfterCredit - reportCredit + penalties.unreportedPenalty + penalties.underreportedPenalty + penalties.latePenalty);
     const ins_ = insolventExempt_(p, finalTax); // [2026.11.02 복잡사건 46] §4의2⑤
@@ -25701,7 +25701,7 @@ function nxMdOpenWindow(title, src, opts){
     const taxAfterCredit = Math.max(0, calculatedTax - priorPaidTax - foreignTaxCredit) + gsx_.amount; // [2026.10.22 증여-17 A⑩] 할증 더함
     const filingStatus = ['ontime', 'unreported', 'underreported'].indexOf(p.filingStatus) !== -1 ? p.filingStatus : 'ontime';
     const reportedInTime = filingStatus === 'ontime' && p.reportedInTime !== false;
-    const reportCredit = Math.round(inTimeCreditBase_(p, filingStatus, calculatedTax, taxAfterCredit) * reportCreditRateAt_(p.giftDate || p.giftReceivedDate)); // [2026.10.22 증여-1] 과소신고 기한 안 신고분 // [2026.10.19 2부-10] 증여일 있으면 그날 율
+    const reportCredit = Math.floor(inTimeCreditBase_(p, filingStatus, calculatedTax, taxAfterCredit) * reportCreditRateAt_(p.giftDate || p.giftReceivedDate) + 1e-6); // [2026.12.24 양코 흡수] 신고세액공제 원 미만 버림(양코 증여·상속 기신고 맞대기, ㉰와 같은 원칙) // [2026.10.22 증여-1] 과소신고 기한 안 신고분 // [2026.10.19 2부-10] 증여일 있으면 그날 율
     const penalties = giftFilingPenalties(taxAfterCredit - reportCredit, filingStatus, !!p.isFraudulent, p.underreportedTaxAmount, p.unpaidDays, Number(p.unpaidTaxForLatePenalty), offshore60_(p), lateCtx_(p), Number(p.unpaidTaxAtDesignatedDueDate), p.fraudulentUnderreportedTaxAmount, p.unpaidStartDate || unpaidStartAt_('gift', p.giftDate || p.giftReceivedDate)); // [2026.10.22 증여-11] 미납 기간 1일 율 연혁
     const finalTax = Math.max(0, taxAfterCredit - reportCredit + penalties.unreportedPenalty + penalties.underreportedPenalty + penalties.latePenalty);
     const ins_ = insolventExempt_(p, finalTax); // [2026.11.02 복잡사건 46] §4의2⑤
@@ -25776,7 +25776,7 @@ function nxMdOpenWindow(title, src, opts){
     const taxAfterCredit = Math.max(0, calculatedTax - priorPaidTax - foreignTaxCredit) + gsx_.amount; // [2026.10.22 증여-17 A⑩] 할증 더함
     const filingStatus = ['ontime', 'unreported', 'underreported'].indexOf(p.filingStatus) !== -1 ? p.filingStatus : 'ontime';
     const reportedInTime = filingStatus === 'ontime' && p.reportedInTime !== false;
-    const reportCredit = Math.round(inTimeCreditBase_(p, filingStatus, calculatedTax, taxAfterCredit) * reportCreditRateAt_(p.giftDate || p.giftReceivedDate)); // [2026.10.22 증여-1] 과소신고 기한 안 신고분 // [2026.10.19 2부-10] 증여일 있으면 그날 율
+    const reportCredit = Math.floor(inTimeCreditBase_(p, filingStatus, calculatedTax, taxAfterCredit) * reportCreditRateAt_(p.giftDate || p.giftReceivedDate) + 1e-6); // [2026.12.24 양코 흡수] 신고세액공제 원 미만 버림(양코 증여·상속 기신고 맞대기, ㉰와 같은 원칙) // [2026.10.22 증여-1] 과소신고 기한 안 신고분 // [2026.10.19 2부-10] 증여일 있으면 그날 율
     const penalties = giftFilingPenalties(taxAfterCredit - reportCredit, filingStatus, !!p.isFraudulent, p.underreportedTaxAmount, p.unpaidDays, Number(p.unpaidTaxForLatePenalty), offshore60_(p), lateCtx_(p), Number(p.unpaidTaxAtDesignatedDueDate), p.fraudulentUnderreportedTaxAmount, p.unpaidStartDate || unpaidStartAt_('gift', p.giftDate || p.giftReceivedDate)); // [2026.10.22 증여-11] 미납 기간 1일 율 연혁
     const finalTax = Math.max(0, taxAfterCredit - reportCredit + penalties.unreportedPenalty + penalties.underreportedPenalty + penalties.latePenalty);
     return {
@@ -25875,7 +25875,7 @@ function nxMdOpenWindow(title, src, opts){
     const taxAfterCredit = Math.max(0, calculatedTax - priorPaidTax - foreignTaxCredit) + gsx_.amount; // [2026.10.22 증여-17 A⑩] 할증 더함
     const filingStatus = ['ontime', 'unreported', 'underreported'].indexOf(p.filingStatus) !== -1 ? p.filingStatus : 'ontime';
     const reportedInTime = filingStatus === 'ontime' && p.reportedInTime !== false;
-    const reportCredit = Math.round(inTimeCreditBase_(p, filingStatus, calculatedTax, taxAfterCredit) * reportCreditRateAt_(p.giftDate || p.giftReceivedDate)); // [2026.10.22 증여-1] 과소신고 기한 안 신고분 // [2026.10.19 2부-10] 증여일 있으면 그날 율
+    const reportCredit = Math.floor(inTimeCreditBase_(p, filingStatus, calculatedTax, taxAfterCredit) * reportCreditRateAt_(p.giftDate || p.giftReceivedDate) + 1e-6); // [2026.12.24 양코 흡수] 신고세액공제 원 미만 버림(양코 증여·상속 기신고 맞대기, ㉰와 같은 원칙) // [2026.10.22 증여-1] 과소신고 기한 안 신고분 // [2026.10.19 2부-10] 증여일 있으면 그날 율
     const penalties = giftFilingPenalties(taxAfterCredit - reportCredit, filingStatus, !!p.isFraudulent, p.underreportedTaxAmount, p.unpaidDays, Number(p.unpaidTaxForLatePenalty), offshore60_(p), lateCtx_(p), Number(p.unpaidTaxAtDesignatedDueDate), p.fraudulentUnderreportedTaxAmount, p.unpaidStartDate || unpaidStartAt_('gift', p.giftDate || p.giftReceivedDate)); // [2026.10.22 증여-11] 미납 기간 1일 율 연혁
     const finalTax = Math.max(0, taxAfterCredit - reportCredit + penalties.unreportedPenalty + penalties.underreportedPenalty + penalties.latePenalty);
     return {
@@ -25994,7 +25994,7 @@ function nxMdOpenWindow(title, src, opts){
     const taxAfterCredit = Math.max(0, calculatedTax - priorPaidTax - foreignTaxCredit) + gsx_.amount; // [2026.10.22 증여-17 A⑩] 할증 더함
     const filingStatus = ['ontime', 'unreported', 'underreported'].indexOf(p.filingStatus) !== -1 ? p.filingStatus : 'ontime';
     const reportedInTime = filingStatus === 'ontime' && p.reportedInTime !== false;
-    const reportCredit = Math.round(inTimeCreditBase_(p, filingStatus, calculatedTax, taxAfterCredit) * reportCreditRateAt_(p.giftDate || p.giftReceivedDate)); // [2026.10.22 증여-1] 과소신고 기한 안 신고분 // [2026.10.19 2부-10] 증여일 있으면 그날 율
+    const reportCredit = Math.floor(inTimeCreditBase_(p, filingStatus, calculatedTax, taxAfterCredit) * reportCreditRateAt_(p.giftDate || p.giftReceivedDate) + 1e-6); // [2026.12.24 양코 흡수] 신고세액공제 원 미만 버림(양코 증여·상속 기신고 맞대기, ㉰와 같은 원칙) // [2026.10.22 증여-1] 과소신고 기한 안 신고분 // [2026.10.19 2부-10] 증여일 있으면 그날 율
     const penalties = giftFilingPenalties(taxAfterCredit - reportCredit, filingStatus, !!p.isFraudulent, p.underreportedTaxAmount, p.unpaidDays, Number(p.unpaidTaxForLatePenalty), offshore60_(p), lateCtx_(p), Number(p.unpaidTaxAtDesignatedDueDate), p.fraudulentUnderreportedTaxAmount, p.unpaidStartDate || unpaidStartAt_('gift', p.giftDate || p.giftReceivedDate)); // [2026.10.22 증여-11] 미납 기간 1일 율 연혁
     const finalTax = Math.max(0, taxAfterCredit - reportCredit + penalties.unreportedPenalty + penalties.underreportedPenalty + penalties.latePenalty);
     return {
@@ -27941,7 +27941,7 @@ function nxMdOpenWindow(title, src, opts){
         rateNote = '대주주, 1년 이상 보유(또는 보유기간 미상) — 3억 이하 20%, 3억 초과분 25%';
       } else {
         const rate = isSmallMediumCompany ? 0.10 : 0.20;
-        calculatedTax = Math.round(taxBase * rate);
+        calculatedTax = Math.floor(taxBase * rate + 1e-6); // [2026.12.24 양코 흡수] 주식 단일세율 산출세액 원 미만 버림(양코 해외주식 합산 기신고)
         rateNote = '소액주주(대주주 아님), ' + (isSmallMediumCompany ? '중소기업 10%' : '중소기업외 20%');
       }
     } else if (assetCategory === 'foreign_stock') {
@@ -27956,7 +27956,7 @@ function nxMdOpenWindow(title, src, opts){
       // [2026.10.20 세액 고침 — 84호 작업자 발견, 법제처 연혁판] 소득세법 시행령 §167의9 탄력세율: 2016.1.1.~2018.3.31. 양도분 5%(제26982호 부칙 제12조 "시행일이 속하는
       //  과세기간에 양도하는 분부터" — 2016 과세기간 전체), 2018.4.1. 이후 양도분 10%(제28637호 부칙 제1조 단서 1호). 예전엔 양도일과 상관없이 10%.
       const dvRate_ = derivativeRateAt_(p.transferDate);
-      calculatedTax = Math.round(taxBase * dvRate_);
+      calculatedTax = Math.floor(taxBase * dvRate_ + 1e-6); // [2026.12.24 양코 흡수] 원 미만 버림
       rateNote = '파생상품등 — ' + (dvRate_ * 100) + '%(시행령 §167의9 탄력세율, ' + (dvRate_ < 0.1 ? '2018.3.31. 이전 양도분' : '2018.4.1. 이후 양도분') + ')';
     } else if (assetCategory === 'trust_beneficiary') {
       // 소득세법§104①14호(§94①6호 신탁 수익권) — 3억 이하 20%, 3억 초과분 25%. 대주주·중소기업 구분 없음.
@@ -28697,7 +28697,7 @@ function nxMdOpenWindow(title, src, opts){
     const taxAfterCredit = Math.max(0, calculatedTaxTotal - Math.min(priorPaidTax, calculatedTax) - foreignTaxCredit);
     const filingStatus = ['ontime', 'unreported', 'underreported'].indexOf(p.filingStatus) !== -1 ? p.filingStatus : 'ontime';
     const reportedInTime = filingStatus === 'ontime' && p.reportedInTime !== false;
-    const reportCredit = Math.round(inTimeCreditBase_(p, filingStatus, calculatedTax, taxAfterCredit) * reportCreditRateAt_(p.giftDate || p.giftReceivedDate)); // [2026.10.22 증여-1] 과소신고 기한 안 신고분 // [2026.10.19 2부-10] 증여일 있으면 그날 율
+    const reportCredit = Math.floor(inTimeCreditBase_(p, filingStatus, calculatedTax, taxAfterCredit) * reportCreditRateAt_(p.giftDate || p.giftReceivedDate) + 1e-6); // [2026.12.24 양코 흡수] 신고세액공제 원 미만 버림(양코 증여·상속 기신고 맞대기, ㉰와 같은 원칙) // [2026.10.22 증여-1] 과소신고 기한 안 신고분 // [2026.10.19 2부-10] 증여일 있으면 그날 율
     // [2026.10.19 서식감사 차] 정산 신고 — 법 §41의2② "정산증여재산가액 기준 증여세액에서 제1항 증여재산가액 기준 증여세액을
     //  뺀 금액을 납부, 넘으면 환급". [별지 제10호의5서식] ㊱ = 최초 신고의 (㉚ − ㉛), ㊴ = ㉚ − ㉛ − ㊱ + ㊲ + ㊳(음수면 환급).
     //  전에는 ㊱이 없어 정산 세액이 최초 세액만큼 많았고 환급도 0이었다. initialGiftTaxAmount가 없으면(0) 예전과 같다.
@@ -28809,7 +28809,7 @@ function nxMdOpenWindow(title, src, opts){
     const taxAfterCredit = Math.max(0, calculatedTax - priorPaidTax - foreignTaxCredit);
     const filingStatus = ['ontime', 'unreported', 'underreported'].indexOf(p.filingStatus) !== -1 ? p.filingStatus : 'ontime';
     const reportedInTime = filingStatus === 'ontime' && p.reportedInTime !== false;
-    const reportCredit = Math.round(inTimeCreditBase_(p, filingStatus, calculatedTax, taxAfterCredit) * reportCreditRateAt_(p.giftDate || p.giftReceivedDate)); // [2026.10.22 증여-1] 과소신고 기한 안 신고분 // [2026.10.19 2부-10] 증여일 있으면 그날 율
+    const reportCredit = Math.floor(inTimeCreditBase_(p, filingStatus, calculatedTax, taxAfterCredit) * reportCreditRateAt_(p.giftDate || p.giftReceivedDate) + 1e-6); // [2026.12.24 양코 흡수] 신고세액공제 원 미만 버림(양코 증여·상속 기신고 맞대기, ㉰와 같은 원칙) // [2026.10.22 증여-1] 과소신고 기한 안 신고분 // [2026.10.19 2부-10] 증여일 있으면 그날 율
     const penalties = giftFilingPenalties(taxAfterCredit - reportCredit, filingStatus, !!p.isFraudulent, p.underreportedTaxAmount, p.unpaidDays, Number(p.unpaidTaxForLatePenalty), offshore60_(p), lateCtx_(p), Number(p.unpaidTaxAtDesignatedDueDate), p.fraudulentUnderreportedTaxAmount, p.unpaidStartDate || unpaidStartAt_('gift', p.giftDate || p.giftReceivedDate)); // [2026.10.22 증여-11] 미납 기간 1일 율 연혁
     const finalTax = Math.max(0, taxAfterCredit - reportCredit + penalties.unreportedPenalty + penalties.underreportedPenalty + penalties.latePenalty);
     // [2026.11.02 복잡사건 31] §41의3④ 본문 "그 이익을 당초의 증여세 과세가액에 가산하여 … 정산" — 증여받은 주식이면(유상 취득이 아니면)
@@ -29922,7 +29922,7 @@ function nxMdOpenWindow(title, src, opts){
       : foreignTaxPaidAmount;
     const foreignTaxCredit = Math.min(foreignTaxPaidAmount, foreignTaxCreditByFormula, Math.max(0, calculatedTax - priorPaidTax));
     const taxAfterCredit = Math.max(0, calculatedTax - priorPaidTax - foreignTaxCredit) + gsx_.amount; // [2026.10.22 증여-17 A⑩] 할증 더함
-    const reportCredit = Math.round(inTimeCreditBase_(p, filingStatus, calculatedTax, taxAfterCredit) * reportCreditRateAt_(p.giftDate || p.giftReceivedDate)); // [2026.10.22 증여-1] 과소신고 기한 안 신고분 // [2026.10.19 2부-10] 증여일 있으면 그날 율
+    const reportCredit = Math.floor(inTimeCreditBase_(p, filingStatus, calculatedTax, taxAfterCredit) * reportCreditRateAt_(p.giftDate || p.giftReceivedDate) + 1e-6); // [2026.12.24 양코 흡수] 신고세액공제 원 미만 버림(양코 증여·상속 기신고 맞대기, ㉰와 같은 원칙) // [2026.10.22 증여-1] 과소신고 기한 안 신고분 // [2026.10.19 2부-10] 증여일 있으면 그날 율
     const penalties = giftFilingPenalties(taxAfterCredit - reportCredit, filingStatus, !!p.isFraudulent, p.underreportedTaxAmount, p.unpaidDays, Number(p.unpaidTaxForLatePenalty), offshore60_(p), lateCtx_(p), Number(p.unpaidTaxAtDesignatedDueDate), p.fraudulentUnderreportedTaxAmount, p.unpaidStartDate || unpaidStartAt_('gift', p.giftDate || p.giftReceivedDate)); // [2026.10.22 증여-11] 미납 기간 1일 율 연혁
     const finalTax = Math.max(0, taxAfterCredit - reportCredit + penalties.unreportedPenalty + penalties.underreportedPenalty + penalties.latePenalty);
 
@@ -30016,7 +30016,7 @@ function nxMdOpenWindow(title, src, opts){
     const taxAfterCredit = Math.max(0, calculatedTax - priorPaidTax - foreignTaxCredit) + gsx_.amount; // [2026.10.22 증여-17 A⑩] 할증 더함
     const filingStatus = ['ontime', 'unreported', 'underreported'].indexOf(p.filingStatus) !== -1 ? p.filingStatus : 'ontime';
     const reportedInTime = filingStatus === 'ontime' && p.reportedInTime !== false;
-    const reportCredit = Math.round(inTimeCreditBase_(p, filingStatus, calculatedTax, taxAfterCredit) * reportCreditRateAt_(p.giftDate || p.giftReceivedDate)); // [2026.10.22 증여-1] 과소신고 기한 안 신고분 // [2026.10.19 2부-10] 증여일 있으면 그날 율
+    const reportCredit = Math.floor(inTimeCreditBase_(p, filingStatus, calculatedTax, taxAfterCredit) * reportCreditRateAt_(p.giftDate || p.giftReceivedDate) + 1e-6); // [2026.12.24 양코 흡수] 신고세액공제 원 미만 버림(양코 증여·상속 기신고 맞대기, ㉰와 같은 원칙) // [2026.10.22 증여-1] 과소신고 기한 안 신고분 // [2026.10.19 2부-10] 증여일 있으면 그날 율
     const penalties = giftFilingPenalties(taxAfterCredit - reportCredit, filingStatus, !!p.isFraudulent, p.underreportedTaxAmount, p.unpaidDays, Number(p.unpaidTaxForLatePenalty), offshore60_(p), lateCtx_(p), Number(p.unpaidTaxAtDesignatedDueDate), p.fraudulentUnderreportedTaxAmount, p.unpaidStartDate || unpaidStartAt_('gift', p.giftDate || p.giftReceivedDate)); // [2026.10.22 증여-11] 미납 기간 1일 율 연혁
     const finalTax = Math.max(0, taxAfterCredit - reportCredit + penalties.unreportedPenalty + penalties.underreportedPenalty + penalties.latePenalty);
     return {
@@ -30302,7 +30302,7 @@ function nxMdOpenWindow(title, src, opts){
     const taxAfterCredit = Math.max(0, calculatedTax - priorPaidTax - foreignTaxCredit) + gsx_.amount; // [2026.10.22 증여-17 A⑩] 할증 더함
     const filingStatus = ['ontime', 'unreported', 'underreported'].indexOf(p.filingStatus) !== -1 ? p.filingStatus : 'ontime';
     const reportedInTime = filingStatus === 'ontime' && p.reportedInTime !== false;
-    const reportCredit = Math.round(inTimeCreditBase_(p, filingStatus, calculatedTax, taxAfterCredit) * reportCreditRateAt_(p.giftDate || p.giftReceivedDate)); // [2026.10.22 증여-1] 과소신고 기한 안 신고분 // [2026.10.19 2부-10] 증여일 있으면 그날 율
+    const reportCredit = Math.floor(inTimeCreditBase_(p, filingStatus, calculatedTax, taxAfterCredit) * reportCreditRateAt_(p.giftDate || p.giftReceivedDate) + 1e-6); // [2026.12.24 양코 흡수] 신고세액공제 원 미만 버림(양코 증여·상속 기신고 맞대기, ㉰와 같은 원칙) // [2026.10.22 증여-1] 과소신고 기한 안 신고분 // [2026.10.19 2부-10] 증여일 있으면 그날 율
     const penalties = giftFilingPenalties(taxAfterCredit - reportCredit, filingStatus, !!p.isFraudulent, p.underreportedTaxAmount, p.unpaidDays, Number(p.unpaidTaxForLatePenalty), offshore60_(p), lateCtx_(p), Number(p.unpaidTaxAtDesignatedDueDate), p.fraudulentUnderreportedTaxAmount, p.unpaidStartDate || unpaidStartAt_('gift', p.giftDate || p.giftReceivedDate)); // [2026.10.22 증여-11] 미납 기간 1일 율 연혁
     const finalTax = Math.max(0, taxAfterCredit - reportCredit + penalties.unreportedPenalty + penalties.underreportedPenalty + penalties.latePenalty);
     return {
@@ -31108,7 +31108,7 @@ function nxMdOpenWindow(title, src, opts){
     const taxAfterCredit = Math.max(0, calculatedTax - priorPaidTax - foreignTaxCredit) + gsx_.amount; // [2026.10.22 증여-17 A⑩] 할증 더함
     const filingStatus = ['ontime', 'unreported', 'underreported'].indexOf(p.filingStatus) !== -1 ? p.filingStatus : 'ontime';
     const reportedInTime = filingStatus === 'ontime' && p.reportedInTime !== false;
-    const reportCredit = Math.round(inTimeCreditBase_(p, filingStatus, calculatedTax, taxAfterCredit) * reportCreditRateAt_(p.giftDate || p.giftReceivedDate)); // [2026.10.22 증여-1] 과소신고 기한 안 신고분 // [2026.10.19 2부-10] 증여일 있으면 그날 율
+    const reportCredit = Math.floor(inTimeCreditBase_(p, filingStatus, calculatedTax, taxAfterCredit) * reportCreditRateAt_(p.giftDate || p.giftReceivedDate) + 1e-6); // [2026.12.24 양코 흡수] 신고세액공제 원 미만 버림(양코 증여·상속 기신고 맞대기, ㉰와 같은 원칙) // [2026.10.22 증여-1] 과소신고 기한 안 신고분 // [2026.10.19 2부-10] 증여일 있으면 그날 율
     const penalties = giftFilingPenalties(taxAfterCredit - reportCredit, filingStatus, !!p.isFraudulent, p.underreportedTaxAmount, p.unpaidDays, Number(p.unpaidTaxForLatePenalty), offshore60_(p), lateCtx_(p), Number(p.unpaidTaxAtDesignatedDueDate), p.fraudulentUnderreportedTaxAmount, p.unpaidStartDate || unpaidStartAt_('gift', p.giftDate || p.giftReceivedDate)); // [2026.10.22 증여-11] 미납 기간 1일 율 연혁
     const finalTax = Math.max(0, taxAfterCredit - reportCredit + penalties.unreportedPenalty + penalties.underreportedPenalty + penalties.latePenalty);
     return {
@@ -31715,7 +31715,7 @@ function nxMdOpenWindow(title, src, opts){
     const taxAfterCredit = Math.max(0, calculatedTax - priorPaidTax - foreignTaxCredit) + gsx_.amount; // [2026.10.22 증여-17 A⑩] 할증 더함
     const filingStatus = ['ontime', 'unreported', 'underreported'].indexOf(p.filingStatus) !== -1 ? p.filingStatus : 'ontime';
     const reportedInTime = filingStatus === 'ontime' && p.reportedInTime !== false;
-    const reportCredit = Math.round(inTimeCreditBase_(p, filingStatus, calculatedTax, taxAfterCredit) * reportCreditRateAt_(p.giftDate || p.giftReceivedDate)); // [2026.10.22 증여-1] 과소신고 기한 안 신고분 // [2026.10.19 2부-10] 증여일 있으면 그날 율
+    const reportCredit = Math.floor(inTimeCreditBase_(p, filingStatus, calculatedTax, taxAfterCredit) * reportCreditRateAt_(p.giftDate || p.giftReceivedDate) + 1e-6); // [2026.12.24 양코 흡수] 신고세액공제 원 미만 버림(양코 증여·상속 기신고 맞대기, ㉰와 같은 원칙) // [2026.10.22 증여-1] 과소신고 기한 안 신고분 // [2026.10.19 2부-10] 증여일 있으면 그날 율
     const penalties = giftFilingPenalties(taxAfterCredit - reportCredit, filingStatus, !!p.isFraudulent, p.underreportedTaxAmount, p.unpaidDays, Number(p.unpaidTaxForLatePenalty), offshore60_(p), lateCtx_(p), Number(p.unpaidTaxAtDesignatedDueDate), p.fraudulentUnderreportedTaxAmount, p.unpaidStartDate || unpaidStartAt_('gift', p.giftDate || p.giftReceivedDate)); // [2026.10.22 증여-11] 미납 기간 1일 율 연혁
     const finalTax = Math.max(0, taxAfterCredit - reportCredit + penalties.unreportedPenalty + penalties.underreportedPenalty + penalties.latePenalty);
     return {
@@ -31786,7 +31786,7 @@ function nxMdOpenWindow(title, src, opts){
     const taxAfterCredit = Math.max(0, calculatedTax - priorPaidTax - foreignTaxCredit) + gsx_.amount; // [2026.10.22 증여-17 A⑩] 할증 더함
     const filingStatus = ['ontime', 'unreported', 'underreported'].indexOf(p.filingStatus) !== -1 ? p.filingStatus : 'ontime';
     const reportedInTime = filingStatus === 'ontime' && p.reportedInTime !== false;
-    const reportCredit = Math.round(inTimeCreditBase_(p, filingStatus, calculatedTax, taxAfterCredit) * reportCreditRateAt_(p.giftDate || p.giftReceivedDate)); // [2026.10.22 증여-1] 과소신고 기한 안 신고분 // [2026.10.19 2부-10] 증여일 있으면 그날 율
+    const reportCredit = Math.floor(inTimeCreditBase_(p, filingStatus, calculatedTax, taxAfterCredit) * reportCreditRateAt_(p.giftDate || p.giftReceivedDate) + 1e-6); // [2026.12.24 양코 흡수] 신고세액공제 원 미만 버림(양코 증여·상속 기신고 맞대기, ㉰와 같은 원칙) // [2026.10.22 증여-1] 과소신고 기한 안 신고분 // [2026.10.19 2부-10] 증여일 있으면 그날 율
     const penalties = giftFilingPenalties(taxAfterCredit - reportCredit, filingStatus, !!p.isFraudulent, p.underreportedTaxAmount, p.unpaidDays, Number(p.unpaidTaxForLatePenalty), offshore60_(p), lateCtx_(p), Number(p.unpaidTaxAtDesignatedDueDate), p.fraudulentUnderreportedTaxAmount, p.unpaidStartDate || unpaidStartAt_('gift', p.giftDate || p.giftReceivedDate)); // [2026.10.22 증여-11] 미납 기간 1일 율 연혁
     const finalTax = Math.max(0, taxAfterCredit - reportCredit + penalties.unreportedPenalty + penalties.underreportedPenalty + penalties.latePenalty);
     return {
@@ -31885,7 +31885,7 @@ function nxMdOpenWindow(title, src, opts){
     const taxAfterCredit = Math.max(0, calculatedTax - priorPaidTax - foreignTaxCredit) + gsx_.amount; // [2026.10.22 증여-17 A⑩] 할증 더함
     const filingStatus = ['ontime', 'unreported', 'underreported'].indexOf(p.filingStatus) !== -1 ? p.filingStatus : 'ontime';
     const reportedInTime = filingStatus === 'ontime' && p.reportedInTime !== false;
-    const reportCredit = Math.round(inTimeCreditBase_(p, filingStatus, calculatedTax, taxAfterCredit) * reportCreditRateAt_(p.giftDate || p.giftReceivedDate)); // [2026.10.22 증여-1] 과소신고 기한 안 신고분 // [2026.10.19 2부-10] 증여일 있으면 그날 율
+    const reportCredit = Math.floor(inTimeCreditBase_(p, filingStatus, calculatedTax, taxAfterCredit) * reportCreditRateAt_(p.giftDate || p.giftReceivedDate) + 1e-6); // [2026.12.24 양코 흡수] 신고세액공제 원 미만 버림(양코 증여·상속 기신고 맞대기, ㉰와 같은 원칙) // [2026.10.22 증여-1] 과소신고 기한 안 신고분 // [2026.10.19 2부-10] 증여일 있으면 그날 율
     const penalties = giftFilingPenalties(taxAfterCredit - reportCredit, filingStatus, !!p.isFraudulent, p.underreportedTaxAmount, p.unpaidDays, Number(p.unpaidTaxForLatePenalty), offshore60_(p), lateCtx_(p), Number(p.unpaidTaxAtDesignatedDueDate), p.fraudulentUnderreportedTaxAmount, p.unpaidStartDate || unpaidStartAt_('gift', p.giftDate || p.giftReceivedDate)); // [2026.10.22 증여-11] 미납 기간 1일 율 연혁
     const finalTax = Math.max(0, taxAfterCredit - reportCredit + penalties.unreportedPenalty + penalties.underreportedPenalty + penalties.latePenalty);
     return {
@@ -31940,7 +31940,7 @@ function nxMdOpenWindow(title, src, opts){
     const taxAfterCredit = Math.max(0, calculatedTax - priorPaidTax - foreignTaxCredit);
     const filingStatus = ['ontime', 'unreported', 'underreported'].indexOf(p.filingStatus) !== -1 ? p.filingStatus : 'ontime';
     const reportedInTime = filingStatus === 'ontime' && p.reportedInTime !== false;
-    const reportCredit = Math.round(inTimeCreditBase_(p, filingStatus, calculatedTax, taxAfterCredit) * reportCreditRateAt_(p.giftDate || p.giftReceivedDate)); // [2026.10.22 증여-1] 과소신고 기한 안 신고분 // [2026.10.19 2부-10] 증여일 있으면 그날 율
+    const reportCredit = Math.floor(inTimeCreditBase_(p, filingStatus, calculatedTax, taxAfterCredit) * reportCreditRateAt_(p.giftDate || p.giftReceivedDate) + 1e-6); // [2026.12.24 양코 흡수] 신고세액공제 원 미만 버림(양코 증여·상속 기신고 맞대기, ㉰와 같은 원칙) // [2026.10.22 증여-1] 과소신고 기한 안 신고분 // [2026.10.19 2부-10] 증여일 있으면 그날 율
     const penalties = giftFilingPenalties(taxAfterCredit - reportCredit, filingStatus, !!p.isFraudulent, p.underreportedTaxAmount, p.unpaidDays, Number(p.unpaidTaxForLatePenalty), offshore60_(p), lateCtx_(p), Number(p.unpaidTaxAtDesignatedDueDate), p.fraudulentUnderreportedTaxAmount, p.unpaidStartDate || unpaidStartAt_('gift', p.giftDate || p.giftReceivedDate)); // [2026.10.22 증여-11] 미납 기간 1일 율 연혁
     const finalTax = Math.max(0, taxAfterCredit - reportCredit + penalties.unreportedPenalty + penalties.underreportedPenalty + penalties.latePenalty);
     return {
@@ -32088,7 +32088,7 @@ function nxMdOpenWindow(title, src, opts){
     const taxAfterCredit = Math.max(0, calculatedTaxTotal - Math.min(priorPaidTax, calculatedTax) - foreignTaxCredit);
     const filingStatus = ['ontime', 'unreported', 'underreported'].indexOf(p.filingStatus) !== -1 ? p.filingStatus : 'ontime';
     const reportedInTime = filingStatus === 'ontime' && p.reportedInTime !== false;
-    const reportCredit = Math.round(inTimeCreditBase_(p, filingStatus, calculatedTax, taxAfterCredit) * reportCreditRateAt_(p.giftDate || p.giftReceivedDate)); // [2026.10.22 증여-1] 과소신고 기한 안 신고분 // [2026.10.19 2부-10] 증여일 있으면 그날 율
+    const reportCredit = Math.floor(inTimeCreditBase_(p, filingStatus, calculatedTax, taxAfterCredit) * reportCreditRateAt_(p.giftDate || p.giftReceivedDate) + 1e-6); // [2026.12.24 양코 흡수] 신고세액공제 원 미만 버림(양코 증여·상속 기신고 맞대기, ㉰와 같은 원칙) // [2026.10.22 증여-1] 과소신고 기한 안 신고분 // [2026.10.19 2부-10] 증여일 있으면 그날 율
     const penalties = giftFilingPenalties(taxAfterCredit - reportCredit, filingStatus, !!p.isFraudulent, p.underreportedTaxAmount, p.unpaidDays, Number(p.unpaidTaxForLatePenalty), offshore60_(p), lateCtx_(p), Number(p.unpaidTaxAtDesignatedDueDate), p.fraudulentUnderreportedTaxAmount, p.unpaidStartDate || unpaidStartAt_('gift', p.giftDate || p.giftReceivedDate)); // [2026.10.22 증여-11] 미납 기간 1일 율 연혁
     const finalTax = Math.max(0, taxAfterCredit - reportCredit + penalties.unreportedPenalty + penalties.underreportedPenalty + penalties.latePenalty);
     const capWarn_ = (priorGiftAmount > 0 || relationDeductionFor_(p, directThis_ + priorBenefitSum + priorCorpTax1y_, priorGiftAmount) > 0) ? '[확인 필요] 산출세액 한도(㊲)의 "직접 증여받은 것으로 볼 때의 증여세"에 10년 합산 증여·관계별 증여재산공제를 넣어 계산했습니다 — 상증령 §34의5⑨·서식 10호의6 작성방법 10에 합산·공제 여부 문언이 없어 세무사님 판단 대기' : undefined; // [2026.10.22 변경-6]
