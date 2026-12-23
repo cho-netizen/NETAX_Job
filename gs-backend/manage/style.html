@@ -1273,14 +1273,13 @@
   #nxCoverGateQr button{ position:absolute; bottom:6px; left:50%; transform:translateX(-50%); border:0; border-radius:10px; padding:2px 10px; font-size:12px; font-weight:700; color:#fff; background:rgba(13,27,61,.45); }
   body.lay-cover.nx-cv-qr #centerWork > #view-coverqr{ top:0; padding:0; }
   body.lay-cover.nx-cv-qr #nxCoverBand{ display:none; }
-  #nxCoverQr[data-k=chat] .nm, #nxCoverGateQr .q[data-k=chat] .nm{ color:#0B5A32; background:#CDF0DB; }
-  #nxCoverQr[data-k=home] .nm, #nxCoverGateQr .q[data-k=home] .nm{ color:#8A3209; background:#FFDFC9; }
   body.lay-cover.nx-cv-qr.nx-cv-intro .nx-cv-hint{ font-size:12px; }
   /* [2026-12-24] 세무사님 「무슨 QR인지 구분이 되지 않는다」·「이름을 여백에 세로쓰기를 하면」 — 이름은 왼쪽 여백 색 띠에 크게 세우고 셋을 색으로 가름, 밀기 안내는 오른쪽 여백에 */
   #nxCoverQr, #nxCoverGateQr .q{ --qrs:min(calc(100vh - 8px), calc(100vw - 64px)); --qrm:calc((100vw - var(--qrs)) / 2 - 2px); }
   #nxCoverQr .nm, #nxCoverGateQr .nm{ position:absolute; left:0; top:0; bottom:0; width:var(--qrm); line-height:var(--qrm); writing-mode:vertical-rl; text-align:center; font-size:min(calc(var(--qrm) * .82), 40px); font-weight:800; letter-spacing:.12em; color:#0D1B3D; background:#DCE5FA; } /* 바탕은 옅게 — QR 옆이 어두우면 카메라가 가장자리를 헷갈림 */
   #nxCoverQr[data-k=chat] .nm, #nxCoverGateQr .q[data-k=chat] .nm{ color:#0B5A32; background:#CDF0DB; }
   #nxCoverQr[data-k=home] .nm, #nxCoverGateQr .q[data-k=home] .nm{ color:#8A3209; background:#FFDFC9; }
+  #nxCoverQr[data-k=pay] .nm, #nxCoverGateQr .q[data-k=pay] .nm{ color:#4B1F86; background:#E7DBFA; }
   body.lay-cover.nx-cv-qr .nx-cv-hint.left, body.lay-cover.nx-cv-qr .nx-cv-hint.up, #nxCoverGateQr button{ left:auto; right:3px; writing-mode:vertical-rl; text-orientation:upright; transform:none; padding:8px 3px; border-radius:10px; }
   body.lay-cover.nx-cv-qr .nx-cv-hint.left{ top:8px; }
   body.lay-cover.nx-cv-qr .nx-cv-hint.up, #nxCoverGateQr button{ top:auto; bottom:8px; }

@@ -82,7 +82,7 @@
   <a class="nx-skip" href="#centerWork">본문으로 건너뛰기</a><!-- [2026.11.01] 기본서(W3C 2.4.1) — 키보드로 메뉴를 건너뛰어 바로 본문으로 -->
 
   <div id="loginGate">
-    <!-- [2026-12-24] 접는 폰 커버화면 — 로그인을 기다리는 동안에도 전자명함 QR(script.html nxCoverQrFix_) -->
+    <!-- [2026-12-24] 접는 폰 커버화면 — 로그인을 기다리는 동안에도 QR(script.html nxCoverQrFix_) -->
     <div id="nxCoverGateQr" hidden><div class="q"></div><button type="button">↑ 밀면 로그인</button></div>
     <div class="login-box">
       <h1>NETAX</h1>
@@ -182,7 +182,7 @@
         <div class="cb-tabs nx-tabbar" role="tablist"></div>
       </div>
       <!-- [2026.10.08] AI탭 — aichat.html의 AI 화면(#nxAi)이 이 메뉴를 열면 여기로, 다른 메뉴에선 오른쪽 사이드바로 옮겨간다 -->
-      <div class="view" id="view-coverqr"><div id="nxCoverQr"></div></div><!-- [2026-12-24] 접는 폰 커버화면 첫 화면 — QR 셋(전자명함부터) -->
+      <div class="view" id="view-coverqr"><div id="nxCoverQr"></div></div><!-- [2026-12-24] 접는 폰 커버화면 첫 화면 — QR 네 장(「QR 보기」와 같은 차례) -->
       <div class="view" id="view-ai"><div id="nxAiTabHost"></div></div>
       <!-- [2026.10.20] 공용 보고서 렌더러 — 작성관리·증빙확보·AI탭이 쓴다. 작성관리가 이 파일의 상수·함수를 쓰므로 먼저 둔다 -->
       <?!= include_('manage/fileview') ?>
