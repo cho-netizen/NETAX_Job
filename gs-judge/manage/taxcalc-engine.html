@@ -8456,7 +8456,7 @@
       const hm_ = Number(p.holdingMonths);
       const r_ = (p.isDaejuju && !p.isSmallMediumCompany && Number.isFinite(hm_) && hm_ < 12) ? 0.30
         : (p.isSmallMediumCompany && (stOld_ < '2016-01-01' || !p.isDaejuju)) ? 0.10 : 0.20;
-      calculatedTax = Math.round(taxBase * r_);
+      calculatedTax = Math.floor(taxBase * r_ + 1e-6); // [2026.12.24 양코 흡수] 주식 단일세율 산출세액 원 미만 버림
       rateNote = '그때 법(' + stOld_ + ' 양도) — ' + (r_ === 0.30 ? '대주주, 중소기업 외 법인, 1년 미만 30%' : r_ === 0.10 ? (stOld_ < '2016-01-01' ? '중소기업 주식 10%(2015년까지는 대주주도 10%)' : '중소기업 소액주주 10%')
         : (p.isDaejuju ? (stOld_ < '2018-01-01' ? '대주주 20% 단일(3억 초과 25%는 2018년부터)' : '중소기업 대주주 20% 단일(3억 초과 25%는 2020.1.1.부터, 법률 제15225호 부칙 제1조 4호)') : '그 밖의 주식 20%'));
     } else if (assetCategory === 'domestic_stock') {
@@ -8466,7 +8466,7 @@
       // §104①11호가목1) — 30% 세율은 "1년 미만 보유한 주식등으로서 중소기업 외의 법인의 주식등"에만
       // 적용된다. 중소기업 주식은 1년 미만 보유해도 2)호(누진표)를 적용한다.
       if (isDaejuju && !isSmallMediumCompany && Number.isFinite(holdingMonths) && holdingMonths < 12) {
-        calculatedTax = Math.round(taxBase * 0.30);
+        calculatedTax = Math.floor(taxBase * 0.30 + 1e-6); // [2026.12.24 양코 흡수] 주식 단일세율 산출세액 원 미만 버림
         rateNote = '대주주, 중소기업 외 법인, 1년 미만 보유 — 30% 단일세율';
       } else if (isDaejuju) {
         calculatedTax = progressiveTax(taxBase, DOMESTIC_STOCK_DAEJUJU_BRACKETS);
@@ -8478,7 +8478,7 @@
       }
     } else if (assetCategory === 'foreign_stock') {
       const rate = p.isSmallMediumCompany ? 0.10 : 0.20;
-      calculatedTax = Math.round(taxBase * rate);
+      calculatedTax = Math.floor(taxBase * rate + 1e-6); // [2026.12.24 양코 흡수] 주식 단일세율 산출세액 원 미만 버림(양코 해외주식 합산 기신고)
       rateNote = '국외주식등, ' + (p.isSmallMediumCompany ? '중소기업주식등 10%' : '그 밖의 주식등 20%');
     } else if (assetCategory === 'derivative' && stOld_ && stOld_ < '2016-01-01') {
       // [2026.10.20 법령 세션 옛 판 원문] 파생상품등은 2016.1.1. 판(법률 제13558호)에 양도소득(§94①5호)으로 들어옴 — 그 전 양도는 양도소득세 과세 대상 아님
