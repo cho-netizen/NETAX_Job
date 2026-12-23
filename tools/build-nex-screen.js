@@ -35,6 +35,12 @@ function scan() {
       const after = t.slice(m.index + m[0].length, m.index + m[0].length + 1);
       if (after === '{') objKeys(t, m.index + m[0].length).forEach(k => { if (o.k.indexOf(k) === -1 && !/^_/.test(k)) o.k.push(k); });
     }
+    // [2026-12-23 셀프개선 S-0156] callGas(조건 ? 'a' : 'b', …)처럼 조건으로 고르는 입구 — 예전엔 놓쳐 달력 일정 넣기·고치기(sf_cal_add·sf_cal_update)가 넥스 대행 표에 없었다
+    const re2 = /callGas\(\s*[^'(),]{1,80}\?\s*'([A-Za-z0-9_]+)'\s*:\s*'([A-Za-z0-9_]+)'\s*(,\s*)?/g; let m2;
+    while ((m2 = re2.exec(t))) {
+      [m2[1], m2[2]].forEach(a => { const o = acts[a] = acts[a] || { f: [], k: [] }; if (o.f.indexOf(f) === -1) o.f.push(f);
+      });
+    }
   });
   const keys = Object.keys(acts).sort(); const sorted = {}; keys.forEach(k => { acts[k].k.sort(); sorted[k] = acts[k]; });
   return sorted;

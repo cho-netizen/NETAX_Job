@@ -3428,6 +3428,14 @@ const TAX_PRECEDENT_CATEGORY_ = {
   }
 };
 
+// [2026-12-23 S-0109] 구글 바깥 호출은 주소가 약 2천 자를 넘으면 「사용할 수 없는 주소」로 거절한다 — 한글 한 글자가 9자로 바뀌어
+//  긴 검색어(문장째)를 넣으면 검색이 통째로 실패했다. 낱말 단위로 앞 60자까지만 보낸다(법령정보센터 검색은 낱말이 많을수록 거의 안 맞음).
+function lawQueryCap_(q) {
+  var t = String(q || '').replace(/\s+/g, ' ').trim();
+  if (t.length <= 60) return t;
+  var cut = t.slice(0, 60), sp = cut.lastIndexOf(' ');
+  return (sp > 20 ? cut.slice(0, sp) : cut).trim();
+}
 function toolSearchTaxPrecedent(category, query) {
   const conf = TAX_PRECEDENT_CATEGORY_[category];
   if (!conf) return { error: 'category는 precedent, interpretation, administrative_rule, tax_tribunal, constitutional, law, form 중 하나여야 합니다.' };
@@ -3438,7 +3446,7 @@ function toolSearchTaxPrecedent(category, query) {
 
   try {
     const url = 'https://www.law.go.kr/DRF/lawSearch.do?OC=' + encodeURIComponent(ocKey)
-      + '&target=' + conf.target + '&type=XML&display=20&query=' + encodeURIComponent(String(query).trim());
+      + '&target=' + conf.target + '&type=XML&display=20&query=' + encodeURIComponent(lawQueryCap_(query));
     const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
     if (res.getResponseCode() !== 200) return { error: '검색 API 호출 실패 (status ' + res.getResponseCode() + ')' };
     const doc = XmlService.parse(res.getContentText('UTF-8'));
@@ -3451,7 +3459,7 @@ function toolSearchTaxPrecedent(category, query) {
       });
       return item;
     });
-    if (!items.length) return { totalCount: totalCnt, count: 0, results: [], message: '"' + query + '"으로 검색된 결과가 없습니다.' };
+    if (!items.length) return { totalCount: totalCnt, count: 0, results: [], message: '"' + lawQueryCap_(query) + '"으로 검색된 결과가 없습니다.' + (lawQueryCap_(query) !== String(query).trim() ? ' (검색어가 길어 앞부분만 보냄 — 핵심 낱말 두세 개로 다시 찾아라)' : '') };
     return {
       totalCount: totalCnt, count: items.length, results: items,
       안내: totalCnt > items.length ? ('전체 ' + totalCnt + '건 중 상위 ' + items.length + '건만 보여줌 — 더 정확히 찾으려면 검색어를 좁혀라.') : undefined
@@ -7644,6 +7652,8 @@ function handleLookupOfficialPrice(body) {
     + '&pnu=' + pnu + '&stdrYear=' + stdrYear + '&format=xml&numOfRows=' + (needsUnit ? 1000 : 1) + '&pageNo=1';
   try {
     const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+    // [2026-12-23 S-0077 등] 502·403이면 XML 해석 오류 대신 까닭과 대신할 길(공시가격 알리미)
+    if (res.getResponseCode() === 502 || res.getResponseCode() === 403) return { error: kindLabel + ' 조회 — 브이월드가 응답 ' + res.getResponseCode() + '(구글 서버(국외)에서 부르면 받지 않는 것으로 보임). 부동산공시가격 알리미(realtyprice.kr)에서 확인해 입력해 주세요', blocked: true };
     const doc = XmlService.parse(res.getContentText());
     const root = doc.getRootElement();
     const errCode = root.getChildText('resultCode') || root.getChildText('code');
@@ -7651,13 +7661,28 @@ function handleLookupOfficialPrice(body) {
       return { error: kindLabel + ' 조회 오류(' + errCode + '): ' + (root.getChildText('resultMsg') || root.getChildText('message') || '') };
     }
     const rows = xmlFieldsToRows_(root.getChild('fields'));
+    // [2026-12-23 셀프개선 S-0138] 1,000세대 넘는 단지는 첫 쪽(1,000건)에 그 동·호가 없어 「못 찾음」이었다 — 동·호가 안 맞으면 다음 쪽을 5쪽까지 더 읽는다
+    if (needsUnit && rows.length >= 1000) {
+      const hitUnit = function (r) { return (!dong || (r.dongNm || '') === dong) && (r.hoNm || '') === ho; };
+      for (let pg = 2; pg <= 6 && !rows.some(hitUnit); pg++) {
+        let more = [];
+        try {
+          const r2 = UrlFetchApp.fetch(url.replace(/&pageNo=1$/, '&pageNo=' + pg), { muteHttpExceptions: true });
+          if (r2.getResponseCode() !== 200) break;
+          more = xmlFieldsToRows_(XmlService.parse(r2.getContentText()).getRootElement().getChild('fields'));
+        } catch (e2) { break; }
+        if (!more.length) break;
+        Array.prototype.push.apply(rows, more);
+        if (more.length < 1000) break;
+      }
+    }
     let row = rows[0];
     if (needsUnit) {
       row = rows.filter(function (r) {
         return (!dong || (r.dongNm || '') === dong) && (r.hoNm || '') === ho;
       })[0];
       if (!row) {
-        return { error: '입력한 동(' + (dong || '-') + ')·호(' + ho + ')와 일치하는 ' + kindLabel + ' 자료를 찾지 못했습니다(같은 필지 내 세대가 많아 최대 1000건까지만 조회했습니다 — 동·호수 표기를 다시 확인해주세요). 국토교통부 부동산공시가격 알리미(realtyprice.kr)에서 직접 확인해 입력해주세요.' };
+        return { error: '입력한 동(' + (dong || '-') + ')·호(' + ho + ')와 일치하는 ' + kindLabel + ' 자료를 찾지 못했습니다(같은 필지 내 세대가 많아 최대 6,000건까지 조회했습니다 — 동·호수 표기를 다시 확인해주세요). 국토교통부 부동산공시가격 알리미(realtyprice.kr)에서 직접 확인해 입력해주세요.' };
       }
     }
     if (!row) {
@@ -19395,18 +19420,23 @@ function cpWatchCase_(c, opt) {
   let files; try { files = cpWatchFiles_(c); } catch (e) { return { ok: false, error: '사건 폴더를 보지 못함: ' + String(e && e.message || e).slice(0, 100) }; }
   const sv0 = caseProcLoad_(c.id) || {}, fp0 = sv0.fileFp || null, first = !fp0;
   const now = caseProcNow_(), fp1 = {}, changes = [];
+  // [2026-12-23 셀프개선 S-0053·S-0052] 금융거래 서버(GAS)가 다시 쓴 「금융거래_통합_…」 시트와 같은 바퀴에 고친 「보고서/개별검토서_금융거래.md」(GAS 칸)는
+  //  GAS가 만든 결과 — 넥스는 bank_merge로 읽는다. 예전엔 고쳐 쓸 때마다 「바뀜」으로 넥스 미리 읽기·물음 풀기를 깨워 상속 사건 하나에서 7일 155번·약 6천 원이 나갔다
+  const finOut = function (x) { return /^금융거래_통합_/.test(String(x.name || '')); };
+  const finTick = !first && files.some(function (x) { const o = fp0[x.id]; return finOut(x) && (!o || o.m !== (Number(x.modified) || 0)); });
   files.forEach(function (f) {
     fp1[f.id] = { n: f.name, d: f.dir || '', s: Number(f.size) || 0, m: Number(f.modified) || 0 };
     if (first) return;
     const o = fp0[f.id];
     // [2026-12-02] 보관 폴더(_이전판·_원본사진·_나누기전 등) 안의 파일은 사본 — 넥스가 검토서를 갱신하면 직전 판이 「_이전판」에 새 파일로 생기는데, 그것을 새 서류로 읽어 옛 결론을 다시 보고했다(실사건 12-02 23:20)
-    const own = cpNexWroteSame_(sv0, f) || (typeof nfKeepDir_ === 'function' && nfKeepDir_(f.dir)); // [2026.10.30 비용] 넥스가 저장한 그 판이면 넥스는 이미 안다 — 미리 읽기 대상에서 뺀다(장부 다시 모으기는 그대로)
+    const finOwn = finOut(f) || (finTick && f.name === '개별검토서_금융거래.md' && /(^|\/)보고서$/.test(String(f.dir || '')));
+    const own = cpNexWroteSame_(sv0, f) || (typeof nfKeepDir_ === 'function' && nfKeepDir_(f.dir)) || finOwn; // [2026.10.30 비용] 넥스가 저장한 그 판이면 넥스는 이미 안다 — 미리 읽기 대상에서 뺀다(장부 다시 모으기는 그대로)
     // [2026.11.28 저절로 정리] 저절로 정리가 이름만 바꾼 판·넥스가 이미 본 사진으로 만든 PDF — 내용이 같으니 넥스를 다시 깨우지 않는다(이름 바뀜은 「옮김」으로)
     const tidyOwn = !!(sv0.tidyOwn && Number(sv0.tidyOwn[f.id]) === (Number(f.modified) || 0));
     if (tidyOwn && o && o.s === (Number(f.size) || 0)) { if (o.n !== f.name || o.d !== (f.dir || '')) changes.push({ at: now, kind: '옮김', id: f.id, name: f.name, dir: f.dir || '', m: Number(f.modified) || 0, nexSeen: true, from: (o.d ? o.d + '/' : '') + o.n, by: 'GAS 정리' }); return; }
     if (tidyOwn && !o) { changes.push({ at: now, kind: '새', id: f.id, name: f.name, dir: f.dir || '', m: Number(f.modified) || 0, nexSeen: true, by: 'GAS 정리' }); return; }
-    if (!o) changes.push({ at: now, kind: '새', id: f.id, name: f.name, dir: f.dir || '', m: Number(f.modified) || 0, nexSeen: own, by: own ? '넥스' : undefined });
-    else if (o.m !== (Number(f.modified) || 0) || o.s !== (Number(f.size) || 0)) changes.push({ at: now, kind: '바뀜', id: f.id, name: f.name, dir: f.dir || '', m: Number(f.modified) || 0, nexSeen: own, by: own ? '넥스' : undefined });
+    if (!o) changes.push({ at: now, kind: '새', id: f.id, name: f.name, dir: f.dir || '', m: Number(f.modified) || 0, nexSeen: own, by: own ? (finOwn ? 'GAS 금융' : '넥스') : undefined });
+    else if (o.m !== (Number(f.modified) || 0) || o.s !== (Number(f.size) || 0)) changes.push({ at: now, kind: '바뀜', id: f.id, name: f.name, dir: f.dir || '', m: Number(f.modified) || 0, nexSeen: own, by: own ? (finOwn ? 'GAS 금융' : '넥스') : undefined });
     else if (o.n !== f.name || o.d !== (f.dir || '')) changes.push({ at: now, kind: '옮김', id: f.id, name: f.name, dir: f.dir || '', m: Number(f.modified) || 0, nexSeen: true, from: (o.d ? o.d + '/' : '') + o.n });
   });
   if (!first) Object.keys(fp0).forEach(function (id) { if (!fp1[id]) changes.push({ at: now, kind: '없어짐', id: id, name: fp0[id].n, dir: fp0[id].d || '', m: 0, nexSeen: true }); });
@@ -19420,9 +19450,10 @@ function cpWatchCase_(c, opt) {
       caseProcLogTo_(sv, { by: 'GAS', what: '서류 변동', detail: changes.map(function (x) { return x.kind + ' ' + (x.dir ? x.dir + '/' : '') + x.name; }).join(', ').slice(0, 240) });
     }
   });
+  const realCh = changes.filter(function (x) { return x.by !== 'GAS 금융'; }); // 금융 서버 결과물만 바뀐 바퀴는 장부 다시 모으기·사건 줄도 돌리지 않음(S-0052)
   if (changes.length) caseProcHypTextsForget_(c.id); // [2026.10.28 속도 B] 메모·의뢰서가 바뀌었을 수 있다
   // [2026-12-02 저절로 이어 하기] 검토서를 쓰는 중인 사건에 새·바뀐 서류가 오면 줄에 적는다 — 1분 틱(nfRun_)이 조용해진 뒤 넥스에게 검토를 잇게 한다(NexFollow.js)
-  try { if (!first && changes.length && typeof nfNote_ === 'function') nfNote_(c, files, changes); } catch (e) {}
+  try { if (!first && realCh.length && typeof nfNote_ === 'function') nfNote_(c, files, realCh); } catch (e) {}
   // [2026.12.01] 저절로 정리 줄 — 감시가 찾은 새·바뀜·옮겨 온 사진·PDF의 폴더(처음 대조면 뜻 없는 이름 폴더). 수정 시각이 옛 파일(스캔·PC에서 넣음)도 정리되게
   try { if (typeof atWatchNote_ === 'function' && (first || changes.length)) atWatchNote_(c, files, changes, first); } catch (e) {}
   // [2026.11.13 5차 라] 폴더에 없는 파일의 장부 줄 — 실사건 장부에 옮기거나 이름이 바뀐 파일 셋의 줄이 남아 넥스가 "파일이 없어 못 읽음"을 세무사님께 넘겼다
@@ -19431,12 +19462,12 @@ function cpWatchCase_(c, opt) {
   //  다시 모은다(GAS만, 0원 — 새 글자인식은 하지 않고 기억에 있는 글자로. 아직 못 읽은 새 파일은 파일 장부에 "못읽음"으로 서고, 서류 미리 읽기가 읽은 뒤 그 틱에서 다시 모음).
   //  처음 대조(first)는 지문만 남긴다. 시간 한도 안에 못 하면 미뤄 두고 다음 틱 첫머리에(cpLedgerStaleRun_)
   let ledger = null;
-  if (changes.length && opt.ledger !== false && typeof t6PrereadDirectOn_ === 'function' && t6PrereadDirectOn_() && !caseClosed_(c) && String(c.폴더ID || '').trim()) {
+  if (realCh.length && opt.ledger !== false && typeof t6PrereadDirectOn_ === 'function' && t6PrereadDirectOn_() && !caseClosed_(c) && String(c.폴더ID || '').trim()) {
     // [2026.11.05 미리 읽기 직결] 직결이 켜져 있으면 장부 다시 모으기는 여기서 돌리지 않는다 — 바로 뒤 장부 적기 바퀴('read')가 직결로 서류 읽기·장부 다시 모으기까지 하고 저장한다(직결 못 쓰면 그 바퀴가 GAS 서류 읽기 도구로 같은 일을 함)
     const what0 = '폴더 변동 — ' + changes.slice(0, 3).map(function (x) { return x.kind + ' ' + x.name; }).join(', ') + (changes.length > 3 ? ' 외 ' + (changes.length - 3) + '개' : '');
     cpFlowQueueAdd_(c.id, what0.slice(0, 60), 'read');
     ledger = { viaReader: true };
-  } else if (changes.length && opt.ledger !== false) {
+  } else if (realCh.length && opt.ledger !== false) {
     if (opt.deadlineAt && Date.now() > opt.deadlineAt) { cpLedgerStaleAdd_(c.id); ledger = { deferred: true }; }
     else {
       const what = '폴더 변동 — ' + changes.slice(0, 3).map(function (x) { return x.kind + ' ' + x.name; }).join(', ') + (changes.length > 3 ? ' 외 ' + (changes.length - 3) + '개' : '');
@@ -21253,10 +21284,18 @@ function caseProcDecide_(c, body) {
 }
 // 저장본 인용(검토서·넥스) — 저장본 id → 세목·이름·숫자·바꾼 칸·입력 요약. 숫자는 저장본에서만 나온다(암산 금지)
 function caseProcCalcCite_(c, id) {
-  const e = (Array.isArray(c.세액계산결과) ? c.세액계산결과 : []).filter(function (x) { return x && String(x.id) === String(id); })[0];
+  // [2026-12-23 셀프개선 S-0075·S-0161] 방금 calc_scenario·장부 계산으로 저장한 판은 넥스가 쥔 사건 줄(c)에 아직 없다 — 없으면 사건 줄을 새로 읽는다.
+  //  id가 없으면 최근 저장본 목록을, 있으면 입력값·단계별 결과(양도차익·장기보유특별공제·과세표준 등)까지 돌려준다 — 검토서 숫자를 저장본과 대조하라는 요청이 7일 9번 막혔다
+  const pick = function (cc) { return (Array.isArray(cc && cc.세액계산결과) ? cc.세액계산결과 : []); };
+  let all = pick(c), e = all.filter(function (x) { return x && String(x.id) === String(id); })[0];
+  if (!e || !String(id || '').trim()) { try { const fr = (typeof akReadCase_ === 'function' && c && c.id) ? akReadCase_(c.id) : null; if (fr) { all = pick(fr); e = all.filter(function (x) { return x && String(x.id) === String(id); })[0]; } } catch (er) {} }
+  if (!String(id || '').trim()) return { 목록: all.slice(-12).reverse().map(function (x) { return { id: x.id, 세목: x.세목, 구분: x.구분, 이름: x.안 ? x.안.이름 : '기본 저장본', 최종세액: x.최종세액, 계산일: x.계산일 }; }), 안내: '저장본 id를 주면 입력값·단계별 결과까지 보입니다' };
   if (!e) return null;
-  return { id: e.id, 세목: e.세목, 구분: e.구분, 납세자: e.납세자 || (e.저장값 && e.저장값.납세자) || '', 이름: e.안 ? e.안.이름 : '기본 저장본', 최종세액: e.최종세액, 계산일: e.계산일, 바꾼칸: e.안 ? e.안.바꾼칸 : [], 누가: e.안 ? e.안.누가 : '', 때: e.안 ? e.안.때 : '', 결과요약: e.저장값 && e.저장값.scenario ? e.저장값.result : null, 요약글: String(e.요약 || '').slice(0, 1500) };
+  const sv = e.저장값 || {}, cut = function (o, n) { try { const t = JSON.stringify(o); return t && t.length > n ? JSON.parse(JSON.stringify(o, function (k, v) { return typeof v === 'string' && v.length > 200 ? v.slice(0, 200) + '…' : v; })) : o; } catch (er) { return null; } };
+  return { id: e.id, 세목: e.세목, 구분: e.구분, 납세자: e.납세자 || sv.납세자 || '', 이름: e.안 ? e.안.이름 : '기본 저장본', 최종세액: e.최종세액, 계산일: e.계산일, 바꾼칸: e.안 ? e.안.바꾼칸 : [], 누가: e.안 ? e.안.누가 : '', 때: e.안 ? e.안.때 : '',
+    결과요약: sv.result != null ? cut(sv.result, 4000) : null, 입력값: sv.inputs != null ? cut(sv.inputs, 4000) : null, 요약글: String(e.요약 || '').slice(0, 1500) };
 }
+
 // 중요한 순간 — GAS가 규칙으로 알아챈 것(0원). 넥스가 먼저 말을 거는 재료(sv.alerts, 화면이 넥스 알림으로 띄우고 보면 seen)
 //  세무사님 원문(10-22): "중요한 순간이 어떤 경우가 있을지 모르겠는데, 만약 그런 경우라면 AI가 먼저 말을 걸어도 되겠지." — 경우는 실제 쓰며 함께 늘린다
 function caseProcAlertTo_(sv, kind, text) {
@@ -21411,7 +21450,22 @@ function caseProcNexFindFile_(c, ref) {
   }
   // ② 저절로 정리(AutoTidy.js)가 넥스 일하는 사이 이름을 바꾸거나 나눴으면 그 기록으로 따라간다(12-07 이순 등기부 「…_20261207.pdf」를 목록에서 보고 읽으려니 나뉘어 「없음」 3번)
   try { const tf = caseProcNexTidyFollow_(c, r, all); if (tf) return tf; } catch (e) {}
+  // [2026-12-23 셀프개선 S-0110·0125·0135·0146·0165·0166·0190 등] 넥스가 이름을 조금 다르게(날짜·폴더·「(묶음 1-2)」·없는 보고서) 불러 「없음」만 받고
+  //  case_files로 목록 전체를 다시 읽던 것 — 비슷한 이름을 후보로 돌려줘 한 번에 고르게 한다(저절로 고르지는 않음: 다른 서류를 읽게 될 수 있어)
+  caseProcNexFindFile_.비슷한 = caseProcNexSimilar_(all, r).map(function (f) { return (f.dir ? f.dir + '/' : '') + f.name; });
   return null;
+}
+// 이름 비슷한 순 — 글자 두 개씩 묶은 조각이 겹치는 비율(폴더 빼고 파일 이름끼리, 확장자 같으면 조금 더)
+function caseProcNexSimilar_(all, ref) {
+  const norm = function (x) { return String(x || '').split('/').pop().replace(/\.[A-Za-z0-9]+$/, '').replace(/[\s_()\-]+/g, '').toLowerCase(); };
+  const grams = function (x) { const g = {}; for (let i = 0; i < x.length - 1; i++) g[x.substr(i, 2)] = 1; return g; };
+  const rb = norm(ref), rg = grams(rb), rk = Object.keys(rg).length, ext = (String(ref).match(/\.([A-Za-z0-9]+)$/) || [])[1];
+  if (!rk) return [];
+  return (all || []).filter(function (f) { return !String(f.dir || '').split('/').some(function (d) { return /^_/.test(d); }); }).map(function (f) {
+    const g = grams(norm(f.name)); let hit = 0; Object.keys(rg).forEach(function (k) { if (g[k]) hit++; });
+    const sc = hit / Math.max(rk, Object.keys(g).length || 1) + (ext && new RegExp('\\.' + ext + '$', 'i').test(f.name) ? 0.05 : 0);
+    return { f: f, sc: sc };
+  }).filter(function (x) { return x.sc >= 0.3; }).sort(function (a, b) { return b.sc - a.sc; }).slice(0, 5).map(function (x) { return x.f; });
 }
 // [2026-12-23 GAS 전면 재검토] 저절로 정리 기록(sv.autoTidy — rename·split·photo)으로 옛 이름 → 지금 파일. 나뉜 PDF면 조각들을 후보로(어느 조각인지는 넥스가 고름)
 function caseProcNexTidyFollow_(c, ref, all) {
@@ -21436,8 +21490,8 @@ function caseProcNexTidyFollow_(c, ref, all) {
 function caseProcNexFileText_(c, body) {
   body = body || {};
   if (!body.file) return { ok: false, error: '읽을 파일 이름(file)이 없음 — case_files로 목록을 먼저' };
-  let f; try { f = caseProcNexFindFile_(c, body.file); } catch (e) { return { ok: false, error: '사건 폴더를 보지 못함: ' + String(e && e.message || e).slice(0, 100) }; }
-  if (!f) return { ok: false, error: '그 이름의 파일이 사건 폴더(하위 폴더 포함)에 없음: ' + String(body.file).slice(0, 80) + ' — case_files로 목록을 보라' };
+  let f; try { caseProcNexFindFile_.비슷한 = []; f = caseProcNexFindFile_(c, body.file); } catch (e) { return { ok: false, error: '사건 폴더를 보지 못함: ' + String(e && e.message || e).slice(0, 100) }; }
+  if (!f) { const near = caseProcNexFindFile_.비슷한 || []; return near.length ? { ok: false, error: '그 이름의 파일이 사건 폴더에 없음: ' + String(body.file).slice(0, 80) + ' — 이름이 비슷한 파일 ' + near.length + '개를 후보로 줌. 맞는 것을 그 이름 그대로 다시', 후보: near } : { ok: false, error: '그 이름의 파일이 사건 폴더(하위 폴더 포함)에 없음: ' + String(body.file).slice(0, 80) + ' — case_files로 목록을 보라' }; }
   if (f.여러개) return { ok: false, error: f.따라감 || '이름이 여럿에 맞음 — 폴더/파일 이름으로 하나를 골라라', 후보: f.여러개 };
   let t = ''; try { t = String(tc_docText_(f) || ''); } catch (e) { return { ok: false, error: '글을 읽지 못함: ' + String(e && e.message || e).slice(0, 120), 파일: f.name }; }
   if (!t) return { ok: false, error: '이 파일에서 글자를 읽지 못함(글자 기억에 없고 드라이브 글자층도 없음 — 사진·스캔이면 ⚡ 글자인식 뒤에)', 파일: f.name, 폴더: f.dir || '' };
@@ -24626,7 +24680,7 @@ var CT_SIDO_RE_ =/([가-힣]{2,9}(?:특별시|광역시|특별자치시|특별�
 // 검산: 계약금+중도금+잔금=보증금 / 종전 보증금+증액=새 보증금이 맞을 때만 확정, 아니면 ⚠확인필요.
 // =========================================================
 // 한국은행 기준금리 변경 이력(전월세 전환율 계산용). 표 밖 날짜는 ⚠확인필요로 표시한다.
-var LS_BOK_RATES_ = [['2014-08-14', 2.25], ['2014-10-15', 2.00], ['2015-03-12', 1.75], ['2015-06-11', 1.50], ['2016-06-09', 1.25], ['2017-11-30', 1.50], ['2018-11-30', 1.75], ['2019-07-18', 1.50], ['2019-10-16', 1.25], ['2020-03-17', 0.75], ['2020-05-28', 0.50], ['2021-08-26', 0.75], ['2021-11-25', 1.00], ['2022-01-14', 1.25], ['2022-04-14', 1.50], ['2022-05-26', 1.75], ['2022-07-13', 2.25], ['2022-08-25', 2.50], ['2022-10-12', 3.00], ['2022-11-24', 3.25], ['2023-01-13', 3.50], ['2024-10-11', 3.25], ['2024-11-28', 3.00], ['2025-02-25', 2.75], ['2025-05-29', 2.50], ['2026-07-16', 2.75], ['2026-08-27', 3.00]]; // [2026.10.31] 7·8월 인상 더함(한국은행 통화정책방향 2026.8.27. 등), 10.22. 3.00% 유지 — 그 뒤 날짜는 다음 금통위(11.26.) 뒤 다시 확인
+var LS_BOK_RATES_ = [['2014-08-14', 2.25], ['2014-10-15', 2.00], ['2015-03-12', 1.75], ['2015-06-11', 1.50], ['2016-06-09', 1.25], ['2017-11-30', 1.50], ['2018-11-30', 1.75], ['2019-07-18', 1.50], ['2019-10-16', 1.25], ['2020-03-17', 0.75], ['2020-05-28', 0.50], ['2021-08-26', 0.75], ['2021-11-25', 1.00], ['2022-01-14', 1.25], ['2022-04-14', 1.50], ['2022-05-26', 1.75], ['2022-07-13', 2.25], ['2022-08-25', 2.50], ['2022-10-12', 3.00], ['2022-11-24', 3.25], ['2023-01-13', 3.50], ['2024-10-11', 3.25], ['2024-11-28', 3.00], ['2025-02-25', 2.75], ['2025-05-29', 2.50], ['2026-07-16', 2.75], ['2026-08-27', 3.00], ['2026-11-26', 3.25]]; // [2026-12-23 셀프개선 S-0079] 11.26. 금통위 3.00→3.25% 인상(한국경제·파이낸셜뉴스 11.26. 기사 — 한국은행 통화정책방향 원문 대조는 [확인 필요]), 확인 범위 2027-01-13(다음 금통위 전)까지 / [2026.10.31] 7·8월 인상 더함(한국은행 통화정책방향 2026.8.27. 등), 10.22. 3.00% 유지 — 그 뒤 날짜는 다음 금통위(11.26.) 뒤 다시 확인
 // 주택임대차보호법 시행령 제9조 월차임 전환율(민간임대주택법 임대료 증액 비교에도 이 비율) — 10%와 아래 중 낮은 것
 //  ~2016.11.29: 기준금리×4 / 2016.11.30~2020.9.28: 기준금리+3.5%p / 2020.9.29~: 기준금리+2%p
 function lsConvRate_(ymd) {
@@ -24634,7 +24688,7 @@ function lsConvRate_(ymd) {
   LS_BOK_RATES_.forEach(function (x) { if (ymd >= x[0]) b = x[1]; });
   if (b === null) return null;
   var r = ymd < '2016-11-30' ? b * 4 : ymd < '2020-09-29' ? b + 3.5 : b + 2;
-  return { 기준금리: b, 전환율: Math.min(10, Math.round(r * 100) / 100), 표밖: !known || ymd > '2026-11-25' };
+  return { 기준금리: b, 전환율: Math.min(10, Math.round(r * 100) / 100), 표밖: !known || ymd > '2027-01-13' };
 }
 // 환산보증금 = 보증금 + 월세×12 ÷ 전환율
 function lsConverted_(dep, rent, rate) { return Math.round((dep || 0) + (rent || 0) * 12 / (rate / 100)); }
@@ -26069,6 +26123,8 @@ function vworldNed_(op, params) {
   try {
     const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
     text = res.getContentText('UTF-8') || '';
+    // [2026-12-23 S-0077 등] 구글 서버에서 부르면 502(국내 PC에서는 같은 주소가 곧바로 답함 — 국외 접속 차단으로 보임). 넥스·세무사님이 헛수고하지 않게 까닭과 대신할 길을 함께 알림
+    if (res.getResponseCode() === 502 || res.getResponseCode() === 403) return { error: '브이월드 ' + op + ' 응답 ' + res.getResponseCode() + ' — 구글 서버(국외)에서 부르면 브이월드가 받지 않는 것으로 보입니다(국내에서는 답함). 토지대장·토지이용계획은 정부24·토지이음에서 직접 확인해 칸에 넣어 주세요', blocked: true, raw: text.slice(0, 300) };
     if (res.getResponseCode() !== 200) return { error: '브이월드 ' + op + ' 응답 ' + res.getResponseCode() + ': ' + text.slice(0, 160), raw: text.slice(0, 2000) };
   } catch (e) { return { error: '브이월드 ' + op + ' 호출 실패: ' + String(e && e.message || e).split(apiKey).join('…' + apiKey.slice(-4)).split(encodeURIComponent(apiKey)).join('…' + apiKey.slice(-4)) }; } // [2026.11.04] 실패 글에 주소째 열쇠가 실려 열쇠 상태 카드에 통째로 보이던 것 — 끝 4자리만
   const rows = [];

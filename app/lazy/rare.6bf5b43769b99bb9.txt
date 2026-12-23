@@ -672,13 +672,18 @@ function caseProcAdjMatch_(addr, m) {
   if (sd && sd !== m.sd) return 'no';
   if (m.si) {
     if (m.si === '세종특별자치시') { if (sd !== '세종') return 'no'; }
-    else if (!new RegExp('(^|[\\s(,])' + m.si).test(a)) return 'no'; // 앞이 끊긴 곳에서 시작('남양주시'를 '양주시'로 잡지 않게), 뒤는 '안양시동안구'처럼 붙어도 됨
+    else if (!new RegExp('(^|[\\s(,])' + m.si).test(a)) {
+      // [2026.12.23 S-0188] 「시」 없이 적은 주소(예: 「경기 안양 ○○」)도 같은 시로 본다 — 예전엔 「안양시」 글자가 없어 「아님」으로 빠져 중과가 말없이 빠졌다
+      const stem = m.si.replace(/시$/, '');
+      if (stem.length < 2 || !new RegExp('(^|[\\s(,])' + stem + '($|[\\s),]|[가-힣]+구)').test(a)) return 'no';
+    }
     if (m.si === '광주시' && sd !== '경기') return sd ? 'no' : 'unknown';
   } else if (!sd) return 'unknown'; // 광역시 구(중구·남구 등)는 시도 없이는 못 가름
   if (m.gu) {
     if (!caseProcAdjTok_(a, m.gu)) {
       // 주소에 다른 구(광역시는 군도)가 있으면 아님, 구가 아예 없으면 못 가름(예: 분구 전 '화성시 오산동')
-      const rest = m.si ? (a.split(m.si)[1] || '') : a;
+      const siKey = m.si && a.indexOf(m.si) === -1 ? m.si.replace(/시$/, '') : m.si;
+      const rest = siKey ? (a.split(siKey)[1] || '') : a;
       return (m.si ? /[가-힣]+구(\s|$)/ : /[가-힣]+(구|군)(\s|$)/).test(rest) ? 'no' : 'unknown';
     }
   }
