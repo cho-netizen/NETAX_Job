@@ -324,8 +324,20 @@ var NR_REVIEW_RE_ = /^(종합검토서|개별검토서_.+)\.(md|txt)$/;
 var NR_READ_TOOLS_ = /^(case_status|ledger_read|case_files|file_read|fact_map|doc_find|law_lookup|law_search|case_ledger|bank_merge)$/; // [2026.11.24] bank_merge — 금융거래 2단계 검토를 개별검토서_금융거래에 다시 인용
 function nrHour_() { return Number(Utilities.formatDate(new Date(), 'Asia/Seoul', 'H')); }
 // job 화면이 서버를 부를 때마다(manageApp_call) — 5분에 한 번만 속성에 적는다(속성 쓰기 한도)
-function nrMarkUse_() {
-  try { const ch = CacheService.getScriptCache(); if (ch.get('nr_use_mark')) return; ch.put('nr_use_mark', '1', 300); PropertiesService.getScriptProperties().setProperty(NR_USE_PROP_, String(Date.now())); } catch (e) {}
+// [2026.12.23 설정 탭 일소 ㉢] 세무사님 「권커푸배」(계획서 ㉢ — 화면이 켜져 있어도 30분 동안 누르거나 적은 것이 없으면 「쉬심」).
+//  새 화면은 마지막 입력 시각(lastInputAt)을 싣는다 → 그 시각만 적는다(뒤 일·10분 흔적은 시각이 그대로라 「쓰는 중」을 늘리지 않음).
+//  그 값이 없는 옛 화면(앱에 남은 지난 판)은 예전처럼 부른 때를 적는다. 쓰기 한도 때문에 5분 넘게 앞설 때만 속성에 적는다.
+function nrMarkUse_(lastInputAt) {
+  try {
+    const now = Date.now(), ua = Number(lastInputAt);
+    const t = (lastInputAt === undefined || lastInputAt === null) ? now : (ua > 0 ? Math.min(now, ua) : 0);
+    if (!t) return;
+    const ch = CacheService.getScriptCache(), props = PropertiesService.getScriptProperties();
+    let last = Number(ch.get('nr_use_at') || 0);
+    if (!last) { last = Number(props.getProperty(NR_USE_PROP_) || 0); if (last) ch.put('nr_use_at', String(last), 21600); }
+    if (t - last < 300000) return;
+    ch.put('nr_use_at', String(t), 21600); props.setProperty(NR_USE_PROP_, String(t));
+  } catch (e) {}
 }
 // [2026.11.14] 기록 시각은 분까지라 저장과 같은 분 기록도 바뀐 것으로(넥스 기록은 다음 분부터)
 function nrAfter_(at, since) { const t = nrTs_(at); return t > 0 && t + 60000 > since; }

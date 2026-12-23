@@ -89,7 +89,8 @@ function si_cands_(rep) {
   (rep.errors || []).forEach(function (e) {
     var msg = String(e.message || ''), outside = SI_OUTSIDE_RE_.test(msg);
     add({ src: '오류', fp: 'err:' + [e.kind || '', e.where || '', si_norm_(msg, 60)].join('|'), text: '오류 ' + (e.where || e.kind || '') + ' — ' + msg.slice(0, 120) + ' (7일 ' + (e.count || 1) + '회)',
-      who: outside ? '바깥' : 'Claude', pri: 2, effect: '그 오류 7일 동안 0번', first: String(e.first || '').slice(0, 10) });
+      who: outside ? '바깥' : 'Claude', pri: 2, effect: '그 오류 7일 동안 0번', first: String(e.first || '').slice(0, 10),
+      seenAt: String(e.last || '').slice(0, 10) }); // [2026-12-23 설정 탭 일소 B4] 그 오류가 마지막으로 난 날 — 반영 전에 난 것을 「다시 생김」으로 세지 않으려고
   });
   ((rep.paid && rep.paid.repeats) || []).forEach(function (g) {
     add({ src: '넥스작업 GAS화', fp: 'paid:chat|' + g.pattern, text: '유료 AI로 반복된 요청 「' + String((g.samples || [])[0] || g.pattern).slice(0, 40) + '…」 7일 ' + g.count + '회 — 바로 처리(0원) 후보', who: 'Claude', pri: 2, effect: '그 요청 유료 호출 0번' });
@@ -195,7 +196,9 @@ function si_sync_(rep, opt) {
       if (o.status === '안 보임') set(o, '새로');
       return;
     }
-    if ((o.status === '반영됨' || o.status === '효과 확인') && o.shipped && today > o.shipped) { set(o, '다시 생김', '반영(' + o.shipped + ') 뒤 또 보임'); return; }
+    // [2026-12-23 설정 탭 일소 B4] 오류 7일 묶음에는 반영 전에 난 것도 남아 있다 — 마지막으로 난 날이 반영일 이전이면 다시 생김이 아니다(S-0030·S-0129 헛판정)
+    var beforeShip = c.seenAt && /^\d{4}-\d{2}-\d{2}$/.test(c.seenAt) && o.shipped && c.seenAt <= o.shipped;
+    if ((o.status === '반영됨' || o.status === '효과 확인') && o.shipped && today > o.shipped && !beforeShip) { set(o, '다시 생김', '반영(' + o.shipped + ') 뒤 또 보임'); return; }
     if (o.status === '안 보임') set(o, '새로');
   });
   // [2026-12-22 고리 고침] 헛경보 줄 한 번 닫기 — 개선 후보 보고서가 2시 밤 점검·4시 밤 감시 「안에서」, 그 일이 끝났다고 적기 전에 셈해
@@ -203,6 +206,61 @@ function si_sync_(rep, opt) {
   if (p.getProperty('SELFIMP_HB_FIX') !== '1') {
     rows.forEach(function (o) { if (/^sv:hb:(밤 점검\(2시\)|규칙·AI 점검|밤 감시\(4시\))$/.test(o.fp) && SI_OPEN_[o.status] && !seenFp[o.fp]) set(o, '닫음', '헛경보 — 셈 차례 결함(12-22 고침, 그 일은 날마다 돎)'); });
     p.setProperty('SELFIMP_HB_FIX', '1');
+  }
+  // [2026-12-23 설정 탭 일소 F5·F6] 원인이 풀렸는데 열린 채 남은 세 줄을 까닭과 함께 한 번 닫는다(세무사님 「권커푸배」 — 계획서 F5·F6)
+  if (p.getProperty('SELFIMP_SWEEP_1223') !== '1') {
+    var sweep = { 'S-0085': '헛경고 — hpost_* 입구는 서버에 있음(12-23 12:05 배포 직후 점검 정상, 점검기 고침 @1641)',
+      'S-0088': '일부러 연 입구 — eum_docs·eum_page는 12-23 이음챗 창구 차례 4에서 연 고객 입구(본인 확인 기기표 검사)',
+      'S-0199': '쌓인 고침 6건 12-22 18:44 반영(job @1634) — 답 기다림이 풀림' };
+    rows.forEach(function (o) { if (sweep[o.id] && SI_OPEN_[o.status]) set(o, '닫음', sweep[o.id]); });
+    p.setProperty('SELFIMP_SWEEP_1223', '1');
+  }
+  // [2026-12-23 설정 탭 일소 A8] 장부 「새로」 144줄 훑기(총괄관리자/_기록/셀프개선_새로줄_훑기_20261223.html) — 닫을 것으로 가른 42줄을 까닭과 함께 한 번 닫는다
+  if (p.getProperty('SELFIMP_SWEEP_1223B') !== '1') {
+    var sweepB = { 'S-0076': '비거주자 출국 2년 특례 계산 12-22 반영(eba9f608, job @1634)',
+      'S-0134': 'gh_status를 부르는 곳이 지금 코드에 없음(12-23 확인)',
+      'S-0131': '잠금이 1초 겹친 일시 거절 — 다시 하면 됨',
+      'S-0133': '구글 시트 일시 접근 실패(12-16 뒤 안 남)',
+      'S-0086': '배포 직후 점검 끊김이 풀림 — 12-23 @1643·@1644·@1645 배포 직후 점검 모두 정상',
+      'S-0087': '배포 직후 점검 끊김이 풀림 — 12-23 @1643·@1644·@1645 배포 직후 점검 모두 정상',
+      'S-0100': '배포 직후 점검 끊김이 풀림 — 12-23 @1643·@1644·@1645 배포 직후 점검 모두 정상',
+      'S-0177': '배포 직후 점검 끊김이 풀림 — 12-23 @1643·@1644·@1645 배포 직후 점검 모두 정상',
+      'S-0178': '배포 직후 점검 끊김이 풀림 — 12-23 @1643·@1644·@1645 배포 직후 점검 모두 정상',
+      'S-0179': '배포 직후 점검 끊김이 풀림 — 12-23 @1643·@1644·@1645 배포 직후 점검 모두 정상',
+      'S-0180': '배포 직후 점검 끊김이 풀림 — 12-23 @1643·@1644·@1645 배포 직후 점검 모두 정상',
+      'S-0181': '배포 직후 점검 끊김이 풀림 — 12-23 @1643·@1644·@1645 배포 직후 점검 모두 정상',
+      'S-0182': '배포 직후 점검 끊김이 풀림 — 12-23 @1643·@1644·@1645 배포 직후 점검 모두 정상',
+      'S-0099': '결함 아님 — 넥스가 틀린 값·이름을 보내 도구가 바르게 막고 다음 길을 알려 줌(의도된 안내)',
+      'S-0026': '결함 아님 — 넥스가 틀린 값·이름을 보내 도구가 바르게 막고 다음 길을 알려 줌(의도된 안내)',
+      'S-0039': '결함 아님 — 넥스가 틀린 값·이름을 보내 도구가 바르게 막고 다음 길을 알려 줌(의도된 안내)',
+      'S-0044': '결함 아님 — 넥스가 틀린 값·이름을 보내 도구가 바르게 막고 다음 길을 알려 줌(의도된 안내)',
+      'S-0096': '결함 아님 — 넥스가 틀린 값·이름을 보내 도구가 바르게 막고 다음 길을 알려 줌(의도된 안내)',
+      'S-0098': '결함 아님 — 넥스가 틀린 값·이름을 보내 도구가 바르게 막고 다음 길을 알려 줌(의도된 안내)',
+      'S-0110': '결함 아님 — 넥스가 틀린 값·이름을 보내 도구가 바르게 막고 다음 길을 알려 줌(의도된 안내)',
+      'S-0123': '결함 아님 — 넥스가 틀린 값·이름을 보내 도구가 바르게 막고 다음 길을 알려 줌(의도된 안내)',
+      'S-0125': '결함 아님 — 넥스가 틀린 값·이름을 보내 도구가 바르게 막고 다음 길을 알려 줌(의도된 안내)',
+      'S-0130': '결함 아님 — 넥스가 틀린 값·이름을 보내 도구가 바르게 막고 다음 길을 알려 줌(의도된 안내)',
+      'S-0132': '결함 아님 — 넥스가 틀린 값·이름을 보내 도구가 바르게 막고 다음 길을 알려 줌(의도된 안내)',
+      'S-0135': '결함 아님 — 넥스가 틀린 값·이름을 보내 도구가 바르게 막고 다음 길을 알려 줌(의도된 안내)',
+      'S-0138': '결함 아님 — 넥스가 틀린 값·이름을 보내 도구가 바르게 막고 다음 길을 알려 줌(의도된 안내)',
+      'S-0139': '결함 아님 — 넥스가 틀린 값·이름을 보내 도구가 바르게 막고 다음 길을 알려 줌(의도된 안내)',
+      'S-0141': '결함 아님 — 넥스가 틀린 값·이름을 보내 도구가 바르게 막고 다음 길을 알려 줌(의도된 안내)',
+      'S-0145': '결함 아님 — 넥스가 틀린 값·이름을 보내 도구가 바르게 막고 다음 길을 알려 줌(의도된 안내)',
+      'S-0146': '결함 아님 — 넥스가 틀린 값·이름을 보내 도구가 바르게 막고 다음 길을 알려 줌(의도된 안내)',
+      'S-0147': '결함 아님 — 넥스가 틀린 값·이름을 보내 도구가 바르게 막고 다음 길을 알려 줌(의도된 안내)',
+      'S-0158': '결함 아님 — 넥스가 틀린 값·이름을 보내 도구가 바르게 막고 다음 길을 알려 줌(의도된 안내)',
+      'S-0159': '결함 아님 — 넥스가 틀린 값·이름을 보내 도구가 바르게 막고 다음 길을 알려 줌(의도된 안내)',
+      'S-0165': '결함 아님 — 넥스가 틀린 값·이름을 보내 도구가 바르게 막고 다음 길을 알려 줌(의도된 안내)',
+      'S-0166': '결함 아님 — 넥스가 틀린 값·이름을 보내 도구가 바르게 막고 다음 길을 알려 줌(의도된 안내)',
+      'S-0168': '결함 아님 — 넥스가 틀린 값·이름을 보내 도구가 바르게 막고 다음 길을 알려 줌(의도된 안내)',
+      'S-0170': '결함 아님 — 넥스가 틀린 값·이름을 보내 도구가 바르게 막고 다음 길을 알려 줌(의도된 안내)',
+      'S-0189': '결함 아님 — 넥스가 틀린 값·이름을 보내 도구가 바르게 막고 다음 길을 알려 줌(의도된 안내)',
+      'S-0190': '결함 아님 — 넥스가 틀린 값·이름을 보내 도구가 바르게 막고 다음 길을 알려 줌(의도된 안내)',
+      'S-0193': '결함 아님 — 넥스가 틀린 값·이름을 보내 도구가 바르게 막고 다음 길을 알려 줌(의도된 안내)',
+      'S-0194': '결함 아님 — 넥스가 틀린 값·이름을 보내 도구가 바르게 막고 다음 길을 알려 줌(의도된 안내)',
+      'S-0200': '결함 아님 — 넥스가 틀린 값·이름을 보내 도구가 바르게 막고 다음 길을 알려 줌(의도된 안내)' };
+    rows.forEach(function (o) { if (sweepB[o.id] && SI_OPEN_[o.status]) set(o, '닫음', sweepB[o.id]); });
+    p.setProperty('SELFIMP_SWEEP_1223B', '1');
   }
   // 이번에 안 보인 줄
   rows.forEach(function (o) {
@@ -235,7 +293,7 @@ function si_summarize_(rows, today, url, newIds) {
   var oldest = open.reduce(function (m, o) { return Math.max(m, si_days_(o.first, today)); }, 0);
   var month = String(today).slice(0, 7), okMonth = rows.filter(function (o) { return o.status === '효과 확인' && String(o.confirmed).slice(0, 7) === month; }).length;
   var top = open.filter(function (o) { return o.who === 'Claude'; }).slice(0, 3).map(function (o) { return { id: o.id, pri: +o.pri, status: o.status, src: o.src, text: String(o.text).slice(0, 120), days: si_days_(o.first, today) }; });
-  var rt = null; try { var rl = typeof commRoutineLog_ === 'function' ? commRoutineLog_().last : null; if (rl && rl.date) rt = { date: String(rl.date).slice(0, 10), weeks: Math.floor(si_days_(rl.date, today) / 7) }; } catch (e) {}
+  var rt = null; try { var rlg = typeof commRoutineLog_ === 'function' ? commRoutineLog_() : null, rl = rlg && rlg.last; if (rlg && rlg.off) rt = { off: rlg.off }; else if (rl && rl.date) rt = { date: String(rl.date).slice(0, 10), weeks: Math.floor(si_days_(rl.date, today) / 7) }; } catch (e) {}
   // [2026-12-22 고리 고침] 고리 한 바퀴 점검(SelfInnov.js sv_loop_)용 — 반영 뒤 21일 넘게 「반영됨」에 머문 줄·마지막 효과 확인 날
   var stuckShip = rows.filter(function (o) { return o.status === '반영됨' && o.shipped && si_days_(o.shipped, today) > 21; }).length;
   var lastConfirm = rows.reduce(function (m, o) { return o.confirmed && o.confirmed > m ? o.confirmed : m; }, '');
@@ -268,7 +326,7 @@ function si_markShipped_(fresh) {
   rows.forEach(function (o) {
     var hitSha = o.commit && shas[String(o.commit).slice(0, 7)];
     if (!ids[o.id] && !hitSha) return;
-    if (o.status === '닫음' || o.status === '넘김' || o.status === '효과 확인') return;
+    if (o.status === '닫음' || o.status === '넘김' || o.status === '효과 확인' || o.status === '반영됨') return; // [2026.12.23 B5] 이미 반영됨이면 반영 날짜를 다시 안 찍음(효과 확인 날이 밀리지 않게)
     if (ids[o.id]) o.commit = String(ids[o.id]).slice(0, 7);
     o.status = '반영됨'; o.shipped = today; o.changed = today; o.why = ''; n++;
   });

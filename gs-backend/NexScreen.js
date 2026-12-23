@@ -131,6 +131,8 @@ var NEX_SCREEN_ACTS_ = {
   improve_report_run: ['w', '개선 후보 보고서 지금 만들기'],
   improve_request_add: ['w', '개선요구 적기'],
   key_set: ['o', '바깥 서비스 열쇠 넣기 — 세무사님만'],
+  key_status: ['r', '바깥 서비스 열쇠 상태·문자 잔액 보기(열쇠 값은 안 보임)'],
+  key_recheck: ['w', '넣어 둔 열쇠로 그 서비스를 바로 한 번 불러 보기(조회만 — 2026.12.23)'],
   knh_cls_run: ['w', '노하우 분류 지금 돌리기'],
   knh_decide: ['c', '노하우 정비 제안 결정(지침·템플릿을 바꿈)'],
   knh_index: ['r', '노하우·절세 아이템 찾기'],

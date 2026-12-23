@@ -193,10 +193,15 @@ function aiNightlyHealth_() {
 
 // ---- 개발자↔사용자 소통 ----
 // ① 최근 바뀐 기능(「수정 반영」·PC 배포 때 기록) — job AI 지시문과 대시보드 "새 기능" 카드에 쓴다
-function commRecordChanges_(fromSha) {
+function commRecordChanges_(fromSha, given) {
   try {
-    var feed = gh_feed_(), idx = fromSha ? feed.map(function (x) { return x.sha; }).indexOf(fromSha) : -1;
-    var fresh = (idx === -1 ? feed.slice(0, 10) : feed.slice(0, idx)).map(function (x) { return { at: String(x.at).slice(0, 10), sha: x.sha.slice(0, 7), msg: x.msg }; });
+    var fresh;
+    if (given && given.length) { // [2026.12.23 설정 탭 일소 B5] PC(mark-deployed)가 git에서 뽑은 정확한 목록 — 본문에 있는 표시도 읽음
+      fresh = given.slice(0, 400).filter(function (x) { return x && /^[0-9a-f]{7,40}$/.test(String(x.sha || '')); }).map(function (x) { return { at: String(x.at || '').slice(0, 10), sha: String(x.sha).slice(0, 7), msg: String(x.msg || '').slice(0, 120), tag: String(x.msg || '') + ' ' + String(x.body || '').slice(0, 2000) }; });
+    } else {
+      var feed = gh_feed_(), idx = fromSha ? feed.map(function (x) { return x.sha; }).indexOf(fromSha) : -1;
+      fresh = (idx === -1 ? feed.slice(0, 10) : feed.slice(0, idx)).map(function (x) { return { at: String(x.at).slice(0, 10), sha: x.sha.slice(0, 7), msg: x.msg }; });
+    }
     if (!fresh.length) return;
     var p = PropertiesService.getScriptProperties(), cur = [];
     try { cur = JSON.parse(p.getProperty('NX_RECENT_CHANGES') || '[]'); } catch (e) { cur = []; }
@@ -205,10 +210,10 @@ function commRecordChanges_(fromSha) {
     cur = fresh.filter(function (c) { return !have[c.sha]; }).concat(cur).filter(function (c) { return c.at >= limit; }).slice(0, 40);
     p.setProperty('NX_RECENT_CHANGES', JSON.stringify(cur));
     // 반영된 커밋에 [요청#ID]가 있으면 그 요청을 "반영됨"으로
-    var ids = {}; fresh.forEach(function (c) { (String(c.msg).match(/요청#([A-Za-z0-9-]+)/g) || []).forEach(function (t) { ids[t.replace('요청#', '')] = c.sha; }); });
+    var ids = {}; fresh.forEach(function (c) { (String(c.tag || c.msg).match(/요청#([A-Za-z0-9-]+)/g) || []).forEach(function (t) { ids[t.replace('요청#', '')] = c.sha; }); });
     if (Object.keys(ids).length) commSetRequestStatus_(ids, '반영됨');
     // [2026-12-03 셀프개선 장부] 커밋 제목 [개선#S-…]·장부 「고친 커밋」 칸과 같은 커밋 → 그 줄을 「반영됨」으로
-    try { if (typeof si_markShipped_ === 'function') si_markShipped_(fresh); } catch (e) {}
+    try { if (typeof si_markShipped_ === 'function') si_markShipped_(fresh.map(function (c) { return { sha: c.sha, msg: c.tag || c.msg }; })); } catch (e) {}
   } catch (e) { /* 기록 실패는 배포를 막지 않음 */ }
 }
 function commRecentChanges_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('NX_RECENT_CHANGES') || '[]'); } catch (e) { return []; } }
@@ -299,7 +304,8 @@ function commSetRequestStatus_(idMap, status) {
   var st = commRequestsLoad_();
   if (!st.folder) return;
   var now = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm'), hit = false;
-  st.tracking.entries.forEach(function (x) { if (idMap[x.id] && x.status !== '확인완료') { x.status = status; x.statusAt = now; x.commit = idMap[x.id]; commHistPush_(x, '개발자 수정안', '커밋 제목에 [요청#' + x.id + '] — 「수정 반영」으로 반영됨', idMap[x.id], ''); hit = true; } });
+  // [2026.12.23 B5] 이미 같은 상태면 다시 안 찍음(넓은 범위로 다시 읽어도 기록이 겹치지 않게)
+  st.tracking.entries.forEach(function (x) { if (idMap[x.id] && x.status !== '확인완료' && x.status !== status) { x.status = status; x.statusAt = now; x.commit = idMap[x.id]; commHistPush_(x, '개발자 수정안', '커밋 제목에 [요청#' + x.id + '] — 「수정 반영」으로 반영됨', idMap[x.id], ''); hit = true; } });
   if (hit) commRequestsSave_(st);
 }
 // PC Claude(대화 세션)가 요청을 고쳤을 때 — tools/request-done.js. deployed=true면 이미 운영에 있는 것(소급 기록), 아니면 "고침(배포 대기)" → 다음 배포 때 반영됨
@@ -551,8 +557,12 @@ function commRoutineLog_() {
   var thisWeek = arr.filter(function (e) { return e && String(e.date || '') >= mondayStr; });
   var last = arr.length ? arr[arr.length - 1] : null;
   var pcTodo = last ? (last.skipped || []).filter(function (s) { return s && s.pc; }) : [];
-  return { last: last, recent: arr.slice(-6).reverse(), weekStart: mondayStr, missing: pastMon10 && !thisWeek.length, pcTodo: pcTodo };
+  // [2026-12-23 설정 탭 일소 F9] 주간 루틴은 12-22에 껐다(밤 셀프혁신이 대신) — 그 뒤 기록이 없으면 「꺼짐」으로 알리고 「N주째 안 돎」 빨간 줄을 띄우지 않는다.
+  //  나중에 다시 켜서 그날 뒤 기록이 생기면 예전처럼 본다.
+  var off = !(last && String(last.date || '').slice(0, 10) >= COMM_ROUTINE_OFF_SINCE_);
+  return { last: last, recent: arr.slice(-6).reverse(), weekStart: mondayStr, missing: !off && pastMon10 && !thisWeek.length, pcTodo: off ? [] : pcTodo, off: off ? COMM_ROUTINE_OFF_SINCE_ : '' };
 }
+var COMM_ROUTINE_OFF_SINCE_ = '2026-12-22';
 // OpenRouter 키 넣기(「위원 상태」 목록의 「넣기」 단추)(세무사님이 직접 입력 — 값은 되돌려 주지 않음)
 var AI_KEY_NAMES_ = ['OPENROUTER_API_KEY'];
 function aiSetKey_(body) {

@@ -98,6 +98,8 @@ vm.runInContext(parts.join('\n'), ctx);
 const R = (s) => vm.runInContext(s, ctx);
 const Q = () => JSON.parse(props.AUTOTIDY_PENDING || '{}');
 const tick = (at) => { NOW = T(at); delete cache.cp_preread_run; return R('cpPrereadTick()'); };
+// [2026.12.23 ㉡ 나] 돌아가며 보기는 10분에 한 사건 — 흉내 캐시는 시간이 안 흘러, 10분 지난 틱은 표시를 지우고 부른다
+const tick10 = (at) => { delete cache.at_sweep_gap; return tick(at); };
 
 // 감시가 이 사건을 처음 본 것은 사건 만들 때(17:14) — 그때 폴더는 비어 있었다(가상갑 기록과 같게)
 svs.C1 = { fileFp: { MD: { n: '의뢰서_양도신고.md', d: '', s: 1000, m: T('17:00:00') } }, watch: { at: '2026-11-30 17:14', n: 1, first: true } };
@@ -149,13 +151,13 @@ mkFile('O1', 'IMG_2031.jpg', 'SUB2', T('09:00:00'), T('09:00:00'), 'image/jpeg')
 mkFile('O2', '등기부등본_김옛날.pdf', 'CASE2', T('09:00:00'), T('09:00:00'));
 props.cp_preread_since = String(T('17:50:00'));
 const w0 = wakes.filter(x => x === 'C2').length;
-tick('17:51:00'); tick('17:52:00'); // 진행 사건 둘을 돌아가며 — 두 틱 안에 C2를 봄
+tick10('17:51:00'); tick('17:51:30'); ok(!props.AUTOTIDY_PENDING || !JSON.parse(props.AUTOTIDY_PENDING).SUB2, '10분 안의 다음 틱은 돌아가며 보기를 건너뜀'); tick10('18:01:00'); // 진행 사건 둘을 돌아가며 — 10분 간격 두 번에 C2를 봄
 ok(Q().SUB2, '처음 대조에서 뜻 없는 이름 사진이 든 폴더를 줄에 세움');
 ok(!Q().CASE2, '뜻 있는 이름만 있는 폴더는 세우지 않음');
 ok(wakes.filter(x => x === 'C2').length === w0, '돌아보기만 한 사건(바뀐 것 없음)에서는 넥스를 깨우지 않음');
 mkFile('O3', '20260101_0001.pdf', 'SUB2', T('08:00:00'), T('08:00:00')); // 웹에서 옮겨 넣음 — 두 시각 모두 옛
 delete props.AUTOTIDY_PENDING;
-tick('17:53:00'); tick('17:54:00');
+tick10('18:11:00'); tick10('18:21:00');
 ok(Q().SUB2, '옮겨 넣은 파일도 돌아보기 감시가 찾아 줄에 세움');
 
 console.log('— ④ 배포 뒤 한 번 훑기');

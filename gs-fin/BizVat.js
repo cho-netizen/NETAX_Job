@@ -20,10 +20,15 @@ function bvFloor_(n) { return n < 0 ? -Math.floor(-n) : Math.floor(n); }
 function bvDate_(s) { if (!s) return null; var m = String(s).match(/(\d{4})\D?(\d{1,2})\D?(\d{1,2})/); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; }
 function bvAddMonths_(d, k) { var x = new Date(d.getFullYear(), d.getMonth() + k, d.getDate()); if (x.getDate() !== d.getDate()) x = new Date(d.getFullYear(), d.getMonth() + k + 1, 0); return x; }
 function bvDays_(a, b) { return Math.round((b - a) / 86400000); }
+// [2026.12.23 2027 개정] 납부지연 날수 끝 — 국세기본법 §47의4①1호·§47의5①2호: 2026.6.30. 이전 납부는 「납부일까지」(종전), 2026.7.1. 이후 납부는
+//  「납부일의 전날까지」(법률 제21212호), 법정납부기한이 2027.1.1. 이후인 몫은 다시 「납부일까지」(법률 제22143호 부칙 제5조①). 하루 뺄지(1/0)
+function bvLateCut_(due, paid) { var ymd = function (d) { return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); }; return (ymd(paid) >= 20260701 && ymd(due) < 20270101) ? 1 : 0; }
 
 // 국세기본법 §48② 감면율 — 법정신고기한 뒤 언제 냈나(신고기한_가산세 지침 6단계)
 function bvReduceRate_(kind, due, filed) {
   if (!due || !filed || filed <= due) return 0;
+  // [2026.12.23 2027 개정] 2027.1.1. 이후 하는 기한후신고는 기한 지난 뒤 1주일 이내 75%(국세기본법 §48②2호가목, 법률 제22143호 부칙 제6조)
+  if (kind !== '수정' && filed >= new Date(2027, 0, 1) && filed <= new Date(due.getFullYear(), due.getMonth(), due.getDate() + 7)) return 0.75;
   var t = [[1, kind === '수정' ? 0.9 : 0.5], [3, kind === '수정' ? 0.75 : 0.3], [6, kind === '수정' ? 0.5 : 0.2]];
   if (kind === '수정') t = t.concat([[12, 0.3], [18, 0.2], [24, 0.1]]);
   for (var i = 0; i < t.length; i++) if (filed <= bvAddMonths_(due, t[i][0])) return t[i][1];
@@ -48,7 +53,7 @@ function bvKibon_(p) {
   }
   var unpaid = Math.max(0, bvNum_(p.미납세액)), pd = bvDate_(p.법정납부기한), paid = bvDate_(p.납부일 || p.신고일);
   if (unpaid > 0 && pd && paid && paid > pd) {
-    var days = bvDays_(pd, paid) - 1; // 법정납부기한 다음 날부터 납부일 전날까지
+    var days = bvDays_(pd, paid) - bvLateCut_(pd, paid); // 법정납부기한 다음 날부터 — 끝날은 bvLateCut_(2026.7.1.·2027.1.1. 개정)
     if (days > 0) {
       var lt = bvFloor_(unpaid * days * 22 / 100000);
       out.줄.push({ 칸: '(77)', 이름: '납부지연', 기준: unpaid, 일수: days, 율: '22/100,000(1일)', 금액: lt, 근거: '국세기본법 §47의4①1호, 시행령 §27의4①' });

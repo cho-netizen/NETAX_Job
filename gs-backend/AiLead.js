@@ -262,7 +262,7 @@ function caseProcAiCheckBasis_(c, value, basis, itemId, caseId) {
     if (hit) return { ok: true, why: '근거 서류 원문에 같은 값', file: f.name };
     // [2026.10.22] 판단 값(예/아니오·보기 — 숫자 없는 값)은 서류에 글자로 나오지 않는다 — 가상양도1에서 「국외자산 여부」=Y·「5년 이상 국내 거주」=Y가
     //  "원문에 그 값이 없음"으로만 거절되고 AI가 고칠 길을 몰라 넣은 값 0. 거절하되 무엇을 붙여 다시 낼지 알려 준다(값을 바꾼 재제출은 AiLeadLive가 막음)
-    if (!/\d/.test(String(value))) return { ok: false, retry: true, file: f.name, why: '판단 값(' + String(value).slice(0, 20) + ')은 서류에 글자로 나오지 않음 — 값은 그대로 두고 basis.quote(그 판단을 받치는 원문 문구 그대로, 4자 이상)를 붙이거나, 여러 서류를 묶어 내린 판단이면 {kind:"infer", facts:[…]}로 한 번 더 내라' };
+    if (!/\d/.test(String(value))) return { ok: false, retry: true, file: f.name, why: '판단 값(' + (value && typeof value === 'object' ? JSON.stringify(value) : String(value)).slice(0, 40) + ')은 서류에 글자로 나오지 않음 — 값은 그대로 두고 basis.quote(그 판단을 받치는 원문 문구 그대로, 4자 이상)를 붙이거나, 여러 서류를 묶어 내린 판단이면 {kind:"infer", facts:[…]}로 한 번 더 내라' };
     return { ok: false, why: '근거 서류 원문에 그 값이 없음 — 지어낸 값일 수 있어 넣지 않음', file: f.name };
   }
   return { ok: false, why: '근거 종류가 없음(doc·lookup·user 중 하나)' };

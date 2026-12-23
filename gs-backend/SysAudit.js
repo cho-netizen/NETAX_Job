@@ -160,10 +160,11 @@ function sysAuditRules_(input) {
       });
 
       // 조문 표기 형식 — "제N조"보다 "법률명 §N"(작성관리 자동 링크·체크리스트 표기)
+      // [2026.12.23] 고시·훈령·예규 조항(「…고시」 보건복지부고시 제2026-15호 제2조)은 법률 조문이 아니라 § 표기 대상 아님 — 헛경고 걷음
       // [2026.10.31] 법령 원문 인용(> 원문 줄, 따옴표 안)은 법 글자 그대로라 "제N조"가 맞다 — 빼고 본다(주의 53건 대부분이 이것이었음)
       if (!inCode && f.role === 'bm' && !/^\s*>/.test(raw)) {
         var km = line.replace(/"[^"]*"|“[^”]*”|「[^」]*」\s*제\s*\d+\s*조(?:\s*의\s*\d+)?/g, ' ').match(/제\s*\d+\s*조(?:\s*의\s*\d+)?/);
-        if (km && !/§/.test(line) && !/부칙|대통령령\s*제|법률\s*제|시행령\s*제|규칙\s*제/.test(line.slice(0, line.indexOf(km[0])))) add(ln, '형식', '주의', '조문 표기 "' + km[0] + '" — "법률명 §조번호" 형식으로', '');
+        if (km && !/§/.test(line) && !/부칙|대통령령\s*제|법률\s*제|시행령\s*제|규칙\s*제|고시\s*제|훈령\s*제|예규\s*제|고시\s*\S*\s*$/.test(line.slice(0, line.indexOf(km[0])))) add(ln, '형식', '주의', '조문 표기 "' + km[0] + '" — "법률명 §조번호" 형식으로', '');
       }
 
       // 같은 문장 중복(파일 사이) — 표·제목·목록 기호를 떼고 30자 이상 문장만
@@ -361,6 +362,12 @@ function sysAuditWalk_(root, p, children) {
     }
     var seg = s.split(/[\\/›]/)[0].split(/[\s`'"|,;]/)[0].replace(/[.。:：)\]]+$/, '').slice(0, 60);
     if (!hit) {
+      // [2026-12-23 설정 탭 일소 B2] 서식 파일은 「[별지 제40호서식] 종합소득세ㆍ…」처럼 서식 번호와 줄인 제목으로 부른다 —
+      //  실제 파일 이름(번호 + 긴 제목 + 법령·개정일.pdf)과 앞 [대괄호] 번호가 같으면 그 파일로 본다(12-23 헛잡힘 6건)
+      var brk = /^\[[^\]]{2,40}\]/.exec(s);
+      if (brk && kids.some(function (k) { return k.name.indexOf(brk[0]) === 0; })) return { ok: true };
+      // 확장자를 빼고 부른 파일(「…_계획서_20261204」 → …_20261204.html)
+      if (seg && kids.some(function (k) { return !k.folder && k.name.replace(/\.[A-Za-z0-9]{2,5}$/, '') === seg; })) return { ok: true };
       if (cur !== root && children(root).some(function (k) { return k.name === seg; })) return { ok: true }; // "업무관리자/총괄관리자"처럼 나란히 적은 것
       if (/[<>{}*○…]|OO|날짜|이름|법령명|파일명|사건명|고객명|YYYY|yyyy|\.\.\./.test(seg)) return { ok: true, partial: true }; // 자리표시(예: 점검리포트_날짜.md)
       return { ok: false, missing: seg, at: at.join('\\') };

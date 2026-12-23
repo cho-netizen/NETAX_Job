@@ -51,6 +51,16 @@ function brfNight_(today, yest) {
   try {
     if (typeof uwBrief_ === 'function') { var uw = uwBrief_(today, yest); bad = bad.concat(uw.bad); if (!uw.bad.length) okN++; extra = extra.concat(uw.extra); }
   } catch (e) { bad.push('· ⚠ 📊 무료 몫: ' + brfErr_(e)); }
+  // ②-3 [2026.12.23 설정 탭 일소 — 세무사님 「권커푸배」] 끊긴 열쇠·문자 잔액 부족 — 고칠 때까지 날마다 「n일째」로(어제와 같아도 접지 않음, 맨 위)
+  try {
+    if (typeof envKeyStatus_ === 'function') {
+      var ks = envKeyStatus_();
+      ((ks && ks.rows) || []).forEach(function (r) {
+        if (r.상태 === '끊김') bad.push('· ⚠ 🔑 ' + r.쓰임 + ' 끊김' + (r.끊긴날수 ? ' ' + r.끊긴날수 + '일째' : '') + ' — 설정 › 시스템 관리 › 열쇠 관리에서 바꾸거나 「지금 다시 확인」');
+        else if (r.이름 === 'SMS_BALANCE' && (r.상태 === '부족' || r.상태 === '주의')) bad.push('· ⚠ 🔑 ' + String(r.알림 || r.쓰임 || '문자 잔액').slice(0, 100));
+      });
+    }
+  } catch (e) { bad.push('· ⚠ 🔑 열쇠 상태를 읽지 못함: ' + brfErr_(e)); }
   // ③ 밤사이(어제 저녁 6시 뒤) 새로 생긴 알림 — 종류별 건수, 밤 검토서 갱신은 두 줄까지 풀어서
   var notices = typeof awNoticeList_ === 'function' ? awNoticeList_() : [];
   var fresh = notices.filter(function (x) { return x && String(x.at || '') >= yest + ' 08:00'; }); // 어제 아침 브리핑 뒤로 생긴 것(「그 밖에」와 겹치지 않게 여기 한 곳에서만)
@@ -203,6 +213,9 @@ function brfCompose_(title, P, queued, today, yest, take) {
   var prevKeys = st.d === today ? (st.prev || []) : (st.keys || []);
   var bad = night.failed ? [] : (night.bad || []), extra = night.failed ? [] : (night.extra || []).filter(function (l) { return !/^\s/.test(l); });
   var keep = function (l) { return /^· ⚠ 📊/.test(l); }; // 무료 몫 경고(넘으면 멈추는 것)는 날마다 보인다
+  // [2026.12.23] 끊긴 열쇠·문자 잔액은 접지도 않고 경고 줄에 묻지도 않음 — 맨 위 「🔑」 줄로 따로
+  var keyWarn = bad.filter(function (l) { return /^· ⚠ 🔑/.test(l); }).map(function (l) { return brfClean_(l.replace(/^· ⚠ 🔑\s*/, '')); }); // brfClean_의 그림 글자 거르기가 🔑 반쪽을 남겨 먼저 뗌
+  bad = bad.filter(function (l) { return !/^· ⚠ 🔑/.test(l); });
   var same = 0, warn = [], fresh = [];
   bad.forEach(function (l) { if (keep(l) || prevKeys.indexOf(brfKey_(l)) === -1) warn.push(brfClean_(l)); else same++; });
   extra.forEach(function (l) { if (prevKeys.indexOf(brfKey_(l)) === -1) fresh.push(brfClean_(l)); else same++; });
@@ -210,6 +223,7 @@ function brfCompose_(title, P, queued, today, yest, take) {
   var nightDone = ''; try { nightDone = typeof tg_nightBrief_ === 'function' ? tg_nightBrief_(yest) : ''; } catch (e) { nightDone = ''; }
   var build = function (k) { // k = 할 일·일정에서 따로 적는 줄 수
     var out = [title];
+    if (keyWarn.length) out.push('🔑 고칠 때까지 날마다 ' + keyWarn.length + ': ' + brfJoin_(keyWarn.map(function (t) { return brfCut_(t.replace(/ — 설정 › .*$/, ''), 70); }), 150) + ' (설정 › 시스템 관리 › 열쇠 관리)');
     if (!todo.failed && !todo.quiet) {
       var eum = (todo.lines || []).filter(function (l) { return /이음챗 답 기다리는/.test(l); })[0], ti = items(todo).filter(function (t) { return !/이음챗 답 기다리는/.test(t); });
       var en = eum ? Number((/방 (\d+)/.exec(eum) || [])[1]) || 0 : 0, tn = Math.max((todo.n || 0) - en, ti.length);

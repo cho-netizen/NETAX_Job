@@ -153,5 +153,42 @@ if (real && fs.existsSync(real)) {
   ok(!cs.some(c => /정답지/.test(c.text)), '실제 보고서에서도 정답지 줄 빠짐');
   ok(new Set(cs.map(c => c.fp)).size === cs.length, '실제 보고서 지문 겹침 없음');
 }
+// [2026-12-23 설정 탭 일소 B4] 반영 전에 난 오류가 7일 묶음에 남아 있어도 「다시 생김」으로 세지 않는다(S-0030·S-0129 헛판정)
+{
+  const eb = env(); eb.day('2026-12-18');
+  const e1 = { kind: 'js', where: 'b4', message: '반영 전 오류', count: 3, first: '2026-12-17 09:00', last: '2026-12-18 10:00' };
+  eb.ctx.si_sync_(R({ errors: [e1] }));
+  const fpB = 'err:js|b4|반영 전 오류';
+  const idB = byFp(eb, fpB).id;
+  eb.ctx.si_set_({ id: idB, status: '반영됨' });
+  eb.day('2026-12-20'); eb.ctx.si_sync_(R({ errors: [e1] }));
+  ok(byFp(eb, fpB).status === '반영됨', '반영 전(12-18)에 마지막으로 난 오류는 그대로 반영됨 — ' + byFp(eb, fpB).status);
+  eb.day('2026-12-21'); eb.ctx.si_sync_(R({ errors: [Object.assign({}, e1, { last: '2026-12-21 08:00' })] }));
+  ok(byFp(eb, fpB).status === '다시 생김', '반영 뒤(12-21)에 또 나면 다시 생김 — ' + byFp(eb, fpB).status);
+}
+// [2026-12-23 F5·F6] 원인이 풀린 세 줄 한 번 닫기 — 까닭 적고, 두 번째 맞추기에선 다시 안 건드림
+{
+  const many = []; for (let i = 0; i < 210; i++) many.push(err('오류 ' + String.fromCharCode(0xAC00 + i)));
+  const es = env(); es.props.SELFIMP_SWEEP_1223 = '1'; es.props.SELFIMP_SWEEP_1223B = '1'; es.ctx.si_sync_(R({ errors: many }));
+  const ids = es.rows().filter(o => o.status === '새로').slice(0, 3).map(o => o.id);
+  delete es.props.SELFIMP_SWEEP_1223; es.day('2026-12-24');
+  const src = es.ctx.si_sync_.toString(); ok(/S-0085/.test(src) && /S-0088/.test(src) && /S-0199/.test(src), '닫을 세 줄 번호가 코드에 있음');
+  es.ctx.si_sync_(R({ errors: many }));
+  const g = id => es.rows().filter(o => o.id === id)[0];
+  ok(['S-0085', 'S-0088', 'S-0199'].every(id => g(id).status === '닫음' && g(id).why), '세 줄 닫음·까닭 — ' + ['S-0085', 'S-0088', 'S-0199'].map(id => g(id).status).join(','));
+  ok(g('S-0084').status === '새로', '옆 줄(S-0084)은 그대로');
+  ok(es.props.SELFIMP_SWEEP_1223 === '1', '한 번 돈 표시');
+  ok(ids.every(id => es.rows().filter(o => o.id === id)[0].status === '새로'), '다른 번호 줄은 그대로');
+}
+// [2026-12-23 A8] 장부 훑기로 가른 「닫을 것」 41줄 한 번 닫기 — 닫을 것만, 열린 것만, 한 번만
+{
+  const many = []; for (let i = 0; i < 210; i++) many.push(err('오류 ' + String.fromCharCode(0xAC00 + i)));
+  const es = env(); es.props.SELFIMP_SWEEP_1223 = '1'; es.props.SELFIMP_SWEEP_1223B = '1'; es.ctx.si_sync_(R({ errors: many }));
+  const g = id => es.rows().filter(o => o.id === id)[0];
+  delete es.props.SELFIMP_SWEEP_1223B; es.day('2026-12-24'); es.ctx.si_sync_(R({ errors: many }));
+  ok(['S-0026', 'S-0086', 'S-0182', 'S-0200'].every(id => g(id).status === '닫음' && g(id).why), '닫을 줄 닫음·까닭 — ' + ['S-0026', 'S-0086', 'S-0182', 'S-0200'].map(id => g(id).status).join(','));
+  ok(['S-0021', 'S-0056', 'S-0140', 'S-0188'].every(id => g(id).status === '새로'), '고칠 것·여쭐 것 줄은 그대로');
+  ok(es.props.SELFIMP_SWEEP_1223B === '1', '한 번 돈 표시');
+}
 console.log(fail ? '실패 ' + fail + ' · 통과 ' + pass : '모두 통과 ' + pass);
 process.exit(fail ? 1 : 0);

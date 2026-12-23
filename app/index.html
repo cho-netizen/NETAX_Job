@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-23 06:20 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-23 13:47 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -96,7 +96,11 @@
           list_all_reports: function(payload){ return !(payload && payload.forceRebuild); } } } // 다시 만들기는 목록 파일을 고쳐 써서 job 서버로
     ];
     window.NX_LIGHT_URL_ = SIDE_SERVERS[0].url; // [2026-12-01] 이음챗 화면이 관리 서버를 바로 부른다(새 글 기다려 받기는 20초 넘게 걸려 아래 길의 12초 끊기를 못 씀 — eumchat.html ecLight_)
-    var SIDE_TIMEOUT_MS = 12000, SHADOW_CHECK = true;
+    // [2026-12-23 설정 탭 일소 B7] 오류 기록 59줄이 모두 12초 끊기(signal is aborted)였다 — 대시보드를 열 때 요청 여럿이 한꺼번에 몰리면
+    //  작은 서버도 12초를 넘기고, 끊은 뒤 같은 요청을 job 서버에 처음부터 다시 물어 시간이 두 번 들었다(12초 + job 8~11초).
+    //  이제 끊지 않고 SIDE_HEDGE_MS가 지나면 job 서버에도 같이 물어 먼저 온 답을 쓴다(조회라 두 번 물어도 안전). 늦음은 고장이 아니므로
+    //  그 서버를 끄지 않고 오류 기록에도 남기지 않는다. 작은 서버가 정말 오류를 내면 예전처럼 job 서버로 넘기고 기록한다.
+    var SIDE_TIMEOUT_MS = 60000, SIDE_HEDGE_MS = 9000, SHADOW_CHECK = true;
     SIDE_SERVERS.forEach(function(sv){ sv.off = false; sv.fails = 0; sv.shadowDone = {}; });
     function sideLog(sv, message, detail){
       try { console.warn('[' + sv.name + '] ' + message); } catch (e) {}
@@ -164,19 +168,32 @@
         }, function(err){ clearTimeout(timer); item.reject(new Error('기장 서버에 닿지 못했습니다: ' + String(err && err.message || err) + ' — 저장 작업이었다면 화면을 새로고침해 반영됐는지 먼저 확인하세요.')); });
     }
     var queue = [], flushTimer = null;
+    // [2026.12.23 설정 탭 일소 ㉢] 밤 검토서 갱신의 「쓰신 흔적」 = 세무사님이 마지막으로 누르거나 적거나 굴린 때.
+    //  화면이 켜져 있기만 해도 10분 흔적·뒤 일(새 글 확인 등)이 서버를 불러 「쓰는 중」으로 보였다 — 이제 서버 호출마다 이 시각을 넷째 값으로 싣고,
+    //  서버(AutoWatch.js nrMarkUse_)는 이 시각으로만 30분을 센다. 화면을 연 순간도 쓰신 것으로 친다.
+    window.nxLastInputAt_ = Date.now();
+    ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(function(ev){ document.addEventListener(ev, function(){ window.nxLastInputAt_ = Date.now(); }, { capture: true, passive: true }); });
     function post(fnName, args){
+      if (fnName === 'manageApp_call' && args && args.length >= 3) args = args.slice(0, 3).concat([Number(window.nxLastInputAt_) || 0]);
       return new Promise(function(resolve, reject){
         if (isBkAction(fnName, args)) { viaBk({ fn: fnName, args: args, resolve: resolve, reject: reject }); return; }
         var sv = sideServerFor(fnName, args);
         if (sv){
           var item = { fn: fnName, args: args, resolve: resolve, reject: reject };
-          viaSide(sv, item).then(function(r){ sv.fails = 0; resolve(r); shadowCheck(sv, item, r); }, function(err){
+          var done = false, jobAsked = false, hedge = null;
+          var win = function(fn, v){ if (done) return; done = true; clearTimeout(hedge); fn(v); };
+          var askJob = function(){ if (jobAsked || done) return; jobAsked = true; send([{ fn: fnName, args: args, resolve: function(v){ win(resolve, v); }, reject: function(e){ win(reject, e); } }]); };
+          hedge = setTimeout(function(){ if (!done) { sv.slow = (sv.slow || 0) + 1; askJob(); } }, SIDE_HEDGE_MS);
+          viaSide(sv, item).then(function(r){ sv.fails = 0; if (!done) { win(resolve, r); shadowCheck(sv, item, r); } }, function(err){
+            clearTimeout(hedge);
+            if (done) return; // job 서버가 먼저 답함 — 작은 서버가 늦은 것은 고장으로 세지 않는다
             // [2026-11-13] 「__fallback」 = 고장이 아니라 쓸 일이 있어 job 서버로 넘김(옛 기록 옮기기 등) — 실패로 세지 않고 조용히 job 서버로
-            if (err && /^__fallback/.test(String(err.message || ''))) { send([item]); return; }
+            if (err && /^__fallback/.test(String(err.message || ''))) { askJob(); return; }
+            if (jobAsked) return; // 늦어서 job 서버에도 물어 둔 것 — 그 답을 기다린다
             // 두 번 연달아 실패하면 이 화면에서는 그 서버를 끈다(설치 전·장애 중에 매번 헛걸음하지 않게)
             if (++sv.fails >= 2) sv.off = true;
             sideLog(sv, args[0] + ' 실패 → job 서버로', err && err.message);
-            send([item]);
+            askJob();
           });
           return;
         }
@@ -5839,14 +5856,20 @@ function nxMdOpenWindow(title, src, opts){
     dashLoadMeasured_ = true;
     var t0 = Date.now(), view = document.getElementById('view-dashboard');
     var firstDone = null;
+    // [2026-12-23 설정 탭 일소 B7] 14~34초로 찍힌 기록은 대시보드를 떠나 사건 화면(장소·대화·판정)을 여는 동안에도 시계가 돌던 것이었다 —
+    //  이제 대시보드가 화면에서 사라지면 「떠남」으로 그 자리에서 멈추고, 늦은 칸이 무엇인지(칸 id)를 함께 남긴다.
+    var slowIds = function(){ var out = []; if (!view) return out; view.querySelectorAll('.spinner').forEach(function(el){ if (!/불러오는 중/.test(el.textContent || '')) return; var box = el.closest('[id]'); var id = box && box.id !== 'view-dashboard' ? box.id : '?'; if (out.indexOf(id) === -1) out.push(id); }); return out; };
     var timer = setInterval(function(){
       var txt = view ? view.innerText : '';
       var pending = (txt.match(/불러오는 중/g) || []).length;
       var secs = Math.round((Date.now() - t0) / 1000);
+      var left = !view || view.offsetParent === null;
       if (pending < 8 && firstDone === null) firstDone = secs;
-      if (pending === 0 || secs >= 180){
+      if (pending === 0 || secs >= 180 || left){
         clearInterval(timer);
-        if (typeof nxLogBug_ === 'function') nxLogBug_({ kind: 'perf', where: '대시보드', message: '대시보드 ' + (pending === 0 ? '전체 표시 ' : '180초 지나도 ' + pending + '칸 미완료, ') + secs + '초 (첫 칸 ' + firstDone + '초)', detail: window.NX_STANDALONE ? 'job.netax.kr/app' : '구글 주소' });
+        var slow = pending ? slowIds() : [];
+        var msg = left && pending ? '대시보드 떠남 ' + secs + '초 — 남은 칸 ' + pending : '대시보드 ' + (pending === 0 ? '전체 표시 ' : '180초 지나도 ' + pending + '칸 미완료, ') + secs + '초';
+        if (typeof nxLogBug_ === 'function') nxLogBug_({ kind: 'perf', where: '대시보드', message: msg + ' (첫 칸 ' + firstDone + '초)', detail: (window.NX_STANDALONE ? 'job.netax.kr/app' : '구글 주소') + (slow.length ? ' · 늦은 칸 ' + slow.join(',') : '') });
       }
     }, 1000);
   }
@@ -6956,7 +6979,8 @@ function nxMdOpenWindow(title, src, opts){
       }).catch(function(){});
       // 「야간 자동점검 상태」 카드 한두 줄
       var rt = r.routine || {}, rl = rt.last, parts = [];
-      if (rt.missing) parts.push('<span style="color:#b3261e;">⚠ 이번 주 개발자 실행 기록 없음' + (rl ? '(마지막 ' + esc(String(rl.date).slice(5)) + ')' : '') + '</span>');
+      if (rt.off) parts.push('<span style="color:var(--sub);">🛠 주간 루틴 꺼짐(' + esc(String(rt.off).slice(5)) + ') — 밤 셀프혁신이 대신</span>');
+      else if (rt.missing) parts.push('<span style="color:#b3261e;">⚠ 이번 주 개발자 실행 기록 없음' + (rl ? '(마지막 ' + esc(String(rl.date).slice(5)) + ')' : '') + '</span>');
       else if (rl) parts.push('🛠 개발자 실행 ' + esc(String(rl.date).slice(5)) + ' — ' + (rl.status === 'error' ? '⚠ 멈춤' : rl.status === 'none' ? '후보 없음' : '고침 ' + (rl.fixed || []).length + '건 · 넘김 ' + (rl.skipped || []).length + '건') + (/^https:\/\/github\.com\//.test(String(rl.pr || '')) ? ' <a href="' + esc(rl.pr) + '" target="_blank" rel="noopener">수정안</a>' : ''));
       // [2026-12-03 셀프개선 장부] 한 줄 — 급함·다시 생김·가장 오래 묵은 것(누르면 설정 › 운영·반영 탭 「셀프개선 장부」 카드)
       var si = r.selfImp;
@@ -20420,7 +20444,9 @@ function nxMdOpenWindow(title, src, opts){
     portions.forEach(function (p) {
       if (!(p.base > 0)) return;
       const start = addDaysStr_(shiftTaxDeadline_(p.deadline), 1);
-      const end = addDaysStr_(pay, pay >= '2026-07-01' ? -1 : 0);
+      // [2026.12.23 2027 개정] 법률 제22143호(2027.1.1. 시행) §47의4①1호 「…납부고지일의 전날(납부고지일 전에 납부한 경우에는 그 납부일)까지」 —
+      //  부칙 제5조① 시행 이후 법정납부기한이 도래하는 몫부터 다시 납부일까지 셈. 그 전 기한 몫은 제21212호대로(2026.7.1. 이후 납부 = 납부일의 전날까지).
+      const end = addDaysStr_(pay, (pay >= '2026-07-01' && shiftTaxDeadline_(p.deadline) < '2027-01-01') ? -1 : 0);
       if (!(end >= start)) { out.rows.push({ 몫: p.label, 세액: p.base, 기한: shiftTaxDeadline_(p.deadline), 일수: 0, 가산세: 0 }); return; }
       const segs = splitByHistory_(start, end, DAILY_FIXED_RATE_HISTORY_);
       const days = segs.reduce(function (s, g) { return s + g.days; }, 0);
@@ -20502,7 +20528,7 @@ function nxMdOpenWindow(title, src, opts){
     // 양도코리아 「④ 가산세 감면」 목록(12-16 실제 창): 3.법정신고기한 경과후 1개월이내(50%) · 7.1~3개월이내(30%) · 4.3~6개월이내(20%) · 6.예정신고기한내 무(과소)신고후 확정신고기한까지 · 5.감면없음
     const opt = rate <= 0 ? '5.감면없음' : /3호라목/.test(art) ? '6.예정신고기한내' : rate >= 0.5 ? '3.법정신고기한' : rate >= 0.3 ? '7.법정신고기한' : '4.법정신고기한';
     const optLabel = { '5.감면없음': '5.감면없음', '6.예정신고기한내': '6.예정신고기한내 무(과소)신고후 확정신고기한까지', '3.법정신고기한': '3.법정신고기한 경과후 1개월이내(50%)', '7.법정신고기한': '7.법정신고기한 경과후 1~3개월이내(30%)', '4.법정신고기한': '4.법정신고기한 경과후 3~6개월이내(20%)' }[opt];
-    return Object.assign(out, { 신고구분: isPre ? '예정기한후신고' : '확정기한후신고', 법정신고기한: isPre ? pre : fin, 경과구간: r.경과구간, 감면율: rate, 적용조문: art, 양코감면: opt, 양코감면_글: optLabel });
+    return Object.assign(out, { 신고구분: isPre ? '예정기한후신고' : '확정기한후신고', 법정신고기한: isPre ? pre : fin, 경과구간: r.경과구간, 감면율: rate, 적용조문: art, 양코감면: opt, 양코감면_글: optLabel, 양코감면_주의: rate >= 0.75 ? '2027 개정 1주일 이내 75%(§48②2호가목) — 양도코리아 목록(12-16 창)에 이 칸이 없어 50%로 골라짐. 양도코리아가 새 목록을 내면 그 칸으로, 아니면 가산세를 손으로 고칠 것' : undefined });
   };
   // [2026.10.20 N7] 주식등(§94①3호) 예정신고기한 — 양도일이 속하는 반기(2018.1.1. 이후 양도, 법률 제14389호 부칙 제8조) 또는 분기(그 전)의 말일부터 2개월(§105①2호)
   window.stockPrelimDeadlineJS = function (transferDate) {
@@ -26373,6 +26399,13 @@ function nxMdOpenWindow(title, src, opts){
     }
     if (!(months >= 0)) return { error: '법정신고기한이 지난 뒤 몇 개월인지(또는 법정신고기한과 신고일)가 필요합니다.' };
     let rate = computeAmendmentPenaltyReductionRate_(months, filingType, p.filingDate);
+    // [2026.12.23 2027 개정] 국세기본법 §48②2호가목(법률 제22143호, 2027.1.1. 시행 — 부칙 제6조: 시행 이후 기한 후 신고하는 분부터)
+    //  "법정신고기한이 지난 후 1주일 이내에 기한 후 신고를 한 경우: 100분의 75" — 기한 다음 날부터 7일째 날까지(국세기본법 §4 → 민법 §157)
+    let week75_ = false;
+    if (filingType === 'late_filing' && /^\d{4}-\d{2}-\d{2}$/.test(dl_) && /^\d{4}-\d{2}-\d{2}$/.test(fdt_) && fdt_ >= '2027-01-01' && fdt_ > dl_) {
+      const wk_ = new Date(Date.UTC(+dl_.slice(0, 4), +dl_.slice(5, 7) - 1, +dl_.slice(8, 10) + 7)).toISOString().slice(0, 10);
+      if (fdt_ <= wk_ && rate < 0.75) { rate = 0.75; week75_ = true; }
+    }
     // [2026.11.05 모의사건 246] 국세기본법 §48②3호 다목·라목 — 예정신고(중간신고)를 했으나 과소신고한 것을 확정신고기한까지 수정신고(다목, 1호 라~바목에도 불구하고)
     //  하거나, 예정신고를 안 했다가 확정신고기한까지 기한후신고(라목, 2호에도 불구하고)하면 50% 감면. 양도세 예정신고(양도 달 말일부터 2개월) 뒤 다음 해 5월 확정신고까지
     //  고치는 흔한 경우인데 전에는 1호·2호 단계(6개월 넘으면 30%·0%)로만 셌다. isPreliminaryReturn + finalReturnDeadline(또는 filedByFinalReturnDeadline)이면 단계 율과 50% 중 큰 쪽.
@@ -26388,7 +26421,7 @@ function nxMdOpenWindow(title, src, opts){
     const finalPenalty = originalPenaltyAmount - reductionAmount;
     return {
       // [2026.12.16] 50%가 §48②3호 다·라목에서 왔으면 그 조문으로 적음(라목은 「제2호에도 불구하고」 — 예정신고 무신고 뒤 확정신고기한까지 기한후신고)
-      적용조문: by3_ ? (filingType === 'revised' ? '국세기본법§48②3호다목(예정신고분 확정신고기한까지 수정신고 — 과소신고가산세만 해당)' : '국세기본법§48②3호라목(예정신고분 확정신고기한까지 기한후신고 — 무신고가산세만 해당, 제2호에도 불구하고)') : filingType === 'revised' ? '국세기본법§48②1호(수정신고 — 과소신고·초과환급신고가산세만 해당)' : '국세기본법§48②2호(기한후신고 — 무신고가산세만 해당)',
+      적용조문: week75_ ? '국세기본법§48②2호가목(2027.1.1. 이후 기한후신고 — 법정신고기한 지난 후 1주일 이내 75%)' : by3_ ? (filingType === 'revised' ? '국세기본법§48②3호다목(예정신고분 확정신고기한까지 수정신고 — 과소신고가산세만 해당)' : '국세기본법§48②3호라목(예정신고분 확정신고기한까지 기한후신고 — 무신고가산세만 해당, 제2호에도 불구하고)') : filingType === 'revised' ? '국세기본법§48②1호(수정신고 — 과소신고·초과환급신고가산세만 해당)' : '국세기본법§48②2호(기한후신고 — 무신고가산세만 해당)',
       경과개월수: months, 경과구간: months % 1 ? (Math.floor(months) + '개월 넘고 ' + Math.ceil(months) + '개월 이내') : (months + '개월'), 감면율: rate, 감면전가산세액: originalPenaltyAmount, 감면세액: reductionAmount, 최종가산세액: finalPenalty,
       그때법_안내: fdOld_ ? '그때 법(' + fdOld_ + ' 신고): ' + (filingType === 'revised' ? (fdOld_ < '2009-01-01' ? '수정신고 6개월 이내 50%만' : '수정신고 6개월 50%·1년 20%·2년 10%') + (fdOld_ < '2012-01-01' ? ' — 2011년까지는 납부불성실가산세(§47의4)도 감면 대상' : '') : (fdOld_ < '2011-01-01' ? '기한후신고 1개월 이내 50%만' : '기한후신고 1개월 50%·6개월 20%')) : undefined,
       예정신고_확정기한_안내: prelimNote_ || undefined,
@@ -34371,7 +34404,9 @@ function taxCalcDaysLate_(deadline, paidDateStr){
   let days = Math.round((paid.getTime() - deadline.getTime()) / 86400000);
   // [2026.10.19 조견표 2부-17] 국세기본법 §47의4①1호 — 법률 제21212호(2026.7.1. 시행)부터 "법정납부기한의 다음 날부터 납부일의 전날까지".
   //  그 전 판은 "납부일까지"(2020~2026.6.30.)·"자진납부일까지"(~2019). 2026.7.1. 이후 납부분은 하루 덜 셈.
-  if (days > 0 && String(paidDateStr) >= '2026-07-01') days -= 1;
+  //  [2026.12.23 2027 개정] 법률 제22143호 부칙 제5조① — 법정납부기한이 2027.1.1. 이후인 몫은 다시 「그 납부일까지」(하루 빼지 않음).
+  const dl_ = deadline.getFullYear() + '-' + String(deadline.getMonth() + 1).padStart(2, '0') + '-' + String(deadline.getDate()).padStart(2, '0');
+  if (days > 0 && String(paidDateStr) >= '2026-07-01' && dl_ < '2027-01-01') days -= 1;
   return days > 0 ? days : 0;
 }
 // [2026.10.20 J23] '예정신고 때 낸 세액' — 비우면 '' 그대로(엔진이 신고상태로 판단), 숫자면 숫자
@@ -35720,7 +35755,7 @@ function renderPropertyStandardPriceFieldsHtml_(idx){
     fields += need.needAcq ? '<div class="taxcalc-field"><label>개별공시지가(원/㎡, 취득시)</label><input type="number" data-field="landPricePerSqmAcquisition" value="' + (a.landPricePerSqmAcquisition || '') + '">' + taxCalcOfficialPriceLookupBtnHtml_('landPricePerSqmAcquisition', 'acquisitionDate') + '</div>' : '';
     fields += need.needTransfer ? '<div class="taxcalc-field"><label>개별공시지가(원/㎡, 양도시)</label><input type="number" data-field="landPricePerSqmTransfer" value="' + (a.landPricePerSqmTransfer || '') + '">' + taxCalcOfficialPriceLookupBtnHtml_('landPricePerSqmTransfer', 'transferDate') + '</div>' : '';
   }
-  return '<div class="taxcalc-asset-head" style="margin-top:8px;"><b>계약 안분용 기준시가(소득세법 시행령§166④)</b></div>' +
+  return '<div class="taxcalc-asset-head" style="margin-top:8px;"><b>계약 안분용 기준시가(소득세법 시행령§166④·⑥ — 공급계약일 현재)</b></div>' +
     '<div class="taxcalc-grid">' +
       '<div class="taxcalc-field"><span class="taxcalc-result-note">토지·건물 구분은 위 "자산구분"과 면적은 위 "면적"을 그대로 씁니다 — 여기선 기준시가 계산에 필요한 가격 정보만 입력하세요.</span></div>' +
       '<div class="taxcalc-field checkbox"><input type="checkbox" data-field="useDirectStandardPrice" id="useDirectStd-' + idx + '"' + (a.useDirectStandardPrice ? ' checked' : '') + '><label for="useDirectStd-' + idx + '">개별공시지가·건물기준시가 계산 없이 감정가액 등으로 직접 입력</label></div>' +
@@ -35815,6 +35850,9 @@ function renderContractCardHtml_(contract, kind, idx){
     '<div class="taxcalc-grid">' +
       '<div class="taxcalc-field"><label>계약 이름</label><input type="text" data-cfield="name" value="' + escapeHtml(contract.name || '').replace(/"/g, '&quot;') + '"></div>' +
       '<div class="taxcalc-field"><label>' + (kind === 'acquisition' ? '취득일' : '양도일') + '</label><input type="date" data-cfield="date" value="' + (contract.date || '') + '" min="1900-01-01" max="2099-12-31"><span class="taxcalc-field-help">이 계약에 속한 자산 전부에 같은 날짜가 반영됩니다</span></div>' +
+      // [2026.12.23 세무사님 결정 「권커푸배」 — 일괄양도 안분 기준시가 시점 = 공급계약일 현재(소득세법 시행령 §166⑥ → 부가가치세법 시행령 §64①1호)]
+      //  자산이 둘 이상인 계약만 — 적으면 아래 자산 카드 「공시지가 조회」가 이 날짜의 연도로 조회(비우면 취득일·양도일)
+      (contractTotalCount_(contract.id, kind) > 1 ? '<div class="taxcalc-field"><label>공급계약일(안분 기준시가 시점)</label><input type="date" data-cfield="allocContractDate" value="' + (contract.allocContractDate || '') + '" min="1900-01-01" max="2099-12-31"><span class="taxcalc-field-help">토지·건물 안분 기준시가는 계약일 현재(부가가치세법 시행령 §64①1호) — 비우면 ' + (kind === 'acquisition' ? '취득일' : '양도일') + '</span></div>' : '') +
       '<div class="taxcalc-field"><label>계약 전체 ' + priceLabel + '</label><div class="taxcalc-field-inline"><input type="number" data-cfield="totalPrice" placeholder="원" value="' + (contract.totalPrice || '') + '">' +
         '<button type="button" class="taxcalc-ai-btn" data-action="open-rpa-modal-contract" data-contract-id="' + contract.id + '" data-contract-kind="' + kind + '" title="특수관계인과 거래했다면 시가로 재계산">특수관계인 시가재계산</button></div></div>' +
       (kind === 'transfer' ?
@@ -49227,7 +49265,10 @@ function handleTaxCalcClick_(e){
     const dateField = btn.dataset.dateField;
     let stdrYear = '';
     if (targetField){
-      const dateVal = dateField ? (a[dateField] || '') : '';
+      // [2026.12.23] 안분 기준시가는 공급계약일 현재 — 그 자산이 속한 계약에 공급계약일을 적었으면 그 날짜로
+      const ctK_ = dateField === 'transferDate' ? 'transfer' : 'acquisition', ctId_ = a[contractFkKey_(ctK_)];
+      const ct_ = ctId_ ? contractList_(ctK_).find(function(c){ return c.id === ctId_; }) : null;
+      const dateVal = (ct_ && ct_.allocContractDate) || (dateField ? (a[dateField] || '') : '');
       stdrYear = dateVal.slice(0, 4);
       if (!/^\d{4}$/.test(stdrYear)){
         nxAlert_('개별공시지가는 매년 1.1. 기준으로 고시되어 연도가 필요합니다 — 먼저 이 자산의 ' + (dateField === 'transferDate' ? '양도일' : '취득일') + '을 입력하세요.');
@@ -64542,10 +64583,15 @@ function bvFloor_(n) { return n < 0 ? -Math.floor(-n) : Math.floor(n); }
 function bvDate_(s) { if (!s) return null; var m = String(s).match(/(\d{4})\D?(\d{1,2})\D?(\d{1,2})/); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; }
 function bvAddMonths_(d, k) { var x = new Date(d.getFullYear(), d.getMonth() + k, d.getDate()); if (x.getDate() !== d.getDate()) x = new Date(d.getFullYear(), d.getMonth() + k + 1, 0); return x; }
 function bvDays_(a, b) { return Math.round((b - a) / 86400000); }
+// [2026.12.23 2027 개정] 납부지연 날수 끝 — 국세기본법 §47의4①1호·§47의5①2호: 2026.6.30. 이전 납부는 「납부일까지」(종전), 2026.7.1. 이후 납부는
+//  「납부일의 전날까지」(법률 제21212호), 법정납부기한이 2027.1.1. 이후인 몫은 다시 「납부일까지」(법률 제22143호 부칙 제5조①). 하루 뺄지(1/0)
+function bvLateCut_(due, paid) { var ymd = function (d) { return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); }; return (ymd(paid) >= 20260701 && ymd(due) < 20270101) ? 1 : 0; }
 
 // 국세기본법 §48② 감면율 — 법정신고기한 뒤 언제 냈나(신고기한_가산세 지침 6단계)
 function bvReduceRate_(kind, due, filed) {
   if (!due || !filed || filed <= due) return 0;
+  // [2026.12.23 2027 개정] 2027.1.1. 이후 하는 기한후신고는 기한 지난 뒤 1주일 이내 75%(국세기본법 §48②2호가목, 법률 제22143호 부칙 제6조)
+  if (kind !== '수정' && filed >= new Date(2027, 0, 1) && filed <= new Date(due.getFullYear(), due.getMonth(), due.getDate() + 7)) return 0.75;
   var t = [[1, kind === '수정' ? 0.9 : 0.5], [3, kind === '수정' ? 0.75 : 0.3], [6, kind === '수정' ? 0.5 : 0.2]];
   if (kind === '수정') t = t.concat([[12, 0.3], [18, 0.2], [24, 0.1]]);
   for (var i = 0; i < t.length; i++) if (filed <= bvAddMonths_(due, t[i][0])) return t[i][1];
@@ -64570,7 +64616,7 @@ function bvKibon_(p) {
   }
   var unpaid = Math.max(0, bvNum_(p.미납세액)), pd = bvDate_(p.법정납부기한), paid = bvDate_(p.납부일 || p.신고일);
   if (unpaid > 0 && pd && paid && paid > pd) {
-    var days = bvDays_(pd, paid) - 1; // 법정납부기한 다음 날부터 납부일 전날까지
+    var days = bvDays_(pd, paid) - bvLateCut_(pd, paid); // 법정납부기한 다음 날부터 — 끝날은 bvLateCut_(2026.7.1.·2027.1.1. 개정)
     if (days > 0) {
       var lt = bvFloor_(unpaid * days * 22 / 100000);
       out.줄.push({ 칸: '(77)', 이름: '납부지연', 기준: unpaid, 일수: days, 율: '22/100,000(1일)', 금액: lt, 근거: '국세기본법 §47의4①1호, 시행령 §27의4①' });
@@ -67488,7 +67534,7 @@ function bizWhtCalc(i) {
   sum('A47', ['A48', 'A45', 'A46']);
   // 가산세 ⑧ — 국세기본법 §47의5①1·2호(3% + 1일 22/100,000, 둘 합해 미납세액의 10% 한도)·시행령 §27의4①
   var paid = bvDate_(P.납부일), lateDays = 0, gas = [];
-  if (due && paid && paid > due) lateDays = bvDays_(due, paid) - 1;
+  if (due && paid && paid > due) lateDays = bvDays_(due, paid) - bvLateCut_(due, paid); // [2026.12.23] 끝날 규칙 bvLateCut_(BizVat.js)
   if (paid && due && paid > due) {
     BW_SUMS_.forEach(function (k) {
       if (k === 'A90') return; var r = c[k], base = Math.max(0, r.소득세) + Math.max(0, r.농특); if (!base) return;
@@ -72009,7 +72055,7 @@ function bizAdjCalc(i) {
 <div class="view nx-tree" id="view-settings">
   <div class="view-head"><h2>설정</h2></div>
   <!-- [2026.10.31] 세무사님 "너무 복잡해 져서 … 기능별로 구분하여 하위탭을 만들어야 하는지 검토하라" → "권장안대로": 다섯 하위 탭.
-       ① 기본 ② 시스템 관리(어젯밤 점검·지침 파일 — 11-12; 세무사님이 하실 일은 대시보드 「답하실 것」으로) ③ 운영·반영(운영 버전·수정 반영·수정안·깃허브 열쇠·되돌리기·자가점검·오류 기록·개선 후보·열쇠·바로가기) ④ 정비도구 ⑤ 개발자 시험(접힘) -->
+       ① 기본 ② 시스템 관리(어젯밤 점검·지침 파일 — 11-12; 세무사님이 하실 일은 대시보드 「답하실 것」으로) ③ 운영·반영(운영 버전·수정 반영·수정안·깃허브 열쇠·되돌리기·자가점검·오류 기록·개선 후보·열쇠 — 바로가기는 12-23 ① 기본으로) ④ 정비도구 ⑤ 개발자 시험(접힘) -->
   <!-- [2026.10.31] 세무사님 "하위탭명에 번호를 붙인 것은 대체 이유가 뭔가?" — 탭 차례에 뜻이 없어 번호를 뗌, 모양은 공통 하위 탭(style.html .nx-tab) -->
   <div id="stTabs" class="nx-tabbar" style="padding:0 14px;">
     <button type="button" class="nx-tab" data-sttab="1">기본</button>
@@ -72270,6 +72316,296 @@ function bizAdjCalc(i) {
       <div class="settings-tool-desc" id="settingsFontNow" style="margin-top:6px;"></div>
       <div class="nx-help">자동 감지가 기기에 잘 안 맞을 때(예: 큰 태블릿이 PC처럼 보이는데 좁게 쓰고 싶을 때) 고정합니다. 다크모드에서도 세액인쇄 서식·보고서 미리보기·사진은 원래 밝은 모습으로 보이고, 인쇄는 항상 밝게 나옵니다.</div>
     </div>
+    <!-- [2026.10.20] 설정 › 시스템 관리 탭 — 내용은 manage/sysadmin.html이 채운다(자리만 여기) -->
+    <!-- [2026.10.31] 세무사님 "하위탭의 탭명이 그대로 내용에 유지되고 있어 중복" — 탭 ② 안 첫 카드 이름이 또 "시스템 관리"였다.
+         하는 일대로 셋으로 나눔: 「지침 파일」(목록·보기·편집) / 「어젯밤 점검」(점검 결과·정비 판정·제안) / 법령 판단 대기.
+         내용은 sysadmin.html(파일 목록·점검 결과)·knowhow.html(정비 판정·제안)이 채운다 — 두 카드 모두 .sa-scope -->
+    <!-- [2026.11.12] 세무사님 "설정-시스템관리가 너무 지저분하다 … 분류만 다시 한다는 것인가? 처리는 하지 않고?" → 확인조치사항 112건을 처리해 세무사님 몫만 남기고, 탭 ②는 카드 셋으로:
+         ① (11-12 세무사님 "합쳐라" — 확인조치사항 카드는 대시보드 「답하실 것」 안으로, 법령 판단 기록도 그 안에 접힘) ② 어젯밤 점검(운영 버전·야간 점검 줄 + 규칙·AI 점검 + 지침·템플릿 정비, 묶음마다 접힘)
+         ③ 지침 파일. 열쇠 관리·바로가기(개발자 성격)는 ③ 운영·반영 탭으로. -->
+    <div class="card sa-scope" data-sttab="2" id="stSysCheckCard">
+      <h3>어젯밤 점검</h3>
+      <div class="nx-help">매일 새벽 저절로 도는 점검의 결과입니다 — 운영 버전·혼자 도는 점검, 규칙·AI 지침 점검, 지침·템플릿 정비 판정·제안. 손댈 것이 있는 묶음만 펼쳐져 있고, 나머지는 제목을 눌러 펼칩니다.</div>
+      <div class="sa-audit" id="saAuditBox"><div class="settings-tool-desc">점검 결과 불러오는 중…</div></div>
+      <div id="stKnhSlot"></div>
+      <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;"><button type="button" class="ghost-btn" id="stBtnSysAudit" title="업무관리자·지침 파일 전체를 유료 AI(Sonnet)가 점검합니다 — 매일 새벽 규칙 점검(0원)·무료 AI 점검(바뀐 날만) 결과는 위 점검 결과에">유료 AI 점검</button></div>
+      <div class="st-out-slot"></div>
+    </div>
+    <!-- [2026.11.14 밤 내부검토서 갱신] 세무사님 "생성된 검토서 중 수정할 사항이 있는 경우에 야간작업에서 업데이트" — 어느 검토서를 넣을지 고르고 지난 밤 결과를 본다 -->
+    <div class="card" data-sttab="2" id="stNightReviewCard">
+      <h3>🌙 밤 검토서 갱신</h3>
+      <div class="nx-help">밤(01~05시)에 job을 30분 넘게 쓰지 않으면, 넥스가 진행 사건 「보고서」 폴더의 내부 검토서(종합검토서·개별검토서) 중 고칠 것이 있는 것만 고칩니다(보류·완료 사건은 보지 않음). 바뀐 것이 없으면 넥스를 부르지 않습니다(0원). 세무사님이 쓰신 문단은 그대로 둡니다.</div>
+      <div style="display:flex; flex-wrap:wrap; gap:6px;"><button type="button" class="ghost-btn" id="stBtnNightReview">대상·지난 밤 결과 보기</button></div>
+      <div id="stNightReviewOut" style="margin-top:8px;"></div>
+    </div>
+    <!-- [2026.11.28 채팅 기조 8절 ⑥] 세무사님 "두가지 기조 모두 권장대로 하자" — 넥스 답이 다시 길어지면 보이게(검문). 지난 7일 새 답을 11-28 잰 기준과 견줌 -->
+    <div class="card" data-sttab="2" id="stReplyStatCard">
+      <h3>💬 넥스 답 성적</h3>
+      <div class="nx-help">채팅 기조(11-28 「채팅은 대화, 내용은 파일」) 뒤 넥스 답이 짧게 지켜지는지 봅니다 — 지난 7일 새 답의 가운데 길이·여섯 줄 넘는 답·표·제목·내부 글자를 11-28 기준(바꾸기 전 답 356개)과 견줍니다. 비용 없음.</div>
+      <div style="display:flex; flex-wrap:wrap; gap:6px;"><button type="button" class="ghost-btn" id="stBtnReplyStat">성적 보기</button></div>
+      <div id="stReplyStatOut" style="margin-top:8px;"></div>
+    </div>
+    <!-- [2026-12-16] 세무사님 「<쓰임>버튼의 기능은 설정탭으로 보내라」 — 이음챗 맨 위 「쓰임」 단추를 걷고 그 표를 여기로(서버 eum_admin stats 그대로, 0원) -->
+    <div class="card" data-sttab="2" id="stEumStatCard">
+      <h3>💬 이음챗 쓰임</h3>
+      <div class="nx-help">이음챗이 달마다 얼마나 쓰이는지 봅니다 — 고객·넥스가 보낸 글과 파일, 고객에게 간 알림·확인 문자, 바탕화면 이음챗(앱)으로 들어온 고객 수.</div>
+      <div style="display:flex; flex-wrap:wrap; gap:6px;"><button type="button" class="ghost-btn" id="stBtnEumStat">쓰임 보기</button></div>
+      <div id="stEumStatOut" style="margin-top:8px; overflow-x:auto;"></div>
+    </div>
+    <!-- [2026-12-01 📊 무료 몫] 세무사님 「무료 용량에 여유가 있을 경우 다른 기능까지 추가로 반영할 지 여부도 판단해야 하기 때문이다」 — 서비스마다 남은 몫·흐름·더 얹을 크기, 70%·90% 알림 -->
+    <div class="card" data-sttab="2" id="stUsageCard">
+      <h3>📊 무료 몫</h3>
+      <div class="nx-help">넥스가 기대는 바깥 서비스(구글 앱스스크립트·드라이브·클라우드, 넥스·제미니, 문자, 공공데이터포털, 깃허브)의 무료 몫을 밤 4시에 잽니다(비용 0). 새 기능을 더 얹을지 정하실 때 「남은 몫」과 「더 얹을 수 있는 크기」를 보십시오. 70%를 넘으면 아침 브리핑에 한 줄, 90%를 넘거나 몫 오류가 나면 텔레그램으로 바로 알립니다.</div>
+      <div style="display:flex; flex-wrap:wrap; gap:6px;"><button type="button" class="ghost-btn" id="stBtnUsage">표 보기</button><button type="button" class="ghost-btn" id="stBtnUsageRun" title="밤을 기다리지 않고 지금 한 번 잽니다(비용 0, 30초 안팎)">지금 재기</button></div>
+      <div id="stUsageOut" style="margin-top:8px;"></div>
+    </div>
+    <div class="card sa-scope" data-sttab="2" id="stSysAdminCard">
+      <h3>지침 파일</h3>
+      <div class="nx-help">AI와 새벽 자기점검이 읽는 지침 파일들입니다. 눌러서 보고, 보고서 탭에서 고치고, 새 업무관리자 지침을 만들 수 있습니다. 고쳐 저장하면 직전 판이 같은 폴더 「_이전판」에 보관됩니다.</div>
+      <div id="stSysAdminBody"></div>
+    </div>
+    <div class="card sa-scope" data-sttab="3" id="stKeyCard">
+      <h3>열쇠 관리</h3>
+      <div class="nx-help">시스템이 바깥 서비스에 들어갈 때 쓰는 열쇠 목록입니다. 값은 끝 4자리까지만 보이고, 시스템 전용 열쇠는 「넣어짐」만 보입니다. 넣기·바꾸기는 먼저 시험해 보고 맞을 때만 저장합니다. 매일 밤 감시가 같은 목록을 봅니다.</div>
+      <div id="saKeyBox"><div class="settings-tool-desc">열쇠 목록 불러오는 중…</div></div>
+    </div>
+    <!-- [2026-12-03 셀프개선 장부] 세무사님 「셀프개선 항목을 효율적으로 관리하는 방안을 강구하라」 → 계획서 → 「권장대로 커푸배」.
+         밤마다 찾은 고칠 거리를 번호(S-…)로 한 줄씩 따라가는 장부(구글 시트)를 여기서 봄 — 「운영 버전·오류 기록」 카드의 「개선 후보」 단추가 하던 일을 옮겨 옴(㉡) -->
+    <div class="card" data-sttab="3" id="stSelfImpCard">
+      <h3>셀프개선 장부</h3>
+      <div class="nx-help">밤마다 찾은 고칠 거리(건의·오류·자가점검·배포 직후 점검·넥스작업 GAS화 등)를 번호(S-…)로 한 줄씩 따라갑니다 — 새로 → 고치는 중 → 반영됨 → 효과 확인. 줄을 누르면 내용·날짜가 펼쳐지고, 「넘김」·「닫음」은 까닭을 적어야 눌립니다. AI 비용 0.</div>
+      <div id="siSum" class="settings-tool-desc" style="margin:0 0 8px; padding:6px 8px; border:1px solid var(--line); border-radius:6px;">셀프개선 장부를 불러오는 중…</div>
+      <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px; align-items:center;">
+        <select id="siFView" title="보기"><option value="open">열린 것</option><option value="shipped">반영됨(효과 확인 기다림)</option><option value="done" title="효과 확인·넘김·닫음·안 보임">끝난 것</option><option value="all">전체</option></select>
+        <select id="siFSrc" title="출처"><option value="">출처 모두</option></select>
+        <select id="siFWho" title="누가"><option value="">누가 모두</option><option>Claude</option><option>세무사님</option><option>지침</option><option>바깥</option></select>
+        <select id="siFPri" title="급함"><option value="">급함 모두</option><option value="1">1 급함</option><option value="2">2 보통</option><option value="3">3 나중</option></select>
+        <button type="button" class="ghost-btn" id="siBtnRefresh" title="최근 7일 오류·유료 AI·자가점검·건의 등을 다시 모아 장부를 맞춥니다(매일 밤 자동으로도 돔, AI 비용 0)">다시 맞추기</button>
+        <a id="siSheetLink" href="#" target="_blank" rel="noopener" style="font-size:13px; display:none;">시트로 열기</a>
+      </div>
+      <div id="siList" class="settings-tool-desc"></div>
+    </div>
+<style>
+  /* 좁은 화면(휴대폰)에서는 한 줄 머리(급함·번호·상태·일째) 아래로 내용을 내려 한 글자로 잘리지 않게 */
+  @media (max-width: 640px) { #siList .si-h { flex-wrap: wrap; row-gap: 2px; } #siList .si-t { order: 9; flex: 1 1 100% !important; white-space: normal !important; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; } }
+</style>
+<script>
+  // [2026-12-03 셀프개선 장부] 카드가 보일 때 한 번 불러옴(로그인 표가 있을 때만 서버를 부름 — 로그인 전 호출 금지)
+  (function(){
+    var card = document.getElementById('stSelfImpCard'); if (!card) return;
+    var sumBox = document.getElementById('siSum'), list = document.getElementById('siList'), link = document.getElementById('siSheetLink');
+    var fView = document.getElementById('siFView'), fSrc = document.getElementById('siFSrc'), fWho = document.getElementById('siFWho'), fPri = document.getElementById('siFPri');
+    var rows = [], sum = null, loaded = false, openId = '';
+    var esc = function(t){ return typeof escapeHtml === 'function' ? escapeHtml(String(t == null ? '' : t)) : String(t == null ? '' : t).replace(/[&<>"]/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+    var OPEN = { '새로': 1, '고치는 중': 1, '다시 생김': 1 };
+    var STC = { '새로': '#1a73e8', '고치는 중': '#e37400', '다시 생김': '#b3261e', '반영됨': '#188038', '효과 확인': '#5f6368', '넘김': '#5f6368', '닫음': '#5f6368', '안 보임': '#9aa0a6' };
+    var PRI = { 1: '<span style="color:#b3261e; font-weight:600;">1 급함</span>', 2: '<span>2 보통</span>', 3: '<span style="color:var(--sub);">3 나중</span>' };
+    function tokenOk(){ try { return !!sessionStorage.getItem('nxManageSessionToken'); } catch (e) { return true; } }
+    function sumHtml(s){
+      if (!s) return '아직 장부가 없습니다 — 「다시 맞추기」를 누르거나 오늘 밤 점검 뒤에 생깁니다.';
+      var c = s.count || {}, rt = s.routine;
+      var bits = ['새로 <b>' + (c['새로'] || 0) + '</b>', '고치는 중 <b>' + (c['고치는 중'] || 0) + '</b>', '반영됨(확인 기다림) <b>' + (c['반영됨'] || 0) + '</b>', '다시 생김 <b' + ((c['다시 생김'] || 0) ? ' style="color:#b3261e;"' : '') + '>' + (c['다시 생김'] || 0) + '</b>', '이번 달 효과 확인 <b>' + (s.okMonth || 0) + '</b>'];
+      if (s.urgent) bits.unshift('<span style="color:#b3261e;">급함 <b>' + s.urgent + '</b></span>');
+      if (rt && rt.off) bits.push('<span style="color:var(--sub);">주간 루틴 꺼짐(' + esc(String(rt.off).slice(5)) + ') — 밤 셀프혁신이 대신</span>');
+      else if (rt && rt.weeks >= 1) bits.push('<span style="color:#b3261e;">주간 루틴 ' + rt.weeks + '주째 안 돎(마지막 ' + esc(String(rt.date).slice(5)) + ')</span>');
+      return bits.join(' · ') + (s.oldest ? ' · 가장 오래 묵은 것 ' + s.oldest + '일' : '') + '<div style="font-size:12px; color:var(--sub); margin-top:2px;">맞춘 때 ' + esc(String(s.at || '').slice(5)) + ' · 전체 ' + (s.total || rows.length) + '줄</div>';
+    }
+    function fillSrc(){
+      var have = {}, cur = fSrc.value; rows.forEach(function(o){ have[o.src] = 1; });
+      fSrc.innerHTML = '<option value="">출처 모두</option>' + Object.keys(have).sort().map(function(k){ return '<option' + (k === cur ? ' selected' : '') + '>' + esc(k) + '</option>'; }).join('');
+    }
+    function pass(o){
+      var v = fView.value;
+      if (v === 'open' && !OPEN[o.status]) return false;
+      if (v === 'shipped' && o.status !== '반영됨') return false;
+      if (v === 'done' && (OPEN[o.status] || o.status === '반영됨')) return false;
+      if (fSrc.value && o.src !== fSrc.value) return false;
+      if (fWho.value && o.who !== fWho.value) return false;
+      if (fPri.value && String(o.pri) !== fPri.value) return false;
+      return true;
+    }
+    function detail(o){
+      var kv = function(k, v){ return v ? '<div><span style="color:var(--sub);">' + k + '</span> ' + esc(v) + '</div>' : ''; };
+      var acts = '';
+      if (OPEN[o.status] || o.status === '반영됨') acts = '<div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:6px;"><input type="text" data-siwhy placeholder="까닭(넘김·닫음에 꼭 적기)" style="flex:1; min-width:160px;"><button type="button" class="ghost-btn sm" data-siact="넘김" disabled>넘김</button><button type="button" class="ghost-btn sm" data-siact="닫음" disabled>닫음</button>' + (o.status === '반영됨' ? '<button type="button" class="ghost-btn sm" data-siact="효과 확인" title="효과 잣대대로 좋아진 것을 확인하셨으면">효과 확인</button>' : '') + '</div>';
+      else acts = '<div style="margin-top:6px;"><button type="button" class="ghost-btn sm" data-siact="새로">다시 열기</button></div>';
+      return '<div style="padding:6px 0 4px 8px; font-size:12.5px; line-height:1.55; overflow-wrap:anywhere;">'
+        + '<div style="white-space:pre-wrap;">' + esc(o.text) + '</div>'
+        + kv('누가', o.who) + kv('효과 잣대', o.effect) + kv('까닭', o.why) + kv('요청 번호', o.req) + kv('고친 커밋', o.commit)
+        + '<div><span style="color:var(--sub);">날짜</span> 처음 ' + esc(o.first) + ' · 마지막 ' + esc(o.last) + ' · 본 날 ' + (o.seen || 0) + '번' + (o.shipped ? ' · 반영 ' + esc(o.shipped) : '') + (o.confirmed ? ' · 효과 확인 ' + esc(o.confirmed) : '') + '</div>'
+        + acts + '</div>';
+    }
+    function draw(){
+      var vis = rows.filter(pass);
+      if (!rows.length){ list.innerHTML = ''; return; }
+      list.innerHTML = (vis.length ? '' : '<div style="padding:6px 0; color:var(--sub);">이 보기에 맞는 줄이 없습니다.</div>') + vis.slice(0, 200).map(function(o){
+        var on = o.id === openId;
+        return '<div data-sirow="' + esc(o.id) + '" style="border-top:1px solid var(--line); padding:5px 2px;">'
+          + '<div data-sitoggle class="si-h" style="display:flex; gap:8px; align-items:baseline; cursor:pointer; font-size:13px;">'
+          + '<span style="flex:0 0 52px; font-size:12px;">' + (PRI[o.pri] || PRI[2]) + '</span>'
+          + '<b style="flex:0 0 56px;">' + esc(o.id) + '</b>'
+          + '<span class="si-t" style="flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="' + esc(o.text) + '">' + esc(o.src) + ' — ' + esc(o.text) + '</span>'
+          + '<span style="flex:0 0 auto; color:' + (STC[o.status] || 'inherit') + '; font-size:12px;">' + esc(o.status) + '</span>'
+          + '<span style="flex:0 0 auto; color:var(--sub); font-size:12px;">' + (o.days || 0) + '일째</span></div>'
+          + (on ? detail(o) : '') + '</div>';
+      }).join('') + (vis.length > 200 ? '<div style="padding:6px 0; color:var(--sub);">… 그 밖 ' + (vis.length - 200) + '줄은 시트에서</div>' : '');
+    }
+    function render(res){
+      if (!res || res.ok === false){ sumBox.textContent = '장부를 불러오지 못했습니다' + (res && res.error ? ': ' + res.error : ''); return; }
+      rows = res.rows || []; sum = res.summary;
+      sumBox.innerHTML = sumHtml(sum);
+      if (sum && sum.url){ link.href = sum.url; link.style.display = ''; }
+      fillSrc(); draw();
+    }
+    function load(){
+      if (!tokenOk()) return;
+      loaded = true;
+      callGas('selfimp_get', {}).then(render).catch(function(e){ sumBox.textContent = '장부를 불러오지 못했습니다: ' + (e && e.message ? e.message : e); loaded = false; });
+    }
+    if ('IntersectionObserver' in window) new IntersectionObserver(function(en){ en.forEach(function(x){ if (x.isIntersecting && !loaded) load(); }); }).observe(card);
+    [fView, fSrc, fWho, fPri].forEach(function(el){ el.addEventListener('change', draw); });
+    document.getElementById('siBtnRefresh').addEventListener('click', function(){
+      var b = this; b.disabled = true; sumBox.textContent = '🛠 최근 7일 고칠 거리를 모아 장부를 맞추는 중…(3~4분 걸립니다 — 다른 화면으로 가셔도 됩니다)';
+      callGas('improve_report_run', {}).then(function(){ return callGas('selfimp_get', {}); }).then(function(res){ render(res); if (typeof toast === 'function') toast('셀프개선 장부를 맞췄습니다'); })
+        .catch(function(e){ sumBox.textContent = '장부를 맞추지 못했습니다: ' + (e && e.message ? e.message : e); }).then(function(){ b.disabled = false; });
+    });
+    list.addEventListener('input', function(ev){
+      var inp = ev.target.closest && ev.target.closest('[data-siwhy]'); if (!inp) return;
+      var box = inp.parentNode; Array.prototype.forEach.call(box.querySelectorAll('[data-siact="넘김"],[data-siact="닫음"]'), function(b){ b.disabled = !inp.value.trim(); });
+    });
+    list.addEventListener('keydown', function(ev){
+      var inp = ev.target.closest && ev.target.closest('[data-siwhy]'); if (!inp || ev.key !== 'Enter' || ev.isComposing) return;
+      ev.preventDefault(); var b = inp.parentNode.querySelector('[data-siact="넘김"]'); if (b && !b.disabled) b.click();
+    });
+    list.addEventListener('click', function(ev){
+      var act = ev.target.closest && ev.target.closest('[data-siact]');
+      var rowEl = ev.target.closest && ev.target.closest('[data-sirow]'); if (!rowEl) return;
+      var id = rowEl.getAttribute('data-sirow');
+      if (act){
+        var st = act.getAttribute('data-siact'), inp = rowEl.querySelector('[data-siwhy]'), why = inp ? inp.value.trim() : '';
+        if ((st === '넘김' || st === '닫음') && !why){ if (inp) inp.focus(); return; }
+        act.disabled = true;
+        callGas('selfimp_set', { id: id, status: st, why: why }).then(function(r){
+          if (!r || r.ok === false){ if (typeof toast === 'function') toast('바꾸지 못했습니다: ' + ((r && r.error) || '')); act.disabled = false; return; }
+          rows = rows.map(function(o){ if (o.id !== id) return o; var n = r.row || o; n.days = o.days; return n; });
+          sum = r.summary || sum; sumBox.innerHTML = sumHtml(sum); openId = ''; fillSrc(); draw();
+          if (typeof toast === 'function') toast(id + ' — ' + st);
+        }).catch(function(e){ act.disabled = false; if (typeof toast === 'function') toast('바꾸지 못했습니다: ' + (e && e.message ? e.message : e)); });
+        return;
+      }
+      if (ev.target.closest('[data-sitoggle]')){ openId = openId === id ? '' : id; draw(); }
+    });
+  })();
+</script>
+    <div class="card" data-sttab="3" id="stBugCard">
+      <h3>운영 버전·오류 기록</h3>
+      <!-- [2026.10.20] 운영 버전·최근 반영 내역·진행 중인 반영·배포 직후 점검 — 세무사님 "잘난 너만 알면 되냐? 나도 알 수 있어야지" -->
+      <div id="stDeployInfo" class="settings-tool-desc" style="margin:0 0 8px; padding:6px 8px; border:1px solid var(--line); border-radius:6px;">운영 버전 확인 중…</div>
+      <div class="nx-help">job 화면과 AI가 일하다 난 오류가 자동으로 쌓입니다. 이상한 점을 일일이 설명하지 않으셔도, Claude Code에게 "오류 기록 확인해줘"라고 하면 이 기록을 보고 원인을 찾습니다.</div>
+      <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
+        <button type="button" class="ghost-btn" id="stBtnBugRefresh">불러오기</button>
+        <button type="button" class="ghost-btn" id="stBtnBugClear">기록 비우기</button>
+        <button type="button" class="ghost-btn" id="stBtnSaveTimes" title="저장할 때마다 걸린 시간 — 서버 안에서 걸린 시간(최근 6시간)과 이 기기에서 잰 왕복 시간(최근 100건), 뒤에서 할 일 남은 수">저장 걸린 시간</button>
+        <button type="button" class="ghost-btn" id="stBtnSelfCheck" title="세액계산 엔진 정답 사례·사건/고객/예약/AI대화 읽기를 지금 점검합니다(AI 비용 0, 매일 밤 자동으로도 돔)">자가점검</button>
+        <!-- [2026-12-03] 「개선 후보」 단추는 아래 「셀프개선 장부」 카드로 옮김(계획서 ㉡) -->
+        <button type="button" class="ghost-btn" id="stBtnGhPrs" title="주간 루틴(웹 Claude Code)이 깃허브에 올린 수정안을 여기서 보고 ✅ 승인·반영 또는 ✖ 반려합니다 — 깃허브 사이트에 가지 않아도 됩니다">수정안</button>
+        <button type="button" class="ghost-btn" id="stBtnGhToken" title="승인·반려에 필요한 깃허브 열쇠(저장소 NETAX_Job 하나만, Contents·Pull requests 쓰기)를 넣습니다. 비워서 저장하면 지웁니다">깃허브 열쇠</button>
+        <button type="button" class="ghost-btn" id="stBtnGhDeploy" title="웹 Claude Code가 깃허브에 올리고 세무사님이 승인(Merge)한 수정을 job에 반영합니다">수정 반영</button>
+        <button type="button" class="ghost-btn" id="stBtnRollback" title="방금 반영한 수정 때문에 job이 이상하면, 바로 앞 버전으로 되돌립니다(주소는 그대로). 되돌린 뒤 자동으로 점검합니다">되돌리기</button>
+      </div>
+      <div class="st-out-slot"><div id="stBugList" class="settings-tool-desc">불러오기를 누르면 최근 기록이 보입니다.</div></div>
+    </div>
+    <!-- [2026.10.19] AI 회의 · 개발자 소통(옛 카드) — 세무사님 "이 방향으로 수정하자"(AI 연합체를 회의 틀 하나로, 돌지 않는 것은 삭제).
+         안건 두 종류: 법령 안건(판단 대기 — 회장 Claude=조정 세션), 시스템 안건(개선 후보 보고서 — 회장=주간 정비 루틴). 위원 = Gemini API(무료 등급)·OpenRouter.
+         회의 기록 표는 앱 전용(app-only/judgewait.html — 「법령」 탭 「법령 판단 대기」 카드와 같은 표). 서버: Federation.js. 설명: docs/ai-federation.md -->
+    <!-- [2026.10.31] "AI 회의 · 개발자 소통" 카드 → "법령 판단 대기"(세무사님 "권장안대로"). 지운 단추: 시스템 안건(돌지 않음)·요청 상태(대시보드 「개선요구」 카드와 같음)·
+         개발자 질문(대시보드 「답하실 것」 카드에서 답함). 「위원 상태」 단추는 개발자 시험 탭으로(10-22 "기능은 지우지 않는다") -->
+    <!-- [2026.11.12] 카드 → 접힘 묶음. dashboard.html dashMoveDevCards_가 「세무사님이 하실 일」(확인조치사항) 카드 끝에 넣는다 — 결정할 것은 그 카드 「결정할 것」 절 한 곳에만. -->
+    <details class="kh-sec" data-sttab="2" id="stFedCard" style="margin-top:10px;">
+      <summary class="nx-l3">법령 판단 기록 — 회장(Claude) 결론·세무사님 결정</summary>
+      <div class="nx-help">법령 해석이 갈렸던 안건의 기록입니다. 새로 결정하실 것은 위 「결정할 것」 절에 올라옵니다.</div>
+      <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
+        <button type="button" class="ghost-btn" data-fed="law">판단 기록</button>
+        <button type="button" class="ghost-btn" data-fed="need">결정 필요로 남은 것</button>
+      </div>
+      <div class="st-fed-box settings-tool-desc" id="stFedBox">버튼을 누르면 내용이 보입니다.</div>
+    </details>
+<script>
+  // [2026.10.31] 하위 탭 — 고른 탭은 이 기기에 기억. 도구 결과(stBugList 한 칸을 여러 도구가 같이 씀)는 누른 단추가 있는 카드의 칸으로 옮겨 보인다
+  (function(){
+    var view = document.getElementById('view-settings');
+    function show(n){
+      n = String(n || '1');
+      Array.prototype.forEach.call(view.querySelectorAll('.card[data-sttab]'), function(c){ c.style.display = c.getAttribute('data-sttab') === n ? '' : 'none'; });
+      Array.prototype.forEach.call(document.querySelectorAll('#stTabs [data-sttab]'), function(b){ var on = b.getAttribute('data-sttab') === n; b.classList.toggle('active', on); });
+      try { localStorage.setItem('nxSettingsTab', n); } catch (e) {}
+    }
+    window.stShowTab_ = show;
+    document.getElementById('stTabs').addEventListener('click', function(e){ var b = e.target.closest('[data-sttab]'); if (b) show(b.getAttribute('data-sttab')); });
+    var saved = '1'; try { saved = localStorage.getItem('nxSettingsTab') || '1'; } catch (e) {}
+    show(saved);
+    view.addEventListener('click', function(e){
+      var b = e.target.closest && e.target.closest('button[id^="stBtn"]'); if (!b) return;
+      var card = b.closest('.card'), slot = card && card.querySelector('.st-out-slot'), list = document.getElementById('stBugList');
+      if (slot && list && !slot.contains(list)) slot.appendChild(list);
+    }, true);
+  })();
+  (function(){
+    var fedBox_ = null;
+    var box = function(){ return fedBox_ || document.getElementById('stFedBox'); };
+    var h = function(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+    var row = function(html){ return '<div style="padding:5px 0; border-top:1px solid var(--line);">' + html + '</div>'; };
+    var err = function(e){ box().textContent = '오류: ' + (e && e.message ? e.message : e); };
+    function loadStatus(){ return callGas('comm_status', {}).then(function(r){ if (!r || r.error) throw new Error((r && r.error) || '응답 없음'); return r; }); }
+    function showMeeting(onlyNeed){
+      if (typeof jwRenderInto_ !== 'function'){ box().textContent = '회의 기록 표는 앱(job.netax.kr/app)에서 보입니다.'; return; }
+      jwRenderInto_(box(), onlyNeed ? '결정 필요' : '');
+    }
+    function showReg(){
+      box().textContent = '불러오는 중…';
+      nxCacheFirstOnce_('comm_status', {}).then(function(r){ // [2026-12-02 여는 속도] 지난 값 먼저
+        if (!r || r.error) throw new Error((r && r.error) || '응답 없음');
+        var reg = r.registry || [];
+        var line = function(x){ return row('<b>' + h(x.name) + '</b> <span style="color:var(--sub);">' + h(x.status) + ' · 오늘 ' + (x.usedToday || 0) + '번' + (x.dailyFree ? '/' + x.dailyFree : '') + (x.clientData ? ' · 고객자료 허용' : ' · 고객자료 금지') + '</span>' + (x.note ? '<br><span style="color:var(--sub);">' + h(x.note) + '</span>' : '')
+          + (x.keyProp === 'OPENROUTER_API_KEY' ? '<br><span style="color:var(--sub);">openrouter.ai → Keys → Create Key(무료 모델만 씀)</span><br><button type="button" class="ghost-btn" data-fedkey="OPENROUTER_API_KEY">' + (x.status === '키 없음' ? '넣기' : '바꾸기') + '</button>' + (x.status === '키 없음' ? '' : ' <button type="button" class="ghost-btn" data-fedkeydel="OPENROUTER_API_KEY">지우기</button>') : '')); };
+        box().innerHTML = '<div style="margin-top:2px;"><b>위원</b></div>' + reg.filter(function(x){ return x.member; }).map(line).join('')
+          + '<div style="margin-top:8px;"><b>Claude API(회장·기존 기능)</b></div>' + reg.filter(function(x){ return !x.member; }).map(line).join('')
+          + '<div style="margin-top:8px;"><b>배차표</b></div>' + Object.keys(r.dispatch || {}).map(function(k){ var d = r.dispatch[k]; return row(h(d.label) + ' — ' + h(d.order.join(' → ')) + (d.maxKrw ? ' · 한 번 최대 ' + d.maxKrw + '원' : ' · 0원') + (d.clientData ? '' : ' · 고객자료 없음')); }).join('');
+      }).catch(err);
+    }
+    document.addEventListener('click', function(ev){
+      var t = ev.target.closest && ev.target.closest('[data-fed],[data-fedkey],[data-fedkeydel]');
+      var card = t && t.closest('#stFedCard, #stDevCard'); if (!card) return;
+      fedBox_ = card.querySelector('.st-fed-box');
+      var d = t.dataset;
+      if (d.fed === 'law') return showMeeting(false);
+      if (d.fed === 'need') return showMeeting(true);
+      if (d.fed === 'reg') return showReg();
+      if (d.fedkey) return nxPrompt_(d.fedkey + ' 키를 통째로 붙여 넣어 주세요(저장 후 다시 보이지 않습니다).', '').then(function(v){ v = String(v || '').trim(); if (!v) return; return callGas('ai_set_key', { name: d.fedkey, value: v }).then(function(r){ if (r && r.error) toast(r.error); showReg(); }); }).catch(err);
+      if (d.fedkeydel) return nxConfirm_(d.fedkeydel + ' 키를 지울까요?').then(function(ok){ if (!ok) return; return callGas('ai_set_key', { name: d.fedkeydel, value: '' }).then(showReg); }).catch(err);
+    });
+  })();
+</script>
+    <!-- [2026.11.04 ⑮] 세무사님 "권장안대로" — 개발자용(AI 요금·키) 바로가기도 시스템 관리로 → [2026.11.12] 운영·반영 탭으로(시스템 관리는 세무사님 할 일·점검·지침 셋만) → [2026-12-23] 세무사님 「콘솔 바로가기는 기본탭으로 옮겨라」 -->
+    <div class="card" data-sttab="1">
+      <h3>바로가기</h3>
+      <div class="nx-help">AI 사용요금·API 키 확인용입니다.</div>
+      <div style="display:flex; flex-wrap:wrap; gap:8px;">
+        <a class="ghost-btn" href="https://console.anthropic.com" target="_blank" rel="noopener" style="text-decoration:none;">Claude 콘솔 열기 ↗</a>
+        <a class="ghost-btn" href="https://aistudio.google.com" target="_blank" rel="noopener" style="text-decoration:none;">Google AI Studio 열기 ↗</a>
+      </div>
+    </div>
+    <!-- [2026.10.06 신규, 재검토114] 세무대리인 정보 — 세무사님 지적("기본정보가 왜 세액계산
+         안 증여세 탭에 있나, 저장도 안 되고 있었다")으로 여기로 옮겼다. 사건마다 바뀌지 않는
+         값이라 사건별 데이터가 아니라 이 앱 전체에 1세트만 저장하고(PropertiesService,
+         getTaxAgentSettings_/saveTaxAgentSettings_ — Code.js), 양도세·상속세·증여세 모든
+         인쇄서식·전자신고파일(taxAgentField_, taxcalc.html)이 공통으로 읽어 쓴다. -->
+    <div class="card" data-sttab="1">
+      <h3>세무대리인 정보</h3>
+      <div class="nx-help">양도세·상속세·증여세의 모든 인쇄서식·전자신고파일에 공통으로 반영됩니다. 한 번만 입력해두면 됩니다.</div>
+      <div id="settingsTaxAgentBody"></div>
+    </div>
+    <!-- [2026-12-23] 세무사님 「넥스명령의 자리가 적절한지 검토하라」 → 「권커푸배」 — 계정·연결 카드 뒤, 기본 탭 맨 아래로(넥스 창 명령 목록 「명령 고치기」 단추가 바로 여기로 온다) -->
     <!-- [2026.11.15] 넥스 명령 — 세무사님 "추가삭제는 일단 설정탭에 만들어라". 넥스 대화창의 「/」 명령·약속어(「명령 ○○」)·평소 말(「○○ 해라」)이
          함께 보는 명령표 한 장(기본 명령은 aichat.html NXAI_CMD_BASE_, 세무사님이 고친 칸·새 명령·약속어는 서버 _넥스명령표.json). 계획서 docs/_기록/슬래시명령_계획서_20261114.html 6절 -->
     <style>
@@ -72454,294 +72790,6 @@ function bizAdjCalc(i) {
       });
     })();
     </script>
-    <!-- [2026.10.20] 설정 › 시스템 관리 탭 — 내용은 manage/sysadmin.html이 채운다(자리만 여기) -->
-    <!-- [2026.10.31] 세무사님 "하위탭의 탭명이 그대로 내용에 유지되고 있어 중복" — 탭 ② 안 첫 카드 이름이 또 "시스템 관리"였다.
-         하는 일대로 셋으로 나눔: 「지침 파일」(목록·보기·편집) / 「어젯밤 점검」(점검 결과·정비 판정·제안) / 법령 판단 대기.
-         내용은 sysadmin.html(파일 목록·점검 결과)·knowhow.html(정비 판정·제안)이 채운다 — 두 카드 모두 .sa-scope -->
-    <!-- [2026.11.12] 세무사님 "설정-시스템관리가 너무 지저분하다 … 분류만 다시 한다는 것인가? 처리는 하지 않고?" → 확인조치사항 112건을 처리해 세무사님 몫만 남기고, 탭 ②는 카드 셋으로:
-         ① (11-12 세무사님 "합쳐라" — 확인조치사항 카드는 대시보드 「답하실 것」 안으로, 법령 판단 기록도 그 안에 접힘) ② 어젯밤 점검(운영 버전·야간 점검 줄 + 규칙·AI 점검 + 지침·템플릿 정비, 묶음마다 접힘)
-         ③ 지침 파일. 열쇠 관리·바로가기(개발자 성격)는 ③ 운영·반영 탭으로. -->
-    <div class="card sa-scope" data-sttab="2" id="stSysCheckCard">
-      <h3>어젯밤 점검</h3>
-      <div class="nx-help">매일 새벽 저절로 도는 점검의 결과입니다 — 운영 버전·혼자 도는 점검, 규칙·AI 지침 점검, 지침·템플릿 정비 판정·제안. 손댈 것이 있는 묶음만 펼쳐져 있고, 나머지는 제목을 눌러 펼칩니다.</div>
-      <div class="sa-audit" id="saAuditBox"><div class="settings-tool-desc">점검 결과 불러오는 중…</div></div>
-      <div id="stKnhSlot"></div>
-      <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;"><button type="button" class="ghost-btn" id="stBtnSysAudit" title="업무관리자·지침 파일 전체를 유료 AI(Sonnet)가 점검합니다 — 매일 새벽 규칙 점검(0원)·무료 AI 점검(바뀐 날만) 결과는 위 점검 결과에">유료 AI 점검</button></div>
-      <div class="st-out-slot"></div>
-    </div>
-    <!-- [2026.11.14 밤 내부검토서 갱신] 세무사님 "생성된 검토서 중 수정할 사항이 있는 경우에 야간작업에서 업데이트" — 어느 검토서를 넣을지 고르고 지난 밤 결과를 본다 -->
-    <div class="card" data-sttab="2" id="stNightReviewCard">
-      <h3>🌙 밤 검토서 갱신</h3>
-      <div class="nx-help">밤(01~05시)에 job을 30분 넘게 쓰지 않으면, 넥스가 진행 사건 「보고서」 폴더의 내부 검토서(종합검토서·개별검토서) 중 고칠 것이 있는 것만 고칩니다(보류·완료 사건은 보지 않음). 바뀐 것이 없으면 넥스를 부르지 않습니다(0원). 세무사님이 쓰신 문단은 그대로 둡니다.</div>
-      <div style="display:flex; flex-wrap:wrap; gap:6px;"><button type="button" class="ghost-btn" id="stBtnNightReview">대상·지난 밤 결과 보기</button></div>
-      <div id="stNightReviewOut" style="margin-top:8px;"></div>
-    </div>
-    <!-- [2026.11.28 채팅 기조 8절 ⑥] 세무사님 "두가지 기조 모두 권장대로 하자" — 넥스 답이 다시 길어지면 보이게(검문). 지난 7일 새 답을 11-28 잰 기준과 견줌 -->
-    <div class="card" data-sttab="2" id="stReplyStatCard">
-      <h3>💬 넥스 답 성적</h3>
-      <div class="nx-help">채팅 기조(11-28 「채팅은 대화, 내용은 파일」) 뒤 넥스 답이 짧게 지켜지는지 봅니다 — 지난 7일 새 답의 가운데 길이·여섯 줄 넘는 답·표·제목·내부 글자를 11-28 기준(바꾸기 전 답 356개)과 견줍니다. 비용 없음.</div>
-      <div style="display:flex; flex-wrap:wrap; gap:6px;"><button type="button" class="ghost-btn" id="stBtnReplyStat">성적 보기</button></div>
-      <div id="stReplyStatOut" style="margin-top:8px;"></div>
-    </div>
-    <!-- [2026-12-16] 세무사님 「<쓰임>버튼의 기능은 설정탭으로 보내라」 — 이음챗 맨 위 「쓰임」 단추를 걷고 그 표를 여기로(서버 eum_admin stats 그대로, 0원) -->
-    <div class="card" data-sttab="2" id="stEumStatCard">
-      <h3>💬 이음챗 쓰임</h3>
-      <div class="nx-help">이음챗이 달마다 얼마나 쓰이는지 봅니다 — 고객·넥스가 보낸 글과 파일, 고객에게 간 알림·확인 문자, 바탕화면 이음챗(앱)으로 들어온 고객 수.</div>
-      <div style="display:flex; flex-wrap:wrap; gap:6px;"><button type="button" class="ghost-btn" id="stBtnEumStat">쓰임 보기</button></div>
-      <div id="stEumStatOut" style="margin-top:8px; overflow-x:auto;"></div>
-    </div>
-    <!-- [2026-12-01 📊 무료 몫] 세무사님 「무료 용량에 여유가 있을 경우 다른 기능까지 추가로 반영할 지 여부도 판단해야 하기 때문이다」 — 서비스마다 남은 몫·흐름·더 얹을 크기, 70%·90% 알림 -->
-    <div class="card" data-sttab="2" id="stUsageCard">
-      <h3>📊 무료 몫</h3>
-      <div class="nx-help">넥스가 기대는 바깥 서비스(구글 앱스스크립트·드라이브·클라우드, 넥스·제미니, 문자, 공공데이터포털, 깃허브)의 무료 몫을 밤 4시에 잽니다(비용 0). 새 기능을 더 얹을지 정하실 때 「남은 몫」과 「더 얹을 수 있는 크기」를 보십시오. 70%를 넘으면 아침 브리핑에 한 줄, 90%를 넘거나 몫 오류가 나면 텔레그램으로 바로 알립니다.</div>
-      <div style="display:flex; flex-wrap:wrap; gap:6px;"><button type="button" class="ghost-btn" id="stBtnUsage">표 보기</button><button type="button" class="ghost-btn" id="stBtnUsageRun" title="밤을 기다리지 않고 지금 한 번 잽니다(비용 0, 30초 안팎)">지금 재기</button></div>
-      <div id="stUsageOut" style="margin-top:8px;"></div>
-    </div>
-    <div class="card sa-scope" data-sttab="2" id="stSysAdminCard">
-      <h3>지침 파일</h3>
-      <div class="nx-help">AI와 새벽 자기점검이 읽는 지침 파일들입니다. 눌러서 보고, 보고서 탭에서 고치고, 새 업무관리자 지침을 만들 수 있습니다. 고쳐 저장하면 직전 판이 같은 폴더 「_이전판」에 보관됩니다.</div>
-      <div id="stSysAdminBody"></div>
-    </div>
-    <div class="card sa-scope" data-sttab="3" id="stKeyCard">
-      <h3>열쇠 관리</h3>
-      <div class="nx-help">시스템이 바깥 서비스에 들어갈 때 쓰는 열쇠 목록입니다. 값은 끝 4자리까지만 보이고, 시스템 전용 열쇠는 「넣어짐」만 보입니다. 넣기·바꾸기는 먼저 시험해 보고 맞을 때만 저장합니다. 매일 밤 감시가 같은 목록을 봅니다.</div>
-      <div id="saKeyBox"><div class="settings-tool-desc">열쇠 목록 불러오는 중…</div></div>
-    </div>
-    <!-- [2026-12-03 셀프개선 장부] 세무사님 「셀프개선 항목을 효율적으로 관리하는 방안을 강구하라」 → 계획서 → 「권장대로 커푸배」.
-         밤마다 찾은 고칠 거리를 번호(S-…)로 한 줄씩 따라가는 장부(구글 시트)를 여기서 봄 — 「운영 버전·오류 기록」 카드의 「개선 후보」 단추가 하던 일을 옮겨 옴(㉡) -->
-    <div class="card" data-sttab="3" id="stSelfImpCard">
-      <h3>셀프개선 장부</h3>
-      <div class="nx-help">밤마다 찾은 고칠 거리(건의·오류·자가점검·배포 직후 점검·넥스작업 GAS화 등)를 번호(S-…)로 한 줄씩 따라갑니다 — 새로 → 고치는 중 → 반영됨 → 효과 확인. 줄을 누르면 내용·날짜가 펼쳐지고, 「넘김」·「닫음」은 까닭을 적어야 눌립니다. AI 비용 0.</div>
-      <div id="siSum" class="settings-tool-desc" style="margin:0 0 8px; padding:6px 8px; border:1px solid var(--line); border-radius:6px;">셀프개선 장부를 불러오는 중…</div>
-      <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px; align-items:center;">
-        <select id="siFView" title="보기"><option value="open">열린 것</option><option value="shipped">반영됨(효과 확인 기다림)</option><option value="done" title="효과 확인·넘김·닫음·안 보임">끝난 것</option><option value="all">전체</option></select>
-        <select id="siFSrc" title="출처"><option value="">출처 모두</option></select>
-        <select id="siFWho" title="누가"><option value="">누가 모두</option><option>Claude</option><option>세무사님</option><option>지침</option><option>바깥</option></select>
-        <select id="siFPri" title="급함"><option value="">급함 모두</option><option value="1">1 급함</option><option value="2">2 보통</option><option value="3">3 나중</option></select>
-        <button type="button" class="ghost-btn" id="siBtnRefresh" title="최근 7일 오류·유료 AI·자가점검·건의 등을 다시 모아 장부를 맞춥니다(매일 밤 자동으로도 돔, AI 비용 0)">다시 맞추기</button>
-        <a id="siSheetLink" href="#" target="_blank" rel="noopener" style="font-size:13px; display:none;">시트로 열기</a>
-      </div>
-      <div id="siList" class="settings-tool-desc"></div>
-    </div>
-<style>
-  /* 좁은 화면(휴대폰)에서는 한 줄 머리(급함·번호·상태·일째) 아래로 내용을 내려 한 글자로 잘리지 않게 */
-  @media (max-width: 640px) { #siList .si-h { flex-wrap: wrap; row-gap: 2px; } #siList .si-t { order: 9; flex: 1 1 100% !important; white-space: normal !important; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; } }
-</style>
-<script>
-  // [2026-12-03 셀프개선 장부] 카드가 보일 때 한 번 불러옴(로그인 표가 있을 때만 서버를 부름 — 로그인 전 호출 금지)
-  (function(){
-    var card = document.getElementById('stSelfImpCard'); if (!card) return;
-    var sumBox = document.getElementById('siSum'), list = document.getElementById('siList'), link = document.getElementById('siSheetLink');
-    var fView = document.getElementById('siFView'), fSrc = document.getElementById('siFSrc'), fWho = document.getElementById('siFWho'), fPri = document.getElementById('siFPri');
-    var rows = [], sum = null, loaded = false, openId = '';
-    var esc = function(t){ return typeof escapeHtml === 'function' ? escapeHtml(String(t == null ? '' : t)) : String(t == null ? '' : t).replace(/[&<>"]/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
-    var OPEN = { '새로': 1, '고치는 중': 1, '다시 생김': 1 };
-    var STC = { '새로': '#1a73e8', '고치는 중': '#e37400', '다시 생김': '#b3261e', '반영됨': '#188038', '효과 확인': '#5f6368', '넘김': '#5f6368', '닫음': '#5f6368', '안 보임': '#9aa0a6' };
-    var PRI = { 1: '<span style="color:#b3261e; font-weight:600;">1 급함</span>', 2: '<span>2 보통</span>', 3: '<span style="color:var(--sub);">3 나중</span>' };
-    function tokenOk(){ try { return !!sessionStorage.getItem('nxManageSessionToken'); } catch (e) { return true; } }
-    function sumHtml(s){
-      if (!s) return '아직 장부가 없습니다 — 「다시 맞추기」를 누르거나 오늘 밤 점검 뒤에 생깁니다.';
-      var c = s.count || {}, rt = s.routine;
-      var bits = ['새로 <b>' + (c['새로'] || 0) + '</b>', '고치는 중 <b>' + (c['고치는 중'] || 0) + '</b>', '반영됨(확인 기다림) <b>' + (c['반영됨'] || 0) + '</b>', '다시 생김 <b' + ((c['다시 생김'] || 0) ? ' style="color:#b3261e;"' : '') + '>' + (c['다시 생김'] || 0) + '</b>', '이번 달 효과 확인 <b>' + (s.okMonth || 0) + '</b>'];
-      if (s.urgent) bits.unshift('<span style="color:#b3261e;">급함 <b>' + s.urgent + '</b></span>');
-      if (rt && rt.weeks >= 1) bits.push('<span style="color:#b3261e;">주간 루틴 ' + rt.weeks + '주째 안 돎(마지막 ' + esc(String(rt.date).slice(5)) + ')</span>');
-      return bits.join(' · ') + (s.oldest ? ' · 가장 오래 묵은 것 ' + s.oldest + '일' : '') + '<div style="font-size:12px; color:var(--sub); margin-top:2px;">맞춘 때 ' + esc(String(s.at || '').slice(5)) + ' · 전체 ' + (s.total || rows.length) + '줄</div>';
-    }
-    function fillSrc(){
-      var have = {}, cur = fSrc.value; rows.forEach(function(o){ have[o.src] = 1; });
-      fSrc.innerHTML = '<option value="">출처 모두</option>' + Object.keys(have).sort().map(function(k){ return '<option' + (k === cur ? ' selected' : '') + '>' + esc(k) + '</option>'; }).join('');
-    }
-    function pass(o){
-      var v = fView.value;
-      if (v === 'open' && !OPEN[o.status]) return false;
-      if (v === 'shipped' && o.status !== '반영됨') return false;
-      if (v === 'done' && (OPEN[o.status] || o.status === '반영됨')) return false;
-      if (fSrc.value && o.src !== fSrc.value) return false;
-      if (fWho.value && o.who !== fWho.value) return false;
-      if (fPri.value && String(o.pri) !== fPri.value) return false;
-      return true;
-    }
-    function detail(o){
-      var kv = function(k, v){ return v ? '<div><span style="color:var(--sub);">' + k + '</span> ' + esc(v) + '</div>' : ''; };
-      var acts = '';
-      if (OPEN[o.status] || o.status === '반영됨') acts = '<div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:6px;"><input type="text" data-siwhy placeholder="까닭(넘김·닫음에 꼭 적기)" style="flex:1; min-width:160px;"><button type="button" class="ghost-btn sm" data-siact="넘김" disabled>넘김</button><button type="button" class="ghost-btn sm" data-siact="닫음" disabled>닫음</button>' + (o.status === '반영됨' ? '<button type="button" class="ghost-btn sm" data-siact="효과 확인" title="효과 잣대대로 좋아진 것을 확인하셨으면">효과 확인</button>' : '') + '</div>';
-      else acts = '<div style="margin-top:6px;"><button type="button" class="ghost-btn sm" data-siact="새로">다시 열기</button></div>';
-      return '<div style="padding:6px 0 4px 8px; font-size:12.5px; line-height:1.55; overflow-wrap:anywhere;">'
-        + '<div style="white-space:pre-wrap;">' + esc(o.text) + '</div>'
-        + kv('누가', o.who) + kv('효과 잣대', o.effect) + kv('까닭', o.why) + kv('요청 번호', o.req) + kv('고친 커밋', o.commit)
-        + '<div><span style="color:var(--sub);">날짜</span> 처음 ' + esc(o.first) + ' · 마지막 ' + esc(o.last) + ' · 본 날 ' + (o.seen || 0) + '번' + (o.shipped ? ' · 반영 ' + esc(o.shipped) : '') + (o.confirmed ? ' · 효과 확인 ' + esc(o.confirmed) : '') + '</div>'
-        + acts + '</div>';
-    }
-    function draw(){
-      var vis = rows.filter(pass);
-      if (!rows.length){ list.innerHTML = ''; return; }
-      list.innerHTML = (vis.length ? '' : '<div style="padding:6px 0; color:var(--sub);">이 보기에 맞는 줄이 없습니다.</div>') + vis.slice(0, 200).map(function(o){
-        var on = o.id === openId;
-        return '<div data-sirow="' + esc(o.id) + '" style="border-top:1px solid var(--line); padding:5px 2px;">'
-          + '<div data-sitoggle class="si-h" style="display:flex; gap:8px; align-items:baseline; cursor:pointer; font-size:13px;">'
-          + '<span style="flex:0 0 52px; font-size:12px;">' + (PRI[o.pri] || PRI[2]) + '</span>'
-          + '<b style="flex:0 0 56px;">' + esc(o.id) + '</b>'
-          + '<span class="si-t" style="flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="' + esc(o.text) + '">' + esc(o.src) + ' — ' + esc(o.text) + '</span>'
-          + '<span style="flex:0 0 auto; color:' + (STC[o.status] || 'inherit') + '; font-size:12px;">' + esc(o.status) + '</span>'
-          + '<span style="flex:0 0 auto; color:var(--sub); font-size:12px;">' + (o.days || 0) + '일째</span></div>'
-          + (on ? detail(o) : '') + '</div>';
-      }).join('') + (vis.length > 200 ? '<div style="padding:6px 0; color:var(--sub);">… 그 밖 ' + (vis.length - 200) + '줄은 시트에서</div>' : '');
-    }
-    function render(res){
-      if (!res || res.ok === false){ sumBox.textContent = '장부를 불러오지 못했습니다' + (res && res.error ? ': ' + res.error : ''); return; }
-      rows = res.rows || []; sum = res.summary;
-      sumBox.innerHTML = sumHtml(sum);
-      if (sum && sum.url){ link.href = sum.url; link.style.display = ''; }
-      fillSrc(); draw();
-    }
-    function load(){
-      if (!tokenOk()) return;
-      loaded = true;
-      callGas('selfimp_get', {}).then(render).catch(function(e){ sumBox.textContent = '장부를 불러오지 못했습니다: ' + (e && e.message ? e.message : e); loaded = false; });
-    }
-    if ('IntersectionObserver' in window) new IntersectionObserver(function(en){ en.forEach(function(x){ if (x.isIntersecting && !loaded) load(); }); }).observe(card);
-    [fView, fSrc, fWho, fPri].forEach(function(el){ el.addEventListener('change', draw); });
-    document.getElementById('siBtnRefresh').addEventListener('click', function(){
-      var b = this; b.disabled = true; sumBox.textContent = '🛠 최근 7일 고칠 거리를 모아 장부를 맞추는 중…(3~4분 걸립니다 — 다른 화면으로 가셔도 됩니다)';
-      callGas('improve_report_run', {}).then(function(){ return callGas('selfimp_get', {}); }).then(function(res){ render(res); if (typeof toast === 'function') toast('셀프개선 장부를 맞췄습니다'); })
-        .catch(function(e){ sumBox.textContent = '장부를 맞추지 못했습니다: ' + (e && e.message ? e.message : e); }).then(function(){ b.disabled = false; });
-    });
-    list.addEventListener('input', function(ev){
-      var inp = ev.target.closest && ev.target.closest('[data-siwhy]'); if (!inp) return;
-      var box = inp.parentNode; Array.prototype.forEach.call(box.querySelectorAll('[data-siact="넘김"],[data-siact="닫음"]'), function(b){ b.disabled = !inp.value.trim(); });
-    });
-    list.addEventListener('keydown', function(ev){
-      var inp = ev.target.closest && ev.target.closest('[data-siwhy]'); if (!inp || ev.key !== 'Enter' || ev.isComposing) return;
-      ev.preventDefault(); var b = inp.parentNode.querySelector('[data-siact="넘김"]'); if (b && !b.disabled) b.click();
-    });
-    list.addEventListener('click', function(ev){
-      var act = ev.target.closest && ev.target.closest('[data-siact]');
-      var rowEl = ev.target.closest && ev.target.closest('[data-sirow]'); if (!rowEl) return;
-      var id = rowEl.getAttribute('data-sirow');
-      if (act){
-        var st = act.getAttribute('data-siact'), inp = rowEl.querySelector('[data-siwhy]'), why = inp ? inp.value.trim() : '';
-        if ((st === '넘김' || st === '닫음') && !why){ if (inp) inp.focus(); return; }
-        act.disabled = true;
-        callGas('selfimp_set', { id: id, status: st, why: why }).then(function(r){
-          if (!r || r.ok === false){ if (typeof toast === 'function') toast('바꾸지 못했습니다: ' + ((r && r.error) || '')); act.disabled = false; return; }
-          rows = rows.map(function(o){ if (o.id !== id) return o; var n = r.row || o; n.days = o.days; return n; });
-          sum = r.summary || sum; sumBox.innerHTML = sumHtml(sum); openId = ''; fillSrc(); draw();
-          if (typeof toast === 'function') toast(id + ' — ' + st);
-        }).catch(function(e){ act.disabled = false; if (typeof toast === 'function') toast('바꾸지 못했습니다: ' + (e && e.message ? e.message : e)); });
-        return;
-      }
-      if (ev.target.closest('[data-sitoggle]')){ openId = openId === id ? '' : id; draw(); }
-    });
-  })();
-</script>
-    <div class="card" data-sttab="3" id="stBugCard">
-      <h3>운영 버전·오류 기록</h3>
-      <!-- [2026.10.20] 운영 버전·최근 반영 내역·진행 중인 반영·배포 직후 점검 — 세무사님 "잘난 너만 알면 되냐? 나도 알 수 있어야지" -->
-      <div id="stDeployInfo" class="settings-tool-desc" style="margin:0 0 8px; padding:6px 8px; border:1px solid var(--line); border-radius:6px;">운영 버전 확인 중…</div>
-      <div class="nx-help">job 화면과 AI가 일하다 난 오류가 자동으로 쌓입니다. 이상한 점을 일일이 설명하지 않으셔도, Claude Code에게 "오류 기록 확인해줘"라고 하면 이 기록을 보고 원인을 찾습니다.</div>
-      <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
-        <button type="button" class="ghost-btn" id="stBtnBugRefresh">불러오기</button>
-        <button type="button" class="ghost-btn" id="stBtnBugClear">기록 비우기</button>
-        <button type="button" class="ghost-btn" id="stBtnSaveTimes" title="저장할 때마다 걸린 시간 — 서버 안에서 걸린 시간(최근 6시간)과 이 기기에서 잰 왕복 시간(최근 100건), 뒤에서 할 일 남은 수">저장 걸린 시간</button>
-        <button type="button" class="ghost-btn" id="stBtnSelfCheck" title="세액계산 엔진 정답 사례·사건/고객/예약/AI대화 읽기를 지금 점검합니다(AI 비용 0, 매일 밤 자동으로도 돔)">자가점검</button>
-        <!-- [2026-12-03] 「개선 후보」 단추는 아래 「셀프개선 장부」 카드로 옮김(계획서 ㉡) -->
-        <button type="button" class="ghost-btn" id="stBtnGhPrs" title="주간 루틴(웹 Claude Code)이 깃허브에 올린 수정안을 여기서 보고 ✅ 승인·반영 또는 ✖ 반려합니다 — 깃허브 사이트에 가지 않아도 됩니다">수정안</button>
-        <button type="button" class="ghost-btn" id="stBtnGhToken" title="승인·반려에 필요한 깃허브 열쇠(저장소 NETAX_Job 하나만, Contents·Pull requests 쓰기)를 넣습니다. 비워서 저장하면 지웁니다">깃허브 열쇠</button>
-        <button type="button" class="ghost-btn" id="stBtnGhDeploy" title="웹 Claude Code가 깃허브에 올리고 세무사님이 승인(Merge)한 수정을 job에 반영합니다">수정 반영</button>
-        <button type="button" class="ghost-btn" id="stBtnRollback" title="방금 반영한 수정 때문에 job이 이상하면, 바로 앞 버전으로 되돌립니다(주소는 그대로). 되돌린 뒤 자동으로 점검합니다">되돌리기</button>
-      </div>
-      <div class="st-out-slot"><div id="stBugList" class="settings-tool-desc">불러오기를 누르면 최근 기록이 보입니다.</div></div>
-    </div>
-    <!-- [2026.10.19] AI 회의 · 개발자 소통(옛 카드) — 세무사님 "이 방향으로 수정하자"(AI 연합체를 회의 틀 하나로, 돌지 않는 것은 삭제).
-         안건 두 종류: 법령 안건(판단 대기 — 회장 Claude=조정 세션), 시스템 안건(개선 후보 보고서 — 회장=주간 정비 루틴). 위원 = Gemini API(무료 등급)·OpenRouter.
-         회의 기록 표는 앱 전용(app-only/judgewait.html — 「법령」 탭 「법령 판단 대기」 카드와 같은 표). 서버: Federation.js. 설명: docs/ai-federation.md -->
-    <!-- [2026.10.31] "AI 회의 · 개발자 소통" 카드 → "법령 판단 대기"(세무사님 "권장안대로"). 지운 단추: 시스템 안건(돌지 않음)·요청 상태(대시보드 「개선요구」 카드와 같음)·
-         개발자 질문(대시보드 「답하실 것」 카드에서 답함). 「위원 상태」 단추는 개발자 시험 탭으로(10-22 "기능은 지우지 않는다") -->
-    <!-- [2026.11.12] 카드 → 접힘 묶음. dashboard.html dashMoveDevCards_가 「세무사님이 하실 일」(확인조치사항) 카드 끝에 넣는다 — 결정할 것은 그 카드 「결정할 것」 절 한 곳에만. -->
-    <details class="kh-sec" data-sttab="2" id="stFedCard" style="margin-top:10px;">
-      <summary class="nx-l3">법령 판단 기록 — 회장(Claude) 결론·세무사님 결정</summary>
-      <div class="nx-help">법령 해석이 갈렸던 안건의 기록입니다. 새로 결정하실 것은 위 「결정할 것」 절에 올라옵니다.</div>
-      <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
-        <button type="button" class="ghost-btn" data-fed="law">판단 기록</button>
-        <button type="button" class="ghost-btn" data-fed="need">결정 필요로 남은 것</button>
-      </div>
-      <div class="st-fed-box settings-tool-desc" id="stFedBox">버튼을 누르면 내용이 보입니다.</div>
-    </details>
-<script>
-  // [2026.10.31] 하위 탭 — 고른 탭은 이 기기에 기억. 도구 결과(stBugList 한 칸을 여러 도구가 같이 씀)는 누른 단추가 있는 카드의 칸으로 옮겨 보인다
-  (function(){
-    var view = document.getElementById('view-settings');
-    function show(n){
-      n = String(n || '1');
-      Array.prototype.forEach.call(view.querySelectorAll('.card[data-sttab]'), function(c){ c.style.display = c.getAttribute('data-sttab') === n ? '' : 'none'; });
-      Array.prototype.forEach.call(document.querySelectorAll('#stTabs [data-sttab]'), function(b){ var on = b.getAttribute('data-sttab') === n; b.classList.toggle('active', on); });
-      try { localStorage.setItem('nxSettingsTab', n); } catch (e) {}
-    }
-    window.stShowTab_ = show;
-    document.getElementById('stTabs').addEventListener('click', function(e){ var b = e.target.closest('[data-sttab]'); if (b) show(b.getAttribute('data-sttab')); });
-    var saved = '1'; try { saved = localStorage.getItem('nxSettingsTab') || '1'; } catch (e) {}
-    show(saved);
-    view.addEventListener('click', function(e){
-      var b = e.target.closest && e.target.closest('button[id^="stBtn"]'); if (!b) return;
-      var card = b.closest('.card'), slot = card && card.querySelector('.st-out-slot'), list = document.getElementById('stBugList');
-      if (slot && list && !slot.contains(list)) slot.appendChild(list);
-    }, true);
-  })();
-  (function(){
-    var fedBox_ = null;
-    var box = function(){ return fedBox_ || document.getElementById('stFedBox'); };
-    var h = function(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
-    var row = function(html){ return '<div style="padding:5px 0; border-top:1px solid var(--line);">' + html + '</div>'; };
-    var err = function(e){ box().textContent = '오류: ' + (e && e.message ? e.message : e); };
-    function loadStatus(){ return callGas('comm_status', {}).then(function(r){ if (!r || r.error) throw new Error((r && r.error) || '응답 없음'); return r; }); }
-    function showMeeting(onlyNeed){
-      if (typeof jwRenderInto_ !== 'function'){ box().textContent = '회의 기록 표는 앱(job.netax.kr/app)에서 보입니다.'; return; }
-      jwRenderInto_(box(), onlyNeed ? '결정 필요' : '');
-    }
-    function showReg(){
-      box().textContent = '불러오는 중…';
-      nxCacheFirstOnce_('comm_status', {}).then(function(r){ // [2026-12-02 여는 속도] 지난 값 먼저
-        if (!r || r.error) throw new Error((r && r.error) || '응답 없음');
-        var reg = r.registry || [];
-        var line = function(x){ return row('<b>' + h(x.name) + '</b> <span style="color:var(--sub);">' + h(x.status) + ' · 오늘 ' + (x.usedToday || 0) + '번' + (x.dailyFree ? '/' + x.dailyFree : '') + (x.clientData ? ' · 고객자료 허용' : ' · 고객자료 금지') + '</span>' + (x.note ? '<br><span style="color:var(--sub);">' + h(x.note) + '</span>' : '')
-          + (x.keyProp === 'OPENROUTER_API_KEY' ? '<br><span style="color:var(--sub);">openrouter.ai → Keys → Create Key(무료 모델만 씀)</span><br><button type="button" class="ghost-btn" data-fedkey="OPENROUTER_API_KEY">' + (x.status === '키 없음' ? '넣기' : '바꾸기') + '</button>' + (x.status === '키 없음' ? '' : ' <button type="button" class="ghost-btn" data-fedkeydel="OPENROUTER_API_KEY">지우기</button>') : '')); };
-        box().innerHTML = '<div style="margin-top:2px;"><b>위원</b></div>' + reg.filter(function(x){ return x.member; }).map(line).join('')
-          + '<div style="margin-top:8px;"><b>Claude API(회장·기존 기능)</b></div>' + reg.filter(function(x){ return !x.member; }).map(line).join('')
-          + '<div style="margin-top:8px;"><b>배차표</b></div>' + Object.keys(r.dispatch || {}).map(function(k){ var d = r.dispatch[k]; return row(h(d.label) + ' — ' + h(d.order.join(' → ')) + (d.maxKrw ? ' · 한 번 최대 ' + d.maxKrw + '원' : ' · 0원') + (d.clientData ? '' : ' · 고객자료 없음')); }).join('');
-      }).catch(err);
-    }
-    document.addEventListener('click', function(ev){
-      var t = ev.target.closest && ev.target.closest('[data-fed],[data-fedkey],[data-fedkeydel]');
-      var card = t && t.closest('#stFedCard, #stDevCard'); if (!card) return;
-      fedBox_ = card.querySelector('.st-fed-box');
-      var d = t.dataset;
-      if (d.fed === 'law') return showMeeting(false);
-      if (d.fed === 'need') return showMeeting(true);
-      if (d.fed === 'reg') return showReg();
-      if (d.fedkey) return nxPrompt_(d.fedkey + ' 키를 통째로 붙여 넣어 주세요(저장 후 다시 보이지 않습니다).', '').then(function(v){ v = String(v || '').trim(); if (!v) return; return callGas('ai_set_key', { name: d.fedkey, value: v }).then(function(r){ if (r && r.error) toast(r.error); showReg(); }); }).catch(err);
-      if (d.fedkeydel) return nxConfirm_(d.fedkeydel + ' 키를 지울까요?').then(function(ok){ if (!ok) return; return callGas('ai_set_key', { name: d.fedkeydel, value: '' }).then(showReg); }).catch(err);
-    });
-  })();
-</script>
-    <!-- [2026.11.04 ⑮] 세무사님 "권장안대로" — 개발자용(AI 요금·키) 바로가기도 시스템 관리로 → [2026.11.12] 운영·반영 탭으로(시스템 관리는 세무사님 할 일·점검·지침 셋만) -->
-    <div class="card" data-sttab="3">
-      <h3>바로가기</h3>
-      <div class="nx-help">AI 사용요금·API 키 확인용입니다.</div>
-      <div style="display:flex; flex-wrap:wrap; gap:8px;">
-        <a class="ghost-btn" href="https://console.anthropic.com" target="_blank" rel="noopener" style="text-decoration:none;">Claude 콘솔 열기 ↗</a>
-        <a class="ghost-btn" href="https://aistudio.google.com" target="_blank" rel="noopener" style="text-decoration:none;">Google AI Studio 열기 ↗</a>
-      </div>
-    </div>
-    <!-- [2026.10.06 신규, 재검토114] 세무대리인 정보 — 세무사님 지적("기본정보가 왜 세액계산
-         안 증여세 탭에 있나, 저장도 안 되고 있었다")으로 여기로 옮겼다. 사건마다 바뀌지 않는
-         값이라 사건별 데이터가 아니라 이 앱 전체에 1세트만 저장하고(PropertiesService,
-         getTaxAgentSettings_/saveTaxAgentSettings_ — Code.js), 양도세·상속세·증여세 모든
-         인쇄서식·전자신고파일(taxAgentField_, taxcalc.html)이 공통으로 읽어 쓴다. -->
-    <div class="card" data-sttab="1">
-      <h3>세무대리인 정보</h3>
-      <div class="nx-help">양도세·상속세·증여세의 모든 인쇄서식·전자신고파일에 공통으로 반영됩니다. 한 번만 입력해두면 됩니다.</div>
-      <div id="settingsTaxAgentBody"></div>
-    </div>
     <!-- [2026.10.31] 탭 이름 "정비도구"를 카드 제목으로 되풀이하던 것을 없애고, 세 묶음을 카드 세 장으로(세무사님 "하위탭의 탭명이 그대로 내용에 유지되고 있어 중복") -->
     <div class="card" data-sttab="4" id="stToolsCard">
       <h3>사건관리</h3>
@@ -72890,7 +72938,18 @@ function bizAdjCalc(i) {
   // 만들어 넣고, 다른 화면으로 나가면 바로 지운다(showView가 나갈 때 호출하는
   // settingsTeardown_ 참고) — 그래야 비밀번호칸이 "지금 설정 화면을 보고 있을 때"만
   // DOM에 존재한다.
-  function settingsRenderPwForm_(){
+  // [2026-12-23] 세무사님 원문 「비밀번호는 왜 처음부터 입력란 3개를 띄워두나? 변경하기를 눌렀을때만 입력란이 나오도록 하라」
+  //  — 처음엔 「변경하기」 단추 하나만, 누르면 칸 셋·변경·취소. 바꾸거나 취소하면 다시 단추 하나로(칸도 DOM에서 지움).
+  function settingsRenderPwForm_(doneMsg){
+    var body = document.getElementById('settingsPwBody');
+    if (!body) return;
+    body.innerHTML = '<div style="display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center;">' +
+      '<button type="button" id="setBtnPwOpen" class="ghost-btn">변경하기</button>' +
+      '<span id="setPwMsg" style="font-size:12px; color:var(--success);"></span></div>';
+    if (doneMsg) document.getElementById('setPwMsg').textContent = doneMsg;
+    document.getElementById('setBtnPwOpen').addEventListener('click', settingsOpenPwForm_);
+  }
+  function settingsOpenPwForm_(){
     document.getElementById('settingsPwBody').innerHTML =
       '<div style="display:flex; flex-wrap:wrap; gap:8px 14px; align-items:flex-end;">' +
       '<div><label style="display:block; font-size:12px; color:var(--sub); margin-bottom:3px;">현재 비밀번호</label>' +
@@ -72900,8 +72959,11 @@ function bizAdjCalc(i) {
       '<div><label style="display:block; font-size:12px; color:var(--sub); margin-bottom:3px;">새 비밀번호 확인</label>' +
       '<input type="password" id="setNewPw2" style="width:160px;" autocomplete="off"></div>' +
       '<button type="button" id="setBtnChangePw" class="save-btn">변경</button>' +
+      '<button type="button" id="setBtnPwCancel" class="ghost-btn">취소</button>' +
       '<div id="setPwMsg" style="font-size:12px; min-height:16px; flex-basis:100%;"></div>' +
       '</div>';
+    document.getElementById('setBtnPwCancel').addEventListener('click', function(){ settingsRenderPwForm_(); });
+    document.getElementById('setCurPw').focus();
     document.getElementById('setBtnChangePw').addEventListener('click', function(){
       var cur = document.getElementById('setCurPw').value;
       var next = document.getElementById('setNewPw').value;
@@ -72917,11 +72979,7 @@ function bizAdjCalc(i) {
         .withSuccessHandler(function(res){
           btn.disabled = false;
           if (res && res.success){
-            msg.style.color = 'var(--success)';
-            msg.textContent = '변경했습니다.';
-            document.getElementById('setCurPw').value = '';
-            document.getElementById('setNewPw').value = '';
-            document.getElementById('setNewPw2').value = '';
+            settingsRenderPwForm_('변경했습니다.');
           } else {
             msg.textContent = (res && res.message) || '변경 실패';
           }
@@ -74002,13 +74060,15 @@ function bizAdjCalc(i) {
   var saKeys_ = { rows: [] };
   function saKeyHtml_(res){
     var rows = saKeys_.rows = (res && res.rows) || [];
-    var tone = { '끊김':'color:var(--danger,#b42318);font-weight:700', '주의':'color:var(--warn,#b54708);font-weight:700', '없음':'color:var(--danger,#b42318)', '정상':'color:var(--ok,#067647)' };
+    var tone = { '끊김':'color:var(--danger,#b42318);font-weight:700', '부족':'color:var(--danger,#b42318);font-weight:700', '주의':'color:var(--warn,#b54708);font-weight:700', '없음':'color:var(--danger,#b42318)', '정상':'color:var(--ok,#067647)' };
     var h = '<div style="overflow-x:auto"><table class="list-table" style="white-space:nowrap"><thead><tr><th>쓰임</th><th>넣어짐</th><th>마지막 정상</th><th>만료</th><th>상태</th><th></th></tr></thead><tbody>';
     rows.forEach(function(r, i){
-      var put = !r.넣어짐 ? '안 넣음' : (r.시스템전용 ? '넣어짐' : ('넣어짐 · 끝 ' + saEsc_(r.끝 || '')));
+      var put = r.잔액글 ? saEsc_(r.잔액글.split(' — ')[0]) : !r.넣어짐 ? '안 넣음' : (r.시스템전용 ? '넣어짐' : ('넣어짐 · 끝 ' + saEsc_(r.끝 || '')));
       var link = r.발급처 ? ' <a href="' + saEsc_(r.발급처) + '" target="_blank" rel="noopener">발급처</a>' : '';
-      var btn = r.바꾸기 ? '<button type="button" class="ghost-btn btn-sm" data-sa-act="kset" data-sa-k="' + i + '">' + (r.넣어짐 ? '바꾸기' : '넣기') + '</button>' : '';
-      h += '<tr title="' + saEsc_(r.알림 || r.방법 || '') + '"><td>' + saEsc_(r.쓰임 || r.이름) + '</td><td>' + put + '</td><td>' + saEsc_(String(r.마지막정상 || '').slice(0, 10) || '—') + '</td><td>' + saEsc_(r.만료 || '—') + '</td><td style="' + (tone[r.상태] || '') + '">' + saEsc_(r.상태 || '') + (r.알림 ? ' ▪ ' + saEsc_(r.알림) : '') + '</td><td>' + btn + link + '</td></tr>';
+      var btn = (r.바꾸기 ? '<button type="button" class="ghost-btn btn-sm" data-sa-act="kset" data-sa-k="' + i + '">' + (r.넣어짐 ? '바꾸기' : '넣기') + '</button>' : '')
+        + (r.다시확인 ? ' <button type="button" class="ghost-btn btn-sm" data-sa-act="krecheck" data-sa-k="' + i + '" title="넣어 둔 열쇠로 지금 시험해 봅니다(조회만) — 통과하면 끊김·알림이 바로 풀립니다">지금 다시 확인</button>' : '');
+      var st = (r.상태 || '') + (r.끊긴날수 ? ' ' + r.끊긴날수 + '일째' : '');
+      h += '<tr title="' + saEsc_(r.알림 || r.방법 || '') + '"><td>' + saEsc_(r.쓰임 || r.이름) + '</td><td>' + put + '</td><td>' + saEsc_(String(r.마지막정상 || '').slice(0, 10) || '—') + '</td><td>' + saEsc_(r.만료 || '—') + '</td><td style="' + (tone[r.상태] || '') + '">' + saEsc_(st) + (r.알림 ? ' ▪ ' + saEsc_(r.알림) : '') + '</td><td>' + btn + link + '</td></tr>';
     });
     ((res && res.manual) || []).forEach(function(m){ h += '<tr><td>' + saEsc_(m.use) + '</td><td colspan="5">' + saEsc_(m.how) + '</td></tr>'; });
     h += '</tbody></table></div><div class="sa-tools" style="margin-top:6px"><button type="button" class="ghost-btn" data-sa-act="kload">새로고침</button>' + (res && res.감시시각 ? '<span class="settings-tool-desc">밤 감시 ' + saEsc_(String(res.감시시각).slice(0, 16).replace('T', ' ')) + '</span>' : '') + '</div>';
@@ -74030,6 +74090,17 @@ function bizAdjCalc(i) {
         saKeyLoad_();
       }).catch(function(err){ if (typeof showToast === 'function') showToast('저장하지 않았습니다: ' + (err && err.message || err)); });
     });
+  }
+  // [2026.12.23 설정 탭 일소] 「지금 다시 확인」 — 밤 감시(새벽 4시)를 기다리지 않고 넣어 둔 열쇠로 바로 시험(조회만)
+  function saKeyRecheck_(i, b){
+    var r = saKeys_.rows[i]; if (!r) return;
+    if (b) { b.disabled = true; b.textContent = '확인 중…'; }
+    callGas('key_recheck', { name: r.이름 }).then(function(res){
+      if (typeof showToast === 'function') showToast(res && res.success ? ((r.쓰임 || r.이름) + ' — ' + (res.시험 || '통과')) : ('확인 실패: ' + (res && res.error || '응답 없음')));
+      if (typeof nxCacheDrop_ === 'function') { try { nxCacheDrop_('key_status'); } catch (e) {} }
+      var box = document.getElementById('saKeyBox');
+      callGas('key_status', {}).then(function(s){ if (box && s && s.success) box.innerHTML = saKeyHtml_(s); }).catch(function(){ saKeyLoad_(); });
+    }).catch(function(err){ if (typeof showToast === 'function') showToast('확인 실패: ' + (err && err.message || err)); if (b) { b.disabled = false; b.textContent = '지금 다시 확인'; } });
   }
   function saAuditBox_(){ return document.getElementById('saAuditBox'); }
   function saAuditSet_(html){ saAudit_.html = html; var b = saAuditBox_(); if (b) b.innerHTML = html; }
@@ -74053,10 +74124,14 @@ function bizAdjCalc(i) {
     // [2026.11.12] 세무사님 "지저분하다" — 요약 한 줄만 보이고 상세는 접힘(문제·어긋남이 있을 때만 펼침). 다른 묶음(제안·정비 판정)과 같은 모양(details).
     var tt_ = r && r.ran && r.rules && r.rules.totals || null, aiN_ = r && r.ai && (r.ai.items || []).length || 0;
     var pcN_ = r && r.ran && r.rules.pathCheck ? (r.rules.pathCheck.problems || []).length : 0;
+    // [2026.12.23 설정 탭 일소 B6] AI 결과는 지침이 바뀐 날만 새로 돈다 — 며칠 묵은 결과가 오늘 것처럼 보이지 않게 실제로 돈 날을 굵게, 7일 넘으면 「옛 결과」
+    var aiDay_ = String(r && r.ai && (r.ai.lastRunAt || r.ai.at) || '').slice(0, 10), aiOld_ = 0;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(aiDay_)) aiOld_ = Math.floor((Date.now() - new Date(aiDay_ + 'T00:00:00+09:00').getTime()) / 86400000);
+    var aiTag_ = aiDay_ ? ' <b>(AI ' + saEsc_(aiDay_.slice(5)) + ')</b>' + (aiOld_ > 7 ? ' <span class="sa-a-bad">옛 결과 ' + aiOld_ + '일</span>' : '') : '';
     var sum_ = !r ? '규칙·AI 점검 — ⚠ 기록 없음' : !r.ran ? '규칙·AI 점검 — ⚠ 점검 안 됨' : '규칙·AI 점검 ' + saEsc_(String(r.at || '').slice(5, 16)) + ' — '
-      + (tt_.problems ? '<span class="sa-a-bad">문제 ' + tt_.problems + '</span>' : '문제 0') + ' · 주의 ' + tt_.warnings + ' · [확인 필요] ' + tt_.confirm + ' · AI 어긋남 ' + aiN_ + (pcN_ ? ' · <span class="sa-a-bad">지시문↔도구 ' + pcN_ + '</span>' : '');
+      + (tt_.problems ? '<span class="sa-a-bad">문제 ' + tt_.problems + '</span>' : '문제 0') + ' · 주의 ' + tt_.warnings + ' · [확인 필요] ' + tt_.confirm + ' · AI 어긋남 ' + aiN_ + aiTag_ + (pcN_ ? ' · <span class="sa-a-bad">지시문↔도구 ' + pcN_ + '</span>' : '');
     var open_ = !r || !r.ran || (tt_ && (tt_.problems || tt_.warnings)) || pcN_ || !!(res.stale);
-    var h = '<details class="kh-sec" id="saAuditDet"' + (open_ ? ' open' : '') + '><summary class="nx-l3">' + sum_ + '</summary><div class="nx-help">규칙 점검(0원, 매일 새벽) + 무료 AI 점검(지침이 바뀐 날만). [확인 필요]는 원문 없는 법(민법·법인세법·집행기준 등)이 들어오면 채우는 것 — 고칠 일이 아니라 기다릴 일.</div><div class="nx-in">';
+    var h = '<details class="kh-sec" id="saAuditDet"' + (open_ ? ' open' : '') + '><summary class="nx-l3"><span>' + sum_ + '</span></summary><div class="nx-help">규칙 점검(0원, 매일 새벽) + 무료 AI 점검(지침이 바뀐 날만). [확인 필요]는 원문 없는 법(민법·법인세법·집행기준 등)이 들어오면 채우는 것 — 고칠 일이 아니라 기다릴 일.</div><div class="nx-in">';
     if (!r){ return h +'<div class="sa-a-line sa-a-bad">⚠ 점검 안 됨 — ' + saEsc_(res.stale || '기록 없음') + '</div>' + saAuditBtns_(null) + '</div></details>'; }
     if (res.stale) h += '<div class="sa-a-line sa-a-bad">⚠ ' + saEsc_(res.stale) + '</div>';
     h += '<div class="sa-a-line">마지막 규칙 점검: <b>' + saEsc_(r.at) + '</b> (' + saEsc_(r.trigger || '') + (r.secs != null ? ', ' + r.secs + '초' : '') + ')</div>';
@@ -74102,7 +74177,7 @@ function bizAdjCalc(i) {
     var ai = r.ai || {};
     h += '<div class="nx-l4">무료 AI 점검(제미니)</div><div class="nx-in">';
     h += '<div class="sa-a-line">' + (ai.at ? saEsc_(ai.at) + ' ' + saEsc_(ai.trigger || '') + ' — ' : '') + saEsc_(ai.status || '기록 없음') + '</div>';
-    if (ai.lastRunAt) h += '<div class="sa-a-line" style="color:var(--sub);">마지막으로 실제 AI 점검이 돈 때: ' + saEsc_(ai.lastRunAt) + '</div>';
+    if (ai.lastRunAt) h += '<div class="sa-a-line">마지막으로 실제 AI 점검이 돈 때: <b>' + saEsc_(ai.lastRunAt) + '</b>' + (aiOld_ > 7 ? ' <span class="sa-a-bad">— 옛 결과(' + aiOld_ + '일 전). 아래 어긋남은 그때 지침 기준입니다</span>' : '') + '</div>';
     if (ai.waiting) h += '<div class="sa-a-line">AI 점검을 기다리는 파일: ' + ai.waiting + '개(새벽 3시에 바뀐 것부터, 하룻밤 최대 6번 질문)</div>';
     if (ai.masked) h += '<div class="sa-a-line" style="color:var(--sub);">고객 자료 차단 장치에 걸린 글 ' + ai.masked + '곳은 [가림]으로 바꿔 보냄</div>';
     if (ai.blocked && ai.blocked.length) h += '<div class="sa-a-line sa-a-bad">가린 뒤에도 고객 자료처럼 보여 보내지 않은 파일: ' + saEsc_(ai.blocked.join(', ')) + '</div>';
@@ -74197,6 +74272,7 @@ function bizAdjCalc(i) {
     if (act === 'newbm') { saNewBm_(); return; }
     if (act === 'kload') { saKeyLoad_(); return; }
     if (act === 'kset') { saKeySet_(Number(b.getAttribute('data-sa-k'))); return; }
+    if (act === 'krecheck') { saKeyRecheck_(Number(b.getAttribute('data-sa-k')), b); return; }
     if (act === 'arun' || act === 'aai' || act === 'apaid') { saAuditRun_(act); return; }
     if (act === 'aline') { e.preventDefault(); saLineView_(b.getAttribute('data-sa-file'), Number(b.getAttribute('data-sa-line') || 0), b.getAttribute('data-sa-find') || ''); return; }
     var row = b.closest('[data-sa-idx]');
@@ -75116,7 +75192,7 @@ function bizAdjCalc(i) {
             <li><b>0원 명령</b>: /도움 · /저장확인(최근 고친 문서·같은 이름 두 번 저장) · /폴더(사건 폴더 연결) · /확인할것(장부의 물어볼 것·받을 증빙·잠정 값) · /사건(그 사건 대화로) · /열기 · /오늘 · /예약 · /수금 · /체크리스트 · /연락처 · /상태 · /마감 · /진행 · /자동계산 · /서류정리</li>
             <li><b>넥스 명령(유료)</b>: /처리 · /검토서 · /보고서 · /조서 · /계산 · /자문 · /비교 · /이어서 · /넥스(짐작 없이 그대로 넥스에게). 넥스에게 정해진 순서 글을 붙여 보내며, 붙인 순서는 내 말 아래 「🤖 넥스 명령 — 붙인 순서 보기」로 접혀 보입니다. "검토서를 수정하라"처럼 평소 말로 하셔도 그 순서가 붙습니다.</li>
             <li>넥스가 묻거나 제안한 바로 뒤에 "ㅇ·ㅇㅋ·네·진행"이라고 답하시면 그대로 진행하라는 뜻으로 넥스에게 갑니다.</li>
-            <li>더하기·빼기·이름 바꾸기·약속어는 <b>설정 › 기본 › 넥스 명령</b>에서 합니다. 넥스 명령은 순서 글만 적으면 바로 쓸 수 있습니다.</li>
+            <li>더하기·빼기·이름 바꾸기·약속어는 <b>설정 › 기본 › 넥스 명령</b>(기본 탭 맨 아래)에서 합니다 — 넥스 창 「/도움」 목록 아래 「명령 고치기」를 누르면 바로 갑니다. 넥스 명령은 순서 글만 적으면 바로 쓸 수 있습니다.</li>
           </ul></li>
         <li><b>🧠 전략 검토(최고급 AI)</b>: 사건 대화에서 🧠를 누르면, 화면이 사건자료(개요·처리방향·저장된 세액계산·증빙·첨부 법령)를 토큰 없이 정리해 최고급 AI(⚙에서 Fable 5 / Opus 4.8 선택)에게 넘깁니다. AI는 선택 가능한 경우의 수 2~5개를 정하고, 각 세액은 반드시 세액계산 엔진으로 계산해 비교표·추천안·위험·추가 확인사항을 보고서 형태로 답합니다. 시작 전에 예상 비용을 보여주고 확인을 받습니다. 입력창에 적어둔 요청(예: "자녀 2명에게 나눠 증여하는 안도 비교")이 있으면 함께 반영합니다.</li>
         <li><b>누가 처리했나·얼마 들었나</b>: 유료 AI 답변 아래에 "🤖 모델 · 약 ○원"이 붙습니다. ⚙ AI 설정 맨 위에 이번 달 단계별(⚡ 바로 처리·🔮 제미니·모델별) 사용 횟수와 금액이 나옵니다(유료는 job·work·모든 기기 합계).</li>
@@ -75145,7 +75221,7 @@ function bizAdjCalc(i) {
     <section class="card" id="help-settings">
       <h3>설정</h3>
       <ul>
-        <li><b>로그인 비밀번호를 바꾸려면</b>: 현재 비밀번호·새 비밀번호(4자 이상)·새 비밀번호 확인을 입력하고 변경을 누릅니다.</li>
+        <li><b>로그인 비밀번호를 바꾸려면</b>: 「변경하기」를 누르면 칸이 열립니다. 현재 비밀번호·새 비밀번호(4자 이상)·새 비밀번호 확인을 입력하고 변경을 누릅니다(그만두려면 취소).</li>
         <li><b>화면</b>(설정 › 기본 탭): 🌙 다크모드 — 기본은 <b>일출·일몰 자동</b>(안양 사무실 기준으로 해가 지면 어둡게, 뜨면 밝게. 「시민박명」을 고르면 일몰 후 약 30분까지 밝게 둡니다), 밝게·어둡게 고정도 고를 수 있습니다(세액인쇄 서식·문서 미리보기·사진은 밝게 보이고, 인쇄는 항상 밝게 나옵니다). 📱 화면 배치 기준에서 자동/PC/태블릿/폰을 고정할 수 있습니다. 이 기기에만 기억됩니다.</li>
         <li><b>운영 버전·오류 기록</b>(설정 › 운영·반영 탭): 「불러오기」로 최근 오류를 봅니다. 고친 뒤에는 「기록 비우기」로 지울 수 있습니다.</li>
         <li><b>자가점검</b>: 매일 밤 job이 스스로(AI 비용 0) 세액계산 엔진의 정답 사례 4건과 사건·고객·예약·AI 대화 읽기를 점검합니다. 결과는 설정 › 시스템 관리 탭 「어젯밤 점검」 카드에 나오고, 이상이 있으면 「운영 버전·오류 기록」 카드에도 남습니다. 그 카드의 「자가점검」 단추로 바로 돌려볼 수 있습니다.</li>
@@ -75177,7 +75253,7 @@ function bizAdjCalc(i) {
         <li><b>✍ 개선 건의 — 어느 화면에서든</b>: 일하다 불편한 점이 보이면 <b>화면 오른쪽 아래 💬 단추</b>(개선 건의 적기, 또는 <b>Alt+Q</b>)를 누르세요. 하던 창을 닫지 않고 작은 창이 겹쳐 뜨고, 적은 글은 <b>지금 탭·보고 있던 사건·세액계산 세목</b>과 함께 저장됩니다(나중에 봐도 어디서 겪은 일인지 남게). 화면 캡처는 그 창에서 <b>Ctrl+V</b>로 붙이거나 📎로 고릅니다(3장까지, 총괄관리자 _개선건의첨부 폴더에 저장되어 글에 링크가 붙음). 급하면 <b>🚨 긴급</b>만 체크하세요(사유 불필요) — 개선 후보 보고서 맨 위로 올라가고, 저장 직후 처리 실행 화면(웹 Claude Code)을 바로 열어 주니 "실행"을 한 번 누르면 그 자리에서 고치기 시작합니다. 보통 건의는 <b>매주 월요일 아침</b> 루틴이 구현해서 수정안으로 올립니다(AI 비용 0). 수정안은 설정 › 운영·반영 탭 「운영 버전·오류 기록」 카드의 「수정안」 단추에서 ✅ 승인·반영해야 job에 들어갑니다. 요청마다 <b>처리 내역</b>(누가·언제·무엇을·커밋·운영 판)이 오늘 화면 「개선요구」 카드에 남고, 정상이면 <b>「잘 됨 — 끝」</b>, 부족하면 <b>「내용 보태기」</b>로 그 자리에서 다시 적습니다.</li>
         <li><b>지침 점검</b>(설정 › 시스템 관리 탭 「어젯밤 점검」 카드의 「유료 AI 점검」 단추): 매일 새벽 지침 파일을 규칙으로 점검하고(0원 — 없는 주소·도구·조문·경로·지침, 첫 줄, 중복 문장, [확인 필요]), 지침이 바뀐 날만 무료 AI(제미니)가 지침끼리·장기계획과 어긋나는지 봅니다. 결과는 설정 › 시스템 관리 탭 「어젯밤 점검」 카드(줄을 누르면 그 줄로). 이 버튼은 유료 AI(Sonnet) 전체 점검이고, 세법 판단이 필요한 항목만 보내려면 같은 카드의 "🧾 판단 필요 N건만 유료 점검"을 누릅니다.</li>
         <li><b>🧩 빠진 기능 감시</b>: 배포(「수정 반영」·PC)할 때마다 job AI·work AI·AI 지휘에서 켜진 도구와 화면 버튼이 부르는 서버 동작을 기록해, 직전 배포보다 줄어든 것이 있으면 오늘 화면와 배포 직후 점검에 "⚠ 이번 반영으로 빠진 기능"을 띄웁니다. 매일 새벽 규칙 점검은 지시문·지침이 쓰라는 도구가 그 화면에 실제로 있는지도 봅니다.</li>
-        <li><b>바로가기</b>(설정 › 운영·반영 탭): Claude 콘솔(AI 사용요금·키 확인), Google AI Studio.</li>
+        <li><b>바로가기</b>(설정 › 기본 탭): Claude 콘솔(AI 사용요금·키 확인), Google AI Studio.</li>
       </ul>
     </section>
 
@@ -79925,6 +80001,10 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     var tok = null; try { tok = sessionStorage.getItem('nxManageSessionToken'); } catch (e) {}
     if (tok) callGas('nx_cmd_use', { id: c.id, via: via || '', kind: c.kind === 'gas' ? 'gas' : (c.kind === 'ui' ? 'ui' : 'nex') }).catch(function(){});
   }
+  function nxAiGoCmdCard_(){
+    if (typeof goToView_ === 'function') goToView_('settings'); else if (typeof showView === 'function') showView('settings');
+    setTimeout(function(){ var c = document.getElementById('stCmdCard'); if (!c) return; if (typeof window.stShowTab_ === 'function') window.stShowTab_(c.getAttribute('data-sttab') || '1'); c.scrollIntoView({ behavior: 'smooth' }); }, 300);
+  }
   function nxAiCmdHelpMd_(){
     var on = nxAiCmdOn_(), pres = (Array.isArray((nxAiCmdUser_ || {}).prefixes) && nxAiCmdUser_.prefixes.length ? nxAiCmdUser_.prefixes : NXAI_CMD_PREFIX_DEFAULT_);
     // 좁은 옆 창에서 읽기 쉽게 표 대신 줄(작업원칙 2층 화면 — 좁은 사이드바 답)
@@ -79932,7 +80012,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     return '**쓰는 법** — 채팅: `/` 를 치면 목록 · 말하기: 앞에 「' + pres.join('」·「') + '」(예: 「' + pres[0] + ' 수금 홍길동」) · 평소 말: 「저장확인 해라」처럼 이름 + 해라·하라·해 줘(짧고 판단 낱말이 없을 때만)\n\n'
       + '**0원 명령**\n' + on.filter(function(c){ return c.kind !== 'nex'; }).map(line).join('\n')
       + '\n\n**넥스 명령(유료)**\n' + on.filter(function(c){ return c.kind === 'nex'; }).map(line).join('\n')
-      + '\n\n더하기·빼기·이름 바꾸기는 설정 › 기본 › 넥스 명령에서.';
+      + '\n\n더하기·빼기·이름 바꾸기는 아래 「명령 고치기」로.';
   }
   // 받는 값 정하기 — 사건: 이름을 적으셨으면 그 이름, 사건 대화면 그 사건, 아니면 진행 사건 목록에서 고르기
   function nxAiCmdCaseFor_(args){
@@ -79986,7 +80066,8 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       return { md: (found.named ? '이름이 맞는 사건이 ' + found.list.length + '건입니다. ' : '') + '어느 사건인지 골라 주세요(' + what + ').', note: '[⚡명령 /' + c.name + '] 사건 고르기',
         choices: found.list.slice(0, 12).map(function(k){ return { label: (k.사건명 || k.고객명) + (nxCaseClosed_(k) ? ' (' + k.상태 + ')' : ''), run: function(){ return fn(k); } }; }) };
     };
-    if (c.run === 'help') return local(function(){ return { md: c.md || nxAiCmdHelpMd_(), note: '[⚡명령 /도움] 명령 목록' }; });
+    // [2026-12-23] 세무사님 「넥스명령의 자리가 적절한지 검토하라」 → 「권커푸배」 — 안내 글 대신 그 자리에서 누를 단추(설정 › 기본 탭 넥스 명령 카드로 바로)
+    if (c.run === 'help') return local(function(){ return { md: c.md || nxAiCmdHelpMd_(), note: '[⚡명령 /도움] 명령 목록', choices: [{ label: '명령 고치기', run: function(){ nxAiGoCmdCard_(); return null; } }] }; });
     // [2026-12-05] /위하고 — 위하고 도우미 자료(app/wehago-kb.json, manage/bookkeep.html wkbLoadC_·wkbSearchC_)로 찾기(0원, 서버 안 거침)
     if (c.run === 'wehago') return local(function(){
       var q = String(args || '').replace(/^\s*\/?위하고(도움|오류)?(에서)?\s*/, '').trim();
@@ -86143,7 +86224,8 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     return CALLGAS_LIST_WRITE_RE_.test(action) && !CALLGAS_READONLY_RE_.test(action);
   }
   // [2026.11.14 밤 내부검토서 갱신] 세무사님 "자동 업데이트는 컴퓨터가 꺼져 있고, 야간에만 한다" — job이 켜져 있는 동안 10분마다 서버에 흔적을 남긴다.
-  //  서버는 30분 넘게 흔적이 없을 때만 밤 갱신을 돌린다(서버가 전원을 직접 볼 수 없어서). 로그인 표가 있을 때만 부르고, 실패하면 1시간 쉰다(로그인 창을 되풀이해 띄우지 않게)
+  //  서버는 30분 넘게 흔적이 없을 때만 밤 갱신을 돌린다(서버가 전원을 직접 볼 수 없어서).
+  //  [2026.12.23 ㉢] 이 흔적도 「마지막으로 누르거나 적은 때」(gasbridge.html nxLastInputAt_)를 싣는다 — 켜 두기만 하신 밤은 「쉬심」으로 셈. 로그인 표가 있을 때만 부르고, 실패하면 1시간 쉰다(로그인 창을 되풀이해 띄우지 않게)
   (function(){
     var pause = 0;
     setInterval(function(){

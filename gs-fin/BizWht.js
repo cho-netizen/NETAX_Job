@@ -313,7 +313,7 @@ function bizWhtCalc(i) {
   sum('A47', ['A48', 'A45', 'A46']);
   // 가산세 ⑧ — 국세기본법 §47의5①1·2호(3% + 1일 22/100,000, 둘 합해 미납세액의 10% 한도)·시행령 §27의4①
   var paid = bvDate_(P.납부일), lateDays = 0, gas = [];
-  if (due && paid && paid > due) lateDays = bvDays_(due, paid) - 1;
+  if (due && paid && paid > due) lateDays = bvDays_(due, paid) - bvLateCut_(due, paid); // [2026.12.23] 끝날 규칙 bvLateCut_(BizVat.js)
   if (paid && due && paid > due) {
     BW_SUMS_.forEach(function (k) {
       if (k === 'A90') return; var r = c[k], base = Math.max(0, r.소득세) + Math.max(0, r.농특); if (!base) return;
