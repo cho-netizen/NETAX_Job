@@ -2542,7 +2542,7 @@
   function nxCoverQrItem_(i){ var k = NX_CV_QRS_[i % NX_CV_QRS_.length]; return NX_QR_.filter(function(x){ return x.k === k; })[0]; }
   function nxCoverQrNextLabel_(){ var it = nxCoverQrItem_(nxCoverQrI_ + 1); return it ? '← ' + it.n : ''; }
   function nxCoverQrGo_(i){
-    nxCoverQrI_ = i % NX_CV_QRS_.length;
+    nxCoverQrI_ = (i + NX_CV_QRS_.length) % NX_CV_QRS_.length;
     nxCoverQrDraw_(document.getElementById('nxCoverQr')); nxCoverQrDraw_(document.querySelector('#nxCoverGateQr .q'));
     if (window.nxCoverHints_) nxCoverHints_();
   }
@@ -2583,7 +2583,7 @@
     gate.addEventListener('touchend', function(e){
       if (y0 === null) return;
       var up = y0 - e.changedTouches[0].clientY, left = x0 - e.changedTouches[0].clientX; y0 = null;
-      if (left > 60 && left > Math.abs(up)) nxCoverQrGo_(nxCoverQrI_ + 1); else if (up > 60) off();
+      if (Math.abs(left) > 60 && Math.abs(left) > Math.abs(up)) nxCoverQrGo_(nxCoverQrI_ + (left > 0 ? 1 : -1)); else if (up > 60) off();
     }, { passive: true });
     gate.querySelector('button').addEventListener('click', off);
     nxCoverQrFix_();
@@ -2625,6 +2625,8 @@
       var view = nxCoverActiveView_();
       // [세무사님 정정] 한 방향만 토글 — 위로 밀기: 요약 ↔ AI / 왼쪽으로 밀기(AI 화면): 음성 ↔ 문자.
       // 아래로 밀기: 상담 녹음 화면(consultmemo.html) — 거기서 위로 밀면 원래 화면으로. 오른쪽 밀기: 고객 카드.
+      // [2026-12-24] QR 화면은 손님 앞에 내미는 화면 — 옆으로는 다음/이전 QR만, 아래로는 아무 일 없음(녹음·다른 고객 이름이 뜨지 않게). 나가는 길은 위로 밀기 하나
+      if (view === 'coverqr' && dy > -60){ if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) nxCoverQrGo_(nxCoverQrI_ + (dx < 0 ? 1 : -1)); return; }
       if (dy < -60 && Math.abs(dy) > Math.abs(dx) * 1.5){
         if (view === 'consult'){ goToView_(nxCoverBackView_ || nxCoverHome_()); nxCoverSync_(); return; }
         if (view !== 'ai' && !edgeBottom) return; // 요약은 넘길 목록이 남았으면 넘기기 우선
@@ -2637,7 +2639,6 @@
         nxCoverSync_();
       } else if (dx < -60 && Math.abs(dx) > Math.abs(dy) * 1.5){
         if (view === 'clientcard'){ goToView_(nxCoverBackView_ || nxCoverHome_()); nxCoverSync_(); return; } // 고객 카드에서 왼쪽 = 돌아가기
-        if (view === 'coverqr'){ nxCoverQrGo_(nxCoverQrI_ + 1); return; } // [2026-12-24] 다음 QR
         if (view === 'ai' && typeof nxAiTalkToggleMode_ === 'function') nxAiTalkToggleMode_();
       } else if (dx > 60 && Math.abs(dx) > Math.abs(dy) * 1.5 && view !== 'clientcard'){
         // 오른쪽으로 밀기: 고객 카드(clientcard.html) — 거기서 왼쪽으로 밀면 원래 화면으로
@@ -2730,7 +2731,7 @@
     // ---- G1 방향 표시 — 지금 화면에서 실제로 갈 수 있는 쪽만(아래 밀기 처리와 같은 표) ----
     var MOVES_ = {
       dashboard:  { up: '↑ 밀면 넥스 말하기', down: '↓ 밀면 상담 녹음', right: '고객 →' },
-      coverqr:    { up: '↑ 밀면 넥스 말하기', down: '↓ 밀면 상담 녹음', right: '고객 →', left: '← 다음 QR' }, // [2026-12-24] 전자명함·이음챗·홈페이지 QR
+      coverqr:    { up: '↑ 밀면 넥스 말하기', left: '← 다음 QR' }, // [2026-12-24] 전자명함·이음챗·홈페이지 QR
       ai:         { up: '↑ 밀면 요약', down: '↓ 밀면 상담 녹음', right: '고객 →', left: '← 소리/글' },
       consult:    { up: '↑ 밀면 돌아가기', right: '고객 →' },
       clientcard: { up: '↑ 밀면 넥스 말하기', down: '↓ 밀면 상담 녹음', left: '← 돌아가기' }
