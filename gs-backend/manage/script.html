@@ -1687,6 +1687,7 @@
     collections: '수금',
     docs: '서류', taxcalc: '계산', print: '세액인쇄', taxplan: '절세', reportwriter: '보고서',
     'memo-text': '메모', 'memo-hand': '메모(손글씨)', reporthub: '보고서들', settings: '설정', manual: '매뉴얼',
+    homepost: '홈페이지 글', // [2026-12-23]
     taxgap: '건전세정', // [2026.11.12] 요청 R2611040743
     bookkeep: '기장대행', 'bookkeep-board': '기장대행 진행판', 'bookkeep-pay': '기장대행 급여·4대보험', // [2026-12-08] 메뉴 묶음 「기장대행」(진행판·거래처·급여·4대보험)
     bizcalc: '세액계산', // [2026-12-03 B 부가세] 부가가치세 일반·간이
@@ -2152,6 +2153,7 @@
       if (name === 'taxplan' && typeof initTaxPlan === 'function') initTaxPlan(); // [2026.10.21] 💡 절세플랜(taxplan.html) — 서버 호출 없음
       if (name === 'reportwriter' && typeof initReportWriter === 'function') initReportWriter();
       if (name === 'settings' && typeof initSettings === 'function') initSettings();
+      if (name === 'homepost' && typeof initHomePost === 'function') initHomePost(); // [2026-12-23] 홈페이지 글(homepost.html)
       if (name === 'taxgap' && typeof initTaxGap === 'function') initTaxGap(); // [2026.11.12] 🧾 건전세정(taxgap.html)
       if (name === 'bizcalc' && typeof initBizcalc === 'function') initBizcalc(); // [2026-12-03 B 부가세] 부가세·종소·법인·종부·원천·연말 계산기(bizcalc.html)
       if (name === 'bookkeep' && typeof initBookkeep === 'function') initBookkeep(); // [2026-12-03] 기장대행 › 거래처(bookkeep.html)
@@ -3275,6 +3277,7 @@
     collections: 'help-collections',
     docs: 'help-docs', taxcalc: 'help-taxcalc', taxplan: 'help-taxplan', reportwriter: 'help-reportwriter',
     'memo-text': 'help-memo-text', 'memo-hand': 'help-memo-text', settings: 'help-settings', reporthub: 'help-reporthub', ai: 'help-aisidebar', manual: 'help-toc',
+    homepost: 'help-homepost', // [2026-12-23]
     taxgap: 'help-taxgap', // [2026.11.27] 건전세정 화면 ❓가 갈 곳이 없던 것
     bookkeep: 'help-bookkeep', // [2026-12-03]
     bizcalc: 'help-bizcalc', // [2026-12-03 B 부가세]
@@ -3443,7 +3446,7 @@
     var INIT_BY_VIEW_ = { booking: 'initBooking', workmanage: 'initWorkManage', casehandling: 'initCaseHandling', lawsearch: 'initLawSearch',
       clientmanage: 'initClientManage', collections: 'initCollections', docs: 'initDocs', 'memo-text': 'initMemoText', // [2026.11.14] 손글씨(initMemoHand)는 「메모」 창 안의 탭이라 따로 화면 틀이 없음
 
-      reporthub: 'initReportHub', taxcalc: 'initTaxCalc', print: 'initPrintHub', reportwriter: 'initReportWriter',
+      reporthub: 'initReportHub', homepost: 'initHomePost', taxcalc: 'initTaxCalc', print: 'initPrintHub', reportwriter: 'initReportWriter',
       settings: 'initSettings', dashboard: 'initDashboard' };
     // 화면 안의 핵심 기능(버튼이 부르는 함수) — 이름이 바뀌거나 빠지면 버튼이 조용히 먹통이 된다
     var CORE_FNS_ = ['callGas', 'showView', 'goToView_', 'nxLogBug_', 'runAiAutoFillTransferBulk', 

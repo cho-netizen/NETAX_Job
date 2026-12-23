@@ -28,6 +28,7 @@ manage/taxplan.html
 manage/workmanage.html
 JudgeMore.js
 manage/taxgap.html
+manage/homepost.html
 manage/bookkeep.html
 manage/bizcalc.html
 manage/eumchat.html
@@ -72,3 +73,5 @@ NexTaxReturn.js
 TaxGap.js
 TaxpayerFix.js
 Code.js
+HomePage.js
+HomePost.js

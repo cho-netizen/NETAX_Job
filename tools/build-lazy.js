@@ -27,7 +27,7 @@ const MODS = {
   // ⑤ 사건처리·교차검증 — Code.js 안의 사건처리 함수(이름으로 가름)는 원본을 그대로 두고 job 서버에 올리는 사본(code-core/CodeCore.js)에서만 뺀다.
   caseproc: { k: 'js', files: ['CrossCheck.js', 'CrossCheckGraph.js', 'CrossCheckBind.js', 'CrossCheckMoneyTime.js', 'CrossCheckAsk.js', 'FamilyMap.js', 'AnswerKey.js'], carve: true, label: '⑤ 사건처리·교차검증' },
   // ⑥ 가끔 쓰는 것 — 양도코리아 일감·조정지역·상담 녹음·위임장·판정 서식·국세 신고서·건전세정·납세자 고침
-  rare: { k: 'js', files: ['YdkJob.js', 'AdjArea.js', 'Consult.js', 'Poa.js', 'JudgeForm.js', 'NexTaxReturn.js', 'TaxGap.js', 'TaxpayerFix.js'], label: '⑥ 가끔 쓰는 것' }
+  rare: { k: 'js', files: ['YdkJob.js', 'AdjArea.js', 'Consult.js', 'Poa.js', 'JudgeForm.js', 'NexTaxReturn.js', 'TaxGap.js', 'TaxpayerFix.js', 'HomePage.js', 'HomePost.js'], label: '⑥ 가끔 쓰는 것' }
 };
 // ⑤에서 Code.js의 어느 선언을 빼나 — 사건처리 이름이면 빼되, 1분 틱이 매번 부르는 것·묶음 밖에서 부르는 작은 도우미(4KB 아래)·
 //  묶음 밖에서 이름이 나오는 값(상수)은 남긴다(남긴 작은 도우미가 큰 함수를 부르면 그때만 묶음을 받음).

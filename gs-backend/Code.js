@@ -1983,6 +1983,7 @@ function dispatchClientAction0_(body) {
   if (body.action === 'followup_toggle') return jsonResponse(followupChange_(body, 'toggle'));
   if (body.action === 'followup_edit') return jsonResponse(followupChange_(body, 'edit'));
   if (body.action === 'followup_add') return jsonResponse(followupChange_(body, 'add'));
+  if (/^hpost_/.test(String(body.action || ''))) return jsonResponse(hpost_(body)); // [2026-12-23 차례 8] 홈페이지 글(HomePost.js)
   // [2026.11.12] 건전세정 사례 모음(TaxGap.js) — 요청 R2611040743, 계획서 "모두 권장대로"
   if (body.action === 'tax_gap_list') return jsonResponse(taxGapList_());
   if (body.action === 'tax_gap_read') return jsonResponse(taxGapRead_(body));

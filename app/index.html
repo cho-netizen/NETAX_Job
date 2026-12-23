@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-23 02:18 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-23 02:43 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -1767,6 +1767,7 @@
         <div class="menu-group-label" data-phone-more>자료</div>
         <div class="menu-item" data-view="lawsearch" data-phone-more>⚖️ 법령·서식</div>
         <div class="menu-item" data-view="reporthub" data-phone-more>📚 보고서들</div>
+        <div class="menu-item" data-view="homepost" data-phone-more>🌐 홈페이지 글</div><!-- [2026-12-23] netax.kr/글 쓰기·올리기(manage/homepost.html) -->
         <div class="menu-item" data-view="taxgap" data-phone-more>🧾 건전세정</div><!-- [2026.11.12] 요청 R2611040743 — 세무행정 사각지대 사례 모음(manage/taxgap.html) -->
         <div class="menu-item" data-view="manual" data-phone-more>❓ 매뉴얼</div>
 
@@ -62402,6 +62403,409 @@ function rwAiApplyEdit_(id, content){
   }
 </script>
 
+      <!-- [2026-12-23 차례 8] 홈페이지 글 — 넥스에서 써서 netax.kr에 올림(서버 HomePost.js). 세무사님 원문(12-23): 「넥스시스템에서 홈페이지안에 작성하는 것으로 계획서에 반영하자」
+     왼쪽 글 목록 · 오른쪽 한 편(쓰기 / 미리 보기 / 바깥에 올리기). 글 한 편 = 드라이브 콘텐츠/홈페이지 글/ md 한 장. 미리 보기·검문은 서버와 같은 코드 한 벌(HomePage.js). -->
+<style>
+  .hw-wrap{ display:flex; gap:14px; padding:10px 14px; align-items:flex-start; flex-wrap:wrap; }
+  .hw-list{ flex:0 0 340px; max-width:100%; } .hw-one{ flex:1 1 440px; min-width:0; }
+  .hw-bar{ display:flex; gap:6px; align-items:center; margin-bottom:8px; flex-wrap:wrap; }
+  .hw-grid-wrap{ overflow-x:auto; border:1px solid var(--line); border-radius:8px; max-height:70vh; overflow-y:auto; }
+  .hw-grid{ table-layout:fixed; border-collapse:collapse; font-size:12.5px; width:100%; min-width:320px; }
+  .hw-grid th, .hw-grid td{ border-bottom:1px solid var(--line); padding:6px; text-align:left; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .hw-grid th{ background:var(--panel); position:sticky; top:0; } .hw-grid tr[data-hw]{ cursor:pointer; } .hw-grid tr.on td{ background:rgba(31,111,235,0.09); }
+  .hw-field{ display:flex; flex-direction:column; gap:4px; margin-bottom:8px; } .hw-field label{ font-size:12px; }
+  .hw-one input[type=text], .hw-one select, .hw-one textarea{ width:100%; box-sizing:border-box; font:inherit; font-size:13.5px; padding:7px 9px; border:1px solid var(--line); border-radius:6px; background:var(--panel); color:inherit; }
+  .hw-one input[type=text]{ max-width:none; } .hw-one select{ padding:0 8px; }
+  .hw-one textarea{ line-height:1.65; resize:vertical; } #hwBody{ min-height:46vh; } #hwOutText{ min-height:300px; }
+  .hw-frame{ width:100%; height:68vh; border:1px solid var(--line); border-radius:8px; background:#fff; }
+  .hw-chk{ border:1px solid var(--line); border-radius:8px; padding:8px 12px; margin:8px 0; font-size:13px; line-height:1.6; } .hw-chk ul{ margin:4px 0 0; padding-left:18px; }
+  .hw-chk .bad{ color:var(--danger,#b3261e); font-weight:700; } .hw-chk .ok{ color:#1a7f37; font-weight:700; }
+  .hw-meta{ font-size:12.5px; margin:0 0 8px; } .hw-cnt{ font-size:12px; }
+</style>
+<div class="view" id="view-homepost">
+  <div class="view-head"><h2>🌐 홈페이지 글</h2></div>
+  <div class="hw-wrap">
+    <div class="hw-list">
+      <div class="hw-bar">
+        <button type="button" class="save-btn sm" id="hwNew">새 글</button>
+        <button type="button" class="ghost-btn sm" id="hwReload" title="목록 다시 불러오기">↻</button>
+        <a class="ghost-btn sm" id="hwFolder" target="_blank" rel="noopener" hidden>폴더 열기</a>
+        <button type="button" class="ghost-btn sm" id="hwKey" title="홈페이지에 올릴 때 쓰는 깃허브 열쇠(한 번만)">열쇠</button>
+      </div>
+      <div class="hw-grid-wrap"><table class="hw-grid"><colgroup><col style="width:176px"><col style="width:66px"><col style="width:78px"></colgroup>
+        <thead><tr><th>제목</th><th>갈래</th><th>상태</th></tr></thead><tbody id="hwRows"><tr><td colspan="3">불러오는 중…</td></tr></tbody></table></div>
+    </div>
+    <div class="hw-one">
+      <div class="explorer-status" id="hwEmpty">왼쪽에서 글을 고르거나 「새 글」을 누르세요.</div>
+      <div id="hwForm" hidden>
+        <div class="hw-meta" id="hwMeta"></div>
+        <div class="nx-tabbar" style="margin-bottom:8px;">
+          <button type="button" class="nx-tab active" data-hwtab="write">쓰기</button><button type="button" class="nx-tab" data-hwtab="view">미리 보기</button><button type="button" class="nx-tab" data-hwtab="out">바깥에 올리기</button>
+        </div>
+        <div id="hwPaneWrite">
+          <div class="hw-field"><label for="hwTitle">제목(문답이면 질문)</label><input type="text" id="hwTitle" maxlength="100"></div>
+          <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <div class="hw-field" style="flex:1 1 110px;"><label for="hwField">갈래</label><select id="hwField"></select></div>
+            <div class="hw-field" style="flex:1 1 90px;"><label for="hwKind">종류</label><select id="hwKind"></select></div>
+            <div class="hw-field" style="flex:3 1 220px;"><label for="hwSlug">주소 netax.kr/글/</label><input type="text" id="hwSlug" maxlength="60" placeholder="비우면 제목으로"></div>
+          </div>
+          <div class="hw-field"><label for="hwSum">요약(목록·검색 결과에 나오는 두 문장)</label><textarea id="hwSum" rows="2" maxlength="200"></textarea></div>
+          <div class="hw-field"><label for="hwBody">본문 — 소제목은 「## 」, 목록은 「- 」, 표는 「| 칸 | 칸 |」 <span class="hw-cnt" id="hwCnt"></span></label><textarea id="hwBody"></textarea></div>
+        </div>
+        <div id="hwPaneView" hidden><iframe class="hw-frame" id="hwFrame" title="글 미리 보기" sandbox="allow-popups"></iframe></div>
+        <div id="hwPaneOut" hidden>
+          <div class="hw-bar"><select id="hwOutSel" style="width:auto;" aria-label="올릴 곳"></select>
+            <button type="button" class="ghost-btn sm" id="hwOutWrite" title="가벼운 AI가 이곳에 맞게 다시 씁니다(한 번에 약 10~20원)">이곳에 맞게 다시 쓰기</button>
+            <button type="button" class="save-btn sm" id="hwOutCopy">복사</button>
+            <button type="button" class="ghost-btn sm" id="hwOutDone">올렸음</button> <span class="hw-cnt" id="hwOutCnt"></span></div>
+          <textarea id="hwOutText" aria-label="바깥에 올릴 글"></textarea>
+          <div class="hw-meta" id="hwOutList" style="margin-top:8px;"></div>
+        </div>
+        <div class="hw-chk" id="hwChk" hidden></div>
+        <div class="hw-bar" style="margin-top:8px;">
+          <button type="button" class="save-btn" id="hwSave">저장</button>
+          <button type="button" class="ghost-btn" id="hwDraft" title="제목·갈래를 보고 넥스가 초안을 씁니다(넥스 비용이 듭니다)">넥스로 초안</button>
+          <button type="button" class="ghost-btn" id="hwCheck">올리기 전 검문</button>
+          <button type="button" class="save-btn" id="hwPub">홈페이지에 올리기</button>
+          <button type="button" class="ghost-btn" id="hwUnpub" hidden>내리기</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+// ============================================================
+// [2026-12-23 차례 8] 홈페이지 글 — 글(md) 읽기·쪽 만들기·올리기 전 글귀 검문 (구글 서비스를 안 쓰는 순수 함수만)
+//  세무사님 원문(12-23): 「넥스시스템에서 홈페이지안에 작성하는 것으로 계획서에 반영하자」 / 계획서 이음챗_자문예약_자료창구 2-타.
+//  이 파일 한 벌을 서버(HomePost.js가 올릴 때)와 화면(manage/homepost.html이 미리 볼 때)이 같이 쓴다 — 미리 본 모양 = 올라간 모양.
+//  글 한 편 = md 한 장: 맨 위 「- 칸: 값」 줄들(주소·갈래·종류·요약·상태·올린 날·고친 날·이름 아님·바깥) + 「# 제목」 + 본문.
+// ============================================================
+var HP_SITE_ = 'https://netax.kr';
+var HP_FIELDS_ = ['상속', '증여', '양도', '세무조사', '불복·경정', '가족법인'];
+var HP_KINDS_ = ['칼럼', '문답', '소식'];
+var HP_WRITER_ = '조종호 세무사';
+// 곳마다 맞춘 판 — 글자 수 어림(넘으면 알림). [확인 필요: 곳마다 글자 한도는 각 서비스 화면에서] 바뀌면 여기만 고친다.
+var HP_OUTS_ = {
+  naver: { name: '네이버 블로그', max: 3000, how: '그대로 옮기지 않고 다시 쓴 글. 제목 한 줄 + 본문 800~1,200자, 소제목 두세 개, 존댓말.' },
+  place: { name: '스마트플레이스 소식', max: 500, how: '제목 없이 200~350자. 무엇이 궁금한 분께 도움이 되는지 한 줄, 핵심 두세 줄.' },
+  gbiz: { name: '구글 비즈니스 게시물', max: 1500, how: '제목 없이 150~300자. 핵심만 간결하게.' },
+  kakao: { name: '카카오톡 채널 소식', max: 1000, how: '제목 한 줄 + 150~300자. 짧은 문장, 존댓말.' },
+  kin: { name: '지식iN 답', max: 1500, how: '묻는 분께 답하는 말투로 300~600자. 결론 먼저, 그다음 까닭과 확인할 것.' }
+};
+
+function hpEsc_(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+
+// 제목 → 주소 낱말(한글 그대로, 빈칸은 -)
+function hpSlug_(s) {
+  return String(s || '').replace(/[^0-9A-Za-z가-힣\s\-]/g, ' ').trim().replace(/[\s\-]+/g, '-').slice(0, 60).replace(/^-|-$/g, '');
+}
+function hpPath_(slug) { return '/글/' + slug + '/'; }
+function hpUrl_(slug) { return HP_SITE_ + encodeURI(hpPath_(slug)); }
+
+// ---------- md ↔ 칸 ----------
+var HP_META_ = { '주소': 'slug', '갈래': 'field', '종류': 'kind', '요약': 'summary', '상태': 'state', '올린 날': 'posted', '고친 날': 'edited', '이름 아님': 'notNames', '바깥': 'outs' };
+function hpParse_(md) {
+  var p = { title: '', slug: '', field: '', kind: '', summary: '', state: '초안', posted: '', edited: '', notNames: '', outs: [], body: '' };
+  var ln = String(md || '').replace(/\r\n?/g, '\n').split('\n'), i = 0;
+  for (; i < ln.length; i++) {
+    var s = ln[i], h = /^#\s+(.+)$/.exec(s), m = /^-\s*([가-힣 ]{2,6})\s*:\s*(.*)$/.exec(s);
+    if (h) { p.title = h[1].trim(); i++; break; }
+    if (m && HP_META_[m[1].trim()]) {
+      var k = HP_META_[m[1].trim()], v = m[2].trim();
+      if (k === 'outs') { var x = v.split(' | '); if (x[0]) p.outs.push({ where: x[0], date: x[1] || '', url: x[2] || '' }); } else p[k] = v;
+      continue;
+    }
+    if (s.trim()) break; // 제목 줄 없는 글
+  }
+  p.body = ln.slice(i).join('\n').replace(/^\n+|\s+$/g, '');
+  return p;
+}
+function hpBuild_(p) {
+  var one = function (s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); }, out = [];
+  Object.keys(HP_META_).forEach(function (k) {
+    var f = HP_META_[k];
+    if (f === 'outs') (p.outs || []).forEach(function (o) { out.push('- 바깥: ' + [one(o.where), one(o.date), one(o.url)].join(' | ')); });
+    else if (one(p[f]) || f === 'state') out.push('- ' + k + ': ' + (one(p[f]) || '초안'));
+  });
+  return out.join('\n') + '\n\n# ' + (one(p.title) || '제목 없음') + '\n\n' + String(p.body || '').replace(/\r\n?/g, '\n').replace(/\s+$/, '') + '\n';
+}
+
+// ---------- 본문 md → 쪽 ----------
+function hpInline_(s) {
+  var t = hpEsc_(s);
+  t = t.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+|\/[^\s)]*)\)/g, function (_, a, u) { return '<a href="' + u + '"' + (/^http/.test(u) && u.indexOf(HP_SITE_) !== 0 ? ' target="_blank" rel="noopener"' : '') + '>' + a + '</a>'; });
+  return t.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+}
+function hpBody_(md) {
+  var ln = String(md || '').replace(/\r\n?/g, '\n').split('\n'), out = [], i = 0, m;
+  var cells = function (s) { return s.trim().replace(/^\||\|$/g, '').split('|').map(function (c) { return c.trim(); }); };
+  while (i < ln.length) {
+    var s = ln[i];
+    if (!s.trim()) { i++; continue; }
+    if ((m = /^(#{1,4})\s+(.+)$/.exec(s))) { var lv = m[1].length <= 2 ? 2 : 3; out.push('<h' + lv + '>' + hpInline_(m[2]) + '</h' + lv + '>'); i++; continue; }
+    if (/^\s*(-{3,}|\*{3,})\s*$/.test(s)) { out.push('<hr>'); i++; continue; }
+    if (/^\s*\|/.test(s) && /^\s*\|[\s:|\-]+\|?\s*$/.test(ln[i + 1] || '')) {
+      var hd = cells(s), rows = []; i += 2;
+      while (i < ln.length && /^\s*\|/.test(ln[i])) rows.push(cells(ln[i++]));
+      out.push('<div class="tw"><table><thead><tr>' + hd.map(function (c) { return '<th>' + hpInline_(c) + '</th>'; }).join('') + '</tr></thead><tbody>'
+        + rows.map(function (r) { return '<tr>' + hd.map(function (_, k) { var v = r[k] || ''; return '<td' + (/^[\d,.\s%~\-+]+(원|억원|만원|년|개월|일)?$/.test(v) && v ? ' class="n"' : '') + '>' + hpInline_(v) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>');
+      continue;
+    }
+    if (/^\s*>/.test(s)) { var q = []; while (i < ln.length && /^\s*>/.test(ln[i])) q.push(ln[i++].replace(/^\s*>\s?/, '')); out.push('<blockquote>' + q.map(hpInline_).join('<br>') + '</blockquote>'); continue; }
+    var ul = /^\s*[-*·]\s+/, ol = /^\s*\d{1,2}[.)]\s+/;
+    if (ul.test(s) || ol.test(s)) {
+      var re = ul.test(s) ? ul : ol, tag = re === ul ? 'ul' : 'ol', li = [];
+      while (i < ln.length && re.test(ln[i])) li.push('<li>' + hpInline_(ln[i++].replace(re, '')) + '</li>');
+      out.push('<' + tag + '>' + li.join('') + '</' + tag + '>'); continue;
+    }
+    var p = [];
+    while (i < ln.length && ln[i].trim() && !/^(#{1,4}\s|\s*>|\s*\||\s*[-*·]\s|\s*\d{1,2}[.)]\s)/.test(ln[i])) p.push(ln[i++]);
+    if (!p.length) p.push(ln[i++]);
+    out.push('<p>' + p.map(hpInline_).join('<br>') + '</p>');
+  }
+  return out.join('\n');
+}
+// 글자만(셈·바깥 판 바탕·검색 요약)
+function hpPlain_(md) {
+  return String(md || '').replace(/^\s*\|[\s:|\-]+\|?\s*$/gm, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\*\*/g, '').replace(/^#{1,4}\s+/gm, '').replace(/^\s*>\s?/gm, '').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+// ---------- 쪽 한 장 ----------
+function hpShell_(o) { // o: title, desc, url, ld, main, noindex, stamp, base(미리 보기 때 꾸밈을 받을 주소)
+  var b = o.base || '';
+  return '<!DOCTYPE html>\n<html lang="ko">\n<head>\n<meta charset="UTF-8">\n<meta name="viewport" content="width=device-width, initial-scale=1.0">\n'
+    + '<title>' + hpEsc_(o.title) + ' | 이음세무컨설팅</title>\n<meta name="description" content="' + hpEsc_(o.desc) + '">\n'
+    + (o.stamp ? '<meta name="nx-post" content="' + hpEsc_(o.stamp) + '">\n' : '')
+    + '<link rel="canonical" href="' + o.url + '">\n<meta property="og:type" content="article">\n<meta property="og:site_name" content="이음세무컨설팅 NETAX">\n'
+    + '<meta property="og:title" content="' + hpEsc_(o.title) + '">\n<meta property="og:description" content="' + hpEsc_(o.desc) + '">\n<meta property="og:url" content="' + o.url + '">\n'
+    + '<meta property="og:image" content="' + HP_SITE_ + '/card/assets/og-image.png">\n<link rel="icon" type="image/png" sizes="192x192" href="' + b + '/assets/icon/favicon-192.png">\n<meta name="theme-color" content="#ECDAB8">\n'
+    + (o.ld ? '<script type="application/ld+json">' + JSON.stringify(o.ld).replace(/</g, '\\u003c') + '</scr' + 'ipt>\n' : '')
+    + '<link rel="stylesheet" href="' + b + '/shared/post.css">\n'
+    + (b ? '' : '<script src="/shared/post.js"></scr' + 'ipt>\n') // 방문 세기·어두운 화면·거르기 — 미리 보기에서는 안 돌린다
+    + '</head>\n<body>\n<header><div class="wrap"><a class="brand" href="/" title="이음세무컨설팅 홈페이지"><img class="lg-l" src="' + b + '/assets/logo/netax-logo-light.png" alt="NETAX"><img class="lg-d" src="' + b + '/assets/logo/netax-logo-dark.png" alt=""><span>이음세무컨설팅</span></a><a class="all" href="/글/">글 모두 보기</a></div></header>\n<main class="wrap">\n'
+    + o.main + '\n</main>\n<footer><div class="wrap"><p>이음세무컨설팅 · 세무사 조종호</p><p><a href="/">홈페이지</a> · <a href="/글/">글 모두 보기</a></p></div></footer>\n</body>\n</html>\n';
+}
+function hpPage_(p, opt) {
+  opt = opt || {};
+  var url = hpUrl_(p.slug || hpSlug_(p.title)), desc = String(p.summary || hpPlain_(p.body)).replace(/\s+/g, ' ').slice(0, 150);
+  var posted = p.posted || opt.today || '', edited = p.edited && p.edited !== posted ? p.edited : '';
+  var who = { '@type': 'Person', name: '조종호', jobTitle: '세무사', url: HP_SITE_ + '/' };
+  var ld = { '@context': 'https://schema.org', '@type': 'Article', headline: p.title, description: desc, datePublished: posted, dateModified: edited || posted, author: who, publisher: { '@type': 'Organization', name: '이음세무컨설팅', url: HP_SITE_ + '/' }, mainEntityOfPage: url };
+  if (p.kind === '문답') ld = [ld, { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: [{ '@type': 'Question', name: p.title, acceptedAnswer: { '@type': 'Answer', text: hpPlain_(p.body).slice(0, 3000) } }] }];
+  return hpShell_({ title: p.title, desc: desc, url: url, ld: ld, base: opt.base, stamp: opt.stamp,
+    main: '<article>\n<p class="tag">' + hpEsc_([p.field, p.kind].filter(Boolean).join(' · ')) + '</p>\n<h1>' + hpEsc_(p.title) + '</h1>\n<p class="by">' + HP_WRITER_ + (posted ? ' · ' + hpEsc_(posted) : '') + (edited ? ' (고침 ' + hpEsc_(edited) + ')' : '') + '</p>\n'
+      + (p.summary ? '<p class="sum">' + hpEsc_(p.summary) + '</p>\n' : '') + '<div class="txt">\n' + hpBody_(p.body) + '\n</div>\n'
+      + '<p class="note">이 글은 ' + (edited || posted ? hpEsc_(edited || posted) + ' 기준의 ' : '') + '일반 설명입니다. 사실관계에 따라 결론이 달라질 수 있습니다.</p>\n'
+      + '<div class="ask"><p>내 경우는 어떤지 검토가 필요하시면 의뢰 내용을 남겨 주세요.</p><a class="btn" href="/#ask">자문 의뢰</a></div>\n</article>' });
+}
+// 목록 쪽 — 갈래·종류로 거르기, 문답은 「자주 묻는 질문」으로도 모아 보임
+function hpIndex_(items) {
+  var li = function (x) { return '<li data-f="' + hpEsc_(x.field) + '" data-k="' + hpEsc_(x.kind) + '"><a href="' + hpPath_(x.slug) + '"><span class="tag">' + hpEsc_([x.field, x.kind].filter(Boolean).join(' · ')) + '</span><b>' + hpEsc_(x.title) + '</b><span class="s">' + hpEsc_(x.summary) + '</span><span class="d">' + hpEsc_(x.posted) + '</span></a></li>'; };
+  var on = HP_FIELDS_.filter(function (f) { return items.some(function (x) { return x.field === f; }); }), qa = items.some(function (x) { return x.kind === '문답'; });
+  var chip = function (k, v, t, sel) { return '<button type="button" data-' + k + '="' + hpEsc_(v) + '"' + (sel ? ' class="on"' : '') + '>' + hpEsc_(t) + '</button>'; };
+  return hpShell_({ title: '글 모두 보기', desc: '상속·증여·양도·세무조사·불복·가족법인 — 세무사 조종호가 쓴 글과 자주 묻는 질문.', url: hpUrl_('').replace(/\/\/$/, '/'),
+    main: '<h1>글 모두 보기</h1>\n' + (items.length ? '<div class="chips">' + chip('f', '', '전체', true) + on.map(function (f) { return chip('f', f, f); }).join('') + (qa ? chip('k', '문답', '자주 묻는 질문') : '') + '</div>\n<ul class="list">\n' + items.map(li).join('\n') + '\n</ul>' : '<p class="note">아직 올린 글이 없습니다.</p>')
+      + '\n<div class="ask"><p>찾으시는 내용이 없으면 의뢰 내용을 남겨 주세요.</p><a class="btn" href="/#ask">자문 의뢰</a></div>' });
+}
+function hpSitemap_(items, today) {
+  var u = function (loc, d, pr) { return '  <url>\n    <loc>' + loc + '</loc>\n    <lastmod>' + d + '</lastmod>\n    <priority>' + pr + '</priority>\n  </url>'; };
+  var last = items.map(function (x) { return x.edited || x.posted; }).sort().pop() || today;
+  return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + [u(HP_SITE_ + '/', last, '1.0')].concat(items.length ? [u(HP_SITE_ + encodeURI('/글/'), last, '0.6')] : [], items.map(function (x) { return u(hpUrl_(x.slug), x.edited || x.posted, '0.8'); })).join('\n') + '\n</urlset>\n';
+}
+
+// ---------- 올리기 전 글귀 검문 ----------
+// 광고 금지 근거: 세무사법 제12조의7②(2025.12.23 신설, 업무관리자/법령 원문 확인) · 같은 법 시행령 제33조② · 국세청 고시 「세무사 등에게 금지되는 광고에 관한 규정」 제3조①(2026-10-12 시행)
+//  — 시행령·고시는 한국세정신문이 실은 글(기사 275450·277232)로 확인했고 국가법령정보센터 원문은 못 열어 봄 [확인 필요: 원문 대조].
+// lv 막음 = 올리지 않음 / 봄 = 세무사님이 보고 정하심
+var HP_RULES_ = [
+  { lv: '막음', re: /\d{6}\s?-\s?[1-8](?:\d{6}|\*{3,})|(^|\D)\d{6}[1-4]\d{6}(?!\d)/, why: '주민등록번호 모양' },
+  { lv: '막음', re: /\[(확인\s*필요|미확인[^\]]*|판단\s*대기[^\]]*)\]|⚠|❓|○○|□□|TODO/, why: '아직 정하지 않은 자리(확인 필요·○○)가 남아 있음' },
+  { lv: '막음', re: /(양도|매매|팔기|파시기|잔금)[^.\n]{0,8}전[^.\n]{0,30}비과세[^.\n]{0,25}(자문|상담|확인|판단|검토)[^.\n]{0,8}(드립|드리|해\s*드|가능합|맡)/, why: '양도 전 비과세 자문을 약속하는 말 — 받지 않기로 정하심(12-18)' },
+  { lv: '막음', re: /비과세(를|가|는|임을)?\s*(보장|확정해|장담)/, why: '비과세를 보장하는 말' },
+  { lv: '막음', re: /(국내|업계|전국|지역|안양)\s*(최고|최대|최다|유일|제일|1\s*위)|(환급|절세|성공|승소|인용|상담)[^.\n]{0,8}1\s*위|최저가|가장\s*(싼|저렴한)\s*(수임료|수수료|비용)/, why: '우월·최저가를 내세우는 말', law: '국세청 고시 제3조①4호 · 시행령 제33조②' },
+  { lv: '막음', re: /(환급률|절세율|성공률|승소율|인용률|평균\s*환급액|평균\s*절세액)[^.\n]{0,25}\d/, why: '업무 결과를 숫자로 내세움(셈한 기간·대상·방법을 밝혀야 함)', law: '국세청 고시 제3조①5호 · 시행령 제33조②' },
+  { lv: '막음', re: /(100\s*%|무조건|반드시|확실하게|틀림없이)\s*(환급|승소|이깁|이길|성공|절세|인용|해결해)|(환급|승소|절세|성공)(을|를)?\s*(보장|약속|장담)/, why: '결과를 기대하게 하는 말', law: '세무사법 제12조의7②4호' },
+  { lv: '막음', re: /(수임료|수수료|상담료|기장료|착수금)[^.\n]{0,15}(할인|깎아|면제해|무료)|(상품권|사은품|경품|기프티콘|캐시백|페이백)[^.\n]{0,20}(드립|드려|제공|증정|지급)/, why: '금전·이익을 주겠다는 말', law: '국세청 고시 제3조①2호' },
+  { lv: '막음', re: /(세무서|국세청|조사관|세무공무원|조사팀|담당자)[^.\n]{0,20}(인맥|연줄|친분|아는\s*사이|통합니다|영향력|부탁)|전관\s*(예우|출신|세무사)|수임\s*제한[^.\n]{0,8}(해제|풀렸|끝났)/, why: '세무공무원과의 연고·수임제한 해제를 내세우는 말', law: '세무사법 제14조의2 · 국세청 고시 제3조①3호' },
+  { lv: '막음', re: /(다른|타|여느|일반)\s*(세무사|세무법인|사무소)[^.\n]{0,25}(보다|못\s*하|모르|비싸|실수|달리)/, why: '다른 세무사와 견주거나 깎아내리는 말', law: '세무사법 제12조의7②5호 · 국세청 고시 제3조①1호' },
+  { lv: '막음', re: /(심판원|법원|세무서|국세청|재판부)[^.\n]{0,25}(인용할|취소할|이길|승소할|받아들일)\s*(것입니다|것이\s*확실|겁니다)/, why: '처분·판결을 미리 말함', law: '시행령 제33조②' },
+  { lv: '봄', re: /무료/, why: '「무료」 — 근거 없이 쓰면 안 됨(무료 설명회 안내는 됨)', law: '시행령 제33조② · 국세청 고시 제3조①2호 단서' },
+  { lv: '봄', re: /(최고의|유일한|독보적|전문가\s*중)/, why: '우월하게 들릴 수 있는 말', law: '국세청 고시 제3조①4호' },
+  { lv: '봄', re: /(저희|당)\s*(사무소|사무실)[^.\n]{0,30}(고객|의뢰인|사건)[^.\n]{0,30}(\d|환급|승소|절세)/, why: '실제 사건으로 읽힐 수 있음(사례 글은 보류하심)' }
+];
+function hpWords_(p) { // 글귀만 본다(이름·근거는 서버가 이어 봄) → [{lv, why, law, hit}]
+  var out = [], own = /031\s*[)\-.]?\s*342\s*[-.]?\s*935\d/g;
+  var txt = [p.title, p.summary, p.body].join('\n'), seen = {};
+  HP_RULES_.forEach(function (r) {
+    txt.split('\n').forEach(function (l) { var m = r.re.exec(l); if (!m) return; var k = r.why + m[0]; if (seen[k]) return; seen[k] = 1; out.push({ lv: r.lv, why: r.why, law: r.law || '', hit: l.slice(Math.max(0, m.index - 12), m.index + m[0].length + 12).replace(/^[\s.,|·)]+/, "").trim() }); });
+  });
+  var tel = txt.replace(own, '').match(/(^|\D)(01[016789]\s?[-.)]?\s?\d{3,4}\s?[-.]?\s?\d{4}|0\d{1,2}\s?[-.)]\s?\d{3,4}\s?[-.]\s?\d{4})(?!\d)/);
+  if (tel) out.push({ lv: '막음', why: '전화번호', law: '', hit: tel[2] });
+  if (!p.title) out.push({ lv: '막음', why: '제목이 없음', law: '', hit: '' });
+  if (HP_FIELDS_.indexOf(p.field) < 0) out.push({ lv: '막음', why: '갈래를 고르지 않음', law: '', hit: '' });
+  if (HP_KINDS_.indexOf(p.kind) < 0) out.push({ lv: '막음', why: '종류를 고르지 않음', law: '', hit: '' });
+  if (hpPlain_(p.body).length < 200) out.push({ lv: '막음', why: '본문이 너무 짧음(200자 아래)', law: '', hit: '' });
+  if (!p.summary) out.push({ lv: '봄', why: '요약이 없음 — 목록과 검색에 본문 첫머리가 나옴', law: '', hit: '' });
+  // 세금 숫자가 있는데 그 절에 근거 조문이 하나도 없으면 보여 드림
+  if (p.kind !== '소식') p.body.split(/^#{1,4}\s+/m).forEach(function (sec) {
+    var n = /[^\n.]*(\d[\d,.]*\s*(%|퍼센트|억\s*원|만\s*원|억|년\s*이[내상]|개월))[^\n.]*/.exec(sec);
+    if (n && !/제\s?\d+\s?조|§\s?\d+|(서면|사전|조심|대법원)/.test(sec)) out.push({ lv: '봄', why: '숫자가 있는데 근거 조문이 없음', law: '', hit: n[0].trim().slice(0, 60) });
+  });
+  return out;
+}
+// 바깥에 올릴 판 끝에 붙는 두 줄
+function hpTail_(slug) { return '\n\n원문: ' + HP_SITE_ + hpPath_(slug) + '\n자문 의뢰: ' + HP_SITE_; }
+// 0원 판 — 넥스가 다시 쓰기 전에도 쓸 수 있는 짧은 판(요약 + 소제목)
+function hpShort_(p, k) {
+  var heads = (String(p.body || '').match(/^#{1,4}\s+.+$/gm) || []).slice(0, 4).map(function (h) { return '· ' + hpPlain_(h); });
+  var t = (k === 'place' || k === 'gbiz' ? '' : p.title + '\n\n') + (p.summary || hpPlain_(p.body).slice(0, 180)) + (heads.length ? '\n\n' + heads.join('\n') : '');
+  return t + hpTail_(p.slug || hpSlug_(p.title));
+}
+
+  // 서버는 로그인 뒤에만(10-14 원칙) — initHomePost는 showView에서만 불린다
+  var HW_ = { on: false, items: [], id: '', p: null, at: 0, outs: {}, dirty: false, tab: 'write', busy: false };
+  function hw_(id){ return document.getElementById(id); }
+  function hwErr_(r){ return (r && r.error) || '서버 답이 없습니다. 잠시 뒤 다시 눌러 주세요.'; }
+  function initHomePost(){
+    if (!HW_.on){
+      HW_.on = true;
+      var opt = function(a){ return '<option value="">고르기</option>' + a.map(function(x){ return '<option>' + hpEsc_(x) + '</option>'; }).join(''); };
+      hw_('hwField').innerHTML = opt(HP_FIELDS_); hw_('hwKind').innerHTML = opt(HP_KINDS_);
+      hw_('hwOutSel').innerHTML = Object.keys(HP_OUTS_).map(function(k){ return '<option value="' + k + '">' + HP_OUTS_[k].name + '</option>'; }).join('');
+      hw_('hwNew').addEventListener('click', function(){ hwLeave_().then(function(ok){ if (ok) hwShow_({ id: '', at: 0, post: hpParse_(''), outsText: {} }); }); });
+      hw_('hwReload').addEventListener('click', hwLoad_);
+      hw_('hwRows').addEventListener('click', function(e){ var tr = e.target.closest('tr[data-hw]'); if (tr) hwLeave_().then(function(ok){ if (ok) hwOpen_(tr.getAttribute('data-hw')); }); });
+      ['hwTitle', 'hwField', 'hwKind', 'hwSlug', 'hwSum', 'hwBody'].forEach(function(i){ hw_(i).addEventListener('input', function(){ HW_.dirty = true; hwCnt_(); hwBtns_(); }); });
+      document.querySelectorAll('#view-homepost [data-hwtab]').forEach(function(b){ b.addEventListener('click', function(){ hwTab_(b.getAttribute('data-hwtab')); }); });
+      hw_('hwSave').addEventListener('click', function(){ hwSave_().then(function(ok){ if (ok) toast('저장했습니다'); }); });
+      hw_('hwCheck').addEventListener('click', hwCheck_); hw_('hwPub').addEventListener('click', hwPub_); hw_('hwUnpub').addEventListener('click', hwUnpub_);
+      hw_('hwKey').addEventListener('click', hwKey_); hw_('hwDraft').addEventListener('click', hwDraft_);
+      hw_('hwOutSel').addEventListener('change', hwOutShow_); hw_('hwOutWrite').addEventListener('click', hwOutWrite_);
+      hw_('hwOutText').addEventListener('input', hwOutCnt_); hw_('hwOutText').addEventListener('change', hwOutKeep_);
+      hw_('hwOutCopy').addEventListener('click', hwOutCopy_); hw_('hwOutDone').addEventListener('click', hwOutDone_);
+      hw_('hwOutList').addEventListener('click', function(e){ var b = e.target.closest('[data-hwoff]'); if (b) hwOutMark_(b.getAttribute('data-hwoff'), '', true); });
+    }
+    hwLoad_();
+    if (HW_.id && !HW_.dirty) hwOpen_(HW_.id, true); // 넥스가 그사이 초안을 썼을 수 있다
+  }
+  function hwLoad_(){
+    return callGas('hpost_list', {}).then(function(r){
+      if (!r || !r.success){ hw_('hwRows').innerHTML = '<tr><td colspan="3" style="white-space:normal; color:var(--danger,#b3261e);">' + hpEsc_(hwErr_(r)) + '</td></tr>'; return; }
+      HW_.items = r.items || []; if (r.folderUrl){ hw_('hwFolder').href = r.folderUrl; hw_('hwFolder').hidden = false; }
+      hw_('hwKey').textContent = r.hasKey ? '열쇠 있음' : '열쇠 넣기'; HW_.hasKey = r.hasKey; hwRows_();
+    }).catch(function(e){ hw_('hwRows').innerHTML = '<tr><td colspan="3">' + hpEsc_(e && e.message || e) + '</td></tr>'; });
+  }
+  var HW_STATE_ = { '올림': '올라감', '고침': '고침 · 올리기 전', '내림': '내림', '초안': '초안' };
+  function hwRows_(){
+    hw_('hwRows').innerHTML = HW_.items.length ? HW_.items.map(function(x){ var s = HW_STATE_[x.state] || x.state; return '<tr data-hw="' + hpEsc_(x.id) + '"' + (x.id === HW_.id ? ' class="on"' : '') + '><td title="' + hpEsc_(x.title) + '">' + hpEsc_(x.title) + '</td><td>' + hpEsc_(x.field) + '</td><td title="' + hpEsc_(s + (x.posted ? ' · ' + x.posted : '')) + '">' + hpEsc_(s) + '</td></tr>'; }).join('') : '<tr><td colspan="3">아직 쓴 글이 없습니다.</td></tr>';
+  }
+  function hwLeave_(){ return HW_.dirty ? nxConfirm_('저장하지 않은 고침이 있습니다. 버리고 넘어갈까요?') : Promise.resolve(true); }
+  function hwOpen_(id, quiet){
+    if (!quiet) hw_('hwEmpty').textContent = '여는 중…';
+    return callGas('hpost_get', { id: id }).then(function(r){ if (!r || !r.success){ toast(hwErr_(r)); return; } if (quiet && (HW_.dirty || r.at === HW_.at)) return; hwShow_(r); });
+  }
+  function hwShow_(r){
+    HW_.id = r.id; HW_.p = r.post; HW_.at = r.at; HW_.outs = r.outsText || {}; HW_.dirty = false;
+    var p = r.post; hw_('hwTitle').value = p.title; hw_('hwField').value = p.field; hw_('hwKind').value = p.kind; hw_('hwSlug').value = p.slug; hw_('hwSum').value = p.summary; hw_('hwBody').value = p.body;
+    hw_('hwEmpty').hidden = true; hw_('hwForm').hidden = false; hw_('hwChk').hidden = true;
+    hwRows_(); hwCnt_(); hwBtns_(); hwTab_(r.id ? HW_.tab : 'write'); if (!r.id) hw_('hwTitle').focus();
+  }
+  function hwForm_(){ return Object.assign({}, HW_.p, { title: hw_('hwTitle').value.trim(), field: hw_('hwField').value, kind: hw_('hwKind').value, slug: hpSlug_(hw_('hwSlug').value || hw_('hwTitle').value), summary: hw_('hwSum').value.trim(), body: hw_('hwBody').value.trim() }); }
+  function hwUp_(){ return HW_.p && (HW_.p.state === '올림' || HW_.p.state === '고침'); }
+  function hwCnt_(){ hw_('hwCnt').textContent = '· ' + hpPlain_(hw_('hwBody').value).length.toLocaleString() + '자'; }
+  function hwBtns_(){
+    var up = hwUp_(), p = HW_.p; hw_('hwSlug').disabled = !!up;
+    hw_('hwPub').textContent = up ? '고친 것 올리기' : '홈페이지에 올리기'; hw_('hwPub').hidden = up && p.state === '올림' && !HW_.dirty; hw_('hwUnpub').hidden = !up;
+    hw_('hwMeta').innerHTML = (HW_STATE_[p.state] || p.state) + (p.posted ? ' · 올린 날 ' + hpEsc_(p.posted) : '') + (p.edited ? ' · 고친 날 ' + hpEsc_(p.edited) : '') + (up ? ' · <a href="' + hpUrl_(p.slug) + '" target="_blank" rel="noopener">netax.kr' + hpEsc_(hpPath_(p.slug)) + '</a>' : '') + (HW_.dirty ? ' · <b>저장 전</b>' : '');
+  }
+  function hwTab_(t){
+    HW_.tab = t; [['write', 'hwPaneWrite'], ['view', 'hwPaneView'], ['out', 'hwPaneOut']].forEach(function(x){ hw_(x[1]).hidden = x[0] !== t; });
+    document.querySelectorAll('#view-homepost [data-hwtab]').forEach(function(b){ b.classList.toggle('active', b.getAttribute('data-hwtab') === t); });
+    if (t === 'view'){ var p = hwForm_(), d = new Date(); hw_('hwFrame').srcdoc = hpPage_(p, { base: HP_SITE_, today: d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2) }); }
+    if (t === 'out') hwOutShow_();
+  }
+  function hwBusy_(b, word){ HW_.busy = !!b; ['hwSave', 'hwCheck', 'hwPub', 'hwUnpub', 'hwDraft', 'hwOutWrite'].forEach(function(i){ hw_(i).disabled = !!b; }); if (b && word) hwSay_('<b>' + hpEsc_(word) + '</b>'); }
+  function hwSay_(html){ var c = hw_('hwChk'); c.innerHTML = html; c.hidden = !html; }
+  function hwSave_(){
+    if (HW_.id && !HW_.dirty) return Promise.resolve(true);
+    var f = hwForm_(); if (!f.title){ toast('제목을 적어 주세요'); hwTab_('write'); hw_('hwTitle').focus(); return Promise.resolve(false); }
+    hwBusy_(true);
+    return callGas('hpost_save', { id: HW_.id, at: HW_.at, title: f.title, field: f.field, kind: f.kind, slug: f.slug, summary: f.summary, body: f.body }).then(function(r){
+      hwBusy_(false); if (!r || !r.success){ hwSay_('<span class="bad">' + hpEsc_(hwErr_(r)) + '</span>'); return false; }
+      HW_.id = r.id; HW_.p = r.post; HW_.at = r.at; HW_.dirty = false; hw_('hwSlug').value = r.post.slug; hwBtns_(); hwLoad_(); return true;
+    }, function(e){ hwBusy_(false); hwSay_('<span class="bad">저장하지 못했습니다 — ' + hpEsc_(e && e.message || e) + '</span>'); return false; });
+  }
+  function hwItems_(r){
+    var bad = r.items.filter(function(x){ return x.lv === '막음'; }).length;
+    return (bad ? '<span class="bad">고칠 곳 ' + bad + '군데 — 고치기 전에는 올라가지 않습니다</span>' : '<span class="ok">올려도 됩니다</span>' + (r.items.length ? ' · 보실 곳 ' + r.items.length : ''))
+      + (r.items.length ? '<ul>' + r.items.map(function(x){ return '<li>' + (x.lv === '막음' ? '<b class="bad">막음</b> ' : '보심 ') + hpEsc_(x.why) + (x.hit ? ' — 「' + hpEsc_(x.hit) + '」' : '') + (x.law ? ' <small>(' + hpEsc_(x.law) + ')</small>' : '') + (x.name ? ' <button type="button" class="ghost-btn sm" data-hwname="' + hpEsc_(x.name) + '">고객 이름 아님</button>' : '') + '</li>'; }).join('') + '</ul>' : '');
+  }
+  document.addEventListener('click', function(e){ var b = e.target.closest && e.target.closest('[data-hwname]'); if (!b || HW_.busy) return; // 고객 이름과 글자만 같은 낱말
+    var add = ((HW_.p.notNames || '') + ' ' + b.getAttribute('data-hwname')).trim(); hwBusy_(true, '적는 중…');
+    callGas('hpost_save', { id: HW_.id, at: HW_.at, notNames: add }).then(function(r){ hwBusy_(false); if (!r || !r.success) return toast(hwErr_(r)); HW_.p = r.post; HW_.at = r.at; hwCheck_(); }, function(){ hwBusy_(false); });
+  });
+  function hwCheck_(){
+    return hwSave_().then(function(ok){ if (!ok) return null; hwBusy_(true, '검문하는 중… 글귀 · 고객 이름 · 근거 조문');
+      return callGas('hpost_check', { id: HW_.id }).then(function(r){ hwBusy_(false); hwSay_(r && r.success ? hwItems_(r) : '<span class="bad">' + hpEsc_(hwErr_(r)) + '</span>'); return r; }, function(e){ hwBusy_(false); hwSay_('<span class="bad">' + hpEsc_(e && e.message || e) + '</span>'); return null; }); });
+  }
+  function hwNeedKey_(r){ if (r && r.needKey){ hwSay_('<span class="bad">' + hpEsc_(r.error) + '</span>'); hwKey_(); return true; } return false; }
+  function hwPub_(){
+    hwCheck_().then(function(r){ if (!r || !r.success || !r.ok) return;
+      if (HW_.hasKey === false){ hwKey_(); return; }
+      nxConfirm_('「' + HW_.p.title + '」\nnetax.kr' + hpPath_(HW_.p.slug) + '\n\n누구나 볼 수 있게 홈페이지에 올립니다.' + (r.items.length ? '\n보실 곳 ' + r.items.length + '군데가 아래에 있습니다.' : ''), hwUp_() ? '고친 것 올리기' : '홈페이지에 올리기').then(function(ok){ if (!ok) return;
+        hwBusy_(true, '올리는 중…');
+        callGas('hpost_publish', { id: HW_.id }).then(function(x){ hwBusy_(false); if (!x || !x.success){ if (hwNeedKey_(x)) return; hwSay_(x && x.blocked ? hwItems_(x) : '<span class="bad">' + hpEsc_(hwErr_(x)) + '</span>'); return; }
+          HW_.p = x.post; HW_.at = x.at; hwBtns_(); hwLoad_(); hwLive_(x.stamp, false, 0); }, function(e){ hwBusy_(false); hwSay_('<span class="bad">' + hpEsc_(e && e.message || e) + ' — 올라갔는지 ↻로 확인해 주세요.</span>'); });
+      });
+    });
+  }
+  // 올린 뒤 그 주소가 정말 이번 판인지 확인(깃허브 페이지 1분 안팎) — 다른 글로 옮기셨으면 그만둠
+  function hwLive_(stamp, gone, n){
+    var id = HW_.id, a = '<a href="' + hpUrl_(HW_.p.slug) + '" target="_blank" rel="noopener">netax.kr' + hpEsc_(hpPath_(HW_.p.slug)) + '</a>';
+    if (n > 11){ hwSay_('홈페이지 저장소에는 ' + (gone ? '지웠습니다' : '올렸습니다') + '. 주소에는 아직 안 보입니다 — 몇 분 뒤 열어 보세요: ' + a); return; }
+    hwSay_('<b>' + (gone ? '내렸습니다' : '올렸습니다') + '.</b> 주소에 나타나는지 확인하는 중… ' + a);
+    setTimeout(function(){ if (HW_.id !== id) return; callGas('hpost_live', { id: id, stamp: stamp || '', gone: gone ? 1 : 0 }).then(function(r){ if (HW_.id !== id) return; if (r && r.live) hwSay_('<span class="ok">' + (gone ? '내려갔습니다 — 이 주소는 「없는 글」로 나옵니다.' : '홈페이지에서 보입니다.') + '</span> ' + a); else hwLive_(stamp, gone, n + 1); }, function(){ hwLive_(stamp, gone, n + 1); }); }, n ? 12000 : 25000);
+  }
+  function hwUnpub_(){
+    nxConfirm_('「' + HW_.p.title + '」을 홈페이지에서 내립니다. 글은 넥스에 그대로 남습니다.', '내리기').then(function(ok){ if (!ok) return; hwBusy_(true, '내리는 중…');
+      callGas('hpost_unpublish', { id: HW_.id }).then(function(x){ hwBusy_(false); if (!x || !x.success){ if (!hwNeedKey_(x)) hwSay_('<span class="bad">' + hpEsc_(hwErr_(x)) + '</span>'); return; } HW_.p = x.post; HW_.at = x.at; hwBtns_(); hwLoad_(); hwLive_('', true, 0); }, function(e){ hwBusy_(false); hwSay_(hpEsc_(e && e.message || e)); }); });
+  }
+  function hwKey_(){
+    nxDialog_({ title: '홈페이지에 올리는 열쇠', message: '깃허브에서 홈페이지 저장소(NETAX)에만 쓸 수 있는 열쇠를 한 번 만들어 넣습니다.\n\n1. 「깃허브 열기」 → 이름 아무거나, 기한 1년\n2. Repository access → Only select repositories → NETAX\n3. Permissions → Contents → Read and write\n4. Generate token → 나온 글자(github_pat_…) 복사 → 「붙여 넣기」', buttons: [
+      { label: '붙여 넣기', value: 'put', className: 'save-btn', primary: true }, { label: '깃허브 열기', value: 'go', className: 'ghost-btn' }, { label: '닫기', value: '', className: 'ghost-btn', isCancel: true }] }).then(function(v){
+      if (v === 'go'){ window.open('https://github.com/settings/personal-access-tokens/new', '_blank', 'noopener'); setTimeout(hwKey_, 300); return; }
+      if (v !== 'put') return;
+      nxPrompt_('복사한 열쇠를 붙여 넣으세요.', '', '홈페이지에 올리는 열쇠').then(function(t){ if (!t || !t.trim()) return; callGas('hpost_key', { token: t.trim() }).then(function(r){ if (r && r.success){ toast('열쇠를 넣었습니다'); hwLoad_(); } else nxAlert_(hwErr_(r)); }); });
+    });
+  }
+  function hwDraft_(){
+    if (!hw_('hwTitle').value.trim()){ toast('무엇에 대한 글인지 제목부터 적어 주세요'); hw_('hwTitle').focus(); return; }
+    if (typeof window.nxAiAskCmd_ !== 'function'){ toast('넥스 창을 찾지 못했습니다'); return; }
+    (hw_('hwBody').value.trim() ? nxConfirm_('본문이 이미 있습니다. 넥스가 이 글을 바탕으로 다시 쓰게 할까요? 지금 글은 바뀝니다.') : Promise.resolve(true)).then(function(ok){ if (!ok) return;
+      hwSave_().then(function(s){ if (!s) return; if (window.nxAiAskCmd_('홈페이지 글 초안을 써 줘. 제목 「' + HW_.p.title + '」, 갈래 ' + (HW_.p.field || '알맞게') + ', 종류 ' + (HW_.p.kind || '알맞게') + '. screen_action hpost_list로 「쓰는법」을 읽고, 근거 조문은 원문을 확인한 뒤, hpost_save(id: ' + HW_.id + ')로 저장하고 hpost_check로 검문까지 봐 줘. 올리지는 마.')) hwSay_('넥스에게 초안을 맡겼습니다 — 끝나면 왼쪽 목록에서 이 글을 다시 누르세요.'); }); });
+  }
+  // ---- 바깥에 올리기 ----
+  function hwOutKey_(){ return hw_('hwOutSel').value; }
+  function hwOutShow_(){
+    if (!HW_.p) return; var k = hwOutKey_(), t = HW_.outs[k]; hw_('hwOutText').value = t || hpShort_(hwForm_(), k); hwOutCnt_();
+    var o = HW_.p.outs || []; hw_('hwOutList').innerHTML = o.length ? '올린 곳: ' + o.map(function(x){ var key = Object.keys(HP_OUTS_).filter(function(i){ return HP_OUTS_[i].name === x.where; })[0] || ''; return (x.url ? '<a href="' + hpEsc_(x.url) + '" target="_blank" rel="noopener">' + hpEsc_(x.where) + '</a>' : hpEsc_(x.where)) + ' ' + hpEsc_(x.date) + ' <button type="button" class="ghost-btn sm" data-hwoff="' + key + '" title="올린 표시 지우기">✕</button>'; }).join(' · ') : '아직 바깥에 올린 곳이 없습니다.';
+  }
+  function hwOutCnt_(){ var n = hw_('hwOutText').value.length, m = HP_OUTS_[hwOutKey_()].max, c = hw_('hwOutCnt'); c.textContent = n.toLocaleString() + '자' + (n > m ? ' — 어림 한도 ' + m.toLocaleString() + '자를 넘음' : ''); c.style.color = n > m ? 'var(--danger,#b3261e)' : ''; }
+  function hwOutKeep_(){ if (!HW_.id) return; var k = hwOutKey_(), t = hw_('hwOutText').value; if (HW_.outs[k] === t) return; HW_.outs[k] = t; callGas('hpost_out_save', { id: HW_.id, where: k, text: t }).then(function(r){ if (!r || !r.success) toast(hwErr_(r)); }); }
+  function hwOutWrite_(){
+    hwSave_().then(function(ok){ if (!ok) return; var id = HW_.id, k = hwOutKey_(); hwBusy_(true, HP_OUTS_[k].name + '에 맞게 다시 쓰는 중…');
+      callGas('hpost_out_write', { id: id, where: k }).then(function(r){ hwBusy_(false); if (HW_.id !== id) return; if (!r || !r.success){ hwSay_('<span class="bad">' + hpEsc_(hwErr_(r)) + '</span>'); return; } HW_.outs[k] = r.text; hwSay_(r.items && r.items.length ? hwItems_(r) : ''); if (hwOutKey_() === k) hwOutShow_(); }, function(e){ hwBusy_(false); hwSay_(hpEsc_(e && e.message || e)); }); });
+  }
+  function hwOutCopy_(){
+    var k = hwOutKey_(), t = hw_('hwOutText').value, bad = hpWords_(Object.assign(hwForm_(), { body: t })).filter(function(x){ return x.lv === '막음' && !/너무 짧음/.test(x.why); });
+    if (bad.length){ hwSay_(hwItems_({ items: bad })); toast('고칠 곳이 있어 복사하지 않았습니다'); return; }
+    if (!hwUp_()) toast('아직 홈페이지에 올리지 않은 글입니다 — 원문 주소가 열리지 않습니다');
+    navigator.clipboard.writeText(t).then(function(){ if (hwUp_()) toast('복사했습니다 — ' + HP_OUTS_[k].name + '에 붙여 넣으세요'); hwOutKeep_(); }, function(){ hw_('hwOutText').select(); document.execCommand('copy'); toast('복사했습니다'); });
+  }
+  function hwOutDone_(){ if (!HW_.id) return; var k = hwOutKey_(); nxPrompt_(HP_OUTS_[k].name + '에 올린 글의 주소(없으면 비워 두고 확인)', '', '올린 곳 적기').then(function(u){ if (u !== null) hwOutMark_(k, u.trim(), false); }); }
+  function hwOutMark_(k, url, off){ callGas('hpost_out_mark', { id: HW_.id, where: k, url: url, off: off ? 1 : 0 }).then(function(r){ if (!r || !r.success){ toast(hwErr_(r)); return; } HW_.p = r.post; HW_.at = r.at; hwOutShow_(); hwLoad_(); }); }
+</script>
+
       <!-- [2026-12-03] 기장대행 › 거래처 — 기장 거래처 대장·법인 장부(서버 Bookkeep.js)
      세무사님 원문: 「사업자에 대한 기장과 조정 등에 대한 서비스는 빠져 있는데, 이 부분도 시스템에 반영하자. 현재 위하고를 이용하고 있다.」
        / 「영리 비영리 등 모든 법인의 설립 및 운영관련 모든 서비스가 포함되어야 한다」 → 「권장대로, 커푸배」
@@ -74203,6 +74607,7 @@ function bizAdjCalc(i) {
         <li><a href="#help-judge">판정</a></li>
         <li><a href="#help-finmerge">💰 금융거래(상속)</a></li>
         <li><a href="#help-reporthub">보고서들</a></li>
+        <li><a href="#help-homepost">홈페이지 글</a></li>
         <li><a href="#help-taxgap">건전세정</a></li>
         <li><a href="#help-bookkeep">기장대행(진행판·거래처·급여·4대보험)</a></li>
         <li><a href="#help-bizcalc">부가세·종합소득세·법인세·종부세 계산</a></li>
@@ -74627,6 +75032,21 @@ function bizAdjCalc(i) {
         <li><b>넥스</b>: 넥스도 같은 엔진으로 계산하고(부가세 biz_vat_calc · 종합소득세 biz_inc_calc · 법인세 biz_corp_calc · 원천세 biz_wht_calc · 연말정산 biz_ye_calc), 진행판 줄을 주면 같은 자리에 저장합니다.</li>
       </ul>
     </section>
+    <!-- [2026-12-23 차례 8] -->
+    <section class="card" id="help-homepost">
+      <h3>홈페이지 글</h3>
+      <p>넥스에서 글을 써서 홈페이지(netax.kr/글/…)에 올리는 화면입니다. 글마다 쪽이 하나씩 생기고, 홈페이지 첫 화면 「최근 글」과 검색에 나옵니다.</p>
+      <ul>
+        <li><b>처음 한 번 — 열쇠 넣기</b>: 왼쪽 「열쇠 넣기」를 누르면 깃허브에서 열쇠를 만드는 차례가 나옵니다. 홈페이지에만 쓰는 열쇠입니다.</li>
+        <li><b>글을 쓰려면</b>: 「새 글」 → 제목·갈래(상속·증여·양도·세무조사·불복·경정·가족법인)·종류(칼럼·문답·소식)·요약·본문 → 「저장」. 「넥스로 초안」을 누르면 제목을 보고 넥스가 초안을 써 둡니다(넥스 비용).</li>
+        <li><b>모양을 보려면</b>: 「미리 보기」 탭 — 홈페이지에 올라갈 모양 그대로입니다.</li>
+        <li><b>올리려면</b>: 「홈페이지에 올리기」. 올리기 전에 고객 이름·전화·주민번호, 양도 전 비과세 자문 약속, 세무사 광고 금지 말, 없는 조문을 검문하고, 걸리면 올라가지 않습니다. 올린 뒤에는 주소에 실제로 나타나는지까지 확인해 알려 드립니다.</li>
+        <li><b>고치거나 내리려면</b>: 글을 열어 고치고 「고친 것 올리기」, 또는 「내리기」. 내려도 글은 넥스에 남습니다. 올린 글의 주소는 바뀌지 않습니다.</li>
+        <li><b>네이버 블로그·스마트플레이스·구글·카카오톡 채널·지식iN에 올리려면</b>: 「바깥에 올리기」 탭에서 곳을 고르고 「이곳에 맞게 다시 쓰기」 → 「복사」 → 그곳에 붙여 넣습니다. 올린 뒤 「올렸음」을 누르면 어디에 올렸는지 남습니다.</li>
+        <li>원본 글은 드라이브 0 NETAX › 콘텐츠 › 홈페이지 글 폴더에 한 편씩 있습니다.</li>
+      </ul>
+    </section>
+
     <section class="card" id="help-taxgap">
       <h3>건전세정</h3>
       <p>세법과 실제가 어긋나 개선을 건의할 만한 사례를 모아 두는 화면입니다.</p>
@@ -77771,7 +78191,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   // ============================================================
   var NXAI_VIEW_LABELS_ = { dashboard: '오늘', booking: '예약·상담', workmanage: '사건 목록', clientmanage: '고객', collections: '수금',
     casehandling: '개요', ledger: '사실(장부)', lawsearch: '법령·서식', docs: '서류', taxcalc: '계산', print: '세액인쇄', taxplan: '절세', reportwriter: '보고서',
-    'memo-text': '메모', 'memo-hand': '메모(손글씨)', reporthub: '보고서들', settings: '설정', manual: '매뉴얼', taxgap: '건전세정', eumchat: '이음챗' };
+    'memo-text': '메모', 'memo-hand': '메모(손글씨)', reporthub: '보고서들', settings: '설정', manual: '매뉴얼', homepost: '홈페이지 글', taxgap: '건전세정', eumchat: '이음챗' };
   // 각 화면의 "그 사건으로 열기" 함수(goTo*_)를 그대로 쓴다 — 화면 버튼이 하는 것과 같은 동작.
   function nxAiOpenJobView_(view, caseId, clientId, then, taxTab){
     var side = nxAiEl_('sideAI');
@@ -78901,7 +79321,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     // [2026.11.15 명령 계획서 2절] 지금 메뉴 이름으로도 — 옛 이름(작업 관리·고객 관리·대시보드…)만 알아들어 "사건 목록 열어"가 넥스로 갔다
     [/사건\s*목록/, 'workmanage'], [/^고객\s*(화면|목록|창)?\s*(열어|열기|보여|띄워|가자|가\s*줘|이동|켜)/, 'clientmanage'], [/예약\s*[·.]?\s*상담|예약\s*(화면|창)/, 'booking'],
     [/오늘\s*(화면|탭|창)/, 'dashboard'], [/고객\s*열람/, 'reportwriter'], [/보고서들/, 'reporthub'], [/사실\s*\(?\s*장부|장부\s*(화면|탭|창)/, 'ledger'],
-    [/절세\s*(화면|탭|창|플랜)/, 'taxplan'], [/건전\s*세정/, 'taxgap'], [/이음\s*챗|고객\s*대화/, 'eumchat'], [/법령\s*[·.]?\s*서식/, 'lawsearch'], [/사건\s*작업|개요\s*(화면|탭|창)/, 'casehandling']
+    [/절세\s*(화면|탭|창|플랜)/, 'taxplan'], [/건전\s*세정/, 'taxgap'], [/홈\s*페이지\s*글/, 'homepost'], [/이음\s*챗|고객\s*대화/, 'eumchat'], [/법령\s*[·.]?\s*서식/, 'lawsearch'], [/사건\s*작업|개요\s*(화면|탭|창)/, 'casehandling']
   ];
   var NXAI_LOCAL_OPEN_RE_ = /(열어|열기|보여|띄워|가자|가\s*줘|이동|켜\s*줘|들어가)/;
   var NXAI_LOCAL_JUDGE_RE_ = /(왜|어떻게|어떤|검토|분석|판단|의견|전략|가능(한|할|해|성)|될까|되나|맞나|맞는지|해석|비교|추천|설명|이유|위험|요약|정리해|작성해|써\s*줘|만들어|고쳐|수정해|얼마|세액은|절세|신고\s*해야)/;
@@ -86813,6 +87233,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     collections: '수금',
     docs: '서류', taxcalc: '계산', print: '세액인쇄', taxplan: '절세', reportwriter: '보고서',
     'memo-text': '메모', 'memo-hand': '메모(손글씨)', reporthub: '보고서들', settings: '설정', manual: '매뉴얼',
+    homepost: '홈페이지 글', // [2026-12-23]
     taxgap: '건전세정', // [2026.11.12] 요청 R2611040743
     bookkeep: '기장대행', 'bookkeep-board': '기장대행 진행판', 'bookkeep-pay': '기장대행 급여·4대보험', // [2026-12-08] 메뉴 묶음 「기장대행」(진행판·거래처·급여·4대보험)
     bizcalc: '세액계산', // [2026-12-03 B 부가세] 부가가치세 일반·간이
@@ -87278,6 +87699,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       if (name === 'taxplan' && typeof initTaxPlan === 'function') initTaxPlan(); // [2026.10.21] 💡 절세플랜(taxplan.html) — 서버 호출 없음
       if (name === 'reportwriter' && typeof initReportWriter === 'function') initReportWriter();
       if (name === 'settings' && typeof initSettings === 'function') initSettings();
+      if (name === 'homepost' && typeof initHomePost === 'function') initHomePost(); // [2026-12-23] 홈페이지 글(homepost.html)
       if (name === 'taxgap' && typeof initTaxGap === 'function') initTaxGap(); // [2026.11.12] 🧾 건전세정(taxgap.html)
       if (name === 'bizcalc' && typeof initBizcalc === 'function') initBizcalc(); // [2026-12-03 B 부가세] 부가세·종소·법인·종부·원천·연말 계산기(bizcalc.html)
       if (name === 'bookkeep' && typeof initBookkeep === 'function') initBookkeep(); // [2026-12-03] 기장대행 › 거래처(bookkeep.html)
@@ -88401,6 +88823,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     collections: 'help-collections',
     docs: 'help-docs', taxcalc: 'help-taxcalc', taxplan: 'help-taxplan', reportwriter: 'help-reportwriter',
     'memo-text': 'help-memo-text', 'memo-hand': 'help-memo-text', settings: 'help-settings', reporthub: 'help-reporthub', ai: 'help-aisidebar', manual: 'help-toc',
+    homepost: 'help-homepost', // [2026-12-23]
     taxgap: 'help-taxgap', // [2026.11.27] 건전세정 화면 ❓가 갈 곳이 없던 것
     bookkeep: 'help-bookkeep', // [2026-12-03]
     bizcalc: 'help-bizcalc', // [2026-12-03 B 부가세]
@@ -88569,7 +88992,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     var INIT_BY_VIEW_ = { booking: 'initBooking', workmanage: 'initWorkManage', casehandling: 'initCaseHandling', lawsearch: 'initLawSearch',
       clientmanage: 'initClientManage', collections: 'initCollections', docs: 'initDocs', 'memo-text': 'initMemoText', // [2026.11.14] 손글씨(initMemoHand)는 「메모」 창 안의 탭이라 따로 화면 틀이 없음
 
-      reporthub: 'initReportHub', taxcalc: 'initTaxCalc', print: 'initPrintHub', reportwriter: 'initReportWriter',
+      reporthub: 'initReportHub', homepost: 'initHomePost', taxcalc: 'initTaxCalc', print: 'initPrintHub', reportwriter: 'initReportWriter',
       settings: 'initSettings', dashboard: 'initDashboard' };
     // 화면 안의 핵심 기능(버튼이 부르는 함수) — 이름이 바뀌거나 빠지면 버튼이 조용히 먹통이 된다
     var CORE_FNS_ = ['callGas', 'showView', 'goToView_', 'nxLogBug_', 'runAiAutoFillTransferBulk', 
