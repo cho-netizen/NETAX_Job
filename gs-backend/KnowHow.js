@@ -869,6 +869,18 @@ function knhItemDates_(text) {
   }
   return Object.keys(out).sort();
 }
+// [2026-12-23] 「본문 날짜 지남」용 날짜 — 법령 기한은 "2026.12.31."·"2026년 12월 31일"로, 확인·결정 기록은 "2026-11-12 원문 대조"·"(2026-12-04 — …)"처럼
+//  하이픈 꼴로 적는 지침 버릇을 따라, 하이픈 날짜 뒤에 기간 말(이전·이후·까지·부터·전·후)이 없으면 기록 날짜로 보고 뺀다(설정 탭 「본문 날짜 지남」 40 중 39가 기록 날짜였음).
+function knhDeadlineDates_(text) {
+  var out = {}, re = /(20\d\d)\s*[.\-년]\s*(\d{1,2})\s*[.\-월]\s*(\d{1,2})(?!\d)/g, m, t = String(text || '');
+  while ((m = re.exec(t))) {
+    var mo = +m[2], d = +m[3];
+    if (mo < 1 || mo > 12 || d < 1 || d > 31) continue;
+    if (/^20\d\d-\d{1,2}-\d{1,2}$/.test(m[0]) && !/^\s*(이전|이후|까지|부터|전|후)/.test(t.slice(m.index + m[0].length, m.index + m[0].length + 6))) continue;
+    out[m[1] + '-' + (mo < 10 ? '0' : '') + mo + '-' + (d < 10 ? '0' : '') + d] = 1;
+  }
+  return Object.keys(out).sort();
+}
 // 아이템 근거 줄의 조문 → '소득세법시행령|167의3' 같은 키(법령 개정 감시 knhLawChanges_와 같은 꼴).
 // 아이템은 "소득세법 §104⑦, §95②, 시행령 §167의3①"처럼 법 이름을 한 번만 쓰므로 앞 법 이름을 이어 받는다.
 var KNH_LAW_ABBR_ = { '소득세법': '소득세법', '소득법': '소득세법', '소법': '소득세법', '상속세및증여세법': '상속세및증여세법', '상증법': '상속세및증여세법', '상증세법': '상속세및증여세법',
@@ -915,7 +927,7 @@ function knhDocFacts_(src, modified, cites) {
   var own = String(m['기준일'] || '').match(/(20\d\d)\D{1,3}(\d{1,2})\D{1,3}(\d{1,2})/);
   var mod = String(modified || '').match(/(20\d\d)\D(\d{2})\D(\d{2})/);
   var base = own ? own[1] + '-' + ('0' + own[2]).slice(-2) + '-' + ('0' + own[3]).slice(-2) : made ? made[1] + '-' + made[2] + '-' + made[3] : mod ? mod[1] + '-' + mod[2] + '-' + mod[3] : '';
-  var bodyDates = knhItemDates_(body.join('\n'));
+  var bodyDates = knhDeadlineDates_(body.join('\n'));
   return {
     기준일: base,
     변동: knhItemVolatile_(body.join('\n'), bodyDates, base),
@@ -1255,6 +1267,7 @@ function knhTplStampDesc_(copyFile, tplFile) {
 //  ④ 항목이 파일을 안 적었으면 💡 절(절세 아이템 작업의 판단 대기) 항목만 아이템 전체에서 찾는다 — 다른 절은 엔진·서식 결정이라 아이템 표시와 짝이 아니다
 //     (작성기준: "확인조치사항 항목에는 그 아이템 파일 이름을 적는다". 파일을 안 적은 💡 항목 수도 따로 보인다).
 var KNH_CLS_FILE_ = '분류점검_최신.json';
+var KNH_CLS_TEXT_ = '분류점검_글기억.json'; // [2026-12-23 B3] 아이템 글 기억(수정 시각이 같으면 다시 안 읽음)
 var KNH_CLS_SEMOK_ = ['양도', '증여', '상속', '공통'];
 var KNH_CLS_STOP_ = ('확인 필요 판단 대기 엔진 아이템 적용 경우 여부 결정 예규 해석 문언 지금 보임 보인다 보이므로 건 때 등 및 또는 기준 계산 원문 근거 세무사님 표시 그대로 나란히 적음 '
   + '고침 고치지 고칠 후보 검토대상 확인됨 결론 맞아 맞는가 맞는지 있음 없음 없이 않음 되는 된다 한다 하는 했다 위해 대한 관련 따라 따른 이후 이전 같은 다른 '
@@ -1365,15 +1378,23 @@ function knhClsNightly_(opts) {
     var followText = followupReadText_(ff);
     var root = knhIdxRoots_().filter(function (r) { return r.key === '절세'; })[0];
     if (!root) throw new Error('절세 아이템 폴더(업무관리자\\절세)를 찾지 못했습니다.');
-    var files = [], unread = 0;
-    var readF = function (f) { try { return f.getBlob().getDataAsString('UTF-8').replace(/^﻿/, ''); } catch (e) { return null; } };
+    var files = [], unread = 0, unreadTime = 0, unreadList = [], lastErr = '';
+    // [2026-12-23 설정 탭 일소 B3] 아이템 194개를 날마다 30초 안에 다 읽으려다 149개를 못 읽었다(한 파일 약 0.5초 — 시간 모자람).
+    //  읽은 글을 수정 시각과 함께 기억 파일(KNH_CLS_TEXT_)에 두고, 바뀐 파일만 새로 읽는다. 못 읽은 파일은 까닭(시간·읽기 오류)과 함께 남긴다.
+    var mem = knhReadJson_(KNH_CLS_TEXT_, null), memF = (mem && mem.v === 1 && mem.files) || {}, memNew = {}, memRead = 0;
+    var readF = function (f) { try { return f.getBlob().getDataAsString('UTF-8').replace(/^﻿/, ''); } catch (e) { lastErr = String(e && e.message || e).slice(0, 80); return null; } };
     var addDir = function (d, semok) {
       var it = d.getFiles();
       while (it.hasNext()) {
         var f = it.next(), n = f.getName();
         if (!knhIdxIsItem_(n) || f.isTrashed()) continue;
-        var text = Date.now() > deadline ? null : readF(f);
-        if (text == null) { unread++; continue; }
+        var id = f.getId(), mod = ''; try { mod = knhIdxMod_(f.getLastUpdated()); } catch (e) { }
+        var text = null, why = '';
+        if (memF[id] && mod && memF[id].m === mod && typeof memF[id].t === 'string') text = memF[id].t;
+        else if (Date.now() > deadline) why = '시간 모자람';
+        else { lastErr = ''; text = readF(f); if (text == null) why = '읽기 오류' + (lastErr ? ': ' + lastErr : ''); else memRead++; }
+        if (text == null) { unread++; if (why === '시간 모자람') unreadTime++; if (unreadList.length < 30) unreadList.push({ 파일: semok + '/' + n, 까닭: why }); if (memF[id]) memNew[id] = memF[id]; continue; }
+        if (mod) memNew[id] = { m: mod, t: text };
         var num = (n.match(/^(\d{1,3})[\s._-]/) || [])[1];
         files.push({ key: num ? semok + ' ' + ('0' + (+num)).slice(-2) : semok + '/' + n, kind: '절세', name: n, id: f.getId(), text: text });
       }
@@ -1390,7 +1411,12 @@ function knhClsNightly_(opts) {
         if (gt != null) files.push({ key: '지침/' + gn, kind: '지침', name: gn, id: g.getId(), text: gt });
       }
     }
-    if (unread) res.warn.push('시간이 모자라거나 읽기 오류로 아이템 ' + unread + '개를 못 읽음 — 그 파일은 이번 검사에서 빠짐(다음 밤에 다시)');
+    if (memRead) { try { knhWriteJson_(KNH_CLS_TEXT_, { v: 1, at: knhNow_(), files: memNew }); } catch (e) { res.warn.push('읽은 글 기억 쓰기 실패: ' + String(e && e.message || e).slice(0, 80)); } }
+    res.새로읽음 = memRead; res.못읽음 = unreadList;
+    if (unread) {
+      var nTime = unreadTime;
+      res.warn.push('아이템 ' + unread + '개를 못 읽음(시간 모자람 ' + nTime + (unread - nTime ? ' · 읽기 오류 ' + (unread - nTime) : '') + (unread > 30 ? ', 앞 30개 까닭은 못읽음 칸' : '') + ') — 읽은 글은 기억해 두어 다음 밤엔 남은 것만 읽음');
+    }
     var r = knhClsCheck_({ followText: followText, files: files });
     res = Object.assign(res, r, { ran: true, 확인조치파일: ff.getName(), 확인조치fileId: ff.getId() });
   } catch (e) { res.ran = false; res.reason = String(e && e.message || e); }

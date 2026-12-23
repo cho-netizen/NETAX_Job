@@ -63,7 +63,11 @@
           list_all_reports: function(payload){ return !(payload && payload.forceRebuild); } } } // 다시 만들기는 목록 파일을 고쳐 써서 job 서버로
     ];
     window.NX_LIGHT_URL_ = SIDE_SERVERS[0].url; // [2026-12-01] 이음챗 화면이 관리 서버를 바로 부른다(새 글 기다려 받기는 20초 넘게 걸려 아래 길의 12초 끊기를 못 씀 — eumchat.html ecLight_)
-    var SIDE_TIMEOUT_MS = 12000, SHADOW_CHECK = true;
+    // [2026-12-23 설정 탭 일소 B7] 오류 기록 59줄이 모두 12초 끊기(signal is aborted)였다 — 대시보드를 열 때 요청 여럿이 한꺼번에 몰리면
+    //  작은 서버도 12초를 넘기고, 끊은 뒤 같은 요청을 job 서버에 처음부터 다시 물어 시간이 두 번 들었다(12초 + job 8~11초).
+    //  이제 끊지 않고 SIDE_HEDGE_MS가 지나면 job 서버에도 같이 물어 먼저 온 답을 쓴다(조회라 두 번 물어도 안전). 늦음은 고장이 아니므로
+    //  그 서버를 끄지 않고 오류 기록에도 남기지 않는다. 작은 서버가 정말 오류를 내면 예전처럼 job 서버로 넘기고 기록한다.
+    var SIDE_TIMEOUT_MS = 60000, SIDE_HEDGE_MS = 9000, SHADOW_CHECK = true;
     SIDE_SERVERS.forEach(function(sv){ sv.off = false; sv.fails = 0; sv.shadowDone = {}; });
     function sideLog(sv, message, detail){
       try { console.warn('[' + sv.name + '] ' + message); } catch (e) {}
@@ -143,13 +147,20 @@
         var sv = sideServerFor(fnName, args);
         if (sv){
           var item = { fn: fnName, args: args, resolve: resolve, reject: reject };
-          viaSide(sv, item).then(function(r){ sv.fails = 0; resolve(r); shadowCheck(sv, item, r); }, function(err){
+          var done = false, jobAsked = false, hedge = null;
+          var win = function(fn, v){ if (done) return; done = true; clearTimeout(hedge); fn(v); };
+          var askJob = function(){ if (jobAsked || done) return; jobAsked = true; send([{ fn: fnName, args: args, resolve: function(v){ win(resolve, v); }, reject: function(e){ win(reject, e); } }]); };
+          hedge = setTimeout(function(){ if (!done) { sv.slow = (sv.slow || 0) + 1; askJob(); } }, SIDE_HEDGE_MS);
+          viaSide(sv, item).then(function(r){ sv.fails = 0; if (!done) { win(resolve, r); shadowCheck(sv, item, r); } }, function(err){
+            clearTimeout(hedge);
+            if (done) return; // job 서버가 먼저 답함 — 작은 서버가 늦은 것은 고장으로 세지 않는다
             // [2026-11-13] 「__fallback」 = 고장이 아니라 쓸 일이 있어 job 서버로 넘김(옛 기록 옮기기 등) — 실패로 세지 않고 조용히 job 서버로
-            if (err && /^__fallback/.test(String(err.message || ''))) { send([item]); return; }
+            if (err && /^__fallback/.test(String(err.message || ''))) { askJob(); return; }
+            if (jobAsked) return; // 늦어서 job 서버에도 물어 둔 것 — 그 답을 기다린다
             // 두 번 연달아 실패하면 이 화면에서는 그 서버를 끈다(설치 전·장애 중에 매번 헛걸음하지 않게)
             if (++sv.fails >= 2) sv.off = true;
             sideLog(sv, args[0] + ' 실패 → job 서버로', err && err.message);
-            send([item]);
+            askJob();
           });
           return;
         }
