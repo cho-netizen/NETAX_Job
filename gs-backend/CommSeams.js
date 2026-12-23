@@ -437,6 +437,11 @@ function commSeamList_() {
       try { const r = UrlFetchApp.fetch(cfg.url + '/health', { method: 'get', muteHttpExceptions: true }); if (r.getResponseCode() !== 200) return '넥스 대화 서비스 HTTP ' + r.getResponseCode(); const j = JSON.parse(r.getContentText()); if (j && j.use) nxTalk_useAdd_('talk', j.use); if (!j || !j.ok) return '넥스 대화 서비스 답 이상'; } catch (e) { return '넥스 대화 서비스에 닿지 못함: ' + String(e && e.message || e).slice(0, 80); }
       return '';
     } },
+    // [2026-12-24] 세무사님 「근본적인 개선책을 마련하라」 → 「권커푸배」 — 사건·고객 목록 사본
+    { 길: '빠른 자리(저장·1분 틱 → 출입증 서버 /mirput → 화면이 /mir로 목록을 바로 받음, 끊기면 예전 길)', fn: function () {
+      if (typeof fmSeam_ !== 'function') return 'FastMirror.js가 이 판에 없음(clasp push 필요)';
+      try { return fmSeam_(); } catch (e) { return '빠른 자리에 닿지 못함: ' + String(e && e.message || e).slice(0, 80); }
+    } },
     // [2026-12-02 파이어베이스 지킴이] 세무사님 「권장대로 만들고 커푸배」 — 출입증 서버가 구글 사용량 기록으로 오늘 몫을 재고 90%면 스위치(ctl/fb)를 끔, 1분 틱이 10분마다 받아 적음
     { 길: '이음챗 파이어베이스 무료 몫 지킴이(1분 틱 10분마다 → 출입증 서버 /fsuse → 구글 사용량 기록 → 90%면 ctl/fb 끔 → 화면 지금 길)', fn: function () {
       if (typeof eumFs_tick_ !== 'function' || typeof eumFs_uwItem_ !== 'function') return 'NexTalk.js 파이어베이스 지킴이 함수가 이 판에 없음(clasp push 필요)';

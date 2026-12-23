@@ -17,7 +17,7 @@ function col(path) {
 }
 module.exports = {
   initializeApp: function () {},
-  firestore: function () { return { collection: col, batch: function () { const del = []; return { delete: function (ref) { if (ref && ref._p) del.push(ref._p); }, commit: async function () { del.forEach(function (p) { delete store[p]; if (process.env.FAKE_LOG) console.log('FAKEDEL ' + p); }); } }; } }; },
+  firestore: function () { return { runTransaction: async function (fn) { return fn({ get: function (r) { return r.get(); }, set: function (r, v) { r.set(v); } }); }, collection: col, batch: function () { const del = []; return { delete: function (ref) { if (ref && ref._p) del.push(ref._p); }, commit: async function () { del.forEach(function (p) { delete store[p]; if (process.env.FAKE_LOG) console.log('FAKEDEL ' + p); }); } }; } }; },
   auth: function () { return { createCustomToken: async function (uid) { return 'FAKE-CT-' + uid; } }; },
   _store: store
 };

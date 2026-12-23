@@ -31,7 +31,7 @@ http.createServer((req, res) => { // 가짜 관리 서버(gs-light)
 
 const child = cp.spawn(process.execPath, [path.join(__dirname, process.env.SRV||'server.js')], { env: Object.assign({}, process.env, {
   PORT: String(P), FAKE_FS: '1', FAKE_GTOKEN: 'G', MON_URL: 'http://localhost:' + PM + '/v3/projects/netax-job/timeSeries',
-  LIGHT_URL: 'http://localhost:' + PL + '/', FS_CACHE_MS: '0', FAKE_LOG: '1' }), stdio: ['ignore', 'pipe', 'inherit'] });
+  LIGHT_URL: 'http://localhost:' + PL + '/', FS_CACHE_MS: '0', FAKE_LOG: '1', FAKE_IDTOKEN: 'IDT', MIR_EMAILS: 'x@example.com', MIR_HEAD_MS: '0', ALLOW_LOCAL: '1' }), stdio: ['ignore', 'pipe', 'inherit'] });
 let out = ''; child.stdout.on('data', d => out += d);
 process.on('exit', () => child.kill());
 
@@ -89,6 +89,30 @@ const C = { kind: 'c', token: 'x'.repeat(50) }, T = { kind: 't', s: 'y'.repeat(2
   d = await tok({ kind: 'drop', s: 'bad'.repeat(5), pid: 'r123abc', ids: ['mabcdefgh12'] }); ok(d.ok === false, '세무사님 표가 아니면 거절');
   d = await tok({ kind: 'drop', s: 'y'.repeat(20), pid: '../x', ids: ['mabcdefgh12'] }); ok(d.ok === false, '방 번호가 이상하면 거절');
   d = await tok({ kind: 'drop', s: 'y'.repeat(20), pid: 'r123abc', ids: [] }); ok(d.ok === false, '지울 번호 없으면 거절');
+  // 9. [2026-12-24] 빠른 자리 — 넣기(구글 신분 토큰)·읽기(로그인 표)·판 번호·겹친 저장·끄기·모두 로그아웃
+  const O = 'https://job.netax.kr', mput = (b, h) => fetch('http://localhost:' + P + '/mirput', { method: 'POST', headers: Object.assign({ Authorization: 'Bearer IDT' }, h || {}), body: JSON.stringify(b) }).then(async r => Object.assign({ http: r.status }, await r.json()));
+  const mir = (s, v, o) => fetch('http://localhost:' + P + '/mir', { method: 'POST', headers: { Origin: o === undefined ? O : o }, body: JSON.stringify({ s: s, v: v }) }).then(async r => Object.assign({ http: r.status }, await r.json()));
+  const S = (Date.now() + 11 * 3600000) + '.' + 'a'.repeat(64);
+  const row = (id, x) => Object.assign({ id: id, 고객명: '가나' + id, 사건명: '사건' + id, 상태: '진행', 수정일: '2026-12-24T01:00:00.000Z', _h: 'h' + id }, x || {});
+  ok((await mput({ op: 'beat' }, { Authorization: 'Bearer NO' })).http === 403, '틀린 신분 토큰 거절');
+  ok((await mput({ op: 'beat' }, { Origin: O })).http === 403, '브라우저에서 넣기 거절');
+  ok((await mir(S)).stale === 1, '사본이 없으면 지금 길로');
+  let m = await mput({ op: 'full', list: 'cases', readAt: Date.now(), rows: [row('1', { 사건개요: '비밀 내용', 납세자: '900101-' + '1234567', 고객ID: 'cl_1734561890123' }), row('2')] });
+  ok(m.ok && m.n === 2 && m.diff.add === 2, '전부 넣기 ' + JSON.stringify(m));
+  ok(!/비밀 내용|1234567/.test(out), '목록 밖의 칸·주민번호 모양은 저장하지 않음');
+  let q = await mir(S, {}); ok(q.ok && q.lists.cases.rows.length === 2 && !q.lists.cases.rows[0]._h && q.lists.cases.rows[0].고객ID === 'cl_1734561890123' && !q.lists.clients, '화면이 받음');
+  const v1 = q.lists.cases.ver; q = await mir(S, { cases: v1 }); ok(q.lists.cases.same === 1 && !q.lists.cases.rows, '판이 같으면 본문 없음');
+  ok((await mir('9'.repeat(30))).auth === false && (await mir((Date.now() - 1000) + '.' + 'a'.repeat(64))).auth === false, '이상한 표·지난 표 거절');
+  ok((await mir(S, {}, 'https://netax.kr')).http === 403 && (await mir(S, {}, 'https://evil.example')).http === 403, '넥스 화면 말고는 거절');
+  const readAt = Date.now() - 50; m = await mput({ op: 'rows', list: 'cases', rows: [row('2', { 상태: '완료' }), row('3')], del: ['1'] });
+  ok(m.n === 2 && m.ver > v1, '바뀐 줄만 넣기 ' + JSON.stringify(m));
+  m = await mput({ op: 'full', list: 'cases', readAt: readAt, rows: [row('1'), row('2')] }); // 저장 전에 읽기 시작한 전부 맞대기
+  q = await mir(S, {}); ok(m.n === 2 && q.lists.cases.rows.find(r => r.id === '2').상태 === '완료' && q.lists.cases.rows.find(r => r.id === '3') && !q.lists.cases.rows.find(r => r.id === '1'), '늦게 온 옛 목록이 방금 저장을 덮지 않음 ' + JSON.stringify(m));
+  const v2 = q.lists.cases.ver; await new Promise(r => setTimeout(r, 5));
+  m = await mput({ op: 'full', list: 'cases', readAt: Date.now() + 1, rows: [row('2', { 상태: '완료' }), row('3')] }); ok(m.ver === v2 && m.diff.chg === 0, '같은 내용이면 판 그대로 ' + JSON.stringify(m));
+  m = await mput({ op: 'full', list: 'cases', readAt: Date.now() + 1, rows: [row('2', { 상태: '완료', _h: 'z' }), row('3')] }); ok(m.ver > v2 && m.diff.chg === 0, '무거운 칸만 바뀌어도 판은 오름');
+  await mput({ op: 'beat', off: true }); ok((await mir(S)).stale === 1, '끄는 스위치'); await mput({ op: 'beat', off: false }); ok((await mir(S)).ok === true, '다시 켬');
+  await mput({ op: 'beat', revokeAt: Date.now() }); ok((await mir(S)).auth === false, '모두 로그아웃 뒤 옛 표 거절');
   console.log(fail ? '실패 ' + fail + ' · 통과 ' + pass : '모두 통과 ' + pass);
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.log('시험 오류', e); process.exit(1); });

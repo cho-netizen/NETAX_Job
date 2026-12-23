@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-23 23:01 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-23 23:36 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -86530,10 +86530,86 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     if (!c){ c = document.createElement('div'); c.id = 'nxFreshChip'; c.style.cssText = 'position:fixed; left:8px; bottom:8px; z-index:9000; padding:3px 9px; border-radius:11px; font-size:11.5px; background:rgba(40,40,40,.78); color:#fff; pointer-events:none;'; document.body.appendChild(c); }
     c.textContent = nxSharedBusy_ ? '⏳ 지난 값으로 먼저 보이는 중 — 새로 받는 중' : '⚠ 새 값을 받지 못해 지난 값을 보이는 중';
   }
+  // [2026-12-24] 빠른 자리 — 세무사님 「근본적인 개선책을 마련하라」 → 「권커푸배」(속도_근본개선_계획서 1단계).
+  //  사건·고객 목록에 보이는 칸의 사본(cloudrun-eum/mirror.js, 넣는 쪽 gs-backend/FastMirror.js)을 켜자마자·20초마다 묻는다(0.1~0.2초, 안 바뀌었으면 「같음」 한마디).
+  //   · 바뀐 줄은 들고 있는 목록 위에 그 칸만 덮는다. 사본에 없는 무거운 칸(사건개요·작업일지 등)은 손대지 않는다 — 빈칸이 저장돼 지워지는 일이 없게.
+  //   · 사본이 「마지막으로 전부 받은 뒤 그대로」라고 하면 5초 걸리는 목록을 다시 받지 않는다(예전엔 1분마다 다시 받음). 새 사건·지운 사건이 있으면 뒤에서 한 번 전부 받는다.
+  //   · 사본이 없거나 멈추거나 꺼지면 아무것도 하지 않는다 = 예전 길 그대로.
+  window.NX_MIR_URL_ = window.NX_MIR_URL_ || 'https://netax-eum-token-721297467805.asia-northeast3.run.app';
+  var nxMir_ = { ver: {}, rows: {}, rowsAt: {}, full: {}, okAt: 0, firstAt: 0, busy: false, w: 0, fail: 0, pauseUntil: 0, badTok: '' };
+  var NX_MIR_ACTION_ = { cases: 'work_get_cases', clients: 'client_get_clients' }, NX_MIR_FULL_MAX_MS_ = 600000;
+  function nxMirTok_(){ try { return sessionStorage.getItem('nxManageSessionToken') || ''; } catch (e) { return ''; } }
+  function nxMirPull_(){
+    var tok = nxMirTok_(), t0 = Date.now(), w0 = nxMir_.w;
+    if (!tok || tok === nxMir_.badTok || nxMir_.busy || document.hidden || t0 < nxMir_.pauseUntil) return;
+    nxMir_.busy = true;
+    var ac = typeof AbortController === 'function' ? new AbortController() : null, tm = setTimeout(function(){ if (ac) ac.abort(); }, 8000);
+    fetch(window.NX_MIR_URL_ + '/mir', { method: 'POST', body: JSON.stringify({ s: tok, v: nxMir_.ver }), signal: ac ? ac.signal : undefined }).then(function(r){ return r.json(); }).then(function(j){
+      if (j && j.auth === false) nxMir_.badTok = tok;
+      if (!j || !j.ok) throw new Error('쉼');
+      nxMir_.fail = 0;
+      if (nxMir_.w !== w0) return; // 묻는 사이 저장이 오감 — 저장 전 줄일 수 있어 버리고 다음에 다시
+      if (!nxMir_.firstAt) nxMir_.firstAt = Date.now();
+      nxMir_.okAt = Date.now();
+      Object.keys(j.lists || {}).forEach(function(list){
+        var l = j.lists[list]; if (!NX_MIR_ACTION_[list]) return;
+        nxMir_.ver[list] = l.ver;
+        if (l.rows){ nxMir_.rows[list] = l.rows; nxMir_.rowsAt[list] = Date.now(); nxMirApply_(list); }
+      });
+    }).catch(function(){ nxMir_.fail++; nxMir_.okAt = 0; if (nxMir_.fail >= 3) nxMir_.pauseUntil = Date.now() + 120000; })
+      .then(function(){ clearTimeout(tm); nxMir_.busy = false; });
+  }
+  // 들고 있는 줄에 사본의 칸만 덮기 — 돌려주는 값: 바뀐 줄 번호들, ids = 줄이 늘거나 줄었나
+  function nxMirMerge_(list, arr, rows){
+    var by = {}, out = { changed: [], ids: false }, seen = 0;
+    arr.forEach(function(o){ if (o && o.id != null) by[String(o.id)] = o; });
+    rows.forEach(function(r){
+      var o = by[String(r.id)]; if (!o){ out.ids = true; return; }
+      seen++;
+      if (list === 'cases' && r.수정일 && NX_CASE_STAMP_[r.id] && new Date(r.수정일).getTime() < new Date(NX_CASE_STAMP_[r.id]).getTime()) return; // 이 화면이 더 새것을 앎
+      var hit = false;
+      Object.keys(r).forEach(function(k){
+        if (k === 'id') return; var a = o[k] == null ? '' : o[k], b = r[k];
+        if (String(a) === String(b) || typeof a === 'object' || String(b).length >= 200 || (b === '' && /\d{6}\s*-?\s*[1-8][\d*]{6}/.test(String(a)))) return;
+        o[k] = b; hit = true;
+      });
+      if (hit) out.changed.push(String(r.id));
+    });
+    if (seen !== Object.keys(by).length) out.ids = true;
+    return out;
+  }
+  function nxMirApply_(list){
+    var action = NX_MIR_ACTION_[list], hit = callGasShared_[action]; if (!hit) return; // 아직 아무 화면도 목록을 안 씀 — 처음 열 때 덮는다
+    hit.promise.then(function(res){
+      if (callGasShared_[action] !== hit || !res || !Array.isArray(res[list])) return;
+      var m = nxMirMerge_(list, res[list], nxMir_.rows[list] || []);
+      if (m.changed.length){
+        nxOverlayPending_(action, res); // 아직 서버에 닿지 않은 내 저장은 그 위에 다시
+        var d = { changed: {}, added: [], removed: {}, n: m.changed.length };
+        res[list].forEach(function(r){ if (r && m.changed.indexOf(String(r.id)) !== -1) d.changed[String(r.id)] = r; });
+        nxListsSync_(list, d);
+      }
+      if (m.ids && nxOutboxRead_().length === 0) nxSharedRefresh_(action, hit);
+    }).catch(function(){});
+  }
+  function nxMirMark_(action){ var l = CALLGAS_SHARED_READS_[action]; return { list: l, at: Date.now(), ver: nxMir_.ver[l] }; }
+  // 전부 받기가 끝남 — 받는 사이 사본이 더 새것을 알려 줬으면 덮고, 시작할 때의 판을 적어 둔다(처음 켤 때는 사본 답이 1.5초 안에 왔으면 그 판 — 서버는 여는 데만 그보다 오래 걸린다)
+  function nxMirFullDone_(mark, res){
+    if (mark.ver === undefined && nxMir_.firstAt && nxMir_.firstAt - mark.at < 1500 && nxMir_.rowsAt[mark.list] - nxMir_.firstAt < 50) mark.ver = nxMir_.ver[mark.list];
+    nxMir_.full[mark.list] = mark;
+    if (nxMir_.rowsAt[mark.list] > mark.at && res && Array.isArray(res[mark.list])) nxMirMerge_(mark.list, res[mark.list], nxMir_.rows[mark.list]);
+  }
+  function nxMirSame_(action){
+    var f = nxMir_.full[CALLGAS_SHARED_READS_[action]];
+    return !!(f && f.ver !== undefined && f.ver === nxMir_.ver[f.list] && Date.now() - nxMir_.okAt < 45000 && Date.now() - f.at < NX_MIR_FULL_MAX_MS_);
+  }
+  setInterval(function(){ if (Date.now() - (window.nxLastInputAt_ || 0) < 600000) nxMirPull_(); }, 20000); // 10분 손대지 않으시면 쉼
+  document.addEventListener('visibilitychange', function(){ if (!document.hidden) nxMirPull_(); });
   function nxSharedFromServer_(action){
-    var listKey = CALLGAS_SHARED_READS_[action];
+    var listKey = CALLGAS_SHARED_READS_[action], mirMark = nxMirMark_(action); nxMirPull_();
     return callGasRaw_(action, {}).then(function(res){
       if (!res || !Array.isArray(res[listKey])) throw new Error('목록을 받지 못했습니다(서버 응답 이상) — 잠시 후 다시 시도하세요.');
+      nxMirFullDone_(mirMark, res);
       window.nxListStore_.set(action, res);
       if (action === 'work_get_cases') nxWait_.cases = res.cases; // [2026.11.03] 기다리는 동안 볼 것(마감 임박) — 받아 둔 목록만 씀
       return nxOverlayPending_(action, res);
@@ -86545,6 +86621,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     if (nxSharedSeen_[action] || !tok) hit.promise = nxSharedFromServer_(action); // 로그인 전엔 기기 사본을 꺼내지 않는다
     else hit.promise = window.nxListStore_.get(action).then(function(old){
       if (!old || !old.r || !Array.isArray(old.r[listKey]) || Date.now() - (old.t || 0) > NX_LIST_DEVICE_MAX_AGE_MS_) return nxSharedFromServer_(action);
+      if (nxMir_.rows[listKey]) nxMirMerge_(listKey, old.r[listKey], nxMir_.rows[listKey]); // 기기 사본 위에 빠른 자리의 새 칸
       if (action === 'work_get_cases') nxWait_.cases = old.r.cases;
       nxSharedRefresh_(action, hit);
       return nxOverlayPending_(action, old.r);
@@ -86557,9 +86634,10 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   function nxSharedRefresh_(action, hit){
     if (hit.refreshing) return;
     hit.refreshing = true; nxSharedBusy_++; nxSharedChip_();
-    var listKey = CALLGAS_SHARED_READS_[action];
+    var listKey = CALLGAS_SHARED_READS_[action], mirMark = nxMirMark_(action); nxMirPull_();
     callGasRaw_(action, { _bg: 1 }).then(function(res){
       if (!res || !Array.isArray(res[listKey])) throw new Error('목록 응답 이상');
+      nxMirFullDone_(mirMark, res);
       window.nxListStore_.set(action, res);
       if (action === 'work_get_cases') nxWait_.cases = res.cases;
       nxOverlayPending_(action, res);
@@ -86619,7 +86697,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     if (CALLGAS_SHARED_READS_[action] && isPlain){
       var hit = callGasShared_[action];
       if (!hit) hit = nxSharedOpen_(action);
-      else if (Date.now() - hit.at > CALLGAS_SHARED_TTL_MS_) nxSharedRefresh_(action, hit);
+      else if (Date.now() - hit.at > CALLGAS_SHARED_TTL_MS_){ if (nxMirSame_(action)) hit.at = Date.now(); else nxSharedRefresh_(action, hit); }
       return hit.promise.then(function(res){ return JSON.parse(JSON.stringify(res)); });
     }
     // [2026-12-02] 기기 사본에서 온 「가린 주민번호」(900101-1******)가 저장에 섞이면 보내지 않는다 — 새 값으로 바뀐 화면에서 다시 저장하게
@@ -87144,7 +87222,12 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     // [2026-12-01] _bg = 화면이 혼자 부르는 뒤 일(이음챗 새 글 확인·마무리 등) — 세무사님 「이음챗이 열려있을때 아무 채팅도 하지 않는데 진행중 표시가 계속」:
     //  이음챗 화면이 20초마다 새 글을 job 서버(한 번에 5~10초)에 물으면서 위 진행 막대를 켜, 막대가 거의 늘 켜져 있었다. 뒤 일은 막대·기다림 띠·단추 막기를 하지 않는다
     var nxQuiet = !!(payload && (payload._ob || payload._bg));
-    if (!nxQuiet) callGasProgress_(1);
+    // [2026-12-24] 노란 막대는 세무사님이 시키신 저장·처리에만 — 「계속 노란막대기만 왔다갔다 하고 조금만 건드려도 또」. 화면이 혼자 읽는 것(목록·오류 기록·미리 받기)은 켜지 않는다.
+    //  시키신 읽기가 2초를 넘으면 아래 기다림 띠(nxWait)가 무엇을 기다리는지 글로 알린다
+    var nxNow = Date.now(), nxBar = !nxQuiet && !NX_WAIT_SKIP_[action] && nxIsWrite_(action, payload) &&
+      (nxNow - nxWait_.touch < 1500 || nxNow - nxWait_.lastUserEnd < 300 || nxWait_.jobs.some(function(j){ return j.user; }));
+    if (nxBar) callGasProgress_(1);
+    var nxListW = callGasTouchesLists_(action, payload); if (nxListW) nxMir_.w++; // 저장이 오가는 사이 받은 목록 사본은 버린다
     var nxDone = action === 'ai_log_bug' ? function(){} : nxRecentCallStart_(action);
     var nxBtn = nxQuiet ? null : nxBusyTake_(action);
     var nxWaitEnd = nxQuiet ? function(){} : nxWaitStart_(action, payload); // [2026.11.03] 기다림 띠
@@ -87154,7 +87237,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     return new Promise(function(resolve, reject){
       google.script.run
         .withSuccessHandler(function(res){
-          if (!nxQuiet) callGasProgress_(-1); nxBusyFree_(nxBtn);
+          if (nxBar) callGasProgress_(-1); nxBusyFree_(nxBtn); if (nxListW) nxMir_.w++;
           nxDone(!(res && res.error)); nxWaitEnd(!(res && res.error), res && res.error);
           if (res && res.error === 'AUTH_REQUIRED' && action === 'ai_log_bug'){ resolve(null); return; } // 오류 기록 전송은 조용히 넘김(로그인 화면을 덮지 않게)
           // [2026.10.14 긴급수정] 아직 로그인하지 않은 상태(세션 토큰 없음)에서 어떤 기능이 서버를 불렀다면 "만료"가 아니다 —
@@ -87189,7 +87272,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
           else resolve(res);
         })
         .withFailureHandler(function(err){
-          if (!nxQuiet) callGasProgress_(-1); nxBusyFree_(nxBtn);
+          if (nxBar) callGasProgress_(-1); nxBusyFree_(nxBtn); if (nxListW) nxMir_.w++;
           nxDone(false); nxWaitEnd(false, err && err.message || err);
           if (!(err instanceof Error)) err = new Error(String(err && err.message || err || '서버 연결 실패'));
           err.nxAction = action;

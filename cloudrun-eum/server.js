@@ -194,6 +194,7 @@ async function handle(req, res, body) {
   return send(res, 400, { ok: false }, origin);
 }
 
+const mirror = require('./mirror')(db, light, guardNow); // [2026-12-24 속도 근본 개선 1단계] 사건·고객 목록 사본
 http.createServer(function (req, res) {
   const origin = req.headers.origin || '', t0 = Date.now();
   res.on('finish', function () { USE_.sec += (Date.now() - t0) / 1000; USE_.n += 1; });
@@ -208,6 +209,7 @@ http.createServer(function (req, res) {
     return res.end();
   }
   if (req.method === 'GET' && req.url === '/health') return send(res, 200, { ok: true, server: 'netax-eum-token' }, origin);
+  if (mirror(req, res, origin, origin === 'https://job.netax.kr' || (allowOrigin(origin) && LOCAL.test(origin)))) return; // [2026-12-24] 빠른 자리 — /mir·/mirput
   if (req.method !== 'POST' || req.url !== '/token') { res.writeHead(404); return res.end(); }
   if (origin && !allowOrigin(origin)) return send(res, 403, { ok: false }, '');
   let body = '';

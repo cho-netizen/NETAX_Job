@@ -10298,6 +10298,7 @@ function sessRevokeAll_() {
   const bytes = Utilities.computeHmacSha256Signature(Utilities.getUuid() + Date.now(), Utilities.getUuid());
   const key = bytes.map(function (b) { return ((b < 0 ? b + 256 : b)).toString(16).padStart(2, '0'); }).join('');
   PropertiesService.getScriptProperties().setProperty('SESSION_SIGN_KEY', key);
+  try { if (typeof fmPut_ === 'function') fmPut_({ op: 'beat', revokeAt: Date.now() }); } catch (e) {} // [2026-12-24] 빠른 자리도 옛 로그인 표를 곧바로 거절
   return { success: true, message: '모든 기기에서 로그아웃했습니다. 이 기기도 다시 로그인해야 합니다(지문 로그인도 다시 켜야 함).' };
 }
 // ② 지문 로그인 — 기기 열쇠(90일). 기기 잠금(지문)을 통과해야 화면이 이 열쇠를 꺼내 로그인 표로 바꾼다.
@@ -11428,7 +11429,9 @@ function manageApp_call(action, payload, sessionToken, lastInputAt) {
     return { error: '알 수 없는 작업: ' + action };
   }
   try {
-    return JSON.parse(dispatched.getContent());
+    const res = JSON.parse(dispatched.getContent());
+    try { if (typeof fmAfter_ === 'function') fmAfter_(action, body, res); } catch (e) {} // [2026-12-24 속도 근본 개선 1단계] 저장한 사건·고객 줄을 빠른 자리에도(FastMirror.js)
+    return res;
   } catch (err) {
     return { error: '응답 파싱 실패: ' + err.message };
   }
@@ -19956,6 +19959,7 @@ function cpPrereadTick() { // 시간 트리거가 부르는 이름(끝에 _ 없�
             pages++;
             const items = (ch && ch.changes) || []; let stop = false;
             for (let k = 0; k < items.length; k++) {
+              try { if (items[k] && typeof fmSeen_ === 'function') fmSeen_(items[k].fileId); } catch (e) {} // [2026-12-24 빠른 자리] 작업관리·고객관리 시트가 바뀌었으면 표시만
               const fx = items[k] && items[k].file; if (!fx || fx.trashed || fx.mimeType === 'application/vnd.google-apps.folder') continue;
               if (Date.parse(fx.modifiedTime || '') > since || Date.parse(fx.createdTime || '') > since) continue; // 위 두 검색에서 이미 봄
               got++; let r1 = true; try { r1 = one(DriveApp.getFileById(fx.id)); } catch (e) {}
@@ -19989,6 +19993,8 @@ function cpPrereadTick() { // 시간 트리거가 부르는 이름(끝에 _ 없�
     try { const svH = Number(Utilities.formatDate(new Date(), 'Asia/Seoul', 'H')); if (svH >= 8 && svH < 22 && !runCache.get('sv_tick') && Date.now() - started < DEADLINE - 15000 && typeof sv_tick_ === 'function') sv_tick_(); } catch (e) {} // [2026-12-03 셀프혁신] 10분마다(때가 아니면 부르지 않음 — 부르기만 해도 밤 묶음을 받아 풂, 12-24) — PC 밤 작업이 준비한 고침을 텔레그램 [반영]/[보류]로
     try { if (Date.now() - started < DEADLINE - 15000 && typeof eumFs_tick_ === 'function') eumFs_tick_(); } catch (e) {} // [2026-12-02 파이어베이스 지킴이] 10분마다 오늘 몫 받아 적기(닫기·다시 열기는 출입증 서버가)
     tpMark('깨우기·몫 받아 적기');
+    try { if (Date.now() - started < DEADLINE - 15000 && typeof fmTick_ === 'function') fmTick_(); } catch (e) {} // [2026-12-24 빠른 자리] 시트가 바뀐 때만 목록 사본 맞추기
+    tpMark('빠른 자리(목록 사본)');
     if (watch && (watch.changes || watch.woke)) try { console.log('[감시] 사건 ' + watch.cases + ' · 변동 ' + watch.changes + ' · 넥스 깨움 ' + watch.woke + ' · 미룸 ' + watch.deferred + ': ' + watch.lines.join(' / ')); } catch (e) {}
     if (read) try { console.log('[미리 읽기] ' + read + '개 읽음(본 파일 ' + seen + ', 글자기억 파일 ' + memWrote + ') ' + Math.round((Date.now() - started) / 1000) + '초: ' + names.slice(0, 8).join(', ')); } catch (e) {}
   } catch (e) { try { console.log('[미리 읽기] 오류: ' + (e && e.message || e)); } catch (e2) {} }
