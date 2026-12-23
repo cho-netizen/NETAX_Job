@@ -925,6 +925,8 @@
         '<div class="log-date" style="color:' + (got ? 'var(--navy)' : 'var(--sub)') + ';">' + escapeHtml(entry.status || '') + '</div>' +
         '<div class="log-text"><b>' + escapeHtml(entry.label || '') + '</b>' + (entry.제안 ? ' <span style="color:#7a5c14; font-size:11.5px; font-weight:700;" title="장부·규칙이 올린 제안 — 「요청으로 넣기」를 누르면 요청자료가 됩니다">제안(' + escapeHtml(entry.제안) + ')</span>' : '') +
         (entry.받음 && !got ? ' <span style="color:#1F6B3F; background:#E7F5EC; border:1px solid #2E7D4F; border-radius:8px; padding:0 6px; font-size:11.5px; font-weight:700;" title="' + escapeHtml((entry.받음.via || '') + '으로 「' + (entry.받음.doc || '') + '」이 들어왔습니다 — 맞으면 「확보완료」를 누르세요') + '">받음(' + escapeHtml((entry.받음.via || '') + ' ' + String(entry.받음.at || '').slice(5)) + ')</span>' : '') + // [2026-12-01 이음챗 다2] 표시만 — 확보완료는 세무사님
+        // [2026-12-23 차례 4] 창구 「받을 서류」 — 고객 화면에 보이는 요청자료와 고객이 낸 날
+        ((entry.보임 || []).length ? ' <span style="color:#22386B; background:#EAF0FB; border:1px solid #8FA6D3; border-radius:8px; padding:0 6px; font-size:11.5px; font-weight:700;" title="이음챗 「서류요청」으로 보내신 항목이라 고객 화면 「받을 서류」에 보입니다 — 확보완료를 누르시면 고객에게 「확인함」, 지우시면 고객 화면에서도 사라집니다">고객에게 보임' + ((entry.고객냄 || []).length ? ' · 냄 ' + escapeHtml(String(entry.고객냄[entry.고객냄.length - 1].날 || '').slice(5).replace('-', '월 ') + '일') : '') + '</span>' : '') +
         (entry.note ? '<br><span style="color:var(--sub); font-size:12.5px;">' + escapeHtml(entry.note) + '</span>' : '') +
         '</div>' +
         (source !== 'auto' ? '<button type="button" class="ghost-btn docsEvToggleBtn sm">' + (got ? '미확보로' : '확보완료') + '</button>' : '') +

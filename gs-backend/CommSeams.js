@@ -131,6 +131,16 @@ function commSeamList_() {
       if (String(eumTick_).indexOf('eumVisitSweep_') === -1) return '48시간 지난 방문 제안을 푸는 길 없음';
       return '';
     } },
+    // [2026-12-23 차례 4] 받을 서류 — 서류요청 글이 나간 항목만 고객 목록에 · 항목마다 내기 → 사건 제출자료 · 회수하면 걷힘
+    { 길: '창구 받을 서류(EumDocs.js) — 서류요청 보냄 → 고객 「받을 서류」 → 항목으로 냄 → 사건 제출자료 · 서류 화면 표시', fn: function () {
+      if (typeof eumDocsPub_ !== 'function' || typeof eumDocsShown_ !== 'function') return '받을 서류 함수 빠짐';
+      if (PUBLIC_ACTIONS_.indexOf('eum_docs') === -1 || String(eumApi_).indexOf("'eum_docs'") === -1) return '고객이 목록을 읽는 입구 없음';
+      if (String(eumAdmin_).indexOf("'docShown'") === -1) return '서류요청 글이 나가도 고객 목록에 올릴 길 없음';
+      if (String(eumUpload_).indexOf('eumDocsSent_') === -1) return '항목으로 낸 파일이 「냄」으로 안 바뀜';
+      if (String(eumAdmRecall_).indexOf('eumDocsUnshow_') === -1) return '요청 글을 회수해도 고객 목록에 남음';
+      var x = { source: 'requested', status: '미확보', 보임: [{ 방: 'a' }] };
+      return eumDocsSeenIn_(x, 'a') && !eumDocsSeenIn_(x, 'b') && !eumDocsSeenIn_({ source: 'requested', 제안: '규칙' }, 'a') ? '' : '보내지 않은 항목이나 다른 방에 보임';
+    } },
     // [2026-12-03] 기장 거래처 대장 — 화면(기장대행 › 거래처)과 서버 입구 여섯이 같은 장부(드라이브 정기-기장대행 「기장 거래처 대장」)를 본다
     { 길: '기장대행 × 이음챗(BookkeepEum.js) — 거래처 관계자 · 관계자 방 파일 → 거래처 · 안내 셋(봇 초안 [보내기]) · 들어온 파일 저절로 처리', fn: function () {
       if (typeof bke_list_ !== 'function' || typeof bke_save_ !== 'function' || typeof bke_open_ !== 'function' || typeof bke_tick_ !== 'function' || typeof bke_tgButton_ !== 'function' || typeof bke_eumTarget_ !== 'function') return '받칠 서버 함수(BookkeepEum.js)가 이 판에 없음';

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-23 01:25 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-23 01:47 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -17036,6 +17036,8 @@ function nxMdOpenWindow(title, src, opts){
         '<div class="log-date" style="color:' + (got ? 'var(--navy)' : 'var(--sub)') + ';">' + escapeHtml(entry.status || '') + '</div>' +
         '<div class="log-text"><b>' + escapeHtml(entry.label || '') + '</b>' + (entry.제안 ? ' <span style="color:#7a5c14; font-size:11.5px; font-weight:700;" title="장부·규칙이 올린 제안 — 「요청으로 넣기」를 누르면 요청자료가 됩니다">제안(' + escapeHtml(entry.제안) + ')</span>' : '') +
         (entry.받음 && !got ? ' <span style="color:#1F6B3F; background:#E7F5EC; border:1px solid #2E7D4F; border-radius:8px; padding:0 6px; font-size:11.5px; font-weight:700;" title="' + escapeHtml((entry.받음.via || '') + '으로 「' + (entry.받음.doc || '') + '」이 들어왔습니다 — 맞으면 「확보완료」를 누르세요') + '">받음(' + escapeHtml((entry.받음.via || '') + ' ' + String(entry.받음.at || '').slice(5)) + ')</span>' : '') + // [2026-12-01 이음챗 다2] 표시만 — 확보완료는 세무사님
+        // [2026-12-23 차례 4] 창구 「받을 서류」 — 고객 화면에 보이는 요청자료와 고객이 낸 날
+        ((entry.보임 || []).length ? ' <span style="color:#22386B; background:#EAF0FB; border:1px solid #8FA6D3; border-radius:8px; padding:0 6px; font-size:11.5px; font-weight:700;" title="이음챗 「서류요청」으로 보내신 항목이라 고객 화면 「받을 서류」에 보입니다 — 확보완료를 누르시면 고객에게 「확인함」, 지우시면 고객 화면에서도 사라집니다">고객에게 보임' + ((entry.고객냄 || []).length ? ' · 냄 ' + escapeHtml(String(entry.고객냄[entry.고객냄.length - 1].날 || '').slice(5).replace('-', '월 ') + '일') : '') + '</span>' : '') +
         (entry.note ? '<br><span style="color:var(--sub); font-size:12.5px;">' + escapeHtml(entry.note) + '</span>' : '') +
         '</div>' +
         (source !== 'auto' ? '<button type="button" class="ghost-btn docsEvToggleBtn sm">' + (got ? '미확보로' : '확보완료') + '</button>' : '') +
@@ -70073,6 +70075,7 @@ function bizAdjCalc(i) {
       (function(){ var sc = ecScreenCaseId_(); if (!sc || d.cases.some(function(c){ return c.id === sc; })) return ''; var c = ecNxCands_(d).filter(function(x){ return x.id === sc; })[0]; if (!c) return '';
         var lab = c.kind === 'other' ? '다른 역할' : c.kind === 'hold' ? '보류' : c.kind === 'done' ? '완료' : '';
         return '<button type="button" class="ec-chip nx" data-case="' + ecEsc_(c.id) + '" title="넥스 옆 창이 이 사건 대화입니다(진행 중인 주 고객 사건이 없어 이 사건으로 이었습니다) — 누르면 사건 화면을 엽니다">' + ecEsc_(c.name || '사건') + (lab ? ' · ' + lab : '') + '</button>'; })() +
+      (d.docs && (d.docs.todo || d.docs.sent) ? '<button type="button" class="ec-chip' + (d.docs.sent ? ' got' : '') + '" id="ecDocsLeft" title="고객 화면 「받을 서류」 — 보낸 요청 ' + d.docs.n + '가지 가운데 아직 ' + d.docs.todo + ' · 냈으나 확보완료 전 ' + d.docs.sent + '. 누르면 서류 요청 창">' + (d.docs.todo ? '받을 서류 ' + d.docs.todo + ' 남음' : '') + (d.docs.sent ? (d.docs.todo ? ' · ' : '받을 서류 ') + '냄 ' + d.docs.sent : '') + '</button>' : '') +   // [2026-12-23 차례 4]
       (rm.wait ? '<span class="ec-chip wait" title="고객 글에 아직 답하지 않으셨습니다(지난 시간) — 답을 보내시면 저절로 없어집니다">답대기 ' + ecAgo_(rm.wait) + '<button type="button" class="ec-x" id="ecNoReply" title="답장 생략 — 답하지 않아도 되는 글이면 이 표시와 다시 알림만 걷습니다(고객에게는 아무것도 가지 않음)">✕</button></span>' : '') +   // [2026-12-17] 세무사님 「너무 지저분해서 … 의미전달을 되면서 줄일 수 있는 방법은 없을까?」 — 「답 기다림 ○」 칩과 「답장 생략」 단추를 칩 하나로(✕ = 답장 생략)
         // [2026-12-01 다3]
       // [2026-12-17] 세무사님 「아랫줄 버튼이 2줄로 행넘김되는 것이 보기 좋지 않은데?」 → 「자주사용하는 버튼만 남기고 나머지는 모아 놓으면 어떤가?」
@@ -70107,6 +70110,7 @@ function bizAdjCalc(i) {
     ecEl_('ecQuick').addEventListener('click', function(){ ecShowQuick_(); });
     ecEl_('ecTidy').addEventListener('click', function(){ EC_.sel = EC_.sel ? null : {}; EC_.selPid = EC_.pid; ecRcHide_(); ecDrawRoom_(); });
     ecEl_('ecDocReq').addEventListener('click', ecShowDocReq_);
+    if (ecEl_('ecDocsLeft')) ecEl_('ecDocsLeft').addEventListener('click', ecShowDocReq_);
     if (ecEl_('ecNewCase')) ecEl_('ecNewCase').addEventListener('click', ecShowNewCase_);
     if (ecEl_('ecInvite')) ecEl_('ecInvite').addEventListener('click', function(){
       var pid = EC_.pid, rr = EC_.data && EC_.data.room || {}, b = this;
@@ -70238,10 +70242,14 @@ function bizAdjCalc(i) {
     if (!EC_.data){ showToast('이 방의 글을 받는 중입니다 — 받는 대로(몇 초) 다시 보내 주세요. 적은 글은 칸에 그대로 있습니다.', 'warning'); return; } // [2026-12-03 체감속도 4차] 소리 없이 무시하지 않는다
     var pid = EC_.pid, own = (EC_.data && EC_.data.cases) || [];
     var m = { id: ecMid_(), at: Date.now(), who: 't', text: t, files: [], caseId: own.length === 1 ? own[0].id : '', mark: '', sending: true };
+    // [2026-12-23 차례 4] 「서류요청」으로 넣은 글이면 — 글에 이름이 남아 있는 항목만, 글이 실제로 나간 뒤 고객 「받을 서류」에 올린다
+    m.dr = (EC_.drPick[pid] || []).map(function(g){ return { caseId: g.caseId, items: g.items.filter(function(x){ return t.indexOf(x.label) !== -1; }).map(function(x){ return x.id; }) }; }).filter(function(g){ return g.items.length; }); delete EC_.drPick[pid];
+    if (!m.caseId && m.dr.length === 1) m.caseId = m.dr[0].caseId;
     ta.value = ''; ta.style.height = 'auto'; delete EC_.drafts[pid];
     (EC_.pend[pid] = EC_.pend[pid] || []).push(m); EC_.data.list.push(m); ecDrawRoom_(); var l = ecEl_('ecList'); l.scrollTop = l.scrollHeight;
     ecPush_(pid, m);
   }
+  EC_.drPick = {};
   function ecPush_(pid, m){
     m.sending = true; m.fail = false;
     var data = { pid: pid, text: m.text, caseId: m.caseId, mid: m.id };
@@ -70251,6 +70259,7 @@ function bizAdjCalc(i) {
       EC_.pend[pid] = (EC_.pend[pid] || []).filter(function(x){ return x !== m; });
       if (EC_.data && pid === EC_.pid && EC_.data.list.some(function(x){ return x !== m && x.id === m.id; })) EC_.data.list = EC_.data.list.filter(function(x){ return x !== m; }); // 새 글 알림이 먼저 와 서버 줄이 이미 그려졌으면 겹치지 않게
       if (r && r.fast) ecAdm_('replyAfter', { pid: pid }, true).catch(function(){}); // 마무리 — 놓치면 1분 틱이 한다
+      (m.dr || []).reduce(function(p, g){ return p.then(function(){ return ecAdm_('docShown', { pid: pid, caseId: g.caseId, items: g.items, mid: m.id }, true); }); }, Promise.resolve()).then(function(){ if ((m.dr || []).length && pid === EC_.pid){ m.dr = null; ecLoadRoom_(pid, true); } }).catch(function(e){ showToast('글은 나갔지만 고객 「받을 서류」 목록에는 올리지 못했습니다: ' + nxErrText_(e), 'error'); });
       if (pid === EC_.pid) ecDrawRoom_();
       ecLoadRooms_(true);
     };
@@ -70649,14 +70658,15 @@ function bizAdjCalc(i) {
           ecSheet_('<h3>서류 요청 — ' + ecEsc_(c.name) + '</h3><div class="ec-empty" style="padding:14px 6px">' + (c.items.length ? '요청자료를 모두 받으셨습니다(확보완료).' : '이 사건에는 요청자료가 아직 없습니다 — 서류 화면 증빙에서 적으시면 여기서 골라 보낼 수 있습니다.') + '<br>대답 초안의 「' + ecEsc_(c.group) + '」 서류 안내를 쓰실 수도 있습니다.</div><div class="row"><button type="button" class="save-btn" id="ecDrQuick">대답 초안 열기</button><button type="button" class="ghost-btn sm" id="ecSheetClose">닫기</button></div>');
           ecEl_('ecDrQuick').addEventListener('click', function(){ ecShowQuick_(c.group); }); return;
         }
-        ecSheet_('<h3>서류 요청 — ' + ecEsc_(c.name) + '</h3><div class="ec-meta" style="white-space:normal;margin-bottom:4px">보낼 서류를 고르세요. 입력칸에 글이 들어가고, 고쳐서 보내시면 됩니다.</div><div id="ecDrList">' + open.map(function(x, i){
-          return '<label class="ln" style="cursor:pointer"><input type="checkbox" data-i="' + i + '"' + (x.받음 ? '' : ' checked') + '><span class="g">' + ecEsc_(x.label) + (x.제안 ? ' <span class="ec-meta">(제안)</span>' : '') + (x.받음 ? ' <span class="ec-chip got" title="이음챗으로 「' + ecEsc_(x.받음.doc || '') + '」이 들어왔습니다 — 확보완료는 서류 화면에서">받음 ' + ecEsc_(String(x.받음.at || '').slice(5)) + '</span>' : '') + '</span></label>';
+        ecSheet_('<h3>서류 요청 — ' + ecEsc_(c.name) + '</h3><div class="ec-meta" style="white-space:normal;margin-bottom:4px">보낼 서류를 고르세요. 입력칸에 글이 들어가고, 고쳐서 보내시면 됩니다. 보내신 항목은 고객 화면 「메뉴 › 받을 서류」에도 보입니다.</div><div id="ecDrList">' + open.map(function(x, i){
+          return '<label class="ln" style="cursor:pointer"><input type="checkbox" data-i="' + i + '"' + (x.받음 || x.냄 ? '' : ' checked') + '><span class="g">' + ecEsc_(x.label) + (x.제안 ? ' <span class="ec-meta">(제안)</span>' : '') + (x.받음 ? ' <span class="ec-chip got" title="이음챗으로 「' + ecEsc_(x.받음.doc || '') + '」이 들어왔습니다 — 확보완료는 서류 화면에서">받음 ' + ecEsc_(String(x.받음.at || '').slice(5)) + '</span>' : '') + (x.냄 ? ' <span class="ec-chip got" title="고객이 「받을 서류」에서 이 항목으로 냈습니다 — 확보완료는 서류 화면에서">냄 ' + ecEsc_(x.냄.slice(5)) + '</span>' : x.보임 ? ' <span class="ec-chip" title="이미 보내신 요청 — 고객 화면 「받을 서류」에 보입니다">고객에게 보임</span>' : '') + '</span></label>';
         }).join('') + '</div><div class="row"><button type="button" class="save-btn" id="ecDrGo">입력칸에 넣기</button><button type="button" class="ghost-btn sm" id="ecSheetClose">닫기</button></div>');
         ecEl_('ecDrGo').addEventListener('click', function(){
-          var pick = []; Array.prototype.forEach.call(ecEl_('ecDrList').querySelectorAll('input[data-i]'), function(b){ if (b.checked) pick.push(open[+b.getAttribute('data-i')].label); });
+          var pick = []; Array.prototype.forEach.call(ecEl_('ecDrList').querySelectorAll('input[data-i]'), function(b){ if (b.checked) pick.push(open[+b.getAttribute('data-i')]); });
           if (!pick.length){ showToast('보낼 서류를 하나 이상 고르세요.', 'warning'); return; }
           var who = r.name ? r.name + ' 님, ' : '';
-          var text = who + '아래 서류를 준비해 주세요.' + String.fromCharCode(10) + pick.map(function(p, i){ return (i + 1) + '. ' + p; }).join(String.fromCharCode(10)) + String.fromCharCode(10) + '준비되는 대로 아래 「촬영 제출」이나 「파일 제출」로 보내 주세요.';
+          var text = who + '아래 서류를 준비해 주세요.' + String.fromCharCode(10) + pick.map(function(p, i){ return (i + 1) + '. ' + p.label; }).join(String.fromCharCode(10)) + String.fromCharCode(10) + '준비되는 대로 아래 「촬영 제출」이나 「파일 제출」로 보내 주세요. 맨 위 「메뉴 › 받을 서류」에서 하나씩 내실 수도 있습니다.';
+          (EC_.drPick[pid] = (EC_.drPick[pid] || []).filter(function(g){ return g.caseId !== c.id; })).push({ caseId: c.id, items: pick.map(function(p){ return { id: p.id, label: p.label }; }) }); // [2026-12-23 차례 4] 보내시면 고객 「받을 서류」에
           var ta = ecEl_('ecText'); ta.value = (ta.value ? ta.value + String.fromCharCode(10) : '') + text; ta.dispatchEvent(new Event('input')); ecCloseSheet_(); ta.focus();
         });
       };
@@ -74651,6 +74661,7 @@ function bizAdjCalc(i) {
         <li><b>고객이 파일을 여는 모양</b>(12-17): 고객 휴대폰 이음챗의 「열기」는 PDF·사진을 이음챗 화면 안에서 바로 보여 줍니다(휴대폰 PDF 앱이 없거나 기간이 끝나도 보임 · 쪽 넘김·크게 보기·「휴대폰에 저장」). 한글·엑셀 같은 파일만 휴대폰에 저장됩니다. 같은 이름 파일을 다시 보내시면 뒤의 것에 「수정 1」·「수정 2」가 붙고, 앞의 것은 흐리게 「지난 판 — 아래에 새 판이 있습니다」로 보입니다(세무사님 화면도 같음 · 드라이브 파일 이름은 그대로).</li>
         <li><b>대답 초안</b>: 대화방 윗줄 「대답초안」 — 업무별 탭(공통·양도·증여·상속·세무조사·불복·경정·가족법인)으로 나뉘고, 그 고객 사건의 업무 탭이 먼저 열립니다. 「넣기」는 입력칸에 넣을 뿐이고 보내기는 직접 누르십니다. 처음에 업무별 「서류 안내」(의뢰서 구비서류)와 공통 인사말 몇 개가 들어 있습니다 — 「고침」으로 고치시거나 ✕로 지우시면 다시 생기지 않습니다.</li>
         <li><b>서류 요청</b>: 대화방 윗줄 「서류요청」 — 그 사건의 요청자료(서류 화면 증빙) 가운데 아직 확보하지 않은 것을 골라 「입력칸에 넣기」. 「○○ 님, 아래 서류를 준비해 주세요. 1. … 」 글이 들어가고, 고쳐서 보내십니다. 사건이 둘이면 사건부터 고릅니다.</li>
+        <li><b>받을 서류</b>(12-23): 「서류요청」으로 보내신 항목은 고객 화면 「메뉴 › 받을 서류」에 「아직 → 냄 · 확인 전 → 확인함」으로 보입니다. 고객이 항목을 눌러 내면 그 사건 「제출자료」로 들어가고 바로 「냄」, 서류 화면에서 「확보완료」를 누르시면 「확인함」이 됩니다. 요청자료를 지우시거나 요청 글을 회수하시면 고객 화면에서도 사라집니다. 보내지 않은 항목(제안 포함)은 고객에게 보이지 않습니다. 방 머리에 「받을 서류 ○ 남음」이 뜹니다.</li>
         <li><b>받음 표시</b>: 이음챗으로 받은 서류의 종류가 요청자료 하나와 맞으면(예: 등기사항전부증명서 → 「등기부등본」) 서류 화면 요청자료에 <b>받음(이음챗 날짜)</b>이 붙습니다. 확보 완료는 보시고 「확보완료」를 누르십니다. 한 종류가 요청자료 둘과 맞으면(매매계약서 → 취득·양도) 붙이지 않습니다.</li>
         <li><b>답대기</b>: 고객 글에 아직 답하지 않은 방은 「답대기 ○시간」이 붙습니다(답을 보내시면 저절로 없어짐). 낮(8~21시)에 온 글은 3시간 지나도 답이 없으면 텔레그램으로 한 번 더 알려 드리고, 밤에 온 글은 아침 8시 브리핑 「오늘 할 일」에 나옵니다. 답하지 않아도 되는 글이면 그 표시 끝의 ✕(답장 생략 — 고객에게는 아무것도 가지 않음).</li>
         <li><b>처리일지에 저절로</b>: 사건에 이어진 대화는 서버가 5분마다 살펴, 대화 한 덩어리(30분 동안 글이 없으면 끝)를 처리일지 한 줄 「[이음챗 12-02 10:40~10:58] 고객: … / 세무사: …」로 남깁니다(앞 500자, 전문은 이음챗 방). 받은 파일 확인 글은 빼고, 따로 누를 단추는 없습니다.</li>

@@ -95,7 +95,7 @@ function eumAdmDocReq_(b) {
   var cases = own.map(function (c) {
     var ev = Array.isArray(c.증빙목록) ? c.증빙목록 : [];
     return { id: String(c.id), name: eumCaseLabel_(c), group: eumCaseGroup_(c),
-      items: ev.filter(function (e) { return e && e.source === 'requested'; }).map(function (e) { return { id: String(e.id || ''), label: String(e.label || ''), got: String(e.status || '') === '확보됨', 제안: e.제안 ? 1 : 0, 받음: e.받음 || null }; }) };
+      items: ev.filter(function (e) { return e && e.source === 'requested'; }).map(function (e) { return { id: String(e.id || ''), label: String(e.label || ''), got: String(e.status || '') === '확보됨', 제안: e.제안 ? 1 : 0, 받음: e.받음 || null, 보임: eumDocsSeenIn_(e, String(b.pid)) ? 1 : 0, 냄: eumDocsArr_(e.고객냄).length ? eumDocsSentDay_(e) : '' }; }) };
   });
   return { success: true, name: String(rr.room.이름 || ''), cases: cases };
 }
