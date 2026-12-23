@@ -89,7 +89,8 @@ function si_cands_(rep) {
   (rep.errors || []).forEach(function (e) {
     var msg = String(e.message || ''), outside = SI_OUTSIDE_RE_.test(msg);
     add({ src: '오류', fp: 'err:' + [e.kind || '', e.where || '', si_norm_(msg, 60)].join('|'), text: '오류 ' + (e.where || e.kind || '') + ' — ' + msg.slice(0, 120) + ' (7일 ' + (e.count || 1) + '회)',
-      who: outside ? '바깥' : 'Claude', pri: 2, effect: '그 오류 7일 동안 0번', first: String(e.first || '').slice(0, 10) });
+      who: outside ? '바깥' : 'Claude', pri: 2, effect: '그 오류 7일 동안 0번', first: String(e.first || '').slice(0, 10),
+      seenAt: String(e.last || '').slice(0, 10) }); // [2026-12-23 설정 탭 일소 B4] 그 오류가 마지막으로 난 날 — 반영 전에 난 것을 「다시 생김」으로 세지 않으려고
   });
   ((rep.paid && rep.paid.repeats) || []).forEach(function (g) {
     add({ src: '넥스작업 GAS화', fp: 'paid:chat|' + g.pattern, text: '유료 AI로 반복된 요청 「' + String((g.samples || [])[0] || g.pattern).slice(0, 40) + '…」 7일 ' + g.count + '회 — 바로 처리(0원) 후보', who: 'Claude', pri: 2, effect: '그 요청 유료 호출 0번' });
@@ -195,7 +196,9 @@ function si_sync_(rep, opt) {
       if (o.status === '안 보임') set(o, '새로');
       return;
     }
-    if ((o.status === '반영됨' || o.status === '효과 확인') && o.shipped && today > o.shipped) { set(o, '다시 생김', '반영(' + o.shipped + ') 뒤 또 보임'); return; }
+    // [2026-12-23 설정 탭 일소 B4] 오류 7일 묶음에는 반영 전에 난 것도 남아 있다 — 마지막으로 난 날이 반영일 이전이면 다시 생김이 아니다(S-0030·S-0129 헛판정)
+    var beforeShip = c.seenAt && /^\d{4}-\d{2}-\d{2}$/.test(c.seenAt) && o.shipped && c.seenAt <= o.shipped;
+    if ((o.status === '반영됨' || o.status === '효과 확인') && o.shipped && today > o.shipped && !beforeShip) { set(o, '다시 생김', '반영(' + o.shipped + ') 뒤 또 보임'); return; }
     if (o.status === '안 보임') set(o, '새로');
   });
   // [2026-12-22 고리 고침] 헛경보 줄 한 번 닫기 — 개선 후보 보고서가 2시 밤 점검·4시 밤 감시 「안에서」, 그 일이 끝났다고 적기 전에 셈해

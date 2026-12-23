@@ -205,10 +205,14 @@ function knhJudge_(input) {
     // [2026-11-12] 새 사건에 자동으로 들어가지 않는 의뢰서(의뢰서_불복·의뢰서_기한후신고처럼 세목·업무유형 표에 없는 업무)는 넥스·세무사님이 직접 고르는 의뢰서다 —
     //  "폐기 후보"가 아니라 꼬리표만(11건이 폐기 후보로 떠 세무사님 "왜 하나씩 처리하지 못하나"). 정말 안 쓰이면 아래 90일 규칙이 따로 잡는다.
     if (f.kind === '의뢰서' && input.intakeReachable && !input.intakeReachable[base]) tags.push('새 사건에 자동으로 들어가는 업무 없음 — 직접 고르는 의뢰서');
-    if (f.kind === '보고서' && KNH_REPORT_LABELS_.indexOf(base) === -1) add('폐기', '작성관리 문서 종류에 없는 이름이라 불러지지 않음(이름을 문서 종류와 같게 하거나 폐기)');
+    // [2026-12-23 설정 탭 일소 B1] 관청·의뢰인·법정 서식 md(REPORT_SFORM_LABELS_ — 보고서 탭 「관청 서식 만들기」·넥스 office_form이 부르는 이름)는
+    //  보고서 종류가 아니라 서식이다 — 종류표에 없다고 「폐기 후보」로 세던 헛경고(12-23 142건)를 뺀다.
+    var knhSforms = (typeof REPORT_SFORM_LABELS_ !== 'undefined') ? REPORT_SFORM_LABELS_ : [];
+    var knhIsForm = f.kind === '보고서' && knhSforms.indexOf(base) !== -1; // 서식은 사건이 올 때만 쓰여 「90일 안 쓰임」으로도 폐기 후보에 세지 않음
+    if (f.kind === '보고서' && KNH_REPORT_LABELS_.indexOf(base) === -1 && knhSforms.indexOf(base) === -1) add('폐기', '작성관리 문서 종류에 없는 이름이라 불러지지 않음(이름을 문서 종류와 같게 하거나 폐기)');
     var u = input.uses && input.uses[f.kind + '/' + base];
     if (f.kind !== '문단') {
-      if (useDays >= KNH_UNUSED_DAYS_ && !(u && u.n)) add('폐기', '최근 ' + useDays + '일 동안 한 번도 ' + (f.kind === '지침' ? 'AI가 읽지' : '쓰이지') + ' 않음');
+      if (useDays >= KNH_UNUSED_DAYS_ && !(u && u.n) && !knhIsForm) add('폐기', '최근 ' + useDays + '일 동안 한 번도 ' + (f.kind === '지침' ? 'AI가 읽지' : '쓰이지') + ' 않음');
       else if (!(u && u.n)) tags.push(useDays ? '셈 ' + useDays + '일째 — 아직 0회' : '쓰임 셈 시작 전');
     } else if (paraBy[f.name] === 0) tags.push('최근 40일 사본에 안 쓰임');
     if (text.replace(/\s/g, '').length < 150) add('수정', '내용이 거의 없음(' + text.replace(/\s/g, '').length + '자)');

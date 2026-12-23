@@ -153,5 +153,18 @@ if (real && fs.existsSync(real)) {
   ok(!cs.some(c => /정답지/.test(c.text)), '실제 보고서에서도 정답지 줄 빠짐');
   ok(new Set(cs.map(c => c.fp)).size === cs.length, '실제 보고서 지문 겹침 없음');
 }
+// [2026-12-23 설정 탭 일소 B4] 반영 전에 난 오류가 7일 묶음에 남아 있어도 「다시 생김」으로 세지 않는다(S-0030·S-0129 헛판정)
+{
+  const eb = env(); eb.day('2026-12-18');
+  const e1 = { kind: 'js', where: 'b4', message: '반영 전 오류', count: 3, first: '2026-12-17 09:00', last: '2026-12-18 10:00' };
+  eb.ctx.si_sync_(R({ errors: [e1] }));
+  const fpB = 'err:js|b4|반영 전 오류';
+  const idB = byFp(eb, fpB).id;
+  eb.ctx.si_set_({ id: idB, status: '반영됨' });
+  eb.day('2026-12-20'); eb.ctx.si_sync_(R({ errors: [e1] }));
+  ok(byFp(eb, fpB).status === '반영됨', '반영 전(12-18)에 마지막으로 난 오류는 그대로 반영됨 — ' + byFp(eb, fpB).status);
+  eb.day('2026-12-21'); eb.ctx.si_sync_(R({ errors: [Object.assign({}, e1, { last: '2026-12-21 08:00' })] }));
+  ok(byFp(eb, fpB).status === '다시 생김', '반영 뒤(12-21)에 또 나면 다시 생김 — ' + byFp(eb, fpB).status);
+}
 console.log(fail ? '실패 ' + fail + ' · 통과 ' + pass : '모두 통과 ' + pass);
 process.exit(fail ? 1 : 0);

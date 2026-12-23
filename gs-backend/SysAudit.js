@@ -361,6 +361,12 @@ function sysAuditWalk_(root, p, children) {
     }
     var seg = s.split(/[\\/›]/)[0].split(/[\s`'"|,;]/)[0].replace(/[.。:：)\]]+$/, '').slice(0, 60);
     if (!hit) {
+      // [2026-12-23 설정 탭 일소 B2] 서식 파일은 「[별지 제40호서식] 종합소득세ㆍ…」처럼 서식 번호와 줄인 제목으로 부른다 —
+      //  실제 파일 이름(번호 + 긴 제목 + 법령·개정일.pdf)과 앞 [대괄호] 번호가 같으면 그 파일로 본다(12-23 헛잡힘 6건)
+      var brk = /^\[[^\]]{2,40}\]/.exec(s);
+      if (brk && kids.some(function (k) { return k.name.indexOf(brk[0]) === 0; })) return { ok: true };
+      // 확장자를 빼고 부른 파일(「…_계획서_20261204」 → …_20261204.html)
+      if (seg && kids.some(function (k) { return !k.folder && k.name.replace(/\.[A-Za-z0-9]{2,5}$/, '') === seg; })) return { ok: true };
       if (cur !== root && children(root).some(function (k) { return k.name === seg; })) return { ok: true }; // "업무관리자/총괄관리자"처럼 나란히 적은 것
       if (/[<>{}*○…]|OO|날짜|이름|법령명|파일명|사건명|고객명|YYYY|yyyy|\.\.\./.test(seg)) return { ok: true, partial: true }; // 자리표시(예: 점검리포트_날짜.md)
       return { ok: false, missing: seg, at: at.join('\\') };
