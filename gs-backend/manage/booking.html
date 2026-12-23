@@ -155,11 +155,11 @@
     // [2026.09 버그수정] 데이터 길이에 맞춰 각 열 폭을 지정한다. 제목칸에도 줄바꿈 금지.
     var th = function(px){ return 'style="max-width:' + px + 'px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"'; };
     // [2026.10.31] 세무사님 "상황란의 필드길이가 너무 길다 현재 길이의 70% 정도로" — 상황 칸 400→280px(넘치는 글은 … + 마우스 올리면 전체). [2026.09.16] 유형 칸 80px, 상황 칸 450px. [2026.10.30] 사건처리 칸에 "사건 연결"이 붙어 250px로. [2026.11.01] 세무사님 "데이타길이에 맞지 않는 필드" — 실제 자료 폭을 재서(일시 101·이름 36·상태 73·예약처리 79·사건처리 245) 일시 115·이름 62·상태 92·예약처리 95·사건처리 265(상황 280은 세무사님 지정 그대로)
-    var html = '<div style="overflow-x:auto;"><table class="list-table" style="table-layout:fixed; width:auto; min-width:1020px;"><colgroup>'
+    var html = '<div style="overflow-x:auto;"><table class="list-table" style="table-layout:fixed; width:auto; min-width:1052px;"><colgroup>'
       + '<col style="width:115px"><col style="width:62px"><col style="width:100px"><col style="width:90px"><col style="width:70px">'
-      + '<col style="width:280px"><col style="width:92px"><col style="width:95px"><col style="width:355px">'
+      + '<col style="width:280px"><col style="width:124px"><col style="width:95px"><col style="width:355px">'
       + '</colgroup><tr><th ' + th(140) + '>희망일시</th><th ' + th(70) + '>이름</th><th ' + th(110) + '>연락처</th><th ' + th(80) + '>유형</th><th ' + th(70) + '>관련분야</th>' +
-      '<th ' + th(280) + '>상황</th><th ' + th(100) + '>상태</th><th ' + th(120) + '>예약처리</th><th ' + th(250) + '>사건처리</th></tr>';
+      '<th ' + th(280) + '>상황</th><th ' + th(130) + '>상태</th><th ' + th(120) + '>예약처리</th><th ' + th(250) + '>사건처리</th></tr>';
     list.forEach(function(b, idx){
       // [2026.09.16 버그수정] 배지·버튼 글자 자체에 직접 줄바꿈 금지를 건다.
       var hasMemo = !!(b.resultMemo || b.resultDate);
@@ -196,7 +196,7 @@
         '<td ' + td(80, ' cursor:pointer;') + ' onclick="bookingShowSituation_(' + idx + ', \'type\')">' + esc(b.type) + '</td>' +
         '<td ' + td(70, ' cursor:pointer;') + ' onclick="bookingShowSituation_(' + idx + ', \'field\')">' + esc(b.field || '-') + '</td>' +
         '<td ' + td(280, ' cursor:pointer;') + ' title="' + esc(b.situation) + '" onclick="bookingShowSituation_(' + idx + ', \'situation\')">' + esc(b.situation) + '</td>' +
-        '<td ' + td(100) + '>' + badge + '</td>' +
+        '<td ' + td(130) + '>' + badge + '</td>' +
         '<td style="white-space:nowrap;">' + actions + '</td>' +
         '<td style="white-space:nowrap;">' + caseCell + '</td>' +
         '</tr>';
