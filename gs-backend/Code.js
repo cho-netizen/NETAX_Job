@@ -2253,7 +2253,7 @@ function dispatchClientAction0_(body) {
     return jsonResponse(tg_doPost_(body));
   }
   // [2026-11-30 이음챗] 고객 대화방(EumChat.js) — eum_otp~eum_file은 고객 화면(공개 화면 열쇠 + 휴대폰 확인·기기표), eum_admin은 세무사님 화면(로그인 표)
-  if (body.action === 'eum_otp' || body.action === 'eum_verify' || body.action === 'eum_read' || body.action === 'eum_seen' || body.action === 'eum_send' || body.action === 'eum_after' || body.action === 'eum_upload' || body.action === 'eum_file' || body.action === 'eum_sign_get' || body.action === 'eum_sign_put' || body.action === 'eum_sign_done' || body.action === 'eum_ask' || body.action === 'eum_ask_info') { // [2026-12-23] eum_ask* = netax.kr 창구 「자문 의뢰」(EumAsk.js) · [2026-12-01] eum_sign_* = 서명 받기(EumSign.js)
+  if (body.action === 'eum_otp' || body.action === 'eum_verify' || body.action === 'eum_read' || body.action === 'eum_seen' || body.action === 'eum_send' || body.action === 'eum_after' || body.action === 'eum_upload' || body.action === 'eum_file' || body.action === 'eum_sign_get' || body.action === 'eum_sign_put' || body.action === 'eum_sign_done' || body.action === 'eum_ask' || body.action === 'eum_ask_info' || body.action === 'eum_visit_pick' || body.action === 'eum_deposit') { // [2026-12-23] eum_ask* = netax.kr 창구 「자문 의뢰」(EumAsk.js) · [2026-12-01] eum_sign_* = 서명 받기(EumSign.js)
     return jsonResponse(eumApi_(body));
   }
   if (body.action === 'eum_admin') { // 공개 화면 열쇠로는 닿지 않는다(PUBLIC_ACTIONS_에 없음) — API_SECRET·로그인 표를 지난 호출만 여기까지 온다
@@ -2368,7 +2368,7 @@ function kakao_handleOpenBuilderSkill_(e, body) {
 //  netax.kr 예약: apply / my.netax.kr 고객 포털: login·get_checklist_status·upload_file·get_report_list·get_report_file(고객 비밀번호 검사)
 //  rpt.netax.kr 보고서 열람: report_access(보고서 비밀번호 검사) / desk.netax.kr: listAll(읽기)·편집 7개(DESK_EDIT_PASSWORD 검사)
 const PUBLIC_ACTIONS_ = ['apply', 'report_access', // [2026.11.30] 옛 고객창구 고객 입구 다섯(login·get_checklist_status·upload_file·get_report_list·get_report_file)은 걷음
-  'eum_otp', 'eum_verify', 'eum_read', 'eum_seen', 'eum_send', 'eum_after', 'eum_upload', 'eum_file', 'eum_sign_get', 'eum_sign_put', 'eum_sign_done', 'eum_ask', 'eum_ask_info', // [2026-12-23] eum_ask* = 창구 「자문 의뢰」(기기표 검사 뒤에만 — EumAsk.js) · [2026-11-30 이음챗] 고객 대화방(netax.kr/chat/) — 휴대폰 확인 숫자·기기표를 EumChat.js가 따로 검사한다 · [2026-12-03] eum_seen = 고객 화면의 「여기까지 봤음」(기기표 검사 뒤 기기 줄 한 칸만)
+  'eum_otp', 'eum_verify', 'eum_read', 'eum_seen', 'eum_send', 'eum_after', 'eum_upload', 'eum_file', 'eum_sign_get', 'eum_sign_put', 'eum_sign_done', 'eum_ask', 'eum_ask_info', 'eum_visit_pick', 'eum_deposit', // [2026-12-23] eum_ask* = 창구 「자문 의뢰」(기기표 검사 뒤에만 — EumAsk.js) · [2026-11-30 이음챗] 고객 대화방(netax.kr/chat/) — 휴대폰 확인 숫자·기기표를 EumChat.js가 따로 검사한다 · [2026-12-03] eum_seen = 고객 화면의 「여기까지 봤음」(기기표 검사 뒤 기기 줄 한 칸만)
   'listAll', 'addFolder', 'deleteFolder', 'addLink', 'deleteLink', 'reorderFolders', 'reorderLinks', 'moveLink'];
 
 function doPost(e) {
@@ -11565,11 +11565,13 @@ function booking_validateSlot_(dateStr, timeStr) {
 }
 
 // ===== 예약 가능 시간 조회 (신청 시점 기준 24시간 이후만 노출) =====
+// [2026-12-23 차례 3] 공휴일(대체공휴일 포함, HolidayDates.js)은 빈 시간으로 내지 않는다 — 전에는 토·일만 뺐다
+function booking_isHoliday_(day) { return typeof NX_HOLIDAY_DATES_ !== 'undefined' && NX_HOLIDAY_DATES_.indexOf(String(day)) !== -1; }
 function booking_getAvailability(dateStr) {
   const cal = CalendarApp.getCalendarById(BOOKING_CALENDAR_ID);
   const date = new Date(dateStr + 'T00:00:00+09:00');
   const dow = date.getDay();
-  if (dow === 0 || dow === 6) return jsonResponse({ date: dateStr, slots: [] });
+  if (dow === 0 || dow === 6 || booking_isHoliday_(dateStr)) return jsonResponse({ date: dateStr, slots: [] });
 
   const slots = [];
   const now = new Date();
@@ -12102,6 +12104,9 @@ function booking_approveApplication(body) {
   const sheet = ss.getSheetByName('Applications');
   const row = sheet.getRange(rowIndex, 1, 1, 13).getValues()[0];
   if (row[12]) return { success: false, message: '이미 사건으로 연결된 예약입니다.' };
+  // [2026-12-23 차례 3] 창구 「먼저 방문」 의뢰 — 착수금 입금을 확인한 뒤에만 확정, 방에도 한 줄(EumDesk.js)
+  const ask = sheet.getRange(rowIndex, 20, 1, 2).getValues()[0];
+  if (ask[0] && ask[1] === '먼저 방문') { const mr = eumAdmMeet_({ pid: String(ask[0]), act: 'ok' }); return { success: !!mr.success, message: mr.success ? '승인되었습니다.' : mr.error }; }
   booking_finalizeApproval(rowIndex, eventId, phone, reservedDate, reservedTime);
   return { success: true, message: '승인되었습니다.' };
 }
@@ -12113,6 +12118,9 @@ function booking_rejectApplication(body) {
   const sheet = ss.getSheetByName('Applications');
   const row = sheet.getRange(rowIndex, 1, 1, 13).getValues()[0];
   if (row[12]) return { success: false, message: '이미 사건으로 연결된 예약입니다 — 거절하려면 작업관리에서 그 사건을 먼저 정리해주세요.' };
+  // [2026-12-23 차례 3] 창구 의뢰는 방에서 고르신 글로 거절한다(문자 따로 안 보냄)
+  const rpid = String(sheet.getRange(rowIndex, 20).getValue() || '');
+  if (rpid && row[8] === '창구') { const nr = eumAdmMeet_({ pid: rpid, act: 'no', text: body.text || '지금은 일정상 새 의뢰를 받기 어렵습니다.' }); return { success: !!nr.success, refund: !!nr.refund, message: nr.success ? (nr.refund ? '거절했습니다 — 받은 착수금 환불을 이음챗 방에서 이어 주세요.' : '거절되었습니다.') : nr.error }; }
 
   sheet.getRange(rowIndex, 10).setValue('거절');
   // [2026.09 버그수정] 거절해도 캘린더 상담 일정이 안 지워져 죽은 일정이 계속 쌓였다.
@@ -14191,6 +14199,8 @@ function client_addConsultLog(params) {
   const 고객명 = String(params.고객명 || '').trim();
   let 고객ID = String(params.고객ID || '').trim();
   if (!고객ID && !고객명) return { success: false, message: '고객명(또는 고객ID)이 필요합니다.' };
+  // [2026-12-23 차례 3] 창구에서 이미 입금을 확인한 돈의 현금영수증이면 새 줄 대신 그 발급 일감을 닫는다(같은 돈 두 번 세지 않음 — EumDesk.js)
+  if (typeof eumPayReceiptIn_ === 'function') { const dk = eumPayReceiptIn_(params); if (dk) return dk; }
   if (!고객ID) 고객ID = client_findOrCreateByName_(고객명).id;
 
   return withLock_(8000, function () {

@@ -119,6 +119,18 @@ function commSeamList_() {
       if (String(eumUpload_).indexOf('askUp') === -1) return '의뢰와 함께 보낸 자료가 사건 폴더로 감(입금 전 넥스가 읽을 수 있음)';
       return '';
     } },
+    // [2026-12-23 차례 3] 창구 의뢰 처리 — 입금 확인(화면·이음챗 봇 ep·은행 알림) → 검토 대기·수금 기록·현금영수증 일감 → 영수증이 들어오면 일감 닫힘 · 방문 시간 제안 → 고객 고름 → 확정
+    { 길: '창구 의뢰 처리(EumDesk.js) — 입금 확인 → 검토 대기·수금 기록·현금영수증 일감 · 방문 시간 제안 → 고객이 고름 → 확정 · 차단·하루 50개', fn: function () {
+      if (typeof eumDeskOp_ !== 'function' || typeof eumPay_ !== 'function' || typeof eumVisitPick_ !== 'function' || typeof eumDeposit_ !== 'function') return '창구 처리 함수 빠짐';
+      if (String(eumAdmin_).indexOf('eumDeskOp_') === -1) return '세무사님 화면 입구(eum_admin)에 desk 일이 없음';
+      if (PUBLIC_ACTIONS_.indexOf('eum_visit_pick') === -1 || String(eumApi_).indexOf("'eum_visit_pick'") === -1) return '고객이 방문 시간을 고르는 입구 없음';
+      if (String(eumDeposit_).indexOf('EUM_DEP_KEY') === -1) return '은행 알림 입구가 열쇠를 보지 않음';
+      if (String(tg_handleUpdate_).indexOf("'ep'") === -1 || String(tge_handleUpdate_).indexOf("'ep'") === -1) return '봇 「입금 확인」 단추를 받는 길 없음';
+      if (String(client_addConsultLog).indexOf('eumPayReceiptIn_') === -1) return '영수증이 들어와도 발급 일감이 안 닫힘(같은 돈 두 번 셈)';
+      if (String(eumSend_).indexOf('eumGate_') === -1 || String(eumFastSend_).indexOf('eumGate_') === -1) return '고객 글 보내기에 차단·하루 한도 없음';
+      if (String(eumTick_).indexOf('eumVisitSweep_') === -1) return '48시간 지난 방문 제안을 푸는 길 없음';
+      return '';
+    } },
     // [2026-12-03] 기장 거래처 대장 — 화면(기장대행 › 거래처)과 서버 입구 여섯이 같은 장부(드라이브 정기-기장대행 「기장 거래처 대장」)를 본다
     { 길: '기장대행 × 이음챗(BookkeepEum.js) — 거래처 관계자 · 관계자 방 파일 → 거래처 · 안내 셋(봇 초안 [보내기]) · 들어온 파일 저절로 처리', fn: function () {
       if (typeof bke_list_ !== 'function' || typeof bke_save_ !== 'function' || typeof bke_open_ !== 'function' || typeof bke_tick_ !== 'function' || typeof bke_tgButton_ !== 'function' || typeof bke_eumTarget_ !== 'function') return '받칠 서버 함수(BookkeepEum.js)가 이 판에 없음';

@@ -37,8 +37,9 @@ function eumAskInfo_(au) {
   var cfg = eumAskCfg_(), memo = eumRoomMemo_(rr.room), cases = [];
   if (rr.room.고객ID) { try { cases = eumCasesOf_(rr.room.고객ID).own.map(function (c) { return eumCaseLabel_(c); }).filter(String).slice(0, 8); } catch (e) { cases = []; } }
   var a = memo.ask && memo.ask.state && memo.ask.state !== '끝' ? memo.ask : null;
-  return { ok: true, amt: cfg.amt, acct: cfg.acct, cases: cases, blocked: eumAskBlocked_(rr.room) ? 1 : 0,
-    ask: a ? { at: Number(a.at || 0), mode: a.mode || '', state: a.state || '', amt: Number(a.amt || cfg.amt), acct: a.acct || cfg.acct, date: a.date || '', time: a.time || '' } : undefined };
+  var ns = eumNoShow_(rr.room, memo); if (ns !== Number(memo.ns || 0)) { try { eumMemoSet_(au.pid, function (m) { if (ns) m.ns = ns; else delete m.ns; }); } catch (e) {} } // [차례 3] 노쇼 번호는 검토 뒤만
+  return { ok: true, noMeet: ns ? 1 : undefined, amt: cfg.amt, acct: cfg.acct, cases: cases, blocked: eumAskBlocked_(rr.room) ? 1 : 0,
+    ask: a ? { at: Number(a.at || 0), mode: a.mode || '', state: a.state || '', amt: Number(a.amt || cfg.amt), acct: a.acct || cfg.acct, date: a.date || '', time: a.time || '', fin: a.fin && !a.fin.paidAt ? Number(a.fin.amt || 0) : undefined } : undefined };
 }
 
 function eumAsk_(au, b) {
@@ -63,6 +64,7 @@ function eumAsk_(au, b) {
   if (!text && !form.length && !files && !voice && !call) return { ok: false, message: '의뢰 내용을 적거나, 자료·녹음을 붙이거나, 전화를 청해 주세요(하나 이상).' };
   var proxy = b.proxy && eumAskClip_(b.proxy.name, 20) ? { name: eumAskClip_(b.proxy.name, 20), rel: eumAskClip_(b.proxy.rel, 20) } : null;
   var mode = b.mode === 'meet' ? 'meet' : 'review';
+  if (mode === 'meet' && eumNoShow_(rr.room)) return { ok: false, noMeet: 1, message: '방문 일정은 자료를 검토한 뒤 안내드립니다. 「자료를 검토한 뒤」로 골라 주세요.' }; // [차례 3] 화면에서 가려도 서버가 한 번 더
   var date = '', time = '', hope = eumAskClip_(b.hope, 60);
   if (mode === 'meet') {
     date = String(b.date || ''); time = String(b.time || '');
@@ -127,7 +129,7 @@ function eumAsk_(au, b) {
   // 이음챗 봇 「새 자문 의뢰」(㉮) — 묶지 않고 한 통. 맨 위에 그 번호의 지난 기록 한 줄(2-아 ③ — GAS, 판단은 세무사님)
   try {
     var own = room.고객ID ? eumCasesOf_(room.고객ID).own : [];
-    eumTgSend_(room, own, '🆕 새 자문 의뢰 — ' + name + ' 님 (' + (mode === 'meet' ? '먼저 방문 ' + date + ' ' + time : '검토 뒤') + ')', eumAskPast_(phone, row) + '\n' + L.slice(0).join('\n').slice(0, 1800) + '\n착수금 ' + cfg.amt.toLocaleString() + '원 입금 대기', { merge: false });
+    eumTgSend_(room, own, '🆕 새 자문 의뢰 — ' + name + ' 님 (' + (mode === 'meet' ? '먼저 방문 ' + date + ' ' + time : '검토 뒤') + ')', eumGuardLine_(room) + eumAskPast_(phone, row) + '\n' + L.slice(0).join('\n').slice(0, 1800) + '\n착수금 입금 대기', { merge: false, buttons: [[{ text: '입금 확인', data: 'ep|d|' + au.pid }], [eumOpenBtn_(room, own)]] });
   } catch (e) { try { console.error('자문 의뢰 봇 알림: ' + (e && e.message || e)); } catch (e2) {} }
   return { ok: true, id: msg.mid, at: now, mode: mode, date: date, time: time, amt: cfg.amt, acct: cfg.acct };
 }

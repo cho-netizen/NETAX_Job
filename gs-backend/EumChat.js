@@ -220,6 +220,7 @@ function eumApi_(body) {
     var a = String(body.action || '');
     if (a === 'eum_otp') return eumOtpRequest_(body);
     if (a === 'eum_verify') return eumOtpVerify_(body);
+    if (a === 'eum_deposit') return eumDeposit_(body); // [2026-12-23 차례 3] 휴대폰 은행 알림(EumDesk.js) — 기기표 대신 제 열쇠로 검사, 열쇠를 안 만드셨으면 늘 거절
     var au = eumAuth_(body.token);
     if (!au) return { ok: false, auth: false, message: '다시 확인이 필요합니다.' };
     if (a === 'eum_read') return eumRead_(au, body);
@@ -236,6 +237,7 @@ function eumApi_(body) {
     // [2026-12-23 차례 2] netax.kr 창구 「자문 의뢰」(EumAsk.js)
     if (a === 'eum_ask_info') return eumAskInfo_(au);
     if (a === 'eum_ask') return eumAsk_(au, body);
+    if (a === 'eum_visit_pick') return eumVisitPick_(au, body); // [2026-12-23 차례 3] 방문 시간 고르기(EumDesk.js)
     return { ok: false, message: '알 수 없는 요청입니다.' };
   } catch (e) {
     try { console.error('이음챗: ' + (e && e.message || e)); } catch (e2) {}
@@ -249,6 +251,7 @@ function eumPub_(m) {
   var o = { id: m.mid, at: Number(m.때), who: m.누가 === 'c' ? 'me' : m.누가 === 's' ? 'sys' : 'tax', text: String(m.글 || ''),
     files: files.map(function (f, i) { return { name: String(f.name || ''), kind: eumFileKind_(f), get: give ? i : -1 }; }) };
   if (sg && give) o.sign = sg[1]; // [2026-12-01] 「서명할 문서」 글 — 상태는 읽기 답의 signs로
+  var vz = /^visit:(\S+)/.exec(String(m.표시 || '')); if (vz && give) o.visit = vz[1]; // [2026-12-23 차례 3] 방문 시간 제안 — 상태는 읽기 답의 visit로
   return o;
 }
 function eumRead_(au, b) {
@@ -259,7 +262,9 @@ function eumRead_(au, b) {
   if (Number(b.app) === 1) eumAppSeen_(au.pid);
   var signs = list.some(function (m) { return m.sign; }) || Number(b.signs) === 1 ? eumSignStates_(au.pid) : undefined; // [2026-12-01] 서명 요청 상태(앞서 받은 글의 상태가 바뀐 것도 화면이 알게 — 화면이 서명 글을 들고 있으면 signs:1)
   var gone = eumGoneOf_(eumRoomMemo_(rr.room)).map(function (g) { return String(g.id); }); // [2026-12-17] 회수한 글 — 이미 그려진 말풍선을 화면이 흔적 없이 걷는다
-  return { ok: true, name: String(rr.room.이름 || ''), list: list, now: eumNow_(), signs: signs, gone: gone.length ? gone : undefined };
+  var rm0 = eumRoomMemo_(rr.room);
+  return { ok: true, name: String(rr.room.이름 || ''), list: list, now: eumNow_(), signs: signs, gone: gone.length ? gone : undefined,
+    visit: rm0.visit ? eumVisitPub_(rm0.visit) : undefined, askState: rm0.ask ? String(rm0.ask.state || '') : undefined, blocked: rm0.block ? 1 : undefined }; // [2026-12-23 차례 3]
 }
 // [2026-12-01] 바탕화면 이음챗(앱)으로 들어온 고객 수 — 쓰임 표 「앱」 칸(계획서 이음챗_앱설치_계획서_20261201 ㉣).
 //   그달 처음 앱으로 연 방만 센다. 읽기는 몇 초마다 오므로 방마다 6시간에 한 번만 속성을 본다.
@@ -342,6 +347,7 @@ function eumSend_(au, b) {
   if (!text) return { ok: false, message: '적을 말이 없습니다.' };
   if (eumBump_('eum_rl_' + au.pid, 60) > 20) return { ok: false, message: '잠시 뒤 다시 보내 주세요.' };
   var r0 = eumRoom_(au.pid); if (!r0) return { ok: false, auth: false, message: '다시 확인이 필요합니다.' };
+  if (!(eumMidOk_(b.mid) && eumMidSeen_(b.mid))) { var gt = eumGate_(r0.room); if (gt) return gt; } // [2026-12-23 차례 3] 차단·하루 50개(EumDesk.js)
   var own = eumCasesOf_(r0.room.고객ID).own; // 사건 목록 읽기는 잠금 밖에서
   var out = withLockStrict_(10000, function () {
     var x = eumRoom_(au.pid); if (!x) throw new Error('방 없음');
@@ -360,6 +366,7 @@ function eumSend_(au, b) {
   // [2026-11-30] 파일을 보낸 바로 뒤의 말이 봇에 먼저 뜨던 것(파일 알림은 틱이 묶어서 늦게 보냄) — 아직 알리지 않은 파일 묶음이 있으면 그것부터 알리고 말을 알린다
   try { if ((eumRoomMemo_(out.room).tell || []).length) eumTickTell_(au.pid); } catch (e) { try { console.error('이음챗 파일 알림 먼저: ' + (e && e.message || e)); } catch (e2) {} }
   try { eumTellText_(out.room, out.msg, out.own); } catch (e) { try { console.error('이음챗 봇 알림: ' + (e && e.message || e)); } catch (e2) {} }
+  eumLimitTell_(au.pid);
   return { ok: true, id: out.msg.mid, at: out.msg.때 };
 }
 // ── [2026-12-01 파이어베이스 실시간] ─────────────────────────
@@ -378,6 +385,7 @@ function eumMidSeen_(mid) {
   return false;
 }
 function eumFbOk_(room) {
+  if (room && eumRoomMemo_(room).block) return false; // [2026-12-23 차례 3] 차단한 방은 실시간 길을 열지 않는다(서버 길에서 거절)
   if (EUM_FB_MODE_ === 'all') return true;
   if (EUM_FB_MODE_ !== 'test' || !room) return false;
   try { return eumRoomPhones_(room).indexOf(eumDigits_(BOOKING_OWNER_PHONE)) !== -1; } catch (e) { return false; } // 표시 하나 때문에 방 읽기가 멈추지 않게
@@ -398,6 +406,7 @@ function eumFastSend_(au, b) {
   if (eumBump_('eum_rl_' + au.pid, 60) > 20) return { ok: false, message: '잠시 뒤 다시 보내 주세요.' };
   var mid = eumMidOk_(b.mid) ? b.mid : eumId_('m'); // [2026-12-01 파이어베이스] 화면이 정한 글 번호 — 실시간 저장소의 글과 시트 줄이 같은 번호
   if (eumMidOk_(b.mid) && eumMidSeen_(mid)) return { ok: true, id: mid, at: eumNow_(), dup: 1 }; // 다시 보내기로 두 번 온 것
+  var rg = eumRoom_(au.pid), gt = rg && eumGate_(rg.room); if (gt) return gt; // [2026-12-23 차례 3] 차단·하루 50개
   var now = eumNow_(), msg = { mid: mid, pid: au.pid, 때: now, 누가: 'c', 글: text, 파일: '[]', 사건ID: '', 봇글: '', 표시: 'fast' };
   eumAdd_(eumSheet_(EUM_M_, EUM_MH_), EUM_MH_, msg);
   eumVerBump_(au.pid); // [2026-12-01 최고 속도] 이 방을 기다리는 화면(세무사님 이음챗)을 곧바로 깨운다
@@ -434,6 +443,7 @@ function eumFastFinish_(pid) {
     try { eumCount_('in', out.msgs.length); } catch (e) {}
     try { if ((eumRoomMemo_(out.room).tell || []).length) eumTickTell_(p); } catch (e) {}
     out.msgs.forEach(function (m) { try { eumTellText_(out.room, m, own); } catch (e) { try { console.error('이음챗 봇 알림(빠른 길): ' + (e && e.message || e)); } catch (e2) {} } });
+    eumLimitTell_(p);
   });
   return done;
 }
@@ -595,6 +605,7 @@ function eumUpload_(au, b) {
   if (!EUM_OK_EXT_.test(name)) return { ok: false, message: '이 종류의 파일은 받을 수 없습니다.' };
   if (eumDayBump_('ul', au.pid) > 150) return { ok: false, message: '오늘은 더 보낼 수 없습니다. 내일 다시 보내 주세요.' };
   var rr = eumRoom_(au.pid); if (!rr) return { ok: false, auth: false, message: '다시 확인이 필요합니다.' };
+  if (eumAskBlocked_(rr.room)) return { ok: false, blocked: 1, message: EUM_ASK_BLOCK_MSG_ };
   var own = eumCasesOf_(rr.room.고객ID).own, hold = own.length > 1;
   var askUp = Number(b.ask) === 1; // [2026-12-23 차례 2] 자문 의뢰와 함께 보낸 자료 — 사건에 잇지 않고 받은 자리에 둔다(입금 전엔 넥스가 읽지 않음)
   if (askUp) { own = []; hold = true; }
@@ -686,6 +697,7 @@ function eumAdmin_(body) {
     if (op === 'signHere') return eumAdmSignHere_(body); // [2026-12-09] 마주 앉아 이 화면에서 받은 서명본 저장
     if (op === 'seal') return eumAdmSeal_();
     if (op === 'sealSet') return eumAdmSealSet_(body);
+    if (/^desk/.test(op)) return eumDeskOp_(op, body); // [2026-12-23 차례 3] 창구 의뢰 처리(EumDesk.js)
     return { success: false, error: '알 수 없는 요청입니다.' };
   } catch (e) { return { success: false, error: String(e && e.message || e) }; }
 }
@@ -705,6 +717,7 @@ function eumAdmRooms_() {
       custUnread: (taxAt[r.pid] || []).filter(function (t) { return !eumReadAt_(t, RD); }).length,
       last: m.last || null, fb: eumFbOk_(r) ? 1 : 0, cases: cs.own.map(eumCaseBrief_), hold: (m.tell || []).length ? 1 : 0, pre: m.pre ? 1 : 0, wait: m.wait ? Number(m.wait) : 0 };
     if (bkL_) o.bk = bkL_;
+    var dt_ = eumDeskTag_(m); if (dt_) o.desk = dt_;
     (fresh[r.pid] || []).sort(function (a, b) { return Number(a.때) - Number(b.때); }).forEach(function (g) {
       var t = Number(g.때); if (t > o.at) o.at = t; o.last = { w: g.누가, t: String(g.글 || '').slice(0, 60) };
       if (g.누가 === 'c') { o.unread++; if (!o.wait) o.wait = t; } else { o.unread = 0; o.wait = 0; }
@@ -755,7 +768,7 @@ function eumAdmRoomCore_(b) {
   return { success: true, room: { pid: pid, fb: eumFbOk_(rr.room) ? 1 : 0, name: String(rr.room.이름 || ''), phone: eumPhoneFmt_(cur), phones: eumRoomPhones_(rr.room).map(function (d) { return { n: eumPhoneFmt_(d), cur: d === cur }; }), clientId: String(rr.room.고객ID || ''), isNew: !rr.room.고객ID, typed: m.typed || '', seen: RD.pairs.reduce(function (z, q) { return Math.max(z, q[1]); }, RD.old), seenOld: RD.old, custUnread: custUnread, dup: dup, cands: cands, pre: m.pre ? 1 : 0, invAt: Number(m.invAt || 0), invDue: m.inv && m.smsDue ? Number(m.smsDue) : 0, wait: m.wait ? Number(m.wait) : 0, group: eumRoomGroup_(cs.own) },
     cases: cs.own.map(eumCaseBrief_), others: cs.other.map(eumCaseBrief_), caseNames: names, list: list, signs: eumSignStates_(pid),
     caseFolders: (function () { var o = {}; cs.own.forEach(function (c) { if (c.폴더ID) o[String(c.id)] = String(c.폴더ID); }); return o; })(),
-    unreadWas: Number(rr.room.세무사안읽음 || 0), hidN: hidN };
+    unreadWas: Number(rr.room.세무사안읽음 || 0), hidN: hidN, desk: eumDeskOf_(rr.room, m) };
 }
 // 사건 화면의 「고객 대화」 칸 — 그 사건에 이어진 분들의 방
 function eumAdmForCase_(b) {
@@ -1183,7 +1196,9 @@ function eumAdmLink_(b) {
       if (!has) cl._sh.getRange(cl._row, cl._col.전화번호 + 1).setNumberFormat('@').setValue((cl.phone ? cl.phone + ', ' : '') + eumPhoneFmt_(digits));
       var R = eumRows_(EUM_R_, EUM_RH_), keep = null; R.rows.forEach(function (r) { if (r.pid !== pid && String(r.고객ID || '') === clientId) keep = r; });
       if (keep) { eumMergeInto_(x, keep, R); return { success: true, pid: keep.pid, merged: true }; } // 그분 방이 이미 있다 — 이 방의 글·기기를 그 방으로 옮기고 이 방은 지운다
-      x.room.이름 = cl.name;
+      // [2026-12-23 차례 3] 적으신 방 이름을 고객관리 이름으로 덮지 않는다(12-22 세무사님 「시스템이 … 강제로 반영하였다」) — 고객관리 이름은 같은 분의 다른 이름으로 받아 둠
+      var ml = eumRoomMemo_(x.room), kc = eumNameKey_(cl.name);
+      if (kc && !eumRoomNamed_(x.room, kc, ml)) { ml.aka = (Array.isArray(ml.aka) ? ml.aka : []).concat([cl.name]).slice(-10); x.room.메모 = JSON.stringify(ml); }
     } else {
       clientId = newId; x.room.이름 = newName;
     }
@@ -1207,6 +1222,11 @@ function eumMergeInto_(x, keep, R) {
   [x.room.이름, mx.typed].forEach(function (n) { n = String(n || '').trim(); var k = eumNameKey_(n); if (k && !eumRoomNamed_(keep, k, mk) && aka.map(eumNameKey_).indexOf(k) === -1) aka.push(n); });
   if (aka.length) mk.aka = aka.slice(-10);
   if (cur) mk.cur = cur;
+  // [2026-12-23 차례 3] 창구 의뢰·방문 제안·주의·차단·입금 줄도 함께 옮긴다
+  if (mx.ask && (!mk.ask || mk.ask.state === '끝' || Number(mx.ask.at) > Number(mk.ask.at))) mk.ask = mx.ask;
+  if (mx.visit && !(mk.visit && mk.visit.state === '고르는 중')) mk.visit = mx.visit;
+  if (mx.guard && !mk.guard) mk.guard = mx.guard; if (mx.block) mk.block = 1;
+  try { var P = eumRows_(EUM_P_, EUM_PH_); P.rows.forEach(function (p) { if (p.pid === pid) { p.pid = keep.pid; eumPut_(P.sh, EUM_PH_, p); } }); if (mx.ask && mx.ask.row) eumBookSet_(pid, mx.ask, { 20: keep.pid }); } catch (e) { try { console.error('방 합치기 창구 줄: ' + (e && e.message || e)); } catch (e2) {} }
   if (Number(x.room.마지막때 || 0) > Number(keep.마지막때 || 0) && mx.last) mk.last = mx.last;
   keep.메모 = JSON.stringify(mk);
   keep.마지막때 = Math.max(Number(keep.마지막때 || 0), Number(x.room.마지막때 || 0)); keep.세무사안읽음 = Number(keep.세무사안읽음 || 0) + Number(x.room.세무사안읽음 || 0);
@@ -1436,6 +1456,7 @@ function eumTick_() {
   try { eumFastFinishT_(''); } catch (e) { try { console.error('이음챗 빠른 길 마무리(세무사님 글·틱): ' + (e && e.message || e)); } catch (e2) {} } // [2026-12-01 최고 속도] 세무사님 화면이 replyAfter를 못 부른 때
   try { eumCaseTick_(); } catch (e) { try { console.error('이음챗 사건 잇기·처리일지(틱): ' + (e && e.message || e)); } catch (e2) {} } // [2026-12-02] 5분마다 — 잇기 전에 받은 글·파일을 이은 사건으로, 대화는 처리일지로
   var R = eumRows_(EUM_R_, EUM_RH_); if (!R.rows.length) return { n: 0 };
+  try { eumVisitSweep_(R.rows); eumFolderNameTick_(); } catch (e) { try { console.error('창구 틱: ' + (e && e.message || e)); } catch (e2) {} } // [2026-12-23 차례 3] 48시간 지난 방문 제안 풀기·폴더 이름 어긋남 알림(EumDesk.js)
   var cfg = eumCfg_(), now = eumNow_(), due = [];
   R.rows.forEach(function (r) {
     var m = eumRoomMemo_(r);

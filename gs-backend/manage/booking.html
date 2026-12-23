@@ -11,6 +11,8 @@
       <h3>상담신청 목록
         <span class="h-act">
           <!-- [2026.11.14] 「연결 확인」 걷음(목록 「사건 연결 (후보 ○)」와 중복) · 「+」 뗌 — 세무사님 "중복이면 없애라 … 직권등록버튼에 +는 없애라 버튼이 지저분하다" -->
+          <button type="button" id="bkRcpt" class="ghost-btn sm" title="받은 착수금·정산 가운데 현금영수증을 아직 발급하지 않은 것">영수증</button>
+          <button type="button" id="bkWalk" class="ghost-btn sm" title="예고 없이 오신 분 — 고객·이음챗 방·예약 줄·착수금을 한 번에 적습니다">현장접수</button>
           <button type="button" id="bkAdminToggle" class="ghost-btn sm">직권등록</button>
         </span>
       </h3>
@@ -29,6 +31,7 @@
           <label style="font-size:12px; color:var(--sub);">시간<br><input type="time" id="bkNewTime" style="width:100px;"></label>
         </div>
         <label style="font-size:12px; color:var(--sub);">상황(의뢰 내용)<br><textarea id="bkNewSituation" rows="3" style="width:100%; font-family:inherit; box-sizing:border-box;" placeholder="상담 내용을 적어두면 사건 시작 시 그대로 넘어갑니다"></textarea></label>
+        <label style="font-size:12px; color:var(--sub);"><input type="checkbox" id="bkNewRoom"> 이음챗 방도 열기(들어오시는 길을 안내 문자로 보냅니다)</label>
         <div><button type="button" id="bkNewSubmit" class="save-btn">등록</button></div>
       </div>
       <div id="bookingList"><div class="spinner">불러오는 중…</div></div>
@@ -166,10 +169,11 @@
       var badge = '<span style="white-space:nowrap;' + (hasMemo ? ' cursor:pointer; text-decoration:underline dotted;' : '') + '"' + (hasMemo ? ' onclick="bookingShowResultMemo_(' + b._rowIndex + ')" title="눌러서 결과 기록 보기"' : '') + '>' + bookingBadge_(b) + '</span>';
       var actions = '-';
       if (b.status === '의뢰'){
-        // [2026-12-23 차례 2] 날짜 없는 의뢰 — 승인 단추를 두면 빈 날짜로 확정되어 달력이 깨지므로 안 둔다. 방문 일정 제안·입금 확인은 차례 3
-        actions = '<span class="muted" style="white-space:nowrap;" title="창구 자문 의뢰 — 고객 이음챗 방에서 의뢰 내용을 보시고 일정을 정해 주세요">이음챗에서 검토</span>';
+        // [2026-12-23 차례 2·3] 날짜 없는 의뢰 — 승인 단추를 두면 빈 날짜로 확정되어 달력이 깨지므로 안 둔다. 입금 확인·방문 일정 제안·정산은 그 분 이음챗 방에서
+        actions = '';
       } else if (b.status === '신청'){
-        actions = '<button type="button" class="save-btn" style="white-space:nowrap;" onclick="bookingApprove(' + b._rowIndex + ')">승인</button> ' +
+        var due_ = b.payState === '입금 대기'; // [차례 3] 창구 의뢰의 예약 방문은 착수금 입금 뒤에 확정
+        actions = '<button type="button" class="' + (due_ ? 'ghost-btn' : 'save-btn') + '" style="white-space:nowrap;"' + (due_ ? ' title="착수금 입금 전입니다 — 누르면 그 분 이음챗 방에서 입금부터 확인합니다"' : '') + ' onclick="bookingApprove(' + b._rowIndex + ')">승인</button> ' +
           '<button type="button" class="btn danger" style="white-space:nowrap;" onclick="bookingReject(' + b._rowIndex + ')">거절</button>';
       } else if (b.status === '확정' && !b.caseId){
         // [2026.10.30] 예전 "예약 취소" 단추는 결과 적기의 "사무소취소"로 흡수(취소 문자는 거기서 고름)
@@ -177,6 +181,8 @@
         var upcoming_ = !(b.reservedDate && b.reservedDate < bookingTodayStr_()) && !b.result;
         actions = '<button type="button" class="' + (b._kind === 'needResult' ? 'save-btn' : 'btn') + '" style="white-space:nowrap;" onclick="bookingOpenResult_(' + b._rowIndex + ')"' + (upcoming_ ? ' title="아직 오지 않은 예약 — 고객취소·사무소취소·일정변경을 적습니다"' : '') + '>' + (upcoming_ ? '취소·변경' : '결과 적기') + '</button>';
       }
+      // [2026-12-23 차례 3] 「방 열기」 — 이음챗 방이 있으면 그 방, 없으면 이 이름·번호로 새로 연다
+      if (b._kind !== 'stale' && !/^(거절|취소)$/.test(b.status) && (b.pid || b.phone)) actions = (actions === '-' || !actions ? '' : actions + ' ') + '<button type="button" class="' + (b.status === '의뢰' ? 'save-btn' : 'ghost-btn') + '" style="white-space:nowrap;" title="' + (b.pid ? '이 분 이음챗 방으로' : '이 이름·번호로 이음챗 방을 엽니다(안내 문자가 갑니다)') + '" onclick="bookingOpenRoom_(' + b._rowIndex + ')">' + (b.pid ? '이음챗' : '방 열기') + '</button>';
       var caseCell = '-';
       if (b.caseId){
         caseCell = '<button type="button" class="btn" style="white-space:nowrap;" onclick="bookingGoToCase(\'' + esc(b.caseId) + '\')">사건 연결됨</button>';
@@ -425,9 +431,24 @@
     nxAlert_(b.name + '님 ' + label + '\n\n' + value);
   }
 
+  // [2026-12-23 차례 3] 그 줄 고객의 이음챗 방 — 있으면 바로, 없으면 열어서(서버 eum_admin deskOpenRow가 예약 줄에 방 번호를 적음)
+  function bookingOpenRoom_(rowIndex, sure){
+    var b = bookingFind_(rowIndex); if (!b) return;
+    if (b.pid) return nxEumOpenRoom_(b.pid);
+    (sure ? Promise.resolve(true) : nxConfirm_(b.name + '님의 이음챗 방을 엽니다.\n\n들어오시는 길을 안내 문자로 보냅니다(이미 방이 있으면 문자 없이 그 방).')).then(function(ok){
+      if (!ok) return;
+      return callGas('eum_admin', { op: 'deskOpenRow', row: rowIndex, name: b.name }).then(function(r){
+        if (r && r.askLink){ goToView_('eumchat'); ecAskLink_(r, b.name, b.phone); return; }
+        if (!r || !r.success || !r.pid){ toast((r && (r.error || r.message)) || '방을 열지 못했습니다.'); return; }
+        b.pid = r.pid; bookingRender_(); nxEumOpenRoom_(r.pid);
+      });
+    }).catch(function(e){ toast('방을 열지 못했습니다: ' + nxErrText_(e)); });
+  }
+  window.bookingOpenRoom_ = bookingOpenRoom_;
   function bookingApprove(rowIndex){
     var b = (window._bookingCache||[]).filter(function(x){ return x._rowIndex === rowIndex; })[0];
     if (!b) return;
+    if (b.payState === '입금 대기') return nxConfirm_(b.name + '님은 착수금 입금 전입니다.\n\n이음챗 방을 열어 입금부터 확인할까요?').then(function(ok){ if (ok) bookingOpenRoom_(rowIndex); });
     nxConfirm_(b.name + '님의 신청을 승인할까요?\n\n승인하면 고객에게 예약 확정 문자가 바로 발송되고 캘린더에 일정이 등록됩니다.').then(function(ok){
       if (!ok) return;
       // [2026.11.03 전수조사 다시] 줄은 바로 「확정」으로 바꿔 보이고 서버 답을 기다리지 않는다. 문자가 두 번 가면 안 되므로
@@ -469,6 +490,8 @@
     form.style.display = form.style.display === 'none' ? 'flex' : 'none';
   });
 
+  document.getElementById('bkRcpt').addEventListener('click', function(){ goToView_('eumchat'); window.ecRcptSheet_(); });
+  document.getElementById('bkWalk').addEventListener('click', function(){ goToView_('eumchat'); window.ecWalkSheet_(); });
   document.getElementById('bkNewSubmit').addEventListener('click', function(){
     var name = document.getElementById('bkNewName').value.trim();
     var date = document.getElementById('bkNewDate').value;
@@ -502,6 +525,11 @@
       document.getElementById('bkNewDate').value = '';
       document.getElementById('bkNewTime').value = '';
       document.getElementById('bkAdminForm').style.display = 'none';
+      var wantRoom = document.getElementById('bkNewRoom').checked && payload.phone; document.getElementById('bkNewRoom').checked = false;
+      if (wantRoom) callGas('eum_admin', { op: 'open', name: payload.name, phone: payload.phone }).then(function(r){
+        if (r && r.askLink){ goToView_('eumchat'); ecAskLink_(r, payload.name, payload.phone); return; }
+        toast(r && r.success ? '이음챗 방을 열었습니다.' : '이음챗 방은 열지 못했습니다' + (r && r.error ? ': ' + r.error : '') + ' — 목록의 「방 열기」로 다시 하세요.');
+      }).catch(function(e){ toast('이음챗 방은 열지 못했습니다: ' + nxErrText_(e)); });
       initBooking(true);
     }).catch(function(e){ btn.disabled = false; btn.textContent = '등록'; toast('오류: ' + nxErrText_(e)); });
     });

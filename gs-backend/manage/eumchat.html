@@ -51,6 +51,7 @@
   .ec-room{ display:block; width:100%; text-align:left; background:none; border:0; border-bottom:1px solid var(--line); padding:9px 12px; cursor:pointer; color:inherit; font:inherit; }
   .ec-room.on{ box-shadow:inset 0 2px 0 var(--navy), inset 0 -2px 0 var(--navy); }   /* [2026-12-22 밤] 세무사님 「선택된 건이 사건목록은 상하줄이고 이음챗은 상하좌우줄(네모)이네 … 사건목록처럼 통일하라」 — 위아래 두 줄만(사건 목록 .ms-on과 같은 모양) */   /* [2026-12-22] 세무사님 「사건목록은 선택한 사건에 네모가 쳐지면서 … 이음챗목록은 뭐가 선택되었지 알려주지 않는구나 … 일치시켜라」 — 사건 목록 고른 줄과 같은 2px 남색 네모 */
   .ec-room .r1{ display:flex; gap:6px; align-items:baseline; }
+  .ec-room .r1 .tm{ flex:0 0 auto; }
   .ec-room .nm{ font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .ec-room .tm{ margin-left:auto; font-size:11.5px; color:var(--sub); white-space:nowrap; flex:none; }
   /* [2026-12-02 세무사님 「이름 잘리는 것도 고치고 커푸배하라」] 사건 이름 꼬리표는 줄어들지 않아(flex:none) 긴 사건 이름이면 고객 이름이 「송」 한 글자로 잘렸다 —
@@ -101,6 +102,9 @@
   .ec-qtabs .ec-chip{ cursor:pointer; font:inherit; font-size:12px; padding:2px 7px; max-width:none; }
   .ec-qtabs .ec-chip.on{ background:#0D1B3D; color:#fff; border-color:#0D1B3D; }
   @media (max-width:420px){ .ec-top{ gap:6px 5px; } }   /* [2026-11-30] 휴대폰 폭 — 윗줄 단추 셋(대답 초안·예약 잡기·확인 끊기)이 한 줄에 들어가게 */
+  .ec-desk{ justify-content:space-between; } .ec-desk[hidden]{ display:none; } .ec-desk .dk-t{ flex:1 1 240px; min-width:0; line-height:1.6; } .ec-desk .dk-b{ display:flex; flex-wrap:wrap; gap:6px; } .ec-desk .dim{ opacity:.45; }
+  .ec-slot{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; padding:6px 0; border-top:1px solid var(--line); font-size:13px; } .ec-slot .d{ width:84px; flex:none; } .ec-slot .ec-chip{ font-size:13px; padding:4px 10px; } .ec-slot .ec-chip.on, .ec-qtabs .ec-chip.on{ background:#0D1B3D; color:#fff; border-color:#0D1B3D; }
+  .ec-top .who{ cursor:pointer; border-bottom:1px dotted var(--sub); }
   .ec-newbar{ flex:none; display:flex; flex-wrap:wrap; gap:6px 8px; align-items:center; padding:7px 12px; background:#FFF7E0; color:#6B5310; font-size:13px; border-bottom:1px solid var(--line); }
   .ec-list{ flex:1 1 auto; overflow-y:auto; padding:12px; background:#F4F2ED; min-height:0; }
   .ec-day{ text-align:center; font-size:11.5px; color:#7A8194; margin:12px 0 6px; }
@@ -237,7 +241,7 @@
     <!-- [2026-12-16] 세무사님 「<방 열기>를 <방 생성>으로 변경하고, <QR 보이기>를 <QR 생성>으로 변경하여 <방 생성>바로 우측에 배치하고, 새글확인버튼과 함께 3개의 버튼을 좌측정렬하라. <쓰임>버튼의 기능은 설정탭으로 보내라」 -->
     <button type="button" class="ghost-btn sm" id="ecOpenBtn" title="고객 대화방을 세무사님이 먼저 엽니다 — 고객은 홈페이지 이음챗에서 같은 이름·번호로 본인 확인을 하면 이 방으로 들어옵니다">방생성</button>
     <!-- [2026-12-17] 세무사님 권장안 1·3 「맘에 든다」 「더보기 속에 넣어 놓으면 되지 않나?」 — 「방 삭제」는 지금 연 방 하나에 쓰는 단추라 맨 위 줄에서 빼어 대화방 「더보기」 안으로(ecDrawRoom_) -->
-    <button type="button" class="ghost-btn sm" id="ecQr" title="고객이 휴대폰으로 찍어 이음챗(netax.kr/chat)에 들어오는 그림 — 늘 같은 그림입니다">QR</button>   <!-- [2026-12-17] 세무사님 권장안 2 「맘에 든다」 — 만드는 것이 없어 「QR 생성」→「QR」 -->
+    <button type="button" class="ghost-btn sm" id="ecQr" title="고객이 휴대폰으로 찍어 이음챗(netax.kr/chat)에 들어오는 그림 — 늘 같은 그림입니다">QR</button><button type="button" class="ghost-btn sm" id="ecWalk" title="예고 없이 오신 분을 바로 접수합니다 — 고객관리·대화방·예약 줄·착수금까지. 전화 주신 분께 착수금 안내 문자도 여기서">현장접수</button>   <!-- [2026-12-17] 세무사님 권장안 2 「맘에 든다」 — 만드는 것이 없어 「QR 생성」→「QR」 -->
     <!-- [2026-12-17] 세무사님 「그럼 새로고침은 목록과는 관계없이 창내 기능이잖아」 — ↻는 맨 위 줄에서 빼어 대화방 「더보기」 안 「새로 고침」으로(ecDrawRoom_) -->
   </div>
   <div class="ec-wrap" id="ecWrap">
@@ -245,6 +249,7 @@
     <div class="ec-conv">
       <div class="ec-top" id="ecTop"><button type="button" class="ghost-btn sm ec-back" id="ecBack">목록</button><span class="ph">왼쪽에서 고객을 고르세요.</span></div>
       <div class="ec-newbar" id="ecNewBar" hidden></div>
+      <div class="ec-newbar ec-desk" id="ecDesk" hidden></div>   <!-- [2026-12-23 차례 3] 창구 의뢰 — 지금 상태와 다음에 누를 단추 -->
       <div class="ec-selbar" id="ecSelBar" hidden></div>
       <div class="ec-list" id="ecList"></div>
       <form class="ec-bar" id="ecBar" hidden>
@@ -308,6 +313,7 @@
       EC_.loaded = true;
       ecEl_('ecOpenBtn').addEventListener('click', function(){ ecShowOpen_(); });
       ecEl_('ecQr').addEventListener('click', ecShowQr_);
+      ecEl_('ecWalk').addEventListener('click', function(){ if (EC_.sheet === 'walk') ecCloseSheet_(); else ecWalkSheet_(); });
       ecEl_('ecBack').addEventListener('click', function(){ ecEl_('ecWrap').classList.remove('open'); });
       (function(){ // [2026.12.03] 왼쪽 고객 목록 숨기기·다시 열기(이 기기에 기억)
         // [2026-12-22] 세무사님 「사건목록은 목록,같이,카드 3가지로 화면을 볼수 있도록 했는데, 이음챗은 그냥 숨기기버튼만 있다. 사건목록과 같게 할 수 있나?」 —
@@ -410,10 +416,11 @@
     var box = ecEl_('ecRooms');
     if (!EC_.rooms.length){ box.innerHTML = '<div class="ec-empty">아직 들어온 고객이 없습니다.<br>고객은 홈페이지 맨 위 「이음챗」으로 들어옵니다.<br>맨 위 「방 생성」으로 먼저 여실 수도 있습니다.</div>'; return; }
     box.innerHTML = EC_.rooms.map(function(r){
-      var tag = r.isNew ? '<span class="ec-chip new">새 문의</span>' : r.cases.length === 1 ? '<span class="ec-chip cs" title="' + ecEsc_(r.cases[0].name) + '">' + ecEsc_(r.cases[0].name) + '</span>' : r.cases.length > 1 ? '<span class="ec-chip">사건 ' + r.cases.length + '건</span>' : '';
+      var tag = r.isNew ? (r.desk ? '' : '<span class="ec-chip new">새 문의</span>') /* 의뢰 상태가 붙는 줄은 자리가 모자라 시각이 잘렸다 */ : r.cases.length === 1 ? '<span class="ec-chip cs" title="' + ecEsc_(r.cases[0].name) + '">' + ecEsc_(r.cases[0].name) + '</span>' : r.cases.length > 1 ? '<span class="ec-chip">사건 ' + r.cases.length + '건</span>' : '';
       if (r.bk) tag += '<span class="ec-chip" title="기장 거래처 관계자 — 이 방으로 온 파일은 그 거래처 기간 폴더로 갑니다">' + ecEsc_(r.bk) + '</span>'; // [2026-12-08] 기장대행 × 이음챗
       if (r.pre) tag += '<span class="ec-chip pre" title="세무사님이 먼저 연 방 — 고객이 아직 이음챗에 들어오지 않았습니다">아직 안 들어옴</span>';
       if (r.wait) tag += '<span class="ec-chip wait" title="고객 글에 아직 답하지 않으셨습니다 — 낮에 온 글은 3시간 지나면 텔레그램으로 한 번 더 알려 드립니다">답대기 ' + ecAgo_(r.wait) + '</span>'; // [2026-12-01 다3]
+      if (r.desk) tag += '<span class="ec-chip ' + (/차단|주의/.test(r.desk) ? 'hold' : 'wait') + '" title="' + (/차단|주의/.test(r.desk) ? '세무사님이 두신 표시' : '창구 의뢰 상태') + '">' + ecEsc_(r.desk) + '</span>'; // [2026-12-23 차례 3]
       var last = r.last ? (r.last.w === 't' ? '나: ' : '') + r.last.t : '';
       return '<button type="button" class="ec-room' + (r.pid === EC_.pid ? ' on' : '') + '" data-pid="' + ecEsc_(r.pid) + '">' +
         '<div class="r1"><span class="nm">' + ecEsc_(r.name || '(이름 없음)') + '</span>' + tag + '<span class="tm">' + ecWhen_(r.at) + '</span></div>' +
@@ -646,7 +653,7 @@
   function ecDropSync_(){ var b = ecEl_('ecDropBtn'); if (b) b.disabled = !(EC_.pid && EC_.data && EC_.data.room && EC_.data.room.pid === EC_.pid); }
   function ecDrawRoom_(){
     var d = EC_.data, rm = d.room, top = ecEl_('ecTop'); ecDropSync_();
-    top.innerHTML = '<button type="button" class="ghost-btn sm ec-back" id="ecBack2">목록</button><span class="who">' + ecEsc_(rm.name) + '</span>' +
+    top.innerHTML = '<button type="button" class="ghost-btn sm ec-back" id="ecBack2">목록</button><span class="who" id="ecWho" role="button" tabindex="0" title="눌러서 이름을 고치거나 다른 고객으로 잇습니다">' + ecEsc_(rm.name) + '</span>' +
       '<button type="button" class="ph" id="ecPh" title="이 대화방에 붙은 번호 — 고객이 쓰지 않는 옛 번호를 떼거나 새 번호를 더합니다">' + ecEsc_(rm.phone || '번호 없음') + ((rm.phones || []).length > 1 ? ' 외 ' + (rm.phones.length - 1) : '') + '</button>' +   // [2026-11-30 옛 번호 구멍 막기] 지금 쓰는 번호 하나만 보이고, 누르면 번호 창
       (rm.pre ? '<span class="ec-chip pre" title="세무사님이 먼저 연 방 — 고객이 홈페이지 이음챗에서 이 이름·번호로 본인 확인을 하면 이 방으로 들어옵니다">아직 안 들어옴</span>' +
         '<button type="button" class="ghost-btn sm" id="ecInvite" title="' + (rm.invAt ? '안내 문자를 ' + ecAgo_(rm.invAt) + ' 전 보냈습니다 — 누르면 다시 보냅니다' : (rm.invDue ? '안내 문자가 아침 8시 뒤에 갑니다 — 누르면 지금 보냅니다(밤이면 그대로 아침에)' : '안내 문자를 아직 보내지 않았습니다 — 누르면 보냅니다')) + '">' + (rm.invAt ? '안내문자 ' + ecAgo_(rm.invAt) + '전' : (rm.invDue ? '안내문자 아침에' : '안내문자 보내기')) + '</button>' : '') +   // [2026-12-01] 직권으로 연 방 — 들어오는 길을 알리는 안내 문자
@@ -701,6 +708,7 @@
     ecEl_('ecMoBook').addEventListener('click', ecBookFor_);
     ecEl_('ecMoCut').addEventListener('click', ecCutFor_);
     ecEl_('ecPh').addEventListener('click', ecShowPhones_);
+    ecEl_('ecWho').addEventListener('click', ecNameSheet_); ecEl_('ecWho').addEventListener('keydown', function(e){ if (e.key === 'Enter') ecNameSheet_(); });
     Array.prototype.forEach.call(top.querySelectorAll('[data-case]'), function(b){ b.addEventListener('click', function(){
       var cid = b.getAttribute('data-case');
       var cs = (EC_.data && EC_.data.cases) || [];
@@ -721,6 +729,7 @@
       if (dr) ecEl_('ecDupRoom').addEventListener('click', function(){ ecMergeInto_(dr); });
       else if (dc) ecEl_('ecDupCl').addEventListener('click', function(){ ecLinkSameGo_(dc.id, dc.name); });
     } else { nb.hidden = true; nb.innerHTML = ''; }
+    ecDeskBar_();
     ecEl_('ecBar').hidden = false; ecFabPad_();
     ecCustLock_();
     if (EC_.cust){ nb.hidden = true; var lc = ecEl_('ecList'); lc.classList.add('cust'); lc.innerHTML = ecCustHtml_(d); return; }
@@ -749,6 +758,10 @@
         var note = (m.files || []).length ? (hold ? '받은 자리에 둠' : nm ? '「' + nm + '」 제출자료에 넣음' : '「1 상담사건/이음챗」에 받아 둠') : '';
         html += '<div class="ec-under"><button type="button" class="ec-chip' + (hold ? ' hold' : '') + '" data-tag="' + ecEsc_(m.id) + '" title="어느 사건의 글인지 바꾸기">' + ecEsc_(hold ? '어느 사건? 고르기' : nm || '사건 없음') + '</button>' + (note ? '<span>' + ecEsc_(note) + '</span>' : '') + '</div>';
       } else if (m.mark === 'tg'){ html += '<div class="ec-under" style="justify-content:flex-end"><span>텔레그램 답장으로 보냄</span></div>'; }
+      else if (/^visit:/.test(m.mark || '')){ // [2026-12-23 차례 3] 보낸 방문 시간 — 지금 어디까지 왔나
+        var vs = (d.desk || {}).visit, vv = vs && vs.id === m.mark.slice(6) ? vs : null;
+        html += '<div class="ec-under" style="justify-content:flex-end"><span>' + ecEsc_(!vv ? '지난 방문 제안' : vv.state === '확정' ? '고객이 ' + ecSlotLab_(vv.slots[vv.pick].d, vv.slots[vv.pick].t) + '을 골랐음 — 확정' : vv.state === '고르는 중' ? '고객이 고르는 중 — ' + vv.slots.map(function(q){ return ecSlotLab_(q.d, q.t); }).join(' / ') : '방문 제안 — ' + vv.state) + '</span></div>';
+      }
       else if (/^sign:/.test(m.mark || '')){ // [2026-12-01] 서명 받기(보고서 탭 「✍ 서명 받기」) — 그 요청이 지금 어디까지 왔나
         var sg = (d.signs || {})[m.mark.slice(5)] || {}, st = sg.state || '';
         var stx = st === '끝' ? '✍ ' + (sg.doc || '') + ' 서명본 받음 ' + ecWhen_(sg.doneAt) : st === '서명함' ? '✍ 서명함 — 고객 화면이 서명본을 마무리하는 중' : st === '거둠' ? '거둔 서명 요청' : '✍ ' + (sg.doc || '') + ' 서명 기다림 · ' + (sg.opened ? '고객이 열어 봄 ' + ecWhen_(sg.opened) + (new Date(sg.opened).toDateString() === new Date().toDateString() ? '' : ' ' + ecHm_(sg.opened)) + (sg.openedN > 1 ? '(' + sg.openedN + '번)' : '') + ' — 아직 서명 전' : '고객이 아직 안 열어 봄') + (sg.dobFail ? ' · 생년월일 틀림 ' + sg.dobFail + '번' : ''); // [2026-12-01] 세무사님 「어떻게 보냈는지 전혀 알 수가 없다」
@@ -1505,6 +1518,165 @@
     [q, nm, ph].forEach(function(el){ el.addEventListener('keydown', function(e){ if (e.key === 'Enter' && !e.isComposing && el !== q){ e.preventDefault(); go(); } }); });
     (pick.name ? ph : q).focus();
   }
+  // ══ [2026-12-23 차례 3] 창구 의뢰 처리 — 입금 확인·검토 시작·방문 일정 제안·확정·정산·환불·거절·주의/차단·이름 고치기·현금영수증·현장 접수 ══
+  //  세무사님 「완전 자동모드로 만들고 커푸배하라」. 서버는 EumDesk.js(eum_admin op desk…). 돈·글이 나가는 일은 모두 세무사님이 누를 때만.
+  function ecWon_(n){ return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + '원'; }
+  function ecSlotLab_(d, t){ var x = new Date(d + 'T00:00:00+09:00'); return Number(d.slice(5, 7)) + '월 ' + Number(d.slice(8, 10)) + '일(' + '일월화수목금토'.charAt(x.getDay()) + ')' + (t ? ' ' + t : ''); }
+  function ecNum_(el){ el.addEventListener('input', function(){ var v = el.value.replace(/[^0-9]/g, ''); el.value = v.replace(/\B(?=(\d{3})+(?!\d))/g, ','); }); }
+  function ecDeskReload_(pid){ ecLoadRooms_(true); return ecLoadRoom_(pid || EC_.pid, true); }
+  function ecDeskErr_(e){ showToast(nxErrText_(e), 'error'); }
+  // 단추 하나 = 서버 한 번. 답이 「한 번 더 여쭘」(unpaid·review)이면 callGas가 오류로 던지지 않게 그대로 돌려받는다
+  function ecDesk_(op, data){ return (data && data._bg && typeof callGasRaw_ === 'function' ? callGasRaw_ : callGas)('eum_admin', Object.assign({ op: op }, data || {})).then(function(r){ if (r && r.error && !r.success && !r.unpaid && !r.review && !r.active && !r.login) throw new Error(r.error); return r || {}; }); }
+  var EC_DESKB_ = { pay: '입금 확인', review: '검토 시작', visit: '방문 일정 제안', ok: '방문 확정', later: '자료부터 받기', fin: '정산 안내', payf: '정산 입금 확인', no: '거절', more: '의뢰 처리' };
+  function ecDeskBar_(){
+    var bar = ecEl_('ecDesk'); if (!bar) return; var k = (EC_.data && EC_.data.desk) || {}, a = k.ask, v = k.visit, st = a ? a.state : '', L = [], B = [];
+    if (EC_.cust){ bar.hidden = true; return; }
+    if (k.block) L.push('<b>차단</b> — 이 분의 글·의뢰를 받지 않습니다'); else if (k.guard) L.push('<b>주의</b>' + (k.guard.t ? ' — ' + ecEsc_(k.guard.t) : ''));
+    if (k.noshow) L.push('오시지 않은 예약 ' + k.noshow + '번');
+    if (a && st && st !== '끝'){
+      L.push('<b>의뢰</b> ' + ecEsc_([a.field, a.mode === 'meet' && a.date ? '먼저 방문 ' + ecSlotLab_(a.date, a.time) : '', '착수금 ' + ecWon_(a.amt)].filter(Boolean).join(' · ')) + ' · <b>' + ecEsc_(st) + '</b>');
+      if (st === '입금 대기') B = ['pay'].concat(a.mode === 'meet' ? ['ok', 'later'] : []).concat(['no']);
+      else if (st === '방문 확정 대기') B = ['ok', 'later', 'no'];
+      else if (st === '검토 대기') B = ['review', 'visit', 'no'];
+      else if (st === '검토 중') B = ['visit', 'fin'];
+      else if (st === '정산 대기') B = ['payf'];
+    }
+    if (v && v.state === '고르는 중') L.push('방문 시간 ' + v.slots.length + '개를 보냈습니다 — 고객이 고르는 중(' + Math.max(1, Math.ceil((v.exp - Date.now()) / 3600000)) + '시간 뒤 풀림) <button type="button" class="ec-chip" data-dk="unvisit">거두기</button>');
+    var rc = (k.pays || []).filter(function(p){ return !p.rc; }).length; if (rc) L.push('<button type="button" class="ec-chip wait" data-dk="rcpt">현금영수증 발급 대기 ' + rc + '</button>');
+    if (!L.length){ bar.hidden = true; bar.innerHTML = ''; return; }
+    bar.hidden = false;
+    bar.innerHTML = '<span class="dk-t">' + L.join('<br>') + '</span><span class="dk-b">' + B.map(function(x, i){ var dim = x === 'ok' && !a.paidAt; return '<button type="button" class="' + (i === 0 ? 'save-btn' : 'ghost-btn') + ' sm' + (dim ? ' dim' : '') + '" data-dk="' + x + '"' + (dim ? ' title="예약 방문은 착수금 입금을 확인한 뒤에 확정합니다"' : '') + '>' + EC_DESKB_[x] + '</button>'; }).join('') + '<button type="button" class="ghost-btn sm" data-dk="more">' + EC_DESKB_.more + '</button></span>';
+    Array.prototype.forEach.call(bar.querySelectorAll('[data-dk]'), function(b){ b.addEventListener('click', function(){ ecDeskDo_(b.getAttribute('data-dk'), b); }); });
+  }
+  function ecDeskDo_(x, b){
+    var pid = EC_.pid, a = ((EC_.data || {}).desk || {}).ask || {};
+    if (x === 'pay') return ecPaySheet_('착수금'); if (x === 'payf') return ecPaySheet_('정산');
+    if (x === 'visit') return ecVisitSheet_(); if (x === 'fin') return ecFinSheet_(); if (x === 'no') return ecNoSheet_(); if (x === 'rcpt') return ecRcptSheet_(); if (x === 'more') return ecDeskSheet_();
+    if (x === 'refund') return ecRefund_(pid);
+    if (b) b.disabled = true; var end = function(){ if (b) b.disabled = false; };
+    if (x === 'review') return ecDesk_('deskAsk', { pid: pid, act: 'review' }).then(function(){ showToast('검토를 시작했습니다. 이 뒤로는 착수금을 돌려드리지 않습니다.', 'success'); return ecDeskReload_(pid); }).catch(function(e){ end(); ecDeskErr_(e); });
+    if (x === 'unvisit'){ end(); return nxConfirm_('보낸 방문 시간을 거두고 달력에 붙잡은 시간을 풉니다.', '방문 일정').then(function(ok){ if (!ok) return; return ecDesk_('deskUnpropose', { pid: pid }).then(function(){ showToast('거두었습니다.', 'success'); return ecDeskReload_(pid); }).catch(ecDeskErr_); }); }
+    if (x === 'ok'){ end(); if (!a.paidAt){ showToast('예약 방문은 착수금 입금을 확인한 뒤에 확정합니다. 「입금 확인」을 먼저 누르세요.', 'warning'); return; }
+      return nxConfirm_(ecSlotLab_(a.date, a.time) + ' 방문을 확정합니다. 고객에게 확정 문자와 이음챗 글이 갑니다.', '방문 확정').then(function(ok){ if (!ok) return; return ecDesk_('deskMeet', { pid: pid, act: 'ok' }).then(function(r){ if (r.unpaid){ showToast(r.error, 'warning'); return; } showToast('방문을 확정했습니다.', 'success'); return ecDeskReload_(pid); }).catch(ecDeskErr_); }); }
+    if (x === 'later'){ end(); return nxConfirm_('방문 날짜를 비우고 자료부터 받습니다. 고객에게 「자료를 먼저 살펴본 뒤 방문하실 시간을 안내드리겠습니다」 글이 갑니다.', '자료부터 받기').then(function(ok){ if (!ok) return; return ecDesk_('deskMeet', { pid: pid, act: 'later' }).then(function(){ showToast('자료부터 받는 것으로 바꿨습니다.', 'success'); return ecDeskReload_(pid); }).catch(ecDeskErr_); }); }
+  }
+  // 입금 확인 — 수금 기록·현금영수증 일감이 함께 생기고, 진행 사건이 없으면 「사건 만들기」 창으로 이어진다
+  function ecPaySheet_(kind){
+    var pid = EC_.pid, rm = EC_.data.room, a = (EC_.data.desk || {}).ask || {}, amt = kind === '정산' ? (a.fin && a.fin.amt) : (a.amt || (EC_.data.desk || {}).amt), cs = EC_.data.cases || [];
+    ecSheet_('<h3>' + ecEsc_(rm.name) + ' 님 ' + kind + ' 입금 확인</h3><label>받은 금액</label><div class="row" style="margin-top:4px"><input type="text" id="ecPyAmt" inputmode="numeric" maxlength="13" value="' + ecEsc_(ecWon_(amt).replace('원', '')) + '"><span>원</span></div>' +
+      '<label>받은 방법</label><div class="row" style="margin-top:4px"><select id="ecPyHow"><option>계좌이체</option><option>현금</option><option>카드</option></select>' + (cs.length > 1 ? '<select id="ecPyCase">' + cs.map(function(c){ return '<option value="' + ecEsc_(c.id) + '">' + ecEsc_(c.name) + '</option>'; }).join('') + '</select>' : '') + '</div>' +
+      '<div class="ec-meta" style="white-space:normal; line-height:1.5; margin:8px 0">수금 기록과 현금영수증 발급 일감이 함께 생깁니다.</div><div class="row"><button type="button" class="save-btn" id="ecPyGo">입금 확인</button><button type="button" class="ghost-btn sm" id="ecSheetClose">닫기</button></div>', 'desk');
+    ecNum_(ecEl_('ecPyAmt'));
+    var go = function(){ var b = ecEl_('ecPyGo'); b.disabled = true;
+      ecDesk_('deskPay', { pid: pid, kind: kind, amt: ecEl_('ecPyAmt').value, how: ecEl_('ecPyHow').value, caseId: ecEl_('ecPyCase') ? ecEl_('ecPyCase').value : '' }).then(function(r){ ecCloseSheet_(); showToast(kind + ' ' + ecWon_(r.amt) + ' 입금을 확인했습니다.' + (r.logged ? '' : ' 수금 기록은 적지 못했습니다 — ' + r.logError), r.logged ? 'success' : 'warning'); return ecDeskReload_(pid).then(function(){ if (r.needCase && EC_.pid === pid) ecCaseFrom_(r.field); }); }).catch(function(e){ var x = ecEl_('ecPyGo'); if (x) x.disabled = false; ecDeskErr_(e); }); };
+    ecEl_('ecPyGo').addEventListener('click', go); ecEl_('ecPyAmt').addEventListener('keydown', function(e){ if (e.key === 'Enter' && !e.isComposing){ e.preventDefault(); go(); } });
+  }
+  function ecCaseFrom_(field, sit){ // 의뢰 분야로 세목을 짐작해 「사건 만들기」 창을 채워 연다
+    ecShowNewCase_(); var s = ecEl_('ecNcSemok'), g = typeof bookingGuessSemok_ === 'function' ? bookingGuessSemok_(field) : ''; if (!s) return;
+    if (g && Array.prototype.some.call(s.options, function(o){ return o.value === g; })){ s.value = g; s.dispatchEvent(new Event('change')); }
+    var ov = ecEl_('ecNcOv'); if (ov && !ov.value) ov.value = (sit || (field ? '창구 의뢰 — ' + field : '')).slice(0, 300);
+  }
+  // 방문 일정 제안 — 빈 시간에서 셋까지. 보내면 달력에 붙잡고 48시간 뒤 저절로 풀린다
+  function ecVisitSheet_(){
+    var pid = EC_.pid, rm = EC_.data.room, a = (EC_.data.desk || {}).ask, pick = [];
+    ecSheet_('<h3>' + ecEsc_(rm.name) + ' 님께 방문 시간 제안</h3><div id="ecVsBox"><div class="ec-meta">달력에서 빈 시간을 읽는 중…</div></div>' +
+      '<label>함께 보낼 글</label><textarea id="ecVsTx" rows="2" style="width:100%; box-sizing:border-box">방문하실 수 있는 시간을 골라 주십시오.</textarea><div class="ec-meta" style="white-space:normal; line-height:1.5; margin:6px 0">셋까지 고르세요. 달력에 붙잡아 두고, 고객이 하나를 고르면 확정됩니다(48시간 지나면 풀림).</div>' +
+      '<div class="row"><button type="button" class="save-btn" id="ecVsGo" disabled>보내기</button><button type="button" class="ghost-btn sm" id="ecSheetClose">닫기</button></div>', 'desk');
+    ecDesk_('deskSlots', {}).then(function(r){ var box = ecEl_('ecVsBox'); if (!box) return;
+      box.innerHTML = (r.days || []).map(function(d){ return '<div class="ec-slot"><span class="d">' + ecSlotLab_(d.d) + '</span>' + (d.times.length ? d.times.map(function(t){ return '<button type="button" class="ec-chip" aria-pressed="false" data-d="' + d.d + '" data-t="' + t + '">' + t + '</button>'; }).join('') : '<span class="ec-meta">빈 시간 없음</span>') + '</div>'; }).join('');
+      Array.prototype.forEach.call(box.querySelectorAll('[data-t]'), function(b){ b.addEventListener('click', function(){ var i = pick.indexOf(b); if (i !== -1) pick.splice(i, 1); else if (pick.length >= 3){ showToast('셋까지 고르실 수 있습니다.', 'warning'); return; } else pick.push(b); b.classList.toggle('on', i === -1); b.setAttribute('aria-pressed', i === -1 ? 'true' : 'false'); var g = ecEl_('ecVsGo'); g.disabled = !pick.length; g.textContent = pick.length ? pick.length + '개 시간 보내기' : '보내기'; }); });
+    }).catch(function(e){ var box = ecEl_('ecVsBox'); if (box) box.innerHTML = '<div class="ec-meta">달력을 읽지 못했습니다: ' + ecEsc_(nxErrText_(e)) + '</div>'; });
+    ecEl_('ecVsGo').addEventListener('click', function(){ var b = this, send = function(force){ b.disabled = true;
+      ecDesk_('deskPropose', { pid: pid, slots: pick.map(function(x){ return { d: x.getAttribute('data-d'), t: x.getAttribute('data-t') }; }), text: ecEl_('ecVsTx').value, force: force ? 1 : 0 }).then(function(r){
+        if (r.unpaid){ b.disabled = false; return nxConfirm_('착수금 입금 전입니다. 그래도 방문 시간을 보낼까요?', '방문 일정').then(function(ok){ if (ok) send(1); }); }
+        ecCloseSheet_(); showToast('방문 시간을 보냈습니다.', 'success'); return ecDeskReload_(pid); }).catch(function(e){ b.disabled = false; ecDeskErr_(e); }); }; send(0); });
+  }
+  // 정산 안내 — 총보수를 적으면 글이 만들어지고, 고쳐서 보낸다
+  function ecFinSheet_(){
+    var pid = EC_.pid, rm = EC_.data.room, a = (EC_.data.desk || {}).ask || {}, t = 0, own = false;
+    ecSheet_('<h3>' + ecEsc_(rm.name) + ' 님 정산 안내</h3><label>총보수(부가가치세 포함)</label><div class="row" style="margin-top:4px"><input type="text" id="ecFnT" inputmode="numeric" maxlength="13" value="' + (a.fin ? ecWon_(a.fin.total).replace('원', '') : '') + '"><span>원</span></div><div class="ec-meta" id="ecFnM" style="margin:6px 0">착수금 ' + ecWon_(a.amt) + '을 뺀 금액을 안내합니다.</div>' +
+      '<label>보낼 글</label><textarea id="ecFnX" rows="6" style="width:100%; box-sizing:border-box" placeholder="총보수를 적으면 만들어집니다"></textarea><div class="row"><button type="button" class="save-btn" id="ecFnGo" disabled>보내기</button><button type="button" class="ghost-btn sm" id="ecSheetClose">닫기</button></div>', 'desk');
+    var el = ecEl_('ecFnT'); ecNum_(el);
+    var pv = function(){ clearTimeout(t); ecEl_('ecFnGo').disabled = true; if (!el.value) return; t = setTimeout(function(){ ecDesk_('deskFin', { pid: pid, total: el.value, preview: 1, _bg: 1 }).then(function(r){ if (!ecEl_('ecFnX')) return; if (!own) ecEl_('ecFnX').value = r.text; ecEl_('ecFnM').textContent = '정산 금액 ' + ecWon_(r.bal); ecEl_('ecFnGo').disabled = false; }).catch(function(e){ if (ecEl_('ecFnM')) ecEl_('ecFnM').textContent = nxErrText_(e); }); }, 500); };
+    el.addEventListener('input', function(){ own = false; pv(); }); ecEl_('ecFnX').addEventListener('input', function(){ own = true; }); if (el.value) pv(); el.focus();
+    ecEl_('ecFnGo').addEventListener('click', function(){ var b = this; b.disabled = true; ecDesk_('deskFin', { pid: pid, total: el.value, text: ecEl_('ecFnX').value }).then(function(r){ ecCloseSheet_(); showToast(r.bal > 0 ? '정산 안내를 보냈습니다.' : '정산할 금액이 없어 정산 완료로 적었습니다.', 'success'); return ecDeskReload_(pid); }).catch(function(e){ b.disabled = false; ecDeskErr_(e); }); });
+  }
+  // 거절 — 대답 초안의 「거절」 글을 고르고 고쳐 보낸다. 착수금을 받은 뒤면 환불을 잇는다
+  function ecNoSheet_(){
+    var pid = EC_.pid, rm = EC_.data.room;
+    ecSheet_('<h3>' + ecEsc_(rm.name) + ' 님 의뢰 거절</h3><div class="ec-qtabs" id="ecNoT"></div><label>보낼 글</label><textarea id="ecNoX" rows="6" style="width:100%; box-sizing:border-box"></textarea><div class="row"><button type="button" class="save-btn" id="ecNoGo">거절 글 보내기</button><button type="button" class="ghost-btn sm" id="ecSheetClose">닫기</button></div>', 'desk');
+    ecAdm_('quick', {}, true).then(function(r){ var box = ecEl_('ecNoT'), L = (r.list || []).filter(function(x){ return /^거절/.test(x.t); }); if (!box) return;
+      box.innerHTML = L.map(function(x, i){ return '<button type="button" class="ec-chip" data-i="' + i + '">' + ecEsc_(x.t.replace(/^거절\s*[—-]\s*/, '')) + '</button>'; }).join('');
+      Array.prototype.forEach.call(box.querySelectorAll('button'), function(b){ b.addEventListener('click', function(){ ecEl_('ecNoX').value = L[+b.getAttribute('data-i')].x; Array.prototype.forEach.call(box.children, function(c){ c.classList.toggle('on', c === b); }); }); });
+    }).catch(function(){});
+    ecEl_('ecNoGo').addEventListener('click', function(){ var b = this, x = ecEl_('ecNoX').value.trim(); if (!x){ showToast('보낼 글을 고르거나 적어 주세요.', 'warning'); return; } b.disabled = true;
+      ecDesk_('deskMeet', { pid: pid, act: 'no', text: x }).then(function(r){ ecCloseSheet_(); showToast('거절 글을 보냈습니다.', 'success'); return ecDeskReload_(pid).then(function(){ if (r.refund) ecRefund_(pid, 1); }); }).catch(function(e){ b.disabled = false; ecDeskErr_(e); }); });
+  }
+  function ecRefund_(pid, office){
+    var go = function(o){ return ecDesk_('deskRefund', { pid: pid, office: o ? 1 : 0 }).then(function(r){
+      if (r.review) return nxConfirm_(r.error + ' 사무소 사정으로 돌려드리는 것으로 적을까요?', '착수금 환불').then(function(ok){ if (ok) return go(1); });
+      showToast('환불 ' + ecWon_(r.amt) + '을 적었습니다. 송금은 은행에서 직접 하세요.' + (r.cancelReceipt ? ' 발급한 현금영수증은 홈택스에서 취소하세요.' : ''), 'warning'); return ecDeskReload_(pid); }).catch(ecDeskErr_); };
+    return nxConfirm_('착수금을 돌려드리는 것으로 적습니다(수금 기록에서 뺌). 송금은 넥스가 하지 않습니다.', '착수금 환불').then(function(ok){ if (ok) return go(office); });
+  }
+  // 의뢰 처리 — 자주 안 쓰는 것까지 모두
+  function ecDeskSheet_(){
+    var pid = EC_.pid, rm = EC_.data.room, k = EC_.data.desk || {}, a = k.ask, live = a && a.state !== '끝', it = function(x, t, s){ return '<button type="button" class="it" data-dk="' + x + '"><span class="g"><b>' + t + '</b>' + (s ? ' <span class="ec-meta">' + s + '</span>' : '') + '</span></button>'; };
+    var h = '<h3>' + ecEsc_(rm.name) + ' 님 의뢰 처리</h3>';
+    if (!live || !a.paidAt) h += it('pay', '착수금 입금 확인', live ? '' : '의뢰 없이 받은 착수금도 적습니다');
+    if (live && !a.paidAt) h += '<div class="ln"><span class="g">착수금</span><input type="text" id="ecDkAmt" inputmode="numeric" maxlength="13" style="width:110px" value="' + ecWon_(a.amt).replace('원', '') + '"><button type="button" class="ghost-btn sm" id="ecDkAmtGo">바꾸기</button></div>';
+    if (live && a.paidAt && !a.revAt) h += it('review', '검토 시작', '이 뒤로는 착수금을 돌려드리지 않습니다');
+    h += it('visit', '방문 일정 제안', '빈 시간 셋까지');
+    if (live && a.paidAt && !(a.fin && a.fin.paidAt)) h += it('fin', '정산 안내', a.fin ? '다시 보내기' : '');
+    if (live && a.fin && !a.fin.paidAt) h += it('payf', '정산 입금 확인', ecWon_(a.fin.amt));
+    if (a && a.paidAt && a.state !== '끝') h += it('refund', '착수금 환불', '');
+    if (live) h += it('no', '거절', '글을 골라 보냅니다') + it('end', '의뢰 끝내기', '글을 보내지 않고 처리만 끝냄');
+    if (k.noshow) h += it('nsok', '「먼저 뵙고 싶습니다」 다시 보이기', '오시지 않은 예약 ' + k.noshow + '번');
+    h += '<label>이 분 표시</label><div class="row" style="margin-top:4px"><select id="ecDkLv"><option value="">표시 없음</option><option' + (k.guard && !k.block ? ' selected' : '') + '>주의</option><option' + (k.block ? ' selected' : '') + '>차단</option></select><input type="text" id="ecDkMemo" maxlength="120" placeholder="까닭(고객에게 안 보임)" value="' + ecEsc_(k.guard ? k.guard.t : '') + '"><button type="button" class="ghost-btn sm" id="ecDkLvGo">저장</button></div>' + EC_CLOSE_;
+    ecSheet_(h, 'desk');
+    Array.prototype.forEach.call(ecEl_('ecSheet').querySelectorAll('[data-dk]'), function(b){ b.addEventListener('click', function(){ var x = b.getAttribute('data-dk'); ecCloseSheet_();
+      if (x === 'end') return nxConfirm_('이 의뢰를 끝냅니다. 고객에게 글은 가지 않습니다.', '의뢰 끝내기').then(function(ok){ if (ok) return ecDesk_('deskAsk', { pid: pid, act: 'end' }).then(function(){ showToast('의뢰를 끝냈습니다.', 'success'); return ecDeskReload_(pid); }).catch(ecDeskErr_); });
+      if (x === 'nsok') return ecDesk_('deskNoShowOk', { pid: pid }).then(function(){ showToast('다시 보이게 했습니다.', 'success'); return ecDeskReload_(pid); }).catch(ecDeskErr_);
+      ecDeskDo_(x); }); });
+    if (ecEl_('ecDkAmt')){ ecNum_(ecEl_('ecDkAmt')); ecEl_('ecDkAmtGo').addEventListener('click', function(){ ecDesk_('deskAsk', { pid: pid, act: 'amt', amt: ecEl_('ecDkAmt').value }).then(function(r){ ecCloseSheet_(); showToast('착수금을 ' + ecWon_(r.amt) + '으로 바꿨습니다.', 'success'); return ecDeskReload_(pid); }).catch(ecDeskErr_); }); }
+    ecEl_('ecDkLvGo').addEventListener('click', function(){ var lv = ecEl_('ecDkLv').value; ecDesk_('deskGuard', { pid: pid, level: lv, memo: ecEl_('ecDkMemo').value }).then(function(r){ if (r.active){ showToast(r.error, 'warning'); return; } ecCloseSheet_(); showToast(lv ? '「' + lv + '」로 두었습니다. 고객 화면에는 보이지 않습니다.' : '표시를 풀었습니다.', 'success'); return ecDeskReload_(pid); }).catch(ecDeskErr_); });
+  }
+  // 방 이름 누르면 — 이름 고치기(고객관리 이름도 함께 고를 수 있음). 옛 이름으로 들어와도 같은 방
+  function ecNameSheet_(){
+    var pid = EC_.pid, rm = EC_.data.room;
+    ecSheet_('<h3>이름·고객 고치기</h3><label>이 방의 이름</label><div class="row" style="margin-top:4px"><input type="text" id="ecNmX" maxlength="20" value="' + ecEsc_(rm.name) + '"></div>' + (rm.isNew ? '' : '<label style="font-weight:400"><input type="checkbox" id="ecNmC"> 고객관리의 이름도 같이 고침</label>') +
+      '<div class="ec-meta" style="white-space:normal; line-height:1.5; margin:6px 0">예전 이름으로 들어오셔도 이 방이 열립니다.</div><div class="row"><button type="button" class="save-btn" id="ecNmGo">저장</button><button type="button" class="ghost-btn sm" id="ecNmCl">다른 고객으로 잇기</button><button type="button" class="ghost-btn sm" id="ecSheetClose">닫기</button></div>', 'desk');
+    var go = function(){ var b = ecEl_('ecNmGo'); b.disabled = true; ecDesk_('deskName', { pid: pid, name: ecEl_('ecNmX').value, client: ecEl_('ecNmC') && ecEl_('ecNmC').checked ? 1 : 0 }).then(function(r){ ecCloseSheet_(); showToast('이름을 「' + r.name + '」(으)로 고쳤습니다.' + (r.clientError ? ' ' + r.clientError : ''), r.clientError ? 'warning' : 'success'); return ecDeskReload_(pid); }).catch(function(e){ b.disabled = false; ecDeskErr_(e); }); };
+    ecEl_('ecNmGo').addEventListener('click', go); ecEl_('ecNmX').addEventListener('keydown', function(e){ if (e.key === 'Enter' && !e.isComposing){ e.preventDefault(); go(); } }); ecEl_('ecNmCl').addEventListener('click', function(){ ecCloseSheet_(); ecLinkSame_(); });
+  }
+  // 현금영수증 — 받은 돈마다 한 줄. 홈택스 칸은 넥스가 채우고 [발급요청]은 세무사님이 홈택스에서 누른다
+  function ecRcptSheet_(){
+    ecSheet_('<h3>현금영수증 발급 대기</h3><div id="ecRcBox"><div class="ec-meta">읽는 중…</div></div>' + EC_CLOSE_, 'desk');
+    ecDesk_('deskReceipts', {}).then(function(r){ var box = ecEl_('ecRcBox'); if (!box) return; var L = r.list || [];
+      box.innerHTML = L.length ? L.map(function(p){ return '<div class="ln" style="flex-wrap:wrap" data-id="' + ecEsc_(p.id) + '"><span class="g" style="flex-basis:100%"><b>' + ecEsc_(p.name) + '</b> ' + ecEsc_(p.kind) + ' ' + ecWon_(p.amt) + ' <span class="ec-meta">' + ecEsc_(p.phone) + ' · ' + ecDay_(p.at) + ' · ' + ecEsc_(p.how) + '</span></span><input type="text" inputmode="numeric" maxlength="12" style="flex:1; min-width:120px" placeholder="사업자번호(지출증빙일 때)"><button type="button" class="ghost-btn sm" data-f>홈택스에 채우기</button><button type="button" class="ghost-btn sm" data-ok>발급했음</button></div>'; }).join('') : '<div class="ec-empty">발급할 것이 없습니다.</div>';
+      Array.prototype.forEach.call(box.querySelectorAll('[data-id]'), function(ln){ var id = ln.getAttribute('data-id');
+        ln.querySelector('[data-f]').addEventListener('click', function(){ var b = this; b.disabled = true; ecDesk_('deskReceiptFill', { id: id, biz: ln.querySelector('input').value }).then(function(x){ b.disabled = false; showToast(x.message || x.error || '홈택스 로그인이 풀려 있습니다.', x.success ? 'success' : 'warning'); }).catch(function(e){ b.disabled = false; ecDeskErr_(e); }); });
+        ln.querySelector('[data-ok]').addEventListener('click', function(){ ecDesk_('deskReceiptDone', { id: id }).then(function(){ showToast('발급한 것으로 적었습니다.', 'success'); if (EC_.pid) ecDeskReload_(EC_.pid); ecRcptSheet_(); }).catch(ecDeskErr_); }); });
+    }).catch(function(e){ var box = ecEl_('ecRcBox'); if (box) box.innerHTML = '<div class="ec-meta">' + ecEsc_(nxErrText_(e)) + '</div>'; });
+  }
+  // 현장 접수 — 예고 없이 오신 분(고객관리·방·예약 줄·착수금까지 한 번에) / 전화로 온 분께 착수금 안내 문자
+  function ecWalkSheet_(tab){
+    tab = tab || 'walk'; var dep = 0;
+    var head = '<h3>현장 접수</h3><div class="ec-qtabs"><button type="button" class="ec-chip' + (tab === 'walk' ? ' on' : '') + '" data-w="walk">사무소에 오신 분</button><button type="button" class="ec-chip' + (tab === 'sms' ? ' on' : '') + '" data-w="sms">전화 주신 분 — 착수금 안내 문자</button></div>' +
+      '<label>이름</label><div class="row" style="margin-top:4px"><input type="text" id="ecWkN" maxlength="20"></div><label>휴대폰</label><div class="row" style="margin-top:4px"><input type="text" id="ecWkP" inputmode="tel" maxlength="13" placeholder="010-0000-0000"></div>';
+    ecSheet_(head + (tab === 'walk' ? '<label>분야</label><div class="row" style="margin-top:4px"><select id="ecWkF">' + ['양도', '증여', '상속', '세무조사', '불복·경정청구', '가족법인·가업승계', '기장·세무조정', '그 밖'].map(function(f){ return '<option>' + f + '</option>'; }).join('') + '</select></div><label>의뢰 내용</label><textarea id="ecWkS" rows="3" maxlength="1000" style="width:100%; box-sizing:border-box"></textarea>' : '') +
+      '<label>착수금</label><div class="row" style="margin-top:4px"><input type="text" id="ecWkA" inputmode="numeric" maxlength="13"><span>원</span></div>' + (tab === 'walk' ? '<label style="font-weight:400"><input type="checkbox" id="ecWkPd"> 지금 받았음</label> <select id="ecWkH" hidden><option>현금</option><option>카드</option><option>계좌이체</option></select>' : '<div class="ec-meta" id="ecWkM" style="white-space:pre-wrap; line-height:1.5; margin:6px 0"></div>') +
+      '<div class="row" style="margin-top:8px"><button type="button" class="save-btn" id="ecWkGo">' + (tab === 'walk' ? '접수' : '문자 보내기') + '</button><button type="button" class="ghost-btn sm" id="ecSheetClose">닫기</button></div>', 'walk');
+    Array.prototype.forEach.call(ecEl_('ecSheet').querySelectorAll('[data-w]'), function(b){ b.addEventListener('click', function(){ ecWalkSheet_(b.getAttribute('data-w')); }); });
+    var A = ecEl_('ecWkA'); ecNum_(A); ecEl_('ecWkN').focus();
+    var pv = function(){ clearTimeout(dep); dep = setTimeout(function(){ ecDesk_('deskSms', { preview: 1, amt: A.value, _bg: 1 }).then(function(r){ if (ecEl_('ecWkA') !== A) return; if (!A.value) A.value = ecWon_(r.amt).replace('원', ''); if (ecEl_('ecWkM')) ecEl_('ecWkM').textContent = r.text; }).catch(function(){}); }, A.value ? 400 : 0); }; pv(); if (tab === 'sms') A.addEventListener('input', pv);
+    if (ecEl_('ecWkPd')) ecEl_('ecWkPd').addEventListener('change', function(){ ecEl_('ecWkH').hidden = !this.checked; });
+    ecEl_('ecWkGo').addEventListener('click', function(){ var b = this, n = ecEl_('ecWkN').value.trim(), p = ecEl_('ecWkP').value.trim(); if (!n || !p){ showToast('이름과 휴대폰 번호를 적어 주세요.', 'warning'); return; } b.disabled = true;
+      if (tab === 'sms') return ecDesk_('deskSms', { name: n, phone: p, amt: A.value }).then(function(){ ecCloseSheet_(); showToast(n + ' 님께 착수금 안내 문자를 보냈습니다.', 'success'); ecLoadRooms_(true); }).catch(function(e){ b.disabled = false; ecDeskErr_(e); });
+      var sit = ecEl_('ecWkS').value.trim();
+      ecDesk_('deskWalkIn', { name: n, phone: p, field: ecEl_('ecWkF').value, situation: sit, amt: A.value, paid: ecEl_('ecWkPd').checked ? 1 : 0, how: ecEl_('ecWkH').value }).then(function(r){ ecCloseSheet_(); showToast(n + ' 님을 접수했습니다.' + (r.payError ? ' 입금은 적지 못했습니다 — ' + r.payError : ''), r.payError ? 'warning' : 'success'); if (typeof bookingLoaded !== 'undefined') bookingLoaded = false;
+        return ecLoadRooms_(true).then(function(){ return ecOpen_(r.pid); }).then(function(){ if ((r.needCase || !r.paid) && EC_.data && EC_.data.room && EC_.data.room.pid === r.pid && !(EC_.data.cases || []).length) ecCaseFrom_(r.field, r.situation); }); }).catch(function(e){ b.disabled = false; ecDeskErr_(e); }); });
+  }
+  window.ecWalkSheet_ = ecWalkSheet_; window.ecRcptSheet_ = ecRcptSheet_;
   // 방 열기 결과의 안내 문자 한 마디 — 서버 invite: sent 보냄 · later 아침에 · fail 못 보냄
   function nxEumInvTxt_(r){
     if (!r) return '';

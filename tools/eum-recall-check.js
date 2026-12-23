@@ -55,6 +55,7 @@ ok(!!eumSrc && !!workSrc, 'EumChat.js·EumWork.js가 있다');
 try { vm.runInContext(eumSrc, ctx); } catch (e) { ok(false, 'EumChat.js 싣기: ' + e.message); }
 try { vm.runInContext(workSrc, ctx); } catch (e) { ok(false, 'EumWork.js 싣기: ' + e.message); }
 try { vm.runInContext(signSrc, ctx); } catch (e) { ok(false, 'EumSign.js 싣기: ' + e.message); }
+try { ['EumAsk.js', 'EumDesk.js'].forEach(f => vm.runInContext(read(f), ctx)); } catch (e) { ok(false, '창구 파일 싣기: ' + e.message); }
 ctx.eumNow_ = () => NOW;
 ctx.eumRows_ = (name) => name === ctx.EUM_R_ ? { sh: sheetOf(ROOMS), rows: ROOMS } : name === ctx.EUM_M_ ? { sh: sheetOf(MSGS), rows: MSGS.slice() } : name === ctx.EUM_S_ ? { sh: sheetOf(SIGNS), rows: SIGNS } : { sh: sheetOf([]), rows: [] };
 ctx.eumSheet_ = (name) => name === ctx.EUM_DROPM_ ? dropSheet : sheetOf([]);

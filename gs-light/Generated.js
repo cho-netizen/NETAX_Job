@@ -1,6 +1,6 @@
 // 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/*.js, 생성: tools/build-light.js
 // 조회 시작점: work_getCases, client_getClients, client_getConsultLogs, booking_getBookings, jsonResponse, todoList_, ledgerView_, ledgerFlowBrief_, work_findCaseRow_, work_values_, caseProcRouteTax_, CP_SHEET_MEMO_ON_, eumAuth_, eumRead_, eumFastSend_, eumWait_, eumAdmLight_, eumFbCheck_, eumSeenMark_, tg_parseCmd_, tg_runCmd_, tg_runOnCase_, tg_caseById_, tg_send_, tg_isOwner_, tg_filter_, tg_api_
-// 포함한 최상위 선언 412개 (시트 쓰기가 들어 있는 것: bk_tab_, bk_book_, getOrCreateSubfolder_, client_ensureSheet_, work_getSheet_, ocrFileText_, tcOcrStoreFolder_, tcOcrBlob_, tcBlobText_, tcPptxText_, tc_docText_, eumSheet_, eumAdd_, eumSeenTouch_, eumSeenMark_, tg_curSheet_, tg_curSet_)
+// 포함한 최상위 선언 428개 (시트 쓰기가 들어 있는 것: bk_tab_, bk_book_, getOrCreateSubfolder_, client_ensureSheet_, work_getSheet_, ocrFileText_, tcOcrStoreFolder_, tcOcrBlob_, tcBlobText_, tcPptxText_, tc_docText_, eumSheet_, eumAdd_, eumSeenTouch_, eumSeenMark_, tg_curSheet_, tg_curSet_)
 
 function akReadCase_(caseId) {
   const sheet = work_getSheet_(), col = work_colMap_(sheet.getDataRange().getValues()[0]);
@@ -3675,6 +3675,27 @@ function docFiledReturnKind_(text) {
   return null;
 }
 
+var EUM_ASK_DEP_DEFAULT_ = 100000; // ㉺ 기본 착수금(12-18 「권장대로」) — 스크립트 속성 EUM_ASK_DEPOSIT로 바꿈
+
+var EUM_ASK_ACCT_DEFAULT_ = '신한은행 110-604-687068 (예금주 이음세무컨설팅)'; // 사무소 수임계약서 양식의 받을 계좌 — 스크립트 속성 EUM_ASK_ACCOUNT로 바꿈
+
+var EUM_ASK_BLOCK_MSG_ = '지금은 새 의뢰를 받지 않습니다. 필요하시면 사무실로 전화 주십시오.';
+
+function eumAskCfg_() {
+  var p = lightProps_();
+  var amt = Math.round(Number(String(p.getProperty('EUM_ASK_DEPOSIT') || '').replace(/[^0-9]/g, '')) || 0) || EUM_ASK_DEP_DEFAULT_;
+  var acct = String(p.getProperty('EUM_ASK_ACCOUNT') || '').trim() || EUM_ASK_ACCT_DEFAULT_;
+  return { amt: amt, acct: acct };
+}
+
+// 차단(㉵) — 세무사님 손으로만: 방 메모 block(차례 3 단추) 또는 스크립트 속성 EUM_BLOCK_PHONES(쉼표로 번호). 고객에겐 「차단」 낱말 안 씀
+function eumAskBlocked_(room) {
+  var m = eumRoomMemo_(room); if (m.block) return true;
+  var list = String(lightProps_().getProperty('EUM_BLOCK_PHONES') || '').split(',').map(eumDigits_).filter(String);
+  if (!list.length) return false;
+  return eumRoomPhones_(room).some(function (d) { return list.indexOf(d) !== -1; });
+}
+
 // ============================================================
 // [2026-11-30 이음챗] 고객 대화방 — 세무사님 「카카오채널을 완전히 없애서 넥스시스템자체로 해결하는 방안」 → 「권장대로 만들고 커푸배하라」
 //  계획서: 총괄관리자/_기록/카카오채널_대체_계획서_20261130.html
@@ -3828,6 +3849,7 @@ function eumPub_(m) {
   var o = { id: m.mid, at: Number(m.때), who: m.누가 === 'c' ? 'me' : m.누가 === 's' ? 'sys' : 'tax', text: String(m.글 || ''),
     files: files.map(function (f, i) { return { name: String(f.name || ''), kind: eumFileKind_(f), get: give ? i : -1 }; }) };
   if (sg && give) o.sign = sg[1]; // [2026-12-01] 「서명할 문서」 글 — 상태는 읽기 답의 signs로
+  var vz = /^visit:(\S+)/.exec(String(m.표시 || '')); if (vz && give) o.visit = vz[1]; // [2026-12-23 차례 3] 방문 시간 제안 — 상태는 읽기 답의 visit로
   return o;
 }
 
@@ -3839,7 +3861,9 @@ function eumRead_(au, b) {
   if (Number(b.app) === 1) eumAppSeen_(au.pid);
   var signs = list.some(function (m) { return m.sign; }) || Number(b.signs) === 1 ? eumSignStates_(au.pid) : undefined; // [2026-12-01] 서명 요청 상태(앞서 받은 글의 상태가 바뀐 것도 화면이 알게 — 화면이 서명 글을 들고 있으면 signs:1)
   var gone = eumGoneOf_(eumRoomMemo_(rr.room)).map(function (g) { return String(g.id); }); // [2026-12-17] 회수한 글 — 이미 그려진 말풍선을 화면이 흔적 없이 걷는다
-  return { ok: true, name: String(rr.room.이름 || ''), list: list, now: eumNow_(), signs: signs, gone: gone.length ? gone : undefined };
+  var rm0 = eumRoomMemo_(rr.room);
+  return { ok: true, name: String(rr.room.이름 || ''), list: list, now: eumNow_(), signs: signs, gone: gone.length ? gone : undefined,
+    visit: rm0.visit ? eumVisitPub_(rm0.visit) : undefined, askState: rm0.ask ? String(rm0.ask.state || '') : undefined, blocked: rm0.block ? 1 : undefined }; // [2026-12-23 차례 3]
 }
 
 // [2026-12-01] 바탕화면 이음챗(앱)으로 들어온 고객 수 — 쓰임 표 「앱」 칸(계획서 이음챗_앱설치_계획서_20261201 ㉣).
@@ -3944,6 +3968,7 @@ function eumMidSeen_(mid) {
 }
 
 function eumFbOk_(room) {
+  if (room && eumRoomMemo_(room).block) return false; // [2026-12-23 차례 3] 차단한 방은 실시간 길을 열지 않는다(서버 길에서 거절)
   if (EUM_FB_MODE_ === 'all') return true;
   if (EUM_FB_MODE_ !== 'test' || !room) return false;
   try { return eumRoomPhones_(room).indexOf(eumDigits_(BOOKING_OWNER_PHONE)) !== -1; } catch (e) { return false; } // 표시 하나 때문에 방 읽기가 멈추지 않게
@@ -3966,6 +3991,7 @@ function eumFastSend_(au, b) {
   if (eumBump_('eum_rl_' + au.pid, 60) > 20) return { ok: false, message: '잠시 뒤 다시 보내 주세요.' };
   var mid = eumMidOk_(b.mid) ? b.mid : eumId_('m'); // [2026-12-01 파이어베이스] 화면이 정한 글 번호 — 실시간 저장소의 글과 시트 줄이 같은 번호
   if (eumMidOk_(b.mid) && eumMidSeen_(mid)) return { ok: true, id: mid, at: eumNow_(), dup: 1 }; // 다시 보내기로 두 번 온 것
+  var rg = eumRoom_(au.pid), gt = rg && eumGate_(rg.room); if (gt) return gt; // [2026-12-23 차례 3] 차단·하루 50개
   var now = eumNow_(), msg = { mid: mid, pid: au.pid, 때: now, 누가: 'c', 글: text, 파일: '[]', 사건ID: '', 봇글: '', 표시: 'fast' };
   eumAdd_(eumSheet_(EUM_M_, EUM_MH_), EUM_MH_, msg);
   eumVerBump_(au.pid); // [2026-12-01 최고 속도] 이 방을 기다리는 화면(세무사님 이음챗)을 곧바로 깨운다
@@ -4058,6 +4084,7 @@ function eumAdmRooms_() {
       custUnread: (taxAt[r.pid] || []).filter(function (t) { return !eumReadAt_(t, RD); }).length,
       last: m.last || null, fb: eumFbOk_(r) ? 1 : 0, cases: cs.own.map(eumCaseBrief_), hold: (m.tell || []).length ? 1 : 0, pre: m.pre ? 1 : 0, wait: m.wait ? Number(m.wait) : 0 };
     if (bkL_) o.bk = bkL_;
+    var dt_ = eumDeskTag_(m); if (dt_) o.desk = dt_;
     (fresh[r.pid] || []).sort(function (a, b) { return Number(a.때) - Number(b.때); }).forEach(function (g) {
       var t = Number(g.때); if (t > o.at) o.at = t; o.last = { w: g.누가, t: String(g.글 || '').slice(0, 60) };
       if (g.누가 === 'c') { o.unread++; if (!o.wait) o.wait = t; } else { o.unread = 0; o.wait = 0; }
@@ -4098,7 +4125,7 @@ function eumAdmRoomCore_(b) {
   return { success: true, room: { pid: pid, fb: eumFbOk_(rr.room) ? 1 : 0, name: String(rr.room.이름 || ''), phone: eumPhoneFmt_(cur), phones: eumRoomPhones_(rr.room).map(function (d) { return { n: eumPhoneFmt_(d), cur: d === cur }; }), clientId: String(rr.room.고객ID || ''), isNew: !rr.room.고객ID, typed: m.typed || '', seen: RD.pairs.reduce(function (z, q) { return Math.max(z, q[1]); }, RD.old), seenOld: RD.old, custUnread: custUnread, dup: dup, cands: cands, pre: m.pre ? 1 : 0, invAt: Number(m.invAt || 0), invDue: m.inv && m.smsDue ? Number(m.smsDue) : 0, wait: m.wait ? Number(m.wait) : 0, group: eumRoomGroup_(cs.own) },
     cases: cs.own.map(eumCaseBrief_), others: cs.other.map(eumCaseBrief_), caseNames: names, list: list, signs: eumSignStates_(pid),
     caseFolders: (function () { var o = {}; cs.own.forEach(function (c) { if (c.폴더ID) o[String(c.id)] = String(c.폴더ID); }); return o; })(),
-    unreadWas: Number(rr.room.세무사안읽음 || 0), hidN: hidN };
+    unreadWas: Number(rr.room.세무사안읽음 || 0), hidN: hidN, desk: eumDeskOf_(rr.room, m) };
 }
 
 // [2026-12-16 세무사님 「○○○ 님 채팅을 사건에 연결할 수가 없구나」 → 「고치고 커푸배」] 새 문의 방의 고객관리 후보 — 같은 번호·같은 이름·이름 한 몫
@@ -4151,6 +4178,63 @@ var EUM_GONE_KEEP_MS_ = 7 * 86400000;
 function eumHid_(m) { return String(m && m.표시 || '').indexOf('|hid') !== -1; }
 
 function eumGoneOf_(memo) { var now = eumNow_(); return (Array.isArray(memo && memo.gone) ? memo.gone : []).filter(function (g) { return g && g.id && now - Number(g.t || 0) < EUM_GONE_KEEP_MS_; }); }
+
+// ===== netax.kr 창구 — 세무사님 쪽 의뢰 처리 =====
+// [2026-12-23 차례 3] 계획서 총괄관리자/_기록/이음챗_자문예약_자료창구_계획서_20261217.html(여섯째 판) 2-다·2-아·2-자·㉳~㊎.
+//  세무사님 「완전 자동모드로 만들고 커푸배하라」.
+//  · 입금 확인(착수금·정산) — 세무사님 단추(방 머리·이음챗 봇) 또는 휴대폰 은행 알림(eum_deposit, 열쇠). 누르면 의뢰가 「검토 대기」로,
+//    수금 기록 한 줄, 현금영수증 발급 일감(탭 「창구_수금」 — 영수증 칸이 빌 동안 「영수증 대기」)이 함께 생긴다. 영수증 없이 입금만 끝나는 길은 없다.
+//    뒤에 그 영수증이 수금 자동 인식·홈택스 가져오기로 들어오면(client_addConsultLog) 새 줄을 더하지 않고 이 일감을 닫는다 — 같은 돈을 두 번 세지 않음.
+//  · 방문 일정 제안 — 빈 시간 두세 개를 달력에 48시간 붙잡고 방에 글 하나(표시 visit:번호). 고객이 하나 고르면 확정, 48시간 지나면 1분 틱이 푼다.
+//  · 먼저 방문 — 승인(입금 뒤에만)/자료부터 · 거절(글은 세무사님이 고르고 고침) · 환불 · 정산 안내(총보수 − 착수금)
+//  · 주의·차단 — 세무사님 손으로만. 진행 사건이 있으면 차단하지 못한다(주의만). 고객 화면에는 그 낱말이 안 나간다.
+//  · 현장 접수 · 전화로 온 분께 착수금 안내 문자
+//  기계는 고객의 말에 답하지 않는다 — 방에 나가는 글은 모두 세무사님이 누르신 것(이중구조).
+var EUM_P_ = '창구_수금';
+
+var EUM_PH_ = ['id', '때', 'pid', '이름', '전화', '갈래', '금액', '수단', '의뢰줄', '고객ID', '사건ID', '영수증', '영수증때', '누가', '메모'];
+
+var EUM_DAY_MAX_ = 50; // ㉷ 한 방 하루 글
+
+var EUM_LIMIT_MSG_ = '오늘은 더 보내실 수 없습니다. 내일 이어서 보내 주세요.';
+
+function eumDayKey_(ms) { return Utilities.formatDate(new Date(ms), 'Asia/Seoul', 'yyyy-MM-dd'); }
+
+// ── 고객 글 보내기 문(차단·하루 한도) ─────────────────────
+function eumGate_(room) {
+  if (eumAskBlocked_(room)) return { ok: false, blocked: 1, message: EUM_ASK_BLOCK_MSG_ };
+  if (eumDayOver_(room.pid)) return { ok: false, limit: 1, message: EUM_LIMIT_MSG_ };
+  return null;
+}
+
+// 오늘 이 방의 고객 글이 한도에 닿았나 — 시트 끝 500줄만 센다(job 서버·작은 서버가 같은 시트라 둘로 나뉘어 와도 맞음). 오늘 몇 통 안 되면 세지 않는다
+function eumDayOver_(pid) {
+  var day = eumDayKey_(eumNow_()), c = CacheService.getScriptCache(), k = 'eum_dc_' + pid + day, n = Number(c.get(k) || 0) + 1; c.put(k, String(n), 21600);
+  if (n < 8) return false;
+  var sh = eumSheet_(EUM_M_, EUM_MH_), last = sh.getLastRow(); if (last < 2) return false;
+  var q = Math.min(500, last - 1), from = new Date(day + 'T00:00:00+09:00').getTime(), v = sh.getRange(last - q + 1, 1, q, 4).getValues();
+  return v.filter(function (r) { return String(r[1]) === pid && r[3] === 'c' && Number(r[2]) >= from; }).length >= EUM_DAY_MAX_;
+}
+
+// ── 방 머리에 보일 것(방 읽기 답의 desk) — 쓰기·달력 없이(작은 서버도 같은 함수) ──
+function eumDeskOf_(room, memo) {
+  var m = memo || eumRoomMemo_(room), a = m.ask || null, g = m.guard || null, v = m.visit || null, cfg = eumAskCfg_(), o = { amt: cfg.amt, acct: cfg.acct };
+  if (a) o.ask = { at: Number(a.at || 0), mode: a.mode || '', state: a.state || '', amt: Number(a.amt || 0), field: a.field || '', date: a.date || '', time: a.time || '', paidAt: Number(a.paidAt || 0), revAt: Number(a.revAt || 0), fin: a.fin || null, src: a.src || '' };
+  if (g) o.guard = { t: String(g.t || ''), at: Number(g.at || 0) };
+  if (m.block) o.block = 1;
+  if (m.ns) o.noshow = Number(m.ns);
+  if (v) o.visit = eumVisitPub_(v);
+  try { o.pays = eumRows_(EUM_P_, EUM_PH_).rows.filter(function (p) { return p.pid === room.pid; }).slice(-6).map(eumPayPub_); } catch (e) { o.pays = []; }
+  return o;
+}
+
+function eumPayPub_(p) { return { id: String(p.id), at: Number(p.때), name: String(p.이름 || ''), pid: String(p.pid || ''), kind: String(p.갈래 || ''), amt: Number(p.금액 || 0), how: String(p.수단 || ''), rc: String(p.영수증 || ''), phone: String(p.전화 || ''), memo: String(p.메모 || '') }; }
+
+// 목록 줄 꼬리표
+function eumDeskTag_(m) { var a = m.ask; if (m.block) return '차단'; if (a && a.state && a.state !== '끝') return a.state; return m.guard ? '주의' : ''; }
+
+// ── 방문 일정 제안 ─────────────────────────────────────
+function eumVisitPub_(v) { return { id: v.id, state: v.state, exp: Number(v.exp || 0), slots: (v.slots || []).map(function (s) { return { d: s.d, t: s.t }; }), pick: v.pick === undefined ? -1 : Number(v.pick), note: v.note || '' }; }
 
 // [2026-12-01] 이음챗 서명 받기 — 수임계약서·위임장을 고객이 이음챗에서 손가락으로 서명
 //  세무사님 원문: 「넥스시스템에 수임계약서와 위임장 서식을 구현했다. 이것을 서명을 해야 하는데, 싸인을 해서 보내주고 싸인한 것을 받는 것을 해결할 수 있는 방법이 있는지 검토해 주라」

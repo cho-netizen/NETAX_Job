@@ -103,6 +103,19 @@
           <button type="button" class="ghost-btn" id="stTgEumOff">끊기</button>
         </div>
       </div>
+      <!-- [2026-12-23 차례 3] 휴대폰 은행 알림 → 착수금 입금 확인(창구 계획서 2-자·㉻) — 넘김 앱에 넣을 열쇠 -->
+      <div id="stDep" style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border, #ddd);">
+        <div style="font-weight:600; font-size:14px; margin-bottom:6px;">은행 입금 알림(착수금 저절로 확인)</div>
+        <div id="stDepState" style="font-size:13px; margin-bottom:8px; line-height:1.55;"></div>
+        <div id="stDepKeyRow" style="display:none; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:8px;">
+          <input type="text" id="stDepKey" readonly aria-label="입금 알림 열쇠" style="flex:1 1 220px; min-width:0;">
+          <button type="button" class="ghost-btn" id="stDepCopy">복사</button>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:8px;">
+          <button type="button" class="ghost-btn" id="stDepMake">열쇠 만들기</button>
+          <button type="button" class="ghost-btn" id="stDepOff" style="display:none;">끊기</button>
+        </div>
+      </div>
     </div>
     <script>
     (function(){
@@ -162,7 +175,7 @@
       function load(force){
         var tok = ''; try { tok = sessionStorage.getItem('nxManageSessionToken') || ''; } catch (e) {}
         if (!tok || busy || (!force && Date.now() - lastAt < 60000)) return; // 로그인 전에는 서버를 부르지 않는다
-        busy = true; lastAt = Date.now(); st.textContent = '불러오는 중…';
+        busy = true; lastAt = Date.now(); st.textContent = '불러오는 중…'; depPaint();
         nxCacheFirstOnce_('tg_status', {}).then(function(r){ busy = false; paint(r); paintEum(r); }) /* [2026-12-02 여는 속도] 지난 값 먼저 */.catch(function(e){ busy = false; st.textContent = '불러오지 못했습니다: ' + nxErrText_(e); });
       }
       function act(action, doneMsg, confirmMsg, payload){
@@ -192,6 +205,20 @@
           else { est.textContent = '넣지 못했습니다: ' + ((r && (r.error || r.message)) || ''); }
         }).catch(function(e){ document.getElementById('stTgEumKey').value = ''; est.textContent = '넣지 못했습니다: ' + nxErrText_(e); });
       });
+      // [2026-12-23 차례 3] 휴대폰 은행 알림 → 입금 확인(EumDesk.js eumDeposit_). 열쇠는 만들 때 한 번만 보이고 서버엔 지문만 남는다
+      function depPaint(){
+        var s = document.getElementById('stDepState'); callGas('eum_admin', { op: 'deskDepKey' }).then(function(r){
+          showBtn('stDepOff', !!(r && r.on)); document.getElementById('stDepMake').textContent = r && r.on ? '열쇠 새로 만들기' : '열쇠 만들기';
+          s.textContent = r && r.on ? '열쇠가 있습니다. ' + (r.last ? '마지막 입금 알림 ' + new Date(r.last).toLocaleString('ko-KR') : '아직 받은 입금 알림이 없습니다.') : '아직 안 씁니다 — 입금 확인은 이음챗 방의 「입금 확인」 단추로 하십니다.';
+        }).catch(function(e){ s.textContent = '불러오지 못했습니다: ' + nxErrText_(e); });
+      }
+      document.getElementById('stDepMake').addEventListener('click', function(){
+        nxConfirm_('휴대폰 은행 알림을 넘길 때 쓸 열쇠를 만듭니다. 쓰던 열쇠가 있으면 그 열쇠는 못 쓰게 됩니다.', '입금 알림 열쇠').then(function(ok){ if (!ok) return;
+          return callGas('eum_admin', { op: 'deskDepKey', make: 1 }).then(function(r){ if (!r || !r.key) throw new Error((r && r.error) || '만들지 못했습니다.');
+            document.getElementById('stDepKeyRow').style.display = 'flex'; document.getElementById('stDepKey').value = r.key; depPaint(); toast('열쇠를 만들었습니다. 이 화면을 떠나면 다시 볼 수 없습니다.'); }); }).catch(function(e){ toast(nxErrText_(e)); });
+      });
+      document.getElementById('stDepCopy').addEventListener('click', function(){ var k = document.getElementById('stDepKey'); k.select(); (navigator.clipboard ? navigator.clipboard.writeText(k.value) : Promise.reject()).then(function(){ toast('복사했습니다.'); }, function(){ document.execCommand('copy'); toast('복사했습니다.'); }); });
+      document.getElementById('stDepOff').addEventListener('click', function(){ nxConfirm_('휴대폰 은행 알림을 더 받지 않습니다.', '입금 알림 열쇠').then(function(ok){ if (!ok) return; return callGas('eum_admin', { op: 'deskDepKey', off: 1 }).then(function(){ document.getElementById('stDepKeyRow').style.display = 'none'; document.getElementById('stDepKey').value = ''; depPaint(); toast('끊었습니다.'); }); }).catch(function(e){ toast(nxErrText_(e)); }); });
       document.getElementById('stTgEumConnect').addEventListener('click', function(){ act('tge_connect', '이음챗 봇 대화방을 이었습니다.'); });
       document.getElementById('stTgEumTest').addEventListener('click', function(){ act('tge_test', '이음챗 봇으로 시험 알림을 보냈습니다.'); });
       document.getElementById('stTgEumOff').addEventListener('click', function(){ act('tge_disconnect', '이음챗 봇을 끊었습니다.', '이음챗 봇을 끊을까요?\n고객 글은 다시 넥스 봇 대화방으로 갑니다.'); });

@@ -58,6 +58,14 @@ var EUM_QUICK_ADD2_ = [
 ];
 // [2026-12-02] 「사무소」 걷기 — 세무사님 「<사무소>는 너무 촌스럽고 유치하다」 → 「권장대로 하고 커푸배하라」. 이미 운영에 들어간 초안 글도 한 번만 바꾼다(그 낱말만)
 var EUM_QUICK_FIX3_ = [['저희 사무소(이음세무컨설팅 세무사 조종호)', '이음세무컨설팅(세무사 조종호)']];
+// [2026-12-23 차례 3] 창구 — 자문 의뢰 안내 하나·거절 글 넷(계획서 ㉲·2-아). 이미 채운 운영에도 한 번만
+var EUM_QUICK_ADD4_ = [
+  { g: '공통', t: '자문 의뢰 안내', x: '자문은 netax.kr 「자문 의뢰」에서 의뢰서를 남겨 주시면, 자료를 살펴본 뒤 안내드립니다. 메뉴에서 「자문 의뢰」를 눌러 주십시오.' },
+  { g: '공통', t: '거절 — 분야', x: '의뢰해 주셔서 고맙습니다. 이 일은 저희가 맡기 어려운 분야입니다. 다른 전문가와 상의해 주시기 바랍니다.' },
+  { g: '공통', t: '거절 — 일정', x: '의뢰해 주셔서 고맙습니다. 지금은 일정상 새 의뢰를 받기 어렵습니다. 양해 부탁드립니다.' },
+  { g: '공통', t: '거절 — 자료 먼저', x: '자료를 먼저 보내 주시면 검토하겠습니다. 가지고 계신 자료를 이 방으로 보내 주십시오.' },
+  { g: '양도', t: '거절 — 양도 전 비과세', x: '양도 전 비과세 여부 판단은 맡지 않습니다. 양도 뒤 신고는 도와 드립니다.' }
+];
 function eumQuickRead_() {
   var p = PropertiesService.getScriptProperties();
   var list = (eumJson_(p.getProperty(EUM_QUICK_PROP_), []) || []).map(eumQuickNorm_).filter(function (x) { return x.t && x.x; });
@@ -70,6 +78,11 @@ function eumQuickRead_() {
   if (!p.getProperty(EUM_QUICK_SEED_PROP_ + '_3')) {
     list = list.map(function (x) { var y = x.x; EUM_QUICK_FIX3_.forEach(function (f) { y = y.split(f[0]).join(f[1]); }); return y === x.x ? x : Object.assign({}, x, { x: y }); });
     p.setProperty(EUM_QUICK_PROP_, JSON.stringify(list)); p.setProperty(EUM_QUICK_SEED_PROP_ + '_3', '1');
+  }
+  if (!p.getProperty(EUM_QUICK_SEED_PROP_ + '_4')) {
+    var h4 = {}; list.forEach(function (x) { h4[x.g + '|' + x.t] = 1; });
+    EUM_QUICK_ADD4_.forEach(function (d) { if (!h4[d.g + '|' + d.t]) list.push({ g: d.g, t: d.t, x: d.x, d: 1 }); });
+    p.setProperty(EUM_QUICK_PROP_, JSON.stringify(list)); p.setProperty(EUM_QUICK_SEED_PROP_ + '_4', '1');
   }
   return list;
 }

@@ -317,7 +317,8 @@ function nexScreenRun_(input, caseId) {
   if (k === 'o') return { error: what + ' — 넥스가 하지 않는 일(보안). 세무사님께 화면에서 직접 하시도록 말씀드린다.' };
   if (k === 'i') return { error: what + ' — 사람이 하는 업무가 아니라 화면이 저절로 하는 연결이라 넥스가 부를 일이 아니다.' };
   // 이음챗 관리 — 읽기 op(방 목록·방 글·사건 방·서명 목록·미리 채우기·도장)는 바로, 나머지(보내기·방 열기·서명 요청 등)는 카드
-  if (action === 'eum_admin' && /^(rooms|room|forCase|signList|signPrefill|seal|stats|findClient|caseCheck)$/.test(String(payload.op || ''))) k = 'r';
+  if (action === 'eum_admin' && /^(rooms|room|forCase|signList|signPrefill|seal|stats|findClient|caseCheck|deskReceipts|deskSlots)$/.test(String(payload.op || ''))) k = 'r';
+  if (action === 'eum_admin' && String(payload.op || '') === 'deskDepKey') return { error: '입금 알림 열쇠 — 넥스가 하지 않는 일(보안). 설정 화면에서 세무사님이 직접 하시도록 말씀드린다.' }; // [2026-12-23 차례 3]
   if (k === 'c') {
     var sum = String(input.why || input.summary || '').trim().slice(0, 500);
     return { card: { type: 'confirm_action', label: what, summary: (sum ? sum + '\n' : '') + '화면의 같은 단추와 같은 일(' + action + ')을 합니다.', gasAction: action, payload: payload, kind: 'screen_action' } };

@@ -369,6 +369,12 @@ function tg_handleUpdate_(u) {
       if (w && w.success) tg_convNote_(memo.caseId, memo.name, '메모 ' + memo.text, done);
       return { memo: w && w.success ? 'saved' : 'fail' };
     }
+    if (parts[0] === 'ep') { // [2026-12-23 차례 3] 창구 「입금 확인」(EumDesk.js eumTgPay_)
+      var pr = typeof eumTgPay_ === 'function' ? eumTgPay_(parts[1], parts[2]) : { ok: false, text: '창구가 없습니다' };
+      tg_api_('answerCallbackQuery', { callback_query_id: cq.id, text: pr.text.slice(0, 190), show_alert: !pr.ok });
+      if (pr.ok) tg_api_('editMessageText', { chat_id: chat, message_id: cq.message.message_id, text: tg_filter_(String(cq.message.text || '') + '\n✅ ' + pr.text), reply_markup: { inline_keyboard: [] } });
+      return { eum: pr.ok };
+    }
     if (parts[0] === 'el') { // [2026-12-17] 이음챗 새 문의 방 — 같은 이름 고객 「이 사건으로 잇기」/「잇지 않음」(EumChat.js eumTgNameLink_)
       var lr = typeof eumTgNameLink_ === 'function' ? eumTgNameLink_(parts[1], parts[2]) : { ok: false, text: '이음챗이 없습니다' };
       tg_api_('answerCallbackQuery', { callback_query_id: cq.id, text: lr.text, show_alert: !lr.ok });
@@ -958,6 +964,12 @@ function tge_handleUpdate_(u) {
   if (u.callback_query) {
     var cq = u.callback_query, parts = String(cq.data || '').split('|');
     if (!tge_isOwner_(cq.message && cq.message.chat && cq.message.chat.id, cq.from && cq.from.id)) { tge_api_('answerCallbackQuery', { callback_query_id: cq.id }); return { ignored: true }; }
+    if (parts[0] === 'ep') { // [2026-12-23 차례 3] 창구 「입금 확인」(EumDesk.js eumTgPay_)
+      var pr = typeof eumTgPay_ === 'function' ? eumTgPay_(parts[1], parts[2]) : { ok: false, text: '창구가 없습니다' };
+      tge_api_('answerCallbackQuery', { callback_query_id: cq.id, text: pr.text.slice(0, 190), show_alert: !pr.ok });
+      if (pr.ok) tge_api_('editMessageText', { chat_id: chat, message_id: cq.message.message_id, text: tg_filter_(String(cq.message.text || '') + '\n✅ ' + pr.text), reply_markup: { inline_keyboard: [] } });
+      return { eum: pr.ok };
+    }
     if (parts[0] === 'el') { // [2026-12-17] 새 문의 방 — 같은 이름 고객 「이 사건으로 잇기」/「잇지 않음」
       var lr = typeof eumTgNameLink_ === 'function' ? eumTgNameLink_(parts[1], parts[2]) : { ok: false, text: '이음챗이 없습니다' };
       tge_api_('answerCallbackQuery', { callback_query_id: cq.id, text: lr.text, show_alert: !lr.ok });
