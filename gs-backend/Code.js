@@ -7679,6 +7679,8 @@ function assemblePnu_(admCd, mtYn, lnbrMnnm, lnbrSlno) {
   return admCd + san + mnnm + slno;
 }
 function handleLookupOfficialPrice(body) {
+  // [2026.12.24] 오피스텔·상업용 건물은 국세청 고시 기준시가(드라이브 자료, OfficetelPrice.js) — 브이월드에 없음
+  if (body && body.priceKind === 'officetel') return handleLookupOfficetelPrice(body);
   const apiKey = PropertiesService.getScriptProperties().getProperty('VWORLD_API_KEY');
   if (!apiKey) {
     return { error: '공시가격 조회 API 키가 아직 등록되지 않았습니다. vworld.kr(브이월드/공간정보 오픈플랫폼)에서 인증키를 신청(활용API: 2D데이터 API)한 뒤 발급받은 키를 스크립트 속성에 VWORLD_API_KEY로 등록하세요. data.go.kr 인증키(MOLIT_API_KEY)와는 다른 별도 키입니다.' };
@@ -8661,7 +8663,7 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
         const input = block.input || {};
         const pnu = assemblePnu_(input.admCd, input.mtYn, input.lnbrMnnm, input.lnbrSlno);
         const resultObj = pnu
-          ? handleLookupOfficialPrice({ pnu: pnu, priceKind: input.priceKind, dong: input.dong || '', ho: input.ho || '', stdrYear: input.stdrYear || '' })
+          ? handleLookupOfficialPrice({ pnu: pnu, priceKind: input.priceKind, dong: input.dong || '', ho: input.ho || '', stdrYear: input.stdrYear || '', floor: input.floor || '', buildingName: input.buildingName || '' })
           : { error: 'admCd·mtYn·lnbrMnnm이 필요합니다(search_address 결과를 그대로 넘기세요).' };
         return { type: 'tool_result', tool_use_id: block.id, content: JSON.stringify(resultObj) };
       }

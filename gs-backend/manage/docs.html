@@ -990,7 +990,7 @@
       '<button type="button" id="docsEvRealPriceBtn" class="ghost-btn sm">실거래가 조회(참고)</button>' +
       '</div>' +
       '<div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">' +
-      '<select id="docsEvPriceKind"><option value="land">개별공시지가(토지)</option><option value="apartment">공동주택가격</option><option value="house">개별주택가격</option></select>' +
+      '<select id="docsEvPriceKind"><option value="land">개별공시지가(토지)</option><option value="apartment">공동주택가격</option><option value="house">개별주택가격</option><option value="officetel">오피스텔·상업용 기준시가</option></select>' +
       '<input title="동" type="text" id="docsEvDong" placeholder="동(선택)" style="width:70px;">' +
       '<input title="호" type="text" id="docsEvHo" placeholder="호" style="width:70px;">' +
       '<button type="button" id="docsEvPriceBtn" class="ghost-btn sm">공시가격 조회</button>' +
@@ -1021,11 +1021,11 @@
       var pnu = picked.admCd + san + mnnm + slno;
       callGas('lookupOfficialPrice', { pnu: pnu, priceKind: priceKind, dong: dong, ho: ho }).then(function(data){
         if (data.error){ showToast(data.error, 'error'); return; }
-        var kindLabel = priceKind === 'apartment' ? '공동주택가격' : priceKind === 'house' ? '개별주택가격' : '개별공시지가';
+        var kindLabel = priceKind === 'apartment' ? '공동주택가격' : priceKind === 'house' ? '개별주택가격' : priceKind === 'officetel' ? '오피스텔·상업용 기준시가' : '개별공시지가';
         docsAddEvidence_(c, {
           source: 'auto',
           label: kindLabel + ': ' + Number(data.price).toLocaleString() + '원',
-          note: (picked.roadAddr || picked.jibunAddr || '') + (dong ? ' ' + dong + '동' : '') + (ho ? ' ' + ho + '호' : '') + ' (기준연도 ' + data.stdrYear + ')',
+          note: (picked.roadAddr || picked.jibunAddr || '') + (dong ? ' ' + dong + '동' : '') + (ho ? ' ' + ho + '호' : '') + ' (기준연도 ' + data.stdrYear + ')' + (data.계산 ? ' · ' + data.계산 : ''),
           status: '확보됨', 확보일: nxLocalDateStr_()
         });
       }).catch(function(err){ showToast('조회 중 오류: ' + nxErrText_(err), 'error'); });

@@ -4909,6 +4909,7 @@ function valuationAssetMethodFieldsHtml(m, a){
     '<div class="taxcalc-field"><label>고시된 ' + (m === 'apartment' ? '공동주택가격' : m === 'officetel' ? '오피스텔·상업용건물 기준시가' : '개별주택가격') + '</label><input type="number" data-field="housePrice" placeholder="원" value="' + (a.housePrice || '') + '">' +
     (m === 'apartment' ? '<button type="button" class="taxcalc-ai-btn" data-action="lookup-official-price" data-price-kind="apartment" style="margin-top:4px;">공동주택가격 조회</button>' : '') +
     (m === 'house' ? '<button type="button" class="taxcalc-ai-btn" data-action="lookup-official-price" data-price-kind="house" style="margin-top:4px;">개별주택가격 조회</button>' : '') +
+    (m === 'officetel' ? '<button type="button" class="taxcalc-ai-btn" data-action="lookup-official-price" data-price-kind="officetel" style="margin-top:4px;" title="국세청 고시 호별 ㎡당 가액 × (전용+공용면적) — 동·호 칸을 먼저 채우세요">기준시가 조회(국세청 고시)</button>' : '') +
     '</div>';
   if (m === 'building'){
     // [2026.09 재설계] 세무사님 지시 — 양도세 자산 카드는 "층·부속시설마다 구조·용도·신축연도가
@@ -15131,6 +15132,11 @@ function handleTaxCalcClick_(e){
         return;
       }
     }
+    // [2026.12.24] 오피스텔·상업용 기준시가는 평가기준일(증여일·상속개시일)이 든 해의 국세청 고시로
+    if (!stdrYear && priceKind === 'officetel'){
+      stdrYear = String(((giftListEl ? document.getElementById('giftDate') : ihListEl ? document.getElementById('ihDeathDate') : null) || {}).value || '').slice(0, 4);
+      if (!/^\d{4}$/.test(stdrYear)) stdrYear = '';
+    }
     callGas('lookupOfficialPrice', { pnu: pnu, priceKind: priceKind, dong: a.assetDong || '', ho: a.assetHo || '', stdrYear: stdrYear }).then(function(data){
       if (data.error){ nxAlert_(data.error); return; }
       if (targetField){
@@ -15140,7 +15146,8 @@ function handleTaxCalcClick_(e){
         else renderTransferPane();
         return;
       }
-      if (priceKind === 'apartment' || priceKind === 'house') a.housePrice = data.price; else a.landPrice = data.price;
+      if (priceKind === 'apartment' || priceKind === 'house' || priceKind === 'officetel') a.housePrice = data.price; else a.landPrice = data.price;
+      if (priceKind === 'officetel' && data.계산) showToast('오피스텔·상업용 기준시가: ' + data.계산 + ' (' + data.고시연도 + '년 고시)', 'success'); // [2026.12.24] 어떻게 셈했는지 보이게
       if (giftListEl) renderValuationAssetList('giftValuationList', giftValuationAssets_());
       else if (ihListEl) renderValuationAssetList('inheritanceValuationList', inheritanceValuationAssets_());
       else renderTransferPane();

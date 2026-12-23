@@ -215,18 +215,20 @@
   },
   {
     name: 'lookup_official_price',
-    description: '국토교통부 부동산공시가격알리미(vworld.kr) 공시가격을 자동조회한다 — 개별공시지가(land)·공동주택가격(apartment)·개별주택가격(house). 먼저 search_address로 얻은 admCd·mtYn·lnbrMnnm·lnbrSlno를 그대로 넘기면 서버가 PNU를 조립해서 조회한다(직접 PNU를 조립하지 마라). priceKind가 apartment 또는 house면 그 필지에 여러 세대가 같이 조회될 수 있어 ho(호수)가 반드시 필요하다(동이 있으면 dong도 함께) — 없으면 세대를 특정할 수 없어 조회하지 않는다. 절대 dong·ho 없이 아무 세대의 가격이나 추측해서 쓰지 마라.',
+    description: '국토교통부 부동산공시가격알리미(vworld.kr) 공시가격을 자동조회한다 — 개별공시지가(land)·공동주택가격(apartment)·개별주택가격(house), 그리고 국세청 고시 오피스텔·상업용 건물 기준시가(officetel — 호별 ㎡당 고시가액 × 전용+공용면적, 해마다 1.1. 시행 국세청 고시 — 드라이브에 2005~2026 고시분, stdrYear가 든 해의 고시로 찾음). 오피스텔·상가 호의 상속·증여 평가나 양도 기준시가는 홈택스 캡처를 청하기 전에 이 도구로 먼저 찾아라. 먼저 search_address로 얻은 admCd·mtYn·lnbrMnnm·lnbrSlno를 그대로 넘기면 서버가 PNU를 조립해서 조회한다(직접 PNU를 조립하지 마라). priceKind가 apartment·house·officetel이면 그 필지에 여러 세대가 같이 조회될 수 있어 ho(호수)가 반드시 필요하다(동이 있으면 dong도 함께) — 없으면 세대를 특정할 수 없어 조회하지 않는다. 절대 dong·ho 없이 아무 세대의 가격이나 추측해서 쓰지 마라.',
     input_schema: {
       type: 'object',
       properties: {
-        priceKind: { type: 'string', enum: ['land', 'apartment', 'house'], description: 'land=개별공시지가(토지), apartment=공동주택가격(아파트 등), house=개별주택가격(단독·다가구주택).' },
+        priceKind: { type: 'string', enum: ['land', 'apartment', 'house', 'officetel'], description: 'land=개별공시지가(토지), apartment=공동주택가격(아파트 등), house=개별주택가격(단독·다가구주택), officetel=국세청 고시 오피스텔·상업용 건물 기준시가(호별, 토지 포함 일괄).' },
         admCd: { type: 'string', description: 'search_address 결과의 법정동코드(10자리).' },
         mtYn: { type: 'string', description: 'search_address 결과의 산여부("0" 또는 "1").' },
         lnbrMnnm: { type: 'string', description: 'search_address 결과의 지번 본번.' },
         lnbrSlno: { type: 'string', description: 'search_address 결과의 지번 부번(없으면 생략).' },
         dong: { type: 'string', description: 'priceKind가 apartment/house일 때 — 동(예: "101"). 단독건물로 동 구분이 없으면 생략.' },
-        ho: { type: 'string', description: 'priceKind가 apartment/house일 때 필수 — 호수(예: "1502").' },
-        stdrYear: { type: 'string', description: '기준연도(YYYY, 생략하면 올해).' }
+        ho: { type: 'string', description: 'priceKind가 apartment/house/officetel일 때 필수 — 호수(예: "1502").' },
+        floor: { type: 'string', description: 'officetel일 때 같은 호수가 여러 곳이면 층(예: "3").' },
+        buildingName: { type: 'string', description: 'officetel일 때 한 지번에 건물이 여럿이면 건물명 일부.' },
+        stdrYear: { type: 'string', description: '기준연도(YYYY, 생략하면 올해). officetel은 평가기준일·양도일·취득일이 든 해를 넣는다 — 그해 고시 자료가 드라이브에 없으면 알려 준다.' }
       },
       required: ['priceKind', 'admCd', 'mtYn', 'lnbrMnnm']
     }

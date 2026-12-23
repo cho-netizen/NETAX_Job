@@ -5078,6 +5078,18 @@ function commSeamList_() {
       if (String(caseProcNexFindFile_).indexOf('\\*') === -1) return '넥스 파일 찾기가 가린 번호(****) 이름을 못 따라감';
       if (typeof ledgerCloseByLabel_ !== 'function' || typeof ledgerFindOpenPath_ !== 'function') return '장부 질문을 이름으로 닫는 길이 이 판에 없음(넥스 close_question이 「없음」만 받음)';
       return ''; } },
+    // [2026-12-24 세무사님 「오피스텔 기준시가 파일을 넥스 조회 도구로 넣어라」] 국세청 고시 오피스텔·상업용 건물 기준시가 — 드라이브 자료(업무관리자/_오피스텔기준시가)
+    { 길: '오피스텔·상업용 기준시가 — 넥스 lookup_official_price(officetel)·화면 공시가격 조회(재산평가 카드·서류 탭) → OfficetelPrice.js → 드라이브 국세청 파일', fn: function () {
+      if (typeof handleLookupOfficetelPrice !== 'function' || typeof ofcpYearFolders_ !== 'function') return '오피스텔 기준시가 찾기 코드(OfficetelPrice.js)가 이 판에 없음';
+      if (String(handleLookupOfficialPrice).indexOf('handleLookupOfficetelPrice') === -1) return '공시가격 입구가 오피스텔 갈래로 안 넘김';
+      var opt = (typeof DRIVE_TOOLS !== 'undefined' ? DRIVE_TOOLS : []).filter(function (t) { return t && t.name === 'lookup_official_price'; })[0];
+      if (!opt || JSON.stringify(opt.input_schema || {}).indexOf('officetel') === -1) return '넥스 lookup_official_price에 officetel 선택지가 없음';
+      var y = ofcpYearFolders_(), ks = Object.keys(y).sort();
+      if (!ks.length) return '드라이브 업무관리자/' + OFCP_DIR_ + '에 고시연도 폴더가 없음(tools/officetel-price-build.js로 만든 파일을 올려야 함)';
+      var r = handleLookupOfficetelPrice({ pnu: '1168010100107060011', ho: '301', stdrYear: ks[ks.length - 1] });
+      if (ks.indexOf('2026') >= 0 && ks[ks.length - 1] === '2026') return r && r.price === 133990500 ? '' : '견본 값이 다름(강남 역삼 706-11 301호 2026 고시 133,990,500원 기대, 받은 ' + JSON.stringify(r).slice(0, 120) + ')';
+      return r && r.price > 0 ? '' : '견본 지번 조회 실패: ' + JSON.stringify(r).slice(0, 120);
+    } },
   ];
   // [2026.11.10 판정 서버] 판정만 쓰는 줄은 판정 서버에 한 번에 묻는다(judge-remote/JudgeRemote.js — 직결·시험 도구엔 없음)
   if (typeof bkSeamFilter_ === 'function') seamList = bkSeamFilter_(seamList); // [2026-12-10 기장 서버 나누기] 기장 줄은 기장 서버에 물어 적음(bk-remote/BkRemote.js)
