@@ -207,10 +207,14 @@ function knhJudge_(input) {
     // [2026-11-12] 새 사건에 자동으로 들어가지 않는 의뢰서(의뢰서_불복·의뢰서_기한후신고처럼 세목·업무유형 표에 없는 업무)는 넥스·세무사님이 직접 고르는 의뢰서다 —
     //  "폐기 후보"가 아니라 꼬리표만(11건이 폐기 후보로 떠 세무사님 "왜 하나씩 처리하지 못하나"). 정말 안 쓰이면 아래 90일 규칙이 따로 잡는다.
     if (f.kind === '의뢰서' && input.intakeReachable && !input.intakeReachable[base]) tags.push('새 사건에 자동으로 들어가는 업무 없음 — 직접 고르는 의뢰서');
-    if (f.kind === '보고서' && KNH_REPORT_LABELS_.indexOf(base) === -1) add('폐기', '작성관리 문서 종류에 없는 이름이라 불러지지 않음(이름을 문서 종류와 같게 하거나 폐기)');
+    // [2026-12-23 설정 탭 일소 B1] 관청·의뢰인·법정 서식 md(REPORT_SFORM_LABELS_ — 보고서 탭 「관청 서식 만들기」·넥스 office_form이 부르는 이름)는
+    //  보고서 종류가 아니라 서식이다 — 종류표에 없다고 「폐기 후보」로 세던 헛경고(12-23 142건)를 뺀다.
+    var knhSforms = (typeof REPORT_SFORM_LABELS_ !== 'undefined') ? REPORT_SFORM_LABELS_ : [];
+    var knhIsForm = f.kind === '보고서' && knhSforms.indexOf(base) !== -1; // 서식은 사건이 올 때만 쓰여 「90일 안 쓰임」으로도 폐기 후보에 세지 않음
+    if (f.kind === '보고서' && KNH_REPORT_LABELS_.indexOf(base) === -1 && knhSforms.indexOf(base) === -1) add('폐기', '작성관리 문서 종류에 없는 이름이라 불러지지 않음(이름을 문서 종류와 같게 하거나 폐기)');
     var u = input.uses && input.uses[f.kind + '/' + base];
     if (f.kind !== '문단') {
-      if (useDays >= KNH_UNUSED_DAYS_ && !(u && u.n)) add('폐기', '최근 ' + useDays + '일 동안 한 번도 ' + (f.kind === '지침' ? 'AI가 읽지' : '쓰이지') + ' 않음');
+      if (useDays >= KNH_UNUSED_DAYS_ && !(u && u.n) && !knhIsForm) add('폐기', '최근 ' + useDays + '일 동안 한 번도 ' + (f.kind === '지침' ? 'AI가 읽지' : '쓰이지') + ' 않음');
       else if (!(u && u.n)) tags.push(useDays ? '셈 ' + useDays + '일째 — 아직 0회' : '쓰임 셈 시작 전');
     } else if (paraBy[f.name] === 0) tags.push('최근 40일 사본에 안 쓰임');
     if (text.replace(/\s/g, '').length < 150) add('수정', '내용이 거의 없음(' + text.replace(/\s/g, '').length + '자)');
@@ -2535,6 +2539,12 @@ function sysAuditWalk_(root, p, children) {
     }
     var seg = s.split(/[\\/›]/)[0].split(/[\s`'"|,;]/)[0].replace(/[.。:：)\]]+$/, '').slice(0, 60);
     if (!hit) {
+      // [2026-12-23 설정 탭 일소 B2] 서식 파일은 「[별지 제40호서식] 종합소득세ㆍ…」처럼 서식 번호와 줄인 제목으로 부른다 —
+      //  실제 파일 이름(번호 + 긴 제목 + 법령·개정일.pdf)과 앞 [대괄호] 번호가 같으면 그 파일로 본다(12-23 헛잡힘 6건)
+      var brk = /^\[[^\]]{2,40}\]/.exec(s);
+      if (brk && kids.some(function (k) { return k.name.indexOf(brk[0]) === 0; })) return { ok: true };
+      // 확장자를 빼고 부른 파일(「…_계획서_20261204」 → …_20261204.html)
+      if (seg && kids.some(function (k) { return !k.folder && k.name.replace(/\.[A-Za-z0-9]{2,5}$/, '') === seg; })) return { ok: true };
       if (cur !== root && children(root).some(function (k) { return k.name === seg; })) return { ok: true }; // "업무관리자/총괄관리자"처럼 나란히 적은 것
       if (/[<>{}*○…]|OO|날짜|이름|법령명|파일명|사건명|고객명|YYYY|yyyy|\.\.\./.test(seg)) return { ok: true, partial: true }; // 자리표시(예: 점검리포트_날짜.md)
       return { ok: false, missing: seg, at: at.join('\\') };
@@ -3167,7 +3177,8 @@ function si_cands_(rep) {
   (rep.errors || []).forEach(function (e) {
     var msg = String(e.message || ''), outside = SI_OUTSIDE_RE_.test(msg);
     add({ src: '오류', fp: 'err:' + [e.kind || '', e.where || '', si_norm_(msg, 60)].join('|'), text: '오류 ' + (e.where || e.kind || '') + ' — ' + msg.slice(0, 120) + ' (7일 ' + (e.count || 1) + '회)',
-      who: outside ? '바깥' : 'Claude', pri: 2, effect: '그 오류 7일 동안 0번', first: String(e.first || '').slice(0, 10) });
+      who: outside ? '바깥' : 'Claude', pri: 2, effect: '그 오류 7일 동안 0번', first: String(e.first || '').slice(0, 10),
+      seenAt: String(e.last || '').slice(0, 10) }); // [2026-12-23 설정 탭 일소 B4] 그 오류가 마지막으로 난 날 — 반영 전에 난 것을 「다시 생김」으로 세지 않으려고
   });
   ((rep.paid && rep.paid.repeats) || []).forEach(function (g) {
     add({ src: '넥스작업 GAS화', fp: 'paid:chat|' + g.pattern, text: '유료 AI로 반복된 요청 「' + String((g.samples || [])[0] || g.pattern).slice(0, 40) + '…」 7일 ' + g.count + '회 — 바로 처리(0원) 후보', who: 'Claude', pri: 2, effect: '그 요청 유료 호출 0번' });
@@ -3273,7 +3284,9 @@ function si_sync_(rep, opt) {
       if (o.status === '안 보임') set(o, '새로');
       return;
     }
-    if ((o.status === '반영됨' || o.status === '효과 확인') && o.shipped && today > o.shipped) { set(o, '다시 생김', '반영(' + o.shipped + ') 뒤 또 보임'); return; }
+    // [2026-12-23 설정 탭 일소 B4] 오류 7일 묶음에는 반영 전에 난 것도 남아 있다 — 마지막으로 난 날이 반영일 이전이면 다시 생김이 아니다(S-0030·S-0129 헛판정)
+    var beforeShip = c.seenAt && /^\d{4}-\d{2}-\d{2}$/.test(c.seenAt) && o.shipped && c.seenAt <= o.shipped;
+    if ((o.status === '반영됨' || o.status === '효과 확인') && o.shipped && today > o.shipped && !beforeShip) { set(o, '다시 생김', '반영(' + o.shipped + ') 뒤 또 보임'); return; }
     if (o.status === '안 보임') set(o, '새로');
   });
   // [2026-12-22 고리 고침] 헛경보 줄 한 번 닫기 — 개선 후보 보고서가 2시 밤 점검·4시 밤 감시 「안에서」, 그 일이 끝났다고 적기 전에 셈해
