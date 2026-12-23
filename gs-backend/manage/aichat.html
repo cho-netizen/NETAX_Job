@@ -4153,6 +4153,7 @@
     { id: 'deadline', name: '마감', alias: ['기한'], says: ['마감 임박', '기한 지난', '마감 보여'], kind: 'gas', run: 'deadlines', need: '', desc: '마감 임박·기한 지난 사건' },
     { id: 'wehago', name: '위하고', alias: ['위하고도움', '위하고오류'], says: [], kind: 'gas', run: 'wehago', need: '', desc: '위하고 오류 문구·메뉴 이름으로 위하고 공식 답 찾기(위하고 T 고객센터 FAQ·가이드, 0원) — 예: /위하고 급여자료입력 엑셀업로드' },
     { id: 'ruling', name: '예규', alias: ['예규원문', '판례원문'], says: ['예규 원문', '예규 보여', '예규 찾아', '판례 원문'], kind: 'gas', run: 'ruling', need: '', desc: '예규·판례·심판례 번호로 국세법령정보시스템 원문 요지·회신 보기(0원) — 예: /예규 서면-2026-부동산-3829' },
+    { id: 'htxclients', name: '수임납세자', alias: ['홈택스수임', '수임목록'], says: ['수임납세자 찾', '수임납세자 목록', '수임납세자 조회', '수임납세자 보여'], kind: 'gas', run: 'htxclients', need: '', desc: '홈택스 기장대리 수임납세자 조회 화면을 읽어 목록 보기(0원 — 이름·번호를 붙이면 그 줄만, 「해임」·「미동의」도) — 예: /수임납세자 홍길동' },
     { id: 'active', name: '진행', alias: ['진행사건'], says: ['진행 중 사건', '진행중 사건'], kind: 'gas', run: 'active', need: '', desc: '진행 중 사건 목록' },
     { id: 'autocalc', name: '자동계산', alias: [], says: ['자동계산', '자동 계산'], kind: 'gas', run: 'autocalc', need: 'case', desc: '계산기 자동계산 시작(증빙 읽기 → 칸 채우기 → 계산)' },
     { id: 'registry', name: '서류정리', alias: [], says: [], kind: 'gas', run: 'registry', need: '', desc: '첨부한 등기부·통장 등을 무료 글자 읽기·규칙으로 정리' },
@@ -4409,6 +4410,21 @@
         if (!hits.length) return { md: '위하고 공식 도움말에서 「' + q + '」에 맞는 글을 찾지 못했습니다 — 낱말을 줄여(메뉴 이름만) 다시 찾거나 [위하고 T 고객센터에서 찾기](https://wehagothelp.zendesk.com/hc/ko/search?query=' + encodeURIComponent(q) + ').', note: '[⚡명령 /위하고] 0개' };
         return { md: '**위하고 공식 답** — 「' + q + '」(위하고 T 고객센터·위하고 고객센터, 맞는 것부터 ' + hits.length + '개)\n\n' + hits.map(function(a, i){ return (i + 1) + '. **' + String(a.t).replace(/\*/g, '＊') + '** (' + a.g + ' · ' + a.d + ')\n   ' + String(a.a).replace(/\*/g, '＊').slice(0, i ? 160 : 500) + (String(a.a).length > (i ? 160 : 500) ? '…' : ''); }).join('\n\n') + '\n\n그림이 든 원문은 아래 단추로 엽니다.', note: '[⚡명령 /위하고] 위하고 공식 답 ' + hits.length + '개',
           choices: hits.map(function(a, i){ var u = wkbUrlC_(kb, a); return { label: '원문 ' + (i + 1) + ' 열기', run: function(){ try { window.open(u, '_blank', 'noopener'); } catch (e) {} return null; } }; }) };
+      });
+    });
+    // [2026-12-24 셀프개선 S-0149] /수임납세자 — 홈택스 기장대리 수임납세자 조회(서버 htx_clients — 커넥터가 홈택스 화면을 읽기만, 0원)
+    if (c.run === 'htxclients') return local(function(){
+      var src = (String(args || '') + ' ' + String(raw || '')).replace(/홈택스|수임납세자|수임\s*목록|찾아\s*줘|찾아|보여\s*줘|보여|조회|목록|에서|해\s*줘|명령|\//g, ' ');
+      var kind = /해임|해지/.test(src) ? '해임' : (/미동의/.test(src) ? '미동의' : '수임');
+      var q = src.replace(/해임|해지|미동의|수임/g, ' ').replace(/[^가-힣0-9a-zA-Z-]+/g, ' ').trim().split(/\s+/).filter(function(w){ return w && w.length >= 2; })[0] || '';
+      return callGas('htx_clients', { kind: kind, q: q }).catch(function(e){ var m = String(e && e.message || e); return { ok: false, error: m, need: /로그인/.test(m) && !/AUTH_REQUIRED/.test(m) ? 'login' : '' }; }).then(function(r){
+        if (!r || r.ok === false) return { md: (r && r.need === 'login' ? '홈택스 로그인이 풀려 있습니다 — 사무실 PC 크롬에서 세무대리인으로 다시 로그인해 주세요(인증서 암호는 넥스가 넣지 않습니다).' : '홈택스 수임납세자를 읽지 못했습니다' + (r && r.error ? ' — ' + r.error : '') + '. NX 커넥터가 켜진 크롬에 홈택스가 로그인돼 있어야 합니다.'), note: '[⚡명령 /수임납세자] 실패' };
+        var esc = function(t){ return String(t == null ? '' : t).replace(/\|/g, '／').replace(/\*/g, '＊'); };
+        var cols = (r.cols || []).filter(function(c){ return c && !/^(선택|No|번호)$/.test(c); }).slice(0, 7);
+        if (!r.rows || !r.rows.length) return { md: '홈택스 기장대리 수임납세자(' + r.kind + ')' + (r.q ? '에서 「' + esc(r.q) + '」을 찾지 못했습니다' : ' 목록이 비어 있습니다') + ' — 화면에서 읽은 줄 ' + (r.shown || 0) + '줄.', note: '[⚡명령 /수임납세자] 0줄' };
+        var md = '**홈택스 기장대리 수임납세자(' + r.kind + ')** — ' + (r.q ? '「' + esc(r.q) + '」 ' : '') + r.rows.length + '줄' + (r.total > r.shown ? ' (홈택스 전체 ' + r.total + '줄 중 앞 ' + r.shown + '줄에서 찾음)' : '') + '\n\n| ' + cols.map(esc).join(' | ') + ' |\n|' + cols.map(function(){ return '---'; }).join('|') + '|\n' +
+          r.rows.slice(0, 50).map(function(row){ return '| ' + cols.map(function(c){ return esc(row[c]); }).join(' | ') + ' |'; }).join('\n') + (r.rows.length > 50 ? '\n\n…앞 50줄만 보였습니다 — 이름이나 사업자번호를 붙여 다시 찾아 주세요.' : '') + '\n\n출처: 홈택스 「기장대리 수임납세자 조회」(읽기만, 0원).';
+        return { md: md, note: '[⚡명령 /수임납세자] ' + r.kind + ' ' + r.rows.length + '줄', say: '수임납세자 ' + r.rows.length + '명입니다.' };
       });
     });
     // [2026-12-10] /예규 — 번호 하나로 국세법령정보시스템 원문(서버 ntsLookupAny_, 0원) — 근거 확인표의 예규 ✅/❌와 같은 길

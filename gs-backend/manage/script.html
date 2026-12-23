@@ -1317,7 +1317,12 @@
             var hasWatch = false; try { hasWatch = !!localStorage.getItem('nxWatchTok'); } catch (e) {}
             var lastWatchReload = 0; try { lastWatchReload = Number(sessionStorage.getItem('nxWatchReloadAt') || 0); } catch (e) {}
             var again = hasWatch && Date.now() - lastWatchReload < 60000;
-            nxAuthNote_(hasWatch ? (again ? '워치 다시 열기 멈춤(1분 안 두 번째)' : '워치 열쇠로 다시 열기') : '로그인 만료 알림', action);
+            // [2026-12-24 셀프개선 S-0035] 12시간 표가 다 되어 거절된 것(밤사이 켜 둔 화면 등)은 정상 만료라 오류 기록에 남기지 않는다 —
+            //  12-14~12-23 「로그인 거절·다시 열기」 13건이 모두 이것(22시대 로그인 → 다음 날 아침)이라 장부에 결함처럼 쌓였다.
+            //  표가 아직 살아 있는데 거절됐거나(열쇠 바뀜·결함) 1분 안 두 번째 다시 열기만 적는다.
+            var tokExp = 0; try { tokExp = Number(String(sentTok || '').split('.')[0]) || 0; } catch (e) {}
+            var naturalExpiry = tokExp > 0 && Date.now() >= tokExp - 5000;
+            if (!naturalExpiry || again) nxAuthNote_(hasWatch ? (again ? '워치 다시 열기 멈춤(1분 안 두 번째)' : '워치 열쇠로 다시 열기') : '로그인 만료 알림', action + (tokExp ? ' — 표 만료 ' + new Date(tokExp).toLocaleString('ko-KR') : ''));
             if (hasWatch && !again){ try { sessionStorage.setItem('nxWatchReloadAt', String(Date.now())); } catch (e) {} location.reload(); return; }
             nxAlert_('로그인이 만료되었습니다. 다시 로그인해주세요.').then(function(){ location.reload(); });
             return;

@@ -33946,6 +33946,11 @@ function improve_maskPeople_(s, names) {
 }
 function buildImprovementReport_() {
   const now = Date.now(), since = now - 7 * 86400000;
+  // [2026-12-24 셀프개선 S-0185] 배포 직후 점검에서 이 보고서가 6분 한도에 끊김(12-17 두 번·12-23 한 번) — 4분이 지나면 뒤쪽 선택 묶음(템플릿 통계·환경 감시·사건처리 AI·AI 지휘·지침 정비)은
+  //  건너뛰고(다음 밤 2시 보고서가 다시 채움) 장부 맞추기·저장은 꼭 한다. 묶음마다 걸린 시간(timingMs)을 남겨 무거운 곳을 다음에 바로 찾게 한다.
+  const IR_BUDGET_MS_ = 240000, irTiming = {}, irSkipped = []; let irLast = now;
+  const irOver = function (name) { if (Date.now() - now > IR_BUDGET_MS_) { irSkipped.push(name); return true; } return false; };
+  const irMark = function (name) { const t = Date.now(); irTiming[name] = t - irLast; irLast = t; };
   const peopleNames = improve_peopleNames_();
   // 오류기록
   let bugs = [];
@@ -34050,15 +34055,17 @@ function buildImprovementReport_() {
     gasify: { byKind: paidByKind, repeats: gasifyRepeats }, // [2026-12-03] 넥스작업 GAS화 — 종류별 같은 꼴 반복(장부 출처 「넥스작업 GAS화」)
     perf: perf
   };
+  irMark('기본(오류·유료 AI·요청)');
   // [2026.10.13] 템플릿 사용 통계(토큰 0) — 실패해도 보고서 나머지는 그대로
-  try { report.templates = tplBuildUsageStats_(); } catch (e) { report.templates = { error: String(e && e.message || e).slice(0, 200) }; }
+  if (irOver('템플릿 통계')) { try { var irPrev = getImprovementReport_().report; report.templates = irPrev && irPrev.templates && !irPrev.templates.error ? irPrev.templates : { skipped: true }; } catch (e) { report.templates = { skipped: true }; } } else try { report.templates = tplBuildUsageStats_(); } catch (e) { report.templates = { error: String(e && e.message || e).slice(0, 200) }; }
   try {
     var tp = report.templates || {};
     var tpCnt = (tp.템플릿별 || []).filter(function (x) { return (x.공통추가제목 || []).length || (x.늘빈칸 || []).length; }).length + (tp.새문단후보 || []).length;
     if (tpCnt) headline.push('📚 템플릿 고도화 후보 ' + tpCnt + '건(최근 40일 사본 ' + (tp.사본수 || 0) + '건 기준) — 주간 루틴이 수정안 PR');
   } catch (e) {}
+  irMark('템플릿 통계');
   // [2026.10.13] 환경 감시(EnvWatch.js, 토큰 0) — 법령 개정·예규판례 신착·연례 고시·기술 환경·새로 가능해진 기술
-  try {
+  if (irOver('환경 감시')) {} else try {
     var ew = envWatchForReport_();
     if (ew) {
       report.laws = ew.laws; report.precedents = ew.precedents; report.calendar = ew.calendar; report.tech = ew.tech; report.capabilities = ew.capabilities;
@@ -34073,6 +34080,7 @@ function buildImprovementReport_() {
       report.guide.push('capabilities(🛰️ 새로 가능해진 기술):docs/blocked-capabilities.md의 막힌 기능 표와 대조해, 대안이 생겼으면 시범 구현 PR(무료 범위·비용·개인정보 명시, 고객 자료를 무료 외부 AI로 보내는 대안 금지), 관련만 있으면 그 표의 관찰란 갱신.');
     }
   } catch (e) { report.envWatch = { error: String(e && e.message || e).slice(0, 200) }; }
+  irMark('환경 감시');
   // [2026.10.13] 사용 중 자가치유(토큰 0) — 서류 회귀시험·세무사님 수정 신호·배포 직후 점검
   try {
     var rs = {};
@@ -34100,7 +34108,8 @@ function buildImprovementReport_() {
     }
   } catch (e) { report.answerKeyError = String(e && e.message || e).slice(0, 200); }
   // [2026.10.18 교차검증 2번] 사건처리 AI 판단 점검(토큰 0) — GAS 규칙으로 옮길 후보·세무사님이 자주 고친 쟁점 종류·사건당 AI 호출 추이
-  try {
+  irMark('자가치유·배포 점검');
+  if (irOver('사건처리 AI 점검')) {} else try {
     var cxr = cxAiReport_({ weeks: 12 });
     if (cxr && cxr.ok) {
       report.cxAi = { lines: cxr.lines, ruleCands: cxr.ruleCands.slice(0, 30), revertWarn: cxr.revertWarn.slice(0, 20), trend: cxr.trend, criteria: cxr.criteria };
@@ -34114,7 +34123,8 @@ function buildImprovementReport_() {
   // [2026.10.19 5번] AI 지휘 주간 점검표(토큰 0, AiLeadTiers.js) — 세무사님 조건: "gas를 고도화했고 계속하여 고도화하는 방안이 가미된다면"
   //  ② 되풀이되는 AI 판단 → GAS 규칙 후보(처음 보는 사건 2건 이상에서 세무사님이 맞다고 한 것만) ③ 빠진 도구 ⑤ 매주 숫자(AI 없이 끝 비율·사건당 판단·비용·승격·새 도구, 두 주 연속 멈춤 경고)
   //  세 겹 ③ 주제별 세무사님이 고친 비율·총괄 답이 늘 같은 비율 → 내리기·올리기 후보(사람이 승인)
-  try {
+  irMark('사건처리 AI 점검');
+  if (irOver('AI 지휘 점검')) {} else try {
     var alw = caseProcAiWeekly_({ weeks: 12 });
     if (alw && alw.ok) {
       report.aiLead = { lines: alw.lines, weeks: alw.weeks, stall: alw.stall, ruleCands: alw.ruleCands, topics: alw.topics, gaps: alw.gaps };
@@ -34127,6 +34137,7 @@ function buildImprovementReport_() {
     }
   } catch (e) { report.aiLeadError = String(e && e.message || e).slice(0, 200); }
   // [2026.10.13] 개발자↔사용자 소통(Federation.js, 토큰 0) — 요청 번호·상태, 기능 부족 신고, 개발자 질문 답, AI 자문 공통 제안
+  irMark('AI 지휘 점검');
   try {
     var st = commRequestsLoad_(), byAt = {};
     st.tracking.entries.forEach(function (x) { byAt[x.at] = x; });
@@ -34148,12 +34159,16 @@ function buildImprovementReport_() {
     report.guide.push('AI 회의(시스템 안건, 2026-10-19 재편): 이 보고서의 반복 오류·유료 비용·막힌 기능·요청과 개정 감시의 기술 변화가 안건이다. 위원 = Gemini API(무료 등급, 고객 정보 없이 묻기), 회장 = 이 정비 루틴. 결론은 고침 작업(PR)으로, 결론 안 난 것과 돈 드는 결정만 docs/dev-questions.md로 세무사님께. 위원 답은 틀릴 수 있으니 공식 문서로 사실 확인 후 반영.');
   } catch (e) { report.federation = { error: String(e && e.message || e).slice(0, 200) }; }
   // [2026.10.20] 📚 지침·템플릿 정비(KnowHow.js, 토큰 0) — 밤 판정·현황판·재료·승인 대기·반려 사유 → 주간 루틴이 신규·수정 초안·폐기 제안 PR
-  try {
+  irMark('소통(요청·기능 부족·질문)');
+  if (irOver('지침 정비')) {} else try {
     var kh = typeof knhForReport_ === 'function' ? knhForReport_() : null;
     if (kh) { report.knowhow = kh.data; kh.head.forEach(function (h) { headline.push(h); }); report.guideWorkCount = kh.count; report.guide.push(kh.guide); } // [2026.10.31] 지침 [확인 필요]·초안은 코드 고칠 거리가 아니라 "지침 정비 N"으로 따로(대시보드)
   } catch (e) { report.knowhowError = String(e && e.message || e).slice(0, 200); }
   // [2026.10.22] 세무사님 "개선하는데 고객정보가 왜 들어가야 하는지도 이해가 되지 않는다" — 저장 전에 보고서 전체에서 고객 이름·주민번호·전화·계좌를 가린다
   //  안내문(guide·principles)은 우리가 쓴 글이라 가리지 않는다(짧은 이름이 낱말과 겹쳐 안내문이 깨지지 않게)
+  irMark('지침 정비');
+  report.timingMs = irTiming; report.totalMs = Date.now() - now;
+  if (irSkipped.length) { report.skipped = irSkipped; headline.push('⏱ 보고서가 4분을 넘겨 ' + irSkipped.join('·') + ' 묶음을 건너뜀 — 다음 밤 보고서가 다시 채움'); }
   let saved;
   try {
     const keep = { guide: report.guide, principles: report.principles };

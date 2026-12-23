@@ -713,8 +713,8 @@ function ledgerAliasRow_(L, p) {
   for (let i = 0; i < ks.length; i++) { const k = ks[i]; if (k === p || !/^([a-z][A-Za-z]+|(i|g\d*)\.[a-z][A-Za-z]+)$/.test(k)) continue; let fx; try { fx = ledgerFixPath_(k); } catch (e) { continue; } if (fx && fx.path === p && fx.note && ok(L.rows[k])) return L.rows[k]; }
   return L.rows[p];
 }
-function ledgerInhInput_(c, L) {
-  const row = function (p) { const r = ledgerAliasRow_(L, p); return r && (r.state === '확정' || r.state === '추정') ? r.v : ''; };
+function ledgerInhInput_(c, L, ovr) { // [2026-12-24 셀프개선 S-0189] ovr = 이번 계산 가정(over) — 장부 칸이 비었을 때만 채움(증여 ledgerGiftInput_과 같은 길, 장부 값은 그대로)
+  const row = function (p) { const r = ledgerAliasRow_(L, p); if (r && (r.state === '확정' || r.state === '추정')) return r.v; if (ovr) { const k = String(p).replace(/^i\./, ''); if (ovr[p] != null && ovr[p] !== '') return ovr[p]; if (ovr[k] != null && ovr[k] !== '') return ovr[k]; } return ''; };
   const dg = function (x) { return Number(String(x == null ? '' : x).replace(/[^\d]/g, '')) || 0; };
   const fin = dg(row('i.financialAmount')), re = dg(row('i.realEstateAmount')), gross = fin + re;
   const gaps = []; if (!gross) gaps.push('i.financialAmount·i.realEstateAmount'); if (row('i.heirCount') === '') gaps.push('i.heirCount');
@@ -873,8 +873,10 @@ function ledgerCalcGiftInh_(c, body, tax) {
   //  장부가 비어 있어도 가정(over)에 giftAmount·relation(상속은 taxableEstateAmount)을 주면 그 값으로 계산한다(장부 값은 그대로)
   const ov0 = {}; (Array.isArray(body && body.over) ? body.over : []).forEach(function (x) { if (x && x.path) ov0[String(x.path).trim()] = x.value; });
   if (!b.input && gift && ov0.giftAmount && ov0.relation) b = { input: { giftAmount: 0, relation: '', giftDate: (L.rows['기준일'] && L.rows['기준일'].v) || c.기준일 || undefined, isDoneeResident: true }, gaps: ['장부에 증여 칸 없음 — 가정(over) 값으로만 계산'] };
+  // [2026-12-24 셀프개선 S-0189] 상속도 장부 빈 칸(재산 금액·상속인 수)만 over 값으로 채워 계산 — 12-19·12-20 넥스가 필수 칸 없음으로 두 번 막힘(증여는 12-17에 같은 길)
+  if (!gift && !b.input && !ov0.taxableEstateAmount && Object.keys(ov0).length) { const b2 = ledgerInhInput_(c, L, ov0); if (b2.input) b = Object.assign(b2, { gaps: (b2.gaps || []).concat(['장부 빈 칸(' + (b.gaps || []).map(ledgerLabel_).join('·') + ')을 가정(over) 값으로 채워 계산 — 장부는 그대로']) }); }
   if (!b.input && !gift && ov0.taxableEstateAmount) b = { input: { taxableEstateAmount: 0, isDecedentResident: true }, gaps: ['장부에 상속 재산 칸 없음 — 가정(over) 값으로만 계산'] };
-  if (!b.input) return { ok: false, error: '장부에 계산기 필수 칸이 없음: ' + (b.gaps || []).join(', ') + (gift ? ' — 장부 밖 증여를 견주려면 over에 giftAmount·relation(배우자/직계존속/직계비속/기타친족/기타)을 주세요' : ' — over에 taxableEstateAmount를 주면 그 값으로 계산합니다'), gaps: b.gaps };
+  if (!b.input) return { ok: false, error: '장부에 계산기 필수 칸이 없음: ' + (b.gaps || []).join(', ') + (gift ? ' — 장부 밖 증여를 견주려면 over에 giftAmount·relation(배우자/직계존속/직계비속/기타친족/기타)을 주세요' : ' — 장부에 그 칸을 넣거나(case_ledger do=set, 근거 없으면 잠정), 이번 계산만 over에 financialAmount·realEstateAmount·heirCount(또는 과세가액 통째로 taxableEstateAmount)를 주세요'), gaps: b.gaps };
   // [2026.11.01 점검 ⑤] 증여 → 상속 이어 계산 — chainFrom(저장된 증여 계산 id 목록)의 증여재산가액·과세표준·산출세액을 상속 입력의 사전증여 칸(§13 가산·§28 공제)에 더한다.
   //  chainHeir=false면 상속인 아닌 사람에게 한 증여로 넣는다. 합산 기간(상속인 10년·그 밖 5년) 안인지는 계산기가 보지 않으므로 결과에 확인할 것으로 적는다
   const chained = []; let chainAdd = 0;
