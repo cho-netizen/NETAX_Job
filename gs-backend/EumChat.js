@@ -237,6 +237,7 @@ function eumApi_(body) {
     // [2026-12-23 차례 2] netax.kr 창구 「자문 의뢰」(EumAsk.js)
     if (a === 'eum_ask_info') return eumAskInfo_(au);
     if (a === 'eum_ask') return eumAsk_(au, body);
+    if (a === 'eum_page') return eumPage_(au, body); // [2026-12-23 차례 5] 「보기만」 보고서의 쪽 그림(EumReport.js)
     if (a === 'eum_docs') return eumDocsPub_(au); // [2026-12-23 차례 4] 받을 서류·내가 보낸 서류(EumDocs.js — 보통은 작은 서버가 답함)
     if (a === 'eum_visit_pick') return eumVisitPick_(au, body); // [2026-12-23 차례 3] 방문 시간 고르기(EumDesk.js)
     return { ok: false, message: '알 수 없는 요청입니다.' };
@@ -250,7 +251,7 @@ function eumFileKind_(f) { var n = String(f.name || ''), m = String(f.mime || ''
 function eumPub_(m) {
   var files = eumJson_(m.파일, []), give = m.누가 === 't', sg = /^sign:(\S+)/.exec(String(m.표시 || ''));
   var o = { id: m.mid, at: Number(m.때), who: m.누가 === 'c' ? 'me' : m.누가 === 's' ? 'sys' : 'tax', text: String(m.글 || ''),
-    files: files.map(function (f, i) { return { name: String(f.name || ''), kind: eumFileKind_(f), get: give ? i : -1, item: f.item ? String(f.item) : undefined }; }) };
+    files: files.map(function (f, i) { return eumPubRep_(f, { name: String(f.name || ''), kind: eumFileKind_(f), get: give ? i : -1, item: f.item ? String(f.item) : undefined }); }) };
   if (sg && give) o.sign = sg[1]; // [2026-12-01] 「서명할 문서」 글 — 상태는 읽기 답의 signs로
   var vz = /^visit:(\S+)/.exec(String(m.표시 || '')); if (vz && give) o.visit = vz[1]; // [2026-12-23 차례 3] 방문 시간 제안 — 상태는 읽기 답의 visit로
   return o;
@@ -652,10 +653,12 @@ function eumFile_(au, b) {
   var rr = eumRoom_(au.pid); if (!rr) return { ok: false, auth: false, message: '다시 확인이 필요합니다.' };
   var M = eumRows_(EUM_M_, EUM_MH_), msg = null; M.rows.forEach(function (m) { if (m.mid === String(b.id) && m.pid === au.pid && (m.누가 === 't' || m.누가 === 'c')) msg = m; }); // [2026-12-23 차례 4] 「내가 보낸 서류」 — 자기가 낸 파일도 연다
   if (!msg) return { ok: false, message: '파일을 찾지 못했습니다.' };
-  var f = eumJson_(msg.파일, [])[Number(b.idx || 0)]; if (!f || !f.fid) return { ok: false, message: '파일을 찾지 못했습니다.' };
+  var f = eumJson_(msg.파일, [])[Number(b.idx || 0)]; if (f && f.view) return { ok: false, view: true, message: '보기만 하실 수 있는 보고서입니다. 화면을 새로 열어 다시 눌러 주세요.' }; // [2026-12-23 차례 5] 원본은 안 나간다(쪽 그림은 eum_page)
+  if (!f || !f.fid) return { ok: false, message: '파일을 찾지 못했습니다.' };
   var gate = eumDobGate_(au, rr, b); if (gate) return gate; // [2026-12-01] 생년월일 문은 서명할 문서 보기와 같이 씀(EumSign.js)
   var file = DriveApp.getFileById(String(f.fid)), blob = file.getBlob();
   if (blob.getBytes().length > 10 * 1024 * 1024) return { ok: false, message: '파일이 커서 여기서 열 수 없습니다. 세무사에게 말씀해 주세요.' };
+  eumOpenNote_(au, msg, Number(b.idx || 0), f, '파일'); // [2026-12-23 차례 5] 열람 기록
   return { ok: true, name: String(f.name || file.getName()), mime: blob.getContentType(), b64: Utilities.base64Encode(blob.getBytes()) };
 }
 
@@ -703,6 +706,11 @@ function eumAdmin_(body) {
     if (op === 'seal') return eumAdmSeal_();
     if (op === 'sealSet') return eumAdmSealSet_(body);
     if (op === 'docShown') return eumDocsShown_(body); // [2026-12-23 차례 4] 서류 요청 글이 나간 항목을 고객 「받을 서류」에(EumDocs.js)
+    // [2026-12-23 차례 5] 📤 발행·보기만(EumReport.js)
+    if (op === 'reportPages') return eumAdmReportPages_(body);
+    if (op === 'reportSend') return eumAdmReportSend_(body);
+    if (op === 'viewExtend') return eumAdmViewSet_(body, false);
+    if (op === 'viewClose') return eumAdmViewSet_(body, true);
     if (/^desk/.test(op)) return eumDeskOp_(op, body); // [2026-12-23 차례 3] 창구 의뢰 처리(EumDesk.js)
     return { success: false, error: '알 수 없는 요청입니다.' };
   } catch (e) { return { success: false, error: String(e && e.message || e) }; }
@@ -733,7 +741,7 @@ function eumAdmRooms_() {
   return { success: true, rooms: list };
 }
 // 세무사님 화면에는 내용을 읽어 고친 이름(f.nm)으로 — 고객 화면(eumPub_)은 고객이 보낸 이름 그대로
-function eumAdmMsg_(m) { return { id: m.mid, at: Number(m.때), who: m.누가, text: String(m.글 || ''), files: eumJson_(m.파일, []).map(function (f) { if (f && f.nm) { f.was = String(f.name || ''); f.name = String(f.nm); } return f; }), caseId: String(m.사건ID || ''), mark: String(m.표시 || '').replace(/\|hid/g, ''), hid: eumHid_(m) ? 1 : undefined }; }
+function eumAdmMsg_(m) { return { id: m.mid, at: Number(m.때), who: m.누가, text: String(m.글 || ''), files: eumJson_(m.파일, []).map(function (f) { if (f && f.nm) { f.was = String(f.name || ''); f.name = String(f.nm); } return eumAdmRep_(f); }), caseId: String(m.사건ID || ''), mark: String(m.표시 || '').replace(/\|hid/g, ''), hid: eumHid_(m) ? 1 : undefined }; }
 function eumAdmRoom_(b) {
   var r = eumAdmRoomCore_(b); if (!r || !r.success) return r;
   if (r.unreadWas > 0 && !b.noSeen) eumAdmSeen_(b); // [2026-12-22 왼쪽 위아래 ㉣] 이음챗이 늘 아래 칸에 떠 있으므로 화면이 「세무사님이 보고 계시지 않음」(창이 뒤·2분 넘게 손을 안 댐)이라 하면 안 읽음을 걷지 않는다

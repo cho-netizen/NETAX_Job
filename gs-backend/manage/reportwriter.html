@@ -267,6 +267,10 @@
   /* 토스트 알림은 이 앱 공용의 toast()/showToast()(script.html)를 그대로 재사용하므로
      이 화면 전용 #nxToastHost/.nx-toast 스타일은 이식하지 않는다. */
 
+  /* [2026-12-23 창구 차례 5] 📤 발행 창 */
+  .rwpb-l{ font-weight:700; margin:12px 0 4px; } .rwpb-l:first-child{ margin-top:0; }
+  .rwpb-o{ display:flex; gap:8px; align-items:center; border:1px solid var(--line,#ddd); border-radius:8px; padding:7px 10px; margin:4px 0; cursor:pointer; }
+  .rwpb-o small{ color:var(--sub,#666); } .rwpb-nm{ font-size:17px; } .rwpb-n{ font-size:12.5px; color:var(--sub,#666); line-height:1.5; }
 </style>
 
 <div class="view" id="view-reportwriter">
@@ -310,7 +314,7 @@
   <input type="file" id="fileInput" accept=".md,.txt,.html,.htm" multiple style="display:none;">
   <button id="btnReloadFromDrive" class="iconbtn" title="드라이브에 저장된 최신 내용으로 다시 불러오기 (fileId로 연 문서일 때만 동작)">🔄</button>
   <button id="btnSaveToDrive" class="iconbtn" title="지금 이 내용을 드라이브 원본(.md, 사건의 보고서 폴더)에 바로 저장">💾</button>
-  <button id="btnPublish" class="iconbtn" title="지금 화면의 완성본(.html)을 사건 「보고서」 폴더에 만듭니다 — 고객에게는 이음챗 📎 파일 보내기로 보냅니다">📤</button>
+  <button id="btnPublish" class="iconbtn" title="완성본을 사건 「보고서」 폴더에 만들고, 고르신 분의 이음챗 방으로 보냅니다(파일로 · 보기만)">📤</button>
   <!--@@APP_ONLY:lawrel-btn@@-->
   <button id="btnMakeSlide" class="iconbtn" title="이 문서를 구글 슬라이드로도 만들기(파워포인트 다운로드 가능) — 자문보고서만 지원(시험 단계)">🖥</button>
   <button id="btnRender" class="primary iconbtn" title="렌더링 (편집한 내용을 미리보기에 반영)">⟳</button>
@@ -2812,7 +2816,7 @@ async function saveToDrive(){
 document.getElementById('btnSaveToDrive').addEventListener('click', saveToDrive);
 
 // [2026.09] 발행 — 지금 화면에 렌더링된 완성본(.html)을 사건의 "보고서" 폴더에 만들거나 덮어쓴다.
-// [2026.11.30 옛 고객창구 걷음] 예전엔 그 폴더를 고객창구 보고서함이 보여 줬다. 이제 고객에게는 이음챗 📎 파일 보내기로 보낸다(발행 = 완성본 만들기). 검토서(내부문서)는 고객에게 나갈 일이 없으므로
+// [2026.11.30 옛 고객창구 걷음] 예전엔 그 폴더를 고객창구 보고서함이 보여 줬다. [2026-12-23 창구 차례 5] 이제 완성본을 만든 뒤 고르신 분의 이음챗 방으로 바로 보낸다(rwPublishWindow_). 검토서(내부문서)는 고객에게 나갈 일이 없으므로
 // 막는다. 아직 한 번도 저장 안 한 새 문서면 먼저 saveToDrive()로 "내부보고서"에 .md부터
 // 만들어(그래야 d.reportFolderId가 채워짐) 진행한다.
 async function publishToCustomer(){
@@ -2826,10 +2830,15 @@ async function publishToCustomer(){
     flashSaveState('이 문서는 발행 대상이 아닙니다');
     return;
   }
+  // [2026-12-23 창구 차례 5] 보기 문서(샘플)·다른 사건 문서가 고객에게 나가지 않게
+  const pc_ = rwGetSelectedCase_();
+  if (/^sample-/.test(String(d0.id)) || (d0.caseId && pc_ && d0.caseId !== pc_.id)) { showToast(/^sample-/.test(String(d0.id)) ? '보기 문서(샘플)는 보낼 수 없습니다. 위 「문서」에서 이 사건 문서를 고르세요.' : '다른 사건의 문서입니다. 위 「문서」에서 이 사건 문서를 고르세요.', 'warning'); return; }
   // [2026.10.09] 📤 아이콘 한 번에 확인 없이 고객 보고서함에 바로 올라갔다(본문이 아주 짧을 때만 물었음) — 고객에게 바로
   // 보이는 동작이라 문자 발송과 같은 기준으로 항상 한 번 확인한다.
   const rwAgain_ = !!d0.htmlFileId;
-  if (!(await nxConfirm_((rwAgain_ ? '이미 발행한 문서입니다. 지금 내용으로 완성본을 바꿀까요?(바꾸기 전 판은 보관합니다)' : '"' + (d0.name || '문서') + '"의 완성본을 만들까요?') + '\n\n사건 「보고서」 폴더에 .html로 저장됩니다. 고객에게는 이음챗 📎 파일 보내기로 보내십시오.'))) return;
+  // [2026-12-23 창구 차례 5] 확인 물음 대신 📤 발행 창 — 받는 분·방식(파일로 보냄/보기만)·기간·한 줄을 고르고 「○○ 님께 보내기」 한 번. 고객에게 안 보내고 완성본만 만들 수도 있다
+  const plan_ = await rwPublishWindow_(d0, rwAgain_);
+  if (!plan_) return;
   const btn = document.getElementById('btnPublish');
   if (btn) btn.disabled = true;
   try {
@@ -2863,12 +2872,90 @@ async function publishToCustomer(){
     if (data && data.error) throw new Error(data.error);
     if (data.id) d.htmlFileId = data.id;
     await persist();
-    flashSaveState('완성본을 만들었습니다 — 고객에게는 이음챗으로 보내세요');
+    if (!plan_.to.length) { flashSaveState('완성본을 만들었습니다(고객에게는 보내지 않음)'); return; }
+    await rwPublishSend_(d, plan_);
   } catch (err) {
     flashSaveState(err && err.message ? err.message : '발행 실패');
+    if (plan_.to.length) showToast('고객에게 보내지 못했습니다: ' + nxErrText_(err), 'error');
   } finally {
     updatePublishButton();
   }
+}
+// [2026-12-23 창구 차례 5] 📤 발행 창 — 계획서 2절 바. 돌려주는 값: null(그만둠) / { to: [{pid,name}], how, days, text, stamp, caseId } (to가 비면 완성본만)
+function rwPublishWindow_(d, again){
+  return new Promise(function(resolve){
+    const c = rwGetSelectedCase_(), caseId = (c && c.id) || '';
+    const old = document.getElementById('rwPubOverlay'); if (old) old.remove();
+    const ov = document.createElement('div'); ov.id = 'rwPubOverlay'; ov.className = 'modal-overlay'; ov.style.zIndex = '9998';
+    ov.innerHTML = '<div class="modal-panel" style="width:min(500px, 95vw);"><div class="modal-head"><span>📤 발행 — ' + escapeHtml(d.name || '문서') + '</span></div><div class="modal-body" style="max-height:78vh; overflow:auto;">' +
+      '<div class="rwpb-l">받는 분</div><div id="rwPbWho"><div class="rwpb-n">불러오는 중…</div></div>' +
+      '<div class="rwpb-l">보내는 방식</div>' +
+      '<label class="rwpb-o"><input type="radio" name="rwPbHow" value="file" checked><span><b>파일로 보냄</b><br><small>고객이 휴대폰에서 열어 보고 저장할 수 있습니다(PDF).</small></span></label>' +
+      '<label class="rwpb-o"><input type="radio" name="rwPbHow" value="view"><span><b>보기만</b><br><small>쪽 그림만 넘겨 봅니다. 저장·인쇄 단추가 없고 기한이 지나면 닫힙니다(화면 캡처는 막지 못합니다).</small></span></label>' +
+      '<div id="rwPbView" style="display:none; margin:2px 0 4px 26px;"><label style="display:inline-flex; gap:6px; align-items:center;">보는 기간 <input type="number" id="rwPbDays" min="1" max="365" value="30" style="width:70px;"> 일</label> <span id="rwPbUntil" class="rwpb-n"></span><br><label style="display:inline-flex; gap:6px; align-items:center; margin-top:6px;"><input type="checkbox" id="rwPbStamp" checked> 쪽마다 받는 분 이름·날짜 찍기</label></div>' +
+      '<div class="rwpb-l">함께 남길 한 줄</div><input type="text" id="rwPbText" maxlength="300" style="width:100%; box-sizing:border-box;" placeholder="비워 두셔도 됩니다">' +
+      '<div class="rwpb-n" style="margin-top:8px;">' + (again ? '이미 만든 완성본이 있어 지금 내용으로 바꿉니다(바꾸기 전 판은 보관). 같은 이름으로 다시 보내면 고객 화면에 「수정」으로 뜨고, 앞의 보기만 판은 닫힙니다.' : '사건 「보고서」 폴더에 완성본(.html)과 PDF가 함께 남습니다.') + '</div>' +
+      '<div style="display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; margin-top:12px;"><button type="button" class="save-btn" id="rwPbGo" disabled style="flex:1 1 100%; font-size:16px; padding:10px;">받는 분을 고르세요</button><button type="button" class="ghost-btn" id="rwPbOnly">보내지 않고 완성본만 만들기</button><button type="button" class="ghost-btn" id="rwPbNo">그만두기</button></div>' +
+      '</div></div>';
+    document.body.appendChild(ov);
+    const $ = function(id){ return ov.querySelector('#' + id); };
+    let done = false;
+    const finish = function(v){ if (done) return; done = true; document.removeEventListener('keydown', onKey, true); ov.remove(); resolve(v); };
+    const onKey = function(e){ if (e.key === 'Escape' && !document.getElementById('nxDialogOverlay')) { e.preventDefault(); e.stopPropagation(); finish(null); } };
+    document.addEventListener('keydown', onKey, true);
+    const how = function(){ return ov.querySelector('input[name=rwPbHow]:checked').value; };
+    const picked = function(){ return Array.from(ov.querySelectorAll('input[data-pid]:checked')).map(function(b){ return { pid: b.getAttribute('data-pid'), name: b.getAttribute('data-nm') }; }); };
+    const days = function(){ return Math.max(1, Math.min(365, Math.round(Number($('rwPbDays').value) || 30))); };
+    const sync = function(){
+      const p = picked(), v = how() === 'view', go = $('rwPbGo');
+      $('rwPbView').style.display = v ? '' : 'none';
+      const u = new Date(Date.now() + days() * 86400000); $('rwPbUntil').textContent = '— ' + (u.getMonth() + 1) + '월 ' + u.getDate() + '일까지';
+      go.disabled = !p.length; go.textContent = p.length ? p.map(function(x){ return x.name; }).join('·') + ' 님께 ' + (v ? '보기만으로 보내기' : '파일로 보내기') : '받는 분을 고르세요';
+    };
+    ov.addEventListener('change', sync); $('rwPbDays').addEventListener('input', sync);
+    const loadWho = function(){
+      const box = $('rwPbWho');
+      if (!caseId) { box.innerHTML = '<div class="rwpb-n">사건에 이어진 문서가 아니라 받는 분을 알 수 없습니다. 위 사건 칸에서 사건을 고른 뒤 다시 눌러 주세요.</div>'; sync(); return; }
+      callGas('eum_admin', { op: 'forCase', caseId: caseId }).then(function(r){
+        if (done) return; if (!r || r.error) throw new Error((r && r.error) || '받는 분을 읽지 못했습니다');
+        const rooms = r.rooms || [], absent = r.absent || [];
+        box.innerHTML = rooms.map(function(x, i){ return '<label class="rwpb-o"><input type="checkbox" data-pid="' + escapeHtml(x.pid) + '" data-nm="' + escapeHtml(x.name) + '"' + (rooms.length === 1 || x.role === '의뢰인' ? ' checked' : '') + '><span><b class="rwpb-nm">' + escapeHtml(x.name) + '</b> <small>' + escapeHtml(x.role || '') + (x.pre ? ' · 아직 안 들어오신 방' : '') + '</small></span></label>'; }).join('') +
+          absent.map(function(x){ return '<div class="rwpb-o"><span style="flex:1"><b class="rwpb-nm">' + escapeHtml(x.name) + '</b> <small>' + escapeHtml(x.role || '') + ' · 대화방이 없습니다</small></span><button type="button" class="ghost-btn sm" data-open="' + escapeHtml(x.clientId) + '" title="방을 열면 들어오시라는 안내 문자가 나갑니다">방 열기</button></div>'; }).join('') ||
+          '<div class="rwpb-n">이 사건에 이어진 고객이 없습니다. 고객관리에서 고객을 먼저 이어 주세요.</div>';
+        box.querySelectorAll('[data-open]').forEach(function(b){ b.addEventListener('click', function(){
+          b.disabled = true; b.textContent = '여는 중…';
+          callGas('eum_admin', { op: 'open', clientId: b.getAttribute('data-open') }).then(function(q){
+            if (q && q.needPhone) { showToast('고객관리에 휴대폰 번호가 없습니다. 이음챗 「방 열기」에서 번호를 적어 여세요.', 'warning'); b.disabled = false; b.textContent = '방 열기'; return; }
+            if (!q || !q.success) throw new Error((q && q.error) || '방을 열지 못했습니다'); loadWho();
+          }).catch(function(e){ b.disabled = false; b.textContent = '방 열기'; showToast(nxErrText_(e), 'error'); });
+        }); });
+        sync();
+      }).catch(function(e){ if (done) return; box.innerHTML = '<div class="rwpb-n">' + escapeHtml(nxErrText_(e)) + '</div>'; sync(); });
+    };
+    const val = function(to){ return { to: to, how: how(), days: days(), text: $('rwPbText').value.trim(), stamp: $('rwPbStamp').checked, caseId: caseId }; };
+    $('rwPbGo').addEventListener('click', function(){ const p = picked(); if (p.length) finish(val(p)); });
+    $('rwPbOnly').addEventListener('click', function(){ finish(val([])); });
+    $('rwPbNo').addEventListener('click', function(){ finish(null); });
+    loadWho(); sync();
+  });
+}
+// 완성본 PDF를 「보고서」 폴더에 만든 뒤 받는 분마다 보낸다 — 보기만은 받는 분 이름을 찍은 쪽 그림을 따로 올린다(eumchat.html nxViewSend_)
+async function rwPublishSend_(d, plan){
+  if (typeof html2canvas === 'undefined' || typeof window.jspdf === 'undefined') throw new Error('PDF 생성 라이브러리를 불러오지 못했습니다');
+  showToast('PDF 만드는 중…', 'info');
+  const shots = await rwPageShots_(), saved = await rwSavePdf_(rwPagesToPdf_(shots), d, 'PDF');
+  if (!saved || !saved.id) throw new Error('PDF를 「보고서」 폴더에 저장하지 못했습니다');
+  const name = String(d.driveBaseName_ || d.name || '문서').replace(/\.(md|html?|htm|pdf|docx?)$/i, '') + '.pdf', ok = [], bad = [];
+  for (const w of plan.to) {
+    const arg = { pid: w.pid, caseId: plan.caseId, name: name, rep: 1, text: plan.text, fileId: saved.id };
+    try {
+      if (plan.how === 'view') await nxViewSend_(Object.assign(arg, { days: plan.days, canvases: shots.map(function(p){ return p.canvas; }), stamp: plan.stamp ? w.name : '' }));
+      else { const r = await callGas('eum_admin', Object.assign({ op: 'reportSend', how: 'file' }, arg)); if (!r || !r.success) throw new Error((r && r.error) || '보내지 못했습니다'); }
+      ok.push(w.name);
+    } catch (e) { bad.push(w.name + ' 님(' + nxErrText_(e) + ')'); }
+  }
+  if (ok.length) { flashSaveState(ok.join('·') + ' 님께 보냈습니다'); showToast(ok.join('·') + ' 님께 「' + name + '」을(를) ' + (plan.how === 'view' ? '보기만으로 ' : '') + '보냈습니다.', 'success'); }
+  if (bad.length) { await nxDialog_({ title: '보내지 못한 분이 있습니다', message: bad.join('\n') + (ok.length ? '\n\n' + ok.join('·') + ' 님께는 보냈습니다.' : ''), buttons: [{ label: '확인', value: true, className: 'save-btn', primary: true }] }); }
 }
 function updatePublishButton(){
   const btn = document.getElementById('btnPublish');
@@ -2878,7 +2965,7 @@ function updatePublishButton(){
   btn.disabled = !canPublish;
   btn.style.opacity = canPublish ? '' : '0.4';
   btn.title = canPublish
-    ? '지금 화면의 완성본(.html)을 사건 「보고서」 폴더에 만듭니다 — 고객에게는 이음챗 📎 파일 보내기로 보냅니다'
+    ? '완성본을 사건 「보고서」 폴더에 만들고, 고르신 분의 이음챗 방으로 보냅니다(파일로 · 보기만)'
     : '검토서(내부문서)이거나 발행 대상이 아닌 문서입니다';
 }
 document.getElementById('btnPublish').addEventListener('click', () => { if (rwLeftMarksOk_('완성본 만들기')) publishToCustomer(); });
@@ -3210,32 +3297,51 @@ async function downloadAsPdf(){
     showToast('PDF 생성 라이브러리를 불러오지 못했습니다.', 'error');
     return;
   }
-  if (await rwFormPdf_('PDF')) return; // [2026-11-27] 규정서식(위임장 등)은 쪽마다 A4 한 장 그대로
-  // [2026-12-07] 세무사님 「고객에게 보내줄 보고서를 pdf로 출력했는데, 제대로 인쇄되지 않는다」 — 예전엔 미리보기 칸(#previewPane)을 그대로 찍었는데,
-  //  그 칸은 안에서 스크롤되는 상자라 그 순간 화면에 보이던 높이만 찍혔다(긴 보고서가 1절 중간에서 끊긴 한 장짜리 그림 → 1~2쪽 PDF).
-  //  → 인쇄용 PDF처럼 문서(#renderOut) 사본을 화면과 같은 폭으로 따로 떠서 처음부터 끝까지 찍고, 글줄이 걸치지 않는 자리에서 쪽을 나눈다(rwPdfPageCuts_).
-  //  모양은 화면 그대로(여백 없음) — 쪽 폭 가득.
-  const src = document.getElementById('renderOut');
-  if (!src) return;
+  if (!document.getElementById('renderOut')) return;
   showToast('PDF 만드는 중…', 'info');
+  try {
+    await rwSavePdf_(rwPagesToPdf_(await rwPageShots_()), getSelected(), 'PDF');
+  } catch (err) {
+    showToast('PDF 생성 실패: ' + nxErrText_(err), 'error');
+  }
+}
+// [2026-12-23 창구 차례 5] 지금 문서를 쪽 그림으로 — 「보기용 PDF」와 고객 「보기만」이 같은 그림을 쓴다. [{ canvas, mm(쪽 안 높이) }]
+//  규정·관청 서식(위임장 등)은 쪽마다 A4 한 장 그대로, 보고서는 아래처럼 글줄이 걸치지 않는 자리에서 나눈다.
+// [2026-12-07] 세무사님 「고객에게 보내줄 보고서를 pdf로 출력했는데, 제대로 인쇄되지 않는다」 — 예전엔 미리보기 칸(#previewPane)을 그대로 찍었는데,
+//  그 칸은 안에서 스크롤되는 상자라 그 순간 화면에 보이던 높이만 찍혔다(긴 보고서가 1절 중간에서 끊긴 한 장짜리 그림 → 1~2쪽 PDF).
+//  → 인쇄용 PDF처럼 문서(#renderOut) 사본을 화면과 같은 폭으로 따로 떠서 처음부터 끝까지 찍고, 글줄이 걸치지 않는 자리에서 쪽을 나눈다(rwPdfPageCuts_).
+//  모양은 화면 그대로(여백 없음) — 쪽 폭 가득.
+async function rwPageShots_(){
+  const src = document.getElementById('renderOut');
+  if (!src) throw new Error('미리보기를 찾지 못했습니다');
   const holder = document.createElement('div');
   holder.style.cssText = 'position:absolute; left:0; top:0; z-index:-1; pointer-events:none; background:#fff;';
-  const doc = src.cloneNode(true);
-  doc.removeAttribute('id');
-  doc.style.boxShadow = 'none'; doc.style.margin = '0'; doc.style.maxWidth = 'none';
-  doc.style.width = Math.max(320, Math.round(src.getBoundingClientRect().width)) + 'px';
-  holder.appendChild(doc);
   document.body.appendChild(holder);
-  try{
+  try {
     try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch (e) {}
-    const PW = 210, PH = 297;
+    const out = [], forms = src.classList.contains('doc-form') ? src.querySelectorAll('.nxf-page') : [];
+    if (forms.length) {
+      const wrap = document.createElement('div');
+      wrap.className = src.classList.contains('doc-sform') ? 'doc-form doc-sform sf-paper' : 'doc-form';
+      holder.appendChild(wrap);
+      for (let i = 0; i < forms.length; i++) {
+        const pg = forms[i].cloneNode(true);
+        pg.style.boxShadow = 'none'; pg.style.margin = '0'; pg.style.zoom = '';
+        wrap.innerHTML = ''; wrap.appendChild(pg);
+        out.push({ canvas: await rwPageCanvas_(pg), mm: 297 });
+      }
+      return out;
+    }
+    const doc = src.cloneNode(true);
+    doc.removeAttribute('id');
+    doc.style.boxShadow = 'none'; doc.style.margin = '0'; doc.style.maxWidth = 'none';
+    doc.style.width = Math.max(src.getBoundingClientRect().width ? 320 : 780, Math.round(src.getBoundingClientRect().width)) + 'px';
+    holder.appendChild(doc);
     const box = doc.getBoundingClientRect();
-    const pxPerMm = box.width / PW;
-    const cuts = rwPdfPageCuts_(doc, PH * pxPerMm);
+    const pxPerMm = box.width / 210;
+    const cuts = rwPdfPageCuts_(doc, 297 * pxPerMm);
     const canvas = await html2canvas(doc, { scale: 2, useCORS: true, backgroundColor: '#ffffff', windowHeight: Math.ceil(box.height) + 50, scrollY: -window.scrollY, scrollX: -window.scrollX });
     const sc = canvas.height / box.height;
-    const { jsPDF } = window.jspdf;
-    const pdf = new jsPDF('p', 'mm', 'a4');
     for (let i = 0; i < cuts.length - 1; i++) {
       const a = cuts[i], b = cuts[i + 1];
       const hPx = Math.max(1, Math.round((b - a) * sc));
@@ -3244,15 +3350,16 @@ async function downloadAsPdf(){
       const ctx = pc.getContext('2d');
       ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, pc.width, pc.height);
       ctx.drawImage(canvas, 0, Math.round(a * sc), canvas.width, hPx, 0, 0, canvas.width, hPx);
-      if (i > 0) pdf.addPage();
-      pdf.addImage(pc.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, PW, (b - a) / pxPerMm);
+      out.push({ canvas: pc, mm: (b - a) / pxPerMm });
     }
-    await rwSavePdf_(pdf, getSelected(), 'PDF');
-  }catch(err){
-    showToast('PDF 생성 실패: ' + nxErrText_(err), 'error');
-  }finally{
-    holder.remove();
-  }
+    return out;
+  } finally { holder.remove(); }
+}
+function rwPagesToPdf_(shots){
+  const { jsPDF } = window.jspdf;
+  const pdf = new jsPDF('p', 'mm', 'a4');
+  shots.forEach(function(p, i){ if (i) pdf.addPage(); pdf.addImage(p.canvas.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, 210, p.mm); });
+  return pdf;
 }
 
 // [2026.11.13] 만든 PDF를 어디에 두나 — 세무사님 "신고용 검토조서를 pdf로 다운로드하여 신고서에 첨부하려고 하는데 … 각 보고서의 용도에 맞게 내부보고서든

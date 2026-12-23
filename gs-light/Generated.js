@@ -1,6 +1,6 @@
 // 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/*.js, 생성: tools/build-light.js
-// 조회 시작점: work_getCases, client_getClients, client_getConsultLogs, booking_getBookings, jsonResponse, todoList_, ledgerView_, ledgerFlowBrief_, work_findCaseRow_, work_values_, caseProcRouteTax_, CP_SHEET_MEMO_ON_, eumAuth_, eumRead_, eumFastSend_, eumWait_, eumAdmLight_, eumFbCheck_, eumSeenMark_, eumDocsPub_, tg_parseCmd_, tg_runCmd_, tg_runOnCase_, tg_caseById_, tg_send_, tg_isOwner_, tg_filter_, tg_api_
-// 포함한 최상위 선언 436개 (시트 쓰기가 들어 있는 것: bk_tab_, bk_book_, getOrCreateSubfolder_, client_ensureSheet_, work_getSheet_, ocrFileText_, tcOcrStoreFolder_, tcOcrBlob_, tcBlobText_, tcPptxText_, tc_docText_, eumSheet_, eumAdd_, eumSeenTouch_, eumSeenMark_, tg_curSheet_, tg_curSet_)
+// 조회 시작점: work_getCases, client_getClients, client_getConsultLogs, booking_getBookings, jsonResponse, todoList_, ledgerView_, ledgerFlowBrief_, work_findCaseRow_, work_values_, caseProcRouteTax_, CP_SHEET_MEMO_ON_, eumAuth_, eumRead_, eumFastSend_, eumWait_, eumAdmLight_, eumFbCheck_, eumSeenMark_, eumDocsPub_, eumPubRep_, eumAdmRep_, tg_parseCmd_, tg_runCmd_, tg_runOnCase_, tg_caseById_, tg_send_, tg_isOwner_, tg_filter_, tg_api_
+// 포함한 최상위 선언 438개 (시트 쓰기가 들어 있는 것: bk_tab_, bk_book_, getOrCreateSubfolder_, client_ensureSheet_, work_getSheet_, ocrFileText_, tcOcrStoreFolder_, tcOcrBlob_, tcBlobText_, tcPptxText_, tc_docText_, eumSheet_, eumAdd_, eumSeenTouch_, eumSeenMark_, tg_curSheet_, tg_curSet_)
 
 function akReadCase_(caseId) {
   const sheet = work_getSheet_(), col = work_colMap_(sheet.getDataRange().getValues()[0]);
@@ -3847,7 +3847,7 @@ function eumFileKind_(f) { var n = String(f.name || ''), m = String(f.mime || ''
 function eumPub_(m) {
   var files = eumJson_(m.파일, []), give = m.누가 === 't', sg = /^sign:(\S+)/.exec(String(m.표시 || ''));
   var o = { id: m.mid, at: Number(m.때), who: m.누가 === 'c' ? 'me' : m.누가 === 's' ? 'sys' : 'tax', text: String(m.글 || ''),
-    files: files.map(function (f, i) { return { name: String(f.name || ''), kind: eumFileKind_(f), get: give ? i : -1, item: f.item ? String(f.item) : undefined }; }) };
+    files: files.map(function (f, i) { return eumPubRep_(f, { name: String(f.name || ''), kind: eumFileKind_(f), get: give ? i : -1, item: f.item ? String(f.item) : undefined }); }) };
   if (sg && give) o.sign = sg[1]; // [2026-12-01] 「서명할 문서」 글 — 상태는 읽기 답의 signs로
   var vz = /^visit:(\S+)/.exec(String(m.표시 || '')); if (vz && give) o.visit = vz[1]; // [2026-12-23 차례 3] 방문 시간 제안 — 상태는 읽기 답의 visit로
   return o;
@@ -4095,7 +4095,7 @@ function eumAdmRooms_() {
 }
 
 // 세무사님 화면에는 내용을 읽어 고친 이름(f.nm)으로 — 고객 화면(eumPub_)은 고객이 보낸 이름 그대로
-function eumAdmMsg_(m) { return { id: m.mid, at: Number(m.때), who: m.누가, text: String(m.글 || ''), files: eumJson_(m.파일, []).map(function (f) { if (f && f.nm) { f.was = String(f.name || ''); f.name = String(f.nm); } return f; }), caseId: String(m.사건ID || ''), mark: String(m.표시 || '').replace(/\|hid/g, ''), hid: eumHid_(m) ? 1 : undefined }; }
+function eumAdmMsg_(m) { return { id: m.mid, at: Number(m.때), who: m.누가, text: String(m.글 || ''), files: eumJson_(m.파일, []).map(function (f) { if (f && f.nm) { f.was = String(f.name || ''); f.name = String(f.nm); } return eumAdmRep_(f); }), caseId: String(m.사건ID || ''), mark: String(m.표시 || '').replace(/\|hid/g, ''), hid: eumHid_(m) ? 1 : undefined }; }
 
 // [2026-12-01 최고 속도] 방 하나 읽기 — 쓰기·드라이브 없이(작은 서버도 같은 함수로 같은 답). unreadWas = 읽기 전 안읽음 수
 function eumAdmRoomCore_(b) {
@@ -4288,6 +4288,16 @@ function eumDocsLeft_(own, pid) {
   (own || []).forEach(function (c) { eumDocsArr_(c.증빙목록).forEach(function (e) { if (!eumDocsSeenIn_(e, pid)) return; o.n++; var s = eumDocsState_(e); if (s === 'todo') o.todo++; else if (s === 'sent') o.sent++; }); });
   return o.n ? o : undefined;
 }
+
+// 고객 화면에 나가는 파일 한 칸(eumPub_) — 원본 번호·쪽 그림 번호는 절대 안 나간다
+function eumPubRep_(f, o) {
+  if (f.rep) o.rep = 1;
+  if (f.view) o.view = { until: Number(f.view.until || 0), n: (f.view.pages || []).length, off: f.view.off ? (f.view.why === 'new' ? 2 : 1) : 0 };
+  return o;
+}
+
+// 세무사님 화면에 나가는 파일 한 칸(eumAdmMsg_) — 쪽 번호 목록은 빼고 쪽 수만, 이름을 누르면 우리 쪽 원본 PDF가 열리게
+function eumAdmRep_(f) { if (f && f.view) { f.view = { until: Number(f.view.until || 0), n: (f.view.pages || []).length, off: Number(f.view.off || 0), why: f.view.why }; f.fid = f.src || ''; } return f; }
 
 // [2026-12-01] 이음챗 서명 받기 — 수임계약서·위임장을 고객이 이음챗에서 손가락으로 서명
 //  세무사님 원문: 「넥스시스템에 수임계약서와 위임장 서식을 구현했다. 이것을 서명을 해야 하는데, 싸인을 해서 보내주고 싸인한 것을 받는 것을 해결할 수 있는 방법이 있는지 검토해 주라」

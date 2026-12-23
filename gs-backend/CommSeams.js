@@ -141,6 +141,16 @@ function commSeamList_() {
       var x = { source: 'requested', status: '미확보', 보임: [{ 방: 'a' }] };
       return eumDocsSeenIn_(x, 'a') && !eumDocsSeenIn_(x, 'b') && !eumDocsSeenIn_({ source: 'requested', 제안: '규칙' }, 'a') ? '' : '보내지 않은 항목이나 다른 방에 보임';
     } },
+    // [2026-12-23 차례 5] 📤 발행 → 고객 방 「받은 보고서」 · 보기만은 쪽 그림만, 기한·거둠에 막힘
+    { 길: '창구 받은 보고서(EumReport.js) — 📤 발행 → 고객 방(파일로·보기만) → 열람 기록 · 보기만은 원본 거절·기한·닫기에 막힘', fn: function () {
+      if (typeof eumAdmReportSend_ !== 'function' || typeof eumPage_ !== 'function') return '보고서 보내기 함수 빠짐';
+      if (PUBLIC_ACTIONS_.indexOf('eum_page') === -1 || String(eumApi_).indexOf("'eum_page'") === -1) return '고객이 보기만 쪽 그림을 받는 입구 없음';
+      if (String(eumAdmin_).indexOf("'reportSend'") === -1 || String(eumAdmin_).indexOf("'viewClose'") === -1) return '발행·보기 닫기 입구 없음';
+      if (String(eumFile_).indexOf('f.view') === -1) return '보기만 보고서의 원본이 파일 열기로 나갈 수 있음';
+      var p = eumPubRep_({ rep: 1, src: 'S1', view: { until: 1, pages: ['P1', 'P2'] } }, {});
+      if (/S1|P1/.test(JSON.stringify(p))) return '고객 화면에 드라이브 번호가 나감';
+      return eumViewState_({ view: { until: 1 } }) === 'over' && eumViewState_({ view: { until: eumNow_() + 9e5, off: 5 } }) === 'off' && eumViewState_({ view: { until: eumNow_() + 9e5 } }) === 'on' ? '' : '보기만 기한·닫기 판정이 틀림';
+    } },
     // [2026-12-03] 기장 거래처 대장 — 화면(기장대행 › 거래처)과 서버 입구 여섯이 같은 장부(드라이브 정기-기장대행 「기장 거래처 대장」)를 본다
     { 길: '기장대행 × 이음챗(BookkeepEum.js) — 거래처 관계자 · 관계자 방 파일 → 거래처 · 안내 셋(봇 초안 [보내기]) · 들어온 파일 저절로 처리', fn: function () {
       if (typeof bke_list_ !== 'function' || typeof bke_save_ !== 'function' || typeof bke_open_ !== 'function' || typeof bke_tick_ !== 'function' || typeof bke_tgButton_ !== 'function' || typeof bke_eumTarget_ !== 'function') return '받칠 서버 함수(BookkeepEum.js)가 이 판에 없음';

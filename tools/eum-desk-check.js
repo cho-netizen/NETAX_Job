@@ -36,7 +36,7 @@ const ctx = { console: { log() {}, error() {}, warn() {} }, Date: FD,
   SpreadsheetApp: { openById, flush: () => {} }, CalendarApp: { getCalendarById: () => cal, EventTransparency: { TRANSPARENT: 'TRANSPARENT' } },
   UrlFetchApp: { fetch: u => { throw new Error('바깥 호출 ' + String(u).slice(0, 60)); } }, DriveApp: any(), ScriptApp: any(), Session: any(), HtmlService: any(), ContentService: any(), GmailApp: any(), MailApp: any(), Logger: { log() {} }, Drive: any() };
 vm.createContext(ctx);
-for (const f of ['HolidayDates.js', 'Code.js', 'EumChat.js', 'EumWork.js', 'EumSign.js', 'EumAsk.js', 'EumDesk.js', 'EumDocs.js', 'Telegram.js']) { try { vm.runInContext(fs.readFileSync(path.join(G, f), 'utf8'), ctx, { filename: f }); } catch (e) { ok(false, f + ' 싣기: ' + e.message); } }
+for (const f of ['HolidayDates.js', 'Code.js', 'EumChat.js', 'EumWork.js', 'EumSign.js', 'EumAsk.js', 'EumDesk.js', 'EumDocs.js', 'EumReport.js', 'Telegram.js']) { try { vm.runInContext(fs.readFileSync(path.join(G, f), 'utf8'), ctx, { filename: f }); } catch (e) { ok(false, f + ' 싣기: ' + e.message); } }
 const J = x => JSON.stringify(x), run = c => vm.runInContext(c, ctx);
 // 바깥으로 나가는 것·사건 목록만 흉내
 let CASES = [], CLIENTS = [];

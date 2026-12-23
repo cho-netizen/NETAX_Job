@@ -30,7 +30,7 @@ const TARGETS = {
     // [2026-12-03] 고객 화면이 「여기까지 봤음」을 알림(eum_seen — 기기 줄 「읽음」 칸 한 칸만 씀, 잠그지 않음)
     'eumSeenMark_',
     // [2026-12-23 차례 4] 고객 화면 「받을 서류」·「내가 보낸 서류」(eum_docs — 읽기만)
-    'eumDocsPub_',
+    'eumDocsPub_', 'eumPubRep_', 'eumAdmRep_',
     // [2026-12-03 서버 여는 시간 ㉠] 텔레그램 봇 받는 길 — 짧은 명령(gs-light/Light.js light_tg_). 쓰기는 「지금 사건」 칸(tg_curSet_) 하나뿐
     'tg_parseCmd_', 'tg_runCmd_', 'tg_runOnCase_', 'tg_caseById_', 'tg_send_', 'tg_isOwner_', 'tg_filter_', 'tg_api_'],
   // 부가서비스 서버 — 폴더 보기·메모·보고서 모음·서식(템플릿) 화면의 조회(비밀값·저장이 필요 없는 것만, gs-extra/README.md)

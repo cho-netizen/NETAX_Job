@@ -1413,7 +1413,7 @@ const JOB_AI_TOOLS_ = [
       + 'client_sms{고객ID,message,caseId(선택: 이 문자가 걸린 사건 — 사건 처리일지에도 남음)}(고객ID는 list_clients로 확인; 보낸 문자는 상담 기록에 남고, 세무사님이 카드에서 글을 고쳐 보낼 수 있다) / '
       + 'case_update{id, 바꿀 항목들…}(작업관리 사건 필드: 상태·법정일·처리방향·처리대상·개요·사건개요(JSON 문자열) 등; 폴더ID·고객ID 등 연결정보는 못 바꿈) / '
       + 'memo_save{content}(메모 저장 창을 열어 사용자가 저장 위치를 고름) / blog_naver{content}·blog_google{content}(블로그 글 전문 — 공개 발행이므로 내용을 summary에 요약) / '
-      + 'eum_draft{pid, text}(이음챗 고객 대화방 입력칸에 네가 쓴 답 초안을 넣는다 — 보내기는 세무사님이 고쳐서 누르신다. 고객에게 바로 보내는 길은 없다. pid는 job_lookup kind=eumchat으로 먼저 본다) / '
+      + 'eum_draft{pid, text}(이음챗 고객 대화방 입력칸에 네가 쓴 답 초안을 넣는다 — 보내기는 세무사님이 고쳐서 누르신다. 고객에게 바로 보내는 길은 없다. pid는 job_lookup kind=eumchat으로 먼저 본다. 완성본 보고서를 고객 방으로 보내기(파일로·보기만)는 보고서 탭 「📤」 발행, 고객 화면 「받을 서류」에 올리기는 이음챗 「서류요청」 — screen_action{find}로 찾아 [실행] 카드로) / '
       + 'wehago_jnl{client, ym:"2026-01", day, lines:[{side:차변|대변, code, amt, memo}]}(위하고 일반전표입력에 직접 전표를 넣자고 제안 — 차변 합 = 대변 합일 때만, 한 번에 10줄까지, 위하고에 보이는 달이 ym과 다르면 넣지 않음, 세무사님 [실행]으로만) · wehago_send{client, sq:[일련번호…]}(위하고 통장 줄 전표전송을 제안 — 세무사님 [실행]으로만 보내고, 계정이 들어간 확정가능 줄만·한 번에 20줄까지) · wehago_acct{client, rows:[{sq, date, title, amt, code}]}(위하고 통장 미추천 줄에 상대계정을 넣자고 제안 — rows는 wehago action=acctPlan 결과 그대로에 code(계정 앞 세 자리, wehago action=account로 확인)만 정해 넣는다. 세무사님이 정해 주신 계정이나 acctPlan의 안(sug)만 쓰고 짐작으로 채우지 않는다. [실행]을 누르면 그 PC 위하고에서 한 줄씩 넣고 다시 조회해 확인하며, 전표전송은 하지 않는다. 지금은 쓰기 시험 거래처에서만 된다) / '
       + 'hometax_press{menu, button, what, fields(선택)}(홈택스에 남는 일 — 세금계산서·현금영수증 발급, 신고서 제출, 수임동의, 민원증명 발급 신청 등 다 등급 단추를 한 번 누르자고 제안. menu·button은 hometax find로 본 그대로, what은 무엇을 누가 얼마로 하는지 한두 문장. 세무사님 [실행]이 승인 표(10분·한 번)를 만들고 커넥터가 그 단추만 누른다. 결제·납부 단추는 제안하지 않는다) / '
       + 'wetax_press{url, button, what}(위택스에 남는 일 — 지방소득세 신고서 제출·위임자 등록·수임신청·문서 발급 등 다 등급 단추를 한 번 누르자고 제안. url·button은 wetax find·open으로 본 그대로. 세무사님 [실행]이 승인 표를 만들고 커넥터가 그 단추만 누른다. 납부·결제는 제안하지 않는다) / '
@@ -2253,7 +2253,7 @@ function dispatchClientAction0_(body) {
     return jsonResponse(tg_doPost_(body));
   }
   // [2026-11-30 이음챗] 고객 대화방(EumChat.js) — eum_otp~eum_file은 고객 화면(공개 화면 열쇠 + 휴대폰 확인·기기표), eum_admin은 세무사님 화면(로그인 표)
-  if (body.action === 'eum_otp' || body.action === 'eum_verify' || body.action === 'eum_read' || body.action === 'eum_seen' || body.action === 'eum_send' || body.action === 'eum_after' || body.action === 'eum_upload' || body.action === 'eum_file' || body.action === 'eum_sign_get' || body.action === 'eum_sign_put' || body.action === 'eum_sign_done' || body.action === 'eum_ask' || body.action === 'eum_ask_info' || body.action === 'eum_visit_pick' || body.action === 'eum_docs' || body.action === 'eum_deposit') { // [2026-12-23] eum_ask* = netax.kr 창구 「자문 의뢰」(EumAsk.js) · [2026-12-01] eum_sign_* = 서명 받기(EumSign.js)
+  if (body.action === 'eum_otp' || body.action === 'eum_verify' || body.action === 'eum_read' || body.action === 'eum_seen' || body.action === 'eum_send' || body.action === 'eum_after' || body.action === 'eum_upload' || body.action === 'eum_file' || body.action === 'eum_sign_get' || body.action === 'eum_sign_put' || body.action === 'eum_sign_done' || body.action === 'eum_ask' || body.action === 'eum_ask_info' || body.action === 'eum_visit_pick' || body.action === 'eum_page' || body.action === 'eum_docs' || body.action === 'eum_deposit') { // [2026-12-23] eum_ask* = netax.kr 창구 「자문 의뢰」(EumAsk.js) · [2026-12-01] eum_sign_* = 서명 받기(EumSign.js)
     return jsonResponse(eumApi_(body));
   }
   if (body.action === 'eum_admin') { // 공개 화면 열쇠로는 닿지 않는다(PUBLIC_ACTIONS_에 없음) — API_SECRET·로그인 표를 지난 호출만 여기까지 온다
@@ -2368,7 +2368,7 @@ function kakao_handleOpenBuilderSkill_(e, body) {
 //  netax.kr 예약: apply / my.netax.kr 고객 포털: login·get_checklist_status·upload_file·get_report_list·get_report_file(고객 비밀번호 검사)
 //  rpt.netax.kr 보고서 열람: report_access(보고서 비밀번호 검사) / desk.netax.kr: listAll(읽기)·편집 7개(DESK_EDIT_PASSWORD 검사)
 const PUBLIC_ACTIONS_ = ['apply', 'report_access', // [2026.11.30] 옛 고객창구 고객 입구 다섯(login·get_checklist_status·upload_file·get_report_list·get_report_file)은 걷음
-  'eum_otp', 'eum_verify', 'eum_read', 'eum_seen', 'eum_send', 'eum_after', 'eum_upload', 'eum_file', 'eum_sign_get', 'eum_sign_put', 'eum_sign_done', 'eum_ask', 'eum_ask_info', 'eum_visit_pick', 'eum_docs', 'eum_deposit', // [2026-12-23] eum_ask* = 창구 「자문 의뢰」(기기표 검사 뒤에만 — EumAsk.js) · [2026-11-30 이음챗] 고객 대화방(netax.kr/chat/) — 휴대폰 확인 숫자·기기표를 EumChat.js가 따로 검사한다 · [2026-12-03] eum_seen = 고객 화면의 「여기까지 봤음」(기기표 검사 뒤 기기 줄 한 칸만)
+  'eum_otp', 'eum_verify', 'eum_read', 'eum_seen', 'eum_send', 'eum_after', 'eum_upload', 'eum_file', 'eum_sign_get', 'eum_sign_put', 'eum_sign_done', 'eum_ask', 'eum_ask_info', 'eum_visit_pick', 'eum_docs', 'eum_page', 'eum_deposit', // [2026-12-23] eum_ask* = 창구 「자문 의뢰」(기기표 검사 뒤에만 — EumAsk.js) · [2026-11-30 이음챗] 고객 대화방(netax.kr/chat/) — 휴대폰 확인 숫자·기기표를 EumChat.js가 따로 검사한다 · [2026-12-03] eum_seen = 고객 화면의 「여기까지 봤음」(기기표 검사 뒤 기기 줄 한 칸만)
   'listAll', 'addFolder', 'deleteFolder', 'addLink', 'deleteLink', 'reorderFolders', 'reorderLinks', 'moveLink'];
 
 function doPost(e) {

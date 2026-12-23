@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-23 01:47 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-23 02:11 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -54290,6 +54290,10 @@ document.addEventListener('click', function(e){ var x = e.target.closest && e.ta
   /* 토스트 알림은 이 앱 공용의 toast()/showToast()(script.html)를 그대로 재사용하므로
      이 화면 전용 #nxToastHost/.nx-toast 스타일은 이식하지 않는다. */
 
+  /* [2026-12-23 창구 차례 5] 📤 발행 창 */
+  .rwpb-l{ font-weight:700; margin:12px 0 4px; } .rwpb-l:first-child{ margin-top:0; }
+  .rwpb-o{ display:flex; gap:8px; align-items:center; border:1px solid var(--line,#ddd); border-radius:8px; padding:7px 10px; margin:4px 0; cursor:pointer; }
+  .rwpb-o small{ color:var(--sub,#666); } .rwpb-nm{ font-size:17px; } .rwpb-n{ font-size:12.5px; color:var(--sub,#666); line-height:1.5; }
 </style>
 
 <div class="view" id="view-reportwriter">
@@ -54333,7 +54337,7 @@ document.addEventListener('click', function(e){ var x = e.target.closest && e.ta
   <input type="file" id="fileInput" accept=".md,.txt,.html,.htm" multiple style="display:none;">
   <button id="btnReloadFromDrive" class="iconbtn" title="드라이브에 저장된 최신 내용으로 다시 불러오기 (fileId로 연 문서일 때만 동작)">🔄</button>
   <button id="btnSaveToDrive" class="iconbtn" title="지금 이 내용을 드라이브 원본(.md, 사건의 보고서 폴더)에 바로 저장">💾</button>
-  <button id="btnPublish" class="iconbtn" title="지금 화면의 완성본(.html)을 사건 「보고서」 폴더에 만듭니다 — 고객에게는 이음챗 📎 파일 보내기로 보냅니다">📤</button>
+  <button id="btnPublish" class="iconbtn" title="완성본을 사건 「보고서」 폴더에 만들고, 고르신 분의 이음챗 방으로 보냅니다(파일로 · 보기만)">📤</button>
   <button id="btnLawRel" class="iconbtn" title="📑 관련법령 만들기 — 이 사건 검토서·보고서·세액계산·첨부에 쓰인 조문을 사건 기준일 판으로 모두 발췌해 내부보고서 폴더에 관련법령_사건명.md로 저장(토큰 0)">📑</button>
 
   <button id="btnMakeSlide" class="iconbtn" title="이 문서를 구글 슬라이드로도 만들기(파워포인트 다운로드 가능) — 자문보고서만 지원(시험 단계)">🖥</button>
@@ -56836,7 +56840,7 @@ async function saveToDrive(){
 document.getElementById('btnSaveToDrive').addEventListener('click', saveToDrive);
 
 // [2026.09] 발행 — 지금 화면에 렌더링된 완성본(.html)을 사건의 "보고서" 폴더에 만들거나 덮어쓴다.
-// [2026.11.30 옛 고객창구 걷음] 예전엔 그 폴더를 고객창구 보고서함이 보여 줬다. 이제 고객에게는 이음챗 📎 파일 보내기로 보낸다(발행 = 완성본 만들기). 검토서(내부문서)는 고객에게 나갈 일이 없으므로
+// [2026.11.30 옛 고객창구 걷음] 예전엔 그 폴더를 고객창구 보고서함이 보여 줬다. [2026-12-23 창구 차례 5] 이제 완성본을 만든 뒤 고르신 분의 이음챗 방으로 바로 보낸다(rwPublishWindow_). 검토서(내부문서)는 고객에게 나갈 일이 없으므로
 // 막는다. 아직 한 번도 저장 안 한 새 문서면 먼저 saveToDrive()로 "내부보고서"에 .md부터
 // 만들어(그래야 d.reportFolderId가 채워짐) 진행한다.
 async function publishToCustomer(){
@@ -56850,10 +56854,15 @@ async function publishToCustomer(){
     flashSaveState('이 문서는 발행 대상이 아닙니다');
     return;
   }
+  // [2026-12-23 창구 차례 5] 보기 문서(샘플)·다른 사건 문서가 고객에게 나가지 않게
+  const pc_ = rwGetSelectedCase_();
+  if (/^sample-/.test(String(d0.id)) || (d0.caseId && pc_ && d0.caseId !== pc_.id)) { showToast(/^sample-/.test(String(d0.id)) ? '보기 문서(샘플)는 보낼 수 없습니다. 위 「문서」에서 이 사건 문서를 고르세요.' : '다른 사건의 문서입니다. 위 「문서」에서 이 사건 문서를 고르세요.', 'warning'); return; }
   // [2026.10.09] 📤 아이콘 한 번에 확인 없이 고객 보고서함에 바로 올라갔다(본문이 아주 짧을 때만 물었음) — 고객에게 바로
   // 보이는 동작이라 문자 발송과 같은 기준으로 항상 한 번 확인한다.
   const rwAgain_ = !!d0.htmlFileId;
-  if (!(await nxConfirm_((rwAgain_ ? '이미 발행한 문서입니다. 지금 내용으로 완성본을 바꿀까요?(바꾸기 전 판은 보관합니다)' : '"' + (d0.name || '문서') + '"의 완성본을 만들까요?') + '\n\n사건 「보고서」 폴더에 .html로 저장됩니다. 고객에게는 이음챗 📎 파일 보내기로 보내십시오.'))) return;
+  // [2026-12-23 창구 차례 5] 확인 물음 대신 📤 발행 창 — 받는 분·방식(파일로 보냄/보기만)·기간·한 줄을 고르고 「○○ 님께 보내기」 한 번. 고객에게 안 보내고 완성본만 만들 수도 있다
+  const plan_ = await rwPublishWindow_(d0, rwAgain_);
+  if (!plan_) return;
   const btn = document.getElementById('btnPublish');
   if (btn) btn.disabled = true;
   try {
@@ -56887,12 +56896,90 @@ async function publishToCustomer(){
     if (data && data.error) throw new Error(data.error);
     if (data.id) d.htmlFileId = data.id;
     await persist();
-    flashSaveState('완성본을 만들었습니다 — 고객에게는 이음챗으로 보내세요');
+    if (!plan_.to.length) { flashSaveState('완성본을 만들었습니다(고객에게는 보내지 않음)'); return; }
+    await rwPublishSend_(d, plan_);
   } catch (err) {
     flashSaveState(err && err.message ? err.message : '발행 실패');
+    if (plan_.to.length) showToast('고객에게 보내지 못했습니다: ' + nxErrText_(err), 'error');
   } finally {
     updatePublishButton();
   }
+}
+// [2026-12-23 창구 차례 5] 📤 발행 창 — 계획서 2절 바. 돌려주는 값: null(그만둠) / { to: [{pid,name}], how, days, text, stamp, caseId } (to가 비면 완성본만)
+function rwPublishWindow_(d, again){
+  return new Promise(function(resolve){
+    const c = rwGetSelectedCase_(), caseId = (c && c.id) || '';
+    const old = document.getElementById('rwPubOverlay'); if (old) old.remove();
+    const ov = document.createElement('div'); ov.id = 'rwPubOverlay'; ov.className = 'modal-overlay'; ov.style.zIndex = '9998';
+    ov.innerHTML = '<div class="modal-panel" style="width:min(500px, 95vw);"><div class="modal-head"><span>📤 발행 — ' + escapeHtml(d.name || '문서') + '</span></div><div class="modal-body" style="max-height:78vh; overflow:auto;">' +
+      '<div class="rwpb-l">받는 분</div><div id="rwPbWho"><div class="rwpb-n">불러오는 중…</div></div>' +
+      '<div class="rwpb-l">보내는 방식</div>' +
+      '<label class="rwpb-o"><input type="radio" name="rwPbHow" value="file" checked><span><b>파일로 보냄</b><br><small>고객이 휴대폰에서 열어 보고 저장할 수 있습니다(PDF).</small></span></label>' +
+      '<label class="rwpb-o"><input type="radio" name="rwPbHow" value="view"><span><b>보기만</b><br><small>쪽 그림만 넘겨 봅니다. 저장·인쇄 단추가 없고 기한이 지나면 닫힙니다(화면 캡처는 막지 못합니다).</small></span></label>' +
+      '<div id="rwPbView" style="display:none; margin:2px 0 4px 26px;"><label style="display:inline-flex; gap:6px; align-items:center;">보는 기간 <input type="number" id="rwPbDays" min="1" max="365" value="30" style="width:70px;"> 일</label> <span id="rwPbUntil" class="rwpb-n"></span><br><label style="display:inline-flex; gap:6px; align-items:center; margin-top:6px;"><input type="checkbox" id="rwPbStamp" checked> 쪽마다 받는 분 이름·날짜 찍기</label></div>' +
+      '<div class="rwpb-l">함께 남길 한 줄</div><input type="text" id="rwPbText" maxlength="300" style="width:100%; box-sizing:border-box;" placeholder="비워 두셔도 됩니다">' +
+      '<div class="rwpb-n" style="margin-top:8px;">' + (again ? '이미 만든 완성본이 있어 지금 내용으로 바꿉니다(바꾸기 전 판은 보관). 같은 이름으로 다시 보내면 고객 화면에 「수정」으로 뜨고, 앞의 보기만 판은 닫힙니다.' : '사건 「보고서」 폴더에 완성본(.html)과 PDF가 함께 남습니다.') + '</div>' +
+      '<div style="display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; margin-top:12px;"><button type="button" class="save-btn" id="rwPbGo" disabled style="flex:1 1 100%; font-size:16px; padding:10px;">받는 분을 고르세요</button><button type="button" class="ghost-btn" id="rwPbOnly">보내지 않고 완성본만 만들기</button><button type="button" class="ghost-btn" id="rwPbNo">그만두기</button></div>' +
+      '</div></div>';
+    document.body.appendChild(ov);
+    const $ = function(id){ return ov.querySelector('#' + id); };
+    let done = false;
+    const finish = function(v){ if (done) return; done = true; document.removeEventListener('keydown', onKey, true); ov.remove(); resolve(v); };
+    const onKey = function(e){ if (e.key === 'Escape' && !document.getElementById('nxDialogOverlay')) { e.preventDefault(); e.stopPropagation(); finish(null); } };
+    document.addEventListener('keydown', onKey, true);
+    const how = function(){ return ov.querySelector('input[name=rwPbHow]:checked').value; };
+    const picked = function(){ return Array.from(ov.querySelectorAll('input[data-pid]:checked')).map(function(b){ return { pid: b.getAttribute('data-pid'), name: b.getAttribute('data-nm') }; }); };
+    const days = function(){ return Math.max(1, Math.min(365, Math.round(Number($('rwPbDays').value) || 30))); };
+    const sync = function(){
+      const p = picked(), v = how() === 'view', go = $('rwPbGo');
+      $('rwPbView').style.display = v ? '' : 'none';
+      const u = new Date(Date.now() + days() * 86400000); $('rwPbUntil').textContent = '— ' + (u.getMonth() + 1) + '월 ' + u.getDate() + '일까지';
+      go.disabled = !p.length; go.textContent = p.length ? p.map(function(x){ return x.name; }).join('·') + ' 님께 ' + (v ? '보기만으로 보내기' : '파일로 보내기') : '받는 분을 고르세요';
+    };
+    ov.addEventListener('change', sync); $('rwPbDays').addEventListener('input', sync);
+    const loadWho = function(){
+      const box = $('rwPbWho');
+      if (!caseId) { box.innerHTML = '<div class="rwpb-n">사건에 이어진 문서가 아니라 받는 분을 알 수 없습니다. 위 사건 칸에서 사건을 고른 뒤 다시 눌러 주세요.</div>'; sync(); return; }
+      callGas('eum_admin', { op: 'forCase', caseId: caseId }).then(function(r){
+        if (done) return; if (!r || r.error) throw new Error((r && r.error) || '받는 분을 읽지 못했습니다');
+        const rooms = r.rooms || [], absent = r.absent || [];
+        box.innerHTML = rooms.map(function(x, i){ return '<label class="rwpb-o"><input type="checkbox" data-pid="' + escapeHtml(x.pid) + '" data-nm="' + escapeHtml(x.name) + '"' + (rooms.length === 1 || x.role === '의뢰인' ? ' checked' : '') + '><span><b class="rwpb-nm">' + escapeHtml(x.name) + '</b> <small>' + escapeHtml(x.role || '') + (x.pre ? ' · 아직 안 들어오신 방' : '') + '</small></span></label>'; }).join('') +
+          absent.map(function(x){ return '<div class="rwpb-o"><span style="flex:1"><b class="rwpb-nm">' + escapeHtml(x.name) + '</b> <small>' + escapeHtml(x.role || '') + ' · 대화방이 없습니다</small></span><button type="button" class="ghost-btn sm" data-open="' + escapeHtml(x.clientId) + '" title="방을 열면 들어오시라는 안내 문자가 나갑니다">방 열기</button></div>'; }).join('') ||
+          '<div class="rwpb-n">이 사건에 이어진 고객이 없습니다. 고객관리에서 고객을 먼저 이어 주세요.</div>';
+        box.querySelectorAll('[data-open]').forEach(function(b){ b.addEventListener('click', function(){
+          b.disabled = true; b.textContent = '여는 중…';
+          callGas('eum_admin', { op: 'open', clientId: b.getAttribute('data-open') }).then(function(q){
+            if (q && q.needPhone) { showToast('고객관리에 휴대폰 번호가 없습니다. 이음챗 「방 열기」에서 번호를 적어 여세요.', 'warning'); b.disabled = false; b.textContent = '방 열기'; return; }
+            if (!q || !q.success) throw new Error((q && q.error) || '방을 열지 못했습니다'); loadWho();
+          }).catch(function(e){ b.disabled = false; b.textContent = '방 열기'; showToast(nxErrText_(e), 'error'); });
+        }); });
+        sync();
+      }).catch(function(e){ if (done) return; box.innerHTML = '<div class="rwpb-n">' + escapeHtml(nxErrText_(e)) + '</div>'; sync(); });
+    };
+    const val = function(to){ return { to: to, how: how(), days: days(), text: $('rwPbText').value.trim(), stamp: $('rwPbStamp').checked, caseId: caseId }; };
+    $('rwPbGo').addEventListener('click', function(){ const p = picked(); if (p.length) finish(val(p)); });
+    $('rwPbOnly').addEventListener('click', function(){ finish(val([])); });
+    $('rwPbNo').addEventListener('click', function(){ finish(null); });
+    loadWho(); sync();
+  });
+}
+// 완성본 PDF를 「보고서」 폴더에 만든 뒤 받는 분마다 보낸다 — 보기만은 받는 분 이름을 찍은 쪽 그림을 따로 올린다(eumchat.html nxViewSend_)
+async function rwPublishSend_(d, plan){
+  if (typeof html2canvas === 'undefined' || typeof window.jspdf === 'undefined') throw new Error('PDF 생성 라이브러리를 불러오지 못했습니다');
+  showToast('PDF 만드는 중…', 'info');
+  const shots = await rwPageShots_(), saved = await rwSavePdf_(rwPagesToPdf_(shots), d, 'PDF');
+  if (!saved || !saved.id) throw new Error('PDF를 「보고서」 폴더에 저장하지 못했습니다');
+  const name = String(d.driveBaseName_ || d.name || '문서').replace(/\.(md|html?|htm|pdf|docx?)$/i, '') + '.pdf', ok = [], bad = [];
+  for (const w of plan.to) {
+    const arg = { pid: w.pid, caseId: plan.caseId, name: name, rep: 1, text: plan.text, fileId: saved.id };
+    try {
+      if (plan.how === 'view') await nxViewSend_(Object.assign(arg, { days: plan.days, canvases: shots.map(function(p){ return p.canvas; }), stamp: plan.stamp ? w.name : '' }));
+      else { const r = await callGas('eum_admin', Object.assign({ op: 'reportSend', how: 'file' }, arg)); if (!r || !r.success) throw new Error((r && r.error) || '보내지 못했습니다'); }
+      ok.push(w.name);
+    } catch (e) { bad.push(w.name + ' 님(' + nxErrText_(e) + ')'); }
+  }
+  if (ok.length) { flashSaveState(ok.join('·') + ' 님께 보냈습니다'); showToast(ok.join('·') + ' 님께 「' + name + '」을(를) ' + (plan.how === 'view' ? '보기만으로 ' : '') + '보냈습니다.', 'success'); }
+  if (bad.length) { await nxDialog_({ title: '보내지 못한 분이 있습니다', message: bad.join('\n') + (ok.length ? '\n\n' + ok.join('·') + ' 님께는 보냈습니다.' : ''), buttons: [{ label: '확인', value: true, className: 'save-btn', primary: true }] }); }
 }
 function updatePublishButton(){
   const btn = document.getElementById('btnPublish');
@@ -56902,7 +56989,7 @@ function updatePublishButton(){
   btn.disabled = !canPublish;
   btn.style.opacity = canPublish ? '' : '0.4';
   btn.title = canPublish
-    ? '지금 화면의 완성본(.html)을 사건 「보고서」 폴더에 만듭니다 — 고객에게는 이음챗 📎 파일 보내기로 보냅니다'
+    ? '완성본을 사건 「보고서」 폴더에 만들고, 고르신 분의 이음챗 방으로 보냅니다(파일로 · 보기만)'
     : '검토서(내부문서)이거나 발행 대상이 아닌 문서입니다';
 }
 document.getElementById('btnPublish').addEventListener('click', () => { if (rwLeftMarksOk_('완성본 만들기')) publishToCustomer(); });
@@ -57234,32 +57321,51 @@ async function downloadAsPdf(){
     showToast('PDF 생성 라이브러리를 불러오지 못했습니다.', 'error');
     return;
   }
-  if (await rwFormPdf_('PDF')) return; // [2026-11-27] 규정서식(위임장 등)은 쪽마다 A4 한 장 그대로
-  // [2026-12-07] 세무사님 「고객에게 보내줄 보고서를 pdf로 출력했는데, 제대로 인쇄되지 않는다」 — 예전엔 미리보기 칸(#previewPane)을 그대로 찍었는데,
-  //  그 칸은 안에서 스크롤되는 상자라 그 순간 화면에 보이던 높이만 찍혔다(긴 보고서가 1절 중간에서 끊긴 한 장짜리 그림 → 1~2쪽 PDF).
-  //  → 인쇄용 PDF처럼 문서(#renderOut) 사본을 화면과 같은 폭으로 따로 떠서 처음부터 끝까지 찍고, 글줄이 걸치지 않는 자리에서 쪽을 나눈다(rwPdfPageCuts_).
-  //  모양은 화면 그대로(여백 없음) — 쪽 폭 가득.
-  const src = document.getElementById('renderOut');
-  if (!src) return;
+  if (!document.getElementById('renderOut')) return;
   showToast('PDF 만드는 중…', 'info');
+  try {
+    await rwSavePdf_(rwPagesToPdf_(await rwPageShots_()), getSelected(), 'PDF');
+  } catch (err) {
+    showToast('PDF 생성 실패: ' + nxErrText_(err), 'error');
+  }
+}
+// [2026-12-23 창구 차례 5] 지금 문서를 쪽 그림으로 — 「보기용 PDF」와 고객 「보기만」이 같은 그림을 쓴다. [{ canvas, mm(쪽 안 높이) }]
+//  규정·관청 서식(위임장 등)은 쪽마다 A4 한 장 그대로, 보고서는 아래처럼 글줄이 걸치지 않는 자리에서 나눈다.
+// [2026-12-07] 세무사님 「고객에게 보내줄 보고서를 pdf로 출력했는데, 제대로 인쇄되지 않는다」 — 예전엔 미리보기 칸(#previewPane)을 그대로 찍었는데,
+//  그 칸은 안에서 스크롤되는 상자라 그 순간 화면에 보이던 높이만 찍혔다(긴 보고서가 1절 중간에서 끊긴 한 장짜리 그림 → 1~2쪽 PDF).
+//  → 인쇄용 PDF처럼 문서(#renderOut) 사본을 화면과 같은 폭으로 따로 떠서 처음부터 끝까지 찍고, 글줄이 걸치지 않는 자리에서 쪽을 나눈다(rwPdfPageCuts_).
+//  모양은 화면 그대로(여백 없음) — 쪽 폭 가득.
+async function rwPageShots_(){
+  const src = document.getElementById('renderOut');
+  if (!src) throw new Error('미리보기를 찾지 못했습니다');
   const holder = document.createElement('div');
   holder.style.cssText = 'position:absolute; left:0; top:0; z-index:-1; pointer-events:none; background:#fff;';
-  const doc = src.cloneNode(true);
-  doc.removeAttribute('id');
-  doc.style.boxShadow = 'none'; doc.style.margin = '0'; doc.style.maxWidth = 'none';
-  doc.style.width = Math.max(320, Math.round(src.getBoundingClientRect().width)) + 'px';
-  holder.appendChild(doc);
   document.body.appendChild(holder);
-  try{
+  try {
     try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch (e) {}
-    const PW = 210, PH = 297;
+    const out = [], forms = src.classList.contains('doc-form') ? src.querySelectorAll('.nxf-page') : [];
+    if (forms.length) {
+      const wrap = document.createElement('div');
+      wrap.className = src.classList.contains('doc-sform') ? 'doc-form doc-sform sf-paper' : 'doc-form';
+      holder.appendChild(wrap);
+      for (let i = 0; i < forms.length; i++) {
+        const pg = forms[i].cloneNode(true);
+        pg.style.boxShadow = 'none'; pg.style.margin = '0'; pg.style.zoom = '';
+        wrap.innerHTML = ''; wrap.appendChild(pg);
+        out.push({ canvas: await rwPageCanvas_(pg), mm: 297 });
+      }
+      return out;
+    }
+    const doc = src.cloneNode(true);
+    doc.removeAttribute('id');
+    doc.style.boxShadow = 'none'; doc.style.margin = '0'; doc.style.maxWidth = 'none';
+    doc.style.width = Math.max(src.getBoundingClientRect().width ? 320 : 780, Math.round(src.getBoundingClientRect().width)) + 'px';
+    holder.appendChild(doc);
     const box = doc.getBoundingClientRect();
-    const pxPerMm = box.width / PW;
-    const cuts = rwPdfPageCuts_(doc, PH * pxPerMm);
+    const pxPerMm = box.width / 210;
+    const cuts = rwPdfPageCuts_(doc, 297 * pxPerMm);
     const canvas = await html2canvas(doc, { scale: 2, useCORS: true, backgroundColor: '#ffffff', windowHeight: Math.ceil(box.height) + 50, scrollY: -window.scrollY, scrollX: -window.scrollX });
     const sc = canvas.height / box.height;
-    const { jsPDF } = window.jspdf;
-    const pdf = new jsPDF('p', 'mm', 'a4');
     for (let i = 0; i < cuts.length - 1; i++) {
       const a = cuts[i], b = cuts[i + 1];
       const hPx = Math.max(1, Math.round((b - a) * sc));
@@ -57268,15 +57374,16 @@ async function downloadAsPdf(){
       const ctx = pc.getContext('2d');
       ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, pc.width, pc.height);
       ctx.drawImage(canvas, 0, Math.round(a * sc), canvas.width, hPx, 0, 0, canvas.width, hPx);
-      if (i > 0) pdf.addPage();
-      pdf.addImage(pc.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, PW, (b - a) / pxPerMm);
+      out.push({ canvas: pc, mm: (b - a) / pxPerMm });
     }
-    await rwSavePdf_(pdf, getSelected(), 'PDF');
-  }catch(err){
-    showToast('PDF 생성 실패: ' + nxErrText_(err), 'error');
-  }finally{
-    holder.remove();
-  }
+    return out;
+  } finally { holder.remove(); }
+}
+function rwPagesToPdf_(shots){
+  const { jsPDF } = window.jspdf;
+  const pdf = new jsPDF('p', 'mm', 'a4');
+  shots.forEach(function(p, i){ if (i) pdf.addPage(); pdf.addImage(p.canvas.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, 210, p.mm); });
+  return pdf;
 }
 
 // [2026.11.13] 만든 PDF를 어디에 두나 — 세무사님 "신고용 검토조서를 pdf로 다운로드하여 신고서에 첨부하려고 하는데 … 각 보고서의 용도에 맞게 내부보고서든
@@ -69718,6 +69825,59 @@ function bizAdjCalc(i) {
     Object.keys(out).forEach(function(key){ out[key].old = last[out[key].k] !== key; });
     return out;
   }
+  // [2026-12-23 창구 차례 5] 보낸 파일 아래 한 줄 — 「보기만」 기한과 고객이 열어 본 횟수(「이음챗_열람」, EumReport.js)
+  function ecMd_(t){ var x = new Date(t); return (x.getMonth() + 1) + '월 ' + x.getDate() + '일'; }
+  function ecOpenLine_(m){
+    return (m.files || []).map(function(f){
+      if (!f.view && !f.op && !f.rep) return '';
+      var v = f.view, a = v ? (v.off ? (v.why === 'new' ? '새 판이 있어 닫힘' : '보기 닫음 ' + ecMd_(v.off)) : v.until < Date.now() ? '기간 지남(' + ecMd_(v.until) + '까지였음)' : ecMd_(v.until) + '까지 보기만') : '';
+      var o = f.op ? '열어 봄 ' + f.op.n + '번 · 마지막 ' + ecMd_(f.op.z) + ' ' + ecHm_(f.op.z) : '아직 안 열어 봄';
+      return '<div class="ec-under" style="justify-content:flex-end"><span>' + ecEsc_((a ? a + ' · ' : '') + o) + '</span></div>';
+    }).join('');
+  }
+  function ecViewSet_(m, close){
+    var idx = -1; (m.files || []).forEach(function(f, i){ if (f.view && idx < 0) idx = i; }); if (idx < 0) return;
+    var pid = EC_.pid, nm = m.files[idx].name;
+    var go = close ? nxConfirm_('「' + nm + '」 보기를 지금 닫을까요?\n\n고객이 다시 누르면 「세무사가 보기를 닫은 보고서」라고 나옵니다. 「기간 늘리기」로 다시 여실 수 있습니다.', '보기 닫기').then(function(ok){ return ok ? { } : null; })
+      : nxPrompt_('오늘부터 며칠 동안 볼 수 있게 할까요?', '30').then(function(x){ var n = Math.round(Number(String(x == null ? '' : x).replace(/[^0-9]/g, ''))); if (x == null) return null; if (!n || n > 365){ showToast('1일부터 365일까지 숫자로 적어 주세요.', 'warning'); return null; } return { days: n }; });
+    go.then(function(b){ if (!b) return; return ecAdm_(close ? 'viewClose' : 'viewExtend', Object.assign({ pid: pid, id: m.id, idx: idx }, b)).then(function(r){ showToast(close ? '보기를 닫았습니다.' : ecMd_(r.until) + '까지 볼 수 있습니다.', 'success'); if (EC_.pid === pid) return ecLoadRoom_(pid, true); }); }).catch(function(e){ showToast(nxErrText_(e), 'error'); });
+  }
+  // 「보기만」 보내기 — 쪽 캔버스를 그림으로 바꿔 몇 장씩 올린 뒤 한 번에 보낸다(보고서 탭 📤 발행·📎 파일 보내기가 같이 씀).
+  //  stamp(받는 분 이름)가 있으면 쪽 가운데 비스듬히 옅게 「○○ 님 · 날짜 · 이음세무컨설팅」을 그림에 박는다(㉲)
+  async function nxViewSend_(o){
+    var W = 1400, ps = [], d = new Date(), day = d.getFullYear() + '.' + (d.getMonth() + 1) + '.' + d.getDate();
+    if (!o.canvases || !o.canvases.length) throw new Error('보낼 쪽이 없습니다');
+    if (o.canvases.length > 80) throw new Error('보기만은 80쪽까지 보낼 수 있습니다. 「파일로 보냄」으로 보내 주세요');
+    o.canvases.forEach(function(c){
+      var k = Math.min(1, W / c.width), x = document.createElement('canvas'); x.width = Math.round(c.width * k); x.height = Math.round(c.height * k);
+      var g = x.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, x.width, x.height); g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, x.width, x.height);
+      if (o.stamp){
+        g.save(); g.translate(x.width / 2, x.height / 2); g.rotate(-Math.PI / 7); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = 'rgba(13,27,61,0.13)';
+        g.font = '700 ' + Math.round(x.width / 24) + 'px "Noto Sans KR","Malgun Gothic",sans-serif'; g.fillText(o.stamp + ' 님 · ' + day + ' · 이음세무컨설팅', 0, 0); g.restore();
+      }
+      ps.push(x.toDataURL('image/jpeg', 0.85).split(',')[1]);
+    });
+    var base = { pid: o.pid, caseId: o.caseId || '', name: o.name, rep: o.rep ? 1 : 0 }, set = '', i = 0;
+    while (i < ps.length){
+      var part = [], size = 0, from = i;
+      while (i < ps.length && part.length < 12 && (!part.length || size + ps[i].length < 6e6)){ size += ps[i].length; part.push(ps[i++]); }
+      if (ps.length > 12) showToast('쪽 그림 올리는 중… ' + from + ' / ' + ps.length, 'info');
+      var r = await callGas('eum_admin', Object.assign({ op: 'reportPages', set: set, from: from, pages: part }, base)); if (!r || !r.success) throw new Error((r && r.error) || '쪽 그림을 올리지 못했습니다'); set = r.set;
+    }
+    var s = await callGas('eum_admin', Object.assign({ op: 'reportSend', how: 'view', set: set, n: ps.length, days: o.days, text: o.text || '', fileId: o.fileId || '' }, base));
+    if (!s || !s.success) throw new Error((s && s.error) || '보내지 못했습니다'); return s;
+  }
+  async function nxPdfCanvases_(bytes){
+    if (typeof pdfjsLib === 'undefined') throw new Error('PDF 그리기 도구를 불러오지 못했습니다');
+    var doc = await pdfjsLib.getDocument({ data: bytes.slice(), isEvalSupported: false }).promise, out = [];
+    if (doc.numPages > 80) throw new Error('보기만은 80쪽까지 보낼 수 있습니다(' + doc.numPages + '쪽)');
+    for (var i = 1; i <= doc.numPages; i++){
+      var pg = await doc.getPage(i), v1 = pg.getViewport({ scale: 1 }), v = pg.getViewport({ scale: 1400 / v1.width }), c = document.createElement('canvas'); c.width = Math.round(v.width); c.height = Math.round(v.height);
+      await pg.render({ canvasContext: c.getContext('2d'), viewport: v }).promise; out.push(c);
+    }
+    return out;
+  }
+  window.nxViewSend_ = nxViewSend_;
   function ecKind_(f){ var n = String(f.name || ''), m = String(f.mime || ''); return /^image\//.test(m) || /\.(jpe?g|png|gif|webp|heic|heif|bmp|tiff?)$/i.test(n) ? '사진' : (/pdf/.test(m) || /\.pdf$/i.test(n)) ? 'PDF' : '파일'; }
 
   function initEumChat(){
@@ -70161,7 +70321,7 @@ function bizAdjCalc(i) {
       var rcA = !m.sending ? ' data-mid="' + ecEsc_(m.id) + '"' : '', rcC = (EC_.sel && EC_.sel[m.id] ? ' rc-on' : '') + (m.hid ? ' hid' : '');
       var dd = ecDay_(m.at); if (dd !== day){ day = dd; html += '<div class="ec-day">' + dd + '</div>'; }
       if (m.who === 's'){ html += '<div class="ec-row s' + rcC + '"' + rcA + '>' + ck + '<div class="ec-bub">' + ecEsc_(m.text) + '</div></div>'; return; }
-      var files = (m.files || []).map(function(f, i){ var v = m.who === 't' ? vers[m.id + '#' + i] : null; return '<div class="ec-file' + (v && v.old ? ' old' : '') + '"><span class="k">' + ecKind_(f) + '</span><a data-fid="' + ecEsc_(f.fid) + '" title="열어 보기">' + ecEsc_(f.name) + '</a>' + (v && v.n > 1 ? '<span class="ver">수정 ' + (v.n - 1) + '</span>' : '') + '</div>' + (v && v.old ? '<div class="ec-oldnote">지난 판 — 아래에 새 판이 있습니다</div>' : ''); }).join('');
+      var files = (m.files || []).map(function(f, i){ var v = m.who === 't' ? vers[m.id + '#' + i] : null; return '<div class="ec-file' + (v && v.old ? ' old' : '') + '"><span class="k">' + ecKind_(f) + '</span>' + (f.fid ? '<a data-fid="' + ecEsc_(f.fid) + '" title="열어 보기">' + ecEsc_(f.name) + '</a>' : '<span>' + ecEsc_(f.name) + '</span>') + (f.view ? '<span class="ver">보기만</span>' : '') + (v && v.n > 1 ? '<span class="ver">수정 ' + (v.n - 1) + '</span>' : '') + '</div>' + (v && v.old ? '<div class="ec-oldnote">지난 판 — 아래에 새 판이 있습니다</div>' : ''); }).join('');
       var meta = m.fail ? '<span class="ec-meta" style="color:#c0392b;cursor:pointer" data-retry="' + ecEsc_(m.id) + '" title="누르면 다시 보냅니다">보내지 못했습니다 · 다시 보내기</span>'
         : m.who === 't' && !m.sending && m.read !== undefined ? '<span class="ec-meta rd">' + ecReadTxt_(m.read, rm.seenOld || rm.seen) + '<span>' + ecHm_(m.at) + '</span></span>' // [2026-12-03] 고객이 읽었나
         : '<span class="ec-meta"' + (m.sending ? ' style="opacity:.55" title="보내는 중"' : '') + '>' + ecHm_(m.at) + '</span>'; // [2026-12-01 최고 속도] 누르는 즉시 말풍선 — 서버 답이 오면 진하게
@@ -70171,7 +70331,9 @@ function bizAdjCalc(i) {
         var hold = (m.files || []).some(function(f){ return f.hold; }), nm = ecCaseName_(m.caseId);
         var note = (m.files || []).length ? (hold ? '받은 자리에 둠' : nm ? '「' + nm + '」 제출자료에 넣음' : '「1 상담사건/이음챗」에 받아 둠') : '';
         html += '<div class="ec-under"><button type="button" class="ec-chip' + (hold ? ' hold' : '') + '" data-tag="' + ecEsc_(m.id) + '" title="어느 사건의 글인지 바꾸기">' + ecEsc_(hold ? '어느 사건? 고르기' : nm || '사건 없음') + '</button>' + (note ? '<span>' + ecEsc_(note) + '</span>' : '') + '</div>';
-      } else if (m.mark === 'tg'){ html += '<div class="ec-under" style="justify-content:flex-end"><span>텔레그램 답장으로 보냄</span></div>'; }
+      }
+      if (m.who === 't' && !m.sending) html += ecOpenLine_(m); // [2026-12-23 창구 차례 5] 보기만 기한·고객이 열어 봄
+      if (m.who === 'c') { /* 위에서 그림 */ } else if (m.mark === 'tg'){ html += '<div class="ec-under" style="justify-content:flex-end"><span>텔레그램 답장으로 보냄</span></div>'; }
       else if (/^visit:/.test(m.mark || '')){ // [2026-12-23 차례 3] 보낸 방문 시간 — 지금 어디까지 왔나
         var vs = (d.desk || {}).visit, vv = vs && vs.id === m.mark.slice(6) ? vs : null;
         html += '<div class="ec-under" style="justify-content:flex-end"><span>' + ecEsc_(!vv ? '지난 방문 제안' : vv.state === '확정' ? '고객이 ' + ecSlotLab_(vv.slots[vv.pick].d, vv.slots[vv.pick].t) + '을 골랐음 — 확정' : vv.state === '고르는 중' ? '고객이 고르는 중 — ' + vv.slots.map(function(q){ return ecSlotLab_(q.d, q.t); }).join(' / ') : '방문 제안 — ' + vv.state) + '</span></div>';
@@ -70311,6 +70473,7 @@ function bizAdjCalc(i) {
     else if (m.who === 'c') items.push(m.hid ? ['unhide', '다시 보이기', '숨긴 고객 글을 내 화면에 다시 보입니다'] : ['hide', '숨김 — 내 화면에서만', '고객 화면엔 그대로 남습니다(넥스·처리일지에서도 빠짐)']);
     else if (ecRcSigned_(m)) items.push(['', '회수할 수 없음', '고객이 이미 서명한 요청입니다']);
     else items.push(['recall', '회수 — 고객 화면에서도 없앰', '읽었든 안 읽었든 흔적 없이 사라집니다' + (/^sign:/.test(m.mark || '') ? ' · 서명 요청도 거둡니다' : '') + ' (이미 나간 알림 문자는 되돌리지 못함)']);
+    if (m.who === 't' && (m.files || []).some(function(f){ return f.view; })){ items.push(['vext', '기간 늘리기', '「보기만」 보고서 — 오늘부터 며칠을 다시 정합니다(닫은 것도 다시 열림)']); if (m.files.some(function(f){ return f.view && !f.view.off; })) items.push(['vcls', '보기 닫기', '지금부터 고객이 열 수 없습니다']); }
     if (!m.fail) items.push(['sel', '여러 개 고르기', '이 글부터 골라 한 번에 정리합니다']);
     var box = document.createElement('div'); box.className = 'ec-ctx'; box.id = 'ecCtx';
     box.innerHTML = items.map(function(it){ return '<button type="button" data-k="' + it[0] + '"' + (it[0] ? '' : ' disabled') + '>' + ecEsc_(it[1]) + '<span class="sub">' + ecEsc_(it[2]) + '</span></button>'; }).join('');
@@ -70320,6 +70483,7 @@ function bizAdjCalc(i) {
       var k = b.getAttribute('data-k'); ecRcHide_();
       if (k === 'recall' || k === 'hide') ecRecallGo_([id]);
       else if (k === 'unhide') ecUnhide_([id]);
+      else if (k === 'vext' || k === 'vcls') ecViewSet_(m, k === 'vcls');
       else if (k === 'sel'){ EC_.sel = {}; EC_.sel[id] = 1; EC_.selPid = EC_.pid; ecDrawRoom_(); }
       else if (k === 'drop'){ EC_.pend[EC_.pid] = (EC_.pend[EC_.pid] || []).filter(function(z){ return z !== m; }); EC_.data.list = EC_.data.list.filter(function(z){ return z !== m; }); ecDrawRoom_(); }
     }); });
@@ -70708,7 +70872,8 @@ function bizAdjCalc(i) {
       var t = ecEl_('ecFsTray'), go = ecEl_('ecFsGo'); if (!t || !go) return;
       t.innerHTML = picked.length ? '<div class="ec-meta" style="margin:2px 0 4px">고른 파일 ' + picked.length + '개' + (picked.length >= PICK_MAX ? ' (한 번에 ' + PICK_MAX + '개까지)' : '') + '</div>' +
         picked.map(function(p, i){ return '<div class="ln"><span class="g" title="' + ecEsc_(p.name) + '">' + (p.kind === 'p' ? '💻 ' : '📄 ') + ecEsc_(p.name) + '</span><button type="button" class="ghost-btn sm" data-unpick="' + i + '" title="고른 것에서 뺍니다">빼기</button></div>'; }).join('') : '';
-      go.disabled = !picked.length; go.textContent = picked.length ? picked.length + '개 보내기' : '보내기';
+      go.disabled = !picked.length; go.textContent = picked.length ? picked.length + '개 ' + (viewOn() ? '보기만으로 ' : '') + '보내기' : '보내기';
+      ecEl_('ecFsView').style.display = picked.length && allPdf() ? '' : 'none';
       Array.prototype.forEach.call(t.querySelectorAll('[data-unpick]'), function(b){ b.addEventListener('click', function(){ picked.splice(+b.getAttribute('data-unpick'), 1); drawPicked(); syncMarks(); }); });
     };
     var syncMarks = function(){
@@ -70717,8 +70882,26 @@ function bizAdjCalc(i) {
     };
     var addPick = function(p){ if (picked.length >= PICK_MAX){ showToast('한 번에 ' + PICK_MAX + '개까지 보낼 수 있습니다 — 먼저 보내고 이어서 고르세요.', 'warning'); return false; } picked.push(p); return true; };
     var readB64 = function(f){ return new Promise(function(ok, no){ var rd = new FileReader(); rd.onload = function(){ ok(String(rd.result).split(',')[1] || ''); }; rd.onerror = function(){ no(new Error('「' + f.name + '」을 읽지 못했습니다.')); }; rd.readAsDataURL(f); }); };
+    // [2026-12-23 창구 차례 5 ㉬] PDF만 고르셨으면 「보기만」으로도 — 쪽 그림만 가고 원본은 안 나감. 문서마다 말풍선 하나
+    var allPdf = function(){ return picked.every(function(p){ return /\.pdf$/i.test(p.name); }); };
+    var viewOn = function(){ return picked.length > 0 && allPdf() && ecEl_('ecFsVw').checked; };
+    var sendView = function(list, days, stamp){
+      var pid = EC_.pid, who = d.room.name; ecCloseSheet_(); showToast('쪽 그림으로 바꾸는 중…', 'info');
+      (async function(){
+        for (var i = 0; i < list.length; i++){
+          var p = list[i], bytes = p.kind === 'p' ? new Uint8Array(await p.file.arrayBuffer()) : await window.nxFV.readBin({ id: p.id, name: p.name });
+          await nxViewSend_({ pid: pid, caseId: caseId, name: p.name, fileId: p.kind === 'd' ? p.id : '', days: days, stamp: stamp ? who : '', canvases: await nxPdfCanvases_(bytes) });
+          showToast('보기만으로 보냈습니다 — ' + p.name, 'success');
+        }
+      })().catch(function(e){ showToast('보내지 못했습니다: ' + nxErrText_(e), 'error'); }).then(function(){ if (EC_.pid === pid) ecLoadRoom_(pid, true); });
+    };
     var sendPicked = function(){
       if (!picked.length) return;
+      if (viewOn()){
+        var dn = Math.max(1, Math.min(365, Math.round(Number(ecEl_('ecFsDays').value) || 30))), st = ecEl_('ecFsStamp').checked, vl = picked.slice();
+        nxConfirm_(d.room.name + ' 님께 ' + vl.length + '개를 「보기만」으로 보낼까요?(' + dn + '일 동안)\n\n' + vl.map(function(p){ return '· ' + p.name; }).join('\n')).then(function(ok){ if (ok) sendView(vl, dn, st); });
+        return;
+      }
       var list = picked.slice(), names = list.map(function(p){ return p.name; });
       nxConfirm_(d.room.name + ' 님께 파일 ' + list.length + '개를 한 번에 보낼까요?\n\n' + names.map(function(n){ return '· ' + n; }).join('\n')).then(function(ok){
         if (!ok) return;
@@ -70761,10 +70944,11 @@ function bizAdjCalc(i) {
       }).catch(function(e){ var box = ecEl_('ecFsBox'); if (box) box.innerHTML = '<div class="ec-empty">' + ecEsc_(nxErrText_(e)) + '</div>'; });
     };
     ecSheet_('<h3>' + ecEsc_(d.room.name) + ' 님께 파일 보내기</h3><div class="row" style="margin-top:0"><button type="button" class="ghost-btn sm" id="ecFsPc">내 컴퓨터에서 고르기</button>' + starts.map(function(s, i){ return '<button type="button" class="ghost-btn sm" data-st="' + i + '">' + ecEsc_(s.name) + '</button>'; }).join('') + '</div><div class="ec-meta" style="margin:6px 0 2px; white-space:normal">여러 개를 눌러 고른 뒤 한 번에 보냅니다(한 번에 ' + PICK_MAX + '개까지).</div><input type="file" id="ecFsPick" multiple hidden><div id="ecFsBox"></div><div id="ecFsTray"></div>' +
+      '<div id="ecFsView" style="flex:none; display:none; margin-top:6px; font-size:13px;"><label style="display:flex; gap:6px; align-items:center;"><input type="checkbox" id="ecFsVw"> <span><b>보기만</b> — 쪽 그림만 보이고 저장·인쇄 단추가 없습니다</span></label><div id="ecFsVo" style="display:none; margin:4px 0 0 24px;"><label>보는 기간 <input type="number" id="ecFsDays" min="1" max="365" value="30" style="width:64px"> 일</label> <label style="margin-left:10px"><input type="checkbox" id="ecFsStamp" checked> 받는 분 이름 찍기</label></div></div>' +
       '<div class="row" style="flex:none"><button type="button" class="save-btn" id="ecFsGo" disabled>보내기</button><button type="button" class="ghost-btn sm" id="ecSheetClose">닫기</button></div>', 'files');
     Array.prototype.forEach.call(ecEl_('ecSheet').querySelectorAll('[data-st]'), function(b){ b.addEventListener('click', function(){ browse(starts[+b.getAttribute('data-st')]); }); });
     ecEl_('ecFsPc').addEventListener('click', function(){ ecEl_('ecFsPick').click(); });
-    ecEl_('ecFsGo').addEventListener('click', sendPicked);
+    ecEl_('ecFsGo').addEventListener('click', sendPicked); ecEl_('ecFsVw').addEventListener('change', function(){ ecEl_('ecFsVo').style.display = this.checked ? '' : 'none'; drawPicked(); });
     ecEl_('ecFsPick').addEventListener('change', function(){
       var fs = Array.prototype.slice.call(this.files || []), big = [];
       fs.forEach(function(f){ if (f.size > 10 * 1024 * 1024){ big.push(f.name); return; } addPick({ kind: 'p', file: f, name: f.name }); });
@@ -74516,7 +74700,7 @@ function bizAdjCalc(i) {
       <ul>
         <li><b>새 문서를 만들려면</b>: ① ＋를 누릅니다 → ② 문서 종류(검토서/자문보고서/신고보고서 등)를 고릅니다 → 사건이 선택돼 있으면 고객명 등이 자동으로 채워집니다.</li>
         <li><b>작성한 내용을 저장하려면</b>: 💾를 누릅니다.</li>
-        <li><b>고객에게 전달하려면</b>: 💾로 저장한 뒤 📤(발행)으로 완성본(.html)을 사건 「보고서」 폴더에 만들고, <b>이음챗</b>에서 그 고객 방을 열어 📎 파일 보내기로 보냅니다.</li>
+        <li><b>고객에게 전달하려면</b>(2026-12-23): 💾로 저장한 뒤 📤(발행)을 누르면 받는 분·방식·한 줄을 고르는 창이 뜹니다. 「○○ 님께 보내기」를 누르면 완성본(.html)과 PDF가 사건 「보고서」 폴더에 남고, 그분 이음챗 방으로 바로 갑니다.<ul><li><b>파일로 보냄</b>: 고객이 열어 보고 휴대폰에 저장할 수 있습니다.</li><li><b>보기만</b>: 쪽 그림만 넘겨 봅니다. 저장·인쇄 단추가 없고, 정하신 기간(처음 30일)이 지나면 닫힙니다. 화면 캡처는 막지 못해 쪽마다 받는 분 이름을 옅게 찍습니다.</li><li>고객은 「메뉴 › 받은 보고서」에서 다시 봅니다. 같은 이름으로 다시 보내면 「수정 1」로 뜨고 앞의 보기만 판은 닫힙니다.</li><li>이음챗 그 글 아래에 「열어 봄 3번 · 마지막 …」이 보이고, 글을 오른쪽 단추(휴대폰은 길게)로 누르면 「기간 늘리기」·「보기 닫기」가 나옵니다. 📎 파일 보내기에서도 PDF만 고르시면 「보기만」을 켤 수 있습니다.</li></ul></li>
         <li><b>자문보고서를 슬라이드(파워포인트)로도 만들려면</b> <i>(지금은 자문보고서만 가능, 시험 단계)</i>: ① 먼저 💾로 저장합니다 → ② 🖥 버튼을 누릅니다 → ③ 새로 뜨는 링크로 슬라이드를 확인합니다 → ④ 파워포인트로 받고 싶으면 그 슬라이드 화면에서 "파일 > 다운로드 > Microsoft PowerPoint"를 누릅니다.</li>
         <li><b>파일로 저장하려면</b>: ⬇을 누르고 DOC·HTML·보기용 PDF·인쇄용 PDF 중 고릅니다 — 원본 문서와 같은 사건 「보고서」 폴더에 「원본이름.확장자」로 저장됩니다(같은 이름이 있으면 새 내용으로 바뀜). HTML은 「보고서」 폴더에 두면 고객 발행본으로 읽혀, 📤 발행 또는 다른 폴더 고르기를 여쭙니다. 사건에 연결되지 않은 새 문서는 저장할 폴더를 고르게 합니다. 「종이 인쇄」는 브라우저 인쇄 창입니다(여기서 PDF로 저장하면 PC 폴더를 묻습니다 — 사건 폴더에 남기려면 「인쇄용 PDF」).</li>
         <li><b>수임계약서·위임장에 고객 서명을 받으려면</b>: ⬇ → 「✍ 이음챗으로 서명 받기」 — 차례는 아래 <a href="#help-esign">✍ 계약서·위임장 서명 받기</a>. 마주 앉은 자리라면 ⬇ → 「✍ 여기서 서명 받기」로 이 화면에 바로 받습니다.</li>
