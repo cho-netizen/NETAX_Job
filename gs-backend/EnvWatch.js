@@ -344,17 +344,12 @@ function envTechCheck_() {
   var sk = props.getProperty('SOLAPI_API_KEY'), ss = props.getProperty('SOLAPI_API_SECRET');
   if (!sk || !ss || !props.getProperty('SOLAPI_SENDER_PHONE')) out.push({ 수준: '경고', 항목: '문자 서비스(SOLAPI) 열쇠·발신번호 없음 — 예약 알림·마감 알림·고객 문자가 나가지 않음' });
   else {
-    try {
-      var sdate = new Date().toISOString(), ssalt = Utilities.getUuid();
-      var ssig = Utilities.computeHmacSha256Signature(sdate + ssalt, ss).map(function (b) { return ('0' + (b & 0xFF).toString(16)).slice(-2); }).join('');
-      var sr = UrlFetchApp.fetch('https://api.solapi.com/cash/v1/balance', { muteHttpExceptions: true, headers: { Authorization: 'HMAC-SHA256 apiKey=' + sk + ', date=' + sdate + ', salt=' + ssalt + ', signature=' + ssig } });
-      if (sr.getResponseCode() !== 200) out.push({ 수준: '경고', 항목: '문자 서비스(SOLAPI) 잔액 조회 응답 이상(' + sr.getResponseCode() + ') — 열쇠가 바뀌었거나 막혔을 수 있음(문자가 안 나갈 수 있음)' });
-      else {
-        var sj = {}; try { sj = JSON.parse(sr.getContentText() || '{}'); } catch (e) { sj = {}; }
-        var bal = Number(sj.balance || 0) + Number(sj.point || 0);
-        if (!isNaN(bal) && bal < 3000) out.push({ 수준: '경고', 항목: '문자 서비스(SOLAPI) 잔액 ' + bal + '원 — 곧 문자가 안 나감(충전 필요)' });
-      }
-    } catch (e) { out.push({ 수준: '주의', 항목: '문자 서비스(SOLAPI) 잔액 조회 실패: ' + String(e && e.message || e).slice(0, 80) }); }
+    // [2026.12.23 설정 탭 일소 — 세무사님 「권커푸배」] 잔액과 열쇠를 나눔: 열쇠 이상은 「문자 서비스(SOLAPI) 잔액 조회 …」(열쇠 줄이 알아봄),
+    //  잔액 부족은 「문자 잔액(솔라피) …」 따로(열쇠 줄은 정상). 잔액은 남은 날로 — 30일 안 주의·14일 안 경고(경고가 되면 텔레그램 한 번)
+    var sb = envSolapiBalance_(props);
+    if (sb.error) out.push({ 수준: '주의', 항목: '문자 서비스(SOLAPI) 잔액 조회 실패: ' + sb.error });
+    else if (!sb.ok) out.push({ 수준: '경고', 항목: '문자 서비스(SOLAPI) 잔액 조회 응답 이상(' + sb.code + ') — 열쇠가 바뀌었거나 막혔을 수 있음(문자가 안 나갈 수 있음)' });
+    else { var sv = envSmsBalanceView_(props); if (sv.수준 !== '정상') out.push({ 수준: sv.수준, 항목: sv.글 }); envSmsBalanceTell_(props, sv); }
   }
   // 환율(한국은행 ECOS): 열쇠가 없으면 견본 열쇠('sample', 자료 제한)로 조용히 돌던 것
   if (!props.getProperty('ECOS_API_KEY')) out.push({ 수준: '주의', 항목: '환율 열쇠(ECOS_API_KEY) 없음 — 견본 열쇠로 자료가 제한됨(조견표 환율 조회)' });
@@ -371,8 +366,87 @@ function envTechCheck_() {
   else if (nx && nx < Date.now() - 300 * 86400000) out.push({ 수준: '주의', 항목: '네이버 블로그 토큰이 오래됨 — 갱신 토큰도 만료됐을 수 있음(발행 실패 시 다시 로그인)' });
   // [2026.11.04 접근권한 계획서 권장안] 열쇠 목록 전체 — 없으면 주의, 만료 30일 전이면 경고, 이상 없으면 마지막 정상 시각 기록
   try { envKeyNightly_(props, out); } catch (e) { out.push({ 수준: '주의', 항목: '열쇠 목록 점검 실패: ' + String(e && e.message || e).slice(0, 80) }); }
+  try { envOutageMark_(props, out); } catch (e) {}
   return { items: out, models: models };
 }
+
+// [2026.12.23 설정 탭 일소] 솔라피 잔액 조회 하나(밤 감시·열쇠 표 「지금 다시 확인」이 같이 씀) — 조회만, 문자 안 보냄. 잔액은 날짜별로 남겨 하루 쓰는 양을 셈
+var SMS_BAL_HIST_PROP_ = 'SMS_BAL_HIST', SMS_BAL_WARNED_PROP_ = 'SMS_BAL_WARNED';
+function envSolapiBalance_(props) {
+  props = props || PropertiesService.getScriptProperties();
+  var sk = props.getProperty('SOLAPI_API_KEY'), ss = props.getProperty('SOLAPI_API_SECRET');
+  if (!sk || !ss) return { ok: false, code: 0, error: '열쇠 없음' };
+  try {
+    var sdate = new Date().toISOString(), ssalt = Utilities.getUuid();
+    var ssig = Utilities.computeHmacSha256Signature(sdate + ssalt, ss).map(function (b) { return ('0' + (b & 0xFF).toString(16)).slice(-2); }).join('');
+    var sr = UrlFetchApp.fetch('https://api.solapi.com/cash/v1/balance', { muteHttpExceptions: true, headers: { Authorization: 'HMAC-SHA256 apiKey=' + sk + ', date=' + sdate + ', salt=' + ssalt + ', signature=' + ssig } });
+    if (sr.getResponseCode() !== 200) return { ok: false, code: sr.getResponseCode() };
+    var sj = {}; try { sj = JSON.parse(sr.getContentText() || '{}'); } catch (e) { sj = {}; }
+    var bal = Number(sj.balance || 0) + Number(sj.point || 0);
+    if (isNaN(bal)) return { ok: false, code: 200, error: '잔액 글을 못 읽음' };
+    envSmsBalanceRecord_(props, bal);
+    return { ok: true, code: 200, bal: bal };
+  } catch (e) { return { ok: false, code: 0, error: String(e && e.message || e).slice(0, 80) }; }
+}
+function envSmsBalanceRecord_(props, bal) {
+  var h = {}; try { h = JSON.parse(props.getProperty(SMS_BAL_HIST_PROP_) || '{}') || {}; } catch (e) { h = {}; }
+  h[Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd')] = bal;
+  var ks = Object.keys(h).sort(); while (ks.length > 45) delete h[ks.shift()];
+  props.setProperty(SMS_BAL_HIST_PROP_, JSON.stringify(h));
+}
+// 남은 날 = 잔액 ÷ 하루 쓰는 양(지난 30일 동안 줄어든 몫의 합 ÷ 날수, 충전으로 늘어난 날은 빼고 셈). 쓰는 양을 아직 못 세면 3,000원 아래만 주의
+function envSmsBalanceView_(props) {
+  props = props || PropertiesService.getScriptProperties();
+  var h = {}; try { h = JSON.parse(props.getProperty(SMS_BAL_HIST_PROP_) || '{}') || {}; } catch (e) { h = {}; }
+  var ks = Object.keys(h).sort(); if (!ks.length) return { 수준: '정상', 글: '', 잔액: null };
+  var last = ks[ks.length - 1], bal = Number(h[last]), from = ks.filter(function (d) { return d >= Utilities.formatDate(new Date(Date.now() - 30 * 86400000), 'Asia/Seoul', 'yyyy-MM-dd'); });
+  var used = 0; for (var i = 1; i < from.length; i++) { var dd = Number(h[from[i - 1]]) - Number(h[from[i]]); if (dd > 0) used += dd; }
+  var span = from.length > 1 ? Math.max(1, Math.round((new Date(from[from.length - 1]) - new Date(from[0])) / 86400000)) : 0;
+  var daily = span >= 3 && used > 0 ? used / span : 0, left = daily ? Math.floor(bal / daily) : null;
+  var won = function (n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); };
+  var lv = left != null ? (left < 14 ? '경고' : left < 30 ? '주의' : '정상') : (bal < 3000 ? '주의' : '정상');
+  var txt = '문자 잔액(솔라피) ' + won(bal) + '원' + (left != null ? ' — 하루 약 ' + won(daily) + '원 쓰면 약 ' + left + '일분' : ' — 하루 쓰는 양은 아직 못 셈(사흘 넘게 쌓여야)') + (lv !== '정상' ? ' · 충전 필요' : '');
+  return { 수준: lv, 글: txt, 잔액: bal, 남은날: left, 기록일: last };
+}
+// 경고가 되면 텔레그램 한 번(정상·주의로 돌아오면 다시 셀 수 있게 지움)
+function envSmsBalanceTell_(props, sv) {
+  try {
+    if (sv.수준 !== '경고') { props.deleteProperty(SMS_BAL_WARNED_PROP_); return; }
+    if (props.getProperty(SMS_BAL_WARNED_PROP_)) return;
+    if (typeof tg_send_ === 'function') { var r = tg_send_('📱 ' + sv.글 + ' — 솔라피에서 충전해 주세요(예약·마감 알림·고객 문자가 이 잔액으로 나감).', { alert: true }); if (r && r.ok) props.setProperty(SMS_BAL_WARNED_PROP_, new Date().toISOString()); }
+  } catch (e) {}
+}
+// [2026.12.23 설정 탭 일소] 바깥 서버 장애(5xx·연결 끊김)가 사흘 넘게 이어지면 「일시」가 아니라 고장 — 경고로 올리고 「고장(n일째)」를 붙임(세는 몫에도 들어감)
+var ENV_OUTAGE_PROP_ = 'ENV_OUTAGE_SINCE', ENV_OUTAGE_RE_ = /응답 (5\d\d|없음)|Bad Gateway|Service Unavailable|timed? ?out|시간 초과/i;
+function envOutageMark_(props, out) {
+  var since = {}; try { since = JSON.parse(props.getProperty(ENV_OUTAGE_PROP_) || '{}') || {}; } catch (e) { since = {}; }
+  var today = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd'), seen = {};
+  out.forEach(function (x) {
+    if (!x || !ENV_OUTAGE_RE_.test(String(x.항목 || ''))) return;
+    var sig = String(x.항목).replace(/\d+/g, '#').replace(/\s+/g, '').slice(0, 40); seen[sig] = 1;
+    if (!since[sig]) since[sig] = today;
+    var days = Math.round((new Date(today) - new Date(since[sig])) / 86400000) + 1;
+    if (days >= 3) { x.수준 = '경고'; x.항목 = '고장(' + days + '일째) ' + x.항목; }
+  });
+  Object.keys(since).forEach(function (k) { if (!seen[k]) delete since[k]; });
+  props.setProperty(ENV_OUTAGE_PROP_, JSON.stringify(since));
+}
+// [2026.12.23 설정 탭 일소] 「답하실 것」 열쇠 알림 — 세무사님이 [확인]으로 지워도 그 열쇠가 정상이 될 때까지 사흘마다 다시 올림
+var KEY_TOLD_PROP_ = 'KEY_TOLD', KEY_BAD_SINCE_PROP_ = 'KEY_BAD_SINCE';
+function envKeyTell_(props, txt, key) {
+  try {
+    if (typeof awNoticeAdd_ !== 'function') return;
+    var list = typeof awNoticeList_ === 'function' ? awNoticeList_() : [], pre = '열쇠:' + key;
+    if (list.some(function (x) { return x && String(x.key || '').indexOf(pre) === 0; })) return; // 아직 화면에 있음
+    var told = {}; try { told = JSON.parse(props.getProperty(KEY_TOLD_PROP_) || '{}') || {}; } catch (e) { told = {}; }
+    if (told[key] && Date.now() - new Date(told[key]).getTime() < 3 * 86400000 - 3600000) return;
+    if (awNoticeAdd_('열쇠', txt, '', pre + ':' + Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyyMMdd'), false)) { told[key] = new Date().toISOString(); props.setProperty(KEY_TOLD_PROP_, JSON.stringify(told)); }
+  } catch (e) {}
+}
+function envKeyForget_(props, key) { // 정상이 되면 다시 알림·끊긴 날을 지움
+  [KEY_TOLD_PROP_, KEY_BAD_SINCE_PROP_].forEach(function (p) { try { var m = JSON.parse(props.getProperty(p) || '{}') || {}; Object.keys(m).forEach(function (k) { if (k === key || k.indexOf(key + ':') === 0) delete m[k]; }); props.setProperty(p, JSON.stringify(m)); } catch (e) {} });
+}
+
 
 // ---------- 4-2) 열쇠(접근권한) 관리 ----------
 // [2026.11.04] 세무사님 "권장안대로 하자"(총괄관리자\접근권한_관리_계획서_20261031.md, 요청 R2610111437)
@@ -391,8 +465,9 @@ var ENV_KEY_CATALOG_ = [
   { k: 'KAKAO_REST_API_KEY', use: '주소 2차 검색(카카오)', url: 'https://developers.kakao.com/console/app', bad: 'KAKAO_REST_API_KEY', opt: 1 },
   { k: 'ECOS_API_KEY', use: '환율 조회(한국은행)', url: 'https://ecos.bok.or.kr/api/', bad: 'ECOS_API_KEY' },
   { k: 'VISION_API_KEY', use: '사진 글자 읽기(구글 비전)', url: 'https://console.cloud.google.com/apis/credentials', bad: 'VISION_API_KEY', opt: 1 },
-  { k: 'SOLAPI_API_KEY', use: '문자 보내기(솔라피) 열쇠', url: 'https://console.solapi.com/credentials', bad: '문자 서비스\\(SOLAPI\\)' },
-  { k: 'SOLAPI_API_SECRET', use: '문자 보내기(솔라피) 비밀 열쇠', url: 'https://console.solapi.com/credentials', bad: '문자 서비스\\(SOLAPI\\)' },
+  // [2026.12.23] 잔액 부족은 열쇠 이상이 아님 — 「잔액 조회 응답 이상·실패」·「열쇠·발신번호 없음」만 이 열쇠의 이상(잔액은 표 아래 「문자 잔액」 줄)
+  { k: 'SOLAPI_API_KEY', use: '문자 보내기(솔라피) 열쇠', url: 'https://console.solapi.com/credentials', bad: '문자 서비스\\(SOLAPI\\) (잔액 조회 응답 이상|잔액 조회 실패|열쇠·발신번호 없음)', live: 'solapi' },
+  { k: 'SOLAPI_API_SECRET', use: '문자 보내기(솔라피) 비밀 열쇠', url: 'https://console.solapi.com/credentials', bad: '문자 서비스\\(SOLAPI\\) (잔액 조회 응답 이상|잔액 조회 실패|열쇠·발신번호 없음)', live: 'solapi' },
   { k: 'SOLAPI_SENDER_PHONE', use: '문자 발신번호', url: 'https://console.solapi.com/senderids', bad: '문자 서비스\\(SOLAPI\\) 열쇠·발신번호' },
   { k: 'TG_BOT_TOKEN', use: '텔레그램 알림 봇(세무사님 알림 — 없으면 문자)', url: 'https://t.me/BotFather', bad: '텔레그램 알림 봇', opt: 1, live: 'telegram' }, // [2026-11-29] Telegram.js
   { k: 'TG_EUM_TOKEN', use: '이음챗 봇(고객 글·고객 서류 알림 — 없으면 넥스 봇으로)', url: 'https://t.me/BotFather', bad: '이음챗 봇', opt: 1, live: 'telegram' }, // [2026-12-17] 고객 글과 넥스 글을 대화방으로 나눔
@@ -426,16 +501,27 @@ function envKeyLastOk_(props) {
 function envKeyNightly_(props, out) {
   var all = props.getProperties(), last = envKeyLastOk_(props), now = new Date().toISOString(), said = out.map(function (x) { return x.항목; }).join('\n');
   // [2026.11.12] 접근권한 계획서(10-31) "끊기거나 만료 30일 전이면 대시보드에 한 줄" — 세무사님 "모두 권장대로": 어젯밤 점검 카드 말고도 대시보드 「답하실 것」 자동 알림(열쇠)에 한 줄(같은 열쇠는 한 번만, 문자는 안 보냄)
-  var tell = function (txt, key) { try { if (typeof awNoticeAdd_ === 'function') awNoticeAdd_('열쇠', txt, '', '열쇠:' + key, false); } catch (e) {} };
+  // [2026.12.23 설정 탭 일소] 한 번 [확인]하면 끝나던 것 → 정상이 될 때까지 사흘마다 다시(envKeyTell_), 끊김도 올림
+  var tell = function (txt, key) { envKeyTell_(props, txt, key); };
+  var bad = {}; try { bad = JSON.parse(props.getProperty(KEY_BAD_SINCE_PROP_) || '{}') || {}; } catch (e) { bad = {}; }
+  var today_ = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
   ENV_KEY_CATALOG_.forEach(function (c) {
     var has = !!all[c.k], hit = c.bad && new RegExp(c.bad).test(said);
     if (!has && !c.opt && !hit && !c.sys) { var t1 = c.use + ' 열쇠(' + c.k + ') 없음 — 설정 › 시스템 관리 › 열쇠 관리에서 넣기'; out.push({ 수준: c.need ? '경고' : '주의', 항목: t1 }); tell(t1, c.k + ':없음'); }
     if (!has && c.sys && c.need) out.push({ 수준: '경고', 항목: c.use + '(' + c.k + ') 없음 — 개발자 확인 필요' });
     var ex = c.exp && Number(all[c.exp] || 0);
     if (has && ex && !c.guess && ex - Date.now() < 30 * 86400000) { var t2 = c.use + ' 열쇠(' + c.k + ') ' + (ex < Date.now() ? '만료됨' : '30일 안 만료(' + Utilities.formatDate(new Date(ex), 'Asia/Seoul', 'yyyy-MM-dd') + ')') + ' — 새 열쇠 넣기'; out.push({ 수준: '경고', 항목: t2 }); tell(t2, c.k + ':만료:' + Utilities.formatDate(new Date(ex), 'Asia/Seoul', 'yyyyMMdd')); }
+    var hitW = c.bad && out.some(function (x) { return x.수준 === '경고' && new RegExp(c.bad).test(x.항목); }); // 끊김(경고)일 때만 — 주의는 알림 안 올림
+    if (has && hitW && !c.sys) {
+      if (!bad[c.k]) bad[c.k] = today_;
+      var bd = Math.round((new Date(today_) - new Date(bad[c.k])) / 86400000) + 1;
+      tell(c.use + ' 열쇠(' + c.k + ') 끊김 ' + bd + '일째 — 설정 › 시스템 관리 › 열쇠 관리에서 바꾸거나 「지금 다시 확인」', c.k + ':끊김');
+    }
     if (has && !hit) last[c.k] = now;
+    if (has && !hitW && bad[c.k]) { delete bad[c.k]; envKeyForget_(props, c.k); }
   });
   props.setProperty('KEY_LAST_OK', JSON.stringify(last));
+  props.setProperty(KEY_BAD_SINCE_PROP_, JSON.stringify(bad));
 }
 
 // 화면 표 — 값은 끝 4자리만(시스템 전용은 「넣어짐」만)
@@ -449,16 +535,49 @@ function envKeyStatus_() {
   var props = PropertiesService.getScriptProperties(), all = props.getProperties(), last = envKeyLastOk_(props);
   var w = envWatchLast_(), items = (w && w.tech && w.tech.items) || [], at = (w && w.at) || '';
   var said = items.filter(function (x) { return x.수준 === '경고' || x.수준 === '주의'; });
+  var re = {}; try { re = JSON.parse(all.KEY_RECHECK_OK || '{}') || {}; } catch (e) { re = {}; }
+  var bad = {}; try { bad = JSON.parse(all[KEY_BAD_SINCE_PROP_] || '{}') || {}; } catch (e) { bad = {}; }
   var rows = ENV_KEY_CATALOG_.map(function (c) {
     var v = String(all[c.k] || ''), has = !!v, hit = null;
-    said.forEach(function (x) { if (!hit && c.bad && new RegExp(c.bad).test(x.항목)) hit = x; });
+    // [2026.12.23] 「지금 다시 확인」이 밤 감시 뒤에 통과했으면 그 밤 글은 이 열쇠에 안 셈
+    var fresh = !(re[c.k] && at && re[c.k] > at);
+    if (fresh) said.forEach(function (x) { if (!hit && c.bad && new RegExp(c.bad).test(x.항목)) hit = x; });
     var ex = c.exp && Number(all[c.exp] || 0), exTxt = '';
     if (ex) exTxt = Utilities.formatDate(new Date(c.guess ? ex + 300 * 86400000 : ex), 'Asia/Seoul', 'yyyy-MM-dd') + (c.guess ? ' (추정)' : '');
     var st = !has ? (c.opt ? '안 씀' : '없음') : hit ? (hit.수준 === '경고' ? '끊김' : '주의') : (last[c.k] ? '정상' : '확인 전');
     return { 이름: c.k, 쓰임: c.use, 넣어짐: has, 끝: has && !c.sys && !c.nos && v.length >= 8 ? v.slice(-4) : '', 마지막정상: last[c.k] || '', 만료: exTxt,
-      상태: st, 알림: hit ? envScrubKeys_(hit.항목, all) : '', 발급처: c.url || '', 바꾸기: !c.sys && !c.nos, 방법: c.how || (c.sys ? '시스템 전용 — 개발자가 넣음' : ''), 시스템전용: !!c.sys };
+      상태: st, 알림: hit ? envScrubKeys_(hit.항목, all) : '', 발급처: c.url || '', 바꾸기: !c.sys && !c.nos, 방법: c.how || (c.sys ? '시스템 전용 — 개발자가 넣음' : ''), 시스템전용: !!c.sys,
+      끊긴날수: (hit && bad[c.k]) ? Math.round((Date.now() - new Date(bad[c.k] + 'T00:00:00+09:00').getTime()) / 86400000) + 1 : 0, 다시확인: !!(c.live && has) };
   });
+  // 문자 잔액 줄 — 열쇠가 아니라 돈이라 따로(남은 날로 주의·부족)
+  var sv = envSmsBalanceView_(props);
+  if (sv.잔액 != null) rows.push({ 이름: 'SMS_BALANCE', 쓰임: '문자 잔액(솔라피)', 넣어짐: true, 잔액글: sv.글.replace(/^문자 잔액\(솔라피\) /, ''), 끝: '', 마지막정상: sv.기록일 || '', 만료: sv.남은날 != null ? '약 ' + sv.남은날 + '일분' : '',
+    상태: sv.수준 === '경고' ? '부족' : sv.수준 === '주의' ? '주의' : '정상', 알림: sv.수준 !== '정상' ? sv.글 : '', 발급처: 'https://console.solapi.com/', 바꾸기: false, 방법: '솔라피에서 충전', 시스템전용: false, 다시확인: true });
   return { success: true, rows: rows, manual: ENV_KEY_MANUAL_, 감시시각: at };
+}
+
+// [2026.12.23 설정 탭 일소 — 세무사님 「권커푸배」] 「지금 다시 확인」 — 넣어 둔 열쇠로 바로 시험 호출(조회만). 통과하면 마지막 정상·다시 확인 시각을 적고
+//  끊긴 날·다시 알림을 지움(밤 감시를 기다리지 않음). 값은 돌려주지 않는다.
+function envKeyRecheck_(body) {
+  var name = String(body && body.name || '');
+  var props = PropertiesService.getScriptProperties();
+  if (name === 'SMS_BALANCE') name = 'SOLAPI_API_KEY';
+  var c = ENV_KEY_CATALOG_.filter(function (x) { return x.k === name; })[0];
+  if (!c || !c.live) return { success: false, error: '이 열쇠는 바로 시험할 길이 없습니다 — 다음 밤 감시(새벽 4시)에서 확인합니다.' };
+  var val = props.getProperty(name); if (!val) return { success: false, error: '열쇠가 넣어져 있지 않습니다.' };
+  var r = null, ok = false, note = '';
+  if (c.live === 'anthropic') { r = envFetch_('https://api.anthropic.com/v1/models?limit=1', { headers: { 'x-api-key': val, 'anthropic-version': '2023-06-01' } }); ok = r.code === 200; }
+  else if (c.live === 'gemini') { r = envFetch_('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1&key=' + encodeURIComponent(val)); ok = r.code === 200; }
+  else if (c.live === 'telegram') { var tgm = typeof tg_api_ === 'function' ? tg_api_('getMe', {}, val) : { ok: false, code: 0 }; r = { code: tgm.ok ? 200 : (tgm.code || 0) }; ok = !!tgm.ok; }
+  else if (c.live === 'law') { r = envFetch_('https://www.law.go.kr/DRF/lawSearch.do?OC=' + encodeURIComponent(val) + '&target=eflaw&type=XML&display=1&query=' + encodeURIComponent('소득세법')); ok = r.code === 200 && /<law/.test(r.text); }
+  else if (c.live === 'gh') { r = envFetch_('https://api.github.com/user', { headers: { Authorization: 'Bearer ' + val, 'User-Agent': 'netax-job' } }); ok = r.code === 200; }
+  else if (c.live === 'solapi') { var sb = envSolapiBalance_(props); r = { code: sb.code }; ok = !!sb.ok; if (ok) { var sv = envSmsBalanceView_(props); note = sv.글; envSmsBalanceTell_(props, sv); } }
+  if (!ok) return { success: false, error: '시험 호출이 실패했습니다(응답 ' + (r && r.code) + ') — 열쇠를 바꿔 넣어 주세요.' };
+  var stamp = new Date().toISOString(), names = c.live === 'solapi' ? ['SOLAPI_API_KEY', 'SOLAPI_API_SECRET'] : [name];
+  var last = envKeyLastOk_(props), re = {}; try { re = JSON.parse(props.getProperty('KEY_RECHECK_OK') || '{}') || {}; } catch (e) { re = {}; }
+  names.forEach(function (n) { last[n] = stamp; re[n] = stamp; envKeyForget_(props, n); try { var q = typeof awNoticeList_ === 'function' ? awNoticeList_() : []; q.forEach(function (x) { if (x && String(x.key || '').indexOf('열쇠:' + n + ':끊김') === 0 && typeof awNoticeSeen_ === 'function') awNoticeSeen_({ id: x.id }); }); } catch (e) {} });
+  props.setProperty('KEY_LAST_OK', JSON.stringify(last)); props.setProperty('KEY_RECHECK_OK', JSON.stringify(re));
+  return { success: true, 시험: '시험 호출 통과' + (note ? ' — ' + note : '') };
 }
 
 // 넣기·바꾸기 — 목록에 있고 바꿀 수 있는 열쇠만. 값은 돌려주지 않는다. 바로 시험할 수 있는 열쇠는 시험하고, 실패하면 옛 값으로 되돌린다.
@@ -476,7 +595,7 @@ function envKeySet_(body) {
   else if (c.live === 'law') { r = envFetch_('https://www.law.go.kr/DRF/lawSearch.do?OC=' + encodeURIComponent(val) + '&target=eflaw&type=XML&display=1&query=' + encodeURIComponent('소득세법')); ok = r.code === 200 && /<law/.test(r.text); }
   if (!ok) return { success: false, error: '시험 호출이 실패해 넣지 않았습니다(응답 ' + (r && r.code) + ') — 이전 열쇠 그대로' + (old ? '' : '(없음)') };
   props.setProperty(name, val);
-  if (c.live) { var last = envKeyLastOk_(props); last[name] = new Date().toISOString(); props.setProperty('KEY_LAST_OK', JSON.stringify(last)); }
+  if (c.live) { var last = envKeyLastOk_(props); last[name] = new Date().toISOString(); props.setProperty('KEY_LAST_OK', JSON.stringify(last)); var re2 = {}; try { re2 = JSON.parse(props.getProperty('KEY_RECHECK_OK') || '{}') || {}; } catch (e) { re2 = {}; } re2[name] = last[name]; props.setProperty('KEY_RECHECK_OK', JSON.stringify(re2)); envKeyForget_(props, name); }
   return { success: true, 시험: c.live ? '시험 호출 통과' : '다음 밤 감시(새벽 4시)에서 확인' };
 }
 
@@ -648,7 +767,7 @@ function envWatchForReport_() {
   if (cc) head.push('🛰️ 새로 가능해진 기술 후보 ' + cc + '건(주간)');
   // [2026.10.31] 세무사님 "개선후보가 245건이라니 맞는 것인가?" → "권장안대로": 셈에는 고칠 거리만 — 그림 판독 진행 줄(진척 숫자)과
   //  바깥 서버 일시 장애(5xx 응답·연결 끊김, 다음 밤에 저절로 풀림)는 보여 주기만 하고 세지 않는다
-  var notWork = head.filter(function (h) { return /^👁 /.test(h) || (/^🔧 /.test(h) && /응답 (5\d\d|없음)|Bad Gateway|Service Unavailable|timed? ?out|시간 초과/i.test(h)); }).length;
+  var notWork = head.filter(function (h) { return /^👁 /.test(h) || (/^🔧 /.test(h) && /응답 (5\d\d|없음)|Bad Gateway|Service Unavailable|timed? ?out|시간 초과/i.test(h) && !/고장\(\d+일째\)/.test(h)); }).length; // [2026.12.23] 사흘 넘은 고장은 셈
   return { at: r.at, head: head, laws: r.laws, forms: r.forms, refs: r.refs, lawVision: r.lawVision, precedents: r.precedents, calendar: r.calendar, tech: r.tech, capabilities: r.capabilities,
     count: head.length - notWork };
 }

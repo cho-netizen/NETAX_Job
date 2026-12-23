@@ -1939,6 +1939,7 @@ function dispatchClientAction0_(body) {
   if (body.action === 'env_watch_get') return jsonResponse(envWatchLast_() || { empty: true });
   if (body.action === 'key_status') return jsonResponse(envKeyStatus_()); // [2026.11.04] 열쇠 관리 — 값은 끝 4자리만
   if (body.action === 'key_set') return jsonResponse(envKeySet_(body)); // 넣기·바꾸기(시험 호출 뒤 저장, 값은 돌려주지 않음)
+  if (body.action === 'key_recheck') return jsonResponse(envKeyRecheck_(body)); // [2026.12.23] 「지금 다시 확인」 — 넣어 둔 열쇠로 바로 시험(조회만)
   if (body.action === 'env_watch_ensure_trigger') return jsonResponse(envEnsureTrigger_()); // 새벽 4시 환경 감시 트리거 만들기
   if (body.action === 'registry_parse') return jsonResponse(registryParseFile_(body));
   if (body.action === 'shorts_list') return jsonResponse(shorts_list_()); // 「쇼츠」 탭(토큰 0)

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-23 13:11 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-23 13:47 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -20444,7 +20444,9 @@ function nxMdOpenWindow(title, src, opts){
     portions.forEach(function (p) {
       if (!(p.base > 0)) return;
       const start = addDaysStr_(shiftTaxDeadline_(p.deadline), 1);
-      const end = addDaysStr_(pay, pay >= '2026-07-01' ? -1 : 0);
+      // [2026.12.23 2027 개정] 법률 제22143호(2027.1.1. 시행) §47의4①1호 「…납부고지일의 전날(납부고지일 전에 납부한 경우에는 그 납부일)까지」 —
+      //  부칙 제5조① 시행 이후 법정납부기한이 도래하는 몫부터 다시 납부일까지 셈. 그 전 기한 몫은 제21212호대로(2026.7.1. 이후 납부 = 납부일의 전날까지).
+      const end = addDaysStr_(pay, (pay >= '2026-07-01' && shiftTaxDeadline_(p.deadline) < '2027-01-01') ? -1 : 0);
       if (!(end >= start)) { out.rows.push({ 몫: p.label, 세액: p.base, 기한: shiftTaxDeadline_(p.deadline), 일수: 0, 가산세: 0 }); return; }
       const segs = splitByHistory_(start, end, DAILY_FIXED_RATE_HISTORY_);
       const days = segs.reduce(function (s, g) { return s + g.days; }, 0);
@@ -20526,7 +20528,7 @@ function nxMdOpenWindow(title, src, opts){
     // 양도코리아 「④ 가산세 감면」 목록(12-16 실제 창): 3.법정신고기한 경과후 1개월이내(50%) · 7.1~3개월이내(30%) · 4.3~6개월이내(20%) · 6.예정신고기한내 무(과소)신고후 확정신고기한까지 · 5.감면없음
     const opt = rate <= 0 ? '5.감면없음' : /3호라목/.test(art) ? '6.예정신고기한내' : rate >= 0.5 ? '3.법정신고기한' : rate >= 0.3 ? '7.법정신고기한' : '4.법정신고기한';
     const optLabel = { '5.감면없음': '5.감면없음', '6.예정신고기한내': '6.예정신고기한내 무(과소)신고후 확정신고기한까지', '3.법정신고기한': '3.법정신고기한 경과후 1개월이내(50%)', '7.법정신고기한': '7.법정신고기한 경과후 1~3개월이내(30%)', '4.법정신고기한': '4.법정신고기한 경과후 3~6개월이내(20%)' }[opt];
-    return Object.assign(out, { 신고구분: isPre ? '예정기한후신고' : '확정기한후신고', 법정신고기한: isPre ? pre : fin, 경과구간: r.경과구간, 감면율: rate, 적용조문: art, 양코감면: opt, 양코감면_글: optLabel });
+    return Object.assign(out, { 신고구분: isPre ? '예정기한후신고' : '확정기한후신고', 법정신고기한: isPre ? pre : fin, 경과구간: r.경과구간, 감면율: rate, 적용조문: art, 양코감면: opt, 양코감면_글: optLabel, 양코감면_주의: rate >= 0.75 ? '2027 개정 1주일 이내 75%(§48②2호가목) — 양도코리아 목록(12-16 창)에 이 칸이 없어 50%로 골라짐. 양도코리아가 새 목록을 내면 그 칸으로, 아니면 가산세를 손으로 고칠 것' : undefined });
   };
   // [2026.10.20 N7] 주식등(§94①3호) 예정신고기한 — 양도일이 속하는 반기(2018.1.1. 이후 양도, 법률 제14389호 부칙 제8조) 또는 분기(그 전)의 말일부터 2개월(§105①2호)
   window.stockPrelimDeadlineJS = function (transferDate) {
@@ -26397,6 +26399,13 @@ function nxMdOpenWindow(title, src, opts){
     }
     if (!(months >= 0)) return { error: '법정신고기한이 지난 뒤 몇 개월인지(또는 법정신고기한과 신고일)가 필요합니다.' };
     let rate = computeAmendmentPenaltyReductionRate_(months, filingType, p.filingDate);
+    // [2026.12.23 2027 개정] 국세기본법 §48②2호가목(법률 제22143호, 2027.1.1. 시행 — 부칙 제6조: 시행 이후 기한 후 신고하는 분부터)
+    //  "법정신고기한이 지난 후 1주일 이내에 기한 후 신고를 한 경우: 100분의 75" — 기한 다음 날부터 7일째 날까지(국세기본법 §4 → 민법 §157)
+    let week75_ = false;
+    if (filingType === 'late_filing' && /^\d{4}-\d{2}-\d{2}$/.test(dl_) && /^\d{4}-\d{2}-\d{2}$/.test(fdt_) && fdt_ >= '2027-01-01' && fdt_ > dl_) {
+      const wk_ = new Date(Date.UTC(+dl_.slice(0, 4), +dl_.slice(5, 7) - 1, +dl_.slice(8, 10) + 7)).toISOString().slice(0, 10);
+      if (fdt_ <= wk_ && rate < 0.75) { rate = 0.75; week75_ = true; }
+    }
     // [2026.11.05 모의사건 246] 국세기본법 §48②3호 다목·라목 — 예정신고(중간신고)를 했으나 과소신고한 것을 확정신고기한까지 수정신고(다목, 1호 라~바목에도 불구하고)
     //  하거나, 예정신고를 안 했다가 확정신고기한까지 기한후신고(라목, 2호에도 불구하고)하면 50% 감면. 양도세 예정신고(양도 달 말일부터 2개월) 뒤 다음 해 5월 확정신고까지
     //  고치는 흔한 경우인데 전에는 1호·2호 단계(6개월 넘으면 30%·0%)로만 셌다. isPreliminaryReturn + finalReturnDeadline(또는 filedByFinalReturnDeadline)이면 단계 율과 50% 중 큰 쪽.
@@ -26412,7 +26421,7 @@ function nxMdOpenWindow(title, src, opts){
     const finalPenalty = originalPenaltyAmount - reductionAmount;
     return {
       // [2026.12.16] 50%가 §48②3호 다·라목에서 왔으면 그 조문으로 적음(라목은 「제2호에도 불구하고」 — 예정신고 무신고 뒤 확정신고기한까지 기한후신고)
-      적용조문: by3_ ? (filingType === 'revised' ? '국세기본법§48②3호다목(예정신고분 확정신고기한까지 수정신고 — 과소신고가산세만 해당)' : '국세기본법§48②3호라목(예정신고분 확정신고기한까지 기한후신고 — 무신고가산세만 해당, 제2호에도 불구하고)') : filingType === 'revised' ? '국세기본법§48②1호(수정신고 — 과소신고·초과환급신고가산세만 해당)' : '국세기본법§48②2호(기한후신고 — 무신고가산세만 해당)',
+      적용조문: week75_ ? '국세기본법§48②2호가목(2027.1.1. 이후 기한후신고 — 법정신고기한 지난 후 1주일 이내 75%)' : by3_ ? (filingType === 'revised' ? '국세기본법§48②3호다목(예정신고분 확정신고기한까지 수정신고 — 과소신고가산세만 해당)' : '국세기본법§48②3호라목(예정신고분 확정신고기한까지 기한후신고 — 무신고가산세만 해당, 제2호에도 불구하고)') : filingType === 'revised' ? '국세기본법§48②1호(수정신고 — 과소신고·초과환급신고가산세만 해당)' : '국세기본법§48②2호(기한후신고 — 무신고가산세만 해당)',
       경과개월수: months, 경과구간: months % 1 ? (Math.floor(months) + '개월 넘고 ' + Math.ceil(months) + '개월 이내') : (months + '개월'), 감면율: rate, 감면전가산세액: originalPenaltyAmount, 감면세액: reductionAmount, 최종가산세액: finalPenalty,
       그때법_안내: fdOld_ ? '그때 법(' + fdOld_ + ' 신고): ' + (filingType === 'revised' ? (fdOld_ < '2009-01-01' ? '수정신고 6개월 이내 50%만' : '수정신고 6개월 50%·1년 20%·2년 10%') + (fdOld_ < '2012-01-01' ? ' — 2011년까지는 납부불성실가산세(§47의4)도 감면 대상' : '') : (fdOld_ < '2011-01-01' ? '기한후신고 1개월 이내 50%만' : '기한후신고 1개월 50%·6개월 20%')) : undefined,
       예정신고_확정기한_안내: prelimNote_ || undefined,
@@ -34395,7 +34404,9 @@ function taxCalcDaysLate_(deadline, paidDateStr){
   let days = Math.round((paid.getTime() - deadline.getTime()) / 86400000);
   // [2026.10.19 조견표 2부-17] 국세기본법 §47의4①1호 — 법률 제21212호(2026.7.1. 시행)부터 "법정납부기한의 다음 날부터 납부일의 전날까지".
   //  그 전 판은 "납부일까지"(2020~2026.6.30.)·"자진납부일까지"(~2019). 2026.7.1. 이후 납부분은 하루 덜 셈.
-  if (days > 0 && String(paidDateStr) >= '2026-07-01') days -= 1;
+  //  [2026.12.23 2027 개정] 법률 제22143호 부칙 제5조① — 법정납부기한이 2027.1.1. 이후인 몫은 다시 「그 납부일까지」(하루 빼지 않음).
+  const dl_ = deadline.getFullYear() + '-' + String(deadline.getMonth() + 1).padStart(2, '0') + '-' + String(deadline.getDate()).padStart(2, '0');
+  if (days > 0 && String(paidDateStr) >= '2026-07-01' && dl_ < '2027-01-01') days -= 1;
   return days > 0 ? days : 0;
 }
 // [2026.10.20 J23] '예정신고 때 낸 세액' — 비우면 '' 그대로(엔진이 신고상태로 판단), 숫자면 숫자
@@ -35744,7 +35755,7 @@ function renderPropertyStandardPriceFieldsHtml_(idx){
     fields += need.needAcq ? '<div class="taxcalc-field"><label>개별공시지가(원/㎡, 취득시)</label><input type="number" data-field="landPricePerSqmAcquisition" value="' + (a.landPricePerSqmAcquisition || '') + '">' + taxCalcOfficialPriceLookupBtnHtml_('landPricePerSqmAcquisition', 'acquisitionDate') + '</div>' : '';
     fields += need.needTransfer ? '<div class="taxcalc-field"><label>개별공시지가(원/㎡, 양도시)</label><input type="number" data-field="landPricePerSqmTransfer" value="' + (a.landPricePerSqmTransfer || '') + '">' + taxCalcOfficialPriceLookupBtnHtml_('landPricePerSqmTransfer', 'transferDate') + '</div>' : '';
   }
-  return '<div class="taxcalc-asset-head" style="margin-top:8px;"><b>계약 안분용 기준시가(소득세법 시행령§166④)</b></div>' +
+  return '<div class="taxcalc-asset-head" style="margin-top:8px;"><b>계약 안분용 기준시가(소득세법 시행령§166④·⑥ — 공급계약일 현재)</b></div>' +
     '<div class="taxcalc-grid">' +
       '<div class="taxcalc-field"><span class="taxcalc-result-note">토지·건물 구분은 위 "자산구분"과 면적은 위 "면적"을 그대로 씁니다 — 여기선 기준시가 계산에 필요한 가격 정보만 입력하세요.</span></div>' +
       '<div class="taxcalc-field checkbox"><input type="checkbox" data-field="useDirectStandardPrice" id="useDirectStd-' + idx + '"' + (a.useDirectStandardPrice ? ' checked' : '') + '><label for="useDirectStd-' + idx + '">개별공시지가·건물기준시가 계산 없이 감정가액 등으로 직접 입력</label></div>' +
@@ -35839,6 +35850,9 @@ function renderContractCardHtml_(contract, kind, idx){
     '<div class="taxcalc-grid">' +
       '<div class="taxcalc-field"><label>계약 이름</label><input type="text" data-cfield="name" value="' + escapeHtml(contract.name || '').replace(/"/g, '&quot;') + '"></div>' +
       '<div class="taxcalc-field"><label>' + (kind === 'acquisition' ? '취득일' : '양도일') + '</label><input type="date" data-cfield="date" value="' + (contract.date || '') + '" min="1900-01-01" max="2099-12-31"><span class="taxcalc-field-help">이 계약에 속한 자산 전부에 같은 날짜가 반영됩니다</span></div>' +
+      // [2026.12.23 세무사님 결정 「권커푸배」 — 일괄양도 안분 기준시가 시점 = 공급계약일 현재(소득세법 시행령 §166⑥ → 부가가치세법 시행령 §64①1호)]
+      //  자산이 둘 이상인 계약만 — 적으면 아래 자산 카드 「공시지가 조회」가 이 날짜의 연도로 조회(비우면 취득일·양도일)
+      (contractTotalCount_(contract.id, kind) > 1 ? '<div class="taxcalc-field"><label>공급계약일(안분 기준시가 시점)</label><input type="date" data-cfield="allocContractDate" value="' + (contract.allocContractDate || '') + '" min="1900-01-01" max="2099-12-31"><span class="taxcalc-field-help">토지·건물 안분 기준시가는 계약일 현재(부가가치세법 시행령 §64①1호) — 비우면 ' + (kind === 'acquisition' ? '취득일' : '양도일') + '</span></div>' : '') +
       '<div class="taxcalc-field"><label>계약 전체 ' + priceLabel + '</label><div class="taxcalc-field-inline"><input type="number" data-cfield="totalPrice" placeholder="원" value="' + (contract.totalPrice || '') + '">' +
         '<button type="button" class="taxcalc-ai-btn" data-action="open-rpa-modal-contract" data-contract-id="' + contract.id + '" data-contract-kind="' + kind + '" title="특수관계인과 거래했다면 시가로 재계산">특수관계인 시가재계산</button></div></div>' +
       (kind === 'transfer' ?
@@ -49251,7 +49265,10 @@ function handleTaxCalcClick_(e){
     const dateField = btn.dataset.dateField;
     let stdrYear = '';
     if (targetField){
-      const dateVal = dateField ? (a[dateField] || '') : '';
+      // [2026.12.23] 안분 기준시가는 공급계약일 현재 — 그 자산이 속한 계약에 공급계약일을 적었으면 그 날짜로
+      const ctK_ = dateField === 'transferDate' ? 'transfer' : 'acquisition', ctId_ = a[contractFkKey_(ctK_)];
+      const ct_ = ctId_ ? contractList_(ctK_).find(function(c){ return c.id === ctId_; }) : null;
+      const dateVal = (ct_ && ct_.allocContractDate) || (dateField ? (a[dateField] || '') : '');
       stdrYear = dateVal.slice(0, 4);
       if (!/^\d{4}$/.test(stdrYear)){
         nxAlert_('개별공시지가는 매년 1.1. 기준으로 고시되어 연도가 필요합니다 — 먼저 이 자산의 ' + (dateField === 'transferDate' ? '양도일' : '취득일') + '을 입력하세요.');
@@ -64566,10 +64583,15 @@ function bvFloor_(n) { return n < 0 ? -Math.floor(-n) : Math.floor(n); }
 function bvDate_(s) { if (!s) return null; var m = String(s).match(/(\d{4})\D?(\d{1,2})\D?(\d{1,2})/); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; }
 function bvAddMonths_(d, k) { var x = new Date(d.getFullYear(), d.getMonth() + k, d.getDate()); if (x.getDate() !== d.getDate()) x = new Date(d.getFullYear(), d.getMonth() + k + 1, 0); return x; }
 function bvDays_(a, b) { return Math.round((b - a) / 86400000); }
+// [2026.12.23 2027 개정] 납부지연 날수 끝 — 국세기본법 §47의4①1호·§47의5①2호: 2026.6.30. 이전 납부는 「납부일까지」(종전), 2026.7.1. 이후 납부는
+//  「납부일의 전날까지」(법률 제21212호), 법정납부기한이 2027.1.1. 이후인 몫은 다시 「납부일까지」(법률 제22143호 부칙 제5조①). 하루 뺄지(1/0)
+function bvLateCut_(due, paid) { var ymd = function (d) { return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); }; return (ymd(paid) >= 20260701 && ymd(due) < 20270101) ? 1 : 0; }
 
 // 국세기본법 §48② 감면율 — 법정신고기한 뒤 언제 냈나(신고기한_가산세 지침 6단계)
 function bvReduceRate_(kind, due, filed) {
   if (!due || !filed || filed <= due) return 0;
+  // [2026.12.23 2027 개정] 2027.1.1. 이후 하는 기한후신고는 기한 지난 뒤 1주일 이내 75%(국세기본법 §48②2호가목, 법률 제22143호 부칙 제6조)
+  if (kind !== '수정' && filed >= new Date(2027, 0, 1) && filed <= new Date(due.getFullYear(), due.getMonth(), due.getDate() + 7)) return 0.75;
   var t = [[1, kind === '수정' ? 0.9 : 0.5], [3, kind === '수정' ? 0.75 : 0.3], [6, kind === '수정' ? 0.5 : 0.2]];
   if (kind === '수정') t = t.concat([[12, 0.3], [18, 0.2], [24, 0.1]]);
   for (var i = 0; i < t.length; i++) if (filed <= bvAddMonths_(due, t[i][0])) return t[i][1];
@@ -64594,7 +64616,7 @@ function bvKibon_(p) {
   }
   var unpaid = Math.max(0, bvNum_(p.미납세액)), pd = bvDate_(p.법정납부기한), paid = bvDate_(p.납부일 || p.신고일);
   if (unpaid > 0 && pd && paid && paid > pd) {
-    var days = bvDays_(pd, paid) - 1; // 법정납부기한 다음 날부터 납부일 전날까지
+    var days = bvDays_(pd, paid) - bvLateCut_(pd, paid); // 법정납부기한 다음 날부터 — 끝날은 bvLateCut_(2026.7.1.·2027.1.1. 개정)
     if (days > 0) {
       var lt = bvFloor_(unpaid * days * 22 / 100000);
       out.줄.push({ 칸: '(77)', 이름: '납부지연', 기준: unpaid, 일수: days, 율: '22/100,000(1일)', 금액: lt, 근거: '국세기본법 §47의4①1호, 시행령 §27의4①' });
@@ -67512,7 +67534,7 @@ function bizWhtCalc(i) {
   sum('A47', ['A48', 'A45', 'A46']);
   // 가산세 ⑧ — 국세기본법 §47의5①1·2호(3% + 1일 22/100,000, 둘 합해 미납세액의 10% 한도)·시행령 §27의4①
   var paid = bvDate_(P.납부일), lateDays = 0, gas = [];
-  if (due && paid && paid > due) lateDays = bvDays_(due, paid) - 1;
+  if (due && paid && paid > due) lateDays = bvDays_(due, paid) - bvLateCut_(due, paid); // [2026.12.23] 끝날 규칙 bvLateCut_(BizVat.js)
   if (paid && due && paid > due) {
     BW_SUMS_.forEach(function (k) {
       if (k === 'A90') return; var r = c[k], base = Math.max(0, r.소득세) + Math.max(0, r.농특); if (!base) return;
@@ -74038,13 +74060,15 @@ function bizAdjCalc(i) {
   var saKeys_ = { rows: [] };
   function saKeyHtml_(res){
     var rows = saKeys_.rows = (res && res.rows) || [];
-    var tone = { '끊김':'color:var(--danger,#b42318);font-weight:700', '주의':'color:var(--warn,#b54708);font-weight:700', '없음':'color:var(--danger,#b42318)', '정상':'color:var(--ok,#067647)' };
+    var tone = { '끊김':'color:var(--danger,#b42318);font-weight:700', '부족':'color:var(--danger,#b42318);font-weight:700', '주의':'color:var(--warn,#b54708);font-weight:700', '없음':'color:var(--danger,#b42318)', '정상':'color:var(--ok,#067647)' };
     var h = '<div style="overflow-x:auto"><table class="list-table" style="white-space:nowrap"><thead><tr><th>쓰임</th><th>넣어짐</th><th>마지막 정상</th><th>만료</th><th>상태</th><th></th></tr></thead><tbody>';
     rows.forEach(function(r, i){
-      var put = !r.넣어짐 ? '안 넣음' : (r.시스템전용 ? '넣어짐' : ('넣어짐 · 끝 ' + saEsc_(r.끝 || '')));
+      var put = r.잔액글 ? saEsc_(r.잔액글.split(' — ')[0]) : !r.넣어짐 ? '안 넣음' : (r.시스템전용 ? '넣어짐' : ('넣어짐 · 끝 ' + saEsc_(r.끝 || '')));
       var link = r.발급처 ? ' <a href="' + saEsc_(r.발급처) + '" target="_blank" rel="noopener">발급처</a>' : '';
-      var btn = r.바꾸기 ? '<button type="button" class="ghost-btn btn-sm" data-sa-act="kset" data-sa-k="' + i + '">' + (r.넣어짐 ? '바꾸기' : '넣기') + '</button>' : '';
-      h += '<tr title="' + saEsc_(r.알림 || r.방법 || '') + '"><td>' + saEsc_(r.쓰임 || r.이름) + '</td><td>' + put + '</td><td>' + saEsc_(String(r.마지막정상 || '').slice(0, 10) || '—') + '</td><td>' + saEsc_(r.만료 || '—') + '</td><td style="' + (tone[r.상태] || '') + '">' + saEsc_(r.상태 || '') + (r.알림 ? ' ▪ ' + saEsc_(r.알림) : '') + '</td><td>' + btn + link + '</td></tr>';
+      var btn = (r.바꾸기 ? '<button type="button" class="ghost-btn btn-sm" data-sa-act="kset" data-sa-k="' + i + '">' + (r.넣어짐 ? '바꾸기' : '넣기') + '</button>' : '')
+        + (r.다시확인 ? ' <button type="button" class="ghost-btn btn-sm" data-sa-act="krecheck" data-sa-k="' + i + '" title="넣어 둔 열쇠로 지금 시험해 봅니다(조회만) — 통과하면 끊김·알림이 바로 풀립니다">지금 다시 확인</button>' : '');
+      var st = (r.상태 || '') + (r.끊긴날수 ? ' ' + r.끊긴날수 + '일째' : '');
+      h += '<tr title="' + saEsc_(r.알림 || r.방법 || '') + '"><td>' + saEsc_(r.쓰임 || r.이름) + '</td><td>' + put + '</td><td>' + saEsc_(String(r.마지막정상 || '').slice(0, 10) || '—') + '</td><td>' + saEsc_(r.만료 || '—') + '</td><td style="' + (tone[r.상태] || '') + '">' + saEsc_(st) + (r.알림 ? ' ▪ ' + saEsc_(r.알림) : '') + '</td><td>' + btn + link + '</td></tr>';
     });
     ((res && res.manual) || []).forEach(function(m){ h += '<tr><td>' + saEsc_(m.use) + '</td><td colspan="5">' + saEsc_(m.how) + '</td></tr>'; });
     h += '</tbody></table></div><div class="sa-tools" style="margin-top:6px"><button type="button" class="ghost-btn" data-sa-act="kload">새로고침</button>' + (res && res.감시시각 ? '<span class="settings-tool-desc">밤 감시 ' + saEsc_(String(res.감시시각).slice(0, 16).replace('T', ' ')) + '</span>' : '') + '</div>';
@@ -74066,6 +74090,17 @@ function bizAdjCalc(i) {
         saKeyLoad_();
       }).catch(function(err){ if (typeof showToast === 'function') showToast('저장하지 않았습니다: ' + (err && err.message || err)); });
     });
+  }
+  // [2026.12.23 설정 탭 일소] 「지금 다시 확인」 — 밤 감시(새벽 4시)를 기다리지 않고 넣어 둔 열쇠로 바로 시험(조회만)
+  function saKeyRecheck_(i, b){
+    var r = saKeys_.rows[i]; if (!r) return;
+    if (b) { b.disabled = true; b.textContent = '확인 중…'; }
+    callGas('key_recheck', { name: r.이름 }).then(function(res){
+      if (typeof showToast === 'function') showToast(res && res.success ? ((r.쓰임 || r.이름) + ' — ' + (res.시험 || '통과')) : ('확인 실패: ' + (res && res.error || '응답 없음')));
+      if (typeof nxCacheDrop_ === 'function') { try { nxCacheDrop_('key_status'); } catch (e) {} }
+      var box = document.getElementById('saKeyBox');
+      callGas('key_status', {}).then(function(s){ if (box && s && s.success) box.innerHTML = saKeyHtml_(s); }).catch(function(){ saKeyLoad_(); });
+    }).catch(function(err){ if (typeof showToast === 'function') showToast('확인 실패: ' + (err && err.message || err)); if (b) { b.disabled = false; b.textContent = '지금 다시 확인'; } });
   }
   function saAuditBox_(){ return document.getElementById('saAuditBox'); }
   function saAuditSet_(html){ saAudit_.html = html; var b = saAuditBox_(); if (b) b.innerHTML = html; }
@@ -74237,6 +74272,7 @@ function bizAdjCalc(i) {
     if (act === 'newbm') { saNewBm_(); return; }
     if (act === 'kload') { saKeyLoad_(); return; }
     if (act === 'kset') { saKeySet_(Number(b.getAttribute('data-sa-k'))); return; }
+    if (act === 'krecheck') { saKeyRecheck_(Number(b.getAttribute('data-sa-k')), b); return; }
     if (act === 'arun' || act === 'aai' || act === 'apaid') { saAuditRun_(act); return; }
     if (act === 'aline') { e.preventDefault(); saLineView_(b.getAttribute('data-sa-file'), Number(b.getAttribute('data-sa-line') || 0), b.getAttribute('data-sa-find') || ''); return; }
     var row = b.closest('[data-sa-idx]');

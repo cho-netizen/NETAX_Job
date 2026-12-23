@@ -236,13 +236,15 @@
   var saKeys_ = { rows: [] };
   function saKeyHtml_(res){
     var rows = saKeys_.rows = (res && res.rows) || [];
-    var tone = { '끊김':'color:var(--danger,#b42318);font-weight:700', '주의':'color:var(--warn,#b54708);font-weight:700', '없음':'color:var(--danger,#b42318)', '정상':'color:var(--ok,#067647)' };
+    var tone = { '끊김':'color:var(--danger,#b42318);font-weight:700', '부족':'color:var(--danger,#b42318);font-weight:700', '주의':'color:var(--warn,#b54708);font-weight:700', '없음':'color:var(--danger,#b42318)', '정상':'color:var(--ok,#067647)' };
     var h = '<div style="overflow-x:auto"><table class="list-table" style="white-space:nowrap"><thead><tr><th>쓰임</th><th>넣어짐</th><th>마지막 정상</th><th>만료</th><th>상태</th><th></th></tr></thead><tbody>';
     rows.forEach(function(r, i){
-      var put = !r.넣어짐 ? '안 넣음' : (r.시스템전용 ? '넣어짐' : ('넣어짐 · 끝 ' + saEsc_(r.끝 || '')));
+      var put = r.잔액글 ? saEsc_(r.잔액글.split(' — ')[0]) : !r.넣어짐 ? '안 넣음' : (r.시스템전용 ? '넣어짐' : ('넣어짐 · 끝 ' + saEsc_(r.끝 || '')));
       var link = r.발급처 ? ' <a href="' + saEsc_(r.발급처) + '" target="_blank" rel="noopener">발급처</a>' : '';
-      var btn = r.바꾸기 ? '<button type="button" class="ghost-btn btn-sm" data-sa-act="kset" data-sa-k="' + i + '">' + (r.넣어짐 ? '바꾸기' : '넣기') + '</button>' : '';
-      h += '<tr title="' + saEsc_(r.알림 || r.방법 || '') + '"><td>' + saEsc_(r.쓰임 || r.이름) + '</td><td>' + put + '</td><td>' + saEsc_(String(r.마지막정상 || '').slice(0, 10) || '—') + '</td><td>' + saEsc_(r.만료 || '—') + '</td><td style="' + (tone[r.상태] || '') + '">' + saEsc_(r.상태 || '') + (r.알림 ? ' ▪ ' + saEsc_(r.알림) : '') + '</td><td>' + btn + link + '</td></tr>';
+      var btn = (r.바꾸기 ? '<button type="button" class="ghost-btn btn-sm" data-sa-act="kset" data-sa-k="' + i + '">' + (r.넣어짐 ? '바꾸기' : '넣기') + '</button>' : '')
+        + (r.다시확인 ? ' <button type="button" class="ghost-btn btn-sm" data-sa-act="krecheck" data-sa-k="' + i + '" title="넣어 둔 열쇠로 지금 시험해 봅니다(조회만) — 통과하면 끊김·알림이 바로 풀립니다">지금 다시 확인</button>' : '');
+      var st = (r.상태 || '') + (r.끊긴날수 ? ' ' + r.끊긴날수 + '일째' : '');
+      h += '<tr title="' + saEsc_(r.알림 || r.방법 || '') + '"><td>' + saEsc_(r.쓰임 || r.이름) + '</td><td>' + put + '</td><td>' + saEsc_(String(r.마지막정상 || '').slice(0, 10) || '—') + '</td><td>' + saEsc_(r.만료 || '—') + '</td><td style="' + (tone[r.상태] || '') + '">' + saEsc_(st) + (r.알림 ? ' ▪ ' + saEsc_(r.알림) : '') + '</td><td>' + btn + link + '</td></tr>';
     });
     ((res && res.manual) || []).forEach(function(m){ h += '<tr><td>' + saEsc_(m.use) + '</td><td colspan="5">' + saEsc_(m.how) + '</td></tr>'; });
     h += '</tbody></table></div><div class="sa-tools" style="margin-top:6px"><button type="button" class="ghost-btn" data-sa-act="kload">새로고침</button>' + (res && res.감시시각 ? '<span class="settings-tool-desc">밤 감시 ' + saEsc_(String(res.감시시각).slice(0, 16).replace('T', ' ')) + '</span>' : '') + '</div>';
@@ -264,6 +266,17 @@
         saKeyLoad_();
       }).catch(function(err){ if (typeof showToast === 'function') showToast('저장하지 않았습니다: ' + (err && err.message || err)); });
     });
+  }
+  // [2026.12.23 설정 탭 일소] 「지금 다시 확인」 — 밤 감시(새벽 4시)를 기다리지 않고 넣어 둔 열쇠로 바로 시험(조회만)
+  function saKeyRecheck_(i, b){
+    var r = saKeys_.rows[i]; if (!r) return;
+    if (b) { b.disabled = true; b.textContent = '확인 중…'; }
+    callGas('key_recheck', { name: r.이름 }).then(function(res){
+      if (typeof showToast === 'function') showToast(res && res.success ? ((r.쓰임 || r.이름) + ' — ' + (res.시험 || '통과')) : ('확인 실패: ' + (res && res.error || '응답 없음')));
+      if (typeof nxCacheDrop_ === 'function') { try { nxCacheDrop_('key_status'); } catch (e) {} }
+      var box = document.getElementById('saKeyBox');
+      callGas('key_status', {}).then(function(s){ if (box && s && s.success) box.innerHTML = saKeyHtml_(s); }).catch(function(){ saKeyLoad_(); });
+    }).catch(function(err){ if (typeof showToast === 'function') showToast('확인 실패: ' + (err && err.message || err)); if (b) { b.disabled = false; b.textContent = '지금 다시 확인'; } });
   }
   function saAuditBox_(){ return document.getElementById('saAuditBox'); }
   function saAuditSet_(html){ saAudit_.html = html; var b = saAuditBox_(); if (b) b.innerHTML = html; }
@@ -435,6 +448,7 @@
     if (act === 'newbm') { saNewBm_(); return; }
     if (act === 'kload') { saKeyLoad_(); return; }
     if (act === 'kset') { saKeySet_(Number(b.getAttribute('data-sa-k'))); return; }
+    if (act === 'krecheck') { saKeyRecheck_(Number(b.getAttribute('data-sa-k')), b); return; }
     if (act === 'arun' || act === 'aai' || act === 'apaid') { saAuditRun_(act); return; }
     if (act === 'aline') { e.preventDefault(); saLineView_(b.getAttribute('data-sa-file'), Number(b.getAttribute('data-sa-line') || 0), b.getAttribute('data-sa-find') || ''); return; }
     var row = b.closest('[data-sa-idx]');

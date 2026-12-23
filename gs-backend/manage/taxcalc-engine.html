@@ -992,7 +992,9 @@
     portions.forEach(function (p) {
       if (!(p.base > 0)) return;
       const start = addDaysStr_(shiftTaxDeadline_(p.deadline), 1);
-      const end = addDaysStr_(pay, pay >= '2026-07-01' ? -1 : 0);
+      // [2026.12.23 2027 개정] 법률 제22143호(2027.1.1. 시행) §47의4①1호 「…납부고지일의 전날(납부고지일 전에 납부한 경우에는 그 납부일)까지」 —
+      //  부칙 제5조① 시행 이후 법정납부기한이 도래하는 몫부터 다시 납부일까지 셈. 그 전 기한 몫은 제21212호대로(2026.7.1. 이후 납부 = 납부일의 전날까지).
+      const end = addDaysStr_(pay, (pay >= '2026-07-01' && shiftTaxDeadline_(p.deadline) < '2027-01-01') ? -1 : 0);
       if (!(end >= start)) { out.rows.push({ 몫: p.label, 세액: p.base, 기한: shiftTaxDeadline_(p.deadline), 일수: 0, 가산세: 0 }); return; }
       const segs = splitByHistory_(start, end, DAILY_FIXED_RATE_HISTORY_);
       const days = segs.reduce(function (s, g) { return s + g.days; }, 0);
@@ -1074,7 +1076,7 @@
     // 양도코리아 「④ 가산세 감면」 목록(12-16 실제 창): 3.법정신고기한 경과후 1개월이내(50%) · 7.1~3개월이내(30%) · 4.3~6개월이내(20%) · 6.예정신고기한내 무(과소)신고후 확정신고기한까지 · 5.감면없음
     const opt = rate <= 0 ? '5.감면없음' : /3호라목/.test(art) ? '6.예정신고기한내' : rate >= 0.5 ? '3.법정신고기한' : rate >= 0.3 ? '7.법정신고기한' : '4.법정신고기한';
     const optLabel = { '5.감면없음': '5.감면없음', '6.예정신고기한내': '6.예정신고기한내 무(과소)신고후 확정신고기한까지', '3.법정신고기한': '3.법정신고기한 경과후 1개월이내(50%)', '7.법정신고기한': '7.법정신고기한 경과후 1~3개월이내(30%)', '4.법정신고기한': '4.법정신고기한 경과후 3~6개월이내(20%)' }[opt];
-    return Object.assign(out, { 신고구분: isPre ? '예정기한후신고' : '확정기한후신고', 법정신고기한: isPre ? pre : fin, 경과구간: r.경과구간, 감면율: rate, 적용조문: art, 양코감면: opt, 양코감면_글: optLabel });
+    return Object.assign(out, { 신고구분: isPre ? '예정기한후신고' : '확정기한후신고', 법정신고기한: isPre ? pre : fin, 경과구간: r.경과구간, 감면율: rate, 적용조문: art, 양코감면: opt, 양코감면_글: optLabel, 양코감면_주의: rate >= 0.75 ? '2027 개정 1주일 이내 75%(§48②2호가목) — 양도코리아 목록(12-16 창)에 이 칸이 없어 50%로 골라짐. 양도코리아가 새 목록을 내면 그 칸으로, 아니면 가산세를 손으로 고칠 것' : undefined });
   };
   // [2026.10.20 N7] 주식등(§94①3호) 예정신고기한 — 양도일이 속하는 반기(2018.1.1. 이후 양도, 법률 제14389호 부칙 제8조) 또는 분기(그 전)의 말일부터 2개월(§105①2호)
   window.stockPrelimDeadlineJS = function (transferDate) {
@@ -6945,6 +6947,13 @@
     }
     if (!(months >= 0)) return { error: '법정신고기한이 지난 뒤 몇 개월인지(또는 법정신고기한과 신고일)가 필요합니다.' };
     let rate = computeAmendmentPenaltyReductionRate_(months, filingType, p.filingDate);
+    // [2026.12.23 2027 개정] 국세기본법 §48②2호가목(법률 제22143호, 2027.1.1. 시행 — 부칙 제6조: 시행 이후 기한 후 신고하는 분부터)
+    //  "법정신고기한이 지난 후 1주일 이내에 기한 후 신고를 한 경우: 100분의 75" — 기한 다음 날부터 7일째 날까지(국세기본법 §4 → 민법 §157)
+    let week75_ = false;
+    if (filingType === 'late_filing' && /^\d{4}-\d{2}-\d{2}$/.test(dl_) && /^\d{4}-\d{2}-\d{2}$/.test(fdt_) && fdt_ >= '2027-01-01' && fdt_ > dl_) {
+      const wk_ = new Date(Date.UTC(+dl_.slice(0, 4), +dl_.slice(5, 7) - 1, +dl_.slice(8, 10) + 7)).toISOString().slice(0, 10);
+      if (fdt_ <= wk_ && rate < 0.75) { rate = 0.75; week75_ = true; }
+    }
     // [2026.11.05 모의사건 246] 국세기본법 §48②3호 다목·라목 — 예정신고(중간신고)를 했으나 과소신고한 것을 확정신고기한까지 수정신고(다목, 1호 라~바목에도 불구하고)
     //  하거나, 예정신고를 안 했다가 확정신고기한까지 기한후신고(라목, 2호에도 불구하고)하면 50% 감면. 양도세 예정신고(양도 달 말일부터 2개월) 뒤 다음 해 5월 확정신고까지
     //  고치는 흔한 경우인데 전에는 1호·2호 단계(6개월 넘으면 30%·0%)로만 셌다. isPreliminaryReturn + finalReturnDeadline(또는 filedByFinalReturnDeadline)이면 단계 율과 50% 중 큰 쪽.
@@ -6960,7 +6969,7 @@
     const finalPenalty = originalPenaltyAmount - reductionAmount;
     return {
       // [2026.12.16] 50%가 §48②3호 다·라목에서 왔으면 그 조문으로 적음(라목은 「제2호에도 불구하고」 — 예정신고 무신고 뒤 확정신고기한까지 기한후신고)
-      적용조문: by3_ ? (filingType === 'revised' ? '국세기본법§48②3호다목(예정신고분 확정신고기한까지 수정신고 — 과소신고가산세만 해당)' : '국세기본법§48②3호라목(예정신고분 확정신고기한까지 기한후신고 — 무신고가산세만 해당, 제2호에도 불구하고)') : filingType === 'revised' ? '국세기본법§48②1호(수정신고 — 과소신고·초과환급신고가산세만 해당)' : '국세기본법§48②2호(기한후신고 — 무신고가산세만 해당)',
+      적용조문: week75_ ? '국세기본법§48②2호가목(2027.1.1. 이후 기한후신고 — 법정신고기한 지난 후 1주일 이내 75%)' : by3_ ? (filingType === 'revised' ? '국세기본법§48②3호다목(예정신고분 확정신고기한까지 수정신고 — 과소신고가산세만 해당)' : '국세기본법§48②3호라목(예정신고분 확정신고기한까지 기한후신고 — 무신고가산세만 해당, 제2호에도 불구하고)') : filingType === 'revised' ? '국세기본법§48②1호(수정신고 — 과소신고·초과환급신고가산세만 해당)' : '국세기본법§48②2호(기한후신고 — 무신고가산세만 해당)',
       경과개월수: months, 경과구간: months % 1 ? (Math.floor(months) + '개월 넘고 ' + Math.ceil(months) + '개월 이내') : (months + '개월'), 감면율: rate, 감면전가산세액: originalPenaltyAmount, 감면세액: reductionAmount, 최종가산세액: finalPenalty,
       그때법_안내: fdOld_ ? '그때 법(' + fdOld_ + ' 신고): ' + (filingType === 'revised' ? (fdOld_ < '2009-01-01' ? '수정신고 6개월 이내 50%만' : '수정신고 6개월 50%·1년 20%·2년 10%') + (fdOld_ < '2012-01-01' ? ' — 2011년까지는 납부불성실가산세(§47의4)도 감면 대상' : '') : (fdOld_ < '2011-01-01' ? '기한후신고 1개월 이내 50%만' : '기한후신고 1개월 50%·6개월 20%')) : undefined,
       예정신고_확정기한_안내: prelimNote_ || undefined,
