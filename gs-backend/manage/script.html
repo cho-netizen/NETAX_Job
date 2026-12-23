@@ -376,6 +376,7 @@
     if (coverChanged && typeof nxFontZoomApply_ === 'function') nxFontZoomApply_(); // 위에서 글자 크기를 정할 땐 커버 여부가 바뀌기 전이었다
     document.body.classList.toggle('nx-talk-exit', cover && nxTalkForced_() && !nxCoverNatural_()); // [2026.11.14] 「↩ 원래 화면으로」 단추
     if (coverChanged && typeof nxCoverOnEnter_ === 'function') try{ nxCoverOnEnter_(cover); }catch(e){}
+    try { nxCoverQrFix_(); } catch (e) {} // [2026-12-24] 커버화면 첫 화면 QR — 기종 이름이 늦게 와 워치로 밝혀지면 요약으로, 로그인 전 QR도 여기서
     if (coverChanged){ try{ document.dispatchEvent(new CustomEvent('nx-cover-change', { detail: cover })); }catch(e){} }
     if (changed){ try{ document.dispatchEvent(new CustomEvent('nx-layout-change', { detail: st })); }catch(e){} }
   }
@@ -1735,7 +1736,7 @@
     .observe(document.documentElement, { childList: true, subtree: true });
   nxMarkPlaceholders_();
   var VIEW_LABELS_ = {
-    ai: 'AI', dashboard: '오늘', consult: '상담 녹음', clientcard: '고객 카드', booking: '예약·상담', workmanage: '사건 목록', casehandling: '개요', ledger: '사실(장부)', lawsearch: '법령·서식', clientmanage: '고객',
+    ai: 'AI', dashboard: '오늘', coverqr: '전자명함 QR', consult: '상담 녹음', clientcard: '고객 카드', booking: '예약·상담', workmanage: '사건 목록', casehandling: '개요', ledger: '사실(장부)', lawsearch: '법령·서식', clientmanage: '고객',
     collections: '수금',
     docs: '서류', taxcalc: '계산', print: '세액인쇄', taxplan: '절세', reportwriter: '보고서',
     'memo-text': '메모', 'memo-hand': '메모(손글씨)', reporthub: '보고서들', settings: '설정', manual: '매뉴얼',
@@ -1986,8 +1987,9 @@
       enterApp._inited = true;
       initNav();
       tbCollapseInit_();
-      showView('dashboard');
-      if (typeof initDashboard === 'function') initDashboard();
+      if (nxTalkForced_() && nxCoverHome_() === 'coverqr') setTimeout(function(){ goToView_('ai'); }, 0); // 「넥스에게 말하기」 바로가기로 열면 QR 대신 말하기 화면
+      showView(nxTalkForced_() ? 'dashboard' : nxCoverHome_()); // [2026-12-24] 접는 폰 커버화면은 전자명함 QR부터(그때 오늘 화면은 펼 때 불러온다)
+      if (nxCoverHome_() === 'dashboard' && typeof initDashboard === 'function') initDashboard();
       setTimeout(nxOutboxResume_, 3000); // [2026.11.03] 보낼 함에 남은 것 다시 보내기
       setTimeout(nxPlaceOffer_, 2500); // [2026.10.22] 이어 보기 띠
       setTimeout(nxDeepLink_, 700); // [2026.11.30 미니앱] 봇 단추가 붙여 보낸 사건·화면으로
@@ -2244,6 +2246,7 @@
       if (!tok) return; // 로그인 전엔 서버를 부르지 않는다(10-14 장애)
       if (nxIsClaudePreview_()) return; // [2026.11.13] Claude 미리보기 창이 본 흔적은 남기지 않는다(11-14 기기 이름 대신 브라우저 표시로)
       var act = document.querySelector('.view.active'), view = act ? act.id.replace(/^view-/, '') : '';
+      if (view === 'coverqr') return; // [2026-12-24] QR 화면은 이어 볼 곳이 아니다(다른 기기에 「이어 열기」로 뜨지 않게)
       var caseId = ''; try { caseId = typeof nxScreenCaseIdOf_ === 'function' ? nxScreenCaseIdOf_(view) : ''; } catch (e) {}
       var conv = (typeof nxAiConv !== 'undefined' && nxAiConv && nxAiConv.id && (view === 'ai' || window.nxCover)) ? nxAiConv : null; // 넥스 대화 화면·말하기 모드일 때만 대화 이어 열기
       // [2026.11.13 5차 사] 보던 곳 저장은 job 서버 쓰기(5~9초, 저장 잠금)라 같은 곳이면 다시 보내지 않고, 다른 곳이어도 1분에 한 번만 — 화면을 옮길 때마다 붙잡던 것
@@ -2509,15 +2512,87 @@
     var root = document.getElementById('appRoot');
     if (cover && root && root.classList.contains('shown')){
       var cur = nxCoverActiveView_();
-      if (['dashboard', 'ai', 'consult', 'clientcard'].indexOf(cur) === -1) goToView_('dashboard');
+      nxCoverPrev_ = cur; // 펴면 돌아갈 화면
+      if (nxCoverHome_() === 'coverqr'){ if (!nxCoverBusy_()) goToView_('coverqr'); else if (['ai', 'consult', 'clientcard'].indexOf(cur) === -1) goToView_('coverqr'); }
+      else if (['dashboard', 'ai', 'consult', 'clientcard'].indexOf(cur) === -1) goToView_('dashboard');
     }
     nxCoverSync_();
   }
 
+  // [2026-12-24] 커버화면 첫 화면 = 전자명함 QR — 세무사님 「첫화면을 QR로 띄우면 되잖아」 / 「커버화면에서 요약이 필요있나?」 → 「권커푸배」.
+  //  접는 폰 커버화면에서만 요약 자리를 QR로 바꾼다. 워치·태블릿 팝업·「넥스에게 말하기」로 켠 태블릿·폰은 예전대로 요약.
+  //  QR 그림은 서버가 필요 없어 로그인을 기다리는 동안에도 보인다(로그인 창 위 — 비밀번호가 필요하면 위로 밀어 로그인 창으로).
+  var nxCoverPrev_ = '', nxCoverGateOff_ = false;
+  function nxCoverHome_(){
+    if (!window.nxCover || !nxCoverNatural_() || nxTabletPopup_()) return 'dashboard';
+    if (window.nxDeviceModel && /^SM-[RL]\d/i.test(window.nxDeviceModel)) return 'dashboard'; // 워치
+    if (Math.min(window.innerWidth, window.innerHeight) < 240) return 'dashboard';
+    return 'coverqr';
+  }
+  // 녹음·올리는 중, 넥스가 듣거나 일하거나 읽는 중이면 화면을 바꾸지 않는다
+  function nxCoverBusy_(){
+    try { if (typeof nxCm_ !== 'undefined' && /^(starting|rec|paused|up|wait)$/.test(nxCm_.st)) return true; } catch (e) {}
+    try { if (typeof nxAiTalk_ !== 'undefined' && nxAiTalk_.state !== 'idle') return true; } catch (e) {}
+    try { if (typeof nxAiLive_ !== 'undefined' && nxAiLive_.on) return true; } catch (e) {}
+    return false;
+  }
+  //  세무사님 「도구버튼속에 있던 QR3개를 여기로 모두 옮겨오면 되겠구나」 — 왼쪽으로 밀 때마다 전자명함 → 이음챗 → 홈페이지 → 다시 전자명함. 열 때는 늘 전자명함부터.
+  //  계좌 QR은 돈을 내실 고객에게만 보이는 것이라 여기 넣지 않는다(「QR 보기」 안에만).
+  var NX_CV_QRS_ = ['card', 'chat', 'home'], nxCoverQrI_ = 0;
+  function nxCoverQrItem_(i){ var k = NX_CV_QRS_[i % NX_CV_QRS_.length]; return NX_QR_.filter(function(x){ return x.k === k; })[0]; }
+  function nxCoverQrNextLabel_(){ var it = nxCoverQrItem_(nxCoverQrI_ + 1); return it ? '← ' + it.n : ''; }
+  function nxCoverQrGo_(i){
+    nxCoverQrI_ = i % NX_CV_QRS_.length;
+    nxCoverQrDraw_(document.getElementById('nxCoverQr')); nxCoverQrDraw_(document.querySelector('#nxCoverGateQr .q'));
+    if (window.nxCoverHints_) nxCoverHints_();
+  }
+  function nxCoverQrDraw_(host){
+    var it = nxCoverQrItem_(nxCoverQrI_); if (!host || !it || host.getAttribute('data-k') === it.k) return;
+    host.setAttribute('data-k', it.k); host.innerHTML = '<b class="nm"></b>'; host.firstChild.textContent = it.n;
+    var rows = it.q.split('/'), n = rows.length, u = 16, cv = document.createElement('canvas'), g;
+    cv.width = cv.height = (n + 2) * u; /* 둘레 여백은 흰 바탕이 맡는다 */ cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', it.n + ' QR');
+    g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = '#000';
+    for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) if (rows[y].charAt(x) === '1') g.fillRect((x + 1) * u, (y + 1) * u, u, u);
+    host.appendChild(cv);
+  }
+  function nxCoverQrFix_(){
+    var home = nxCoverHome_(), root = document.getElementById('appRoot'), shown = !!(root && root.classList.contains('shown')), cur = nxCoverActiveView_();
+    if (shown && cur === 'coverqr' && home !== 'coverqr'){ // 폰을 폈거나 워치로 밝혀짐 — 접기 전에 보던 화면으로
+      var to = nxCoverPrev_ && nxCoverPrev_ !== 'coverqr' && !window.nxCover ? nxCoverPrev_ : 'dashboard'; nxCoverPrev_ = '';
+      goToView_(to);
+    }
+    nxCoverQrDraw_(document.getElementById('nxCoverQr'));
+    var gate = document.getElementById('nxCoverGateQr'); if (!gate) return;
+    nxCoverQrDraw_(gate.querySelector('.q'));
+    gate.hidden = shown || nxCoverGateOff_ || home !== 'coverqr' || nxTalkForced_();
+  }
+  (function(){
+    // 폰을 접어 두었다가 다시 볼 때도 QR부터
+    document.addEventListener('visibilitychange', function(){
+      if (document.hidden) return;
+      var root = document.getElementById('appRoot');
+      if (!root || !root.classList.contains('shown') || nxTalkForced_() || nxCoverHome_() !== 'coverqr' || nxCoverBusy_()) return;
+      nxCoverQrGo_(0);
+      if (nxCoverActiveView_() !== 'coverqr'){ goToView_('coverqr'); nxCoverSync_(); }
+    });
+    // 로그인 창 위 QR — 위로 밀거나 아래 글자를 누르면 로그인 창
+    var gate = document.getElementById('nxCoverGateQr'); if (!gate) return;
+    var x0 = 0, y0 = null;
+    function off(){ nxCoverGateOff_ = true; gate.hidden = true; var i = document.getElementById('loginPw'); if (i) i.focus(); }
+    gate.addEventListener('touchstart', function(e){ x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+    gate.addEventListener('touchend', function(e){
+      if (y0 === null) return;
+      var up = y0 - e.changedTouches[0].clientY, left = x0 - e.changedTouches[0].clientX; y0 = null;
+      if (left > 60 && left > Math.abs(up)) nxCoverQrGo_(nxCoverQrI_ + 1); else if (up > 60) off();
+    }, { passive: true });
+    gate.querySelector('button').addEventListener('click', off);
+    nxCoverQrFix_();
+  })();
+
   // [2026.10.15] 커버화면 밀기(세무사님 제안) — 위로 밀면 요약 ↔ AI, AI 화면에서 왼쪽으로 밀면 음성 ↔ 문자(aichat.html).
   // 요약은 목록을 위아래로 넘기므로, 넘길 것이 남아 있으면 넘기기를 우선하고 끝(맨 위·맨 아래)에서 더 밀 때만 바꾼다.
   // AI 화면의 말하기 버튼은 누르고 있는 동안 듣는데, 누른 채 크게 밀면 말하기가 아니라 밀기로 본다(aichat.html 쪽에서 듣기 취소).
-  var nxCoverBackView_ = 'dashboard';
+  var nxCoverBackView_ = '';
   (function(){
     var sx = 0, sy = 0, st = 0, edgeTop = false, edgeBottom = false, on = false;
     function scroller_(el, root){
@@ -2551,9 +2626,9 @@
       // [세무사님 정정] 한 방향만 토글 — 위로 밀기: 요약 ↔ AI / 왼쪽으로 밀기(AI 화면): 음성 ↔ 문자.
       // 아래로 밀기: 상담 녹음 화면(consultmemo.html) — 거기서 위로 밀면 원래 화면으로. 오른쪽 밀기: 고객 카드.
       if (dy < -60 && Math.abs(dy) > Math.abs(dx) * 1.5){
-        if (view === 'consult'){ goToView_(nxCoverBackView_ || 'dashboard'); nxCoverSync_(); return; }
+        if (view === 'consult'){ goToView_(nxCoverBackView_ || nxCoverHome_()); nxCoverSync_(); return; }
         if (view !== 'ai' && !edgeBottom) return; // 요약은 넘길 목록이 남았으면 넘기기 우선
-        goToView_(view === 'ai' ? 'dashboard' : 'ai');
+        goToView_(view === 'ai' ? nxCoverHome_() : 'ai');
         nxCoverSync_();
       } else if (dy > 60 && Math.abs(dy) > Math.abs(dx) * 1.5 && view !== 'consult'){
         if (view !== 'ai' && !edgeTop) return; // 요약은 맨 위에서 더 끌어내릴 때만
@@ -2561,7 +2636,8 @@
         goToView_('consult');
         nxCoverSync_();
       } else if (dx < -60 && Math.abs(dx) > Math.abs(dy) * 1.5){
-        if (view === 'clientcard'){ goToView_(nxCoverBackView_ || 'dashboard'); nxCoverSync_(); return; } // 고객 카드에서 왼쪽 = 돌아가기
+        if (view === 'clientcard'){ goToView_(nxCoverBackView_ || nxCoverHome_()); nxCoverSync_(); return; } // 고객 카드에서 왼쪽 = 돌아가기
+        if (view === 'coverqr'){ nxCoverQrGo_(nxCoverQrI_ + 1); return; } // [2026-12-24] 다음 QR
         if (view === 'ai' && typeof nxAiTalkToggleMode_ === 'function') nxAiTalkToggleMode_();
       } else if (dx > 60 && Math.abs(dx) > Math.abs(dy) * 1.5 && view !== 'clientcard'){
         // 오른쪽으로 밀기: 고객 카드(clientcard.html) — 거기서 왼쪽으로 밀면 원래 화면으로
@@ -2654,6 +2730,7 @@
     // ---- G1 방향 표시 — 지금 화면에서 실제로 갈 수 있는 쪽만(아래 밀기 처리와 같은 표) ----
     var MOVES_ = {
       dashboard:  { up: '↑ 밀면 넥스 말하기', down: '↓ 밀면 상담 녹음', right: '고객 →' },
+      coverqr:    { up: '↑ 밀면 넥스 말하기', down: '↓ 밀면 상담 녹음', right: '고객 →', left: '← 다음 QR' }, // [2026-12-24] 전자명함·이음챗·홈페이지 QR
       ai:         { up: '↑ 밀면 요약', down: '↓ 밀면 상담 녹음', right: '고객 →', left: '← 소리/글' },
       consult:    { up: '↑ 밀면 돌아가기', right: '고객 →' },
       clientcard: { up: '↑ 밀면 넥스 말하기', down: '↓ 밀면 상담 녹음', left: '← 돌아가기' }
@@ -2662,9 +2739,11 @@
     window.nxCoverHints_ = function(){
       mount();
       var view = window.nxCover ? nxCoverActiveView_() : '';
+      if (view === 'coverqr' && shownView !== view && nxCoverQrI_){ nxCoverQrI_ = 0; nxCoverQrDraw_(document.getElementById('nxCoverQr')); } // 다른 화면에서 돌아오면 전자명함부터
       var m = MOVES_[view] || {};
-      Object.keys(hints).forEach(function(d){ var h = hints[d]; h.textContent = m[d] || ''; h.hidden = !m[d]; h.classList.remove('ready'); h.style.transform = ''; });
+      Object.keys(hints).forEach(function(d){ var h = hints[d]; h.textContent = (view === 'ai' && d === 'up' && nxCoverHome_() === 'coverqr') ? '↑ 밀면 QR' : (view === 'coverqr' && d === 'left') ? nxCoverQrNextLabel_() : (m[d] || ''); h.hidden = !m[d]; h.classList.remove('ready'); h.style.transform = ''; });
       shownView = view;
+      document.body.classList.toggle('nx-cv-qr', view === 'coverqr'); // 손님 앞이라 사건 이름 띠를 숨김(style.html)
     };
     function intro(){
       if (!window.nxCover) return;

@@ -1265,6 +1265,18 @@
   body.nx-talk-exit #nxTalkExitBtn{ display:block; position:fixed; top:6px; right:8px; z-index:70; border:none; border-radius:14px; background:var(--navy); color:var(--gold); font-size:13px; font-weight:700; padding:6px 12px; min-height:32px; cursor:pointer; box-shadow:0 1px 6px rgba(0,0,0,.25); }
   body.lay-cover #sideMenu, body.lay-cover #sideAI, body.lay-cover #globalHelpBtn, body.lay-cover #nxSuggestBtn{ display:none !important; }
   body.lay-cover #view-dashboard .card:not(.dash-cover){ display:none; }
+  /* [2026-12-24] 접는 폰 커버화면 첫 화면 — 전자명함 QR. 야간에도 흰 바탕·검정(뒤집히면 못 읽는 카메라가 있다). 방향 글자는 QR을 가리지 않게 위·아래 끝으로 */
+  #view-coverqr, #nxCoverGateQr{ background:#fff; }
+  #view-coverqr.active, #nxCoverGateQr:not([hidden]){ display:flex; align-items:center; justify-content:center; overflow:hidden; }
+  #nxCoverGateQr{ position:absolute; inset:0; z-index:2; }
+  #nxCoverQr canvas, #nxCoverGateQr canvas{ display:block; width:min(calc(100vw - 40px), calc(100vh - 60px)); height:auto; flex:none; image-rendering:pixelated; }
+  #nxCoverGateQr button{ position:absolute; bottom:6px; left:50%; transform:translateX(-50%); border:0; border-radius:10px; padding:2px 10px; font-size:12px; font-weight:700; color:#fff; background:rgba(13,27,61,.45); }
+  body.lay-cover.nx-cv-qr #centerWork > #view-coverqr{ top:0; padding:0; }
+  body.lay-cover.nx-cv-qr #nxCoverBand{ display:none; }
+  body.lay-cover.nx-cv-qr .nx-cv-hint.down{ top:6px; }
+  body.lay-cover.nx-cv-qr .nx-cv-hint.right, body.lay-cover.nx-cv-qr .nx-cv-hint.left{ top:calc(100% - 17px); }
+  #nxCoverQr .nm, #nxCoverGateQr .nm{ position:absolute; left:8px; top:6px; font-size:13px; line-height:20px; color:#0D1B3D; }
+  body.lay-cover.nx-cv-qr.nx-cv-intro .nx-cv-hint{ font-size:12px; }
   body.lay-cover #view-dashboard .view-head{ padding:8px 10px 4px; }
   body.lay-cover #view-dashboard .view-head h2{ font-size:17px; }
   body.lay-cover #view-dashboard .view-body{ padding:0 8px 8px; }
@@ -1294,9 +1306,9 @@
      · 가운데 화면 위에 뜨는 창(서류 보기·PDF 관리·메모 저장·금융거래·영수증 문자 등)은 .view 밖이라 안 뒤집혀 새하얗게 떴다 → 가림막은 두고 그 안 창만 뒤집는다.
        가림막 표시(nx-dark-veil)·흰 조각 표시(nx-dark-inv)는 script.html nxDarkMark_가 붙인다(새 창이 생겨도 저절로).
      · body에 붙는 가림막을 통째로 뒤집으면 어두운 가림이 밝은 막이 됐다 → 가림막은 두고 그 안만. 뒤집힌 창 안 사진·미리보기는 다시 뒤집어 제 모습으로. */
-  html.nx-dark #centerWork > .view:not(#view-ai):not(#view-consult):not(#view-clientcard){ filter:invert(1) hue-rotate(180deg); background:var(--bg); }
-  html.nx-dark #centerWork > .view:not(#view-ai):not(#view-consult):not(#view-clientcard) :is(img, video, iframe, canvas, .pf-page, #renderOut){ filter:invert(1) hue-rotate(180deg); }
-  html.nx-dark #centerWork > .view:not(#view-ai):not(#view-consult):not(#view-clientcard) :is(.pf-page, #renderOut) :is(img, video, iframe, canvas){ filter:none; }
+  html.nx-dark #centerWork > .view:not(#view-ai):not(#view-consult):not(#view-clientcard):not(#view-coverqr){ filter:invert(1) hue-rotate(180deg); background:var(--bg); }
+  html.nx-dark #centerWork > .view:not(#view-ai):not(#view-consult):not(#view-clientcard):not(#view-coverqr) :is(img, video, iframe, canvas, .pf-page, #renderOut){ filter:invert(1) hue-rotate(180deg); }
+  html.nx-dark #centerWork > .view:not(#view-ai):not(#view-consult):not(#view-clientcard):not(#view-coverqr) :is(.pf-page, #renderOut) :is(img, video, iframe, canvas){ filter:none; }
   html.nx-dark body > :not(#appRoot):not(#loginGate):not(.nxai-overlay):not(.toast):not(#globalProgressBar):not(script):not(style):not(.modal-overlay):not(.nx-dark-veil){ filter:invert(1) hue-rotate(180deg); }
   html.nx-dark body > :is(.modal-overlay, .nx-dark-veil) > *{ filter:invert(1) hue-rotate(180deg); }
   html.nx-dark #centerWork > :is(.modal-overlay, .nx-dark-veil) > *, html.nx-dark #centerWork > .nx-dark-inv{ filter:invert(1) hue-rotate(180deg); }
