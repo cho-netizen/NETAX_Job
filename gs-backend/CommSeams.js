@@ -392,8 +392,10 @@ function commSeamList_() {
     // 고객·바깥 프로그램 ↔ job(2026-10-22 "다른 프로그램 다른 어플과의 소통")
     { 길: '고객이 보낸 서류(이음챗·카카오 제출 기록표) → 대시보드', fn: function () { return typeof custUploadsRecent_ === 'function' && Array.isArray(custUploadsRecent_(7)) ? '' : '고객이 보낸 서류 목록이 이 판에 없음'; } },
     // [2026.11.30 옛 고객창구 걷음] 고객 쪽 문은 이음챗 하나 — 옛 고객 입구가 다시 열리거나, 주소 든 고객 문자가 되살아나면 알린다
-    { 길: '옛 고객창구 걷음(고객 입구 닫힘 · 주소 든 고객 문자 없음 · 점검표 맞추기 없음)', fn: function () {
-      var open = ['login', 'get_checklist_status', 'upload_file', 'get_report_list', 'get_report_file'].filter(function (a) { return PUBLIC_ACTIONS_.indexOf(a) !== -1; });
+    { 길: '옛 고객창구·rpt 보고서 열람·옛 상담신청 걷음(고객 입구 닫힘 · 주소 든 고객 문자 없음 · 점검표 맞추기 없음)', fn: function () {
+      var open = ['login', 'get_checklist_status', 'upload_file', 'get_report_list', 'get_report_file', 'report_access', 'apply'].filter(function (a) { return PUBLIC_ACTIONS_.indexOf(a) !== -1; });
+      // [2026-12-23 차례 6] rpt.netax.kr 열람·옛 상담신청(apply)도 닫음 — 고객은 netax.kr 창구(휴대폰 확인) 하나로
+      if (typeof report_doPost === 'function' || typeof toolRegisterReportToRpt === 'function') return '걷은 rpt 보고서 열람 함수가 이 판에 다시 있음';
       if (open.length) return '옛 고객창구 고객 입구가 열려 있음: ' + open.join(', ');
       if (typeof my_handleLogin === 'function' || typeof my_handleUploadFile === 'function' || typeof work_sendMyPortalSms === 'function' || typeof portalSyncCase_ === 'function') return '걷은 옛 고객창구 함수가 이 판에 다시 있음';
       if (/netax\.kr\/my\//.test(String(BGQ_HANDLERS_.report_notice)) || /booking_sendSMS/.test(String(BGQ_HANDLERS_.report_notice))) return '발행 때 고객에게 주소 든 문자가 나감';
@@ -496,16 +498,16 @@ function commSeamList_() {
       // [2026-12-01] 세무사님이 먼저 여는 방 — 입구가 있고, 고객이 아직 안 들어온 방의 문자에는 글 앞부분이 실리지 않으며, 고객이 들어오면 그 표시가 지워지는지
       if (typeof eumAdmOpen_ !== 'function' || String(eumAdmin_).indexOf("'open'") === -1) return '이음챗 — 세무사님이 고객 방을 먼저 여는 입구가 없음';
       // [2026-12-17] 세무사님 황인택 사건 「pdf뷰어 어플이 사용기간 만료」·「당초분만 보고 있었던 것」 → 「ㄱ으로 하자」 — 고객 화면 「열기」는 이음챗 안 보기 창(휴대폰 PDF 앱·다운로드 폴더를 거치지 않음), 같은 이름 다시 보낸 파일은 판 표시
-      try { var hp = UrlFetchApp.fetch('https://netax.kr/chat/?t=' + Date.now(), { muteHttpExceptions: true }); if (hp.getResponseCode() === 200) { var hs = hp.getContentText(); if (hs.indexOf('function pvOpen') === -1 || hs.indexOf('function fileVers') === -1) return '이음챗 — 고객 화면 「열기」가 보기 창이 아니라 내려받기로 돌아감(휴대폰 PDF 앱이 없으면 못 엶) 또는 같은 이름 파일 판 표시가 빠짐'; } } catch (e) {}
+      try { var hp = UrlFetchApp.fetch('https://netax.kr' + '/chat/?t=' + Date.now(), { muteHttpExceptions: true }); if (hp.getResponseCode() === 200) { var hs = hp.getContentText(); if (hs.indexOf('function pvOpen') === -1 || hs.indexOf('function fileVers') === -1) return '이음챗 — 고객 화면 「열기」가 보기 창이 아니라 내려받기로 돌아감(휴대폰 PDF 앱이 없으면 못 엶) 또는 같은 이름 파일 판 표시가 빠짐'; } } catch (e) {}
       // [2026-12-02] 고객관리에 휴대폰이 없는 같은 이름 고객을 열기 전에 여쭙고(새 문의 방으로 갈라지지 않게), 고르시면 그 방을 그분으로 잇는지
       if (typeof eumNoPhoneSameName_ !== 'function' || String(eumAdmOpen_).indexOf('eumNoPhoneSameName_') === -1 || String(eumAdmOpen_).indexOf('eumAdmLink_') === -1) return '이음챗 — 고객관리에 번호 없는 고객으로 방을 열면 사건에 이어지지 않는 새 문의 방이 됨';
       // [2026-12-01] 세무사님 「직권으로 방을 열면 자동으로 안내문자를 보내서 들어오도록 해야지」 — 여는 길이 안내 문자를 부르고, 문자 길이 안내 문자를 고르는지
       if (typeof eumInvite_ !== 'function' || String(eumAdmOpen_).indexOf('eumInvite_') === -1 || String(eumTickSms_).indexOf('m.inv') === -1 || String(eumAdmin_).indexOf("'invite'") === -1) return '이음챗 — 직권으로 연 방에 안내 문자가 가지 않음(고객이 들어오는 길을 모름)';
       // [2026-12-01] 세무사님 「이음챗에서 바로 고객사건을 만들수 있도록 하자」 — 사건 없이 받아 둔 글·파일을 새 사건으로 옮기는 입구
       if (typeof eumAdmAdopt_ !== 'function' || String(eumAdmin_).indexOf("'adopt'") === -1 || String(eumAdmAdopt_).indexOf('eumAdoptMsgs_') === -1 || typeof eumAdmCaseCheck_ !== 'function' || String(eumAdmin_).indexOf("'caseCheck'") === -1) return '이음챗 — 이음챗에서 만든 사건으로 받아 둔 파일을 옮기는 입구, 또는 이미 있는 사건을 먼저 보이는 입구(겹친 사건 막기)가 없음';
-      // [2026-12-01] 알림 문자는 세무사님이 정하신 한 줄 하나(글 앞부분 없이, netax.kr/chat 뒤를 띄어 씀) — 글 앞부분을 싣는 판으로 되돌아가면 알린다
+      // [2026-12-01] 알림 문자는 세무사님이 정하신 한 줄 하나(글 앞부분 없이, netax.kr 뒤를 띄어 씀) — 글 앞부분을 싣는 판으로 되돌아가면 알린다
       // [2026-12-01] 옛 메모 칸을 지우는 줄(delete mm.smsText)은 남아 있으므로, 문자 보내는 줄에 smsText가 실리는지만 본다(지우는 줄까지 세면 헛경고)
-      if (/booking_sendSMS\([^;]*smsText/.test(String(eumTickSms_)) || String(eumTickSms_).indexOf('netax.kr/chat 에서') === -1 || String(eumTickSms_).indexOf('남겼습니다. netax.kr/chat') === -1 || String(eumRoomFor_).indexOf('m.pre') === -1) return '이음챗 — 알림 문자에 세무사님 글 앞부분이 실리거나 바로 가는 주소가 빠짐, 또는 고객이 들어와도 「아직 안 들어옴」 표시가 남음';
+      if (/booking_sendSMS\([^;]*smsText/.test(String(eumTickSms_)) || String(eumTickSms_).indexOf('netax.kr 에서') === -1 || String(eumTickSms_).indexOf('남겼습니다. netax.kr') === -1 || String(eumRoomFor_).indexOf('m.pre') === -1) return '이음챗 — 알림 문자에 세무사님 글 앞부분이 실리거나 바로 가는 주소가 빠짐, 또는 고객이 들어와도 「아직 안 들어옴」 표시가 남음';
       if (typeof eumDayBump_ !== 'function' || String(eumOtpRequest_).indexOf('eumDayBump_') === -1) return '이음챗 — 인증번호 하루 횟수가 날짜 없이(6시간짜리 캐시로) 세어짐';
       // [2026-12-01 최고 속도] 새 글 기다려 받기 · 세무사님 글 빠른 길(작은 서버) — 작은 서버가 붙인 글은 캐시 번호로 기다리는 화면을 깨우고, 방 줄 마무리는 job 서버(replyAfter·1분 틱)가 한다
       if (typeof eumWait_ !== 'function' || typeof eumAdmLight_ !== 'function' || String(eumFastSend_).indexOf('eumVerBump_') === -1 || String(eumAdmFastReply_).indexOf('eumVerBump_') === -1) return '이음챗 — 새 글 기다려 받기 길이 없거나 보낸 글이 기다리는 화면을 깨우지 않음(상대 글이 늦게 뜸)';

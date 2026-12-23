@@ -25,7 +25,7 @@ const ctx = {
   reportKindOf_: (x) => { const s = String(x || ''); return ['종합검토서', '개별검토서', '자문보고서', '경정청구서', '불복청구서', '수임계약서', '용역제안서', '위임장', '위임해지'].indexOf(s) >= 0 ? { code: 'x', label: s } : (labels.indexOf(s) >= 0 ? { code: 'sform', label: s } : null); },
   workAppendLog_: (b) => logs.push(b),
   caseProcAiMask_: (s) => String(s).replace(/(01[016789])\s*-?\s*\d{3,4}\s*-?\s*(\d{4})/g, '$1-****-$2'),
-  MANAGE_APP_RPT_ADMIN_ACTIONS_: ['admin_list'], MANAGE_APP_MY_ADMIN_ACTIONS_: [],
+  MANAGE_APP_MY_ADMIN_ACTIONS_: [],
   CacheService: { getScriptCache: () => ({ _m: (ctx.__cm = ctx.__cm || {}), get(k) { return this._m[k] == null ? null : this._m[k]; }, getAll(ks) { const o = {}; ks.forEach((k) => { if (this._m[k] != null) o[k] = this._m[k]; }); return o; }, putAll(o) { Object.assign(this._m, o); } }) },
   PropertiesService: { getScriptProperties: () => ({ getProperty: () => 'X' }) },
   dispatchClientAction_: (body) => { dispatched.push(body); return { getContent: () => JSON.stringify({ success: true, echo: body.action }) }; }

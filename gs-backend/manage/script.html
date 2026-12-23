@@ -1685,7 +1685,7 @@
   var VIEW_LABELS_ = {
     ai: 'AI', dashboard: '오늘', consult: '상담 녹음', clientcard: '고객 카드', booking: '예약·상담', workmanage: '사건 목록', casehandling: '개요', ledger: '사실(장부)', lawsearch: '법령·서식', clientmanage: '고객',
     collections: '수금',
-    docs: '서류', taxcalc: '계산', print: '세액인쇄', taxplan: '절세', reportwriter: '보고서', reports: '고객 열람',
+    docs: '서류', taxcalc: '계산', print: '세액인쇄', taxplan: '절세', reportwriter: '보고서',
     'memo-text': '메모', 'memo-hand': '메모(손글씨)', reporthub: '보고서들', settings: '설정', manual: '매뉴얼',
     taxgap: '건전세정', // [2026.11.12] 요청 R2611040743
     bookkeep: '기장대행', 'bookkeep-board': '기장대행 진행판', 'bookkeep-pay': '기장대행 급여·4대보험', // [2026-12-08] 메뉴 묶음 「기장대행」(진행판·거래처·급여·4대보험)
@@ -1694,7 +1694,7 @@
   };
   // [2026.11.01] 사건 작업공간(아래 nxCbInit_) — 로그인 게이트가 곧바로 showView를 부르므로 위 VIEW_LABELS_처럼 여기 먼저 둔다
   var NX_CB_TABS_ = [['casehandling', '개요'], ['ledger', '사실(장부)'], ['docs', '서류'], ['taxcalc', '계산'], ['taxplan', '절세'],
-    ['lawsearch', '근거'], ['reportwriter', '보고서'], ['reports', '고객 열람']];
+    ['lawsearch', '근거'], ['reportwriter', '보고서']];
   var NX_CB_ = { inited: false, cases: [], loading: false, lawFree: false, shownId: null, strip: null };
 
   // ---- 로그인 게이트 ----
@@ -1893,7 +1893,7 @@
     // ㉡ 법령 참고 폴더 틀(구글 로그인 필요)
     try {
       var lf = document.getElementById('lawrefFrame');
-      if (lf){ var fid = (/[?&]id=([\w-]+)/.exec(lf.getAttribute('src') || '') || [])[1]; if (fid) lf.outerHTML = nxTgFrameAlt_('https://drive.google.com/drive/folders/' + fid, '법령 참고 폴더'); }
+      if (lf){ var fid = (/[?&]id=([\w-]+)/.exec(lf.getAttribute('src') || '') || [])[1] || '1eyEDEL5K47_TNlzhKQ--qHMrIK3K8f3h'; if (fid) lf.outerHTML = nxTgFrameAlt_('https://drive.google.com/drive/folders/' + fid, '법령 참고 폴더'); }
     } catch (e) {}
     // ㉢ 닫기 물음 — 저장 안 한 것이 있을 때만 켜고, 없어지면 끈다
     var last = null;
@@ -1995,7 +1995,6 @@
       if (v === 'bizcalc') return nxBzCaseId_(); // [2026-12-04] 종부 사건 계산
       if (v === 'lawsearch' && typeof lsSelectedId !== 'undefined') return lsSelectedId || '';
       if (v === 'reportwriter'){ var rs = document.getElementById('rwCaseSelect'); return rs ? rs.value : ''; }
-      if (v === 'reports'){ var rp = document.getElementById('repNewCase'); return (typeof repWantCaseId_ !== 'undefined' && repWantCaseId_) || (rp ? rp.value : ''); } // [2026.11.01] 사건 작업공간 고객 열람 탭
     } catch (e) {}
     return '';
   }
@@ -2152,7 +2151,6 @@
       if (name === 'print' && typeof initPrintHub === 'function') initPrintHub();
       if (name === 'taxplan' && typeof initTaxPlan === 'function') initTaxPlan(); // [2026.10.21] 💡 절세플랜(taxplan.html) — 서버 호출 없음
       if (name === 'reportwriter' && typeof initReportWriter === 'function') initReportWriter();
-      if (name === 'reports' && typeof initReports === 'function') initReports();
       if (name === 'settings' && typeof initSettings === 'function') initSettings();
       if (name === 'taxgap' && typeof initTaxGap === 'function') initTaxGap(); // [2026.11.12] 🧾 건전세정(taxgap.html)
       if (name === 'bizcalc' && typeof initBizcalc === 'function') initBizcalc(); // [2026-12-03 B 부가세] 부가세·종소·법인·종부·원천·연말 계산기(bizcalc.html)
@@ -2760,7 +2758,7 @@
   // [2026.11.01] 세무사님 "<탭 이동>이라고 안내메시지를 변경하고, 보여지는 데이타도 아이콘은 없애라" — 상자 폭이 보일 글자(화면 이름) 길이만큼만
   // [2026.11.01] 기본서(닐슨 4 일관성) — 메뉴·사건 작업 탭과 같은 이름으로
   var NX_CASE_VIEWS_ = [['casehandling', '개요'], ['ledger', '사실(장부)'], ['workmanage', '사건 목록'], ['docs', '서류'], ['taxcalc', '계산'],
-    ['print', '세액인쇄'], ['reportwriter', '보고서'], ['lawsearch', '근거(법령)'], ['reports', '고객 열람']]; // 열람관리: 탭연결 9번
+    ['print', '세액인쇄'], ['reportwriter', '보고서'], ['lawsearch', '근거(법령)']];
   function nxCaseJump_(view, caseId){
     NX_CB_.lawFree = false; // [2026.11.01] 사건을 들고 법령정보로 가면 작업공간의 근거 탭
     if (!caseId){ showToast('먼저 위에서 사건을 골라 주세요.'); return; }
@@ -2783,7 +2781,6 @@
     if (view === 'print' && typeof goToTaxCalc_ === 'function'){ goToTaxCalc_(caseId); setTimeout(function(){ goToView_('print'); }, 600); return; }
     if (view === 'reportwriter' && typeof goToReportWriter_ === 'function'){ goToReportWriter_(caseId); return; }
     if (view === 'lawsearch' && typeof goToLawSearch_ === 'function'){ goToLawSearch_(caseId); return; }
-    if (view === 'reports' && typeof goToReports_ === 'function'){ goToReports_(caseId); return; } // 탭연결 9번 — 그 사건을 고른 채 열람관리 등록 칸을 연다
     if (view === 'docs'){
       // 증빙확보는 사건 폴더ID로 연다(처리개요의 「증빙확보에서 열기」와 같은 방식 — 기본위치 이동과 겹치지 않게 docsLoaded 먼저)
       // [2026.10.18 탭연결 1번] 폴더가 없는 상담 사건이면 막다른 안내 대신 업무유형을 물어 폴더를 만든 뒤 연다(nxOpenCaseDocs_)
@@ -3276,7 +3273,7 @@
     dashboard: 'help-dashboard', booking: 'help-booking', workmanage: 'help-workmanage',
     casehandling: 'help-casehandling', ledger: 'help-ledger', lawsearch: 'help-lawsearch', clientmanage: 'help-clientmanage',
     collections: 'help-collections',
-    docs: 'help-docs', taxcalc: 'help-taxcalc', taxplan: 'help-taxplan', reportwriter: 'help-reportwriter', reports: 'help-reports',
+    docs: 'help-docs', taxcalc: 'help-taxcalc', taxplan: 'help-taxplan', reportwriter: 'help-reportwriter',
     'memo-text': 'help-memo-text', 'memo-hand': 'help-memo-text', settings: 'help-settings', reporthub: 'help-reporthub', ai: 'help-aisidebar', manual: 'help-toc',
     taxgap: 'help-taxgap', // [2026.11.27] 건전세정 화면 ❓가 갈 곳이 없던 것
     bookkeep: 'help-bookkeep', // [2026-12-03]
@@ -3446,7 +3443,7 @@
     var INIT_BY_VIEW_ = { booking: 'initBooking', workmanage: 'initWorkManage', casehandling: 'initCaseHandling', lawsearch: 'initLawSearch',
       clientmanage: 'initClientManage', collections: 'initCollections', docs: 'initDocs', 'memo-text': 'initMemoText', // [2026.11.14] 손글씨(initMemoHand)는 「메모」 창 안의 탭이라 따로 화면 틀이 없음
 
-      reporthub: 'initReportHub', taxcalc: 'initTaxCalc', print: 'initPrintHub', reportwriter: 'initReportWriter', reports: 'initReports',
+      reporthub: 'initReportHub', taxcalc: 'initTaxCalc', print: 'initPrintHub', reportwriter: 'initReportWriter',
       settings: 'initSettings', dashboard: 'initDashboard' };
     // 화면 안의 핵심 기능(버튼이 부르는 함수) — 이름이 바뀌거나 빠지면 버튼이 조용히 먹통이 된다
     var CORE_FNS_ = ['callGas', 'showView', 'goToView_', 'nxLogBug_', 'runAiAutoFillTransferBulk', 

@@ -177,7 +177,6 @@ var NEX_SCREEN_ACTS_ = {
   receipt_sms_send: ['c', '현금영수증 사진 문자 보내기(고객에게 감)'],
   receipt_sms_status: ['r', '현금영수증 문자 도착 결과'],
   reject: ['c', '상담 예약 거절(고객에게 문자)'],
-  report_register: ['c', '보고서를 고객 열람에 등록(고객에게 보임)'],
   run_template_review_now: ['w', '템플릿 점검 지금 돌리기'],
   rw_case_doc_facts: ['r', '사건 서류에서 보고서 넣을 사실 찾기'],
   rw_statute_appendix: ['r', '보고서 붙임 법령 원문'],
@@ -283,9 +282,7 @@ function nexScreenFind_(q) {
 // 화면과 같은 입구 — manageApp_call에서 로그인 표 검사만 빼고 똑같이(관리 열쇠 붙이기도 같게)
 function nexScreenDispatch_(action, payload) {
   var body = Object.assign({}, payload || {}, { action: action });
-  if (action === 'admin_list' && body.module === 'my') body.admin_code = PropertiesService.getScriptProperties().getProperty('ADMIN_CODE');
-  else if (MANAGE_APP_RPT_ADMIN_ACTIONS_.indexOf(action) !== -1) body.admin_code = PropertiesService.getScriptProperties().getProperty('RPT_ADMIN_CODE');
-  else if (MANAGE_APP_MY_ADMIN_ACTIONS_.indexOf(action) !== -1) body.admin_code = PropertiesService.getScriptProperties().getProperty('ADMIN_CODE');
+  if (MANAGE_APP_MY_ADMIN_ACTIONS_.indexOf(action) !== -1) body.admin_code = PropertiesService.getScriptProperties().getProperty('ADMIN_CODE');
   var out = dispatchClientAction_(body);
   if (!out) return { error: '알 수 없는 작업: ' + action };
   try { return JSON.parse(out.getContent()); } catch (e) { return { error: '응답을 읽지 못함: ' + e.message }; }

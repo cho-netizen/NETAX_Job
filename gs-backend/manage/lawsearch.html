@@ -40,8 +40,27 @@
     <button type="button" class="lsi-tab nx-tab" data-lsitab="form">서식</button>
     <button type="button" class="lsi-tab nx-tab" data-lsitab="ref">조견표</button>
     <button type="button" class="lsi-tab nx-tab" data-lsitab="reform">세제개편</button>
+    <button type="button" class="lsi-tab nx-tab" data-lsitab="files">자료실</button>
   </div>
   <div class="view-body">
+    <!-- [2026-12-23 차례 6] 자료실 — 걷은 「고객 열람」 화면 안에 있던 서식·해설서 폴더 보기를 그대로 옮김 -->
+    <div id="lsiPane-files" style="display:none;">
+      <div class="card">
+        <h3>세법령·서식 자료</h3>
+        <div class="nx-help">세무사님 구글드라이브 업무관리자 › 서식·조견표 폴더에 정리해두신 국세청 공식 서식·법령정보·전자신고파일 작성요령을 이 앱 안에서 바로 열람합니다(외부 사이트를 따로 열 필요 없음). 폴더에 새 자료를 넣으면 여기에도 바로 반영됩니다.</div>
+        <div class="nx-tabbar sub">
+          <button type="button" class="nx-tab active" data-lawreftab="5">상속세</button>
+          <button type="button" class="nx-tab" data-lawreftab="6">증여세</button>
+          <button type="button" class="nx-tab" data-lawreftab="7">양도소득세</button>
+          <button type="button" class="nx-tab" data-lawreftab="pdf">서식 PDF</button>
+          <button type="button" class="nx-tab" data-lawreftab="b5">해설서·상속</button>
+          <button type="button" class="nx-tab" data-lawreftab="b6">해설서·증여</button>
+          <button type="button" class="nx-tab" data-lawreftab="b7">해설서·양도</button>
+          <a href="https://drive.google.com/drive/folders/1eyEDEL5K47_TNlzhKQ--qHMrIK3K8f3h" target="_blank" rel="noopener" class="btn" style="margin-left:auto; margin-bottom:4px; text-decoration:none;">📂 드라이브에서 직접 열기 ↗</a>
+        </div>
+        <iframe id="lawrefFrame" title="서식·해설서 폴더" style="width:100%; height:70vh; min-height:480px; border:1px solid var(--line); border-radius:6px;"></iframe>
+      </div>
+    </div>
     <div id="lsiPane-law">
       <!--@@APP_ONLY:lawdb-card@@-->
       <!--@@APP_ONLY:judgewait@@-->
@@ -585,12 +604,32 @@
     });
   }
 
+  // [2026.10.19 폴더 정리(세무사님 승인)] 예전 업무관리자\세금계산\5 상속세·6 증여세·7 양도소득세는 비었다 — 세목 단추는 업무관리자\서식\한글 서식\<세목>,
+  //  '해설서·책자' 단추는 업무관리자\조견표\해설서·책자\<세목>(책자·실수사례·작성 사례), '법제처 PDF'는 업무관리자\서식\법제처 원본(PDF)
+  var LSI_LAWREF_FOLDERS_ = {
+    5: '1J1hH035TN_0zjJ4WfmC5K1s24zMCpfdY', // 한글 서식·상속
+    6: '1bsPwlyJV4cNLRe4wOhu0Vf5ArNuzRRyN', // 한글 서식·증여
+    7: '1OZh6Z11ss6JIg3wpbarUyNomXk14FXL2', // 한글 서식·양도
+    b5: '1h3pnhIAhHruaVuvV-YNW-M1sdJgFPsyl', b6: '1OWWGQQzfVcL1Equgz22ez3xMAxBbIEzD', b7: '1Ja12Z8OX8efrwg7Pqp1V_fWxVeIqIt50', // 해설서·책자
+    pdf: '1bXA_yLVb1Mc6-nGC7nPZXUqKe5ZCAe7M' // 법제처 원본(PDF)
+  };
+  function lsiLawref_(k){
+    var f = document.getElementById('lawrefFrame'); if (!f || (!k && f.src)) return; // 텔레그램 안에서는 틀 대신 안내 글로 바뀌어 있다(script.html)
+    f.src = 'https://drive.google.com/embeddedfolderview?id=' + LSI_LAWREF_FOLDERS_[k || 5] + '#list';
+  }
+  document.querySelectorAll('[data-lawreftab]').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      document.querySelectorAll('[data-lawreftab]').forEach(function(b){ b.classList.toggle('active', b === btn); });
+      lsiLawref_(btn.dataset.lawreftab);
+    });
+  });
   function lsiShowTab_(tab){
     lsiActiveTab_ = tab;
     document.querySelectorAll('.lsi-tab').forEach(function(b){ b.classList.toggle('active', b.dataset.lsitab === tab); });
-    ['law', 'form', 'ref', 'reform'].forEach(function(t){ document.getElementById('lsiPane-' + t).style.display = t === tab ? '' : 'none'; });
+    ['law', 'form', 'ref', 'reform', 'files'].forEach(function(t){ document.getElementById('lsiPane-' + t).style.display = t === tab ? '' : 'none'; });
     if (tab === 'form') lsiRenderForms_();
     if (tab === 'ref') lsiRenderRefs_();
+    if (tab === 'files') { lsiLawref_(); return; }
     if (tab === 'reform') { lsiRenderReform_(); return; } // 세제개편은 확인 기록(조견표·서식용)을 쓰지 않는다
     if (tab !== 'law') lsiLoadReviews_(function(){ if (lsiActiveTab_ === 'form') lsiRenderForms_(); else if (lsiActiveTab_ === 'ref') lsiRenderRefs_(); });
   }

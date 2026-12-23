@@ -1734,8 +1734,7 @@ function booking_getBookings() {
 
 // =========================================================
 // my 모듈 — my.netax.kr(고객 통합 페이지) 백엔드 이관 (2026.08)
-// admin_code 스크립트 속성은 report 모듈이 RPT_ADMIN_CODE로 옮겨가서 비게 된 원래
-// 이름(ADMIN_CODE)을 그대로 재사용.
+// admin_code 스크립트 속성 이름은 ADMIN_CODE.
 // =========================================================
 let MY_SHEET_ID = '1-rHNUuds5QxmH9OoLpfIejnlPmNnlyuHGWTLZCM3XU4';
 

@@ -141,21 +141,6 @@
     input_schema: { type: 'object', properties: { no: { type: 'string', description: '번호 하나(예: 서면-2026-부동산-3829)' } }, required: ['no'] }
   },
   {
-    name: 'register_report_to_rpt',
-    description: '[지금은 AI가 실행하지 못함 — 부르면 고객 열람 탭 안내만 돌아온다] 완성된 보고서를 rpt.netax.kr(고객 열람 시스템)에 등록해서 열람번호를 발급한다. 사용자가 "이거 rpt에 등록해줘", "고객이 볼 수 있게 올려줘"처럼 요청했을 때만 써라. link는 이미 완성해서 저장해둔 보고서 파일(구글독스/드라이브 파일)의 URL이어야 한다 — 아직 파일이 없으면 먼저 save_file_to_folder나 export_to_google_doc으로 만들고 나서 그 결과의 url을 여기에 넣어라. 등록 직전에 그 파일의 공유설정을 "링크가 있는 모든 사용자·보기"로 자동으로 바꿔준다(안 그러면 고객이 열람번호로 들어와도 파일을 못 엶) — 별도로 공유설정을 미리 바꿔둘 필요 없다.',
-    input_schema: {
-      type: 'object',
-      properties: {
-        customerName: { type: 'string', description: '고객명(또는 사건명) — rpt.netax.kr 고객 목록에 표시될 이름' },
-        title: { type: 'string', description: '보고서 제목(선택)' },
-        docType: { type: 'string', description: '문서 유형(선택, 예: "검토보고서", "자문보고서")' },
-        link: { type: 'string', description: '등록할 보고서 파일의 URL(구글독스/드라이브 링크)' },
-        permission: { type: 'string', description: '열람 권한. 생략하면 "허용"' }
-      },
-      required: ['customerName', 'link']
-    }
-  },
-  {
     name: 'lookup_real_estate_price',
     description: '국토교통부 실거래가 공공데이터로 부동산 매매 실거래 내역을 조회한다. 법정동코드(5자리)와 계약년월(6자리, YYYYMM)이 필요하다. 법정동코드를 정확히 모르면 사용자에게 물어보거나, 확실한 지역만 알고 있는 걸로 답하고 불확실하면 그렇다고 밝혀라.',
     input_schema: {

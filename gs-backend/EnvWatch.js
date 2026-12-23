@@ -405,7 +405,6 @@ var ENV_KEY_CATALOG_ = [
   { k: 'KAKAO_WEBHOOK_KEY', use: '카카오 알림 받기 입구', url: '', bad: 'KAKAO_WEBHOOK_KEY', opt: 1, sys: 1 },
   { k: 'IMPROVE_READ_TOKEN', use: '주간 개선 보고서 읽기(웹 루틴)', url: '', bad: 'IMPROVE_READ_TOKEN', opt: 1, sys: 1 },
   { k: 'ADMIN_CODE', use: '관리 비밀번호', sys: 1, need: 1 },
-  { k: 'RPT_ADMIN_CODE', use: '보고서 관리 비밀번호', sys: 1, opt: 1 },
   { k: 'API_SECRET', use: '화면 ↔ 서버 비밀 열쇠', sys: 1, need: 1 },
   { k: 'SESSION_SIGN_KEY', use: '로그인 표 서명 열쇠', sys: 1, opt: 1 },
   { k: 'MANAGE_APP_PASSWORD', use: 'job 로그인 비밀번호', sys: 1, need: 1 },

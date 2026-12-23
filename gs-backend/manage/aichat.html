@@ -1407,7 +1407,6 @@
       if (v === 'lawsearch' && typeof lsSelectedId !== 'undefined') return lsSelectedId || '';
       if (v === 'reportwriter'){ var rs = document.getElementById('rwCaseSelect'); return rs ? rs.value : ''; }
       // [2026.10.18 탭연결 15번] 열람관리(등록 칸에서 고른 사건)·보고서 모음(글감만들기·쇼츠에서 고른 보고서의 사건)도 따라간다
-      if (v === 'reports'){ var rp = document.getElementById('repNewCase'); return rp ? rp.value : ''; }
       if (v === 'reporthub' && typeof window.rhScreenCaseId_ === 'function') return window.rhScreenCaseId_() || '';
       // 이음챗 — 열린 방과 이어진 사건(eumchat.html ecScreenCaseId_: 방마다 기억한 사건 → 진행 → 다른 역할 → 보류·완료).
       //  null = 「모름」(방을 닫음·목록·방 여는 중) — 넥스 대화를 그대로 둔다(일반 대화로 끌고 가지 않음)
@@ -2599,7 +2598,7 @@
   // ============================================================
   var NXAI_VIEW_LABELS_ = { dashboard: '오늘', booking: '예약·상담', workmanage: '사건 목록', clientmanage: '고객', collections: '수금',
     casehandling: '개요', ledger: '사실(장부)', lawsearch: '법령·서식', docs: '서류', taxcalc: '계산', print: '세액인쇄', taxplan: '절세', reportwriter: '보고서',
-    reports: '고객 열람', 'memo-text': '메모', 'memo-hand': '메모(손글씨)', reporthub: '보고서들', settings: '설정', manual: '매뉴얼', taxgap: '건전세정', eumchat: '이음챗' };
+    'memo-text': '메모', 'memo-hand': '메모(손글씨)', reporthub: '보고서들', settings: '설정', manual: '매뉴얼', taxgap: '건전세정', eumchat: '이음챗' };
   // 각 화면의 "그 사건으로 열기" 함수(goTo*_)를 그대로 쓴다 — 화면 버튼이 하는 것과 같은 동작.
   function nxAiOpenJobView_(view, caseId, clientId, then, taxTab){
     var side = nxAiEl_('sideAI');
@@ -3724,11 +3723,11 @@
     [/처리\s*개요/, 'casehandling'], [/법령\s*조회|예규\s*판례/, 'lawsearch'], [/증빙\s*(확보|관리)|사건\s*폴더/, 'docs'],
     [/세액\s*인쇄|인쇄\s*서식|전자\s*신고\s*파일/, 'print'], [/세액\s*계산/, 'taxcalc'], [/문서\s*작성/, 'reportwriter'],
     [/작업\s*관리/, 'workmanage'], [/고객\s*관리/, 'clientmanage'], [/예약\s*관리/, 'booking'], [/수금\s*관리/, 'collections'],
-    [/대시\s*보드/, 'dashboard'], [/열람\s*관리/, 'reports'], [/일반\s*메모|^메모\s*(장|화면|창)?\s*(열어|열기|보여|띄워|가자|가\s*줘|이동|켜)/, 'memo-text'], [/필기\s*메모/, 'memo-hand'], [/보고서\s*모음/, 'reporthub'],
+    [/대시\s*보드/, 'dashboard'], [/열람\s*관리/, 'reportwriter'], [/일반\s*메모|^메모\s*(장|화면|창)?\s*(열어|열기|보여|띄워|가자|가\s*줘|이동|켜)/, 'memo-text'], [/필기\s*메모/, 'memo-hand'], [/보고서\s*모음/, 'reporthub'],
     [/^설정\s*(화면|창)?\s*(열어|열기|보여|띄워|가자|가\s*줘|이동|켜)/, 'settings'], [/사용자\s*메뉴얼|사용\s*설명서|매뉴얼|메뉴얼/, 'manual'],
     // [2026.11.15 명령 계획서 2절] 지금 메뉴 이름으로도 — 옛 이름(작업 관리·고객 관리·대시보드…)만 알아들어 "사건 목록 열어"가 넥스로 갔다
     [/사건\s*목록/, 'workmanage'], [/^고객\s*(화면|목록|창)?\s*(열어|열기|보여|띄워|가자|가\s*줘|이동|켜)/, 'clientmanage'], [/예약\s*[·.]?\s*상담|예약\s*(화면|창)/, 'booking'],
-    [/오늘\s*(화면|탭|창)/, 'dashboard'], [/고객\s*열람/, 'reports'], [/보고서들/, 'reporthub'], [/사실\s*\(?\s*장부|장부\s*(화면|탭|창)/, 'ledger'],
+    [/오늘\s*(화면|탭|창)/, 'dashboard'], [/고객\s*열람/, 'reportwriter'], [/보고서들/, 'reporthub'], [/사실\s*\(?\s*장부|장부\s*(화면|탭|창)/, 'ledger'],
     [/절세\s*(화면|탭|창|플랜)/, 'taxplan'], [/건전\s*세정/, 'taxgap'], [/이음\s*챗|고객\s*대화/, 'eumchat'], [/법령\s*[·.]?\s*서식/, 'lawsearch'], [/사건\s*작업|개요\s*(화면|탭|창)/, 'casehandling']
   ];
   var NXAI_LOCAL_OPEN_RE_ = /(열어|열기|보여|띄워|가자|가\s*줘|이동|켜\s*줘|들어가)/;

@@ -164,7 +164,7 @@ function logNxInteraction_(entry) {
 const BASIC_TOOL_NAMES_ = new Set([
   'lookup_exchange_rate', // [2026.11.12 2차 ①] 국외자산 양도 — 세액계산 화면 환율 조회와 같은 함수
   'list_drive_folder', 'read_drive_file', 'save_file_to_folder', 'export_to_google_doc', 'send_email',
-  'register_report_to_rpt', 'manage_task_plan', 'lookup_calendar_events', 'search_emails',
+  'manage_task_plan', 'lookup_calendar_events', 'search_emails',
   'lookup_google_tasks', 'add_google_task', 'add_log_entry',
   'list_work_cases', 'create_work_case', 'update_work_case_status', 'add_work_subtask',
   'update_work_subtask_status', 'delete_work_case',
@@ -920,8 +920,7 @@ function ai_logToolErrors_(blocks, results, ctx) {
 function job_execAction_(action, payload) {
   const body = Object.assign({}, payload || {}, { action: action });
   const props = PropertiesService.getScriptProperties();
-  if (MANAGE_APP_RPT_ADMIN_ACTIONS_.indexOf(action) !== -1) body.admin_code = props.getProperty('RPT_ADMIN_CODE');
-  else if (MANAGE_APP_MY_ADMIN_ACTIONS_.indexOf(action) !== -1) body.admin_code = props.getProperty('ADMIN_CODE');
+  if (MANAGE_APP_MY_ADMIN_ACTIONS_.indexOf(action) !== -1) body.admin_code = props.getProperty('ADMIN_CODE');
   const out = dispatchClientAction_(body);
   if (!out) return { error: '알 수 없는 작업: ' + action };
   try { return JSON.parse(out.getContent()); } catch (err) { return { error: '응답을 읽지 못했습니다: ' + err.message }; }
@@ -1406,8 +1405,8 @@ const JOB_AI_TOOLS_ = [
     input_schema: {
       type: 'object',
       properties: {
-        view: { type: 'string', enum: ['dashboard', 'booking', 'workmanage', 'clientmanage', 'collections', 'casehandling', 'lawsearch', 'docs', 'taxcalc', 'print', 'reportwriter', 'reports', 'memo-text', 'reporthub'],
-          description: 'dashboard=대시보드, booking=예약관리, workmanage=작업관리, clientmanage=고객관리, collections=수금관리, casehandling=처리개요, lawsearch=법령조회, docs=증빙확보(사건 폴더), taxcalc=세액계산, print=세액인쇄, reportwriter=문서작성, reports=열람관리, memo-text=메모(글·손글씨 탭 — 상담 내용 사건에 넣기·일반메모), reporthub=보고서 모음' }, // [2026.11.14 메모 한 창]
+        view: { type: 'string', enum: ['dashboard', 'booking', 'workmanage', 'clientmanage', 'collections', 'casehandling', 'lawsearch', 'docs', 'taxcalc', 'print', 'reportwriter', 'memo-text', 'reporthub'],
+          description: 'dashboard=대시보드, booking=예약관리, workmanage=작업관리, clientmanage=고객관리, collections=수금관리, casehandling=처리개요, lawsearch=법령조회, docs=증빙확보(사건 폴더), taxcalc=세액계산, print=세액인쇄, reportwriter=문서작성, memo-text=메모(글·손글씨 탭 — 상담 내용 사건에 넣기·일반메모), reporthub=보고서 모음' }, // [2026.11.14 메모 한 창]
         caseId: { type: 'string', description: '작업관리 사건ID(선택) — 사건이 있는 화면은 그 사건을 골라서 연다' },
         clientId: { type: 'string', description: 'clientmanage일 때 고객ID(선택)' },
         then: { type: 'string', enum: ['autocalc'], description: 'view=taxcalc이고 caseId가 있을 때만: autocalc=세액계산 화면의 [자동계산] 버튼과 같은 동작(사건 폴더 증빙을 읽어 입력칸을 채우고, 확정 못 한 항목은 화면이 사용자에게 묻고, 계산)까지 실행' },
@@ -1797,9 +1796,7 @@ function dispatchClientAction0_(body) {
   // [2026.08] booking 모듈 — 원래 NETAX_Card 프로젝트에 있던 상담예약 기능(netax.kr 랜딩페이지가
   // 실제 신청 접수처, Admin이 승인·관리). card.netax.kr(명함 페이지)과는 무관해서 booking_ 접두사로
   // 분류. SMS는 이 프로젝트에 이미 있는 sendSolapiSms_/스크립트 속성을 그대로 재사용(계정 동일 확인됨).
-  if (body.action === 'apply') {
-    return jsonResponse(booking_createApplication(body));
-  }
+  // [2026-12-23 차례 6] 옛 상담신청 입구 apply(로그인 없음)는 닫음 — 고객 신청은 창구 「자문 의뢰」(EumAsk.js, 휴대폰 확인 뒤)로만 들어온다
   if (body.action === 'approve') {
     return jsonResponse(booking_approveApplication(body));
   }
@@ -1834,14 +1831,10 @@ function dispatchClientAction0_(body) {
     return jsonResponse(desk_doPost(body));
   }
 
-  // [2026.08] report 모듈 — 자문보고서 열람 시스템 이관
-  const REPORT_ACTIONS = ['admin_list', 'create_report', 'clear_password', 'delete_report', 'get_statute_mst', 'report_access'];
-  if (REPORT_ACTIONS.indexOf(body.action) !== -1) {
-    return jsonResponse(report_doPost(body));
-  }
+  // [2026-12-23 차례 6] rpt.netax.kr 보고서 열람(report_access·등록·목록)은 닫음 — 고객은 창구 「받은 보고서」(EumReport.js)로 본다. 열람 기록 시트는 그대로 남겨 둔다(REPORT 시트 1fE0Vm33n8ivSzO0bFV6xwK6Bxav-Xdi92yHvYVpqZOc)
 
   // [2026.08] my 모듈 — 옛 고객창구(my.netax.kr).
-  // [2026.11.30 옛 고객창구 걷음] 고객 쪽 문이 이음챗(netax.kr/chat/) 하나가 되어 고객 입구(login·get_checklist_status·upload_file·get_report_list·get_report_file)와
+  // [2026.11.30 옛 고객창구 걷음] 고객 쪽 문이 고객 창구(netax.kr) 하나가 되어 고객 입구(login·get_checklist_status·upload_file·get_report_list·get_report_file)와
   //  체크리스트 관리 입구(admin_add/get/set/rename/remove)를 걷었다. 남은 것은 사건마다 접속코드 줄을 만드는 admin_create_case 하나 —
   //  접속코드는 이제 고객이 쓰는 번호가 아니라 제출 기록표(이음챗·카카오로 받은 서류)와 카카오 사용자 잇기가 쓰는 사건 열쇠다.
   const MY_ACTIONS = ['admin_create_case'];
@@ -2204,11 +2197,6 @@ function dispatchClientAction0_(body) {
   if (body.action === 'checkBusinessNumber') {
     return jsonResponse(handleCheckBusinessNumber(body));
   }
-  // [2026.09] my.netax.kr 관리 앱의 열람관리 — 기존 AI 도구(register_report_to_rpt)가 하던
-  // "공유설정 자동 변경 + 등록"을 그대로 재사용(중복 구현하지 않음).
-  if (body.action === 'report_register') {
-    return jsonResponse(toolRegisterReportToRpt(body.name, body.title, body.type, body.link, body.permission));
-  }
   if (body.action === 'listGeneralMemos') {
     return jsonResponse(handleListGeneralMemos(body));
   }
@@ -2329,10 +2317,10 @@ function kakao_handleOpenBuilderSkill_(e, body) {
 }
 
 // [2026.10.19 보안] 공개 화면용 열쇠(PUBLIC_PAGE_KEY)로 열리는 동작 — 공개 저장소의 화면들이 실제로 부르는 것만.
-//  netax.kr 예약: apply / my.netax.kr 고객 포털: login·get_checklist_status·upload_file·get_report_list·get_report_file(고객 비밀번호 검사)
-//  rpt.netax.kr 보고서 열람: report_access(보고서 비밀번호 검사) / desk.netax.kr: listAll(읽기)·편집 7개(DESK_EDIT_PASSWORD 검사)
-const PUBLIC_ACTIONS_ = ['apply', 'report_access', // [2026.11.30] 옛 고객창구 고객 입구 다섯(login·get_checklist_status·upload_file·get_report_list·get_report_file)은 걷음
-  'eum_otp', 'eum_verify', 'eum_read', 'eum_seen', 'eum_send', 'eum_after', 'eum_upload', 'eum_file', 'eum_sign_get', 'eum_sign_put', 'eum_sign_done', 'eum_ask', 'eum_ask_info', 'eum_visit_pick', 'eum_docs', 'eum_page', 'eum_deposit', // [2026-12-23] eum_ask* = 창구 「자문 의뢰」(기기표 검사 뒤에만 — EumAsk.js) · [2026-11-30 이음챗] 고객 대화방(netax.kr/chat/) — 휴대폰 확인 숫자·기기표를 EumChat.js가 따로 검사한다 · [2026-12-03] eum_seen = 고객 화면의 「여기까지 봤음」(기기표 검사 뒤 기기 줄 한 칸만)
+//  netax.kr 창구: eum_*(휴대폰 확인·기기표 검사) / desk.netax.kr: listAll(읽기)·편집 7개(DESK_EDIT_PASSWORD 검사)
+//  [2026-12-23 차례 6] apply(옛 상담신청)·report_access(rpt 보고서 열람)는 닫음 / [2026.11.30] 옛 고객창구 고객 입구 다섯도 걷음
+const PUBLIC_ACTIONS_ = [
+  'eum_otp', 'eum_verify', 'eum_read', 'eum_seen', 'eum_send', 'eum_after', 'eum_upload', 'eum_file', 'eum_sign_get', 'eum_sign_put', 'eum_sign_done', 'eum_ask', 'eum_ask_info', 'eum_visit_pick', 'eum_docs', 'eum_page', 'eum_deposit', // [2026-12-23] eum_ask* = 창구 「자문 의뢰」(기기표 검사 뒤에만 — EumAsk.js) · [2026-11-30 이음챗] 고객 대화방(netax.kr 고객 창구) — 휴대폰 확인 숫자·기기표를 EumChat.js가 따로 검사한다 · [2026-12-03] eum_seen = 고객 화면의 「여기까지 봤음」(기기표 검사 뒤 기기 줄 한 칸만)
   'listAll', 'addFolder', 'deleteFolder', 'addLink', 'deleteLink', 'reorderFolders', 'reorderLinks', 'moveLink'];
 
 function doPost(e) {
@@ -3447,77 +3435,6 @@ function toolGetTaxPrecedentDetail(category, id) {
   }
 }
 
-/**
- * rpt.netax.kr(고객 열람 시스템)과 admin.netax.kr(관리자 페이지)은 같은 GAS 백엔드를 공유한다.
- * admin.netax.kr이 "새 보고서 등록" 폼에서 실제로 호출하는 것과 완전히 동일한 API를
- * 여기서도 그대로 호출해서 등록한다(action: 'create_report'). admin_code는 그 백엔드의
- * 관리자 비밀번호이고, RPT_API_URL은 그 백엔드의 웹앱 URL이다 — 둘 다 스크립트 속성에서 읽는다.
- */
-
-/**
- * 구글 드라이브/독스 링크에서 파일 ID만 뽑아낸다.
- * 지원 형태: .../d/<ID>/..., ?id=<ID>, /file/d/<ID>
- */
-function extractDriveFileId_(url) {
-  if (!url) return null;
-  const m1 = String(url).match(/\/d\/([a-zA-Z0-9_-]{20,})/);
-  if (m1) return m1[1];
-  const m2 = String(url).match(/[?&]id=([a-zA-Z0-9_-]{20,})/);
-  if (m2) return m2[1];
-  return null;
-}
-
-/**
- * save_file_to_folder·export_to_google_doc으로 만든 파일은 기본적으로 소유자(조종호님)만
- * 볼 수 있는 비공개 상태다. rpt.netax.kr은 그 파일을 iframe으로 그대로 열어서 고객에게
- * 보여주는 구조라, 링크만 등록해봐야 고객 쪽에서는 "권한이 없습니다" 화면만 보게 된다.
- * 그래서 등록 직전에 자동으로 "링크가 있는 모든 사용자 · 보기 가능"으로 공유설정을 바꿔준다.
- * (이미 그렇게 공유돼 있어도 다시 걸어도 문제없음 — 멱등)
- */
-function ensureLinkShareable_(url) {
-  const fileId = extractDriveFileId_(url);
-  if (!fileId) return { warning: '링크에서 파일 ID를 알아내지 못해 공유설정을 자동으로 바꾸지 못했습니다. 직접 "링크가 있는 모든 사용자"로 공유설정을 확인해주세요.' };
-  try {
-    DriveApp.getFileById(fileId).setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-    return { shared: true };
-  } catch (err) {
-    return { warning: '공유설정을 자동으로 바꾸는 중 오류(' + err.message + ') — 직접 "링크가 있는 모든 사용자"로 공유설정을 확인해주세요.' };
-  }
-}
-
-function toolRegisterReportToRpt(customerName, title, docType, link, permission) {
-  if (!customerName || !String(customerName).trim()) return { error: '고객명이 없습니다.' };
-  if (!link || !String(link).trim()) return { error: '등록할 파일 링크가 없습니다.' };
-
-  const adminCode = PropertiesService.getScriptProperties().getProperty('RPT_ADMIN_CODE');
-  if (!adminCode) return { error: 'RPT_ADMIN_CODE(rpt.netax.kr 관리자 비밀번호)가 스크립트 속성에 설정되어 있지 않습니다.' };
-
-  // 등록 전에 먼저 "링크가 있는 모든 사용자·보기"로 공유설정을 걸어둔다 — 이걸 안 하면
-  // 열람번호는 발급돼도 고객이 실제로 그 파일을 못 여는 상황이 생긴다.
-  const shareResult = ensureLinkShareable_(link);
-
-  // [2026.08] rpt.netax.kr이 이 프로젝트로 이관되면서, 예전엔 별도 프로젝트로 HTTP 호출하던 걸
-  // 이제 같은 프로젝트 안의 report_handleCreateReport를 직접 호출하도록 정리함(왕복 없이 즉시 처리).
-  const data = report_handleCreateReport({
-    admin_code: adminCode,
-    name: String(customerName).trim(),
-    title: title || '',
-    type: docType || '',
-    link: String(link).trim(),
-    permission: permission || '허용'
-  });
-  if (!data.success) {
-    return { error: data.message || '등록에 실패했습니다.' };
-  }
-  return {
-    success: true,
-    report_id: data.report_id,
-    고객명: data.name,
-    열람링크: 'https://rpt.netax.kr/?report_id=' + data.report_id,
-    공유설정: shareResult.shared ? '링크가 있는 모든 사용자·보기로 자동 설정됨' : (shareResult.warning || '')
-  };
-}
-
 const OFFICE_MIME_TO_GOOGLE = {
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'application/vnd.google-apps.document',
   'application/msword': 'application/vnd.google-apps.document',
@@ -4024,8 +3941,7 @@ function handleMoveItem(body) {
 
 /**
  * 파일·폴더를 "링크가 있는 모든 사용자 · 보기 가능"으로 공유설정하고 공유 링크를 돌려준다.
- * ensureLinkShareable_와 같은 방식(멱등 — 이미 공유돼 있어도 다시 걸어도 무방)이지만, 그건
- * 이미 URL을 알고 있을 때(열람관리 발행용)이고 이건 탐색기에서 id로 바로 호출하는 범용 버전.
+ * 멱등 — 이미 공유돼 있어도 다시 걸어도 무방하다. 탐색기에서 id로 바로 부른다.
  */
 function handleShareItem(body) {
   if (!body.id) return { error: 'id가 없습니다.' };
@@ -8515,13 +8431,6 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
         return { type: 'tool_result', tool_use_id: block.id, content: JSON.stringify(resultObj) };
       }
 
-      if (block.name === 'register_report_to_rpt') {
-        // [2026.10.19 보안] 이 도구는 받은 링크의 파일을 "링크 있는 누구나 보기"로 바꾼다 — 숨긴 지시로 AI가 아무 고객 파일이나
-        // 공개할 수 있었다. AI는 등록하지 않고, 세무사님이 열람관리 화면에서 파일을 골라 등록한다.
-        return { type: 'tool_result', tool_use_id: block.id, is_error: true,
-          content: 'AI는 열람 등록(파일 공개 전환)을 하지 않는다. 사용자에게 "사건 작업 › 고객 열람 탭에서 파일을 골라 등록해 주세요"라고 안내하라(파일 링크가 있으면 함께 알려 줘라).' };
-      }
-
       if (block.name === 'lookup_real_estate_price') {
         const input = block.input || {};
         const resultObj = toolLookupRealEstatePrice(input.propertyType, input.lawdCode, input.dealYearMonth);
@@ -10771,7 +10680,7 @@ function generateDailyBriefing_() {
     }
   } catch (e) { }
 
-  body += '## 참고\n예약신청 현황은 이 요약에 아직 포함되지 않습니다(admin.netax.kr의 별도 시스템) — 직접 확인해주세요.\n';
+  body += '## 참고\n예약신청 현황은 이 요약에 아직 포함되지 않습니다 — 넥스 「예약·상담」 화면에서 확인해 주세요.\n';
 
   writeFileOverwrite_(defaultFolder, '오늘의 요약.md', body, 'text/markdown');
 }
@@ -11101,7 +11010,6 @@ const MANAGE_APP_HTTP_FUNCS_ = {
   manageApp_deviceLogin: function (a) { return manageApp_deviceLogin(a[0]); }, // [2026.10.22] 지문 로그인(기기 열쇠 → 로그인 표)
   // [2026.11.30 미니앱] 텔레그램 안에서 연 넥스 화면 — 텔레그램이 서명한 실행 값이 맞고 세무사님일 때만 로그인 표(Telegram.js)
   manageApp_tgLogin: function (a) { return typeof tg_webappLogin_ === 'function' ? tg_webappLogin_(a[0]) : { ok: false, message: '비밀번호로 들어와 주세요.' }; },
-  manageApp_getRptAdminCode: function (a) { return manageApp_getRptAdminCode(a[0]); },
   manageApp_changePassword: function (a) { return manageApp_changePassword(a[0], a[1]); },
   manageApp_call: function (a) { return manageApp_call(a[0], a[1], a[2]); },
   // [2026.10.17] 관리 서버(gs-light)가 화면의 세션 토큰이 맞는지 물을 때 — 맞다/아니다만 답한다(비밀값은 안 내보냄).
@@ -11276,15 +11184,6 @@ function manageApp_getApiSecret(token) {
   return '';
 }
 
-// [2026.09] 열람관리 "미리보기"용 — rpt.netax.kr은 고객용 페이지라 원래 비밀번호를 입력해야
-// 열리는데, admin.netax.kr(구 어드민)이 하던 것처럼 URL에 &admin=RPT_ADMIN_CODE를 붙이면
-// rpt.netax.kr 자체가 그 값을 보고 비밀번호 확인을 건너뛴다(관리자 직권 미리보기). 세션
-// 토큰을 검증한 뒤에만 내려준다(위와 동일한 이유).
-function manageApp_getRptAdminCode(token) {
-  if (!manageApp_verifySessionToken_(token)) return '';
-  return PropertiesService.getScriptProperties().getProperty('RPT_ADMIN_CODE') || '';
-}
-
 // [2026.09] 설정 화면 — 비밀번호 변경. 이미 로그인된 상태라도 현재 비밀번호를 한 번 더 확인해서,
 // 자리를 비운 사이 누가 열려있는 화면으로 바로 비밀번호를 바꿔버리는 것을 막는다.
 function manageApp_changePassword(currentPw, newPw) {
@@ -11298,13 +11197,7 @@ function manageApp_changePassword(currentPw, newPw) {
   return { success: true };
 }
 
-// report 모듈의 관리자 전용 액션들 — 원래 admin.netax.kr에서 admin_code를 직접 입력받아 쓰던
-// 것과 달리, 이 관리 앱은 이미 자체 비밀번호(MANAGE_APP_PASSWORD)로 로그인한 신뢰된 컨텍스트라
-// 이중으로 다시 입력받지 않고 서버가 RPT_ADMIN_CODE를 대신 채워 넣는다.
-const MANAGE_APP_RPT_ADMIN_ACTIONS_ = ['admin_list', 'clear_password', 'delete_report'];
-// [2026.09] my 모듈(my.netax.kr)의 관리자 전용 액션들 — report 모듈과 완전히 다른 스크립트
-// 속성(ADMIN_CODE, RPT_ADMIN_CODE와는 다른 값)을 쓴다. admin_list는 report/my 두 모듈이
-// action 이름을 공유하는 특이 케이스라(body.module로 구분) 아래서 따로 처리한다.
+// [2026.09] my 모듈(my.netax.kr)의 관리자 전용 액션 — 세션 토큰으로 이미 확인된 화면이라 서버가 스크립트 속성 ADMIN_CODE를 대신 채운다.
 const MANAGE_APP_MY_ADMIN_ACTIONS_ = ['admin_create_case']; // [2026.11.30] 체크리스트 관리 입구는 옛 고객창구와 함께 걷음
 
 // [2026.09] manage 앱의 모든 화면이 fetch 대신 google.script.run으로 호출하는 단일 진입점.
@@ -11320,11 +11213,7 @@ function manageApp_call(action, payload, sessionToken) {
   }
   try { if (typeof nrMarkUse_ === 'function') nrMarkUse_(); } catch (e) {} // [2026.11.14 밤 검토서 갱신] job 화면을 쓰는 흔적(30분 넘게 없으면 "컴퓨터 꺼짐"으로 봄)
   const body = Object.assign({}, payload || {}, { action: action });
-  if (action === 'admin_list' && body.module === 'my') {
-    body.admin_code = PropertiesService.getScriptProperties().getProperty('ADMIN_CODE');
-  } else if (MANAGE_APP_RPT_ADMIN_ACTIONS_.indexOf(action) !== -1) {
-    body.admin_code = PropertiesService.getScriptProperties().getProperty('RPT_ADMIN_CODE');
-  } else if (MANAGE_APP_MY_ADMIN_ACTIONS_.indexOf(action) !== -1) {
+  if (MANAGE_APP_MY_ADMIN_ACTIONS_.indexOf(action) !== -1) {
     body.admin_code = PropertiesService.getScriptProperties().getProperty('ADMIN_CODE');
   }
   // [2026.09 버그수정] doPost는 전체를 try/catch로 감싸 어떤 예외든 안전한 {error:...}로
@@ -11357,7 +11246,7 @@ const BOOKING_OWNER_PHONE = '01050419639';
 const BOOKING_COLOR_PENDING = '11';    // 신청 대기 (토마토, 붉은 계통)
 const BOOKING_COLOR_CONFIRMED = '9';   // 확정 처리 시 자동으로 지정할 색(블루베리)
 
-// [2026.09 버그수정/보안] booking_createApplication은 로그인 없이 누구나 접근하는 공개
+// [2026.09 버그수정/보안] 상담신청 접수(지금은 창구 「자문 의뢰」)는 로그인 없이 누구나 접근하는 공개
 // 신청폼(netax.kr)에서 값을 받아 그대로 Sheets 셀에 setValues()로 쓴다. 셀 값이 "="로
 // 시작하면 구글시트가 실제 수식으로 해석하므로(예: =HYPERLINK(...)로 다른 셀 값을 외부로
 // 유출하거나 피싱링크를 여는 수식), 신청자가 이름/상황 등에 그런 값을 넣고 세무사님이
@@ -11444,9 +11333,8 @@ function booking_getAvailability(dateStr) {
 const BOOKING_PHONE_RE_ = /^01[0-9]-?\d{3,4}-?\d{4}$/;
 
 // ===== 신청 생성 =====
-function booking_createApplication(body) { return booking_createCore_(body, {}); }
 // [2026-12-23 차례 2] netax.kr 창구 「자문 의뢰 — 먼저 뵙고 싶습니다」(EumAsk.js)도 같은 접수 길 — 출처 「창구」, 알림은 이음챗 봇이 따로 보내므로 여기선 안 보냄.
-//  opt는 서버 안에서만 넘긴다(공개 입구 apply의 body로는 바꿀 수 없음). 돌려주는 값에 예약 시트 줄 번호(row)를 더함.
+//  opt는 서버 안에서만 넘긴다(고객이 보낸 body로는 바꿀 수 없음). 돌려주는 값에 예약 시트 줄 번호(row)를 더함.
 function booking_createCore_(body, opt) {
   opt = opt || {};
   const { date, time, name, phone, type, situation, statuses, field } = body;
@@ -11563,7 +11451,7 @@ function booking_getBookings() {
 }
 
 // [2026.09] 5단계 — 예약 직권등록: 운영자가 고객 신청 없이 예약을 직접 만든다. 승인 절차 없이
-// 바로 "확정" 상태로 저장하고 캘린더 색상도 확정색으로 만든다(booking_createApplication +
+// 바로 "확정" 상태로 저장하고 캘린더 색상도 확정색으로 만든다(booking_createCore_ +
 // booking_finalizeApproval을 합쳐서 승인 단계를 생략한 것과 같음).
 function booking_adminCreate(body) {
   const { date, time, name, phone, type, situation, field } = body;
@@ -12343,486 +12231,8 @@ function desk_doPost(body) {
 }
 
 // =========================================================
-// report 모듈 — 자문보고서 열람 시스템(rpt.netax.kr, admin.netax.kr 보고서관리) 이관 (2026.08)
-// admin_code 스크립트 속성은 My 모듈과 이름 충돌을 피하려고 RPT_ADMIN_CODE로 통일했다
-// (마침 이 프로젝트의 AI 도구 toolRegisterReportToRpt가 이미 이 이름을 쓰고 있어서 그대로 재사용).
-// =========================================================
-const REPORT_SHEET_ID = '1fE0Vm33n8ivSzO0bFV6xwK6Bxav-Xdi92yHvYVpqZOc';
-const REPORT_SHEET_CUSTOMER = 'Reports';
-const REPORT_SHEET_LOG = 'AccessLog';
-const REPORT_ID_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-const REPORT_ID_LENGTH = 4;
-const REPORT_LAW_OC = 'netax';
-
-function report_isValidAdminCode(inputCode) {
-  const storedAdminCode = PropertiesService.getScriptProperties().getProperty('RPT_ADMIN_CODE');
-  if (!storedAdminCode || !inputCode) return false;
-  return String(inputCode).toLowerCase() === String(storedAdminCode).toLowerCase();
-}
-
-// [2026.10.20 보안] 고객 창구(rpt.netax.kr 열람·my.netax.kr 포털) 대입 제한 — 열람번호가 4자리(약 92만 가지)이고 틀린 횟수 제한이
-// 없어, 번호·비밀번호를 끝없이 맞춰 볼 수 있었다. 구글 서버는 접속자 주소를 모르므로 두 가지로 막는다(기록은 캐시 — 속성 개수와 무관).
-//  ① 번호마다: 비밀번호 틀림 5번/30분 → 그 번호 30분 잠금
-//  ② 전체: 실패(없는 번호·틀린 비밀번호·관리자 코드 틀림) 합계 10분에 60번 → 10분간 모든 고객 창구 잠금(정상 이용은 10분에 몇 번 수준)
-//  ③ 비밀번호를 묻기 전 응답(needs_setup·needs_login)의 고객 이름은 성만 남긴다(번호만 맞혀도 이름이 나가던 것)
-// 관리자 코드가 맞는 열람(job 열람관리 미리보기)은 막지 않는다.
-const CUST_FAIL_ID_MAX_ = 5, CUST_FAIL_ID_SEC_ = 1800, CUST_FAIL_ALL_MAX_ = 60, CUST_FAIL_ALL_SEC_ = 600;
-const CUST_FAIL_MSGS_ = ['존재하지 않는 report_id입니다.', '비밀번호가 일치하지 않습니다.', '인증에 실패했습니다.', 'report_id와 password_hash가 필요합니다.'];
-function custGuard_(kind, body, fn) {
-  const cache = CacheService.getScriptCache();
-  const rid = String((body && body.report_id) || '').trim().toUpperCase().slice(0, 20);
-  const isAdmin = kind === 'rpt' && body && body.admin_code && report_isValidAdminCode(body.admin_code);
-  if (!isAdmin) {
-    if (cache.get('cust_lock_all')) return { success: false, locked: true, message: '접속 시도가 너무 많아 잠시 막혔습니다. 10분 뒤 다시 시도해 주세요.' };
-    if (rid && cache.get('cust_lock_' + kind + '_' + rid)) return { success: false, locked: true, message: '비밀번호를 여러 번 틀려 30분간 잠겼습니다. 잠시 뒤 다시 시도하시거나 사무소로 연락해 주세요.' };
-  }
-  const res = fn(body);
-  if (isAdmin || !res || res.success !== false) return res;
-  if (res.needs_setup || res.needs_login) {
-    if (res.customer_name) { const n = String(res.customer_name); res.customer_name = n.slice(0, 1) + '○'.repeat(Math.max(1, Math.min(3, n.length - 1))); }
-    return res;
-  }
-  const wrongPw = res.message === '비밀번호가 일치하지 않습니다.' || res.message === '인증에 실패했습니다.';
-  const isFail = CUST_FAIL_MSGS_.indexOf(res.message) !== -1 || (kind === 'rpt' && body && body.admin_code);
-  if (!isFail) return res;
-  const all = Number(cache.get('cust_fail_all') || 0) + 1;
-  cache.put('cust_fail_all', String(all), CUST_FAIL_ALL_SEC_);
-  if (all >= CUST_FAIL_ALL_MAX_) cache.put('cust_lock_all', '1', CUST_FAIL_ALL_SEC_);
-  if (wrongPw && rid) {
-    const k = 'cust_fail_' + kind + '_' + rid, n = Number(cache.get(k) || 0) + 1;
-    cache.put(k, String(n), CUST_FAIL_ID_SEC_);
-    if (n >= CUST_FAIL_ID_MAX_) cache.put('cust_lock_' + kind + '_' + rid, '1', CUST_FAIL_ID_SEC_);
-  }
-  Utilities.sleep(1000); // 실패는 1초 늦게 답해 빠른 대입을 늦춘다
-  return res;
-}
-
-function report_handleReportAccess(params) {
-  const reportId = (params.report_id || '').trim();
-  const passwordHash = params.password_hash || '';
-  const adminCode = params.admin_code || '';
-
-  if (!reportId) {
-    return { success: false, message: 'report_id가 필요합니다.' };
-  }
-
-  const lock = LockService.getScriptLock();
-  try {
-    lock.waitLock(10000);
-  } catch (lockErr) {
-    return { success: false, message: '동시 접속이 많아 처리가 지연되고 있습니다. 잠시 후 다시 시도해주세요.' };
-  }
-
-  try {
-    const ss = SpreadsheetApp.openById(REPORT_SHEET_ID);
-    const sheet = ss.getSheetByName(REPORT_SHEET_CUSTOMER);
-    const data = sheet.getDataRange().getValues();
-    const headers = data[0];
-
-    const colName = headers.indexOf('고객명');
-    const colReportId = headers.indexOf('report_id');
-    const colHash = headers.indexOf('비밀번호해시');
-    const colExpiry = headers.indexOf('만료일');
-    const colLink = headers.indexOf('자료링크');
-    const colPermission = headers.indexOf('권한');
-
-    let targetRow = null;
-    let rowIndex = -1;
-    for (let i = 1; i < data.length; i++) {
-      if (String(data[i][colReportId]).trim() === reportId) {
-        targetRow = data[i];
-        rowIndex = i + 1;
-        break;
-      }
-    }
-
-    if (!targetRow) {
-      return { success: false, message: '존재하지 않는 report_id입니다.' };
-    }
-
-    const isAdmin = report_isValidAdminCode(adminCode);
-
-    const storedHash = String(targetRow[colHash]).trim();
-    const hasPassword = storedHash.length > 0;
-
-    if (!isAdmin) {
-      const expiry = new Date(targetRow[colExpiry]);
-      expiry.setHours(0, 0, 0, 0);
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      if (today > expiry) {
-        return { success: false, message: '열람 기간이 만료되었습니다.' };
-      }
-
-      if (!hasPassword) {
-        if (!passwordHash) {
-          return { success: false, needs_setup: true, customer_name: targetRow[colName], message: '최초 접속입니다. 비밀번호를 설정해주세요.' };
-        }
-        sheet.getRange(rowIndex, colHash + 1).setValue(passwordHash);
-        SpreadsheetApp.flush();
-      } else {
-        if (!passwordHash) {
-          return { success: false, needs_login: true, customer_name: targetRow[colName], message: '비밀번호를 입력해주세요.' };
-        }
-        if (passwordHash !== storedHash) {
-          return { success: false, message: '비밀번호가 일치하지 않습니다.' };
-        }
-      }
-    }
-
-    if (!isAdmin) {
-      report_logAccess(ss, reportId);
-    }
-
-    const link = targetRow[colLink];
-    const permission = colPermission >= 0 ? String(targetRow[colPermission]).trim() : '허용';
-    const response = {
-      success: true,
-      customer_name: targetRow[colName],
-      is_admin: isAdmin,
-      download_allowed: permission !== '차단'
-    };
-
-    const file = report_tryReadReportFile(link);
-    if (file && file.type === 'html') {
-      response.report_html = file.content;
-    } else if (file && file.type === 'md') {
-      response.report_content = file.content;
-    } else {
-      response.material_link = link;
-    }
-    return response;
-
-  } finally {
-    lock.releaseLock();
-  }
-}
-
-function report_handleAdminList(adminCode) {
-  if (!report_isValidAdminCode(adminCode)) {
-    return { success: false, message: '관리자 코드가 올바르지 않습니다.' };
-  }
-
-  const ss = SpreadsheetApp.openById(REPORT_SHEET_ID);
-  const sheet = ss.getSheetByName(REPORT_SHEET_CUSTOMER);
-  const data = sheet.getDataRange().getValues();
-  const headers = data[0];
-
-  const colName = headers.indexOf('고객명');
-  const colReportId = headers.indexOf('report_id');
-  const colIssued = headers.indexOf('발급일');
-  const colTitle = headers.indexOf('명칭');
-  const colExpiry = headers.indexOf('만료일');
-  const colHash = headers.indexOf('비밀번호해시');
-
-  const accessMap = {};
-  const logSheet = ss.getSheetByName(REPORT_SHEET_LOG);
-  const logData = logSheet.getDataRange().getValues();
-  for (let i = 0; i < logData.length; i++) {
-    const rid = logData[i][0];
-    const ts = new Date(logData[i][1]);
-    if (!rid || isNaN(ts.getTime())) continue;
-    if (!accessMap[rid]) accessMap[rid] = { count: 0, first: ts, last: ts };
-    accessMap[rid].count++;
-    if (ts < accessMap[rid].first) accessMap[rid].first = ts;
-    if (ts > accessMap[rid].last) accessMap[rid].last = ts;
-  }
-
-  const customers = [];
-  for (let i = 1; i < data.length; i++) {
-    const reportId = data[i][colReportId];
-    if (!reportId) continue;
-    const expiryDate = colExpiry >= 0 ? data[i][colExpiry] : '';
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const isExpired = expiryDate ? (new Date(expiryDate) < today) : false;
-    const access = accessMap[reportId] || null;
-    customers.push({
-      name: data[i][colName],
-      report_id: reportId,
-      title: colTitle >= 0 ? data[i][colTitle] : '',
-      issued: colIssued >= 0 ? data[i][colIssued] : '',
-      expiry: expiryDate,
-      is_expired: isExpired,
-      has_accessed: colHash >= 0 ? String(data[i][colHash]).trim().length > 0 : false,
-      access_count: access ? access.count : 0,
-      first_access: access ? access.first.toISOString() : '',
-      last_access: access ? access.last.toISOString() : ''
-    });
-  }
-
-  return { success: true, customers: customers };
-}
-
-function report_handleCreateReport(params) {
-  const adminCode = params.admin_code || '';
-  if (!report_isValidAdminCode(adminCode)) {
-    return { success: false, message: '관리자 코드가 올바르지 않습니다.' };
-  }
-
-  const name = String(params.name || '').trim();
-  const title = String(params.title || '').trim();
-  const type = String(params.type || '').trim();
-  const link = String(params.link || '').trim();
-  const permission = String(params.permission || '허용').trim();
-
-  if (!name) return { success: false, message: '고객명은 필수입니다.' };
-  if (!link) return { success: false, message: '자료링크는 필수입니다.' };
-
-  const lock = LockService.getScriptLock();
-  try {
-    lock.waitLock(10000);
-  } catch (lockErr) {
-    return { success: false, message: '처리가 지연되고 있습니다. 잠시 후 다시 시도해주세요.' };
-  }
-
-  try {
-    const ss = SpreadsheetApp.openById(REPORT_SHEET_ID);
-    const sheet = ss.getSheetByName(REPORT_SHEET_CUSTOMER);
-    const totalCols = sheet.getLastColumn();
-    const headers = sheet.getRange(1, 1, 1, totalCols).getValues()[0];
-
-    const colName = headers.indexOf('고객명');
-    const colReportId = headers.indexOf('report_id');
-    const colIssued = headers.indexOf('발급일');
-    const colHash = headers.indexOf('비밀번호해시');
-    const colLink = headers.indexOf('자료링크');
-    const colTitle = headers.indexOf('명칭');
-    const colType = headers.indexOf('유형');
-    const colPermission = headers.indexOf('권한');
-    const colExpiry = headers.indexOf('만료일');
-
-    const reportId = report_generateReportId(sheet, headers);
-    const today = new Date();
-
-    const rowValues = new Array(totalCols).fill('');
-    if (colName >= 0) rowValues[colName] = name;
-    if (colReportId >= 0) rowValues[colReportId] = reportId;
-    if (colIssued >= 0) rowValues[colIssued] = today;
-    if (colHash >= 0) rowValues[colHash] = '';
-    if (colLink >= 0) rowValues[colLink] = link;
-    if (colTitle >= 0) rowValues[colTitle] = title;
-    if (colType >= 0) rowValues[colType] = type;
-    if (colPermission >= 0) rowValues[colPermission] = permission;
-
-    const newRow = sheet.getLastRow() + 1;
-    sheet.getRange(newRow, 1, 1, totalCols).setValues([rowValues]);
-
-    if (colExpiry >= 0 && colIssued >= 0) {
-      const issuedCellA1 = sheet.getRange(newRow, colIssued + 1).getA1Notation();
-      sheet.getRange(newRow, colExpiry + 1).setFormula('=' + issuedCellA1 + '+30');
-    }
-
-    SpreadsheetApp.flush();
-    return { success: true, report_id: reportId, name: name };
-
-  } finally {
-    lock.releaseLock();
-  }
-}
-
-function report_handleClearPassword(params) {
-  const adminCode = params.admin_code || '';
-  if (!report_isValidAdminCode(adminCode)) {
-    return { success: false, message: '관리자 코드가 올바르지 않습니다.' };
-  }
-
-  const reportId = String(params.report_id || '').trim();
-  if (!reportId) return { success: false, message: 'report_id가 필요합니다.' };
-
-  const lock = LockService.getScriptLock();
-  try {
-    lock.waitLock(10000);
-  } catch (lockErr) {
-    return { success: false, message: '처리가 지연되고 있습니다. 잠시 후 다시 시도해주세요.' };
-  }
-
-  try {
-    const ss = SpreadsheetApp.openById(REPORT_SHEET_ID);
-    const sheet = ss.getSheetByName(REPORT_SHEET_CUSTOMER);
-    const data = sheet.getDataRange().getValues();
-    const headers = data[0];
-    const colReportId = headers.indexOf('report_id');
-    const colHash = headers.indexOf('비밀번호해시');
-
-    let rowIndex = -1;
-    for (let i = 1; i < data.length; i++) {
-      if (String(data[i][colReportId]).trim() === reportId) { rowIndex = i + 1; break; }
-    }
-
-    if (rowIndex === -1) return { success: false, message: '존재하지 않는 report_id입니다.' };
-    if (colHash === -1) return { success: false, message: '비밀번호해시 컬럼을 찾을 수 없습니다.' };
-
-    sheet.getRange(rowIndex, colHash + 1).setValue('');
-    SpreadsheetApp.flush();
-    return { success: true };
-
-  } finally {
-    lock.releaseLock();
-  }
-}
-
-function report_handleDeleteReport(params) {
-  const adminCode = params.admin_code || '';
-  if (!report_isValidAdminCode(adminCode)) {
-    return { success: false, message: '관리자 코드가 올바르지 않습니다.' };
-  }
-
-  const reportId = String(params.report_id || '').trim();
-  if (!reportId) return { success: false, message: 'report_id가 필요합니다.' };
-
-  const lock = LockService.getScriptLock();
-  try {
-    lock.waitLock(10000);
-  } catch (lockErr) {
-    return { success: false, message: '처리가 지연되고 있습니다. 잠시 후 다시 시도해주세요.' };
-  }
-
-  try {
-    const ss = SpreadsheetApp.openById(REPORT_SHEET_ID);
-    const sheet = ss.getSheetByName(REPORT_SHEET_CUSTOMER);
-    const data = sheet.getDataRange().getValues();
-    const headers = data[0];
-    const colReportId = headers.indexOf('report_id');
-
-    let rowIndex = -1;
-    for (let i = 1; i < data.length; i++) {
-      if (String(data[i][colReportId]).trim() === reportId) { rowIndex = i + 1; break; }
-    }
-
-    if (rowIndex === -1) return { success: true, already: true, message: '이미 지운 보고서입니다.' }; // [2026.11.03] 화면 보낼 함이 다시 보내도 성공으로
-
-    sheet.deleteRow(rowIndex);
-    SpreadsheetApp.flush();
-    return { success: true };
-
-  } finally {
-    lock.releaseLock();
-  }
-}
-
-function report_handleGetStatuteMst(params) {
-  const adminCode = params.admin_code || '';
-  if (!report_isValidAdminCode(adminCode)) {
-    return { success: false, message: '관리자 코드가 올바르지 않습니다.' };
-  }
-
-  const lawName = String(params.law_name || '').trim();
-  if (!lawName) return { success: false, message: 'law_name이 필요합니다.' };
-
-  const normalizedTarget = lawName.replace(/\s+/g, '');
-  const cache = CacheService.getScriptCache();
-  const cacheKey = 'statute_mst_' + normalizedTarget;
-  const cached = cache.get(cacheKey);
-  if (cached) {
-    return { success: true, law_name: lawName, mst: cached, cached: true };
-  }
-
-  try {
-    const url = 'https://www.law.go.kr/DRF/lawSearch.do?OC=' + REPORT_LAW_OC +
-      '&target=law&type=XML&query=' + encodeURIComponent(lawName);
-    const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
-
-    if (res.getResponseCode() !== 200) {
-      return { success: false, message: '법령정보센터 응답 오류: ' + res.getResponseCode() };
-    }
-
-    const xml = XmlService.parse(res.getContentText('UTF-8'));
-    const root = xml.getRootElement();
-    const laws = root.getChildren('law');
-
-    let mst = null;
-    for (let i = 0; i < laws.length; i++) {
-      const nameInResult = (laws[i].getChildText('법령명한글') || '').replace(/\s+/g, '');
-      if (nameInResult === normalizedTarget) {
-        mst = laws[i].getChildText('법령일련번호');
-        break;
-      }
-    }
-    if (!mst && laws.length > 0) {
-      mst = laws[0].getChildText('법령일련번호');
-    }
-
-    if (!mst) return { success: false, message: '해당 법령을 찾을 수 없습니다: ' + lawName };
-
-    cache.put(cacheKey, mst, 21600);
-    return { success: true, law_name: lawName, mst: mst };
-
-  } catch (err) {
-    return { success: false, message: '조회 오류: ' + err.message };
-  }
-}
-
-function report_tryReadReportFile(link) {
-  try {
-    const match = String(link).match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
-    if (!match) return null;
-
-    const file = DriveApp.getFileById(match[1]);
-    const name = file.getName().toLowerCase();
-
-    if (name.endsWith('.html') || name.endsWith('.htm')) {
-      return { type: 'html', content: file.getBlob().getDataAsString('UTF-8') };
-    }
-    if (name.endsWith('.md') || name.endsWith('.markdown')) {
-      return { type: 'md', content: file.getBlob().getDataAsString('UTF-8') };
-    }
-    return null;
-  } catch (err) {
-    return null;
-  }
-}
-
-function report_logAccess(ss, reportId) {
-  const logSheet = ss.getSheetByName(REPORT_SHEET_LOG);
-  logSheet.insertRowBefore(2);
-  logSheet.getRange(2, 1, 1, 2).setValues([[reportId, new Date()]]);
-}
-
-function report_generateReportId(sheet, headers) {
-  const data = sheet.getDataRange().getValues();
-  const colReportId = headers.indexOf('report_id');
-
-  const existingIds = new Set(
-    data.slice(1).map(function (row) { return String(row[colReportId]).trim(); }).filter(Boolean)
-  );
-
-  function randomCode() {
-    let code = '';
-    for (let i = 0; i < REPORT_ID_LENGTH; i++) {
-      code += REPORT_ID_CHARS[Math.floor(Math.random() * REPORT_ID_CHARS.length)];
-    }
-    return code;
-  }
-
-  let newId;
-  do {
-    newId = randomCode();
-  } while (existingIds.has(newId));
-
-  return newId;
-}
-
-function report_doPost(body) {
-  // admin_list는 my 모듈과 이름이 겹쳐서, module:'my'로 명시된 경우만 my 쪽으로 넘긴다.
-  if (body.action === 'admin_list' && body.module === 'my') {
-    return my_handleAdminList(body.admin_code || '');
-  }
-  switch (body.action) {
-    case 'admin_list':      return report_handleAdminList(body.admin_code || '');
-    case 'create_report':   return report_handleCreateReport(body);
-    case 'clear_password':  return report_handleClearPassword(body);
-    case 'delete_report':   return report_handleDeleteReport(body);
-    case 'get_statute_mst': return report_handleGetStatuteMst(body);
-    case 'report_access':   return custGuard_('rpt', body, report_handleReportAccess);
-    default: return { success: false, message: '알 수 없는 action: ' + body.action };
-  }
-}
-
-// =========================================================
 // my 모듈 — my.netax.kr(고객 통합 페이지) 백엔드 이관 (2026.08)
-// admin_code 스크립트 속성은 report 모듈이 RPT_ADMIN_CODE로 옮겨가서 비게 된 원래
-// 이름(ADMIN_CODE)을 그대로 재사용.
+// admin_code 스크립트 속성 이름은 ADMIN_CODE.
 // =========================================================
 let MY_SHEET_ID = '1-rHNUuds5QxmH9OoLpfIejnlPmNnlyuHGWTLZCM3XU4';
 const MY_SHEET_CASES = 'Cases';
@@ -12976,46 +12386,6 @@ function my_setExpiryByReportId_(reportId, expiryDate) {
     }
   }
 }
-
-function my_handleAdminList(adminCode) {
-  if (!my_isValidAdminCode(adminCode)) {
-    return { success: false, message: '관리자 코드가 올바르지 않습니다.' };
-  }
-  const ss = SpreadsheetApp.openById(MY_SHEET_ID);
-  const sheet = ss.getSheetByName(MY_SHEET_CASES);
-  const data = sheet.getDataRange().getValues();
-  const headers = data[0];
-  const col = my_colMap_(headers);
-
-  const cases = [];
-  for (let i = 1; i < data.length; i++) {
-    const row = data[i];
-    if (!row[col.report_id]) continue;
-
-    let checklist = [];
-    try { checklist = JSON.parse(row[col.체크리스트] || '[]'); } catch (e) { checklist = []; }
-    let status = {};
-    try { status = JSON.parse(row[col.제출상태] || '{}'); } catch (e) { status = {}; }
-
-    cases.push({
-      name: row[col.고객명],
-      case_name: row[col.사건명],
-      report_id: row[col.report_id],
-      issued: row[col.발급일],
-      expiry: row[col.만료일],
-      has_password: String(row[col.비밀번호해시]).trim().length > 0,
-      folder_id: row[col.폴더ID],
-      checklist: checklist,
-      submission_status: status
-    });
-  }
-  return { success: true, cases: cases };
-}
-
-
-
-
-
 
 function my_getOrCreateSubfolder_(parentFolder, name) {
 // [2026.11.14] 「보고서」는 합치기 전 「보고서_내부」(같은 폴더)를 먼저 찾는다
