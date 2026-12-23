@@ -131,7 +131,13 @@
         }, function(err){ clearTimeout(timer); item.reject(new Error('기장 서버에 닿지 못했습니다: ' + String(err && err.message || err) + ' — 저장 작업이었다면 화면을 새로고침해 반영됐는지 먼저 확인하세요.')); });
     }
     var queue = [], flushTimer = null;
+    // [2026.12.23 설정 탭 일소 ㉢] 밤 검토서 갱신의 「쓰신 흔적」 = 세무사님이 마지막으로 누르거나 적거나 굴린 때.
+    //  화면이 켜져 있기만 해도 10분 흔적·뒤 일(새 글 확인 등)이 서버를 불러 「쓰는 중」으로 보였다 — 이제 서버 호출마다 이 시각을 넷째 값으로 싣고,
+    //  서버(AutoWatch.js nrMarkUse_)는 이 시각으로만 30분을 센다. 화면을 연 순간도 쓰신 것으로 친다.
+    window.nxLastInputAt_ = Date.now();
+    ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(function(ev){ document.addEventListener(ev, function(){ window.nxLastInputAt_ = Date.now(); }, { capture: true, passive: true }); });
     function post(fnName, args){
+      if (fnName === 'manageApp_call' && args && args.length >= 3) args = args.slice(0, 3).concat([Number(window.nxLastInputAt_) || 0]);
       return new Promise(function(resolve, reject){
         if (isBkAction(fnName, args)) { viaBk({ fn: fnName, args: args, resolve: resolve, reject: reject }); return; }
         var sv = sideServerFor(fnName, args);

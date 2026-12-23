@@ -36,7 +36,22 @@ if (start !== null) {
   const local = execSync('git rev-parse HEAD', { cwd }).toString().trim();
   if (sha !== local) { console.log('아직 푸시 안 된 커밋이 있습니다 — git push 후 다시 실행하세요.'); process.exit(1); }
   const msg = argOf('--msg') || execSync('git log -1 --format=%s origin/main', { cwd }).toString().trim();
-  post({ action: 'gh_mark_deployed', sha, msg }).then(t => {
+  // [2026.12.23 설정 탭 일소 B5] 지난 배포 뒤 커밋 전부(합침 안 포함, 본문까지)를 git에서 뽑아 넘긴다 — 서버가 깃허브 목록(최근 20개)만 보면
+  //  [개선#S-]·[요청#R] 표시를 놓쳐 장부·요청이 「반영됨」으로 안 바뀌었다(12-22 S-0022·S-0076·R2612021603).
+  const commitsSince = (prev) => {
+    try {
+      if (!/^[0-9a-f]{40}$/.test(prev || '')) return null;
+      execSync('git merge-base --is-ancestor ' + prev + ' ' + sha, { cwd });
+      const raw = execSync('git log --format=%H%x1f%cs%x1f%s%x1f%b%x1e ' + prev + '..' + sha, { cwd, maxBuffer: 64 * 1024 * 1024 }).toString();
+      return raw.split('\x1e').map(s => s.replace(/^\s+/, '')).filter(Boolean).slice(0, 400).map(s => { const [h, at, sub, body] = s.split('\x1f'); return { sha: h, at, msg: sub, body: String(body || '').replace(/Co-Authored-By:.*$/gim, '').trim().slice(0, 1500) }; });
+    } catch (e) { return null; }
+  };
+  //  --since <sha>: 한 번만 더 넓게(예전 배포에서 놓친 표시를 다시 읽힐 때). 이미 반영됨인 줄은 서버가 다시 안 찍는다.
+  const since = argOf('--since');
+  (since ? Promise.resolve(commitsSince(execSync('git rev-parse ' + since, { cwd }).toString().trim()))
+    : post({ action: 'gh_deploy_status' }).then(t => { let s = null; try { s = JSON.parse(t); } catch (e) {} return commitsSince(s && s.deployed); }).catch(() => null))
+    .then(commits => { if (commits) console.log('지난 배포 뒤 커밋 ' + commits.length + '개를 함께 넘김'); return post(Object.assign({ action: 'gh_mark_deployed', sha, msg }, commits ? { commits } : {})); })
+    .then(t => {
     let o = null; try { o = JSON.parse(t); } catch (e) {}
     if (!o) { console.log(t.slice(0, 300), sha.slice(0, 7)); return; }
     const bad = ((o.check && o.check.items) || []).filter(x => !x.ok);

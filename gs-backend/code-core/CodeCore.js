@@ -1989,7 +1989,7 @@ function dispatchClientAction0_(body) {
   if (body.action === 'ai_judge_save') return jsonResponse(aiJudgeSave_(body));
   if (body.action === 'ai_ask_slots') return jsonResponse(aiAskSlots_(body));
   if (body.action === 'ai_cross_check') return jsonResponse(aiCrossCheck_(body));
-  if (body.action === 'gh_mark_deployed') { if (!/^[0-9a-f]{40}$/.test(String(body.sha || ''))) return jsonResponse({ success: false, error: 'sha 형식 오류' }); gh_markDeployed_(body.sha); try { cpPrereadEnsureTrigger_(); } catch (e) {} try { if (typeof nrEnsureTrigger_ === 'function') nrEnsureTrigger_(); } catch (e) {} /* [2026.11.14] 밤 검토서 갱신 틱도 배포 기록 때 건다(새벽 2시 밤 점검만 기다리면 첫날 1~2시가 빠짐) */ let chk = null; try { chk = deploySmoke_().last; } catch (e) {} let rec = null; try { rec = deployRecordPc_(body, chk); } catch (e) {} return jsonResponse({ success: true, check: chk, recorded: rec }); } // PC에서 clasp 배포·푸시 후 기준 맞춤(tools/mark-deployed.js)
+  if (body.action === 'gh_mark_deployed') { if (!/^[0-9a-f]{40}$/.test(String(body.sha || ''))) return jsonResponse({ success: false, error: 'sha 형식 오류' }); gh_markDeployed_(body.sha, body.commits); try { cpPrereadEnsureTrigger_(); } catch (e) {} try { if (typeof nrEnsureTrigger_ === 'function') nrEnsureTrigger_(); } catch (e) {} /* [2026.11.14] 밤 검토서 갱신 틱도 배포 기록 때 건다(새벽 2시 밤 점검만 기다리면 첫날 1~2시가 빠짐) */ let chk = null; try { chk = deploySmoke_().last; } catch (e) {} let rec = null; try { rec = deployRecordPc_(body, chk); } catch (e) {} return jsonResponse({ success: true, check: chk, recorded: rec }); } // PC에서 clasp 배포·푸시 후 기준 맞춤(tools/mark-deployed.js)
   if (body.action === 'gh_pr_list') return jsonResponse(gh_prList_(!!body.fresh)); // [2026.10.20] 승인 대기 수정안
   if (body.action === 'gh_pr_merge') return jsonResponse(gh_prMerge_(body));
   if (body.action === 'gh_pr_close') return jsonResponse(gh_prClose_(body));
@@ -11161,7 +11161,7 @@ const MANAGE_APP_HTTP_FUNCS_ = {
   // [2026.11.30 미니앱] 텔레그램 안에서 연 넥스 화면 — 텔레그램이 서명한 실행 값이 맞고 세무사님일 때만 로그인 표(Telegram.js)
   manageApp_tgLogin: function (a) { return typeof tg_webappLogin_ === 'function' ? tg_webappLogin_(a[0]) : { ok: false, message: '비밀번호로 들어와 주세요.' }; },
   manageApp_changePassword: function (a) { return manageApp_changePassword(a[0], a[1]); },
-  manageApp_call: function (a) { return manageApp_call(a[0], a[1], a[2]); },
+  manageApp_call: function (a) { return manageApp_call(a[0], a[1], a[2], a[3]); },
   // [2026.10.17] 관리 서버(gs-light)가 화면의 세션 토큰이 맞는지 물을 때 — 맞다/아니다만 답한다(비밀값은 안 내보냄).
   manageApp_checkToken: function (a) { return { ok: manageApp_verifySessionToken_(a[0]) }; },
   // [2026.10.17] 부가서비스 서버(gs-extra)용 — 토큰이 맞으면 폴더 위치 설정(비밀값 아님)만 함께 준다. 부가서비스 서버는 이 값이
@@ -11357,11 +11357,11 @@ const MANAGE_APP_MY_ADMIN_ACTIONS_ = ['admin_create_case']; // [2026.11.30] 체�
 // 직접 호출할 수 있어, 실제로는 이 함수가 전체 사건·고객 데이터에 대한 무인증 진입점이었다.
 // 이제 로그인 성공 시 발급된 세션 토큰을 매 호출마다 검증한다.
 // 반환값은 google.script.run이 그대로 직렬화할 수 있도록 ContentService가 아닌 평범한 객체로 풀어서 준다.
-function manageApp_call(action, payload, sessionToken) {
+function manageApp_call(action, payload, sessionToken, lastInputAt) {
   if (!manageApp_verifySessionToken_(sessionToken)) {
     return { error: 'AUTH_REQUIRED' };
   }
-  try { if (typeof nrMarkUse_ === 'function') nrMarkUse_(); } catch (e) {} // [2026.11.14 밤 검토서 갱신] job 화면을 쓰는 흔적(30분 넘게 없으면 "컴퓨터 꺼짐"으로 봄)
+  try { if (typeof nrMarkUse_ === 'function') nrMarkUse_(lastInputAt); } catch (e) {} // [2026.12.23 ㉢] 넷째 값 = 화면이 실은 「마지막으로 누르거나 적은 때」
   const body = Object.assign({}, payload || {}, { action: action });
   if (MANAGE_APP_MY_ADMIN_ACTIONS_.indexOf(action) !== -1) {
     body.admin_code = PropertiesService.getScriptProperties().getProperty('ADMIN_CODE');
@@ -19715,6 +19715,12 @@ function cpNexMomentGas_(c, sv, items) {
 }
 function cpWatchDefer_(caseId) { try { const props = PropertiesService.getScriptProperties(); let q = []; try { q = JSON.parse(props.getProperty(CP_WATCH_PENDING_) || '[]'); } catch (e) { q = []; } if (q.indexOf(caseId) === -1) q.push(caseId); props.setProperty(CP_WATCH_PENDING_, JSON.stringify(q.slice(-100))); } catch (e) {} }
 // 틱 끝에서 — 이번 틱에 파일이 바뀐 사건 폴더들을 대조하고, 변동이 있으면 넥스를 깨운다(밤이면 미룸). 아침 첫 틱은 미뤄 둔 사건부터
+// [2026.12.23 설정 탭 일소 ㉡ 가] 세무사님 「권커푸배」(1분 틱 계획서 12-17) — 매분 할 까닭 없는 일은 간격을 둔다. 처음이거나 간격이 지났으면 true(그리고 표시)
+//  이음챗 글 장부 훑기(nfEumScan_): 3분 — 고객 글 반응은 어차피 마지막 글 뒤 10분 조용할 때(nfQuiet_)라 늦어도 몇 분
+function cpGap_(key, sec) {
+  try { const c = CacheService.getScriptCache(); if (c.get(key)) return false; c.put(key, '1', Math.max(30, Number(sec) || 60)); } catch (e) {}
+  return true;
+}
 function cpWatchTick_(touched, started, DEADLINE) {
   const out = { cases: 0, changes: 0, woke: 0, deferred: 0, lines: [] };
   const props = PropertiesService.getScriptProperties();
@@ -19742,7 +19748,7 @@ function cpWatchTick_(touched, started, DEADLINE) {
     if (w.ledger) { out.ledger = (out.ledger || 0) + 1; out.lines.push(String(c.사건명 || c.id) + ': 장부 ' + (w.ledger.deferred ? '갱신 미룸(시간)' : w.ledger.ok ? '바로 갱신 — 서류 사실 ' + ((w.ledger.sum && w.ledger.sum.사실) || 0) + '건' : '갱신 못 함')); }
     if (cpWatchPending_(caseProcLoad_(c.id) || {}).length) wake(c);
   });
-  try { if (typeof nfEumScan_ === 'function') nfEumScan_(started, DEADLINE).forEach(function (s) { out.lines.push('이음챗 글 ' + s); }); } catch (e) { out.lines.push('이음챗 글 훑기 실패: ' + String(e && e.message || e).slice(0, 80)); } // [2026-12-10 모두 반응] 고객 글 → 사건 기록·장부 기록·반응 줄(GAS, 0원)
+  try { if (typeof nfEumScan_ === 'function' && cpGap_('nf_eum_gap', 170)) nfEumScan_(started, DEADLINE).forEach(function (s) { out.lines.push('이음챗 글 ' + s); }); } catch (e) { out.lines.push('이음챗 글 훑기 실패: ' + String(e && e.message || e).slice(0, 80)); } // [2026-12-10 모두 반응] 고객 글 → 사건 기록·장부 기록·반응 줄(GAS, 0원)
   try { if (typeof nfRun_ === 'function') nfRun_(started, DEADLINE).forEach(function (s) { out.lines.push('저절로 이어 하기 ' + s); out.follow = (out.follow || 0) + 1; }); } catch (e) { out.lines.push('저절로 이어 하기 실패: ' + String(e && e.message || e).slice(0, 80)); } // [2026-12-02] 검토서 작성 중 새 서류 → 넥스가 검토를 잇고 텔레그램 보고
   try { const qw = cpNexQuestionRun_(started, DEADLINE); if (qw) { out.lines.push('넥스 질문 풀기 ' + qw); out.nexq = (out.nexq || 0) + 1; } } catch (e) { out.lines.push('넥스 질문 풀기 실패: ' + String(e && e.message || e).slice(0, 80)); } // [2026.11.12 질문 정리 ②]
   try { const fp = cpFirstPassScan_(started, DEADLINE); if (fp) out.lines.push('첫 바퀴 ' + fp); } catch (e) { out.lines.push('첫 바퀴 찾기 실패: ' + String(e && e.message || e).slice(0, 80)); } // [2026.11.13 5차 가]
@@ -19806,6 +19812,7 @@ function t6PrereadRead_(c, why, budgetMs) {
   return r;
 }
 function cpPrereadTick() { // 시간 트리거가 부르는 이름(끝에 _ 없음)
+  const tp = {}; let tpT = Date.now(); const tpMark = function (n) { const x = Date.now(); tp[n] = (tp[n] || 0) + (x - tpT); tpT = x; }; // [2026.12.23 설정 탭 일소 ㉡ 라] 틱 안 일마다 걸린 ms — 끝에 하루 합(UsageWatch.js uwTickParts_)
   const uwT0 = Date.now(); // [2026-12-01 무료 몫] 예약 실행 하루 6시간 몫 — 이 틱이 하루 1,440번이라 걸린 시간을 하루 합에 더한다(끝 finally)
   try { if (CacheService.getScriptCache().get('cp_evid_busy')) return; } catch (e) {} // [2026.10.23 속도 ㅅ6차] 화면의 ② 서류 읽기가 도는 중이면 이번 틱은 쉰다(같은 파일 동시 글자인식 방지)
   // [2026.11.03] 세무사님 "권장안대로 하자"(저장 기다림 전수조사 ⑤) — 예전엔 시스템 하나뿐인 저장 잠금을 틱 내내(최대 4분 30초) 쥐어,
@@ -19815,13 +19822,19 @@ function cpPrereadTick() { // 시간 트리거가 부르는 이름(끝에 _ 없�
   try { if (runCache.get('cp_preread_run')) return; runCache.put('cp_preread_run', String(Date.now()), 300); } catch (e) {}
   const lock = { releaseLock: function () { try { runCache.remove('cp_preread_run'); } catch (e) {} } };
   try { if (typeof bgqDrain_ === 'function') bgqDrain_(20000); } catch (e) {} // 뒤에서 할 일(달력·문자 등)도 이 1분 틱에서 함께 처리 — 트리거를 못 걸었을 때의 안전망
+  tpMark('뒤 일 줄');
   try { if (typeof tg_remindTick_ === 'function') tg_remindTick_(); } catch (e) { try { console.log('[텔레그램 다시 알림] 오류: ' + (e && e.message || e)); } catch (e2) {} } // [2026-11-29] 급한 알림 단추를 30분 안 누르시면 봇으로 한 번 더 — 기다리는 것이 없으면 속성 한 번 읽고 끝
+  tpMark('텔레그램 다시 알림');
   try { if (typeof eumTick_ === 'function') eumTick_(); } catch (e) { try { console.log('[이음챗 틱] 오류: ' + (e && e.message || e)); } catch (e2) {} } // [2026-11-30] 이음챗 — 고객 파일 묶음 알림·받은 파일 확인 글(10분 조용하면)·고객 알림 문자(3분 묶음). 방이 없으면 시트 한 번 읽고 끝
+  tpMark('이음챗');
   try { if (typeof receiptSms_trackTick_ === 'function') receiptSms_trackTick_(20000); } catch (e) { try { console.log('[영수증 문자 도착 확인] 오류: ' + (e && e.message || e)); } catch (e2) {} } // [2026-11-26] 영수증 사진 문자 도착 결과 묻기 — 「확인 중」이 없으면 속성 한 번 읽고 끝
+  tpMark('영수증 문자 도착');
   // [2026.11.27 넥스 일감] 화면이 다음 묶음을 부르지 못한(화면 꺼짐·창 닫음·통신 끊김) 넥스 일을 이어 돌리고, 화면이 안 받아 간 답은 대화에 넣는다 — 일감이 없으면 속성 한 번 읽고 끝
   const nxJobT0 = Date.now();
   try { if (typeof nxJob_tick_ === 'function') nxJob_tick_(120000); } catch (e) { try { console.log('[넥스 일감] 오류: ' + (e && e.message || e)); } catch (e2) {} }
-  try { if (typeof eumLooseTick_ === 'function') eumLooseTick_(30000); } catch (e) { try { console.log('[이음챗 이름 고치기] 오류: ' + (e && e.message || e)); } catch (e2) {} } // [2026-11-30] 이음챗 — 사건 폴더 밖(「1 상담사건/이음챗」)에 받은 파일도 내용을 읽어 이름을 고침. 볼 것이 없으면 시트 한 번 읽고 끝, 쓴 시간은 아래 DEADLINE에서 빠짐
+  tpMark('넥스 일감');
+  try { if (typeof eumLooseTick_ === 'function' && !runCache.get('eum_loose_gap')) { runCache.put('eum_loose_gap', '1', 290); eumLooseTick_(30000); } } catch (e) { try { console.log('[이음챗 이름 고치기] 오류: ' + (e && e.message || e)); } catch (e2) {} } // [2026-11-30] 이음챗 — 사건 폴더 밖 받은 파일 이름 고치기 · [2026.12.23 ㉡ 다] 5분마다(매분 이음챗 시트를 읽던 것)
+  tpMark('이음챗 이름 고치기');
   const started = Date.now(), DEADLINE = Math.max(20000, 270000 - (started - nxJobT0)), props = PropertiesService.getScriptProperties(); // 넥스 일감이 쓴 시간만큼 이 틱의 나머지 일을 줄임(한 실행 6분 안)
   let read = 0, seen = 0, names = [], memFolders = {}, memWrote = 0, touched = {}, watch = null, health = null, tidy = null; // [2026.10.28 감시] touched = 이번 틱에 파일이 바뀐 사건 폴더
   try {
@@ -19891,19 +19904,24 @@ function cpPrereadTick() { // 시간 트리거가 부르는 이름(끝에 _ 없�
         }
       }
     } catch (e) { try { console.log('[미리 읽기] 바뀐 것 목록 실패: ' + (e && e.message || e)); } catch (e2) {} }
+    tpMark('드라이브 바뀐 파일 찾기·읽기');
     // [2026.12.01] 진행 사건 하나를 돌아가며 감시 — 다른 곳에서 옮겨 넣어 두 시각 모두 옛 파일도 지문 대조(→ 서류 변동·저절로 정리)에 걸리게
-    try { if (typeof atSweepPick_ === 'function' && Date.now() - started < DEADLINE - 60000) { const sw = atSweepPick_(); if (sw && !touched[sw]) touched[sw] = 'sweep'; } } catch (e) {}
+    try { if (typeof atSweepPick_ === 'function' && Date.now() - started < DEADLINE - 60000) { const sw = atSweepPick_(); if (sw && !touched[sw]) touched[sw] = 'sweep'; } } catch (e) {} // [2026.12.23 ㉡ 나] 고르는 쪽(AutoTidy.js)이 10분 간격을 지킴
     // [2026.10.27 T6 3단계] 읽은 서류의 사건 폴더에 _글자기억.json(글자 기억 사본) — 화면 직결 Cloud Run이 그 사건 폴더만 읽어 글자를 쓰게(업무관리자 기억 폴더는 공유하지 않음). 남은 시간 안에서만
     Object.keys(memFolders).forEach(function (fid) { if (Date.now() - started > DEADLINE) return; try { if (t6OcrMemWrite_(memFolders[fid]).written) memWrote++; } catch (e) {} });
+    tpMark('글자 기억 적기');
     // [2026.11.28 저절로 정리] 조용해진 폴더 — 사진→서류별 PDF·뜻 없는 이름 바꾸기·「제출자료」 묶음 PDF 나누기 맡김(서류 변동 대조보다 먼저 — 정리가 바꾼 것도 이번 틱 대조에 들어가게)
     try { if (typeof atRun_ === 'function') { const al = atRun_(started, DEADLINE); if (al.length) { tidy = al; try { console.log('[저절로 정리] ' + al.join(' / ')); } catch (e2) {} } } } catch (e) { tidy = ['오류: ' + String(e && e.message || e).slice(0, 100)]; }
     // [2026.10.28 감시] 바뀐 사건 폴더의 지문 대조 → 서류 변동 기록 → 넥스 깨우기(진행 중·스위치 켬·낮)
+    tpMark('저절로 정리');
     try { watch = cpWatchTick_(touched, started, DEADLINE); } catch (e) { watch = { error: String(e && e.message || e).slice(0, 120) }; }
+    tpMark('사건 감시(장부·미리 읽기·넥스)');
     // [2026.10.28 속도 ⓓ] 시험 서비스(Cloud Run) 깨워 두기 — 1분마다 /health 한 번(토큰 없음, 응답 안 기다림). 콜드 스타트(재배포 직후 첫 호출 10초+)로 직결이 12초를 넘겨 GAS로 되돌아가는 것을 막는다. 비용: 요청당 수 ms 과금 — 하루 1,440번이라도 원 단위 안
-    try { if (Date.now() - started < DEADLINE - 15000 && typeof T6_READER_URL_PROP_ !== 'undefined') { const hu = String(props.getProperty(T6_READER_URL_PROP_) || (typeof T6_READER_URL_DEFAULT_ === 'string' ? T6_READER_URL_DEFAULT_ : '') || '').trim().replace(/\/+$/, ''); if (hu) { const th = Date.now(); const hr = UrlFetchApp.fetch(hu + '/health', { method: 'get', muteHttpExceptions: true }); health = { code: hr.getResponseCode(), ms: Date.now() - th }; if (typeof nxTalk_readerUse_ === 'function') nxTalk_readerUse_(hr.getContentText()); } } } catch (e) { health = { error: String(e && e.message || e).slice(0, 80) }; }
+    try { const hh = Number(Utilities.formatDate(new Date(), 'Asia/Seoul', 'H')); if (hh >= 8 && hh < 21 && Date.now() - started < DEADLINE - 15000 && typeof T6_READER_URL_PROP_ !== 'undefined') { const hu = String(props.getProperty(T6_READER_URL_PROP_) || (typeof T6_READER_URL_DEFAULT_ === 'string' ? T6_READER_URL_DEFAULT_ : '') || '').trim().replace(/\/+$/, ''); if (hu) { const th = Date.now(); const hr = UrlFetchApp.fetch(hu + '/health', { method: 'get', muteHttpExceptions: true }); health = { code: hr.getResponseCode(), ms: Date.now() - th }; if (typeof nxTalk_readerUse_ === 'function') nxTalk_readerUse_(hr.getContentText()); } } } catch (e) { health = { error: String(e && e.message || e).slice(0, 80) }; } // [2026.12.23 ㉡ 다] 깨워 두기는 근무 시간(8~21시)만
     try { if (Date.now() - started < DEADLINE - 15000 && typeof nxTalk_tick_ === 'function') nxTalk_tick_(); } catch (e) {} // [2026-12-02 넥스 대화 Cloud Run] 근무 시간 깨우기·쓴 몫 받아 적기(㉡)
     try { if (Date.now() - started < DEADLINE - 15000 && typeof sv_tick_ === 'function') sv_tick_(); } catch (e) {} // [2026-12-03 셀프혁신] 10분마다 — PC 밤 작업이 준비한 고침을 텔레그램 [반영]/[보류]로
     try { if (Date.now() - started < DEADLINE - 15000 && typeof eumFs_tick_ === 'function') eumFs_tick_(); } catch (e) {} // [2026-12-02 파이어베이스 지킴이] 10분마다 오늘 몫 받아 적기(닫기·다시 열기는 출입증 서버가)
+    tpMark('깨우기·몫 받아 적기');
     if (watch && (watch.changes || watch.woke)) try { console.log('[감시] 사건 ' + watch.cases + ' · 변동 ' + watch.changes + ' · 넥스 깨움 ' + watch.woke + ' · 미룸 ' + watch.deferred + ': ' + watch.lines.join(' / ')); } catch (e) {}
     if (read) try { console.log('[미리 읽기] ' + read + '개 읽음(본 파일 ' + seen + ', 글자기억 파일 ' + memWrote + ') ' + Math.round((Date.now() - started) / 1000) + '초: ' + names.slice(0, 8).join(', ')); } catch (e) {}
   } catch (e) { try { console.log('[미리 읽기] 오류: ' + (e && e.message || e)); } catch (e2) {} }
@@ -19913,6 +19931,7 @@ function cpPrereadTick() { // 시간 트리거가 부르는 이름(끝에 _ 없�
     lock.releaseLock();
     try { if (typeof uwPollLight_ === 'function') uwPollLight_(); } catch (e) {} // 30분마다 — 관리 서버 이음챗 기다려 받기 동시 수
     try { if (typeof uwAddRun_ === 'function') uwAddRun_('1분 틱', Date.now() - uwT0); } catch (e) {}
+    try { tpMark('끝맺음'); if (typeof uwTickParts_ === 'function') uwTickParts_(tp); } catch (e) {}
   }
   return { ok: true, read: read, seen: seen };
 }
@@ -22893,11 +22912,13 @@ function gh_deployStatus_() {
   } catch (e) { return { success: false, error: e.message }; }
 }
 // PC에서 clasp로 배포한 뒤 "지금 운영 = 깃허브 main"이라고 기준만 맞출 때(코드는 안 바꿈)
-function gh_markDeployed_(sha) {
+// [2026.12.23 설정 탭 일소 B5] commits = PC(mark-deployed)가 git에서 뽑은 「지난 배포 뒤 커밋 전부」(합침 안 포함, 본문까지) — 깃허브 목록(최근 20개)에 안 잡혀
+//  [개선#S-]·[요청#R]가 「반영됨」으로 안 바뀌던 것(12-22 S-0022·S-0076·R2612021603). 없으면 예전처럼 깃허브 목록.
+function gh_markDeployed_(sha, commits) {
   const p = PropertiesService.getScriptProperties(), prev = p.getProperty('GH_DEPLOYED_SHA') || '';
   p.setProperty('GH_DEPLOYED_SHA', sha);
   // [2026.10.13] 「수정 반영」·PC 배포(mark-deployed) 둘 다 여기를 지난다 — 새로 반영된 커밋을 "최근 바뀐 기능"으로 기록하고 [요청#ID]는 "반영됨"으로(Federation.js)
-  try { if (prev !== sha) commRecordChanges_(prev); } catch (e) { /* 기록 실패는 배포를 막지 않음 */ }
+  try { if (prev !== sha) commRecordChanges_(prev, commits); } catch (e) { /* 기록 실패는 배포를 막지 않음 */ }
 }
 function ghDeployGuard_(fn) {
   const cache = CacheService.getScriptCache();

@@ -271,7 +271,7 @@ function si_markShipped_(fresh) {
   rows.forEach(function (o) {
     var hitSha = o.commit && shas[String(o.commit).slice(0, 7)];
     if (!ids[o.id] && !hitSha) return;
-    if (o.status === '닫음' || o.status === '넘김' || o.status === '효과 확인') return;
+    if (o.status === '닫음' || o.status === '넘김' || o.status === '효과 확인' || o.status === '반영됨') return; // [2026.12.23 B5] 이미 반영됨이면 반영 날짜를 다시 안 찍음(효과 확인 날이 밀리지 않게)
     if (ids[o.id]) o.commit = String(ids[o.id]).slice(0, 7);
     o.status = '반영됨'; o.shipped = today; o.changed = today; o.why = ''; n++;
   });

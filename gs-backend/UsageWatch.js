@@ -38,6 +38,16 @@ function uwAddRun_(label, ms) {
     p.setProperty(k, JSON.stringify(a));
   } catch (e) {}
 }
+// [2026.12.23 설정 탭 일소 ㉡ 라] 1분 틱 안 일별 하루 합 — UW_TP_yyyyMMdd = {이름: [번, ms]}. 틱 끝에 한 번만 쓴다(속성 쓰기 한도)
+var UW_TP_PREFIX_ = 'UW_TP_';
+function uwTickParts_(parts) {
+  try {
+    var p = PropertiesService.getScriptProperties(), k = UW_TP_PREFIX_ + uwYmd_(), o = {};
+    try { o = JSON.parse(p.getProperty(k) || '{}') || {}; } catch (e) { o = {}; }
+    Object.keys(parts || {}).forEach(function (n) { var ms = Math.round(Number(parts[n]) || 0); if (ms < 50) return; var a = o[n] || [0, 0]; o[n] = [a[0] + 1, a[1] + ms]; });
+    p.setProperty(k, JSON.stringify(o).slice(0, 8000));
+  } catch (e) {}
+}
 // 예약 실행이 부르는 이름 그대로 감싸 걸린 시간을 더한다(본체는 이름 끝에 Body_)
 function uwTimed_(label, fn, self, args) {
   var t0 = Date.now();
@@ -153,6 +163,16 @@ function uwMeasure_() {
       note: has ? top.slice(0, 3).map(function (x) { return x[0] + ' ' + Math.round(x[1] / 6000) / 10 + '분(' + x[2] + '번)'; }).join(' · ') + ' · 오늘 지금까지 ' + Math.round(tms / 6000) / 10 + '분' : '어제 기록 없음 — 이 판을 올린 다음 날부터 셈',
       stops: '모든 예약 실행(1분 틱·밤 점검·아침 브리핑·달력)', more: has ? function (l) { return l == null ? '' : '하루 ' + Math.round(l) + '분 더 — 1분마다 도는 일이라면 한 번 ' + Math.floor(l * 60 / 1440 * 10) / 10 + '초까지'; } : null,
       extra: { tickAvgSec: tickAvg } };
+  });
+  // [2026.12.23 ㉡ 라] 1분 틱 안 일별 시간(어제) — 문턱·돌아가며 보기를 고친 뒤 무엇이 줄었는지 숫자로
+  safe('gas_tick_parts', function () {
+    var rd = function (ymd) { try { return JSON.parse(P.getProperty(UW_TP_PREFIX_ + ymd) || '{}') || {}; } catch (e) { return {}; } };
+    var y = rd(yest), t = rd(today), ky = Object.keys(y), sum = 0;
+    if (!ky.length && !Object.keys(t).length) return { id: 'gas_tick_parts', group: '앱스스크립트', name: '1분 틱 — 일별 시간(어제)', unit: '분/일', quota: null, used: null, level: '정상', note: '기록 없음 — 이 판을 올린 다음 날부터 셈' };
+    ky.forEach(function (n) { sum += Number(y[n][1]) || 0; });
+    var line = function (o) { return Object.keys(o).sort(function (a, b) { return (o[b][1] || 0) - (o[a][1] || 0); }).slice(0, 6).map(function (n) { return n + ' ' + Math.round((o[n][1] || 0) / 6000) / 10 + '분(' + (o[n][0] || 0) + '번)'; }).join(' · '); };
+    return { id: 'gas_tick_parts', group: '앱스스크립트', name: '1분 틱 — 일별 시간(어제)', unit: '분/일', quota: null, used: ky.length ? Math.round(sum / 600) / 100 : null, level: '정상',
+      note: (ky.length ? line(y) : '어제 기록 없음') + (Object.keys(t).length ? ' / 오늘 지금까지: ' + line(t) : '') };
   });
   safe('gas_conc', function () {
     uwPollLight_(true);
@@ -275,7 +295,7 @@ function uwMeasure_() {
   });
   try { envWriteJson_(UW_HIST_NAME_, hist); } catch (e) { errs.push('기록 저장: ' + String(e && e.message || e).slice(0, 80)); }
   // 지난 날 틈틈이 센 속성 정리(오늘·어제만 남김 — 속성 개수·크기 보호)
-  try { Object.keys(props).forEach(function (k) { var m = k.match(/^UW_(?:RT|CT)_(\d{8})_/); if (m && m[1] !== today && m[1] !== yest) P.deleteProperty(k); }); } catch (e) {}
+  try { Object.keys(props).forEach(function (k) { var m = k.match(/^UW_(?:RT|CT)_(\d{8})_/) || k.match(/^UW_TP_(\d{8})$/); if (m && m[1] !== today && m[1] !== yest) P.deleteProperty(k); }); } catch (e) {}
   var res = { at: Utilities.formatDate(now, 'Asia/Seoul', 'yyyy-MM-dd HH:mm'), d: today, items: items, errors: errs };
   try { envWriteJson_(UW_RESULT_NAME_, res); } catch (e) {}
   return res;

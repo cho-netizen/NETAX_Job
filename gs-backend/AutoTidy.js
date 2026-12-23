@@ -102,9 +102,14 @@ function atActiveCases_() {
   return (typeof awCases_ === 'function' ? awCases_() : []).filter(function (c) { return String(c.상태 || '') === '진행' && !(typeof awVirtual_ === 'function' && awVirtual_(c)) && String(c.폴더ID || '').trim(); });
 }
 // 1분 틱 — 진행 사건 하나를 돌아가며 감시 대상(touched)에 넣는다. 옮겨 넣어 수정·만든 시각이 모두 옛 파일도 몇십 분 안에 지문 대조에 걸리게
+// [2026.12.23 설정 탭 일소 ㉡ 나] 세무사님 「권커푸배」(1분 틱 계획서 12-17 ㉠ — 10분마다 한 사건, 한 바퀴 최소 1시간).
+//  예전엔 매분 한 사건씩 파일 목록을 다시 읽어 사건처리 묶음까지 풀었다(14분에 29번). 바뀐 파일은 위 검색 셋이 매분 잡으므로 이 바퀴는 안전망.
+//  간격 = 10분과 (60분 ÷ 진행 사건 수) 가운데 긴 쪽 — 사건이 적어도 한 사건을 시간에 몇 번씩 다시 보지 않게
 function atSweepPick_() {
   try {
-    const props = PropertiesService.getScriptProperties(), cs = atActiveCases_(); if (!cs.length) return '';
+    const ch = CacheService.getScriptCache(); if (ch.get('at_sweep_gap')) return '';
+    const props = PropertiesService.getScriptProperties(), cs = atActiveCases_(); if (!cs.length) { ch.put('at_sweep_gap', '1', 600); return ''; }
+    ch.put('at_sweep_gap', '1', Math.max(600, Math.min(3600, Math.ceil(3600 / cs.length))) - 20);
     const last = String(props.getProperty(AT_SWEEP_PROP_) || '');
     const ids = cs.map(function (c) { return String(c.id); }), i = ids.indexOf(last), c = cs[(i + 1) % cs.length];
     props.setProperty(AT_SWEEP_PROP_, String(c.id));
