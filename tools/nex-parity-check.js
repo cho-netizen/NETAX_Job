@@ -3,7 +3,8 @@
 //  사연: 12-02 서식 142장을 화면 단추로만 내고 넥스 길을 안 내 2주 동안 넥스가 서식을 못 썼다(12-16 12-16 실사건에서 드러남).
 //   화면에 단추를 만들 때 넥스 길을 같이 내는지를 사람 기억에 맡겨 둔 것이 원인 — 그래서 기계가 막는다.
 //  보는 것(하나라도 걸리면 🚫 — change-check.js가 올리기(clasp push·git push) 전에 부른다):
-//   ① 화면 원본이 부르는 서버 입구(callGas)가 NexScreenGen.js와 같은가(새 단추 → 생성 파일 다시 만들기)
+//   ① 화면 원본이 부르는 서버 입구(callGas·감싼 함수)가 NexScreenGen.js와 같은가(새 단추 → 생성 파일 다시 만들기)
+//   ①-2 [12-23] 서버 입구 이름을 첫 값으로 부르는데 대장에 없는 곳이 없는가(감싼 함수를 새로 만들면 막음)
 //   ② [12-16 「권커푸배」] 표에 없는 새 입구도 넥스에게 저절로 열린다(nexScreenSpec_ — 조회 이름이면 바로, 그 밖은 [실행] 카드) — 막지 않고 수만 알림.
 //      표에 있는 줄은 모양·까닭만 본다
 //      화면 안 일·세무사님만은 까닭이 적혀 있는가(「—」 또는 「(…)」)
@@ -28,6 +29,20 @@ try {
   const had = ctx0.NEX_SCREEN_GEN_ || {};
   const add = Object.keys(gen).filter((a) => !had[a]), gone = Object.keys(had).filter((a) => !gen[a]);
   if (add.length || gone.length) block.push('화면 입구가 바뀌었는데 NexScreenGen.js를 다시 만들지 않음(node tools/build-nex-screen.js) — 새 입구 ' + add.join(',') + (gone.length ? ' / 없어진 입구 ' + gone.join(',') : ''));
+  // ①-2 [2026-12-23] 감싼 호출로 부르는 입구가 대장 밖에 남지 않았나 — 서버 입구 분기에 있는 이름이 화면에서 '(이름'으로 불리는데 대장에 없으면 막음
+  //  (12-23 전수조사: callGas만 뽑던 대장이 감싼 함수 호출 60여 개를 놓쳐 이 검문이 헛통과했다)
+  try {
+    const code = fs.readFileSync(path.join(be, 'Code.js'), 'utf8');
+    const i0 = code.indexOf('function dispatchClientAction0_'), i1 = code.indexOf('\nfunction ', i0 + 10);
+    const disp = new Set(Array.from(code.slice(i0, i1).matchAll(/action === '([A-Za-z0-9_]+)'/g)).map((m) => m[1]));
+    const md = path.join(be, 'manage'), out = new Set();
+    fs.readdirSync(md).filter((f) => /\.html$/.test(f)).forEach((f) => {
+      const t = fs.readFileSync(path.join(md, f), 'utf8');
+      for (const m of t.matchAll(/(\.?)[A-Za-z_$][\w$]*\s*\(\s*'([A-Za-z0-9_]+)'/g)) if (!m[1] && disp.has(m[2]) && !gen[m[2]]) out.add(m[2] + '(' + f + ')');
+    });
+    if (out.size) block.push('화면이 부르는 서버 입구가 넥스 입구 대장에 안 잡힘(tools/build-nex-screen.js 감싼 함수 목록에 더할 것): ' + Array.from(out).slice(0, 12).join(', '));
+    if (Object.keys(gen).length < 290) block.push('넥스 입구 대장이 너무 적음(' + Object.keys(gen).length + '개) — 훑기가 깨졌을 수 있음');
+  } catch (e) { block.push('감싼 호출 검문을 못 돌림: ' + e.message); }
   // ② 갈래
   const ns = load(['NexScreen.js']);
   const acts = ns.NEX_SCREEN_ACTS_ || {};

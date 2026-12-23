@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-23 13:58 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-23 14:45 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -73449,6 +73449,20 @@ function bizAdjCalc(i) {
         }).catch(function(err){ b.disabled = false; out.textContent = '쓰임을 불러오지 못했습니다: ' + (err && err.message ? err.message : err); });
       });
     })();
+    // [2026-12-23 넥스 GAS 도구 전수조사 ⑥] 도구 쓰임 — 서버 ai_reply_stats의 tools(지난 7일 넥스 일감이 부른 도구)
+    var ST_TOOL_WORD_ = { screen_action: '화면 일 대행', wehago: '위하고', hometax: '홈택스', wetax: '위택스', tool_search_tool_bm25: '도구 찾기', case_ledger: '사건 장부', calc_scenario: '경우(안) 계산', office_form: '관청·의뢰인 서식', lookup_nts_ruling: '예규 원문', browse_tax_calculators: '계산기 분야 열기' };
+    function stToolUse_(t){
+      if (!t) return '';
+      if (t.error) return '<div style="font-size:12.5px; margin-top:6px; color:#b00;">도구 쓰임을 세지 못했습니다: ' + escapeHtml(t.error) + '</div>';
+      var zero = (t.watch || []).filter(function(w){ return !w[1]; }).map(function(w){ return ST_TOOL_WORD_[w[0]] || w[0]; });
+      var some = (t.watch || []).filter(function(w){ return w[1]; }).map(function(w){ return escapeHtml(ST_TOOL_WORD_[w[0]] || w[0]) + ' ' + w[1]; });
+      var top = (t.top || []).slice(0, 8).map(function(x){ return escapeHtml(x[0]) + ' ' + x[1]; }).join(' · ');
+      return '<div style="font-size:12.5px; margin-top:8px; padding-top:6px; border-top:1px solid var(--line);"><b>도구 쓰임</b> <span style="color:var(--muted);">(지난 ' + (t.days || 7) + '일 넥스 일감 ' + (t.jobs || 0) + '건)</span><br>'
+        + '부른 도구 <b>' + (t.kinds || 0) + '</b>가지' + (t.totalTools ? ' / 쓸 수 있는 ' + t.totalTools + '가지' : '') + ' · 부른 횟수 ' + (t.calls || 0) + ' · 계산기 <b>' + ((t.calc && t.calc.used) || 0) + '</b> / ' + ((t.calc && t.calc.total) || 0)
+        + (some.length ? '<br>지켜보는 도구: ' + some.join(' · ') : '')
+        + (zero.length ? '<br><span style="color:#b00;">한 번도 안 쓴 도구: ' + escapeHtml(zero.join(' · ')) + '</span>' : '')
+        + (top ? '<br><span style="color:var(--muted);">많이 쓴 도구: ' + top + '</span>' : '') + '</div>';
+    }
     // [2026.11.28 채팅 기조 8절 ⑥] 💬 넥스 답 성적 — 서버 ai_reply_stats(2주 안에 바뀐 대화의 지난 7일 새 답 stat만 모음, 0원)
     (function(){
       var b = document.getElementById('stBtnReplyStat'), out = document.getElementById('stReplyStatOut'); if (!b || !out) return;
@@ -73466,7 +73480,9 @@ function bizAdjCalc(i) {
             // [2026-12-08 넥스 답 검문] 답이 나가기 전에 GAS가 거른 결과(12-08부터 셈)
             + (r.n ? '<div style="font-size:12.5px; margin-top:6px;">검문에 걸린 답 <b>' + (n.gate || 0) + '%</b> · 그 가운데 줄여서 내보낸 답 <b>' + (n.cut || 0) + '%</b> <span style="color:var(--muted);">(12-08부터 셈 — 하루 30%를 넘으면 아침 브리핑에 한 줄)</span></div>' : '')
             // [2026-12-08 말하기 — 오너와 비서] 말하기로 나온 답만 따로(한도: 두 문장과 물음 하나)
-            + (r.n ? '<div style="font-size:12.5px; margin-top:4px;">말하기 답 <b>' + (n.talkN || 0) + '개</b>' + (n.talkN ? ' · 말한 문장 수 가운데 <b>' + (n.talkSent || 0) + '</b> · 두 문장 넘은 답 <b>' + (n.talkOver || 0) + '%</b>' : ' — 아직 없습니다') + '</div>' : '');
+            + (r.n ? '<div style="font-size:12.5px; margin-top:4px;">말하기 답 <b>' + (n.talkN || 0) + '개</b>' + (n.talkN ? ' · 말한 문장 수 가운데 <b>' + (n.talkSent || 0) + '</b> · 두 문장 넘은 답 <b>' + (n.talkOver || 0) + '%</b>' : ' — 아직 없습니다') + '</div>' : '')
+            // [2026-12-23 넥스 GAS 도구 전수조사 ⑥] 도구 쓰임 — 쓸 수 있는데 안 쓰는 도구를 날마다 보게(넥스 일감에서 셈, 0원)
+            + stToolUse_(r.tools);
         }).catch(function(err){ out.textContent = '성적을 모으지 못했습니다: ' + (err && err.message ? err.message : err); });
       });
     })();
