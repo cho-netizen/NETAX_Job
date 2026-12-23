@@ -6084,7 +6084,12 @@ function renderPropertyCardHtml_(idx, opts){
           // [2026.10.20] 2005년 양도 고가주택 장특공 25%·50%(소득세법 §95②2호·3호 2005.1.1. 판, 시행령 §159의2 기준면적)
           '<div class="taxcalc-field checkbox" data-show-if="isOneHouseOneFamily" style="display:none;"><input type="checkbox" data-field="isBelowStandardAreaHighValueHouse" id="bsaHv-' + idx + '"><label for="bsaHv-' + idx + '">(2005년 양도 고가주택만) 기준면적 미만 — 단독 연면적 264㎡·부수토지 495㎡ 미만 또는 공동주택 전용 149㎡ 미만(시행령 §159의2): 장특공 5년 이상 25%·10년 이상 50%</label></div>' +
           '<div class="taxcalc-field"><button type="button" class="taxcalc-ai-btn" data-action="open-tax-relief-judge" data-idx="' + idx + '" title="1세대1주택 비과세 요건을 조문대로 하나씩 대조합니다(특례 확인 포함)">판정</button></div>' +
-          '<div class="taxcalc-field" data-show-if="isOneHouseOneFamily" style="display:none;"><label>거주연수</label><input type="number" data-field="residenceYears" placeholder="년" maxlength="2"><span class="taxcalc-field-help">만 연수(장특공 표2는 연 단위)</span></div>' +
+          '<div class="taxcalc-field" data-show-if="isOneHouseOneFamily" data-show-if-lt95="1" style="display:none;"><label>거주연수</label><input type="number" data-field="residenceYears" placeholder="년" maxlength="2"><span class="taxcalc-field-help">만 연수(장특공 표2는 연 단위). 2028.1.1. 이후 양도 주택은 1세대1주택이 아니어도 거주기간별로 공제(소득세법 §95② 표1, 법률 제22151호) — 취학·질병·근무 등 부득이한 사유로 못 산 기간(4년까지, §95⑥)도 더해 넣음</span></div>' +
+          // [2026.12.24 소득세법 §95⑤⑦⑧ — 법률 제22151호, 2028.1.1. 이후 양도] 주택 장기거주 소득공제에 더하는 율·한도 — 주택이고 양도일이 2028.1.1. 이후일 때만 보임
+          '<div class="taxcalc-field" data-show-if-lt95="1" style="display:none;"><label>등록임대·어린이집으로 쓴 기간(년, 2028 이후 양도)</label><input type="number" data-field="lt95RentalUseYears" placeholder="년" maxlength="2"><span class="taxcalc-field-help">§95⑦ — 거주기간으로 보아 표1 거주기간별 율을 더함(합산 한도 1세대1주택 80%·그 밖 30%). 비우면 등록임대 칸의 임대기간을 씀. 대상 임대주택·어린이집은 대통령령[확인 필요: 2028 시행령]</span></div>' +
+          '<div class="taxcalc-field" data-show-if-lt95="1" style="display:none;"><label>재건축·재개발·리모델링 공사로 못 산 기간(년)</label><input type="number" data-field="lt95ConstructionYears" placeholder="년" step="0.5"><span class="taxcalc-field-help">§95⑧ — 공사기간의 50%를 거주기간으로 보아 율을 더함(1~2년 미만은 1세대1주택 8%·그 밖 2%)</span></div>' +
+          '<div class="taxcalc-field" data-show-if-lt95="1" style="display:none;"><label>이 주택 지분(%)</label><input type="number" data-field="lt95HouseSharePct" placeholder="100" min="0" max="100"><span class="taxcalc-field-help">§95⑤2호 주택별 한도 10억원(2028년 20억원)을 지분대로 나눔. 공동양도인을 나눠 계산하면 그 몫이 저절로 들어감</span></div>' +
+          '<div class="taxcalc-field" data-show-if-lt95="1" style="display:none;"><label>같은 해 다른 신고에서 이미 받은 장기거주 소득공제(원)</label><input type="text" inputmode="numeric" data-field="lt95UsedThisYear" placeholder="0"><span class="taxcalc-field-help">§95⑤1호 납세자별 한 해 10억원(2028년 20억원). 이 화면에서 함께 계산하는 같은 해 주택은 저절로 합산</span></div>' +
           // [2026.10.22 검토대상 양도-4] 소득세법 §95⑤·⑥ — 상가·사무실 등을 주택으로 바꾼 1세대1주택(2025.1.1. 이후 양도)
           '<div class="taxcalc-field" data-show-if="isOneHouseOneFamily" style="display:none;"><label>주택으로 바꾼 날(해당할 때만)</label><input type="date" data-field="houseConversionDate" min="1900-01-01" max="2099-12-31"><span class="taxcalc-field-help">주택이 아닌 건물을 사실상 주거용으로 쓴 날(분명하지 않으면 공부상 용도 변경일, §95⑥) — 비주택 기간은 표1, 주택 기간은 표2(§95⑤). 거주연수는 그날 뒤 거주만</span></div>' +
           '<div class="taxcalc-field"><label>별지 83호의6 일반세율 적용(이 주택)</label><select data-field="mhRentalExemptionType"><option value="">해당 없음</option><option value="long_rental">장기임대주택</option><option value="reduced_rental">감면대상 장기임대주택</option><option value="daycare">장기어린이집</option><option value="general">일반주택(위 셋을 빼면 남는 1주택)</option></select><span class="taxcalc-field-help">2·3주택 이상이라도 이 주택이 넷 중 하나면 중과 대신 일반세율(시행령 §167의3①2·3·8의2·10호, ⑦ 신청서 — 주택마다)</span></div>' +
@@ -7171,6 +7176,14 @@ function updatePropertyCardConditionalVisibility_(card, idx){
     // [2026.10.19] "a|b"는 둘 중 하나라도 있으면 표시(조특법 §133 직전 감면세액 칸처럼 여러 감면에 걸친 칸용)
     field.style.display = String(field.dataset.showIf).split('|').some(function(k){ return !!a[k]; }) ? '' : 'none';
   });
+  // [2026.12.24 소득세법 §95 — 법률 제22151호] 주택(조합원입주권 포함)이고 양도일이 2028.1.1. 이후면 장기거주 소득공제 칸을 보임.
+  //  거주연수 칸은 1세대1주택 체크로도 보임(위). 숨기는 칸은 값도 지움(숨은 값이 계산에 들어가지 않게) — 거주연수는 1세대1주택 칸과 같이 쓰므로 안 지움.
+  const lt95On_ = a.assetType === 'house' && String(a.transferDate || '').slice(0, 10) >= '2028-01-01';
+  card.querySelectorAll('[data-show-if-lt95]').forEach(function(field){
+    const byOne_ = field.dataset.showIf ? String(field.dataset.showIf).split('|').some(function(k){ return !!a[k]; }) : false;
+    field.style.display = (lt95On_ || byOne_) ? '' : 'none';
+    if (!lt95On_ && !field.dataset.showIf) field.querySelectorAll('input[data-field]').forEach(function(el){ if (a[el.dataset.field] !== undefined && a[el.dataset.field] !== '') { a[el.dataset.field] = ''; el.value = ''; } });
+  });
   // [2026.10.22 검토대상 변경-2] 분양권 전용 체크(옛 조정지역 50% 예외) — 분양권이 아니면 숨기고 값도 지움(숨은 값이 계산에 들어가지 않게)
   const isPresale_ = a.assetType === 'presale_right';
   card.querySelectorAll('[data-show-if-presale]').forEach(function(field){
@@ -7263,6 +7276,8 @@ function collectTransferInput(vals){
     isOneHouseOneFamily: !!vals.isOneHouseOneFamily,
     isBelowStandardAreaHighValueHouse: !!vals.isBelowStandardAreaHighValueHouse, // [2026.10.20] 2005년 양도 기준면적 미만 고가주택
     residenceYears: numVal(vals.residenceYears) || 0,
+    lt95RentalUseYears: numVal(vals.lt95RentalUseYears) || 0, lt95ConstructionYears: numVal(vals.lt95ConstructionYears) || 0, // [2026.12.24 §95⑦⑧ 2028.1.1.~]
+    lt95HouseSharePct: (vals.lt95HouseSharePct === '' || vals.lt95HouseSharePct == null) ? '' : numVal(vals.lt95HouseSharePct), lt95UsedThisYear: numVal(vals.lt95UsedThisYear) || 0, // [2026.12.24 §95⑤]
     houseConversionDate: vals.isOneHouseOneFamily ? (vals.houseConversionDate || '') : '', // [2026.10.22 양도-4]
     isTransferorResident: vals.isTransferorResident !== false,
     isNonResidentTwoYearException: !!vals.isNonResidentTwoYearException,
@@ -9969,8 +9984,10 @@ function trRateClassCode1_(asset){
 // [2026.10.19] 환지 증가분(추가부담금 납부 = 새 취득, 시행령§162①9호)은 신고서 부표1·인쇄에서 별도 자산 줄로
 // 쓴다 — 세액 계산(calculateTransferTaxMultiJS)과 같은 엔진 분리 결과를 그대로 쓴다.
 function trExpandReplotmentAssets_(assets){
-  if (typeof window.expandReplotmentIncreaseJS !== 'function') return assets;
-  return (assets || []).reduce(function(acc, a){ return acc.concat(window.expandReplotmentIncreaseJS(a)); }, []);
+  // [2026.12.24 §95⑤1호] 같은 해 주택 여럿이면 앞선 양도의 장기거주 소득공제를 뒤 양도 한도에 넣음 — 세액 합산(calculateTransferTaxMultiJS)과 같은 값
+  const fill_ = function(list){ return typeof window.lt95FillYearUsedJS === 'function' ? window.lt95FillYearUsedJS(list) : list; };
+  if (typeof window.expandReplotmentIncreaseJS !== 'function') return fill_(assets);
+  return fill_((assets || []).reduce(function(acc, a){ return acc.concat(window.expandReplotmentIncreaseJS(a)); }, []));
 }
 function trAttach1EngineValues_(asset){
   const transferPrice = Number(asset.transferPrice) || 0, acquisitionPrice = Number(asset.acquisitionPrice) || 0, necessaryExpenses = Number(asset.necessaryExpenses) || 0;
@@ -15310,6 +15327,7 @@ function handleTaxCalcClick_(e){
           // 서로 다른 의미(가업승계 조정 자체를 켤지 여부)라, 아래 forEach가 null도 0으로
           // 바꿔버리기 전에 미리 null 여부를 기억해뒀다가 스케일 후 다시 null로 되돌린다.
           const decedentValueWasNull = resolved.decedentAcquisitionValue == null;
+          if (ratio < 1 && (resolved.lt95HouseSharePct === '' || resolved.lt95HouseSharePct == null)) resolved.lt95HouseSharePct = Math.round(ratio * 1000000) / 10000; // [2026.12.24 §95⑤2호] 공동소유 주택별 한도는 지분대로
           if (ratio < 1 && (Number(resolved.transferPrice) || 0) > 0) resolved.wholeHouseTransferPrice = Number(resolved.transferPrice); // [2026.10.22 양도-2] 고가주택 판정은 지분 아니라 전체 가액(§89①3호·시행령 §156①)
           TR_MONEY_FIELDS_TO_SCALE_.forEach(function(k){ resolved[k] = Math.round((resolved[k] || 0) * ratio); });
           if (decedentValueWasNull) resolved.decedentAcquisitionValue = null;
