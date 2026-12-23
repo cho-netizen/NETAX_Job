@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-23 15:06 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-23 15:36 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -573,6 +573,21 @@
   .nx-stale-bar{ margin:0 0 8px; padding:6px 10px; border-radius:6px; background:rgba(200,162,68,.14); border:1px solid rgba(200,162,68,.55); font-size:12.5px; color:var(--ink, #333); }
   .lg-act-td.lg-open .lg-act{ display:flex; flex-direction:column; align-items:stretch; gap:6px; margin-top:6px; min-width:180px; white-space:normal; }
   .lg-act-td.lg-open .lg-act .ghost-btn, .lg-act-td.lg-open .lg-act input{ min-height:44px; font-size:13px !important; width:auto !important; }
+  /* [2026-12-24] QR 세 장(script.html nxQrOpen_) — 야간에는 다른 창처럼 어두워지고 QR 그림만 흰 바탕 그대로 */
+  body.lay-phone .menu-nophone{ display:none; }
+  #nxQrVeil{ position:fixed; inset:0; z-index:5000; background:rgba(8,14,32,.62); display:flex; align-items:center; justify-content:center; padding:14px; }
+  #nxQrVeil .box{ width:min(360px, 100%); max-height:100%; overflow-y:auto; background:#fff; color:#0D1B3D; border-radius:14px; padding:14px; box-sizing:border-box; text-align:center; }
+  #nxQrVeil button{ min-height:36px; border:1px solid #B08A2A; border-radius:8px; background:#fff; color:#0D1B3D; font:inherit; font-size:14px; cursor:pointer; padding:4px 6px; }
+  #nxQrVeil .tabs{ display:flex; gap:6px; }
+  #nxQrVeil .tabs button{ flex:1; }
+  #nxQrVeil .tabs button.on{ background:#0D1B3D; color:#F3D48A; border-color:#0D1B3D; font-weight:700; }
+  #nxQrVeil .slides{ display:flex; overflow-x:auto; overflow-y:hidden; scroll-snap-type:x mandatory; scrollbar-width:none; user-select:none; cursor:grab; }
+  #nxQrVeil .slides::-webkit-scrollbar{ display:none; }
+  #nxQrVeil .p{ flex:0 0 100%; min-width:0; scroll-snap-align:center; scroll-snap-stop:always; }
+  #nxQrVeil canvas{ width:min(296px, 100%); height:auto; image-rendering:pixelated; }
+  #nxQrVeil .u{ font-weight:700; font-size:19px; }
+  #nxQrVeil .t{ color:#4A5266; font-size:13px; line-height:1.5; min-height:40px; margin:2px 6px 8px; word-break:keep-all; }
+  #nxQrVeil .x{ width:100%; }
   #nxFieldSheet{ position:absolute; left:0; right:0; bottom:56px; z-index:37; background:var(--panel, #fff); border-top:1px solid var(--line); box-shadow:0 -6px 18px rgba(0,0,0,.18); padding:10px 10px 12px; display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; }
   #nxFieldSheet[hidden]{ display:none; }
   #nxFieldSheet button{ border:1px solid var(--line); background:var(--panel, #fff); color:var(--ink, #1b2a41); border-radius:10px; min-height:62px; font-size:12.5px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; cursor:pointer; padding:4px; text-align:center; word-break:keep-all; line-height:1.25; }
@@ -1779,6 +1794,7 @@
         <div class="menu-group-label">고객·돈</div>
         <div class="menu-item" data-view="clientmanage">🙋 고객</div>
         <div class="menu-item" data-view="eumchat">💬 이음챗</div><!-- [2026.11.30] 고객과 주고받는 대화방(manage/eumchat.html) — 고객은 홈페이지 netax.kr 「고객 창구」로 들어온다 -->
+        <div class="menu-item menu-nophone" data-field="qr">📱 QR 보기</div><!-- [2026-12-24] 홈페이지·전자명함·이음챗·계좌 네 장(script.html nxQrOpen_) -->
         <div class="menu-item" data-view="collections" data-phone-more>💰 수금</div>
 
         <div class="menu-group-label" data-phone-more>자료</div>
@@ -69929,7 +69945,7 @@ function bizAdjCalc(i) {
     <!-- [2026-12-16] 세무사님 「<방 열기>를 <방 생성>으로 변경하고, <QR 보이기>를 <QR 생성>으로 변경하여 <방 생성>바로 우측에 배치하고, 새글확인버튼과 함께 3개의 버튼을 좌측정렬하라. <쓰임>버튼의 기능은 설정탭으로 보내라」 -->
     <button type="button" class="ghost-btn sm" id="ecOpenBtn" title="고객 대화방을 세무사님이 먼저 엽니다 — 고객은 홈페이지 「고객 창구」에서 같은 이름·번호로 본인 확인을 하면 이 방으로 들어옵니다">방생성</button>
     <!-- [2026-12-17] 세무사님 권장안 1·3 「맘에 든다」 「더보기 속에 넣어 놓으면 되지 않나?」 — 「방 삭제」는 지금 연 방 하나에 쓰는 단추라 맨 위 줄에서 빼어 대화방 「더보기」 안으로(ecDrawRoom_) -->
-    <button type="button" class="ghost-btn sm" id="ecQr" title="고객이 휴대폰으로 찍어 홈페이지(netax.kr)를 여는 그림 — 늘 같은 그림입니다">QR</button><button type="button" class="ghost-btn sm" id="ecWalk" title="예고 없이 오신 분을 바로 접수합니다 — 고객관리·대화방·예약 줄·착수금까지. 전화 주신 분께 착수금 안내 문자도 여기서">현장접수</button>   <!-- [2026-12-17] 세무사님 권장안 2 「맘에 든다」 — 만드는 것이 없어 「QR 생성」→「QR」 -->
+    <button type="button" class="ghost-btn sm" id="ecWalk" title="예고 없이 오신 분을 바로 접수합니다 — 고객관리·대화방·예약 줄·착수금까지. 전화 주신 분께 착수금 안내 문자도 여기서">현장접수</button>   <!-- [2026-12-17] 세무사님 권장안 2 「맘에 든다」 — 만드는 것이 없어 「QR 생성」→「QR」 -->
     <!-- [2026-12-17] 세무사님 「그럼 새로고침은 목록과는 관계없이 창내 기능이잖아」 — ↻는 맨 위 줄에서 빼어 대화방 「더보기」 안 「새로 고침」으로(ecDrawRoom_) -->
   </div>
   <div class="ec-wrap" id="ecWrap">
@@ -69954,7 +69970,6 @@ function bizAdjCalc(i) {
   var EC_SOLO_ = /^nxEum_/.test(window.name || ''); // [2026-12-17] 대화방 「새 창」으로 연 창 — 쓸모없는 단추·메뉴를 숨긴다(위 html.ec-solo)
   if (EC_SOLO_) document.documentElement.classList.add('ec-solo');
   var EC_ = { fsTok_: 0, rooms: [], pid: '', data: null, loaded: false, timer: null, busy: false, cases: null, drafts: {}, lightFails: 0, lightOffUntil: 0, waiting: false, mark: 0, ver: '', lastFull: 0, pend: {}, consultFolderId: '' };
-  var EC_QR_ = '1111111001011001101111111/1000001000110000001000001/1011101011111010101011101/1011101011011000001011101/1011101011000111001011101/1000001011010111001000001/1111111010101010101111111/0000000010111100000000000/1011111001101011101111100/0010010010010000100100010/1001111101000001111011011/0101010110111010011110001/0011001010000000011010111/1011010111001110110101010/1011011011100111011111011/1000010101001100101110001/1111001111101010111110100/0000000011000001100011000/1111111001111000101010111/1000001010010011100011001/1011101011110001111110101/1011101010001111011011111/1011101011100111100001101/1000001000101100101111001/1111111010101010011111111'; // https://netax.kr (25×25, 만들고 다시 읽어 확인한 칸)
   function ecEl_(id){ return document.getElementById(id); }
   function ecEsc_(s){ return escapeHtml(String(s == null ? '' : s)); }
   function ecAdm_(op, data, quiet){
@@ -70053,7 +70068,6 @@ function bizAdjCalc(i) {
     if (!EC_.loaded){
       EC_.loaded = true;
       ecEl_('ecOpenBtn').addEventListener('click', function(){ ecShowOpen_(); });
-      ecEl_('ecQr').addEventListener('click', ecShowQr_);
       ecEl_('ecWalk').addEventListener('click', function(){ if (EC_.sheet === 'walk') ecCloseSheet_(); else ecWalkSheet_(); });
       ecEl_('ecBack').addEventListener('click', function(){ ecEl_('ecWrap').classList.remove('open'); });
       (function(){ // [2026.12.03] 왼쪽 고객 목록 숨기기·다시 열기(이 기기에 기억)
@@ -70778,9 +70792,8 @@ function bizAdjCalc(i) {
   function ecSheet_(html, kind){ ecEl_('ecSheet').innerHTML = html; ecEl_('ecSheet').classList.toggle('fs', kind === 'files'); ecEl_('ecVeil').hidden = false; EC_.sheet = kind || ''; ecHeadSync_(); var c = ecEl_('ecSheetClose'); if (c) c.addEventListener('click', ecCloseSheet_); }
   function ecCloseSheet_(){ ecEl_('ecVeil').hidden = true; ecEl_('ecSheet').innerHTML = ''; ecEl_('ecSheet').classList.remove('fs'); EC_.sheet = ''; ecHeadSync_(); }
   function ecHeadSync_(){
-    var q = ecEl_('ecQr'), o = ecEl_('ecOpenBtn');
+    var o = ecEl_('ecOpenBtn');
     if (o) { o.textContent = EC_.sheet === 'open' ? '감추기' : '방생성'; }
-    if (q) { q.textContent = EC_.sheet === 'qr' ? 'QR감추기' : 'QR'; q.title = EC_.sheet === 'qr' ? 'QR 그림을 닫습니다' : '고객이 휴대폰으로 찍어 홈페이지(netax.kr)를 여는 그림 — 늘 같은 그림입니다'; }
   }
   var EC_CLOSE_ = '<div class="row"><button type="button" class="ghost-btn sm" id="ecSheetClose">닫기</button></div>';
   function ecAllCases_(){ // 진행 중인 사건 목록(이미 받아 둔 것을 씀)
@@ -71125,13 +71138,6 @@ function bizAdjCalc(i) {
       this.value = ''; drawPicked();
     });
     if (starts.length) browse(starts[0]);
-  }
-  function ecShowQr_(){
-    if (EC_.sheet === 'qr') { ecCloseSheet_(); return; }
-    ecSheet_('<h3>휴대폰 카메라로 찍으면 홈페이지가 열립니다</h3><div style="text-align:center; background:#fff; border-radius:10px; padding:16px;"><canvas id="ecQrCv" width="290" height="290" style="width:232px; height:232px; image-rendering:pixelated;"></canvas><div style="color:#0D1B3D; font-weight:700; font-size:18px; margin-top:8px;">netax.kr</div><div style="color:#4A5266; font-size:13px;">「고객 창구」 또는 「자문 의뢰」를 누르시면 됩니다</div></div>', 'qr');
-    var rows = EC_QR_.split('/'), n = rows.length, cv = ecEl_('ecQrCv'), g = cv.getContext('2d'), u = 10, pad = (cv.width - n * u) / 2;
-    g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = '#000';
-    for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) if (rows[y].charAt(x) === '1') g.fillRect(pad + x * u, pad + y * u, u, u);
   }
   // [2026-12-16] 「쓰임」 표는 설정 › 시스템 관리 「💬 이음챗 쓰임」 카드로 옮김(settings.html)
   // 사건 화면의 「고객 대화」 줄이 부르는 길 — 그 방을 바로 연다
@@ -75064,7 +75070,7 @@ function bizAdjCalc(i) {
         <li><b>서명 요청</b>: 보고서 탭에서 수임계약서·위임장을 「✍ 이음챗으로 서명 받기」로 보내면, 고객 휴대폰에는 「서명하기」 카드가, 세무사님 화면에는 그 글 아래 작은 줄이 붙습니다 — 서명 전에는 「요청 거두기」, 서명 뒤에는 「서명본 열기」(차례는 <a href="#help-esign">✍ 계약서·위임장 서명 받기</a>).</li>
         <li><b>고객 화면</b>: 대화방 「⋯」(더보기) 안 「고객화면」을 누르면 그 고객 휴대폰에 보이는 모양(휴대폰 폭·색·말풍선·서명 카드·파일 「열기」) 그대로 봅니다. 세무사님께만 보이는 줄(사건 꼬리표 등)은 빠지고, 보기만 하므로 쓰기·파일 보내기는 잠깁니다. 「넥스화면」으로 돌아옵니다.</li>
         <li><b>대화방 단추</b>(12-17): 「사건생성」(사건이 이어지지 않은 방만)·「서류요청」·「대답초안」·「새창」·「고객화면」·「예약잡기」·「확인끊기」·「새로고침」·「방삭제」가 이 차례로 한 줄에 놓이고, 창이 좁아 줄에 다 들어가지 않으면 뒤에서부터 「⋯」(더보기) 안으로 들어갑니다(다 들어가면 「⋯」(더보기)는 보이지 않음). 「⋯」(더보기)는 마우스를 올리면 저절로 펼쳐지고, 휴대폰·태블릿에서는 누르면 펼쳐집니다. 「새로고침」은 거의 쓸 일이 없습니다 — 새 글은 저절로 들어오고, 인터넷이 끊겼다 이어졌거나 다른 화면에서 바꾼 사건·번호를 곧바로 보실 때만 누르십시오. 「새창」으로 연 창에는 대화와 이 단추들만 남고 맨 위 줄·메뉴·목록은 숨습니다.</li>
-        <li>「QR」은 마주 앉은 고객이 휴대폰으로 찍어 들어오게 합니다(열려 있는 동안 단추가 「QR감추기」로 바뀌고, 그것을 누르면 닫힙니다).</li>
+        <li>마주 앉은 고객이 휴대폰으로 찍는 그림은 <b>QR 보기</b>(PC·태블릿은 왼쪽 메뉴 「이음챗」 아래, 휴대폰은 아래 「도구」 안)에 있습니다 — 홈페이지·전자명함·이음챗·계좌 네 장이고, 옆으로 밀거나 위의 이름을 누르면 바뀝니다. 「계좌」는 돈을 내실 고객에게만 보여 주세요 — 찍으면 입금 계좌와 「계좌번호 복사」·「토스로」·「카카오페이로」 단추가 뜹니다.</li>
       </ul>
     </section>
 
@@ -75675,6 +75681,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
         <button type="button" data-field="talk"><span class="ic">🗣</span>넥스에게 말하기</button>
         <button type="button" data-field="memo"><span class="ic">🎙</span>통화 메모</button>
         <button type="button" data-field="visit"><span class="ic">📍</span>방문 시작·끝</button>
+        <button type="button" data-field="qr"><span class="ic">📱</span>QR 보기</button>
         <button type="button" data-field="sign"><span class="ic">✍</span>서명 받기</button>
         <button type="button" data-field="pen"><span class="ic">🖊</span>펜 표시</button>
         <button type="button" data-field="todo"><span class="ic">📋</span>오늘 할 일</button>
@@ -86089,12 +86096,52 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     if (kind === 'close'){ if (sheet) sheet.hidden = true; return; }
     if (sheet) sheet.hidden = true;
     if (kind === 'present'){ document.body.classList.toggle('nx-present'); if (typeof nxSideMenuPeek_ === 'function') nxSideMenuPeek_(false); return; }
+    if (kind === 'qr'){ if (typeof nxSideMenuPeek_ === 'function') nxSideMenuPeek_(false); nxQrOpen_(); return; }
     if (kind === 'handmemo'){ goToView_('memo-hand'); return; }
     if (kind === 'suggest'){ if (typeof nxSuggestOpen_ === 'function') nxSuggestOpen_(); return; }
     if (kind === 'help'){ var h = document.getElementById('globalHelpBtn'); if (h) h.click(); return; }
     var url = NX_FIELD_URLS_[kind]; if (!url) return;
     if (typeof nxSideMenuPeek_ === 'function') nxSideMenuPeek_(false);
     location.href = url;
+  }
+  // [2026-12-24] QR 네 장(홈페이지·전자명함·이음챗·계좌) — 세무사님 「qr을 3개 만들어라. 그리고 이음챗에 들어있는 qr버튼은 없애자」·「슬라이드처럼 손으로 오른쪽이나 위로」.
+  //  어느 화면에서든 왼쪽 메뉴 「QR 보기」(이음챗 아래 — PC·태블릿), 폰은 아래 「도구」 안로 연다. 한 번에 하나만 보이고 옆으로 밀거나 이름을 눌러 바꾼다. 마지막에 본 장을 이 기기가 기억한다.
+  var NX_QR_ = [
+    { k: 'home', n: '홈페이지', u: 'netax.kr', t: '「고객 창구」 또는 「자문 의뢰」를 누르시면 됩니다', q: '1111111001011001101111111/1000001000110000001000001/1011101011111010101011101/1011101011011000001011101/1011101011000111001011101/1000001011010111001000001/1111111010101010101111111/0000000010111100000000000/1011111001101011101111100/0010010010010000100100010/1001111101000001111011011/0101010110111010011110001/0011001010000000011010111/1011010111001110110101010/1011011011100111011111011/1000010101001100101110001/1111001111101010111110100/0000000011000001100011000/1111111001111000101010111/1000001010010011100011001/1011101011110001111110101/1011101010001111011011111/1011101011100111100001101/1000001000101100101111001/1111111010101010011111111' },
+    { k: 'card', n: '전자명함', u: 'netax.kr/card', t: '「연락처 저장」을 누르시면 휴대폰에 저장됩니다', q: '11111110101100011101001111111/10000010110010110010001000001/10111010001101110010101011101/10111010100010001101001011101/10111010010001000111101011101/10000010011110100011001000001/11111110101010101010101111111/00000000110011100100000000000/10110111000111101101001001011/10100001011010011101101110001/11110110110010110110101000110/10111000011011110010001000001/00110010011110001100110001100/10010001100111000111001000111/00011010011010100001110000111/01001000111101010000011110010/10111011001100000010110011010/01001101101111000010100101110/10100110100000000110111110100/00000101011010011101111000100/01011110110001010001111111100/00000000100111110110100011111/11111110110001001011101011010/10000010101000001100100011010/10111010010000110000111110111/10111010101001101101010111010/10111010110111011000110100101/10000010001100001000110001010/11111110111010111100101010010' },
+    { k: 'chat', n: '이음챗', u: 'netax.kr/chat', t: '성함과 휴대폰 번호로 본인 확인을 하시면 대화방이 열립니다', q: '11111110001000011101001111111/10000010011110000100101000001/10111010111100101001101011101/10111010110010001101001011101/10111010101001110001001011101/10000010101011111000001000001/11111110101010101010101111111/00000000111001010010100000000/10111110010110110110101111100/00100101001110011101101110001/01111110001110000000111110000/01010001100010101000010011010/11101110111110001100010001100/10010100011111110001111110001/00110011100011111010001011100/00000101100011010000011110010/10101111011010110101000101100/11111101110000011001111110101/10101010101000000110111110100/10011001001110101011001110010/10111011011010001010111110111/00000000110101110110100011111/11111110010101111101101011100/10000010111011010111100010001/10111010101010110000111110111/10111010110001011011100001100/10111010100100100011101111110/10000010001001001000110001010/11111110111100001010011100100' },
+    // 계좌(2026-12-24 세무사님 — 돈 내실 고객에게만 화면으로) — 여는 열쇠가 QR 안에 있다(홈페이지 pay/index.html). 다음에 열 때 먼저 뜨지 않게 기억하지 않는다
+    { k: 'pay', n: '계좌', u: '입금 계좌', t: '복사하거나 토스·카카오페이로 보내실 수 있습니다', q: '11111110011011010101001111111/10000010101100000110101000001/10111010110100011011001011101/10111010100111001100101011101/10111010011010111011001011101/10000010011010101010101000001/11111110101010101010101111111/00000000111010111001100000000/10000010110110011001011001110/10111001001001111101110110110/00001010101101110110111110000/00011100101111001010000011000/10011111110001010010011100001/00100001011000011001101110011/11011011110100011010101011100/00101001111110001010100110101/01110010010110000100000101100/10011100001011111001101110111/11010010011000011011110011001/10100101111011001010011110000/10011111100110100000111110111/00000000110110100111100011000/11111110011100010111101011100/10000010001000100011100010001/10111010001101110001111111001/10111010000001111001110001101/10111010001110111001101111110/10000010001001101000001001101/11111110100101001100011100100' }];
+  function nxQrClose_(){ var v = document.getElementById('nxQrVeil'); if (v) v.remove(); document.removeEventListener('keydown', nxQrKey_); }
+  function nxQrKey_(e){
+    if (e.key === 'Escape') { nxQrClose_(); return; }
+    var v = document.getElementById('nxQrVeil');
+    if (v && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { e.preventDefault(); v.nxGo(v.nxCur + (e.key === 'ArrowRight' ? 1 : -1), true); }
+  }
+  function nxQrOpen_(){
+    nxQrClose_();
+    var L = NX_QR_, v = document.createElement('div'); v.id = 'nxQrVeil';
+    v.innerHTML = '<div class="box" role="dialog" aria-modal="true" aria-label="QR 보기"><div class="tabs">' + L.map(function(x, i){ return '<button type="button" data-i="' + i + '">' + x.n + '</button>'; }).join('') + '</div><div class="slides">' +
+      L.map(function(x){ return '<div class="p"><canvas width="370" height="370" aria-label="' + x.u + ' QR"></canvas><div class="u">' + x.u + '</div><div class="t">' + x.t + '</div></div>'; }).join('') + '</div><button type="button" class="x">닫기</button></div>';
+    document.body.appendChild(v);
+    var box = v.querySelector('.slides'), tabs = v.querySelectorAll('.tabs button'); v.nxCur = -1;
+    Array.prototype.forEach.call(box.querySelectorAll('canvas'), function(cv, i){
+      var rows = L[i].q.split('/'), n = rows.length, g = cv.getContext('2d'), u = 10, pad = (cv.width - n * u) / 2;
+      g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = '#000';
+      for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) if (rows[y].charAt(x) === '1') g.fillRect(pad + x * u, pad + y * u, u, u);
+    });
+    function mark(i){ if (i === v.nxCur || !L[i]) return; v.nxCur = i; Array.prototype.forEach.call(tabs, function(b, k){ b.classList.toggle('on', k === i); b.setAttribute('aria-pressed', k === i ? 'true' : 'false'); }); if (L[i].k !== 'pay') try { localStorage.setItem('nx_ec_qr', L[i].k); } catch (e) {} }
+    v.nxGo = function(i, smooth){ i = Math.max(0, Math.min(L.length - 1, i)); box.scrollTo({ left: i * box.clientWidth, behavior: smooth ? 'smooth' : 'auto' }); if (!smooth) mark(i); };
+    box.addEventListener('scroll', function(){ mark(Math.round(box.scrollLeft / Math.max(1, box.clientWidth))); });
+    Array.prototype.forEach.call(tabs, function(b){ b.addEventListener('click', function(){ v.nxGo(+b.dataset.i, true); }); });
+    // PC는 마우스로 끌어도 넘어가게(손가락은 브라우저가 스스로 민다)
+    var sx = null; box.addEventListener('pointerdown', function(e){ if (e.pointerType === 'mouse') { sx = e.clientX; e.preventDefault(); } });
+    box.addEventListener('pointerup', function(e){ if (sx === null) return; var d = e.clientX - sx; sx = null; if (Math.abs(d) > 30) v.nxGo(v.nxCur + (d < 0 ? 1 : -1), true); });
+    v.querySelector('.x').addEventListener('click', nxQrClose_);
+    v.addEventListener('click', function(e){ if (e.target === v) nxQrClose_(); });
+    document.addEventListener('keydown', nxQrKey_);
+    var last = ''; try { last = localStorage.getItem('nx_ec_qr') || ''; } catch (e) {}
+    v.nxGo(Math.max(0, L.map(function(x){ return x.k; }).indexOf(last)), false);
   }
   function nxPhoneBarSync_(name){
     var cur = name || (function(){ var v = document.querySelector('#centerWork > .view.active'); return v ? v.id.replace(/^view-/, '') : ''; })();
