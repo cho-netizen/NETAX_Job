@@ -93,9 +93,23 @@ function ledgerFolder_() {
 function ledgerFile_(caseId, create) {
   const folder = ledgerFolder_();
   const name = String(caseId).replace(/[^\w-]/g, '_') + '.json';
+  // [2026.12.23 S-0021 건의 R2611161717] 이름 찾기가 한 번 비면(드라이브 찾기 지연) 새 빈 장부를 하나 더 만들어 그 뒤 쓰기가 넥스가 쌓은 세목·물건·자문을 잃은 것처럼 보였다.
+  //  ① 찾은 파일 번호를 6시간 기억해 이름 찾기가 비어도 번호로 연다 ② 같은 이름이 둘 이상이면 가장 큰(쌓인 것이 많은) 파일을 쓴다 ③ 기억한 번호가 있는데 못 열면 새로 만들지 않고 멈춘다
+  const ck = 'LEDGER_FID_' + name;
+  let cache = null; try { cache = CacheService.getScriptCache(); } catch (e) { }
   const it = folder.getFilesByName(name);
-  if (it.hasNext()) return it.next();
-  return create ? folder.createFile(name, '{}', 'application/json') : null;
+  let best = null, n = 0;
+  while (it.hasNext() && n < 5) { const x = it.next(); n++; if (!best || x.getSize() > best.getSize()) best = x; }
+  if (best) { try { if (cache) cache.put(ck, best.getId(), 21600); } catch (e) { } return best; }
+  const fid = cache ? cache.get(ck) : null;
+  if (fid) {
+    try { const g = DriveApp.getFileById(fid); if (!g.isTrashed()) return g; } catch (e) { }
+    if (create) throw new Error('장부 파일을 찾지 못해 이번 저장을 멈췄습니다(새 빈 장부로 덮어쓰지 않음) — 잠시 뒤 다시 해 주세요');
+  }
+  if (!create) return null;
+  const nf = folder.createFile(name, '{}', 'application/json');
+  try { if (cache) cache.put(ck, nf.getId(), 21600); } catch (e) { }
+  return nf;
 }
 // [2026.10.29 장부 하나로] 세무사님 "칸장부와 바탕장부가 분리되어 있으면 정보의 질이 떨어질 수 있고 중복관리의 문제만 생기는 것이 아닌가?" / "처음부터 그랬어야지"
 //  서류 사실·서류끼리 맞대기·폴더 파일 장부(kb)를 칸(rows)과 같은 파일 하나에 두고 같은 잠금 안에서 함께 쓴다. 칸마다 그 값을 말한 서류 사실 번호(fx)를 쓸 때마다 다시 잇는다
@@ -295,6 +309,8 @@ function ledgerFixPath_(path) {
   const p = String(path || '').trim(); let m;
   if (/^[a-z][A-Za-z]+$/.test(p) && !/^(costs|taxfee|split|relFmv|compSplit)$/.test(p)) { // 앞머리 없는 계산기 이름
     if (LEDGER_PATH_ALIAS_[p]) return { path: LEDGER_PATH_ALIAS_[p], note: '칸 이름 ' + p + ' → ' + LEDGER_PATH_ALIAS_[p] + '로 옮겨 적음' };
+    // [2026.12.23 S-0204·S-0205·S-0099] 증여 칸 이름을 앞머리(g.) 없이 보내면(예: giftDebtAssumed) 거절만 되풀이됐다 — 장부에 있는 증여 칸이면 g.를 붙여 받는다
+    if ((typeof LEDGER_GIFT_KEYS_ !== 'undefined' && LEDGER_GIFT_KEYS_.indexOf(p) !== -1) || Object.prototype.hasOwnProperty.call(LEDGER_GKO_, p)) return { path: 'g.' + p, note: '칸 이름 ' + p + ' → g.' + p + '로 옮겨 적음' };
     return { error: '장부에 「' + p + '」 칸이 없습니다 — ' + (LEDGER_PATH_NO_ROW_[p] || '장부 칸 이름(seller.*·c0.*·a0.*·g.*·i.*·기준일 등, job_lookup kind=ledger로 보는 줄 이름)으로 적으세요') };
   }
   if ((m = /^(i|g\d*)\.([a-z][A-Za-z]+)$/.exec(p))) { // i.·g. 뒤에 계산기 이름을 붙인 꼴
@@ -747,6 +763,9 @@ function ledgerCalcRun_(c, body) {
   const badOver = (cs.assumed || []).filter(function (a) { return a.error; });
   if (badOver.length) return { ok: false, error: '가정 값을 넣지 못함: ' + badOver.map(function (a) { return a.error; }).join(' / ') };
   if (!cs.state.transferContracts.length) return { ok: false, error: '장부에 양도계약 줄(양도일·양도가액)이 없습니다 — 의뢰서 등에 거래가 있으면 「의뢰서 값을 추정으로」(case_ledger do=estimate)로 먼저 넣거나, 가정(over)으로 주세요', gaps: cs.gaps };
+  // [2026.12.23 S-0188·S-0191 건의 R2612201537] 다주택(양도인 주택 수 2 이상) 주택인데 조정대상지역 칸이 비면 엔진은 「조정 아님」으로 셈해 중과가 말없이 빠졌다
+  //  (공동양도 시험: 중과 판정 도구는 「중과」인데 세액은 기본 누진). 이력표로 먼저 가르고(조정이면 그 값으로 계산·결과에 알림), 못 가르면 결과 맨 앞 ⚠ + 물어볼 것.
+  const adjNotes = ledgerAdjFill_(c, cs, by);
   // [2026-11-10 검토대상 16 — 세무사님 "2번으로 가야 한다"] 공동양도 — 양도인마다 따로 계산해 각자 이름으로 저장(양도인 하나면 예전과 같음)
   const run = trcRunBySeller_(cs.state, cs.기준일 || c.기준일 || '');
   if (!run.ok) return { ok: false, error: '계산 실패: ' + run.error, gaps: cs.gaps };
@@ -758,6 +777,7 @@ function ledgerCalcRun_(c, body) {
   if (cs.gaps.length) common.push('비어 있는 칸: ' + cs.gaps.map(ledgerLabel_).join(', ').slice(0, 200));
   if ((cs.fromOv || []).length) common.push('개요서에 적은 값으로 채운 칸 ' + cs.fromOv.length + '개: ' + cs.fromOv.join(', ').slice(0, 200) + ' — 칸 장부에 따로 적으면 그 값이 먼저');
   (run.notes || []).forEach(function (n) { common.push('⚠ ' + n); });
+  (adjNotes.info || []).forEach(function (n) { common.push(n); });
   // [2026-11-10 검토대상 17] 같은 물건 칸 다름 — 결과 맨 앞에 알리고, 빈 쪽 칸은 물어볼 것(후보 = 다른 사람 몫 값)으로 세움(값을 몰래 채우지 않음)
   const sameDiff = (run.diffs || []).length ? '⚠ 같은 물건을 사람마다 나눠 적었는데 칸 값이 다른 곳 ' + run.diffs.length + '군데(' + run.diffs.map(function (d) { return d.label; }).join('·') + ') — 사람마다 다른 조건으로 계산된 숫자입니다. 아래 ⚠ 줄을 보고 장부를 맞춘 뒤 다시 계산하세요' : '';
   (run.diffs || []).forEach(function (d) { if (!d.from || d.field === 'necessaryExpenses') return; d.vals.forEach(function (v) { if (!v.empty || v.ai == null) return; try { ledgerAsk_(c.id, { path: 'a' + v.ai + '.' + d.field, question: '같은 물건(' + String(d.loc || '').slice(0, 40) + ')의 ' + d.from.name + ' 몫에는 「' + d.label + '」 값이 ' + String(d.from.t[d.field]) + '인데 ' + v.name + ' 몫은 비어 있음 — 같은 값이 맞는지', cands: [{ v: d.from.t[d.field], src: d.from.name + ' 몫 자산 a' + d.from.ai }], by: by }); } catch (e) {} }); });
@@ -775,6 +795,7 @@ function ledgerCalcRun_(c, body) {
     const lines = ['거래 ' + res.거래건수 + '건 · 비과세 ' + res.비과세건수 + '건', '합산과세표준 ' + won(res.합산과세표준), '산출세액 합계 ' + won(res.산출세액_합계), '지방소득세 ' + won(res.지방소득세), '납부세액 합계 ' + won(res.납부세액_합계)].concat(common);
     if (run.multi) lines.unshift('양도인 ' + who + ' 몫(공동양도 — 양도인마다 따로 계산, 소득세법 §2의2⑤ 각자 납세의무)');
     if (typeWarn) lines.unshift(typeWarn);
+    (adjNotes.warn || []).forEach(function (w) { lines.unshift(w); });
     if (sameDiff) lines.unshift(sameDiff);
     const entry = { id: 'tc_' + t0 + (run.multi ? '_' + (k + 1) : ''), 세목: '양도소득세', 구분: isCase ? '경우(안) 장부 계산' : '장부 계산(서버)', 납세자: who, 요약: [(isCase ? '[경우(안)] ' + name : '[장부 계산] ' + (c.사건명 || c.고객명 || '')) + (run.multi ? ' — 양도인 ' + who : ''), '장부 줄 ' + cs.used.length + '개(확정·추정)'].concat(lines, [body.why ? '이유: ' + String(body.why).slice(0, 200) : '']).filter(Boolean).join('\n'), 최종세액: Number(res.납부세액_합계), 계산일: caseProcToday_(), 기준일스냅샷: String(c.기준일 || ''),
       저장값: Object.assign({ ledger: true, 납세자: who, 양도인번호: P.idx, inputs: { transactions: inputs }, result: { 거래건수: res.거래건수, 비과세건수: res.비과세건수, 합산과세표준: res.합산과세표준, 산출세액_합계: res.산출세액_합계, 지방소득세: res.지방소득세, 납부세액_합계: res.납부세액_합계 } }, cs.state) };
@@ -794,6 +815,32 @@ function ledgerCalcRun_(c, body) {
   const prior = Number(String(body.priorPaidTax == null ? '' : body.priorPaidTax).replace(/[^\d]/g, ''));
   if (prior && !run.multi) { const natl = Math.max(0, (saved[0].최종세액 || 0) - (saved[0].지방 || 0)), back = prior - natl; out.경정 = { 당초: prior, 다시계산: natl, 돌려받을세액: back }; out.요약 = [back > 0 ? '경정청구로 돌려받을 양도소득세(잠정) ' + won(back) + ' = 당초 낸 ' + won(prior) + ' − 다시 계산한 ' + won(natl) : '다시 계산한 양도소득세 ' + won(natl) + '가 당초 낸 ' + won(prior) + '보다 같거나 많음 — 돌려받을 세액 없음'] .concat(['지방소득세(다시 계산 ' + won(saved[0].지방) + ')는 따로 셈 · 장부 칸이 추정이면 잠정']).concat(out.요약 || []); }
   if ((run.diffs || []).length) out.같은물건_칸다름 = run.diffs.map(function (d) { return { 물건: d.loc, 칸: d.label, 값: d.vals.map(function (v) { return v.name + ' ' + v.v; }) }; });
+  return out;
+}
+
+// [2026.12.23 S-0188·S-0191] 양도 장부 계산 앞 — 다주택 주택 자산의 빈 조정대상지역 칸을 이력표(AdjArea.js caseProcAdjAreaAt_)로 가린다.
+//  조정이면 이번 계산에만 넣고(장부 값은 그대로) 결과에 근거를 적는다. 못 가르면 「조정 아님」으로 계산된 사실을 결과 맨 앞 ⚠로 알리고 물어볼 것을 세운다. 이미 정한 칸(예·아니오)은 건드리지 않는다.
+function ledgerAdjFill_(c, cs, by) {
+  const out = { info: [], warn: [] };
+  try {
+    const st = cs.state || {};
+    if (!(st.transferSellers || []).some(function (s) { return (Number(s && s.multiHouseCount) || 0) >= 2; })) return out;
+    (st.transferAssets || []).forEach(function (a, i) {
+      if (!a || a.isOverseasAsset || a.assetType !== 'house') return;
+      const v = a.isAdjustedArea;
+      if (v === true || v === false || v === 'true' || v === 'false') return;
+      const ct = (st.transferContracts || []).filter(function (k) { return k && k.id === a.transferContractId; })[0] || (st.transferContracts || [])[0] || {};
+      const d = String(a.transferDate || ct.date || cs.기준일 || c.기준일 || '').slice(0, 10);
+      const loc = String(a.assetLocation || '').slice(0, 40);
+      const r = typeof caseProcAdjAreaAt_ === 'function' ? caseProcAdjAreaAt_(a.assetLocation || '', d) : { 판정: '확인 필요', 이유: '조정대상지역 이력표 없음', 근거: [] };
+      if (r.판정 === '조정') { a.isAdjustedArea = true; out.info.push('자산 ' + (i + 1) + '(' + loc + ') 조정대상지역 칸이 비어 이력표로 「조정」(양도일 ' + d + ', 공고 ' + (r.근거 || []).join(', ') + ')으로 넣고 계산 — 다주택 중과(소득세법 §104⑦) 판정에 씀. 장부에 정하려면 a' + i + '.isAdjustedArea'); }
+      else if (r.판정 === '비조정') out.info.push('자산 ' + (i + 1) + '(' + loc + ') 조정대상지역 칸이 비어 이력표로 「조정 아님」(양도일 ' + d + ' — ' + r.이유 + ')으로 계산');
+      else {
+        out.warn.push('⚠ 다주택인데 자산 ' + (i + 1) + '(' + loc + ') 조정대상지역 여부를 못 가려 「조정 아님」(중과 없음)으로 계산함 — ' + r.이유 + '. 조정대상지역이면 a' + i + '.isAdjustedArea=true로 넣고(또는 over로) 다시 계산하세요(소득세법 §104⑦)');
+        try { ledgerAsk_(c.id, { path: 'a' + i + '.isAdjustedArea', question: '자산 ' + (i + 1) + '(' + loc + ')이 양도일 ' + d + ' 현재 조정대상지역인지 — 주소에 구·동이 없어 이력표로 못 가름(' + r.이유 + '). 다주택 중과 여부가 걸림', cands: [{ v: 'true', src: '조정대상지역' }, { v: 'false', src: '아님' }], by: by }); } catch (e) {}
+      }
+    });
+  } catch (e) { out.warn.push('⚠ 조정대상지역 확인 중 오류 — ' + (e && e.message || e)); }
   return out;
 }
 
@@ -1806,7 +1853,8 @@ function ledgerNexGate_(c, value, basis, itemId) {
   if (k === 'user' || k === 'memo') return { ok: true, kind: '넥스', why: k === 'user' ? '세무사님 말씀 기준(잠정 — 서류로 확인할 것)' : '상담 메모 기준(잠정 — 서류로 확인할 것)' };
   // [2026-12-02 세무사님 「권장대로 고치고 커푸배하라」] 이음챗 고객 글 — 그 문구가 이 사건 고객의 이음챗 글에 그대로 있으면 고객 진술(잠정)로 받는다.
   //  예전엔 넥스가 file에 「이음챗 대화」를 적어 「근거 서류를 사건 폴더에서 찾지 못함」으로 거절되고, 같은 값을 다시 내느라 넥스 비용이 늘었다(12-02 실사건 하나에서 거절 10번)
-  if (k === 'eum') { const ec = typeof eumQuoteCheck_ === 'function' ? eumQuoteCheck_(c.id, basis.quote) : { ok: false, why: '이음챗 대조 길이 이 판에 없음' }; return ec.ok ? { ok: true, kind: '넥스', why: ec.why, eum: true } : { ok: false, why: ec.why }; }
+  if (k === 'eum') { const ec = typeof eumQuoteCheck_ === 'function' ? eumQuoteCheck_(c.id, basis.quote) : { ok: false, why: '이음챗 대조 길이 이 판에 없음' }; // [2026-12-23 셀프개선 S-0096] 문구를 그대로 못 맞춰도 서류 근거(12-22 ②)처럼 막지 않고 잠정(넥스 판단)으로 받는다 — 막으면 넥스가 같은 글을 다시 내느라 비용만 들었다
+    return ec.ok ? { ok: true, kind: '넥스', why: ec.why, eum: true } : { ok: true, kind: '넥스', provisional: true, eum: true, why: '잠정 — 넥스 판단(이음챗 고객 글에서 그 문구를 그대로 찾지 못함: ' + String(ec.why || '').slice(0, 40) + '), 세무사님 확인' }; }
   if (k === 'infer') return Array.isArray(basis.facts) && basis.facts.length ? { ok: true, kind: '추정', provisional: true, why: '추론(잠정) — 근거 사실 ' + basis.facts.length + '개' } : { ok: false, why: '추론 값은 근거 사실 목록(facts)이 필요' };
   return { ok: true, kind: '추정', provisional: true, why: '근거를 밝히지 않음 — 추정으로 적음(서류로 확인할 것)' };
 }

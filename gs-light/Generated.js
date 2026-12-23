@@ -232,9 +232,23 @@ function ledgerFolder_() {
 function ledgerFile_(caseId, create) {
   const folder = ledgerFolder_();
   const name = String(caseId).replace(/[^\w-]/g, '_') + '.json';
+  // [2026.12.23 S-0021 건의 R2611161717] 이름 찾기가 한 번 비면(드라이브 찾기 지연) 새 빈 장부를 하나 더 만들어 그 뒤 쓰기가 넥스가 쌓은 세목·물건·자문을 잃은 것처럼 보였다.
+  //  ① 찾은 파일 번호를 6시간 기억해 이름 찾기가 비어도 번호로 연다 ② 같은 이름이 둘 이상이면 가장 큰(쌓인 것이 많은) 파일을 쓴다 ③ 기억한 번호가 있는데 못 열면 새로 만들지 않고 멈춘다
+  const ck = 'LEDGER_FID_' + name;
+  let cache = null; try { cache = CacheService.getScriptCache(); } catch (e) { }
   const it = folder.getFilesByName(name);
-  if (it.hasNext()) return it.next();
-  return create ? folder.createFile(name, '{}', 'application/json') : null;
+  let best = null, n = 0;
+  while (it.hasNext() && n < 5) { const x = it.next(); n++; if (!best || x.getSize() > best.getSize()) best = x; }
+  if (best) { try { if (cache) cache.put(ck, best.getId(), 21600); } catch (e) { } return best; }
+  const fid = cache ? cache.get(ck) : null;
+  if (fid) {
+    try { const g = DriveApp.getFileById(fid); if (!g.isTrashed()) return g; } catch (e) { }
+    if (create) throw new Error('장부 파일을 찾지 못해 이번 저장을 멈췄습니다(새 빈 장부로 덮어쓰지 않음) — 잠시 뒤 다시 해 주세요');
+  }
+  if (!create) return null;
+  const nf = folder.createFile(name, '{}', 'application/json');
+  try { if (cache) cache.put(ck, nf.getId(), 21600); } catch (e) { }
+  return nf;
 }
 
 // [2026.10.29 장부 하나로] 세무사님 "칸장부와 바탕장부가 분리되어 있으면 정보의 질이 떨어질 수 있고 중복관리의 문제만 생기는 것이 아닌가?" / "처음부터 그랬어야지"

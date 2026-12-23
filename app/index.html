@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-23 16:16 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-23 16:19 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -6984,7 +6984,7 @@ function nxMdOpenWindow(title, src, opts){
       else if (rl) parts.push('🛠 개발자 실행 ' + esc(String(rl.date).slice(5)) + ' — ' + (rl.status === 'error' ? '⚠ 멈춤' : rl.status === 'none' ? '후보 없음' : '고침 ' + (rl.fixed || []).length + '건 · 넘김 ' + (rl.skipped || []).length + '건') + (/^https:\/\/github\.com\//.test(String(rl.pr || '')) ? ' <a href="' + esc(rl.pr) + '" target="_blank" rel="noopener">수정안</a>' : ''));
       // [2026-12-03 셀프개선 장부] 한 줄 — 급함·다시 생김·가장 오래 묵은 것(누르면 설정 › 운영·반영 탭 「셀프개선 장부」 카드)
       var si = r.selfImp;
-      if (si && si.count) parts.push('<a href="#" data-dashgo="settings" data-dashgo-card="stSelfImpCard" style="color:inherit;">🛠 셀프개선</a> ' + (si.urgent ? '<span style="color:#b3261e;">급함 ' + si.urgent + '</span> · ' : '') + '열린 것 ' + (si.open || 0) + (si.again ? ' · <span style="color:#b3261e;">다시 생김 ' + si.again + '</span>' : '') + (si.oldest ? ' · 가장 오래 묵은 것 ' + si.oldest + '일' : '') + ((si.count['반영됨'] || 0) ? ' · 반영됨(확인 기다림) ' + si.count['반영됨'] : ''));
+      if (si && si.count) parts.push('<a href="#" data-dashgo="settings" data-dashgo-card="stSelfImpCard" style="color:inherit;">🛠 셀프개선</a> ' + (si.urgent ? '<span style="color:#b3261e;">급함 ' + si.urgent + '</span> · ' : '') + '열린 것 ' + (si.open || 0) + (si.again ? ' · <span style="color:#b3261e;">다시 생김 ' + si.again + '</span>' : '') + (si.overdue && si.overdue.length ? ' · <span style="color:#b3261e;" title="' + String(si.overdue.slice(0,5).join(' / ')).replace(/"/g,'') + '">기한 넘김 ' + si.overdue.length + '</span>' : '') + (si.mine ? ' · 세무사님 몫 ' + si.mine : '') + (si.oldest ? ' · 가장 오래 묵은 것 ' + si.oldest + '일' : '') + ((si.count['반영됨'] || 0) ? ' · 반영됨(확인 기다림) ' + si.count['반영됨'] : ''));
       var ch = (r.changes || [])[0];
       if (ch) parts.push('✨ 최근 바뀐 기능 ' + esc(String(ch.at).slice(5, 10)) + ' · ' + esc(String(ch.msg).slice(0, 70)));
       line.innerHTML = parts.join('<br>') || '<span style="color:var(--sub);">개발자 실행 기록 없음</span>';
@@ -72413,6 +72413,9 @@ function bizAdjCalc(i) {
       var c = s.count || {}, rt = s.routine;
       var bits = ['새로 <b>' + (c['새로'] || 0) + '</b>', '고치는 중 <b>' + (c['고치는 중'] || 0) + '</b>', '반영됨(확인 기다림) <b>' + (c['반영됨'] || 0) + '</b>', '다시 생김 <b' + ((c['다시 생김'] || 0) ? ' style="color:#b3261e;"' : '') + '>' + (c['다시 생김'] || 0) + '</b>', '이번 달 효과 확인 <b>' + (s.okMonth || 0) + '</b>'];
       if (s.urgent) bits.unshift('<span style="color:#b3261e;">급함 <b>' + s.urgent + '</b></span>');
+      // [2026-12-23 조치 흐름] 고칠 것이 정한 날(급함 1은 3일·2는 7일·그 밖 14일) 안에 안 움직이면 기한 넘김 — 고치거나 까닭을 적어 닫을 때까지 남음
+      if (s.overdue && s.overdue.length) bits.unshift('<span style="color:#b3261e;" title="' + esc(s.overdue.slice(0, 8).join(' / ')) + '">기한 넘김 <b>' + s.overdue.length + '</b></span>');
+      if (s.mine) bits.push('세무사님 몫 <b>' + s.mine + '</b>');
       if (rt && rt.off) bits.push('<span style="color:var(--sub);">주간 루틴 꺼짐(' + esc(String(rt.off).slice(5)) + ') — 밤 셀프혁신이 대신</span>');
       else if (rt && rt.weeks >= 1) bits.push('<span style="color:#b3261e;">주간 루틴 ' + rt.weeks + '주째 안 돎(마지막 ' + esc(String(rt.date).slice(5)) + ')</span>');
       return bits.join(' · ') + (s.oldest ? ' · 가장 오래 묵은 것 ' + s.oldest + '일' : '') + '<div style="font-size:12px; color:var(--sub); margin-top:2px;">맞춘 때 ' + esc(String(s.at || '').slice(5)) + ' · 전체 ' + (s.total || rows.length) + '줄</div>';

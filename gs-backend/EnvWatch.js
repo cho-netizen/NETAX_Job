@@ -255,7 +255,7 @@ function envCalendar_() {
     if (ly < y && out.every(function (o) { return !/건물기준시가/.test(o.항목); })) out.push({ 시기: '상시', 항목: '건물기준시가 잔가율 표가 ' + ly + '년까지 — ' + y + '년 고시 반영 필요', 코드확인: '' });
   } catch (e) {}
   try {
-    if (ymd > '2026-11-25' && typeof lsConvRate_ === 'function') {
+    if (ymd > '2027-01-13' && typeof lsConvRate_ === 'function') {
       var t = lsConvRate_(ymd);
       if (t && t.표밖) out.push({ 시기: '상시', 항목: '전월세 전환율 기준금리 표(LS_BOK_RATES_) 확인 범위가 지남 — 최근 기준금리 변경 반영 필요', 코드확인: '표 확인 범위 2026-11-25까지(한국은행 기준금리 추이 2026.8.27. 3.00%까지 반영)' });
     }

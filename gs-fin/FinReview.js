@@ -15,7 +15,7 @@
 //  · 언제: 1분 틱(job 서버 FinProxy.js → fin_merge_auto)이 1단계를 본 뒤 여기로 — 시트를 세무사님이 고치셨거나(파일 수정 시각),
 //    1단계가 다시 썼거나, 이 규칙 판(FIN_RV_VER_)·가족 지도가 바뀌었을 때만 다시 셈. 셈 결과가 같으면 시트를 다시 쓰지 않는다.
 // ============================================================
-var FIN_RV_VER_ = '2026-11-27a';   // 11-27 시트 쓰는 법 — 「여쭐 것」 맨 앞·쓰는 법 줄·차례 번호·탭 색(정하실 곳 노랑·결과 파랑·GAS 관리 회색)·✎ 머리 노랑 걷음 / 이전: 11-26 조사 사건 — 신고서·조사청 서류와 맞대기(짚을 곳 E·F, 「신고와 맞대기」·「조사청 제출용」 탭 — FinFiled.js). 앞 판 b: 칸 하나·여쭐 것 확정·넥스 답
+var FIN_RV_VER_ = '2026-12-23a';   // 12-23 「안에서 옮김」을 글자째 성격·넥스 답(row:·nw:)으로도 정함(S-0186·0187) / 이전: 11-27 시트 쓰는 법 — 「여쭐 것」 맨 앞·쓰는 법 줄·차례 번호·탭 색(정하실 곳 노랑·결과 파랑·GAS 관리 회색)·✎ 머리 노랑 걷음 / 이전: 11-26 조사 사건 — 신고서·조사청 서류와 맞대기(짚을 곳 E·F, 「신고와 맞대기」·「조사청 제출용」 탭 — FinFiled.js). 앞 판 b: 칸 하나·여쭐 것 확정·넥스 답
 var FIN_RV_FILE_ = '_금융거래_검토.json';
 var FIN_RV_DEF_ = { 큰돈: 10000000, 현금쪼갬합계: 10000000, 현금쪼갬일: 3, 자주횟수: 3, 자주합계: 10000000, 목록기준: 1000000, 직전일: 90, 경조한번: 1000000 };
 var FIN_RV_LANES_ = ['상속인', '상속인 아닌 가족·친척', '특수관계 법인', '세입자', '임대인', '매수인', '매도인', '공사·용역 업체', '그 밖 거래처', '금융기관·보험', '병원·요양', '공과금·세금', '생활 결제처', '피상속인 본인', '그 밖'];
@@ -263,7 +263,10 @@ function finRvAnalyze_(R, U, opt) {
   // 짝 줄은 못 찾았지만 상대 계좌가 피상속인의 다른 계좌(이 시트에 있음)인 줄도 안에서 옮김
   var ownDg = acctList.filter(function (a) { return a.own && String(a.dg || '').replace(/\D/g, '').length >= 8; });
   R.forEach(function (r) { if (!r.pair && r.own && r.krw && r.cdg.replace(/\D/g, '').length >= 8 && !(urow(r).성격 && !/안에서 옮김/.test(urow(r).성격))) { var to = ownDg.filter(function (a) { return a.acct !== r.acct && finRvAcctLike_(a.dg, r.cdg); })[0]; if (to) { r.innerTo = to.acct; r.pairWhy = '상대 계좌가 피상속인 ' + to.acct + '(짝 줄 못 찾음)'; } } });
-  R.forEach(function (r) { r.inner = !!r.pair || !!r.innerTo || /^안에서 옮김/.test(urow(r).성격 || ''); if (/^바깥/.test(urow(r).성격 || '')) r.inner = false; });
+  // [2026-12-23 셀프개선 S-0186·S-0187] 「안에서 옮김」은 줄 성격만이 아니라 글자째 성격(세무사님 「성격 모름 글자」 탭)·넥스 답(row:·nw:)도 본다 —
+  //  예전엔 넥스가 「○○동 종합금융」 같은 지명 입금처를 본인 계좌 이동으로 답해도 성격 글만 바뀌고 §15 순인출 셈에서는 빠지지 않았다
+  var innerNat = function (r) { var u = urow(r).성격; if (u) return u; var tk = finRvTxtKey_(r.txt), w = (U.natWords || {})[tk]; if (w) return w; var o = (typeof finNexV_ === 'function') ? (finNexV_(U, 'row:' + r.k + ':성격') || finNexV_(U, 'nw:' + tk)) : null; return o ? String(o.v) : ''; };
+  R.forEach(function (r) { var nt = innerNat(r); r.inner = !!r.pair || !!r.innerTo || /^안에서 옮김/.test(nt || ''); if (/^바깥/.test(nt || '')) r.inner = false; });
   // 짝이 없는데 피상속인 본인 이름으로 오간 줄 — 자료가 없는 피상속인 다른 계좌(관련인이 아님)
   //  · 「예금신규·예금추가입금·적금」처럼 피상속인 상품으로 간 줄도 같음(11-24 시험: 실사건 세무사님 「본인계좌 대체」 줄)
   //  · 이름 없이 계좌번호만 찍힌 큰돈은 「본인 다른 계좌일 수 있음」(selfMaybe) — 정하지 않고 그 계좌 자료를 받을 것으로

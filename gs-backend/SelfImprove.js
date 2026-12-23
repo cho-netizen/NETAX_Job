@@ -134,7 +134,34 @@ function si_cands_(rep) {
   // [2026-12-08 넥스 답 검문] 사흘 내리 30% 넘게 걸리면 한 줄(NexGate.js)
   try { if (typeof nxGate_siCand_ === 'function') add(nxGate_siCand_()); } catch (e) {}
   // 같은 지문 두 번 들어오면 앞 것(요청 열린 줄이 확인 대기 줄보다 먼저)
-  var seen = {}; return out.filter(function (o) { if (seen[o.fp]) return false; seen[o.fp] = 1; return true; });
+  var seen = {}; return si_group_(out).filter(function (o) { if (seen[o.fp]) return false; seen[o.fp] = 1; return true; });
+}
+// [2026-12-23 조치 흐름 — 세무사님 「무조건 쌓이지 않는 것이 좋은 것이 아니라 적절히 조치가 되는 것이 중요하다」]
+//  알림 줄을 장부에서 빼지 않는다(말씀 대장·주간 소식도 할 일의 신호). 쌓임은 ② 원인 묶기로만 줄이고, 조치는 아래 「기한 넘김」 알림이 끌고 간다.
+//  ② 원인이 같은 줄은 한 줄로 — 같은 바깥 서버 장애·같은 서버 넘김·같은 서류 갈래가 이름만 달라 수십 줄로 갈라지던 것
+var SI_GROUPS_ = [
+  { fp: 'grp:vworld', re: /브이월드|vworld|공시가격 조회 API|공동주택가격 조회|개별공시지가 조회/i, src: '법령·환경 감시', who: '바깥', label: '바깥 서버 브이월드(토지대장·토지이용계획·공시가격) 응답 이상' },
+  { fp: 'grp:light-fallback', re: /관리 서버 — \S+ (실패|결과가)|부가서비스 서버 — \S+ 실패/, src: '오류', who: 'Claude', label: '빠른 서버(관리·부가) 실패 → job 서버로 넘어감' },
+  { fp: 'grp:docrule', re: /서류 규칙 보완 — /, src: '빠진 도구', who: 'Claude', label: '서류 규칙 보완 — 종류는 아는데 값을 못 뽑음' },
+  { fp: 'grp:docreg', re: /^서류 정리 회귀 — /, src: '서류 회귀', who: 'Claude', label: '서류 정리 회귀 — 표본 판독이 기준과 달라짐' },
+  { fp: 'grp:toji', re: /토지이음/, src: '법령·환경 감시', who: 'Claude', label: '토지이음 열람 읽기 실패' },
+  { fp: 'grp:ydk', re: /^오류 yangdo_korea — /, src: '오류', who: 'Claude', label: '양도코리아 손 프로그램 오류' }
+];
+function si_group_(out) {
+  var keep = [], byG = {};
+  out.forEach(function (o) {
+    var g = null; for (var i = 0; i < SI_GROUPS_.length && !g; i++) if (SI_GROUPS_[i].re.test(o.text)) g = SI_GROUPS_[i];
+    if (!g) { keep.push(o); return; }
+    var h = byG[g.fp];
+    if (!h) { h = byG[g.fp] = { src: g.src, fp: g.fp, who: g.who, pri: o.pri, effect: '이 묶음 7일 동안 0번', first: o.first, seenAt: o.seenAt, parts: [] }; keep.push(h); }
+    if (o.pri < h.pri) h.pri = o.pri;
+    if (o.first && (!h.first || o.first < h.first)) h.first = o.first;
+    if (o.seenAt && (!h.seenAt || o.seenAt > h.seenAt)) h.seenAt = o.seenAt;
+    h.parts.push(String(o.text).replace(/^오류 /, '').slice(0, 50));
+    h.text = g.label + ' — ' + h.parts.length + '가지(' + h.parts.slice(0, 2).join(' / ') + (h.parts.length > 2 ? ' …' : '') + ')';
+  });
+  keep.forEach(function (o) { delete o.parts; });
+  return keep;
 }
 
 // ---- 처음 한 번 — 넥스작업 GAS화 전수조사(12-03) 20가지를 첫 줄들로(㉦) ----
@@ -200,6 +227,8 @@ function si_sync_(rep, opt) {
     var beforeShip = c.seenAt && /^\d{4}-\d{2}-\d{2}$/.test(c.seenAt) && o.shipped && c.seenAt <= o.shipped;
     if ((o.status === '반영됨' || o.status === '효과 확인') && o.shipped && today > o.shipped && !beforeShip) { set(o, '다시 생김', '반영(' + o.shipped + ') 뒤 또 보임'); return; }
     if (o.status === '안 보임') set(o, '새로');
+    // [2026-12-23 다시 안 쌓이게 ③] 「다시 나면 다시 엶」으로 닫은 줄이 닫은 날 뒤에 또 나면 다시 연다
+    if (o.status === '닫음' && /^다시 나면 다시 엶/.test(o.why || '') && (!c.seenAt || c.seenAt > o.changed)) set(o, '다시 생김', '닫은(' + o.changed + ') 뒤 또 보임');
   });
   // [2026-12-22 고리 고침] 헛경보 줄 한 번 닫기 — 개선 후보 보고서가 2시 밤 점검·4시 밤 감시 「안에서」, 그 일이 끝났다고 적기 전에 셈해
   //  오늘 2·3·4시 일을 날마다 「안 돎」으로 셌다(SelfInnov.js SV_BEATS_ due로 고침). 이미 올라간 줄은 셈 결함이라 까닭과 함께 닫는다.
@@ -262,6 +291,29 @@ function si_sync_(rep, opt) {
     rows.forEach(function (o) { if (sweepB[o.id] && SI_OPEN_[o.status]) set(o, '닫음', sweepB[o.id]); });
     p.setProperty('SELFIMP_SWEEP_1223B', '1');
   }
+  // [2026-12-23 줄마다 검토 뒤 — 총괄관리자/_기록/셀프개선장부_줄마다검토_20261223.html] 검토표대로만 한 번 옮긴다(빼고 닫기 아님):
+  //  ㉮ 원인 같은 낱줄 → 묶음 줄로 옮김(조치는 묶음 줄에서) ㉯ 12-23 실제로 고친 줄 → 반영됨(7일 뒤 효과 확인) ㉰ 7일 되풀이인데 「결함 아님」으로 닫았던 줄 → 다시 엶
+  if (p.getProperty('SELFIMP_SWEEP_1223D') !== '1') {
+    var grpD = {"vworld":"S-0077 S-0078 S-0108 S-0116 S-0198 S-0203","light-fallback":"S-0024 S-0025 S-0027 S-0028 S-0031 S-0033 S-0038 S-0164","docrule":"S-0065 S-0066 S-0067 S-0068 S-0069 S-0070 S-0071","docreg":"S-0056 S-0057 S-0058 S-0059 S-0060 S-0061 S-0062 S-0063 S-0064","toji":"S-0137 S-0151","ydk":"S-0183 S-0184"};
+    Object.keys(grpD).forEach(function (g) { grpD[g].split(' ').forEach(function (id) { rows.forEach(function (o) { if (o.id === id && SI_OPEN_[o.status]) set(o, '닫음', '묶음 줄(grp:' + g + ')로 옮김 — 조치는 그 묶음 줄에서(12-23)'); }); }); });
+    var shipD = {"S-0195":"2027 개정 원문 대조·엔진 반영(@1647, 총괄관리자/_기록/2027개정_원문대조_20261223.md)","S-0196":"","S-0197":"","S-0201":"","S-0202":"","S-0055":"대시보드 느림 고침(@1646)",
+      // 되풀이 오류인데 이미 고친 줄 — 오류 기록의 마지막 시각이 고친 판보다 앞(12-23 improve_report 로 확인)
+      "S-0026":"장부 문 — 서류 근거를 맞추지 못하면 막지 않고 잠정(넥스 판단)으로 받음(@1632 12-22, 마지막 거절 12-22 00:14)","S-0039":"","S-0159":"",
+      "S-0193":"가린 숫자(*) 든 파일 이름도 찾음(@1642 12-23, 마지막 12-21)","S-0194":"",
+      "S-0110":"없는 파일 이름이면 비슷한 이름 후보를 돌려줌·저절로 정리로 바뀐 이름 따라감(12-23)","S-0125":"","S-0132":"","S-0135":"","S-0146":"","S-0165":"","S-0166":"","S-0190":"",
+      "S-0140":"판단 값이 묶음(객체)이면 그 글을 그대로 보임·서류 근거는 막지 않고 잠정(@1632·@1646, 마지막 12-17)",
+      "S-0099":"질문 닫기 — 사건처리 질문에 없으면 장부 질문 이름·경로로 찾아 닫음(@1642, 마지막 12-10)",
+      "S-0096":"이음챗 근거 문구를 못 맞춰도 막지 않고 잠정(넥스 판단)으로 받음(12-23)",
+      "S-0053":"금융거래 서버가 다시 쓴 「금융거래_통합_」 시트·같은 바퀴의 금융 보고서는 넥스 미리 읽기·장부 다시 모으기를 깨우지 않음(12-23 — 7일 뒤 횟수로 효과 확인)","S-0052":"",
+      "S-0138":"공동주택가격 — 1,000세대 넘는 단지는 다음 쪽까지 읽어 동·호를 찾음(12-23)", "S-0075":"계산 저장본 인용(case_ledger do=cite) — 방금 저장한 판도 사건 줄을 새로 읽어 찾고, 기본 저장본까지 입력값·단계별 결과(양도차익·장기보유특별공제·과세표준 등)를 돌려줌·id 없이 부르면 최근 저장본 목록(12-23)","S-0161":"","S-0156":"달력 일정 넣기·고치기(sf_cal_add·sf_cal_update)를 넥스 화면 대행 표에 — 화면 입구 대장이 조건으로 고르는 입구를 놓치던 것 고침(12-23)","S-0167":"안분 계산기(calculate_proportional_allocation)는 있었음 — 오피스텔·상가 부가세 건물분(부가가치세법 §29⑨·시행령 §64①)도 이 도구라고 설명·기준시가 조회 도구 안내(12-23)","S-0169":"","S-0186":"금융 분석 — 「안에서 옮김」을 세무사님 글자째 성격·넥스 답(줄·글자째)으로도 정해 §15 순인출에서 뺌·넥스 도구 설명(금융 규칙 판 2026-12-23a, 12-23)","S-0187":"","S-0079":"전월세 전환율 기준금리 표 — 2026.11.26. 3.25% 더함·확인 범위 2027-01-13(12-23)","S-0109":"판례 찾기 — 긴 검색어를 낱말 단위로 앞 60자까지만 보냄(주소 길이 한도, 12-23)"};
+    var shipBase = { 'S-0039': 'S-0026', 'S-0159': 'S-0026', 'S-0194': 'S-0193', 'S-0052': 'S-0053', 'S-0125': 'S-0110', 'S-0132': 'S-0110', 'S-0135': 'S-0110', 'S-0146': 'S-0110', 'S-0165': 'S-0110', 'S-0166': 'S-0110', 'S-0190': 'S-0110', 'S-0161': 'S-0075', 'S-0169': 'S-0167', 'S-0187': 'S-0186' };
+    Object.keys(shipBase).forEach(function (k) { if (!shipD[k]) shipD[k] = shipD[shipBase[k]]; });
+    rows.forEach(function (o) { if (shipD[o.id] !== undefined && (SI_OPEN_[o.status] || o.status === '닫음')) { set(o, '반영됨', shipD[o.id] || shipD['S-0195']); o.shipped = o.shipped || today; } });
+    var reD = 'S-0168 S-0189 S-0085'.split(' ');
+    rows.forEach(function (o) { if (reD.indexOf(o.id) !== -1 && (o.status === '닫음' || o.status === '안 보임')) set(o, '다시 생김', '12-23 다시 엶 — 7일 되풀이 줄은 「결함 아님」으로 닫지 않음(넥스 길잡이·도구를 고쳐야 함)'); });
+    p.setProperty('SELFIMP_SWEEP_1223D', '1');
+  }
+
   // 이번에 안 보인 줄
   rows.forEach(function (o) {
     if (seenFp[o.fp]) return;
@@ -297,9 +349,13 @@ function si_summarize_(rows, today, url, newIds) {
   // [2026-12-22 고리 고침] 고리 한 바퀴 점검(SelfInnov.js sv_loop_)용 — 반영 뒤 21일 넘게 「반영됨」에 머문 줄·마지막 효과 확인 날
   var stuckShip = rows.filter(function (o) { return o.status === '반영됨' && o.shipped && si_days_(o.shipped, today) > 21; }).length;
   var lastConfirm = rows.reduce(function (m, o) { return o.confirmed && o.confirmed > m ? o.confirmed : m; }, '');
+  // [2026-12-23 조치 흐름] 고칠 것(누가 Claude·바깥)이 정해진 날 안에 움직이지 않으면 「기한 넘김」 — 급함 1은 3일, 2는 7일, 그 밖은 14일(처음 본 날 또는 다시 생긴 날부터)
+  var due = function (o) { return +o.pri === 1 ? SI_URGENT_DAYS_ : +o.pri === 2 ? 7 : 14; };
+  var overdue = open.filter(function (o) { return o.who !== '세무사님' && si_days_(o.status === '다시 생김' ? o.changed : o.first, today) > due(o); }).map(function (o) { return o.id + ' ' + String(o.text).slice(0, 60); });
+  var mine = open.filter(function (o) { return o.who === '세무사님'; }).length;
   var newUrgent = rows.filter(function (o) { return (newIds || []).indexOf(o.id) !== -1 && +o.pri === 1; }).map(function (o) { return o.id + ' ' + String(o.text).slice(0, 60); });
   return { at: Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm'), url: url || '', count: cnt, open: open.length, urgent: urgent.length, again: cnt['다시 생김'] || 0,
-    oldest: oldest, okMonth: okMonth, top: top, routine: rt, newUrgent: newUrgent, total: rows.length, stuckShip: stuckShip, lastConfirm: lastConfirm };
+    oldest: oldest, okMonth: okMonth, top: top, routine: rt, newUrgent: newUrgent, total: rows.length, stuckShip: stuckShip, lastConfirm: lastConfirm, overdue: overdue, mine: mine };
 }
 function si_summary_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('SELFIMP_SUM') || 'null'); } catch (e) { return null; } }
 // PC Claude 세션 시작용 — _AI대화기록/_셀프개선_요약.json(훅이 읽어 「장부 위 3줄」로 붙임, 고객 이름은 보고서가 이미 가림)
@@ -359,9 +415,12 @@ function si_set_(body) {
   var id = String(body && body.id || ''), st = String(body && body.status || ''), why = String(body && body.why || '').trim().slice(0, 200);
   if (SI_STATUS_.indexOf(st) === -1) return { ok: false, error: '상태가 올바르지 않음' };
   if ((st === '넘김' || st === '닫음') && !why) return { ok: false, error: '넘김·닫음은 까닭을 적어야 합니다' };
+  // [2026-12-23 조치 흐름] 여러 번 되풀이된 줄(본 횟수 3번 이상)은 「결함 아님」만으로 닫지 않는다 — 고친 커밋·바깥 원인·세무사님 몫 중 무엇인지 적어야
+  var closeNoFix = st === '닫음' && /결함 아님|헛경보 아님|일시/.test(why) && !/커밋|@\d|고침|고쳤|바깥|세무사님/.test(why);
   return withLock_(10000, function () {
     var book = si_book_(), rows = si_read_(book.sh), o = rows.filter(function (x) { return x.id === id; })[0], today = si_today_();
     if (!o) return { ok: false, error: id + ' 줄이 장부에 없음' };
+    if (closeNoFix && (+o.seen || 0) >= 3) return { ok: false, error: id + '는 ' + o.seen + '번 되풀이된 줄이라 「결함 아님」만으로 닫지 않습니다 — 고친 커밋(또는 바깥 원인·세무사님 몫)을 까닭에 적어 주세요' };
     o.status = st; o.changed = today; o.why = why || (st === '새로' ? '다시 엶(' + today + ')' : o.why);
     if (st === '반영됨') o.shipped = o.shipped || today;
     if (st === '효과 확인') o.confirmed = today;
@@ -374,7 +433,10 @@ function si_set_(body) {
 // 아침 브리핑 한 줄 — 밤사이 새로 생긴 급함 1이 있을 때만
 function si_briefLine_() {
   var s = si_summary_();
-  if (!s || !s.newUrgent || !s.newUrgent.length) return '';
-  if (String(s.at).slice(0, 10) !== si_today_()) return '';
-  return '· 🛠 셀프개선 급함 새로 ' + s.newUrgent.length + '건: ' + s.newUrgent.slice(0, 2).map(function (t) { return String(t).slice(0, 50); }).join(' / ');
+  if (!s || String(s.at).slice(0, 10) !== si_today_()) return '';
+  var out = [];
+  if (s.newUrgent && s.newUrgent.length) out.push('· 🛠 셀프개선 급함 새로 ' + s.newUrgent.length + '건: ' + s.newUrgent.slice(0, 2).map(function (t) { return String(t).slice(0, 50); }).join(' / '));
+  // [2026-12-23 조치 흐름] 기한 넘긴 고칠 것 — 고치거나(커밋 [개선#S-…]) 까닭을 적어 닫을 때까지 날마다 한 줄
+  if (s.overdue && s.overdue.length) out.push('· 🛠 셀프개선 기한 넘김 ' + s.overdue.length + '건: ' + s.overdue.slice(0, 2).map(function (t) { return String(t).slice(0, 50); }).join(' / '));
+  return out.join('\n');
 }

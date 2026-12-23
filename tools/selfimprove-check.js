@@ -31,7 +31,7 @@ function env() {
     withLock_: (ms, fn) => fn(), tg_ready_: () => true, tg_send_: t => { tg.push(t); return { ok: true }; }
   };
   vm.createContext(ctx); vm.runInContext(SRC, ctx);
-  return { ctx, props, tg, files, grid: () => grid, day: d => { today = d; }, rows: () => ctx.si_read_(ctx.si_book_().sh), routine: r => { routineLast = r; } };
+  return { ctx, props, tg, files, grid: () => grid, day: d => { today = d; }, rows: () => ctx.si_read_(ctx.si_book_().sh), patch: (fp, ch) => { const sh = ctx.si_book_().sh, rs = ctx.si_read_(sh); rs.forEach(o => { if (o.fp === fp) Object.assign(o, ch); }); ctx.si_write_(sh, rs); }, routine: r => { routineLast = r; } };
 }
 const byFp = (e, fp) => e.rows().filter(o => o.fp === fp)[0];
 const err = (m, n) => ({ kind: 'js', where: 'dashboard', message: m, count: n || 2 });
@@ -125,9 +125,9 @@ let e3 = env(); e3.ctx.si_sync_(R({ deployCheck: { ok: false, items: [{ name: '�
 const all = e3.rows().filter(o => !/^man:/.test(o.fp));
 const f = (re) => all.filter(o => re.test(o.fp))[0] || {};
 ok(f(/^deploy:/).pri === 1 && f(/^self:/).pri === 1, '배포 직후 점검·자가점검 급함 1');
-ok(f(/^err:/).who === '바깥', '바깥 서비스 오류는 바깥');
+ok(f(/^grp:vworld/).who === '바깥', '바깥 서비스 오류는 바깥(브이월드 묶음)');
 ok(f(/^perf:/).pri === 3, '화면 속도 나중');
-ok(f(/^audit:/).who === '지침' && f(/^knh:/).who === '지침', '지침 정비는 지침(세무사님)');
+ok(f(/^audit:/).who === '지침' && f(/^knh:/).who === '지침', '지침 정비는 지침(세무사님) — 알림 줄도 장부에 남김');
 ok(f(/^paid:caseproc-ai/).src === '넥스작업 GAS화', '모든 넥스 일 그물 — 사건처리 AI 줄');
 ok(!all.some(o => /정답지/.test(o.text)), '정답지 점검은 장부에 안 들어감(㉤)');
 ok(f(/^env:/).pri === 1, '모델 ID 없어짐 급함 1');
@@ -169,7 +169,7 @@ if (real && fs.existsSync(real)) {
 // [2026-12-23 F5·F6] 원인이 풀린 세 줄 한 번 닫기 — 까닭 적고, 두 번째 맞추기에선 다시 안 건드림
 {
   const many = []; for (let i = 0; i < 210; i++) many.push(err('오류 ' + String.fromCharCode(0xAC00 + i)));
-  const es = env(); es.props.SELFIMP_SWEEP_1223 = '1'; es.props.SELFIMP_SWEEP_1223B = '1'; es.ctx.si_sync_(R({ errors: many }));
+  const es = env(); es.props.SELFIMP_SWEEP_1223 = '1'; es.props.SELFIMP_SWEEP_1223B = '1'; es.props.SELFIMP_SWEEP_1223C = '1'; es.props.SELFIMP_SWEEP_1223D = '1'; es.ctx.si_sync_(R({ errors: many }));
   const ids = es.rows().filter(o => o.status === '새로').slice(0, 3).map(o => o.id);
   delete es.props.SELFIMP_SWEEP_1223; es.day('2026-12-24');
   const src = es.ctx.si_sync_.toString(); ok(/S-0085/.test(src) && /S-0088/.test(src) && /S-0199/.test(src), '닫을 세 줄 번호가 코드에 있음');
@@ -183,12 +183,78 @@ if (real && fs.existsSync(real)) {
 // [2026-12-23 A8] 장부 훑기로 가른 「닫을 것」 41줄 한 번 닫기 — 닫을 것만, 열린 것만, 한 번만
 {
   const many = []; for (let i = 0; i < 210; i++) many.push(err('오류 ' + String.fromCharCode(0xAC00 + i)));
-  const es = env(); es.props.SELFIMP_SWEEP_1223 = '1'; es.props.SELFIMP_SWEEP_1223B = '1'; es.ctx.si_sync_(R({ errors: many }));
+  const es = env(); es.props.SELFIMP_SWEEP_1223 = '1'; es.props.SELFIMP_SWEEP_1223B = '1'; es.props.SELFIMP_SWEEP_1223C = '1'; es.props.SELFIMP_SWEEP_1223D = '1'; es.ctx.si_sync_(R({ errors: many }));
   const g = id => es.rows().filter(o => o.id === id)[0];
   delete es.props.SELFIMP_SWEEP_1223B; es.day('2026-12-24'); es.ctx.si_sync_(R({ errors: many }));
   ok(['S-0026', 'S-0086', 'S-0182', 'S-0200'].every(id => g(id).status === '닫음' && g(id).why), '닫을 줄 닫음·까닭 — ' + ['S-0026', 'S-0086', 'S-0182', 'S-0200'].map(id => g(id).status).join(','));
   ok(['S-0021', 'S-0056', 'S-0140', 'S-0188'].every(id => g(id).status === '새로'), '고칠 것·여쭐 것 줄은 그대로');
   ok(es.props.SELFIMP_SWEEP_1223B === '1', '한 번 돈 표시');
+}
+// [2026-12-23 다시 안 쌓이게] ① 고칠 일 아닌 알림 안 넣음 ② 원인 같은 줄 하나로 ③ 「다시 나면 다시 엶」 ④ 남은 102줄 한 번 쓸기
+{
+  const e = env(); e.props.SELFIMP_SWEEP_1223 = '1'; e.props.SELFIMP_SWEEP_1223B = '1'; e.props.SELFIMP_SWEEP_1223C = '1'; e.props.SELFIMP_SWEEP_1223D = '1';
+  e.ctx.sv_cands_ = () => [{ src: '말씀 대장', fp: 'sv:word:소통', text: '세무사님 「소통」 말씀이 최근 7일 22번', who: 'Claude', pri: 1, effect: '' }];
+  e.ctx.si_sync_(R({ guideWorkCount: 9, auditPending: '📚 지침 점검', templates: { 새문단후보: [1] },
+    headline: ['📜 예규·판례·고시 신착 1건(주간)', '🛰️ 새로 가능해진 기술 후보 4건(주간)', '⏳ 산업재해보상보험법 공포됨·시행 예정 20270330', '⏳ 소득세법 공포됨·시행 예정 20270101 — 바뀔 조문 34개', '📅 전월세 전환율 기준금리 표 확인 범위가 지남', '🔧 브이월드 토지대장(ladfrlList) 응답 이상 — 502', '🔧 브이월드 토지이용계획(getLandUseAttr) 응답 이상 — 502'],
+    errors: [err('관리 서버 — todo_list 실패 → job 서버로'), err('관리 서버 — work_get_cases 실패 → job 서버로'), err('공동주택가격 조회 API 호출/응답 해석 실패: vworld')] }));
+  const rs = e.rows().filter(o => !/^man:/.test(o.fp)), has = re => rs.some(o => re.test(o.text));
+  // [12-23 조치 흐름] 알림 줄은 빼지 않는다 — 조치는 갈래·기한 넘김 알림이 끌고 감
+  ok(rs.some(o => o.src === '말씀 대장'), '말씀 대장 줄도 장부에 남김');
+  ok(has(/^📜|^🛰️/) && has(/산업재해/) && has(/소득세법 공포/), '주간 소식·법 공포 줄도 남김');
+  ok(has(/전월세 전환율/), '고칠 일인 감시 줄은 그대로');
+  const vw = rs.filter(o => o.fp === 'grp:vworld');
+  ok(vw.length === 1 && /3가지/.test(vw[0].text) && vw[0].who === '바깥', '브이월드 셋이 한 줄 — ' + (vw[0] || {}).text);
+  const lf = rs.filter(o => o.fp === 'grp:light-fallback');
+  ok(lf.length === 1 && /2가지/.test(lf[0].text), '빠른 서버 넘김 둘이 한 줄');
+  ok(!rs.some(o => /브이월드|관리 서버 —/.test(o.text) && !/^grp:/.test(o.fp)), '묶인 것의 낱줄 없음');
+  // ③ 「다시 나면 다시 엶」
+  const fp = rs.filter(o => o.fp === 'grp:light-fallback')[0];
+}
+{
+  const e = env(); e.props.SELFIMP_SWEEP_1223 = '1'; e.props.SELFIMP_SWEEP_1223B = '1'; e.props.SELFIMP_SWEEP_1223C = '1'; e.props.SELFIMP_SWEEP_1223D = '1';
+  const x = err('검색 중 오류: 시험 X'); e.ctx.si_sync_(R({ errors: [x] }));
+  const fpX = e.rows().filter(o => /시험 X/.test(o.text))[0].fp;
+  e.day('2026-12-05'); e.ctx.si_sync_(R({ errors: [] }));
+  e.setRow && 0;
+  const rows = e.rows(); const o = rows.filter(r => r.fp === fpX)[0];
+  // 닫음 + 「다시 나면 다시 엶」으로 적은 뒤 다시 남
+  e.patch(fpX, { status: '닫음', why: '다시 나면 다시 엶 — 시험', changed: '2026-12-05' });
+  e.day('2026-12-09'); e.ctx.si_sync_(R({ errors: [Object.assign({}, x, { last: '2026-12-09 10:00' })] }));
+  ok(byFp(e, fpX).status === '다시 생김', '다시 나면 다시 엶 — ' + byFp(e, fpX).status);
+  e.patch(fpX, { status: '닫음', why: '다시 나면 다시 엶 — 시험', changed: '2026-12-10' });
+  e.day('2026-12-11'); e.ctx.si_sync_(R({ errors: [Object.assign({}, x, { last: '2026-12-09 10:00' })] }));
+  ok(byFp(e, fpX).status === '닫음', '닫은 날 전에 난 것은 다시 안 엶');
+  e.patch(fpX, { status: '닫음', why: '세무사님 닫음', changed: '2026-12-10' });
+  e.day('2026-12-12'); e.ctx.si_sync_(R({ errors: [Object.assign({}, x, { last: '2026-12-12 10:00' })] }));
+  ok(byFp(e, fpX).status === '닫음', '그냥 닫은 줄은 그대로 닫음');
+}
+{
+  const many = []; for (let i = 0; i < 210; i++) many.push(err('오류 ' + String.fromCharCode(0xAC00 + i)));
+  const es = env(); es.props.SELFIMP_SWEEP_1223 = '1'; es.props.SELFIMP_SWEEP_1223B = '1'; es.props.SELFIMP_SWEEP_1223C = '1'; es.props.SELFIMP_SWEEP_1223D = '1'; es.ctx.si_sync_(R({ errors: many }));
+  const g = id => es.rows().filter(o => o.id === id)[0];
+  // [12-23 줄마다 검토 뒤] 묶음 줄로 옮김·반영됨·되풀이 줄 다시 엶 — 검토 없이 닫는 줄은 없다
+  ['S-0026', 'S-0168', 'S-0085'].forEach(id => es.patch(g(id).fp, { status: '닫음', why: '결함 아님 — 시험' }));
+  delete es.props.SELFIMP_SWEEP_1223D; es.day('2026-12-24'); es.ctx.si_sync_(R({ errors: many }));
+  ok(['S-0077', 'S-0024', 'S-0065', 'S-0056', 'S-0137', 'S-0183'].every(id => g(id).status === '닫음' && /묶음 줄\(grp:/.test(g(id).why)), '원인 같은 낱줄은 묶음 줄로 옮김');
+  ok(g('S-0195').status === '반영됨' && g('S-0055').status === '반영됨', '12-23 고친 줄은 반영됨(7일 뒤 효과 확인)');
+  ok(['S-0168', 'S-0085'].every(id => g(id).status === '다시 생김'), '「결함 아님」으로 닫았던 되풀이 줄 다시 엶');
+  ok(g('S-0026').status === '반영됨' && /@1632/.test(g('S-0026').why) && g('S-0110').status === '반영됨', '이미 고친 되풀이 줄은 반영됨(효과 확인 기다림)');
+  ok(['S-0090', 'S-0082', 'S-0080', 'S-0136', 'S-0185', 'S-0204', 'S-0021', 'S-0188', 'S-0035'].every(id => g(id).status !== '닫음'), '검토표 ①②의 다른 줄은 닫지 않음');
+  ok(es.props.SELFIMP_SWEEP_1223D === '1', '한 번 돈 표시');
+  // 기한 넘김
+  const sum = es.ctx.si_summarize_(es.rows(), '2026-12-24', '', []);
+  ok(sum.overdue.length > 0 && sum.overdue.every(t => /^S-\d+ /.test(t)), '기한 넘긴 고칠 것 — ' + sum.overdue.length);
+  es.props.SELFIMP_SUM = JSON.stringify(Object.assign(sum, { at: '2026-12-24 05:00' }));
+}
+// [12-23 조치 흐름] 되풀이 줄은 「결함 아님」만으로 닫지 않음
+{
+  const es = env(); es.props.SELFIMP_SWEEP_1223 = '1'; es.props.SELFIMP_SWEEP_1223B = '1'; es.props.SELFIMP_SWEEP_1223C = '1'; es.props.SELFIMP_SWEEP_1223D = '1';
+  const x = err('검색 중 오류: 시험 Y'); es.ctx.si_sync_(R({ errors: [x] }));
+  const o = es.rows().filter(r => /시험 Y/.test(r.text))[0]; es.patch(o.fp, { seen: '5' });
+  let r = es.ctx.si_set_({ id: o.id, status: '닫음', why: '결함 아님' });
+  ok(!r.ok && /되풀이/.test(r.error), '5번 되풀이 줄 「결함 아님」 닫기 막음');
+  r = es.ctx.si_set_({ id: o.id, status: '닫음', why: '결함 아님 — 고친 커밋 abc1234' });
+  ok(r.ok, '고친 커밋을 적으면 닫힘');
 }
 console.log(fail ? '실패 ' + fail + ' · 통과 ' + pass : '모두 통과 ' + pass);
 process.exit(fail ? 1 : 0);

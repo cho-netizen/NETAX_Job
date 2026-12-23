@@ -14,7 +14,7 @@ const chunk = (src, name) => { const L = src.split('\n'); const i = L.findIndex(
 const code = rd('Code.js'), led = rd('CaseLedger.js'), live = rd('AiLeadLive.js');
 const M = vm.createContext({ console, JSON, Object, Array, String, RegExp, Number }); M.globalThis = M;
 let src = '';
-['caseProcNexFindFile_', 'caseProcNexTidyFollow_'].forEach((n) => { src += chunk(code, n) + '\n'; });
+['caseProcNexFindFile_', 'caseProcNexTidyFollow_', 'caseProcNexSimilar_'].forEach((n) => { src += chunk(code, n) + '\n'; });
 ['ledgerFindOpenPath_', 'ledgerCloseByLabel_', 'ledgerNexGate_'].forEach((n) => { src += chunk(led, n) + '\n'; });
 vm.runInContext(src, M);
 let ok = 0, bad = 0;
