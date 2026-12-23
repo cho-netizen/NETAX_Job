@@ -287,6 +287,19 @@ function caseProcAiLiveExec_(caseId, name, input, ctx) {
   if (name === 'close_question') {
     const c0 = akReadCase_(caseId); if (!c0) return { text: JSON.stringify({ 오류: '사건을 찾지 못함' }) };
     let r; try { r = caseProcDecide_(c0, { qids: (input.itemIds || []).map(String), d: input.decision || 'done', note: caseProcAiCut_(input.note || '', 200), by: '넥스' }); } catch (e) { r = { ok: false, error: String(e && e.message || e) }; }
+    // [2026-12-23 GAS 전면 재검토] 사건처리 질문 목록에 없는 것은 사건 장부 질문(「서류 역할 — 파일」 등)일 수 있다 — 넥스가 본 질문 이름·칸 경로로 찾아 장부에서 닫는다.
+    //  예전엔 사건처리 질문만 찾아 장부 질문을 닫으면 늘 「그 질문이 저장된 질문 목록에 없습니다」였다(12-04~12-23 다섯 번, 12-23 새벽 미리 읽기도 같은 실패)
+    if (r && r.notFound && r.notFound.length && typeof ledgerCloseByLabel_ === 'function') {
+      let lr = null; try { lr = ledgerCloseByLabel_(c0.id, r.notFound, input.decision || 'done', caseProcAiCut_(input.note || '', 200), '넥스'); } catch (e) { lr = null; }
+      if (lr && lr.closed.length) {
+        r.closed = (r.closed || []).concat(lr.closed.map(function (x) { return x.label; }));
+        r.notFound = r.notFound.filter(function (q) { return !lr.closed.some(function (x) { return x.asked === q; }); });
+        r.장부에서닫음 = lr.closed.map(function (x) { return x.path; });
+        if (!r.notFound.length) { r.ok = true; delete r.error; }
+        r.message = '질문 ' + r.closed.length + '건 닫음' + (r.notFound.length ? ' · 못 찾은 질문 ' + r.notFound.length + '건' : '');
+      }
+      if (lr && lr.refused.length) r.장부거절 = lr.refused;
+    }
     if (r && r.closed && r.closed.length && ctx.lastItems) ctx.lastItems.forEach(function (it) { if (r.closed.indexOf(it.id) !== -1) it.closed = r.d; });
     ctx.decisions.push({ at: new Date().toISOString(), itemId: (input.itemIds || []).join(','), 칸: '질문 닫기', value: input.decision || 'done', basis: '', why: caseProcAiMask_(caseProcAiCut_(input.note || '', 120)), sure: '', 결과: r && r.ok ? '질문 ' + (r.closed || []).length + '건 닫음' : '실패 — ' + caseProcAiCut_((r && r.error) || '', 80) });
     return { text: JSON.stringify(r) };

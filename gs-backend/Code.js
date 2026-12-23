@@ -7705,7 +7705,8 @@ function handleLookupOfficialPrice(body) {
     }
     return { price: price, stdrYear: row.stdrYear || stdrYear };
   } catch (e) {
-    return { error: kindLabel + ' 조회 API 호출/응답 해석 실패: ' + e.message };
+    // [2026-12-23 GAS 전면 재검토] 오류 글에 주소째 실려 바깥 열쇠(key=…)가 넥스 대화·기록에 남던 것 — 열쇠 값은 가림
+    return { error: kindLabel + ' 조회 API 호출/응답 해석 실패: ' + String(e && e.message || e).replace(/([?&](?:key|serviceKey|apiKey|api_key)=)[^&\s"']+/gi, '$1***') };
   }
 }
 
@@ -16837,7 +16838,11 @@ function reportCanonName_(spec) {
     const gk = reportKindOf_(givenBase);
     if (gk && gk.code === kind.code) detail = givenBase.slice(kind.label.length).replace(/^_/, '');
   }
+  const rawDetail = detail;
   detail = reportCleanDetail_(detail, kind, spec.dropNames);
+  // [2026-12-23 GAS 전면 재검토] 사건명 낱말을 빼다 세부명칭이 통째로 사라지면(사건 「…_이의신청」에 세부명칭 「이의신청」 — 12-21 넥스가 두 번 거절당함)
+  //  사람 이름만 빼고 다시 다듬는다. 일 이름(○○신청·청구·신고·검토 등)은 사람 이름이 아니다
+  if (!detail && rawDetail) detail = reportCleanDetail_(rawDetail, kind, (spec.dropNames || []).filter(function (n) { n = String(n || '').trim(); return /^[가-힣]{2,4}$/.test(n) && !/(신청|청구|신고|검토|조사|자문|승계|평가|감면|공제|양도|증여|상속|소송|경정|불복)$/.test(n); }));
   if (kind.detail === '필수' && !detail) return { error: kind.label + '는 세부명칭(쟁점을 짧게, 예: ' + kind.label + '_자경감면)이 있어야 한다', needDetail: true, kind: kind };
   const base = kind.label + (detail ? '_' + detail : '');
   return { ok: true, name: base + ext, base: base, kind: kind, changed: (base + ext) !== given };
@@ -22424,7 +22429,9 @@ function tcSheetGridText_(f) {
   let text = '';
   if (mt === 'application/vnd.google-apps.spreadsheet') text = tcSheetText_(SpreadsheetApp.openById(f.id), true);
   else {
-    const cp = Drive.Files.copy(tcTmpMeta_({ name: '_xls_tmp_' + Date.now(), mimeType: 'application/vnd.google-apps.spreadsheet' }), f.id, { fields: 'id' });
+    // 형식표가 틀린 파일(한컴 「haansoftxlsx」 등)은 드라이브가 그대로 변환하지 못할 수 있어 바른 형식표를 붙인 사본으로 변환
+    const cp = f.mimeOrig ? Drive.Files.create(tcTmpMeta_({ name: '_xls_tmp_' + Date.now(), mimeType: 'application/vnd.google-apps.spreadsheet' }), DriveApp.getFileById(f.id).getBlob().setContentType(f.mimeType), { fields: 'id' })
+      : Drive.Files.copy(tcTmpMeta_({ name: '_xls_tmp_' + Date.now(), mimeType: 'application/vnd.google-apps.spreadsheet' }), f.id, { fields: 'id' });
     try { text = tcSheetText_(SpreadsheetApp.openById(cp.id), true); } finally { try { DriveApp.getFileById(cp.id).setTrashed(true); } catch (e) {} }
   }
   text = String(text || '').slice(0, 400000); // 통장은 몇 천 줄 — 6만 자에서 자르지 않는다(긴 통장 잘림, 종합 보고서 14번)
@@ -22445,7 +22452,19 @@ function tcLooksBankText_(t) {
   if (t.length <= 60000 || !/거\s*래\s*내\s*역|입\s*출\s*금|계\s*좌\s*번\s*호|예\s*금\s*주|거\s*래\s*일\s*시|찾\s*으\s*신\s*금\s*액|맡\s*기\s*신\s*금\s*액|출\s*금\s*액|입\s*금\s*액/.test(t.slice(0, 5000))) return false;
   return (t.slice(0, 60000).match(/(?:19|20)\d{2}[.\-/]\s?\d{1,2}[.\-/]\s?\d{1,2}/g) || []).length >= 50;
 }
+var TC_EXT_MIME_ = { xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', xls: 'application/vnd.ms-excel', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', doc: 'application/msword', pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', heic: 'image/heic', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', csv: 'text/csv', txt: 'text/plain' };
+function tcMimeFix_(f) {
+  if (!f || typeof f !== 'object') return f;
+  const mt = String(f.mimeType || ''), ext = (/\.([a-z0-9]{2,5})$/i.exec(String(f.name || '')) || [])[1];
+  const want = ext && TC_EXT_MIME_[ext.toLowerCase()];
+  if (!want || mt === want || /^application\/vnd\.google-apps\./.test(mt)) return f;
+  const known = /spreadsheetml|ms-excel|wordprocessingml|msword|presentationml|^application\/pdf$|^image\/|^text\//.test(mt);
+  return known ? f : Object.assign({}, f, { mimeType: want, mimeOrig: mt });
+}
 function tc_docText_(f) {
+  // [2026-12-23 GAS 전면 재검토] 파일 형식표가 이름과 안 맞으면(한컴 오피스·휴대폰이 올린 엑셀 「application/haansoftxlsx」·「application/octet-stream」)
+  //  어느 읽는 길에도 안 걸려 글자 0 — 12-22 「친척 도움금액 정리.xlsx」를 넥스가 못 읽고 「사진·스캔이면 글자인식 뒤에」로 거절됨. 이름 끝(확장자)으로 형식을 바로잡는다
+  f = tcMimeFix_(f);
   // [2026.10.17] 묶음 파일을 서류별로 나눈 구간(caseProcBundleParts_ — id "원본ID#s시작-끝")은 원본 글자의 그 부분
   //  (거래 서류는 떨어진 구간 여럿을 "시작-끝_시작-끝"으로 — 이어서 붙인다)
   const vm = /^(.+)#s(\d+-\d+(?:_\d+-\d+)*)$/.exec(String((f && f.id) || ''));
@@ -22508,7 +22527,9 @@ function tc_docText_(f) {
   }
   // [2026.10.15 1:1] 엑셀(.xlsx·.xls) — 구글 시트로 바꿔 읽는다(세무사님: "폴더 안 파일은 스펀지처럼 다 흡수" — 상담 메모 엑셀을 말없이 건너뛰던 문제)
   else if (/spreadsheetml|ms-excel/.test(mt)) {
-    const cp = Drive.Files.copy(tcTmpMeta_({ name: '_xls_tmp_' + Date.now(), mimeType: 'application/vnd.google-apps.spreadsheet' }), f.id, { fields: 'id' });
+    // 형식표가 틀린 파일(한컴 「haansoftxlsx」 등)은 드라이브가 그대로 변환하지 못할 수 있어 바른 형식표를 붙인 사본으로 변환
+    const cp = f.mimeOrig ? Drive.Files.create(tcTmpMeta_({ name: '_xls_tmp_' + Date.now(), mimeType: 'application/vnd.google-apps.spreadsheet' }), DriveApp.getFileById(f.id).getBlob().setContentType(f.mimeType), { fields: 'id' })
+      : Drive.Files.copy(tcTmpMeta_({ name: '_xls_tmp_' + Date.now(), mimeType: 'application/vnd.google-apps.spreadsheet' }), f.id, { fields: 'id' });
     try {
       const ss = SpreadsheetApp.openById(cp.id); text = tcSheetText_(ss);
       // [2026.10.18 3번 세션] 같은 변환에서 칸 자리 지킨 표 글(tcSheetGridText_와 같은 기억)도 남긴다 — 통장 말고도 임대 현황·지분표 등
@@ -25689,14 +25710,47 @@ function caseProcNexFindFile_(c, ref) {
   if (exact.length > 1) return { 여러개: exact.slice(0, 8).map(function (f) { return (f.dir ? f.dir + '/' : '') + f.name; }) }; // 같은 이름이 여러 폴더에(양도·증여 가족관계증명서) — 폴더/파일로 고르게
   const loose = all.filter(function (f) { return rn && ((f.dir ? f.dir + '/' : '') + f.name).replace(/\s+/g, '').toLowerCase().indexOf(rn) !== -1; });
   if (loose.length > 1) { const ll = live(loose); if (ll.length === 1) return ll[0]; }
-  return loose.length === 1 ? loose[0] : loose.length > 1 ? { 여러개: loose.slice(0, 8).map(function (f) { return (f.dir ? f.dir + '/' : '') + f.name; }) } : null;
+  if (loose.length) return loose.length === 1 ? loose[0] : { 여러개: loose.slice(0, 8).map(function (f) { return (f.dir ? f.dir + '/' : '') + f.name; }) };
+  // [2026-12-23 GAS 전면 재검토] ① 가린 숫자(*) — 넥스에게 가는 글은 계좌·주민번호 숫자를 *로 가린다(caseProcAiMask_). 넥스가 본 그 이름 그대로 되물으면
+  //  원래 이름(숫자)과 안 맞아 「없음」이었다(12-21 김순희 거래내역 폴더 「농협_계좌번호_211074-**-******」 6번). * 든 숫자 묶음은 숫자 묶음 아무거나로 맞춘다
+  if (/\*/.test(r)) {
+    const esc = function (s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); };
+    const pat = r.replace(/\s+/g, '').split(/([0-9\-]*\*[0-9*\-]*)/).map(function (s, i) { return i % 2 ? '[0-9*\\-]+' : esc(s); }).join('');
+    let re = null; try { re = new RegExp('(^|/)' + pat + '$'); } catch (e) { re = null; }
+    const mk = re ? all.filter(function (f) { return re.test(((f.dir ? f.dir + '/' : '') + f.name).replace(/\s+/g, '')); }) : [];
+    if (mk.length > 1) { const lm = live(mk); if (lm.length === 1) return lm[0]; }
+    if (mk.length) return mk.length === 1 ? mk[0] : { 여러개: mk.slice(0, 8).map(function (f) { return (f.dir ? f.dir + '/' : '') + f.name; }) };
+  }
+  // ② 저절로 정리(AutoTidy.js)가 넥스 일하는 사이 이름을 바꾸거나 나눴으면 그 기록으로 따라간다(12-07 이순 등기부 「…_20261207.pdf」를 목록에서 보고 읽으려니 나뉘어 「없음」 3번)
+  try { const tf = caseProcNexTidyFollow_(c, r, all); if (tf) return tf; } catch (e) {}
+  return null;
+}
+// [2026-12-23 GAS 전면 재검토] 저절로 정리 기록(sv.autoTidy — rename·split·photo)으로 옛 이름 → 지금 파일. 나뉜 PDF면 조각들을 후보로(어느 조각인지는 넥스가 고름)
+function caseProcNexTidyFollow_(c, ref, all) {
+  let sv = null; try { sv = typeof caseProcLoad_ === 'function' ? caseProcLoad_(c.id) : null; } catch (e) { sv = null; }
+  const log = (sv && Array.isArray(sv.autoTidy)) ? sv.autoTidy : []; if (!log.length) return null;
+  const base = String(ref || '').split('/').pop().trim(), core = base.replace(/ \(묶음 \d+-\d+\)(\.[A-Za-z0-9]+)$/, '$1');
+  const same = function (n) { n = String(n || '').trim(); return !!n && (n === base || n === core); };
+  const byId = function (id) { return all.filter(function (f) { return f.id === id; })[0] || null; };
+  const path = function (f) { return (f.dir ? f.dir + '/' : '') + f.name; };
+  for (let i = log.length - 1; i >= 0; i--) {
+    const x = log[i] || {};
+    if (x.kind === 'rename' && same(x.old)) { const f = byId(x.id); if (f) return Object.assign({}, f, { 따라감: '저절로 정리가 이름을 바꿈: ' + x.old + ' → ' + f.name }); }
+    if (x.kind === 'split' && same(x.name)) {
+      const ps = (x.parts || []).map(function (p) { return byId(p.id); }).filter(Boolean);
+      if (ps.length === 1) return Object.assign({}, ps[0], { 따라감: '저절로 정리가 나눈 조각: ' + x.name + ' → ' + ps[0].name });
+      if (ps.length) return { 여러개: ps.slice(0, 8).map(path), 따라감: '저절로 정리가 「' + x.name + '」를 서류 ' + ps.length + '개로 나눔(원본은 「_나누기전」 폴더) — 읽을 조각을 골라라' };
+    }
+    if (x.kind === 'photo' && (x.src || []).some(function (s) { return same(s && s.name); })) { const f = byId(x.pdfId); if (f) return Object.assign({}, f, { 따라감: '저절로 정리가 사진을 PDF로 묶음: ' + base + ' → ' + f.name }); }
+  }
+  return null;
 }
 function caseProcNexFileText_(c, body) {
   body = body || {};
   if (!body.file) return { ok: false, error: '읽을 파일 이름(file)이 없음 — case_files로 목록을 먼저' };
   let f; try { f = caseProcNexFindFile_(c, body.file); } catch (e) { return { ok: false, error: '사건 폴더를 보지 못함: ' + String(e && e.message || e).slice(0, 100) }; }
   if (!f) return { ok: false, error: '그 이름의 파일이 사건 폴더(하위 폴더 포함)에 없음: ' + String(body.file).slice(0, 80) + ' — case_files로 목록을 보라' };
-  if (f.여러개) return { ok: false, error: '이름이 여럿에 맞음 — 폴더/파일 이름으로 하나를 골라라', 후보: f.여러개 };
+  if (f.여러개) return { ok: false, error: f.따라감 || '이름이 여럿에 맞음 — 폴더/파일 이름으로 하나를 골라라', 후보: f.여러개 };
   let t = ''; try { t = String(tc_docText_(f) || ''); } catch (e) { return { ok: false, error: '글을 읽지 못함: ' + String(e && e.message || e).slice(0, 120), 파일: f.name }; }
   if (!t) return { ok: false, error: '이 파일에서 글자를 읽지 못함(글자 기억에 없고 드라이브 글자층도 없음 — 사진·스캔이면 ⚡ 글자인식 뒤에)', 파일: f.name, 폴더: f.dir || '' };
   cpNexReadMark_(c, f, ''); // [2026.10.28 감시 ②] 넥스가 읽은 파일·시각 — 다음 목록에 ✓
@@ -25707,7 +25761,7 @@ function caseProcNexFileText_(c, body) {
   const st = Math.max(0, Number(body.start) || 0), LEN = Math.min(Math.max(Number(body.len) || 4000, 500), 12000);
   let at = -1; if (body.find) { const nf = String(body.find).replace(/\s+/g, ''); const flat = piece.replace(/\s+/g, ''); const k = flat.indexOf(nf); if (k !== -1) { let cnt = 0; for (let i = 0; i < piece.length; i++) { if (!/\s/.test(piece[i])) { if (cnt === k) { at = i; break; } cnt++; } } } }
   const from = at >= 0 ? Math.max(0, at - Math.floor(LEN / 3)) : st;
-  const out = { ok: true, 파일: f.name, 폴더: f.dir || '(사건 폴더 바로 아래)', 종류: caseProcNexFileKind_(f), 글자수: piece.length, 시작: from, 글: typeof caseProcAiMask_ === 'function' ? caseProcAiMask_(piece.slice(from, from + LEN)) : piece.slice(from, from + LEN), 더있음: piece.length > from + LEN };
+  const out = { ok: true, 파일: f.name, 폴더: f.dir || '(사건 폴더 바로 아래)', 종류: caseProcNexFileKind_(f), 따라감: f.따라감 || undefined, 글자수: piece.length, 시작: from, 글: typeof caseProcAiMask_ === 'function' ? caseProcAiMask_(piece.slice(from, from + LEN)) : piece.slice(from, from + LEN), 더있음: piece.length > from + LEN };
   if (pageInfo) Object.assign(out, pageInfo); else if (pages) out.전체쪽 = pages.length;
   if (body.find) out.찾음 = at >= 0;
   return out;
