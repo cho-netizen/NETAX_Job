@@ -452,7 +452,8 @@
     location.href = url;
   }
   // [2026-12-24] QR 네 장(홈페이지·전자명함·이음챗·계좌) — 세무사님 「qr을 3개 만들어라. 그리고 이음챗에 들어있는 qr버튼은 없애자」·「슬라이드처럼 손으로 오른쪽이나 위로」.
-  //  어느 화면에서든 왼쪽 메뉴 「QR 보기」(이음챗 아래 — PC·태블릿), 폰은 아래 「도구」 안로 연다. 한 번에 하나만 보이고 옆으로 밀거나 이름을 눌러 바꾼다. 마지막에 본 장을 이 기기가 기억한다.
+  //  어느 화면에서든 왼쪽 메뉴 「QR 보기」(이음챗 아래 — PC·태블릿), 폰은 아래 「도구」 안로 연다. 폰은 한 번에 하나만 보이고 옆으로 밀거나 이름을 눌러 바꾼다(마지막에 본 장을 이 기기가 기억).
+  //  [2026-12-24] 넓은 화면(PC·태블릿)은 셋을 나란히 — 하나를 누르면 그것만 크게. 계좌는 「계좌」를 눌러야만 나온다(돈 내실 고객에게만).
   var NX_QR_ = [
     { k: 'home', n: '홈페이지', u: 'netax.kr', t: '「고객 창구」 또는 「자문 의뢰」를 누르시면 됩니다', q: '1111111001011001101111111/1000001000110000001000001/1011101011111010101011101/1011101011011000001011101/1011101011000111001011101/1000001011010111001000001/1111111010101010101111111/0000000010111100000000000/1011111001101011101111100/0010010010010000100100010/1001111101000001111011011/0101010110111010011110001/0011001010000000011010111/1011010111001110110101010/1011011011100111011111011/1000010101001100101110001/1111001111101010111110100/0000000011000001100011000/1111111001111000101010111/1000001010010011100011001/1011101011110001111110101/1011101010001111011011111/1011101011100111100001101/1000001000101100101111001/1111111010101010011111111' },
     { k: 'card', n: '전자명함', u: 'netax.kr/card', t: '「연락처 저장」을 누르시면 휴대폰에 저장됩니다', q: '11111110101100011101001111111/10000010110010110010001000001/10111010001101110010101011101/10111010100010001101001011101/10111010010001000111101011101/10000010011110100011001000001/11111110101010101010101111111/00000000110011100100000000000/10110111000111101101001001011/10100001011010011101101110001/11110110110010110110101000110/10111000011011110010001000001/00110010011110001100110001100/10010001100111000111001000111/00011010011010100001110000111/01001000111101010000011110010/10111011001100000010110011010/01001101101111000010100101110/10100110100000000110111110100/00000101011010011101111000100/01011110110001010001111111100/00000000100111110110100011111/11111110110001001011101011010/10000010101000001100100011010/10111010010000110000111110111/10111010101001101101010111010/10111010110111011000110100101/10000010001100001000110001010/11111110111010111100101010010' },
@@ -467,9 +468,9 @@
   }
   function nxQrOpen_(){
     nxQrClose_();
-    var L = NX_QR_, v = document.createElement('div'); v.id = 'nxQrVeil';
-    v.innerHTML = '<div class="box" role="dialog" aria-modal="true" aria-label="QR 보기"><div class="tabs">' + L.map(function(x, i){ return '<button type="button" data-i="' + i + '">' + x.n + '</button>'; }).join('') + '</div><div class="slides">' +
-      L.map(function(x){ return '<div class="p"><canvas width="370" height="370" aria-label="' + x.u + ' QR"></canvas><div class="u">' + x.u + '</div><div class="t">' + x.t + '</div></div>'; }).join('') + '</div><button type="button" class="x">닫기</button></div>';
+    var L = NX_QR_, v = document.createElement('div'), wide = window.innerWidth >= 700 && !document.body.classList.contains('lay-phone'); v.id = 'nxQrVeil';
+    v.innerHTML = '<div class="box' + (wide ? ' wide' : '') + '" role="dialog" aria-modal="true" aria-label="QR 보기"><div class="tabs">' + L.map(function(x, i){ return '<button type="button" data-i="' + i + '">' + x.n + '</button>'; }).join('') + '</div><div class="slides">' +
+      L.map(function(x){ return '<div class="p" data-k="' + x.k + '"' + (wide ? ' role="button" tabindex="0"' : '') + '><div class="n">' + x.n + '</div><canvas width="370" height="370" aria-label="' + x.u + ' QR"></canvas><div class="u">' + x.u + '</div><div class="t">' + x.t + '</div></div>'; }).join('') + '</div><div class="foot">' + (wide ? '<button type="button" class="pay">계좌</button><button type="button" class="all">셋 모두 보기</button>' : '') + '<button type="button" class="x">닫기</button></div></div>';
     document.body.appendChild(v);
     var box = v.querySelector('.slides'), tabs = v.querySelectorAll('.tabs button'); v.nxCur = -1;
     Array.prototype.forEach.call(box.querySelectorAll('canvas'), function(cv, i){
@@ -477,6 +478,19 @@
       g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = '#000';
       for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) if (rows[y].charAt(x) === '1') g.fillRect(pad + x * u, pad + y * u, u, u);
     });
+    v.querySelector('.x').addEventListener('click', nxQrClose_);
+    v.addEventListener('click', function(e){ if (e.target === v) nxQrClose_(); });
+    document.addEventListener('keydown', nxQrKey_);
+    if (wide) { // 나란히 ↔ 하나만 크게. 화살표는 크게 본 것이 있을 때만(계좌로는 넘어가지 않음)
+      var ps = box.querySelectorAll('.p'), bx = v.querySelector('.box');
+      v.nxCur = 0;
+      v.nxGo = function(i){ if (!bx.classList.contains('one')) return; if (L[i] && L[i].k !== 'pay') one(i); };
+      var one = function(i){ v.nxCur = i; bx.classList.toggle('one', i >= 0); Array.prototype.forEach.call(ps, function(p, k){ p.classList.toggle('sel', k === i); }); };
+      Array.prototype.forEach.call(ps, function(p, i){ var f = function(){ one(bx.classList.contains('one') ? -1 : i); }; p.addEventListener('click', f); p.addEventListener('keydown', function(e){ if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); f(); } }); });
+      v.querySelector('.pay').addEventListener('click', function(){ one(L.length - 1); });
+      v.querySelector('.all').addEventListener('click', function(){ one(-1); });
+      return;
+    }
     function mark(i){ if (i === v.nxCur || !L[i]) return; v.nxCur = i; Array.prototype.forEach.call(tabs, function(b, k){ b.classList.toggle('on', k === i); b.setAttribute('aria-pressed', k === i ? 'true' : 'false'); }); if (L[i].k !== 'pay') try { localStorage.setItem('nx_ec_qr', L[i].k); } catch (e) {} }
     v.nxGo = function(i, smooth){ i = Math.max(0, Math.min(L.length - 1, i)); box.scrollTo({ left: i * box.clientWidth, behavior: smooth ? 'smooth' : 'auto' }); if (!smooth) mark(i); };
     box.addEventListener('scroll', function(){ mark(Math.round(box.scrollLeft / Math.max(1, box.clientWidth))); });
@@ -484,9 +498,6 @@
     // PC는 마우스로 끌어도 넘어가게(손가락은 브라우저가 스스로 민다)
     var sx = null; box.addEventListener('pointerdown', function(e){ if (e.pointerType === 'mouse') { sx = e.clientX; e.preventDefault(); } });
     box.addEventListener('pointerup', function(e){ if (sx === null) return; var d = e.clientX - sx; sx = null; if (Math.abs(d) > 30) v.nxGo(v.nxCur + (d < 0 ? 1 : -1), true); });
-    v.querySelector('.x').addEventListener('click', nxQrClose_);
-    v.addEventListener('click', function(e){ if (e.target === v) nxQrClose_(); });
-    document.addEventListener('keydown', nxQrKey_);
     var last = ''; try { last = localStorage.getItem('nx_ec_qr') || ''; } catch (e) {}
     v.nxGo(Math.max(0, L.map(function(x){ return x.k; }).indexOf(last)), false);
   }
