@@ -16,8 +16,8 @@ var UW_LIGHT_URL_ = 'https://script.google.com/macros/s/AKfycbxnruhEVQURJupt1eM7
 var UW_KRW_ = 1400;                         // 넥스 비용 기록과 같은 환율(AI_COST_KRW_)
 // 구글 클라우드 쪽(새 권한 없이 서버가 못 읽는 것) — Claude가 gcloud로 잰 값. 설정 표에서 고쳐 적으면(manual) 그 값이 먼저.
 var UW_STATIC_ = {
-  cloudbuild: { used: 86.8, at: '2026-12-01', note: '11월 1일~12월 1일 빌드 105번(한 번 평균 0.8분)' },
-  artifact: { used: 5.40, at: '2026-12-01', note: '이미지 178개 · 실제 저장 5.8GB(약 5.4GiB) — 무료 0.5GiB, 넘는 몫 GiB 한 달 약 0.10달러 · 12-01 정리 규칙 걸림(최근 10개만 남김 — 구글이 하루 안팎에 지움, 다음 배포 때 Claude가 다시 잼)' },
+  cloudbuild: { used: 127.3, at: '2026-12-24', note: '12월 1~24일 빌드 153번(한 번 평균 0.8분)' },
+  artifact: { used: 1.04, at: '2026-12-24', note: '저장소 둘(직결 721MB·처음 배포 때 것 345MB) — 무료 0.5GiB, 넘는 몫 GiB 한 달 약 0.10달러 · 정리 규칙(최근 10개만)이 돌아 12-01 5.4GiB에서 줄어듦' },
   cloudrun: { used: null, at: '2026-12-01', note: '1분 깨우기 한 달 약 4.3만 번 + 사건 읽기 — 계산 시간은 결제 화면에서' },
   firestore: { used: 0, at: '2026-12-01', note: '이미 켜짐(12-01 21:55, 서울) — 쓰는 코드는 이음챗 파이어베이스 확정 뒤' }
 };
@@ -27,6 +27,31 @@ var UW_QUOTA_ERR_RE_ = /(Service using too much computer time|Service invoked to
 function uwYmd_(d) { return Utilities.formatDate(d || new Date(), 'Asia/Seoul', 'yyyyMMdd'); }
 function uwDash_(ymd) { return String(ymd).replace(/(\d{4})(\d\d)(\d\d)/, '$1-$2-$3'); }
 function uwSet_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty(UW_SET_PROP_) || '{}') || {}; } catch (e) { return {}; } }
+
+// [2026.12.24 서버·속도 점검] 서버 여는 시간 — 빈 요청 한 번씩(밤에만 재고, 「지금 재기」는 지난 밤 값). 느려진 서버가 카드·아침 브리핑에 먼저 보이게
+var UW_OPEN_PROP_ = 'UW_OPEN', UW_OPEN_WARN_SEC_ = 8;
+function uwServers_() {
+  var u = function (f) { try { return f(); } catch (e) { return ''; } };
+  return [['job', u(function () { return 'https://script.google.com/macros/s/' + GH_DEPLOY_ID_ + '/exec'; })], ['관리', UW_LIGHT_URL_],
+    ['판정', u(function () { return JUDGE_SERVER_URL_; })], ['금융', u(function () { return FIN_SERVER_URL_; })], ['기장', u(function () { return BK_SERVER_URL_; })],
+    ['부가', 'https://script.google.com/macros/s/AKfycbxZhdrTsjYg5NaX1lg3YnLozI0d3pGcLmXVVfZTC52qkmIhMSiujgfwo3IoxXO-6SPB/exec'],
+    ['세무관청', u(function () { return GOV_SERVER_URL_; })], ['양도코리아', u(function () { return YDK_SERVER_URL_; })]].filter(function (x) { return !!x[1]; });
+}
+function uwOpenMeasure_() {
+  var t = {};
+  uwServers_().forEach(function (s) {
+    var best = null, err = '';
+    for (var i = 0; i < 2 && (best == null || best > UW_OPEN_WARN_SEC_); i++) { // 느리게 나오면 한 번 더 — 한 번 튄 값으로 알리지 않게
+      var t0 = Date.now();
+      try { var c = UrlFetchApp.fetch(s[1], { method: 'get', muteHttpExceptions: true }).getResponseCode(), sec = Math.round((Date.now() - t0) / 100) / 10; if (c >= 400) err = 'HTTP ' + c; else { err = ''; best = best == null ? sec : Math.min(best, sec); } }
+      catch (e) { err = String(e && e.message || e).slice(0, 60); }
+    }
+    t[s[0]] = err && best == null ? { err: err } : { sec: best };
+  });
+  var o = { at: Utilities.formatDate(new Date(), 'Asia/Seoul', 'MM-dd HH:mm'), t: t };
+  PropertiesService.getScriptProperties().setProperty(UW_OPEN_PROP_, JSON.stringify(o));
+  return o;
+}
 
 // ---------- 틈틈이 세기(0원) ----------
 // 예약 실행 하루 합 — 이름마다 따로 적어 두 실행이 겹쳐도 서로 덮지 않게(같은 이름은 앞 틱 겹침 막기가 있음)
@@ -164,6 +189,21 @@ function uwMeasure_() {
       stops: '모든 예약 실행(1분 틱·밤 점검·아침 브리핑·달력)', more: has ? function (l) { return l == null ? '' : '하루 ' + Math.round(l) + '분 더 — 1분마다 도는 일이라면 한 번 ' + Math.floor(l * 60 / 1440 * 10) / 10 + '초까지'; } : null,
       extra: { tickAvgSec: tickAvg } };
   });
+  // [2026.12.24] 나머지 서버의 예약(기장 5분·밤) — 같은 사무소 계정 몫이라 함께 봐야 한다. 기장 서버가 제 하루 합을 적고 여기서 물어 온다
+  safe('gas_runtime_bk', function () {
+    if (typeof bkRemote_ !== 'function') return null;
+    var r = bkRemote_('__runs', []) || {}, y = r[yest], t = r[today], m = function (a) { return Math.round((Number(a && a[1]) || 0) / 600) / 100; };
+    return { id: 'gas_runtime_bk', group: '앱스스크립트', name: '예약 실행 시간(어제, 기장 서버)', unit: '분/일', quota: 360, used: y ? m(y) : null, level: y ? null : '정상',
+      note: (y ? y[0] + '번 · 가장 긴 것 ' + Math.round((y[2] || 0) / 1000) + '초' : '어제 기록 없음 — 이 판을 올린 다음 날부터 셈') + (t ? ' · 오늘 지금까지 ' + m(t) + '분' : '') + ' — job 서버와 같은 하루 몫을 나눠 씀',
+      stops: '기장 서류 읽기·기장 이음챗 안내' };
+  });
+  safe('gas_open', function () {
+    var o = null; try { o = JSON.parse(P.getProperty(UW_OPEN_PROP_) || 'null'); } catch (e) { o = null; }
+    if (!o || !o.t) return { id: 'gas_open', group: '앱스스크립트', name: '서버 여는 시간(빈 요청)', unit: '초', used: null, quota: null, level: '정상', note: '아직 안 잼 — 오늘 밤부터' };
+    var ks = Object.keys(o.t), slow = ks.filter(function (k) { return o.t[k].err || o.t[k].sec > UW_OPEN_WARN_SEC_; }), job = o.t.job && o.t.job.sec;
+    return { id: 'gas_open', group: '앱스스크립트', name: '서버 여는 시간(빈 요청, 큰 수가 job)', unit: '초', used: job != null ? job : null, quota: null, level: slow.length ? '주의' : '정상', room: '—',
+      note: ks.map(function (k) { return k + ' ' + (o.t[k].err ? '못 엶(' + o.t[k].err + ')' : o.t[k].sec + '초'); }).join(' · ') + ' · 잰 때 ' + o.at + (slow.length ? ' · ' + UW_OPEN_WARN_SEC_ + '초 넘거나 못 엶: ' + slow.join(', ') : ''), stops: '화면·저장이 그만큼 늦게 열림' };
+  });
   // [2026.12.23 ㉡ 라] 1분 틱 안 일별 시간(어제) — 문턱·돌아가며 보기를 고친 뒤 무엇이 줄었는지 숫자로
   safe('gas_tick_parts', function () {
     var rd = function (ymd) { try { return JSON.parse(P.getProperty(UW_TP_PREFIX_ + ymd) || '{}') || {}; } catch (e) { return {}; } };
@@ -216,9 +256,10 @@ function uwMeasure_() {
       // [2026-12-02 파이어베이스 지킴이] 출입증 서버가 구글 사용량 기록에서 잰 오늘 몫(10분마다)이 있으면 그 줄 — 없으면 옛 고정값 줄
       if (id === 'firestore' && typeof eumFs_uwItem_ === 'function') { var fsIt = eumFs_uwItem_(); if (fsIt) return ov(id, fsIt); }
       var s = UW_STATIC_[id] || {}, it;
+      if (id === 'cloudrun' && typeof eumFs_get_ === 'function') { var cl = (eumFs_get_() || {}).cloud; if (cl && cl.at) s = { used: Math.round((Number(cl.run) || 0) / 1000) / 10, at: Utilities.formatDate(new Date(cl.at), 'Asia/Seoul', 'yyyy-MM-dd'), note: cl.ym + ' 요청 ' + (Number(cl.run) || 0).toLocaleString() + '번 — ' + Object.keys(cl.by || {}).map(function (k) { return k.replace(/^netax-/, '') + ' ' + Number(cl.by[k]).toLocaleString(); }).join(' · ') }; }
       if (id === 'cloudbuild') it = { name: '빌드(Cloud Build, 한 달)', unit: '분/월', quota: 2500, stops: '돈(멈추지 않음)', more: function (l) { return l == null ? '' : '한 달 배포 약 ' + Math.floor(l / 0.83).toLocaleString() + '번 더'; } };
       if (id === 'artifact') it = { name: '직결 이미지 저장소', unit: 'GiB', quota: 0.5, stops: '돈이 달마다 조금씩(멈추지 않음)', level: '정상', room: '없음(돈)', more: function () { return '무료 몫 없음 — 정리 규칙(최근 10개만)으로 더 늘지 않게'; } };
-      if (id === 'cloudrun') it = { name: '직결 서비스(Cloud Run) 요청·계산', unit: '만 번/월', quota: 200, stops: '돈(멈추지 않음 — 최대 1대가 지붕)', more: function (l) { return l == null ? '요청은 큼(깨우기 약 4.3만 번/월 = 2%) · 계산 시간은 결제 화면' : ''; } };
+      if (id === 'cloudrun') it = { name: '직결 서비스(Cloud Run) 요청·계산', unit: '만 번/월', quota: 200, stops: '돈(멈추지 않음 — 최대 1대가 지붕)', more: function (l) { return l == null ? '요청은 큼(깨우기 약 4.3만 번/월 = 2%) · 계산 시간은 결제 화면' : '요청 ' + Math.floor(l) + '만 번 더 · 계산 시간은 아래 줄'; } };
       if (id === 'firestore') it = { name: '파이어베이스 저장소(Firestore, 하루 읽기)', unit: '번/일', quota: 50000, stops: '돈(읽기 10만 번 0.038달러)', more: function (l) { return l == null ? '' : '하루 읽기 ' + Math.floor(l).toLocaleString() + '번 더(이음챗 「보통」 경우 약 4,900번)'; } };
       it.id = id; it.group = '드라이브·클라우드'; it.used = s.used; it.note = s.note + ' (잰 날 ' + s.at + ')';
       return ov(id, it);
@@ -304,6 +345,7 @@ function uwLast_() { try { return envReadJson_(UW_RESULT_NAME_, null); } catch (
 
 // 밤 — 재고, 경고(90%·넘음·한도 오류)만 텔레그램 시스템 주제 + 대시보드 알림(같은 날 같은 것은 한 번)
 function uwRunNightly_() {
+  try { uwOpenMeasure_(); } catch (e) { console.error('서버 여는 시간 못 잼: ' + (e && e.message)); }
   var r = uwMeasure_(), bad = (r.items || []).filter(function (x) { return x.level === '경고'; });
   bad.forEach(function (x) {
     var line = '📊 ' + x.name + ' — ' + uwShort_(x);

@@ -94,10 +94,13 @@ const parts = [
     'caseClosed_', 'caseProcNow_', 'cpNexWroteSame_', 'cpWatchCaseOf_', 'cpWatchPending_', 'cpPrereadInCases_', 't6CaseFolderOf_', 'cpWatchCase_', 'cpWatchTick_', 'cpPrereadTick'].map(pick),
   fs.readFileSync(path.join(G, 'AutoTidy.js'), 'utf8')
 ];
+{ // [2026-12-24] 겹침 막기 표시(BgQueue.js) — 고치기 전 판에는 없으니 있을 때만
+  const bq = fs.readFileSync(path.join(G, 'BgQueue.js'), 'utf8').replace(/\r/g, ''), m = bq.match(/^function runLease_\([\s\S]*?^\}/m); if (m) parts.push(m[0]);
+}
 vm.runInContext(parts.join('\n'), ctx);
 const R = (s) => vm.runInContext(s, ctx);
 const Q = () => JSON.parse(props.AUTOTIDY_PENDING || '{}');
-const tick = (at) => { NOW = T(at); delete cache.cp_preread_run; return R('cpPrereadTick()'); };
+const tick = (at) => { NOW = T(at); delete cache.cp_preread_run; delete cache.cp_tick_front; return R('cpPrereadTick()'); };
 // [2026.12.23 ㉡ 나] 돌아가며 보기는 10분에 한 사건 — 흉내 캐시는 시간이 안 흘러, 10분 지난 틱은 표시를 지우고 부른다
 const tick10 = (at) => { delete cache.at_sweep_gap; return tick(at); };
 

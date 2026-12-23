@@ -123,9 +123,10 @@ ok(jobCalls.filter((c) => c.__manage).length === 1 && (scr(['bkwt_flow', { q: '�
 
 // 5) 이음매 점검
 const list = J.bkSeamFilter_([{ 길: B.BK_SEAMS_[0].길, fn: () => '' }, { 길: 'job 줄', fn: () => '' }]);
-ok(list.length === 3 && /기장 서버/.test(list[0].길) && /\(기장 서버\)$/.test(list[1].길) && list[2].길 === 'job 줄', '이음매 줄 모양', list.map((x) => x.길));
+ok(list.length === 4 && /기장 서버/.test(list[0].길) && /5분 예약/.test(list[1].길) && /\(기장 서버\)$/.test(list[2].길) && list[3].길 === 'job 줄', '이음매 줄 모양', list.map((x) => x.길));
 ok(list[0].fn() === '', '같은 판', list[0].fn());
-const m = list[1].fn(); ok(typeof m === 'string', '기장 서버 줄 답을 받음', m);
+ok(/20분/.test(list[1].fn()), '5분 예약이 안 돌면 배포 직후 점검 줄에 뜸', list[1].fn());
+const m = list[2].fn(); ok(typeof m === 'string', '기장 서버 줄 답을 받음', m);
 const tickLine = J.bkRemote_('__seams', []).find((x) => /5분 예약/.test(x.길));
 ok(tickLine && /20분/.test(tickLine.msg), '5분 예약 점검 줄(아직 안 돎)', tickLine);
 B.bkTickRun_(); ok(/초/.test(bkProps.BK_TICK_LAST || ''), '5분 예약이 돌고 적음', bkProps.BK_TICK_LAST);

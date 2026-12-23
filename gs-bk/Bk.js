@@ -55,6 +55,7 @@ function bkLinkIn_(L) {
   var fn = String(L.fn || ''), a = Array.isArray(L.a) ? L.a : [];
   if (fn === '__ver') return { r: BK_BUILD_ };
   if (fn === '__seams') return { r: bkSeamsRun_() };
+  if (fn === '__runs') return { r: bkRuns_() }; // [2026.12.24] 예약 실행 하루 합 — job 「무료 몫」 카드(UsageWatch.js)
   if (BK_FNS_.indexOf(fn) === -1 || typeof globalThis[fn] !== 'function') return { error: '기장 서버에 없는 함수: ' + fn };
   BKWT_WAIT_CAP_ = 40000; // 넥스 위하고 일감은 40초씩 나눠 기다린다(job 서버 바깥 호출 60초 한도) — WehagoTool.js bkwt_nexWait_
   try { return { r: JSON.parse(JSON.stringify(globalThis[fn].apply(null, a)) || 'null') }; }
@@ -114,20 +115,33 @@ function bkEnsureTriggers_() {
   if (have.indexOf('bkNightRun_') === -1) ScriptApp.newTrigger('bkNightRun_').timeBased().atHour(2).everyDays(1).inTimezone('Asia/Seoul').create();
 }
 
+// [2026.12.24] 예약 실행 하루 합(번·ms·가장 긴 것) — 예약 시간 몫은 사무소 계정 하나를 job 서버와 나눠 쓴다. 이틀치만
+function bkRuns_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('BK_RUNS') || '{}') || {}; } catch (e) { return {}; } }
+function bkRunAdd_(ms) {
+  try {
+    var o = bkRuns_(), d = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyyMMdd'), a = o[d] || [0, 0, 0];
+    o[d] = [a[0] + 1, a[1] + ms, Math.max(a[2], ms)];
+    Object.keys(o).sort().slice(0, -2).forEach(function (k) { delete o[k]; });
+    PropertiesService.getScriptProperties().setProperty('BK_RUNS', JSON.stringify(o));
+  } catch (e) {}
+}
 function bkTickRun_() {
   var P = PropertiesService.getScriptProperties();
   if (!P.getProperty('BK_MIGRATED')) return; // 연결·속성 옮기기 전엔 쉼
-  var lock = LockService.getScriptLock(); if (!lock.tryLock(1000)) return;
+  var lock = LockService.getScriptLock(), runT0 = Date.now(); if (!lock.tryLock(1000)) return;
   try {
     var started = Date.now(), lines = bkTick_(started, 240000);
     P.setProperty('BK_TICK_LAST', new Date().toISOString() + ' ' + Math.round((Date.now() - started) / 1000) + '초' + (lines.length ? ' · ' + lines.join(' / ').slice(0, 400) : ''));
-  } finally { lock.releaseLock(); }
+  } finally { lock.releaseLock(); bkRunAdd_(Date.now() - runT0); }
 }
 
 function bkNightRun_() {
   if (!PropertiesService.getScriptProperties().getProperty('BK_MIGRATED')) return;
-  var r = bkNight_();
-  PropertiesService.getScriptProperties().setProperty('BK_NIGHT_LAST', new Date().toISOString() + (r ? ' · ' + r : ''));
+  var t0 = Date.now();
+  try {
+    var r = bkNight_();
+    PropertiesService.getScriptProperties().setProperty('BK_NIGHT_LAST', new Date().toISOString() + (r ? ' · ' + r : ''));
+  } finally { bkRunAdd_(Date.now() - t0); }
 }
 
 // 이음매 점검 — 기장 서버에서 도는 줄(Seams.js)을 돌려 줄마다 답을 job 서버에 넘김(job 서버 bkSeamFilter_)

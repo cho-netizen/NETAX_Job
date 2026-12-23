@@ -717,8 +717,7 @@ function tg_jobsAdd_(id) { try { withLockStrict_(5000, function () { var a = tg_
 function tg_jobsDrop_(id) { try { withLockStrict_(5000, function () { tg_props_().setProperty(TG_JOBS_PROP_, JSON.stringify(tg_jobs_().filter(function (x) { return x !== id; }))); }); } catch (e) {} }
 function tg_kickSoon_() {
   try {
-    if (ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'tgJobKick'; })) return;
-    ScriptApp.newTrigger('tgJobKick').timeBased().after(1000).create();
+    soonTrigger_('tgJobKick', 1000); // [2026.12.24] 「사용 중지됨」으로 남은 예약은 지우고 다시 겁니다(BgQueue.js)
   } catch (e) { console.log('텔레그램 넥스 일감 바로 돌리기 못 걸음(1분 틱이 이어 감): ' + (e && e.message)); }
 }
 // 트리거가 부르는 이름(끝에 _ 없음) — 봇이 맡긴 일감을 돌린다. 못 끝낸 것은 1분 틱(nxJob_tick_)이 이어 간다.
