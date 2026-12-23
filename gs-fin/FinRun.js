@@ -164,7 +164,10 @@ function finMergeAutoRun_(body) {
   //  진행 기록이 커서 불러오기만 35초를 넘는 사건(11-20 운영: ○○ 압축 3개)이 「시트 쓰기는 다음 번에」를 끝없이 되풀이했다. 부르는 쪽이 60초에 끊겨도 이쪽은 끝까지 쓴다
   if (readNow && Date.now() - t0 > Math.max(35000, budget - 30000)) { finStateSave_(folder, st); return { ok: true, done: false, more: true, 읽음: done, 전체: picks.length, 남은일: '시트 쓰기' }; }
   var merged = finMergeAll_(results);
-  var sheet = finWriteSheet_(folder, finTaxpayer_(folder.getName(), c), merged);
+  var sheet = finWriteSheet_(folder, finTaxpayer_(folder.getName(), c), merged, { fp: fp, deadline: t0 + 270000 });
+  // [2026-12-23] 시트가 커서 한 번에 다 못 쓰면 다음 번에 이어서(옛 탭은 그대로 남아 2단계·넥스 답 다시 셈이 계속 됨)
+  if (sheet.more) { st.s.writing = { at: new Date().toISOString(), 다쓴탭: sheet.다쓴탭 || 0, fp: fp }; finStateSave_(folder, st); return { ok: true, done: false, more: true, 읽음: done, 전체: picks.length, 남은일: '시트 쓰기(이어서 — 다 쓴 탭 ' + (sheet.다쓴탭 || 0) + '개)', 검토: finRvSafe_(c, folder, st, {}) }; }
+  delete st.s.writing;
   st.s.last = finLastOf_(sheet, merged, '자동');
   st.s.autoFp = fp;
   finStateSave_(folder, st);
@@ -427,17 +430,25 @@ function finLedgerRows_(m) {
   return ledger;
 }
 function finLink_(url, label) { label = String(label || '').replace(/"/g, '\'').slice(0, 200); return url ? '=HYPERLINK("' + url + '","' + label + '")' : label; }
-function finWriteSheet_(folder, taxpayer, m) {
+function finWriteSheet_(folder, taxpayer, m, opt) {
+  opt = opt || {};
   var today = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyyMMdd'), name = FIN_OUT_PREFIX_ + taxpayer + '_' + today, ss = null;
   var it = folder.getFilesByType(MimeType.GOOGLE_SHEETS);
   while (it.hasNext()) { var f = it.next(); if (f.getName().indexOf(FIN_OUT_PREFIX_ + taxpayer + '_') === 0) { ss = SpreadsheetApp.openById(f.getId()); if (f.getName() !== name) f.setName(name); break; } }
   if (!ss) { ss = SpreadsheetApp.create(name); DriveApp.getFileById(ss.getId()).moveTo(folder); }
-  // [2026.11.24] 2단계 세무사님 칸(✎)·관련인·묶음·짚을 곳 상태를 지우기 전에 보관 파일로 거둔다 — 거두다 실패하면 다시 쓰지 않는다(적으신 것을 잃지 않게)
-  if (ss.getSheetByName('거래')) { var RS = finRvLoad_(folder); if (finRvHarvest_(ss, RS.U)) finRvSave_(folder, RS); }
-  var keepSh = ss.getSheets()[0]; keepSh.setName('_' + Date.now());
-  ss.getSheets().slice(1).forEach(function (sh) { ss.deleteSheet(sh); });
+  // [2026-12-23 GAS 전면 재검토] 새 탭을 다 쓴 뒤에 옛 탭과 바꿔 끼운다. 예전엔 옛 탭부터 지우고 쓰다가 구글 한 번 실행 6분에 끊기면
+  //  「거래」 탭 없이 첫 탭만 「_숫자」로 남았다(12-10 뒤 ○○ 상속 사건 — 거래 9,808줄·계좌 32개 — 2주 내내 끊김, 넥스·세무사님 답이 「거래 탭 없음」으로 셈에 안 들어감).
+  //  이제: 새 탭은 「⏳판번호 이름」으로 쓰고(쓰는 중은 「⏳판번호~이름」), 시간이 모자라면 다음 번에 이어서, 다 쓰면 그때 옛 탭(세무사님 ✎ 거둔 뒤)을 지우고 이름을 바꾼다.
+  //  끊겨도 옛 탭(「거래」 포함)은 그대로라 2단계·넥스 답 다시 셈이 계속 된다
+  var bid = String(opt.fp || finHash32_(String(m.rows.length) + '|' + m.accts.length)).slice(0, 8), TMP = '⏳' + bid + ' ', WIP = '⏳' + bid + '~';
+  var deadline = Number(opt.deadline) || (Date.now() + 270000), cut = false;
+  ss.getSheets().forEach(function (sh) { var n = sh.getName(); if (n.charAt(0) === '⏳' && (n.indexOf(TMP) !== 0 || n.indexOf(WIP) === 0) && ss.getSheets().length > 1) ss.deleteSheet(sh); }); // 다른 판·쓰다 끊긴 탭
   var tab = function (title, hdr, data, opts) {
-    var sh = ss.insertSheet(title.slice(0, 95));
+    title = title.slice(0, 80);
+    if (cut) return null;
+    var doneSh = ss.getSheetByName(TMP + title); if (doneSh) return doneSh;     // 앞 번에 다 쓴 탭
+    if (Date.now() > deadline) { cut = true; return null; }                     // 시간 모자람 — 다음 번에 이어서
+    var sh = ss.insertSheet(WIP + title, ss.getSheets().length);
     var vals = [hdr].concat(data.length ? data : [hdr.map(function () { return ''; })]);
     var w = hdr.length; vals = vals.map(function (r) { r = r.slice(0, w); while (r.length < w) r.push(''); return r; });
     (opts && opts.text || []).forEach(function (ci) { sh.getRange(1, ci + 1, vals.length, 1).setNumberFormat('@'); });
@@ -450,6 +461,7 @@ function finWriteSheet_(folder, taxpayer, m) {
     if (title === '거래') finLedgerHdrPaint_(sh, hdr);
     sh.setFrozenRows(1);
     finSheetFitCols_(sh, w);
+    sh.setName(TMP + title); // 다 씀 표시
     return sh;
   };
   var A = m.accts.map(finAcctSummary_);
@@ -481,7 +493,11 @@ function finWriteSheet_(folder, taxpayer, m) {
     var hdr = ['원본 파일·줄'].concat(new Array(w - 1).join('.').split('.').map(function () { return ''; }));
     tab(t, hdr, data.map(function (r) { return r.map(function (v) { return v == null ? '' : v; }); }), { text: (function () { var o = []; for (var c = 0; c < w; c++) o.push(c); return o; })() });
   });
-  ss.deleteSheet(keepSh);
+  if (cut) return { more: true, name: name, url: ss.getUrl(), id: ss.getId(), 다쓴탭: ss.getSheets().filter(function (sh) { return sh.getName().indexOf(TMP) === 0; }).length };
+  // 다 씀 — 세무사님 ✎·관련인·묶음 판단을 옛 「거래」 탭에서 거둔 뒤(2단계가 되살림) 옛 탭을 지우고 새 탭 이름을 바꿔 끼운다
+  if (ss.getSheetByName('거래')) { var RS = finRvLoad_(folder); if (finRvHarvest_(ss, RS.U)) finRvSave_(folder, RS); }
+  ss.getSheets().forEach(function (sh) { if (sh.getName().indexOf(TMP) !== 0) ss.deleteSheet(sh); });
+  ss.getSheets().forEach(function (sh) { sh.setName(sh.getName().slice(TMP.length)); });
   ss.setActiveSheet(ss.getSheetByName('계좌 목록'));
   return { name: name, url: ss.getUrl(), id: ss.getId() };
 }

@@ -1,6 +1,6 @@
 // 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/*.js, 생성: tools/build-light.js
 // 조회 시작점: bankParseRows_, bankReadFile_, bankFindHeader_, bankCell_, bankHdrKey_, bankDecodeBlob_, bankHtmlRows_, BANK_COL_, tc_docText_, docBankStmtParse_, docPassbookParse_, tcZipName_, tcInflateRaw_, tcTmpMeta_, work_getSheet_, work_colMap_, work_values_, work_findCaseRow_, work_readRow_, getBusinessManagerFolder_, jsonResponse, WORK_SHEET_ID
-// 포함한 최상위 선언 96개 (시트 쓰기가 들어 있는 것: getOrCreateSubfolder_, work_getSheet_, ocrFileText_, tcOcrStoreFolder_, tcOcrBlob_, tcBlobText_, tcPptxText_, tc_docText_, bankReadFile_)
+// 포함한 최상위 선언 98개 (시트 쓰기가 들어 있는 것: getOrCreateSubfolder_, work_getSheet_, ocrFileText_, tcOcrStoreFolder_, tcOcrBlob_, tcBlobText_, tcPptxText_, tc_docText_, bankReadFile_)
 
 // ============================================================
 // CaseLedger.js — 사건 장부: 사건의 모든 사실을 적는 단일 저장소 [2026.10.28 신설]
@@ -1150,7 +1150,21 @@ function tcLooksBankText_(t) {
   return (t.slice(0, 60000).match(/(?:19|20)\d{2}[.\-/]\s?\d{1,2}[.\-/]\s?\d{1,2}/g) || []).length >= 50;
 }
 
+var TC_EXT_MIME_ = { xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', xls: 'application/vnd.ms-excel', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', doc: 'application/msword', pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', heic: 'image/heic', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', csv: 'text/csv', txt: 'text/plain' };
+
+function tcMimeFix_(f) {
+  if (!f || typeof f !== 'object') return f;
+  const mt = String(f.mimeType || ''), ext = (/\.([a-z0-9]{2,5})$/i.exec(String(f.name || '')) || [])[1];
+  const want = ext && TC_EXT_MIME_[ext.toLowerCase()];
+  if (!want || mt === want || /^application\/vnd\.google-apps\./.test(mt)) return f;
+  const known = /spreadsheetml|ms-excel|wordprocessingml|msword|presentationml|^application\/pdf$|^image\/|^text\//.test(mt);
+  return known ? f : Object.assign({}, f, { mimeType: want, mimeOrig: mt });
+}
+
 function tc_docText_(f) {
+  // [2026-12-23 GAS 전면 재검토] 파일 형식표가 이름과 안 맞으면(한컴 오피스·휴대폰이 올린 엑셀 「application/haansoftxlsx」·「application/octet-stream」)
+  //  어느 읽는 길에도 안 걸려 글자 0 — 12-22 「친척 도움금액 정리.xlsx」를 넥스가 못 읽고 「사진·스캔이면 글자인식 뒤에」로 거절됨. 이름 끝(확장자)으로 형식을 바로잡는다
+  f = tcMimeFix_(f);
   // [2026.10.17] 묶음 파일을 서류별로 나눈 구간(caseProcBundleParts_ — id "원본ID#s시작-끝")은 원본 글자의 그 부분
   //  (거래 서류는 떨어진 구간 여럿을 "시작-끝_시작-끝"으로 — 이어서 붙인다)
   const vm = /^(.+)#s(\d+-\d+(?:_\d+-\d+)*)$/.exec(String((f && f.id) || ''));
@@ -1213,7 +1227,9 @@ function tc_docText_(f) {
   }
   // [2026.10.15 1:1] 엑셀(.xlsx·.xls) — 구글 시트로 바꿔 읽는다(세무사님: "폴더 안 파일은 스펀지처럼 다 흡수" — 상담 메모 엑셀을 말없이 건너뛰던 문제)
   else if (/spreadsheetml|ms-excel/.test(mt)) {
-    const cp = Drive.Files.copy(tcTmpMeta_({ name: '_xls_tmp_' + Date.now(), mimeType: 'application/vnd.google-apps.spreadsheet' }), f.id, { fields: 'id' });
+    // 형식표가 틀린 파일(한컴 「haansoftxlsx」 등)은 드라이브가 그대로 변환하지 못할 수 있어 바른 형식표를 붙인 사본으로 변환
+    const cp = f.mimeOrig ? Drive.Files.create(tcTmpMeta_({ name: '_xls_tmp_' + Date.now(), mimeType: 'application/vnd.google-apps.spreadsheet' }), DriveApp.getFileById(f.id).getBlob().setContentType(f.mimeType), { fields: 'id' })
+      : Drive.Files.copy(tcTmpMeta_({ name: '_xls_tmp_' + Date.now(), mimeType: 'application/vnd.google-apps.spreadsheet' }), f.id, { fields: 'id' });
     try {
       const ss = SpreadsheetApp.openById(cp.id); text = tcSheetText_(ss);
       // [2026.10.18 3번 세션] 같은 변환에서 칸 자리 지킨 표 글(tcSheetGridText_와 같은 기억)도 남긴다 — 통장 말고도 임대 현황·지분표 등

@@ -1248,7 +1248,7 @@ function finRvRun_(c, folder, st, opt) {
   var harvested = finRvHarvest_(ss, U);
   // [2026.11.26] 칸 하나 — 거둔 뒤 옛 「상대(GAS)·성격(GAS)·묶음(GAS)·넥스 의견」 칸을 거래 탭에서 지움(넥스 의견은 「메모 ✎」에 보라로)
   if (finRvDropOldCols_(ss)) harvested = true;
-  var X = finRvRead_(ss); if (!X) return { skip: '거래 탭 없음' };
+  var X = finRvRead_(ss); if (!X) return { skip: (st && st.s && st.s.writing ? '합친 시트를 새로 쓰는 중(다 쓴 탭 ' + (st.s.writing.다쓴탭 || 0) + '개) — 다 쓰면 1분 틱이 저절로 다시 셈' : '합친 시트에 「거래」 탭이 없음 — 1분 틱이 시트를 다시 씀(다 쓰면 저절로 다시 셈)') + ' · 적은 답은 보관됨(사라지지 않음)' };
   finRvExcelApply_(X.R, U);
   var notTx = (last.확인 || []).filter(function (k) { return k.종류 === '거래내역 아님'; });
   var A = finRvAnalyze_(X.R, U, { taxpayer: finTaxpayer_(folder.getName(), c), notTx: notTx, learn: LN });

@@ -446,6 +446,32 @@ function ledgerDecide_(caseId, input) {
     return { ok: true, row: ledgerRowOut_(path, row), message: '「' + row.label + '」 → ' + d };
   });
 }
+// [2026-12-23 GAS 전면 재검토] 넥스가 질문 이름(「서류 역할 — 파일」·「상속 채무(임대보증금)」)이나 잘린 이름·칸 경로로 닫으려 할 때 열린 장부 질문 하나를 찾는다.
+//  둘 이상에 맞으면 닫지 않는다(엉뚱한 질문을 닫지 않게). 쓰는 곳: 질문 닫기(close_question)·case_ledger do=decide
+function ledgerFindOpenPath_(caseId, asked) {
+  const n = function (s) { return String(s || '').replace(/\s+/g, '').toLowerCase(); };
+  const a = n(asked); if (!a) return null;
+  const qs = ledgerQuestions_(caseId);
+  const ex = qs.filter(function (q) { return q.path === String(asked).trim() || n(q.label) === a || n(q.path) === a; });
+  if (ex.length === 1) return ex[0].path;
+  if (ex.length > 1) return null;
+  // 잘린 이름(라벨이 30자에서 잘렸거나 넥스가 끝을 잘라 보냄) — 앞부분이 8자 넘게 같고 하나뿐일 때만. 「doc:」 빠진 파일 이름도 서류 역할 칸으로
+  const lo = qs.filter(function (q) {
+    const L = n(q.label), P = n(q.path), f = n(String(q.path).replace(/^doc:|\.role$/g, ''));
+    return (L.length >= 8 && a.indexOf(L) === 0) || (a.length >= 8 && L.indexOf(a) === 0) || (a.length >= 8 && P.indexOf(a) === 0) || (/^doc:/.test(q.path) && f.length >= 6 && (a === f || a.indexOf(f) !== -1 || (a.length >= 8 && f.indexOf(a) === 0)));
+  });
+  return lo.length === 1 ? lo[0].path : null;
+}
+function ledgerCloseByLabel_(caseId, askedList, decision, note, by) {
+  const out = { closed: [], refused: [] };
+  (askedList || []).forEach(function (q) {
+    const path = ledgerFindOpenPath_(caseId, q); if (!path) return;
+    const r = ledgerDecide_(caseId, { path: path, decision: { done: '확인', 확인: '확인', 완료: '확인', 해소: '확인', 보류: '보류', 무시: '무시' }[String(decision || 'done').trim()] || '확인', note: note, by: by || '넥스' });
+    if (r && r.ok) out.closed.push({ asked: q, path: path, label: (r.row && r.row.label) || path });
+    else out.refused.push({ 질문: q, 칸: path, 까닭: (r && r.error) || '닫지 못함' });
+  });
+  return out;
+}
 // 되돌리기 — 마지막 고침을 전 값으로(세무사님 요청 또는 넥스가 자기 값만)
 function ledgerUndo_(caseId, input) {
   input = input || {};
@@ -1712,7 +1738,10 @@ function ledgerToolRun_(input, by) {
   }
   else if (d === 'set') r = ledgerSet_(c.id, { path: input.path, value: input.value, kind: kind, by: who, file: input.file, page: input.page, quote: input.quote, why: input.why, label: input.label, cands: input.cands });
   else if (d === 'ask') r = ledgerAsk_(c.id, { path: input.path, label: input.label, question: input.question || input.why, cands: input.cands, needDoc: !!input.needDoc, by: who, group: input.group, turn: who === '넥스' ? '세무사님' : undefined }); // [2026.11.12 질문 정리 ②] 넥스가 넘기면 세무사님 차례·묶음
-  else if (d === 'decide') r = ledgerDecide_(c.id, { path: input.path, decision: input.decision, note: input.note || input.why, by: who });
+  else if (d === 'decide') { // [2026-12-23 GAS 전면 재검토] 없는 칸 경로(잘린 이름·질문 이름)면 열린 질문 하나로 찾아 닫는다 — 예전엔 잘린 경로 「…1902호.p」로 새 줄이 생기거나 거절됐다
+    let dp = String(input.path || '').trim(); try { if (dp && !ledgerLoad_(c.id).rows[dp]) { const fp = ledgerFindOpenPath_(c.id, dp); if (fp) dp = fp; else r = { ok: false, error: '그 칸·질문이 장부에 없음: ' + dp.slice(0, 60) + ' — case_ledger do=brief의 질문 경로(path) 그대로' }; } } catch (e) {}
+    if (!r) r = ledgerDecide_(c.id, { path: dp, decision: input.decision, note: input.note || input.why, by: who });
+  }
   else if (d === 'undo') r = ledgerUndo_(c.id, { path: input.path, by: who });
   else if (d === 'calc') r = ledgerCalcRun_(c, { by: who, name: input.name, over: input.over, why: input.why, chainFrom: input.chainFrom, chainHeir: input.chainHeir, chainShare: input.chainShare, tax: input.tax ? ledgerTaxCode_(input.tax) || String(input.tax) : '' });
   else if (d === 'taxes') r = ledgerTaxesSet_(c, input, who); // [2026.10.30 복합 자문] 함께 보는 세목 정하기(주 세목은 그대로) // [2026.10.29 계획서 3판] 시험 계산 — 경우 이름·가정
@@ -1761,7 +1790,10 @@ function ledgerNexGate_(c, value, basis, itemId) {
     //  취득 중개수수료 130만원은 끝내 못 들어갔고, GAS 규칙이 「기타」로 잘못 정한 서류 역할을 넥스가 고치지 못했다.
     //  이제: 값이 원문에 있으면 확정 / 글귀만 맞고 숫자 값은 원문에 없으면 잠정 / 맞추지 못하면 막지 않고 잠정(넥스 판단)으로 받아 세무사님 화면·검토서에 표시.
     //  넥스는 세무사님 다음 차례라 GAS 규칙·서류 판정(「기타」 등)을 잠정으로라도 고칠 수 있다. 가린 값(****)만 계속 막는다
-    if (/\*{3,}/.test(typeof value === 'string' ? value : '')) return { ok: false, why: '가린 값(****)은 넣지 않음 — 원래 값이 필요하면 세무사님께 여쭤라(do=ask)' };
+    // [2026-12-23 GAS 전면 재검토] 가린 값 막기는 값이 가린 번호 그 자체일 때만 — 서류 역할·메모 같은 설명 글에 넥스가 본 그대로의 가린 번호(「농협 계좌(***-**-**3795) 잔액증명서」)가
+    //  섞였다고 설명 전체를 막으면 넥스가 같은 글을 다시 써야 했다(12-23 13:00 실사건). 설명 칸은 가린 채로 받는다(원래 번호는 서류에 있다)
+    const sv0 = typeof value === 'string' ? value : '', descField = /^doc:.+\.role$|\.(memo|note|why|메모)$/.test(String(itemId || ''));
+    if (/\*{3,}/.test(sv0) && (!descField || sv0.replace(/[0-9*\-\s()]{6,}/g, '').replace(/\s+/g, '').length < 6)) return { ok: false, why: '가린 값(****)은 넣지 않음 — 원래 값이 필요하면 세무사님께 여쭤라(do=ask)' };
     const chk = caseProcAiCheckBasis_(c, value, Object.assign({}, basis, { kind: 'doc' }), itemId || '', c.id);
     if (chk.ok && basis.quote && /\d/.test(String(value)) && typeof value !== 'object') {
       const v2 = caseProcAiCheckBasis_(c, value, { kind: 'doc', file: basis.file, page: basis.page }, itemId || '', c.id);

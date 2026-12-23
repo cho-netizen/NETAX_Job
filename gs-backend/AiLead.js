@@ -248,6 +248,15 @@ function caseProcAiCheckBasis_(c, value, basis, itemId, caseId) {
     if (basis.quote) { const q = String(basis.quote).replace(/\s+/g, ''); return q.length >= 4 && flat.indexOf(q) !== -1 ? { ok: true, why: '근거 서류 원문에 그 문구', file: f.name } : { ok: false, why: '근거 서류 원문에 그 문구가 없음 — 지어낸 근거일 수 있어 넣지 않음' }; }
     // [2026.10.22] 숫자 없는 짧은 값(Y·N·예·일반 — 4글자 미만)은 원문 글자 맞추기로 받지 않는다 — "Y"가 "PROPERTY" 안에서 맞아 근거 없이 통과하던 구멍(모의시험에서 발견).
     //  이런 판단 값은 위의 quote(원문 문구)로만 통과한다. 금액·날짜·이름·주소처럼 서류에 그대로 나오는 값은 그대로 원문 대조
+    // [2026-12-23 GAS 전면 재검토] 배열·묶음 값(필요경비 여러 줄 등)은 「[object Object]」로 바뀌어 늘 「판단 값」으로 거절됐다(12-10·12-21 넥스 일감).
+    //  안에 든 금액(1만원 이상)을 하나씩 원문과 맞대어 모두 있으면 받고, 없는 금액은 무엇인지 알려 준다
+    if (value && typeof value === 'object') {
+      const nums = [], walk = function (v) { if (v == null) return; if (typeof v === 'object') { Object.keys(v).forEach(function (k) { walk(v[k]); }); return; } const n = Number(String(v).replace(/[,\s원₩]/g, '')); if (isFinite(n) && Math.abs(n) >= 10000 && /^[\d,\s원₩.\-]+$/.test(String(v).trim())) nums.push(n); };
+      walk(value);
+      if (!nums.length) return { ok: false, retry: true, file: f.name, why: '여러 값 묶음에 원문과 맞댈 금액이 없음 — 칸마다 따로 넣거나 basis.quote(원문 문구 그대로)를 붙여라' };
+      const miss = nums.filter(function (n) { return !caseProcAiValueForms_(n).some(function (x) { return x && caseProcAiHasWhole_(flat, x); }); });
+      return miss.length ? { ok: false, file: f.name, why: '묶음 금액 ' + nums.length + '개 중 ' + miss.length + '개(' + miss.slice(0, 4).map(function (n) { return n.toLocaleString('ko-KR'); }).join('·') + ')가 이 서류 원문에 없음 — 그 금액의 서류를 따로 근거로' } : { ok: true, why: '근거 서류 원문에 묶음 금액 ' + nums.length + '개 모두', file: f.name };
+    }
     const shortJudge = !/\d/.test(String(value)) && String(value).replace(/\s+/g, '').length < 4;
     const hit = !shortJudge && caseProcAiValueForms_(value).some(function (x) { return x && caseProcAiHasWhole_(flat, x); });
     if (hit) return { ok: true, why: '근거 서류 원문에 같은 값', file: f.name };
