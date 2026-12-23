@@ -2,6 +2,7 @@
 //  화면 원본(gs-backend/manage/*.html)이 부르는 서버 입구(callGas('이름', {값…}))를 모두 뽑아
 //  gs-backend/NexScreenGen.js(NEX_SCREEN_GEN_ = { 입구: { f:[화면 파일], k:[값 이름] } })로 쓴다.
 //  넥스 대행 도구 screen_action(NexScreen.js)이 이 목록으로 「넥스가 무엇을 어떤 값으로 부를 수 있나」를 안다.
+//  [2026-12-23] callGas를 감싼 함수로 부르는 입구도 잡는다(아래 WRAPPERS).
 //  쓰는 법: node tools/build-nex-screen.js            — 다시 만든다
 //           node tools/build-nex-screen.js --check    — 지금 화면과 생성 파일이 다르면 실패(검문용)
 const fs = require('fs'), path = require('path');
@@ -24,23 +25,38 @@ function objKeys(s, i) { // s[i] === '{' — 맨 위 칸 이름만
   }
   return keys;
 }
+// [2026-12-23] 감싼 호출도 잡는다 — 세무사님 「넥스가 gas를 모두 도구로 사용할 수 있는지 … 전수조사 해봐라」 → 「권커푸배」.
+//  화면은 빨리 열려고 callGas를 감싼 함수(지난 값 먼저·나중에 저장·조회 감싸기 등)로 서버를 부르는 곳이 많아,
+//  callGas('이름')만 뽑던 때는 입구 60여 개가 대장 밖에 있어 넥스 대행 검문이 헛통과했다(전수조사서 2-2절).
+//  ① 아래 감싼 함수 이름 ② (… || callGas)('이름') ③ callGas(조건 ? '갑' : '을') ④ 서버 입구 분기(Code.js)에 있는 이름을
+//  첫 값으로 받는 그 밖의 함수(화면 안 작은 감싸기 act·load 등)도 모두 입구로 본다.
+const WRAPPERS = ['callGas', 'callGasRaw_', 'nxSwr_', 'nxSwrKey_', 'nxSaveLater_', 'nxCacheFirst_', 'nxCacheFirstOnce_', 'nxCacheRecent_', 'nxCacheDrop_',
+  'nxAiJobCall_', 'nxLookup_', 'docsSendLater_', 'dashFollowSave_', 'bkGas_'];
+function serverActions() {
+  const code = fs.readFileSync(path.join(root, 'gs-backend', 'Code.js'), 'utf8');
+  const i0 = code.indexOf('function dispatchClientAction0_'), i1 = code.indexOf('\nfunction ', i0 + 10);
+  return new Set(Array.from(code.slice(i0, i1 > 0 ? i1 : undefined).matchAll(/action === '([A-Za-z0-9_]+)'/g)).map((m) => m[1]));
+}
 function scan() {
-  const acts = {};
+  const acts = {}, disp = serverActions(), W = new Set(WRAPPERS);
+  const put = (f, t, a, at) => {
+    const o = acts[a] = acts[a] || { f: [], k: [] };
+    if (o.f.indexOf(f) === -1) o.f.push(f);
+    if (at >= 0 && t[at] === '{') objKeys(t, at).forEach(k => { if (o.k.indexOf(k) === -1 && !/^_/.test(k)) o.k.push(k); });
+  };
   fs.readdirSync(dir).filter(f => /\.html$/.test(f)).sort().forEach(f => {
     const t = fs.readFileSync(path.join(dir, f), 'utf8');
-    const re = /callGas\(\s*'([A-Za-z0-9_]+)'\s*(,\s*)?/g; let m;
+    const re = /(\.?)([A-Za-z_$][\w$]*|\))\s*\(\s*'([A-Za-z0-9_]+)'\s*(,\s*)?/g; let m;
     while ((m = re.exec(t))) {
-      const a = m[1]; const o = acts[a] = acts[a] || { f: [], k: [] };
-      if (o.f.indexOf(f) === -1) o.f.push(f);
-      const after = t.slice(m.index + m[0].length, m.index + m[0].length + 1);
-      if (after === '{') objKeys(t, m.index + m[0].length).forEach(k => { if (o.k.indexOf(k) === -1 && !/^_/.test(k)) o.k.push(k); });
+      const dot = m[1], fn = m[2], a = m[3], end = m.index + m[0].length;
+      let ok = false;
+      if (fn === ')') ok = /callGas\s*\)$/.test(t.slice(Math.max(0, m.index - 40), m.index + 1));
+      else if (!dot && W.has(fn)) ok = true;
+      else if (!dot && disp.has(a)) ok = true;
+      if (ok) put(f, t, a, m[4] ? end : -1);
     }
-    // [2026-12-23 셀프개선 S-0156] callGas(조건 ? 'a' : 'b', …)처럼 조건으로 고르는 입구 — 예전엔 놓쳐 달력 일정 넣기·고치기(sf_cal_add·sf_cal_update)가 넥스 대행 표에 없었다
-    const re2 = /callGas\(\s*[^'(),]{1,80}\?\s*'([A-Za-z0-9_]+)'\s*:\s*'([A-Za-z0-9_]+)'\s*(,\s*)?/g; let m2;
-    while ((m2 = re2.exec(t))) {
-      [m2[1], m2[2]].forEach(a => { const o = acts[a] = acts[a] || { f: [], k: [] }; if (o.f.indexOf(f) === -1) o.f.push(f);
-      });
-    }
+    const re2 = /callGas\(\s*[^'()]{1,40}\?\s*'([A-Za-z0-9_]+)'\s*:\s*'([A-Za-z0-9_]+)'/g;
+    while ((m = re2.exec(t))) { put(f, t, m[1], -1); put(f, t, m[2], -1); }
   });
   const keys = Object.keys(acts).sort(); const sorted = {}; keys.forEach(k => { acts[k].k.sort(); sorted[k] = acts[k]; });
   return sorted;

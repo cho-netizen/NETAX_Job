@@ -67,6 +67,7 @@ function nxJob_tally_(job, res) {
   uses.forEach(function (b) {
     const lb = nxJob_toolLabel_(b), r = byId[b.id], txt = r ? (typeof r.content === 'string' ? r.content : JSON.stringify(r.content || '')) : '';
     const x = t[lb] || (t[lb] = { n: 0, no: 0 }); x.n++;
+    const nm0 = String(b && b.name || ''); if (nm0) { const tn = job.toolNames || (job.toolNames = {}); tn[nm0] = (tn[nm0] || 0) + 1; if (nm0 === 'case_ledger' && b.input && b.input.do === 'calc') tn.case_ledger_calc = (tn.case_ledger_calc || 0) + 1; } // [2026-12-23 전수조사 ⑤⑥] 도구 이름 그대로 셈(되짚기·도구 쓰임 성적)
     if (r && (r.is_error || /"refused"\s*:\s*true|"ok"\s*:\s*false/.test(txt.slice(0, 400)))) x.no++;
   });
   job.doing = nxJob_toolLabel_(uses[uses.length - 1]);
@@ -211,15 +212,117 @@ function nxJob_planNote_(job) {
   if (r === 5 && (job.maxRounds || 0) > 6) return '[되짚기 — 넥스만 보는 줄] 다섯 단계를 넘었다. 말씀하신 일 가운데 끝낸 것·남은 것을 스스로 짚고, 남은 것만 이어 간다. 이미 한 도구 호출을 되풀이하지 않는다.';
   return '';
 }
+// [2026-12-23 넥스 GAS 도구 전수조사 ③ — 세무사님 「권커푸배」] 「완료하였나?·저장되었나?」에 넥스가 기억으로 답하지 않고 GAS 기록을 읽게.
+//  전수조사(12-14 17:24·17:29, 12-18 14:05): 넥스가 도구를 하나도 부르지 않고 「저장 결과를 확인하지 못했다」고 답함 — 세무사님 「gas가 한 일을 넥스가 알지 못하는」 일.
+//  job_lookup kind=recent_work: 이 사건 폴더에서 최근 고친 파일(수정 시각) + 최근 넥스 일감이 부른 저장·장부 도구와 그 결과(됨/막힘). 0원, 읽기만.
+const NXJOB_SAVE_TOOLS_ = { save_file_to_folder: 'fileName', export_to_google_doc: 'title', edit_drive_file: 'fileId', office_form: 'form', poa_form: 'do', case_ledger: 'do', calc_scenario: 'name', apply_document_edit: 'fileName' };
+function nxJob_recentWork_(caseId, hours) {
+  const h = Math.max(1, Math.min(Number(hours) || 72, 24 * 14)), since = Date.now() - h * 3600000, out = { ok: true, 기간: '최근 ' + h + '시간', 고친파일: [], 넥스일: [] };
+  const fmt = function (d) { return Utilities.formatDate(new Date(d), 'Asia/Seoul', 'MM-dd HH:mm'); };
+  if (caseId && typeof akReadCase_ === 'function' && typeof caseProcNexAllFiles_ === 'function') {
+    try {
+      const cf = akReadCase_(caseId);
+      if (cf) out.고친파일 = caseProcNexAllFiles_(cf).filter(function (f) { return f.modified && new Date(f.modified).getTime() >= since; })
+        .sort(function (a, b) { return new Date(b.modified) - new Date(a.modified); }).slice(0, 25)
+        .map(function (f) { return { 파일: f.name, 폴더: f.dir || '(사건 폴더 바로 아래)', 고친때: fmt(f.modified) }; });
+      else out.사건 = '사건을 찾지 못함: ' + caseId;
+    } catch (e) { out.파일오류 = String(e && e.message || e).slice(0, 120); }
+  }
+  try {
+    const it = nxJob_folder_().getFiles(), fs = [];
+    while (it.hasNext()) { const f = it.next(); if (f.getLastUpdated().getTime() >= since && f.getSize() < 3000000) fs.push(f); }
+    fs.sort(function (a, b) { return b.getLastUpdated() - a.getLastUpdated(); });
+    fs.slice(0, 12).forEach(function (f) {
+      let j; try { j = JSON.parse(f.getBlob().getDataAsString()); } catch (e) { return; }
+      const lc = j && j.base && j.base.context && j.base.context.linkedCase;
+      if (caseId && String((lc && lc.id) || '') !== String(caseId)) return;
+      const res = {}; (j.messages || []).forEach(function (m) { if (m && m.role === 'user' && Array.isArray(m.content)) m.content.forEach(function (b) { if (b && b.type === 'tool_result') res[b.tool_use_id] = b; }); });
+      const did = [];
+      (j.messages || []).forEach(function (m) {
+        if (!m || m.role !== 'assistant' || !Array.isArray(m.content)) return;
+        m.content.forEach(function (b) {
+          if (!b || b.type !== 'tool_use' || !NXJOB_SAVE_TOOLS_[b.name]) return;
+          const r = res[b.id], txt = r ? (typeof r.content === 'string' ? r.content : JSON.stringify(r.content || '')).slice(0, 400) : '';
+          const bad = !r ? '결과 없음' : (r.is_error || /"refused"\s*:\s*true|"ok"\s*:\s*false|"error"\s*:/.test(txt)) ? '막힘' : '됨';
+          did.push(b.name + (b.input && b.input[NXJOB_SAVE_TOOLS_[b.name]] ? '(' + String(b.input[NXJOB_SAVE_TOOLS_[b.name]]).slice(0, 60) + ')' : '') + ' — ' + bad);
+        });
+      });
+      out.넥스일.push({ 때: String(j.updated || '').slice(5, 16), 상태: j.status === 'done' ? '끝남' : j.status === 'error' ? '멈춤' : String(j.status || ''), 저장장부: did.slice(-12), 답앞: String(j.reply || '').replace(/\s+/g, ' ').slice(0, 80) });
+    });
+  } catch (e) { out.일감오류 = String(e && e.message || e).slice(0, 120); }
+  out.안내 = '고친파일 = 드라이브에 실제로 저장된 때(이 시각이 넥스 저장 때와 맞으면 저장된 것). 넥스일 = 넥스 일감이 부른 저장·장부 도구와 결과. 둘 다 없으면 「저장 기록이 없다」고 사실대로 답한다.';
+  return out;
+}
+// [2026-12-23 넥스 GAS 도구 전수조사 ⑥ — 세무사님 「권커푸배」] 도구 쓰임 성적 — 지난 며칠 넥스 일감이 부른 도구를 세어
+//  설정 › 시스템 관리 「💬 넥스 답 성적」 카드에 붙인다(0원, 일감 파일만 읽음). 늘 0번인 도구(화면 대행·위하고·홈택스·위택스·도구 찾기)와 계산기 쓴 수를 따로 보인다.
+//  전수조사(12-10~12-23): 일감 258·도구 68/226·계산기 6/114 — 「쓸 수 있는데 안 쓰는」 것을 날마다 보게.
+const NXJOB_WATCH_TOOLS_ = ['screen_action', 'wehago', 'hometax', 'wetax', 'tool_search_tool_bm25', 'case_ledger', 'calc_scenario', 'office_form', 'lookup_nts_ruling', 'browse_tax_calculators'];
+function nxJob_toolStats_(days) {
+  const d = Math.max(1, Math.min(Number(days) || 7, 30)), since = Date.now() - d * 86400000, tn = {};
+  let jobs = 0, calls = 0, skipped = 0;
+  try {
+    const it = nxJob_folder_().getFiles(), fs = [];
+    while (it.hasNext()) { const f = it.next(); if (f.getLastUpdated().getTime() >= since) fs.push(f); }
+    fs.sort(function (a, b) { return b.getLastUpdated() - a.getLastUpdated(); });
+    fs.forEach(function (f, i) {
+      if (i >= 80 || f.getSize() > 3000000) { skipped++; return; }
+      let j; try { j = JSON.parse(f.getBlob().getDataAsString()); } catch (e) { skipped++; return; }
+      jobs++;
+      (j.messages || []).forEach(function (m) {
+        if (!m || m.role !== 'assistant' || !Array.isArray(m.content)) return;
+        m.content.forEach(function (b) {
+          if (!b || (b.type !== 'tool_use' && b.type !== 'server_tool_use')) return;
+          const nm = String(b.name || ''); if (!nm) return;
+          tn[nm] = (tn[nm] || 0) + 1; calls++;
+        });
+      });
+    });
+  } catch (e) { return { error: '넥스 일감을 읽지 못함: ' + String(e && e.message || e).slice(0, 100) }; }
+  const calcAll = typeof TAX_TOOL_TO_CATEGORY_ !== 'undefined' ? Object.keys(TAX_TOOL_TO_CATEGORY_) : [];
+  const calcUsed = calcAll.filter(function (k) { return tn[k]; });
+  const totalTools = (typeof DRIVE_TOOLS !== 'undefined' && Array.isArray(DRIVE_TOOLS)) ? DRIVE_TOOLS.length : 0;
+  return { success: true, days: d, jobs: jobs, calls: calls, skipped: skipped, kinds: Object.keys(tn).length, totalTools: totalTools,
+    top: Object.keys(tn).sort(function (a, b) { return tn[b] - tn[a]; }).slice(0, 12).map(function (k) { return [k, tn[k]]; }),
+    watch: NXJOB_WATCH_TOOLS_.map(function (k) { return [k, tn[k] || 0]; }),
+    calc: { used: calcUsed.length, total: calcAll.length, names: calcUsed.slice(0, 12) } };
+}
+function nxJob_isStatusAsk_(t) {
+  t = String(t || '').trim();
+  return t.length <= 80 && /(완료|끝났|끝냈|마쳤|저장|반영|올렸|고쳤|만들었|보냈|됐|되었|했)/.test(t) && /(나|냐|니|는지|는가|었어|됐어|했어|어요|습니까|요)\s*\??\s*$|\?\s*$/.test(t);
+}
+function nxJob_lastAsk_(job) {
+  const ms = job && job.messages || [];
+  for (let i = ms.length - 1; i >= 0; i--) {
+    const m = ms[i]; if (!m || m.role !== 'user') continue;
+    if (typeof m.content === 'string') return m.content;
+    if (Array.isArray(m.content)) { const t = m.content.filter(function (b) { return b && b.type === 'text'; }).map(function (b) { return b.text; }).join(' '); if (t) return t; if (m.content.some(function (b) { return b && b.type === 'tool_result'; })) return ''; }
+  }
+  return '';
+}
+// [2026-12-23 넥스 GAS 도구 전수조사 ⑤ — 세무사님 「권커푸배」] 세액 숫자만 되짚던 것을 안분·평가 숫자에도.
+//  답이 안분(취득가액·필요경비·세액 나누기)·평가액(시가·보충적 평가·기준시가 환산)을 만 원 넘는 숫자로 내놓는데 이번 일에서 계산 도구를 하나도 안 썼으면(머리로 셈) 한 번만 돌려보낸다.
+//  계산 도구 = calculate_*·allocate_*·case_ledger do=calc·calc_scenario·biz_*_calc. 넥스가 「계산 도구로 아직 못 냄」을 밝혔으면 넘어간다.
+function nxJob_calcCheck_(job, res) {
+  const t = String(res && res.reply || '');
+  if (!/(안분|나눈\s*몫|평가액|시가\s*(는|로|를)|보충적\s*평가|기준시가\s*(로\s*)?환산|환산\s*취득가)/.test(t)) return '';
+  if (!/\d{1,3}(,\d{3}){2,}|\d{7,}/.test(t)) return '';
+  const tn = job.toolNames || {};
+  const used = Object.keys(tn).some(function (k) { return /^(calculate_|allocate_|calc_scenario$|case_ledger_calc$|biz_.*_calc$|browse_tax_calculators$)/.test(k); });
+  if (used) return '';
+  if (/계산\s*도구로\s*(아직\s*)?(못|안)|어림|대략|잠정치/.test(t)) return '';
+  return '[끝내기 전 되짚기 — GAS 자동, 넥스만 보는 줄] 방금 답에 안분·평가 숫자가 있는데 이번 일에서 계산 도구를 하나도 쓰지 않았다(머리로 셈). 세무사님께 나가기 전에 그 숫자를 계산 도구(안분은 calculate_proportional_allocation 등 — tool_search로 찾아 싣기, 평가는 calculate_land_value·calculate_house_value 등, 사건 세액은 case_ledger do=calc)로 다시 내어 고쳐 답하거나, 도구로 낸 값이 아니면 답에 「계산 도구로 아직 못 냄(어림)」이라고 밝힌다.';
+}
 function nxJob_finalCheck_(job, res) {
   if (!res || !res.reply || job.recheck) return '';
   if ((job.round || 0) + 1 >= (job.maxRounds || 0)) return ''; // 단계 한도에 닿았으면 돌려보내지 않는다
+  // [2026-12-23 전수조사 ③] 「완료했나·저장됐나」를 도구 하나 없이 답하면 한 번 돌려보낸다 — GAS 기록(recent_work)을 읽고 답하게
+  if (!(job.toolN > 0) && nxJob_isStatusAsk_(nxJob_lastAsk_(job))) return '[끝내기 전 되짚기 — GAS 자동, 넥스만 보는 줄] 세무사님이 일이 끝났는지·저장됐는지 물으셨는데 도구를 하나도 쓰지 않고 답했다. 기억으로 답하지 말고 job_lookup kind=recent_work(caseId — 최근 고친 파일 시각·넥스 일감의 저장·장부 결과)로 확인하고, 있으면 파일 이름·시각으로, 없으면 「저장 기록이 없다」고 사실대로 짧게 답한다.';
   const caseId = nxJob_caseId_(job);
   if (!caseId || typeof citeTaxFigures_ !== 'function' || typeof job_findCase_ !== 'function') return '';
   const c = job_findCase_(caseId);
   if (!c) return '';
   const tf = citeTaxFigures_(c, String(res.reply));
-  if (!tf || !tf.없음 || !tf.없음.length) return '';
+  if (!tf || !tf.없음 || !tf.없음.length) return nxJob_calcCheck_(job, res);
   if (/저장본에\s*없|계산\s*도구로\s*(아직\s*)?(못|안)|암산|예시\s*[—-]/.test(String(res.reply))) return ''; // 넥스가 이미 밝힘
   return '[끝내기 전 되짚기 — GAS 자동, 넥스만 보는 줄] 방금 답의 세액 숫자 ' + tf.없음.slice(0, 5).join(', ') + (tf.없음.length > 5 ? ' 외 ' + (tf.없음.length - 5) + '개' : '')
     + '가 이 사건 계산 저장본(' + (tf.저장본수 || 0) + '개)에 없다. 세무사님께 나가기 전에 계산 도구(calculate_*·case_ledger do=calc·calc_scenario)로 다시 내 저장본 숫자로 고쳐 답하거나, 계산 도구로 낸 값이 아니면 답에 「계산 도구로 아직 못 냄」이라고 밝혀 다시 답한다. 이 줄 이야기는 답에 쓰지 않는다.';
