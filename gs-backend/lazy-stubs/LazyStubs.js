@@ -3,9 +3,9 @@
 // 이 파일은 job 서버에만 올라간다(하위 폴더라 직결 서버·시험 도구는 읽지 않고 원본 파일을 그대로 쓴다).
 var LAZY_BASE_ = "https://job.netax.kr/app/lazy/";
 var LAZY_MODS_ = {
-  nextools: {"k":"text","h":"c82fb1195b21400b20827b448e06ad20cc9158c216d2b1ecbb0e1b73c5db5233","f":"nextools.c82fb1195b21400b.txt","c":461814},
+  nextools: {"k":"text","h":"8e792d01536a2dd52832b6c9695df28d66000b917b69956b7b99ff56891f4eb5","f":"nextools.8e792d01536a2dd5.txt","c":463467},
   engine: {"k":"text","h":"ad92be22d25dd5745b01ba4bc559ba3e82c0f2bf2121cdbc3c820bac90f29444","f":"engine.ad92be22d25dd574.txt","c":1213375},
-  night: {"k":"js","h":"afc988d9e33d388dc22c860c5bd27aff603a57cd3f4f4a15b8535c76b3deead5","f":"night.afc988d9e33d388d.txt","c":508531},
+  night: {"k":"js","h":"737d6dc8e66f2bdba6b40ade8967b2c77eff1804cea6e416529760847104b774","f":"night.737d6dc8e66f2bdb.txt","c":510344},
   docread: {"k":"js","h":"1fd17c6a43a8ee3bd3681f3c77450a04e57510b3e237bc079aafa29b6a74073c","f":"docread.1fd17c6a43a8ee3b.txt","c":602875},
   caseproc: {"k":"js","h":"fd5cab279e17800d5ef695c5c91859801a742b842a3aecc5325e195875809ef1","f":"caseproc.fd5cab279e17800d.txt","c":1770831},
   rare: {"k":"js","h":"dfc76cdfe443218ca843ce88ffa55473a8b367b0d45e3b17f9f1cc567e9b0c24","f":"rare.dfc76cdfe443218c.txt","c":200608}

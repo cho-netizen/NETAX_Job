@@ -162,7 +162,7 @@ function logNxInteraction_(entry) {
 // 질문이든 놓치지 않으면서도(분야 목록 자체는 항상 다 보임) 한 번에 다 보여주지 않는다.
 const BASIC_TOOL_NAMES_ = new Set([
   'lookup_exchange_rate', // [2026.11.12 2차 ①] 국외자산 양도 — 세액계산 화면 환율 조회와 같은 함수
-  'list_drive_folder', 'read_drive_file', 'save_file_to_folder', 'export_to_google_doc', 'send_email',
+  'list_drive_folder', 'read_drive_file', 'search_drive_text', 'edit_drive_file', 'save_file_to_folder', 'export_to_google_doc', 'send_email',
   'manage_task_plan', 'lookup_calendar_events', 'search_emails',
   'lookup_google_tasks', 'add_google_task', 'add_log_entry',
   'list_work_cases', 'create_work_case', 'update_work_case_status', 'add_work_subtask',
@@ -3044,6 +3044,73 @@ function aiSaveBackupPrev_(folder, file) {
     console.log('AI 저장 전 이전판 보관 실패: ' + e.message);
     return false;
   }
+}
+
+// [2026-12-23 넥스 앱 Claude 수준 D — 세무사님 「권커푸배」] 앱 Claude처럼 ① 글자로 파일 찾기 ② 긴 글 파일의 한 부분만 고치기.
+//  찾기 = 구글 드라이브 글자 색인(영수증 찾기와 같은 길, GAS 0원). 사건이 이어진 대화면 그 사건 폴더 안 파일만 돌려준다.
+//  보관·시스템 폴더(「_」로 시작)·「양도코리아」·정답지는 빼고(list_drive_folder와 같은 거름), 휴지통도 뺀다.
+function toolSearchDriveText_(query, opts) {
+  opts = opts || {};
+  const q = String(query || '').trim();
+  if (q.length < 2) return { error: '찾을 글자를 두 글자 이상 주세요.' };
+  const limit = Math.max(1, Math.min(30, Number(opts.limit) || 15));
+  const esc = q.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+  let rootId = '', rootName = '';
+  if (opts.caseFolderId) { try { const rf = DriveApp.getFolderById(opts.caseFolderId); rootId = rf.getId(); rootName = rf.getName(); } catch (e) { rootId = ''; } }
+  const pathOf_ = function (file) { // 사건 폴더 안이면 그 안 길, 아니면 위로 6단까지
+    const names = []; let p = null;
+    try { const ps = file.getParents(); p = ps.hasNext() ? ps.next() : null; } catch (e) { p = null; }
+    for (let d = 0; p && d < 8; d++) {
+      if (rootId && p.getId() === rootId) return { inRoot: true, path: names.reverse() };
+      names.push(p.getName());
+      try { const pp = p.getParents(); p = pp.hasNext() ? pp.next() : null; } catch (e) { p = null; }
+    }
+    return { inRoot: false, path: names.reverse() };
+  };
+  const out = []; let seen = 0;
+  try {
+    const it = DriveApp.searchFiles("fullText contains '" + esc + "' and trashed = false");
+    while (it.hasNext() && out.length < limit && seen < 200) {
+      const f = it.next(); seen++;
+      const name = f.getName();
+      if (caseIsAnswerKeyFile_(name) || name.indexOf(AUTO_REF_EXCLUDE_PREFIX) === 0) continue;
+      const pi = pathOf_(f);
+      if (rootId && !pi.inRoot) continue;
+      if (pi.path.some(function (n) { return String(n || '').indexOf(AUTO_REF_EXCLUDE_PREFIX) === 0 || caseIsFiledReturnFolder_(n); })) continue;
+      out.push({ fileId: f.getId(), name: name, path: (rootId ? [rootName] : []).concat(pi.path).join(' / '), mimeType: f.getMimeType(), updated: Utilities.formatDate(f.getLastUpdated(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm') });
+    }
+  } catch (e) { return { error: '드라이브 글자 찾기 실패: ' + e.message }; }
+  return { query: q, scope: rootId ? ('사건 폴더 「' + rootName + '」 안') : '드라이브 전체', count: out.length, files: out,
+    note: out.length ? '파일 내용은 read_drive_file(사건 서류는 file_read)로 읽는다. 드라이브 글자 색인은 새로 올린 파일을 몇 분 늦게 잡을 수 있다.' : '찾은 파일이 없다 — 글자를 줄이거나 바꿔 다시 찾아라(드라이브 글자 색인은 스캔 그림 속 글자를 못 잡을 수 있다).' };
+}
+
+// 긴 글 파일(.md·.txt)의 한 부분만 바꾼다 — 통째로 다시 쓰다 잘리는 사고를 막는다. old_text가 꼭 한 군데여야 한다(여럿이면 replace_all).
+//  저장 규칙은 save_file_to_folder와 같다: 글 파일만·「_」 시스템 파일 안 됨·세무서 제출용 검토조서는 overwrite일 때만·화면에 열린 문서는 수정안으로·직전 판 「_이전판」.
+function toolEditDriveFile_(input, opts) {
+  input = input || {}; opts = opts || {};
+  const fileId = String(input.fileId || '').trim(), oldT = String(input.old_text == null ? '' : input.old_text), newT = String(input.new_text == null ? '' : input.new_text);
+  if (!fileId) return { error: 'fileId가 없습니다.' };
+  if (!oldT) return { error: 'old_text(바꿀 원래 글)가 비었습니다 — 파일 안에 있는 글을 그대로 주세요.' };
+  if (oldT === newT) return { error: 'old_text와 new_text가 같습니다 — 바뀌는 것이 없습니다.' };
+  let file;
+  try { file = DriveApp.getFileById(fileId); } catch (e) { return { error: '파일을 찾을 수 없습니다: ' + e.message }; }
+  const name = file.getName();
+  if (!aiSaveCanOverwrite_(file, [])) return { error: '「' + name + '」은 넥스가 고칠 수 있는 글 파일(.md·.txt)이 아니거나 시스템 파일이라 고치지 않았다. 새 내용이면 save_file_to_folder로 새 파일을 만든다.' };
+  if (opts.openFileId && opts.openFileId === fileId) return { error: '「' + name + '」은 지금 화면에 열린 문서다 — apply_document_edit로 수정안을 낸다(세무사님이 확인하고 저장).' };
+  if (/^검토조서(_[^\/]*)?\.(md|txt)$/i.test(name) && input.overwrite !== true) return { error: '세무서 제출용 검토조서는 세무사님이 고치라고 하셨을 때만 고친다(overwrite:true).' };
+  return withLock_(8000, function () {
+    let cur;
+    try { cur = file.getBlob().getDataAsString('UTF-8'); } catch (e) { return { error: '파일을 읽지 못했습니다: ' + e.message }; }
+    const cnt = cur.split(oldT).length - 1;
+    if (cnt === 0) return { error: 'old_text를 「' + name + '」 안에서 찾지 못했다 — read_drive_file로 지금 글을 다시 읽고, 띄어쓰기·줄바꿈까지 그대로 옮겨라.' };
+    if (cnt > 1 && input.replace_all !== true) return { error: 'old_text가 「' + name + '」 안에 ' + cnt + '군데 있다 — 앞뒤 글을 더 붙여 한 군데로 만들거나, 모두 바꿀 거면 replace_all:true.' };
+    const next = input.replace_all === true ? cur.split(oldT).join(newT) : cur.replace(oldT, function () { return newT; });
+    const parents = file.getParents(), folder = parents.hasNext() ? parents.next() : null;
+    const backedUp = folder ? aiSaveBackupPrev_(folder, file) : false;
+    try { file.setContent(next); } catch (e) { return { error: '저장 실패: ' + e.message }; }
+    return { id: file.getId(), name: name, updated: true, replaced: input.replace_all === true ? cnt : 1, beforeLen: cur.length, afterLen: next.length,
+      note: '「' + name + '」의 ' + (input.replace_all === true ? cnt + '군데' : '한 군데') + '만 고쳤다' + (backedUp ? ' — 직전 판은 같은 폴더 「_이전판」에 한 개 보관' : '') + '. 나머지 글은 그대로다.' };
+  });
 }
 
 /**
@@ -7995,12 +8062,17 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
   // system을 static(고정 지침, 화면 상태와 무관)/dynamic(화면 상태, 매번 다름) 두
   // 블록으로 나눠서 static 쪽에만 캐시 경계를 찍는다 — 화면 상태가 바뀌어도 static
   // 블록은 그대로 캐시 히트된다.
+  // [2026-12-23 넥스 앱 Claude 수준 A] 화면 상태 글(dynamic)을 지시문 끝 대신 대화 맨 끝의 「대화 중간 지시(role system)」로 —
+  //  지시문 안에 두면 화면을 옮길 때마다 그 뒤 대화 전체의 받아 둔 몫(캐시)이 깨졌다. 대화 끝에 두면 앞 대화는 그대로 받아 둔 값을 쓴다.
+  //  이 모양은 Opus·Sonnet·Haiku 5.5만 받는다(Sonnet 5 등은 400) — 그 밖 모델·거절되면(아래 오류 자리, 6시간) 예전처럼 지시문 끝에 둔다.
+  let dynInMsg_ = !!systemPrompt.dynamic && !body.__dynInSystem && ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'].indexOf(model) !== -1;
+  try { if (dynInMsg_ && CacheService.getScriptCache().get('nx_midsys_off')) dynInMsg_ = false; } catch (e) { }
   const payload = {
     model: model,
     max_tokens: maxTokens,
     system: [
       { type: 'text', text: systemPrompt.static, cache_control: { type: 'ephemeral' } }
-    ].concat(systemPrompt.dynamic ? [{ type: 'text', text: cxMask_(systemPrompt.dynamic) }] : []) // [2026.10.20 보안] 화면에 열린 파일 내용 등 — 가림(aiMaskMessages_ 설명)
+    ].concat((systemPrompt.dynamic && !dynInMsg_) ? [{ type: 'text', text: cxMask_(systemPrompt.dynamic) }] : []) // [2026.10.20 보안] 화면에 열린 파일 내용 등 — 가림(aiMaskMessages_ 설명)
   };
 
   if (cfg.thinkingMode === 'adaptive') {
@@ -8044,11 +8116,34 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
   // 켜고 끄는 토글 없이 항상 도구를 쥐어주고, 필요할 때 쓸지는 AI가 알아서 판단하게 한다
   // (예전엔 웹서치는 "꺼짐이 명시되지 않으면 켬", 웹페이지 가져오기는 "URL이 있으면 자동으로
   // 켬"처럼 절반만 자동화되어 있었다 — 자동참조 때와 같은 이유로 나머지 절반도 없앤다).
-  tools.push({ type: 'web_search_20250305', name: 'web_search', max_uses: 5 });
-  tools.push({ type: 'web_fetch_20250910', name: 'web_fetch', max_uses: 5 });
-  betaFlags.push('web-fetch-2025-09-10');
-  if (body.enableCodeExecution && cfg.codeExec) {
+  // [2026-12-23 넥스 앱 Claude 수준 A — 세무사님 「권커푸배」] 웹 찾기·읽기를 새 판(_20260318)으로 — 찾은 글을 넥스가 코드로 걸러 필요한 부분만 읽는다(옛 판은 통째로 실어 느리고 비쌌다).
+  //  새 판은 Claude 4.6 이후 모델만 받는다(Haiku 4.5는 옛 판 그대로). AI 서버가 새 판을 거절하면(400) 아래 오류 자리에서 6시간 옛 판으로 돌리고 한 번 더 보낸다.
+  let webNewOn_ = !body.__oldWebTools && model !== 'claude-haiku-4-5-20251001';
+  try { if (webNewOn_ && CacheService.getScriptCache().get('nx_webnew_off')) webNewOn_ = false; } catch (e) { }
+  if (webNewOn_) {
+    tools.push({ type: 'web_search_20260318', name: 'web_search', max_uses: 5 });
+    tools.push({ type: 'web_fetch_20260318', name: 'web_fetch', max_uses: 5 });
+  } else {
+    tools.push({ type: 'web_search_20250305', name: 'web_search', max_uses: 5 });
+    tools.push({ type: 'web_fetch_20250910', name: 'web_fetch', max_uses: 5 });
+    betaFlags.push('web-fetch-2025-09-10');
+  }
+  // [2026-12-23 넥스 앱 Claude 수준 B — 세무사님 「권커푸배」 ㉠ 계산 칸은 사건 대화·가린 글만] 사건이 이어진 대화에서는 설정과 상관없이 계산 칸을 켠다.
+  //  넥스에게 가는 글은 이미 가린 글(aiMaskMessages_·cxMask_)이고, 계산 칸은 같은 AI 호출 안의 도구라 바깥으로 새로 보내는 곳이 늘지 않는다.
+  //  세액은 계산 도구로만 — 계산 칸은 표 합계·날짜 셈·검산용이라고 지시문 뒤에 한 줄 붙인다(사건 대화에만, 늘 같은 글이라 받아 둔 몫은 그대로).
+  const caseCodeOn_ = !!(body.context && body.context.linkedCase && body.context.linkedCase.id) && !body.__noCaseCode && !body.__probe;
+  if ((body.enableCodeExecution || caseCodeOn_) && cfg.codeExec) {
     tools.push({ type: 'code_execution_20260120', name: 'code_execution' });
+    if (caseCodeOn_ && !body.enableCodeExecution) payload.system.push({ type: 'text', text: '[계산 칸] code_execution은 서류 표 합계·날짜 셈·검산에만 쓴다. 세액·과세표준은 계산 도구(calculate_*·case_ledger do=calc)로만 낸다.' });
+  }
+  // [2026-12-23 넥스 앱 Claude 수준 E — 세무사님 「권커푸배」 ㉣] 긴 일에서 지난 도구 결과를 AI 회사가 지워 주는 「문맥 고치기(context editing)」 시험.
+  //  넥스 일감(costMeta 있음)에서 들어가는 글이 12만 토큰을 넘으면 가장 최근 도구 결과 셋만 남기고 앞 결과를 지운다(호출 줄은 남음 — 넥스는 다시 부르면 됨).
+  //  저장·고치기 도구 결과는 지우지 않는다(늘 실리는 도구만 적음 — 없는 도구 이름은 거절될 수 있어서). AI 서버가 거절하면(400) 아래 오류 자리에서 6시간 끄고 예전대로(trimOldToolResults_만) 한 번 더 보낸다.
+  let ctxEditOn_ = !!body.costMeta && !body.__noCtxEdit && !body.__probe && model !== 'claude-haiku-4-5-20251001';
+  try { if (ctxEditOn_ && CacheService.getScriptCache().get('nx_ctxedit_off')) ctxEditOn_ = false; } catch (e) { }
+  if (ctxEditOn_) {
+    payload.context_management = { edits: [{ type: 'clear_tool_uses_20250919', trigger: { type: 'input_tokens', value: 120000 }, keep: { type: 'tool_uses', value: 3 }, clear_at_least: { type: 'input_tokens', value: 20000 }, exclude_tools: ['save_file_to_folder', 'edit_drive_file'] }] };
+    betaFlags.push('context-management-2025-06-27');
   }
   let advisorModel = null;
   if (body.enableAdvisor) {
@@ -8154,6 +8249,12 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
       messages = messages.slice(0, -1).concat([Object.assign({}, lmW, { content: cW })]);
     }
   }
+  // [2026-12-23 A] 화면 상태 글 — 대화 맨 끝(사용자 차례 뒤)에 대화 중간 지시로. 캐시 경계는 그 앞 사용자 차례에 그대로 있다.
+  if (dynInMsg_) {
+    const lmD = messages.length ? messages[messages.length - 1] : null;
+    if (lmD && lmD.role === 'user') messages = messages.concat([{ role: 'system', content: '[지금 화면 상태 — 참고]\n' + cxMask_(systemPrompt.dynamic) }]);
+    else payload.system = payload.system.concat([{ type: 'text', text: cxMask_(systemPrompt.dynamic) }]);
+  }
   const remoteBeta_ = betaFlags.length > 0 ? betaFlags.join(',') : '';
   if (body.__remotePrep) { payload.messages = messages; return { remotePayload: payload, remoteBeta: remoteBeta_ }; }
 
@@ -8191,6 +8292,33 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
 
   if (status !== 200) {
     const errMsg = (result && result.error && result.error.message) ? result.error.message : ('Claude API 오류 (status ' + status + ')');
+    // [2026-12-23 A] 대화 중간 지시(role system)를 거절하면 6시간 예전처럼 지시문 끝에 두고 한 번 더
+    if (dynInMsg_ && status === 400 && /role\W{0,20}system|system\W{0,20}role|messages\.\d+\.role/i.test(errMsg) && !/web_search|web_fetch|tool_search|defer_loading/i.test(errMsg)) {
+      try { CacheService.getScriptCache().put('nx_midsys_off', errMsg.slice(0, 200), 21600); } catch (e) { }
+      console.log('대화 중간 지시 거절 — 지시문 끝으로 다시: ' + errMsg);
+      if (body.__remoteResult) return callClaude(Object.assign({}, body, { __dynInSystem: true, __remoteResult: null, __remotePrep: true }), model, cfg, effort, maxTokens, systemPrompt, apiKey);
+      return callClaude(Object.assign({}, body, { __dynInSystem: true }), model, cfg, effort, maxTokens, systemPrompt, apiKey);
+    }
+    // [2026-12-23 E] 문맥 고치기(context editing)를 AI 서버가 거절하면 6시간 끄고 예전대로 한 번 더
+    if (ctxEditOn_ && status === 400 && /context_management|context.management|clear_tool_uses/i.test(errMsg)) {
+      try { CacheService.getScriptCache().put('nx_ctxedit_off', errMsg.slice(0, 200), 21600); } catch (e) { }
+      console.log('문맥 고치기 거절 — 예전대로 다시: ' + errMsg);
+      if (body.__remoteResult) return callClaude(Object.assign({}, body, { __noCtxEdit: true, __remoteResult: null, __remotePrep: true }), model, cfg, effort, maxTokens, systemPrompt, apiKey);
+      return callClaude(Object.assign({}, body, { __noCtxEdit: true }), model, cfg, effort, maxTokens, systemPrompt, apiKey);
+    }
+    // [2026-12-23 B] 사건 대화에 저절로 켠 계산 칸을 AI 서버가 거절하면 이번 요청은 계산 칸 없이 한 번 더(설정에서 켜신 경우는 그대로 오류)
+    if (caseCodeOn_ && !body.enableCodeExecution && status === 400 && /code_execution|code execution/i.test(errMsg)) {
+      console.log('사건 대화 계산 칸 거절 — 계산 칸 없이 다시: ' + errMsg);
+      if (body.__remoteResult) return callClaude(Object.assign({}, body, { __noCaseCode: true, __remoteResult: null, __remotePrep: true }), model, cfg, effort, maxTokens, systemPrompt, apiKey);
+      return callClaude(Object.assign({}, body, { __noCaseCode: true }), model, cfg, effort, maxTokens, systemPrompt, apiKey);
+    }
+    // [2026-12-23 A] 웹 찾기·읽기 새 판을 AI 서버가 거절하면 6시간 옛 판으로 돌리고 한 번 더 — 넥스가 멈추지 않게
+    if (webNewOn_ && status === 400 && /web_search_20260318|web_fetch_20260318|web_search|web_fetch|dynamic.?filter/i.test(errMsg)) {
+      try { CacheService.getScriptCache().put('nx_webnew_off', errMsg.slice(0, 200), 21600); } catch (e) { }
+      console.log('웹 찾기 새 판 거절 — 옛 판으로 다시: ' + errMsg);
+      if (body.__remoteResult) return callClaude(Object.assign({}, body, { __oldWebTools: true, __remoteResult: null, __remotePrep: true }), model, cfg, effort, maxTokens, systemPrompt, apiKey);
+      return callClaude(Object.assign({}, body, { __oldWebTools: true }), model, cfg, effort, maxTokens, systemPrompt, apiKey);
+    }
     // [2026.12.01 ㉡㉢] AI 서버가 도구 찾기·1시간 받아 두기를 거절하면 6시간 끄고 예전 방식으로 한 번 더 — 넥스가 멈추지 않게
     if (toolSearchOn_ && status === 400 && /defer_loading|tool_search|tool search|ttl|cache_control|tool_reference/i.test(errMsg)) {
       try { CacheService.getScriptCache().put('nx_toolsearch_off', errMsg.slice(0, 200), 21600); } catch (e) { }
@@ -8367,6 +8495,24 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
       if (block.name === 'list_drive_folder') {
         const resultObj = toolListDriveFolder(block.input && block.input.path, isJobPanel_);
         return { type: 'tool_result', tool_use_id: block.id, content: JSON.stringify(resultObj) };
+      }
+
+      // [2026-12-23 넥스 앱 Claude 수준 D] 글자로 파일 찾기·파일 한 부분 고치기 — 사건 대화면 찾기는 그 사건 폴더 안만
+      if (block.name === 'search_drive_text') {
+        let cf = '';
+        if (nxCaseId_) { try { const cr = job_findCase_(nxCaseId_); cf = cr ? String(cr.폴더ID || '').trim() : ''; } catch (e) { cf = ''; } }
+        const ri = block.input || {};
+        const resultObj = toolSearchDriveText_(ri.query, { limit: ri.limit, caseFolderId: ri.wholeDrive === true ? '' : cf });
+        return { type: 'tool_result', tool_use_id: block.id, is_error: !!resultObj.error, content: JSON.stringify(resultObj) };
+      }
+      if (block.name === 'edit_drive_file') {
+        const docAutoE = nxDocAutoSave_(body);
+        const resultObj = toolEditDriveFile_(block.input, { openFileId: docAutoE ? '' : ((body.context && body.context.openFile && body.context.openFile.id) || '') });
+        // 사건 대화에서 고친 글의 세액 숫자도 보고서 저장 때와 같이 계산 저장본과 대조(GAS, 0원) — 암산 숫자를 고쳐 넣는 길을 막음
+        if (nxCaseId_ && resultObj && resultObj.updated && typeof citeTaxFigures_ === 'function') {
+          try { const ccE = job_findCase_(nxCaseId_); if (ccE) { const tfE = citeTaxFigures_(ccE, String((block.input && block.input.new_text) || '')); const nt = citeTaxNote_(tfE); if (nt) resultObj.note += nt; } } catch (eT) { }
+        }
+        return { type: 'tool_result', tool_use_id: block.id, is_error: !!(resultObj && resultObj.error), content: JSON.stringify(resultObj) };
       }
 
       if (block.name === 'save_file_to_folder') {

@@ -1804,7 +1804,6 @@ var ENV_KEY_CATALOG_ = [
   { k: 'KAKAO_WEBHOOK_KEY', use: '카카오 알림 받기 입구', url: '', bad: 'KAKAO_WEBHOOK_KEY', opt: 1, sys: 1 },
   { k: 'IMPROVE_READ_TOKEN', use: '주간 개선 보고서 읽기(웹 루틴)', url: '', bad: 'IMPROVE_READ_TOKEN', opt: 1, sys: 1 },
   { k: 'ADMIN_CODE', use: '관리 비밀번호', sys: 1, need: 1 },
-  { k: 'RPT_ADMIN_CODE', use: '보고서 관리 비밀번호', sys: 1, opt: 1 },
   { k: 'API_SECRET', use: '화면 ↔ 서버 비밀 열쇠', sys: 1, need: 1 },
   { k: 'SESSION_SIGN_KEY', use: '로그인 표 서명 열쇠', sys: 1, opt: 1 },
   { k: 'MANAGE_APP_PASSWORD', use: 'job 로그인 비밀번호', sys: 1, need: 1 },
@@ -2192,13 +2191,14 @@ var SYS_AUDIT_AI_CHUNK_CHARS_ = 90000;   // 요청 하나에 보내는 지침 �
 // 지금 없는 주소·화면·옛 방식 — 코드로 대조할 수 없는 것만 여기 적는다(도구 이름은 아래 sysAuditRules_가 실제 도구 목록과 대조).
 var SYS_AUDIT_RETIRED_ = [
   { re: /admin\.netax\.kr/g, why: '은퇴한 주소(admin.netax.kr) — 예약·사건은 job.netax.kr에서' },
+  { re: /(?:rpt|my)\.netax\.kr/g, why: '은퇴한 주소(rpt·my.netax.kr, 12-23 안내 쪽만 남김) — 고객은 netax.kr 고객 창구에서' },
   { re: /report-writer\s*편집창|리포트\s*라이터/g, why: '옛 work 편집창 이름 — 지금은 사건 작업 › 보고서 탭' },
   { re: /(?:OO|○○|[가-힣A-Za-z0-9]+)사건\.txt/g, why: '옛 work 방식(OO사건.txt 정리) — 지금은 사실(장부)·계산 칸' }
 ];
 // 살아 있는 netax.kr 주소(코드 안에 실제로 쓰이는 것). 여기 없는 *.netax.kr은 "모르는 주소"로 표시한다.
 var SYS_AUDIT_HISTORY_RE_ = /예전|옛\s|옛날|은퇴|폐기|퇴역|시절|대신|더 이상|쓰지 말|쓰지 않|금지|없어졌|바뀌었|현행화/;
 // [2026.10.31] dev.netax.kr = work 스테이징(NETAX_Work-staging CNAME, work와 함께 예비) — 빠뜨려 "모르는 주소"로 잡혔다
-var SYS_AUDIT_LIVE_HOSTS_ = ['job.netax.kr', 'work.netax.kr', 'dev.netax.kr', 'my.netax.kr', 'rpt.netax.kr', 'desk.netax.kr', 'card.netax.kr', 'www.netax.kr', 'netax.kr'];
+var SYS_AUDIT_LIVE_HOSTS_ = ['job.netax.kr', 'work.netax.kr', 'dev.netax.kr', 'desk.netax.kr', 'card.netax.kr', 'www.netax.kr', 'netax.kr'];
 // 도구로 보이는 snake_case 이름의 앞말(백틱 밖에서도 도구 이름으로 본다)
 var SYS_AUDIT_TOOL_VERBS_ = /^(calculate|lookup|list|read|save|get|search|check|apply|create|update|delete|load|present|browse|add|send|export|register|manage|verify|explain|allocate|report|propose|audit|remember|job|case|docs|doc|find|set|write|run|edit|open|upload|move)_/;
 // 법령 이름 → 정비본 색인 키(공백 없는 이름). 시행령·시행규칙은 뒤에 붙인다.
@@ -2273,7 +2273,7 @@ function sysAuditRules_(input) {
       var hm, hostRe = /\b([a-z0-9-]+\.)*netax\.kr\b/gi;
       while ((hm = hostRe.exec(line))) {
         var host = hm[0].toLowerCase();
-        if (host === 'admin.netax.kr') continue; // 위에서 이미
+        if (/^(admin|rpt|my)\.netax\.kr$/.test(host)) continue; // 위에서 이미
         if (SYS_AUDIT_LIVE_HOSTS_.indexOf(host) === -1) add(ln, '옛 주소·방식', hist ? '참고' : '주의', '모르는 주소 "' + host + '" — 지금 쓰는 주소인지 확인', '');
       }
 
@@ -3815,6 +3815,26 @@ function commSeamList_() {
       if (String(eumTick_).indexOf('eumVisitSweep_') === -1) return '48시간 지난 방문 제안을 푸는 길 없음';
       return '';
     } },
+    // [2026-12-23 차례 4] 받을 서류 — 서류요청 글이 나간 항목만 고객 목록에 · 항목마다 내기 → 사건 제출자료 · 회수하면 걷힘
+    { 길: '창구 받을 서류(EumDocs.js) — 서류요청 보냄 → 고객 「받을 서류」 → 항목으로 냄 → 사건 제출자료 · 서류 화면 표시', fn: function () {
+      if (typeof eumDocsPub_ !== 'function' || typeof eumDocsShown_ !== 'function') return '받을 서류 함수 빠짐';
+      if (PUBLIC_ACTIONS_.indexOf('eum_docs') === -1 || String(eumApi_).indexOf("'eum_docs'") === -1) return '고객이 목록을 읽는 입구 없음';
+      if (String(eumAdmin_).indexOf("'docShown'") === -1) return '서류요청 글이 나가도 고객 목록에 올릴 길 없음';
+      if (String(eumUpload_).indexOf('eumDocsSent_') === -1) return '항목으로 낸 파일이 「냄」으로 안 바뀜';
+      if (String(eumAdmRecall_).indexOf('eumDocsUnshow_') === -1) return '요청 글을 회수해도 고객 목록에 남음';
+      var x = { source: 'requested', status: '미확보', 보임: [{ 방: 'a' }] };
+      return eumDocsSeenIn_(x, 'a') && !eumDocsSeenIn_(x, 'b') && !eumDocsSeenIn_({ source: 'requested', 제안: '규칙' }, 'a') ? '' : '보내지 않은 항목이나 다른 방에 보임';
+    } },
+    // [2026-12-23 차례 5] 📤 발행 → 고객 방 「받은 보고서」 · 보기만은 쪽 그림만, 기한·거둠에 막힘
+    { 길: '창구 받은 보고서(EumReport.js) — 📤 발행 → 고객 방(파일로·보기만) → 열람 기록 · 보기만은 원본 거절·기한·닫기에 막힘', fn: function () {
+      if (typeof eumAdmReportSend_ !== 'function' || typeof eumPage_ !== 'function') return '보고서 보내기 함수 빠짐';
+      if (PUBLIC_ACTIONS_.indexOf('eum_page') === -1 || String(eumApi_).indexOf("'eum_page'") === -1) return '고객이 보기만 쪽 그림을 받는 입구 없음';
+      if (String(eumAdmin_).indexOf("'reportSend'") === -1 || String(eumAdmin_).indexOf("'viewClose'") === -1) return '발행·보기 닫기 입구 없음';
+      if (String(eumFile_).indexOf('f.view') === -1) return '보기만 보고서의 원본이 파일 열기로 나갈 수 있음';
+      var p = eumPubRep_({ rep: 1, src: 'S1', view: { until: 1, pages: ['P1', 'P2'] } }, {});
+      if (/S1|P1/.test(JSON.stringify(p))) return '고객 화면에 드라이브 번호가 나감';
+      return eumViewState_({ view: { until: 1 } }) === 'over' && eumViewState_({ view: { until: eumNow_() + 9e5, off: 5 } }) === 'off' && eumViewState_({ view: { until: eumNow_() + 9e5 } }) === 'on' ? '' : '보기만 기한·닫기 판정이 틀림';
+    } },
     // [2026-12-03] 기장 거래처 대장 — 화면(기장대행 › 거래처)과 서버 입구 여섯이 같은 장부(드라이브 정기-기장대행 「기장 거래처 대장」)를 본다
     { 길: '기장대행 × 이음챗(BookkeepEum.js) — 거래처 관계자 · 관계자 방 파일 → 거래처 · 안내 셋(봇 초안 [보내기]) · 들어온 파일 저절로 처리', fn: function () {
       if (typeof bke_list_ !== 'function' || typeof bke_save_ !== 'function' || typeof bke_open_ !== 'function' || typeof bke_tick_ !== 'function' || typeof bke_tgButton_ !== 'function' || typeof bke_eumTarget_ !== 'function') return '받칠 서버 함수(BookkeepEum.js)가 이 판에 없음';
@@ -3906,6 +3926,7 @@ function commSeamList_() {
     { 길: '지급명세서·간이지급명세서 모음 — 화면 진행판 「모음」·넥스 biz_pay_collect → 원천세 계산 저장본(사람별 명세)·연말정산 저장본 → 사람 × 지급월 합계·맞대기(BookkeepPay.js)', fn: function () { if (typeof bkpay_collect_ !== 'function' || typeof bkpay_build_ !== 'function') return '받칠 서버 함수 bkpay_collect_·bkpay_build_(BookkeepPay.js)가 없음'; var r = bkpay_build_({ tax: '간이지급명세서(사업)', period: '2026-03월 지급분' }, [{ period: '2026-03월 지급분', keep: { 명세: { 사업: [{ 이름: '점검', 지급액: 1000000, 율: 3, 소득세: 30000, 지방합: 3000 }] } } }], null); return r && r.ok && r.사업.length === 1 && r.사업[0].합계.소득세 === 30000 ? '' : '모음 답이 다름(사업 1명·소득세 30,000 기대)'; } },
     { 길: '지급명세서·간이지급명세서 모음 — job 쪽(넥스 biz_pay_collect)', fn: function () { /* [2026-12-10 기장 서버 나누기] job 쪽 몫 */ return chatTools().indexOf('biz_pay_collect') === -1 ? '대화창 도구에 biz_pay_collect 없음' : ''; } },
     { 길: '연말정산 계산 — 화면 세액계산(연말정산)·넥스 biz_ye_calc → 금융 서버 엔진(BizYe.js — 별지 제24호(1) 원천징수영수증 ㉑~⑧⓪) → 진행판 지급명세서 줄·기간 폴더', fn: function () { if (chatTools().indexOf('biz_ye_calc') === -1) return '대화창 도구에 biz_ye_calc 없음'; if (typeof bkye_nexCalc_ !== 'function') return '받칠 서버 함수 bkye_nexCalc_(BizVatJob.js)가 없음'; var r = finProxyCall_('fin_biz_ye', { input: { 연도: 2026, 직원: [{ 이름: '점검', 급여: { 주현: { 급여: 90000000 } }, 기납부: { 소득세: 11000005 } }] } }); if (!r || r.error) return '금융 서버 엔진 부르기 실패: ' + String(r && r.error || '응답 없음').slice(0, 80); return r.요약 && r.요약.낼세액 === 429990 ? '' : '엔진 답이 다름(총급여 9천만·기납부 11,000,005 → 표준세액공제 결정 11,430,000·차감 429,990 기대, 받은 ' + (r.요약 && r.요약.낼세액) + ')'; } },
+    { 길: '홈페이지 글 — 화면·넥스(screen_action hpost_*) 같은 서버 함수(HomePost.js), 올리기는 세무사님 [실행]', fn: function () { if (typeof hpost_ !== 'function') return '받칠 서버 함수(HomePost.js)가 없음'; if (nexScreenSpec_('hpost_publish')[0] !== 'c' || nexScreenSpec_('hpost_key')[0] !== 'o') return '올리기·열쇠가 넥스에게 바로 열려 있음'; var r = hpost_({ action: 'hpost_check', md: '# 시험\n\n업계 1위, 무조건 환급 보장' }); return r && r.success && !r.ok ? '' : '검문이 광고 금지 말을 막지 못함'; } },
     { 길: '건전세정 사례 — 화면 탭·사건에서 보내기·넥스 도구 같은 함수(TaxGap.js)', fn: function () { if (chatTools().indexOf('tax_gap_case') === -1) return '대화창 도구에 tax_gap_case 없음'; if (typeof taxGapList_ !== 'function' || typeof taxGapSave_ !== 'function' || typeof taxGapFromCase_ !== 'function' || typeof taxGapTool_ !== 'function') return '받칠 서버 함수(TaxGap.js)가 없음'; var t = taxGapParse_(taxGapBuild_({ 제목: '시험', 분야: '양도', 절: { '거래 모양': 'a' } })); return t.제목 === '시험' && t.분야 === '양도' && t.절['거래 모양'] === 'a' ? '' : 'md 쓰기↔읽기가 맞지 않음'; } },
     // [2026.11.15] 넥스 대화창 명령 — 채팅(/)·말하기(「명령 ○○」·「○○ 해라」)가 같은 명령표 한 장을 보고, 넥스 명령은 순서 글을 붙여 같은 넥스에게 간다
     { 길: '넥스 대화창 명령(/·약속어·말 표현) — 명령표 읽기·쓰기·쓰임·0원 확인(저장·폴더)', fn: function () { var have = { nxcmd_get: typeof nxcmd_get, nxcmd_save: typeof nxcmd_save, nxcmd_use: typeof nxcmd_use, nxcmd_stats: typeof nxcmd_stats, nxcmd_prefixCount: typeof nxcmd_prefixCount, nxcmd_folderCheck: typeof nxcmd_folderCheck, nxcmd_saveCheck: typeof nxcmd_saveCheck }; var miss = Object.keys(have).filter(function (n) { return have[n] !== 'function'; }); if (miss.length) return '서버 함수 없음: ' + miss.join(', '); var r = nxcmd_get(); if (!r || !r.success) return '명령표를 읽지 못함: ' + ((r && r.message) || ''); try { var p = buildContextSystemPrompt('', { context: { cmdHint: { name: '시험', steps: '시험 순서', via: 'slash' } } }); var ptxt = (p && typeof p === 'object') ? String(p.full || p.dynamic || '') : String(p || ''); if (ptxt.indexOf('[세무사님 명령 /시험]') === -1) return '넥스 명령의 순서 글이 넥스 지시문에 안 붙음'; } catch (e) { return '지시문 만들기 실패: ' + (e && e.message || e); } return ''; } },
@@ -4056,8 +4077,10 @@ function commSeamList_() {
     // 고객·바깥 프로그램 ↔ job(2026-10-22 "다른 프로그램 다른 어플과의 소통")
     { 길: '고객이 보낸 서류(이음챗·카카오 제출 기록표) → 대시보드', fn: function () { return typeof custUploadsRecent_ === 'function' && Array.isArray(custUploadsRecent_(7)) ? '' : '고객이 보낸 서류 목록이 이 판에 없음'; } },
     // [2026.11.30 옛 고객창구 걷음] 고객 쪽 문은 이음챗 하나 — 옛 고객 입구가 다시 열리거나, 주소 든 고객 문자가 되살아나면 알린다
-    { 길: '옛 고객창구 걷음(고객 입구 닫힘 · 주소 든 고객 문자 없음 · 점검표 맞추기 없음)', fn: function () {
-      var open = ['login', 'get_checklist_status', 'upload_file', 'get_report_list', 'get_report_file'].filter(function (a) { return PUBLIC_ACTIONS_.indexOf(a) !== -1; });
+    { 길: '옛 고객창구·rpt 보고서 열람·옛 상담신청 걷음(고객 입구 닫힘 · 주소 든 고객 문자 없음 · 점검표 맞추기 없음)', fn: function () {
+      var open = ['login', 'get_checklist_status', 'upload_file', 'get_report_list', 'get_report_file', 'report_access', 'apply'].filter(function (a) { return PUBLIC_ACTIONS_.indexOf(a) !== -1; });
+      // [2026-12-23 차례 6] rpt.netax.kr 열람·옛 상담신청(apply)도 닫음 — 고객은 netax.kr 창구(휴대폰 확인) 하나로
+      if (typeof report_doPost === 'function' || typeof toolRegisterReportToRpt === 'function') return '걷은 rpt 보고서 열람 함수가 이 판에 다시 있음';
       if (open.length) return '옛 고객창구 고객 입구가 열려 있음: ' + open.join(', ');
       if (typeof my_handleLogin === 'function' || typeof my_handleUploadFile === 'function' || typeof work_sendMyPortalSms === 'function' || typeof portalSyncCase_ === 'function') return '걷은 옛 고객창구 함수가 이 판에 다시 있음';
       if (/netax\.kr\/my\//.test(String(BGQ_HANDLERS_.report_notice)) || /booking_sendSMS/.test(String(BGQ_HANDLERS_.report_notice))) return '발행 때 고객에게 주소 든 문자가 나감';
@@ -4160,16 +4183,16 @@ function commSeamList_() {
       // [2026-12-01] 세무사님이 먼저 여는 방 — 입구가 있고, 고객이 아직 안 들어온 방의 문자에는 글 앞부분이 실리지 않으며, 고객이 들어오면 그 표시가 지워지는지
       if (typeof eumAdmOpen_ !== 'function' || String(eumAdmin_).indexOf("'open'") === -1) return '이음챗 — 세무사님이 고객 방을 먼저 여는 입구가 없음';
       // [2026-12-17] 세무사님 황인택 사건 「pdf뷰어 어플이 사용기간 만료」·「당초분만 보고 있었던 것」 → 「ㄱ으로 하자」 — 고객 화면 「열기」는 이음챗 안 보기 창(휴대폰 PDF 앱·다운로드 폴더를 거치지 않음), 같은 이름 다시 보낸 파일은 판 표시
-      try { var hp = UrlFetchApp.fetch('https://netax.kr/chat/?t=' + Date.now(), { muteHttpExceptions: true }); if (hp.getResponseCode() === 200) { var hs = hp.getContentText(); if (hs.indexOf('function pvOpen') === -1 || hs.indexOf('function fileVers') === -1) return '이음챗 — 고객 화면 「열기」가 보기 창이 아니라 내려받기로 돌아감(휴대폰 PDF 앱이 없으면 못 엶) 또는 같은 이름 파일 판 표시가 빠짐'; } } catch (e) {}
+      try { var hp = UrlFetchApp.fetch('https://netax.kr' + '/chat/?t=' + Date.now(), { muteHttpExceptions: true }); if (hp.getResponseCode() === 200) { var hs = hp.getContentText(); if (hs.indexOf('function pvOpen') === -1 || hs.indexOf('function fileVers') === -1) return '이음챗 — 고객 화면 「열기」가 보기 창이 아니라 내려받기로 돌아감(휴대폰 PDF 앱이 없으면 못 엶) 또는 같은 이름 파일 판 표시가 빠짐'; } } catch (e) {}
       // [2026-12-02] 고객관리에 휴대폰이 없는 같은 이름 고객을 열기 전에 여쭙고(새 문의 방으로 갈라지지 않게), 고르시면 그 방을 그분으로 잇는지
       if (typeof eumNoPhoneSameName_ !== 'function' || String(eumAdmOpen_).indexOf('eumNoPhoneSameName_') === -1 || String(eumAdmOpen_).indexOf('eumAdmLink_') === -1) return '이음챗 — 고객관리에 번호 없는 고객으로 방을 열면 사건에 이어지지 않는 새 문의 방이 됨';
       // [2026-12-01] 세무사님 「직권으로 방을 열면 자동으로 안내문자를 보내서 들어오도록 해야지」 — 여는 길이 안내 문자를 부르고, 문자 길이 안내 문자를 고르는지
       if (typeof eumInvite_ !== 'function' || String(eumAdmOpen_).indexOf('eumInvite_') === -1 || String(eumTickSms_).indexOf('m.inv') === -1 || String(eumAdmin_).indexOf("'invite'") === -1) return '이음챗 — 직권으로 연 방에 안내 문자가 가지 않음(고객이 들어오는 길을 모름)';
       // [2026-12-01] 세무사님 「이음챗에서 바로 고객사건을 만들수 있도록 하자」 — 사건 없이 받아 둔 글·파일을 새 사건으로 옮기는 입구
       if (typeof eumAdmAdopt_ !== 'function' || String(eumAdmin_).indexOf("'adopt'") === -1 || String(eumAdmAdopt_).indexOf('eumAdoptMsgs_') === -1 || typeof eumAdmCaseCheck_ !== 'function' || String(eumAdmin_).indexOf("'caseCheck'") === -1) return '이음챗 — 이음챗에서 만든 사건으로 받아 둔 파일을 옮기는 입구, 또는 이미 있는 사건을 먼저 보이는 입구(겹친 사건 막기)가 없음';
-      // [2026-12-01] 알림 문자는 세무사님이 정하신 한 줄 하나(글 앞부분 없이, netax.kr/chat 뒤를 띄어 씀) — 글 앞부분을 싣는 판으로 되돌아가면 알린다
+      // [2026-12-01] 알림 문자는 세무사님이 정하신 한 줄 하나(글 앞부분 없이, netax.kr 뒤를 띄어 씀) — 글 앞부분을 싣는 판으로 되돌아가면 알린다
       // [2026-12-01] 옛 메모 칸을 지우는 줄(delete mm.smsText)은 남아 있으므로, 문자 보내는 줄에 smsText가 실리는지만 본다(지우는 줄까지 세면 헛경고)
-      if (/booking_sendSMS\([^;]*smsText/.test(String(eumTickSms_)) || String(eumTickSms_).indexOf('netax.kr/chat 에서') === -1 || String(eumTickSms_).indexOf('남겼습니다. netax.kr/chat') === -1 || String(eumRoomFor_).indexOf('m.pre') === -1) return '이음챗 — 알림 문자에 세무사님 글 앞부분이 실리거나 바로 가는 주소가 빠짐, 또는 고객이 들어와도 「아직 안 들어옴」 표시가 남음';
+      if (/booking_sendSMS\([^;]*smsText/.test(String(eumTickSms_)) || String(eumTickSms_).indexOf('netax.kr 에서') === -1 || String(eumTickSms_).indexOf('남겼습니다. netax.kr') === -1 || String(eumRoomFor_).indexOf('m.pre') === -1) return '이음챗 — 알림 문자에 세무사님 글 앞부분이 실리거나 바로 가는 주소가 빠짐, 또는 고객이 들어와도 「아직 안 들어옴」 표시가 남음';
       if (typeof eumDayBump_ !== 'function' || String(eumOtpRequest_).indexOf('eumDayBump_') === -1) return '이음챗 — 인증번호 하루 횟수가 날짜 없이(6시간짜리 캐시로) 세어짐';
       // [2026-12-01 최고 속도] 새 글 기다려 받기 · 세무사님 글 빠른 길(작은 서버) — 작은 서버가 붙인 글은 캐시 번호로 기다리는 화면을 깨우고, 방 줄 마무리는 job 서버(replyAfter·1분 틱)가 한다
       if (typeof eumWait_ !== 'function' || typeof eumAdmLight_ !== 'function' || String(eumFastSend_).indexOf('eumVerBump_') === -1 || String(eumAdmFastReply_).indexOf('eumVerBump_') === -1) return '이음챗 — 새 글 기다려 받기 길이 없거나 보낸 글이 기다리는 화면을 깨우지 않음(상대 글이 늦게 뜸)';
@@ -4829,6 +4852,8 @@ function commSeamList_() {
     { 길: '넥스작업의 GAS화 B4 — 설정 › 정비도구 탭 「고객」 카드 「사건폴더 조사」의 이름 찾기는 GAS 낱말표(AI 안 부름)', fn: function () { if (typeof client_extractNamesFromFilenames_ !== 'function') return '이름 찾기 함수가 이 판에 없음'; if (/anthropic|UrlFetchApp/.test(String(client_extractNamesFromFilenames_))) return '이름 찾기가 다시 AI를 부름'; var r = client_extractNamesFromFilenames_('홍길동(홍길동)_양도_신고', ['홍길동'], [{ name: '매수인김철수_계약서.pdf' }, { name: '홍길동 등기부등본.pdf' }, { name: '공인중개사 박중개 영수증.pdf' }]); return r.length === 1 && r[0].성명 === '김철수' && r[0].관계 === '매수인' ? '' : '이름 찾기 낱말표가 어긋남: ' + JSON.stringify(r).slice(0, 120); } },
     // [2026.11.11 판정 사실 잇기] 판정이 모르는 요건 → 장부 물음 줄(서류면 받을 서류, 아니면 여쭐 것) → 다시 판정해 풀리면 거둠
     { 길: '사건 상태 「취소」(12-04) — 끝난 사건(완료·취소)을 한 함수로 세어 기한 알림·미리 읽기·브리핑·텔레그램·이음챗·달력에서 빠짐', fn: function () { if (typeof caseClosed_ !== 'function') return '끝난 사건 함수(caseClosed_)가 이 판에 없음'; if (!caseClosed_({ 상태: '취소' }) || !caseClosed_('완료') || caseClosed_({ 상태: '보류' }) || caseClosed_({ 상태: '진행' })) return '끝난 사건 잣대가 어긋남'; var fs = [['기한 알림', typeof awOpen_ === 'function' ? awOpen_ : null], ['이음챗', typeof eumCaseOpen_ === 'function' ? eumCaseOpen_ : null], ['아침 브리핑', typeof brfDeadline_ === 'function' ? brfDeadline_ : null]]; var bad = fs.filter(function (x) { return x[1] && /상태 \|\| ''\)\s*!==\s*'완료'|\.상태 !== '완료'/.test(String(x[1])); }).map(function (x) { return x[0]; }); if (bad.length) return '「완료가 아니면 진행 중」으로 따로 세는 곳이 다시 생김: ' + bad.join('·'); if (work_calSig_({ 상태: '취소', 법정일: '2026-12-31' }) === work_calSig_({ 상태: '진행', 법정일: '2026-12-31' })) return '취소 사건 달력 지우기가 빠짐'; if (typeof awUnpaidCheck_ === 'function' && String(awUnpaidCheck_).indexOf('취소') === -1) return '미수 계산이 취소 사건 청구액을 셈'; return ''; } },
+    // [2026-12-23 넥스 앱 Claude 수준 — 세무사님 「권커푸배」] 웹 찾기 새 판·화면 상태 대화 끝·드라이브 찾기/부분 고치기 — 거절되면 옛 길로 돌아가는지까지
+    { 길: '넥스 → 웹 찾기·읽기 새 판(거절되면 옛 판) · 화면 상태는 대화 끝(거절되면 지시문) · 드라이브 글자 찾기·파일 한 부분 고치기 · 사건 대화 계산 칸 · 끝내기 전 되짚기 · 긴 일 지난 도구 결과 지우기', fn: function () { try { var cc = String(callClaude); if (cc.indexOf('web_search_20260318') === -1 || cc.indexOf('nx_webnew_off') === -1 || cc.indexOf('__oldWebTools') === -1) return '웹 찾기 새 판·옛 판으로 돌아가는 길이 빠짐'; if (cc.indexOf('nx_midsys_off') === -1 || cc.indexOf('__dynInSystem') === -1) return '화면 상태 대화 끝 — 거절 때 돌아가는 길이 빠짐'; if (cc.indexOf('caseCodeOn_') === -1 || cc.indexOf('__noCaseCode') === -1) return '사건 대화 계산 칸·거절 때 돌아가는 길이 빠짐'; if (cc.indexOf('clear_tool_uses_20250919') === -1 || cc.indexOf('nx_ctxedit_off') === -1) return '긴 일 지난 도구 결과 지우기·거절 때 돌아가는 길이 빠짐'; if (typeof nxJob_finalCheck_ !== 'function' || String(nxJob_applyRes_).indexOf('nxJob_finalCheck_') === -1 || String(nxJob_applyRes_).indexOf('nxJob_planNote_') === -1) return '끝내기 전 되짚기·차례 줄이 넥스 일감에 안 이어짐'; if (typeof toolSearchDriveText_ !== 'function' || typeof toolEditDriveFile_ !== 'function') return '드라이브 찾기·고치기 함수가 없음'; if (!BASIC_TOOL_NAMES_.has('search_drive_text') || !BASIC_TOOL_NAMES_.has('edit_drive_file')) return '기본 도구 목록에 빠짐'; if (!DRIVE_TOOLS.find(function (t) { return t.name === 'search_drive_text'; }) || !DRIVE_TOOLS.find(function (t) { return t.name === 'edit_drive_file'; })) return '넥스 도구 설명표에 빠짐'; if (typeof NR_READ_TOOLS_ !== 'undefined' && NR_READ_TOOLS_.test('edit_drive_file')) return '쓰는 도구가 밤 넥스 읽기 도구에 들어감'; var e1 = toolEditDriveFile_({ fileId: '' }); if (!e1.error) return '빈 파일 ID를 막지 않음'; var s1 = toolSearchDriveText_('a'); if (!s1.error) return '한 글자 찾기를 막지 않음'; return ''; } catch (err) { return '오류: ' + String(err && err.message || err).slice(0, 100); } } },
     { 길: '판정 → 장부 여쭐 것·받을 서류(모르는 요건) → 다시 판정해 풀리면 거둠', fn: function () { try { if (typeof judgeAskSync_ !== 'function' || typeof ledgerAskInner_ !== 'function') return '판정 물음 잇기 함수가 없음'; var L = { rows: {}, log: [] }; judgeAskSync_(L, { 묶음: '점검', 요건: [{ 이름: '거주', 결과: '?', 왜: '주민등록 초본' }, { 이름: '경작', 결과: '?', 왜: '직접 경작했는지' }] }, '', '점검'); var a = L.rows['q:판정:점검:거주'], b = L.rows['q:판정:점검:경작']; if (!a || a.state !== '증빙받을것' || !b || b.state !== '물어볼것') return '물음 줄이 기대와 다름'; judgeAskSync_(L, { 묶음: '점검', 요건: [{ 이름: '거주', 결과: '✔' }, { 이름: '경작', 결과: '?', 왜: '직접 경작했는지' }] }, '', '점검'); if (L.rows['q:판정:점검:거주'] || !L.rows['q:판정:점검:경작']) return '풀린 물음을 거두지 못함'; if (typeof ledgerJudgeEvWant_ === 'function' && Object.keys(ledgerJudgeEvWant_({ rows: { 'q:판정:점검:x': { state: '증빙받을것', label: 'x' } } })).length !== 1) return '받을 서류 목록에 안 들어감'; return ''; } catch (err) { return '오류: ' + String(err && err.message || err).slice(0, 100); } } },
   ];
   // [2026.11.10 판정 서버] 판정만 쓰는 줄은 판정 서버에 한 번에 묻는다(judge-remote/JudgeRemote.js — 직결·시험 도구엔 없음)

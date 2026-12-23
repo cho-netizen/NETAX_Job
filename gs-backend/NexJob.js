@@ -174,17 +174,55 @@ function nxJob_applyRes_(job, res) {
     // [2026-12-08 넥스 답 검문 나] 이번 차례에 한 일(문서 저장·장부)을 적어 두고, 넥스가 다음 단계 맨 끝에서 볼 「채팅 답 되새김」 한 줄을 도구 결과 뒤에 붙인다(NexGate.js)
     let trNote = res.toolResults;
     try { const rem = typeof nxGateStep_ === 'function' ? nxGateStep_(job, res) : ''; if (rem && Array.isArray(trNote)) trNote = trNote.concat([{ type: 'text', text: rem }]); } catch (eG) {}
+    try { const pl = nxJob_planNote_(job); if (pl && Array.isArray(trNote)) trNote = trNote.concat([{ type: 'text', text: pl }]); } catch (eP) {}
     nxJob_dropSeenDocs_(job); // [2026-12-02] 앞 단계에서 이미 본 원본 첨부는 글 한 줄로 — 새 결과를 붙이기 전에
     job.messages = job.messages.concat([{ role: 'assistant', content: res.assistantContent }, { role: 'user', content: trNote }]);
     job.round++;
     return 'continue';
   }
+  // [2026-12-23 넥스 앱 Claude 수준 C] 끝내기 전 되짚기 — 사건 일에서 답 속 세액 숫자가 이 사건 계산 저장본에 없으면(암산) 한 번만 돌려보낸다
+  try {
+    const back = nxJob_finalCheck_(job, res);
+    if (back) {
+      job.recheck = (job.recheck || 0) + 1;
+      job.messages = job.messages.concat([{ role: 'assistant', content: (Array.isArray(res.assistantContent) && res.assistantContent.length) ? res.assistantContent : [{ type: 'text', text: String(res.reply || '') }] }, { role: 'user', content: [{ type: 'text', text: back }] }]);
+      job.round++;
+      return 'continue';
+    }
+  } catch (eF) {}
   job.round++;
   job.reply = res.reply || '이번 요청에 답변을 받지 못했습니다. 다시 한 번 보내주세요.';
   if (job.kind === 'follow' && typeof nfTakeAlert_ === 'function') { try { nfTakeAlert_(job); } catch (eA) {} } // [2026-12-23] 「알림:」 한 줄을 답 검문이 줄이기 전에 떼어 둔다(텔레그램에는 이 줄만)
   if (res.reply && typeof nxGateApply_ === 'function') nxGateApply_(job); // [2026-12-08 넥스 답 검문 다] 세무사님께 나가기 전에 GAS가 재고 거른다 — 원래 답은 job.gate.raw에 남는다
   job.status = 'done';
   return 'done';
+}
+// [2026-12-23 넥스 앱 Claude 수준 C — 세무사님 「권커푸배」(㉢ 되짚기는 사건 일·5단계 넘는 일)] 앱 Claude처럼 일 앞에 차례를 세우고, 끝내기 전에 한 번 되짚는다.
+//  ① 사건 일 첫 도구 단계 뒤(또는 5단계를 넘는 순간) 「차례·되짚기」 한 줄을 도구 결과 뒤에 붙인다(넥스만 보는 줄, 0원 — 지시문 길이는 그대로).
+//  ② 사건 일이 끝날 때 답 속 세액 숫자를 이 사건 계산 저장본과 GAS가 대조해(citeTaxFigures_, 보고서 저장 때와 같은 잣대) 없으면 한 번만 돌려보낸다.
+//     넥스가 계산 도구로 다시 내거나, 저장본에 없는 숫자임을 답에 밝히면 끝난다. 두 번째는 돌려보내지 않는다(되풀이·비용 막음).
+function nxJob_caseId_(job) {
+  const lc = job && job.base && job.base.context && job.base.context.linkedCase;
+  return String((lc && lc.id) || '').trim();
+}
+function nxJob_planNote_(job) {
+  const isCase = !!nxJob_caseId_(job), r = job.round || 0;
+  if (isCase && r === 0) return '[차례 — 넥스만 보는 줄] 여러 단계 일이면 먼저 이 말씀을 끝내는 데 할 일 차례(읽을 서류 → 장부 → 계산 도구 → 저장)를 세우고 그 차례대로 간다. 세액은 계산 도구로만, 모르는 값은 근거 있는 잠정치로.';
+  if (r === 5 && (job.maxRounds || 0) > 6) return '[되짚기 — 넥스만 보는 줄] 다섯 단계를 넘었다. 말씀하신 일 가운데 끝낸 것·남은 것을 스스로 짚고, 남은 것만 이어 간다. 이미 한 도구 호출을 되풀이하지 않는다.';
+  return '';
+}
+function nxJob_finalCheck_(job, res) {
+  if (!res || !res.reply || job.recheck) return '';
+  if ((job.round || 0) + 1 >= (job.maxRounds || 0)) return ''; // 단계 한도에 닿았으면 돌려보내지 않는다
+  const caseId = nxJob_caseId_(job);
+  if (!caseId || typeof citeTaxFigures_ !== 'function' || typeof job_findCase_ !== 'function') return '';
+  const c = job_findCase_(caseId);
+  if (!c) return '';
+  const tf = citeTaxFigures_(c, String(res.reply));
+  if (!tf || !tf.없음 || !tf.없음.length) return '';
+  if (/저장본에\s*없|계산\s*도구로\s*(아직\s*)?(못|안)|암산|예시\s*[—-]/.test(String(res.reply))) return ''; // 넥스가 이미 밝힘
+  return '[끝내기 전 되짚기 — GAS 자동, 넥스만 보는 줄] 방금 답의 세액 숫자 ' + tf.없음.slice(0, 5).join(', ') + (tf.없음.length > 5 ? ' 외 ' + (tf.없음.length - 5) + '개' : '')
+    + '가 이 사건 계산 저장본(' + (tf.저장본수 || 0) + '개)에 없다. 세무사님께 나가기 전에 계산 도구(calculate_*·case_ledger do=calc·calc_scenario)로 다시 내 저장본 숫자로 고쳐 답하거나, 계산 도구로 낸 값이 아니면 답에 「계산 도구로 아직 못 냄」이라고 밝혀 다시 답한다. 이 줄 이야기는 답에 쓰지 않는다.';
 }
 // [2026-12-02] 도구가 돌려준 원본 첨부(PDF·그림 통째 — read_drive_file raw 등)는 넥스가 한 단계 본 뒤 글 한 줄로 바꾼다.
 //  실사건 12-02: 계약서 PDF 원본(약 1MB)이 6단계째에 들어와 남은 14단계 내내 실려 다녀 한 번 지시에 2.2달러(대부분 그 원본을 다시 싣는 값).
