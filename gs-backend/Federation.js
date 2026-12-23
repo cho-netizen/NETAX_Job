@@ -557,8 +557,12 @@ function commRoutineLog_() {
   var thisWeek = arr.filter(function (e) { return e && String(e.date || '') >= mondayStr; });
   var last = arr.length ? arr[arr.length - 1] : null;
   var pcTodo = last ? (last.skipped || []).filter(function (s) { return s && s.pc; }) : [];
-  return { last: last, recent: arr.slice(-6).reverse(), weekStart: mondayStr, missing: pastMon10 && !thisWeek.length, pcTodo: pcTodo };
+  // [2026-12-23 설정 탭 일소 F9] 주간 루틴은 12-22에 껐다(밤 셀프혁신이 대신) — 그 뒤 기록이 없으면 「꺼짐」으로 알리고 「N주째 안 돎」 빨간 줄을 띄우지 않는다.
+  //  나중에 다시 켜서 그날 뒤 기록이 생기면 예전처럼 본다.
+  var off = !(last && String(last.date || '').slice(0, 10) >= COMM_ROUTINE_OFF_SINCE_);
+  return { last: last, recent: arr.slice(-6).reverse(), weekStart: mondayStr, missing: !off && pastMon10 && !thisWeek.length, pcTodo: off ? [] : pcTodo, off: off ? COMM_ROUTINE_OFF_SINCE_ : '' };
 }
+var COMM_ROUTINE_OFF_SINCE_ = '2026-12-22';
 // OpenRouter 키 넣기(「위원 상태」 목록의 「넣기」 단추)(세무사님이 직접 입력 — 값은 되돌려 주지 않음)
 var AI_KEY_NAMES_ = ['OPENROUTER_API_KEY'];
 function aiSetKey_(body) {

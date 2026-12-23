@@ -238,7 +238,7 @@ function si_summarize_(rows, today, url, newIds) {
   var oldest = open.reduce(function (m, o) { return Math.max(m, si_days_(o.first, today)); }, 0);
   var month = String(today).slice(0, 7), okMonth = rows.filter(function (o) { return o.status === '효과 확인' && String(o.confirmed).slice(0, 7) === month; }).length;
   var top = open.filter(function (o) { return o.who === 'Claude'; }).slice(0, 3).map(function (o) { return { id: o.id, pri: +o.pri, status: o.status, src: o.src, text: String(o.text).slice(0, 120), days: si_days_(o.first, today) }; });
-  var rt = null; try { var rl = typeof commRoutineLog_ === 'function' ? commRoutineLog_().last : null; if (rl && rl.date) rt = { date: String(rl.date).slice(0, 10), weeks: Math.floor(si_days_(rl.date, today) / 7) }; } catch (e) {}
+  var rt = null; try { var rlg = typeof commRoutineLog_ === 'function' ? commRoutineLog_() : null, rl = rlg && rlg.last; if (rlg && rlg.off) rt = { off: rlg.off }; else if (rl && rl.date) rt = { date: String(rl.date).slice(0, 10), weeks: Math.floor(si_days_(rl.date, today) / 7) }; } catch (e) {}
   // [2026-12-22 고리 고침] 고리 한 바퀴 점검(SelfInnov.js sv_loop_)용 — 반영 뒤 21일 넘게 「반영됨」에 머문 줄·마지막 효과 확인 날
   var stuckShip = rows.filter(function (o) { return o.status === '반영됨' && o.shipped && si_days_(o.shipped, today) > 21; }).length;
   var lastConfirm = rows.reduce(function (m, o) { return o.confirmed && o.confirmed > m ? o.confirmed : m; }, '');

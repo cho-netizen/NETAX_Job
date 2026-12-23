@@ -369,7 +369,8 @@
       var c = s.count || {}, rt = s.routine;
       var bits = ['새로 <b>' + (c['새로'] || 0) + '</b>', '고치는 중 <b>' + (c['고치는 중'] || 0) + '</b>', '반영됨(확인 기다림) <b>' + (c['반영됨'] || 0) + '</b>', '다시 생김 <b' + ((c['다시 생김'] || 0) ? ' style="color:#b3261e;"' : '') + '>' + (c['다시 생김'] || 0) + '</b>', '이번 달 효과 확인 <b>' + (s.okMonth || 0) + '</b>'];
       if (s.urgent) bits.unshift('<span style="color:#b3261e;">급함 <b>' + s.urgent + '</b></span>');
-      if (rt && rt.weeks >= 1) bits.push('<span style="color:#b3261e;">주간 루틴 ' + rt.weeks + '주째 안 돎(마지막 ' + esc(String(rt.date).slice(5)) + ')</span>');
+      if (rt && rt.off) bits.push('<span style="color:var(--sub);">주간 루틴 꺼짐(' + esc(String(rt.off).slice(5)) + ') — 밤 셀프혁신이 대신</span>');
+      else if (rt && rt.weeks >= 1) bits.push('<span style="color:#b3261e;">주간 루틴 ' + rt.weeks + '주째 안 돎(마지막 ' + esc(String(rt.date).slice(5)) + ')</span>');
       return bits.join(' · ') + (s.oldest ? ' · 가장 오래 묵은 것 ' + s.oldest + '일' : '') + '<div style="font-size:12px; color:var(--sub); margin-top:2px;">맞춘 때 ' + esc(String(s.at || '').slice(5)) + ' · 전체 ' + (s.total || rows.length) + '줄</div>';
     }
     function fillSrc(){

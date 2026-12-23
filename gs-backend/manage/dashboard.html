@@ -1387,7 +1387,8 @@
       }).catch(function(){});
       // 「야간 자동점검 상태」 카드 한두 줄
       var rt = r.routine || {}, rl = rt.last, parts = [];
-      if (rt.missing) parts.push('<span style="color:#b3261e;">⚠ 이번 주 개발자 실행 기록 없음' + (rl ? '(마지막 ' + esc(String(rl.date).slice(5)) + ')' : '') + '</span>');
+      if (rt.off) parts.push('<span style="color:var(--sub);">🛠 주간 루틴 꺼짐(' + esc(String(rt.off).slice(5)) + ') — 밤 셀프혁신이 대신</span>');
+      else if (rt.missing) parts.push('<span style="color:#b3261e;">⚠ 이번 주 개발자 실행 기록 없음' + (rl ? '(마지막 ' + esc(String(rl.date).slice(5)) + ')' : '') + '</span>');
       else if (rl) parts.push('🛠 개발자 실행 ' + esc(String(rl.date).slice(5)) + ' — ' + (rl.status === 'error' ? '⚠ 멈춤' : rl.status === 'none' ? '후보 없음' : '고침 ' + (rl.fixed || []).length + '건 · 넘김 ' + (rl.skipped || []).length + '건') + (/^https:\/\/github\.com\//.test(String(rl.pr || '')) ? ' <a href="' + esc(rl.pr) + '" target="_blank" rel="noopener">수정안</a>' : ''));
       // [2026-12-03 셀프개선 장부] 한 줄 — 급함·다시 생김·가장 오래 묵은 것(누르면 설정 › 운영·반영 탭 「셀프개선 장부」 카드)
       var si = r.selfImp;
