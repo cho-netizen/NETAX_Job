@@ -71,11 +71,27 @@ function htx_pressApproved_(p) {
 }
 
 // 화면·카드 입구(로그인 표가 있어야 닿는 manageApp_call 길) — Code.js가 HTX_ACTIONS_.indexOf(body.action)만 부름
-var HTX_ACTIONS_ = ['htx_status', 'htx_press', 'wtx_press'];
+var HTX_ACTIONS_ = ['htx_status', 'htx_press', 'wtx_press', 'htx_clients'];
+// [2026-12-24 셀프개선 S-0149] 넥스 창 /수임납세자 — 「홈택스에서 수임납세자 찾아줘」를 넥스(유료) 없이 GAS가 바로(0원).
+//  홈택스 「기장대리 수임납세자 조회」(0612040000) 화면을 조회구분 수임(또는 해임·미동의)으로 열어 표를 읽기만 한다(가 등급 — 저장·발급 단추 안 누름).
+//  q가 있으면 그 이름·번호가 든 줄만 돌려준다. 주민번호는 커넥터가 가려서 준다.
+var HTX_CLIENTS_MENU_ = '0612040000';
+function htx_clients_(body) {
+  var kind = /해임|해지/.test(String(body.kind || '')) ? '해임' : (/미동의/.test(String(body.kind || '')) ? '미동의' : '수임');
+  var r = htx_nex_({ action: 'open', menu: HTX_CLIENTS_MENU_, cond: { '조회구분': kind }, search: '조회', rows: 300 });
+  if (!r || r.ok === false || r.need === 'login' || r.login === true) return r && (r.ok === false || r.need || r.login) ? (r.ok === false ? r : { ok: false, need: 'login', error: r.say || '홈택스 로그인이 풀려 있습니다' }) : { ok: false, error: '홈택스에서 답이 없습니다' };
+  var grids = (r.grids || []).filter(function (g) { return g && g.rows && g.rows.length; });
+  var g = grids.sort(function (a, b) { return (b.total || 0) - (a.total || 0); })[0] || null;
+  var q = String(body.q || '').replace(/s+/g, '');
+  var rows = g ? g.rows : [];
+  if (q) rows = rows.filter(function (row) { return Object.keys(row).some(function (k) { return String(row[k] || '').replace(/[s-]+/g, '').indexOf(q.replace(/-/g, '')) >= 0; }); });
+  return { ok: true, kind: kind, cols: g ? g.cols : [], total: g ? g.total : 0, rows: rows.slice(0, 200), shown: g ? g.rows.length : 0, q: q, note: r.note || [], title: r.title || '' };
+}
 function htx_dispatch_(body) {
   if (body.action === 'wtx_press') return wtx_pressApproved_(body);
   if (body.action === 'htx_status') { try { return { ok: true, server: GOV_SERVER_URL_ ? govRemote_('htx_status_', []) : null, open: !!GOV_SERVER_URL_ }; } catch (e) { return { ok: false, error: e.message }; } }
   if (body.action === 'htx_press') return htx_pressApproved_(body);
+  if (body.action === 'htx_clients') { try { return htx_clients_(body); } catch (e) { return { ok: false, error: '홈택스 수임납세자 조회 오류: ' + String(e && e.message || e).slice(0, 200) }; } }
   return { error: '알 수 없는 작업: ' + body.action };
 }
 // ============================================================

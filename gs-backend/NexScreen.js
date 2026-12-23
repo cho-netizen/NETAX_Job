@@ -155,6 +155,7 @@ var NEX_SCREEN_ACTS_ = {
   naver_get_auth_url: ['o', '네이버 로그인 허락 — 세무사님만'],
   nr_run_case: ['w', '사건 하나 밤 검토서 갱신 지금 돌리기'],
   nts_ruling: ['r', '국세청 예규'],
+  htx_clients: ['r', '홈택스 기장대리 수임납세자 목록(읽기만)'],
   nx_cmd_folder_check: ['r', '넥스 명령 폴더 확인'],
   nx_cmd_get: ['r', '넥스 명령표 읽기'],
   nx_cmd_prefix_count: ['r', '넥스 명령 머리말 쓰임 세기'],

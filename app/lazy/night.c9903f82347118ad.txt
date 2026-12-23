@@ -4164,6 +4164,7 @@ function commSeamList_() {
       if (!JOB_AI_TOOLS_.some(function (t) { return t.name === 'hometax'; })) return '넥스 도구 목록에 hometax가 없음';
       var sp = (typeof JOB_PROPOSE_ACTIONS_ !== 'undefined') && JOB_PROPOSE_ACTIONS_.hometax_press; if (!sp || sp.gas !== 'htx_press' || HTX_ACTIONS_.indexOf('htx_press') < 0) return '넥스 카드 hometax_press → htx_press 길이 끊김';
       if (htx_nex_({ action: 'press' }).ok !== false) return '넥스 도구가 다 등급 단추를 바로 누름(카드를 거쳐야 함)';
+      if (HTX_ACTIONS_.indexOf('htx_clients') < 0 || typeof htx_clients_ !== 'function') return '넥스 창 /수임납세자 → htx_clients 길이 끊김(셀프개선 S-0149)';
       if (!GOV_SERVER_URL_) return '세무관청 서버 주소가 없음 — 편집기 첫 배포 뒤 HtxJob.js GOV_SERVER_URL_에 넣을 것';
       var v; try { v = govRemote_('__ver', []); } catch (e) { return e.message; }
       return v ? '' : '세무관청 서버가 판을 돌려주지 않음';

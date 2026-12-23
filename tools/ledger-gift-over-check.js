@@ -11,10 +11,10 @@ const DECL = /^(?:function\s+([\w$]+)|(?:var|const|let)\s+([\w$]+)\s*=)/;
 const chunk = (src, name) => { const L = src.split('\n'); const i = L.findIndex((l) => { const m = DECL.exec(l); return m && (m[1] || m[2]) === name; }); if (i < 0) throw new Error('없음 ' + name); let j = i + 1; while (j < L.length && !DECL.test(L[j]) && !/^\/\//.test(L[j])) j++; return L.slice(i, j).join('\n'); };
 const cl = read(path.join(GS, 'CaseLedger.js'));
 const M = vm.createContext({ console }); M.globalThis = M;
-['LEDGER_ENUMS_', 'LEDGER_GKO_', 'LEDGER_PATH_ALIAS_', 'LEDGER_PATH_NO_ROW_', 'ledgerFixPath_', 'ledgerEnumGuess_', 'ledgerLabel_', 'ledgerAliasRow_', 'ledgerGiftInput_', 'ledgerCalcGiftInh_'].forEach((n) => vm.runInContext(chunk(cl, n), M));
+['LEDGER_ENUMS_', 'LEDGER_GKO_', 'LEDGER_PATH_ALIAS_', 'LEDGER_PATH_NO_ROW_', 'ledgerFixPath_', 'ledgerEnumGuess_', 'ledgerLabel_', 'ledgerAliasRow_', 'ledgerGiftInput_', 'ledgerInhInput_', 'ledgerCalcGiftInh_'].forEach((n) => vm.runInContext(chunk(cl, n), M));
 let LEDGER, seen;
 Object.assign(M, {
-  CASEPROC_FIELD_KO_: {}, ledgerLoad_: () => LEDGER, ledgerQuestions_: () => [], ledgerReviewNotes_: () => [],
+  CASEPROC_FIELD_KO_: {}, ledgerHeirs_: () => [], ledgerLoad_: () => LEDGER, ledgerQuestions_: () => [], ledgerReviewNotes_: () => [],
   runUiEngineCalcTool_: (tool, input) => { seen = JSON.parse(JSON.stringify(input)); return { error: 'STUB' }; }
 });
 const calc = (over) => { seen = null; return vm.runInContext('ledgerCalcGiftInh_', M)({ id: 'V-시험', 세목: 'gift', 기준일: '2026-12-01' }, { over: over || [] }, 'gift'); };
@@ -45,5 +45,17 @@ ok(!LEDGER.rows['g.giftAmount'], '장부 줄은 바뀌지 않음');
 LEDGER = { rows: { 'g.giftAmount': R(100000000), 'g.giftRelation': R('직계존속(1촌, 부모 등→자녀)') }, judge: {} };
 calc();
 ok(seen && seen.relation === '직계존속' && seen.giftAmount === 100000000 && !seen.isGenerationSkip, '장부 칸이 다 있으면 예전 그대로');
+// ⑧ [2026-12-24 셀프개선 S-0189] 상속 — 재산 금액·상속인 수가 빈 장부, over 없이는 거절하고 장부 넣기·over 길을 알려 줌
+const calcI = (over) => { seen = null; return vm.runInContext('ledgerCalcGiftInh_', M)({ id: 'V-시험', 세목: 'inheritance', 기준일: '2026-12-01' }, { over: over || [] }, 'inheritance'); };
+LEDGER = { rows: { 'i.debtAmount': R(10000000) }, judge: {} };
+r = calcI();
+ok(!r.ok && /financialAmount·realEstateAmount·heirCount/.test(r.error || ''), '상속 over 없으면 거절 + 길 안내: ' + (r.error || '').slice(0, 60));
+// ⑨ over로 재산 금액·상속인 수만 — 장부 채무는 그대로 빼고 엔진까지
+r = calcI([{ path: 'realEstateAmount', value: 800000000 }, { path: 'i.heirCount', value: 2 }]);
+ok(seen && seen.taxableEstateAmount === 790000000 && /계산 실패: STUB/.test(r.error || ''), '재산 over → 과세가액 790,000,000(채무 뺌): ' + (seen && seen.taxableEstateAmount));
+ok(!LEDGER.rows['i.realEstateAmount'], '상속도 장부 줄은 바뀌지 않음');
+// ⑩ taxableEstateAmount 통째 over는 예전 그대로
+calcI([{ path: 'taxableEstateAmount', value: 500000000 }]);
+ok(seen && seen.taxableEstateAmount === 500000000, '과세가액 통째 over 예전 그대로');
 console.log(bad.length ? '\n실패 ' + bad.length : '\n모두 통과');
 process.exit(bad.length ? 1 : 0);
