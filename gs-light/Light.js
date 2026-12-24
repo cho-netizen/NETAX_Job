@@ -168,12 +168,37 @@ function doPost(e) {
   if (e && e.parameter && e.parameter.tg) return light_tg_(e, b0);
   if (b0 && b0.__tgCfg) return jsonResponse(light_tgCfg_(b0));
   if (b0 && b0.__tgStat) return jsonResponse(light_tgStat_());
+  if (b0 && b0.__card) return jsonResponse(light_cardHit_(b0.__card));       // [2026-12-24] 전자명함 쓰임 — 아래 light_cardHit_
+  if (b0 && b0.__cardStats) return jsonResponse(light_cardStats_());
   if (b0 && b0.__uwStats) return jsonResponse(light_uwStats_());
   var isWait = !!(b0 && (b0.action === 'eum_wait' || (b0.__eumAdm && b0.__eumAdm.op === 'wait')));
   if (!isWait) return light_doPostCore_(e);
   var k = light_uwBegin_();
   try { return light_doPostCore_(e); } finally { light_uwEnd_(k); }
 }
+// [2026-12-24] 전자명함(netax.kr/card) 쓰임 — 명함 쪽이 「무엇을(k)·어느 길로(t)」 두 낱말만 보내면 그달 횟수에 하나 더한다. 로그인 없는 입구라
+//  정해진 낱말만 받고, 하루 3,000번을 넘으면 더 세지 않는다. 사람·기기를 알 수 있는 값은 받지도 적지도 않는다. 보는 곳: 설정 › 시스템 관리 「이음챗·전자명함 쓰임」 카드.
+var LIGHT_CARD_K_ = ['open', 'save', 'call', 'sms', 'mail', 'way', 'room', 'ask', 'paper', 'share'];
+var LIGHT_CARD_T_ = ['qr', 'nfc', 'desk', 'share', 'sms', 'mail', 'visit', 'report'];
+function light_cardHit_(h) {
+  var k = String(h && h.k || ''), t = String(h && h.t || '');
+  if (LIGHT_CARD_K_.indexOf(k) === -1) return { ok: false };
+  if (LIGHT_CARD_T_.indexOf(t) === -1) t = 'etc';
+  var lock = LockService.getScriptLock(); if (!lock.tryLock(3000)) return { ok: false };
+  try {
+    var c = CacheService.getScriptCache(), dk = 'card_day_' + light_uwYmd_(), n = Number(c.get(dk) || 0); if (n >= 3000) return { ok: false };
+    c.put(dk, String(n + 1), 21600);
+    var P = PropertiesService.getScriptProperties(), pk = 'CARD_N_' + light_uwYmd_().slice(0, 6), o = {}; try { o = JSON.parse(P.getProperty(pk) || '{}') || {}; } catch (e) { o = {}; }
+    var f = k === 'open' ? 'open_' + t : k; o[f] = Number(o[f] || 0) + 1; P.setProperty(pk, JSON.stringify(o));
+    return { ok: true };
+  } finally { lock.releaseLock(); }
+}
+function light_cardStats_() {
+  var P = PropertiesService.getScriptProperties(), now = new Date(), months = [];
+  for (var i = 0; i < 3; i++) { var k = Utilities.formatDate(new Date(now.getFullYear(), now.getMonth() - i, 1), 'Asia/Seoul', 'yyyyMM'), o = {}; try { o = JSON.parse(P.getProperty('CARD_N_' + k) || '{}') || {}; } catch (e) { o = {}; } months.push({ month: k, n: o }); }
+  return { ok: true, months: months };
+}
+
 function light_uwYmd_() { return Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyyMMdd'); }
 function light_uwMap_(c) { var m = {}; try { m = JSON.parse(c.get('uw_cmap') || '{}') || {}; } catch (e) { m = {}; } var now = Date.now(); Object.keys(m).forEach(function (k) { if (m[k] < now) delete m[k]; }); return m; }
 function light_uwBegin_() {

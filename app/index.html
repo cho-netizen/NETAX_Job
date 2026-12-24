@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-24 04:45 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-24 04:52 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -7979,6 +7979,7 @@ function nxMdOpenWindow(title, src, opts){
       }
       // [2026-12-23 차례 3] 「방 열기」 — 이음챗 방이 있으면 그 방, 없으면 이 이름·번호로 새로 연다
       if (b._kind !== 'stale' && !/^(거절|취소)$/.test(b.status) && (b.pid || b.phone)) actions = (actions === '-' || !actions ? '' : actions + ' ') + '<button type="button" class="' + (b.status === '의뢰' ? 'save-btn' : 'ghost-btn') + '" style="white-space:nowrap;" title="' + (b.pid ? '이 분 이음챗 방으로' : '이 이름·번호로 이음챗 방을 엽니다(안내 문자가 갑니다)') + '" onclick="bookingOpenRoom_(' + b._rowIndex + ')">' + (b.pid ? '이음챗' : '방 열기') + '</button>';
+      if (b._kind !== 'stale' && !/^(거절|취소)$/.test(b.status) && /^01/.test(String(b.phone || '').replace(/\D/g, ''))) actions = (actions === '-' || !actions ? '' : actions + ' ') + '<button type="button" class="ghost-btn" style="white-space:nowrap;" title="이 분께 전자명함을 문자로 보냅니다" onclick="bookingSendCard_(' + b._rowIndex + ', this)">명함</button>';
       var caseCell = '-';
       if (b.caseId){
         caseCell = '<button type="button" class="btn" style="white-space:nowrap;" onclick="bookingGoToCase(\'' + esc(b.caseId) + '\')">사건 연결됨</button>';
@@ -8241,6 +8242,18 @@ function nxMdOpenWindow(title, src, opts){
     }).catch(function(e){ toast('방을 열지 못했습니다: ' + nxErrText_(e)); });
   }
   window.bookingOpenRoom_ = bookingOpenRoom_;
+  // [2026-12-24] 전자명함 보내기 — 그 줄 번호로 문자 한 통
+  function bookingSendCard_(rowIndex, btn){
+    var b = bookingFind_(rowIndex); if (!b) return;
+    nxConfirm_(b.name + '님(' + b.phone + ')께 전자명함을 문자로 보낼까요?\n\n「이음세무컨설팅 조종호 세무사 명함입니다. 연락처 저장·길찾기: netax.kr/card/?t=sms」').then(function(ok){
+      if (!ok) return;
+      btn.disabled = true;
+      return callGas('eum_admin', { op: 'deskCardSms', row: rowIndex, name: b.name }).then(function(r){
+        btn.disabled = false; toast(r && r.success ? b.name + '님께 명함을 보냈습니다.' : ((r && (r.error || r.message)) || '문자를 보내지 못했습니다.'));
+      });
+    }).catch(function(e){ btn.disabled = false; toast('명함을 보내지 못했습니다: ' + nxErrText_(e)); });
+  }
+  window.bookingSendCard_ = bookingSendCard_;
   function bookingApprove(rowIndex){
     var b = (window._bookingCache||[]).filter(function(x){ return x._rowIndex === rowIndex; })[0];
     if (!b) return;
@@ -14826,6 +14839,7 @@ function nxMdOpenWindow(title, src, opts){
       '<span style="margin-left:auto; display:inline-flex; gap:6px;">' +
       '<button type="button" id="ccSaveClient" class="save-btn">저장</button>' +
       '<button type="button" id="ccSendSms" class="ghost-btn" title="이 고객에게 문자를 보냅니다(현금영수증 등 파일 링크를 메시지에 붙여넣어 같이 보낼 수 있습니다)">문자</button>' +
+      '<button type="button" id="ccSendCard" class="ghost-btn" title="전자명함 주소를 적은 문자 창을 엽니다 — 보내기는 직접 누르십니다">명함</button>' +
       '<button type="button" id="ccEumOpen" class="ghost-btn" title="이 고객의 이음챗 대화방을 엽니다 — 아직 방이 없으면 이 이름·번호로 먼저 엽니다(고객은 홈페이지 이음챗에서 같은 이름·번호로 본인 확인을 하면 이 방으로 들어옵니다)">이음챗</button>' + // [2026-12-01] 세무사님이 고객 방을 먼저 연다
 
       '<button type="button" id="ccDeleteClient" class="btn danger" title="삭제">삭제</button>' +
@@ -14903,6 +14917,10 @@ function nxMdOpenWindow(title, src, opts){
     });
     container.querySelector('#ccSendSms').addEventListener('click', function(){
       openClientSmsModal_(c);
+    });
+    // [2026-12-24] 전자명함 보내기 — 문자 창에 글을 채워 연다(글은 서버 EumDesk.js EUM_CARD_SMS_와 같게)
+    container.querySelector('#ccSendCard').addEventListener('click', function(){
+      openClientSmsModal_(c, '이음세무컨설팅 조종호 세무사 명함입니다. 연락처 저장·길찾기: netax.kr/card/?t=sms');
     });
 
     container.querySelector('#ccDeleteClient').addEventListener('click', function(){
@@ -14986,7 +15004,7 @@ function nxMdOpenWindow(title, src, opts){
   // [2026.09.18 신규] "현금영수증 파일을 보내줘야 하는데 보낼 방법이 없다" — 고객관리에서
   // 바로 문자를 보낸다. 문자(SOLAPI)는 텍스트만 지원해서 파일을 그대로 첨부할 수는 없으므로,
   // 증빙관리에서 그 파일의 공유링크를 복사해 메시지 안에 붙여넣는 방식을 안내한다.
-  function openClientSmsModal_(c){
+  function openClientSmsModal_(c, text){
     if (!c.전화번호){ showToast('이 고객의 전화번호가 등록되어 있지 않습니다.', 'warning'); return; }
     var overlay = document.createElement('div');
     overlay.className = 'modal-overlay';
@@ -15005,6 +15023,7 @@ function nxMdOpenWindow(title, src, opts){
         '</div>' +
       '</div>';
     document.body.appendChild(overlay);
+    if (text) overlay.querySelector('#csMessage').value = text;
     function close(){ overlay.remove(); }
     overlay.querySelector('#csClose').onclick = close;
     overlay.querySelector('#csCancelBtn').onclick = close;
@@ -70806,6 +70825,7 @@ function bizAdjCalc(i) {
       '<button type="button" class="ghost-btn sm" id="ecDocReq" title="이 고객 사건의 요청자료를 골라 서류를 보내 달라는 글을 입력칸에 넣습니다(보내기는 직접)">서류요청</button>' +   // [2026-12-01 나1] 세무사님 「서류 요청을 이음챗 글로. 이것도 구현하자」   // [2026-11-30] 「고객 화면」 전환 단추는 걷음(실제 고객 화면과 같지 않아서 — 세무사님)
       '<button type="button" class="ghost-btn sm' + (EC_.sel ? ' on' : '') + '" id="ecTidy" title="잘못 보낸 글을 골라 회수하거나(고객 화면에서도 흔적 없이) 고객 글을 내 화면에서만 숨깁니다 — 말풍선을 오른쪽 단추로 누르거나(휴대폰은 길게 누름) 여기서 여러 개를 고릅니다">글정리</button>' +   // [2026-12-17] 세무사님 「회수든 삭제든 정리하고 싶다」
       '<button type="button" class="ghost-btn sm" id="ecQuick" title="자주 쓰는 답을 써 두었다가 골라 입력칸에 넣습니다(보내기 전에 고칠 수 있음)">대답초안</button>' +   // [2026-11-30] 입력칸 옆 「자주 쓰는 답」을 윗줄로 옮기고 이름을 「대답 초안」으로 — 입력칸이 좁아지던 것
+      '<button type="button" class="ghost-btn sm" id="ecCardBtn" title="전자명함 주소를 입력칸에 넣습니다(보내기는 직접)">명함넣기</button>' +   // [2026-12-24]
       // [2026-12-17] 세무사님 「더보기 버튼은 반응형으로 만들어야 하는 거 아닌가? 버튼을 1줄만 배치하는 기준을 잡고 우측에 공간이 없을때 더보기버튼속으로 넣어야 하는 거 아닌가?」
       //   단추는 모두 이 한 줄에 차례대로 두고, 줄 폭을 넘는 것만 뒤에서부터 「더보기」 안으로 옮긴다(ecFitBtns_). 다 들어가면 「더보기」는 숨는다.
       '<button type="button" class="ghost-btn sm" id="ecNewWin" title="이 대화방을 따로 창으로 엽니다 — 이 창에서는 보고서·사건 화면을 보며 답할 수 있습니다">새창</button>' +   // [2026-12-01] 세무사님 「이음챗을 새창으로 열기하면 어떤가?」
@@ -70823,6 +70843,7 @@ function bizAdjCalc(i) {
     ecEl_('ecMode').addEventListener('click', function(){ EC_.cust = !EC_.cust; ecDrawRoom_(); var l = ecEl_('ecList'); l.scrollTop = l.scrollHeight; });
     ecEl_('ecNewWin').addEventListener('click', function(){ var w = window.open(location.pathname + '?v=eumchat:' + encodeURIComponent(EC_.pid), 'nxEum_' + EC_.pid, 'width=560,height=900'); if (!w) showToast('새 창이 막혔습니다 — 브라우저 주소줄의 팝업 허용을 눌러 주세요.', 'error'); else { try { w.focus(); } catch (e) {} } });
     ecEl_('ecQuick').addEventListener('click', function(){ ecShowQuick_(); });
+    ecEl_('ecCardBtn').addEventListener('click', function(){ var ta = ecEl_('ecText'); if (!ta || ta.disabled) return; ta.value = (ta.value ? ta.value + '\n' : '') + '명함입니다. 연락처 저장·길찾기를 하실 수 있습니다.\nhttps://netax.kr/card/?t=share'; ta.dispatchEvent(new Event('input')); ta.focus(); });
     ecEl_('ecTidy').addEventListener('click', function(){ EC_.sel = EC_.sel ? null : {}; EC_.selPid = EC_.pid; ecRcHide_(); ecDrawRoom_(); });
     ecEl_('ecDocReq').addEventListener('click', ecShowDocReq_);
     if (ecEl_('ecDocsLeft')) ecEl_('ecDocsLeft').addEventListener('click', ecShowDocReq_);
@@ -72170,7 +72191,7 @@ function bizAdjCalc(i) {
   //  이음챗 대화방 주소는 넣지 않고 홈페이지에서 찾아 들어오는 길만 적는다(11-30 「문자로 받은 주소로 대화방이 열리도록 하는 것은 거부감이 커서」).
   // [2026-12-01] 세무사님 「매번 이렇게 표현하는 것이 구질구질해 보여서 바로가는 주소를 알려줘야 하나」 → 「모두 고치고 커푸배하라」 —
   //  누구에게나 같은 사무소 주소 netax.kr(들어와도 본인 확인을 거침)으로 바로. 고객마다 다른 주소로 방이 저절로 열리는 것과는 다름.
-  var DEFAULT_TEXT = '이음세무컨설팅에서 현금영수증을 보내드립니다.\n자문 의뢰와 서류 보내기는 홈페이지에서 하실 수 있습니다: netax.kr\n리뷰를 남겨 주시면 큰 힘이 됩니다.\n· 구글: https://maps.google.com/?cid=10498862036873431500\n· 네이버: 네이버 지도 앱 MY플레이스에서 이 영수증 사진으로 인증 후 작성';
+  var DEFAULT_TEXT = '이음세무컨설팅에서 현금영수증을 보내드립니다.\n자문 의뢰와 서류 보내기는 홈페이지에서 하실 수 있습니다: netax.kr\n연락처 저장·길찾기: netax.kr/card/?t=sms\n리뷰를 남겨 주시면 큰 힘이 됩니다.\n· 구글: https://maps.google.com/?cid=10498862036873431500\n· 네이버: 네이버 지도 앱 MY플레이스에서 이 영수증 사진으로 인증 후 작성';
   var MAX = 195 * 1024; // 솔라피 한도 200KB보다 조금 작게
   var RS = { files: [], cur: null, jpg: '', busy: false };
 
@@ -72725,8 +72746,8 @@ function bizAdjCalc(i) {
     </div>
     <!-- [2026-12-16] 세무사님 「<쓰임>버튼의 기능은 설정탭으로 보내라」 — 이음챗 맨 위 「쓰임」 단추를 걷고 그 표를 여기로(서버 eum_admin stats 그대로, 0원) -->
     <div class="card" data-sttab="2" id="stEumStatCard">
-      <h3>💬 이음챗 쓰임</h3>
-      <div class="nx-help">이음챗이 달마다 얼마나 쓰이는지 봅니다 — 고객·넥스가 보낸 글과 파일, 고객에게 간 알림·확인 문자, 바탕화면 이음챗(앱)으로 들어온 고객 수.</div>
+      <h3>💬 이음챗·전자명함 쓰임</h3>
+      <div class="nx-help">이음챗이 달마다 얼마나 쓰이는지 봅니다 — 고객·넥스가 보낸 글과 파일, 고객에게 간 알림·확인 문자, 바탕화면 이음챗(앱)으로 들어온 고객 수. 전자명함은 어느 길로 몇 번 열리고 무엇을 눌렀는지(횟수만, 누구인지는 세지 않음).</div>
       <div style="display:flex; flex-wrap:wrap; gap:6px;"><button type="button" class="ghost-btn" id="stBtnEumStat">쓰임 보기</button></div>
       <div id="stEumStatOut" style="margin-top:8px; overflow-x:auto;"></div>
     </div>
@@ -73826,10 +73847,21 @@ function bizAdjCalc(i) {
           out.innerHTML = '<div style="font-size:12.5px; margin-bottom:6px;">대화방 ' + n(r.rooms) + '개(새 문의 ' + n(r.newRooms) + '개' + (r.openedByT ? ' · 세무사님이 연 방 ' + n(r.openedByT) + '개, 그중 아직 안 들어옴 ' + n(r.preRooms) + '개' : '') + ')</div>'
             + '<table class="ec-tbl g2"><thead><tr><th rowspan="2" class="mo">달</th><th colspan="2" class="gl">고객</th><th colspan="2" class="gl">넥스</th><th colspan="2" class="gl">문자</th><th rowspan="2" class="gl" title="바탕화면 이음챗(앱)으로 들어온 고객 수">앱</th></tr><tr><th class="gl">글</th><th>파일</th><th class="gl">글</th><th>파일</th><th class="gl">알림</th><th>확인</th></tr></thead><tbody>'
             + (r.months || []).map(function(m){ return '<tr><td>' + escapeHtml(String(m.month).slice(0, 4) + '-' + String(m.month).slice(4)) + '</td><td class="gl">' + n(m.고객글) + '</td><td>' + n(m.고객파일) + '</td><td class="gl">' + n(m.세무사님글) + '</td><td>' + n(m.세무사님파일) + '</td><td class="gl">' + n(m.알림문자) + '</td><td>' + n(m.확인문자) + '</td><td class="gl">' + n(m.앱으로들어옴) + '</td></tr>'; }).join('')
-            + '</tbody></table><div style="font-size:12px; color:var(--muted); margin-top:4px;">앱 = 그달 바탕화면 이음챗(앱)으로 들어온 고객 수</div>';
+            + '</tbody></table><div style="font-size:12px; color:var(--muted); margin-top:4px;">앱 = 그달 바탕화면 이음챗(앱)으로 들어온 고객 수</div>' + stCardUse_(r.card);
         }).catch(function(err){ b.disabled = false; out.textContent = '쓰임을 불러오지 못했습니다: ' + (err && err.message ? err.message : err); });
       });
     })();
+    // [2026-12-24] 전자명함 쓰임 — 관리 서버가 센 달별 횟수(EumChat.js eumCardStats_)
+    function stCardUse_(c){
+      var head = '<div style="font-size:12.5px; margin:12px 0 6px;">전자명함</div>';
+      if (!c || !c.months) return head + '<div style="font-size:12px; color:#b00;">' + escapeHtml((c && c.error) || '아직 세지 않음') + '</div>';
+      var T = [['qr', 'QR'], ['nfc', 'NFC'], ['desk', '책상'], ['share', '공유'], ['sms', '문자'], ['mail', '메일'], ['visit', '방문글'], ['report', '보고서'], ['etc', '그 밖']];
+      var K = [['save', '저장'], ['call', '전화'], ['sms', '문자'], ['mail', '메일'], ['way', '지도'], ['room', '이음챗'], ['ask', '의뢰'], ['paper', '명함보기'], ['share', '보내기']];
+      return head + '<table class="ec-tbl g2"><thead><tr><th rowspan="2" class="mo">달</th><th colspan="' + (T.length + 1) + '" class="gl">들어온 길</th><th colspan="' + K.length + '" class="gl">누른 것</th></tr><tr><th class="gl">모두</th>'
+        + T.map(function(t){ return '<th>' + t[1] + '</th>'; }).join('') + K.map(function(k, i){ return '<th' + (i ? '' : ' class="gl"') + '>' + k[1] + '</th>'; }).join('') + '</tr></thead><tbody>'
+        + c.months.map(function(m){ var o = m.n || {}, v = function(k){ return Number(o[k] || 0); }; return '<tr><td>' + escapeHtml(String(m.month).slice(0, 4) + '-' + String(m.month).slice(4)) + '</td><td class="gl">' + T.reduce(function(a, t){ return a + v('open_' + t[0]); }, 0) + '</td>'
+          + T.map(function(t){ return '<td>' + v('open_' + t[0]) + '</td>'; }).join('') + K.map(function(k, i){ return '<td' + (i ? '' : ' class="gl"') + '>' + v(k[0]) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>';
+    }
     // [2026-12-23 넥스 GAS 도구 전수조사 ⑥] 도구 쓰임 — 서버 ai_reply_stats의 tools(지난 7일 넥스 일감이 부른 도구)
     var ST_TOOL_WORD_ = { screen_action: '화면 일 대행', wehago: '위하고', hometax: '홈택스', wetax: '위택스', tool_search_tool_bm25: '도구 찾기', case_ledger: '사건 장부', calc_scenario: '경우(안) 계산', office_form: '관청·의뢰인 서식', lookup_nts_ruling: '예규 원문', browse_tax_calculators: '계산기 분야 열기' };
     function stToolUse_(t){

@@ -364,6 +364,16 @@ function eumAdmOpenRow_(b) {
   if (o && o.success && o.pid) sh.getRange(r, 20).setValue(o.pid);
   return o;
 }
+// [2026-12-24] 예약 줄 「명함」 — 그 줄 번호로 전자명함 주소를 문자로(고객관리 「명함」·이음챗 「명함보내기」와 같은 글)
+var EUM_CARD_SMS_ = '이음세무컨설팅 조종호 세무사 명함입니다. 연락처 저장·길찾기: netax.kr/card/?t=sms';
+function eumAdmCardSms_(b) {
+  var sh = eumBookSheet_(), r = Number(b.row || 0); if (!sh || !(r >= 2 && r <= sh.getLastRow())) return { success: false, error: '예약 줄을 찾지 못했습니다.' };
+  var v = sh.getRange(r, 1, 1, 3).getValues()[0], d = eumDigits_(v[2] || '');
+  if (!b.name || eumNameKey_(b.name) !== eumNameKey_(v[1])) return { success: false, error: '목록이 바뀌었습니다. 새로 고침한 뒤 다시 눌러 주세요.' };
+  if (!eumPhoneOk_(d)) return { success: false, error: '휴대폰 번호가 아니어서 문자를 보낼 수 없습니다.' };
+  var s = booking_sendSMS(eumPhoneFmt_(d), EUM_CARD_SMS_);
+  return s && s.success ? { success: true } : { success: false, error: '문자를 보내지 못했습니다' + (s && s.message ? ': ' + s.message : '') + '.' };
+}
 function eumDepText_(amt, acct) { return '[이음세무컨설팅] 착수금 ' + eumWon_(amt) + ' · 계좌 ' + acct + ' · 입금하시면 검토를 시작합니다. 자료는 netax.kr 고객 창구로 보내 주십시오'; }
 function eumAdmDepSms_(b) {
   var cfg = eumAskCfg_(), d = eumDigits_(b.phone || ''), amt = eumAmt_(b.amt) || cfg.amt, name = String(b.name || '').trim().slice(0, 20), text = eumDepText_(amt, cfg.acct);
@@ -468,6 +478,7 @@ function eumDeskOp_(op, b) {
   if (op === 'deskNoShowOk') return eumAdmNoShowOk_(b);
   if (op === 'deskName') return eumAdmName_(b);
   if (op === 'deskOpenRow') return eumAdmOpenRow_(b);
+  if (op === 'deskCardSms') return eumAdmCardSms_(b);
   if (op === 'deskSms') return eumAdmDepSms_(b);
   if (op === 'deskWalkIn') return eumAdmWalkIn_(b);
   if (op === 'deskDepKey') return eumAdmDepKey_(b);

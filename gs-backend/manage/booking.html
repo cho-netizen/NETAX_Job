@@ -183,6 +183,7 @@
       }
       // [2026-12-23 차례 3] 「방 열기」 — 이음챗 방이 있으면 그 방, 없으면 이 이름·번호로 새로 연다
       if (b._kind !== 'stale' && !/^(거절|취소)$/.test(b.status) && (b.pid || b.phone)) actions = (actions === '-' || !actions ? '' : actions + ' ') + '<button type="button" class="' + (b.status === '의뢰' ? 'save-btn' : 'ghost-btn') + '" style="white-space:nowrap;" title="' + (b.pid ? '이 분 이음챗 방으로' : '이 이름·번호로 이음챗 방을 엽니다(안내 문자가 갑니다)') + '" onclick="bookingOpenRoom_(' + b._rowIndex + ')">' + (b.pid ? '이음챗' : '방 열기') + '</button>';
+      if (b._kind !== 'stale' && !/^(거절|취소)$/.test(b.status) && /^01/.test(String(b.phone || '').replace(/\D/g, ''))) actions = (actions === '-' || !actions ? '' : actions + ' ') + '<button type="button" class="ghost-btn" style="white-space:nowrap;" title="이 분께 전자명함을 문자로 보냅니다" onclick="bookingSendCard_(' + b._rowIndex + ', this)">명함</button>';
       var caseCell = '-';
       if (b.caseId){
         caseCell = '<button type="button" class="btn" style="white-space:nowrap;" onclick="bookingGoToCase(\'' + esc(b.caseId) + '\')">사건 연결됨</button>';
@@ -445,6 +446,18 @@
     }).catch(function(e){ toast('방을 열지 못했습니다: ' + nxErrText_(e)); });
   }
   window.bookingOpenRoom_ = bookingOpenRoom_;
+  // [2026-12-24] 전자명함 보내기 — 그 줄 번호로 문자 한 통
+  function bookingSendCard_(rowIndex, btn){
+    var b = bookingFind_(rowIndex); if (!b) return;
+    nxConfirm_(b.name + '님(' + b.phone + ')께 전자명함을 문자로 보낼까요?\n\n「이음세무컨설팅 조종호 세무사 명함입니다. 연락처 저장·길찾기: netax.kr/card/?t=sms」').then(function(ok){
+      if (!ok) return;
+      btn.disabled = true;
+      return callGas('eum_admin', { op: 'deskCardSms', row: rowIndex, name: b.name }).then(function(r){
+        btn.disabled = false; toast(r && r.success ? b.name + '님께 명함을 보냈습니다.' : ((r && (r.error || r.message)) || '문자를 보내지 못했습니다.'));
+      });
+    }).catch(function(e){ btn.disabled = false; toast('명함을 보내지 못했습니다: ' + nxErrText_(e)); });
+  }
+  window.bookingSendCard_ = bookingSendCard_;
   function bookingApprove(rowIndex){
     var b = (window._bookingCache||[]).filter(function(x){ return x._rowIndex === rowIndex; })[0];
     if (!b) return;

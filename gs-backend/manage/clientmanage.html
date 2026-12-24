@@ -393,6 +393,7 @@
       '<span style="margin-left:auto; display:inline-flex; gap:6px;">' +
       '<button type="button" id="ccSaveClient" class="save-btn">저장</button>' +
       '<button type="button" id="ccSendSms" class="ghost-btn" title="이 고객에게 문자를 보냅니다(현금영수증 등 파일 링크를 메시지에 붙여넣어 같이 보낼 수 있습니다)">문자</button>' +
+      '<button type="button" id="ccSendCard" class="ghost-btn" title="전자명함 주소를 적은 문자 창을 엽니다 — 보내기는 직접 누르십니다">명함</button>' +
       '<button type="button" id="ccEumOpen" class="ghost-btn" title="이 고객의 이음챗 대화방을 엽니다 — 아직 방이 없으면 이 이름·번호로 먼저 엽니다(고객은 홈페이지 이음챗에서 같은 이름·번호로 본인 확인을 하면 이 방으로 들어옵니다)">이음챗</button>' + // [2026-12-01] 세무사님이 고객 방을 먼저 연다
 
       '<button type="button" id="ccDeleteClient" class="btn danger" title="삭제">삭제</button>' +
@@ -470,6 +471,10 @@
     });
     container.querySelector('#ccSendSms').addEventListener('click', function(){
       openClientSmsModal_(c);
+    });
+    // [2026-12-24] 전자명함 보내기 — 문자 창에 글을 채워 연다(글은 서버 EumDesk.js EUM_CARD_SMS_와 같게)
+    container.querySelector('#ccSendCard').addEventListener('click', function(){
+      openClientSmsModal_(c, '이음세무컨설팅 조종호 세무사 명함입니다. 연락처 저장·길찾기: netax.kr/card/?t=sms');
     });
 
     container.querySelector('#ccDeleteClient').addEventListener('click', function(){
@@ -553,7 +558,7 @@
   // [2026.09.18 신규] "현금영수증 파일을 보내줘야 하는데 보낼 방법이 없다" — 고객관리에서
   // 바로 문자를 보낸다. 문자(SOLAPI)는 텍스트만 지원해서 파일을 그대로 첨부할 수는 없으므로,
   // 증빙관리에서 그 파일의 공유링크를 복사해 메시지 안에 붙여넣는 방식을 안내한다.
-  function openClientSmsModal_(c){
+  function openClientSmsModal_(c, text){
     if (!c.전화번호){ showToast('이 고객의 전화번호가 등록되어 있지 않습니다.', 'warning'); return; }
     var overlay = document.createElement('div');
     overlay.className = 'modal-overlay';
@@ -572,6 +577,7 @@
         '</div>' +
       '</div>';
     document.body.appendChild(overlay);
+    if (text) overlay.querySelector('#csMessage').value = text;
     function close(){ overlay.remove(); }
     overlay.querySelector('#csClose').onclick = close;
     overlay.querySelector('#csCancelBtn').onclick = close;
