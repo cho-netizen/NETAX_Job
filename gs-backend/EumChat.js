@@ -1630,10 +1630,17 @@ function eumCount_(kind, n) {
   var p = PropertiesService.getScriptProperties(), key = 'EUM_N_' + Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyyMM');
   var o = eumJson_(p.getProperty(key), {}); o[kind] = Number(o[kind] || 0) + (Number(n) > 0 ? Number(n) : 1); p.setProperty(key, JSON.stringify(o));
 }
+// [2026-12-24] 전자명함 쓰임 — 관리 서버(gs-light light_cardHit_)가 센 달별 횟수를 받아 온다
+function eumCardStats_() {
+  try {
+    var r = UrlFetchApp.fetch(UW_LIGHT_URL_, { method: 'post', contentType: 'text/plain;charset=utf-8', muteHttpExceptions: true, payload: JSON.stringify({ __cardStats: 1 }) });
+    var j = JSON.parse(r.getContentText() || '{}'); return j && j.ok && j.months ? { months: j.months } : { error: '관리 서버가 답하지 않음' };
+  } catch (e) { return { error: '명함 쓰임을 받지 못함' }; }
+}
 function eumStats_() {
   var p = PropertiesService.getScriptProperties(), now = new Date(), months = [];
   for (var i = 0; i < 3; i++) { var d = new Date(now.getFullYear(), now.getMonth() - i, 1), k = Utilities.formatDate(d, 'Asia/Seoul', 'yyyyMM'); var o = eumJson_(p.getProperty('EUM_N_' + k), {}); months.push({ month: k, 고객글: Number(o.in || 0), 고객파일: Number(o.file || 0), 세무사님글: Number(o.out || 0), 세무사님파일: Number(o.ofile || 0), 알림문자: Number(o.sms || 0), 확인문자: Number(o.otp || 0), 앱으로들어옴: (eumJson_(p.getProperty('EUM_APP_' + k), {}).p || []).length }); }
   var R = eumRows_(EUM_R_, EUM_RH_);
   var byT = R.rows.filter(function (r) { return !!eumRoomMemo_(r).byT; });
-  return { success: true, rooms: R.rows.length, newRooms: R.rows.filter(function (r) { return !r.고객ID; }).length, openedByT: byT.length, preRooms: byT.filter(function (r) { return !!eumRoomMemo_(r).pre; }).length, months: months };
+  return { success: true, rooms: R.rows.length, newRooms: R.rows.filter(function (r) { return !r.고객ID; }).length, openedByT: byT.length, preRooms: byT.filter(function (r) { return !!eumRoomMemo_(r).pre; }).length, months: months, card: eumCardStats_() };
 }

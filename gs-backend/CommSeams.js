@@ -143,6 +143,13 @@ function commSeamList_() {
       if (String(eumTick_).indexOf('eumVisitSweep_') === -1) return '48시간 지난 방문 제안을 푸는 길 없음';
       return '';
     } },
+    // [2026-12-24] 전자명함 — 고객에게 보내기(예약·고객관리·이음챗)와 쓰임 세기
+    { 길: '전자명함 — 예약 줄 「명함」 문자 · 명함 쓰임(관리 서버가 셈 → 설정 「이음챗·전자명함 쓰임」)', fn: function () {
+      if (typeof eumAdmCardSms_ !== 'function' || String(eumDeskOp_).indexOf("'deskCardSms'") === -1) return '명함 문자 보내는 길 없음';
+      if (EUM_CARD_SMS_.indexOf('netax.kr/card/') === -1) return '명함 문자에 명함 주소 없음';
+      if (String(eumStats_).indexOf('eumCardStats_') === -1) return '명함 쓰임이 화면으로 안 감';
+      var c = eumCardStats_(); return c.months ? '' : (c.error || '명함 쓰임 없음');
+    } },
     // [2026-12-23 차례 4] 받을 서류 — 서류요청 글이 나간 항목만 고객 목록에 · 항목마다 내기 → 사건 제출자료 · 회수하면 걷힘
     { 길: '창구 받을 서류(EumDocs.js) — 서류요청 보냄 → 고객 「받을 서류」 → 항목으로 냄 → 사건 제출자료 · 서류 화면 표시', fn: function () {
       if (typeof eumDocsPub_ !== 'function' || typeof eumDocsShown_ !== 'function') return '받을 서류 함수 빠짐';
