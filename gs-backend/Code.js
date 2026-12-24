@@ -11038,7 +11038,8 @@ function generateDailyBriefing_() {
  */
 var NX_NIGHT_T0_ = 0; // [2026.11.13 5차 재점검 C] 새벽 2시 묶음이 시작한 때 — 맨 끝 단계(장부 건강표)가 구글 실행 한도 6분 안에서만 돌게
 function runNightlyChiefManager() {
-  NX_NIGHT_T0_ = Date.now(); const uwT0 = NX_NIGHT_T0_; // [2026-12-01 무료 몫] 걸린 시간은 끝에서 하루 합에(배포 점검이 이 본문 글자를 읽어 감싸지 않음)
+  NX_NIGHT_T0_ = Date.now(); const uwT0 = NX_NIGHT_T0_; try { PropertiesService.getScriptProperties().setProperty('SV_START_밤 점검(2시)', Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyyMMdd')); } catch (e) {} // [2026-12-24] 시작 표시 — 끝 기록이 없으면 도중에 끊긴 것(SelfInnov.js sv_beats_)
+  // [2026-12-01 무료 몫] 걸린 시간은 끝에서 하루 합에(배포 점검이 이 본문 글자를 읽어 감싸지 않음)
   try { runNightlySystemAudit(); } catch (err) { console.error('야간 점검 실패: ' + err.message); }
   try { processImprovementRequests(); } catch (err) { console.error('개선요구사항 처리 실패: ' + err.message); }
   // [2026.10.09] 템플릿 점검(Sonnet)은 야간 자동 실행을 멈추고 "템플릿다듬기" 화면 버튼으로만 돈다 —
@@ -11066,7 +11067,8 @@ function runNightlyChiefManager() {
   try { if (typeof knhNightly_ === 'function') knhNightly_(); } catch (err) { console.error('지침·템플릿 정비 판정 실패: ' + err.message); }
   // [2026.10.21] 노하우 폴더 목록 색인(_색인.json)을 실제 파일 목록과 맞춘다(KnowHow.js, 토큰 0 — 바뀐 파일만 읽음)
   try { if (typeof knhIdxNightly_ === 'function') knhIdxNightly_({ budgetMs: 40000 }); } catch (err) { console.error('노하우 색인 맞추기 실패: ' + err.message); }
-  try { buildImprovementReport_(); } catch (err) { console.error('개선 후보 보고서 실패: ' + err.message); }
+  // [2026-12-24 RSI 고침] 보고서(운영 213초)를 여기서 만들면 묶음이 구글 6분 한도에 걸려 뒤쪽 일과 끝 기록이 빠졌다 — 뒤에서 따로 한 번(자기 6분)
+  try { bgEnqueue_('improve_report', {}, 'improve_report', '밤 점검 뒤 보고서'); } catch (err) { console.error('개선 후보 보고서 예약 실패: ' + err.message); }
   // [2026.09.15 신규] 홈택스 매출내역 엑셀(0_NX_0 폴더)도 매일 밤 같이 확인 — 세무사님이
   // 새 파일을 올려두면 다음날 밤 자동으로 반영된다(수동 버튼도 별도로 있음).
   try { receipt_importHometaxExports_(); } catch (err) { console.error('홈택스 수금 가져오기 실패: ' + err.message); }

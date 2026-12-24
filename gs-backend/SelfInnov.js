@@ -40,18 +40,18 @@ function sv_writeJson_(name, obj) { var f = sv_file_(name), t = JSON.stringify(o
 function sv_beats_(now) {
   now = now || new Date();
   var props = PropertiesService.getScriptProperties().getProperties(), today = sv_ymd_(now), yday = sv_ymd_(new Date(now.getTime() - 86400000));
-  var miss = [], ok = [], hm = Utilities.formatDate(now, 'Asia/Seoul', 'HH:mm');
+  var miss = [], ok = [], cut = [], hm = Utilities.formatDate(now, 'Asia/Seoul', 'HH:mm');
   SV_BEATS_.forEach(function (b) {
     var useToday = b.when === 'today' && !(b.due && hm < b.due); // 아직 끝날 시각 전이면 어제 것을 본다
     var k = (typeof UW_RT_PREFIX_ !== 'undefined' ? UW_RT_PREFIX_ : 'UW_RT_') + (useToday ? today : yday) + '_' + b.label;
     var a = null; try { a = JSON.parse(props[k] || 'null'); } catch (e) { a = null; }
-    if (a && a[0] > 0) ok.push(b.label); else miss.push(b.label);
+    if (a && a[0] > 0) ok.push(b.label); else { miss.push(b.label); if (props['SV_START_' + b.label] === (useToday ? today : yday)) cut.push(b.label); } // 시작 표시만 있고 끝 기록이 없음 = 도중에 끊김(구글 실행 한도 6분)
   });
   var pc = null, rd = null;
   try { rd = sv_readJson_(SV_DIR_FILES_.ready); } catch (e) { rd = null; }
   if (rd && rd.at) { var h = Math.round((now.getTime() - rd.at.getTime()) / 3600000); pc = { hours: h, late: h > SV_PC_LATE_H_, at: Utilities.formatDate(rd.at, 'Asia/Seoul', 'MM-dd HH:mm') }; }
   else pc = { hours: null, late: true, at: '' };
-  return { ok: ok, miss: miss, pc: pc };
+  return { ok: ok, miss: miss, cut: cut, pc: pc };
 }
 
 // ---- ② 말씀 대장 ----
@@ -67,13 +67,13 @@ function sv_words_() {
 function sv_cands_() {
   var out = [], b = sv_beats_(), w = null;
   b.miss.forEach(function (l) {
-    out.push({ src: '셀프혁신 심장박동', fp: 'sv:hb:' + l, text: '밤 일 「' + l + '」이 제때 돌지 않음(예약 실행 기록 없음)', who: 'Claude', pri: 1, effect: '그 일 7일 동안 날마다 돎' });
+    out.push({ src: '셀프혁신 심장박동', fp: 'sv:hb:' + l, text: '밤 일 「' + l + (b.cut.indexOf(l) !== -1 ? '」이 시작은 했으나 끝까지 못 감(실행 한도 6분에 끊긴 것으로 보임)' : '」이 제때 돌지 않음(예약 실행 기록 없음)'), who: 'Claude', pri: 1, effect: '그 일 7일 동안 날마다 돎' });
   });
   if (b.pc && b.pc.late) out.push({ src: '셀프혁신 심장박동', fp: 'sv:hb:pc', text: 'PC 밤 셀프혁신 작업이 ' + (b.pc.hours == null ? '한 번도' : b.pc.hours + '시간째') + ' 안 돎 — 까닭: 노트북·Claude 앱이 밤에 꺼져 있음 또는 Claude 사용 한도(주간 한도)', who: '세무사님', pri: (b.pc.hours == null || b.pc.hours > SV_LOOP_PC_H_) ? 1 : 2, effect: 'PC 밤 작업 날마다 돎' });
   // [2026-12-22 고리 고침] 고리 단계가 멈추면 장부 급함 1(재기·고칠 준비는 위 줄이 맡음)
   try {
     (sv_loop_().stalled || []).forEach(function (s) {
-      if (s.k === 'beat' || s.k === 'prep') return;
+      if (s.k === 'beat' || (s.k === 'prep' && !s.dry)) return; // PC가 안 돈 것은 위 줄이 맡고, 돌았는데 준비가 0건인 것은 여기서
       out.push({ src: '셀프혁신 고리', fp: 'sv:loop:' + s.k, text: '셀프혁신 고리 멈춤 — ' + s.label + ': ' + s.note, who: s.k === 'approve' ? '세무사님' : 'Claude', pri: 1, effect: '그 단계가 다시 돎(멈춤 0)' });
     });
   } catch (e) {}
@@ -89,37 +89,47 @@ function sv_cands_() {
 //  원인: 고리를 「만들었다」에서 멈추고 한 바퀴가 끝까지 도는지 아무도 재지 않아, 승인 0건·반영 0건이 16일 넘게 아무 알림 없이 쌓였다.
 function sv_days_(fromText, now) { var t = Date.parse(String(fromText || '').replace(' ', 'T') + (String(fromText || '').length <= 10 ? 'T00:00:00+09:00' : ':00+09:00')); return isNaN(t) ? null : Math.floor(((now || new Date()).getTime() - t) / 86400000); }
 function sv_sentMap_() { var s = {}; try { s = JSON.parse(PropertiesService.getScriptProperties().getProperty('SV_SENT') || '{}'); } catch (e) { s = {}; } return s; }
+// [2026-12-24 RSI 고침] 단계마다 「최근 7일 지나간 수」를 센다. 할 일이 있는데 0이면 고장이고, 할 일이 없어 0이면 「지나간 것 없음」(정상이라 하지 않음).
+//  원인: 아무 일도 안 하면 다섯 단계가 모두 정상으로 나왔다(12-23 성적표 — 저절로 끝난 고침 0건인데 멈춤 0).
+var SV_FLOW_D_ = 7;
 function sv_loop_(now) {
   now = now || new Date();
   var b = sv_beats_(now), r = null; try { r = sv_readJson_(SV_DIR_FILES_.ready); } catch (e) { r = null; }
   var j = (r && r.j) || {}, dec = sv_decisions_(), sent = sv_sentMap_(), stages = [];
   var applied = j.applied || [], items = (j.items || []).filter(function (it) { return it && it.key; });
   var lastOf = function (arr, f) { return arr.reduce(function (m, x) { var v = f(x); return v && v > m ? v : m; }, ''); };
+  var recent = function (at) { var d = sv_days_(at, now); return d != null && d <= SV_FLOW_D_; };
+  var sum = null; try { sum = typeof si_summary_ === 'function' ? si_summary_() : null; } catch (e) { sum = null; }
+  var work = ((sum && (sum.work || sum.top)) || []).length;
+  var push = function (s) { if (s.ok && !s.n && s.k !== 'beat') s.idle = true; stages.push(s); };
   // ① 재기
-  stages.push({ k: 'beat', label: '재기(밤 일)', ok: !b.miss.length, note: b.miss.length ? '안 돎: ' + b.miss.join('·') : '모두 돎' });
-  // ② 고칠 준비
-  var prepLate = b.pc.hours == null || b.pc.hours > SV_LOOP_PC_H_;
-  stages.push({ k: 'prep', label: '고칠 준비(PC 밤 작업)', ok: !prepLate, last: b.pc.at || '', note: b.pc.hours == null ? '한 번도 안 돎' : b.pc.hours + '시간 전' + (prepLate ? ' — 노트북 꺼짐 또는 Claude 사용 한도' : '') });
+  push({ k: 'beat', label: '재기(밤 일)', n: b.ok.length, ok: !b.miss.length, note: b.miss.length ? '안 돎: ' + b.miss.map(function (l) { return l + (b.cut.indexOf(l) !== -1 ? '(시작했으나 끝까지 못 감)' : ''); }).join('·') : '모두 돎' });
+  // ② 고칠 준비 — 세무사님이 직접 시켜 올린 것은 고리가 한 일이 아니므로 세지 않는다
+  var made = {}; items.forEach(function (it) { if (it.kind !== 'idea' && recent(it.at || j.at)) made[it.key] = 1; }); applied.forEach(function (a) { if (a && a.key && !sv_byHand_(a) && recent(a.at)) made[a.key] = 1; });
+  var nPrep = Object.keys(made).length, prepLate = b.pc.hours == null || b.pc.hours > SV_LOOP_PC_H_, prepDry = !prepLate && !nPrep && work > 0;
+  push({ k: 'prep', label: '고칠 준비(PC 밤 작업)', n: nPrep, dry: prepDry, ok: !prepLate && !prepDry, last: b.pc.at || '', note: b.pc.hours == null ? '한 번도 안 돎' : prepDry ? SV_FLOW_D_ + '일 동안 준비한 고침 0건 — 고칠 줄 ' + work + '개가 기다림' : b.pc.hours + '시간 전' + (prepLate ? ' — 노트북 꺼짐 또는 Claude 사용 한도' : ' · ' + SV_FLOW_D_ + '일에 ' + nPrep + '건') });
   // ③ 승인
   var waiting = items.filter(function (it) { return !dec[it.key]; });
   var waitAge = waiting.reduce(function (m, it) { var d = sv_days_(sent['i:' + it.key] || it.at || j.at, now); return d != null && d > m ? d : m; }, 0);
-  var lastDec = lastOf(Object.keys(dec), function (k) { return dec[k].at; });
-  stages.push({ k: 'approve', label: '승인([반영]/[보류])', ok: !(waiting.length && waitAge > SV_LOOP_WAIT_D_), last: lastDec, note: waiting.length ? '답 기다림 ' + waiting.length + '건 · 가장 오래 ' + waitAge + '일' : '기다리는 것 없음' });
-  // ④ 반영
+  var lastDec = lastOf(Object.keys(dec), function (k) { return dec[k].at; }), nDec = Object.keys(dec).filter(function (k) { return recent(dec[k].at); }).length;
+  push({ k: 'approve', label: '승인([반영]/[보류])', n: nDec, ok: !(waiting.length && waitAge > SV_LOOP_WAIT_D_), last: lastDec, note: waiting.length ? '답 기다림 ' + waiting.length + '건 · 가장 오래 ' + waitAge + '일' : nDec ? SV_FLOW_D_ + '일에 ' + nDec + '건' : '지나간 것 없음(기다리는 것 없음)' });
+  // ④ 반영 — [반영] 하신 것과 저절로 올릴 것 모두
   var okKeys = {}; applied.forEach(function (a) { if (a && a.ok) okKeys[a.key] = 1; });
   var notUp = Object.keys(dec).filter(function (k) { return dec[k].d === '반영' && !okKeys[k] && (sv_days_(dec[k].at, now) || 0) > SV_LOOP_APPLY_D_; });
-  var lastApply = lastOf(applied.filter(function (a) { return a && a.ok; }), function (a) { return a.at || ''; });
-  stages.push({ k: 'apply', label: '반영(운영에 올림)', ok: !notUp.length, last: lastApply, note: notUp.length ? '[반영] 하신 뒤 ' + SV_LOOP_APPLY_D_ + '일 넘게 안 올라감 ' + notUp.length + '건' : '밀린 것 없음' });
-  // ⑤ 효과 확인 — 장부 요약(SELFIMP_SUM)에서
-  var sum = null; try { sum = typeof si_summary_ === 'function' ? si_summary_() : null; } catch (e) { sum = null; }
-  var stuck = (sum && sum.stuckShip) || 0;
-  stages.push({ k: 'effect', label: '효과 확인(장부)', ok: !stuck, last: (sum && sum.lastConfirm) || '', note: stuck ? '반영된 뒤 ' + SV_LOOP_EFFECT_D_ + '일 넘게 「반영됨」에 머문 줄 ' + stuck + '개' : '머문 줄 없음' });
-  return { at: sv_now_(), stages: stages, stalled: stages.filter(function (s) { return !s.ok; }), waiting: waiting, waitAge: waitAge };
+  var autoUp = items.filter(function (it) { return sv_autoOk_(it) && !okKeys[it.key] && (sv_days_(it.at || j.at, now) || 0) > SV_LOOP_APPLY_D_; });
+  var mineUp = applied.filter(function (a) { return a && a.ok && !sv_byHand_(a); }), lastApply = lastOf(mineUp, function (a) { return a.at || ''; }), nUp = mineUp.filter(function (a) { return recent(a.at); }).length;
+  push({ k: 'apply', label: '반영(운영에 올림)', n: nUp, ok: !notUp.length && !autoUp.length, last: lastApply, note: notUp.length || autoUp.length ? SV_LOOP_APPLY_D_ + '일 넘게 안 올라감 — ' + (notUp.length ? '[반영] 하신 것 ' + notUp.length + '건' : '') + (notUp.length && autoUp.length ? '·' : '') + (autoUp.length ? '저절로 올릴 것 ' + autoUp.length + '건' : '') : nUp ? SV_FLOW_D_ + '일에 ' + nUp + '건' : '지나간 것 없음(밀린 것 없음)' });
+  // ⑤ 효과 확인 — 장부 요약(SELFIMP_SUM)에서. 다시 잰 값이 남은 것만 센다
+  var stuck = (sum && sum.stuckShip) || 0, dueEf = (sum && sum.effectDue) || 0, nEf = (sum && sum.effectN) || 0;
+  push({ k: 'effect', label: '효과 확인(장부)', n: nEf, ok: !stuck && !dueEf, last: (sum && sum.lastConfirm) || '', note: stuck ? '반영된 뒤 ' + SV_LOOP_EFFECT_D_ + '일 넘게 「반영됨」에 머문 줄 ' + stuck + '개' : dueEf ? '반영된 뒤 10일 넘게 효과를 못 잰 줄 ' + dueEf + '개' : nEf ? SV_FLOW_D_ + '일에 ' + nEf + '건 잼' : '지나간 것 없음(머문 줄 없음)' });
+  return { at: sv_now_(), stages: stages, stalled: stages.filter(function (s) { return !s.ok; }), waiting: waiting, waitAge: waitAge, turnsMonth: (sum && sum.loopMonth) || 0, turnsLast: (sum && sum.loopLast) || [] };
 }
 // [2026-12-22 고리 고침] 저절로 반영해도 되는 고침(㉡ (가)) — 밤 작업이 auto:true로 적고, 서버도 파일 갈래를 다시 본다.
 //  화면 글자(manage/*.html 글만 — 밤 작업 지시서가 「글자만」 확인)·자가점검 셈(CommSeams.js·SysAudit.js)·위하고 도우미 자료(app/wehago-kb.json)·시험 파일(tools/*-check.js)
 var SV_AUTO_FILES_RE_ = /^(gs-backend\/manage\/[\w.-]+\.html|app\/index\.html|gs-backend\/CommSeams\.js|gs-backend\/SysAudit\.js|app\/wehago-kb\.json|tools\/[\w.-]+-check\.js)$/;
-function sv_autoOk_(it) { return !!(it && it.auto && it.files && it.files.length && it.files.every(function (f) { return SV_AUTO_FILES_RE_.test(String(f)); })); }
+// 화면 조립(tools/build-app.js)이 함께 만드는 파일 — 원본이 위 갈래일 때만 따라 올라간다(이것만으로는 저절로 반영 안 됨)
+var SV_AUTO_MADE_RE_ = /^(app\/index\.html|app\/nex-buttons\.json|app\/lazy\/night\.[0-9a-f]+\.txt|gs-backend\/lazy-stubs\/LazyStubs\.js)$/;
+function sv_autoOk_(it) { return !!(it && it.auto && it.files && it.files.length && it.files.every(function (f) { return SV_AUTO_FILES_RE_.test(String(f)) || SV_AUTO_MADE_RE_.test(String(f)); }) && it.files.some(function (f) { return SV_AUTO_FILES_RE_.test(String(f)) && !SV_AUTO_MADE_RE_.test(String(f)); })); }
 
 // ---- ③ 고칠 준비 → 텔레그램 단추 ----
 function sv_decisions_() { var r = null; try { r = sv_readJson_(SV_DIR_FILES_.decide); } catch (e) { r = null; } return (r && r.j && r.j.d) || {}; }
@@ -170,19 +180,28 @@ function sv_tick_(force) {
   var hh = +Utilities.formatDate(new Date(), 'Asia/Seoul', 'H');
   if (!force && (hh < 8 || hh >= 22)) return { skip: '밤 — 아침 8시부터 보냄' }; // 밤에 휴대폰을 울리지 않게(밤 작업이 준비한 것은 아침에)
   c.put('sv_tick', '1', 600);
-  if (typeof tg_ready_ !== 'function' || !tg_ready_()) return { skip: '봇 없음' };
   var r = sv_readJson_(SV_DIR_FILES_.ready);
   if (!r || !r.j) return { skip: '준비 파일 없음' };
+  // [2026-12-24 RSI 고침] 밤 작업이 장부에 돌려준 처리(누구 몫·미룸·닫음·다시 잰 효과) — 텔레그램과 상관없이 한 번만
+  try {
+    var pg = PropertiesService.getScriptProperties(), gk = String(r.j.at || '');
+    if (r.j.ledger && r.j.ledger.length && gk && pg.getProperty('SV_LEDGER_AT') !== gk && typeof si_night_ === 'function') {
+      var gr = si_night_(r.j.ledger); if (gr && gr.refused) { pg.setProperty('SV_LEDGER_AT', gk); if (gr.refused.length) console.log('셀프혁신 장부 처리 거절: ' + gr.refused.join(' / ')); }
+    }
+  } catch (e) { console.error('셀프혁신 장부 처리 실패: ' + (e && e.message || e)); }
+  if (typeof tg_ready_ !== 'function' || !tg_ready_()) return { skip: '봇 없음' };
   var p = PropertiesService.getScriptProperties(), sent = {}; try { sent = JSON.parse(p.getProperty('SV_SENT') || '{}'); } catch (e) { sent = {}; }
   var dec = sv_decisions_(), n = 0, now = new Date();
   // 묻는 것 — 하루 한 통. 새로 준비됐거나, 물은 지 3일이 또 지났거나, 고리가 멈춘 날만(고리 멈춤은 이 묶음의 첫 줄)
   var day = Utilities.formatDate(now, 'Asia/Seoul', 'yyyy-MM-dd'), stalled = []; try { stalled = sv_loop_(now).stalled || []; } catch (e) { stalled = []; }
   var asks = (r.j.items || []).filter(function (it) { return it && it.key && !dec[it.key] && !sv_autoOk_(it); }); // ㉡ (가) 저절로 반영하는 고침은 묻지 않음
   var due = asks.filter(function (it) { var last = sent['r:' + it.key] || sent['i:' + it.key]; return !last || (sv_days_(last, now) || 0) >= SV_RENOTIFY_D_; });
-  if (!sent['s:' + day] && (due.length || stalled.length)) {
+  // 같은 멈춤은 날마다 되풀이하지 않는다 — 멈춘 곳이 바뀌었거나 3일이 지났을 때만(12-24)
+  var stKey = 'st:' + stalled.map(function (s) { return s.k; }).join('+'), stNew = stalled.length && (!sent[stKey] || (sv_days_(sent[stKey], now) || 0) >= SV_RENOTIFY_D_);
+  if (!sent['s:' + day] && (due.length || stNew)) {
     var b = sv_bundle_(asks, sent, stalled, now), s = tg_send_(b.text, { topic: 'sys', buttons: b.buttons, alert: { lines: 10, chars: 700 } });
     if (s && s.ok !== false) {
-      sent['s:' + day] = sv_now_(); n++;
+      sent['s:' + day] = sv_now_(); n++; if (stalled.length) sent[stKey] = sv_now_();
       b.shown.forEach(function (it) { sent[(sent['i:' + it.key] ? 'r:' : 'i:') + it.key] = sv_now_(); });
     }
   }
@@ -197,7 +216,7 @@ function sv_tick_(force) {
   var fresh = (r.j.applied || []).filter(function (a) { return a && a.key && !sent['a:' + a.key]; });
   fresh.forEach(function (a) { // [2026-12-22 고리 고침] 반영된 고침의 장부 번호 → 「반영됨」(커밋 제목 [개선#S-]를 놓쳐도 장부가 안다)
     if (!a.ok) return;
-    try { var it2 = (r.j.items || []).filter(function (x) { return x && x.key === a.key; })[0], sid = a.sid || (it2 && it2.sid); if (sid && typeof si_markIds_ === 'function') si_markIds_([sid], a.sha || (it2 && it2.sha) || ''); } catch (e) {}
+    try { var it2 = (r.j.items || []).filter(function (x) { return x && x.key === a.key; })[0], sid = a.sid || (it2 && it2.sid); if (sid && typeof si_markIds_ === 'function') si_markIds_([sid], a.sha || (it2 && it2.sha) || '', !sv_byHand_(a)); } catch (e) {}
   });
   var tell = fresh.filter(function (a) { return !(a.ok && sv_byHand_(a)); }), okA = tell.filter(function (a) { return a.ok; }), badA = tell.filter(function (a) { return !a.ok; }), told = true;
   if (tell.length) {
@@ -247,7 +266,7 @@ function sv_card_(sum) {
   var lp = null; try { lp = sv_loop_(); } catch (e) { lp = null; }
   var card = { at: sv_now_(), beatsMiss: b.miss, pc: b.pc, open: sum ? sum.open : null, urgent: sum ? sum.urgent : null, again: sum ? sum.again : null,
     okMonth: sum ? sum.okMonth : null, wordsHot: ((w && w.hot) || []).slice(0, 3).map(function (t) { return t.name + ' ' + t.shareRise + '배'; }), waiting: waiting, toApply: toApply,
-    loop: lp ? lp.stages.map(function (s) { return { k: s.k, label: s.label, ok: s.ok, last: s.last || '', note: s.note }; }) : null };
+    loop: lp ? lp.stages.map(function (s) { return { k: s.k, label: s.label, ok: s.ok, idle: !!s.idle, n: s.n || 0, last: s.last || '', note: s.note }; }) : null, turnsMonth: lp ? lp.turnsMonth : 0, turnsLast: lp ? lp.turnsLast : [] };
   try { PropertiesService.getScriptProperties().setProperty('SV_CARD', JSON.stringify(card)); } catch (e) {}
   try {
     var old = sv_readJson_(SV_DIR_FILES_.card), hist = (old && old.j && old.j.days) || [];
@@ -262,8 +281,10 @@ function sv_briefLine_() {
   try { pr = JSON.parse(PropertiesService.getScriptProperties().getProperty('SV_PROBLEM') || 'null'); } catch (e) { pr = null; }
   if (pr && pr.t && (String(pr.at).slice(0, 10) === d0 || String(pr.at).slice(0, 10) === d1)) bits.push('밤 작업 문제 — ' + String(pr.t).slice(0, 120)); // [2026-12-17] 봇 대신 여기
   // [2026-12-22 고리 고침] 멈춘 단계가 있으면 맨 앞에(성적표가 어제 것이어도 지금 잼)
-  var stop = []; try { stop = sv_loop_(now).stalled; } catch (e) { stop = []; }
+  var stop = [], lpB = null; try { lpB = sv_loop_(now); stop = lpB.stalled; } catch (e) { stop = []; }
+  var turns = lpB ? '저절로 끝난 고침 이번 달 ' + lpB.turnsMonth + '건' + (lpB.turnsLast.length ? '(최근 ' + lpB.turnsLast[0] + ')' : '') : ''; // 0건이면 0건이라고 날마다
   if (stop.length) bits.unshift('⛔ 고리 멈춤 — ' + stop.map(function (s) { return s.label + ' ' + s.note; }).join(' / '));
+  if (turns) bits.push(turns);
   if (!c || String(c.at).slice(0, 10) !== d0) return bits.length ? '· 🌱 셀프혁신: ' + bits.join(' · ') : '';
   if (c.beatsMiss && c.beatsMiss.length) bits.push('밤 일 빠짐 ' + c.beatsMiss.join('·'));
   if (c.pc && c.pc.late) bits.push('PC 밤 작업 안 돎');

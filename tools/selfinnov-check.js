@@ -42,7 +42,7 @@ function env() {
   vm.runInContext('Date = this.Date;', ctx);
   return { ctx, props, tg, api, files, cache, upd, fu, cards: () => tg.filter(x => x.o && x.o.buttons && /^sv\|/.test(x.o.buttons[0][0].data)), at: d => { now = new Date(d); }, rows: () => ctx.si_read_(ctx.si_book_().sh) };
 }
-const R = () => ({ requestsOk: true, requests: [], requestsAwaitingConfirm: [], errors: [], selfCheck: { fails: [] }, paid: { repeats: [] }, headline: [] });
+const R = o => Object.assign({ requestsOk: true, requests: [], requestsAwaitingConfirm: [], errors: [], selfCheck: { fails: [] }, paid: { repeats: [] }, headline: [] }, o || {});
 const beat = (e, ymd, label) => { e.props['UW_RT_' + ymd + '_' + label] = '[1,1000,1000]'; };
 const putFile = (e, n, o) => { e.files[n] = JSON.stringify(o); e.upd[n] = new Date('2026-12-04T01:40:00+09:00'); };
 
@@ -191,6 +191,45 @@ const putFile = (e, n, o) => { e.files[n] = JSON.stringify(o); e.upd[n] = new Da
   ok(after.status === '반영됨' && after.commit === 'abc1234' && after.shipped === '2026-12-24', '준비 파일 sid로 장부 반영됨 — ' + after.status + '/' + after.commit);
   lp = e3.ctx.sv_loop_(); ok(!lp.stalled.some(s => s.k === 'apply'), '올라간 뒤 반영 단계 정상');
   ok(!e3.ctx.sv_autoOk_({ auto: true, files: ['gs-backend/SelfInnov.js'] }) && e3.ctx.sv_autoOk_({ auto: true, files: ['tools/a-check.js'] }) && !e3.ctx.sv_autoOk_({ files: ['tools/a-check.js'] }), '저절로 반영 갈래 판정');
+}
+// 7. [2026-12-24 RSI 고침] 12-23 실제 모양 — PC는 돌았고, 올린 다섯은 모두 세무사님이 시켜 손으로 올린 것, 장부엔 일감이 있음 → 「고칠 준비」가 고장으로 나와야 한다(고치기 전 판은 다섯 단계 모두 정상이었음)
+{
+  const e4 = env(); e4.at('2026-12-23T09:00:00+09:00');
+  ['20261222', '20261223'].forEach(d => e4.ctx.SV_BEATS_.forEach(b => beat(e4, d, b.label)));
+  e4.ctx.si_sync_(R({ errors: [{ kind: 'js', where: 'dashboard', message: '표가 없음', count: 4 }] }), { today: '2026-12-23', noTg: true });
+  const hand = ['a', 'b', 'c', 'd', 'e'].map(k => ({ key: 'h' + k, ok: true, by: 'pc', sha: 'abc1234', title: '손 고침 ' + k, at: '2026-12-22 18:44' }));
+  const put = (o, at) => { putFile(e4, '_셀프혁신_준비.json', o); e4.upd['_셀프혁신_준비.json'] = new Date(at || '2026-12-23T01:50:00+09:00'); };
+  put({ at: '2026-12-23 01:49', items: [], applied: hand });
+  const st = k => e4.ctx.sv_loop_().stages.filter(s => s.k === k)[0];
+  const work = (e4.ctx.si_summary_().work || []).length;
+  ok(work > 0, '일감 있음 ' + work);
+  ok(!st('prep').ok && /0건/.test(st('prep').note), '일감이 있는데 준비 0건 → 고장 — ' + st('prep').note);
+  ok(st('apply').n === 0 && st('apply').idle && st('effect').n === 0 && st('effect').idle, '손으로 올린 것은 고리가 지나간 수에 안 셈 · 「지나간 것 없음」');
+  ok(/저절로 끝난 고침 이번 달 0건/.test(e4.ctx.sv_briefLine_()), '아침 브리핑에 0건도 0건이라고');
+  // 저절로 갈래 하나가 지나가면 풀림
+  put({ at: '2026-12-23 01:49', items: [], applied: hand.concat([{ key: 'auto1', ok: true, auto: true, sha: 'def5678', title: '점검 셈', at: '2026-12-23 01:45' }]) });
+  ok(st('prep').ok && st('prep').n === 1 && st('apply').n === 1, '저절로 올린 하나 → 준비·반영 1건');
+  // 일부러 멈춤 — 저절로 올릴 것이 이틀 넘게 안 올라감
+  put({ at: '2026-12-23 01:49', items: [{ key: 'z1', title: '점검 셈', auto: true, files: ['gs-backend/CommSeams.js', 'app/index.html', 'app/lazy/night.0123456789abcdef.txt', 'gs-backend/lazy-stubs/LazyStubs.js'], at: '2026-12-19 01:49' }], applied: hand });
+  ok(!st('apply').ok && /저절로 올릴 것 1건/.test(st('apply').note), '저절로 올릴 것이 밀리면 반영 단계 고장 — ' + st('apply').note);
+  ok(!e4.ctx.sv_autoOk_({ auto: true, files: ['app/index.html'] }) && !e4.ctx.sv_autoOk_({ auto: true, files: ['gs-backend/CommSeams.js', 'gs-backend/Code.js'] }), '조립 파일만·셈 코드가 섞이면 저절로 반영 안 됨');
+  // 밤 점검이 도중에 끊긴 것
+  { const p = e4.props, keep = JSON.stringify(p), lab = '밤 점검(2시)';
+    Object.keys(p).filter(k => /20261223/.test(k) && k.indexOf(lab) !== -1).forEach(k => delete p[k]);
+    Object.keys(p).forEach(k => { if (typeof p[k] === 'string' && /^\{/.test(p[k]) && p[k].indexOf(lab) !== -1 && /20261223/.test(k)) { const o = JSON.parse(p[k]); Object.keys(o).forEach(x => { if (x === lab) delete o[x]; else if (o[x] && typeof o[x] === 'object') delete o[x][lab]; }); p[k] = JSON.stringify(o); } });
+    const b0 = e4.ctx.sv_beats_(); p['SV_START_' + lab] = '20261223'; const b1 = e4.ctx.sv_beats_();
+    ok(b0.miss.includes(lab) && !b0.cut.length && b1.cut.includes(lab) && /끝까지 못 감/.test(st('beat').note), '끊긴 밤 점검은 「시작했으나 끝까지 못 감」으로 — ' + st('beat').note);
+    const o = JSON.parse(keep); Object.keys(p).forEach(k => delete p[k]); Object.assign(p, o); }
+  // 밤 작업이 넘긴 줄 — 한 번만
+  const sid = e4.ctx.si_summary_().work[0].id;
+  put({ at: '2026-12-23 01:55', items: [], applied: hand, ledger: [{ sid, do: '바깥', why: '바깥 서버 탓이라 우리 코드로 못 고침' }] }, '2026-12-23T01:56:00+09:00');
+  e4.ctx.sv_tick_(true);
+  ok(e4.rows().filter(o => o.id === sid)[0].who === '바깥', '준비 파일 ledger → 장부 몫 넘어감');
+  // 고리로 올린 줄이 효과까지 재어지면 한 바퀴로 셈
+  const o2 = e4.rows().filter(o => /^(err|gap|self|corr)/.test(o.fp))[0];
+  e4.ctx.si_markIds_([o2.id], 'fff1234', true); ok(/^고리/.test(e4.rows().filter(o => o.id === o2.id)[0].why), '고리로 올림 표시');
+  e4.at('2027-01-01T09:00:00+09:00'); e4.ctx.si_sync_(R({ errors: [] }), { today: '2027-01-01', noTg: true });
+  const S4 = e4.ctx.si_summary_(); ok(S4.loopMonth === 1 && S4.loopLast[0] === o2.id, '이레 뒤 다시 재어 한 바퀴 1건 — ' + JSON.stringify(S4.loopLast));
 }
 // 5. 비용 셈 — 1시간 캐시는 2배(Code.js 고친 줄 그대로 확인)
 {

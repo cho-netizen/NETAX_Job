@@ -80,9 +80,17 @@ ok(e.rows().filter(o => /^man:gasify:[NX]/.test(o.fp) && o.status === '닫음').
 // 7. 반영 뒤 7일 안 보이면 효과 확인(씨앗 손 줄은 밤 셈으로 안 바뀜)
 e.day('2026-12-13'); e.ctx.si_sync_(R({ requests: [{ id: 'R2611161717', text: '증여세', urgent: true, status: '접수' }] }));
 ok(byFp(e, errFp).status === '효과 확인' && byFp(e, errFp).confirmed === '2026-12-13', '7일 안 보임 → 효과 확인');
-ok(e.rows().filter(o => /^man:gasify:T/.test(o.fp) && o.status === '효과 확인').length === 4, '손 줄도 반영 7일 뒤 효과 확인(12-22 고리 고침 — 닫는 길)');
+ok(/효과 잼: 반영 전 [\d.]+ → 반영 뒤 0/.test(byFp(e, errFp).why), '효과 확인에 전·후 값 — ' + byFp(e, errFp).why);
+// [12-24 RSI 고침] 다시 잴 잣대가 없는 손 줄은 날짜만으로 「효과 확인」이 되지 않는다
+{ const T = e.rows().filter(o => /^man:gasify:T/.test(o.fp)); ok(T.length === 4 && T.every(o => o.status === '반영됨' && /효과 못 잼/.test(o.why)), '손 줄은 못 쟀다고 적고 그대로'); }
+{ const S = e.ctx.si_summary_(); ok(S.okMonth === e.rows().filter(o => o.status === '효과 확인' && /효과 잼:/.test(o.why)).length && S.loopMonth === 0, '끝까지 간 수는 잰 것만 · 고리로 끝난 것 0'); }
+// 일감 열 줄 — 말씀 집계·다른 분 몫 없음
+{ const W = e.ctx.si_summary_().work; ok(Array.isArray(W) && W.length <= 10 && W.every(w => { const o = e.rows().filter(x => x.id === w.id)[0]; return o.who === 'Claude' && !/^sv:(word|loop):/.test(o.fp); }), '일감은 고칠 수 있는 줄만 ' + W.length); }
 // 8. 효과 확인 뒤 또 보이면 다시 생김
 e.day('2026-12-14'); e.ctx.si_sync_(R({ errors: [err('표가 없음 3')], requests: [{ id: 'R2611161717', text: '증여세', urgent: true, status: '접수' }] }));
+{ // 출처를 못 잰 보고서면 효과로 세지 않음
+  ok(e.ctx.si_measured_('perf:느린도구', { perf: { n: 0 } }) === false && e.ctx.si_measured_('perf:느린도구', { perf: { n: 5, median: 1.2 } }) === true && e.ctx.si_measured_('err:x', {}) === false && e.ctx.si_measured_('man:x', { errors: [] }) === false, '재지 못한 출처 가름');
+}
 ok(byFp(e, errFp).status === '다시 생김' && /또 보임/.test(byFp(e, errFp).why), '다시 생김 ' + byFp(e, errFp).status);
 s = e.ctx.si_summary_(); ok(s.again === 1 && e.rows()[0].fp === errFp, '다시 생김이 맨 앞');
 // 9. 14일 안 보이면 안 보임 → 다시 나오면 같은 번호로 새로
@@ -255,6 +263,21 @@ if (real && fs.existsSync(real)) {
   ok(!r.ok && /되풀이/.test(r.error), '5번 되풀이 줄 「결함 아님」 닫기 막음');
   r = es.ctx.si_set_({ id: o.id, status: '닫음', why: '결함 아님 — 고친 커밋 abc1234' });
   ok(r.ok, '고친 커밋을 적으면 닫힘');
+}
+// 넘기기·미룸·닫기 거절·효과
+{
+  const e = env(); ['SELFIMP_SWEEP_1223', 'SELFIMP_SWEEP_1223B', 'SELFIMP_SWEEP_1223C', 'SELFIMP_SWEEP_1223D'].forEach(k => e.props[k] = '1');
+  e.day('2026-12-03'); e.ctx.si_sync_(R({ errors: [err('표가 없음 1', 9), err('칸이 없음', 4), err('값이 없음', 3)] }));
+  e.ctx.si_markIds_(e.rows().filter(o => /^man:gasify:T/.test(o.fp)).map(o => o.id), 'abc1234'); e.day('2026-12-14');
+  const W = e.ctx.si_summary_().work, a = W[0].id, b = W[1].id, tm = e.rows().filter(o => /^man:gasify:T/.test(o.fp)).map(o => o.id);
+  const get = id => e.rows().filter(o => o.id === id)[0];
+  let r = e.ctx.si_night_([{ sid: a, do: '바깥', why: '짧음' }, { sid: 'S-9999', do: '미룸', why: '없는 줄을 미뤄 봄' }]); ok(r.n === 0 && r.refused.length === 2, '까닭 없음·없는 줄 거절');
+  r = e.ctx.si_night_([{ sid: a, do: '바깥', why: '구글 서버 탓이라 우리 코드로 못 고침' }]); ok(r.n === 1 && get(a).who === '바깥' && !e.ctx.si_summary_().work.some(w => w.id === a), '넘긴 줄은 일감에서 빠짐');
+  r = e.ctx.si_night_([{ sid: b, do: '미룸', why: '다음 주 배포 뒤에 다시 봄' }]); ok(r.n === 1 && !e.ctx.si_summary_().work.some(w => w.id === b), '미룬 줄은 이레 동안 빠짐');
+  r = e.ctx.si_night_([{ sid: tm[0], do: '효과', why: '횟수를 다시 셈' }]); ok(r.n === 0 && /숫자 없음/.test(r.refused[0]), '숫자 없는 효과 거절');
+  r = e.ctx.si_night_([{ sid: tm[0], do: '효과', before: 12, after: 12 }]); ok(get(tm[0]).status === '다시 생김' && /효과 없음/.test(get(tm[0]).why), '효과 없는 고침 → 다시 생김');
+  r = e.ctx.si_night_([{ sid: tm[1], do: '효과', before: 12, after: 1 }]); ok(get(tm[1]).status === '효과 확인' && /반영 전 12 → 반영 뒤 1/.test(get(tm[1]).why), '나아진 고침 → 효과 확인');
+  const u = e.rows().filter(o => +o.pri === 1 && ['새로', '고치는 중', '다시 생김'].includes(o.status))[0]; if (u) { r = e.ctx.si_night_([{ sid: u.id, do: '닫음', why: '고친 커밋 abc1234가 운영에 있음' }]); ok(r.n === 0, '급함 1은 닫지 못함'); }
 }
 console.log(fail ? '실패 ' + fail + ' · 통과 ' + pass : '모두 통과 ' + pass);
 process.exit(fail ? 1 : 0);

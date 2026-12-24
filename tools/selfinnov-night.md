@@ -19,21 +19,26 @@
 2. 메모리: PowerShell `Get-CimInstance Win32_OperatingSystem`의 FreePhysicalMemory가 1GB 아래면 2절(반영)만 하고 3절은 건너뛴다.
 3. 저장소: `C:/GitHub/NETAX_Job`에서 `git fetch origin`. 이 폴더의 지금 가지·고치다 만 파일은 건드리지 않는다(다른 세션 몫). 모든 일은 새 작업 폴더(`git worktree add .claude/worktrees/selfinnov-<날짜>-<n> -b claude/selfinnov-<날짜>-<n> origin/main`)에서.
 4. 말씀 대장: 작업 폴더에서 `node tools/words-ledger.js` (1분쯤 걸림).
-5. 읽을 것(모두 `J:/내 드라이브/고객사건/_AI대화기록/`): `_셀프혁신_준비.json`(어제 준비한 것), `_셀프혁신_반영.json`(세무사님 답), `_셀프개선_요약.json`(장부 위 줄), `_개선후보.json`(밤 보고서), `_오류기록.json`, `_말씀대장.json`, `_셀프혁신_성적표.json`.
+5. 읽을 것(모두 `J:/내 드라이브/고객사건/_AI대화기록/`): `_셀프혁신_준비.json`(어제 준비한 것), `_셀프혁신_반영.json`(세무사님 답), `_셀프개선_요약.json`(`work` = 고칠 수 있는 장부 줄 열 개), `_개선후보.json`(밤 보고서), `_오류기록.json`, `_말씀대장.json`, `_셀프혁신_성적표.json`.
 
 ## 2. [반영]을 누르신 것 올리기
 - `_셀프혁신_반영.json`의 `d`에서 `d === '반영'`이고 준비 파일 `applied`에 아직 없는 열쇠마다, 준비 파일 `items`에서 같은 `key`의 가지(`branch`)를 찾는다.
-- 차례(작업원칙 2층 L2_deploy.md 그대로): ① `C:/GitHub/NETAX_Job/.deploy-lock`을 열어 본다 — 남이 걸었으면 이번 밤엔 올리지 않고 `applied`에 `{key, ok:false, note:'배포 잠금 — 다음 밤'}`(다음 밤 다시) ② 비었으면 「selfinnov-night · 셀프혁신 반영 · 시각」으로 건다 ③ 새 작업 폴더에서 origin/main 위에 그 가지를 합친다(부딪히면 접고 note) ④ 화면 파일을 고쳤으면 `node tools/build-app.js` ⑤ 그 고침이 든 시험(tools/*-check.js)과 `node tools/change-check.js` — 🚫면 접음 ⑥ 서버(gs-backend) 파일을 고쳤으면 `gs-backend`에서 바로 앞에 `git fetch` + `git merge-base --is-ancestor origin/main HEAD` 확인 뒤 `clasp push`(출력에 Pushed 확인) → `clasp deploy -i AKfycbyFbvXiV6rSzCvhtc_T2WrzNF5ZxhOFWtSSsgzSavzPbjv4LBGhjXhu_Q2_8m-PDj8s -d "selfinnov-<key>"`(Deployed @NNNN 확인) ⑦ `git push origin HEAD:main` ⑧ 서버·사건처리 코드면 Cloud Run 직결도 다시 빌드(cloudrun/README.md) ⑨ `node tools/mark-deployed.js` ⑩ 잠금을 그 자리에서 지운다 ⑪ job.netax.kr/app/에 새 글자가 있는지(화면 고침일 때) 확인.
+- 차례(작업원칙 2층 L2_deploy.md 그대로): ① `C:/GitHub/NETAX_Job/.deploy-lock`을 열어 본다 — 남이 걸었으면 이번 밤엔 올리지 않고 `applied`에 `{key, ok:false, note:'배포 잠금 — 다음 밤'}`(다음 밤 다시) ② 비었으면 `node C:/Users/assa/.claude/hooks/deploy-lock.js take "셀프혁신 반영"`으로 건다 ③ 새 작업 폴더에서 origin/main 위에 그 가지를 합친다(부딪히면 접고 note) ④ 화면 파일을 고쳤으면 `node tools/build-app.js` ⑤ 그 고침이 든 시험(tools/*-check.js)과 `node tools/change-check.js` — 🚫면 접음 ⑤-2 조립 뒤 `app/lazy/`에 새 묶음 파일이 생겼으면(CommSeams·SelfInnov 등 밤 묶음 코드를 고친 때) **⑦ main 푸시를 먼저** 하고 `https://job.netax.kr/lazy/<새 파일>`(없으면 `/app/lazy/<새 파일>`)이 200으로 뜬 뒤 ⑥을 한다 — 거꾸로 하면 서버가 없는 묶음을 찾는다 ⑥ 서버(gs-backend) 파일을 고쳤으면(조립이 바꾼 `gs-backend/lazy-stubs/LazyStubs.js`도 서버 파일) `gs-backend`에서 바로 앞에 `git fetch` + `git merge-base --is-ancestor origin/main HEAD` 확인 뒤 `clasp push`(출력에 Pushed 확인) → `clasp deploy -i AKfycbyFbvXiV6rSzCvhtc_T2WrzNF5ZxhOFWtSSsgzSavzPbjv4LBGhjXhu_Q2_8m-PDj8s -d "selfinnov-<key>"`(Deployed @NNNN 확인) ⑦ `git push origin HEAD:main` ⑧ 서버·사건처리 코드면 Cloud Run 직결도 다시 빌드(cloudrun/README.md) ⑨ `node tools/mark-deployed.js` ⑩ 잠금을 그 자리에서 푼다(`node C:/Users/assa/.claude/hooks/deploy-lock.js release`) ⑪ job.netax.kr/app/에 새 글자가 있는지(화면 고침일 때) 확인.
 - 어느 단계든 자동 점검·권한에 막히면 우회하지 않는다 — 잠금을 풀고 `applied`에 `{key, ok:false, note:'막힘: 무엇'}`, `problem`에 한 줄.
 - 다 되면 `applied`에 `{key, ok:true, title, sid, sha, at:'yyyy-MM-dd HH:mm', note:'운영 @NNNN · main <sha>'}`. 세무사님이 PC 세션에서 직접 시키신 고침을 applied에 적을 땐 `by:'pc'`(그 자리에서 보셨으므로 텔레그램으로 다시 알리지 않음 — 12-23). 장부 번호(sid)는 커밋 제목 `[개선#S-xxxx]`와 applied의 sid 두 곳에 — 서버가 둘 다로 장부를 「반영됨」으로 바꾼다(12-22: 그전엔 225커밋에 표시 0개라 장부가 고침을 몰랐다).
 - 올리기 전 가지가 main보다 많이 뒤처졌으면(합칠 때 부딪힘) 접지 말고 새 작업 폴더에서 최신 main 위에 같은 고침을 다시 만들어 시험한 뒤 올린다(12-22: 준비 가지가 60~171커밋 뒤처져 있었다).
-- **저절로 반영(㉡ (가))**: items 가운데 `auto:true`이고 바꾼 파일이 모두 아래 갈래뿐인 것은 [반영]을 기다리지 않고 같은 밤에 위 차례로 올린다 — applied에 `auto:true`(서버가 「✅ 셀프혁신 반영(저절로)」로 알림). 갈래: 화면 글자만 바꾼 `gs-backend/manage/*.html`(+조립된 `app/index.html`) · 자가점검 셈 `gs-backend/CommSeams.js`·`gs-backend/SysAudit.js` · 위하고 도우미 자료 `app/wehago-kb.json` · 시험 파일 `tools/*-check.js`. 이 밖의 파일이 하나라도 있거나 동작·셈·세법·서식이 바뀌면 `auto`를 붙이지 않는다.
+- **저절로 반영(㉡ (가))**: items 가운데 `auto:true`이고 바꾼 파일이 모두 아래 갈래뿐인 것은 [반영]을 기다리지 않고 같은 밤에 위 차례로 올린다 — applied에 `auto:true`(서버가 「✅ 셀프혁신 반영(저절로)」로 알림). 갈래: 화면 글자만 바꾼 `gs-backend/manage/*.html`(+조립된 `app/index.html`) · 자가점검 셈 `gs-backend/CommSeams.js`·`gs-backend/SysAudit.js` · 위하고 도우미 자료 `app/wehago-kb.json` · 시험 파일 `tools/*-check.js` · 그 고침 때문에 조립(`node tools/build-app.js`)이 함께 바꾼 `app/index.html`·`app/nex-buttons.json`·`app/lazy/night.*.txt`·`gs-backend/lazy-stubs/LazyStubs.js`. 이 밖의 파일이 하나라도 있거나 동작·셈·세법·서식이 바뀌면 `auto`를 붙이지 않는다.
 - `d === '보류'`인 열쇠는 그 가지를 두고 일지에 한 줄(다시 올리지 않음).
 
+## 2-1. 다시 재기 (12-24 — 날짜가 지났다고 효과로 세지 않는다)
+- 준비 파일 `applied` 가운데 반영한 지 7일이 넘었고 아직 효과를 안 적은 것마다, 그때 적어 둔 `measure`(재는 방법)로 **실제로 다시 재어** 준비 파일 `ledger`에 `{ sid, do:'효과', before:숫자, after:숫자, up:true(클수록 좋은 값일 때만), why:'무엇을 어떻게 쟀나' }`. 못 쟀으면 숫자를 지어내지 말고 일지에 「못 잼」과 까닭.
+- 나아지지 않았으면 그대로 적는다 — 서버가 「다시 생김」으로 돌려놓고, 그 줄이 오늘 일감 맨 위다.
+
 ## 3. 새 고침 만들기 (한 밤에 많아야 2건)
+- **날마다 작은 고침 하나는 끝까지 보낸다(12-24)**: 저절로 반영 갈래(2절)에 드는 작은 것(화면 글자·점검 셈·시험)을 `work`나 오류 기록에서 하나 골라 그 밤에 올린다. 할 것이 정말 없으면 일지에 무엇을 보고 없다고 했는지 적는다. 값어치 없는 고침을 지어내 채우지 않는다.
 - **기다림 상한(12-22)**: 준비 파일 items 가운데 [반영]/[보류] 답이 없는(저절로 반영 아닌) 것이 3건을 넘으면 이 절을 건너뛴다 — 그 대신 기다리는 것 가운데 가장 오래된 것부터 최신 main 위에 다시 얹어 시험하고(부딪히면 다시 만듦) 가지를 새로 바꾼다. 서버가 3일 뒤 카드를 다시 보내고 7일이면 「답하실 것」에 올린다.
 고를 차례 — 위에서부터, 이미 준비 파일에 있거나 보류된 것은 건너뜀:
-1. 장부 위 줄(`_셀프개선_요약.json`의 top) 가운데 급함 1·「다시 생김」, `who`가 Claude인 것.
+1. 장부 일감(`_셀프개선_요약.json`의 `work`, 없으면 top) — 위에서부터 **열 줄을 모두 본다**. 고를 수 없는 줄은 말없이 건너뛰지 말고 준비 파일 `ledger`에 넘긴다: `{ sid, do, why }` — `do`는 `'세무사님'`(판단·계정·돈이 필요) / `'바깥'`(구글·공공 서버 탓) / `'미룸'`(이레 뒤 다시) / `'닫음'`(고친 커밋이 이미 운영에 있을 때 — why에 커밋 번호). 급함 1과 건의는 닫지 못하고, 세 번 넘게 되풀이된 줄은 고친 커밋이 있어야 닫힌다. 세법 문장·세액 값·고객 자료 줄은 고치지 말고 `'세무사님'`으로.
 2. `_오류기록.json`에서 최근 7일 같은 꼴 오류가 3번 넘는 것(바깥 탓 — 5xx·한도·시간 초과 — 은 뺌).
 3. 셀프혁신 심장박동 줄(밤 일 빠짐) — 원인이 코드에 있으면.
 4. `_개선후보.json`의 넥스작업 GAS화 후보(같은 꼴 5번 넘고 세무사님 수정 0, ㉢ 표만: 서류 종류 맞춤표·은행 서식표·물음 차례표·파일 이름 규칙·바로 처리 말 꼴).
@@ -44,7 +49,7 @@
 - 고친 뒤: 그 기능의 흉내 시험(없으면 tools/에 새로 — 고치기 전 판에서 실패하는지도 본다) · 관련 회귀(tools/*-check.js 가운데 그 파일을 싣는 것) · `node tools/change-check.js` · 화면이면 `node tools/build-app.js` 뒤 가짜 서버 시험 사본을 브라우저로 실제 클릭(작업원칙 L2_screen_ui 3절).
 - 하나라도 실패하면 그 고침은 접고(가지를 지움) 일지에 까닭.
 - 통과하면 가지에 커밋(한국어, 무엇을 왜, 장부 번호 있으면 `[개선#S-xxxx]`, 끝에 `Co-Authored-By` 줄) → `git push origin claude/selfinnov-<날짜>-<n>`.
-- items에 한 줄: `{ key: 'si<날짜><n>'(영문·숫자 50자 안), sid, title, why, what, tests, risk, care, branch, sha, kind: 'fix'|'plan', files, at:'yyyy-MM-dd HH:mm', auto }` — 글은 쉬운 한국어, 고객 이름 없이. **title은 「무엇을 고치나」 한 줄 40자 안**(휴대폰 묶음 알림에 이 줄만 나감 — 12-23), **care는 조심 정도 '낮음'(화면 글·점검)·'보통'·'높음'(세액·신고·고객에게 나가는 것·되돌리기 어려움)**. 까닭·고친 것·시험은 [자세히]를 누르실 때만 보인다. **sid(장부 번호 S-xxxx)는 꼭 적는다** — 장부 줄에서 고른 것이면 그 번호, 장부에 없는 것(오류 기록 등)이면 `sid:''`로 두되 커밋 제목엔 표시 없이. files는 바꾼 파일 경로 목록(저절로 반영 판정에 씀).
+- items에 한 줄: `{ key: 'si<날짜><n>'(영문·숫자 50자 안), sid, title, why, what, tests, risk, care, branch, sha, kind: 'fix'|'plan', files, at:'yyyy-MM-dd HH:mm', auto, measure:'이레 뒤 다시 재는 방법 한 줄', before:지금 숫자 }` — 글은 쉬운 한국어, 고객 이름 없이. **title은 「무엇을 고치나」 한 줄 40자 안**(휴대폰 묶음 알림에 이 줄만 나감 — 12-23), **care는 조심 정도 '낮음'(화면 글·점검)·'보통'·'높음'(세액·신고·고객에게 나가는 것·되돌리기 어려움)**. 까닭·고친 것·시험은 [자세히]를 누르실 때만 보인다. **sid(장부 번호 S-xxxx)는 꼭 적는다** — 장부 줄에서 고른 것이면 그 번호, 장부에 없는 것(오류 기록 등)이면 `sid:''`로 두되 커밋 제목엔 표시 없이. files는 바꾼 파일 경로 목록(저절로 반영 판정에 씀).
 
 ## 4. 주마다(월요일 밤만)
 - 새 무료·저가 기능 찾기(검토서 7-1): Anthropic·구글 Apps Script·Gemini·Cloud Run·텔레그램 봇 새 소식을 웹에서 찾아, 지금 코드가 쓰는 것과 맞대 「이제 이것도 됩니다」·「이걸로 바꾸면 싸집니다」 후보를 많아야 3개 — items에 `kind:'idea'`(코드 없음, 계획서 한 장).
@@ -53,7 +58,7 @@
 - 위하고 도우미 자료 다시 만들기(12-05 — 세무사님 「위하고 사용을 최대한 보좌해야 한다」): 작업 폴더에서 `node tools/build-wehago-kb.js`(위하고 T 고객센터·위하고 고객센터 공개 도움말 — 로그인·고객 자료 없음) → `node tools/wehago-kb-check.js` → `node tools/build-app.js`. 통과하고 `app/wehago-kb.json`이 바뀌었으면 가지 `claude/selfinnov-<날짜>-kb`에 커밋·푸시하고 items에 `kind:'fix'`, title 「위하고 도우미 자료 새로(글 n개)」 — 올리기는 세무사님 [반영] 뒤 2절 차례(화면 파일만이라 clasp 없음). 실패하거나 안 바뀌었으면 일지에 한 줄.
 
 ## 5. 끝
-- 준비 파일 `_셀프혁신_준비.json`을 다시 쓴다: `{ at:'yyyy-MM-dd HH:mm', items:[아직 답이 없는 것 + 오늘 새것], applied:[지난 30일 것 + 오늘 것], problem:'' 또는 한 줄 }` — 아무것도 없어도 꼭 쓴다(서버가 「PC 밤 작업이 돎」을 이 파일 시각으로 본다).
+- 준비 파일 `_셀프혁신_준비.json`을 다시 쓴다: `{ at:'yyyy-MM-dd HH:mm', items:[아직 답이 없는 것 + 오늘 새것], applied:[지난 30일 것 + 오늘 것], ledger:[오늘 넘긴 줄·다시 잰 줄만], problem:'' 또는 한 줄 }` — 아무것도 없어도 꼭 쓴다(서버가 「PC 밤 작업이 돎」을 이 파일 시각으로 본다).
 - 일지에 오늘 줄: 올린 것·새로 준비한 것·접은 것과 까닭·걸린 시간.
 - 만든 작업 폴더는 남긴다(가지가 [반영] 때 쓰임). 30일 넘은 `selfinnov-*` 작업 폴더·가지 가운데 반영·보류가 끝난 것만 `git worktree remove`.
 - 배포 잠금을 걸었으면 반드시 지웠는지 다시 본다.

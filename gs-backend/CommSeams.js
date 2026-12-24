@@ -45,6 +45,9 @@ function commSeamList_() {
       if (String(sv_briefLine_).indexOf('sv_loop_') === -1) return '아침 브리핑에 고리 멈춤 줄이 없음';
       if (SV_BEATS_.some(function (b) { return b.when === 'today' && !b.due; })) return '밤 일 셈에 끝날 시각이 없어 헛경보가 다시 남';
       var lp = sv_loop_(); if (!lp || !lp.stages || lp.stages.length !== 5) return '고리 단계 다섯을 못 잼';
+      if (lp.stages.some(function (s) { return typeof s.n !== 'number'; })) return '고리 단계가 지나간 수를 세지 않음(아무 일도 안 해도 정상으로 보이던 것 — 12-24)';
+      if (typeof si_night_ !== 'function' || t.indexOf('si_night_') === -1) return '밤 작업이 건너뛴 줄을 넘기는 길이 끊김';
+      if (typeof si_measured_ !== 'function' || String(si_sync_).indexOf('si_measured_') === -1) return '효과 확인이 다시 재지 않고 날짜만으로 찍힘';
       return '';
     } },
     // [2026-12-03 셀프개선 장부] 세무사님 「셀프개선 항목을 효율적으로 관리하는 방안을 강구하라」 — 밤 보고서 → 장부(시트) 맞추기 → 커밋 [개선#S-] 반영됨 → 대시보드·설정 카드·아침 브리핑·PC 세션 시작

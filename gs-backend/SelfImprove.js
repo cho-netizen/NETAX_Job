@@ -197,6 +197,87 @@ function si_seedRows_(rows, today) {
 }
 
 // ---- 밤 맞추기 — buildImprovementReport_가 보고서를 저장한 뒤 부른다 ----
+// [2026-12-24 RSI 고침] 세무사님 「일단 RSI문제만 권커푸배하고」 — 점검서 총괄관리자/_기록/재귀적자기개선_RSI_원인분석_점검서_20261224.html
+//  원인: 「효과 확인」이 반영 뒤 7일이라는 날짜만으로 찍혔다(다시 잰 숫자 0건). 이제 그 줄을 올린 출처가 이번 보고서에서 실제로 재졌을 때만, 전·후 값을 남기고 찍는다.
+function si_num_(text) { var m = /7일 (\d+)회|같은 꼴 (\d+)회|세무사님이 (\d+)번 고침|가운데값 ([\d.]+)초|\((\d+)번\)|수정 (\d+)건/.exec(String(text || '')); if (!m) return null; for (var i = 1; i < m.length; i++) if (m[i] !== undefined) return +m[i]; return null; }
+function si_shipWhy_(o, via) { var n = si_num_(o.text); return (via ? '고리 · ' : '') + (n == null ? '' : '반영 때 ' + n); }
+// 이 지문의 출처가 이번 보고서에서 재졌나(안 재졌으면 「안 보임」을 효과로 세지 않는다)
+function si_measured_(fp, rep) {
+  rep = rep || {}; fp = String(fp || '');
+  var has = function (x) { return !!x && !x.error && !x.skipped; };
+  if (/^err:/.test(fp)) return Array.isArray(rep.errors);
+  if (/^self:/.test(fp)) return has(rep.selfCheck) && Array.isArray(rep.selfCheck.fails);
+  if (/^paid:chat\|/.test(fp)) return has(rep.paid) && Array.isArray(rep.paid.repeats);
+  if (/^paid:/.test(fp)) return has(rep.gasify) && Array.isArray(rep.gasify.repeats);
+  if (/^perf:/.test(fp)) return has(rep.perf) && (+rep.perf.n || 0) > 0;
+  if (/^docreg:/.test(fp)) return has(rep.docRegression) && (+rep.docRegression.checked || 0) > 0;
+  if (/^corr:/.test(fp)) return Array.isArray(rep.corrections);
+  if (/^(cxrule|cxrev):/.test(fp)) return has(rep.cxAi);
+  if (/^(leadrule:|leadgap:|leadstall)/.test(fp)) return has(rep.aiLead);
+  if (/^gap:/.test(fp)) return Array.isArray(rep.gaps);
+  if (/^kakao:/.test(fp)) return Array.isArray(rep.kakaoErrors);
+  if (/^env:/.test(fp)) return !!rep.envWatchAt;
+  if (/^deploy:/.test(fp)) return has(rep.deployCheck);
+  if (/^audit:/.test(fp)) return rep.auditPending !== undefined;
+  if (/^knh:/.test(fp)) return rep.guideWorkCount !== undefined;
+  if (/^tpl:/.test(fp)) return has(rep.templates);
+  if (/^sv:/.test(fp)) return typeof sv_cands_ === 'function';
+  if (/^grp:(light-fallback|docrule|toji|ydk|vworld)/.test(fp)) return Array.isArray(rep.errors) && Array.isArray(rep.gaps);
+  if (/^grp:docreg/.test(fp)) return has(rep.docRegression) && (+rep.docRegression.checked || 0) > 0;
+  return false;
+}
+function si_effectWhy_(o, rep, today) {
+  var m = /반영 때 ([\d.]+)/.exec(String(o.why || '')), before = m ? +m[1] : si_num_(o.text), loop = /^고리/.test(o.why || '');
+  var after = /^perf:/.test(o.fp) ? rep.perf.median : (before == null ? '안 보임' : 0);
+  return (loop ? '고리 · ' : '') + '효과 잼: 반영 전 ' + (before == null ? '보임' : before) + ' → 반영 뒤 ' + after + ' (' + today + ')';
+}
+// 「끝까지 간 고침」으로 세는 줄 — 다시 잰 값이 적힌 것과 세무사님이 「잘 됨」 하신 건의만
+function si_proved_(o) { return o.status === '효과 확인' && (/효과 잼:/.test(o.why || '') || /^req:/.test(o.fp)); }
+// 고칠 일감 — 밤 작업이 고를 수 있는 줄만. 말씀 집계·고리 멈춤 알림(고칠 코드가 아님)과 다른 분 몫, 미뤄 둔 줄을 뺀다
+//  원인: 맨 위 세 줄만 넘겼고 그 자리를 말씀 집계(고칠 수 없는 줄)가 차지해 밤 작업이 22일 동안 할 일이 없었다.
+function si_skipMap_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('SELFIMP_SKIP') || '{}') || {}; } catch (e) { return {}; } }
+function si_work_(rows, today) {
+  var skip = si_skipMap_();
+  return rows.filter(function (o) { return SI_OPEN_[o.status] && o.who === 'Claude' && !/^sv:(word|loop):|^sv:hb:pc$/.test(o.fp) && !(skip[o.id] && skip[o.id] > today); })
+    .sort(function (a, b) { return (+a.pri - +b.pri) || ((b.status === '다시 생김') - (a.status === '다시 생김')) || ((+b.seen || 0) - (+a.seen || 0)) || (a.id < b.id ? -1 : 1); })
+    .slice(0, 10).map(function (o) { return { id: o.id, pri: +o.pri, status: o.status, src: o.src, text: String(o.text).slice(0, 140), why: String(o.why || '').slice(0, 80), days: si_days_(o.first, today), seen: +o.seen || 0 }; });
+}
+// 밤 작업이 준비 파일 ledger에 적은 처리 — 건너뛴 줄을 누구 몫으로 넘기고, 반영 7일 뒤 다시 잰 값을 받는다(sv_tick_이 부름)
+//  { sid, do:'세무사님'|'바깥'|'미룸'|'닫음'|'효과', why, before, after, up } — 건의·급함 1은 닫지 못하고, 효과는 전·후 숫자가 있어야 한다
+function si_night_(entries) {
+  entries = (entries || []).filter(function (e) { return e && /^S-\d+$/.test(String(e.sid || '')); }).slice(0, 30);
+  if (!entries.length) return { n: 0, refused: [] };
+  return withLock_(10000, function () {
+    var book = si_book_(), rows = si_read_(book.sh), today = si_today_(), skip = si_skipMap_(), n = 0, refused = [];
+    entries.forEach(function (e) {
+      var o = rows.filter(function (x) { return x.id === e.sid; })[0], why = String(e.why || '').replace(/\s+/g, ' ').trim().slice(0, 180), no = function (t) { refused.push(e.sid + ' ' + t); };
+      if (!o) return no('줄 없음');
+      if (e.do === '효과') {
+        var a = Number(e.before), b = Number(e.after);
+        if (o.status !== '반영됨') return no('반영됨이 아님');
+        if (e.before == null || e.after == null || e.before === '' || e.after === '' || isNaN(a) || isNaN(b)) return no('전·후 숫자 없음');
+        if (!o.shipped || si_days_(o.shipped, today) < SI_EFFECT_DAYS_) return no('반영 7일 전');
+        var better = e.up ? b > a : b < a, loop = /^고리/.test(o.why || '') ? '고리 · ' : '';
+        o.status = better ? '효과 확인' : '다시 생김'; o.changed = today; if (better) o.confirmed = today;
+        o.why = better ? loop + '효과 잼: 반영 전 ' + a + ' → 반영 뒤 ' + b + ' (' + today + ')' + (why ? ' ' + why : '') : '효과 없음 — 반영 전 ' + a + ' → 반영 뒤 ' + b + ' (' + today + ')';
+        n++; return;
+      }
+      if (!SI_OPEN_[o.status]) return no('열린 줄이 아님');
+      if (why.length < 8) return no('까닭 없음');
+      if (e.do === '세무사님' || e.do === '바깥') { o.who = e.do; o.why = '밤 작업: ' + why; o.changed = today; n++; }
+      else if (e.do === '미룸') { var d = new Date(today + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + 7); skip[o.id] = d.toISOString().slice(0, 10); o.why = '미룸(' + skip[o.id] + '까지): ' + why; n++; }
+      else if (e.do === '닫음') {
+        if (/^req:/.test(o.fp) || +o.pri === 1) return no('건의·급함 1은 밤 작업이 닫지 못함');
+        if ((+o.seen || 0) >= 3 && !/커밋|@\d|고침|고쳤/.test(why)) return no('되풀이된 줄 — 고친 커밋이 있어야 닫음');
+        o.status = '닫음'; o.why = '밤 작업: ' + why; o.changed = today; n++;
+      } else no('모르는 처리');
+    });
+    Object.keys(skip).forEach(function (k) { if (skip[k] <= today) delete skip[k]; });
+    var p = PropertiesService.getScriptProperties(); p.setProperty('SELFIMP_SKIP', JSON.stringify(skip));
+    if (n) { si_write_(book.sh, rows); var sum = si_summarize_(rows, today, book.url, []); try { p.setProperty('SELFIMP_SUM', JSON.stringify(sum)); si_writeTop_(sum); } catch (x) {} }
+    return { n: n, refused: refused };
+  });
+}
 function si_sync_(rep, opt) {
   opt = opt || {};
   var today = opt.today || si_today_(), book = opt.book || si_book_();
@@ -214,7 +295,9 @@ function si_sync_(rep, opt) {
         first: /^\d{4}-\d{2}-\d{2}$/.test(c.first || '') && c.first < today ? c.first : today, last: today, seen: 1, req: c.req || '', commit: '', shipped: c.reqStatus === '반영됨' ? today : '', confirmed: '', changed: today };
       rows.push(o); byFp[c.fp] = o; newIds.push(o.id); return;
     }
-    if (o.last !== today) { o.seen = (+o.seen || 0) + 1; o.last = today; }
+    // 반영 전에 난 오류가 7일 묶음에 남아 있을 뿐이면 「또 봄」으로 세지 않는다(마지막 본 날이 반영 뒤로 밀려 효과를 영영 못 재던 것 — 12-24)
+    var oldOnly = o.status === '반영됨' && c.seenAt && o.shipped && c.seenAt <= o.shipped;
+    if (!oldOnly && o.last !== today) { o.seen = (+o.seen || 0) + 1; o.last = today; }
     o.text = c.text; if (!o.effect) o.effect = c.effect;
     if (c.pri < (+o.pri || 3)) o.pri = c.pri; // 급함은 올라가기만(세무사님이 낮추신 것은 그대로 두려고 내리지 않음)
     if (c.req) {
@@ -318,9 +401,9 @@ function si_sync_(rep, opt) {
   rows.forEach(function (o) {
     if (seenFp[o.fp]) return;
     if (/^req:/.test(o.fp)) { if (o.status !== '닫음' && o.status !== '넘김' && o.status !== '효과 확인' && rep && rep.requestsOk) { set(o, '효과 확인'); o.confirmed = today; } return; } // 요청이 열린 것·확인 대기 어디에도 없음 = 세무사님 「잘 됨 — 끝」
-    // 손으로 올린 줄(GAS화 씨앗)은 밤 셈으로 바꾸지 않음 — [2026-12-22 고리 고침] 다만 반영 뒤 7일이면 「효과 확인」(닫는 길이 막혀 「반영됨」에 머물던 것)
-    if (/^man:/.test(o.fp)) { if (o.status === '반영됨' && o.shipped && si_days_(o.shipped, today) >= SI_EFFECT_DAYS_) { set(o, '효과 확인'); o.confirmed = today; } return; }
-    if (o.status === '반영됨' && o.shipped && si_days_(o.shipped, today) >= SI_EFFECT_DAYS_ && si_days_(o.last, o.shipped) >= 0) { set(o, '효과 확인'); o.confirmed = today; return; }
+    // 손으로 올린 줄(GAS화 씨앗)은 다시 잴 출처가 없다 — 날짜만으로 「효과 확인」을 찍지 않고 못 쟀다고 적는다(밤 작업이 ledger 「효과」로 숫자를 주면 그때)
+    if (/^man:/.test(o.fp)) { if (o.status === '반영됨' && o.shipped && si_days_(o.shipped, today) >= SI_EFFECT_DAYS_ && !/효과 못 잼/.test(o.why || '')) o.why = (o.why ? o.why + ' · ' : '') + '효과 못 잼 — 다시 잴 잣대 없음'; return; }
+    if (o.status === '반영됨' && o.shipped && si_days_(o.shipped, today) >= SI_EFFECT_DAYS_) { if (si_measured_(o.fp, rep)) { set(o, '효과 확인', si_effectWhy_(o, rep, today)); o.confirmed = today; } return; }
     if ((o.status === '새로' || o.status === '다시 생김') && si_days_(o.last, today) >= SI_HIDE_DAYS_) set(o, '안 보임', '고친 기록 없이 ' + SI_HIDE_DAYS_ + '일 안 보임');
   });
   // 줄 차례: 열린 것(급함·다시 생김 먼저) → 반영됨 → 그 밖, 같은 묶음 안은 번호 순
@@ -343,11 +426,16 @@ function si_summarize_(rows, today, url, newIds) {
   var open = rows.filter(function (o) { return SI_OPEN_[o.status]; });
   var urgent = open.filter(function (o) { return +o.pri === 1; });
   var oldest = open.reduce(function (m, o) { return Math.max(m, si_days_(o.first, today)); }, 0);
-  var month = String(today).slice(0, 7), okMonth = rows.filter(function (o) { return o.status === '효과 확인' && String(o.confirmed).slice(0, 7) === month; }).length;
+  var month = String(today).slice(0, 7), proved = rows.filter(function (o) { return si_proved_(o) && String(o.confirmed).slice(0, 7) === month; }), okMonth = proved.length;
+  // 사람 손 없이 고리로 끝까지 간 것 — 이 번호가 하나도 없으면 「고리가 돈다」고 말하지 않는다(턴 끝 검문이 봄)
+  var loops = rows.filter(function (o) { return si_proved_(o) && /^고리/.test(o.why || ''); }).sort(function (a, b) { return a.confirmed < b.confirmed ? 1 : -1; });
+  var loopMonth = loops.filter(function (o) { return String(o.confirmed).slice(0, 7) === month; }).length;
+  var effectN = rows.filter(function (o) { return si_proved_(o) && si_days_(o.confirmed, today) <= 7; }).length;
+  var effectDue = rows.filter(function (o) { return o.status === '반영됨' && !/^(man|req):/.test(o.fp) && o.shipped && si_days_(o.shipped, today) > SI_EFFECT_DAYS_ + 3; }).length;
   var top = open.filter(function (o) { return o.who === 'Claude'; }).slice(0, 3).map(function (o) { return { id: o.id, pri: +o.pri, status: o.status, src: o.src, text: String(o.text).slice(0, 120), days: si_days_(o.first, today) }; });
   var rt = null; try { var rlg = typeof commRoutineLog_ === 'function' ? commRoutineLog_() : null, rl = rlg && rlg.last; if (rlg && rlg.off) rt = { off: rlg.off }; else if (rl && rl.date) rt = { date: String(rl.date).slice(0, 10), weeks: Math.floor(si_days_(rl.date, today) / 7) }; } catch (e) {}
   // [2026-12-22 고리 고침] 고리 한 바퀴 점검(SelfInnov.js sv_loop_)용 — 반영 뒤 21일 넘게 「반영됨」에 머문 줄·마지막 효과 확인 날
-  var stuckShip = rows.filter(function (o) { return o.status === '반영됨' && o.shipped && si_days_(o.shipped, today) > 21; }).length;
+  var stuckShip = rows.filter(function (o) { return o.status === '반영됨' && !/^man:/.test(o.fp) && o.shipped && si_days_(o.shipped, today) > 21; }).length;
   var lastConfirm = rows.reduce(function (m, o) { return o.confirmed && o.confirmed > m ? o.confirmed : m; }, '');
   // [2026-12-23 조치 흐름] 고칠 것(누가 Claude·바깥)이 정해진 날 안에 움직이지 않으면 「기한 넘김」 — 급함 1은 3일, 2는 7일, 그 밖은 14일(처음 본 날 또는 다시 생긴 날부터)
   var due = function (o) { return +o.pri === 1 ? SI_URGENT_DAYS_ : +o.pri === 2 ? 7 : 14; };
@@ -355,13 +443,14 @@ function si_summarize_(rows, today, url, newIds) {
   var mine = open.filter(function (o) { return o.who === '세무사님'; }).length;
   var newUrgent = rows.filter(function (o) { return (newIds || []).indexOf(o.id) !== -1 && +o.pri === 1; }).map(function (o) { return o.id + ' ' + String(o.text).slice(0, 60); });
   return { at: Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm'), url: url || '', count: cnt, open: open.length, urgent: urgent.length, again: cnt['다시 생김'] || 0,
-    oldest: oldest, okMonth: okMonth, top: top, routine: rt, newUrgent: newUrgent, total: rows.length, stuckShip: stuckShip, lastConfirm: lastConfirm, overdue: overdue, mine: mine };
+    oldest: oldest, okMonth: okMonth, top: top, routine: rt, newUrgent: newUrgent, total: rows.length, stuckShip: stuckShip, lastConfirm: lastConfirm, overdue: overdue, mine: mine,
+    work: si_work_(rows, today), loopMonth: loopMonth, loopLast: loops.slice(0, 3).map(function (o) { return o.id; }), effectN: effectN, effectDue: effectDue };
 }
 function si_summary_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('SELFIMP_SUM') || 'null'); } catch (e) { return null; } }
 // PC Claude 세션 시작용 — _AI대화기록/_셀프개선_요약.json(훅이 읽어 「장부 위 3줄」로 붙임, 고객 이름은 보고서가 이미 가림)
 function si_writeTop_(sum) {
   var folder = ai_convFolder_(), name = '_셀프개선_요약.json', it = folder.getFilesByName(name);
-  var body = JSON.stringify({ at: sum.at, url: sum.url, open: sum.open, urgent: sum.urgent, again: sum.again, oldest: sum.oldest, top: sum.top, routine: sum.routine });
+  var body = JSON.stringify({ at: sum.at, url: sum.url, open: sum.open, urgent: sum.urgent, again: sum.again, oldest: sum.oldest, top: sum.top, routine: sum.routine, work: sum.work, loopMonth: sum.loopMonth, loopLast: sum.loopLast });
   if (it.hasNext()) it.next().setContent(body); else folder.createFile(name, body, 'application/json');
 }
 // ㉥ 긴급 건의가 3일 넘게 「새로」면 하루 한 번 텔레그램
@@ -384,20 +473,21 @@ function si_markShipped_(fresh) {
     if (!ids[o.id] && !hitSha) return;
     if (o.status === '닫음' || o.status === '넘김' || o.status === '효과 확인' || o.status === '반영됨') return; // [2026.12.23 B5] 이미 반영됨이면 반영 날짜를 다시 안 찍음(효과 확인 날이 밀리지 않게)
     if (ids[o.id]) o.commit = String(ids[o.id]).slice(0, 7);
-    o.status = '반영됨'; o.shipped = today; o.changed = today; o.why = ''; n++;
+    o.why = si_shipWhy_(o); o.status = '반영됨'; o.shipped = today; o.changed = today; n++;
   });
   if (n) { si_write_(book.sh, rows); try { PropertiesService.getScriptProperties().setProperty('SELFIMP_SUM', JSON.stringify(si_summarize_(rows, today, book.url, []))); } catch (e) {} }
   return n;
 }
 // [2026-12-22 고리 고침] 장부 번호로 바로 「반영됨」 — 셀프혁신 밤 작업이 올린 고침(준비 파일 sid)을 커밋 제목을 거치지 않고도 장부가 알게
-function si_markIds_(ids, sha) {
+function si_markIds_(ids, sha, via) {
   ids = (ids || []).map(function (x) { return String(x || '').trim(); }).filter(function (x) { return /^S-\d+$/.test(x); });
   if (!ids.length) return 0;
   return withLock_(10000, function () {
     var book = si_book_(), rows = si_read_(book.sh), today = si_today_(), n = 0;
     rows.forEach(function (o) {
-      if (ids.indexOf(o.id) === -1 || o.status === '닫음' || o.status === '넘김' || o.status === '효과 확인' || o.status === '반영됨') return;
-      o.status = '반영됨'; o.shipped = today; o.changed = today; o.why = ''; if (sha) o.commit = String(sha).slice(0, 7); n++;
+      if (ids.indexOf(o.id) === -1 || o.status === '닫음' || o.status === '넘김' || o.status === '효과 확인') return;
+      if (o.status === '반영됨') { if (via && !/^고리/.test(o.why || '')) { o.why = '고리 · ' + (o.why || ''); n++; } return; } // 배포 기록이 먼저 바꾼 줄 — 고리로 올렸다는 표시만
+      o.why = si_shipWhy_(o, via); o.status = '반영됨'; o.shipped = today; o.changed = today; if (sha) o.commit = String(sha).slice(0, 7); n++;
     });
     if (n) { si_write_(book.sh, rows); try { PropertiesService.getScriptProperties().setProperty('SELFIMP_SUM', JSON.stringify(si_summarize_(rows, today, book.url, []))); } catch (e) {} }
     return n;
@@ -423,7 +513,7 @@ function si_set_(body) {
     if (closeNoFix && (+o.seen || 0) >= 3) return { ok: false, error: id + '는 ' + o.seen + '번 되풀이된 줄이라 「결함 아님」만으로 닫지 않습니다 — 고친 커밋(또는 바깥 원인·세무사님 몫)을 까닭에 적어 주세요' };
     o.status = st; o.changed = today; o.why = why || (st === '새로' ? '다시 엶(' + today + ')' : o.why);
     if (st === '반영됨') o.shipped = o.shipped || today;
-    if (st === '효과 확인') o.confirmed = today;
+    if (st === '효과 확인') { o.confirmed = today; if (!/효과 잼:/.test(o.why || '')) o.why = '화면에서 누름(잰 값 없음)' + (o.why ? ' · ' + o.why : ''); }
     si_write_(book.sh, rows);
     var sum = si_summarize_(rows, today, book.url, []);
     try { PropertiesService.getScriptProperties().setProperty('SELFIMP_SUM', JSON.stringify(sum)); si_writeTop_(sum); } catch (e) {}
