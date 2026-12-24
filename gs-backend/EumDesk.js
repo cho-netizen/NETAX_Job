@@ -203,7 +203,7 @@ function eumAdmFin_(b) {
 }
 
 // ── 방문 일정 제안 ─────────────────────────────────────
-function eumVisitPub_(v) { return { id: v.id, state: v.state, exp: Number(v.exp || 0), slots: (v.slots || []).map(function (s) { return { d: s.d, t: s.t }; }), pick: v.pick === undefined ? -1 : Number(v.pick), note: v.note || '' }; }
+function eumVisitPub_(v) { return { id: v.id, state: v.state, exp: Number(v.exp || 0), slots: (v.slots || []).map(function (s) { return { d: s.d, t: s.t }; }), pick: v.pick === undefined ? -1 : Number(v.pick), note: v.note || '', mode: v.mode || '', meet: v.state === '확정' ? v.meet || '' : '' }; }
 // 앞으로 열흘(평일)의 빈 시간 — 달력은 한 번만 읽는다
 function eumAdmSlots_(b) {
   var cal = CalendarApp.getCalendarById(BOOKING_CALENDAR_ID), H = 3600000, days = [], from = eumNow_() + 24 * H, cur = new Date(eumDayKey_(from) + 'T00:00:00+09:00').getTime(), lim = Math.max(5, Math.min(20, Number(b.days) || 10));
@@ -214,6 +214,26 @@ function eumAdmSlots_(b) {
   }) };
 }
 function eumEvDel_(id) { try { var ev = id && CalendarApp.getCalendarById(BOOKING_CALENDAR_ID).getEventById(String(id)); if (ev) ev.deleteEvent(); return true; } catch (e) { return false; } }
+// [2026-12-24] 화상 상담 — 이미 있는 달력 일정에 구글 미트 방을 붙이고 참여 주소를 돌려준다. 일정을 지우면 방도 없어진다. 못 만들면 빈 글('')
+function eumMeetMake_(evId) {
+  try {
+    var id = String(evId || '').replace(/@google\.com$/, ''); if (!id) return '';
+    var r = Calendar.Events.patch({ conferenceData: { createRequest: { requestId: Utilities.getUuid(), conferenceSolutionKey: { type: 'hangoutsMeet' } } } }, BOOKING_CALENDAR_ID, id, { conferenceDataVersion: 1 });
+    for (var i = 0; i < 3 && !(r && r.hangoutLink); i++) { Utilities.sleep(700); r = Calendar.Events.get(BOOKING_CALENDAR_ID, id); } // 구글이 방을 조금 뒤에 만들어 줄 때
+    var u = String(r && r.hangoutLink || ''); return /^https:\/\/meet\.google\.com\/[a-z0-9-]+$/i.test(u) ? u : '';
+  } catch (e) { try { console.error('화상 상담 주소: ' + (e && e.message || e)); } catch (e2) {} return ''; }
+}
+// 화상 주소를 못 만든 채 확정된 일정 — 「화상 주소 만들기」 단추. 만들면 방에 글로도 보낸다
+function eumAdmMeetUrl_(b) {
+  var pid = String(b.pid || ''), x = eumRoom_(pid); if (!x) return { success: false, error: '그 대화방을 찾지 못했습니다.' };
+  var v = eumRoomMemo_(x.room).visit, s = v && v.state === '확정' && v.mode === 'video' ? v.slots[v.pick] : null;
+  if (!s) return { success: false, error: '확정한 화상 상담이 없습니다.' };
+  if (v.meet) return { success: true, meet: v.meet, already: 1 };
+  var u = eumMeetMake_(s.ev); if (!u) return { success: false, error: '구글이 화상 상담 방을 만들어 주지 않았습니다. 달력에서 그 일정을 열어 「Google Meet 화상 회의 추가」를 누르시거나 잠시 뒤 다시 눌러 주세요.' };
+  eumMemoSet_(pid, function (m) { if (m.visit && m.visit.id === v.id) m.visit.meet = u; });
+  var rp; try { rp = eumAdmReply_({ pid: pid, text: '화상 상담 주소입니다. ' + eumDayLabel_(s.d, s.t) + '에 아래 주소로 들어오시면 됩니다.\n' + u }); } catch (e) { rp = { success: false, error: String(e && e.message || e) }; }
+  return { success: true, meet: u, sent: !!rp.success, sendError: rp.success ? '' : rp.error };
+}
 function eumAdmPropose_(b) {
   var pid = String(b.pid || ''), x = eumRoom_(pid); if (!x) return { success: false, error: '그 대화방을 찾지 못했습니다.' };
   var a = eumRoomMemo_(x.room).ask, name = String(x.room.이름 || '');
@@ -223,22 +243,22 @@ function eumAdmPropose_(b) {
   for (var i = 0; i < slots.length; i++) { if (!/^\d{4}-\d{2}-\d{2}$/.test(slots[i].d) || !/^\d{2}:\d{2}$/.test(slots[i].t)) return { success: false, error: '시간을 다시 골라 주세요.' }; var se = booking_validateSlot_(slots[i].d, slots[i].t); if (se) return { success: false, error: eumDayLabel_(slots[i].d, slots[i].t) + ' — ' + se }; }
   slots.sort(function (p, q) { return (p.d + p.t).localeCompare(q.d + q.t); });
   eumVisitFree_(pid, '새 제안'); // 앞서 보낸 제안이 살아 있으면 붙잡은 시간을 먼저 푼다
-  var vid = eumId_('v'), made = [];
+  var vid = eumId_('v'), made = [], video = b.mode === 'video'; // 방문인지 화상인지는 세무사님이 정하신다
   var held = withLockStrict_(15000, function () { // 공개 예약 접수와 같은 잠금 — 같은 시간 이중 예약 막기
     var cal = CalendarApp.getCalendarById(BOOKING_CALENDAR_ID);
     for (var j = 0; j < slots.length; j++) {
       var s = new Date(slots[j].d + 'T' + slots[j].t + ':00+09:00'), e = new Date(s.getTime() + BOOKING_CONSULT_DURATION_MIN * 60000);
       if (booking_isSlotBusy_(cal, s, e)) { made.forEach(function (k) { eumEvDel_(k.ev); }); return eumDayLabel_(slots[j].d, slots[j].t); }
-      var ev = cal.createEvent('[일정 제안] ' + name, s, e, { description: '이음챗에서 제안한 방문 시간 — 고객이 고르면 확정, ' + EUM_VISIT_HOLD_H_ + '시간 지나면 저절로 풀림' }); ev.setColor(BOOKING_COLOR_PENDING);
+      var ev = cal.createEvent('[일정 제안] ' + name, s, e, { description: '이음챗에서 제안한 ' + (video ? '화상 상담' : '방문') + ' 시간 — 고객이 고르면 확정, ' + EUM_VISIT_HOLD_H_ + '시간 지나면 저절로 풀림' }); ev.setColor(BOOKING_COLOR_PENDING);
       made.push({ d: slots[j].d, t: slots[j].t, ev: ev.getId() });
     }
     return '';
   });
   if (held) return { success: false, error: held + ' 시간에 방금 다른 일정이 들어왔습니다. 다시 골라 주세요.' };
-  var text = String(b.text || '').trim() || '방문하실 수 있는 시간을 골라 주십시오.';
+  var text = String(b.text || '').trim() || (video ? '화상으로 상담하실 수 있는 시간을 골라 주십시오.' : '방문하실 수 있는 시간을 골라 주십시오.');
   var rp; try { rp = eumAdmReply_({ pid: pid, text: text, via: 'visit:' + vid }); } catch (e2) { rp = { success: false, error: String(e2 && e2.message || e2) }; }
   if (!rp.success) { made.forEach(function (k) { eumEvDel_(k.ev); }); return rp; }
-  eumMemoSet_(pid, function (m) { m.visit = { id: vid, at: eumNow_(), exp: eumNow_() + EUM_VISIT_HOLD_H_ * 3600000, state: '고르는 중', slots: made }; });
+  eumMemoSet_(pid, function (m) { m.visit = { id: vid, at: eumNow_(), exp: eumNow_() + EUM_VISIT_HOLD_H_ * 3600000, state: '고르는 중', mode: video ? 'video' : '', slots: made }; });
   return { success: true, id: vid, slots: slots };
 }
 // 붙잡은 시간 풀기 — keep: 남길 번호. 상태가 「고르는 중」일 때만
@@ -250,7 +270,7 @@ function eumVisitFree_(pid, why) {
 function eumVisitSweep_(rooms) { // 1분 틱 — 방 줄은 이미 읽은 것을 받는다
   var now = eumNow_(), n = 0;
   rooms.forEach(function (r) { var v = eumRoomMemo_(r).visit; if (!v || v.state !== '고르는 중' || now < Number(v.exp)) return;
-    try { if (eumVisitFree_(r.pid, '때 지남')) { n++; eumTgSend_(r, [], '⌛ ' + r.이름 + ' 님 — 방문 시간 제안이 풀렸습니다', EUM_VISIT_HOLD_H_ + '시간 동안 고르지 않으셔서 붙잡아 둔 시간을 풀었습니다.', { merge: false }); } } catch (e) { try { console.error('방문 제안 풀기: ' + (e && e.message || e)); } catch (e2) {} } });
+    try { if (eumVisitFree_(r.pid, '때 지남')) { n++; eumTgSend_(r, [], '⌛ ' + r.이름 + ' 님 — ' + (v.mode === 'video' ? '화상 상담' : '방문') + ' 시간 제안이 풀렸습니다', EUM_VISIT_HOLD_H_ + '시간 동안 고르지 않으셔서 붙잡아 둔 시간을 풀었습니다.', { merge: false }); } } catch (e) { try { console.error('방문 제안 풀기: ' + (e && e.message || e)); } catch (e2) {} } });
   return n;
 }
 // 고객이 고름(eum_visit_pick) — vid, i(고른 번호) 또는 other(다른 시간이 필요합니다)
@@ -260,10 +280,10 @@ function eumVisitPick_(au, b) {
   if (!v0 || v0.id !== vid) return { ok: false, message: '지난 제안입니다. 새로 보내 드린 시간에서 골라 주세요.', visit: v0 ? eumVisitPub_(v0) : undefined };
   if (v0.state === '고르는 중' && eumNow_() >= Number(v0.exp)) { eumVisitFree_(au.pid, '때 지남'); v0.state = '때 지남'; }
   if (v0.state !== '고르는 중') return { ok: false, message: v0.state === '확정' ? '이미 시간을 고르셨습니다.' : '고르실 수 있는 때가 지났습니다. 원하시는 시간을 글로 남겨 주시면 다시 안내드리겠습니다.', visit: eumVisitPub_(v0) };
-  var name = String(rr.room.이름 || ''), phone = eumPhoneFmt_(eumRoomCur_(rr.room)), txt = '';
+  var name = String(rr.room.이름 || ''), phone = eumPhoneFmt_(eumRoomCur_(rr.room)), txt = '', video = v0.mode === 'video', head = video ? '[화상 상담 일정] ' : '[방문 일정] ';
   if (b.other !== undefined) {
     var want = eumAskClip_(b.other, 200); eumVisitFree_(au.pid, '다른 시간');
-    txt = '[방문 일정] 다른 시간이 필요합니다' + (want ? ' — ' + want : '');
+    txt = head + '다른 시간이 필요합니다' + (want ? ' — ' + want : '');
     eumVisitSay_(au.pid, txt); eumTgSend_(rr.room, [], '📅 ' + name + ' 님 — 다른 시간이 필요합니다', want || '(적으신 말 없음)', { merge: false });
     return { ok: true, visit: eumVisitPub_(eumRoomMemo_(eumRoom_(au.pid).room).visit) };
   }
@@ -271,11 +291,15 @@ function eumVisitPick_(au, b) {
   var r = eumMemoSet_(au.pid, function (m) { var v = m.visit; if (!v || v.id !== vid || v.state !== '고르는 중') return null; v.state = '확정'; v.pick = i; if (m.ask && m.ask.state !== '끝') { m.ask.date = v.slots[i].d; m.ask.time = v.slots[i].t; } return v; });
   if (!r.ret) return { ok: false, message: '이미 처리된 제안입니다.' };
   var s = r.ret.slots[i]; r.ret.slots.forEach(function (q, k) { if (k !== i) eumEvDel_(q.ev); });
-  try { var ev = CalendarApp.getCalendarById(BOOKING_CALENDAR_ID).getEventById(s.ev); if (ev) { ev.setTitle(name); ev.setDescription('연락처: ' + phone + '\n출처: 이음챗 방문 일정 제안 — 고객이 고름'); ev.setColor(BOOKING_COLOR_CONFIRMED); try { ev.addPopupReminder(10); } catch (e) {} } } catch (e) { try { console.error('방문 확정 달력: ' + (e && e.message || e)); } catch (e2) {} }
+  try { var ev = CalendarApp.getCalendarById(BOOKING_CALENDAR_ID).getEventById(s.ev); if (ev) { ev.setTitle(name); ev.setDescription('연락처: ' + phone + '\n출처: 이음챗 ' + (video ? '화상 상담' : '방문') + ' 일정 제안 — 고객이 고름'); ev.setColor(BOOKING_COLOR_CONFIRMED); try { ev.addPopupReminder(10); } catch (e) {} } } catch (e) { try { console.error('방문 확정 달력: ' + (e && e.message || e)); } catch (e2) {} }
+  // 화상이면 그 일정에 미트 방을 붙인다 — 못 만들어도 확정은 그대로 두고 세무사님께 알린다
+  var meet = video ? eumMeetMake_(s.ev) : '';
+  if (meet) { r.ret.meet = meet; eumMemoSet_(au.pid, function (m) { if (m.visit && m.visit.id === vid) m.visit.meet = meet; }); }
   var a = r.memo.ask, live = a && a.state !== '끝', row = live ? eumBookSet_(au.pid, a, { 7: s.d, 8: s.t, 12: s.ev }) : 0;
-  if (!row) { row = eumBookAdd_({ name: name, phone: phone, type: '이음챗', situation: '이음챗 방문 일정 제안에서 고름', date: s.d, time: s.t, source: '이음챗', status: '신청', ev: s.ev, pid: au.pid, mode: '제안', field: a && a.field || '' }); }
-  booking_finalizeApproval(row, '', phone, s.d, s.t); // 상태 「확정」·확정 문자·세무사님 [확정] 알림 — 지금 승인 길 그대로(달력 색은 위에서 이미)
-  eumVisitSay_(au.pid, '[방문 일정] ' + eumDayLabel_(s.d, s.t) + '로 하겠습니다.');
+  if (!row) { row = eumBookAdd_({ name: name, phone: phone, type: '이음챗', situation: '이음챗 ' + (video ? '화상 상담' : '방문') + ' 일정 제안에서 고름', date: s.d, time: s.t, source: '이음챗', status: '신청', ev: s.ev, pid: au.pid, mode: '제안', field: a && a.field || '' }); }
+  booking_finalizeApproval(row, '', phone, s.d, s.t, video ? { meet: meet } : null); // 상태 「확정」·확정 문자·세무사님 [확정] 알림 — 지금 승인 길 그대로(달력 색은 위에서 이미)
+  eumVisitSay_(au.pid, head + eumDayLabel_(s.d, s.t) + '로 하겠습니다.');
+  if (video && !meet) eumTgSend_(rr.room, [], '⚠ ' + name + ' 님 — 화상 상담 주소를 만들지 못했습니다', eumDayLabel_(s.d, s.t) + ' 확정은 되었습니다. 이음챗 그 방의 「화상 주소 만들기」를 눌러 주세요.', { merge: false });
   return { ok: true, visit: eumVisitPub_(r.ret) };
 }
 function eumVisitSay_(pid, text) { // 고객이 누른 것을 고객 글 한 줄로 방에 남김
@@ -292,7 +316,7 @@ function eumAdmMeet_(b) {
   var a = eumRoomMemo_(x.room).ask; if (!a || a.state === '끝') return { success: false, error: '처리할 의뢰가 없습니다.' };
   var sh = eumBookSheet_(), row = eumBookRow_(sh, pid, a.row), phone = eumPhoneFmt_(eumRoomCur_(x.room)), text = String(b.text || '').trim();
   if (act === 'ok') {
-    if (a.mode !== 'meet' || !a.date) return { success: false, error: '방문을 먼저 청한 의뢰가 아닙니다. 「방문 일정 제안」으로 시간을 보내세요.' };
+    if (a.mode !== 'meet' || !a.date) return { success: false, error: '방문을 먼저 청한 의뢰가 아닙니다. 「상담 일정 제안」으로 시간을 보내세요.' };
     if (!a.paidAt) return { success: false, unpaid: 1, error: '예약 방문은 착수금 입금을 확인한 뒤에 확정합니다.' };
     if (!row) return { success: false, error: '예약 시트에서 이 의뢰의 줄을 찾지 못했습니다.' };
     if (String(sh.getRange(row, 10).getValue()) === '확정') return { success: false, error: '이미 확정한 방문입니다.' };
@@ -472,6 +496,7 @@ function eumDeskOp_(op, b) {
   if (op === 'deskReceiptFill') return eumAdmReceiptFill_(b);
   if (op === 'deskSlots') return eumAdmSlots_(b);
   if (op === 'deskPropose') return eumAdmPropose_(b);
+  if (op === 'deskMeetUrl') return eumAdmMeetUrl_(b);
   if (op === 'deskUnpropose') { var n = eumVisitFree_(String(b.pid || ''), '거둠'); return { success: true, freed: n }; }
   if (op === 'deskMeet') return eumAdmMeet_(b);
   if (op === 'deskGuard') return eumAdmGuard_(b);

@@ -777,7 +777,10 @@
     };
     callGas(id ? 'sf_cal_update' : 'sf_cal_add', Object.assign({ _bg: 1 }, body)).then(function(res){
       if (!res || res.error){ back((res && res.error) || '일정을 저장하지 못했습니다.'); return; }
-      toast(id ? '일정을 고쳤습니다.' : '일정을 넣었습니다.'); dashCalSync_(seq);
+      // [2026-12-24] 보이는 기간(보통 이레) 밖의 날짜면 다시 읽을 때 방금 넣은 줄이 사라져 「안 들어간 것」처럼 보였다 — 그 날짜까지 기간을 늘리고 날짜를 알린다
+      var need = Math.round((new Date(body.date + 'T00:00:00') - new Date(dashYmd_(new Date()) + 'T00:00:00')) / 86400000), rg = document.getElementById('dashCalRangeAfter');
+      if (need > dashStepVal_('dashCalRangeAfter')) rg.value = Math.min(99, need);
+      toast(Number(body.date.slice(5, 7)) + '월 ' + Number(body.date.slice(8, 10)) + '일 일정을 ' + (id ? '고쳤습니다.' : '넣었습니다.') + (need > 99 ? ' 이 표에는 99일 뒤까지만 보입니다.' : need < 0 ? ' 지난 날짜라 이 표에는 안 보입니다.' : '')); dashCalSync_(seq);
     }).catch(function(){ back('일정을 저장하지 못했습니다 — 다시 눌러 주세요.'); });
   });
   document.getElementById('dashEvDel').addEventListener('click', function(){

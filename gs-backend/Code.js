@@ -2011,6 +2011,7 @@ function dispatchClientAction0_(body) {
   const HPOST_ACTIONS_ = ['hpost_list', 'hpost_get', 'hpost_save', 'hpost_check', 'hpost_publish', 'hpost_unpublish', 'hpost_live', 'hpost_out_save', 'hpost_out_write', 'hpost_out_mark', 'hpost_key'];
   if (HPOST_ACTIONS_.indexOf(body.action) !== -1) return jsonResponse(hpost_(body));
   // [2026-12-24] 바로가기(Shortcuts.js)
+  if (body.action === 'gl_status' || body.action === 'gl_preview' || body.action === 'gl_set') return jsonResponse(gl_(body)); // [2026-12-24] 구글 잇기(GoogleLink.js)
   if (body.action === 'sc_list' || body.action === 'sc_save' || body.action === 'sc_use') return jsonResponse(sc_(body));
   // [2026.11.12] 건전세정 사례 모음(TaxGap.js) — 요청 R2611040743, 계획서 "모두 권장대로"
   if (body.action === 'tax_gap_list') return jsonResponse(taxGapList_());
@@ -6647,9 +6648,17 @@ function toolMarkEmailRead(threadId) {
 function toolLookupGoogleTasks(includeCompleted, taskListId) {
   try {
     const listId = taskListId || '@default';
-    const optionalArgs = { showCompleted: !!includeCompleted, showHidden: !!includeCompleted, maxResults: 50 };
-    const result = Tasks.Tasks.list(listId, optionalArgs);
-    const items = (result.items || []).map(function (t) {
+    // [2026-12-24] 50개만 받고 나머지를 말없이 버리던 것 — 끝까지 넘겨 받는다(열 쪽 = 1,000개까지)
+    let raw = [], page = '';
+    for (let i = 0; i < 10; i++) {
+      const optionalArgs = { showCompleted: !!includeCompleted, showHidden: !!includeCompleted, maxResults: 100 };
+      if (page) optionalArgs.pageToken = page;
+      const result = Tasks.Tasks.list(listId, optionalArgs);
+      raw = raw.concat(result.items || []);
+      page = result.nextPageToken || '';
+      if (!page) break;
+    }
+    const items = raw.map(function (t) {
       return {
         id: t.id,
         제목: t.title,
@@ -6664,6 +6673,11 @@ function toolLookupGoogleTasks(includeCompleted, taskListId) {
   }
 }
 
+// [2026-12-24] 구글 할 일의 마감일은 「날짜만」 본다 — 한국 0시를 세계 표준시로 바꾸면 전날이 되어 하루 앞당겨 적혔다. 그 날짜의 세계 표준시 0시로 적는다.
+function gtaskDue_(ymd) {
+  const s = String(ymd || '').trim().slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(new Date(s + 'T00:00:00Z').getTime()) ? s + 'T00:00:00.000Z' : null;
+}
 function toolAddGoogleTask(title, notes, dueDate, taskListId) {
   if (!title || !String(title).trim()) return { error: '할일 제목이 없습니다.' };
   try {
@@ -6671,8 +6685,8 @@ function toolAddGoogleTask(title, notes, dueDate, taskListId) {
     const task = { title: String(title).trim() };
     if (notes) task.notes = String(notes);
     if (dueDate) {
-      const d = new Date(dueDate + 'T00:00:00');
-      if (!isNaN(d.getTime())) task.due = d.toISOString();
+      const due = gtaskDue_(dueDate);
+      if (due) task.due = due;
     }
     const created = Tasks.Tasks.insert(task, listId);
     return { success: true, id: created.id, 제목: created.title, 마감일: created.due || '' };
@@ -6695,12 +6709,7 @@ function toolUpdateGoogleTask(taskId, updates, taskListId) {
     if (updates.title !== undefined) patch.title = String(updates.title).trim();
     if (updates.notes !== undefined) patch.notes = String(updates.notes || '');
     if (updates.dueDate !== undefined) {
-      if (updates.dueDate) {
-        const d = new Date(updates.dueDate + 'T00:00:00');
-        patch.due = isNaN(d.getTime()) ? null : d.toISOString();
-      } else {
-        patch.due = null;
-      }
+      patch.due = updates.dueDate ? gtaskDue_(updates.dueDate) : null;
     }
     if (updates.completed !== undefined) patch.status = updates.completed ? 'completed' : 'needsAction';
     const updated = Tasks.Tasks.patch(patch, listId, taskId);
@@ -12180,7 +12189,8 @@ function booking_nightlyLinkReview_() { return booking_linkReview({ write: true 
 // ===== 신청 승인 (공통 처리 로직) =====
 // [2026-12-24] 오시는 길 — 전자명함이 「길찾기」를 크게 띄우는 문(?t=visit). 확정 문자·이음챗 방문 확정 글이 같이 쓴다. 문자는 단문(90바이트) 안에 들게 짧게
 var BOOKING_WAY_URL_ = 'netax.kr/card/?t=visit';
-function booking_finalizeApproval(rowIndex, eventId, phone, reservedDate, reservedTime) {
+// video: 화상 상담이면 { meet: 참여 주소(못 만들었으면 '') } — 「오시는 길」 대신 주소가 간다
+function booking_finalizeApproval(rowIndex, eventId, phone, reservedDate, reservedTime, video) {
   const ss = SpreadsheetApp.openById(BOOKING_SHEET_ID);
   const sheet = ss.getSheetByName('Applications');
 
@@ -12190,12 +12200,12 @@ function booking_finalizeApproval(rowIndex, eventId, phone, reservedDate, reserv
   // [2026.11.03] 달력 색·문자는 뒤에서(BgQueue.js) — 승인 단추가 시트만 쓰고 바로 답한다
   if (eventId) bgEnqueue_('cal_confirm', { eventId: String(eventId) }, 'cal_ok_' + String(eventId).slice(0, 40), '예약 승인 일정 색');
 
-  const message = `상담신청이 확정되었습니다. ${reservedDate} ${reservedTime}\n오시는 길 ${BOOKING_WAY_URL_}`;
+  const message = `상담신청이 확정되었습니다. ${reservedDate} ${reservedTime}\n${!video ? '오시는 길 ' + BOOKING_WAY_URL_ : video.meet ? '화상 상담 ' + String(video.meet).replace(/^https:\/\//, '') : '화상 상담 주소는 이음챗으로 보냅니다'}`;
   const customerName = sheet.getRange(rowIndex, 2).getValue();
   booking_smsLater_(phone, message, customerName + '님 예약 확정 문자');
 
   // [2026-11-29 텔레그램 봇] 계획서 5-3 ④ — 봇 먼저, 실패하면 지금처럼 뒤에서 문자. 전화번호 뺌(이름은 그대로)
-  const ownerMsg = `[확정] ${customerName}\n${reservedDate} ${reservedTime}`;
+  const ownerMsg = `[확정] ${customerName}${video ? ' — 화상 상담' : ''}\n${reservedDate} ${reservedTime}`;
   if (typeof ownerAlert_ === 'function') ownerAlert_(ownerMsg, function () { return booking_smsLater_(BOOKING_OWNER_PHONE, ownerMsg, customerName + '님 확정 알림(세무사님께)'); }, typeof tg_openBtn_ === 'function' ? { alert: true, buttons: [[tg_openBtn_('', 'booking')]] } : null);
   else booking_smsLater_(BOOKING_OWNER_PHONE, ownerMsg, customerName + '님 확정 알림(세무사님께)');
 }
@@ -17929,6 +17939,7 @@ function work_calLater_(caseObj, sigBefore) {
   return bgEnqueue_('case_calendar', { caseId: String(caseObj.id) }, 'case_cal_' + caseObj.id, '사건 ' + String(caseObj.사건명 || caseObj.id).slice(0, 40) + ' 달력');
 }
 function work_syncCaseCalendar_(caseObj) {
+  if (typeof glOn_ === 'function' && glOn_('cal')) return glCalCase_(caseObj); // [2026-12-24] 달력 잇기가 켜지면 지우고 새로 만들지 않고 바뀐 것만(GoogleLink.js)
   try {
     const cal = CalendarApp.getDefaultCalendar();
     const tag = '[NX:work:' + caseObj.id + ']';
@@ -17947,7 +17958,7 @@ function work_syncCaseCalendar_(caseObj) {
       work_createAllDayEvent_(cal, '[NX] ' + label + ' — 법정기한', caseObj.법정일, tag);
     }
     (caseObj.하위업무 || []).forEach(function visit(node) {
-      if (node.dueDate) {
+      if (node.dueDate && !(typeof glOn_ === 'function' && glOn_('task'))) { // [2026-12-24] 할 일 잇기가 켜지면 하위업무는 구글 할 일로만
         work_createAllDayEvent_(cal, '[NX] ' + label + ' — ' + String(node.title || '').slice(0, 60), node.dueDate, tag);
       }
       (node.children || []).forEach(visit);
@@ -20616,6 +20627,8 @@ function cpPrereadTick() { // 시간 트리거가 부르는 이름(끝에 _ 없�
   nxJobT0 = Date.now();
   try { if (typeof nxJob_tick_ === 'function') nxJob_tick_(120000); } catch (e) { try { console.log('[넥스 일감] 오류: ' + (e && e.message || e)); } catch (e2) {} }
   tpMark('넥스 일감');
+  try { if (typeof googleLinkTick_ === 'function') googleLinkTick_(40000); } catch (e) { try { console.log('[구글 잇기] 오류: ' + (e && e.message || e)); } catch (e2) {} } // [2026-12-24] 켜진 갈래만, 할 일 10분·달력 바뀐 때·메일 30분
+  tpMark('구글 잇기');
   try { if (typeof eumLooseTick_ === 'function' && !runCache.get('eum_loose_gap')) { runCache.put('eum_loose_gap', '1', 290); eumLooseTick_(30000); } } catch (e) { try { console.log('[이음챗 이름 고치기] 오류: ' + (e && e.message || e)); } catch (e2) {} } // [2026-11-30] 이음챗 — 사건 폴더 밖 받은 파일 이름 고치기 · [2026.12.23 ㉡ 다] 5분마다(매분 이음챗 시트를 읽던 것)
   tpMark('이음챗 이름 고치기');
   } finally { front.release(); } }

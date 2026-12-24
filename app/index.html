@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-24 13:26 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-24 14:23 UTC) -->
   <base target="_top">
   <!-- [2026-12-24] 공용 PC — 세무사님 「언제어디서든 항상 같은 환경」·전자책상 검토서에서 찾은 흠(남의 PC에서 넥스를 쓰고 창만 닫으면
      고객 이름·사건 내용 사본이 그 브라우저에 남음) → 「권커푸배」.
@@ -2657,7 +2657,7 @@
         put.disabled = true; var info = c.body.querySelector('.putInfo'); info.textContent = '넣는 중…';
         var saved = 0, skipped = 0, seq = Promise.resolve();
         keys.forEach(function(mi){ seq = seq.then(function(){ return callGas('sf_mail_save', { messageId: res.messages[mi].id, indexes: byMsg[mi], caseId: caseId }).then(function(r){ if (r && !r.error){ saved += r.saved.length; skipped += r.skipped.length; } else throw new Error((r && r.error) || ''); }); }); });
-        seq.then(function(){ put.disabled = false; info.textContent = saved + '개 넣음' + (skipped ? '(이미 있는 ' + skipped + '개 건너뜀)' : '') + ' — 서류 읽기가 이어서 읽습니다.'; say('첨부 ' + saved + '개를 사건 폴더에 넣었습니다.'); })
+        seq.then(function(){ put.disabled = false; info.textContent = saved + '개 넣음' + (skipped ? '(이미 있는 ' + skipped + '개 건너뜀)' : '') + ' — 서류 읽기가 이어서 읽습니다.'; say('첨부 ' + saved + '개를 사건의 제출자료에 넣었습니다.'); })
           .catch(function(e){ put.disabled = false; info.textContent = '못 넣음: ' + e.message; });
       });
     });
@@ -6952,7 +6952,10 @@ function nxMdOpenWindow(title, src, opts){
     };
     callGas(id ? 'sf_cal_update' : 'sf_cal_add', Object.assign({ _bg: 1 }, body)).then(function(res){
       if (!res || res.error){ back((res && res.error) || '일정을 저장하지 못했습니다.'); return; }
-      toast(id ? '일정을 고쳤습니다.' : '일정을 넣었습니다.'); dashCalSync_(seq);
+      // [2026-12-24] 보이는 기간(보통 이레) 밖의 날짜면 다시 읽을 때 방금 넣은 줄이 사라져 「안 들어간 것」처럼 보였다 — 그 날짜까지 기간을 늘리고 날짜를 알린다
+      var need = Math.round((new Date(body.date + 'T00:00:00') - new Date(dashYmd_(new Date()) + 'T00:00:00')) / 86400000), rg = document.getElementById('dashCalRangeAfter');
+      if (need > dashStepVal_('dashCalRangeAfter')) rg.value = Math.min(99, need);
+      toast(Number(body.date.slice(5, 7)) + '월 ' + Number(body.date.slice(8, 10)) + '일 일정을 ' + (id ? '고쳤습니다.' : '넣었습니다.') + (need > 99 ? ' 이 표에는 99일 뒤까지만 보입니다.' : need < 0 ? ' 지난 날짜라 이 표에는 안 보입니다.' : '')); dashCalSync_(seq);
     }).catch(function(){ back('일정을 저장하지 못했습니다 — 다시 눌러 주세요.'); });
   });
   document.getElementById('dashEvDel').addEventListener('click', function(){
@@ -71037,7 +71040,7 @@ function bizAdjCalc(i) {
   .ec-chip.got{ border-color:#2E7D4F; color:#1F6B3F; background:#E7F5EC; }   /* [2026-12-01 다2] 이음챗으로 받음 */
   .ec-qtabs{ display:flex; flex-wrap:wrap; gap:4px; margin:2px 0 8px; }
   .ec-qtabs .ec-chip{ cursor:pointer; font:inherit; font-size:12px; padding:2px 7px; max-width:none; }
-  .ec-qtabs .ec-chip.on{ background:#0D1B3D; color:#fff; border-color:#0D1B3D; }
+  .ec-qtabs .ec-chip.on, #ecVsMode .ec-chip.on{ background:#0D1B3D; color:#fff; border-color:#0D1B3D; }
   @media (max-width:420px){ .ec-top{ gap:6px 5px; } }   /* [2026-11-30] 휴대폰 폭 — 윗줄 단추 셋(대답 초안·예약 잡기·확인 끊기)이 한 줄에 들어가게 */
   .ec-desk{ justify-content:space-between; } .ec-desk[hidden]{ display:none; } .ec-desk .dk-t{ flex:1 1 240px; min-width:0; line-height:1.6; } .ec-desk .dk-b{ display:flex; flex-wrap:wrap; gap:6px; } .ec-desk .dim{ opacity:.45; }
   .ec-slot{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; padding:6px 0; border-top:1px solid var(--line); font-size:13px; } .ec-slot .d{ width:84px; flex:none; } .ec-slot .ec-chip{ font-size:13px; padding:4px 10px; } .ec-slot .ec-chip.on, .ec-qtabs .ec-chip.on{ background:#0D1B3D; color:#fff; border-color:#0D1B3D; }
@@ -71753,8 +71756,8 @@ function bizAdjCalc(i) {
       if (m.who === 't' && !m.sending) html += ecOpenLine_(m); // [2026-12-23 창구 차례 5] 보기만 기한·고객이 열어 봄
       if (m.who === 'c') { /* 위에서 그림 */ } else if (m.mark === 'tg'){ html += '<div class="ec-under" style="justify-content:flex-end"><span>텔레그램 답장으로 보냄</span></div>'; }
       else if (/^visit:/.test(m.mark || '')){ // [2026-12-23 차례 3] 보낸 방문 시간 — 지금 어디까지 왔나
-        var vs = (d.desk || {}).visit, vv = vs && vs.id === m.mark.slice(6) ? vs : null;
-        html += '<div class="ec-under" style="justify-content:flex-end"><span>' + ecEsc_(!vv ? '지난 방문 제안' : vv.state === '확정' ? '고객이 ' + ecSlotLab_(vv.slots[vv.pick].d, vv.slots[vv.pick].t) + '을 골랐음 — 확정' : vv.state === '고르는 중' ? '고객이 고르는 중 — ' + vv.slots.map(function(q){ return ecSlotLab_(q.d, q.t); }).join(' / ') : '방문 제안 — ' + vv.state) + '</span></div>';
+        var vs = (d.desk || {}).visit, vv = vs && vs.id === m.mark.slice(6) ? vs : null, vd = vv && vv.mode === 'video', vn = vd ? '화상 상담' : '방문';
+        html += '<div class="ec-under" style="justify-content:flex-end"><span>' + ecEsc_(!vv ? '지난 방문 제안' : vv.state === '확정' ? '고객이 ' + ecSlotLab_(vv.slots[vv.pick].d, vv.slots[vv.pick].t) + '을 골랐음 — ' + vn + ' 확정' : vv.state === '고르는 중' ? '고객이 고르는 중(' + vn + ') — ' + vv.slots.map(function(q){ return ecSlotLab_(q.d, q.t); }).join(' / ') : vn + ' 제안 — ' + vv.state) + '</span>' + (!vd || vv.state !== '확정' ? '' : vv.meet ? '<a class="ec-chip" href="' + ecEsc_(vv.meet) + '" target="_blank" rel="noopener">화상 상담 들어가기</a>' : '<button type="button" class="ec-chip wait" data-meeturl="1">화상 주소 만들기</button>') + '</div>';
       }
       else if (/^sign:/.test(m.mark || '')){ // [2026-12-01] 서명 받기(보고서 탭 「✍ 서명 받기」) — 그 요청이 지금 어디까지 왔나
         var sg = (d.signs || {})[m.mark.slice(5)] || {}, st = sg.state || '';
@@ -71768,6 +71771,7 @@ function bizAdjCalc(i) {
     Array.prototype.forEach.call(list.querySelectorAll('[data-unhide]'), function(b){ b.addEventListener('click', function(){ ecUnhide_([b.getAttribute('data-unhide')]); }); });
     if (ecEl_('ecHidTg')) ecEl_('ecHidTg').addEventListener('click', function(){ EC_.hidPid = EC_.hidPid === EC_.pid ? '' : EC_.pid; ecLoadRoom_(EC_.pid, true); });
     ecRcBind_();
+    Array.prototype.forEach.call(list.querySelectorAll('[data-meeturl]'), function(b){ b.addEventListener('click', function(){ ecMeetUrl_(b); }); });
     Array.prototype.forEach.call(list.querySelectorAll('[data-tag]'), function(b){ b.addEventListener('click', function(){ ecShowTag_(b.getAttribute('data-tag')); }); });
     Array.prototype.forEach.call(list.querySelectorAll('[data-retry]'), function(b){ b.addEventListener('click', function(){ var id = b.getAttribute('data-retry'), m = (EC_.pend[EC_.pid] || []).filter(function(x){ return x.id === id; })[0]; if (m) { ecPush_(EC_.pid, m); ecDrawRoom_(); } }); });
     Array.prototype.forEach.call(list.querySelectorAll('[data-signcancel]'), function(b){ b.addEventListener('click', function(){
@@ -72540,8 +72544,8 @@ function bizAdjCalc(i) {
   function ecDeskReload_(pid){ ecLoadRooms_(true); return ecLoadRoom_(pid || EC_.pid, true); }
   function ecDeskErr_(e){ showToast(nxErrText_(e), 'error'); }
   // 단추 하나 = 서버 한 번. 답이 「한 번 더 여쭘」(unpaid·review)이면 callGas가 오류로 던지지 않게 그대로 돌려받는다
-  function ecDesk_(op, data){ return (data && data._bg && typeof callGasRaw_ === 'function' ? callGasRaw_ : callGas)('eum_admin', Object.assign({ op: op }, data || {})).then(function(r){ if (r && r.error && !r.success && !r.unpaid && !r.review && !r.active && !r.login) throw new Error(r.error); return r || {}; }); }
-  var EC_DESKB_ = { pay: '입금 확인', review: '검토 시작', visit: '방문 일정 제안', ok: '방문 확정', later: '자료부터 받기', fin: '정산 안내', payf: '정산 입금 확인', no: '거절', more: '의뢰 처리' };
+  function ecDesk_(op, data){ return (data && data._bg && typeof callGasRaw_ === 'function' ? callGasRaw_ : callGas)('eum_admin', Object.assign({ op: op }, data || {})).catch(function(e){ var x = e && e.nxRes; if (x && (x.unpaid || x.review || x.active || x.login)) return x; throw e; }).then(function(r){ if (r && r.error && !r.success && !r.unpaid && !r.review && !r.active && !r.login) throw new Error(r.error); return r || {}; }); }
+  var EC_DESKB_ = { pay: '입금 확인', review: '검토 시작', visit: '상담 일정 제안', ok: '방문 확정', later: '자료부터 받기', fin: '정산 안내', payf: '정산 입금 확인', no: '거절', more: '의뢰 처리' };
   function ecDeskBar_(){
     var bar = ecEl_('ecDesk'); if (!bar) return; var k = (EC_.data && EC_.data.desk) || {}, a = k.ask, v = k.visit, st = a ? a.state : '', L = [], B = [];
     if (EC_.cust){ bar.hidden = true; return; }
@@ -72555,7 +72559,7 @@ function bizAdjCalc(i) {
       else if (st === '검토 중') B = ['visit', 'fin'];
       else if (st === '정산 대기') B = ['payf'];
     }
-    if (v && v.state === '고르는 중') L.push('방문 시간 ' + v.slots.length + '개를 보냈습니다 — 고객이 고르는 중(' + Math.max(1, Math.ceil((v.exp - Date.now()) / 3600000)) + '시간 뒤 풀림) <button type="button" class="ec-chip" data-dk="unvisit">거두기</button>');
+    if (v && v.state === '고르는 중') L.push((v.mode === 'video' ? '화상 상담' : '방문') + ' 시간 ' + v.slots.length + '개를 보냈습니다 — 고객이 고르는 중(' + Math.max(1, Math.ceil((v.exp - Date.now()) / 3600000)) + '시간 뒤 풀림) <button type="button" class="ec-chip" data-dk="unvisit">거두기</button>');
     var rc = (k.pays || []).filter(function(p){ return !p.rc; }).length; if (rc) L.push('<button type="button" class="ec-chip wait" data-dk="rcpt">현금영수증 발급 대기 ' + rc + '</button>');
     if (!L.length){ bar.hidden = true; bar.innerHTML = ''; return; }
     bar.hidden = false;
@@ -72569,7 +72573,7 @@ function bizAdjCalc(i) {
     if (x === 'refund') return ecRefund_(pid);
     if (b) b.disabled = true; var end = function(){ if (b) b.disabled = false; };
     if (x === 'review') return ecDesk_('deskAsk', { pid: pid, act: 'review' }).then(function(){ showToast('검토를 시작했습니다. 이 뒤로는 착수금을 돌려드리지 않습니다.', 'success'); return ecDeskReload_(pid); }).catch(function(e){ end(); ecDeskErr_(e); });
-    if (x === 'unvisit'){ end(); return nxConfirm_('보낸 방문 시간을 거두고 달력에 붙잡은 시간을 풉니다.', '방문 일정').then(function(ok){ if (!ok) return; return ecDesk_('deskUnpropose', { pid: pid }).then(function(){ showToast('거두었습니다.', 'success'); return ecDeskReload_(pid); }).catch(ecDeskErr_); }); }
+    if (x === 'unvisit'){ end(); return nxConfirm_('보낸 시간을 거두고 달력에 붙잡은 시간을 풉니다.', '상담 일정').then(function(ok){ if (!ok) return; return ecDesk_('deskUnpropose', { pid: pid }).then(function(){ showToast('거두었습니다.', 'success'); return ecDeskReload_(pid); }).catch(ecDeskErr_); }); }
     if (x === 'ok'){ end(); if (!a.paidAt){ showToast('예약 방문은 착수금 입금을 확인한 뒤에 확정합니다. 「입금 확인」을 먼저 누르세요.', 'warning'); return; }
       return nxConfirm_(ecSlotLab_(a.date, a.time) + ' 방문을 확정합니다. 고객에게 확정 문자와 이음챗 글이 갑니다.', '방문 확정').then(function(ok){ if (!ok) return; return ecDesk_('deskMeet', { pid: pid, act: 'ok' }).then(function(r){ if (r.unpaid){ showToast(r.error, 'warning'); return; } showToast('방문을 확정했습니다.', 'success'); return ecDeskReload_(pid); }).catch(ecDeskErr_); }); }
     if (x === 'later'){ end(); return nxConfirm_('방문 날짜를 비우고 자료부터 받습니다. 고객에게 「자료를 먼저 살펴본 뒤 방문하실 시간을 안내드리겠습니다」 글이 갑니다.', '자료부터 받기').then(function(ok){ if (!ok) return; return ecDesk_('deskMeet', { pid: pid, act: 'later' }).then(function(){ showToast('자료부터 받는 것으로 바꿨습니다.', 'success'); return ecDeskReload_(pid); }).catch(ecDeskErr_); }); }
@@ -72590,20 +72594,28 @@ function bizAdjCalc(i) {
     if (g && Array.prototype.some.call(s.options, function(o){ return o.value === g; })){ s.value = g; s.dispatchEvent(new Event('change')); }
     var ov = ecEl_('ecNcOv'); if (ov && !ov.value) ov.value = (sit || (field ? '창구 의뢰 — ' + field : '')).slice(0, 300);
   }
-  // 방문 일정 제안 — 빈 시간에서 셋까지. 보내면 달력에 붙잡고 48시간 뒤 저절로 풀린다
+  // 화상 주소를 못 만든 채 확정된 일정 — 다시 만들어 방에도 보낸다
+  function ecMeetUrl_(btn){
+    var pid = EC_.pid; btn.disabled = true;
+    ecDesk_('deskMeetUrl', { pid: pid }).then(function(r){ showToast(r.already ? '이미 만든 주소가 있습니다.' : r.sent ? '화상 상담 주소를 만들어 고객에게 보냈습니다.' : '주소는 만들었지만 고객에게 보내지 못했습니다 — ' + r.sendError, r.already || r.sent ? 'success' : 'warning'); return ecDeskReload_(pid); }).catch(function(e){ btn.disabled = false; ecDeskErr_(e); });
+  }
+  // 상담 일정 제안 — 방문인지 화상인지는 세무사님이 고르신다. 빈 시간에서 셋까지, 보내면 달력에 붙잡고 48시간 뒤 저절로 풀린다
   function ecVisitSheet_(){
-    var pid = EC_.pid, rm = EC_.data.room, a = (EC_.data.desk || {}).ask, pick = [];
-    ecSheet_('<h3>' + ecEsc_(rm.name) + ' 님께 방문 시간 제안</h3><div id="ecVsBox"><div class="ec-meta">달력에서 빈 시간을 읽는 중…</div></div>' +
-      '<label>함께 보낼 글</label><textarea id="ecVsTx" rows="2" style="width:100%; box-sizing:border-box">방문하실 수 있는 시간을 골라 주십시오.</textarea><div class="ec-meta" style="white-space:normal; line-height:1.5; margin:6px 0">셋까지 고르세요. 달력에 붙잡아 두고, 고객이 하나를 고르면 확정됩니다(48시간 지나면 풀림).</div>' +
+    var pid = EC_.pid, rm = EC_.data.room, a = (EC_.data.desk || {}).ask, pick = [], mode = '', VT = { '': '방문하실 수 있는 시간을 골라 주십시오.', video: '화상으로 상담하실 수 있는 시간을 골라 주십시오.' };
+    ecSheet_('<h3>' + ecEsc_(rm.name) + ' 님께 상담 시간 제안</h3><div class="row" id="ecVsMode" style="margin-bottom:8px"><button type="button" class="ec-chip on" aria-pressed="true" data-vm="">사무소 방문</button><button type="button" class="ec-chip" aria-pressed="false" data-vm="video">화상 상담</button></div><div id="ecVsBox"><div class="ec-meta">달력에서 빈 시간을 읽는 중…</div></div>' +
+      '<label>함께 보낼 글</label><textarea id="ecVsTx" rows="2" style="width:100%; box-sizing:border-box">방문하실 수 있는 시간을 골라 주십시오.</textarea><div class="ec-meta" style="white-space:normal; line-height:1.5; margin:6px 0">셋까지 고르세요. 달력에 붙잡아 두고, 고객이 하나를 고르면 확정됩니다(48시간 지나면 풀림).<span id="ecVsVd" hidden> 확정되는 순간 구글 미트 방이 만들어지고 고객에게 참여 주소가 갑니다. 시간이 되면 달력의 그 일정에서 들어가 고객의 「참여 요청」을 수락하세요.</span></div>' +
       '<div class="row"><button type="button" class="save-btn" id="ecVsGo" disabled>보내기</button><button type="button" class="ghost-btn sm" id="ecSheetClose">닫기</button></div>', 'desk');
+    Array.prototype.forEach.call(ecEl_('ecVsMode').querySelectorAll('[data-vm]'), function(b){ b.addEventListener('click', function(){ var t = ecEl_('ecVsTx'), old = VT[mode]; mode = b.getAttribute('data-vm');
+      if (!t.value.trim() || t.value.trim() === old) t.value = VT[mode]; // 직접 고치신 글은 그대로
+      Array.prototype.forEach.call(ecEl_('ecVsMode').querySelectorAll('[data-vm]'), function(q){ q.classList.toggle('on', q === b); q.setAttribute('aria-pressed', q === b ? 'true' : 'false'); }); ecEl_('ecVsVd').hidden = mode !== 'video'; }); });
     ecDesk_('deskSlots', {}).then(function(r){ var box = ecEl_('ecVsBox'); if (!box) return;
       box.innerHTML = (r.days || []).map(function(d){ return '<div class="ec-slot"><span class="d">' + ecSlotLab_(d.d) + '</span>' + (d.times.length ? d.times.map(function(t){ return '<button type="button" class="ec-chip" aria-pressed="false" data-d="' + d.d + '" data-t="' + t + '">' + t + '</button>'; }).join('') : '<span class="ec-meta">빈 시간 없음</span>') + '</div>'; }).join('');
       Array.prototype.forEach.call(box.querySelectorAll('[data-t]'), function(b){ b.addEventListener('click', function(){ var i = pick.indexOf(b); if (i !== -1) pick.splice(i, 1); else if (pick.length >= 3){ showToast('셋까지 고르실 수 있습니다.', 'warning'); return; } else pick.push(b); b.classList.toggle('on', i === -1); b.setAttribute('aria-pressed', i === -1 ? 'true' : 'false'); var g = ecEl_('ecVsGo'); g.disabled = !pick.length; g.textContent = pick.length ? pick.length + '개 시간 보내기' : '보내기'; }); });
     }).catch(function(e){ var box = ecEl_('ecVsBox'); if (box) box.innerHTML = '<div class="ec-meta">달력을 읽지 못했습니다: ' + ecEsc_(nxErrText_(e)) + '</div>'; });
     ecEl_('ecVsGo').addEventListener('click', function(){ var b = this, send = function(force){ b.disabled = true;
-      ecDesk_('deskPropose', { pid: pid, slots: pick.map(function(x){ return { d: x.getAttribute('data-d'), t: x.getAttribute('data-t') }; }), text: ecEl_('ecVsTx').value, force: force ? 1 : 0 }).then(function(r){
-        if (r.unpaid){ b.disabled = false; return nxConfirm_('착수금 입금 전입니다. 그래도 방문 시간을 보낼까요?', '방문 일정').then(function(ok){ if (ok) send(1); }); }
-        ecCloseSheet_(); showToast('방문 시간을 보냈습니다.', 'success'); return ecDeskReload_(pid); }).catch(function(e){ b.disabled = false; ecDeskErr_(e); }); }; send(0); });
+      ecDesk_('deskPropose', { pid: pid, slots: pick.map(function(x){ return { d: x.getAttribute('data-d'), t: x.getAttribute('data-t') }; }), text: ecEl_('ecVsTx').value, mode: mode, force: force ? 1 : 0 }).then(function(r){
+        if (r.unpaid){ b.disabled = false; return nxConfirm_('착수금 입금 전입니다. 그래도 상담 시간을 보낼까요?', '상담 일정').then(function(ok){ if (ok) send(1); }); }
+        ecCloseSheet_(); showToast((mode === 'video' ? '화상 상담' : '방문') + ' 시간을 보냈습니다.', 'success'); return ecDeskReload_(pid); }).catch(function(e){ b.disabled = false; ecDeskErr_(e); }); }; send(0); });
   }
   // 정산 안내 — 총보수를 적으면 글이 만들어지고, 고쳐서 보낸다
   function ecFinSheet_(){
@@ -72639,7 +72651,7 @@ function bizAdjCalc(i) {
     if (!live || !a.paidAt) h += it('pay', '착수금 입금 확인', live ? '' : '의뢰 없이 받은 착수금도 적습니다');
     if (live && !a.paidAt) h += '<div class="ln"><span class="g">착수금</span><input type="text" id="ecDkAmt" inputmode="numeric" maxlength="13" style="width:110px" value="' + ecWon_(a.amt).replace('원', '') + '"><button type="button" class="ghost-btn sm" id="ecDkAmtGo">바꾸기</button></div>';
     if (live && a.paidAt && !a.revAt) h += it('review', '검토 시작', '이 뒤로는 착수금을 돌려드리지 않습니다');
-    h += it('visit', '방문 일정 제안', '빈 시간 셋까지');
+    h += it('visit', '상담 일정 제안', '방문 또는 화상 · 빈 시간 셋까지');
     if (live && a.paidAt && !(a.fin && a.fin.paidAt)) h += it('fin', '정산 안내', a.fin ? '다시 보내기' : '');
     if (live && a.fin && !a.fin.paidAt) h += it('payf', '정산 입금 확인', ecWon_(a.fin.amt));
     if (a && a.paidAt && a.state !== '끝') h += it('refund', '착수금 환불', '');
@@ -73522,6 +73534,51 @@ function bizAdjCalc(i) {
       document.getElementById('stTgOff').addEventListener('click', function(){ act('tg_disconnect', '봇을 끊었습니다.', '텔레그램 알림 봇을 끊을까요?\n알림은 다시 휴대폰 문자로 갑니다.'); });
       // 이 칸이 화면에 보일 때 불러온다(설정 › 기본 탭을 열 때)
       if ('IntersectionObserver' in window) new IntersectionObserver(function(es){ es.forEach(function(x){ if (x.isIntersecting) load(false); }); }).observe(card);
+    })();
+    </script>
+    <!-- [2026-12-24] 구글 잇기 — 할 일·달력·메일 첨부 ↔ 사건(GoogleLink.js). 세무사님 「먼저할 것 1,2,4는 하자」 → 「나머지는 모두 권장대로」 -->
+    <div class="card" data-sttab="1" id="stGlCard">
+      <h3>구글 잇기</h3>
+      <div id="stGlRows" style="font-size:13px; line-height:1.55;">이 칸이 보일 때 불러옵니다…</div>
+      <div id="stGlList" style="display:none; margin-top:10px; padding-top:10px; border-top:1px solid var(--border, #ddd); font-size:13px;"></div>
+    </div>
+    <script>
+    (function(){
+      var box = document.getElementById('stGlRows'), list = document.getElementById('stGlList'), busy = false, lastAt = 0;
+      var WHAT = { task: '사건 하위업무를 구글 할 일 「넥스 사건」 목록과 맞춥니다. 휴대폰에서 완료하면 사건도 완료됩니다.', cal: '달력에서 옮기신 「다음할일」이 사건에 따라오고, 덧붙이신 메모가 남습니다.', mail: '고객 메일 첨부를 텔레그램 단추로 그 사건 「제출자료」에 넣습니다.' };
+      function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+      function when(iso){ var d = new Date(iso); return isNaN(d) ? '' : (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+      function paint(r){
+        box.innerHTML = (r.kinds || []).map(function(k){
+          var st = !k.on ? '꺼짐' : k.last && k.last.error ? '<span style="color:var(--danger, #b3261e)">켜짐 · 맞추지 못함(' + esc(k.last.error) + ')</span>' : '켜짐' + (k.last ? ' · 마지막으로 맞춘 때 ' + when(k.last.at) : ' · 곧 맞춥니다') + (k.waiting ? ' · 답을 기다리는 것 ' + k.waiting + '건' : '');
+          return '<div style="display:flex; flex-wrap:wrap; gap:4px 10px; align-items:center; padding:7px 0;"><b style="flex:0 0 64px">' + esc(k.name) + '</b><span style="flex:1 1 240px; min-width:0">' + st + '<br><span style="opacity:.75">' + WHAT[k.kind] + '</span></span><button type="button" class="ghost-btn" data-gl="' + k.kind + '" data-on="' + (k.on ? 1 : 0) + '">' + (k.on ? '끄기' : '잇기') + '</button></div>';
+        }).join('');
+      }
+      function load(force){
+        var tok = ''; try { tok = sessionStorage.getItem('nxManageSessionToken') || ''; } catch (e) {}
+        if (!tok || busy || (!force && Date.now() - lastAt < 60000)) return; // 로그인 전에는 서버를 부르지 않는다
+        busy = true; lastAt = Date.now();
+        callGas('gl_status', {}).then(function(r){ busy = false; paint(r); }).catch(function(e){ busy = false; box.textContent = '불러오지 못했습니다: ' + nxErrText_(e); });
+      }
+      function set(kind, on, btn){
+        btn.disabled = true;
+        callGas('gl_set', { kind: kind, on: on }).then(function(r){ toast(r.message); list.style.display = 'none'; load(true); }).catch(function(e){ btn.disabled = false; toast('하지 못했습니다: ' + nxErrText_(e)); });
+      }
+      box.addEventListener('click', function(ev){
+        var b = ev.target.closest('[data-gl]'); if (!b) return;
+        var kind = b.getAttribute('data-gl');
+        if (b.getAttribute('data-on') === '1') { if (nxConfirmGate_('stGl_' + kind, '잇기를 끌까요?\n이미 올라간 것은 그대로 두고 더 맞추지 않습니다.')) set(kind, false, b); return; }
+        if (kind === 'mail') { set(kind, true, b); return; }
+        b.disabled = true; list.style.display = ''; list.textContent = '올라갈 목록을 만드는 중…';
+        callGas('gl_preview', { kind: kind }).then(function(r){
+          b.disabled = false;
+          var rows = r.rows || [];
+          list.innerHTML = '<div style="margin-bottom:6px"><b>' + (kind === 'task' ? '할 일' : '달력') + '에 ' + rows.length + '건이 올라갑니다</b>' + (kind === 'cal' ? ' — 이미 넥스가 올려 둔 일정은 새로 만들지 않고 이어 씁니다' : '') + '</div><div style="max-height:260px; overflow:auto; margin-bottom:8px">' + rows.map(function(x){ return '<div style="display:flex; gap:10px; padding:3px 0"><span style="flex:0 0 84px">' + esc(x.date || '날짜 없음') + '</span><span style="flex:1; min-width:0">' + esc(x.title) + '</span></div>'; }).join('') + '</div><button type="button" class="ghost-btn" id="stGlGo">이대로 잇기</button> <button type="button" class="ghost-btn" id="stGlNo">그만두기</button>';
+          document.getElementById('stGlGo').onclick = function(){ set(kind, true, this); };
+          document.getElementById('stGlNo').onclick = function(){ list.style.display = 'none'; };
+        }).catch(function(e){ b.disabled = false; list.textContent = '목록을 만들지 못했습니다: ' + nxErrText_(e); });
+      });
+      if ('IntersectionObserver' in window) new IntersectionObserver(function(es){ es.forEach(function(x){ if (x.isIntersecting) load(false); }); }).observe(document.getElementById('stGlCard')); else load(false);
     })();
     </script>
     <!-- [2026.10.08] work.netax.kr 설정 창에서 옮겨온 항목 — AI 관련 설정(강도·온도 등)은 대화하다
@@ -75993,6 +76050,7 @@ function bizAdjCalc(i) {
         <li><a href="#help-finmerge">💰 금융거래(상속)</a></li>
         <li><a href="#help-reporthub">보고서들</a></li>
         <li><a href="#help-homepost">홈페이지 글</a></li>
+        <li><a href="#help-google">구글 할 일·달력·메일 잇기</a></li>
         <li><a href="#help-shortcuts">바로가기</a></li>
         <li><a href="#help-taxgap">건전세정</a></li>
         <li><a href="#help-bookkeep">기장대행(진행판·거래처·급여·4대보험)</a></li>
@@ -76331,8 +76389,8 @@ function bizAdjCalc(i) {
         <li><b>잘못 보낸 글 회수·대화 정리</b>(12-17): 말풍선을 마우스 오른쪽 단추로 누르면(휴대폰·태블릿은 길게 누르면) 차림표가 뜹니다. 세무사님 글·저절로 나간 글은 <b>회수</b> — 고객 화면에서도 읽었든 안 읽었든 흔적 없이 사라집니다(시트 「이음챗_지운글」 탭에는 남아 되살릴 수 있음). 고객 글은 <b>숨김</b> — 세무사님 화면·넥스·처리일지에서만 빠지고 고객 화면엔 그대로입니다(목록 위 「숨긴 고객 글 n개 보기」에서 「다시 보이기」). 여러 개는 대화방 「글정리」로 골라 한 번에. 누른 뒤 8초 동안 아래 띠의 「되돌리기」로 취소할 수 있습니다. 아직 안 나간 알림 문자는 남은 글로 고치거나 취소되지만, 이미 나간 문자는 되돌리지 못합니다. 서명 요청 글은 고객이 아직 서명하지 않았으면 요청도 함께 거두고, 이미 서명했으면 회수하지 않습니다.</li>
         <li><b>왼쪽 고객 목록을 숨기려면</b>: 이음챗 이름 옆 「«」를 누르면 목록이 숨고 대화방이 넓어집니다. 「»」를 누르면 다시 열립니다(이 기기에 기억). 휴대폰처럼 좁은 화면은 목록·대화방을 번갈아 보므로 이 단추가 없습니다.</li>
         <li><b>방을 먼저 열려면</b>: 이음챗 화면 맨 위 「방생성」(고객관리에서 찾거나 이름·휴대폰을 적음), 사건 화면 「고객 대화(이음챗)」 줄의 「○○ 방 열기」, 고객관리 카드의 「이음챗」 — 셋 다 같습니다. 그 고객 방이 이미 있으면 그 방이 열립니다. 고객은 홈페이지 「고객 창구」에서 <b>같은 이름과 같은 번호</b>로 본인 확인을 하면 이 방으로 들어와 남겨 두신 글을 봅니다. 방을 열면 곧바로 그 번호로 「netax.kr 에서 「고객 창구」를 눌러 성함과 이 휴대폰 번호로 들어오시라」는 <b>안내 문자</b>가 갑니다(밤 9시~아침 8시면 아침 8시 뒤에). 고객이 들어오기 전에는 목록에 「아직 안 들어옴」이 붙고, 방 머리 「안내문자」 단추에 보낸 때가 보이며 눌러 다시 보낼 수 있습니다. 그사이 쓰신 글은 들어오자마자 봅니다.</li>
-        <li><b>자문 의뢰 처리</b>(12-23): 고객이 홈페이지 「자문 의뢰」로 보내면 그 분 방 위쪽에 띠가 생기고, 지금 할 일이 단추로 나옵니다. <b>입금 확인</b>(금액·받은 방법 → 수금 기록과 현금영수증 발급 일감이 함께 생기고, 사건이 없으면 「사건 만들기」 창으로 이어짐) → <b>검토 시작</b>(이 뒤로는 착수금을 돌려드리지 않음) → <b>방문 일정 제안</b> → <b>정산 안내</b> → <b>정산 입금 확인</b>. 착수금 바꾸기·환불·거절·의뢰 끝내기는 「의뢰 처리」에 있습니다. 송금은 넥스가 하지 않습니다.</li>
-        <li><b>방문 일정 제안</b>(12-23): 달력에서 빈 시간을 셋까지 골라 보내면 고객이 하나를 누르는 순간 확정되고 문자가 갑니다. 보낸 시간은 달력에 붙잡아 두었다가 48시간 뒤 저절로 풀립니다. 먼저 뵙고 싶다고 한 분(희망 일시가 있는 의뢰)은 입금 확인 뒤 「방문 확정」, 또는 「자료부터 받기」.</li>
+        <li><b>자문 의뢰 처리</b>(12-23): 고객이 홈페이지 「자문 의뢰」로 보내면 그 분 방 위쪽에 띠가 생기고, 지금 할 일이 단추로 나옵니다. <b>입금 확인</b>(금액·받은 방법 → 수금 기록과 현금영수증 발급 일감이 함께 생기고, 사건이 없으면 「사건 만들기」 창으로 이어짐) → <b>검토 시작</b>(이 뒤로는 착수금을 돌려드리지 않음) → <b>상담 일정 제안</b> → <b>정산 안내</b> → <b>정산 입금 확인</b>. 착수금 바꾸기·환불·거절·의뢰 끝내기는 「의뢰 처리」에 있습니다. 송금은 넥스가 하지 않습니다.</li>
+        <li><b>상담 일정 제안</b>(12-23 · 화상 12-24): 먼저 「사무소 방문」과 「화상 상담」 가운데 하나를 고르십니다. 달력에서 빈 시간을 셋까지 골라 보내면 고객이 하나를 누르는 순간 확정되고 문자가 갑니다. 보낸 시간은 달력에 붙잡아 두었다가 48시간 뒤 저절로 풀립니다. <b>화상 상담</b>이면 확정되는 순간 구글 미트 방이 만들어져 문자와 고객 창구에 참여 주소가 갑니다 — 고객은 구글 계정 없이 들어와 「참여 요청」을 누르고, 세무사님이 달력의 그 일정에서 들어가 수락하시면 됩니다. 주소를 못 만들면 텔레그램으로 알리고, 그 방에 「화상 주소 만들기」 단추가 나옵니다. 먼저 뵙고 싶다고 한 분(희망 일시가 있는 의뢰)은 입금 확인 뒤 「방문 확정」, 또는 「자료부터 받기」.</li>
         <li><b>현장접수</b>(12-23): 이음챗 화면 위 「현장접수」(예약·상담 화면에도 있음) — 예고 없이 오신 분의 이름·휴대폰·분야를 적으면 고객관리·방·예약 줄·착수금까지 한 번에 적힙니다. 옆 칸 「전화 주신 분」은 착수금과 계좌를 문자로 보냅니다.</li>
         <li><b>현금영수증</b>(12-23): 예약·상담 화면 위 「영수증」, 또는 이음챗 방의 「현금영수증 발급 대기」 — 받은 돈마다 한 줄. 「홈택스에 채우기」는 홈택스 발급 화면의 칸만 채우고, 발급은 세무사님이 누르십니다. 발급하신 뒤 「발급했음」.</li>
         <li><b>주의·차단</b>(12-23): 「의뢰 처리」 아래 「이 분 표시」. 고객 화면에는 보이지 않습니다. 차단하면 그 번호의 글·의뢰를 받지 않고 문자도 가지 않습니다. 진행 중인 사건이 있는 분은 차단할 수 없습니다.</li>
@@ -76434,6 +76492,16 @@ function bizAdjCalc(i) {
         <li><b>고치거나 내리려면</b>: 글을 열어 고치고 「고친 것 올리기」, 또는 「내리기」. 내려도 글은 넥스에 남습니다. 올린 글의 주소는 바뀌지 않습니다.</li>
         <li><b>네이버 블로그·스마트플레이스·구글·카카오톡 채널·지식iN에 올리려면</b>: 「바깥에 올리기」 탭에서 곳을 고르고 「이곳에 맞게 다시 쓰기」 → 「복사」 → 그곳에 붙여 넣습니다. 올린 뒤 「올렸음」을 누르면 어디에 올렸는지 남습니다.</li>
         <li>원본 글은 드라이브 0 NETAX › 콘텐츠 › 홈페이지 글 폴더에 한 편씩 있습니다.</li>
+      </ul>
+    </section>
+
+    <section class="card" id="help-google">
+      <h3>구글 할 일·달력·메일 잇기</h3>
+      <p>설정 › 기본 탭 「구글 잇기」에서 하나씩 켭니다. 켜기 전에 올라갈 목록을 먼저 보여 드립니다.</p>
+      <ul>
+        <li><b>할 일</b>: 진행 사건의 하위업무가 구글 할 일 목록 「넥스 사건」에 올라갑니다. 휴대폰에서 완료하거나 날짜·이름을 고치면 10분 안에 사건도 바뀌고 작업일지에 한 줄 남습니다. 휴대폰에서 지우신 것은 하위업무를 지우기 전에 텔레그램으로 여쭙니다. 그 목록에 고객 이름을 넣어 새로 적으시면 어느 사건에 넣을지 여쭙니다.</li>
+        <li><b>달력</b>: 넥스가 올린 일정에 덧붙이신 메모와 알림이 그대로 남습니다. 「다음할일」은 달력에서 옮기시면 사건 날짜도 따라갑니다. 법정기한은 옮기거나 지우셔도 제자리로 돌리고 알려 드립니다.</li>
+        <li><b>메일 첨부</b>: 진행 사건 고객 이름이 있는 새 메일에 첨부가 있으면 텔레그램으로 알립니다. 단추를 누르셔야 그 사건 「제출자료」에 들어갑니다.</li>
       </ul>
     </section>
 
@@ -88450,7 +88518,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
             nxAlert_('로그인이 만료되었습니다. 다시 로그인해주세요.').then(function(){ location.reload(); });
             return;
           }
-          if (res && res.error){ var er = new Error(res.error); er.nxAction = action; reject(er); }
+          if (res && res.error){ var er = new Error(res.error); er.nxAction = action; er.nxRes = res; reject(er); }
           else resolve(res);
         })
         .withFailureHandler(function(err){

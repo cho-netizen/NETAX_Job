@@ -147,6 +147,8 @@ function sfMailSave_(body) {
     if (!folderId && body.caseId) {
       var k = ((work_getCases({}) || {}).cases || []).filter(function (x) { return x.id === body.caseId; })[0];
       folderId = k && k.폴더ID;
+      // [2026-12-24] 사건 폴더 맨 위에 넣던 것 → 받은 서류 자리 「제출자료」로(저절로 정리·이음챗 받은 파일과 같은 자리)
+      if (folderId) folderId = my_getOrCreateSubfolder_(DriveApp.getFolderById(folderId), MY_SUBFOLDER_UPLOAD).getId();
     }
     if (!folderId) return { error: '넣을 폴더(사건)를 고르세요.' };
     var folder = DriveApp.getFolderById(folderId);

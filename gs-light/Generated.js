@@ -4269,7 +4269,7 @@ function eumPayPub_(p) { return { id: String(p.id), at: Number(p.때), name: Str
 function eumDeskTag_(m) { var a = m.ask; if (m.block) return '차단'; if (a && a.state && a.state !== '끝') return a.state; return m.guard ? '주의' : ''; }
 
 // ── 방문 일정 제안 ─────────────────────────────────────
-function eumVisitPub_(v) { return { id: v.id, state: v.state, exp: Number(v.exp || 0), slots: (v.slots || []).map(function (s) { return { d: s.d, t: s.t }; }), pick: v.pick === undefined ? -1 : Number(v.pick), note: v.note || '' }; }
+function eumVisitPub_(v) { return { id: v.id, state: v.state, exp: Number(v.exp || 0), slots: (v.slots || []).map(function (s) { return { d: s.d, t: s.t }; }), pick: v.pick === undefined ? -1 : Number(v.pick), note: v.note || '', mode: v.mode || '', meet: v.state === '확정' ? v.meet || '' : '' }; }
 
 // ============================================================
 // [2026-12-23 차례 4] netax.kr 창구 「받을 서류」·「내가 보낸 서류」 — 계획서 총괄관리자/_기록/이음챗_자문예약_자료창구_계획서_20261217.html 2-마·7절 차례 4

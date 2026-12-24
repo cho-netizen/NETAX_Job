@@ -242,6 +242,51 @@
       if ('IntersectionObserver' in window) new IntersectionObserver(function(es){ es.forEach(function(x){ if (x.isIntersecting) load(false); }); }).observe(card);
     })();
     </script>
+    <!-- [2026-12-24] 구글 잇기 — 할 일·달력·메일 첨부 ↔ 사건(GoogleLink.js). 세무사님 「먼저할 것 1,2,4는 하자」 → 「나머지는 모두 권장대로」 -->
+    <div class="card" data-sttab="1" id="stGlCard">
+      <h3>구글 잇기</h3>
+      <div id="stGlRows" style="font-size:13px; line-height:1.55;">이 칸이 보일 때 불러옵니다…</div>
+      <div id="stGlList" style="display:none; margin-top:10px; padding-top:10px; border-top:1px solid var(--border, #ddd); font-size:13px;"></div>
+    </div>
+    <script>
+    (function(){
+      var box = document.getElementById('stGlRows'), list = document.getElementById('stGlList'), busy = false, lastAt = 0;
+      var WHAT = { task: '사건 하위업무를 구글 할 일 「넥스 사건」 목록과 맞춥니다. 휴대폰에서 완료하면 사건도 완료됩니다.', cal: '달력에서 옮기신 「다음할일」이 사건에 따라오고, 덧붙이신 메모가 남습니다.', mail: '고객 메일 첨부를 텔레그램 단추로 그 사건 「제출자료」에 넣습니다.' };
+      function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+      function when(iso){ var d = new Date(iso); return isNaN(d) ? '' : (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+      function paint(r){
+        box.innerHTML = (r.kinds || []).map(function(k){
+          var st = !k.on ? '꺼짐' : k.last && k.last.error ? '<span style="color:var(--danger, #b3261e)">켜짐 · 맞추지 못함(' + esc(k.last.error) + ')</span>' : '켜짐' + (k.last ? ' · 마지막으로 맞춘 때 ' + when(k.last.at) : ' · 곧 맞춥니다') + (k.waiting ? ' · 답을 기다리는 것 ' + k.waiting + '건' : '');
+          return '<div style="display:flex; flex-wrap:wrap; gap:4px 10px; align-items:center; padding:7px 0;"><b style="flex:0 0 64px">' + esc(k.name) + '</b><span style="flex:1 1 240px; min-width:0">' + st + '<br><span style="opacity:.75">' + WHAT[k.kind] + '</span></span><button type="button" class="ghost-btn" data-gl="' + k.kind + '" data-on="' + (k.on ? 1 : 0) + '">' + (k.on ? '끄기' : '잇기') + '</button></div>';
+        }).join('');
+      }
+      function load(force){
+        var tok = ''; try { tok = sessionStorage.getItem('nxManageSessionToken') || ''; } catch (e) {}
+        if (!tok || busy || (!force && Date.now() - lastAt < 60000)) return; // 로그인 전에는 서버를 부르지 않는다
+        busy = true; lastAt = Date.now();
+        callGas('gl_status', {}).then(function(r){ busy = false; paint(r); }).catch(function(e){ busy = false; box.textContent = '불러오지 못했습니다: ' + nxErrText_(e); });
+      }
+      function set(kind, on, btn){
+        btn.disabled = true;
+        callGas('gl_set', { kind: kind, on: on }).then(function(r){ toast(r.message); list.style.display = 'none'; load(true); }).catch(function(e){ btn.disabled = false; toast('하지 못했습니다: ' + nxErrText_(e)); });
+      }
+      box.addEventListener('click', function(ev){
+        var b = ev.target.closest('[data-gl]'); if (!b) return;
+        var kind = b.getAttribute('data-gl');
+        if (b.getAttribute('data-on') === '1') { if (nxConfirmGate_('stGl_' + kind, '잇기를 끌까요?\n이미 올라간 것은 그대로 두고 더 맞추지 않습니다.')) set(kind, false, b); return; }
+        if (kind === 'mail') { set(kind, true, b); return; }
+        b.disabled = true; list.style.display = ''; list.textContent = '올라갈 목록을 만드는 중…';
+        callGas('gl_preview', { kind: kind }).then(function(r){
+          b.disabled = false;
+          var rows = r.rows || [];
+          list.innerHTML = '<div style="margin-bottom:6px"><b>' + (kind === 'task' ? '할 일' : '달력') + '에 ' + rows.length + '건이 올라갑니다</b>' + (kind === 'cal' ? ' — 이미 넥스가 올려 둔 일정은 새로 만들지 않고 이어 씁니다' : '') + '</div><div style="max-height:260px; overflow:auto; margin-bottom:8px">' + rows.map(function(x){ return '<div style="display:flex; gap:10px; padding:3px 0"><span style="flex:0 0 84px">' + esc(x.date || '날짜 없음') + '</span><span style="flex:1; min-width:0">' + esc(x.title) + '</span></div>'; }).join('') + '</div><button type="button" class="ghost-btn" id="stGlGo">이대로 잇기</button> <button type="button" class="ghost-btn" id="stGlNo">그만두기</button>';
+          document.getElementById('stGlGo').onclick = function(){ set(kind, true, this); };
+          document.getElementById('stGlNo').onclick = function(){ list.style.display = 'none'; };
+        }).catch(function(e){ b.disabled = false; list.textContent = '목록을 만들지 못했습니다: ' + nxErrText_(e); });
+      });
+      if ('IntersectionObserver' in window) new IntersectionObserver(function(es){ es.forEach(function(x){ if (x.isIntersecting) load(false); }); }).observe(document.getElementById('stGlCard')); else load(false);
+    })();
+    </script>
     <!-- [2026.10.08] work.netax.kr 설정 창에서 옮겨온 항목 — AI 관련 설정(강도·온도 등)은 대화하다
          바로 바꾸도록 AI 화면의 ⚙(Alt+S)에 두고, 앱 전체에 걸리는 것만 여기 둔다. 둘 다 이 기기에만 기억. -->
     <div class="card" data-sttab="1">

@@ -1418,7 +1418,7 @@
             nxAlert_('로그인이 만료되었습니다. 다시 로그인해주세요.').then(function(){ location.reload(); });
             return;
           }
-          if (res && res.error){ var er = new Error(res.error); er.nxAction = action; reject(er); }
+          if (res && res.error){ var er = new Error(res.error); er.nxAction = action; er.nxRes = res; reject(er); }
           else resolve(res);
         })
         .withFailureHandler(function(err){

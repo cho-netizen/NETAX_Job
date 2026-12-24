@@ -155,4 +155,24 @@ r = run(`eumBookAdd_({ name: '직권손님', phone: '010-0000-0007', status: '�
 // ⑫ 대답 초안 다섯이 한 번만
 r = run('eumQuickRead_()').filter(x => /^거절|자문 의뢰 안내/.test(x.t)); ok(r.length === 5 && run('eumQuickRead_()').filter(x => /^거절/.test(x.t)).length === 4, '⑫ 대답 초안 ' + r.length);
 ok(run('eumDeskBrief_()').join().includes('현금영수증 발급 대기'), '⑫ 아침 브리핑 줄 ' + run('eumDeskBrief_()').join(' · '));
+// ⑬ [2026-12-24] 화상 상담 — 세무사님이 화상으로 제안 → 고객이 고름 → 미트 주소가 문자·고객 답에 / 못 만들면 확정은 그대로·알림·다시 만들기
+{
+  const euc = s => [...String(s)].reduce((k, c) => k + (c.charCodeAt(0) > 127 ? 2 : 1), 0), smsTxt = k => J(SMS.slice(k));
+  let mt = 'ok', calls = [];
+  ctx.Calendar = { Events: { patch: (body, cal, id, o) => { calls.push([body, id, o]); if (mt === 'err') throw new Error('권한'); return mt === 'late' ? {} : { hangoutLink: 'https://meet.google.com/abc-defg-hij' }; }, get: () => mt === 'late' ? { hangoutLink: 'https://meet.google.com/lat-elat-ela' } : {} } };
+  const go = (slot, mode) => { const p = adm('deskPropose', { pid: 'rb', slots: [slot], mode, force: 1 }); ok(p.success, '⑬ 제안 ' + J(p)); return p.id; };
+  const pick = v => run(`eumVisitPick_(${au('b')}, { vid: '${v}', i: 0 })`);
+  let k = SMS.length, g = TG.length, v = go({ d: '2026-12-28', t: '10:00' }, 'video');
+  ok(/화상으로/.test(msgs('b').slice(-1)[0].글), '⑬ 화상 기본 글'); ok(run(`eumRead_(${au('b')}, {})`).visit.mode === 'video' && !run(`eumRead_(${au('b')}, {})`).visit.meet, '⑬ 고르기 전엔 주소 없음');
+  let q = pick(v); ok(q.ok && q.visit.meet === 'https://meet.google.com/abc-defg-hij' && calls.length === 1 && calls[0][2].conferenceDataVersion === 1 && !/@/.test(calls[0][1]), '⑬ 고르면 주소 ' + J(q));
+  ok(/화상 상담 meet\.google\.com\/abc-defg-hij/.test(smsTxt(k)) && !/오시는 길/.test(smsTxt(k)), '⑬ 문자에 참여 주소 ' + smsTxt(k));
+  ok(euc('상담신청이 확정되었습니다. 2026-12-28 10:00\n화상 상담 meet.google.com/abc-defg-hij') <= 90, '⑬ 단문 90바이트 안');
+  ok(/^\[화상 상담 일정\]/.test(msgs('b').slice(-1)[0].글), '⑬ 방에 화상 줄'); ok(memo('b').visit.meet, '⑬ 방에 주소 기억');
+  mt = 'late'; q = pick(go({ d: '2026-12-28', t: '14:00' }, 'video')); ok(q.visit.meet.endsWith('lat-elat-ela'), '⑬ 늦게 생긴 방도 받음');
+  mt = 'err'; k = SMS.length; g = TG.length; q = pick(go({ d: '2026-12-29', t: '10:00' }, 'video'));
+  ok(q.ok && q.visit.state === '확정' && !q.visit.meet && /이음챗으로 보냅니다/.test(smsTxt(k)) && /주소를 만들지 못했습니다/.test(J(TG.slice(g))), '⑬ 실패해도 확정·알림 ' + smsTxt(k));
+  ok(!adm('deskMeetUrl', { pid: 'rb' }).success, '⑬ 다시 만들기 실패는 알림'); mt = 'ok'; q = adm('deskMeetUrl', { pid: 'rb' });
+  ok(q.success && q.sent && /meet\.google\.com/.test(msgs('b').slice(-1)[0].글) && memo('b').visit.meet, '⑬ 다시 만들면 방에 글 ' + J(q)); ok(adm('deskMeetUrl', { pid: 'rb' }).already, '⑬ 두 번 눌러도 한 번');
+  k = SMS.length; const c0 = calls.length; q = pick(go({ d: '2026-12-29', t: '14:00' })); ok(q.ok && calls.length === c0 && !q.visit.meet && /오시는 길/.test(smsTxt(k)) && !/화상/.test(smsTxt(k)), '⑬ 방문은 예전 그대로 ' + smsTxt(k));
+}
 console.log(fail ? '실패 ' + fail + ' / ' + n : '창구 의뢰 처리 시험 ' + n + '가지 통과'); process.exit(fail ? 1 : 0);

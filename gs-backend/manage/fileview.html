@@ -658,7 +658,7 @@
         put.disabled = true; var info = c.body.querySelector('.putInfo'); info.textContent = '넣는 중…';
         var saved = 0, skipped = 0, seq = Promise.resolve();
         keys.forEach(function(mi){ seq = seq.then(function(){ return callGas('sf_mail_save', { messageId: res.messages[mi].id, indexes: byMsg[mi], caseId: caseId }).then(function(r){ if (r && !r.error){ saved += r.saved.length; skipped += r.skipped.length; } else throw new Error((r && r.error) || ''); }); }); });
-        seq.then(function(){ put.disabled = false; info.textContent = saved + '개 넣음' + (skipped ? '(이미 있는 ' + skipped + '개 건너뜀)' : '') + ' — 서류 읽기가 이어서 읽습니다.'; say('첨부 ' + saved + '개를 사건 폴더에 넣었습니다.'); })
+        seq.then(function(){ put.disabled = false; info.textContent = saved + '개 넣음' + (skipped ? '(이미 있는 ' + skipped + '개 건너뜀)' : '') + ' — 서류 읽기가 이어서 읽습니다.'; say('첨부 ' + saved + '개를 사건의 제출자료에 넣었습니다.'); })
           .catch(function(e){ put.disabled = false; info.textContent = '못 넣음: ' + e.message; });
       });
     });

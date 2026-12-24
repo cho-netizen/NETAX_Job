@@ -393,6 +393,12 @@ function tg_handleUpdate_(u) {
       if (br.ok && !br.keep && cq.message) { try { tg_api_('editMessageReplyMarkup', { chat_id: cq.message.chat.id, message_id: cq.message.message_id, reply_markup: { inline_keyboard: [[{ text: '✔ ' + String(br.text || '').slice(0, 30), callback_data: 'na' }]] } }); } catch (e) {} }
       return { bk: br.ok };
     }
+    if (parts[0] === 'gl') { // [2026-12-24] 구글 할 일·메일 첨부 여쭘 — GoogleLink.js
+      var gr = typeof gl_tgButton_ === 'function' ? gl_tgButton_(parts) : { ok: false, text: '구글 잇기가 없습니다' };
+      tg_api_('answerCallbackQuery', { callback_query_id: cq.id, text: String(gr.text || '').slice(0, 190), show_alert: !gr.ok });
+      if (gr.ok && cq.message) { try { tg_api_('editMessageReplyMarkup', { chat_id: cq.message.chat.id, message_id: cq.message.message_id, reply_markup: { inline_keyboard: [[{ text: '✔ ' + String(gr.text || '').slice(0, 30), callback_data: 'gl:done' }]] } }); } catch (e) {} }
+      return { gl: gr.ok };
+    }
     if (parts[0] === 'fl') { // [2026-12-09 위하고 7단계 뒤쪽] 신고 승인 카드 [신고]/[보류] — WehagoFile.js
       var fr = typeof bkfile_tgButton_ === 'function' ? bkfile_tgButton_(parts) : { ok: false, text: '신고 승인 길이 없습니다' };
       tg_api_('answerCallbackQuery', { callback_query_id: cq.id, text: String(fr.text || '').slice(0, 190), show_alert: !fr.ok });
