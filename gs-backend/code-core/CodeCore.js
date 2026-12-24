@@ -20414,6 +20414,21 @@ function cpPdfSample_(body) {
   });
   return { ok: true, folderId: sf.getId(), results: out };
 }
+// =========================================================
+// [2026.10.19 3번 세션] 묶음만 남은 지난 사건 — 제출용 묶음 PDF(「01 기본증명.pdf」 60쪽 등)를 문서별 PDF로 나누기(미리 보기 → 승인 → 만들기).
+//  세무사님: "현재는 신고제출용 파일만 남기고 원본이나 임시파일을 삭제하였을 가능성도 많다" — 개발용 7사건에서 묶음 구간 대부분(61개 중 57개)이 낱장 없이 묶음에만 있었다.
+//  원본 묶음은 그대로(지우거나 옮기지 않음). 나눈 PDF는 같은 폴더에, 설명 칸에 "묶음 「…」 n~m쪽에서 나눔".
+//  쪽 글: 글자층 쪽은 화면(pdf.js)이 뽑아 보내고, 그림 쪽은 서버가 쪽마다 드라이브 글자인식(0원, 기억 ocrpage1_ — 일괄과 같은 기억이라 두 번 읽지 않음).
+//  자르는 자리: 사건처리가 묶음을 서류별 구간으로 펼칠 때와 같은 규칙(docBundleSplit_)을 쪽 글을 이어 붙인 글에 돌려 쪽 번호로 옮긴다.
+//  만든 PDF는 sv.scanSplits(원본 → 나눈 파일, 원근보정·서류 나누기와 같은 기록)로 — 나눈 파일이 다 읽히면 사건처리가 원본 대신 나눈 쪽으로 읽어 같은 서류를 두 번 세지 않는다
+// =========================================================
+// 쪽 글 배열 → 구간 [{pages:[1부터], title, text, why}]. 드라이브·사건 없이 도는 순수 함수(이 PC 시험과 같은 코드).
+//  묶음을 실제로 나눌 때는 쪽이 단위다 — 쪽마다 "새 서류가 시작하는가"를 서식 구조로 본다:
+//   ① 쪽 표시 "n/N"(n ≥ 2)이면 앞 서류의 다음 쪽 ② 문서 번호(정부24 문서확인번호·발급확인번호·발급번호)가 앞 쪽과 다르면 새 서류, 같으면 같은 서류
+//   ③ 첫 줄들(14줄 안)에 서식 제목 줄(docBundleTitleFam_ — 사건처리 묶음 구간과 같은 제목 규칙)이나 "…서·증·원·장·표"로 끝나는 짧은 제목 줄이 있으면 새 서류
+//   ④ [2026.12.24] 쪽 표시가 1부터 다시 시작하거나 총쪽수가 바뀌면 새 서류. 문서 번호는 바로 앞 쪽이 아니라 그 서류에서 마지막으로 읽은 번호와 견준다
+//   ⑤ 그 밖의 쪽(제목 없는 쪽)은 앞 서류의 이어짐 — 이어진다는 근거(같은 번호·다음 쪽 번호·이어지는 조항·같은 머리글)가 없으면 unsure(자신 없는 자리)로 알린다. 사건처리가 읽기용으로 정한 구간(docBundleSplit_)의 시작 쪽도 새 서류로 더한다
+function tcBundleSplitPlan_(texts, wholeType, rules) { const a = tcBundleSplitAll_(texts, wholeType, rules); return a.length >= 2 ? a : []; }
 function tcPagesLabel_(pages) { // [1,2,3,7] → "1~3·7쪽"
   const out = []; let s = null, p = null;
   pages.concat([null]).forEach(function (k) { if (k !== null && p !== null && k === p + 1) { p = k; return; } if (s !== null) out.push(s === p ? String(s) : s + '~' + p); s = p = k; });
@@ -20425,8 +20440,8 @@ function caseProcBundlePlan_(c, body) {
   if (!id || texts.length < 2) return { error: '쪽 글이 모자람(두 쪽 이상 필요)' };
   const df = DriveApp.getFileById(id), name = df.getName(), mod = df.getLastUpdated().getTime();
   let whole = null; try { whole = docParseText_(texts.join('\n')); } catch (e) {}
-  const secs = tcBundleSplitPlan_(texts, whole && whole.type);
-  if (secs.length < 2) return { ok: true, sections: [], why: '쪽 글로 다시 보니 서류가 둘 이상으로 갈리지 않음 — 나누지 않음' };
+  const secs = (body.all ? tcBundleSplitAll_ : tcBundleSplitPlan_)(texts, whole && whole.type, docRulesFor_(c.id));
+  if (secs.length < 2 && !body.all) return { ok: true, sections: [], why: '쪽 글로 다시 보니 서류가 둘 이상으로 갈리지 않음 — 나누지 않음' };
   // 낱장 사본 — 같은 서류가 사건 폴더에 따로 있으면 나누지 않아도 됨(기본 끔)
   const cache = CacheService.getScriptCache(), prev = TC_NO_NEW_OCR_; TC_NO_NEW_OCR_ = true;
   let loose = [];
@@ -20446,7 +20461,7 @@ function caseProcBundlePlan_(c, body) {
     let nm = tcPdfConvName_(c, { name: s.title + '.pdf', modified: mod }, [s.text], pt) || s.title;
     if (used[nm]) nm += '_' + tcPagesLabel_(s.pages).replace(/쪽$/, '쪽'); used[nm] = 1;
     const cm = marks['sec' + i];
-    return { no: i + 1, pages: s.pages, pagesLabel: tcPagesLabel_(s.pages), title: s.title, label: caseProcScanName_(pt) || s.title, name: nm + '.pdf', why: s.why || '', shared: s.shared, copyOf: cm ? cm.keepName : '', copyWhy: cm ? cm.why : '' };
+    return { no: i + 1, pages: s.pages, pagesLabel: tcPagesLabel_(s.pages), title: s.title, label: caseProcScanName_(pt) || s.title, name: nm + '.pdf', why: s.why || '', unsure: s.unsure || [], shared: s.shared, copyOf: cm ? cm.keepName : '', copyWhy: cm ? cm.why : '' };
   });
   return { ok: true, name: name, n: texts.length, sections: out };
 }
@@ -25911,6 +25926,46 @@ function caseProcScanName_(p) {
   if (!p) return '';
   const nm = String(p.l || CASEPROC_SCAN_TYPE_NAME_[p.t] || '').replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
   return nm;
+}
+// 원본 ↔ 보정본 짝에서 뺄 쪽 — { 파일ID: 이유 }. 짝 기록: sv.scanPairs[보정본ID] = [원본ID…](여러 장을 합친 것)
+//  [2026.10.17] 한 파일을 서류별로 나눈 것: sv.scanSplits[원본ID] = [나눈 파일ID…] — 나눈 파일이 다 읽혔고 하나라도 종류가 정해졌으면 나눈 쪽으로
+function caseProcScanPairs_(files, cache, caseId) {
+  const drop = {};
+  try {
+    let sv = {};
+    if (caseId) { try { sv = caseProcLoad_(caseId) || {}; } catch (e) {} }
+    const pairs = sv.scanPairs || {}, splits = sv.scanSplits || {};
+    const byId = {}; files.forEach(function (f) { byId[f.id] = f; });
+    const list = [];
+    Object.keys(pairs).forEach(function (cid) { const os = [].concat(pairs[cid]).map(function (id) { return byId[id]; }).filter(Boolean); if (byId[cid] && os.length) list.push([byId[cid], os]); });
+    // 기록이 없는(예전·다른 화면에서 만든) "<원본>_보정.pdf"는 이름으로 짝
+    files.filter(function (f) { return /_보정(\(\d+\))?\.pdf$/i.test(f.name) && !pairs[f.id]; }).forEach(function (cf) {
+      const base = caseProcScanBase_(cf.name.replace(/\(\d+\)\.pdf$/i, '.pdf'));
+      const orig = files.filter(function (f) { return f !== cf && /^image\//.test(String(f.mimeType || '')) && caseProcScanBase_(f.name) === base; })[0];
+      if (orig) list.push([cf, [orig]]);
+    });
+    cache = cache || CacheService.getScriptCache();
+    list.forEach(function (pr) {
+      const cf = pr[0], os = pr[1];
+      const pc = caseProcParsed_(cf, cache, false), pos = os.map(function (o) { return caseProcParsed_(o, cache, false); });
+      const onames = os.map(function (o) { return o.name; }).join(', ');
+      if (!pc) { drop[cf.id] = '원근보정본(원본 ' + onames + ') — 아직 글자인식 전, 원본으로 읽음'; return; }
+      const worst = { nt: pos.some(function (p) { return !p || p.nt || p.err; }), t: pos.some(function (p) { return p && p.t; }), wn: pos.reduce(function (s, p) { return s + ((p && p.wn) || 0); }, 0) };
+      const better = !pc.nt && !pc.err && (worst.nt || (!worst.t && pc.t) || os.length > 1 || (pc.t && (pc.wn || 0) <= worst.wn));
+      if (better) os.forEach(function (o) { drop[o.id] = '원근보정' + (os.length > 1 ? '·한 문서로 합친' : '한') + ' 「' + cf.name + '」로 읽음(원본은 그대로 둠)'; });
+      else drop[cf.id] = '원근보정본이 원본(' + onames + ')보다 잘 읽히지 않아 원본으로 읽음';
+    });
+    Object.keys(splits).forEach(function (oid) {
+      const parts = [].concat(splits[oid]).map(function (id) { return byId[id]; }).filter(Boolean);
+      if (!byId[oid] || !parts.length) return;
+      // [2026-12-24 ㉠] 저절로 나눈 묶음은 분리선을 확인하시기 전까지 원본으로 읽는다
+      if (typeof slNeeds_ === 'function' && slNeeds_(sv, oid)) { parts.forEach(function (f) { drop[f.id] = '저절로 나눈 조각 — 분리선 확인 전이라 원본 「' + byId[oid].name + '」으로 읽음'; }); return; }
+      const ps = parts.map(function (f) { return caseProcParsed_(f, cache, false); });
+      if (ps.every(function (p) { return p && !p.err; }) && ps.some(function (p) { return p.t; })) drop[oid] = '서류별로 나눈 ' + parts.map(function (f) { return '「' + f.name + '」'; }).join('·') + '로 읽음(원본은 그대로 둠)';
+      else parts.forEach(function (f) { drop[f.id] = '서류별로 나눈 파일 — 아직 다 읽히지 않아 원본 「' + byId[oid].name + '」으로 읽음'; });
+    });
+  } catch (e) {}
+  return drop;
 }
 // =========================================================
 // [2026.10.17 세무사님 지적 — "공시가격 기능을 사용하지 않았다고?"] 사건처리도 세액계산기 화면의 🔍 주소검색·공시가격 자동조회와 같은 서버 기능

@@ -829,7 +829,15 @@
     } catch (e) {}
     try { nxKeepTyping_(function(){ document.dispatchEvent(new CustomEvent('nx-lists-fresh', { detail: { list: listKey, changed: diff.changed, added: diff.added, removed: diff.removed } })); }); } catch (e) {}
   }
-  function callGas(action, payload){
+  // [2026-12-24 GAS 도구 고쳐 쓰기] 넥스가 누른 단추의 결과를 모을 때만(aichat.html client:press) — 나간 서버 일의 성공·오류를 적는다
+  function nxPressNote_(action, payload, pr){
+    var w = window.nxPressWatch_; if (!w || (payload && (payload._bg || payload._ob)) || !pr || !pr.then) return pr;
+    var x = { a: action, done: false, err: '' }; w.acts.push(x); w.open++;
+    pr.then(function(r){ x.done = true; w.open--; if (r && (r.error || r.success === false || r.ok === false)) x.err = String(r.error || r.message || '하지 못함').slice(0, 160); }, function(e){ x.done = true; w.open--; x.err = String((e && e.message) || e).slice(0, 160); });
+    return pr;
+  }
+  function callGas(action, payload){ return nxPressNote_(action, payload, callGasNoted_(action, payload)); }
+  function callGasNoted_(action, payload){
     // [2026-12-02 여는 속도 — 모든 화면] 저장이 나가면(시작·끝) 세어 둔다 — 그 뒤 처음 읽는 조회는 지난 값 없이 서버 답을 기다린다(nxSwrCanStale_)
     if (nxIsWrite_(action, payload)){ nxWriteSeq_++; var nxBump_ = function(){ nxWriteSeq_++; }; return callGasInner_(action, payload).then(function(r){ nxBump_(); return r; }, function(e){ nxBump_(); throw e; }); }
     return callGasInner_(action, payload);
@@ -1542,6 +1550,7 @@
   }
 
   function toast(msg){
+    if (window.nxPressWatch_) window.nxPressWatch_.toasts.push(String(msg == null ? '' : msg).slice(0, 160));
     var el = document.getElementById('toast');
     el.textContent = msg;
     el.classList.add('shown');

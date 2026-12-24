@@ -454,16 +454,47 @@ function famView_(c) {
   return { ok: true, 가족: key, 사람: F.사람, 이전: F.이전.slice().sort(function (a, b) { return famYmd_(a.날짜) < famYmd_(b.날짜) ? -1 : 1; }), 시간줄: famTimeline_(F, today), 합산: gifts, 빈칸: gaps, 계획: (F.계획 || []).slice(-5), 법인: F.법인, 지분: F.지분, 지분현황: F.법인.map(function (k) { const H = famHoldings_(F, k.이름, today); return { 법인: k.이름, 상장: k.상장, 주주: H.주주, 합계: H.합계, 알림: H.알림 }; }), 같은고객사건: famCases_(c), 때: F.at || '', 기록: F.log.slice(-15) };
 }
 function famLog_(F, by, what, detail) { F.log.push({ at: caseProcNow_(), by: String(by || '').slice(0, 6), what: what, detail: String(detail || '').slice(0, 240) }); }
+// [2026-12-24] 칸마다 누가 적었는지 — 세무사님이 적으신 칸은 넥스·GAS가 바꾸지 못한다. 다른 값은 row.다름[칸]에 제안으로 두고, 화면에서 「받아들이기」를 누르셔야 바뀐다
+function famHas_(v) { return !(v == null || v === '' || (Array.isArray(v) && !v.length)); }
+function famSame_(k, a, b) {
+  const n = function (v) { v = Array.isArray(v) ? v.join(',') : String(v == null ? '' : v).trim(); if (/날짜|기준일|생년월일|사망일/.test(k)) return famYmd_(v) || v; const w = famNum_(v); return /금액|평가|가액|세액|표준|채무|경비|비율|주식/.test(k) && /\d/.test(v) ? String(w) : v.replace(/\s+/g, ''); };
+  return n(a) === n(b);
+}
+function famOwn_(row) { // 예전 줄(칸 기록 없음)은 줄을 적은 이로 본다
+  if (row.칸누가) return row.칸누가;
+  row.칸누가 = {};
+  if (row.누가 === '세무사님') Object.keys(row).forEach(function (k) { if (!/^(id|누가|때|칸누가|다름)$/.test(k) && famHas_(row[k]) && !(k === '근거' && /^근거 없음/.test(String(row[k])))) row.칸누가[k] = '세무사님'; });
+  return row.칸누가;
+}
+function famPut_(row, keys, src, by) { // 돌려줌: 그대로 둔 칸 이름들
+  const own = famOwn_(row), user = by === '세무사님', kept = [];
+  keys.forEach(function (k) {
+    if (src[k] === undefined) return;
+    const v = typeof src[k] === 'string' ? src[k].trim().slice(0, 300) : src[k];
+    if (!user && own[k] === '세무사님' && famHas_(row[k])) {
+      if (!famHas_(v)) return;
+      if (famSame_(k, row[k], v)) { if (row.다름) delete row.다름[k]; return; }
+      row.다름 = row.다름 || {}; row.다름[k] = { 값: v, 누가: String(by || '').slice(0, 6) || 'GAS', 때: caseProcNow_() }; kept.push(k + '(적으신 값 ' + (Array.isArray(row[k]) ? row[k].join(',') : row[k]) + ' · 제안 ' + (Array.isArray(v) ? v.join(',') : v) + ')');
+      return;
+    }
+    if (user) { if (!famHas_(v)) delete own[k]; else if (!own[k] || !famSame_(k, row[k], v)) own[k] = '세무사님'; if (row.다름) delete row.다름[k]; }
+    else own[k] = String(by || '').slice(0, 6) || 'GAS';
+    row[k] = v;
+  });
+  if (row.다름 && !Object.keys(row.다름).length) delete row.다름;
+  return kept;
+}
+function famKept_(kept) { return kept.length ? ' — 세무사님이 적으신 칸이라 그대로 두고 제안으로만 남김: ' + kept.join(', ') : ''; }
 function famPersonSet_(c, input, by) {
   const p = Object.assign({}, input.person || input.사람 || input.f || {}); if (input.id && !p.id) p.id = input.id; // 넥스 do=person{f,id} · 화면 {person}
   const name = String(p.이름 || p.name || '').trim(); if (!name && !p.id) return { ok: false, error: 'person.이름이 필요합니다' };
   return famMutate_(famKeyOf_(c), function (F) {
     let row = p.id ? F.사람.filter(function (x) { return x.id === p.id; })[0] : F.사람.filter(function (x) { return x.이름 === name; })[0];
     const isNew = !row; if (!row) { row = { id: 'p' + Date.now().toString(36) + F.사람.length }; F.사람.push(row); }
-    ['이름', '관계', '생년월일', '사망일', '상속인', '배우자', '부모', '세대', '주소', '메모', '출처'].forEach(function (k) { if (p[k] !== undefined) row[k] = typeof p[k] === 'string' ? p[k].trim().slice(0, 200) : p[k]; });
-    if (name) row.이름 = name; row.누가 = String(by || '').slice(0, 6); row.때 = caseProcNow_();
+    if (name) p.이름 = name;
+    const kept = famPut_(row, ['이름', '관계', '생년월일', '사망일', '상속인', '배우자', '부모', '세대', '주소', '메모', '출처'], p, by); row.누가 = String(by || '').slice(0, 6); row.때 = caseProcNow_();
     famLog_(F, by, isNew ? '사람 더함' : '사람 고침', row.이름 + (row.관계 ? '(' + row.관계 + ')' : ''));
-    return { ok: true, id: row.id, 사람: row, message: (isNew ? '가족 지도에 사람 더함: ' : '사람 고침: ') + row.이름 };
+    return { ok: true, id: row.id, 사람: row, message: (isNew ? '가족 지도에 사람 더함: ' : '사람 고침: ') + row.이름 + famKept_(kept) };
   });
 }
 function famTransferSet_(c, input, by) {
@@ -475,20 +506,22 @@ function famTransferSet_(c, input, by) {
     let row = t.id ? F.이전.filter(function (x) { return x.id === t.id; })[0] : null;
     if (t.id && !row) return { ok: false, error: '그 이전 줄이 없음: ' + t.id };
     const isNew = !row; if (!row) { row = { id: 't' + Date.now().toString(36) + F.이전.length }; F.이전.push(row); }
-    ['종류', '날짜', '주는', '받는', '관계', '물건', '물건종류', '금액', '평가', '채무인수', '과세가액', '과세표준', '산출세액', '납부세액', '공제사용', '신고', '합산배제', '상속분', '주는이취득가액', '주는이취득일', '주는이필요경비', '특례', '특례밖금액', '특례밖과세표준', '특례밖산출세액', '특례밖공제사용', '이자', '적정이자율', '상환일', '무상', '감면세액', '감면', '시가', '증여재산가액', '특수관계', '반환일', '결정일', '법인', '지분', '사건id', '근거', '메모'].forEach(function (k) { if (t[k] !== undefined) row[k] = typeof t[k] === 'string' ? t[k].trim().slice(0, 300) : t[k]; });
+    const kept = famPut_(row, ['종류', '날짜', '주는', '받는', '관계', '물건', '물건종류', '금액', '평가', '채무인수', '과세가액', '과세표준', '산출세액', '납부세액', '공제사용', '신고', '합산배제', '상속분', '주는이취득가액', '주는이취득일', '주는이필요경비', '특례', '특례밖금액', '특례밖과세표준', '특례밖산출세액', '특례밖공제사용', '이자', '적정이자율', '상환일', '무상', '감면세액', '감면', '시가', '증여재산가액', '특수관계', '반환일', '결정일', '법인', '지분', '사건id', '근거', '메모'], t, by);
     if (row.날짜) row.날짜 = famYmd_(row.날짜) || row.날짜;
     row.누가 = String(by || '').slice(0, 6); row.때 = caseProcNow_(); if (!row.근거) row.근거 = '근거 없음 — 잠정(서류로 확인할 것)';
     // 사람이 지도에 없으면 이름만으로 더한다(관계는 비움 — 넥스·세무사님이 채움)
     [row.주는, row.받는].forEach(function (n) { if (n && !famPerson_(F, n)) F.사람.push({ id: 'p' + Date.now().toString(36) + F.사람.length, 이름: String(n).trim(), 누가: row.누가, 때: row.때, 출처: '이전 줄에서 이름만' }); });
     famLog_(F, by, isNew ? '이전 더함' : '이전 고침', row.종류 + ' ' + row.날짜 + ' ' + famName_(F, row.주는) + '→' + famName_(F, row.받는) + ' ' + famWon_(famNum_(row.금액)));
     const pr = famIsGift_(row) ? famPriorGifts_(F, { date: row.날짜, donee: row.받는, donor: row.주는, relation: row.관계, amount: famGiftValue_(row), skipId: row.id }) : null;
-    return { ok: true, id: row.id, 이전: row, 합산될지난증여: pr ? { 합계: pr.합계, 건수: pr.list.length, 알림: pr.알림 } : undefined, message: (isNew ? '가족 지도에 ' : '고침: ') + row.종류 + ' ' + (row.날짜 || '') + ' ' + famWon_(famNum_(row.금액)) };
+    return { ok: true, id: row.id, 이전: row, 합산될지난증여: pr ? { 합계: pr.합계, 건수: pr.list.length, 알림: pr.알림 } : undefined, message: (isNew ? '가족 지도에 ' : '고침: ') + row.종류 + ' ' + (row.날짜 || '') + ' ' + famWon_(famNum_(row.금액)) + famKept_(kept) };
   });
 }
 function famDrop_(c, input, by) {
   const id = String(input.id || '').trim(); if (!id) return { ok: false, error: 'id(사람 p… 또는 이전 t…)가 필요합니다' };
   return famMutate_(famKeyOf_(c), function (F) {
     const cnt = function () { return F.사람.length + F.이전.length + F.법인.length + F.지분.length; }, before = cnt();
+    const mine = by === '세무사님' ? null : [F.사람, F.이전, F.법인, F.지분].reduce(function (a, l) { return a.concat(l); }, []).filter(function (x) { return x.id === id && Object.keys(famOwn_(x)).some(function (k) { return x.칸누가[k] === '세무사님'; }); })[0];
+    if (mine) return { ok: false, error: '세무사님이 적으신 줄이라 지우지 않았습니다 — 지울 까닭을 말씀드리고 화면에서 지우시게 하세요' };
     const keep = function (x) { return x.id !== id; };
     F.사람 = F.사람.filter(keep); F.이전 = F.이전.filter(keep); F.법인 = F.법인.filter(keep); F.지분 = F.지분.filter(keep);
     if (before === cnt()) return { ok: false, error: '그 줄이 없음: ' + id };
@@ -505,10 +538,10 @@ function famCorpSet_(c, input, by) {
   return famMutate_(famKeyOf_(c), function (F) {
     let row = k.id ? F.법인.filter(function (x) { return x.id === k.id; })[0] : F.법인.filter(function (x) { return x.이름 === name; })[0];
     const isNew = !row; if (!row) { row = { id: 'k' + Date.now().toString(36) + F.법인.length }; F.법인.push(row); }
-    ['이름', '사업자번호', '상장', '발행주식', '업종', '메모', '출처'].forEach(function (f) { if (k[f] !== undefined) row[f] = typeof k[f] === 'string' ? k[f].trim().slice(0, 200) : k[f]; });
-    if (name) row.이름 = name; row.누가 = String(by || '').slice(0, 6); row.때 = caseProcNow_();
+    if (name) k.이름 = name;
+    const kept = famPut_(row, ['이름', '사업자번호', '상장', '발행주식', '업종', '메모', '출처'], k, by); row.누가 = String(by || '').slice(0, 6); row.때 = caseProcNow_();
     famLog_(F, by, isNew ? '법인 더함' : '법인 고침', row.이름);
-    return { ok: true, id: row.id, 법인: row, message: (isNew ? '가족 지도에 법인 더함: ' : '법인 고침: ') + row.이름 };
+    return { ok: true, id: row.id, 법인: row, message: (isNew ? '가족 지도에 법인 더함: ' : '법인 고침: ') + row.이름 + famKept_(kept) };
   });
 }
 function famShareSet_(c, input, by) {
@@ -519,13 +552,13 @@ function famShareSet_(c, input, by) {
     let row = s.id ? F.지분.filter(function (x) { return x.id === s.id; })[0] : null;
     if (s.id && !row) return { ok: false, error: '그 지분 줄이 없음: ' + s.id };
     const isNew = !row; if (!row) { row = { id: 's' + Date.now().toString(36) + F.지분.length }; F.지분.push(row); }
-    ['사람', '법인', '비율', '주식수', '기준일', '명의만', '실질소유자', '근거', '메모'].forEach(function (f) { if (s[f] !== undefined) row[f] = typeof s[f] === 'string' ? s[f].trim().slice(0, 200) : s[f]; });
+    const kept = famPut_(row, ['사람', '법인', '비율', '주식수', '기준일', '명의만', '실질소유자', '근거', '메모'], s, by);
     if (row.기준일) row.기준일 = famYmd_(row.기준일) || row.기준일;
     if (row.사람 && !famPerson_(F, row.사람) && !famCorp_(F, row.사람)) F.사람.push({ id: 'p' + Date.now().toString(36) + F.사람.length, 이름: String(row.사람).trim(), 출처: '지분 줄에서 이름만' });
     if (row.법인 && !famCorp_(F, row.법인)) F.법인.push({ id: 'k' + Date.now().toString(36) + F.법인.length, 이름: String(row.법인).trim(), 출처: '지분 줄에서 이름만' });
     row.누가 = String(by || '').slice(0, 6); row.때 = caseProcNow_(); if (!row.근거) row.근거 = '근거 없음 — 잠정(주주명부·주식변동상황명세서로 확인할 것)';
     famLog_(F, by, isNew ? '지분 더함' : '지분 고침', famName_(F, row.사람) + ' ' + row.법인 + ' ' + row.비율 + '% (' + (row.기준일 || '기준일 없음') + ')');
-    return { ok: true, id: row.id, 지분: row, message: (isNew ? '가족 지도에 지분 더함: ' : '지분 고침: ') + famName_(F, row.사람) + ' ' + row.법인 + ' ' + row.비율 + '%' };
+    return { ok: true, id: row.id, 지분: row, message: (isNew ? '가족 지도에 지분 더함: ' : '지분 고침: ') + famName_(F, row.사람) + ' ' + row.법인 + ' ' + row.비율 + '%' + famKept_(kept) };
   });
 }
 // 그날 현재 한 법인의 주주별 지분(%) — 지분 줄(기준일 ≤ 그날, 사람마다 가장 늦은 줄) + 그 뒤 이전 줄(지분 %) 반영. 순수 셈.

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-24 08:35 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-24 09:07 UTC) -->
   <base target="_top">
   <!-- [2026-12-24] 공용 PC — 세무사님 「언제어디서든 항상 같은 환경」·전자책상 검토서에서 찾은 흠(남의 PC에서 넥스를 쓰고 창만 닫으면
      고객 이름·사건 내용 사본이 그 브라우저에 남음) → 「권커푸배」.
@@ -3032,6 +3032,337 @@
     });
     return seq.then(function(){ say(ok + '개 올렸습니다' + (bad.length ? ' · 못 올림: ' + bad.join(', ') : '') + '.'); return { ok: ok, bad: bad }; });
   };
+})();
+</script>
+
+<!-- [2026-12-24] 묶음 PDF 분리선 — 원본 묶음을 쪽 그림으로 펼치고 지금 나뉜 자리에 선을 그어 보여 준다. 맞으면 「맞음 — 통과」,
+     틀리면 선을 더하고·지우고·옮긴 뒤 「이 선대로 다시 나누기」(원본에서 다시 떼므로 앞뒤 서류를 오려 붙일 일이 없다).
+     근거: 세무사님 12-24 「원시파일을 띄우고 현재 나누어진 분리선을 보여주는 거지. 맞으면 통과 아니면 내가 분리선을 추가,삭제,이동시키면 그대로 다시 분리작업이 되도록 말야」
+     · 서버 = SplitLines.js(splitView·splitList·splitRedo·splitPass·splitBack·splitSkip). 넥스는 doc_organize split_*로 같은 일을 한다(뒤 일은 aichat.html NXAI_TIDY_가 nxSL.redo를 부름).
+     · 부르는 곳: 넥스 창 「저절로 정리」·서류 화면 「저절로 정리」의 「분리선 보기」·「확인할 묶음」. -->
+<style>
+  .nxsl-body{ flex:1; min-height:0; overflow:auto; padding:10px 12px 24px; }
+  .nxsl-note{ padding:6px 12px; font-size:13px; border-bottom:1px solid var(--line, #ddd); display:flex; flex-wrap:wrap; gap:4px 14px; align-items:center; }
+  .nxsl-key{ display:inline-flex; align-items:center; gap:5px; color:var(--muted, #667); white-space:nowrap; }
+  .nxsl-key i{ display:inline-block; width:4px; height:15px; border-radius:2px; }
+  .nxsl-flow{ display:flex; flex-wrap:wrap; align-items:stretch; row-gap:16px; user-select:none; }
+  .nxsl-cell{ position:relative; width:136px; display:flex; flex-direction:column; }
+  .nxsl-doc{ height:46px; padding:0 2px 3px; overflow:visible; position:relative; }
+  .nxsl-name{ position:absolute; left:2px; top:0; width:250px; z-index:2; display:flex; flex-direction:column; gap:1px; }
+  .nxsl-cell.one .nxsl-name{ width:132px; }
+  .nxsl-name input{ width:100%; height:25px; box-sizing:border-box; border:1px solid var(--line, #ccd); border-radius:5px; padding:0 5px; font-size:12.5px; font-weight:600; background:var(--panel, #fff); color:var(--ink, #111); }
+  .nxsl-name span{ font-size:11.5px; color:var(--muted, #667); white-space:nowrap; }
+  .nxsl-name label{ cursor:pointer; }
+  .nxsl-pic{ position:relative; height:180px; border:1px solid var(--line, #ccd); border-radius:4px; background:#fff; cursor:pointer; overflow:hidden; display:flex; align-items:center; justify-content:center; touch-action:pan-y; }
+  .nxsl-pic img{ max-width:100%; max-height:100%; display:block; pointer-events:none; }
+  .nxsl-pic:focus-visible, .nxsl-cut:focus-visible{ outline:2px solid #1f5fd0; outline-offset:1px; }
+  .nxsl-pic .w{ color:#889; font-size:12px; }
+  .nxsl-cell.b .nxsl-pic{ box-shadow:0 0 0 3px #e4ecfb; }
+  .nxsl-cell.a .nxsl-pic{ box-shadow:0 0 0 3px #f5efdc; }
+  .nxsl-cell.skip .nxsl-pic{ opacity:.4; }
+  .nxsl-cell.lift .nxsl-pic{ opacity:.35; }
+  .nxsl-cell.drop .nxsl-pic{ box-shadow:0 0 0 3px #c0392b; }
+  .nxsl-no{ text-align:center; font-size:12px; padding-top:3px; color:var(--muted, #667); }
+  .nxsl-cut{ width:26px; flex:0 0 26px; padding:46px 0 18px; border:0; background:none; cursor:pointer; position:relative; display:flex; justify-content:center; touch-action:none; }
+  .nxsl-cut i{ display:block; width:4px; height:100%; border-radius:3px; background:transparent; }
+  .nxsl-cut:hover i{ background:#c9d1e0; }
+  .nxsl-cut.g i, .nxsl-key .g{ background:#20407a; }
+  .nxsl-cut.m i, .nxsl-key .m{ background:#c0392b; }
+  .nxsl-cut.q i{ background:repeating-linear-gradient(180deg, #d9822b 0 7px, transparent 7px 12px); }
+  .nxsl-key .q{ background:repeating-linear-gradient(180deg, #d9822b 0 4px, transparent 4px 7px); }
+  .nxsl-cut.q::after{ content:'?'; position:absolute; top:26px; left:4px; width:18px; height:18px; line-height:18px; border-radius:9px; font-size:12px; font-weight:700; text-align:center; background:#d9822b; color:#fff; }
+  .nxsl-cut.over i{ background:#c0392b; width:7px; }
+  .nxsl-cut b{ position:absolute; top:50%; left:3px; width:20px; height:20px; line-height:18px; border-radius:10px; text-align:center; font-size:14px; background:#445; color:#fff; opacity:0; }
+  .nxsl-cut:hover b, .nxsl-cut:focus-visible b{ opacity:1; }
+  .nxsl-foot{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; padding:9px 12px; border-top:1px solid var(--line, #ddd); background:var(--bg-soft, #f4f6fa); }
+  .nxsl-foot .st{ flex:1 1 200px; font-size:13px; min-width:0; }
+  .nxsl-foot .nxfv-btn:disabled{ opacity:.45; cursor:default; }
+  .nxsl-near{ margin-top:18px; border-top:1px solid var(--line, #ddd); padding-top:10px; font-size:13px; }
+  .nxsl-near label{ display:flex; gap:7px; align-items:center; padding:3px 0; }
+  .nxsl-big{ position:absolute; inset:0; z-index:5; background:var(--panel, #fff); display:flex; flex-direction:column; }
+  .nxsl-big .pg{ flex:1; min-height:0; overflow:auto; text-align:center; background:#8a90a0; padding:10px; }
+  .nxsl-big .pg canvas{ background:#fff; max-width:100%; }
+  .nxsl-list{ width:100%; border-collapse:collapse; font-size:13px; }
+  .nxsl-list th, .nxsl-list td{ text-align:left; padding:7px 8px; border-bottom:1px solid var(--line, #e3e6ee); white-space:nowrap; }
+  .nxsl-list td.n{ white-space:normal; word-break:break-all; min-width:160px; }
+  body.lay-phone .nxsl-cell{ width:104px; }
+  body.lay-phone .nxsl-pic{ height:140px; }
+  body.lay-phone .nxsl-name{ width:104px; }
+  body.lay-phone .nxsl-cut{ width:30px; flex-basis:30px; }
+</style>
+<script>
+(function(){
+  var SL = window.nxSL = window.nxSL || {}, W = null;
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function say(m, bad){ if (typeof toast === 'function') toast(m, bad ? 'error' : undefined); }
+  function errText(e){ return String((e && e.message) || e || '알 수 없는 오류'); }
+  function b64(u){ var s = ''; for (var i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); }
+  async function gas(caseId, step, o){ var r = await callGas('case_proc', Object.assign({ caseId: caseId, step: step }, o || {})); if (!r || r.error || !r.ok){ var e = new Error((r && r.error) || '서버 응답 없음'); e.stale = !!(r && r.stale); throw e; } return r; }
+  function key(p){ return (p || []).join(','); }
+  function label(p){ var a = p.slice(), o = [], i = 0; while (i < a.length){ var j = i; while (j + 1 < a.length && a[j + 1] === a[j] + 1) j++; o.push(j > i ? a[i] + '~' + a[j] : String(a[i])); i = j + 1; } return o.join('·') + '쪽'; }
+  function pdfName(s, g){ var n = String(s || '').trim().replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ') || ('서류_' + label(g)); return /\.pdf$/i.test(n) ? n : n + '.pdf'; }
+
+  // 원본에서 다시 떼기 — 쪽 구성이 그대로인 조각은 파일을 그대로 두고(적어 두신 것·이음이 안 끊김), 바뀐 것만 새로 떼어 모두 저장한 뒤 서버가 한 번에 바꾼다
+  SL.redo = async function(o, tell){
+    tell = tell || function(){};
+    if (typeof PDFLib === 'undefined') throw new Error('PDF 도구가 아직 준비되지 않음 — 화면을 새로 고친 뒤 다시 눌러 주세요');
+    var keep = {}; (o.view.parts || []).forEach(function(p){ if (p.there) keep[key(p.pages)] = p.id; });
+    var src = null, parts = [], made = [];
+    try {
+      for (var i = 0; i < o.groups.length; i++){
+        var g = o.groups[i], nm = pdfName(g.name, g.pages), id = keep[key(g.pages)];
+        if (id){ delete keep[key(g.pages)]; parts.push({ id: id, name: nm, pages: g.pages }); continue; }
+        tell('서류 떼는 중… ' + (i + 1) + '/' + o.groups.length);
+        if (!src) src = await PDFLib.PDFDocument.load(o.bytes, { ignoreEncryption: true });
+        var d = await PDFLib.PDFDocument.create(), cp = await d.copyPages(src, g.pages.map(function(p){ return p - 1; }));
+        cp.forEach(function(p){ d.addPage(p); });
+        var up = await callGas('uploadFile', { folderId: o.view.folderId, name: nm, mimeType: 'application/pdf', base64Data: b64(await d.save()) });
+        if (!up || up.error || !up.id) throw new Error((up && up.error) || '나눈 PDF 저장 실패');
+        made.push(up.id); parts.push({ id: up.id, name: up.name || nm, pages: g.pages });
+      }
+      tell('나눈 기록 바꾸는 중…');
+      return await gas(o.caseId, 'splitRedo', { orig: o.view.orig, baseAt: o.view.at || '', n: o.n, heads: o.heads || [], parts: parts, skip: o.skip || [], near: o.near || [], by: o.by || '' });
+    } catch (e) {
+      // 도중에 멈추면 이번에 올린 조각만 치운다 — 옛 조각과 기록은 그대로
+      if (made.length){ try { await callGas('case_proc', { caseId: o.caseId, step: 'splitDrop', orig: o.view.orig, ids: made }); } catch (x) {} }
+      throw e;
+    }
+  };
+
+  function shell(title){
+    close(true);
+    var ov = document.createElement('div'); ov.className = 'nxfv-ov nxsl-ov';
+    ov.innerHTML = '<div class="nxfv-panel" role="dialog" aria-modal="true" aria-label="묶음 PDF 분리선" style="position:relative;"><div class="nxfv-head"><div class="nxfv-title"></div><div class="nxfv-tools"></div></div><div class="nxsl-note" hidden></div><div class="nxsl-body"></div><div class="nxsl-foot" hidden></div></div>';
+    document.body.appendChild(ov);
+    ov.querySelector('.nxfv-title').textContent = title;
+    W = { ov: ov, q: function(s){ return ov.querySelector(s); } };
+    W.esc = function(e){ if (e.key !== 'Escape' || !W) return; if (document.querySelector('.nx-confirm-ov, .nxc-ov')) return; e.stopPropagation(); if (W.big){ W.big.remove(); W.big = null; return; } SL.close(); };
+    document.addEventListener('keydown', W.esc, true);
+    tool('닫기', SL.close);
+    return W;
+  }
+  function tool(t, fn, front){ var b = document.createElement('button'); b.type = 'button'; b.className = 'nxfv-btn'; b.textContent = t; b.addEventListener('click', fn); var h = W.q('.nxfv-tools'); if (front) h.insertBefore(b, h.firstChild); else h.appendChild(b); return b; }
+  function close(force){ if (!W) return; if (W.io) W.io.disconnect(); if (W.doc) try { W.doc.destroy(); } catch (e) {} document.removeEventListener('keydown', W.esc, true); W.ov.remove(); var cb = W.onClose; W = null; if (cb && !force) cb(); }
+  SL.close = async function(){
+    if (!W) return; if (W.busy){ say('다시 나누는 중입니다 — 끝난 뒤 닫아 주세요'); return; }
+    if (W.groups && dirty() && !(await nxConfirm_('고치신 분리선을 아직 다시 나누지 않았습니다. 그냥 닫을까요?'))) return;
+    close();
+  };
+
+  // ── 확인할 묶음 목록 ──
+  SL.list = async function(caseId, onClose){
+    var w = shell('묶음 PDF 분리선 — 확인할 묶음'); w.onClose = onClose; w.caseId = caseId;
+    var b = w.q('.nxsl-body'); b.textContent = '묶음 찾는 중…';
+    try {
+      var r = await gas(caseId, 'splitList', { deep: true }); if (W !== w) return;
+      if (!r.items.length){ b.textContent = '이 사건에는 나눈 묶음 PDF가 없습니다.'; return; }
+      b.innerHTML = '<div style="margin-bottom:8px;font-size:13px;">확인할 묶음 <b>' + r.need + '</b> · 확인하신 ' + r.checked + '개 가운데 고칠 것 없이 통과 <b>' + r.clean + '</b>' + (r.checked ? '(' + Math.round(r.clean / r.checked * 100) + '%)' : '') + '</div><div style="overflow-x:auto;"><table class="nxsl-list"><tr><th>상태</th><th>원본 묶음</th><th>서류</th><th></th></tr>'
+        + r.items.map(function(x, i){ return '<tr><td>' + (x.need ? '<b>' + esc(x.state) + '</b>' : esc(x.state)) + (x.want ? ' · 넥스가 고치는 중' : '') + '</td><td class="n">' + esc(x.name) + (x.why ? '<div style="color:var(--muted,#667);">' + esc(x.why) + '</div>' : '') + '</td><td>' + (x.docs || '') + '</td><td><button type="button" class="nxfv-btn" data-i="' + i + '">분리선 보기</button></td></tr>'; }).join('') + '</table></div>';
+      b.querySelectorAll('[data-i]').forEach(function(bt){ bt.addEventListener('click', function(){ var x = r.items[+bt.getAttribute('data-i')]; SL.open({ caseId: caseId, fileId: x.orig, name: x.name, items: r.items, onClose: onClose }); }); });
+    } catch (e) { if (W === w) b.textContent = '묶음 목록을 불러오지 못했습니다: ' + errText(e); }
+  };
+
+  // ── 한 묶음 ──
+  function snap(){ return JSON.stringify(W.groups.map(function(g){ return [g.pages, g.skip ? 1 : 0, g.name]; })); }
+  function dirty(){ return snap() !== W.base; }
+  function save(){ W.undo.push(JSON.stringify(W.groups)); if (W.undo.length > 60) W.undo.shift(); }
+  SL.open = async function(o){
+    var w = shell(o.name || '묶음 PDF'); Object.assign(w, { caseId: o.caseId, items: o.items || null, onClose: o.onClose, undo: [], unsure: {}, thumbs: {}, pick: {}, near: {} });
+    var b = w.q('.nxsl-body'); b.textContent = '원본 묶음 여는 중…';
+    if (w.items) tool('목록으로', async function(){ if (dirtyAsk_() && !(await nxConfirm_('고치신 분리선을 아직 다시 나누지 않았습니다. 목록으로 갈까요?'))) return; if (W && !W.busy) SL.list(o.caseId, o.onClose); }, true);
+    try {
+      if (typeof pdfjsLib === 'undefined') throw new Error('PDF 그리기 도구를 불러오지 못했습니다 — 화면을 새로 고쳐 주세요');
+      var got = await Promise.all([gas(o.caseId, 'splitView', { fileId: o.fileId }), nxFV.readBin({ id: o.fileId, name: o.name || '', mimeType: 'application/pdf' })]);
+      if (W !== w) return;
+      w.view = got[0]; w.bytes = got[1]; w.q('.nxfv-title').textContent = w.view.name;
+      w.doc = await pdfjsLib.getDocument({ data: w.bytes.slice(), isEvalSupported: false }).promise; if (W !== w) return;
+      w.n = w.doc.numPages;
+      start(w); render(); texts(w);
+    } catch (e) { if (W === w) b.textContent = '묶음을 열지 못했습니다: ' + errText(e); }
+  };
+  function dirtyAsk_(){ return !!(W && W.groups && dirty()); }
+  function start(w){
+    var v = w.view, gs = (v.parts || []).map(function(p){ return { name: String(p.name || '').replace(/\.pdf$/i, ''), pages: p.pages.slice(), by: 'g' }; });
+    (v.skip || []).forEach(function(s){ gs.push({ name: s.label || '', pages: s.pages.slice(), by: 'g', skip: true }); });
+    var seen = {}; gs.forEach(function(g){ g.pages.forEach(function(p){ seen[p] = 1; }); });
+    var miss = []; for (var p = 1; p <= w.n; p++) if (!seen[p]) miss.push(p);
+    w.fresh = !v.parts.length;
+    if (miss.length) gs.push({ name: '', pages: miss, by: 'g', auto: 1 });
+    gs.sort(function(a, c){ return a.pages[0] - c.pages[0]; });
+    w.groups = gs; w.first = JSON.stringify(gs); w.base = snap();
+  }
+  // 쪽 글 — 뒤에서 뽑아 「자신 없는 자리」와 서류 이름 짐작에 쓴다(없어도 선은 고칠 수 있음)
+  async function texts(w){
+    try {
+      if (typeof window.nxBundleTexts_ !== 'function') return;
+      w.tell = '쪽 글 읽는 중 — 그동안에도 고치실 수 있습니다'; foot();
+      w.texts = await window.nxBundleTexts_({ caseId: w.caseId }, { id: w.view.orig, name: w.view.name }, w.bytes, function(){}); if (W !== w) return;
+      var r = await gas(w.caseId, 'bundlePlan', { fileId: w.view.orig, texts: w.texts, all: true }); if (W !== w) return;
+      w.plan = r.sections || []; w.heads = w.texts.map(function(t){ return String(t || '').replace(/\s+/g, ' ').trim().slice(0, 60); });
+      w.plan.forEach(function(s){ (s.unsure || []).forEach(function(u){ w.unsure[u.page] = u.why || '서류가 바뀌는 자리일 수 있음'; }); });
+      if (w.fresh && !w.undo.length){ // 나눈 적 없거나 기록이 없는 묶음 — GAS가 짐작한 선부터 보여 드림
+        w.groups = w.plan.map(function(s){ return { name: String(s.name || '').replace(/\.pdf$/i, ''), pages: s.pages.slice(), by: 'g' }; }); w.first = JSON.stringify(w.groups); w.base = snap();
+      } else { // 지금 선과 GAS의 새 짐작이 다른 자리도 「자신 없는 자리」
+        var cut = {}; w.plan.forEach(function(s){ cut[s.pages[0]] = 1; });
+        var now = {}; w.groups.forEach(function(g){ now[g.pages[0]] = 1; });
+        for (var p = 2; p <= w.n; p++) if (!!cut[p] !== !!now[p] && !w.unsure[p]) w.unsure[p] = cut[p] ? '다시 읽어 보니 여기서 새 서류가 시작되는 것으로 보임' : '다시 읽어 보니 앞 서류에 이어지는 것으로 보임';
+      }
+      w.tell = ''; render();
+    } catch (e) { if (W === w){ w.tell = '쪽 글을 읽지 못해 자신 없는 자리 표시는 없습니다'; foot(); } }
+  }
+  function guess(g){ // 새로 가른 서류 이름 — 그 쪽 글만 보내 짐작
+    var w = W; if (!w.texts || g.pages.length > 60) return; var ts = g.pages.map(function(p){ return w.texts[p - 1] || ''; }); if (ts.length < 2) ts.push('');
+    g.wait = 1;
+    gas(w.caseId, 'bundlePlan', { fileId: w.view.orig, texts: ts, all: true }).then(function(r){ if (W !== w || g.named || !w.groups.some(function(x){ return x === g; })) return; g.wait = 0; var s = (r.sections || [])[0]; if (s && s.name){ g.name = String(s.name).replace(/\.pdf$/i, ''); render(); } }).catch(function(){ g.wait = 0; });
+  }
+  // 선 켜고 끄기 — k = 화면 차례에서 그 자리 앞까지의 쪽 수
+  function at(k){ var c = 0; for (var i = 0; i < W.groups.length; i++){ var g = W.groups[i]; if (k < c + g.pages.length) return { i: i, off: k - c }; c += g.pages.length; } return null; }
+  function toggle(k, quiet){
+    var p = at(k); if (!p) return; if (!quiet) save();
+    if (p.off){ var g = W.groups[p.i], ng = { name: '', pages: g.pages.splice(p.off), by: 'm', skip: g.skip }; W.groups.splice(p.i + 1, 0, ng); guess(ng); }
+    else if (p.i){ var a = W.groups[p.i - 1], c = W.groups.splice(p.i, 1)[0]; a.pages = a.pages.concat(c.pages); }
+    if (!quiet) render(k);
+  }
+  function move(page, gi, ref, after){ // 쪽을 다른 서류로 — ref 쪽 앞/뒤에(없으면 쪽 차례대로)
+    var from = W.groups.find(function(g){ return g.pages.indexOf(page) >= 0; }), to = W.groups[gi]; if (!from || !to) return;
+    save(); from.pages.splice(from.pages.indexOf(page), 1);
+    var x = ref ? to.pages.indexOf(ref) : -1;
+    if (x < 0){ x = to.pages.findIndex(function(p){ return p > page; }); if (x < 0) x = to.pages.length; } else if (after) x++;
+    to.pages.splice(x, 0, page); to.by = to.by || 'm';
+    W.groups = W.groups.filter(function(g){ return g.pages.length; }); render();
+  }
+
+  function render(focusCut){
+    var w = W, b = w.q('.nxsl-body'), top = b.scrollTop, h = [], k = 0;
+    w.groups.forEach(function(g, gi){
+      g.pages.forEach(function(p, i){
+        if (k){ var q = w.unsure[p], cls = i ? (q ? 'q' : '') : (g.by === 'm' ? 'm' : 'g') + (q ? ' q2' : ''); // 선이 있는 자리의 의문은 풀이로만
+          var t = i ? (q ? '자신 없는 자리 — ' + q + '. 누르면 여기서 나눕니다' : '누르면 여기서 나눕니다') : (q ? '자신 없는 자리 — ' + q + '. ' : '') + '누르면 선을 지우고 앞 서류에 붙입니다 · 끌면 옮깁니다';
+          h.push('<button type="button" class="nxsl-cut ' + cls + '" data-k="' + k + '" title="' + esc(t) + '" aria-label="' + p + '쪽 앞 — ' + esc(t) + '"><i></i><b>' + (i ? '＋' : '−') + '</b></button>'); }
+        h.push('<div class="nxsl-cell ' + (gi % 2 ? 'a' : 'b') + (g.skip ? ' skip' : '') + (g.pages.length === 1 ? ' one' : '') + '" data-p="' + p + '" data-g="' + gi + '"><div class="nxsl-doc">'
+          + (i ? '' : '<div class="nxsl-name"><input type="text" value="' + esc(g.name) + '" placeholder="' + (g.wait ? '이름 짐작 중…' : '서류 이름') + '" aria-label="서류 이름" data-name="' + gi + '"' + (g.skip ? ' disabled' : '') + '><span>' + (gi + 1) + ' · ' + label(g.pages) + ' <label title="빈 쪽·광고처럼 서류로 떼지 않을 쪽"><input type="checkbox" data-skip="' + gi + '" style="width:auto;height:auto;vertical-align:-2px;"' + (g.skip ? ' checked' : '') + '> 떼지 않음</label></span></div>') + '</div>'
+          + '<div class="nxsl-pic" tabindex="0" role="button" aria-label="' + p + '쪽 크게 보기">' + (w.thumbs[p] ? '<img src="' + w.thumbs[p] + '" alt="">' : '<span class="w">' + p + '쪽</span>') + '</div><div class="nxsl-no">' + p + '쪽</div></div>');
+        k++;
+      });
+    });
+    b.innerHTML = '<div class="nxsl-flow">' + h.join('') + '</div>' + nearHtml();
+    b.scrollTop = top; note(); foot(); wire(b); lazy(b);
+    if (focusCut){ var f = b.querySelector('[data-k="' + focusCut + '"]'); if (f) f.focus({ preventScroll: true }); }
+  }
+  function nearHtml(){
+    var v = W.view; if (v.parts.length || !v.near.length) return '';
+    return '<div class="nxsl-near"><b>같은 폴더에 있는 PDF</b> — 이 묶음을 언제 어떻게 나눴는지 기록이 없습니다. 이 묶음에서 나온 옛 조각을 고르시면, 새로 나눈 뒤 휴지통으로 보냅니다(고르지 않으면 그대로 둡니다).'
+      + v.near.map(function(x){ return '<label><input type="checkbox" data-near="' + esc(x.id) + '"' + (W.near[x.id] ? ' checked' : '') + '>' + esc(x.name) + '</label>'; }).join('') + '</div>';
+  }
+  function note(){
+    var n = W.q('.nxsl-note'), v = W.view, q = Object.keys(W.unsure).length, t = (v.parts || []).filter(function(p){ return p.touched; }), gone = (v.parts || []).filter(function(p){ return !p.there; });
+    n.hidden = false;
+    n.innerHTML = '<span><b>' + esc(v.state) + '</b> · ' + W.n + '쪽 · 서류 ' + W.groups.filter(function(g){ return !g.skip; }).length + '개</span><span class="nxsl-key"><i class="g"></i>GAS가 그은 선</span><span class="nxsl-key"><i class="m"></i>직접 그으신 선</span><span class="nxsl-key"><i class="q"></i>자신 없는 자리' + (q ? ' ' + q + '곳' : '') + '</span>'
+      + (v.state === '확인 전' ? '<span>확인하시기 전에는 사건처리가 원본 묶음을 읽습니다</span>' : '')
+      + (t.length ? '<span style="color:#b0461a;">' + esc(t.map(function(p){ return '「' + p.name + '」 ' + p.touched; }).join(', ')) + ' — 이 조각은 다시 나눠도 휴지통으로 보내지 않습니다</span>' : '')
+      + (gone.length ? '<span style="color:#b0461a;">없어진 조각 ' + gone.length + '개 — 다시 나누면 새로 만듭니다</span>' : '');
+  }
+  function foot(){
+    var w = W, f = w.q('.nxsl-foot'), v = w.view, d = dirty(), noRec = !v.parts.length, gone = v.parts.some(function(p){ return !p.there; });
+    f.hidden = false; f.innerHTML = '<div class="st" role="status"></div>';
+    f.firstChild.textContent = w.busy || w.tell || (d ? '고치신 선이 있습니다 — 다시 나눠야 파일이 바뀝니다' : v.okBy ? '확인하신 묶음입니다' : '');
+    function bt(t, fn, pri, off){ var b = document.createElement('button'); b.type = 'button'; b.className = 'nxfv-btn' + (pri ? ' pri' : ''); b.textContent = t; b.disabled = !!(w.busy || off); b.addEventListener('click', fn); f.appendChild(b); }
+    if (w.undo.length) bt('한 번 되돌리기', function(){ w.groups = JSON.parse(w.undo.pop()); render(); });
+    if (d) bt('처음 선으로', function(){ save(); w.groups = JSON.parse(w.first); render(); });
+    if (!d && v.canBack) bt('직전 모양으로', back);
+    if (noRec && !d) bt('그대로 둠', skip);
+    var next = nextItem(); if (next && !d) bt('다음 묶음', function(){ go(next); });
+    if (d || noRec || gone) bt('이 선대로 다시 나누기', redo, true, noRec && w.fresh && !w.plan && !d);
+    else bt(v.okBy ? '확인함' : '맞음 — 통과', pass, true, !!v.okBy);
+  }
+  function nextItem(){ return W.items && W.items.find(function(x){ return x.need && x.orig !== W.view.orig; }); }
+  function go(x){ var w = W; SL.open({ caseId: w.caseId, fileId: x.orig, name: x.name, items: w.items, onClose: w.onClose }); }
+  function settled(){ if (W.items) W.items.forEach(function(x){ if (x.orig === W.view.orig){ x.need = false; x.state = '확인함'; } }); }
+  async function act(label_, fn){ var w = W; if (w.busy) return; w.busy = label_; foot(); try { var r = await fn(); if (W !== w) return; w.busy = ''; return r || true; } catch (e) { if (W !== w) return; w.busy = ''; foot(); say(errText(e), true); if (e.stale) go({ orig: w.view.orig, name: w.view.name }); return null; } }
+  async function pass(){ var w = W; if (!(await act('통과 적는 중…', function(){ return gas(w.caseId, 'splitPass', { orig: w.view.orig, baseAt: w.view.at, heads: w.heads || [], n: w.n }); }))) return; settled(); say('통과 — 이제 사건처리가 나눈 서류를 읽습니다'); var x = nextItem(); if (x) go(x); else reopen(); }
+  async function skip(){ var w = W; if (await act('적는 중…', function(){ return gas(w.caseId, 'splitSkip', { orig: w.view.orig }); })){ settled(); say('그대로 둡니다'); var x = nextItem(); if (x) go(x); else close(); } }
+  async function back(){
+    var w = W; if (!(await nxConfirm_('직전 모양으로 되돌립니다. 지금 조각은 휴지통으로 가고 옛 조각을 휴지통에서 꺼냅니다. 진행할까요?'))) return;
+    var r = await act('되돌리는 중…', function(){ return gas(w.caseId, 'splitBack', { orig: w.view.orig }); }); if (r){ say('직전 모양으로 되돌렸습니다'); reopen(); }
+  }
+  function reopen(){ go({ orig: W.view.orig, name: W.view.name }); }
+  async function redo(){
+    var w = W, gs = w.groups.filter(function(g){ return !g.skip; }); if (!gs.length){ say('뗄 서류가 없습니다', true); return; }
+    var near = Object.keys(w.near).filter(function(k){ return w.near[k]; });
+    if (!(await nxConfirm_('원본에서 서류 ' + gs.length + '개로 다시 나눕니다. ' + (w.view.parts.length ? '쪽이 바뀐 옛 조각은 휴지통으로 가고, ' : near.length ? '고르신 옛 조각 ' + near.length + '개는 휴지통으로 가고, ' : '') + '원본 묶음은 그대로 남습니다. 진행할까요?'))) return;
+    var r = await act('다시 나누는 중…', function(){ return SL.redo({ caseId: w.caseId, view: w.view, bytes: w.bytes, n: w.n, heads: w.heads, near: near, groups: gs, skip: w.groups.filter(function(g){ return g.skip; }).map(function(g){ return { pages: g.pages, label: g.name || '떼지 않음' }; }) }, function(t){ if (W === w){ w.busy = t; foot(); } }); });
+    if (!r) return; settled();
+    say('서류 ' + r.docs + '개로 다시 나눴습니다' + ((r.left || []).length ? ' — 손대신 흔적이 있는 옛 조각 ' + r.left.length + '개는 그대로 두었습니다(' + r.left.map(function(x){ return x.name; }).join(', ') + ')' : ''));
+    reopen();
+  }
+
+  // 쪽 그림 — 보이는 것부터 한 장씩
+  function lazy(b){
+    var w = W; if (w.io) w.io.disconnect(); w.want = [];
+    w.io = new IntersectionObserver(function(es){ es.forEach(function(e){ if (e.isIntersecting){ var p = +e.target.getAttribute('data-p'); if (!w.thumbs[p] && w.want.indexOf(p) < 0) w.want.push(p); } }); pump(w); }, { root: b, rootMargin: '300px' });
+    b.querySelectorAll('.nxsl-cell').forEach(function(c){ if (!w.thumbs[c.getAttribute('data-p')]) w.io.observe(c); });
+  }
+  async function pump(w){
+    if (w.drawing) return; w.drawing = true;
+    try { while (W === w && w.want.length){ var p = w.want.shift(); if (w.thumbs[p]) continue; try { var c = await draw(w, p, 260, 0); w.thumbs[p] = c.toDataURL('image/jpeg', .72); c.width = c.height = 0; } catch (e) { continue; } var el = W === w && w.ov.querySelector('.nxsl-cell[data-p="' + p + '"] .nxsl-pic'); if (el) el.innerHTML = '<img src="' + w.thumbs[p] + '" alt="">'; } }
+    finally { w.drawing = false; }
+  }
+  async function draw(w, p, width, turn){ var pg = await w.doc.getPage(p), rot = (pg.rotate + turn) % 360, v0 = pg.getViewport({ scale: 1, rotation: rot }), v = pg.getViewport({ scale: width / v0.width, rotation: rot }), c = document.createElement('canvas'); c.width = Math.round(v.width); c.height = Math.round(v.height); await pg.render({ canvasContext: c.getContext('2d'), viewport: v }).promise; pg.cleanup(); return c; }
+
+  // 크게 보기 — 돌려 보기·앞뒤 쪽·다른 서류로 옮기기(손가락 기기에서도 됨)
+  function big(p){
+    var w = W, turn = 0; if (w.big) w.big.remove();
+    var d = w.big = document.createElement('div'); d.className = 'nxsl-big';
+    d.innerHTML = '<div class="nxfv-head"><div class="nxfv-title"></div><div class="nxfv-tools"><button type="button" class="nxfv-btn" data-a="p" aria-label="앞 쪽">‹</button><button type="button" class="nxfv-btn" data-a="n" aria-label="다음 쪽">›</button><button type="button" class="nxfv-btn" data-a="r">돌려 보기</button><select class="nxfv-btn" aria-label="다른 서류로 옮기기"></select><button type="button" class="nxfv-btn pri" data-a="x">분리선으로</button></div></div><div class="pg"></div>';
+    w.ov.querySelector('.nxfv-panel').appendChild(d);
+    var seq = 0;
+    async function show(){
+      var my = ++seq, gi = w.groups.findIndex(function(g){ return g.pages.indexOf(p) >= 0; }), box = d.querySelector('.pg');
+      d.querySelector('.nxfv-title').textContent = p + '쪽 — ' + (w.groups[gi].name || '이름 없음');
+      d.querySelector('select').innerHTML = '<option value="">다른 서류로 옮기기</option>' + w.groups.map(function(g, i){ return i === gi ? '' : '<option value="' + i + '">' + (i + 1) + ' · ' + esc(g.name || '이름 없음') + ' (' + label(g.pages) + ')</option>'; }).join('');
+      try { var c = await draw(w, p, Math.min(1400, Math.max(600, box.clientWidth * 1.4)), turn); if (my !== seq || w.big !== d) return; box.innerHTML = ''; box.appendChild(c); } catch (e) { box.textContent = '그리지 못했습니다: ' + errText(e); }
+    }
+    d.addEventListener('click', function(e){ var a = e.target.getAttribute && e.target.getAttribute('data-a'); if (!a) return; if (a === 'x'){ d.remove(); w.big = null; return; } if (a === 'r') turn = (turn + 90) % 360; else { turn = 0; p = Math.min(w.n, Math.max(1, p + (a === 'n' ? 1 : -1))); } show(); });
+    d.querySelector('select').addEventListener('change', function(){ if (this.value === '') return; move(p, +this.value); d.remove(); w.big = null; });
+    show(); d.querySelector('[data-a="x"]').focus();
+  }
+
+  function wire(b){
+    var w = W;
+    b.querySelectorAll('[data-name]').forEach(function(i){ i.addEventListener('change', function(){ save(); var g = w.groups[+i.getAttribute('data-name')]; g.name = i.value.trim(); g.named = 1; foot(); }); i.addEventListener('keydown', function(e){ if (e.key === 'Enter') i.blur(); }); });
+    b.querySelectorAll('[data-skip]').forEach(function(i){ i.addEventListener('change', function(){ save(); w.groups[+i.getAttribute('data-skip')].skip = i.checked; render(); }); });
+    b.querySelectorAll('[data-near]').forEach(function(i){ i.addEventListener('change', function(){ w.near[i.getAttribute('data-near')] = i.checked; }); });
+    b.querySelectorAll('.nxsl-cut').forEach(function(c){
+      var k = +c.getAttribute('data-k'), dn = null, over = null;
+      c.addEventListener('pointerdown', function(e){ if (e.button) return; dn = { x: e.clientX, y: e.clientY, on: !!(c.classList.contains('g') || c.classList.contains('m')) }; c.setPointerCapture(e.pointerId); });
+      c.addEventListener('pointermove', function(e){ if (!dn || !dn.on) return; if (!dn.go && Math.hypot(e.clientX - dn.x, e.clientY - dn.y) < 7) return; dn.go = true; var t = nearCut(b, e.clientX, e.clientY); if (over && over !== t) over.classList.remove('over'); over = t; if (t) t.classList.add('over'); });
+      c.addEventListener('pointercancel', function(){ dn = null; if (over) over.classList.remove('over'); over = null; });
+      c.addEventListener('pointerup', function(){
+        var d = dn; dn = null; if (!d || !d.go) return; c.setAttribute('data-moved', '1'); setTimeout(function(){ c.removeAttribute('data-moved'); }, 50); var t = over; if (over) over.classList.remove('over'); over = null;
+        if (!t || t === c || t.classList.contains('g') || t.classList.contains('m')) return;
+        shift(k, +t.getAttribute('data-k'));
+      });
+      c.addEventListener('click', function(){ if (c.getAttribute('data-moved')) return; toggle(k); });
+    });
+    b.querySelectorAll('.nxsl-cell').forEach(function(c){
+      var pic = c.querySelector('.nxsl-pic'), p = +c.getAttribute('data-p'), dn = null, over = null, after = false;
+      function clear(){ if (over) over.classList.remove('drop'); c.classList.remove('lift'); }
+      pic.addEventListener('keydown', function(e){ if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); big(p); } });
+      pic.addEventListener('pointerdown', function(e){ if (e.button) return; dn = { x: e.clientX, y: e.clientY, touch: e.pointerType === 'touch' }; if (!dn.touch) pic.setPointerCapture(e.pointerId); });
+      pic.addEventListener('pointermove', function(e){ if (!dn || dn.touch) return; if (!dn.go && Math.hypot(e.clientX - dn.x, e.clientY - dn.y) < 7) return; dn.go = true; c.classList.add('lift'); var el = document.elementFromPoint(e.clientX, e.clientY), t = el && el.closest && el.closest('.nxsl-cell'); if (over && over !== t) over.classList.remove('drop'); over = t && t !== c ? t : null; if (over){ over.classList.add('drop'); var r = over.getBoundingClientRect(); after = e.clientX > r.left + r.width / 2; } });
+      pic.addEventListener('pointercancel', function(){ dn = null; clear(); });
+      pic.addEventListener('pointerup', function(e){ var d = dn; dn = null; clear(); if (!d) return; if (!d.go){ if (!d.touch || Math.hypot(e.clientX - d.x, e.clientY - d.y) < 10) big(p); return; } if (over){ var t = over; over = null; move(p, +t.getAttribute('data-g'), +t.getAttribute('data-p'), after); } });
+    });
+  }
+  function nearCut(b, x, y){ var best = null, bd = 90; b.querySelectorAll('.nxsl-cut').forEach(function(c){ var r = c.getBoundingClientRect(); if (y < r.top || y > r.bottom) return; var d = Math.abs(x - (r.left + r.width / 2)); if (d < bd){ bd = d; best = c; } }); return best; }
+  // 선 옮기기 — 두 서류의 이름은 그대로 두고 사이 쪽만 넘긴다. 다른 선을 건너뛰면 지우고 새로 긋는 것과 같다
+  function shift(k, to){
+    var a = at(k); if (!a || a.off || !a.i) return; save();
+    var L = W.groups[a.i - 1], R = W.groups[a.i], start_ = k - L.pages.length, end = k + R.pages.length;
+    if (to > start_ && to < end){ var all = L.pages.concat(R.pages); L.pages = all.slice(0, to - start_); R.pages = all.slice(to - start_); R.by = 'm'; }
+    else { toggle(k, true); toggle(to, true); }
+    render(to);
+  }
 })();
 </script>
 
@@ -16970,6 +17301,7 @@ function nxMdOpenWindow(title, src, opts){
     if (s.waiting || s.flatWait) parts.push('펴기·나누기 남음 ' + ((s.waiting || 0) + (s.flatWait || 0)));
     if (s.unsure) parts.push('<b>합칠지 모름 ' + s.unsure + '</b>');
     if (s.splitUnsure) parts.push('<b>나눌지 모름 ' + s.splitUnsure + '</b>');
+    var slNeed = (r.lines && r.lines.need) || 0; if (slNeed) parts.push('나눈 자리 확인할 묶음 ' + slNeed); // [2026-12-24] 확인 전에는 사건처리가 원본을 읽는다
     var splitNo = r.splitNo || []; if (splitNo.length) parts.push('안 나눈 PDF ' + splitNo.length); // [2026-12-10] 까닭은 자세히에서
     var undone = (r.items || []).filter(function(x){ return x.undone; }).length;
     if (!parts.length && !undone){ bar.style.display = 'none'; bar.innerHTML = ''; return; }
@@ -16989,9 +17321,9 @@ function nxMdOpenWindow(title, src, opts){
         var act = '';
         if (x.undone) act = '<span style="color:var(--muted);">' + (x.mergedInto ? '한 PDF로 합침' : '되돌림') + '</span>';
         else {
-          if (x.kind === 'photo' || x.kind === 'rename' || x.kind === 'split') act += '<button type="button" class="ghost-btn sm" data-tidy-undo="' + i + '">되돌리기</button>';
+          if (x.kind === 'photo' || x.kind === 'rename' || x.kind === 'split') act += '<button type="button" class="ghost-btn sm" data-tidy-undo="' + i + '">되돌리기</button>' + (x.kind === 'split' ? ' <button type="button" class="ghost-btn sm" data-tidy-lines="' + escapeHtml(x.orig) + '">분리선 보기</button>' : '');
           var uk = x.unsure ? (x.unsure.ids || []).join(',') : ''; // 「합칠지 모름」 단추는 함께 받은 묶음마다 한 번
-          if (x.kind === 'split-unsure' && !x.unsureDone) act += '<button type="button" class="ghost-btn sm" data-tidy-split="' + i + '">짐작한 자리대로 나누기</button> <button type="button" class="ghost-btn sm" data-tidy-keep="' + i + '">그대로 두기</button>';
+          if (x.kind === 'split-unsure' && !x.unsureDone) act += '<button type="button" class="ghost-btn sm" data-tidy-lines="' + escapeHtml(x.orig) + '">분리선 보기</button> <button type="button" class="ghost-btn sm" data-tidy-split="' + i + '">짐작한 자리대로 나누기</button> <button type="button" class="ghost-btn sm" data-tidy-keep="' + i + '">그대로 두기</button>';
           else if (x.kind === 'split-unsure') act = '<span style="color:var(--muted);">' + (x.unsureDone === 'split' ? '나누기로 함' : '그대로 둠') + '</span>';
           if (x.kind === 'photo' && x.unsure && !x.unsureDone && !unsureShown[uk] && (unsureShown[uk] = 1)) act += ' <button type="button" class="ghost-btn sm" data-tidy-merge="' + i + '" title="' + escapeHtml((x.unsure.names || []).join(' · ')) + '">함께 받은 사진과 한 PDF로</button> <button type="button" class="ghost-btn sm" data-tidy-keep="' + i + '">따로 두기</button>';
         }
@@ -17000,13 +17332,14 @@ function nxMdOpenWindow(title, src, opts){
       splitNo.forEach(function(x, i){ // [2026-12-10] 안 나누기로 본 「제출자료」 PDF와 까닭 — 틀렸으면 「그래도 나누기」
         html += '<tr style="border-top:1px solid var(--line);"><td style="padding:4px 6px;">' + docsTidyWhen_(x.at) + '</td><td style="padding:4px 6px;">안 나눔</td><td style="padding:4px 6px; max-width:520px; overflow-x:auto;">' + escapeHtml(x.name || '') + ' — ' + escapeHtml(x.why || '') + '</td><td style="padding:4px 6px;"><button type="button" class="ghost-btn sm" data-tidy-no="' + i + '">그래도 나누기</button></td></tr>';
       });
-      html += '</table></div>';
+      html += '</table></div><div style="margin-top:6px;"><button type="button" class="ghost-btn sm" data-tidy-lines="">묶음 PDF 분리선 보기</button></div>';
       var sw = r.switches || {};
       html += '<div style="margin-top:6px; color:var(--muted); font-size:12px;">켜고 끄기: 설정 › 정비도구 › 서류 글자인식·사건 정리 「저절로 정리」 (지금 사진→PDF ' + (sw.photo ? '켬' : '끔') + ' · 이름 바꾸기 ' + (sw.rename ? '켬' : '끔') + ' · 나누기 ' + (sw.split ? '켬' : '끔') + ')</div>';
     }
     bar.innerHTML = html;
     var tg = document.getElementById('docsTidyToggle'); if (tg) tg.addEventListener('click', function(){ DOCS_TIDY_.open = !DOCS_TIDY_.open; docsTidyRender_(); });
     bar.querySelectorAll('[data-tidy-undo]').forEach(function(b){ b.addEventListener('click', function(){ docsTidyUndo_(r.items[Number(b.getAttribute('data-tidy-undo'))], b); }); });
+    bar.querySelectorAll('[data-tidy-lines]').forEach(function(b){ b.addEventListener('click', function(){ var o = b.getAttribute('data-tidy-lines'), cb = function(){ docsTidySync_(); if (typeof docsReloadQuiet_ === 'function') docsReloadQuiet_(); }; if (o) window.nxSL.open({ caseId: DOCS_TIDY_.caseId, fileId: o, onClose: cb }); else window.nxSL.list(DOCS_TIDY_.caseId, cb); }); });
     bar.querySelectorAll('[data-tidy-merge]').forEach(function(b){ b.addEventListener('click', function(){ docsTidyMerge_(r.items[Number(b.getAttribute('data-tidy-merge'))], b, false); }); });
     bar.querySelectorAll('[data-tidy-split]').forEach(function(b){ b.addEventListener('click', function(){ var x = r.items[Number(b.getAttribute('data-tidy-split'))]; b.disabled = true; callGas('case_proc', { caseId: DOCS_TIDY_.caseId, step: 'autoTidyMerge', split: true, orig: x.orig }).then(function(u){ if (!u || u.error) throw new Error((u && u.error) || '응답 없음'); if (typeof showToast === 'function') showToast('나누기를 맡겼습니다 — 잠시 뒤 나뉩니다'); docsTidySync_(); if (typeof NXAI_TIDY_ !== 'undefined') setTimeout(NXAI_TIDY_.work, 1500); }).catch(function(e){ b.disabled = false; if (typeof showToast === 'function') showToast('맡기지 못했습니다: ' + (e && e.message || e), 'error'); }); }); });
     bar.querySelectorAll('[data-tidy-keep]').forEach(function(b){ b.addEventListener('click', function(){ docsTidyMerge_(r.items[Number(b.getAttribute('data-tidy-keep'))], b, true); }); });
@@ -77851,6 +78184,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       if (s.unsure) p.push('합칠지 모름 ' + s.unsure);
       if (s.splitUnsure) p.push('나눌지 모름 ' + s.splitUnsure);
       if (withWait && (s.waiting || s.flatWait)) p.push('펴기·나누기 남음 ' + ((s.waiting || 0) + (s.flatWait || 0)));
+      if (withWait && s.linesNeed) p.push('나눈 자리 확인할 묶음 ' + s.linesNeed); // [2026-12-24] 확인 전에는 사건처리가 원본을 읽는다
       if (withWait && s.splitNo) p.push('안 나눈 PDF ' + s.splitNo); // [2026-12-10] 「제출자료」 PDF 중 안 나누기로 본 것 — 까닭은 자세히에서
       return p.join(' · ');
     }
@@ -77868,14 +78202,14 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     function render(){
       var bar = document.getElementById('nxAiPvTidy'), r = st.data; if (!bar) return;
       if (!r){ bar.hidden = true; return; }
-      var s = Object.assign({}, r.sum || {}, { splitNo: (r.splitNo || []).length }), line = sumText(s, true), undone = (r.items || []).filter(function(x){ return x.undone; }).length;
+      var s = Object.assign({}, r.sum || {}, { splitNo: (r.splitNo || []).length, linesNeed: (r.lines && r.lines.need) || 0 }), line = sumText(s, true), undone = (r.items || []).filter(function(x){ return x.undone; }).length;
       if (!line && !undone){ bar.hidden = true; bar.innerHTML = ''; return; }
       bar.hidden = false;
       var html = '<div class="nxai-tidy-head" role="button" tabindex="0" title="GAS가 저절로 한 정리 — 눌러서 자세히·되돌리기"><span>🧹 <b>저절로 정리</b> — ' + esc(line || '되돌린 것만 있음') + '</span>'
         + (st.msg ? '<span class="nxai-tidy-msg">' + esc(st.msg) + '</span>' : '') + '<span class="nxai-tidy-more">' + (st.open ? '접기' : '›') + '</span></div>';
       if (st.open){
         var shown = {};
-        html += '<div class="nxai-tidy-wrap"><table class="nxai-tidy-table"><tr><th>언제</th><th>한 일</th><th>바뀐 것</th><th></th></tr>';
+        html += '<div class="nxai-tidy-foot"><button type="button" class="nxai-btn" data-tl="1">묶음 PDF 분리선 보기</button> 원본을 펼쳐 나눈 자리를 확인하고, 틀리면 선을 고쳐 다시 나눕니다</div><div class="nxai-tidy-wrap"><table class="nxai-tidy-table"><tr><th>언제</th><th>한 일</th><th>바뀐 것</th><th></th></tr>';
         (r.items || []).forEach(function(x, i){
           var what = '', kind = { photo: '사진→PDF', rename: '이름 바꿈', split: 'PDF 나눔', 'split-unsure': '나눌지 모름' }[x.kind] || x.kind;
           if (x.kind === 'photo') what = (x.src || []).length + '장 → ' + esc(x.name || '');
@@ -77885,10 +78219,10 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
           var act = '';
           if (x.undone) act = '<span class="nxai-muted">' + (x.mergedInto ? '한 PDF로 합침' : '되돌림') + '</span>';
           else {
-            if (x.kind === 'photo' || x.kind === 'rename' || x.kind === 'split') act += '<button type="button" class="nxai-btn" data-tu="' + i + '">되돌리기</button>';
+            if (x.kind === 'photo' || x.kind === 'rename' || x.kind === 'split') act += '<button type="button" class="nxai-btn" data-tu="' + i + '">되돌리기</button>' + (x.kind === 'split' ? ' <button type="button" class="nxai-btn" data-tv="' + esc(x.orig) + '">분리선 보기</button>' : '');
             var uk = x.unsure ? (x.unsure.ids || []).join(',') : '';
             if (x.kind === 'photo' && x.unsure && !x.unsureDone && !shown[uk] && (shown[uk] = 1)) act += ' <button type="button" class="nxai-btn" data-tm="' + i + '" title="' + esc((x.unsure.names || []).join(' · ')) + '">함께 받은 사진과 한 PDF로</button> <button type="button" class="nxai-btn" data-tk="' + i + '">따로 두기</button>';
-            if (x.kind === 'split-unsure' && !x.unsureDone) act += '<button type="button" class="nxai-btn" data-ts="' + i + '" title="' + esc((x.secs || []).map(function(q){ return q.pages + ' ' + q.label; }).join(' / ')) + '">짐작한 자리대로 나누기</button> <button type="button" class="nxai-btn" data-tk="' + i + '">그대로 두기</button>';
+            if (x.kind === 'split-unsure' && !x.unsureDone) act += '<button type="button" class="nxai-btn" data-tv="' + esc(x.orig) + '">분리선 보기</button> <button type="button" class="nxai-btn" data-ts="' + i + '" title="' + esc((x.secs || []).map(function(q){ return q.pages + ' ' + q.label; }).join(' / ')) + '">짐작한 자리대로 나누기</button> <button type="button" class="nxai-btn" data-tk="' + i + '">그대로 두기</button>';
             else if (x.kind === 'split-unsure' && x.unsureDone) act = '<span class="nxai-muted">' + (x.unsureDone === 'split' ? '나누기로 함' : '그대로 둠') + '</span>';
           }
           html += '<tr' + (x.undone ? ' class="off"' : '') + '><td>' + when(x.at) + '</td><td>' + kind + '</td><td class="w">' + what + '</td><td>' + act + '</td></tr>';
@@ -77904,11 +78238,14 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       var tg = function(){ st.open = !st.open; render(); };
       head.addEventListener('click', tg); head.addEventListener('keydown', function(e){ if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); tg(); } });
       bar.querySelectorAll('[data-tu]').forEach(function(b){ b.addEventListener('click', function(){ undo(r.items[+b.getAttribute('data-tu')], b); }); });
+      bar.querySelectorAll('[data-tv]').forEach(function(b){ b.addEventListener('click', function(){ window.nxSL.open({ caseId: st.caseId, fileId: b.getAttribute('data-tv'), onClose: function(){ after_(); } }); }); });
+      bar.querySelectorAll('[data-tl]').forEach(function(b){ b.addEventListener('click', function(){ window.nxSL.list(st.caseId, function(){ after_(); }); }); });
       bar.querySelectorAll('[data-tm]').forEach(function(b){ b.addEventListener('click', function(){ merge(r.items[+b.getAttribute('data-tm')], b); }); });
       bar.querySelectorAll('[data-tk]').forEach(function(b){ b.addEventListener('click', function(){ keep(r.items[+b.getAttribute('data-tk')], b); }); });
       bar.querySelectorAll('[data-ts]').forEach(function(b){ b.addEventListener('click', function(){ splitNow(r.items[+b.getAttribute('data-ts')], b); }); });
       bar.querySelectorAll('[data-tn]').forEach(function(b){ b.addEventListener('click', function(){ var x = (r.splitNo || [])[+b.getAttribute('data-tn')]; if (x) splitNow({ kind: 'split-unsure', orig: x.id, name: x.name }, b); }); });
     }
+    function after_(){ sync(); if (nxAiPvFolder && nxAiPvFolder.folderId) nxAiPvNavigate_({ folderId: nxAiPvFolder.folderId }); }
     function after(msg){ nxAiToast_(msg); sync(); if (nxAiPvFolder && nxAiPvFolder.folderId) nxAiPvNavigate_({ folderId: nxAiPvFolder.folderId }); }
     function undo(x, b){
       if (!x) return;
@@ -77994,6 +78331,10 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
             } else if (jb.kind === 'split'){
               st.msg = 'PDF 나누는 중'; if (st.caseId === jb.caseId) render();
               await NXAI_PDFDOC_.autoSplit(jb); ok = true;
+            } else if (jb.kind === 'resplit'){ // [2026-12-24] 넥스가 정한 분리선대로 원본에서 다시 — 화면(splitlines.html)과 같은 함수
+              st.msg = 'PDF 다시 나누는 중'; if (st.caseId === jb.caseId) render();
+              var rb = await window.nxFV.readBin({ id: jb.fileId, name: jb.name, mimeType: 'application/pdf' });
+              await window.nxSL.redo({ caseId: jb.caseId, view: Object.assign({ orig: jb.fileId }, jb.view), bytes: rb, n: jb.n, groups: jb.parts, skip: jb.skip || [], by: '넥스' }); ok = true;
             }
           } catch (e) { ok = false; why = nxErrText_(e); }
           try { await callGas('case_proc', { caseId: 'screen', step: 'autoTidyJobDone', key: jb.key, ok: ok, why: why }); } catch (e) {}
@@ -83829,7 +84170,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
         }
         parts.push({ id: up.id, name: up.name || nm, pages: s.pages });
       }
-      var dn = await callGas('case_proc', { caseId: job.caseId, step: 'autoTidySplitDone', orig: job.fileId, parts: parts });
+      var dn = await callGas('case_proc', { caseId: job.caseId, step: 'autoTidySplitDone', orig: job.fileId, parts: parts, n: src.getPageCount(), skip: r.skip || [], heads: texts.map(function(t){ return String(t || '').replace(/\s+/g, ' ').trim().slice(0, 60); }) });
       if (!dn || dn.error) throw new Error((dn && dn.error) || '나눈 기록 실패');
       return { ok: true, parts: parts.length };
     }
@@ -83914,8 +84255,9 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
         d.appendChild(go); [a, b, c2, d].forEach(function(x){ tr.appendChild(x); }); tb.appendChild(tr);
       });
     }
-    return { openConv: openConv, openSubmit: openSubmit, openBundle: openBundle, openRename: openRename, openTidy: openTidy, flatPhoto: flatPhoto, autoSplit: autoSplit }; // [2026.11.29 저절로 정리 넷째 판] job 화면이 뒤에서 남은 펴기·「제출자료」 나누기에 같은 도구를 씀(NXAI_TIDY_)
+    return { openConv: openConv, openSubmit: openSubmit, openBundle: openBundle, openRename: openRename, openTidy: openTidy, flatPhoto: flatPhoto, autoSplit: autoSplit, bundleTexts: bundleTexts }; // [2026.11.29 저절로 정리 넷째 판] job 화면이 뒤에서 남은 펴기·「제출자료」 나누기에 같은 도구를 씀(NXAI_TIDY_)
   })();
+  window.nxBundleTexts_ = NXAI_PDFDOC_.bundleTexts; // 묶음 PDF 분리선 화면(splitlines.html)이 같은 쪽 글을 씀
   // 4단계 실제 계산 — 세액계산 화면(계산엔진)을 이 사건으로 열어 계산하고, 결과가 나오면 사건에 저장한다.
   // 입력이 이미 다 있으면 [세액 계산]만 누르고(토큰 0), 모자라면 화면의 [자동계산](서류로 채우기 → 빈 칸은 화면이 직접 물음)을 쓴다.
   function nxAiCaseProcCalcRun_(st, manual){

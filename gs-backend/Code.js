@@ -1047,6 +1047,7 @@ function job_lookup_(input) {
     const c = job_findCase_(input.caseId);
     if (!c) return { error: '사건을 찾을 수 없습니다: ' + input.caseId };
     const v = ledgerView_(c);
+    try { const fx = typeof commGapsFixedLately_ === 'function' ? commGapsFixedLately_() : []; if (fx.length) v.고친신고 = fx; } catch (e) {} // 네가 신고한 것 가운데 최근 고친 것
     v.안내 = '장부가 사실의 유일한 저장소다. 세무사님이 말로 값을 주면 case_ledger{do:set, kind:세무사님}으로 바로 적는다(카드 없음). 네가 서류로 정한 값은 kind:넥스에 file·quote(원문 한 줄)·why를 붙여 적고, 확신이 없으면 do:ask로 후보와 함께 물어볼 것으로 세운다. 세무사님이 정한 값(kind 세무사님)은 바꾸지 말고 서류 값이 다르면 그 사실만 말씀드린다. 세액은 do:calc로 계산기를 돌린 저장본 숫자만 말한다(암산 금지).';
     return JSON.parse(cxMask_(JSON.stringify(v)));
   }
@@ -1655,7 +1656,7 @@ const JOB_AI_TOOLS_ = [
         status: { type: 'string', description: 'advice일 때 잠정·확정·보류·버림(보고서는 초안·최종 / 문의는 답 안 함·자료 기다림·답함·보류 — 자료 기다림 = 결론을 가르는 사실이 없어 질문·받을 서류·가정 계산까지 한 문의)' },
         id: { type: 'string', description: 'advice일 때 고칠·지울 항목 id, cite일 때 계산 저장본 id' },
         remove: { type: 'boolean', description: 'advice일 때 true면 그 항목을 지움' },
-        do: { type: 'string', enum: ['set', 'ask', 'decide', 'undo', 'calc', 'taxes', 'lookup', 'estimate', 'compare', 'import', 'hyp', 'facts', 'brief', 'advice', 'advice_view', 'cite', 'check_refs', 'objects', 'object', 'object_drop', 'object_sell', 'judge', 'family', 'person', 'transfer', 'family_drop', 'corp', 'share', 'holdings', 'chain', 'plan'], description: '[2026.11.04 큰일 ⑦] 법인·지분 — do=corp{f:{이름,사업자번호,상장(예|아니오),발행주식,업종,메모},id}: 고객(가족) 지도에 법인 줄. do=share{f:{사람,법인,비율(%),주식수,기준일,명의만,실질소유자,근거},id}: 그 기준일 현재 누가 몇 % — 주식 증여·양도 이전(물건종류 주식·법인·지분% 칸)이 있으면 그날부터 지분이 바뀜. do=holdings{법인,기준일}: 그날 주주 표. 제2차 납세의무·법인거래 판정(judge)과 특정법인·일감 계산(caseId·corpName·baseDate)은 칸이 비면 이 지분을 먼저 읽는다(칸에 넣은 값이 우선). ' + '[2026.11.01 복잡사건] 고객(가족) 지도 — 한 고객(가족)의 사람·지난 이전(증여·상속·양도·빌림 건별)·계획을 사건과 따로 한 곳에 둔다(같은 고객 사건이 함께 씀). do=family: 지도 보기(사람·이전·시간줄(때 지난/앞으로 기한: 10년 합산·이월과세·무신고 15년)·빈칸·계획·같은 고객 사건). do=person{f:{이름,관계(본인 기준),생년월일,사망일,배우자,거주자,메모},id}: 사람 적기·고치기. do=transfer{f:{종류(증여|부담부증여|양도|상속|빌림|갚음|매매|재산분할|그밖),날짜,주는,받는,관계(받는 사람 기준 주는 사람: 배우자|직계존속|직계비속|기타친족|기타),물건,물건종류,금액,평가,채무인수,과세가액,과세표준,산출세액,납부세액,공제사용,신고(예|아니오),합산배제,상속분,주는이취득가액,주는이취득일,주는이필요경비,시가,증여재산가액,특수관계,반환일(증여를 돌려준 날 — 신고기한 안이면 처음부터 없던 것, 금전 제외, 상증법 §4④),결정일(반환 전 세무서 결정일),사건id,근거,메모},id}: 지난 이전 한 건 적기 — 날짜가 그 건의 「그때 법」 기준일. 장부 증여·상속 계산은 사전증여 칸이 비면 여기 지난 증여를 10년(상속은 상속인 10년·그 밖 5년) 합산해 넣는다. do=family_drop{kind(사람|이전|계획),id}. do=chain{from(이전 id),sale{transferPrice,transferDate,...},name,why}: 지난 증여·상속 → 이번 양도 잇기 계산(배우자·직계 증여는 이월과세 §97의2, 그 밖 특수관계는 우회양도 §101②, 상속은 상속 평가액이 취득가액 시행령 §163⑨, 가족에게 싸게 산 매매는 낸 값+과세받은 증여재산가액(시가·증여재산가액 칸) 시행령 §163⑩1호, 이혼 재산분할은 전 배우자 당초 취득일·취득가액(주는이취득일·주는이취득가액 칸)) — 경우(안)로 사건에 저장. do=plan{plan:{피상속인,배우자,지금,증가율(%),재산{이름:값},상속인수{자녀수},배우자비율,이전계획[{해,주는,받는,금액,관계}],사망후년[5,10,15],배우자사망후년},save}: 미래 이전 계획 × 사망 시점 × 재산 증가율 → 해마다 증여세·1차(·2차) 상속세 합계를 계획 없이와 견줌(법이 바뀌는 것은 가정으로만). judge group: 1세대1주택·8년자경·동거주택·가업상속·법인전환(1세대1주택 밖은 facts). [2026.11.01 물건 장부] objects: 물건 목록 보기(이 세대가 가진 물건 전부, 한 줄 = 물건 하나 — 세목과 상관없음). object: 물건 줄 더하기·고치기 — id(없으면 새 줄), f{소유자·지분·종류·쓰임(주거|업무|모름)·소재지·동·호·취득일·취득원인·면적·주택수(든다|안 든다|모름)·주택수근거·쓸곳(양도|증여|상속|보유)·메모}, file·quote·why(근거). 세무사님이 적은 칸은 바뀌지 않음. object_drop: id. object_sell: id — 그 물건을 양도 계산 자산 칸(a0…)으로 보냄(정해지지 않은 값은 추정으로). ' + '[2026.10.29] lookup: 공부 조회 — 있는 조회 도구(토지대장·토지이용계획·토지이음·건축물대장·공시가격·조정대상지역·매매사례)를 필지 하나(loc) 또는 장부·처리개요·의뢰서 가설의 모든 필지에, what으로 고른 것만(비우면 매매사례 뺀 전부). 결과는 장부 공부 사실·확보자료 PDF, 서류 없이 의뢰 메모만 있어도 된다. estimate: 의뢰서 등 가설의 거래 날짜·금액·물건을 계산 칸에 추정으로(values[{path,value,why}]를 주면 그 가정값을 추정으로 — 정해진 칸은 안 바꿈). calc: 장부(정함+추정)로 시험 계산 — 언제든, name(경우 이름)·over[{path,value}](이번 계산에만 쓰는 가정, 장부 값은 그대로)를 붙이면 경우(안)으로 저장. compare: 같은 사실로 세목 비교 — 양도 사건은 장부로 양도세, gift{relation 필수, giftAmount 없으면 장부 양도가액}, inheritance{calculate_inheritance_tax 입력}를 각각 계산해 나란히' },
+        do: { type: 'string', enum: ['set', 'ask', 'decide', 'undo', 'calc', 'taxes', 'lookup', 'estimate', 'compare', 'import', 'hyp', 'facts', 'brief', 'advice', 'advice_view', 'cite', 'check_refs', 'objects', 'object', 'object_drop', 'object_sell', 'asset_drop', 'judge', 'family', 'person', 'transfer', 'family_drop', 'corp', 'share', 'holdings', 'chain', 'plan'], description: '[2026.11.04 큰일 ⑦] 법인·지분 — do=corp{f:{이름,사업자번호,상장(예|아니오),발행주식,업종,메모},id}: 고객(가족) 지도에 법인 줄. do=share{f:{사람,법인,비율(%),주식수,기준일,명의만,실질소유자,근거},id}: 그 기준일 현재 누가 몇 % — 주식 증여·양도 이전(물건종류 주식·법인·지분% 칸)이 있으면 그날부터 지분이 바뀜. do=holdings{법인,기준일}: 그날 주주 표. 제2차 납세의무·법인거래 판정(judge)과 특정법인·일감 계산(caseId·corpName·baseDate)은 칸이 비면 이 지분을 먼저 읽는다(칸에 넣은 값이 우선). ' + '[2026.11.01 복잡사건] 고객(가족) 지도 — 한 고객(가족)의 사람·지난 이전(증여·상속·양도·빌림 건별)·계획을 사건과 따로 한 곳에 둔다(같은 고객 사건이 함께 씀). do=family: 지도 보기(사람·이전·시간줄(때 지난/앞으로 기한: 10년 합산·이월과세·무신고 15년)·빈칸·계획·같은 고객 사건). do=person{f:{이름,관계(본인 기준),생년월일,사망일,배우자,거주자,메모},id}: 사람 적기·고치기. do=transfer{f:{종류(증여|부담부증여|양도|상속|빌림|갚음|매매|재산분할|그밖),날짜,주는,받는,관계(받는 사람 기준 주는 사람: 배우자|직계존속|직계비속|기타친족|기타),물건,물건종류,금액,평가,채무인수,과세가액,과세표준,산출세액,납부세액,공제사용,신고(예|아니오),합산배제,상속분,주는이취득가액,주는이취득일,주는이필요경비,시가,증여재산가액,특수관계,반환일(증여를 돌려준 날 — 신고기한 안이면 처음부터 없던 것, 금전 제외, 상증법 §4④),결정일(반환 전 세무서 결정일),사건id,근거,메모},id}: 지난 이전 한 건 적기 — 날짜가 그 건의 「그때 법」 기준일. 장부 증여·상속 계산은 사전증여 칸이 비면 여기 지난 증여를 10년(상속은 상속인 10년·그 밖 5년) 합산해 넣는다. do=family_drop{kind(사람|이전|계획),id}. do=chain{from(이전 id),sale{transferPrice,transferDate,...},name,why}: 지난 증여·상속 → 이번 양도 잇기 계산(배우자·직계 증여는 이월과세 §97의2, 그 밖 특수관계는 우회양도 §101②, 상속은 상속 평가액이 취득가액 시행령 §163⑨, 가족에게 싸게 산 매매는 낸 값+과세받은 증여재산가액(시가·증여재산가액 칸) 시행령 §163⑩1호, 이혼 재산분할은 전 배우자 당초 취득일·취득가액(주는이취득일·주는이취득가액 칸)) — 경우(안)로 사건에 저장. do=plan{plan:{피상속인,배우자,지금,증가율(%),재산{이름:값},상속인수{자녀수},배우자비율,이전계획[{해,주는,받는,금액,관계}],사망후년[5,10,15],배우자사망후년},save}: 미래 이전 계획 × 사망 시점 × 재산 증가율 → 해마다 증여세·1차(·2차) 상속세 합계를 계획 없이와 견줌(법이 바뀌는 것은 가정으로만). judge group: 1세대1주택·8년자경·동거주택·가업상속·법인전환(1세대1주택 밖은 facts). [2026.11.01 물건 장부] objects: 물건 목록 보기(이 세대가 가진 물건 전부, 한 줄 = 물건 하나 — 세목과 상관없음). object: 물건 줄 더하기·고치기 — id(없으면 새 줄), f{소유자·지분·종류·쓰임(주거|업무|모름)·소재지·동·호·취득일·취득원인·면적·주택수(든다|안 든다|모름)·주택수근거·쓸곳(양도|증여|상속|보유)·메모}, file·quote·why(근거). 세무사님이 적은 칸은 바뀌지 않음. object_drop: id. object_sell: id — 그 물건을 양도 계산 자산 칸(a0…)으로 보냄(정해지지 않은 값은 추정으로). ' + '[2026.10.29] lookup: 공부 조회 — 있는 조회 도구(토지대장·토지이용계획·토지이음·건축물대장·공시가격·조정대상지역·매매사례)를 필지 하나(loc) 또는 장부·처리개요·의뢰서 가설의 모든 필지에, what으로 고른 것만(비우면 매매사례 뺀 전부). 결과는 장부 공부 사실·확보자료 PDF, 서류 없이 의뢰 메모만 있어도 된다. estimate: 의뢰서 등 가설의 거래 날짜·금액·물건을 계산 칸에 추정으로(values[{path,value,why}]를 주면 그 가정값을 추정으로 — 정해진 칸은 안 바꿈). calc: 장부(정함+추정)로 시험 계산 — 언제든, name(경우 이름)·over[{path,value}](이번 계산에만 쓰는 가정, 장부 값은 그대로)를 붙이면 경우(안)으로 저장. compare: 같은 사실로 세목 비교 — 양도 사건은 장부로 양도세, gift{relation 필수, giftAmount 없으면 장부 양도가액}, inheritance{calculate_inheritance_tax 입력}를 각각 계산해 나란히' },
         group: { type: 'string', description: 'judge 묶음(1세대1주택·문화유산징수유예·신탁상속·8년자경·농지대토·양도여부·계약해제·한정승인·특별연고자·제2차납세의무·부동산명의신탁·차명계좌·세금대납·세무조사절차·생활비교육비·증여시기·상속평가·토지건물구분·상속채무·다가구·공동상속·부동산매매업·대토보상·보상금구분·양도시기·부수토지·주택여부·필요경비·중과판정·세대판정·의제취득·정비청산·확정신고·미등기·환산가산세·부담부증여·비거주자양도·법인거래·영농상속·개발제한구역·나눠팔기·장기임대특례·제척기간·부정행위·환급가산금·납부유예·납세의무승계·부동산권리·경매·농어촌주택·대체주택·경영회생·재해손실·축사용지·신축주택감면·장기일반감면·배우자양도추정·농업법인출자·중소기업통합·공장이전·농지교환·비상장평가·주식교환·자경산지·법인아닌단체·신탁수익권·재상속·기타자산·불복기한·상속인·거주자·동거주택·가업상속·법인전환·국외증여·공익법인사후관리·공익신탁·납부기한연장·후발적경정청구·추계·금융재산공제·징수권소멸시효·사업양수인·법인제2차납세의무·국세우선·연대납세의무·양도담보물적납세·미분양주택특례·상속외국납부·주식취득분·증여일·가업승계증여·상속추정재산·보험금과세·대여금채권·사망퇴직금·교차증여·자기주식·합병의제배당·공동명의·임대담보평가·인적공제·청산인제2차납세의무·무상주·대물변제·시효취득·가족차용·국외재산평가·서화골동품·무체재산권·증액경정·연부연납·강제징수·주식매수청구·주식매수선택권·우리사주·전환사채·공동사업출자·송달·신고기한특례·납세의무성립·신뢰보호·납세지·고액상속사후조사·가업상속자산양도·국외전출·초과배당·장애인신탁)' }, facts: { type: 'object', description: 'judge 1세대1주택 밖 묶음의 사실' }, from: { type: 'string', description: 'chain: 가족 지도 이전 id' }, sale: { type: 'object', description: 'chain: 이번 양도 칸(transferPrice·transferDate…)' }, plan: { type: 'object', description: 'plan: 미래 이전 계획' }, save: { type: 'boolean', description: 'plan: 가족 지도에 저장' },
         f: { type: 'object', description: 'object일 때 물건 칸 값(소유자·지분·종류·쓰임·소재지·동·호·취득일·취득원인·면적·주택수·주택수근거·쓸곳·메모)' },
         loc: { type: 'string', description: 'lookup일 때 소재지(지번·도로명 주소). 비우면 장부·처리개요·의뢰서 가설의 모든 필지' },
@@ -2013,7 +2014,7 @@ function dispatchClientAction0_(body) {
   // [2026.11.12] 건전세정 사례 모음(TaxGap.js) — 요청 R2611040743, 계획서 "모두 권장대로"
   if (body.action === 'tax_gap_list') return jsonResponse(taxGapList_());
   if (body.action === 'tax_gap_read') return jsonResponse(taxGapRead_(body));
-  if (body.action === 'tax_gap_save') return jsonResponse(taxGapSave_(body, '세무사님'));
+  if (body.action === 'tax_gap_save') return jsonResponse(taxGapSave_(body, body.by === '넥스' ? '넥스' : '세무사님'));
   if (body.action === 'tax_gap_from_case') return jsonResponse(taxGapFromCase_(body));
   // [2026-12-10 기장 서버 나누기] 기장대행·위하고 요청(bk*)은 기장 서버가 받는다 — 화면은 기장 서버를 바로 부르고(gasbridge.html), 여기로 온 것은 대리 함수가 넘긴다(BookkeepRoutes.js BK_ROUTES_)
   if (/^bk[a-z]*_/.test(String(body.action || '')) && body.action !== 'bkwt_dash_peek' && body.action !== 'bkwt_conn') return jsonResponse(bkDispatch_(body));
@@ -21761,29 +21762,48 @@ function caseProcSubmitSave_(c, body) {
 //  묶음을 실제로 나눌 때는 쪽이 단위다 — 쪽마다 "새 서류가 시작하는가"를 서식 구조로 본다:
 //   ① 쪽 표시 "n/N"(n ≥ 2)이면 앞 서류의 다음 쪽 ② 문서 번호(정부24 문서확인번호·발급확인번호·발급번호)가 앞 쪽과 다르면 새 서류, 같으면 같은 서류
 //   ③ 첫 줄들(14줄 안)에 서식 제목 줄(docBundleTitleFam_ — 사건처리 묶음 구간과 같은 제목 규칙)이나 "…서·증·원·장·표"로 끝나는 짧은 제목 줄이 있으면 새 서류
-//   ④ 그 밖의 쪽(제목 없는 쪽)은 앞 서류의 이어짐. 사건처리가 읽기용으로 정한 구간(docBundleSplit_)의 시작 쪽도 새 서류로 더한다
-function tcBundleSplitPlan_(texts, wholeType) {
+//   ④ [2026.12.24] 쪽 표시가 1부터 다시 시작하거나 총쪽수가 바뀌면 새 서류. 문서 번호는 바로 앞 쪽이 아니라 그 서류에서 마지막으로 읽은 번호와 견준다
+//   ⑤ 그 밖의 쪽(제목 없는 쪽)은 앞 서류의 이어짐 — 이어진다는 근거(같은 번호·다음 쪽 번호·이어지는 조항·같은 머리글)가 없으면 unsure(자신 없는 자리)로 알린다. 사건처리가 읽기용으로 정한 구간(docBundleSplit_)의 시작 쪽도 새 서류로 더한다
+function tcBundleSplitPlan_(texts, wholeType, rules) { const a = tcBundleSplitAll_(texts, wholeType, rules); return a.length >= 2 ? a : []; }
+// 갈리지 않아도(한 덩어리여도) 자신 없는 자리와 함께 돌려줌 — 분리선 화면용. rules = 서류 규칙표의 낱말(DocRules.js docRulesFor_)
+function tcBundleSplitAll_(texts, wholeType, rules) {
+  rules = rules || {};
+  const ADD = [].concat(rules.title || []).map(function (x) { return String(x).replace(/\s+/g, ''); }).filter(Boolean), NOT = [].concat(rules.notTitle || []).map(function (x) { return String(x).replace(/\s+/g, ''); }).filter(Boolean);
   texts = [].concat(texts || []).map(function (t) { return String(t || ''); });
   const N = texts.length;
   if (N < 2) return [];
   const docNo = texts.map(function (t) { const m = /(?:문\s*서\s*확\s*인\s*번\s*호|발\s*급\s*확\s*인\s*번\s*호|발\s*급\s*번\s*호)\s*[:：]?\s*([0-9]{4}(?:\s*-\s*[0-9]{4,5}){2,4})/.exec(t); return m ? m[1].replace(/\s+/g, '') : ''; });
-  const mark = texts.map(function (t) { let m, re = /(?:^|\n)[ \t]*(\d{1,2})[ \t]*\/[ \t]*(\d{1,2})[ \t]*(?=\n|$)/g, best = null; while ((m = re.exec(t))) { const no = +m[1], of = +m[2]; if (no >= 1 && of >= 2 && no <= of && of <= 60) best = { no: no, of: of }; } return best; });
-  const GEN_END = /(?:계약서|증명서|증명원|확인서|영수증|명세서|내역서|신고서|신청서|위임장|합의서|약정서|각서|진단서|검안서|계산서|통지서|고지서|납부서|평가서|설명서|의견서|조서|증서|대장|등본|초본|입금증|확인증|인수증|견적서|청구서)$/;
+  // 쪽 표시 "2/3"·"(3쪽 중 제2쪽)" — 등기부 지분 "1/2" 같은 본문 줄과 헷갈리지 않게 쪽 맨 위·맨 아래 줄에서만
+  const markOf = function (l) {
+    let m = /^[-(（\[ ]*(\d{1,2})\s*\/\s*(\d{1,2})[-)）\] ]*$/.exec(l), no = 0, of = 0;
+    if (m) { no = +m[1]; of = +m[2]; }
+    else if ((m = /(\d{1,2})\s*쪽\s*중\s*(?:제\s*)?(\d{1,2})\s*쪽/.exec(l))) { of = +m[1]; no = +m[2]; }
+    else if ((m = /제?\s*(\d{1,2})\s*(?:쪽|페이지|면)\s*\/\s*총?\s*(\d{1,2})\s*(?:쪽|페이지|면)?/.exec(l))) { no = +m[1]; of = +m[2]; }
+    return no >= 1 && of >= 2 && no <= of && of <= 60 ? { no: no, of: of } : null;
+  };
+  const lines = texts.map(function (t) { return t.split('\n').map(function (x) { return x.trim(); }).filter(Boolean); });
+  const mark = lines.map(function (ls) { let best = null; ls.forEach(function (l, i) { if (i < 6 || i >= ls.length - 6) { const x = markOf(l); if (x) best = x; } }); return best; });
+  const joRange = lines.map(function (ls) { const a = []; ls.forEach(function (l) { const m = /^제\s*(\d{1,3})\s*조/.exec(l); if (m) a.push(+m[1]); }); return a; });
+  const NOLINE = /문서확인번호|발급확인번호|발급번호|고유번호|접수번호|https?:|www\.|바코드|위변조|진위확인/;
+  const GEN_END = /(?:계약서|증명서|증명원|확인서|영수증|명세서|내역서|신고서|신청서|위임장|합의서|약정서|각서|진단서|검안서|계산서|통지서|고지서|납부서|평가서|설명서|의견서|조서|증서|대장|등본|초본|입금증|확인증|인수증|견적서|청구서|조회서|조회결과|서비스결과|조회결과서|결과서|안내서|안내문|통보서|동의서|필증|필정보|등록증|면허증|확인원|사실증명|잔액증명|협의서|서약서|보증서|증권|매매계약|차용증)$/;
   const titleOf = function (t) {
     const ls = t.split('\n').map(function (s) { return s.trim(); }).filter(Boolean).slice(0, 14);
-    for (let i = 0; i < ls.length; i++) { const tf = docBundleTitleFam_(ls[i]); if (tf) return { title: tf.title, why: '제목 「' + tf.title + '」' }; }
+    const flat = ls.map(function (l) { return l.replace(/[\s·ㆍ・,.]/g, ''); });
+    for (let i = 0; i < Math.min(8, flat.length); i++) for (let j = 0; j < ADD.length; j++) if (flat[i].indexOf(ADD[j]) === 0 && flat[i].length <= ADD[j].length + 12) return { title: ADD[j], why: '제목 「' + ADD[j] + '」(규칙표)' };
+    for (let i = 0; i < ls.length; i++) { if (NOT.some(function (w) { return flat[i].indexOf(w) >= 0; })) continue; const tf = docBundleTitleFam_(ls[i]); if (tf) return { title: tf.title, why: '제목 「' + tf.title + '」' }; }
     // 한 줄 제목 · 두 줄로 갈린 제목("주민등록표 ⏎ (등본)") · 글자 사이를 띄운 제목이 한 글자씩 줄로 갈린 것("위 ⏎ 임 ⏎ 장")
-    const sp = ls.map(function (l) { return l.replace(/\s+/g, '').replace(/[()（）]/g, ''); });
-    const tail = ls.map(function (l) { return l.replace(/\s+/g, '').replace(/[(（][^)）]{0,8}[)）]$/, ''); }); // "결제내역서(총괄)" → "결제내역서"
+    const sp = ls.map(function (l) { return l.replace(/[\s·ㆍ・,]/g, '').replace(/[()（）]/g, ''); });
+    const tail = ls.map(function (l) { return l.replace(/[\s·ㆍ・,]/g, '').replace(/[(（][^)）]{0,8}[)）]$/, ''); }); // "결제내역서(총괄)" → "결제내역서"
     const cand = [];
     for (let i = 0; i < Math.min(8, sp.length); i++) {
+      if (NOLINE.test(sp[i])) continue; // 번호·주소 줄은 제목 위에 얹히는 줄 — 본문이 아님
       if (sp[i].length > 30) break; // 본문 줄이 먼저 나온 쪽 — 그 뒤 짧은 줄은 쪽 머리 제목이 아님(합의서 3쪽 끝의 첨부 목록)
       if (sp.slice(Math.max(0, i - 3), i).some(function (x) { return /^첨부/.test(x); })) continue; // "첨 부 ⏎ 합의 위임장(원고)" — 첨부 목록 줄은 제목이 아님
       cand.push(tail[i]); cand.push(sp[i]);
       if (i + 1 < sp.length) cand.push(sp[i] + sp[i + 1]);
       if (sp[i].length <= 2) { let s = sp[i]; for (let j = i + 1; j < sp.length && j < i + 5 && sp[j].length <= 2; j++) { s += sp[j]; cand.push(s); } }
     }
-    for (let i = 0; i < cand.length; i++) { const s = cand[i]; if (s.length >= 3 && s.length <= 16 && /^[가-힣]+$/.test(s) && GEN_END.test(s)) return { title: s, why: '제목 「' + s + '」' }; }
+    for (let i = 0; i < cand.length; i++) { const s = cand[i]; if (s.length >= 3 && s.length <= 16 && /^[가-힣]+$/.test(s) && GEN_END.test(s) && !NOT.some(function (w) { return s.indexOf(w) >= 0; })) return { title: s, why: '제목 「' + s + '」' }; }
     return null;
   };
   // 사건처리 읽기 구간의 시작 쪽(참고) — 쪽 글을 이어 붙인 글에서 자른 자리를 쪽으로
@@ -21793,24 +21813,36 @@ function tcBundleSplitPlan_(texts, wholeType) {
   const cutStart = {};
   try { (docBundleSplit_(joined, wholeType) || []).forEach(function (cut, i) { if (!i) return; const a = cut[0][0][0], k = pageOf(a); const before = joined.slice(starts[k], a).replace(/\s/g, '').length; cutStart[before <= 30 ? k : Math.min(N - 1, k + 1)] = String(cut[1] || ''); }); } catch (e) {}
   const secs = [];
+  let curNo = '', curMark = null; // 지금 서류에서 마지막으로 읽은 문서 번호·쪽 표시
   for (let k = 0; k < N; k++) {
-    let start = k === 0, why = '', secsTitle = '';
-    const tt = titleOf(texts[k]);
+    let start = k === 0, why = '', secsTitle = '', weak = '';
+    const tt = titleOf(texts[k]), mk = mark[k], prevSec = secs[secs.length - 1];
     if (k > 0) {
-      const sameNo = docNo[k] && docNo[k] === docNo[k - 1], diffNo = docNo[k] && docNo[k - 1] && docNo[k] !== docNo[k - 1];
-      if (diffNo) { start = true; why = '문서 번호가 바뀜'; }
-      else if (sameNo) start = false;
-      else if (mark[k] && mark[k].no > 1) start = false;
+      const nextMark = curMark && lines[k].some(function (l) { const x = markOf(l); return x && x.of === curMark.of && x.no === curMark.no + 1; });
+      if (docNo[k] && curNo && docNo[k] !== curNo) { start = true; why = '문서 번호가 바뀜'; if (!tt && !docNo[k - 1]) weak = '번호는 바뀌었는데 제목이 없음 — 앞쪽부터 새 서류일 수 있음'; }
+      else if (docNo[k] && docNo[k] === curNo) start = false;
+      else if (nextMark) start = false;
+      else if (mk && mk.no === 1) { start = true; why = '쪽 번호가 1부터 다시 시작'; }
+      else if (mk && curMark && mk.of !== curMark.of) { start = true; why = '총쪽수가 바뀜'; weak = '쪽 번호가 1이 아닌 쪽에서 시작'; }
+      else if (mk && mk.no > 1) { start = false; if (mk.no !== prevSec.pages.length + 1) weak = '쪽 번호가 이어지지 않음'; }
       else if (tt) { start = true; why = tt.why; }
       // 카드·현금 영수증은 제목 줄이 없다 — 승인번호와 합계·금액이 있는 쪽은 한 장이 한 서류(장례비·필요경비 묶음의 영수증 여러 장)
       else if (/승\s*인\s*번\s*호/.test(texts[k]) && /합\s*계|거\s*래\s*금\s*액|결\s*제\s*금\s*액|금\s*액/.test(texts[k])) { start = true; why = '영수증(승인번호) 한 장'; secsTitle = '영수증'; }
       else if (cutStart[k] !== undefined) { start = true; why = '사건처리 구간 「' + cutStart[k] + '」'; }
+      else {
+        const pj = joRange[k - 1], cj = joRange[k], h = lines[k][0] || '';
+        const go = (pj.length && cj.length && cj[0] >= pj[pj.length - 1] && cj[0] <= pj[pj.length - 1] + 2) || (h.length >= 6 && h === (lines[k - 1][0] || ''));
+        if (!go) weak = texts[k].replace(/\s/g, '').length < 20 ? '글자를 거의 못 읽은 쪽' : '제목·번호 없이 앞 서류에 붙임';
+      }
     }
-    if (start) secs.push({ pages: [k + 1], title: (tt && tt.title) || secsTitle || cutStart[k] || '', why: k === 0 ? '첫 쪽' : why, parts: [texts[k]] });
-    else { const s = secs[secs.length - 1]; s.pages.push(k + 1); s.parts.push(texts[k]); }
+    if (start) { secs.push({ pages: [k + 1], title: (tt && tt.title) || secsTitle || cutStart[k] || '', why: k === 0 ? '첫 쪽' : why, parts: [texts[k]], unsure: [] }); curNo = ''; curMark = null; }
+    else { prevSec.pages.push(k + 1); prevSec.parts.push(texts[k]); }
+    if (weak) secs[secs.length - 1].unsure.push({ page: k + 1, why: weak });
+    if (docNo[k]) curNo = docNo[k];
+    if (mk) curMark = mk;
   }
   secs.forEach(function (s) { s.text = s.parts.join('\n'); delete s.parts; s.shared = false; });
-  return secs.length >= 2 ? secs : [];
+  return secs;
 }
 function tcPagesLabel_(pages) { // [1,2,3,7] → "1~3·7쪽"
   const out = []; let s = null, p = null;
@@ -21847,8 +21879,8 @@ function caseProcBundlePlan_(c, body) {
   if (!id || texts.length < 2) return { error: '쪽 글이 모자람(두 쪽 이상 필요)' };
   const df = DriveApp.getFileById(id), name = df.getName(), mod = df.getLastUpdated().getTime();
   let whole = null; try { whole = docParseText_(texts.join('\n')); } catch (e) {}
-  const secs = tcBundleSplitPlan_(texts, whole && whole.type);
-  if (secs.length < 2) return { ok: true, sections: [], why: '쪽 글로 다시 보니 서류가 둘 이상으로 갈리지 않음 — 나누지 않음' };
+  const secs = (body.all ? tcBundleSplitAll_ : tcBundleSplitPlan_)(texts, whole && whole.type, docRulesFor_(c.id));
+  if (secs.length < 2 && !body.all) return { ok: true, sections: [], why: '쪽 글로 다시 보니 서류가 둘 이상으로 갈리지 않음 — 나누지 않음' };
   // 낱장 사본 — 같은 서류가 사건 폴더에 따로 있으면 나누지 않아도 됨(기본 끔)
   const cache = CacheService.getScriptCache(), prev = TC_NO_NEW_OCR_; TC_NO_NEW_OCR_ = true;
   let loose = [];
@@ -21868,7 +21900,7 @@ function caseProcBundlePlan_(c, body) {
     let nm = tcPdfConvName_(c, { name: s.title + '.pdf', modified: mod }, [s.text], pt) || s.title;
     if (used[nm]) nm += '_' + tcPagesLabel_(s.pages).replace(/쪽$/, '쪽'); used[nm] = 1;
     const cm = marks['sec' + i];
-    return { no: i + 1, pages: s.pages, pagesLabel: tcPagesLabel_(s.pages), title: s.title, label: caseProcScanName_(pt) || s.title, name: nm + '.pdf', why: s.why || '', shared: s.shared, copyOf: cm ? cm.keepName : '', copyWhy: cm ? cm.why : '' };
+    return { no: i + 1, pages: s.pages, pagesLabel: tcPagesLabel_(s.pages), title: s.title, label: caseProcScanName_(pt) || s.title, name: nm + '.pdf', why: s.why || '', unsure: s.unsure || [], shared: s.shared, copyOf: cm ? cm.keepName : '', copyWhy: cm ? cm.why : '' };
   });
   return { ok: true, name: name, n: texts.length, sections: out };
 }
@@ -24780,7 +24812,7 @@ function caseProc0_(body) {
   if (!found) return { error: '사건을 찾지 못했습니다.' };
   const c = work_readRow_(col, found.row);
   // [2026.10.23 속도 ㅅ7차] 폴더 훑기 메모 — 파일을 만드는 단계에서는 끄고 비운다(만든 파일이 다음 훑기에 보이게)
-  CP_FILES_MEMO_ON_ = !/^(evidence|read|savePdf|pdfApply|pdfUndo|pdfReflat|bundleSaved|bundleUndo|splitSaved|submitSave|renameApply|renameUndo|scanSaved|autoTidyUndo|autoTidyMerge|autoTidySplitDone)$/.test(String(body.step || ''));
+  CP_FILES_MEMO_ON_ = !/^(evidence|read|savePdf|pdfApply|pdfUndo|pdfReflat|bundleSaved|bundleUndo|splitSaved|submitSave|renameApply|renameUndo|scanSaved|autoTidyUndo|autoTidyMerge|autoTidySplitDone|splitRedo|splitBack)$/.test(String(body.step || ''));
   if (!CP_FILES_MEMO_ON_) CP_FILES_MEMO_ = {};
   // [2026.10.18 정밀분석 원인3] 세목 칸이 "불복" 등인 경정청구·수정신고 — 폴더 서류의 당초 신고 세목으로 이 실행 동안만 처리(작업관리 칸은 그대로, 고객AJ)
   try { const rt = caseProcRouteTax_(c); if (rt) { c._세목작업관리 = c.세목; c.세목 = rt; } } catch (e) {}
@@ -24830,6 +24862,15 @@ function caseProc0_(body) {
     if (body.step === 'autoTidyUndo') return atUndo_(c, body);
     if (body.step === 'autoTidyMerge') return atUnsureAnswer_(c, body);
     if (body.step === 'autoTidySplitPlan') return atSplitPlan_(c, body); // [2026.11.29] 넥스 창이 쪽 글을 모아 보냄 → 나눌 자리·자신 있는지
+    // [2026-12-24] 묶음 PDF 분리선(SplitLines.js)·서류 규칙표(DocRules.js)
+    if (body.step === 'splitView') return slView_(c, body);
+    if (body.step === 'splitList') return slList_(c, body);
+    if (body.step === 'splitRedo') return slRedo_(c, body);
+    if (body.step === 'splitPass') return slPass_(c, body);
+    if (body.step === 'splitBack') return slBack_(c, body);
+    if (body.step === 'splitDrop') return slDrop_(c, body);
+    if (body.step === 'splitSkip') return slSkip_(c, body);
+    if (body.step === 'docRules') return docRulesStep_(c, body);
     if (body.step === 'autoTidySplitDone') return atSplitDone_(c, body); // 쪽을 떼어 올린 뒤 — 기록·원본 「_나누기전」
     if (body.step === 'autoTidySeen') return atChatSeen_(c, body); // 채팅 GAS 줄을 띄움
     // 묶음만 남은 지난 사건 — 제출용 묶음 PDF를 문서별 PDF로(후보 → 그림 쪽 글자인식 → 미리 보기 → 화면이 나눠 올림 → 기록·되돌리기)
@@ -30175,7 +30216,7 @@ function caseProcGiftInhFacts_(c, lines, items) {
     if (gifts.length) lines.push('증여재산(등기부): ' + gifts.map(function (g) { return (g.kind ? g.kind + ' ' : '') + (g.loc || '소재지 미확인') + ' — ' + g.date + ' 증여 등기(' + g.from + ' → ' + g.to + ')'; }).join(' / '));
     // [2026.10.23 ㅂ3] 처리개요 물건 카드(종류·소재지·동·호) — 등기부 증여 줄의 물건으로. 양도는 계산기 자산 목록에서 채우는데 증여는 비어 있었다(가상증여5). 세무사님이 이미 적은 물건은 건드리지 않는다
     if (gifts.length && !(Array.isArray(ov.물건목록) && ov.물건목록.some(function (q) { return q && (q.assetLocation || q.assetKind); }))) {
-      ov.물건목록 = gifts.filter(function (g) { return g.loc; }).map(function (g) { const dh = /(\d{1,4})\s*동(?![가-힣])[\s\S]{0,12}?(\d{1,5})\s*호/.exec(g.loc) || []; return { assetKind: /토지/.test(g.kind || '') ? 'land' : 'building', assetLocation: g.loc, assetDong: dh[1] || '', assetHo: dh[2] || '' }; });
+      ov.물건목록 = gifts.filter(function (g) { return g.loc && !ledgerAssetGone_(c.id).some(function (x) { return ledgerGoneSame_(x, g.loc, '', ''); }); }).map(function (g) { const dh = /(\d{1,4})\s*동(?![가-힣])[\s\S]{0,12}?(\d{1,5})\s*호/.exec(g.loc) || []; return { assetKind: /토지/.test(g.kind || '') ? 'land' : 'building', assetLocation: g.loc, assetDong: dh[1] || '', assetHo: dh[2] || '' }; });
       ov.물건수 = String(ov.물건목록.length); if (ov.물건목록[0]) { ov.assetKind = ov.물건목록[0].assetKind; ov.assetLocation = ov.물건목록[0].assetLocation; ov.assetDong = ov.물건목록[0].assetDong; ov.assetHo = ov.물건목록[0].assetHo; }
       lines.push('✏ 처리개요 물건 ' + ov.물건목록.length + '건 채움(등기부 증여 줄): ' + ov.물건목록.map(function (q) { return (q.assetKind === 'land' ? '토지 ' : '건물 ') + q.assetLocation; }).join(' / '));
     }
@@ -37570,6 +37611,7 @@ function trcHash_(st) {
 }
 // 계산기 입력을 사건처리 기록 파일에 둔다(계산기·사이드바·정답지 점검기가 그대로 읽는다)
 function trcStore_(c, S) {
+  try { if (typeof ledgerGoneFilter_ === 'function') ledgerGoneFilter_(c.id, S); } catch (e) { console.error('지운 자산 거르기 실패: ' + (e && e.message || e)); } // [2026-12-24] 지우신 헛자산은 서류를 다시 읽어도 세우지 않는다
   const h = trcHash_(S.state);
   caseProcPatch_(c.id, function (s) { s.trCalc = { state: S.state, src: S.src, hash: h, at: new Date().toISOString() }; });
   try { ledgerFromGas_(c, S); } catch (e) { console.error('장부 반영 실패: ' + (e && e.message || e)); } // [2026.10.28] 사건 장부 — 서류/규칙 값은 장부에, 후보 갈림·서류 모순은 물어볼 것으로
@@ -38513,6 +38555,8 @@ function caseProcScanPairs_(files, cache, caseId) {
     Object.keys(splits).forEach(function (oid) {
       const parts = [].concat(splits[oid]).map(function (id) { return byId[id]; }).filter(Boolean);
       if (!byId[oid] || !parts.length) return;
+      // [2026-12-24 ㉠] 저절로 나눈 묶음은 분리선을 확인하시기 전까지 원본으로 읽는다
+      if (typeof slNeeds_ === 'function' && slNeeds_(sv, oid)) { parts.forEach(function (f) { drop[f.id] = '저절로 나눈 조각 — 분리선 확인 전이라 원본 「' + byId[oid].name + '」으로 읽음'; }); return; }
       const ps = parts.map(function (f) { return caseProcParsed_(f, cache, false); });
       if (ps.every(function (p) { return p && !p.err; }) && ps.some(function (p) { return p.t; })) drop[oid] = '서류별로 나눈 ' + parts.map(function (f) { return '「' + f.name + '」'; }).join('·') + '로 읽음(원본은 그대로 둠)';
       else parts.forEach(function (f) { drop[f.id] = '서류별로 나눈 파일 — 아직 다 읽히지 않아 원본 「' + byId[oid].name + '」으로 읽음'; });
@@ -40717,6 +40761,43 @@ function cpLandUse_(geo) {
 //  · 수도권: 「수도권정비계획법」 §2 1호 — 서울특별시·인천광역시·경기도(조문 번호는 [확인 필요], 범위는 실무 통용)
 //  · 읍·면 지역: 조특법 §99의4(농어촌주택) "수도권 밖의 읍(도시지역 제외)·면", 소득세법 §104의3①1호 나목의 "읍·면지역 제외"
 //  · "특별시·광역시(군 제외)·특별자치시(읍면 제외)·특별자치도(행정시 읍면 제외)·시지역(도농복합시 읍면 제외)" — 소득세법 §104의3①1호 나목·3호 가목, 조특령 §66④1호(광역시 군·도농복합시 읍면·행정시 읍면 제외)
+// [2026-12-24] 수도권 권역(과밀억제·성장관리·자연보전) — 수도권정비계획법 시행령 [별표 1](개정 2017.6.20., 제9조 관련). 주소만으로 못 가르는 곳은 sure:false로 「확인 필요」라고 알린다.
+function cpZone_(jibun, sido, sgg) {
+  if (!/^(서울|인천|경기)/.test(sido)) return { zone: '', sure: true, note: '수도권 밖' };
+  const w = String(jibun || '').replace(/\s+/g, ' ').split(' '), has = function (l) { return l.split(' ').some(function (x) { return w.indexOf(x) !== -1; }); };
+  const g = w.some(function (x) { return /[가-힣](읍|면|동|리|가)$/.test(x) || /^[가-힣]+\d*(동|가)$/.test(x); });
+  const O = '과밀억제권역', G = '성장관리권역', N = '자연보전권역';
+  const R = function (z, sure, note) { return { zone: z, sure: sure, note: note || '' }; };
+  if (/^서울/.test(sido)) return R(O, true);
+  if (/^인천/.test(sido)) {
+    if (/^(강화군|옹진군)$/.test(sgg)) return R(G, true);
+    if (has('대곡동 불로동 마전동 금곡동 오류동 왕길동 당하동 원당동')) return R(G, true);
+    if (/^(연수구|중구|서구|남동구|영종구|검단구|서해구|제물포구)$/.test(sgg)) return R(O, false, '인천경제자유구역(해제지역 포함)·남동 국가산업단지 안이면 과밀억제권역이 아님');
+    return R(O, true);
+  }
+  if (/^(의정부시|구리시|하남시|고양시|수원시|성남시|안양시|부천시|광명시|과천시|의왕시|군포시)$/.test(sgg)) return R(O, true);
+  if (sgg === '시흥시') return R(O, false, '반월특수지역(해제지역 포함) 안이면 과밀억제권역이 아님');
+  if (/^(동두천시|안산시|오산시|평택시|파주시|연천군|포천시|양주시|김포시|화성시)$/.test(sgg)) return R(G, true);
+  if (/^(이천시|가평군|양평군|여주시|광주시)$/.test(sgg)) return R(N, true);
+  if (sgg === '남양주시') {
+    if (has('호평동 평내동 금곡동 일패동 이패동 삼패동 가운동 수석동 지금동 도농동')) return R(O, true);
+    if (has('별내동 와부읍 진전읍 진접읍 별내면 퇴계원면 퇴계원읍 진건읍 오남읍')) return R(G, !has('진접읍 퇴계원읍'), has('진접읍 퇴계원읍') ? '별표 1에는 다른 읍·면 이름으로 적혀 있음' : '');
+    if (has('화도읍 수동면 조안면')) return R(N, true);
+  }
+  if (sgg === '용인시') {
+    if (has('신갈동 하갈동 영덕동 구갈동 상갈동 보라동 지곡동 공세동 고매동 농서동 서천동 언남동 청덕동 마북동 동백동 중동 상하동 보정동 풍덕천동 신봉동 죽전동 동천동 고기동 상현동 성복동 남사면 이동면')) return R(G, true);
+    if (has('남사읍 이동읍')) return R(G, false, '별표 1에는 남사면·이동면으로 적혀 있음');
+    if (has('김량장동 남동 역북동 삼가동 유방동 고림동 마평동 운학동 호동 해곡동 포곡읍 모현면 백암면 양지면')) return R(N, true);
+    if (has('모현읍 양지읍')) return R(N, false, '별표 1에는 모현면·양지면으로 적혀 있음');
+    if (has('원삼면')) { if (has('목신리 죽릉리 학일리 독성리 고당리 문촌리')) return R(G, true); if (has('가재월리 사암리 미평리 좌항리 맹리 두창리')) return R(N, true); }
+  }
+  if (sgg === '안성시') {
+    if (has('일죽면') || (has('죽산면') && has('죽산리 용설리 장계리 매산리 장릉리 장원리 두현리')) || (has('삼죽면') && has('용월리 덕산리 율곡리 내장리 배태리'))) return R(N, true);
+    if (g && !has('죽산면 삼죽면')) return R(G, false, '별표 1 자연보전권역 목록에 없는 곳');
+    if (has('죽산면 삼죽면') && w.some(function (x) { return /리$/.test(x); })) return R(G, false, '별표 1 자연보전권역 목록에 없는 리');
+  }
+  return R('', false, '읍·면·동까지 있는 지번이어야 가를 수 있음');
+}
 function cpRegion_(jibun) {
   const s = String(jibun || '').replace(/\s+/g, ' ').trim();
   const sido = (/^(서울특별시|서울|부산광역시|부산|대구광역시|대구|인천광역시|인천|광주광역시|광주|대전광역시|대전|울산광역시|울산|세종특별자치시|세종|경기도|경기|강원특별자치도|강원도|강원|충청북도|충북|충청남도|충남|전북특별자치도|전라북도|전북|전라남도|전남|경상북도|경북|경상남도|경남|제주특별자치도|제주도|제주)/.exec(s) || [])[1] || '';
@@ -40730,8 +40811,9 @@ function cpRegion_(jibun) {
   const gun = /군$/.test(sgg), si = /시$/.test(sgg);
   // 시지역(§104의3①1호 나목): 특별시 / 광역시(군 제외) / 특별자치시(읍면 제외) / 제주 행정시(읍면 제외) / 시(도농복합시 읍면 제외 — 읍면이면 제외로 봄)
   const cityArea = special || (gwangyeok && !gun) || (sjs && !eupMyeon) || (jeju && si && !eupMyeon) || (!gwangyeok && !sjs && !jeju && si && !eupMyeon);
-  return { sido: sido, sgg: sgg + (gu2 ? ' ' + gu2 : ''), emd: emd, metro: metro, eupMyeon: eupMyeon, cityArea: cityArea,
-    text: (metro ? '수도권' : '수도권 밖') + ' · ' + (eupMyeon ? '읍·면 지역' : '읍·면 아님') + ' · ' + (cityArea ? '특별시·광역시·시지역' : '군·읍면 지역') };
+  const Z = cpZone_(s, sido, sgg), zoneText = Z.zone ? Z.zone + (Z.sure ? '' : ' [확인 필요: ' + Z.note + ']') : (metro ? '권역 [확인 필요: ' + Z.note + ']' : '');
+  return { zone: Z.zone, zoneSure: Z.sure, zoneText: zoneText, sido: sido, sgg: sgg + (gu2 ? ' ' + gu2 : ''), emd: emd, metro: metro, eupMyeon: eupMyeon, cityArea: cityArea,
+    text: (metro ? '수도권' : '수도권 밖') + ' · ' + (eupMyeon ? '읍·면 지역' : '읍·면 아님') + ' · ' + (cityArea ? '특별시·광역시·시지역' : '군·읍면 지역') + (zoneText ? ' · ' + zoneText : '') };
 }
 // 건축물대장 구조·용도 이름 → 국세청 건물기준시가 계산서 구조표·용도번호(세액계산기 자산 카드 buildingStructure·buildingUse와 같은 값). 못 맞추면 '' — 추측하지 않는다
 function cpBldStructName_(s) {
@@ -40889,6 +40971,7 @@ function handleLookupLandInfo(body) {
       if (out.ledger) items.push({ k: 'ledger', label: '토지대장(지목·면적)', ok: true, v: (out.ledger.지목 || '지목?') + ' · ' + (out.ledger.면적 ? out.ledger.면적 + '㎡' : '면적?'), src: out.ledger.src }); else if (out.ledgerError) items.push({ k: 'ledger', label: '토지대장(지목·면적)', ok: false, err: out.ledgerError });
       if (out.landuse) items.push({ k: 'landuse', label: '토지이용계획(용도지역)', ok: true, v: (out.landuse.지역지구 || []).slice(0, 6).join(', ') + (out.landuse.도시지역 ? ' → ' + out.landuse.도시지역 : ''), src: out.landuse.src }); else if (out.landuseError) items.push({ k: 'landuse', label: '토지이용계획(용도지역)', ok: false, err: out.landuseError });
       if (out.adj) items.push({ k: 'adj', label: '조정대상지역', ok: true, v: out.adj.map(function (x) { return (x.label ? x.label + ' ' : '') + x.date + ': ' + x.판정; }).join(' / '), src: '국토교통부 조정대상지역 지정·해제 공고 이력표' });
+      if (out.region && out.region.zoneText) items.push({ k: 'zone', label: '수도권 권역', ok: true, v: out.region.zoneText, src: '수도권정비계획법 시행령 별표 1' });
       ledgerPubPut_(String(body.caseId), [{ loc: String(body.jibun || body.loc || pnu), pnu: pnu, jibun: String(body.jibun || ''), region: out.region || null, items: items, only: true,
         ledger: out.ledger ? { jimok: out.ledger.지목, area: out.ledger.면적, owner: out.ledger.소유구분, src: out.ledger.src } : null,
         landuse: out.landuse ? { names: out.landuse.지역지구 || [], urban: out.landuse.도시지역, jsg: out.landuse.주거상업공업 || [], green: out.landuse.녹지개발제한 || [], permit: out.landuse.토지거래허가구역 || [], src: out.landuse.src } : null,
@@ -40910,7 +40993,7 @@ function cpOutsideOne_(p) {
   const want = function (k) { return !Array.isArray(p.only) || !p.only.length || p.only.indexOf(k) !== -1; };
   row.items.push({ k: 'geo', label: '주소검색', ok: true, v: geo.jibun + (geo.bdNm ? ' (' + geo.bdNm + ')' : '') + (geo.dong ? ' ' + geo.dong + '동' : '') + (geo.ho ? ' ' + geo.ho + '호' : ''), src: row.geoSrc });
   // [2026.10.28 점검 보완 4] 지역 구분(수도권·읍면·시지역) — 주소 글자에서
-  try { row.region = cpRegion_(geo.jibun); row.items.push({ k: 'region', label: '지역 구분', ok: true, v: row.region.text, src: '주소(' + geo.jibun + ')에서 — 수도권정비계획법·소득세법 §104의3①1호 나목 구분' }); } catch (e) {}
+  try { row.region = cpRegion_(geo.jibun); row.items.push({ k: 'region', label: '지역 구분', ok: true, v: row.region.text, src: '주소(' + geo.jibun + ')에서 — 수도권정비계획법·소득세법 §104의3①1호 나목 구분' }); if (row.region.zoneText) row.items.push({ k: 'zone', label: '수도권 권역', ok: !!row.region.zone, v: row.region.zoneText, src: '수도권정비계획법 시행령 별표 1(2017.6.20. 개정)' }); } catch (e) {}
   // [2026.10.28 점검 보완 1] 조정대상지역 — 이미 있는 지정·해제 공고 이력표(AdjArea.js)를 취득일·양도일·기준일마다. 토지만인 자산은 주택법 §63의2 대상이 아니라 건너뜀
   if (p.kind !== 'land' && want('adj') && typeof caseProcAdjAreaAt_ === 'function') {
     row.adj = [];

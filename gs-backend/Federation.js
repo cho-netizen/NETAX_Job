@@ -447,6 +447,14 @@ function commGapStatus_(g, resolved) {
   if (!hit) return { 상태: '미처리', 처리: null };
   return { 상태: at && at > String(hit.at || '') ? '다시 신고' : '처리됨', 처리: hit };
 }
+// [2026-12-24] 최근 2주에 고친 넥스 신고 — 넥스가 다음 대화에서 알게(다섯까지)
+function commGapsFixedLately_() {
+  try {
+    var R = commGapsResolved_(), since = Date.now() - 14 * 86400000, seen = {}, out = [];
+    commRecentGaps_(120).forEach(function (g) { var s = commGapStatus_(g, R), k = s.처리 && s.처리.want; if (s.상태 !== '처리됨' || seen[k] || !(improve_parseAt_(s.처리.at) >= since)) return; seen[k] = 1; out.push({ 때: s.처리.at, 신고: String(g.want).slice(0, 80), 지금은: String(s.처리.처리 || '').slice(0, 220) }); });
+    return out.sort(function (a, b) { return a.때 < b.때 ? 1 : -1; }).slice(0, 5);
+  } catch (e) { return []; }
+}
 // 처리됨은 빼고, 남은 것에 상태를 붙인다(다시 신고가 앞). 처리된 건수도 함께.
 function commGapsOpen_(gaps, resolved) {
   var open = [], done = 0;

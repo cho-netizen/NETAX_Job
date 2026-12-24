@@ -12,6 +12,10 @@
 //   o 세무사님만 — 열쇠·비밀번호·로그인 허락·배포·깃허브 병합(넥스가 하면 안 되는 보안 일, 까닭을 돌려준다)
 //  값 이름(k)은 tools/build-nex-screen.js가 화면 원본에서 뽑은 NEX_SCREEN_GEN_(NexScreenGen.js)을 쓴다.
 var NEX_SCREEN_ACTS_ = {
+  env_watch_get: ['r', '환경 감시 — 마지막 결과 보기'],
+  env_watch_run: ['w', '환경 감시 지금 돌리기'],
+  doc_regress_run: ['w', '서류 정리 회귀시험 지금 돌리기'],
+  booking_link_review: ['w', '예약 연결 후보 다시 찾기'],
   add_google_task: ['w', '구글 할 일 더하기'],
   admin_apply: ['c', '상담 예약 직권등록(고객에게 확정 문자가 나감)'],
   ai_clear_bugs: ['w', '넥스 오류 기록 비우기(설정)'],
@@ -374,7 +378,7 @@ function nexScreenFind_(q) {
       .map(function (b) { return { 단추: 'btn:' + b[0], 화면: b[1], 글자: b[2], 풀이: b[3], 갈래: b[7] === 'o' ? '세무사님만' : '세무사님 [실행] 카드(화면을 열고 그 단추를 누름)' }; });
   } catch (e) { berr = e.message; }
   return {
-    찾은입구: rows.length, 입구: rows.slice(0, 40), 찾은단추: btns.length, 단추: btns.slice(0, 40), 단추오류: berr || undefined,
+    찾은입구: rows.length, 입구: rows.slice(0, 40), 찾은단추: btns.length, 단추: btns.slice(0, 40), 단추오류: berr || undefined, 고친신고: (function () { var x = typeof commGapsFixedLately_ === 'function' ? commGapsFixedLately_() : []; return x.length ? x : undefined; })(),
     안내: '입구는 screen_action{action:입구, payload(화면이 보내는 값 이름 그대로)}, 화면 단추는 screen_action{action:"btn:…", payload:{caseId, fill:{칸 id 또는 안내 글자: 값}}}로 부른다. 「세무사님 [실행] 카드」는 카드만 띄우고, 「화면 안 일」·「세무사님만」은 부르지 않는다. 너무 많으면 낱말을 더 붙여 좁힌다.'
   };
 }
@@ -420,7 +424,7 @@ function nexScreenRun_(input, caseId) {
     return { card: { type: 'confirm_action', label: what, summary: (sum ? sum + '\n' : '') + '화면의 같은 단추와 같은 일(' + action + ')을 합니다.', gasAction: action, payload: payload, kind: 'screen_action' } };
   }
   var r;
-  try { r = nexScreenDispatch_(action, action === 'work_update_case' ? Object.assign({ _by: '넥스' }, payload) : payload); } catch (e) { return { error: '서버 처리 중 오류: ' + e.message }; }
+  try { r = nexScreenDispatch_(action, action === 'work_update_case' ? Object.assign({ _by: '넥스' }, payload) : (action === 'bkcal_set' || action === 'tax_gap_save' || (action === 'case_proc' && /^ledgerFam/.test(String(payload.step || '')))) ? Object.assign({}, payload, { by: '넥스' }) : payload); } catch (e) { return { error: '서버 처리 중 오류: ' + e.message }; }
   if (k === 'w' && payload.caseId && action !== 'work_append_log') { try { workAppendLog_({ caseId: payload.caseId, text: '넥스(화면 일 대행): ' + what }); } catch (e) {} }
   var txt = ''; try { txt = JSON.stringify(r); } catch (e) { txt = String(r); }
   return { result: txt.length > 12000 ? txt.slice(0, 12000) + '…(잘림 — 더 좁혀 부르세요)' : r };

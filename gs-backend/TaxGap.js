@@ -24,7 +24,7 @@ function taxGapStamp_() { return Utilities.formatDate(new Date(), 'Asia/Seoul', 
 // 글자만 다루는 부분(드라이브 없이 시험 가능) — md ↔ 칸
 function taxGapParse_(text) {
   var lines = String(text || '').replace(/\r\n/g, '\n').split('\n');
-  var out = { 제목: '', 분야: '', 적은날: '', 적은이: '', 관련사건: '', 절: {} };
+  var out = { 제목: '', 분야: '', 적은날: '', 적은이: '', 관련사건: '', 직접: '', 절: {} };
   var cur = null;
   for (var i = 0; i < lines.length; i++) {
     var ln = lines[i];
@@ -32,8 +32,8 @@ function taxGapParse_(text) {
     if (h1 && !out.제목) { out.제목 = h1[1].trim(); continue; }
     var h2 = /^##\s+(.*)$/.exec(ln);
     if (h2) { cur = h2[1].trim(); out.절[cur] = []; continue; }
-    var meta = /^-\s*(분야|적은 날|적은 이|관련 사건)\s*:\s*(.*)$/.exec(ln);
-    if (meta && !cur) { var k = meta[1].replace(/\s/g, ''); out[k === '적은날' ? '적은날' : k === '적은이' ? '적은이' : k === '관련사건' ? '관련사건' : k] = meta[2].trim(); continue; }
+    var meta = /^-\s*(분야|적은 날|적은 이|관련 사건|직접 적으신 절)\s*:\s*(.*)$/.exec(ln);
+    if (meta && !cur) { var k = meta[1].replace(/\s/g, ''); out[k === '적은날' ? '적은날' : k === '적은이' ? '적은이' : k === '관련사건' ? '관련사건' : k === '직접적으신절' ? '직접' : k] = meta[2].trim(); continue; }
     if (cur) out.절[cur].push(ln);
   }
   Object.keys(out.절).forEach(function (k) { out.절[k] = out.절[k].join('\n').replace(/^\n+|\n+$/g, ''); });
@@ -45,7 +45,7 @@ function taxGapBuild_(f) {
     '- 분야: ' + (TAX_GAP_FIELDS_.indexOf(f.분야) >= 0 ? f.분야 : '기타'),
     '- 적은 날: ' + (f.적은날 || taxGapNow_()),
     '- 적은 이: ' + (f.적은이 || '세무사님'),
-    '- 관련 사건: ' + (f.관련사건 || ''), ''];
+    '- 관련 사건: ' + (f.관련사건 || '')].concat(f.직접 ? ['- 직접 적으신 절: ' + f.직접] : []).concat(['']);
   TAX_GAP_SECTIONS_.forEach(function (s) { lines.push('## ' + s); lines.push(String((f.절 && f.절[s]) || '').replace(/^\n+|\n+$/g, '')); lines.push(''); });
   return lines.join('\n');
 }
@@ -80,15 +80,30 @@ function taxGapSave_(body, who) {
   var folder = taxGapFolder_();
   if (!folder) return { success: false, error: '총괄관리자 폴더가 설정되어 있지 않습니다' };
   var title = String(body.제목 || body.title || '').replace(/\s+/g, ' ').trim();
-  if (!title) return { success: false, error: '제목을 적어 주세요' };
   var sec = {};
-  TAX_GAP_SECTIONS_.forEach(function (s) { sec[s] = String((body.절 && body.절[s]) || body[s] || '').slice(0, 20000); });
   var id = String(body.id || '').trim(), f = null, old = null;
   if (id) { try { f = DriveApp.getFileById(sanitizeDriveId_(id)); old = taxGapParse_(String(f.getBlob().getDataAsString('UTF-8') || '')); } catch (e) { return { success: false, error: '고칠 사례 파일을 찾지 못했습니다' }; } }
-  var md = taxGapBuild_({ 제목: title, 분야: body.분야 || body.field || (old && old.분야) || '기타', 적은날: old ? old.적은날 : '', 적은이: old ? old.적은이 : (who || '세무사님'), 관련사건: String(body.관련사건 || body.caseName || (old && old.관련사건) || '').slice(0, 200), 절: sec });
+  if (!title && old) title = old.제목;
+  if (!title) return { success: false, error: '제목을 적어 주세요' };
+  // [2026-12-24] 넘긴 절만 바꾼다(안 넘긴 절은 그대로). 세무사님이 적으신 절은 넥스가 바꾸지 못하고, 넥스 글은 제안으로 돌려준다
+  var user = (who || '세무사님') === '세무사님', mine = old ? (old.직접 ? old.직접.split(/\s*,\s*/) : (old.적은이 === '세무사님' ? TAX_GAP_SECTIONS_.filter(function (s) { return String(old.절[s] || '').trim(); }) : [])) : [], kept = [], prop = {};
+  TAX_GAP_SECTIONS_.forEach(function (s) {
+    var was = old ? String(old.절[s] || '') : '', v = body.절 && body.절[s] !== undefined && body.절[s] !== null ? body.절[s] : body[s];
+    if (v === undefined || v === null) { sec[s] = was; return; }
+    v = String(v).slice(0, 20000);
+    if (v.trim() === was.trim()) { sec[s] = was; return; }
+    if (!user && mine.indexOf(s) >= 0 && was.trim()) { sec[s] = was; kept.push(s); prop[s] = v; return; }
+    sec[s] = v;
+    if (user) { mine = mine.filter(function (x) { return x !== s; }); if (v.trim()) mine.push(s); }
+  });
+  if (!user && old && old.적은이 === '세무사님' && title !== old.제목) { prop.제목 = title; kept.push('제목'); title = old.제목; }
+  if (f) { try { var up = f.getParents(); if (up.hasNext()) my_getOrCreateSubfolder_(up.next(), '_이전판').createFile(f.getName().replace(/\.md$/, '') + '_고치기전_' + taxGapStamp_() + '.md', String(f.getBlob().getDataAsString('UTF-8') || ''), MimeType.PLAIN_TEXT); } catch (e) { return { success: false, error: '고치기 전 판을 남기지 못해 고치지 않았습니다: ' + e.message }; } }
+  var md = taxGapBuild_({ 직접: mine.join(', ') || '없음', 제목: title, 분야: body.분야 || body.field || (old && old.분야) || '기타', 적은날: old ? old.적은날 : '', 적은이: old ? old.적은이 : (who || '세무사님'), 관련사건: String(body.관련사건 || body.caseName || (old && old.관련사건) || '').slice(0, 200), 절: sec });
   if (f) { f.setContent(md); }
   else { f = folder.createFile('건전세정_' + taxGapStamp_() + '.md', md, MimeType.PLAIN_TEXT); }
-  return { success: true, id: f.getId(), 파일: f.getName(), url: f.getUrl(), 제목: title };
+  var out = { success: true, id: f.getId(), 파일: f.getName(), url: f.getUrl(), 제목: title };
+  if (kept.length) { out.그대로둔절 = kept; out.제안 = prop; out.안내 = '세무사님이 적으신 절이라 그대로 두었습니다: ' + kept.join(', ') + ' — 바꿀 글은 제안으로 말씀드리세요'; }
+  return out;
 }
 // 사건에서 보내기 — 사건 요약(세목·업무·개요·처리방향)으로 사례 초안을 만든다. 고객·납세자 실명은 ○○으로 바꾸고, 주민번호·전화 등은 가림(cxMask_).
 function taxGapFromCase_(body) {

@@ -253,7 +253,7 @@ function atProcessFolder_(folderId, rootId, until) {
 // [2026-12-10] 나누기 후보 잣대 — 「제출자료」 PDF를 쪽으로 나눌 만한가(물리적으로 나누는 일이라 사건처리 읽기 규칙의 예외(사망·장례·원천징수 통째 읽기)를 쓰지 않음).
 //  {ok, titles} | {ok:false, why}. 서류 종류가 둘 이상으로 갈리거나(docBundleCuts_) 문서확인번호·발급확인번호가 둘 이상(같은 종류 서류 여러 통 — 초본 두 사람 등)이면 후보.
 //  어디서 자를지·자신 있는지는 넥스 창이 쪽마다 글을 모아 다시 정한다(tcBundleSplitPlan_·atSplitPlan_) — 여기는 줄에 세울지만.
-var AT_SPLIT_RULE_V_ = '20261210';
+var AT_SPLIT_RULE_V_ = '20261224';
 var AT_DOCNO_RE_ = /(?:문\s*서\s*확\s*인\s*번\s*호|발\s*급\s*확\s*인\s*번\s*호|발\s*급\s*번\s*호)\s*[:：]?\s*([0-9]{4}(?:\s*-\s*[0-9]{4,5}){2,4})/g;
 function atSplitCand_(text) {
   const t = String(text || '');
@@ -393,6 +393,7 @@ function atScreenJob_(body) {
       const caseId = ids[i], sv = caseProcLoad_(caseId) || {}, jobs = [];
       if (atOn_('photo')) (sv.pdfConv || []).forEach(function (r) { if (r && r.flatPending && !r.undone && !r.flatGiveUp) jobs.push({ kind: 'flat', key: 'f:' + r.pdfId, caseId: caseId, pdfId: r.pdfId, pdfName: r.pdfName, src: (r.src || []).map(function (s) { return { id: s.id, name: s.name }; }) }); });
       if (atOn_('split')) Object.keys(sv.autoSplitQ || {}).forEach(function (fid) { const q = sv.autoSplitQ[fid] || {}; jobs.push({ kind: 'split', key: 's:' + fid, caseId: caseId, fileId: fid, name: q.name || '', force: !!q.force }); });
+      Object.keys(sv.splitWant || {}).forEach(function (fid) { const q = sv.splitWant[fid] || {}; jobs.push({ kind: 'resplit', key: 'r:' + fid, caseId: caseId, fileId: fid, name: q.name || '', n: q.n, parts: q.parts || [], skip: q.skip || [] }); }); // 넥스가 정한 분리선(SplitLines.js slWant_)
       if (!jobs.length) { delete scr[caseId]; continue; }
       let live = 0;
       for (let j = 0; j < jobs.length; j++) {
@@ -408,6 +409,10 @@ function atScreenJob_(body) {
     }
     Object.keys(cl).forEach(function (k) { if (now - (Number(cl[k].at) || 0) > 7 * 864e5) delete cl[k]; });
     atPropsSet_(AT_SCREEN_PROP_, scr); atPropsSet_(AT_CLAIM_PROP_, cl);
+    if (pick && pick.kind === 'resplit') { // 넥스가 정한 선 — 조각을 둘 폴더와 지금 기록 시각을 함께 준다
+      try { const v = slView_({ id: pick.caseId }, { orig: pick.fileId }); if (!v || !v.ok) throw new Error((v && v.error) || '못 읽음'); pick.view = v; }
+      catch (e) { slWantFail_({ id: pick.caseId }, pick.fileId, String(e && e.message || e)); delete cl[pick.key]; atPropsSet_(AT_CLAIM_PROP_, cl); return { ok: true, job: null, again: true }; }
+    }
     if (pick && pick.kind === 'split') {
       try { const df = DriveApp.getFileById(pick.fileId); if (df.isTrashed()) throw new Error('휴지통'); pick.folderId = df.getParents().next().getId(); pick.name = df.getName(); }
       catch (e) { atSplitDrop_({ id: pick.caseId }, pick.fileId, null, '파일이 휴지통에 있거나 없어짐'); delete cl[pick.key]; atPropsSet_(AT_CLAIM_PROP_, cl); return { ok: true, job: null, again: true }; }
@@ -430,7 +435,8 @@ function atScreenJobDone_(body) {
 // 세 번 못 함 — 나누기는 「나눌지 모름」으로, 펴기는 편 것 없이 그대로(펴지 않은 PDF도 서류로는 그대로 쓸 수 있음)
 function atGiveUp_(jb, why) {
   const c = { id: jb.caseId };
-  if (jb.kind === 'split') atSplitDrop_(c, jb.fileId, { kind: 'split-unsure', orig: jb.fileId, name: jb.name, why: ['넥스 창이 세 번 나누지 못함' + (why ? '(' + why + ')' : '')] });
+  if (jb.kind === 'resplit') slWantFail_(c, jb.fileId, '넥스 창이 세 번 다시 나누지 못함' + (why ? '(' + why + ')' : ''));
+  else if (jb.kind === 'split') atSplitDrop_(c, jb.fileId, { kind: 'split-unsure', orig: jb.fileId, name: jb.name, why: ['넥스 창이 세 번 나누지 못함' + (why ? '(' + why + ')' : '')] });
   else caseProcPatch_(c.id, function (sv) { (sv.pdfConv || []).forEach(function (r) { if (r.pdfId === jb.pdfId) r.flatGiveUp = new Date().toISOString(); }); });
 }
 // 나눌 자리 — body: {fileId, texts}. 묶음 PDF 나누기 미리 보기(caseProcBundlePlan_)와 같은 짐작에, 저절로 나눌 만큼 자신 있는지(㉤)를 더한다
@@ -441,17 +447,18 @@ function atSplitPlan_(c, body) {
   const secs = r.sections || [];
   if (secs.length < 2) { atSplitDrop_(c, fid, null, r.why || '쪽 글로 다시 보니 서류가 둘 이상으로 갈리지 않음'); return { ok: true, none: true, why: r.why || '서류가 둘 이상으로 갈리지 않음' }; }
   // 자신 있는 자리 = 둘째 서류부터 모두 「문서 번호가 바뀜」·「제목」·「영수증 한 장」으로 시작하고 서류마다 제목이 읽힘. 사건처리 구간만 보고 정한 자리는 자신 없음
-  const weak = secs.filter(function (s, i) { return i > 0 && !/문서 번호|제목|영수증/.test(String(s.why || '')); });
+  const weak = secs.filter(function (s, i) { return i > 0 && !/문서 번호|제목|영수증|쪽 번호가 1부터/.test(String(s.why || '')); });
   const noTitle = secs.filter(function (s) { return !String(s.title || '').trim(); });
   if ((weak.length || noTitle.length) && !q.force) {
     atSplitDrop_(c, fid, { kind: 'split-unsure', orig: fid, name: r.name, n: r.n, secs: secs.map(function (s) { return { pages: s.pagesLabel, label: s.label }; }).slice(0, 20),
       why: [weak.length ? '나눌 자리 ' + weak.length + '곳이 제목·문서 번호 없이 짐작' : '', noTitle.length ? '제목을 못 읽은 서류 ' + noTitle.length + '개' : ''].filter(String) });
     return { ok: true, unsure: true };
   }
+  const skip = secs.filter(function (s) { return s.copyOf; }).map(function (s) { return { pages: s.pages, label: s.label + ' — 따로 낱장 「' + s.copyOf + '」' }; });
   const make = secs.filter(function (s) { return !s.copyOf; }); // 따로 낱장이 있는 서류는 떼지 않음(같은 서류를 두 번 읽지 않게)
   if (!make.length) { atSplitDrop_(c, fid, null, '나눌 서류가 모두 사건 폴더에 따로 낱장으로 있음'); return { ok: true, none: true, why: '모든 서류가 따로 낱장으로 있음' }; }
   let folderId = ''; try { folderId = DriveApp.getFileById(fid).getParents().next().getId(); } catch (e) {}
-  return { ok: true, sure: true, n: r.n, name: r.name, folderId: folderId, sections: make };
+  return { ok: true, sure: true, n: r.n, name: r.name, folderId: folderId, sections: make, skip: skip };
 }
 // 나눈 뒤 — body: {orig, parts:[{id,name,pages}]}. 묶음 PDF 나누기와 같은 기록(caseProcBundleSaved_) + 원본 묶음은 「_나누기전」으로
 function atSplitDone_(c, body) {
@@ -466,7 +473,7 @@ function atSplitDone_(c, body) {
   } catch (e) {}
   const sv = caseProcLoad_(c.id) || {};
   if ((sv.fileFp || {})[orig]) parts.forEach(function (x) { try { atMarkOwn_(c, x.id, DriveApp.getFileById(x.id).getLastUpdated().getTime()); } catch (e) {} }); // 넥스가 이미 본 묶음에서 뗀 것 — 다시 깨우지 않음
-  caseProcPatch_(c.id, function (s) { if (s.autoSplitQ) delete s.autoSplitQ[orig]; });
+  caseProcPatch_(c.id, function (s) { if (s.autoSplitQ) delete s.autoSplitQ[orig]; const b = (s.bundleSplits || {})[orig]; if (b) { b.auto = true; if (body.n) b.n = Number(body.n); b.skip = [].concat(body.skip || []); b.heads = [].concat(body.heads || []).map(function (h) { return String(h || '').slice(0, 60); }).slice(0, 200); } });
   atLog_(c, { kind: 'split', orig: orig, name: oname, from: from, moved: moved, parts: parts.map(function (x) { return { id: x.id, name: x.name, pages: x.pages }; }) });
   return { ok: true, moved: moved };
 }
@@ -520,7 +527,7 @@ function atStatus_(c) {
   const no = sv.autoSplitNo || {}, done = sv.scanSplits || {}, wq = sv.autoSplitQ || {};
   const splitNo = Object.keys(no).filter(function (k) { return !done[k] && !wq[k] && Date.parse(no[k].at || '') >= since; }).map(function (k) { return { id: k, name: no[k].name || '', why: no[k].why || '', at: no[k].at }; })
     .sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); }).slice(0, 40);
-  return { ok: true, switches: atSwitches_(), sum: sum, items: recs.slice(-80).reverse(), flatPending: flatPending, fresh: fresh, tidyChatAt: sv.tidyChatAt || '', marks: marks, splitNo: splitNo };
+  return { ok: true, switches: atSwitches_(), sum: sum, items: recs.slice(-80).reverse(), flatPending: flatPending, fresh: fresh, tidyChatAt: sv.tidyChatAt || '', lines: typeof slList_ === 'function' ? slList_(c, {}, sv) : null, marks: marks, splitNo: splitNo };
 }
 
 // 되돌리기 — body: {kind, id}. 이름: 옛 이름으로 / 사진 PDF: 원본 사진 제자리·PDF 휴지통 / 나누기: 원본 묶음 제자리·나눈 PDF 휴지통

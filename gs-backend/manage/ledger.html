@@ -343,6 +343,13 @@
                 return '<input type="text" data-ob-f="' + esc(k) + '" placeholder="' + esc(ph) + (k === '취득일' ? '(2020-05-01)' : '') + '" style="width:' + w + 'px;">';
               }).join('')
             + '<button type="button" id="chObSave" class="ghost-btn">저장</button><button type="button" id="chObNew" class="ghost-btn" style="display:none;">새로 쓰기</button></div></div>';
+          // [2026-12-24 GAS 도구 고쳐 쓰기] 잘못 읽힌 양도 자산 지우기·되살리기
+          var asL = (ob || {}).계산자산 || [], goL = (ob || {}).지운자산 || [];
+          if (asL.length || goL.length){
+            oh += '<div style="margin-top:8px;"><b>계산에 들어간 양도 자산</b> <span style="color:var(--sub);">— 서류를 잘못 읽어 생긴 자산은 지우시면 계산기와 처리개요에서 함께 빠지고, 서류를 다시 읽어도 되살아나지 않습니다</span>'
+              + asL.map(function(x){ return '<div style="padding:3px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center;"><button type="button" class="ghost-btn sm" data-as-drop="' + esc(x.id) + '">지우기</button><span>자산 ' + x.n + ' · ' + esc(x.소재지 || '소재지 모름') + esc((x.동 ? ' ' + x.동 : '') + (x.호 ? ' ' + x.호 : '')) + '</span><span style="color:var(--sub);">칸 ' + x.칸 + (x.출처 ? ' · ' + esc(x.출처) : '') + '</span></div>'; }).join('')
+              + goL.map(function(x){ return '<div style="padding:3px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center;color:var(--sub);"><button type="button" class="ghost-btn sm" data-as-back="' + esc(x.gid) + '">되살리기</button><span>지움 · ' + esc(x.소재지 || '소재지 모름') + esc(x.동호 ? ' ' + x.동호 : '') + ' · ' + esc(x.누가) + (x.까닭 ? ' — ' + esc(x.까닭) : '') + '</span></div>'; }).join('') + '</div>';
+          }
           oh += '</div>';
           h += oh;
         }
@@ -550,6 +557,10 @@
           Array.prototype.forEach.call(body.querySelectorAll('button[data-ob-drop]'), function(b){ b.addEventListener('click', function(){
             if (b.getAttribute('data-sure') !== '1'){ b.setAttribute('data-sure', '1'); b.textContent = '정말 지우기'; setTimeout(function(){ b.removeAttribute('data-sure'); b.textContent = '지우기'; }, 4000); return; }
             b.disabled = true; call({ step: 'ledgerObjDrop', id: b.getAttribute('data-ob-drop') }).then(function(res){ if (res) reload(); else b.disabled = false; }); }); });
+          Array.prototype.forEach.call(body.querySelectorAll('button[data-as-drop]'), function(b){ b.addEventListener('click', function(){
+            if (b.getAttribute('data-sure') !== '1'){ b.setAttribute('data-sure', '1'); b.textContent = '정말 지우기'; setTimeout(function(){ b.removeAttribute('data-sure'); b.textContent = '지우기'; }, 4000); return; }
+            b.disabled = true; call({ step: 'ledgerAssetDrop', id: b.getAttribute('data-as-drop') }).then(function(res){ if (res) reload(); else b.disabled = false; }); }); });
+          Array.prototype.forEach.call(body.querySelectorAll('button[data-as-back]'), function(b){ b.addEventListener('click', function(){ b.disabled = true; call({ step: 'ledgerAssetDrop', undo: true, gid: b.getAttribute('data-as-back') }).then(function(res){ if (res) reload(); else b.disabled = false; }); }); });
           Array.prototype.forEach.call(body.querySelectorAll('button[data-ob-sell]'), function(b){ b.addEventListener('click', function(){ b.disabled = true; call({ step: 'ledgerObjSell', id: b.getAttribute('data-ob-sell') }).then(function(res){ if (res) reload(); else b.disabled = false; }); }); });
         }
         // [2026.11.01 복잡사건] 가족 탭 — 열 때 불러와 그림(사람·지난 이전·합산·시간줄·빈칸·같은 고객 사건) + 적기·잇기 계산·미래 계획
@@ -562,6 +573,10 @@
         var famRender = function(fm){
           var who = {}; (fm.사람 || []).forEach(function(p){ who[p.id] = p.이름; }); var nm = function(x){ return who[x] || x || ''; };
           var fh = '<b class="nx-l3" style="display:inline-block; margin:6px 6px 4px 0;">사람</b> <span style="color:var(--sub);">' + esc((fm.사람 || []).length) + '명 — 같은 고객의 사건이 함께 씁니다</span>';
+          // [2026-12-24] 적으신 칸과 다른 넥스 값 — 받아들이기를 누르셔야 바뀐다
+          var famSug = []; [['사람', 'ledgerFamPerson', 'person'], ['법인', 'ledgerFamCorp', 'corp'], ['지분', 'ledgerFamShare', 'share'], ['이전', 'ledgerFamTransfer', 'transfer']].forEach(function(g){ (fm[g[0]] || []).forEach(function(o){ Object.keys(o.다름 || {}).forEach(function(k){ famSug.push({ step: g[1], field: g[2], id: o.id, k: k, was: o[k], now: o.다름[k].값, by: o.다름[k].누가 || '넥스', head: g[0] === '이전' ? (o.날짜 || '') + ' ' + (o.종류 || '') : g[0] === '지분' ? (o.사람 || '') + ' ' + (o.법인 || '') : (o.이름 || '') }); }); }); });
+          var famTx = function(v){ return Array.isArray(v) ? v.join(', ') : v === true ? '예' : v === false ? '아니오' : String(v == null ? '' : v); };
+          if (famSug.length) fh += '<div style="margin:6px 0; padding:8px 12px; border:1px solid var(--line); border-left:4px solid #c8a244; border-radius:8px;"><b>적으신 값과 다른 제안 ' + famSug.length + '개</b>' + famSug.map(function(s, n){ return '<div style="margin-top:4px;">' + esc(s.head) + ' · ' + esc(s.k) + ' <b>' + esc(famTx(s.was)) + '</b> — ' + esc(s.by) + '는 ' + esc(famTx(s.now)) + ' <button type="button" class="ghost-btn sm" data-fm-take="' + n + '">받아들이기</button> <button type="button" class="ghost-btn sm" data-fm-stay="' + n + '">그대로</button></div>'; }).join('') + '</div>';
           fh += (fm.사람 || []).length ? tbl(['이름', '관계', '생년월일', '사망일', '배우자', '부모', '메모', ''], fm.사람.map(function(p){ return '<tr>' + cell(p.이름 || '', 90) + cell(p.관계 || '', 80) + cell(p.생년월일 || '', 90) + cell(p.사망일 || '', 90) + cell(nm(p.배우자), 80) + cell((Array.isArray(p.부모) ? p.부모 : String(p.부모 || '').split(/[,·]/)).map(function(x){ return nm(String(x).trim()); }).filter(Boolean).join('·'), 90) + cell(p.메모 || p.출처 || '', 200, ' color:var(--sub);') + '<td style="padding:3px 8px; border-top:1px solid var(--line);"><button type="button" class="ghost-btn sm" data-fm-drop="' + esc(p.id) + '">지우기</button></td></tr>'; }).join('')) : '<div class="log-empty">아직 사람이 없습니다 — 아래에서 더하거나, 이전 줄을 적으면 이름이 저절로 들어갑니다</div>';
           fh += '<div id="chFmP" style="margin-top:6px; display:flex; gap:6px; flex-wrap:wrap; align-items:center;">' + famIn('이름', '이름', 90) + famIn('관계', '관계(본인 기준)', 110) + famIn('생년월일', '생년월일', 100, '예: 1940-02-01') + famIn('사망일', '사망일', 100, '예: 2027-06-01') + famIn('배우자', '배우자 이름', 100) + famIn('부모', '부모 이름', 100, '쉼표로 여럿 — 손자녀면 꼭(세대생략 할증·자녀 수 판정에 씀)') + '<button type="button" id="chFmPSave" class="ghost-btn">사람 저장</button></div>';
           // [2026.11.04 큰일 ⑦] 법인·지분 — 누가 어느 법인을 몇 % 갖나(기준일 현재). 제2차 납세의무·법인거래·특정법인·일감 판정이 칸이 비면 이 지분을 먼저 읽는다
@@ -594,6 +609,9 @@
             + '<div><button type="button" id="chFmPlRun" class="ghost-btn">계획 견주기</button></div>';
           famBox.innerHTML = fh;
           var go = function(step, payload, btn){ if (btn) btn.disabled = true; return call(Object.assign({ step: step }, payload)).then(function(res){ if (btn) btn.disabled = false; return res; }); };
+          Array.prototype.forEach.call(famBox.querySelectorAll('button[data-fm-take], button[data-fm-stay]'), function(b){ b.addEventListener('click', function(){
+            var take = b.hasAttribute('data-fm-take'), s = famSug[Number(b.getAttribute(take ? 'data-fm-take' : 'data-fm-stay'))], o = { id: s.id }, p = {}; o[s.k] = take ? s.now : s.was; p[s.field] = o;
+            go(s.step, p, b).then(function(res){ if (res){ showToast(take ? '받아들였습니다.' : '적으신 값을 그대로 두었습니다.', 'success'); famLoad(); } }); }); });
           document.getElementById('chFmPSave').addEventListener('click', function(){ var f = famVals(document.getElementById('chFmP')); if (!f.이름){ showToast('이름을 적어 주세요.', 'warning'); return; } go('ledgerFamPerson', { person: f }, this).then(function(res){ if (res){ showToast(res.message || '저장했습니다.', 'success'); famLoad(); } }); });
           document.getElementById('chFmKSave').addEventListener('click', function(){ var f = famVals(document.getElementById('chFmK')); if (!f.이름){ showToast('법인 이름을 적어 주세요.', 'warning'); return; } if (f.상장) f.상장 = f.상장 === '예'; go('ledgerFamCorp', { corp: f }, this).then(function(res){ if (res){ showToast(res.message || '저장했습니다.', 'success'); famLoad(); } }); });
           document.getElementById('chFmSSave').addEventListener('click', function(){ var f = famVals(document.getElementById('chFmS')); if (!f.사람 || !f.법인 || !f.비율){ showToast('주주 이름·법인·지분 %를 적어 주세요.', 'warning'); return; } go('ledgerFamShare', { share: f }, this).then(function(res){ if (res){ showToast(res.message || '저장했습니다.', 'success'); famLoad(); } }); });

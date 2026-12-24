@@ -17554,6 +17554,9 @@ function tcLoadTransferCalcIn_(caseObj, force){
     if (!tcCurrentCase || tcCurrentCase.id !== caseObj.id) return false;
     if (!force && tcTypedSeq_ !== typed0){ if (typeof showToast === 'function') showToast('장부의 계산기 입력 값이 도착했지만, 그사이 칸을 고치셔서 덮지 않았습니다 — 장부 값으로 바꾸려면 「칸 채우기」를 눌러 주세요.', 'warning'); return false; }
     var st = JSON.parse(JSON.stringify(r.state));
+    // [2026-12-24] 세무사님이 저장하신 계산이 있으면 그 칸이 먼저 — 장부 값은 저장본에 아예 없던 칸만 채우고, 다른 칸은 「장부에는 ○○」로 보여 누르셔야 바뀐다
+    var held = force ? null : tcUserSavedTransfer_(caseObj);
+    if (held){ tcHoldSavedTransfer_(caseObj, held, st); tcCalcInHash_[caseObj.id] = r.hash || ''; return true; }
     transferSellers = Array.isArray(st.transferSellers) && st.transferSellers.length ? st.transferSellers : [{}];
     transferContracts = Array.isArray(st.transferContracts) ? st.transferContracts : [];
     transferAssets = st.transferAssets;
@@ -17562,6 +17565,55 @@ function tcLoadTransferCalcIn_(caseObj, force){
     if (typeof renderTransferPane === 'function') renderTransferPane();
     return true;
   }).catch(function(){ return false; });
+}
+function tcUserSavedTransfer_(caseObj){
+  var src = tcCurrentCase && tcCurrentCase.id === caseObj.id ? tcCurrentCase : caseObj;
+  var e = (Array.isArray(src.세액계산결과) ? src.세액계산결과 : []).filter(function(x){ return x && !x.안 && x.도구키 === 'tr' && x.저장값; }).slice(-1)[0];
+  return e && e.누가 !== '넥스' && Array.isArray(e.저장값.transferAssets) && e.저장값.transferAssets.length ? JSON.parse(JSON.stringify(e.저장값)) : null;
+}
+var TC_HOLD_LISTS_ = [['transferAssets', 'a'], ['transferContracts', 'c'], ['transferSellers', 'seller'], ['acquisitionContracts', 'acq']];
+function tcHoldBlank_(v){ return v === undefined || v === null || v === '' || v === false || (Array.isArray(v) && !v.length); }
+function tcHoldSavedTransfer_(caseObj, sv, led){
+  var diffs = [];
+  TC_HOLD_LISTS_.forEach(function(p){
+    var key = p[0], g = p[1], mine = Array.isArray(sv[key]) ? sv[key] : [], theirs = Array.isArray(led[key]) ? led[key] : [];
+    if (!mine.length && key !== 'transferAssets') mine = theirs; // 저장본에 이 묶음이 통째로 없으면 장부 것으로
+    else theirs.forEach(function(t, i){
+      if (!t || typeof t !== 'object') return;
+      if (!mine[i]){ if (Object.keys(t).some(function(k){ return !/^_|^id$|Id$/.test(k) && !tcHoldBlank_(t[k]); })) diffs.push({ list: key, i: i, whole: true, 이름: (g === 'seller' ? '양도인' : g === 'c' ? '양도계약' : g === 'acq' ? '취득계약' : '자산') + ' ' + (i + 1), 전: '(없음)', 후: '장부에만 있음', v: t }); return; }
+      Object.keys(t).forEach(function(k){
+        if (tcHoldBlank_(t[k]) && tcHoldBlank_(mine[i][k])) return;
+        if (!Object.prototype.hasOwnProperty.call(mine[i], k) || mine[i][k] === undefined || mine[i][k] === null){ mine[i][k] = t[k]; return; }
+        var h = tcScenarioHuman_(g, i, k, mine[i][k], t[k]);
+        if (h) diffs.push({ list: key, i: i, k: k, 이름: h.이름, 전: h.전, 후: h.후, v: t[k] });
+      });
+    });
+    sv[key] = mine;
+  });
+  transferSellers = sv.transferSellers.length ? sv.transferSellers : [{}];
+  transferContracts = sv.transferContracts; transferAssets = sv.transferAssets; acquisitionContracts = sv.acquisitionContracts;
+  if (typeof renderTransferPane === 'function') renderTransferPane();
+  tcHoldDiffDraw_(caseObj, diffs);
+}
+function tcHoldDiffDraw_(caseObj, diffs){
+  var box = document.getElementById('tcLedgerDiff'); if (!box) return;
+  if (!diffs.length){ box.hidden = true; box.innerHTML = ''; return; }
+  var cur = { transferAssets: function(){ return transferAssets; }, transferContracts: function(){ return transferContracts; }, transferSellers: function(){ return transferSellers; }, acquisitionContracts: function(){ return acquisitionContracts; } };
+  box.innerHTML = '<span class="tc-ledger-diff-t">저장하신 값을 그대로 두었습니다 — 장부와 다른 칸 ' + diffs.length + '개</span>'
+    + '<span class="tc-ledger-diff-list">' + diffs.map(function(d, n){ return '<span style="display:inline-flex; align-items:center; gap:4px; margin:2px 10px 2px 0;">' + escapeHtml(d.이름) + ' <b>' + escapeHtml(d.전) + '</b> · 장부에는 ' + escapeHtml(d.whole ? '있음' : d.후) + ' <button type="button" class="ghost-btn sm" data-tc-hold="' + n + '">장부 값으로</button></span>'; }).join('') + '</span>'
+    + '<button type="button" class="ghost-btn" data-tc-hold="all">모두 장부 값으로</button><button type="button" class="ghost-btn" data-tc-hold="keep">그대로 두기</button>';
+  box.hidden = false;
+  box.onclick = function(ev){
+    var b = ev.target.closest('[data-tc-hold]'); if (!b || !tcCurrentCase || tcCurrentCase.id !== caseObj.id) return;
+    var w = b.getAttribute('data-tc-hold');
+    if (w === 'keep'){ box.hidden = true; box.innerHTML = ''; return; }
+    var take = w === 'all' ? diffs : [diffs[Number(w)]];
+    take.forEach(function(d){ var l = cur[d.list](); if (d.whole) { if (!l[d.i]) l.push(d.v); } else if (l[d.i]) l[d.i][d.k] = d.v; });
+    window.tcDirty_ = true;
+    renderTransferPane();
+    showToast(take.length + '칸을 장부 값으로 바꿨습니다. 다시 계산해 저장하셔야 남습니다.', 'success');
+    tcHoldDiffDraw_(caseObj, diffs.filter(function(d){ return take.indexOf(d) === -1; }));
+  };
 }
 function tcFillTransferPartiesIfEmpty_(caseObj){
   if (!caseObj || caseObj.세목 !== 'transfer') return;
@@ -18278,6 +18330,7 @@ function tcSaveCurrentResult_(opts){
     구분: taxCalcTier === 'simple' ? '간편계산' : '정밀계산',
     요약: text,
     최종세액: Number.isFinite(totalNum) ? totalNum : undefined,
+    누가: window.nxWorkBy_ || '세무사님', // [2026-12-24] 다시 열 때 이 저장본을 장부 값이 덮지 않게(세무사님 것)
     계산일: tcTodayStr_() // [2026.10.22] 한국 날짜(예전 세계 표준시 — 오전 9시 전 전날로 찍힘)
   };
   if (dateSnapshot_) entry.기준일스냅샷 = dateSnapshot_;

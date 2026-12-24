@@ -1579,6 +1579,7 @@
       if (s.unsure) p.push('합칠지 모름 ' + s.unsure);
       if (s.splitUnsure) p.push('나눌지 모름 ' + s.splitUnsure);
       if (withWait && (s.waiting || s.flatWait)) p.push('펴기·나누기 남음 ' + ((s.waiting || 0) + (s.flatWait || 0)));
+      if (withWait && s.linesNeed) p.push('나눈 자리 확인할 묶음 ' + s.linesNeed); // [2026-12-24] 확인 전에는 사건처리가 원본을 읽는다
       if (withWait && s.splitNo) p.push('안 나눈 PDF ' + s.splitNo); // [2026-12-10] 「제출자료」 PDF 중 안 나누기로 본 것 — 까닭은 자세히에서
       return p.join(' · ');
     }
@@ -1596,14 +1597,14 @@
     function render(){
       var bar = document.getElementById('nxAiPvTidy'), r = st.data; if (!bar) return;
       if (!r){ bar.hidden = true; return; }
-      var s = Object.assign({}, r.sum || {}, { splitNo: (r.splitNo || []).length }), line = sumText(s, true), undone = (r.items || []).filter(function(x){ return x.undone; }).length;
+      var s = Object.assign({}, r.sum || {}, { splitNo: (r.splitNo || []).length, linesNeed: (r.lines && r.lines.need) || 0 }), line = sumText(s, true), undone = (r.items || []).filter(function(x){ return x.undone; }).length;
       if (!line && !undone){ bar.hidden = true; bar.innerHTML = ''; return; }
       bar.hidden = false;
       var html = '<div class="nxai-tidy-head" role="button" tabindex="0" title="GAS가 저절로 한 정리 — 눌러서 자세히·되돌리기"><span>🧹 <b>저절로 정리</b> — ' + esc(line || '되돌린 것만 있음') + '</span>'
         + (st.msg ? '<span class="nxai-tidy-msg">' + esc(st.msg) + '</span>' : '') + '<span class="nxai-tidy-more">' + (st.open ? '접기' : '›') + '</span></div>';
       if (st.open){
         var shown = {};
-        html += '<div class="nxai-tidy-wrap"><table class="nxai-tidy-table"><tr><th>언제</th><th>한 일</th><th>바뀐 것</th><th></th></tr>';
+        html += '<div class="nxai-tidy-foot"><button type="button" class="nxai-btn" data-tl="1">묶음 PDF 분리선 보기</button> 원본을 펼쳐 나눈 자리를 확인하고, 틀리면 선을 고쳐 다시 나눕니다</div><div class="nxai-tidy-wrap"><table class="nxai-tidy-table"><tr><th>언제</th><th>한 일</th><th>바뀐 것</th><th></th></tr>';
         (r.items || []).forEach(function(x, i){
           var what = '', kind = { photo: '사진→PDF', rename: '이름 바꿈', split: 'PDF 나눔', 'split-unsure': '나눌지 모름' }[x.kind] || x.kind;
           if (x.kind === 'photo') what = (x.src || []).length + '장 → ' + esc(x.name || '');
@@ -1613,10 +1614,10 @@
           var act = '';
           if (x.undone) act = '<span class="nxai-muted">' + (x.mergedInto ? '한 PDF로 합침' : '되돌림') + '</span>';
           else {
-            if (x.kind === 'photo' || x.kind === 'rename' || x.kind === 'split') act += '<button type="button" class="nxai-btn" data-tu="' + i + '">되돌리기</button>';
+            if (x.kind === 'photo' || x.kind === 'rename' || x.kind === 'split') act += '<button type="button" class="nxai-btn" data-tu="' + i + '">되돌리기</button>' + (x.kind === 'split' ? ' <button type="button" class="nxai-btn" data-tv="' + esc(x.orig) + '">분리선 보기</button>' : '');
             var uk = x.unsure ? (x.unsure.ids || []).join(',') : '';
             if (x.kind === 'photo' && x.unsure && !x.unsureDone && !shown[uk] && (shown[uk] = 1)) act += ' <button type="button" class="nxai-btn" data-tm="' + i + '" title="' + esc((x.unsure.names || []).join(' · ')) + '">함께 받은 사진과 한 PDF로</button> <button type="button" class="nxai-btn" data-tk="' + i + '">따로 두기</button>';
-            if (x.kind === 'split-unsure' && !x.unsureDone) act += '<button type="button" class="nxai-btn" data-ts="' + i + '" title="' + esc((x.secs || []).map(function(q){ return q.pages + ' ' + q.label; }).join(' / ')) + '">짐작한 자리대로 나누기</button> <button type="button" class="nxai-btn" data-tk="' + i + '">그대로 두기</button>';
+            if (x.kind === 'split-unsure' && !x.unsureDone) act += '<button type="button" class="nxai-btn" data-tv="' + esc(x.orig) + '">분리선 보기</button> <button type="button" class="nxai-btn" data-ts="' + i + '" title="' + esc((x.secs || []).map(function(q){ return q.pages + ' ' + q.label; }).join(' / ')) + '">짐작한 자리대로 나누기</button> <button type="button" class="nxai-btn" data-tk="' + i + '">그대로 두기</button>';
             else if (x.kind === 'split-unsure' && x.unsureDone) act = '<span class="nxai-muted">' + (x.unsureDone === 'split' ? '나누기로 함' : '그대로 둠') + '</span>';
           }
           html += '<tr' + (x.undone ? ' class="off"' : '') + '><td>' + when(x.at) + '</td><td>' + kind + '</td><td class="w">' + what + '</td><td>' + act + '</td></tr>';
@@ -1632,11 +1633,14 @@
       var tg = function(){ st.open = !st.open; render(); };
       head.addEventListener('click', tg); head.addEventListener('keydown', function(e){ if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); tg(); } });
       bar.querySelectorAll('[data-tu]').forEach(function(b){ b.addEventListener('click', function(){ undo(r.items[+b.getAttribute('data-tu')], b); }); });
+      bar.querySelectorAll('[data-tv]').forEach(function(b){ b.addEventListener('click', function(){ window.nxSL.open({ caseId: st.caseId, fileId: b.getAttribute('data-tv'), onClose: function(){ after_(); } }); }); });
+      bar.querySelectorAll('[data-tl]').forEach(function(b){ b.addEventListener('click', function(){ window.nxSL.list(st.caseId, function(){ after_(); }); }); });
       bar.querySelectorAll('[data-tm]').forEach(function(b){ b.addEventListener('click', function(){ merge(r.items[+b.getAttribute('data-tm')], b); }); });
       bar.querySelectorAll('[data-tk]').forEach(function(b){ b.addEventListener('click', function(){ keep(r.items[+b.getAttribute('data-tk')], b); }); });
       bar.querySelectorAll('[data-ts]').forEach(function(b){ b.addEventListener('click', function(){ splitNow(r.items[+b.getAttribute('data-ts')], b); }); });
       bar.querySelectorAll('[data-tn]').forEach(function(b){ b.addEventListener('click', function(){ var x = (r.splitNo || [])[+b.getAttribute('data-tn')]; if (x) splitNow({ kind: 'split-unsure', orig: x.id, name: x.name }, b); }); });
     }
+    function after_(){ sync(); if (nxAiPvFolder && nxAiPvFolder.folderId) nxAiPvNavigate_({ folderId: nxAiPvFolder.folderId }); }
     function after(msg){ nxAiToast_(msg); sync(); if (nxAiPvFolder && nxAiPvFolder.folderId) nxAiPvNavigate_({ folderId: nxAiPvFolder.folderId }); }
     function undo(x, b){
       if (!x) return;
@@ -1722,6 +1726,10 @@
             } else if (jb.kind === 'split'){
               st.msg = 'PDF 나누는 중'; if (st.caseId === jb.caseId) render();
               await NXAI_PDFDOC_.autoSplit(jb); ok = true;
+            } else if (jb.kind === 'resplit'){ // [2026-12-24] 넥스가 정한 분리선대로 원본에서 다시 — 화면(splitlines.html)과 같은 함수
+              st.msg = 'PDF 다시 나누는 중'; if (st.caseId === jb.caseId) render();
+              var rb = await window.nxFV.readBin({ id: jb.fileId, name: jb.name, mimeType: 'application/pdf' });
+              await window.nxSL.redo({ caseId: jb.caseId, view: Object.assign({ orig: jb.fileId }, jb.view), bytes: rb, n: jb.n, groups: jb.parts, skip: jb.skip || [], by: '넥스' }); ok = true;
             }
           } catch (e) { ok = false; why = nxErrText_(e); }
           try { await callGas('case_proc', { caseId: 'screen', step: 'autoTidyJobDone', key: jb.key, ok: ok, why: why }); } catch (e) {}
@@ -2702,6 +2710,13 @@
       var ref = bubbleEl._nxMsgRef;
       if (ref && typeof ref.content === 'string'){ ref.content += '\n\n[사용자 처리: ' + (a.label || '') + ' — ' + text + ']'; nxAiScheduleSave_(); }
     };
+    // [2026-12-24 GAS 도구 고쳐 쓰기] 단추를 누른 뒤 실제로 어떻게 됐는지(성공·실패·화면 알림) — 카드와 이 답 기록에 같이 남겨 넥스가 다음 차례에 안다
+    var tell = function(text, ok){
+      text = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 400); if (!text) return;
+      var d = document.createElement('div'); d.className = ok ? 'nxai-saved' : 'nxai-warn'; d.textContent = text; card.appendChild(d);
+      var ref = bubbleEl._nxMsgRef;
+      if (ref && typeof ref.content === 'string'){ ref.content += '\n[단추 결과: ' + (a.label || '') + ' — ' + text + ']'; nxAiScheduleSave_(); }
+    };
     cancelBtn.addEventListener('click', function(){ finish('취소했습니다(실행하지 않음).', false); });
     runBtn.addEventListener('click', function(){
       // 화면 안에서 처리하는 제안(서버 호출 아님)
@@ -2757,7 +2772,7 @@
             };
             var el = null;
             for (var t1 = 0; t1 < 24 && !(el = find()); t1++) await wait(500); // 화면이 자료를 읽고 그릴 때까지
-            if (!el){ showToast('「' + (bp.l || bp.t) + '」 단추를 찾지 못했습니다 — ' + (bp.v ? '「' + bp.v + '」 화면에서 ' : '') + '직접 눌러 주세요(필요한 사건·항목을 먼저 열어야 보이는 단추일 수 있습니다).', 'warning'); return; }
+            if (!el){ tell('「' + (bp.l || bp.t) + '」 단추를 찾지 못해 누르지 못했습니다.', false); showToast('「' + (bp.l || bp.t) + '」 단추를 찾지 못했습니다 — ' + (bp.v ? '「' + bp.v + '」 화면에서 ' : '') + '직접 눌러 주세요(필요한 사건·항목을 먼저 열어야 보이는 단추일 수 있습니다).', 'warning'); return; }
             // 숨은 탭 안이면 그 탭을 연다 — 위 상자들의 data 값·id와 짝인 탭 단추를 찾아 누름, 접힌 <details>는 펼침
             for (var t2 = 0; t2 < 4 && !vis(el); t2++){
               var sc2 = scopeOf(), opened = false;
@@ -2784,22 +2799,33 @@
               await wait(500); el = find() || el;
             }
             // 칸 채우기 — {칸 id 또는 이름 또는 안내 글자: 값}
+            var noFill = [];
             if (bp.fill && typeof bp.fill === 'object'){
               Object.keys(bp.fill).forEach(function(key){
                 var sc3 = scopeOf();
                 var f = document.getElementById(key) || sc3.querySelector('[name="' + key + '"]')
                   || Array.prototype.find.call(sc3.querySelectorAll('input,textarea,select'), function(x){ return vis(x) && ((x.placeholder || '').indexOf(key) >= 0 || (x.title || '').indexOf(key) >= 0 || (x.getAttribute('aria-label') || '').indexOf(key) >= 0); });
-                if (!f) return;
+                if (!f){ noFill.push(key); return; }
                 if (f.type === 'checkbox') f.checked = !!bp.fill[key]; else f.value = bp.fill[key];
                 f.dispatchEvent(new Event('input', { bubbles: true })); f.dispatchEvent(new Event('change', { bubbles: true }));
               });
             }
-            if (!vis(el)){ showToast('「' + (bp.l || bp.t) + '」 단추가 숨은 칸 안에 있어 누르지 못했습니다 — 그 칸을 열고 직접 눌러 주세요.', 'warning'); return; }
+            if (!vis(el)){ tell('「' + (bp.l || bp.t) + '」 단추가 숨은 칸 안에 있어 누르지 못했습니다.', false); showToast('「' + (bp.l || bp.t) + '」 단추가 숨은 칸 안에 있어 누르지 못했습니다 — 그 칸을 열고 직접 눌러 주세요.', 'warning'); return; }
             try { el.scrollIntoView({ block: 'center' }); } catch (e) {}
             var oldOl = el.style.outline; el.style.outline = '3px solid #f0b400'; setTimeout(function(){ el.style.outline = oldOl; }, 2500);
-            if (el.disabled){ showToast('「' + (bp.l || bp.t) + '」 단추가 지금은 눌리지 않습니다(먼저 할 일이 있는 단추) — 화면에서 확인해 주세요.', 'warning'); return; }
+            if (el.disabled){ tell('「' + (bp.l || bp.t) + '」 단추가 눌리지 않는 상태라 하지 못했습니다(먼저 할 일이 있음).', false); showToast('「' + (bp.l || bp.t) + '」 단추가 지금은 눌리지 않습니다(먼저 할 일이 있는 단추) — 화면에서 확인해 주세요.', 'warning'); return; }
+            if (noFill.length){ tell('칸을 찾지 못해 누르지 않았습니다: ' + noFill.join(', '), false); showToast('칸을 찾지 못해 누르지 않았습니다: ' + noFill.join(', '), 'warning'); return; }
+            var pw = window.nxPressWatch_ = { toasts: [], acts: [], open: 0 };
             el.click();
-          } catch (e) { showToast('단추를 누르지 못했습니다: ' + (e && e.message ? e.message : e), 'error'); }
+            // 눌러서 나간 서버 일이 끝날 때까지(가장 길게 60초) 지켜본 뒤 한 줄로
+            var quiet = 0, busy = false;
+            for (var t3 = 0; t3 < 120 && quiet < 5; t3++){ await wait(500); if (window.nxPressWatch_ !== pw) break; quiet = pw.open > 0 ? 0 : quiet + 1; }
+            busy = pw.open > 0; if (window.nxPressWatch_ === pw) window.nxPressWatch_ = null;
+            var bad = pw.acts.filter(function(x){ return x.err; }), good = pw.acts.filter(function(x){ return x.done && !x.err; }), ask = document.querySelector('#nxDialogOverlay');
+            ask = ask && vis(ask) ? norm(ask.textContent).slice(0, 120) : '';
+            tell((bad.length ? '실패 — ' + bad.map(function(x){ return x.a + ': ' + x.err; }).join(' / ') : good.length ? '끝남(서버 답 정상: ' + good.map(function(x){ return x.a; }).join(', ') + ')' : busy ? '' : '눌렀음(서버로 나간 일 없음)')
+              + (busy ? ' 아직 끝나지 않은 일이 있습니다' : '') + (pw.toasts.length ? ' · 화면 알림: ' + pw.toasts.slice(-4).join(' / ') : '') + (ask ? ' · 화면이 묻는 중: ' + ask : ''), !bad.length && !busy);
+          } catch (e) { tell('단추를 누르지 못했습니다: ' + (e && e.message ? e.message : e), false); showToast('단추를 누르지 못했습니다: ' + (e && e.message ? e.message : e), 'error'); }
         })();
         return;
       }
@@ -2817,11 +2843,15 @@
               if (cs && cs.value !== dp.caseId && typeof rwCases_ !== 'undefined' && rwCases_.some(function(x){ return x.id === dp.caseId; })){ cs.value = dp.caseId; if (typeof rwRenderCaseReports_ === 'function') rwRenderCaseReports_(dp.caseId); }
             }
             var ok = await rwLoadFileById_(dp.fileId, dp.caseId ? { caseId: dp.caseId } : undefined);
-            if (ok === false) { showToast('파일을 열지 못했습니다.', 'error'); return; }
+            if (ok === false) { tell('파일을 열지 못했습니다.', false); showToast('파일을 열지 못했습니다.', 'error'); return; }
+            var dw = window.nxPressWatch_ = { toasts: [], acts: [], open: 0 };
             if (dp.act === 'sign') { if (typeof rwSignRequest_ === 'function') await rwSignRequest_(); }
             else if (dp.act === 'printPdf') { if (typeof downloadAsPrintPdf === 'function') await downloadAsPrintPdf(); }
             else { if (typeof downloadAsPdf === 'function') await downloadAsPdf(); }
-          } catch (e) { showToast('하지 못했습니다: ' + (e && e.message ? e.message : e), 'error'); }
+            if (window.nxPressWatch_ === dw) window.nxPressWatch_ = null;
+            var dbad = dw.acts.filter(function(x){ return x.err; });
+            tell((dbad.length ? '실패 — ' + dbad.map(function(x){ return x.err; }).join(' / ') : (dp.act === 'sign' ? '서명 받기' : 'PDF 저장') + ' 순서가 끝까지 갔습니다') + (dw.toasts.length ? ' · 화면 알림: ' + dw.toasts.slice(-4).join(' / ') : ''), !dbad.length);
+          } catch (e) { window.nxPressWatch_ = null; tell('하지 못했습니다: ' + (e && e.message ? e.message : e), false); showToast('하지 못했습니다: ' + (e && e.message ? e.message : e), 'error'); }
         })();
         return;
       }
@@ -7557,7 +7587,7 @@
         }
         parts.push({ id: up.id, name: up.name || nm, pages: s.pages });
       }
-      var dn = await callGas('case_proc', { caseId: job.caseId, step: 'autoTidySplitDone', orig: job.fileId, parts: parts });
+      var dn = await callGas('case_proc', { caseId: job.caseId, step: 'autoTidySplitDone', orig: job.fileId, parts: parts, n: src.getPageCount(), skip: r.skip || [], heads: texts.map(function(t){ return String(t || '').replace(/\s+/g, ' ').trim().slice(0, 60); }) });
       if (!dn || dn.error) throw new Error((dn && dn.error) || '나눈 기록 실패');
       return { ok: true, parts: parts.length };
     }
@@ -7642,8 +7672,9 @@
         d.appendChild(go); [a, b, c2, d].forEach(function(x){ tr.appendChild(x); }); tb.appendChild(tr);
       });
     }
-    return { openConv: openConv, openSubmit: openSubmit, openBundle: openBundle, openRename: openRename, openTidy: openTidy, flatPhoto: flatPhoto, autoSplit: autoSplit }; // [2026.11.29 저절로 정리 넷째 판] job 화면이 뒤에서 남은 펴기·「제출자료」 나누기에 같은 도구를 씀(NXAI_TIDY_)
+    return { openConv: openConv, openSubmit: openSubmit, openBundle: openBundle, openRename: openRename, openTidy: openTidy, flatPhoto: flatPhoto, autoSplit: autoSplit, bundleTexts: bundleTexts }; // [2026.11.29 저절로 정리 넷째 판] job 화면이 뒤에서 남은 펴기·「제출자료」 나누기에 같은 도구를 씀(NXAI_TIDY_)
   })();
+  window.nxBundleTexts_ = NXAI_PDFDOC_.bundleTexts; // 묶음 PDF 분리선 화면(splitlines.html)이 같은 쪽 글을 씀
   // 4단계 실제 계산 — 세액계산 화면(계산엔진)을 이 사건으로 열어 계산하고, 결과가 나오면 사건에 저장한다.
   // 입력이 이미 다 있으면 [세액 계산]만 누르고(토큰 0), 모자라면 화면의 [자동계산](서류로 채우기 → 빈 칸은 화면이 직접 물음)을 쓴다.
   function nxAiCaseProcCalcRun_(st, manual){

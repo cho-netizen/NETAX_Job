@@ -1067,6 +1067,7 @@ function ledgerFromGas_(c, S) {
 //  종류를 못 정한 서류를 조용히 버리지 않는다(10-15 "파일을 말없이 건너뛰지 않는다"). 넥스가 맡은 사건이면 넥스가 그 파일을 먼저 읽어 역할을 정하고 사실을 적는다.
 function ledgerDocRoles_(c, docs, unknown) {
   const ops = [], seen = {}, reopen = [];
+  const docRules = typeof docRulesFor_ === 'function' ? docRulesFor_(c.id) : { doctype: [] }; // [2026-12-24] 서류 규칙표(DocRules.js)
   const unk = {}; (unknown || []).forEach(function (f) { if (f && f.name) unk[f.name] = true; });
   let docRows0 = null; if ((unknown || []).length) { try { docRows0 = (ledgerLoad_(c.id) || {}).rows || {}; } catch (e) { docRows0 = null; } } // [2026-12-03 B2] 지금 줄 — 넥스·세무사님 값·물음을 지키려고
   (docs || []).forEach(function (f) {
@@ -1089,7 +1090,7 @@ function ledgerDocRoles_(c, docs, unknown) {
         const humanQ = pr && /^(물어볼것|증빙받을것|보류|무시)$/.test(String(pr.state || '')) && pr.src && !/^(GAS|규칙|서류)?$/.test(String(pr.src.who || ''));
         const settled = pr && /^(확정|추정)$/.test(String(pr.state || '')) && pr.v !== '' && pr.v != null && pr.src && (LEDGER_RANK_[pr.src.kind] || 0) > 1;
         if (humanQ || settled) return;
-        const gs = ledgerDocGuess_(f.name, head);
+        const gs = (typeof docRulesGuess_ === 'function' ? docRulesGuess_(docRules, f.name, head) : null) || ledgerDocGuess_(f.name, head);
         ops.push({ path: path, value: gs ? gs.kind : '기타', kind: '규칙', estimate: true, by: 'GAS', file: String(f.name).slice(0, 80), quote: gs ? gs.from + ' 「' + String(gs.word).slice(0, 40) + '」' : String(head || '').slice(0, 120),
           why: gs ? 'GAS 서류 종류 맞춤표(' + gs.from + ') — 잠정, 세무사님·넥스가 바꾸시면 그 값' : 'GAS가 서류 종류를 정하지 못해 「기타」 잠정 — 세무사님·넥스가 바꾸시면 그 값' });
         return;
@@ -1099,6 +1100,7 @@ function ledgerDocRoles_(c, docs, unknown) {
       return;
     }
     let label = f.p && (f.p.l || f.p.t) ? String(f.p.l || f.p.t) : '';
+    { const rg = typeof docRulesGuess_ === 'function' ? docRulesGuess_(docRules, f.name, '') : null; if (rg) label = rg.kind; } // [2026-12-24] 세무사님·넥스가 규칙표에 적은 종류(파일 이름)가 먼저
     if (!label) return;
     if (/\+/.test(label)) label = label.split('+').map(function (x) { return x.trim(); }).filter(function (x, i, a) { return x && a.indexOf(x) === i; }).join('+'); // [2026.11.13 5차 다] 「매매계약서+신고필증+매매계약서+신고필증」처럼 겹친 이름
     // [2026.10.30 D] 매매계약서는 이 사건 납세자가 매도인인지 매수인인지(계약서에 적힌 당사자 — 서식 기재 방식)로 양도계약서·취득계약서를 가른다.
@@ -1809,6 +1811,7 @@ function ledgerToolRun_(input, by) {
   // [2026.11.01 물건 장부] 물건 목록 보기·더하기/고치기·지우기·양도 자산으로 보내기(📒 물건 탭과 같은 함수)
   else if (d === 'objects') r = ledgerObjList_(c);
   else if (d === 'object') r = ledgerObjSet_(c, input, kind === '세무사님' ? '세무사님' : '넥스');
+  else if (d === 'asset_drop') r = ledgerAssetDrop_(c, input, kind === '세무사님' ? '세무사님' : '넥스');
   else if (d === 'object_drop') r = ledgerObjDrop_(c, input, kind === '세무사님' ? '세무사님' : '넥스');
   else if (d === 'object_sell') r = ledgerObjSell_(c, input, kind === '세무사님' ? '세무사님' : '넥스');
   // [2026.11.01 복잡사건 ①~④] 고객(가족) 지도 — 사람·지난 이전(건별)·시간줄 보기/적기, 지난 이전 → 양도 잇기 계산, 미래 이전 계획 비교(FamilyMap.js)
@@ -1821,7 +1824,7 @@ function ledgerToolRun_(input, by) {
   else if (d === 'holdings') r = Object.assign({ ok: true }, famHoldings_(famLoad_(famKeyOf_(c)), input.법인 || input.corp || '', input.기준일 || input.date || ''));
   else if (d === 'chain') r = famChainRun_(c, input, who);
   else if (d === 'plan') r = famPlanRun_(c, input, who);
-  else r = { ok: false, error: 'do는 set·ask·decide·undo·calc·taxes·lookup·estimate·compare·import·hyp·facts·brief·advice·advice_view·cite·check_refs·objects·object·object_drop·object_sell·judge·family·person·transfer·family_drop·corp·share·holdings·chain·plan 중 하나' };
+  else r = { ok: false, error: 'do는 set·ask·decide·undo·calc·taxes·lookup·estimate·compare·import·hyp·facts·brief·advice·advice_view·cite·check_refs·objects·object·object_drop·object_sell·asset_drop·judge·family·person·transfer·family_drop·corp·share·holdings·chain·plan 중 하나' };
   if (r && r.ok) r.남은질문 = ledgerQuestions_(c.id).length;
   if (r && r.ok && /^(set|decide|undo)$/.test(d)) { try { r.처리개요 = ledgerGiftOvSync_(c.id); } catch (e) {} } // 증여 값은 장부가 주인 — 처리개요 요약을 다시 쓴다
   return r;
@@ -1893,6 +1896,7 @@ function ledgerApi_(c, body) {
     case 'ledgerObjects': return ledgerObjList_(c); // [2026.11.01 물건 장부] 📒 물건 탭 — 넥스 case_ledger do=objects·object·object_drop·object_sell과 같은 함수
     case 'ledgerObjSet': return ledgerObjSet_(c, body, body.by || who);
     case 'ledgerObjDrop': return ledgerObjDrop_(c, body, body.by || who);
+    case 'ledgerAssetDrop': return ledgerAssetDrop_(c, body, body.by || who);
     case 'ledgerObjSell': return ledgerObjSell_(c, body, body.by || who);
     // [2026.11.01 복잡사건] 가족 탭 — 넥스 case_ledger do=family·person·transfer·family_drop·chain·plan과 같은 함수(FamilyMap.js)
     case 'ledgerFamily': return famView_(c);
@@ -3280,11 +3284,16 @@ function ledgerObjSync_(caseId, texts) {
   return ledgerMutate_(caseId, function (L) { return ledgerObjSyncInner_(L, scans); });
 }
 // 보기 — 화면(📒 물건 탭)·넥스(case_ledger do=objects)가 같은 것을 본다
+// 계산에 들어간 양도 자산(장부 a<n>. 줄) — 물건 탭 [지우기]가 짚는 번호
+function ledgerAssetRows_(L) {
+  const m = {}; Object.keys(L.rows || {}).forEach(function (p) { const x = /^a(\d+)\.(.+)$/.exec(p); if (!x) return; const r = L.rows[p] || {}; const a = m[x[1]] = m[x[1]] || { id: 'a' + x[1], n: Number(x[1]) + 1, 칸: 0 }; if (r.v != null && String(r.v) !== '') a.칸++; if (x[2] === 'assetLocation') { a.소재지 = String(r.v == null ? '' : r.v); a.출처 = String((r.src && (r.src.file || r.src.by || r.src.kind)) || ''); } if (x[2] === 'assetDong') a.동 = r.v; if (x[2] === 'assetHo') a.호 = r.v; });
+  return Object.keys(m).map(function (k) { return m[k]; }).filter(function (a) { return a.칸; }).sort(function (a, b) { return a.n - b.n; });
+}
 function ledgerObjList_(c, L) {
   L = L || ledgerLoad_(c.id);
   const list = ((L.obj && L.obj.list) || []).map(ledgerObjOut_);
   const cnt = function (v) { return list.filter(function (o) { return o.주택수 === v; }).length; };
-  return { ok: true, 물건: list, 요약: { 줄: list.length, 소재지모름: list.filter(function (o) { return !o.소재지; }).length, 주택수: { 든다: cnt('든다'), 모름: cnt('모름'), 안든다: cnt('안 든다') } }, 칸: LEDGER_OBJ_FIELDS_, 고르기: LEDGER_OBJ_ENUM_ };
+  return { ok: true, 물건: list, 요약: { 줄: list.length, 소재지모름: list.filter(function (o) { return !o.소재지; }).length, 주택수: { 든다: cnt('든다'), 모름: cnt('모름'), 안든다: cnt('안 든다') } }, 칸: LEDGER_OBJ_FIELDS_, 고르기: LEDGER_OBJ_ENUM_, 계산자산: ledgerAssetRows_(L), 지운자산: (L.assetGone || []).filter(function (g) { return g && !g.undone; }).map(function (g) { return { gid: g.gid, 소재지: g.loc, 동호: [g.dong, g.ho].filter(String).join(' '), 누가: g.by, 때: g.at, 까닭: g.why || '' }; }) };
 }
 // [2026-12-06 셀프혁신] 고르기 칸(쓰임·주택수·쓸곳)에 「주거(전세임대)」·「양도(2027.3 매도계획)」처럼 고르는 값 뒤에 덧말이 붙어 오면
 //  값만 남기고 덧말은 메모(메모 칸을 함께 넘겼을 때) 또는 근거 글(why)로 옮긴다 — 넥스가 같은 물건을 거절받고 다시 넣던 것(12-04 오류 기록 6번).
@@ -3350,6 +3359,89 @@ function ledgerObjSet_(c, input, who) {
   return r;
 }
 // 지우기 — 세무사님이 적은 칸이 있는 줄은 세무사님만
+// [2026-12-24 도구 고쳐 쓰기] 계산에 들어간 양도 자산(a0·a1…) 가운데 서류를 잘못 읽어 생긴 줄을 지운다 — 예전엔 칸마다 비울 수만 있어 헛자산이 계산에 남았고, 화면에서 지워도 다음 서류 읽기에서 되살아났다.
+//  지운 줄은 통째로 L.assetGone에 남겨 되살릴 수 있고, 같은 소재지는 다음 서류 읽기에서 다시 세우지 않는다. 세무사님이 적은 칸이 있는 자산은 넥스가 지우지 못한다.
+function ledgerGoneSame_(g, loc, dong, ho) {
+  const n = function (v) { return String(v || '').replace(/\D/g, ''); };
+  if (!String(loc || '').trim() || !g.loc) return false;
+  return tcLocSame_(g.loc, loc) && n(g.dong) === n(dong) && n(g.ho) === n(ho);
+}
+function ledgerAssetGone_(caseId) { try { return (ledgerLoad_(caseId).assetGone || []).filter(function (g) { return g && !g.undone; }); } catch (e) { return []; } }
+function ledgerShiftKeys_(o, from, d) { // a<n>.… 이름의 번호를 from부터 d만큼 민다
+  const out = {};
+  Object.keys(o || {}).forEach(function (k) { const m = /^a(\d+)(\..+)$/.exec(k); out[m && Number(m[1]) >= from ? 'a' + (Number(m[1]) + d) + m[2] : k] = o[k]; });
+  return out;
+}
+function ledgerCutKeys_(o, i) { // a<i>.… 을 떼어 내고 뒤 번호를 당긴다
+  const cut = {}, rest = {};
+  Object.keys(o || {}).forEach(function (k) { if (k.indexOf('a' + i + '.') === 0) cut[k] = o[k]; else rest[k] = o[k]; });
+  return { cut: cut, rest: ledgerShiftKeys_(rest, i + 1, -1) };
+}
+// 서류 읽기가 다시 세운 자산에서 지운 것을 뺀다(계산기 입력을 두기 직전)
+function ledgerGoneFilter_(caseId, S) {
+  const gone = ledgerAssetGone_(caseId), as = S && S.state && S.state.transferAssets; let n = 0;
+  if (!gone.length || !Array.isArray(as)) return 0;
+  gone.forEach(function (g) {
+    const hit = []; as.forEach(function (a, i) { if (a && ledgerGoneSame_(g, a.assetLocation, a.assetDong, a.assetHo)) hit.push(i); });
+    (g.dup ? hit.slice(1) : hit).reverse().forEach(function (i) {
+      as.splice(i, 1); n++;
+      ['src', 'cands'].forEach(function (k) { if (S[k]) S[k] = ledgerCutKeys_(S[k], i).rest; });
+    });
+  });
+  return n;
+}
+function ledgerAssetDrop_(c, input, who) {
+  input = input || {};
+  const kind = who === '세무사님' ? '세무사님' : '넥스', undo = input.undo === true || input.undo === 'true';
+  const i = Number(String(input.id == null ? (input.i == null ? '' : input.i) : input.id).replace(/^a/, '') || NaN);
+  const res = ledgerMutate_(c.id, function (L) {
+    if (undo) {
+      const G = (L.assetGone || []).filter(function (g) { return !g.undone && (!input.gid || g.gid === input.gid); }), g = G[G.length - 1];
+      if (!g) return { ok: false, error: '되살릴 자산이 없습니다(지운 기록 없음).' };
+      if (g.by === '세무사님' && kind !== '세무사님') return { ok: false, refused: true, error: '세무사님이 지우신 자산이라 넥스가 되살리지 않습니다 — 말씀드리세요.' };
+      let max = -1; Object.keys(L.rows).forEach(function (p) { const m = /^a(\d+)\./.exec(p); if (m) max = Math.max(max, Number(m[1])); });
+      const at = Math.min(g.i, max + 1), back = {};
+      Object.keys(g.rows || {}).forEach(function (p) { back[p.replace(/^a\d+\./, 'a' + at + '.')] = g.rows[p]; });
+      L.rows = Object.assign(ledgerShiftKeys_(L.rows, at, 1), back); g.undone = true; g.undoneAt = caseProcNow_();
+      ledgerLogTo_(L, { by: kind, what: '자산 되살림', path: 'a' + at, detail: g.loc || '소재지 모름' });
+      return { ok: true, g: g, at: at };
+    }
+    const mine = Object.keys(L.rows).filter(function (p) { return p.indexOf('a' + i + '.') === 0; });
+    if (!(i >= 0) || !mine.length) return { ok: false, error: '장부에 그 자산이 없습니다: ' + (input.id == null ? input.i : input.id) + ' — a0, a1처럼 번호로 적으세요.' };
+    const val = function (k) { const r = L.rows['a' + i + '.' + k]; return r && r.v != null ? String(r.v) : ''; };
+    if (kind !== '세무사님' && mine.some(function (p) { const r = L.rows[p]; return r && r.src && r.src.kind === '세무사님'; })) return { ok: false, refused: true, error: '세무사님이 적으신 칸이 있는 자산이라 넥스가 지우지 못합니다 — 어느 자산을 왜 지워야 하는지 말씀드리세요.' };
+    const g = { gid: 'g' + Date.now().toString(36), at: caseProcNow_(), by: kind, i: i, loc: val('assetLocation'), dong: val('assetDong'), ho: val('assetHo'), why: String(input.why || '').slice(0, 120) };
+    const cut = ledgerCutKeys_(L.rows, i); g.rows = cut.cut; L.rows = cut.rest;
+    g.dup = Object.keys(L.rows).some(function (p) { const m = /^(a\d+)\.assetLocation$/.exec(p); const v = function (k) { const r = L.rows[m[1] + '.' + k]; return r ? r.v : ''; }; return m && ledgerGoneSame_(g, v('assetLocation'), v('assetDong'), v('assetHo')); });
+    L.assetGone = (L.assetGone || []).concat([g]).slice(-20);
+    ledgerLogTo_(L, { by: kind, what: '자산 지움', path: 'a' + i, detail: (g.loc || '소재지 모름') + (g.why ? ' — ' + g.why : '') });
+    return { ok: true, g: g, at: i };
+  });
+  if (!res || !res.ok) return res || { ok: false, error: '장부를 저장하지 못했습니다 — 잠시 뒤 다시 하세요.' };
+  const g = res.g, at = res.at;
+  // 계산기 입력과 처리개요 물건도 같은 자리에서 빼거나 넣는다. 뺀 것은 장부 기록에 같이 남긴다
+  let keepA = null, keepO = null, keepSrc = null, note = '';
+  caseProcPatch_(c.id, function (sv) {
+    const T = sv.trCalc, as = T && T.state && T.state.transferAssets; if (!Array.isArray(as)) return;
+    if (undo) { if (g.asset) { as.splice(Math.min(at, as.length), 0, g.asset); T.src = Object.assign(ledgerShiftKeys_(T.src, at, 1), g.src || {}); } }
+    else { let k = at; if (!(as[k] && (!g.loc || ledgerGoneSame_(g, as[k].assetLocation, as[k].assetDong, as[k].assetHo)))) k = -1; if (k >= 0) { keepA = as.splice(k, 1)[0]; const cs = ledgerCutKeys_(T.src, k); keepSrc = cs.cut; T.src = cs.rest; } }
+    T.hash = trcHash_(T.state);
+  });
+  const ov = JSON.parse(JSON.stringify(c.사건개요 || {})), ol = Array.isArray(ov.물건목록) ? ov.물건목록 : [];
+  let ch = false;
+  if (undo) { if (g.ovItem) { ol.splice(Math.min(at, ol.length), 0, g.ovItem); ch = true; } }
+  else { let k = -1; if (ol[at] && (!g.loc || ledgerGoneSame_(g, ol[at].assetLocation, ol[at].assetDong, ol[at].assetHo))) k = at; else ol.forEach(function (q, j) { if (k < 0 && q && ledgerGoneSame_(g, q.assetLocation, q.assetDong, q.assetHo)) k = j; }); if (k >= 0) { keepO = ol.splice(k, 1)[0]; ch = true; } }
+  if (ch) {
+    ov.물건목록 = ol; ov.물건수 = String(ol.length);
+    const was = undo ? null : keepO, first = ol[0] || {};
+    Object.keys(Object.assign({}, was || {}, first)).forEach(function (k) { if (first[k] != null && first[k] !== '') ov[k] = first[k]; else if (was && String(ov[k]) === String(was[k])) ov[k] = ''; });
+    const up = work_updateCase({ id: c.id, 사건개요: ov, 기대수정일: c.수정일 });
+    if (up && up.success !== false) { c.사건개요 = ov; if (up.case && up.case.수정일) c.수정일 = up.case.수정일; } else { note = ' 다만 처리개요 물건 칸은 저장하지 못했습니다(' + ((up && up.message) || '다른 곳에서 고치는 중') + ').'; keepO = null; }
+  }
+  if (!undo && (keepA || keepO)) ledgerMutate_(c.id, function (L) { const x = (L.assetGone || []).filter(function (y) { return y.gid === g.gid; })[0]; if (x) { x.asset = keepA; x.src = keepSrc; x.ovItem = keepO; } return true; });
+  const nm = '자산 ' + (at + 1) + '(' + (g.loc || '소재지 모름') + ')';
+  return { ok: true, id: 'a' + at, gid: g.gid, message: undo ? nm + '을 되살렸습니다. 계산을 다시 돌리세요.' + note : nm + '을 지웠습니다. 뒤 자산 번호가 하나씩 당겨졌고, 서류를 다시 읽어도 되살아나지 않습니다. 계산을 다시 돌리세요. 되돌리기는 asset_drop{undo:true}.' + note };
+}
 function ledgerObjDrop_(c, input, who) {
   const kind = who === '세무사님' ? '세무사님' : '넥스';
   return ledgerMutate_(c.id, function (L) {
