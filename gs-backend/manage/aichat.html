@@ -2254,16 +2254,27 @@
     nxAiPreviewProposalOriginal = null;
     nxAiEl_('nxAiPvProposal').hidden = true;
   }
+  // [2026-12-25 문단 잠금] 넥스 수정안을 넣기 전에 잠근 문단을 원래 글로 되돌려 받는다(서버 docParaLock_ keep). 잠근 문단을 확인하지 못하면 넣지 않는다.
+  function nxAiKeepLocks_(fileId, old, content){
+    if (!/^[A-Za-z0-9_-]{20,}$/.test(String(fileId || ''))) return Promise.resolve(content);
+    return callGas('doc_para_lock', { fileId: fileId, op: 'keep', old: old, content: content }).then(function(r){
+      if (!r || r.error || typeof r.text !== 'string') throw new Error('잠근 문단을 확인하지 못해 넣지 않았습니다. 잠시 뒤 다시 눌러 주세요.');
+      if (r.back && r.back.length) nxAiToast_('잠근 문단 ' + r.back.length + '개는 그대로 두었습니다.');
+      return r.text;
+    });
+  }
   // AI 수정안을 미리보기 칸에 띄운다 — 저장은 사람이 [이 수정안으로 저장]을 눌러야만 된다.
   function nxAiShowProposal_(targetFile, content){
     var show = function(){
       var ta = nxAiEl_('nxAiPvText');
       if (!ta && nxAiPreviewText !== null){ nxAiPvTextMode_(true); ta = nxAiEl_('nxAiPvText'); } // [2026.10.20] 보기 전용이면 편집으로 바꿔 수정안을 띄움
       if (!ta){ nxAiToast_('이 파일은 미리보기에서 바로 고칠 수 없는 형식입니다.'); return; }
-      nxAiPreviewProposalOriginal = ta.value;
-      ta.value = content;
-      nxAiEl_('nxAiPvProposal').hidden = false;
-      nxAiPvUpdateDirty_();
+      nxAiKeepLocks_(targetFile && targetFile.id, ta.value, content).then(function(kept){
+        nxAiPreviewProposalOriginal = ta.value;
+        ta.value = kept;
+        nxAiEl_('nxAiPvProposal').hidden = false;
+        nxAiPvUpdateDirty_();
+      }, function(e){ nxAiToast_(e.message); });
     };
     if (!nxAiPanes_()) nxAiOpenBig_();
     if (nxAiPreviewFile && targetFile && nxAiPreviewFile.id === targetFile.id && nxAiPreviewText !== null){ nxAiPvShowTab_('view'); show(); return; }
@@ -3058,10 +3069,13 @@
         if (typeof rwAiApplyEdit_ !== 'function'){ nxAiToast_('보고서 화면을 불러오지 못했습니다.'); return; }
         var rwv = document.getElementById('view-reportwriter');
         if (rwv && !rwv.classList.contains('active')) nxAiGoToView_('reportwriter');
-        var r = rwAiApplyEdit_(editTargetFile.id, editAction.content || '');
-        if (!r || r.error){ nxAiToast_((r && r.error) || '편집창에 넣지 못했습니다.'); return; }
-        rwPrev = r.previous;
-        nxAiToast_('편집창에 넣었습니다 — 확인 후 보고서 탭에서 💾 저장을 누르세요.');
+        var rwNow = (typeof rwAiOpenDoc_ === 'function' && rwAiOpenDoc_()) || {};
+        nxAiKeepLocks_(String(editTargetFile.id || '').replace(/^drive-/, ''), rwNow.content, editAction.content || '').then(function(kept){
+          var r = rwAiApplyEdit_(editTargetFile.id, kept);
+          if (!r || r.error){ nxAiToast_((r && r.error) || '편집창에 넣지 못했습니다.'); return; }
+          rwPrev = r.previous;
+          nxAiToast_('편집창에 넣었습니다 — 확인 후 보고서 탭에서 💾 저장을 누르세요.');
+        }, function(e){ nxAiToast_(e.message); });
       });
       addLink('↩ 적용 전으로', function(){
         if (rwPrev === null || typeof rwAiApplyEdit_ !== 'function'){ nxAiToast_('아직 적용하지 않았습니다.'); return; }
@@ -3083,8 +3097,7 @@
         if (!ta && nxAiPreviewText !== null){ nxAiPvTextMode_(true); ta = nxAiEl_('nxAiPvText'); }
         if (!ta){ aNote.textContent = '⚠️ 이 파일은 미리보기에서 바로 고칠 수 없는 형식이라 저장하지 못했습니다.'; return false; }
         aPrev = (nxAiPreviewText !== null) ? nxAiPreviewText : ta.value;
-        ta.value = editAction.content || '';
-        return nxAiPvSave_();
+        return nxAiKeepLocks_(editTargetFile.id, aPrev, editAction.content || '').then(function(kept){ ta.value = kept; return nxAiPvSave_(); }, function(e){ aNote.textContent = '⚠️ ' + e.message; aPrev = null; return false; });
       }).then(function(ok){
         if (ok === true){ aNote.textContent = '✅ 「' + (editTargetFile.name || '문서') + '」에 바로 저장했습니다 — 직전 내용으로 돌리려면 아래 「↩ 되돌리기」.'; }
         else if (ok === false && aNote.textContent.indexOf('⚠️') !== 0){ aNote.textContent = '⚠️ 저장하지 못했습니다 — 미리보기 칸의 [저장]을 눌러 주세요.'; }
@@ -4226,6 +4239,8 @@
       steps: '① 지금 장부(확정·잠정·세무사님 가정)로 계산기를 돌려 저장한다 — 암산 금지. ② 세무사님이 말씀하신 조건(경우·안)이 있으면 안마다 따로 돌려 각각 저장하고, 기본값(세무사님 값)은 덮지 않는다. ③ 잠정으로 넣은 값과 근거를 함께 보이고 받을 증빙을 장부에 남긴다. ④ 채팅에는 안별 최종세액 표만.' },
     { id: 'advice', name: '자문', alias: ['종합자문'], says: ['종합자문으로', '종합자문을'], kind: 'nex', run: 'nex', need: 'case', desc: '종합자문 순서로 쟁점 지도·여쭐 것·받을 서류·가정 계산',
       steps: 'load_business_manager로 넥스_일하는법_종합자문을 먼저 읽고 그 순서(문의 쪼개기 → 갈림길 판정 → 사실 지도 → 문의 사이 연결 → 경우(안) → 권고)대로 한다. 의뢰 글뿐이면 쟁점 지도·여쭐 것·받을 서류·가정 계산까지 채운다.' },
+    { id: 'issues', name: '쟁점', alias: ['쟁점정리'], says: ['쟁점 정리해', '쟁점을 정리해', '쟁점 뽑아', '쟁점 정리', '쟁점 질문지'], kind: 'nex', run: 'nex', need: 'case', desc: '쟁점 후보와 까닭 → 쟁점별 확인할 사실 한 장',
+      steps: '① 장부·서류·의뢰 메모를 읽고 이 사건의 쟁점 후보를 까닭 한 줄과 함께 case_ledger do=advice item=쟁점(잠정)으로 적는다 — 결론이나 세액이 달라질 수 있는 것만. 세무사님이 쟁점을 이미 말씀하셨으면 그 쟁점만. ② 쟁점마다 facts(확인할 사실)를 채운다: 서류로 아는 것은 값과 어느 서류인지, 모르는 것은 비우고 달라지면 결론이 어떻게 되는지. ③ 근거는 find_tax_cases로 여러 말로 찾아 원문을 읽은 것만(불리한 것도 함께). ④ 고객에게 물을 것은 세무사님이 시키실 때만 eum_draft로 초안. ⑤ 채팅에는 쟁점 이름과 까닭 한 줄, 세무사님이 답하실 것만 — 물음 전체는 「사실(장부)」 화면 「자문」 탭에 있다고 알린다.' },
     { id: 'compare', name: '비교', alias: ['견주기'], says: ['세목 비교', '안별로 비교', '안별 비교', '안별로 견줘'], kind: 'nex', run: 'nex', need: 'case', desc: '세목·안별로 계산기를 돌려 저장하고 견주기',
       steps: '견줄 안을 정한다(세목 비교면 양도·증여·상속, 아니면 세무사님이 말씀하신 A·B·C안). 안마다 계산기를 돌려 각각 저장한 뒤 총부담(관련 세목·지방소득세·취득세 포함)을 표로 견준다. 기본값은 덮지 않는다. 결론과 차이 금액만 채팅에, 자세한 것은 검토서에.' },
     { id: 'cont', name: '이어서', alias: ['계속'], says: ['이어서 말해', '이어서 해', '이어서 작성', '계속 작성', '작성하던 보고서 계속', '작성하던 검토서 계속'], kind: 'nex', run: 'nex', need: '', desc: '끊긴 답·쓰던 파일 이어 쓰기',
@@ -4503,6 +4518,7 @@
         var md = docs.map(function(d){
           return '**' + esc(d.번호) + '** · ' + (d.날짜 || '') + (r.결론 ? ' · 결론 ' + esc(r.결론) : '') + '\n**' + esc(d.제목) + '**\n\n' + (d.요지 ? '요지 — ' + esc(d.요지).slice(0, 600) + '\n\n' : '') + (d.회신 && !/붙임과 같습니다/.test(d.회신) ? '회신 — ' + esc(d.회신).slice(0, 600) + '\n\n' : '') + (d.관련법령 ? '관련 법령 — ' + esc(d.관련법령) : '');
         }).join('\n\n---\n\n') + (docs.length > 1 ? '\n\n같은 번호가 ' + docs.length + '건입니다(해마다 번호가 겹침) — 날짜로 가려 쓰세요.' : '');
+        if (r.지워짐 || r.주의) md = '**' + esc(r.지워짐 || ('⚠ ' + r.주의)) + '**\n\n' + md;
         return { md: md + '\n\n출처: 국세법령정보시스템. 사실관계·질의 전문은 아래 단추로 원문을 엽니다.', note: '[⚡명령 /예규] ' + no + ' 원문 ' + docs.length + '건', say: esc(docs[0].제목),
           choices: docs.map(function(d, i){ return { label: '원문 ' + (docs.length > 1 ? (i + 1) + ' ' : '') + '열기', run: function(){ try { window.open(d.원문, '_blank', 'noopener'); } catch (e) {} return null; } }; }) };
       });

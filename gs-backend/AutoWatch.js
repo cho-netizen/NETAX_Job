@@ -367,6 +367,89 @@ function nrProtected_(cur, snap) {
   const keep = {}; (snap.prot || []).forEach(function (p) { keep[p] = 1; });
   return now.filter(function (p) { return !nx[p] || keep[p]; });
 }
+// ── [2026.12.25] 문단 잠금 — 세무사님이 보고서 탭 「문단 잠금」으로 잠근 문단은 넥스가 저장·수정·밤 갱신을 해도 그대로 둔다(세무사님이 직접 고치시는 것은 막지 않음)
+//  적는 곳: 같은 폴더 「_이전판/_문단잠금_파일ID.json」 {lock:[문단 원문]} — 파일 이름이 바뀌어도 따라간다. 바뀐 글은 막지 않고 잠근 문단만 되돌려 넣은 뒤 넥스에게 알린다
+function nrBlocks_(t) { return String(t || '').replace(/\r/g, '').split(/\n[ \t]*\n+/).map(function (s) { return s.replace(/^\n+|\s+$/g, ''); }).filter(function (s) { return s.trim(); }); }
+function nrNorm_(s) { return String(s || '').replace(/\s+/g, ' ').trim(); }
+function nrSim_(a, b) { // 글자쌍이 겹치는 비율(0~1)
+  const x = nrNorm_(a), y = nrNorm_(b); if (!x || !y) return 0; if (x === y) return 1;
+  const m = {}; let n = 0, hit = 0, i;
+  for (i = 0; i < x.length - 1; i++) { const k = x.substr(i, 2); m[k] = (m[k] || 0) + 1; n++; }
+  for (i = 0; i < y.length - 1; i++) { const k = y.substr(i, 2); n++; if (m[k] > 0) { m[k]--; hit++; } }
+  return n ? 2 * hit / n : 0;
+}
+function nrLockFile_(file) {
+  const p = file.getParents(); if (!p.hasNext()) return null;
+  const f = p.next().getFoldersByName('_이전판'); if (!f.hasNext()) return null;
+  const it = f.next().getFilesByName('_문단잠금_' + file.getId() + '.json'); return it.hasNext() ? it.next() : null;
+}
+function nrLockRead_(file) {
+  const f = nrLockFile_(file); if (!f) return [];
+  const o = JSON.parse(f.getBlob().getDataAsString('UTF-8')); return (o && Array.isArray(o.lock)) ? o.lock.map(String) : [];
+}
+function nrLockWrite_(file, lock) {
+  const s = JSON.stringify({ v: 1, at: caseProcNow_(), name: file.getName(), lock: lock }), f = nrLockFile_(file);
+  if (f) { f.setContent(s); return; }
+  if (!lock.length) return;
+  const d = nrSnapFolder_(file); if (!d) throw new Error('잠금을 적을 폴더를 찾지 못했습니다');
+  d.createFile(Utilities.newBlob(s, 'application/json', '_문단잠금_' + file.getId() + '.json'));
+}
+// 잠근 문단을 지금 글에 맞춘다 — 세무사님이 직접 고치신 문단은 고친 글로 따라가고, 지우신 문단은 풀린다
+function nrLockSync_(cur, lock) {
+  const bl = nrBlocks_(cur), used = {}, out = [];
+  lock.forEach(function (p) { const n = nrNorm_(p); for (let i = 0; i < bl.length; i++) if (!used[i] && nrNorm_(bl[i]) === n) { used[i] = 1; out.push(bl[i]); return; } out.push(null); });
+  lock.forEach(function (p, k) {
+    if (out[k] !== null) return;
+    let best = -1, bs = 0.5; bl.forEach(function (b, i) { if (used[i]) return; const s = nrSim_(p, b); if (s > bs) { bs = s; best = i; } });
+    if (best >= 0) { used[best] = 1; out[k] = bl[best]; }
+  });
+  return out.filter(function (x) { return x !== null; });
+}
+// 새 글에서 바뀌거나 빠진 잠근 문단을 되돌려 넣는다 → { text, back:[되돌린 문단] } — 바뀐 것이 없으면 새 글을 한 글자도 건드리지 않는다
+function nrLockKeep_(old, next, lock) {
+  const L = nrLockSync_(old, lock || []); if (!L.length) return { text: String(next), back: [], lock: L };
+  const ob = nrBlocks_(old), nb = nrBlocks_(next), on = ob.map(nrNorm_), back = [];
+  const nn = function () { return nb.map(nrNorm_); };
+  const ln = L.map(nrNorm_);
+  ln.forEach(function (n, k) {
+    let cur = nn(); if (cur.indexOf(n) !== -1) return;
+    const oi = on.indexOf(n); let lo = -1, hi = nb.length, i;
+    for (i = oi - 1; i >= 0; i--) { const j = cur.indexOf(on[i]); if (j !== -1) { lo = j; break; } }
+    for (i = oi + 1; i < on.length; i++) { const j = cur.indexOf(on[i], lo + 1); if (j !== -1) { hi = j; break; } }
+    let best = -1, bs = 0.3;
+    for (i = lo + 1; i < hi; i++) { if (ln.indexOf(cur[i]) !== -1) continue; const s = nrSim_(L[k], nb[i]); if (s > bs) { bs = s; best = i; } }
+    if (best >= 0) nb[best] = L[k]; else nb.splice(lo >= 0 ? lo + 1 : hi, 0, L[k]);
+    back.push(L[k]);
+  });
+  return { text: back.length ? nb.join('\n\n') + '\n' : String(next), back: back, lock: L };
+}
+// 넥스가 파일을 고쳐 쓰기 직전에 부른다. 잠금 기록을 못 읽으면 저장을 멈춘다(말없이 잠근 문단이 바뀌지 않게)
+function nrLockGuard_(file, next) {
+  const lock = nrLockRead_(file); if (!lock.length) return { text: String(next), back: [] };
+  const r = nrLockKeep_(file.getBlob().getDataAsString('UTF-8'), next, lock);
+  if (JSON.stringify(r.lock) !== JSON.stringify(lock)) nrLockWrite_(file, r.lock);
+  return r;
+}
+function nrLockNote_(back) {
+  if (!back || !back.length) return '';
+  return ' ⚠ 세무사님이 잠근 문단 ' + back.length + '개는 바꾸지 않고 원래 글로 두었다(' + back.map(function (p) { return '「' + nrNorm_(p).slice(0, 30) + '…」'; }).join(', ') + '). 그 문단을 고쳐야 하면 까닭과 고칠 글을 세무사님께 말씀드려라 — 잠금은 세무사님만 푸신다.';
+}
+// 화면 입구 doc_para_lock { fileId, op:'list'|'on'|'off'|'keep', para, content } — list 잠근 문단 · on/off 세무사님 단추 · keep 넥스 수정안을 넣기 전에 잠근 문단을 되돌린 글
+function docParaLock_(b) {
+  let f; try { f = DriveApp.getFileById(String(b.fileId || '')); } catch (e) { return { error: '문서를 찾지 못했습니다.' }; }
+  if (!/\.(md|txt)$/i.test(f.getName())) return b.op === 'keep' ? { text: String(b.content || ''), back: [] } : { error: '글 문서(.md)에서만 문단을 잠글 수 있습니다.' };
+  const op = String(b.op || 'list'), lock = nrLockRead_(f);
+  if (op === 'list') return { lock: lock };
+  const cur = f.getBlob().getDataAsString('UTF-8');
+  if (op === 'keep') { const r = nrLockKeep_(typeof b.old === 'string' ? b.old : cur, String(b.content || ''), lock); return { text: r.text, back: r.back }; }
+  const n = nrNorm_(b.para); if (!n) return { error: '잠글 문단에 커서를 두고 눌러 주세요.' };
+  if (op === 'off') { const left = lock.filter(function (p) { return nrNorm_(p) !== n; }); nrLockWrite_(f, left); return { lock: left }; }
+  if (op !== 'on') return { error: '모르는 요청입니다.' };
+  const hit = nrBlocks_(cur).filter(function (p) { return nrNorm_(p) === n; })[0];
+  if (!hit) return { error: '이 문단이 드라이브에 저장된 글과 다릅니다. 먼저 저장한 뒤 잠가 주세요.' };
+  const next = nrLockSync_(cur, lock); if (!next.some(function (p) { return nrNorm_(p) === n; })) next.push(hit);
+  nrLockWrite_(f, next); return { lock: next };
+}
 // 넥스가 검토서를 저장한 직후(cpNexWroteMark_) — 내부 검토서면 넥스가 쓴 판 사본을 새로 쓴다(그 사이 세무사님이 고치신 문단은 지킬 문단으로 넘김)
 function nrNexWroteHook_(fileId) {
   try {
@@ -446,7 +529,7 @@ function nrReviewCase_(c, fileIds, deadlineAt) {
     const sv = caseProcLoad_(c.id) || {}, last = (sv.nightReview && sv.nightReview[id]) || {};
     const since = Math.max(f.getLastUpdated().getTime(), Number(last.ms) || nrTs_(last.at));
     const text = f.getBlob().getDataAsString('UTF-8');
-    files.push({ id: id, file: f, name: f.getName(), since: since, text: text, prot: nrProtected_(text, nrSnapRead_(f)) });
+    files.push({ id: id, file: f, name: f.getName(), since: since, text: text, prot: nrProtected_(text, nrSnapRead_(f)).concat(nrLockRead_(f).map(nrNorm_)).filter(function (p, i, a) { return a.indexOf(p) === i; }) });
   });
   if (!files.length) return { skipped: '검토서 파일이 없음(지워졌거나 휴지통)' };
   const since = Math.min.apply(null, files.map(function (x) { return x.since; }));

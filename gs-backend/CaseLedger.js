@@ -3028,6 +3028,29 @@ function ledgerAdvList_(L) {
   Object.keys(LEDGER_ADV_KINDS_).forEach(function (k) { out[k] = (A[LEDGER_ADV_KINDS_[k]] || []).filter(function (x) { return x && !x.removed; }); });
   return out;
 }
+// [2026-12-25 쟁점별 확인할 사실] 쟁점 하나에 딸린 물음 한 장 — 새 장부 없이 자문 장부 쟁점 항목의 facts에
+//   {q 확인할 사실, v 지금 아는 것, src 어디서 앎, st 앎|잠정|모름, alt 달라지면 결론이 어떻게 되나, by}
+//   세무사님이 적으신 답은 넥스가 물음표를 다시 짜도 남는다(물음 글이 같으면 그 답, 사라진 물음이면 뒤에 붙여 남김)
+var LEDGER_FACT_STATES_ = ['앎', '잠정', '모름'];
+function ledgerAdvFacts_(prev, next, by) {
+  const nq = function (s) { return String(s || '').replace(/[\s.,?·「」]/g, ''); };
+  const mine = (prev || []).filter(function (f) { return f && f.by === '세무사님'; }), used = {};
+  const out = (Array.isArray(next) ? next : []).slice(0, 20).map(function (f) {
+    if (typeof f === 'string') f = { q: f };
+    f = f || {}; const q = String(f.q || f.확인할사실 || '').trim().slice(0, 200); if (!q) return null;
+    const keep = by === '세무사님' ? null : mine.filter(function (m) { return nq(m.q) === nq(q); })[0];
+    if (keep) { used[nq(keep.q)] = 1; const k = Object.assign({}, keep); if (f.alt) k.alt = String(f.alt).slice(0, 300); return k; }
+    const v = String(f.v == null ? '' : f.v).trim().slice(0, 300);
+    const src = String(f.src || '').trim().slice(0, 160);
+    // 값이 없으면 「모름」, 값은 있는데 어디서 안 것인지 없으면 「앎」으로 못 적는다(잠정)
+    let st = LEDGER_FACT_STATES_.indexOf(String(f.st || '')) > -1 ? String(f.st) : (v ? '앎' : '모름');
+    if (!v) st = '모름'; else if (st === '모름') st = '잠정';
+    if (st === '앎' && !src && by !== '세무사님') st = '잠정';
+    return { q: q, v: v, src: src, st: st, alt: String(f.alt || '').trim().slice(0, 300), by: by };
+  }).filter(Boolean);
+  if (by !== '세무사님') mine.forEach(function (m) { if (!used[nq(m.q)]) out.push(m); });
+  return out;
+}
 function ledgerAdvPut_(c, input, who) {
   input = input || {};
   const kind = String(input.item || (LEDGER_ADV_KINDS_[input.kind] ? input.kind : '') || '').trim(), key = LEDGER_ADV_KINDS_[kind];
@@ -3041,6 +3064,22 @@ function ledgerAdvPut_(c, input, who) {
   return ledgerMutate_(c.id, function (L) {
     L.adv = L.adv || {}; const list = L.adv[key] = L.adv[key] || [];
     let it = list.filter(function (x) { return x && ((input.id && x.id === String(input.id)) || (!input.id && title && x.title === title)); })[0];
+    // 확인할 사실 하나에 답 적기 — 쟁점 글의 주인은 그대로 두고 그 물음의 답만(화면에서 세무사님이 적으실 때)
+    if (input.fact && kind === '쟁점') {
+      if (!it) return { ok: false, error: '쟁점 항목을 찾지 못함' };
+      const ft = (it.facts || [])[Number(input.fact.no)];
+      if (!ft || (input.fact.q && ft.q !== String(input.fact.q))) return { ok: false, error: '그 사이 물음이 바뀌었습니다 — 화면을 다시 열어 주세요' };
+      if (rank(ft.by) > rank(by)) return { ok: false, error: '세무사님이 적으신 답은 바꾸지 않습니다', 지금: ft };
+      const fv = String(input.fact.v == null ? '' : input.fact.v).trim().slice(0, 300), was = ft.v;
+      ft.v = fv; ft.st = fv ? (by === '세무사님' ? '앎' : '잠정') : '모름'; ft.src = fv ? (by === '세무사님' ? '세무사님 말씀' : String(input.fact.src || '').slice(0, 160)) : ''; ft.by = fv ? by : '넥스';
+      ledgerLogTo_(L, { by: by, what: '쟁점 확인할 사실', path: 'adv:' + it.id, detail: it.title + ' — ' + ft.q + ': ' + (was || '모름') + ' → ' + (fv || '모름') });
+      return { ok: true, id: it.id, 사실: ft, message: '적었습니다 — ' + ft.q };
+    }
+    if (it && input.facts != null && kind === '쟁점' && rank(it.by) > rank(by) && input.text == null && !input.remove) {
+      it.facts = ledgerAdvFacts_(it.facts, input.facts, by);   // 세무사님이 적으신 쟁점에도 물음표는 넥스가 채울 수 있다(쟁점 글은 그대로)
+      ledgerLogTo_(L, { by: by, what: '쟁점 확인할 사실', path: 'adv:' + it.id, detail: it.title + ' — 물음 ' + it.facts.length });
+      return { ok: true, id: it.id, kind: kind, title: it.title, 확인할사실: it.facts, message: '확인할 사실 ' + it.facts.length + '가지 적음 — ' + it.title };
+    }
     if (it && rank(it.by) > rank(by)) return { ok: false, error: '세무사님이 적으신 항목은 바꾸지 않습니다 — 다르면 말씀으로 여쭌다', 지금: { id: it.id, title: it.title, text: it.text } };
     if (input.remove) {
       if (!it) return { ok: false, error: '지울 항목을 찾지 못함' };
@@ -3056,6 +3095,7 @@ function ledgerAdvPut_(c, input, who) {
     if (input.refs != null) it.refs = arr(input.refs);          // 근거: 조문·판례·예규·절세 아이템·지침 이름(실재 확인한 것만)
     if (input.links != null) it.links = arr(input.links);       // 이어진 항목 id(대안 → 쟁점, 위험 → 대안, 권고 → 대안 등)
     if (input.status != null) it.status = String(input.status).slice(0, 10); // 잠정·확정·보류
+    if (input.facts != null && kind === '쟁점') it.facts = ledgerAdvFacts_(it.facts, input.facts, by);
     if (input.file != null) it.file = String(input.file).slice(0, 160);     // 보고서 파일 이름·id
     // [2026.10.30 복합 자문] 세목(쟁점·문의) — 양도·증여·상속·여럿
     if (input.tax != null) { const tl = [].concat(input.tax).map(ledgerTaxCode_).filter(Boolean); it.tax = tl.length ? tl : []; }
@@ -3078,7 +3118,7 @@ function ledgerAdvBrief_(c, L, full) {
   const L0 = L || ledgerLoad_(c.id), rz = ledgerRefResolver_(c, L0);
   const cite = function (id) { const e = calcs.filter(function (x) { return x && String(x.id) === String(id); })[0]; if (e) return { id: e.id, 이름: e.안 ? e.안.이름 : '기본 저장본', 세목: e.세목, 최종세액: e.최종세액 }; const g = rz(id); return g.종류 !== '모름' ? g : { id: id, 없음: '사건에 이 저장본·계획·판정·조회 결과가 없음' }; };
   const out = {};
-  Object.keys(lists).forEach(function (k) { out[k] = lists[k].map(function (x) { const o = { id: x.id, 제목: x.title, 상태: x.status || '', 누가: x.by || '' }; if (x.no) o.번호 = x.no; if (x.tax && x.tax.length) o.세목 = x.tax.map(function (t) { return (typeof CASEPROC_TAX_LABEL_ !== 'undefined' && CASEPROC_TAX_LABEL_[t]) || t; }); if (x.answer) o.답 = String(x.answer).slice(0, 300); if (x.text) o.내용 = String(x.text).slice(0, 300); if (x.calc && x.calc.length) o.저장본 = x.calc.map(cite); if (x.refs && x.refs.length) o.근거 = x.refs; if (x.links && x.links.length) { o.이음 = x.links; o.이음풀이 = x.links.map(function (id) { const e = calcs.filter(function (y) { return y && String(y.id) === String(id); })[0]; return e ? { id: id, 종류: '계산', 이름: e.안 ? e.안.이름 : '기본 저장본' } : rz(id); }); } if (x.file) o.파일 = x.file; if (x.cite) o.근거확인 = { 때: x.cite.at, 수: x.cite.수, 없음: x.cite.bad || [], 목록: citeBriefList_(x.cite.items, full) }; return o; }); });
+  Object.keys(lists).forEach(function (k) { out[k] = lists[k].map(function (x) { const o = { id: x.id, 제목: x.title, 상태: x.status || '', 누가: x.by || '' }; if (x.no) o.번호 = x.no; if (x.tax && x.tax.length) o.세목 = x.tax.map(function (t) { return (typeof CASEPROC_TAX_LABEL_ !== 'undefined' && CASEPROC_TAX_LABEL_[t]) || t; }); if (x.answer) o.답 = String(x.answer).slice(0, 300); if (x.text) o.내용 = String(x.text).slice(0, 300); if (x.calc && x.calc.length) o.저장본 = x.calc.map(cite); if (x.refs && x.refs.length) o.근거 = x.refs; if (x.links && x.links.length) { o.이음 = x.links; o.이음풀이 = x.links.map(function (id) { const e = calcs.filter(function (y) { return y && String(y.id) === String(id); })[0]; return e ? { id: id, 종류: '계산', 이름: e.안 ? e.안.이름 : '기본 저장본' } : rz(id); }); } if (x.facts && x.facts.length) o.확인할사실 = x.facts; if (x.file) o.파일 = x.file; if (x.cite) o.근거확인 = { 때: x.cite.at, 수: x.cite.수, 없음: x.cite.bad || [], 목록: citeBriefList_(x.cite.items, full) }; return o; }); });
   // [2026.10.30] 근거 칸 전체 대조 결과(🔎 근거 확인) — 화면·넥스가 같은 것을 본다
   try { const bc = ((L || ledgerLoad_(c.id)).adv || {}).basisCite; if (bc) out.근거칸확인 = { 때: bc.at, 수: bc.수, 목록: citeBriefList_(bc.items, full) }; } catch (e) { }
   // [2026.10.30 복합 자문] 주 세목·함께 보는 세목과 문의 답 현황 — 화면(「사실(장부)」 화면 「자문」 탭)·넥스가 같은 것을 본다

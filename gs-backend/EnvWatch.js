@@ -219,8 +219,10 @@ function envWatchPrecedents_(state, deadline) {
   Object.keys(seen).forEach(function (k) { if (seen[k] < cut) delete seen[k]; });
   state.prec = { lastDate: maxDate, seen: seen, at: envToday_() };
   found.sort(function (a, b) { return b.날짜.localeCompare(a.날짜); });
-  return { since: since, items: found.slice(0, 60), admrul: admrul.slice(0, 20),
-    note: '국세청 예규(국세법령정보시스템 txsi·taxlaw.nts.go.kr)는 공식 무료 API가 없어 자동 수집 대상이 아님 — 법제처 해석례·판례·조세심판 재결·국세청 행정규칙(고시·훈령)만 수집' };
+  let mntc = null; // [2026.12.25] 국세청이 새로 지운 예규(세법해석정비)와 우리 지침·보고서에 쓰인 곳(NtsFind.js)
+  try { mntc = ntsMntcRefresh_(typeof deadline === 'number' ? deadline : 0); } catch (e) { mntc = { error: String(e && e.message || e).slice(0, 120) }; }
+  return { since: since, items: found.slice(0, 60), admrul: admrul.slice(0, 20), mntc: mntc,
+    note: '법제처 해석례·판례·조세심판 재결·국세청 행정규칙과 국세청이 지운 예규(세법해석정비)를 모음. 새 예규는 쟁점마다 find_tax_cases로 찾음' };
 }
 
 // ---------- 3) 연례 고시·개정 달력 ----------
@@ -757,6 +759,7 @@ function envWatchForReport_() {
   techItems.filter(function (t) { return t.수준 === '경고'; }).forEach(function (t) { head.push('🔧 ' + t.항목); });
   (r.calendar || []).forEach(function (c) { if (c.코드확인) head.push('📅 ' + c.항목.split(' — ')[0] + ' — ' + c.코드확인); });
   var pc = r.precedents && r.precedents.items ? r.precedents.items.length + (r.precedents.admrul || []).length : 0;
+  ((r.precedents && r.precedents.mntc && r.precedents.mntc.쓰인곳) || []).forEach(function (u) { head.push('⛔ 지워진 예규 ' + (u.번호 || '') + ' — ' + (u.파일 || '') + '에 인용됨' + (u.대신 && u.대신.length ? ', 대신 ' + [].concat(u.대신).slice(0, 2).join(', ') : '')); });
   if (pc) head.push('📜 예규·판례·고시 신착 ' + pc + '건(주간)');
   // [2026-12-04 ㉪] 새 경비율 고시 → 종소 추계 표(gs-fin/BizRate.js)에 그해 표를 더할 일(고시 첨부 한글을 node tools/build-bizrate.js로)
   ((r.precedents && r.precedents.admrul) || []).forEach(function (a) { var t = String(a.제목 || ''); if (a.쟁점 === '경비율' && t.indexOf('경비율') !== -1 && t.indexOf('고시') !== -1) head.push('📊 새 경비율 고시 「' + t + '」(국세청고시 ' + (a.번호 || '') + ', ' + a.날짜 + ') — 종소 추계 표에 더할 일: 고시 첨부 한글을 tools/build-bizrate.js로'); });

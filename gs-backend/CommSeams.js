@@ -396,6 +396,20 @@ function commSeamList_() {
       return ok.ok ? '' : '멀쩡한 쟁점 글도 막힘 — ' + ok.why;
     } },
     // [2026.12.10] 예규·판례 원문 — 국세법령정보시스템(로그인 없는 서버 길 action.do). 그 누리집이 화면을 바꾸면 길 이름이 바뀌어 근거 확인표 예규가 모두 ❓가 되므로 배포마다 진짜 번호 하나로 불러 본다
+    { 길: '보고서 탭 「문단 잠금」 → 넥스 저장·부분 고치기·수정안 적용 때 잠근 문단 되돌리기', fn: function () {
+      if (typeof docParaLock_ !== 'function' || typeof nrLockGuard_ !== 'function') return '문단 잠금(AutoWatch.js)이 이 판에 없음';
+      if (String(toolSaveFileToFolder).indexOf('nrLockGuard_') === -1) return '넥스가 문서를 덮어쓸 때 잠근 문단을 지키지 않음';
+      if (String(toolEditDriveFile_).indexOf('nrLockGuard_') === -1) return '넥스가 문서를 부분만 고칠 때 잠근 문단을 지키지 않음';
+      const p = '이 문단은 잠가 둔 시험 문단입니다. 결론은 그대로 둡니다.', r = nrLockKeep_('머리\n\n' + p, '머리\n\n이 문단은 잠가 둔 시험 문단입니다. 결론은 바꿉니다.', [p]);
+      return r.text.indexOf(p) === -1 ? '잠근 문단이 되돌아오지 않음' : '';
+    } },
+    { 길: '넥스 find_tax_cases·「법령·서식 › 예규·판례」 탭 → 국세법령정보시스템 낱말 찾기 → 합치기·줄 세우기 · 지워진 예규 표(업무관리자/_지워진예규.json) → ⛔', fn: function () {
+      if (typeof ntsFind_ !== 'function' || typeof ntsMntcHit_ !== 'function') return '예규·판례 찾기(NtsFind.js)가 이 판에 없음';
+      if (String(callClaude).indexOf("block.name === 'find_tax_cases'") === -1) return '넥스 도구 find_tax_cases 처리가 대화창 넥스에 없음';
+      if (String(citeCheckRuling_).indexOf('ntsMntcHit_') === -1) return '근거 확인표가 지워진 예규를 보지 않음';
+      const f = ntmFile_(); if (!f) return '지워진 예규 표(업무관리자/_지워진예규.json)가 없음 — 지워진 예규가 ✅로 나옴';
+      return ntsMntcHit_('서면-2015-상속증여-0000') === null ? '' : '지워진 예규 표가 없는 번호를 있다고 함';
+    } },
     { 길: '근거 확인표 예규 줄·넥스 lookup_nts_ruling·넥스 창 /예규 → 국세법령정보시스템 번호 찾기(ASIPDI002PR01)·본문(ASIQTB002PR01) → ✅ 요지 / ❌ 없는 번호', fn: function () {
       if (typeof ntsRulingLookup_ !== 'function' || typeof citeCheckRuling_ !== 'function') return '예규 원문 도구(CiteCheck.js ntsRulingLookup_)가 이 판에 없음';
       if (String(citeCheck_).indexOf('citeCheckRuling_(it, budget)') === -1) return '근거 확인표가 예규를 국세법령정보시스템으로 확인하지 않음(옛 ❓ 줄)';

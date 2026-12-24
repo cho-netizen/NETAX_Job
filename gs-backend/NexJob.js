@@ -48,7 +48,7 @@ function nxJob_snap_(job, extra) {
 //  단계마다 쓴 도구를 쉬운 이름으로 세고(거절 수 따로), 마지막에 쓴 도구를 「지금 하는 일」로 남긴다 — 화면 nxAiJobLabel_이 보인다.
 var NXJOB_TOOL_LABEL_ = {
   case_ledger: '장부 적기', job_lookup: '자료 보기', case_status: '사건 보기', case_files: '서류 목록 보기', file_read: '서류 읽기', doc_view: '서류 보기', doc_facts: '서류 사실 보기', doc_find: '서류 찾기',
-  law_lookup: '법령 찾기', lookup_statute_article: '법령 찾기', search_tax_precedent: '판례 찾기', lookup_nts_ruling: '예규 원문 보기', gemini_ask: '제미나이에게 묻기', law_decisions: '판단 기록 보기', judge_tax_relief: '비과세·감면 판정',
+  law_lookup: '법령 찾기', lookup_statute_article: '법령 찾기', search_tax_precedent: '판례 찾기', lookup_nts_ruling: '예규 원문 보기', find_tax_cases: '예규·판례 찾기', gemini_ask: '제미나이에게 묻기', law_decisions: '판단 기록 보기', judge_tax_relief: '비과세·감면 판정',
   calc_scenario: '경우별 세액 계산', browse_tax_calculators: '계산기 찾기', calc_fill: '계산 칸 채우기', followup_note: '후속 할 일 적기', lookup_adjusted_area: '조정대상지역 조회',
   search_tax_items: '절세 자료 찾기', read_tax_item: '절세 자료 읽기', list_business_managers: '업무 지침 찾기', load_business_manager: '업무 지침 읽기', job_propose_action: '확인 카드 만들기',
   case_proc: '사건 처리', save_report: '보고서 저장', read_drive_file: '파일 읽기', bank_merge: '금융거래 보기', poa_form: '위임장', office_form: '서식 채우기', screen_action: '화면 일', wehago: '위하고 보기'
@@ -256,7 +256,7 @@ function nxJob_recentWork_(caseId, hours) {
 // [2026-12-23 넥스 GAS 도구 전수조사 ⑥ — 세무사님 「권커푸배」] 도구 쓰임 성적 — 지난 며칠 넥스 일감이 부른 도구를 세어
 //  설정 › 시스템 관리 「💬 넥스 답 성적」 카드에 붙인다(0원, 일감 파일만 읽음). 늘 0번인 도구(화면 대행·위하고·홈택스·위택스·도구 찾기)와 계산기 쓴 수를 따로 보인다.
 //  전수조사(12-10~12-23): 일감 258·도구 68/226·계산기 6/114 — 「쓸 수 있는데 안 쓰는」 것을 날마다 보게.
-const NXJOB_WATCH_TOOLS_ = ['screen_action', 'wehago', 'yangdo_korea', 'hometax', 'wetax', 'tool_search_tool_bm25', 'case_ledger', 'calc_scenario', 'office_form', 'lookup_nts_ruling', 'gemini_ask', 'browse_tax_calculators'];
+const NXJOB_WATCH_TOOLS_ = ['screen_action', 'wehago', 'yangdo_korea', 'hometax', 'wetax', 'tool_search_tool_bm25', 'case_ledger', 'calc_scenario', 'office_form', 'lookup_nts_ruling', 'find_tax_cases', 'gemini_ask', 'browse_tax_calculators'];
 function nxJob_toolStats_(days) {
   const d = Math.max(1, Math.min(Number(days) || 7, 30)), since = Date.now() - d * 86400000, tn = {};
   let jobs = 0, calls = 0, skipped = 0;

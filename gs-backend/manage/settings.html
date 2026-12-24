@@ -1485,7 +1485,7 @@
           + T.map(function(t){ return '<td>' + v('open_' + t[0]) + '</td>'; }).join('') + K.map(function(k, i){ return '<td' + (i ? '' : ' class="gl"') + '>' + v(k[0]) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>';
     }
     // [2026-12-23 넥스 GAS 도구 전수조사 ⑥] 도구 쓰임 — 서버 ai_reply_stats의 tools(지난 7일 넥스 일감이 부른 도구)
-    var ST_TOOL_WORD_ = { screen_action: '화면 일 대행', wehago: '위하고', hometax: '홈택스', wetax: '위택스', tool_search_tool_bm25: '도구 찾기', case_ledger: '사건 장부', calc_scenario: '경우(안) 계산', office_form: '관청·의뢰인 서식', lookup_nts_ruling: '예규 원문', gemini_ask: '제미나이 의견', browse_tax_calculators: '계산기 분야 열기' };
+    var ST_TOOL_WORD_ = { screen_action: '화면 일 대행', wehago: '위하고', hometax: '홈택스', wetax: '위택스', tool_search_tool_bm25: '도구 찾기', case_ledger: '사건 장부', calc_scenario: '경우(안) 계산', office_form: '관청·의뢰인 서식', lookup_nts_ruling: '예규 원문', find_tax_cases: '예규·판례 찾기', gemini_ask: '제미나이 의견', browse_tax_calculators: '계산기 분야 열기' };
     function stToolUse_(t){
       if (!t) return '';
       if (t.error) return '<div style="font-size:12.5px; margin-top:6px; color:#b00;">도구 쓰임을 세지 못했습니다: ' + escapeHtml(t.error) + '</div>';

@@ -489,7 +489,11 @@
               + (list.length ? tbl(['제목', '내용', '이음·인용·근거', '상태·누가', ''], list.map(function(x){
                   var sv = (x.저장본 || []).map(function(s){ return (s.종류 ? s.종류 + ' ' : '') + (s.이름 || s.id) + (s.최종세액 != null ? ' ' + Number(s.최종세액).toLocaleString('ko-KR') + '원' : '') + (s.없음 ? ' (없음)' : ''); });
                   var extra = tieNames(x).map(function(t){ return '→ ' + t; }).concat(sv).concat((x.근거 || []).map(function(g){ return '근거 ' + g; })).concat(x.파일 ? ['파일 ' + x.파일] : []).concat(x.근거확인 ? ['근거 확인 ✅' + x.근거확인.수.ok + ' ❌' + x.근거확인.수.bad + (x.근거확인.수.warn ? ' ⚠' + x.근거확인.수.warn : '') + ' ❓' + x.근거확인.수.unk + ' (' + x.근거확인.때 + ')'] : []).join(' · ');
-                  return '<tr>' + cell(x.제목, 260) + cell(x.내용 || '', 360, ' color:var(--sub);') + cell(extra, 300) + cell([x.상태, x.누가].filter(Boolean).join(' · '), 120) + '<td style="padding:3px 8px; border-top:1px solid var(--line);"><button type="button" class="ghost-btn sm" data-adv-del="' + esc(x.id) + '" data-adv-kind="' + esc(k) + '" title="이 항목을 지웁니다(기록은 남음)">지우기</button></td></tr>';
+                  return '<tr>' + cell(x.제목, 260) + cell(x.내용 || '', 360, ' color:var(--sub);') + cell(extra, 300) + cell([x.상태, x.누가].filter(Boolean).join(' · '), 120) + '<td style="padding:3px 8px; border-top:1px solid var(--line);"><button type="button" class="ghost-btn sm" data-adv-del="' + esc(x.id) + '" data-adv-kind="' + esc(k) + '" title="이 항목을 지웁니다(기록은 남음)">지우기</button></td></tr>'
+                    // [2026-12-25] 쟁점별 확인할 사실 — 아는 것·모르는 것 한 장, 칸에 바로 적고 Enter
+                    + ((x.확인할사실 || []).length ? '<tr><td colspan="5" style="padding:0 8px 8px 20px;"><div class="lgf-h">확인할 사실 ' + x.확인할사실.length + '가지 · 모름 ' + x.확인할사실.filter(function(f){ return f.st === '모름'; }).length + '</div><div class="lgf">' + x.확인할사실.map(function(f, i){
+                        return '<div class="lgf-r"><div class="lgf-q"><b class="lgf-s' + (f.st === '모름' ? ' no' : f.st === '잠정' ? ' mid' : '') + '">' + esc(f.st) + '</b> ' + esc(f.q) + '</div><input class="lgf-v" type="text" value="' + esc(f.v || '') + '" placeholder="아는 대로 적고 Enter" aria-label="' + esc(f.q) + '" data-adv-fact="' + i + '" data-adv-id="' + esc(x.id) + '" data-was="' + esc(f.v || '') + '">'
+                          + '<div class="lgf-n">' + esc([f.src ? '어디서: ' + f.src : '', f.alt ? '달라지면: ' + f.alt : ''].filter(Boolean).join(' · ')) + '</div></div>'; }).join('') + '</div></td></tr>' : '');
                 }).join('')) : '<div class="log-empty">아직 없음</div>') + '</div>';
           });
           // [2026.11.02 쪼개 처리 ⑤·②] 쟁점별 처리 점검 · 물건별 — 쟁점 하나씩 대안·계산·권고까지 갔나, 물건마다 무엇이 이어졌나(넥스가 보는 것과 같음)
@@ -510,9 +514,9 @@
             th6 += '<div style="margin-top:10px;"><b class="nx-l3" style="display:inline-block; margin:6px 6px 4px 0;">근거 확인</b> <span style="color:var(--sub);">조문은 법령 정비본(사건 기준일 판), 판례·심판례는 국가법령정보센터 번호 찾기로 대조 — ✅ 실재 · ❌ 없음(근거로 쓰면 안 됨) · ⚠ 주의 · ❓ 자동 확인 못 함(국세청 예규 등). 판례·심판례 결론이 주장 방향과 맞는지 함께 보십시오.</span> <button type="button" id="chAdvCite" class="ghost-btn" title="장부의 보고서 파일과 근거 칸을 지금 다시 대조합니다(0원, 판례 많으면 1분쯤)">근거 확인</button>';
             if (!lines.length) th6 += '<div class="log-empty">아직 확인한 적 없음 — 넥스가 보고서를 저장하면 자동으로 확인합니다.</div>';
             lines.forEach(function(l){
-              var it = (l.c.목록 || []).slice().sort(function(a, b){ var o = { '❌': 0, '⚠': 1, '❓': 2, '✅': 3 }; return (o[a.표시] || 0) - (o[b.표시] || 0); });
+              var it = (l.c.목록 || []).slice().sort(function(a, b){ var o = { '⛔': 0, '❌': 0, '⚠': 1, '❓': 2, '✅': 3 }; return (o[a.표시] || 0) - (o[b.표시] || 0); });
               th6 += '<div style="margin-top:6px;">' + esc(l.이름) + ' <span style="color:var(--sub);">— ✅' + esc(l.c.수.ok) + ' ❌' + esc(l.c.수.bad) + (l.c.수.warn ? ' ⚠' + esc(l.c.수.warn) : '') + ' ❓' + esc(l.c.수.unk) + ' · ' + esc(l.c.때) + '</span>'
-                + (it.length ? tbl(['표시', '종류', '근거', '확인 결과', '결론'], it.map(function(x){ return '<tr>' + cell(x.표시, 40, x.표시 === '❌' ? ' color:#b23;' : '') + cell(x.종류, 60) + cell(x.근거, 200) + cell(x.결과, 380, ' color:var(--sub);') + cell(x.결론 || '', 120) + '</tr>'; }).join('')) : '') + '</div>';
+                + (it.length ? tbl(['표시', '종류', '근거', '확인 결과', '결론'], it.map(function(x){ return '<tr>' + cell(x.표시, 40, x.표시 === '❌' || x.표시 === '⛔' ? ' color:#b23;' : '') + cell(x.종류, 60) + cell(x.근거, 200) + cell(x.결과, 380, ' color:var(--sub);') + cell(x.결론 || '', 120) + '</tr>'; }).join('')) : '') + '</div>';
             });
             th6 += '<div id="chAdvCiteOut" style="margin-top:4px;"></div></div>';
           })();
@@ -689,6 +693,14 @@
         });
         // [2026.10.30 복합 자문] 문의 상태 바꾸기·함께 보는 세목 저장 — 넥스 case_ledger do=advice(status)·do=taxes와 같은 서버 입구
         Array.prototype.forEach.call(body.querySelectorAll('button[data-adv-st]'), function(b){ b.addEventListener('click', function(){ b.disabled = true; call({ step: 'ledgerAdvice', item: '문의', id: b.getAttribute('data-adv-id'), status: b.getAttribute('data-adv-st') }).then(function(res){ if (res && res.ok) reload(); else { b.disabled = false; if (res) showToast(res.error || '바꾸지 못했습니다', 'warning'); } }); }); });
+        Array.prototype.forEach.call(body.querySelectorAll('input[data-adv-fact]'), function(inp){
+          var save = function(){ var v = inp.value.trim(); if (v === inp.getAttribute('data-was') || inp.disabled) return; inp.disabled = true;
+            call({ step: 'ledgerAdvice', item: '쟁점', id: inp.getAttribute('data-adv-id'), fact: { no: Number(inp.getAttribute('data-adv-fact')), q: inp.getAttribute('aria-label'), v: v } }).then(function(res){ inp.disabled = false; if (!res) return;
+              if (res.ok === false){ showToast(res.error || '적지 못했습니다.', 'error'); return; }
+              inp.setAttribute('data-was', v); var b = inp.parentNode.querySelector('.lgf-s'); if (b){ b.textContent = v ? '앎' : '모름'; b.className = 'lgf-s' + (v ? '' : ' no'); } showToast(v ? '적었습니다.' : '비웠습니다.', 'success'); }); };
+          inp.addEventListener('keydown', function(e){ if (e.key === 'Enter' && !e.isComposing){ e.preventDefault(); inp.blur(); } });
+          inp.addEventListener('blur', save);
+        });
         var taxSave = document.getElementById('chAdvTaxSave');
         if (taxSave) taxSave.addEventListener('click', function(){ var t = Array.prototype.filter.call(body.querySelectorAll('input[data-adv-tax]'), function(x){ return x.checked; }).map(function(x){ return x.getAttribute('data-adv-tax'); }); taxSave.disabled = true; call({ step: 'ledgerTaxes', taxes: t }).then(function(res){ taxSave.disabled = false; if (res && res.ok){ showToast(res.message || '저장했습니다', 'success'); reload(); } else if (res) showToast(res.error || '저장하지 못했습니다', 'warning'); }); });
         Array.prototype.forEach.call(body.querySelectorAll('button[data-adv-del]'), function(b){ b.addEventListener('click', function(){ b.disabled = true; call({ step: 'ledgerAdvice', item: b.getAttribute('data-adv-kind'), id: b.getAttribute('data-adv-del'), remove: true }).then(function(res){ if (res && res.ok) reload(); else { b.disabled = false; if (res) showToast(res.error || '지우지 못했습니다', 'warning'); } }); }); });

@@ -181,7 +181,7 @@ const BASIC_TOOL_NAMES_ = new Set([
   // 정확히 가져오게 하기 위함(사용자 지적: "AI가 법령조회하느라 바쁜" 비효율 해소).
   'search_tax_precedent', 'get_tax_precedent_detail',
   // [2026.12.10] 예규·판례 번호로 국세법령정보시스템 원문(토큰 0, CiteCheck.js)
-  'lookup_nts_ruling',
+  'lookup_nts_ruling', 'find_tax_cases',
   'gemini_ask',
   // [2026.10.13] job으로 할 수 없는 요청을 개발자(주간 정비 루틴)에게 남기는 신고(Federation.js commReportGap_)
   'report_capability_gap',
@@ -1621,6 +1621,7 @@ const JOB_AI_TOOLS_ = [
         title: { type: 'string', description: 'advice일 때 한 줄 제목' },
         text: { type: 'string', description: 'advice일 때 설명(2,000자까지)' },
         calc: { type: 'array', items: { type: 'string' }, description: 'advice일 때 잇는 계산 저장본 id(tc_…)' },
+        facts: { type: 'array', items: { type: 'object', properties: { q: { type: 'string' }, v: { type: 'string' }, src: { type: 'string' }, st: { type: 'string', enum: ['앎', '잠정', '모름'] }, alt: { type: 'string' } } }, description: 'advice 쟁점일 때 쟁점별 확인할 사실 — q 결론을 가르는 사실, v 지금 아는 것(모르면 비움), src 어느 서류·말씀, alt 달라지면 결론이 어떻게 되나. 세무사님이 적으신 답은 남는다' },
         refs: { type: 'array', items: { type: 'string' }, description: 'advice일 때 근거(조문·판례·예규·절세 아이템·지침 이름)' },
         links: { type: 'array', items: { type: 'string' }, description: 'advice일 때 이어진 자문 항목 id' },
         status: { type: 'string', description: 'advice일 때 잠정·확정·보류·버림(보고서는 초안·최종 / 문의는 답 안 함·자료 기다림·답함·보류 — 자료 기다림 = 결론을 가르는 사실이 없어 질문·받을 서류·가정 계산까지 한 문의)' },
@@ -1891,6 +1892,9 @@ function dispatchClientAction0_(body) {
   if (body.action === 'nx_cmd_save') return jsonResponse(nxcmd_save(body));
   if (body.action === 'nx_cmd_use') return jsonResponse(nxcmd_use(body));
   if (body.action === 'tax_office_lookup') return jsonResponse(taxOffice_lookup_(body)); // [2026.12.17 양코 흡수] 주소 → 관할 세무서·세무서코드(TaxOffice.js, 0원)
+  if (body.action === 'nts_find') return jsonResponse(ntsFind_(body)); // [2026.12.25] 「예규·판례」 탭 — 여러 말로 찾아 합친 목록(0원)
+  if (body.action === 'doc_para_lock') return jsonResponse(docParaLock_(body)); // [2026.12.25] 보고서 문단 잠금
+  if (body.action === 'nts_find_doc') return jsonResponse(ntsFindDoc_(body.id));
   if (body.action === 'nts_ruling') return jsonResponse(ntsLookupAny_(body.no)); // [2026.12.10] 넥스 창 /예규 — 번호로 국세법령정보시스템 원문(0원)
   if (body.action === 'nx_cmd_stats') return jsonResponse(nxcmd_stats());
   if (body.action === 'nx_cmd_prefix_count') return jsonResponse(nxcmd_prefixCount(body));
@@ -2978,7 +2982,7 @@ function toolSaveFileToFolder(pathArr, name, content, opts) {
       let fileName = String(name).trim();
       const mimeType = /\.md$/i.test(fileName) ? 'text/markdown' : 'text/plain';
       let existingIter = folder.getFilesByName(fileName);
-      let file, updated, renamedFrom = '', backedUp = false;
+      let file, updated, renamedFrom = '', backedUp = false, lockNote = '';
       // [2026.10.20 보안] AI 도구 경로(opts.aiTool)는 아무 파일이나 덮어쓰지 않는다(사건 서류 속 글에 속아 엉뚱한 파일을 망가뜨리지 않게).
       // [2026.10.20 갱신] 다만 "AI 새 판 …" 파일이 고칠 때마다 늘어나 세무사님 지침(같은 건 검토서는 기존 파일 갱신)과 어긋났다 —
       //   덮어써도 되는 파일(aiSaveCanOverwrite_: AI가 쓰는 .md/.txt 글 파일, 시스템 파일·폴더 아님)은 직전 판을 사건 폴더 "_이전판"에
@@ -2993,6 +2997,8 @@ function toolSaveFileToFolder(pathArr, name, content, opts) {
           return { error: '「' + fileName + '」이 이미 있다(세무서 제출용 검토조서는 이미 냈을 수 있어 덮어쓰지 않았다). 새 검토조서면 다른 쟁점 이름(검토조서_쟁점이름.md)으로 저장하고, 세무사님이 이 검토조서를 고치라고 하셨으면 overwrite:true로 다시 저장하라.' };
         }
         if (aiSaveCanOverwrite_(ex, pathArr)) {
+          const lk = nrLockGuard_(ex, content); // [2026.12.25] 세무사님이 잠근 문단은 되돌려 넣는다
+          content = lk.text; lockNote = nrLockNote_(lk.back);
           backedUp = aiSaveBackupPrev_(folder, ex);
           existingIter = folder.getFilesByName(fileName);
         } else {
@@ -3014,6 +3020,7 @@ function toolSaveFileToFolder(pathArr, name, content, opts) {
       const out = { id: file.getId(), name: file.getName(), url: file.getUrl(), updated: updated, folderPath: (opts && opts.folderLabel) || pathArr || [] };
       if (renamedFrom) out.note = '같은 이름 파일 「' + renamedFrom + '」이 AI가 덮어쓸 수 없는 파일(글 파일이 아니거나 시스템 파일)이라 「' + file.getName() + '」로 따로 저장했다 — 사용자에게 그렇게 알려라.';
       else if (updated && opts && opts.aiTool) out.note = '기존 파일 「' + file.getName() + '」을 갱신했다' + (backedUp ? ' — 직전 판은 같은 폴더 "_이전판" 안에 한 개 보관했다' : '') + '. 새 파일을 만든 게 아니다.';
+      if (lockNote) out.note = (out.note || '') + lockNote;
       return out;
     } catch (err) {
       return { error: '파일 저장 중 오류: ' + err.message };
@@ -3105,11 +3112,14 @@ function toolEditDriveFile_(input, opts) {
     const cnt = cur.split(oldT).length - 1;
     if (cnt === 0) return { error: 'old_text를 「' + name + '」 안에서 찾지 못했다 — read_drive_file로 지금 글을 다시 읽고, 띄어쓰기·줄바꿈까지 그대로 옮겨라.' };
     if (cnt > 1 && input.replace_all !== true) return { error: 'old_text가 「' + name + '」 안에 ' + cnt + '군데 있다 — 앞뒤 글을 더 붙여 한 군데로 만들거나, 모두 바꿀 거면 replace_all:true.' };
-    const next = input.replace_all === true ? cur.split(oldT).join(newT) : cur.replace(oldT, function () { return newT; });
+    let next = input.replace_all === true ? cur.split(oldT).join(newT) : cur.replace(oldT, function () { return newT; });
     const parents = file.getParents(), folder = parents.hasNext() ? parents.next() : null;
     const backedUp = folder ? aiSaveBackupPrev_(folder, file) : false;
+    let lk; try { lk = nrLockGuard_(file, next); } catch (e) { return { error: '문단 잠금 기록을 읽지 못해 고치지 않았다: ' + e.message }; }
+    if (lk.back.length && nrNorm_(lk.text) === nrNorm_(cur)) return { error: '고치지 않았다 —' + nrLockNote_(lk.back) };
+    next = lk.text;
     try { file.setContent(next); } catch (e) { return { error: '저장 실패: ' + e.message }; }
-    return { id: file.getId(), name: name, updated: true, replaced: input.replace_all === true ? cnt : 1, beforeLen: cur.length, afterLen: next.length,
+    return { id: file.getId(), name: name, updated: true, lockNote: nrLockNote_(lk.back) || undefined, replaced: input.replace_all === true ? cnt : 1, beforeLen: cur.length, afterLen: next.length,
       note: '「' + name + '」의 ' + (input.replace_all === true ? cnt + '군데' : '한 군데') + '만 고쳤다' + (backedUp ? ' — 직전 판은 같은 폴더 「_이전판」에 한 개 보관' : '') + '. 나머지 글은 그대로다.' };
   });
 }
@@ -8654,6 +8664,11 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
       if (block.name === 'lookup_nts_ruling') {
         const resultObj = ntsLookupAny_((block.input || {}).no);
         return { type: 'tool_result', tool_use_id: block.id, content: JSON.stringify(resultObj).slice(0, 6000) };
+      }
+      // [2026.12.25] 낱말로 국세법령정보시스템 예규·판례 찾기(NtsFind.js) — 말 풀기·마지막 고르기는 넥스, 찾기·합치기·첫 줄 세우기는 GAS
+      if (block.name === 'find_tax_cases') {
+        const found = (block.input || {}).id ? ntsFindDoc_(block.input.id) : ntsFind_(block.input || {});
+        return { type: 'tool_result', tool_use_id: block.id, content: JSON.stringify(found).slice(0, 24000) };
       }
 
       if (block.name === 'get_tax_precedent_detail') {

@@ -51,6 +51,11 @@ function brfNight_(today, yest) {
   try {
     if (typeof uwBrief_ === 'function') { var uw = uwBrief_(today, yest); bad = bad.concat(uw.bad); if (!uw.bad.length) okN++; extra = extra.concat(uw.extra); }
   } catch (e) { bad.push('· ⚠ 📊 무료 몫: ' + brfErr_(e)); }
+  // ②-4 [2026.12.25] 국세청이 새로 지운 예규가 지침·보고서에 쓰인 곳 — 이레 동안(NtsFind.js ntsMntcRefresh_)
+  try {
+    var nm = JSON.parse(PropertiesService.getScriptProperties().getProperty('NTM_USED') || 'null');
+    if (nm && nm.at && Date.now() - new Date(nm.at + 'T00:00:00+09:00').getTime() < 7 * 86400000) (nm.used || []).slice(0, 4).forEach(function (u) { bad.push('· ⚠ 지워진 예규 ' + u.번호 + ' — ' + String(u.파일).slice(0, 40) + (u.폴더 ? '(' + String(u.폴더).slice(0, 20) + ')' : '') + (u.대신 ? ', 대신 ' + u.대신 : '')); });
+  } catch (e) { }
   // ②-3 [2026.12.23 설정 탭 일소 — 세무사님 「권커푸배」] 끊긴 열쇠·문자 잔액 부족 — 고칠 때까지 날마다 「n일째」로(어제와 같아도 접지 않음, 맨 위)
   try {
     if (typeof envKeyStatus_ === 'function') {
