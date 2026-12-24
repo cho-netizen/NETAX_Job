@@ -15,7 +15,7 @@
 //  · 언제: 1분 틱(job 서버 FinProxy.js → fin_merge_auto)이 1단계를 본 뒤 여기로 — 시트를 세무사님이 고치셨거나(파일 수정 시각),
 //    1단계가 다시 썼거나, 이 규칙 판(FIN_RV_VER_)·가족 지도가 바뀌었을 때만 다시 셈. 셈 결과가 같으면 시트를 다시 쓰지 않는다.
 // ============================================================
-var FIN_RV_VER_ = '2026-12-23a';   // 12-23 「안에서 옮김」을 글자째 성격·넥스 답(row:·nw:)으로도 정함(S-0186·0187) / 이전: 11-27 시트 쓰는 법 — 「여쭐 것」 맨 앞·쓰는 법 줄·차례 번호·탭 색(정하실 곳 노랑·결과 파랑·GAS 관리 회색)·✎ 머리 노랑 걷음 / 이전: 11-26 조사 사건 — 신고서·조사청 서류와 맞대기(짚을 곳 E·F, 「신고와 맞대기」·「조사청 제출용」 탭 — FinFiled.js). 앞 판 b: 칸 하나·여쭐 것 확정·넥스 답
+var FIN_RV_VER_ = '2026-12-25a';   // 12-23 「안에서 옮김」을 글자째 성격·넥스 답(row:·nw:)으로도 정함(S-0186·0187) / 이전: 11-27 시트 쓰는 법 — 「여쭐 것」 맨 앞·쓰는 법 줄·차례 번호·탭 색(정하실 곳 노랑·결과 파랑·GAS 관리 회색)·✎ 머리 노랑 걷음 / 이전: 11-26 조사 사건 — 신고서·조사청 서류와 맞대기(짚을 곳 E·F, 「신고와 맞대기」·「조사청 제출용」 탭 — FinFiled.js). 앞 판 b: 칸 하나·여쭐 것 확정·넥스 답
 var FIN_RV_FILE_ = '_금융거래_검토.json';
 var FIN_RV_DEF_ = { 큰돈: 10000000, 현금쪼갬합계: 10000000, 현금쪼갬일: 3, 자주횟수: 3, 자주합계: 10000000, 목록기준: 1000000, 직전일: 90, 경조한번: 1000000 };
 var FIN_RV_LANES_ = ['상속인', '상속인 아닌 가족·친척', '특수관계 법인', '세입자', '임대인', '매수인', '매도인', '공사·용역 업체', '그 밖 거래처', '금융기관·보험', '병원·요양', '공과금·세금', '생활 결제처', '피상속인 본인', '그 밖'];
@@ -225,7 +225,7 @@ function finRvAnalyze_(R, U, opt) {
     r.tx = finRvTexts_(r); r.tx.forEach(function (x) { x.gen = finRvGeneric_(x.n); });
     r.tok = []; [r.상대, r.내용, r.메모].forEach(function (s) { finRvTokens_(s).forEach(function (w) { if (r.tok.indexOf(w) === -1) r.tok.push(w); }); });
     // 성격 짐작 글에는 거래구분 칸도 넣는다(「납부출금」·「대출」처럼 구분 칸에만 있는 말 — 11-24 운영: 본인 이름 자동납부를 다른 계좌로 봄)
-    r.best = finRvParty_(r); r.txt = r.tx.map(function (x) { return x.raw; }).concat([String(r.구분 || '')]).join(' ');
+    r.best = finRvParty_(r); finFixText_(r, U); /* [2026.12.25] 고치기 — 지점 이름 걷기 */ r.txt = r.tx.map(function (x) { return x.raw; }).concat([String(r.구분 || '')]).join(' ');
     r.cdg = String(r.상대계좌 || '').replace(/[^\d*]/g, '');
   });
   var order = R.map(function (r, i) { return i; }).sort(function (p, q) { var a = R[p], b = R[q]; return a.d < b.d ? -1 : a.d > b.d ? 1 : (a.t || '') < (b.t || '') ? -1 : (a.t || '') > (b.t || '') ? 1 : p - q; });
@@ -274,6 +274,7 @@ function finRvAnalyze_(R, U, opt) {
     var mine = !r.inner && r.own && !urow(r).상대;
     // 본인 이름 낱말이 따로 있을 때만(「국세+본인 이름」·「본인 이름+경기군포」처럼 세금·공과금을 본인 이름으로 낸 줄은 본인 계좌가 아님 — 11-24 시험)
     r.self = mine && ((P.length >= 2 && r.tok.indexOf(P) !== -1 && !/세금|공과금|병원|카드|보험|대출/.test(finRvNatureWord_(r, r.txt))) || /예금신규|예금추가|정기예금신규|적금신규|적금납입|신탁신규|펀드매수|청약저축/.test(r.txt.replace(/\s+/g, '')));
+    if (r.own && !r.inner && !urow(r).상대 && finFixSelf_(r, U)) r.self = true; // [2026.12.25] 고치기 — 본인이라고 하신 이름
     r.selfMaybe = mine && !r.self && !r.tok.length && r.amt >= T.큰돈 && (r.cdg.replace(/\D/g, '').length >= 10 || /^\d{10,}$/.test(finRvNorm_(r.내용)) || /^\d{10,}$/.test(finRvNorm_(r.상대)));
   });
 
@@ -314,7 +315,7 @@ function finRvAnalyze_(R, U, opt) {
   var acctOne = function (raw) { var dg = String(raw || '').replace(/\D/g, ''); return dg.length >= 8 && acctTexts[dg] && Object.keys(acctTexts[dg]).length === 1; };
   var learned = 0;
   R.forEach(function (r) {
-    var u = urow(r); if (!u.상대) return; var x = relBy(u.상대); if (!x) return;
+    var u = urow(r); if (!u.상대 || u._fx) return; /* _fx = 「그 줄만」 고치신 것 — 다른 줄로 퍼뜨리지 않는다 */ var x = relBy(u.상대); if (!x) return;
     if (r.best && finRvNorm_(x.이름) !== r.best.n && x.별칭.map(finRvNorm_).indexOf(r.best.n) === -1 && x.별칭.length < 30) { x.별칭.push(r.best.raw); learned++; }
     var dg = String(r.상대계좌 || '').replace(/[^\d*]/g, '');
     if (dg.replace(/\*/g, '').length >= 8 && acctOne(r.상대계좌) && !x.계좌.some(function (a) { return finRvAcctLike_(a, dg); }) && x.계좌.length < 10) { x.계좌.push(r.상대계좌); learned++; }
@@ -349,7 +350,7 @@ function finRvAnalyze_(R, U, opt) {
   };
   // 줄 짝 맞추기 한 바퀴(이름 → 세무사님이 정하신 같은 계좌 → 세무사님 칸 → 계약서 금액·날짜) — 후보를 더하면 처음부터 다시 돈다
   var byAcctUser = {};
-  R.forEach(function (r) { var u = urow(r), dg = String(r.상대계좌 || '').replace(/[^\d]/g, ''); if (u.상대 && dg.length >= 8) byAcctUser[dg] = u.상대; });
+  R.forEach(function (r) { var u = urow(r), dg = String(r.상대계좌 || '').replace(/[^\d]/g, ''); if (u.상대 && !u._fx && dg.length >= 8) byAcctUser[dg] = u.상대; });
   var byContract = 0;
   var matchAll = function () {
     R.forEach(function (r) { r.m = match(r); });
@@ -357,6 +358,7 @@ function finRvAnalyze_(R, U, opt) {
     R.forEach(function (r) { var dg = String(r.상대계좌 || '').replace(/[^\d]/g, ''); if (!r.m && r.own && !r.inner && dg.length >= 8 && byAcctUser[dg]) { var x = relBy(byAcctUser[dg]); if (x) r.m = { x: x, sure: 1, how: '같은 상대 계좌의 다른 줄을 정하심' }; } });
     // 최종 상대 = 세무사님 칸 > GAS 맞춤
     R.forEach(function (r) { var u = urow(r); r.party = u.상대 ? relBy(u.상대) : r.m ? r.m.x : null; r.partyUser = !!u.상대; });
+    finFixParty_(R, U, relBy); // [2026.12.25] 고치기 — 「같은 사람 거래 모두」
     // [2026.11.25] 계약서(임대차·매매)에서 찾은 대상자 — 상대 글자로 못 맞춘 줄을 계약 금액·날짜로
     byContract = finTgContractMatch_(R, rels);
   };
@@ -1225,6 +1227,10 @@ function finRvDropOldCols_(ss) {
   try { var lg = ss.getSheetByName('거래'); if (lg && lg.getLastColumn()) { var h0 = lg.getRange(1, 1, 1, lg.getLastColumn()).getValues()[0]; for (var ci = h0.length - 1; ci >= 0; ci--) if (FIN_RV_OLD_LEDGER_COLS_.indexOf(String(h0[ci] || '').trim()) >= 0) { lg.deleteColumn(ci + 1); n++; } } } catch (e) {}
   return n;
 }
+/** 셈에서 나온 사람 표 → 보관할 모양(셈에서만 쓰는 _칸은 뺌 · 넥스 답은 U.nexV에만) */
+function finRvRelKeep_(rels) {
+  return (rels || []).map(function (x) { var o = {}; Object.keys(x).forEach(function (k) { if (k.charAt(0) !== '_') o[k] = x[k]; }); if (x._넥스갈래) o.짐작 = x._짐작GAS || ''; if (x._넥스관계) o.관계짐작 = x._관계GAS || ''; return o; });
+}
 // ---------- 한 사건 2단계 — 1단계 자동(finMergeAutoRun_)이 부름 ----------
 // force: 1단계가 시트를 새로 썼을 때. 그 밖엔 시트가 고쳐졌거나(파일 수정 시각) 규칙 판·엑셀·가족 지도가 바뀐 때만 셈
 function finRvRun_(c, folder, st, opt) {
@@ -1232,6 +1238,8 @@ function finRvRun_(c, folder, st, opt) {
   var last = st.s.last; if (!last || !last.url) return { skip: '합친 시트 없음' };
   var id = (/\/d\/([^/]+)/.exec(last.url) || [])[1]; if (!id) return { skip: '시트 주소 이상' };
   var file = DriveApp.getFileById(id), mod = file.getLastUpdated().getTime();
+  // [2026-12-25] 고치신 것은 따로 둔 목록에서 — 보관 파일(U)에는 섞지 않고, 셈·시트·보고서에만 덧입힌다(FinLedger.js)
+  var FX = finFixLoad_(folder).fix, fxHash = finFixHash_(FX);
   var S = finRvLoad_(folder), U = S.U, budgetAt = Date.now() + (opt.budgetMs || 120000);
   var xChanged = finRvExcelScan_(folder, U, budgetAt);
   if (!U.relShown) U.relShown = U.rel.map(function (x) { return x.이름; }); // 옛 판 보관(시트에 보인 이름 기록 없음) — 지금 있는 이름이 시트에 보인 것
@@ -1246,36 +1254,45 @@ function finRvRun_(c, folder, st, opt) {
   var LN = null; try { LN = finLnLoad_().agg; } catch (e) { LN = null; }
   var lnHash = LN ? finHash32_(JSON.stringify([LN.lanes, LN.natures, LN.codes, LN.flags])) : '';
   if (lnHash !== (U.lnHash || '')) famChanged = true;
-  if (!opt.force && !xChanged && !famChanged && U.ver === FIN_RV_VER_ && U.sheetId === id && U.mod && mod <= U.mod + 3000) return { ok: true, nochange: true, 요약: U.sum || null }; // [2026-12-24] 요약도 — 창에서 바로 돌린 뒤 job 서버가 개요 「정하실 것」 수를 맞추게
+  if (!opt.force && !xChanged && !famChanged && (U.fxHash || '') === fxHash && U.ver === FIN_RV_VER_ && U.sheetId === id && U.mod && mod <= U.mod + 3000) return { ok: true, nochange: true, 요약: U.sum || null }; // [2026-12-24] 요약도 — 창에서 바로 돌린 뒤 job 서버가 개요 「정하실 것」 수를 맞추게
   var ss = SpreadsheetApp.openById(id);
+  var before = U.fxShown ? finFixClone_({ rows: U.rows, rel: U.rel, base: U.base }) : null;
   var harvested = finRvHarvest_(ss, U);
+  if (before) finFixUnbake_(U, before);
   // [2026.11.26] 칸 하나 — 거둔 뒤 옛 「상대(GAS)·성격(GAS)·묶음(GAS)·넥스 의견」 칸을 거래 탭에서 지움(넥스 의견은 「메모 ✎」에 보라로)
   if (finRvDropOldCols_(ss)) harvested = true;
   var X = finRvRead_(ss); if (!X) return { skip: (st && st.s && st.s.writing ? '합친 시트를 새로 쓰는 중(다 쓴 탭 ' + (st.s.writing.다쓴탭 || 0) + '개) — 다 쓰면 이어서 다시 셈' : '합친 시트에 「거래」 탭이 없음 — 다음에 돌 때 시트를 다시 씀(밤 0시 또는 「지금 다시 셈」)') + ' · 적은 답은 보관됨(사라지지 않음)' };
   finRvExcelApply_(X.R, U);
   var notTx = (last.확인 || []).filter(function (k) { return k.종류 === '거래내역 아님'; });
-  var A = finRvAnalyze_(X.R, U, { taxpayer: finTaxpayer_(folder.getName(), c), notTx: notTx, learn: LN });
+  var who = finLgWho_(finLgBook_(c.id || c.고객ID), folder.getName(), c.고객명 || c.사건명, X.R), day = finLgDay_(c, U), ro = { taxpayer: who.이름, notTx: notTx, learn: LN };
+  var raw = finFixClone_(X.R), V = U, A;
+  var A0 = finRvAnalyze_(FX.length ? finFixClone_(X.R) : X.R, U, ro); // 고침 없는 셈 — 보관할 사람 표와 배울 것은 이것으로
+  if (FX.length) { V = finFixApply_(finFixClone_(U), FX, X.R); A = finRvAnalyze_(X.R, V, ro); } else A = A0;
   // 배운 별칭·계좌·새 후보를 보관에
-  U.rel = A.rels.map(function (x) { var o = {}; Object.keys(x).forEach(function (k) { if (k.charAt(0) !== '_') o[k] = x[k]; }); if (x._넥스갈래) o.짐작 = x._짐작GAS || ''; if (x._넥스관계) o.관계짐작 = x._관계GAS || ''; return o; }); // [2026.11.26] 넥스 답은 U.nexV에만 — 보관 짐작은 GAS 것
+  U.rel = finRvRelKeep_(A0.rels); // [2026.11.26] 넥스 답은 U.nexV에만 — 보관 짐작은 GAS 것
   var sum = finRvSummary_(A);
-  var outHash = finHash32_(JSON.stringify(sum) + '|' + JSON.stringify(A.R.map(function (r) { return [r.k, r.total, r.period, r.flow, r.m ? r.m.x.이름 + r.m.sure : '', r.nature, r.bundleGas, (r.flags || []).join(' ')]; })) + '|' + JSON.stringify(U.rel) + '|' + JSON.stringify(A.flags.map(function (f) { return [f.id, f.금액, f.상태, f.메모]; })) + JSON.stringify(U.wants) + JSON.stringify(U.base) + JSON.stringify(Object.keys(U.excel).map(function (k) { return [k, U.excel[k].mean, U.excel[k].got]; })) + JSON.stringify(A.bundles) + JSON.stringify(A.flags.map(function (f) { return [f.중요도, f.배움]; })) + JSON.stringify((A.change.drops || []).map(function (d) { return [d.시작, d.끝, d.설명필요, d.관련인으로]; })) + JSON.stringify(A.learnUsed) + (LN ? LN.사건수 : 0) + '|' + JSON.stringify(U.nexV || {}) + JSON.stringify(U.natWords || {}) + finHash32_(JSON.stringify(U.rows || {})) + JSON.stringify((A.asks || []).map(function (q) { return [q.열쇠, q.답안, q.누가]; })) + JSON.stringify((A.filedCmp || []).map(function (c) { return c.slice(0, 5); })) + JSON.stringify((A.fdDesig || []).map(function (d) { return d.r ? d.r.k : ''; })));
+  var outHash = finHash32_(JSON.stringify(sum) + '|' + fxHash + '|' + JSON.stringify(A.R.map(function (r) { return [r.k, r.total, r.period, r.flow, r.m ? r.m.x.이름 + r.m.sure : '', r.nature, r.bundleGas, (r.flags || []).join(' ')]; })) + '|' + JSON.stringify(U.rel) + '|' + JSON.stringify(A.flags.map(function (f) { return [f.id, f.금액, f.상태, f.메모]; })) + JSON.stringify(U.wants) + JSON.stringify(U.base) + JSON.stringify(Object.keys(U.excel).map(function (k) { return [k, U.excel[k].mean, U.excel[k].got]; })) + JSON.stringify(A.bundles) + JSON.stringify(A.flags.map(function (f) { return [f.중요도, f.배움]; })) + JSON.stringify((A.change.drops || []).map(function (d) { return [d.시작, d.끝, d.설명필요, d.관련인으로]; })) + JSON.stringify(A.learnUsed) + (LN ? LN.사건수 : 0) + '|' + JSON.stringify(U.nexV || {}) + JSON.stringify(U.natWords || {}) + finHash32_(JSON.stringify(U.rows || {})) + JSON.stringify((A.asks || []).map(function (q) { return [q.열쇠, q.답안, q.누가]; })) + JSON.stringify((A.filedCmp || []).map(function (c) { return c.slice(0, 5); })) + JSON.stringify((A.fdDesig || []).map(function (d) { return d.r ? d.r.k : ''; })));
   var wrote = false;
   // [2026.11.27] 규칙 판이 바뀌면 셈 결과가 같아도 시트를 다시 쓴다(시트 모양·쓰는 법만 바뀐 판이 들어가게 — 11-27 쓰는 법 판에서 찾음)
   if (opt.force || outHash !== U.outHash || U.sheetId !== id || U.ver !== FIN_RV_VER_) {
-    var w = finRvWrite_(ss, A, U, { X: X, learn: LN });
+    if (V !== U) V.rel = finRvRelKeep_(A.rels);
+    var w = finRvWrite_(ss, A, V, { X: X, learn: LN });
+    if (V !== U) { U.natShown = V.natShown; U.relShown = V.relShown; U.fxShown = finFixShown_(U, V); } else delete U.fxShown;
     if (w && w.moved) { finRvSave_(folder, S); return { ok: true, retry: true, 까닭: '읽는 사이 거래 탭 줄 차례가 바뀜 — 다음 번에 다시' }; }
     SpreadsheetApp.flush();
     wrote = true; delete U.nexPend; // 넥스 의견이 시트에 들어감
   }
   var prevSum = U.sum ? JSON.stringify(U.sum) : '';
-  U.ver = FIN_RV_VER_; U.sheetId = id; U.outHash = outHash; U.sum = sum; U.at = new Date().toISOString();
+  U.ver = FIN_RV_VER_; U.fxHash = fxHash; U.sheetId = id; U.outHash = outHash; U.sum = sum; U.at = new Date().toISOString();
   U.mod = DriveApp.getFileById(id).getLastUpdated().getTime();
   // [2026.11.25] 자체 학습 — 이 사건에서 세무사님이 정하신 것을 학습 파일에(바뀐 때만) · 보고서(개별검토서_금융거래.md) GAS 칸
-  var learnSaved = false; try { learnSaved = finLnSave_(c.id || c.고객ID || folder.getId(), finLnCollect_(A, U)); } catch (e) {}
+  var learnSaved = false; try { learnSaved = finLnSave_(c.id || c.고객ID || folder.getId(), finLnCollect_(A0, U)); } catch (e) {}
   try { var LN2 = finLnLoad_().agg; U.lnHash = finHash32_(JSON.stringify([LN2.lanes, LN2.natures, LN2.codes, LN2.flags])); } catch (e) {}
-  var rp = null; try { rp = finRpSave_(folder, A, U, last.url); } catch (e) { rp = { error: String(e && e.message || e).slice(0, 160) }; }
+  var rp = null; try { rp = finRpSave_(folder, A, V, last.url); } catch (e) { rp = { error: String(e && e.message || e).slice(0, 160) }; }
   finRvSave_(folder, S);
-  return { ok: true, wrote: wrote, harvested: harvested, changed: prevSum !== JSON.stringify(sum), 요약: sum, 학습: learnSaved, 보고서: rp };
+  // [2026-12-25] 「금융거래」 창 거래장이 볼 재료 — 보고 계신 것은 바꾸지 않고, 달라졌으면 「새」 자리에 둔다
+  var lg = null; try { lg = finLgPut_(folder, finLgPack_(raw, U, who.이름, notTx, LN, [who.물음, day])); } catch (e) { lg = { error: String(e && e.message || e).slice(0, 160) }; }
+  return { ok: true, 거래장: lg, wrote: wrote, harvested: harvested, changed: prevSum !== JSON.stringify(sum), 요약: sum, 학습: learnSaved, 보고서: rp };
 }
 function finRvSummary_(A) {
   var cnt = {}; A.flags.forEach(function (f) { var g = f.번호.charAt(0); cnt[g] = (cnt[g] || 0) + 1; });

@@ -33,7 +33,8 @@
       <h3 id="fmTitle">💰 금융거래</h3>
       <button type="button" class="ghost-btn sm" id="fmClose">닫기</button>
     </div>
-    <div class="fm-tabs"><button type="button" class="on" data-fm-tab="merge">합친 결과</button><button type="button" data-fm-tab="fmt">은행 서식표</button></div>
+    <div class="fm-tabs"><button type="button" data-fm-tab="book">거래장</button><button type="button" class="on" data-fm-tab="merge">합친 결과</button><button type="button" data-fm-tab="fmt">은행 서식표</button></div>
+    <div id="fmBook" hidden></div>
     <div id="fmMerge">
       <!-- [2026.11.26] 첫 줄 끝 「지금 다시 셈」 — 세무사님 「그렇게 만들고 커푸배하라」(이 사건 하나만 곧바로, GAS만 0원) -->
       <div class="fm-row fm-sub" style="align-items:center;gap:8px"><span id="fmCaseLine" style="flex:1"></span><button type="button" class="ghost-btn sm" id="fmNow" title="밤에 한 번 저절로 셈하는 것을 기다리지 않고 이 사건 하나만 지금 다시 합치고 다시 셈합니다(넥스를 쓰지 않아 0원)">지금 다시 셈</button></div>
@@ -96,11 +97,14 @@
     FM.caseId = caseId || ''; FM.newFormats = [];
     $('fmBack').hidden = false; $('fmResult').innerHTML = ''; $('fmProg').hidden = true;
     $('fmTitle').textContent = '💰 금융거래' + (caseName ? ' — ' + caseName : '');
-    fmTab(tab || (caseId ? 'merge' : 'fmt'));
+    document.querySelector('[data-fm-tab="book"]').hidden = !caseId;
+    fmTab(tab || (caseId ? 'book' : 'fmt'));
     if (caseId) fmLoadFiles();
   }
   function fmTab(t){
     Array.prototype.forEach.call(document.querySelectorAll('[data-fm-tab]'), function(b){ b.classList.toggle('on', b.getAttribute('data-fm-tab') === t); });
+    $('fmBook').hidden = t !== 'book'; document.querySelector('#fmBack .fm-box').classList.toggle('fm-wide', t === 'book');
+    if (t === 'book' && window.nxFinLedgerOpen_) window.nxFinLedgerOpen_(FM.caseId);
     $('fmMerge').hidden = t !== 'merge'; $('fmFmt').hidden = t !== 'fmt';
     if (t === 'fmt') fmLoadFormats();
   }
@@ -245,6 +249,6 @@
         .then(function(){ fmBusy(false); fmTab('merge'); fmLoadFiles(); }, function(err){ fmBusy(false); t.disabled = false; fmToast(err.message, 'error'); });
     }
   });
-  window.nxFinMergeOpen_ = fmOpen;
+  window.nxFinMergeOpen_ = fmOpen; window.nxFmCall_ = fmCall; window.nxFmToast_ = fmToast;
 })();
 </script>

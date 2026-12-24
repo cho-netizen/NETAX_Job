@@ -1,0 +1,294 @@
+<!-- [2026-12-25] 금융거래 › 거래장 — 모든 통장을 날짜순 한 장으로 보고, 「누구」「왜」를 그 자리에서 고친다.
+     셈은 app/fin-engine.js(금융 서버와 같은 코드)로 화면에서 바로 하고, 고침만 서버에 하나씩 쌓는다(되돌리기 가능). 껍데기는 finmerge.html의 #fmBook. -->
+<style>
+  .fm-box.fm-wide{ width:min(1560px, 100%); }
+  #fmBook{ font-size:13px; }
+  .fl-ask{ border:1px solid #e0b252; background:rgba(224,178,82,.14); border-radius:8px; padding:8px 10px; margin-bottom:8px; display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  .fl-ask input, .fl-bar input, .fl-bar select, .fl-ed input, .fl-ed select{ font:inherit; font-size:13px; height:30px; box-sizing:border-box; border:1px solid var(--line,#ccc); border-radius:6px; padding:0 8px; background:var(--bg,#fff); color:inherit; max-width:100%; }
+  .fl-sum{ display:flex; flex-wrap:wrap; gap:6px 18px; align-items:center; margin-bottom:8px; }
+  .fl-sum b{ font-variant-numeric:tabular-nums; }
+  .fl-btn{ font:inherit; font-size:13px; height:30px; border:1px solid var(--line,#ccc); border-radius:6px; background:var(--panel,#f6f7f9); color:inherit; padding:0 10px; cursor:pointer; white-space:nowrap; }
+  .fl-btn.on, .fl-btn.go{ background:#1f6feb; border-color:#1f6feb; color:#fff; }
+  .fl-btn:disabled{ opacity:.5; cursor:default; }
+  .fl-cols{ display:grid; grid-template-columns:310px minmax(0,1fr); gap:10px; }
+  .fl-side{ min-width:0; display:flex; flex-direction:column; gap:6px; }
+  .fl-list{ overflow:auto; max-height:calc(100vh - 330px); min-height:180px; border:1px solid var(--line,#ddd); border-radius:8px; }
+  #flMulti{ position:sticky; bottom:0; z-index:3; } #flMulti:not(:empty){ background:var(--card,var(--bg,#fff)); padding:4px 0 2px; }
+  .fl-t{ border-collapse:separate; border-spacing:0; table-layout:fixed; font-size:12.5px; }
+  .fl-t th{ position:sticky; top:0; z-index:1; background:var(--panel,#f2f4f7); font-weight:600; text-align:center; padding:5px 6px; border-bottom:1px solid var(--line,#ddd); white-space:nowrap; }
+  .fl-t td{ padding:4px 6px; border-bottom:1px solid var(--line,#eee); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .fl-t td.n{ text-align:right; font-variant-numeric:tabular-nums; }
+  .fl-t td.out{ color:#c62828; }
+  .fl-t td.c{ text-align:center; }
+  .fl-side .fl-t{ width:100%; }
+  .fl-side tr{ cursor:pointer; }
+  .fl-side tr.on td{ background:rgba(31,111,235,.14); }
+  .fl-cell{ font:inherit; width:100%; min-height:24px; text-align:left; border:1px solid transparent; border-radius:5px; background:none; color:inherit; cursor:pointer; padding:1px 5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .fl-cell:hover, .fl-cell:focus{ border-color:#1f6feb; }
+  .fl-cell.mine{ font-weight:700; border-left:3px solid #e0a020; }
+  .fl-cell.none{ opacity:.55; }
+  .fl-t tr.new td{ background:rgba(224,178,82,.20); }
+  .fl-bar{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-bottom:6px; }
+  .fl-ed{ position:sticky; left:0; box-sizing:border-box; white-space:normal; border:2px solid #1f6feb; border-radius:8px; padding:10px; background:var(--bg,#fff); display:flex; flex-direction:column; gap:8px; }
+  .fl-ed .r{ display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; }
+  .fl-ed label{ display:inline-flex; gap:5px; align-items:center; }
+  .fl-t td.edtd{ padding:4px; overflow:visible; }
+  .fl-ans{ border:1px solid #2e7d32; background:rgba(46,125,50,.12); border-radius:8px; padding:8px 10px; margin-bottom:8px; display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .fl-ans span{ flex:1 1 260px; }
+  .fl-fix{ border:1px solid var(--line,#ddd); border-radius:8px; padding:6px 10px; margin-bottom:8px; max-height:220px; overflow:auto; }
+  .fl-fix div{ display:flex; gap:8px; align-items:center; padding:3px 0; }
+  .fl-fix div span{ flex:1; }
+  @media (max-width:860px){ .fl-cols{ grid-template-columns:minmax(0,1fr); } .fl-side .fl-list{ max-height:210px; min-height:0; } .fl-list{ max-height:62vh; } }
+</style>
+<script>
+(function(){
+  var L = null, E = null, Q = Promise.resolve(), PEND = 0, SEQ = 0;
+  function $(id){ return document.getElementById(id); }
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]; }); }
+  function n(v){ return v ? Math.round(v).toLocaleString('ko-KR') : ''; }
+  function norm(s){ return E.finRvNorm_(s); }
+  function call(a, p, t){ return window.nxFmCall_(a, p, t); }
+  /* 큰돈 칸 — 「3000」은 3,000만원으로(10만 아래 숫자는 만원으로 읽음), 「3천만」·「1억 5천만」·「30,000,000」도 그대로 */
+  function bigMoney(v){
+    v = String(v).replace(/[\s,원]/g, ''); if (/^\d+$/.test(v)) return String(+v && +v < 100000 ? +v * 10000 : +v);
+    var m = v.match(/^(?:([\d.]+)억)?(?:(\d+)천)?(?:(\d+)백)?(\d+)?만?$/); if (!v || !m) return '';
+    return String(Math.round((+m[1] || 0) * 1e8 + ((+m[2] || 0) * 1000 + (+m[3] || 0) * 100 + (+m[4] || 0)) * 1e4));
+  }
+  function toast(m, k){ window.nxFmToast_(m, k); }
+  function acctNm(a){ return (a.org && String(a.acct).indexOf(a.org) !== 0 ? a.org + ' ' : '') + a.acct; }
+  function isMe(w){ return w === '본인' || w === '본인 다른 통장'; }
+
+  function engine(){
+    if (window.NX_FIN_ENGINE) { E = window.NX_FIN_ENGINE; return Promise.resolve(); }
+    return new Promise(function(ok, no){
+      var s = document.createElement('script'); s.src = (window.NX_FIN_ENGINE_SRC || '/app/fin-engine.js?v=@@FIN_ENGINE_V@@');
+      s.onload = function(){ E = window.NX_FIN_ENGINE; E ? ok() : no(new Error('셈하는 코드를 읽지 못했습니다')); };
+      s.onerror = function(){ no(new Error('셈하는 코드를 받지 못했습니다 — 인터넷 연결을 확인해 주세요')); };
+      document.head.appendChild(s);
+    });
+  }
+
+  /** 거래장 열기 — 이미 같은 사건을 보고 계시면 그대로 둔다(보시는 동안 저절로 안 바뀐다) */
+  function open(caseId, force){
+    var R = $('fmBook'); if (!R) return;
+    if (!force && L && L.caseId === caseId && L.D) return;
+    L = { caseId: caseId, D: null }; var me = L;
+    R.innerHTML = '<div class="fm-sub">거래장을 여는 중입니다…</div>';
+    Promise.all([call('fin_ledger_get', { caseId: caseId }, 90000), engine()]).then(function(a){
+      if (L !== me) return; var r = a[0];
+      if (r.empty || !r.D) { L = null; R.innerHTML = '<div class="fm-sub">' + esc(r.글 || '아직 합친 거래가 없습니다. 「합친 결과」 탭에서 「지금 다시 셈」을 눌러 주세요.') + '</div>'; return; }
+      me.D = r.D; me.at = r.at; me.물음 = (r.물음 || []).filter(Boolean); me.fix = r.fix || []; me.새 = r.새 || null; me.url = r.url || '';
+      me.view = '일가'; me.pick = ''; me.f = { q:'', acct:'', per:'', a:'', b:'', min:'', dir:'' }; me.show = 300; me.sel = {}; me.fresh = {};
+      me.X = E.finFixRun_(me.D, me.fix); if (!me.X.일가.length) me.view = '누구';
+      draw();
+    }).catch(function(e){ if (L !== me) return; L = null; R.innerHTML = '<div class="fm-warn">' + esc(e.message || e) + '</div><button type="button" class="fl-btn" data-fl="again" data-v="' + esc(caseId) + '">다시 열기</button>'; });
+  }
+
+  // ── 그리기 ──
+  function draw(){
+    $('fmBook').innerHTML = '<div id="flAsk"></div><div id="flAns"></div><div id="flSum"></div><div id="flFix"></div>' +
+      '<div class="fl-cols"><div class="fl-side"><div class="r" id="flView"></div><div class="fl-list" id="flWho"></div></div>' +
+      '<div style="min-width:0"><div class="fl-bar" id="flBar"></div><div id="flTot" class="fm-sub" style="margin-bottom:4px"></div><div class="fl-list" id="flRows"></div><div id="flMulti" style="margin-top:6px"></div></div></div>' +
+      '<datalist id="flNames"></datalist><datalist id="flWhys">' + E.FIN_RV_NATURES_.map(function(w){ return '<option value="' + esc(w) + '">'; }).join('') + '</datalist>';
+    var f = L.f;
+    $('flBar').innerHTML = '<input id="flQ" type="search" placeholder="글·이름·금액 찾기" style="width:170px" value="' + esc(f.q) + '">' +
+      '<select id="flAcct" style="width:180px"><option value="">모든 통장</option>' + L.X.accts.map(function(a){ return '<option value="' + esc(a.acct) + '">' + esc(acctNm(a)) + ' (' + a.줄 + '줄)</option>'; }).join('') + '</select>' +
+      '<select id="flPer"><option value="">전체 기간</option><option value="1">사망 전 1년</option><option value="2">사망 전 2년</option><option value="x">직접 정하기</option></select>' +
+      '<span id="flDays" hidden><input id="flA" type="date"> ~ <input id="flB" type="date"></span>' +
+      '<select id="flDir"><option value="">들어온 돈·나간 돈</option><option value="out">나간 돈만</option><option value="in">들어온 돈만</option></select>' +
+      '<input id="flMin" inputmode="numeric" placeholder="얼마 이상(원)" style="width:120px"><button type="button" class="fl-btn" data-fl="clear">거르기 지우기</button>';
+    paint();
+  }
+  function paint(){ top(); side(); rows(); }
+  function top(){
+    var X = L.X, b = X.기준, h = '';
+    L.물음.forEach(function(q, i){
+      h += '<form class="fl-ask" data-fl-ask="' + i + '"><b>' + esc(q.글) + '</b>' + (q.고를것 || []).map(function(v){ return '<button type="button" class="fl-btn" data-fl="ask" data-i="' + i + '" data-v="' + esc(v) + '">' + esc(v) + '</button>'; }).join('') +
+        '<input ' + (q.무엇 === '상속개시일' ? 'type="date"' : 'placeholder="이름 직접 적기"') + ' value="' + esc(q.지금 && (q.고를것 || []).length ? '' : '') + '"><button type="submit" class="fl-btn go">정하기</button></form>';
+    });
+    if (L.새) h += '<div class="fl-ask"><b>' + esc(L.새.글) + '</b><button type="button" class="fl-btn go" data-fl="take">새 셈으로 바꾸기</button><span class="fm-sub">누르시기 전에는 지금 표가 그대로입니다. 고치신 것은 새 표에도 남습니다.</span></div>';
+    $('flAsk').innerHTML = h;
+    $('flSum').innerHTML = '<div class="fl-sum"><span>피상속인 <button type="button" class="fl-btn" data-fl="base" data-k="피상속인">' + esc(b.피상속인 || '적어 주세요') + '</button></span><span>사망일 <button type="button" class="fl-btn" data-fl="base" data-k="상속개시일">' + esc(b.상속개시일 || '적어 주세요') + '</button></span>' +
+      '<span>큰돈 기준(이레 합쳐) <button type="button" class="fl-btn" data-fl="base" data-k="큰돈">' + esc(E.finFixWon_(b.큰돈)) + '</button></span>' +
+      X.s15.map(function(s){ return '<span>사망 전 ' + s.y + '년 — 소명 안 된 돈 <b>' + n(s.미소명 || 0).concat(s.미소명 ? '' : '0') + '</b>원 · 추정상속재산 <b style="color:#c62828">' + (n(s.추정) || '0') + '</b>원</span>'; }).join('') +
+      '<button type="button" class="fl-btn" data-fl="fixes"' + (L.fix.length ? '' : ' disabled') + '>고치신 것 ' + L.fix.length + '가지</button><span id="flSave" class="fm-sub">' + (PEND ? '저장하는 중…' : '') + '</span></div><div id="flBase"></div>';
+    fixes();
+  }
+  function fixes(){
+    $('flFix').innerHTML = !L.fixOpen || !L.fix.length ? '' : '<div class="fl-fix">' + L.fix.slice().reverse().map(function(f){
+      return '<div><span>' + esc(E.finFixSay_(f)) + (f.by && f.by !== '세무사님' ? ' <i class="fm-sub">(' + esc(f.by) + ')</i>' : '') + '</span><button type="button" class="fl-btn" data-fl="undo" data-id="' + esc(f.id) + '">되돌리기</button></div>'; }).join('') + '</div>';
+  }
+  function side(){
+    var key = L.view, list = key === '일가' ? L.X.일가 : L.X.사람;
+    $('flView').innerHTML = [['일가','일가로 합친 표'],['누구','사람마다']].map(function(v){ return '<button type="button" class="fl-btn' + (L.view === v[0] ? ' on' : '') + '" data-fl="view" data-v="' + v[0] + '">' + v[1] + '</button>'; }).join(' ');
+    $('flWho').innerHTML = list.length ? '<table class="fl-t"><colgroup><col><col style="width:108px"><col style="width:108px"></colgroup><thead><tr><th>' + (key === '일가' ? '일가' : '누구') + '</th><th>나간 돈</th><th>들어온 돈</th></tr></thead><tbody>' + list.map(function(x){
+      var nm = x.이름 || '', on = L.pick === key + ':' + nm; return '<tr data-fl="pick" data-v="' + esc(nm) + '" class="' + (on ? 'on' : '') + '" title="누르면 이 거래만 봅니다"><td>' + (nm ? esc(nm) : '<span class="fm-sub">누구인지 모름</span>') + '</td><td class="n out">' + n(x.나감) + '</td><td class="n">' + n(x.들어옴) + '</td></tr>'; }).join('') + '</tbody></table>'
+      : '<div class="fm-sub" style="padding:10px">아직 일가로 묶은 분이 없습니다. 거래의 「누구」를 눌러 「누구 일가」를 적으시면 여기에 합쳐집니다.</div>';
+  }
+  function cut(D, y){ var p = D.split('-'); return (p[0] - y) + '-' + p[1] + '-' + p[2]; }
+  function pass(){
+    var f = L.f, q = norm(f.q), qn = f.q.replace(/[,\s원]/g, ''), num = /^\d{4,}$/.test(qn), min = Number(String(f.min).replace(/\D/g, '')) || 0, D = L.X.기준.상속개시일, a = f.per === 'x' ? f.a : (f.per && D ? cut(D, +f.per) : ''), b = f.per === 'x' ? f.b : (f.per && D ? D : '');
+    var pk = L.pick.indexOf(':') < 0 ? null : [L.pick.slice(0, L.pick.indexOf(':')), L.pick.slice(L.pick.indexOf(':') + 1)];
+    return L.X.rows.filter(function(r){
+      if (pk && (r[pk[0]] || '') !== pk[1]) return false;
+      if (f.acct && r.acct !== f.acct) return false;
+      if (a && r.d < a) return false; if (b && r.d > b) return false;
+      if (f.dir === 'out' && !r.out) return false; if (f.dir === 'in' && !r.in) return false;
+      if (min && Math.max(r.in || 0, r.out || 0) < min) return false;
+      if (q && norm(r.글).indexOf(q) < 0 && norm(r.누구).indexOf(q) < 0 && norm(r.왜).indexOf(q) < 0 && !(num && (String(r.in || '').indexOf(qn) >= 0 || String(r.out || '').indexOf(qn) >= 0))) return false;
+      return true;
+    });
+  }
+  function rows(keep){
+    var box = $('flRows'), st = keep ? box.scrollTop : 0, V = pass(), i = 0, o = 0, fx = 0; L.V = V;
+    V.forEach(function(r){ if (r.krw === false) { fx++; return; } i += r.in || 0; o += r.out || 0; });
+    $('flTot').innerHTML = (L.pick ? '<b>' + esc(L.pick.replace(/^[^:]+:/, '') || '누구인지 모름') + '</b> · ' : '') + V.length.toLocaleString('ko-KR') + '줄 · 들어온 돈 <b>' + (n(i) || '0') + '</b>원 · 나간 돈 <b style="color:#c62828">' + (n(o) || '0') + '</b>원' + (fx ? ' · 외화 ' + fx + '줄은 합계에서 뺐습니다' : '');
+    var own = {}; L.X.accts.forEach(function(a){ own[a.acct] = acctNm(a); });
+    box.innerHTML = '<table class="fl-t" style="width:890px;min-width:100%"><colgroup><col style="width:30px"><col style="width:68px"><col style="width:110px"><col style="width:96px"><col style="width:96px"><col style="width:96px"><col style="width:150px"><col style="width:114px"><col style="width:130px"></colgroup><thead><tr><th><input type="checkbox" data-fl="all" aria-label="보이는 줄 모두 고르기"></th><th>날짜</th><th>통장</th><th>들어온 돈</th><th>나간 돈</th><th>잔액</th><th>통장에 적힌 글</th><th>누구</th><th>왜</th></tr></thead><tbody>' +
+      V.slice(0, L.show).map(function(r){
+        var who = r.누구 || '', why = /^용도 모름/.test(r.왜 || '') ? '' : (r.왜 || '');
+        return '<tr data-k="' + esc(r.k) + '" class="' + (L.fresh[r.k] ? 'new' : '') + '"><td class="c"><input type="checkbox" data-fl="sel"' + (L.sel[r.k] ? ' checked' : '') + ' aria-label="이 줄 고르기"></td><td class="c" title="' + esc(r.d + ' ' + (r.t || '')) + '">' + esc(r.d.slice(2)) + '</td><td title="' + esc(own[r.acct] || r.acct) + '">' + esc(own[r.acct] || r.acct) + '</td><td class="n">' + n(r.in) + '</td><td class="n out">' + n(r.out) + '</td><td class="n">' + (r.bal == null || r.bal === '' ? '' : (n(r.bal) || '0')) + '</td><td title="' + esc(r.글) + '">' + esc(r.글) + '</td>' +
+          '<td><button type="button" class="fl-cell' + (r.누가 === '세무사님' ? ' mine' : '') + (who ? '' : ' none') + '" data-fl="who" title="' + esc((who || '누구인지 모름') + (r.일가 ? ' · ' + r.일가 + ' 일가' : '') + (r.누가 === '세무사님' ? ' · 세무사님이 정하심' : '')) + '">' + esc(who || '모름') + '</button></td><td><button type="button" class="fl-cell' + (r.왜누가 === '세무사님' ? ' mine' : '') + (why ? '' : ' none') + '" data-fl="why" title="' + esc(why || '왜인지 모름') + '">' + esc(why || '모름') + '</button></td></tr>';
+      }).join('') + '</tbody></table>' + (V.length > L.show ? '<div style="padding:8px"><button type="button" class="fl-btn" data-fl="more">다음 300줄 더 보기 (' + (V.length - L.show).toLocaleString('ko-KR') + '줄 남음)</button></div>' : '') + (V.length ? '' : '<div class="fm-sub" style="padding:10px">이 조건에 맞는 거래가 없습니다.</div>');
+    box.scrollTop = st; multi();
+  }
+  function multi(){
+    var c = Object.keys(L.sel).length;
+    $('flMulti').innerHTML = !c ? '' : '<div class="fl-ask"><b>고른 거래 ' + c + '줄</b><button type="button" class="fl-btn go" data-fl="mwho">누구 고치기</button><button type="button" class="fl-btn go" data-fl="mwhy">왜 고치기</button><button type="button" class="fl-btn" data-fl="mclr">고르기 풀기</button></div><div id="flMed"></div>';
+  }
+
+  // ── 고치는 칸 ──
+  function closeEd(){ Array.prototype.forEach.call(document.querySelectorAll('#fmBook .fl-edtr, #fmBook form.fl-ed'), function(x){ x.parentNode.removeChild(x); }); L.ed = null; }
+  function names(){ var s = {}; L.X.사람표.forEach(function(p){ s[p.이름] = 1; }); L.X.사람.forEach(function(p){ if (p.이름 && !isMe(p.이름)) s[p.이름] = 1; }); $('flNames').innerHTML = Object.keys(s).slice(0, 400).map(function(x){ return '<option value="' + esc(x) + '">'; }).join(''); }
+  function person(nm){ var k = norm(nm); return L.X.사람표.filter(function(p){ return norm(p.이름) === k; })[0] || null; }
+  function edHtml(kind, r, cnt){
+    var me = r && isMe(r.누구), cur = r && !me ? (r.누구 || '') : '', p = cur ? person(cur) : null, w = $('flRows').clientWidth - 12;
+    var h = '<form class="fl-ed" data-kind="' + kind + '" style="width:' + (r ? w + 'px' : '100%') + '">';
+    if (r) h += '<div class="r"><b>' + esc(r.d) + ' · ' + (r.out ? '나간 돈 ' + n(r.out) : '들어온 돈 ' + n(r.in)) + '원 · 「' + esc(r.글) + '」</b></div>';
+    if (kind === 'who') {
+      h += '<div class="r"><label>누구 <input name="nm" list="flNames" autocomplete="off" style="width:170px" placeholder="이름·상호" value="' + esc(cur) + '"></label><label>어떤 분 <select name="lane"><option value="">' + (p && p.갈래 ? '그대로(' + esc(p.갈래) + ')' : '고르기') + '</option>' + E.FIN_RV_LANES_.filter(function(x){ return x !== '피상속인 본인'; }).map(function(x){ return '<option>' + esc(x) + '</option>'; }).join('') + '</select></label><label>관계 <input name="rel" style="width:110px" placeholder="예: 자녀" value="' + esc(p ? p.관계 : '') + '"></label><label>누구 일가 <input name="house" list="flNames" autocomplete="off" style="width:120px" placeholder="예: 장남 이름" value="' + esc(p ? p.일가 : '') + '"></label></div>';
+      if (r) h += '<div class="r"><label>같은 거래로 볼 통장 글 <input name="txt" style="width:180px" value="' + esc(cur || r.글) + '"></label><span class="fm-sub" data-cnt></span></div>';
+      h += '<div class="r">' + (r ? '<button type="submit" class="fl-btn go">같은 거래 모두 고치기</button><button type="button" class="fl-btn" data-fl="one">이 줄만 고치기</button><button type="button" class="fl-btn" data-fl="branch">사람이 아니라 은행 지점 이름</button><button type="button" class="fl-btn" data-fl="self">피상속인 본인</button>' : '<button type="submit" class="fl-btn go">고른 ' + cnt + '줄 고치기</button>') + '<button type="button" class="fl-btn" data-fl="edx">닫기</button></div>';
+    } else {
+      h += '<div class="r"><label>왜 <input name="why" list="flWhys" autocomplete="off" style="width:240px" placeholder="고르거나 직접 적기" value="' + esc(r ? r.왜 : '') + '"></label></div><div class="r"><button type="submit" class="fl-btn go">' + (r ? '이 줄만 고치기' : '고른 ' + cnt + '줄 고치기') + '</button>' + (r && cur ? '<button type="button" class="fl-btn" data-fl="allwhy">「' + esc(cur) + '」 거래 모두 이렇게</button>' : '') + '<button type="button" class="fl-btn" data-fl="nowhy">왜인지 모름(소명 안 됨)</button><button type="button" class="fl-btn" data-fl="edx">닫기</button></div>';
+    }
+    return h + '</form>';
+  }
+  function editRow(kind, tr){
+    var k = tr.getAttribute('data-k'), r = L.X.rows.filter(function(x){ return x.k === k; })[0]; if (!r) return;
+    var same = L.ed && L.ed.r && L.ed.r.k === k && L.ed.kind === kind; closeEd(); if (same) return;
+    names(); L.ed = { kind: kind, r: r, keys: [k] };
+    var t = document.createElement('tr'); t.className = 'fl-edtr'; t.innerHTML = '<td class="edtd" colspan="9">' + edHtml(kind, r) + '</td>'; tr.parentNode.insertBefore(t, tr.nextSibling);
+    count(); focus(t, true);
+  }
+  function editSel(kind){ closeEd(); names(); var ks = Object.keys(L.sel); L.ed = { kind: kind, r: null, keys: ks }; $('flMed').innerHTML = edHtml(kind, null, ks.length); focus($('flMed')); }
+  function focus(p, sc){ var i = p.querySelector('input'); if (i) { i.focus({ preventScroll: true }); i.select(); } if (sc) { var b = $('flRows'), a = p.getBoundingClientRect(), c = b.getBoundingClientRect(); if (a.bottom > c.bottom) b.scrollTop += a.bottom - c.bottom + 8; } }
+  function count(){
+    var s = document.querySelector('#fmBook [data-cnt]'); if (!s || !L.ed || !L.ed.r) return; var t = norm(s.closest('form').elements.txt.value);
+    s.textContent = t.length < 2 ? '두 글자 넘게 적어 주세요' : '이 글이 든 거래 ' + L.X.rows.filter(function(r){ return norm(r.글).indexOf(t) >= 0 || norm(r.누구) === t; }).length + '줄';
+  }
+  function people(F, nm){ // 이름에 딸린 것(어떤 분·관계·일가) — 바뀐 것만
+    var p = person(nm) || {}, out = [], lane = F.lane.value, rel = F.rel.value.trim(), hs = F.house.value.trim();
+    if ((lane && lane !== p.갈래) || (rel && rel !== (p.관계 || ''))) { var x = { 종류: '사람', 이름: nm }; if (lane) x.갈래 = lane; if (rel) x.관계 = rel; out.push(x); }
+    if (hs !== (p.일가 || '')) out.push({ 종류: '일가', 이름: nm, 일가: hs });
+    return out;
+  }
+  function submitEd(how){
+    var ed = L.ed, F = document.querySelector('#fmBook form.fl-ed'); if (!ed || !F) return; F = F.elements; var r = ed.r, cur = r && !isMe(r.누구) ? r.누구 : '', out = [];
+    if (ed.kind === 'why') {
+      var w = how === 'nowhy' ? '모름' : F.why.value.trim(); if (!w) return toast('「왜」를 적어 주세요', 'error');
+      out.push(how === 'allwhy' ? { 종류: '사람왜', 이름: cur, 왜: w } : { 종류: '줄', keys: ed.keys, 왜: w });
+    } else {
+      var nm = F.nm.value.trim(), txt = F.txt ? F.txt.value.trim() : '';
+      if (how === 'branch') out.push({ 종류: '지점', 글자: txt });
+      else if (how === 'self') out.push({ 종류: '본인', 이름: txt });
+      else {
+        if (!nm) return toast('누구인지 적어 주세요', 'error');
+        if (how === 'one' || !r) out.push({ 종류: '줄', keys: ed.keys, 누구: nm });
+        else if (norm(nm) !== norm(cur) || norm(txt) !== norm(cur)) out.push({ 종류: '이름모두', 글자: txt, 누구: nm });
+        out = out.concat(people(F, nm));
+        if (!out.length) return toast('바뀐 것이 없습니다');
+      }
+    }
+    apply(out);
+  }
+
+  // ── 고치고 바로 셈 → 저장은 뒤에서 차례대로 ──
+  function apply(list){
+    var bad = list.map(E.finFixBad_).filter(Boolean)[0]; if (bad) return toast(bad, 'error');
+    list.forEach(function(f){ f.id = 'x' + Date.now().toString(36) + (++SEQ).toString(36) + Math.random().toString(36).slice(2, 6); f.by = '세무사님'; });
+    closeEd(); L.sel = {}; var old = L.X; L.fix = L.fix.concat(list); recalc(old, list.map(function(f){ return f.id; }), list); multi();
+    var me = L; list.forEach(function(f){ send(me, 'fin_fix_add', { caseId: me.caseId, fix: f, by: '세무사님' }, function(){ me.fix = me.fix.filter(function(x){ return x.id !== f.id; }); }); });
+  }
+  function recalc(old, ids, list){
+    L.X = E.finFixRun_(L.D, L.fix); var d = E.finFixDiff_(old, L.X, list); L.fresh = {}; d.keys.forEach(function(k){ L.fresh[k] = 1; });
+    if (L.pick && !(L.view === '일가' ? L.X.일가 : L.X.사람).some(function(x){ return L.pick === L.view + ':' + (x.이름 || ''); })) L.pick = '';
+    top(); side(); rows(true);
+    $('flAns').innerHTML = '<div class="fl-ans" role="status"><span>' + esc(d.말) + '</span>' + (ids ? '<button type="button" class="fl-btn" data-fl="undo" data-id="' + ids.join(',') + '">되돌리기</button>' : '') + '<button type="button" class="fl-btn" data-fl="ansx">확인</button></div>';
+  }
+  function undo(ids){
+    var me = L, gone = L.fix.filter(function(f){ return ids.indexOf(f.id) >= 0; }); if (!gone.length) return;
+    closeEd(); var old = L.X; L.fix = L.fix.filter(function(f){ return ids.indexOf(f.id) < 0; }); recalc(old, null);
+    gone.reverse().forEach(function(f){ send(me, 'fin_fix_undo', { caseId: me.caseId, id: f.id }, function(){ me.fix.push(f); }); });
+  }
+  var BADSAVE = 0;
+  function send(me, a, p, back){
+    PEND++; BADSAVE = 0; mark();
+    Q = Q.then(function(){ return call(a, p, 60000).catch(function(e){ if (!/fetch|network|시간|연결/i.test(e.message || '')) throw e; return call(a, p, 60000); }); })
+      .then(function(r){ if (!r || !r.fix) throw new Error('서버가 받았다는 답이 없습니다.'); return r; })
+      .then(function(r){ PEND--; if (!PEND && r.fix && L === me) { me.fix = r.fix; top(); } mark(); },
+        function(e){ PEND--; BADSAVE = 1; back(); if (L === me) { me.X = E.finFixRun_(me.D, me.fix); paint(); $('flAns').innerHTML = '<div class="fm-warn">저장하지 못해 고치기 전으로 돌렸습니다 — ' + esc(e.message || e) + '</div>'; } toast('고치신 것을 저장하지 못했습니다 — ' + (e.message || e), 'error'); mark(); });
+  }
+  function mark(){ var s = $('flSave'); if (s) s.textContent = PEND ? '저장하는 중…' : BADSAVE ? '저장하지 못함' : '저장했습니다'; }
+  window.addEventListener('beforeunload', function(e){ if (PEND) { e.preventDefault(); e.returnValue = ''; } });
+
+  function setBase(k, v){
+    v = String(v || '').trim(); if (k === '큰돈') v = bigMoney(v);
+    var f = { 종류: '기준', 칸: k, 값: v }, b = E.finFixBad_(f); if (b) return toast(b, 'error');
+    if (!L.물음.some(function(q){ return q.무엇 === k; }) && String(L.X.기준[k] || '').replace(/,/g, '') === String(v).replace(/,/g, '')) return toast('지금 값과 같습니다.');
+    L.물음 = L.물음.filter(function(q){ return q.무엇 !== k; }); apply([f]);
+    var path = { 피상속인: 'i.deceasedName', 상속개시일: '기준일' }[k];
+    if (path && typeof window.nxSaveLater_ === 'function') window.nxSaveLater_('case_proc', { caseId: L.caseId, by: '세무사님', step: 'ledgerSet', path: path, value: v, kind: '세무사님', estimate: false }, { key: 'ledger_' + L.caseId, label: k, onDone: function(res){ if (res && res.ok === false) toast('사건 장부에는 적지 못했습니다 — ' + (res.message || res.error || ''), 'error'); } });
+  }
+  function take(){
+    if (PEND) return toast('고치신 것을 저장하는 중입니다. 잠시 뒤에 눌러 주세요.');
+    var id = L.caseId, b = document.querySelector('#fmBook [data-fl="take"]'); if (b) { b.disabled = true; b.textContent = '바꾸는 중…'; }
+    call('fin_ledger_take', { caseId: id }, 90000).then(function(){ open(id, true); }).catch(function(e){ toast(e.message || e, 'error'); if (b) { b.disabled = false; b.textContent = '새 셈으로 바꾸기'; } });
+  }
+
+  document.addEventListener('click', function(ev){
+    var t = ev.target.closest && ev.target.closest('#fmBook [data-fl]'); if (!t) return; var a = t.getAttribute('data-fl'), v = t.getAttribute('data-v');
+    if (a === 'again') return open(v, true); if (!L || !L.D) return;
+    if (a === 'who' || a === 'why') editRow(a, t.closest('tr')); else if (a === 'mwho') editSel('who'); else if (a === 'mwhy') editSel('why');
+    else if (a === 'mclr') { L.sel = {}; rows(true); } else if (a === 'edx') closeEd();
+    else if (a === 'one' || a === 'branch' || a === 'self' || a === 'allwhy' || a === 'nowhy') submitEd(a);
+    else if (a === 'undo') undo(t.getAttribute('data-id').split(',')); else if (a === 'ansx') { $('flAns').innerHTML = ''; L.fresh = {}; rows(true); }
+    else if (a === 'fixes') { L.fixOpen = !L.fixOpen; fixes(); }
+    else if (a === 'view') { L.view = v; L.pick = ''; side(); rows(); }
+    else if (a === 'pick') { var p = L.view + ':' + v; L.pick = L.pick === p ? '' : p; L.show = 300; side(); rows(); }
+    else if (a === 'more') { L.show += 300; rows(true); } else if (a === 'take') take();
+    else if (a === 'clear') { L.f = { q:'', acct:'', per:'', a:'', b:'', min:'', dir:'' }; L.pick = ''; draw(); }
+    else if (a === 'ask') setBase(L.물음[+t.getAttribute('data-i')].무엇, v);
+    else if (a === 'base') { var k = t.getAttribute('data-k'), b = L.X.기준[k] || ''; $('flBase').innerHTML = '<form class="fl-ask" data-fl-base="' + k + '"><b>' + (k === '큰돈' ? '큰돈 기준 (3000 = 3,000만원)' : k === '상속개시일' ? '사망일' : '피상속인 이름') + '</b><input ' + (k === '상속개시일' ? 'type="date"' : '') + ' value="' + esc(k === '큰돈' ? n(b) : b) + '"><button type="submit" class="fl-btn go">정하기</button></form>'; $('flBase').querySelector('input').focus(); }
+    else if (a === 'sel') { var key = t.closest('tr').getAttribute('data-k'); if (t.checked) L.sel[key] = 1; else delete L.sel[key]; multi(); }
+    else if (a === 'all') { L.V.slice(0, L.show).forEach(function(r){ if (t.checked) L.sel[r.k] = 1; else delete L.sel[r.k]; }); Array.prototype.forEach.call(document.querySelectorAll('#flRows [data-fl="sel"]'), function(c){ c.checked = t.checked; }); multi(); }
+  });
+  document.addEventListener('submit', function(ev){
+    var f = ev.target; if (!f.closest || !f.closest('#fmBook')) return; ev.preventDefault(); if (!L || !L.D) return;
+    if (f.hasAttribute('data-fl-ask')) setBase(L.물음[+f.getAttribute('data-fl-ask')].무엇, f.querySelector('input').value);
+    else if (f.hasAttribute('data-fl-base')) setBase(f.getAttribute('data-fl-base'), f.querySelector('input').value);
+    else submitEd('all');
+  });
+  document.addEventListener('keydown', function(ev){ if (ev.key === 'Escape' && L && L.ed && ev.target.closest && ev.target.closest('#fmBook')) { ev.stopPropagation(); closeEd(); } }, true);
+  var tm = 0;
+  function filt(ev){
+    if (!L || !L.D || !ev.target.closest || !ev.target.closest('#fmBook')) return;
+    if (ev.target.name === 'txt') return count(); var m = { flQ:'q', flAcct:'acct', flPer:'per', flA:'a', flB:'b', flDir:'dir', flMin:'min' }[ev.target.id]; if (!m) return;
+    if (L.f[m] === ev.target.value) return; L.f[m] = ev.target.value; L.show = 300;
+    if (m === 'per') { $('flDays').hidden = L.f.per !== 'x'; if (/^[12]$/.test(L.f.per) && !L.X.기준.상속개시일) toast('사망일을 먼저 적어 주세요', 'error'); }
+    clearTimeout(tm); tm = setTimeout(function(){ rows(); }, ev.type === 'input' ? 180 : 0);
+  }
+  document.addEventListener('input', filt); document.addEventListener('change', filt);
+  window.nxFinLedgerOpen_ = open;
+})();
+</script>
