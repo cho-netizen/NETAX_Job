@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-24 03:49 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-24 04:45 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -1836,6 +1836,7 @@
         <div class="menu-item" data-view="lawsearch" data-phone-more>⚖️ 법령·서식</div>
         <div class="menu-item" data-view="reporthub" data-phone-more>📚 보고서들</div>
         <div class="menu-item" data-view="homepost" data-phone-more>🌐 홈페이지 글</div><!-- [2026-12-23] netax.kr/글 쓰기·올리기(manage/homepost.html) -->
+        <div class="menu-item" data-view="shortcuts" data-phone-more>🔗 바로가기</div><!-- [2026-12-24] 바깥 사이트 모음(manage/shortcuts.html) -->
         <div class="menu-item" data-view="taxgap" data-phone-more>🧾 건전세정</div><!-- [2026.11.12] 요청 R2611040743 — 세무행정 사각지대 사례 모음(manage/taxgap.html) -->
         <div class="menu-item" data-view="manual" data-phone-more>❓ 매뉴얼</div>
 
@@ -5656,6 +5657,7 @@ function nxMdOpenWindow(title, src, opts){
       <div class="view" id="view-dashboard">
   <div class="view-head"><h2>오늘</h2></div>
   <div class="view-body">
+    <div id="dashSc"></div><!-- [2026-12-24] 바로가기 — 자주 여시는 것만(shortcuts.html scDrawDash_) -->
     <!-- [2026.10.22] 오늘 할 일 한 줄(기기 3종 2차) — 휴대폰 창구·현황판과 같은 목록(todo_list)의 건수만. 목록 자체는 아래 각 카드에 있으므로
          여기서는 되풀이하지 않고(시각적 중복 금지) 누르면 그 카드로 간다. 넥스가 묻는 질문만 다른 카드에 없어 펼쳐 보인다. -->
     <div class="card dash-cover" id="dashTodayCard" style="padding:10px 14px;">
@@ -5881,6 +5883,7 @@ function nxMdOpenWindow(title, src, opts){
     dashCommP_ = callGas('comm_status', {});
     dashCommP_.then(function(){ dashCommP_ = null; }, function(){ dashCommP_ = null; });
     loadDashToday_();
+    if (typeof nxScLoad_ === 'function') nxScLoad_().then(scDrawAll_, function(){}); // [2026-12-24] 바로가기 한 줄 — 못 받아도 「오늘」은 그대로
     loadDashDeadlines();
     loadDashBk_();
     loadDashBookings();
@@ -62648,6 +62651,187 @@ function rwAiApplyEdit_(id, content){
   }
 </script>
 
+      <!-- [2026-12-24] 🔗 바로가기 — 늘 쓰시는 바깥 사이트를 한 곳에서 새 탭으로 연다(세무사님 "자 그러면 넥스로 옮기는 것으로 하고" → "권커푸배")
+     목록은 서버 Shortcuts.js(드라이브 _바로가기.json). 같은 목록을 「오늘」 맨 위 한 줄(dashSc)과 넥스 대화창 「홈택스 열어」(aichat.html)가 함께 쓴다. -->
+<style>
+  .sc-bar{ display:flex; gap:6px; align-items:center; flex-wrap:wrap; padding:10px 14px 0; }
+  .sc-bar input{ flex:1 1 180px; max-width:320px; min-width:0; font:inherit; font-size:13px; padding:6px 10px; border:1px solid var(--line); border-radius:6px; background:var(--panel); color:inherit; }
+  .sc-groups{ columns:3 300px; column-gap:12px; padding:10px 14px 90px; }
+  .sc-group{ break-inside:avoid; margin:0 0 12px; border:1px solid var(--line); border-radius:8px; background:var(--panel); padding:8px 8px 6px; }
+  .sc-group h3{ margin:0 4px 4px; font-size:13px; color:var(--sub); font-weight:600; }
+  .sc-links{ display:grid; grid-template-columns:repeat(auto-fill, minmax(128px, 1fr)); gap:2px; }
+  .sc-group.edit .sc-links{ grid-template-columns:1fr; }
+  .sc-row{ display:flex; align-items:center; gap:4px; min-width:0; }
+  .sc-link{ flex:1 1 auto; min-width:0; display:block; padding:7px 8px; border-radius:6px; font-size:13.5px; color:inherit; text-decoration:none; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .sc-link:hover, .sc-link:focus-visible{ background:rgba(31,111,235,0.10); }
+  .sc-row .ghost-btn{ flex:0 0 auto; }
+  .sc-row .ghost-btn.on{ background:#b08a2a; border-color:#b08a2a; color:#fff; font-weight:700; }
+  .sc-form{ margin:10px 14px 0; padding:10px; border:1px solid var(--line); border-radius:8px; background:var(--panel); display:flex; gap:8px; flex-wrap:wrap; align-items:flex-end; }
+  .sc-form label{ display:flex; flex-direction:column; gap:3px; font-size:12px; color:var(--sub); flex:1 1 170px; min-width:0; }
+  .sc-form input, .sc-form select{ font:inherit; font-size:13px; padding:6px 8px; border:1px solid var(--line); border-radius:6px; background:var(--panel); color:inherit; width:100%; box-sizing:border-box; }
+  .sc-form[hidden]{ display:none; }
+  .sc-old summary{ cursor:pointer; font-size:13px; color:var(--sub); padding:2px 4px; }
+  #dashSc{ column-span:all; display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:0 0 10px; }
+  #dashSc:empty{ display:none; }
+  #dashSc a{ font-size:13px; padding:5px 11px; border:1px solid var(--line); border-radius:999px; background:var(--panel); color:inherit; text-decoration:none; white-space:nowrap; }
+  #dashSc a:hover{ border-color:#b08a2a; }
+  #dashSc button{ font-size:12px; }
+</style>
+<div class="view" id="view-shortcuts">
+  <div class="view-head"><h2>바로가기</h2></div>
+  <div class="sc-bar">
+    <input type="search" id="scFind" placeholder="찾기 — Enter로 바로 열기" aria-label="바로가기 찾기" autocomplete="off">
+    <button type="button" class="save-btn sm" id="scAddBtn">추가</button>
+    <button type="button" class="ghost-btn sm" id="scEditBtn">고치기</button>
+  </div>
+  <form class="sc-form" id="scForm" hidden>
+    <label>이름<input type="text" id="scName" maxlength="60" autocomplete="off"></label>
+    <label style="flex-basis:260px;">주소<input type="text" id="scUrl" inputmode="url" placeholder="https://" autocomplete="off"></label>
+    <label>묶음<select id="scGroup"></select></label>
+    <button type="submit" class="save-btn sm" id="scSaveBtn">저장</button>
+    <button type="button" class="ghost-btn sm" id="scCancelBtn">닫기</button>
+  </form>
+  <div class="sc-groups" id="scGroups"><span class="spinner">불러오는 중…</span></div>
+</div>
+<script>
+  // 서버는 로그인 뒤에만 — initShortcuts는 showView, nxScLoad_는 initDashboard·대화창 말씀에서만 불린다
+  var SC_ = { d: null, edit: false, cur: '', bound: false, oldOpen: false };
+  function scNorm_(s){ return String(s || '').replace(/[\s·.()\[\]:]/g, '').toLowerCase(); }
+  function scSafe_(u){ return /^https?:\/\//i.test(String(u || '')) ? String(u) : ''; }
+  function scLive_(){ return SC_.d ? SC_.d.items.filter(function(x){ return !x.off; }) : []; }
+  function scTake_(r){ if (r && r.success !== false && Array.isArray(r.items)){ var use = r.use || (SC_.d && SC_.d.use) || {}; SC_.d = r; SC_.d.use = use; return true; } return false; }
+  window.nxScLoad_ = function(){
+    return nxSwr_('sc_list', {}, function(r){ if (scTake_(r)) scDrawAll_(); }).then(function(r){
+      if (!scTake_(r)) throw new Error((r && (r.message || r.error)) || '바로가기 목록을 받지 못했습니다.');
+      scFlush_(); return SC_.d;
+    });
+  };
+  window.nxScWarm_ = function(){
+    var tok = null; try { tok = sessionStorage.getItem('nxManageSessionToken'); } catch (e) {}
+    if (!tok || SC_.d || SC_.warm) return; SC_.warm = true;
+    nxScLoad_().then(scDrawAll_, function(){ SC_.warm = false; });
+  };
+  function scDrawAll_(){ scDrawDash_(); if (SC_.bound) scDraw_(); }
+
+  // 누른 횟수 — 이 기기에 모았다가 날이 바뀐 뒤 목록을 받을 때 한 번에 보낸다(번호와 횟수만, 이름·주소 없음)
+  function scCount_(id){
+    try { var c = JSON.parse(localStorage.getItem('nxScCount') || 'null') || { day: nxScDay_(), n: {} }; c.n[id] = (c.n[id] || 0) + 1; localStorage.setItem('nxScCount', JSON.stringify(c)); } catch (e) {}
+  }
+  function nxScDay_(){ return new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10); }
+  function scFlush_(){
+    var c = null; try { c = JSON.parse(localStorage.getItem('nxScCount') || 'null'); } catch (e) {}
+    if (!c || !c.n || c.day === nxScDay_()) return;
+    try { localStorage.removeItem('nxScCount'); } catch (e) { return; }
+    callGas('sc_use', { counts: c.n, _bg: true }).catch(function(){});
+  }
+  // 여는 길 한 곳 — 막히면 false(대화창은 단추를 내민다)
+  window.nxScOpen_ = function(x){
+    var u = x && scSafe_(x.url); if (!u) return false;
+    var w = null; try { w = window.open(u, '_blank'); } catch (e) {}
+    if (!w) return false;
+    try { w.opener = null; } catch (e) {}
+    scCount_(x.id); return true;
+  };
+  // 말씀에서 찾기 — 「홈택스 열어」. exact면 이름이 꼭 같을 때만(괄호 앞·괄호 안 이름도), 아니면 이름에 든 것까지
+  window.nxScFind_ = function(text, exact){
+    var q = String(text || '').replace(/^\s*넥스\s*(야|아)?[\s,.]*/, '').replace(/(을|를)?\s*(사이트|홈페이지로|화면|페이지|창)?\s*(을|를|좀|도)?\s*(열어|열기|보여|띄워|켜|들어가)\s*(줘|주라|주세요|줄래|라|봐|봐라|자)?\s*[.!~]*\s*$/, '');
+    q = scNorm_(q); if (q.length < 2) return [];
+    var live = scLive_(), hit = live.filter(function(x){
+      return scNorm_(x.name) === q || String(x.name).split(/[()]/).some(function(p){ return scNorm_(p) === q; });
+    });
+    if (hit.length || exact) return hit;
+    return live.filter(function(x){ return scNorm_(x.name).indexOf(q) !== -1; });
+  };
+
+  function scDrawDash_(){
+    var el = document.getElementById('dashSc'); if (!el || !SC_.d) return;
+    var by = {}; scLive_().forEach(function(x){ by[x.id] = x; });
+    var list = SC_.d.today.map(function(id){ return by[id]; }).filter(Boolean);
+    el.innerHTML = list.length ? list.map(scA_).join('') + '<button type="button" class="ghost-btn sm" id="dashScAll">모두 보기</button>' : '';
+  }
+  function scA_(x){ return '<a class="sc-link-a" href="' + escapeHtml(scSafe_(x.url)) + '" target="_blank" rel="noopener noreferrer" data-sc="' + escapeHtml(x.id) + '" title="' + escapeHtml(x.name) + '">' + escapeHtml(x.name) + '</a>'; }
+  document.addEventListener('click', function(ev){
+    var a = ev.target.closest && ev.target.closest('a[data-sc]'); if (a){ scCount_(a.getAttribute('data-sc')); return; }
+    if (ev.target.id === 'dashScAll') showView('shortcuts');
+  });
+
+  function initShortcuts(){
+    if (!SC_.bound){
+      SC_.bound = true;
+      var find = document.getElementById('scFind');
+      find.addEventListener('input', scDraw_);
+      find.addEventListener('keydown', function(ev){ if (ev.key === 'Enter' && !ev.isComposing){ var a = document.querySelector('#scGroups a[data-sc]'); if (find.value.trim() && a) a.click(); } });
+      document.getElementById('scAddBtn').addEventListener('click', function(){ scForm_(null); });
+      document.getElementById('scEditBtn').addEventListener('click', function(){ SC_.edit = !SC_.edit; if (!SC_.edit) scFormClose_(); scDraw_(); });
+      document.getElementById('scCancelBtn').addEventListener('click', scFormClose_);
+      document.getElementById('scForm').addEventListener('submit', function(ev){ ev.preventDefault(); scSubmit_(); });
+      document.getElementById('scGroups').addEventListener('click', scAct_);
+      document.getElementById('scGroups').addEventListener('toggle', function(ev){ if (ev.target.id === 'scOld' && !find.value.trim()) SC_.oldOpen = ev.target.open; }, true);
+    }
+    if (SC_.d) scDraw_();
+    nxScLoad_().then(scDrawAll_, function(e){ if (!SC_.d) document.getElementById('scGroups').textContent = '바로가기를 불러오지 못했습니다 — ' + (e.message || e); });
+  }
+  function scDraw_(){
+    var box = document.getElementById('scGroups'); if (!box || !SC_.d) return;
+    var q = scNorm_(document.getElementById('scFind').value), ed = SC_.edit, d = SC_.d;
+    document.getElementById('scEditBtn').textContent = ed ? '고치기 끝' : '고치기';
+    var ok = function(x){ return !q || scNorm_(x.name).indexOf(q) !== -1 || scNorm_(x.url).indexOf(q) !== -1; };
+    var btn = function(x, act, label, title, on){ return '<button type="button" class="ghost-btn sm' + (on ? ' on' : '') + '" data-act="' + act + '" data-id="' + escapeHtml(x.id) + '" title="' + title + '" aria-label="' + escapeHtml(x.name) + ' ' + title + '">' + label + '</button>'; };
+    var html = d.groups.map(function(g){
+      var list = scLive_().filter(function(x){ return x.group === g && ok(x); });
+      if (!list.length) return '';
+      return '<section class="sc-group' + (ed ? ' edit' : '') + '"><h3>' + escapeHtml(g) + '</h3><div class="sc-links">' + list.map(function(x){
+        var on = d.today.indexOf(x.id) !== -1;
+        return '<div class="sc-row">' + scA_(x).replace('sc-link-a', 'sc-link') + (ed ? btn(x, 'up', '↑', '앞으로') + btn(x, 'today', '오늘', on ? '「오늘」에서 내리기' : '「오늘」에 올리기', on) + btn(x, 'edit', '고침', '이름·주소·묶음 고치기') + btn(x, 'off', '보관', '보관으로 내리기') : '') + '</div>';
+      }).join('') + '</div></section>';
+    }).join('');
+    var old = d.items.filter(function(x){ return x.off && ok(x); });
+    if (old.length) html += '<section class="sc-group edit"><details class="sc-old" id="scOld"' + (SC_.oldOpen || q ? ' open' : '') + '><summary>보관 ' + old.length + '개</summary><div class="sc-links">' +
+      old.map(function(x){ return '<div class="sc-row">' + scA_(x).replace('sc-link-a', 'sc-link') + btn(x, 'on', '되살리기', '되살리기') + '</div>'; }).join('') + '</div></details></section>';
+    box.innerHTML = html || (q ? '찾는 바로가기가 없습니다.' : '아직 바로가기가 없습니다 — 위 「추가」로 넣으세요.');
+  }
+  function scSend_(p, msg){
+    return callGas('sc_save', p).then(function(r){
+      if (!r || r.success === false || r.error) throw new Error((r && (r.message || r.error)) || '저장하지 못했습니다.');
+      scTake_(r); scDrawAll_(); if (msg) toast(msg); return true;
+    }).catch(function(e){ toast(e.message || String(e)); return false; });
+  }
+  function scAct_(ev){
+    var b = ev.target.closest('button[data-act]'); if (!b) return;
+    var id = b.getAttribute('data-id'), act = b.getAttribute('data-act'), x = SC_.d.items.filter(function(i){ return i.id === id; })[0]; if (!x) return;
+    if (act === 'edit') return scForm_(x);
+    b.disabled = true;
+    var done = function(){ b.disabled = false; };
+    if (act === 'off') return scSend_({ op: 'off', id: id }, '「' + x.name + '」을(를) 보관으로 내렸습니다.').then(done);
+    if (act === 'on') return scSend_({ op: 'on', id: id }, '「' + x.name + '」을(를) 되살렸습니다.').then(done);
+    if (act === 'up') return scSend_({ op: 'move', id: id, dir: -1 }).then(done);
+    if (act === 'today'){ var on = SC_.d.today.indexOf(id) === -1; return scSend_({ op: 'today', id: id, on: on }, on ? '「오늘」에 올렸습니다.' : '「오늘」에서 내렸습니다.').then(done); }
+  }
+  function scForm_(x){
+    if (!SC_.d) return;
+    SC_.cur = x ? x.id : '';
+    document.getElementById('scName').value = x ? x.name : '';
+    document.getElementById('scUrl').value = x ? x.url : '';
+    var sel = document.getElementById('scGroup');
+    sel.innerHTML = SC_.d.groups.map(function(g){ return '<option>' + escapeHtml(g) + '</option>'; }).join('') + '<option value="__new">새 묶음…</option>';
+    if (x) sel.value = x.group;
+    if (!SC_.d.groups.length) sel.value = '__new';
+    document.getElementById('scForm').hidden = false;
+    document.getElementById('scForm').scrollIntoView({ block: 'nearest' });
+    document.getElementById('scName').focus();
+  }
+  function scFormClose_(){ document.getElementById('scForm').hidden = true; SC_.cur = ''; }
+  function scSubmit_(){
+    var g = document.getElementById('scGroup').value, btn = document.getElementById('scSaveBtn');
+    (g === '__new' ? nxPrompt_('새 묶음 이름을 적어 주세요.', '', '새 묶음') : Promise.resolve(g)).then(function(group){
+      if (!group) return;
+      btn.disabled = true;
+      return scSend_({ op: SC_.cur ? 'edit' : 'add', id: SC_.cur, name: document.getElementById('scName').value, url: document.getElementById('scUrl').value, group: group }, '저장했습니다.')
+        .then(function(ok){ btn.disabled = false; if (ok) scFormClose_(); });
+    });
+  }
+</script>
+
       <!-- [2026-12-23 차례 8] 홈페이지 글 — 넥스에서 써서 netax.kr에 올림(서버 HomePost.js). 세무사님 원문(12-23): 「넥스시스템에서 홈페이지안에 작성하는 것으로 계획서에 반영하자」
      왼쪽 글 목록 · 오른쪽 한 편(쓰기 / 미리 보기 / 바깥에 올리기). 글 한 편 = 드라이브 콘텐츠/홈페이지 글/ md 한 장. 미리 보기·검문은 서버와 같은 코드 한 벌(HomePage.js). -->
 <style>
@@ -74897,6 +75081,7 @@ function bizAdjCalc(i) {
         <li><a href="#help-finmerge">💰 금융거래(상속)</a></li>
         <li><a href="#help-reporthub">보고서들</a></li>
         <li><a href="#help-homepost">홈페이지 글</a></li>
+        <li><a href="#help-shortcuts">바로가기</a></li>
         <li><a href="#help-taxgap">건전세정</a></li>
         <li><a href="#help-bookkeep">기장대행(진행판·거래처·급여·4대보험)</a></li>
         <li><a href="#help-bizcalc">부가세·종합소득세·법인세·종부세 계산</a></li>
@@ -75334,6 +75519,18 @@ function bizAdjCalc(i) {
         <li><b>고치거나 내리려면</b>: 글을 열어 고치고 「고친 것 올리기」, 또는 「내리기」. 내려도 글은 넥스에 남습니다. 올린 글의 주소는 바뀌지 않습니다.</li>
         <li><b>네이버 블로그·스마트플레이스·구글·카카오톡 채널·지식iN에 올리려면</b>: 「바깥에 올리기」 탭에서 곳을 고르고 「이곳에 맞게 다시 쓰기」 → 「복사」 → 그곳에 붙여 넣습니다. 올린 뒤 「올렸음」을 누르면 어디에 올렸는지 남습니다.</li>
         <li>원본 글은 드라이브 0 NETAX › 콘텐츠 › 홈페이지 글 폴더에 한 편씩 있습니다.</li>
+      </ul>
+    </section>
+
+    <section class="card" id="help-shortcuts">
+      <h3>바로가기</h3>
+      <p>홈택스·위택스·위하고처럼 늘 쓰시는 바깥 사이트를 모아 둔 화면입니다. 누르면 새 탭으로 열리고, 어느 PC·브라우저에서 들어오셔도 같은 목록입니다.</p>
+      <ul>
+        <li><b>찾으려면</b>: 맨 위 찾기 칸에 몇 글자를 적고 <b>Enter</b>를 누르면 맨 앞 것이 열립니다.</li>
+        <li><b>넣으려면</b>: 「추가」를 누르고 이름·주소·묶음을 적습니다.</li>
+        <li><b>고치려면</b>: 「고치기」를 누르면 줄마다 단추가 나옵니다 — <b>↑</b> 앞으로, <b>오늘</b> 「오늘」 맨 위 줄에 올리기·내리기, <b>고침</b> 이름·주소·묶음, <b>보관</b> 내려 두기.</li>
+        <li><b>보관한 것</b>은 지워지지 않고 맨 아래 「보관」에 있습니다. 「되살리기」를 누르면 원래 묶음으로 돌아갑니다.</li>
+        <li>넥스 대화창에 「홈택스 열어」라고 하셔도 됩니다(0원).</li>
       </ul>
     </section>
 
@@ -78482,7 +78679,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   // ============================================================
   var NXAI_VIEW_LABELS_ = { dashboard: '오늘', booking: '예약·상담', workmanage: '사건 목록', clientmanage: '고객', collections: '수금',
     casehandling: '개요', ledger: '사실(장부)', lawsearch: '법령·서식', docs: '서류', taxcalc: '계산', print: '세액인쇄', taxplan: '절세', reportwriter: '보고서',
-    'memo-text': '메모', 'memo-hand': '메모(손글씨)', reporthub: '보고서들', settings: '설정', manual: '매뉴얼', homepost: '홈페이지 글', taxgap: '건전세정', eumchat: '이음챗' };
+    'memo-text': '메모', 'memo-hand': '메모(손글씨)', reporthub: '보고서들', settings: '설정', manual: '매뉴얼', homepost: '홈페이지 글', shortcuts: '바로가기', taxgap: '건전세정', eumchat: '이음챗' };
   // 각 화면의 "그 사건으로 열기" 함수(goTo*_)를 그대로 쓴다 — 화면 버튼이 하는 것과 같은 동작.
   function nxAiOpenJobView_(view, caseId, clientId, then, taxTab){
     var side = nxAiEl_('sideAI');
@@ -79612,10 +79809,12 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     // [2026.11.15 명령 계획서 2절] 지금 메뉴 이름으로도 — 옛 이름(작업 관리·고객 관리·대시보드…)만 알아들어 "사건 목록 열어"가 넥스로 갔다
     [/사건\s*목록/, 'workmanage'], [/^고객\s*(화면|목록|창)?\s*(열어|열기|보여|띄워|가자|가\s*줘|이동|켜)/, 'clientmanage'], [/예약\s*[·.]?\s*상담|예약\s*(화면|창)/, 'booking'],
     [/오늘\s*(화면|탭|창)/, 'dashboard'], [/고객\s*열람/, 'reportwriter'], [/보고서들/, 'reporthub'], [/사실\s*\(?\s*장부|장부\s*(화면|탭|창)/, 'ledger'],
-    [/절세\s*(화면|탭|창|플랜)/, 'taxplan'], [/건전\s*세정/, 'taxgap'], [/홈\s*페이지\s*글/, 'homepost'], [/이음\s*챗|고객\s*대화/, 'eumchat'], [/법령\s*[·.]?\s*서식/, 'lawsearch'], [/사건\s*작업|개요\s*(화면|탭|창)/, 'casehandling']
+    [/절세\s*(화면|탭|창|플랜)/, 'taxplan'], [/건전\s*세정/, 'taxgap'], [/바로\s*가기/, 'shortcuts'], [/홈\s*페이지\s*글/, 'homepost'], [/이음\s*챗|고객\s*대화/, 'eumchat'], [/법령\s*[·.]?\s*서식/, 'lawsearch'], [/사건\s*작업|개요\s*(화면|탭|창)/, 'casehandling']
   ];
   var NXAI_LOCAL_OPEN_RE_ = /(열어|열기|보여|띄워|가자|가\s*줘|이동|켜\s*줘|들어가)/;
   var NXAI_LOCAL_JUDGE_RE_ = /(왜|어떻게|어떤|검토|분석|판단|의견|전략|가능(한|할|해|성)|될까|되나|맞나|맞는지|해석|비교|추천|설명|이유|위험|요약|정리해|작성해|써\s*줘|만들어|고쳐|수정해|얼마|세액은|절세|신고\s*해야)/;
+
+  var NXAI_SC_OPEN_RE_ = /(열어|열기|띄워|들어가)\s*(줘|주라|주세요|줄래|라|봐|봐라|자)?\s*[.!~]*\s*$/;
 
   function nxAiDetectLocal_(text){
     var t = String(text || '').trim();
@@ -79626,6 +79825,9 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     var judgeT = /(수금|입금)/.test(t) ? t.replace(/얼마(나|를)?/g, '') : t;
     judgeT = judgeT.replace(/설명서/g, ''); // "사용설명서 열어줘"의 '설명'은 판단 요청이 아니다
     if (NXAI_LOCAL_JUDGE_RE_.test(judgeT)) return null;
+    // [2026-12-24] 「홈택스 열어」 — 바로가기에 있는 이름이면 0원으로 새 탭(shortcuts.html nxScFind_). 이름이 꼭 같으면 먼저, 이름 일부만 맞으면 다른 뜻을 모두 본 뒤 맨 끝에
+    var scOpen = NXAI_SC_OPEN_RE_.test(t) && typeof nxScFind_ === 'function', scHit = scOpen ? nxScFind_(t, true) : [];
+    if (scHit.length) return { kind: 'shortcut', items: scHit };
     // [2026.10.14] "이 사건 처리하자" — 처리탭 도구로 단계별 점검(nxAiCaseProc_). "예약 승인 처리해줘" 같은 다른 처리 요청은 제외
     if (NXAI_CP_RE_.test(t) && !/(예약|승인|거절|수금|입금|메모|삭제|등록)/.test(t) && (/사건/.test(t) || /^\s*(이\s*건\s*)?처리\s*(하자|합시다|해\s*줘|해)\s*[.!~]*$/.test(t))) return { kind: 'caseproc' };
     if (/자동\s*계산/.test(t)){
@@ -79652,6 +79854,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     for (var i = 0; i < NXAI_LOCAL_VIEWS_.length; i++){
       if (NXAI_LOCAL_VIEWS_[i][0].test(t) && (NXAI_LOCAL_OPEN_RE_.test(t) || t.length <= 20)) return { kind: 'open', view: NXAI_LOCAL_VIEWS_[i][1] };
     }
+    if (scOpen && !/사건|서류|파일|폴더|보고서|검토서/.test(t)){ scHit = nxScFind_(t, false); if (scHit.length) return { kind: 'shortcut', items: scHit }; }
     return null;
   }
 
@@ -79740,6 +79943,13 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       return { md: '어느 사건인지 골라 주세요(' + what + ').', note: '[⚡바로 처리] 사건 후보 ' + found.list.length + '건 — 선택 대기',
         choices: found.list.slice(0, 8).map(function(c){ return { label: (c.사건명 || c.고객명) + (nxCaseClosed_(c) ? ' (' + c.상태 + ')' : ''), run: function(){ return onOne(c); } }; }) };
     };
+    if (intent.kind === 'shortcut'){
+      var scBtn = function(x){ return { label: x.name + ' 열기', run: function(){ return { md: '**' + x.name + '** — ' + (nxScOpen_(x) ? '새 탭으로 열었습니다.' : '새 탭이 막혀 있습니다. 브라우저에서 이 사이트의 팝업을 허용하면 열립니다.'), note: '[⚡바로 처리] ' + x.name + ' 열기' }; } }; };
+      if (intent.items.length > 1) return Promise.resolve({ md: '어느 것을 열까요?', say: '어느 것을 열까요?', note: '[⚡바로 처리] 바로가기 후보 ' + intent.items.length + '개', choices: intent.items.slice(0, 8).map(scBtn) });
+      var scOne = intent.items[0];
+      if (nxScOpen_(scOne)) return Promise.resolve({ md: '**' + scOne.name + '** — 새 탭으로 열었습니다.', say: scOne.name + ' 열었습니다.', note: '[⚡바로 처리] ' + scOne.name + ' 열기' });
+      return Promise.resolve({ md: '**' + scOne.name + '** — 아래 단추를 누르면 열립니다.', say: '화면의 단추를 누르면 열립니다.', note: '[⚡바로 처리] ' + scOne.name + ' 열기 단추', choices: [scBtn(scOne)] });
+    }
     if (intent.kind === 'open'){
       var needsCase = ['casehandling', 'ledger', 'lawsearch', 'docs', 'taxcalc', 'print', 'reportwriter', 'workmanage'].indexOf(intent.view) !== -1;
       if (!needsCase){ nxAiOpenJobView_(intent.view); return Promise.resolve({ md: VIEW_LABEL(intent.view) + ' 화면을 열었습니다.', note: '[⚡바로 처리] ' + VIEW_LABEL(intent.view) + ' 화면 열기' }); }
@@ -87687,6 +87897,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     docs: '서류', taxcalc: '계산', print: '세액인쇄', taxplan: '절세', reportwriter: '보고서',
     'memo-text': '메모', 'memo-hand': '메모(손글씨)', reporthub: '보고서들', settings: '설정', manual: '매뉴얼',
     homepost: '홈페이지 글', // [2026-12-23]
+    shortcuts: '바로가기',
     taxgap: '건전세정', // [2026.11.12] 요청 R2611040743
     bookkeep: '기장대행', 'bookkeep-board': '기장대행 진행판', 'bookkeep-pay': '기장대행 급여·4대보험', // [2026-12-08] 메뉴 묶음 「기장대행」(진행판·거래처·급여·4대보험)
     bizcalc: '세액계산', // [2026-12-03 B 부가세] 부가가치세 일반·간이
@@ -88154,6 +88365,8 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       if (name === 'reportwriter' && typeof initReportWriter === 'function') initReportWriter();
       if (name === 'settings' && typeof initSettings === 'function') initSettings();
       if (name === 'homepost' && typeof initHomePost === 'function') initHomePost(); // [2026-12-23] 홈페이지 글(homepost.html)
+      if (typeof nxScWarm_ === 'function') nxScWarm_(); // 어느 화면으로 들어오셔도 「홈택스 열어」가 되게 목록을 한 번 받아 둔다(로그인 뒤에만)
+      if (name === 'shortcuts' && typeof initShortcuts === 'function') initShortcuts(); // [2026-12-24] 바로가기(shortcuts.html)
       if (name === 'taxgap' && typeof initTaxGap === 'function') initTaxGap(); // [2026.11.12] 🧾 건전세정(taxgap.html)
       if (name === 'bizcalc' && typeof initBizcalc === 'function') initBizcalc(); // [2026-12-03 B 부가세] 부가세·종소·법인·종부·원천·연말 계산기(bizcalc.html)
       if (name === 'bookkeep' && typeof initBookkeep === 'function') initBookkeep(); // [2026-12-03] 기장대행 › 거래처(bookkeep.html)
@@ -89357,6 +89570,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     docs: 'help-docs', taxcalc: 'help-taxcalc', taxplan: 'help-taxplan', reportwriter: 'help-reportwriter',
     'memo-text': 'help-memo-text', 'memo-hand': 'help-memo-text', settings: 'help-settings', reporthub: 'help-reporthub', ai: 'help-aisidebar', manual: 'help-toc',
     homepost: 'help-homepost', // [2026-12-23]
+    shortcuts: 'help-shortcuts',
     taxgap: 'help-taxgap', // [2026.11.27] 건전세정 화면 ❓가 갈 곳이 없던 것
     bookkeep: 'help-bookkeep', // [2026-12-03]
     bizcalc: 'help-bizcalc', // [2026-12-03 B 부가세]

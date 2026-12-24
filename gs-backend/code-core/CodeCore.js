@@ -1971,6 +1971,8 @@ function dispatchClientAction0_(body) {
   // [2026-12-23 차례 8] 홈페이지 글(HomePost.js) — 이름을 목록으로 적어 배포 직후 점검이 셀 수 있게(앞글자 규칙으로 받으면 「서버에 없음」으로 헛경고, @1640)
   const HPOST_ACTIONS_ = ['hpost_list', 'hpost_get', 'hpost_save', 'hpost_check', 'hpost_publish', 'hpost_unpublish', 'hpost_live', 'hpost_out_save', 'hpost_out_write', 'hpost_out_mark', 'hpost_key'];
   if (HPOST_ACTIONS_.indexOf(body.action) !== -1) return jsonResponse(hpost_(body));
+  // [2026-12-24] 바로가기(Shortcuts.js)
+  if (body.action === 'sc_list' || body.action === 'sc_save' || body.action === 'sc_use') return jsonResponse(sc_(body));
   // [2026.11.12] 건전세정 사례 모음(TaxGap.js) — 요청 R2611040743, 계획서 "모두 권장대로"
   if (body.action === 'tax_gap_list') return jsonResponse(taxGapList_());
   if (body.action === 'tax_gap_read') return jsonResponse(taxGapRead_(body));

@@ -1829,6 +1829,7 @@
     docs: '서류', taxcalc: '계산', print: '세액인쇄', taxplan: '절세', reportwriter: '보고서',
     'memo-text': '메모', 'memo-hand': '메모(손글씨)', reporthub: '보고서들', settings: '설정', manual: '매뉴얼',
     homepost: '홈페이지 글', // [2026-12-23]
+    shortcuts: '바로가기',
     taxgap: '건전세정', // [2026.11.12] 요청 R2611040743
     bookkeep: '기장대행', 'bookkeep-board': '기장대행 진행판', 'bookkeep-pay': '기장대행 급여·4대보험', // [2026-12-08] 메뉴 묶음 「기장대행」(진행판·거래처·급여·4대보험)
     bizcalc: '세액계산', // [2026-12-03 B 부가세] 부가가치세 일반·간이
@@ -2296,6 +2297,8 @@
       if (name === 'reportwriter' && typeof initReportWriter === 'function') initReportWriter();
       if (name === 'settings' && typeof initSettings === 'function') initSettings();
       if (name === 'homepost' && typeof initHomePost === 'function') initHomePost(); // [2026-12-23] 홈페이지 글(homepost.html)
+      if (typeof nxScWarm_ === 'function') nxScWarm_(); // 어느 화면으로 들어오셔도 「홈택스 열어」가 되게 목록을 한 번 받아 둔다(로그인 뒤에만)
+      if (name === 'shortcuts' && typeof initShortcuts === 'function') initShortcuts(); // [2026-12-24] 바로가기(shortcuts.html)
       if (name === 'taxgap' && typeof initTaxGap === 'function') initTaxGap(); // [2026.11.12] 🧾 건전세정(taxgap.html)
       if (name === 'bizcalc' && typeof initBizcalc === 'function') initBizcalc(); // [2026-12-03 B 부가세] 부가세·종소·법인·종부·원천·연말 계산기(bizcalc.html)
       if (name === 'bookkeep' && typeof initBookkeep === 'function') initBookkeep(); // [2026-12-03] 기장대행 › 거래처(bookkeep.html)
@@ -3499,6 +3502,7 @@
     docs: 'help-docs', taxcalc: 'help-taxcalc', taxplan: 'help-taxplan', reportwriter: 'help-reportwriter',
     'memo-text': 'help-memo-text', 'memo-hand': 'help-memo-text', settings: 'help-settings', reporthub: 'help-reporthub', ai: 'help-aisidebar', manual: 'help-toc',
     homepost: 'help-homepost', // [2026-12-23]
+    shortcuts: 'help-shortcuts',
     taxgap: 'help-taxgap', // [2026.11.27] 건전세정 화면 ❓가 갈 곳이 없던 것
     bookkeep: 'help-bookkeep', // [2026-12-03]
     bizcalc: 'help-bizcalc', // [2026-12-03 B 부가세]

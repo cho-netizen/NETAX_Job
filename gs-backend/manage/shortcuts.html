@@ -1,0 +1,180 @@
+<!-- [2026-12-24] 🔗 바로가기 — 늘 쓰시는 바깥 사이트를 한 곳에서 새 탭으로 연다(세무사님 "자 그러면 넥스로 옮기는 것으로 하고" → "권커푸배")
+     목록은 서버 Shortcuts.js(드라이브 _바로가기.json). 같은 목록을 「오늘」 맨 위 한 줄(dashSc)과 넥스 대화창 「홈택스 열어」(aichat.html)가 함께 쓴다. -->
+<style>
+  .sc-bar{ display:flex; gap:6px; align-items:center; flex-wrap:wrap; padding:10px 14px 0; }
+  .sc-bar input{ flex:1 1 180px; max-width:320px; min-width:0; font:inherit; font-size:13px; padding:6px 10px; border:1px solid var(--line); border-radius:6px; background:var(--panel); color:inherit; }
+  .sc-groups{ columns:3 300px; column-gap:12px; padding:10px 14px 90px; }
+  .sc-group{ break-inside:avoid; margin:0 0 12px; border:1px solid var(--line); border-radius:8px; background:var(--panel); padding:8px 8px 6px; }
+  .sc-group h3{ margin:0 4px 4px; font-size:13px; color:var(--sub); font-weight:600; }
+  .sc-links{ display:grid; grid-template-columns:repeat(auto-fill, minmax(128px, 1fr)); gap:2px; }
+  .sc-group.edit .sc-links{ grid-template-columns:1fr; }
+  .sc-row{ display:flex; align-items:center; gap:4px; min-width:0; }
+  .sc-link{ flex:1 1 auto; min-width:0; display:block; padding:7px 8px; border-radius:6px; font-size:13.5px; color:inherit; text-decoration:none; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .sc-link:hover, .sc-link:focus-visible{ background:rgba(31,111,235,0.10); }
+  .sc-row .ghost-btn{ flex:0 0 auto; }
+  .sc-row .ghost-btn.on{ background:#b08a2a; border-color:#b08a2a; color:#fff; font-weight:700; }
+  .sc-form{ margin:10px 14px 0; padding:10px; border:1px solid var(--line); border-radius:8px; background:var(--panel); display:flex; gap:8px; flex-wrap:wrap; align-items:flex-end; }
+  .sc-form label{ display:flex; flex-direction:column; gap:3px; font-size:12px; color:var(--sub); flex:1 1 170px; min-width:0; }
+  .sc-form input, .sc-form select{ font:inherit; font-size:13px; padding:6px 8px; border:1px solid var(--line); border-radius:6px; background:var(--panel); color:inherit; width:100%; box-sizing:border-box; }
+  .sc-form[hidden]{ display:none; }
+  .sc-old summary{ cursor:pointer; font-size:13px; color:var(--sub); padding:2px 4px; }
+  #dashSc{ column-span:all; display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:0 0 10px; }
+  #dashSc:empty{ display:none; }
+  #dashSc a{ font-size:13px; padding:5px 11px; border:1px solid var(--line); border-radius:999px; background:var(--panel); color:inherit; text-decoration:none; white-space:nowrap; }
+  #dashSc a:hover{ border-color:#b08a2a; }
+  #dashSc button{ font-size:12px; }
+</style>
+<div class="view" id="view-shortcuts">
+  <div class="view-head"><h2>바로가기</h2></div>
+  <div class="sc-bar">
+    <input type="search" id="scFind" placeholder="찾기 — Enter로 바로 열기" aria-label="바로가기 찾기" autocomplete="off">
+    <button type="button" class="save-btn sm" id="scAddBtn">추가</button>
+    <button type="button" class="ghost-btn sm" id="scEditBtn">고치기</button>
+  </div>
+  <form class="sc-form" id="scForm" hidden>
+    <label>이름<input type="text" id="scName" maxlength="60" autocomplete="off"></label>
+    <label style="flex-basis:260px;">주소<input type="text" id="scUrl" inputmode="url" placeholder="https://" autocomplete="off"></label>
+    <label>묶음<select id="scGroup"></select></label>
+    <button type="submit" class="save-btn sm" id="scSaveBtn">저장</button>
+    <button type="button" class="ghost-btn sm" id="scCancelBtn">닫기</button>
+  </form>
+  <div class="sc-groups" id="scGroups"><span class="spinner">불러오는 중…</span></div>
+</div>
+<script>
+  // 서버는 로그인 뒤에만 — initShortcuts는 showView, nxScLoad_는 initDashboard·대화창 말씀에서만 불린다
+  var SC_ = { d: null, edit: false, cur: '', bound: false, oldOpen: false };
+  function scNorm_(s){ return String(s || '').replace(/[\s·.()\[\]:]/g, '').toLowerCase(); }
+  function scSafe_(u){ return /^https?:\/\//i.test(String(u || '')) ? String(u) : ''; }
+  function scLive_(){ return SC_.d ? SC_.d.items.filter(function(x){ return !x.off; }) : []; }
+  function scTake_(r){ if (r && r.success !== false && Array.isArray(r.items)){ var use = r.use || (SC_.d && SC_.d.use) || {}; SC_.d = r; SC_.d.use = use; return true; } return false; }
+  window.nxScLoad_ = function(){
+    return nxSwr_('sc_list', {}, function(r){ if (scTake_(r)) scDrawAll_(); }).then(function(r){
+      if (!scTake_(r)) throw new Error((r && (r.message || r.error)) || '바로가기 목록을 받지 못했습니다.');
+      scFlush_(); return SC_.d;
+    });
+  };
+  window.nxScWarm_ = function(){
+    var tok = null; try { tok = sessionStorage.getItem('nxManageSessionToken'); } catch (e) {}
+    if (!tok || SC_.d || SC_.warm) return; SC_.warm = true;
+    nxScLoad_().then(scDrawAll_, function(){ SC_.warm = false; });
+  };
+  function scDrawAll_(){ scDrawDash_(); if (SC_.bound) scDraw_(); }
+
+  // 누른 횟수 — 이 기기에 모았다가 날이 바뀐 뒤 목록을 받을 때 한 번에 보낸다(번호와 횟수만, 이름·주소 없음)
+  function scCount_(id){
+    try { var c = JSON.parse(localStorage.getItem('nxScCount') || 'null') || { day: nxScDay_(), n: {} }; c.n[id] = (c.n[id] || 0) + 1; localStorage.setItem('nxScCount', JSON.stringify(c)); } catch (e) {}
+  }
+  function nxScDay_(){ return new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10); }
+  function scFlush_(){
+    var c = null; try { c = JSON.parse(localStorage.getItem('nxScCount') || 'null'); } catch (e) {}
+    if (!c || !c.n || c.day === nxScDay_()) return;
+    try { localStorage.removeItem('nxScCount'); } catch (e) { return; }
+    callGas('sc_use', { counts: c.n, _bg: true }).catch(function(){});
+  }
+  // 여는 길 한 곳 — 막히면 false(대화창은 단추를 내민다)
+  window.nxScOpen_ = function(x){
+    var u = x && scSafe_(x.url); if (!u) return false;
+    var w = null; try { w = window.open(u, '_blank'); } catch (e) {}
+    if (!w) return false;
+    try { w.opener = null; } catch (e) {}
+    scCount_(x.id); return true;
+  };
+  // 말씀에서 찾기 — 「홈택스 열어」. exact면 이름이 꼭 같을 때만(괄호 앞·괄호 안 이름도), 아니면 이름에 든 것까지
+  window.nxScFind_ = function(text, exact){
+    var q = String(text || '').replace(/^\s*넥스\s*(야|아)?[\s,.]*/, '').replace(/(을|를)?\s*(사이트|홈페이지로|화면|페이지|창)?\s*(을|를|좀|도)?\s*(열어|열기|보여|띄워|켜|들어가)\s*(줘|주라|주세요|줄래|라|봐|봐라|자)?\s*[.!~]*\s*$/, '');
+    q = scNorm_(q); if (q.length < 2) return [];
+    var live = scLive_(), hit = live.filter(function(x){
+      return scNorm_(x.name) === q || String(x.name).split(/[()]/).some(function(p){ return scNorm_(p) === q; });
+    });
+    if (hit.length || exact) return hit;
+    return live.filter(function(x){ return scNorm_(x.name).indexOf(q) !== -1; });
+  };
+
+  function scDrawDash_(){
+    var el = document.getElementById('dashSc'); if (!el || !SC_.d) return;
+    var by = {}; scLive_().forEach(function(x){ by[x.id] = x; });
+    var list = SC_.d.today.map(function(id){ return by[id]; }).filter(Boolean);
+    el.innerHTML = list.length ? list.map(scA_).join('') + '<button type="button" class="ghost-btn sm" id="dashScAll">모두 보기</button>' : '';
+  }
+  function scA_(x){ return '<a class="sc-link-a" href="' + escapeHtml(scSafe_(x.url)) + '" target="_blank" rel="noopener noreferrer" data-sc="' + escapeHtml(x.id) + '" title="' + escapeHtml(x.name) + '">' + escapeHtml(x.name) + '</a>'; }
+  document.addEventListener('click', function(ev){
+    var a = ev.target.closest && ev.target.closest('a[data-sc]'); if (a){ scCount_(a.getAttribute('data-sc')); return; }
+    if (ev.target.id === 'dashScAll') showView('shortcuts');
+  });
+
+  function initShortcuts(){
+    if (!SC_.bound){
+      SC_.bound = true;
+      var find = document.getElementById('scFind');
+      find.addEventListener('input', scDraw_);
+      find.addEventListener('keydown', function(ev){ if (ev.key === 'Enter' && !ev.isComposing){ var a = document.querySelector('#scGroups a[data-sc]'); if (find.value.trim() && a) a.click(); } });
+      document.getElementById('scAddBtn').addEventListener('click', function(){ scForm_(null); });
+      document.getElementById('scEditBtn').addEventListener('click', function(){ SC_.edit = !SC_.edit; if (!SC_.edit) scFormClose_(); scDraw_(); });
+      document.getElementById('scCancelBtn').addEventListener('click', scFormClose_);
+      document.getElementById('scForm').addEventListener('submit', function(ev){ ev.preventDefault(); scSubmit_(); });
+      document.getElementById('scGroups').addEventListener('click', scAct_);
+      document.getElementById('scGroups').addEventListener('toggle', function(ev){ if (ev.target.id === 'scOld' && !find.value.trim()) SC_.oldOpen = ev.target.open; }, true);
+    }
+    if (SC_.d) scDraw_();
+    nxScLoad_().then(scDrawAll_, function(e){ if (!SC_.d) document.getElementById('scGroups').textContent = '바로가기를 불러오지 못했습니다 — ' + (e.message || e); });
+  }
+  function scDraw_(){
+    var box = document.getElementById('scGroups'); if (!box || !SC_.d) return;
+    var q = scNorm_(document.getElementById('scFind').value), ed = SC_.edit, d = SC_.d;
+    document.getElementById('scEditBtn').textContent = ed ? '고치기 끝' : '고치기';
+    var ok = function(x){ return !q || scNorm_(x.name).indexOf(q) !== -1 || scNorm_(x.url).indexOf(q) !== -1; };
+    var btn = function(x, act, label, title, on){ return '<button type="button" class="ghost-btn sm' + (on ? ' on' : '') + '" data-act="' + act + '" data-id="' + escapeHtml(x.id) + '" title="' + title + '" aria-label="' + escapeHtml(x.name) + ' ' + title + '">' + label + '</button>'; };
+    var html = d.groups.map(function(g){
+      var list = scLive_().filter(function(x){ return x.group === g && ok(x); });
+      if (!list.length) return '';
+      return '<section class="sc-group' + (ed ? ' edit' : '') + '"><h3>' + escapeHtml(g) + '</h3><div class="sc-links">' + list.map(function(x){
+        var on = d.today.indexOf(x.id) !== -1;
+        return '<div class="sc-row">' + scA_(x).replace('sc-link-a', 'sc-link') + (ed ? btn(x, 'up', '↑', '앞으로') + btn(x, 'today', '오늘', on ? '「오늘」에서 내리기' : '「오늘」에 올리기', on) + btn(x, 'edit', '고침', '이름·주소·묶음 고치기') + btn(x, 'off', '보관', '보관으로 내리기') : '') + '</div>';
+      }).join('') + '</div></section>';
+    }).join('');
+    var old = d.items.filter(function(x){ return x.off && ok(x); });
+    if (old.length) html += '<section class="sc-group edit"><details class="sc-old" id="scOld"' + (SC_.oldOpen || q ? ' open' : '') + '><summary>보관 ' + old.length + '개</summary><div class="sc-links">' +
+      old.map(function(x){ return '<div class="sc-row">' + scA_(x).replace('sc-link-a', 'sc-link') + btn(x, 'on', '되살리기', '되살리기') + '</div>'; }).join('') + '</div></details></section>';
+    box.innerHTML = html || (q ? '찾는 바로가기가 없습니다.' : '아직 바로가기가 없습니다 — 위 「추가」로 넣으세요.');
+  }
+  function scSend_(p, msg){
+    return callGas('sc_save', p).then(function(r){
+      if (!r || r.success === false || r.error) throw new Error((r && (r.message || r.error)) || '저장하지 못했습니다.');
+      scTake_(r); scDrawAll_(); if (msg) toast(msg); return true;
+    }).catch(function(e){ toast(e.message || String(e)); return false; });
+  }
+  function scAct_(ev){
+    var b = ev.target.closest('button[data-act]'); if (!b) return;
+    var id = b.getAttribute('data-id'), act = b.getAttribute('data-act'), x = SC_.d.items.filter(function(i){ return i.id === id; })[0]; if (!x) return;
+    if (act === 'edit') return scForm_(x);
+    b.disabled = true;
+    var done = function(){ b.disabled = false; };
+    if (act === 'off') return scSend_({ op: 'off', id: id }, '「' + x.name + '」을(를) 보관으로 내렸습니다.').then(done);
+    if (act === 'on') return scSend_({ op: 'on', id: id }, '「' + x.name + '」을(를) 되살렸습니다.').then(done);
+    if (act === 'up') return scSend_({ op: 'move', id: id, dir: -1 }).then(done);
+    if (act === 'today'){ var on = SC_.d.today.indexOf(id) === -1; return scSend_({ op: 'today', id: id, on: on }, on ? '「오늘」에 올렸습니다.' : '「오늘」에서 내렸습니다.').then(done); }
+  }
+  function scForm_(x){
+    if (!SC_.d) return;
+    SC_.cur = x ? x.id : '';
+    document.getElementById('scName').value = x ? x.name : '';
+    document.getElementById('scUrl').value = x ? x.url : '';
+    var sel = document.getElementById('scGroup');
+    sel.innerHTML = SC_.d.groups.map(function(g){ return '<option>' + escapeHtml(g) + '</option>'; }).join('') + '<option value="__new">새 묶음…</option>';
+    if (x) sel.value = x.group;
+    if (!SC_.d.groups.length) sel.value = '__new';
+    document.getElementById('scForm').hidden = false;
+    document.getElementById('scForm').scrollIntoView({ block: 'nearest' });
+    document.getElementById('scName').focus();
+  }
+  function scFormClose_(){ document.getElementById('scForm').hidden = true; SC_.cur = ''; }
+  function scSubmit_(){
+    var g = document.getElementById('scGroup').value, btn = document.getElementById('scSaveBtn');
+    (g === '__new' ? nxPrompt_('새 묶음 이름을 적어 주세요.', '', '새 묶음') : Promise.resolve(g)).then(function(group){
+      if (!group) return;
+      btn.disabled = true;
+      return scSend_({ op: SC_.cur ? 'edit' : 'add', id: SC_.cur, name: document.getElementById('scName').value, url: document.getElementById('scUrl').value, group: group }, '저장했습니다.')
+        .then(function(ok){ btn.disabled = false; if (ok) scFormClose_(); });
+    });
+  }
+</script>
