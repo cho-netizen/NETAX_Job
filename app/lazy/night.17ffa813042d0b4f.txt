@@ -4455,6 +4455,14 @@ function commSeamList_() {
       if (!r.있음) return '아는 예규(서면-2026-부동산-3829)를 찾지 못함 — 그 누리집 찾기 길이 바뀌었을 수 있음';
       return '';
     } },
+    // [2026.12.17 양코 흡수] 관할 세무서 저절로 — 주소 → TaxOffice.js 표 → 화면 단추·주소 고르기·국세 신고서 본체 세무서 칸
+    { 길: '납세지 주소 → 관할 세무서·세무서코드(TaxOffice.js, 국세청 세무서 찾기 관할구역) → 계산기 「관할세무서」 단추·주소 고를 때 저절로·국세 신고서 본체 「○○세무서장」 칸', fn: function () {
+      if (typeof taxOfficeFromAddress_ !== 'function') return '관할 세무서 표(TaxOffice.js)가 이 판에 없음';
+      var a = taxOfficeFromAddress_('서울특별시 강남구 테헤란로 152 (역삼동)'), b = taxOfficeFromAddress_({ siNm: '경기도', sggNm: '화성시 효행구', emdNm: '봉담읍' });
+      if (!a.ok || a.세무서코드 !== '220') return '역삼동 주소가 역삼세무서(220)로 안 나옴: ' + JSON.stringify(a).slice(0, 120);
+      if (!b.ok || b.세무서 !== '화성세무서') return '화성시 효행구 봉담읍이 화성세무서로 안 나옴';
+      return '';
+    } },
     // [2026.10.30 복합 자문 — 세무사님 "권하는 안대로"] 새 사건 개요 → 의뢰서·넥스 요약 / 문의 장부·함께 보는 세목 → 세무사님 「사실(장부)」 화면 「자문」 탭·넥스 두 입구 / 보고서 저장 → 넥스에게만 문의 답 현황
     { 길: '새 복합 자문 사건 → 복합 자문 의뢰서 · 새 사건 개요 → 넥스 장부 요약 · 문의 칸·함께 보는 세목(세무사님 「사실(장부)」 화면 「자문」 탭 = 넥스 do=advice·do=taxes) → 세목별 장부 계산 → 보고서 저장 때 넥스에게 문의 답 현황', fn: function () {
       if (typeof work_intakeTaxCount_ !== 'function' || String(typeof work_createCase0_ === 'function' ? work_createCase0_ : '').indexOf("['복합자문']") === -1) return '새 복합 자문 사건에 복합 자문 의뢰서(의뢰서_복합자문)가 골라지지 않음';

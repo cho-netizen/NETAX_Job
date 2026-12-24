@@ -144,9 +144,16 @@ function txrMake_(c, form, opts) {
   var t = nxfTemplate_(form); if (t.error) return t;
   var out = txrNF_().mappers[def.map](rr.run.ctx);
   var md = txrFill_(nxfPrefillOld_(t.md, c), def, out, pk.entry.id);
+  // [2026.12.17 양코 흡수] 관할 세무서 — 납세지 주소로 저절로(증여 = 수증자 주소지 상증법 §6②, 상속 = 피상속인 주소지 §6①, 양도 = 양도인 주소지 소득세법 §6①). 못 정하면 ⚠ 그대로
+  var tok = { '증여10호': '서명~관할 세무서 이름("세무서장" 앞)', '상속9호': '세무서장', '양도84호': '세무서' }[def.map];
+  var cx = rr.run.ctx || {}, adr = def.map === '증여10호' ? (cx.donee || {}).address : def.map === '상속9호' ? (cx.deceased || {}).address : (cx.seller || {}).address;
+  var toR = null;
+  if (tok && adr && typeof taxOfficeFromAddress_ === 'function') { try { toR = taxOfficeFromAddress_(adr); } catch (e) { toR = null; } }
+  if (toR && toR.ok) md = md.split('⚠[확인필요: ' + tok + ']').join(toR.세무서);
   var r = rr.run.r || {}, warn = [];
   var pay = Number(r.납부세액 != null ? r.납부세액 : r.납부세액_합계);
   if (pk.entry.최종세액 != null && isFinite(pay) && Math.abs(pay - Number(pk.entry.최종세액)) > 0) warn.push('저장할 때 세액 ' + pk.entry.최종세액 + '원과 지금 엔진으로 다시 셈한 ' + pay + '원이 다릅니다 — 계산을 다시 저장해 맞춘 뒤 만드세요(신고서는 지금 엔진 값).');
+  if (toR && !toR.ok) warn.push('관할 세무서를 납세지 주소로 정하지 못함 — ' + (toR.까닭 || '') + (toR.후보 ? ' (후보: ' + toR.후보.join(', ') + ')' : ''));
   (out.checks || []).forEach(function (k) { if (!k.맞음) warn.push('서식 산식 검산 틀림: ' + k.식 + ' (서식 ' + k.서식값 + ' / 계산 ' + k.계산값 + ')'); });
   (out.notes || []).forEach(function (n) { if (/^⚠/.test(String(n))) warn.push(String(n)); });
   return { md: md, calcId: pk.entry.id, 신고인: rr.run.who, 남은칸: nxfLeft_(md), 비운칸: (out.missing || []).map(function (m) { return m.칸 + (m.이유 ? '(' + m.이유 + ')' : ''); }), 알림: warn, template: t.md,

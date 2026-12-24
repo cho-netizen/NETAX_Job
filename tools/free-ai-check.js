@@ -68,6 +68,14 @@ mk.n = 0;
   t('증여: 채무 확인 칸이 물음에 있고 계산기가 따름', /isDebtObjectivelyProven=/.test(P('calculate_gift_tax')) && G(true) === 250000000 && G(false) === 450000000, [G(true), G(false)]);
   const j = c.freeAi_joText_('법인세법 시행령', { 조: '111', 내용: '계산한 금액\n〔산식 그림 img161832761〕' }); t('법령 글의 그림 번호가 휴대전화로 안 걸림', c.aiFreeGate_(j, { mode: 'guide', law: j }).ok, j);
   t('법령 글이라도 진짜 번호 모양은 막음', !c.aiFreeGate_('물음\n\n문의 010-0000-1234', { mode: 'guide', law: '문의 010-0000-1234' }).ok); }
+{ // 조문 뒤 항 번호가 붙어 다른 조문이 되지 않는지, 과세표준만 잘못 옮긴 답은 버리는지(2026-12-24 헛결과 둘)
+  const c = mk(), M = (s) => c.sysAuditMaskClient_(s).text;
+  t('항 번호가 조문 번호에 안 붙음', M('국세기본법 §5①은') === '국세기본법 §5(1)은' && M('종부세법 §9②⑥⑧') === '종부세법 §9(2)(6)(8)' && M('제59조의4①') === '제59조의4(1)' && M('① 결혼') === '1 결혼', [M('국세기본법 §5①은'), M('종부세법 §9②⑥⑧'), M('제59조의4①'), M('① 결혼')]);
+  t('동그라미로 적은 휴대전화는 그대로 가림', !/①/.test(M('연락 010-①②③④-⑤⑥⑦⑧')) && /가림/.test(M('연락 010-①②③④-⑤⑥⑦⑧')), M('연락 010-①②③④-⑤⑥⑦⑧'));
+  const T = 'calculate_transfer_tax', I = { assetType: 'presale_right', acquisitionDate: '2024-08-01', transferDate: '2026-01-15', transferPrice: 20000000000, acquisitionPrice: 12000000000, necessaryExpenses: 500000000 };
+  const st = { found: [], files: {}, jobs: {}, log: [] };
+  const r = c.freeNight_judge_(st, { kind: 'case', tool: T, name: '양도소득세' }, JSON.stringify([{ 도구: T, 입력: I, 답: { 과세표준: 749750000, 산출세액: 4498500000 } }, { 도구: T, 입력: I, 답: { 과세표준: 749750000, 산출세액: 449850000 } }]));
+  t('과세표준만 잘못 옮긴 답은 버리고, 세액까지 다르면 남김', st.found.length === 1, r); }
 { // 고정 물음 글이 가림 검사에 스스로 걸리지 않는지(걸리면 밤일이 조용히 안 돈다)
   const c = mk(), bad = []; for (const T of vm.runInContext('Object.keys(FREE_TOOLS_)', c)) for (let n = 0; n < 15; n++) { const g = c.aiFreeGate_(c.freeNight_casePrompt_(T, n, '2026'), { mode: 'issue' }); if (!g.ok) bad.push(g.words); }
   const d = c.aiFreeGate_(c.freeNight_doc_().prompt, { mode: 'issue' }); if (!d.ok) bad.push(d.words); t('고정 물음 글 46가지가 검사를 지남', !bad.length, bad); }

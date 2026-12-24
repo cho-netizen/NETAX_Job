@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-24 08:42 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-24 08:54 UTC) -->
   <base target="_top">
   <!-- [2026-12-24] 공용 PC — 세무사님 「언제어디서든 항상 같은 환경」·전자책상 검토서에서 찾은 흠(남의 PC에서 넥스를 쓰고 창만 닫으면
      고객 이름·사건 내용 사본이 그 브라우저에 남음) → 「권커푸배」.
@@ -24811,6 +24811,82 @@ function nxMdOpenWindow(title, src, opts){
     };
   })();
 
+  // [2026.12.17 양코 흡수 — 상속 재산분할·지분검증] 양도코리아 상속세 「재산분할」은 재산마다 상속인 지분(분수)을 넣어
+  //  상속인별 받은 재산을 셈하고, 재산마다 나눈 합계가 그 재산가액과 원 단위로 같은지(「지분검증」 — 다르면 「불일치(n원)」)를 본다.
+  //  넥스는 이 결과를 상속인별 실제 상속재산가액(§3의2① 안분·§19 배우자 실제상속액의 바탕)으로 쓴다.
+  //  p.assets: [{ name, value, shares: [{ heir, num, den } | { heir, ratio } | { heir, amount }] }]
+  //  끝수: 분수·비율 몫은 원 미만 버림(양코와 같이 합계가 모자라면 「불일치」로 보임). p.remainderTo === 'largest'면
+  //  그 재산에서 몫이 가장 큰 상속인에게 모자란 원을 붙여 맞춘다(넥스 기본은 보이기만 — 누구에게 붙일지는 분할협의서 몫).
+  window.inheritanceAssetSplitJS = function (p) {
+    p = p || {};
+    const assets = Array.isArray(p.assets) ? p.assets : [];
+    if (!assets.length) return { error: '나눌 상속재산(assets)이 없습니다.' };
+    const heirOrder = [];
+    const heirMap = {};
+    const addHeir = function (n) { n = String(n || '').trim(); if (!n) return null; if (!heirMap[n]) { heirMap[n] = { 성명: n, 받은재산합계: 0, 재산별: [] }; heirOrder.push(n); } return heirMap[n]; };
+    (Array.isArray(p.heirs) ? p.heirs : []).forEach(function (h) { addHeir(h && (h.name || h.성명 || h)); });
+    const rows = [];
+    let allOk = true;
+    const notes = [];
+    assets.forEach(function (a, ai) {
+      const value = Math.round(Number(a && (a.value != null ? a.value : a.가액)) || 0);
+      const nm = (a && (a.name || a.재산)) || ('재산' + (ai + 1));
+      const shares = Array.isArray(a && a.shares) ? a.shares : [];
+      let fracSum = 0, fracKnown = true;
+      const parts = shares.map(function (s) {
+        const heir = addHeir(s && (s.heir || s.name || s.성명));
+        let amt = 0, frac = null;
+        if (s && s.amount != null && s.amount !== '') { amt = Math.round(Number(s.amount) || 0); frac = value ? amt / value : 0; }
+        else if (s && s.num != null && s.den != null && Number(s.den) > 0) { frac = Number(s.num) / Number(s.den); amt = Math.floor(value * Number(s.num) / Number(s.den) + 1e-7); }
+        else if (s && s.ratio != null) { frac = Number(s.ratio) || 0; amt = Math.floor(value * frac + 1e-7); }
+        else fracKnown = false;
+        if (frac != null) fracSum += frac;
+        return { heir: heir, amt: amt, label: s && s.num != null && s.den != null ? (s.num + '/' + s.den) : (s && s.ratio != null ? String(s.ratio) : (s && s.amount != null ? '금액' : '')) };
+      }).filter(function (x) { return x.heir; });
+      let sum = parts.reduce(function (t, x) { return t + x.amt; }, 0);
+      let diff = value - sum;
+      let fixedTo = null;
+      if (diff !== 0 && p.remainderTo === 'largest' && parts.length && Math.abs(diff) <= parts.length) {
+        let big = 0; parts.forEach(function (x, i) { if (x.amt > parts[big].amt) big = i; });
+        parts[big].amt += diff; fixedTo = parts[big].heir.성명; sum += diff; diff = 0;
+      }
+      parts.forEach(function (x) { x.heir.받은재산합계 += x.amt; x.heir.재산별.push({ 재산: nm, 지분: x.label, 금액: x.amt }); });
+      const fracOk = !fracKnown || Math.abs(fracSum - 1) < 1e-9 || shares.every(function (s) { return s && s.amount != null && s.amount !== ''; });
+      const ok = diff === 0 && fracOk;
+      if (!ok) allOk = false;
+      rows.push({ 재산: nm, 가액: value, 나눔합계: sum, 차이: diff, 지분합: Math.round(fracSum * 1e6) / 1e6,
+        판정: ok ? '일치함' : (diff !== 0 ? '불일치(' + Math.abs(diff) + '원 ' + (diff > 0 ? '모자람' : '넘침') + ')' : '지분 합이 1이 아님'),
+        끝수붙임: fixedTo });
+      if (diff !== 0 && Math.abs(diff) <= parts.length) notes.push(nm + ': 원 미만 버림으로 ' + diff + '원이 남음 — 분할협의서대로 한 상속인 몫에 붙이거나 remainderTo:"largest"로 맞춤');
+    });
+    const heirs = heirOrder.map(function (n) { return heirMap[n]; });
+    const totalValue = rows.reduce(function (t, r) { return t + r.가액; }, 0);
+    const totalSplit = heirs.reduce(function (t, h) { return t + h.받은재산합계; }, 0);
+    if (p.estateTotal != null && Math.round(Number(p.estateTotal) || 0) !== totalValue) {
+      allOk = false;
+      notes.push('나눈 재산가액 합계 ' + totalValue + '원이 상속재산가액 ' + Math.round(Number(p.estateTotal) || 0) + '원과 다름 — 빠진 재산이 없는지 확인(나누지 않은 재산은 법정상속분대로 보는지 [확인 필요: 분할 전 재산의 상속인별 귀속])');
+    }
+    return { 재산별: rows, 상속인별: heirs, 재산가액_합계: totalValue, 나눔_합계: totalSplit, 모두일치: allOk,
+      판정: allOk ? '모두 일치함' : '불일치 있음', 안내: notes };
+  };
+  (function () {
+    const base_ = window.allocateInheritanceTaxByHeirJS;
+    // 재산분할(assetSplit)을 넘기면 상속인별 실제상속재산가액을 그 결과로 채운다(이름이 같은 상속인 줄, 없으면 새 줄).
+    window.allocateInheritanceTaxByHeirJS = function (agg, heirs, a3, a4, assetSplit) {
+      if (!assetSplit || !Array.isArray(assetSplit.assets) || !assetSplit.assets.length) return base_.apply(this, arguments);
+      const sp = window.inheritanceAssetSplitJS(assetSplit);
+      if (sp.error) return sp;
+      const list = Array.isArray(heirs) ? heirs.map(function (h) { return Object.assign({}, h); }) : [];
+      sp.상속인별.forEach(function (h) {
+        const f = list.filter(function (x) { return String(x.name || x.성명 || '').trim() === h.성명; })[0];
+        if (f) f.actualInheritedValue = h.받은재산합계; else list.push({ name: h.성명, actualInheritedValue: h.받은재산합계 });
+      });
+      const r = base_.call(this, agg, list, a3, a4);
+      if (r && !r.error) { r.재산분할 = sp; if (!sp.모두일치) r.알림 = (r.알림 || []).concat(['재산분할 지분검증: ' + sp.판정 + ' — ' + sp.재산별.filter(function (x) { return x.판정 !== '일치함'; }).map(function (x) { return x.재산 + ' ' + x.판정; }).join(', ')]); }
+      return r;
+    };
+  })();
+
   // 조특법§30의5(창업자금)·§30의6(가업승계 주식등) 증여세 과세특례 ([별지 제10호의2서식]) — Code.js toolCalculateSpecialRateGiftTax와 동일 로직.
   // [2026.10.22 검토대상 증여-7] 조특법 §30의6②(2019.12.31. 신설, 2020.1.1. 이후 증여분) — 가업 주식을 증여받아 승계한 거주자가 2인 이상이면
   //  각자 받은 주식등을 1인이 모두 받은 것으로 보아 증여세를 매기고, 조특령 §27의6② 1호: 같은 날 받았으면 그 세액을 각자 받은 주식 가액에 비례해 나눈다.
@@ -32692,6 +32768,99 @@ function nxMdOpenWindow(title, src, opts){
       안내: 'isMajorShareholder(최대주주등 해당 여부)와 ownedShares(보유주식수)를 판정할 때는 시행령§53⑤에 따라 평가기준일부터 소급 1년 이내에 최대주주등이 양도하거나 증여한 주식등도 그 보유주식등에 합산해서 판단해야 합니다(이 계산기는 그 합산을 자동으로 반영하지 않으므로 입력 전에 직접 확인하세요).'
     });
   };
+  // [2026.12.17 양코 흡수] 양도코리아 양도세 「주택수 및 과세특례」 고르기 창(11갈래, 사람이 고름)을 넥스 계산 입력·결과로 저절로 고른다.
+  //  갈래: 해당없음 · 3주택 · 3주택(입주권 포함) · 2주택 · 2주택(입주권 포함) · 과세되는 1세대1주택 · 미분양[조특법98] · 지방미분양[98의2]
+  //   · 장기일반민간임대[97의3] · 장기임대[97의4] · 용도변경(상가→주택). 양코 창 안내: 「중과배제주택 혹은 중과유예에 해당하는 경우에는 '해당없음'」.
+  //  t = 넥스 양도 거래 입력, r = calculateTransferTaxSingleJS 결과(없으면 여기서 셈). 결과 {갈래, 까닭}.
+  //  t.houseCountRightIncluded(그 주택 수 안의 조합원입주권·분양권 수)는 이 갈래(입주권 포함)에만 쓴다 — 세율은 multiHouseCount로 이미 정해짐.
+  window.ydkHouseCategoryJS = function (t, r) {
+    t = t || {};
+    const at = String(t.assetType || '');
+    if (!/house|right|presale|입주권|분양권|주택/.test(at)) return { 갈래: '해당없음', 까닭: '주택·입주권·분양권이 아님(' + (at || '자산 종류 없음') + ')' };
+    if (!r) { try { r = window.calculateTransferTaxSingleJS(t); } catch (e) { r = null; } }
+    if (t.rentalSpecialType === 'rental_general') return { 갈래: '장기일반민간임대[97의3]', 까닭: '조특법 §97의3 장기일반민간임대주택 장기보유특별공제 특례' };
+    if (t.rentalSpecialType === 'rental_long') return { 갈래: '장기임대[97의4]', 까닭: '조특법 §97의4 장기임대주택 장기보유특별공제 추가공제' };
+    const up = String(t.unsoldHouseReductionProvision || '');
+    if (up === 'sect98_2') return { 갈래: '지방미분양[98의2]', 까닭: '조특법 §98의2 지방 미분양주택 — 중과 배제·기본세율' };
+    if (/^sect98(_[3-8])?$/.test(up)) return { 갈래: '미분양[조특법98]', 까닭: '조특법 §98 계열 미분양주택(' + up.replace('sect98_', '§98의').replace('sect98', '§98') + ') [확인 필요: 양코 갈래가 §98 본조만인지 계열 전체인지 — 감면은 감면 칸에서 따로]' };
+    if (t.houseConversionDate) return { 갈래: '용도변경(상가→주택)', 까닭: '주거용으로 용도 바꾼 날(' + String(t.houseConversionDate).slice(0, 10) + ') — 소득세법 §95⑤·⑥ 장기보유특별공제(2025.1.1. 이후 양도분)' };
+    if (t.isOneHouseOneFamily) {
+      const taxed = r && !r.error && (r.고가주택_1세대1주택 || Number(r.산출세액) > 0);
+      return taxed ? { 갈래: '과세되는 1세대1주택', 까닭: r.고가주택_1세대1주택 ? '1세대1주택 고가주택 — 12억 넘는 몫 과세(소득세법 §89①3호·§95③)' : '1세대1주택이나 세액이 남음(비과세 요건 일부 불충족)' }
+        : { 갈래: '해당없음', 까닭: '1세대1주택 비과세(세액 0)' };
+    }
+    const n = Number(t.multiHouseCount) || 0;
+    if (n >= 2) {
+      const sur = r && !r.error && Array.isArray(r.세율가산_내역) && r.세율가산_내역.some(function (x) { return /다주택/.test(String(x)); });
+      if (!sur) return { 갈래: '해당없음', 까닭: n + '주택이나 다주택 중과 안 됨(비조정지역·중과배제·중과유예) — 양코 창 안내대로 「해당없음」' };
+      const withR = Number(t.houseCountRightIncluded) > 0 || /right|presale|입주권|분양권/.test(at);
+      return { 갈래: (n >= 3 ? '3주택' : '2주택') + (withR ? '(입주권 포함)' : ''), 까닭: '다주택 중과(' + r.세율가산_내역.filter(function (x) { return /다주택/.test(String(x)); }).join(' · ') + ')' };
+    }
+    return { 갈래: '해당없음', 까닭: '1주택 아님·다주택 아님' };
+  };
+  // 양도 단건 결과에 양코 갈래를 붙인다(신고서 ⑦ 세율구분·주택수 칸 대조·검토서 근거). 계산 숫자는 바꾸지 않음.
+  (function () {
+    const s5_ = window.calculateTransferTaxSingleJS;
+    window.calculateTransferTaxSingleJS = function (t) {
+      const r = s5_(t);
+      try { if (r && !r.error && t) r.주택수_과세특례_갈래 = window.ydkHouseCategoryJS(t, r); } catch (e) {}
+      return r;
+    };
+  })();
+  // [2026.12.17 양코 흡수] 양도코리아 「비상장주식등평가서·평가조서」 출력과 같은 몫 — 넥스 계산 결과를 평가서 한 장(md 표)으로.
+  //  숫자는 모두 위 계산 결과에서 옮긴다(넥스·사람이 짓지 않음). 근거: 상증법 §63①1호나목·시행령 §54①②④·§56·§53⑧.
+  (function () {
+    const base_ = window.calculateUnlistedStockValueJS;
+    const w_ = function (v) { if (v == null || v === '' || !isFinite(Number(v))) return ''; const n = Math.round(Number(v)); return (n < 0 ? '-' : '') + String(Math.abs(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); };
+    window.calculateUnlistedStockValueJS = function (p) {
+      const r = base_(p);
+      if (!r || r.error) return r;
+      p = p || {};
+      const L = [];
+      L.push('# 비상장주식 평가명세서');
+      L.push('');
+      L.push('| 항목 | 값 |');
+      L.push('|---|---|');
+      if (p.companyName) L.push('| 법인명 | ' + String(p.companyName).replace(/\|/g, '/') + ' |');
+      L.push('| 평가기준일 | ' + (p.valuationDate || '') + ' |');
+      L.push('| 발행주식총수 | ' + w_(r.발행주식총수) + '주 |');
+      L.push('| 평가대상 주식수 | ' + w_(r.평가대상주식수) + '주 |');
+      L.push('| 부동산과다보유법인(시행령 §54④) | ' + (r.부동산과다보유법인 ? '해당' : '해당 없음') + ' |');
+      L.push('');
+      L.push('## 1. 1주당 순손익가치(시행령 §56)');
+      L.push('| 사업연도 | 순손익액 | 가중치 |');
+      L.push('|---|---|---|');
+      L.push('| 평가기준일 전 1년 | ' + w_(p.netProfit1YearAgo) + ' | 3 |');
+      L.push('| 평가기준일 전 2년 | ' + w_(p.netProfit2YearsAgo) + ' | 2 |');
+      L.push('| 평가기준일 전 3년 | ' + w_(p.netProfit3YearsAgo) + ' | 1 |');
+      L.push('| **1주당 순손익가치** | **' + w_(r.순손익가치_1주당) + '** | 순손익가치환원율 10% |');
+      L.push('');
+      L.push('## 2. 1주당 순자산가치(시행령 §55)');
+      L.push('| 항목 | 값 |');
+      L.push('|---|---|');
+      L.push('| 순자산가액 | ' + w_(p.netAssetValue) + ' |');
+      L.push('| **1주당 순자산가치** | **' + w_(r.순자산가치_1주당) + '** |');
+      L.push('');
+      L.push('## 3. 1주당 평가액(시행령 §54①)');
+      L.push('| 항목 | 값 |');
+      L.push('|---|---|');
+      L.push('| 가중평균 | ' + (r.가중치 || '') + ' |');
+      L.push('| 순자산가치만으로 평가(§54④) | ' + (r.순자산가치100퍼센트_적용 ? '해당' : '해당 없음') + ' |');
+      L.push('| 순자산가치 ' + Math.round((r.순자산가치_하한율 || 0) * 100) + '% 하한 적용(§54①단서) | ' + (r.순자산가치80퍼센트_하한적용 ? '적용' : '적용 안 함') + ' |');
+      L.push('| **1주당 평가액** | **' + w_(r.평가액_1주당) + '** |');
+      L.push('');
+      L.push('## 4. 평가총액(상증법 §63③)');
+      L.push('| 항목 | 값 |');
+      L.push('|---|---|');
+      L.push('| 1주당 평가액 × 평가대상 주식수 | ' + w_((r.평가총액 || 0) - (r.최대주주할증액 || 0)) + ' |');
+      L.push('| 최대주주등 할증(' + Math.round((r.최대주주할증률 || 0) * 100) + '%)' + (r.할증평가배제여부 ? ' — 배제(시행령 §53⑧)' : '') + ' | ' + w_(r.최대주주할증액) + ' |');
+      L.push('| **평가총액** | **' + w_(r.평가총액) + '** |');
+      const notes = [].concat(r.시행령54_안내 || [], r.안내 ? [r.안내] : []).filter(Boolean);
+      if (notes.length) { L.push(''); L.push('## 참고'); notes.forEach(function (t) { L.push('- ' + String(t)); }); }
+      r.평가명세서_md = L.join('\n');
+      return r;
+    };
+  })();
 
   // [2026.09 버그수정] 1990.8.31 이전 취득 부동산은 개별공시지가 제도(1990.8.30 최초 고시) 자체가
   // 없어 취득당시 기준시가를 그대로 구할 수 없다 — 예전엔 "직접 확인해서 입력하라"는 경고만
@@ -35663,6 +35832,26 @@ function tcFetchHoListForDongInput_(buildingKey, dongNm, dongInputEl, onResult){
 // [2026.09 버그수정] defaultKeyword(예: 사건개요서에 이미 입력해둔 소재지)를 넘기면 검색어를
 // 미리 채우고 바로 검색까지 실행한다 — 안 그러면 처리개요에서 이미 검색해서 골라둔 주소를
 // 증빙확보 등 다른 화면에서 또 처음부터 입력해야 했다.
+// [2026.12.17 양코 흡수] 주소를 고르면 그 주소 칸에 딸린 「관할세무서」 단추(open-tax-office-guide)의 칸을 저절로 채운다
+//  (서버 TaxOffice.js — 국세청 「세무서 찾기」 관할구역 표, 0원). 주소를 새로 골랐으면 납세지가 바뀐 것이라 세무서도 새 주소로 바꾼다. 못 정하면 그대로 둔다(단추로 이어서).
+// 관할세무서 숨은 칸을 바꾼 뒤 양도인·수증자 자료에도 들어가게(그 칸은 input 이벤트로 자료에 적힘 — 예전 손 입력 길은 이벤트 없이 칸만 바꿔 자료에 안 들어갔음)
+function tcOfficeFire_(el){ try { el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); } catch (e) {} }
+function tcAutoTaxOfficeAfterPick_(picked){
+  try {
+    const addr = String((picked && (picked.roadAddr || picked.jibunAddr)) || '');
+    if (!addr) return;
+    document.querySelectorAll('[data-action="open-tax-office-guide"]').forEach(function(btn){
+      const aEl = btn.dataset.addressInput ? document.getElementById(btn.dataset.addressInput) : null;
+      const oEl = btn.dataset.officeInput ? document.getElementById(btn.dataset.officeInput) : null;
+      if (!aEl || !oEl || String(aEl.value || '') !== addr) return;
+      callGas('tax_office_lookup', { _bg: 1, siNm: picked.siNm, sggNm: picked.sggNm, emdNm: picked.emdNm, roadAddr: picked.roadAddr, jibunAddr: picked.jibunAddr }).then(function(r){
+        if (!r || !r.ok || !r.세무서 || String(aEl.value || '') !== addr) return;
+        oEl.value = r.세무서; oEl.dataset.autoAddr = addr; tcOfficeFire_(oEl);
+        btn.textContent = r.세무서; btn.title = r.세무서 + '(세무서코드 ' + r.세무서코드 + ') — 주소로 저절로 찾음';
+      }).catch(function(){});
+    });
+  } catch (e) {}
+}
 function openAddressSearchModal_(onPick, defaultKeyword){
   const overlay = document.createElement('div');
   overlay.className = 'modal-overlay';
@@ -35702,6 +35891,7 @@ function openAddressSearchModal_(onPick, defaultKeyword){
           const picked = juso[numVal(btn.dataset.addrIdx)];
           close();
           onPick(picked);
+          tcAutoTaxOfficeAfterPick_(picked); // [2026.12.17 양코 흡수] 납세지 주소를 고르면 관할 세무서도 저절로
         });
       });
     }).catch(function(err){
@@ -38282,6 +38472,17 @@ function openIndustrialComplexLotModal_(idx){
 // 같은 모달에서 물을 수 있게 한다(선택 안 함 = 적용 안 함으로 처리, 세금을 더 걷는 방향의
 // 안전한 기본값 — 사용자가 틀렸다면 명시적으로 "예"를 골라야 한다).
 function showMissingFieldsModal_(title, items, onConfirm){
+  // [2026.12.17 양코 흡수] 「관할세무서」 항목은 묻기 전에 납세지 주소로 먼저 찾는다(서버 TaxOffice.js, 0원) — 찾으면 넣고 목록에서 뺌, 못 찾은 것만 물음
+  const offs_ = items._officeTried ? [] : items.filter(function(it){ return typeof it.officeAddr === 'function' && String(it.officeAddr() || '').trim(); });
+  if (offs_.length){
+    Promise.all(offs_.map(function(it){
+      return callGas('tax_office_lookup', { _bg: 1, address: String(it.officeAddr()).trim() }).then(function(r){ if (r && r.ok && r.세무서){ it.set(r.세무서); it._officeDone = true; } }).catch(function(){});
+    })).then(function(){
+      const rest = items.filter(function(it){ return !it._officeDone; }); rest._officeTried = true;
+      showMissingFieldsModal_(title, rest, onConfirm);
+    });
+    return;
+  }
   if (!items.length){ onConfirm(); return; }
   const overlay = document.createElement('div');
   overlay.className = 'modal-overlay';
@@ -38367,6 +38568,7 @@ function openRealPriceModal_(lawdCd, onPick){
           const picked = items[numVal(b.dataset.realIdx)];
           close();
           onPick(picked);
+          tcAutoTaxOfficeAfterPick_(picked); // [2026.12.17 양코 흡수] 납세지 주소를 고르면 관할 세무서도 저절로
         });
       });
     }).catch(function(err){
@@ -38805,12 +39007,12 @@ async function tcRunAutoCalcTransfer_(){
   });
   // [2026.10.07 신규, 재검토121] 관할세무서 확인이 세액계산(자동계산)에 빠져있으면 인쇄서식의
   // "OO세무서장 귀하"가 끝까지 공란으로 남는다 — 다른 핵심 항목과 똑같이 확인 목록에 넣는다.
-  // 여기서 AI가 채우지 못했으면(주소→관할세무서 매칭표가 없어 거의 항상 비어있을 것이다)
+  // 여기서 AI가 채우지 못했으면 — [2026.12.17] 이제 묻기 전에 주소로 먼저 찾는다(showMissingFieldsModal_·officeAddr). 못 찾은 것만
   // 빈 텍스트칸으로 물어본다 — 지금 당장 모르면 비워두고, 나중에 양도인 카드의 "관할세무서"
   // 버튼으로 조회해도 된다(강제하지 않음).
   if (transferSellers[0] && !transferSellers[0].taxOffice){
     missing.push({
-      fieldLabel: '관할세무서(양도인)', type: 'text',
+      fieldLabel: '관할세무서(양도인)', type: 'text', officeAddr: function(){ return transferSellers[0].address || ((document.getElementById('trTransferorAddress') || {}).value) || ''; },
       set: function(v){ transferSellers[0].taxOffice = v; }
     });
   }
@@ -38847,7 +39049,7 @@ async function tcRunAutoCalcGift_(){
   const doneeTaxOfficeEl = document.getElementById('giftDoneeTaxOffice');
   if (doneeTaxOfficeEl && !doneeTaxOfficeEl.value){
     missing.push({
-      fieldLabel: '관할세무서(수증자)', type: 'text',
+      fieldLabel: '관할세무서(수증자)', type: 'text', officeAddr: function(){ return (document.getElementById('giftDoneeAddress') || {}).value || ''; },
       set: function(v){ doneeTaxOfficeEl.value = v; doneeTaxOfficeEl.dispatchEvent(new Event('input', { bubbles: true })); if (typeof tcSyncTaxOfficeButtons_ === 'function') tcSyncTaxOfficeButtons_(taxCalcGiftPane); }
     });
   }
@@ -38896,7 +39098,7 @@ async function tcRunAutoCalcInheritance_(){
   const ihTaxOfficeEl = document.getElementById('ihDeceasedTaxOffice');
   if (ihTaxOfficeEl && !ihTaxOfficeEl.value){
     missing.push({
-      fieldLabel: '관할세무서(피상속인)', type: 'text',
+      fieldLabel: '관할세무서(피상속인)', type: 'text', officeAddr: function(){ return (document.getElementById('ihDeceasedAddress') || {}).value || ''; },
       set: function(v){ ihTaxOfficeEl.value = v; ihTaxOfficeEl.dispatchEvent(new Event('input', { bubbles: true })); if (typeof tcSyncTaxOfficeButtons_ === 'function') tcSyncTaxOfficeButtons_(taxCalcInheritancePane); }
     });
   }
@@ -45528,6 +45730,13 @@ function pfRow_(n, label, value, opts){
 // 정식명칭이다 — 그 경우만 "장 귀하"를 붙이고, 그 외(세무사님이 "역삼세무서장"처럼 이미 완전한
 // 형태로 적었거나 다른 식으로 적은 경우)는 그대로 쓰고 "귀하"만 붙인다. 비어있으면(아직 조회
 // 안 함) 예전처럼 "세무서장 귀하"로 둔다.
+// [2026.12.17] 관할 세무서를 저절로 못 정했을 때 예전 길(국세청 조회 쪽·받아 적기)로 — 까닭을 먼저 보인다
+function tcTaxOfficeManual_(btn, why){
+  nxAlert_(why + '\n\n국세청 조회 쪽으로 이어서 찾습니다.').then(function(){
+    const prev = btn.dataset.action; btn.dataset.action = 'open-tax-office-guide-manual';
+    btn.click(); btn.dataset.action = prev;
+  });
+}
 function pfTaxOfficeGreeting_(taxOffice){
   const t = String(taxOffice || '').trim();
   if (!t) return '세무서장 귀하';
@@ -49542,7 +49751,29 @@ function handleTaxCalcClick_(e){
   } else if (action === 'open-pre1990-standard-price'){
     openPre1990StandardPriceModal_(numVal(btn.dataset.idx));
   } else if (action === 'open-tax-office-guide'){
-    // 특정 주소를 넣으면 관할세무서를 바로 알려주는 안정적인 공개 API가 확인되지 않아, 국세청 공식
+    // [2026.12.17 양코 흡수] 주소로 관할 세무서를 먼저 저절로 찾는다(서버 TaxOffice.js — 국세청 「전국 세무관서」 관할구역 표, 0원).
+    //  못 정하면(읍면동으로 갈리는데 읍면동이 없음·표에 없는 시군구) 까닭·후보를 보이고 아래 예전 길(국세청 조회 쪽 열기·받아 적기)로.
+    (function(){
+      const aEl = btn.dataset.addressInput ? document.getElementById(btn.dataset.addressInput) : null;
+      const oEl = btn.dataset.officeInput ? document.getElementById(btn.dataset.officeInput) : null;
+      const ad = aEl ? aEl.value.trim() : '';
+      const manual_ = function(msg){ tcTaxOfficeManual_(btn, msg); };
+      if (!ad) { manual_('주소가 비어 있습니다 — 주소를 먼저 넣으면 관할 세무서를 저절로 찾습니다.'); return; }
+      const keep = btn.textContent; btn.textContent = '찾는 중…'; btn.disabled = true;
+      callGas('tax_office_lookup', { address: ad }).then(function(r){
+        btn.disabled = false;
+        if (r && r.ok && r.세무서) {
+          if (oEl) { oEl.value = r.세무서; oEl.dataset.autoAddr = ad; tcOfficeFire_(oEl); }
+          btn.textContent = r.세무서; btn.title = r.세무서 + '(세무서코드 ' + r.세무서코드 + ') — ' + (r.근거 || '');
+          if (typeof showToast === 'function') showToast('관할 세무서: ' + r.세무서 + ' (세무서코드 ' + r.세무서코드 + ')', 'success');
+        } else {
+          if (oEl && oEl.dataset.autoAddr && oEl.dataset.autoAddr !== ad) { oEl.value = ''; delete oEl.dataset.autoAddr; tcOfficeFire_(oEl); btn.textContent = '관할세무서'; } else btn.textContent = keep;
+          manual_((r && r.까닭 ? r.까닭 : '관할 세무서를 정하지 못했습니다') + (r && r.후보 && r.후보.length ? '\n후보: ' + r.후보.join(', ') : ''));
+        }
+      }).catch(function(e){ btn.disabled = false; btn.textContent = keep; manual_('관할 세무서 찾기 실패: ' + (e && e.message || e)); });
+    })();
+  } else if (action === 'open-tax-office-guide-manual'){
+    // [2026.12.17] 이 길은 저절로 찾기(위 open-tax-office-guide)가 못 정했을 때만 — 예전 설명: 특정 주소를 넣으면 관할세무서를 바로 알려주는 안정적인 공개 API가 확인되지 않아, 국세청 공식
     // 조회 페이지로 바로 연결 + 주소 클립보드 복사로 구현했다(완전 자동입력은 아니지만 실제로 동작함).
     const targetId = btn.dataset.addressInput;
     const el = targetId ? document.getElementById(targetId) : null;
@@ -49567,7 +49798,7 @@ function handleTaxCalcClick_(e){
       return nxPrompt_('조회된 관할세무서 이름을 입력하세요(비워두면 취소).', officeEl.value || '', '관할세무서 저장').then(function(name){
         if (name == null) return;
         const trimmed = name.trim();
-        officeEl.value = trimmed;
+        officeEl.value = trimmed; delete officeEl.dataset.autoAddr; tcOfficeFire_(officeEl);
         btn.textContent = trimmed || '관할세무서';
       });
     });
