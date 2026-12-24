@@ -1300,7 +1300,7 @@
     var has = x.amt !== '' && x.amt != null, mine = !!x.amtBy, doc = x.amtDoc !== '' && x.amtDoc != null && Number(x.amtDoc) !== Number(x.amt);
     var rd = !has && x.read ? bkEsc_(x.read.split(' / ').map(function(r){ return r.split(' — ')[0]; }).join(', ')) + ' ' : '';
     return rd + '<button type="button" class="ghost-btn sm" data-act="amt" title="' + (has ? '눌러서 세액을 직접 고칩니다. 비우면 서류에서 읽은 값으로 돌아갑니다' : '세액을 직접 적습니다') + '">' + (has ? '세액 ' + Number(x.amt).toLocaleString('ko-KR') + '원' : '세액 적기') + '</button>'
-      + (mine ? ' <span style="color:var(--sub);">' + (x.amtBy === '넥스' ? '넥스가 적음' : '직접 적음') + (doc ? ' · <button type="button" class="ghost-btn sm" data-act="amtdoc" title="누르면 서류에서 읽은 값으로 바꿉니다">서류에는 ' + Number(x.amtDoc).toLocaleString('ko-KR') + '원</button>' : '') + '</span>' : '');
+      + (mine ? ' <span style="color:var(--sub);">' + (x.amtBy === '넥스' ? '넥스' : '직접') + '</span>' + (doc ? '<div style="margin-top:3px;"><button type="button" class="ghost-btn sm" data-act="amtdoc" title="누르면 서류에서 읽은 값으로 바꿉니다">서류에는 ' + Number(x.amtDoc).toLocaleString('ko-KR') + '원</button></div>' : '') : ''); // 칸이 좁아 한 줄이면 잘린다 — 다른 값이 있을 때만 아랫줄에
   }
   function bkbAmtEdit_(key, btn){
     var x = BKB_.rows.filter(function(o){ return o.key === key; })[0]; if (!x) return;

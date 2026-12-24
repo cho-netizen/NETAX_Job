@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-24 11:14 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-24 11:27 UTC) -->
   <base target="_top">
   <!-- [2026-12-24] 공용 PC — 세무사님 「언제어디서든 항상 같은 환경」·전자책상 검토서에서 찾은 흠(남의 PC에서 넥스를 쓰고 창만 닫으면
      고객 이름·사건 내용 사본이 그 브라우저에 남음) → 「권커푸배」.
@@ -3047,7 +3047,7 @@
   .nxsl-key i{ display:inline-block; width:4px; height:15px; border-radius:2px; }
   .nxsl-flow{ display:flex; flex-wrap:wrap; align-items:stretch; row-gap:16px; user-select:none; }
   .nxsl-cell{ position:relative; width:136px; display:flex; flex-direction:column; }
-  .nxsl-doc{ height:46px; padding:0 2px 3px; overflow:visible; position:relative; }
+  .nxsl-doc{ height:54px; padding:0 2px 3px; overflow:visible; position:relative; }
   .nxsl-name{ position:absolute; left:2px; top:0; width:250px; z-index:2; display:flex; flex-direction:column; gap:1px; }
   .nxsl-cell.one .nxsl-name{ width:132px; }
   .nxsl-name input{ width:100%; height:25px; box-sizing:border-box; border:1px solid var(--line, #ccd); border-radius:5px; padding:0 5px; font-size:12.5px; font-weight:600; background:var(--panel, #fff); color:var(--ink, #111); }
@@ -3063,7 +3063,7 @@
   .nxsl-cell.lift .nxsl-pic{ opacity:.35; }
   .nxsl-cell.drop .nxsl-pic{ box-shadow:0 0 0 3px #c0392b; }
   .nxsl-no{ text-align:center; font-size:12px; padding-top:3px; color:var(--muted, #667); }
-  .nxsl-cut{ width:26px; flex:0 0 26px; padding:46px 0 18px; border:0; background:none; cursor:pointer; position:relative; display:flex; justify-content:center; touch-action:none; }
+  .nxsl-cut{ width:26px; flex:0 0 26px; padding:54px 0 18px; border:0; background:none; cursor:pointer; position:relative; display:flex; justify-content:center; touch-action:none; }
   .nxsl-cut i{ display:block; width:4px; height:100%; border-radius:3px; background:transparent; }
   .nxsl-cut:hover i{ background:#c9d1e0; }
   .nxsl-cut.g i, .nxsl-key .g{ background:#20407a; }
@@ -3275,7 +3275,7 @@
           var t = i ? (q ? '자신 없는 자리 — ' + q + '. 누르면 여기서 나눕니다' : '누르면 여기서 나눕니다') : (q ? '자신 없는 자리 — ' + q + '. ' : '') + '누르면 선을 지우고 앞 서류에 붙입니다 · 끌면 옮깁니다';
           h.push('<button type="button" class="nxsl-cut ' + cls + '" data-k="' + k + '" title="' + esc(t) + '" aria-label="' + p + '쪽 앞 — ' + esc(t) + '"><i></i><b>' + (i ? '＋' : '−') + '</b></button>'); }
         h.push('<div class="nxsl-cell ' + (gi % 2 ? 'a' : 'b') + (g.skip ? ' skip' : '') + (g.pages.length === 1 ? ' one' : '') + '" data-p="' + p + '" data-g="' + gi + '"><div class="nxsl-doc">'
-          + (i ? '' : '<div class="nxsl-name"><input type="text" value="' + esc(g.name) + '" placeholder="' + (g.wait ? '이름 짐작 중…' : '서류 이름') + '" aria-label="서류 이름" data-name="' + gi + '"' + (g.skip ? ' disabled' : '') + '><span>' + (gi + 1) + ' · ' + label(g.pages) + ' <label title="빈 쪽·광고처럼 서류로 떼지 않을 쪽"><input type="checkbox" data-skip="' + gi + '" style="width:auto;height:auto;vertical-align:-2px;"' + (g.skip ? ' checked' : '') + '> 떼지 않음</label></span></div>') + '</div>'
+          + (i ? '' : '<div class="nxsl-name"><input type="text" value="' + esc(g.name) + '" placeholder="' + (g.wait ? '이름 짐작 중…' : '서류 이름') + '" aria-label="서류 이름" data-name="' + gi + '"' + (g.skip ? ' disabled' : '') + '><span>' + (gi + 1) + ' · ' + label(g.pages) + ' <label title="빈 쪽·광고처럼 서류로 떼지 않을 쪽"><input type="checkbox" data-skip="' + gi + '" style="width:14px;height:14px;min-height:0;margin:0;padding:0;vertical-align:-2px;"' + (g.skip ? ' checked' : '') + '> 떼지 않음</label></span></div>') + '</div>'
           + '<div class="nxsl-pic" tabindex="0" role="button" aria-label="' + p + '쪽 크게 보기">' + (w.thumbs[p] ? '<img src="' + w.thumbs[p] + '" alt="">' : '<span class="w">' + p + '쪽</span>') + '</div><div class="nxsl-no">' + p + '쪽</div></div>');
         k++;
       });
@@ -65351,7 +65351,7 @@ function hpShort_(p, k) {
     var has = x.amt !== '' && x.amt != null, mine = !!x.amtBy, doc = x.amtDoc !== '' && x.amtDoc != null && Number(x.amtDoc) !== Number(x.amt);
     var rd = !has && x.read ? bkEsc_(x.read.split(' / ').map(function(r){ return r.split(' — ')[0]; }).join(', ')) + ' ' : '';
     return rd + '<button type="button" class="ghost-btn sm" data-act="amt" title="' + (has ? '눌러서 세액을 직접 고칩니다. 비우면 서류에서 읽은 값으로 돌아갑니다' : '세액을 직접 적습니다') + '">' + (has ? '세액 ' + Number(x.amt).toLocaleString('ko-KR') + '원' : '세액 적기') + '</button>'
-      + (mine ? ' <span style="color:var(--sub);">' + (x.amtBy === '넥스' ? '넥스가 적음' : '직접 적음') + (doc ? ' · <button type="button" class="ghost-btn sm" data-act="amtdoc" title="누르면 서류에서 읽은 값으로 바꿉니다">서류에는 ' + Number(x.amtDoc).toLocaleString('ko-KR') + '원</button>' : '') + '</span>' : '');
+      + (mine ? ' <span style="color:var(--sub);">' + (x.amtBy === '넥스' ? '넥스' : '직접') + '</span>' + (doc ? '<div style="margin-top:3px;"><button type="button" class="ghost-btn sm" data-act="amtdoc" title="누르면 서류에서 읽은 값으로 바꿉니다">서류에는 ' + Number(x.amtDoc).toLocaleString('ko-KR') + '원</button></div>' : '') : ''); // 칸이 좁아 한 줄이면 잘린다 — 다른 값이 있을 때만 아랫줄에
   }
   function bkbAmtEdit_(key, btn){
     var x = BKB_.rows.filter(function(o){ return o.key === key; })[0]; if (!x) return;
