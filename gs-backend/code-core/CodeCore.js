@@ -8663,18 +8663,18 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
       }
       if (block.name === 'lookup_nts_ruling') {
         const resultObj = ntsLookupAny_((block.input || {}).no);
-        return { type: 'tool_result', tool_use_id: block.id, content: JSON.stringify(resultObj).slice(0, 6000) };
+        return { type: 'tool_result', tool_use_id: block.id, content: ntxReadFromTool_('lookup_nts_ruling', block.input, JSON.stringify(resultObj).slice(0, 6000)) };
       }
       // [2026.12.25] 낱말로 국세법령정보시스템 예규·판례 찾기(NtsFind.js) — 말 풀기·마지막 고르기는 넥스, 찾기·합치기·첫 줄 세우기는 GAS
       if (block.name === 'find_tax_cases') {
         const found = (block.input || {}).id ? ntsFindDoc_(block.input.id) : ntsFind_(block.input || {});
-        return { type: 'tool_result', tool_use_id: block.id, content: JSON.stringify(found).slice(0, 24000) };
+        return { type: 'tool_result', tool_use_id: block.id, content: JSON.stringify(found).slice(0, 40000) };
       }
 
       if (block.name === 'get_tax_precedent_detail') {
         const input = block.input || {};
         const resultObj = toolGetTaxPrecedentDetail(input.category, input.id);
-        return { type: 'tool_result', tool_use_id: block.id, content: JSON.stringify(resultObj) };
+        return { type: 'tool_result', tool_use_id: block.id, content: ntxReadFromTool_('get_tax_precedent_detail', input, JSON.stringify(resultObj)) };
       }
 
       if (block.name === 'lookup_real_estate_price') {
@@ -9520,7 +9520,11 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
             if (cc && citeRes && !citeRes.error && typeof citeTaxFigures_ === 'function') { try { citeRes.tax = citeTaxFigures_(cc, block.input.content); } catch (e2) { citeRes.tax = null; } }
           } catch (e) { citeRes = { error: String(e && e.message || e) }; }
         }
+        // [2026.12.25 — 세무사님 확정 ㉢] 전문을 읽은 적 없는 예규·판례 번호는 근거로 못 쓴다 — 한 번 돌려보내고, 그래도 남으면 그 번호를 빼고 저장한 뒤 알린다(NtsSets.js ntxToolGate_)
+        const rg = nxCaseId_ && typeof ntxToolGate_ === 'function' ? ntxToolGate_(block, nxCaseId_, messages) : null;
+        if (rg && rg.back) return rg.back;
         const r = runToolBlock_(block);
+        if (rg && r && !r.is_error) { if (typeof r.content === 'string') r.content += rg.tail; clientActions.push({ type: 'gas_note', unread: rg.unread, cut: rg.cut }); }
         // [2026-12-08 넥스 답 검문 가] 아래 꼬리는 넥스가 틀린 근거를 고치라고 주는 글이다 — 넥스가 채팅에 옮겨 적던 것을 막고(머리 한 줄), 같은 결과를 GAS가 답 아래 회색 줄로 직접 보인다(gas_note → NexGate.js nxGateGasLine_)
         if (citeRes && r && !r.is_error && typeof r.content === 'string') r.content += '\n[아래는 넥스만 보는 줄 — 채팅 답에 옮겨 적지 않는다(GAS가 화면에 따로 보인다). ❌가 있으면 고쳐서 다시 저장만 한다]' + (citeRes.error ? '\n[근거 확인 실패] ' + citeRes.error : (citeNexNote_(citeRes) + (citeRes.tax && typeof citeTaxNote_ === 'function' ? citeTaxNote_(citeRes.tax) : '')));
         if (citeRes && r && !r.is_error) clientActions.push(citeRes.error ? { type: 'gas_note', citeErr: 1 } : { type: 'gas_note', cite: citeRes.수 ? { ok: citeRes.수.ok || 0, bad: citeRes.수.bad || 0, warn: citeRes.수.warn || 0 } : null, tax: citeRes.tax && (citeRes.tax.있음.length || citeRes.tax.없음.length) ? { ok: citeRes.tax.있음.length, bad: citeRes.tax.없음.length } : null });

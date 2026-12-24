@@ -90,9 +90,10 @@ function ntxRank_(pool, groups) {
   pool.forEach(function (x) { delete x._t; delete x._g; delete x._b; });
   return pool.sort(function (a, b) { return b.점 - a.점 || (b.날짜 > a.날짜 ? 1 : -1); });
 }
-function ntxLine_(x, gist) {
+function ntxLine_(x, gist, view) {
   const h = ntsMntcHit_(x.번호), o = { 번호: x.번호, 날짜: ntsYmd_(x.날짜), 종류: x.종류, 제목: x.제목.slice(0, 140), 요지: (x.요지 || x.몸).slice(0, gist), 벌: x.벌.join('·'), 점: x.점, id: x.id };
   if (x.결과) o.결과 = x.결과;
+  if (view && x.결과) o.쪽 = ntfSide_(x.결과);
   if (h) o[h.같은번호가능 ? '주의' : '지워짐'] = h.같은번호가능 ? '같은 번호의 지워진 글이 있음 — 제목·날짜로 가릴 것' : ntsMntcText_(h);
   return o;
 }
@@ -104,8 +105,8 @@ function ntsSets_(a) {
   if (!sets.length) return { ok: false, error: '벌마다 묶음을 하나 이상 주세요 — 예: {groups:[["일시적","대체취득"],["증여","수증"]], law:"소득세법 시행령 제155조"}' };
   const from = day(a.from), to = day(a.to, true), need = sets.reduce(function (n, s) { return n + s.kinds.length * s.sorts.length; }, 0);
   if (ntsDayCount_(0) + need > NTS_DAY_MAX_ - 40) return { ok: false, error: '오늘 국세법령정보시스템 찾기 몫을 거의 다 썼습니다(이번에 ' + need + '번 필요) — 벌을 줄이거나 내일 다시 찾아 주세요' };
-  const limit = Math.min(60, Math.max(5, Number(a.limit) || (sets.some(function (s) { return s.kinds.length > 1; }) ? 30 : 60))), gist = Math.min(500, Math.max(80, Number(a.gist) || 200));
-  const ck = 'ntx1|' + Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, JSON.stringify([sets, from, to, a.result || '', limit, gist]), Utilities.Charset.UTF_8)), cache = CacheService.getScriptCache();
+  const limit = a.view ? 100 : Math.min(60, Math.max(5, Number(a.limit) || (sets.some(function (s) { return s.kinds.length > 1; }) ? 30 : 60))), gist = Math.min(500, Math.max(80, Number(a.gist) || 200));
+  const ck = 'ntx1|' + Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, JSON.stringify([sets, from, to, a.result || '', limit, gist, a.view ? 1 : 0]), Utilities.Charset.UTF_8)), cache = CacheService.getScriptCache();
   try { const hit = cache.get(ck); if (hit) return JSON.parse(hit); } catch (e) { }
   const pool = { ruling: {}, case: {} }, used = [], errs = [], lawN = {};
   sets.forEach(function (s, si) {
@@ -142,40 +143,84 @@ function ntsSets_(a) {
     if (!sets.some(function (s) { return s.kinds.indexOf(kind) !== -1; })) return;
     const all = L.length; if (kind === 'case' && side) L = L.filter(function (x) { return ntfSide_(x.결과) === side; });
     ntxRank_(L, groups);
-    const o = { 모은글: all, 목록: L.slice(0, limit).map(function (x) { return ntxLine_(x, gist); }) };
+    const o = { 모은글: all, 목록: L.slice(0, limit).map(function (x) { return ntxLine_(x, gist, a.view); }) };
     if (kind === 'case') {
       o.결과별 = { 납세자쪽: L.filter(function (x) { return ntfSide_(x.결과) === '납세자'; }).length, 과세관청쪽: L.filter(function (x) { return ntfSide_(x.결과) === '과세관청'; }).length };
       // 앞줄에 이긴 결정이 드물면 뒤에 묻히지 않게 따로 붙인다
-      if (!side) { const in1 = L.slice(0, limit), rest = L.slice(limit).filter(function (x) { return ntfSide_(x.결과) === '납세자'; }), n = 8 - in1.filter(function (x) { return ntfSide_(x.결과) === '납세자'; }).length; if (n > 0 && rest.length) o.더본이긴결정 = rest.slice(0, n).map(function (x) { return ntxLine_(x, gist); }); }
+      if (!side) { const in1 = L.slice(0, limit), rest = L.slice(limit).filter(function (x) { return ntfSide_(x.결과) === '납세자'; }), n = 8 - in1.filter(function (x) { return ntfSide_(x.결과) === '납세자'; }).length; if (n > 0 && rest.length) o.더본이긴결정 = rest.slice(0, a.view ? 40 : n).map(function (x) { return ntxLine_(x, gist, a.view); }); }
     }
     out[kind === 'case' ? '판례' : '예규'] = o;
   });
   const got = Object.keys(pool.ruling).length + Object.keys(pool.case).length;
   if (errs.length) out.못찾은벌 = errs;
   if (!got && errs.length) return { ok: false, error: errs[0], 쓴검색어: used };
+  ntxRecentAdd_(a, sets, got);
   out.안내 = got ? '목록은 요지만이다 — 쓸 만한 것(예규 10·판례 20건쯤)은 ids로 전문을 읽고 「된다/안 된다/다른 사안」을 가른 뒤 쓸 것. 전문을 안 읽은 번호는 근거로 쓰지 못한다.' : '걸린 글이 없음 — 묶음을 하나 줄이거나 조문·세목 거르기를 빼고 다시 찾을 것. 그래도 없으면 「못 찾았다」고 쓴 검색어와 함께 답할 것.';
   if (!errs.length) try { const js = JSON.stringify(out); if (js.length < 33000) cache.put(ck, js, 21600); } catch (e) { }
   return out;
 }
 
+// ---------- 지난 검색어 — 넥스가 쓴 검색어를 「예규·판례」 탭에서 열어 고쳐 다시 찾게(검색어만, 최근 12번) ----------
+function ntxRecent_() { try { const L = JSON.parse(PropertiesService.getScriptProperties().getProperty('NTX_RECENT') || '[]'); return Array.isArray(L) ? L : []; } catch (e) { return []; } }
+function ntxRecentAdd_(a, sets, n) {
+  try {
+    const rows = sets.map(function (s) {
+      const o = { name: s.이름, groups: s.groups.map(function (g) { return g.말.filter(function (w) { return g.더한말.indexOf(w) === -1; }).join(', '); }).join(' ; ') };
+      if (s.law) o.law = ntsClean_(s.law).slice(0, 60);
+      if (s.sorts.length > 1) o.sort = '둘'; else if (/DTM/.test(s.sorts[0])) o.sort = '날짜';
+      if (s.kinds.length === 1) o.kind = s.kinds[0] === 'case' ? '판례' : '예규';
+      return o;
+    });
+    const row = { 때: Utilities.formatDate(new Date(), 'Asia/Seoul', 'MM-dd HH:mm'), 누가: a.view ? '세무사님' : '넥스', sets: rows, tax: (sets[0] || {}).세목 || '', from: String(a.from || '').slice(0, 10), 건수: n };
+    const key = JSON.stringify(rows), L = [row].concat(ntxRecent_().filter(function (x) { return JSON.stringify(x.sets) !== key; })).slice(0, 12);
+    while (L.length > 1 && JSON.stringify(L).length > 2900) L.pop(); // 속성 한 칸 9KB
+    PropertiesService.getScriptProperties().setProperty('NTX_RECENT', JSON.stringify(L));
+  } catch (e) { }
+}
+
 // ---------- 전문 읽기 ----------
+// 누리집은 「본문」 칸에 결론(회신·주문)만 싣고 사실관계·판단이 든 전문은 붙임 글(html)로 준다 — 그것을 글로 바꾼다
+function ntxHtml_(h) {
+  return String(h || '').replace(/<(head|style|script)[\s\S]*?<\/\1>/gi, ' ').replace(/<!--[\s\S]*?-->/g, ' ').replace(/\s+/g, ' ')
+    .replace(/<br[^>]*>|<\/(p|tr|div|h\d|li)>/gi, '\n').replace(/<\/t[dh]>/gi, ' | ').replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;|&#160;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#(\d+);/g, function (m, n) { return String.fromCharCode(Number(n)); }).replace(/&amp;/g, '&')
+    .replace(/[ \t]+/g, ' ').replace(/ ?\n[\s|]*/g, '\n').trim();
+}
+function ntxBody_(d, v) {
+  const head = ntsClean_(v.ntstDcmCntn); let file = (d.dcmHwpEditorDVOList || []).filter(function (x) { return x && x.dcmFleTy === 'html' && x.dcmFleByte; }).map(function (x) { return ntxHtml_(x.dcmFleByte); }).join('\n');
+  if (file.length <= head.length) return head;
+  // 심판례 끝의 「<별지> 관련 법령」은 조문 옮김이라 뺀다(조문은 법령 도구로 본다). 뺀 글자 수를 적어 둔다
+  file = file.replace(/\n[<\[〈【(]?\s*별\s*지\s*\d*\s*[>\]〉】)]?\s*관\s*[련계]\s*법\s*[령규][^\n]{0,20}\n[\s\S]*$/, function (m, at) { return at > 1500 ? '\n(별지 관련 법령 ' + m.length + '자는 뺌)' : m; });
+  return head && file.replace(/\s/g, '').indexOf(head.replace(/\s/g, '').slice(0, 60)) < 0 ? '[결론] ' + head + '\n' + file : file;
+}
 function ntxFull_(id) {
-  const ck = 'ntxd|' + id, cache = CacheService.getScriptCache();
+  const ck = 'ntxd3|' + id, cache = CacheService.getScriptCache();
   try { const hit = cache.get(ck); if (hit) return JSON.parse(hit); } catch (e) { }
   const d = ntsPost_('ASIQTB002PR01', { dcmDVO: { ntstDcmId: String(id) } }) || {}, v = d.dcmDVO;
   if (!v) return null;
   ntxLearn_(d);
-  const one = { id: String(id), 번호: ntsClean_(v.ntstDcmDscmCntn), 제목: ntsClean_(v.ntstDcmTtl), 날짜: ntsYmd_(String(v.ntstDcmRgtDt || '').replace(/\D/g, '').slice(0, 8)), 관련법령: ntsClean_(d.rltnStttListTxt || '').slice(0, 300), 하급심: ntsClean_(v.ntstPrdgHpnnNoCntn || ''), 요지: ntsClean_(v.ntstDcmGistCntn), 전문: ntsClean_(v.ntstDcmCntn) };
+  const one = { id: String(id), 원문: 'https://taxlaw.nts.go.kr/' + (/^0[5-9]|^10$/.test(String(v.ntstDcmClCd || '')) ? 'pd/USEPDA002P.do' : 'qt/USEQTA002P.do') + '?ntstDcmId=' + encodeURIComponent(String(id)), 번호: ntsClean_(v.ntstDcmDscmCntn), 제목: ntsClean_(v.ntstDcmTtl), 날짜: ntsYmd_(String(v.ntstDcmRgtDt || '').replace(/\D/g, '').slice(0, 8)), 관련법령: ntsClean_(d.rltnStttListTxt || '').slice(0, 300), 하급심: ntsClean_(v.ntstPrdgHpnnNoCntn || ''), 요지: ntsClean_(v.ntstDcmGistCntn), 전문: ntxBody_(d, v) };
   try { const js = JSON.stringify(one); if (js.length < 33000) cache.put(ck, js, 21600); } catch (e) { }
   return one;
+}
+// 번호로 부르면(서면-2026-부동산-3829) 그 번호의 id로 바꾼다 — 같은 번호가 여럿이면 모두
+function ntxIdOf_(x) {
+  x = String(x || '').trim();
+  if (/^\d{9,}(@\d+)?$/.test(x) || !/[가-힣]/.test(x)) return [x.replace(/[^\w@]/g, '')];
+  const r = ntsLookupAny_(x) || {}, L = r.같은번호 || (r.글 ? [].concat(r.글) : []);
+  const g = L.map(function (d) { return (String(d && d.원문 || '').match(/ntstDcmId=(\w+)/) || [])[1]; }).filter(Boolean);
+  if (g.length) return g;
+  // 심사·적부심·지방법원 판결처럼 번호 꼴이 다른 글은 판례 쪽에서 글자가 같은 번호로 한 번 더
+  try { const w = ntsKey_(x), h = ntsSearch_(x, 'case').filter(function (y) { return ntsKey_(y.번호) === w; })[0]; return h ? [h.id] : []; } catch (e) { return []; }
 }
 // ids(배열이나 쉼표 글) → 전문 여럿. 한 번에 budget 글자까지 — 넘치면 「이어읽기」(id@몇째글자)로 돌려준다. 끝까지 넘겨준 글만 「전문 읽음」으로 적는다
 function ntsDocs_(ids, budget) {
   budget = budget || 30000;
-  const list = (Array.isArray(ids) ? ids : String(ids || '').split(/[\s,]+/)).map(function (x) { return String(x || '').replace(/[^\w@]/g, ''); }).filter(Boolean);
+  const none = [], list = [];
+  (Array.isArray(ids) ? ids : String(ids || '').split(/\s*[,\n]\s*|\s+(?=\d{9})/)).slice(0, 30).forEach(function (x) { if (!String(x || '').trim()) return; const g = ntxIdOf_(x); if (g.length) g.forEach(function (y) { if (y) list.push(y); }); else none.push(String(x).slice(0, 40) + ': 그 번호의 글이 없음'); });
   const uniq = list.filter(function (x, i) { return list.indexOf(x) === i; }).slice(0, 30);
-  if (!uniq.length) return { ok: false, error: '읽을 글의 id를 주세요(목록의 id)' };
-  const out = { ok: true, 글: [] }, next = [], done = [], fail = [], t0 = Date.now(); let left = budget;
+  if (!uniq.length) return { ok: false, error: none[0] || '읽을 글의 id나 번호를 주세요' };
+  const out = { ok: true, 글: [] }, next = [], done = [], fail = none, t0 = Date.now(); let left = budget;
   uniq.forEach(function (x) {
     const p = x.split('@'), at = Number(p[1]) || 0;
     if (left < 1200 || Date.now() - t0 > 180000) { next.push(x); return; }
@@ -213,10 +258,8 @@ function ntxReadMark_(nos) {
 // 다른 길(번호로 찾기·판례 원문 도구)로 원문을 받은 것도 읽음 — 도구 답 글과 물은 번호로 적는다
 function ntxReadFromTool_(name, input, text) {
   try {
-    if (name === 'lookup_nts_ruling') { // 요지·회신이 잘리지 않고 다 온 글만
-      const o = JSON.parse(text), L = (o && (o.같은번호 || (o.글 ? [].concat(o.글) : []))) || [];
-      ntxReadMark_(L.filter(function (x) { return x && x.회신 && x.회신.length < 1500; }).map(function (x) { return x.번호; }));
-    } else if (name === 'get_tax_precedent_detail') ntxReadMark_(citeExtract_(String(text || '').slice(0, 600) + '\n' + JSON.stringify(input || {})).filter(function (c) { return c.종류 !== '조문'; }).slice(0, 2).map(function (c) { return c.no || c.근거; }));
+    // 번호 찾기(lookup_nts_ruling)는 요지·결론만 오고 사실관계·판단이 없어 「읽음」으로 치지 않는다 — 전문은 find_tax_cases {ids:[번호]}
+    if (name === 'get_tax_precedent_detail') ntxReadMark_(citeExtract_(String(text || '').slice(0, 600) + '\n' + JSON.stringify(input || {})).filter(function (c) { return c.종류 !== '조문'; }).slice(0, 2).map(function (c) { return c.no || c.근거; }));
   } catch (e) { }
   return text;
 }

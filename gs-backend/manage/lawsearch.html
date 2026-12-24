@@ -39,6 +39,11 @@
   .lsp-it .g{ display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; font-size:12.5px; color:var(--sub); }
   .lsp-dead{ color:#b3261e; font-weight:600; } .lsp-acts{ display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; } .lsp-txt{ white-space:pre-wrap; word-break:break-word; } .lsp-back{ display:none; }
   .lsp-h{ margin:10px 0 2px; font-size:13px; font-weight:700; }
+  #lspSets{ flex:1 1 100%; display:flex; flex-direction:column; gap:6px; } #lspSets[hidden], .lsp-form [hidden]{ display:none; }
+  .lsp-set{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; } .lsp-set .n{ flex:0 0 34px; font-size:12px; color:var(--sub); }
+  .lsp-form .lsp-set .w{ flex:3 1 300px; min-width:0; } .lsp-form .lsp-set .l{ flex:1 1 170px; min-width:0; } .lsp-form .btn{ height:30px; padding-top:0; padding-bottom:0; }
+  .lsp-used{ font-size:12px; color:var(--sub); line-height:1.55; margin-bottom:6px; } .lsp-chips{ display:flex; flex-wrap:wrap; gap:4px; margin:4px 0; }
+  .lsp-chips button{ border:1px solid var(--line); background:none; color:inherit; border-radius:12px; padding:2px 9px; font:inherit; font-size:12px; cursor:pointer; } .lsp-chips button.on{ background:rgba(176,138,42,.18); border-color:#b08a2a; font-weight:600; }
   @media (max-width:700px){ .lsp-doc{ display:none; border-left:none; padding-left:0; max-height:none; position:static; } .lsp-wrap.doc .lsp-doc{ display:block; } .lsp-wrap.doc .lsp-list{ display:none; } .lsp-back{ display:inline-block; } }
 </style>
 <div class="view" id="view-lawsearch">
@@ -64,7 +69,10 @@
         <select id="lspKind" title="종류"><option value="">예규와 판례</option><option>예규</option><option>판례</option></select>
         <select id="lspRes" title="결과(판례·결정례)"><option value="">결과 모두</option><option value="납세자">납세자 쪽</option><option value="과세관청">과세관청 쪽</option></select>
         <input id="lspFrom" class="yr" type="text" inputmode="numeric" maxlength="4" title="시작 연도" placeholder="연도"> <span class="lsi-note">부터</span>
+        <button type="button" id="lspMany" class="btn" title="검색어를 여러 벌로 나누어 한 번에 찾기">여러 벌</button>
+        <select id="lspOld" title="넥스나 세무사님이 앞서 쓴 검색어를 열어 고쳐 찾기"><option value="">지난 검색어</option></select>
         <button type="submit" id="lspGo" class="btn-gold">찾기</button>
+        <div id="lspSets" hidden></div>
       </form>
       <div class="lsp-wrap" id="lspWrap">
         <div id="lspList" class="lsp-list"><div class="lsi-note">국세법령정보시스템의 예규·판례·심판례를 찾습니다(0원). 고객 이름은 넣지 마세요.</div></div>
@@ -666,18 +674,72 @@
 
   // ---------- [2026-12-25] 예규·판례 탭 ----------
   (function(){
-    var $ = function(id){ return document.getElementById(id); }, items = [], cur = null, gen = 0;
+    var $ = function(id){ return document.getElementById(id); }, items = [], cur = null, gen = 0, many = false, olds = [], last = null, side = '';
+    // 여러 벌 — 갈래는 ; 로, 같은 뜻은 쉼표로. 넥스가 쓰는 것과 같은 찾기다
+    function setRow(s){
+      s = s || {}; var n = $('lspSets').querySelectorAll('.lsp-set').length; if (n >= 5) return null;
+      var d = document.createElement('div'); d.className = 'lsp-set';
+      d.innerHTML = '<span class="n"></span><input class="w" type="text" title="갈래는 ; 로 나누고 같은 뜻은 쉼표로" placeholder="예: 일시적, 대체취득 ; 증여, 수증"><input class="l" type="text" title="이 조문이 관련 법령에 적힌 글만" placeholder="조문(없어도 됨)"><select class="k" title="종류"><option value="">예규와 판례</option><option>예규</option><option>판례</option></select><select class="s" title="차례"><option value="정확도">관련된 순</option><option value="날짜">새 글 순</option><option value="둘">둘 다</option></select><button type="button" class="btn" data-lspx="1" title="이 벌 빼기">빼기</button>';
+      d.querySelector('.w').value = s.groups || ''; d.querySelector('.l').value = s.law || ''; d.querySelector('.k').value = s.kind || ''; d.querySelector('.s').value = s.sort || (n ? '정확도' : '둘');
+      $('lspSets').insertBefore(d, $('lspSets').querySelector('.lsp-add')); num(); return d;
+    }
+    function num(){ var L = $('lspSets').querySelectorAll('.lsp-set'); Array.prototype.forEach.call(L, function(x, i){ x.querySelector('.n').textContent = (i + 1) + '벌'; }); var a = $('lspSets').querySelector('.lsp-add button'); if (a) a.disabled = L.length >= 5; }
+    function setMany(on, sets){
+      many = on; $('lspSets').hidden = !on; $('lspQ').hidden = on; $('lspKind').hidden = on; $('lspRes').hidden = on; $('lspMany').textContent = on ? '한 줄로' : '여러 벌';
+      if (!on) return;
+      if (sets || !$('lspSets').querySelector('.lsp-set')){
+        $('lspSets').innerHTML = '<div class="lsp-add"><button type="button" class="btn" data-lspadd="1">벌 더하기</button> <span class="lsi-note">같은 쟁점을 다른 말로 두세 벌 적으면 빠뜨리는 글이 줄어듭니다.</span></div>';
+        (sets || [{ groups: $('lspQ').value.trim() }, {}]).forEach(setRow);
+      }
+    }
+    function readSets(){ return Array.prototype.map.call($('lspSets').querySelectorAll('.lsp-set'), function(d){ return { groups: d.querySelector('.w').value.trim(), law: d.querySelector('.l').value.trim(), kind: d.querySelector('.k').value, sort: d.querySelector('.s').value }; }).filter(function(s){ return s.groups; }); }
+    $('lspMany').addEventListener('click', function(){ setMany(!many); var w = many ? $('lspSets').querySelector('.w') : $('lspQ'); if (w) w.focus(); });
+    $('lspSets').addEventListener('click', function(ev){
+      if (ev.target.closest('[data-lspadd]')){ var d = setRow({}); if (d) d.querySelector('.w').focus(); return; }
+      var x = ev.target.closest('[data-lspx]'); if (!x) return; var L = $('lspSets').querySelectorAll('.lsp-set');
+      if (L.length > 1) x.closest('.lsp-set').remove(); else x.closest('.lsp-set').querySelector('.w').value = ''; num();
+    });
+    function loadOld(){
+      callGas('nts_find', { recent: 1 }).then(function(r){
+        olds = r && r.ok && r.목록 || [];
+        $('lspOld').innerHTML = '<option value="">' + (olds.length ? '지난 검색어' : '지난 검색어 없음') + '</option>' + olds.map(function(o, i){ return '<option value="' + i + '">' + lsiEsc_(o.때 + ' ' + o.누가 + ' — ' + String(o.sets[0] && o.sets[0].groups || '').slice(0, 40)) + '</option>'; }).join('');
+      }).catch(function(){ olds = []; });
+    }
+    $('lspOld').addEventListener('change', function(){ var o = olds[Number(this.value)]; if (this.value === '' || !o) return; $('lspTax').value = o.tax || ''; $('lspFrom').value = String(o.from || '').slice(0, 4); setMany(true, o.sets); this.value = ''; });
+    document.querySelectorAll('.lsi-tab[data-lsitab="prec"]').forEach(function(b){ b.addEventListener('click', loadOld); });
     function err(e){ return String(e && e.message || e || '서버가 답하지 않았습니다').slice(0, 160); }
     function group(name, g){
       if (!g) return '';
-      var side = g.결과별 ? ' · 납세자 쪽 ' + g.결과별.납세자쪽 + ' / 과세관청 쪽 ' + g.결과별.과세관청쪽 + '(가까운 글 ' + g.가까운글 + '건 가운데)' : '';
+      var side = g.결과별 ? ' · 납세자 쪽 ' + g.결과별.납세자쪽 + ' / 과세관청 쪽 ' + g.결과별.과세관청쪽 + (g.가까운글 ? '(가까운 글 ' + g.가까운글 + '건 가운데)' : '') : '';
       return '<div class="lsp-h">' + name + ' <span class="lsi-note">모은 글 ' + g.모은글 + '건' + side + '</span></div>' + (g.목록.length ? g.목록.map(function(x){
         var i = items.push(x) - 1;
         return '<button type="button" class="lsp-it" data-lspi="' + i + '"><span class="m"><span>' + lsiEsc_(x.번호) + '</span><span>' + lsiEsc_(x.날짜) + '</span>' + (x.세목 ? '<span>' + lsiEsc_(x.세목) + '</span>' : '') + (x.결과 ? '<b>' + lsiEsc_(x.결과) + '</b>' : '') + (x.지워짐 ? '<span class="lsp-dead">⛔ 지워진 예규</span>' : '') + '</span><span class="t">' + lsiEsc_(x.제목) + '</span><span class="g">' + lsiEsc_(x.요지) + '</span></button>';
       }).join('') : '<div class="lsi-note">조건에 맞는 글이 없습니다.</div>');
     }
+    // 여러 벌 결과 — 판례는 받아 둔 목록을 이긴 쪽/진 쪽으로 화면에서 가른다
+    function drawSets(){
+      var r = last, h = ''; items = []; cur = null;
+      h += '<div class="lsp-used">' + (r.쓴검색어 || []).map(function(u){ return lsiEsc_(u.벌 + ' · ' + u.찾은말 + (u.조문 ? ' · ' + u.조문 : '')) + ' — ' + ['예규', '판례'].filter(function(k){ return u[k]; }).map(function(k){ return k + ' ' + u[k].걸린글 + '건 걸림(새 글 ' + u[k].새로모은글 + ')'; }).join(', '); }).join('<br>') + (r.못찾은벌 ? '<br><span class="lsp-dead">찾지 못한 벌: ' + lsiEsc_(r.못찾은벌.join(' / ')) + '</span>' : '') + '</div>';
+      if (r.첫벌에많이나온조문) h += '<div class="lsi-note">첫 벌에 많이 나온 조문 — 누르면 빈 조문 칸에 들어갑니다</div><div class="lsp-chips">' + r.첫벌에많이나온조문.filter(function(t){ return t.indexOf('이름 모름') !== 0; }).map(function(t){ return '<button type="button" data-lsplaw="' + lsiEsc_(t.replace(/ \d+건$/, '')) + '">' + lsiEsc_(t) + '</button>'; }).join('') + '</div>';
+      if (r.판례){
+        var g = r.판례, all = g.목록.concat(g.더본이긴결정 || []), L = side ? all.filter(function(x){ return x.쪽 === side; }) : g.목록;
+        h += '<div class="lsp-chips">' + [['', '판례 모두'], ['납세자', '납세자 쪽'], ['과세관청', '과세관청 쪽']].map(function(s){ return '<button type="button" data-lspside="' + s[0] + '"' + (s[0] === side ? ' class="on"' : '') + '>' + s[1] + '</button>'; }).join('') + '</div>' + group('판례·결정례', { 모은글: g.모은글, 결과별: g.결과별, 목록: L });
+      }
+      $('lspList').innerHTML = h + group('예규', r.예규);
+    }
     $('lspForm').addEventListener('submit', function(ev){
       ev.preventDefault();
+      if (many){
+        var sets = readSets(); if (!sets.length){ $('lspSets').querySelector('.w').focus(); return; }
+        var me = ++gen, go = $('lspGo'); go.disabled = true; $('lspWrap').classList.remove('doc'); side = '';
+        $('lspList').innerHTML = '<div class="lsi-note">' + sets.length + '벌로 찾는 중입니다 — 벌마다 몇 초씩 걸립니다.</div>';
+        callGas('nts_find', { sets: sets, tax: $('lspTax').value, from: $('lspFrom').value.trim(), gist: 200, view: 1 }).then(function(r){
+          if (me !== gen) return; go.disabled = false;
+          if (!r || !r.ok){ $('lspList').innerHTML = '<div class="lsp-dead">' + lsiEsc_(r && r.error || '찾지 못했습니다') + '</div>'; return; }
+          last = r; drawSets(); $('lspDoc').innerHTML = '<div class="lsi-note">글을 고르면 원문이 나옵니다.</div>'; loadOld();
+        }).catch(function(e){ if (me !== gen) return; go.disabled = false; $('lspList').innerHTML = '<div class="lsp-dead">' + lsiEsc_(err(e)) + '</div>'; });
+        return;
+      }
       var q = $('lspQ').value.trim(); if (!q){ $('lspQ').focus(); return; }
       var my = ++gen, b = $('lspGo'); b.disabled = true; $('lspWrap').classList.remove('doc');
       $('lspList').innerHTML = '<div class="lsi-note">찾는 중입니다 — 말마다 몇 초씩 걸립니다.</div>';
@@ -689,6 +751,8 @@
       }).catch(function(e){ if (my !== gen) return; b.disabled = false; $('lspList').innerHTML = '<div class="lsp-dead">' + lsiEsc_(err(e)) + '</div>'; });
     });
     $('lspList').addEventListener('click', function(ev){
+      var sd = ev.target.closest('[data-lspside]'); if (sd){ side = sd.dataset.lspside; drawSets(); return; }
+      var lw = ev.target.closest('[data-lsplaw]'); if (lw){ var C = $('lspSets').querySelectorAll('.l'), e0 = Array.prototype.filter.call(C, function(c){ return !c.value.trim(); })[0]; if (e0){ e0.value = lw.dataset.lsplaw; e0.focus(); } else if (typeof showToast === 'function') showToast('빈 조문 칸이 없습니다 — 벌을 더하세요', 'error'); return; }
       var b = ev.target.closest('[data-lspi]'); if (!b) return;
       var x = cur = items[Number(b.dataset.lspi)];
       Array.prototype.forEach.call($('lspList').querySelectorAll('.lsp-it'), function(y){ y.classList.toggle('on', y === b); });

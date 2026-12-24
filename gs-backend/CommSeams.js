@@ -406,6 +406,8 @@ function commSeamList_() {
     { 길: '넥스 find_tax_cases·「법령·서식 › 예규·판례」 탭 → 국세법령정보시스템 낱말 찾기 → 합치기·줄 세우기 · 지워진 예규 표(업무관리자/_지워진예규.json) → ⛔', fn: function () {
       if (typeof ntsFind_ !== 'function' || typeof ntsMntcHit_ !== 'function') return '예규·판례 찾기(NtsFind.js)가 이 판에 없음';
       if (String(callClaude).indexOf("block.name === 'find_tax_cases'") === -1) return '넥스 도구 find_tax_cases 처리가 대화창 넥스에 없음';
+      if (typeof ntsSets_ !== 'function' || typeof ntsDocs_ !== 'function') return '여러 벌 찾기·전문 읽기(NtsSets.js)가 이 판에 없음';
+      if (String(callClaude).indexOf('ntxToolGate_') === -1) return '원문을 읽지 않은 예규·판례 번호를 막는 문이 대화창 넥스 저장 도구 앞에 없음';
       if (String(citeCheckRuling_).indexOf('ntsMntcHit_') === -1) return '근거 확인표가 지워진 예규를 보지 않음';
       const f = ntmFile_(); if (!f) return '지워진 예규 표(업무관리자/_지워진예규.json)가 없음 — 지워진 예규가 ✅로 나옴';
       return ntsMntcHit_('서면-2015-상속증여-0000') === null ? '' : '지워진 예규 표가 없는 번호를 있다고 함';

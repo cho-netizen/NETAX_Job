@@ -101,6 +101,7 @@ function ntfOne_(kind, words, o) {
 // 넥스 도구 find_tax_cases · 「예규·판례」 탭 — { words:[…], must:[…], kind:'모두|판례|예규', tax, result, from, to, limit }
 function ntsFind_(a) {
   a = a || {};
+  if (a.recent) return { ok: true, 목록: ntxRecent_() };   // 지난 검색어(넥스·세무사님)
   if (a.sets) return ntsSets_(a);                       // 여러 벌 찾기(NtsSets.js)
   if (a.ids) return ntsDocs_(a.ids);                    // 전문 여럿 읽기
   if (a.paste) return ntsPasteCheck_(a.paste);          // 붙여 넣은 글의 번호 맞대기
@@ -132,7 +133,7 @@ function ntsFindDoc_(id) {
   try {
     const f = ntxFull_(id); // 전문 그대로 — 예전엔 요지 1,200·회신 1,500자에서 잘렸다
     if (!f) return { ok: false, error: '원문을 읽지 못함' };
-    const d = { id: f.id, 번호: f.번호, 제목: f.제목, 날짜: f.날짜, 관련법령: f.관련법령, 하급심: f.하급심, 요지: f.요지, 회신: f.전문 };
+    const d = { id: f.id, 번호: f.번호, 제목: f.제목, 날짜: f.날짜, 관련법령: f.관련법령, 하급심: f.하급심, 요지: f.요지, 회신: f.전문, 원문: f.원문 };
     ntxReadMark_([f.번호]);
     const h = ntsMntcHit_(d.번호);
     return { ok: true, 글: d, 지워짐: h && !h.같은번호가능 ? ntsMntcText_(h) : '' };

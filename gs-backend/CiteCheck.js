@@ -343,8 +343,9 @@ function ntsVerdict_(t) {
 function ntsLookupAny_(no) {
   no = String(no || '').trim();
   if (!no) return { ok: false, error: '번호를 주세요(예: 서면-2026-부동산-3829, 재산세과-1006, 2014두123, 조심2020서1234)' };
-  const isNts = new RegExp('^(?:' + CITE_NTS_RE_.source + ')$').test(no.replace(/\s+/g, ''));
-  const isCase = !isNts && (/(조심|국심)\s*\d{4}\s*[가-힣]\s*\d+/.test(no) || new RegExp('(19|20)\\d{2}\\s*-?\\s*(' + CITE_COURT_ + ')\\s*-?\\s*\\d{2,6}').test(no));
+  const isSim = /^(조심|국심)\s*-?\s*\d{4}\s*-?\s*[가-힣]{1,3}\s*-?\s*\d+/.test(no);   // [2026.12.25] 누리집 꼴 「조심-2025-서-4086」도 심판례로
+  const isNts = !isSim && new RegExp('^(?:' + CITE_NTS_RE_.source + ')$').test(no.replace(/\s+/g, ''));
+  const isCase = !isNts && (isSim || /(조심|국심)\s*\d{4}\s*[가-힣]\s*\d+/.test(no) || new RegExp('(19|20)\\d{2}\\s*-?\\s*(' + CITE_COURT_ + ')\\s*-?\\s*\\d{2,6}').test(no));
   const r = isCase ? ntsCaseLookup_(no) : ntsRulingLookup_(no);
   const out = Object.assign({ 종류: isCase ? '판례·심판례' : '예규·해석례', 찾은번호: no }, r);
   // [2026.12.25] 국세청이 지운(정비한) 예규면 원문이 남아 있어도 근거로 못 쓴다 — 대신 볼 해석을 함께(NtsFind.js)

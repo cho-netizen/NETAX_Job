@@ -64,6 +64,19 @@ function setsCheck(t) {
   t('이미 있던 번호는 막지 않고 알림', g && !g.back && g.unread.length === 1);
   t('읽은 번호만이면 그냥 지나감', box.ntxToolGate_(B('서면-2022-부동산-1011, 소득세법 제89조'), 'C4', U('써')) === null);
   t('긴 번호의 앞부분만 지우지 않음', box.ntxStrip_('서면-2022-부동산-77771', ['서면-2022-부동산-7777']).includes('77771'));
+  // 본문 칸엔 결론만, 전문은 붙임 html에 — 별지 관련 법령은 빼고, 번호로도 읽힘
+  const base = fakeRows, b64 = s => Buffer.from(s).toString('base64');
+  fakeRows = (a, pd) => {
+    if (a === 'ASIQTB002PR01') return pd.dcmDVO.ntstDcmId !== '30' ? base(a, pd) : { dcmDVO: { ntstDcmId: '30', ntstDcmDscmCntn: '조심-2025-서-0099', ntstDcmTtl: '제목', ntstDcmRgtDt: '20250301', ntstDcmGistCntn: '요지', ntstDcmCntn: '심판청구를 기각한다.' },
+      dcmHwpEditorDVOList: [{ dcmFleTy: 'html', dcmFleByte: '<p>1. 처분개요</p><p>' + '나'.repeat(1700) + '</p><p>심판청구를 기각한다.</p><p>&lt;별지&gt; 관련 법령</p><p>' + '법'.repeat(900) + '</p>' }] };
+    return { body: a === 'ASIPDI002PR01' && JSON.stringify(pd).includes('2025-서') ? [mk('30', '조심-2025-서-0099', '제목', '요지')] : [], totalCount: 0 }; };
+  const hz = box.ntsFind_({ ids: ['30'] }), hb = hz.글 && hz.글[0] && hz.글[0].전문 || '';
+  t('붙임 html의 전문을 읽음', /처분개요/.test(hb) && hb.includes('나'.repeat(1700)), hb.slice(0, 80));
+  t('별지 관련 법령은 뺌', !hb.includes('법'.repeat(50)) && /별지/.test(hb), hb.slice(-60));
+  const hn = box.ntsFind_({ ids: ['조심-2025-서-0099'] });
+  t('번호로도 전문을 읽음', hn.글 && hn.글.length === 1, JSON.stringify(hn).slice(0, 200));
+  box.ntxReadFromTool_('lookup_nts_ruling', { ok: true, 있음: true, 같은번호: [{ 번호: '서면-2022-부동산-4444', 요지: '요지' }] });
+  t('번호 찾기만 한 것은 읽음 아님', box.ntxUnread_('서면-2022-부동산-4444', '', '').막을것.length === 1);
   fakeRows = null; for (const k of Object.keys(cache)) delete cache[k]; for (const k of Object.keys(props)) if (/^NTX_/.test(k)) delete props[k];
 }
 const t = (n, c, x) => { if (c) ok++; else { bad++; console.log('✗ ' + n + (x !== undefined ? ' — ' + String(JSON.stringify(x)).slice(0, 260) : '')); } };

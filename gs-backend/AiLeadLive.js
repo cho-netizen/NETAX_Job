@@ -113,11 +113,16 @@ function caseProcAiLiveTools_() {
   tools.push({ name: 'law_search', description: '예규·해석례·판례·심판례 찾기(토큰 0, 국가법령정보센터) — category: precedent(판례)·interpretation(법령해석례)·administrative_rule(행정규칙)·tax_tribunal(조세심판원). 목록의 id로 law_attach 한다.',
     input_schema: { type: 'object', properties: { category: { type: 'string' }, query: { type: 'string' } }, required: ['category', 'query'] } });
   // [2026.12.10] 예규·판례 번호 하나로 국세법령정보시스템 원문(토큰 0) — 대화창 넥스와 같은 도구
-  tools.push({ name: 'lookup_nts_ruling', description: '국세청 예규(서면-2026-부동산-3829·재산세과-1006)·판례·심판례 번호 하나로 국세법령정보시스템 원문의 제목·요지·회신(토큰 0). 없으면 있음:false — 그 번호는 근거로 쓰지 마라. 「지워짐」이면 국세청이 정비한 예규 — 대신볼해석을 열어 쓴다.',
+  tools.push({ name: 'lookup_nts_ruling', description: '국세청 예규(서면-2026-부동산-3829·재산세과-1006)·판례·심판례 번호 하나로 국세법령정보시스템 원문의 제목·요지·회신(토큰 0). 없으면 있음:false — 그 번호는 근거로 쓰지 마라. 「지워짐」이면 국세청이 정비한 예규 — 대신볼해석을 열어 쓴다. 요지와 결론만 온다 — 근거로 쓸 글은 find_tax_cases {ids:[번호]}로 전문(사실관계·판단)을 읽는다.',
     input_schema: { type: 'object', properties: { no: { type: 'string' } }, required: ['no'] } });
   // [2026.12.25] 낱말로 예규·판례 찾기 — 대화창 넥스와 같은 도구(NtsFind.js)
   tools.push({ name: 'find_tax_cases', description: '쟁점으로 국세청 예규·판례·심판례를 찾는 첫 도구(토큰 0). '+NTX_HOW_+' 불리한 것도 함께 적고, 「지워짐」은 근거로 쓰지 않는다. 고객 이름·주소는 넣지 않는다.',
     input_schema: { type: 'object', properties: {
+      sets: { type: 'array', description: '벌 2~6개. 예: [{"name":"묶음+조문","groups":[["증여받은 주택","수증 주택"],["일시적 2주택","종전주택"]],"law":"소득세법 시행령 제155조"}]', items: { type: 'object', properties: {
+        name: { type: 'string', description: '벌 이름(짧게)' }, groups: { type: 'array', items: { type: 'array', items: { type: 'string' } }, description: '갈래마다 같은 뜻 말 묶음. 묶음 안은 하나라도, 갈래끼리는 모두 들어 있는 글' },
+        law: { type: 'string', description: '이 조문을 다룬 글만(예: 소득세법 시행령 제155조)' }, kind: { type: 'string', enum: ['모두', '예규', '판례'] }, tax: { type: 'string' }, sort: { type: 'string', enum: ['정확도', '날짜'] } } } },
+      ids: { type: 'array', items: { type: 'string' }, description: '전문을 읽을 목록의 id나 번호들(한 번에 열 개쯤). 이어읽기 값도 여기에' },
+      paste: { type: 'string', description: '붙여 넣으신 글 — 그 안 예규·판례 번호가 실제로 있는지 맞대 본다' },
       words: { type: 'array', items: { type: 'string' }, description: '찾을 말 3~5개. 한 말 안의 낱말은 「모두 들어 있는 글」로 걸리니 두세 낱말씩, 서로 다르게 부른 말로(예: ["배우자 주식 이월과세","배우자 증여 주식 소각","의제배당 증여 자기주식","부당행위계산 배우자 증여 주식"])' },
       kind: { type: 'string', enum: ['모두', '판례', '예규'] }, tax: { type: 'string', description: '양도·상속·증여·부가·소득·법인·종부 등(비우면 모두)' },
       result: { type: 'string', description: '판례 결과로 거르기: 납세자(이긴 것)·과세관청(이긴 것) 또는 국승·국패·인용·기각처럼 결과 칸 글자 그대로' },
