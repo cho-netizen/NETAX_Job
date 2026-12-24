@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-24 11:42 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-24 13:26 UTC) -->
   <base target="_top">
   <!-- [2026-12-24] 공용 PC — 세무사님 「언제어디서든 항상 같은 환경」·전자책상 검토서에서 찾은 흠(남의 PC에서 넥스를 쓰고 창만 닫으면
      고객 이름·사건 내용 사본이 그 브라우저에 남음) → 「권커푸배」.
@@ -3041,7 +3041,7 @@
      · 서버 = SplitLines.js(splitView·splitList·splitRedo·splitPass·splitBack·splitSkip). 넥스는 doc_organize split_*로 같은 일을 한다(뒤 일은 aichat.html NXAI_TIDY_가 nxSL.redo를 부름).
      · 부르는 곳: 넥스 창 「저절로 정리」·서류 화면 「저절로 정리」의 「분리선 보기」·「확인할 묶음」. -->
 <style>
-  .nxsl-body{ flex:1; min-height:0; overflow:auto; padding:10px 12px 24px; }
+  .nxsl-body{ flex:1; min-height:0; overflow:hidden auto; padding:10px 12px 24px; }
   .nxsl-note{ padding:6px 12px; font-size:13px; border-bottom:1px solid var(--line, #ddd); display:flex; flex-wrap:wrap; gap:4px 14px; align-items:center; }
   .nxsl-key{ display:inline-flex; align-items:center; gap:5px; color:var(--muted, #667); white-space:nowrap; }
   .nxsl-key i{ display:inline-block; width:4px; height:15px; border-radius:2px; }
@@ -3072,8 +3072,9 @@
   .nxsl-key .q{ background:repeating-linear-gradient(180deg, #d9822b 0 4px, transparent 4px 7px); }
   .nxsl-cut.q::after{ content:'?'; position:absolute; top:26px; left:4px; width:18px; height:18px; line-height:18px; border-radius:9px; font-size:12px; font-weight:700; text-align:center; background:#d9822b; color:#fff; }
   .nxsl-cut.over i{ background:#c0392b; width:7px; }
-  .nxsl-cut b{ position:absolute; top:50%; left:3px; width:20px; height:20px; line-height:18px; border-radius:10px; text-align:center; font-size:14px; background:#445; color:#fff; opacity:0; }
-  .nxsl-cut:hover b, .nxsl-cut:focus-visible b{ opacity:1; }
+  .nxsl-cut b{ position:absolute; top:50%; left:3px; width:20px; height:20px; line-height:18px; border-radius:10px; text-align:center; font-size:14px; background:#eef1f7; color:#445; box-shadow:inset 0 0 0 1px #aab3c5; }
+  .nxsl-cut.g b, .nxsl-cut:hover b, .nxsl-cut:focus-visible b{ background:#20407a; color:#fff; box-shadow:none; }
+  .nxsl-cut.m b{ background:#c0392b; color:#fff; box-shadow:none; }
   .nxsl-foot{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; padding:9px 12px; border-top:1px solid var(--line, #ddd); background:var(--bg-soft, #f4f6fa); }
   .nxsl-foot .st{ flex:1 1 200px; font-size:13px; min-width:0; }
   .nxsl-foot .nxfv-btn:disabled{ opacity:.45; cursor:default; }
@@ -3217,7 +3218,7 @@
   };
   function dirtyAsk_(){ return !!(W && W.groups && dirty()); }
   function start(w){
-    var v = w.view, gs = (v.parts || []).map(function(p){ return { name: String(p.name || '').replace(/\.pdf$/i, ''), pages: p.pages.slice(), by: 'g' }; });
+    var v = w.view, gs = (v.parts || []).map(function(p){ return { name: String(p.name || '').replace(/\.pdf$/i, '').replace(/^서류_[\d~·]+쪽$/, ''), pages: p.pages.slice(), by: 'g' }; }); // 「서류_○쪽」은 이름 없이 붙은 이름 — 쪽이 바뀌면 따라 바뀌게 빈칸으로
     (v.skip || []).forEach(function(s){ gs.push({ name: s.label || '', pages: s.pages.slice(), by: 'g', skip: true }); });
     var seen = {}; gs.forEach(function(g){ g.pages.forEach(function(p){ seen[p] = 1; }); });
     var miss = []; for (var p = 1; p <= w.n; p++) if (!seen[p]) miss.push(p);
@@ -3252,15 +3253,39 @@
   }
   // 선 켜고 끄기 — k = 화면 차례에서 그 자리 앞까지의 쪽 수
   function at(k){ var c = 0; for (var i = 0; i < W.groups.length; i++){ var g = W.groups[i]; if (k < c + g.pages.length) return { i: i, off: k - c }; c += g.pages.length; } return null; }
+  // 이름은 쪽을 따라간다 — 합치면 앞 이름이 남고(앞이 빈 이름·방금 그은 선의 짐작 이름이면 뒤 이름), 없어진 이름은 기억했다가 그 쪽이 다시 갈라지면 되살린다
+  function solid(g){ return g.name && !g.skip ? (g.named ? 3 : g.org || g.by === 'g' ? 2 : 1) : 0; }
+  function rec(g){ return { name: g.name, pages: g.pages.slice(), named: g.named, org: g.org || (g.by === 'g' ? 1 : 0) }; }
+  function wear(g, x){ g.name = x ? x.name : ''; g.named = x ? x.named : 0; g.org = x ? x.org : 0; g.wait = 0; }
+  function join(a, c){
+    var ra = rec(a), rc = rec(c), lost = (a.lost || []).concat(c.lost || []);
+    if (solid(c) && (!solid(a) || solid(a) === 1 && solid(c) > 1)){ lost.push(ra); wear(a, rc); rc.on = 1; }
+    if (rc.name) lost.push(rc);
+    a.lost = lost.filter(function(x){ return x.name; }); a.skip = !!(a.skip && c.skip); a.pages = a.pages.concat(c.pages);
+  }
+  function nameBack(g, ng){ // 새로 갈라진 뒤쪽(ng)에 맞는 이름을 기억에서 찾음
+    var L = g.lost || [], best = null, bs = 0; delete g.lost;
+    function hit(x, d){ return x.pages.filter(function(p){ return d.pages.indexOf(p) >= 0; }).length; }
+    L.forEach(function(x){ var n = hit(x, ng), m = hit(x, g); if (n && n >= m && n >= bs){ bs = n; best = x; } });
+    var back = L.filter(function(x){ return x !== best && hit(x, ng) > hit(x, g); }), stay = L.filter(function(x){ return x !== best && back.indexOf(x) < 0; });
+    if (best){
+      if (best.on && g.name === best.name){ // 뒤 이름을 앞이 물려받아 쓰고 있었으면 뒤로 돌려주고, 앞은 제 이름을 찾는다
+        var own = null; stay.forEach(function(x){ if (!x.on && hit(x, g)) own = x; }); stay = stay.filter(function(x){ return x !== own; }); wear(g, own); if (!own) guess(g);
+      }
+      wear(ng, best);
+    }
+    if (stay.length) g.lost = stay; if (back.length) ng.lost = back;
+    return !!best;
+  }
   function toggle(k, quiet){
     var p = at(k); if (!p) return; if (!quiet) save();
-    if (p.off){ var g = W.groups[p.i], ng = { name: '', pages: g.pages.splice(p.off), by: 'm', skip: g.skip }; W.groups.splice(p.i + 1, 0, ng); guess(ng); }
-    else if (p.i){ var a = W.groups[p.i - 1], c = W.groups.splice(p.i, 1)[0]; a.pages = a.pages.concat(c.pages); }
+    if (p.off){ var g = W.groups[p.i], ng = { name: '', pages: g.pages.splice(p.off), by: 'm', skip: g.skip }; W.groups.splice(p.i + 1, 0, ng); if (!nameBack(g, ng)) guess(ng); }
+    else if (p.i) join(W.groups[p.i - 1], W.groups.splice(p.i, 1)[0]);
     if (!quiet) render(k);
   }
   function move(page, gi, ref, after){ // 쪽을 다른 서류로 — ref 쪽 앞/뒤에(없으면 쪽 차례대로)
     var from = W.groups.find(function(g){ return g.pages.indexOf(page) >= 0; }), to = W.groups[gi]; if (!from || !to) return;
-    save(); from.pages.splice(from.pages.indexOf(page), 1);
+    save(); var was = rec(from); from.pages.splice(from.pages.indexOf(page), 1); if (!from.pages.length && was.name){ if (!solid(to)){ wear(to, was); was.on = 1; } to.lost = (to.lost || []).concat(from.lost || [], was); }
     var x = ref ? to.pages.indexOf(ref) : -1;
     if (x < 0){ x = to.pages.findIndex(function(p){ return p > page; }); if (x < 0) x = to.pages.length; } else if (after) x++;
     to.pages.splice(x, 0, page); to.by = to.by || 'm';
@@ -3275,15 +3300,20 @@
           var t = i ? (q ? '자신 없는 자리 — ' + q + '. 누르면 여기서 나눕니다' : '누르면 여기서 나눕니다') : (q ? '자신 없는 자리 — ' + q + '. ' : '') + '누르면 선을 지우고 앞 서류에 붙입니다 · 끌면 옮깁니다';
           h.push('<button type="button" class="nxsl-cut ' + cls + '" data-k="' + k + '" title="' + esc(t) + '" aria-label="' + p + '쪽 앞 — ' + esc(t) + '"><i></i><b>' + (i ? '＋' : '−') + '</b></button>'); }
         h.push('<div class="nxsl-cell ' + (gi % 2 ? 'a' : 'b') + (g.skip ? ' skip' : '') + (g.pages.length === 1 ? ' one' : '') + '" data-p="' + p + '" data-g="' + gi + '"><div class="nxsl-doc">'
-          + (i ? '' : '<div class="nxsl-name"><input type="text" value="' + esc(g.name) + '" placeholder="' + (g.wait ? '이름 짐작 중…' : '서류 이름') + '" aria-label="서류 이름" data-name="' + gi + '"' + (g.skip ? ' disabled' : '') + '><span>' + (gi + 1) + ' · ' + label(g.pages) + ' <label title="빈 쪽·광고처럼 서류로 떼지 않을 쪽"><input type="checkbox" data-skip="' + gi + '" style="width:14px;height:14px;min-height:0;margin:0;padding:0;vertical-align:-2px;"' + (g.skip ? ' checked' : '') + '> 떼지 않음</label></span></div>') + '</div>'
+          + (i ? '' : '<div class="nxsl-name"><input type="text" value="' + esc(g.name) + '" placeholder="' + (g.wait ? '이름 짐작 중…' : esc('서류_' + label(g.pages))) + '" title="비워 두시면 「서류_○~○쪽」으로 저장됩니다" aria-label="서류 이름" data-name="' + gi + '"' + (g.skip ? ' disabled' : '') + '><span>' + (gi + 1) + ' · ' + label(g.pages) + ' <label title="빈 쪽·광고처럼 서류로 떼지 않을 쪽"><input type="checkbox" data-skip="' + gi + '" style="width:14px;height:14px;min-height:0;margin:0;padding:0;vertical-align:-2px;"' + (g.skip ? ' checked' : '') + '> 떼지 않음</label></span></div>') + '</div>'
           + '<div class="nxsl-pic" tabindex="0" role="button" aria-label="' + p + '쪽 크게 보기">' + (w.thumbs[p] ? '<img src="' + w.thumbs[p] + '" alt="">' : '<span class="w">' + p + '쪽</span>') + '</div><div class="nxsl-no">' + p + '쪽</div></div>');
         k++;
       });
     });
     b.innerHTML = '<div class="nxsl-flow">' + h.join('') + '</div>' + nearHtml();
-    b.scrollTop = top; note(); foot(); wire(b); lazy(b);
+    b.scrollTop = top; note(); foot(); wire(b); lazy(b); fit();
     if (focusCut){ var f = b.querySelector('[data-k="' + focusCut + '"]'); if (f) f.focus({ preventScroll: true }); }
   }
+  function fit(){ // 서류 이름 칸이 화면 오른쪽 밖으로 넘치지 않게 — 줄 끝 쪽이면 남은 너비만큼만
+    var b = W && W.q && W.q('.nxsl-body'); if (!b) return; var fl = b.querySelector('.nxsl-flow'); if (!fl) return;
+    b.querySelectorAll('.nxsl-name').forEach(function(x){ x.style.maxWidth = Math.max(100, fl.clientWidth - x.closest('.nxsl-cell').offsetLeft + fl.offsetLeft - 4) + 'px'; });
+  }
+  window.addEventListener('resize', fit);
   function nearHtml(){
     var v = W.view; if (v.parts.length || !v.near.length) return '';
     return '<div class="nxsl-near"><b>같은 폴더에 있는 PDF</b> — 이 묶음을 언제 어떻게 나눴는지 기록이 없습니다. 이 묶음에서 나온 옛 조각을 고르시면, 새로 나눈 뒤 휴지통으로 보냅니다(고르지 않으면 그대로 둡니다).'
@@ -3292,7 +3322,7 @@
   function note(){
     var n = W.q('.nxsl-note'), v = W.view, q = Object.keys(W.unsure).length, t = (v.parts || []).filter(function(p){ return p.touched; }), gone = (v.parts || []).filter(function(p){ return !p.there; });
     n.hidden = false;
-    n.innerHTML = '<span><b>' + esc(v.state) + '</b> · ' + W.n + '쪽 · 서류 ' + W.groups.filter(function(g){ return !g.skip; }).length + '개</span><span class="nxsl-key"><i class="g"></i>GAS가 그은 선</span><span class="nxsl-key"><i class="m"></i>직접 그으신 선</span><span class="nxsl-key"><i class="q"></i>자신 없는 자리' + (q ? ' ' + q + '곳' : '') + '</span>'
+    n.innerHTML = '<span><b>' + esc(v.state) + '</b> · ' + W.n + '쪽 · 서류 ' + W.groups.filter(function(g){ return !g.skip; }).length + '개</span><span class="nxsl-key"><i class="g"></i>GAS가 그은 선</span><span class="nxsl-key"><i class="m"></i>직접 그으신 선</span><span class="nxsl-key"><i class="q"></i>자신 없는 자리' + (q ? ' ' + q + '곳' : '') + '</span><span><b>＋</b> 누르면 나눔 · <b>−</b> 누르면 합침 · 선을 끌면 옮김</span>'
       + (v.state === '확인 전' ? '<span>확인하시기 전에는 사건처리가 원본 묶음을 읽습니다</span>' : '')
       + (t.length ? '<span style="color:#b0461a;">' + esc(t.map(function(p){ return '「' + p.name + '」 ' + p.touched; }).join(', ')) + ' — 이 조각은 다시 나눠도 휴지통으로 보내지 않습니다</span>' : '')
       + (gone.length ? '<span style="color:#b0461a;">없어진 조각 ' + gone.length + '개 — 다시 나누면 새로 만듭니다</span>' : '');
