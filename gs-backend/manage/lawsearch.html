@@ -28,6 +28,18 @@
   .lsi-grid th:first-child, .lsi-grid td:first-child{ position:sticky; left:0; z-index:1; background:var(--panel); box-shadow:1px 0 0 var(--line); }
   .lsi-grid .lsi-cell{ display:block; width:100%; height:22px; line-height:18px; box-sizing:border-box; overflow-x:auto; overflow-y:hidden; white-space:nowrap; } /* 높이 고정 — 칸 안 스크롤 막대(style.html 한 모양, 칸 안은 얇게)가 생겨도 행 높이가 같게 */
   .lsi-grid .lsi-files a{ margin-right:6px; }
+  /* [2026-12-25] 예규·판례 */
+  .lsp-form{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-bottom:10px; }
+  .lsp-form #lspQ{ flex:1 1 320px; min-width:0; } .lsp-form select{ width:auto; } .lsp-form #lspGo{ height:30px; padding-top:0; padding-bottom:0; } .lsp-form .yr{ width:64px; flex:0 0 auto; }
+  .lsp-wrap{ display:flex; gap:12px; align-items:flex-start; }
+  .lsp-list{ flex:1 1 46%; min-width:0; } .lsp-doc{ flex:1 1 54%; min-width:0; position:sticky; top:0; max-height:calc(100vh - 230px); overflow-y:auto; border-left:1px solid var(--line); padding-left:12px; font-size:13.5px; line-height:1.65; }
+  .lsp-it{ display:block; width:100%; text-align:left; background:none; border:none; border-bottom:1px solid var(--line); padding:8px 6px; cursor:pointer; color:inherit; font:inherit; font-size:13px; line-height:1.5; }
+  .lsp-it.on{ background:rgba(176,138,42,.14); }
+  .lsp-it .m{ display:flex; flex-wrap:wrap; gap:4px 8px; font-size:11.5px; color:var(--sub); } .lsp-it .t{ font-weight:600; }
+  .lsp-it .g{ display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; font-size:12.5px; color:var(--sub); }
+  .lsp-dead{ color:#b3261e; font-weight:600; } .lsp-acts{ display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; } .lsp-txt{ white-space:pre-wrap; word-break:break-word; } .lsp-back{ display:none; }
+  .lsp-h{ margin:10px 0 2px; font-size:13px; font-weight:700; }
+  @media (max-width:700px){ .lsp-doc{ display:none; border-left:none; padding-left:0; max-height:none; position:static; } .lsp-wrap.doc .lsp-doc{ display:block; } .lsp-wrap.doc .lsp-list{ display:none; } .lsp-back{ display:inline-block; } }
 </style>
 <div class="view" id="view-lawsearch">
   <div class="view-head"><h2>법령·서식</h2></div>
@@ -37,12 +49,28 @@
   </div>
   <div class="lsi-tabs nx-tabbar" style="padding:0 14px; margin:0;">
     <button type="button" class="lsi-tab nx-tab active" data-lsitab="law">법령</button>
+    <button type="button" class="lsi-tab nx-tab" data-lsitab="prec">예규·판례</button>
     <button type="button" class="lsi-tab nx-tab" data-lsitab="form">서식</button>
     <button type="button" class="lsi-tab nx-tab" data-lsitab="ref">조견표</button>
     <button type="button" class="lsi-tab nx-tab" data-lsitab="reform">세제개편</button>
     <button type="button" class="lsi-tab nx-tab" data-lsitab="files">자료실</button>
   </div>
   <div class="view-body">
+    <!-- [2026-12-25 택스캔버스 흡수 3] 예규·판례 — 국세법령정보시스템에서 여러 말로 찾아 가까운 순으로, 넥스 도구 find_tax_cases와 같은 함수(0원) -->
+    <div id="lsiPane-prec" style="display:none;">
+      <form id="lspForm" class="lsp-form" autocomplete="off">
+        <input id="lspQ" type="text" title="찾을 말" placeholder="찾을 말 — 두세 낱말씩, 쉼표로 여러 가지(예: 배우자 주식 소각, 의제배당 자기주식)">
+        <select id="lspTax" title="세목"><option value="">세목 모두</option><option>양도</option><option>상증</option><option>소득</option><option>법인</option><option>부가</option><option>종부</option></select>
+        <select id="lspKind" title="종류"><option value="">예규와 판례</option><option>예규</option><option>판례</option></select>
+        <select id="lspRes" title="결과(판례·결정례)"><option value="">결과 모두</option><option value="납세자">납세자 쪽</option><option value="과세관청">과세관청 쪽</option></select>
+        <input id="lspFrom" class="yr" type="text" inputmode="numeric" maxlength="4" title="시작 연도" placeholder="연도"> <span class="lsi-note">부터</span>
+        <button type="submit" id="lspGo" class="btn-gold">찾기</button>
+      </form>
+      <div class="lsp-wrap" id="lspWrap">
+        <div id="lspList" class="lsp-list"><div class="lsi-note">국세법령정보시스템의 예규·판례·심판례를 찾습니다(0원). 고객 이름은 넣지 마세요.</div></div>
+        <div id="lspDoc" class="lsp-doc"><div class="lsi-note">왼쪽에서 글을 고르면 원문이 나옵니다.</div></div>
+      </div>
+    </div>
     <!-- [2026-12-23 차례 6] 자료실 — 걷은 「고객 열람」 화면 안에 있던 서식·해설서 폴더 보기를 그대로 옮김 -->
     <div id="lsiPane-files" style="display:none;">
       <div class="card">
@@ -626,7 +654,8 @@
   function lsiShowTab_(tab){
     lsiActiveTab_ = tab;
     document.querySelectorAll('.lsi-tab').forEach(function(b){ b.classList.toggle('active', b.dataset.lsitab === tab); });
-    ['law', 'form', 'ref', 'reform', 'files'].forEach(function(t){ document.getElementById('lsiPane-' + t).style.display = t === tab ? '' : 'none'; });
+    ['law', 'prec', 'form', 'ref', 'reform', 'files'].forEach(function(t){ document.getElementById('lsiPane-' + t).style.display = t === tab ? '' : 'none'; });
+    if (tab === 'prec') return; // [2026-12-25] 예규·판례 — 찾을 때만 서버를 부른다
     if (tab === 'form') lsiRenderForms_();
     if (tab === 'ref') lsiRenderRefs_();
     if (tab === 'files') { lsiLawref_(); return; }
@@ -634,6 +663,58 @@
     if (tab !== 'law') lsiLoadReviews_(function(){ if (lsiActiveTab_ === 'form') lsiRenderForms_(); else if (lsiActiveTab_ === 'ref') lsiRenderRefs_(); });
   }
   document.querySelectorAll('.lsi-tab').forEach(function(b){ b.addEventListener('click', function(){ lsiShowTab_(b.dataset.lsitab); }); });
+
+  // ---------- [2026-12-25] 예규·판례 탭 ----------
+  (function(){
+    var $ = function(id){ return document.getElementById(id); }, items = [], cur = null, gen = 0;
+    function err(e){ return String(e && e.message || e || '서버가 답하지 않았습니다').slice(0, 160); }
+    function group(name, g){
+      if (!g) return '';
+      var side = g.결과별 ? ' · 납세자 쪽 ' + g.결과별.납세자쪽 + ' / 과세관청 쪽 ' + g.결과별.과세관청쪽 + '(가까운 글 ' + g.가까운글 + '건 가운데)' : '';
+      return '<div class="lsp-h">' + name + ' <span class="lsi-note">모은 글 ' + g.모은글 + '건' + side + '</span></div>' + (g.목록.length ? g.목록.map(function(x){
+        var i = items.push(x) - 1;
+        return '<button type="button" class="lsp-it" data-lspi="' + i + '"><span class="m"><span>' + lsiEsc_(x.번호) + '</span><span>' + lsiEsc_(x.날짜) + '</span>' + (x.세목 ? '<span>' + lsiEsc_(x.세목) + '</span>' : '') + (x.결과 ? '<b>' + lsiEsc_(x.결과) + '</b>' : '') + (x.지워짐 ? '<span class="lsp-dead">⛔ 지워진 예규</span>' : '') + '</span><span class="t">' + lsiEsc_(x.제목) + '</span><span class="g">' + lsiEsc_(x.요지) + '</span></button>';
+      }).join('') : '<div class="lsi-note">조건에 맞는 글이 없습니다.</div>');
+    }
+    $('lspForm').addEventListener('submit', function(ev){
+      ev.preventDefault();
+      var q = $('lspQ').value.trim(); if (!q){ $('lspQ').focus(); return; }
+      var my = ++gen, b = $('lspGo'); b.disabled = true; $('lspWrap').classList.remove('doc');
+      $('lspList').innerHTML = '<div class="lsi-note">찾는 중입니다 — 말마다 몇 초씩 걸립니다.</div>';
+      callGas('nts_find', { q: q, tax: $('lspTax').value, kind: $('lspKind').value, result: $('lspRes').value, from: $('lspFrom').value.trim(), limit: 20, gist: 300 }).then(function(r){
+        if (my !== gen) return; b.disabled = false; items = []; cur = null;
+        if (!r || !r.ok){ $('lspList').innerHTML = '<div class="lsp-dead">' + lsiEsc_(r && r.error || '찾지 못했습니다') + '</div>'; return; }
+        $('lspList').innerHTML = (r.안내 ? '<div class="lsi-note">' + lsiEsc_(r.안내) + '</div>' : '') + group('판례·결정례', r.판례) + group('예규', r.예규);
+        $('lspDoc').innerHTML = '<div class="lsi-note">글을 고르면 원문이 나옵니다.</div>';
+      }).catch(function(e){ if (my !== gen) return; b.disabled = false; $('lspList').innerHTML = '<div class="lsp-dead">' + lsiEsc_(err(e)) + '</div>'; });
+    });
+    $('lspList').addEventListener('click', function(ev){
+      var b = ev.target.closest('[data-lspi]'); if (!b) return;
+      var x = cur = items[Number(b.dataset.lspi)];
+      Array.prototype.forEach.call($('lspList').querySelectorAll('.lsp-it'), function(y){ y.classList.toggle('on', y === b); });
+      $('lspWrap').classList.add('doc'); show(x, null, '원문을 읽는 중입니다.'); $('lspDoc').scrollTop = 0;
+      callGas('nts_find_doc', { id: x.id }).then(function(r){ if (cur === x) show(x, r && r.ok ? r.글 : null, r && r.ok ? '' : (r && r.error || '원문을 읽지 못했습니다'), r && r.지워짐); }).catch(function(e){ if (cur === x) show(x, null, err(e)); });
+    });
+    function show(x, d, note, dead){
+      dead = dead || x.지워짐; var link = d && /^https:\/\/taxlaw\.nts\.go\.kr\//.test(d.원문 || '') ? d.원문 : '';
+      $('lspDoc').innerHTML = '<button type="button" class="btn lsp-back" data-lspa="back">목록</button><div style="font-weight:700; font-size:15px;">' + lsiEsc_(x.제목) + '</div><div class="lsi-note">' + lsiEsc_([x.번호, x.날짜, x.종류, x.결과].filter(Boolean).join(' · ')) + '</div>' +
+        (dead ? '<div class="lsp-dead">' + lsiEsc_(dead) + '</div>' : '') + (x.주의 ? '<div class="lsp-dead">' + lsiEsc_(x.주의) + '</div>' : '') +
+        '<div class="lsp-acts"><button type="button" class="btn" data-lspa="case"' + (dead ? ' disabled title="지워진 예규는 근거로 붙이지 않습니다"' : '') + '>사건에 붙이기</button><button type="button" class="btn" data-lspa="nex" title="넥스가 답하면 비용이 듭니다">넥스에게 묻기</button>' + (link ? '<a class="btn" target="_blank" rel="noopener" href="' + lsiEsc_(link) + '">국세법령정보시스템에서 보기</a>' : '') + '</div>' +
+        (note ? '<div class="lsi-note">' + lsiEsc_(note) + '</div>' : '') +
+        '<div class="lsp-h">요지</div><div class="lsp-txt">' + lsiEsc_(d && d.요지 || x.요지) + '</div>' + (d && d.회신 ? '<div class="lsp-h">' + (x.결과 ? '내용' : '회신') + '</div><div class="lsp-txt">' + lsiEsc_(d.회신) + '</div>' : '') + (d && d.관련법령 ? '<div class="lsp-h">관련 법령</div><div class="lsp-txt">' + lsiEsc_(d.관련법령) + '</div>' : '') + (d && d.하급심 ? '<div class="lsp-h">앞 심급</div><div>' + lsiEsc_(d.하급심) + '</div>' : '');
+    }
+    $('lspDoc').addEventListener('click', function(ev){
+      var b = ev.target.closest('[data-lspa]'); if (!b || !cur) return; var x = cur, say = function(t, bad){ if (typeof showToast === 'function') showToast(t, bad ? 'error' : undefined); };
+      if (b.dataset.lspa === 'back'){ $('lspWrap').classList.remove('doc'); return; }
+      if (b.dataset.lspa === 'nex'){ if (typeof window.nxAiAskCmd_ === 'function') window.nxAiAskCmd_('국세법령정보시스템 ' + x.번호 + '(' + x.제목.slice(0, 80) + ') 원문을 읽고, 이 사건에 쓸 수 있는지와 사실관계가 다른 점을 말해 줘'); return; }
+      if (!lsSelectedId){ say('위에서 사건을 먼저 고르세요', true); $('lsCaseSelect').focus(); return; }
+      b.disabled = true;
+      callGas('case_proc', { caseId: lsSelectedId, step: 'ledgerAdvice', by: '세무사님', item: '근거', title: x.번호 + ' ' + x.제목.slice(0, 70), text: (x.결과 ? '결과 ' + x.결과 + ' — ' : '') + x.요지, refs: [x.번호] }).then(function(r){
+        if (!r || !r.ok){ b.disabled = false; say(r && r.error || '붙이지 못했습니다', true); return; }
+        b.textContent = '붙임'; say('사건 자문 장부의 근거로 붙였습니다 — 「사실(장부)」 화면 「자문」에서 보입니다');
+      }).catch(function(e){ b.disabled = false; say(err(e), true); });
+    });
+  })();
 
   // ---------- 서식번호 읽기: "소득세법 시행규칙 [별지 제84호서식 부표1]" → 법 + 번호 열쇠("84부표1") ----------
   var LSI_LAW_ALIASES_ = [

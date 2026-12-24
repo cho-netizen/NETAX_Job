@@ -109,7 +109,7 @@ function citeCheck_(c, text) {
     items.push(Object.assign({ 종류: it.종류, 근거: it.근거 }, r));
   });
   const 수 = { ok: 0, bad: 0, warn: 0, unk: 0 };
-  items.forEach(function (x) { if (x.표시 === '✅') 수.ok++; else if (x.표시 === '❌') 수.bad++; else if (x.표시 === '⚠') 수.warn++; else 수.unk++; });
+  items.forEach(function (x) { if (x.표시 === '✅') 수.ok++; else if (x.표시 === '❌' || x.표시 === '⛔') 수.bad++; else if (x.표시 === '⚠') 수.warn++; else 수.unk++; });
   return { at: Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm'), 기준일: base, items: items, 수: 수 };
 }
 
@@ -179,10 +179,10 @@ function citeBriefList_(items, full) {
 function citeNexNote_(res) {
   if (!res || !res.items) return '';
   if (!res.items.length) return '\n[근거 확인 — GAS 자동] 이 글에서 조문·판례·심판례 번호를 찾지 못함(인용 없음).';
-  const bad = res.items.filter(function (x) { return x.표시 === '❌'; }), warn = res.items.filter(function (x) { return x.표시 === '⚠'; });
+  const bad = res.items.filter(function (x) { return x.표시 === '❌' || x.표시 === '⛔'; }), warn = res.items.filter(function (x) { return x.표시 === '⚠'; });
   const cases = res.items.filter(function (x) { return x.결론; });
   return '\n[근거 확인 — GAS 자동 대조, 글은 넥스가 쓴 그대로 저장됨·결과는 장부 보고서 칸에] ' + citeSummary_(res)
-    + (bad.length ? '\n❌ 없는 근거 ' + bad.length + '개: ' + bad.map(function (x) { return x.근거 + '(' + x.결과 + ')'; }).join(' / ').slice(0, 900) + ' — law_lookup·law_search·lookup_nts_ruling(예규·판례 번호)로 다시 찾아 맞는 근거로 고치거나 빼고, 같은 이름으로 다시 저장하라. 다시 저장해도 ❌가 남으면 장부에 ❌로 남는다 — 그때는 세무사님께 채팅으로 그 근거를 그대로 알려라.' : '')
+    + (bad.length ? '\n❌ 쓰면 안 되는 근거(없는 번호·⛔ 국세청이 지운 예규 — 지운 것은 대신 볼 해석으로 바꿀 것) ' + bad.length + '개: ' + bad.map(function (x) { return x.근거 + '(' + x.결과 + ')'; }).join(' / ').slice(0, 900) + ' — law_lookup·law_search·lookup_nts_ruling(예규·판례 번호)로 다시 찾아 맞는 근거로 고치거나 빼고, 같은 이름으로 다시 저장하라. 다시 저장해도 ❌가 남으면 장부에 ❌로 남는다 — 그때는 세무사님께 채팅으로 그 근거를 그대로 알려라.' : '')
     + (warn.length ? '\n⚠ ' + warn.map(function (x) { return x.근거 + '(' + x.결과 + ')'; }).join(' / ').slice(0, 400) : '')
     + (cases.length ? '\n판례·심판례 결론: ' + cases.map(function (x) { return x.근거 + ' ' + x.결론; }).join(' / ').slice(0, 600) + ' — 각 결론이 보고서 주장 방향과 맞는지 보고, 반대 결론을 유리한 근거처럼 쓴 곳은 고쳐라.' : '');
 }
@@ -194,7 +194,7 @@ function citeLedgerMark_(c, advId, res) {
     ledgerMutate_(c.id, function (L) {
       const list = (L.adv && L.adv.reports) || [], it = list.filter(function (x) { return x && x.id === advId; })[0];
       if (!it) return { ok: false };
-      it.cite = { at: res.at, 수: res.수, bad: res.items.filter(function (x) { return x.표시 === '❌'; }).map(function (x) { return x.근거 + ' — ' + x.결과; }).slice(0, 20), items: res.items.slice(0, 60) };
+      it.cite = { at: res.at, 수: res.수, bad: res.items.filter(function (x) { return x.표시 === '❌' || x.표시 === '⛔'; }).map(function (x) { return x.근거 + ' — ' + x.결과; }).slice(0, 20), items: res.items.slice(0, 60) };
       if (res.tax) it.taxCite = { at: res.at, 수: res.tax.수, 없음: res.tax.없음.slice(0, 20), 있음: res.tax.있음.slice(0, 20) }; // [2026.11.04] 세액 숫자 대조(저장본에 없는 세액)
       ledgerLogTo_(L, { by: 'GAS', what: '근거 확인', path: 'adv:' + it.id, detail: (it.title || '') + ' ' + citeSummary_(res) + (res.tax && res.tax.없음.length ? ' · ❌ 저장본에 없는 세액 ' + res.tax.없음.length + '개(' + res.tax.없음.slice(0, 4).join(', ') + ')' : (res.tax && res.tax.있음.length ? ' · 세액 ' + res.tax.있음.length + '개 저장본과 같음' : '')) });
       return { ok: true };
@@ -214,7 +214,7 @@ function ledgerCiteRun_(c, body, who) {
     try { txt = DriveApp.getFileById(rp.file).getBlob().getDataAsString('UTF-8'); } catch (e) { done.push({ 항목: rp.title, 오류: '파일을 읽지 못함(id 아님이거나 지워짐)' }); return; }
     const res = citeCheck_(c, citeStripTable_(txt));
     citeLedgerMark_(c, rp.id, res);
-    done.push({ 항목: '보고서 ' + rp.title, 확인: citeSummary_(res), 없음: res.items.filter(function (x) { return x.표시 === '❌'; }).map(function (x) { return x.근거; }) });
+    done.push({ 항목: '보고서 ' + rp.title, 확인: citeSummary_(res), 없음: res.items.filter(function (x) { return x.표시 === '❌' || x.표시 === '⛔'; }).map(function (x) { return x.근거; }) });
   });
   const refs = (lists.근거 || []).map(function (g) { return [g.title, g.text || '', (g.refs || []).join(' ')].join(' '); }).join('\n');
   if (refs.trim()) {
@@ -222,7 +222,7 @@ function ledgerCiteRun_(c, body, who) {
     try {
       ledgerMutate_(c.id, function (L) { L.adv = L.adv || {}; L.adv.basisCite = { at: rr.at, 수: rr.수, items: rr.items.slice(0, 60) }; ledgerLogTo_(L, { by: String(who || '세무사님').slice(0, 6), what: '근거 확인', path: 'adv:basis', detail: '근거 칸 ' + citeSummary_(rr) }); return { ok: true }; });
     } catch (e) { }
-    done.push({ 항목: '근거 칸 ' + (lists.근거 || []).length + '개', 확인: citeSummary_(rr), 없음: rr.items.filter(function (x) { return x.표시 === '❌'; }).map(function (x) { return x.근거; }) });
+    done.push({ 항목: '근거 칸 ' + (lists.근거 || []).length + '개', 확인: citeSummary_(rr), 없음: rr.items.filter(function (x) { return x.표시 === '❌' || x.표시 === '⛔'; }).map(function (x) { return x.근거; }) });
   }
   if (!done.length) return { ok: true, 결과: [], message: '확인할 보고서·근거 항목이 아직 없습니다.' };
   return { ok: true, 결과: done, message: '근거 확인 — ' + done.map(function (d) { return d.항목 + ' ' + (d.확인 || d.오류); }).join(' / ') };
@@ -346,17 +346,26 @@ function ntsLookupAny_(no) {
   const isNts = new RegExp('^(?:' + CITE_NTS_RE_.source + ')$').test(no.replace(/\s+/g, ''));
   const isCase = !isNts && (/(조심|국심)\s*\d{4}\s*[가-힣]\s*\d+/.test(no) || new RegExp('(19|20)\\d{2}\\s*-?\\s*(' + CITE_COURT_ + ')\\s*-?\\s*\\d{2,6}').test(no));
   const r = isCase ? ntsCaseLookup_(no) : ntsRulingLookup_(no);
-  return Object.assign({ 종류: isCase ? '판례·심판례' : '예규·해석례', 찾은번호: no }, r);
+  const out = Object.assign({ 종류: isCase ? '판례·심판례' : '예규·해석례', 찾은번호: no }, r);
+  // [2026.12.25] 국세청이 지운(정비한) 예규면 원문이 남아 있어도 근거로 못 쓴다 — 대신 볼 해석을 함께(NtsFind.js)
+  if (!isCase) {
+    const h = ntsMntcHit_(no);
+    if (h && !h.같은번호가능) { out.지워짐 = ntsMntcText_(h); out.대신볼해석 = h.대신; }
+    else if (h) out.주의 = '같은 번호의 지워진 예규가 있음(「' + h.제목.slice(0, 60) + '」, ' + h.정비일 + ' 정비' + (h.대신.length ? ', 대신 ' + h.대신.slice(0, 3).join(', ') : '') + ') — 제목이 같으면 근거로 쓰지 말 것';
+  }
+  return out;
 }
 // 근거 확인표의 예규 한 줄
 function citeCheckRuling_(it, budget) {
+  const mh = ntsMntcHit_(it.근거); // 지워진 예규 표가 먼저 — 번호가 하나뿐인 글이면 바로 ⛔
+  if (mh && !mh.같은번호가능) return { 표시: '⛔', 결과: ntsMntcText_(mh).replace(/^⛔\s*/, '') };
   if (budget.left <= 0) return { 표시: '❓', 결과: '한 번에 확인하는 한도(' + CITE_REMOTE_MAX_ + '건)를 넘어 확인 못 함 — 다시 확인을 누르면 이어서' };
   budget.left--;
   const r = ntsRulingLookup_(it.근거);
   if (!r || !r.ok) return { 표시: '❓', 결과: '국세법령정보시스템에서 확인 못 함(' + String((r && r.error) || '').slice(0, 60) + ')' };
   if (r.있음) {
     const d = r.같은번호[0] || {};
-    return { 표시: '✅', 결과: (d.날짜 ? d.날짜 + ' ' : '') + String(d.제목 || '').slice(0, 70) + (r.같은번호.length > 1 ? ' (같은 번호 ' + r.같은번호.length + '건 — 날짜로 가려 쓸 것)' : ''), 요지: String(d.요지 || '').slice(0, 160), 원문: d.원문 };
+    return { 표시: mh ? '⚠' : '✅', 결과: (mh ? '같은 번호의 지워진 예규가 있음(「' + mh.제목.slice(0, 50) + '」, ' + mh.정비일 + ' 정비) — 제목이 같으면 쓰지 말 것 · ' : '') + (d.날짜 ? d.날짜 + ' ' : '') + String(d.제목 || '').slice(0, 70) + (r.같은번호.length > 1 ? ' (같은 번호 ' + r.같은번호.length + '건 — 날짜로 가려 쓸 것)' : ''), 요지: String(d.요지 || '').slice(0, 160), 원문: d.원문 };
   }
   const like = (r.후보 || []).filter(function (x) { return ntsLikeKey_(x.번호) === ntsLikeKey_(it.근거); });
   if (like.length)

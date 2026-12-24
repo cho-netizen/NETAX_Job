@@ -324,6 +324,7 @@
     <button id="btnDownload" class="iconbtn" title="파일로 저장 — DOC·HTML·PDF는 원본 문서와 같은 사건 「보고서」 폴더에 저장합니다">⬇</button>
     <div id="downloadPopup" class="popupMenu">
       <button id="dlDoc" title="원본 문서와 같은 폴더에 「원본이름.doc」로 저장">DOC로 저장</button>
+      <button id="dlHwpx" title="원본 문서와 같은 폴더에 「원본이름.hwpx」로 저장">한글로 저장</button>
       <button id="dlHtml" title="HTML 완성본 — 「보고서」 폴더에 두면 발행본(완성본)으로 읽혀, 📤 발행 또는 다른 폴더 고르기를 여쭙니다">HTML로 저장</button>
       <button id="dlPdf" title="화면에 보이는 그대로 PDF 파일로 바로 저장(인쇄 대화상자 없이) — 여백 없이, 링크로 화면에서 볼 때용">보기용 PDF(여백 없음)</button>
       <button id="dlPrintPdf" title="세무서 제출·인쇄용 — A4 여백(위 30·좌우 25·아래 25mm)을 두고, 글줄이 잘리지 않게 쪽을 나눠 PDF로 바로 저장">인쇄용 PDF(A4 여백)</button>
@@ -350,6 +351,7 @@
       <button data-snip="footnote" title="각주">¹</button>
       <button data-snip="hr" title="구분선">―</button>
       <button id="btnRwPara" title="쟁점 문단 넣기 — 표준 검토 문단을 사건 값으로 채워 넣고 적용 조문 원문을 부록에 붙입니다(AI 미사용, 토큰 0)">📚</button>
+      <button id="btnRwLock" title="문단 잠금 — 커서가 있는 문단을 넥스가 고치지 못하게 잠급니다(잠근 문단 보기·풀기도 여기서)">🔒</button>
       <span style="flex:1"></span>
       <button id="btnFindOpen" title="찾기/바꾸기 (Ctrl+F)">🔍</button>
       <button id="zoomOutEditor" title="편집창 글자 축소">−</button>
@@ -1172,6 +1174,7 @@ async function rwOpenParagraphPicker_(){
   };
 }
 document.getElementById('btnRwPara') && document.getElementById('btnRwPara').addEventListener('click', rwOpenParagraphPicker_);
+document.getElementById('btnRwLock') && document.getElementById('btnRwLock').addEventListener('click', rwOpenParaLock_);
 
 // [2026-12-09] opts(상담확인서 빨리 닿는 길 — rwQuickConsult_): { sform:서식 이름, nontax:비과세 칸 넣기, quick:이름 묻지 않기, fill:{name,phone} }
 async function createNewDoc(kind, opts){
@@ -2584,6 +2587,11 @@ document.getElementById('dlDoc').addEventListener('click', () => {
   if (!rwLeftMarksOk_('파일로 저장')) return;
   downloadAsDoc();
 });
+document.getElementById('dlHwpx').addEventListener('click', () => {
+  document.getElementById('downloadPopup').classList.remove('show');
+  if (!rwLeftMarksOk_('파일로 저장')) return;
+  downloadAsHwpx();
+});
 document.getElementById('dlPrint').addEventListener('click', () => {
   document.getElementById('downloadPopup').classList.remove('show');
   if (!rwLeftMarksOk_('인쇄')) return;
@@ -3509,7 +3517,7 @@ async function rwSaveToFolder_(o){
   const d = o.d;
   const folder = o.folder || await rwTargetFolder_(d, o.label);
   if (!folder) { showToast(o.label + ' 저장을 그만두었습니다.', 'info'); return null; }
-  const base = String((d && (d.driveBaseName_ || d.name)) || '문서').replace(/\.(md|html?|htm|pdf|docx?)$/i, '');
+  const base = String((d && (d.driveBaseName_ || d.name)) || '문서').replace(/\.(md|html?|htm|pdf|docx?|hwpx)$/i, '');
   const fileName = base + '.' + o.ext;
   const where = folder.picked ? '고른 폴더' + (folder.name ? ' 「' + folder.name + '」' : '') : '원본 문서와 같은 폴더';
   showToast(o.label + '를 ' + where + '에 저장하는 중…', 'info');
@@ -4807,6 +4815,292 @@ function rwAiApplyEdit_(id, content){
   persist();
   render();
   return { ok: true, previous: previous };
+}
+// ============================================================
+// [2026-12-25 택스캔버스 흡수 6] 한글로 저장 — 지금 보이는 보고서(#renderOut)를 한글 파일(.hwpx, 한글 표준 문서 형식)로 옮긴다.
+//  화면 모양에서 글자 크기·굵게·색·정렬·표 테두리를 읽어 적는다. 글을 고치는 화면은 만들지 않는다(고치기는 넥스에게, 마무리는 한글에서).
+// ============================================================
+const RW_HWPX_SECPR_ = '<hp:secPr id="" textDirection="HORIZONTAL" spaceColumns="1134" tabStop="8000" tabStopVal="4000" tabStopUnit="HWPUNIT" outlineShapeIDRef="1" memoShapeIDRef="0" textVerticalWidthHead="0" masterPageCnt="0"><hp:grid lineGrid="0" charGrid="0" wonggojiFormat="0"/><hp:startNum pageStartsOn="BOTH" page="0" pic="0" tbl="0" equation="0"/><hp:visibility hideFirstHeader="0" hideFirstFooter="0" hideFirstMasterPage="0" border="SHOW_ALL" fill="SHOW_ALL" hideFirstPageNum="0" hideFirstEmptyLine="0" showLineNumber="0"/><hp:lineNumberShape restartType="0" countBy="0" distance="0" startNumber="0"/><hp:pagePr landscape="WIDELY" width="59528" height="84186" gutterType="LEFT_ONLY"><hp:margin header="4252" footer="4252" gutter="0" left="5669" right="5669" top="2834" bottom="2834"/></hp:pagePr><hp:footNotePr><hp:autoNumFormat type="DIGIT" userChar="" prefixChar="" suffixChar=")" supscript="0"/><hp:noteLine length="-1" type="SOLID" width="0.12 mm" color="#000000"/><hp:noteSpacing betweenNotes="283" belowLine="567" aboveLine="850"/><hp:numbering type="CONTINUOUS" newNum="1"/><hp:placement place="EACH_COLUMN" beneathText="0"/></hp:footNotePr><hp:endNotePr><hp:autoNumFormat type="DIGIT" userChar="" prefixChar="" suffixChar=")" supscript="0"/><hp:noteLine length="14692344" type="SOLID" width="0.12 mm" color="#000000"/><hp:noteSpacing betweenNotes="0" belowLine="567" aboveLine="850"/><hp:numbering type="CONTINUOUS" newNum="1"/><hp:placement place="END_OF_DOCUMENT" beneathText="0"/></hp:endNotePr><hp:pageBorderFill type="BOTH" borderFillIDRef="1" textBorder="PAPER" headerInside="0" footerInside="0" fillArea="PAPER"><hp:offset left="1417" right="1417" top="1417" bottom="1417"/></hp:pageBorderFill><hp:pageBorderFill type="EVEN" borderFillIDRef="1" textBorder="PAPER" headerInside="0" footerInside="0" fillArea="PAPER"><hp:offset left="1417" right="1417" top="1417" bottom="1417"/></hp:pageBorderFill><hp:pageBorderFill type="ODD" borderFillIDRef="1" textBorder="PAPER" headerInside="0" footerInside="0" fillArea="PAPER"><hp:offset left="1417" right="1417" top="1417" bottom="1417"/></hp:pageBorderFill></hp:secPr>';
+function rwHwpxZip_(files){
+  const enc = new TextEncoder(), T = rwHwpxZip_.t || (rwHwpxZip_.t = Array.from({ length: 256 }, function(_, n){ for (let k = 0; k < 8; k++) n = n & 1 ? 0xEDB88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; }));
+  const crc = function(b){ let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = T[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  const out = [], cen = []; let at = 0;
+  files.forEach(function(f){
+    const nm = enc.encode(f.name), dt = typeof f.data === 'string' ? enc.encode(f.data) : f.data, c = crc(dt);
+    const h = new Uint8Array(30 + nm.length), v = new DataView(h.buffer);
+    v.setUint32(0, 0x04034b50, true); v.setUint16(4, 20, true); v.setUint16(6, 0x800, true); v.setUint16(12, 0x5C21, true);
+    v.setUint32(14, c, true); v.setUint32(18, dt.length, true); v.setUint32(22, dt.length, true); v.setUint16(26, nm.length, true); h.set(nm, 30);
+    const e = new Uint8Array(46 + nm.length), w = new DataView(e.buffer);
+    w.setUint32(0, 0x02014b50, true); w.setUint16(4, 20, true); w.setUint16(6, 20, true); w.setUint16(8, 0x800, true); w.setUint16(14, 0x5C21, true);
+    w.setUint32(16, c, true); w.setUint32(20, dt.length, true); w.setUint32(24, dt.length, true); w.setUint16(28, nm.length, true); w.setUint32(42, at, true); e.set(nm, 46);
+    out.push(h, dt); cen.push(e); at += h.length + dt.length;
+  });
+  const cl = cen.reduce(function(s, x){ return s + x.length; }, 0), z = new Uint8Array(22), y = new DataView(z.buffer);
+  y.setUint32(0, 0x06054b50, true); y.setUint16(8, files.length, true); y.setUint16(10, files.length, true); y.setUint32(12, cl, true); y.setUint32(16, at, true);
+  const all = out.concat(cen, [z]), buf = new Uint8Array(at + cl + 22); let p = 0;
+  all.forEach(function(x){ buf.set(x, p); p += x.length; });
+  return buf;
+}
+async function rwHwpxBuild_(root, title){
+  const X = function(s){ return String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
+  const PW = 48190; // 쪽 안쪽 너비(A4 — 좌우 20mm)
+  const px = function(v){ return parseFloat(v) || 0; };
+  const rgb = function(c){ const m = /rgba?\(([^)]+)\)/.exec(c || ''); if (!m) return null; const a = m[1].split(/[ ,/]+/).map(Number); if (a.length > 3 && a[3] < 0.05) return null; return a; };
+  const hex = function(a){ return '#' + a.slice(0, 3).map(function(n){ return Math.round(n).toString(16).padStart(2, '0'); }).join('').toUpperCase(); };
+  const lum = function(a){ return 0.3 * a[0] + 0.59 * a[1] + 0.11 * a[2]; };
+  let pg = root, pc = null; while (pg && !(pc = rgb(getComputedStyle(pg).backgroundColor))) pg = pg.parentElement;
+  const dark = !!pc && lum(pc) < 110; // 어두운 화면이면 색을 옮기지 않는다(흰 종이에 흰 글자가 되지 않게)
+  // ── 모양 등록 ──
+  const reg = function(first){ const m = new Map(), a = []; return { a: a, id: function(k, mk){ if (!m.has(k)){ m.set(k, a.length + first); a.push(mk(a.length + first)); } return m.get(k); } }; };
+  const BF = reg(1), CP = reg(0), PP = reg(0), PPA = [], pics = [];
+  const MM = [0.1, 0.12, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.7, 1, 1.5, 2, 3];
+  const side = function(cs, s){
+    const w = px(cs['border' + s + 'Width']), st = cs['border' + s + 'Style'], c = rgb(cs['border' + s + 'Color']);
+    if (!w || st === 'none' || st === 'hidden' || !c) return null;
+    const mm = w * 0.2646, n = MM.reduce(function(b, x){ return Math.abs(x - mm) < Math.abs(b - mm) ? x : b; }, 0.1);
+    return [st === 'dashed' ? 'DASH' : st === 'dotted' ? 'DOT' : st === 'double' ? 'DOUBLE_SLIM' : 'SOLID', n + ' mm', dark ? '#000000' : hex(c)];
+  };
+  const bfId = function(sd, fill){
+    return BF.id(JSON.stringify([sd, fill]), function(id){
+      const nm = ['left', 'right', 'top', 'bottom'];
+      return '<hh:borderFill id="' + id + '" threeD="0" shadow="0" centerLine="NONE" breakCellSeparateLine="0"><hh:slash type="NONE" Crooked="0" isCounter="0"/><hh:backSlash type="NONE" Crooked="0" isCounter="0"/>'
+        + sd.map(function(b, i){ return '<hh:' + nm[i] + 'Border type="' + (b ? b[0] : 'NONE') + '" width="' + (b ? b[1] : '0.1 mm') + '" color="' + (b ? b[2] : '#000000') + '"/>'; }).join('')
+        + '<hh:diagonal type="SOLID" width="0.1 mm" color="#000000"/>' + (fill ? '<hc:fillBrush><hc:winBrush faceColor="' + fill + '" hatchColor="#999999" alpha="0"/></hc:fillBrush>' : '') + '</hh:borderFill>';
+    });
+  };
+  const NO = [null, null, null, null]; bfId(NO, ''); const PLAIN = bfId(NO, 'none');
+  const boxOf = function(cs){ const f = dark ? null : rgb(cs.backgroundColor); return bfId([side(cs, 'Left'), side(cs, 'Right'), side(cs, 'Top'), side(cs, 'Bottom')], f && lum(f) < 254 ? hex(f) : 'none'); };
+  const L7 = ['hangul', 'latin', 'hanja', 'japanese', 'other', 'symbol', 'user'];
+  const seven = function(t, v){ return '<hh:' + t + ' ' + L7.map(function(l){ return l + '="' + v + '"'; }).join(' ') + '/>'; };
+  const cpId = function(cs, x){
+    const h = Math.max(500, Math.min(6000, Math.round(px(cs.fontSize) * 7.5) * 10)), b = parseInt(cs.fontWeight, 10) >= 600 || cs.fontWeight === 'bold';
+    let c = rgb(cs.color); c = dark || !c ? '#000000' : hex(c); if (x.fill === 0 && c === '#FFFFFF') c = '#000000';
+    const serif = /batang|바탕|myeongjo|명조|(^|[, ])serif/i.test(cs.fontFamily) && !/^[^,]*(gothic|고딕|sans)/i.test(cs.fontFamily) ? 1 : 0;
+    return CP.id([h, b, c, x.u, x.s, serif].join('|'), function(id){
+      return '<hh:charPr id="' + id + '" height="' + h + '" textColor="' + c + '" shadeColor="none" useFontSpace="0" useKerning="0" symMark="NONE" borderFillIDRef="' + PLAIN + '">'
+        + seven('fontRef', serif) + seven('ratio', 100) + seven('spacing', 0) + seven('relSz', 100) + seven('offset', 0) + (b ? '<hh:bold/>' : '')
+        + '<hh:underline type="' + (x.u ? 'BOTTOM' : 'NONE') + '" shape="SOLID" color="' + c + '"/><hh:strikeout shape="' + (x.s ? 'SOLID' : 'NONE') + '" color="' + c + '"/><hh:outline type="NONE"/><hh:shadow type="NONE" color="#B2B2B2" offsetX="10" offsetY="10"/></hh:charPr>';
+    });
+  };
+  const ppId = function(al, left, ind, prev, next, line, bf, of){
+    of = of || [0, 0, 0, 0]; // 테두리와 글 사이(왼·오른·위·아래)
+    return PP.id([al, left, ind, prev, next, line, bf, of].join('|'), function(id){
+      PPA[id] = [al, left, ind, prev, next, line, bf, of];
+      const v = function(t, n){ return '<hc:' + t + ' value="' + n + '" unit="HWPUNIT"/>'; };
+      return '<hh:paraPr id="' + id + '" tabPrIDRef="0" condense="0" fontLineHeight="0" snapToGrid="1" suppressLineNumbers="0" checked="0"><hh:align horizontal="' + al + '" vertical="BASELINE"/><hh:heading type="NONE" idRef="0" level="0"/>'
+        + '<hh:breakSetting breakLatinWord="KEEP_WORD" breakNonLatinWord="KEEP_WORD" widowOrphan="0" keepWithNext="0" keepLines="0" pageBreakBefore="0" lineWrap="BREAK"/><hh:autoSpacing eAsianEng="0" eAsianNum="0"/>'
+        + '<hh:margin>' + v('intent', ind) + v('left', left) + v('right', 0) + v('prev', prev) + v('next', next) + '</hh:margin><hh:lineSpacing type="PERCENT" value="' + line + '" unit="HWPUNIT"/>'
+        + '<hh:border borderFillIDRef="' + bf + '" offsetLeft="' + of[0] + '" offsetRight="' + of[1] + '" offsetTop="' + of[2] + '" offsetBottom="' + of[3] + '" connect="0" ignoreMargin="0"/></hh:paraPr>';
+    });
+  };
+  const BODY = getComputedStyle(root); cpId(BODY, { u: 0, s: 0, fill: 0 }); ppId('LEFT', 0, 0, 0, 0, 160, PLAIN);
+  let seq = 1; const nid = function(){ return 1000 + seq++; };
+  const para = function(pp, runs, brk){ return '<hp:p id="' + (seq++) + '" paraPrIDRef="' + pp + '" styleIDRef="0" pageBreak="' + (brk ? 1 : 0) + '" columnBreak="0" merged="0">' + (runs || '<hp:run charPrIDRef="0"/>') + '</hp:p>'; };
+  const gone = function(el, cs){ return cs.display === 'none' || cs.visibility === 'hidden' || /^(SCRIPT|STYLE|BUTTON|INPUT|SELECT|TEXTAREA)$/.test(el.tagName) || el.classList.contains('footnote-backref') || (el.tagName === 'A' && /^\s*↩/.test(el.textContent)); };
+  const isBlk = function(el, cs){ return /^(H[1-6]|P|UL|OL|LI|TABLE|DIV|BLOCKQUOTE|PRE|HR|DETAILS|SUMMARY|SECTION|ARTICLE|HEADER|FOOTER|FIGURE|FIGCAPTION|DL|DT|DD)$/.test(el.tagName) || /^(block|flex|grid|table|list-item)$/.test(cs.display) && !/^(IMG|SVG|CANVAS)$/i.test(el.tagName); };
+  const pseudo = function(el, w){ const p = getComputedStyle(el, w), m = /^"((?:[^"\\]|\\.)*)"$/.exec(p.content || ''); return m && p.display !== 'none' && m[1].trim() ? { t: m[1].replace(/\\(.)/g, '$1'), cs: p } : null; };
+  const run = function(cp, inner){ return '<hp:run charPrIDRef="' + cp + '">' + inner + '</hp:run>'; };
+  const picture = async function(el, maxW){
+    const r = el.getBoundingClientRect(); let cv, w = r.width, h = r.height;
+    try {
+      let im = el;
+      if (/^svg$/i.test(el.tagName)){ im = new Image(); const s = new XMLSerializer().serializeToString(el); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s); await im.decode(); }
+      w = w || im.naturalWidth || im.width; h = h || im.naturalHeight || im.height; if (!w || !h) return '';
+      cv = document.createElement('canvas'); cv.width = Math.round(w * 2); cv.height = Math.round(h * 2);
+      const g = cv.getContext('2d'); g.fillStyle = '#ffffff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(im, 0, 0, cv.width, cv.height);
+      const b = atob(cv.toDataURL('image/png').split(',')[1]), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
+      pics.push(u);
+    } catch (e) { return '<hp:t>[그림 — 원본 문서에서 확인]</hp:t>'; }
+    let W = Math.round(w * 75), H = Math.round(h * 75); if (W > maxW){ H = Math.round(H * maxW / W); W = Math.round(maxW); }
+    const n = pics.length, id = nid(), M = function(t, a, d){ return '<hc:' + t + ' e1="' + a + '" e2="0" e3="0" e4="0" e5="' + d + '" e6="0"/>'; }, z4 = 'left="0" right="0" top="0" bottom="0"';
+    return '<hp:pic id="' + id + '" zOrder="' + n + '" numberingType="PICTURE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" href="" groupLevel="0" instid="' + (id + 100000) + '" reverse="0"><hp:offset x="0" y="0"/><hp:orgSz width="' + W + '" height="' + H + '"/><hp:curSz width="0" height="0"/><hp:flip horizontal="0" vertical="0"/>'
+      + '<hp:rotationInfo angle="0" centerX="' + (W >> 1) + '" centerY="' + (H >> 1) + '" rotateimage="1"/><hp:renderingInfo>' + M('transMatrix', 1, 1) + M('scaMatrix', 1, 1) + M('rotMatrix', 1, 1) + '</hp:renderingInfo>'
+      + '<hc:img binaryItemIDRef="image' + n + '" bright="0" contrast="0" effect="REAL_PIC" alpha="0"/><hp:imgRect><hc:pt0 x="0" y="0"/><hc:pt1 x="' + W + '" y="0"/><hc:pt2 x="' + W + '" y="' + H + '"/><hc:pt3 x="0" y="' + H + '"/></hp:imgRect>'
+      + '<hp:imgClip left="0" right="' + cv.width * 75 + '" top="0" bottom="' + cv.height * 75 + '"/><hp:inMargin ' + z4 + '/><hp:imgDim dimwidth="' + cv.width * 75 + '" dimheight="' + cv.height * 75 + '"/><hp:effects/>'
+      + '<hp:sz width="' + W + '" widthRelTo="ABSOLUTE" height="' + H + '" heightRelTo="ABSOLUTE" protect="0"/><hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="PARA" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/><hp:outMargin ' + z4 + '/></hp:pic>';
+  };
+  // 한 덩어리(문단·칸)를 훑어 문단들로 — ctx { w 너비, left 들여쓰기, cell 표 칸 안, fill 바탕 있음, dep 목록 단계, q 이어 쓸 앞머리 }
+  const walk = async function(host, ctx){
+    const out = []; let runs = [], last = ' ', any = false;
+    const hcs = getComputedStyle(host), pre = /^pre/.test(hcs.whiteSpace);
+    const al = { center: 'CENTER', right: 'RIGHT', end: 'RIGHT', '-webkit-center': 'CENTER', '-webkit-right': 'RIGHT', justify: 'JUSTIFY' }[hcs.textAlign] || 'LEFT';
+    const fs = px(hcs.fontSize) || 14, line = Math.max(110, Math.min(180, Math.round((px(hcs.lineHeight) || fs * 1.6) / fs * 100 / 5) * 5));
+    const leaf = !ctx.cell && host !== root, bf = leaf && !/^(UL|OL|TABLE)$/.test(host.tagName) ? boxOf(hcs) : PLAIN;
+    const U = function(v){ return Math.min(3000, Math.round(px(v) * 75 / 50) * 50); };
+    let first = true;
+    const flush = function(brk){
+      if (any){
+        const pv = first && leaf ? U(hcs.marginTop) : 0, nx = leaf ? U(hcs.marginBottom) : 0, hang = ctx.mark && first ? -Math.min(ctx.left, 1500) : 0;
+        out.push(para(ppId(al, ctx.left, hang, pv, nx, line, bf, bf === PLAIN ? null : ['Left', 'Right', 'Top', 'Bottom'].map(function(k){ return Math.min(k === 'Left' ? ctx.left : 1500, U(hcs['padding' + k])); })), runs.join(''), brk)); first = false;
+      }
+      runs = []; last = ' '; any = false;
+    };
+    const text = function(s, cs, x){
+      if (!pre) s = s.replace(/[ \t\r\n]+/g, ' ');
+      if (!pre && /\s$/.test(last) && s.charAt(0) === ' ') s = s.slice(1);
+      if (!s) return; last = s; if (s.trim()) any = true;
+      runs.push(run(cpId(cs, x), '<hp:t>' + X(s).replace(/\r?\n/g, '<hp:lineBreak/>').replace(/\t/g, '    ') + '</hp:t>'));
+    };
+    if (ctx.mark) text(ctx.mark, hcs, { u: 0, s: 0, fill: ctx.fill });
+    const inl = async function(nodes, x){
+      for (const n of nodes){
+        if (n.nodeType === 3){ text(n.nodeValue, getComputedStyle(n.parentElement), x); continue; }
+        if (n.nodeType !== 1) continue;
+        const cs = getComputedStyle(n), tag = n.tagName.toUpperCase();
+        if (tag === 'BR'){ runs.push(run(cpId(cs, x), '<hp:t><hp:lineBreak/></hp:t>')); last = ' '; continue; }
+        if (n.classList.contains('doc-pagebreak')){ flush(); out.push(para(0, '', true)); continue; }
+        if (gone(n, cs)) continue;
+        if (/^(IMG|SVG|CANVAS)$/.test(tag)){ const p = await picture(n, ctx.w - ctx.left); if (p){ runs.push(run(cpId(cs, x), p + '<hp:t/>')); any = true; } continue; }
+        if (isBlk(n, cs)){ flush(); out.push.apply(out, await block(n, cs, ctx)); first = false; continue; }
+        const y = { u: x.u || (/underline/.test(cs.textDecorationLine) && tag !== 'A' ? 1 : 0), s: x.s || (/line-through/.test(cs.textDecorationLine) ? 1 : 0), fill: x.fill };
+        const a = pseudo(n, '::before'), b = pseudo(n, '::after');
+        if (a) text(a.t, a.cs, y); await inl(n.childNodes, y); if (b) text(b.t, b.cs, y);
+      }
+    };
+    const x0 = { u: /underline/.test(hcs.textDecorationLine) ? 1 : 0, s: 0, fill: ctx.fill }, a0 = host === root ? null : pseudo(host, '::before'), b0 = host === root ? null : pseudo(host, '::after');
+    if (a0 && host.tagName !== 'SUMMARY') text(a0.t, a0.cs, x0);
+    await inl(host.childNodes, x0); if (b0) text(b0.t, b0.cs, x0);
+    flush(); return out;
+  };
+  const block = async function(el, cs, ctx){
+    const tag = el.tagName;
+    if (tag === 'HR') return [para(ppId('LEFT', 0, 0, 0, 0, 100, bfId([null, null, null, ['SOLID', '0.12 mm', '#999999']], 'none')), '')];
+    if (tag === 'TABLE') return table(el, ctx);
+    const sub = Object.assign({}, ctx, { mark: '' });
+    if (tag === 'UL' || tag === 'OL'){
+      const out = []; let no = parseInt(el.getAttribute('start') || '1', 10), cap = Math.min(ctx.w / 2, ctx.left + 1500);
+      for (const li of el.children){
+        const ls = getComputedStyle(li); if (gone(li, ls)) continue;
+        if (li.tagName !== 'LI'){ out.push.apply(out, await block(li, ls, sub)); continue; }
+        const none = ls.listStyleType === 'none', own = pseudo(li, '::before');
+        const mk = own ? '' : none ? '' : tag === 'OL' ? (no++) + '. ' : (/^"(.+)"$/.test(ls.listStyleType) ? RegExp.$1 : '· ');
+        out.push.apply(out, await walk(li, Object.assign({}, ctx, { left: cap, mark: mk })));
+      }
+      return out;
+    }
+    const pad = ctx.cell ? 0 : Math.round(Math.min(40, px(cs.paddingLeft) + px(cs.marginLeft)) * 75 / 100) * 100;
+    sub.left = Math.min(ctx.w / 2, ctx.left + pad); if (!dark){ const f = rgb(cs.backgroundColor); if (f && lum(f) < 200) sub.fill = 1; }
+    return walk(el, sub);
+  };
+  const table = async function(tb, ctx){
+    const out = [], cap = tb.caption; if (cap) out.push.apply(out, await walk(cap, Object.assign({}, ctx, { mark: '' })));
+    const rows = Array.from(tb.rows).filter(function(r){ return getComputedStyle(r).display !== 'none'; }), occ = [], cells = []; let nc = 0;
+    rows.forEach(function(tr, r){
+      occ[r] = occ[r] || []; let c = 0;
+      Array.from(tr.cells).forEach(function(td){
+        if (getComputedStyle(td).display === 'none') return;
+        while (occ[r][c]) c++;
+        const cs = Math.max(1, td.colSpan), rs = Math.max(1, Math.min(rows.length - r, td.rowSpan || rows.length));
+        for (let i = 0; i < rs; i++){ occ[r + i] = occ[r + i] || []; for (let j = 0; j < cs; j++) occ[r + i][c + j] = 1; }
+        cells.push({ td: td, r: r, c: c, rs: rs, cs: cs }); c += cs; nc = Math.max(nc, c);
+      });
+    });
+    if (!cells.length) return out;
+    for (let r = 0; r < rows.length; r++) for (let c = 0; c < nc; c++) if (!occ[r][c]) cells.push({ td: null, r: r, c: c, rs: 1, cs: 1 }); // 줄마다 칸 수가 다른 표 — 빈 칸을 채워야 한글이 연다
+    const tr0 = tb.getBoundingClientRect(), rw = root.getBoundingClientRect().width || 1, full = ctx.w - ctx.left;
+    const W = Math.round(ctx.cell || !tr0.width ? full : Math.min(full, Math.max(full * 0.2, full * tr0.width / Math.max(1, rw - px(BODY.paddingLeft) - px(BODY.paddingRight)))));
+    const ed = new Array(nc + 1); ed[0] = 0; ed[nc] = 1;
+    if (tr0.width) cells.forEach(function(k){ if (!k.td) return; const b = k.td.getBoundingClientRect(); if (k.c) ed[k.c] = (b.left - tr0.left) / tr0.width; if (k.c + k.cs < nc) ed[k.c + k.cs] = (b.right - tr0.left) / tr0.width; });
+    for (let i = 1; i < nc; i++) if (!(ed[i] > ed[i - 1])){ let j = i + 1; while (j < nc && !(ed[j] > ed[i - 1])) j++; ed[i] = ed[i - 1] + (ed[j] - ed[i - 1]) / (j - i + 1); }
+    const X0 = ed.map(function(e){ return Math.round(e * W); }), H = rows.map(function(r){ return Math.max(1000, Math.min(60000, Math.round((r.getBoundingClientRect().height || 20) * 75))); });
+    cells.sort(function(a, b){ return a.r - b.r || a.c - b.c; });
+    let trs = '';
+    for (let r = 0; r < rows.length; r++){
+      trs += '<hp:tr>';
+      for (const k of cells){
+        if (k.r !== r) continue;
+        const w = X0[k.c + k.cs] - X0[k.c], h = H.slice(r, r + k.rs).reduce(function(a, b){ return a + b; }, 0), cs = k.td && getComputedStyle(k.td), f = cs && !dark && (rgb(cs.backgroundColor) || rgb(getComputedStyle(k.td.parentElement).backgroundColor) || rgb(getComputedStyle(k.td.parentElement.parentElement).backgroundColor));
+        const ps = k.td ? await walk(k.td, { w: Math.max(600, w - 800), left: 0, cell: 1, fill: f && lum(f) < 200 ? 1 : 0, mark: '' }) : [];
+        const bf = cs ? bfId([side(cs, 'Left'), side(cs, 'Right'), side(cs, 'Top'), side(cs, 'Bottom')], f && lum(f) < 254 ? hex(f) : 'none') : PLAIN, va = cs ? ({ top: 'TOP', bottom: 'BOTTOM' }[cs.verticalAlign] || 'CENTER') : 'CENTER';
+        trs += '<hp:tc name="" header="' + (k.td && k.td.tagName === 'TH' && r === 0 ? 1 : 0) + '" hasMargin="1" protect="0" editable="0" dirty="0" borderFillIDRef="' + bf + '"><hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="' + va + '" linkListIDRef="0" linkListNextIDRef="0" textWidth="0" textHeight="0" hasTextRef="0" hasNumRef="0">'
+          + (ps.join('') || para(0, '')) + '</hp:subList><hp:cellAddr colAddr="' + k.c + '" rowAddr="' + r + '"/><hp:cellSpan colSpan="' + k.cs + '" rowSpan="' + k.rs + '"/><hp:cellSz width="' + w + '" height="' + h + '"/><hp:cellMargin left="400" right="400" top="200" bottom="200"/></hp:tc>';
+      }
+      trs += '</hp:tr>';
+    }
+    const id = nid(), ho = getComputedStyle(tb), ali = !ctx.cell && ho.marginLeft === ho.marginRight && px(ho.marginLeft) > 5 ? 'CENTER' : 'LEFT';
+    out.push(para(ppId('LEFT', ctx.left, 0, ctx.cell ? 0 : 300, ctx.cell ? 0 : 500, 100, PLAIN), run(0, '<hp:tbl id="' + id + '" zOrder="0" numberingType="TABLE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" pageBreak="CELL" repeatHeader="1" rowCnt="' + rows.length + '" colCnt="' + nc + '" cellSpacing="0" borderFillIDRef="' + boxOf(ho) + '" noAdjust="0">'
+      + '<hp:sz width="' + W + '" widthRelTo="ABSOLUTE" height="' + H.reduce(function(a, b){ return a + b; }, 0) + '" heightRelTo="ABSOLUTE" protect="0"/><hp:pos treatAsChar="0" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="COLUMN" vertAlign="TOP" horzAlign="' + ali + '" vertOffset="0" horzOffset="0"/>'
+      + '<hp:outMargin left="0" right="0" top="200" bottom="400"/><hp:inMargin left="400" right="400" top="200" bottom="200"/>' + trs + '</hp:tbl><hp:t/>')));
+    return out;
+  };
+  const ps = await walk(root, { w: PW, left: 0, cell: 0, fill: 0, mark: '' });
+  // 테두리 있는 문단(제목 밑줄·왼쪽 막대)의 위아래 간격은 앞뒤 문단으로 옮긴다 — 간격까지 테두리 안에 들어가 막대가 길어지거나 밑줄이 다음 글을 덮지 않게
+  const pa = ps.map(function(p){ const m = /^<hp:p [^>]*paraPrIDRef="(\d+)"/.exec(p); return m && PPA[m[1]] ? PPA[m[1]].slice() : null; });
+  const boxed = function(a){ return !!a && a[6] !== PLAIN && a[5] !== 100; }, was = pa.map(boxed);
+  pa.forEach(function(a, i){
+    if (!was[i]) return;
+    const p = pa[i - 1], n = pa[i + 1];
+    if (p && !was[i - 1]){ p[4] = Math.max(p[4], a[3] + a[7][2]); a[3] = 0; }
+    if (n && !was[i + 1]){ n[3] = Math.max(n[3], a[4] + a[7][3]); a[4] = 0; }
+  });
+  pa.forEach(function(a, i){ if (a) ps[i] = ps[i].replace(/paraPrIDRef="\d+"/, 'paraPrIDRef="' + ppId.apply(null, a) + '"'); });
+  const NS = ' xmlns:ha="http://www.hancom.co.kr/hwpml/2011/app" xmlns:hp="http://www.hancom.co.kr/hwpml/2011/paragraph" xmlns:hp10="http://www.hancom.co.kr/hwpml/2016/paragraph" xmlns:hs="http://www.hancom.co.kr/hwpml/2011/section" xmlns:hc="http://www.hancom.co.kr/hwpml/2011/core" xmlns:hh="http://www.hancom.co.kr/hwpml/2011/head" xmlns:hhs="http://www.hancom.co.kr/hwpml/2011/history" xmlns:hm="http://www.hancom.co.kr/hwpml/2011/master-page" xmlns:hpf="http://www.hancom.co.kr/schema/2011/hpf" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:opf="http://www.idpf.org/2007/opf/"';
+  const HD = '<' + '?xml version="1.0" encoding="UTF-8" standalone="yes" ?' + '>', list = function(t, a, c){ return '<hh:' + t + ' itemCnt="' + a.length + '">' + a.join('') + '</hh:' + t + '>'; };
+  const face = function(i, n, g){ return '<hh:font id="' + i + '" face="' + n + '" type="TTF" isEmbedded="0"><hh:typeInfo familyType="' + g + '" weight="5" proportion="3" contrast="2" strokeVariation="0" armStyle="0" letterform="2" midline="0" xHeight="4"/></hh:font>'; };
+  const header = HD + '<hh:head' + NS + ' version="1.5" secCnt="1"><hh:beginNum page="1" footnote="1" endnote="1" pic="1" tbl="1" equation="1"/><hh:refList><hh:fontfaces itemCnt="7">'
+    + ['HANGUL', 'LATIN', 'HANJA', 'JAPANESE', 'OTHER', 'SYMBOL', 'USER'].map(function(l){ return '<hh:fontface lang="' + l + '" fontCnt="2">' + face(0, '맑은 고딕', 'FCAT_GOTHIC') + face(1, '바탕', 'FCAT_MYUNGJO') + '</hh:fontface>'; }).join('') + '</hh:fontfaces>'
+    + list('borderFills', BF.a) + list('charProperties', CP.a) + '<hh:tabProperties itemCnt="1"><hh:tabPr id="0" autoTabLeft="0" autoTabRight="0"/></hh:tabProperties>'
+    + '<hh:numberings itemCnt="1"><hh:numbering id="1" start="0"><hh:paraHead start="1" level="1" align="LEFT" useInstWidth="1" autoIndent="1" widthAdjust="0" textOffsetType="PERCENT" textOffset="50" numFormat="DIGIT" charPrIDRef="4294967295" checkable="0">^1.</hh:paraHead></hh:numbering></hh:numberings>'
+    + list('paraProperties', PP.a) + '<hh:styles itemCnt="1"><hh:style id="0" type="PARA" name="바탕글" engName="Normal" paraPrIDRef="0" charPrIDRef="0" nextStyleIDRef="0" langID="1042" lockForm="0"/></hh:styles></hh:refList>'
+    + '<hh:compatibleDocument targetProgram="HWP201X"><hh:layoutCompatibility/></hh:compatibleDocument><hh:docOption><hh:linkinfo path="" pageInherit="0" footnoteInherit="0"/></hh:docOption><hh:trackchageConfig flags="56"/></hh:head>';
+  const sec = HD + '<hs:sec' + NS + '><hp:p id="0" paraPrIDRef="' + 0 + '" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="0">' + RW_HWPX_SECPR_ + '<hp:ctrl><hp:colPr id="" type="NEWSPAPER" layout="LEFT" colCount="1" sameSz="1" sameGap="0"/></hp:ctrl></hp:run><hp:run charPrIDRef="0"><hp:ctrl><hp:pageNum pos="BOTTOM_CENTER" formatType="DIGIT" sideChar="-"/></hp:ctrl></hp:run>';
+  // 쪽 설정은 첫 문단 안에 들어간다 — 첫 문단의 글을 그 뒤에 이어 붙여 빈 줄이 생기지 않게
+  const f0 = /^<hp:p id="\d+" paraPrIDRef="(\d+)"[^>]*>/.exec(ps[0] || ''), body = f0 ? sec.replace('paraPrIDRef="0"', 'paraPrIDRef="' + f0[1] + '"') + ps[0].slice(f0[0].length) + ps.slice(1).join('') : sec + '</hp:p>' + ps.join('');
+  const items = pics.map(function(p, i){ return '<opf:item id="image' + (i + 1) + '" href="BinData/image' + (i + 1) + '.png" media-type="image/png" isEmbeded="1"/>'; }).join('');
+  const files = [
+    { name: 'mimetype', data: 'application/hwp+zip' },
+    { name: 'version.xml', data: HD + '<hv:HCFVersion xmlns:hv="http://www.hancom.co.kr/hwpml/2011/version" tagetApplication="WORDPROCESSOR" major="5" minor="1" micro="1" buildNumber="0" os="1" xmlVersion="1.5" application="Hancom Office Hangul" appVersion="12, 0, 0, 4426 WIN32LEWindows_10"/>' },
+    { name: 'Contents/header.xml', data: header }, { name: 'Contents/section0.xml', data: body + '</hs:sec>' },
+    { name: 'settings.xml', data: HD + '<ha:HWPApplicationSetting xmlns:ha="http://www.hancom.co.kr/hwpml/2011/app"><ha:CaretPosition listIDRef="0" paraIDRef="0" pos="0"/></ha:HWPApplicationSetting>' },
+    { name: 'Preview/PrvText.txt', data: String(root.innerText || '').slice(0, 1000) },
+    { name: 'META-INF/container.xml', data: HD + '<ocf:container xmlns:ocf="urn:oasis:names:tc:opendocument:xmlns:container" xmlns:hpf="http://www.hancom.co.kr/schema/2011/hpf"><ocf:rootfiles><ocf:rootfile full-path="Contents/content.hpf" media-type="application/hwpml-package+xml"/><ocf:rootfile full-path="Preview/PrvText.txt" media-type="text/plain"/></ocf:rootfiles></ocf:container>' },
+    { name: 'META-INF/manifest.xml', data: HD + '<odf:manifest xmlns:odf="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0"/>' },
+    { name: 'Contents/content.hpf', data: HD + '<opf:package' + NS + ' version="" unique-identifier="" id=""><opf:metadata><opf:title>' + X(title || '') + '</opf:title><opf:language>ko</opf:language></opf:metadata><opf:manifest><opf:item id="header" href="Contents/header.xml" media-type="application/xml"/>' + items + '<opf:item id="section0" href="Contents/section0.xml" media-type="application/xml"/><opf:item id="settings" href="settings.xml" media-type="application/xml"/></opf:manifest><opf:spine><opf:itemref idref="header" linear="yes"/><opf:itemref idref="section0" linear="yes"/></opf:spine></opf:package>' }
+  ];
+  pics.forEach(function(p, i){ files.push({ name: 'BinData/image' + (i + 1) + '.png', data: p }); });
+  return rwHwpxZip_(files);
+}
+async function downloadAsHwpx(){
+  const d = getSelected(), root = document.getElementById('renderOut'); if (!d || !root) return;
+  if (root.classList.contains('doc-form')){ showToast('관청 서식·규정 서식은 칸 자리가 정해져 있어 한글로 옮기면 어긋납니다. ⬇의 PDF로 저장해 주세요.', 'error'); return; }
+  const z = root.style.zoom;
+  try {
+    root.style.zoom = '';
+    const buf = await rwHwpxBuild_(root, d.name); root.style.zoom = z;
+    await rwSaveToFolder_({ d: d, ext: 'hwpx', mimeType: 'application/hwp+zip', base64Data: rwArrayBufferToBase64_(buf.buffer), label: '한글 문서' });
+  } catch (e) { showToast('한글로 저장하지 못했습니다: ' + ((e && e.message) || e), 'error'); }
+  finally { root.style.zoom = z; }
+}
+// ============================================================
+// [2026-12-25 택스캔버스 흡수 7] 문단 잠금 — 세무사님이 확정하신 문단은 넥스가 문서를 고쳐 저장해도 그대로 남는다(서버 docParaLock_·nrLockGuard_)
+// ============================================================
+function rwParaAtCursor_(){
+  const ta = document.getElementById('mdInput'), s = ta.value, at = ta.selectionStart || 0; let p = 0, hit = '';
+  s.split(/(\n[ \t]*\n+)/).forEach(function(x){ const e = p + x.length; if (x.trim() && at >= p && at <= e) hit = hit || x.trim(); p = e; });
+  return hit;
+}
+async function rwOpenParaLock_(){
+  const id = currentDriveFileId_(); if (!id){ showToast('드라이브에 저장한 문서에서만 문단을 잠글 수 있습니다. 먼저 저장해 주세요.', 'info'); return; }
+  const cur = rwParaAtCursor_(), nz = function(s){ return String(s || '').replace(/\s+/g, ''); };
+  let lock; const ask = async function(p){ const r = await callGas('doc_para_lock', Object.assign({ fileId: id }, p)); if (!r || r.error) throw new Error((r && r.error) || '서버가 답하지 않았습니다.'); return r.lock || []; };
+  try { lock = await ask({ op: 'list' }); } catch (e) { showToast(e.message, 'error'); return; }
+  const ov = document.createElement('div'); ov.className = 'modal-overlay'; ov.id = 'rwLockOv'; ov.style.display = 'flex';
+  const close = function(){ ov.remove(); document.removeEventListener('keydown', esc); }, esc = function(e){ if (e.key === 'Escape') close(); };
+  const draw = function(){
+    const on = !!cur && lock.some(function(p){ return nz(p) === nz(cur); });
+    ov.innerHTML = '<div class="modal-panel" style="max-width:560px"><div class="modal-head"><b>문단 잠금</b><button class="ghost-btn sm" data-x>닫기</button></div><div class="modal-body">'
+      + '<p style="margin:0 0 10px">잠근 문단은 넥스가 문서를 고쳐도 그대로 남습니다. 세무사님은 언제든 고치실 수 있습니다.</p>'
+      + (cur ? '<div style="font-size:12px;opacity:.75">커서가 있는 문단</div><div style="margin:4px 0 8px;max-height:110px;overflow:auto;white-space:pre-wrap;word-break:break-word">' + escapeHtml(cur.slice(0, 400)) + '</div><button class="save-btn" data-t>' + (on ? '이 문단 풀기' : '이 문단 잠그기') + '</button>' : '<div>편집창에서 잠글 문단에 커서를 두고 다시 눌러 주세요.</div>')
+      + '<div style="margin:16px 0 6px;font-weight:600">잠근 문단 ' + lock.length + '개</div>'
+      + lock.map(function(p, i){ return '<div style="display:flex;gap:8px;align-items:center;padding:4px 0"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + escapeHtml(p.slice(0, 300)) + '">' + escapeHtml(p.replace(/\s+/g, ' ').slice(0, 90)) + '</span><button class="ghost-btn sm" data-i="' + i + '">풀기</button></div>'; }).join('') + '</div></div>';
+  };
+  ov.addEventListener('click', async function(e){
+    const b = e.target.closest('button'); if (e.target === ov || (b && b.hasAttribute('data-x'))) return close(); if (!b) return;
+    const p = b.hasAttribute('data-i') ? lock[+b.getAttribute('data-i')] : cur, off = b.hasAttribute('data-i') || /풀기/.test(b.textContent);
+    b.disabled = true;
+    try { lock = await ask({ op: off ? 'off' : 'on', para: p }); draw(); showToast(off ? '문단을 풀었습니다.' : '문단을 잠갔습니다.', 'success'); } catch (x) { b.disabled = false; showToast(x.message, 'error'); }
+  });
+  document.addEventListener('keydown', esc); draw(); document.body.appendChild(ov);
 }
 </script>
 <!--@@APP_ONLY:lawrel@@-->

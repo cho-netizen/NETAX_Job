@@ -88,7 +88,7 @@ function hpost_checkPost_(p) {
   hpost_names_(p).forEach(function (n) { out.push({ lv: '막음', why: '고객관리에 있는 이름', law: '', hit: n, name: n }); });
   try {
     cite = citeCheck_({}, [p.title, p.summary, p.body].join('\n'));
-    cite.items.forEach(function (x) { if (x.표시 !== '✅') out.push({ lv: x.표시 === '❌' ? '막음' : '봄', why: x.표시 === '❌' ? '없는 근거' : '근거를 확인하지 못함', law: '', hit: x.근거 + (x.결과 ? ' — ' + x.결과 : '') }); });
+    cite.items.forEach(function (x) { if (x.표시 !== '✅') out.push({ lv: x.표시 === '❌' || x.표시 === '⛔' ? '막음' : '봄', why: x.표시 === '⛔' ? '국세청이 지운 예규' : x.표시 === '❌' ? '없는 근거' : '근거를 확인하지 못함', law: '', hit: x.근거 + (x.결과 ? ' — ' + x.결과 : '') }); });
   } catch (e) { out.push({ lv: '봄', why: '근거 확인이 돌지 않음', law: '', hit: String(e.message || e) }); }
   out.sort(function (a, b) { return a.lv === b.lv ? 0 : a.lv === '막음' ? -1 : 1; });
   return { ok: !out.some(function (x) { return x.lv === '막음'; }), items: out, 근거: cite ? citeSummary_(cite) : '' };
