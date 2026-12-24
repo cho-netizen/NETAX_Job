@@ -78,6 +78,7 @@ function brfNight_(today, yest) {
   try { var si = typeof si_briefLine_ === 'function' ? si_briefLine_() : ''; if (si) extra.push(si); } catch (e) {}
   try { var sv = typeof sv_briefLine_ === 'function' ? sv_briefLine_() : ''; if (sv) extra.push(sv); } catch (e) {} // [셀프혁신] 성적표 한 줄
   try { var fm = typeof fm_briefLine_ === 'function' ? fm_briefLine_() : ''; if (fm) extra.push(fm); } catch (e) {} // [2026-12-24 빠른 자리] 목록 사본이 멈추거나 어긋난 날만
+  try { var ts = typeof ts_briefLine_ === 'function' ? ts_briefLine_() : ''; if (ts) extra.push(ts); } catch (e) {} // [2026-12-24 1분 예약 줄이기] 바로 못 알아챈 서류가 있던 날만
   try { var ng = typeof nxGate_briefLine_ === 'function' ? nxGate_briefLine_() : ''; if (ng) extra.push('· ' + ng); } catch (e) {} // [2026-12-08 넥스 답 검문] 어제 답의 30% 넘게 걸린 날만 한 줄
   if (wait.length) extra.push('· ' + wait.join(' · ') + ' 대기');
   var lines = bad.slice(0, 8);

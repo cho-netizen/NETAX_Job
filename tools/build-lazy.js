@@ -36,7 +36,7 @@ const MODS = {
 //  원본 Code.js는 그대로 — 화면 조립·직결 서버·판정/기장/관리 서버 사본·시험 도구는 원본을 읽는다. job 서버에는 code-core/CodeCore.js가
 //  Code.js 자리(clasp 차례: CiteCheck.js 다음)에 올라간다.
 const CARVE_RE = /^(caseProc|CASEPROC|cp[A-Z_]|cpf|tc[A-Z_]|tc_|trc|TRC|TC_|ocrb|cx[A-Z]|CX_|ak[A-Z]|AK_|SELF_CHECK|selfCheck)/;
-const CARVE_KEEP = /^(cpPreread|cpWatch|cpOcrBatchTick|tcPdfConvPendingTick|caseProcNow_|caseProcToday_|cpLedgerStaleRun_|cpNexQuestionRun_|cpFirstPassScan_|cpFlowQueueRun_|cpNexMomentRun_)/; // 1분 틱이 매번 부르는 것은 남김
+const CARVE_KEEP = /^(cpPreread|cpWatch|cpOcrBatchTick|tcPdfConvPendingTick|caseProcNow_|caseProcToday_|cpLedgerStaleRun_|cpNexQuestionRun_|cpFirstPassScan_|cpFirstPassOne_|cpFlowQueueRun_|cpNexMomentRun_)/; // 1분 틱이 매번 부르는 것은 남김
 const CORE = path.join(GS, 'code-core', 'CodeCore.js');
 const CHECK = process.argv.indexOf('--check') >= 0;
 const cfg = JSON.parse(fs.readFileSync(path.join(__dirname, 'lazy-mods.json'), 'utf8'));

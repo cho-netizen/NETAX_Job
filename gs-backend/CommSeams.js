@@ -726,6 +726,15 @@ function commSeamList_() {
       if (String(cpWatchTick_).indexOf("'sweep'") === -1) return '돌아보기만 한 사건에서도 넥스를 깨울 수 있음(비용)';
       return '';
     } },
+    // [2026-12-24] 1분 예약 줄이기 — 바뀐 것 목록 하나로 찾기 → 2분 조용하면 한 번에 → 바뀐 파일만 맞춤(TickSlim.js). 헛걸음을 던 자리가 빠지거나 줄이 막히면 여기서 드러난다
+    { 길: '1분 예약(바뀐 것 목록 → 조용한 줄 → 사건 기록 맞춤, 첫 바퀴는 밤 한 번)', fn: function () {
+      if (typeof tsFind_ !== 'function' || typeof tsDue_ !== 'function' || typeof tsFilesOnly_ !== 'function') return 'TickSlim.js가 이 판에 없음(clasp push 필요)';
+      const tk = String(cpPrereadTick); if (tk.indexOf('tsFind_') === -1 || tk.indexOf('tsDue_') === -1) return '1분 틱이 바뀐 것 목록·조용한 줄을 쓰지 않음';
+      if (String(cpWatchTick_).indexOf('tsDone_') === -1 || String(cpWatchCase_).indexOf('tsFilesOnly_') === -1) return '맞춘 사건을 조용한 줄에서 빼지 않음';
+      if (String(cpFirstPassScan_).indexOf('tsFirstPassPlan_') === -1) return '첫 바퀴 찾기가 밤 한 번·새 진행 사건 규칙을 쓰지 않음';
+      const q = tsQuietLoad_(), old = Object.keys(q).filter(function (k) { return Date.now() - q[k].f > 3600000; }).length;
+      return old ? '바뀐 서류가 한 시간 넘게 맞춰지지 않은 사건 ' + old + '개' : '';
+    } },
     // [2026-12-01] 세무사님 「서식만 만들고 실제 작성은 내가 하거나 넥스에게 시킬 것이다」 — 수임계약서 양식 하나(업무 넷) = 보고서 탭 「수임계약서 만들기」 = 넥스 save_file_to_folder reportKind 수임계약서
     { 길: '수임계약서(보고서 탭·넥스 저장 → 사건 「보고서」 수임계약서_업무.md, 양식 = 보고서템플릿 수임계약서.md)', fn: function () {
       if (!reportKindOf_('수임계약서') || !reportKindOf_('수임계약서_세무조사.md')) return '보고서 종류표에 수임계약서 없음';
