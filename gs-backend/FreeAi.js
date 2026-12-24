@@ -32,11 +32,11 @@ const FREE_TOOLS_ = {
     필수: ['assetType', 'acquisitionDate', 'transferDate', 'transferPrice', 'acquisitionPrice', 'necessaryExpenses'], 산출: ['산출세액'],
     조건: '1세대1주택·다주택·조정대상지역·비사업용토지·감면은 없는 보통 물건으로 하고, 양도일은 올해로 하라.' },
   calculate_gift_tax: { 이름: '증여세', 조문: ['상속세및증여세법 제26조', '상속세및증여세법 제47조', '상속세및증여세법 제53조', '상속세및증여세법 제55조', '상속세및증여세법 제56조', '상속세및증여세법 제57조'],
-    칸: { giftAmount: '증여재산가액(원)', relation: '배우자·직계존속·직계비속·기타친족·기타(수증자에게 증여자가 누구인가)', isMinor: '수증자가 미성년자면 true', debtAssumedAmount: '수증자가 떠안은 채무(원)', priorGiftAmount: '10년 안 같은 사람에게 받은 증여(원)', giftDate: '증여일 YYYY-MM-DD' },
-    필수: ['giftAmount', 'relation'], 산출: ['산출세액', '산출세액_할증후'], 조건: '혼인·출산 공제와 세대생략은 넣지 말라.' },
-  calculate_inheritance_tax: { 이름: '상속세', 조문: ['상속세및증여세법 제18조', '상속세및증여세법 제19조', '상속세및증여세법 제20조', '상속세및증여세법 제21조', '상속세및증여세법 제22조', '상속세및증여세법 제24조', '상속세및증여세법 제25조', '상속세및증여세법 제26조'],
-    칸: { taxableEstateAmount: '상속세 과세가액(원, 채무·장례비용을 이미 뺀 금액)', hasSpouse: '배우자가 있으면 true', childCount: '자녀 수', elderlyHeirCount: '65세 이상 상속인 수(배우자 뺌)', netFinancialAssets: '순금융재산(원)' },
-    필수: ['taxableEstateAmount', 'hasSpouse', 'childCount'], 산출: ['산출세액'], 조건: '배우자가 있으면 배우자가 실제 받은 재산은 없는 것으로 하라(최소 공제만). 감정평가수수료·가업·영농·동거주택은 없다.' },
+    칸: { giftAmount: '증여재산가액(원)', relation: '배우자·직계존속·직계비속·기타친족·기타(수증자에게 증여자가 누구인가)', isMinor: '수증자가 미성년자면 true', debtAssumedAmount: '수증자가 떠안은 채무(원)', isDebtObjectivelyProven: '그 채무가 증빙으로 객관적으로 확인되면 true, 아니면 false', priorGiftAmount: '10년 안 같은 사람에게 받은 증여(원)', giftDate: '증여일 YYYY-MM-DD' },
+    필수: ['giftAmount', 'relation'], 산출: ['산출세액', '산출세액_할증후'], 조건: '혼인·출산 공제와 세대생략은 넣지 말라. 채무를 넣으면 채무 확인 여부도 꼭 넣고, 배우자·직계존비속 사이면 제47조 제3항에 따라 뺄지는 그 조문대로 하라.' },
+  calculate_inheritance_tax: { 이름: '상속세', 조문: ['상속세및증여세법 제14조', '상속세및증여세법시행령 제9조', '상속세및증여세법 제18조', '상속세및증여세법 제19조', '상속세및증여세법 제20조', '상속세및증여세법 제21조', '상속세및증여세법 제22조', '상속세및증여세법 제24조', '상속세및증여세법 제25조', '상속세및증여세법 제26조'],
+    칸: { taxableEstateAmount: '상속재산에서 공과금과 채무만 뺀 금액(원, 장례비용은 아직 빼지 않은 금액)', hasSpouse: '배우자가 있으면 true', childCount: '자녀 수', elderlyHeirCount: '65세 이상 상속인 수(배우자 뺌)', netFinancialAssets: '순금융재산(원)' },
+    필수: ['taxableEstateAmount', 'hasSpouse', 'childCount'], 산출: ['산출세액'], 조건: '장례비용은 증빙이 없는 것으로 보고 시행령 제9조가 정한 가장 적은 금액을 먼저 빼고 셈하라. 배우자가 있으면 배우자가 실제 받은 재산은 없는 것으로 하라(최소 공제만). 감정평가수수료·가업·영농·동거주택은 없다.' },
 };
 
 // ── 무료 제미니 하나 ─────────────────────────────────────────────
@@ -77,7 +77,7 @@ function freeAi_joText_(law, a) {
     if (h.내용) L.push(h.내용);
     (h.호 || []).forEach(function (o) { if (o.내용) L.push('  ' + o.내용); (o.목 || []).forEach(function (m) { L.push('    ' + (typeof m === 'string' ? m : (m.내용 || ''))); }); });
   });
-  return L.join('\n');
+  return L.join('\n').replace(/〔산식 그림[^〕]*〕/g, '〔산식 그림〕'); // 그림 번호(img161832761)가 휴대전화 번호 모양이라 가림 검사에 걸려 그 지침을 못 묻던 것
 }
 
 // ── 답 꺼내기 ───────────────────────────────────────────────────
@@ -187,7 +187,7 @@ function freeNight_casePrompt_(tool, turn, year) {
 // 가짜 서류 글 — 고객 서류가 아니라 지어낸 글. GAS 읽기 시험(tools/fake-docs-check.js --more)의 재료
 function freeNight_doc_() {
   return { kind: 'doc', name: '가짜 서류', law: '', mode: 'issue', prompt: '우리나라 관청·병원·중개업소 서류를 스캔해서 글자로 뽑은 것처럼 보이는 시험 재료로 쓸 글을 네 개 만들어라. 종류는 「사망진단서」 둘과 「매매계약서」 둘이다.\n'
-    + '기관마다 칸 차례와 띄어쓰기가 다른 것을 살려, 칸 이름과 값이 다른 줄로 갈라지거나 순서가 뒤섞이게 하라. 사람 이름은 모두 가상의 이름으로 하고, 주민등록번호·전화번호·계좌번호·번지수는 「(지움)」이라고만 적어라.\n'
+    + '기관마다 칸 차례와 띄어쓰기가 다른 것을 살려, 칸 이름과 값이 다른 줄로 갈라지거나 순서가 뒤섞이게 하라. 글은 하나마다 200자 넘게 쓰고, 「답」의 이름은 그 글에 적은 이름과 똑같이 적어라. 사람 이름은 모두 가상의 이름으로 하고, 주민등록번호·전화번호·계좌번호·번지수는 「(지움)」이라고만 적어라.\n'
     + '답은 JSON 배열 하나만: [{"종류":"사망진단서","글":"","답":{"성명":""}},{"종류":"매매계약서","글":"","답":{"매도인":"","매수인":""}}]' };
 }
 function freeNight_make_(st) {
@@ -236,13 +236,17 @@ function freeNight_docs_(folder, text) {
   const j = freeAi_json_(text); if (!Array.isArray(j)) return '답을 읽지 못함(JSON 아님)';
   const raw = readFileIfExists_(folder, FREE_DOCS_FILE_); let old = [];
   if (raw) { try { old = JSON.parse(raw); } catch (e) { return FREE_DOCS_FILE_ + ' 읽기 실패 — 덮어쓰지 않음'; } }
+  const why = {}, no = function (w) { why[w] = (why[w] || 0) + 1; return false; };
   const ok = j.filter(function (d) {
-    if (!d || !/^(사망진단서|매매계약서)$/.test(d.종류) || String(d.글 || '').length < 80 || !d.답 || typeof d.답 !== 'object') return false;
+    if (!d || !/^(사망진단서|매매계약서)$/.test(d.종류)) return no('종류 다름');
+    if (String(d.글 || '').length < 80) return no('글 짧음');
+    if (!d.답 || typeof d.답 !== 'object') return no('답 없음');
     const v = Object.keys(d.답).map(function (k) { return String(d.답[k] || ''); }).filter(Boolean);
-    return v.length > 0 && v.every(function (x) { return String(d.글).indexOf(x) >= 0; }); // 답이 글 안에 없으면 시험 재료가 못 됨
+    const flat = freeAi_flat_(d.글); // 서류처럼 「홍 길 동」으로 띄어 쓴 이름도 같은 이름이다
+    return v.length > 0 && v.every(function (x) { const p = freeAi_flat_(x); return p && flat.indexOf(p) >= 0; }) ? true : no('답이 글에 없음'); // 시험 재료가 못 됨
   }).map(function (d) { return { 종류: d.종류, 글: String(d.글).slice(0, 4000), 답: d.답 }; });
   if (ok.length) writeFileOverwrite_(folder, FREE_DOCS_FILE_, JSON.stringify(old.concat(ok).slice(-300)), 'application/json');
-  return '가짜 서류 ' + ok.length + '장 더함 · 버림 ' + (j.length - ok.length);
+  return '가짜 서류 ' + ok.length + '장 더함 · 버림 ' + (j.length - ok.length) + (Object.keys(why).length ? ' (' + Object.keys(why).map(function (k) { return k + ' ' + why[k]; }).join(', ') + ')' : '');
 }
 
 // ── 작은 서버가 부르는 입구(Code.js doPost → free_take·free_give). 그 서비스 계정의 구글 표가 있어야만 열린다 ──────────

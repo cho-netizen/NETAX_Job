@@ -60,6 +60,14 @@ mk.n = 0;
     t(tool + ' 물음', !!j.id && /시험 조문/.test(j.payload)); const ok = { 도구: tool, 입력: IN[tool], 답: { 과세표준: r.과세표준, 산출세액: tax } };
     c.give(j.id, JSON.stringify([ok, { ...ok, 답: { 산출세액: tax + 5000 }, 풀이: '손셈' }, { ...ok, 입력: { ...IN[tool], 없는칸: 1 } }, { ...ok, 도구: 'delete_all' }]));
     t(tool + ' 틀린 답 하나만 남김', c.view().찾은것.length === n0 + 1, c.view().기록[0]); } }
+{ // 물음에 적은 칸 뜻이 계산기와 같은지 — 뜻이 어긋나면 맞는 답도 모두 「다름」으로 남는다(2026-12-24 상속 열 건·증여 한 건이 그랬음)
+  const c = mk(), P = (T) => c.freeNight_casePrompt_(T, 0, '2026'), e = win.calculateInheritanceTaxJS({ taxableEstateAmount: 1500000000, hasSpouse: true, childCount: 2 });
+  t('상속: 엔진이 장례비를 스스로 뺌', 1500000000 - 1000000000 - e.과세표준 === 5000000, e.과세표준);
+  t('상속: 물음도 장례비를 빼기 전 금액이라 함', /장례비용은 아직 빼지 않은/.test(P('calculate_inheritance_tax')) && !/장례비용을 이미 뺀/.test(P('calculate_inheritance_tax')) && vm.runInContext('FREE_TOOLS_.calculate_inheritance_tax.조문', c).some((x) => /시행령 제9조/.test(x)));
+  const G = (ok) => win.calculateGiftTaxJS({ giftAmount: 500000000, relation: '직계비속', debtAssumedAmount: 200000000, isDebtObjectivelyProven: ok }).과세표준;
+  t('증여: 채무 확인 칸이 물음에 있고 계산기가 따름', /isDebtObjectivelyProven=/.test(P('calculate_gift_tax')) && G(true) === 250000000 && G(false) === 450000000, [G(true), G(false)]);
+  const j = c.freeAi_joText_('법인세법 시행령', { 조: '111', 내용: '계산한 금액\n〔산식 그림 img161832761〕' }); t('법령 글의 그림 번호가 휴대전화로 안 걸림', c.aiFreeGate_(j, { mode: 'guide', law: j }).ok, j);
+  t('법령 글이라도 진짜 번호 모양은 막음', !c.aiFreeGate_('물음\n\n문의 010-0000-1234', { mode: 'guide', law: '문의 010-0000-1234' }).ok); }
 { // 고정 물음 글이 가림 검사에 스스로 걸리지 않는지(걸리면 밤일이 조용히 안 돈다)
   const c = mk(), bad = []; for (const T of vm.runInContext('Object.keys(FREE_TOOLS_)', c)) for (let n = 0; n < 15; n++) { const g = c.aiFreeGate_(c.freeNight_casePrompt_(T, n, '2026'), { mode: 'issue' }); if (!g.ok) bad.push(g.words); }
   const d = c.aiFreeGate_(c.freeNight_doc_().prompt, { mode: 'issue' }); if (!d.ok) bad.push(d.words); t('고정 물음 글 46가지가 검사를 지남', !bad.length, bad); }
@@ -84,6 +92,8 @@ mk.n = 0;
 { const c = mk(); c.store['_무료AI밤일.json'] = '{깨짐'; const r = c.take(); t('기록이 깨졌으면 덮어쓰지 않음', r.error && c.store['_무료AI밤일.json'] === '{깨짐'); }
 { const c = mk(); c.turn('doc'); const j = c.take(); const w = '성 명\n도하람\n사망일시 2026년 1월 2일 03시 04분\n'.padEnd(100, '가'); c.give(j.id, JSON.stringify([{ 종류: '사망진단서', 글: w, 답: { 성명: '도하람' } }, { 종류: '사망진단서', 글: w, 답: { 성명: '없는이름' } }]));
   t('답이 글 안에 있는 가짜 서류만 더함', JSON.parse(c.store['_무료AI_가짜서류.json'] || '[]').length === 1); }
+{ const c = mk(); c.turn('doc'); const j = c.take(); const w = '성 명\n도 하 람\n사망일시 2026년 1월 2일\n'.padEnd(100, '가'); c.give(j.id, JSON.stringify([{ 종류: '사망진단서', 글: w, 답: { 성명: '도하람' } }, { 종류: '사망진단서', 글: '짧음', 답: { 성명: '도하람' } }]));
+  t('띄어 쓴 이름도 받고 버린 까닭을 남김', JSON.parse(c.store['_무료AI_가짜서류.json'] || '[]').length === 1 && /버림 1 \(글 짧음 1\)/.test(c.view().기록[0].결과), c.view().기록[0]); }
 { // 넥스 도구
   const c = mk({ reply: '2년입니다' }); let r = c.geminiAsk_({ do: 'issue', question: '의뢰인 구찬솔이 산 주택의 비과세가 되는지' }); t('이름이 들면 안 보내거나 가림', !c.sent.some((q) => /구찬솔/.test(q.payload)), r); c.sent.length = 0;
   r = c.geminiAsk_({ do: 'issue', question: '1세대 1주택자가 상속받은 주택을 먼저 팔 때 비과세를 받는지', laws: '소득세법 제89조' }); t('쟁점 물음이 나가고 답이 옴', r.ok && r.답 === '2년입니다' && c.sent.length === 1 && /2년 이상인 주택/.test(c.sent[0].payload), r); c.sent.length = 0;
