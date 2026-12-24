@@ -72248,7 +72248,7 @@ function bizAdjCalc(i) {
       <!-- [2026.11.20] 💰 금융거래(1단계 결과 보기) — 세무사님 11-20 「권장대로 하자」(docs/_기록/금융거래_10년검토_계획서_20261120.html)
      세무사님 원문: "1단계로 의뢰인으로 부터 받은 다양한 금융기관의 거래내역을 하나의 파일로 합치는 것" / "일단 1단계만 하자"
      세무사님 11-20 "1단계 금융거래내역을 분석할 수 있는 준비상태로 만드는 것은 그냥 자동으로 gas가 하는 것이지 따로 명령하는 것이 아니다" → "맞다 고쳐라"
-     합치기는 job 서버 1분 틱이 저절로 한다(진행 중 상속 사건 폴더가 바뀌면 바로, 30분마다 전부 — gs-backend/FinProxy.js). 이 창은 명령 없이
+     합치기는 job 서버가 밤에 한 번 저절로 한다(진행 중 상속 사건 전부, 0시부터 — gs-backend/FinProxy.js, 세무사님 12-24 「밤작업 한번으로 하되, 급할때 즉시」). 급하면 「지금 다시 셈」. 이 창은 명령 없이
      합친 결과(시트·계좌·확인할 것)·파일마다 다룬 것을 보여 주고, 세무사님만 정할 수 있는 것(사건 암호·처음 보는 서식의 칸 짝)을 받는다 —
      정하면 금융거래 서버가 그 사건을 바로 다시 합친다. 넥스 도구 bank_merge도 같은 결과를 읽는다. -->
 <style>
@@ -72283,7 +72283,7 @@ function bizAdjCalc(i) {
     <div class="fm-tabs"><button type="button" class="on" data-fm-tab="merge">합친 결과</button><button type="button" data-fm-tab="fmt">은행 서식표</button></div>
     <div id="fmMerge">
       <!-- [2026.11.26] 첫 줄 끝 「지금 다시 셈」 — 세무사님 「그렇게 만들고 커푸배하라」(이 사건 하나만 곧바로, GAS만 0원) -->
-      <div class="fm-row fm-sub" style="align-items:center;gap:8px"><span id="fmCaseLine" style="flex:1"></span><button type="button" class="ghost-btn sm" id="fmNow" title="30분마다 저절로 셈하는 것을 기다리지 않고 이 사건 하나만 지금 다시 합치고 다시 셈합니다(넥스를 쓰지 않아 0원)">지금 다시 셈</button></div>
+      <div class="fm-row fm-sub" style="align-items:center;gap:8px"><span id="fmCaseLine" style="flex:1"></span><button type="button" class="ghost-btn sm" id="fmNow" title="밤에 한 번 저절로 셈하는 것을 기다리지 않고 이 사건 하나만 지금 다시 합치고 다시 셈합니다(넥스를 쓰지 않아 0원)">지금 다시 셈</button></div>
       <!-- [2026.11.26] 세무사님이 하실 일 한 줄 — 창을 열자마자 보이게(세무사님 「아주 꽁꽁 숨겨놨구나」 → 「고치고 커푸배」). 정하실 것·넥스로 채우기·처음 보는 서식 -->
       <div class="fm-row" id="fmTodo" hidden style="align-items:center;gap:8px;flex-wrap:wrap"></div>
       <div class="fm-row">
@@ -72351,6 +72351,7 @@ function bizAdjCalc(i) {
     $('fmMerge').hidden = t !== 'merge'; $('fmFmt').hidden = t !== 'fmt';
     if (t === 'fmt') fmLoadFormats();
   }
+  function fmQueueNow(){ try { callGas('fin_now', { caseId: FM.caseId }).catch(function(){}); } catch (e) {} } // 못 올려도 창의 셈은 그대로 간다
   function fmLoadFiles(){
     var tb = $('fmFiles').querySelector('tbody'); tb.innerHTML = '<tr><td colspan="3" class="fm-sub">사건 폴더 파일을 읽는 중…</td></tr>';
     $('fmResult').innerHTML = '<div class="fm-sub">합친 결과를 읽는 중…</div>'; $('fmTodo').hidden = true; // 다른 사건의 「하실 일」이 남지 않게
@@ -72358,11 +72359,12 @@ function bizAdjCalc(i) {
       FM.files = r.파일 || [];
       var L = r.지난결과;
       $('fmCaseLine').innerHTML = '폴더 「' + esc(r.사건 && r.사건.폴더) + '」 · 파일 ' + FM.files.length + '개 · '
-        + (r.최신 ? '<span class="fm-ok">최신</span>' + (L ? ' — ' + esc(L.at) + ' ' + esc(L.by === '자동' ? '저절로 합침' : '합침') : '') : '<span class="fm-warn">폴더·서식표·암호가 바뀌어 곧 저절로 다시 합칩니다(1분 안팎)</span>');
+        + (r.최신 ? '<span class="fm-ok">최신</span>' + (L ? ' — ' + esc(L.at) + ' ' + esc(L.by === '자동' ? '저절로 합침' : '합침') : '') : '<span class="fm-warn">바뀐 것이 아직 안 들어감 — 오늘 밤 0시에 저절로, 급하면 「지금 다시 셈」</span>');
+      $('fmNow').className = (r.최신 ? 'ghost-btn' : 'save-btn') + ' sm'; // 안 들어간 것이 있을 때만 눈에 띄게
       $('fmPwState').textContent = r.암호있음 ? '적어 둔 암호 있음' : '';
       fmDrawFiles();
       if (L) fmShow({ 시트: { url: L.url, name: L.name }, 계좌: L.계좌, 거래줄: L.rows, 겹친줄: L.겹친줄, 확인: L.확인, 확인수: L.확인수, 새서식: L.새서식, 검토: r.검토 });
-      else $('fmResult').innerHTML = '<div class="fm-sub">' + (r.최신 ? '이 사건 폴더에서 은행 거래내역 원시파일을 찾지 못했습니다(엑셀·PDF·사진·압축을 사건 폴더에 넣으면 저절로 합칩니다).' : '아직 합치지 않았습니다 — 곧 저절로 합칩니다.') + '</div>';
+      else $('fmResult').innerHTML = '<div class="fm-sub">' + (r.최신 ? '이 사건 폴더에서 은행 거래내역 원시파일을 찾지 못했습니다(엑셀·PDF·사진·압축을 사건 폴더에 넣고 「지금 다시 셈」을 누르거나 두시면 밤에 합칩니다).' : '아직 합치지 않았습니다 — 오늘 밤 0시에 저절로 합칩니다(급하면 위 「지금 다시 셈」).') + '</div>';
     }, function(err){ tb.innerHTML = '<tr><td colspan="3" class="fm-warn">' + esc(err.message) + '</td></tr>'; $('fmResult').innerHTML = ''; });
   }
   function fmDrawFiles(){
@@ -72402,7 +72404,7 @@ function bizAdjCalc(i) {
   }
   // [2026.11.24] 2단계 — 사전증여·추정상속 선제 검토 요약(docs/_기록/금융거래_2단계_분석_계획서_20261124.html). 판단·소명은 시트의 ✎ 칸에서(이 창은 보기만)
   function fmReview(v){
-    if (!v) return '<div class="fm-row fm-sub" style="margin-top:8px">2단계(사전증여·추정상속 검토)는 30분 안에 저절로 셈합니다(급하면 위 「지금 다시 셈」).</div>';
+    if (!v) return '<div class="fm-row fm-sub" style="margin-top:8px">2단계(사전증여·추정상속 검토)는 밤에 한 번 저절로 셈합니다(급하면 위 「지금 다시 셈」).</div>';
     var z = v.짚을곳 || {}, h = '<div style="margin-top:10px;border-top:1px solid var(--line,#ddd);padding-top:8px"><div class="fm-row"><b>2단계 — 과세관청이 볼 것을 먼저 추림</b> <span class="fm-sub">' + esc(v.at || '') + ' · 상속개시일 ' + esc(v.상속개시일 || '없음 — 시트 「사건 기준」 탭에 적어 주세요') + '</span></div>';
     // [2026.11.26] 조사 사건 — 조사청이 묻는 곳(F)·신고와 다른 곳(E)을 앞에(시트 「조사청 제출용」·「신고와 맞대기」 탭)
     if (z.F || z.E || v.조사청) h += '<div class="fm-row fm-sub"><b>조사 사건</b> — F 조사청이 묻는 곳 ' + won(z.F) + ' · E 신고와 다른 곳 ' + won(z.E) + (v.조사청 ? ' · 조사관 지정 거래 ' + won(v.조사청.지정거래) + '줄 중 거래에서 찾음 ' + won(v.조사청.찾음) + '줄(시트 「조사청 제출용」 탭)' : '') + ((v.신고맞대기 || []).length ? ' · 신고와 맞대기 ' + won(v.신고맞대기.length) + '줄(시트 「신고와 맞대기」 탭)' : '') + '</div>';
@@ -72415,7 +72417,7 @@ function bizAdjCalc(i) {
     if (v.보고서 && v.보고서.url) h += '<div class="fm-row fm-sub">보고서 — <a href="' + esc(v.보고서.url) + '" target="_blank" rel="noopener">' + esc(v.보고서.name) + '</a> (GAS 칸은 저절로 · 의견은 그 아래에)</div>';
     if ((v.큰것 || []).length) h += '<div class="fm-sub" style="margin:4px 0">짚을 곳 큰 것부터(전부는 시트 「짚을 곳」 탭):<ol style="margin:2px 0 0 18px;padding:0">' + v.큰것.slice(0, 8).map(function(x){ return '<li>' + esc(x) + '</li>'; }).join('') + '</ol></div>';
     // [2026.11.26] 여쭐 것(정하실 것 수·넥스로 채우기)은 창 맨 위 「하실 일」 줄로 옮김(fmTodoDraw)
-    return h +'<div class="fm-row fm-sub">칸 하나에 셋이 적습니다 — 파랑 「GAS · 」 = GAS 답, 보라 「넥스 · 」 = 넥스 답, 검정 = 세무사님(확정). 답이 맞으면 「여쭐 것」 탭 「확정」 네모, 틀리면 그 칸에 고쳐 적으시면 1~2분 안에 다시 셈합니다(다시 합쳐도 지워지지 않음).</div></div>';
+    return h +'<div class="fm-row fm-sub">칸 하나에 셋이 적습니다 — 파랑 「GAS · 」 = GAS 답, 보라 「넥스 · 」 = 넥스 답, 검정 = 세무사님(확정). 답이 맞으면 「여쭐 것」 탭 「확정」 네모, 틀리면 그 칸에 고쳐 적으세요. 밤에 다시 셈하고, 바로 보시려면 위 「지금 다시 셈」(다시 합쳐도 지워지지 않음).</div></div>';
   }
   // 처음 보는 서식 — 짐작한 짝을 보여 드리고 한 번 정해 받아 서식표에 더한다(다음 사건부터 묻지 않음)
   function fmDrawNewFormats(){
@@ -72464,12 +72466,14 @@ function bizAdjCalc(i) {
       if (FM.busy || !FM.caseId) return;
       t.disabled = true; fmBusy(true, '이 사건을 지금 다시 합치고 다시 셈하는 중…(GAS만, 0원)');
       var round = 0, end = function(msg, kind){ t.disabled = false; fmBusy(false); if (msg) fmToast(msg, kind || 'success'); fmLoadFiles(); };
+      // [2026-12-24] 급한 줄에도 올려 둔다 — 창을 닫아도 1분 틱이 끝까지 이어 돌리고, 사건 개요 「지금 할 일」의 정하실 것 수도 새로 적는다
+      fmQueueNow();
       var go = function(){
         round++;
         fmCall('fin_merge_now', { caseId: FM.caseId }, 300000).then(function(r){
           r = r || {};
           if (r.more && round < 8) { fmBusy(true, r.busy ? '저절로 셈하는 중이라 끝나기를 기다리는 중…' : '파일 읽는 중 ' + won(r.읽음) + '/' + won(r.전체) + ' — 이어서 셈합니다'); setTimeout(go, r.busy ? 20000 : 500); return; }
-          if (r.more) { end('아직 다 읽지 못했습니다 — 저절로 이어서 셈합니다', 'warning'); return; }
+          if (r.more) { end('아직 다 읽지 못했습니다 — 창을 닫으셔도 뒤에서 이어서 셈합니다', 'warning'); return; }
           var rv = r.검토 || {};
           if (rv.error) { end('합치기는 끝났으나 ' + rv.error, 'error'); return; }
           end(r.empty ? '은행 거래내역 원시파일이 없습니다' : (r.nochange && (rv.nochange || rv.wrote === false) ?'다시 셈했습니다 — 바뀐 것 없음(최신)' : '다시 셈했습니다 — 시트·보고서를 새로 썼습니다'));
@@ -75805,7 +75809,7 @@ function bizAdjCalc(i) {
 
     <section class="card" id="help-finmerge">
       <h3>💰 금융거래(상속 사건)</h3>
-      <p>상속 사건 머리줄의 <b>💰 금융거래</b>를 누르면 열립니다. 사건 폴더에 넣은 은행 거래내역(엑셀·PDF·사진·암호 파일)을 GAS가 30분마다 저절로 한 구글 시트로 합치고, 사전증여·추정상속재산 검토까지 셈해 둡니다. 따로 명령하지 않아도 됩니다.</p>
+      <p>상속 사건 머리줄의 <b>💰 금융거래</b>를 누르면 열립니다. 사건 폴더에 넣은 은행 거래내역(엑셀·PDF·사진·암호 파일)을 GAS가 밤마다 한 번(0시부터) 저절로 한 구글 시트로 합치고, 사전증여·추정상속재산 검토까지 셈해 둡니다. 낮에 급하면 창 첫 줄의 <b>지금 다시 셈</b>을 누르거나 넥스 창에 <b>/금융지금</b>이라고 적으세요 — 그 사건만 곧바로 돌리고(0원), 창을 닫아도 뒤에서 끝까지 이어 돌립니다.</p>
       <ul>
         <li><b>무엇부터 할지</b>: 창 맨 위 「하실 일」 줄 — 정하실 것 몇 곳, <b>🤖 넥스로 채우기</b>, 처음 보는 은행 서식 정하기가 있습니다.</li>
         <li><b>시트에서는</b> 맨 앞 「여쭐 것」 탭만 위에서부터 차례대로 보시면 됩니다. 노란 칸이 지금 적으실 칸이고, 「가기 ›」를 누르면 그 칸으로 갑니다. 다른 탭은 결과를 보는 곳(파랑 탭)과 GAS가 쓰는 곳(회색 탭)입니다.</li>
@@ -80420,6 +80424,21 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
         }, plabel + ' 만들기');
       });
     }
+    // [2026-12-24] 금융거래 지금 돌리기 — 세무사님 「금융거래를 밤작업 한번으로 하되, 급할때 즉시 돌릴 수 있는 장치를 마련해 두라」. 넥스 없이 GAS가 바로(0원, FinProxy.js finNow_)
+    if (intent.kind === 'finnow'){
+      return nxAiFindCases_(text).then(function(found){
+        if (!found.list.length) return null;
+        return pickCase(found, function(c){
+          return callGas('fin_now', { caseId: c.id, run: true }).then(function(r){
+            if (!r || !r.ok) throw new Error((r && (r.error || r.message)) || '금융거래를 돌리지 못했습니다');
+            var nm = c.사건명 || c.고객명 || '';
+            return { md: '**' + nm + '** 금융거래 — ' + r.안내,
+              say: r.안내, note: '[⚡바로 처리] 금융거래 지금 돌리기 — ' + r.안내,
+              choices: [{ label: '금융거래 창 열기', run: function(){ if (typeof window.nxFinMergeOpen_ === 'function') window.nxFinMergeOpen_(c.id, nm); return null; } }].concat(r.시트 && r.시트.url ? [{ label: '시트 열기', run: function(){ window.open(r.시트.url, '_blank', 'noopener'); return null; } }] : []) };
+          });
+        }, '금융거래 지금 돌리기');
+      });
+    }
     if (intent.kind === 'bookings'){
       return callGas('list_bookings', {}).then(function(res){
         if (!res || !Array.isArray(res.bookings)) throw new Error('예약 목록을 받지 못했습니다 — 잠시 후 다시 시도하세요.');
@@ -80696,6 +80715,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       pats: [/(금융|통장|계좌|거래\s*내역|통합\s*(파일|시트))/, /(여쭐|확인\s*[·,]?\s*결정|확인할|결정할|정할|정하실|노란\s*칸|빈\s*칸|짚을|판단할|모르는\s*것|넥스로\s*채우)/, /(채워|채우|보완|메워|정해|답해|답을\s*(달|적|넣)|적어|결정해|처리해|해결해|넣어|마저)/],
       kind: 'nex', run: 'nex', need: 'case', desc: '금융거래 시트 「여쭐 것」을 넥스가 차례대로 채움(보라 「넥스 · 」, 세무사님 확정 전 잠정)',
       steps: '① bank_merge로 이 사건 금융거래 검토 요약을 읽는다(검토.여쭐것목록: 열쇠·무엇·지금답·누가·근거·곳). ② 사건 폴더의 지난 보고서(보고서 폴더 전부)와 서류(가족관계증명서·사망진단서·기본증명서·계약서·차용증·의뢰 메모)를 읽는다. ③ 여쭐것목록을 위에서부터 차례대로 따라가 항목마다 답과 근거(서류·글)를 정해 bank_note answers[{key: 열쇠, value, basis}]로 한꺼번에 적는다 — 세무사님 말씀 뒤에 탭 이름(짚을 곳·성격 모름 글자·분석대상자·묶음·사건 기준)이 있으면 그 탭 항목만. ④ 근거를 못 찾은 항목은 적지 말고 묶어서 세무사님께 여쭌다. ⑤ 끝나면 채팅에 「여쭐 것 ○곳 중 ○곳 적음(보라, 잠정) · 넥스도 모르는 것 ○곳」 한 줄과, 확정은 시트 「여쭐 것」 탭 「확정」 네모라고 알린다. 상속인·특수관계(갈래)는 넥스 답도 잠정이고 세무사님 확정으로만 정해진다. 세무사님 값(검정)은 바꾸지 않는다.' },
+    { id: 'finnow', name: '금융지금', alias: ['금융다시셈'], says: ['금융거래 지금 돌', '금융거래 지금 셈', '금융거래 지금 합', '금융거래 바로 돌', '금융거래 다시 셈', '금융거래 다시 합', '금융거래 다시 돌', '금융거래 즉시', '금융거래 돌려'], kind: 'gas', run: 'finnow', need: 'case', desc: '금융거래 합치기·검토를 밤까지 기다리지 않고 지금 돌리기(「💰 금융거래」 창 「지금 다시 셈」과 같음)' },
     // [2026-12-01 짐 줄이기 ㉤] 위임장·위임해지 — 넥스 없이 GAS가 바로(0원). 말로 「위임장 만들어」·「위임장도 작성하여 보고서폴더에 저장하라」도 같은 일
     { id: 'poa', name: '위임장', alias: ['위임장만들기'], says: ['위임장 만들', '위임장을 만들', '위임장도 만들', '위임장 작성', '위임장을 작성', '위임장도 작성'], kind: 'gas', run: 'poa', need: 'case', desc: '세무조사 위임장 만들기 — 「보고서」 폴더에 저장(보고서 탭 「위임장 만들기」와 같음)' },
     { id: 'poarevoke', name: '위임해지', alias: ['위임해지만들기'], says: ['위임해지 만들', '위임해지를 만들', '위임해지 작성', '위임해지를 작성', '위임해지서'], kind: 'gas', run: 'poarevoke', need: 'case', desc: '세무조사 위임해지 만들기 — 「보고서」 폴더에 저장' },
@@ -80704,7 +80724,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     { id: 'consult', name: '상담확인', alias: ['상담확인서'], says: ['상담확인서 만들', '상담 확인서 만들', '상담확인서 작성', '상담 확인서 작성', '상담확인서 열'], kind: 'gas', run: 'consult', need: '', desc: '상담확인서 열기(비과세 칸 없이) — 칸을 눌러 채우고 「✍ 여기서 서명 받기」' },
     { id: 'nex', name: '넥스', alias: [], says: [], kind: 'nex', run: 'nexdirect', need: '', desc: '바로 처리 짐작 없이 뒤의 말을 그대로 넥스에게' }
   ];
-  var NXAI_CMD_KIND_ID_ = { open: 'open', today: 'today', bookings: 'bookings', logs: 'logs', checklist: 'checklist', client_info: 'contact', case_status: 'status', deadlines: 'deadline', active: 'active', autocalc: 'autocalc', caseproc: 'proc', poa: 'poa', poarevoke: 'poarevoke' };
+  var NXAI_CMD_KIND_ID_ = { open: 'open', today: 'today', bookings: 'bookings', logs: 'logs', checklist: 'checklist', client_info: 'contact', case_status: 'status', deadlines: 'deadline', active: 'active', autocalc: 'autocalc', caseproc: 'proc', poa: 'poa', poarevoke: 'poarevoke', finnow: 'finnow' };
   var NXAI_CMD_PREFIX_DEFAULT_ = ['명령', '명령어'];
   // 음성 인식이 「명령」을 잘못 적는 꼴 — 약속어가 「명령」일 때만 함께 받는다
   var NXAI_CMD_PREFIX_HEARD_ = { '명령': ['명녕', '멍령', '명영', '명령요'] };
@@ -89698,7 +89718,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     document.getElementById('cbCaseSelect').addEventListener('focus', function(){ if (!NX_CB_.cases.length || !NX_CB_.loadedAt || Date.now() - NX_CB_.loadedAt > 60000) nxCbLoadCases_(); }); // [2026-11-13] 1분 넘은 목록은 열 때 새로 받음(다른 화면·창에서 만든 사건)
     document.getElementById('cbEditCase').addEventListener('click', function(){ nxCaseJump_('workmanage', NX_CB_.shownId); });
     // [2026.11.12] 건전세정 사례로 — taxgap.html tgFromCase_(사건 요약으로 사례 초안, 고객 실명은 ○○)
-    // [2026.11.20] 💰 금융거래 — finmerge.html nxFinMergeOpen_(저절로 합친 결과 보기 — 합치기는 1분 틱이 함)
+    // [2026.11.20] 💰 금융거래 — finmerge.html nxFinMergeOpen_(저절로 합친 결과 보기 — 합치기는 밤에 한 번, 급하면 창의 「지금 다시 셈」)
     var fmBtn = document.getElementById('cbFinMerge'); if (fmBtn) fmBtn.addEventListener('click', function(){ var c = NX_CB_.cases.filter(function(x){ return x.id === NX_CB_.shownId; })[0]; if (typeof nxFinMergeOpen_ === 'function') nxFinMergeOpen_(NX_CB_.shownId, c ? (c.사건명 || c.고객명 || '') : ''); });
     var tgBtn = document.getElementById('cbTaxGap'); if (tgBtn) tgBtn.addEventListener('click', function(){ if (typeof tgFromCase_ === 'function') tgFromCase_(NX_CB_.shownId); });
     document.getElementById('cbFind').addEventListener('input', nxCbFillSelect_);
