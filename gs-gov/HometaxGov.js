@@ -14,7 +14,8 @@ var HTX_KEYS_ = 'HTX_KEY_OK';  // 확인된 커넥터 열쇠 지문(스크립트
 var HTX_LAST_ = 'HTX_LAST';    // 마지막으로 커넥터가 다녀간 때·홈택스 상태
 var HTX_AP_TTL_ = 600;         // 승인 표 10분
 var HTX_DICT_URL_ = 'https://job.netax.kr/app/hometax-screens.json';
-var HTX_OPS_ = { status: '가', menu: '가', open: '가', read: '가', fill: '나', upload: '나', press: '다' }; // upload = 파일 칸에 PC 파일 넣기(제출은 press) — 12-15 양도코리아 전자신고 파일·첨부서류
+var HTX_OPS_ = { status: '가', menu: '가', open: '가', read: '가', fill: '나', upload: '나', verify: '나', press: '다' }; // verify = 검증 단추만(12-25 세무사님 「홈택스는 파일검증까지 만이다」)
+var HTX_VERIFY_OK_ = /^(형식|내용|전자\s*파일|파일)?\s*(검증|검증하기|검증결과\s*(조회|보기)?|오류\s*(내역\s*)?(조회|보기))$/, HTX_VERIFY_NO_ = /제출|신고하기|발급|납부|신청|전송|취소|삭제|저장/; // upload = 파일 칸에 PC 파일 넣기(제출은 press) — 12-15 양도코리아 전자신고 파일·첨부서류
 // 올릴 수 있는 파일 — 양도코리아 전자신고 파일(C:\ERSDATA)과 드라이브 고객사건 폴더 파일만(다른 PC 파일은 거절)
 var HTX_UP_OK_ = /^(C:\\ERSDATA\\[^\\\/:*?"<>|]{1,120}|J:\\내 드라이브\\고객사건\\[^:*?"<>|]{1,400})$/;
 
@@ -32,6 +33,11 @@ function htx_put_(job) {
     if (!ap) return { ok: false, error: '승인 표가 없거나 지났습니다 — 발급·제출 단추는 세무사님 [승인] 뒤 10분 안에 한 번만 누릅니다' };
     if (ap.menu !== String(job.menu || '') || ap.button !== String(job.button || '')) return { ok: false, error: '승인 표와 화면·단추가 다릅니다' };
     job.ticket = ap.t;
+  }
+  if (op === 'verify') {
+    var vb = String(job.button || '').replace(/\s+/g, ' ').trim();
+    if (!HTX_VERIFY_OK_.test(vb) || HTX_VERIFY_NO_.test(vb)) return { ok: false, error: '검증 단추만 누를 수 있습니다(제출·신고·발급은 승인 카드) — ' + vb.slice(0, 30) };
+    job.button = vb;
   }
   if (op === 'upload') {
     var fl = (Array.isArray(job.files) ? job.files : []).map(String).filter(function (p) { return HTX_UP_OK_.test(p) && p.indexOf('..') < 0; });

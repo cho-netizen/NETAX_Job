@@ -256,7 +256,7 @@ function nxJob_recentWork_(caseId, hours) {
 // [2026-12-23 넥스 GAS 도구 전수조사 ⑥ — 세무사님 「권커푸배」] 도구 쓰임 성적 — 지난 며칠 넥스 일감이 부른 도구를 세어
 //  설정 › 시스템 관리 「💬 넥스 답 성적」 카드에 붙인다(0원, 일감 파일만 읽음). 늘 0번인 도구(화면 대행·위하고·홈택스·위택스·도구 찾기)와 계산기 쓴 수를 따로 보인다.
 //  전수조사(12-10~12-23): 일감 258·도구 68/226·계산기 6/114 — 「쓸 수 있는데 안 쓰는」 것을 날마다 보게.
-const NXJOB_WATCH_TOOLS_ = ['screen_action', 'wehago', 'hometax', 'wetax', 'tool_search_tool_bm25', 'case_ledger', 'calc_scenario', 'office_form', 'lookup_nts_ruling', 'gemini_ask', 'browse_tax_calculators'];
+const NXJOB_WATCH_TOOLS_ = ['screen_action', 'wehago', 'yangdo_korea', 'hometax', 'wetax', 'tool_search_tool_bm25', 'case_ledger', 'calc_scenario', 'office_form', 'lookup_nts_ruling', 'gemini_ask', 'browse_tax_calculators'];
 function nxJob_toolStats_(days) {
   const d = Math.max(1, Math.min(Number(days) || 7, 30)), since = Date.now() - d * 86400000, tn = {};
   let jobs = 0, calls = 0, skipped = 0;

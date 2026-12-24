@@ -40,6 +40,20 @@ var CASEPROC_AI_DRY_ = false;
 // 판단 자리별 수준(설계 2-7) — 1 저가 · 2 중간 · 3 고급
 
 // ---------- 지휘 AI에게 주는 도구 — AiLead.js 도구 + 좁은 판단 둘. 운영에서 바뀌는 설명만 고친다 ----------
+// [2026-12-25 바깥 프로그램 넥스 실무] 넥스가 부리는 바깥 프로그램 넷 — 위하고(기장)·양도코리아(양도·증여·상속 신고서)·홈택스(파일 검증까지)·위택스(신고 앞까지)
+var NX_OUT_PROG_TOOLS_ = ['wehago', 'yangdo_korea', 'hometax', 'wetax', 'filing_chain'];
+// 한 도구 실행 — 옆 창 대화(Code.js runToolBlock_)와 같은 함수를 부르고 같은 모양의 글을 돌려준다(주민번호는 가림)
+function nxOutProgRun_(name, input) {
+  const label = { wehago: '위하고', yangdo_korea: '양도코리아', hometax: '홈택스', wetax: '위택스', filing_chain: '신고 차례표' }[name] || name;
+  let r;
+  try {
+    const f = name === 'wehago' ? (typeof bkwt_nex_ === 'function' ? bkwt_nex_ : null) : name === 'yangdo_korea' ? (typeof ydk_nex_ === 'function' ? ydk_nex_ : null)
+      : name === 'hometax' ? (typeof htx_nex_ === 'function' ? htx_nex_ : null) : name === 'wetax' ? (typeof wtx_nex_ === 'function' ? wtx_nex_ : null) : name === 'filing_chain' ? (typeof nxfc_ === 'function' ? nxfc_ : null) : null;
+    r = f ? f(input || {}) : { ok: false, error: label + ' 도구가 이 판에 없음' };
+  }
+  catch (e) { r = { ok: false, error: label + ' 도구 오류: ' + String(e && e.message || e).slice(0, 200) }; }
+  return caseProcAiMask_(JSON.stringify(r));
+}
 function caseProcAiLiveTools_() {
   const tools = JSON.parse(JSON.stringify(CASEPROC_AI_TOOLS_)); // [2026.11.11] 옛 도구(docs_read·doc_text·value_set·ask_user…)는 정의에서 지워 거를 것이 없다 — 넥스는 case_files/file_read로 어떤 파일이든 읽는다(10-28 세무사님 "gas속에 ai를 가두지 마라")
   tools.push({ name: 'issue_bundle', description: '쟁점 묶음 보기 — 그 질문(itemId)에 GAS·교차검증이 모아 둔 재료: 사건 요약·물린 사실·출처 원문 앞뒤·후보·못 푼 이유·계산기 칸의 쓰임, 저비용 AI의 답과 모자란 정보. 원문이 필요하면 이것으로 본다(원문 파일을 직접 읽는 도구는 없다).',
@@ -119,6 +133,9 @@ function caseProcAiLiveTools_() {
     input_schema: { type: 'object', properties: { query: { type: 'string' }, semok: { type: 'string', enum: ['양도', '증여', '상속', '공통'], description: '좁힐 세목(선택)' } }, required: ['query'] } });
   tools.push({ name: 'read_tax_item', description: '절세 아이템 하나 읽기(토큰 0) — 본문·근거 조문·검토 상태·기준일·현행화 필요 이유·조심할 곳·"인용" 줄. 근거로 쓰면 인용규칙을 따르고, 세액을 가르는 조문은 law_lookup으로 원문 확인.',
     input_schema: { type: 'object', properties: { id: { type: 'string' }, title: { type: 'string', description: 'id를 모를 때 아이템 제목' } } } });
+  // [2026-12-25 바깥 프로그램 넥스 실무] 세무사님 「넥스가 실제로 업무를 수행함에 있어 이 바깥프로그램들을 능수능란하게 사용할 수 있도록 … GAS는 넥스 사용할 수 있는 도구로 등록하는 것도 기본」
+  //  사건 지휘·사건 대화·이어 하기에도 위하고·양도코리아·홈택스·위택스 네 도구 — 옆 창 대화(JOB_AI_TOOLS_)와 같은 정의·같은 함수(따로 만들지 않음)
+  if (typeof JOB_AI_TOOLS_ !== 'undefined') JOB_AI_TOOLS_.forEach(function (t) { if (NX_OUT_PROG_TOOLS_.indexOf(t.name) !== -1 && !tools.some(function (x) { return x.name === t.name; })) { const c = JSON.parse(JSON.stringify(t)); delete c.cache_control; tools.push(c); } });
   tools[tools.length - 1].cache_control = { type: 'ephemeral' };
   return tools;
 }
@@ -324,6 +341,7 @@ function caseProcAiLiveExec_(caseId, name, input, ctx) {
   if (name === 'gemini_ask') return { text: JSON.stringify(geminiAsk_(input)).slice(0, 20000) };
   if (name === 'lookup_nts_ruling') return { text: caseProcAiMask_(JSON.stringify(ntsLookupAny_(input.no))).slice(0, 6000) };
   if (name === 'law_lookup' || name === 'law_search' || name === 'law_attach') return { text: caseProcAiMask_(JSON.stringify(caseProcAiLaw_(caseId, name, input, ctx))).slice(0, 6000) };
+  if (NX_OUT_PROG_TOOLS_.indexOf(name) !== -1) return { text: nxOutProgRun_(name, name === 'filing_chain' ? Object.assign({ caseId: caseId }, input || {}) : input).slice(0, 20000) }; // [2026-12-25] 바깥 프로그램 네 도구 — 옆 창 대화와 같은 함수
   // [2026.10.31 묶음 해체] 예전엔 gas_run 뒤 칸 채우기·계산·서식 도구를 막았다 — 이제 낱개 도구라 넥스가 필요할 때 부른다(막힘 걷음)
   // 그 밖 도구 — 시제품 실행기 그대로(조회 결과·마지막 질문은 차례 사이에 기억)
   if (name === 'calc_fill' && ctx.lastItems) CASEPROC_AI_LAST_ITEMS_[caseId] = ctx.lastItems;
@@ -576,7 +594,9 @@ function nxCaseChatGuide_(caseId) {
     // [2026.10.30 복합 자문 — 세무사님 "권하는 안대로"(복합자문사건_개선_계획서)] 문의가 여러 세목에 걸쳐 여러 개인 자문 — 문의를 하나씩 쫓고 세목마다 칸을 연다
     + '- [복합 자문 — 의뢰인 문의가 여러 세목에 걸쳐 여러 개일 때] ① 맨 먼저 의뢰서·의뢰개요(사건 장부 요약)·세무사님 말씀에 있는 문의를 하나도 빼지 않고 하나씩 case_ledger do=advice item=문의로 적는다(title=물으신 것을 원문대로 한 줄, no=물으신 순서, tax=그 문의의 세목 — 둘에 걸치면 둘 다). 문의를 합치거나 바꿔 쓰지 않는다. ② 문의에 나온 세목이 주 세목 말고도 있으면 case_ledger do=taxes(taxes=그 세목들, why=어느 문의 때문인지)로 함께 보는 세목을 정한다 — 그래야 그 세목의 칸·의뢰 메모 추정·받을 증빙·장부 계산(do=calc tax=…)이 열린다. 세무사님이 정하신 목록이면 바꾸지 않는다. ③ 계산 도구는 필요한 세목 분야를 모두 연다(browse_tax_calculators를 세목마다). ④ 쟁점에도 tax를 붙인다. ⑤ 업무가 여럿 섞이면(예: 양도+상속+가족법인) load_business_manager로 그 업무마다 지침을 모두 읽는다. ⑥ 보고서는 자문보고서 틀의 "문의사항별 답변" 절에 문의 번호마다 결론 한두 줄과 "쟁점 ○ 참조"만 쓰고, 풀이는 쟁점별 검토에만 둔다. ⑦ 보고서를 저장하면 저장 결과에 "문의 답 현황"이 붙는다 — 답한 문의는 do=advice item=문의 id status=답함(answer=답 요지)으로, 자료가 없어 답을 못 낸 문의는 status=보류(text=까닭·필요한 자료)로, 결론을 가르는 사실을 기다리는 문의는 status=자료 기다림(text=갈림길·질문·받을 서류)으로 적는다. 답 안 함이 남은 채 끝내지 않는다.\n'
     // [2026.11.14 세무사님 "내가 검토서를 만들라고 한 사건만 검토서가 생성되고, 생성된 검토서 중 수정할 사항이 있는 경우에 야간작업에서 업데이트하는 것으로 하자"]
-    + '- [내부 검토서] 종합검토서·개별검토서_쟁점은 세무사님이 "검토서를 만들라"고 하신 사건에서만 새로 만든다(판단은 채팅·자문 장부에) — 상속 사건의 「이 사건 처리하자」는 종합검토서를 만들라는 말씀을 겸한다. 있는 검토서는 판단이 바뀌면 고친다.\n'
+    + '- [내부 검토서] 종합검토서·개별검토서_쟁점은 세무사님이 "검토서를 만들라"고 하신 사건에서만 새로 만든다(판단은 채팅·자문 장부에) — 상속 사건·신고 사건의 「이 사건 처리하자」는 종합검토서를 만들라는 말씀을 겸한다. 있는 검토서는 판단이 바뀌면 고친다.\n'
+    // [2026-12-25] 세무사님 12-24 「갑 사건 처리하자 라고 하면 신고사건이면 신고내용을 자체적으로 돌려 검토서와 신고서첨부용 참고조서를 작성하고 … 홈택스와 위택스로 신고서 제출(직전)까지」 / 12-25 「홈택스는 파일검증까지 만이다. 위택스는신고앞」
+    + '- [신고 사건 차례] 신고 사건(업무유형 신고)의 「○○ 사건 처리하자」는 filing_chain action=status부터 보고 그 차례대로: 계산 → 종합검토서 → 검토조서 → _신고제출 → 양도코리아 입력·맞대기 → 홈택스 전자신고 파일 검증까지 → 위택스 신고 단추 앞까지. ①~④는 GAS가 판정, ⑤~⑦은 넥스가 그 도구로 확인한 뒤 mark(맞댄 숫자를 note). 제출·신고·납부 단추·비밀번호·주민번호는 세무사님 몫 — 그 앞에서 멈추고 남은 것을 묶어 보고. 상속 사건은 아래 금융거래 먼저를 지킨 뒤.\n'
     // [2026.11.27] 세무사님 「상속세사건에서 넥스에게 <이 사건 처리하자>와 같이 명령을 하면 넥스가 최우선적으로 금융자료에서 넥스로 채우기 부터 하고 나서 개별검토서_금융거래 파일을 확인하여 종합검토서에 반영하도록 하라」
     + '- [상속 사건 — 금융거래 먼저] 상속 사건(신고·조사·경정·불복)에서 사건 처리를 맡기시면(「이 사건 처리하자」·🤖 넥스로 처리) 맨 먼저: ① bank_merge 요약 ② 지난 보고서·서류를 읽고 검토.여쭐것목록을 차례대로 bank_note answers로 채움(근거 없는 것은 묶어 여쭘) ③ 「보고서/개별검토서_금융거래.md」를 file_read(GAS 칸은 고치지 않음) ④ 종합검토서 금융거래 절에 그 숫자를 그대로 인용(넥스 답은 잠정이라 밝힘, 없으면 만들고 있으면 고침). 그다음 나머지 상속 일. 금융 시트가 없거나 최신=false면 now=true, 안 되면 한 줄 알림.\n'
     + '- 보고서(세무사님 "기존 보고서 모음을 참고하라"): ① job_lookup kind=reports(search에 세목·종류 낱말)로 사무소 기존 보고서 중 같은 세목·같은 종류 1~2개를 골라 read_drive_file로 읽고 구성·어조·깊이를 본보기로 삼는다(고객 이름·숫자는 옮기지 않는다) ② report_parts do=template로 틀(자문보고서·종합검토서·개별검토서·불복청구서 등)을, do=paragraphs로 세무사님이 다듬은 쟁점 문단을, do=statutes로 적용 조문 원문 부록을 가져온다 ③ 세액·비교표는 저장본에서만 인용하고(case_ledger do=cite로 입력·결과 확인) 어느 저장본인지 적는다 — 암산 금지. 계산 도구를 못 불렀으면 숫자를 지어내지 말고 "세액은 계산 도구로 아직 못 냈다"고 적는다. 보고서를 저장하면 GAS가 세액 숫자를 저장본과 대조해 ❌를 돌려준다 — ❌가 오면 저장본 숫자로 고쳐 다시 저장한다 ④ 잠정치는 "잠정"과 근거, 확인할 것·받을 서류를 보고서에 그대로 밝힌다 ⑤ save_file_to_folder로 .md 저장 — reportKind·reportDetail(세부명칭)을 주면 GAS가 정식 이름으로 「보고서」에 둔다(결과 name·folderPath대로 보고) — 자문 장부 보고서 칸에 저절로 적히니, 인용한 저장본은 do=advice item=보고서 id calc로 잇는다.\n'

@@ -222,6 +222,25 @@ function commSeamList_() {
       return v ? '' : '세무관청 서버가 판을 돌려주지 않음';
     } },
     // [2026-12-11 양도코리아] 세무사님 「별도서버에 구축하라」 — 넥스 도구 yangdo_korea → job YdkJob.js → 양도코리아 서버(gs-ydk) 일감 → 사무실 PC 손 프로그램(ydk_take/ydk_give) → 양도코리아 창 읽기(읽기만)
+    // [2026-12-25 바깥 프로그램 넥스 실무] 세무사님 「넥스가 실제로 업무를 수행함에 있어 이 바깥프로그램들을 능수능란하게 사용할 수 있도록」 — 옆 창 대화만이 아니라 사건 지휘·사건 대화·이어 하기에도 네 도구가 같은 함수로
+    { 길: '사건 지휘·사건 대화에도 바깥 프로그램 네 도구(위하고·양도코리아·홈택스·위택스 — caseProcAiLiveTools_ → caseProcAiLiveExec_ → nxOutProgRun_ → bkwt_nex_·ydk_nex_·htx_nex_·wtx_nex_)', fn: function () {
+      if (typeof caseProcAiLiveTools_ !== 'function' || typeof nxOutProgRun_ !== 'function' || typeof NX_OUT_PROG_TOOLS_ === 'undefined') return '사건 지휘 바깥 도구 함수가 이 판에 없음';
+      var names = caseProcAiLiveTools_().map(function (t) { return t.name; });
+      var miss = NX_OUT_PROG_TOOLS_.filter(function (n) { return names.indexOf(n) === -1; }); if (miss.length) return '사건 지휘 도구 목록에 없음: ' + miss.join(', ');
+      if (typeof NR_READ_TOOLS_ !== 'undefined' && NX_OUT_PROG_TOOLS_.some(function (n) { return NR_READ_TOOLS_.test(n); })) return '밤 넥스(읽기만)에 바깥 프로그램 도구가 섞임';
+      var r = JSON.parse(nxOutProgRun_('yangdo_korea', { action: 'click' })); if (r.ok !== false) return '사건 지휘 양도코리아가 모르는 동작을 받음';
+      return '';
+    } },
+    { 길: '신고 사건 차례표(세무사님 12-24 「갑 사건 처리하자」 — 넥스 filing_chain → FilingChain.js nxfc_ → 계산 저장본·보고서 폴더·_신고제출 판정 / 바깥 차례는 넥스 mark)', fn: function () {
+      if (typeof nxfc_ !== 'function' || typeof nxfcStatus_ !== 'function' || typeof NXFC_STEPS_ === 'undefined') return '신고 차례표 함수가 이 판에 없음';
+      if (NXFC_STEPS_.length !== 7) return '신고 차례가 일곱이 아님: ' + NXFC_STEPS_.length;
+      if (typeof caseProcAiLiveTools_ === 'function' && caseProcAiLiveTools_().map(function (t) { return t.name; }).indexOf('filing_chain') === -1) return '사건 지휘 도구 목록에 filing_chain 없음';
+      if (typeof JOB_AI_TOOLS_ !== 'undefined' && !JOB_AI_TOOLS_.some(function (t) { return t.name === 'filing_chain'; })) return '옆 창 넥스 도구 목록에 filing_chain 없음';
+      if (nxfc_({}).ok !== false) return '사건 번호 없이 받음';
+      if (nxfc_({ caseId: 'x', action: 'mark', step: 'zzz' }).ok !== false) return '모르는 차례를 받음';
+      if (nxfc_({ caseId: 'x', action: 'press' }).ok !== false) return '모르는 동작을 받음';
+      return '';
+    } },
     { 길: '넥스 도구 「양도코리아」 — 넥스 yangdo_korea(읽기·켜기·누르기·칸 넣기·고르기·글쇠) → job YdkJob.js → 양도코리아 서버 일감(ydk_put_·ydk_wait_) → PC 손 프로그램(ydk_take/ydk_give) → 양도코리아 창 / 마감·전자신고 파일·지우기는 카드 yangdo_press → 세무사님 [실행] → ydk_press', fn: function () {
       if (typeof ydk_nex_ !== 'function' || typeof ydkLinkEntry_ !== 'function') return 'YdkJob.js 함수가 없음';
       if (!JOB_AI_TOOLS_.some(function (t) { return t.name === 'yangdo_korea'; })) return '넥스 도구 목록에 yangdo_korea가 없음';

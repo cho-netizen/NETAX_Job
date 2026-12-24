@@ -50,7 +50,7 @@ function ydkRun1_(job) {
 }
 
 // 넥스 도구 yangdo_korea
-var YDK_NEX_ACTS_ = ['find', 'plan', 'autorun', 'htx_upload', 'windows', 'read', 'children', 'gettext', 'uia', 'start', 'open', 'tap', 'fill', 'type', 'pick', 'key', 'close', 'esc', 'scroll'];
+var YDK_NEX_ACTS_ = ['find', 'plan', 'autorun', 'htx_upload', 'htx_verify', 'windows', 'read', 'children', 'gettext', 'uia', 'start', 'open', 'tap', 'fill', 'type', 'pick', 'key', 'close', 'esc', 'scroll'];
 function ydk_nex_(input) {
   input = input || {};
   var a = String(input.action || 'status');
@@ -58,6 +58,7 @@ function ydk_nex_(input) {
     if (a === 'status') return ydkRemote_('ydk_status_', []);
     if (a === 'find') return ydk_find_(input.q);
     if (a === 'htx_upload') return ydk_htxUpload_(input);
+    if (a === 'htx_verify') return ydk_htxVerify_(input);
     if (a === 'plan') return ydk_plan_(input.caseId, { filingDate: input.filingDate });
     if (a === 'autorun') return ydk_autorun_(input.caseId, { dryRun: input.dryRun !== false, partial: !!input.partial, save: !!input.save, from: input.from, filingDate: input.filingDate });
     if (YDK_NEX_ACTS_.indexOf(a) === -1) return { ok: false, error: '양도코리아 도구가 모르는 action: ' + a + ' (' + YDK_NEX_ACTS_.join('·') + ')' };
@@ -116,10 +117,140 @@ function ydkAssetBtn_(a, c) {
   return null;
 }
 function ydkDocOk_(r) { return !!(r && r.state === '확정' && r.v !== '' && r.v != null && r.src && (r.src.kind === '서류' || r.src.kind === '세무사님' || r.src.file)); }
+// [2026-12-25 바깥프로그램 실무] 증여세·상속세 차례표 — 12-11 양도코리아 화면 지도(설명서·기신고 읽기) 차례 그대로.
+//  양도처럼 칸 자리(YDK_SCREEN_MAP_)가 아직 없어 넥스가 화면 사전(find)·open·fill·read 로 칸마다 넣는다(GAS 한 번에 넣기는 양도만).
+//  값은 장부(확정·추정)에서만 · 주민번호는 서류로 확정된 것만 · 전화번호·비밀번호·인증서 암호는 늘 세무사님 몫 · 마감저장·전자신고 파일은 yangdo_press 카드.
+function ydkMonthEndPlus_(ymd, months) { // 그 날이 속하는 달의 말일부터 n개월 되는 날(달의 말일)
+  var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymd || '')); if (!m) return '';
+  var d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1 + months + 1, 0));
+  return d.getUTCFullYear() + '-' + ('0' + (d.getUTCMonth() + 1)).slice(-2) + '-' + ('0' + d.getUTCDate()).slice(-2);
+}
+function ydkKindStep_(steps, scr, base, months, law, filingDate) {
+  var due = ydkMonthEndPlus_(base, months);
+  if (!due) { steps.push({ screen: scr, field: '신고구분', value: '', how: 'manual', note: '기준일이 없어 신고기한을 못 셈 — ' + law }); return; }
+  var fd = /^\d{4}-\d{2}-\d{2}$/.test(String(filingDate || '')) ? String(filingDate) : Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
+  var late = fd > due;
+  steps.push({ screen: scr, field: '신고구분', value: late ? '기한후' : '일반', how: 'pick', path: '기준일',
+    note: '신고기한 ' + due + '(' + law + ', 토·일·공휴일이면 다음 날) · 신고일 ' + fd + (late ? ' — 기한후: 가산세(상세)·감면은 세무사님 확인' : '') });
+}
+function ydkPlanGift_(caseId, L, c, popts) {
+  var rows = L.rows || {}, steps = [], missing = [];
+  var val = function (p) { var r = rows[p]; return r && (r.state === '확정' || r.state === '추정') && r.v !== '' && r.v != null ? r : null; };
+  var put = function (screen, field, path, v, how, note) {
+    var r = rows[path];
+    if (v === '' || v == null || v === 0) { missing.push({ screen: screen, field: field, path: path, why: '장부에 값 없음' }); return; }
+    var o = { screen: screen, field: field, value: v, how: how || 'fill', path: path, state: r ? r.state : '계산', 잠정: !!(r && r.state === '추정') };
+    if (note) o.note = note; steps.push(o);
+  };
+  var gv = function (P, k) { var r = val(P + k) || (P === 'g.' ? val('g0.' + k) : null); return r ? r.v : ''; };
+  var dg = function (x) { return Number(String(x == null ? '' : x).replace(/[^\d]/g, '')) || 0; };
+  var base = String((val('기준일') || {}).v || (c && c.기준일) || '').slice(0, 10);
+  var nos = [0]; Object.keys(rows).forEach(function (p) { var m = /^g(\d+)\./.exec(p); if (m && Number(m[1]) > 0 && nos.indexOf(Number(m[1])) === -1) nos.push(Number(m[1])); });
+  nos.sort(function (a, b) { return a - b; });
+  nos.forEach(function (k) {
+    var P = k ? 'g' + k + '.' : 'g.', tag = nos.length > 1 ? '(증여 ' + (k + 1) + ')' : '';
+    var who = '증여세 › 납세자 관리' + tag;
+    put(who, '수증자 성명', P + 'giftDoneeName', gv(P, 'giftDoneeName'));
+    var rn = rows[P + 'giftDoneeRegNo'];
+    if (ydkDocOk_(rn)) steps.push({ screen: who, field: '수증자 주민번호', value: rn.v, how: 'fill', path: P + 'giftDoneeRegNo', state: '확정' });
+    else missing.push({ screen: who, field: '수증자 주민번호', path: P + 'giftDoneeRegNo', why: '서류로 확정된 값 없음 — 세무사님 몫' });
+    var ad = gv(P, 'giftDoneeAddress');
+    if (ad) steps.push({ screen: who, field: '수증자 주소', value: ad, how: ydkRoadKey_(ad) ? 'addr' : 'manual', road: ydkRoadKey_(ad), path: P + 'giftDoneeAddress', note: '주소 옆 찾기 창 — 도로명 「' + (ydkRoadKey_(ad) || '?') + '」로 찾아 고름' });
+    else missing.push({ screen: who, field: '수증자 주소', path: P + 'giftDoneeAddress', why: '장부에 값 없음' });
+    missing.push({ screen: who, field: '수증자 전화번호', path: '', why: '전화번호는 넣지 않음 — 세무사님 몫' });
+    put(who, '증여일자', '기준일', base);
+    var rel0 = String(gv(P, 'giftRelation') || ''), rel = rel0 && typeof ledgerEnumGuess_ === 'function' ? ledgerEnumGuess_('giftRelation', rel0) : rel0;
+    put(who, '증여자와의 관계', P + 'giftRelation', rel, 'pick', rel0 && rel !== rel0 ? '장부 글 「' + rel0 + '」' : '');
+    var yes = function (x) { return x === true || /^(true|1|예|해당|맞)/.test(String(x == null ? '' : x).trim()); };
+    if (yes(gv(P, 'isMarriageGift'))) steps.push({ screen: who, field: '추가공제', value: '혼인', how: 'pick', path: P + 'isMarriageGift', note: '혼인일 칸도 — 장부에 혼인일 칸이 없으면 세무사님께' });
+    if (yes(gv(P, 'isBirthGift'))) steps.push({ screen: who, field: '추가공제', value: '출산', how: 'pick', path: P + 'isBirthGift' });
+    if (/2촌\s*이상|조부|손자|손녀|세대\s*생략/.test(rel0)) steps.push({ screen: who, field: '세대생략', value: '예', how: 'tap', path: P + 'giftRelation' });
+    put(who, '증여자 성명', P + 'giftDonorName', gv(P, 'giftDonorName'));
+    var dn = rows[P + 'giftDonorRegNo'];
+    if (ydkDocOk_(dn)) steps.push({ screen: who, field: '증여자 주민번호', value: dn.v, how: 'fill', path: P + 'giftDonorRegNo', state: '확정' });
+    else missing.push({ screen: who, field: '증여자 주민번호', path: P + 'giftDonorRegNo', why: '서류로 확정된 값 없음 — 세무사님 몫' });
+    var dad = gv(P, 'giftDonorAddress');
+    if (dad) steps.push({ screen: who, field: '증여자 주소', value: dad, how: ydkRoadKey_(dad) ? 'addr' : 'manual', road: ydkRoadKey_(dad), path: P + 'giftDonorAddress' });
+    steps.push({ screen: who, field: '세무대리인', value: '이음 세무컨설팅', how: 'manual', note: '「…」 고르기 창 → 이음 세무컨설팅 줄을 먼저 누르고 「확인」(그림 단추라 마우스로)' });
+    var ev = '증여세 › 재산평가(일반)' + tag;
+    put(ev, '증여재산가액(합)', P + 'giftAmount', dg(gv(P, 'giftAmount')), 'manual', '재산마다 줄(종류·소재지·평가방법·가액) — 장부 재산 줄을 넥스가 나눠 넣음, 합이 이 값과 같아야 함');
+    if (dg(gv(P, 'giftPriorAmount'))) put('증여세 › 재산평가(사전증여)' + tag, '10년 내 사전증여 가액', P + 'giftPriorAmount', dg(gv(P, 'giftPriorAmount')), 'manual', '증여일·가액·기납부세액 줄 — 같은 수증자 앞 신고가 양도코리아에 있으면 「자동반영」');
+    var tx = '증여세 › 세액' + tag;
+    var debtOk = String(gv(P, 'giftDebtProven') == null ? '' : gv(P, 'giftDebtProven')).trim();
+    if (dg(gv(P, 'giftDebtAssumed'))) {
+      if (debtOk !== '' && !/없|아니|미입증|false|^0$/.test(debtOk)) put(tx, '채무(부담부증여)', P + 'giftDebtAssumed', dg(gv(P, 'giftDebtAssumed')));
+      else missing.push({ screen: tx, field: '채무(부담부증여)', path: P + 'giftDebtProven', why: '인수 채무 입증 서류 확인 전 — 세무사님 확인' });
+    }
+    if (dg(gv(P, 'giftPriorPaidTax'))) put(tx, '기납부세액', P + 'giftPriorPaidTax', dg(gv(P, 'giftPriorPaidTax')));
+    if (dg(gv(P, 'giftAppraisalFee'))) put(tx, '감정평가수수료', P + 'giftAppraisalFee', dg(gv(P, 'giftAppraisalFee')));
+    ydkKindStep_(steps, tx, base, 3, '상증법 §68① — 증여일이 속하는 달의 말일부터 3개월', popts.filingDate);
+  });
+  return { ok: true, caseId: caseId, 세목: '증여', steps: steps, missing: missing, gaps: [],
+    차례: '① 증여세 › 납세자 관리(수증자·증여정보·증여자·세무대리인) 저장 ② 재산평가(일반·사전증여) ③ 세액 화면 신고구분·채무·기납부·감정평가수수료 ④ 계산 → read 로 세액 화면을 읽어 넥스 계산(case_ledger 계산 저장본)과 맞댐 ⑤ 다르면 멈추고 세무사님께 · 마감저장·전자신고 파일은 yangdo_press 카드',
+    주의: '세액 화면은 재산평가를 고친 뒤 다시 계산되지 않을 때가 있음(12-11 시험) — 재산평가를 고쳤으면 세액 화면을 닫았다 다시 열어 읽는다. 잠정(추정) 값은 넣기 전에 세무사님께 확인. GAS 한 번에 넣기는 아직 양도만이라 넥스가 칸마다 fill·read 로 넣는다.' };
+}
+function ydkPlanInh_(caseId, L, c, popts) {
+  var rows = L.rows || {}, steps = [], missing = [];
+  var val = function (p) { var r = (typeof ledgerAliasRow_ === 'function' ? ledgerAliasRow_(L, p) : rows[p]); return r && (r.state === '확정' || r.state === '추정') && r.v !== '' && r.v != null ? r : null; };
+  var dg = function (x) { return Number(String(x == null ? '' : x).replace(/[^\d]/g, '')) || 0; };
+  var put = function (screen, field, path, v, how, note) {
+    var r = val(path);
+    if (v === '' || v == null || v === 0) { missing.push({ screen: screen, field: field, path: path, why: '장부에 값 없음' }); return; }
+    var o = { screen: screen, field: field, value: v, how: how || 'fill', path: path, state: r ? r.state : '계산', 잠정: !!(r && r.state === '추정') };
+    if (note) o.note = note; steps.push(o);
+  };
+  var v = function (p) { var r = val(p); return r ? r.v : ''; };
+  var base = String(v('기준일') || (c && c.기준일) || '').slice(0, 10);
+  var who = '상속세 › 납세자 관리';
+  put(who, '피상속인 성명', 'i.deceasedName', v('i.deceasedName'));
+  missing.push({ screen: who, field: '피상속인 주민번호', path: '', why: '주민번호는 넣지 않음 — 세무사님 몫' });
+  put(who, '상속개시일', '기준일', base);
+  var nos = []; Object.keys(rows).forEach(function (p) { var m = /^i\.heir(\d+)\.\w+$/.exec(p); if (m && nos.indexOf(Number(m[1])) === -1) nos.push(Number(m[1])); });
+  nos.sort(function (a, b) { return a - b; });
+  if (!nos.length) missing.push({ screen: who, field: '상속인 줄', path: 'i.heir0.name', why: '장부에 상속인 줄 없음' });
+  nos.forEach(function (k) {
+    var P = 'i.heir' + k + '.';
+    put(who + '(상속인 ' + (k + 1) + ')', '성명', P + 'name', v(P + 'name'));
+    put(who + '(상속인 ' + (k + 1) + ')', '관계', P + 'relation', v(P + 'relation'), 'pick', '구분: 상속인 1~2 · 수유자 3 · 기타 4');
+    missing.push({ screen: who + '(상속인 ' + (k + 1) + ')', field: '주민번호', path: '', why: '주민번호는 넣지 않음 — 세무사님 몫' });
+  });
+  steps.push({ screen: who, field: '세무대리인', value: '이음 세무컨설팅', how: 'manual', note: '「…」 고르기 창 → 이음 세무컨설팅 줄을 먼저 누르고 「확인」(그림 단추라 마우스로)' });
+  var ev = '상속세 › 1 재산평가';
+  if (dg(v('i.realEstateAmount'))) put(ev, '부동산(합)', 'i.realEstateAmount', dg(v('i.realEstateAmount')), 'manual', '물건마다 줄(소재지·평가방법·가액·상속인 몫)');
+  if (dg(v('i.financialAmount'))) put(ev, '금융재산(합)', 'i.financialAmount', dg(v('i.financialAmount')), 'manual', '계좌·상품마다 줄 — 계좌번호는 넣지 않음');
+  if (!dg(v('i.realEstateAmount')) && !dg(v('i.financialAmount'))) missing.push({ screen: ev, field: '상속재산', path: 'i.financialAmount·i.realEstateAmount', why: '장부에 값 없음' });
+  if (dg(v('i.priorGiftHeirAmount'))) put(ev + '(사전증여)', '상속인 10년 내', 'i.priorGiftHeirAmount', dg(v('i.priorGiftHeirAmount')), 'manual');
+  if (dg(v('i.priorGiftOtherAmount'))) put(ev + '(사전증여)', '상속인 아닌 분 5년 내', 'i.priorGiftOtherAmount', dg(v('i.priorGiftOtherAmount')), 'manual');
+  var sp = '상속세 › 3 재산분할';
+  nos.forEach(function (k) { var P = 'i.heir' + k + '.'; if (dg(v(P + 'inherited'))) put(sp, (v(P + 'name') || '상속인' + (k + 1)) + ' 받는 몫', P + 'inherited', dg(v(P + 'inherited')), 'manual'); });
+  steps.push({ screen: sp, field: '지분검증', value: '일치', how: 'manual', note: '「지분검증」 눌러 「일치」가 나와야 다음 — 불일치면 몫 합을 맞춤(끝수 1~2원은 한 분에게)' });
+  var dd = '상속세 › 4 상속공제';
+  if (dg(v('i.debtAmount'))) put(dd, '채무', 'i.debtAmount', dg(v('i.debtAmount')));
+  if (dg(v('i.duesAmount'))) put(dd, '공과금', 'i.duesAmount', dg(v('i.duesAmount')));
+  if (dg(v('i.funeralAmount'))) put(dd, '장례비', 'i.funeralAmount', dg(v('i.funeralAmount')));
+  if (dg(v('i.nicheAmount'))) put(dd, '봉안시설', 'i.nicheAmount', dg(v('i.nicheAmount')));
+  var isSp = String(v('i.isSpouse') == null ? '' : v('i.isSpouse'));
+  if (isSp !== '') steps.push({ screen: dd, field: '배우자', value: /^(true|1|예|있)/.test(isSp) ? '있음' : '없음', how: 'manual', path: 'i.isSpouse', note: '배우자 상속공제는 실제 받는 몫과 법정 한도로 — 화면 값과 넥스 계산을 맞댐' });
+  if (dg(v('i.childCount'))) put(dd, '자녀 수', 'i.childCount', dg(v('i.childCount')));
+  var tx = '상속세 › 5 세액';
+  if (dg(v('i.appraisalFeeAmount'))) put(tx, '감정평가수수료', 'i.appraisalFeeAmount', dg(v('i.appraisalFeeAmount')));
+  ydkKindStep_(steps, tx, base, 6, '상증법 §67① — 상속개시일이 속하는 달의 말일부터 6개월(피상속인·상속인 전원 비거주자면 9개월)', popts.filingDate);
+  return { ok: true, caseId: caseId, 세목: '상속', steps: steps, missing: missing, gaps: [],
+    차례: '① 상속세 › 납세자 관리(피상속인·상속개시일·상속인과 수유자·세무대리인) 저장 ② 1 재산평가 ③ 2 과세가액 ④ 3 재산분할 → 지분검증 「일치」 ⑤ 4 상속공제 ⑥ 5 세액 ⑦ 계산 → read 로 세액·상속인별 납부할세액을 읽어 넥스 계산과 맞댐 ⑧ 다르면 멈추고 세무사님께 · 마감저장·전자신고 파일은 yangdo_press 카드',
+    주의: '주민번호·전화번호는 넣지 않음(세무사님 몫). 지분검증이 「일치」가 아니면 세액 화면으로 가지 않는다. 잠정(추정) 값은 넣기 전에 세무사님께 확인. GAS 한 번에 넣기는 아직 양도만이라 넥스가 칸마다 fill·read 로 넣는다.' };
+}
 function ydk_plan_(caseId, popts) {
   popts = popts || {};
   caseId = String(caseId || ''); if (!caseId) return { ok: false, error: 'caseId 가 필요' };
   var L, cs;
+  var c0 = null;
+  try { c0 = typeof akReadCase_ === 'function' ? akReadCase_(caseId) : null; } catch (e) { c0 = null; }
+  if (!c0) try { c0 = typeof job_findCase_ === 'function' ? job_findCase_(caseId) : null; } catch (e) { c0 = null; }
+  var tk = String(c0 && c0.세목 || '');
+  if (tk === 'gift' || tk === 'inheritance') {
+    try { L = ledgerLoad_(caseId); } catch (e) { return { ok: false, error: '장부를 읽지 못함: ' + String(e && e.message || e).slice(0, 120) }; }
+    return tk === 'gift' ? ydkPlanGift_(caseId, L, c0, popts) : ydkPlanInh_(caseId, L, c0, popts);
+  }
   try { L = ledgerLoad_(caseId); cs = ledgerCalcState_(caseId); } catch (e) { return { ok: false, error: '장부를 읽지 못함: ' + String(e && e.message || e).slice(0, 120) }; }
   var rows = L.rows || {}, st = cs.state, steps = [], missing = [];
   var val = function (p) { var r = rows[p]; return r && (r.state === '확정' || r.state === '추정') && r.v !== '' && r.v != null ? r : null; };
@@ -421,6 +552,7 @@ function ydkSelectJob_(j, win) {
 function ydk_autorun_(caseId, opts) {
   opts = opts || {};
   var plan = ydk_plan_(caseId, { filingDate: opts.filingDate }); if (!plan || !plan.ok) return plan || { ok: false, error: '차례표를 만들지 못함' };
+  if (plan.세목 === '증여' || plan.세목 === '상속') return { ok: false, need: 'manual', plan: plan, note: plan.세목 + '세는 GAS 한 번에 넣기가 아직 없음(칸 자리 지도는 양도만) — 넥스가 차례표(plan)대로 open·fill·read 로 칸마다 넣는다' };
   if (plan.missing.length && !opts.partial) return { ok: false, need: 'missing', missing: plan.missing, note: '빈 값·서류로 확정 안 된 값이 있어 시작하지 않음 — 세무사님께 묶어 여쭙거나 partial:true(있는 값만 넣기)' };
   var jobs = [], manual = [], lastScreen = '', curTab = '', lastName = '';
   var endGroup = function () { if (/^신고서/.test(lastScreen)) { var sm = YDK_SCREEN_MAP_['신고서(양도)']; jobs.push({ op: 'tap', win: '__dialog', map: '신고서(양도)', x: sm.tabs['양도계산명세'], y: sm.tabY, wait: 2500, again: true, why: lastScreen + ' 칸을 남기려고 「양도계산명세」 탭으로 넘김(넘어갈 때 저장됨)' }); }
@@ -543,13 +675,31 @@ function ydk_htxUpload_(input) {
     else return { ok: false, error: 'files 의 줄마다 enc 또는 id 가 필요' };
   }
   if (typeof govRemote_ !== 'function') return { ok: false, error: '이 판에 세무관청 서버 길이 없음' };
-  var put = govRemote_('htx_put_', [{ op: 'upload', menu: String(input.menu || '').replace(/\D/g, '').slice(0, 10), files: paths, near: String(input.near || '').slice(0, 40) }]);
+  var menu = String(input.menu || '').replace(/\D/g, '').slice(0, 10);
+  var r = ydkHtxJob_({ op: 'upload', menu: menu, files: paths, near: String(input.near || '').slice(0, 40) });
+  if (r && r.ok && input.verify) return { ok: true, upload: r, verify: ydk_htxVerify_({ menu: menu, button: input.verify }) };
+  if (r && r.need === 'fileaccess') r.say = '크롬 확장프로그램 화면에서 NX 커넥터의 「파일 URL에 대한 액세스 허용」을 켜 주셔야 PC 파일을 올릴 수 있다고 세무사님께 전하세요';
+  if (r && r.need === 'login') r.say = '홈택스 로그인이 풀려 있습니다 — 세무사님께 세무대리인으로 다시 로그인해 달라고 전하세요';
+  return r;
+}
+// 홈택스 일감 하나 걸고 답 기다리기(40초씩 네 번까지)
+function ydkHtxJob_(job) {
+  var put = govRemote_('htx_put_', [job]);
   if (!put || !put.ok) return put || { ok: false, error: '일감을 걸지 못함' };
   var r = null, n = 0;
   do { r = govRemote_('htx_wait_', [put.id]); } while (r && r.__htwait && ++n < 4);
   if (r && r.__htwait) return { ok: false, error: '홈택스 일감이 너무 오래 걸립니다 — 잠시 뒤 다시' };
-  if (r && r.need === 'fileaccess') r.say = '크롬 확장프로그램 화면에서 NX 커넥터의 「파일 URL에 대한 액세스 허용」을 켜 주셔야 PC 파일을 올릴 수 있다고 세무사님께 전하세요';
+  return r;
+}
+// 홈택스 「파일검증」까지만(12-25 세무사님 「홈택스는 파일검증까지 만이다」) — 검증 단추(형식검증·내용검증·검증결과 조회)만 누르고 결과 화면을 읽어 돌려줌.
+//  제출·신고·발급 낱말이 든 단추는 세무관청 서버와 커넥터가 둘 다 거절한다 — 제출은 세무사님이 직접(또는 승인 카드).
+function ydk_htxVerify_(input) {
+  input = input || {};
+  if (typeof govRemote_ !== 'function') return { ok: false, error: '이 판에 세무관청 서버 길이 없음' };
+  var b = String(input.button || '형식검증하기').replace(/\s+/g, ' ').trim();
+  var r = ydkHtxJob_({ op: 'verify', menu: String(input.menu || '').replace(/\D/g, '').slice(0, 10), button: b, rows: 120 });
   if (r && r.need === 'login') r.say = '홈택스 로그인이 풀려 있습니다 — 세무사님께 세무대리인으로 다시 로그인해 달라고 전하세요';
+  if (r && r.ok) r.next = '검증 결과(오류 건수·내용)를 읽어 세무사님께 말씀드리고 여기서 멈춘다 — 제출은 세무사님 몫';
   return r;
 }
 // 세무사님이 카드 [실행]을 누르셨을 때(로그인 표 확인 뒤 job 서버 카드 실행 길) — [실행] 표를 만들고 그 누르기 한 번

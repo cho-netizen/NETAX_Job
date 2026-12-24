@@ -106,10 +106,11 @@ function wtx_nex_(input) {
     if (a === 'find') return govRemote_('wtx_find_', [input.q || '']);
     if (a === 'menus') return govRemote_('wtx_menus_', [input.q || '']);
     if (a === 'press') return { ok: false, error: '신고·신청·등록·발급 단추는 넥스가 바로 누르지 않습니다 — job_propose_action wetax_press 카드로 세무사님 [실행]을 받으세요' };
-    if (['status', 'open', 'read', 'fill'].indexOf(a) < 0) return { ok: false, error: '위택스 도구가 모르는 action: ' + a };
+    if (['status', 'open', 'read', 'fill', 'step'].indexOf(a) < 0) return { ok: false, error: '위택스 도구가 모르는 action: ' + a };
+    if (a === 'step' && !input.button) return { ok: false, error: 'step에는 button(다음·이전·세액계산·조회 가운데 하나)이 필요' };
     var url = String(input.url || '');
     if ((a === 'open') && !/^\/(etr|etq|tcp)\/[A-Za-z0-9\/]+\.do$/.test(url)) return { ok: false, error: 'open에는 url(wetax find 결과의 url)이 필요' };
-    var put = govRemote_('wtx_put_', [{ op: a, url: url, cond: input.cond || null, search: input.search || '', rows: input.rows || 60, fields: input.fields || null }]);
+    var put = govRemote_('wtx_put_', [{ op: a, url: url, cond: input.cond || null, search: input.search || '', rows: input.rows || 60, fields: input.fields || null, button: String(input.button || '') }]);
     if (!put || !put.ok) return put || { ok: false, error: '일감을 걸지 못함' };
     var r = null, n = 0;
     do { r = govRemote_('wtx_wait_', [put.id]); } while (r && r.__htwait && ++n < 4);

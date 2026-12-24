@@ -9,7 +9,8 @@
 //  · 등급: 가 읽기(status·open·read) · 나 칸 채우기(fill) · 다 신고·신청·등록·발급 단추(press — 승인 표 10분·한 번). 「안 함」 화면은 열지 않는다(설정 바꾸기). 납부·결제는 커넥터가 거절.
 // ============================================================
 var WTX_DICT_URL_ = 'https://job.netax.kr/app/wetax-screens.json';
-var WTX_OPS_ = { status: '가', open: '가', read: '가', fill: '나', press: '다' };
+var WTX_OPS_ = { status: '가', open: '가', read: '가', fill: '나', step: '나', press: '다' }; // step = 작성 화면 안 넘기기 단추만(다음·이전·세액계산·조회) — 12-25 세무사님 「위택스는 신고앞」
+var WTX_STEP_OK_ = /^(다음|다음\s*단계|이전|이전\s*단계|세액\s*계산(하기)?|계산(하기)?|조회(하기)?|검색|확인)$/, WTX_STEP_NO_ = /신고|제출|납부|신청|발급|등록|저장|삭제|취소|결제|전송/;
 var WTX_PATH_RE_ = /^\/(etr|etq|tcp)\/[A-Za-z0-9\/]+\.do$/;
 
 function wtx_put_(job) {
@@ -23,6 +24,11 @@ function wtx_put_(job) {
     var sc = wtx_screen_(url);
     if (!sc) return { ok: false, error: '화면 사전에 없는 주소라 열지 않습니다: ' + url };
     if (sc.grade === '안 함') return { ok: false, error: '「' + sc.name + '」는 설정을 바꾸는 화면이라 넥스가 열지 않습니다' };
+  }
+  if (op === 'step') {
+    var sb = String(job.button || '').replace(/\s+/g, ' ').trim();
+    if (!WTX_STEP_OK_.test(sb) || WTX_STEP_NO_.test(sb)) return { ok: false, error: '넘기기 단추(다음·이전·세액계산·조회)만 누를 수 있습니다 — 신고·납부·신청은 세무사님 몫: ' + sb.slice(0, 30) };
+    job.button = sb;
   }
   if (op === 'press') {
     var ap = htx_apTake_(job.ticket);
