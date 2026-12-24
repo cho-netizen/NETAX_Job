@@ -38,14 +38,16 @@
       <div id="stFpState" style="font-size:13px; margin-bottom:8px;"></div>
       <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
         <button type="button" class="ghost-btn" id="stFpToggle"></button>
+        <button type="button" class="ghost-btn" id="stLogoutHere">이 PC만 로그아웃</button>
         <button type="button" class="ghost-btn" id="stRevokeAll" style="background:#b3261e; border-color:#b3261e; color:#fff;">전체 로그아웃</button>
       </div>
-      <div class="nx-help">휴대폰을 잃어버렸을 때 — 모든 기기(이 기기 포함)의 로그인과 지문 로그인을 끊습니다. 다시 쓰려면 비밀번호로 들어오세요.</div>
+      <div class="nx-help"><b>이 PC만 로그아웃</b> — 남의 PC에서 넥스를 쓴 뒤. 이 브라우저에 남은 고객·사건 사본까지 지웁니다. 다른 기기는 그대로입니다.<br><b>전체 로그아웃</b> — 휴대폰을 잃어버렸을 때. 모든 기기(이 기기 포함)의 로그인과 지문 로그인을 끊습니다. 다시 쓰려면 비밀번호로 들어오세요.</div>
     </div>
     <script>
     (function(){
       function paint(){
         var on = typeof nxFp_ !== 'undefined' && nxFp_.ready();
+        if (window.nxPub_ && nxPub_.on){ document.getElementById('stFpState').textContent = '공용 PC로 들어옴 — 이 PC에 아무것도 남기지 않습니다. 창을 닫으면 로그아웃됩니다.'; document.getElementById('stFpToggle').hidden = true; return; }
         document.getElementById('stFpState').textContent = on ? '이 기기: 지문 로그인 켜짐' : '이 기기: 지문 로그인 꺼짐';
         document.getElementById('stFpToggle').textContent = on ? '이 기기 지문 로그인 끄기' : '지문 로그인 켜기';
       }
@@ -55,6 +57,15 @@
           if (!ok){ toast('이 기기는 지문 로그인을 지원하지 않습니다.'); return; }
           nxFp_.enable().then(function(){ paint(); toast('지문 로그인을 켰습니다.'); }, function(e){ toast('지문 로그인을 켜지 못했습니다: ' + nxErrText_(e)); });
         });
+      });
+      document.getElementById('stLogoutHere').addEventListener('click', function(){
+        if (!window.nxPub_) return;
+        var left = 0; try { left = nxOutboxRead_().length; } catch (e) {}
+        var rec = typeof nxCm_ !== 'undefined' && (nxCm_.st === 'rec' || nxCm_.st === 'paused');
+        if (rec){ toast('상담 녹음 중입니다. 녹음을 마친 뒤 로그아웃하세요.'); return; }
+        nxConfirm_('이 PC에서 로그아웃할까요?\n\n' + (left ? '⚠ 아직 서버에 못 보낸 저장이 ' + left + '건 있습니다. 로그아웃하면 사라집니다.\n' : '') +
+          '이 브라우저에 남은 고객·사건 사본, 지문 로그인, 등록한 서명, 드라이브에 저장하지 않은 보고서·메모 글, 올리지 않은 녹음이 지워집니다. 드라이브와 서버의 자료는 그대로입니다.\n\n넥스를 연 다른 창이 있으면 함께 닫아 주세요.')
+          .then(function(yes){ if (yes) nxPub_.wipe(); });
       });
       document.getElementById('stRevokeAll').addEventListener('click', function(){
         if (!nxConfirmGate_('stLogoutAll', '모든 기기(이 기기 포함)에서 로그아웃할까요?\n지문 로그인도 모두 꺼지고, 다시 비밀번호로 들어와야 합니다.')) return;

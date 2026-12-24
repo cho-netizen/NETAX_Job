@@ -1857,6 +1857,7 @@
       markAsked: function(){ ls(K_ASK, '1'); },
       supported: function(){ try{ return window.PublicKeyCredential && PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable ? PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable() : Promise.resolve(false); }catch(e){ return Promise.resolve(false); } },
       enable: function(){
+        if (window.nxPub_ && nxPub_.on) return Promise.reject(new Error('공용 PC에서는 켤 수 없습니다.'));
         return navigator.credentials.create({ publicKey: { challenge: rnd(32), rp: { name: 'NETAX job', id: location.hostname },
           user: { id: rnd(16), name: 'netax', displayName: '세무사님' }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
           authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' }, timeout: 60000 } })
@@ -1881,8 +1882,19 @@
     var btn = document.getElementById('loginBtn');
     var err = document.getElementById('loginErr');
     var STORAGE_KEY = 'nxManageSessionToken';
+    // [2026-12-24] 공용 PC(publicpc.html) — 켜고 끌 때는 화면을 새로 열어 처음부터 그 상태로 돈다(이미 연 저장소가 남지 않게)
+    var pubBox = document.getElementById('loginPub'), pub = window.nxPub_;
+    if (pubBox && pub){
+      pubBox.checked = pub.on;
+      pubBox.addEventListener('change', function(){
+        if (pub.set(pubBox.checked)) location.reload();
+        else { pubBox.checked = pub.on; err.textContent = '이 브라우저에서는 공용 PC를 켤 수 없습니다. 시크릿 창에서 들어오세요.'; }
+      });
+      if (pub.on && !pub.ok) err.textContent = '이 브라우저에서는 공용 PC가 되지 않습니다. 시크릿 창에서 들어오세요.';
+    }
 
     function tryLogin(){
+      if (pub && pub.on && !pub.ok) return;
       if (btn.disabled) return; // 중복 제출(예: submit과 다른 경로가 겹치는 경우) 방지
       var pw = input.value;
       if (!pw){ return; }
@@ -1975,6 +1987,7 @@
     var _enter = enterApp;
     enterApp = function(){
       _enter.apply(this, arguments);
+      if (window.nxPub_ && nxPub_.on) return; // 공용 PC에서는 지문 로그인을 권하지 않는다
       if (!nxFp_.ready() && !nxFp_.asked()) setTimeout(function(){ nxFp_.supported().then(function(ok){ if (ok) nxConfirm_('이 기기에서 다음부터 지문으로 들어오시겠어요?\n(비밀번호 대신 기기 잠금 지문을 씁니다. 90일마다 비밀번호로 한 번 다시 켭니다.)').then(function(y){ if (y) nxFp_.enable().then(function(){ toast('지문 로그인을 켰습니다.'); }, function(e){ toast('지문 로그인을 켜지 못했습니다: ' + nxErrText_(e)); }); }); nxFp_.markAsked(); }); }, 1500);
     };
   })();
