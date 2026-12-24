@@ -11,7 +11,7 @@ const wrapFile = () => ({ getId: () => 'F1', getBlob: () => ({ getDataAsString: 
 const iter = a => { let i = 0; return { hasNext: () => i < a.length, next: () => a[i++] }; };
 const box = {
   console, JSON, Date, Math, Object, String, Number, Array, RegExp, Error,
-  Utilities: { sleep: ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, live ? ms : 0), formatDate: (d, z, f) => { const k = new Date(d.getTime() + 9 * 3600e3).toISOString(); return f === 'yyyyMMdd' ? k.slice(0, 10).replace(/-/g, '') : f === 'yyyy-MM-dd' ? k.slice(0, 10) : k; },
+  Utilities: { newBlob: s => ({ getBytes: () => Buffer.from(String(s)) }), sleep: ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, live ? ms : 0), formatDate: (d, z, f) => { const k = new Date(d.getTime() + 9 * 3600e3).toISOString(); return f === 'yyyyMMdd' ? k.slice(0, 10).replace(/-/g, '') : f === 'yyyy-MM-dd' ? k.slice(0, 10) : k; },
     base64Encode: b => Buffer.from(b).toString('base64'), computeDigest: (a, s) => require('crypto').createHash('md5').update(s).digest(), DigestAlgorithm: { MD5: 1 }, Charset: { UTF_8: 1 } },
   CacheService: { getScriptCache: () => ({ get: k => cache[k] || null, put: (k, v) => { if (v.length > 100000) throw new Error('cache too big'); cache[k] = v; }, remove: k => delete cache[k] }) },
   PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] || null, setProperty: (k, v) => { props[k] = v; }, deleteProperty: k => delete props[k] }) },
@@ -26,8 +26,46 @@ const box = {
   } }
 };
 vm.createContext(box);
-for (const f of ['CiteCheck.js', 'NtsFind.js']) vm.runInContext(fs.readFileSync(path.join(G, f), 'utf8'), box, { filename: f });
+for (const f of ['CiteCheck.js', 'NtsFind.js', 'NtsSets.js']) vm.runInContext(fs.readFileSync(path.join(G, f), 'utf8'), box, { filename: f });
 let ok = 0, bad = 0;
+
+// 묶음 찾기·전문 읽기·저장 앞 문(NtsSets.js) — 가짜 답
+function setsCheck(t) {
+  const seenPd = [];
+  const mk = (id, no, ttl, gist) => ({ dcm: { DOC_ID: id, NTST_DCM_DSCM_CNTN: no, TTL: ttl, GIST_CNTN: gist, FILE_CN: gist } });
+  for (const k of Object.keys(cache)) delete cache[k];
+  fakeRows = (a, pd) => { seenPd.push([a, pd]);
+    if (a === 'ASIQTB002PR01') { const long = pd.dcmDVO.ntstDcmId === '20'; return { dcmDVO: { ntstDcmDscmCntn: '서면-2022-부동산-' + (1000 + Number(pd.dcmDVO.ntstDcmId)), ntstDcmTtl: '일시적 2주택', ntstDcmRgtDt: '20220301', ntstDcmGistCntn: '요지', ntstDcmCntn: '가'.repeat(long ? 50000 : 3000) } }; }
+    return { body: [], totalCount: 0 }; };
+  const r = box.ntsFind_({ sets: [{ name: '묶음', groups: [['증여받은 주택'], ['일시적']], law: '소득세법 시행령 제155조' }, { name: '예규만', groups: [['수증'], ['대체취득']], kind: '예규' }] });
+  t('벌 찾기가 돎', r.ok, JSON.stringify(r).slice(0, 200));
+  const pds = seenPd.map(x => JSON.stringify(x[1]));
+  t('조문 번호로 거름', pds.some(x => x.includes('100000000000003956_0155005_')), pds[0]);
+  t('첫 벌은 정확도·날짜 둘 다', pds.some(x => x.includes('SCORE/DESC')) && pds.some(x => x.includes('DCM_RGT_DTM/DESC')));
+  t('부른 수 = 예규2+판례2+예규1', seenPd.length === 5, seenPd.length);
+  const d = box.ntsFind_({ ids: ['11', '12'] });
+  t('전문 여럿', d.ok && d.글.length === 2 && d.글[0].전문.length === 3000 && !d.이어읽기, JSON.stringify(d).slice(0, 150));
+  t('끝까지 읽은 번호만 읽음', box.ntxUnread_('서면-2022-부동산-1011 과 서면-2022-부동산-7777', '', '').막을것.length === 1);
+  const L1 = box.ntsFind_({ ids: '20' });
+  t('긴 글은 이어읽기', L1.이어읽기 && L1.끝까지읽음 === 0, JSON.stringify(L1.이어읽기));
+  t('덜 읽은 번호는 안 읽음', box.ntxUnread_('서면-2022-부동산-1020', '', '').막을것.length === 1);
+  let n = L1.이어읽기, turns = 1; while (n && turns < 6) { n = box.ntsFind_({ ids: n }).이어읽기; turns++; }
+  t('이어 읽으면 읽음', !n && box.ntxUnread_('서면-2022-부동산-1020', '', '').막을것.length === 0, turns);
+  const B = txt => ({ id: 'b', name: 'save_file_to_folder', input: { name: '개별검토서_시험.md', content: txt } }), U = s => [{ role: 'user', content: s }];
+  let b = B('근거: 서면-2022-부동산-7777 참조'), g = box.ntxToolGate_(b, 'C1', U('검토서 써라'));
+  t('처음엔 돌려보냄', g && g.back && g.back.is_error && /7777/.test(g.back.content));
+  b = B('근거: 서면-2022-부동산-7777 과 서면-2022-부동산-8888'); g = box.ntxToolGate_(b, 'C1', U('검토서 써라'));
+  t('새 번호가 더 들면 다시 돌려보냄', g && g.back && !/7777/.test(g.back.content) && /8888/.test(g.back.content));
+  b = B('근거: 서면-2022-부동산-7777 참조'); g = box.ntxToolGate_(b, 'C1', U('검토서 써라'));
+  t('두 번째는 빼고 저장', g && g.cut.length === 1 && !/7777/.test(b.input.content) && /원문 확인 못 한 번호 뺌/.test(b.input.content), b.input.content);
+  const M = U('이 답 봐라: 서면-2022-부동산-5555'); b = B('서면-2022-부동산-5555'); const g1 = box.ntxToolGate_(b, 'C2', M), g2 = box.ntxToolGate_(b, 'C2', M);
+  t('세무사님 말씀의 번호: 한 번 묻고 그대로 둠', g1.back && !g2.back && g2.cut.length === 0 && g2.unread.length === 1 && /5555/.test(b.input.content));
+  b = { id: 'e', name: 'edit_drive_file', input: { fileId: 'x', old_text: '서면-2022-부동산-6666 갑', new_text: '서면-2022-부동산-6666 을' } }; g = box.ntxToolGate_(b, 'C3', U('고쳐'));
+  t('이미 있던 번호는 막지 않고 알림', g && !g.back && g.unread.length === 1);
+  t('읽은 번호만이면 그냥 지나감', box.ntxToolGate_(B('서면-2022-부동산-1011, 소득세법 제89조'), 'C4', U('써')) === null);
+  t('긴 번호의 앞부분만 지우지 않음', box.ntxStrip_('서면-2022-부동산-77771', ['서면-2022-부동산-7777']).includes('77771'));
+  fakeRows = null; for (const k of Object.keys(cache)) delete cache[k]; for (const k of Object.keys(props)) if (/^NTX_/.test(k)) delete props[k];
+}
 const t = (n, c, x) => { if (c) ok++; else { bad++; console.log('✗ ' + n + (x !== undefined ? ' — ' + String(JSON.stringify(x)).slice(0, 260) : '')); } };
 const T = JSON.parse(table), uniq = [], dup = [];
 T.rows.filter(r => !r.g || r.g === '정비').forEach(r => box.ntmSplit_(r.x).forEach(n => { const k = box.ntmKey_(n); if (!/\d$/.test(k)) return; (box.ntmUnique_(k) ? uniq : dup).push(n); }));
@@ -76,5 +114,6 @@ if (!live) {
     if (name.startsWith('저가')) { const w = box.ntsFind_({ words, kind: '판례', result: '납세자', limit: 10 }); t('납세자 쪽만', w.판례.목록.length > 0 && w.판례.목록.every(x => box.ntfSide_(x.결과.replace(/\(.*/, '')) === '납세자'), w.판례.목록.map(x => x.결과)); }
   }
 }
+if (!live) setsCheck(t);
 console.log((bad ? '실패 ' + bad + ' · ' : '') + '통과 ' + ok + ' · 누리집 부름 ' + (live ? calls : 0));
 process.exit(bad ? 1 : 0);

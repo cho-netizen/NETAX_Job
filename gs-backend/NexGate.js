@@ -224,6 +224,8 @@ function nxGateGasLine_(job, r) {
     if (!a || a.type !== 'gas_note') return;
     if (a.cite) { parts.push('근거 확인 맞음 ' + (a.cite.ok || 0) + (a.cite.bad ? ' · 없는 근거 ' + a.cite.bad : '') + (a.cite.warn ? ' · 살필 것 ' + a.cite.warn : '')); if (a.cite.bad) bad = true; }
     if (a.citeErr) parts.push('근거 확인 못 함');
+    if (a.cut && a.cut.length) { parts.push('원문을 확인하지 못해 뺀 번호: ' + a.cut.slice(0, 5).join(', ') + (a.cut.length > 5 ? ' 외 ' + (a.cut.length - 5) : '')); bad = true; }
+    if (a.unread && a.unread.length) parts.push('원문을 아직 안 읽은 번호(그대로 둠): ' + a.unread.slice(0, 5).join(', ') + (a.unread.length > 5 ? ' 외 ' + (a.unread.length - 5) : ''));
     if (a.tax) { parts.push(a.tax.bad ? '세액 숫자 ' + a.tax.bad + '개가 계산 저장본에 없음' : '세액 대조 맞음'); if (a.tax.bad) bad = true; }
   });
   if (parts.length > 3) parts = parts.slice(-3);

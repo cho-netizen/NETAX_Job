@@ -116,7 +116,7 @@ function caseProcAiLiveTools_() {
   tools.push({ name: 'lookup_nts_ruling', description: '국세청 예규(서면-2026-부동산-3829·재산세과-1006)·판례·심판례 번호 하나로 국세법령정보시스템 원문의 제목·요지·회신(토큰 0). 없으면 있음:false — 그 번호는 근거로 쓰지 마라. 「지워짐」이면 국세청이 정비한 예규 — 대신볼해석을 열어 쓴다.',
     input_schema: { type: 'object', properties: { no: { type: 'string' } }, required: ['no'] } });
   // [2026.12.25] 낱말로 예규·판례 찾기 — 대화창 넥스와 같은 도구(NtsFind.js)
-  tools.push({ name: 'find_tax_cases', description: '쟁점으로 국세청 예규·판례·심판례를 찾는 첫 도구(토큰 0). 쟁점을 법령 말·조문 제목·다르게 부르는 말로 풀어 두세 낱말씩 서너 개를 words에. 가까운 순 목록이 오면 사실관계가 같은 것만 골라 id로 원문을 열고 인용한다. 불리한 건수도 함께 적고, 「지워짐」은 근거로 쓰지 않는다. 고객 이름·주소는 넣지 않는다.',
+  tools.push({ name: 'find_tax_cases', description: '쟁점으로 국세청 예규·판례·심판례를 찾는 첫 도구(토큰 0). '+NTX_HOW_+' 불리한 것도 함께 적고, 「지워짐」은 근거로 쓰지 않는다. 고객 이름·주소는 넣지 않는다.',
     input_schema: { type: 'object', properties: {
       words: { type: 'array', items: { type: 'string' }, description: '찾을 말 3~5개. 한 말 안의 낱말은 「모두 들어 있는 글」로 걸리니 두세 낱말씩, 서로 다르게 부른 말로(예: ["배우자 주식 이월과세","배우자 증여 주식 소각","의제배당 증여 자기주식","부당행위계산 배우자 증여 주식"])' },
       kind: { type: 'string', enum: ['모두', '판례', '예규'] }, tax: { type: 'string', description: '양도·상속·증여·부가·소득·법인·종부 등(비우면 모두)' },
@@ -347,8 +347,8 @@ function caseProcAiLiveExec_(caseId, name, input, ctx) {
   if (name === 'read_tax_item') return { text: JSON.stringify(knhTaxItemRead_(input)).slice(0, 20000) };
   if (name === 'law_decisions') { const c0 = akReadCase_(caseId); return { text: JSON.stringify(typeof aiJudgeForNex_ === 'function' ? aiJudgeForNex_(input.query || '', c0 ? (CASEPROC_TAX_LABEL_[c0.세목] || '').replace(/소득세|세$/g, '') : '') : { 오류: '이 판에 없음' }).slice(0, 8000) }; }
   if (name === 'gemini_ask') return { text: JSON.stringify(geminiAsk_(input)).slice(0, 20000) };
-  if (name === 'find_tax_cases') return { text: caseProcAiMask_(JSON.stringify(input.id ? ntsFindDoc_(input.id) : ntsFind_(input))).slice(0, 24000) };
-  if (name === 'lookup_nts_ruling') return { text: caseProcAiMask_(JSON.stringify(ntsLookupAny_(input.no))).slice(0, 6000) };
+  if (name === 'find_tax_cases') return { text: caseProcAiMask_(JSON.stringify(input.id ? ntsFindDoc_(input.id) : ntsFind_(input))).slice(0, 40000) };
+  if (name === 'lookup_nts_ruling') return { text: ntxReadFromTool_(name, input, caseProcAiMask_(JSON.stringify(ntsLookupAny_(input.no))).slice(0, 6000)) };
   if (name === 'law_lookup' || name === 'law_search' || name === 'law_attach') return { text: caseProcAiMask_(JSON.stringify(caseProcAiLaw_(caseId, name, input, ctx))).slice(0, 6000) };
   if (NX_OUT_PROG_TOOLS_.indexOf(name) !== -1) return { text: nxOutProgRun_(name, name === 'filing_chain' ? Object.assign({ caseId: caseId }, input || {}) : input).slice(0, 20000) }; // [2026-12-25] 바깥 프로그램 네 도구 — 옆 창 대화와 같은 함수
   // [2026.10.31 묶음 해체] 예전엔 gas_run 뒤 칸 채우기·계산·서식 도구를 막았다 — 이제 낱개 도구라 넥스가 필요할 때 부른다(막힘 걷음)

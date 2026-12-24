@@ -26,7 +26,8 @@ function ntfSafe_(s) { return String(s || '').replace(/\d{6}\s*-\s*\d{5,7}/g, ' 
 
 // 창고 찾기 한 번 — kind 'case'(판례·심판례·심사·이의·적부) | 'ruling'(예규·해석례)
 function ntfPull_(kw, kind, o) {
-  const pd = { startCount: 1, viewCount: NTF_PAGE_, schDtBase: 'DCM_RGT_DTM', bltnStrtDt: o.from || '', bltnEndDt: o.to || '', dcmClCdCtl: [], exclVcbCtl: [], icldVcbCtl: [String(kw)], ntstTlawClCdList: o.taxCd ? [o.taxCd] : [], sortField: 'DCM_RGT_DTM/DESC', dcsThanRsltClCtl: [] };
+  const pd = { startCount: 1, viewCount: o.count || NTF_PAGE_, schDtBase: 'DCM_RGT_DTM', bltnStrtDt: o.from || '', bltnEndDt: o.to || '', dcmClCdCtl: [], exclVcbCtl: [], icldVcbCtl: Array.isArray(kw) ? kw.map(String) : [String(kw)], ntstTlawClCdList: o.taxCd ? [o.taxCd] : [], sortField: o.sort || 'DCM_RGT_DTM/DESC', dcsThanRsltClCtl: [] };
+  if (o.lawCd) pd.rltnStttCtl = [String(o.lawCd)]; // 조문으로 거르기(NtsSets.js) — 법령번호_조가지_
   if (kind === 'case') Object.assign(pd, { collectionName: 'precedent,precedent_gr', prtsPrdcOrgnClCtl: ['51', '52', '53', '54'], prtsHpnnClCtl: ['01', '02', '03'], prtsDcsTypeClCtl: ['', '01', '10', '11', '12', '22', '23', '24', '99'], prtsAttrYrCtl: ['', ''], prtsPrgrStatCtl: ['', '', ''] });
   else Object.assign(pd, { collectionName: 'question,question_gr', qstnPrdcOrgnClCtl: ['01', '02', '03', '06'] });
   const d = ntsPost_('ASIPDI002PR01', pd);
@@ -36,7 +37,8 @@ function ntfPull_(kw, kind, o) {
     return {
       id: String(m.DOC_ID), 번호: ntsClean_(m.NTST_DCM_DSCM_CNTN), 제목: ntsClean_(m.TTL || ''), 요지: ntsClean_(m.GIST_CNTN || '').slice(0, 700), 몸: ntsClean_(String(m.CNTN || '') + ' ' + String(m.FILE_CN || '')).slice(0, 1500),
       결과: ntsClean_(m.NTST_DCM_DCS_CL_NM || ''), 세목: ntsClean_(m.NTST_TLAW_CL_SHRG_NM || m.NTST_TLAW_CL_NM || ''), 종류: ntsClean_(m.NTST_DCM_CL_NM || ''), 귀속: ntsClean_(m.ATTR_YR || ''), 확정: String(m.NTST_LWS_DFNT_YN || '') === 'Y',
-      날짜: String(m.DCM_RGT_DTM_S || m.NTST_DCM_RGT_DT || '').replace(/\D/g, '').slice(0, 8)
+      날짜: String(m.DCM_RGT_DTM_S || m.NTST_DCM_RGT_DT || '').replace(/\D/g, '').slice(0, 8),
+      조문: o.sets ? String(m.RFRN_QUT_NTST_DCM_ID || '').split(',').map(function (c) { return c.trim(); }).filter(Boolean) : undefined
     };
   });
   return { 건수: Math.max(건수, list.length), list: list };
@@ -99,6 +101,9 @@ function ntfOne_(kind, words, o) {
 // 넥스 도구 find_tax_cases · 「예규·판례」 탭 — { words:[…], must:[…], kind:'모두|판례|예규', tax, result, from, to, limit }
 function ntsFind_(a) {
   a = a || {};
+  if (a.sets) return ntsSets_(a);                       // 여러 벌 찾기(NtsSets.js)
+  if (a.ids) return ntsDocs_(a.ids);                    // 전문 여럿 읽기
+  if (a.paste) return ntsPasteCheck_(a.paste);          // 붙여 넣은 글의 번호 맞대기
   let words = (Array.isArray(a.words) ? a.words : String(a.words || a.q || '').split(/[\n,;]+/)).map(ntfSafe_).filter(function (w) { return w.length >= 2; });
   words = words.filter(function (w, i) { return words.indexOf(w) === i; }).slice(0, NTF_WORDS_MAX_);
   if (!words.length) return { ok: false, error: '찾을 말을 주세요(예: 배우자 주식 이월과세 / 자기주식 소각 부당행위)' };
@@ -125,8 +130,10 @@ function ntsFindDoc_(id) {
   id = String(id || '').replace(/[^\d_A-Za-z]/g, '');
   if (!id) return { ok: false, error: '글을 고르세요' };
   try {
-    const d = ntsDetail_(id);
-    if (!d) return { ok: false, error: '원문을 읽지 못함' };
+    const f = ntxFull_(id); // 전문 그대로 — 예전엔 요지 1,200·회신 1,500자에서 잘렸다
+    if (!f) return { ok: false, error: '원문을 읽지 못함' };
+    const d = { id: f.id, 번호: f.번호, 제목: f.제목, 날짜: f.날짜, 관련법령: f.관련법령, 하급심: f.하급심, 요지: f.요지, 회신: f.전문 };
+    ntxReadMark_([f.번호]);
     const h = ntsMntcHit_(d.번호);
     return { ok: true, 글: d, 지워짐: h && !h.같은번호가능 ? ntsMntcText_(h) : '' };
   } catch (e) { return { ok: false, error: String(e && e.message || e).slice(0, 120) }; }
