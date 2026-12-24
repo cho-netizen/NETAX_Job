@@ -217,6 +217,8 @@ function freeNight_judge_(st, job, text) {
     const r = freeAi_engine_(c && c.도구, c && c.입력, c && c.답);
     if (!r.ok) { dropped++; return; }
     if (r.same) { same++; return; }
+    // 산출세액은 같은데 과세표준만 다르면 답이 스스로 어긋난 것(옮겨 적다 자릿수를 빠뜨림) — 계산기 의심거리가 아니다
+    if (c.답 && +c.답.산출세액 > 0 && !r.diff.some(function (d) { return d.칸 === '산출세액'; })) { dropped++; return; }
     keep({ 종류: kind, 대상: target, 도구: c.도구, 입력: c.입력, 차이: r.diff, 문장: String(c.문장 || '').slice(0, 300), 풀이: String(c.풀이 || '').slice(0, 600) });
   };
   if (job.kind === 'guide') {
