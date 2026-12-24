@@ -138,11 +138,35 @@ function finReviewLine_(rv) {
 //  세무사님 11-25 "내가 부를 때만 읽게 하라" · 계획서 총괄관리자_기록금융거래_답안먼저_계획서_20261125.html D절
 function finProxyNexNote_(caseId, input) {
   input = input || {};
+  if (Array.isArray(input.fixes) || Array.isArray(input.undo)) return finProxyNexFix_(caseId, input); // [2026-12-25] 거래장 고치기 — 세무사님 화면과 같은 길
   var arr = function (v, n) { return Array.isArray(v) ? v.slice(0, n) : []; }; // 도구 입력 칸 이름은 영문(Claude 도구 규격) → 금융거래 서버는 우리말 칸
   var body = { caseId: caseId, 성격: arr(input.natures, 500).map(function (x) { return { 글자: x && x.text, 성격: x && x.nature }; }), 대상자: arr(input.people, 200).map(function (x) { return { 이름: x && x.name, 갈래: x && x.lane, 관계: x && x.relation, 근거: x && x.basis }; }), 의견: arr(input.notes, 500).map(function (x) { return { 열쇠: x && x.key, 의견: x && x.note }; }),
     답: arr(input.answers, 500).map(function (x) { return { 열쇠: x && x.key, 값: x && x.value, 근거: x && x.basis }; }) }; // [2026.11.26] 여쭐 것 차례대로(열쇠 = 검토.여쭐것목록[].열쇠)
-  if (!body.성격.length && !body.대상자.length && !body.의견.length && !body.답.length) return { error: 'answers·natures·people·notes 중 하나는 있어야 한다' };
+  if (!body.성격.length && !body.대상자.length && !body.의견.length && !body.답.length) return { error: 'fixes·undo·answers·natures·people·notes 중 하나는 있어야 한다' };
   return finProxyCall_('fin_nex_note', body);
+}
+
+// ---------- [2026-12-25] 넥스가 거래장을 고치는 길 — 화면 「거래장」에서 눌러 고치시는 것과 같은 입구·같은 목록(fin_fix_add·fin_fix_undo) ----------
+//  said=true면 세무사님이 말씀하신 것(세무사님 고침으로 적음), 아니면 넥스 판단(세무사님 고침이 있으면 그것이 이김)
+var FIN_NEX_FIX_ = {
+  branch: function (x) { return { 종류: '지점', 글자: x.text }; },
+  self: function (x) { return { 종류: '본인', 이름: x.name }; },
+  person: function (x) { return { 종류: '사람', 이름: x.name, 갈래: x.lane || undefined, 관계: x.relation || undefined }; },
+  family: function (x) { return { 종류: '일가', 이름: x.name, 일가: x.of || '' }; },
+  who_all: function (x) { return { 종류: '이름모두', 글자: x.text, 누구: x.who }; },
+  why_all: function (x) { return { 종류: '사람왜', 이름: x.name, 왜: x.why || '' }; },
+  rows: function (x) { return { 종류: '줄', keys: x.keys, 누구: x.who, 왜: x.why }; },
+  base: function (x) { return { 종류: '기준', 칸: { deceased: '피상속인', death_date: '상속개시일', big: '큰돈' }[x.field] || x.field, 값: x.value }; }
+};
+function finProxyNexFix_(caseId, input) {
+  var said = input.said === true, by = said ? '세무사님' : '넥스', done = [], bad = [];
+  (input.undo || []).slice(0, 50).forEach(function (id) { var r = finProxyCall_('fin_fix_undo', { caseId: caseId, id: id, by: by }); if (!r || r.error) bad.push({ id: id, 까닭: (r && r.error) || '응답 없음' }); else done.push({ id: id, 되돌림: !r.이미 }); });
+  (input.fixes || []).slice(0, 30).forEach(function (x) {
+    var mk = x && FIN_NEX_FIX_[x.kind]; if (!mk) { bad.push({ 고침: x, 까닭: 'kind는 ' + Object.keys(FIN_NEX_FIX_).join('·') + ' 중 하나' }); return; }
+    var r = finProxyCall_('fin_fix_add', { caseId: caseId, fix: mk(x), by: by, 답: true });
+    if (!r || r.error) bad.push({ 적음: r && r.적음, 까닭: (r && r.error) || '응답 없음' }); else done.push({ id: r.id, 적음: r.적음, 바뀐줄: r.줄, 답: r.말 });
+  });
+  return { ok: !!done.length, 고친것: done, 못한것: bad, 안내: '고친 것과 바뀐 금액(답)을 세무사님께 그대로 짧게 전한다. 못한 것이 있으면 까닭도. 되돌릴 때는 undo에 id.' };
 }
 
 // ---------- 넥스 도구 bank_merge — 합친 결과 읽기, now=true면 그 자리에서 다시 돌린 뒤(2026-12-24) ----------
@@ -155,6 +179,7 @@ function finProxyNex_(caseId, input) {
   var off = L.파일.filter(function (f) { return f.다룸 !== '합침' && !/^읽지 않음|^이 도구가 만든/.test(f.다룸); }).slice(0, 40).map(function (f) { return f.path + ' — ' + f.다룸; });
   if (!last) return { ok: true, 지금돌림: nw ? (nw.안내 || nw.error) : undefined, 결과없음: true, 안내: L.최신 ? '이 사건 폴더에는 은행 거래내역 원시파일이 없습니다.' : (nw ? '아직 다 합치지 못했습니다 — 뒤에서 이어 돌리는 중. 몇 분 뒤 다시 부른다.' : '아직 합치지 않았습니다(저절로는 밤 0시 한 번) — 지금 필요하면 now=true로 부른다.'), 파일: off };
   return { ok: true, 지금돌림: nw ? (nw.안내 || nw.error) : undefined, 시트: { name: last.name, url: last.url }, 합친때: last.at, 최신: L.최신, 거래줄: last.rows, 겹친줄: last.겹친줄, 계좌: last.계좌, 확인수: last.확인수,
+    거래장고침: (function () { try { var g = finProxyCall_('fin_ledger_get', { caseId: caseId, 목록만: true }); return (g && g.fix) || undefined; } catch (e) { return undefined; } })(), // [2026-12-25] 거래장에서 고치신 것 — 이 말씀과 다르게 말하지 않는다
     검토: L.검토 || null, // [2026.11.24] 2단계 요약 — 짚을 곳(A 자료 빈틈·B 추정상속·C 사전증여·D 큰돈) 수·큰 것부터·§15 1년/2년·§13 관련인별. 줄마다는 시트 탭 「짚을 곳」·「추정상속(§15)」·「사전증여(§13)」
     확인: (last.확인 || []).slice(0, 30), 새서식: last.새서식, 합친파일: used.slice(0, 60), 안넣은파일: off,
     안내: (L.최신 ? '' : nw ? '뒤에서 이어 돌리는 중 — 아래 숫자는 앞서 합친 것이다. ' : '폴더·서식표·암호가 바뀌었는데 아직 다시 합치지 않았다(저절로는 밤 0시 한 번) — now=true로 부르면 지금 돌린다. ') + '거래를 볼 때는 시트(file_read)를 읽는다. 처음 보는 서식·암호는 세무사님이 「💰 금융거래」 창에서 정한다. 2단계(검토)는 GAS가 서류(사망진단서·가족관계증명서·등기부·차용증·의뢰 메모·지난 보고서)와 통장으로 낸 답안 — 증여·대여·소명·특수관계 판단은 세무사님 칸(✎)의 값만 사실로 쓰고, 비어 있으면 GAS 답안은 짐작으로만 쓴다. 넥스가 채울 때(세무사님이 부르신 때만 — 「금융거래 여쭐 것 채워라」·/금융답): 먼저 사건 폴더의 지난 보고서(보고서 폴더 전부)와 서류를 읽고, 검토.여쭐것목록을 차례대로 따라가 항목마다 답을 bank_note answers[{key: 열쇠, value, basis: 근거 서류·글}]로 적는다(모르면 비워 두고 세무사님께 묶어 여쭘). 시트 그 칸에 보라 「넥스 · 」로 보이고 잠정 — 세무사님이 「여쭐 것」 탭에서 확정하신다. 세무사님 값(검정)은 바꾸지 않는다.' };

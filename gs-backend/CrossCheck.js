@@ -32,7 +32,10 @@ function cxMask_(s) {
       if (/\*/.test(m) || total < 10) return m;
       return p + a + rest.replace(/\d/g, '*');
     })
-    .replace(/((?:계좌|통장|입금|출금|번호|account|acct)[^\d\n]{0,12})(\d{3})\d{7,13}(?!\d)/gi, function (m, a, b) { return a + b + '*'.repeat(m.length - a.length - 3); });
+    .replace(/((?:계좌|통장|입금|출금|번호|account|acct)[^\d\n]{0,12})(\d{3})\d{7,13}(?!\d)/gi, function (m, a, b) { return a + b + '*'.repeat(m.length - a.length - 3); })
+    // [2026-12-25] 숫자만 붙여 쓴 계좌번호 — 은행·금고·조합·증권 이름 뒤 10~14자리, 그리고 앞에 아무 말이 없어도 11~14자리. 금액(바로 뒤 「원」·끝이 0000)은 남긴다
+    .replace(/((?:은행|금고|조합|증권|농협|수협|신협|축협|우체국|뱅크)[^\d\n]{0,8})(\d{3})(\d{7,11})(?!\d|\s*원)/g, function (m, a, b, c) { return a + b + '*'.repeat(c.length); })
+    .replace(/(^|[^\d,.*-])(\d{3})(\d{8,11})(?![\d,]|\s*원|\.\d)/g, function (m, p, b, c) { return /0000$/.test(c) ? m : p + b + '*'.repeat(c.length); });
 }
 var CX_LAST_ = null;      // 이 실행의 쟁점 기록 — 정답지 점검기가 결과에 싣는다
 var CX_IN_ = false;       // 다시 들어오지 않게
