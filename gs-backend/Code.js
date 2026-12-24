@@ -34337,24 +34337,48 @@ function tplFolders_() {
   try { if (rep) { var it = rep.getFoldersByName('문단'); para = it.hasNext() ? it.next() : rep.createFolder('문단'); } } catch (e) {}
   return { 보고서: rep, 의뢰서: cas, 문단: para };
 }
-function tplReadFolder_(folder) {
+// [2026.12.25 개선#S-0230] 템플릿 300여 장을 밤마다 모두 내려받느라 이 묶음만 297초(전체 318초)가 걸려 보고서가 4분 예산을 넘겼다.
+//  읽은 원문을 보고서 옆 파일에 기억해 두고, 읽은 뒤로 안 바뀐 파일은 다시 내려받지 않는다.
+//  (보고서 속 「현재원문」은 고객 낱말이 가려진 글이라 견주는 데 쓰면 제목이 달라 보여 따로 둔다 — 템플릿 글만 있고 고객 자료는 없다)
+function tplMemoFile_() {
+  var folder = improve_reportFile_().getParents().next(), it = folder.getFilesByName('_템플릿원문기억.json');
+  return it.hasNext() ? it.next() : folder.createFile('_템플릿원문기억.json', '{}', MimeType.PLAIN_TEXT);
+}
+// 폴더 하나 읽기 — 시간(until)이 차면 남은 파일은 out.덜읽음으로 세고 넘어간다(다음 밤에 이어 읽음)
+function tplReadFolder_(folder, memo, until) {
   var out = [];
   if (!folder) return out;
   var it = folder.getFiles();
-  while (it.hasNext()) { var f = it.next(); if (TEXT_TEMPLATE_EXT_REGEX_.test(f.getName())) { try { out.push({ name: f.getName(), file: f, text: f.getBlob().getDataAsString('UTF-8') }); } catch (e) {} } }
+  while (it.hasNext()) {
+    var f = it.next(), name = f.getName();
+    if (!TEXT_TEMPLATE_EXT_REGEX_.test(name)) continue;
+    try {
+      var id = f.getId(), upd = f.getLastUpdated(), old = memo[id];
+      if (old && old.name === name && old.수정 === upd.getTime() && old.읽은때 > old.수정) { out.push(old); continue; }
+      if (Date.now() > until) { if (old) out.push(old); out.덜읽음 = (out.덜읽음 || 0) + 1; continue; }
+      var at = Date.now(), text = f.getBlob().getDataAsString('UTF-8');
+      out.push({ id: id, name: name, md5: tplMd5_(text), chars: text.length, text: text.slice(0, 6000), 판: Utilities.formatDate(upd, 'Asia/Seoul', 'yyyy-MM-dd HH:mm'), 수정: upd.getTime(), 읽은때: at });
+    } catch (e) {}
+  }
   return out;
 }
 function tplNormHead_(h) { return String(h || '').replace(/^#+\s*/, '').replace(/[✅⚠️ℹ️📌🔎①-⑳\d.()\[\]\s·:—–-]+/g, ' ').replace(/\s+/g, ' ').trim(); }
 function tplBuildUsageStats_() {
-  var F = tplFolders_(), templates = {}, sizeCap = 6000, folderIds = [];
+  var F = tplFolders_(), templates = {}, folderIds = [], late = 0, until = Date.now() + 100000, memo = {}, next = {};
+  try { memo = JSON.parse(tplMemoFile_().getBlob().getDataAsString('UTF-8') || '{}') || {}; } catch (e) { memo = {}; }
   ['보고서', '의뢰서', '문단'].forEach(function (k) {
     if (F[k]) folderIds.push(F[k].getId());
-    templates[k] = tplReadFolder_(F[k]).map(function (t) {
-      var ver = ''; try { ver = Utilities.formatDate(t.file.getLastUpdated(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm'); } catch (e) {}
-      return { name: t.name, md5: tplMd5_(t.text), chars: t.text.length, text: t.text.slice(0, sizeCap), 판: ver };
-    });
+    var got = tplReadFolder_(F[k], memo, until);
+    late += got.덜읽음 || 0;
+    templates[k] = got.map(function (t) { next[t.id] = t; return { name: t.name, md5: t.md5, chars: t.chars, text: t.text, 판: t.판 }; });
   });
-  // 사건 당사자 이름(통계 제목에서 빼려고) — 작업관리 고객명·납세자
+  try { tplMemoFile_().setContent(JSON.stringify(next)); } catch (e) {}
+  if (late) { // 아직 다 못 읽음(처음 며칠) — 반쪽 통계를 내지 않고 지난 통계를 그대로 싣는다
+    var was = (getImprovementReport_().report || {}).templates;
+    if (was && was.현재원문) { was.덜읽음 = late; return was; }
+    return { skipped: true, 덜읽음: late };
+  }
+  until = Date.now() + 60000; // 사본 읽기 몫  // 사건 당사자 이름(통계 제목에서 빼려고) — 작업관리 고객명·납세자
   var names = [];
   try {
     var sh = work_getSheet_(), vals = sh.getDataRange().getValues(), col = work_colMap_(vals[0]);
@@ -34369,7 +34393,7 @@ function tplBuildUsageStats_() {
       fields: 'files(id,name,parents,modifiedTime)', pageSize: 80, orderBy: 'modifiedTime desc' });
     (res.files || []).forEach(function (f) {
       if ((f.parents || []).some(function (p) { return folderIds.indexOf(p) !== -1; })) return;
-      if (copies.length >= 60) return;
+      if (copies.length >= 60 || Date.now() > until) return;
       try {
         var ctext = DriveApp.getFileById(f.id).getBlob().getDataAsString('UTF-8');
         copies.push({ name: f.name, text: ctext, stamp: typeof knhTplParseStamp_ === 'function' ? knhTplParseStamp_(ctext) : null }); // [2026.10.21] 바탕 템플릿 판 줄
