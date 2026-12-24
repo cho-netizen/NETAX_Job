@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-24 04:52 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-24 07:35 UTC) -->
   <base target="_top">
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
@@ -72726,6 +72726,8 @@ function bizAdjCalc(i) {
       <h3>어젯밤 점검</h3>
       <div class="nx-help">매일 새벽 저절로 도는 점검의 결과입니다 — 운영 버전·혼자 도는 점검, 규칙·AI 지침 점검, 지침·템플릿 정비 판정·제안. 손댈 것이 있는 묶음만 펼쳐져 있고, 나머지는 제목을 눌러 펼칩니다.</div>
       <div class="sa-audit" id="saAuditBox"><div class="settings-tool-desc">점검 결과 불러오는 중…</div></div>
+      <!-- [2026.12.24] 무료 제미니가 밤에 지침을 법령 원문·계산기와 맞대 본 의견(FreeAi.js) -->
+      <div class="sa-audit" id="saFreeBox"></div>
       <div id="stKnhSlot"></div>
       <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;"><button type="button" class="ghost-btn" id="stBtnSysAudit" title="업무관리자·지침 파일 전체를 유료 AI(Sonnet)가 점검합니다 — 매일 새벽 규칙 점검(0원)·무료 AI 점검(바뀐 날만) 결과는 위 점검 결과에">유료 AI 점검</button></div>
       <div class="st-out-slot"></div>
@@ -73863,7 +73865,7 @@ function bizAdjCalc(i) {
           + T.map(function(t){ return '<td>' + v('open_' + t[0]) + '</td>'; }).join('') + K.map(function(k, i){ return '<td' + (i ? '' : ' class="gl"') + '>' + v(k[0]) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>';
     }
     // [2026-12-23 넥스 GAS 도구 전수조사 ⑥] 도구 쓰임 — 서버 ai_reply_stats의 tools(지난 7일 넥스 일감이 부른 도구)
-    var ST_TOOL_WORD_ = { screen_action: '화면 일 대행', wehago: '위하고', hometax: '홈택스', wetax: '위택스', tool_search_tool_bm25: '도구 찾기', case_ledger: '사건 장부', calc_scenario: '경우(안) 계산', office_form: '관청·의뢰인 서식', lookup_nts_ruling: '예규 원문', browse_tax_calculators: '계산기 분야 열기' };
+    var ST_TOOL_WORD_ = { screen_action: '화면 일 대행', wehago: '위하고', hometax: '홈택스', wetax: '위택스', tool_search_tool_bm25: '도구 찾기', case_ledger: '사건 장부', calc_scenario: '경우(안) 계산', office_form: '관청·의뢰인 서식', lookup_nts_ruling: '예규 원문', gemini_ask: '제미나이 의견', browse_tax_calculators: '계산기 분야 열기' };
     function stToolUse_(t){
       if (!t) return '';
       if (t.error) return '<div style="font-size:12.5px; margin-top:6px; color:#b00;">도구 쓰임을 세지 못했습니다: ' + escapeHtml(t.error) + '</div>';
@@ -74430,6 +74432,7 @@ function bizAdjCalc(i) {
       saState_.loadedAt = Date.now();
       saRender_(res);
       saAuditLoad_();
+      saFreeLoad_();
       saKeyLoad_();
     }).catch(function(err){
       saState_.loading = false;
@@ -74539,6 +74542,26 @@ function bizAdjCalc(i) {
       saAudit_.data = res;
       saAuditSet_(saAuditHtml_(res));
     }).catch(function(err){ saAuditSet_('<details class="kh-sec" open><summary class="nx-l3">규칙·AI 점검 — ⚠ 결과를 못 불러옴</summary><div class="sa-warn">점검 결과를 불러오지 못했습니다: ' + saEsc_(err && err.message || String(err)) + '</div>' + saAuditBtns_(null) + '</details>'); });
+  }
+  // [2026-12-24] 무료 제미니 밤일 — 지침↔법령 원문, 지침·가상사건↔계산기를 밤마다 맞대 본 의견(보기만, 고치지 않음)
+  function saFreeLoad_(){
+    var b = document.getElementById('saFreeBox'); if (!b) return;
+    nxCacheFirstOnce_('free_night_result', {}).then(function(r){
+      b.innerHTML = r && !r.error ? saFreeHtml_(r) : '<details class="kh-sec"><summary class="nx-l3">무료 제미니 밤일 — ⚠ 결과를 못 불러옴</summary><div class="sa-warn">' + saEsc_(r && r.error || '응답 없음') + '</div></details>';
+    }).catch(function(err){ b.innerHTML = '<details class="kh-sec"><summary class="nx-l3">무료 제미니 밤일 — ⚠ 결과를 못 불러옴</summary><div class="sa-warn">' + saEsc_(nxErrText_(err)) + '</div></details>'; });
+  }
+  function saFreeHtml_(r){
+    var L = r.찾은것 || [], G = r.기록 || [], d = r.오늘 || {};
+    var sum = L.length ? '맞대 볼 것 ' + L.length + '건' : (G.length ? '맞대 볼 것 없음' : '아직 돈 적 없음');
+    var h = '<details class="kh-sec"><summary class="nx-l3"><span>무료 제미니 밤일 — ' + saEsc_(sum) + '</span></summary>'
+      + '<div class="nx-help">' + saEsc_(r.알림 || '') + ' 고객 자료는 보내지 않습니다. 하룻밤 ' + saEsc_(r.하룻밤몫) + '번까지, 지금까지 본 지침 ' + saEsc_(r.본지침) + '개' + (d.stop ? ' · ' + saEsc_(d.stop) : '') + '.</div>';
+    L.forEach(function(x){
+      h += '<details class="sa-fdet"><summary>' + saEsc_(x.종류) + ' · ' + saEsc_(x.대상) + (x.조문 ? ' · ' + saEsc_(x.조문) : '') + '</summary><div class="nx-in">'
+        + [['지침 글', x.문장], ['법령 원문', x.원문], ['다른 점', x.다른점], ['계산기와 차이', x.차이], ['넣은 값', x.입력], ['제미니 풀이', x.풀이]]
+          .filter(function(p){ return p[1]; }).map(function(p){ return '<div><b>' + p[0] + '</b> ' + saEsc_(p[1]) + '</div>'; }).join('') + '</div></details>';
+    });
+    if (G.length) h += '<details class="sa-fdet"><summary>실행 기록 ' + G.length + '줄</summary><div class="nx-in">' + G.map(function(g){ return '<div>' + saEsc_(g.at) + ' · ' + saEsc_(g.일) + ' · ' + saEsc_(g.대상) + ' — ' + saEsc_(g.결과) + '</div>'; }).join('') + '</div></details>';
+    return h + '</details>';
   }
   function saAuditBtns_(r){
     var law = r && r.ai && r.ai.items ? r.ai.items.filter(function(x){ return x.세법판단필요; }).length : 0;

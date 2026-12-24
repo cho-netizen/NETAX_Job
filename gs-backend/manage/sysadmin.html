@@ -177,6 +177,7 @@
       saState_.loadedAt = Date.now();
       saRender_(res);
       saAuditLoad_();
+      saFreeLoad_();
       saKeyLoad_();
     }).catch(function(err){
       saState_.loading = false;
@@ -286,6 +287,26 @@
       saAudit_.data = res;
       saAuditSet_(saAuditHtml_(res));
     }).catch(function(err){ saAuditSet_('<details class="kh-sec" open><summary class="nx-l3">규칙·AI 점검 — ⚠ 결과를 못 불러옴</summary><div class="sa-warn">점검 결과를 불러오지 못했습니다: ' + saEsc_(err && err.message || String(err)) + '</div>' + saAuditBtns_(null) + '</details>'); });
+  }
+  // [2026-12-24] 무료 제미니 밤일 — 지침↔법령 원문, 지침·가상사건↔계산기를 밤마다 맞대 본 의견(보기만, 고치지 않음)
+  function saFreeLoad_(){
+    var b = document.getElementById('saFreeBox'); if (!b) return;
+    nxCacheFirstOnce_('free_night_result', {}).then(function(r){
+      b.innerHTML = r && !r.error ? saFreeHtml_(r) : '<details class="kh-sec"><summary class="nx-l3">무료 제미니 밤일 — ⚠ 결과를 못 불러옴</summary><div class="sa-warn">' + saEsc_(r && r.error || '응답 없음') + '</div></details>';
+    }).catch(function(err){ b.innerHTML = '<details class="kh-sec"><summary class="nx-l3">무료 제미니 밤일 — ⚠ 결과를 못 불러옴</summary><div class="sa-warn">' + saEsc_(nxErrText_(err)) + '</div></details>'; });
+  }
+  function saFreeHtml_(r){
+    var L = r.찾은것 || [], G = r.기록 || [], d = r.오늘 || {};
+    var sum = L.length ? '맞대 볼 것 ' + L.length + '건' : (G.length ? '맞대 볼 것 없음' : '아직 돈 적 없음');
+    var h = '<details class="kh-sec"><summary class="nx-l3"><span>무료 제미니 밤일 — ' + saEsc_(sum) + '</span></summary>'
+      + '<div class="nx-help">' + saEsc_(r.알림 || '') + ' 고객 자료는 보내지 않습니다. 하룻밤 ' + saEsc_(r.하룻밤몫) + '번까지, 지금까지 본 지침 ' + saEsc_(r.본지침) + '개' + (d.stop ? ' · ' + saEsc_(d.stop) : '') + '.</div>';
+    L.forEach(function(x){
+      h += '<details class="sa-fdet"><summary>' + saEsc_(x.종류) + ' · ' + saEsc_(x.대상) + (x.조문 ? ' · ' + saEsc_(x.조문) : '') + '</summary><div class="nx-in">'
+        + [['지침 글', x.문장], ['법령 원문', x.원문], ['다른 점', x.다른점], ['계산기와 차이', x.차이], ['넣은 값', x.입력], ['제미니 풀이', x.풀이]]
+          .filter(function(p){ return p[1]; }).map(function(p){ return '<div><b>' + p[0] + '</b> ' + saEsc_(p[1]) + '</div>'; }).join('') + '</div></details>';
+    });
+    if (G.length) h += '<details class="sa-fdet"><summary>실행 기록 ' + G.length + '줄</summary><div class="nx-in">' + G.map(function(g){ return '<div>' + saEsc_(g.at) + ' · ' + saEsc_(g.일) + ' · ' + saEsc_(g.대상) + ' — ' + saEsc_(g.결과) + '</div>'; }).join('') + '</div></details>';
+    return h + '</details>';
   }
   function saAuditBtns_(r){
     var law = r && r.ai && r.ai.items ? r.ai.items.filter(function(x){ return x.세법판단필요; }).length : 0;

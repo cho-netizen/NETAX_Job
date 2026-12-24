@@ -13,7 +13,7 @@ const NXTALK_AUD_ = 'https://job.netax.kr/nxtalk';                // ID 토큰�
 const NXTALK_LEASE_MS_ = 12 * 60000;                              // Cloud Run이 쥔 일감 — 단계마다 늘림. 죽으면 이만큼 뒤 1분 틱이 이어 감
 // 서울(2등급) 값 — cloud.google.com/run/pricing 12-02 읽음(요청할 때만 셈하는 방식, 일하는 시간). 무료 몫은 1등급 값으로 친 금액만큼 깎아 줌
 const NXTALK_PRICE_ = { cpu: 0.0000336, mem: 0.0000035, egressGiB: 0.19, freeCpuUsd: 180000 * 0.000024, freeMemUsd: 360000 * 0.0000025, egressCapUsd: 1, guard: 0.9 };
-const NXTALK_SIZE_ = { talk: { cpu: 0.25, mem: 0.5 }, reader: { cpu: 1, mem: 1 }, eum: { cpu: 1, mem: 0.25 } }; // ㉠ 넥스 대화 0.25 vCPU·512MiB · 사건 직결 1 vCPU·1GiB(cloudrun/README.md) · 이음챗 출입증 서버 1 vCPU·256MiB(12-02 파이어베이스 지킴이 때 더함)
+const NXTALK_SIZE_ = { talk: { cpu: 0.25, mem: 0.5 }, reader: { cpu: 1, mem: 1 }, eum: { cpu: 1, mem: 0.25 }, free: { cpu: 0.25, mem: 0.25 } }; // ㉠ 넥스 대화 0.25 vCPU·512MiB · 사건 직결 1 vCPU·1GiB(cloudrun/README.md) · 이음챗 출입증 서버 1 vCPU·256MiB(12-02 파이어베이스 지킴이 때 더함)
 
 function nxTalk_cfg_() {
   const p = PropertiesService.getScriptProperties();
@@ -28,7 +28,7 @@ function nxTalk_useGet_(ym) {
 }
 // 쓴 몫 더하기 — who: 'talk' | 'reader', d: { sec, n, bytes } (서비스가 지난번 알린 뒤 쓴 만큼)
 function nxTalk_useAdd_(who, d) {
-  if (!d || !(who === 'talk' || who === 'reader' || who === 'eum')) return;
+  if (!d || !(who === 'talk' || who === 'reader' || who === 'eum' || who === 'free')) return;
   const sec = Math.max(0, Math.min(86400, Number(d.sec) || 0)), n = Math.max(0, Math.min(1e6, Number(d.n) || 0)), bytes = Math.max(0, Math.min(5e9, Number(d.bytes) || 0));
   if (!sec && !n && !bytes) return;
   const ym = nxTalk_ym_();
@@ -41,14 +41,14 @@ function nxTalk_useAdd_(who, d) {
 // 그달 쓴 몫을 돈으로 — 무료 몫 대비 몇 %
 function nxTalk_spend_(u) {
   u = u || nxTalk_useGet_();
-  const P = NXTALK_PRICE_, S = NXTALK_SIZE_, t = u.talk || {}, r = u.reader || {}, eu = u.eum || {};
-  const cpuUsd = (+t.sec || 0) * S.talk.cpu * P.cpu + (+r.sec || 0) * S.reader.cpu * P.cpu + (+eu.sec || 0) * S.eum.cpu * P.cpu;
-  const memUsd = (+t.sec || 0) * S.talk.mem * P.mem + (+r.sec || 0) * S.reader.mem * P.mem + (+eu.sec || 0) * S.eum.mem * P.mem;
+  const P = NXTALK_PRICE_, S = NXTALK_SIZE_, t = u.talk || {}, r = u.reader || {}, eu = u.eum || {}, f = u.free || {};
+  const cpuUsd = (+t.sec || 0) * S.talk.cpu * P.cpu + (+r.sec || 0) * S.reader.cpu * P.cpu + (+eu.sec || 0) * S.eum.cpu * P.cpu + (+f.sec || 0) * S.free.cpu * P.cpu;
+  const memUsd = (+t.sec || 0) * S.talk.mem * P.mem + (+r.sec || 0) * S.reader.mem * P.mem + (+eu.sec || 0) * S.eum.mem * P.mem + (+f.sec || 0) * S.free.mem * P.mem;
   const egUsd = (+t.bytes || 0) / 1073741824 * P.egressGiB;
   const cpuPct = cpuUsd / P.freeCpuUsd * 100, memPct = memUsd / P.freeMemUsd * 100, egPct = egUsd / P.egressCapUsd * 100;
   const r1 = function (x) { return Math.round(x * 10) / 10; };
   return { cpuUsd: cpuUsd, memUsd: memUsd, egUsd: egUsd, cpuPct: r1(cpuPct), memPct: r1(memPct), egPct: r1(egPct), maxPct: r1(Math.max(cpuPct, memPct, egPct)),
-    talkSec: Math.round(+t.sec || 0), readerSec: Math.round(+r.sec || 0), eumSec: Math.round(+eu.sec || 0), talkN: +t.n || 0, bytes: +t.bytes || 0 };
+    talkSec: Math.round(+t.sec || 0), readerSec: Math.round(+r.sec || 0), eumSec: Math.round(+eu.sec || 0), freeSec: Math.round(+f.sec || 0), talkN: +t.n || 0, bytes: +t.bytes || 0 };
 }
 function nxTalk_guard_() {
   const s = nxTalk_spend_();
@@ -80,12 +80,13 @@ function nxTalk_start_(body) {
 }
 
 // Cloud Run 서비스 계정의 ID 토큰 확인 — 구글 tokeninfo로 서명·만료를 보고, 받는 이·계정을 맞댄다(맞은 토큰은 만료 전까지 캐시)
-function nxTalk_verify_(idt) {
+function nxTalk_verify_(idt, sa, aud) { // [2026-12-24] sa·aud를 주면 그 계정의 표만(무료 밤일 서버) — 안 주면 넥스 대화 서버
+  sa = sa || NXTALK_SA_; aud = aud || NXTALK_AUD_;
   idt = String(idt || '');
   if (idt.length < 100 || idt.length > 4096) return false;
   const cache = CacheService.getScriptCache();
   let key = '';
-  try { key = 'nxtalk_idt_' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, idt)).slice(0, 40); if (cache.get(key)) return true; } catch (e) {}
+  try { key = 'nxtalk_idt_' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, idt + (sa === NXTALK_SA_ && aud === NXTALK_AUD_ ? '' : '|' + sa + '|' + aud))).slice(0, 40); if (cache.get(key)) return true; } catch (e) {}
   let info = null;
   try {
     const r = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(idt), { muteHttpExceptions: true });
@@ -93,7 +94,7 @@ function nxTalk_verify_(idt) {
     info = JSON.parse(r.getContentText());
   } catch (e) { return false; }
   const exp = Number(info.exp) * 1000;
-  const ok = info && /^(https:\/\/)?accounts\.google\.com$/.test(String(info.iss || '')) && info.aud === NXTALK_AUD_ && info.email === NXTALK_SA_ && String(info.email_verified) === 'true' && exp > Date.now();
+  const ok = info && /^(https:\/\/)?accounts\.google\.com$/.test(String(info.iss || '')) && info.aud === aud && info.email === sa && String(info.email_verified) === 'true' && exp > Date.now();
   if (ok && key) { try { cache.put(key, '1', Math.max(1, Math.min(3000, Math.floor((exp - Date.now()) / 1000) - 60))); } catch (e) {} }
   return !!ok;
 }
@@ -189,9 +190,9 @@ function nxTalk_readerUse_(text) {
 function nxTalk_uwItem_() {
   const s = nxTalk_spend_(), g = nxTalk_guard_(), cfg = nxTalk_cfg_();
   const krw = function (usd) { return Math.round(usd * 1450).toLocaleString() + '원'; };
-  return { id: 'cloudrun_free', group: '드라이브·클라우드', name: 'Cloud Run 무료 몫(넥스 대화·직결·이음챗 출입증, 이번 달)', unit: '%', quota: 100, used: s.maxPct,
+  return { id: 'cloudrun_free', group: '드라이브·클라우드', name: 'Cloud Run 무료 몫(넥스 대화·직결·이음챗 출입증·무료 밤일, 이번 달)', unit: '%', quota: 100, used: s.maxPct,
     stops: '90%에서 넥스 대화를 지금 길로 돌림(돈 안 나감) · 직결은 멈추지 않음',
-    note: '넥스 대화 ' + Math.round(s.talkSec / 60) + '분·' + s.talkN + '번 · 직결 ' + Math.round(s.readerSec / 60) + '분 · 이음챗 출입증 ' + Math.round(s.eumSec / 60) + '분 · 계산 ' + s.cpuPct + '%·메모리 ' + s.memPct + '% · 전송 ' + krw(s.egUsd) + '(상한 1달러의 ' + s.egPct + '%)' + (cfg.on ? '' : ' · 새 길 꺼짐') + (g.ok ? '' : ' · ' + g.why),
+    note: '넥스 대화 ' + Math.round(s.talkSec / 60) + '분·' + s.talkN + '번 · 직결 ' + Math.round(s.readerSec / 60) + '분 · 이음챗 출입증 ' + Math.round(s.eumSec / 60) + '분 · 무료 밤일 ' + Math.round((s.freeSec || 0) / 60) + '분 · 계산 ' + s.cpuPct + '%·메모리 ' + s.memPct + '% · 전송 ' + krw(s.egUsd) + '(상한 1달러의 ' + s.egPct + '%)' + (cfg.on ? '' : ' · 새 길 꺼짐') + (g.ok ? '' : ' · ' + g.why),
     more: function (l) { return l == null ? '' : '넥스 대화 약 ' + Math.floor(l / 100 * NXTALK_PRICE_.freeCpuUsd / (NXTALK_SIZE_.talk.cpu * NXTALK_PRICE_.cpu) / 3600) + '시간 더(직결이 안 쓴다면)'; } };
 }
 

@@ -182,6 +182,7 @@ const BASIC_TOOL_NAMES_ = new Set([
   'search_tax_precedent', 'get_tax_precedent_detail',
   // [2026.12.10] 예규·판례 번호로 국세법령정보시스템 원문(토큰 0, CiteCheck.js)
   'lookup_nts_ruling',
+  'gemini_ask',
   // [2026.10.13] job으로 할 수 없는 요청을 개발자(주간 정비 루틴)에게 남기는 신고(Federation.js commReportGap_)
   'report_capability_gap',
   // [2026.11.01] 절세 비교(절세플랜 9가지) — 자문마다 쓰므로 늘 켬
@@ -1986,6 +1987,7 @@ function dispatchClientAction0_(body) {
   if (body.action === 'sysadmin_new_bm') return jsonResponse(sysAdminNewBm_(body));
   // [2026.10.20] 설정 › 시스템 관리 탭 「규칙·AI 점검」 — 규칙 점검(0원)·무료 AI 점검(SysAudit.js)
   if (body.action === 'sysaudit_result') return jsonResponse(sysAuditResult_());
+  if (body.action === 'free_night_result') return jsonResponse(freeNight_view_()); // [2026.12.24] 무료 제미니 밤일 결과(FreeAi.js)
   if (body.action === 'sysaudit_run') return jsonResponse(sysAuditRunNow_());
   if (body.action === 'sysaudit_ai_run') return jsonResponse(sysAuditAiRunNow_());
   // [2026.10.20] 지침·템플릿 정비(KnowHow.js — 설정 › 시스템 관리 탭) — 제안 대기·채택/반려·보유 현황·대시보드 한 줄
@@ -2390,6 +2392,8 @@ function doPost(e) {
     }
     // [2026-12-02 넥스 대화 Cloud Run] Cloud Run(netax-nex-talk) → job 서버. 로그인 없는 입구지만 그 서비스 계정의 구글 ID 토큰(_idt)과 일감 표를 NexTalk.js가 본다
     if (/^nxtalk_/.test(String(body.action || '')) && typeof nxTalk_entry_ === 'function') return jsonResponse(nxTalk_entry_(body));
+    // [2026.12.24] 무료 제미니 밤일(Cloud Run netax-nex-free) — 화면 열쇠가 아니라 그 서비스 계정의 구글 표로 확인(FreeAi.js freeAi_serve_)
+    if (/^free_(take|give)$/.test(String(body.action || '')) && typeof freeAi_serve_ === 'function') return jsonResponse(freeAi_serve_(body));
     // [2026-12-08 커넥터 직통] 세무사님 「커넥터가 넥스화면을 거치지 않도록 하라」 — PC 크롬의 NX 커넥터 → job 서버. 로그인 없는 입구지만 커넥터 열쇠의 지문이 맞을 때만 열리고 일감 받기·답 돌려주기 둘뿐(WehagoTool.js bkwt_conn_)
     if (body.action === 'bkwt_conn' && typeof bkwt_conn_ === 'function') return jsonResponse(bkwt_conn_(body));
     // [2026-12-10 기장 서버 나누기] 기장 서버(gs-bk) → job 서버. 로그인 없는 입구지만 연결 열쇠(스크립트 속성 BK_LINK_KEY)가 맞을 때만 — 열쇠 확인·속성 옮기기·정해 둔 job 함수 되묻기(bk-remote/BkRemote.js bkLinkEntry_)
@@ -8621,6 +8625,9 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
         return { type: 'tool_result', tool_use_id: block.id, content: JSON.stringify(resultObj) };
       }
 
+      if (block.name === 'gemini_ask') { // [2026.12.24] 제미나이 의견(FreeAi.js) — 가림 검사를 지난 글만 나간다
+        return { type: 'tool_result', tool_use_id: block.id, content: JSON.stringify(geminiAsk_(block.input || {})).slice(0, 20000) };
+      }
       if (block.name === 'lookup_nts_ruling') {
         const resultObj = ntsLookupAny_((block.input || {}).no);
         return { type: 'tool_result', tool_use_id: block.id, content: JSON.stringify(resultObj).slice(0, 6000) };
@@ -12768,7 +12775,11 @@ var CLIENT_NAME_REL_ = [['공동상속인', '공동상속인'], ['피상속인',
 var CLIENT_NAME_NOT_CLIENT_ = /중개|법무|세무사|회계사|은행|임차|세입자|감정평가|변호사/;
 // 사람 이름이 아니라 흔한 낱말인가 — 낱말표 앞머리(「부동산」·「정산」)로 시작하고 남은 것이 없거나 낱말 꼬리(세·서·증·금 …)뿐이면 낱말(「주민세」·「정산서」).
 //  「정기현」처럼 남은 한 글자가 이름 글자면 이름으로 둔다
+// [2026-12-24] 이름이 될 수 없는 낱말인가(NameWords.js — 가림 검사와 같은 목록). 목록을 못 받으면 예전처럼 거르지 않는다
+//  (사망진단서의 「재발급」이 피상속인 성명으로 장부·폴더 이름까지 들어가 있던 것)
+function nameNotPerson_(w) { try { return nameWordIs_(String(w || '').trim(), false); } catch (e) { return false; } }
 function clientNameIsWord_(run) {
+  if (nameNotPerson_(run)) return true;
   const m = CLIENT_NAME_STOP_.exec(run); if (!m) return false;
   const rest = run.slice(m[0].length);
   return rest.length !== 1 || /^(세|서|증|금|산|자|인|권|료|액|가|비|청|고|록|역|본|단|분|차|택|장|표|부|지|일|물|주|건)$/.test(rest);

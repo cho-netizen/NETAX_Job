@@ -313,6 +313,7 @@ var NEX_SCREEN_ACTS_ = {
   shorts_set_posted: ['w', '쇼츠 올림 표시'],
   sysadmin_list: ['r', '시스템 관리 파일 목록'],
   sysaudit_result: ['r', '시스템 점검 결과'],
+  free_night_result: ['r', '무료 제미니 밤일 결과'],
   tax_gap_list: ['r', '건전세정 목록'],
   sc_list: ['r', '바로가기 목록(바깥 사이트 이름·주소·묶음·「오늘」에 올린 것·보관)'],
   sc_save: ['w', '바로가기 고치기 — op: add{name,url,group}·edit{id,name,url,group}·off{id} 보관·on{id} 되살리기·today{id,on}·move{id,dir}'],

@@ -394,14 +394,14 @@ function sysAuditReadJson_(folder, name) {
 
 // ---------------------------------------------------------------------------------------------
 // ② 무료 AI(제미니) 뜻 점검 — 지침이 바뀐 날만. 유료로 자동 전환하지 않는다(메모리 feedback_job_token_principle).
-//    보내는 것은 지침 글뿐이고, 그래도 고객 자료 차단 장치(Federation.js aiLooksClientData_)를 그대로 통과시킨다:
-//    걸리는 부분은 [가림]으로 바꾸고, 바꾼 뒤에도 걸리면 그 파일은 보내지 않는다.
+//    보내는 것은 지침 글뿐이고, 그래도 가림 검사(FreeGate.js — 2026-12-24부터)를 지나게 한다:
+//    걸리는 부분은 [가림]으로 바꾸고, 바꾼 뒤에도 걸리면 그 파일은 보내지 않는다. 보내기 직전 aiAskMany_가 한 번 더 본다.
 // ---------------------------------------------------------------------------------------------
 function sysAuditMaskClient_(text) {
-  var n = 0, t = String(text || '');
-  if (typeof AI_CLIENT_DATA_RE_ !== 'undefined') t = t.replace(new RegExp(AI_CLIENT_DATA_RE_.source, 'g'), function () { n++; return '[가림]'; });
-  var still = typeof aiLooksClientData_ === 'function' ? aiLooksClientData_(t) : true; // 차단 장치를 못 찾으면 보내지 않는다
-  return { text: t, masked: n, blocked: still };
+  try {
+    var r = freeGateMask_(String(text || ''), { mode: 'guide', names: freeGateNames_() });
+    return { text: r.text, masked: r.masked, blocked: r.blocked !== false };
+  } catch (e) { return { text: '', masked: 0, blocked: true }; } // 검사를 못 하면 보내지 않는다
 }
 
 // 바뀐 파일 + 관련 파일을 묶어 요청을 나눈다(순수 함수 — node 시험용). base: 기준 문서(장기계획·체크리스트) 이름들
@@ -436,7 +436,7 @@ function sysAuditAiChunks_(files, changedNames, maxChars) {
 }
 
 function sysAuditAiPrompt_(chunk, byName, sendText) {
-  var p = '너는 세무사무소(조종호 세무사, 부동산·상속·증여) 업무 AI 시스템의 "지침 점검 위원"이다. 아래 지침 문서들을 비교해 딱 두 가지만 찾아라.\n'
+  var p = '너는 세무사무소(부동산·상속·증여) 업무 AI 시스템의 "지침 점검 위원"이다. 아래 지침 문서들을 비교해 딱 두 가지만 찾아라.\n'
     + '(1) 지침끼리: 서로 다른 지침이 같은 상황에 다른 결론·다른 절차·다른 숫자를 말하는 곳\n'
     + '(2) 계획·체크리스트와: 지침이 "NX_장기개발계획"의 방향이나 "체크리스트" 항목과 어긋나는 곳\n'
     + '규칙: 세법 해석이 옳은지 스스로 판정하지 마라 — 세법 판단이 걸리면 "세법판단필요": true 로만 표시. 오탈자·문체·형식은 보지 마라(다른 점검이 한다). 확실한 근거 문장이 없으면 쓰지 마라.\n'
@@ -444,7 +444,7 @@ function sysAuditAiPrompt_(chunk, byName, sendText) {
     + '[{"종류":"지침끼리"|"계획·체크리스트와","파일":["파일명1","파일명2"],"내용":"무엇이 어떻게 다른지 한두 문장","근거":["파일명1: 그 문장 짧게 인용","파일명2: 그 문장 짧게 인용"],"세법판단필요":true|false}]\n\n'
     + (chunk.baseOnly ? '이번에 바뀐 것은 기준 문서(' + chunk.changed.join(', ') + ')다. 아래 "지침 첫 줄 목록"의 지침들 중 기준 문서와 어긋나 보이는 것을 찾아라.\n\n' : '이번에 바뀐 지침: ' + chunk.changed.join(', ') + ' — 이 파일들이 관련된 다른 문서와 어긋나는지를 중심으로 보라.\n\n');
   chunk.base.concat(chunk.files).forEach(function (n) { p += '=== ' + n + ' ===\n' + sendText[n] + '\n\n'; });
-  if (chunk.baseOnly) p += '=== 지침 첫 줄 목록 ===\n' + Object.keys(byName).filter(function (n) { return byName[n].role === 'bm'; }).map(function (n) { return '- ' + n + ': ' + String(byName[n].text).split('\n')[0].replace(/^#+\s*/, '').slice(0, 120); }).join('\n') + '\n';
+  if (chunk.baseOnly) p += '=== 지침 첫 줄 목록 ===\n' + Object.keys(byName).filter(function (n) { return byName[n].role === 'bm' && sendText[n] !== undefined; }).map(function (n) { return '- ' + n + ': ' + String(sendText[n]).split('\n')[0].replace(/^#+\s*/, '').slice(0, 120); }).join('\n') + '\n';
   return p;
 }
 
@@ -482,16 +482,17 @@ function sysAuditRunAi_(files, changedNames, opts) {
   for (var i = 0; i < chunks.length; i++) {
     if (i >= maxChunks || (opts.deadline && Date.now() > opts.deadline)) { chunks.slice(i).forEach(function (c) { r.deferred = r.deferred.concat(c.changed); }); break; }
     // [2026.10.31] 4000 → 16000: 생각하는 모델(gemini-3.6-flash)이 생각에 몫을 다 써 10-31 03:43 "빈 응답", 10:4x 답이 JSON 중간에 끊겨 "형식이 달라 읽지 못함"이었다
-    var c = chunks[i], ans = aiAskMany_([gem], sysAuditAiPrompt_(c, byName, sendText), 16000)[0] || { ok: false, error: '응답 없음' };
+    var c = chunks[i], ans = aiAskMany_([gem], sysAuditAiPrompt_(c, byName, sendText), 16000, { mode: 'guide' })[0] || { ok: false, error: '응답 없음' };
     // [2026.11.01] 10-31 11:2x·11-01 03:43 두 번 "high demand"(제미니 쪽 잠깐 붐빔)로 첫 물음에서 바로 그만두고 하루를 넘겼다 —
     // 잠깐 붐빔·빈 응답은 30초·60초 쉬고 두 번 더 묻는다(무료 한도 초과는 다시 물어도 안 되므로 그대로 다음 밤으로)
     for (var tries = 0; !ans.ok && tries < 2 && sysAuditAiTransient_(ans.error); tries++) {
       var wait = tries ? 60000 : 30000;
       if (opts.deadline && Date.now() + wait + 60000 > opts.deadline) break;
       Utilities.sleep(wait);
-      ans = aiAskMany_([gem], sysAuditAiPrompt_(c, byName, sendText), 16000)[0] || { ok: false, error: '응답 없음' };
+      ans = aiAskMany_([gem], sysAuditAiPrompt_(c, byName, sendText), 16000, { mode: 'guide' })[0] || { ok: false, error: '응답 없음' };
     }
     r.chunks++;
+    if (ans.gate) { r.errors.push(String(ans.error).slice(0, 200)); r.deferred = r.deferred.concat(c.changed); continue; } // 가림 검사가 막은 묶음만 건너뛰고 다음 묶음은 본다
     if (!ans.ok) {
       var limit = /quota|exhaust|429|rate|limit|한도/i.test(ans.error || '');
       r.errors.push((limit ? '무료 한도 초과' : '오류') + ': ' + String(ans.error || '').slice(0, 160));

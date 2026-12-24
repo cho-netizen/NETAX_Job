@@ -21,7 +21,8 @@ function finDocHasName_(t, name) {
   var n = String(name || '').replace(/\s/g, ''); if (n.length < 2) return false;
   return new RegExp(n.split('').join('\\s?')).test(t);
 }
-function finDocName_(s) { s = String(s || '').trim(); return /^[가-힣]{2,4}$/.test(s) && !FIN_DOC_STOP_.test(s) ? s : ''; }
+// [2026-12-24] 이름이 될 수 없는 낱말(NameWords.js — 「재발급」 등)도 이름으로 받지 않는다
+function finDocName_(s) { s = String(s || '').trim(); return /^[가-힣]{2,4}$/.test(s) && !FIN_DOC_STOP_.test(s) && !nameWordIs_(s, false) ? s : ''; }
 
 // 서류 한 장의 글 → 알아본 것
 function finDocParse_(text, fname) {
@@ -50,15 +51,15 @@ function finDocParse_(text, fname) {
   if (/초\s*본/.test(t) && /사망신고말소/.test(t)) {
     out.종류.push('주민등록초본');
     var c = /(\d{4})-(\d{2})-(\d{2})(?:\s+\d{4}-\d{2}-\d{2})?\s*(?:([가-힣]{2,4})의\s*)?본인\s*사망신고말소/.exec(t);
-    if (c) out.사망.push({ D: finDocYmd_(c[1], c[2], c[3]), T: '', how: '주민등록초본', who: c[4] || '' });
+    if (c) out.사망.push({ D: finDocYmd_(c[1], c[2], c[3]), T: '', how: '주민등록초본', who: finDocName_(c[4]) });
   }
   // ④ 상속재산분할협의서 — 「2026년 4월 17일 ○○○의 사망으로 인하여 개시된 상속」
   var s4 = /(19\d{2}|20\d{2})\s*년\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일\s*([가-힣]{2,4})\s*의\s*사망으로/.exec(t);
-  if (s4) { out.종류.push('상속재산분할협의서'); out.사망.push({ D: finDocYmd_(s4[1], s4[2], s4[3]), T: '', how: '상속재산분할협의서', who: s4[4] }); }
+  if (s4) { out.종류.push('상속재산분할협의서'); out.사망.push({ D: finDocYmd_(s4[1], s4[2], s4[3]), T: '', how: '상속재산분할협의서', who: finDocName_(s4[4]) }); }
   // 가족관계증명서 — 본인 + 가족사항(부·모·배우자·자녀, 사망 표시)
   if (/가\s*족\s*관\s*계\s*증\s*명\s*서/.test(t)) {
     var at = t.search(/가족\s*사항/), me = null, mr = /본인\s+([가-힣]{2,4})/g, mm, head = at >= 0 ? t.slice(Math.max(0, at - 300), at) : '';
-    while ((mm = mr.exec(head))) me = mm; // 가족사항 바로 앞의 「본인 ○○○」(한 파일에 초본·여러 증명서가 묶여 있을 수 있음)
+    while ((mm = mr.exec(head))) if (finDocName_(mm[1])) me = mm; // 가족사항 바로 앞의 「본인 ○○○」(한 파일에 초본·여러 증명서가 묶여 있을 수 있음)
     if (me && at >= 0) {
       out.종류.push('가족관계증명서');
       var tail = t.slice(at, at + 900).split(/위 가족관계증명서|구분 상세내용/)[0], ppl = [], seen = {};

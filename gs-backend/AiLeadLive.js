@@ -100,6 +100,9 @@ function caseProcAiLiveTools_() {
   // [2026.12.10] 예규·판례 번호 하나로 국세법령정보시스템 원문(토큰 0) — 대화창 넥스와 같은 도구
   tools.push({ name: 'lookup_nts_ruling', description: '국세청 예규(서면-2026-부동산-3829·재산세과-1006)·판례·심판례 번호 하나로 국세법령정보시스템 원문의 제목·요지·회신(토큰 0). 없으면 있음:false — 그 번호는 근거로 쓰지 마라.',
     input_schema: { type: 'object', properties: { no: { type: 'string' } }, required: ['no'] } });
+  // [2026.12.24] 제미나이 의견 — 대화창 넥스와 같은 도구(FreeAi.js)
+  tools.push({ name: 'gemini_ask', description: '제미나이의 다른 의견을 듣는다(토큰 0). do="issue"(question에 이름·주소·번호 뺀 쟁점, laws에 근거 조문) / "rebut"(issue·conclusion·laws — 결론이 틀릴 까닭) / "general"(고객과 관계없는 일반 물음) / "research"(최신 자료 조사, 번호를 돌려줌) / "result"(id로 답 보기) / "night"(밤에 찾은 지침 어긋남 의견). 고객을 알아볼 말이 있으면 보내지 않는다. 답은 의견일 뿐 — 조문은 원문으로 확인한 뒤에만 근거로 쓰고, 세액은 계산기로 낸다.',
+    input_schema: { type: 'object', properties: { do: { type: 'string', enum: ['issue', 'rebut', 'general', 'research', 'result', 'night'] }, question: { type: 'string' }, issue: { type: 'string' }, conclusion: { type: 'string' }, laws: { type: 'string' }, id: { type: 'string' } }, required: ['do'] } });
   // [2026.10.21] AI 회의 법령 안건 — 세무사님 "ai회의 결론을 넥스가 보도록 하라"(Federation.js aiJudgeForNex_, 대화창 넥스의 job_lookup law_decisions와 같은 자료)
   tools.push({ name: 'law_decisions', description: 'AI 회의 법령 안건 보기(토큰 0) — 세무사님이 결정한 쟁점(결론·메모·근거)과 아직 판단 대기인 쟁점. 특례·중과·평가처럼 해석이 갈리는 판단 전에 같은 쟁점이 있는지 먼저 본다. "결정"은 그대로 따르고, "판단 대기"·"보류"는 단정하지 말고 질문 메모에 "판단 대기 쟁점"이라고 적는다.',
     input_schema: { type: 'object', properties: { query: { type: 'string', description: '쟁점 낱말(예: 투기지역, 일시적 2주택)' } } } });
@@ -317,6 +320,7 @@ function caseProcAiLiveExec_(caseId, name, input, ctx) {
   if (name === 'search_tax_items') return { text: JSON.stringify(knhTaxItemsSearch_(input)).slice(0, 8000) }; // [2026.10.21] 절세 아이템(사건 내용 아님 — 가리기 안 함)
   if (name === 'read_tax_item') return { text: JSON.stringify(knhTaxItemRead_(input)).slice(0, 20000) };
   if (name === 'law_decisions') { const c0 = akReadCase_(caseId); return { text: JSON.stringify(typeof aiJudgeForNex_ === 'function' ? aiJudgeForNex_(input.query || '', c0 ? (CASEPROC_TAX_LABEL_[c0.세목] || '').replace(/소득세|세$/g, '') : '') : { 오류: '이 판에 없음' }).slice(0, 8000) }; }
+  if (name === 'gemini_ask') return { text: JSON.stringify(geminiAsk_(input)).slice(0, 20000) };
   if (name === 'lookup_nts_ruling') return { text: caseProcAiMask_(JSON.stringify(ntsLookupAny_(input.no))).slice(0, 6000) };
   if (name === 'law_lookup' || name === 'law_search' || name === 'law_attach') return { text: caseProcAiMask_(JSON.stringify(caseProcAiLaw_(caseId, name, input, ctx))).slice(0, 6000) };
   // [2026.10.31 묶음 해체] 예전엔 gas_run 뒤 칸 채우기·계산·서식 도구를 막았다 — 이제 낱개 도구라 넥스가 필요할 때 부른다(막힘 걷음)
