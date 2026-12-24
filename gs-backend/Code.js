@@ -21799,7 +21799,10 @@ function tcBundleSplitAll_(texts, wholeType, rules) {
   texts = [].concat(texts || []).map(function (t) { return String(t || ''); });
   const N = texts.length;
   if (N < 2) return [];
-  const docNo = texts.map(function (t) { const m = /(?:문\s*서\s*확\s*인\s*번\s*호|발\s*급\s*확\s*인\s*번\s*호|발\s*급\s*번\s*호)\s*[:：]?\s*([0-9]{4}(?:\s*-\s*[0-9]{4,5}){2,4})/.exec(t); return m ? m[1].replace(/\s+/g, '') : ''; });
+  const docNo = texts.map(function (t) { const m = /(?:문\s*서\s*확\s*인\s*번\s*호|발\s*급\s*확\s*인\s*번\s*호|발\s*급\s*번\s*호)\s*[:：]?\s*([0-9]{4}(?:\s*-\s*[0-9]{4,5}){2,4})/.exec(t); if (m) return m[1].replace(/\s+/g, '');
+    // 스캔에서 첫 묶음에 글자가 섞여 읽힌 번호("1234#5678-9012-3456") — 끝 두 묶음만 「~」 붙여 씀
+    const w = /(?:문\s*서\s*확\s*인|발\s*급\s*확\s*인|발\s*급)\s*번\s*호[^\n]{0,12}?[0-9]{4}\s*-\s*([0-9]{4})\s*-\s*([0-9]{4})(?![0-9])/.exec(t); return w ? '~' + w[1] + '-' + w[2] : ''; });
+  const sameNo = function (a, b) { return a === b || ((a.charAt(0) === '~' || b.charAt(0) === '~') && a.slice(-9) === b.slice(-9)); };
   // 쪽 표시 "2/3"·"(3쪽 중 제2쪽)" — 등기부 지분 "1/2" 같은 본문 줄과 헷갈리지 않게 쪽 맨 위·맨 아래 줄에서만
   const markOf = function (l) {
     let m = /^[-(（\[ ]*(\d{1,2})\s*\/\s*(\d{1,2})[-)）\] ]*$/.exec(l), no = 0, of = 0;
@@ -21846,8 +21849,8 @@ function tcBundleSplitAll_(texts, wholeType, rules) {
     const tt = titleOf(texts[k]), mk = mark[k], prevSec = secs[secs.length - 1];
     if (k > 0) {
       const nextMark = curMark && lines[k].some(function (l) { const x = markOf(l); return x && x.of === curMark.of && x.no === curMark.no + 1; });
-      if (docNo[k] && curNo && docNo[k] !== curNo) { start = true; why = '문서 번호가 바뀜'; if (!tt && !docNo[k - 1]) weak = '번호는 바뀌었는데 제목이 없음 — 앞쪽부터 새 서류일 수 있음'; }
-      else if (docNo[k] && docNo[k] === curNo) start = false;
+      if (docNo[k] && curNo && !sameNo(docNo[k], curNo)) { start = true; why = '문서 번호가 바뀜'; if (!tt && !docNo[k - 1]) weak = '번호는 바뀌었는데 제목이 없음 — 앞쪽부터 새 서류일 수 있음'; }
+      else if (docNo[k] && curNo && sameNo(docNo[k], curNo)) start = false;
       else if (nextMark) start = false;
       else if (mk && mk.no === 1) { start = true; why = '쪽 번호가 1부터 다시 시작'; }
       else if (mk && curMark && mk.of !== curMark.of) { start = true; why = '총쪽수가 바뀜'; weak = '쪽 번호가 1이 아닌 쪽에서 시작'; }
