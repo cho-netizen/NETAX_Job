@@ -4162,5 +4162,156 @@
   "정답": {
    "산출세액": 12010935000
   }
+ },
+ {
+  "이름": "[12-17 양코 흡수] 상속 재산분할 지분검증 — 아파트 35분의 10·15·6·4(원 미만 버림 → 불일치 2원, 양코와 같음)",
+  "도구": "inheritanceAssetSplitJS",
+  "고정": true,
+  "입력": {
+   "assets": [
+    {
+     "name": "아파트",
+     "value": 468000000,
+     "shares": [
+      {
+       "heir": "윤길동",
+       "num": 10,
+       "den": 35
+      },
+      {
+       "heir": "김길순",
+       "num": 15,
+       "den": 35
+      },
+      {
+       "heir": "최길자",
+       "num": 6,
+       "den": 35
+      },
+      {
+       "heir": "윤소리",
+       "num": 4,
+       "den": 35
+      }
+     ]
+    },
+    {
+     "name": "예금",
+     "value": 41691178,
+     "shares": [
+      {
+       "heir": "윤길삼",
+       "num": 1,
+       "den": 1
+      }
+     ]
+    }
+   ]
+  },
+  "정답": {
+   "나눔_합계": 509691176,
+   "재산가액_합계": 509691178,
+   "모두일치": false
+  }
+ },
+ {
+  "이름": "[12-17 양코 흡수] 상속 재산분할 — 끝수 2원을 가장 큰 몫에 붙여 일치",
+  "도구": "inheritanceAssetSplitJS",
+  "고정": true,
+  "입력": {
+   "assets": [
+    {
+     "name": "아파트",
+     "value": 468000000,
+     "shares": [
+      {
+       "heir": "윤길동",
+       "num": 10,
+       "den": 35
+      },
+      {
+       "heir": "김길순",
+       "num": 15,
+       "den": 35
+      },
+      {
+       "heir": "최길자",
+       "num": 6,
+       "den": 35
+      },
+      {
+       "heir": "윤소리",
+       "num": 4,
+       "den": 35
+      }
+     ]
+    },
+    {
+     "name": "예금",
+     "value": 41691178,
+     "shares": [
+      {
+       "heir": "윤길삼",
+       "num": 1,
+       "den": 1
+      }
+     ]
+    }
+   ],
+   "remainderTo": "largest"
+  },
+  "정답": {
+   "나눔_합계": 509691178,
+   "모두일치": true
+  }
+ },
+ {
+  "이름": "[12-17 양코 흡수] 같은 해 둘째 예정신고 합산(§107②) — 3월분 소득금액 87,300,000·산출 14,592,000 기신고 + 6월분: 양도코리아 12-11 합산 신고서 과세표준 252,500,000·산출 76,010,000·기신고 14,592,000·납부 61,418,000(+지방 10%)",
+  "도구": "calculateTransferTaxMultiJS",
+  "고정": true,
+  "인자": [
+   [
+    {
+     "assetType": "house",
+     "transferPrice": 600000000,
+     "acquisitionPrice": 400000000,
+     "necessaryExpenses": 5000000,
+     "acquisitionDate": "2019-03-20",
+     "transferDate": "2026-06-15",
+     "multiHouseCount": 2,
+     "isAdjustedArea": false
+    }
+   ],
+   {
+    "priorFiledIncomeAmount": 87300000,
+    "priorFiledBasicDeduction": 2500000,
+    "priorFiledTaxAmount": 14592000
+   }
+  ],
+  "정답": {
+   "합산과세표준": 252500000,
+   "산출세액_합계": 76010000,
+   "기신고세액_107조": 14592000,
+   "납부세액_합계": 67559800
+  }
+ },
+ {
+  "이름": "[12-17 양코 흡수] 조정지역 2주택 양도(2026-06-15) — 양도코리아 12-11 「조정2주택(누진+20%)」 58%·장특 0·산출 91,710,000",
+  "도구": "calculate_transfer_tax",
+  "고정": true,
+  "입력": {
+   "assetType": "house",
+   "transferPrice": 600000000,
+   "acquisitionPrice": 400000000,
+   "necessaryExpenses": 5000000,
+   "acquisitionDate": "2019-03-20",
+   "transferDate": "2026-06-15",
+   "multiHouseCount": 2,
+   "isAdjustedArea": true
+  },
+  "정답": {
+   "과세표준": 192500000,
+   "산출세액": 91710000
+  }
  }
 ]

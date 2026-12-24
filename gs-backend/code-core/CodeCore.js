@@ -430,7 +430,7 @@ const UI_ENGINE_CALC_TOOL_ARGS_ = {
     return [input.transactions, input];
   }],
   allocate_inheritance_tax_by_heir: ['allocateInheritanceTaxByHeirJS', function (input) {
-    return [input.aggregateResult, input.heirs, input.nonHeirPriorGiftTaxableBaseTotal, input.nonHeirPriorGiftAmountTotal];
+    return [input.aggregateResult, input.heirs, input.nonHeirPriorGiftTaxableBaseTotal, input.nonHeirPriorGiftAmountTotal, input.assetSplit];
   }]
 };
 
@@ -1883,6 +1883,7 @@ function dispatchClientAction0_(body) {
   if (body.action === 'nx_cmd_get') return jsonResponse(nxcmd_get());
   if (body.action === 'nx_cmd_save') return jsonResponse(nxcmd_save(body));
   if (body.action === 'nx_cmd_use') return jsonResponse(nxcmd_use(body));
+  if (body.action === 'tax_office_lookup') return jsonResponse(taxOffice_lookup_(body)); // [2026.12.17 양코 흡수] 주소 → 관할 세무서·세무서코드(TaxOffice.js, 0원)
   if (body.action === 'nts_ruling') return jsonResponse(ntsLookupAny_(body.no)); // [2026.12.10] 넥스 창 /예규 — 번호로 국세법령정보시스템 원문(0원)
   if (body.action === 'nx_cmd_stats') return jsonResponse(nxcmd_stats());
   if (body.action === 'nx_cmd_prefix_count') return jsonResponse(nxcmd_prefixCount(body));
