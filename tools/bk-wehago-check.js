@@ -50,7 +50,7 @@ eq('3 조정만은 수임동의만', ctx.bkwh_readyList_({ kind: '조정만' }).
 
 // 4 단계 표시 → 진행판 칸·단계 「위하고 입력」
 const KEYS = ctx.BK_KEYS_, HEAD = ctx.BK_HEAD_, CK = ctx.BKCAL_KEYS_, CH = ctx.BKCAL_HEAD_;
-eq('4 진행판 끝 칸', CK.slice(-2).join(','), 'steps,close'); eq('4 머리 칸 수', CH.length, CK.length);
+eq('4 진행판 끝 칸', CK.slice(-4).join(','), 'steps,close,amtBy,amtDoc'); eq('4 머리 칸 수', CH.length, CK.length);
 const client = KEYS.map(k => ({ id: 'B-0001', name: '가나', entity: '개인사업자', incomeFiling: '복식부기·외부조정' }[k] || ''));
 const board = sheet([CH, CK.map(k => ({ key: 'B-0001|부가가치세 확정신고|2027-1기(1~6월)', bid: 'B-0001', name: '가나', tax: '부가가치세 확정신고', period: '2027-1기(1~6월)', due: '2027-07-26', stage: '자료 받음' }[k] || ''))]);
 const book = { sh: sheet([HEAD, client]), ss: { getSheetByName: n => n === '진행판' ? board : null } };

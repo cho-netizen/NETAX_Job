@@ -19,6 +19,7 @@ const ctx = { console, DriveApp: { getFolderById: () => folder }, MimeType: { PL
   withLock_: (ms, fn) => fn(), awNoticeAdd_: (a, b) => notices.push(b) };
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(path.join(__dirname, '../gs-backend/BizVatJob.js'), 'utf8'), ctx);
+vm.runInContext(fs.readFileSync(path.join(__dirname, '../gs-backend/BookkeepCal.js'), 'utf8').match(/function bkcal_amt(?:In|Flag|Check)_\([\s\S]*?\n}/g).join('\n'), ctx); // 손으로 적은 세액을 지키는 함수는 진짜 것으로
 
 const L = (label, v, group) => ({ label, group: group || '', 종합소득세: v, 농특세: 0 });
 const wh = { period: '2025.01.01 ~ 2025.12.31', closed: true, rows: [L('종합소득금액', 99440280), L('소득공제계', 18753600), L('과세표준', 80686680), L('세율', null), L('산출세액', 13604803),

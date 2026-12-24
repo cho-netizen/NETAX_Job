@@ -468,8 +468,8 @@ function atSplitDone_(c, body) {
   let from = '', moved = false, oname = '';
   try {
     const f = DriveApp.getFileById(orig), p = f.getParents().next(); oname = f.getName(); from = p.getId();
-    const it = p.getFoldersByName(AT_SPLIT_ORIG_DIR_), dst = it.hasNext() ? it.next() : p.createFolder(AT_SPLIT_ORIG_DIR_);
-    f.moveTo(dst); moved = true;
+    if (p.getName() === AT_SPLIT_ORIG_DIR_) { from = p.getParents().next().getId(); moved = true; } // 원본이 이미 「_나누기전」이면 옮기지 않고, 조각 자리는 그 윗폴더
+    else { const it = p.getFoldersByName(AT_SPLIT_ORIG_DIR_), dst = it.hasNext() ? it.next() : p.createFolder(AT_SPLIT_ORIG_DIR_); f.moveTo(dst); moved = true; }
   } catch (e) {}
   const sv = caseProcLoad_(c.id) || {};
   if ((sv.fileFp || {})[orig]) parts.forEach(function (x) { try { atMarkOwn_(c, x.id, DriveApp.getFileById(x.id).getLastUpdated().getTime()); } catch (e) {} }); // 넥스가 이미 본 묶음에서 뗀 것 — 다시 깨우지 않음

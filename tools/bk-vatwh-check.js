@@ -14,6 +14,7 @@ const ctx = { console, Utilities: { getUuid: () => 'x' }, DriveApp: {}, MimeType
   withLock_: (ms, fn) => fn(), BKCAL_STAGES_: ['', '자료 요청', '자료 받음', '위하고 입력', '검토', '신고', '납부서 전달', '끝', '해당 없음'], BKCAL_DONE_: ['끝', '해당 없음'] };
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(path.join(__dirname, '../gs-backend/BizVatJob.js'), 'utf8'), ctx);
+vm.runInContext(fs.readFileSync(path.join(__dirname, '../gs-backend/BookkeepCal.js'), 'utf8').match(/function bkcal_amt(?:In|Flag|Check)_\([\s\S]*?\n}/g).join('\n'), ctx); // 손으로 적은 세액을 지키는 함수는 진짜 것으로
 
 eq('기간 1기', ctx.bkvat_whRange_('2026-1기(1~6월)'), { from: '2026-01-01', to: '2026-06-30' });
 eq('기간 2기', ctx.bkvat_whRange_('2025-2기(7~12월)'), { from: '2025-07-01', to: '2025-12-31' });

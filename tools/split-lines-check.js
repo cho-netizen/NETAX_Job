@@ -6,7 +6,7 @@ let fail = 0; const ok = (c, m, x) => { if (!c) { fail++; console.log('✗ ' + m
 const props = {}, svs = {}, files = {};
 const it = (a) => { let i = 0; return { hasNext: () => i < a.length, next: () => a[i++] }; };
 const mk = (id, name, parent, o) => (files[id] = Object.assign({ id, name, parent, size: 100, trash: false, desc: '', txt: '', mime: 'application/pdf' }, o || {}));
-const H = (id) => { const f = files[id]; if (!f) throw new Error('없는 파일 ' + id); const h = { getId: () => id, getName: () => f.name, setName: (n) => { f.name = n; return h; }, getSize: () => f.size, isTrashed: () => f.trash, setTrashed: (v) => { f.trash = v; return h; }, getDescription: () => f.desc, setDescription: (d) => { f.desc = d; return h; }, getMimeType: () => f.mime, getParents: () => it(f.parent ? [H(f.parent)] : []), moveTo: (d) => { f.parent = d.getId(); return h; }, getBlob: () => ({ getDataAsString: () => f.txt }), setContent: (t) => { f.txt = t; return h; }, getLastUpdated: () => new Date(), getUrl: () => '',
+const H = (id) => { const f = files[id]; if (!f) throw new Error('없는 파일 ' + id); const h = { getId: () => id, getName: () => f.name, setName: (n) => { f.name = n; return h; }, getSize: () => f.size, isTrashed: () => f.trash, setTrashed: (v) => { f.trash = v; return h; }, getDescription: () => f.desc, setDescription: (d) => { f.desc = d; return h; }, getMimeType: () => f.mime, getParents: () => it(f.parent ? [H(f.parent)] : []), moveTo: (d) => { f.parent = d.getId(); return h; }, getBlob: () => ({ getDataAsString: () => f.txt }), setContent: (t) => { f.txt = t; return h; }, getLastUpdated: () => new Date(), getUrl: () => '', getDateCreated: () => new Date(f.made || Date.now()),
   getFilesByType: () => it(Object.values(files).filter((x) => x.parent === id && !x.dir && !x.trash).map((x) => H(x.id))), getFiles: () => h.getFilesByType(), getFilesByName: (n) => it(Object.values(files).filter((x) => x.parent === id && !x.dir && !x.trash && x.name === n).map((x) => H(x.id))), getFoldersByName: (n) => it(Object.values(files).filter((x) => x.parent === id && x.dir && x.name === n).map((x) => H(x.id))), createFolder: (n) => { mk('d' + n, n, id, { dir: true }); return H('d' + n); }, createFile: (n, t) => { const k = 'n' + Object.keys(files).length; mk(k, n, id, { txt: String(t) }); return H(k); } }; return h; };
 const stub = new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive ? () => '' : stub, apply: () => stub, construct: () => stub });
 const ctx = { console: { log: () => {}, error: () => {} }, Math, Date, JSON, RegExp, String, Number, Array, Object, Error, parseInt, parseFloat, isNaN, encodeURIComponent, decodeURIComponent, Utilities: stub, Drive: { Comments: { list: () => ({ comments: [] }) }, Revisions: { list: () => ({ revisions: [{ id: 1 }] }) }, Files: stub }, SpreadsheetApp: stub, UrlFetchApp: stub, Session: stub, ScriptApp: stub, HtmlService: stub, ContentService: stub, Logger: stub, MailApp: stub, GmailApp: stub, CalendarApp: stub, DocumentApp: stub, XmlService: stub, Charts: stub, FormApp: stub, Maps: stub,
@@ -80,6 +80,15 @@ ok(r.ok && r.needPass && C('slNeeds_', svs.c1, 'o1') && !svs.c1.splitWant.o1 && 
 mk('o2', '스캔2.pdf', 'sub'); mk('p1', '1.pdf', 'sub'); mk('p2', '2.pdf', 'sub');
 r = C('slRedo_', c, { orig: 'o2', n: 2, parts: [{ id: 'p1', name: '토지대장.pdf', pages: [1] }, { id: 'p2', name: '건축물대장.pdf', pages: [2] }] });
 ok(r.ok && svs.c1.bundleSplits.o2.ok === true && !files.o2.trash, '아직 안 나눈 묶음도 정한 선대로', r);
+// ── 5-2. 나눈 기록이 없던 묶음 — 세무사님이 고르신 옛 조각만 치움·되돌리기 · 저장하다 만 조각 치우기
+mk('o3', '스캔3.pdf', 'keep'); mk('q1', '옛1.pdf', 'sub'); mk('q2', '옛2.pdf', 'sub', { desc: '세무사 메모' }); mk('q3', '상관없는.pdf', 'sub'); mk('n1', 'n1.pdf', 'sub'); mk('n2', 'n2.pdf', 'sub');
+r = C('slRedo_', c, { orig: 'o3', n: 2, near: ['q1', 'q2'], parts: [{ id: 'n1', name: '토지대장(2).pdf', pages: [1] }, { id: 'n2', name: '건축물대장(2).pdf', pages: [2] }] });
+ok(r.ok && files.q1.trash && !files.q2.trash && !files.q3.trash && r.left.length === 1, '고르신 옛 조각만 휴지통·손댄 것과 안 고른 것은 남음', r);
+r = C('slBack_', c, { orig: 'o3' }); ok(r.ok && !files.q1.trash && files.n1.trash && files.n2.trash && !svs.c1.bundleSplits.o3 && !svs.c1.scanSplits.o3, '되돌리면 처음처럼(기록도 없음)', r);
+mk('n3', 'n3.pdf', 'sub'); mk('n4', 'n4.pdf', 'sub');
+r = C('slRedo_', c, { orig: 'o3', n: 2, by: '넥스', near: ['q1'], parts: [{ id: 'n3', name: '가.pdf', pages: [1] }, { id: 'n4', name: '나.pdf', pages: [2] }] }); ok(r.ok && !files.q1.trash, '넥스는 옛 조각을 못 치움', r);
+mk('d1', '만들다만.pdf', 'sub'); mk('d2', '옛서류.pdf', 'sub', { made: Date.now() - 3600000 }); mk('d3', '딴폴더.pdf', 'case');
+r = C('slDrop_', c, { orig: 'o3', ids: ['d1', 'd2', 'd3', 'n3', 'o3'] }); ok(r.dropped === 1 && files.d1.trash && !files.d2.trash && !files.d3.trash && !files.n3.trash && !files.o3.trash, '방금 만든 남은 조각만 휴지통', r);
 // ── 6. 규칙표
 console.log('— 서류 규칙표');
 mk('biz', '업무관리자', null, { dir: true });

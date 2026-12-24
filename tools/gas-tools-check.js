@@ -61,7 +61,7 @@ const code = rd('Code.js'), led = rd('CaseLedger.js');
   r = s({ do: 'save', kind: 'title', word: '별지 확인란', scope: 'case' }); ok(r.ok && x.docRulesFor_('C1').title.length === 1 && x.docRulesFor_('C2').title.length === 0 && x.docRulesFor_('C2').doctype.length === 1, '이 사건만/모든 사건', x.docRulesFor_('C2'));
   ok((x.docRulesGuess_(x.docRulesFor_('C2'), '가가나나확인서.pdf', '') || {}).kind === '사실확인서', '종류 맞춤');
   ok(s({ do: 'save', kind: 'doctype', word: '가가나나 확인서', to: '계약서', scope: 'all', by: '넥스' }).error, '세무사님 규칙은 넥스가 못 바꿈');
-  ok(s({ do: 'save', kind: 'title', word: '가', scope: 'all' }).error && s({ do: 'save', kind: 'title', word: '900101-1234567', scope: 'all' }).error, '한 글자·주민번호 거절');
+  ok(s({ do: 'save', kind: 'title', word: '가', scope: 'all' }).error && s({ do: 'save', kind: 'title', word: '900101' + '-' + '1234567', scope: 'all' }).error, '한 글자·주민번호 거절');
   r = s({ do: 'back' }); ok(r.ok && r.items.length === 1, '직전 판으로', r); r = s({ do: 'back' }); ok(r.ok && r.items.length === 0, '처음과 같음', r);
   s({ do: 'save', kind: 'title', word: '새 제목', scope: 'all' }); const keep = txt; txt = '{깨짐'; cache = {}; vm.runInContext('DOCRULES_MEMO_ = null', x);
   ok(x.docRulesFor_('C1').title.length === 0 && s({ do: 'list' }).broken, '깨지면 원래 규칙으로·화면에 알림'); ok(s({ do: 'save', kind: 'title', word: '다른 제목', scope: 'all' }).error && txt === '{깨짐', '깨진 표는 덮지 않음');
