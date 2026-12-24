@@ -107,11 +107,18 @@ for (const f of r.files) {
 console.log('\n파일 사이 중복 문장 ' + r.dupes.length + '개');
 
 // ② 무료 AI 점검에 보낼 묶음(실제로 보내지는 않음) — 고객 자료 차단 장치(Federation.js)를 그대로 통과시키는지, 몇 번 요청으로 나뉘는지
-vm.runInContext(fs.readFileSync(path.join(SRC, 'Federation.js'), 'utf8'), ctx, { filename: 'Federation.js' });
+for (const f of ['NameWords.js', 'FreeGate.js', 'Federation.js']) vm.runInContext(fs.readFileSync(path.join(SRC, f), 'utf8'), ctx, { filename: f });
+{ // 고객 이름 — 고객관리 시트 대신 고객사건 폴더 이름(화면에 찍지 않음)
+  const m = /var CPF_SURNAME_\s*=[^\n]*|const CPF_SURNAME_\s*=[^\n]*/.exec(fs.readFileSync(path.join(SRC, 'Code.js'), 'utf8')), m2 = /(?:var|const) CPF_SURNAME2_\s*=[^\n]*/.exec(fs.readFileSync(path.join(SRC, 'Code.js'), 'utf8'));
+  for (const x of [m, m2]) if (x) vm.runInContext(x[0].replace(/^const/, 'var'), ctx);
+  const names = new Set();
+  try { for (const d of fs.readdirSync(path.join(ROOT, '..', '고객사건'))) for (const w of d.split('_')[0].split(/[()\s,·]+/)) if (/^[가-힣]{2,4}$/.test(w)) names.add(w); } catch (e) {}
+  ctx.freeGateNames_ = () => [...names];
+}
 {
   let masked = 0; const blocked = [], hit = {}, usable = [];
   for (const f of col.files) {
-    const before = ctx.aiLooksClientData_(f.text), m = ctx.sysAuditMaskClient_(f.text);
+    const m = ctx.sysAuditMaskClient_(f.text), before = m.masked > 0 || m.blocked;
     masked += m.masked;
     if (before) hit[f.name] = m.masked;
     if (m.blocked) blocked.push(f.name); else usable.push(Object.assign({}, f, { text: m.text }));

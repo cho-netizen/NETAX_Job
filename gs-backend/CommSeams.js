@@ -264,6 +264,7 @@ function commSeamList_() {
     { 길: '지급명세서·간이지급명세서 모음 — job 쪽(넥스 biz_pay_collect)', fn: function () { /* [2026-12-10 기장 서버 나누기] job 쪽 몫 */ return chatTools().indexOf('biz_pay_collect') === -1 ? '대화창 도구에 biz_pay_collect 없음' : ''; } },
     { 길: '연말정산 계산 — 화면 세액계산(연말정산)·넥스 biz_ye_calc → 금융 서버 엔진(BizYe.js — 별지 제24호(1) 원천징수영수증 ㉑~⑧⓪) → 진행판 지급명세서 줄·기간 폴더', fn: function () { if (chatTools().indexOf('biz_ye_calc') === -1) return '대화창 도구에 biz_ye_calc 없음'; if (typeof bkye_nexCalc_ !== 'function') return '받칠 서버 함수 bkye_nexCalc_(BizVatJob.js)가 없음'; var r = finProxyCall_('fin_biz_ye', { input: { 연도: 2026, 직원: [{ 이름: '점검', 급여: { 주현: { 급여: 90000000 } }, 기납부: { 소득세: 11000005 } }] } }); if (!r || r.error) return '금융 서버 엔진 부르기 실패: ' + String(r && r.error || '응답 없음').slice(0, 80); return r.요약 && r.요약.낼세액 === 429990 ? '' : '엔진 답이 다름(총급여 9천만·기납부 11,000,005 → 표준세액공제 결정 11,430,000·차감 429,990 기대, 받은 ' + (r.요약 && r.요약.낼세액) + ')'; } },
     { 길: '홈페이지 글 — 화면·넥스(screen_action hpost_*) 같은 서버 함수(HomePost.js), 올리기는 세무사님 [실행]', fn: function () { if (typeof hpost_ !== 'function') return '받칠 서버 함수(HomePost.js)가 없음'; if (nexScreenSpec_('hpost_publish')[0] !== 'c' || nexScreenSpec_('hpost_key')[0] !== 'o') return '올리기·열쇠가 넥스에게 바로 열려 있음'; var r = hpost_({ action: 'hpost_check', md: '# 시험\n\n업계 1위, 무조건 환급 보장' }); return r && r.success && !r.ok ? '' : '검문이 광고 금지 말을 막지 못함'; } },
+    { 길: '바로가기 — 화면·「오늘」 한 줄·대화창 「홈택스 열어」·넥스(screen_action sc_*)가 같은 목록(Shortcuts.js)', fn: function () { if (typeof sc_ !== 'function') return '받칠 서버 함수(Shortcuts.js)가 없음'; if (nexScreenSpec_('sc_save')[0] !== 'w') return '넥스 대행 표에 sc_save 없음'; var r = sc_list(); return r && r.success ? (r.items.length ? '' : '바로가기 목록이 비어 있음(_바로가기.json)') : ((r && r.message) || '목록을 읽지 못함'); } },
     { 길: '건전세정 사례 — 화면 탭·사건에서 보내기·넥스 도구 같은 함수(TaxGap.js)', fn: function () { if (chatTools().indexOf('tax_gap_case') === -1) return '대화창 도구에 tax_gap_case 없음'; if (typeof taxGapList_ !== 'function' || typeof taxGapSave_ !== 'function' || typeof taxGapFromCase_ !== 'function' || typeof taxGapTool_ !== 'function') return '받칠 서버 함수(TaxGap.js)가 없음'; var t = taxGapParse_(taxGapBuild_({ 제목: '시험', 분야: '양도', 절: { '거래 모양': 'a' } })); return t.제목 === '시험' && t.분야 === '양도' && t.절['거래 모양'] === 'a' ? '' : 'md 쓰기↔읽기가 맞지 않음'; } },
     // [2026.11.15] 넥스 대화창 명령 — 채팅(/)·말하기(「명령 ○○」·「○○ 해라」)가 같은 명령표 한 장을 보고, 넥스 명령은 순서 글을 붙여 같은 넥스에게 간다
     { 길: '넥스 대화창 명령(/·약속어·말 표현) — 명령표 읽기·쓰기·쓰임·0원 확인(저장·폴더)', fn: function () { var have = { nxcmd_get: typeof nxcmd_get, nxcmd_save: typeof nxcmd_save, nxcmd_use: typeof nxcmd_use, nxcmd_stats: typeof nxcmd_stats, nxcmd_prefixCount: typeof nxcmd_prefixCount, nxcmd_folderCheck: typeof nxcmd_folderCheck, nxcmd_saveCheck: typeof nxcmd_saveCheck }; var miss = Object.keys(have).filter(function (n) { return have[n] !== 'function'; }); if (miss.length) return '서버 함수 없음: ' + miss.join(', '); var r = nxcmd_get(); if (!r || !r.success) return '명령표를 읽지 못함: ' + ((r && r.message) || ''); try { var p = buildContextSystemPrompt('', { context: { cmdHint: { name: '시험', steps: '시험 순서', via: 'slash' } } }); var ptxt = (p && typeof p === 'object') ? String(p.full || p.dynamic || '') : String(p || ''); if (ptxt.indexOf('[세무사님 명령 /시험]') === -1) return '넥스 명령의 순서 글이 넥스 지시문에 안 붙음'; } catch (e) { return '지시문 만들기 실패: ' + (e && e.message || e); } return ''; } },
@@ -353,6 +354,25 @@ function commSeamList_() {
       if (String(ledgerToolRun_).indexOf("'check_refs'") === -1 || String(ledgerApi_).indexOf("'ledgerCite'") === -1) return '넥스(do=check_refs)·화면(ledgerCite) 입구 중 빠진 것이 있음';
       if (String(nxCaseChatGuide_('x')).indexOf('예상 반박과 대응') === -1) return '넥스 지시문에 근거 확인·예상 반박 규칙이 없음';
       return '';
+    } },
+    // [2026-12-24] 넥스 gemini_ask·밤일 작은 서버(netax-nex-free) — 도구가 두 넥스에 다 이어졌는지, 고객을 알아볼 글이 안 나가는지, 틀린 표를 거절하는지(바깥으로 보내지 않고 봄)
+    { 길: '넥스 gemini_ask → 가림 검사 → 무료 제미니·자동 흐름 시트 / 밤일 서버(free_take·free_give) → 서비스 계정 표 확인 → 결과는 설정 › 시스템 관리 「무료 제미니 밤일」', fn: function () {
+      if (typeof geminiAsk_ !== 'function' || typeof freeAi_serve_ !== 'function' || typeof freeNight_view_ !== 'function') return '무료 제미니(FreeAi.js)가 이 판에 없음';
+      if (callClaude.toString().indexOf("'gemini_ask'") < 0) return '대화창 넥스가 gemini_ask를 처리하지 않음';
+      var r = geminiAsk_({ do: 'issue', question: '홍길동(주민번호 ' + ['800101', '1234567'].join('-') + ')의 1세대1주택 비과세가 되는지' });
+      if (!r || r.보냄 !== false) return '고객을 알아볼 글이 막히지 않음';
+      var s = freeAi_serve_({ action: 'free_take', idt: 'x' });
+      if (!s || !s.error) return '틀린 표를 거절하지 않음';
+      return '';
+    } },
+    // [2026-12-24] 무료 제미나이로 나가는 글은 모두 가림 검사를 지난다 — 가짜 번호가 든 글이 막히는지, 멀쩡한 쟁점 글은 지나가는지(바깥으로 보내지 않고 봄)
+    { 길: '무료 AI에 묻기(지침 점검·AI 회의 칸) → 가림 검사(FreeGate.js) → 걸리면 어디에도 보내지 않음', fn: function () {
+      if (typeof freeGateCheck_ !== 'function' || typeof aiFreeGate_ !== 'function') return '가림 검사(FreeGate.js)가 이 판에 없음';
+      var e = { id: '_seam', name: '점검', provider: 'none', clientData: false };
+      var bad = aiAskMany_([e], '연락처 010-0000-' + '1234인 분의 양도 시기를 알려 주세요.', 10)[0];
+      if (!bad || !bad.gate) return '전화번호가 든 글이 가림 검사에서 막히지 않음';
+      var ok = aiFreeGate_('1세대 1주택자가 상속받은 주택을 먼저 팔 때 비과세를 받을 수 있는지 근거 조문과 함께 답해 주세요.');
+      return ok.ok ? '' : '멀쩡한 쟁점 글도 막힘 — ' + ok.why;
     } },
     // [2026.12.10] 예규·판례 원문 — 국세법령정보시스템(로그인 없는 서버 길 action.do). 그 누리집이 화면을 바꾸면 길 이름이 바뀌어 근거 확인표 예규가 모두 ❓가 되므로 배포마다 진짜 번호 하나로 불러 본다
     { 길: '근거 확인표 예규 줄·넥스 lookup_nts_ruling·넥스 창 /예규 → 국세법령정보시스템 번호 찾기(ASIPDI002PR01)·본문(ASIQTB002PR01) → ✅ 요지 / ❌ 없는 번호', fn: function () {

@@ -28,6 +28,8 @@ manage/taxplan.html
 manage/workmanage.html
 JudgeMore.js
 manage/taxgap.html
+manage/publicpc.html
+manage/shortcuts.html
 manage/homepost.html
 manage/bookkeep.html
 manage/bizcalc.html
@@ -75,3 +77,6 @@ TaxpayerFix.js
 Code.js
 HomePage.js
 HomePost.js
+NameWords.js
+FreeGate.js
+FreeAi.js

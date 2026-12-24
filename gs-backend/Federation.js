@@ -83,8 +83,14 @@ function aiParseResponse_(e, resp) {
   return text ? { ok: true, text: text } : { ok: false, error: '빈 응답' + (why ? '(' + why + ')' : '') };
 }
 // 여러 AI에 동시에 묻기(fetchAll) — 실패·한도 초과는 그 AI만 빠진다
-function aiAskMany_(entries, prompt, maxTokens) {
+// [2026-12-24 가림 검사] 무료 위원(clientData === false)이 하나라도 있으면 글이 먼저 가림 검사(FreeGate.js)를 지나야 한다 — 걸리면 아무 데도 보내지 않는다.
+//  opt: { mode: 'issue'(기본·가장 엄함) | 'guide'(지침 글), law: 글 끝에 그대로 붙인 공개 조문 }
+function aiAskMany_(entries, prompt, maxTokens, opt) {
   var reqs = [], used = [];
+  if (entries.some(function (e) { return e.clientData === false; })) {
+    var g = aiFreeGate_(prompt, opt);
+    if (!g.ok) return entries.map(function (e) { return { ai: e.id, name: e.name, ok: false, text: '', error: '가림 검사에서 막음 — ' + g.why, gate: true, ms: 0 }; });
+  }
   entries.forEach(function (e) { var r = aiBuildRequest_(e, prompt, maxTokens); if (r) { reqs.push(r); used.push(e); } });
   if (!reqs.length) return [];
   var t0 = Date.now(), resps = UrlFetchApp.fetchAll(reqs), h = aiHealth_();
@@ -96,6 +102,20 @@ function aiAskMany_(entries, prompt, maxTokens) {
   });
   PropertiesService.getScriptProperties().setProperty('AI_HEALTH', JSON.stringify(h));
   return out;
+}
+// 무료 위원에게 보낼 글의 가림 검사. 검사를 못 하면(묶음을 못 받음·고객 이름을 못 읽음·오류) 통과가 아니라 막음이다.
+function aiFreeGate_(prompt, opt) {
+  opt = opt || {};
+  try {
+    var body = String(prompt || ''), law = String(opt.law || ''), names = freeGateNames_();
+    if (law && body.slice(-law.length) === law) {
+      var l = freeGateCheck_(law, { mode: 'law', names: names });
+      if (!l.ok) return { ok: false, why: l.why, words: l.words || [] };
+      body = body.slice(0, body.length - law.length);
+    }
+    var r = freeGateCheck_(body, { mode: opt.mode || 'issue', names: names, fixed: opt.fixed });
+    return { ok: r.ok === true, why: r.why || '', words: r.words || [] };
+  } catch (e) { return { ok: false, why: '검사를 하지 못함(' + String(e && e.message || e).slice(0, 80) + ')', words: [] }; }
 }
 // 고객 자료로 보이는 글은 무료 등급으로 보내지 않는다(이름은 기계로 다 못 잡으므로 화면에서 "고객 정보 없음" 확인을 함께 받음)
 // [2026.10.20] 정규식을 이름으로 뺐다(동작 같음) — 시스템 자기점검(SysAudit.js)이 지침 글을 무료 AI에 보내기 전 걸리는 부분만 [가림]으로 바꿀 때 같은 기준을 쓴다
@@ -169,10 +189,12 @@ function aiJudgeSave_(body) {
 function aiAskSlots_(body) {
   var ids = [].concat(body && body.ids || []), head = String(body && body.head || ''), law = String(body && body.law || '');
   if (!ids.length || !head.trim()) return { error: '보낼 AI와 질문이 필요합니다.' };
-  if (aiLooksClientData_(head) || /\d{6}\s*-\s*[1-4]\d{6}|01[016789]-?\d{3,4}-?\d{4}|\d{3,6}-\d{2,6}-\d{4,8}/.test(law)) return { error: '주민번호·전화·계좌·상세주소처럼 고객 자료로 보이는 내용이 있어 보내지 않았습니다.' };
+  // [2026-12-24] 정규식만 보던 것 → 가림 검사(이름·주소·번호·회사·짐작되는 말). 유료 위원이 섞여도 예전처럼 모두 막는다. 걸린 낱말은 세무사님 화면에만.
+  var g = aiFreeGate_(head + (law ? '\n\n' + law : ''), { mode: 'issue', law: law });
+  if (!g.ok) return { error: '가림 검사에서 걸려 보내지 않았습니다 — ' + g.why + (g.words.length ? ' (걸린 말: ' + g.words.slice(0, 8).join(', ') + ')' : '') + '. 그 말을 빼거나 바꾸면 보낼 수 있습니다.' };
   var list = AI_REGISTRY_.filter(function (e) { return ids.indexOf(e.id) !== -1 && (e.tier === 'A' || (e.tier === 'C' && /^(claude|gemini)$/.test(e.provider))) && aiHasKey_(e); });
   if (!list.length) return { error: '보낼 수 있는 API 칸이 없습니다(키 없음).' };
-  return { success: true, answers: aiAskMany_(list, head + (law ? '\n\n' + law : ''), Number(body.maxTokens) || 1500) };
+  return { success: true, answers: aiAskMany_(list, head + (law ? '\n\n' + law : ''), Number(body.maxTokens) || 1500, { mode: 'issue', law: law }) };
 }
 
 // ---- 무료 API 상태 점검(매일 밤, 0원) — 키·모델 존재만(모델 목록 조회는 토큰 무과금). 유료 Claude·Gemini 모델 점검은 EnvWatch.js(envTechCheck_)가 한다. ----

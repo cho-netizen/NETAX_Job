@@ -39,7 +39,7 @@ const TARGETS = {
   // [2026.11.20] 금융거래 합치기 서버 — 은행 원시파일을 한 구글 시트로(gs-fin/Fin.js·FinMerge.js·FinRun.js·FinCrypt.js가 쓰는 gs-backend 함수만)
   'gs-fin': ['bankParseRows_', 'bankReadFile_', 'bankFindHeader_', 'bankCell_', 'bankHdrKey_', 'bankDecodeBlob_', 'bankHtmlRows_', 'BANK_COL_',
     'tc_docText_', 'docBankStmtParse_', 'docPassbookParse_', 'tcZipName_', 'tcInflateRaw_', 'tcTmpMeta_',
-    'work_getSheet_', 'work_colMap_', 'work_values_', 'work_findCaseRow_', 'work_readRow_', 'getBusinessManagerFolder_', 'jsonResponse', 'WORK_SHEET_ID'],
+    'work_getSheet_', 'work_colMap_', 'work_values_', 'work_findCaseRow_', 'work_readRow_', 'getBusinessManagerFolder_', 'jsonResponse', 'WORK_SHEET_ID', 'nameWordIs_'],
   'gs-extra': ['handleListFolder', 'handleGetNetaxRootPath', 'handleListCaseTemplates', 'handleGetCaseTemplateContent', 'handleListGeneralMemos', 'handleListAllReports', 'handleGetLatestTemplateReview', 'jsonResponse']
 };
 

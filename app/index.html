@@ -1,8 +1,128 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-24 04:35 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-24 08:42 UTC) -->
   <base target="_top">
+  <!-- [2026-12-24] 공용 PC — 세무사님 「언제어디서든 항상 같은 환경」·전자책상 검토서에서 찾은 흠(남의 PC에서 넥스를 쓰고 창만 닫으면
+     고객 이름·사건 내용 사본이 그 브라우저에 남음) → 「권커푸배」.
+     화면의 다른 코드보다 먼저 돌아야 한다(머리 맨 앞). 로그인 창에서 「공용 PC」를 켜면 localStorage·sessionStorage·IndexedDB를
+     모두 이 창의 메모리로 바꿔치기해 디스크에 아무것도 쓰지 않는다 — 창을 닫으면 로그인 표까지 사라진다(닫은 탭을 다시 열어도 비밀번호부터).
+     진짜 sessionStorage에는 「공용 PC」 표시(nxPublicPc) 한 글자만 둔다. 휴대폰 창구(m/)는 이 글을 그대로 옮긴 m/publicpc.js를 쓴다(tools/build-app.js). -->
+<script>
+(function(){
+  // 보안 접속이 아니면 바로 넘긴다(http://job.netax.kr)
+  if (location.protocol === 'http:' && /(^|\.)netax\.kr$/.test(location.hostname)){ location.replace('https:' + location.href.slice(5)); return; }
+  var realS = null, realL = null, realI = null, realC = null;
+  try { realS = window.sessionStorage; } catch (e) {}
+  try { realL = window.localStorage; } catch (e) {}
+  try { realI = window.indexedDB; } catch (e) {}
+  try { realC = window.caches; } catch (e) {}
+  function flag(k, v){ try { if (v === undefined) return realS.getItem(k); if (v === null) realS.removeItem(k); else realS.setItem(k, v); } catch (e) {} return null; }
+
+  // 「이 PC만 로그아웃」 — 다른 코드가 저장소를 열기 전에 지운다. 화면 모양 설정(고객 내용 없음)만 남긴다.
+  var KEEP = /^(nx_dark_mode|nx_font_zoom|nx_device_override|nx_menu_more|nx_menu_pin|nx_side_pin|nxSplitRatio|nxWaitSound)$/;
+  function wipeDb(name){
+    try {
+      var r = realI.open(name);
+      r.onupgradeneeded = function(){ try { r.transaction.abort(); } catch (e) {} }; // 없던 저장소면 만들지 않는다
+      r.onerror = function(ev){ try { ev.preventDefault(); } catch (e) {} };
+      r.onsuccess = function(){
+        var d = r.result, names = Array.prototype.slice.call(d.objectStoreNames);
+        try { if (names.length){ var tx = d.transaction(names, 'readwrite'); names.forEach(function(n){ tx.objectStore(n).clear(); }); tx.oncomplete = function(){ d.close(); }; } else d.close(); } catch (e) { try { d.close(); } catch (e2) {} }
+      };
+    } catch (e) {}
+  }
+  if (flag('nxWipe') === '1'){
+    var pub = flag('nxPublicPc');
+    try { Object.keys(realL).forEach(function(k){ if (!KEEP.test(k)) realL.removeItem(k); }); } catch (e) {}
+    try { realS.clear(); } catch (e) {}
+    if (pub === '1') flag('nxPublicPc', '1');
+    if (realI){
+      var known = ['nxLists', 'nxReportWriterDB', 'nxConsult']; known.forEach(wipeDb);
+      try { if (realI.databases) realI.databases().then(function(a){ (a || []).forEach(function(x){ if (x.name && known.indexOf(x.name) < 0) wipeDb(x.name); }); }).catch(function(){}); } catch (e) {}
+    }
+    try { if (realC) realC.keys().then(function(a){ a.forEach(function(k){ realC.delete(k); }); }).catch(function(){}); } catch (e) {}
+  }
+
+  function memStore(){
+    var m = new Map();
+    var api = {
+      getItem: function(k){ k = String(k); return m.has(k) ? m.get(k) : null; },
+      setItem: function(k, v){ m.set(String(k), String(v)); },
+      removeItem: function(k){ m.delete(String(k)); },
+      clear: function(){ m.clear(); },
+      key: function(i){ return Array.from(m.keys())[i] || null; }
+    };
+    Object.defineProperty(api, 'length', { get: function(){ return m.size; } });
+    // Object.keys(localStorage)처럼 쓰는 곳도 진짜와 같게
+    return new Proxy(api, { ownKeys: function(){ return Array.from(m.keys()).concat(['length']).filter(function(k, i, a){ return a.indexOf(k) === i; }); },
+      getOwnPropertyDescriptor: function(t, k){ return m.has(k) ? { value: m.get(k), writable: true, enumerable: true, configurable: true } : Reflect.getOwnPropertyDescriptor(t, k); } });
+  }
+  // 넥스가 쓰는 만큼만 흉내 낸 메모리 IndexedDB(넥스 저장소 이름만 — 그 밖 이름은 「못 엶」으로 답해 부품이 스스로 메모리를 쓰게 한다)
+  function memIdb(){
+    var dbs = {};
+    function later(f){ setTimeout(f, 0); }
+    function copy(v){ try { return structuredClone(v); } catch (e) { return v; } }
+    function dbOf(name){
+      var stores = (dbs[name] = dbs[name] || { made: false, s: {} }).s;
+      return {
+        objectStoreNames: { contains: function(n){ return !!stores[n]; } },
+        createObjectStore: function(n, o){ stores[n] = { m: new Map(), kp: o && o.keyPath, seq: 0 }; },
+        close: function(){},
+        transaction: function(){
+          var tx = {}, q = [];
+          function req(f){ var r = { result: undefined }; r.result = f(); q.push(r); return r; }
+          tx.objectStore = function(n){
+            var st = stores[n]; if (!st) throw new Error('없는 저장소: ' + n);
+            function put(v, k){ return req(function(){ var key = k !== undefined ? k : st.kp ? v[st.kp] : ++st.seq; st.m.set(key, copy(v)); return key; }); }
+            return { get: function(k){ return req(function(){ return copy(st.m.get(k)); }); }, getAll: function(){ return req(function(){ return Array.from(st.m.values()).map(copy); }); },
+              getAllKeys: function(){ return req(function(){ return Array.from(st.m.keys()); }); }, put: put, add: put,
+              delete: function(k){ return req(function(){ st.m.delete(k); }); }, clear: function(){ return req(function(){ st.m.clear(); }); } };
+          };
+          later(function(){ q.forEach(function(r){ if (r.onsuccess) r.onsuccess({ target: r }); }); if (tx.oncomplete) tx.oncomplete({ target: tx }); });
+          return tx;
+        }
+      };
+    }
+    return {
+      open: function(name){
+        var r = {};
+        later(function(){
+          if (!/^nx/.test(name)){ r.error = new Error('공용 PC에서는 저장하지 않습니다'); if (r.onerror) r.onerror({ target: r, preventDefault: function(){} }); return; }
+          var first = !(dbs[name] && dbs[name].made); r.result = dbOf(name); dbs[name].made = true;
+          if (first && r.onupgradeneeded) r.onupgradeneeded({ target: r });
+          if (r.onsuccess) r.onsuccess({ target: r });
+        });
+        return r;
+      },
+      deleteDatabase: function(name){ var r = {}; delete dbs[name]; later(function(){ if (r.onsuccess) r.onsuccess({ target: r }); }); return r; },
+      databases: function(){ return Promise.resolve([]); }
+    };
+  }
+
+  var on = flag('nxPublicPc') === '1', ok = true;
+  if (on){
+    var L = memStore(), S = memStore(), I = memIdb();
+    try {
+      Object.defineProperty(window, 'localStorage', { configurable: true, get: function(){ return L; } });
+      Object.defineProperty(window, 'sessionStorage', { configurable: true, get: function(){ return S; } });
+      Object.defineProperty(window, 'indexedDB', { configurable: true, get: function(){ return I; } });
+    } catch (e) {}
+    ok = window.localStorage === L && window.sessionStorage === S && window.indexedDB === I;
+    // 못 보낸 저장은 이 창 메모리에만 있다 — 남은 채 닫거나 새로 고치면 한 번 묻는다
+    window.addEventListener('beforeunload', function(e){
+      var n = 0; try { n = JSON.parse(L.getItem('nxOutbox') || '[]').length; } catch (x) {}
+      if (n && !window.nxPubLeaving_){ e.preventDefault(); e.returnValue = ''; }
+    });
+  }
+  window.nxPub_ = {
+    on: on, ok: ok,
+    set: function(v){ flag('nxPublicPc', v ? '1' : null); return (flag('nxPublicPc') === '1') === !!v; },
+    wipe: function(){ window.nxPubLeaving_ = 1; flag('nxWipe', '1'); location.reload(); }
+  };
+})();
+</script>
+
   <meta charset="utf-8">
   <!-- [2026.10.08] 위 base target="_top" 때문에, 주소가 "#"·빈칸인 링크나 처리 안 된 폼이 눌리면 창 전체가
        구글 틀 내부 주소(…googleusercontent.com/userCodeAppPanel)로 넘어가 버린다(앱 창 위에 그 주소 줄이 뜸).
@@ -375,6 +495,8 @@
   .login-box button{ width:100%; padding:10px; border:none; border-radius:8px; background:var(--navy);
     color:#fff; font-size:14px; font-weight:700; }
   .login-box button:hover{ background:var(--navy-deep); }
+  .login-box .login-pub{ display:flex; align-items:center; justify-content:center; gap:6px; margin:0 0 12px; font-size:12px; color:var(--muted); cursor:pointer; }
+  .login-box .login-pub input{ width:auto; margin:0; flex:none; }
   .login-err{ color:var(--danger); font-size:12px; margin-top:8px; min-height:16px; }
 
   /* ===== 3단 레이아웃 ===== */
@@ -1782,6 +1904,7 @@
       <!-- [2026-12-03 연 뒤 속도 A6] 비밀번호 칸은 0.7초에 보이는데 화면 프로그램은 느린 폰에서 2.6~3.5초 뒤에야 준비된다(잰 값). 그 사이에 「입장」을 누르면
            예전엔 브라우저가 폼을 그대로 내보내 화면이 새로 열리고 친 비밀번호가 사라졌다. 이제 누른 것을 적어 두었다가(nxLoginEarly_) 준비되는 대로 들어간다. -->
       <form id="loginForm" onsubmit="if (!window.nxLoginReady_){ window.nxLoginEarly_ = 1; var b = document.getElementById('loginBtn'); if (b) b.textContent = '준비 중…'; return false; }">
+        <label class="login-pub" id="loginPubRow"><input type="checkbox" id="loginPub"> 공용 PC — 이 PC에 아무것도 남기지 않음</label>
         <input type="password" id="loginPw" placeholder="비밀번호" autocomplete="off">
         <button type="submit" id="loginBtn">입장</button>
       </form>
@@ -1836,6 +1959,7 @@
         <div class="menu-item" data-view="lawsearch" data-phone-more>⚖️ 법령·서식</div>
         <div class="menu-item" data-view="reporthub" data-phone-more>📚 보고서들</div>
         <div class="menu-item" data-view="homepost" data-phone-more>🌐 홈페이지 글</div><!-- [2026-12-23] netax.kr/글 쓰기·올리기(manage/homepost.html) -->
+        <div class="menu-item" data-view="shortcuts" data-phone-more>🔗 바로가기</div><!-- [2026-12-24] 바깥 사이트 모음(manage/shortcuts.html) -->
         <div class="menu-item" data-view="taxgap" data-phone-more>🧾 건전세정</div><!-- [2026.11.12] 요청 R2611040743 — 세무행정 사각지대 사례 모음(manage/taxgap.html) -->
         <div class="menu-item" data-view="manual" data-phone-more>❓ 매뉴얼</div>
 
@@ -5656,6 +5780,7 @@ function nxMdOpenWindow(title, src, opts){
       <div class="view" id="view-dashboard">
   <div class="view-head"><h2>오늘</h2></div>
   <div class="view-body">
+    <div id="dashSc"></div><!-- [2026-12-24] 바로가기 — 자주 여시는 것만(shortcuts.html scDrawDash_) -->
     <!-- [2026.10.22] 오늘 할 일 한 줄(기기 3종 2차) — 휴대폰 창구·현황판과 같은 목록(todo_list)의 건수만. 목록 자체는 아래 각 카드에 있으므로
          여기서는 되풀이하지 않고(시각적 중복 금지) 누르면 그 카드로 간다. 넥스가 묻는 질문만 다른 카드에 없어 펼쳐 보인다. -->
     <div class="card dash-cover" id="dashTodayCard" style="padding:10px 14px;">
@@ -5881,6 +6006,7 @@ function nxMdOpenWindow(title, src, opts){
     dashCommP_ = callGas('comm_status', {});
     dashCommP_.then(function(){ dashCommP_ = null; }, function(){ dashCommP_ = null; });
     loadDashToday_();
+    if (typeof nxScLoad_ === 'function') nxScLoad_().then(scDrawAll_, function(){}); // [2026-12-24] 바로가기 한 줄 — 못 받아도 「오늘」은 그대로
     loadDashDeadlines();
     loadDashBk_();
     loadDashBookings();
@@ -62667,6 +62793,187 @@ function rwAiApplyEdit_(id, content){
   }
 </script>
 
+      <!-- [2026-12-24] 🔗 바로가기 — 늘 쓰시는 바깥 사이트를 한 곳에서 새 탭으로 연다(세무사님 "자 그러면 넥스로 옮기는 것으로 하고" → "권커푸배")
+     목록은 서버 Shortcuts.js(드라이브 _바로가기.json). 같은 목록을 「오늘」 맨 위 한 줄(dashSc)과 넥스 대화창 「홈택스 열어」(aichat.html)가 함께 쓴다. -->
+<style>
+  .sc-bar{ display:flex; gap:6px; align-items:center; flex-wrap:wrap; padding:10px 14px 0; }
+  .sc-bar input{ flex:1 1 180px; max-width:320px; min-width:0; font:inherit; font-size:13px; padding:6px 10px; border:1px solid var(--line); border-radius:6px; background:var(--panel); color:inherit; }
+  .sc-groups{ columns:3 300px; column-gap:12px; padding:10px 14px 90px; }
+  .sc-group{ break-inside:avoid; margin:0 0 12px; border:1px solid var(--line); border-radius:8px; background:var(--panel); padding:8px 8px 6px; }
+  .sc-group h3{ margin:0 4px 4px; font-size:13px; color:var(--sub); font-weight:600; }
+  .sc-links{ display:grid; grid-template-columns:repeat(auto-fill, minmax(128px, 1fr)); gap:2px; }
+  .sc-group.edit .sc-links{ grid-template-columns:1fr; }
+  .sc-row{ display:flex; align-items:center; gap:4px; min-width:0; }
+  .sc-link{ flex:1 1 auto; min-width:0; display:block; padding:7px 8px; border-radius:6px; font-size:13.5px; color:inherit; text-decoration:none; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .sc-link:hover, .sc-link:focus-visible{ background:rgba(31,111,235,0.10); }
+  .sc-row .ghost-btn{ flex:0 0 auto; }
+  .sc-row .ghost-btn.on{ background:#b08a2a; border-color:#b08a2a; color:#fff; font-weight:700; }
+  .sc-form{ margin:10px 14px 0; padding:10px; border:1px solid var(--line); border-radius:8px; background:var(--panel); display:flex; gap:8px; flex-wrap:wrap; align-items:flex-end; }
+  .sc-form label{ display:flex; flex-direction:column; gap:3px; font-size:12px; color:var(--sub); flex:1 1 170px; min-width:0; }
+  .sc-form input, .sc-form select{ font:inherit; font-size:13px; padding:6px 8px; border:1px solid var(--line); border-radius:6px; background:var(--panel); color:inherit; width:100%; box-sizing:border-box; }
+  .sc-form[hidden]{ display:none; }
+  .sc-old summary{ cursor:pointer; font-size:13px; color:var(--sub); padding:2px 4px; }
+  #dashSc{ column-span:all; display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:0 0 10px; }
+  #dashSc:empty{ display:none; }
+  #dashSc a{ font-size:13px; padding:5px 11px; border:1px solid var(--line); border-radius:999px; background:var(--panel); color:inherit; text-decoration:none; white-space:nowrap; }
+  #dashSc a:hover{ border-color:#b08a2a; }
+  #dashSc button{ font-size:12px; }
+</style>
+<div class="view" id="view-shortcuts">
+  <div class="view-head"><h2>바로가기</h2></div>
+  <div class="sc-bar">
+    <input type="search" id="scFind" placeholder="찾기 — Enter로 바로 열기" aria-label="바로가기 찾기" autocomplete="off">
+    <button type="button" class="save-btn sm" id="scAddBtn">추가</button>
+    <button type="button" class="ghost-btn sm" id="scEditBtn">고치기</button>
+  </div>
+  <form class="sc-form" id="scForm" hidden>
+    <label>이름<input type="text" id="scName" maxlength="60" autocomplete="off"></label>
+    <label style="flex-basis:260px;">주소<input type="text" id="scUrl" inputmode="url" placeholder="https://" autocomplete="off"></label>
+    <label>묶음<select id="scGroup"></select></label>
+    <button type="submit" class="save-btn sm" id="scSaveBtn">저장</button>
+    <button type="button" class="ghost-btn sm" id="scCancelBtn">닫기</button>
+  </form>
+  <div class="sc-groups" id="scGroups"><span class="spinner">불러오는 중…</span></div>
+</div>
+<script>
+  // 서버는 로그인 뒤에만 — initShortcuts는 showView, nxScLoad_는 initDashboard·대화창 말씀에서만 불린다
+  var SC_ = { d: null, edit: false, cur: '', bound: false, oldOpen: false };
+  function scNorm_(s){ return String(s || '').replace(/[\s·.()\[\]:]/g, '').toLowerCase(); }
+  function scSafe_(u){ return /^https?:\/\//i.test(String(u || '')) ? String(u) : ''; }
+  function scLive_(){ return SC_.d ? SC_.d.items.filter(function(x){ return !x.off; }) : []; }
+  function scTake_(r){ if (r && r.success !== false && Array.isArray(r.items)){ var use = r.use || (SC_.d && SC_.d.use) || {}; SC_.d = r; SC_.d.use = use; return true; } return false; }
+  window.nxScLoad_ = function(){
+    return nxSwr_('sc_list', {}, function(r){ if (scTake_(r)) scDrawAll_(); }).then(function(r){
+      if (!scTake_(r)) throw new Error((r && (r.message || r.error)) || '바로가기 목록을 받지 못했습니다.');
+      scFlush_(); return SC_.d;
+    });
+  };
+  window.nxScWarm_ = function(){
+    var tok = null; try { tok = sessionStorage.getItem('nxManageSessionToken'); } catch (e) {}
+    if (!tok || SC_.d || SC_.warm) return; SC_.warm = true;
+    nxScLoad_().then(scDrawAll_, function(){ SC_.warm = false; });
+  };
+  function scDrawAll_(){ scDrawDash_(); if (SC_.bound) scDraw_(); }
+
+  // 누른 횟수 — 이 기기에 모았다가 날이 바뀐 뒤 목록을 받을 때 한 번에 보낸다(번호와 횟수만, 이름·주소 없음)
+  function scCount_(id){
+    try { var c = JSON.parse(localStorage.getItem('nxScCount') || 'null') || { day: nxScDay_(), n: {} }; c.n[id] = (c.n[id] || 0) + 1; localStorage.setItem('nxScCount', JSON.stringify(c)); } catch (e) {}
+  }
+  function nxScDay_(){ return new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10); }
+  function scFlush_(){
+    var c = null; try { c = JSON.parse(localStorage.getItem('nxScCount') || 'null'); } catch (e) {}
+    if (!c || !c.n || c.day === nxScDay_()) return;
+    try { localStorage.removeItem('nxScCount'); } catch (e) { return; }
+    callGas('sc_use', { counts: c.n, _bg: true }).catch(function(){});
+  }
+  // 여는 길 한 곳 — 막히면 false(대화창은 단추를 내민다)
+  window.nxScOpen_ = function(x){
+    var u = x && scSafe_(x.url); if (!u) return false;
+    var w = null; try { w = window.open(u, '_blank'); } catch (e) {}
+    if (!w) return false;
+    try { w.opener = null; } catch (e) {}
+    scCount_(x.id); return true;
+  };
+  // 말씀에서 찾기 — 「홈택스 열어」. exact면 이름이 꼭 같을 때만(괄호 앞·괄호 안 이름도), 아니면 이름에 든 것까지
+  window.nxScFind_ = function(text, exact){
+    var q = String(text || '').replace(/^\s*넥스\s*(야|아)?[\s,.]*/, '').replace(/(을|를)?\s*(사이트|홈페이지로|화면|페이지|창)?\s*(을|를|좀|도)?\s*(열어|열기|보여|띄워|켜|들어가)\s*(줘|주라|주세요|줄래|라|봐|봐라|자)?\s*[.!~]*\s*$/, '');
+    q = scNorm_(q); if (q.length < 2) return [];
+    var live = scLive_(), hit = live.filter(function(x){
+      return scNorm_(x.name) === q || String(x.name).split(/[()]/).some(function(p){ return scNorm_(p) === q; });
+    });
+    if (hit.length || exact) return hit;
+    return live.filter(function(x){ return scNorm_(x.name).indexOf(q) !== -1; });
+  };
+
+  function scDrawDash_(){
+    var el = document.getElementById('dashSc'); if (!el || !SC_.d) return;
+    var by = {}; scLive_().forEach(function(x){ by[x.id] = x; });
+    var list = SC_.d.today.map(function(id){ return by[id]; }).filter(Boolean);
+    el.innerHTML = list.length ? list.map(scA_).join('') + '<button type="button" class="ghost-btn sm" id="dashScAll">모두 보기</button>' : '';
+  }
+  function scA_(x){ return '<a class="sc-link-a" href="' + escapeHtml(scSafe_(x.url)) + '" target="_blank" rel="noopener noreferrer" data-sc="' + escapeHtml(x.id) + '" title="' + escapeHtml(x.name) + '">' + escapeHtml(x.name) + '</a>'; }
+  document.addEventListener('click', function(ev){
+    var a = ev.target.closest && ev.target.closest('a[data-sc]'); if (a){ scCount_(a.getAttribute('data-sc')); return; }
+    if (ev.target.id === 'dashScAll') showView('shortcuts');
+  });
+
+  function initShortcuts(){
+    if (!SC_.bound){
+      SC_.bound = true;
+      var find = document.getElementById('scFind');
+      find.addEventListener('input', scDraw_);
+      find.addEventListener('keydown', function(ev){ if (ev.key === 'Enter' && !ev.isComposing){ var a = document.querySelector('#scGroups a[data-sc]'); if (find.value.trim() && a) a.click(); } });
+      document.getElementById('scAddBtn').addEventListener('click', function(){ scForm_(null); });
+      document.getElementById('scEditBtn').addEventListener('click', function(){ SC_.edit = !SC_.edit; if (!SC_.edit) scFormClose_(); scDraw_(); });
+      document.getElementById('scCancelBtn').addEventListener('click', scFormClose_);
+      document.getElementById('scForm').addEventListener('submit', function(ev){ ev.preventDefault(); scSubmit_(); });
+      document.getElementById('scGroups').addEventListener('click', scAct_);
+      document.getElementById('scGroups').addEventListener('toggle', function(ev){ if (ev.target.id === 'scOld' && !find.value.trim()) SC_.oldOpen = ev.target.open; }, true);
+    }
+    if (SC_.d) scDraw_();
+    nxScLoad_().then(scDrawAll_, function(e){ if (!SC_.d) document.getElementById('scGroups').textContent = '바로가기를 불러오지 못했습니다 — ' + (e.message || e); });
+  }
+  function scDraw_(){
+    var box = document.getElementById('scGroups'); if (!box || !SC_.d) return;
+    var q = scNorm_(document.getElementById('scFind').value), ed = SC_.edit, d = SC_.d;
+    document.getElementById('scEditBtn').textContent = ed ? '고치기 끝' : '고치기';
+    var ok = function(x){ return !q || scNorm_(x.name).indexOf(q) !== -1 || scNorm_(x.url).indexOf(q) !== -1; };
+    var btn = function(x, act, label, title, on){ return '<button type="button" class="ghost-btn sm' + (on ? ' on' : '') + '" data-act="' + act + '" data-id="' + escapeHtml(x.id) + '" title="' + title + '" aria-label="' + escapeHtml(x.name) + ' ' + title + '">' + label + '</button>'; };
+    var html = d.groups.map(function(g){
+      var list = scLive_().filter(function(x){ return x.group === g && ok(x); });
+      if (!list.length) return '';
+      return '<section class="sc-group' + (ed ? ' edit' : '') + '"><h3>' + escapeHtml(g) + '</h3><div class="sc-links">' + list.map(function(x){
+        var on = d.today.indexOf(x.id) !== -1;
+        return '<div class="sc-row">' + scA_(x).replace('sc-link-a', 'sc-link') + (ed ? btn(x, 'up', '↑', '앞으로') + btn(x, 'today', '오늘', on ? '「오늘」에서 내리기' : '「오늘」에 올리기', on) + btn(x, 'edit', '고침', '이름·주소·묶음 고치기') + btn(x, 'off', '보관', '보관으로 내리기') : '') + '</div>';
+      }).join('') + '</div></section>';
+    }).join('');
+    var old = d.items.filter(function(x){ return x.off && ok(x); });
+    if (old.length) html += '<section class="sc-group edit"><details class="sc-old" id="scOld"' + (SC_.oldOpen || q ? ' open' : '') + '><summary>보관 ' + old.length + '개</summary><div class="sc-links">' +
+      old.map(function(x){ return '<div class="sc-row">' + scA_(x).replace('sc-link-a', 'sc-link') + btn(x, 'on', '되살리기', '되살리기') + '</div>'; }).join('') + '</div></details></section>';
+    box.innerHTML = html || (q ? '찾는 바로가기가 없습니다.' : '아직 바로가기가 없습니다 — 위 「추가」로 넣으세요.');
+  }
+  function scSend_(p, msg){
+    return callGas('sc_save', p).then(function(r){
+      if (!r || r.success === false || r.error) throw new Error((r && (r.message || r.error)) || '저장하지 못했습니다.');
+      scTake_(r); scDrawAll_(); if (msg) toast(msg); return true;
+    }).catch(function(e){ toast(e.message || String(e)); return false; });
+  }
+  function scAct_(ev){
+    var b = ev.target.closest('button[data-act]'); if (!b) return;
+    var id = b.getAttribute('data-id'), act = b.getAttribute('data-act'), x = SC_.d.items.filter(function(i){ return i.id === id; })[0]; if (!x) return;
+    if (act === 'edit') return scForm_(x);
+    b.disabled = true;
+    var done = function(){ b.disabled = false; };
+    if (act === 'off') return scSend_({ op: 'off', id: id }, '「' + x.name + '」을(를) 보관으로 내렸습니다.').then(done);
+    if (act === 'on') return scSend_({ op: 'on', id: id }, '「' + x.name + '」을(를) 되살렸습니다.').then(done);
+    if (act === 'up') return scSend_({ op: 'move', id: id, dir: -1 }).then(done);
+    if (act === 'today'){ var on = SC_.d.today.indexOf(id) === -1; return scSend_({ op: 'today', id: id, on: on }, on ? '「오늘」에 올렸습니다.' : '「오늘」에서 내렸습니다.').then(done); }
+  }
+  function scForm_(x){
+    if (!SC_.d) return;
+    SC_.cur = x ? x.id : '';
+    document.getElementById('scName').value = x ? x.name : '';
+    document.getElementById('scUrl').value = x ? x.url : '';
+    var sel = document.getElementById('scGroup');
+    sel.innerHTML = SC_.d.groups.map(function(g){ return '<option>' + escapeHtml(g) + '</option>'; }).join('') + '<option value="__new">새 묶음…</option>';
+    if (x) sel.value = x.group;
+    if (!SC_.d.groups.length) sel.value = '__new';
+    document.getElementById('scForm').hidden = false;
+    document.getElementById('scForm').scrollIntoView({ block: 'nearest' });
+    document.getElementById('scName').focus();
+  }
+  function scFormClose_(){ document.getElementById('scForm').hidden = true; SC_.cur = ''; }
+  function scSubmit_(){
+    var g = document.getElementById('scGroup').value, btn = document.getElementById('scSaveBtn');
+    (g === '__new' ? nxPrompt_('새 묶음 이름을 적어 주세요.', '', '새 묶음') : Promise.resolve(g)).then(function(group){
+      if (!group) return;
+      btn.disabled = true;
+      return scSend_({ op: SC_.cur ? 'edit' : 'add', id: SC_.cur, name: document.getElementById('scName').value, url: document.getElementById('scUrl').value, group: group }, '저장했습니다.')
+        .then(function(ok){ btn.disabled = false; if (ok) scFormClose_(); });
+    });
+  }
+</script>
+
       <!-- [2026-12-23 차례 8] 홈페이지 글 — 넥스에서 써서 netax.kr에 올림(서버 HomePost.js). 세무사님 원문(12-23): 「넥스시스템에서 홈페이지안에 작성하는 것으로 계획서에 반영하자」
      왼쪽 글 목록 · 오른쪽 한 편(쓰기 / 미리 보기 / 바깥에 올리기). 글 한 편 = 드라이브 콘텐츠/홈페이지 글/ md 한 장. 미리 보기·검문은 서버와 같은 코드 한 벌(HomePage.js). -->
 <style>
@@ -71708,7 +72015,7 @@ function bizAdjCalc(i) {
       <!-- [2026.11.20] 💰 금융거래(1단계 결과 보기) — 세무사님 11-20 「권장대로 하자」(docs/_기록/금융거래_10년검토_계획서_20261120.html)
      세무사님 원문: "1단계로 의뢰인으로 부터 받은 다양한 금융기관의 거래내역을 하나의 파일로 합치는 것" / "일단 1단계만 하자"
      세무사님 11-20 "1단계 금융거래내역을 분석할 수 있는 준비상태로 만드는 것은 그냥 자동으로 gas가 하는 것이지 따로 명령하는 것이 아니다" → "맞다 고쳐라"
-     합치기는 job 서버 1분 틱이 저절로 한다(진행 중 상속 사건 폴더가 바뀌면 바로, 30분마다 전부 — gs-backend/FinProxy.js). 이 창은 명령 없이
+     합치기는 job 서버가 밤에 한 번 저절로 한다(진행 중 상속 사건 전부, 0시부터 — gs-backend/FinProxy.js, 세무사님 12-24 「밤작업 한번으로 하되, 급할때 즉시」). 급하면 「지금 다시 셈」. 이 창은 명령 없이
      합친 결과(시트·계좌·확인할 것)·파일마다 다룬 것을 보여 주고, 세무사님만 정할 수 있는 것(사건 암호·처음 보는 서식의 칸 짝)을 받는다 —
      정하면 금융거래 서버가 그 사건을 바로 다시 합친다. 넥스 도구 bank_merge도 같은 결과를 읽는다. -->
 <style>
@@ -71743,7 +72050,7 @@ function bizAdjCalc(i) {
     <div class="fm-tabs"><button type="button" class="on" data-fm-tab="merge">합친 결과</button><button type="button" data-fm-tab="fmt">은행 서식표</button></div>
     <div id="fmMerge">
       <!-- [2026.11.26] 첫 줄 끝 「지금 다시 셈」 — 세무사님 「그렇게 만들고 커푸배하라」(이 사건 하나만 곧바로, GAS만 0원) -->
-      <div class="fm-row fm-sub" style="align-items:center;gap:8px"><span id="fmCaseLine" style="flex:1"></span><button type="button" class="ghost-btn sm" id="fmNow" title="30분마다 저절로 셈하는 것을 기다리지 않고 이 사건 하나만 지금 다시 합치고 다시 셈합니다(넥스를 쓰지 않아 0원)">지금 다시 셈</button></div>
+      <div class="fm-row fm-sub" style="align-items:center;gap:8px"><span id="fmCaseLine" style="flex:1"></span><button type="button" class="ghost-btn sm" id="fmNow" title="밤에 한 번 저절로 셈하는 것을 기다리지 않고 이 사건 하나만 지금 다시 합치고 다시 셈합니다(넥스를 쓰지 않아 0원)">지금 다시 셈</button></div>
       <!-- [2026.11.26] 세무사님이 하실 일 한 줄 — 창을 열자마자 보이게(세무사님 「아주 꽁꽁 숨겨놨구나」 → 「고치고 커푸배」). 정하실 것·넥스로 채우기·처음 보는 서식 -->
       <div class="fm-row" id="fmTodo" hidden style="align-items:center;gap:8px;flex-wrap:wrap"></div>
       <div class="fm-row">
@@ -71811,6 +72118,7 @@ function bizAdjCalc(i) {
     $('fmMerge').hidden = t !== 'merge'; $('fmFmt').hidden = t !== 'fmt';
     if (t === 'fmt') fmLoadFormats();
   }
+  function fmQueueNow(){ try { callGas('fin_now', { caseId: FM.caseId }).catch(function(){}); } catch (e) {} } // 못 올려도 창의 셈은 그대로 간다
   function fmLoadFiles(){
     var tb = $('fmFiles').querySelector('tbody'); tb.innerHTML = '<tr><td colspan="3" class="fm-sub">사건 폴더 파일을 읽는 중…</td></tr>';
     $('fmResult').innerHTML = '<div class="fm-sub">합친 결과를 읽는 중…</div>'; $('fmTodo').hidden = true; // 다른 사건의 「하실 일」이 남지 않게
@@ -71818,11 +72126,12 @@ function bizAdjCalc(i) {
       FM.files = r.파일 || [];
       var L = r.지난결과;
       $('fmCaseLine').innerHTML = '폴더 「' + esc(r.사건 && r.사건.폴더) + '」 · 파일 ' + FM.files.length + '개 · '
-        + (r.최신 ? '<span class="fm-ok">최신</span>' + (L ? ' — ' + esc(L.at) + ' ' + esc(L.by === '자동' ? '저절로 합침' : '합침') : '') : '<span class="fm-warn">폴더·서식표·암호가 바뀌어 곧 저절로 다시 합칩니다(1분 안팎)</span>');
+        + (r.최신 ? '<span class="fm-ok">최신</span>' + (L ? ' — ' + esc(L.at) + ' ' + esc(L.by === '자동' ? '저절로 합침' : '합침') : '') : '<span class="fm-warn">바뀐 것이 아직 안 들어감 — 오늘 밤 0시에 저절로, 급하면 「지금 다시 셈」</span>');
+      $('fmNow').className = (r.최신 ? 'ghost-btn' : 'save-btn') + ' sm'; // 안 들어간 것이 있을 때만 눈에 띄게
       $('fmPwState').textContent = r.암호있음 ? '적어 둔 암호 있음' : '';
       fmDrawFiles();
       if (L) fmShow({ 시트: { url: L.url, name: L.name }, 계좌: L.계좌, 거래줄: L.rows, 겹친줄: L.겹친줄, 확인: L.확인, 확인수: L.확인수, 새서식: L.새서식, 검토: r.검토 });
-      else $('fmResult').innerHTML = '<div class="fm-sub">' + (r.최신 ? '이 사건 폴더에서 은행 거래내역 원시파일을 찾지 못했습니다(엑셀·PDF·사진·압축을 사건 폴더에 넣으면 저절로 합칩니다).' : '아직 합치지 않았습니다 — 곧 저절로 합칩니다.') + '</div>';
+      else $('fmResult').innerHTML = '<div class="fm-sub">' + (r.최신 ? '이 사건 폴더에서 은행 거래내역 원시파일을 찾지 못했습니다(엑셀·PDF·사진·압축을 사건 폴더에 넣고 「지금 다시 셈」을 누르거나 두시면 밤에 합칩니다).' : '아직 합치지 않았습니다 — 오늘 밤 0시에 저절로 합칩니다(급하면 위 「지금 다시 셈」).') + '</div>';
     }, function(err){ tb.innerHTML = '<tr><td colspan="3" class="fm-warn">' + esc(err.message) + '</td></tr>'; $('fmResult').innerHTML = ''; });
   }
   function fmDrawFiles(){
@@ -71862,7 +72171,7 @@ function bizAdjCalc(i) {
   }
   // [2026.11.24] 2단계 — 사전증여·추정상속 선제 검토 요약(docs/_기록/금융거래_2단계_분석_계획서_20261124.html). 판단·소명은 시트의 ✎ 칸에서(이 창은 보기만)
   function fmReview(v){
-    if (!v) return '<div class="fm-row fm-sub" style="margin-top:8px">2단계(사전증여·추정상속 검토)는 30분 안에 저절로 셈합니다(급하면 위 「지금 다시 셈」).</div>';
+    if (!v) return '<div class="fm-row fm-sub" style="margin-top:8px">2단계(사전증여·추정상속 검토)는 밤에 한 번 저절로 셈합니다(급하면 위 「지금 다시 셈」).</div>';
     var z = v.짚을곳 || {}, h = '<div style="margin-top:10px;border-top:1px solid var(--line,#ddd);padding-top:8px"><div class="fm-row"><b>2단계 — 과세관청이 볼 것을 먼저 추림</b> <span class="fm-sub">' + esc(v.at || '') + ' · 상속개시일 ' + esc(v.상속개시일 || '없음 — 시트 「사건 기준」 탭에 적어 주세요') + '</span></div>';
     // [2026.11.26] 조사 사건 — 조사청이 묻는 곳(F)·신고와 다른 곳(E)을 앞에(시트 「조사청 제출용」·「신고와 맞대기」 탭)
     if (z.F || z.E || v.조사청) h += '<div class="fm-row fm-sub"><b>조사 사건</b> — F 조사청이 묻는 곳 ' + won(z.F) + ' · E 신고와 다른 곳 ' + won(z.E) + (v.조사청 ? ' · 조사관 지정 거래 ' + won(v.조사청.지정거래) + '줄 중 거래에서 찾음 ' + won(v.조사청.찾음) + '줄(시트 「조사청 제출용」 탭)' : '') + ((v.신고맞대기 || []).length ? ' · 신고와 맞대기 ' + won(v.신고맞대기.length) + '줄(시트 「신고와 맞대기」 탭)' : '') + '</div>';
@@ -71875,7 +72184,7 @@ function bizAdjCalc(i) {
     if (v.보고서 && v.보고서.url) h += '<div class="fm-row fm-sub">보고서 — <a href="' + esc(v.보고서.url) + '" target="_blank" rel="noopener">' + esc(v.보고서.name) + '</a> (GAS 칸은 저절로 · 의견은 그 아래에)</div>';
     if ((v.큰것 || []).length) h += '<div class="fm-sub" style="margin:4px 0">짚을 곳 큰 것부터(전부는 시트 「짚을 곳」 탭):<ol style="margin:2px 0 0 18px;padding:0">' + v.큰것.slice(0, 8).map(function(x){ return '<li>' + esc(x) + '</li>'; }).join('') + '</ol></div>';
     // [2026.11.26] 여쭐 것(정하실 것 수·넥스로 채우기)은 창 맨 위 「하실 일」 줄로 옮김(fmTodoDraw)
-    return h +'<div class="fm-row fm-sub">칸 하나에 셋이 적습니다 — 파랑 「GAS · 」 = GAS 답, 보라 「넥스 · 」 = 넥스 답, 검정 = 세무사님(확정). 답이 맞으면 「여쭐 것」 탭 「확정」 네모, 틀리면 그 칸에 고쳐 적으시면 1~2분 안에 다시 셈합니다(다시 합쳐도 지워지지 않음).</div></div>';
+    return h +'<div class="fm-row fm-sub">칸 하나에 셋이 적습니다 — 파랑 「GAS · 」 = GAS 답, 보라 「넥스 · 」 = 넥스 답, 검정 = 세무사님(확정). 답이 맞으면 「여쭐 것」 탭 「확정」 네모, 틀리면 그 칸에 고쳐 적으세요. 밤에 다시 셈하고, 바로 보시려면 위 「지금 다시 셈」(다시 합쳐도 지워지지 않음).</div></div>';
   }
   // 처음 보는 서식 — 짐작한 짝을 보여 드리고 한 번 정해 받아 서식표에 더한다(다음 사건부터 묻지 않음)
   function fmDrawNewFormats(){
@@ -71924,12 +72233,14 @@ function bizAdjCalc(i) {
       if (FM.busy || !FM.caseId) return;
       t.disabled = true; fmBusy(true, '이 사건을 지금 다시 합치고 다시 셈하는 중…(GAS만, 0원)');
       var round = 0, end = function(msg, kind){ t.disabled = false; fmBusy(false); if (msg) fmToast(msg, kind || 'success'); fmLoadFiles(); };
+      // [2026-12-24] 급한 줄에도 올려 둔다 — 창을 닫아도 1분 틱이 끝까지 이어 돌리고, 사건 개요 「지금 할 일」의 정하실 것 수도 새로 적는다
+      fmQueueNow();
       var go = function(){
         round++;
         fmCall('fin_merge_now', { caseId: FM.caseId }, 300000).then(function(r){
           r = r || {};
           if (r.more && round < 8) { fmBusy(true, r.busy ? '저절로 셈하는 중이라 끝나기를 기다리는 중…' : '파일 읽는 중 ' + won(r.읽음) + '/' + won(r.전체) + ' — 이어서 셈합니다'); setTimeout(go, r.busy ? 20000 : 500); return; }
-          if (r.more) { end('아직 다 읽지 못했습니다 — 저절로 이어서 셈합니다', 'warning'); return; }
+          if (r.more) { end('아직 다 읽지 못했습니다 — 창을 닫으셔도 뒤에서 이어서 셈합니다', 'warning'); return; }
           var rv = r.검토 || {};
           if (rv.error) { end('합치기는 끝났으나 ' + rv.error, 'error'); return; }
           end(r.empty ? '은행 거래내역 원시파일이 없습니다' : (r.nochange && (rv.nochange || rv.wrote === false) ?'다시 셈했습니다 — 바뀐 것 없음(최신)' : '다시 셈했습니다 — 시트·보고서를 새로 썼습니다'));
@@ -72290,14 +72601,16 @@ function bizAdjCalc(i) {
       <div id="stFpState" style="font-size:13px; margin-bottom:8px;"></div>
       <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
         <button type="button" class="ghost-btn" id="stFpToggle"></button>
+        <button type="button" class="ghost-btn" id="stLogoutHere">이 PC만 로그아웃</button>
         <button type="button" class="ghost-btn" id="stRevokeAll" style="background:#b3261e; border-color:#b3261e; color:#fff;">전체 로그아웃</button>
       </div>
-      <div class="nx-help">휴대폰을 잃어버렸을 때 — 모든 기기(이 기기 포함)의 로그인과 지문 로그인을 끊습니다. 다시 쓰려면 비밀번호로 들어오세요.</div>
+      <div class="nx-help"><b>이 PC만 로그아웃</b> — 남의 PC에서 넥스를 쓴 뒤. 이 브라우저에 남은 고객·사건 사본까지 지웁니다. 다른 기기는 그대로입니다.<br><b>전체 로그아웃</b> — 휴대폰을 잃어버렸을 때. 모든 기기(이 기기 포함)의 로그인과 지문 로그인을 끊습니다. 다시 쓰려면 비밀번호로 들어오세요.</div>
     </div>
     <script>
     (function(){
       function paint(){
         var on = typeof nxFp_ !== 'undefined' && nxFp_.ready();
+        if (window.nxPub_ && nxPub_.on){ document.getElementById('stFpState').textContent = '공용 PC로 들어옴 — 이 PC에 아무것도 남기지 않습니다. 창을 닫으면 로그아웃됩니다.'; document.getElementById('stFpToggle').hidden = true; return; }
         document.getElementById('stFpState').textContent = on ? '이 기기: 지문 로그인 켜짐' : '이 기기: 지문 로그인 꺼짐';
         document.getElementById('stFpToggle').textContent = on ? '이 기기 지문 로그인 끄기' : '지문 로그인 켜기';
       }
@@ -72307,6 +72620,15 @@ function bizAdjCalc(i) {
           if (!ok){ toast('이 기기는 지문 로그인을 지원하지 않습니다.'); return; }
           nxFp_.enable().then(function(){ paint(); toast('지문 로그인을 켰습니다.'); }, function(e){ toast('지문 로그인을 켜지 못했습니다: ' + nxErrText_(e)); });
         });
+      });
+      document.getElementById('stLogoutHere').addEventListener('click', function(){
+        if (!window.nxPub_) return;
+        var left = 0; try { left = nxOutboxRead_().length; } catch (e) {}
+        var rec = typeof nxCm_ !== 'undefined' && (nxCm_.st === 'rec' || nxCm_.st === 'paused');
+        if (rec){ toast('상담 녹음 중입니다. 녹음을 마친 뒤 로그아웃하세요.'); return; }
+        nxConfirm_('이 PC에서 로그아웃할까요?\n\n' + (left ? '⚠ 아직 서버에 못 보낸 저장이 ' + left + '건 있습니다. 로그아웃하면 사라집니다.\n' : '') +
+          '이 브라우저에 남은 고객·사건 사본, 지문 로그인, 등록한 서명, 드라이브에 저장하지 않은 보고서·메모 글, 올리지 않은 녹음이 지워집니다. 드라이브와 서버의 자료는 그대로입니다.\n\n넥스를 연 다른 창이 있으면 함께 닫아 주세요.')
+          .then(function(yes){ if (yes) nxPub_.wipe(); });
       });
       document.getElementById('stRevokeAll').addEventListener('click', function(){
         if (!nxConfirmGate_('stLogoutAll', '모든 기기(이 기기 포함)에서 로그아웃할까요?\n지문 로그인도 모두 꺼지고, 다시 비밀번호로 들어와야 합니다.')) return;
@@ -72542,6 +72864,8 @@ function bizAdjCalc(i) {
       <h3>어젯밤 점검</h3>
       <div class="nx-help">매일 새벽 저절로 도는 점검의 결과입니다 — 운영 버전·혼자 도는 점검, 규칙·AI 지침 점검, 지침·템플릿 정비 판정·제안. 손댈 것이 있는 묶음만 펼쳐져 있고, 나머지는 제목을 눌러 펼칩니다.</div>
       <div class="sa-audit" id="saAuditBox"><div class="settings-tool-desc">점검 결과 불러오는 중…</div></div>
+      <!-- [2026.12.24] 무료 제미니가 밤에 지침을 법령 원문·계산기와 맞대 본 의견(FreeAi.js) -->
+      <div class="sa-audit" id="saFreeBox"></div>
       <div id="stKnhSlot"></div>
       <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;"><button type="button" class="ghost-btn" id="stBtnSysAudit" title="업무관리자·지침 파일 전체를 유료 AI(Sonnet)가 점검합니다 — 매일 새벽 규칙 점검(0원)·무료 AI 점검(바뀐 날만) 결과는 위 점검 결과에">유료 AI 점검</button></div>
       <div class="st-out-slot"></div>
@@ -73679,7 +74003,7 @@ function bizAdjCalc(i) {
           + T.map(function(t){ return '<td>' + v('open_' + t[0]) + '</td>'; }).join('') + K.map(function(k, i){ return '<td' + (i ? '' : ' class="gl"') + '>' + v(k[0]) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>';
     }
     // [2026-12-23 넥스 GAS 도구 전수조사 ⑥] 도구 쓰임 — 서버 ai_reply_stats의 tools(지난 7일 넥스 일감이 부른 도구)
-    var ST_TOOL_WORD_ = { screen_action: '화면 일 대행', wehago: '위하고', hometax: '홈택스', wetax: '위택스', tool_search_tool_bm25: '도구 찾기', case_ledger: '사건 장부', calc_scenario: '경우(안) 계산', office_form: '관청·의뢰인 서식', lookup_nts_ruling: '예규 원문', browse_tax_calculators: '계산기 분야 열기' };
+    var ST_TOOL_WORD_ = { screen_action: '화면 일 대행', wehago: '위하고', hometax: '홈택스', wetax: '위택스', tool_search_tool_bm25: '도구 찾기', case_ledger: '사건 장부', calc_scenario: '경우(안) 계산', office_form: '관청·의뢰인 서식', lookup_nts_ruling: '예규 원문', gemini_ask: '제미나이 의견', browse_tax_calculators: '계산기 분야 열기' };
     function stToolUse_(t){
       if (!t) return '';
       if (t.error) return '<div style="font-size:12.5px; margin-top:6px; color:#b00;">도구 쓰임을 세지 못했습니다: ' + escapeHtml(t.error) + '</div>';
@@ -74246,6 +74570,7 @@ function bizAdjCalc(i) {
       saState_.loadedAt = Date.now();
       saRender_(res);
       saAuditLoad_();
+      saFreeLoad_();
       saKeyLoad_();
     }).catch(function(err){
       saState_.loading = false;
@@ -74355,6 +74680,26 @@ function bizAdjCalc(i) {
       saAudit_.data = res;
       saAuditSet_(saAuditHtml_(res));
     }).catch(function(err){ saAuditSet_('<details class="kh-sec" open><summary class="nx-l3">규칙·AI 점검 — ⚠ 결과를 못 불러옴</summary><div class="sa-warn">점검 결과를 불러오지 못했습니다: ' + saEsc_(err && err.message || String(err)) + '</div>' + saAuditBtns_(null) + '</details>'); });
+  }
+  // [2026-12-24] 무료 제미니 밤일 — 지침↔법령 원문, 지침·가상사건↔계산기를 밤마다 맞대 본 의견(보기만, 고치지 않음)
+  function saFreeLoad_(){
+    var b = document.getElementById('saFreeBox'); if (!b) return;
+    nxCacheFirstOnce_('free_night_result', {}).then(function(r){
+      b.innerHTML = r && !r.error ? saFreeHtml_(r) : '<details class="kh-sec"><summary class="nx-l3">무료 제미니 밤일 — ⚠ 결과를 못 불러옴</summary><div class="sa-warn">' + saEsc_(r && r.error || '응답 없음') + '</div></details>';
+    }).catch(function(err){ b.innerHTML = '<details class="kh-sec"><summary class="nx-l3">무료 제미니 밤일 — ⚠ 결과를 못 불러옴</summary><div class="sa-warn">' + saEsc_(nxErrText_(err)) + '</div></details>'; });
+  }
+  function saFreeHtml_(r){
+    var L = r.찾은것 || [], G = r.기록 || [], d = r.오늘 || {};
+    var sum = L.length ? '맞대 볼 것 ' + L.length + '건' : (G.length ? '맞대 볼 것 없음' : '아직 돈 적 없음');
+    var h = '<details class="kh-sec"><summary class="nx-l3"><span>무료 제미니 밤일 — ' + saEsc_(sum) + '</span></summary>'
+      + '<div class="nx-help">' + saEsc_(r.알림 || '') + ' 고객 자료는 보내지 않습니다. 하룻밤 ' + saEsc_(r.하룻밤몫) + '번까지, 지금까지 본 지침 ' + saEsc_(r.본지침) + '개' + (d.stop ? ' · ' + saEsc_(d.stop) : '') + '.</div>';
+    L.forEach(function(x){
+      h += '<details class="sa-fdet"><summary>' + saEsc_(x.종류) + ' · ' + saEsc_(x.대상) + (x.조문 ? ' · ' + saEsc_(x.조문) : '') + '</summary><div class="nx-in">'
+        + [['지침 글', x.문장], ['법령 원문', x.원문], ['다른 점', x.다른점], ['계산기와 차이', x.차이], ['넣은 값', x.입력], ['제미니 풀이', x.풀이]]
+          .filter(function(p){ return p[1]; }).map(function(p){ return '<div><b>' + p[0] + '</b> ' + saEsc_(p[1]) + '</div>'; }).join('') + '</div></details>';
+    });
+    if (G.length) h += '<details class="sa-fdet"><summary>실행 기록 ' + G.length + '줄</summary><div class="nx-in">' + G.map(function(g){ return '<div>' + saEsc_(g.at) + ' · ' + saEsc_(g.일) + ' · ' + saEsc_(g.대상) + ' — ' + saEsc_(g.결과) + '</div>'; }).join('') + '</div></details>';
+    return h + '</details>';
   }
   function saAuditBtns_(r){
     var law = r && r.ai && r.ai.items ? r.ai.items.filter(function(x){ return x.세법판단필요; }).length : 0;
@@ -74929,6 +75274,7 @@ function bizAdjCalc(i) {
         <li><a href="#help-finmerge">💰 금융거래(상속)</a></li>
         <li><a href="#help-reporthub">보고서들</a></li>
         <li><a href="#help-homepost">홈페이지 글</a></li>
+        <li><a href="#help-shortcuts">바로가기</a></li>
         <li><a href="#help-taxgap">건전세정</a></li>
         <li><a href="#help-bookkeep">기장대행(진행판·거래처·급여·4대보험)</a></li>
         <li><a href="#help-bizcalc">부가세·종합소득세·법인세·종부세 계산</a></li>
@@ -75230,7 +75576,7 @@ function bizAdjCalc(i) {
 
     <section class="card" id="help-finmerge">
       <h3>💰 금융거래(상속 사건)</h3>
-      <p>상속 사건 머리줄의 <b>💰 금융거래</b>를 누르면 열립니다. 사건 폴더에 넣은 은행 거래내역(엑셀·PDF·사진·암호 파일)을 GAS가 30분마다 저절로 한 구글 시트로 합치고, 사전증여·추정상속재산 검토까지 셈해 둡니다. 따로 명령하지 않아도 됩니다.</p>
+      <p>상속 사건 머리줄의 <b>💰 금융거래</b>를 누르면 열립니다. 사건 폴더에 넣은 은행 거래내역(엑셀·PDF·사진·암호 파일)을 GAS가 밤마다 한 번(0시부터) 저절로 한 구글 시트로 합치고, 사전증여·추정상속재산 검토까지 셈해 둡니다. 낮에 급하면 창 첫 줄의 <b>지금 다시 셈</b>을 누르거나 넥스 창에 <b>/금융지금</b>이라고 적으세요 — 그 사건만 곧바로 돌리고(0원), 창을 닫아도 뒤에서 끝까지 이어 돌립니다.</p>
       <ul>
         <li><b>무엇부터 할지</b>: 창 맨 위 「하실 일」 줄 — 정하실 것 몇 곳, <b>🤖 넥스로 채우기</b>, 처음 보는 은행 서식 정하기가 있습니다.</li>
         <li><b>시트에서는</b> 맨 앞 「여쭐 것」 탭만 위에서부터 차례대로 보시면 됩니다. 노란 칸이 지금 적으실 칸이고, 「가기 ›」를 누르면 그 칸으로 갑니다. 다른 탭은 결과를 보는 곳(파랑 탭)과 GAS가 쓰는 곳(회색 탭)입니다.</li>
@@ -75369,6 +75715,18 @@ function bizAdjCalc(i) {
       </ul>
     </section>
 
+    <section class="card" id="help-shortcuts">
+      <h3>바로가기</h3>
+      <p>홈택스·위택스·위하고처럼 늘 쓰시는 바깥 사이트를 모아 둔 화면입니다. 누르면 새 탭으로 열리고, 어느 PC·브라우저에서 들어오셔도 같은 목록입니다.</p>
+      <ul>
+        <li><b>찾으려면</b>: 맨 위 찾기 칸에 몇 글자를 적고 <b>Enter</b>를 누르면 맨 앞 것이 열립니다.</li>
+        <li><b>넣으려면</b>: 「추가」를 누르고 이름·주소·묶음을 적습니다.</li>
+        <li><b>고치려면</b>: 「고치기」를 누르면 줄마다 단추가 나옵니다 — <b>↑</b> 앞으로, <b>오늘</b> 「오늘」 맨 위 줄에 올리기·내리기, <b>고침</b> 이름·주소·묶음, <b>보관</b> 내려 두기.</li>
+        <li><b>보관한 것</b>은 지워지지 않고 맨 아래 「보관」에 있습니다. 「되살리기」를 누르면 원래 묶음으로 돌아갑니다.</li>
+        <li>넥스 대화창에 「홈택스 열어」라고 하셔도 됩니다(0원).</li>
+      </ul>
+    </section>
+
     <section class="card" id="help-taxgap">
       <h3>건전세정</h3>
       <p>세법과 실제가 어긋나 개선을 건의할 만한 사례를 모아 두는 화면입니다.</p>
@@ -75468,6 +75826,8 @@ function bizAdjCalc(i) {
       <h3>설정</h3>
       <ul>
         <li><b>로그인 비밀번호를 바꾸려면</b>: 「변경하기」를 누르면 칸이 열립니다. 현재 비밀번호·새 비밀번호(4자 이상)·새 비밀번호 확인을 입력하고 변경을 누릅니다(그만두려면 취소).</li>
+        <li><b>공용 PC</b>(로그인 창): 남의 PC에서 넥스를 열 때 비밀번호 위의 「공용 PC」를 켜고 들어가면 고객·사건 사본이 그 PC에 남지 않습니다. 창을 닫거나 새로 고치면 비밀번호부터 다시 묻습니다.</li>
+        <li><b>이 PC만 로그아웃</b>(설정 › 기본 탭): 이 브라우저에 남은 고객·사건 사본, 지문 로그인, 저장하지 않은 글까지 지우고 로그인 창으로 돌아갑니다. 다른 기기와 드라이브·서버 자료는 그대로입니다. 넥스를 연 다른 창이 있으면 함께 닫아 주세요.</li>
         <li><b>화면</b>(설정 › 기본 탭): 🌙 다크모드 — 기본은 <b>일출·일몰 자동</b>(안양 사무실 기준으로 해가 지면 어둡게, 뜨면 밝게. 「시민박명」을 고르면 일몰 후 약 30분까지 밝게 둡니다), 밝게·어둡게 고정도 고를 수 있습니다(세액인쇄 서식·문서 미리보기·사진은 밝게 보이고, 인쇄는 항상 밝게 나옵니다). 📱 화면 배치 기준에서 자동/PC/태블릿/폰을 고정할 수 있습니다. 이 기기에만 기억됩니다.</li>
         <li><b>운영 버전·오류 기록</b>(설정 › 운영·반영 탭): 「불러오기」로 최근 오류를 봅니다. 고친 뒤에는 「기록 비우기」로 지울 수 있습니다.</li>
         <li><b>자가점검</b>: 매일 밤 job이 스스로(AI 비용 0) 세액계산 엔진의 정답 사례 4건과 사건·고객·예약·AI 대화 읽기를 점검합니다. 결과는 설정 › 시스템 관리 탭 「어젯밤 점검」 카드에 나오고, 이상이 있으면 「운영 버전·오류 기록」 카드에도 남습니다. 그 카드의 「자가점검」 단추로 바로 돌려볼 수 있습니다.</li>
@@ -78514,7 +78874,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   // ============================================================
   var NXAI_VIEW_LABELS_ = { dashboard: '오늘', booking: '예약·상담', workmanage: '사건 목록', clientmanage: '고객', collections: '수금',
     casehandling: '개요', ledger: '사실(장부)', lawsearch: '법령·서식', docs: '서류', taxcalc: '계산', print: '세액인쇄', taxplan: '절세', reportwriter: '보고서',
-    'memo-text': '메모', 'memo-hand': '메모(손글씨)', reporthub: '보고서들', settings: '설정', manual: '매뉴얼', homepost: '홈페이지 글', taxgap: '건전세정', eumchat: '이음챗' };
+    'memo-text': '메모', 'memo-hand': '메모(손글씨)', reporthub: '보고서들', settings: '설정', manual: '매뉴얼', homepost: '홈페이지 글', shortcuts: '바로가기', taxgap: '건전세정', eumchat: '이음챗' };
   // 각 화면의 "그 사건으로 열기" 함수(goTo*_)를 그대로 쓴다 — 화면 버튼이 하는 것과 같은 동작.
   function nxAiOpenJobView_(view, caseId, clientId, then, taxTab){
     var side = nxAiEl_('sideAI');
@@ -79644,10 +80004,12 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     // [2026.11.15 명령 계획서 2절] 지금 메뉴 이름으로도 — 옛 이름(작업 관리·고객 관리·대시보드…)만 알아들어 "사건 목록 열어"가 넥스로 갔다
     [/사건\s*목록/, 'workmanage'], [/^고객\s*(화면|목록|창)?\s*(열어|열기|보여|띄워|가자|가\s*줘|이동|켜)/, 'clientmanage'], [/예약\s*[·.]?\s*상담|예약\s*(화면|창)/, 'booking'],
     [/오늘\s*(화면|탭|창)/, 'dashboard'], [/고객\s*열람/, 'reportwriter'], [/보고서들/, 'reporthub'], [/사실\s*\(?\s*장부|장부\s*(화면|탭|창)/, 'ledger'],
-    [/절세\s*(화면|탭|창|플랜)/, 'taxplan'], [/건전\s*세정/, 'taxgap'], [/홈\s*페이지\s*글/, 'homepost'], [/이음\s*챗|고객\s*대화/, 'eumchat'], [/법령\s*[·.]?\s*서식/, 'lawsearch'], [/사건\s*작업|개요\s*(화면|탭|창)/, 'casehandling']
+    [/절세\s*(화면|탭|창|플랜)/, 'taxplan'], [/건전\s*세정/, 'taxgap'], [/바로\s*가기/, 'shortcuts'], [/홈\s*페이지\s*글/, 'homepost'], [/이음\s*챗|고객\s*대화/, 'eumchat'], [/법령\s*[·.]?\s*서식/, 'lawsearch'], [/사건\s*작업|개요\s*(화면|탭|창)/, 'casehandling']
   ];
   var NXAI_LOCAL_OPEN_RE_ = /(열어|열기|보여|띄워|가자|가\s*줘|이동|켜\s*줘|들어가)/;
   var NXAI_LOCAL_JUDGE_RE_ = /(왜|어떻게|어떤|검토|분석|판단|의견|전략|가능(한|할|해|성)|될까|되나|맞나|맞는지|해석|비교|추천|설명|이유|위험|요약|정리해|작성해|써\s*줘|만들어|고쳐|수정해|얼마|세액은|절세|신고\s*해야)/;
+
+  var NXAI_SC_OPEN_RE_ = /(열어|열기|띄워|들어가)\s*(줘|주라|주세요|줄래|라|봐|봐라|자)?\s*[.!~]*\s*$/;
 
   function nxAiDetectLocal_(text){
     var t = String(text || '').trim();
@@ -79658,6 +80020,9 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     var judgeT = /(수금|입금)/.test(t) ? t.replace(/얼마(나|를)?/g, '') : t;
     judgeT = judgeT.replace(/설명서/g, ''); // "사용설명서 열어줘"의 '설명'은 판단 요청이 아니다
     if (NXAI_LOCAL_JUDGE_RE_.test(judgeT)) return null;
+    // [2026-12-24] 「홈택스 열어」 — 바로가기에 있는 이름이면 0원으로 새 탭(shortcuts.html nxScFind_). 이름이 꼭 같으면 먼저, 이름 일부만 맞으면 다른 뜻을 모두 본 뒤 맨 끝에
+    var scOpen = NXAI_SC_OPEN_RE_.test(t) && typeof nxScFind_ === 'function', scHit = scOpen ? nxScFind_(t, true) : [];
+    if (scHit.length) return { kind: 'shortcut', items: scHit };
     // [2026.10.14] "이 사건 처리하자" — 처리탭 도구로 단계별 점검(nxAiCaseProc_). "예약 승인 처리해줘" 같은 다른 처리 요청은 제외
     if (NXAI_CP_RE_.test(t) && !/(예약|승인|거절|수금|입금|메모|삭제|등록)/.test(t) && (/사건/.test(t) || /^\s*(이\s*건\s*)?처리\s*(하자|합시다|해\s*줘|해)\s*[.!~]*$/.test(t))) return { kind: 'caseproc' };
     if (/자동\s*계산/.test(t)){
@@ -79684,6 +80049,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     for (var i = 0; i < NXAI_LOCAL_VIEWS_.length; i++){
       if (NXAI_LOCAL_VIEWS_[i][0].test(t) && (NXAI_LOCAL_OPEN_RE_.test(t) || t.length <= 20)) return { kind: 'open', view: NXAI_LOCAL_VIEWS_[i][1] };
     }
+    if (scOpen && !/사건|서류|파일|폴더|보고서|검토서/.test(t)){ scHit = nxScFind_(t, false); if (scHit.length) return { kind: 'shortcut', items: scHit }; }
     return null;
   }
 
@@ -79772,6 +80138,13 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       return { md: '어느 사건인지 골라 주세요(' + what + ').', note: '[⚡바로 처리] 사건 후보 ' + found.list.length + '건 — 선택 대기',
         choices: found.list.slice(0, 8).map(function(c){ return { label: (c.사건명 || c.고객명) + (nxCaseClosed_(c) ? ' (' + c.상태 + ')' : ''), run: function(){ return onOne(c); } }; }) };
     };
+    if (intent.kind === 'shortcut'){
+      var scBtn = function(x){ return { label: x.name + ' 열기', run: function(){ return { md: '**' + x.name + '** — ' + (nxScOpen_(x) ? '새 탭으로 열었습니다.' : '새 탭이 막혀 있습니다. 브라우저에서 이 사이트의 팝업을 허용하면 열립니다.'), note: '[⚡바로 처리] ' + x.name + ' 열기' }; } }; };
+      if (intent.items.length > 1) return Promise.resolve({ md: '어느 것을 열까요?', say: '어느 것을 열까요?', note: '[⚡바로 처리] 바로가기 후보 ' + intent.items.length + '개', choices: intent.items.slice(0, 8).map(scBtn) });
+      var scOne = intent.items[0];
+      if (nxScOpen_(scOne)) return Promise.resolve({ md: '**' + scOne.name + '** — 새 탭으로 열었습니다.', say: scOne.name + ' 열었습니다.', note: '[⚡바로 처리] ' + scOne.name + ' 열기' });
+      return Promise.resolve({ md: '**' + scOne.name + '** — 아래 단추를 누르면 열립니다.', say: '화면의 단추를 누르면 열립니다.', note: '[⚡바로 처리] ' + scOne.name + ' 열기 단추', choices: [scBtn(scOne)] });
+    }
     if (intent.kind === 'open'){
       var needsCase = ['casehandling', 'ledger', 'lawsearch', 'docs', 'taxcalc', 'print', 'reportwriter', 'workmanage'].indexOf(intent.view) !== -1;
       if (!needsCase){ nxAiOpenJobView_(intent.view); return Promise.resolve({ md: VIEW_LABEL(intent.view) + ' 화면을 열었습니다.', note: '[⚡바로 처리] ' + VIEW_LABEL(intent.view) + ' 화면 열기' }); }
@@ -79816,6 +80189,21 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
               note: '[⚡바로 처리] ' + plabel + ' 만들기 — ' + r.name + (need.length ? ', 채울 칸 ' + need.length : ''), choices: r.fileId ? [openIt(r.fileId, r.name)] : [] };
           });
         }, plabel + ' 만들기');
+      });
+    }
+    // [2026-12-24] 금융거래 지금 돌리기 — 세무사님 「금융거래를 밤작업 한번으로 하되, 급할때 즉시 돌릴 수 있는 장치를 마련해 두라」. 넥스 없이 GAS가 바로(0원, FinProxy.js finNow_)
+    if (intent.kind === 'finnow'){
+      return nxAiFindCases_(text).then(function(found){
+        if (!found.list.length) return null;
+        return pickCase(found, function(c){
+          return callGas('fin_now', { caseId: c.id, run: true }).then(function(r){
+            if (!r || !r.ok) throw new Error((r && (r.error || r.message)) || '금융거래를 돌리지 못했습니다');
+            var nm = c.사건명 || c.고객명 || '';
+            return { md: '**' + nm + '** 금융거래 — ' + r.안내,
+              say: r.안내, note: '[⚡바로 처리] 금융거래 지금 돌리기 — ' + r.안내,
+              choices: [{ label: '금융거래 창 열기', run: function(){ if (typeof window.nxFinMergeOpen_ === 'function') window.nxFinMergeOpen_(c.id, nm); return null; } }].concat(r.시트 && r.시트.url ? [{ label: '시트 열기', run: function(){ window.open(r.시트.url, '_blank', 'noopener'); return null; } }] : []) };
+          });
+        }, '금융거래 지금 돌리기');
       });
     }
     if (intent.kind === 'bookings'){
@@ -80094,6 +80482,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       pats: [/(금융|통장|계좌|거래\s*내역|통합\s*(파일|시트))/, /(여쭐|확인\s*[·,]?\s*결정|확인할|결정할|정할|정하실|노란\s*칸|빈\s*칸|짚을|판단할|모르는\s*것|넥스로\s*채우)/, /(채워|채우|보완|메워|정해|답해|답을\s*(달|적|넣)|적어|결정해|처리해|해결해|넣어|마저)/],
       kind: 'nex', run: 'nex', need: 'case', desc: '금융거래 시트 「여쭐 것」을 넥스가 차례대로 채움(보라 「넥스 · 」, 세무사님 확정 전 잠정)',
       steps: '① bank_merge로 이 사건 금융거래 검토 요약을 읽는다(검토.여쭐것목록: 열쇠·무엇·지금답·누가·근거·곳). ② 사건 폴더의 지난 보고서(보고서 폴더 전부)와 서류(가족관계증명서·사망진단서·기본증명서·계약서·차용증·의뢰 메모)를 읽는다. ③ 여쭐것목록을 위에서부터 차례대로 따라가 항목마다 답과 근거(서류·글)를 정해 bank_note answers[{key: 열쇠, value, basis}]로 한꺼번에 적는다 — 세무사님 말씀 뒤에 탭 이름(짚을 곳·성격 모름 글자·분석대상자·묶음·사건 기준)이 있으면 그 탭 항목만. ④ 근거를 못 찾은 항목은 적지 말고 묶어서 세무사님께 여쭌다. ⑤ 끝나면 채팅에 「여쭐 것 ○곳 중 ○곳 적음(보라, 잠정) · 넥스도 모르는 것 ○곳」 한 줄과, 확정은 시트 「여쭐 것」 탭 「확정」 네모라고 알린다. 상속인·특수관계(갈래)는 넥스 답도 잠정이고 세무사님 확정으로만 정해진다. 세무사님 값(검정)은 바꾸지 않는다.' },
+    { id: 'finnow', name: '금융지금', alias: ['금융다시셈'], says: ['금융거래 지금 돌', '금융거래 지금 셈', '금융거래 지금 합', '금융거래 바로 돌', '금융거래 다시 셈', '금융거래 다시 합', '금융거래 다시 돌', '금융거래 즉시', '금융거래 돌려'], kind: 'gas', run: 'finnow', need: 'case', desc: '금융거래 합치기·검토를 밤까지 기다리지 않고 지금 돌리기(「💰 금융거래」 창 「지금 다시 셈」과 같음)' },
     // [2026-12-01 짐 줄이기 ㉤] 위임장·위임해지 — 넥스 없이 GAS가 바로(0원). 말로 「위임장 만들어」·「위임장도 작성하여 보고서폴더에 저장하라」도 같은 일
     { id: 'poa', name: '위임장', alias: ['위임장만들기'], says: ['위임장 만들', '위임장을 만들', '위임장도 만들', '위임장 작성', '위임장을 작성', '위임장도 작성'], kind: 'gas', run: 'poa', need: 'case', desc: '세무조사 위임장 만들기 — 「보고서」 폴더에 저장(보고서 탭 「위임장 만들기」와 같음)' },
     { id: 'poarevoke', name: '위임해지', alias: ['위임해지만들기'], says: ['위임해지 만들', '위임해지를 만들', '위임해지 작성', '위임해지를 작성', '위임해지서'], kind: 'gas', run: 'poarevoke', need: 'case', desc: '세무조사 위임해지 만들기 — 「보고서」 폴더에 저장' },
@@ -80102,7 +80491,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     { id: 'consult', name: '상담확인', alias: ['상담확인서'], says: ['상담확인서 만들', '상담 확인서 만들', '상담확인서 작성', '상담 확인서 작성', '상담확인서 열'], kind: 'gas', run: 'consult', need: '', desc: '상담확인서 열기(비과세 칸 없이) — 칸을 눌러 채우고 「✍ 여기서 서명 받기」' },
     { id: 'nex', name: '넥스', alias: [], says: [], kind: 'nex', run: 'nexdirect', need: '', desc: '바로 처리 짐작 없이 뒤의 말을 그대로 넥스에게' }
   ];
-  var NXAI_CMD_KIND_ID_ = { open: 'open', today: 'today', bookings: 'bookings', logs: 'logs', checklist: 'checklist', client_info: 'contact', case_status: 'status', deadlines: 'deadline', active: 'active', autocalc: 'autocalc', caseproc: 'proc', poa: 'poa', poarevoke: 'poarevoke' };
+  var NXAI_CMD_KIND_ID_ = { open: 'open', today: 'today', bookings: 'bookings', logs: 'logs', checklist: 'checklist', client_info: 'contact', case_status: 'status', deadlines: 'deadline', active: 'active', autocalc: 'autocalc', caseproc: 'proc', poa: 'poa', poarevoke: 'poarevoke', finnow: 'finnow' };
   var NXAI_CMD_PREFIX_DEFAULT_ = ['명령', '명령어'];
   // 음성 인식이 「명령」을 잘못 적는 꼴 — 약속어가 「명령」일 때만 함께 받는다
   var NXAI_CMD_PREFIX_HEARD_ = { '명령': ['명녕', '멍령', '명영', '명령요'] };
@@ -87719,6 +88108,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     docs: '서류', taxcalc: '계산', print: '세액인쇄', taxplan: '절세', reportwriter: '보고서',
     'memo-text': '메모', 'memo-hand': '메모(손글씨)', reporthub: '보고서들', settings: '설정', manual: '매뉴얼',
     homepost: '홈페이지 글', // [2026-12-23]
+    shortcuts: '바로가기',
     taxgap: '건전세정', // [2026.11.12] 요청 R2611040743
     bookkeep: '기장대행', 'bookkeep-board': '기장대행 진행판', 'bookkeep-pay': '기장대행 급여·4대보험', // [2026-12-08] 메뉴 묶음 「기장대행」(진행판·거래처·급여·4대보험)
     bizcalc: '세액계산', // [2026-12-03 B 부가세] 부가가치세 일반·간이
@@ -87746,6 +88136,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       markAsked: function(){ ls(K_ASK, '1'); },
       supported: function(){ try{ return window.PublicKeyCredential && PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable ? PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable() : Promise.resolve(false); }catch(e){ return Promise.resolve(false); } },
       enable: function(){
+        if (window.nxPub_ && nxPub_.on) return Promise.reject(new Error('공용 PC에서는 켤 수 없습니다.'));
         return navigator.credentials.create({ publicKey: { challenge: rnd(32), rp: { name: 'NETAX job', id: location.hostname },
           user: { id: rnd(16), name: 'netax', displayName: '세무사님' }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
           authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' }, timeout: 60000 } })
@@ -87770,8 +88161,19 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     var btn = document.getElementById('loginBtn');
     var err = document.getElementById('loginErr');
     var STORAGE_KEY = 'nxManageSessionToken';
+    // [2026-12-24] 공용 PC(publicpc.html) — 켜고 끌 때는 화면을 새로 열어 처음부터 그 상태로 돈다(이미 연 저장소가 남지 않게)
+    var pubBox = document.getElementById('loginPub'), pub = window.nxPub_;
+    if (pubBox && pub){
+      pubBox.checked = pub.on;
+      pubBox.addEventListener('change', function(){
+        if (pub.set(pubBox.checked)) location.reload();
+        else { pubBox.checked = pub.on; err.textContent = '이 브라우저에서는 공용 PC를 켤 수 없습니다. 시크릿 창에서 들어오세요.'; }
+      });
+      if (pub.on && !pub.ok) err.textContent = '이 브라우저에서는 공용 PC가 되지 않습니다. 시크릿 창에서 들어오세요.';
+    }
 
     function tryLogin(){
+      if (pub && pub.on && !pub.ok) return;
       if (btn.disabled) return; // 중복 제출(예: submit과 다른 경로가 겹치는 경우) 방지
       var pw = input.value;
       if (!pw){ return; }
@@ -87864,6 +88266,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     var _enter = enterApp;
     enterApp = function(){
       _enter.apply(this, arguments);
+      if (window.nxPub_ && nxPub_.on) return; // 공용 PC에서는 지문 로그인을 권하지 않는다
       if (!nxFp_.ready() && !nxFp_.asked()) setTimeout(function(){ nxFp_.supported().then(function(ok){ if (ok) nxConfirm_('이 기기에서 다음부터 지문으로 들어오시겠어요?\n(비밀번호 대신 기기 잠금 지문을 씁니다. 90일마다 비밀번호로 한 번 다시 켭니다.)').then(function(y){ if (y) nxFp_.enable().then(function(){ toast('지문 로그인을 켰습니다.'); }, function(e){ toast('지문 로그인을 켜지 못했습니다: ' + nxErrText_(e)); }); }); nxFp_.markAsked(); }); }, 1500);
     };
   })();
@@ -88186,6 +88589,8 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       if (name === 'reportwriter' && typeof initReportWriter === 'function') initReportWriter();
       if (name === 'settings' && typeof initSettings === 'function') initSettings();
       if (name === 'homepost' && typeof initHomePost === 'function') initHomePost(); // [2026-12-23] 홈페이지 글(homepost.html)
+      if (typeof nxScWarm_ === 'function') nxScWarm_(); // 어느 화면으로 들어오셔도 「홈택스 열어」가 되게 목록을 한 번 받아 둔다(로그인 뒤에만)
+      if (name === 'shortcuts' && typeof initShortcuts === 'function') initShortcuts(); // [2026-12-24] 바로가기(shortcuts.html)
       if (name === 'taxgap' && typeof initTaxGap === 'function') initTaxGap(); // [2026.11.12] 🧾 건전세정(taxgap.html)
       if (name === 'bizcalc' && typeof initBizcalc === 'function') initBizcalc(); // [2026-12-03 B 부가세] 부가세·종소·법인·종부·원천·연말 계산기(bizcalc.html)
       if (name === 'bookkeep' && typeof initBookkeep === 'function') initBookkeep(); // [2026-12-03] 기장대행 › 거래처(bookkeep.html)
@@ -89080,7 +89485,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     document.getElementById('cbCaseSelect').addEventListener('focus', function(){ if (!NX_CB_.cases.length || !NX_CB_.loadedAt || Date.now() - NX_CB_.loadedAt > 60000) nxCbLoadCases_(); }); // [2026-11-13] 1분 넘은 목록은 열 때 새로 받음(다른 화면·창에서 만든 사건)
     document.getElementById('cbEditCase').addEventListener('click', function(){ nxCaseJump_('workmanage', NX_CB_.shownId); });
     // [2026.11.12] 건전세정 사례로 — taxgap.html tgFromCase_(사건 요약으로 사례 초안, 고객 실명은 ○○)
-    // [2026.11.20] 💰 금융거래 — finmerge.html nxFinMergeOpen_(저절로 합친 결과 보기 — 합치기는 1분 틱이 함)
+    // [2026.11.20] 💰 금융거래 — finmerge.html nxFinMergeOpen_(저절로 합친 결과 보기 — 합치기는 밤에 한 번, 급하면 창의 「지금 다시 셈」)
     var fmBtn = document.getElementById('cbFinMerge'); if (fmBtn) fmBtn.addEventListener('click', function(){ var c = NX_CB_.cases.filter(function(x){ return x.id === NX_CB_.shownId; })[0]; if (typeof nxFinMergeOpen_ === 'function') nxFinMergeOpen_(NX_CB_.shownId, c ? (c.사건명 || c.고객명 || '') : ''); });
     var tgBtn = document.getElementById('cbTaxGap'); if (tgBtn) tgBtn.addEventListener('click', function(){ if (typeof tgFromCase_ === 'function') tgFromCase_(NX_CB_.shownId); });
     document.getElementById('cbFind').addEventListener('input', nxCbFillSelect_);
@@ -89389,6 +89794,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     docs: 'help-docs', taxcalc: 'help-taxcalc', taxplan: 'help-taxplan', reportwriter: 'help-reportwriter',
     'memo-text': 'help-memo-text', 'memo-hand': 'help-memo-text', settings: 'help-settings', reporthub: 'help-reporthub', ai: 'help-aisidebar', manual: 'help-toc',
     homepost: 'help-homepost', // [2026-12-23]
+    shortcuts: 'help-shortcuts',
     taxgap: 'help-taxgap', // [2026.11.27] 건전세정 화면 ❓가 갈 곳이 없던 것
     bookkeep: 'help-bookkeep', // [2026-12-03]
     bizcalc: 'help-bizcalc', // [2026-12-03 B 부가세]

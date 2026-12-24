@@ -182,6 +182,7 @@ const BASIC_TOOL_NAMES_ = new Set([
   'search_tax_precedent', 'get_tax_precedent_detail',
   // [2026.12.10] 예규·판례 번호로 국세법령정보시스템 원문(토큰 0, CiteCheck.js)
   'lookup_nts_ruling',
+  'gemini_ask',
   // [2026.10.13] job으로 할 수 없는 요청을 개발자(주간 정비 루틴)에게 남기는 신고(Federation.js commReportGap_)
   'report_capability_gap',
   // [2026.11.01] 절세 비교(절세플랜 9가지) — 자문마다 쓰므로 늘 켬
@@ -1971,6 +1972,8 @@ function dispatchClientAction0_(body) {
   // [2026-12-23 차례 8] 홈페이지 글(HomePost.js) — 이름을 목록으로 적어 배포 직후 점검이 셀 수 있게(앞글자 규칙으로 받으면 「서버에 없음」으로 헛경고, @1640)
   const HPOST_ACTIONS_ = ['hpost_list', 'hpost_get', 'hpost_save', 'hpost_check', 'hpost_publish', 'hpost_unpublish', 'hpost_live', 'hpost_out_save', 'hpost_out_write', 'hpost_out_mark', 'hpost_key'];
   if (HPOST_ACTIONS_.indexOf(body.action) !== -1) return jsonResponse(hpost_(body));
+  // [2026-12-24] 바로가기(Shortcuts.js)
+  if (body.action === 'sc_list' || body.action === 'sc_save' || body.action === 'sc_use') return jsonResponse(sc_(body));
   // [2026.11.12] 건전세정 사례 모음(TaxGap.js) — 요청 R2611040743, 계획서 "모두 권장대로"
   if (body.action === 'tax_gap_list') return jsonResponse(taxGapList_());
   if (body.action === 'tax_gap_read') return jsonResponse(taxGapRead_(body));
@@ -1984,6 +1987,7 @@ function dispatchClientAction0_(body) {
   if (body.action === 'sysadmin_new_bm') return jsonResponse(sysAdminNewBm_(body));
   // [2026.10.20] 설정 › 시스템 관리 탭 「규칙·AI 점검」 — 규칙 점검(0원)·무료 AI 점검(SysAudit.js)
   if (body.action === 'sysaudit_result') return jsonResponse(sysAuditResult_());
+  if (body.action === 'free_night_result') return jsonResponse(freeNight_view_()); // [2026.12.24] 무료 제미니 밤일 결과(FreeAi.js)
   if (body.action === 'sysaudit_run') return jsonResponse(sysAuditRunNow_());
   if (body.action === 'sysaudit_ai_run') return jsonResponse(sysAuditAiRunNow_());
   // [2026.10.20] 지침·템플릿 정비(KnowHow.js — 설정 › 시스템 관리 탭) — 제안 대기·채택/반려·보유 현황·대시보드 한 줄
@@ -2252,6 +2256,7 @@ function dispatchClientAction0_(body) {
     return jsonResponse(ydk_dispatch_(body));
   }
   // [2026-11-27] 세무조사 위임장·위임해지(Poa.js) — 칸 채워 사건 「보고서」에 md 저장·장부 「세무대리 위임」·제출했음. 로그인 표가 있어야 닿는 길만
+  if (typeof FIN_NOW_ACTIONS_ !== 'undefined' && FIN_NOW_ACTIONS_.indexOf(body.action) !== -1) return jsonResponse(finNow_(body)); // [2026-12-24] 금융거래 지금 돌리기(FinProxy.js)
   if (typeof POA_ACTIONS_ !== 'undefined' && POA_ACTIONS_.indexOf(body.action) !== -1) {
     return jsonResponse(poa_dispatch_(body));
   }
@@ -2388,6 +2393,8 @@ function doPost(e) {
     }
     // [2026-12-02 넥스 대화 Cloud Run] Cloud Run(netax-nex-talk) → job 서버. 로그인 없는 입구지만 그 서비스 계정의 구글 ID 토큰(_idt)과 일감 표를 NexTalk.js가 본다
     if (/^nxtalk_/.test(String(body.action || '')) && typeof nxTalk_entry_ === 'function') return jsonResponse(nxTalk_entry_(body));
+    // [2026.12.24] 무료 제미니 밤일(Cloud Run netax-nex-free) — 화면 열쇠가 아니라 그 서비스 계정의 구글 표로 확인(FreeAi.js freeAi_serve_)
+    if (/^free_(take|give)$/.test(String(body.action || '')) && typeof freeAi_serve_ === 'function') return jsonResponse(freeAi_serve_(body));
     // [2026-12-08 커넥터 직통] 세무사님 「커넥터가 넥스화면을 거치지 않도록 하라」 — PC 크롬의 NX 커넥터 → job 서버. 로그인 없는 입구지만 커넥터 열쇠의 지문이 맞을 때만 열리고 일감 받기·답 돌려주기 둘뿐(WehagoTool.js bkwt_conn_)
     if (body.action === 'bkwt_conn' && typeof bkwt_conn_ === 'function') return jsonResponse(bkwt_conn_(body));
     // [2026-12-10 기장 서버 나누기] 기장 서버(gs-bk) → job 서버. 로그인 없는 입구지만 연결 열쇠(스크립트 속성 BK_LINK_KEY)가 맞을 때만 — 열쇠 확인·속성 옮기기·정해 둔 job 함수 되묻기(bk-remote/BkRemote.js bkLinkEntry_)
@@ -8619,6 +8626,9 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
         return { type: 'tool_result', tool_use_id: block.id, content: JSON.stringify(resultObj) };
       }
 
+      if (block.name === 'gemini_ask') { // [2026.12.24] 제미나이 의견(FreeAi.js) — 가림 검사를 지난 글만 나간다
+        return { type: 'tool_result', tool_use_id: block.id, content: JSON.stringify(geminiAsk_(block.input || {})).slice(0, 20000) };
+      }
       if (block.name === 'lookup_nts_ruling') {
         const resultObj = ntsLookupAny_((block.input || {}).no);
         return { type: 'tool_result', tool_use_id: block.id, content: JSON.stringify(resultObj).slice(0, 6000) };
@@ -12766,7 +12776,11 @@ var CLIENT_NAME_REL_ = [['공동상속인', '공동상속인'], ['피상속인',
 var CLIENT_NAME_NOT_CLIENT_ = /중개|법무|세무사|회계사|은행|임차|세입자|감정평가|변호사/;
 // 사람 이름이 아니라 흔한 낱말인가 — 낱말표 앞머리(「부동산」·「정산」)로 시작하고 남은 것이 없거나 낱말 꼬리(세·서·증·금 …)뿐이면 낱말(「주민세」·「정산서」).
 //  「정기현」처럼 남은 한 글자가 이름 글자면 이름으로 둔다
+// [2026-12-24] 이름이 될 수 없는 낱말인가(NameWords.js — 가림 검사와 같은 목록). 목록을 못 받으면 예전처럼 거르지 않는다
+//  (사망진단서의 「재발급」이 피상속인 성명으로 장부·폴더 이름까지 들어가 있던 것)
+function nameNotPerson_(w) { try { return nameWordIs_(String(w || '').trim(), false); } catch (e) { return false; } }
 function clientNameIsWord_(run) {
+  if (nameNotPerson_(run)) return true;
   const m = CLIENT_NAME_STOP_.exec(run); if (!m) return false;
   const rest = run.slice(m[0].length);
   return rest.length !== 1 || /^(세|서|증|금|산|자|인|권|료|액|가|비|청|고|록|역|본|단|분|차|택|장|표|부|지|일|물|주|건)$/.test(rest);
@@ -19796,6 +19810,7 @@ function cpWatchTick_(touched, started, DEADLINE) {
     if (r && r.deferred) out.deferred++; else if (r && !r.skipped) out.woke++;
     out.lines.push(String(c.사건명 || c.id) + ': ' + (r.skipped || r.error || ('읽음 ' + r.read + '/' + r.files + (r.impact ? ' · 보고' : '') + ' · ' + r.won + '원')));
   };
+  try { if (typeof finNowRun_ === 'function') { const fn = finNowRun_(started, DEADLINE); if (fn) out.lines.push(fn); } } catch (e) { out.lines.push('금융거래 즉시 실패: ' + String(e && e.message || e).slice(0, 80)); } // [2026-12-24] 「지금 다시 셈」 줄 — 맨 먼저
   try { cpLedgerStaleRun_(started, DEADLINE).forEach(function (s) { out.lines.push('장부 갱신 ' + s); }); } catch (e) {} // [2026.10.29] 미뤄 둔 사건 장부 갱신부터(밤에도 — GAS만, 0원)
   { let q = []; try { q = JSON.parse(props.getProperty(CP_WATCH_PENDING_) || '[]'); } catch (e) { q = []; } if (q.length) { /* [2026.11.14] 예전 밤에 미뤄 둔 줄이 남아 있으면 지금 깨운다(밤 제한 없앰) */ props.deleteProperty(CP_WATCH_PENDING_); q.forEach(function (id) { if (touched[id]) return; const c = akReadCase_(id); if (c) wake(c); }); } }
   Object.keys(touched).forEach(function (fid) {
@@ -19806,7 +19821,6 @@ function cpWatchTick_(touched, started, DEADLINE) {
     if (!w || !w.ok) return;
     if (touched[fid] === 'sweep' && !(w.changes || []).length) return; // [2026.12.01] 돌아가며 본 사건에 바뀐 것이 없으면 넥스를 깨우지 않는다(비용 0)
     out.changes += (w.changes || []).length;
-    if ((w.changes || []).length) try { if (typeof finAutoNote_ === 'function') finAutoNote_(c); } catch (e) {} // [2026.11.20] 상속 사건 금융거래 합치기는 저절로(FinProxy.js)
     if (w.ledger) { out.ledger = (out.ledger || 0) + 1; out.lines.push(String(c.사건명 || c.id) + ': 장부 ' + (w.ledger.deferred ? '갱신 미룸(시간)' : w.ledger.ok ? '바로 갱신 — 서류 사실 ' + ((w.ledger.sum && w.ledger.sum.사실) || 0) + '건' : '갱신 못 함')); }
     if (cpWatchPending_(caseProcLoad_(c.id) || {}).length) wake(c);
   });
@@ -19815,7 +19829,7 @@ function cpWatchTick_(touched, started, DEADLINE) {
   try { const qw = cpNexQuestionRun_(started, DEADLINE); if (qw) { out.lines.push('넥스 질문 풀기 ' + qw); out.nexq = (out.nexq || 0) + 1; } } catch (e) { out.lines.push('넥스 질문 풀기 실패: ' + String(e && e.message || e).slice(0, 80)); } // [2026.11.12 질문 정리 ②]
   try { const fp = cpFirstPassScan_(started, DEADLINE); if (fp) out.lines.push('첫 바퀴 ' + fp); } catch (e) { out.lines.push('첫 바퀴 찾기 실패: ' + String(e && e.message || e).slice(0, 80)); } // [2026.11.13 5차 가]
   try { cpFlowQueueRun_(started, DEADLINE).forEach(function (s) { out.lines.push('장부 적기 ' + s); out.flow = (out.flow || 0) + 1; }); } catch (e) { out.lines.push('장부 적기 실패: ' + String(e && e.message || e).slice(0, 100)); } // [2026.10.29 계획서 2단계]
-  try { if (typeof finAutoRun_ === 'function') { const fa = finAutoRun_(started, DEADLINE); if (fa) out.lines.push(fa); } } catch (e) { out.lines.push('금융거래 합치기 실패: ' + String(e && e.message || e).slice(0, 80)); } // [2026.11.20] 1단계 저절로
+  try { if (typeof finAutoRun_ === 'function') { const fa = finAutoRun_(started, DEADLINE); if (fa) out.lines.push(fa); } } catch (e) { out.lines.push('금융거래 합치기 실패: ' + String(e && e.message || e).slice(0, 80)); } // [2026-12-24] 하룻밤 한 번(0시~)
   // [2026-12-10 기장 서버 나누기] 기장 서류 읽기·기장 이음챗·대장 서류 읽기는 기장 서버 자기 예약(5분마다)으로 옮김 — gs-backend/BookkeepRoutes.js bkTick_
   try { cpNexMomentRun_(started, DEADLINE).forEach(function (s) { out.lines.push('중요한 순간 ' + s); out.moment = (out.moment || 0) + 1; }); } catch (e) { out.lines.push('중요한 순간 실패: ' + String(e && e.message || e).slice(0, 100)); } // [2026.10.29 넥스 4] 밤엔 줄에 둠
   return out;

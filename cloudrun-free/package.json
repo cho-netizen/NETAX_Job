@@ -1,0 +1,9 @@
+{
+  "name": "netax-nex-free",
+  "version": "1.0.0",
+  "private": true,
+  "description": "무료 제미니 밤일 Cloud Run — job 서버가 꾸린 물음을 제미니에 보내고 답을 돌려준다",
+  "main": "server.js",
+  "engines": { "node": ">=22" },
+  "scripts": { "start": "node server.js", "test": "node test.js" }
+}

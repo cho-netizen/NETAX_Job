@@ -181,6 +181,7 @@ const BASIC_TOOL_NAMES_ = new Set([
   'search_tax_precedent', 'get_tax_precedent_detail',
   // [2026.12.10] 예규·판례 번호로 국세법령정보시스템 원문(토큰 0, CiteCheck.js)
   'lookup_nts_ruling',
+  'gemini_ask',
   // [2026.10.13] job으로 할 수 없는 요청을 개발자(주간 정비 루틴)에게 남기는 신고(Federation.js commReportGap_)
   'report_capability_gap',
   // [2026.11.01] 절세 비교(절세플랜 9가지) — 자문마다 쓰므로 늘 켬
@@ -2007,6 +2008,8 @@ function dispatchClientAction0_(body) {
   // [2026-12-23 차례 8] 홈페이지 글(HomePost.js) — 이름을 목록으로 적어 배포 직후 점검이 셀 수 있게(앞글자 규칙으로 받으면 「서버에 없음」으로 헛경고, @1640)
   const HPOST_ACTIONS_ = ['hpost_list', 'hpost_get', 'hpost_save', 'hpost_check', 'hpost_publish', 'hpost_unpublish', 'hpost_live', 'hpost_out_save', 'hpost_out_write', 'hpost_out_mark', 'hpost_key'];
   if (HPOST_ACTIONS_.indexOf(body.action) !== -1) return jsonResponse(hpost_(body));
+  // [2026-12-24] 바로가기(Shortcuts.js)
+  if (body.action === 'sc_list' || body.action === 'sc_save' || body.action === 'sc_use') return jsonResponse(sc_(body));
   // [2026.11.12] 건전세정 사례 모음(TaxGap.js) — 요청 R2611040743, 계획서 "모두 권장대로"
   if (body.action === 'tax_gap_list') return jsonResponse(taxGapList_());
   if (body.action === 'tax_gap_read') return jsonResponse(taxGapRead_(body));
@@ -2020,6 +2023,7 @@ function dispatchClientAction0_(body) {
   if (body.action === 'sysadmin_new_bm') return jsonResponse(sysAdminNewBm_(body));
   // [2026.10.20] 설정 › 시스템 관리 탭 「규칙·AI 점검」 — 규칙 점검(0원)·무료 AI 점검(SysAudit.js)
   if (body.action === 'sysaudit_result') return jsonResponse(sysAuditResult_());
+  if (body.action === 'free_night_result') return jsonResponse(freeNight_view_()); // [2026.12.24] 무료 제미니 밤일 결과(FreeAi.js)
   if (body.action === 'sysaudit_run') return jsonResponse(sysAuditRunNow_());
   if (body.action === 'sysaudit_ai_run') return jsonResponse(sysAuditAiRunNow_());
   // [2026.10.20] 지침·템플릿 정비(KnowHow.js — 설정 › 시스템 관리 탭) — 제안 대기·채택/반려·보유 현황·대시보드 한 줄
@@ -2425,6 +2429,8 @@ function doPost(e) {
     }
     // [2026-12-02 넥스 대화 Cloud Run] Cloud Run(netax-nex-talk) → job 서버. 로그인 없는 입구지만 그 서비스 계정의 구글 ID 토큰(_idt)과 일감 표를 NexTalk.js가 본다
     if (/^nxtalk_/.test(String(body.action || '')) && typeof nxTalk_entry_ === 'function') return jsonResponse(nxTalk_entry_(body));
+    // [2026.12.24] 무료 제미니 밤일(Cloud Run netax-nex-free) — 화면 열쇠가 아니라 그 서비스 계정의 구글 표로 확인(FreeAi.js freeAi_serve_)
+    if (/^free_(take|give)$/.test(String(body.action || '')) && typeof freeAi_serve_ === 'function') return jsonResponse(freeAi_serve_(body));
     // [2026-12-08 커넥터 직통] 세무사님 「커넥터가 넥스화면을 거치지 않도록 하라」 — PC 크롬의 NX 커넥터 → job 서버. 로그인 없는 입구지만 커넥터 열쇠의 지문이 맞을 때만 열리고 일감 받기·답 돌려주기 둘뿐(WehagoTool.js bkwt_conn_)
     if (body.action === 'bkwt_conn' && typeof bkwt_conn_ === 'function') return jsonResponse(bkwt_conn_(body));
     // [2026-12-10 기장 서버 나누기] 기장 서버(gs-bk) → job 서버. 로그인 없는 입구지만 연결 열쇠(스크립트 속성 BK_LINK_KEY)가 맞을 때만 — 열쇠 확인·속성 옮기기·정해 둔 job 함수 되묻기(bk-remote/BkRemote.js bkLinkEntry_)
@@ -8656,6 +8662,9 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
         return { type: 'tool_result', tool_use_id: block.id, content: JSON.stringify(resultObj) };
       }
 
+      if (block.name === 'gemini_ask') { // [2026.12.24] 제미나이 의견(FreeAi.js) — 가림 검사를 지난 글만 나간다
+        return { type: 'tool_result', tool_use_id: block.id, content: JSON.stringify(geminiAsk_(block.input || {})).slice(0, 20000) };
+      }
       if (block.name === 'lookup_nts_ruling') {
         const resultObj = ntsLookupAny_((block.input || {}).no);
         return { type: 'tool_result', tool_use_id: block.id, content: JSON.stringify(resultObj).slice(0, 6000) };
@@ -12915,7 +12924,11 @@ var CLIENT_NAME_REL_ = [['공동상속인', '공동상속인'], ['피상속인',
 var CLIENT_NAME_NOT_CLIENT_ = /중개|법무|세무사|회계사|은행|임차|세입자|감정평가|변호사/;
 // 사람 이름이 아니라 흔한 낱말인가 — 낱말표 앞머리(「부동산」·「정산」)로 시작하고 남은 것이 없거나 낱말 꼬리(세·서·증·금 …)뿐이면 낱말(「주민세」·「정산서」).
 //  「정기현」처럼 남은 한 글자가 이름 글자면 이름으로 둔다
+// [2026-12-24] 이름이 될 수 없는 낱말인가(NameWords.js — 가림 검사와 같은 목록). 목록을 못 받으면 예전처럼 거르지 않는다
+//  (사망진단서의 「재발급」이 피상속인 성명으로 장부·폴더 이름까지 들어가 있던 것)
+function nameNotPerson_(w) { try { return nameWordIs_(String(w || '').trim(), false); } catch (e) { return false; } }
 function clientNameIsWord_(run) {
+  if (nameNotPerson_(run)) return true;
   const m = CLIENT_NAME_STOP_.exec(run); if (!m) return false;
   const rest = run.slice(m[0].length);
   return rest.length !== 1 || /^(세|서|증|금|산|자|인|권|료|액|가|비|청|고|록|역|본|단|분|차|택|장|표|부|지|일|물|주|건)$/.test(rest);
@@ -26721,7 +26734,7 @@ function cpfNounLike_(s) {
   return false;
 }
 // 짐작한 이름이 사람 이름 같은가 — 성씨로 시작하고 흔한 낱말이 아님(규칙이 칸으로 준 이름은 성씨를 보지 않는다)
-function cpfLikelyName_(nm) { const s = String(nm || ''); if (!/^[가-힣]{2,4}$/.test(s)) return false; if (cpfNounLike_(s)) return false; if (s.length === 4) return CPF_SURNAME2_.test(s); return CPF_SURNAME_.indexOf(s[0]) !== -1 || CPF_SURNAME2_.test(s); } // 네 글자는 복성(남궁·황보 …)일 때만
+function cpfLikelyName_(nm) { const s = String(nm || ''); if (!/^[가-힣]{2,4}$/.test(s)) return false; if (cpfNounLike_(s) || nameNotPerson_(s)) return false; if (s.length === 4) return CPF_SURNAME2_.test(s); return CPF_SURNAME_.indexOf(s[0]) !== -1 || CPF_SURNAME2_.test(s); } // 네 글자는 복성(남궁·황보 …)일 때만
 // [2026.10.19 1번 밤작업 ②] 단위 낱말 금액 — "6,548만원"·"440백만원"·"5억2천5백만원"·"2억700만"·"1억 650만원"·"1.5억"·"이억칠천만원정" → 원 정수.
 //  예전엔 숫자 금액이 "6,548"(만 떨어짐)로, "백만원"·"천만원" 낱말만 한글 금액(1,000,000)으로 읽혀 관계없는 파일끼리 이어졌다.
 //  숫자가 하나도 없는 단위 낱말("백만원"·"(단위: 천만원)")은 금액이 아님. 한글 수만으로 된 것은 "원·정"이 붙거나 "억"이 있을 때만(이름 "이만희" 거르기).
@@ -26766,6 +26779,7 @@ function cpfUnitAmounts_(text) {
 function cpfBadName_(nm) {
   const s = String(nm || '');
   if (!/^[가-힣]{2,5}$/.test(s)) return true;
+  if (nameNotPerson_(s)) return true; // [2026-12-24] 이름이 될 수 없는 낱말(재발급·열람용 …)
   if (cpfNounLike_(s)) return true; // [2026.10.19 1번 밤작업 ③] 서식·서류 낱말(정보·제공·요건·한정·기산일 …)
   if (/^(주소|성명|이름|주민|등록|번호|전화|연락|날인|인감|서명|또는|에게|사이|으로|이며|이고|본인|대리|기타|성별|상호|법인|동명|쌍방|관계|당사자|상대방|명의|부동산|소유|공유|각자|모두|전원|일방|본건|다음|아래|해당|각각|공동|함께)/.test(s)) return true;
   if (/(인|자|주)$/.test(s) && /^(매도|매수|임대|임차|증여|수증|상속|피상속|채무|채권|위임|수임|신청|소유|예금|의뢰|양도|양수|대표|세대|납세)/.test(s)) return true; // 역할 낱말

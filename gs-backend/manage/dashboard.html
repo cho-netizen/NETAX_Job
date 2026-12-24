@@ -1,6 +1,7 @@
 <div class="view" id="view-dashboard">
   <div class="view-head"><h2>오늘</h2></div>
   <div class="view-body">
+    <div id="dashSc"></div><!-- [2026-12-24] 바로가기 — 자주 여시는 것만(shortcuts.html scDrawDash_) -->
     <!-- [2026.10.22] 오늘 할 일 한 줄(기기 3종 2차) — 휴대폰 창구·현황판과 같은 목록(todo_list)의 건수만. 목록 자체는 아래 각 카드에 있으므로
          여기서는 되풀이하지 않고(시각적 중복 금지) 누르면 그 카드로 간다. 넥스가 묻는 질문만 다른 카드에 없어 펼쳐 보인다. -->
     <div class="card dash-cover" id="dashTodayCard" style="padding:10px 14px;">
@@ -226,6 +227,7 @@
     dashCommP_ = callGas('comm_status', {});
     dashCommP_.then(function(){ dashCommP_ = null; }, function(){ dashCommP_ = null; });
     loadDashToday_();
+    if (typeof nxScLoad_ === 'function') nxScLoad_().then(scDrawAll_, function(){}); // [2026-12-24] 바로가기 한 줄 — 못 받아도 「오늘」은 그대로
     loadDashDeadlines();
     loadDashBk_();
     loadDashBookings();

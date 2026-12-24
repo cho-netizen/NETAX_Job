@@ -6683,7 +6683,7 @@ function ctParseContract_(text) {
   // [2026.10.17] 서식 머리말("매도인과 매수인 쌍방은 …")의 낱말을 이름으로 잡던 것(고객F: 매수인 = "쌍방은") — 이름표가 여러 번 나오면 차례로 보며 이름이 아닌 낱말은 건너뛴다
   var notName = /^(주소|성명|주민|등록|번호|전화|인적|사항|매수인|매도인|대리인|쌍방|쌍방은|쌍방간|쌍방이|상호|상호간|양측|양자|당사자|합의|합의하여|다음과|아래와|아래|본인|공동명의인|공동명의|명의인|부담|부담한다|부담하며|승계|승계한다|승계함|은|는|에게|측|측은|간에|사이|으로|에게서|이|가|의|과|와)$/;
   //  첫 이름표 뒤 낱말이 이름이 아니면(머리말) 서명란(맺음 문구 뒤 매도인 → 매수인 순서, tcContractParties_)의 이름으로 — 서명란도 못 읽으면 비움
-  var hdrHit = false, nameAfter = function (re) { var x = re.exec(t); if (!x) return ''; var w = /^[\s:：]*(?:성\s*명\s*[:：|]?\s*)?([가-힣]{2,4})(?=\s|\(|$)/.exec(t.slice(x.index + x[0].length, x.index + x[0].length + 30)); if (w && notName.test(w[1]) && !/^(주소|성명|주민|등록|번호|전화)$/.test(w[1])) hdrHit = true; return w && !notName.test(w[1]) ? w[1] : ''; };
+  var hdrHit = false, nameAfter = function (re) { var x = re.exec(t); if (!x) return ''; var w = /^[\s:：]*(?:성\s*명\s*[:：|]?\s*)?([가-힣]{2,4})(?=\s|\(|$)/.exec(t.slice(x.index + x[0].length, x.index + x[0].length + 30)); if (w && notName.test(w[1]) && !/^(주소|성명|주민|등록|번호|전화)$/.test(w[1])) hdrHit = true; return w && !notName.test(w[1]) && !nameNotPerson_(w[1]) ? w[1] : ''; };
   r.매도인 = nameAfter(/매\s*도\s*인\s*(?=[^\n]{0,4}[가-힣])/);
   r.매수인 = nameAfter(/매\s*수\s*인\s*(?=[^\n]{0,4}[가-힣])/);
   // [2026.10.19 3번 읽기 — 시험 묶음 종류별 정확도 "계약서 당사자 표 54%"] 머리말 낱말이 없어도("매도인과 매수인은 …") 이름표 바로 뒤에 이름이 없으면 서명란 표를 본다 — 개발용 매매계약서 48개 중 매도인 34·매수인 39가 비어 있었다
@@ -7182,9 +7182,10 @@ function ihParseDeath_(text) {
   if (r.종류 === '사망진단서' || r.종류 === '시체검안서' || /사\s*망\s*진\s*단\s*서|시\s*체\s*검\s*안\s*서/.test(head)) {
     var ns = head.search(/(?:^|\n)[ \t]*\d?[ \t]*성[ \t]*(?:\n|명)/); // "1 성명" · "1 성 ⏎ 명" · "1 성 ⏎ 3 주민등록번호 … ⏎ 명 ⏎ 고객A 피상속인"
     if (ns >= 0) {
-      var nl = head.slice(ns).split('\n').slice(1, 11).map(function (x) { return x.trim(); });
+      if (head[ns] === '\n') ns++; // [2026-12-24] 맞은 자리가 앞 줄의 줄바꿈이라 첫 줄이 늘 빈 줄 — 「1 성명 ○○○」처럼 한 줄에 적힌 이름을 못 읽었다(가짜 서류 시험 fake-docs-check)
+      var nl = head.slice(ns).split('\n').slice(1, 10).map(function (x) { return x.trim(); });
       var nm0 = /^(?:\d\s*)?성\s*명\s*[:：]?\s*([가-힣]{2,4})$/.exec(head.slice(ns).split('\n')[0].trim());
-      var hit = nm0 ? nm0[1] : (nl.filter(function (x) { return /^[가-힣]{2,4}$/.test(x) && !/^(성별|직업|주소|명|성명|연번호|병록|번호|생년월일|실제생년월일|사망진단서|시체검안서|원본대조필|원부대조필|등록기준지)$/.test(x); })[0] || '');
+      var hit = nm0 && !nameNotPerson_(nm0[1]) ? nm0[1] : (nl.filter(function (x) { return /^[가-힣]{2,4}$/.test(x) && !/^(성별|직업|주소|명|성명|연번호|병록|번호|생년월일|실제생년월일|사망진단서|시체검안서|원본대조필|원부대조필|등록기준지)$/.test(x) && !nameNotPerson_(x); })[0] || '');
       if (hit) r.성명 = hit;
     }
     var rr = /주\s*민\s*등\s*록\s*번\s*호\s*[,:：]?\s*(\d{6})\s*-\s*(\d{7})/.exec(head);

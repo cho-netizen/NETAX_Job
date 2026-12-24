@@ -5019,7 +5019,7 @@ function cpfNounLike_(s) {
   return false;
 }
 // 짐작한 이름이 사람 이름 같은가 — 성씨로 시작하고 흔한 낱말이 아님(규칙이 칸으로 준 이름은 성씨를 보지 않는다)
-function cpfLikelyName_(nm) { const s = String(nm || ''); if (!/^[가-힣]{2,4}$/.test(s)) return false; if (cpfNounLike_(s)) return false; if (s.length === 4) return CPF_SURNAME2_.test(s); return CPF_SURNAME_.indexOf(s[0]) !== -1 || CPF_SURNAME2_.test(s); } // 네 글자는 복성(남궁·황보 …)일 때만
+function cpfLikelyName_(nm) { const s = String(nm || ''); if (!/^[가-힣]{2,4}$/.test(s)) return false; if (cpfNounLike_(s) || nameNotPerson_(s)) return false; if (s.length === 4) return CPF_SURNAME2_.test(s); return CPF_SURNAME_.indexOf(s[0]) !== -1 || CPF_SURNAME2_.test(s); } // 네 글자는 복성(남궁·황보 …)일 때만
 function cpfUnitAmounts_(text) {
   const t = String(text || ''), out = [], BIG = { 억: 1e8, 만: 1e4 } /* 조는 뺌 — "제63조"(조문 번호)가 63조 원이 됐다(개발용 1,140건) */, SMALL = { 천: 1000, 백: 100, 십: 10 };
   const start = /(\d[\d,]*(?:\.\d+)?|[일이삼사오육칠팔구])?[ \t]*(억|천|백|십|만)/g, tok = /[ \t]*(\d[\d,]*(?:\.\d+)?|[일이삼사오육칠팔구])?[ \t]*(억|천|백|십|만)/y;
@@ -5059,6 +5059,7 @@ function cpfUnitAmounts_(text) {
 function cpfBadName_(nm) {
   const s = String(nm || '');
   if (!/^[가-힣]{2,5}$/.test(s)) return true;
+  if (nameNotPerson_(s)) return true; // [2026-12-24] 이름이 될 수 없는 낱말(재발급·열람용 …)
   if (cpfNounLike_(s)) return true; // [2026.10.19 1번 밤작업 ③] 서식·서류 낱말(정보·제공·요건·한정·기산일 …)
   if (/^(주소|성명|이름|주민|등록|번호|전화|연락|날인|인감|서명|또는|에게|사이|으로|이며|이고|본인|대리|기타|성별|상호|법인|동명|쌍방|관계|당사자|상대방|명의|부동산|소유|공유|각자|모두|전원|일방|본건|다음|아래|해당|각각|공동|함께)/.test(s)) return true;
   if (/(인|자|주)$/.test(s) && /^(매도|매수|임대|임차|증여|수증|상속|피상속|채무|채권|위임|수임|신청|소유|예금|의뢰|양도|양수|대표|세대|납세)/.test(s)) return true; // 역할 낱말

@@ -2598,7 +2598,7 @@
   // ============================================================
   var NXAI_VIEW_LABELS_ = { dashboard: '오늘', booking: '예약·상담', workmanage: '사건 목록', clientmanage: '고객', collections: '수금',
     casehandling: '개요', ledger: '사실(장부)', lawsearch: '법령·서식', docs: '서류', taxcalc: '계산', print: '세액인쇄', taxplan: '절세', reportwriter: '보고서',
-    'memo-text': '메모', 'memo-hand': '메모(손글씨)', reporthub: '보고서들', settings: '설정', manual: '매뉴얼', homepost: '홈페이지 글', taxgap: '건전세정', eumchat: '이음챗' };
+    'memo-text': '메모', 'memo-hand': '메모(손글씨)', reporthub: '보고서들', settings: '설정', manual: '매뉴얼', homepost: '홈페이지 글', shortcuts: '바로가기', taxgap: '건전세정', eumchat: '이음챗' };
   // 각 화면의 "그 사건으로 열기" 함수(goTo*_)를 그대로 쓴다 — 화면 버튼이 하는 것과 같은 동작.
   function nxAiOpenJobView_(view, caseId, clientId, then, taxTab){
     var side = nxAiEl_('sideAI');
@@ -3728,10 +3728,12 @@
     // [2026.11.15 명령 계획서 2절] 지금 메뉴 이름으로도 — 옛 이름(작업 관리·고객 관리·대시보드…)만 알아들어 "사건 목록 열어"가 넥스로 갔다
     [/사건\s*목록/, 'workmanage'], [/^고객\s*(화면|목록|창)?\s*(열어|열기|보여|띄워|가자|가\s*줘|이동|켜)/, 'clientmanage'], [/예약\s*[·.]?\s*상담|예약\s*(화면|창)/, 'booking'],
     [/오늘\s*(화면|탭|창)/, 'dashboard'], [/고객\s*열람/, 'reportwriter'], [/보고서들/, 'reporthub'], [/사실\s*\(?\s*장부|장부\s*(화면|탭|창)/, 'ledger'],
-    [/절세\s*(화면|탭|창|플랜)/, 'taxplan'], [/건전\s*세정/, 'taxgap'], [/홈\s*페이지\s*글/, 'homepost'], [/이음\s*챗|고객\s*대화/, 'eumchat'], [/법령\s*[·.]?\s*서식/, 'lawsearch'], [/사건\s*작업|개요\s*(화면|탭|창)/, 'casehandling']
+    [/절세\s*(화면|탭|창|플랜)/, 'taxplan'], [/건전\s*세정/, 'taxgap'], [/바로\s*가기/, 'shortcuts'], [/홈\s*페이지\s*글/, 'homepost'], [/이음\s*챗|고객\s*대화/, 'eumchat'], [/법령\s*[·.]?\s*서식/, 'lawsearch'], [/사건\s*작업|개요\s*(화면|탭|창)/, 'casehandling']
   ];
   var NXAI_LOCAL_OPEN_RE_ = /(열어|열기|보여|띄워|가자|가\s*줘|이동|켜\s*줘|들어가)/;
   var NXAI_LOCAL_JUDGE_RE_ = /(왜|어떻게|어떤|검토|분석|판단|의견|전략|가능(한|할|해|성)|될까|되나|맞나|맞는지|해석|비교|추천|설명|이유|위험|요약|정리해|작성해|써\s*줘|만들어|고쳐|수정해|얼마|세액은|절세|신고\s*해야)/;
+
+  var NXAI_SC_OPEN_RE_ = /(열어|열기|띄워|들어가)\s*(줘|주라|주세요|줄래|라|봐|봐라|자)?\s*[.!~]*\s*$/;
 
   function nxAiDetectLocal_(text){
     var t = String(text || '').trim();
@@ -3742,6 +3744,9 @@
     var judgeT = /(수금|입금)/.test(t) ? t.replace(/얼마(나|를)?/g, '') : t;
     judgeT = judgeT.replace(/설명서/g, ''); // "사용설명서 열어줘"의 '설명'은 판단 요청이 아니다
     if (NXAI_LOCAL_JUDGE_RE_.test(judgeT)) return null;
+    // [2026-12-24] 「홈택스 열어」 — 바로가기에 있는 이름이면 0원으로 새 탭(shortcuts.html nxScFind_). 이름이 꼭 같으면 먼저, 이름 일부만 맞으면 다른 뜻을 모두 본 뒤 맨 끝에
+    var scOpen = NXAI_SC_OPEN_RE_.test(t) && typeof nxScFind_ === 'function', scHit = scOpen ? nxScFind_(t, true) : [];
+    if (scHit.length) return { kind: 'shortcut', items: scHit };
     // [2026.10.14] "이 사건 처리하자" — 처리탭 도구로 단계별 점검(nxAiCaseProc_). "예약 승인 처리해줘" 같은 다른 처리 요청은 제외
     if (NXAI_CP_RE_.test(t) && !/(예약|승인|거절|수금|입금|메모|삭제|등록)/.test(t) && (/사건/.test(t) || /^\s*(이\s*건\s*)?처리\s*(하자|합시다|해\s*줘|해)\s*[.!~]*$/.test(t))) return { kind: 'caseproc' };
     if (/자동\s*계산/.test(t)){
@@ -3768,6 +3773,7 @@
     for (var i = 0; i < NXAI_LOCAL_VIEWS_.length; i++){
       if (NXAI_LOCAL_VIEWS_[i][0].test(t) && (NXAI_LOCAL_OPEN_RE_.test(t) || t.length <= 20)) return { kind: 'open', view: NXAI_LOCAL_VIEWS_[i][1] };
     }
+    if (scOpen && !/사건|서류|파일|폴더|보고서|검토서/.test(t)){ scHit = nxScFind_(t, false); if (scHit.length) return { kind: 'shortcut', items: scHit }; }
     return null;
   }
 
@@ -3856,6 +3862,13 @@
       return { md: '어느 사건인지 골라 주세요(' + what + ').', note: '[⚡바로 처리] 사건 후보 ' + found.list.length + '건 — 선택 대기',
         choices: found.list.slice(0, 8).map(function(c){ return { label: (c.사건명 || c.고객명) + (nxCaseClosed_(c) ? ' (' + c.상태 + ')' : ''), run: function(){ return onOne(c); } }; }) };
     };
+    if (intent.kind === 'shortcut'){
+      var scBtn = function(x){ return { label: x.name + ' 열기', run: function(){ return { md: '**' + x.name + '** — ' + (nxScOpen_(x) ? '새 탭으로 열었습니다.' : '새 탭이 막혀 있습니다. 브라우저에서 이 사이트의 팝업을 허용하면 열립니다.'), note: '[⚡바로 처리] ' + x.name + ' 열기' }; } }; };
+      if (intent.items.length > 1) return Promise.resolve({ md: '어느 것을 열까요?', say: '어느 것을 열까요?', note: '[⚡바로 처리] 바로가기 후보 ' + intent.items.length + '개', choices: intent.items.slice(0, 8).map(scBtn) });
+      var scOne = intent.items[0];
+      if (nxScOpen_(scOne)) return Promise.resolve({ md: '**' + scOne.name + '** — 새 탭으로 열었습니다.', say: scOne.name + ' 열었습니다.', note: '[⚡바로 처리] ' + scOne.name + ' 열기' });
+      return Promise.resolve({ md: '**' + scOne.name + '** — 아래 단추를 누르면 열립니다.', say: '화면의 단추를 누르면 열립니다.', note: '[⚡바로 처리] ' + scOne.name + ' 열기 단추', choices: [scBtn(scOne)] });
+    }
     if (intent.kind === 'open'){
       var needsCase = ['casehandling', 'ledger', 'lawsearch', 'docs', 'taxcalc', 'print', 'reportwriter', 'workmanage'].indexOf(intent.view) !== -1;
       if (!needsCase){ nxAiOpenJobView_(intent.view); return Promise.resolve({ md: VIEW_LABEL(intent.view) + ' 화면을 열었습니다.', note: '[⚡바로 처리] ' + VIEW_LABEL(intent.view) + ' 화면 열기' }); }
