@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-24 09:07 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-24 11:03 UTC) -->
   <base target="_top">
   <!-- [2026-12-24] 공용 PC — 세무사님 「언제어디서든 항상 같은 환경」·전자책상 검토서에서 찾은 흠(남의 PC에서 넥스를 쓰고 창만 닫으면
      고객 이름·사건 내용 사본이 그 브라우저에 남음) → 「권커푸배」.
@@ -3136,7 +3136,7 @@
     document.body.appendChild(ov);
     ov.querySelector('.nxfv-title').textContent = title;
     W = { ov: ov, q: function(s){ return ov.querySelector(s); } };
-    W.esc = function(e){ if (e.key !== 'Escape' || !W) return; if (document.querySelector('.nx-confirm-ov, .nxc-ov')) return; e.stopPropagation(); if (W.big){ W.big.remove(); W.big = null; return; } SL.close(); };
+    W.esc = function(e){ if (e.key !== 'Escape' || !W) return; if (document.querySelector('#nxDialogOverlay')) return; e.stopPropagation(); if (W.big){ W.big.remove(); W.big = null; return; } SL.close(); };
     document.addEventListener('keydown', W.esc, true);
     tool('닫기', SL.close);
     return W;
@@ -3152,6 +3152,7 @@
   // ── 확인할 묶음 목록 ──
   SL.list = async function(caseId, onClose){
     var w = shell('묶음 PDF 분리선 — 확인할 묶음'); w.onClose = onClose; w.caseId = caseId;
+    tool('서류 규칙표', function(){ SL.rules(caseId, onClose); }, true);
     var b = w.q('.nxsl-body'); b.textContent = '묶음 찾는 중…';
     try {
       var r = await gas(caseId, 'splitList', { deep: true }); if (W !== w) return;
@@ -3160,6 +3161,40 @@
         + r.items.map(function(x, i){ return '<tr><td>' + (x.need ? '<b>' + esc(x.state) + '</b>' : esc(x.state)) + (x.want ? ' · 넥스가 고치는 중' : '') + '</td><td class="n">' + esc(x.name) + (x.why ? '<div style="color:var(--muted,#667);">' + esc(x.why) + '</div>' : '') + '</td><td>' + (x.docs || '') + '</td><td><button type="button" class="nxfv-btn" data-i="' + i + '">분리선 보기</button></td></tr>'; }).join('') + '</table></div>';
       b.querySelectorAll('[data-i]').forEach(function(bt){ bt.addEventListener('click', function(){ var x = r.items[+bt.getAttribute('data-i')]; SL.open({ caseId: caseId, fileId: x.orig, name: x.name, items: r.items, onClose: onClose }); }); });
     } catch (e) { if (W === w) b.textContent = '묶음 목록을 불러오지 못했습니다: ' + errText(e); }
+  };
+
+  // ── 서류 규칙표 — 서류 제목·종류를 알아보는 낱말을 고친다. 넣기 전에 이 사건에서 몇 줄 바뀌는지 먼저 보인다 ──
+  SL.rules = async function(caseId, onClose){
+    var w = shell('서류 규칙표'); w.onClose = onClose; w.caseId = caseId;
+    tool('확인할 묶음', function(){ SL.list(caseId, onClose); }, true);
+    var b = w.q('.nxsl-body'); b.textContent = '규칙표 읽는 중…';
+    var R; try { R = await gas(caseId, 'docRules', { do: 'list' }); } catch (e) { if (W === w) b.textContent = '규칙표를 읽지 못했습니다: ' + errText(e); return; }
+    if (W !== w) return;
+    var mine = R.items.filter(function(x){ return x.scope === 'all' || String(x.scope) === String(caseId); });
+    b.innerHTML = (R.broken ? '<div style="color:#b3261e;margin-bottom:8px;">' + esc(R.broken) + '</div>' : '')
+      + '<div style="font-size:13px;margin-bottom:8px;">GAS가 서류를 잘못 알아볼 때 여기에 낱말을 적으시면 다음 서류 읽기부터 그대로 봅니다. 이미 정하신 서류 종류는 바꾸지 못합니다.</div>'
+      + '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;"><select data-r="kind" style="max-width:100%;"><option value="doctype">이 글이 있으면 이 서류로</option><option value="title">이 글이면 새 서류 시작</option><option value="notTitle">이 글은 서류 제목 아님</option></select>'
+      + '<input data-r="word" placeholder="낱말(두 글자 이상)" style="width:180px;"><input data-r="to" list="nxslRoles" placeholder="서류 종류" style="width:150px;"><datalist id="nxslRoles">' + (R.roles || []).map(function(x){ return '<option value="' + esc(typeof x === 'string' ? x : (x.v || x.name || '')) + '">'; }).join('') + '</datalist>'
+      + '<select data-r="scope"><option value="case">이 사건만</option><option value="all">모든 사건</option></select><button type="button" class="nxfv-btn" data-r="see">바뀌는 것 보기</button></div><div data-r="out" style="margin:8px 0;font-size:13px;"></div>'
+      + (mine.length ? '<div style="overflow-x:auto;"><table class="nxsl-list"><tr><th>갈래</th><th>낱말</th><th>종류</th><th>어디에</th><th>누가</th><th></th></tr>' + mine.map(function(x){ return '<tr><td>' + esc((R.kinds || {})[x.kind] || x.kind) + '</td><td>' + esc(x.word) + '</td><td>' + esc(x.to || '') + '</td><td>' + (x.scope === 'all' ? '모든 사건' : '이 사건만') + '</td><td>' + esc(x.by || '') + '</td><td><button type="button" class="nxfv-btn" data-off="' + esc(x.id) + '">지우기</button></td></tr>'; }).join('') + '</table></div>' : '<div style="font-size:13px;">더하신 규칙이 없습니다. 지금은 원래 규칙으로만 봅니다.</div>')
+      + (R.canBack ? '<div style="margin-top:10px;"><button type="button" class="nxfv-btn" data-r="back">직전 판으로 되돌리기</button></div>' : '');
+    var g = function(k){ return b.querySelector('[data-r="' + k + '"]'); }, out = g('out');
+    var val = function(){ return { kind: g('kind').value, word: g('word').value, to: g('to').value, scope: g('scope').value }; };
+    var run = async function(o, bt){ bt.disabled = true; try { var r = await gas(caseId, 'docRules', o); say(r.what || '했습니다'); if (W === w) SL.rules(caseId, onClose); } catch (e) { bt.disabled = false; say(errText(e), true); } };
+    g('kind').addEventListener('change', function(){ g('to').style.display = g('kind').value === 'doctype' ? '' : 'none'; out.textContent = ''; });
+    ['word', 'to', 'scope'].forEach(function(k){ g(k).addEventListener('input', function(){ out.textContent = ''; }); });
+    g('word').addEventListener('keydown', function(e){ if (e.key === 'Enter' && !e.isComposing) g('see').click(); });
+    g('see').addEventListener('click', async function(){
+      var v = val(), bt = g('see'); bt.disabled = true; out.textContent = '세는 중…';
+      try {
+        var r = await gas(caseId, 'docRules', Object.assign({ do: 'preview' }, v)); if (W !== w) return;
+        out.innerHTML = '<b>이 사건에서 ' + r.n + '줄이 바뀝니다</b>' + (r.kept ? ' · 이미 정하신 ' + r.kept + '줄은 그대로' : '') + (v.scope === 'all' ? ' · 다른 사건은 다음에 서류를 읽을 때 적용되어 여기서 세지 못합니다' : '')
+          + (r.hits || []).slice(0, 12).map(function(h){ return '<div>· ' + esc(h.file || '') + (h.page ? ' ' + h.page + '쪽' : '') + (h.from ? ' : ' + esc(h.from) : '') + ' → ' + esc(h.keep ? '그대로' : h.to) + '</div>'; }).join('') + '<div style="margin-top:6px;"><button type="button" class="nxfv-btn" data-r="save">이대로 넣기</button></div>';
+        g('save').addEventListener('click', function(){ run(Object.assign({ do: 'save' }, v), g('save')); });
+      } catch (e) { out.textContent = errText(e); } finally { bt.disabled = false; }
+    });
+    b.querySelectorAll('[data-off]').forEach(function(x){ x.addEventListener('click', function(){ run({ do: 'off', id: x.getAttribute('data-off') }, x); }); });
+    if (g('back')) g('back').addEventListener('click', function(){ run({ do: 'back' }, g('back')); });
   };
 
   // ── 한 묶음 ──
@@ -12246,6 +12281,13 @@ function nxMdOpenWindow(title, src, opts){
                 return '<input type="text" data-ob-f="' + esc(k) + '" placeholder="' + esc(ph) + (k === '취득일' ? '(2020-05-01)' : '') + '" style="width:' + w + 'px;">';
               }).join('')
             + '<button type="button" id="chObSave" class="ghost-btn">저장</button><button type="button" id="chObNew" class="ghost-btn" style="display:none;">새로 쓰기</button></div></div>';
+          // [2026-12-24 GAS 도구 고쳐 쓰기] 잘못 읽힌 양도 자산 지우기·되살리기
+          var asL = (ob || {}).계산자산 || [], goL = (ob || {}).지운자산 || [];
+          if (asL.length || goL.length){
+            oh += '<div style="margin-top:8px;"><b>계산에 들어간 양도 자산</b> <span style="color:var(--sub);">— 서류를 잘못 읽어 생긴 자산은 지우시면 계산기와 처리개요에서 함께 빠지고, 서류를 다시 읽어도 되살아나지 않습니다</span>'
+              + asL.map(function(x){ return '<div style="padding:3px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center;"><button type="button" class="ghost-btn sm" data-as-drop="' + esc(x.id) + '">지우기</button><span>자산 ' + x.n + ' · ' + esc(x.소재지 || '소재지 모름') + esc((x.동 ? ' ' + x.동 : '') + (x.호 ? ' ' + x.호 : '')) + '</span><span style="color:var(--sub);">칸 ' + x.칸 + (x.출처 ? ' · ' + esc(x.출처) : '') + '</span></div>'; }).join('')
+              + goL.map(function(x){ return '<div style="padding:3px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center;color:var(--sub);"><button type="button" class="ghost-btn sm" data-as-back="' + esc(x.gid) + '">되살리기</button><span>지움 · ' + esc(x.소재지 || '소재지 모름') + esc(x.동호 ? ' ' + x.동호 : '') + ' · ' + esc(x.누가) + (x.까닭 ? ' — ' + esc(x.까닭) : '') + '</span></div>'; }).join('') + '</div>';
+          }
           oh += '</div>';
           h += oh;
         }
@@ -12453,6 +12495,10 @@ function nxMdOpenWindow(title, src, opts){
           Array.prototype.forEach.call(body.querySelectorAll('button[data-ob-drop]'), function(b){ b.addEventListener('click', function(){
             if (b.getAttribute('data-sure') !== '1'){ b.setAttribute('data-sure', '1'); b.textContent = '정말 지우기'; setTimeout(function(){ b.removeAttribute('data-sure'); b.textContent = '지우기'; }, 4000); return; }
             b.disabled = true; call({ step: 'ledgerObjDrop', id: b.getAttribute('data-ob-drop') }).then(function(res){ if (res) reload(); else b.disabled = false; }); }); });
+          Array.prototype.forEach.call(body.querySelectorAll('button[data-as-drop]'), function(b){ b.addEventListener('click', function(){
+            if (b.getAttribute('data-sure') !== '1'){ b.setAttribute('data-sure', '1'); b.textContent = '정말 지우기'; setTimeout(function(){ b.removeAttribute('data-sure'); b.textContent = '지우기'; }, 4000); return; }
+            b.disabled = true; call({ step: 'ledgerAssetDrop', id: b.getAttribute('data-as-drop') }).then(function(res){ if (res) reload(); else b.disabled = false; }); }); });
+          Array.prototype.forEach.call(body.querySelectorAll('button[data-as-back]'), function(b){ b.addEventListener('click', function(){ b.disabled = true; call({ step: 'ledgerAssetDrop', undo: true, gid: b.getAttribute('data-as-back') }).then(function(res){ if (res) reload(); else b.disabled = false; }); }); });
           Array.prototype.forEach.call(body.querySelectorAll('button[data-ob-sell]'), function(b){ b.addEventListener('click', function(){ b.disabled = true; call({ step: 'ledgerObjSell', id: b.getAttribute('data-ob-sell') }).then(function(res){ if (res) reload(); else b.disabled = false; }); }); });
         }
         // [2026.11.01 복잡사건] 가족 탭 — 열 때 불러와 그림(사람·지난 이전·합산·시간줄·빈칸·같은 고객 사건) + 적기·잇기 계산·미래 계획
@@ -12465,6 +12511,10 @@ function nxMdOpenWindow(title, src, opts){
         var famRender = function(fm){
           var who = {}; (fm.사람 || []).forEach(function(p){ who[p.id] = p.이름; }); var nm = function(x){ return who[x] || x || ''; };
           var fh = '<b class="nx-l3" style="display:inline-block; margin:6px 6px 4px 0;">사람</b> <span style="color:var(--sub);">' + esc((fm.사람 || []).length) + '명 — 같은 고객의 사건이 함께 씁니다</span>';
+          // [2026-12-24] 적으신 칸과 다른 넥스 값 — 받아들이기를 누르셔야 바뀐다
+          var famSug = []; [['사람', 'ledgerFamPerson', 'person'], ['법인', 'ledgerFamCorp', 'corp'], ['지분', 'ledgerFamShare', 'share'], ['이전', 'ledgerFamTransfer', 'transfer']].forEach(function(g){ (fm[g[0]] || []).forEach(function(o){ Object.keys(o.다름 || {}).forEach(function(k){ famSug.push({ step: g[1], field: g[2], id: o.id, k: k, was: o[k], now: o.다름[k].값, by: o.다름[k].누가 || '넥스', head: g[0] === '이전' ? (o.날짜 || '') + ' ' + (o.종류 || '') : g[0] === '지분' ? (o.사람 || '') + ' ' + (o.법인 || '') : (o.이름 || '') }); }); }); });
+          var famTx = function(v){ return Array.isArray(v) ? v.join(', ') : v === true ? '예' : v === false ? '아니오' : String(v == null ? '' : v); };
+          if (famSug.length) fh += '<div style="margin:6px 0; padding:8px 12px; border:1px solid var(--line); border-left:4px solid #c8a244; border-radius:8px;"><b>적으신 값과 다른 제안 ' + famSug.length + '개</b>' + famSug.map(function(s, n){ return '<div style="margin-top:4px;">' + esc(s.head) + ' · ' + esc(s.k) + ' <b>' + esc(famTx(s.was)) + '</b> — ' + esc(s.by) + '는 ' + esc(famTx(s.now)) + ' <button type="button" class="ghost-btn sm" data-fm-take="' + n + '">받아들이기</button> <button type="button" class="ghost-btn sm" data-fm-stay="' + n + '">그대로</button></div>'; }).join('') + '</div>';
           fh += (fm.사람 || []).length ? tbl(['이름', '관계', '생년월일', '사망일', '배우자', '부모', '메모', ''], fm.사람.map(function(p){ return '<tr>' + cell(p.이름 || '', 90) + cell(p.관계 || '', 80) + cell(p.생년월일 || '', 90) + cell(p.사망일 || '', 90) + cell(nm(p.배우자), 80) + cell((Array.isArray(p.부모) ? p.부모 : String(p.부모 || '').split(/[,·]/)).map(function(x){ return nm(String(x).trim()); }).filter(Boolean).join('·'), 90) + cell(p.메모 || p.출처 || '', 200, ' color:var(--sub);') + '<td style="padding:3px 8px; border-top:1px solid var(--line);"><button type="button" class="ghost-btn sm" data-fm-drop="' + esc(p.id) + '">지우기</button></td></tr>'; }).join('')) : '<div class="log-empty">아직 사람이 없습니다 — 아래에서 더하거나, 이전 줄을 적으면 이름이 저절로 들어갑니다</div>';
           fh += '<div id="chFmP" style="margin-top:6px; display:flex; gap:6px; flex-wrap:wrap; align-items:center;">' + famIn('이름', '이름', 90) + famIn('관계', '관계(본인 기준)', 110) + famIn('생년월일', '생년월일', 100, '예: 1940-02-01') + famIn('사망일', '사망일', 100, '예: 2027-06-01') + famIn('배우자', '배우자 이름', 100) + famIn('부모', '부모 이름', 100, '쉼표로 여럿 — 손자녀면 꼭(세대생략 할증·자녀 수 판정에 씀)') + '<button type="button" id="chFmPSave" class="ghost-btn">사람 저장</button></div>';
           // [2026.11.04 큰일 ⑦] 법인·지분 — 누가 어느 법인을 몇 % 갖나(기준일 현재). 제2차 납세의무·법인거래·특정법인·일감 판정이 칸이 비면 이 지분을 먼저 읽는다
@@ -12497,6 +12547,9 @@ function nxMdOpenWindow(title, src, opts){
             + '<div><button type="button" id="chFmPlRun" class="ghost-btn">계획 견주기</button></div>';
           famBox.innerHTML = fh;
           var go = function(step, payload, btn){ if (btn) btn.disabled = true; return call(Object.assign({ step: step }, payload)).then(function(res){ if (btn) btn.disabled = false; return res; }); };
+          Array.prototype.forEach.call(famBox.querySelectorAll('button[data-fm-take], button[data-fm-stay]'), function(b){ b.addEventListener('click', function(){
+            var take = b.hasAttribute('data-fm-take'), s = famSug[Number(b.getAttribute(take ? 'data-fm-take' : 'data-fm-stay'))], o = { id: s.id }, p = {}; o[s.k] = take ? s.now : s.was; p[s.field] = o;
+            go(s.step, p, b).then(function(res){ if (res){ showToast(take ? '받아들였습니다.' : '적으신 값을 그대로 두었습니다.', 'success'); famLoad(); } }); }); });
           document.getElementById('chFmPSave').addEventListener('click', function(){ var f = famVals(document.getElementById('chFmP')); if (!f.이름){ showToast('이름을 적어 주세요.', 'warning'); return; } go('ledgerFamPerson', { person: f }, this).then(function(res){ if (res){ showToast(res.message || '저장했습니다.', 'success'); famLoad(); } }); });
           document.getElementById('chFmKSave').addEventListener('click', function(){ var f = famVals(document.getElementById('chFmK')); if (!f.이름){ showToast('법인 이름을 적어 주세요.', 'warning'); return; } if (f.상장) f.상장 = f.상장 === '예'; go('ledgerFamCorp', { corp: f }, this).then(function(res){ if (res){ showToast(res.message || '저장했습니다.', 'success'); famLoad(); } }); });
           document.getElementById('chFmSSave').addEventListener('click', function(){ var f = famVals(document.getElementById('chFmS')); if (!f.사람 || !f.법인 || !f.비율){ showToast('주주 이름·법인·지분 %를 적어 주세요.', 'warning'); return; } go('ledgerFamShare', { share: f }, this).then(function(res){ if (res){ showToast(res.message || '저장했습니다.', 'success'); famLoad(); } }); });
@@ -25144,6 +25197,82 @@ function nxMdOpenWindow(title, src, opts){
     };
   })();
 
+  // [2026.12.17 양코 흡수 — 상속 재산분할·지분검증] 양도코리아 상속세 「재산분할」은 재산마다 상속인 지분(분수)을 넣어
+  //  상속인별 받은 재산을 셈하고, 재산마다 나눈 합계가 그 재산가액과 원 단위로 같은지(「지분검증」 — 다르면 「불일치(n원)」)를 본다.
+  //  넥스는 이 결과를 상속인별 실제 상속재산가액(§3의2① 안분·§19 배우자 실제상속액의 바탕)으로 쓴다.
+  //  p.assets: [{ name, value, shares: [{ heir, num, den } | { heir, ratio } | { heir, amount }] }]
+  //  끝수: 분수·비율 몫은 원 미만 버림(양코와 같이 합계가 모자라면 「불일치」로 보임). p.remainderTo === 'largest'면
+  //  그 재산에서 몫이 가장 큰 상속인에게 모자란 원을 붙여 맞춘다(넥스 기본은 보이기만 — 누구에게 붙일지는 분할협의서 몫).
+  window.inheritanceAssetSplitJS = function (p) {
+    p = p || {};
+    const assets = Array.isArray(p.assets) ? p.assets : [];
+    if (!assets.length) return { error: '나눌 상속재산(assets)이 없습니다.' };
+    const heirOrder = [];
+    const heirMap = {};
+    const addHeir = function (n) { n = String(n || '').trim(); if (!n) return null; if (!heirMap[n]) { heirMap[n] = { 성명: n, 받은재산합계: 0, 재산별: [] }; heirOrder.push(n); } return heirMap[n]; };
+    (Array.isArray(p.heirs) ? p.heirs : []).forEach(function (h) { addHeir(h && (h.name || h.성명 || h)); });
+    const rows = [];
+    let allOk = true;
+    const notes = [];
+    assets.forEach(function (a, ai) {
+      const value = Math.round(Number(a && (a.value != null ? a.value : a.가액)) || 0);
+      const nm = (a && (a.name || a.재산)) || ('재산' + (ai + 1));
+      const shares = Array.isArray(a && a.shares) ? a.shares : [];
+      let fracSum = 0, fracKnown = true;
+      const parts = shares.map(function (s) {
+        const heir = addHeir(s && (s.heir || s.name || s.성명));
+        let amt = 0, frac = null;
+        if (s && s.amount != null && s.amount !== '') { amt = Math.round(Number(s.amount) || 0); frac = value ? amt / value : 0; }
+        else if (s && s.num != null && s.den != null && Number(s.den) > 0) { frac = Number(s.num) / Number(s.den); amt = Math.floor(value * Number(s.num) / Number(s.den) + 1e-7); }
+        else if (s && s.ratio != null) { frac = Number(s.ratio) || 0; amt = Math.floor(value * frac + 1e-7); }
+        else fracKnown = false;
+        if (frac != null) fracSum += frac;
+        return { heir: heir, amt: amt, label: s && s.num != null && s.den != null ? (s.num + '/' + s.den) : (s && s.ratio != null ? String(s.ratio) : (s && s.amount != null ? '금액' : '')) };
+      }).filter(function (x) { return x.heir; });
+      let sum = parts.reduce(function (t, x) { return t + x.amt; }, 0);
+      let diff = value - sum;
+      let fixedTo = null;
+      if (diff !== 0 && p.remainderTo === 'largest' && parts.length && Math.abs(diff) <= parts.length) {
+        let big = 0; parts.forEach(function (x, i) { if (x.amt > parts[big].amt) big = i; });
+        parts[big].amt += diff; fixedTo = parts[big].heir.성명; sum += diff; diff = 0;
+      }
+      parts.forEach(function (x) { x.heir.받은재산합계 += x.amt; x.heir.재산별.push({ 재산: nm, 지분: x.label, 금액: x.amt }); });
+      const fracOk = !fracKnown || Math.abs(fracSum - 1) < 1e-9 || shares.every(function (s) { return s && s.amount != null && s.amount !== ''; });
+      const ok = diff === 0 && fracOk;
+      if (!ok) allOk = false;
+      rows.push({ 재산: nm, 가액: value, 나눔합계: sum, 차이: diff, 지분합: Math.round(fracSum * 1e6) / 1e6,
+        판정: ok ? '일치함' : (diff !== 0 ? '불일치(' + Math.abs(diff) + '원 ' + (diff > 0 ? '모자람' : '넘침') + ')' : '지분 합이 1이 아님'),
+        끝수붙임: fixedTo });
+      if (diff !== 0 && Math.abs(diff) <= parts.length) notes.push(nm + ': 원 미만 버림으로 ' + diff + '원이 남음 — 분할협의서대로 한 상속인 몫에 붙이거나 remainderTo:"largest"로 맞춤');
+    });
+    const heirs = heirOrder.map(function (n) { return heirMap[n]; });
+    const totalValue = rows.reduce(function (t, r) { return t + r.가액; }, 0);
+    const totalSplit = heirs.reduce(function (t, h) { return t + h.받은재산합계; }, 0);
+    if (p.estateTotal != null && Math.round(Number(p.estateTotal) || 0) !== totalValue) {
+      allOk = false;
+      notes.push('나눈 재산가액 합계 ' + totalValue + '원이 상속재산가액 ' + Math.round(Number(p.estateTotal) || 0) + '원과 다름 — 빠진 재산이 없는지 확인(나누지 않은 재산은 법정상속분대로 보는지 [확인 필요: 분할 전 재산의 상속인별 귀속])');
+    }
+    return { 재산별: rows, 상속인별: heirs, 재산가액_합계: totalValue, 나눔_합계: totalSplit, 모두일치: allOk,
+      판정: allOk ? '모두 일치함' : '불일치 있음', 안내: notes };
+  };
+  (function () {
+    const base_ = window.allocateInheritanceTaxByHeirJS;
+    // 재산분할(assetSplit)을 넘기면 상속인별 실제상속재산가액을 그 결과로 채운다(이름이 같은 상속인 줄, 없으면 새 줄).
+    window.allocateInheritanceTaxByHeirJS = function (agg, heirs, a3, a4, assetSplit) {
+      if (!assetSplit || !Array.isArray(assetSplit.assets) || !assetSplit.assets.length) return base_.apply(this, arguments);
+      const sp = window.inheritanceAssetSplitJS(assetSplit);
+      if (sp.error) return sp;
+      const list = Array.isArray(heirs) ? heirs.map(function (h) { return Object.assign({}, h); }) : [];
+      sp.상속인별.forEach(function (h) {
+        const f = list.filter(function (x) { return String(x.name || x.성명 || '').trim() === h.성명; })[0];
+        if (f) f.actualInheritedValue = h.받은재산합계; else list.push({ name: h.성명, actualInheritedValue: h.받은재산합계 });
+      });
+      const r = base_.call(this, agg, list, a3, a4);
+      if (r && !r.error) { r.재산분할 = sp; if (!sp.모두일치) r.알림 = (r.알림 || []).concat(['재산분할 지분검증: ' + sp.판정 + ' — ' + sp.재산별.filter(function (x) { return x.판정 !== '일치함'; }).map(function (x) { return x.재산 + ' ' + x.판정; }).join(', ')]); }
+      return r;
+    };
+  })();
+
   // 조특법§30의5(창업자금)·§30의6(가업승계 주식등) 증여세 과세특례 ([별지 제10호의2서식]) — Code.js toolCalculateSpecialRateGiftTax와 동일 로직.
   // [2026.10.22 검토대상 증여-7] 조특법 §30의6②(2019.12.31. 신설, 2020.1.1. 이후 증여분) — 가업 주식을 증여받아 승계한 거주자가 2인 이상이면
   //  각자 받은 주식등을 1인이 모두 받은 것으로 보아 증여세를 매기고, 조특령 §27의6② 1호: 같은 날 받았으면 그 세액을 각자 받은 주식 가액에 비례해 나눈다.
@@ -33025,6 +33154,99 @@ function nxMdOpenWindow(title, src, opts){
       안내: 'isMajorShareholder(최대주주등 해당 여부)와 ownedShares(보유주식수)를 판정할 때는 시행령§53⑤에 따라 평가기준일부터 소급 1년 이내에 최대주주등이 양도하거나 증여한 주식등도 그 보유주식등에 합산해서 판단해야 합니다(이 계산기는 그 합산을 자동으로 반영하지 않으므로 입력 전에 직접 확인하세요).'
     });
   };
+  // [2026.12.17 양코 흡수] 양도코리아 양도세 「주택수 및 과세특례」 고르기 창(11갈래, 사람이 고름)을 넥스 계산 입력·결과로 저절로 고른다.
+  //  갈래: 해당없음 · 3주택 · 3주택(입주권 포함) · 2주택 · 2주택(입주권 포함) · 과세되는 1세대1주택 · 미분양[조특법98] · 지방미분양[98의2]
+  //   · 장기일반민간임대[97의3] · 장기임대[97의4] · 용도변경(상가→주택). 양코 창 안내: 「중과배제주택 혹은 중과유예에 해당하는 경우에는 '해당없음'」.
+  //  t = 넥스 양도 거래 입력, r = calculateTransferTaxSingleJS 결과(없으면 여기서 셈). 결과 {갈래, 까닭}.
+  //  t.houseCountRightIncluded(그 주택 수 안의 조합원입주권·분양권 수)는 이 갈래(입주권 포함)에만 쓴다 — 세율은 multiHouseCount로 이미 정해짐.
+  window.ydkHouseCategoryJS = function (t, r) {
+    t = t || {};
+    const at = String(t.assetType || '');
+    if (!/house|right|presale|입주권|분양권|주택/.test(at)) return { 갈래: '해당없음', 까닭: '주택·입주권·분양권이 아님(' + (at || '자산 종류 없음') + ')' };
+    if (!r) { try { r = window.calculateTransferTaxSingleJS(t); } catch (e) { r = null; } }
+    if (t.rentalSpecialType === 'rental_general') return { 갈래: '장기일반민간임대[97의3]', 까닭: '조특법 §97의3 장기일반민간임대주택 장기보유특별공제 특례' };
+    if (t.rentalSpecialType === 'rental_long') return { 갈래: '장기임대[97의4]', 까닭: '조특법 §97의4 장기임대주택 장기보유특별공제 추가공제' };
+    const up = String(t.unsoldHouseReductionProvision || '');
+    if (up === 'sect98_2') return { 갈래: '지방미분양[98의2]', 까닭: '조특법 §98의2 지방 미분양주택 — 중과 배제·기본세율' };
+    if (/^sect98(_[3-8])?$/.test(up)) return { 갈래: '미분양[조특법98]', 까닭: '조특법 §98 계열 미분양주택(' + up.replace('sect98_', '§98의').replace('sect98', '§98') + ') [확인 필요: 양코 갈래가 §98 본조만인지 계열 전체인지 — 감면은 감면 칸에서 따로]' };
+    if (t.houseConversionDate) return { 갈래: '용도변경(상가→주택)', 까닭: '주거용으로 용도 바꾼 날(' + String(t.houseConversionDate).slice(0, 10) + ') — 소득세법 §95⑤·⑥ 장기보유특별공제(2025.1.1. 이후 양도분)' };
+    if (t.isOneHouseOneFamily) {
+      const taxed = r && !r.error && (r.고가주택_1세대1주택 || Number(r.산출세액) > 0);
+      return taxed ? { 갈래: '과세되는 1세대1주택', 까닭: r.고가주택_1세대1주택 ? '1세대1주택 고가주택 — 12억 넘는 몫 과세(소득세법 §89①3호·§95③)' : '1세대1주택이나 세액이 남음(비과세 요건 일부 불충족)' }
+        : { 갈래: '해당없음', 까닭: '1세대1주택 비과세(세액 0)' };
+    }
+    const n = Number(t.multiHouseCount) || 0;
+    if (n >= 2) {
+      const sur = r && !r.error && Array.isArray(r.세율가산_내역) && r.세율가산_내역.some(function (x) { return /다주택/.test(String(x)); });
+      if (!sur) return { 갈래: '해당없음', 까닭: n + '주택이나 다주택 중과 안 됨(비조정지역·중과배제·중과유예) — 양코 창 안내대로 「해당없음」' };
+      const withR = Number(t.houseCountRightIncluded) > 0 || /right|presale|입주권|분양권/.test(at);
+      return { 갈래: (n >= 3 ? '3주택' : '2주택') + (withR ? '(입주권 포함)' : ''), 까닭: '다주택 중과(' + r.세율가산_내역.filter(function (x) { return /다주택/.test(String(x)); }).join(' · ') + ')' };
+    }
+    return { 갈래: '해당없음', 까닭: '1주택 아님·다주택 아님' };
+  };
+  // 양도 단건 결과에 양코 갈래를 붙인다(신고서 ⑦ 세율구분·주택수 칸 대조·검토서 근거). 계산 숫자는 바꾸지 않음.
+  (function () {
+    const s5_ = window.calculateTransferTaxSingleJS;
+    window.calculateTransferTaxSingleJS = function (t) {
+      const r = s5_(t);
+      try { if (r && !r.error && t) r.주택수_과세특례_갈래 = window.ydkHouseCategoryJS(t, r); } catch (e) {}
+      return r;
+    };
+  })();
+  // [2026.12.17 양코 흡수] 양도코리아 「비상장주식등평가서·평가조서」 출력과 같은 몫 — 넥스 계산 결과를 평가서 한 장(md 표)으로.
+  //  숫자는 모두 위 계산 결과에서 옮긴다(넥스·사람이 짓지 않음). 근거: 상증법 §63①1호나목·시행령 §54①②④·§56·§53⑧.
+  (function () {
+    const base_ = window.calculateUnlistedStockValueJS;
+    const w_ = function (v) { if (v == null || v === '' || !isFinite(Number(v))) return ''; const n = Math.round(Number(v)); return (n < 0 ? '-' : '') + String(Math.abs(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); };
+    window.calculateUnlistedStockValueJS = function (p) {
+      const r = base_(p);
+      if (!r || r.error) return r;
+      p = p || {};
+      const L = [];
+      L.push('# 비상장주식 평가명세서');
+      L.push('');
+      L.push('| 항목 | 값 |');
+      L.push('|---|---|');
+      if (p.companyName) L.push('| 법인명 | ' + String(p.companyName).replace(/\|/g, '/') + ' |');
+      L.push('| 평가기준일 | ' + (p.valuationDate || '') + ' |');
+      L.push('| 발행주식총수 | ' + w_(r.발행주식총수) + '주 |');
+      L.push('| 평가대상 주식수 | ' + w_(r.평가대상주식수) + '주 |');
+      L.push('| 부동산과다보유법인(시행령 §54④) | ' + (r.부동산과다보유법인 ? '해당' : '해당 없음') + ' |');
+      L.push('');
+      L.push('## 1. 1주당 순손익가치(시행령 §56)');
+      L.push('| 사업연도 | 순손익액 | 가중치 |');
+      L.push('|---|---|---|');
+      L.push('| 평가기준일 전 1년 | ' + w_(p.netProfit1YearAgo) + ' | 3 |');
+      L.push('| 평가기준일 전 2년 | ' + w_(p.netProfit2YearsAgo) + ' | 2 |');
+      L.push('| 평가기준일 전 3년 | ' + w_(p.netProfit3YearsAgo) + ' | 1 |');
+      L.push('| **1주당 순손익가치** | **' + w_(r.순손익가치_1주당) + '** | 순손익가치환원율 10% |');
+      L.push('');
+      L.push('## 2. 1주당 순자산가치(시행령 §55)');
+      L.push('| 항목 | 값 |');
+      L.push('|---|---|');
+      L.push('| 순자산가액 | ' + w_(p.netAssetValue) + ' |');
+      L.push('| **1주당 순자산가치** | **' + w_(r.순자산가치_1주당) + '** |');
+      L.push('');
+      L.push('## 3. 1주당 평가액(시행령 §54①)');
+      L.push('| 항목 | 값 |');
+      L.push('|---|---|');
+      L.push('| 가중평균 | ' + (r.가중치 || '') + ' |');
+      L.push('| 순자산가치만으로 평가(§54④) | ' + (r.순자산가치100퍼센트_적용 ? '해당' : '해당 없음') + ' |');
+      L.push('| 순자산가치 ' + Math.round((r.순자산가치_하한율 || 0) * 100) + '% 하한 적용(§54①단서) | ' + (r.순자산가치80퍼센트_하한적용 ? '적용' : '적용 안 함') + ' |');
+      L.push('| **1주당 평가액** | **' + w_(r.평가액_1주당) + '** |');
+      L.push('');
+      L.push('## 4. 평가총액(상증법 §63③)');
+      L.push('| 항목 | 값 |');
+      L.push('|---|---|');
+      L.push('| 1주당 평가액 × 평가대상 주식수 | ' + w_((r.평가총액 || 0) - (r.최대주주할증액 || 0)) + ' |');
+      L.push('| 최대주주등 할증(' + Math.round((r.최대주주할증률 || 0) * 100) + '%)' + (r.할증평가배제여부 ? ' — 배제(시행령 §53⑧)' : '') + ' | ' + w_(r.최대주주할증액) + ' |');
+      L.push('| **평가총액** | **' + w_(r.평가총액) + '** |');
+      const notes = [].concat(r.시행령54_안내 || [], r.안내 ? [r.안내] : []).filter(Boolean);
+      if (notes.length) { L.push(''); L.push('## 참고'); notes.forEach(function (t) { L.push('- ' + String(t)); }); }
+      r.평가명세서_md = L.join('\n');
+      return r;
+    };
+  })();
 
   // [2026.09 버그수정] 1990.8.31 이전 취득 부동산은 개별공시지가 제도(1990.8.30 최초 고시) 자체가
   // 없어 취득당시 기준시가를 그대로 구할 수 없다 — 예전엔 "직접 확인해서 입력하라"는 경고만
@@ -35996,6 +36218,26 @@ function tcFetchHoListForDongInput_(buildingKey, dongNm, dongInputEl, onResult){
 // [2026.09 버그수정] defaultKeyword(예: 사건개요서에 이미 입력해둔 소재지)를 넘기면 검색어를
 // 미리 채우고 바로 검색까지 실행한다 — 안 그러면 처리개요에서 이미 검색해서 골라둔 주소를
 // 증빙확보 등 다른 화면에서 또 처음부터 입력해야 했다.
+// [2026.12.17 양코 흡수] 주소를 고르면 그 주소 칸에 딸린 「관할세무서」 단추(open-tax-office-guide)의 칸을 저절로 채운다
+//  (서버 TaxOffice.js — 국세청 「세무서 찾기」 관할구역 표, 0원). 주소를 새로 골랐으면 납세지가 바뀐 것이라 세무서도 새 주소로 바꾼다. 못 정하면 그대로 둔다(단추로 이어서).
+// 관할세무서 숨은 칸을 바꾼 뒤 양도인·수증자 자료에도 들어가게(그 칸은 input 이벤트로 자료에 적힘 — 예전 손 입력 길은 이벤트 없이 칸만 바꿔 자료에 안 들어갔음)
+function tcOfficeFire_(el){ try { el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); } catch (e) {} }
+function tcAutoTaxOfficeAfterPick_(picked){
+  try {
+    const addr = String((picked && (picked.roadAddr || picked.jibunAddr)) || '');
+    if (!addr) return;
+    document.querySelectorAll('[data-action="open-tax-office-guide"]').forEach(function(btn){
+      const aEl = btn.dataset.addressInput ? document.getElementById(btn.dataset.addressInput) : null;
+      const oEl = btn.dataset.officeInput ? document.getElementById(btn.dataset.officeInput) : null;
+      if (!aEl || !oEl || String(aEl.value || '') !== addr) return;
+      callGas('tax_office_lookup', { _bg: 1, siNm: picked.siNm, sggNm: picked.sggNm, emdNm: picked.emdNm, roadAddr: picked.roadAddr, jibunAddr: picked.jibunAddr }).then(function(r){
+        if (!r || !r.ok || !r.세무서 || String(aEl.value || '') !== addr) return;
+        oEl.value = r.세무서; oEl.dataset.autoAddr = addr; tcOfficeFire_(oEl);
+        btn.textContent = r.세무서; btn.title = r.세무서 + '(세무서코드 ' + r.세무서코드 + ') — 주소로 저절로 찾음';
+      }).catch(function(){});
+    });
+  } catch (e) {}
+}
 function openAddressSearchModal_(onPick, defaultKeyword){
   const overlay = document.createElement('div');
   overlay.className = 'modal-overlay';
@@ -36035,6 +36277,7 @@ function openAddressSearchModal_(onPick, defaultKeyword){
           const picked = juso[numVal(btn.dataset.addrIdx)];
           close();
           onPick(picked);
+          tcAutoTaxOfficeAfterPick_(picked); // [2026.12.17 양코 흡수] 납세지 주소를 고르면 관할 세무서도 저절로
         });
       });
     }).catch(function(err){
@@ -38615,6 +38858,17 @@ function openIndustrialComplexLotModal_(idx){
 // 같은 모달에서 물을 수 있게 한다(선택 안 함 = 적용 안 함으로 처리, 세금을 더 걷는 방향의
 // 안전한 기본값 — 사용자가 틀렸다면 명시적으로 "예"를 골라야 한다).
 function showMissingFieldsModal_(title, items, onConfirm){
+  // [2026.12.17 양코 흡수] 「관할세무서」 항목은 묻기 전에 납세지 주소로 먼저 찾는다(서버 TaxOffice.js, 0원) — 찾으면 넣고 목록에서 뺌, 못 찾은 것만 물음
+  const offs_ = items._officeTried ? [] : items.filter(function(it){ return typeof it.officeAddr === 'function' && String(it.officeAddr() || '').trim(); });
+  if (offs_.length){
+    Promise.all(offs_.map(function(it){
+      return callGas('tax_office_lookup', { _bg: 1, address: String(it.officeAddr()).trim() }).then(function(r){ if (r && r.ok && r.세무서){ it.set(r.세무서); it._officeDone = true; } }).catch(function(){});
+    })).then(function(){
+      const rest = items.filter(function(it){ return !it._officeDone; }); rest._officeTried = true;
+      showMissingFieldsModal_(title, rest, onConfirm);
+    });
+    return;
+  }
   if (!items.length){ onConfirm(); return; }
   const overlay = document.createElement('div');
   overlay.className = 'modal-overlay';
@@ -38700,6 +38954,7 @@ function openRealPriceModal_(lawdCd, onPick){
           const picked = items[numVal(b.dataset.realIdx)];
           close();
           onPick(picked);
+          tcAutoTaxOfficeAfterPick_(picked); // [2026.12.17 양코 흡수] 납세지 주소를 고르면 관할 세무서도 저절로
         });
       });
     }).catch(function(err){
@@ -39138,12 +39393,12 @@ async function tcRunAutoCalcTransfer_(){
   });
   // [2026.10.07 신규, 재검토121] 관할세무서 확인이 세액계산(자동계산)에 빠져있으면 인쇄서식의
   // "OO세무서장 귀하"가 끝까지 공란으로 남는다 — 다른 핵심 항목과 똑같이 확인 목록에 넣는다.
-  // 여기서 AI가 채우지 못했으면(주소→관할세무서 매칭표가 없어 거의 항상 비어있을 것이다)
+  // 여기서 AI가 채우지 못했으면 — [2026.12.17] 이제 묻기 전에 주소로 먼저 찾는다(showMissingFieldsModal_·officeAddr). 못 찾은 것만
   // 빈 텍스트칸으로 물어본다 — 지금 당장 모르면 비워두고, 나중에 양도인 카드의 "관할세무서"
   // 버튼으로 조회해도 된다(강제하지 않음).
   if (transferSellers[0] && !transferSellers[0].taxOffice){
     missing.push({
-      fieldLabel: '관할세무서(양도인)', type: 'text',
+      fieldLabel: '관할세무서(양도인)', type: 'text', officeAddr: function(){ return transferSellers[0].address || ((document.getElementById('trTransferorAddress') || {}).value) || ''; },
       set: function(v){ transferSellers[0].taxOffice = v; }
     });
   }
@@ -39180,7 +39435,7 @@ async function tcRunAutoCalcGift_(){
   const doneeTaxOfficeEl = document.getElementById('giftDoneeTaxOffice');
   if (doneeTaxOfficeEl && !doneeTaxOfficeEl.value){
     missing.push({
-      fieldLabel: '관할세무서(수증자)', type: 'text',
+      fieldLabel: '관할세무서(수증자)', type: 'text', officeAddr: function(){ return (document.getElementById('giftDoneeAddress') || {}).value || ''; },
       set: function(v){ doneeTaxOfficeEl.value = v; doneeTaxOfficeEl.dispatchEvent(new Event('input', { bubbles: true })); if (typeof tcSyncTaxOfficeButtons_ === 'function') tcSyncTaxOfficeButtons_(taxCalcGiftPane); }
     });
   }
@@ -39229,7 +39484,7 @@ async function tcRunAutoCalcInheritance_(){
   const ihTaxOfficeEl = document.getElementById('ihDeceasedTaxOffice');
   if (ihTaxOfficeEl && !ihTaxOfficeEl.value){
     missing.push({
-      fieldLabel: '관할세무서(피상속인)', type: 'text',
+      fieldLabel: '관할세무서(피상속인)', type: 'text', officeAddr: function(){ return (document.getElementById('ihDeceasedAddress') || {}).value || ''; },
       set: function(v){ ihTaxOfficeEl.value = v; ihTaxOfficeEl.dispatchEvent(new Event('input', { bubbles: true })); if (typeof tcSyncTaxOfficeButtons_ === 'function') tcSyncTaxOfficeButtons_(taxCalcInheritancePane); }
     });
   }
@@ -45861,6 +46116,13 @@ function pfRow_(n, label, value, opts){
 // 정식명칭이다 — 그 경우만 "장 귀하"를 붙이고, 그 외(세무사님이 "역삼세무서장"처럼 이미 완전한
 // 형태로 적었거나 다른 식으로 적은 경우)는 그대로 쓰고 "귀하"만 붙인다. 비어있으면(아직 조회
 // 안 함) 예전처럼 "세무서장 귀하"로 둔다.
+// [2026.12.17] 관할 세무서를 저절로 못 정했을 때 예전 길(국세청 조회 쪽·받아 적기)로 — 까닭을 먼저 보인다
+function tcTaxOfficeManual_(btn, why){
+  nxAlert_(why + '\n\n국세청 조회 쪽으로 이어서 찾습니다.').then(function(){
+    const prev = btn.dataset.action; btn.dataset.action = 'open-tax-office-guide-manual';
+    btn.click(); btn.dataset.action = prev;
+  });
+}
 function pfTaxOfficeGreeting_(taxOffice){
   const t = String(taxOffice || '').trim();
   if (!t) return '세무서장 귀하';
@@ -49875,7 +50137,29 @@ function handleTaxCalcClick_(e){
   } else if (action === 'open-pre1990-standard-price'){
     openPre1990StandardPriceModal_(numVal(btn.dataset.idx));
   } else if (action === 'open-tax-office-guide'){
-    // 특정 주소를 넣으면 관할세무서를 바로 알려주는 안정적인 공개 API가 확인되지 않아, 국세청 공식
+    // [2026.12.17 양코 흡수] 주소로 관할 세무서를 먼저 저절로 찾는다(서버 TaxOffice.js — 국세청 「전국 세무관서」 관할구역 표, 0원).
+    //  못 정하면(읍면동으로 갈리는데 읍면동이 없음·표에 없는 시군구) 까닭·후보를 보이고 아래 예전 길(국세청 조회 쪽 열기·받아 적기)로.
+    (function(){
+      const aEl = btn.dataset.addressInput ? document.getElementById(btn.dataset.addressInput) : null;
+      const oEl = btn.dataset.officeInput ? document.getElementById(btn.dataset.officeInput) : null;
+      const ad = aEl ? aEl.value.trim() : '';
+      const manual_ = function(msg){ tcTaxOfficeManual_(btn, msg); };
+      if (!ad) { manual_('주소가 비어 있습니다 — 주소를 먼저 넣으면 관할 세무서를 저절로 찾습니다.'); return; }
+      const keep = btn.textContent; btn.textContent = '찾는 중…'; btn.disabled = true;
+      callGas('tax_office_lookup', { address: ad }).then(function(r){
+        btn.disabled = false;
+        if (r && r.ok && r.세무서) {
+          if (oEl) { oEl.value = r.세무서; oEl.dataset.autoAddr = ad; tcOfficeFire_(oEl); }
+          btn.textContent = r.세무서; btn.title = r.세무서 + '(세무서코드 ' + r.세무서코드 + ') — ' + (r.근거 || '');
+          if (typeof showToast === 'function') showToast('관할 세무서: ' + r.세무서 + ' (세무서코드 ' + r.세무서코드 + ')', 'success');
+        } else {
+          if (oEl && oEl.dataset.autoAddr && oEl.dataset.autoAddr !== ad) { oEl.value = ''; delete oEl.dataset.autoAddr; tcOfficeFire_(oEl); btn.textContent = '관할세무서'; } else btn.textContent = keep;
+          manual_((r && r.까닭 ? r.까닭 : '관할 세무서를 정하지 못했습니다') + (r && r.후보 && r.후보.length ? '\n후보: ' + r.후보.join(', ') : ''));
+        }
+      }).catch(function(e){ btn.disabled = false; btn.textContent = keep; manual_('관할 세무서 찾기 실패: ' + (e && e.message || e)); });
+    })();
+  } else if (action === 'open-tax-office-guide-manual'){
+    // [2026.12.17] 이 길은 저절로 찾기(위 open-tax-office-guide)가 못 정했을 때만 — 예전 설명: 특정 주소를 넣으면 관할세무서를 바로 알려주는 안정적인 공개 API가 확인되지 않아, 국세청 공식
     // 조회 페이지로 바로 연결 + 주소 클립보드 복사로 구현했다(완전 자동입력은 아니지만 실제로 동작함).
     const targetId = btn.dataset.addressInput;
     const el = targetId ? document.getElementById(targetId) : null;
@@ -49900,7 +50184,7 @@ function handleTaxCalcClick_(e){
       return nxPrompt_('조회된 관할세무서 이름을 입력하세요(비워두면 취소).', officeEl.value || '', '관할세무서 저장').then(function(name){
         if (name == null) return;
         const trimmed = name.trim();
-        officeEl.value = trimmed;
+        officeEl.value = trimmed; delete officeEl.dataset.autoAddr; tcOfficeFire_(officeEl);
         btn.textContent = trimmed || '관할세무서';
       });
     });
@@ -52355,6 +52639,9 @@ function tcLoadTransferCalcIn_(caseObj, force){
     if (!tcCurrentCase || tcCurrentCase.id !== caseObj.id) return false;
     if (!force && tcTypedSeq_ !== typed0){ if (typeof showToast === 'function') showToast('장부의 계산기 입력 값이 도착했지만, 그사이 칸을 고치셔서 덮지 않았습니다 — 장부 값으로 바꾸려면 「칸 채우기」를 눌러 주세요.', 'warning'); return false; }
     var st = JSON.parse(JSON.stringify(r.state));
+    // [2026-12-24] 세무사님이 저장하신 계산이 있으면 그 칸이 먼저 — 장부 값은 저장본에 아예 없던 칸만 채우고, 다른 칸은 「장부에는 ○○」로 보여 누르셔야 바뀐다
+    var held = force ? null : tcUserSavedTransfer_(caseObj);
+    if (held){ tcHoldSavedTransfer_(caseObj, held, st); tcCalcInHash_[caseObj.id] = r.hash || ''; return true; }
     transferSellers = Array.isArray(st.transferSellers) && st.transferSellers.length ? st.transferSellers : [{}];
     transferContracts = Array.isArray(st.transferContracts) ? st.transferContracts : [];
     transferAssets = st.transferAssets;
@@ -52363,6 +52650,55 @@ function tcLoadTransferCalcIn_(caseObj, force){
     if (typeof renderTransferPane === 'function') renderTransferPane();
     return true;
   }).catch(function(){ return false; });
+}
+function tcUserSavedTransfer_(caseObj){
+  var src = tcCurrentCase && tcCurrentCase.id === caseObj.id ? tcCurrentCase : caseObj;
+  var e = (Array.isArray(src.세액계산결과) ? src.세액계산결과 : []).filter(function(x){ return x && !x.안 && x.도구키 === 'tr' && x.저장값; }).slice(-1)[0];
+  return e && e.누가 !== '넥스' && Array.isArray(e.저장값.transferAssets) && e.저장값.transferAssets.length ? JSON.parse(JSON.stringify(e.저장값)) : null;
+}
+var TC_HOLD_LISTS_ = [['transferAssets', 'a'], ['transferContracts', 'c'], ['transferSellers', 'seller'], ['acquisitionContracts', 'acq']];
+function tcHoldBlank_(v){ return v === undefined || v === null || v === '' || v === false || (Array.isArray(v) && !v.length); }
+function tcHoldSavedTransfer_(caseObj, sv, led){
+  var diffs = [];
+  TC_HOLD_LISTS_.forEach(function(p){
+    var key = p[0], g = p[1], mine = Array.isArray(sv[key]) ? sv[key] : [], theirs = Array.isArray(led[key]) ? led[key] : [];
+    if (!mine.length && key !== 'transferAssets') mine = theirs; // 저장본에 이 묶음이 통째로 없으면 장부 것으로
+    else theirs.forEach(function(t, i){
+      if (!t || typeof t !== 'object') return;
+      if (!mine[i]){ if (Object.keys(t).some(function(k){ return !/^_|^id$|Id$/.test(k) && !tcHoldBlank_(t[k]); })) diffs.push({ list: key, i: i, whole: true, 이름: (g === 'seller' ? '양도인' : g === 'c' ? '양도계약' : g === 'acq' ? '취득계약' : '자산') + ' ' + (i + 1), 전: '(없음)', 후: '장부에만 있음', v: t }); return; }
+      Object.keys(t).forEach(function(k){
+        if (tcHoldBlank_(t[k]) && tcHoldBlank_(mine[i][k])) return;
+        if (!Object.prototype.hasOwnProperty.call(mine[i], k) || mine[i][k] === undefined || mine[i][k] === null){ mine[i][k] = t[k]; return; }
+        var h = tcScenarioHuman_(g, i, k, mine[i][k], t[k]);
+        if (h) diffs.push({ list: key, i: i, k: k, 이름: h.이름, 전: h.전, 후: h.후, v: t[k] });
+      });
+    });
+    sv[key] = mine;
+  });
+  transferSellers = sv.transferSellers.length ? sv.transferSellers : [{}];
+  transferContracts = sv.transferContracts; transferAssets = sv.transferAssets; acquisitionContracts = sv.acquisitionContracts;
+  if (typeof renderTransferPane === 'function') renderTransferPane();
+  tcHoldDiffDraw_(caseObj, diffs);
+}
+function tcHoldDiffDraw_(caseObj, diffs){
+  var box = document.getElementById('tcLedgerDiff'); if (!box) return;
+  if (!diffs.length){ box.hidden = true; box.innerHTML = ''; return; }
+  var cur = { transferAssets: function(){ return transferAssets; }, transferContracts: function(){ return transferContracts; }, transferSellers: function(){ return transferSellers; }, acquisitionContracts: function(){ return acquisitionContracts; } };
+  box.innerHTML = '<span class="tc-ledger-diff-t">저장하신 값을 그대로 두었습니다 — 장부와 다른 칸 ' + diffs.length + '개</span>'
+    + '<span class="tc-ledger-diff-list">' + diffs.map(function(d, n){ return '<span style="display:inline-flex; align-items:center; gap:4px; margin:2px 10px 2px 0;">' + escapeHtml(d.이름) + ' <b>' + escapeHtml(d.전) + '</b> · 장부에는 ' + escapeHtml(d.whole ? '있음' : d.후) + ' <button type="button" class="ghost-btn sm" data-tc-hold="' + n + '">장부 값으로</button></span>'; }).join('') + '</span>'
+    + '<button type="button" class="ghost-btn" data-tc-hold="all">모두 장부 값으로</button><button type="button" class="ghost-btn" data-tc-hold="keep">그대로 두기</button>';
+  box.hidden = false;
+  box.onclick = function(ev){
+    var b = ev.target.closest('[data-tc-hold]'); if (!b || !tcCurrentCase || tcCurrentCase.id !== caseObj.id) return;
+    var w = b.getAttribute('data-tc-hold');
+    if (w === 'keep'){ box.hidden = true; box.innerHTML = ''; return; }
+    var take = w === 'all' ? diffs : [diffs[Number(w)]];
+    take.forEach(function(d){ var l = cur[d.list](); if (d.whole) { if (!l[d.i]) l.push(d.v); } else if (l[d.i]) l[d.i][d.k] = d.v; });
+    window.tcDirty_ = true;
+    renderTransferPane();
+    showToast(take.length + '칸을 장부 값으로 바꿨습니다. 다시 계산해 저장하셔야 남습니다.', 'success');
+    tcHoldDiffDraw_(caseObj, diffs.filter(function(d){ return take.indexOf(d) === -1; }));
+  };
 }
 function tcFillTransferPartiesIfEmpty_(caseObj){
   if (!caseObj || caseObj.세목 !== 'transfer') return;
@@ -53079,6 +53415,7 @@ function tcSaveCurrentResult_(opts){
     구분: taxCalcTier === 'simple' ? '간편계산' : '정밀계산',
     요약: text,
     최종세액: Number.isFinite(totalNum) ? totalNum : undefined,
+    누가: window.nxWorkBy_ || '세무사님', // [2026-12-24] 다시 열 때 이 저장본을 장부 값이 덮지 않게(세무사님 것)
     계산일: tcTodayStr_() // [2026.10.22] 한국 날짜(예전 세계 표준시 — 오전 9시 전 전날로 찍힘)
   };
   if (dateSnapshot_) entry.기준일스냅샷 = dateSnapshot_;
@@ -63931,6 +64268,8 @@ function hpShort_(p, k) {
         var b = ev.target.closest('[data-act]'), tr = ev.target.closest('tr[data-key]'); if (!tr) return;
         if ((b && b.getAttribute('data-act') === 'more') || (!b && !tr.classList.contains('bk-more') && !ev.target.closest('button, select, input, a, textarea, label'))) { bkbMore_(tr.getAttribute('data-key')); return; } // [2026-12-08] 줄을 누르면 할 일 모두 펼침
         if (!b) return;
+        if (b.getAttribute('data-act') === 'amt') bkbAmtEdit_(tr.getAttribute('data-key'), b);
+        if (b.getAttribute('data-act') === 'amtdoc') { b.disabled = true; bkbSet_(tr.getAttribute('data-key'), { amt: '' }, null); }
         if (b.getAttribute('data-act') === 'draft') bkbDraft_(tr.getAttribute('data-key'));
         if (b.getAttribute('data-act') === 'folder') bkbFolder_(tr.getAttribute('data-key'), b);
         if (b.getAttribute('data-act') === 'wehago') bkbWehago_(tr.getAttribute('data-key'), b);
@@ -64834,7 +65173,7 @@ function hpShort_(p, k) {
         btn.disabled = false;
         if (!r || !r.ok) { bkbOut_(ttl, '<div>' + bkEsc_((r && r.error) || '맞대지 못했습니다') + '</div>'); return; }
         var L = r.lines || {}, f = function(n){ return n == null ? '—' : Number(n).toLocaleString('ko-KR'); };
-        x.amt = String(r.final); if (r.row) { x.read = r.row.read; x.check = r.row.check; x.stage = r.row.stage; } bkbRender_(bkbToday_());
+        x.amt = String(r.final); if (r.row) { x.amt = r.row.amt; x.amtBy = r.row.amtBy; x.amtDoc = r.row.amtDoc; x.read = r.row.read; x.check = r.row.check; x.stage = r.row.stage; } bkbRender_(bkbToday_());
         var h = '<div class="bk-meta">' + bkEsc_(r.period || '') + (r.closed ? ' · 위하고에서 마감된 신고서' : ' · 위하고 작성 중(마감 전)') + (r.fileUrl ? ' · <a href="' + bkEsc_(r.fileUrl) + '" target="_blank" rel="noopener">읽은 칸 파일</a>' : '') + '</div>'
           + '<table class="bk-tbl" style="margin:6px 0;"><tbody>'
           + [['매출 과세표준', L.매출과세표준], ['매출세액', L.매출세액], ['매입세액', L.매입세액], ['납부(환급)세액', L.납부세액], ['경감·공제세액', L.경감공제], ['예정고지세액', L.예정고지], ['차가감 납부할 세액', L.차가감납부할세액]]
@@ -64859,7 +65198,7 @@ function hpShort_(p, k) {
         btn.disabled = false;
         if (!r || !r.ok) { bkbOut_(ttl, '<div>' + bkEsc_((r && r.error) || '맞대지 못했습니다') + '</div>'); return; }
         var f = function(n){ return n == null ? '—' : Number(n).toLocaleString('ko-KR'); }, P = r.picked || {};
-        x.amt = String(r.final); if (r.row) { x.read = r.row.read; x.check = r.row.check; x.stage = r.row.stage; } bkbRender_(bkbToday_());
+        x.amt = String(r.final); if (r.row) { x.amt = r.row.amt; x.amtBy = r.row.amtBy; x.amtDoc = r.row.amtDoc; x.read = r.row.read; x.check = r.row.check; x.stage = r.row.stage; } bkbRender_(bkbToday_());
         var h = '<div class="bk-meta">' + bkEsc_((P.구분 || '') + ' · 귀속 ' + (P.귀속 || '') + ' · 지급 ' + (P.지급 || '') + ' · ' + (P.정기수정 || '')) + (r.closed ? ' · 위하고에서 마감된 신고서' : ' · 위하고 작성 중(마감 전)') + (r.fileUrl ? ' · <a href="' + bkEsc_(r.fileUrl) + '" target="_blank" rel="noopener">읽은 줄 파일</a>' : '') + '</div>'
           + '<div style="overflow-x:auto;"><table class="bk-tbl" style="margin:6px 0;white-space:nowrap;"><thead><tr><th>코드</th><th>소득</th><th>구분</th><th>인원</th><th>총지급액</th><th>소득세 등</th><th>조정환급</th><th>납부 소득세</th></tr></thead><tbody>'
           + (r.rows || []).map(function(a){ return '<tr><td>' + bkEsc_(a.code) + '</td><td>' + bkEsc_(a.소득) + '</td><td>' + bkEsc_(a.구분) + '</td><td style="text-align:right;">' + f(a.인원) + '</td><td style="text-align:right;">' + f(a.총지급액) + '</td><td style="text-align:right;">' + f(a.소득세) + '</td><td style="text-align:right;">' + f(a.조정환급) + '</td><td style="text-align:right;">' + f(a.납부소득세) + '</td></tr>'; }).join('') + '</tbody></table></div>'
@@ -64882,7 +65221,7 @@ function hpShort_(p, k) {
         btn.disabled = false;
         if (!r || !r.ok) { bkbOut_(ttl, '<div>' + bkEsc_((r && r.error) || '맞대지 못했습니다') + '</div>'); return; }
         var f = function(n){ return n == null ? '—' : Number(n).toLocaleString('ko-KR'); }, L = r.lines || {};
-        x.amt = String(r.final); if (r.row) { x.read = r.row.read; x.check = r.row.check; x.stage = r.row.stage; } bkbRender_(bkbToday_());
+        x.amt = String(r.final); if (r.row) { x.amt = r.row.amt; x.amtBy = r.row.amtBy; x.amtDoc = r.row.amtDoc; x.read = r.row.read; x.check = r.row.check; x.stage = r.row.stage; } bkbRender_(bkbToday_());
         var h = '<div class="bk-meta">' + bkEsc_(r.period || '') + (r.closed ? ' · 위하고에서 마감된 신고서' : ' · 위하고 작성 중(마감 전)') + (r.fileUrl ? ' · <a href="' + bkEsc_(r.fileUrl) + '" target="_blank" rel="noopener">읽은 줄 파일</a>' : '') + '</div>'
           + '<table class="bk-tbl" style="margin:6px 0;white-space:nowrap;"><tbody>'
           + M.keys.map(function(k){ return '<tr><td>' + bkEsc_(k) + '</td><td style="text-align:right;">' + f(L[k]) + '</td></tr>'; }).join('') + '</tbody></table>'
@@ -64989,7 +65328,7 @@ function hpShort_(p, k) {
         + '<td title="' + bkEsc_(x.period) + '">' + bkEsc_(x.period) + '</td>'
         + '<td><select data-f="stage" aria-label="단계">' + opts + '</select></td>'
         + '<td><input type="text" data-f="docs" maxlength="1000" value="' + bkEsc_(x.docs) + '" placeholder="통장 ✓ 카드 ✓ …" title="' + bkEsc_(x.docs || '받은 자료를 적습니다 — 이음챗으로 받은 파일은 저절로 적힙니다') + '"></td>'
-        + '<td class="bk-rd" title="' + bkEsc_([x.read ? '읽은 서류: ' + x.read : '읽은 서류 없음 — 기간 폴더에 위하고 신고서·접수증·납부서 PDF를 넣으면 10분 안에 저절로 읽습니다', x.check ? '⚠ 검토: ' + x.check : '', x.calc !== '' && x.calc != null ? '넥스 계산 세액: ' + Number(x.calc).toLocaleString('ko-KR') + '원(' + (x.calcAt || '') + ')' : ''].filter(String).join('\n')) + '">' + (x.check ? '<span style="color:#c62828;">⚠ </span>' : '') + bkEsc_(x.amt !== '' && x.amt != null ? '세액 ' + Number(x.amt).toLocaleString('ko-KR') + '원' : (x.read ? x.read.split(' / ').map(function(r){ return r.split(' — ')[0]; }).join(', ') : '')) + (x.calc !== '' && x.calc != null ? '<span style="color:var(--sub);">' + ((x.amt !== '' && x.amt != null) || x.read ? ' · ' : '') + '계산 ' + Number(x.calc).toLocaleString('ko-KR') + '</span>' : '') + '</td>'
+        + '<td class="bk-rd" title="' + bkEsc_([x.read ? '읽은 서류: ' + x.read : '읽은 서류 없음 — 기간 폴더에 위하고 신고서·접수증·납부서 PDF를 넣으면 10분 안에 저절로 읽습니다', x.check ? '⚠ 검토: ' + x.check : '', x.calc !== '' && x.calc != null ? '넥스 계산 세액: ' + Number(x.calc).toLocaleString('ko-KR') + '원(' + (x.calcAt || '') + ')' : ''].filter(String).join('\n')) + '">' + (x.check ? '<span style="color:#c62828;">⚠ </span>' : '') + bkbAmt_(x) + (x.calc !== '' && x.calc != null ? '<span style="color:var(--sub);">' + ((x.amt !== '' && x.amt != null) || x.read ? ' · ' : '') + '계산 ' + Number(x.calc).toLocaleString('ko-KR') + '</span>' : '') + '</td>'
         + '<td><span class="bk-acts">' + bkwhBtn_(x) + (/^부가가치세 (확정|예정)신고$/.test(x.tax) ? '<button type="button" class="ghost-btn sm" data-act="whvat" title="이 PC 위하고에서 이 거래처 부가가치세신고서를 이 기간으로 조회해 읽고(저장·마감은 안 누름) 넥스 계산 세액과 맞댑니다">위하고 신고서</button>' : '') + (/^원천세 신고/.test(x.tax) ? '<button type="button" class="ghost-btn sm" data-act="whwht" title="이 PC 위하고 급여 창 원천징수이행상황신고서의 「신고리스트」에서 이 지급연월 신고서를 불러와 읽고(저장·마감은 안 누름) 넥스 계산 세액과 맞댑니다">위하고 신고서</button><button type="button" class="ghost-btn sm" data-act="whpay" title="이 PC 위하고 급여 창 급여자료입력에서 이 기간 달마다 사원별 지급·공제를 읽고(재계산·완료는 안 누름) 넥스 원천세 계산과 사람마다 맞댑니다">위하고 급여</button>' : '') + (/^종합소득세 확정신고|^법인세 신고/.test(x.tax) ? '<button type="button" class="ghost-btn sm" data-act="whinc" title="이 PC 위하고 조정 창에서 이 거래처 종합소득세신고서(개인)·법인세 세액조정계산서(법인)를 열어 세액 칸을 읽고(저장·마감은 안 누름) 넥스 계산 세액과 맞댑니다 — 위하고 조정 창의 기수가 이 연도여야 합니다">위하고 신고서</button>' : '') + (/^부가가치세 (확정|예정)신고|^원천세 신고|^종합소득세 확정신고|^법인세 신고/.test(x.tax) ? '<button type="button" class="ghost-btn sm" data-act="filechk" title="신고 앞에 맞출 것(위하고 신고서 읽음·마감·넥스 계산과 맞음·검토 칸·기한)을 짚습니다 — 전자신고 제작·제출은 넥스가 누르지 않고 세무사님이 위하고에서 직접 누르십니다">신고 점검</button>' : '') + (/종합소득세 확정|법인세 신고/.test(x.tax) && !/중간예납|청산소득/.test(x.tax) ? '<button type="button" class="ghost-btn sm" data-act="close" title="' + bkEsc_(x.close ? '지난 점검: ' + x.close : '위하고에서 뽑은 합계잔액시산표(PDF·엑셀)를 이 기간 폴더에 넣고 누르면 마이너스 현금·가지급금·감가상각 누락·부가세 정리분개·재고·한도 조정 대상을 짚습니다') + '">결산 점검' + (x.close && /⚠ [1-9]/.test(x.close) ? ' ⚠' : '') + '</button><button type="button" class="ghost-btn sm" data-act="whclose" title="이 PC 위하고 회계 창 결산자료입력을 열어 과목별 결산정리 금액을 읽고(넣지·저장하지 않음) 빈 과목을 짚습니다 — 전표추가·마감후이월은 그 뒤 승인 단추로만">위하고 결산</button>' : '') + (BKX_EV_RE_.test(x.tax) ? bkxActs_(x) : ((/부가/.test(x.tax) && !/고지서|예정고지/.test(x.tax)) || /종합소득세 확정|법인세 신고|원천세 신고|지급명세서 제출/.test(x.tax) ? '<button type="button" class="ghost-btn sm" data-act="vat" title="이 줄의 계산기를 엽니다 — 부가세(일반·간이)·종합소득세·법인세·원천세·연말정산(지급명세서 줄)을 신고서 칸으로 계산하고, 저장하면 위하고 서류 세액과 맞댑니다">계산</button>' : '') + (/^원천세 신고/.test(x.tax) ? '<button type="button" class="ghost-btn sm" data-act="payxl" title="이 줄에 저장한 원천세 계산(직원 급여·4대보험)으로 위하고 [급여자료입력] 「엑셀불러오기」용 엑셀을 기간 폴더에 만듭니다">급여 엑셀</button>' : '') + (/간이지급명세서|지급명세서 제출/.test(x.tax) ? '<button type="button" class="ghost-btn sm" data-act="paycol" title="이 거래처의 그 기간 원천세 계산 저장본(사람별 급여·지급 명세)을 사람 × 지급월로 모읍니다 — 간이지급명세서·지급명세서를 위하고에 넣을 때 맞대는 표(인쇄 가능)">모음</button>' : '') + (x.needsDocs ? '<button type="button" class="ghost-btn sm" data-act="draft" title="거래처 칸에 맞춘 자료 요청 글 초안">요청 글</button>' : '') + '<button type="button" class="ghost-btn sm" data-act="whscreen" title="' + bkEsc_('크롬에 켜 둔 위하고에서 이 거래처의 ' + bkWhMap_(x.tax).label + '을(를) 열고 표를 읽어 옵니다 — 읽기만 하고 위하고에 저장되는 단추는 누르지 않습니다') + '">위하고 화면</button>' + '<button type="button" class="ghost-btn sm" data-act="folder" title="거래처 폴더(정기-기장대행) 안의 이 기간 자료 폴더를 엽니다 — 없으면 만듭니다">폴더</button>' + (BKB_WEHAGO_RE_.test(x.tax) && !/고지서/.test(x.tax) ? '<button type="button" class="ghost-btn sm" data-act="wehago" title="이 기간 폴더의 통장 거래내역·카드 사용내역으로 위하고 「엑셀서식 불러오기」용 엑셀을 같은 폴더에 만듭니다(통장은 계좌마다, 카드는 신용카드 매입 서식)">위하고 엑셀</button>' : '') + '<button type="button" class="ghost-btn sm" data-act="scan" title="기간 폴더의 위하고 신고서·접수증·납부서 PDF를 지금 읽습니다(10분마다 저절로도 읽음)">서류 읽기</button>' + (x.amt !== '' && x.amt != null && /납부서/.test(x.read || '') ? '<button type="button" class="ghost-btn sm" data-act="pay" title="납부서를 고객 이음챗으로 보낼 글을 만듭니다 — 보내기는 세무사님이 누르십니다">납부서</button>' : (Number(x.amt) > 0 && /위하고 (신고서|원천세 신고서|종합소득세신고서|법인세 세액조정계산서)\(마감\)/.test(x.read || '') ? '<button type="button" class="ghost-btn sm" data-act="pay" title="기간 폴더에 납부서 파일이 없어 위하고 신고서에서 읽은 세액으로 납부 안내 글을 만듭니다 — 보내기는 세무사님이 누르십니다">납부 안내</button>' : ''))) + '</span></td></tr>');
     }).join('') : '<tr><td colspan="8" style="color:var(--sub);">' + (BK_.rows.length ? (BKB_.tab === 'pay' ? '이 기간에 급여·4대보험 줄이 없습니다 — 거래처 카드의 「직원 수」·「원천세 신고 주기」를 적어 저장하면 줄이 생깁니다.' : '이 기간에 기한이 없습니다 — 거래처를 저장하면 그 해 일정이 저절로 생깁니다(다른 해는 해를 고르고 「이 해 일정 만들기」).') : '먼저 「거래처」 탭에서 기장 거래처를 올리세요.') + '</td></tr>';
   }
@@ -65004,6 +65343,21 @@ function hpShort_(p, k) {
         + (notes.length ? '<span title="' + bkEsc_(notes.join('\n')) + '">살펴볼 것 ' + notes.length + '가지: ' + bkEsc_(notes.slice(0, 3).join(' / ')) + (notes.length > 3 ? ' …' : '') + '</span>' : '');
       document.getElementById('bkbRange').value = 'year'; bkbLoad_();
     }).catch(function(e){ btn.disabled = false; document.getElementById('bkbNote').textContent = ''; toast(bkErr_(e)); });
+  }
+  // [2026-12-24] 세액 — 누르면 손으로 적는다. 적으신 값은 서류에서 읽은 값이 덮지 않고, 다르면 「서류에는 ○○」로 보인다. 비우면 서류 값으로 돌아간다
+  function bkbAmt_(x){
+    var has = x.amt !== '' && x.amt != null, mine = !!x.amtBy, doc = x.amtDoc !== '' && x.amtDoc != null && Number(x.amtDoc) !== Number(x.amt);
+    var rd = !has && x.read ? bkEsc_(x.read.split(' / ').map(function(r){ return r.split(' — ')[0]; }).join(', ')) + ' ' : '';
+    return rd + '<button type="button" class="ghost-btn sm" data-act="amt" title="' + (has ? '눌러서 세액을 직접 고칩니다. 비우면 서류에서 읽은 값으로 돌아갑니다' : '세액을 직접 적습니다') + '">' + (has ? '세액 ' + Number(x.amt).toLocaleString('ko-KR') + '원' : '세액 적기') + '</button>'
+      + (mine ? ' <span style="color:var(--sub);">' + (x.amtBy === '넥스' ? '넥스가 적음' : '직접 적음') + (doc ? ' · <button type="button" class="ghost-btn sm" data-act="amtdoc" title="누르면 서류에서 읽은 값으로 바꿉니다">서류에는 ' + Number(x.amtDoc).toLocaleString('ko-KR') + '원</button>' : '') + '</span>' : '');
+  }
+  function bkbAmtEdit_(key, btn){
+    var x = BKB_.rows.filter(function(o){ return o.key === key; })[0]; if (!x) return;
+    var i = document.createElement('input'), done = false; i.type = 'text'; i.inputMode = 'numeric'; i.setAttribute('aria-label', '세액'); i.style.width = '110px'; i.value = x.amt === '' || x.amt == null ? '' : Number(x.amt).toLocaleString('ko-KR');
+    btn.replaceWith(i); i.focus(); i.select();
+    var end = function(save){ if (done) return; done = true; var v = i.value.replace(/[,\s원]/g, ''); if (save && v !== String(x.amt == null ? '' : x.amt)) bkbSet_(key, { amt: v }, null); bkbRender_(bkbToday_()); };
+    i.addEventListener('keydown', function(e){ if (e.key === 'Enter') { e.preventDefault(); end(true); } else if (e.key === 'Escape') { e.stopPropagation(); end(false); } });
+    i.addEventListener('blur', function(){ end(true); });
   }
   function bkbSet_(key, patch, el){
     if (el) el.disabled = true;
@@ -72348,7 +72702,7 @@ function bizAdjCalc(i) {
       <!-- [2026.11.20] 💰 금융거래(1단계 결과 보기) — 세무사님 11-20 「권장대로 하자」(docs/_기록/금융거래_10년검토_계획서_20261120.html)
      세무사님 원문: "1단계로 의뢰인으로 부터 받은 다양한 금융기관의 거래내역을 하나의 파일로 합치는 것" / "일단 1단계만 하자"
      세무사님 11-20 "1단계 금융거래내역을 분석할 수 있는 준비상태로 만드는 것은 그냥 자동으로 gas가 하는 것이지 따로 명령하는 것이 아니다" → "맞다 고쳐라"
-     합치기는 job 서버 1분 틱이 저절로 한다(진행 중 상속 사건 폴더가 바뀌면 바로, 30분마다 전부 — gs-backend/FinProxy.js). 이 창은 명령 없이
+     합치기는 job 서버가 밤에 한 번 저절로 한다(진행 중 상속 사건 전부, 0시부터 — gs-backend/FinProxy.js, 세무사님 12-24 「밤작업 한번으로 하되, 급할때 즉시」). 급하면 「지금 다시 셈」. 이 창은 명령 없이
      합친 결과(시트·계좌·확인할 것)·파일마다 다룬 것을 보여 주고, 세무사님만 정할 수 있는 것(사건 암호·처음 보는 서식의 칸 짝)을 받는다 —
      정하면 금융거래 서버가 그 사건을 바로 다시 합친다. 넥스 도구 bank_merge도 같은 결과를 읽는다. -->
 <style>
@@ -72383,7 +72737,7 @@ function bizAdjCalc(i) {
     <div class="fm-tabs"><button type="button" class="on" data-fm-tab="merge">합친 결과</button><button type="button" data-fm-tab="fmt">은행 서식표</button></div>
     <div id="fmMerge">
       <!-- [2026.11.26] 첫 줄 끝 「지금 다시 셈」 — 세무사님 「그렇게 만들고 커푸배하라」(이 사건 하나만 곧바로, GAS만 0원) -->
-      <div class="fm-row fm-sub" style="align-items:center;gap:8px"><span id="fmCaseLine" style="flex:1"></span><button type="button" class="ghost-btn sm" id="fmNow" title="30분마다 저절로 셈하는 것을 기다리지 않고 이 사건 하나만 지금 다시 합치고 다시 셈합니다(넥스를 쓰지 않아 0원)">지금 다시 셈</button></div>
+      <div class="fm-row fm-sub" style="align-items:center;gap:8px"><span id="fmCaseLine" style="flex:1"></span><button type="button" class="ghost-btn sm" id="fmNow" title="밤에 한 번 저절로 셈하는 것을 기다리지 않고 이 사건 하나만 지금 다시 합치고 다시 셈합니다(넥스를 쓰지 않아 0원)">지금 다시 셈</button></div>
       <!-- [2026.11.26] 세무사님이 하실 일 한 줄 — 창을 열자마자 보이게(세무사님 「아주 꽁꽁 숨겨놨구나」 → 「고치고 커푸배」). 정하실 것·넥스로 채우기·처음 보는 서식 -->
       <div class="fm-row" id="fmTodo" hidden style="align-items:center;gap:8px;flex-wrap:wrap"></div>
       <div class="fm-row">
@@ -72451,6 +72805,7 @@ function bizAdjCalc(i) {
     $('fmMerge').hidden = t !== 'merge'; $('fmFmt').hidden = t !== 'fmt';
     if (t === 'fmt') fmLoadFormats();
   }
+  function fmQueueNow(){ try { callGas('fin_now', { caseId: FM.caseId }).catch(function(){}); } catch (e) {} } // 못 올려도 창의 셈은 그대로 간다
   function fmLoadFiles(){
     var tb = $('fmFiles').querySelector('tbody'); tb.innerHTML = '<tr><td colspan="3" class="fm-sub">사건 폴더 파일을 읽는 중…</td></tr>';
     $('fmResult').innerHTML = '<div class="fm-sub">합친 결과를 읽는 중…</div>'; $('fmTodo').hidden = true; // 다른 사건의 「하실 일」이 남지 않게
@@ -72458,11 +72813,12 @@ function bizAdjCalc(i) {
       FM.files = r.파일 || [];
       var L = r.지난결과;
       $('fmCaseLine').innerHTML = '폴더 「' + esc(r.사건 && r.사건.폴더) + '」 · 파일 ' + FM.files.length + '개 · '
-        + (r.최신 ? '<span class="fm-ok">최신</span>' + (L ? ' — ' + esc(L.at) + ' ' + esc(L.by === '자동' ? '저절로 합침' : '합침') : '') : '<span class="fm-warn">폴더·서식표·암호가 바뀌어 곧 저절로 다시 합칩니다(1분 안팎)</span>');
+        + (r.최신 ? '<span class="fm-ok">최신</span>' + (L ? ' — ' + esc(L.at) + ' ' + esc(L.by === '자동' ? '저절로 합침' : '합침') : '') : '<span class="fm-warn">바뀐 것이 아직 안 들어감 — 오늘 밤 0시에 저절로, 급하면 「지금 다시 셈」</span>');
+      $('fmNow').className = (r.최신 ? 'ghost-btn' : 'save-btn') + ' sm'; // 안 들어간 것이 있을 때만 눈에 띄게
       $('fmPwState').textContent = r.암호있음 ? '적어 둔 암호 있음' : '';
       fmDrawFiles();
       if (L) fmShow({ 시트: { url: L.url, name: L.name }, 계좌: L.계좌, 거래줄: L.rows, 겹친줄: L.겹친줄, 확인: L.확인, 확인수: L.확인수, 새서식: L.새서식, 검토: r.검토 });
-      else $('fmResult').innerHTML = '<div class="fm-sub">' + (r.최신 ? '이 사건 폴더에서 은행 거래내역 원시파일을 찾지 못했습니다(엑셀·PDF·사진·압축을 사건 폴더에 넣으면 저절로 합칩니다).' : '아직 합치지 않았습니다 — 곧 저절로 합칩니다.') + '</div>';
+      else $('fmResult').innerHTML = '<div class="fm-sub">' + (r.최신 ? '이 사건 폴더에서 은행 거래내역 원시파일을 찾지 못했습니다(엑셀·PDF·사진·압축을 사건 폴더에 넣고 「지금 다시 셈」을 누르거나 두시면 밤에 합칩니다).' : '아직 합치지 않았습니다 — 오늘 밤 0시에 저절로 합칩니다(급하면 위 「지금 다시 셈」).') + '</div>';
     }, function(err){ tb.innerHTML = '<tr><td colspan="3" class="fm-warn">' + esc(err.message) + '</td></tr>'; $('fmResult').innerHTML = ''; });
   }
   function fmDrawFiles(){
@@ -72502,7 +72858,7 @@ function bizAdjCalc(i) {
   }
   // [2026.11.24] 2단계 — 사전증여·추정상속 선제 검토 요약(docs/_기록/금융거래_2단계_분석_계획서_20261124.html). 판단·소명은 시트의 ✎ 칸에서(이 창은 보기만)
   function fmReview(v){
-    if (!v) return '<div class="fm-row fm-sub" style="margin-top:8px">2단계(사전증여·추정상속 검토)는 30분 안에 저절로 셈합니다(급하면 위 「지금 다시 셈」).</div>';
+    if (!v) return '<div class="fm-row fm-sub" style="margin-top:8px">2단계(사전증여·추정상속 검토)는 밤에 한 번 저절로 셈합니다(급하면 위 「지금 다시 셈」).</div>';
     var z = v.짚을곳 || {}, h = '<div style="margin-top:10px;border-top:1px solid var(--line,#ddd);padding-top:8px"><div class="fm-row"><b>2단계 — 과세관청이 볼 것을 먼저 추림</b> <span class="fm-sub">' + esc(v.at || '') + ' · 상속개시일 ' + esc(v.상속개시일 || '없음 — 시트 「사건 기준」 탭에 적어 주세요') + '</span></div>';
     // [2026.11.26] 조사 사건 — 조사청이 묻는 곳(F)·신고와 다른 곳(E)을 앞에(시트 「조사청 제출용」·「신고와 맞대기」 탭)
     if (z.F || z.E || v.조사청) h += '<div class="fm-row fm-sub"><b>조사 사건</b> — F 조사청이 묻는 곳 ' + won(z.F) + ' · E 신고와 다른 곳 ' + won(z.E) + (v.조사청 ? ' · 조사관 지정 거래 ' + won(v.조사청.지정거래) + '줄 중 거래에서 찾음 ' + won(v.조사청.찾음) + '줄(시트 「조사청 제출용」 탭)' : '') + ((v.신고맞대기 || []).length ? ' · 신고와 맞대기 ' + won(v.신고맞대기.length) + '줄(시트 「신고와 맞대기」 탭)' : '') + '</div>';
@@ -72515,7 +72871,7 @@ function bizAdjCalc(i) {
     if (v.보고서 && v.보고서.url) h += '<div class="fm-row fm-sub">보고서 — <a href="' + esc(v.보고서.url) + '" target="_blank" rel="noopener">' + esc(v.보고서.name) + '</a> (GAS 칸은 저절로 · 의견은 그 아래에)</div>';
     if ((v.큰것 || []).length) h += '<div class="fm-sub" style="margin:4px 0">짚을 곳 큰 것부터(전부는 시트 「짚을 곳」 탭):<ol style="margin:2px 0 0 18px;padding:0">' + v.큰것.slice(0, 8).map(function(x){ return '<li>' + esc(x) + '</li>'; }).join('') + '</ol></div>';
     // [2026.11.26] 여쭐 것(정하실 것 수·넥스로 채우기)은 창 맨 위 「하실 일」 줄로 옮김(fmTodoDraw)
-    return h +'<div class="fm-row fm-sub">칸 하나에 셋이 적습니다 — 파랑 「GAS · 」 = GAS 답, 보라 「넥스 · 」 = 넥스 답, 검정 = 세무사님(확정). 답이 맞으면 「여쭐 것」 탭 「확정」 네모, 틀리면 그 칸에 고쳐 적으시면 1~2분 안에 다시 셈합니다(다시 합쳐도 지워지지 않음).</div></div>';
+    return h +'<div class="fm-row fm-sub">칸 하나에 셋이 적습니다 — 파랑 「GAS · 」 = GAS 답, 보라 「넥스 · 」 = 넥스 답, 검정 = 세무사님(확정). 답이 맞으면 「여쭐 것」 탭 「확정」 네모, 틀리면 그 칸에 고쳐 적으세요. 밤에 다시 셈하고, 바로 보시려면 위 「지금 다시 셈」(다시 합쳐도 지워지지 않음).</div></div>';
   }
   // 처음 보는 서식 — 짐작한 짝을 보여 드리고 한 번 정해 받아 서식표에 더한다(다음 사건부터 묻지 않음)
   function fmDrawNewFormats(){
@@ -72564,12 +72920,14 @@ function bizAdjCalc(i) {
       if (FM.busy || !FM.caseId) return;
       t.disabled = true; fmBusy(true, '이 사건을 지금 다시 합치고 다시 셈하는 중…(GAS만, 0원)');
       var round = 0, end = function(msg, kind){ t.disabled = false; fmBusy(false); if (msg) fmToast(msg, kind || 'success'); fmLoadFiles(); };
+      // [2026-12-24] 급한 줄에도 올려 둔다 — 창을 닫아도 1분 틱이 끝까지 이어 돌리고, 사건 개요 「지금 할 일」의 정하실 것 수도 새로 적는다
+      fmQueueNow();
       var go = function(){
         round++;
         fmCall('fin_merge_now', { caseId: FM.caseId }, 300000).then(function(r){
           r = r || {};
           if (r.more && round < 8) { fmBusy(true, r.busy ? '저절로 셈하는 중이라 끝나기를 기다리는 중…' : '파일 읽는 중 ' + won(r.읽음) + '/' + won(r.전체) + ' — 이어서 셈합니다'); setTimeout(go, r.busy ? 20000 : 500); return; }
-          if (r.more) { end('아직 다 읽지 못했습니다 — 저절로 이어서 셈합니다', 'warning'); return; }
+          if (r.more) { end('아직 다 읽지 못했습니다 — 창을 닫으셔도 뒤에서 이어서 셈합니다', 'warning'); return; }
           var rv = r.검토 || {};
           if (rv.error) { end('합치기는 끝났으나 ' + rv.error, 'error'); return; }
           end(r.empty ? '은행 거래내역 원시파일이 없습니다' : (r.nochange && (rv.nochange || rv.wrote === false) ?'다시 셈했습니다 — 바뀐 것 없음(최신)' : '다시 셈했습니다 — 시트·보고서를 새로 썼습니다'));
@@ -75735,6 +76093,9 @@ function bizAdjCalc(i) {
         <li><b>새 폴더를 만들려면</b>: 📁(새 폴더)를 누릅니다.</li>
         <li><b>여러 파일을 한 번에 옮기거나 지우려면</b>: 체크박스로 여러 개를 선택합니다 → 아래에 나오는 이동/삭제/공유 버튼을 누릅니다.</li>
         <li><b>파일 이름을 바꾸려면</b>: 파일 하나만 체크한 뒤 ✏️(이름변경)을 누릅니다.</li>
+        <li><b>GAS가 나눈 묶음 PDF를 확인하려면</b>(2026-12-24): 저절로 정리 줄의 [묶음 PDF 분리선 보기]를 누르면 원본의 모든 쪽과 지금 나눈 선이 보입니다. 맞으면 [맞음 — 통과], 아니면 쪽 사이를 눌러 선을 넣거나 빼고 끌어 옮긴 뒤 [이 선대로 다시 나누기]를 누릅니다. 확인하시기 전에는 사건처리가 나눈 조각이 아니라 원본을 읽습니다.</li>
+        <li><b>서류 종류나 자르는 자리를 자꾸 틀리면</b>(2026-12-24): 분리선 목록의 [서류 규칙표]에 낱말을 적습니다. 저장하기 전에 몇 줄이 바뀌는지 보이고, 「이 사건만」·「모든 사건」을 고르며, 언제든 직전 판으로 되돌립니다.</li>
+        <li><b>서류를 잘못 읽어 생긴 양도 자산을 지우려면</b>(2026-12-24): 사실(장부) 탭의 물건 묶음에서 그 자산의 [지우기]를 누릅니다. 다시 읽어도 살아나지 않고, [되살리기]로 돌아옵니다.</li>
         <li><b>PDF를 합치거나 일부만 뽑으려면</b>: 📑(PDF관리)를 누릅니다.</li>
         <li><b>파일 내용을 확인하려면</b>: 파일을 누릅니다(이미지·PDF는 바로 보기, 엑셀은 표로, 텍스트 파일은 화면에서 바로 고쳐 저장도 가능합니다).</li>
         <li><b>진행 경과를 기록해두려면</b>: 화면에 같이 뜨는 경과지 패널에 항목을 추가합니다(마감일을 넣으면 구글 캘린더에도 자동으로 나타납니다 — 오늘 화면 마감은 사건 기록의 법정일 기준 "⏰ 마감임박 작업"에 나옵니다).</li>
@@ -75905,7 +76266,7 @@ function bizAdjCalc(i) {
 
     <section class="card" id="help-finmerge">
       <h3>💰 금융거래(상속 사건)</h3>
-      <p>상속 사건 머리줄의 <b>💰 금융거래</b>를 누르면 열립니다. 사건 폴더에 넣은 은행 거래내역(엑셀·PDF·사진·암호 파일)을 GAS가 30분마다 저절로 한 구글 시트로 합치고, 사전증여·추정상속재산 검토까지 셈해 둡니다. 따로 명령하지 않아도 됩니다.</p>
+      <p>상속 사건 머리줄의 <b>💰 금융거래</b>를 누르면 열립니다. 사건 폴더에 넣은 은행 거래내역(엑셀·PDF·사진·암호 파일)을 GAS가 밤마다 한 번(0시부터) 저절로 한 구글 시트로 합치고, 사전증여·추정상속재산 검토까지 셈해 둡니다. 낮에 급하면 창 첫 줄의 <b>지금 다시 셈</b>을 누르거나 넥스 창에 <b>/금융지금</b>이라고 적으세요 — 그 사건만 곧바로 돌리고(0원), 창을 닫아도 뒤에서 끝까지 이어 돌립니다.</p>
       <ul>
         <li><b>무엇부터 할지</b>: 창 맨 위 「하실 일」 줄 — 정하실 것 몇 곳, <b>🤖 넥스로 채우기</b>, 처음 보는 은행 서식 정하기가 있습니다.</li>
         <li><b>시트에서는</b> 맨 앞 「여쭐 것」 탭만 위에서부터 차례대로 보시면 됩니다. 노란 칸이 지금 적으실 칸이고, 「가기 ›」를 누르면 그 칸으로 갑니다. 다른 탭은 결과를 보는 곳(파랑 탭)과 GAS가 쓰는 곳(회색 탭)입니다.</li>
@@ -79315,6 +79676,13 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       var ref = bubbleEl._nxMsgRef;
       if (ref && typeof ref.content === 'string'){ ref.content += '\n\n[사용자 처리: ' + (a.label || '') + ' — ' + text + ']'; nxAiScheduleSave_(); }
     };
+    // [2026-12-24 GAS 도구 고쳐 쓰기] 단추를 누른 뒤 실제로 어떻게 됐는지(성공·실패·화면 알림) — 카드와 이 답 기록에 같이 남겨 넥스가 다음 차례에 안다
+    var tell = function(text, ok){
+      text = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 400); if (!text) return;
+      var d = document.createElement('div'); d.className = ok ? 'nxai-saved' : 'nxai-warn'; d.textContent = text; card.appendChild(d);
+      var ref = bubbleEl._nxMsgRef;
+      if (ref && typeof ref.content === 'string'){ ref.content += '\n[단추 결과: ' + (a.label || '') + ' — ' + text + ']'; nxAiScheduleSave_(); }
+    };
     cancelBtn.addEventListener('click', function(){ finish('취소했습니다(실행하지 않음).', false); });
     runBtn.addEventListener('click', function(){
       // 화면 안에서 처리하는 제안(서버 호출 아님)
@@ -79370,7 +79738,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
             };
             var el = null;
             for (var t1 = 0; t1 < 24 && !(el = find()); t1++) await wait(500); // 화면이 자료를 읽고 그릴 때까지
-            if (!el){ showToast('「' + (bp.l || bp.t) + '」 단추를 찾지 못했습니다 — ' + (bp.v ? '「' + bp.v + '」 화면에서 ' : '') + '직접 눌러 주세요(필요한 사건·항목을 먼저 열어야 보이는 단추일 수 있습니다).', 'warning'); return; }
+            if (!el){ tell('「' + (bp.l || bp.t) + '」 단추를 찾지 못해 누르지 못했습니다.', false); showToast('「' + (bp.l || bp.t) + '」 단추를 찾지 못했습니다 — ' + (bp.v ? '「' + bp.v + '」 화면에서 ' : '') + '직접 눌러 주세요(필요한 사건·항목을 먼저 열어야 보이는 단추일 수 있습니다).', 'warning'); return; }
             // 숨은 탭 안이면 그 탭을 연다 — 위 상자들의 data 값·id와 짝인 탭 단추를 찾아 누름, 접힌 <details>는 펼침
             for (var t2 = 0; t2 < 4 && !vis(el); t2++){
               var sc2 = scopeOf(), opened = false;
@@ -79397,22 +79765,33 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
               await wait(500); el = find() || el;
             }
             // 칸 채우기 — {칸 id 또는 이름 또는 안내 글자: 값}
+            var noFill = [];
             if (bp.fill && typeof bp.fill === 'object'){
               Object.keys(bp.fill).forEach(function(key){
                 var sc3 = scopeOf();
                 var f = document.getElementById(key) || sc3.querySelector('[name="' + key + '"]')
                   || Array.prototype.find.call(sc3.querySelectorAll('input,textarea,select'), function(x){ return vis(x) && ((x.placeholder || '').indexOf(key) >= 0 || (x.title || '').indexOf(key) >= 0 || (x.getAttribute('aria-label') || '').indexOf(key) >= 0); });
-                if (!f) return;
+                if (!f){ noFill.push(key); return; }
                 if (f.type === 'checkbox') f.checked = !!bp.fill[key]; else f.value = bp.fill[key];
                 f.dispatchEvent(new Event('input', { bubbles: true })); f.dispatchEvent(new Event('change', { bubbles: true }));
               });
             }
-            if (!vis(el)){ showToast('「' + (bp.l || bp.t) + '」 단추가 숨은 칸 안에 있어 누르지 못했습니다 — 그 칸을 열고 직접 눌러 주세요.', 'warning'); return; }
+            if (!vis(el)){ tell('「' + (bp.l || bp.t) + '」 단추가 숨은 칸 안에 있어 누르지 못했습니다.', false); showToast('「' + (bp.l || bp.t) + '」 단추가 숨은 칸 안에 있어 누르지 못했습니다 — 그 칸을 열고 직접 눌러 주세요.', 'warning'); return; }
             try { el.scrollIntoView({ block: 'center' }); } catch (e) {}
             var oldOl = el.style.outline; el.style.outline = '3px solid #f0b400'; setTimeout(function(){ el.style.outline = oldOl; }, 2500);
-            if (el.disabled){ showToast('「' + (bp.l || bp.t) + '」 단추가 지금은 눌리지 않습니다(먼저 할 일이 있는 단추) — 화면에서 확인해 주세요.', 'warning'); return; }
+            if (el.disabled){ tell('「' + (bp.l || bp.t) + '」 단추가 눌리지 않는 상태라 하지 못했습니다(먼저 할 일이 있음).', false); showToast('「' + (bp.l || bp.t) + '」 단추가 지금은 눌리지 않습니다(먼저 할 일이 있는 단추) — 화면에서 확인해 주세요.', 'warning'); return; }
+            if (noFill.length){ tell('칸을 찾지 못해 누르지 않았습니다: ' + noFill.join(', '), false); showToast('칸을 찾지 못해 누르지 않았습니다: ' + noFill.join(', '), 'warning'); return; }
+            var pw = window.nxPressWatch_ = { toasts: [], acts: [], open: 0 };
             el.click();
-          } catch (e) { showToast('단추를 누르지 못했습니다: ' + (e && e.message ? e.message : e), 'error'); }
+            // 눌러서 나간 서버 일이 끝날 때까지(가장 길게 60초) 지켜본 뒤 한 줄로
+            var quiet = 0, busy = false;
+            for (var t3 = 0; t3 < 120 && quiet < 5; t3++){ await wait(500); if (window.nxPressWatch_ !== pw) break; quiet = pw.open > 0 ? 0 : quiet + 1; }
+            busy = pw.open > 0; if (window.nxPressWatch_ === pw) window.nxPressWatch_ = null;
+            var bad = pw.acts.filter(function(x){ return x.err; }), good = pw.acts.filter(function(x){ return x.done && !x.err; }), ask = document.querySelector('#nxDialogOverlay');
+            ask = ask && vis(ask) ? norm(ask.textContent).slice(0, 120) : '';
+            tell((bad.length ? '실패 — ' + bad.map(function(x){ return x.a + ': ' + x.err; }).join(' / ') : good.length ? '끝남(서버 답 정상: ' + good.map(function(x){ return x.a; }).join(', ') + ')' : busy ? '' : '눌렀음(서버로 나간 일 없음)')
+              + (busy ? ' 아직 끝나지 않은 일이 있습니다' : '') + (pw.toasts.length ? ' · 화면 알림: ' + pw.toasts.slice(-4).join(' / ') : '') + (ask ? ' · 화면이 묻는 중: ' + ask : ''), !bad.length && !busy);
+          } catch (e) { tell('단추를 누르지 못했습니다: ' + (e && e.message ? e.message : e), false); showToast('단추를 누르지 못했습니다: ' + (e && e.message ? e.message : e), 'error'); }
         })();
         return;
       }
@@ -79430,11 +79809,15 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
               if (cs && cs.value !== dp.caseId && typeof rwCases_ !== 'undefined' && rwCases_.some(function(x){ return x.id === dp.caseId; })){ cs.value = dp.caseId; if (typeof rwRenderCaseReports_ === 'function') rwRenderCaseReports_(dp.caseId); }
             }
             var ok = await rwLoadFileById_(dp.fileId, dp.caseId ? { caseId: dp.caseId } : undefined);
-            if (ok === false) { showToast('파일을 열지 못했습니다.', 'error'); return; }
+            if (ok === false) { tell('파일을 열지 못했습니다.', false); showToast('파일을 열지 못했습니다.', 'error'); return; }
+            var dw = window.nxPressWatch_ = { toasts: [], acts: [], open: 0 };
             if (dp.act === 'sign') { if (typeof rwSignRequest_ === 'function') await rwSignRequest_(); }
             else if (dp.act === 'printPdf') { if (typeof downloadAsPrintPdf === 'function') await downloadAsPrintPdf(); }
             else { if (typeof downloadAsPdf === 'function') await downloadAsPdf(); }
-          } catch (e) { showToast('하지 못했습니다: ' + (e && e.message ? e.message : e), 'error'); }
+            if (window.nxPressWatch_ === dw) window.nxPressWatch_ = null;
+            var dbad = dw.acts.filter(function(x){ return x.err; });
+            tell((dbad.length ? '실패 — ' + dbad.map(function(x){ return x.err; }).join(' / ') : (dp.act === 'sign' ? '서명 받기' : 'PDF 저장') + ' 순서가 끝까지 갔습니다') + (dw.toasts.length ? ' · 화면 알림: ' + dw.toasts.slice(-4).join(' / ') : ''), !dbad.length);
+          } catch (e) { window.nxPressWatch_ = null; tell('하지 못했습니다: ' + (e && e.message ? e.message : e), false); showToast('하지 못했습니다: ' + (e && e.message ? e.message : e), 'error'); }
         })();
         return;
       }
@@ -80528,6 +80911,21 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
         }, plabel + ' 만들기');
       });
     }
+    // [2026-12-24] 금융거래 지금 돌리기 — 세무사님 「금융거래를 밤작업 한번으로 하되, 급할때 즉시 돌릴 수 있는 장치를 마련해 두라」. 넥스 없이 GAS가 바로(0원, FinProxy.js finNow_)
+    if (intent.kind === 'finnow'){
+      return nxAiFindCases_(text).then(function(found){
+        if (!found.list.length) return null;
+        return pickCase(found, function(c){
+          return callGas('fin_now', { caseId: c.id, run: true }).then(function(r){
+            if (!r || !r.ok) throw new Error((r && (r.error || r.message)) || '금융거래를 돌리지 못했습니다');
+            var nm = c.사건명 || c.고객명 || '';
+            return { md: '**' + nm + '** 금융거래 — ' + r.안내,
+              say: r.안내, note: '[⚡바로 처리] 금융거래 지금 돌리기 — ' + r.안내,
+              choices: [{ label: '금융거래 창 열기', run: function(){ if (typeof window.nxFinMergeOpen_ === 'function') window.nxFinMergeOpen_(c.id, nm); return null; } }].concat(r.시트 && r.시트.url ? [{ label: '시트 열기', run: function(){ window.open(r.시트.url, '_blank', 'noopener'); return null; } }] : []) };
+          });
+        }, '금융거래 지금 돌리기');
+      });
+    }
     if (intent.kind === 'bookings'){
       return callGas('list_bookings', {}).then(function(res){
         if (!res || !Array.isArray(res.bookings)) throw new Error('예약 목록을 받지 못했습니다 — 잠시 후 다시 시도하세요.');
@@ -80804,6 +81202,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       pats: [/(금융|통장|계좌|거래\s*내역|통합\s*(파일|시트))/, /(여쭐|확인\s*[·,]?\s*결정|확인할|결정할|정할|정하실|노란\s*칸|빈\s*칸|짚을|판단할|모르는\s*것|넥스로\s*채우)/, /(채워|채우|보완|메워|정해|답해|답을\s*(달|적|넣)|적어|결정해|처리해|해결해|넣어|마저)/],
       kind: 'nex', run: 'nex', need: 'case', desc: '금융거래 시트 「여쭐 것」을 넥스가 차례대로 채움(보라 「넥스 · 」, 세무사님 확정 전 잠정)',
       steps: '① bank_merge로 이 사건 금융거래 검토 요약을 읽는다(검토.여쭐것목록: 열쇠·무엇·지금답·누가·근거·곳). ② 사건 폴더의 지난 보고서(보고서 폴더 전부)와 서류(가족관계증명서·사망진단서·기본증명서·계약서·차용증·의뢰 메모)를 읽는다. ③ 여쭐것목록을 위에서부터 차례대로 따라가 항목마다 답과 근거(서류·글)를 정해 bank_note answers[{key: 열쇠, value, basis}]로 한꺼번에 적는다 — 세무사님 말씀 뒤에 탭 이름(짚을 곳·성격 모름 글자·분석대상자·묶음·사건 기준)이 있으면 그 탭 항목만. ④ 근거를 못 찾은 항목은 적지 말고 묶어서 세무사님께 여쭌다. ⑤ 끝나면 채팅에 「여쭐 것 ○곳 중 ○곳 적음(보라, 잠정) · 넥스도 모르는 것 ○곳」 한 줄과, 확정은 시트 「여쭐 것」 탭 「확정」 네모라고 알린다. 상속인·특수관계(갈래)는 넥스 답도 잠정이고 세무사님 확정으로만 정해진다. 세무사님 값(검정)은 바꾸지 않는다.' },
+    { id: 'finnow', name: '금융지금', alias: ['금융다시셈'], says: ['금융거래 지금 돌', '금융거래 지금 셈', '금융거래 지금 합', '금융거래 바로 돌', '금융거래 다시 셈', '금융거래 다시 합', '금융거래 다시 돌', '금융거래 즉시', '금융거래 돌려'], kind: 'gas', run: 'finnow', need: 'case', desc: '금융거래 합치기·검토를 밤까지 기다리지 않고 지금 돌리기(「💰 금융거래」 창 「지금 다시 셈」과 같음)' },
     // [2026-12-01 짐 줄이기 ㉤] 위임장·위임해지 — 넥스 없이 GAS가 바로(0원). 말로 「위임장 만들어」·「위임장도 작성하여 보고서폴더에 저장하라」도 같은 일
     { id: 'poa', name: '위임장', alias: ['위임장만들기'], says: ['위임장 만들', '위임장을 만들', '위임장도 만들', '위임장 작성', '위임장을 작성', '위임장도 작성'], kind: 'gas', run: 'poa', need: 'case', desc: '세무조사 위임장 만들기 — 「보고서」 폴더에 저장(보고서 탭 「위임장 만들기」와 같음)' },
     { id: 'poarevoke', name: '위임해지', alias: ['위임해지만들기'], says: ['위임해지 만들', '위임해지를 만들', '위임해지 작성', '위임해지를 작성', '위임해지서'], kind: 'gas', run: 'poarevoke', need: 'case', desc: '세무조사 위임해지 만들기 — 「보고서」 폴더에 저장' },
@@ -80812,7 +81211,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     { id: 'consult', name: '상담확인', alias: ['상담확인서'], says: ['상담확인서 만들', '상담 확인서 만들', '상담확인서 작성', '상담 확인서 작성', '상담확인서 열'], kind: 'gas', run: 'consult', need: '', desc: '상담확인서 열기(비과세 칸 없이) — 칸을 눌러 채우고 「✍ 여기서 서명 받기」' },
     { id: 'nex', name: '넥스', alias: [], says: [], kind: 'nex', run: 'nexdirect', need: '', desc: '바로 처리 짐작 없이 뒤의 말을 그대로 넥스에게' }
   ];
-  var NXAI_CMD_KIND_ID_ = { open: 'open', today: 'today', bookings: 'bookings', logs: 'logs', checklist: 'checklist', client_info: 'contact', case_status: 'status', deadlines: 'deadline', active: 'active', autocalc: 'autocalc', caseproc: 'proc', poa: 'poa', poarevoke: 'poarevoke' };
+  var NXAI_CMD_KIND_ID_ = { open: 'open', today: 'today', bookings: 'bookings', logs: 'logs', checklist: 'checklist', client_info: 'contact', case_status: 'status', deadlines: 'deadline', active: 'active', autocalc: 'autocalc', caseproc: 'proc', poa: 'poa', poarevoke: 'poarevoke', finnow: 'finnow' };
   var NXAI_CMD_PREFIX_DEFAULT_ = ['명령', '명령어'];
   // 음성 인식이 「명령」을 잘못 적는 꼴 — 약속어가 「명령」일 때만 함께 받는다
   var NXAI_CMD_PREFIX_HEARD_ = { '명령': ['명녕', '멍령', '명영', '명령요'] };
@@ -87430,7 +87829,15 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     } catch (e) {}
     try { nxKeepTyping_(function(){ document.dispatchEvent(new CustomEvent('nx-lists-fresh', { detail: { list: listKey, changed: diff.changed, added: diff.added, removed: diff.removed } })); }); } catch (e) {}
   }
-  function callGas(action, payload){
+  // [2026-12-24 GAS 도구 고쳐 쓰기] 넥스가 누른 단추의 결과를 모을 때만(aichat.html client:press) — 나간 서버 일의 성공·오류를 적는다
+  function nxPressNote_(action, payload, pr){
+    var w = window.nxPressWatch_; if (!w || (payload && (payload._bg || payload._ob)) || !pr || !pr.then) return pr;
+    var x = { a: action, done: false, err: '' }; w.acts.push(x); w.open++;
+    pr.then(function(r){ x.done = true; w.open--; if (r && (r.error || r.success === false || r.ok === false)) x.err = String(r.error || r.message || '하지 못함').slice(0, 160); }, function(e){ x.done = true; w.open--; x.err = String((e && e.message) || e).slice(0, 160); });
+    return pr;
+  }
+  function callGas(action, payload){ return nxPressNote_(action, payload, callGasNoted_(action, payload)); }
+  function callGasNoted_(action, payload){
     // [2026-12-02 여는 속도 — 모든 화면] 저장이 나가면(시작·끝) 세어 둔다 — 그 뒤 처음 읽는 조회는 지난 값 없이 서버 답을 기다린다(nxSwrCanStale_)
     if (nxIsWrite_(action, payload)){ nxWriteSeq_++; var nxBump_ = function(){ nxWriteSeq_++; }; return callGasInner_(action, payload).then(function(r){ nxBump_(); return r; }, function(e){ nxBump_(); throw e; }); }
     return callGasInner_(action, payload);
@@ -88143,6 +88550,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   }
 
   function toast(msg){
+    if (window.nxPressWatch_) window.nxPressWatch_.toasts.push(String(msg == null ? '' : msg).slice(0, 160));
     var el = document.getElementById('toast');
     el.textContent = msg;
     el.classList.add('shown');
@@ -89807,7 +90215,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     document.getElementById('cbCaseSelect').addEventListener('focus', function(){ if (!NX_CB_.cases.length || !NX_CB_.loadedAt || Date.now() - NX_CB_.loadedAt > 60000) nxCbLoadCases_(); }); // [2026-11-13] 1분 넘은 목록은 열 때 새로 받음(다른 화면·창에서 만든 사건)
     document.getElementById('cbEditCase').addEventListener('click', function(){ nxCaseJump_('workmanage', NX_CB_.shownId); });
     // [2026.11.12] 건전세정 사례로 — taxgap.html tgFromCase_(사건 요약으로 사례 초안, 고객 실명은 ○○)
-    // [2026.11.20] 💰 금융거래 — finmerge.html nxFinMergeOpen_(저절로 합친 결과 보기 — 합치기는 1분 틱이 함)
+    // [2026.11.20] 💰 금융거래 — finmerge.html nxFinMergeOpen_(저절로 합친 결과 보기 — 합치기는 밤에 한 번, 급하면 창의 「지금 다시 셈」)
     var fmBtn = document.getElementById('cbFinMerge'); if (fmBtn) fmBtn.addEventListener('click', function(){ var c = NX_CB_.cases.filter(function(x){ return x.id === NX_CB_.shownId; })[0]; if (typeof nxFinMergeOpen_ === 'function') nxFinMergeOpen_(NX_CB_.shownId, c ? (c.사건명 || c.고객명 || '') : ''); });
     var tgBtn = document.getElementById('cbTaxGap'); if (tgBtn) tgBtn.addEventListener('click', function(){ if (typeof tgFromCase_ === 'function') tgFromCase_(NX_CB_.shownId); });
     document.getElementById('cbFind').addEventListener('input', nxCbFillSelect_);

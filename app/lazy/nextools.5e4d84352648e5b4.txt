@@ -246,7 +246,7 @@
   // [2026.10.28 🌐 바깥 조회] 토지대장·토지이용계획 — 세액계산기 🔍 토지정보 자동조회·사건처리 기본 수집과 같은 조회(세무사님도 화면에서 직접 누를 수 있음)
   {
     name: 'lookup_land_info',
-    description: '브이월드(국토교통부 공간정보 오픈플랫폼) 국가중점 데이터로 필지의 토지대장(지목·면적·소유구분)과 토지이용계획(용도지역·지구·구역 — 토지이음 열람과 같은 원천)을 조회하고, 토지이음·씨리얼·카카오맵 열람 링크를 함께 돌려준다. pnu(19자리)가 없으면 search_address 결과의 admCd·mtYn·lnbrMnnm·lnbrSlno로 서버가 조립한다. 비사업용 토지(농지·임야의 도시지역 여부)·주택부수토지 배율·자경농지 감면 판단의 사실 근거로 쓴다.',
+    description: '브이월드(국토교통부 공간정보 오픈플랫폼) 국가중점 데이터로 필지의 토지대장(지목·면적·소유구분)과 토지이용계획(용도지역·지구·구역 — 토지이음 열람과 같은 원천)을 조회하고, 토지이음·씨리얼·카카오맵 열람 링크, 수도권 권역(과밀억제·성장관리·자연보전, region.zoneText)을 함께 돌려준다. pnu(19자리)가 없으면 search_address 결과의 admCd·mtYn·lnbrMnnm·lnbrSlno로 서버가 조립한다. 비사업용 토지(농지·임야의 도시지역 여부)·주택부수토지 배율·자경농지 감면 판단의 사실 근거로 쓴다.',
     input_schema: {
       type: 'object',
       properties: {
@@ -903,6 +903,7 @@
             required: ['name', 'actualInheritedValue']
           }
         },
+        assetSplit: { type: 'object', description: '재산분할·지분검증(양도코리아 상속 「재산분할」과 같음) — { assets:[{ name, value, shares:[{ heir, num, den } | { heir, ratio } | { heir, amount }] }], remainderTo:"largest"(원 미만 끝수를 그 재산 몫이 가장 큰 상속인에게 — 없으면 「불일치(n원)」로 보이기만), estateTotal(상속재산가액, 나눈 합계와 맞대기) }. 넣으면 상속인별 실제상속재산가액을 이 나눔으로 채우고 결과 재산분할에 재산별 일치/불일치·상속인별 받은 재산을 붙인다.' },
         nonHeirPriorGiftTaxableBaseTotal: { type: 'number', description: '수유자가 아닌 자에게 한 사전증여(§13①2호)로 상속재산에 가산된 증여재산의 과세표준 합계(원, 있으면). 정밀 비율 계산시 시행령§3①1호 가목에 반영된다.' },
         nonHeirPriorGiftAmountTotal: { type: 'number', description: '수유자가 아닌 자에게 한 사전증여(§13①2호) 재산가액 합계(원, 있으면). 정밀 비율 계산시 시행령§3①1호 나목에 반영된다.' }
       },

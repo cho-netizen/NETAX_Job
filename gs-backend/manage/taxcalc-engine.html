@@ -5145,6 +5145,82 @@
     };
   })();
 
+  // [2026.12.17 양코 흡수 — 상속 재산분할·지분검증] 양도코리아 상속세 「재산분할」은 재산마다 상속인 지분(분수)을 넣어
+  //  상속인별 받은 재산을 셈하고, 재산마다 나눈 합계가 그 재산가액과 원 단위로 같은지(「지분검증」 — 다르면 「불일치(n원)」)를 본다.
+  //  넥스는 이 결과를 상속인별 실제 상속재산가액(§3의2① 안분·§19 배우자 실제상속액의 바탕)으로 쓴다.
+  //  p.assets: [{ name, value, shares: [{ heir, num, den } | { heir, ratio } | { heir, amount }] }]
+  //  끝수: 분수·비율 몫은 원 미만 버림(양코와 같이 합계가 모자라면 「불일치」로 보임). p.remainderTo === 'largest'면
+  //  그 재산에서 몫이 가장 큰 상속인에게 모자란 원을 붙여 맞춘다(넥스 기본은 보이기만 — 누구에게 붙일지는 분할협의서 몫).
+  window.inheritanceAssetSplitJS = function (p) {
+    p = p || {};
+    const assets = Array.isArray(p.assets) ? p.assets : [];
+    if (!assets.length) return { error: '나눌 상속재산(assets)이 없습니다.' };
+    const heirOrder = [];
+    const heirMap = {};
+    const addHeir = function (n) { n = String(n || '').trim(); if (!n) return null; if (!heirMap[n]) { heirMap[n] = { 성명: n, 받은재산합계: 0, 재산별: [] }; heirOrder.push(n); } return heirMap[n]; };
+    (Array.isArray(p.heirs) ? p.heirs : []).forEach(function (h) { addHeir(h && (h.name || h.성명 || h)); });
+    const rows = [];
+    let allOk = true;
+    const notes = [];
+    assets.forEach(function (a, ai) {
+      const value = Math.round(Number(a && (a.value != null ? a.value : a.가액)) || 0);
+      const nm = (a && (a.name || a.재산)) || ('재산' + (ai + 1));
+      const shares = Array.isArray(a && a.shares) ? a.shares : [];
+      let fracSum = 0, fracKnown = true;
+      const parts = shares.map(function (s) {
+        const heir = addHeir(s && (s.heir || s.name || s.성명));
+        let amt = 0, frac = null;
+        if (s && s.amount != null && s.amount !== '') { amt = Math.round(Number(s.amount) || 0); frac = value ? amt / value : 0; }
+        else if (s && s.num != null && s.den != null && Number(s.den) > 0) { frac = Number(s.num) / Number(s.den); amt = Math.floor(value * Number(s.num) / Number(s.den) + 1e-7); }
+        else if (s && s.ratio != null) { frac = Number(s.ratio) || 0; amt = Math.floor(value * frac + 1e-7); }
+        else fracKnown = false;
+        if (frac != null) fracSum += frac;
+        return { heir: heir, amt: amt, label: s && s.num != null && s.den != null ? (s.num + '/' + s.den) : (s && s.ratio != null ? String(s.ratio) : (s && s.amount != null ? '금액' : '')) };
+      }).filter(function (x) { return x.heir; });
+      let sum = parts.reduce(function (t, x) { return t + x.amt; }, 0);
+      let diff = value - sum;
+      let fixedTo = null;
+      if (diff !== 0 && p.remainderTo === 'largest' && parts.length && Math.abs(diff) <= parts.length) {
+        let big = 0; parts.forEach(function (x, i) { if (x.amt > parts[big].amt) big = i; });
+        parts[big].amt += diff; fixedTo = parts[big].heir.성명; sum += diff; diff = 0;
+      }
+      parts.forEach(function (x) { x.heir.받은재산합계 += x.amt; x.heir.재산별.push({ 재산: nm, 지분: x.label, 금액: x.amt }); });
+      const fracOk = !fracKnown || Math.abs(fracSum - 1) < 1e-9 || shares.every(function (s) { return s && s.amount != null && s.amount !== ''; });
+      const ok = diff === 0 && fracOk;
+      if (!ok) allOk = false;
+      rows.push({ 재산: nm, 가액: value, 나눔합계: sum, 차이: diff, 지분합: Math.round(fracSum * 1e6) / 1e6,
+        판정: ok ? '일치함' : (diff !== 0 ? '불일치(' + Math.abs(diff) + '원 ' + (diff > 0 ? '모자람' : '넘침') + ')' : '지분 합이 1이 아님'),
+        끝수붙임: fixedTo });
+      if (diff !== 0 && Math.abs(diff) <= parts.length) notes.push(nm + ': 원 미만 버림으로 ' + diff + '원이 남음 — 분할협의서대로 한 상속인 몫에 붙이거나 remainderTo:"largest"로 맞춤');
+    });
+    const heirs = heirOrder.map(function (n) { return heirMap[n]; });
+    const totalValue = rows.reduce(function (t, r) { return t + r.가액; }, 0);
+    const totalSplit = heirs.reduce(function (t, h) { return t + h.받은재산합계; }, 0);
+    if (p.estateTotal != null && Math.round(Number(p.estateTotal) || 0) !== totalValue) {
+      allOk = false;
+      notes.push('나눈 재산가액 합계 ' + totalValue + '원이 상속재산가액 ' + Math.round(Number(p.estateTotal) || 0) + '원과 다름 — 빠진 재산이 없는지 확인(나누지 않은 재산은 법정상속분대로 보는지 [확인 필요: 분할 전 재산의 상속인별 귀속])');
+    }
+    return { 재산별: rows, 상속인별: heirs, 재산가액_합계: totalValue, 나눔_합계: totalSplit, 모두일치: allOk,
+      판정: allOk ? '모두 일치함' : '불일치 있음', 안내: notes };
+  };
+  (function () {
+    const base_ = window.allocateInheritanceTaxByHeirJS;
+    // 재산분할(assetSplit)을 넘기면 상속인별 실제상속재산가액을 그 결과로 채운다(이름이 같은 상속인 줄, 없으면 새 줄).
+    window.allocateInheritanceTaxByHeirJS = function (agg, heirs, a3, a4, assetSplit) {
+      if (!assetSplit || !Array.isArray(assetSplit.assets) || !assetSplit.assets.length) return base_.apply(this, arguments);
+      const sp = window.inheritanceAssetSplitJS(assetSplit);
+      if (sp.error) return sp;
+      const list = Array.isArray(heirs) ? heirs.map(function (h) { return Object.assign({}, h); }) : [];
+      sp.상속인별.forEach(function (h) {
+        const f = list.filter(function (x) { return String(x.name || x.성명 || '').trim() === h.성명; })[0];
+        if (f) f.actualInheritedValue = h.받은재산합계; else list.push({ name: h.성명, actualInheritedValue: h.받은재산합계 });
+      });
+      const r = base_.call(this, agg, list, a3, a4);
+      if (r && !r.error) { r.재산분할 = sp; if (!sp.모두일치) r.알림 = (r.알림 || []).concat(['재산분할 지분검증: ' + sp.판정 + ' — ' + sp.재산별.filter(function (x) { return x.판정 !== '일치함'; }).map(function (x) { return x.재산 + ' ' + x.판정; }).join(', ')]); }
+      return r;
+    };
+  })();
+
   // 조특법§30의5(창업자금)·§30의6(가업승계 주식등) 증여세 과세특례 ([별지 제10호의2서식]) — Code.js toolCalculateSpecialRateGiftTax와 동일 로직.
   // [2026.10.22 검토대상 증여-7] 조특법 §30의6②(2019.12.31. 신설, 2020.1.1. 이후 증여분) — 가업 주식을 증여받아 승계한 거주자가 2인 이상이면
   //  각자 받은 주식등을 1인이 모두 받은 것으로 보아 증여세를 매기고, 조특령 §27의6② 1호: 같은 날 받았으면 그 세액을 각자 받은 주식 가액에 비례해 나눈다.
@@ -13026,6 +13102,99 @@
       안내: 'isMajorShareholder(최대주주등 해당 여부)와 ownedShares(보유주식수)를 판정할 때는 시행령§53⑤에 따라 평가기준일부터 소급 1년 이내에 최대주주등이 양도하거나 증여한 주식등도 그 보유주식등에 합산해서 판단해야 합니다(이 계산기는 그 합산을 자동으로 반영하지 않으므로 입력 전에 직접 확인하세요).'
     });
   };
+  // [2026.12.17 양코 흡수] 양도코리아 양도세 「주택수 및 과세특례」 고르기 창(11갈래, 사람이 고름)을 넥스 계산 입력·결과로 저절로 고른다.
+  //  갈래: 해당없음 · 3주택 · 3주택(입주권 포함) · 2주택 · 2주택(입주권 포함) · 과세되는 1세대1주택 · 미분양[조특법98] · 지방미분양[98의2]
+  //   · 장기일반민간임대[97의3] · 장기임대[97의4] · 용도변경(상가→주택). 양코 창 안내: 「중과배제주택 혹은 중과유예에 해당하는 경우에는 '해당없음'」.
+  //  t = 넥스 양도 거래 입력, r = calculateTransferTaxSingleJS 결과(없으면 여기서 셈). 결과 {갈래, 까닭}.
+  //  t.houseCountRightIncluded(그 주택 수 안의 조합원입주권·분양권 수)는 이 갈래(입주권 포함)에만 쓴다 — 세율은 multiHouseCount로 이미 정해짐.
+  window.ydkHouseCategoryJS = function (t, r) {
+    t = t || {};
+    const at = String(t.assetType || '');
+    if (!/house|right|presale|입주권|분양권|주택/.test(at)) return { 갈래: '해당없음', 까닭: '주택·입주권·분양권이 아님(' + (at || '자산 종류 없음') + ')' };
+    if (!r) { try { r = window.calculateTransferTaxSingleJS(t); } catch (e) { r = null; } }
+    if (t.rentalSpecialType === 'rental_general') return { 갈래: '장기일반민간임대[97의3]', 까닭: '조특법 §97의3 장기일반민간임대주택 장기보유특별공제 특례' };
+    if (t.rentalSpecialType === 'rental_long') return { 갈래: '장기임대[97의4]', 까닭: '조특법 §97의4 장기임대주택 장기보유특별공제 추가공제' };
+    const up = String(t.unsoldHouseReductionProvision || '');
+    if (up === 'sect98_2') return { 갈래: '지방미분양[98의2]', 까닭: '조특법 §98의2 지방 미분양주택 — 중과 배제·기본세율' };
+    if (/^sect98(_[3-8])?$/.test(up)) return { 갈래: '미분양[조특법98]', 까닭: '조특법 §98 계열 미분양주택(' + up.replace('sect98_', '§98의').replace('sect98', '§98') + ') [확인 필요: 양코 갈래가 §98 본조만인지 계열 전체인지 — 감면은 감면 칸에서 따로]' };
+    if (t.houseConversionDate) return { 갈래: '용도변경(상가→주택)', 까닭: '주거용으로 용도 바꾼 날(' + String(t.houseConversionDate).slice(0, 10) + ') — 소득세법 §95⑤·⑥ 장기보유특별공제(2025.1.1. 이후 양도분)' };
+    if (t.isOneHouseOneFamily) {
+      const taxed = r && !r.error && (r.고가주택_1세대1주택 || Number(r.산출세액) > 0);
+      return taxed ? { 갈래: '과세되는 1세대1주택', 까닭: r.고가주택_1세대1주택 ? '1세대1주택 고가주택 — 12억 넘는 몫 과세(소득세법 §89①3호·§95③)' : '1세대1주택이나 세액이 남음(비과세 요건 일부 불충족)' }
+        : { 갈래: '해당없음', 까닭: '1세대1주택 비과세(세액 0)' };
+    }
+    const n = Number(t.multiHouseCount) || 0;
+    if (n >= 2) {
+      const sur = r && !r.error && Array.isArray(r.세율가산_내역) && r.세율가산_내역.some(function (x) { return /다주택/.test(String(x)); });
+      if (!sur) return { 갈래: '해당없음', 까닭: n + '주택이나 다주택 중과 안 됨(비조정지역·중과배제·중과유예) — 양코 창 안내대로 「해당없음」' };
+      const withR = Number(t.houseCountRightIncluded) > 0 || /right|presale|입주권|분양권/.test(at);
+      return { 갈래: (n >= 3 ? '3주택' : '2주택') + (withR ? '(입주권 포함)' : ''), 까닭: '다주택 중과(' + r.세율가산_내역.filter(function (x) { return /다주택/.test(String(x)); }).join(' · ') + ')' };
+    }
+    return { 갈래: '해당없음', 까닭: '1주택 아님·다주택 아님' };
+  };
+  // 양도 단건 결과에 양코 갈래를 붙인다(신고서 ⑦ 세율구분·주택수 칸 대조·검토서 근거). 계산 숫자는 바꾸지 않음.
+  (function () {
+    const s5_ = window.calculateTransferTaxSingleJS;
+    window.calculateTransferTaxSingleJS = function (t) {
+      const r = s5_(t);
+      try { if (r && !r.error && t) r.주택수_과세특례_갈래 = window.ydkHouseCategoryJS(t, r); } catch (e) {}
+      return r;
+    };
+  })();
+  // [2026.12.17 양코 흡수] 양도코리아 「비상장주식등평가서·평가조서」 출력과 같은 몫 — 넥스 계산 결과를 평가서 한 장(md 표)으로.
+  //  숫자는 모두 위 계산 결과에서 옮긴다(넥스·사람이 짓지 않음). 근거: 상증법 §63①1호나목·시행령 §54①②④·§56·§53⑧.
+  (function () {
+    const base_ = window.calculateUnlistedStockValueJS;
+    const w_ = function (v) { if (v == null || v === '' || !isFinite(Number(v))) return ''; const n = Math.round(Number(v)); return (n < 0 ? '-' : '') + String(Math.abs(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); };
+    window.calculateUnlistedStockValueJS = function (p) {
+      const r = base_(p);
+      if (!r || r.error) return r;
+      p = p || {};
+      const L = [];
+      L.push('# 비상장주식 평가명세서');
+      L.push('');
+      L.push('| 항목 | 값 |');
+      L.push('|---|---|');
+      if (p.companyName) L.push('| 법인명 | ' + String(p.companyName).replace(/\|/g, '/') + ' |');
+      L.push('| 평가기준일 | ' + (p.valuationDate || '') + ' |');
+      L.push('| 발행주식총수 | ' + w_(r.발행주식총수) + '주 |');
+      L.push('| 평가대상 주식수 | ' + w_(r.평가대상주식수) + '주 |');
+      L.push('| 부동산과다보유법인(시행령 §54④) | ' + (r.부동산과다보유법인 ? '해당' : '해당 없음') + ' |');
+      L.push('');
+      L.push('## 1. 1주당 순손익가치(시행령 §56)');
+      L.push('| 사업연도 | 순손익액 | 가중치 |');
+      L.push('|---|---|---|');
+      L.push('| 평가기준일 전 1년 | ' + w_(p.netProfit1YearAgo) + ' | 3 |');
+      L.push('| 평가기준일 전 2년 | ' + w_(p.netProfit2YearsAgo) + ' | 2 |');
+      L.push('| 평가기준일 전 3년 | ' + w_(p.netProfit3YearsAgo) + ' | 1 |');
+      L.push('| **1주당 순손익가치** | **' + w_(r.순손익가치_1주당) + '** | 순손익가치환원율 10% |');
+      L.push('');
+      L.push('## 2. 1주당 순자산가치(시행령 §55)');
+      L.push('| 항목 | 값 |');
+      L.push('|---|---|');
+      L.push('| 순자산가액 | ' + w_(p.netAssetValue) + ' |');
+      L.push('| **1주당 순자산가치** | **' + w_(r.순자산가치_1주당) + '** |');
+      L.push('');
+      L.push('## 3. 1주당 평가액(시행령 §54①)');
+      L.push('| 항목 | 값 |');
+      L.push('|---|---|');
+      L.push('| 가중평균 | ' + (r.가중치 || '') + ' |');
+      L.push('| 순자산가치만으로 평가(§54④) | ' + (r.순자산가치100퍼센트_적용 ? '해당' : '해당 없음') + ' |');
+      L.push('| 순자산가치 ' + Math.round((r.순자산가치_하한율 || 0) * 100) + '% 하한 적용(§54①단서) | ' + (r.순자산가치80퍼센트_하한적용 ? '적용' : '적용 안 함') + ' |');
+      L.push('| **1주당 평가액** | **' + w_(r.평가액_1주당) + '** |');
+      L.push('');
+      L.push('## 4. 평가총액(상증법 §63③)');
+      L.push('| 항목 | 값 |');
+      L.push('|---|---|');
+      L.push('| 1주당 평가액 × 평가대상 주식수 | ' + w_((r.평가총액 || 0) - (r.최대주주할증액 || 0)) + ' |');
+      L.push('| 최대주주등 할증(' + Math.round((r.최대주주할증률 || 0) * 100) + '%)' + (r.할증평가배제여부 ? ' — 배제(시행령 §53⑧)' : '') + ' | ' + w_(r.최대주주할증액) + ' |');
+      L.push('| **평가총액** | **' + w_(r.평가총액) + '** |');
+      const notes = [].concat(r.시행령54_안내 || [], r.안내 ? [r.안내] : []).filter(Boolean);
+      if (notes.length) { L.push(''); L.push('## 참고'); notes.forEach(function (t) { L.push('- ' + String(t)); }); }
+      r.평가명세서_md = L.join('\n');
+      return r;
+    };
+  })();
 
   // [2026.09 버그수정] 1990.8.31 이전 취득 부동산은 개별공시지가 제도(1990.8.30 최초 고시) 자체가
   // 없어 취득당시 기준시가를 그대로 구할 수 없다 — 예전엔 "직접 확인해서 입력하라"는 경고만

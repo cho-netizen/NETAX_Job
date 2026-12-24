@@ -149,7 +149,7 @@ function bkdoc_apply_(book, x, r) {
   var rec = mine.filter(function (d) { return d.kind === '접수증' && d.amount != null; });
   var adj = mine.filter(function (d) { return d.kind === '세무조정계산서' && d.amount != null; }); // [2026-12-04 마] 종소 세무조정계산서 속 신고서 「납부(환급)할 총세액」 — 납부서·접수증이 없을 때만
   var amt = pay.length ? pay.reduce(function (s, d) { return s + d.amount; }, 0) : (rec.length ? rec[0].amount : (adj.length ? adj[0].amount : null));
-  if (amt != null) x.amt = String(amt);
+  if (amt != null) bkcal_amtIn_(x, amt); // 직접 적으신 세액은 그대로 — 「서류 세액」에 따로
   var filed = mine.some(function (d) { return d.kind === '접수증' || d.kind === '신고서' || d.kind === '세무조정계산서'; }) || pay.length;
   var si = BKCAL_STAGES_.indexOf(x.stage), sf = BKCAL_STAGES_.indexOf('신고');
   if (filed && si < sf && BKCAL_DONE_.indexOf(x.stage) === -1) x.stage = '신고';
@@ -171,7 +171,7 @@ function bkdoc_apply_(book, x, r) {
   var withD = r.docs.filter(function (d) { return d.detail; }); // [2026-12-04 마] 성실신고·간이 기준 근접
   if (withD.length) { var cl = null; try { cl = bk_rows_(book).filter(function (o) { return o.id === x.bid; })[0] || null; } catch (e) {} withD.forEach(function (d) { bkdoc_scaleFlags_(x, d.detail, cl).forEach(function (f) { flags.push(f); }); }); }
   if (typeof bkvat_compare_ === 'function') { var vf = bkvat_compare_(x); if (vf) flags.push(vf); } // [2026-12-03 B 부가세 ④] 넥스 계산 세액과 맞대기(BizVatJob.js)
-  x.check = flags.join(' / ').slice(0, 1000);
+  x.check = bkcal_amtCheck_(flags.join(' / '), x);
   return { flags: flags, pay: pay, docs: r.docs };
 }
 // 납부서 보낼 글(초안 — 보내기는 세무사님)

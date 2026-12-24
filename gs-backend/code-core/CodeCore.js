@@ -430,7 +430,7 @@ const UI_ENGINE_CALC_TOOL_ARGS_ = {
     return [input.transactions, input];
   }],
   allocate_inheritance_tax_by_heir: ['allocateInheritanceTaxByHeirJS', function (input) {
-    return [input.aggregateResult, input.heirs, input.nonHeirPriorGiftTaxableBaseTotal, input.nonHeirPriorGiftAmountTotal];
+    return [input.aggregateResult, input.heirs, input.nonHeirPriorGiftTaxableBaseTotal, input.nonHeirPriorGiftAmountTotal, input.assetSplit];
   }]
 };
 
@@ -1048,6 +1048,7 @@ function job_lookup_(input) {
     const c = job_findCase_(input.caseId);
     if (!c) return { error: '사건을 찾을 수 없습니다: ' + input.caseId };
     const v = ledgerView_(c);
+    try { const fx = typeof commGapsFixedLately_ === 'function' ? commGapsFixedLately_() : []; if (fx.length) v.고친신고 = fx; } catch (e) {} // 네가 신고한 것 가운데 최근 고친 것
     v.안내 = '장부가 사실의 유일한 저장소다. 세무사님이 말로 값을 주면 case_ledger{do:set, kind:세무사님}으로 바로 적는다(카드 없음). 네가 서류로 정한 값은 kind:넥스에 file·quote(원문 한 줄)·why를 붙여 적고, 확신이 없으면 do:ask로 후보와 함께 물어볼 것으로 세운다. 세무사님이 정한 값(kind 세무사님)은 바꾸지 말고 서류 값이 다르면 그 사실만 말씀드린다. 세액은 do:calc로 계산기를 돌린 저장본 숫자만 말한다(암산 금지).';
     return JSON.parse(cxMask_(JSON.stringify(v)));
   }
@@ -1619,7 +1620,7 @@ const JOB_AI_TOOLS_ = [
         status: { type: 'string', description: 'advice일 때 잠정·확정·보류·버림(보고서는 초안·최종 / 문의는 답 안 함·자료 기다림·답함·보류 — 자료 기다림 = 결론을 가르는 사실이 없어 질문·받을 서류·가정 계산까지 한 문의)' },
         id: { type: 'string', description: 'advice일 때 고칠·지울 항목 id, cite일 때 계산 저장본 id' },
         remove: { type: 'boolean', description: 'advice일 때 true면 그 항목을 지움' },
-        do: { type: 'string', enum: ['set', 'ask', 'decide', 'undo', 'calc', 'taxes', 'lookup', 'estimate', 'compare', 'import', 'hyp', 'facts', 'brief', 'advice', 'advice_view', 'cite', 'check_refs', 'objects', 'object', 'object_drop', 'object_sell', 'judge', 'family', 'person', 'transfer', 'family_drop', 'corp', 'share', 'holdings', 'chain', 'plan'], description: '[2026.11.04 큰일 ⑦] 법인·지분 — do=corp{f:{이름,사업자번호,상장(예|아니오),발행주식,업종,메모},id}: 고객(가족) 지도에 법인 줄. do=share{f:{사람,법인,비율(%),주식수,기준일,명의만,실질소유자,근거},id}: 그 기준일 현재 누가 몇 % — 주식 증여·양도 이전(물건종류 주식·법인·지분% 칸)이 있으면 그날부터 지분이 바뀜. do=holdings{법인,기준일}: 그날 주주 표. 제2차 납세의무·법인거래 판정(judge)과 특정법인·일감 계산(caseId·corpName·baseDate)은 칸이 비면 이 지분을 먼저 읽는다(칸에 넣은 값이 우선). ' + '[2026.11.01 복잡사건] 고객(가족) 지도 — 한 고객(가족)의 사람·지난 이전(증여·상속·양도·빌림 건별)·계획을 사건과 따로 한 곳에 둔다(같은 고객 사건이 함께 씀). do=family: 지도 보기(사람·이전·시간줄(때 지난/앞으로 기한: 10년 합산·이월과세·무신고 15년)·빈칸·계획·같은 고객 사건). do=person{f:{이름,관계(본인 기준),생년월일,사망일,배우자,거주자,메모},id}: 사람 적기·고치기. do=transfer{f:{종류(증여|부담부증여|양도|상속|빌림|갚음|매매|재산분할|그밖),날짜,주는,받는,관계(받는 사람 기준 주는 사람: 배우자|직계존속|직계비속|기타친족|기타),물건,물건종류,금액,평가,채무인수,과세가액,과세표준,산출세액,납부세액,공제사용,신고(예|아니오),합산배제,상속분,주는이취득가액,주는이취득일,주는이필요경비,시가,증여재산가액,특수관계,반환일(증여를 돌려준 날 — 신고기한 안이면 처음부터 없던 것, 금전 제외, 상증법 §4④),결정일(반환 전 세무서 결정일),사건id,근거,메모},id}: 지난 이전 한 건 적기 — 날짜가 그 건의 「그때 법」 기준일. 장부 증여·상속 계산은 사전증여 칸이 비면 여기 지난 증여를 10년(상속은 상속인 10년·그 밖 5년) 합산해 넣는다. do=family_drop{kind(사람|이전|계획),id}. do=chain{from(이전 id),sale{transferPrice,transferDate,...},name,why}: 지난 증여·상속 → 이번 양도 잇기 계산(배우자·직계 증여는 이월과세 §97의2, 그 밖 특수관계는 우회양도 §101②, 상속은 상속 평가액이 취득가액 시행령 §163⑨, 가족에게 싸게 산 매매는 낸 값+과세받은 증여재산가액(시가·증여재산가액 칸) 시행령 §163⑩1호, 이혼 재산분할은 전 배우자 당초 취득일·취득가액(주는이취득일·주는이취득가액 칸)) — 경우(안)로 사건에 저장. do=plan{plan:{피상속인,배우자,지금,증가율(%),재산{이름:값},상속인수{자녀수},배우자비율,이전계획[{해,주는,받는,금액,관계}],사망후년[5,10,15],배우자사망후년},save}: 미래 이전 계획 × 사망 시점 × 재산 증가율 → 해마다 증여세·1차(·2차) 상속세 합계를 계획 없이와 견줌(법이 바뀌는 것은 가정으로만). judge group: 1세대1주택·8년자경·동거주택·가업상속·법인전환(1세대1주택 밖은 facts). [2026.11.01 물건 장부] objects: 물건 목록 보기(이 세대가 가진 물건 전부, 한 줄 = 물건 하나 — 세목과 상관없음). object: 물건 줄 더하기·고치기 — id(없으면 새 줄), f{소유자·지분·종류·쓰임(주거|업무|모름)·소재지·동·호·취득일·취득원인·면적·주택수(든다|안 든다|모름)·주택수근거·쓸곳(양도|증여|상속|보유)·메모}, file·quote·why(근거). 세무사님이 적은 칸은 바뀌지 않음. object_drop: id. object_sell: id — 그 물건을 양도 계산 자산 칸(a0…)으로 보냄(정해지지 않은 값은 추정으로). ' + '[2026.10.29] lookup: 공부 조회 — 있는 조회 도구(토지대장·토지이용계획·토지이음·건축물대장·공시가격·조정대상지역·매매사례)를 필지 하나(loc) 또는 장부·처리개요·의뢰서 가설의 모든 필지에, what으로 고른 것만(비우면 매매사례 뺀 전부). 결과는 장부 공부 사실·확보자료 PDF, 서류 없이 의뢰 메모만 있어도 된다. estimate: 의뢰서 등 가설의 거래 날짜·금액·물건을 계산 칸에 추정으로(values[{path,value,why}]를 주면 그 가정값을 추정으로 — 정해진 칸은 안 바꿈). calc: 장부(정함+추정)로 시험 계산 — 언제든, name(경우 이름)·over[{path,value}](이번 계산에만 쓰는 가정, 장부 값은 그대로)를 붙이면 경우(안)으로 저장. compare: 같은 사실로 세목 비교 — 양도 사건은 장부로 양도세, gift{relation 필수, giftAmount 없으면 장부 양도가액}, inheritance{calculate_inheritance_tax 입력}를 각각 계산해 나란히' },
+        do: { type: 'string', enum: ['set', 'ask', 'decide', 'undo', 'calc', 'taxes', 'lookup', 'estimate', 'compare', 'import', 'hyp', 'facts', 'brief', 'advice', 'advice_view', 'cite', 'check_refs', 'objects', 'object', 'object_drop', 'object_sell', 'asset_drop', 'judge', 'family', 'person', 'transfer', 'family_drop', 'corp', 'share', 'holdings', 'chain', 'plan'], description: '[2026.11.04 큰일 ⑦] 법인·지분 — do=corp{f:{이름,사업자번호,상장(예|아니오),발행주식,업종,메모},id}: 고객(가족) 지도에 법인 줄. do=share{f:{사람,법인,비율(%),주식수,기준일,명의만,실질소유자,근거},id}: 그 기준일 현재 누가 몇 % — 주식 증여·양도 이전(물건종류 주식·법인·지분% 칸)이 있으면 그날부터 지분이 바뀜. do=holdings{법인,기준일}: 그날 주주 표. 제2차 납세의무·법인거래 판정(judge)과 특정법인·일감 계산(caseId·corpName·baseDate)은 칸이 비면 이 지분을 먼저 읽는다(칸에 넣은 값이 우선). ' + '[2026.11.01 복잡사건] 고객(가족) 지도 — 한 고객(가족)의 사람·지난 이전(증여·상속·양도·빌림 건별)·계획을 사건과 따로 한 곳에 둔다(같은 고객 사건이 함께 씀). do=family: 지도 보기(사람·이전·시간줄(때 지난/앞으로 기한: 10년 합산·이월과세·무신고 15년)·빈칸·계획·같은 고객 사건). do=person{f:{이름,관계(본인 기준),생년월일,사망일,배우자,거주자,메모},id}: 사람 적기·고치기. do=transfer{f:{종류(증여|부담부증여|양도|상속|빌림|갚음|매매|재산분할|그밖),날짜,주는,받는,관계(받는 사람 기준 주는 사람: 배우자|직계존속|직계비속|기타친족|기타),물건,물건종류,금액,평가,채무인수,과세가액,과세표준,산출세액,납부세액,공제사용,신고(예|아니오),합산배제,상속분,주는이취득가액,주는이취득일,주는이필요경비,시가,증여재산가액,특수관계,반환일(증여를 돌려준 날 — 신고기한 안이면 처음부터 없던 것, 금전 제외, 상증법 §4④),결정일(반환 전 세무서 결정일),사건id,근거,메모},id}: 지난 이전 한 건 적기 — 날짜가 그 건의 「그때 법」 기준일. 장부 증여·상속 계산은 사전증여 칸이 비면 여기 지난 증여를 10년(상속은 상속인 10년·그 밖 5년) 합산해 넣는다. do=family_drop{kind(사람|이전|계획),id}. do=chain{from(이전 id),sale{transferPrice,transferDate,...},name,why}: 지난 증여·상속 → 이번 양도 잇기 계산(배우자·직계 증여는 이월과세 §97의2, 그 밖 특수관계는 우회양도 §101②, 상속은 상속 평가액이 취득가액 시행령 §163⑨, 가족에게 싸게 산 매매는 낸 값+과세받은 증여재산가액(시가·증여재산가액 칸) 시행령 §163⑩1호, 이혼 재산분할은 전 배우자 당초 취득일·취득가액(주는이취득일·주는이취득가액 칸)) — 경우(안)로 사건에 저장. do=plan{plan:{피상속인,배우자,지금,증가율(%),재산{이름:값},상속인수{자녀수},배우자비율,이전계획[{해,주는,받는,금액,관계}],사망후년[5,10,15],배우자사망후년},save}: 미래 이전 계획 × 사망 시점 × 재산 증가율 → 해마다 증여세·1차(·2차) 상속세 합계를 계획 없이와 견줌(법이 바뀌는 것은 가정으로만). judge group: 1세대1주택·8년자경·동거주택·가업상속·법인전환(1세대1주택 밖은 facts). [2026.11.01 물건 장부] objects: 물건 목록 보기(이 세대가 가진 물건 전부, 한 줄 = 물건 하나 — 세목과 상관없음). object: 물건 줄 더하기·고치기 — id(없으면 새 줄), f{소유자·지분·종류·쓰임(주거|업무|모름)·소재지·동·호·취득일·취득원인·면적·주택수(든다|안 든다|모름)·주택수근거·쓸곳(양도|증여|상속|보유)·메모}, file·quote·why(근거). 세무사님이 적은 칸은 바뀌지 않음. object_drop: id. object_sell: id — 그 물건을 양도 계산 자산 칸(a0…)으로 보냄(정해지지 않은 값은 추정으로). ' + '[2026.10.29] lookup: 공부 조회 — 있는 조회 도구(토지대장·토지이용계획·토지이음·건축물대장·공시가격·조정대상지역·매매사례)를 필지 하나(loc) 또는 장부·처리개요·의뢰서 가설의 모든 필지에, what으로 고른 것만(비우면 매매사례 뺀 전부). 결과는 장부 공부 사실·확보자료 PDF, 서류 없이 의뢰 메모만 있어도 된다. estimate: 의뢰서 등 가설의 거래 날짜·금액·물건을 계산 칸에 추정으로(values[{path,value,why}]를 주면 그 가정값을 추정으로 — 정해진 칸은 안 바꿈). calc: 장부(정함+추정)로 시험 계산 — 언제든, name(경우 이름)·over[{path,value}](이번 계산에만 쓰는 가정, 장부 값은 그대로)를 붙이면 경우(안)으로 저장. compare: 같은 사실로 세목 비교 — 양도 사건은 장부로 양도세, gift{relation 필수, giftAmount 없으면 장부 양도가액}, inheritance{calculate_inheritance_tax 입력}를 각각 계산해 나란히' },
         group: { type: 'string', description: 'judge 묶음(1세대1주택·문화유산징수유예·신탁상속·8년자경·농지대토·양도여부·계약해제·한정승인·특별연고자·제2차납세의무·부동산명의신탁·차명계좌·세금대납·세무조사절차·생활비교육비·증여시기·상속평가·토지건물구분·상속채무·다가구·공동상속·부동산매매업·대토보상·보상금구분·양도시기·부수토지·주택여부·필요경비·중과판정·세대판정·의제취득·정비청산·확정신고·미등기·환산가산세·부담부증여·비거주자양도·법인거래·영농상속·개발제한구역·나눠팔기·장기임대특례·제척기간·부정행위·환급가산금·납부유예·납세의무승계·부동산권리·경매·농어촌주택·대체주택·경영회생·재해손실·축사용지·신축주택감면·장기일반감면·배우자양도추정·농업법인출자·중소기업통합·공장이전·농지교환·비상장평가·주식교환·자경산지·법인아닌단체·신탁수익권·재상속·기타자산·불복기한·상속인·거주자·동거주택·가업상속·법인전환·국외증여·공익법인사후관리·공익신탁·납부기한연장·후발적경정청구·추계·금융재산공제·징수권소멸시효·사업양수인·법인제2차납세의무·국세우선·연대납세의무·양도담보물적납세·미분양주택특례·상속외국납부·주식취득분·증여일·가업승계증여·상속추정재산·보험금과세·대여금채권·사망퇴직금·교차증여·자기주식·합병의제배당·공동명의·임대담보평가·인적공제·청산인제2차납세의무·무상주·대물변제·시효취득·가족차용·국외재산평가·서화골동품·무체재산권·증액경정·연부연납·강제징수·주식매수청구·주식매수선택권·우리사주·전환사채·공동사업출자·송달·신고기한특례·납세의무성립·신뢰보호·납세지·고액상속사후조사·가업상속자산양도·국외전출·초과배당·장애인신탁)' }, facts: { type: 'object', description: 'judge 1세대1주택 밖 묶음의 사실' }, from: { type: 'string', description: 'chain: 가족 지도 이전 id' }, sale: { type: 'object', description: 'chain: 이번 양도 칸(transferPrice·transferDate…)' }, plan: { type: 'object', description: 'plan: 미래 이전 계획' }, save: { type: 'boolean', description: 'plan: 가족 지도에 저장' },
         f: { type: 'object', description: 'object일 때 물건 칸 값(소유자·지분·종류·쓰임·소재지·동·호·취득일·취득원인·면적·주택수·주택수근거·쓸곳·메모)' },
         loc: { type: 'string', description: 'lookup일 때 소재지(지번·도로명 주소). 비우면 장부·처리개요·의뢰서 가설의 모든 필지' },
@@ -1883,6 +1884,7 @@ function dispatchClientAction0_(body) {
   if (body.action === 'nx_cmd_get') return jsonResponse(nxcmd_get());
   if (body.action === 'nx_cmd_save') return jsonResponse(nxcmd_save(body));
   if (body.action === 'nx_cmd_use') return jsonResponse(nxcmd_use(body));
+  if (body.action === 'tax_office_lookup') return jsonResponse(taxOffice_lookup_(body)); // [2026.12.17 양코 흡수] 주소 → 관할 세무서·세무서코드(TaxOffice.js, 0원)
   if (body.action === 'nts_ruling') return jsonResponse(ntsLookupAny_(body.no)); // [2026.12.10] 넥스 창 /예규 — 번호로 국세법령정보시스템 원문(0원)
   if (body.action === 'nx_cmd_stats') return jsonResponse(nxcmd_stats());
   if (body.action === 'nx_cmd_prefix_count') return jsonResponse(nxcmd_prefixCount(body));
@@ -1977,7 +1979,7 @@ function dispatchClientAction0_(body) {
   // [2026.11.12] 건전세정 사례 모음(TaxGap.js) — 요청 R2611040743, 계획서 "모두 권장대로"
   if (body.action === 'tax_gap_list') return jsonResponse(taxGapList_());
   if (body.action === 'tax_gap_read') return jsonResponse(taxGapRead_(body));
-  if (body.action === 'tax_gap_save') return jsonResponse(taxGapSave_(body, '세무사님'));
+  if (body.action === 'tax_gap_save') return jsonResponse(taxGapSave_(body, body.by === '넥스' ? '넥스' : '세무사님'));
   if (body.action === 'tax_gap_from_case') return jsonResponse(taxGapFromCase_(body));
   // [2026-12-10 기장 서버 나누기] 기장대행·위하고 요청(bk*)은 기장 서버가 받는다 — 화면은 기장 서버를 바로 부르고(gasbridge.html), 여기로 온 것은 대리 함수가 넘긴다(BookkeepRoutes.js BK_ROUTES_)
   if (/^bk[a-z]*_/.test(String(body.action || '')) && body.action !== 'bkwt_dash_peek' && body.action !== 'bkwt_conn') return jsonResponse(bkDispatch_(body));
@@ -2256,6 +2258,7 @@ function dispatchClientAction0_(body) {
     return jsonResponse(ydk_dispatch_(body));
   }
   // [2026-11-27] 세무조사 위임장·위임해지(Poa.js) — 칸 채워 사건 「보고서」에 md 저장·장부 「세무대리 위임」·제출했음. 로그인 표가 있어야 닿는 길만
+  if (typeof FIN_NOW_ACTIONS_ !== 'undefined' && FIN_NOW_ACTIONS_.indexOf(body.action) !== -1) return jsonResponse(finNow_(body)); // [2026-12-24] 금융거래 지금 돌리기(FinProxy.js)
   if (typeof POA_ACTIONS_ !== 'undefined' && POA_ACTIONS_.indexOf(body.action) !== -1) {
     return jsonResponse(poa_dispatch_(body));
   }
@@ -19447,7 +19450,7 @@ function cpReadRouteLog_(caseId, src) { try { caseProcPatch_(caseId, function (s
 function cpWatchNight_(d) { const h = Number(Utilities.formatDate(d || new Date(), 'Asia/Seoul', 'H')); return h >= 22 || h < 7; }
 function cpWatchCaseOf_(folderId) { // 사건 폴더 ID → 사건 행
   const fid = String(folderId || '').trim(); if (!fid) return null;
-  let cases = []; try { cases = (work_getCases({}) || {}).cases || []; } catch (e) { cases = []; }
+  let cases = []; if (typeof tsCases_ === 'function') cases = tsCases_(); else try { cases = (work_getCases({}) || {}).cases || []; } catch (e) { cases = []; }
   return cases.filter(function (c) { return String(c.폴더ID || '').trim() === fid; })[0] || null;
 }
 function cpWatchFiles_(c) { // 감시 대상 — 사건 폴더의 모든 파일(시스템 파일 _글자기억.json·"_"로 시작하는 파일만 뺌). GAS 체크 목록·폴더 판정은 여기에 안 걸린다
@@ -19460,8 +19463,8 @@ function cpWatchFiles_(c) { // 감시 대상 — 사건 폴더의 모든 파일(
 // ① 파일 지문 대조 — 기록부 fileFp { 파일ID: {n 이름, d 폴더, s 크기, m 수정시각} }. 처음이면 지문만 찍고 변동으로 치지 않는다(사건 등록 때 이미 있던 서류는 "새 서류"가 아님)
 function cpWatchCase_(c, opt) {
   opt = opt || {};
-  let files; try { files = cpWatchFiles_(c); } catch (e) { return { ok: false, error: '사건 폴더를 보지 못함: ' + String(e && e.message || e).slice(0, 100) }; }
-  const sv0 = caseProcLoad_(c.id) || {}, fp0 = sv0.fileFp || null, first = !fp0;
+  let files, svO = null; try { if (opt.only && typeof tsFilesOnly_ === 'function') { svO = caseProcLoad_(c.id) || {}; files = tsFilesOnly_(c, svO, opt.only); } if (!files) { svO = null; files = cpWatchFiles_(c); } } catch (e) { return { ok: false, error: '사건 폴더를 보지 못함: ' + String(e && e.message || e).slice(0, 100) }; } // [2026-12-24] only = 바뀐 파일만 기록과 맞춤
+  const sv0 = svO || caseProcLoad_(c.id) || {}, fp0 = sv0.fileFp || null, first = !fp0;
   const now = caseProcNow_(), fp1 = {}, changes = [];
   // [2026-12-23 셀프개선 S-0053·S-0052] 금융거래 서버(GAS)가 다시 쓴 「금융거래_통합_…」 시트와 같은 바퀴에 고친 「보고서/개별검토서_금융거래.md」(GAS 칸)는
   //  GAS가 만든 결과 — 넥스는 bank_merge로 읽는다. 예전엔 고쳐 쓸 때마다 「바뀜」으로 넥스 미리 읽기·물음 풀기를 깨워 상속 사건 하나에서 7일 155번·약 6천 원이 나갔다
@@ -19667,14 +19670,20 @@ var CP_FLOW_QUEUE_ = 'cp_flow_queue', CP_FLOW_RUNNING_ = 'cp_flow_running';
 //  장부에 계산 칸이 하나도 없고 폴더에 서류가 있고 첫 바퀴를 돈 적 없는 사건을 장부 적기 줄(서류 읽기 → 칸 채우기, GAS만·0원)에 넣는다.
 //  세무사님이 정하신 값은 장부 주인 규칙(세무사님 > 넥스 > 서류·규칙)이 그대로 지킨다
 function cpLedgerHasCalc_(L) { return Object.keys((L && L.rows) || {}).some(function (p) { const r = L.rows[p]; return !/^(doc:|q:|기준일$)/.test(p) && r && r.v !== '' && r.v != null; }); }
+// [2026-12-24 1분 예약 줄이기 ⑤] 진행 사건 전체는 밤 한 번, 낮엔 새로 진행이 된 사건만(TickSlim.js tsFirstPassPlan_ — 끄면 예전처럼 한 시간에 한 번)
 function cpFirstPassScan_(started, DEADLINE) {
   if (Date.now() - started > DEADLINE - 120000) return '';
-  const cache = CacheService.getScriptCache(); if (cache.get('cp_firstpass_scan')) return ''; cache.put('cp_firstpass_scan', '1', 3600);
-  const cases = (typeof awCases_ === 'function' ? awCases_() : []).filter(function (c) { return String(c.상태 || '') === '진행' && !(typeof awVirtual_ === 'function' && awVirtual_(c)) && String(c.폴더ID || '').trim(); });
-  const put = [];
-  cases.forEach(function (c) {
-    if (Date.now() - started > DEADLINE - 90000) return;
+  const plan = typeof tsFirstPassPlan_ === 'function' ? tsFirstPassPlan_() : null; if (plan === false) return '';
+  if (!plan) { const cache = CacheService.getScriptCache(); if (cache.get('cp_firstpass_scan')) return ''; cache.put('cp_firstpass_scan', '1', 3600); }
+  const cases = (typeof awCases_ === 'function' ? awCases_() : []).filter(function (c) { return String(c.상태 || '') === '진행' && !(typeof awVirtual_ === 'function' && awVirtual_(c)) && String(c.폴더ID || '').trim() && (!plan || plan.all || plan.ids.indexOf(String(c.id)) !== -1); });
+  const put = [], left = [];
+  cases.forEach(function (c) { if (Date.now() - started > DEADLINE - 90000) { left.push(String(c.id)); return; } const nm = cpFirstPassOne_(c); if (nm) put.push(nm); });
+  if (plan && left.length) tsFirstPassLeft_(left); // 시간이 모자라 못 본 사건은 다음 틱에 이어서
+  return put.length ? put.length + '건 줄 세움: ' + put.join(', ') : '';
+}
+function cpFirstPassOne_(c) { // 사건 하나 — 줄에 세웠으면 이름
     try {
+      if (String(c.상태 || '') !== '진행' || (typeof awVirtual_ === 'function' && awVirtual_(c)) || !String(c.폴더ID || '').trim()) return '';
       // 첫 바퀴를 끝까지 돌았으면(done) 다시 세우지 않고, 줄에 선 지 2시간 안이면 기다린다(그 뒤에도 칸이 0이면 다시 세움 — 칸 채우기가 안 돈 11-13 결함 같은 것)
       const sv = caseProcLoad_(c.id) || {}; const fp0 = sv.firstPass || {};
       if (fp0.done) return; if (fp0.queued && (Date.now() - new Date(String(fp0.queued).replace(' ', 'T') + ':00+09:00').getTime()) < 7200000) return;
@@ -19686,10 +19695,9 @@ function cpFirstPassScan_(started, DEADLINE) {
       if (!n) return;
       cpFlowQueueAdd_(c.id, '첫 바퀴 — 폴더 서류가 장부에 한 번도 안 들어옴', 'read');
       caseProcPatch_(c.id, function (s2) { s2.firstPass = { queued: caseProcNow_() }; caseProcLogTo_(s2, { by: 'GAS', what: '첫 바퀴 줄 섬', detail: '폴더 서류를 읽어 장부 칸으로(넥스 없이)' }); });
-      put.push(String(c.사건명 || c.id).slice(0, 20));
+      return String(c.사건명 || c.id).slice(0, 20);
     } catch (e) {}
-  });
-  return put.length ? put.length + '건 줄 세움: ' + put.join(', ') : '';
+    return '';
 }
 // [2026.11.13 5차 가·나 바로잡음] kind 'fill'(칸 채우기)이 'ledger'로 바뀌어 한 번도 돌지 않았다 — 'fill'은 그대로 둔다
 function cpFlowQueueAdd_(caseId, why, kind) {
@@ -19796,7 +19804,8 @@ function cpGap_(key, sec) {
   try { const c = CacheService.getScriptCache(); if (c.get(key)) return false; c.put(key, '1', Math.max(30, Number(sec) || 60)); } catch (e) {}
   return true;
 }
-function cpWatchTick_(touched, started, DEADLINE) {
+function cpWatchTick_(touched, started, DEADLINE, mark0) {
+  const mark = function (n) { try { if (mark0) mark0(n); } catch (e) {} }; // [2026-12-24 1분 예약 줄이기 ①] 일마다 걸린 시간
   const out = { cases: 0, changes: 0, woke: 0, deferred: 0, lines: [] };
   const props = PropertiesService.getScriptProperties();
   const wake = function (c) {
@@ -19809,27 +19818,39 @@ function cpWatchTick_(touched, started, DEADLINE) {
     if (r && r.deferred) out.deferred++; else if (r && !r.skipped) out.woke++;
     out.lines.push(String(c.사건명 || c.id) + ': ' + (r.skipped || r.error || ('읽음 ' + r.read + '/' + r.files + (r.impact ? ' · 보고' : '') + ' · ' + r.won + '원')));
   };
+  try { if (typeof finNowRun_ === 'function') { const fn = finNowRun_(started, DEADLINE); if (fn) out.lines.push(fn); } } catch (e) { out.lines.push('금융거래 즉시 실패: ' + String(e && e.message || e).slice(0, 80)); } // [2026-12-24] 「지금 다시 셈」 줄 — 맨 먼저
   try { cpLedgerStaleRun_(started, DEADLINE).forEach(function (s) { out.lines.push('장부 갱신 ' + s); }); } catch (e) {} // [2026.10.29] 미뤄 둔 사건 장부 갱신부터(밤에도 — GAS만, 0원)
   { let q = []; try { q = JSON.parse(props.getProperty(CP_WATCH_PENDING_) || '[]'); } catch (e) { q = []; } if (q.length) { /* [2026.11.14] 예전 밤에 미뤄 둔 줄이 남아 있으면 지금 깨운다(밤 제한 없앰) */ props.deleteProperty(CP_WATCH_PENDING_); q.forEach(function (id) { if (touched[id]) return; const c = akReadCase_(id); if (c) wake(c); }); } }
+  mark('감시 — 금융거래 즉시·미뤄 둔 장부');
   Object.keys(touched).forEach(function (fid) {
     if (Date.now() - started > DEADLINE) return;
-    const c = cpWatchCaseOf_(fid); if (!c) return;
+    const how = touched[fid], only = how && how.only || null; // only = 바뀐 파일만(TickSlim.js)
+    const c = cpWatchCaseOf_(fid); if (!c) { if (typeof tsDone_ === 'function') tsDone_(fid, true); return; }
     out.cases++;
-    let w = null; try { w = cpWatchCase_(c, { deadlineAt: started + DEADLINE - 60000 }); } catch (e) { w = null; } // 장부 갱신은 남은 시간이 1분 넘을 때만(모자라면 다음 틱)
+    let w = null; try { w = cpWatchCase_(c, { deadlineAt: started + DEADLINE - 60000, only: only }); } catch (e) { w = null; } // 장부 갱신은 남은 시간이 1분 넘을 때만(모자라면 다음 틱)
+    if (typeof tsDone_ === 'function') tsDone_(fid, !!(w && w.ok));
     if (!w || !w.ok) return;
+    if (w.first && typeof tsOn_ === 'function' && tsOn_('night')) try { cpFirstPassOne_(c); } catch (e) {} // 처음 맞춘 사건(폴더가 막 생김) — 첫 바퀴는 기다리지 않고 여기서
+    if (how === 'sweep' && !w.first && typeof tsLate_ === 'function') tsLate_(c, w.changes);
     if (touched[fid] === 'sweep' && !(w.changes || []).length) return; // [2026.12.01] 돌아가며 본 사건에 바뀐 것이 없으면 넥스를 깨우지 않는다(비용 0)
     out.changes += (w.changes || []).length;
-    if ((w.changes || []).length) try { if (typeof finAutoNote_ === 'function') finAutoNote_(c); } catch (e) {} // [2026.11.20] 상속 사건 금융거래 합치기는 저절로(FinProxy.js)
     if (w.ledger) { out.ledger = (out.ledger || 0) + 1; out.lines.push(String(c.사건명 || c.id) + ': 장부 ' + (w.ledger.deferred ? '갱신 미룸(시간)' : w.ledger.ok ? '바로 갱신 — 서류 사실 ' + ((w.ledger.sum && w.ledger.sum.사실) || 0) + '건' : '갱신 못 함')); }
     if (cpWatchPending_(caseProcLoad_(c.id) || {}).length) wake(c);
   });
-  try { if (typeof nfEumScan_ === 'function' && cpGap_('nf_eum_gap', 170)) nfEumScan_(started, DEADLINE).forEach(function (s) { out.lines.push('이음챗 글 ' + s); }); } catch (e) { out.lines.push('이음챗 글 훑기 실패: ' + String(e && e.message || e).slice(0, 80)); } // [2026-12-10 모두 반응] 고객 글 → 사건 기록·장부 기록·반응 줄(GAS, 0원)
+  mark('감시 — 바뀐 서류 맞춤');
+  try { if (typeof nfEumScan_ === 'function' && (typeof tsEumDue_ !== 'function' || tsEumDue_()) && cpGap_('nf_eum_gap', 170)) { if (typeof tsEumDone_ === 'function') tsEumDone_(); nfEumScan_(started, DEADLINE).forEach(function (s) { out.lines.push('이음챗 글 ' + s); }); } } catch (e) { out.lines.push('이음챗 글 훑기 실패: ' + String(e && e.message || e).slice(0, 80)); } // [2026-12-10 모두 반응] 고객 글 → 사건 기록·장부 기록·반응 줄(GAS, 0원)
+  mark('감시 — 이음챗 글 훑기');
   try { if (typeof nfRun_ === 'function') nfRun_(started, DEADLINE).forEach(function (s) { out.lines.push('저절로 이어 하기 ' + s); out.follow = (out.follow || 0) + 1; }); } catch (e) { out.lines.push('저절로 이어 하기 실패: ' + String(e && e.message || e).slice(0, 80)); } // [2026-12-02] 검토서 작성 중 새 서류 → 넥스가 검토를 잇고 텔레그램 보고
+  mark('감시 — 저절로 이어 하기');
   try { const qw = cpNexQuestionRun_(started, DEADLINE); if (qw) { out.lines.push('넥스 질문 풀기 ' + qw); out.nexq = (out.nexq || 0) + 1; } } catch (e) { out.lines.push('넥스 질문 풀기 실패: ' + String(e && e.message || e).slice(0, 80)); } // [2026.11.12 질문 정리 ②]
+  mark('감시 — 넥스 물음 풀기');
   try { const fp = cpFirstPassScan_(started, DEADLINE); if (fp) out.lines.push('첫 바퀴 ' + fp); } catch (e) { out.lines.push('첫 바퀴 찾기 실패: ' + String(e && e.message || e).slice(0, 80)); } // [2026.11.13 5차 가]
+  mark('감시 — 첫 바퀴 찾기');
   try { cpFlowQueueRun_(started, DEADLINE).forEach(function (s) { out.lines.push('장부 적기 ' + s); out.flow = (out.flow || 0) + 1; }); } catch (e) { out.lines.push('장부 적기 실패: ' + String(e && e.message || e).slice(0, 100)); } // [2026.10.29 계획서 2단계]
-  try { if (typeof finAutoRun_ === 'function') { const fa = finAutoRun_(started, DEADLINE); if (fa) out.lines.push(fa); } } catch (e) { out.lines.push('금융거래 합치기 실패: ' + String(e && e.message || e).slice(0, 80)); } // [2026.11.20] 1단계 저절로
+  mark('감시 — 장부 적기 줄');
+  try { if (typeof finAutoRun_ === 'function') { const fa = finAutoRun_(started, DEADLINE); if (fa) out.lines.push(fa); } } catch (e) { out.lines.push('금융거래 합치기 실패: ' + String(e && e.message || e).slice(0, 80)); } // [2026-12-24] 하룻밤 한 번(0시~)
   // [2026-12-10 기장 서버 나누기] 기장 서류 읽기·기장 이음챗·대장 서류 읽기는 기장 서버 자기 예약(5분마다)으로 옮김 — gs-backend/BookkeepRoutes.js bkTick_
+  mark('감시 — 금융거래 밤');
   try { cpNexMomentRun_(started, DEADLINE).forEach(function (s) { out.lines.push('중요한 순간 ' + s); out.moment = (out.moment || 0) + 1; }); } catch (e) { out.lines.push('중요한 순간 실패: ' + String(e && e.message || e).slice(0, 100)); } // [2026.10.29 넥스 4] 밤엔 줄에 둠
   return out;
 }
@@ -19922,19 +19943,20 @@ function cpPrereadTick() { // 시간 트리거가 부르는 이름(끝에 _ 없�
   const started = Date.now(), DEADLINE = Math.max(20000, 270000 - (started - nxJobT0)), props = PropertiesService.getScriptProperties(); // 넥스 일감이 쓴 시간만큼 이 틱의 나머지 일을 줄임(한 실행 6분 안)
   let read = 0, seen = 0, names = [], memFolders = {}, memWrote = 0, touched = {}, watch = null, health = null, tidy = null; // [2026.10.28 감시] touched = 이번 틱에 파일이 바뀐 사건 폴더
   try {
+    if (typeof tsSlowSkip_ === 'function' && tsSlowSkip_()) return; // [2026-12-24 1분 예약 줄이기 ㉢] 켜졌을 때만 — 밤 11시~7시 서류 확인은 3분에 한 번(앞일은 위에서 이미 함)
     const root = getDefaultFolder(); if (!root) return;
     const rootId = root.getId();
     const cache = CacheService.getScriptCache();
     const since = Number(props.getProperty(CP_PREREAD_SINCE_) || 0) || (started - 10 * 60000);
     props.setProperty(CP_PREREAD_SINCE_, String(started - 120000)); // 2분 겹치게(동기화가 늦게 끝난 파일도 다음 틱에 잡힘 — 이미 읽은 것은 기억 확인만)
-    const one = function (f) {
+    const one = function (f, known) { // known = 사건 폴더를 이미 앎(바뀐 것 목록에서 온 것 — TickSlim.js가 적어 둠)
       if (Date.now() - started > DEADLINE) return false;
       lease.renew();
       const mt = String(f.getMimeType() || '');
       const name = String(f.getName() || '');
       if (/^_/.test(name) || mt === 'application/vnd.google-apps.folder') return true;
       // [2026.10.28 감시] 모든 파일(md·xlsx·한글·json…)을 사건 폴더 감시 대상으로 — 어느 사건 폴더인지만 적어 두고(끝에 지문 대조), 글자 해석은 지금처럼 PDF·사진만
-      try { const cf0 = t6CaseFolderOf_(f, rootId); if (cf0) touched[cf0.getId()] = true; } catch (e) {}
+      if (!known) try { const cf0 = t6CaseFolderOf_(f, rootId); if (cf0) touched[cf0.getId()] = true; } catch (e) {}
       if (!/pdf|^image\//.test(mt)) return true;
       if (!cpPrereadInCases_(f, rootId)) return true;
       seen++;
@@ -19948,6 +19970,9 @@ function cpPrereadTick() { // 시간 트리거가 부르는 이름(끝에 _ 없�
     // ① 화면에서 올린 줄 먼저
     let q = []; try { q = JSON.parse(props.getProperty(CP_PREREAD_QUEUE_) || '[]'); } catch (e) { q = []; }
     if (q.length) { props.deleteProperty(CP_PREREAD_QUEUE_); for (let i = 0; i < q.length; i++) { try { if (one(DriveApp.getFileById(q[i])) === false) { props.setProperty(CP_PREREAD_QUEUE_, JSON.stringify(q.slice(i))); break; } } catch (e) {} } }
+    // [2026-12-24 1분 예약 줄이기 ③] 바뀐 것 목록 하나로 찾는다(TickSlim.js) — 목록이 안 되는 틱만 아래 예전 세 갈래(②·②-2·②-3)
+    const find = typeof tsFind_ === 'function' ? tsFind_({ props: props, started: started, DEADLINE: DEADLINE, rootId: rootId, renew: function () { lease.renew(); }, one: one }) : null;
+    if (!(find && find.ok)) {
     // ② 지난 틱 이후 바뀐 PDF·사진 — 드라이브 검색 한 번(폴더를 훑지 않는다)
     const iso = new Date(since).toISOString().replace(/\.\d+Z$/, 'Z'); // 드라이브 검색 날짜 형식(RFC 3339, 밀리초 없이)
     const it = DriveApp.searchFiles("modifiedDate > '" + iso + "' and trashed = false and mimeType != 'application/vnd.google-apps.folder'"); // [2026.10.28 감시] 모든 파일
@@ -19990,18 +20015,21 @@ function cpPrereadTick() { // 시간 트리거가 부르는 이름(끝에 _ 없�
         }
       }
     } catch (e) { try { console.log('[미리 읽기] 바뀐 것 목록 실패: ' + (e && e.message || e)); } catch (e2) {} }
+    }
+    // [같은 고침 ④] 이번 틱에 맞출 사건 — 마지막 서류 뒤 2분 조용한 것(길어도 10분)
+    if (typeof tsDue_ === 'function') touched = tsDue_(touched, find);
     tpMark('드라이브 바뀐 파일 찾기·읽기');
     // [2026.12.01] 진행 사건 하나를 돌아가며 감시 — 다른 곳에서 옮겨 넣어 두 시각 모두 옛 파일도 지문 대조(→ 서류 변동·저절로 정리)에 걸리게
-    try { if (typeof atSweepPick_ === 'function' && Date.now() - started < DEADLINE - 60000) { const sw = atSweepPick_(); if (sw && !touched[sw]) touched[sw] = 'sweep'; } } catch (e) {} // [2026.12.23 ㉡ 나] 고르는 쪽(AutoTidy.js)이 10분 간격을 지킴
+    try { if (typeof atSweepPick_ === 'function' && Date.now() - started < DEADLINE - 60000) { const sw = atSweepPick_(); if (sw && typeof tsSweepAdd_ === 'function') tsSweepAdd_(touched, sw); else if (sw && !touched[sw]) touched[sw] = 'sweep'; } } catch (e) {} // [2026.12.23 ㉡ 나] 고르는 쪽(AutoTidy.js)이 10분 간격을 지킴
     // [2026.10.27 T6 3단계] 읽은 서류의 사건 폴더에 _글자기억.json(글자 기억 사본) — 화면 직결 Cloud Run이 그 사건 폴더만 읽어 글자를 쓰게(업무관리자 기억 폴더는 공유하지 않음). 남은 시간 안에서만
     Object.keys(memFolders).forEach(function (fid) { if (Date.now() - started > DEADLINE) return; try { if (t6OcrMemWrite_(memFolders[fid]).written) memWrote++; } catch (e) {} });
     tpMark('글자 기억 적기');
     // [2026.11.28 저절로 정리] 조용해진 폴더 — 사진→서류별 PDF·뜻 없는 이름 바꾸기·「제출자료」 묶음 PDF 나누기 맡김(서류 변동 대조보다 먼저 — 정리가 바꾼 것도 이번 틱 대조에 들어가게)
-    try { if (typeof atRun_ === 'function') { const al = atRun_(started, DEADLINE); if (al.length) { tidy = al; try { console.log('[저절로 정리] ' + al.join(' / ')); } catch (e2) {} } } } catch (e) { tidy = ['오류: ' + String(e && e.message || e).slice(0, 100)]; }
+    try { if (typeof atRun_ === 'function') { const al = atRun_(started, DEADLINE); if (al.length) { tidy = al; if (typeof tsAllFull_ === 'function') tsAllFull_(touched); try { console.log('[저절로 정리] ' + al.join(' / ')); } catch (e2) {} } } } catch (e) { tidy = ['오류: ' + String(e && e.message || e).slice(0, 100)]; }
     // [2026.10.28 감시] 바뀐 사건 폴더의 지문 대조 → 서류 변동 기록 → 넥스 깨우기(진행 중·스위치 켬·낮)
     tpMark('저절로 정리');
-    try { watch = cpWatchTick_(touched, started, DEADLINE); } catch (e) { watch = { error: String(e && e.message || e).slice(0, 120) }; }
-    tpMark('사건 감시(장부·미리 읽기·넥스)');
+    try { watch = cpWatchTick_(touched, started, DEADLINE, tpMark); } catch (e) { watch = { error: String(e && e.message || e).slice(0, 120) }; }
+    tpMark('사건 감시 나머지');
     // [2026.10.28 속도 ⓓ] 시험 서비스(Cloud Run) 깨워 두기 — 1분마다 /health 한 번(토큰 없음, 응답 안 기다림). 콜드 스타트(재배포 직후 첫 호출 10초+)로 직결이 12초를 넘겨 GAS로 되돌아가는 것을 막는다. 비용: 요청당 수 ms 과금 — 하루 1,440번이라도 원 단위 안
     try { const hh = Number(Utilities.formatDate(new Date(), 'Asia/Seoul', 'H')); if (hh >= 8 && hh < 21 && Date.now() - started < DEADLINE - 15000 && typeof T6_READER_URL_PROP_ !== 'undefined') { const hu = String(props.getProperty(T6_READER_URL_PROP_) || (typeof T6_READER_URL_DEFAULT_ === 'string' ? T6_READER_URL_DEFAULT_ : '') || '').trim().replace(/\/+$/, ''); if (hu) { const th = Date.now(); const hr = UrlFetchApp.fetch(hu + '/health', { method: 'get', muteHttpExceptions: true }); health = { code: hr.getResponseCode(), ms: Date.now() - th }; if (typeof nxTalk_readerUse_ === 'function') nxTalk_readerUse_(hr.getContentText()); } } } catch (e) { health = { error: String(e && e.message || e).slice(0, 80) }; } // [2026.12.23 ㉡ 다] 깨워 두기는 근무 시간(8~21시)만
     try { if (Date.now() - started < DEADLINE - 15000 && typeof nxTalk_tick_ === 'function') nxTalk_tick_(); } catch (e) {} // [2026-12-02 넥스 대화 Cloud Run] 근무 시간 깨우기·쓴 몫 받아 적기(㉡)
@@ -21469,6 +21497,16 @@ function caseProcFolderRule_(name, c, opt) {
   if (caseProcRefDirName_(n)) return { kind: 'ref', why: '참고자료 폴더(판례·예규·질의회신) — 사건 증빙이 아님' };
   if (tcIsOrigPhotoDir_(n)) return { kind: 'orig', why: '변환 전 원본 사진 폴더 — PDF 짝이 있는 사진은 읽지 않음' };
   return { kind: 'input', why: '' };
+}
+// [2026.10.30 파일 장부 판정 하나로] 하위폴더 경로("보고서_내부/초안")의 폴더 판정 — caseProcFiles0_ walk가 아래로 넘기는 dirKind와 같은 규칙
+//  (빼는 폴더·참고 폴더는 그 아래 전부 그 종류, 그 밖엔 처음 만난 입력 아닌 종류). 파일 장부(caseProcLedger_)가 따로 판정하지 않고 이 판정을 쓴다
+function caseProcDirKind_(c, dir) {
+  let k = 'input';
+  String(dir || '').split('/').filter(Boolean).forEach(function (sn) {
+    const fr = caseProcFolderRule_(sn, c, {});
+    k = (fr.kind === 'skip' || fr.kind === 'ref') ? fr.kind : (k === 'input' ? fr.kind : k);
+  });
+  return k;
 }
 // 파일 하나의 기본 체크 — { on, why, kind: 'doc'|'memo'|'image'|'system'|'output' }
 function caseProcFileRule_(f, c, dirKind) {
@@ -25765,6 +25803,9 @@ function shorts_setPosted_(body) {
 }
 
 function trcDigits_(v) { return String(v == null ? '' : v).replace(/[^\d]/g, ''); }
+function trcHash_(st) {
+  return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, JSON.stringify(st), Utilities.Charset.UTF_8)).slice(0, 16);
+}
 // [2026.10.17] 증여·상속 — 처리개요 칸 이름이 곧 세액계산기 칸 이름(TC_OVERVIEW_INPUT_KEYS_)이라 값은 그대로 넘어간다. 계산이 쓴 입력을 해시로 남겨,
 //  사이드바 답으로 값이 바뀌면 저장된 계산을 다시 하게 한다(예전엔 증여·상속은 답이 바뀌어도 옛 계산이 "완료"로 남았다)
 const GI_CALC_KEYS_ = {
@@ -26346,10 +26387,6 @@ function cpLandLedger_(geo) {
   });
   return out;
 }
-// [2026.10.28 점검 보완 4] 지역 구분 — 주소 글자에서 바로 가르는 사실(판단은 세무사님·계산기 칸)
-//  · 수도권: 「수도권정비계획법」 §2 1호 — 서울특별시·인천광역시·경기도(조문 번호는 [확인 필요], 범위는 실무 통용)
-//  · 읍·면 지역: 조특법 §99의4(농어촌주택) "수도권 밖의 읍(도시지역 제외)·면", 소득세법 §104의3①1호 나목의 "읍·면지역 제외"
-//  · "특별시·광역시(군 제외)·특별자치시(읍면 제외)·특별자치도(행정시 읍면 제외)·시지역(도농복합시 읍면 제외)" — 소득세법 §104의3①1호 나목·3호 가목, 조특령 §66④1호(광역시 군·도농복합시 읍면·행정시 읍면 제외)
 function cpRegion_(jibun) {
   const s = String(jibun || '').replace(/\s+/g, ' ').trim();
   const sido = (/^(서울특별시|서울|부산광역시|부산|대구광역시|대구|인천광역시|인천|광주광역시|광주|대전광역시|대전|울산광역시|울산|세종특별자치시|세종|경기도|경기|강원특별자치도|강원도|강원|충청북도|충북|충청남도|충남|전북특별자치도|전라북도|전북|전라남도|전남|경상북도|경북|경상남도|경남|제주특별자치도|제주도|제주)/.exec(s) || [])[1] || '';
@@ -26363,8 +26400,9 @@ function cpRegion_(jibun) {
   const gun = /군$/.test(sgg), si = /시$/.test(sgg);
   // 시지역(§104의3①1호 나목): 특별시 / 광역시(군 제외) / 특별자치시(읍면 제외) / 제주 행정시(읍면 제외) / 시(도농복합시 읍면 제외 — 읍면이면 제외로 봄)
   const cityArea = special || (gwangyeok && !gun) || (sjs && !eupMyeon) || (jeju && si && !eupMyeon) || (!gwangyeok && !sjs && !jeju && si && !eupMyeon);
-  return { sido: sido, sgg: sgg + (gu2 ? ' ' + gu2 : ''), emd: emd, metro: metro, eupMyeon: eupMyeon, cityArea: cityArea,
-    text: (metro ? '수도권' : '수도권 밖') + ' · ' + (eupMyeon ? '읍·면 지역' : '읍·면 아님') + ' · ' + (cityArea ? '특별시·광역시·시지역' : '군·읍면 지역') };
+  const Z = cpZone_(s, sido, sgg), zoneText = Z.zone ? Z.zone + (Z.sure ? '' : ' [확인 필요: ' + Z.note + ']') : (metro ? '권역 [확인 필요: ' + Z.note + ']' : '');
+  return { zone: Z.zone, zoneSure: Z.sure, zoneText: zoneText, sido: sido, sgg: sgg + (gu2 ? ' ' + gu2 : ''), emd: emd, metro: metro, eupMyeon: eupMyeon, cityArea: cityArea,
+    text: (metro ? '수도권' : '수도권 밖') + ' · ' + (eupMyeon ? '읍·면 지역' : '읍·면 아님') + ' · ' + (cityArea ? '특별시·광역시·시지역' : '군·읍면 지역') + (zoneText ? ' · ' + zoneText : '') };
 }
 // 열람 링크 — 사람이 눌러 확인도면·종합정보를 보는 용(자동 수집 아님). 씨리얼은 필지 바로 열기 주소가 공개돼 있지 않아 지도 첫 화면으로([확인 필요])
 //  [2026.10.28 조사 결과] 편입일(도시관리계획 결정 고시)과 관리처분계획인가일은 지번으로 받는 API가 없다 — 토지이음 고시정보·서울 정비사업 정보몽땅·열린데이터광장 분기 자료를 사람이 보는 링크로
@@ -26421,6 +26459,7 @@ function handleLookupLandInfo(body) {
       if (out.ledger) items.push({ k: 'ledger', label: '토지대장(지목·면적)', ok: true, v: (out.ledger.지목 || '지목?') + ' · ' + (out.ledger.면적 ? out.ledger.면적 + '㎡' : '면적?'), src: out.ledger.src }); else if (out.ledgerError) items.push({ k: 'ledger', label: '토지대장(지목·면적)', ok: false, err: out.ledgerError });
       if (out.landuse) items.push({ k: 'landuse', label: '토지이용계획(용도지역)', ok: true, v: (out.landuse.지역지구 || []).slice(0, 6).join(', ') + (out.landuse.도시지역 ? ' → ' + out.landuse.도시지역 : ''), src: out.landuse.src }); else if (out.landuseError) items.push({ k: 'landuse', label: '토지이용계획(용도지역)', ok: false, err: out.landuseError });
       if (out.adj) items.push({ k: 'adj', label: '조정대상지역', ok: true, v: out.adj.map(function (x) { return (x.label ? x.label + ' ' : '') + x.date + ': ' + x.판정; }).join(' / '), src: '국토교통부 조정대상지역 지정·해제 공고 이력표' });
+      if (out.region && out.region.zoneText) items.push({ k: 'zone', label: '수도권 권역', ok: true, v: out.region.zoneText, src: '수도권정비계획법 시행령 별표 1' });
       ledgerPubPut_(String(body.caseId), [{ loc: String(body.jibun || body.loc || pnu), pnu: pnu, jibun: String(body.jibun || ''), region: out.region || null, items: items, only: true,
         ledger: out.ledger ? { jimok: out.ledger.지목, area: out.ledger.면적, owner: out.ledger.소유구분, src: out.ledger.src } : null,
         landuse: out.landuse ? { names: out.landuse.지역지구 || [], urban: out.landuse.도시지역, jsg: out.landuse.주거상업공업 || [], green: out.landuse.녹지개발제한 || [], permit: out.landuse.토지거래허가구역 || [], src: out.landuse.src } : null,

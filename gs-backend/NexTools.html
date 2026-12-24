@@ -903,6 +903,7 @@
             required: ['name', 'actualInheritedValue']
           }
         },
+        assetSplit: { type: 'object', description: '재산분할·지분검증(양도코리아 상속 「재산분할」과 같음) — { assets:[{ name, value, shares:[{ heir, num, den } | { heir, ratio } | { heir, amount }] }], remainderTo:"largest"(원 미만 끝수를 그 재산 몫이 가장 큰 상속인에게 — 없으면 「불일치(n원)」로 보이기만), estateTotal(상속재산가액, 나눈 합계와 맞대기) }. 넣으면 상속인별 실제상속재산가액을 이 나눔으로 채우고 결과 재산분할에 재산별 일치/불일치·상속인별 받은 재산을 붙인다.' },
         nonHeirPriorGiftTaxableBaseTotal: { type: 'number', description: '수유자가 아닌 자에게 한 사전증여(§13①2호)로 상속재산에 가산된 증여재산의 과세표준 합계(원, 있으면). 정밀 비율 계산시 시행령§3①1호 가목에 반영된다.' },
         nonHeirPriorGiftAmountTotal: { type: 'number', description: '수유자가 아닌 자에게 한 사전증여(§13①2호) 재산가액 합계(원, 있으면). 정밀 비율 계산시 시행령§3①1호 나목에 반영된다.' }
       },

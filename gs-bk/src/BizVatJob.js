@@ -35,7 +35,7 @@ function bkvat_save_(body) {
     if (!y) return { ok: false, error: '진행판에 그 줄이 없습니다' };
     y.calc = String(due); y.calcAt = bk_today_() + ' ' + (res.갈래 || res.세목 || '') + (keep.저장한이 === '넥스' ? ' 넥스' : '');
     var flag = bkvat_compare_(y);
-    y.check = bkvat_mergeFlag_(y.check, flag);
+    y.check = bkvat_mergeFlag_(y.check, flag, y);
     y.updated = bk_today_(); y.by = keep.저장한이;
     var at = y._row; delete y._row; bkcal_put_(sh, at, y);
     return { ok: true, row: y, flag: flag };
@@ -50,12 +50,13 @@ function bkvat_compare_(y) {
   if (y.calc === '' || y.calc == null || y.amt === '' || y.amt == null) return '';
   var c = Number(y.calc), a = Number(y.amt); if (!isFinite(c) || !isFinite(a)) return '';
   if (Math.abs(c - a) < 10) return '';
-  return y.name + ' ' + y.period + ' ' + y.tax + ' — 넥스 계산 세액 ' + c.toLocaleString('ko-KR') + '원 ≠ 위하고 서류 세액 ' + a.toLocaleString('ko-KR') + '원(차이 ' + (a - c).toLocaleString('ko-KR') + '원). 세액계산의 칸과 위하고 신고서를 맞대 보세요' + (/원천세/.test(y.tax) ? ' — 원천세 납부서는 소득종류별(근로·퇴직·사업·기타 등)로 따로 나오니 빠진 납부서가 없는지도 보세요' : '');
+  return y.name + ' ' + y.period + ' ' + y.tax + ' — 넥스 계산 세액 ' + c.toLocaleString('ko-KR') + '원 ≠ ' + (y.amtBy ? '적은 세액 ' : '위하고 서류 세액 ') + a.toLocaleString('ko-KR') + '원(차이 ' + (a - c).toLocaleString('ko-KR') + '원). 세액계산의 칸과 위하고 신고서를 맞대 보세요' + (/원천세/.test(y.tax) ? ' — 원천세 납부서는 소득종류별(근로·퇴직·사업·기타 등)로 따로 나오니 빠진 납부서가 없는지도 보세요' : '');
 }
-function bkvat_mergeFlag_(check, flag) {
+function bkvat_mergeFlag_(check, flag, y) {
   var parts = String(check || '').split(' / ').filter(function (s) { return s && s.indexOf('넥스 계산 세액') === -1; });
   if (flag) parts.push(flag);
-  return parts.join(' / ').slice(0, 1000);
+  var out = parts.join(' / ').slice(0, 1000);
+  return y ? bkcal_amtCheck_(out, y) : out; // [2026-12-24] 적으신 세액 ↔ 서류 세액
 }
 // ============================================================
 // [2026-12-09 위하고 4단계 부가세] 위하고 부가가치세신고서(SAVF0101)를 커넥터가 기간 골라 조회해 읽은 칸 → 진행판 줄 「세액(서류에서 읽음)」·넥스 계산 세액과 맞대기
@@ -100,12 +101,12 @@ function bkvat_fromWh_(body) {
   var out = withLock_(15000, function () {
     var b2 = bk_book_(), sh = bkcal_tab_(b2), y = bkcal_rows_(b2).filter(function (r) { return r.key === key; })[0];
     if (!y) return { ok: false, error: '진행판에 그 줄이 없습니다' };
-    y.amt = String(final);
+    bkcal_amtIn_(y, final); // 직접 적으신 세액은 그대로
     var note = '위하고 신고서' + (wh.closed ? '(마감)' : '(작성 중)') + ' ' + Number(final).toLocaleString('ko-KR') + '원';
     y.read = [note].concat(String(y.read || '').split(' / ').filter(function (s) { return s && s.indexOf('위하고 신고서') !== 0; })).join(' / ').slice(0, 1000);
     if (wh.closed && BKCAL_STAGES_.indexOf(y.stage) < BKCAL_STAGES_.indexOf('신고') && BKCAL_DONE_.indexOf(y.stage) === -1) y.stage = '신고';
     var flag = bkvat_compare_(y);
-    y.check = bkvat_mergeFlag_(y.check, flag);
+    y.check = bkvat_mergeFlag_(y.check, flag, y);
     y.updated = bk_today_(); y.by = String(body.by || '세무사님');
     var at = y._row; delete y._row; bkcal_put_(sh, at, y);
     return { ok: true, row: y, flag: flag };
@@ -148,12 +149,12 @@ function bkwht_fromWh_(body) {
   var out = withLock_(15000, function () {
     var b2 = bk_book_(), sh = bkcal_tab_(b2), y = bkcal_rows_(b2).filter(function (r) { return r.key === key; })[0];
     if (!y) return { ok: false, error: '진행판에 그 줄이 없습니다' };
-    y.amt = String(final);
+    bkcal_amtIn_(y, final); // 직접 적으신 세액은 그대로
     var note = '위하고 원천세 신고서' + (wh.closed ? '(마감)' : '(작성 중)') + ' ' + final.toLocaleString('ko-KR') + '원 · ' + (Number(a99.인원) || 0) + '명 ' + (Number(a99.총지급액) || 0).toLocaleString('ko-KR') + '원';
     y.read = [note].concat(String(y.read || '').split(' / ').filter(function (s) { return s && s.indexOf('위하고 원천세 신고서') !== 0; })).join(' / ').slice(0, 1000);
     if (wh.closed && BKCAL_STAGES_.indexOf(y.stage) < BKCAL_STAGES_.indexOf('신고') && BKCAL_DONE_.indexOf(y.stage) === -1) y.stage = '신고';
     var flag = bkvat_compare_(y);
-    y.check = bkvat_mergeFlag_(y.check, flag);
+    y.check = bkvat_mergeFlag_(y.check, flag, y);
     y.updated = bk_today_(); y.by = String(body.by || '세무사님');
     var at = y._row; delete y._row; bkcal_put_(sh, at, y);
     return { ok: true, row: y, flag: flag };
@@ -195,12 +196,12 @@ function bkinc_fromWh_(body) {
   var out = withLock_(15000, function () {
     var b2 = bk_book_(), sh = bkcal_tab_(b2), y = bkcal_rows_(b2).filter(function (r) { return r.key === key; })[0];
     if (!y) return { ok: false, error: '진행판에 그 줄이 없습니다' };
-    y.amt = String(final);
+    bkcal_amtIn_(y, final); // 직접 적으신 세액은 그대로
     var note = '위하고 종합소득세신고서' + (wh.closed ? '(마감)' : '(작성 중)') + ' ' + Number(final).toLocaleString('ko-KR') + '원 · 과세표준 ' + Number(lines.과세표준 || 0).toLocaleString('ko-KR') + '원';
     y.read = [note].concat(String(y.read || '').split(' / ').filter(function (s) { return s && s.indexOf('위하고 종합소득세신고서') !== 0; })).join(' / ').slice(0, 1000);
     if (wh.closed && BKCAL_STAGES_.indexOf(y.stage) < BKCAL_STAGES_.indexOf('신고') && BKCAL_DONE_.indexOf(y.stage) === -1) y.stage = '신고';
     var flag = bkvat_compare_(y);
-    y.check = bkvat_mergeFlag_(y.check, flag);
+    y.check = bkvat_mergeFlag_(y.check, flag, y);
     y.updated = bk_today_(); y.by = String(body.by || '세무사님');
     var at = y._row; delete y._row; bkcal_put_(sh, at, y);
     return { ok: true, row: y, flag: flag };
@@ -240,12 +241,12 @@ function bkcorp_fromWh_(body) {
   var out = withLock_(15000, function () {
     var b2 = bk_book_(), sh = bkcal_tab_(b2), y = bkcal_rows_(b2).filter(function (r) { return r.key === key; })[0];
     if (!y) return { ok: false, error: '진행판에 그 줄이 없습니다' };
-    y.amt = String(final);
+    bkcal_amtIn_(y, final); // 직접 적으신 세액은 그대로
     var note = '위하고 법인세 세액조정계산서' + (wh.closed ? '(마감)' : '(작성 중)') + ' ' + Number(final).toLocaleString('ko-KR') + '원 · 과세표준 ' + Number(lines.과세표준 || 0).toLocaleString('ko-KR') + '원';
     y.read = [note].concat(String(y.read || '').split(' / ').filter(function (s) { return s && s.indexOf('위하고 법인세 세액조정계산서') !== 0; })).join(' / ').slice(0, 1000);
     if (wh.closed && BKCAL_STAGES_.indexOf(y.stage) < BKCAL_STAGES_.indexOf('신고') && BKCAL_DONE_.indexOf(y.stage) === -1) y.stage = '신고';
     var flag = bkvat_compare_(y);
-    y.check = bkvat_mergeFlag_(y.check, flag);
+    y.check = bkvat_mergeFlag_(y.check, flag, y);
     y.updated = bk_today_(); y.by = String(body.by || '세무사님');
     var at = y._row; delete y._row; bkcal_put_(sh, at, y);
     return { ok: true, row: y, flag: flag };

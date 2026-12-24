@@ -1111,7 +1111,7 @@ function finRvWrite_(ss, A, U, ctx) {
   askRows.unshift(['쓰는 법 — ① 이 탭만 위에서부터 차례대로 보십시오(번호 = 결론을 크게 가르는 차례). ② 「지금 답」이 맞으면 「확정」 네모에 체크. ③ 틀리면 「가기 ›」를 눌러 그 칸(바탕이 노란 칸)에 고쳐 적기. ④ 노란 바탕이 아닌 칸과 다른 탭은 근거를 보는 곳입니다 — 적으실 필요 없습니다. ⑤ 넥스에게 먼저 채우게 하시려면 사건 넥스 대화창에 「금융거래 여쭐 것 채워라」라고 말씀하십시오. 「지금 답」 글자색: 보라 = 넥스 답 · 파랑 = GAS 답 · 검정 = 세무사님.', '', '', '', '', '', '']);
   askRows.unshift([AS.length ? '■ 정하실 것 ' + AS.length + '곳 — 넥스 답 ' + cnt.nex + ' · GAS 답 ' + cnt.gas + ' · 빈칸 ' + cnt[''] + ' (바탕이 노란 칸 ' + nAll + '곳: ' + parts.join(' · ') + ')' : '■ 정하실 것 없음 — 모든 칸에 답이 있습니다(틀린 곳만 그 칸에 고쳐 적으시면 됨)', '', '', '', '', '', '']);
   var qsh = finRvTab_(ss, '여쭐 것', ['무엇', '지금 답', '누가', '근거', '확정', '가기', '열쇠'], askRows,
-    { text: [6], who: [{ col: 1, whos: qWho }], checkCol: 4, checks: checks, links: links, note: '세무사님이 정하실 것은 이 표에 오른 것뿐입니다. 「지금 답」이 맞으면 「확정」 네모에 체크하십시오(1~2분 안에 그 칸이 검정 — 세무사님 값으로 바뀌고 이 표에서 빠집니다). 틀리면 「가기 ›」를 눌러 그 칸(바탕이 노란 칸)에 고쳐 적으십시오. 「지금 답」 글자색: 보라 = 넥스 답, 파랑 = GAS 답, 빈칸 = 답 없음. 넥스에게 채우게 하시려면 사건 넥스 대화창에서 「금융거래 여쭐 것 채워라」 또는 /금융답(「💰 금융거래」 창 「🤖 넥스로 채우기」).' });
+    { text: [6], who: [{ col: 1, whos: qWho }], checkCol: 4, checks: checks, links: links, note: '세무사님이 정하실 것은 이 표에 오른 것뿐입니다. 「지금 답」이 맞으면 「확정」 네모에 체크하십시오(다시 셈할 때 그 칸이 검정 — 세무사님 값으로 바뀌고 이 표에서 빠집니다. 저절로는 밤 0시 한 번, 바로 보시려면 「💰 금융거래」 창 「지금 다시 셈」). 틀리면 「가기 ›」를 눌러 그 칸(바탕이 노란 칸)에 고쳐 적으십시오. 「지금 답」 글자색: 보라 = 넥스 답, 파랑 = GAS 답, 빈칸 = 답 없음. 넥스에게 채우게 하시려면 사건 넥스 대화창에서 「금융거래 여쭐 것 채워라」 또는 /금융답(「💰 금융거래」 창 「🤖 넥스로 채우기」).' });
   // 맨 위 두 줄(정하실 것 수·쓰는 법)은 칸을 합쳐 줄바꿈 — 좁은 칸에 잘려 안 보이지 않게
   if (qsh) try { [2, 3].forEach(function (rw) { qsh.getRange(rw, 1, 1, 6).merge().setWrap(true).setVerticalAlignment('top'); }); qsh.getRange(2, 1).setFontWeight('bold'); qsh.getRange(3, 1).setBackground('#fff8e1'); qsh.setRowHeight(3, 66); } catch (e) {}
   finRvOrderTabs_(ss);
@@ -1246,12 +1246,12 @@ function finRvRun_(c, folder, st, opt) {
   var LN = null; try { LN = finLnLoad_().agg; } catch (e) { LN = null; }
   var lnHash = LN ? finHash32_(JSON.stringify([LN.lanes, LN.natures, LN.codes, LN.flags])) : '';
   if (lnHash !== (U.lnHash || '')) famChanged = true;
-  if (!opt.force && !xChanged && !famChanged && U.ver === FIN_RV_VER_ && U.sheetId === id && U.mod && mod <= U.mod + 3000) return { ok: true, nochange: true };
+  if (!opt.force && !xChanged && !famChanged && U.ver === FIN_RV_VER_ && U.sheetId === id && U.mod && mod <= U.mod + 3000) return { ok: true, nochange: true, 요약: U.sum || null }; // [2026-12-24] 요약도 — 창에서 바로 돌린 뒤 job 서버가 개요 「정하실 것」 수를 맞추게
   var ss = SpreadsheetApp.openById(id);
   var harvested = finRvHarvest_(ss, U);
   // [2026.11.26] 칸 하나 — 거둔 뒤 옛 「상대(GAS)·성격(GAS)·묶음(GAS)·넥스 의견」 칸을 거래 탭에서 지움(넥스 의견은 「메모 ✎」에 보라로)
   if (finRvDropOldCols_(ss)) harvested = true;
-  var X = finRvRead_(ss); if (!X) return { skip: (st && st.s && st.s.writing ? '합친 시트를 새로 쓰는 중(다 쓴 탭 ' + (st.s.writing.다쓴탭 || 0) + '개) — 다 쓰면 1분 틱이 저절로 다시 셈' : '합친 시트에 「거래」 탭이 없음 — 1분 틱이 시트를 다시 씀(다 쓰면 저절로 다시 셈)') + ' · 적은 답은 보관됨(사라지지 않음)' };
+  var X = finRvRead_(ss); if (!X) return { skip: (st && st.s && st.s.writing ? '합친 시트를 새로 쓰는 중(다 쓴 탭 ' + (st.s.writing.다쓴탭 || 0) + '개) — 다 쓰면 이어서 다시 셈' : '합친 시트에 「거래」 탭이 없음 — 다음에 돌 때 시트를 다시 씀(밤 0시 또는 「지금 다시 셈」)') + ' · 적은 답은 보관됨(사라지지 않음)' };
   finRvExcelApply_(X.R, U);
   var notTx = (last.확인 || []).filter(function (k) { return k.종류 === '거래내역 아님'; });
   var A = finRvAnalyze_(X.R, U, { taxpayer: finTaxpayer_(folder.getName(), c), notTx: notTx, learn: LN });

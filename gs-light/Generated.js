@@ -1,6 +1,6 @@
 // 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/*.js, 생성: tools/build-light.js
 // 조회 시작점: work_getCases, client_getClients, client_getConsultLogs, booking_getBookings, jsonResponse, todoList_, ledgerView_, ledgerFlowBrief_, work_findCaseRow_, work_values_, caseProcRouteTax_, CP_SHEET_MEMO_ON_, eumAuth_, eumRead_, eumFastSend_, eumWait_, eumAdmLight_, eumFbCheck_, eumSeenMark_, eumDocsPub_, eumPubRep_, eumAdmRep_, tg_parseCmd_, tg_runCmd_, tg_runOnCase_, tg_caseById_, tg_send_, tg_isOwner_, tg_filter_, tg_api_
-// 포함한 최상위 선언 440개 (시트 쓰기가 들어 있는 것: bk_tab_, bk_book_, getOrCreateSubfolder_, client_ensureSheet_, work_getSheet_, ocrFileText_, tcOcrStoreFolder_, tcOcrBlob_, tcBlobText_, tcPptxText_, tc_docText_, eumSheet_, eumAdd_, eumSeenTouch_, eumSeenMark_, tg_curSheet_, tg_curSet_)
+// 포함한 최상위 선언 441개 (시트 쓰기가 들어 있는 것: bk_tab_, bk_book_, getOrCreateSubfolder_, client_ensureSheet_, work_getSheet_, ocrFileText_, tcOcrStoreFolder_, tcOcrBlob_, tcBlobText_, tcPptxText_, tc_docText_, eumSheet_, eumAdd_, eumSeenTouch_, eumSeenMark_, tg_curSheet_, tg_curSet_)
 
 function akReadCase_(caseId) {
   const sheet = work_getSheet_(), col = work_colMap_(sheet.getDataRange().getValues()[0]);
@@ -1402,11 +1402,17 @@ function ledgerObjOut_(row, i) {
 }
 
 // 보기 — 화면(📒 물건 탭)·넥스(case_ledger do=objects)가 같은 것을 본다
+// 계산에 들어간 양도 자산(장부 a<n>. 줄) — 물건 탭 [지우기]가 짚는 번호
+function ledgerAssetRows_(L) {
+  const m = {}; Object.keys(L.rows || {}).forEach(function (p) { const x = /^a(\d+)\.(.+)$/.exec(p); if (!x) return; const r = L.rows[p] || {}; const a = m[x[1]] = m[x[1]] || { id: 'a' + x[1], n: Number(x[1]) + 1, 칸: 0 }; if (r.v != null && String(r.v) !== '') a.칸++; if (x[2] === 'assetLocation') { a.소재지 = String(r.v == null ? '' : r.v); a.출처 = String((r.src && (r.src.file || r.src.by || r.src.kind)) || ''); } if (x[2] === 'assetDong') a.동 = r.v; if (x[2] === 'assetHo') a.호 = r.v; });
+  return Object.keys(m).map(function (k) { return m[k]; }).filter(function (a) { return a.칸; }).sort(function (a, b) { return a.n - b.n; });
+}
+
 function ledgerObjList_(c, L) {
   L = L || ledgerLoad_(c.id);
   const list = ((L.obj && L.obj.list) || []).map(ledgerObjOut_);
   const cnt = function (v) { return list.filter(function (o) { return o.주택수 === v; }).length; };
-  return { ok: true, 물건: list, 요약: { 줄: list.length, 소재지모름: list.filter(function (o) { return !o.소재지; }).length, 주택수: { 든다: cnt('든다'), 모름: cnt('모름'), 안든다: cnt('안 든다') } }, 칸: LEDGER_OBJ_FIELDS_, 고르기: LEDGER_OBJ_ENUM_ };
+  return { ok: true, 물건: list, 요약: { 줄: list.length, 소재지모름: list.filter(function (o) { return !o.소재지; }).length, 주택수: { 든다: cnt('든다'), 모름: cnt('모름'), 안든다: cnt('안 든다') } }, 칸: LEDGER_OBJ_FIELDS_, 고르기: LEDGER_OBJ_ENUM_, 계산자산: ledgerAssetRows_(L), 지운자산: (L.assetGone || []).filter(function (g) { return g && !g.undone; }).map(function (g) { return { gid: g.gid, 소재지: g.loc, 동호: [g.dong, g.ho].filter(String).join(' '), 누가: g.by, 때: g.at, 까닭: g.why || '' }; }) };
 }
 
 // ============================================================

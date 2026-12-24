@@ -7,8 +7,8 @@
 
 var BKCAL_STAGES_ = ['', '자료 요청', '자료 받음', '위하고 입력', '검토', '신고', '납부서 전달', '끝', '해당 없음'];
 var BKCAL_DONE_ = ['끝', '해당 없음'];
-var BKCAL_KEYS_ = ['key', 'bid', 'name', 'tax', 'period', 'due', 'rawDue', 'basis', 'stage', 'docs', 'memo', 'updated', 'by', 'fid', 'amt', 'read', 'check', 'scanned', 'calc', 'calcAt', 'steps', 'close']; // [2026-12-03 B 부가세 ④] 계산 세액(세액계산·넥스 biz_vat_calc — BizVatJob.js)
-var BKCAL_HEAD_ = ['줄 열쇠', '거래처번호', '상호', '신고', '기간', '기한', '법정 날짜(옮기기 전)', '근거 조문', '단계', '받은 자료', '메모', '고친 날', '고친 이', '기간 폴더', '세액(서류에서 읽음)', '읽은 서류', '검토', '읽은 때', '계산 세액', '계산한 때', '위하고 순서(끝낸 단계)', '결산 점검']; // [2026-12-04 위하고 심층] 맨 끝에 더함 — 칸 차례가 안 어긋나게(BookkeepWehago.js·BookkeepClose.js)
+var BKCAL_KEYS_ = ['key', 'bid', 'name', 'tax', 'period', 'due', 'rawDue', 'basis', 'stage', 'docs', 'memo', 'updated', 'by', 'fid', 'amt', 'read', 'check', 'scanned', 'calc', 'calcAt', 'steps', 'close', 'amtBy', 'amtDoc']; // [2026-12-03 B 부가세 ④] 계산 세액(세액계산·넥스 biz_vat_calc — BizVatJob.js)
+var BKCAL_HEAD_ = ['줄 열쇠', '거래처번호', '상호', '신고', '기간', '기한', '법정 날짜(옮기기 전)', '근거 조문', '단계', '받은 자료', '메모', '고친 날', '고친 이', '기간 폴더', '세액(서류에서 읽음)', '읽은 서류', '검토', '읽은 때', '계산 세액', '계산한 때', '위하고 순서(끝낸 단계)', '결산 점검', '세액 적은 이', '서류 세액']; // [2026-12-04 위하고 심층] 맨 끝에 더함 — 칸 차례가 안 어긋나게(BookkeepWehago.js·BookkeepClose.js)
 // 자료를 받아야 하는 신고(고지서로 내는 것·명세서는 자료 요청 글이 필요 없음)
 var BKCAL_NEEDS_DOCS_ = /부가가치세 (확정|예정)신고|종합소득세|법인세 신고|원천세/;
 function bkcal_needsDocs_(tax) { return BKCAL_NEEDS_DOCS_.test(String(tax)) && !/고지서/.test(String(tax)); } // 고지서로 내는 것(중간예납·예정고지)은 자료 요청이 필요 없음
@@ -149,7 +149,7 @@ function bkcal_rules_(o, Y) {
 
 // ---- 진행판 탭 ----
 function bkcal_tab_(book) {
-  var sh = bk_tab_(book.ss, '진행판', BKCAL_HEAD_, [150, 70, 130, 190, 150, 90, 90, 360, 90, 220, 200, 90, 70, 120, 110, 300, 300, 110, 110, 130, 220, 300]);
+  var sh = bk_tab_(book.ss, '진행판', BKCAL_HEAD_, [150, 70, 130, 190, 150, 90, 90, 360, 90, 220, 200, 90, 70, 120, 110, 300, 300, 110, 110, 130, 220, 300, 90, 110]);
   // [2026.12.03] 셋째 묶음(서류 읽기)으로 칸이 늘었다 — 머리줄이 지금 칸과 다르면(예전 진행판) 머리줄만 다시 씀(줄 값은 그대로)
   var hr = sh.getRange(1, 1, 1, BKCAL_HEAD_.length), hv = hr.getDisplayValues()[0];
   if (hv.join('|') !== BKCAL_HEAD_.join('|')) hr.setValues([BKCAL_HEAD_]).setFontWeight('bold').setHorizontalAlignment('center').setBackground('#e8f0fe');
@@ -201,12 +201,35 @@ function bkcal_list_(body) {
   return { ok: true, rows: list, stages: BKCAL_STAGES_, url: book.url, today: bk_today_() };
 }
 // 한 줄 고치기 — 단계·받은 자료·메모
+// [2026-12-24] 세액 칸 — 손으로 적으신 값(적은 이 = 세무사님)은 서류·위하고가 읽은 값이 덮지 않는다. 읽은 값은 「서류 세액」에 따로 두고, 다르면 검토 칸에 알린다
+function bkcal_amtIn_(x, v) {
+  x.amtDoc = String(v);
+  if (x.amtBy !== '세무사님') { x.amt = String(v); return; }
+}
+function bkcal_amtFlag_(x) {
+  if (x.amtBy !== '세무사님' || x.amtDoc === '' || x.amtDoc == null || Number(x.amtDoc) === Number(x.amt)) return '';
+  return x.name + ' ' + x.period + ' ' + x.tax + ' — 적으신 세액 ' + Number(x.amt).toLocaleString('ko-KR') + '원, 서류에는 ' + Number(x.amtDoc).toLocaleString('ko-KR') + '원';
+}
+function bkcal_amtCheck_(check, x) { // 검토 칸의 옛 「서류에는」 줄을 걷고 지금 값으로 다시
+  var parts = String(check || '').split(' / ').filter(function (s) { return s && s.indexOf('— 적으신 세액') === -1; }), f = bkcal_amtFlag_(x);
+  if (f) parts.push(f);
+  return parts.join(' / ').slice(0, 1000);
+}
 function bkcal_set_(body) {
   var key = bk_str_(body && body.key, 200);
   return withLock_(15000, function () {
     var book = bk_book_(), sh = bkcal_tab_(book), x = bkcal_rows_(book).filter(function (r) { return r.key === key; })[0];
     if (!x) return { ok: false, error: '진행판에 그 줄이 없습니다' };
     if (body.stage !== undefined) { var s = bk_str_(body.stage, 20); if (BKCAL_STAGES_.indexOf(s) === -1) return { ok: false, error: '단계는 ' + BKCAL_STAGES_.filter(Boolean).join('·') + ' 가운데서' }; x.stage = s; }
+    if (body.amt !== undefined) {
+      var am = String(body.amt == null ? '' : body.amt).replace(/[,\s원]/g, ''), nx = String(body.by || '') === '넥스';
+      if (am !== '' && !/^-?\d+$/.test(am)) return { ok: false, error: '세액은 숫자로 적어 주세요(환급은 앞에 -)' };
+      if (nx && x.amtBy === '세무사님') return { ok: false, error: '세무사님이 직접 적으신 세액(' + x.amt + '원)이라 바꾸지 않았습니다. 다른 값이 맞아 보이면 근거와 함께 말씀드리세요', 적으신세액: x.amt };
+      if (am === '') { x.amtBy = ''; x.amt = x.amtDoc == null ? '' : String(x.amtDoc); } // 비우면 서류에서 읽은 값으로
+      else { if (!x.amtBy && String(x.amt || '') !== '' && String(x.amtDoc || '') === '') x.amtDoc = String(x.amt); x.amt = am; x.amtBy = nx ? '넥스' : '세무사님'; }
+      x.check = bkcal_amtCheck_(x.check, x);
+      if (typeof bkvat_mergeFlag_ === 'function') x.check = bkvat_mergeFlag_(x.check, bkvat_compare_(x), x);
+    }
     if (body.docs !== undefined) x.docs = bk_str_(body.docs, 1000);
     if (body.memo !== undefined) x.memo = bk_str_(body.memo, 1000);
     x.updated = bk_today_(); x.by = String(body.by || '세무사님');

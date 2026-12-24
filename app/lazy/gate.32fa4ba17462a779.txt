@@ -43,6 +43,12 @@ var FREE_GATE_VER_ = '2026-12-24a';
 // 사무소가 스스로 밝히는 이름(홈페이지·지침에 있는 공개 정보) — 고객 이름이 아니다
 var FREE_GATE_OWN_ = ['조종호', '이음세무컨설팅', '이음 세무컨설팅', '홍길동', '홍길순'];
 
+// 보낼 글에서 조문 뒤 동그라미 항 번호를 괄호로 — 그냥 고르면 「§5①」이 「§51」이 되어 다른 조문으로 읽힌다(2026-12-24). 조문 뒤에 붙은 것만 바꾸므로 동그라미로 적은 번호는 그대로 걸린다
+function freeGateJo_(text) {
+  return String(text == null ? '' : text).replace(/((?:§|제)\s?\d{1,3}(?:조)?(?:의\s?\d{1,2})?\s?)([①-⑳]{1,6})(?![\d①-⑳])/g, function (_, a, b) {
+    return a + b.split('').map(function (c) { return '(' + (c.charCodeAt(0) - 0x245F) + ')'; }).join('');
+  });
+}
 function freeGateNorm_(text) {
   return String(text == null ? '' : text).normalize('NFKC')
     .replace(/[\u00AD\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF\u3164]/g, '')
@@ -197,7 +203,7 @@ function freeGateNames_() {
 }
 // 지침처럼 가려서 보내도 되는 글 — 걸린 자리를 [가림]으로 바꾸고 다시 검사. 남으면 blocked
 function freeGateMask_(text, opts) {
-  opts = opts || {}; var mode = opts.mode || 'guide', names = opts.names || freeGateNames_(), t = freeGateNorm_(text), n = 0;
+  opts = opts || {}; var mode = opts.mode || 'guide', names = opts.names || freeGateNames_(), t = freeGateNorm_(freeGateJo_(text)), n = 0;
   if (!names.length) return { text: '', masked: 0, blocked: true };
   freeGateFind_(t, mode, names).sort(function (a, b) { return b.at - a.at || b.len - a.len; }).reduce(function (lim, h) {
     if (h.at + h.len > lim) { if (h.at >= lim) return lim; h.len = lim - h.at; }
@@ -220,7 +226,7 @@ function freeGateWon_(v) {
 function freeGateBlur_(text, opts) {
   opts = opts || {};
   var names = opts.names || freeGateNames_(); if (!names.length) return { ok: false, text: '', why: '고객 이름 목록을 읽지 못해 보내지 않음', words: [] };
-  var t = freeGateNorm_(text), al = '갑을병정무기경신임계', used = {}, k = 0;
+  var t = freeGateNorm_(freeGateJo_(text)), al = '갑을병정무기경신임계', used = {}, k = 0;
   // 이름(긴 것부터)
   names.slice().sort(function (a, b) { return b.length - a.length; }).forEach(function (n) {
     n = freeGateNorm_(n).replace(/\s+/g, ''); if (n.length < 3 || FREE_GATE_OWN_.indexOf(n) >= 0 || nameWordIs_(n, false)) return;
@@ -466,6 +472,8 @@ function freeNight_judge_(st, job, text) {
     const r = freeAi_engine_(c && c.도구, c && c.입력, c && c.답);
     if (!r.ok) { dropped++; return; }
     if (r.same) { same++; return; }
+    // 산출세액은 같은데 과세표준만 다르면 답이 스스로 어긋난 것(옮겨 적다 자릿수를 빠뜨림) — 계산기 의심거리가 아니다
+    if (c.답 && +c.답.산출세액 > 0 && !r.diff.some(function (d) { return d.칸 === '산출세액'; })) { dropped++; return; }
     keep({ 종류: kind, 대상: target, 도구: c.도구, 입력: c.입력, 차이: r.diff, 문장: String(c.문장 || '').slice(0, 300), 풀이: String(c.풀이 || '').slice(0, 600) });
   };
   if (job.kind === 'guide') {
@@ -665,6 +673,7 @@ return {
   "freeGateDates_": freeGateDates_,
   "freeGateEsc_": freeGateEsc_,
   "freeGateFind_": freeGateFind_,
+  "freeGateJo_": freeGateJo_,
   "freeGateMask_": freeGateMask_,
   "freeGateNameShape_": freeGateNameShape_,
   "freeGateNames_": freeGateNames_,
