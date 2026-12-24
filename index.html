@@ -6,7 +6,7 @@
      앱은 화면을 GitHub에서 받고 구글 서버(같은 배포 ID)는 자료만 주므로, 서버의 화면 사본을 나중에 걷어낼 수 있다. -->
 <meta http-equiv="refresh" content="0; url=/app/">
 <title>NETAX 관리</title>
-<script>location.replace('/app/' + location.search + location.hash);</script>
+<script>if (location.protocol === 'http:') location.replace('https://' + location.host + '/app/' + location.search + location.hash); else location.replace('/app/' + location.search + location.hash);</script>
 </head>
 <body>
 <p>이동 중입니다… 자동으로 안 넘어가면 <a href="/app/">여기</a>를 눌러주세요.</p>

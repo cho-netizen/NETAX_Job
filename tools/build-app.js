@@ -76,6 +76,10 @@ html = html.replace(/<!--@@APP_ONLY:([\w-]+)@@-->/g, (_, name) => {
 const stamp = new Date().toISOString().replace('T', ' ').slice(0, 16);
 html = html.replace('<head>', '<head>\n  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (' + stamp + ' UTC) -->');
 
+// [2026-12-24] 공용 PC 조각은 휴대폰 창구(m/)도 같은 것을 쓴다 — 한 벌에서 옮겨 적음
+fs.writeFileSync(path.join(ROOT, 'm', 'publicpc.js'), '// 자동 생성 — 고치지 말 것. 원본: gs-backend/manage/publicpc.html (tools/build-app.js)\n' +
+  fs.readFileSync(path.join(ROOT, 'gs-backend', 'manage', 'publicpc.html'), 'utf8').match(/<script>([\s\S]*)<\/script>/)[1].trim() + '\n');
+
 fs.mkdirSync(OUT_DIR, { recursive: true });
 fs.writeFileSync(path.join(OUT_DIR, 'index.html'), html);
 console.log('app/index.html 생성 — ' + (html.length / 1024 / 1024).toFixed(2) + 'MB, 포함 파일 ' + seen.length + '개');
