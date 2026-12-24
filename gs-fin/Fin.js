@@ -16,7 +16,7 @@ var FIN_MAIN_URL_ = 'https://script.google.com/macros/s/AKfycbyFbvXiV6rSzCvhtc_T
 var FIN_VERSION_ = '2026-12-04e';
 var FIN_ACTIONS_ = {
   fin_merge_list: function (b) { return finMergeList_(b); },
-  // [2026.11.20] 합치기는 명령이 아니라 자동(세무사님 "따로 명령하는 것이 아니다") — job 서버 1분 틱이 부른다. 암호·서식표가 바뀌면 그 사건을 바로 다시 합친다
+  // [2026.11.20] 합치기는 명령이 아니라 자동(세무사님 "따로 명령하는 것이 아니다") — job 서버가 밤마다 한 번(0시~)·급한 줄이면 바로 부른다. 암호·서식표가 바뀌면 그 사건을 바로 다시 합친다
   fin_merge_auto: function (b) { return finMergeAuto_(b); },
   fin_pw_set: function (b) { var r = finPwSet_(b); if (r && r.ok && b.caseId) { try { r.합침 = finMergeAuto_({ caseId: b.caseId, budgetMs: 240000 }); } catch (e) { r.합침 = { error: String(e.message || e) }; } } return r; },
   // [2026.11.26] 「지금 다시 셈」 — 세무사님 「그렇게 만들고 커푸배하라」(조사 사건을 고치는 동안 30분 틱을 기다리지 않게). 그 사건 하나만, 1분 틱과 같은 길(GAS만, 0원)

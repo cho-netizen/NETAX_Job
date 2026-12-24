@@ -3902,6 +3902,21 @@
         }, plabel + ' 만들기');
       });
     }
+    // [2026-12-24] 금융거래 지금 돌리기 — 세무사님 「금융거래를 밤작업 한번으로 하되, 급할때 즉시 돌릴 수 있는 장치를 마련해 두라」. 넥스 없이 GAS가 바로(0원, FinProxy.js finNow_)
+    if (intent.kind === 'finnow'){
+      return nxAiFindCases_(text).then(function(found){
+        if (!found.list.length) return null;
+        return pickCase(found, function(c){
+          return callGas('fin_now', { caseId: c.id, run: true }).then(function(r){
+            if (!r || !r.ok) throw new Error((r && (r.error || r.message)) || '금융거래를 돌리지 못했습니다');
+            var nm = c.사건명 || c.고객명 || '';
+            return { md: '**' + nm + '** 금융거래 — ' + r.안내,
+              say: r.안내, note: '[⚡바로 처리] 금융거래 지금 돌리기 — ' + r.안내,
+              choices: [{ label: '금융거래 창 열기', run: function(){ if (typeof window.nxFinMergeOpen_ === 'function') window.nxFinMergeOpen_(c.id, nm); return null; } }].concat(r.시트 && r.시트.url ? [{ label: '시트 열기', run: function(){ window.open(r.시트.url, '_blank', 'noopener'); return null; } }] : []) };
+          });
+        }, '금융거래 지금 돌리기');
+      });
+    }
     if (intent.kind === 'bookings'){
       return callGas('list_bookings', {}).then(function(res){
         if (!res || !Array.isArray(res.bookings)) throw new Error('예약 목록을 받지 못했습니다 — 잠시 후 다시 시도하세요.');
@@ -4178,6 +4193,7 @@
       pats: [/(금융|통장|계좌|거래\s*내역|통합\s*(파일|시트))/, /(여쭐|확인\s*[·,]?\s*결정|확인할|결정할|정할|정하실|노란\s*칸|빈\s*칸|짚을|판단할|모르는\s*것|넥스로\s*채우)/, /(채워|채우|보완|메워|정해|답해|답을\s*(달|적|넣)|적어|결정해|처리해|해결해|넣어|마저)/],
       kind: 'nex', run: 'nex', need: 'case', desc: '금융거래 시트 「여쭐 것」을 넥스가 차례대로 채움(보라 「넥스 · 」, 세무사님 확정 전 잠정)',
       steps: '① bank_merge로 이 사건 금융거래 검토 요약을 읽는다(검토.여쭐것목록: 열쇠·무엇·지금답·누가·근거·곳). ② 사건 폴더의 지난 보고서(보고서 폴더 전부)와 서류(가족관계증명서·사망진단서·기본증명서·계약서·차용증·의뢰 메모)를 읽는다. ③ 여쭐것목록을 위에서부터 차례대로 따라가 항목마다 답과 근거(서류·글)를 정해 bank_note answers[{key: 열쇠, value, basis}]로 한꺼번에 적는다 — 세무사님 말씀 뒤에 탭 이름(짚을 곳·성격 모름 글자·분석대상자·묶음·사건 기준)이 있으면 그 탭 항목만. ④ 근거를 못 찾은 항목은 적지 말고 묶어서 세무사님께 여쭌다. ⑤ 끝나면 채팅에 「여쭐 것 ○곳 중 ○곳 적음(보라, 잠정) · 넥스도 모르는 것 ○곳」 한 줄과, 확정은 시트 「여쭐 것」 탭 「확정」 네모라고 알린다. 상속인·특수관계(갈래)는 넥스 답도 잠정이고 세무사님 확정으로만 정해진다. 세무사님 값(검정)은 바꾸지 않는다.' },
+    { id: 'finnow', name: '금융지금', alias: ['금융다시셈'], says: ['금융거래 지금 돌', '금융거래 지금 셈', '금융거래 지금 합', '금융거래 바로 돌', '금융거래 다시 셈', '금융거래 다시 합', '금융거래 다시 돌', '금융거래 즉시', '금융거래 돌려'], kind: 'gas', run: 'finnow', need: 'case', desc: '금융거래 합치기·검토를 밤까지 기다리지 않고 지금 돌리기(「💰 금융거래」 창 「지금 다시 셈」과 같음)' },
     // [2026-12-01 짐 줄이기 ㉤] 위임장·위임해지 — 넥스 없이 GAS가 바로(0원). 말로 「위임장 만들어」·「위임장도 작성하여 보고서폴더에 저장하라」도 같은 일
     { id: 'poa', name: '위임장', alias: ['위임장만들기'], says: ['위임장 만들', '위임장을 만들', '위임장도 만들', '위임장 작성', '위임장을 작성', '위임장도 작성'], kind: 'gas', run: 'poa', need: 'case', desc: '세무조사 위임장 만들기 — 「보고서」 폴더에 저장(보고서 탭 「위임장 만들기」와 같음)' },
     { id: 'poarevoke', name: '위임해지', alias: ['위임해지만들기'], says: ['위임해지 만들', '위임해지를 만들', '위임해지 작성', '위임해지를 작성', '위임해지서'], kind: 'gas', run: 'poarevoke', need: 'case', desc: '세무조사 위임해지 만들기 — 「보고서」 폴더에 저장' },
@@ -4186,7 +4202,7 @@
     { id: 'consult', name: '상담확인', alias: ['상담확인서'], says: ['상담확인서 만들', '상담 확인서 만들', '상담확인서 작성', '상담 확인서 작성', '상담확인서 열'], kind: 'gas', run: 'consult', need: '', desc: '상담확인서 열기(비과세 칸 없이) — 칸을 눌러 채우고 「✍ 여기서 서명 받기」' },
     { id: 'nex', name: '넥스', alias: [], says: [], kind: 'nex', run: 'nexdirect', need: '', desc: '바로 처리 짐작 없이 뒤의 말을 그대로 넥스에게' }
   ];
-  var NXAI_CMD_KIND_ID_ = { open: 'open', today: 'today', bookings: 'bookings', logs: 'logs', checklist: 'checklist', client_info: 'contact', case_status: 'status', deadlines: 'deadline', active: 'active', autocalc: 'autocalc', caseproc: 'proc', poa: 'poa', poarevoke: 'poarevoke' };
+  var NXAI_CMD_KIND_ID_ = { open: 'open', today: 'today', bookings: 'bookings', logs: 'logs', checklist: 'checklist', client_info: 'contact', case_status: 'status', deadlines: 'deadline', active: 'active', autocalc: 'autocalc', caseproc: 'proc', poa: 'poa', poarevoke: 'poarevoke', finnow: 'finnow' };
   var NXAI_CMD_PREFIX_DEFAULT_ = ['명령', '명령어'];
   // 음성 인식이 「명령」을 잘못 적는 꼴 — 약속어가 「명령」일 때만 함께 받는다
   var NXAI_CMD_PREFIX_HEARD_ = { '명령': ['명녕', '멍령', '명영', '명령요'] };

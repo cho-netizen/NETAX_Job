@@ -169,6 +169,7 @@ var NEX_SCREEN_ACTS_ = {
   place_save: ['i', '이어 열기 자리 저장(화면이 저절로)'],
   sform_fill: ['w', 'md 서식을 사건 정보(고객관리·세무대리인·사건·장부)로 채움 — 못 받은 칸은 장부 물어볼 것으로 청함(넥스는 office_form do=get이 같은 함수)'],
   taxret_make: ['w', '국세 신고서 본체(증여·상속·양도) md 서식을 저장된 계산으로 채워 저장(넥스는 office_form do=make와 같음)'],
+  fin_now: ['w', '상속 사건 금융거래 지금 돌리기 — caseId, run:true(넥스는 bank_merge now=true도 같음)'],
   poa_make: ['w', '세무조사 위임장·위임해지 만들기(넥스는 poa_form도 같음)'],
   poa_submitted: ['w', '위임장 제출했음 적기'],
   post_to_google_biz: ['c', '구글 비즈니스에 글 올리기(공개 글)'],
