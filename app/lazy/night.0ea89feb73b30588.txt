@@ -1648,8 +1648,10 @@ function envWatchPrecedents_(state, deadline) {
   Object.keys(seen).forEach(function (k) { if (seen[k] < cut) delete seen[k]; });
   state.prec = { lastDate: maxDate, seen: seen, at: envToday_() };
   found.sort(function (a, b) { return b.날짜.localeCompare(a.날짜); });
-  return { since: since, items: found.slice(0, 60), admrul: admrul.slice(0, 20),
-    note: '국세청 예규(국세법령정보시스템 txsi·taxlaw.nts.go.kr)는 공식 무료 API가 없어 자동 수집 대상이 아님 — 법제처 해석례·판례·조세심판 재결·국세청 행정규칙(고시·훈령)만 수집' };
+  let mntc = null; // [2026.12.25] 국세청이 새로 지운 예규(세법해석정비)와 우리 지침·보고서에 쓰인 곳(NtsFind.js)
+  try { mntc = ntsMntcRefresh_(typeof deadline === 'number' ? deadline : 0); } catch (e) { mntc = { error: String(e && e.message || e).slice(0, 120) }; }
+  return { since: since, items: found.slice(0, 60), admrul: admrul.slice(0, 20), mntc: mntc,
+    note: '법제처 해석례·판례·조세심판 재결·국세청 행정규칙과 국세청이 지운 예규(세법해석정비)를 모음. 새 예규는 쟁점마다 find_tax_cases로 찾음' };
 }
 
 // ---------- 3) 연례 고시·개정 달력 ----------
@@ -2186,6 +2188,7 @@ function envWatchForReport_() {
   techItems.filter(function (t) { return t.수준 === '경고'; }).forEach(function (t) { head.push('🔧 ' + t.항목); });
   (r.calendar || []).forEach(function (c) { if (c.코드확인) head.push('📅 ' + c.항목.split(' — ')[0] + ' — ' + c.코드확인); });
   var pc = r.precedents && r.precedents.items ? r.precedents.items.length + (r.precedents.admrul || []).length : 0;
+  ((r.precedents && r.precedents.mntc && r.precedents.mntc.쓰인곳) || []).forEach(function (u) { head.push('⛔ 지워진 예규 ' + (u.번호 || '') + ' — ' + (u.파일 || '') + '에 인용됨' + (u.대신 && u.대신.length ? ', 대신 ' + [].concat(u.대신).slice(0, 2).join(', ') : '')); });
   if (pc) head.push('📜 예규·판례·고시 신착 ' + pc + '건(주간)');
   // [2026-12-04 ㉪] 새 경비율 고시 → 종소 추계 표(gs-fin/BizRate.js)에 그해 표를 더할 일(고시 첨부 한글을 node tools/build-bizrate.js로)
   ((r.precedents && r.precedents.admrul) || []).forEach(function (a) { var t = String(a.제목 || ''); if (a.쟁점 === '경비율' && t.indexOf('경비율') !== -1 && t.indexOf('고시') !== -1) head.push('📊 새 경비율 고시 「' + t + '」(국세청고시 ' + (a.번호 || '') + ', ' + a.날짜 + ') — 종소 추계 표에 더할 일: 고시 첨부 한글을 tools/build-bizrate.js로'); });
@@ -3329,10 +3332,10 @@ function si_cands_(rep) {
       seenAt: String(e.last || '').slice(0, 10) }); // [2026-12-23 설정 탭 일소 B4] 그 오류가 마지막으로 난 날 — 반영 전에 난 것을 「다시 생김」으로 세지 않으려고
   });
   ((rep.paid && rep.paid.repeats) || []).forEach(function (g) {
-    add({ src: '넥스작업 GAS화', fp: 'paid:chat|' + g.pattern, text: '유료 AI로 반복된 요청 「' + String((g.samples || [])[0] || g.pattern).slice(0, 40) + '…」 7일 ' + g.count + '회 — 바로 처리(0원) 후보', who: 'Claude', pri: 2, effect: '그 요청 유료 호출 0번' });
+    add({ src: '넥스작업 GAS화', fp: 'paid:chat|' + g.pattern, text: '유료 AI로 반복된 요청 「' + String((g.samples || [])[0] || g.pattern).slice(0, 40) + '…」 7일 ' + g.count + '회 — 바로 처리(0원) 후보', who: 'Claude', pri: 2, effect: '그 요청 유료 호출 0번', winDays: 7 });
   });
   ((rep.gasify && rep.gasify.repeats) || []).forEach(function (g) {
-    add({ src: '넥스작업 GAS화', fp: 'paid:' + g.kind + '|' + g.pattern, text: '넥스 일 「' + g.label + '」에서 같은 꼴 ' + g.count + '회·' + g.krw + '원(7일) — 「' + String(g.sample || '').slice(0, 40) + '」', who: 'Claude', pri: 2, effect: '그 꼴 유료 호출 0번' });
+    add({ src: '넥스작업 GAS화', fp: 'paid:' + g.kind + '|' + g.pattern, text: '넥스 일 「' + g.label + '」에서 같은 꼴 ' + g.count + '회·' + g.krw + '원(7일) — 「' + String(g.sample || '').slice(0, 40) + '」', who: 'Claude', pri: 2, effect: '그 꼴 유료 호출 0번', winDays: 7 });
   });
   if (rep.perf && rep.perf.median > 10) add({ src: '화면 속도', fp: 'perf:dashboard', text: '대시보드 표시 가운데값 ' + rep.perf.median + '초(최대 ' + rep.perf.max + '초)', who: 'Claude', pri: 3, effect: '가운데값 10초 아래' });
   ((rep.docRegression && rep.docRegression.diffs) || []).forEach(function (d) {
@@ -3351,7 +3354,7 @@ function si_cands_(rep) {
   if (al.stall) add({ src: '넥스작업 GAS화', fp: 'leadstall', text: 'AI 지휘 두 주 연속 멈춤 — AI 없이 끝 비율·비용 그대로, 규칙 승격·새 도구 없음', who: 'Claude', pri: 2, effect: '다음 주 숫자가 움직임' });
   (rep.gaps || []).forEach(function (g) {
     var w = String(g.요청 || g.want || g.text || g.무엇 || '').replace(/\s+/g, ' ');
-    if (w) add({ src: '빠진 도구', fp: 'gap:' + si_norm_(w, 50), text: '넥스가 할 수 없었던 요청' + (g.상태 === '다시 신고' ? '(고쳤는데 다시 신고)' : '') + ' — ' + w.slice(0, 110), who: 'Claude', pri: (g.urgent || g.상태 === '다시 신고') ? 1 : 2, effect: '같은 신고 14일 0번' });
+    if (w) add({ src: '빠진 도구', fp: 'gap:' + si_norm_(w, 50), text: '넥스가 할 수 없었던 요청' + (g.상태 === '다시 신고' ? '(고쳤는데 다시 신고)' : '') + ' — ' + w.slice(0, 110), who: 'Claude', pri: (g.urgent || g.상태 === '다시 신고') ? 1 : 2, effect: '같은 신고 14일 0번', seenAt: String(g.at || '').slice(0, 10) });
   });
   (rep.kakaoErrors || []).forEach(function (k) { var m = String(k.message || k.error || k.text || ''); if (m) add({ src: '오류', fp: 'kakao:' + si_norm_(m, 50), text: '카카오 상담봇 오류 — ' + m.slice(0, 110), who: SI_OUTSIDE_RE_.test(m) ? '바깥' : 'Claude', pri: 2, effect: '7일 동안 0번' }); });
   // 법령·환경 감시(📜·⚖️·🔧·🛰️) — 보고서 머리줄 중 그 감시가 올린 줄
@@ -3514,6 +3517,14 @@ function si_night_(entries) {
     return { n: n, refused: refused };
   });
 }
+// [2026-12-25 밤 작업] 반영 전에 난 것만 보이나 — 신고 날이 반영일 이전이거나, 7일 묶음 셈인데 반영 뒤 이레가 안 지남(묶음에 반영 전 횟수가 섞임).
+//  12-24 새벽에 고친 줄이 12-14~12-20 신고·7일 묶음 횟수 때문에 하루 만에 「다시 생김」 9건으로 헛판정됐다. 같은 지문이 여럿이면 가장 늦은 날로 본다.
+function si_beforeShip_(c, o, today, newest) {
+  if (!o.shipped) return false;
+  if (c.winDays) return si_days_(o.shipped, today) < c.winDays;
+  var at = (newest && newest[c.fp]) || c.seenAt;
+  return /^\d{4}-\d{2}-\d{2}$/.test(at || '') && at <= o.shipped;
+}
 function si_sync_(rep, opt) {
   opt = opt || {};
   var today = opt.today || si_today_(), book = opt.book || si_book_();
@@ -3521,6 +3532,7 @@ function si_sync_(rep, opt) {
   var p = PropertiesService.getScriptProperties();
   rows.forEach(function (o) { byFp[o.fp] = o; });
   if (p.getProperty('SELFIMP_SEEDED') !== '1' || opt.seed) { si_seedRows_(rows, today); rows.forEach(function (o) { byFp[o.fp] = o; }); p.setProperty('SELFIMP_SEEDED', '1'); }
+  var newest = {}; cands.forEach(function (c) { if (c.seenAt && (!newest[c.fp] || c.seenAt > newest[c.fp])) newest[c.fp] = c.seenAt; });
   var set = function (o, st, why) { if (o.status === st) return; o.status = st; o.changed = today; if (why !== undefined) o.why = why; };
   var newIds = [];
   cands.forEach(function (c) {
@@ -3532,7 +3544,9 @@ function si_sync_(rep, opt) {
       rows.push(o); byFp[c.fp] = o; newIds.push(o.id); return;
     }
     // 반영 전에 난 오류가 7일 묶음에 남아 있을 뿐이면 「또 봄」으로 세지 않는다(마지막 본 날이 반영 뒤로 밀려 효과를 영영 못 재던 것 — 12-24)
-    var oldOnly = o.status === '반영됨' && c.seenAt && o.shipped && c.seenAt <= o.shipped;
+    var beforeShip = si_beforeShip_(c, o, today, newest);
+    if (beforeShip && o.status === '다시 생김' && /^반영\([^)]*\) 뒤 또 보임$/.test(o.why || '')) set(o, '반영됨', si_shipWhy_(o) || '반영 전 것뿐이라 「다시 생김」을 거둠'); // 헛판정으로 다시 열렸던 줄
+    var oldOnly = o.status === '반영됨' && beforeShip;
     if (!oldOnly && o.last !== today) { o.seen = (+o.seen || 0) + 1; o.last = today; }
     o.text = c.text; if (!o.effect) o.effect = c.effect;
     if (c.pri < (+o.pri || 3)) o.pri = c.pri; // 급함은 올라가기만(세무사님이 낮추신 것은 그대로 두려고 내리지 않음)
@@ -3543,7 +3557,6 @@ function si_sync_(rep, opt) {
       return;
     }
     // [2026-12-23 설정 탭 일소 B4] 오류 7일 묶음에는 반영 전에 난 것도 남아 있다 — 마지막으로 난 날이 반영일 이전이면 다시 생김이 아니다(S-0030·S-0129 헛판정)
-    var beforeShip = c.seenAt && /^\d{4}-\d{2}-\d{2}$/.test(c.seenAt) && o.shipped && c.seenAt <= o.shipped;
     if ((o.status === '반영됨' || o.status === '효과 확인') && o.shipped && today > o.shipped && !beforeShip) { set(o, '다시 생김', '반영(' + o.shipped + ') 뒤 또 보임'); return; }
     if (o.status === '안 보임') set(o, '새로');
     // [2026-12-23 다시 안 쌓이게 ③] 「다시 나면 다시 엶」으로 닫은 줄이 닫은 날 뒤에 또 나면 다시 연다
@@ -4469,6 +4482,20 @@ function commSeamList_() {
       return ok.ok ? '' : '멀쩡한 쟁점 글도 막힘 — ' + ok.why;
     } },
     // [2026.12.10] 예규·판례 원문 — 국세법령정보시스템(로그인 없는 서버 길 action.do). 그 누리집이 화면을 바꾸면 길 이름이 바뀌어 근거 확인표 예규가 모두 ❓가 되므로 배포마다 진짜 번호 하나로 불러 본다
+    { 길: '보고서 탭 「문단 잠금」 → 넥스 저장·부분 고치기·수정안 적용 때 잠근 문단 되돌리기', fn: function () {
+      if (typeof docParaLock_ !== 'function' || typeof nrLockGuard_ !== 'function') return '문단 잠금(AutoWatch.js)이 이 판에 없음';
+      if (String(toolSaveFileToFolder).indexOf('nrLockGuard_') === -1) return '넥스가 문서를 덮어쓸 때 잠근 문단을 지키지 않음';
+      if (String(toolEditDriveFile_).indexOf('nrLockGuard_') === -1) return '넥스가 문서를 부분만 고칠 때 잠근 문단을 지키지 않음';
+      const p = '이 문단은 잠가 둔 시험 문단입니다. 결론은 그대로 둡니다.', r = nrLockKeep_('머리\n\n' + p, '머리\n\n이 문단은 잠가 둔 시험 문단입니다. 결론은 바꿉니다.', [p]);
+      return r.text.indexOf(p) === -1 ? '잠근 문단이 되돌아오지 않음' : '';
+    } },
+    { 길: '넥스 find_tax_cases·「법령·서식 › 예규·판례」 탭 → 국세법령정보시스템 낱말 찾기 → 합치기·줄 세우기 · 지워진 예규 표(업무관리자/_지워진예규.json) → ⛔', fn: function () {
+      if (typeof ntsFind_ !== 'function' || typeof ntsMntcHit_ !== 'function') return '예규·판례 찾기(NtsFind.js)가 이 판에 없음';
+      if (String(callClaude).indexOf("block.name === 'find_tax_cases'") === -1) return '넥스 도구 find_tax_cases 처리가 대화창 넥스에 없음';
+      if (String(citeCheckRuling_).indexOf('ntsMntcHit_') === -1) return '근거 확인표가 지워진 예규를 보지 않음';
+      const f = ntmFile_(); if (!f) return '지워진 예규 표(업무관리자/_지워진예규.json)가 없음 — 지워진 예규가 ✅로 나옴';
+      return ntsMntcHit_('서면-2015-상속증여-0000') === null ? '' : '지워진 예규 표가 없는 번호를 있다고 함';
+    } },
     { 길: '근거 확인표 예규 줄·넥스 lookup_nts_ruling·넥스 창 /예규 → 국세법령정보시스템 번호 찾기(ASIPDI002PR01)·본문(ASIQTB002PR01) → ✅ 요지 / ❌ 없는 번호', fn: function () {
       if (typeof ntsRulingLookup_ !== 'function' || typeof citeCheckRuling_ !== 'function') return '예규 원문 도구(CiteCheck.js ntsRulingLookup_)가 이 판에 없음';
       if (String(citeCheck_).indexOf('citeCheckRuling_(it, budget)') === -1) return '근거 확인표가 예규를 국세법령정보시스템으로 확인하지 않음(옛 ❓ 줄)';
@@ -5496,6 +5523,7 @@ return {
   "runEnvWatch_": runEnvWatch_,
   "runSysAuditAiNightlyBody_": runSysAuditAiNightlyBody_,
   "runSysAuditAiRetryBody_": runSysAuditAiRetryBody_,
+  "si_beforeShip_": si_beforeShip_,
   "si_book_": si_book_,
   "si_briefLine_": si_briefLine_,
   "si_cands_": si_cands_,

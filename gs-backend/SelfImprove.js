@@ -93,10 +93,10 @@ function si_cands_(rep) {
       seenAt: String(e.last || '').slice(0, 10) }); // [2026-12-23 설정 탭 일소 B4] 그 오류가 마지막으로 난 날 — 반영 전에 난 것을 「다시 생김」으로 세지 않으려고
   });
   ((rep.paid && rep.paid.repeats) || []).forEach(function (g) {
-    add({ src: '넥스작업 GAS화', fp: 'paid:chat|' + g.pattern, text: '유료 AI로 반복된 요청 「' + String((g.samples || [])[0] || g.pattern).slice(0, 40) + '…」 7일 ' + g.count + '회 — 바로 처리(0원) 후보', who: 'Claude', pri: 2, effect: '그 요청 유료 호출 0번' });
+    add({ src: '넥스작업 GAS화', fp: 'paid:chat|' + g.pattern, text: '유료 AI로 반복된 요청 「' + String((g.samples || [])[0] || g.pattern).slice(0, 40) + '…」 7일 ' + g.count + '회 — 바로 처리(0원) 후보', who: 'Claude', pri: 2, effect: '그 요청 유료 호출 0번', winDays: 7 });
   });
   ((rep.gasify && rep.gasify.repeats) || []).forEach(function (g) {
-    add({ src: '넥스작업 GAS화', fp: 'paid:' + g.kind + '|' + g.pattern, text: '넥스 일 「' + g.label + '」에서 같은 꼴 ' + g.count + '회·' + g.krw + '원(7일) — 「' + String(g.sample || '').slice(0, 40) + '」', who: 'Claude', pri: 2, effect: '그 꼴 유료 호출 0번' });
+    add({ src: '넥스작업 GAS화', fp: 'paid:' + g.kind + '|' + g.pattern, text: '넥스 일 「' + g.label + '」에서 같은 꼴 ' + g.count + '회·' + g.krw + '원(7일) — 「' + String(g.sample || '').slice(0, 40) + '」', who: 'Claude', pri: 2, effect: '그 꼴 유료 호출 0번', winDays: 7 });
   });
   if (rep.perf && rep.perf.median > 10) add({ src: '화면 속도', fp: 'perf:dashboard', text: '대시보드 표시 가운데값 ' + rep.perf.median + '초(최대 ' + rep.perf.max + '초)', who: 'Claude', pri: 3, effect: '가운데값 10초 아래' });
   ((rep.docRegression && rep.docRegression.diffs) || []).forEach(function (d) {
@@ -115,7 +115,7 @@ function si_cands_(rep) {
   if (al.stall) add({ src: '넥스작업 GAS화', fp: 'leadstall', text: 'AI 지휘 두 주 연속 멈춤 — AI 없이 끝 비율·비용 그대로, 규칙 승격·새 도구 없음', who: 'Claude', pri: 2, effect: '다음 주 숫자가 움직임' });
   (rep.gaps || []).forEach(function (g) {
     var w = String(g.요청 || g.want || g.text || g.무엇 || '').replace(/\s+/g, ' ');
-    if (w) add({ src: '빠진 도구', fp: 'gap:' + si_norm_(w, 50), text: '넥스가 할 수 없었던 요청' + (g.상태 === '다시 신고' ? '(고쳤는데 다시 신고)' : '') + ' — ' + w.slice(0, 110), who: 'Claude', pri: (g.urgent || g.상태 === '다시 신고') ? 1 : 2, effect: '같은 신고 14일 0번' });
+    if (w) add({ src: '빠진 도구', fp: 'gap:' + si_norm_(w, 50), text: '넥스가 할 수 없었던 요청' + (g.상태 === '다시 신고' ? '(고쳤는데 다시 신고)' : '') + ' — ' + w.slice(0, 110), who: 'Claude', pri: (g.urgent || g.상태 === '다시 신고') ? 1 : 2, effect: '같은 신고 14일 0번', seenAt: String(g.at || '').slice(0, 10) });
   });
   (rep.kakaoErrors || []).forEach(function (k) { var m = String(k.message || k.error || k.text || ''); if (m) add({ src: '오류', fp: 'kakao:' + si_norm_(m, 50), text: '카카오 상담봇 오류 — ' + m.slice(0, 110), who: SI_OUTSIDE_RE_.test(m) ? '바깥' : 'Claude', pri: 2, effect: '7일 동안 0번' }); });
   // 법령·환경 감시(📜·⚖️·🔧·🛰️) — 보고서 머리줄 중 그 감시가 올린 줄
@@ -278,6 +278,14 @@ function si_night_(entries) {
     return { n: n, refused: refused };
   });
 }
+// [2026-12-25 밤 작업] 반영 전에 난 것만 보이나 — 신고 날이 반영일 이전이거나, 7일 묶음 셈인데 반영 뒤 이레가 안 지남(묶음에 반영 전 횟수가 섞임).
+//  12-24 새벽에 고친 줄이 12-14~12-20 신고·7일 묶음 횟수 때문에 하루 만에 「다시 생김」 9건으로 헛판정됐다. 같은 지문이 여럿이면 가장 늦은 날로 본다.
+function si_beforeShip_(c, o, today, newest) {
+  if (!o.shipped) return false;
+  if (c.winDays) return si_days_(o.shipped, today) < c.winDays;
+  var at = (newest && newest[c.fp]) || c.seenAt;
+  return /^\d{4}-\d{2}-\d{2}$/.test(at || '') && at <= o.shipped;
+}
 function si_sync_(rep, opt) {
   opt = opt || {};
   var today = opt.today || si_today_(), book = opt.book || si_book_();
@@ -285,6 +293,7 @@ function si_sync_(rep, opt) {
   var p = PropertiesService.getScriptProperties();
   rows.forEach(function (o) { byFp[o.fp] = o; });
   if (p.getProperty('SELFIMP_SEEDED') !== '1' || opt.seed) { si_seedRows_(rows, today); rows.forEach(function (o) { byFp[o.fp] = o; }); p.setProperty('SELFIMP_SEEDED', '1'); }
+  var newest = {}; cands.forEach(function (c) { if (c.seenAt && (!newest[c.fp] || c.seenAt > newest[c.fp])) newest[c.fp] = c.seenAt; });
   var set = function (o, st, why) { if (o.status === st) return; o.status = st; o.changed = today; if (why !== undefined) o.why = why; };
   var newIds = [];
   cands.forEach(function (c) {
@@ -296,7 +305,9 @@ function si_sync_(rep, opt) {
       rows.push(o); byFp[c.fp] = o; newIds.push(o.id); return;
     }
     // 반영 전에 난 오류가 7일 묶음에 남아 있을 뿐이면 「또 봄」으로 세지 않는다(마지막 본 날이 반영 뒤로 밀려 효과를 영영 못 재던 것 — 12-24)
-    var oldOnly = o.status === '반영됨' && c.seenAt && o.shipped && c.seenAt <= o.shipped;
+    var beforeShip = si_beforeShip_(c, o, today, newest);
+    if (beforeShip && o.status === '다시 생김' && /^반영\([^)]*\) 뒤 또 보임$/.test(o.why || '')) set(o, '반영됨', si_shipWhy_(o) || '반영 전 것뿐이라 「다시 생김」을 거둠'); // 헛판정으로 다시 열렸던 줄
+    var oldOnly = o.status === '반영됨' && beforeShip;
     if (!oldOnly && o.last !== today) { o.seen = (+o.seen || 0) + 1; o.last = today; }
     o.text = c.text; if (!o.effect) o.effect = c.effect;
     if (c.pri < (+o.pri || 3)) o.pri = c.pri; // 급함은 올라가기만(세무사님이 낮추신 것은 그대로 두려고 내리지 않음)
@@ -307,7 +318,6 @@ function si_sync_(rep, opt) {
       return;
     }
     // [2026-12-23 설정 탭 일소 B4] 오류 7일 묶음에는 반영 전에 난 것도 남아 있다 — 마지막으로 난 날이 반영일 이전이면 다시 생김이 아니다(S-0030·S-0129 헛판정)
-    var beforeShip = c.seenAt && /^\d{4}-\d{2}-\d{2}$/.test(c.seenAt) && o.shipped && c.seenAt <= o.shipped;
     if ((o.status === '반영됨' || o.status === '효과 확인') && o.shipped && today > o.shipped && !beforeShip) { set(o, '다시 생김', '반영(' + o.shipped + ') 뒤 또 보임'); return; }
     if (o.status === '안 보임') set(o, '새로');
     // [2026-12-23 다시 안 쌓이게 ③] 「다시 나면 다시 엶」으로 닫은 줄이 닫은 날 뒤에 또 나면 다시 연다
