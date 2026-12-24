@@ -63,6 +63,18 @@ mk.n = 0;
 { // 고정 물음 글이 가림 검사에 스스로 걸리지 않는지(걸리면 밤일이 조용히 안 돈다)
   const c = mk(), bad = []; for (const T of vm.runInContext('Object.keys(FREE_TOOLS_)', c)) for (let n = 0; n < 15; n++) { const g = c.aiFreeGate_(c.freeNight_casePrompt_(T, n, '2026'), { mode: 'issue' }); if (!g.ok) bad.push(g.words); }
   const d = c.aiFreeGate_(c.freeNight_doc_().prompt, { mode: 'issue' }); if (!d.ok) bad.push(d.words); t('고정 물음 글 46가지가 검사를 지남', !bad.length, bad); }
+{ // 고객관리에 보통 낱말과 같은 이름이 있어도 고정 물음은 나가고, 고객 글 자리에 든 이름은 막힌다
+  const N = ['구찬솔', '맹도윤', '기타', '수증자', '증여재산', '배우자', '양도', '주택']; const c = mk({ files: {} }); c.freeGateNames_ = () => N; let n = 0; const kinds = {};
+  for (let i = 0; i < 12; i++) { c.turn(i % 4 === 3 ? 'doc' : 'case'); const j = c.take(); if (!j.id) break; n++; const s = JSON.parse(c.store['_무료AI밤일.json']).jobs[j.id]; kinds[s.tool || s.kind] = 1; c.give(j.id, '[]'); }
+  t('보통 낱말 이름이 있어도 가상사건 셋·가짜 서류가 나감', n === 12 && Object.keys(kinds).length === 4, [n, kinds, JSON.parse(c.store['_무료AI밤일.json']).log.slice(-3)]);
+  const P = c.freeNight_casePrompt_('calculate_gift_tax', 0, '2026'), G = c.freeNight_guidePrompt_('');
+  t('틀에 든 만큼만 뺌', c.aiFreeGate_(P, { mode: 'issue', fixed: P }).ok && !c.aiFreeGate_(P + ' 구찬솔이 받았다', { mode: 'issue', fixed: P }).ok && !c.aiFreeGate_(P + ' 기타가 받았다', { mode: 'issue', fixed: P }).ok);
+  t('번호는 틀에 있어도 막음', !c.aiFreeGate_(P + ' 010-0000-1234', { mode: 'issue', fixed: P + ' 010-0000-1234' }).ok);
+  t('지침 글 자리의 이름은 막음', c.aiFreeGate_(G + '지침 글이다', { mode: 'guide', fixed: G }).ok && !c.aiFreeGate_(G + '맹도윤 사례', { mode: 'guide', fixed: G }).ok); }
+{ // 볼 수 없는 지침이 잇달아도 그 밤이 끝나지 않음
+  const F = {}; for (let i = 0; i < 30; i++) F['h' + i] = ['없음' + i + '.md', '맞댈 조문이 없는 글']; const c = mk({ files: F }); c.lawDbIdx_ = () => ({ 법령: { 소득세법: { 이름: '소득세법', 현행: 'a' } } }); let n = 0, w = ''; // 증여·상속은 조문도 못 읽는 밤
+  for (let i = 0; i < 30; i++) { const j = c.take(); if (j.stop) { w = j.why; break; } n++; c.give(j.id, '[]'); }
+  t('지침과 가상사건이 연달아 막혀도 스무 번을 다 씀', n === 20, [n, w]); }
 { // 실패·한도
   const c = mk({ files: { g1: ['가.md', '소득세법 제89조 비과세를 본다.'] } }); const S = () => JSON.parse(c.store['_무료AI밤일.json']);
   c.turn('guide'); let j = c.take(); c.give(j.id, { ok: false, error: '503 붐빔', tries: 3 }); t('첫 실패는 다시 볼 것', S().files.g1.last === '다시 볼 것' && S().files.g1.at === '');

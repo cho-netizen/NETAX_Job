@@ -146,11 +146,18 @@ function freeGateCheck_(text, opts) {
     if (mode !== 'law' && !(names && names.length)) return { ok: false, hits: [], words: [], why: '고객 이름 목록을 읽지 못해 보내지 않음' };
     var t = freeGateNorm_(text), hits = freeGateFind_(t, mode, names), tight = freeGateTight_(t);
     if (tight !== t) hits = hits.concat(freeGateFind_(tight, 'law', []), mode === 'law' ? [] : freeGateFind_(tight, mode, names));
+    if (opts.fixed && mode !== 'law') { var ft = freeGateNorm_(opts.fixed), fg = freeGateTight_(ft); hits = freeGateOwn_(hits, freeGateFind_(ft, mode, names).concat(tight !== t ? freeGateFind_(fg, mode, names) : [])); }
     if (opts.law) { var lt = freeGateNorm_(opts.law); hits = hits.concat(freeGateFind_(lt, 'law', [])); }
     var by = {}, words = []; hits.forEach(function (h) { by[h.kind] = (by[h.kind] || 0) + 1; if (words.indexOf(h.w) < 0) words.push(h.w); });
     var ks = Object.keys(by);
     return { ok: !ks.length, hits: ks.map(function (k) { return { kind: k, n: by[k] }; }), words: words, why: ks.map(function (k) { return k + ' ' + by[k]; }).join(' · ') };
   } catch (e) { return { ok: false, hits: [], words: [], why: '검사 오류로 보내지 않음' }; } // 오류 글에 내용이 섞일 수 있어 싣지 않는다
+}
+// 코드에 적힌 물음 틀(opts.fixed — 고객 글이 들어갈 자리가 없는 글)에 스스로 든 낱말이 고객 이름과 같을 때(「기타」 같은 이름) 그 수만큼만 뺀다.
+// 틀보다 한 번이라도 더 나오면 그대로 막고, 번호·주소 등 이름이 아닌 것은 빼지 않는다
+function freeGateOwn_(hits, own) {
+  var left = {}; own.forEach(function (h) { if (/이름/.test(h.kind)) { var k = h.kind + '|' + h.w; left[k] = (left[k] || 0) + 1; } });
+  return hits.filter(function (h) { var k = h.kind + '|' + h.w; if (left[k] > 0) { left[k]--; return false; } return true; });
 }
 // 아는 고객·납세자 이름 — 10분 기억(한 실행 안)
 var FREE_GATE_NAMES_ = null;

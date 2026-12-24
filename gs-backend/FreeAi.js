@@ -191,11 +191,13 @@ function freeNight_doc_() {
     + '답은 JSON 배열 하나만: [{"종류":"사망진단서","글":"","답":{"성명":""}},{"종류":"매매계약서","글":"","답":{"매도인":"","매수인":""}}]' };
 }
 function freeNight_make_(st) {
-  for (let i = 0; i < 3; i++) {
+  // 막히거나 맞댈 것이 없으면 다음 차례로 — 한 번 막혔다고 그 밤을 끝내지 않는다(차례 네 바퀴 또는 100초까지)
+  const t0 = Date.now();
+  for (let i = 0; i < FREE_TURN_.length * 4 && Date.now() - t0 < 100000; i++) {
     const k = FREE_TURN_[st.turn % FREE_TURN_.length]; st.turn++;
     const j = k === 'guide' ? freeNight_guide_(st) : k === 'case' ? freeNight_case_(st) : freeNight_doc_();
     if (!j) continue;
-    const g = aiFreeGate_(j.prompt + j.law, { mode: j.mode, law: j.law });
+    const g = aiFreeGate_(j.prompt + j.law, { mode: j.mode, law: j.law, fixed: j.kind === 'guide' ? freeNight_guidePrompt_('') : j.prompt }); // 가상사건·가짜 서류 물음은 통째로 코드가 지은 글
     if (!g.ok) { freeNight_log_(st, j.kind, j.name, '보내지 않음 — ' + g.why); if (j.file && st.files[j.file]) st.files[j.file].last = '보내지 않음(가림 검사)'; continue; }
     return j;
   }
@@ -262,7 +264,7 @@ function freeNight_take_() {
   const stop = st.day.stop || (st.day.n >= FREE_NIGHT_MAX_ ? '오늘 몫 ' + FREE_NIGHT_MAX_ + '번을 다 씀' : '');
   if (stop) return { stop: true, why: stop };
   const j = freeNight_make_(st);
-  if (!j) { freeNight_save_(L.folder, st); return { stop: true, why: '물을 것이 없음' }; }
+  if (!j) { freeNight_save_(L.folder, st); return { stop: true, why: '보낼 수 있는 물음을 찾지 못함' }; }
   const id = Utilities.getUuid().slice(0, 12), prompt = j.prompt + j.law, req = aiBuildRequest_(e, prompt, FREE_TOKENS_);
   delete j.prompt; j.t = Date.now(); st.jobs[id] = j; st.day.n++;
   freeNight_save_(L.folder, st);

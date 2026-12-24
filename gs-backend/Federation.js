@@ -113,7 +113,7 @@ function aiFreeGate_(prompt, opt) {
       if (!l.ok) return { ok: false, why: l.why, words: l.words || [] };
       body = body.slice(0, body.length - law.length);
     }
-    var r = freeGateCheck_(body, { mode: opt.mode || 'issue', names: names });
+    var r = freeGateCheck_(body, { mode: opt.mode || 'issue', names: names, fixed: opt.fixed });
     return { ok: r.ok === true, why: r.why || '', words: r.words || [] };
   } catch (e) { return { ok: false, why: '검사를 하지 못함(' + String(e && e.message || e).slice(0, 80) + ')', words: [] }; }
 }
