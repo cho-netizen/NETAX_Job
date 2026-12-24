@@ -173,6 +173,8 @@ try {
 try { const nx = require('./nex-tool-check.js'); nx.block.forEach((b) => block.push('넥스 도구 검문: ' + b)); nx.warn.forEach((w) => warn.push('넥스 도구 검문: ' + w)); } catch (e) { warn.push('넥스 도구 검문을 못 돌림: ' + e.message); }
 // [2026-12-16] 넥스 대행 검문(재발 방지) — 화면 단추·서버 입구·서식마다 넥스 길이 있어야 올라간다(세무사님 「내가 수동으로 하는 일은 모두 넥스가 대신할 수 있어야 한다」 — tools/nex-parity-check.js)
 try { const np = require('./nex-parity-check.js'); np.block.forEach((b) => block.push('넥스 대행 검문: ' + b)); np.warn.forEach((w) => warn.push('넥스 대행 검문: ' + w)); } catch (e) { block.push('넥스 대행 검문을 못 돌림: ' + e.message); }
+// [2026-12-24 셀프혁신 S-0085] 화면이 부르는 서버 입구 맞대기 — 배포 직후 점검과 같은 셈을 올리기 전에(끊긴 단추·점검기가 못 세는 입구). 알림만
+try { const ss = require('./screen-server-check.js'); ss.check(ss.load()).warn.forEach((w) => warn.push('화면↔서버 입구: ' + w)); } catch (e) { warn.push('화면↔서버 입구 맞대기를 못 돌림: ' + String(e && e.message || e).slice(0, 120)); }
 // [2026-12-17 job 서버 나누기] 쓸 때 받아오는 코드 묶음 — 대리·지문·받아올 파일이 원본과 같아야 올라간다(다르면 job 서버가 받아와도 지문이 안 맞아 못 씀)
 try { require('child_process').execFileSync(process.execPath, [require('path').join(__dirname, 'build-lazy.js'), '--check'], { stdio: 'pipe' }); } catch (e) { block.push('코드 묶음 검문: ' + String((e.stdout || '') + (e.stderr || '')).trim().split('\n').slice(0, 3).join(' / ') + ' — node tools/build-lazy.js'); }
 if (bytes > 9800000) warn.push('서버 용량 ' + (bytes / 1e6).toFixed(2) + 'MB — 10MB 한도 근처(큰 자료는 화면 쪽으로)');
