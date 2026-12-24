@@ -127,6 +127,8 @@ if (!live) {
     if (name.startsWith('저가')) { const w = box.ntsFind_({ words, kind: '판례', result: '납세자', limit: 10 }); t('납세자 쪽만', w.판례.목록.length > 0 && w.판례.목록.every(x => box.ntfSide_(x.결과.replace(/\(.*/, '')) === '납세자'), w.판례.목록.map(x => x.결과)); }
   }
 }
+// [2026-12-25] 줄여 쓴 번호 「서면4팀-1447」 = 창고 이름 「서면인터넷방문상담4팀-1447」 — 있는 예규를 없는 번호라 하던 것
+t('서면4팀 줄임 번호', box.ntsKey_('서면4팀-1447') === box.ntsKey_('서면인터넷방문상담4팀-1447') && box.ntsKey_('서면 4팀-1447') === box.ntsKey_('서면4팀-1447') && box.ntsKey_('서면1팀-1447') !== box.ntsKey_('서면4팀-1447') && box.ntsKey_('서면-2016-상속증여-4779') === '서면-2016-상속증여-4779');
 if (!live) setsCheck(t);
 console.log((bad ? '실패 ' + bad + ' · ' : '') + '통과 ' + ok + ' · 누리집 부름 ' + (live ? calls : 0));
 process.exit(bad ? 1 : 0);

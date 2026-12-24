@@ -242,7 +242,9 @@ var NTS_URL_ = 'https://taxlaw.nts.go.kr/action.do';
 var NTS_DAY_MAX_ = 300;
 var NTS_LAST_AT_ = 0;
 function ntsClean_(s) { return String(s == null ? '' : s).replace(/<!H[SE]>/g, '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim(); }
-function ntsKey_(s) { return ntsClean_(s).replace(/\s+/g, '').replace(/[‐‑‒–—―－]/g, '-').replace(/(\d+)$/, function (d) { return String(Number(d)); }); } // 끝 번호 앞 0은 같게(0090 = 90)
+// 「서면4팀-1447」은 「서면인터넷방문상담4팀-1447」의 줄임 — 창고엔 긴 이름으로만 있다(12-25: 있는 예규를 「없는 번호」라 하던 것)
+function ntsLong_(s) { return String(s == null ? '' : s).replace(/서면\s*([1-5])\s*팀/g, '서면인터넷방문상담$1팀'); }
+function ntsKey_(s) { return ntsLong_(ntsClean_(s)).replace(/\s+/g, '').replace(/[‐‑‒–—―－]/g, '-').replace(/(\d+)$/, function (d) { return String(Number(d)); }); } // 끝 번호 앞 0은 같게(0090 = 90)
 // 비슷한 번호 — 앞 글자(서면·재산세과…)와 끝 번호가 같고 해·담당만 다른 것
 function ntsLikeKey_(s) { const k = ntsKey_(s), w = (k.match(/^[가-힣0-9]+/) || [''])[0], n = (k.match(/(\d+)$/) || ['', ''])[1]; return w + '#' + n; }
 // 판례·심판례 번호 맞대기용 — 법원·기관 이름과 붙임표를 떼고 「2014두123」·「2020서1234」 꼴로
@@ -288,6 +290,7 @@ function ntsDetail_(id) {
 function ntsYmd_(s) { s = String(s || ''); return s.length === 8 ? s.slice(0, 4) + '-' + s.slice(4, 6) + '-' + s.slice(6, 8) : s; }
 // 예규 번호 하나 → { ok, 있음, 같은번호:[{번호,제목,요지,회신,날짜,관련법령,원문}], 후보:[…] } (6시간 기억)
 function ntsRulingLookup_(no) {
+  no = ntsLong_(no);
   const want = ntsKey_(no);
   if (!want) return { ok: false, error: '예규 번호가 없음' };
   const ck = 'nts1|r|' + want, cache = CacheService.getScriptCache();
