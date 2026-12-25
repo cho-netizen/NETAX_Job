@@ -198,7 +198,7 @@ function brfPart_(name, fn) {
 var BRF_PREV_PROP_ = 'BRF_PREV', BRF_MAX_LINES_ = 15;
 // 휴대폰에서 뜻이 없는 글자 빼기 — 요청·장부 번호, 표시 수, 화면 길, 앞머리 그림
 function brfClean_(l) {
-  return String(l || '').replace(/^[\s·\-]+/, '').replace(/^[⚠△⛔📊🌱🛠💬\uFE0F\s]+/, '')
+  return String(l || '').replace(/^[\s·\-]+/, '').replace(/^[⚠△⛔📊🌱🛠💬\uFE0F\s]+/u, '')
     .replace(/\s*\(\s*설정\s*›[^()]*\)/g, '').replace(/\[확인 필요\]\s*\d*(?:곳|건)?/g, '').replace(/\b[RS]-?\d{4,}\b/g, '').replace(/(^|\s)#\d+\b/g, '$1')
     .replace(/\(\s*[·,\s]*\)/g, '').replace(/[ \t]{2,}/g, ' ').replace(/\s*[·—:]\s*$/, '').trim();
 }
@@ -308,7 +308,7 @@ function brfSendMorning_() {
     if (tr.ok) return { sent: 'telegram', allQuiet: b.allQuiet };
   }
   if (!smsReady) { // 봇도 문자도 안 됨 — 꺼낸 묶음을 되돌려 놓아 다음 아침에 다시
-    try { withLock_(5000, function () { var q = []; try { q = JSON.parse(props.getProperty(NOTIFY_DIGEST_PROP_) || '[]'); } catch (e) { q = []; } props.setProperty(NOTIFY_DIGEST_PROP_, JSON.stringify(b.queued.concat(q).slice(-30))); }); } catch (e) {}
+    try { withLockStrict_(5000, function () { var q = []; try { q = JSON.parse(props.getProperty(NOTIFY_DIGEST_PROP_) || '[]'); } catch (e) { q = []; } props.setProperty(NOTIFY_DIGEST_PROP_, JSON.stringify(b.queued.concat(q).slice(-30))); }); } catch (e) {}
     smsFailLog_('아침 브리핑', '봇 보내기가 실패했고 문자 서비스 설정도 없어 아침 브리핑을 못 보냄'); return { sent: '' };
   }
   try { sendSolapiSms_(apiKey, apiSecret, senderPhone, targetPhone, b.sms.slice(0, 1900)); return { sent: 'sms', allQuiet: b.allQuiet }; }

@@ -8,7 +8,7 @@ const J = (o) => JSON.parse(JSON.stringify(o));
   let row = { key: 'k', bid: 'B', tax: '원천세 신고·납부', period: '2026-05', stage: '', amt: '', calc: '', check: '', read: '' };
   const x = vm.createContext({ console, Logger: { log() {} } });
   vm.runInContext(rd('BookkeepCal.js'), x); vm.runInContext(rd('BizVatJob.js'), x);
-  Object.assign(x, { bk_str_: (v, m) => String(v == null ? '' : v).slice(0, m), bk_book_: () => ({}), bkcal_tab_: () => ({}), bk_today_: () => '2026-12-24', bkcal_rows_: () => [Object.assign({ _row: 2 }, row)], bkcal_put_: (s, a, y) => { row = J(y); }, withLock_: (m, f) => f() });
+  Object.assign(x, { bk_str_: (v, m) => String(v == null ? '' : v).slice(0, m), bk_book_: () => ({}), bkcal_tab_: () => ({}), bk_today_: () => '2026-12-24', bkcal_rows_: () => [Object.assign({ _row: 2 }, row)], bkcal_put_: (s, a, y) => { row = J(y); }, withLock_: (m, f) => f(), withLockStrict_: (m, f) => f() });
   const doc = (v) => { x.bkcal_amtIn_(row, v); row.check = x.bkcal_amtCheck_('', row); };
   doc(100000); ok(String(row.amt) === '100000' && !row.amtBy, '안 적은 칸은 서류 값으로', row);
   x.bkcal_set_({ key: 'k', amt: '120,000' }); ok(row.amt === '120000' && row.amtBy === '세무사님' && String(row.amtDoc) === '100000', '손으로 적음', row);

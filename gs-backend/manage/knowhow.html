@@ -217,12 +217,11 @@
     ov.innerHTML = '<div class="modal-panel kh-view-panel"><div class="modal-head"><span>' + esc_(p.작업 + ' 제안 — ' + p.종류 + ' · ' + String(p.대상).replace(/\.(md|txt)$/i, '')) + '</span><span class="modal-close" data-khv="close" title="닫기">✕</span></div>'
       + '<div class="kh-view-note" id="khVNote">불러오는 중…</div><div class="kh-view-bar" id="khVBar"></div><div class="kh-view-body" id="khVBody"></div></div>';
     document.body.appendChild(ov);
-    var detail = null, tab = '';
+    var detail = null;
     function close(){ document.removeEventListener('keydown', onKey); ov.remove(); }
     function onKey(e){ if (e.key === 'Escape') close(); }
     document.addEventListener('keydown', onKey);
     function show(which){
-      tab = which;
       var bodyEl = document.getElementById('khVBody'); if (!bodyEl || !detail) return;
       Array.prototype.forEach.call(document.querySelectorAll('#khVBar .kh-tab'), function(b){ b.classList.toggle('on', b.getAttribute('data-t') === which); });
       if (which === 'prop') mdInto_(bodyEl, detail.propText);

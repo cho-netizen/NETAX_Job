@@ -1418,7 +1418,7 @@
       handle.addEventListener('pointerdown', function(e){
         if (!floatObj || floatObj.el !== el) return;
         e.preventDefault(); e.stopPropagation();
-        var sx = e.clientX, sy = e.clientY, ow = floatObj.w, oh = floatObj.h, k = unitsPerClientPx_();
+        var sx = e.clientX, ow = floatObj.w, k = unitsPerClientPx_();
         var mv = function(ev){
           var nw = Math.max(20, ow + (ev.clientX - sx) * k);
           if (floatObj.kind === 'text'){ floatObj.w = nw; fitTextFloat_(); }

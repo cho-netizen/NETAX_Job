@@ -126,7 +126,6 @@ function bktb_check_(tb, o, prev, ext) {
   // 11 작년과 견주기
   if (prev && prev.accounts) {
     var pm = {}; prev.accounts.forEach(function (a) { pm[a.name] = a; });
-    var flow = function (a) { return a.dSum - a.cSum; };
     acc.filter(function (a) { return BKTB_G_.sales.test(a.name) || /비$|원가$|료$|급여$/.test(a.name); }).forEach(function (a) {
       var p = pm[a.name]; if (!p) return;
       var now = BKTB_G_.sales.test(a.name) ? -a.bal : a.bal, was = BKTB_G_.sales.test(a.name) ? -p.bal : p.bal;
@@ -220,7 +219,7 @@ function bktb_scan_(body) {
     while (it.hasNext()) it.next().setTrashed(true);
     folder.createFile(name, JSON.stringify(save), 'application/json');
   } catch (e) {}
-  withLock_(15000, function () {
+  withLockStrict_(15000, function () {
     var sh = bkcal_tab_(book), y = bkcal_rows_(book).filter(function (z) { return z.key === key; })[0]; if (!y) return;
     y.close = summary.slice(0, 300); y.updated = bk_today_(); y.by = 'GAS 결산 점검'; var at = y._row; delete y._row; bkcal_put_(sh, at, y);
   });

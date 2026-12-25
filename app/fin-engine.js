@@ -2,7 +2,7 @@
 (function () {
 // 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/*.js, 생성: tools/build-light.js
 // 조회 시작점: bankParseRows_, bankReadFile_, bankFindHeader_, bankCell_, bankHdrKey_, bankDecodeBlob_, bankHtmlRows_, BANK_COL_, tc_docText_, docBankStmtParse_, docPassbookParse_, tcZipName_, tcInflateRaw_, tcTmpMeta_, work_getSheet_, work_colMap_, work_values_, work_findCaseRow_, work_readRow_, getBusinessManagerFolder_, jsonResponse, WORK_SHEET_ID, nameWordIs_
-// 포함한 최상위 선언 103개 (시트 쓰기가 들어 있는 것: getOrCreateSubfolder_, work_getSheet_, ocrFileText_, tcOcrStoreFolder_, tcOcrBlob_, tcBlobText_, tcPptxText_, tc_docText_, bankReadFile_)
+// 포함한 최상위 선언 104개 (시트 쓰기가 들어 있는 것: getOrCreateSubfolder_, work_getSheet_, ocrFileText_, tcOcrStoreFolder_, tcOcrBlob_, tcBlobText_, tcPptxText_, tc_docText_, bankReadFile_)
 
 // ============================================================
 // CaseLedger.js — 사건 장부: 사건의 모든 사실을 적는 단일 저장소 [2026.10.28 신설]
@@ -98,6 +98,12 @@ function getOrCreateSubfolder_(parent, name) {
   return iter.hasNext() ? iter.next() : parent.createFolder(name);
 }
 
+function sheetDateStr_(v) {
+  if (!v) return '';
+  if (v instanceof Date) return Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  return String(v).slice(0, 10);
+}
+
 // =========================================================
 // work 모듈 — 작업관리(사건별 세부업무 트리 + 법정기한 자동계산 + 캘린더 연동) (2026.08 신규)
 // 사건 1행 = Cases 시트 한 줄. 하위업무는 my_ 모듈의 체크리스트/제출상태와 같은 방식으로
@@ -145,12 +151,6 @@ function work_colMap_(headers) {
   const map = {};
   WORK_HEADERS.forEach(function (name) { map[name] = headers.indexOf(name); });
   return map;
-}
-
-function work_dateStr_(v) {
-  if (!v) return '';
-  if (v instanceof Date) return Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd');
-  return String(v).slice(0, 10);
 }
 
 // [2026.09.23 신규] work_readRow_와 work_computeCanonicalCaseFolderNames_(폴더명 점검 도구)가
@@ -248,12 +248,12 @@ function work_readRow_(col, rowValues) {
     세목: rowValues[col.세목],
     업무유형: rowValues[col.업무유형],
     담당자: rowValues[col.담당자],
-    의뢰일: work_dateStr_(rowValues[col.의뢰일]),
-    기준일: work_dateStr_(rowValues[col.기준일]),
-    법정일: work_dateStr_(rowValues[col.법정일]),
+    의뢰일: sheetDateStr_(rowValues[col.의뢰일]),
+    기준일: sheetDateStr_(rowValues[col.기준일]),
+    법정일: sheetDateStr_(rowValues[col.법정일]),
     납세자: taxpayerForRead_,
     상태: rowValues[col.상태],
-    완료전법정일: work_dateStr_(rowValues[col.완료전법정일]),
+    완료전법정일: sheetDateStr_(rowValues[col.완료전법정일]),
     개요: rowValues[col.개요],
     처리방향: rowValues[col.처리방향],
     처리대상: rowValues[col.처리대상],
@@ -500,7 +500,7 @@ function tcPdfPages_(u, s0) {
     return out;
   };
   // 좌표 변환(cm) 곱 — 그림이 쪽에 그려질 때의 방향·크기(스캔 그림은 옆으로 누운 채 저장되고 cm으로 돌려 그리는 일이 흔함)
-  const mul = function (m, n) { return [m[0] * n[0] + m[1] * n[2], m[0] * n[1] + m[1] * n[3], m[2] * n[0] + m[3] * n[2], m[2] * n[1] + m[3] * n[3], m[4] * n[0] + m[5] * n[2] + n[4], m[4] * n[1] + m[5] * n[3] + n[5]]; };
+  const mul = tcMatMul_;
   const scan = function (cs, res, pg, depth, ctm0) {
     pg.textOps += (cs.match(/(?:\)|>|\])\s*(?:T[Jj]|'|")/g) || []).length;
     const rr = get(res), xo = rr && rr.D ? get(rr.D.XObject) : null;
@@ -598,6 +598,9 @@ function tcPdfOnePage_(u, pages, pg, imgs) {
   for (let k = 0; k < out.length; k++) if (out[k] > 127) out[k] -= 256; // GAS 바이트는 -128~127
   return out;
 }
+
+// 좌표 변환(cm) 곱
+function tcMatMul_(m, n) { return [m[0] * n[0] + m[1] * n[2], m[0] * n[1] + m[1] * n[3], m[2] * n[0] + m[3] * n[2], m[2] * n[1] + m[3] * n[3], m[4] * n[0] + m[5] * n[2] + n[4], m[4] * n[1] + m[5] * n[3] + n[5]]; }
 
 // 드라이브 축소본(JPEG) 바이트 — 긴 변 px
 function tcThumbBytes_(fileId, px) {
@@ -1701,7 +1704,7 @@ function docPassbookParse_(t) {
     var best = stars.map(function () { return 1; }), from = stars.map(function () { return -1; });
     for (var j = 1; j < stars.length; j++) for (var i = Math.max(0, j - 12); i < j; i++) { var dv = Math.abs(stars[j] - stars[i]); if (dv && sset[dv] && dv !== stars[j] && best[i] + 1 > best[j]) { best[j] = best[i] + 1; from[j] = i; } }
     var top = 0; best.forEach(function (v, i2) { if (v >= best[top]) top = i2; });
-    if (best[top] >= 3) { var ch = []; for (var q = top; q !== -1; q = from[q]) ch.unshift(stars[q]); r.잔액사슬 = ch; r.마지막잔액 = ch[ch.length - 1]; }
+    if (best[top] >= 3) { var chain = []; for (var q = top; q !== -1; q = from[q]) chain.unshift(stars[q]); r.잔액사슬 = chain; r.마지막잔액 = chain[chain.length - 1]; }
     r.마지막거래일 = r.거래.map(function (g) { return g.날짜; }).sort().slice(-1)[0] || '';
   }
   // [2026.10.17 통장 사진] 잔액 사슬로 거래 줄을 짝지을 수 있으면 거래 한 줄씩(날짜·상대방·출금·입금·잔액) — 통장목록으로 넘겨 비용·대금·보상금과 대조
@@ -1732,7 +1735,7 @@ function docBankStmtNum_(s) {
   return m ? (m[1] === '-' ? -1 : 1) * Number(m[2].replace(/,/g, '')) : null;
 }
 
-function docBankStmtDate_(s) { var m = /((?:19|20)\d{2})\s*[.\-\/년]\s*(\d{1,2})\s*[.\-\/월]\s*(\d{1,2})/.exec(String(s || '')); return m ? m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2) : ''; }
+function docDateIso_(s) { var m = /((?:19|20)\d{2})\s*[.\-\/년]\s*(\d{1,2})\s*[.\-\/월]\s*(\d{1,2})/.exec(String(s || '')); return m ? m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2) : ''; }
 
 function docBankStmtSplit_(line, sep) {
   if (sep !== ',') return line.split(sep);
@@ -1772,7 +1775,7 @@ function docBankStmtDelimRows_(t, r) {
   if (cols) {
     for (var j = hi + 1; j < lines.length; j++) {
       var cs = docBankStmtSplit_(lines[j], sep); if (cs.length <= cols.d) continue;
-      var d = docBankStmtDate_(cs[cols.d]); if (!d) continue;
+      var d = docDateIso_(cs[cols.d]); if (!d) continue;
       var tmm = /(\d{1,2}:\d{2}(?::\d{2})?)/.exec(cols.tm >= 0 ? cs[cols.tm] : cs[cols.d]);
       var outA = cols.out >= 0 ? docBankStmtNum_(cs[cols.out]) : null, inA = cols.inn >= 0 ? docBankStmtNum_(cs[cols.inn]) : null;
       if (cols.amt >= 0) { var av = docBankStmtNum_(cs[cols.amt]), kd = cols.kind >= 0 ? String(cs[cols.kind] || '') : ''; if (av) { if (/지급|출금|찾/.test(kd) || av < 0) outA = Math.abs(av); else if (/입금|맡/.test(kd)) inA = av; else outA = null; } }
@@ -1784,17 +1787,17 @@ function docBankStmtDelimRows_(t, r) {
     }
   } else {
     // 머리줄 없는 CSV(신한은행 내려받기: "은행,계좌,순번,2016-05-27,지급,,329,970,4,136,971,신한카드") — 날짜 칸 뒤 지급/입금 칸이 있는 줄이 셋 이상일 때만
-    var hits = lines.filter(function (L) { return L.split(',').length >= 5 && /(?:^|,)\s*(지급|입금|출금)\s*(?:,|$)/.test(L) && docBankStmtDate_(L); });
+    var hits = lines.filter(function (L) { return L.split(',').length >= 5 && /(?:^|,)\s*(지급|입금|출금)\s*(?:,|$)/.test(L) && docDateIso_(L); });
     if (hits.length < 3) return false;
     hits.forEach(function (L) {
       var cs = docBankStmtSplit_(L, ','), di = -1, ki = -1;
-      cs.forEach(function (x, k) { if (di < 0 && docBankStmtDate_(x) && /^\s*(?:19|20)\d{2}[.\-\/]\d{1,2}[.\-\/]\d{1,2}/.test(x)) di = k; else if (ki < 0 && di >= 0 && /^\s*(지급|입금|출금)\s*$/.test(x)) ki = k; });
+      cs.forEach(function (x, k) { if (di < 0 && docDateIso_(x) && /^\s*(?:19|20)\d{2}[.\-\/]\d{1,2}[.\-\/]\d{1,2}/.test(x)) di = k; else if (ki < 0 && di >= 0 && /^\s*(지급|입금|출금)\s*$/.test(x)) ki = k; });
       if (di < 0 || ki < 0) return;
       var nums = [], txt = [];
       cs.slice(ki + 1).forEach(function (x) { var v = docBankStmtNum_(x); if (v !== null && String(x).trim()) nums.push(v); else if (String(x).trim()) txt.push(String(x).trim()); });
       if (!nums.length) return;
       var outF = /지급|출금/.test(cs[ki]);
-      docBankStmtRow_(r, docBankStmtDate_(cs[di]), '', cs[ki].trim(), txt[txt.length - 1] || '', '', outF ? Math.abs(nums[0]) : 0, outF ? 0 : Math.abs(nums[0]), nums.length > 1 ? nums[1] : null);
+      docBankStmtRow_(r, docDateIso_(cs[di]), '', cs[ki].trim(), txt[txt.length - 1] || '', '', outF ? Math.abs(nums[0]) : 0, outF ? 0 : Math.abs(nums[0]), nums.length > 1 ? nums[1] : null);
     });
   }
   if (r.거래.length > n0) { r.서식 = '구분자 표'; return true; }
@@ -2690,7 +2693,6 @@ var FIN_TG_DAILY_ = /^(금융기관·보험|병원·요양|공과금·세금|생
 var FIN_TG_GROUPS_ = ['① 상속인·특수관계자', '② 주요 거래대상자', '③ 살펴볼 사람·거래처', '④ 일상 거래처(분석 제외)'];
 // 상속개시일 기준 구간(r.period 글자 → 증감분석 구간)
 var FIN_TG_SEG_ = { '10년 밖': '10년 넘은 전', '10년 안': '10~5년 전', '5년 안': '5~2년 전', '2년 안': '2~1년 전', '1년 안': '1년 안', '개시 당일(전)': '1년 안', '개시 당일': '개시일·뒤', '개시 당일(후)': '개시일·뒤', '개시 후': '개시일·뒤' };
-var FIN_TG_SEG_ORDER_ = ['10년 넘은 전', '10~5년 전', '5~2년 전', '2~1년 전', '1년 안', '개시일·뒤'];
 // 증감분석에서 「설명이 필요한」 유출 갈래(쓰임이 통장에 안 보이는 돈)와 관련인으로 간 돈
 var FIN_TG_UNEXPLAINED_ = ['현금·수표', '그 밖', '본인 다른 계좌(자료 없음)'];
 
@@ -3006,7 +3008,7 @@ function finDocParse_(text, fname) {
   // 등기부 갑구 — 소유권이 옮겨 간 날(원인일)·원인·거래가액·권리자(누가 사고 누가 팔았는지는 finDocsApply_가 피상속인 이름으로 가름)
   if (/갑\s*구/.test(t) && /소유권/.test(t)) {
     var g0 = t.search(/갑\s*구/), g1 = t.search(/을\s*구/), gtxt = t.slice(g0, g1 > g0 ? g1 : g0 + 6000);
-    var head = (/\[(?:집합건물|토지|건물)\]\s*([^【\[]{4,60})/.exec(t) || [])[1] || '', reg = [];
+    var regHead = (/\[(?:집합건물|토지|건물)\]\s*([^【\[]{4,60})/.exec(t) || [])[1] || '', reg = [];
     gtxt.split(/(?=\s\d{1,2}(?:-\d)?\s+(?:소유권이전|소유권보존|\d+번[가-힣]+지분전부))/).forEach(function (seg) {
       var ds = []; seg.replace(/(19\d{2}|20\d{2})\s*년\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일/g, function (_, y, mo, d) { ds.push(finDocYmd_(y, mo, d)); return _; });
       if (!ds.length || !/소유권|지분/.test(seg)) return;
@@ -3015,7 +3017,7 @@ function finDocParse_(text, fname) {
       while ((wm = wr.exec(seg))) { var wn = finDocName_(wm[1]); if (wn && who.indexOf(wn) === -1) who.push(wn); }
       reg.push({ 접수: ds[0], 원인일: ds[1] && ds[1] <= ds[0] ? ds[1] : ds[0], 원인: why, 금액: amt ? Number(amt[1].replace(/,/g, '')) : null, 권리자: who, 글: seg.slice(0, 400) });
     });
-    if (reg.length) { out.종류.push('등기부'); out.등기 = { 부동산: head.trim().slice(0, 50), 차례: reg }; }
+    if (reg.length) { out.종류.push('등기부'); out.등기 = { 부동산: regHead.trim().slice(0, 50), 차례: reg }; }
   }
   // 재산조회회보서(금융) — 피상속인 이름으로 된 금융 계좌 목록(기관·계좌번호). 거래내역을 받지 못한 계좌를 찾는 데 씀
   if (!fk && /재산\s*조회|조회\s*회보/.test(t) && /(은행|금융|증권|생명|화재|보험|농협|신협|새마을|우체국|저축)/.test(t)) {
@@ -3403,12 +3405,10 @@ function finNexNote_(b) {
 //  · 신고서 칸은 서식에 찍힌 칸 번호·이름으로 읽는다(별지 제9호서식·부표 1·2·3, 별지 제5호서식). 주민등록번호·전화·전자우편은 저장하지 않는다.
 //  · 맞대기(짚을 곳 E)·조사청이 묻는 곳(짚을 곳 F)은 짚기만 하고 정하지 않는다 — 판단은 세무사님.
 // ============================================================
-var FIN_FD_VER_ = '2026-11-26a';
 // 서류 읽기(FinDocs.js)가 이름만 보고 건너뛰는 낱말(「명세」·「세액」 등)이 있어도 읽을 서류
 var FIN_FD_KEEP_RE_ = /신고서|과세표준|소명|통지|안내|약정서|조사|결정|해명|사용처/;
 // 조사관 지정 거래 표로 볼 엑셀 이름(내용은 머리줄 「사용처」·「근거」로 다시 가름)
 var FIN_FD_DESIG_NAME_RE_ = /소명|국세청|조사|지정|회신|사용처|해명/;
-var FIN_FD_E_ = { E1: '신고 금융재산 ↔ 상속개시일 통장 잔액', E2: '신고와 통장 계좌가 짝이 없음', E3: '신고 사전증여 ↔ 통장에서 간 돈', E4: '신고 채무 ↔ 통장', E5: '처분재산 대금 ↔ 신고 처분재산 산입액', E6: '신고 장례비 ↔ 통장', E7: '신고 추정상속 ↔ 우리 셈', E8: '신고 상속인 ↔ 분석대상자' };
 
 function finFdSq_(t) { return String(t || '').replace(/\s+/g, ''); }
 function finFdNum_(s) { var v = String(s == null ? '' : s).replace(/[,\s원]/g, ''); return /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : null; }
@@ -3835,7 +3835,6 @@ var FIN_RV_USER_KEY_ = { '상대 ✎': '상대', '성격 ✎': '성격', '묶음
 // [2026.11.25] 세무사님 「자동소명과 추가소명을 구분하면서도 필드를 하나로」 → 「소명 ✎」 한 칸: GAS는 「자동 · 까닭」(파란 글자)을 미리 채우고,
 //  세무사님이 적거나 고치신 글은 추가소명(검은 글자, GAS가 덮지 않음). 「아님」이면 소명에서 뺌
 var FIN_RV_SM_COLS_ = [];
-var FIN_RV_SM_AUTO_ = 'GAS · ', FIN_RV_SM_AUTO_RE_ = /^(GAS|자동) ?·/;   // [2026.11.26] 칸 하나 머리말(옛 「자동 · 」도 GAS 글)
 // 거래 탭에 더하는 칸 차례
 var FIN_RV_LEDGER_ADD_ = FIN_RV_GAS_COLS_.concat(['상대 ✎', '성격 ✎', '묶음 ✎', '소명 ✎', '메모 ✎']);
 var FIN_RV_NEX_COL_ = '넥스 의견', FIN_RV_KEY_COL_ = '열쇠';
@@ -4774,7 +4773,7 @@ function finRvWrite_(ss, A, U, ctx) {
   finSheetFitCols_(sh, hdr.length);   // 거래 탭 — 2단계 칸을 쓴 뒤 칸 너비를 다시 맞춤
   var needLog = A._needLog = {}; // 탭마다 노랗게 칠한(적으셔야 할) 칸 수 — 맨 끝 「여쭐 것」 머리 줄에 셈
   var pos = A._pos = {};         // [2026.11.26] 여쭐 것 열쇠 → [탭, 시트 줄, 칸(1부터)] — 「가기」 바로 가기
-  var whoNote = ' 칸 하나에 셋이 적습니다 — 파랑 「GAS · …」 = GAS 답, 보라 「넥스 · …」 = 넥스 답, 검정 = 세무사님(확정). 맞으면 그대로 두시고(또는 「여쭐 것」에서 확정), 틀리면 고쳐 적으십시오.';
+  var whoNote2 = ' 칸 하나에 셋이 적습니다 — 파랑 「GAS · …」 = GAS 답, 보라 「넥스 · …」 = 넥스 답, 검정 = 세무사님(확정). 맞으면 그대로 두시고(또는 「여쭐 것」에서 확정), 틀리면 고쳐 적으십시오.';
 
   // 짚을 곳 — 「상태 ✎」 한 칸(세무사님 > 넥스 > GAS 답)
   var F = A.flags;
@@ -4786,7 +4785,7 @@ function finRvWrite_(ss, A, U, ctx) {
   });
   needLog['짚을 곳'] = needF.length;
   finRvTab_(ss, '짚을 곳', ['갈래', '번호', '짚을 것', '날짜', '금액', '상대', '까닭(과세관청이 보는 점)', '준비할 것', '줄 수', '상태 ✎', '근거', '메모 ✎', '열쇠', '중요도', '배움'], fRows,
-    { text: [3, 12], money: [4], lists: [{ col: 9, list: finCellList_(FIN_RV_STATE_, fShown) }], need: needF, who: [{ col: 9, whos: fWho }], note: '과세관청이 이 사건에서 짚을 곳을 먼저 추린 목록(GAS, 0원). 바탕이 노란 「상태 ✎」만 정하실 곳입니다(「여쭐 것」에 오른 곳).' + whoNote + ' 거래 탭 「짚임」 칸에 같은 번호가 붙습니다.' });
+    { text: [3, 12], money: [4], lists: [{ col: 9, list: finCellList_(FIN_RV_STATE_, fShown) }], need: needF, who: [{ col: 9, whos: fWho }], note: '과세관청이 이 사건에서 짚을 곳을 먼저 추린 목록(GAS, 0원). 바탕이 노란 「상태 ✎」만 정하실 곳입니다(「여쭐 것」에 오른 곳).' + whoNote2 + ' 거래 탭 「짚임」 칸에 같은 번호가 붙습니다.' });
 
   // [2026.11.26] 성격 모름 글자 — GAS 낱말 표가 못 정한 출금 글자를 글자째 모아(숫자는 #), 세무사님이 한 번 고르시면 그 글자 모든 줄에
   //  (세무사님 "범칙금, 과태료를 인식하지 못하는 것이다" — 놓친 글자가 세무사님 눈에 띌 때까지 안 보이던 구조를 고침). 「성격 ✎」 한 칸(세무사님 > 넥스)
@@ -4798,7 +4797,7 @@ function finRvWrite_(ss, A, U, ctx) {
   });
   needLog['성격 모름 글자'] = needU.length;
   finRvTab_(ss, '성격 모름 글자', ['통장 글자(숫자는 #)', '예시', '줄', '나감', '2년 안 나감', '처음', '마지막', '성격 ✎', '근거', '열쇠'], ukRows,
-    { text: [0, 1, 9], money: [3, 4], lists: [{ col: 7, list: finCellList_(FIN_RV_NATURES_, uShown) }], need: needU, who: [{ col: 7, whos: uWho }], note: 'GAS 낱말 표가 성격을 못 정한 출금 글자(숫자·날짜는 #로 묶음, 2년 안 나감이 큰 순). 「성격 ✎」을 고르시면 그 글자가 든 모든 줄에 적용되고, 소명되는 성격(세금·병원비·생활비·장례비·경조비 등)이면 자동소명으로 셉니다. 2년 안 나감이 사건 기준 「큰돈」 이상인 글자는 바탕이 노랗고 「여쭐 것」에 올라갑니다. 사람 이름이면 「분석대상자」 탭 갈래 ✎로 정하십시오. 고르신 글자는 다른 사건에도 배운 것으로 이어집니다.' + whoNote });
+    { text: [0, 1, 9], money: [3, 4], lists: [{ col: 7, list: finCellList_(FIN_RV_NATURES_, uShown) }], need: needU, who: [{ col: 7, whos: uWho }], note: 'GAS 낱말 표가 성격을 못 정한 출금 글자(숫자·날짜는 #로 묶음, 2년 안 나감이 큰 순). 「성격 ✎」을 고르시면 그 글자가 든 모든 줄에 적용되고, 소명되는 성격(세금·병원비·생활비·장례비·경조비 등)이면 자동소명으로 셉니다. 2년 안 나감이 사건 기준 「큰돈」 이상인 글자는 바탕이 노랗고 「여쭐 것」에 올라갑니다. 사람 이름이면 「분석대상자」 탭 갈래 ✎로 정하십시오. 고르신 글자는 다른 사건에도 배운 것으로 이어집니다.' + whoNote2 });
 
   // 추정상속(§15)
   var B = A.B, s15rows = [], lane = function (x) { return x ? (x.갈래 || x.짐작 || '') : ''; };
@@ -4852,7 +4851,7 @@ function finRvWrite_(ss, A, U, ctx) {
   });
   needLog['묶음'] = needB.length;
   finRvTab_(ss, '묶음', ['묶음 이름', '상대', '나감', '들어옴', '순액(나감−들어옴)', '첫 날', '끝 날', '줄', '출처', '판단 ✎', '근거', '메모 ✎'], bRows,
-    { text: [5, 6], money: [2, 3, 4], lists: [{ col: 9, list: finCellList_(FIN_RV_JUDGE_, bShown) }], need: needB, who: [{ col: 9, whos: bWho }], note: '같은 일에서 나온 줄을 한 건으로. 바탕이 노란 「판단 ✎」만 정하실 곳입니다(「여쭐 것」에 오른 곳).' + whoNote + ' 거래 탭 「묶음 ✎」에 이름을 적으시면 그 묶음이 생깁니다. 짚을 대상은 순액입니다.' });
+    { text: [5, 6], money: [2, 3, 4], lists: [{ col: 9, list: finCellList_(FIN_RV_JUDGE_, bShown) }], need: needB, who: [{ col: 9, whos: bWho }], note: '같은 일에서 나온 줄을 한 건으로. 바탕이 노란 「판단 ✎」만 정하실 곳입니다(「여쭐 것」에 오른 곳).' + whoNote2 + ' 거래 탭 「묶음 ✎」에 이름을 적으시면 그 묶음이 생깁니다. 짚을 대상은 순액입니다.' });
 
   // 받을 자료 — 「요청 ✎」 한 칸
   var W = [], wWho = [], wShown = []; F.forEach(function (f) { if (f.want) W.push({ id: f.id, f: f }); });
@@ -4861,7 +4860,7 @@ function finRvWrite_(ss, A, U, ctx) {
     return [w.f.want.무엇, w.f.want.왜, w.f.번호, sv.t, sv.who === 'user' ? '' : sv.who === 'nex' ? nx.why || '' : w.f.요청근거 || '', s.메모 || '', w.id];
   });
   finRvTab_(ss, '받을 자료', ['무엇', '왜', '짚을 곳', '요청 ✎', '근거', '메모 ✎', '열쇠'], wRows,
-    { text: [6], lists: [{ col: 3, list: finCellList_(['요청함', '요청 안 함', '받음'], wShown) }], who: [{ col: 3, whos: wWho }], note: '납세자가 내지 않았지만 과세관청이 볼 수 있는 자료(짚을 곳 A). 정하실 것은 없습니다 — 요청하지 않거나 받으셨을 때만 「요청 ✎」에 적으십시오.' + whoNote });
+    { text: [6], lists: [{ col: 3, list: finCellList_(['요청함', '요청 안 함', '받음'], wShown) }], who: [{ col: 3, whos: wWho }], note: '납세자가 내지 않았지만 과세관청이 볼 수 있는 자료(짚을 곳 A). 정하실 것은 없습니다 — 요청하지 않거나 받으셨을 때만 「요청 ✎」에 적으십시오.' + whoNote2 });
 
   // 배운 것(FinLearn.js)
   finLnWrite_(ss, A, ctx.learn);
@@ -4885,7 +4884,7 @@ function finRvWrite_(ss, A, U, ctx) {
   ];
   var cWho = [], needC = A._askD ? [[1, 1]] : []; needLog['사건 기준'] = needC.length; if (A._askD) pos['ask:D'] = ['사건 기준', 3, 2];
   var cRows = baseRows.map(function (r) { var g = typeof r[3] === 'number' ? finRvWon_(r[3]) : r[3], sv = finCellShow_(r[1], r[2], g); cWho.push(sv.who); return [r[0], sv.t, r[4], r[0]]; });
-  finRvTab_(ss, '사건 기준', ['항목', '값 ✎', '설명', '열쇠'], cRows, { text: [1, 3], need: needC, who: [{ col: 1, whos: cWho }], note: '바탕이 노란 「값 ✎」만 정하실 곳입니다(「여쭐 것」에 오른 곳). 파란 「GAS · 」 값은 GAS가 지금 쓰는 값(서류에서 짐작하거나 정해 둔 기준) — 바꾸실 때만 고쳐 적으십시오.' + whoNote });
+  finRvTab_(ss, '사건 기준', ['항목', '값 ✎', '설명', '열쇠'], cRows, { text: [1, 3], need: needC, who: [{ col: 1, whos: cWho }], note: '바탕이 노란 「값 ✎」만 정하실 곳입니다(「여쭐 것」에 오른 곳). 파란 「GAS · 」 값은 GAS가 지금 쓰는 값(서류에서 짐작하거나 정해 둔 기준) — 바꾸실 때만 고쳐 적으십시오.' + whoNote2 });
 
   // 엑셀 판단 가져오기
   var xr = [];

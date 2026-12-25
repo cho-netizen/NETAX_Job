@@ -46,13 +46,15 @@ try {
   // ② 갈래
   const ns = load(['NexScreen.js']);
   const acts = ns.NEX_SCREEN_ACTS_ || {};
+  // 화면 단추 없이 넥스만 쓰는 입구(서버에 함수가 살아 있음) — 화면에서 안 부른다고 지우지 말 것
+  const NEX_ONLY = { env_watch_get: 1, env_watch_run: 1, doc_regress_run: 1, booking_link_review: 1 };
   const no = Object.keys(gen).filter((a) => !acts[a]);
   if (no.length && false) block.push('넥스 길이 없는 화면 입구 ' + no.length + '개(NexScreen.js NEX_SCREEN_ACTS_에 갈래·하는 일을 적을 것 — 세무사님 「수동으로 하는 일은 모두 넥스가」): ' + no.join(', '));
   Object.keys(acts).forEach((a) => {
     const s = acts[a];
     if (!Array.isArray(s) || !/^[rwcio]$/.test(s[0]) || !String(s[1] || '').trim()) block.push('갈래 표 모양이 틀림: ' + a);
     else if (/^[io]$/.test(s[0]) && !/(—|\()/.test(s[1])) block.push('「화면 안 일·세무사님만」은 까닭을 적어야 함(넥스가 왜 안 하는지): ' + a);
-    if (!gen[a]) warn.push('화면에서 안 부르는 입구가 갈래 표에 남음(지워도 됨): ' + a);
+    if (!gen[a] && !NEX_ONLY[a]) warn.push('화면에서 안 부르는 입구가 갈래 표에 남음(지워도 됨): ' + a);
   });
   if (no.length) warn.push('표에 갈래를 안 적은 화면 입구 ' + no.length + '개 — 넥스에게 저절로 열려 있음(조회 이름은 바로, 그 밖은 [실행] 카드). 다듬으려면 NEX_SCREEN_ACTS_에: ' + no.slice(0, 12).join(', '));
   // ④ 화면 단추 대장 — 손으로 적는 표가 아니라 화면 조립(tools/build-app.js)이 저절로 만든다

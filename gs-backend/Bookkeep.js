@@ -194,7 +194,7 @@ function bk_check_status_(body) {
   if (r && r.error) return { ok: false, error: r.error };
   var it = r && r.data && r.data[0] ? r.data[0] : null;
   var txt = it ? ((it.b_stt || it.tax_type || '확인 못 함') + (it.tax_type && it.b_stt ? ' · ' + it.tax_type : '') + (it.end_dt ? ' · 폐업일 ' + it.end_dt : '') + ' (' + bk_today_() + ')') : '응답 없음 (' + bk_today_() + ')';
-  withLock_(15000, function () { book.sh.getRange(o._row, BK_KEYS_.indexOf('ntsStatus') + 1).setNumberFormat('@').setValue(bk_str_(txt, 200)); return true; });
+  withLockStrict_(15000, function () { book.sh.getRange(o._row, BK_KEYS_.indexOf('ntsStatus') + 1).setNumberFormat('@').setValue(bk_str_(txt, 200)); return true; });
   return { ok: true, status: txt };
 }
 
@@ -219,7 +219,7 @@ function bk_nightStatus_() {
   }
   if (err && !Object.keys(got).length) return { ok: false, error: err };
   var col = BK_KEYS_.indexOf('ntsStatus') + 1, notes = [];
-  withLock_(20000, function () {
+  withLockStrict_(20000, function () {
     rows.forEach(function (o) {
       var it = got[String(o.bno).replace(/\D/g, '')]; if (!it) return;
       var txt = bk_str_(bk_ntsText_(it, today), 200), before = bk_ntsCore_(o.ntsStatus), now = bk_ntsCore_(txt);
@@ -254,7 +254,7 @@ function bk_regQueue_(clientId, fileId, name) {
     c.put(ck, has ? '1' : '-', 600); if (!has) return false;
   }
   try {
-    withLock_(10000, function () {
+    withLockStrict_(10000, function () {
       var P = PropertiesService.getScriptProperties(), q = []; try { q = JSON.parse(P.getProperty(BK_REGQ_PROP_) || '[]'); } catch (e) { q = []; }
       if (!q.some(function (x) { return x.f === fileId; })) q.push({ c: clientId, f: String(fileId), n: String(name || '').slice(0, 80), t: Date.now() });
       P.setProperty(BK_REGQ_PROP_, JSON.stringify(q.slice(-30))); return true;
@@ -305,7 +305,7 @@ var BK_REG_FILL_ = { name: '상호', ceo: '대표자', bno: '사업자등록번�
 function bk_regApply_(book, clientId, p, fileName) {
   if (!p || !p.kind) return null;
   var F = p.fields, today = bk_today_(), res = { filled: [], note: '' };
-  withLock_(15000, function () {
+  withLockStrict_(15000, function () {
     var rows = bk_rows_(book), o = rows.filter(function (x) { return x.clientId === clientId && (x.status || '진행') !== '해임'; })[0];
     if (!o) { res.note = ''; return true; }
     res.row = o.id; res.name = o.name;
@@ -342,9 +342,9 @@ function bk_regTick_(started, DEADLINE) {
     try { var f = DriveApp.getFileById(it.f); txt = tc_docText_({ id: it.f, name: f.getName(), mimeType: f.getMimeType(), modified: f.getLastUpdated().getTime() }) || ''; } catch (e) { done.push(it.f); continue; }
     n++; done.push(it.f);
     var p = bk_regParse_(txt); if (!p.kind) continue;
-    var r = bk_regApply_(book, it.c, p, it.n);
+    var r; try { r = bk_regApply_(book, it.c, p, it.n); } catch (e) { done.pop(); console.error('기장 대장 서류 적기 실패(다음 차례에 다시): ' + e.message); continue; }
     if (r && r.note) { filled += r.filled.length; try { if (typeof awNoticeAdd_ === 'function') awNoticeAdd_('기장 대장', r.note, '', 'bkreg|' + it.f); } catch (e) {} }
   }
-  if (done.length) { try { withLock_(10000, function () { var cur = []; try { cur = JSON.parse(P.getProperty(BK_REGQ_PROP_) || '[]'); } catch (e) { cur = []; } P.setProperty(BK_REGQ_PROP_, JSON.stringify(cur.filter(function (x) { return done.indexOf(x.f) === -1; }))); return true; }); } catch (e) {} }
+  if (done.length) { try { withLockStrict_(10000, function () { var cur = []; try { cur = JSON.parse(P.getProperty(BK_REGQ_PROP_) || '[]'); } catch (e) { cur = []; } P.setProperty(BK_REGQ_PROP_, JSON.stringify(cur.filter(function (x) { return done.indexOf(x.f) === -1; }))); return true; }); } catch (e) {} }
   return n ? '기장 대장 서류 읽기 ' + n + '장' + (filled ? '·채운 칸 ' + filled : '') : '';
 }

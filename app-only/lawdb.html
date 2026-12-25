@@ -255,6 +255,7 @@
     });
     return '\n' + out.join('\n').replace(/\n{3,}/g, '\n\n').replace(/^\n+|\n+$/g, '') + '\n';
   }
+  window.lsiCiteHtmlToMd_ = lsiCiteHtmlToMd_; // 보고서 화면(reportwriter.html)의 붙여넣기가 부른다 — 화면마다 따로 감싸여 있어 내놓지 않으면 못 찾는다
   // 서식 있는 글 + 일반 글을 함께 클립보드에(안 되면 화면 선택 복사로 — 서식 유지)
   function lsiCiteCopy_(c){
     var done = function(){ if (typeof toast === 'function') toast('복사했습니다 — ' + c.ref); };

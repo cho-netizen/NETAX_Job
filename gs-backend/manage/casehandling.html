@@ -1351,9 +1351,7 @@
   // ============================================================
   // 3단계였던 증빙 3분류(자동확보/추가확보/요청자료)의 실제 목록·검색·추가 UI는 증빙관리
   // (docs.html)로 옮겼다 — "사건처리=이 사건의 대시보드, 실제 작업(파일)은 증빙관리"라는
-  // 원칙에 맞게, 여기서는 건수 요약과 증빙관리로 바로 이동하는 버튼만 둔다. 다만 저장
-  // 함수(chSaveEvidence_/chAddEvidence_)는 예전 고객창구 칸의 "요청자료 추가"가
-  // 여전히 써서 여기 남겨뒀다.
+  // 원칙에 맞게, 여기서는 건수 요약과 증빙관리로 바로 이동하는 버튼만 둔다.
   // ============================================================
   // [2026.09 버그수정] 이 화면(사건처리)과 증빙관리(docs.html) 둘 다 같은 증빙목록 배열을
   // 저장하는데, docs.html 쪽에만 동시편집 잠금(기대수정일)이 걸려 있었다 — 증빙관리에서 방금
@@ -1431,24 +1429,7 @@
     // 다른 화면 도구(서류 읽기·칸 채우기·장부)가 끝나면 다시 불러 맞춘다 — 장부 띠 수도 함께
     window.chGasReloadNow_ = function(){ loadNow(); if (typeof window.nxLedgerStripRefresh_ === 'function') window.nxLedgerStripRefresh_(c.id); };
   }
-  function chSaveEvidence_(c, newList){
-    // [2026.09 버그수정] 호출부가 저장 완료 시점에 맞춰 자신의 화면
-    // 일부(my포털 체크리스트 등)를 추가로 갱신할 수 있도록 프라미스를 그대로 반환한다.
-    return nxCaseSave_({ id: c.id, 증빙목록: newList, 기대수정일: c.수정일, _log: window.nxEvidenceLog_(c.증빙목록, newList) }).then(function(res){
-      if (res.conflict){ showToast(res.message || '충돌이 발생했습니다. 새로고침합니다.', 'warning'); loadChCases_(); return res; }
-      if (res.success === false){ showToast(res.message || '저장 실패', 'error'); return res; }
-      if (res.case) Object.assign(c, res.case); else c.증빙목록 = newList;
-      chRenderEvidenceSummary_(c);
-      if (typeof loadWorkCases === 'function') loadWorkCases();
-      return res;
-    }).catch(function(err){ showToast('저장 중 오류: ' + nxErrText_(err), 'error'); throw err; });
-  }
 
-  function chAddEvidence_(c, entryPartial){
-    var entry = Object.assign({ id: 'ev_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6) }, entryPartial);
-    var newList = (c.증빙목록 || []).concat([entry]);
-    return chSaveEvidence_(c, newList);
-  }
 
   function chRenderEvidenceSummary_(c){
     var el = document.getElementById('chEvSummary');
@@ -1462,7 +1443,7 @@
       ? ('자동확보 ' + auto + '건 · 추가확보 ' + manual + '건 · 요청자료 ' + requested.length + '건(미확보 ' + reqPending + '건)')
       : '아직 등록된 증빙이 없습니다.';
     var openDocsBtn = document.getElementById('chEvOpenDocsBtn');
-    // [2026.09 버그수정] chSaveEvidence_가 이제 카드 전체를 다시 그리지 않고 이 함수만 반복
+    // [2026.09 버그수정] 저장할 때마다 카드 전체가 아니라 이 함수만 반복
     // 호출하므로, 매번 새로 addEventListener하면 저장할 때마다 핸들러가 누적된다.
     if (openDocsBtn.dataset.wired) return;
     openDocsBtn.dataset.wired = '1';

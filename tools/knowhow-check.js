@@ -96,7 +96,7 @@ const ctx = {
   getNetaxRootFolder_: () => root,
   getOrCreateSubfolder_: (p, n) => p.folders.find(f => f.name === n) || p.createFolder(n),
   writeFileOverwrite_: (fo, n, c) => { const f = fo.files.find(x => x.name === n); if (f) f.setContent(c); else fo.createFile(n, c); },
-  withLock_: (ms, fn) => fn(),
+  withLock_: (ms, fn) => fn(), withLockStrict_: (ms, fn) => fn(),
   aiSaveBackupPrev_: (fo, file) => { const bk = fo.folders.find(f => f.name === '_이전판') || fo.createFolder('_이전판'); const e = bk.files.find(x => x.name === file.name); if (e) e.setContent(file.text); else bk.createFile(file.name, file.text); return true; },
   work_getSheet_: () => ({ getDataRange: () => ({ getValues: () => [['id', '고객명', '세목', '업무유형', '상태', '수정일', '폴더ID', '납세자']].concat(caseRows.map(r => [r.id, r.고객명, r.세목, r.업무유형, r.상태, r.수정일, r.폴더ID, r.납세자])) }) }),
   work_colMap_: h => { const m = {}; h.forEach((x, i) => { m[x] = i; }); return m; },
@@ -147,13 +147,16 @@ for (const s of ['수정 필요', '폐기 후보']) {
 const lawHits = r.files.filter(f => f.reasons.some(x => /법령 개정/.test(x.why)));
 console.log(`  법령 개정 누적 ${r.lawChanges.length}개 조문 → 인용한 파일 ${lawHits.length}개: ` + lawHits.map(f => f.name).slice(0, 8).join(', '));
 const cites89 = bm.files.filter(f => /소득세법\s*§\s*89(?![의\d])|소득세법\s*제\s*89\s*조(?!의)/.test(f.text) && !/2027\s*[.\-년]\s*0?9\s*[.\-월]\s*0?9(?!\d)/.test(f.text)).map(f => f.name);
-ok(r.lawChanges.some(c => c.key === '소득세법' && c.jo === '89') && cites89.length > 0 && cites89.every(n => lawHits.some(h => h.name === n)), `소득세법 §89(2027-09-09 시행 예정)를 인용하고 그 시행일을 아직 안 적은 지침 ${cites89.length}개가 모두 "개정 반영 필요"로 잡힘`);
+// [2026.12.25] 사람이 원문을 맞대어 「실질 변경 없음」으로 결론 낸 개정(_개정확인.json)은 판정에서 빠지는 것이 맞다 — 결론에 따라 기대가 달라진다.
+// 판정 결과에 실리는 개정은 끝 80줄뿐이라 감시 누적 원본(_정비상태.json)에서 본다.
+const chg89 = ((ctx.knhReadJson_('_정비상태.json', {}) || {}).lawChanges || []).filter(c => c.key === '소득세법' && String(c.jo) === '89').pop();
+const conf89 = ((ctx.knhReadJson_('_개정확인.json', { items: [] }) || {}).items || []).find(x => x.key === '소득세법' && String(x.jo) === '89' && chg89 && x.시행일 === chg89.시행일);
+const hit89 = n => r.files.some(f => f.name === n && f.reasons.some(x => /법령 개정/.test(x.why) && (x.detail || []).join(' ').includes('소득세법 §89')));
+ok(!!chg89 && cites89.every(n => hit89(n) === !(conf89 && conf89.결론 === '없음')), `소득세법 §89 개정: 확인 결론 ${conf89 ? conf89.결론 : '아직 없음'} → 인용한 지침 ${cites89.length}개 판정이 결론과 맞음`);
 // 의뢰서 — 실제로 안 쓰이는 것
 const unreach = r.files.filter(f => f.kind === '의뢰서' && f.reasons.some(x => /자동으로 들어가는 업무가 없음/.test(x.why))).map(f => f.name);
 console.log('  새 사건에 자동으로 안 들어가는 의뢰서: ' + unreach.join(', '));
-ok(unreach.includes('의뢰서_불복.md') && unreach.includes('의뢰서_양도상담.md'), '의뢰서_불복(세부유형 템플릿이 모두 있음)·의뢰서_양도상담(상담은 폴더 없음)이 폐기 후보');
-const hasYJ = casF.files.some(f => f.name === '의뢰서_양도자문.md');
-ok(hasYJ ? unreach.includes('의뢰서_양도.md') : !unreach.includes('의뢰서_양도.md'), hasYJ ? '의뢰서_양도자문이 생겨 의뢰서_양도는 어느 업무에도 안 쓰임 → 폐기 후보' : '의뢰서_양도는 양도 자문에 쓰여 폐기 후보 아님');
+ok(unreach.length === 0, '의뢰서는 어느 업무에 저절로 안 들어가도 폐기 후보로 세지 않음(11-12 바뀐 규칙)');
 
 // ---------- 2) 현황판 ----------
 console.log('\n[2] 업무별 보유 현황');
@@ -162,7 +165,7 @@ const sumCases = r.coverage.reduce((s, c) => s + c.사건수, 0);
 ok(sumCases === caseRows.length, `현황판 사건 수 합 ${sumCases} = 사건 폴더 ${caseRows.length}`);
 const yd = r.coverage.find(c => c.업무 === '양도 신고');
 ok(yd && yd.지침.length === bm.files.filter(f => /^양도_/.test(f.name)).length, `양도 신고 관련 지침 ${yd && yd.지침.length}개 = 업무관리자 "양도_" 파일 수`);
-ok(r.coverage.find(c => c.업무 === '사업 신고').빈칸.includes('지침'), '사업 신고: 지침 없음 → 빈칸');
+ok(r.coverage.filter(c => c.세목).every(c => c.빈칸.includes('지침') === (c.지침.length === 0)), '지침이 하나도 없는 업무만 「지침」 빈칸');
 console.log('  다음 작성 대상: ' + r.newNeeded.slice(0, 8).map(n => n.업무 + '(' + n.빈칸.join('/') + ')').join(' · '));
 
 // ---------- 3) 재료 ----------
@@ -172,7 +175,7 @@ console.log(`  완료 사건 재료 ${mat.cases.length}건, 문서 ${mat.cases.r
 const leak = JSON.stringify(mat.cases);
 const leaked = [...new Set(caseNames.filter(n => n && n.length >= 2 && !/^[ㅇ○]+$/.test(n)))].filter(n => leak.includes(n));
 ok(leaked.length === 0, `재료에 고객 이름이 남지 않음(남은 이름 ${leaked.length}개)`);
-ok(!/\d{5,}|\d{1,3}(,\d{3})+/.test(leak), '재료에 금액·긴 숫자가 남지 않음');
+ok(!/\d{5,}|\d{1,3}(,\d{3})+/.test(leak.replace(/"글자수":\d+/g, '')), '재료에 금액·긴 숫자가 남지 않음(글자수 칸은 우리가 센 수라 뺌)');
 console.log(`  반복 유료 질문 중 맞는 지침 없는 것 ${mat.paidGaps.length}건`);
 const fakeRrn = ['800101', '1234567'].join('-'); // 실명 검사(check-names)에 걸리지 않게 이어 붙임
 ok(C(`knhMask_('홍길동 씨 강남구 테헤란로 123-4 아파트 1,230,000,000원 ${fakeRrn}', ['홍길동'])`) === '○○ 씨 강남구 (주소) 아파트 #원 ######-#######', '가리기 규칙(이름·주소·금액·주민번호)');

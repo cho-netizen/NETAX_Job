@@ -120,11 +120,11 @@ function bkcal_rules_(o, Y) {
   // [2026-12-04 기장 파 비영리] 기부금영수증 발급합계표 — 기부금영수증을 발급한 단체만(전자기부금영수증만 발급했으면 안 냄)
   //  고유번호 단체(거주자로 보는 단체) 소득세법 §160의3③ 다음 연도 6월 30일 / 비영리법인·법인으로 보는 단체 법인세법 §112의2③ 종료일이 속하는 달의 말일부터 6개월
   //  공익법인 해마다 의무 — 상증법 §50의3①(결산서류등 공시)·§48⑤·시행령 §41①(출연재산 보고서)·§50①②·시행령 §43⑥(세무확인 결과 보고)·§50③·시행령 §43⑦(감사보고서 제출): 모두 과세기간·사업연도 종료일부터 4개월 이내
-  var npo = !indiv && entity !== '영리법인';
+  var isNpo = !indiv && entity !== '영리법인';
   var fe2 = parseInt(String(o.fiscalEnd || '').replace(/\D/g, ''), 10); if (!(fe2 >= 1 && fe2 <= 12)) fe2 = 12;
   var fy2 = function (yEnd) { return fe2 === 12 || group ? yEnd + '년' + (group ? '' : ' 사업연도') : (yEnd - 1) + '.' + (fe2 + 1) + '~' + yEnd + '.' + fe2 + ' 사업연도'; };
   if (o.kind === '비영리' && indiv) notes.push('갈래가 「비영리」인데 사업자 종류가 개인사업자로 되어 있어 기부금영수증·공익법인 줄을 못 만듦 — 대장에서 고유번호 단체·비영리법인 등으로 고치세요');
-  if (npo && (o.kind === '비영리' || o.publicInterest === '공익법인')) { // 갈래 「비영리」 또는 공익법인 표시가 있는 단체만(기부금을 받는 단체) — 일반 고유번호 단체(관리단·동호회)까지 줄을 만들지 않음
+  if (isNpo && (o.kind === '비영리' || o.publicInterest === '공익법인')) { // 갈래 「비영리」 또는 공익법인 표시가 있는 단체만(기부금을 받는 단체) — 일반 고유번호 단체(관리단·동호회)까지 줄을 만들지 않음
     if (group) add('기부금영수증 발급합계표 제출', (Y - 1) + '년 발급분', Y + '-06-30', '소득세법 §160의3③(다음 연도 6월 30일 — 기부금영수증을 발급한 단체만, 전자기부금영수증만 발급했으면 안 냄)');
     else for (var yE = Y - 1; yE <= Y; yE++) add('기부금영수증 발급합계표 제출', fy2(yE) + ' 발급분', bkcal_eom_(yE, fe2 + 6), '법인세법 §112의2③(사업연도 종료일이 속하는 달의 말일부터 6개월 — 기부금영수증을 발급한 법인만, 전자기부금영수증만 발급했으면 안 냄)');
   }
@@ -271,7 +271,7 @@ function bkcal_clientFolder_(book, o) {
   var root = bkcal_rootFolder_(), want = bkcal_norm_(o.name), it = root.getFolders(), hit = null;
   while (it.hasNext() && want) { var f = it.next(), n = bkcal_norm_(f.getName()); if (n && (n === want || n.indexOf(want) !== -1 || want.indexOf(n) !== -1)) { hit = f; break; } }
   if (!hit) hit = root.createFolder(String(o.name).replace(/[\\/:*?"<>|]/g, '_'));
-  try { withLock_(15000, function () { book.sh.getRange(o._row, BK_KEYS_.indexOf('folderId') + 1).setNumberFormat('@').setValue(hit.getId()); return true; }); } catch (e) {}
+  try { withLockStrict_(15000, function () { book.sh.getRange(o._row, BK_KEYS_.indexOf('folderId') + 1).setNumberFormat('@').setValue(hit.getId()); return true; }); } catch (e) {}
   return hit;
 }
 function bkcal_periodFolderName_(x) { return (String(x.period) + ' ' + String(x.tax).replace(/\(.*?\)|신고·납부|확정신고|예정신고|신고/g, '').trim() + ' 자료').replace(/[\\/:*?"<>|]/g, '_').replace(/\s+/g, ' '); }
@@ -280,7 +280,7 @@ function bkcal_folder_(body) {
   var x = bkcal_rows_(book).filter(function (r) { return r.key === key; })[0]; if (!x) return { ok: false, error: '진행판에 그 줄이 없습니다' };
   var o = bk_rows_(book).filter(function (r) { return r.id === x.bid; })[0]; if (!o) return { ok: false, error: '거래처가 대장에 없습니다' };
   var cf = bkcal_clientFolder_(book, o), pf = getOrCreateSubfolder_(cf, bkcal_periodFolderName_(x));
-  if (x.fid !== pf.getId()) { try { withLock_(15000, function () { var sh = bkcal_tab_(book); x.fid = pf.getId(); var at = x._row; delete x._row; bkcal_put_(sh, at, x); return true; }); } catch (e) {} } // 1분 틱이 이 폴더의 새 서류를 읽게(BookkeepDocs.js)
+  if (x.fid !== pf.getId()) { try { withLockStrict_(15000, function () { var sh = bkcal_tab_(book); x.fid = pf.getId(); var at = x._row; delete x._row; bkcal_put_(sh, at, x); return true; }); } catch (e) {} } // 1분 틱이 이 폴더의 새 서류를 읽게(BookkeepDocs.js)
   return { ok: true, url: pf.getUrl(), folderId: pf.getId(), clientFolderUrl: cf.getUrl(), name: pf.getName() };
 }
 
@@ -308,7 +308,7 @@ function bkcal_eumTargetOf_(book, o) {
 function bkcal_eumMark_(key, name) {
   if (!key) return;
   try {
-    withLock_(15000, function () {
+    withLockStrict_(15000, function () {
       var book = bk_book_(), sh = bkcal_tab_(book), x = bkcal_rows_(book).filter(function (r) { return r.key === key; })[0]; if (!x) return false;
       var line = '이음챗 ' + bk_today_().slice(5) + ' ' + String(name || '').slice(0, 60);
       x.docs = (x.docs ? x.docs + ' / ' : '') + line; x.docs = x.docs.slice(-1000);

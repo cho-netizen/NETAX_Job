@@ -17,7 +17,7 @@ function env(opt) {
       if (f === 'm') return String(minute); if (f === 'yyyyMM') return k.getUTCFullYear() + p(k.getUTCMonth() + 1); if (f === 'H') return '10';
       return p(k.getUTCMonth() + 1) + '-' + p(k.getUTCDate()) + ' ' + p(k.getUTCHours()) + ':' + p(k.getUTCMinutes()); } },
     UrlFetchApp: { fetch: (url) => { calls.push(url); if (reply instanceof Error) throw reply; return { getResponseCode: () => 200, getContentText: () => JSON.stringify(reply) }; } },
-    withLock_: (ms, fn) => fn(), tg_sys_: t => tg.push(t)
+    withLock_: (ms, fn) => fn(), withLockStrict_: (ms, fn) => fn(), tg_sys_: t => tg.push(t)
   };
   vm.createContext(ctx); vm.runInContext(SRC, ctx);
   return { ctx, props, tg, calls, set: r => { reply = r; }, min: m => { minute = m; } };

@@ -1202,7 +1202,6 @@
     var at = ta.value.replace(/\s*\n\s*/g, ' ').trim();
     if (!at){ toast('답을 적어 주세요.'); ta.focus(); return; }
     var key = dashFollowKey_(it);
-    var btn = row.querySelector('.fuAnswerSave');
     // [2026-12-03 체감속도 4차] 답 칸을 바로 접고 「보내는 중」만 남긴다 — 적은 글은 draft에 남아 있어 실패하면 다시 열 때 그대로 나온다
     var wrap = row.querySelector('.fuAnswerWrap');
     if (wrap) wrap.innerHTML = '<span style="font-size:12px; color:var(--sub);">⏳ 답 보내는 중…</span>';

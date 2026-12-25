@@ -54,7 +54,7 @@ function taxGapBuild_(f) {
 function taxGapList_() {
   var folder = taxGapFolder_();
   if (!folder) return { success: false, error: '총괄관리자 폴더가 설정되어 있지 않습니다' };
-  var out = [], it = folder.getFilesByType(MimeType.PLAIN_TEXT);
+  var out = [];
   var all = folder.getFiles();
   while (all.hasNext()) {
     var f = all.next(), name = f.getName();

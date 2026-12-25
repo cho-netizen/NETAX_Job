@@ -470,7 +470,7 @@ function atSplitDone_(c, body) {
     const f = DriveApp.getFileById(orig), p = f.getParents().next(); oname = f.getName(); from = p.getId();
     if (p.getName() === AT_SPLIT_ORIG_DIR_) { from = p.getParents().next().getId(); moved = true; } // 원본이 이미 「_나누기전」이면 옮기지 않고, 조각 자리는 그 윗폴더
     else { const it = p.getFoldersByName(AT_SPLIT_ORIG_DIR_), dst = it.hasNext() ? it.next() : p.createFolder(AT_SPLIT_ORIG_DIR_); f.moveTo(dst); moved = true; }
-  } catch (e) {}
+  } catch (e) { console.error('나누기 원본 옮기기 실패: ' + ((e && e.message) || e)); }
   const sv = caseProcLoad_(c.id) || {};
   if ((sv.fileFp || {})[orig]) parts.forEach(function (x) { try { atMarkOwn_(c, x.id, DriveApp.getFileById(x.id).getLastUpdated().getTime()); } catch (e) {} }); // 넥스가 이미 본 묶음에서 뗀 것 — 다시 깨우지 않음
   caseProcPatch_(c.id, function (s) { if (s.autoSplitQ) delete s.autoSplitQ[orig]; const b = (s.bundleSplits || {})[orig]; if (b) { b.auto = true; if (body.n) b.n = Number(body.n); b.skip = [].concat(body.skip || []); b.heads = [].concat(body.heads || []).map(function (h) { return String(h || '').slice(0, 60); }).slice(0, 200); } });

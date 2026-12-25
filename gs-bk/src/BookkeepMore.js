@@ -261,7 +261,7 @@ function bkx_judge_(body) {
   if (typeof judgeStartupReduction_ !== 'function') return { ok: false, error: '창업 감면 판정 묶음이 이 판에 없습니다' };
   var r = judgeStartupReduction_(facts);
   if (x && body.save) {
-    withLock_(15000, function () {
+    withLockStrict_(15000, function () {
       var sh = bkcal_tab_(book), y = bkcal_rows_(book).filter(function (q) { return q.key === key; })[0]; if (!y) return false;
       var line = '판정 ' + bk_today_().slice(5) + ': ' + (r.표시 || '') + (r.감면율 != null ? ' · 감면율 ' + r.감면율 + '%' : '') + (r.감면세액 != null ? ' · 감면세액 ' + Number(r.감면세액).toLocaleString('ko-KR') + '원' : '');
       y.memo = (line + (y.memo ? ' / ' + y.memo : '')).slice(0, 1000); y.updated = bk_today_(); y.by = '세무사님(판정)';
@@ -284,7 +284,7 @@ function bkx_judgeCharity_(body, book, x, facts) {
   if (typeof judgeCharityAnnualDuty_ !== 'function') return { ok: false, error: '공익법인 의무 판정 묶음이 이 판에 없습니다' };
   var r = judgeCharityAnnualDuty_(facts);
   if (x && body.save) {
-    withLock_(15000, function () {
+    withLockStrict_(15000, function () {
       var sh = bkcal_tab_(book), all = bkcal_rows_(book), today = bk_today_();
       var map = { '공익법인 결산서류등 공시': 0, '공익법인 출연재산 보고서 제출': 1, '공익법인 세무확인 결과 보고': 2, '공익법인 감사보고서 제출': 3 };
       all.filter(function (q) { return q.bid === x.bid && q.period === x.period && map[q.tax] != null; }).forEach(function (q) {

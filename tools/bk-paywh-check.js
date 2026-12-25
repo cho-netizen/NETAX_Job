@@ -16,7 +16,7 @@ const folder = { getFilesByName: (n) => { const f = files[n] || (/원천세계�
 const ctx = { console, Utilities: { getUuid: () => 'x' }, DriveApp: { getFolderById: () => folder }, MimeType: { PLAIN_TEXT: 't' }, SpreadsheetApp: {}, UrlFetchApp: {}, ScriptApp: {},
   bk_str_: (v, n) => String(v == null ? '' : v).slice(0, n), bk_book_: () => ({}), bkcal_tab_: () => ({}), bk_today_: () => '2026-12-09',
   bkcal_rows_: () => rows.map((r, i) => Object.assign({ _row: i + 2 }, r)), bkcal_put_: (sh, at, y) => { put.push(y); Object.assign(rows[at - 2], y); },
-  bkvat_fileName_: (x, o) => o.세목 + '계산_' + x.period + '.json', withLock_: (ms, fn) => fn() };
+  bkvat_fileName_: (x, o) => o.세목 + '계산_' + x.period + '.json', withLock_: (ms, fn) => fn(), withLockStrict_: (ms, fn) => fn() };
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(path.join(__dirname, '../gs-backend/BookkeepPay.js'), 'utf8'), ctx);
 

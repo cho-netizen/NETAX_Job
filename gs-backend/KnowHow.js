@@ -685,7 +685,7 @@ function knhDecide_(body) {
     } else result = decision === 'reject' ? '반려했습니다 — 사유는 다음 주 루틴이 읽습니다.' : '유지하기로 했습니다 — 사유는 다음 주 루틴이 읽습니다.';
     if (decision === 'adopt' || decision === 'retire') knhIdxTouch_(folder); // [2026.10.21] 그 폴더 목록 색인도 바로 맞춘다
     // 처리한 제안 파일은 _제안함/_처리됨으로(지우지 않음)
-    if (p.fileId) { try { var pf = DriveApp.getFileById(p.fileId); pf.moveTo(knhSub_(knhSub_(folder, KNH_INBOX_, true), KNH_DONE_, true)); } catch (e) { } }
+    if (p.fileId) { try { var pf = DriveApp.getFileById(p.fileId); pf.moveTo(knhSub_(knhSub_(folder, KNH_INBOX_, true), KNH_DONE_, true)); } catch (e) { console.error('노하우 파일 옮기기 실패: ' + ((e && e.message) || e)); } }
     var at = knhNow_();
     var led = knhLedger_(), found = false;
     led.items.forEach(function (x) { if (x.id === p.id) { x.상태 = { adopt: '채택', reject: '반려', retire: '폐기', keep: '유지' }[decision]; x.결정일 = at; x.사유 = reason; found = true; } });

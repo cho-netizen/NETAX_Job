@@ -63,6 +63,10 @@ function bvKibon_(p) {
   return out;
 }
 
+// 신고서 칸 하나 적기(금액·세액은 원 미만 버림) — 일반·간이가 같이 쓴다
+function bvPutter_(c) {
+  return function (k, amt, tax, extra) { var o = { 금액: amt == null ? null : bvFloor_(amt), 세액: tax == null ? null : bvFloor_(tax) }; if (extra) for (var x in extra) o[x] = extra[x]; c[k] = o; return o; };
+}
 // ---------- 일반과세자 ----------
 // i: {
 //   기간: { 구분:'예정'|'확정'|'기한후'|'조기환급'|'수정', 연:2026, 기:1|2, 법정신고기한:'2026-07-25', 신고일:'' },
@@ -82,7 +86,7 @@ function bvKibon_(p) {
 function bizVatGeneral(i) {
   i = i || {}; var P = i.기간 || {}, B = i.사업자 || {}, S = i.매출 || {}, Q = i.매입 || {}, G = i.경감 || {}, K = i.기납부 || {}, A = i.가산세 || {};
   var c = {}, notes = [], warn = [];
-  function put(k, amt, tax, extra) { var o = { 금액: amt == null ? null : bvFloor_(amt), 세액: tax == null ? null : bvFloor_(tax) }; if (extra) for (var x in extra) o[x] = extra[x]; c[k] = o; return o; }
+  var put = bvPutter_(c);
   var n = bvNum_;
   // 매출 (1)~(9)
   var s1 = n(S.과세세금계산서), s2 = n(S.매입자발행), s3 = n(S.카드현금영수증), s4 = n(S.과세기타), s5 = n(S.영세세금계산서), s6 = n(S.영세기타);
@@ -235,7 +239,7 @@ var BV_SIMPLE_RATES_ = { // 2021.7.1. 이후 — 시행령 §111②, 별지 제4
 function bizVatSimple(i) {
   i = i || {}; var P = i.기간 || {}, D = i.공제 || {}, K = i.기납부 || {}, A = i.가산세 || {};
   var n = bvNum_, c = {}, notes = [], warn = [];
-  function put(k, amt, tax, extra) { var o = { 금액: amt == null ? null : bvFloor_(amt), 세액: tax == null ? null : bvFloor_(tax) }; if (extra) for (var x in extra) o[x] = extra[x]; c[k] = o; return o; }
+  var put = bvPutter_(c);
   var sumSales = 0, tax13 = 0;
   ['(5)', '(6)', '(7)', '(8)', '(9)'].forEach(function (k) { put(k, 0, 0); });
   (i.업종 || []).forEach(function (u) {

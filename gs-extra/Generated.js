@@ -534,7 +534,6 @@ function handleGetLatestTemplateReview(body) {
   const chiefFolder = getChiefManagerFolder_();
   if (!chiefFolder) return { date: null, content: statsMd || '총괄관리자 폴더가 설정되어 있지 않습니다.' };
   const folder = getOrCreateSubfolder_(chiefFolder, '_템플릿점검');
-  const todayStr = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
   for (let back = 0; back < 35; back++) {
     const d = new Date(Date.now() - back * 86400000);
     const dateStr = Utilities.formatDate(d, 'Asia/Seoul', 'yyyy-MM-dd');

@@ -143,7 +143,7 @@ var BGQ_HANDLERS_ = {
       try {
         if (!String(c.기준일 || '').trim() && typeof ledgerLoad_ === 'function') {
           const r0 = (ledgerLoad_(c.id, true).rows || {})['기준일'];
-          if (r0 && r0.state === '추정' && /^\d{4}-\d{2}-\d{2}$/.test(String(r0.v || ''))) { const wb = WORK_WRITE_BY_; WORK_WRITE_BY_ = 'GAS'; try { work_updateCase({ id: c.id, 기준일: String(r0.v) }); } finally { WORK_WRITE_BY_ = wb; } }
+          if (r0 && r0.state === '추정' && /^\d{4}-\d{2}-\d{2}$/.test(String(r0.v || ''))) { const wb = WORK_WRITE_BY_; WORK_WRITE_BY_ = 'GAS'; try { work_updateCaseMust_({ id: c.id, 기준일: String(r0.v) }); } finally { WORK_WRITE_BY_ = wb; } }
         }
       } catch (e) { console.error('메모 기준일을 사건에 넣지 못함 ' + c.id + ': ' + (e && e.message || e)); }
     }

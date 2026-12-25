@@ -171,7 +171,7 @@ function lazyCheckRun_(body) {
   try { var line = commSeamList_().filter(function (s) { return /^쓸 때 받아오는 코드 묶음/.test(s.길); })[0]; out.이음매줄 = line ? (line.fn() || '정상') : '줄 없음'; } catch (e) { out.이음매줄 = '오류: ' + String(e && e.message || e).slice(0, 200); }
   if (body && body.seams) {
     var times = [], list = commSeamList_();
-    for (var i = 0; i < list.length && Date.now() - t0 < 300000; i++) { var a = Date.now(), m = ''; try { m = list[i].fn(); } catch (e) { m = '오류'; } times.push({ 길: String(list[i].길).slice(0, 60), 초: (Date.now() - a) / 1000 }); }
+    for (var i = 0; i < list.length && Date.now() - t0 < 300000; i++) { var a = Date.now(); try { list[i].fn(); } catch (e) { } times.push({ 길: String(list[i].길).slice(0, 60), 초: (Date.now() - a) / 1000 }); }
     out.이음매수 = list.length; out.잰수 = times.length; out.느린줄 = times.sort(function (x, y) { return y.초 - x.초; }).slice(0, 12);
   }
   // 배포 직후 점검 이음매 이어 보기(Code.js deploySeamCont_)가 어디까지 왔나·예약 실행이 걸려 있나

@@ -82,13 +82,13 @@ function nxJob_save_(job) {
 }
 function nxJob_openList_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty(NXJOB_OPEN_PROP_) || '[]'); } catch (e) { return []; } }
 function nxJob_openSet_(id, on) {
-  withLock_(8000, function () {
+  try { withLockStrict_(15000, function () {
     const p = PropertiesService.getScriptProperties();
     let a = []; try { a = JSON.parse(p.getProperty(NXJOB_OPEN_PROP_) || '[]'); } catch (e) { a = []; }
     a = a.filter(function (x) { return x !== id; });
     if (on) a.push(id);
     p.setProperty(NXJOB_OPEN_PROP_, JSON.stringify(a.slice(-40)));
-  });
+  }); } catch (e) {} // 여기서 멈추면 답 전달까지 막힌다 — 실패 기록은 withLockStrict_가 남긴다
 }
 
 // 맡기기 — 같은 번호로 다시 오면(통신이 끊겨 화면이 다시 보냄) 새로 만들지 않고 이어 돌린다
@@ -466,7 +466,7 @@ function nxJob_tick_(budgetMs) {
     if (!job.appended && job.endedMs && Date.now() - job.endedMs > NXJOB_APPEND_AFTER_MS_) {
       try {
         nxJob_appendToConv_(job); // 대화 저장이 안에서 잠근다(잠금을 겹쳐 쥐지 않음)
-        withLock_(10000, function () { const j2 = nxJob_load_(id); if (j2) { j2.appended = true; nxJob_save_(j2); } });
+        try { withLockStrict_(10000, function () { const j2 = nxJob_load_(id); if (j2) { j2.appended = true; nxJob_save_(j2); } }); } catch (eL) {} // 대화에는 이미 넣었다 — 표시만 못 남긴 것(기록은 withLockStrict_)
         if (typeof tg_jobUnseen_ === 'function') { try { tg_jobUnseen_(job); } catch (eTg) {} } // [2026-11-29] 화면이 못 받아 간 넥스 일 — 봇으로 「끝났습니다」(봇이 맡긴 일은 이미 답함)
         nxJob_openSet_(id, false);
       } catch (e) { console.error('넥스 일감 대화 넣기 실패: ' + e.message); }

@@ -229,7 +229,6 @@
         // [2026.10.29] 사건 장부의 바탕 — ① 폴더 파일에서 모은 사실 ② 서류끼리 맞대기 ③ 계산기 칸으로 간 길 ④ 칸 장부(값·질문). 세무사님 원문(10-29):
         //  "사건장부를 대체 얼마나 잘 만들고 얼마나 잘 업데이트하고 장부내 정보를 얼마나 입체적으로 비교검토매치시켜서 유용한 정보로 확보하여 gas의 적재적소에 뿌려서 원하는 정보를 확보하고 사건을 처리해 나가는지 내가 확인할 수가 없다"
         var kb = r.바탕 || null, ks = (kb && kb.sum) || {}, kp = (kb && kb.prev) || null;
-        var dl = function(k){ if (!kp) return ''; var a = kp[k] || 0, b = ks[k] || 0; return a === b ? '' : ' <span style="color:var(--sub);">(전 ' + esc(a) + ')</span>'; };
         var nSt = function(prefix, re){ var n = 0; Object.keys(ks).forEach(function(k){ if (k.indexOf(prefix) === 0 && re.test(k.slice(prefix.length))) n += ks[k] || 0; }); return n; };
         var th = function(cols){ return '<tr>' + cols.map(function(c0){ return '<th style="text-align:left;padding:2px 8px; white-space:nowrap;">' + esc(c0) + '</th>'; }).join('') + '</tr>'; };
         var tbl = function(head, body0){ return '<div style="overflow-x:auto;"><table style="border-collapse:collapse; font-size:12px; white-space:nowrap; margin-top:3px;">' + th(head) + body0 + '</table></div>'; };

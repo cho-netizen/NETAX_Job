@@ -286,7 +286,7 @@ function ledgerObjText_(o) {
 }
 // ── 쓰기 — 장부에 값을 적는 유일한 길 ──
 // input: { path, value, kind(세무사님|넥스|서류|규칙|추정|계산), by(기록 주체 — 생략하면 kind), file, page, quote(원문 한 줄), why, sure(확실|애매|모름), cands:[{v,src}], label, estimate(true면 추정) }
-// [2026-11-11] 장부가 모르는 칸 이름 — 운영 넥스 시험(박영수 상속)에서 넥스가 장례비를 계산기 쪽 이름(funeralCostAmount)으로 적었는데
+// [2026-11-11] 장부가 모르는 칸 이름 — 운영 넥스 시험(한 상속 사건)에서 넥스가 장례비를 계산기 쪽 이름(funeralCostAmount)으로 적었는데
 //  장부가 그대로 받아 두기만 해 계산에 안 들어감(장례비 빠져 상속세 1,455,000원 더). 넥스·세무사님·추정 값은 ① 아는 다른 이름이면 맞는 장부 칸으로 옮겨 적고
 //  ② 장부에 칸이 없는 계산기 이름이면 거절하며 맞는 칸을 알려 준다. GAS(서류·규칙) 쓰기는 코드가 정한 칸이라 그대로.
 var LEDGER_PATH_ALIAS_ = {
@@ -725,7 +725,7 @@ function ledgerInhInput_(c, L, ovr) { // [2026-12-24 셀프개선 S-0189] ovr = 
     funeralCostAmount: dg(row('i.funeralAmount')), funeralNicheCostAmount: dg(row('i.nicheAmount')), isDecedentResident: true };
   { const d0 = String(row('기준일') || c.기준일 || '').slice(0, 10); if (/^\d{4}-\d{2}-\d{2}$/.test(d0)) input.dateOfDeath = d0; } // [2026-11-27 목적점검 3차] 상속개시일을 계산기에 — 증여(giftDate)와 달리 빠져, 옛 상속도 지금 기준 공제·율로 계산되고 배우자상속재산분할기한이 늘 비었다
   if (pgH + pgO) { input.priorGiftedAmountIncludedInEstate = pgH + pgO; if (pgH) input.giftToHeirsWithin10Years = pgH; if (pgO) input.nonHeirPriorGiftAmountTotal = pgO; }
-  // [2026-11-10 공동상속 잇기] 상속인 줄(i.heir#.*)이 있으면 배우자 유무·자녀 수·배우자가 실제 받는 금액을 그 줄에서 — 운영 넥스 시험(박영수 상속)에서
+  // [2026-11-10 공동상속 잇기] 상속인 줄(i.heir#.*)이 있으면 배우자 유무·자녀 수·배우자가 실제 받는 금액을 그 줄에서 — 운영 넥스 시험(한 상속 사건)에서
   //  상속인 줄을 적었는데도 배우자공제가 빠진 숫자가 나옴. 장부 칸(i.isSpouse·i.childCount)에 값이 있으면 그것이 먼저.
   //  배우자 법정상속분은 상속인이 배우자와 자녀뿐일 때만 1.5 : 1(민법 §1009②)로 셈. 실제 받는 금액을 쓰면 분할된 것으로 보고, 분할 신고 기한 안인지는 물어볼 것으로 남김(상증법 §19②).
   const hs = ledgerHeirs_(L);
@@ -1189,7 +1189,6 @@ function ledgerQGroup_(path) {
   if (/^q:(nex|ov|ai)/.test(p)) return '사건 파악';
   return '그 밖';
 }
-var LEDGER_GROUP_ORDER_ = ['서류', '서류 대조', '사건 파악', '양도인', '양도계약', '자산', '취득', '안분', '특례·비용', '증여', '상속', '자문 쟁점', '그 밖'];
 function ledgerQTurnOf_(r, nexOff) { // 저장된 차례가 없으면(옛 줄) 세운 주체로: GAS·규칙·서류 → 넥스 차례, 그 밖(넥스·세무사님) → 세무사님 차례
   let t = r && r.turn ? String(r.turn) : (r && r.src && /^(GAS|규칙|서류)$/.test(String(r.src.who || '')) ? '넥스' : (r && r.src && r.src.kind === '질문' && !r.src.who ? '넥스' : '세무사님'));
   // [2026-12-03 넥스작업의 GAS화 B1] 예전에 「넥스 차례」로 세운 GAS 물음도 같은 표로 다시 본다 — 넥스가 다시 읽어 풀 수 없는 물음이면 세무사님 차례(옛 줄도 바로)
@@ -1980,7 +1979,7 @@ function ledgerKbOfferInner_(L, kbFacts) {
   return added;
 }
 // [2026.10.29 장부 하나로] 바탕(kb)은 칸 장부 파일 안 L.kb — 따로 두던 짝 파일(<사건ID>.바탕.json)은 처음 쓸 때 한 번 옮겨 오고 더는 쓰지 않는다.
-//  ledgerKbLoad_·ledgerKbStore_는 이름만 남긴 입구(직결 서비스·t6MergeLedger_가 부름) — 둘 다 칸 장부(ledgerLoad_·ledgerMutate_)를 거친다. 정답지 점검기 모래상자는 칸 장부만 바꿔 끼우면 바탕도 같이 메모리로 간다
+//  ledgerKbLoad_는 이름만 남긴 입구 — 칸 장부(ledgerLoad_·ledgerMutate_)를 거친다. 정답지 점검기 모래상자는 칸 장부만 바꿔 끼우면 바탕도 같이 메모리로 간다
 function ledgerKbOldFile_(caseId) {
   try { const it = ledgerFolder_().getFilesByName(String(caseId).replace(/[^\w-]/g, '_') + '.바탕.json'); return it.hasNext() ? it.next() : null; } catch (e) { return null; }
 }
@@ -1997,7 +1996,6 @@ function ledgerKbLoad_(caseId) {
   // 아직 옮기지 않은 장부 — 읽기만(옮기기는 다음 쓰기 때 잠금 안에서)
   try { const f = ledgerKbOldFile_(caseId); return f ? (JSON.parse(f.getBlob().getDataAsString('UTF-8') || '{}') || {}) : {}; } catch (e) { return {}; }
 }
-function ledgerKbStore_(caseId, kb) { ledgerMutate_(caseId, function (L) { L.kb = kb || {}; }); return true; }
 // 사실 번호 — 같은 서류·같은 자리·같은 종류·같은 값이면 다시 모아도 같은 번호(칸이 가리키는 번호가 다시 모을 때마다 바뀌지 않게)
 function ledgerKbFactId_(x) {
   const s = [x.f, x.w, x.k, x.v].join('|');
@@ -2336,7 +2334,6 @@ function ledgerKbView_(caseId, c) {
 // 줄 모양·값 주인 우열은 칸 장부와 같다(사건개요·처리방향은 ledgerSetInner_를 그 층에 그대로 씀). 작업관리 시트의 사건개요·증빙목록·처리방향·세목·업무유형·납세자 칸은
 //   이 층의 거울 — 시트에 쓰는 입구(work_updateCase) 하나에서 장부에도 적는다(ledgerFromCaseWrite_). 누가 썼는지는 바깥 입구 두 곳(세무사님 화면·넥스 카드)만 정하고 나머지는 GAS
 // ============================================================
-var LEDGER_FLOW_LAYERS_ = { ov: '사건개요', ev: '확보할 증빙', dir: '처리방향' };
 var LEDGER_OV_SHEET_KEYS_ = ['세목', '업무유형', '납세자']; // 작업관리 사건 줄의 칸(사건개요 JSON 밖) — 사건개요 층에 함께
 // 층에 줄 쓰기 — 칸 장부와 같은 함수(우열·이력·기록)를 층 묶음에 적용한다
 function ledgerLayerSetInner_(L, layer, input) {

@@ -51,6 +51,11 @@ google.script.run 대신 doPost의 `__manage` 입구(Code.js `manageApp_dispatch
 listFolder/createFolder/uploadFile/moveItem/work_get_cases로 기본폴더 아래 `_휴대폰받은파일`에 올린 뒤
 사건 폴더로 옮긴다. **서버(Code.js) 변경 없음** — 이 폴더만 고쳤으면 clasp 절차는 필요 없고 git push만 하면 된다.
 
+## [2026.12.25] 구조 점검 — `node tools/structure-check.js` (약 15초, 올리기 전 점검이 저절로 돌림)
+정의 없는 이름·같은 서버 안 같은 이름 둘·겹친 칸 이름·저장 실패를 버리는 줄·세액 계산 두 벌이면 올리지 못한다. 저장은 결과를 보지
+않을 거면 `withLock_` 대신 `withLockStrict_`, `work_updateCase` 대신 `work_updateCaseMust_`(실패하면 예외)를 쓴다.
+안 불리는 함수는 걷거나, 남길 까닭을 `tools/structure-allow.json`에 적는다. 점검기를 고치면 `node tools/structure-check-test.js`.
+
 ## GS(Apps Script) 코드 수정 시 반드시 지킬 절차
 `gs-backend` 폴더 안의 `.js`/`.html`/`appsscript.json` 파일을 수정했다면, 코드 수정만으로는
 실제 서비스에 반영되지 않는다. 아래 순서를 매번 빠짐없이 실행한다 (사용자에게 각 단계를 할지

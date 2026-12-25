@@ -3,7 +3,7 @@
 //  엔진 = gs-backend/manage/taxcalc-engine.html(화면·AI 도구·사건처리가 모두 쓰는 계산). 서버·드라이브 호출 없음, 토큰 0.
 //  사용:
 //    node tools/engine-regress.js                       기본 경우(tools/engine-regress-cases.json — 합성, 고객 정보 없음)
-//    node tools/engine-regress.js --base <git ref>      기준 판을 main 말고 다른 가지·커밋으로
+//    node tools/engine-regress.js --base <git ref>      기준 판을 origin/main 말고 다른 가지·커밋으로
 //    node tools/engine-regress.js --no-history          지금 판에서 양도일별 세율·장특공·고가주택 연혁(조견표, 기본 켬)을 끄고 비교
 //    node tools/engine-regress.js --cases <파일.json>   경우를 더함(정답지 사건 입력은 저장소 밖 파일로만 — 이 저장소는 공개 서빙됨)
 //    node tools/regress-answer-audit.js [사례파일…]    고정 정답 독립 검산(엔진 안 씀 — 조견표 reftables로 그 날짜 세율·장특공·공제율을 셈, 기본 special·history). 회귀 전에 함께 돌려 "다름 0건" 확인
@@ -17,7 +17,7 @@ const ROOT = path.join(__dirname, '..');
 const ENGINE = 'gs-backend/manage/taxcalc-engine.html';
 const argv = process.argv.slice(2);
 const opt = (k) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : null; };
-const baseRef = opt('--base') || 'main';
+const baseRef = opt('--base') || (() => { try { cp.execSync('git rev-parse --verify -q origin/main', { cwd: path.join(__dirname, '..') }); return 'origin/main'; } catch (e) { return 'main'; } })();
 const caseFiles = [path.join(__dirname, 'engine-regress-cases.json')];
 argv.forEach((a, i) => { if (a === '--cases') caseFiles.push(argv[i + 1]); });
 

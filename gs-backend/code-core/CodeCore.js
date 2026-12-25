@@ -844,9 +844,9 @@ function ai_convUnify(body) {
   const saved = ai_convSave({ conversation: Object.assign({}, tgt, { messages: msgs, sourceFileId: '', sourceFileIds: ids, baseUpdatedAt: '' }, fix) });
   if (saved.error) return saved;
   try { const old = ai_convFolder_(), arc = my_getOrCreateSubfolder_(old, '_이전판');
-    mine.forEach(function (e) { if (e.id === saved.id) return; try { DriveApp.getFileById(e.fileId).moveTo(arc); const z = old.getFilesByName(e.id + '_지난말.json'); if (z.hasNext()) z.next().moveTo(arc); } catch (x) {} });
+    mine.forEach(function (e) { if (e.id === saved.id) return; try { DriveApp.getFileById(e.fileId).moveTo(arc); const z = old.getFilesByName(e.id + '_지난말.json'); if (z.hasNext()) z.next().moveTo(arc); } catch (x) { console.error('넥스 대화 이전판 보관 실패: ' + ((x && x.message) || x)); } });
     const gone = {}; mine.forEach(function (e) { if (e.id !== saved.id) gone[e.id] = 1; });
-    withLock_(10000, function () { const i2 = ai_convReadIndex_(old); ai_convWriteIndex_(old, i2, i2.list.filter(function (e) { return !gone[e.id]; })); });
+    withLockStrict_(10000, function () { const i2 = ai_convReadIndex_(old); ai_convWriteIndex_(old, i2, i2.list.filter(function (e) { return !gone[e.id]; })); });
   } catch (e) {}
   return { success: true, id: saved.id, merged: mine.length + works.length };
 }
@@ -1621,14 +1621,14 @@ const JOB_AI_TOOLS_ = [
         title: { type: 'string', description: 'advice일 때 한 줄 제목' },
         text: { type: 'string', description: 'advice일 때 설명(2,000자까지)' },
         calc: { type: 'array', items: { type: 'string' }, description: 'advice일 때 잇는 계산 저장본 id(tc_…)' },
-        facts: { type: 'array', items: { type: 'object', properties: { q: { type: 'string' }, v: { type: 'string' }, src: { type: 'string' }, st: { type: 'string', enum: ['앎', '잠정', '모름'] }, alt: { type: 'string' } } }, description: 'advice 쟁점일 때 쟁점별 확인할 사실 — q 결론을 가르는 사실, v 지금 아는 것(모르면 비움), src 어느 서류·말씀, alt 달라지면 결론이 어떻게 되나. 세무사님이 적으신 답은 남는다' },
+        facts: { description: 'judge일 때는 1세대1주택 밖 묶음의 사실을 담은 객체 {칸: 값}. advice 쟁점일 때는 배열 [{q, v, src, st: 앎|잠정|모름, alt}] — 쟁점별 확인할 사실 — q 결론을 가르는 사실, v 지금 아는 것(모르면 비움), src 어느 서류·말씀, alt 달라지면 결론이 어떻게 되나. 세무사님이 적으신 답은 남는다' },
         refs: { type: 'array', items: { type: 'string' }, description: 'advice일 때 근거(조문·판례·예규·절세 아이템·지침 이름)' },
         links: { type: 'array', items: { type: 'string' }, description: 'advice일 때 이어진 자문 항목 id' },
         status: { type: 'string', description: 'advice일 때 잠정·확정·보류·버림(보고서는 초안·최종 / 문의는 답 안 함·자료 기다림·답함·보류 — 자료 기다림 = 결론을 가르는 사실이 없어 질문·받을 서류·가정 계산까지 한 문의)' },
         id: { type: 'string', description: 'advice일 때 고칠·지울 항목 id, cite일 때 계산 저장본 id' },
         remove: { type: 'boolean', description: 'advice일 때 true면 그 항목을 지움' },
         do: { type: 'string', enum: ['set', 'ask', 'decide', 'undo', 'calc', 'taxes', 'lookup', 'estimate', 'compare', 'import', 'hyp', 'facts', 'brief', 'advice', 'advice_view', 'cite', 'check_refs', 'objects', 'object', 'object_drop', 'object_sell', 'asset_drop', 'judge', 'family', 'person', 'transfer', 'family_drop', 'corp', 'share', 'holdings', 'chain', 'plan'], description: '[2026.11.04 큰일 ⑦] 법인·지분 — do=corp{f:{이름,사업자번호,상장(예|아니오),발행주식,업종,메모},id}: 고객(가족) 지도에 법인 줄. do=share{f:{사람,법인,비율(%),주식수,기준일,명의만,실질소유자,근거},id}: 그 기준일 현재 누가 몇 % — 주식 증여·양도 이전(물건종류 주식·법인·지분% 칸)이 있으면 그날부터 지분이 바뀜. do=holdings{법인,기준일}: 그날 주주 표. 제2차 납세의무·법인거래 판정(judge)과 특정법인·일감 계산(caseId·corpName·baseDate)은 칸이 비면 이 지분을 먼저 읽는다(칸에 넣은 값이 우선). ' + '[2026.11.01 복잡사건] 고객(가족) 지도 — 한 고객(가족)의 사람·지난 이전(증여·상속·양도·빌림 건별)·계획을 사건과 따로 한 곳에 둔다(같은 고객 사건이 함께 씀). do=family: 지도 보기(사람·이전·시간줄(때 지난/앞으로 기한: 10년 합산·이월과세·무신고 15년)·빈칸·계획·같은 고객 사건). do=person{f:{이름,관계(본인 기준),생년월일,사망일,배우자,거주자,메모},id}: 사람 적기·고치기. do=transfer{f:{종류(증여|부담부증여|양도|상속|빌림|갚음|매매|재산분할|그밖),날짜,주는,받는,관계(받는 사람 기준 주는 사람: 배우자|직계존속|직계비속|기타친족|기타),물건,물건종류,금액,평가,채무인수,과세가액,과세표준,산출세액,납부세액,공제사용,신고(예|아니오),합산배제,상속분,주는이취득가액,주는이취득일,주는이필요경비,시가,증여재산가액,특수관계,반환일(증여를 돌려준 날 — 신고기한 안이면 처음부터 없던 것, 금전 제외, 상증법 §4④),결정일(반환 전 세무서 결정일),사건id,근거,메모},id}: 지난 이전 한 건 적기 — 날짜가 그 건의 「그때 법」 기준일. 장부 증여·상속 계산은 사전증여 칸이 비면 여기 지난 증여를 10년(상속은 상속인 10년·그 밖 5년) 합산해 넣는다. do=family_drop{kind(사람|이전|계획),id}. do=chain{from(이전 id),sale{transferPrice,transferDate,...},name,why}: 지난 증여·상속 → 이번 양도 잇기 계산(배우자·직계 증여는 이월과세 §97의2, 그 밖 특수관계는 우회양도 §101②, 상속은 상속 평가액이 취득가액 시행령 §163⑨, 가족에게 싸게 산 매매는 낸 값+과세받은 증여재산가액(시가·증여재산가액 칸) 시행령 §163⑩1호, 이혼 재산분할은 전 배우자 당초 취득일·취득가액(주는이취득일·주는이취득가액 칸)) — 경우(안)로 사건에 저장. do=plan{plan:{피상속인,배우자,지금,증가율(%),재산{이름:값},상속인수{자녀수},배우자비율,이전계획[{해,주는,받는,금액,관계}],사망후년[5,10,15],배우자사망후년},save}: 미래 이전 계획 × 사망 시점 × 재산 증가율 → 해마다 증여세·1차(·2차) 상속세 합계를 계획 없이와 견줌(법이 바뀌는 것은 가정으로만). judge group: 1세대1주택·8년자경·동거주택·가업상속·법인전환(1세대1주택 밖은 facts). [2026.11.01 물건 장부] objects: 물건 목록 보기(이 세대가 가진 물건 전부, 한 줄 = 물건 하나 — 세목과 상관없음). object: 물건 줄 더하기·고치기 — id(없으면 새 줄), f{소유자·지분·종류·쓰임(주거|업무|모름)·소재지·동·호·취득일·취득원인·면적·주택수(든다|안 든다|모름)·주택수근거·쓸곳(양도|증여|상속|보유)·메모}, file·quote·why(근거). 세무사님이 적은 칸은 바뀌지 않음. object_drop: id. object_sell: id — 그 물건을 양도 계산 자산 칸(a0…)으로 보냄(정해지지 않은 값은 추정으로). ' + '[2026.10.29] lookup: 공부 조회 — 있는 조회 도구(토지대장·토지이용계획·토지이음·건축물대장·공시가격·조정대상지역·매매사례)를 필지 하나(loc) 또는 장부·처리개요·의뢰서 가설의 모든 필지에, what으로 고른 것만(비우면 매매사례 뺀 전부). 결과는 장부 공부 사실·확보자료 PDF, 서류 없이 의뢰 메모만 있어도 된다. estimate: 의뢰서 등 가설의 거래 날짜·금액·물건을 계산 칸에 추정으로(values[{path,value,why}]를 주면 그 가정값을 추정으로 — 정해진 칸은 안 바꿈). calc: 장부(정함+추정)로 시험 계산 — 언제든, name(경우 이름)·over[{path,value}](이번 계산에만 쓰는 가정, 장부 값은 그대로)를 붙이면 경우(안)으로 저장. compare: 같은 사실로 세목 비교 — 양도 사건은 장부로 양도세, gift{relation 필수, giftAmount 없으면 장부 양도가액}, inheritance{calculate_inheritance_tax 입력}를 각각 계산해 나란히' },
-        group: { type: 'string', description: 'judge 묶음(1세대1주택·문화유산징수유예·신탁상속·8년자경·농지대토·양도여부·계약해제·한정승인·특별연고자·제2차납세의무·부동산명의신탁·차명계좌·세금대납·세무조사절차·생활비교육비·증여시기·상속평가·토지건물구분·상속채무·다가구·공동상속·부동산매매업·대토보상·보상금구분·양도시기·부수토지·주택여부·필요경비·중과판정·세대판정·의제취득·정비청산·확정신고·미등기·환산가산세·부담부증여·비거주자양도·법인거래·영농상속·개발제한구역·나눠팔기·장기임대특례·제척기간·부정행위·환급가산금·납부유예·납세의무승계·부동산권리·경매·농어촌주택·대체주택·경영회생·재해손실·축사용지·신축주택감면·장기일반감면·배우자양도추정·농업법인출자·중소기업통합·공장이전·농지교환·비상장평가·주식교환·자경산지·법인아닌단체·신탁수익권·재상속·기타자산·불복기한·상속인·거주자·동거주택·가업상속·법인전환·국외증여·공익법인사후관리·공익신탁·납부기한연장·후발적경정청구·추계·금융재산공제·징수권소멸시효·사업양수인·법인제2차납세의무·국세우선·연대납세의무·양도담보물적납세·미분양주택특례·상속외국납부·주식취득분·증여일·가업승계증여·상속추정재산·보험금과세·대여금채권·사망퇴직금·교차증여·자기주식·합병의제배당·공동명의·임대담보평가·인적공제·청산인제2차납세의무·무상주·대물변제·시효취득·가족차용·국외재산평가·서화골동품·무체재산권·증액경정·연부연납·강제징수·주식매수청구·주식매수선택권·우리사주·전환사채·공동사업출자·송달·신고기한특례·납세의무성립·신뢰보호·납세지·고액상속사후조사·가업상속자산양도·국외전출·초과배당·장애인신탁)' }, facts: { type: 'object', description: 'judge 1세대1주택 밖 묶음의 사실' }, from: { type: 'string', description: 'chain: 가족 지도 이전 id' }, sale: { type: 'object', description: 'chain: 이번 양도 칸(transferPrice·transferDate…)' }, plan: { type: 'object', description: 'plan: 미래 이전 계획' }, save: { type: 'boolean', description: 'plan: 가족 지도에 저장' },
+        group: { type: 'string', description: 'judge 묶음(1세대1주택·문화유산징수유예·신탁상속·8년자경·농지대토·양도여부·계약해제·한정승인·특별연고자·제2차납세의무·부동산명의신탁·차명계좌·세금대납·세무조사절차·생활비교육비·증여시기·상속평가·토지건물구분·상속채무·다가구·공동상속·부동산매매업·대토보상·보상금구분·양도시기·부수토지·주택여부·필요경비·중과판정·세대판정·의제취득·정비청산·확정신고·미등기·환산가산세·부담부증여·비거주자양도·법인거래·영농상속·개발제한구역·나눠팔기·장기임대특례·제척기간·부정행위·환급가산금·납부유예·납세의무승계·부동산권리·경매·농어촌주택·대체주택·경영회생·재해손실·축사용지·신축주택감면·장기일반감면·배우자양도추정·농업법인출자·중소기업통합·공장이전·농지교환·비상장평가·주식교환·자경산지·법인아닌단체·신탁수익권·재상속·기타자산·불복기한·상속인·거주자·동거주택·가업상속·법인전환·국외증여·공익법인사후관리·공익신탁·납부기한연장·후발적경정청구·추계·금융재산공제·징수권소멸시효·사업양수인·법인제2차납세의무·국세우선·연대납세의무·양도담보물적납세·미분양주택특례·상속외국납부·주식취득분·증여일·가업승계증여·상속추정재산·보험금과세·대여금채권·사망퇴직금·교차증여·자기주식·합병의제배당·공동명의·임대담보평가·인적공제·청산인제2차납세의무·무상주·대물변제·시효취득·가족차용·국외재산평가·서화골동품·무체재산권·증액경정·연부연납·강제징수·주식매수청구·주식매수선택권·우리사주·전환사채·공동사업출자·송달·신고기한특례·납세의무성립·신뢰보호·납세지·고액상속사후조사·가업상속자산양도·국외전출·초과배당·장애인신탁)' }, sale: { type: 'object', description: 'chain: 이번 양도 칸(transferPrice·transferDate…)' }, plan: { type: 'object', description: 'plan: 미래 이전 계획' }, save: { type: 'boolean', description: 'plan: 가족 지도에 저장' },
         f: { type: 'object', description: 'object일 때 물건 칸 값(소유자·지분·종류·쓰임·소재지·동·호·취득일·취득원인·면적·주택수·주택수근거·쓸곳·메모)' },
         loc: { type: 'string', description: 'lookup일 때 소재지(지번·도로명 주소). 비우면 장부·처리개요·의뢰서 가설의 모든 필지' },
         what: { type: 'array', items: { type: 'string', enum: ['토지대장', '토지이용계획', '토지이음', '건축물대장', '공시가격', '조정대상지역', '매매사례'] }, description: 'lookup일 때 고를 조회(비우면 매매사례 뺀 전부)' },
@@ -1654,7 +1654,7 @@ const JOB_AI_TOOLS_ = [
         file: { type: 'string', description: '근거 파일 이름(선택)' },
         page: { type: 'string', description: '근거 쪽(선택)' },
         quote: { type: 'string', description: '근거 원문 한 줄(선택) — 그 값이 보이는 줄을 그대로. 값이 원문과 맞으면 확정, 맞추지 못하면 막지 않고 「잠정 — 넥스 판단」으로 들어가 세무사님 화면에 표시된다(같은 값을 글귀만 바꿔 다시 내지 말 것). GAS 규칙이 정한 서류 역할·판정(예: 「기타」)이 틀렸으면 kind 넥스로 고쳐 적고 why에 까닭 — 세무사님 값만 못 바꾼다' },
-        from: { type: 'string', enum: ['eum'], description: 'set일 때 근거가 이음챗 고객 글이면 eum — quote에 고객 글을 그대로(4자 이상). 그 문구가 이 사건 고객의 이음챗 글에 있으면 고객 진술(잠정)로 받는다. file에 「이음챗」을 적지 않는다(서류 대조라 거절됨)' },
+        from: { type: 'string', description: 'chain일 때는 가족 지도 이전 id. set일 때 근거가 이음챗 고객 글이면 eum — quote에 고객 글을 그대로(4자 이상). 그 문구가 이 사건 고객의 이음챗 글에 있으면 고객 진술(잠정)로 받는다. file에 「이음챗」을 적지 않는다(서류 대조라 거절됨)' },
         why: { type: 'string', description: '이유·근거 한 줄' },
         question: { type: 'string', description: 'ask일 때 무엇이 왜 애매한지' },
         cands: { type: 'array', items: { type: 'object', properties: { v: {}, src: { type: 'string' } } }, description: 'ask일 때 후보 [{v, src}]' },
@@ -3220,17 +3220,6 @@ function toolDraftEmail_(to, subject, body) {
   }
 }
 
-function toolSendEmail(to, subject, body) {
-  if (!to || !String(to).trim()) return { error: '받는 사람 주소가 없습니다.' };
-  if (!subject) return { error: '제목이 없습니다.' };
-  if (!body) return { error: '본문이 없습니다.' };
-  try {
-    MailApp.sendEmail({ to: String(to).trim(), subject: String(subject), body: String(body) });
-    return { success: true, to: to, subject: subject };
-  } catch (err) {
-    return { error: '이메일 발송 중 오류: ' + err.message };
-  }
-}
 
 // [2026.10.19 조견표 체계] 조견표·서식 칸 지도의 세무사님 확인 기록 — 스크립트 속성 한 칸(JSON).
 //  열쇠 = 조견표 번호("1부-01") 또는 서식번호. 판 = 화면이 표 내용으로 만든 짧은 지문(확인 뒤 표가 바뀌면 화면이 "확인 뒤 바뀜"으로 알림).
@@ -4695,201 +4684,6 @@ const EXCESS_DIVIDEND_INCOME_TAX_ESTIMATE_BRACKETS = [
   { max: Infinity, rate: 0.45, deduction: 65940000 }
 ];
 
-function calcProgressiveTax_(base, brackets) {
-  if (!base || base <= 0) return 0;
-  const bracket = brackets.find(function (b) { return base <= b.max; }) || brackets[brackets.length - 1];
-  return Math.max(0, Math.floor(base * bracket.rate - bracket.deduction + 1e-6)); // [2026.10.16] 원 미만 버림(국고금 관리법 §47) — 화면 엔진과 같게
-}
-
-// 만 나이 계산과 동일한 방식의 정확한 경과연수(달력 기준 만년수). 365.25일 평균으로 나누면
-// 5년처럼 딱 떨어지는 기간이 소수점 오차로 4년까지 내려가 세율구간이 한 단계 틀어질 수 있어
-// 반드시 이 방식을 써야 한다.
-function fullYearsElapsed_(startDateStr, endDateStr) {
-  const start = new Date(startDateStr);
-  const end = new Date(endDateStr);
-  let years = end.getUTCFullYear() - start.getUTCFullYear();
-  const monthDiff = end.getUTCMonth() - start.getUTCMonth();
-  const dayDiff = end.getUTCDate() - start.getUTCDate();
-  if (monthDiff < 0 || (monthDiff === 0 && dayDiff < 0)) years--;
-  return years;
-}
-// 의제취득일(소득세법 시행령§162④) — 1985.1.1. 전에 취득한 자산은 1985.1.1.에 취득한 것으로 보아
-// 보유기간(장기보유특별공제·단기양도세율 판정)을 계산한다. 취득가액 산정에는 영향을 주지 않는다.
-function deemedAcquisitionDate_(dateStr) {
-  return dateStr && dateStr < '1985-01-01' ? '1985-01-01' : dateStr;
-}
-
-// "취득일부터 5년간 발생한 양도소득금액" 산정 (조특법시행령§40①, §98의3③·§98의5③ 등에서 준용,
-// §99①1호·②2호, §99의3②2호 등) — 원칙은 기준시가 비율로 계산한다:
-//   5년간발생분 = 전체양도소득금액 × (5년시점기준시가－취득당시기준시가) ÷ (양도당시기준시가－취득당시기준시가)
-// 기준시가 3개 값이 모두 주어지면 이 원칙대로 계산하고, 주어지지 않으면 실거래가 기준 근사치로 대체한다.
-function fiveYearMarkGain_(totalGain, acquisitionPrice, opts) {
-  opts = opts || {};
-  const acqStd = Number(opts.acquisitionStandardPrice) || 0;
-  const fiveYrStd = Number(opts.fiveYearStandardPrice) || 0;
-  const trfStd = Number(opts.transferStandardPrice) || 0;
-  if (acqStd > 0 && fiveYrStd > 0 && trfStd > 0 && trfStd !== acqStd) {
-    return {
-      gain: totalGain * (fiveYrStd - acqStd) / (trfStd - acqStd),
-      note: '기준시가 비율로 정확히 계산했습니다: 전체양도소득금액 × (5년시점기준시가－취득당시기준시가) ÷ (양도당시기준시가－취득당시기준시가).'
-    };
-  }
-  const fiveYearMarkValue = Number(opts.fiveYearMarkValue) || 0;
-  if (fiveYearMarkValue > 0) {
-    return {
-      gain: fiveYearMarkValue - acquisitionPrice,
-      note: '기준시가 3종(취득당시·5년시점·양도당시)이 모두 입력되지 않아, 입력하신 5년 시점 실거래평가액을 기준으로 근사 계산했습니다(정확한 산정은 4개 기준시가 값을 모두 입력하세요).'
-    };
-  }
-  const yearsHeld = Number(opts.yearsHeld) || 0;
-  const cappedYears = Math.min(yearsHeld, 5);
-  return {
-    gain: yearsHeld > 0 ? totalGain * cappedYears / Math.max(yearsHeld, cappedYears) : totalGain,
-    note: '기준시가·5년시점 평가액이 모두 없어 전체 양도차익을 보유기간에 선형 안분한 근사치입니다(정확한 산정은 4개 기준시가 값을 모두 입력하세요).'
-  };
-}
-
-// 장기보유특별공제율 — 일반 자산 (소득세법 §95, 3년 이상 보유 시 연 2%, 최대 30%)
-function longTermHoldingDeductionRate_(years) {
-  if (years < 3) return 0;
-  return Math.min(0.30, years * 0.02);
-}
-
-// 장기보유특별공제율 — 1세대1주택(고가주택) 특례: 보유기간·거주기간 각각 연 4%, 각 최대 40%(합산 최대 80%)
-function longTermHoldingDeductionRate1House_(ownYears, liveYears) {
-  const ownRate = ownYears >= 3 ? Math.min(0.40, ownYears * 0.04) : 0;
-  const liveRate = liveYears >= 2 ? Math.min(0.40, liveYears * 0.04) : 0;
-  return ownRate + liveRate;
-}
-
-// 장기임대주택 등 장기보유특별공제 특례 ([별지 제84호서식] 코드04·05, 조특법 §97의3·§97의4)
-// rental_general(장기일반민간임대주택, §97의3, 현행법): 10년 이상 임대 70% — 정액(다른 공제율과 합산하지 않음). 8년 이상만 임대한 경우는 이 특례 대상이 아님(구법 조항 삭제됨)
-// rental_long(장기임대주택, §97의4): 일반 장기보유특별공제율(연 2%, 최대 30%)에 임대기간별 추가공제(6년↑2%~10년↑10%)를 더함
-function rentalLongTermHoldingDeductionRate_(type, holdingYears, rentalYears) {
-  const ry = Number(rentalYears) || 0;
-  if (type === 'rental_general') {
-    // §97의3①본문·1호(현행, 2024.12.31 최종개정) — "10년 이상 계속하여 임대한 후 양도하는 경우"에만
-    // 70% 공제율을 적용한다. "8년 이상 50%"는 2018.1.16 개정본까지 있었던 구법(단기민간임대주택 관련)
-    // 조항으로, 2020년 임대주택 등록제도 개편으로 삭제되어 현행법상 근거가 없다(2026-08-21 사용자
-    // 제공 개정연혁 원문으로 확인). 8년만 임대한 경우는 이 특례를 받지 못한다.
-    // 요건 미달이면 null을 반환해 특례를 적용하지 않은 것으로 처리한다(0을 반환하면 호출부가 이미
-    // 계산해 둔 정상적인 일반/1세대1주택 장특공제율까지 강제로 0으로 덮어써버리는 별개의 버그가 있어
-    // 2026-08-21 함께 정정 — 특례 미충족은 "장특공제 전액 상실"이 아니라 "특례 미적용(일반율 유지)"이다).
-    if (ry >= 10) return 0.70;
-    return null;
-  }
-  if (type === 'rental_long') {
-    let addRate = 0;
-    if (ry >= 10) addRate = 0.10;
-    else if (ry >= 9) addRate = 0.08;
-    else if (ry >= 8) addRate = 0.06;
-    else if (ry >= 7) addRate = 0.04;
-    else if (ry >= 6) addRate = 0.02;
-    return longTermHoldingDeductionRate_(holdingYears) + addRate;
-  }
-  return null;
-}
-
-// §47② — 증여일 전 10년 이내 동일인(직계존속 증여는 그 배우자 포함)으로부터 받은 증여재산가액을
-// 합친 금액이 1천만원 "이상"인 경우에만 이번 증여세 과세가액에 가산한다. 1천만원 미만이면 합산 자체를
-// 하지 않으므로(단서에 합산배제증여재산은 애초에 적용 제외), 과세표준 계산에서 통째로 빠져야 한다.
-// [2026.11.02 복잡사건 46] 수증자 무자력 면제(상증법 §4의2⑤) — §35~§37·§41의4 증여에서 수증자가 §4의2⑥2호(납부능력 없어 강제징수로도 받기 곤란)면 그 증여세의 전부·일부 면제.
-//  doneeInsolvent=true · doneeCollectibleAmount = 강제징수로 받을 수 있는 금액(그만큼만 남김). 증여자 연대납부도 없음(§4의2⑥ 단서가 §35~§39 제외).
-// [2026.11.02 복잡사건 49 「임씨 가족법인 유증」] 영리법인이 유증·분여받은 상속재산(상증법 §3의2②·시행령 §3②·별지 9호 부표5)
-//  ① 면제세액(부표5 ⑤)을 넣지 않으면 산출세액 × 법인의 「상속인별 과세표준 상당액」 비율(시행령 §3①)로 셈 — 법인이 사전증여받은 몫은 없다고 봄
-//  ② 면제분 납부세액(부표5 ⑪) = (면제세액 − 유증 등 재산가액 × 10%) × 주주 지분율 — 주주마다(forProfitShareholders) 따로 셈
-//  ③ 낼 사람: 상속인·상속인의 직계비속, 2026-01-02 뒤 상속개시분부터 상속인의 배우자·직계비속의 배우자도(§3의2② 2025.12.23 개정, 시행 2026.1.2. — 부칙 제21065호 §2: 시행 이후 상속이 개시되는 경우부터, 원문 확인 2026-11-04)
-function forProfitBequest_(p, taxBase, calculatedTax, estateAmount) {
-  const amt = Math.max(0, Number(p.forProfitBequestAmount) || 0);
-  const given = Number(p.forProfitExemptedTaxAmount) || 0;
-  let exempt = given, ratio = 0, how = '';
-  if (amt > 0 && !(given > 0)) {
-    const giftAmt = Math.max(0, Number(p.priorGiftedAmountIncludedInEstate) || 0);
-    const giftBase = (Array.isArray(p.priorGiftHeirs) ? p.priorGiftHeirs : []).reduce(function (s, h) { return s + (Number(h.priorGiftTaxableBase) || 0); }, 0) + (Number(p.nonHeirPriorGiftTaxableBaseTotal) || 0);
-    const ga = Math.max(0, taxBase - giftBase), na = Math.max(0, estateAmount - giftAmt);
-    const equiv = na > 0 ? ga * Math.min(1, amt / na) : 0;
-    ratio = taxBase > 0 ? Math.min(1, equiv / taxBase) : 0;
-    exempt = Math.round(calculatedTax * ratio);
-    how = '면제세액을 넣지 않아 산출세액 ' + calculatedTax.toLocaleString('ko-KR') + '원 × 법인 몫 ' + (Math.round(ratio * 10000) / 100) + '%(시행령 §3①: (과세표준 − 가산 증여 과세표준) × 법인 유증가액 ÷ (과세가액 − 가산 증여재산) ÷ 과세표준)로 셈 — [확인 필요] 「상속세 상당액」을 산출세액(세대생략 가산 포함)으로 볼지 세액공제 뒤로 볼지';
-  }
-  const base = Math.max(0, exempt - amt * 0.10);
-  const d = String(p.dateOfDeath || p.inheritanceDate || '').slice(0, 10);
-  const spouseOk = !d || d >= '2026-01-02';
-  const ok = { heir: 1, descendant: 1, heir_spouse: spouseOk, descendant_spouse: spouseOk };
-  const label = { heir: '상속인', descendant: '상속인의 직계비속', heir_spouse: '상속인의 배우자', descendant_spouse: '직계비속의 배우자', other: '그 밖의 주주' };
-  const rows = [];
-  let total = 0;
-  if (Array.isArray(p.forProfitShareholders) && p.forProfitShareholders.length) {
-    p.forProfitShareholders.forEach(function (s) {
-      const r = Math.max(0, Math.min(1, Number(s.ratio) || 0)), rel = String(s.relation || 'other');
-      const pay = ok[rel] ? Math.round(base * r) : 0;
-      total += pay;
-      rows.push({ 성명: s.name || '', 구분: label[rel] || rel, 지분율: r, 면제분납부세액: pay, 비고: ok[rel] ? '' : (rel === 'heir_spouse' || rel === 'descendant_spouse' ? '2026-01-02 전 상속개시 — 배우자는 납부의무 없음(개정 전 §3의2②)' : '상속인·그 배우자·직계비속·그 배우자가 아님 — 납부의무 없음') });
-    });
-  } else {
-    total = Math.max(0, Math.round(base * Math.max(0, Math.min(1, Number(p.forProfitHeirShareRatio) || 0))));
-  }
-  return { 유증가액: amt, 면제세액: exempt, 면제세액_산정: how, 법인몫비율: ratio, 십퍼센트: Math.round(amt * 0.10), 납부세액: total, 주주별: rows };
-}
-
-function insolventExempt_(p, tax) {
-  if (!p || !p.doneeInsolvent || !(tax > 0)) return { amount: 0, note: '' };
-  const col = Math.max(0, Number(p.doneeCollectibleAmount) || 0), amt = Math.max(0, tax - col);
-  return { amount: amt, note: '수증자가 납부능력이 없어 강제징수로도 받기 어려운 증여세 ' + amt + '원 면제(상증법 §4의2⑤·⑥2호) — 강제징수로 받을 수 있는 ' + col + '원만 남김. 증여자 연대납부 없음(§4의2⑥ 단서). [실사건 때 확인] 면제 범위(받을 수 있는 재산가액)는 세무서가 정함 — 증여 뒤 재산이 생기면 다시 걷는지도 확인' };
-}
-// [2026.11.02 복잡사건 46] 관계별 증여재산공제(§53) — 10년 합산(§47②)하면 합산 과세가액 전체와 비교(화면 엔진 relationDeductionFor_와 같음)
-function relationDeductionFor_(p, amt, prior) {
-  return Math.min(Number(p.relationDeductionLimit) || 0, Math.max(0, (Number(amt) || 0) + (Number(prior) || 0)));
-}
-function giftAggregationAmount_(priorGiftAmount) {
-  return priorGiftAmount >= 10000000 ? priorGiftAmount : 0;
-}
-
-// §43②·시행령§32의4 — 저가양수고가양도(§35)·부동산무상사용담보이용(§37)·합병(§38)·증자(§39)·감자(§39의2)·
-// 현물출자(§39의3)·전환사채등(§40)·초과배당(§41의2)·금전무상대출(§41의4)·재산사용용역제공(§42)·
-// 특정법인거래(§45의5)에 따른 이익을 계산할 때, 증여일부터 소급 1년 이내에 동일한 거래등이 있으면
-// 각각의 이익을 합산하여 게이트(과세기준금액)·차감액을 계산한다. 이번 거래만 있으면(prior가 비어있으면)
-// 합계가 이번 거래 이익 그대로이므로 기존 동작과 완전히 동일하다.
-function sumPriorBenefitsWithinOneYear_(arr) {
-  if (!Array.isArray(arr)) return 0;
-  return arr.reduce(function (sum, v) { return sum + (Number(v) || 0); }, 0);
-}
-
-// 증여재산공제 (상증세법 §53, 10년간 합산 한도액 기준)
-function giftPropertyDeduction_(relation, isMinor) {
-  switch (relation) {
-    case '배우자': return 600000000;
-    case '직계존속': return isMinor ? 20000000 : 50000000;
-    case '직계비속': return 50000000;
-    case '기타친족': return 10000000;
-    default: return 0;
-  }
-}
-
-// 배우자 상속공제 한도액 (상증세법 §19, [별지 제9호서식] 부표3의2 계산식)
-// 한도액 = {(상속재산의 가액 - 상속인 아닌 자 유증재산가액 + 10년내 상속인에게 증여한 재산가액) × 배우자 법정상속분 비율} - 배우자가 사전증여받은 재산의 과세표준
-// spouseLegalShareRatio(0~1)를 모르면 한도를 계산할 수 없으므로 Infinity를 반환해 30억 한도만 적용한다(예전 방식과 동일하게 안전 폴백).
-function spouseInheritanceLimit_(estateValueForLimit, nonHeirBequestAmount, giftToHeirsWithin10Years, spouseLegalShareRatio, spouseTaxableBaseOfPriorGift) {
-  if (!(spouseLegalShareRatio > 0)) return Infinity;
-  const base = (Number(estateValueForLimit) || 0) - (Number(nonHeirBequestAmount) || 0) + (Number(giftToHeirsWithin10Years) || 0);
-  return Math.max(0, Math.floor(base * spouseLegalShareRatio - (Number(spouseTaxableBaseOfPriorGift) || 0))); // [engine-fix] 원 미만 버림
-}
-
-// 배우자 상속공제 (상증세법 §19) — 최소 5억, 최대 30억이며 (실제 상속액, 한도액) 중 작은 값.
-// §19② — "①에 따른" 한도기준 공제(실제상속액까지 인정)는 배우자상속재산분할기한(신고기한 다음날부터
-// 9개월, ③의 부득이한 사유 연장 포함)까지 배우자의 상속재산을 분할(등기·등록·명의개서 등 포함)하고
-// 그 사실을 신고한 경우에만 적용된다. ④는 "제2항에도 불구하고"(=분할 여부와 무관하게) 실제상속액이
-// 없거나 5억원 미만이면 5억원을 공제한다고 규정 — 즉 5억원은 분할 여부와 무관한 최소보장이지만, 실제
-// 상속액이 5억원 이상인데 기한까지 미분할(신고도 안 함)이면 ①의 한도기준 공제 자체가 적용되지 않아
-// 최소보장액 5억원만 인정되는 것이 실무 해석이다. isDivided를 명시적으로 false로 넘기면 이를 반영해
-// 5억원으로 제한한다(미지정시 기존 동작대로 분할된 것으로 간주 — 하위호환).
-function spouseInheritanceDeduction_(actualAmount, limitAmount, isDivided) {
-  const actual = Number(actualAmount) || 0;
-  if (actual < 500000000) return 500000000; // 실제 상속액이 없거나 5억 미만이어도 최소 5억은 공제
-  if (isDivided === false) return 500000000; // §19②③ 분할기한까지 미분할·미신고 — 최소보장액만 인정
-  const limit = Number.isFinite(limitAmount) ? limitAmount : Infinity;
-  return Math.min(actual, limit, 3000000000);
-}
 
 // 단기재상속세액공제 (상증세법 §30②) — 10년 이내 재상속 시, §30②1호 산식대로 "전의 상속세 산출세액 ×
 // [재상속분의 재산가액 × (전의 상속세 과세가액/전의 상속재산가액)] / 전의 상속세 과세가액"을 구한 뒤
@@ -4898,221 +4692,6 @@ function spouseInheritanceDeduction_(actualAmount, limitAmount, isDivided) {
 // 비율과 같아지지만, 법문 그대로 두 값을 모두 입력받아 계산한다(과세가액이 0이면 산식 자체가 성립하지
 // 않으므로 0을 반환).
 const SHORT_TERM_REINHERITANCE_RATES_ = [1.0, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1];
-function shortTermReinheritanceCredit_(priorInheritanceTax, reinheritedPropertyValue, priorInheritanceTotalPropertyValue, priorInheritanceTaxableBase, yearsSincePriorInheritance) {
-  const y = Math.ceil(Number(yearsSincePriorInheritance) || 0);
-  if (y < 1 || y > 10) return 0;
-  const totalProperty = Number(priorInheritanceTotalPropertyValue) || 0;
-  const taxableBase = Number(priorInheritanceTaxableBase) || 0;
-  if (totalProperty <= 0 || taxableBase <= 0) return 0;
-  const portion = (Number(priorInheritanceTax) || 0) * ((Number(reinheritedPropertyValue) || 0) * (taxableBase / totalProperty)) / taxableBase;
-  return Math.round(portion * SHORT_TERM_REINHERITANCE_RATES_[y - 1]);
-}
-
-// 증여세액공제 (상증세법 §28) — 상속인별 정밀 계산.
-// ①단서: 상속세 과세가액이 5억원 이하이면 공제 자체를 배제한다.
-// ②본문+단서: 그 증여재산의 수증자가 상속인·수유자이면(사전증여 가산은 통상 이 경우다), 상속인 각자가
-// 납부할 상속세액에 "그 상속인이 받았거나 받을 상속재산에 대하여 대통령령으로 정하는 바에 따라 계산한
-// 과세표준(=상속인별 상속세과세표준 상당액, 시행령§3①1호)에 대하여 가산한 증여재산의 과세표준이 차지하는
-// 비율"을 곱한 금액을 한도로, 각자가 납부할 상속세액에서 공제한다. 시행령§3①1호 산식:
-//   상속인별 상속세과세표준상당액 = 그 상속인의 가산증여재산 과세표준
-//     + (전체과세표준－전체가산증여재산과세표준) × [(그 상속인 상속세과세가액상당액－그 상속인 가산증여재산가액)
-//                                                  ÷ (전체상속세과세가액－전체가산증여재산가액)]
-// "상속인별 상속세과세가액상당액"과 "그 상속인이 납부할 상속세액"은 이 시행령 조문 자체에는 별도 산식이
-// 없으나, 상증세법§3조의2①(상속세 납부의무 안분)이 이미 "각자가 받았거나 받을 재산" 비율로 안분하도록
-// 정하고 있고 이 도구의 §3조의2① 안분 도구(toolAllocateInheritanceTaxByHeir)도 실무관행에 따라 "실제
-// 상속재산가액 비율"로 그 비율을 조작적으로 정의하고 있으므로, 여기서도 동일한 비율을 그대로 적용해
-// 두 조문의 해석을 일관되게 유지한다.
-// nonHeirPriorGiftTaxableBaseTotal·nonHeirPriorGiftAmountTotal: 시행령§3①1호 가목·나목 원문이 각각
-// "법 제13조제1항 각호의 규정에 의하여 가산한 증여재산의 과세표준"/"동조제1항 각호의 금액"이라고 해서
-// §13①1호(상속인 증여)뿐 아니라 2호(상속인 아닌 자에 대한 증여)까지 포함하도록 요구한다. heirs 배열은
-// 상속인분(1호)만 담으므로, 수유자가 아닌 자에게 한 사전증여(2호)가 있으면 그 합계를 이 두 인자로
-// 별도로 넘겨야 가목·나목이 정확해진다(없으면 기존처럼 1호분만 반영).
-function priorGiftTaxCreditPrecise_(overallCalculatedTax, overallTaxBase, overallTaxableAmount, heirs, nonHeirPriorGiftTaxableBaseTotal, nonHeirPriorGiftAmountTotal) {
-  heirs = Array.isArray(heirs) ? heirs : [];
-  if (overallTaxableAmount <= 500000000) {
-    return { totalCredit: 0, excludedBySmallEstate: true, perHeir: [] };
-  }
-  const totalActualValue = heirs.reduce(function (s, h) { return s + (Number(h.actualInheritedValue) || 0); }, 0);
-  const totalPriorGiftAmount = heirs.reduce(function (s, h) { return s + (Number(h.priorGiftAmount) || 0); }, 0);
-  const totalPriorGiftTaxableBase = heirs.reduce(function (s, h) { return s + (Number(h.priorGiftTaxableBase) || 0); }, 0);
-  const gaMok = Math.max(0, overallTaxBase - totalPriorGiftTaxableBase - (Number(nonHeirPriorGiftTaxableBaseTotal) || 0));
-  const naMok = Math.max(0, overallTaxableAmount - totalPriorGiftAmount - (Number(nonHeirPriorGiftAmountTotal) || 0));
-  let totalCredit = 0;
-  const perHeir = heirs.map(function (h) {
-    const giftTaxableBase = Number(h.priorGiftTaxableBase) || 0;
-    const giftTaxPaid = Number(h.priorGiftTaxPaid) || 0;
-    const giftAmount = Number(h.priorGiftAmount) || 0;
-    if (giftTaxableBase <= 0 || giftTaxPaid <= 0 || totalActualValue <= 0) {
-      return { 성명: h.name || '', 공제액: 0, 한도: 0, 상속인별과세표준상당액: 0, 안분산출세액: 0 };
-    }
-    const actualValueRatio = (Number(h.actualInheritedValue) || 0) / totalActualValue;
-    const heirTaxableAmountShare = overallTaxableAmount * actualValueRatio; // 상속인별 상속세과세가액상당액
-    const daMok = heirTaxableAmountShare - giftAmount;
-    const ratioDaNa = naMok > 0 ? (daMok / naMok) : 0;
-    const taxableBaseEquivalent = giftTaxableBase + gaMok * ratioDaNa; // 상속인별 상속세과세표준상당액
-    const grossTaxShare = overallCalculatedTax * actualValueRatio; // 그 상속인이 납부할 상속세액(§3조의2①)
-    const limit = taxableBaseEquivalent > 0 ? Math.round(grossTaxShare * Math.min(1, giftTaxableBase / taxableBaseEquivalent)) : 0;
-    const credit = Math.min(giftTaxPaid, Math.round(grossTaxShare), limit);
-    totalCredit += credit;
-    return { 성명: h.name || '', 공제액: credit, 한도: limit, 상속인별과세표준상당액: Math.round(taxableBaseEquivalent), 안분산출세액: Math.round(grossTaxShare) };
-  });
-  return { totalCredit: Math.round(totalCredit), excludedBySmallEstate: false, perHeir: perHeir };
-}
-
-// 상속개시전 처분재산 등 산입액 (상증세법 §15, 시행령§11④, [별지 제9호서식] 부표4) — 재산종류별로
-// 1년 이내 2억원 이상 또는 2년 이내 5억원 이상 처분·인출(순인출=총인출-내돈입금액 기준)했는데
-// 그 용도가 불분명하면 산입 대상이 된다. 시행령§11④ 원문: "…입증되지 아니한 금액이
-// [MIN(순인출액×20%, 2억원)]에 미달하는 경우에는 용도가 명백하지 아니한 것으로 추정하지 아니하며,
-// 그 금액 이상인 경우에는 [MIN(순인출액×20%, 2억원)]을 "차감한 금액"을 용도가 명백하지 아니한
-// 것으로 추정한다" — 미달이면 0, 이상이면 미소명금액에서 그 문턱금액을 뺀 "차액"만 산입한다
-// (문턱을 넘었다고 미소명금액 전액이 산입되는 게 아니다). 1년 기준·2년 기준은 서로 다른 별도
-// 요건이므로 각각 독립적으로 계산해 더 큰 금액을 채택한다(2년 누계에는 1년분이 이미 포함되어
-// 있으므로 중복산입 방지).
-function computeDisposalBasisPresumed_(amount, selfDeposit, explained, thresholdAmount) {
-  const net = Math.max(0, (Number(amount) || 0) - (Number(selfDeposit) || 0));
-  if (net < thresholdAmount) return 0;
-  const unexplained = Math.max(0, net - (Number(explained) || 0));
-  const cutoff = Math.min(net * 0.2, 200000000);
-  return unexplained >= cutoff ? unexplained - cutoff : 0;
-}
-function presumedInheritedFromDisposal_(item) {
-  item = item || {};
-  const oneYear = computeDisposalBasisPresumed_(item.oneYearAmount, item.oneYearSelfDeposit, item.oneYearExplained, 200000000);
-  const twoYear = computeDisposalBasisPresumed_(item.twoYearAmount, item.twoYearSelfDeposit, item.twoYearExplained, 500000000);
-  return Math.max(oneYear, twoYear);
-}
-
-// 상속공제 — 기초공제(2억)+인적공제 합계와 일괄공제(5억) 중 큰 금액 선택 (상증세법 §21)
-// §21① — 원칙은 max(기초공제+그밖의인적공제, 5억원)이나, "다만, 제67조 또는 국세기본법§45의3에
-// 따른 신고가 없는 경우에는 5억원을 공제한다"는 단서가 있다 — 무신고시 인적공제 합계가 5억을
-// 넘더라도 일괄공제(5억원)만 적용한다.
-// §21② — "제1항을 적용할 때 피상속인의 배우자가 단독으로 상속받는 경우에는 제18조와 제20조제1항에
-// 따른 공제액을 합친 금액으로만 공제한다" — 이 경우 5억원 하한·무신고시 5억원 고정 모두 배제되고
-// (기초공제+그 밖의 인적공제) 실액만 공제된다.
-function basicOrLumpSumInheritanceDeduction_(personalDeductionSum, isUnreported, isSpouseOnlyHeir) {
-  if (isSpouseOnlyHeir) return 200000000 + (Number(personalDeductionSum) || 0);
-  if (isUnreported) return 500000000;
-  return Math.max(500000000, 200000000 + (Number(personalDeductionSum) || 0));
-}
-
-// 금융재산 상속공제 (상증세법 §22) — 순금융재산가액(금융재산-금융채무) 2천만원 이하면 전액,
-// 초과하면 순금융재산가액의 20%와 2천만원 중 큰 금액(2억원 한도)
-function financialAssetInheritanceDeduction_(netFinancialAssets) {
-  const net = Number(netFinancialAssets) || 0;
-  if (net <= 0) return 0;
-  if (net <= 20000000) return net;
-  // [2026.10.19 engine-fix] 원 미만 버림 — 비율 공제(금융재산 20%·배우자 법정상속분)에서 생긴 끝수가 과세표준·신고서 칸까지 가던 것(고객B: 과세표준 2,744,401,611.4)
-  return Math.floor(Math.min(200000000, Math.max(net * 0.2, 20000000)));
-}
-
-// 사업관련자산가액 비율 (상증세법 시행령 §15⑤2호가목~마목 — 가업상속공제·영농상속공제·조특법 가업승계 증여세 특례에 공통 사용)
-// 사업무관자산 = 법인세법§55의2 해당자산 + 법인세법시행령§49 해당자산및임대용부동산 + 법인세법시행령§61①2호 해당자산(대여금)
-//              + 과다보유현금 + 영업무관 보유 주식·채권·금융상품
-function businessRelatedAssetRatio_(totalAssetValue, nonBiz) {
-  const total = Number(totalAssetValue) || 0;
-  const n = nonBiz || {};
-  const nonBizTotal = (Number(n.asset55) || 0) + (Number(n.asset49) || 0) + (Number(n.asset61) || 0)
-    + (Number(n.excessCash) || 0) + (Number(n.nonBizStock) || 0);
-  const businessRelatedAssetValue = Math.max(0, total - nonBizTotal);
-  const ratio = total > 0 ? businessRelatedAssetValue / total : 0;
-  return { nonBizTotal, businessRelatedAssetValue, ratio };
-}
-
-// 가업상속공제 (§18의2, [별지 제1호서식]) — 소득세법 적용가업(순자산액 합계) 또는 법인세법 적용가업(주식등가액×사업관련자산비율) 중
-// 해당하는 방식으로 대상금액을 계산하고, 가업영위기간별 한도(10~20년 300억/20~30년 400억/30년이상 600억)를 적용한다.
-// 상세 입력(법인 자산내역 등)이 없으면 businessInheritanceDeduction(직접 입력한 최종 공제액)을 그대로 쓴다.
-// 시행령§15③ — 가업상속은 "피상속인 및 상속인이 다음 각 호의 요건을 모두 갖춘 경우에만" 적용된다. 6개
-// 요건을 boolean으로 명시 확인받아 게이트로 적용한다(하나라도 false면 공제 전액 배제). 값을 하나라도
-// 넘기지 않으면(undefined) requirementsUnverified:true로 표시하되 계산 자체는 종전처럼 진행한다 — 호출측은
-// 반드시 이 플래그를 사용자에게 노출해 요건을 실제로 확인하도록 안내해야 한다.
-function businessInheritanceDeductionDetailed_(p) {
-  const years = Number(p.businessOwnershipYears) || 0;
-  const individualNet = Number(p.businessInheritanceIndividualNetAssetValue) || 0;
-  const stockValue = Number(p.businessInheritanceStockValue) || 0;
-  if (years <= 0 || (individualNet <= 0 && stockValue <= 0)) return null;
-
-  const targetIndividual = individualNet;
-  const ratioInfo = stockValue > 0 ? businessRelatedAssetRatio_(p.businessInheritanceTotalAssetValue, {
-    asset55: p.businessInheritanceNonBizAsset55, asset49: p.businessInheritanceNonBizAsset49,
-    asset61: p.businessInheritanceNonBizAsset61, excessCash: p.businessInheritanceExcessCash, nonBizStock: p.businessInheritanceNonBizStock
-  }) : null;
-  const targetCorporate = ratioInfo ? Math.round(stockValue * ratioInfo.ratio) : 0;
-  const targetAmount = targetIndividual + targetCorporate;
-
-  const limitAmount = years < 10 ? 0 : (years < 20 ? 30000000000 : (years < 30 ? 40000000000 : 60000000000));
-  let deductionAmount = Math.min(targetAmount, limitAmount);
-
-  const eligibilityFlags = {
-    decedentOwnershipRequirementMet: p.decedentOwnershipRequirementMet,
-    decedentCeoTenureRequirementMet: p.decedentCeoTenureRequirementMet,
-    heirAge18OrOlder: p.heirAge18OrOlder,
-    heirEngagedInBusiness2YearsOrExempt: p.heirEngagedInBusiness2YearsOrExempt,
-    heirBecameOfficerByFilingDeadline: p.heirBecameOfficerByFilingDeadline,
-    heirBecameCeoWithin2Years: p.heirBecameCeoWithin2Years
-  };
-  const eligKeys = Object.keys(eligibilityFlags);
-  const requirementsUnverified = eligKeys.some(function (k) { return eligibilityFlags[k] !== true && eligibilityFlags[k] !== false; });
-  const failedRequirements = eligKeys.filter(function (k) { return eligibilityFlags[k] === false; });
-  let eligibilityGateApplied = false;
-  if (failedRequirements.length > 0) {
-    eligibilityGateApplied = true;
-    deductionAmount = 0;
-  }
-
-  // 중견기업 게이트(상증세법§18의2②, 시행령§15⑥⑦) — 가업이 중견기업이고, 가업상속인의
-  // "가업상속재산 외의 상속재산의 가액"(=가업상속인이 받거나 받을 상속재산가액-그가 부담하는 증명된
-  // 채무-가업상속재산가액, 시행령§15⑥)이 "가업상속공제를 받지 않았을 경우 그 상속인이 납부할
-  // 상속세액×200%"(시행령§15⑦)를 초과하면, 그 상속인이 받는 가업상속재산에는 가업상속공제를
-  // 전혀 적용하지 않는다. 이 두 금액은 전체 상속세 계산(§3조의2① 상속인별 안분 등) 이후에야
-  // 확정되는 순환 종속 값이라 이 도구가 자동 산출하지 못하므로, 별도로 계산한 값을 직접 입력받는다.
-  let mediumSizedGateApplied = false;
-  if (p.isMediumSizedBusiness) {
-    const nonBusinessAssetValue = Number(p.businessHeirNonBusinessAssetValue) || 0;
-    const taxWithoutDeduction = Number(p.businessHeirTaxWithoutDeduction) || 0;
-    if (nonBusinessAssetValue > taxWithoutDeduction * 2) {
-      mediumSizedGateApplied = true;
-      deductionAmount = 0;
-    }
-  }
-  return {
-    targetAmount, limitAmount, deductionAmount, targetIndividual, targetCorporate, ratioInfo, mediumSizedGateApplied,
-    requirementsUnverified, eligibilityGateApplied, failedRequirements
-  };
-}
-
-// 영농상속공제 (§18의3, [별지 제2호서식]) — 소득세법 적용영농(①합계) + 법인세법 적용영농(주식등가액×사업관련자산비율), 30억원 고정한도.
-// 시행령§16②③ — 피상속인·상속인 모두 요건을 갖춘 경우에만 적용된다. 3개 요건을 boolean으로 명시
-// 확인받아 게이트로 적용한다(하나라도 false면 공제 전액 배제).
-function farmingInheritanceDeductionDetailed_(p) {
-  const individualTotal = Number(p.farmingIndividualAssetValue) || 0;
-  const stockValue = Number(p.farmingStockValue) || 0;
-  if (individualTotal <= 0 && stockValue <= 0) return null;
-
-  const ratioInfo = stockValue > 0 ? businessRelatedAssetRatio_(p.farmingTotalAssetValue, {
-    asset55: p.farmingNonBizAsset55, asset49: p.farmingNonBizAsset49,
-    asset61: p.farmingNonBizAsset61, excessCash: p.farmingExcessCash, nonBizStock: p.farmingNonBizStock
-  }) : null;
-  const targetCorporate = ratioInfo ? Math.round(stockValue * ratioInfo.ratio) : 0;
-  const targetAmount = individualTotal + targetCorporate;
-
-  const limitAmount = 3000000000;
-  let deductionAmount = Math.min(targetAmount, limitAmount);
-
-  const eligibilityFlags = {
-    decedentFarmingRequirementMet: p.decedentFarmingRequirementMet,
-    heirAge18OrOlder: p.heirAge18OrOlder,
-    heirFarmingRequirementMet: p.heirFarmingRequirementMet
-  };
-  const eligKeys = Object.keys(eligibilityFlags);
-  const requirementsUnverified = eligKeys.some(function (k) { return eligibilityFlags[k] !== true && eligibilityFlags[k] !== false; });
-  const failedRequirements = eligKeys.filter(function (k) { return eligibilityFlags[k] === false; });
-  let eligibilityGateApplied = false;
-  if (failedRequirements.length > 0) {
-    eligibilityGateApplied = true;
-    deductionAmount = 0;
-  }
-  return { targetAmount, limitAmount, deductionAmount, individualTotal, targetCorporate, ratioInfo, requirementsUnverified, eligibilityGateApplied, failedRequirements };
-}
 
 // ============================================================
 // 상속증여재산 평가 (상속세및증여세법 §60~66, 보충적평가방법)
@@ -5122,44 +4701,6 @@ function farmingInheritanceDeductionDetailed_(p) {
 // 것이므로, 증여세·상속세 공통으로 쓰는 평가 함수를 별도로 둔다.
 // ============================================================
 
-// 비상장주식 평가 (상증세법 §63, 시행령 §54) — 1주당 순손익가치와 순자산가치의 가중평균
-// (일반법인 순손익3:순자산2, 부동산 등 보유비율 50% 이상인 부동산과다보유법인은 순손익2:순자산3).
-// 계산값이 순자산가치의 80%보다 작으면 순자산가치의 80%를 하한으로 한다.
-// netAssetOnlyFlags — §54④ 순자산가치 100% 적용 특례. 청산·사업개시전(또는 휴폐업)·3년내해산예정 3개 사유는
-// 가중평균값과 무관하게 무조건 순자산가치만 적용하고(unconditionalForce), 부동산·주식보유비율 80%이상 2개
-// 사유는 가중평균값이 순자산가치보다 작을 때만 적용한다(conditionalForce, §54④단서).
-// shares1/2/3YearsAgo(각 사업연도 종료일 현재 발행주식총수, 시행령§56③ — 증자·감자가 있었으면
-// 시행령§56③단서·toolCalculateAdjustedShareCount로 환산한 값)를 생략하면 totalIssuedShares(평가기준일
-// 현재, §54⑤)를 그대로 쓴다(직전 3년 내 증자·감자가 없었던 통상적인 경우와 동일한 결과 — 하위호환).
-function unlistedStockValuePerShare_(netProfit1YearAgo, netProfit2YearsAgo, netProfit3YearsAgo, totalIssuedShares, netAssetValue, isRealEstateHeavy, netAssetOnlyFlags, shares1YearAgo, shares2YearsAgo, shares3YearsAgo) {
-  const shares = Number(totalIssuedShares) || 0;
-  if (shares <= 0) return null;
-  const s1 = Number(shares1YearAgo) || shares;
-  const s2 = Number(shares2YearsAgo) || shares;
-  const s3 = Number(shares3YearsAgo) || shares;
-  // 시행령§56② — "1주당 최근 3년간의 순손익액의 가중평균액"은 각 사업연도의 "1주당" 순손익액(그 해
-  // 발행주식총수 기준)을 먼저 구한 뒤 3:2:1로 가중평균한다 — 3개년 순손익액을 먼저 가중합산한 뒤
-  // 하나의(평가기준일 현재) 발행주식총수로 나누면, 그 사이 증자·감자가 있었을 때 왜곡된다.
-  const weightedNetProfitPerShare = ((Number(netProfit1YearAgo) || 0) / s1 * 3 + (Number(netProfit2YearsAgo) || 0) / s2 * 2 + (Number(netProfit3YearsAgo) || 0) / s3 * 1) / 6;
-  // [2026.11.03 복잡사건 118] 일시·우발 사건으로 최근 3년 순손익이 왜곡되면 신용평가기관·회계법인·세무법인 둘 이상이 낸 1주당 추정이익 평균을 가중평균 대신 쓴다(상증령 §56② 1~4호 요건 — judge 「비상장평가」가 가림)
-  const profitValuePerShare = ((netAssetOnlyFlags && Number(netAssetOnlyFlags.estimatedProfitPerShare) > 0) ? Number(netAssetOnlyFlags.estimatedProfitPerShare) : weightedNetProfitPerShare) / 0.10; // 순손익가치환원율 10%(상증세법 시행규칙 §17의3)
-  const netAssetValuePerShare = (Number(netAssetValue) || 0) / shares;
-  const weights = isRealEstateHeavy ? [2, 3] : [3, 2];
-  let valuePerShare = (profitValuePerShare * weights[0] + netAssetValuePerShare * weights[1]) / (weights[0] + weights[1]);
-
-  const f = netAssetOnlyFlags || {};
-  const unconditionalForce = !!f.isLiquidationOrBusinessDifficult || !!f.isNewOrDormantOrClosedBusiness || !!f.hasFixedDissolutionWithin3Years;
-  const conditionalForce = (!!f.isRealEstateAssetRatio80Plus || !!f.isStockAssetRatio80Plus) && valuePerShare < netAssetValuePerShare;
-  const netAssetOnlyApplied = unconditionalForce || conditionalForce;
-  if (netAssetOnlyApplied) {
-    valuePerShare = netAssetValuePerShare;
-    return { 순손익가치_1주당: Math.round(profitValuePerShare), 순자산가치_1주당: Math.round(netAssetValuePerShare), 평가액_1주당: Math.round(valuePerShare), 순자산가치100퍼센트_적용: true, 순자산가치80퍼센트_하한적용: false };
-  }
-  const floor = netAssetValuePerShare * 0.8;
-  const floorApplied = valuePerShare < floor;
-  if (floorApplied) valuePerShare = floor;
-  return { 순손익가치_1주당: Math.round(profitValuePerShare), 순자산가치_1주당: Math.round(netAssetValuePerShare), 평가액_1주당: Math.round(valuePerShare), 순자산가치100퍼센트_적용: false, 순자산가치80퍼센트_하한적용: floorApplied };
-}
 
 function toolCalculateUnlistedStockValue(p) {
   return nxEngineTool_('calculate_unlisted_stock_value', p); // [2026.11.04] 서버 예비 계산을 걷어 내고 엔진 계산만(큰일 ③)
@@ -5364,271 +4905,6 @@ function toolCalculateProportionalAllocation(p) {
   return nxEngineTool_('calculate_proportional_allocation', p); // [2026.11.04] 서버 예비 계산을 걷어 내고 엔진 계산만(큰일 ③)
 }
 
-// 다주택중과 한시배제(시행령§167조의3①12의2호·§167조의10①12의2호, 2026.1.1 개정) — 원칙은 2년
-// 이상 보유+2026.5.9까지 양도(가목)면 배제. 추가로 토지거래허가구역 내 주택(나목)은 2026.5.9까지
-// 허가신청·허가완료+계약금 지급 확인시 계약체결일로부터 4개월(특정지역 6개월) 이내(단 2026.5.10
-// 이후 계약체결시에는 각각 2026.9.9·11.9까지) 양도해도 배제 인정. 허가구역이 아닌 주택(다목)은
-// 2026.5.9까지 매매계약+계약금 지급 확인시 계약체결일로부터 4개월(특정지역 6개월) 이내 양도하면
-// 배제 인정. "특정지역"(6개월 적용) 표는 이미지(img161845131)로 결손되어 이 도구가 직접 판정할 수
-// 없어 isExtendedDeadlineRegion으로 사용자가 판정해서 넣어야 한다.
-function computeMultiHouseSurchargeExclusion_(t, holdingYears) {
-  if (!(holdingYears >= 2) || !t.transferDate) return false;
-  if (t.transferDate <= '2026-05-09') return true;
-  if (!t.saleContractDate) return false;
-  const months = t.isExtendedDeadlineRegion ? 6 : 4;
-  const cd = new Date(t.saleContractDate + 'T00:00:00');
-  if (isNaN(cd.getTime())) return false;
-  cd.setMonth(cd.getMonth() + months);
-  const contractPlusMonths = cd.getFullYear() + '-' + String(cd.getMonth() + 1).padStart(2, '0') + '-' + String(cd.getDate()).padStart(2, '0');
-  if (t.isLandTransactionPermitArea) {
-    if (!t.isPermitApplicationFiledByDeadline || !t.isPermitObtained) return false;
-    const deadline = t.saleContractDate >= '2026-05-10' ? (t.isExtendedDeadlineRegion ? '2026-11-09' : '2026-09-09') : contractPlusMonths;
-    return t.transferDate <= deadline;
-  }
-  if (t.saleContractDate > '2026-05-09') return false;
-  return t.transferDate <= contractPlusMonths;
-}
-
-// 연금계좌세액공제 요건 게이트(조특법§99의14①, 시행령§99의14①) — (1) 국내 소재 토지·건물을 10년
-// 이상 보유, (2) 2027.12.31까지 양도, (3) 양도 당시 기초연금 수급자, (4) 양도 당시 1주택 또는
-// 무주택 세대의 구성원, (5) 양도일부터 6개월 이내 연금계좌 납입. 다섯 요건을 모두 충족해야 공제
-// 대상이며, 어느 하나라도 입력이 없으면(모른다면) 그 요건은 판정하지 않고 통과시킨다(값이 명시적으로
-// 들어온 요건만 걸러낸다 — 기존 하위호환 유지).
-function isPensionAccountCreditEligible_(t, holdingYears) {
-  if (!(Number(t.pensionAccountContribution) > 0)) return false;
-  if (t.isBasicPensionRecipient === false) return false;
-  if (t.isOneHouseOrNoHouseHousehold === false) return false;
-  // 시행령§99의14① — "10년 이상 보유"한 부동산만 대상. holdingYears는 acquisitionDate·transferDate로
-  // 항상 계산되는 값이라(사실판단 여지가 없음) 예외 없이 그대로 판정한다.
-  if (Number.isFinite(holdingYears) && holdingYears < 10) return false;
-  if (t.transferDate && t.transferDate > '2027-12-31') return false;
-  if (t.pensionContributionDate && t.transferDate) {
-    if (t.pensionContributionDate < t.transferDate) return false;
-    const deadline = new Date(t.transferDate + 'T00:00:00');
-    deadline.setMonth(deadline.getMonth() + 6);
-    const deadlineStr = deadline.getFullYear() + '-' + String(deadline.getMonth() + 1).padStart(2, '0') + '-' + String(deadline.getDate()).padStart(2, '0');
-    if (t.pensionContributionDate > deadlineStr) return false;
-  }
-  return true;
-}
-
-// 거래(자산) 1건의 "소득금액 단계까지"만 계산하는 building block — toolCalculateTransferTaxMulti(다건 합산)
-// 전용. toolCalculateTransferTax(단일거래, 기본공제 전액 적용)와 별개 함수로 둔 것은 기존에 이미 검증된
-// 단일거래 계산 로직을 건드리지 않기 위해서다. tax-calc.js의 transferAssetCore와 1:1 대응.
-function transferAssetCore_(t) {
-  const transferPrice = Number(t.transferPrice);
-  let necessaryExpenses = Number(t.necessaryExpenses) || 0;
-  if (!transferPrice || transferPrice <= 0) return { error: '양도가액(transferPrice)이 필요합니다.' };
-
-  let acquisitionPrice = Number(t.acquisitionPrice) || 0;
-  let acquisitionPriceMethodNote = '';
-  let acquisitionPriceUsedAppraisalOrConversion = false;
-  const acquisitionStandardPriceForConversion = Number(t.acquisitionStandardPriceForConversion) || Number(t.acquisitionStandardPriceForExpense) || 0;
-  if (!t.acquisitionPrice && !t.isReconstructionRights) {
-    const comparableTransactionPrice = Number(t.comparableTransactionPrice) || 0;
-    const appraisalValue = Number(t.appraisalValue) || 0;
-    const transferStandardPriceForConversion = Number(t.transferStandardPriceForConversion) || 0;
-    if (comparableTransactionPrice > 0) {
-      acquisitionPrice = comparableTransactionPrice;
-      acquisitionPriceMethodNote = '취득가액은 매매사례가액(' + comparableTransactionPrice + '원, 시행령§176의2③1호)을 적용했습니다.';
-    } else if (appraisalValue > 0) {
-      acquisitionPrice = appraisalValue;
-      acquisitionPriceUsedAppraisalOrConversion = true;
-      acquisitionPriceMethodNote = '취득가액은 감정가액(' + appraisalValue + '원, 시행령§176의2③2호)을 적용했습니다.';
-    } else if (acquisitionStandardPriceForConversion > 0 && transferStandardPriceForConversion > 0) {
-      acquisitionPriceUsedAppraisalOrConversion = true;
-      acquisitionPrice = Math.round(transferPrice * acquisitionStandardPriceForConversion / transferStandardPriceForConversion);
-      acquisitionPriceMethodNote = '취득가액은 환산취득가액(시행령§176의2②2호·③3호) = 양도가액(' + transferPrice + '원)×[취득당시기준시가(' + acquisitionStandardPriceForConversion + '원)÷양도당시기준시가(' + transferStandardPriceForConversion + '원)] = ' + acquisitionPrice + '원으로 자동계산했습니다.';
-    } else if (acquisitionStandardPriceForConversion > 0) {
-      acquisitionPrice = acquisitionStandardPriceForConversion;
-      acquisitionPriceMethodNote = '취득가액은 취득당시 기준시가(' + acquisitionStandardPriceForConversion + '원, 시행령§176의2③4호)를 그대로 적용했습니다.';
-    }
-  }
-  const depreciationDeductedAsBusinessExpense = Number(t.depreciationDeductedAsBusinessExpense) || 0;
-  if (depreciationDeductedAsBusinessExpense > 0) {
-    acquisitionPrice = Math.max(0, acquisitionPrice - depreciationDeductedAsBusinessExpense);
-    acquisitionPriceMethodNote += (acquisitionPriceMethodNote ? ' ' : '') + '사업소득 필요경비로 산입한 감가상각비(' + depreciationDeductedAsBusinessExpense + '원, §97③)를 취득가액에서 차감했습니다.';
-  }
-  // §97의2④ — 가업상속공제(상증세법§18의2)가 적용된 자산을 상속인이 양도하는 경우, 취득가액은
-  // "피상속인의 취득가액 × 가업상속공제적용률"과 "상속개시일 현재 해당 자산가액 × (1-가업상속공제적용률)"을
-  // 합한 금액이다(일반 상속재산처럼 상속개시일 현재가액 전액을 취득가액으로 보지 않는다). 이 취득가액
-  // 조정은 businessSuccessionDeductionRatio·decedentAcquisitionValue를 입력했을 때만 적용된다.
-  const bizSuccessionRatio = Math.max(0, Math.min(1, Number(t.businessSuccessionDeductionRatio) || 0));
-  if (bizSuccessionRatio > 0 && t.decedentAcquisitionValue != null) {
-    const decedentAcquisitionValue = Number(t.decedentAcquisitionValue) || 0;
-    const blendedAcquisitionPrice = Math.round(decedentAcquisitionValue * bizSuccessionRatio + acquisitionPrice * (1 - bizSuccessionRatio));
-    acquisitionPriceMethodNote += (acquisitionPriceMethodNote ? ' ' : '') + '가업상속공제 적용분(§97의2④, 적용률 ' + Math.round(bizSuccessionRatio * 100) + '%)을 반영해 취득가액을 피상속인 취득가액과 상속개시일 현재가액의 가중평균(' + blendedAcquisitionPrice + '원)으로 조정했습니다.';
-    acquisitionPrice = blendedAcquisitionPrice;
-  }
-  if (!t.isReconstructionRights && (!acquisitionPrice || acquisitionPrice < 0)) return { error: '취득가액(acquisitionPrice)이 필요합니다(실지거래가액을 모르면 매매사례가액·감정가액·취득당시기준시가 중 하나 이상을 입력하면 자동으로 산정합니다).' };
-  if (!t.acquisitionDate || !t.transferDate) return { error: '취득일(acquisitionDate)과 양도일(transferDate)이 YYYY-MM-DD 형식으로 필요합니다.' };
-
-  const holdingYears = fullYearsElapsed_(deemedAcquisitionDate_(t.acquisitionDate), t.transferDate);
-  if (holdingYears < 0) return { error: '양도일이 취득일보다 빠릅니다. 날짜를 확인하세요.' };
-
-  if (!t.necessaryExpenses && t.useEstimatedNecessaryExpense && acquisitionStandardPriceForConversion > 0) {
-    const estimatedExpenseRate = (t.isUnregisteredTransfer && !(t.isEightYearFarmland || t.isFarmlandSubstitutionExempt)) ? 0.003 : 0.03; // [2026.11.03 복잡사건 89] 시행령 §168①3호 감면 토지는 미등기에서 빠지므로 3%
-    necessaryExpenses = Math.round(acquisitionStandardPriceForConversion * estimatedExpenseRate);
-  }
-
-  const isReconstruction = !!t.isReconstructionRights;
-  // §104①2호·3호 — 단기양도세율(1년미만70%/1년이상2년미만60%, 그 외 자산은 50%/40%)은 "주택·조합원
-  // 입주권·분양권"을 한 그룹으로 묶는다. 조합원입주권(재건축·재개발, isReconstructionRights)도 이
-  // 그룹에 속하므로 assetType을 별도로 넣지 않아도 자동으로 'house'로 취급한다.
-  const assetType = (t.assetType === 'house' || isReconstruction) ? 'house' : (t.assetType === 'presale_right' ? 'presale_right' : 'other');
-  const isPresaleRight = assetType === 'presale_right';
-  const isOneHouse = !isPresaleRight && !isReconstruction && !!t.isOneHouseOneFamily;
-  const isOneMemberRightOnly = isReconstruction && !t.isCompletedNewHousing && !!t.isOneMemberRightOneFamily;
-  // 시행령§168①3호 — 조특법§69①(8년자경농지)·§70①(농지대토) 감면 대상 토지는 미등기양도자산의
-  // 가혹한 취급(70% 단일세율·공제 전부 배제)에서 제외된다. 두 감면 플래그가 이미 있으므로 그대로 반영.
-  const isUnregistered = !!t.isUnregisteredTransfer && !(t.isEightYearFarmland || t.isFarmlandSubstitutionExempt);
-  const gainBeforeDeduction = transferPrice - acquisitionPrice - necessaryExpenses;
-
-  if (isUnregistered) {
-    return { holdingYears, isUnregistered: true, gainBeforeDeduction, transferPrice, acquisitionPrice, necessaryExpenses, assetType, acquisitionPriceMethodNote, raw: t };
-  }
-  if (isOneHouse && transferPrice <= 1200000000) {
-    return { holdingYears, exempt: true, transferPrice, acquisitionPrice, necessaryExpenses, assetType, acquisitionPriceMethodNote, raw: t };
-  }
-  if (isOneMemberRightOnly && transferPrice <= 1200000000) {
-    return { holdingYears, exempt: true, transferPrice, acquisitionPrice, necessaryExpenses, assetType, acquisitionPriceMethodNote, raw: t };
-  }
-
-  let taxableGain = gainBeforeDeduction;
-  let ltRate = 0;
-  let isRentalSpecial = false;
-  let isMultiHouseSurcharge = false;
-  const multiHouseCount = Number(t.multiHouseCount) || 0;
-  let incomeAmount, longTermDeductionAmount, reconstructionDetail = null;
-
-  if (isReconstruction) {
-    const rightsValue = Number(t.rightsValue) || 0;
-    const settlementPaid = Number(t.settlementPaid) || 0;
-    const managementDispositionDate = t.managementDispositionDate;
-    if (!rightsValue) return { error: '재건축·재개발 특례: 권리가액(종전자산평가액, rightsValue)이 필요합니다.' };
-    if (!managementDispositionDate) return { error: '재건축·재개발 특례: 관리처분계획인가일(managementDispositionDate)이 필요합니다.' };
-
-    let originalAcqPrice = Number(t.originalAssetAcquisitionPrice) || 0;
-    if (t.useConvertedRightsBaseAcquisitionPrice) {
-      const acqStd = Number(t.originalAcquisitionStandardPrice) || 0;
-      const apprStd = Number(t.approvalDateStandardPrice) || 0;
-      if (acqStd > 0 && apprStd > 0) originalAcqPrice = Math.round(rightsValue * acqStd / apprStd);
-    }
-    const originalNecessaryExpenses = Number(t.originalNecessaryExpenses) || 0;
-
-    const gainBeforeApproval = (rightsValue - originalAcqPrice) - originalNecessaryExpenses;
-    const gainAfterApproval = transferPrice - (rightsValue + settlementPaid) - necessaryExpenses;
-
-    const holdingYearsBeforeApproval = fullYearsElapsed_(deemedAcquisitionDate_(t.acquisitionDate), managementDispositionDate);
-    const holdingYearsSinceApproval = fullYearsElapsed_(managementDispositionDate, t.transferDate);
-
-    if (!t.isCompletedNewHousing) {
-      taxableGain = gainBeforeApproval + gainAfterApproval;
-      // §95②본문 괄호 — 장특공제 대상 조합원입주권에서 "조합원으로부터 취득한 것"(승계조합원)은
-      // 제외된다. isOriginalMember를 명시적으로 false로 넣으면(승계취득, 즉 관리처분계획등인가 후에
-      // 조합원입주권 자체를 매매로 취득한 경우) 인가전 구간 장특공제를 아예 적용하지 않는다(생략하면
-      // 원조합원으로 간주해 기존과 동일하게 계산 — 하위호환).
-      const isOriginalMember = t.isOriginalMember !== false;
-      const ltRateBefore = isOriginalMember ? longTermHoldingDeductionRate_(holdingYearsBeforeApproval) : 0;
-      longTermDeductionAmount = Math.round(Math.max(0, gainBeforeApproval) * ltRateBefore);
-      incomeAmount = taxableGain - longTermDeductionAmount;
-      reconstructionDetail = { 구분: '조합원입주권(준공전) 양도 — §166①1호', 관리처분계획등인가전양도차익: Math.round(gainBeforeApproval), 관리처분계획등인가후양도차익: Math.round(gainAfterApproval), 인가전_보유기간_년: holdingYearsBeforeApproval, 인가전_장특공제율: ltRateBefore };
-      if (!isOriginalMember) reconstructionDetail.안내_승계조합원 = '조합원으로부터 취득한 조합원입주권은 §95②본문 괄호에 따라 장기보유특별공제 대상에서 제외되어 인가전 구간 공제율을 0으로 적용했습니다.';
-      if (isOneMemberRightOnly && transferPrice > 1200000000) {
-        const highValueRatio = (transferPrice - 1200000000) / transferPrice;
-        taxableGain = Math.floor(taxableGain * highValueRatio + 1e-6); // [2026.11.02 「배씨 이혼」] 고가주택 과세대상 양도차익 원 미만 버림(끝수가 과세표준까지 가 세액이 1원 많았음)
-        longTermDeductionAmount = Math.round(longTermDeductionAmount * highValueRatio);
-        incomeAmount = taxableGain - longTermDeductionAmount;
-        reconstructionDetail.고가조합원입주권_12억초과비율 = highValueRatio;
-      }
-    } else {
-      const denom = rightsValue + settlementPaid;
-      const settlementPortionGain = denom > 0 ? gainAfterApproval * settlementPaid / denom : 0;
-      const existingPortionGain = (gainAfterApproval - settlementPortionGain) + gainBeforeApproval;
-      taxableGain = settlementPortionGain + existingPortionGain;
-      const ltRateSettlement = longTermHoldingDeductionRate_(holdingYearsSinceApproval);
-      const ltRateExisting = longTermHoldingDeductionRate_(holdingYears);
-      longTermDeductionAmount = Math.round(Math.max(0, settlementPortionGain) * ltRateSettlement) + Math.round(Math.max(0, existingPortionGain) * ltRateExisting);
-      incomeAmount = taxableGain - longTermDeductionAmount;
-      reconstructionDetail = {
-        구분: '신축주택(준공후) 양도 — §166②1호', 청산금납부분양도차익: Math.round(settlementPortionGain), 기존건물분양도차익: Math.round(existingPortionGain),
-        청산금분_보유기간_년: holdingYearsSinceApproval, 청산금분_장특공제율: ltRateSettlement, 기존건물분_보유기간_년: holdingYears, 기존건물분_장특공제율: ltRateExisting
-      };
-      if (transferPrice > 1200000000) {
-        const highValueRatio = (transferPrice - 1200000000) / transferPrice;
-        taxableGain = Math.floor(taxableGain * highValueRatio + 1e-6); // [2026.11.02 「배씨 이혼」] 고가주택 과세대상 양도차익 원 미만 버림(끝수가 과세표준까지 가 세액이 1원 많았음)
-        longTermDeductionAmount = Math.round(longTermDeductionAmount * highValueRatio);
-        incomeAmount = taxableGain - longTermDeductionAmount;
-        reconstructionDetail.고가주택_12억초과비율 = highValueRatio;
-      }
-    }
-    ltRate = taxableGain !== 0 ? longTermDeductionAmount / taxableGain : 0;
-  } else if (isPresaleRight) {
-    ltRate = 0;
-  } else if (isOneHouse) {
-    taxableGain = Math.floor(gainBeforeDeduction * (transferPrice - 1200000000) / transferPrice + 1e-6); // [2026.11.02 「배씨 이혼」] 원 미만 버림(화면 엔진과 같게)
-    ltRate = longTermHoldingDeductionRate1House_(holdingYears, Number(t.residenceYears) || 0);
-  } else if (bizSuccessionRatio > 0 && t.decedentAcquisitionDate) {
-    // §95④단서 — 가업상속공제가 적용된 비율에 해당하는 자산은 장기보유특별공제의 보유기간 기산일이
-    // "피상속인이 해당 자산을 취득한 날"이다(나머지 비율은 상속개시일 기산인 일반 상속재산과 동일).
-    // §104(세율판정용 holdingYears)에는 이런 예외가 없으므로 holdingYears는 상속개시일 기준 그대로 쓴다.
-    const decedentHoldingYears = fullYearsElapsed_(deemedAcquisitionDate_(t.decedentAcquisitionDate), t.transferDate);
-    ltRate = longTermHoldingDeductionRate_(decedentHoldingYears) * bizSuccessionRatio + longTermHoldingDeductionRate_(holdingYears) * (1 - bizSuccessionRatio);
-  } else {
-    ltRate = longTermHoldingDeductionRate_(holdingYears);
-  }
-
-  if (!isReconstruction && !isPresaleRight) {
-    const rentalRate = rentalLongTermHoldingDeductionRate_(t.rentalSpecialType, holdingYears, t.rentalYears);
-    isRentalSpecial = rentalRate !== null;
-    if (isRentalSpecial) ltRate = rentalRate;
-
-    const isMultiHouseSurchargeExcluded = computeMultiHouseSurchargeExclusion_(t, holdingYears);
-    isMultiHouseSurcharge = !isOneHouse && !isRentalSpecial && !!t.isAdjustedArea && multiHouseCount >= 2 && !isMultiHouseSurchargeExcluded;
-    if (isMultiHouseSurcharge) ltRate = 0;
-  }
-
-  let rentalPeriodSplit = null;
-  if (!isReconstruction) {
-    const acqStd = Number(t.acquisitionStandardPrice) || 0;
-    const regStd = Number(t.registrationStandardPrice) || 0;
-    const trfStd = Number(t.transferStandardPrice) || 0;
-    const rentalGeneralNeedsSplit = isRentalSpecial && t.rentalSpecialType === 'rental_general' && ltRate > 0;
-    if (rentalGeneralNeedsSplit && !(acqStd > 0 && regStd > 0 && trfStd > 0 && trfStd !== acqStd)) {
-      return { error: '등록임대주택 장특공제 특례(§97의3, 10년이상 70%)는 임대기간중 발생한 양도차익에만 적용되므로, 취득당시·등록일당시·양도당시 기준시가(acquisitionStandardPrice·registrationStandardPrice·transferStandardPrice) 3종을 모두 입력해야 합니다(취득당시=양도당시 기준시가는 안분 불가).' };
-    }
-    if (rentalGeneralNeedsSplit) {
-      const rentalPeriodGain = taxableGain * (trfStd - regStd) / (trfStd - acqStd);
-      const beforeRentalGain = taxableGain - rentalPeriodGain;
-      const normalRate = longTermHoldingDeductionRate_(holdingYears);
-      longTermDeductionAmount = Math.round(Math.max(0, rentalPeriodGain) * ltRate + Math.max(0, beforeRentalGain) * normalRate);
-      incomeAmount = taxableGain - longTermDeductionAmount;
-      rentalPeriodSplit = { 임대기간중양도차익: Math.round(rentalPeriodGain), 임대전양도차익: Math.round(beforeRentalGain), 임대전적용공제율: normalRate };
-    } else {
-      longTermDeductionAmount = Math.round(taxableGain * ltRate);
-      incomeAmount = taxableGain - longTermDeductionAmount;
-    }
-  }
-  const isPoolable = !isPresaleRight && holdingYears >= 2;
-
-  const convertedBuildingAcquisitionValueForPenalty = Number(t.convertedBuildingAcquisitionValueForPenalty) ||
-    (acquisitionPriceUsedAppraisalOrConversion ? acquisitionPrice : 0);
-  const conversionValuePenalty = (t.isNewBuildingWithin5Years && convertedBuildingAcquisitionValueForPenalty > 0)
-    ? Math.round(convertedBuildingAcquisitionValueForPenalty * 0.05) : 0;
-
-  return {
-    reconstructionDetail, rentalPeriodSplit, acquisitionPriceMethodNote,
-    holdingYears, exempt: false, isUnregistered: false, isPoolable,
-    transferPrice, acquisitionPrice, necessaryExpenses, assetType, isOneHouse, isRentalSpecial,
-    gainBeforeDeduction, taxableGain, longTermRate: ltRate, longTermDeductionAmount, incomeAmount,
-    isMultiHouseSurcharge, multiHouseCount, isNonBusinessLand: !!t.isNonBusinessLand, isEightYearFarmland: !!t.isEightYearFarmland,
-    isLivestockLandExempt: !!t.isLivestockLandExempt, isFisheryLandExempt: !!t.isFisheryLandExempt, isFarmlandSubstitutionExempt: !!t.isFarmlandSubstitutionExempt,
-    isForestManagementExempt: !!t.isForestManagementExempt,
-    forestManagementYears: Number(t.forestManagedYears) >= 0 && t.forestManagedYears !== '' && t.forestManagedYears != null ? Math.floor(Number(t.forestManagedYears)) : (t.acquisitionDate ? fullYearsElapsed_(t.acquisitionDate, t.transferDate) : 0), // [2026.11.03 복잡사건 116] 조특령 §66의4③ 인가일부터·상속 승계
-    conversionValuePenalty, pensionAccountContribution: Number(t.pensionAccountContribution) || 0,
-    raw: t
-  };
-}
 
 // 여러 건 양도 합산 — 2년 이상 보유·특례 없는(또는 다주택중과·비사업용토지만 해당하는) 거래는 소득금액을
 // 합산해 기본공제 1회·누진세율을 함께 적용한다. 단기양도·미등기양도는 건별로 따로 계산해서 더한다.
@@ -5656,52 +4932,6 @@ function toolCalculateTransferTaxWithCarryover(p) {
   return nxEngineTool_('calculate_transfer_tax_with_carryover', p); // [2026.11.04] 서버 예비 계산을 걷어 내고 엔진 계산만(큰일 ③)
 }
 
-// 혼인·출산 증여재산공제 (상증세법 §53의2, 2024.1.1. 이후 증여분부터) — 혼인일 전후 2년(또는
-// 출생일·입양일부터 2년) 이내 증여받은 재산에 대해 혼인·출산을 합쳐 평생통산 1억원 한도로 공제.
-// 10년마다 리셋되는 일반 증여재산공제와 달리 한 번 쓰면 끝나는 한도라, 이미 쓴 금액을 그대로 차감한다.
-function marriageOrBirthGiftDeduction_(eligibleGiftAmount, priorUsedAmount) {
-  const remaining = Math.max(0, 100000000 - (Number(priorUsedAmount) || 0));
-  return Math.min(Math.max(0, Number(eligibleGiftAmount) || 0), remaining);
-}
-
-// 무신고·과소신고·납부지연가산세 (국세기본법 §47의2~§47의4) — 일반 20%/10%, 부정행위 40%.
-// 국세기본법§47의2①1호·§47의3①1호가목 — 부정행위로 인한 무신고·과소신고가산세는 원칙 40%이나,
-// "역외거래에서 발생한 부정행위"는 60%다. isOffshoreTransaction이 없으면(대부분의 국내 거래) 종전처럼 40%.
-// 납부지연가산세(§47의4①, 2026.7.1 시행 개정 반영)는 세 부분으로 구성된다 —
-// 1호: 법정납부기한 다음날~납부고지일(또는 그 전 납부일) 전날까지, 1일 10만분의22(시행령§27의4①).
-// 1의2호·⑦·⑧: 세무서가 고지(지정납부기한 지정)한 뒤에도 계속 체납되면, 지정납부기한 다음날부터
-//   매 1개월 경과시마다 월 1만분의67을 추가한다(시행령§27의4②). 5년(60개월) 상한(⑦), 체납세액이
-//   고지서별·세목별 150만원 미만이면 이 부분은 적용하지 않는다(⑧).
-// 3호: 지정납부기한까지 납부하지 않은 세액에 대해 정액 3%를 1회 추가한다(150만원 기준과 무관하게 적용).
-// monthsAfterDesignatedDueDate·unpaidTaxAtDesignatedDueDate를 생략하면(고지 전 자진납부만 하는 경우)
-// 1호만 적용되어 종전과 동일하게 동작한다.
-function giftFilingPenalties_(taxAfterCredit, filingStatus, isFraudulent, underreportedTaxAmount, unpaidDays, unpaidTaxOverride, isOffshoreTransaction, monthsAfterDesignatedDueDate, unpaidTaxAtDesignatedDueDate, fraudulentUnderreportedTaxAmount) {
-  let unreportedPenalty = 0, underreportedPenalty = 0;
-  const fraudRate = isOffshoreTransaction ? 0.60 : 0.40;
-  if (filingStatus === 'unreported') {
-    unreportedPenalty = Math.round(taxAfterCredit * (isFraudulent ? fraudRate : 0.20));
-  } else if (filingStatus === 'underreported') {
-    const total = Number(underreportedTaxAmount) || 0;
-    if (isFraudulent) {
-      const fraudPortion = fraudulentUnderreportedTaxAmount != null ? Math.min(Number(fraudulentUnderreportedTaxAmount) || 0, total) : total;
-      const nonFraudPortion = total - fraudPortion;
-      underreportedPenalty = Math.round(fraudPortion * fraudRate) + Math.round(nonFraudPortion * 0.10);
-    } else {
-      underreportedPenalty = Math.round(total * 0.10);
-    }
-  }
-  const base = Number.isFinite(unpaidTaxOverride) ? unpaidTaxOverride : taxAfterCredit;
-  const dailyInterestPenalty = Math.round(base * (Number(unpaidDays) || 0) * 0.00022);
-  const unpaidAtDesignated = Number(unpaidTaxAtDesignatedDueDate) || 0;
-  const cappedMonths = Math.min(Number(monthsAfterDesignatedDueDate) || 0, 60);
-  const monthlyInterestPenalty = (unpaidAtDesignated >= 1500000 && cappedMonths > 0) ? Math.round(unpaidAtDesignated * cappedMonths * 0.0067) : 0;
-  const designatedDueDatePenalty = unpaidAtDesignated > 0 ? Math.round(unpaidAtDesignated * 0.03) : 0;
-  const latePenalty = dailyInterestPenalty + monthlyInterestPenalty + designatedDueDatePenalty;
-  return {
-    unreportedPenalty, underreportedPenalty, latePenalty,
-    납부지연가산세_상세: { 사전이자분_1호: dailyInterestPenalty, 고지후월할이자분_1의2호: monthlyInterestPenalty, 고지후정액3퍼센트분_3호: designatedDueDatePenalty }
-  };
-}
 
 function toolCalculateGiftTax(p) {
   return nxEngineTool_('calculate_gift_tax', p); // [2026.11.04] 서버 예비 계산을 걷어 내고 엔진 계산만(큰일 ③)
@@ -5715,7 +4945,7 @@ function toolCalculateInheritanceTax(p) {
 // 하나의 세액을 계산한 뒤, 각 상속인은 "자신이 받았거나 받을 재산이 전체 상속재산에서 차지하는 비율"만큼만
 // 납세의무를 진다. toolCalculateInheritanceTax의 결과(전체 세액)와 상속인별 실제상속재산가액만 있으면 계산되며,
 // 반올림 잔액은 실제상속재산가액이 가장 큰 상속인에게 몰아서 합계가 전체 금액과 정확히 일치하게 한다.
-// nonHeirPriorGiftTaxableBaseTotal·nonHeirPriorGiftAmountTotal: priorGiftTaxCreditPrecise_와 동일한 이유로
+// nonHeirPriorGiftTaxableBaseTotal·nonHeirPriorGiftAmountTotal: 엔진 priorGiftTaxCreditPrecise와 동일한 이유로
 // §13①2호(수유자 아닌 자에 대한 사전증여) 합계를 반영하려면 넘겨야 한다(시행령§3①1호 가목·나목).
 function toolAllocateInheritanceTaxByHeir(aggregateResult, heirs, nonHeirPriorGiftTaxableBaseTotal, nonHeirPriorGiftAmountTotal) {
   return nxEngineTool_('allocate_inheritance_tax_by_heir', { aggregateResult: aggregateResult, heirs: heirs, nonHeirPriorGiftTaxableBaseTotal: nonHeirPriorGiftTaxableBaseTotal, nonHeirPriorGiftAmountTotal: nonHeirPriorGiftAmountTotal });
@@ -5778,25 +5008,6 @@ function toolCalculateFarmlandGiftTaxReduction(p) {
   return nxEngineTool_('calculate_farmland_gift_tax_reduction', p); // [2026.11.04] 서버 예비 계산을 걷어 내고 엔진 계산만(큰일 ③)
 }
 
-// 증여의제이익(일감몰아주기·일감떼어주기 등)에 대한 세액 계산 — 상증세법 §45의3·§45의4는 증여재산공제가 적용되지 않고
-// (과세표준 = 증여의제이익 그대로), 일반 누진세율과 신고세액공제(3%)만 적용된다.
-// flatDeduction: §55①3호("제1호 및 제2호를 제외한 합산배제증여재산: 그 증여재산가액에서 3천만원을
-// 공제한 금액") 전용 — §45(재산취득자금 증여추정)처럼 §55①1호(§45의2)·2호(§45의3·45의4)에 속하지
-// 않는 합산배제증여재산에서만 30000000을 넘겨 쓴다. 1호·2호 해당분은 기존대로 0(미지정).
-function taxOnDeemedGiftProfit_(deemedGiftProfit, filingStatus, isFraudulent, underreportedTaxAmount, unpaidDays, unpaidTaxForLatePenalty, reportedInTime, appraisalFeeAmount, isOffshoreTransaction, flatDeduction, monthsAfterDesignatedDueDate, unpaidTaxAtDesignatedDueDate, unlistedStockAppraisalFeeAmount, fraudulentUnderreportedTaxAmount) {
-  // §55①1~3호 — 명의신탁재산 증여의제·§45의3·45의4 증여의제이익·기타 합산배제증여재산은 전부
-  // "그 금액에서 대통령령으로 정하는 증여재산의 감정평가 수수료를 뺀 금액"이 과세표준이다(3호는 3천만원도 추가로 뺀다).
-  // 시행령§46의2·§20의3③ — 일반 감정평가법인 등(1·3호) 수수료는 500만원, 비상장주식 신용평가전문기관
-  // 평가수수료(2호)는 별도로 1천만원 한도가 적용된다(일반 증여세 함수들과 동일 한도 구조).
-  const appraisalFeeDeduction = Math.min(Number(appraisalFeeAmount) || 0, 5000000) + Math.min(Number(unlistedStockAppraisalFeeAmount) || 0, 10000000);
-  const taxBase = Math.max(0, Math.round(deemedGiftProfit) - appraisalFeeDeduction - (Number(flatDeduction) || 0));
-  const calculatedTax = calcProgressiveTax_(taxBase, GIFT_INHERIT_TAX_BRACKETS);
-  const reportCredit = reportedInTime ? Math.round(calculatedTax * 0.03) : 0;
-  const taxAfterCredit = calculatedTax - reportCredit;
-  const penalties = giftFilingPenalties_(taxAfterCredit, filingStatus, isFraudulent, underreportedTaxAmount, unpaidDays, unpaidTaxForLatePenalty, isOffshoreTransaction, monthsAfterDesignatedDueDate, unpaidTaxAtDesignatedDueDate, fraudulentUnderreportedTaxAmount);
-  const finalTax = Math.max(0, taxAfterCredit + penalties.unreportedPenalty + penalties.underreportedPenalty + penalties.latePenalty);
-  return { taxBase, calculatedTax, reportCredit, penalties, finalTax };
-}
 
 // 일감몰아주기 증여의제 (상증세법 §45의3, 특수관계법인과의 거래를 통한 이익의 증여의제) — [별지 제10호의3서식]
 function toolCalculateRelatedPartyTransactionGiftTax(p) {
@@ -5809,43 +5020,6 @@ function toolCalculateBusinessOpportunityGiftTax(p) {
   return nxEngineTool_('calculate_business_opportunity_gift_tax', p); // [2026.11.04] 서버 예비 계산을 걷어 내고 엔진 계산만(큰일 ③)
 }
 
-// 명의신탁재산의 증여 의제 (상증세법§45의2) — 등기·등록·명의개서가 필요한 재산(토지·건물은 제외 —
-// 대표적으로 주식등) 중 실제소유자와 명의자가 다르면, 명의개서일(주식처럼 명의개서 대상 재산이면
-// 소유권취득일이 속한 해의 다음 해 말일의 다음 날)에 그 재산가액을 실제소유자가 명의자에게 증여한
-// 것으로 본다. §55①1호에 따라 과세표준 = 명의신탁재산의 금액(관계별 증여재산공제 없음, 감정평가
-// 수수료만 차감).
-// [2026.11.02 복잡사건 「오씨 명의신탁」] 증여로 보는 날·평가 기준일·신고기한·제척기간(상증법 §45의2①·§68① · 국세기본법 §26의2④ · 시행령 §12의3) — 예전엔 세액만 내고 날짜를 셈하지 않아
-//  해마다 다른 날·다른 값으로 여러 번 생기는 명의신탁(설립·증자·매수 뒤 명의개서 안 함)을 건별로 가를 수 없었다
-function nomineeTrustDates_(p) {
-  const ymd = function (s) { s = String(s || '').slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : ''; };
-  const pad = function (n) { return (n < 10 ? '0' : '') + n; };
-  const reg = ymd(p.nomineeRegistrationDate), own = ymd(p.ownershipAcquisitionDate);
-  let deemed = '', valuation = '', why = '';
-  if (p.isNameChangeNeglectCase && own) {
-    deemed = (Number(own.slice(0, 4)) + 2) + '-01-01'; valuation = own;
-    why = '명의개서를 하지 않은 경우 — 소유권취득일(' + own + ')이 속하는 해의 다음 해 말일의 다음 날, 평가는 소유권취득일 기준(§45의2① 괄호)';
-  } else if (reg) {
-    deemed = reg; valuation = reg; why = '타인 명의로 등기등(명의개서)을 한 날(§45의2① 본문)';
-  }
-  if (!deemed) return null;
-  const y = Number(deemed.slice(0, 4)), m = Number(deemed.slice(5, 7));
-  const dueEnd = new Date(Date.UTC(y, m - 1 + 4, 0)); // 증여일이 속하는 달의 말일부터 3개월(§68①)
-  const due = dueEnd.getUTCFullYear() + '-' + pad(dueEnd.getUTCMonth() + 1) + '-' + pad(dueEnd.getUTCDate());
-  const st = new Date(dueEnd.getTime() + 86400000), start = st.getUTCFullYear() + '-' + pad(st.getUTCMonth() + 1) + '-' + pad(st.getUTCDate());
-  const yrs = p.reportedInTime === true ? 10 : 15; // 무신고·거짓신고·부정행위는 15년(국세기본법 §26의2④)
-  const endD = new Date(Date.UTC(Number(start.slice(0, 4)) + yrs, Number(start.slice(5, 7)) - 1, Number(start.slice(8, 10)) - 1));
-  const end = endD.getUTCFullYear() + '-' + pad(endD.getUTCMonth() + 1) + '-' + pad(endD.getUTCDate());
-  const asOf = ymd(p.asOfDate);
-  return {
-    증여의제일: deemed, 평가기준일: valuation, 증여의제일_근거: why, 신고기한: due,
-    제척기간: { 기산일: start, 년: yrs, 만료일: end, 근거: '국세기본법 §26의2④(' + (yrs === 15 ? '무신고·부정행위 15년' : '신고한 경우 10년') + ') · 시행령 §12의3(신고기한 다음 날부터)', 지났나: asOf ? asOf > end : null,
-      특례: '부정행위로 포탈한 명의신탁 재산가액이 50억 원을 넘고 관련자가 살아 있으면 과세관청이 안 날부터 1년 안에 부과 가능(§26의2⑤) — 제척기간이 지났어도 확인할 것' },
-    // [2026.11.04 판정 정리] 부칙 제16102호(2018.12.31) §3: §4의2②는 2019.1.1 이후 증여로 의제되는 분부터 · §6 경과조치: 시행 전 실제소유자가 취득했으나 명의개서를 안 해 시행 뒤 의제되는 분은 종전 규정(명의자 납세) — 원문 확인
-    납세의무자: deemed >= '2019-01-01' && !(own && own < '2019-01-01') ? '실제소유자(상증법 §4의2② — 2018.12.31. 신설, 부칙 §3: 2019.1.1. 이후 증여로 의제되는 분부터)' : deemed >= '2019-01-01' ? '명의자(수증자) — 2019.1.1 전(' + own + ') 실제소유자가 취득하고 명의개서를 안 한 분은 종전 규정(부칙 제16102호 §6 경과조치), 실제소유자는 연대납세의무' : '명의자(수증자) — 실제소유자는 연대납세의무(2018.12.31. 개정 전 §4의2⑤)',
-    미납일수_참고: asOf && asOf > due ? Math.round((Date.parse(asOf) - Date.parse(due)) / 86400000) : null, // 신고기한 다음 날부터 기준일까지(납부지연가산세는 이 일수를 unpaidDays로 넘겨 계산, 국세기본법 §47의4)
-    합산: '명의신탁 증여의제는 합산배제증여재산(§47①) — 다른 증여와 10년 합산하지 않음, 증여재산공제 없음(§55①1호)'
-  };
-}
 function toolCalculateNomineeTrustGiftTax(p) {
   return nxEngineTool_('calculate_nominee_trust_gift_tax', p); // [2026.11.04] 서버 예비 계산을 걷어 내고 엔진 계산만(큰일 ③)
 }
@@ -5855,7 +5029,7 @@ function toolCalculateNomineeTrustGiftTax(p) {
 // 미입증금액이 "취득재산가액(또는 상환금액)의 20%"와 "2억원" 중 적은 금액에 미달하면 추정 자체를
 // 배제한다(시행령§34①). §47①에 따라 합산배제증여재산이나, §45는 §55①1호(§45의2)·2호(§45의3·45의4)
 // 어디에도 해당하지 않아 3호("제1호 및 제2호를 제외한 합산배제증여재산")가 적용되어 3천만원 정액공제
-// 후의 금액이 과세표준이다(taxOnDeemedGiftProfit_에 flatDeduction=30000000으로 반영).
+// 후의 금액이 과세표준이다(엔진 taxOnDeemedGiftProfit에 flatDeduction=30000000으로 반영).
 function toolCalculatePropertyAcquisitionFundsGiftTax(p) {
   return nxEngineTool_('calculate_property_acquisition_funds_gift_tax', p); // [2026.11.04] 서버 예비 계산을 걷어 내고 엔진 계산만(큰일 ③)
 }
@@ -5966,43 +5140,6 @@ function toolCalculateClawbackInterest(p) {
   return nxEngineTool_('calculate_clawback_interest', p); // [2026.11.04] 서버 예비 계산을 걷어 내고 엔진 계산만(큰일 ③)
 }
 
-function formatDateStr_(d) {
-  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-}
-function addMonthsToDateStr_(dateStr, months) {
-  const d = new Date(dateStr + 'T00:00:00');
-  if (isNaN(d.getTime())) return null;
-  d.setMonth(d.getMonth() + months);
-  return formatDateStr_(d);
-}
-function addYearsToDateStr_(dateStr, years) {
-  const d = new Date(dateStr + 'T00:00:00');
-  if (isNaN(d.getTime())) return null;
-  d.setFullYear(d.getFullYear() + years);
-  return formatDateStr_(d);
-}
-
-// 가산세 감면 등 (국세기본법§48) — 다른 계산기가 계산한 무신고·과소신고가산세액에 정당한 사유(①) 또는
-// 법정신고기한 경과 후 자진 수정신고·기한후신고(②)에 따른 감면율표를 적용한다.
-function computeAmendmentPenaltyReductionRate_(months, filingType) {
-  if (!(months >= 0)) return 0;
-  if (filingType === 'revised') {
-    if (months <= 1) return 0.90;
-    if (months <= 3) return 0.75;
-    if (months <= 6) return 0.50;
-    if (months <= 12) return 0.30;
-    if (months <= 18) return 0.20;
-    if (months <= 24) return 0.10;
-    return 0;
-  }
-  if (filingType === 'late_filing') {
-    if (months <= 1) return 0.50;
-    if (months <= 3) return 0.30;
-    if (months <= 6) return 0.20;
-    return 0;
-  }
-  return 0;
-}
 
 function toolCalculateFilingPenaltyReduction(p) {
   return nxEngineTool_('calculate_filing_penalty_reduction', p); // [2026.11.04] 서버 예비 계산을 걷어 내고 엔진 계산만(큰일 ③)
@@ -6018,13 +5155,6 @@ function toolCalculateTaxExclusionPeriod(p) {
   return nxEngineTool_('calculate_tax_exclusion_period', p); // [2026.11.04] 서버 예비 계산을 걷어 내고 엔진 계산만(큰일 ③)
 }
 
-// 취득세 주택 유상거래 sliding 세율 (지방세법§11①8호) — 6억원이하 1%, 9억원초과 3%,
-// 그 사이는 (취득가액×2/3억원-3)×1/100(소수점 넷째자리까지 반올림).
-function acquisitionTaxHouseSlidingRate_(value) {
-  if (value <= 600000000) return 0.01;
-  if (value > 900000000) return 0.03;
-  return Math.round((((value * 2 / 300000000) - 3) / 100) * 10000) / 10000;
-}
 
 // 취득세(지방세법 — 부동산) 계산. §11(부동산 취득세율)·§12(부동산외)·§13(과밀억제권역·사치성재산 중과)·
 // §13의2(법인·다주택자 중과, 조정대상지역 고가주택 무상취득 중과)·§15(세율의 특례)·§17(면세점)를 반영한다.
@@ -6070,37 +5200,6 @@ function toolCalculatePropertyTax(p) {
   return nxEngineTool_('calculate_property_tax', p); // [2026.11.04] 서버 예비 계산을 걷어 내고 엔진 계산만(큰일 ③)
 }
 
-// 저가양수·고가양도에 따른 이익의 증여의제 (상증세법 §35) — 특수관계인 간 재산을 시가보다 현저히 낮은(또는 높은) 가액으로
-// 거래하면 그 차액에서 일정 기준액을 뺀 금액을 증여받은(또는 증여한) 것으로 본다. 이 결과의 증여재산가액을 그대로
-// calculate_gift_tax의 giftAmount로 넣으면 정상적으로 증여재산공제·누진세율·신고세액공제가 적용된다(§35 자체는 별도 세율이 없음).
-// [2026.11.02 복잡사건 「한씨 부자 매매」] 싸게 산 사람이 나중에 팔 때 취득가액 = 실제 낸 값 + 과세된 증여재산가액(소득세법 시행령 §163⑩1호 — 상증법 §35 포함).
-//  예전엔 증여세만 셈하고 이 더하기를 알려 주지 않아, 재양도 계산이 실제 낸 값만으로 돼 같은 이익에 양도세가 또 붙었다
-function lowPriceResaleBasis_(p, r) {
-  // [2026.11.03 복잡사건 85 「고씨 비싸게 판 집」] 거래 양쪽 양도소득세 값까지 — 예전엔 저가양수 매수인 취득가액만 냈고, 고가양도는 "따로 볼 것"으로 끝나
-  //  ① 고가로 판 사람 양도가액에서 증여재산가액을 빼지 않고(소득세법 §96③2호가) ② 고가로 산 사람이 나중에 팔 때 낸 값 그대로 취득가액을 넣고(시행령 §167④)
-  //  ③ 저가로 판 사람의 시가 재계산(§101①·시행령 §167③ — 차액 3억 이상 또는 시가 5% 이상, 증여세 기준 30%보다 넓음)을 증여세가 0이면 알리지 않았다
-  const fmv = Number(p.fairMarketValue) || 0, paid = Number(p.transferPrice) || 0, gift = (r && r.과세대상여부 && Number(r.증여재산가액) > 0) ? Number(r.증여재산가액) : 0;
-  if (!r || r.error || !fmv || paid === fmv) return r;
-  const rel = p.isSpecialRelation !== false, diff = Math.abs(fmv - paid);
-  const 부당 = rel && (diff >= 300000000 || diff >= fmv * 0.05);
-  const 기준 = '차액 ' + diff + '원' + (부당 ? ' ≥ 3억 또는 시가 5%(' + Math.round(fmv * 0.05) + '원)' : ' < 3억·시가 5%(' + Math.round(fmv * 0.05) + '원)');
-  if (paid < fmv) {
-    if (gift) {
-      r.수증자_나중양도_취득가액 = paid + gift;
-      r.취득가액_근거 = '소득세법 시행령 §163⑩1호 — 상증법 §35로 증여세를 과세받은 증여재산가액을 취득가액에 더함: 실제 낸 값 ' + paid + '원 + 증여재산가액 ' + gift + '원. 매수인이 나중에 이 자산을 팔 때 acquisitionPrice에 이 값을 넣을 것(증여세를 실제로 과세받은 경우에 한함 — 신고·결정 확인)';
-    }
-    r.매도인_양도가액 = 부당 ? fmv : paid;
-    r.매도인_근거 = 부당 ? '소득세법 §101①·시행령 §167③1호·④ — 특수관계인에게 시가보다 싸게 팔아 ' + 기준 + ': 판 사람 양도가액을 시가 ' + fmv + '원으로 다시 셈(증여세 과세 여부와 따로)' : (rel ? '부당행위 기준 아래(' + 기준 + ') — 판 사람은 실제 받은 값' : '특수관계 없음 — 판 사람은 실제 받은 값');
-  } else {
-    r.매도인_양도가액 = paid - gift;
-    r.매도인_근거 = gift ? '소득세법 §96③2호가 — 비싸게 판 사람은 증여재산가액 ' + gift + '원을 양도가액에서 뺌: ' + paid + ' − ' + gift + ' = ' + (paid - gift) + '원(같은 돈에 증여세와 양도세가 겹치지 않게). 판 사람이 증여세 수증자(증여자는 산 사람)' : '증여재산가액 0 — 판 사람은 실제 받은 값';
-    r.매수인_나중양도_취득가액 = 부당 ? fmv : paid - gift;
-    r.취득가액_근거 = 부당 ? '소득세법 §101①·시행령 §167③1호·④ — 특수관계인에게서 시가보다 비싸게 사 ' + 기준 + ': 산 사람이 나중에 팔 때 취득가액은 시가 ' + fmv + '원. [확인 필요] 부당행위가 안 걸린다고 보면 시행령 §163⑩1호로 낸 값 − 증여재산가액 = ' + (paid - gift) + '원' : (gift ? '시행령 §163⑩1호 — 판 사람에게 과세된 증여재산가액을 빼서 ' + paid + ' − ' + gift + ' = ' + (paid - gift) + '원' : '부당행위 기준 아래(' + 기준 + ')·증여 없음 — 산 사람은 낸 값 그대로');
-    if (p.isListedStock) r.취득가액_근거 += ' · 상장주식은 시가를 법인세법 시행령 §89① 시가로, 3억·5% 기준 없이 봄(시행령 §167⑦)';
-  }
-  r.부당행위계산 = 부당;
-  return r;
-}
 function toolCalculateLowPriceTransferGiftAmount(p) {
   return nxEngineTool_('calculate_low_price_transfer_gift_amount', p); // [2026.11.04] 서버 예비 계산을 걷어 내고 엔진 계산만(큰일 ③)
 }
@@ -7475,14 +6574,7 @@ function handleSearchAddress(body) {
     function sortDongList_(list) {
       // [2026.10.08, 재검토128] juso.go.kr이 반환하는 순서가 숫자 순이 아니라서(세무사님 지적)
       // 동 번호를 숫자로 뽑아 정렬한다 — "가동"처럼 숫자가 없는 동명은 뒤로 보내고 한글 순.
-      return list.sort(function (a, b) {
-        const na = parseInt(a, 10), nb = parseInt(b, 10);
-        const aNum = !isNaN(na), bNum = !isNaN(nb);
-        if (aNum && bNum) return na - nb;
-        if (aNum) return -1;
-        if (bNum) return 1;
-        return a.localeCompare(b, 'ko');
-      });
+      return list.sort(dongHoCompare_);
     }
     const rawJuso = (data.results.juso || []).map(function (j) {
       // detBdNmList가 동 목록을 담고 있다(예: "101동,102동"). 필드가 비어있으면 단독 건물이라 동 구분이 없는 것.
@@ -7564,14 +6656,7 @@ function handleSearchAddressHo(body) {
       const ho = String(j.hoNm || '').trim();
       if (ho) seen[ho] = true;
     });
-    const hoList = Object.keys(seen).sort(function (a, b) {
-      const na = parseInt(a, 10), nb = parseInt(b, 10);
-      const aNum = !isNaN(na), bNum = !isNaN(nb);
-      if (aNum && bNum) return na - nb;
-      if (aNum) return -1;
-      if (bNum) return 1;
-      return a.localeCompare(b, 'ko');
-    });
+    const hoList = Object.keys(seen).sort(dongHoCompare_);
     return { hoList: hoList };
   } catch (e) {
     return { error: '상세주소 API 호출 실패: ' + e.message };
@@ -10270,7 +9355,7 @@ function smsFailLog_(where, msg) {
   try { ai_logBug({ entry: { kind: 'server', where: '문자 실패 · ' + where, message: String(msg || '').replace(/01[016789]-?\d{3,4}-?\d{4}/g, '[전화]').slice(0, 300) } }); } catch (e) {}
   try { if (typeof tg_sys_ === 'function') tg_sys_('문자 실패 · ' + where + ' — ' + String(msg || '').slice(0, 160)); } catch (e) {} // [2026-11-29 텔레그램 4단계] 시스템 주제로 소리 없이
   // 문자가 안 되니 아침 알림 묶음에 한 줄(그것도 실패하면 오류 기록(설정 › 운영·반영 탭 「운영 버전·오류 기록」 카드)에만 남음)
-  try { withLock_(5000, function () { const p = PropertiesService.getScriptProperties(); let q = []; try { q = JSON.parse(p.getProperty(NOTIFY_DIGEST_PROP_) || '[]'); } catch (e) { q = []; } q.push(Utilities.formatDate(new Date(), 'Asia/Seoul', 'MM-dd HH:mm') + ' 문자 실패: ' + where); p.setProperty(NOTIFY_DIGEST_PROP_, JSON.stringify(q.slice(-30))); }); } catch (e) {}
+  try { withLockStrict_(5000, function () { const p = PropertiesService.getScriptProperties(); let q = []; try { q = JSON.parse(p.getProperty(NOTIFY_DIGEST_PROP_) || '[]'); } catch (e) { q = []; } q.push(Utilities.formatDate(new Date(), 'Asia/Seoul', 'MM-dd HH:mm') + ' 문자 실패: ' + where); p.setProperty(NOTIFY_DIGEST_PROP_, JSON.stringify(q.slice(-30))); }); } catch (e) {}
 }
 /** SOLAPI REST API v4 표준 서명 방식(HMAC-SHA256)으로 문자 1건을 보낸다. */
 function sendSolapiSms_(apiKey, apiSecret, from, to, text) {
@@ -10382,7 +9467,8 @@ function workAppendLog_(body) {
   const text = String(body.text || '').replace(/\s+/g, ' ').trim().slice(0, 500);
   if (!text) return { error: '남길 글이 없습니다.' };
   const now = new Date();
-  work_updateCase({ id: c.id, 작업일지: (Array.isArray(c.작업일지) ? c.작업일지 : []).concat([{ id: 'log_' + now.getTime(), date: Utilities.formatDate(now, 'Asia/Seoul', 'yyyy-MM-dd'), text: text, dueDate: '' }]) });
+  const saved = work_updateCase({ id: c.id, 작업일지: (Array.isArray(c.작업일지) ? c.작업일지 : []).concat([{ id: 'log_' + now.getTime(), date: Utilities.formatDate(now, 'Asia/Seoul', 'yyyy-MM-dd'), text: text, dueDate: '' }]) });
+  if (!saved || saved.error || saved.success === false) { const why = (saved && (saved.error || saved.message)) || '사건 저장 실패'; console.error('작업일지 적기 실패: ' + why); return { error: why }; }
   if (body.consult && c.고객ID) { try { client_addConsultLog({ 고객ID: c.고객ID, 고객명: String(c.고객명 || ''), 유형: String(body.kind || '메모'), 내용: text, 사건ID: c.id, 담당자: '세무사님(휴대폰)' }); } catch (e) {} }
   return { success: true, caseName: String(c.사건명 || c.고객명 || '') };
 }
@@ -10873,68 +9959,6 @@ function improveReportRebuildSoon() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'improveReportRebuildSoon') { try { ScriptApp.deleteTrigger(t); } catch (e) {} } });
   try { buildImprovementReport_(); } catch (e) { console.error('개선 후보 보고서 실패: ' + (e && e.message)); }
 }
-/**
- * 매일 새벽, "0 빈폴더"(기본 작업폴더 — NX_DEFAULT_FOLDER_ID)에 "오늘의 요약.md"를 만들어둔다.
- * NX-Work를 켜면 항상 이 폴더가 맨 처음 열리는 것을 역이용해서, 마감 현황·어젯밤 자기점검
- * 결과를 한눈에 보는 홈 화면처럼 쓰기 위함. 예약신청 현황은 별도 Apps Script 프로젝트
- * 소관이라 여기서는 다루지 않는다(안내 문구만 남김).
- */
-function generateDailyBriefing_() {
-  const defaultFolder = getDefaultFolder();
-  if (!defaultFolder) return;
-
-  const todayStr = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
-  const in3Days = Utilities.formatDate(new Date(Date.now() + 3 * 86400000), 'Asia/Seoul', 'yyyy-MM-dd');
-
-  const entries = readGlobalLogEntries_().filter(function (e) { return e.dueDate; });
-  const overdue = entries.filter(function (e) { return e.dueDate < todayStr; });
-  const dueToday = entries.filter(function (e) { return e.dueDate === todayStr; });
-  const dueSoon = entries.filter(function (e) { return e.dueDate > todayStr && e.dueDate <= in3Days; });
-
-  let body = '# 오늘의 요약 (' + todayStr + ')\n\n';
-
-  body += '## 마감 현황\n';
-  if (!overdue.length && !dueToday.length && !dueSoon.length) {
-    body += '임박한 마감이 없습니다.\n\n';
-  } else {
-    if (overdue.length) {
-      body += '### ⚠️ 기한 지남 (' + overdue.length + '건)\n';
-      overdue.forEach(function (e) { body += '- ' + e.pathKey + ' — ' + e.text + ' (마감 ' + e.dueDate + ')\n'; });
-      body += '\n';
-    }
-    if (dueToday.length) {
-      body += '### 오늘 마감 (' + dueToday.length + '건)\n';
-      dueToday.forEach(function (e) { body += '- ' + e.pathKey + ' — ' + e.text + '\n'; });
-      body += '\n';
-    }
-    if (dueSoon.length) {
-      body += '### 3일 내 마감 예정 (' + dueSoon.length + '건)\n';
-      dueSoon.forEach(function (e) { body += '- ' + e.pathKey + ' — ' + e.text + ' (마감 ' + e.dueDate + ')\n'; });
-      body += '\n';
-    }
-  }
-
-  body += '## 어젯밤 시스템 자기점검\n';
-  try {
-    const chiefFolder = getChiefManagerFolder_();
-    if (chiefFolder) {
-      const reportFolder = getOrCreateSubfolder_(chiefFolder, '_점검리포트');
-      const reportName = '점검리포트_' + todayStr + '.md'; // runNightlySystemAudit이 먼저 실행되어 오늘자 리포트가 이미 있음
-      const content = readFileIfExists_(reportFolder, reportName);
-      if (content) {
-        body += (content.indexOf('문제없음') !== -1)
-          ? '오늘은 특별한 문제가 발견되지 않았습니다.\n\n'
-          : '확인이 필요한 내용이 있습니다 — 총괄관리자 폴더의 `_점검리포트/' + reportName + '` 파일을 확인해주세요.\n\n';
-      } else {
-        body += '점검리포트를 아직 찾지 못했습니다.\n\n';
-      }
-    }
-  } catch (e) { }
-
-  body += '## 참고\n예약신청 현황은 이 요약에 아직 포함되지 않습니다 — 넥스 「예약·상담」 화면에서 확인해 주세요.\n';
-
-  writeFileOverwrite_(defaultFolder, '오늘의 요약.md', body, 'text/markdown');
-}
 
 /**
  * 새벽 트리거가 실제로 부르는 진입함수 — 점검, 개선요구사항 처리 등을 순서대로 실행한다([2026.10.20] 오늘의 요약 생성은 중단).
@@ -10948,7 +9972,7 @@ function runNightlyChiefManager() {
   // [2026.10.09] 템플릿 점검(Sonnet)은 야간 자동 실행을 멈추고 "템플릿다듬기" 화면 버튼으로만 돈다 —
   // 세무사님 결정(시스템 루틴은 토큰 0). 함수·버튼은 그대로 있다.
   // [2026.10.20] 세무사님 "중복이면 정리하자" — '오늘의 요약.md'(기본 작업폴더) 새벽 생성을 멈춘다. 내용(경과지 마감 현황·어젯밤
-  // 자기점검 한 줄·은퇴한 admin 안내)이 대시보드 "📋 사건 경과·마감 현황" 카드·"시스템 자기점검" 줄과 겹쳤다. 함수(generateDailyBriefing_)는 남겨 둠.
+  // 자기점검 한 줄·은퇴한 admin 안내)이 대시보드 "📋 사건 경과·마감 현황" 카드·"시스템 자기점검" 줄과 겹쳤다.
   // [2026.09 신규] 사건 폴더 안의 현금영수증 파일을 매일 밤 훑어 자문내역에 자동 기록.
   try { runCashReceiptScan_(); } catch (err) { console.error('현금영수증 자동 인식 실패: ' + err.message); }
   try { booking_nightlyLinkReview_(); } catch (err) { console.error('예약 연결 후보 점검 실패: ' + err.message); } // [2026.10.30] 사건에 안 이은 확정 예약 ↔ 같은 고객 새 사건 짝(토큰 0)
@@ -11431,11 +10455,6 @@ function manageApp_checkPasswordRaw_(pw) {
   return { ok: ok && !!token, token: token };
 }
 
-// [2026.10.19 보안] 예전 manageApp_getApiSecret(로그인하면 API_SECRET 원문을 화면에 내려줌)은 없앴다 — job AI 대화는 이제
-// API_SECRET 대신 세션 토큰(_token)을 doPost에 실어 보낸다. 옛 화면이 부르면 빈 값만 돌려준다.
-function manageApp_getApiSecret(token) {
-  return '';
-}
 
 // [2026.09] 설정 화면 — 비밀번호 변경. 이미 로그인된 상태라도 현재 비밀번호를 한 번 더 확인해서,
 // 자리를 비운 사이 누가 열려있는 화면으로 바로 비밀번호를 바꿔버리는 것을 막는다.
@@ -11495,7 +10514,6 @@ function manageApp_call(action, payload, sessionToken, lastInputAt) {
 // =========================================================
 const BOOKING_CALENDAR_ID = 'primary';
 const BOOKING_CONSULT_DURATION_MIN = 60;
-const BOOKING_BUSINESS_HOURS = { start: 9, end: 18 };
 const BOOKING_SHEET_ID = '1HMMKMd0bp7kjK7Z8oSMJy2TSXFKB0EUC1XCIjSsfrmQ';
 const BOOKING_OWNER_PHONE = '01050419639';
 const BOOKING_COLOR_PENDING = '11';    // 신청 대기 (토마토, 붉은 계통)
@@ -11821,7 +10839,6 @@ function booking_clearCaseLink_(caseId) {
 //  시트 칸(1부터): 15 결과 · 16 결과일 · 17 결과메모 · 18 연결제외사건ID(쉼표) · 19 연결후보(JSON, 밤 점검이 씀)
 // =========================================================
 const BOOKING_EXTRA_HEADERS_ = ['결과', '결과일', '결과메모', '연결제외사건ID', '연결후보', '방번호', '의뢰방식', '착수금', '입금상태']; // [2026-12-23 차례 2] 창구 「자문 의뢰」 칸 넷(20~23번째 — EumAsk.js)
-const BOOKING_RESULTS_ = ['상담완료', '사건접수', '노쇼', '고객취소', '사무소취소', '일정변경'];
 const BOOKING_MATCH_BEFORE_DAYS_ = 30;   // 예약일 30일 전에 만든 사건부터
 const BOOKING_MATCH_AFTER_DAYS_ = 180;   // 예약일 180일 뒤에 만든 사건까지 후보로 본다
 function booking_ensureExtraHeaders_(sheet) {
@@ -13140,7 +12157,17 @@ function client_colMap_(headers, headerList) {
   return map;
 }
 
-function client_dateStr_(v) {
+// 동·호 번호 차례 — 숫자가 있으면 숫자 순, 없는 이름("가동")은 뒤로 보내고 한글 순
+function dongHoCompare_(a, b) {
+  const na = parseInt(a, 10), nb = parseInt(b, 10);
+  const aNum = !isNaN(na), bNum = !isNaN(nb);
+  if (aNum && bNum) return na - nb;
+  if (aNum) return -1;
+  if (bNum) return 1;
+  return a.localeCompare(b, 'ko');
+}
+
+function sheetDateStr_(v) {
   if (!v) return '';
   if (v instanceof Date) return Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd');
   return String(v).slice(0, 10);
@@ -13186,7 +12213,7 @@ function client_readClient_(col, row) {
   return {
     id: row[col.id], 성명: String(row[col.성명] || ''), 전화번호: String(row[col.전화번호] || ''), 구분: row[col.구분],
     사업자번호: String(row[col.사업자번호] || ''), 메모: row[col.메모],
-    등록일: client_dateStr_(row[col.등록일]), 수정일: client_dateStr_(row[col.수정일]),
+    등록일: sheetDateStr_(row[col.등록일]), 수정일: sheetDateStr_(row[col.수정일]),
     추가연락처: client_parseExtraContacts_(row[col.추가연락처]),
     주소: String(row[col.주소] || ''),
     // [2026.09.19 신규] 주민등록번호는 암호문조차 목록 조회에 안 실어보낸다 — 등록 여부만
@@ -13208,7 +12235,7 @@ function client_splitPhoneNumbers_(raw) {
 function client_readLog_(col, row) {
   return {
     id: row[col.id], 고객ID: row[col.고객ID], 고객명: row[col.고객명],
-    날짜: client_dateStr_(row[col.날짜]), 담당자: row[col.담당자], 유형: row[col.유형],
+    날짜: sheetDateStr_(row[col.날짜]), 담당자: row[col.담당자], 유형: row[col.유형],
     내용: row[col.내용], 관계: row[col.관계], 금액: row[col.금액], 수취증빙: row[col.수취증빙], 리뷰: row[col.리뷰],
     생성일: row[col.생성일], 승인번호: row[col.승인번호], 사건ID: row[col.사건ID],
     중복정리: row[col.중복정리] || ''
@@ -13256,7 +12283,7 @@ function client_auditDuplicates_() {
       성명: String(data[i][col.성명] || '').trim(),
       전화번호: String(data[i][col.전화번호] || '').trim(),
       구분: data[i][col.구분] || '',
-      등록일: work_dateStr_(data[i][col.등록일]),
+      등록일: sheetDateStr_(data[i][col.등록일]),
       사건수: caseCountByClientId[id] || 0
     });
   }
@@ -13649,7 +12676,7 @@ function client_sendSms(params) {
     client_addConsultLog({ 고객ID: clientId, 고객명: String(found.row[col.고객명] || ''), 유형: '문자 발송', 내용: message.slice(0, 1000), 사건ID: caseId, 담당자: params.via === 'ai' ? '넥스 초안(세무사님 확인 후 발송)' : '' });
     if (caseId) {
       const wc = job_findCase_(caseId);
-      if (wc) work_updateCase({ id: wc.id, 작업일지: (Array.isArray(wc.작업일지) ? wc.작업일지 : []).concat([{ id: 'log_' + Date.now(), date: Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd'), text: '[고객 문자] ' + message.replace(/\s+/g, ' ').slice(0, 200), dueDate: '' }]) });
+      if (wc) work_updateCaseMust_({ id: wc.id, 작업일지: (Array.isArray(wc.작업일지) ? wc.작업일지 : []).concat([{ id: 'log_' + Date.now(), date: Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd'), text: '[고객 문자] ' + message.replace(/\s+/g, ' ').slice(0, 200), dueDate: '' }]) });
     }
   } catch (e) { logNote = ' (상담 기록 남기기는 실패: ' + (e && e.message || e) + ')'; }
   return { success: true, message: logNote ? '문자는 보냈습니다' + logNote : '' };
@@ -13794,7 +12821,7 @@ function findConsultCaseByFileName_(fileName, data, col) {
   for (let i = 1; i < data.length; i++) {
     if (String(data[i][col.고객명] || '').trim() !== name) continue;
     if (data[i][col.업무유형] !== '상담') continue;
-    const sortKey = String(data[i][col.의뢰일] || '') || work_dateStr_(data[i][col.생성일]);
+    const sortKey = String(data[i][col.의뢰일] || '') || sheetDateStr_(data[i][col.생성일]);
     if (!best || sortKey > best.sortKey) {
       best = { 고객명: data[i][col.고객명], 고객ID: data[i][col.고객ID], caseId: data[i][col.id], sortKey: sortKey };
     }
@@ -14355,39 +13382,6 @@ function rh_collectReportFilesInFolder_(folder, out, caseId, 고객명, 사건�
   }
 }
 
-// [2026.09.17 신규] "보고서 모음 대정비" — (1) 의뢰내용류 파일은 <사건의뢰서>로 통일(위
-// rh_isReportFile_에서 이미 보고서 모음 노출 자체는 제외해뒀음), (2) 나머지 보고서 파일명에서
-// 사건명을 떼고 시스템 고유 명칭(검토서/자문보고서/.../번역서)만 남긴다. 세무사님 지시 —
-// "같은 사건에 같은 유형 보고서가 여러 개일 리 없다, 그런 경우가 보이면 진짜 같은 것인지
-// 반드시 확인해야 하고 내용이 다르면 사람이 직접 세부명칭을 정해야 한다": 자동으로 번호를
-// 붙이거나 추측하지 않고, 같은 사건 안에서 같은 새 이름으로 겹치는 경우는 "충돌"로만 보고하고
-// 건드리지 않는다. rh_isReportFile_로는 의뢰내용류가 걸러지므로, 이 스캔은 그 필터를 타지
-// 않는 별도의 재귀 탐색을 쓴다(의뢰내용류도 봐야 이름을 바꿔줄 수 있음).
-function rh_collectAllCandidateFilesInFolder_(folder, out) {
-  const fIter = folder.getFiles();
-  while (fIter.hasNext()) {
-    const f = fIter.next();
-    const name = f.getName();
-    const mimeType = f.getMimeType();
-    if (!rh_isIntakeLikeFile_(name) && !(RH_REPORT_MIME_ALLOW_[mimeType] || RH_REPORT_EXT_RE_.test(name))) continue;
-    out.push({ id: f.getId(), name: name, mimeType: mimeType });
-  }
-  const subIter = folder.getFolders();
-  while (subIter.hasNext()) {
-    const sf = subIter.next();
-    if (caseIsFiledReturnFolder_(sf.getName())) continue; // 이미 낸 신고서 보관 폴더 — 이름 바꾸기 대상 아님
-    rh_collectAllCandidateFilesInFolder_(sf, out);
-  }
-}
-function rh_guessReportTypeLabelFromName_(base) {
-  let found = null;
-  Object.keys(RW_DOCTYPE_FILENAME_LABELS_BY_CODE_).forEach(function (code) {
-    const label = RW_DOCTYPE_FILENAME_LABELS_BY_CODE_[code];
-    if (found) return;
-    if (base === label || base.slice(-(label.length + 1)) === ('_' + label)) found = label;
-  });
-  return found;
-}
 // [2026.11.14 보고서 정식 이름·한 폴더 — 쌓인 파일 정리] 세무사님 "모든 보고서는 보고서명 정식 명명규칙에 따르도록" / "보고서폴더로 합치자" / "권장대로 하라"
 //  미리 보기 → 세무사님 승인 → 고른 줄만 적용 → 옮긴 목록·되돌리기
 //  (옮긴 목록: 총괄관리자/_기록/보고서이름정리_옮긴목록_*.json)
@@ -14724,103 +13718,6 @@ function handleDeleteReportFile(body) {
   });
 }
 
-// [2026.09.16 임시, 1회성] "내부보고서"/"보고서" 폴더를 "보고서_내부"/"보고서_외부"로 개명하고,
-// 그 안의 옛 보고서 파일("사건명.md"/"사건명.html"만 있고 문서유형이 파일명에 없던 것들)을
-// "사건명_문서유형" 규칙으로 맞춘다. 문서유형은 파일명만으로는 알 수 없으므로(그게 바로
-// 이번에 고친 문제) 파일 내용 앞부분에서 유형을 나타내는 단어를 찾아 추정한다 — 확신이 서는
-// 경우만 이름을 바꾸고, 못 찾으면 그대로 두고 목록에 남겨 직접 확인하시게 한다(추측으로
-// 잘못된 유형 이름을 붙이지 않기 위함).
-// [2026.09.17 버그수정] "검토서"를 <종합검토서>(사건 전반)/<개별검토서_세부명칭>(특정 쟁점
-// 국한)로 나누기로 하면서, 파일명이나 내용에 "검토서"라는 단어가 있다는 것만으로는 둘 중
-// 어느 쪽인지 기계가 판단할 수 없게 됐다 — review는 이 자동추정 맵에서 아예 빼서, 해당하는
-// 옛 파일은 전부 "판단불가"(사람이 직접 종합/개별 중 골라 이름을 정해야 함)로 넘어가게 한다.
-const RW_DOCTYPE_FILENAME_LABELS_BY_CODE_ = {
-  advisory: '자문보고서', filing: '신고보고서', reference: '참고보고서',
-  progress: '진행보고서', appeal_petition: '불복청구서', summary: '요약보고서', translation: '번역서',
-  audit_opinion: '조사의견서', explanation: '소명서', refund_claim: '경정청구서', // [2026-11-27 ⑥]
-  poa: '위임장', poa_revoke: '위임해지', // [2026-11-27] 세무조사 위임장·위임해지(Poa.js)
-  contract: '수임계약서', // [2026-12-01] 수임계약서
-  proposal: '용역제안서' // [2026-12-02] 용역제안서
-};
-function rw_guessDocTypeFromContent_(content) {
-  const head = String(content || '').slice(0, 800);
-  if (/용역\s*제안서/.test(head)) return 'proposal'; // [2026-12-02] 용역제안서 — 안내 주석에 「수임계약서」 낱말이 있어 먼저 본다
-  if (/수임\s*계약서/.test(head)) return 'contract'; // [2026-12-01] 수임계약서 — 업무 문장(불복·조사 등)보다 먼저
-  if (/경정\s*청구서/.test(head)) return 'refund_claim'; // [2026-11-27 ⑥] 불복 낱말보다 먼저
-  if (/세무\s*조사\s*의견서|조사\s*의견서/.test(head)) return 'audit_opinion';
-  if (/^#\s*소명서|소명서\b/.test(head)) return 'explanation';
-  if (head.indexOf('불복') !== -1 || head.indexOf('이의신청') !== -1 || head.indexOf('심사청구') !== -1 || head.indexOf('심판청구') !== -1) return 'appeal_petition';
-  if (head.indexOf('번역') !== -1) return 'translation';
-  if (head.indexOf('신고') !== -1 && head.indexOf('보고서') !== -1) return 'filing';
-  if (head.indexOf('참고') !== -1 && head.indexOf('보고서') !== -1) return 'reference';
-  if (head.indexOf('진행') !== -1 && head.indexOf('보고서') !== -1) return 'progress';
-  if (head.indexOf('요약') !== -1 && head.indexOf('보고서') !== -1) return 'summary';
-  if (head.indexOf('자문') !== -1) return 'advisory';
-  return null;
-}
-function migrateReportFoldersAndFilenames_() {
-  const sheet = work_getSheet_();
-  const data = sheet.getDataRange().getValues();
-  const col = work_colMap_(data[0]);
-  const log = [];
-  let foldersRenamed = 0, filesRenamed = 0, filesUnclear = 0;
-  // [2026.11.14] 폴더를 「보고서」 하나로 합친 뒤라 이 1회성 개명('보고서' → 외부 폴더)을 다시 돌리면 거꾸로 된다 — 막는다
-  if (WORK_SUBFOLDER_INTERNAL_REPORT === MY_SUBFOLDER_REPORT) return { success: false, message: '보고서 폴더를 하나로 합친 뒤라 이 옛 개명은 쓰지 않습니다(2026-11-14).' };
-  const RENAME_PAIRS = [['내부보고서', WORK_SUBFOLDER_INTERNAL_REPORT], ['보고서', MY_SUBFOLDER_REPORT]];
-  for (let i = 1; i < data.length; i++) {
-    const caseId = data[i][col.id];
-    const folderId = data[i][col.폴더ID];
-    if (!caseId || !folderId) continue;
-    let caseFolder;
-    try { caseFolder = DriveApp.getFolderById(folderId); } catch (err) { continue; }
-    const 사건명 = String(data[i][col.사건명] || '').trim();
-    RENAME_PAIRS.forEach(function (pair) {
-      const oldName = pair[0], newName = pair[1];
-      const it = caseFolder.getFoldersByName(oldName);
-      while (it.hasNext()) {
-        const sub = it.next();
-        if (sub.getName() !== newName) {
-          sub.setName(newName);
-          foldersRenamed++;
-          log.push(사건명 + ': 폴더 "' + oldName + '" → "' + newName + '"');
-        }
-        const fIter = sub.getFiles();
-        while (fIter.hasNext()) {
-          const f = fIter.next();
-          const m = f.getName().match(/\.(md|html?|htm)$/i);
-          if (!m) continue;
-          const ext = m[0];
-          const base = f.getName().slice(0, -ext.length);
-          if (base !== 사건명) continue; // 이미 규칙대로 바뀌었거나 사람이 따로 지은 이름 — 손대지 않음
-          let content = '';
-          try { content = f.getBlob().getDataAsString('UTF-8'); } catch (err) { /* 읽기 실패해도 계속 진행 */ }
-          const guessedType = rw_guessDocTypeFromContent_(content);
-          const label = guessedType && RW_DOCTYPE_FILENAME_LABELS_BY_CODE_[guessedType];
-          if (label) {
-            const newFileName = base + '_' + label + ext;
-            f.setName(newFileName);
-            filesRenamed++;
-            log.push('  · "' + f.getName() + '" ← 파일명 변경(추정 유형: ' + label + ')');
-          } else {
-            filesUnclear++;
-            log.push('  · "' + f.getName() + '" — 문서유형을 못 알아내 이름 그대로 둠(직접 확인 필요)');
-          }
-        }
-      }
-    });
-  }
-  const reportText = '폴더 개명: ' + foldersRenamed + '건\n파일명 변경: ' + filesRenamed + '건\n유형 추정 실패(수동 확인 필요): ' + filesUnclear + '건\n\n' + log.join('\n');
-  let fileUrl = '';
-  try {
-    const chiefFolder = getChiefManagerFolder_();
-    if (chiefFolder) {
-      const auditFolder = getOrCreateSubfolder_(chiefFolder, '_사건폴더감사');
-      const file = writeFileOverwrite_(auditFolder, '보고서폴더파일개명_' + Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd_HHmm') + '.md', reportText, MimeType.PLAIN_TEXT);
-      fileUrl = file.getUrl();
-    }
-  } catch (err) { /* 무시 */ }
-  return { foldersRenamed: foldersRenamed, filesRenamed: filesRenamed, filesUnclear: filesUnclear, fileUrl: fileUrl };
-}
 
 // 템플릿다듬기: 이미 매일 밤 도는 runTemplateReview_()의 결과 파일을 그대로 읽어 보여준다
 // (새 점검 로직을 또 만들지 않고 기존 야간작업을 재사용) + "지금 다시 점검" 버튼용 즉시실행.
@@ -14846,7 +13743,6 @@ function handleGetLatestTemplateReview(body) {
   const chiefFolder = getChiefManagerFolder_();
   if (!chiefFolder) return { date: null, content: statsMd || '총괄관리자 폴더가 설정되어 있지 않습니다.' };
   const folder = getOrCreateSubfolder_(chiefFolder, '_템플릿점검');
-  const todayStr = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
   for (let back = 0; back < 35; back++) {
     const d = new Date(Date.now() - back * 86400000);
     const dateStr = Utilities.formatDate(d, 'Asia/Seoul', 'yyyy-MM-dd');
@@ -15593,7 +14489,7 @@ function client_dedupCashReceiptLogs_(logSheet, col, clientIdFilter) {
     if (!고객ID) continue;
     if (clientIdFilter && 고객ID !== clientIdFilter) continue;
     if (String(data[i][col.수취증빙] || '') !== '현금영수증') continue;
-    const key = 고객ID + '::' + client_dateStr_(data[i][col.날짜]) + '::' + String(data[i][col.금액] || '');
+    const key = 고객ID + '::' + sheetDateStr_(data[i][col.날짜]) + '::' + String(data[i][col.금액] || '');
     (groups[key] = groups[key] || []).push(i);
   }
   let mergedCount = 0;
@@ -16319,93 +15215,6 @@ function work_colMap_(headers) {
   return map;
 }
 
-// [2026.09 임시, 1회성] 흡수된 사건들의 사건명/폴더명을 시스템 명명규칙(work_generateUniqueCaseName_)
-// 그대로 재작성하고 Drive 폴더명도 동기화한다. 먼저 "고객명(납세자)"가 흡수 당시 통째로
-// 고객명 하나로 잘못 들어간 것들(고객J(고객J 납세자)과 같은 패턴)을 고객명/납세자로 분리한 뒤,
-// 세목이 있는 모든 사건의 사건명을 규칙대로 다시 만든다. 세목이 아직 없는 사건은 규칙을
-// 적용할 수 없어 건너뛰고 목록만 남긴다.
-function normalizeAllCaseNamesAndClients_() {
-  return withLock_(30000, function () {
-    const sheet = work_getSheet_();
-    const log = [];
-    let data = sheet.getDataRange().getValues();
-    const col = work_colMap_(data[0]);
-
-    // 1단계: 고객명 필드에 "이름(다른이름)"이 통째로 들어간 것 분리
-    const parenPattern = /^(.+?)\(([^()]+)\)$/;
-    for (let i = 1; i < data.length; i++) {
-      const rawName = String(data[i][col.고객명] || '').trim();
-      const m = rawName.match(parenPattern);
-      if (!m) continue;
-      const currentTaxpayer = String(data[i][col.납세자] || '').trim();
-      if (currentTaxpayer && currentTaxpayer !== rawName) continue; // 이미 제대로 분리되어 있으면 건너뜀
-      const realCust = m[1].trim();
-      const taxpayer = m[2].trim();
-      const rowNum = i + 1;
-      const newClientMatch = client_findOrCreateByName_(realCust, '');
-      sheet.getRange(rowNum, col.고객ID + 1).setValue(newClientMatch.id);
-      sheet.getRange(rowNum, col.고객명 + 1).setValue(realCust);
-      sheet.getRange(rowNum, col.납세자 + 1).setValue(taxpayer);
-      log.push('고객명 분리: "' + rawName + '" → 고객명=' + realCust + ', 납세자=' + taxpayer);
-      try {
-        const sheets = client_getSheets_();
-        const cdata = sheets.clients.getDataRange().getValues();
-        const ccol = client_colMap_(cdata[0], CLIENT_HEADERS);
-        for (let k = cdata.length - 1; k >= 1; k--) {
-          if (String(cdata[k][ccol.성명] || '').trim() === rawName) {
-            sheets.clients.deleteRow(k + 1);
-            log.push('잘못된 고객레코드 삭제: ' + rawName);
-          }
-        }
-      } catch (err) { log.push('고객레코드 정리 실패(' + rawName + '): ' + err.message); }
-    }
-
-    data = sheet.getDataRange().getValues();
-
-    // 2단계: 세목이 있는 모든 사건의 사건명을 규칙대로 재작성 + 폴더명 동기화
-    for (let i = 1; i < data.length; i++) {
-      const rowNum = i + 1;
-      const seMok = String(data[i][col.세목] || '').trim();
-      const 고객명 = String(data[i][col.고객명] || '').trim();
-      if (!고객명 || !seMok) continue;
-      const 고객ID = data[i][col.고객ID];
-      const upType = String(data[i][col.업무유형] || '').trim();
-      const 납세자 = String(data[i][col.납세자] || '').trim() || 고객명;
-      const oldName = String(data[i][col.사건명] || '').trim();
-      sheet.getRange(rowNum, col.사건명 + 1).setValue(''); // 자기 자신과 충돌 방지
-      const newName = work_generateUniqueCaseName_(sheet, col, 고객ID, 고객명, seMok, upType, 납세자);
-      sheet.getRange(rowNum, col.사건명 + 1).setValue(newName);
-      if (newName !== oldName) {
-        const fid = String(data[i][col.폴더ID] || '').trim();
-        if (fid) {
-          try { DriveApp.getFolderById(fid).setName(newName); } catch (err) { log.push('폴더명변경 실패(' + oldName + '): ' + err.message); }
-        }
-        log.push(oldName + ' → ' + newName);
-      }
-    }
-
-    data = sheet.getDataRange().getValues();
-    const noSemok = [];
-    for (let i = 1; i < data.length; i++) {
-      if (!String(data[i][col.세목] || '').trim()) {
-        noSemok.push(String(data[i][col.사건명] || '') + ' (고객명:' + data[i][col.고객명] + ')');
-      }
-    }
-
-    const reportText = '=== 이름변경 (' + log.length + '건) ===\n' + log.join('\n') + '\n\n=== 세목 없어 규칙 적용 못한 것 (' + noSemok.length + '건) ===\n' + noSemok.join('\n');
-    let fileUrl = '';
-    try {
-      const chiefFolder = getChiefManagerFolder_();
-      if (chiefFolder) {
-        const auditFolder = getOrCreateSubfolder_(chiefFolder, '_사건폴더감사');
-        const file = writeFileOverwrite_(auditFolder, '이름규칙정리_' + Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd_HHmm') + '.md', reportText, MimeType.PLAIN_TEXT);
-        fileUrl = file.getUrl();
-      }
-    } catch (err) { /* 파일 저장 실패해도 Logger.log로 일부는 확인 가능 */ }
-    Logger.log('결과파일: ' + fileUrl + '\n\n' + reportText);
-    return { fileUrl: fileUrl, renameLog: log, noSemokList: noSemok };
-  });
-}
 
 // dateFns.addMonths와 동일하게 동작: 같은 일(day)을 유지하되, 그 달에 없는 날짜면 그 달의
 // 말일로 맞춘다(롤오버시키지 않음). explorer.js 기한계산 팝업과 계산 결과를 일치시키기 위함.
@@ -16492,12 +15301,6 @@ function work_rowForWrite_(col, row, sheet) {
     return dateOnly[i] ? Utilities.formatDate(v, tz, 'yyyy-MM-dd') : Utilities.formatDate(v, sheetTz, 'yyyy-MM-dd HH:mm:ss');
   });
 }
-function work_dateStr_(v) {
-  if (!v) return '';
-  if (v instanceof Date) return Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd');
-  return String(v).slice(0, 10);
-}
-
 // [2026.09.23 신규] work_readRow_와 work_computeCanonicalCaseFolderNames_(폴더명 점검 도구)가
 // 똑같이 필요로 하던 "납세자↔사건개요 중 비어있는 쪽을 채운다" 로직을 한 곳으로 뽑았다 —
 // 두 곳에 따로 복사해두면 한쪽만 고치고 잊어버리는 사고가 재발하기 쉽다(이번에 실제로 그런
@@ -16622,12 +15425,12 @@ function work_readRow_(col, rowValues) {
     세목: rowValues[col.세목],
     업무유형: rowValues[col.업무유형],
     담당자: rowValues[col.담당자],
-    의뢰일: work_dateStr_(rowValues[col.의뢰일]),
-    기준일: work_dateStr_(rowValues[col.기준일]),
-    법정일: work_dateStr_(rowValues[col.법정일]),
+    의뢰일: sheetDateStr_(rowValues[col.의뢰일]),
+    기준일: sheetDateStr_(rowValues[col.기준일]),
+    법정일: sheetDateStr_(rowValues[col.법정일]),
     납세자: taxpayerForRead_,
     상태: rowValues[col.상태],
-    완료전법정일: work_dateStr_(rowValues[col.완료전법정일]),
+    완료전법정일: sheetDateStr_(rowValues[col.완료전법정일]),
     개요: rowValues[col.개요],
     처리방향: rowValues[col.처리방향],
     처리대상: rowValues[col.처리대상],
@@ -16707,7 +15510,7 @@ function work_getCases(params) {
 // 이 폴더의 존재 자체를 모른다 — 고객이 볼 수 있는 통로가 "보고서" 폴더 하나뿐이어야 하므로.
 // [2026.09.16 변경] 세무사님 지시로 "내부보고서"/"보고서" → "보고서_내부"/"보고서_외부"로
 // 개명(가나다 정렬에서도 "보고서_내부"/"보고서_외부"가 나란히 붙어 더 명확함). 기존에 이미
-// 만들어져 있던 폴더들은 migrateReportFoldersAndFilenames_로 일괄 개명했다.
+// 만들어져 있던 폴더들은 2026.09에 한 번에 개명했다.
 // [2026.11.14 보고서 한 폴더] 세무사님 "보고서별로 용도를 확실히 알고 있다면 폴더를 구분하지 말고 보고서폴더로 합치자" —
 //  두 폴더를 「보고서」 하나로 합쳤다. 내부·외부는 폴더가 아니라 보고서 종류(파일 이름)로 가린다(아래 REPORT_KINDS_).
 //  두 상수 이름은 그대로 두고(부르는 곳이 많음) 값만 같게 했다. 합치기 전 「보고서_내부」는 my_getOrCreateSubfolder_가 「보고서」로 알아본다.
@@ -17224,6 +16027,12 @@ function work_updateCase(params) {
   }
   return r;
 }
+// 저장 결과를 보지 않고 「하고 끝」으로 부르는 자리용 — 저장되지 않았으면(잠금·없는 사건·먼저 고친 화면) 예외로 알린다(withLockStrict_와 같은 뜻)
+function work_updateCaseMust_(params) {
+  const r = work_updateCase(params);
+  if (!r || r.error || r.success === false) { const why = (r && (r.error || r.message)) || '사건 저장 실패'; console.error('work_updateCaseMust_: ' + why); throw new Error(why); }
+  return r;
+}
 function work_updateCase0_(params) {
   // [2026.10.31] 세목은 열쇠(transfer·gift·inheritance)로 저장한다 — "양도"처럼 한글로 들어오면 세목 열쇠를 보는 곳(계약서 역할 판별·받을 증빙·장부 계산)이 모두 비켜 갔다(가상증빙역할 운영 확인)
   if (params && params.세목 !== undefined && typeof ledgerTaxCode_ === 'function') params = Object.assign({}, params, { 세목: ledgerTaxCode_(params.세목) || work_semokAlias_(params.세목) });
@@ -17450,7 +16259,7 @@ function work_updateCase0_(params) {
     } else if (WORK_MANUAL_DEADLINE_TYPES_.indexOf(upType) === -1 && recalc) {
       // [2026.10.30 버그수정] 시트가 기준일을 날짜로 바꿔 둔 칸은 날짜 객체로 읽혀 계산이 빈 값('')이 됐다 — 읽기(work_readRow_)처럼 글자로 바꿔 계산.
       //  이번 저장에 기준일이 안 실린 경우(사건개요서가 있는 세목을 작업관리에서 업무유형만 바꿈: 불복 이의신청→경정청구, 양도 상담→신고 등)에 법정일이 지워졌다(가상불복 운영 확인에서 발견)
-      row[col.법정일] = work_calcDeadline_(row[col.세목], upType, work_dateStr_(row[col.기준일]));
+      row[col.법정일] = work_calcDeadline_(row[col.세목], upType, sheetDateStr_(row[col.기준일]));
     }
     // [2026.08] 완료 처리하는 순간(진행/보류→완료로 바뀔 때만, 이미 완료인 걸 다시 저장할
     // 때는 건드리지 않음) 법정일/처리시한이 아직 남은 미래 날짜라도 실제 완료일(오늘)로
@@ -17459,7 +16268,7 @@ function work_updateCase0_(params) {
     // 그대로 복구한다 — 단, 복구 시점에 기준일 등도 같이 바꿔서 recalc가 새로 일어났다면
     // 그 새 계산값이 우선(사용자가 그 요청에서 다른 것도 같이 바꾼 거라 더 최신 정보).
     if (params.상태 === '완료' && !wasCompleted) {
-      try { if (typeof ledgerCloseAllOpen_ === 'function') ledgerCloseAllOpen_(id, '사건 완료', '세무사님'); } catch (e) {} // [2026.11.12 질문 정리 ⑤ — 결정 다] 완료 사건에 답할 것이 남지 않게
+      try { if (typeof ledgerCloseAllOpen_ === 'function') ledgerCloseAllOpen_(params.id, '사건 완료', '세무사님'); } catch (e) {} // [2026.11.12 질문 정리 ⑤ — 결정 다] 완료 사건에 답할 것이 남지 않게
       row[col.완료전법정일] = row[col.법정일];
       // [2026.09.16 버그수정] "시스템 개통 전에 이미 끝난 사건을 지금 완료 처리했더니 완료일이
       // 오늘(개통일 무렵) 날짜로 찍혀버린다"는 지적 — 예전엔 무조건 오늘 날짜로만 덮어써서,
@@ -17495,7 +16304,7 @@ function work_updateCase0_(params) {
     // 있었다). 이 네 필드 중 하나라도 이번 저장에 실려왔으면 사건명도 이 저장 안에서 바로
     // 다시 계산해 같이 맞춘다. work_generateUniqueCaseName_은 "새 사건 하나"를 기준으로 즉석
     // 번호를 매기는 함수라, 자기 자신의 옛 이름과 충돌하지 않도록 시트의 사건명 칸을 먼저
-    // 비워두고 계산한다(normalizeAllCaseNamesAndClients_에서 쓴 것과 같은 방식). "🏷 사건명
+    // 비워두고 계산한다. "🏷 사건명
     // 점검"은 이 경로를 안 타는 다른 방식으로 데이터가 바뀐 경우를 위한 안전망으로 그대로 둔다.
     let folderRenameFailed = false;
     if (params.고객명 !== undefined || params.납세자 !== undefined || params.세목 !== undefined || params.업무유형 !== undefined) {
@@ -18241,7 +17050,7 @@ function work_findCompletionAfterReceipt_() {
   const latestReceiptByClient = {};
   for (let i = 1; i < ldata.length; i++) {
     if (String(ldata[i][lcol.수취증빙] || '').trim() !== '현금영수증') continue;
-    const d = work_dateStr_(ldata[i][lcol.날짜]);
+    const d = sheetDateStr_(ldata[i][lcol.날짜]);
     if (!d) continue;
     const caseId = String(ldata[i][lcol.사건ID] || '').trim();
     if (caseId) {
@@ -18258,7 +17067,7 @@ function work_findCompletionAfterReceipt_() {
     if (String(wdata[i][wcol.상태] || '').trim() !== '완료') continue; // 완료일 보정 — 완료 사건만(취소는 법정일을 완료일로 바꾸지 않음)
     const caseId = String(wdata[i][wcol.id] || '').trim();
     const cid = String(wdata[i][wcol.고객ID] || '').trim();
-    const curDate = work_dateStr_(wdata[i][wcol.법정일]);
+    const curDate = sheetDateStr_(wdata[i][wcol.법정일]);
     if (!curDate) continue;
     let receiptDate = latestReceiptByCase[caseId];
     let viaCase = true;
@@ -20441,8 +19250,12 @@ function caseProcPdfUndo_(c, body) {
   const orig = tcOrigFolderOf_(parent); let rec = null;
   tcPdfConvLog_(orig, function (log) { log.items.forEach(function (r) { if (r.pdfId === pdfId && !r.undone) { rec = r; r.undone = new Date().toISOString(); } }); });
   if (!rec) return { error: '변환 기록이 없음' };
-  const back = [];
-  rec.src.forEach(function (s) { try { const f = DriveApp.getFileById(s.id); f.moveTo(DriveApp.getFolderById(s.from)); back.push(s.name); } catch (e) {} });
+  const back = []; let missed = 0;
+  rec.src.forEach(function (s) { try { const f = DriveApp.getFileById(s.id); f.moveTo(DriveApp.getFolderById(s.from)); back.push(s.name); } catch (e) { missed++; console.error('사진 원본 못 되돌림(' + s.id + '): ' + ((e && e.message) || e)); } });
+  if (missed) { // 원본을 다 되돌리지 못했으면 PDF를 버리지 않는다 — 버리면 그 서류가 사건 폴더에서 사라진다
+    tcPdfConvLog_(orig, function (log) { log.items.forEach(function (r) { if (r.pdfId === pdfId) delete r.undone; }); });
+    return { error: '원본 사진 ' + missed + '장을 되돌리지 못해 PDF를 그대로 두었습니다. 잠시 뒤 다시 누르세요.', back: back };
+  }
   try { DriveApp.getFileById(pdfId).setTrashed(true); } catch (e) {}
   if (c && c.id) caseProcPatch_(c.id, function (sv) { (sv.pdfConv || []).forEach(function (r) { if (r.pdfId === pdfId) r.undone = true; }); });
   return { ok: true, back: back };
@@ -21283,14 +20096,14 @@ function caseProcValueText_(value) {
 var CASEPROC_FIX_LABELS_ = { 'calc:a0.assetType': '과세대상 구분', expenses: '필요경비', trTaxFee: '신고 세무비용', 'ov:사건분류': '사건분류', base: '기준일', 'calc:c0.totalPrice': '양도가액', 'calc:a0.acquisitionPrice': '취득가액', 'calc:a0.acquisitionDate': '취득일', 'calc:a0.assetLocation': '소재지', 'calc:seller.name': '양도인 성명', 'calc:c0.buyer.relation': '양수인 관계' };
 // [2026.10.27 I] 화면에 보이는 칸 이름은 한국어(코드 이름은 title로만) — 세무사님 "코드 이름 대신 하는 일을 말한다"
 var CASEPROC_FIELD_KO_ = {
-  assetType: '과세대상 구분', assetKind: '자산 종류', assetLocation: '소재지', assetDong: '동', assetHo: '호', assetArea: '면적', acquisitionDate: '취득일', acquisitionPrice: '취득가액', transferPrice: '양도가액', transferDate: '양도일', isOneHouseOneFamily: '1세대1주택', isNonBusinessLand: '비사업용 토지', isUnregisteredTransfer: '미등기양도', isOverseasAsset: '국외자산',
+  assetType: '과세대상 구분', assetKind: '자산 종류', assetLocation: '소재지', assetDong: '동', assetHo: '호', assetArea: '면적', acquisitionDate: '취득일', acquisitionPrice: '취득가액', transferPrice: '양도가액', transferDate: '양도일', isOneHouseOneFamily: '1세대1주택 비과세 전제', isNonBusinessLand: '비사업용 토지', isUnregisteredTransfer: '미등기양도', isOverseasAsset: '국외자산',
   standardPriceAcquisition: '취득 기준시가', standardPriceTransfer: '양도 기준시가', acquisitionStandardPriceForExpense: '취득당시 기준시가', transferStandardPriceForConversion: '양도당시 기준시가', donorRelation: '증여자 관계', giftReceivedDate: '증여받은 날', doneeOwnAcquisitionPrice: '수증자 취득가액', holdingYears: '보유기간(년)', residenceYears: '거주기간(년)',
   totalPrice: '양도가액', date: '양도일', name: '성명', regNo: '주민등록번호', address: '주소', relation: '관계', multiHouseCount: '보유 주택 수', isTransferorResident: '거주자 여부',
   costs: '필요경비', taxfee: '신고 세무비용', 사건분류: '사건분류', split: '필지별 자산', compSplit: '보상 필지', relFmv: '시가(특수관계)',
   trTransferorName: '양도인 성명', trTransferorRegNo: '양도인 주민등록번호', trTransferorAddress: '양도인 주소', trBuyerName: '양수인 성명', trBuyerRegNo: '양수인 주민등록번호', trBuyerRelation: '양수인 관계', 기준일: '기준일', 양도가액: '양도가액', 취득가액: '취득가액', 취득일: '취득일', 주택판단: '주택 여부', 면적: '면적',
   giftDoneeName: '수증자 성명', giftDonorName: '증여자 성명', giftRelation: '관계', giftAmount: '증여재산가액', giftPriorAmount: '10년 내 합산 증여액', giftPriorPaidTax: '기납부 증여세', giftPriorDeductionUsed: '기사용 공제액', giftDebtAssumed: '인수채무', giftDebtProven: '채무 입증', giftAppraisalFee: '감정평가수수료', 증여재산종류: '증여재산 종류',
   ihDeceasedName: '피상속인 성명', 상속인성명: '대표 상속인 성명', 상속인수: '상속인 수',
-  transferExpenseItems: '양도비용', totalExpenseItems: '양도비용', acquisitionExpenseItems: '취득비용', isOneHouseOneFamily: '1세대1주택 비과세 전제', buyerRelation: '양수인 관계', relatedPartyActualPrice: '실제 거래가액(특수관계)',
+  transferExpenseItems: '양도비용', totalExpenseItems: '양도비용', acquisitionExpenseItems: '취득비용', buyerRelation: '양수인 관계', relatedPartyActualPrice: '실제 거래가액(특수관계)',
   giftDate: '증여일', taxableEstateAmount: '상속세 과세가액', hasSpouse: '배우자 있음', childCount: '자녀 수', netFinancialAssets: '순금융재산', funeralCostAmount: '장례비', debtAssumedAmount: '인수채무', priorGiftAmount: '10년 내 합산 증여액', appraisalFeeAmount: '감정평가수수료', isGenerationSkip: '세대생략'
 };
 // [2026.10.27 K] 바꾼 칸을 사람 말로 — 경우(안) 저장본·검토서 표·넥스 카드가 같은 규칙. 내부 보조 칸(provisional·id)은 빼고, 항목 목록은 합계(건수)로, 예/아니오는 켬/끔으로
@@ -21619,7 +20432,7 @@ function caseProcNexFindFile_(c, ref) {
   if (loose.length > 1) { const ll = live(loose); if (ll.length === 1) return ll[0]; }
   if (loose.length) return loose.length === 1 ? loose[0] : { 여러개: loose.slice(0, 8).map(function (f) { return (f.dir ? f.dir + '/' : '') + f.name; }) };
   // [2026-12-23 GAS 전면 재검토] ① 가린 숫자(*) — 넥스에게 가는 글은 계좌·주민번호 숫자를 *로 가린다(caseProcAiMask_). 넥스가 본 그 이름 그대로 되물으면
-  //  원래 이름(숫자)과 안 맞아 「없음」이었다(12-21 김순희 거래내역 폴더 「농협_계좌번호_211074-**-******」 6번). * 든 숫자 묶음은 숫자 묶음 아무거나로 맞춘다
+  //  원래 이름(숫자)과 안 맞아 「없음」이었다(12-21 거래내역 폴더 「은행_계좌번호_숫자-**-******」 6번). * 든 숫자 묶음은 숫자 묶음 아무거나로 맞춘다
   if (/\*/.test(r)) {
     const esc = function (s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); };
     const pat = r.replace(/\s+/g, '').split(/([0-9\-]*\*[0-9*\-]*)/).map(function (s, i) { return i % 2 ? '[0-9*\\-]+' : esc(s); }).join('');
@@ -21850,7 +20663,7 @@ function cpFacts_(c, opt) {
     // 폴더 파일 상한(caseProcFiles_ 400개·하위폴더 6단계, 하19) — 넘으면 밝힘
     if (files.truncated) facts.push({ kind: '서류', value: '못 읽음', raw: '(폴더 파일이 너무 많음)', src: { fileId: '', file: '', docType: '', where: '' }, keys: {}, role: '', read: { how: '', conf: '불확실', note: '폴더 파일 400개·하위폴더 6단계를 넘어 일부를 보지 못함(caseProcFiles_ 상한)' } });
   } finally { TC_NO_NEW_OCR_ = prevNo; }
-  if (opt.save) { try { cpFactsSave_(c, facts); } catch (e) {} }
+  if (opt.save) { try { cpFactsSave_(c, facts); } catch (e) { console.error('읽은 사실 못 저장: ' + ((e && e.message) || e)); } }
   return facts;
 }
 // 사건별 사실 파일(업무관리자 "_글자인식기억" 폴더의 _사실목록_<사건ID>.json) — 사건 결정 파일에는 넣지 않는다(크면 저장이 느려짐)
@@ -22571,23 +21384,6 @@ function deployCheckLast_() {
   try { last = JSON.parse(PropertiesService.getScriptProperties().getProperty('DEPLOY_CHECK_LAST') || 'null'); } catch (e) {}
   return { success: true, last: last };
 }
-// 배포가 바뀐 뒤 "새 코드"로 점검하려면 웹앱 주소로 다시 불러야 한다(지금 실행 중인 것은 옛 코드).
-function deploySmokeRemote_() {
-  try {
-    const secret = PropertiesService.getScriptProperties().getProperty('API_SECRET') || '';
-    const url = 'https://script.google.com/macros/s/' + GH_DEPLOY_ID_ + '/exec';
-    for (var i = 0; i < 3; i++) {
-      Utilities.sleep(i ? 15000 : 8000); // 배포 직후 1분쯤은 예전 응답이 섞일 수 있어 기다렸다 다시
-      const r = UrlFetchApp.fetch(url, { method: 'post', contentType: 'text/plain;charset=utf-8', payload: JSON.stringify({ _key: secret, action: 'deploy_smoke' }), muteHttpExceptions: true, followRedirects: true });
-      let o = null;
-      try { o = JSON.parse(r.getContentText()); } catch (e) { o = null; }
-      if (o && o.last) return o.last;
-    }
-  } catch (e) { /* 아래에서 실패로 기록 */ }
-  const last = { at: Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm'), ok: false, items: [{ name: '배포 직후 점검 호출', ok: false, msg: '새 버전을 불러 점검하지 못함 — 잠시 후 설정 › 운영·반영 탭 「운영 버전·오류 기록」 카드에서 다시 확인' }] };
-  try { PropertiesService.getScriptProperties().setProperty('DEPLOY_CHECK_LAST', JSON.stringify(last)); } catch (e) {}
-  return last;
-}
 
 // ④ ↩ 되돌리기 — 같은 배포 ID(주소 유지)를 바로 앞 버전으로 되돌린다(Apps Script API). PC(clasp) 배포든 「수정 반영」이든 상관없이
 // "지금 배포된 버전보다 번호가 작은 것 중 가장 최근"으로 돌린다. 되돌린 뒤 그 버전으로 배포 직후 점검을 다시 돌린다.
@@ -22925,7 +21721,7 @@ function tplReadFolder_(folder) {
   while (it.hasNext()) { var f = it.next(); if (TEXT_TEMPLATE_EXT_REGEX_.test(f.getName())) { try { out.push({ name: f.getName(), file: f, text: f.getBlob().getDataAsString('UTF-8') }); } catch (e) {} } }
   return out;
 }
-function tplNormHead_(h) { return String(h || '').replace(/^#+\s*/, '').replace(/[✅⚠️ℹ️📌🔎①-⑳\d.()\[\]\s·:—–-]+/g, ' ').replace(/\s+/g, ' ').trim(); }
+function tplNormHead_(h) { return String(h || '').replace(/^#+\s*/, '').replace(/[✅⚠️ℹ️📌🔎①-⑳\d.()\[\]\s·:—–-]+/gu, ' ').replace(/\s+/g, ' ').trim(); }
 function tplBuildUsageStats_() {
   var F = tplFolders_(), templates = {}, sizeCap = 6000, folderIds = [];
   ['보고서', '의뢰서', '문단'].forEach(function (k) {
@@ -23248,7 +22044,7 @@ function gh_deployApply_(body, stage) {
       if (typeof knhSyncFromGithub_ === 'function') { var kns = knhSyncFromGithub_(head.sha); if (kns && kns.넣음 && kns.넣음.length) tplMsg += (tplMsg ? ' · ' : '') + '📚 지침·템플릿 제안 ' + kns.넣음.length + '건 → 설정 › 시스템 관리 탭 「어젯밤 점검」 카드 「지침·템플릿 제안 대기」에서 채택'; }
     } catch (e) { console.log('지침·템플릿 제안 동기화 실패: ' + e.message); }
     // [2026.10.13] 배포 직후 자동 점검 — [2026.10.20] 여기서 하지 않는다(새 버전 점검이 약 100초라 한 요청에 다 넣으면 화면이 멈춘 듯 보였다).
-    //  반영 작업(deployJobRun_)은 두 번째 트리거 deployJobCheck_에서, 옛 화면용 gh_deploy_apply는 그 자리에서 deploySmokeRemote_로 점검한다.
+    //  반영 작업(deployJobRun_)은 두 번째 트리거 deployJobCheck_에서, 옛 화면용 gh_deploy_apply는 그 자리에서 점검한다.
     return { success: true, version: ver.versionNumber, sha: head.sha.slice(0, 7), files: files.length, message: desc + (tplMsg ? ' / ' + tplMsg : ''), templates: tplSync };
   });
 }
@@ -23572,7 +22368,6 @@ function regHistSorted_(h) {
   }).map(function (o) { return o.x; });
 }
 // ---- 가족관계증명서 ----
-var DOC_FAM_ROLES_ = ['본인', '부', '모', '배우자', '자녀', '양부', '양모', '친생부', '친생모'];
 var DOC_FAM_STOP_ = /^(가족관계증명서|상세|일반|등록기준지|구분|성명|성|명|출생연월일|주민등록번호|성별|본|가족사항|사망|남|여|대법원|증명서|발급|위|무인증명서발급)$/;
 // ---- 국세 납부서 ----
 var DOC_TAX_NAMES_ = ['양도소득세', '증여세', '상속세', '종합소득세', '부가가치세', '법인세', '원천세', '근로소득세', '이자소득세', '배당소득세', '사업소득세', '퇴직소득세', '기타소득세', '종합부동산세', '증권거래세', '인지세', '개별소비세', '농어촌특별세'];
@@ -23784,7 +22579,6 @@ function aiDocSummaryWithOcr_(md, ocr) {
 // 시·도 — 이름이 바뀌어 온 것(강원특별자치도, 전북특별자치도, 2026 전남광주통합특별시 등)까지 끝말로 받는다
 // OCR이 "통합목별시"처럼 한 글자 틀려도 받도록 모양으로 본다: 첫 낱말이 …시/…도, 둘째 낱말이 …시/군/구
 var JM_SIDO_RE_ = /^(?:[가-힣]{2,9}(?:시|도)\s+[가-힣]{1,6}(?:시|군|구)|세종특별자치시\s+[가-힣]{1,6}(?:동|읍|면|로|길))\s/;
-var JM_REASON_RE_ = /(전입|전출|출생등록|행정구역변경|통반변경|도로명주소|세대주변경|세대합가|세대분리|재등록|거주불명등록|사망신고말소|국외이주신고|국외이주|말소|명칭변경|번지변경|지번변경|직권정리|직권말소|주소정정)\s*$/;
 // 변동사유 낱말 — OCR이 한 글자 틀리게 읽어도("동반변경") 알아보게 편집거리로 맞춘다.
 var JM_REASONS_ = ['전입', '전출', '출생등록', '행정구역변경', '통반변경', '도로명주소', '세대주변경', '세대합가', '세대분리', '재등록', '거주불명등록', '사망신고말소', '국외이주신고', '명칭변경', '번지변경', '지번변경', '직권정리', '직권말소', '주소정정', '공동주택변경', '말소', '최초작성', '지번정정', '세대분가']; // [2026.10.18 정밀분석 원인10 ④] 세대분가 — 목록에 없어 편집거리로 '세대합가'로 바뀌었다(고객AT 등본)
 // 발생일 칸이 "----------"이고 신고일만 있는 사유(같은 집의 표시 변경)
@@ -26572,7 +25366,7 @@ function cpOutsideAfterDirect_(c) {
       if (r.building && q.assetKind !== 'land' && !q.면적 && r.building.area) { q.면적 = String(r.building.area); caseProcRememberFill_(c.id, 'ovAsset:' + i + ':면적', q.면적, '바깥 조회: ' + r.building.src); filled++; }
     });
     if (ov.물건목록 && ov.물건목록[0]) ['면적', 'assetSubType'].forEach(function (k) { if (!ov[k] && ov.물건목록[0][k]) ov[k] = ov.물건목록[0][k]; });
-    if (JSON.stringify(ov) !== before) work_updateCase({ id: c.id, 사건개요: ov });
+    if (JSON.stringify(ov) !== before) work_updateCaseMust_({ id: c.id, 사건개요: ov });
   } catch (e) { lines.push('⚠ 바깥 조회 값을 처리개요에 넣지 못함: ' + (e && e.message || e)); }
   let saved = 0; try { saved = cpSecuredFlush_(c.id); } catch (e) {}
   try { caseProcPatch_(c.id, function (sv) { caseProcLogTo_(sv, { by: 'GAS', what: '🌐 바깥 조회(직결 뒤)', detail: rows.length + '곳 · 빈 칸 ' + filled + '개 채움 · 확보자료 PDF ' + saved + '개' + (lines.length ? ' · ' + lines.join(' ') : '') }); }); } catch (e) {}

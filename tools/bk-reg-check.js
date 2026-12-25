@@ -19,7 +19,7 @@ const ctx = {
   PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] || null, setProperty: (k, v) => { props[k] = v; } }) },
   CacheService: { getScriptCache: () => ({ get: () => null, put: () => {} }) },
   Utilities: { formatDate: () => '2026-12-04' },
-  withLock_: (ms, fn) => fn(), awNoticeAdd_: (k, t, c, key) => { notices.push({ k, t, key }); return true; },
+  withLock_: (ms, fn) => fn(), withLockStrict_: (ms, fn) => fn(), awNoticeAdd_: (k, t, c, key) => { notices.push({ k, t, key }); return true; },
   console
 };
 vm.createContext(ctx);

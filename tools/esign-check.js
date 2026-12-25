@@ -222,7 +222,8 @@ const src = fs.readFileSync(path.join(G, 'EumSign.js'), 'utf8');
 ok(src.indexOf('UrlFetchApp') === -1 && src.indexOf('nxChatRound_') === -1, '서명 길에 바깥 서비스·넥스(AI) 호출 없음');
 // 9) 입구 목록
 const code = fs.readFileSync(path.join(G, 'Code.js'), 'utf8');
-ok(/'eum_sign_get', 'eum_sign_put', 'eum_sign_done'/.test(code) && /body\.action === 'eum_sign_done'\) \{/.test(code), '공개 입구·서버 입구에 서명 셋');
+const eumSrc = fs.readFileSync(path.join(G, 'EumChat.js'), 'utf8');
+ok(/PUBLIC_ACTIONS_[^\]]*'eum_sign_get', 'eum_sign_put', 'eum_sign_done'/.test(code) && ['get', 'put', 'done'].every(k => eumSrc.indexOf("a === 'eum_sign_" + k + "'") !== -1), '공개 입구·서버 입구에 서명 셋');
 ok(!/PUBLIC_ACTIONS_[^\]]*'eum_admin'/.test(code), '세무사님 입구(eum_admin)는 공개 목록에 없음');
 
 console.log(fail ? '\n✗ ' + fail + '개 실패' : '\n모두 통과');

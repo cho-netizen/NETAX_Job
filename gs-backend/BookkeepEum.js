@@ -88,7 +88,7 @@ function bke_open_(body) {
   if (!c.phone) return { ok: false, message: c.name + ' 님 휴대폰 번호를 적고 저장한 뒤 여세요' };
   var r = eumAdmOpen_({ name: c.name, phone: c.phone, noLink: true });
   if (!r || !r.success || !r.pid) return { ok: false, message: (r && (r.error || r.message)) || '방을 열지 못했습니다' };
-  withLock_(15000, function () { var sh = book.con; sh.getRange(c._row, BKE_CON_KEYS_.indexOf('pid') + 1).setNumberFormat('@').setValue(bk_safe_(r.pid)); return true; });
+  withLockStrict_(15000, function () { var sh = book.con; sh.getRange(c._row, BKE_CON_KEYS_.indexOf('pid') + 1).setNumberFormat('@').setValue(bk_safe_(r.pid)); return true; });
   try { CacheService.getScriptCache().remove('bke_labels'); } catch (e) {}
   return { ok: true, pid: r.pid, existed: !!r.existed, invite: r.invite || '' };
 }
@@ -154,7 +154,7 @@ function bke_eumTarget_(room, fileName) {
 // 올린 파일을 줄에 세워 두고(뒤 틱이 종류 가르기·위하고 엑셀), 두 업체에 걸친 분이면 봇으로 「어느 업체?」
 function bke_fileIn_(t, fid, name) {
   if (!t || !t.bid) return;
-  withLock_(8000, function () {
+  withLockStrict_(20000, function () {
     var P = PropertiesService.getScriptProperties(), q = bke_json_(P.getProperty('bke_q'), []);
     q.push({ bid: t.bid, key: t.key || '', fid: String(fid), name: String(name || '').slice(0, 80), at: Date.now() });
     P.setProperty('bke_q', JSON.stringify(q.slice(-60))); return true;
@@ -170,7 +170,7 @@ function bke_moveFile_(fid, bid) {
   var book = bke_book_(), o = bk_rows_(book).filter(function (r) { return r.id === bid; })[0]; if (!o) return { ok: false, text: '거래처를 찾지 못했습니다' };
   var t = bkcal_eumTargetOf_(book, o), f = DriveApp.getFileById(fid);
   f.moveTo(t.folder); if (t.key) bkcal_eumMark_(t.key, f.getName());
-  withLock_(8000, function () {
+  withLockStrict_(8000, function () {
     var P = PropertiesService.getScriptProperties(), q = bke_json_(P.getProperty('bke_q'), []);
     q.forEach(function (x) { if (x.fid === fid) { x.bid = t.bid; x.key = t.key || ''; } }); P.setProperty('bke_q', JSON.stringify(q)); return true;
   });
@@ -199,10 +199,15 @@ function bke_recipients_(cons, pay) {
   return cons.filter(function (c) { var g = c.guide || '둘 다'; return c.pid && g !== '없음' && (g === '둘 다' || (pay ? g === '납부 안내' : g === '자료 요청')); })
     .map(function (c) { return { pid: c.pid, name: c.name, title: c.title }; });
 }
+// 「안내 기록」 탭에 한 줄
+function bke_logAdd_(book, rec) {
+  withLockStrict_(15000, function () { var sh = book.log, at = sh.getLastRow() + 1; sh.getRange(at, 1, 1, BKE_LOG_KEYS_.length).setNumberFormat('@').setValues([BKE_LOG_KEYS_.map(function (k) { return bk_safe_(bk_str_(rec[k], 3000)); })]); return true; });
+}
+
 // 안내 한 건을 만든다 — 저절로 보내기면 곧바로, 아니면 봇에 초안과 [보내기]
 function bke_make_(book, o, kind, x, text, files, to) {
   var rec = { gid: bke_gid_(), bid: o.id, kind: kind, key: x ? x.key : '', at: Utilities.formatDate(new Date(), 'Asia/Seoul', 'MM-dd HH:mm'), state: '초안', to: JSON.stringify(to), text: text, files: JSON.stringify(files || []) };
-  withLock_(15000, function () { var sh = book.log, at = sh.getLastRow() + 1; sh.getRange(at, 1, 1, BKE_LOG_KEYS_.length).setNumberFormat('@').setValues([BKE_LOG_KEYS_.map(function (k) { return bk_safe_(bk_str_(rec[k], 3000)); })]); return true; });
+  bke_logAdd_(book, rec);
   var who = to.map(function (t) { return t.name + (t.title ? '(' + t.title + ')' : ''); }).join(', ');
   var head = '📒 ' + o.name + ' — ' + BKE_KIND_NAME_[kind] + ' 안내' + (x ? ' · ' + x.period + ' ' + x.tax : '') + '\n받는 분: ' + who;
   if (o.autoGuide === '예') {
@@ -217,19 +222,30 @@ function bke_make_(book, o, kind, x, text, files, to) {
   } catch (e) {}
   return rec.gid;
 }
+// 「안내 기록」 한 줄의 상태를 from → to로(잠금 안에서 지금 상태를 다시 보고 바꾼다). 돌려줌: { ok } 또는 { ok:false, message }
+function bke_logState_(book, row, from, to) {
+  var r = withLock_(15000, function () {
+    var cell = book.log.getRange(row, BKE_LOG_KEYS_.indexOf('state') + 1, 1, 1), cur = String(cell.getValue());
+    if (cur !== from) return { ok: false, message: '이미 ' + cur + ' 처리된 안내입니다' };
+    cell.setValue(to);
+    if (to === '보냄') book.log.getRange(row, BKE_LOG_KEYS_.indexOf('at') + 1, 1, 1).setNumberFormat('@').setValue(Utilities.formatDate(new Date(), 'Asia/Seoul', 'MM-dd HH:mm'));
+    return { ok: true };
+  });
+  return r && r.ok !== undefined ? r : { ok: false, message: (r && r.error) || '저장 잠금을 얻지 못했습니다' };
+}
 // 초안을 실제로 보낸다(봇 [보내기]·화면 「보내기」·저절로 보내기) — 받는 분마다 그분 이음챗 방으로
 function bke_sendRec_(book, gid) {
   book = book || bke_book_();
   var g = bke_logs_(book).filter(function (r) { return r.gid === gid; })[0]; if (!g) return { ok: false, message: '그 안내를 찾지 못했습니다' };
   if (g.state !== '초안') return { ok: false, message: '이미 ' + g.state + ' 처리된 안내입니다' };
+  var hold = bke_logState_(book, g._row, '초안', '보냄'); if (!hold.ok) return hold; // 먼저 잡고 보낸다 — 보낸 뒤 적다가 실패하면 같은 안내가 두 번 나간다
   var to = bke_json_(g.to, []), files = bke_json_(g.files, []), sent = 0, err = '';
   to.forEach(function (t) {
     var text = String(g.text).replace(/\{이름\}/g, t.name), r;
     try { r = files.length ? eumAdmSendFile_({ pid: t.pid, text: text, fileIds: files, via: '기장 안내' }) : eumAdmReply_({ pid: t.pid, text: text, via: '기장 안내' }); } catch (e) { r = { success: false, error: String(e && e.message || e) }; }
     if (r && r.success) sent++; else err = (r && r.error) || '보내지 못함';
   });
-  if (!sent) return { ok: false, message: err || '받는 분의 이음챗 방이 없습니다' };
-  withLock_(15000, function () { book.log.getRange(g._row, BKE_LOG_KEYS_.indexOf('state') + 1, 1, 1).setValue('보냄'); book.log.getRange(g._row, BKE_LOG_KEYS_.indexOf('at') + 1, 1, 1).setNumberFormat('@').setValue(Utilities.formatDate(new Date(), 'Asia/Seoul', 'MM-dd HH:mm')); return true; });
+  if (!sent) { var back = bke_logState_(book, g._row, '보냄', '초안'); return { ok: false, message: (err || '받는 분의 이음챗 방이 없습니다') + (back.ok ? '' : ' (안내 기록을 「초안」으로 되돌리지 못함: ' + back.message + ')') }; }
   try { // 진행판 단계도 같이(화면에서 손으로 보낼 때와 같은 단계)
     if (g.key && g.kind === 'docs1') { var x = bkcal_rows_(book).filter(function (r) { return r.key === g.key; })[0]; if (x && x.stage === '') bkcal_set_({ key: g.key, stage: '자료 요청' }); }
     if (g.key && g.kind === 'pay1') bkcal_set_({ key: g.key, stage: '납부서 전달' });
@@ -241,7 +257,7 @@ function bke_guide_act_(body) {
   if (act === 'go') return bke_sendRec_(null, gid);
   var book = bke_book_(), g = bke_logs_(book).filter(function (r) { return r.gid === gid; })[0]; if (!g) return { ok: false, message: '그 안내를 찾지 못했습니다' };
   if (g.state !== '초안') return { ok: false, message: '이미 ' + g.state + ' 처리된 안내입니다' };
-  withLock_(15000, function () { book.log.getRange(g._row, BKE_LOG_KEYS_.indexOf('state') + 1, 1, 1).setValue('건너뜀'); return true; });
+  var st = bke_logState_(book, g._row, '초안', '건너뜀'); if (!st.ok) return st;
   return { ok: true, message: '건너뛰었습니다' };
 }
 // 텔레그램 단추 — bk|go|번호 · bk|no|번호 · bk|mv|파일|거래처
@@ -308,7 +324,7 @@ function bke_fileRun_() {
   var now = Date.now(), groups = {}; q.forEach(function (f) { var k = f.bid + '\n' + (f.key || ''); (groups[k] = groups[k] || []).push(f); });
   var gk = Object.keys(groups).filter(function (k) { return groups[k].every(function (f) { return now - f.at >= 10 * 60000; }); })[0]; if (!gk) return '';
   var fs = groups[gk], bid = fs[0].bid, key = fs[0].key;
-  withLock_(8000, function () { var cur = bke_json_(P.getProperty('bke_q'), []), ids = {}; fs.forEach(function (f) { ids[f.fid] = 1; }); P.setProperty('bke_q', JSON.stringify(cur.filter(function (f) { return !ids[f.fid]; }))); return true; });
+  withLockStrict_(8000, function () { var cur = bke_json_(P.getProperty('bke_q'), []), ids = {}; fs.forEach(function (f) { ids[f.fid] = 1; }); P.setProperty('bke_q', JSON.stringify(cur.filter(function (f) { return !ids[f.fid]; }))); return true; });
   var book = bke_book_(), o = bk_rows_(book).filter(function (r) { return r.id === bid; })[0]; if (!o) return '';
   var x = key ? bkcal_rows_(book).filter(function (r) { return r.key === key; })[0] : null;
   var cnt = {}; fs.forEach(function (f) { var k = bke_kind_(f.name); cnt[k] = (cnt[k] || 0) + 1; });
@@ -327,7 +343,7 @@ function bke_fileRun_() {
     + (cnt['종류 모름'] ? '\n종류를 모르는 파일 ' + cnt['종류 모름'] + '개는 폴더에서 봐 주세요.' : '')
     + (x && bkcal_needsDocs_(x.tax) && !/원천세/.test(x.tax) ? (miss.length ? '\n아직 안 온 것: ' + miss.join(', ') : '\n대장에 적힌 통장·카드 자료는 다 왔습니다.') : '');
   var rec = { gid: bke_gid_(), bid: bid, kind: 'recv', key: key, at: Utilities.formatDate(new Date(), 'Asia/Seoul', 'MM-dd HH:mm'), state: '받음', to: '[]', text: line, files: JSON.stringify(Object.keys(seen)) };
-  withLock_(15000, function () { var sh = book.log, at = sh.getLastRow() + 1; sh.getRange(at, 1, 1, BKE_LOG_KEYS_.length).setNumberFormat('@').setValues([BKE_LOG_KEYS_.map(function (k) { return bk_safe_(bk_str_(rec[k], 3000)); })]); return true; });
+  bke_logAdd_(book, rec);
   try { if (typeof tg_send_ === 'function') tg_send_(line, { topic: 'work', silent: true }); } catch (e) {}
   return o.name + ' 받은 자료 ' + fs.length + '개';
 }
@@ -336,7 +352,7 @@ function bke_fileRun_() {
 function bke_tick_(started, DEADLINE) {
   if (!PropertiesService.getScriptProperties().getProperty('BK_SHEET_ID')) return '';
   var out = [], P = PropertiesService.getScriptProperties();
-  if (!DEADLINE || Date.now() - started < DEADLINE - 90000) { var f = bke_fileRun_(); if (f) out.push(f); }
+  if (!DEADLINE || Date.now() - started < DEADLINE - 90000) { try { var f = bke_fileRun_(); if (f) out.push(f); } catch (e) { console.error('기장 들어온 파일 처리 실패: ' + e.message); } }
   var last = Number(P.getProperty('bke_tick_at') || 0), h = Number(Utilities.formatDate(new Date(), 'Asia/Seoul', 'H'));
   if (Date.now() - last >= 10 * 60000 && h >= 8 && h < 21 && (!DEADLINE || Date.now() - started < DEADLINE - 60000)) {
     P.setProperty('bke_tick_at', String(Date.now()));

@@ -294,8 +294,3 @@ function sv_briefLine_() {
   return bits.length ? '· 🌱 셀프혁신: ' + bits.join(' · ') : '';
 }
 // 넥스·화면 조회용
-function sv_get_() {
-  var c = null; try { c = JSON.parse(PropertiesService.getScriptProperties().getProperty('SV_CARD') || 'null'); } catch (e) {}
-  var lp = null; try { lp = sv_loop_(); } catch (e) { lp = { error: String(e && e.message || e) }; }
-  return { ok: true, card: c, beats: sv_beats_(), words: sv_words_(), decisions: sv_decisions_(), loop: lp };
-}

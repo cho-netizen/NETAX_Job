@@ -268,6 +268,8 @@
   var EC_ = { fsTok_: 0, rooms: [], pid: '', data: null, loaded: false, timer: null, busy: false, cases: null, drafts: {}, lightFails: 0, lightOffUntil: 0, waiting: false, mark: 0, ver: '', lastFull: 0, pend: {}, consultFolderId: '' };
   function ecEl_(id){ return document.getElementById(id); }
   function ecEsc_(s){ return escapeHtml(String(s == null ? '' : s)); }
+  // 파일을 못 옮긴 것이 있으면 알림에 덧붙일 말(서버 결과 missed)
+  function ecMissed_(r){ var k = Number((r && r.missed) || 0); return k ? ' (옮기지 못한 파일 ' + k + '개는 받은 자리에 그대로 있음)' : ''; }
   function ecAdm_(op, data, quiet){
     var p = Object.assign({ op: op }, data || {}, quiet ? { _bg: 1 } : {}); // [2026-12-01] 뒤 일은 위 진행 막대·기다림 띠를 켜지 않는다(script.html callGasRaw_)
     var call = (quiet && typeof callGasRaw_ === 'function') ? callGasRaw_ : callGas;
@@ -377,9 +379,6 @@
           var ph = ecEl_('ecTop').querySelector('span.ph'); if (ph) ph.textContent = m === 'chat' ? '머리줄 「◫ 같이」나 「☰ 목록」을 눌러 고객을 고르세요.' : '왼쪽에서 고객을 고르세요.'; };
         // [2026-12-22] 세무사님 「사건목록과 이음챗 모두 열릴때 목록과 내용이 <같이>열리는 것을 디폴트로 하라」 — 열 때마다 같이(나눈 화면도). 지금 연 동안 고르신 것은 그대로
         var load = function(){ return 'both'; };
-        var loadOld_ = function(){ var K = Kfn(), v = null; try { v = localStorage.getItem(K); } catch (e) {} if (v === 'list' || v === 'both' || v === 'chat') return v;
-          var old = null; try { old = localStorage.getItem(K === 'ecViewModeSplit' ? 'ecListHiddenSplit' : 'ecListHidden'); } catch (e) {} // 예전 「«」 기억을 이어받음
-          return old === '1' ? 'chat' : old === '0' ? 'both' : (K === 'ecViewModeSplit' ? 'chat' : 'both'); };
         var keep = function(m){ set(m); try { localStorage.setItem(Kfn(), EC_.mode); } catch (e) {} };
         set(load());
         EC_.setFold = function(h){ set(h ? 'chat' : (EC_.mode === 'list' ? 'list' : 'both')); }; EC_.setMode = keep; window.ecFoldReapply_ = function(){ set(load()); };
@@ -637,7 +636,7 @@
         var p2 = (r && r.pid) || x.twin.pid;
         return ecAdm_('adopt', { pid: p2, caseId: cid }).catch(function(){ return { moved: 0 }; }).then(function(r2){
           var mv = Number((r2 && r2.moved) || 0);
-          showToast('「' + x.nm + '」 님 방으로 이었습니다' + (mv ? ' — 파일 ' + mv + '개를 「제출자료」로 옮김' : '') + '.', 'success');
+          showToast('「' + x.nm + '」 님 방으로 이었습니다' + (mv ? ' — 파일 ' + mv + '개를 「제출자료」로 옮김' : '') + ecMissed_(r2) + '.', ecMissed_(r2) ? 'warning' : 'success');
           if (typeof window.nxSplitEumOk_ === 'function') window.nxSplitEumOk_();
           return ecLoadRooms_(true).then(function(){ window.ecShowCase_(cid); });
         });
@@ -693,7 +692,6 @@
   };
   // 사건 고객의 방이 없는 까닭(아래 칸 회색 한 줄) — 그분 방이 없으면 아직 안 들어오셨거나, 고객관리와 안 이어진 같은 이름 새 문의 방으로 따로 있다
   function ecWhyNoRoom_(cid){
-    var cl = typeof window.nxAiCaseClient_ === 'function' ? window.nxAiCaseClient_(cid) : '';
     var nm = typeof window.nxAiCaseClientName_ === 'function' ? window.nxAiCaseClientName_(cid).replace(/\s*님$/, '') : '';
     var twin = nm ? (EC_.rooms || []).filter(function(r){ return r.isNew && String(r.name || '').replace(/\s+/g, '') === nm.replace(/\s+/g, ''); })[0] : null;
     if (twin) return '이 사건 고객의 방이 고객관리와 안 이어진 같은 이름 새 문의 방(「' + twin.name + '」)으로 따로 있습니다';
@@ -1106,7 +1104,7 @@
         '<button type="button" class="it" data-c=""><span class="g">사건 없음(꼬리표 떼기)</span></button></div>' + (list === opts ? '<div class="row"><button type="button" class="ghost-btn sm" id="ecTagAll">다른 사건에서 고르기</button></div>' : '') + EC_CLOSE_);
       Array.prototype.forEach.call(ecEl_('ecTagList').querySelectorAll('.it'), function(b){ b.addEventListener('click', function(){
         ecCloseSheet_();
-        ecAdm_('tag', { id: mid, caseId: b.getAttribute('data-c') }).then(function(r){ showToast(r.caseName ? '「' + r.caseName + '」로 바꿨습니다' + (r.moved ? ' — 파일 ' + r.moved + '개를 제출자료로 옮김' : '') : '꼬리표를 뗐습니다', 'success'); ecLoadRoom_(EC_.pid, true); }).catch(function(e){ showToast(nxErrText_(e), 'error'); });
+        ecAdm_('tag', { id: mid, caseId: b.getAttribute('data-c') }).then(function(r){ showToast(r.caseName ? '「' + r.caseName + '」로 바꿨습니다' + (r.moved ? ' — 파일 ' + r.moved + '개를 제출자료로 옮김' : '') + ecMissed_(r) : '꼬리표를 뗐습니다', ecMissed_(r) ? 'warning' : 'success'); ecLoadRoom_(EC_.pid, true); }).catch(function(e){ showToast(nxErrText_(e), 'error'); });
       }); });
       var all = ecEl_('ecTagAll'); if (all) all.addEventListener('click', function(){ ecAllCases_().then(draw); });
     };
@@ -1159,7 +1157,7 @@
           if (p2 !== pid) EC_.pid = p2;
           var mv = Number((r2 && r2.moved) || 0);
           if (onDone) onDone(p2);
-          showToast('「' + k.name + '」 사건으로 이었습니다' + (mv ? ' — 파일 ' + mv + '개를 「제출자료」로 옮김' : '') + '.', 'success');
+          showToast('「' + k.name + '」 사건으로 이었습니다' + (mv ? ' — 파일 ' + mv + '개를 「제출자료」로 옮김' : '') + ecMissed_(r2) + '.', ecMissed_(r2) ? 'warning' : 'success');
           ecLoadRooms_(true); ecLoadRoom_(p2, false);
         });
       }).catch(function(e){ if (btn) btn.disabled = false; showToast(nxErrText_(e), 'error'); });
@@ -1509,7 +1507,7 @@
       Array.prototype.forEach.call(box.querySelectorAll('[data-nc-adopt]'), function(b){ b.addEventListener('click', function(){
         var cid = b.getAttribute('data-nc-adopt'), cnm = b.getAttribute('data-nm');
         b.disabled = true; // [2026-12-02] 누르신 것이 곧 승인 — 묻지 않고 옮긴다
-        ecAdm_('adopt', { pid: pidAtOpen, caseId: cid }).then(function(r){ done(pidAtOpen, '파일 ' + Number(r.moved || 0) + '개를 「' + cnm + '」 사건 「제출자료」로 옮겼습니다.'); }).catch(function(e){ b.disabled = false; showToast(nxErrText_(e), 'error'); });
+        ecAdm_('adopt', { pid: pidAtOpen, caseId: cid }).then(function(r){ done(pidAtOpen, '파일 ' + Number(r.moved || 0) + '개를 「' + cnm + '」 사건 「제출자료」로 옮겼습니다' + ecMissed_(r) + '.'); }).catch(function(e){ b.disabled = false; showToast(nxErrText_(e), 'error'); });
       }); });
       Array.prototype.forEach.call(box.querySelectorAll('[data-nc-join]'), function(b){ b.addEventListener('click', function(){
         var c = cands[Number(b.getAttribute('data-nc-join'))], ki = Number(b.getAttribute('data-ck')); if (!c) return;
@@ -1544,7 +1542,7 @@
           if (!loose.length) return;
           var caseId = (res && res.case && res.case.id) || (tmp && tmp.id), caseNm = String((res && res.case && res.case.사건명) || (tmp && tmp.사건명) || '새').trim();
           // [2026-12-02] 사건을 만든 것이 곧 승인 — 묻지 않고 옮긴다(못 옮기면 서버 틱이 몇 분 안에 다시)
-          ecAdm_('adopt', { pid: thePid, caseId: caseId }).then(function(r){ showToast('파일 ' + Number(r.moved || 0) + '개를 「' + caseNm + '」 사건 「제출자료」로 옮겼습니다.', 'success'); ecLoadRoom_(thePid, true); }).catch(function(e){ showToast(nxErrText_(e) + ' — 몇 분 안에 저절로 다시 옮깁니다.', 'warning'); });
+          ecAdm_('adopt', { pid: thePid, caseId: caseId }).then(function(r){ showToast('파일 ' + Number(r.moved || 0) + '개를 「' + caseNm + '」 사건 「제출자료」로 옮겼습니다' + ecMissed_(r) + '.', ecMissed_(r) ? 'warning' : 'success'); ecLoadRoom_(thePid, true); }).catch(function(e){ showToast(nxErrText_(e) + ' — 몇 분 안에 저절로 다시 옮깁니다.', 'warning'); });
         } });
         showToast((tmp && tmp.사건명 ? tmp.사건명.trim() : '사건') + ' 사건을 만들었습니다' + (loose.length ? ' — 폴더를 만드는 대로 받은 파일을 이 사건 「제출자료」로 옮깁니다.' : ' — 폴더는 뒤에서 만듭니다.'), 'success');
         if (rm.isNew) ecLoadRooms_(true);
@@ -1661,7 +1659,7 @@
   }
   // 상담 일정 제안 — 방문인지 화상인지는 세무사님이 고르신다. 빈 시간에서 셋까지, 보내면 달력에 붙잡고 48시간 뒤 저절로 풀린다
   function ecVisitSheet_(){
-    var pid = EC_.pid, rm = EC_.data.room, a = (EC_.data.desk || {}).ask, pick = [], mode = '', VT = { '': '방문하실 수 있는 시간을 골라 주십시오.', video: '화상으로 상담하실 수 있는 시간을 골라 주십시오.' };
+    var pid = EC_.pid, rm = EC_.data.room, pick = [], mode = '', VT = { '': '방문하실 수 있는 시간을 골라 주십시오.', video: '화상으로 상담하실 수 있는 시간을 골라 주십시오.' };
     ecSheet_('<h3>' + ecEsc_(rm.name) + ' 님께 상담 시간 제안</h3><div class="row" id="ecVsMode" style="margin-bottom:8px"><button type="button" class="ec-chip on" aria-pressed="true" data-vm="">사무소 방문</button><button type="button" class="ec-chip" aria-pressed="false" data-vm="video">화상 상담</button></div><div id="ecVsBox"><div class="ec-meta">달력에서 빈 시간을 읽는 중…</div></div>' +
       '<label>함께 보낼 글</label><textarea id="ecVsTx" rows="2" style="width:100%; box-sizing:border-box">방문하실 수 있는 시간을 골라 주십시오.</textarea><div class="ec-meta" style="white-space:normal; line-height:1.5; margin:6px 0">셋까지 고르세요. 달력에 붙잡아 두고, 고객이 하나를 고르면 확정됩니다(48시간 지나면 풀림).<span id="ecVsVd" hidden> 확정되는 순간 구글 미트 방이 만들어지고 고객에게 참여 주소가 갑니다. 시간이 되면 달력의 그 일정에서 들어가 고객의 「참여 요청」을 수락하세요.</span></div>' +
       '<div class="row"><button type="button" class="save-btn" id="ecVsGo" disabled>보내기</button><button type="button" class="ghost-btn sm" id="ecSheetClose">닫기</button></div>', 'desk');

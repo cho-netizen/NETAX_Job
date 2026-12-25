@@ -243,7 +243,7 @@ var BK_SEAM_NAMES_ = ["기장대행 × 이음챗(BookkeepEum.js) — 거래처 �
 function bkSeamFilter_(list) {
   var memo = null;
   var get = function () { if (!memo) { try { memo = { r: bkRemote_('__seams', []) || [] }; } catch (e) { memo = { err: e.message }; } } return memo; };
-  var ver = { 길: 'job 서버 → 기장 서버(닿는지·같은 판인지·연결 열쇠)', fn: function () { var v; try { v = bkRemote_('__ver', []); } catch (e) { return e.message; } return v === "192769504592" ? '' : '기장 서버 판이 다름(' + v + ' ≠ 192769504592) — node tools/build-bk.js 뒤 gs-bk 를 clasp push·deploy -i 로 다시 올릴 것'; } };
+  var ver = { 길: 'job 서버 → 기장 서버(닿는지·같은 판인지·연결 열쇠)', fn: function () { var v; try { v = bkRemote_('__ver', []); } catch (e) { return e.message; } return v === "84ce286b8612" ? '' : '기장 서버 판이 다름(' + v + ' ≠ 84ce286b8612) — node tools/build-bk.js 뒤 gs-bk 를 clasp push·deploy -i 로 다시 올릴 것'; } };
   var tick = { 길: '기장 서버 5분 예약(서류 읽기·기장 이음챗·대장 서류)', fn: function () { var m = get(); if (m.err) return m.err; var x = m.r.filter(function (y) { return y.길 === tick.길; })[0]; return x ? x.msg : '기장 서버에 이 줄이 없음(기장 서버를 다시 올릴 것)'; } };
   return [ver, tick].concat(list.map(function (s) {
     if (BK_SEAM_NAMES_.indexOf(s.길) === -1) return s;

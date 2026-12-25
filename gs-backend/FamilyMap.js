@@ -132,7 +132,7 @@ function famGenSkip_(F, donorWho, doneeWho, date) {
 // 받는 날 미성년(만 19세 미만, 민법 §4) — 증여재산공제 2천만원(상증법 §53 2호 단서)·세대생략 40% 할증(§57① 단서) 판정에 씀. 생년월일 없으면 null
 function famIsMinorAt_(F, who, date) { const p = famPerson_(F, who), b = famYmd_(p && p.생년월일), d = famYmd_(date); if (!b || !d) return null; return d < famAddY_(b, 19); }
 function famChildrenOf_(F, dec, at) {
-  const d = famName_(F, dec), sp = famSpouseOf_(F, d), out = [];
+  const d = famName_(F, dec), out = [];
   F.사람.forEach(function (p) {
     if (p.이름 === d || p.상속인 === false || p.상속인 === '아니오') return;
     const pa = famParentsOf_(F, p), rel = String(p.관계 || '');

@@ -36,7 +36,6 @@ var FIN_RV_USER_KEY_ = { '상대 ✎': '상대', '성격 ✎': '성격', '묶음
 // [2026.11.25] 세무사님 「자동소명과 추가소명을 구분하면서도 필드를 하나로」 → 「소명 ✎」 한 칸: GAS는 「자동 · 까닭」(파란 글자)을 미리 채우고,
 //  세무사님이 적거나 고치신 글은 추가소명(검은 글자, GAS가 덮지 않음). 「아님」이면 소명에서 뺌
 var FIN_RV_SM_COLS_ = [];
-var FIN_RV_SM_AUTO_ = 'GAS · ', FIN_RV_SM_AUTO_RE_ = /^(GAS|자동) ?·/;   // [2026.11.26] 칸 하나 머리말(옛 「자동 · 」도 GAS 글)
 // 거래 탭에 더하는 칸 차례
 var FIN_RV_LEDGER_ADD_ = FIN_RV_GAS_COLS_.concat(['상대 ✎', '성격 ✎', '묶음 ✎', '소명 ✎', '메모 ✎']);
 var FIN_RV_NEX_COL_ = '넥스 의견', FIN_RV_KEY_COL_ = '열쇠';
@@ -975,7 +974,7 @@ function finRvWrite_(ss, A, U, ctx) {
   finSheetFitCols_(sh, hdr.length);   // 거래 탭 — 2단계 칸을 쓴 뒤 칸 너비를 다시 맞춤
   var needLog = A._needLog = {}; // 탭마다 노랗게 칠한(적으셔야 할) 칸 수 — 맨 끝 「여쭐 것」 머리 줄에 셈
   var pos = A._pos = {};         // [2026.11.26] 여쭐 것 열쇠 → [탭, 시트 줄, 칸(1부터)] — 「가기」 바로 가기
-  var whoNote = ' 칸 하나에 셋이 적습니다 — 파랑 「GAS · …」 = GAS 답, 보라 「넥스 · …」 = 넥스 답, 검정 = 세무사님(확정). 맞으면 그대로 두시고(또는 「여쭐 것」에서 확정), 틀리면 고쳐 적으십시오.';
+  var whoNote2 = ' 칸 하나에 셋이 적습니다 — 파랑 「GAS · …」 = GAS 답, 보라 「넥스 · …」 = 넥스 답, 검정 = 세무사님(확정). 맞으면 그대로 두시고(또는 「여쭐 것」에서 확정), 틀리면 고쳐 적으십시오.';
 
   // 짚을 곳 — 「상태 ✎」 한 칸(세무사님 > 넥스 > GAS 답)
   var F = A.flags;
@@ -987,7 +986,7 @@ function finRvWrite_(ss, A, U, ctx) {
   });
   needLog['짚을 곳'] = needF.length;
   finRvTab_(ss, '짚을 곳', ['갈래', '번호', '짚을 것', '날짜', '금액', '상대', '까닭(과세관청이 보는 점)', '준비할 것', '줄 수', '상태 ✎', '근거', '메모 ✎', '열쇠', '중요도', '배움'], fRows,
-    { text: [3, 12], money: [4], lists: [{ col: 9, list: finCellList_(FIN_RV_STATE_, fShown) }], need: needF, who: [{ col: 9, whos: fWho }], note: '과세관청이 이 사건에서 짚을 곳을 먼저 추린 목록(GAS, 0원). 바탕이 노란 「상태 ✎」만 정하실 곳입니다(「여쭐 것」에 오른 곳).' + whoNote + ' 거래 탭 「짚임」 칸에 같은 번호가 붙습니다.' });
+    { text: [3, 12], money: [4], lists: [{ col: 9, list: finCellList_(FIN_RV_STATE_, fShown) }], need: needF, who: [{ col: 9, whos: fWho }], note: '과세관청이 이 사건에서 짚을 곳을 먼저 추린 목록(GAS, 0원). 바탕이 노란 「상태 ✎」만 정하실 곳입니다(「여쭐 것」에 오른 곳).' + whoNote2 + ' 거래 탭 「짚임」 칸에 같은 번호가 붙습니다.' });
 
   // [2026.11.26] 성격 모름 글자 — GAS 낱말 표가 못 정한 출금 글자를 글자째 모아(숫자는 #), 세무사님이 한 번 고르시면 그 글자 모든 줄에
   //  (세무사님 "범칙금, 과태료를 인식하지 못하는 것이다" — 놓친 글자가 세무사님 눈에 띌 때까지 안 보이던 구조를 고침). 「성격 ✎」 한 칸(세무사님 > 넥스)
@@ -999,7 +998,7 @@ function finRvWrite_(ss, A, U, ctx) {
   });
   needLog['성격 모름 글자'] = needU.length;
   finRvTab_(ss, '성격 모름 글자', ['통장 글자(숫자는 #)', '예시', '줄', '나감', '2년 안 나감', '처음', '마지막', '성격 ✎', '근거', '열쇠'], ukRows,
-    { text: [0, 1, 9], money: [3, 4], lists: [{ col: 7, list: finCellList_(FIN_RV_NATURES_, uShown) }], need: needU, who: [{ col: 7, whos: uWho }], note: 'GAS 낱말 표가 성격을 못 정한 출금 글자(숫자·날짜는 #로 묶음, 2년 안 나감이 큰 순). 「성격 ✎」을 고르시면 그 글자가 든 모든 줄에 적용되고, 소명되는 성격(세금·병원비·생활비·장례비·경조비 등)이면 자동소명으로 셉니다. 2년 안 나감이 사건 기준 「큰돈」 이상인 글자는 바탕이 노랗고 「여쭐 것」에 올라갑니다. 사람 이름이면 「분석대상자」 탭 갈래 ✎로 정하십시오. 고르신 글자는 다른 사건에도 배운 것으로 이어집니다.' + whoNote });
+    { text: [0, 1, 9], money: [3, 4], lists: [{ col: 7, list: finCellList_(FIN_RV_NATURES_, uShown) }], need: needU, who: [{ col: 7, whos: uWho }], note: 'GAS 낱말 표가 성격을 못 정한 출금 글자(숫자·날짜는 #로 묶음, 2년 안 나감이 큰 순). 「성격 ✎」을 고르시면 그 글자가 든 모든 줄에 적용되고, 소명되는 성격(세금·병원비·생활비·장례비·경조비 등)이면 자동소명으로 셉니다. 2년 안 나감이 사건 기준 「큰돈」 이상인 글자는 바탕이 노랗고 「여쭐 것」에 올라갑니다. 사람 이름이면 「분석대상자」 탭 갈래 ✎로 정하십시오. 고르신 글자는 다른 사건에도 배운 것으로 이어집니다.' + whoNote2 });
 
   // 추정상속(§15)
   var B = A.B, s15rows = [], lane = function (x) { return x ? (x.갈래 || x.짐작 || '') : ''; };
@@ -1053,7 +1052,7 @@ function finRvWrite_(ss, A, U, ctx) {
   });
   needLog['묶음'] = needB.length;
   finRvTab_(ss, '묶음', ['묶음 이름', '상대', '나감', '들어옴', '순액(나감−들어옴)', '첫 날', '끝 날', '줄', '출처', '판단 ✎', '근거', '메모 ✎'], bRows,
-    { text: [5, 6], money: [2, 3, 4], lists: [{ col: 9, list: finCellList_(FIN_RV_JUDGE_, bShown) }], need: needB, who: [{ col: 9, whos: bWho }], note: '같은 일에서 나온 줄을 한 건으로. 바탕이 노란 「판단 ✎」만 정하실 곳입니다(「여쭐 것」에 오른 곳).' + whoNote + ' 거래 탭 「묶음 ✎」에 이름을 적으시면 그 묶음이 생깁니다. 짚을 대상은 순액입니다.' });
+    { text: [5, 6], money: [2, 3, 4], lists: [{ col: 9, list: finCellList_(FIN_RV_JUDGE_, bShown) }], need: needB, who: [{ col: 9, whos: bWho }], note: '같은 일에서 나온 줄을 한 건으로. 바탕이 노란 「판단 ✎」만 정하실 곳입니다(「여쭐 것」에 오른 곳).' + whoNote2 + ' 거래 탭 「묶음 ✎」에 이름을 적으시면 그 묶음이 생깁니다. 짚을 대상은 순액입니다.' });
 
   // 받을 자료 — 「요청 ✎」 한 칸
   var W = [], wWho = [], wShown = []; F.forEach(function (f) { if (f.want) W.push({ id: f.id, f: f }); });
@@ -1062,7 +1061,7 @@ function finRvWrite_(ss, A, U, ctx) {
     return [w.f.want.무엇, w.f.want.왜, w.f.번호, sv.t, sv.who === 'user' ? '' : sv.who === 'nex' ? nx.why || '' : w.f.요청근거 || '', s.메모 || '', w.id];
   });
   finRvTab_(ss, '받을 자료', ['무엇', '왜', '짚을 곳', '요청 ✎', '근거', '메모 ✎', '열쇠'], wRows,
-    { text: [6], lists: [{ col: 3, list: finCellList_(['요청함', '요청 안 함', '받음'], wShown) }], who: [{ col: 3, whos: wWho }], note: '납세자가 내지 않았지만 과세관청이 볼 수 있는 자료(짚을 곳 A). 정하실 것은 없습니다 — 요청하지 않거나 받으셨을 때만 「요청 ✎」에 적으십시오.' + whoNote });
+    { text: [6], lists: [{ col: 3, list: finCellList_(['요청함', '요청 안 함', '받음'], wShown) }], who: [{ col: 3, whos: wWho }], note: '납세자가 내지 않았지만 과세관청이 볼 수 있는 자료(짚을 곳 A). 정하실 것은 없습니다 — 요청하지 않거나 받으셨을 때만 「요청 ✎」에 적으십시오.' + whoNote2 });
 
   // 배운 것(FinLearn.js)
   finLnWrite_(ss, A, ctx.learn);
@@ -1086,7 +1085,7 @@ function finRvWrite_(ss, A, U, ctx) {
   ];
   var cWho = [], needC = A._askD ? [[1, 1]] : []; needLog['사건 기준'] = needC.length; if (A._askD) pos['ask:D'] = ['사건 기준', 3, 2];
   var cRows = baseRows.map(function (r) { var g = typeof r[3] === 'number' ? finRvWon_(r[3]) : r[3], sv = finCellShow_(r[1], r[2], g); cWho.push(sv.who); return [r[0], sv.t, r[4], r[0]]; });
-  finRvTab_(ss, '사건 기준', ['항목', '값 ✎', '설명', '열쇠'], cRows, { text: [1, 3], need: needC, who: [{ col: 1, whos: cWho }], note: '바탕이 노란 「값 ✎」만 정하실 곳입니다(「여쭐 것」에 오른 곳). 파란 「GAS · 」 값은 GAS가 지금 쓰는 값(서류에서 짐작하거나 정해 둔 기준) — 바꾸실 때만 고쳐 적으십시오.' + whoNote });
+  finRvTab_(ss, '사건 기준', ['항목', '값 ✎', '설명', '열쇠'], cRows, { text: [1, 3], need: needC, who: [{ col: 1, whos: cWho }], note: '바탕이 노란 「값 ✎」만 정하실 곳입니다(「여쭐 것」에 오른 곳). 파란 「GAS · 」 값은 GAS가 지금 쓰는 값(서류에서 짐작하거나 정해 둔 기준) — 바꾸실 때만 고쳐 적으십시오.' + whoNote2 });
 
   // 엑셀 판단 가져오기
   var xr = [];

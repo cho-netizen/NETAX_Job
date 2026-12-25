@@ -285,4 +285,3 @@ function nxGate_siCand_() {
   var n = 0, g = 0; days.forEach(function (x) { n += x.n; g += x.g; });
   return { src: '넥스 답 검문', fp: 'nxgate:over30', text: '넥스 채팅 답이 사흘 내리 검문에 30% 넘게 걸림(답 ' + n + '개 중 ' + g + '개) — 지시문·차례별 한도·되새김을 다시 볼 것', who: 'Claude', pri: 2, effect: '하루 걸린 답 30% 아래' };
 }
-function nxGate_stats_() { return { success: true, days: nxGateDays_() }; }

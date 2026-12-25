@@ -3185,7 +3185,6 @@ function buildStandaloneHtml(includeBackButton){
 
 async function downloadAsDoc(){
   if (!getSelected()) return;
-  const theme = currentTheme();
   const clone = document.getElementById('renderOut').cloneNode(true);
   clone.style.zoom = ''; // 화면에서 확대/축소한 배율이 내보낸 파일에 섞여 들어가지 않도록 제거
   clone.removeAttribute('id');

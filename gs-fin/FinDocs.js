@@ -74,7 +74,7 @@ function finDocParse_(text, fname) {
   // 등기부 갑구 — 소유권이 옮겨 간 날(원인일)·원인·거래가액·권리자(누가 사고 누가 팔았는지는 finDocsApply_가 피상속인 이름으로 가름)
   if (/갑\s*구/.test(t) && /소유권/.test(t)) {
     var g0 = t.search(/갑\s*구/), g1 = t.search(/을\s*구/), gtxt = t.slice(g0, g1 > g0 ? g1 : g0 + 6000);
-    var head = (/\[(?:집합건물|토지|건물)\]\s*([^【\[]{4,60})/.exec(t) || [])[1] || '', reg = [];
+    var regHead = (/\[(?:집합건물|토지|건물)\]\s*([^【\[]{4,60})/.exec(t) || [])[1] || '', reg = [];
     gtxt.split(/(?=\s\d{1,2}(?:-\d)?\s+(?:소유권이전|소유권보존|\d+번[가-힣]+지분전부))/).forEach(function (seg) {
       var ds = []; seg.replace(/(19\d{2}|20\d{2})\s*년\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일/g, function (_, y, mo, d) { ds.push(finDocYmd_(y, mo, d)); return _; });
       if (!ds.length || !/소유권|지분/.test(seg)) return;
@@ -83,7 +83,7 @@ function finDocParse_(text, fname) {
       while ((wm = wr.exec(seg))) { var wn = finDocName_(wm[1]); if (wn && who.indexOf(wn) === -1) who.push(wn); }
       reg.push({ 접수: ds[0], 원인일: ds[1] && ds[1] <= ds[0] ? ds[1] : ds[0], 원인: why, 금액: amt ? Number(amt[1].replace(/,/g, '')) : null, 권리자: who, 글: seg.slice(0, 400) });
     });
-    if (reg.length) { out.종류.push('등기부'); out.등기 = { 부동산: head.trim().slice(0, 50), 차례: reg }; }
+    if (reg.length) { out.종류.push('등기부'); out.등기 = { 부동산: regHead.trim().slice(0, 50), 차례: reg }; }
   }
   // 재산조회회보서(금융) — 피상속인 이름으로 된 금융 계좌 목록(기관·계좌번호). 거래내역을 받지 못한 계좌를 찾는 데 씀
   if (!fk && /재산\s*조회|조회\s*회보/.test(t) && /(은행|금융|증권|생명|화재|보험|농협|신협|새마을|우체국|저축)/.test(t)) {

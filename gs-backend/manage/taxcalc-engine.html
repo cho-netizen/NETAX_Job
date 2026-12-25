@@ -11511,7 +11511,6 @@
       return { 적용여부: true, 적용감면율: rate, 세액감면방식: true, 전체양도차익: Math.round(totalGain), 요건_안내: reqNotes_,
         안내: note + ' 세액감면(소득세법 §90①): 그 자산 몫 산출세액 × ' + rate + '%를 감면합니다.' };
     }
-    let exemptGain;
     if (provision === 'sect97_5') {
       // [2026.10.19 서식 감사 — 작업자 자] 시행령§97의5②(2018.2.13.~2026.9.18. 시행판 같은 산식) — 임대기간 중 발생한 양도소득
       //  = 소득세법 §95① 양도소득금액(장특공 뒤) × (임대기간 마지막 날 기준시가 − 취득 당시 기준시가) ÷ (양도 당시 기준시가 − 취득 당시 기준시가).
@@ -11532,28 +11531,7 @@
       //  기준시가는 소득세법 §99·시행령 §164로 언제나 정할 수 있다 — 기준시가가 모자라면 멈추고 구하는 방법을 안내(환산은 calculatePreNoticeStandardPriceJS).
       if (acqStd > 0 && trfStd > 0 && trfStd === acqStd) return { error: '§97의5 감면소득: 취득·양도 당시 기준시가가 같습니다 — 보유기간 중 새 기준시가가 고시되지 않았다면 소득세법 시행령 §164⑧(재정경제부령 방법)으로 양도 당시 기준시가를 다시 계산해 넣으세요.' };
       return { error: '§97의5 감면소득 계산에 기준시가 세 가지(취득 당시·임대기간 마지막 날·양도 당시)가 필요합니다(조특법 시행령 §97의5②) — 홈택스 기준시가 조회로 구하고, 새 기준시가 고시 전 날짜면 직전 기준시가(소득세법 시행령 §164③), 최초 고시·공시 전 취득이면 §164⑤(건물: 최초 고시 기준시가 × 국세청 기준율)·⑥(오피스텔·상업용·공동주택)·⑦(개별·공동주택: 최초 공시가격 × 취득 당시 토지+건물 기준시가 ÷ 최초 공시 당시 토지+건물 기준시가) 환산 도우미를, 공시가격 없는 주택은 §164⑪ 세무서장 평가액을 쓰세요.' };
-      let rentalPeriodGain, gainNote;
-      {
-        const registrationDateValue = Number(p.registrationDateValue) || 0;
-        if (registrationDateValue <= 0) return { error: '§97의5 감면소득 계산에 기준시가(취득 당시·임대기간 마지막 날·양도 당시)가 필요합니다(시행령 §97의5②).' };
-        rentalPeriodGain = Math.max(0, transferPrice - registrationDateValue);
-        gainNote = ' ⚠ 참고용 근사(법령 산식 아님 — 판단 대기): 취득·양도 당시 기준시가가 없어 등록일 현재 평가액으로 근사 계산했습니다. 시행령 §97의5②는 기준시가로만 계산하므로(고시 전이면 직전 기준시가) 취득 당시·임대 마지막 날·양도 당시 기준시가를 넣으세요.';
-      }
-      note += gainNote;
-      exemptGain = Math.round(Math.max(0, Math.min(rentalPeriodGain, totalGain)) * rate / 100);
-    } else {
-      exemptGain = Math.round(totalGain * rate / 100);
     }
-    exemptGain = Math.max(0, Math.min(exemptGain, totalGain));
-    const taxableGain = Math.max(0, totalGain - exemptGain);
-    return {
-      적용여부: true,
-      적용감면율: rate,
-      전체양도차익: Math.round(totalGain),
-      감면대상_양도소득금액: Math.round(exemptGain),
-      과세대상양도소득금액: taxableGain,
-      안내: note + ' 이 결과의 "과세대상양도소득금액"을 위 일반 양도세 계산기에 그 자산의 양도차익으로 대신 넣어 나머지 세액을 계산하세요(장기보유특별공제·기본공제 등은 그 계산기에서 별도 적용됩니다).'
-    };
   };
 
   // [2026.10.20 J30] 최초 고시·공시 전에 취득한 자산의 취득 당시 기준시가 환산(소득세법 시행령 §164⑤·⑥·⑦ — 현행 원문)

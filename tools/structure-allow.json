@@ -1,0 +1,15 @@
+{
+ "정의없는이름": {},
+ "엔진과같은이름": {
+  "refundInterestRateAt_": "엔진의 이율 표를 읽어 돌려주는 대리(계산은 엔진 하나)",
+  "annuityPresentValueFactor10_": "서버 평가 도구(지상권·특허권·광업권)가 씀 — 연 10% 현가계수 산식 한 줄, 엔진과 같은 식(2026-12-25 맞대 봄)",
+  "applyAcquisitionCostFloor_": "서버 평가 도구(특허권·광업권)가 씀 — 받는 모양만 다르고 엔진과 같은 식(2026-12-25 맞대 봄)"
+ },
+ "안불림": {
+  "installDailyReminderTrigger": "구글 편집기에서 손으로 한 번 돌려 예약을 거는 함수",
+  "installNightlySystemAuditTrigger": "구글 편집기에서 손으로 한 번 돌려 예약을 거는 함수",
+  "booking_installCalendarSyncTrigger": "구글 편집기에서 손으로 한 번 돌려 예약을 거는 함수",
+  "deployJobRun": "예약 실행이 이름으로 부름(이름을 이어 붙여 걸어 글자로는 안 보임)",
+  "deployJobCheck": "예약 실행이 이름으로 부름(이름을 이어 붙여 걸어 글자로는 안 보임)"
+ }
+}
