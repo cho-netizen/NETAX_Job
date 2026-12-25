@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-25 02:13 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-25 03:08 UTC) -->
   <base target="_top">
   <!-- [2026-12-24] 공용 PC — 세무사님 「언제어디서든 항상 같은 환경」·전자책상 검토서에서 찾은 흠(남의 PC에서 넥스를 쓰고 창만 닫으면
      고객 이름·사건 내용 사본이 그 브라우저에 남음) → 「권커푸배」.
@@ -77440,7 +77440,7 @@ function bizAdjCalc(i) {
         <li><b>어느 사건 대화인지</b>: 대화는 사건마다 하나, 그 밖의 일반 대화 하나입니다. 사건 작업·사건 목록에서 사건을 열면 그 사건 대화로 저절로 바뀌고(창 머리 <b>🔗 사건 이름</b>), 오늘·고객 같은 화면에서는 <b>💬 일반 대화</b>입니다. 일반 대화에서 사건 이름을 말하면 그 사건 대화로 옮깁니다. 오른쪽 <b>📂 사건 자료</b> 칸에 그 사건 폴더의 파일이 보입니다.</li>
         <li><b>상속 사건에서 「이 사건 처리하자」</b>: 넥스가 금융거래(💰)부터 — 합친 시트의 여쭐 것을 채우고 「개별검토서_금융거래」를 읽어 종합검토서 금융거래 절에 그 숫자를 옮긴 뒤 나머지 일을 합니다.</li>
         <li><b>파일을 보여주려면</b>: 사건 자료에서 파일을 누르면 <b>👁 미리보기</b>에 열립니다. 열려 있는 파일은 AI도 함께 봅니다. 파일 옆 📎를 누르면 채팅에 첨부됩니다. 그 옆 「이음챗」(미리보기 위에도 같은 단추)를 누르면 그 사건 고객의 이음챗 방으로 파일을 보냅니다 — 받는 분과 파일 이름을 확인한 뒤에 나가고, 고객이 여럿이면 누구에게 보낼지 고릅니다. 내 컴퓨터 파일은 입력창 아래 📎로 올립니다(사건 폴더에 저장됨). 캡처 이미지는 입력창에 붙여넣기(Ctrl+V)하면 첨부됩니다.</li>
-        <li><b>문서를 고치게 하려면</b>: 미리보기에 문서를 연 상태로 "이 문서 ○○ 고쳐줘"라고 합니다. 수정안이 미리보기에 표시되고, <b>💾 이 수정안으로 저장</b>을 눌러야 실제로 저장됩니다(<b>↩ 원래 내용으로</b>를 누르면 취소).</li>
+        <li><b>문서를 고치게 하려면</b>: 미리보기에 문서를 연 상태로 "이 문서 ○○ 고쳐줘"라고 합니다. 수정안이 미리보기에 표시되고, <b>💾 이 수정안으로 저장</b>을 눌러야 실제로 저장됩니다(<b>↩ 원래 내용으로</b>를 누르면 취소). 저장하면 처음 연 보고서 모양으로 돌아갑니다. 수정안을 거치지 않고 넥스가 바로 고쳐 저장하게 하려면 미리보기 위 <b>닫기</b>를 눌러 두고 시킵니다.</li>
         <li><b>지난 대화를 보려면</b>: 사건 대화는 그 사건을 열면 이어서 보입니다(오래된 말은 접혀 있고, work에서 하던 진행 사건 대화는 그 사건 대화 앞쪽에 이어져 있습니다). 다른 사건 대화는 <b>⤢ 크게</b>로 연 왼쪽 대화 목록에서 고릅니다.</li>
         <li><b>답변을 멈추려면</b>: 답변이 오는 동안 ➤ 자리가 ⏹로 바뀌는데, 그걸 누릅니다.</li>
         <li><b>말풍선 메뉴</b>: AI 답변을 누르면 복사, 내 질문을 누르면 입력창에 다시 채워집니다. 오른쪽 클릭하면 다시 만들기·메모로 저장·삭제·되돌리기가 있습니다.</li>
@@ -78099,6 +78099,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
         <button type="button" class="nxai-btn" id="nxAiPvAttach" title="이 파일을 채팅에 첨부">첨부</button>
         <button type="button" class="nxai-btn" id="nxAiPvEum" title="이 파일을 고객 이음챗으로 보내기">이음챗</button>
         <a class="nxai-btn" id="nxAiPvOpen" href="#" target="_blank" rel="noopener" title="새 창에서 열기">↗ 새 창</a>
+        <button type="button" class="nxai-btn" id="nxAiPvClose" hidden title="미리보기를 닫습니다 — 닫아 두면 넥스가 이 문서를 고칠 때 바로 저장합니다">닫기</button>
       </div>
       <div class="nxai-pv-proposal" id="nxAiPvProposal" hidden>
         <span>📝 AI 수정안이 아래에 표시돼 있습니다 — <b>아직 저장되지 않았습니다.</b></span>
@@ -79499,9 +79500,28 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     if (!nxAiPreviewFile) return;
     var cur = (nxAiConv && nxAiConv.caseId) || '';
     if (String(nxAiPreviewFile.caseId || '') === String(cur)) return;
+    try { nxAiPvClear_('사건이 바뀌어 미리보기를 닫았습니다.'); } catch (e) {}
+  }
+  // [2026-12-25] 미리보기 비우기 — 파일이 없으면 다음 말에 「열린 문서」로 가지 않아, 넥스가 그 문서를 수정안 없이 바로 저장할 수 있다(Code.js openFile)
+  function nxAiPvClear_(msg){
     nxAiPreviewFile = null; nxAiPreviewText = null;
-    try { nxAiPvHideProposal_(); } catch (e) {}
-    try { var pc = nxAiEl_('nxAiPvContent'); if (pc) pc.innerHTML = '<div class="nxai-muted">사건이 바뀌어 미리보기를 닫았습니다.</div>'; } catch (e) {}
+    nxAiPvHideProposal_();
+    nxAiEl_('nxAiPvContent').innerHTML = '<div class="nxai-muted">' + nxAiEsc_(msg) + '</div>';
+    nxAiEl_('nxAiPvName').textContent = '—';
+    nxAiEl_('nxAiPvEditBar').hidden = true;
+    ['nxAiPvAiSees', 'nxAiPvEdit', 'nxAiPvManage', 'nxAiPvOpenRw'].forEach(function(id){ nxAiEl_(id).hidden = true; });
+    nxAiPvFileBtns_(false);
+  }
+  function nxAiPvFileBtns_(on){ ['nxAiPvAttach', 'nxAiPvEum', 'nxAiPvOpen', 'nxAiPvClose'].forEach(function(id){ nxAiEl_(id).hidden = !on; }); }
+  // [2026-12-25] 세무사님 「미리보기가 닫기기능이 없어서 … 바로 수정하지 못하고」 → 닫기. 저장하지 않은 고침·수정안이 있으면 먼저 여쭌다.
+  function nxAiPvClose_(){
+    var f = nxAiPreviewFile, ta = nxAiEl_('nxAiPvText');
+    var dirty = !!(f && ta && nxAiPreviewText !== null && ta.value !== nxAiPreviewText);
+    return (dirty ? nxAiConfirm_('저장하지 않은 고침이 있습니다. 버리고 닫을까요?') : Promise.resolve(true)).then(function(ok){
+      if (!ok || nxAiPreviewFile !== f) return;
+      nxAiPvClear_('열린 파일이 없습니다 — 「사건 자료」에서 파일을 누르면 여기 보입니다.');
+      nxAiPvShowTab_('files'); // 사건 없는 대화면 nxAiPvCaseGate_가 칸째 접는다
+    });
   }
   // [2026.11.29 저절로 정리 넷째 판] 세무사님 「서류탭을 내가 들어갈 일이 있나?」 / 「나는 채팅창이 뜨고 오른쪽에 창을 두고 보고 작업하는 것이 대부분이다」 → 「권장대로 하고 커푸배하라」
   //  (총괄관리자/_기록/서류_저절로_이름나누기_계획서_20261128.html 넷째 판 4·5절)
@@ -80087,6 +80107,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     nxAiPvShowTab_('view');
     nxAiEl_('nxAiPvName').textContent = f.name;
     nxAiEl_('nxAiPvOpen').href = nxAiPreviewFile.url;
+    nxAiPvFileBtns_(true);
     nxAiEl_('nxAiPvEditBar').hidden = true;
     var content = nxAiEl_('nxAiPvContent');
     var kind = nxAiFileKind_(f);
@@ -80103,7 +80124,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     if (kind === 'text'){
       content.innerHTML = '<div class="nxai-muted">불러오는 중…</div>';
       return callGas('readFile', { fileId: f.id }).then(function(res){
-        if (nxAiPreviewFile.id !== f.id) return; // 그 사이 다른 파일을 열었으면 무시
+        if (!nxAiPreviewFile || nxAiPreviewFile.id !== f.id) return; // 그 사이 닫았거나 다른 파일을 열었으면 무시
         if (!res || res.error){ content.innerHTML = '<div class="nxai-muted">' + nxAiEsc_(res && res.error || '읽지 못했습니다.') + '</div>'; return; }
         nxAiPreviewText = res.content || '';
         nxAiPvTextMode_(false); // 처음엔 보기 전용(증빙관리 파일보기와 같게) — 고치려면 ✏ 편집
@@ -80112,7 +80133,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     if (kind === 'image'){
       content.innerHTML = '<div class="nxai-muted">불러오는 중…</div>';
       return nxAiReadBin_(f.id).then(function(res){
-        if (nxAiPreviewFile.id !== f.id) return;
+        if (!nxAiPreviewFile || nxAiPreviewFile.id !== f.id) return;
         if (!res || res.error || !res.base64){ content.innerHTML = (typeof nxInTelegram_ === 'function' && nxInTelegram_()) ? nxTgFrameAlt_(nxAiDrivePreviewUrl_(f).replace(/\/preview$/, '/view')) : '<iframe src="' + nxAiDrivePreviewUrl_(f) + '" allow="autoplay"></iframe>'; return; }
         content.innerHTML = '<img alt="" src="data:' + (res.mimeType || f.mimeType) + ';base64,' + res.base64 + '">';
       });
@@ -80194,6 +80215,16 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       return true;
     });
   }
+  // [2026-12-25] 세무사님 「수정내용을 반영하여 당초 열때 처럼 편집모드가 아닌 미리보기 모드로 열리도록」 — 저장되면 처음 연 모양(보고서)으로.
+  //  저장하는 사이 더 고치셨으면 편집칸을 그대로 둔다.
+  function nxAiPvSaveView_(){
+    var f = nxAiPreviewFile;
+    return nxAiPvSave_().then(function(ok){
+      var ta = nxAiEl_('nxAiPvText');
+      if (ok && nxAiPreviewFile === f && ta && ta.value === nxAiPreviewText) nxAiPvTextMode_(false);
+      return ok;
+    });
+  }
   function nxAiPvHideProposal_(){
     nxAiPreviewProposalOriginal = null;
     nxAiEl_('nxAiPvProposal').hidden = true;
@@ -80210,10 +80241,12 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   // AI 수정안을 미리보기 칸에 띄운다 — 저장은 사람이 [이 수정안으로 저장]을 눌러야만 된다.
   function nxAiShowProposal_(targetFile, content){
     var show = function(){
+      if (!nxAiPreviewFile || (targetFile && nxAiPreviewFile.id !== targetFile.id)) return; // 여는 사이 닫으심 — 답 아래 「📝 수정안 보기」로 다시 볼 수 있다
       var ta = nxAiEl_('nxAiPvText');
       if (!ta && nxAiPreviewText !== null){ nxAiPvTextMode_(true); ta = nxAiEl_('nxAiPvText'); } // [2026.10.20] 보기 전용이면 편집으로 바꿔 수정안을 띄움
       if (!ta){ nxAiToast_('이 파일은 미리보기에서 바로 고칠 수 없는 형식입니다.'); return; }
       nxAiKeepLocks_(targetFile && targetFile.id, ta.value, content).then(function(kept){
+        if (!ta.isConnected) return; // 그 사이 닫으심
         nxAiPreviewProposalOriginal = ta.value;
         ta.value = kept;
         nxAiEl_('nxAiPvProposal').hidden = false;
@@ -81039,9 +81072,10 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       Promise.resolve(aOpen).then(function(){
         var ta = nxAiEl_('nxAiPvText');
         if (!ta && nxAiPreviewText !== null){ nxAiPvTextMode_(true); ta = nxAiEl_('nxAiPvText'); }
+        if (!nxAiPreviewFile){ aNote.textContent = '⚠️ 미리보기를 닫으셔서 저장하지 않았습니다 — 다시 말씀하시면 바로 고칩니다.'; return false; }
         if (!ta){ aNote.textContent = '⚠️ 이 파일은 미리보기에서 바로 고칠 수 없는 형식이라 저장하지 못했습니다.'; return false; }
         aPrev = (nxAiPreviewText !== null) ? nxAiPreviewText : ta.value;
-        return nxAiKeepLocks_(editTargetFile.id, aPrev, editAction.content || '').then(function(kept){ ta.value = kept; return nxAiPvSave_(); }, function(e){ aNote.textContent = '⚠️ ' + e.message; aPrev = null; return false; });
+        return nxAiKeepLocks_(editTargetFile.id, aPrev, editAction.content || '').then(function(kept){ ta.value = kept; return nxAiPvSaveView_(); }, function(e){ aNote.textContent = '⚠️ ' + e.message; aPrev = null; return false; });
       }).then(function(ok){
         if (ok === true){ aNote.textContent = '✅ 「' + (editTargetFile.name || '문서') + '」에 바로 저장했습니다 — 직전 내용으로 돌리려면 아래 「↩ 되돌리기」.'; }
         else if (ok === false && aNote.textContent.indexOf('⚠️') !== 0){ aNote.textContent = '⚠️ 저장하지 못했습니다 — 미리보기 칸의 [저장]을 눌러 주세요.'; }
@@ -81049,7 +81083,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       addLink('↩ 되돌리기', function(){
         if (aPrev === null){ nxAiToast_('되돌릴 직전 내용이 없습니다.'); return; }
         var go = (nxAiPreviewFile && nxAiPreviewFile.id === editTargetFile.id) ? Promise.resolve() : nxAiOpenPreview_(editTargetFile);
-        Promise.resolve(go).then(function(){ var ta = nxAiEl_('nxAiPvText'); if (!ta){ nxAiPvTextMode_(true); ta = nxAiEl_('nxAiPvText'); } if (!ta) return false; ta.value = aPrev; return nxAiPvSave_(); })
+        Promise.resolve(go).then(function(){ var ta = nxAiEl_('nxAiPvText'); if (!ta){ nxAiPvTextMode_(true); ta = nxAiEl_('nxAiPvText'); } if (!ta) return false; ta.value = aPrev; return nxAiPvSaveView_(); })
           .then(function(ok){ if (ok === true){ aPrev = null; aNote.textContent = '↩ 직전 내용으로 되돌려 저장했습니다.'; } });
       });
     } else if (editAction){
@@ -86872,7 +86906,8 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       var ta = nxAiEl_('nxAiPvText');
       nxMdOpenWindow(f.name, ta ? ta.value : nxAiPreviewText);
     });
-    nxAiEl_('nxAiPvSave').addEventListener('click', function(){ nxAiPvSave_().then(function(ok){ if (ok){ nxAiPvTextMode_(false); nxAiToast_('저장했습니다.'); } }); });
+    nxAiEl_('nxAiPvSave').addEventListener('click', function(){ nxAiPvSaveView_().then(function(ok){ if (ok) nxAiToast_('저장했습니다.'); }); });
+    nxAiEl_('nxAiPvClose').addEventListener('click', nxAiPvClose_);
     nxAiEl_('nxAiPvEdit').addEventListener('click', function(){ nxAiPvTextMode_(true); });
     nxAiEl_('nxAiPvCancel').addEventListener('click', function(){ nxAiPvHideProposal_(); nxAiPvTextMode_(false); nxAiEl_('nxAiPvStatus').textContent = ''; });
     nxAiEl_('nxAiPvManage').addEventListener('click', nxAiPvManage_);
@@ -86880,7 +86915,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       var f = nxAiPreviewFile; if (!f || typeof goToReportWriter_ !== 'function') return;
       goToReportWriter_(nxAiConv.caseId || '', { fileId: f.id }); // 처리개요의 "문서 열기"와 같은 경로
     });
-    nxAiEl_('nxAiPvSaveProposal').addEventListener('click', nxAiPvSave_);
+    nxAiEl_('nxAiPvSaveProposal').addEventListener('click', function(){ nxAiPvSaveView_().then(function(ok){ if (ok) nxAiToast_('수정안을 저장했습니다.'); }); });
     nxAiEl_('nxAiPvDiscardProposal').addEventListener('click', function(){
       var ta = nxAiEl_('nxAiPvText');
       if (ta && nxAiPreviewProposalOriginal !== null) ta.value = nxAiPreviewProposalOriginal;
