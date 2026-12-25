@@ -782,6 +782,7 @@ function tg_nightBrief_(yest) {
 }
 function tg_jobUnseen_(job) {
   if (!job || (job.base && job.base.tg) || !tg_ready_()) return;
+  if (job.kind === 'order') return; // [2026-12-25 업무지시] 「오늘」 카드와 아침 브리핑이 알림
   if (job.status !== 'done' && /멈추셨습니다/.test(String(job.error || ''))) return; // [2026-12-17] 세무사님이 직접 멈추신 것은 알리지 않는다
   var head = String(job.status === 'done' ? (job.reply || '') : ('멈춤 — ' + (job.error || job.status))).split('\n').filter(Boolean)[0] || '';
   tg_send_('🤖 넥스 일이 끝났습니다 — ' + String(job.q || '').slice(0, 40) + '\n' + head.slice(0, 160), { topic: 'work', alert: true, buttons: [[tg_openBtn_(job.caseId || '')]] });

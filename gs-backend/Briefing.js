@@ -82,6 +82,7 @@ function brfNight_(today, yest) {
   // [2026-12-03 셀프개선 장부] 밤사이 새로 생긴 급함 1이 있는 날만 한 줄
   try { var si = typeof si_briefLine_ === 'function' ? si_briefLine_() : ''; if (si) extra.push(si); } catch (e) {}
   try { var sv = typeof sv_briefLine_ === 'function' ? sv_briefLine_() : ''; if (sv) extra.push(sv); } catch (e) {} // [셀프혁신] 성적표 한 줄
+  try { var orL = typeof or_briefLine_ === 'function' ? or_briefLine_() : ''; if (orL) extra.push(orL); } catch (e) {} // [2026-12-25 업무지시] 기한 지남·막힘·사흘 안 보신 것만
   try { var fm = typeof fm_briefLine_ === 'function' ? fm_briefLine_() : ''; if (fm) extra.push(fm); } catch (e) {} // [2026-12-24 빠른 자리] 목록 사본이 멈추거나 어긋난 날만
   try { var ts = typeof ts_briefLine_ === 'function' ? ts_briefLine_() : ''; if (ts) extra.push(ts); } catch (e) {} // [2026-12-24 1분 예약 줄이기] 바로 못 알아챈 서류가 있던 날만
   try { var ng = typeof nxGate_briefLine_ === 'function' ? nxGate_briefLine_() : ''; if (ng) extra.push('· ' + ng); } catch (e) {} // [2026-12-08 넥스 답 검문] 어제 답의 30% 넘게 걸린 날만 한 줄

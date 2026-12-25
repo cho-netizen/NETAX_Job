@@ -327,6 +327,13 @@ var NEX_SCREEN_ACTS_ = {
   gl_status: ['r', '구글 잇기 상태(할 일·달력·메일 첨부 — 켜짐·마지막으로 맞춘 때)'],
   gl_preview: ['r', '구글 잇기를 켜면 올라갈 목록 — {kind: task|cal}'],
   gl_set: ['c', '구글 잇기 켜고 끄기 — {kind: task|cal|mail, on: true|false}'],
+  // [2026-12-25 업무지시] 넥스는 work_order 도구로도 같은 일 · 「봤음」은 세무사님 몫
+  order_list: ['r', '업무지시 장부 — 열린 지시·최근 끝난 것·장부로 일하는 팀'],
+  order_add: ['w', '업무지시 맡기기 {text, team?, due?, urgent?, caseId?}'],
+  order_again: ['w', '업무지시 다시 시키기 {id, text}'],
+  order_move: ['w', '업무지시 다른 팀으로 {id, team}'],
+  order_drop: ['w', '업무지시 거두기 {id}'],
+  order_seen: ['o', '업무지시 「봤음」 — 세무사님이 보셨다는 표시라 넥스가 대신하지 않음'],
   sc_list: ['r', '바로가기 목록(바깥 사이트 이름·주소·묶음·「오늘」에 올린 것·보관)'],
   sc_save: ['w', '바로가기 고치기 — op: add{name,url,group}·edit{id,name,url,group}·off{id} 보관·on{id} 되살리기·today{id,on}·move{id,dir}'],
   sc_use: ['i', '바로가기 누른 횟수(화면이 저절로)'],
