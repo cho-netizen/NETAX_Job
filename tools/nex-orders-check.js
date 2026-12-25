@@ -1,0 +1,156 @@
+// 업무지시 장부(NexOrders.js) 흉내 시험 — node tools/nex-orders-check.js  (이름·주소는 모두 가짜)
+// 진짜 서버 코드를 가짜 시트·가짜 드라이브·가짜 일감으로 돌린다: 말씀 → 배정 → 일 → 확인 → 보고 → 닫힘
+const fs = require('fs'), vm = require('vm'), path = require('path');
+const REAL = Date; let now = REAL.parse('2026-12-25T10:00:00+09:00');
+class D extends REAL { constructor(...a) { a.length ? super(...a) : super(now); } static now() { return now; } }
+const day = 86400000, fmt = (d, f) => { const s = new REAL(d.getTime() + 9 * 3600000).toISOString(); return f === 'yyyy-MM-dd' ? s.slice(0, 10) : s.slice(0, 10) + ' ' + s.slice(11, 16); };
+
+// 가짜 시트
+let grid = [], sheetName = '시트1', created = 0, openFail = false;
+const chain = o => new Proxy(o, { get: (t, k) => (k in t ? t[k] : () => chain(o)) });
+const sheet = {
+  setName: n => { sheetName = n; }, setFrozenRows() {}, setColumnWidth() {}, getLastRow: () => grid.length,
+  getRange: (r, c, n, w) => chain({
+    setValues: v => { v.forEach((row, i) => { while (grid.length < r + i) grid.push([]); row.forEach((x, j) => { grid[r - 1 + i][c - 1 + j] = String(x).replace(/^'/, ''); }); }); return chain({}); },
+    getDisplayValues: () => grid.slice(r - 1, r - 1 + n).map(x => Array.from({ length: w }, (_, j) => x[c - 1 + j] || ''))
+  })
+};
+const book = { getId: () => 'BOOK', getUrl: () => 'https://docs.google.com/spreadsheets/d/BOOK', getSheetByName: n => (n === sheetName ? sheet : null), getSheets: () => [sheet] };
+
+const props = {}, cache = {}, jobs = {}, files = {}, sent = [], manuals = ['넥스_팀매뉴얼_나팀.md', '넥스_팀매뉴얼_라팀.md'];
+let locked = false, lockFail = false, manualBroken = false;
+const TABLE = '| 팀 | 맡는 일 | 내놓는 것 | 맡지 않는 일 |\n|---|---|---|---|\n| 나팀 [GAS+클AP] | 예규와 판례 찾기, 지침 고치기 | 원문과 근거 | 없음 |\n| 다팀 [GAS+젬AP] | 홍보 문구, 안내장 | 안내장 | 없음 |\n| 라팀 [GAS+클AP] | 서식 양식 점검, 계산 견주기 | 점검표 | 없음 |\n';
+const ctx = {
+  console: { log() {}, error() {} }, Date: D, Utilities: { formatDate: (d, z, f) => fmt(d, f) },
+  PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] || null, setProperty: (k, v) => { props[k] = v; } }) },
+  CacheService: { getScriptCache: () => ({ get: k => (cache[k] && cache[k].t > now ? cache[k].v : null), put: (k, v, s) => { cache[k] = { v, t: now + s * 1000 }; }, remove: k => { delete cache[k]; } }) },
+  SpreadsheetApp: { create: () => { created++; return book; }, openById: () => { if (openFail) throw new Error('못 엶'); return book; }, newDataValidation: () => chain({}) },
+  DriveApp: { getFileById: id => { if (id === 'BOOK') return { moveTo() {} }; if (!files[id]) throw new Error('없음'); return files[id]; } },
+  getChiefManagerFolder_: () => ({}), job_findCase_: id => ({ 사건명: '가상사건 ' + id }),
+  getBusinessManagerFolder_: () => ({ getFiles: () => { let i = 0; return { hasNext: () => i < manuals.length, next: () => ({ getName: () => manuals[i++] }) }; } }),
+  toolLoadBusinessManager: n => (n === '넥스_업무분장표' ? { content: TABLE } : manualBroken ? { error: '못 읽음' } : { content: '# 매뉴얼 본문' }),
+  withLock_: (ms, fn) => { if (lockFail) return { error: '저장이 겹쳤습니다' }; if (locked) throw new Error('잠금 안에서 또 잠금'); locked = true; try { return fn(); } finally { locked = false; } },
+  caseProcAiMask_: s => s, tg_jobsAdd_() {}, tg_kickSoon_() {}, tg_openBtn_: () => ({}), tg_send_: s => sent.push(s),
+  nxJob_create_: b => { if (locked) throw new Error('잠금 안에서 일감'); jobs[b.jobId] = { id: b.jobId, status: 'run', createdMs: now, base: b.base || { order: b.order }, _b: b, actions: [] }; return { success: true }; },
+  nxJob_load_: id => jobs[id] || null, nxJob_stop_: id => { if (locked) throw new Error('잠금 안에서 멈춤'); if (jobs[id]) jobs[id].status = 'stopped'; }
+};
+vm.createContext(ctx);
+vm.runInContext(fs.readFileSync(path.join(__dirname, '../gs-backend/NexOrders.js'), 'utf8'), ctx);
+let ok = 0, bad = 0; const t = (n, c, x) => { c ? ok++ : (bad++, console.log('✗ ' + n + (x === undefined ? '' : ' — ' + JSON.stringify(x).slice(0, 300)))); };
+const api = (a, b) => ctx.or_(Object.assign({ action: 'order_' + a }, b)), L = () => api('list'), row = id => ctx.or_read_(sheet).find(o => o.id === id);
+const jobOf = id => jobs[row(id).job];
+const tool = (i, order, lc) => ctx.or_tool_(i, { order, context: lc ? { linkedCase: lc } : {} });
+const finish = (id, st, extra) => { const j = jobOf(id); Object.assign(j, { status: st || 'done' }, extra); ctx.or_jobDone_(j); return row(id); };
+const od = id => jobOf(id).base.order;
+const min = m => { now += m * 60000; };
+
+// 1. 처음 상태
+t('장부 없을 때 목록', L().success && !L().rows.length && L().teams.length === 3 && !created);
+t('장부 없으면 1분 점검은 아무것도 안 함', ctx.or_tick_() === null && ctx.or_briefLine_() === '');
+t('매뉴얼 있는 팀만 받을 수 있음', L().teams.filter(x => x.ready).map(x => x.name).join() === '나팀,라팀');
+t('빈 말씀', !api('add', { text: ' ' }).success);
+
+// 2. 말씀 → 배정 → 일 → 확인 → 보고 → 닫힘
+let r = api('add', { text: '일시적 2주택 예규와 판례 찾기' });
+t('맡는 일로 배정', r.success && r.row.team === '나팀' && r.row.id === '지시-0001', r);
+t('맡은 팀 한 줄', /나팀/.test(r.message) && /지시-0001/.test(r.message));
+t('바로 시작', row('지시-0001').status === '하는 중' && !!jobOf('지시-0001'));
+const q = JSON.stringify(jobOf('지시-0001')._b.messages);
+t('매뉴얼과 말씀이 함께 감', /매뉴얼 본문/.test(q) && /일시적 2주택/.test(q));
+t('대화방에 묶이지 않음', jobOf('지시-0001')._b.convId === '' && jobOf('지시-0001')._b.kind === 'order');
+t('일감에 지시 번호', od('지시-0001') && od('지시-0001').id === '지시-0001', jobOf('지시-0001')._b);
+t('지시 안에서 새 지시 못 함', !tool({ do: 'create', text: '예규 찾기' }, od('지시-0001')).ok);
+t('빈 보고 거절', !tool({ do: 'report' }, od('지시-0001')).ok);
+t('보고', tool({ do: 'report', result: '결론: 가능합니다. 근거 원문 둘.' }, od('지시-0001')).ok);
+t('끝나면 확인 기다림', finish('지시-0001').status === '확인 기다림');
+t('마무리를 두 번 불러도 그대로', (ctx.or_jobDone_(jobs[row('지시-0001').job]), row('지시-0001').status === '확인 기다림'));
+t('보시면 끝', api('seen', { id: '지시-0001' }).success && row('지시-0001').status === '끝' && L().done.length === 1);
+t('두 번 닫지 않음', !api('seen', { id: '지시-0001' }).success);
+t('일감 밖에서는 보고 못 함', !tool({ do: 'report', result: '가나다라마' }).ok);
+
+// 3. 못 가르는 말·받지 않는 팀·없는 팀
+t('못 가르면 후보를 돌려줌', api('add', { text: '그거 좀 봐라' }).needTeam === true);
+t('매뉴얼 없는 팀', api('add', { text: '안내장 홍보 문구' }).notReady === true);
+t('없는 팀', !api('add', { text: '가', team: '없는팀' }).success);
+t('넥스에게는 여쭙지 말고 고르라', /여쭙지/.test(tool({ do: 'create', text: '그거 좀 봐라' }).안내));
+t('넥스에게는 그 대화에서 하라', /그대로/.test(tool({ do: 'create', text: '안내장 홍보 문구' }).안내));
+
+// 4. 파일을 내놓는 일 — 있는지·새것인지 GAS가 봄
+const ID = 'F'.repeat(30), OLD = 'O'.repeat(30);
+files[OLD] = { isTrashed: () => false, getLastUpdated: () => new D(now - day), getName: () => '옛문서' };
+r = tool({ do: 'create', text: '서식 양식 점검', team: '라팀', kind: 'file', out: '점검표' }, null, { id: 'C1' });
+const f = r.지시.번호;
+t('사건이 이어짐', row(f).caseId === 'C1');
+t('주소 없는 파일 보고 거절', !tool({ do: 'report', result: '다 했습니다' }, od(f)).ok);
+t('없는 파일 거절', !tool({ do: 'report', result: '다 했습니다', files: ['https://drive.google.com/file/d/' + 'Z'.repeat(30)] }, od(f)).ok);
+t('지시 전 파일 거절', /그대로/.test(tool({ do: 'report', result: '다 했습니다', files: [OLD] }, od(f)).error));
+t('거짓 보고로 끝나면 막힘', finish(f).status === '막힘' && !!row(f).why);
+t('막힌 것은 「보심」으로 못 닫음', !api('seen', { id: f }).success);
+t('덧붙임 없이 다시는 안 됨', !api('again', { id: f }).success);
+t('다시 시키기', api('again', { id: f, text: '새로 만들어라' }).success && row(f).status === '하는 중' && /새로 만들어라/.test(row(f).text));
+min(1); files[ID] = { isTrashed: () => false, getLastUpdated: () => new D(now), getName: () => '점검표' };
+t('진짜 파일이면 받음', tool({ do: 'report', result: '다 했습니다', files: ['https://drive.google.com/file/d/' + ID + '/view'] }, od(f)).ok && finish(f).status === '확인 기다림', row(f));
+
+// 5. 일부러 막은 것·늦춘 것이 보고에 오름
+r = api('add', { text: '급히 예규 찾기 셋째' }); const g = r.row.id;
+t('급한 말씀은 오늘', r.row.pri === '급함' && r.row.due === '2026-12-25', r.row);
+tool({ do: 'report', blocked: '원문 창고가 닫혀 있음' }, od(g));
+t('막힌 지시', finish(g).status === '막힘');
+t('급한 것이 막히면 봇 한 통', sent.length === 1 && sent[0].indexOf(g) >= 0, sent);
+r = api('add', { text: '예규 찾기 12월 27일까지' }); const h = r.row.id;
+t('말씀 속 기한', r.row.due === '2026-12-27', r.row.due);
+now += 4 * day;
+let b = ctx.or_briefLine_();
+t('브리핑에 막힘·사흘 넘음·늦음', /여쭐 것 1/.test(b) && /사흘 넘음 1/.test(b) && /늦은 것 2/.test(b), b);
+t('사흘 지나도 저절로 안 닫음', row(f).status === '확인 기다림');
+ctx.or_tick_();
+t('이틀 넘게 안 끝난 일은 막힘', row(h).status === '막힘' && /이틀/.test(row(h).why), row(h));
+t('그 일감은 멈춤', Object.values(jobs).some(j => j.status === 'stopped'));
+
+// 6. 거둠·옮김·한꺼번에 둘·같은 지시
+api('drop', { id: g }); api('drop', { id: h });
+t('거둠', row(g).status === '거둠' && !api('drop', { id: g }).success);
+const a1 = api('add', { text: '예규 찾기 하나', team: '나팀' }).row.id, a2 = api('add', { text: '예규 찾기 둘', team: '나팀' }).row.id, a3 = api('add', { text: '예규 찾기 셋 급히', team: '나팀' }).row.id;
+t('한꺼번에 둘까지', [a1, a2, a3].map(x => row(x).status).join() === '하는 중,하는 중,받음');
+t('같은 지시는 한 번', api('add', { text: '예규 찾기 셋 급히', team: '나팀' }).dup === true);
+let oldJob = row(a1).job; const od1 = od(a1);
+t('다른 팀으로 옮김', api('move', { id: a1, team: '라팀' }).success && row(a1).team === '라팀' && jobs[oldJob].status === 'stopped');
+t('매뉴얼 없는 팀으로는 못 옮김', !api('move', { id: a2, team: '다팀' }).success);
+const lateRow = row(a1).status + row(a1).result; ctx.or_jobDone_(jobs[oldJob]);
+t('옮긴 뒤 늦게 온 옛 답은 안 받음', row(a1).status + row(a1).result === lateRow);
+const oj2 = row(a2).job, od2 = od(a2); api('drop', { id: a2 });
+t('거두면 일감도 멈춤', jobs[oj2].status === 'stopped');
+t('거둔 지시의 보고 거절', !tool({ do: 'report', result: '늦은 보고입니다' }, od2).ok);
+[a1, a3].forEach(x => { if (row(x).status === '받음') { min(1); ctx.or_tick_(); } });
+t('기다리던 지시를 1분 점검이 시작', row(a3).status === '하는 중' && row(a1).status === '하는 중', [row(a1).status, row(a3).status]);
+
+t('옮긴 뒤 옛 일감의 보고는 새 일에 안 적힘', !tool({ do: 'report', result: '옛 일감의 늦은 보고' }, od1).ok && !/늦은 보고/.test(row(a1).result), row(a1));
+
+// 7. 일감이 오류로 끝남·답만 하고 보고 안 함·남은 카드
+t('오류로 끝나면 막힘', finish(a1, 'error', { error: '한도' }).status === '막힘');
+t('보고 없이 답만 해도 결과로 남음', /답은 이것/.test(finish(a3, 'done', { reply: '답은 이것입니다', actions: [{ label: '문자 보내기' }] }).result) && /누르지 않고 남은 것/.test(row(a3).result));
+
+// 8. 시트에 직접 적음·고침
+grid.push(['', '', '예규 찾기 시트에서']); grid.push(['', '', '안내장 홍보 문구']);
+min(61); ctx.or_tick_();
+const m = ctx.or_read_(sheet), s1 = m.find(o => /시트에서/.test(o.text)), s2 = m.find(o => /안내장/.test(o.text));
+t('시트에 적은 줄도 받음', s1.id && s1.team === '나팀' && /받음|하는 중/.test(s1.status), s1);
+t('받지 않는 팀이면 막힘', s2.status === '막힘' && s1.id !== s2.id, s2);
+if (row(s1.id).status === '받음') { min(1); ctx.or_tick_(); }
+oldJob = row(s1.id).job; grid[row(s1.id)._r - 1][2] = '예규 찾기 고친 말씀'; min(61); ctx.or_tick_(); if (row(s1.id).status === '받음') { min(1); ctx.or_tick_(); }
+t('하는 중에 말씀을 고치면 다시', jobs[oldJob].status === 'stopped' && row(s1.id).job !== oldJob && row(s1.id).status === '하는 중', row(s1.id));
+delete jobs[row(s1.id).job]; min(61); ctx.or_tick_();
+t('일감이 사라지면 막힘', row(s1.id).status === '막힘');
+
+// 9. 고장 — 잠금·매뉴얼·시트
+const before = JSON.stringify(grid);
+lockFail = true; t('저장이 겹치면 알리고 안 적음', !api('add', { text: '예규 찾기 겹침' }).success && JSON.stringify(grid) === before); lockFail = false;
+openFail = true; t('장부를 못 열면 새로 만들지 않음', !L().success && !api('add', { text: '예규 찾기 못엶' }).success && created === 1); openFail = false;
+manualBroken = true; r = api('add', { text: '예규 찾기 매뉴얼깨짐' }); t('매뉴얼을 못 읽으면 막힘', row(r.row.id).status === '막힘'); manualBroken = false;
+t('모르는 일', !api('zzz').success && !tool({ do: 'zzz' }).ok);
+
+// 10. 다시 돌려도 그대로
+ctx.or_tick_(); min(61); ctx.or_tick_(); const g1 = JSON.stringify(grid); min(61); ctx.or_tick_(); min(61); ctx.or_tick_();
+t('바뀐 것 없으면 장부 그대로', JSON.stringify(grid) === g1);
+t('번호 안 겹침', new Set(ctx.or_read_(sheet).map(o => o.id)).size === ctx.or_read_(sheet).length);
+console.log((bad ? '실패 ' + bad + ' / ' : '') + '통과 ' + ok); process.exit(bad ? 1 : 0);

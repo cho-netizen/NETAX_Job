@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-25 03:16 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-25 03:42 UTC) -->
   <base target="_top">
   <!-- [2026-12-24] 공용 PC — 세무사님 「언제어디서든 항상 같은 환경」·전자책상 검토서에서 찾은 흠(남의 PC에서 넥스를 쓰고 창만 닫으면
      고객 이름·사건 내용 사본이 그 브라우저에 남음) → 「권커푸배」.
@@ -6242,6 +6242,13 @@ function nxMdOpenWindow(title, src, opts){
       <div id="dashDeadlines"><div class="spinner">불러오는 중…</div></div>
     </div>
     <!-- [2026-12-03] 기장 기한 — 기장대행 진행판에서 14일 안 기한·지난 것(끝난 것 빼고). 진행판이 비면 카드도 숨김(서버 BookkeepCal.js bkcal_soon) -->
+    <!-- [2026-12-25 업무지시] 한 줄로 맡기고, 팀이 한 결과를 여기서 본다(서버 NexOrders.js) -->
+    <div class="card dash-cover" id="dashOrderCard">
+      <h3>업무지시 <span id="dashOrderSum" style="font-size:12.5px; font-weight:600; color:var(--sub);"></span><span class="h-act"><button type="button" class="ghost-btn sm" id="dashOrderSheet" hidden title="구글 시트로 된 장부">장부 열기</button></span></h3>
+      <form id="dashOrderForm" style="display:flex; gap:6px; align-items:center; margin-bottom:6px;"><input type="text" id="dashOrderText" maxlength="2000" autocomplete="off" placeholder="맡기실 일을 한 줄로" aria-label="맡기실 일" style="flex:1 1 auto; min-width:0;"><button type="submit" class="save-btn sm" id="dashOrderGo" style="flex:none;">맡기기</button></form>
+      <div id="dashOrderPick"></div>
+      <div id="dashOrder"></div>
+    </div>
     <div class="card dash-cover" id="dashBkCard" hidden>
       <h3>기장 기한 <span id="dashBkSum" style="font-size:12.5px; font-weight:600; color:var(--sub);"></span><span class="h-act"><button type="button" class="ghost-btn sm" id="dashBkOpen" title="기장대행 진행판으로">진행판</button></span></h3>
       <div id="dashBk" style="overflow-x:auto;"></div>
@@ -6409,6 +6416,7 @@ function nxMdOpenWindow(title, src, opts){
     loadDashToday_();
     if (typeof nxScLoad_ === 'function') nxScLoad_().then(scDrawAll_, function(){}); // [2026-12-24] 바로가기 한 줄 — 못 받아도 「오늘」은 그대로
     loadDashDeadlines();
+    loadDashOrder_();
     loadDashBk_();
     loadDashBookings();
     loadDashExt_();
@@ -6427,6 +6435,100 @@ function nxMdOpenWindow(title, src, opts){
   }
 
   // [2026-12-03] 기장 기한 카드 — 진행판의 14일 안 기한·지난 것. 진행판이 없거나 비면 숨김
+  // [2026-12-25 업무지시] 「업무지시」 카드 — 여쭐 것 → 확인 기다림 → 늦은 것 → 하는 중
+  var orData_ = null, orOpen_ = {}, orWait_ = '', orTimer_ = 0;
+  function loadDashOrder_(){
+    return callGas('order_list', {}).then(function(r){
+      if (r && r.success){ orData_ = r; orDraw_(); } else orFail_((r && r.message) || '');
+    }).catch(function(e){ orFail_(e && e.message); });
+  }
+  function orFail_(m){ var el = document.getElementById('dashOrder'); if (el && !orData_) el.innerHTML = '<div style="font-size:12.5px; color:var(--sub);">장부를 읽지 못했습니다. ' + escapeHtml(m || '') + '</div>'; }
+  function orKind_(o){
+    if (o.status === '막힘') return { n: 0, t: '여쭐 것', c: '#c62828' };
+    if (o.status === '확인 기다림') return { n: 1, t: '확인 기다림', c: '#1b6e3c' };
+    if (o.due && o.due < (orData_.today || '')) return { n: 2, t: '늦음', c: '#c62828' };
+    return { n: 3, t: o.status, c: 'var(--sub)' };
+  }
+  function orBtn_(act, label, id, main){ return '<button type="button" class="' + (main ? 'save-btn' : 'ghost-btn') + ' sm" data-or-act="' + act + '" data-or-id="' + escapeHtml(id) + '"' + (orWait_ ? ' disabled' : '') + '>' + label + '</button>'; }
+  function orLinks_(o){
+    return String(o.files || '').split(/\n+/).map(function(s){ s = s.trim(); if (!s) return '';
+      var m = /[-\w]{25,}/.exec(s), u = /^https:\/\/(drive|docs)\.google\.com\//.test(s) ? s : (m ? 'https://drive.google.com/open?id=' + m[0] : '');
+      return u ? '<a href="' + escapeHtml(u) + '" target="_blank" rel="noopener">파일 열기</a>' : escapeHtml(s); }).filter(Boolean).join(' · ');
+  }
+  function orRow_(o, done){
+    var k = done ? { t: '끝', c: 'var(--sub)' } : orKind_(o), on = !!orOpen_[o.id], box = 'white-space:pre-wrap; overflow-wrap:anywhere; font-size:12.5px; line-height:1.55;';
+    var h = '<div style="border-top:1px solid var(--line);"><button type="button" data-or-row="' + escapeHtml(o.id) + '" aria-expanded="' + on + '" style="display:flex; width:100%; gap:8px; align-items:center; background:none; border:0; padding:7px 0; font:inherit; font-size:12.5px; color:inherit; text-align:left; cursor:pointer;">' +
+      '<span style="flex:none; width:68px; font-weight:700; color:' + k.c + ';">' + escapeHtml(k.t) + '</span><span style="flex:1 1 auto; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">' + escapeHtml(o.text) + '</span>' +
+      '<span style="flex:none; color:var(--sub);">' + escapeHtml(o.team || '팀 못 정함') + '</span><span style="flex:none; width:38px; text-align:right; color:var(--sub);">' + escapeHtml(String(o.due || '').slice(5)) + '</span></button>';
+    if (on){
+      h += '<div style="padding:0 0 10px;"><div style="' + box + ' color:var(--sub);">' + escapeHtml(o.text) + '</div>';
+      if (o.why) h += '<div style="' + box + ' color:#c62828; margin-top:6px;">' + escapeHtml(o.why) + '</div>';
+      if (o.result) h += '<div style="' + box + ' margin-top:6px; max-height:320px; overflow:auto;">' + escapeHtml(o.result) + '</div>';
+      var f = orLinks_(o); if (f) h += '<div style="font-size:12.5px; margin-top:6px;">' + f + '</div>';
+      if (!done) h += '<div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;">' + (o.status === '확인 기다림' ? orBtn_('seen', '봤음', o.id, true) : '') +
+        (o.status === '확인 기다림' || (o.status === '막힘' && o.team) ? orBtn_('again', '다시 시키기', o.id) : '') + orBtn_('move', '팀 옮기기', o.id) + orBtn_('drop', '거두기', o.id) + '</div>';
+      h += '</div>';
+    }
+    return h + '</div>';
+  }
+  function orDraw_(){
+    var el = document.getElementById('dashOrder'); if (!el || !orData_) return;
+    var rows = (orData_.rows || []).map(function(o, i){ return { o: o, k: orKind_(o).n, i: i }; }).sort(function(a, b){ return a.k - b.k || a.i - b.i; }).map(function(x){ return x.o; });
+    var cnt = [0, 0, 0, 0]; rows.forEach(function(o){ cnt[orKind_(o).n]++; });
+    document.getElementById('dashOrderSum').textContent = ['여쭐 것', '확인 기다림', '늦음', '하는 중'].map(function(t, i){ return cnt[i] ? t + ' ' + cnt[i] : ''; }).filter(Boolean).join(' · ');
+    document.getElementById('dashOrderSheet').hidden = !orData_.url;
+    var done = orData_.done || [];
+    el.innerHTML = rows.map(function(o){ return orRow_(o); }).join('') + (done.length ? '<details' + (orOpen_['_done'] ? ' open' : '') + ' id="dashOrderDone" style="font-size:12.5px; margin-top:6px;"><summary style="color:var(--sub); cursor:pointer;">최근 끝난 것 ' + done.length + '</summary>' + done.map(function(o){ return orRow_(o, true); }).join('') + '</details>' : '');
+    // 하는 중인 것이 있고 화면을 보고 계실 때만 1분 뒤 한 번 더
+    clearTimeout(orTimer_); if (rows.some(function(o){ return o.status === '하는 중' || o.status === '받음'; })) orTimer_ = setTimeout(orAgainLoad_, 60000);
+  }
+  function orAgainLoad_(){ var c = document.getElementById('dashOrderCard'); if (!c || !c.offsetParent) return; if (document.hidden){ orTimer_ = setTimeout(orAgainLoad_, 60000); return; } loadDashOrder_(); }
+  function orDo_(action, p, okMsg){ // 누르신 일 하나 — 되면 장부를 다시 읽어 그린다
+    if (orWait_) return Promise.resolve(null);
+    orWait_ = action; orDraw_(); document.getElementById('dashOrderGo').disabled = true;
+    return callGas(action, p).catch(function(e){ return { success: false, message: (e && e.message) || '서버에 닿지 못했습니다' }; }).then(function(r){
+      orWait_ = ''; document.getElementById('dashOrderGo').disabled = false;
+      if (r && r.success){ toast(r.message || okMsg); return loadDashOrder_().then(function(){ return r; }); }
+      orDraw_(); if (!(r && (r.needTeam || r.notReady))) toast((r && r.message) || '하지 못했습니다'); return r;
+    });
+  }
+  function orAsk_(html){ document.getElementById('dashOrderPick').innerHTML = html ? '<div style="font-size:12.5px; padding:4px 0 8px;">' + html + '</div>' : ''; }
+  function orSelect_(cands){ // 장부로 일하는 팀만 고를 수 있음
+    var t = (orData_ && orData_.teams || []).filter(function(x){ return x.ready; }), c = (cands || []).map(function(x){ return x.name || x; });
+    t.sort(function(a, b){ return (c.indexOf(b.name) >= 0) - (c.indexOf(a.name) >= 0); });
+    return '<select id="dashOrderTeam" aria-label="맡을 팀">' + t.map(function(x){ return '<option>' + escapeHtml(x.name) + '</option>'; }).join('') + '</select>';
+  }
+  function orAdd_(team){
+    var inp = document.getElementById('dashOrderText'), text = inp.value.trim(); if (!text){ inp.focus(); return; }
+    orDo_('order_add', { text: text, team: team || '' }, '맡겼습니다').then(function(r){
+      if (!r) return;
+      if (r.success){ inp.value = ''; orAsk_(''); return; }
+      if (r.needTeam) orAsk_('<span>어느 팀 일인지 가르지 못했습니다.</span> ' + orSelect_(r.cands) + ' <button type="button" class="save-btn sm" data-or-act="pick">이 팀에</button> <button type="button" class="ghost-btn sm" data-or-act="nopick">그만두기</button>');
+      else if (r.notReady) orAsk_('<span>' + escapeHtml(r.team) + ' 일입니다. 이 팀은 아직 장부로 일하지 않습니다.</span> <button type="button" class="save-btn sm" data-or-act="nex">넥스 대화창에서 시키기</button> <button type="button" class="ghost-btn sm" data-or-act="nopick">그만두기</button>');
+    });
+  }
+  document.addEventListener('submit', function(ev){ if (ev.target && ev.target.id === 'dashOrderForm'){ ev.preventDefault(); orAdd_(''); } });
+  document.addEventListener('toggle', function(ev){ if (ev.target && ev.target.id === 'dashOrderDone') orOpen_['_done'] = ev.target.open; }, true);
+  document.addEventListener('click', function(ev){
+    var t = ev.target.closest && ev.target.closest('#dashOrderCard button'); if (!t) return;
+    if (t.id === 'dashOrderSheet'){ if (orData_ && orData_.url) window.open(orData_.url, '_blank', 'noopener'); return; }
+    var row = t.getAttribute('data-or-row'); if (row){ orOpen_[row] = !orOpen_[row]; orDraw_(); return; }
+    var act = t.getAttribute('data-or-act'), id = t.getAttribute('data-or-id'); if (!act) return;
+    if (act === 'pick'){ orAdd_(document.getElementById('dashOrderTeam').value); return; }
+    if (act === 'nopick'){ orAsk_(''); return; }
+    if (act === 'nex'){ var txt = document.getElementById('dashOrderText').value.trim(); orToNex_(txt); return; }
+    if (act === 'seen'){ orDo_('order_seen', { id: id }, '닫았습니다'); return; }
+    if (act === 'again'){ nxPrompt_('무엇을 고칠지 적어 주세요. 비워 두시면 처음부터 다시 합니다.', '', '다시 시키기').then(function(v){ if (v === null) return; orDo_('order_again', { id: id, text: v }, '다시 시켰습니다'); }); return; }
+    if (act === 'drop'){ nxConfirm_('이 지시를 거둘까요? 하던 일은 멈추고, 장부에는 「거둠」으로 남습니다.', '거두기').then(function(ok){ if (ok) orDo_('order_drop', { id: id }, '거두었습니다'); }); return; }
+    if (act === 'move'){
+      var names = (orData_.teams || []).filter(function(x){ return x.ready; }).map(function(x){ return x.name; });
+      nxPrompt_('옮길 팀 이름을 적어 주세요.\n장부로 일하는 팀: ' + names.join(', '), names[0] || '', '팀 옮기기').then(function(v){ if (v) orDo_('order_move', { id: id, team: v }, '옮겼습니다'); });
+    }
+  });
+function orToNex_(t){
+  if (typeof window.nxAiAskCmd_ !== 'function'){ toast('넥스 대화창을 찾지 못했습니다'); return; }
+  if (t && window.nxAiAskCmd_(t)){ var b = document.getElementById('dashOrderText'); if (b) b.value = ''; orAsk_(''); }
+}
   function loadDashBk_(){
     callGas('bkcal_soon', { days: 14 }).then(function(r){
       var card = document.getElementById('dashBkCard'); if (!card) return;
@@ -76726,6 +76828,7 @@ function bizAdjCalc(i) {
         <li><a href="#help-reporthub">보고서들</a></li>
         <li><a href="#help-homepost">홈페이지 글</a></li>
         <li><a href="#help-google">구글 할 일·달력·메일 잇기</a></li>
+        <li><a href="#help-orders">업무지시</a></li>
         <li><a href="#help-shortcuts">바로가기</a></li>
         <li><a href="#help-taxgap">건전세정</a></li>
         <li><a href="#help-bookkeep">기장대행(진행판·거래처·급여·4대보험)</a></li>
@@ -77184,6 +77287,20 @@ function bizAdjCalc(i) {
       </ul>
     </section>
 
+    <!-- [2026-12-25 업무지시] -->
+    <section class="card" id="help-orders">
+      <h3>업무지시</h3>
+      <p>바로 끝나지 않는 일을 팀에 맡기고, 끝까지 됐는지 한곳에서 보는 자리입니다. 「오늘」 화면 「업무지시」 카드에 있습니다.</p>
+      <ul>
+        <li><b>맡기려면</b>: 칸에 한 줄로 적고 <b>Enter</b>. 맡을 팀은 저절로 정해집니다. 넥스 대화창에 말씀하셔도 됩니다.</li>
+        <li><b>끝나면</b>: 줄이 「확인 기다림」으로 바뀝니다. 줄을 누르면 결과와 파일이 보이고, <b>「봤음」</b>을 누르시면 닫힙니다.</li>
+        <li><b>마음에 안 드시면</b>: 「다시 시키기」에 고칠 점을 적으시면 그 팀이 이어서 합니다. 「팀 옮기기」·「거두기」도 있습니다.</li>
+        <li><b>막히거나 늦으면</b> 맨 위로 올라오고, 아침 브리핑에도 한 줄 나옵니다.</li>
+        <li>신고 제출·고객에게 보내기·돈이 나가는 일·지우기는 팀이 준비까지만 합니다.</li>
+        <li>지금은 <b>법령지침팀</b>부터 장부로 일합니다. 다른 팀 일은 넥스 대화창에 말씀하시면 됩니다.</li>
+      </ul>
+    </section>
+
     <section class="card" id="help-shortcuts">
       <h3>바로가기</h3>
       <p>홈택스·위택스·위하고처럼 늘 쓰시는 바깥 사이트를 모아 둔 화면입니다. 누르면 새 탭으로 열리고, 어느 PC·브라우저에서 들어오셔도 같은 목록입니다.</p>
@@ -77241,7 +77358,7 @@ function bizAdjCalc(i) {
         <li><b>어느 사건 대화인지</b>: 대화는 사건마다 하나, 그 밖의 일반 대화 하나입니다. 사건 작업·사건 목록에서 사건을 열면 그 사건 대화로 저절로 바뀌고(창 머리 <b>🔗 사건 이름</b>), 오늘·고객 같은 화면에서는 <b>💬 일반 대화</b>입니다. 일반 대화에서 사건 이름을 말하면 그 사건 대화로 옮깁니다. 오른쪽 <b>📂 사건 자료</b> 칸에 그 사건 폴더의 파일이 보입니다.</li>
         <li><b>상속 사건에서 「이 사건 처리하자」</b>: 넥스가 금융거래(💰)부터 — 합친 시트의 여쭐 것을 채우고 「개별검토서_금융거래」를 읽어 종합검토서 금융거래 절에 그 숫자를 옮긴 뒤 나머지 일을 합니다.</li>
         <li><b>파일을 보여주려면</b>: 사건 자료에서 파일을 누르면 <b>👁 미리보기</b>에 열립니다. 열려 있는 파일은 AI도 함께 봅니다. 파일 옆 📎를 누르면 채팅에 첨부됩니다. 그 옆 「이음챗」(미리보기 위에도 같은 단추)를 누르면 그 사건 고객의 이음챗 방으로 파일을 보냅니다 — 받는 분과 파일 이름을 확인한 뒤에 나가고, 고객이 여럿이면 누구에게 보낼지 고릅니다. 내 컴퓨터 파일은 입력창 아래 📎로 올립니다(사건 폴더에 저장됨). 캡처 이미지는 입력창에 붙여넣기(Ctrl+V)하면 첨부됩니다.</li>
-        <li><b>문서를 고치게 하려면</b>: 미리보기에 문서를 연 상태로 "이 문서 ○○ 고쳐줘"라고 합니다. 수정안이 미리보기에 표시되고, <b>💾 이 수정안으로 저장</b>을 눌러야 실제로 저장됩니다(<b>↩ 원래 내용으로</b>를 누르면 취소).</li>
+        <li><b>문서를 고치게 하려면</b>: 미리보기에 문서를 연 상태로 "이 문서 ○○ 고쳐줘"라고 합니다. 수정안이 미리보기에 표시되고, <b>💾 이 수정안으로 저장</b>을 눌러야 실제로 저장됩니다(<b>↩ 원래 내용으로</b>를 누르면 취소). 저장하면 처음 연 보고서 모양으로 돌아갑니다. 수정안을 거치지 않고 넥스가 바로 고쳐 저장하게 하려면 미리보기 위 <b>닫기</b>를 눌러 두고 시킵니다.</li>
         <li><b>지난 대화를 보려면</b>: 사건 대화는 그 사건을 열면 이어서 보입니다(오래된 말은 접혀 있고, work에서 하던 진행 사건 대화는 그 사건 대화 앞쪽에 이어져 있습니다). 다른 사건 대화는 <b>⤢ 크게</b>로 연 왼쪽 대화 목록에서 고릅니다.</li>
         <li><b>답변을 멈추려면</b>: 답변이 오는 동안 ➤ 자리가 ⏹로 바뀌는데, 그걸 누릅니다.</li>
         <li><b>말풍선 메뉴</b>: AI 답변을 누르면 복사, 내 질문을 누르면 입력창에 다시 채워집니다. 오른쪽 클릭하면 다시 만들기·메모로 저장·삭제·되돌리기가 있습니다.</li>
@@ -77900,6 +78017,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
         <button type="button" class="nxai-btn" id="nxAiPvAttach" title="이 파일을 채팅에 첨부">첨부</button>
         <button type="button" class="nxai-btn" id="nxAiPvEum" title="이 파일을 고객 이음챗으로 보내기">이음챗</button>
         <a class="nxai-btn" id="nxAiPvOpen" href="#" target="_blank" rel="noopener" title="새 창에서 열기">↗ 새 창</a>
+        <button type="button" class="nxai-btn" id="nxAiPvClose" hidden title="미리보기를 닫습니다 — 닫아 두면 넥스가 이 문서를 고칠 때 바로 저장합니다">닫기</button>
       </div>
       <div class="nxai-pv-proposal" id="nxAiPvProposal" hidden>
         <span>📝 AI 수정안이 아래에 표시돼 있습니다 — <b>아직 저장되지 않았습니다.</b></span>
@@ -79300,9 +79418,28 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     if (!nxAiPreviewFile) return;
     var cur = (nxAiConv && nxAiConv.caseId) || '';
     if (String(nxAiPreviewFile.caseId || '') === String(cur)) return;
+    try { nxAiPvClear_('사건이 바뀌어 미리보기를 닫았습니다.'); } catch (e) {}
+  }
+  // [2026-12-25] 미리보기 비우기 — 파일이 없으면 다음 말에 「열린 문서」로 가지 않아, 넥스가 그 문서를 수정안 없이 바로 저장할 수 있다(Code.js openFile)
+  function nxAiPvClear_(msg){
     nxAiPreviewFile = null; nxAiPreviewText = null;
-    try { nxAiPvHideProposal_(); } catch (e) {}
-    try { var pc = nxAiEl_('nxAiPvContent'); if (pc) pc.innerHTML = '<div class="nxai-muted">사건이 바뀌어 미리보기를 닫았습니다.</div>'; } catch (e) {}
+    nxAiPvHideProposal_();
+    nxAiEl_('nxAiPvContent').innerHTML = '<div class="nxai-muted">' + nxAiEsc_(msg) + '</div>';
+    nxAiEl_('nxAiPvName').textContent = '—';
+    nxAiEl_('nxAiPvEditBar').hidden = true;
+    ['nxAiPvAiSees', 'nxAiPvEdit', 'nxAiPvManage', 'nxAiPvOpenRw'].forEach(function(id){ nxAiEl_(id).hidden = true; });
+    nxAiPvFileBtns_(false);
+  }
+  function nxAiPvFileBtns_(on){ ['nxAiPvAttach', 'nxAiPvEum', 'nxAiPvOpen', 'nxAiPvClose'].forEach(function(id){ nxAiEl_(id).hidden = !on; }); }
+  // [2026-12-25] 세무사님 「미리보기가 닫기기능이 없어서 … 바로 수정하지 못하고」 → 닫기. 저장하지 않은 고침·수정안이 있으면 먼저 여쭌다.
+  function nxAiPvClose_(){
+    var f = nxAiPreviewFile, ta = nxAiEl_('nxAiPvText');
+    var dirty = !!(f && ta && nxAiPreviewText !== null && ta.value !== nxAiPreviewText);
+    return (dirty ? nxAiConfirm_('저장하지 않은 고침이 있습니다. 버리고 닫을까요?') : Promise.resolve(true)).then(function(ok){
+      if (!ok || nxAiPreviewFile !== f) return;
+      nxAiPvClear_('열린 파일이 없습니다 — 「사건 자료」에서 파일을 누르면 여기 보입니다.');
+      nxAiPvShowTab_('files'); // 사건 없는 대화면 nxAiPvCaseGate_가 칸째 접는다
+    });
   }
   // [2026.11.29 저절로 정리 넷째 판] 세무사님 「서류탭을 내가 들어갈 일이 있나?」 / 「나는 채팅창이 뜨고 오른쪽에 창을 두고 보고 작업하는 것이 대부분이다」 → 「권장대로 하고 커푸배하라」
   //  (총괄관리자/_기록/서류_저절로_이름나누기_계획서_20261128.html 넷째 판 4·5절)
@@ -79888,6 +80025,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     nxAiPvShowTab_('view');
     nxAiEl_('nxAiPvName').textContent = f.name;
     nxAiEl_('nxAiPvOpen').href = nxAiPreviewFile.url;
+    nxAiPvFileBtns_(true);
     nxAiEl_('nxAiPvEditBar').hidden = true;
     var content = nxAiEl_('nxAiPvContent');
     var kind = nxAiFileKind_(f);
@@ -79904,7 +80042,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     if (kind === 'text'){
       content.innerHTML = '<div class="nxai-muted">불러오는 중…</div>';
       return callGas('readFile', { fileId: f.id }).then(function(res){
-        if (nxAiPreviewFile.id !== f.id) return; // 그 사이 다른 파일을 열었으면 무시
+        if (!nxAiPreviewFile || nxAiPreviewFile.id !== f.id) return; // 그 사이 닫았거나 다른 파일을 열었으면 무시
         if (!res || res.error){ content.innerHTML = '<div class="nxai-muted">' + nxAiEsc_(res && res.error || '읽지 못했습니다.') + '</div>'; return; }
         nxAiPreviewText = res.content || '';
         nxAiPvTextMode_(false); // 처음엔 보기 전용(증빙관리 파일보기와 같게) — 고치려면 ✏ 편집
@@ -79913,7 +80051,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     if (kind === 'image'){
       content.innerHTML = '<div class="nxai-muted">불러오는 중…</div>';
       return nxAiReadBin_(f.id).then(function(res){
-        if (nxAiPreviewFile.id !== f.id) return;
+        if (!nxAiPreviewFile || nxAiPreviewFile.id !== f.id) return;
         if (!res || res.error || !res.base64){ content.innerHTML = (typeof nxInTelegram_ === 'function' && nxInTelegram_()) ? nxTgFrameAlt_(nxAiDrivePreviewUrl_(f).replace(/\/preview$/, '/view')) : '<iframe src="' + nxAiDrivePreviewUrl_(f) + '" allow="autoplay"></iframe>'; return; }
         content.innerHTML = '<img alt="" src="data:' + (res.mimeType || f.mimeType) + ';base64,' + res.base64 + '">';
       });
@@ -79995,6 +80133,16 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       return true;
     });
   }
+  // [2026-12-25] 세무사님 「수정내용을 반영하여 당초 열때 처럼 편집모드가 아닌 미리보기 모드로 열리도록」 — 저장되면 처음 연 모양(보고서)으로.
+  //  저장하는 사이 더 고치셨으면 편집칸을 그대로 둔다.
+  function nxAiPvSaveView_(){
+    var f = nxAiPreviewFile;
+    return nxAiPvSave_().then(function(ok){
+      var ta = nxAiEl_('nxAiPvText');
+      if (ok && nxAiPreviewFile === f && ta && ta.value === nxAiPreviewText) nxAiPvTextMode_(false);
+      return ok;
+    });
+  }
   function nxAiPvHideProposal_(){
     nxAiPreviewProposalOriginal = null;
     nxAiEl_('nxAiPvProposal').hidden = true;
@@ -80011,10 +80159,12 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   // AI 수정안을 미리보기 칸에 띄운다 — 저장은 사람이 [이 수정안으로 저장]을 눌러야만 된다.
   function nxAiShowProposal_(targetFile, content){
     var show = function(){
+      if (!nxAiPreviewFile || (targetFile && nxAiPreviewFile.id !== targetFile.id)) return; // 여는 사이 닫으심 — 답 아래 「📝 수정안 보기」로 다시 볼 수 있다
       var ta = nxAiEl_('nxAiPvText');
       if (!ta && nxAiPreviewText !== null){ nxAiPvTextMode_(true); ta = nxAiEl_('nxAiPvText'); } // [2026.10.20] 보기 전용이면 편집으로 바꿔 수정안을 띄움
       if (!ta){ nxAiToast_('이 파일은 미리보기에서 바로 고칠 수 없는 형식입니다.'); return; }
       nxAiKeepLocks_(targetFile && targetFile.id, ta.value, content).then(function(kept){
+        if (!ta.isConnected) return; // 그 사이 닫으심
         nxAiPreviewProposalOriginal = ta.value;
         ta.value = kept;
         nxAiEl_('nxAiPvProposal').hidden = false;
@@ -80840,9 +80990,10 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       Promise.resolve(aOpen).then(function(){
         var ta = nxAiEl_('nxAiPvText');
         if (!ta && nxAiPreviewText !== null){ nxAiPvTextMode_(true); ta = nxAiEl_('nxAiPvText'); }
+        if (!nxAiPreviewFile){ aNote.textContent = '⚠️ 미리보기를 닫으셔서 저장하지 않았습니다 — 다시 말씀하시면 바로 고칩니다.'; return false; }
         if (!ta){ aNote.textContent = '⚠️ 이 파일은 미리보기에서 바로 고칠 수 없는 형식이라 저장하지 못했습니다.'; return false; }
         aPrev = (nxAiPreviewText !== null) ? nxAiPreviewText : ta.value;
-        return nxAiKeepLocks_(editTargetFile.id, aPrev, editAction.content || '').then(function(kept){ ta.value = kept; return nxAiPvSave_(); }, function(e){ aNote.textContent = '⚠️ ' + e.message; aPrev = null; return false; });
+        return nxAiKeepLocks_(editTargetFile.id, aPrev, editAction.content || '').then(function(kept){ ta.value = kept; return nxAiPvSaveView_(); }, function(e){ aNote.textContent = '⚠️ ' + e.message; aPrev = null; return false; });
       }).then(function(ok){
         if (ok === true){ aNote.textContent = '✅ 「' + (editTargetFile.name || '문서') + '」에 바로 저장했습니다 — 직전 내용으로 돌리려면 아래 「↩ 되돌리기」.'; }
         else if (ok === false && aNote.textContent.indexOf('⚠️') !== 0){ aNote.textContent = '⚠️ 저장하지 못했습니다 — 미리보기 칸의 [저장]을 눌러 주세요.'; }
@@ -80850,7 +81001,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       addLink('↩ 되돌리기', function(){
         if (aPrev === null){ nxAiToast_('되돌릴 직전 내용이 없습니다.'); return; }
         var go = (nxAiPreviewFile && nxAiPreviewFile.id === editTargetFile.id) ? Promise.resolve() : nxAiOpenPreview_(editTargetFile);
-        Promise.resolve(go).then(function(){ var ta = nxAiEl_('nxAiPvText'); if (!ta){ nxAiPvTextMode_(true); ta = nxAiEl_('nxAiPvText'); } if (!ta) return false; ta.value = aPrev; return nxAiPvSave_(); })
+        Promise.resolve(go).then(function(){ var ta = nxAiEl_('nxAiPvText'); if (!ta){ nxAiPvTextMode_(true); ta = nxAiEl_('nxAiPvText'); } if (!ta) return false; ta.value = aPrev; return nxAiPvSaveView_(); })
           .then(function(ok){ if (ok === true){ aPrev = null; aNote.textContent = '↩ 직전 내용으로 되돌려 저장했습니다.'; } });
       });
     } else if (editAction){
@@ -86654,7 +86805,8 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       var ta = nxAiEl_('nxAiPvText');
       nxMdOpenWindow(f.name, ta ? ta.value : nxAiPreviewText);
     });
-    nxAiEl_('nxAiPvSave').addEventListener('click', function(){ nxAiPvSave_().then(function(ok){ if (ok){ nxAiPvTextMode_(false); nxAiToast_('저장했습니다.'); } }); });
+    nxAiEl_('nxAiPvSave').addEventListener('click', function(){ nxAiPvSaveView_().then(function(ok){ if (ok) nxAiToast_('저장했습니다.'); }); });
+    nxAiEl_('nxAiPvClose').addEventListener('click', nxAiPvClose_);
     nxAiEl_('nxAiPvEdit').addEventListener('click', function(){ nxAiPvTextMode_(true); });
     nxAiEl_('nxAiPvCancel').addEventListener('click', function(){ nxAiPvHideProposal_(); nxAiPvTextMode_(false); nxAiEl_('nxAiPvStatus').textContent = ''; });
     nxAiEl_('nxAiPvManage').addEventListener('click', nxAiPvManage_);
@@ -86662,7 +86814,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       var f = nxAiPreviewFile; if (!f || typeof goToReportWriter_ !== 'function') return;
       goToReportWriter_(nxAiConv.caseId || '', { fileId: f.id }); // 처리개요의 "문서 열기"와 같은 경로
     });
-    nxAiEl_('nxAiPvSaveProposal').addEventListener('click', nxAiPvSave_);
+    nxAiEl_('nxAiPvSaveProposal').addEventListener('click', function(){ nxAiPvSaveView_().then(function(ok){ if (ok) nxAiToast_('수정안을 저장했습니다.'); }); });
     nxAiEl_('nxAiPvDiscardProposal').addEventListener('click', function(){
       var ta = nxAiEl_('nxAiPvText');
       if (ta && nxAiPreviewProposalOriginal !== null) ta.value = nxAiPreviewProposalOriginal;

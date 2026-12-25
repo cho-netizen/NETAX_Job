@@ -1619,6 +1619,20 @@ const JOB_AI_TOOLS_ = [
     input_schema: { type: 'object', properties: { input: { type: 'object', description: '엔진 입력(위 설명의 모양)' }, key: { type: 'string', description: '진행판 줄 key(선택)' }, save: { type: 'boolean', description: 'key가 있을 때 저장 여부(기본 true)' } }, required: ['input'] }
   },
   {
+    name: 'work_order', // [2026-12-25 업무지시] NexOrders.js
+    description: '업무지시 장부(토큰 0) — 이 대화에서 바로 끝나지 않는 일이나 세무사님이 팀을 짚으신 일을 그 팀에게 정식으로 맡긴다. 팀이 제 매뉴얼을 읽고 뒤에서 일하고, 결과는 「오늘」 화면 「업무지시」 카드에 올라 세무사님이 보시면 닫힌다. do=create(팀을 비우면 GAS가 업무분장표로 가른다. 후보를 돌려주면 말씀의 뜻으로 골라 다시 부름) · list(어떻게 됐나) · move(다른 팀으로) · drop(거두심) · report(지시를 받아 일하는 자리에서만 — 결과·파일 또는 막힌 까닭). 지금 답할 수 있는 물음은 적지 않는다.',
+    input_schema: { type: 'object', properties: {
+      do: { type: 'string', enum: ['create', 'list', 'report', 'move', 'drop'] },
+      text: { type: 'string', description: 'create — 세무사님 말씀 그대로(줄이거나 넓히지 않음)' },
+      team: { type: 'string', description: 'create·move — 팀 이름(예: 법령지침팀)' }, help: { type: 'string', description: 'create — 함께 할 팀' },
+      out: { type: 'string', description: 'create — 내놓을 것' }, kind: { type: 'string', enum: ['file', 'answer'], description: 'create — 파일로 내놓나 글로 답하나' },
+      due: { type: 'string', description: 'create — YYYY-MM-DD, 말씀에 있을 때만' }, priority: { type: 'string', enum: ['법정기한', '급함', '보통'] },
+      no_case: { type: 'boolean', description: 'create — 지금 사건과 관련 없는 일이면 true' },
+      id: { type: 'string', description: 'move·drop — 지시 번호' },
+      result: { type: 'string', description: 'report — 결과(결론 먼저)' }, files: { type: 'array', items: { type: 'string' }, description: 'report — 저장한 파일 주소나 ID' }, blocked: { type: 'string', description: 'report — 못 한 까닭과 세무사님이 정하실 것' }
+    }, required: ['do'] }
+  },
+  {
     name: 'followup_note',
     description: '후속 할 일 적기(토큰 0, 바로 실행) — 오늘 화면 「답하실 것」 카드의 「확인조치사항」 묶음에 한 줄을 더한다(넥스가 적은 줄은 「[넥스]」로 시작해 누가 적었는지 보인다). 사후관리 기한(신고·납부·감면 신청·사후관리 끝·합산 기간 끝·이월과세 기간 끝), 받을 서류, 세무사님이 뒤에 정하실 것을 날짜와 함께. section=절 이름(사건 이름 또는 「사후관리」·「받을 서류」; 없으면 새 절). 먼저 job_lookup kind=followup으로 같은 줄이 있는지 본다.',
     input_schema: { type: 'object', properties: { text: { type: 'string', description: '한 줄 — 무엇을·언제까지·어느 사건(날짜 YYYY-MM-DD 포함)' }, section: { type: 'string' } }, required: ['text'] }
@@ -2023,6 +2037,7 @@ function dispatchClientAction0_(body) {
   // [2026-12-24] 바로가기(Shortcuts.js)
   if (body.action === 'gl_status' || body.action === 'gl_preview' || body.action === 'gl_set') return jsonResponse(gl_(body)); // [2026-12-24] 구글 잇기(GoogleLink.js)
   if (body.action === 'sc_list' || body.action === 'sc_save' || body.action === 'sc_use') return jsonResponse(sc_(body));
+  if (body.action === 'order_list' || body.action === 'order_add' || body.action === 'order_seen' || body.action === 'order_again' || body.action === 'order_move' || body.action === 'order_drop') return jsonResponse(or_(body)); // [2026-12-25 업무지시] 업무지시 장부(NexOrders.js)
   // [2026.11.12] 건전세정 사례 모음(TaxGap.js) — 요청 R2611040743, 계획서 "모두 권장대로"
   if (body.action === 'tax_gap_list') return jsonResponse(taxGapList_());
   if (body.action === 'tax_gap_read') return jsonResponse(taxGapRead_(body));
@@ -7606,6 +7621,10 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
         let r;
         try { r = typeof bkye_nexCalc_ === 'function' ? bkye_nexCalc_(block.input || {}) : { ok: false, error: '이 판에 없음' }; } catch (err) { r = { ok: false, error: '연말정산 계산 중 오류: ' + err.message }; }
         return { type: 'tool_result', tool_use_id: block.id, is_error: !!(r && r.ok === false), content: JSON.stringify(r).slice(0, 30000) };
+      }
+      if (block.name === 'work_order') { // [2026-12-25 업무지시]
+        let r; try { r = or_tool_(block.input || {}, body); } catch (err) { r = { ok: false, error: '업무지시 장부 오류: ' + err.message }; }
+        return { type: 'tool_result', tool_use_id: block.id, is_error: !!(r && r.ok === false && r.error), content: JSON.stringify(r).slice(0, 30000) };
       }
       if (block.name === 'followup_note') { // [2026.11.12 2차 ①]
         let r; const fi = block.input || {};
@@ -19372,6 +19391,8 @@ function cpWatchTick_(touched, started, DEADLINE, mark0) {
   mark('감시 — 이음챗 글 훑기');
   try { if (typeof nfRun_ === 'function') nfRun_(started, DEADLINE).forEach(function (s) { out.lines.push('저절로 이어 하기 ' + s); out.follow = (out.follow || 0) + 1; }); } catch (e) { out.lines.push('저절로 이어 하기 실패: ' + String(e && e.message || e).slice(0, 80)); } // [2026-12-02] 검토서 작성 중 새 서류 → 넥스가 검토를 잇고 텔레그램 보고
   mark('감시 — 저절로 이어 하기');
+  try { if (typeof or_tick_ === 'function') { var orT = or_tick_(); if (orT) { if (orT.error) out.lines.push('업무지시 실패: ' + String(orT.error).slice(0, 80)); else if (orT.fixed || orT.ended || orT.started) out.lines.push('업무지시 고침 ' + (orT.fixed || 0) + ' · 끝남 ' + (orT.ended || 0) + (orT.started ? ' · 시작 ' + orT.started : '')); } } } catch (e) { out.lines.push('업무지시 실패: ' + String(e && e.message || e).slice(0, 80)); } // [2026-12-25 업무지시] 
+  mark('감시 — 업무지시');
   try { const qw = cpNexQuestionRun_(started, DEADLINE); if (qw) { out.lines.push('넥스 질문 풀기 ' + qw); out.nexq = (out.nexq || 0) + 1; } } catch (e) { out.lines.push('넥스 질문 풀기 실패: ' + String(e && e.message || e).slice(0, 80)); } // [2026.11.12 질문 정리 ②]
   mark('감시 — 넥스 물음 풀기');
   try { const fp = cpFirstPassScan_(started, DEADLINE); if (fp) out.lines.push('첫 바퀴 ' + fp); } catch (e) { out.lines.push('첫 바퀴 찾기 실패: ' + String(e && e.message || e).slice(0, 80)); } // [2026.11.13 5차 가]
