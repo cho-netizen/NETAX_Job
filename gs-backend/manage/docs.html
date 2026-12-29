@@ -614,7 +614,7 @@
       });
       html += '</table></div><div style="margin-top:6px;"><button type="button" class="ghost-btn sm" data-tidy-lines="">묶음 PDF 분리선 보기</button></div>';
       var sw = r.switches || {};
-      html += '<div style="margin-top:6px; color:var(--muted); font-size:12px;">켜고 끄기: 설정 › 정비도구 › 서류 글자인식·사건 정리 「저절로 정리」 (지금 사진→PDF ' + (sw.photo ? '켬' : '끔') + ' · 이름 바꾸기 ' + (sw.rename ? '켬' : '끔') + ' · 나누기 ' + (sw.split ? '켬' : '끔') + ')</div>';
+      html += '<div style="margin-top:6px; color:var(--muted); font-size:12px;">켜고 끄기: 설정 › 정비도구 › 서류 저절로 정리·은행 서식표 (지금 사진→PDF ' + (sw.photo ? '켬' : '끔') + ' · 이름 바꾸기 ' + (sw.rename ? '켬' : '끔') + ' · 나누기 ' + (sw.split ? '켬' : '끔') + ')</div>';
     }
     bar.innerHTML = html;
     var tg = document.getElementById('docsTidyToggle'); if (tg) tg.addEventListener('click', function(){ DOCS_TIDY_.open = !DOCS_TIDY_.open; docsTidyRender_(); });

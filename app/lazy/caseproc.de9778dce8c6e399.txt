@@ -18649,7 +18649,7 @@ function answerKeyRun_(body) {
       try { akArchiveMd_(folder, result); } catch (e) { result.archiveError = String(e && e.message || e); }
       const it = folder.getFilesByName(AK_RESULT_NAME_);
       // [2026.10.16] 사건 하나만 점검(caseId)한 결과로 전체 결과 파일을 덮어쓰지 않는다 — 그 사건 줄만 바꿔 끼운다
-      //  (2026-10-16 새벽: 고객A 1건 점검이 27건 결과를 덮어써 설정 › 운영·반영 탭 「운영 버전·오류 기록」 카드와 오프라인 재현기의 파일 대응표가 1건만 남았다)
+      //  (2026-10-16 새벽: 고객A 1건 점검이 27건 결과를 덮어써 설정 › 운영·개발 탭 「오류 기록」 카드와 오프라인 재현기의 파일 대응표가 1건만 남았다)
       if (st.only && it.hasNext()) {
         const file = it.next();
         let prev = null; try { prev = JSON.parse(file.getBlob().getDataAsString('UTF-8')); } catch (e) {}

@@ -370,7 +370,7 @@ function uwBrief_(today, yest) {
     var big = its.filter(function (x) { return x.room === '큼'; }).map(function (x) { return x.name.replace(/\(.*$/, ''); });
     var tight = its.filter(function (x) { return x.room === '적음'; }).map(function (x) { return x.name.replace(/\(.*$/, ''); });
     var unk = its.filter(function (x) { return x.room === '모름'; }).length;
-    extra.push('· 📊 이번 달 여유 — 큼: ' + (big.join(', ') || '없음') + ' / 적음: ' + (tight.join(', ') || '없음') + (unk ? ' / 모름 ' + unk + '곳' : '') + ' (설정 › 시스템 관리 「📊 무료 몫」)');
+    extra.push('· 📊 이번 달 여유 — 큼: ' + (big.join(', ') || '없음') + ' / 적음: ' + (tight.join(', ') || '없음') + (unk ? ' / 모름 ' + unk + '곳' : '') + ' (설정 › 점검·쓰임 탭 「무료 몫」)');
   }
   return { bad: bad.slice(0, 5), ok: ok, extra: extra };
 }
@@ -397,7 +397,7 @@ function uwDispatch_(body) {
 }
 // 넥스 조회 job_lookup(kind=usage) — 「몫 어때?」·「○○ 기능 얹어도 되나?」에 같은 표를 읽어 답한다(0원)
 function uwNexLookup_() {
-  var r = uwLast_(); if (!r) return { 안내: '무료 몫을 아직 잰 적이 없다 — 설정 › 시스템 관리 「📊 무료 몫」에서 「지금 재기」' };
+  var r = uwLast_(); if (!r) return { 안내: '무료 몫을 아직 잰 적이 없다 — 설정 › 점검·쓰임 탭 「무료 몫」에서 「지금 재기」' };
   return { 잰때: r.at, 서비스: (r.items || []).map(function (x) { return { 이름: x.name, 쓴양: x.used, 몫: x.quota, 단위: x.unit, 퍼센트: x.pct, 남은몫: x.left, 흐름: x.trend || '', 더얹을크기: x.moreText || '', 여유: x.room, 수준: x.level, 넘으면: x.stops || '', 메모: x.note || '' }; }),
     안내: '새 기능을 얹어도 되는지 물으시면 그 기능이 어느 몫을 하루(한 달) 얼마나 쓰는지 어림해 「남은몫·더얹을크기」와 견줘 답하라(여유 안/빠듯/넘음). 「모름」 칸은 모른다고 밝힌다.' };
 }

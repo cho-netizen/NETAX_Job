@@ -72,7 +72,7 @@ ok(/②-3/.test(bsrc) && /var keyWarn = bad\.filter/.test(bsrc) && /🔑 고칠 
 const bctx = vm.createContext({ console, JSON, Math, Object, Array, String, Number, RegExp, Date: FD, parseInt, isNaN,
   PropertiesService: ctx.PropertiesService, Utilities: { formatDate: fmt } });
 vm.runInContext(bsrc, bctx);
-const night = { head: '🌙', lines: [], n: 2, bad: ['· ⚠ 🔑 문자 보내기(솔라피) 열쇠 끊김 3일째 — 설정 › 시스템 관리 › 열쇠 관리에서 바꾸거나 「지금 다시 확인」', '· ⚠ 규칙 점검: 확인 1건'], extra: [], okN: 3 };
+const night = { head: '🌙', lines: [], n: 2, bad: ['· ⚠ 🔑 문자 보내기(솔라피) 열쇠 끊김 3일째 — 설정 › 연결·열쇠 › 열쇠 관리에서 바꾸거나 「지금 다시 확인」', '· ⚠ 규칙 점검: 확인 1건'], extra: [], okN: 3 };
 const q = { head: 'x', lines: [], n: 0, quiet: true };
 const P = [night, q, { head: '📅', lines: [], n: 0 }, q, q, q];
 bctx.tg_nightBrief_ = () => '';

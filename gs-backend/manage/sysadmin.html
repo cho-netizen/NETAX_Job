@@ -163,6 +163,8 @@
       html += '<details class="sa-rdet"><summary class="nx-l3">' + saEsc_(g) + ' (' + rows.length + '개)</summary><div class="nx-in">' + rows.join('') + '</div></details>'; // [2026.11.12] 묶음 접힘
     });
     if (!items.length) html += '<div class="settings-tool-desc">표시할 파일이 없습니다.</div>';
+    var warnN = ((res && res.warn) || []).length;
+    if (window.stStat_) window.stStat_('stSysAdminCard', '파일 ' + items.length + '개' + (warnN ? ' · 확인할 것 ' + warnN + '건' : ''), warnN > 0);
     box.innerHTML = html;
   }
 
@@ -238,6 +240,9 @@
   function saKeyHtml_(res){
     var rows = saKeys_.rows = (res && res.rows) || [];
     var tone = { '끊김':'color:var(--danger,#b42318);font-weight:700', '부족':'color:var(--danger,#b42318);font-weight:700', '주의':'color:var(--warn,#b54708);font-weight:700', '없음':'color:var(--danger,#b42318)', '정상':'color:var(--ok,#067647)' };
+    // [2026-12-30] 접힌 줄 — 끊김·부족·주의·없음(표에서 빨강·주황인 것)을 센다
+    var badK = rows.filter(function(r){ return tone[r.상태] && r.상태 !== '정상'; });
+    if (window.stStat_) window.stStat_('stKeyCard', badK.length ? badK.length + '개 확인 필요 — ' + badK.slice(0, 3).map(function(r){ return r.쓰임 || r.이름; }).join(', ') + (badK.length > 3 ? ' 등' : '') : '열쇠 ' + rows.length + '개 이상 없음', badK.length > 0);
     var h = '<div style="overflow-x:auto"><table class="list-table" style="white-space:nowrap"><thead><tr><th>쓰임</th><th>넣어짐</th><th>마지막 정상</th><th>만료</th><th>상태</th><th></th></tr></thead><tbody>';
     rows.forEach(function(r, i){
       var put = r.잔액글 ? saEsc_(r.잔액글.split(' — ')[0]) : !r.넣어짐 ? '안 넣음' : (r.시스템전용 ? '넣어짐' : ('넣어짐 · 끝 ' + saEsc_(r.끝 || '')));
@@ -254,9 +259,9 @@
   function saKeyLoad_(){
     var b = document.getElementById('saKeyBox'); if (!b) return;
     nxCacheFirstOnce_('key_status', {}).then(function(res){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
-      if (!res || res.error || !res.success){ b.innerHTML = '<div class="sa-warn">열쇠 목록을 불러오지 못했습니다: ' + saEsc_(res && res.error || '응답 없음') + '</div>'; return; }
+      if (!res || res.error || !res.success){ if (window.stStat_) window.stStat_('stKeyCard', '불러오지 못함', true); b.innerHTML = '<div class="sa-warn">열쇠 목록을 불러오지 못했습니다: ' + saEsc_(res && res.error || '응답 없음') + '</div>'; return; }
       b.innerHTML = saKeyHtml_(res);
-    }).catch(function(err){ b.innerHTML = '<div class="sa-warn">열쇠 목록을 불러오지 못했습니다: ' + saEsc_(err && err.message || String(err)) + '</div>'; });
+    }).catch(function(err){ if (window.stStat_) window.stStat_('stKeyCard', '불러오지 못함', true); b.innerHTML = '<div class="sa-warn">열쇠 목록을 불러오지 못했습니다: ' + saEsc_(err && err.message || String(err)) + '</div>'; });
   }
   function saKeySet_(i){
     var r = saKeys_.rows[i]; if (!r) return;
@@ -280,13 +285,20 @@
     }).catch(function(err){ if (typeof showToast === 'function') showToast('확인 실패: ' + (err && err.message || err)); if (b) { b.disabled = false; b.textContent = '지금 다시 확인'; } });
   }
   function saAuditBox_(){ return document.getElementById('saAuditBox'); }
+  function saAuditStat_(res){
+    var r = res && res.result, t = r && r.ran && r.rules && r.rules.totals, pc = r && r.ran && r.rules && r.rules.pathCheck ? (r.rules.pathCheck.problems || []).length : 0, S = function(x, bad){ if (window.stStat_) window.stStat_('stSysCheckCard', x, bad, 'audit'); };
+    if (!res) return S('점검 결과를 불러오지 못함', true);
+    if (!t || res.stale) return S('규칙 점검 안 됨', true);
+    S(t.problems || pc ? '규칙 점검 문제 ' + (t.problems + pc) + '건' : '규칙 점검 정상' + (t.warnings ? '(주의 ' + t.warnings + ')' : ''), !!(t.problems || pc));
+  }
   function saAuditSet_(html){ saAudit_.html = html; var b = saAuditBox_(); if (b) b.innerHTML = html; }
   function saAuditLoad_(){
     nxCacheFirstOnce_('sysaudit_result', {}).then(function(res){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
+      saAuditStat_(res && !res.error ? res : null);
       if (!res || res.error){ saAuditSet_('<details class="kh-sec" open><summary class="nx-l3">규칙·AI 점검 — ⚠ 결과를 못 불러옴</summary><div class="sa-warn">점검 결과를 불러오지 못했습니다: ' + saEsc_(res && res.error || '응답 없음') + '</div>' + saAuditBtns_(null) + '</details>'); return; }
       saAudit_.data = res;
       saAuditSet_(saAuditHtml_(res));
-    }).catch(function(err){ saAuditSet_('<details class="kh-sec" open><summary class="nx-l3">규칙·AI 점검 — ⚠ 결과를 못 불러옴</summary><div class="sa-warn">점검 결과를 불러오지 못했습니다: ' + saEsc_(err && err.message || String(err)) + '</div>' + saAuditBtns_(null) + '</details>'); });
+    }).catch(function(err){ saAuditStat_(null); saAuditSet_('<details class="kh-sec" open><summary class="nx-l3">규칙·AI 점검 — ⚠ 결과를 못 불러옴</summary><div class="sa-warn">점검 결과를 불러오지 못했습니다: ' + saEsc_(err && err.message || String(err)) + '</div>' + saAuditBtns_(null) + '</details>'); });
   }
   // [2026-12-24] 무료 제미니 밤일 — 지침↔법령 원문, 지침·가상사건↔계산기를 밤마다 맞대 본 의견(보기만, 고치지 않음)
   function saFreeLoad_(){
@@ -478,7 +490,7 @@
     if (act === 'view') saView_(it);
     else if (act === 'edit') saOpenEditor_(it.fileId);
     else if (act === 'improve') { if (typeof nxSuggestOpen_ === 'function') nxSuggestOpen_(); } // [2026.10.31] 설정의 ✍ 개선요구 적기 단추는 지움 — 작은 창으로 바로
-    else if (act === 'followup') { if (typeof goToView_ === 'function') goToView_('dashboard'); var fc = document.getElementById('dashFollowCard'); if (fc) setTimeout(function(){ fc.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 150); } // [2026.11.12] 확인조치사항은 대시보드 「답하실 것」 카드 안 // [2026.11.04] 확인조치사항 카드는 11-01부터 설정 › 시스템 관리에 있음(dashMoveDevCards_)
+    else if (act === 'followup') { if (typeof goToView_ === 'function') goToView_('dashboard'); var fc = document.getElementById('dashFollowCard'); if (fc) setTimeout(function(){ fc.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 150); } // [2026.11.12] 확인조치사항은 대시보드 「답하실 것」 카드 안 // [2026.11.04] 확인조치사항 카드는 11-01부터 설정 › 점검·쓰임에 있음(dashMoveDevCards_)
   });
 
   // 설정 화면이 열릴 때마다(15초 안에 다시 열면 그대로) 목록을 새로 받는다 — 작성관리에서 고치고 돌아오면 수정일이 바로 맞게.

@@ -177,7 +177,7 @@ function doPost(e) {
   try { return light_doPostCore_(e); } finally { light_uwEnd_(k); }
 }
 // [2026-12-24] 전자명함(netax.kr/card) 쓰임 — 명함 쪽이 「무엇을(k)·어느 길로(t)」 두 낱말만 보내면 그달 횟수에 하나 더한다. 로그인 없는 입구라
-//  정해진 낱말만 받고, 하루 3,000번을 넘으면 더 세지 않는다. 사람·기기를 알 수 있는 값은 받지도 적지도 않는다. 보는 곳: 설정 › 시스템 관리 「이음챗·전자명함 쓰임」 카드.
+//  정해진 낱말만 받고, 하루 3,000번을 넘으면 더 세지 않는다. 사람·기기를 알 수 있는 값은 받지도 적지도 않는다. 보는 곳: 설정 › 점검·쓰임 탭 「이음챗·전자명함 쓰임」 카드.
 var LIGHT_CARD_K_ = ['open', 'save', 'call', 'sms', 'mail', 'way', 'room', 'ask', 'paper', 'share'];
 var LIGHT_CARD_T_ = ['qr', 'nfc', 'desk', 'share', 'sms', 'mail', 'visit', 'report'];
 function light_cardHit_(h) {

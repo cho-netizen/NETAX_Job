@@ -133,7 +133,7 @@
   #centerWork #rhFileListWrap{ padding-bottom:var(--nx-fab-pad, 72px) !important; } /* 보고서 파일 목록은 칸에 직접 적힌 여백(padding:0 4px)이 있어 그것을 이기려고 */
   #view-workmanage .manage-split-detail, #clientDetailCol, #docsList, #view-taxcalc .taxcalc-body, #previewPane, #rhFileListWrap{ padding-bottom:var(--nx-fab-pad, 72px); }
   body.nx-present #sideMenu, body.nx-present #sideAI{ display:none !important; }
-  /* [2026.11.11] 글자 크기(설정 › 화면) — 화면 전체 배율. 고객에게 보여주기(1.15)와 곱해지지 않게, 보여주기 중엔 둘 중 큰 쪽만 되도록 나눈다. 인쇄는 100%. */
+  /* [2026.11.11] 글자 크기(설정 › 기본 › 화면) — 화면 전체 배율. 고객에게 보여주기(1.15)와 곱해지지 않게, 보여주기 중엔 둘 중 큰 쪽만 되도록 나눈다. 인쇄는 100%. */
   body{ zoom:var(--nx-font-zoom, 1); }
   body.nx-present #centerWork{ zoom:max(1, calc(1.15 / var(--nx-font-zoom, 1))); }
   @media print{ body{ zoom:1 !important; } }
@@ -249,7 +249,8 @@
   body.lay-phone #sideMenu.show-more .menu-group-label[data-phone-more]{ display:block; }
   #sideMenuMoreBtn{ display:none; } body.lay-phone #sideMenuMoreBtn{ display:flex; color:#b9c0d6; }
   body.lay-pc .menu-field{ display:none; }
-  body.lay-phone #view-settings .nx-tab[data-sttab]:not([data-sttab="1"]){ display:none; }
+  body.lay-phone #view-settings .nx-tab:is([data-sttab="check"], [data-sttab="tool"], [data-sttab="ops"]){ display:none; }
+  body.lay-phone #view-settings .card[data-sttab="org"]:not(#stCmdCard):not(.st-force){ display:none !important; } /* [2026-12-30] 휴대폰에는 기본, 연결·열쇠, 넥스 명령 */
   /* [2026.11.01] 사건 작업공간 머리줄(script.html nxCbInit_) — 사건 화면 여덟 위에 한 줄, 화면은 그 아래부터 */
   #nxCaseBar{ position:absolute; top:0; left:0; right:0; z-index:30; background:var(--panel); border-bottom:1px solid var(--line); padding:8px 16px 0; }
   #nxCaseBar[hidden]{ display:none; }

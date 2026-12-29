@@ -209,7 +209,7 @@ function sfCalDelete_(body) {
 
 // ---------- 밖으로 나간 횟수 세기(6단계, 비용 0) ----------
 //  화면이 바깥 주소로 나갈 때마다 {cat(무엇을 하려고), dev(PC·태블릿·폰), host}를 보낸다. 날짜별·종류별 횟수만 남긴다(주소·파일 이름은 안 남김).
-//  60일만 남기고, sf_ext_stats가 최근 n일 순위를 돌려준다(대시보드·설정 시스템 관리 카드).
+//  60일만 남기고, sf_ext_stats가 최근 n일 순위를 돌려준다(대시보드·설정 › 점검·쓰임 탭 「어젯밤 점검」 카드).
 var SF_EXT_PROP_ = 'sf_ext_counts_v1';
 function sfExtLog_(body) {
   var cat = String(body.cat || '기타').slice(0, 40), dev = /^(PC|태블릿|폰)$/.test(String(body.dev)) ? String(body.dev) : 'PC';

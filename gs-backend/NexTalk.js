@@ -186,7 +186,7 @@ function nxTalk_tick_() {
 function nxTalk_readerUse_(text) {
   try { const j = JSON.parse(text); if (j && j.use) nxTalk_useAdd_('reader', j.use); } catch (e) {}
 }
-// 설정 › 시스템 관리 탭 「📊 무료 몫」 카드 한 줄(UsageWatch.js)
+// 설정 › 점검·쓰임 탭 「무료 몫」 카드 한 줄(UsageWatch.js)
 function nxTalk_uwItem_() {
   const s = nxTalk_spend_(), g = nxTalk_guard_(), cfg = nxTalk_cfg_();
   const krw = function (usd) { return Math.round(usd * 1450).toLocaleString() + '원'; };
@@ -222,7 +222,7 @@ function eumFs_tick_(force) {
   return rec;
 }
 function eumFs_get_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty(EUMFS_PROP_) || 'null'); } catch (e) { return null; } }
-// 설정 › 시스템 관리 탭 「📊 무료 몫」 카드의 파이어베이스 줄(UsageWatch.js) — 받아 적은 값이 없으면 null(옛 고정값 줄)
+// 설정 › 점검·쓰임 탭 「무료 몫」 카드의 파이어베이스 줄(UsageWatch.js) — 받아 적은 값이 없으면 null(옛 고정값 줄)
 function eumFs_uwItem_() {
   const r = eumFs_get_(); if (!r) return null;
   const fresh = r.at && Date.now() - r.at < 3 * 3600000;

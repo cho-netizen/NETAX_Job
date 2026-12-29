@@ -21,7 +21,7 @@
   - `ai_ask_slots {ids, head, law}` — 위원에게 묻기(ids: 'gemini-paid'·'openrouter')
 
 ## 2. 명단(`AI_REGISTRY_`)
-- **위원(무료 등급, 고객 자료 금지)**: `gemini-paid` = **Gemini API(무료 등급)** — 세무사님이 Google AI Studio에서 받은 키(`GEMINI_API_KEY`). id는 회의 기록·호출이 이 이름을 써서 그대로 둠(예전 표시 "Gemini(유료 API)"는 잘못이었음). `openrouter` = 키(`OPENROUTER_API_KEY`, 설정 › 개발자 시험 탭 「위원 상태」에서 넣음)를 넣으면 위원이 늘어나는 자리 하나.
+- **위원(무료 등급, 고객 자료 금지)**: `gemini-paid` = **Gemini API(무료 등급)** — 세무사님이 Google AI Studio에서 받은 키(`GEMINI_API_KEY`). id는 회의 기록·호출이 이 이름을 써서 그대로 둠(예전 표시 "Gemini(유료 API)"는 잘못이었음). `openrouter` = 키(`OPENROUTER_API_KEY`, 설정 › 연결·열쇠 탭 「열쇠 관리」 카드에서 넣음)를 넣으면 위원이 늘어나는 자리 하나.
 - **Claude API(유료, 고객 자료 허용)**: Sonnet·Haiku·Opus — AI 탭·전략 검토·보고서·세액 2중 검증 등 기존 배차.
 - 지운 것(2026-10-19): 무료 AI 3곳 다수결(`ai_consensus`), AI 자문단 자동 수집·웹 AI 수동 붙여넣기(`ai_advice_*` — 기록 파일 `_AI자문.json`은 남김), 웹 AI 8곳(B 등급) 명단과 사이드바 "복사·열기·붙여넣기" 칸, Claude·Gemini 유료 칸 토글, 키 없는 무료 칸(gemini-free·groq·mistral·hf)과 대기 항목(google-tts·chrome-nano).
 

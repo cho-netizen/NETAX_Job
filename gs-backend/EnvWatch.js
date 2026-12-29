@@ -311,7 +311,7 @@ function envTechCheck_() {
   ['BUILDING_HUB_API_KEY', 'JUSO_API_KEY', 'VWORLD_API_KEY', 'NTS_API_KEY'].forEach(function (k) { if (!props.getProperty(k)) out.push({ 수준: '주의', 항목: k + ' 없음 — 해당 조회 도구가 동작하지 않음' }); });
   if (!props.getProperty('KAKAO_REST_API_KEY')) out.push({ 수준: '참고', 항목: '카카오 REST API 키(KAKAO_REST_API_KEY) 없음 — 도로명주소 안내시스템이 못 찾는 소재지의 2차 주소검색을 건너뜀(카카오 디벨로퍼스에서 무료 발급)' });
   // [2026.10.28 🌐 바깥 조회] 브이월드 토지대장·토지이용계획 API가 실제로 답하는지 — 고정 지번(서울 중구 태평로1가 31, 서울시청)으로 1건씩. 오퍼레이션·응답 칸 이름을
-  //  공식 문서로 못 박지 못해(개발자 사례로 정함) 배포마다 여기서 실제 호출로 확인한다 — 틀리면 설정 › 운영·반영 탭 「운영 버전·오류 기록」 카드에 바로 보인다
+  //  공식 문서로 못 박지 못해(개발자 사례로 정함) 배포마다 여기서 실제 호출로 확인한다 — 틀리면 설정 › 운영·개발 탭 「운영 버전·반영」 카드에 바로 보인다
   if (props.getProperty('VWORLD_API_KEY') && typeof cpLandLedger_ === 'function') {
     var geo0 = { pnu: '1114010300100310000', jibun: '서울특별시 중구 태평로1가 31(배포 점검용)', bdNm: '', dong: '', ho: '' };
     var keep = CP_SECURED_LOG_; CP_SECURED_LOG_ = []; // 점검 조회는 확보자료로 남기지 않는다
@@ -337,7 +337,7 @@ function envTechCheck_() {
     try {
       var tgs = tg_status_();
       if (!tgs.botOk) out.push({ 수준: '경고', 항목: '텔레그램 알림 봇 열쇠가 맞지 않음(' + (tgs.botError || '') + ') — 알림이 문자로 돌아감' });
-      else if (!tgs.hook) out.push({ 수준: '주의', 항목: '텔레그램 알림 봇 받는 길이 걸려 있지 않음 — 단추를 눌러도 넥스가 못 받음(설정 › 기본 › 텔레그램 알림 봇 「받는 길 다시 걸기」)' });
+      else if (!tgs.hook) out.push({ 수준: '주의', 항목: '텔레그램 알림 봇 받는 길이 걸려 있지 않음 — 단추를 눌러도 넥스가 못 받음(설정 › 연결·열쇠 › 텔레그램 알림 봇 「받는 길 다시 걸기」)' });
       else if (tgs.hookError) out.push({ 수준: '주의', 항목: '텔레그램 알림 봇 받는 길 오류: ' + tgs.hookError + (tgs.hookPending ? ' · 못 받은 것 ' + tgs.hookPending : '') });
     } catch (e) { out.push({ 수준: '주의', 항목: '텔레그램 알림 봇 점검 실패: ' + (e && e.message || e) }); }
   }
@@ -360,7 +360,7 @@ function envTechCheck_() {
   if (!gt) out.push({ 수준: '주의', 항목: '깃허브 열쇠(GH_TOKEN) 없음 — 「수정안」 목록·✅ 승인이 동작하지 않음' });
   else {
     var gr = envFetch_('https://api.github.com/rate_limit', { headers: { Authorization: 'Bearer ' + gt, 'User-Agent': 'netax-job' } });
-    if (gr.code === 401) out.push({ 수준: '경고', 항목: '깃허브 열쇠(GH_TOKEN) 만료·무효 — 「수정안」 목록·✅ 승인이 멈춤(설정 › 운영·반영 탭 「운영 버전·오류 기록」 카드의 「깃허브 열쇠」 단추로 새 열쇠)' });
+    if (gr.code === 401) out.push({ 수준: '경고', 항목: '깃허브 열쇠(GH_TOKEN) 만료·무효 — 「수정안」 목록·✅ 승인이 멈춤(설정 › 연결·열쇠 탭 「열쇠 관리」 카드의 「깃허브 열쇠」 단추로 새 열쇠)' });
   }
   // 네이버 블로그 토큰
   var nx = Number(props.getProperty('NAVER_TOKEN_EXPIRES_AT') || 0), nrt = props.getProperty('NAVER_REFRESH_TOKEN');
@@ -481,7 +481,7 @@ var ENV_KEY_CATALOG_ = [
   { k: 'GOOGLE_BIZ_REFRESH_TOKEN', use: '구글 비즈니스 프로필', url: '', bad: '구글 비즈니스', opt: 1, nos: 1, how: 'API 접근 승인 대기' },
   { k: 'KAKAO_WEBHOOK_KEY', use: '카카오 알림 받기 입구', url: '', bad: 'KAKAO_WEBHOOK_KEY', opt: 1, sys: 1 },
   { k: 'IMPROVE_READ_TOKEN', use: '주간 개선 보고서 읽기(웹 루틴)', url: '', bad: 'IMPROVE_READ_TOKEN', opt: 1, sys: 1 },
-  { k: 'ROUTINE_FIRE_TOKEN', use: '일괄처리 「지금 처리」·아침 8시 아닌 처리 시각', url: 'https://claude.ai/code/routines', bad: '일괄처리 열쇠', opt: 1, how: '설정 › 운영·반영 › 「셀프개선 장부」 카드 「열쇠 넣기」' },
+  { k: 'ROUTINE_FIRE_TOKEN', use: '일괄처리 「지금 처리」·아침 8시 아닌 처리 시각', url: 'https://claude.ai/code/routines', bad: '일괄처리 열쇠', opt: 1, how: '설정 › 점검·쓰임 탭 「셀프개선 장부」 카드 「열쇠 넣기」' },
   { k: 'ADMIN_CODE', use: '관리 비밀번호', sys: 1, need: 1 },
   { k: 'API_SECRET', use: '화면 ↔ 서버 비밀 열쇠', sys: 1, need: 1 },
   { k: 'SESSION_SIGN_KEY', use: '로그인 표 서명 열쇠', sys: 1, opt: 1 },
@@ -510,7 +510,7 @@ function envKeyNightly_(props, out) {
   var today_ = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
   ENV_KEY_CATALOG_.forEach(function (c) {
     var has = !!all[c.k], hit = c.bad && new RegExp(c.bad).test(said);
-    if (!has && !c.opt && !hit && !c.sys) { var t1 = c.use + ' 열쇠(' + c.k + ') 없음 — 설정 › 시스템 관리 › 열쇠 관리에서 넣기'; out.push({ 수준: c.need ? '경고' : '주의', 항목: t1 }); tell(t1, c.k + ':없음'); }
+    if (!has && !c.opt && !hit && !c.sys) { var t1 = c.use + ' 열쇠(' + c.k + ') 없음 — 설정 › 연결·열쇠 › 열쇠 관리에서 넣기'; out.push({ 수준: c.need ? '경고' : '주의', 항목: t1 }); tell(t1, c.k + ':없음'); }
     if (!has && c.sys && c.need) out.push({ 수준: '경고', 항목: c.use + '(' + c.k + ') 없음 — 개발자 확인 필요' });
     var ex = c.exp && Number(all[c.exp] || 0);
     if (has && ex && !c.guess && ex - Date.now() < 30 * 86400000) { var t2 = c.use + ' 열쇠(' + c.k + ') ' + (ex < Date.now() ? '만료됨' : '30일 안 만료(' + Utilities.formatDate(new Date(ex), 'Asia/Seoul', 'yyyy-MM-dd') + ')') + ' — 새 열쇠 넣기'; out.push({ 수준: '경고', 항목: t2 }); tell(t2, c.k + ':만료:' + Utilities.formatDate(new Date(ex), 'Asia/Seoul', 'yyyyMMdd')); }
@@ -518,7 +518,7 @@ function envKeyNightly_(props, out) {
     if (has && hitW && !c.sys) {
       if (!bad[c.k]) bad[c.k] = today_;
       var bd = Math.round((new Date(today_) - new Date(bad[c.k])) / 86400000) + 1;
-      tell(c.use + ' 열쇠(' + c.k + ') 끊김 ' + bd + '일째 — 설정 › 시스템 관리 › 열쇠 관리에서 바꾸거나 「지금 다시 확인」', c.k + ':끊김');
+      tell(c.use + ' 열쇠(' + c.k + ') 끊김 ' + bd + '일째 — 설정 › 연결·열쇠 › 열쇠 관리에서 바꾸거나 「지금 다시 확인」', c.k + ':끊김');
     }
     if (has && !hit) last[c.k] = now;
     if (has && !hitW && bad[c.k]) { delete bad[c.k]; envKeyForget_(props, c.k); }

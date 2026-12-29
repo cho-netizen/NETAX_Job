@@ -375,7 +375,7 @@ function googleLinkTick_(budgetMs) {
 }
 
 // ============================================================
-// 설정 › 구글 잇기(화면·넥스 같은 입구) — gl_status · gl_preview {kind} · gl_set {kind,on}
+// 설정 › 연결·열쇠 › 구글 잇기(화면·넥스 같은 입구) — gl_status · gl_preview {kind} · gl_set {kind,on}
 // ============================================================
 function gl_(body) {
   var a = String((body && body.action) || ''), kind = String((body && body.kind) || '');

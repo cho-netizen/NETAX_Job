@@ -125,7 +125,7 @@ function si_cands_(rep) {
   });
   // 지침·템플릿 정비 — 세무사님 몫은 「답하실 것」에 뜨므로 장부엔 한 줄로 상태만(같은 것을 두 곳에 띄우지 않음)
   if (rep.auditPending) add({ src: '지침·템플릿 정비', fp: 'audit:sys', text: String(rep.auditPending).slice(0, 150), who: '지침', pri: 3, effect: '지침 점검 문제 0건' });
-  if (rep.guideWorkCount) add({ src: '지침·템플릿 정비', fp: 'knh:work', text: '지침 정비 ' + rep.guideWorkCount + '건 — 설정 › 시스템 관리 탭 「어젯밤 점검」·대시보드 「답하실 것」', who: '지침', pri: 3, effect: '지침 정비 0건' });
+  if (rep.guideWorkCount) add({ src: '지침·템플릿 정비', fp: 'knh:work', text: '지침 정비 ' + rep.guideWorkCount + '건 — 설정 › 점검·쓰임 탭 「어젯밤 점검」·대시보드 「답하실 것」', who: '지침', pri: 3, effect: '지침 정비 0건' });
   var tp = rep.templates || {};
   var tpCnt = (tp.템플릿별 || []).filter(function (x) { return (x.공통추가제목 || []).length || (x.늘빈칸 || []).length; }).length + (tp.새문단후보 || []).length;
   if (tpCnt) add({ src: '지침·템플릿 정비', fp: 'tpl:usage', text: '템플릿 고도화 후보 ' + tpCnt + '건(최근 40일 사본 ' + (tp.사본수 || 0) + '건 기준)', who: 'Claude', pri: 3, effect: '후보 0건' });
@@ -425,7 +425,7 @@ function si_sync_(rep, opt) {
   try { si_writeTop_(sum); } catch (e) {}
   try { if (typeof sv_card_ === 'function') sum.innov = sv_card_(sum); } catch (e) {} // [셀프혁신] 성적표 한 줄
   // [2026-12-17 봇 글 줄이기 ⑩] 긴급 건의 독촉(같은 두 건이 날마다 새벽 「n일째」 — 17일 14통)은 봇으로 보내지 않는다.
-  //  아침 8시 브리핑 「밤 점검」의 개선 후보 줄(긴급 요청)과 설정 › 시스템 관리 「셀프개선 장부」에 그대로 나온다. 함수는 남김(opt.tg로 부르면 보냄).
+  //  아침 8시 브리핑 「밤 점검」의 개선 후보 줄(긴급 요청)과 설정 › 점검·쓰임 탭 「셀프개선 장부」에 그대로 나온다. 함수는 남김(opt.tg로 부르면 보냄).
   if (opt.tg) { try { si_urgentTg_(rows, today); } catch (e) {} }
   return sum;
 }
@@ -503,7 +503,7 @@ function si_markIds_(ids, sha, via) {
     return n;
   });
 }
-// ---- 화면(설정 › 운영·반영 탭 「셀프개선 장부」 카드) ----
+// ---- 화면(설정 › 점검·쓰임 탭 「셀프개선 장부」 카드) ----
 function si_get_(body) {
   var book = si_book_(), rows = si_read_(book.sh), today = si_today_();
   var sum = si_summary_() || si_summarize_(rows, today, book.url, []);
@@ -511,7 +511,7 @@ function si_get_(body) {
   return { ok: true, summary: sum, cycle: si_cycle_(), rows: rows.map(function (o) { o.days = si_days_(o.first, today); delete o.fp; return o; }) };
 }
 // ── [2026-12-29 일괄처리 주기] 세무사님 「설정탭에서 일괄처리의 처리주기를 설정할 수 있도록 개선해 달라」
-//  개선 후보·건의를 한꺼번에 고치는 일(웹 Claude Code 「job 개선 후보 처리」)을 어느 날 할지 — 설정 › 운영·반영 탭 「셀프개선 장부」 카드에서 고름.
+//  개선 후보·건의를 한꺼번에 고치는 일(웹 Claude Code 「job 개선 후보 처리」)을 어느 날 할지 — 설정 › 점검·쓰임 탭 「셀프개선 장부」 카드에서 고름.
 //  아침 8시: Claude 쪽 예약이 매일 깨어나 tools/improve-report.js로 이 값을 묻고, 정한 날이 아니면 바로 끝낸다(서버가 Claude 쪽 예약 시각을 바꿀 수는 없어서).
 //  다른 시각·「지금 처리」: 1분 예약(si_fireTick_)이나 단추가 그 예약을 바로 깨운다 — 세무사님이 claude.ai에서 만든 열쇠(속성 ROUTINE_FIRE_TOKEN)가 있어야 함.
 //  속성 IMPROVE_CYCLE = {mode:'week'|'day'|'off', days:[0=일…6=토], hour:0~23, at:'고르신 날', ts:고르신 때} · 고르신 적 없으면 매주 월요일 아침 8시.

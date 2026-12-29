@@ -347,7 +347,7 @@
   }
   // 태블릿(화면 짧은 쪽 700 이상) 안에서 창 폭·높이가 모두 화면의 85% 이하면 팝업 창으로 본다. 화면 값은 태블릿에선 바뀌지 않으니 그대로 쓴다
   //  (접는 폰에서 screen 값이 늦게 바뀌는 문제는 접는 폰 화면이 700에 못 미쳐 여기 오지 않음). 높이는 창 틀까지 잰 outerHeight가 있으면 큰 쪽 — 주소줄이 있는
-  //  크롬 탭에서 화면 나누기 창을 팝업으로 잘못 보지 않게. 설정 › 화면 「지금 창」 줄(nxWinInfo_)에 잰 값이 보인다.
+  //  크롬 탭에서 화면 나누기 창을 팝업으로 잘못 보지 않게. 설정 › 기본 › 화면 「지금 창」 줄(nxWinInfo_)에 잰 값이 보인다.
   function nxWinInfo_(){
     var sw = screen.availWidth || screen.width || 0, sh = screen.availHeight || screen.height || 0;
     var w = Math.max(window.innerWidth, window.outerWidth || 0), h = Math.max(window.innerHeight, window.outerHeight || 0);
@@ -434,7 +434,7 @@
     nxLs_(NX_DARK_KEY_, mode === 'dark' ? '1' : mode === 'light' ? '0' : mode === 'civil' ? 'civil' : 'sun');
     nxDarkRefresh_();
   }
-  // [2026.11.11] 글자 크기(설정 › 화면) — 화면 전체 배율(퍼센트, 80~150, 5단위). 이 기기에만 저장(localStorage nx_font_zoom).
+  // [2026.11.11] 글자 크기(설정 › 기본 › 화면) — 화면 전체 배율(퍼센트, 80~150, 5단위). 이 기기에만 저장(localStorage nx_font_zoom).
   //  저장값이 없으면 배치별 기본값(PC 100·태블릿 115·폰 110, 접는 폰 커버화면 100). 머리글의 작은 script가 첫 그림 전에 같은 규칙으로 한 번 적용한다.
   // [2026.11.11] 기기별 화면 — 현장 도구(폰·태블릿 메뉴 「현장」·폰 도구 시트), 폰 아래 탭 줄, 폰 메뉴 「더 보기」.
   //  휴대폰 창구(/m/)의 도구는 같은 탭에서 연다 — 이 앱의 로그인표(sessionStorage)를 창구가 이어받아 비밀번호를 다시 묻지 않는다(m/index.html ensureLogin).
@@ -1059,7 +1059,7 @@
     nxOutboxRead_().forEach(function(j){ if (j.state === 'sending' && Date.now() - (j.sentAt || j.at || 0) > 120000) nxOutboxSend_(j); }); // 2분 넘게 답이 없던 것만(다른 창이 보내는 중일 수 있음)
     nxOutboxBar_();
   }
-  // [2026.11.03] 저장마다 걸린 시간(화면에서 잰 왕복) — 이 기기에 최근 100건. 설정 › 시스템 관리 「저장 걸린 시간」이 서버 기록과 함께 보인다
+  // [2026.11.03] 저장마다 걸린 시간(화면에서 잰 왕복) — 이 기기에 최근 100건. 설정 › 점검·쓰임 탭 「지금 점검」 카드 「저장 걸린 시간」이 서버 기록과 함께 보인다
   function nxSaveTimeNote_(action, ms, label){
     try { var a = JSON.parse(localStorage.getItem('nxSaveTimes') || '[]'); a.push([Date.now(), String(action).slice(0, 40), ms, String(label || '').slice(0, 40)]); localStorage.setItem('nxSaveTimes', JSON.stringify(a.slice(-100))); } catch (e) {}
   }
@@ -2553,7 +2553,7 @@
       try { bar.setPointerCapture(e.pointerId); } catch (x) {}
       var H = cw.clientHeight, cbH = document.body.classList.contains('cb-on') ? (parseFloat(cw.style.getPropertyValue('--cb-h')) || 0) : 0;
       var usable = Math.max(1, H - cbH - NX_SPLIT_BAR_), eh = null;
-      var z = parseFloat(getComputedStyle(document.body).zoom) || 1; // 글자 크기(설정 › 화면) 배율
+      var z = parseFloat(getComputedStyle(document.body).zoom) || 1; // 글자 크기(설정 › 기본 › 화면) 배율
       var move = function(ev){
         var r = cw.getBoundingClientRect();
         eh = Math.round((r.bottom - ev.clientY) / z - NX_SPLIT_BAR_ / 2);
@@ -3543,7 +3543,7 @@
   // ============================================================
   // [2026.10.28] ✍ 개선 건의 — 어느 화면에서든 수시로. 세무사님 원문: "하던 창을 닫고 작성해야 하는데, 작업중에 그렇게 할 수는
   // 없지 않은가? 나중에 기재하려고 하다 보면 잊어버리거나 실상을 제대로 적을 수가 없게 된다. 화면 어디서라도 수시로 기재할 수 있도록 하자"
-  // 예전엔 설정 › 운영·반영 탭 「운영 버전·오류 기록」 카드의 옛 단추 「개선요구사항 적기」에서만 적을 수 있었다(settings.html). 이제 오른쪽 아래 ✍ 단추·Alt+Q·설정 버튼이 모두
+  // 예전엔 설정 › 운영·개발 탭 「오류 기록」 카드의 옛 단추 「개선요구사항 적기」에서만 적을 수 있었다(settings.html). 이제 오른쪽 아래 ✍ 단추·Alt+Q·설정 버튼이 모두
   // 같은 창(nxSuggestOpen_)을 띄운다. 저장은 그대로 서버 improve_request_add(총괄관리자 개선요구사항.md → 개선 후보 → 요청 번호 R…).
   // "실상"이 남도록 지금 탭·사건명·세액계산 세목을 자동으로 같이 보낸다(화면 입력 값은 고객 정보라 보내지 않음).
   // ============================================================
@@ -3604,7 +3604,7 @@
                 '<span style="font-size:11.5px; color:var(--sub);">캡처한 그림은 이 창에서 Ctrl+V로도 붙습니다</span>' +
                 '<input type="file" id="nxSuggestFile" accept="image/*" multiple hidden>' +
               '</div>') +
-            '<div style="font-size:12px; color:var(--sub); margin-top:6px;">' + (reopenId ? '저장하면 이 요청이 "재오픈"으로 바뀌고 다음 개발자 실행 때 먼저 고칩니다.' : noteId ? '저장하면 이 요청 글 끝에 보탬 줄이 붙습니다(상태는 그대로).' :'저장하면 개선 후보에 올라가고, 웹 Claude Code가 정하신 주기(설정 › 운영·반영 탭 「일괄처리 주기」)에 수정안으로 올립니다. 🚨 긴급이면 저장 직후 처리 실행 화면을 바로 엽니다.') + ' Ctrl+Enter로도 저장.</div>' +
+            '<div style="font-size:12px; color:var(--sub); margin-top:6px;">' + (reopenId ? '저장하면 이 요청이 "재오픈"으로 바뀌고 다음 개발자 실행 때 먼저 고칩니다.' : noteId ? '저장하면 이 요청 글 끝에 보탬 줄이 붙습니다(상태는 그대로).' :'저장하면 개선 후보에 올라가고, 웹 Claude Code가 정하신 주기(설정 › 점검·쓰임 탭 「셀프개선 장부」 카드 「일괄처리 주기」)에 수정안으로 올립니다. 🚨 긴급이면 저장 직후 처리 실행 화면을 바로 엽니다.') + ' Ctrl+Enter로도 저장.</div>' +
             '<div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px;">' +
               '<button type="button" class="save-btn" data-nx-val="ok">저장</button>' +
               '<button type="button" class="ghost-btn" data-nx-val="cancel">닫기</button>' +

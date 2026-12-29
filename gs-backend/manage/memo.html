@@ -2038,7 +2038,7 @@
   // [2026.09.17 신규] "증여신고" 등 옛 이름 그대로인 템플릿 파일에 "의뢰서_" 접두어를 일괄로
   // 붙인다 — 이름변경뿐이라 파괴적이지 않으므로 dry-run 없이 바로 실행하고 결과만 보여준다
   // (보고서템플릿 정리 버튼과 동일 원칙).
-  // [2026.11.01] 단추는 설정 › 정비도구 › 의뢰 메모로 옮김(거기서 부름)
+  // [2026.11.01] 단추는 설정 › 정비도구 › 보고서·양식 정리로 옮김(거기서 부름)
   window.memoReqTplNameFix_ = function(){
     callGas('migrate_case_template_names', {}).then(function(res){
       if (res.success === false){ nxAlert_(res.message || '실패했습니다.', '템플릿 이름정리'); return; }

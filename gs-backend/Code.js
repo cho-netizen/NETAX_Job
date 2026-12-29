@@ -684,7 +684,7 @@ function ai_convLoad(body) {
 }
 
 // [2026.11.28 채팅 기조 8절 ⑥] 넥스 답 성적 — 답마다 길이·줄·표·제목·내부 글자를 세어 그 말에 stat으로 남기고(화면·서버 일감 둘 다),
-//  설정 › 시스템 관리에서 지난 7일 새 답의 가운데값을 11-28 잰 기준과 견준다. 다시 길어지면 보이게(검문). 화면 aichat.html nxAiReplyStat_와 같은 셈.
+//  설정 › 조직·지침 탭 「넥스 답 성적」 카드에서 지난 7일 새 답의 가운데값을 11-28 잰 기준과 견준다. 다시 길어지면 보이게(검문). 화면 aichat.html nxAiReplyStat_와 같은 셈.
 const NX_REPLY_LEAK_RE_ = /(updated:?\s*true|파일 ?ID|fileId|\btc_\d{6,}|\b(?:apply_document_edit|save_file_to_folder|read_drive_file|list_drive_folder|case_ledger|job_lookup|lookup_statute_article)\b)/g;
 function nxReplyStat_(text) {
   const t = String(text || '');
@@ -1818,7 +1818,7 @@ const DISPATCH_SHORT_CACHE_ = { getNightlyStatus: 1800, getGlobalLog: 120, searc
 // 이 작업들이 성공하면 위 기억을 지운다(예약 승인·취소 → 캘린더가 바뀜, 메일 읽음 표시 → 안읽은 메일 목록이 바뀜)
 const DISPATCH_SHORT_CACHE_BUST_ = { sf_cal_add: ['get_calendar_events'], sf_cal_update: ['get_calendar_events'], sf_cal_delete: ['get_calendar_events'], approve: ['get_calendar_events'], reject: ['get_calendar_events'], cancel_confirmed_booking: ['get_calendar_events'], booking_set_result: ['get_calendar_events'], admin_apply: ['get_calendar_events'], apply: ['get_calendar_events'], mark_email_read: ['search_emails'], work_resync_all_calendars: ['get_calendar_events'], improve_report_run: ['getNightlyStatus'], self_check_run: ['getNightlyStatus'], env_watch_run: ['getNightlyStatus'] };
 // [2026.11.03] 저장마다 걸린 시간 기록(세무사님 "권장안대로 하자" — 저장 기다림 전수조사 ⑧). 조회로 보이는 이름은 빼고, 서버 안에서 걸린 시간만
-//  캐시에 최근 150건(6시간). 설정 › 시스템 관리 「저장 걸린 시간」이 읽는다(save_times). 화면 쪽 왕복 시간은 화면이 따로 적는다.
+//  캐시에 최근 150건(6시간). 설정 › 점검·쓰임 탭 「지금 점검」 카드 「저장 걸린 시간」이 읽는다(save_times). 화면 쪽 왕복 시간은 화면이 따로 적는다.
 function saveTimeNote_(action, ms) {
   try {
     if (!action || /(^|_)(get|list|search|read|lookup|load|check|status|times)/i.test(action) || /^ai_/.test(action) || action === 'place_save') return; // 이어 보기 위치는 화면을 옮길 때마다 나가 기록을 덮으므로 뺌
@@ -1930,7 +1930,7 @@ function dispatchClientAction0_(body) {
   // [2026.10.08] job AI탭 대화 저장소(ai_conv* 위 설명 참고)
   if (body.action === 'ai_conv_list') return jsonResponse(ai_convList());
   if (body.action === 'ai_conv_load') return jsonResponse(ai_convLoad(body));
-  if (body.action === 'ai_reply_stats') return jsonResponse(ai_replyStats_()); // [2026.11.28 채팅 기조] 넥스 답 성적(설정 › 시스템 관리)
+  if (body.action === 'ai_reply_stats') return jsonResponse(ai_replyStats_()); // [2026.11.28 채팅 기조] 넥스 답 성적(설정 › 조직·지침)
   if (body.action === 'ai_conv_save') return jsonResponse(ai_convSave(Object.assign({}, body, { bg: false }))); // [2026.11.13 5차 재점검 E] 화면 저장은 늘 세무사님 쪽(뒤 일 표시는 서버 안에서만)
   if (body.action === 'ai_conv_rename') return jsonResponse(ai_convRename(body));
   if (body.action === 'ai_conv_delete') return jsonResponse(ai_convDelete(body));
@@ -2001,8 +2001,8 @@ function dispatchClientAction0_(body) {
   if (body.action === 'tc_rule_inheritance_facts') return jsonResponse(tc_ruleInheritanceFacts_(body)); // 상속세 자동채우기 규칙 먼저(토큰 0)
   if (body.action === 'case_proc') return jsonResponse(caseProcTimed_(body)); // '이 사건 처리하자' — 처리탭 도구로 단계별 점검(토큰 0)
   if (body.action === 't6_direct_set') return jsonResponse(t6DirectSet_(body));
-  if (body.action === 't6_share_cleanup') return jsonResponse(t6ShareCleanup_()); // [2026.10.27 T6 4단계] 완료·없는 사건의 시험 서비스 폴더 공유 거두기 — 설정 › 개발자 시험 탭 「빠른 읽기 서버·AI 위원 연결」 카드 「공유 정리」 단추(세무사님도 누름)
-  if (body.action === 't6_share_status') return jsonResponse((function () { const reg = t6ShareRegistry_(null) || { folders: {} }; const ids = Object.keys(reg.folders); return { ok: true, count: ids.length, check: t6ShareCheck_(), list: ids.map(function (f) { return { 사건명: reg.folders[f].사건명 || '', at: reg.folders[f].at || '', by: reg.folders[f].by || '' }; }) }; })()); // [2026.10.27 T6 3단계] ⚡ 직결(화면→Cloud Run) 켜기/끄기 — 스크립트 속성 T6_READER_DIRECT, 설정 › 개발자 시험 탭 「빠른 읽기 서버·AI 위원 연결」 카드 「직결 전환」 단추(로그인한 화면만)
+  if (body.action === 't6_share_cleanup') return jsonResponse(t6ShareCleanup_()); // [2026.10.27 T6 4단계] 완료·없는 사건의 시험 서비스 폴더 공유 거두기 — 설정 › 운영·개발 탭 「빠른 읽기 서버·AI 위원 연결」 카드 「공유 정리」 단추(세무사님도 누름)
+  if (body.action === 't6_share_status') return jsonResponse((function () { const reg = t6ShareRegistry_(null) || { folders: {} }; const ids = Object.keys(reg.folders); return { ok: true, count: ids.length, check: t6ShareCheck_(), list: ids.map(function (f) { return { 사건명: reg.folders[f].사건명 || '', at: reg.folders[f].at || '', by: reg.folders[f].by || '' }; }) }; })()); // [2026.10.27 T6 3단계] ⚡ 직결(화면→Cloud Run) 켜기/끄기 — 스크립트 속성 T6_READER_DIRECT, 설정 › 운영·개발 탭 「빠른 읽기 서버·AI 위원 연결」 카드 「직결 전환」 단추(로그인한 화면만)
   // [2026.10.30 1단계] 옛 사건 지휘 입구(case_proc_ai)는 지웠다 — 🤖 넥스로 처리·"이 사건 처리하자"는 대화창 넥스가 맡는다(세무사님 승인 "지워라")
   if (body.action === 'case_proc_ai') return jsonResponse({ ok: false, error: '옛 사건 지휘 입구는 없어졌습니다 — 화면을 새로고침해 주세요(넥스는 AI 대화창에서 사건을 맡습니다).' });
   if (body.action === 'ai_lead_weekly') return jsonResponse(caseProcAiWeekly_(body)); // [2026.10.19 5번] AI 지휘 주간 점검표(토큰 0) — 규칙 후보·길 나누기·빠진 도구·매주 숫자 // [2026.10.19 5번] '이 사건 처리하자' AI 지휘 — AI 자리 세기·지휘 AI 한 차례·끝 기록(AiLeadLive.js)
@@ -2021,7 +2021,7 @@ function dispatchClientAction0_(body) {
   if (body.action === 'self_check_last') return jsonResponse(selfCheckLast_());
   if (body.action === 'improve_report_run') return jsonResponse(buildImprovementReport_());
   if (body.action === 'improve_report_get') return jsonResponse(getImprovementReport_());
-  if (body.action === 'selfimp_get') return jsonResponse(si_get_(body)); // [2026-12-03] 셀프개선 장부 — 설정 › 운영·반영 탭 「셀프개선 장부」 카드
+  if (body.action === 'selfimp_get') return jsonResponse(si_get_(body)); // [2026-12-03] 셀프개선 장부 — 설정 › 점검·쓰임 탭 「셀프개선 장부」 카드
   if (body.action === 'selfimp_set') return jsonResponse(si_set_(body)); // 넘김·닫음(까닭 필수)·다시 열기
   if (body.action === 'system_audit_run') return jsonResponse(runNightlySystemAudit(true, { flaggedOnly: !!body.flaggedOnly }) || { success: true });
   if (body.action === 'improve_request_add') return jsonResponse(improve_addRequest_(body));
@@ -2046,24 +2046,24 @@ function dispatchClientAction0_(body) {
   // [2026-12-10 기장 서버 나누기] 기장대행·위하고 요청(bk*)은 기장 서버가 받는다 — 화면은 기장 서버를 바로 부르고(gasbridge.html), 여기로 온 것은 대리 함수가 넘긴다(BookkeepRoutes.js BK_ROUTES_)
   if (/^bk[a-z]*_/.test(String(body.action || '')) && body.action !== 'bkwt_dash_peek' && body.action !== 'bkwt_conn') return jsonResponse(bkDispatch_(body));
   if (body.action === 'followup_answer') return jsonResponse(followupChange_(body, 'answer')); // [2026.11.12] 세무사님 [답 적기] — 항목 아래 💬 대화 줄로 저장(세무사님 "일방통행이네, 내가 의견개진할 방법이 없는데?")
-  // [2026.10.20] 설정 › 시스템 관리 탭 — 시스템이 읽는 지침 파일 목록·새 업무관리자 지침(SysAdmin.js)
+  // [2026.10.20] 설정 › 조직·지침 탭 「지침 파일」 카드 — 시스템이 읽는 지침 파일 목록·새 업무관리자 지침(SysAdmin.js)
   if (body.action === 'sysadmin_list') return jsonResponse(sysAdminList_());
   if (body.action === 'sysadmin_new_bm') return jsonResponse(sysAdminNewBm_(body));
-  // [2026.10.20] 설정 › 시스템 관리 탭 「규칙·AI 점검」 — 규칙 점검(0원)·무료 AI 점검(SysAudit.js)
+  // [2026.10.20] 설정 › 점검·쓰임 탭 「어젯밤 점검」 카드 「규칙·AI 점검」 — 규칙 점검(0원)·무료 AI 점검(SysAudit.js)
   if (body.action === 'sysaudit_result') return jsonResponse(sysAuditResult_());
   if (body.action === 'free_night_result') return jsonResponse(freeNight_view_()); // [2026.12.24] 무료 제미니 밤일 결과(FreeAi.js)
   if (body.action === 'sysaudit_run') return jsonResponse(sysAuditRunNow_());
   if (body.action === 'sysaudit_ai_run') return jsonResponse(sysAuditAiRunNow_());
-  // [2026.10.20] 지침·템플릿 정비(KnowHow.js — 설정 › 시스템 관리 탭) — 제안 대기·채택/반려·보유 현황·대시보드 한 줄
+  // [2026.10.20] 지침·템플릿 정비(KnowHow.js — 설정 › 점검·쓰임 탭) — 제안 대기·채택/반려·보유 현황·대시보드 한 줄
   if (/^knh_/.test(String(body.action)) && typeof knhDispatch_ === 'function') return jsonResponse(knhDispatch_(body));
   if (body.action === 'comm_status') return jsonResponse(commStatus_());
   if (body.action === 'save_times') return jsonResponse(saveTimesRead_());
   if (body.action === 'aw_notice_seen') return jsonResponse(awNoticeSeen_(body)); // [2026.11.04 혼자 도는] 「답하실 것」 알림 확인(지움)
-  if (body.action === 'aw_nightly_now') return jsonResponse(awNightly_()); // [2026.11.04 혼자 도는] 설정 › 개발자 시험 탭 「빠른 읽기 서버·AI 위원 연결」 카드 「혼자 도는 점검 지금」 단추 — 밤 점검을 지금 돌림(시험용)
-  // [2026.11.14 밤 내부검토서 갱신] 쓰는 흔적(화면 10분마다) · 설정 › 시스템 관리 카드(목록·고르기·한 사건 지금 돌려 보기)
+  if (body.action === 'aw_nightly_now') return jsonResponse(awNightly_()); // [2026.11.04 혼자 도는] 설정 › 점검·쓰임 탭 「지금 점검」 카드 「혼자 도는 점검 지금」 단추 — 밤 점검을 지금 돌림(시험용)
+  // [2026.11.14 밤 내부검토서 갱신] 쓰는 흔적(화면 10분마다) · 설정 › 조직·지침 탭 「밤 검토서 갱신」 카드(목록·고르기·한 사건 지금 돌려 보기)
   if (body.action === 'nx_ping') return jsonResponse({ ok: true });
   if (body.action === 'nr_status') { nrEnsureTrigger_(); return jsonResponse(nrStatus_()); }
-  // [2026-12-01 📊 무료 몫] 설정 › 시스템 관리 — 지금 표·지금 재기·월 예산과 몫 적기(UsageWatch.js, 0원)
+  // [2026-12-01 📊 무료 몫] 설정 › 점검·쓰임 탭 「무료 몫」 카드 — 지금 표·지금 재기·월 예산과 몫 적기(UsageWatch.js, 0원)
   if ((body.action === 'uw_status' || body.action === 'uw_run' || body.action === 'uw_set') && typeof uwDispatch_ === 'function') return jsonResponse(uwDispatch_(body));
   if (body.action === 'nr_run_case') { const c = akReadCase_(String(body.caseId || '')); if (!c) return jsonResponse({ ok: false, error: '사건을 찾지 못함' }); const ids = nrCaseReviews_(c).map(function (x) { return x.fileId; }); return jsonResponse(ids.length ? Object.assign({ ok: true }, nrReviewCase_(c, ids, Date.now() + 300000)) : { ok: false, error: '이 사건 「보고서」 폴더에 내부 검토서가 없음' }); }
   if (body.action === 'bg_failed_act') return jsonResponse(bgqFailedAct_(body)); // [2026.11.03] 뒤에서 할 일 실패 — 다시 하기·지우기(대시보드 「답하실 것」)
@@ -2084,7 +2084,7 @@ function dispatchClientAction0_(body) {
   if (body.action === 'gh_pr_close') return jsonResponse(gh_prClose_(body));
   if (body.action === 'gh_set_token') return jsonResponse(gh_setToken_(body));
   if (body.action === 'gh_deploy_status') return jsonResponse(gh_deployStatus_());
-  if (body.action === 'gh_deploy_apply' || body.action === 'gh_rollback') return jsonResponse({ success: false, error: '옛 반영·되돌리기 입구는 닫았습니다 — 설정 › 운영·반영 탭 「운영 버전·오류 기록」 카드의 「수정 반영」·「되돌리기」 단추를 쓰세요' }); // [2026.10.31 정리] 화면·바깥 어디서도 안 부르고 안전장치(작업 단계·잠금)를 건너뛰던 옛 입구
+  if (body.action === 'gh_deploy_apply' || body.action === 'gh_rollback') return jsonResponse({ success: false, error: '옛 반영·되돌리기 입구는 닫았습니다 — 설정 › 운영·개발 탭 「운영 버전·반영」 카드의 「수정 반영」·「되돌리기」 단추를 쓰세요' }); // [2026.10.31 정리] 화면·바깥 어디서도 안 부르고 안전장치(작업 단계·잠금)를 건너뛰던 옛 입구
   // [2026.10.20] 반영 작업을 화면 요청 밖(1회용 트리거)에서 — 화면은 시작만 하고 deploy_job_status로 단계를 본다(세무사님 "승인반영을 눌렀는데 계속 대기중이다")
   if (body.action === 'deploy_job_start') return jsonResponse(deployJobStart_(body));
   if (body.action === 'deploy_job_status') return jsonResponse(deployJobStatus_());
@@ -2292,7 +2292,7 @@ function dispatchClientAction0_(body) {
   if (body.action === 'listGeneralMemos') {
     return jsonResponse(handleListGeneralMemos(body));
   }
-  // [2026-11-29] 텔레그램 알림 봇(Telegram.js) — 설정 › 기본 › 텔레그램 알림 봇 칸
+  // [2026-11-29] 텔레그램 알림 봇(Telegram.js) — 설정 › 연결·열쇠 › 텔레그램 알림 봇 칸
   if (body.action === 'tg_status' || body.action === 'tg_connect' || body.action === 'tg_hook' || body.action === 'tg_test' || body.action === 'tg_disconnect' || body.action === 'tge_connect' || body.action === 'tge_test' || body.action === 'tge_disconnect') {
     return jsonResponse(tg_doPost_(body));
   }
@@ -7422,7 +7422,7 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
   const tools = DRIVE_TOOLS.filter(function (t) {
     // [2026.10.08] job 화면(AI탭·사이드바)에서는 담당자(업무관리자) 도구를 쓰지 않는다 — job에서 없앤 기능.
     // [2026.10.20] 세무사님 "업무관리자 지침을 업무별로 상세하게 구분하고 최대한 많이 만들라" — 목록·읽기 2개는 job에서도 켠다.
-    //  감사(전체 원문 한꺼번에 — 토큰 큼, 야간 지침 점검이 함)·새 관리자 제안(설정 › 시스템 관리 탭에 있음)은 계속 뺀다.
+    //  감사(전체 원문 한꺼번에 — 토큰 큼, 야간 지침 점검이 함)·새 관리자 제안(설정 › 조직·지침 탭 「지침 파일」 카드에 있음)은 계속 뺀다.
     if (isJobPanel_ && (t.name === 'audit_business_managers' || t.name === 'propose_new_business_manager')) return false;
     if (BASIC_TOOL_NAMES_.has(t.name)) return true;
     if (browsedCats.caseMainCalc_ && t.name === browsedCats.caseMainCalc_) return true; // [2026-12-23 전수조사 ⑤] 사건 세목 주 계산기
@@ -9658,11 +9658,11 @@ function sendDailyDeadlineDigest() {
 }
 
 // [2026.10.22] 문자 실패가 서버 로그(console)에만 남아 아무도 몰랐다(예약 들어온 문자가 안 와도 모름) — 세무사님 "권장대로 하고…".
-//  실패를 오류 기록에 남겨 설정 › 운영·반영 탭 「운영 버전·오류 기록」 카드·주간 개선 보고서에 뜨게 한다(받는 번호는 적지 않음).
+//  실패를 오류 기록에 남겨 설정 › 운영·개발 탭 「오류 기록」 카드·주간 개선 보고서에 뜨게 한다(받는 번호는 적지 않음).
 function smsFailLog_(where, msg) {
   try { ai_logBug({ entry: { kind: 'server', where: '문자 실패 · ' + where, message: String(msg || '').replace(/01[016789]-?\d{3,4}-?\d{4}/g, '[전화]').slice(0, 300) } }); } catch (e) {}
   try { if (typeof tg_sys_ === 'function') tg_sys_('문자 실패 · ' + where + ' — ' + String(msg || '').slice(0, 160)); } catch (e) {} // [2026-11-29 텔레그램 4단계] 시스템 주제로 소리 없이
-  // 문자가 안 되니 아침 알림 묶음에 한 줄(그것도 실패하면 오류 기록(설정 › 운영·반영 탭 「운영 버전·오류 기록」 카드)에만 남음)
+  // 문자가 안 되니 아침 알림 묶음에 한 줄(그것도 실패하면 오류 기록(설정 › 운영·개발 탭 「오류 기록」 카드)에만 남음)
   try { withLockStrict_(5000, function () { const p = PropertiesService.getScriptProperties(); let q = []; try { q = JSON.parse(p.getProperty(NOTIFY_DIGEST_PROP_) || '[]'); } catch (e) { q = []; } q.push(Utilities.formatDate(new Date(), 'Asia/Seoul', 'MM-dd HH:mm') + ' 문자 실패: ' + where); p.setProperty(NOTIFY_DIGEST_PROP_, JSON.stringify(q.slice(-30))); }); } catch (e) {}
 }
 /** SOLAPI REST API v4 표준 서명 방식(HMAC-SHA256)으로 문자 1건을 보낸다. */
@@ -9927,7 +9927,7 @@ function collectRecentUserQuestionsSample_(daysBack, maxFiles) {
  */
 function runNightlySystemAudit(force, opts) {
   // [2026.10.20] 시스템 자기점검 정상화 — 새벽(force 아님)에는 ① 규칙 점검(0원, SysAudit.js)만 하고, ② 무료 AI 점검은 새벽 3시 별도 트리거.
-  // 예전엔 여기서 "지침 바뀜"만 적고 실제 점검은 안 했는데 대시보드는 리포트 파일만 보고 ✅였다. 아래 유료(Sonnet) 점검은 설정 › 시스템 관리 탭 「유료 AI 점검」 단추(force)로만.
+  // 예전엔 여기서 "지침 바뀜"만 적고 실제 점검은 안 했는데 대시보드는 리포트 파일만 보고 ✅였다. 아래 유료(Sonnet) 점검은 설정 › 점검·쓰임 탭 「어젯밤 점검」 카드 「유료 AI 점검」 단추(force)로만.
   if (force !== true) {
     if (typeof sysAuditNightly_ !== 'function') { console.error('SysAudit.js가 서버에 없어 규칙 점검을 못 함(clasp push 필요)'); return { success: false, error: 'SysAudit.js가 서버에 없습니다' }; }
     return sysAuditNightly_({ trigger: '새벽 2시' });
@@ -10217,7 +10217,7 @@ function processImprovementRequests() {
   commRequestsSave_(st);
   return { success: true, added: added };
 }
-// ✍ 개선 건의(어느 화면에서든 — 오른쪽 아래 ✍·Alt+Q·설정 › 운영·반영 탭 「운영 버전·오류 기록」 카드, script.html nxSuggestOpen_) — 개선요구사항.md 끝에 덧붙이고 곧바로 기록(0원)
+// ✍ 개선 건의(어느 화면에서든 — 오른쪽 아래 ✍·Alt+Q·설정 › 운영·개발 탭 「오류 기록」 카드, script.html nxSuggestOpen_) — 개선요구사항.md 끝에 덧붙이고 곧바로 기록(0원)
 // [2026.10.28] where(지금 탭 · 사건 · 세목)와 urgent를 받아 "- [시각] 🚨 긴급 — (자리) 글" 모양으로 남긴다 — 세무사님 "나중에 기재하면 실상을 제대로 적을 수가 없다".
 //  🚨 긴급 글자는 Federation.js commRequestsAll_의 긴급 판정(/긴급|급함|…/)이 그대로 읽는다.
 function improve_addRequest_(body) {
@@ -10362,7 +10362,7 @@ function handleGetNightlyStatus(body) {
       failLabel = (s.problems ? '지침 문제 ' + s.problems + '건' : '') + (s.aiItems ? (s.problems ? ' · ' : '') + 'AI 어긋남 ' + s.aiItems + '건' : '');
       message = r.at + ' 규칙 점검: 파일 ' + s.files + '개, 문제 ' + s.problems + (s.pathProblems ? '(그중 지시문↔도구 어긋남 ' + s.pathProblems + ')' : '') + ' · 주의 ' + s.warnings + ' · [확인 필요] ' + s.confirm + (s.changed ? ' · 바뀐 파일 ' + s.changed + '개' : '')
         + '\n무료 AI 점검: ' + (s.aiStatus || '기록 없음') + (s.aiItems ? ' — 어긋남 후보 ' + s.aiItems + '건(세법 판단 필요 ' + s.aiLaw + ')' : '')
-        + '\n→ 설정 › 시스템 관리 탭 「어젯밤 점검」 카드에서 파일·줄 보기';
+        + '\n→ 설정 › 점검·쓰임 탭 「어젯밤 점검」 카드에서 파일·줄 보기';
     }
     items.push({ label: '시스템 자기점검 (규칙 0원 + 무료 AI)', ok: ok, failLabel: failLabel, date: r ? String(r.at).slice(0, 10) : null, message: message });
   } catch (e) {
@@ -10378,7 +10378,7 @@ function handleGetNightlyStatus(body) {
       failLabel: fd && fd.count ? '이번 반영으로 빠진 기능 ' + fd.count + '개' : '',
       date: fd ? String(fd.at).slice(0, 10) : null,
       message: !fd ? '아직 기록 없음 — 다음 배포 직후 점검부터 경로별 도구·화면 연결을 기록해 직전 배포와 비교합니다.'
-        : fd.count ? fd.at + ' ' + fd.text + '\n→ 의도한 제거가 아니면 설정 › 운영·반영 탭 「운영 버전·오류 기록」 카드의 「되돌리기」' + (recent ? '' : '\n(7일 지난 알림)')
+        : fd.count ? fd.at + ' ' + fd.text + '\n→ 의도한 제거가 아니면 설정 › 운영·개발 탭 「운영 버전·반영」 카드의 「되돌리기」' + (recent ? '' : '\n(7일 지난 알림)')
           : fd.at + (fd.first ? ' 첫 기록 — 다음 배포부터 비교' : ' 직전 배포와 비교: 빠진 기능 없음') + ((fd.warn || []).length ? '\n⚠ ' + fd.warn.join(' / ') : '')
     });
   } catch (e) { /* 기록 없음 */ }
@@ -10393,7 +10393,7 @@ function handleGetNightlyStatus(body) {
         ok: !r.candidateCount && !r.guideWorkCount,
         failLabel: '개선 후보 ' + r.candidateCount + '건' + (r.guideWorkCount ? ' · 지침 정비 ' + r.guideWorkCount : ''),
         date: String(r.generatedAt || '').slice(0, 10),
-        message: r.candidateCount ? (r.headline || []).slice(0, 4).join('\n') + '\n→ 웹 Claude Code가 정하신 일괄처리 주기에 고쳐 깃허브에 올림 — 설정 › 운영·반영 탭 「운영 버전·오류 기록」 카드의 「수정안」 단추에서 승인·반영' : '최근 7일 개선할 거리 없음'
+        message: r.candidateCount ? (r.headline || []).slice(0, 4).join('\n') + '\n→ 웹 Claude Code가 정하신 일괄처리 주기에 고쳐 깃허브에 올림 — 설정 › 운영·개발 탭 「운영 버전·반영」 카드의 「수정안」 단추에서 승인·반영' : '최근 7일 개선할 거리 없음'
       });
     }
   } catch (e) { /* 보고서가 아직 없으면 생략 */ }
@@ -10408,7 +10408,7 @@ function handleGetNightlyStatus(body) {
         ok: !pl.count,
         failLabel: '승인 대기 ' + pl.count + '건',
         date: String(pl.at || '').slice(0, 10),
-        message: pl.count ? pl.prs.map(function (p) { return '#' + p.number + ' ' + p.title + ' (' + p.at + ')'; }).join('\n') + '\n→ 설정 › 운영·반영 탭 「운영 버전·오류 기록」 카드의 「수정안」 단추에서 설명을 보고 ✅ 승인·반영 또는 ✖ 반려' : '승인을 기다리는 수정안 없음'
+        message: pl.count ? pl.prs.map(function (p) { return '#' + p.number + ' ' + p.title + ' (' + p.at + ')'; }).join('\n') + '\n→ 설정 › 운영·개발 탭 「운영 버전·반영」 카드의 「수정안」 단추에서 설명을 보고 ✅ 승인·반영 또는 ✖ 반려' : '승인을 기다리는 수정안 없음'
       });
     }
   } catch (e) { /* 깃허브 확인 실패는 대시보드를 막지 않음 */ }
@@ -14042,7 +14042,7 @@ function tplStatsMarkdown_(tp) {
   });
   if ((tp.새문단후보 || []).length) L.push('### 새 쟁점 문단 후보(자주 나오는데 문단 라이브러리에 없음)', tp.새문단후보.map(function (x) { return x.낱말 + '(' + x.사본 + '건)'; }).join(', '), '');
   if ((tp.문단사용 || []).length) L.push('### 쟁점 문단 사용 횟수', tp.문단사용.map(function (x) { return x.문단.replace(/\.md$/, '') + ' ' + x.사용 + '회'; }).join(', '), '');
-  L.push('_매주 웹 Claude Code 루틴이 이 통계로 템플릿 수정안(PR)을 올립니다 → 깃허브에서 승인(Merge) → 설정 › 운영·반영 탭 「운영 버전·오류 기록」 카드의 「수정 반영」 때 드라이브 템플릿 갱신(드라이브에서 직접 고친 파일은 덮지 않음)._');
+  L.push('_매주 웹 Claude Code 루틴이 이 통계로 템플릿 수정안(PR)을 올립니다 → 깃허브에서 승인(Merge) → 설정 › 운영·개발 탭 「운영 버전·반영」 카드의 「수정 반영」 때 드라이브 템플릿 갱신(드라이브에서 직접 고친 파일은 덮지 않음)._');
   return L.join('\n');
 }
 function handleGetLatestTemplateReview(body) {
@@ -15955,7 +15955,7 @@ function reportSaveTarget_(caseRef, spec) {
 // 공동주택가격, 개별주택가격, 개별공시지가, 건물기준시가 등의 확보자료를 넣도록 하자."
 //  · 이름에 꺾쇠(<>)는 넣지 않는다 — J: 드라이브(구글 드라이브 PC 동기화)는 윈도 이름 규칙이라 < > 를 못 쓴다.
 //  · 신고제출 = 신고 사건(업무유형 '신고')만, 확보자료 = 폴더가 있는 모든 사건. 사건 폴더가 처음 생길 때·업무유형이 신고로 바뀔 때 만든다.
-//    이미 있는 사건 폴더에는 일괄로 만들지 않는다 — 설정 › 정비도구 탭 「하위폴더 점검」 단추(미리 보기 → 고른 것만 만들기).
+//    이미 있는 사건 폴더에는 일괄로 만들지 않는다 — 설정 › 정비도구 탭 「사건 정리」 카드 「하위폴더 점검」 단추(미리 보기 → 고른 것만 만들기).
 //  · 입력 규칙은 3번 판정 함수 하나로(tcIsSubmitDir_ — _신고제출만 뺌, 밑줄 없는 지난 사건의 "신고제출"은 입력 / tcIsOrigPhotoDir_·tcPdfConvDropIn_ —
 //    PDF로 바뀐 원본 사진만 뺌). 확보자료는 데이터 확보 대상 — 입력이다(세무사님 "확보자료는 제외하면 안된다"). 3번(신고제출 묶음)도 이 상수를 쓴다.
 // [2026.10.19 세무사님] "<신고제출>폴더도 <_신고제출>로 변경해야 하겠구나" — 밑줄 하나 + 신고제출(꺾쇠 없음). 확보자료는 말씀 없어 그대로.
@@ -17967,7 +17967,7 @@ function client_extractPersonDetailOCR_(fileId, mimeType, personName) {
 }
 // ============================================================
 // [2026.10.09] 토큰 0 자가점검 — 세무사님 원칙: "사소한 버그로 AI와 대화하고 싶지 않다".
-// 매일 밤(runNightlyChiefManager) + 설정 › 운영·반영 탭 「운영 버전·오류 기록」 카드 「자가점검」 단추으로 돌린다. AI를 전혀 쓰지 않는다.
+// 매일 밤(runNightlyChiefManager) + 설정 › 점검·쓰임 탭 「지금 점검」 카드 「자가점검」 단추으로 돌린다. AI를 전혀 쓰지 않는다.
 //  ① 세액계산 엔진 회귀검사 — 정답이 고정된 사례를 화면과 같은 엔진(runUiEngineCalcTool_)으로 계산해
 //     핵심 숫자가 바뀌었는지 본다(코드 수정으로 세액이 몰래 달라지는 것을 잡는다). 정답값은 2026-10-09
 //     엔진 결과를 검산 후 고정(1세대1주택 15억 → 12억 초과분 1.6억만 과세·장특공 80% 등 확인).
@@ -18674,7 +18674,7 @@ function cpPrereadInCases_(file, rootId) {
   } catch (e) {}
   return false;
 }
-// [2026.10.23 속도 특단조치 T1] 미리 읽기 상태 — 트리거가 있는지(없으면 ensure=true일 때 만듦)·마지막 틱 기록·줄에 남은 파일 수. 사건처리 step 'preread'로 부른다(설정 › 운영·반영 탭 「운영 버전·오류 기록」 카드·개발자 확인용)
+// [2026.10.23 속도 특단조치 T1] 미리 읽기 상태 — 트리거가 있는지(없으면 ensure=true일 때 만듦)·마지막 틱 기록·줄에 남은 파일 수. 사건처리 step 'preread'로 부른다(설정 › 운영·개발 탭 「오류 기록」 카드·개발자 확인용)
 function cpPrereadStatus_(body) {
   const props = PropertiesService.getScriptProperties();
   let has = false, created = false;
@@ -18792,9 +18792,9 @@ function t6ShareCheck_() { // 소통 이음매: 현황 파일의 폴더가 모�
   const ids = Object.keys(reg.folders || {}); if (!ids.length) return '';
   const byFolder = {}; (work_getCases({}).cases || []).forEach(function (c) { if (c && c.폴더ID) byFolder[String(c.폴더ID)] = c; });
   const bad = ids.filter(function (fid) { const c = byFolder[fid]; return !c || caseClosed_(c); }).map(function (fid) { const c = byFolder[fid]; return (reg.folders[fid] && reg.folders[fid].사건명) || fid.slice(0, 8) + (c ? '(완료)' : '(사건 없음)'); });
-  return bad.length ? '공유가 남은 완료·없는 사건 ' + bad.length + '건: ' + bad.slice(0, 5).join(', ') + (bad.length > 5 ? ' …' : '') + ' — 설정 › 개발자 시험 탭 「빠른 읽기 서버·AI 위원 연결」 카드의 「공유 정리」로 거두거나 그 사건을 다시 진행으로' : '';
+  return bad.length ? '공유가 남은 완료·없는 사건 ' + bad.length + '건: ' + bad.slice(0, 5).join(', ') + (bad.length > 5 ? ' …' : '') + ' — 설정 › 운영·개발 탭 「빠른 읽기 서버·AI 위원 연결」 카드의 「공유 정리」로 거두거나 그 사건을 다시 진행으로' : '';
 }
-function t6ShareCleanup_() { // 설정 › 개발자 시험 탭 「빠른 읽기 서버·AI 위원 연결」 카드 「공유 정리」 단추: 완료·없는 사건의 공유를 거둔다(세무사님도 누름)
+function t6ShareCleanup_() { // 설정 › 운영·개발 탭 「빠른 읽기 서버·AI 위원 연결」 카드 「공유 정리」 단추: 완료·없는 사건의 공유를 거둔다(세무사님도 누름)
   const reg = t6ShareRegistry_(null); if (!reg) return { ok: false, error: '총괄관리자 폴더 없음' };
   const byFolder = {}; (work_getCases({}).cases || []).forEach(function (c) { if (c && c.폴더ID) byFolder[String(c.폴더ID)] = c; });
   const done = [];
@@ -18802,7 +18802,7 @@ function t6ShareCleanup_() { // 설정 › 개발자 시험 탭 「빠른 읽기
   const left = Object.keys((t6ShareRegistry_(null) || { folders: {} }).folders).length;
   return { ok: true, done: done, left: left, lines: ['공유를 거둔 폴더 ' + done.filter(function (d) { return d.unshared; }).length + '개 · 남은 공유(진행 중 사건) ' + left + '개'].concat(done.map(function (d) { return '  · ' + d.사건명 + ': ' + (d.unshared ? '거둠' : d.skipped); })) };
 }
-// [2026.10.27 T6 3단계] 직결 스위치 — 설정 › 개발자 시험 탭 「빠른 읽기 서버·AI 위원 연결」 카드 「직결 전환」 단추(세무사님도 누름). on이 없으면 지금 상태만 돌려준다. 화면 쪽 토큰 기억(50분)은 화면이 비운다
+// [2026.10.27 T6 3단계] 직결 스위치 — 설정 › 운영·개발 탭 「빠른 읽기 서버·AI 위원 연결」 카드 「직결 전환」 단추(세무사님도 누름). on이 없으면 지금 상태만 돌려준다. 화면 쪽 토큰 기억(50분)은 화면이 비운다
 function t6DirectSet_(body) {
   const props = PropertiesService.getScriptProperties();
   if (body && typeof body.on !== 'undefined') props.setProperty('T6_READER_DIRECT', body.on ? '1' : '0');
@@ -32804,7 +32804,7 @@ function corrSummary_(sinceMs) {
 // [2026.10.22] 변경 점검표 — 세무사님 "혹시 시스템변경시 보안점검을 기본적으로 하지 않고 있나? 그리고 보안점검처럼 점검해야 할 항목이 꽤 많을 텐데?"
 //  → "1.2.번 만들고 일괄배포하라". ①(이것) 배포마다 서버가 스스로: 로그인 없이 열리는 입구(PUBLIC_ACTIONS_) / 바깥 AI로 보내는 곳(파일별 주소 수)
 //  / 서버 용량(10MB 한도)을 직전 배포 기록과 비교. ②는 PC·웹 Claude가 올리기 전에 돌리는 tools/change-check.js(비밀번호·고객 정보·로그인 전 서버 호출).
-//  늘어난 것은 고장이 아니라 "알려 드림"(의도한 것이면 그대로 두고, 아니면 고친다) — 설정 › 운영·반영 탭 「운영 버전·오류 기록」 카드 배포 직후 점검에 뜬다.
+//  늘어난 것은 고장이 아니라 "알려 드림"(의도한 것이면 그대로 두고, 아니면 고친다) — 설정 › 운영·개발 탭 「운영 버전·반영」 카드 배포 직후 점검에 뜬다.
 const CHANGE_CHECK_NAME_ = '변경 점검(로그인 없는 입구·바깥 AI·서버 용량)';
 const CHANGE_CHECK_PROP_ = 'CHANGE_CHECK_SNAP';
 const CHANGE_CHECK_AI_HOSTS_ = { 'api.anthropic.com': 'Claude(유료)', 'generativelanguage.googleapis.com': 'Gemini', 'api.openai.com': 'OpenAI(유료)' };
@@ -32989,7 +32989,7 @@ function gh_rollback_() {
 // ============================================================
 // [2026.10.09] 개선 후보 보고서 — 세무사님 지시: "사용하면서 고치는 작업"을 자동(주1회)·수동 모두로.
 // ① 수집·정리는 job이 매일 밤(토큰 0): 오류기록·유료AI 질문기록·자가점검·화면 속도를 7일치 모아 같은 것끼리 묶고 횟수를 센다.
-// ② 대시보드 "야간 자동작업"·설정 › 운영·반영 탭 「운영 버전·오류 기록」 카드에 "개선 후보 N건"으로 보인다.
+// ② 대시보드 "야간 자동작업"·설정 › 점검·쓰임 탭 「셀프개선 장부」 카드에 "개선 후보 N건"으로 보인다.
 // ③④ 분석·수정은 Claude Code(세무사님 PC, 구독요금): 매주 월요일 예약작업이 이 보고서를 읽어 수정안을 준비하고,
 //    세무사님이 "진행"하면 고쳐서 실제 확인 후 반영한다(운영 반영 전 사람 확인 — 자동 수정은 하지 않음).
 //    수동은 언제든 Claude Code에게 "개선 후보 처리해줘". 읽는 도구: NETAX_Job/tools/improve-report.js
@@ -33094,9 +33094,9 @@ function buildImprovementReport_() {
   let auditLine = '';
   try {
     const sl = JSON.parse(PropertiesService.getScriptProperties().getProperty('SYS_AUDIT_LAST') || 'null');
-    if (!sl) auditLine = '📚 지침 자기점검이 아직 한 번도 돌지 않음 — 설정 › 시스템 관리 탭 「어젯밤 점검」 카드';
+    if (!sl) auditLine = '📚 지침 자기점검이 아직 한 번도 돌지 않음 — 설정 › 점검·쓰임 탭 「어젯밤 점검」 카드';
     else if (!sl.ran) auditLine = '📚 지침 자기점검 안 됨(' + sl.at + ') — ' + String(sl.reason).slice(0, 60);
-    else if (sl.problems || sl.aiItems) auditLine = '📚 지침 점검(' + sl.at.slice(5, 10) + '): 규칙 문제 ' + sl.problems + '건' + (sl.aiItems ? ' · 무료 AI 어긋남 후보 ' + sl.aiItems + '건(세법 판단 필요 ' + sl.aiLaw + ')' : '') + ' — 세무사님 확인용(지침 파일 고치기, 코드 수정 아님) · 설정 › 시스템 관리 탭 「어젯밤 점검」 카드';
+    else if (sl.problems || sl.aiItems) auditLine = '📚 지침 점검(' + sl.at.slice(5, 10) + '): 규칙 문제 ' + sl.problems + '건' + (sl.aiItems ? ' · 무료 AI 어긋남 후보 ' + sl.aiItems + '건(세법 판단 필요 ' + sl.aiLaw + ')' : '') + ' — 세무사님 확인용(지침 파일 고치기, 코드 수정 아님) · 설정 › 점검·쓰임 탭 「어젯밤 점검」 카드';
   } catch (e) { }
   requests.slice().reverse().forEach(function (r) { headline.unshift('📝 개선요구사항(' + String(r.at).slice(5, 10) + ', ' + r.days + '일째' + (r.status === '재오픈' ? ', 다시 고쳐 달라심' : '') + ') — ' + String(r.text).replace(/\s+/g, ' ').slice(0, 60)); });
   if (auditLine) headline.push(auditLine);
@@ -33117,7 +33117,7 @@ function buildImprovementReport_() {
       'principles(공통원칙)는 세무사님이 정한 원칙 원문이다 — 무엇을 고치든 먼저 읽고 지킨다. 특히 세법 문장·세액 계산을 건드리면 조문 본문·단서·각 호·시행령까지 원문으로 확인하고, 세무사님 지침과 어긋나면 고치지 말고 PR "확인 필요"에 근거와 함께 적는다.',
       'requests(📝)는 세무사님이 직접 적은 개선요구사항(버전업·새 기능·불편사항) = 직접 지시다. 날짜 제한 없이 아직 안 끝난 것 전부가 오래된 순으로 실린다(days=며칠째) — 오래된 것부터. requestsAwaitingConfirm은 이미 반영돼 세무사님 확인만 남은 것이라 다시 고치지 않는다. 우선순위: 🩺 자가점검 실패 > 📝 > 오류 > 💸 > 🐢. 구현해서 PR로 올린다. 큰 기능이면 바로 쓸 수 있는 첫 단계까지 구현하고 나머지 계획은 PR "남은 단계"에. 모호하면 가장 보수적으로 해석하고 "확인 필요"에 질문.',
       '중복 방지: git fetch --all 후 git branch -r 과 최근 14일 main 커밋을 보고, 같은 내용을 이미 반영했거나 이미 올린 브랜치가 있으면 그 후보는 건너뛰고 이유만 적는다.',
-      'auditPending(📚 지침 자기점검 결과)은 코드 수정 대상이 아니다 — 드라이브 지침 파일을 세무사님이 고칠 일이다. 답변에 "설정 › 시스템 관리 탭 「어젯밤 점검」 카드에서 확인"만 적는다.',
+      'auditPending(📚 지침 자기점검 결과)은 코드 수정 대상이 아니다 — 드라이브 지침 파일을 세무사님이 고칠 일이다. 답변에 "설정 › 점검·쓰임 탭 「어젯밤 점검」 카드에서 확인"만 적는다.',
       '새 기능에 유료 AI 호출을 넣지 않는다(꼭 필요하면 사람이 버튼을 누를 때만, PR에 예상 비용 명시). 바뀐 사용법은 gs-backend/manage/manual.html 에 한두 줄 추가.',
       '개선요구사항에 고객 정보가 섞여 있으면 PR·커밋에는 일반화해서 쓴다(저장소 공개).',
       'templates(📚 템플릿 순환)는 매주 볼 것: 공통추가제목(사본 여럿에 공통으로 새로 생긴 제목)·늘빈칸(아무도 안 채우는 칸)·새문단후보(자주 나오는데 문단 라이브러리에 없는 쟁점)를 보고 gs-backend/templates/(보고서·의뢰서·문단 md)에 수정안을 PR로 올린다. 반드시 templates.현재원문[종류][i].text(지금 드라이브 원문)에서 출발해 고치고, gs-backend/templates/_index.txt의 그 파일 줄 두 번째 칸을 templates.현재원문의 md5로 바꾼다(「수정 반영」 때 드라이브가 그 값과 같아야만 덮어씀 — 세무사님 직접 수정 보호). 새 문단은 기존 문단 머리말 형식(<!-- 문단정보 제목/세목/추천/조문 -->)·{변수}·{AI: …}를 따르고, 법령 내용은 현행 조문을 확인해 쓴다. 고객 이름·금액은 넣지 않는다. 바꿀 것이 없으면 PR을 만들지 않는다.'
@@ -33170,7 +33170,7 @@ function buildImprovementReport_() {
     report.deployCheck = dc;
     if (dc && !dc.ok) headline.unshift('🚨 배포 직후 점검 실패(' + dc.at + ') — ' + dc.items.filter(function (x) { return !x.ok; }).map(function (x) { return x.name + ': ' + x.msg; }).join(' / ').slice(0, 160));
     report.candidateCount += (rs.diffs || []).length + report.corrections.length + (dc && !dc.ok ? 1 : 0);
-    report.guide.push('deployCheck(🚨 배포 직후 점검 실패): 최우선. 실패 항목의 원인 커밋을 찾아 고치는 PR. 운영이 멈출 정도면 PR 본문에 "설정 › 운영·반영 탭 「운영 버전·오류 기록」 카드의 「되돌리기」 먼저" 안내.');
+    report.guide.push('deployCheck(🚨 배포 직후 점검 실패): 최우선. 실패 항목의 원인 커밋을 찾아 고치는 PR. 운영이 멈출 정도면 PR 본문에 "설정 › 운영·개발 탭 「운영 버전·반영」 카드의 「되돌리기」 먼저" 안내.');
     report.guide.push('docRegression(🧾 서류 정리 회귀): 표본 서류의 정리 결과(종류 또는 읽은 숫자 묶음)가 기준과 달라졌다. 최근 서류 규칙 변경을 의심하고, 일부러 고친 결과면 PR에 "기준값 갱신 필요(doc_regress_set_baseline)"를, 아니면 규칙을 되돌리거나 고친다.');
     report.guide.push('corrections(✏️ 수정 신호): 같은 칸을 세무사님이 반복해서 고쳤다 = 자동채우기(규칙/AI)가 그 칸을 자주 틀린다. src=rule이면 tc_ruleTransferFacts_·서류 규칙을, src=ai면 자동채우기 지시문을 고치는 PR. 고객 값은 기록에 없으니 원인은 코드로 추론.');
   } catch (e) { report.selfHeal = { error: String(e && e.message || e).slice(0, 200) }; }
@@ -33436,7 +33436,7 @@ function improve_readToken_() {
 // ============================================================
 // [2026.10.20] 승인 대기 수정안 — 세무사님 "당연히 그렇게 고쳐주어야지 무슨 설계를 그렇게 한 거냐?"
 // 주간 루틴이 올린 수정안(PR)을 깃허브 사이트에 직접 가야만 볼 수 있어서, 10/18 수정안이 아무도 모른 채 남아 있었다.
-// 설정 › 운영·반영 탭 「운영 버전·오류 기록」 카드에서 목록·설명·바뀐 파일을 보고 「승인·반영」(Merge → 수정 반영) / 「반려」(닫기)까지 하게 한다.
+// 설정 › 운영·개발 탭 「운영 버전·반영」 카드에서 목록·설명·바뀐 파일을 보고 「승인·반영」(Merge → 수정 반영) / 「반려」(닫기)까지 하게 한다.
 // 승인(Merge)·반려에는 깃허브 쓰기 열쇠가 필요하다 — 세무사님이 깃허브에서 만든 열쇠를 「깃허브 열쇠」 단추로 넣으면 스크립트 속성 GH_TOKEN에 둔다
 // (이 저장소 하나만, 권한 Contents·Pull requests 쓰기). 열쇠가 있으면 목록 조회도 열쇠로 해서 깃허브 조회 한도(403)를 피한다.
 // ============================================================
@@ -33631,9 +33631,9 @@ function gh_deployApply_(body, stage) {
       if (tplSync.충돌.length) parts.push('⚠ 드라이브에서 직접 고친 템플릿 ' + tplSync.충돌.length + '개는 덮지 않음(' + tplSync.충돌.slice(0, 3).join(', ') + ')');
       tplMsg = parts.join(' · ');
     }
-    // [2026.10.20] 지침·템플릿 정비 제안(gs-backend/knowhow/)을 드라이브 "_제안함"에 — 바로 쓰이지 않고 설정 › 시스템 관리 탭 「지침·템플릿 제안 대기」에서 세무사님이 채택
+    // [2026.10.20] 지침·템플릿 정비 제안(gs-backend/knowhow/)을 드라이브 "_제안함"에 — 바로 쓰이지 않고 설정 › 점검·쓰임 탭 「어젯밤 점검」 카드 「지침·템플릿 제안 대기」에서 세무사님이 채택
     try {
-      if (typeof knhSyncFromGithub_ === 'function') { var kns = knhSyncFromGithub_(head.sha); if (kns && kns.넣음 && kns.넣음.length) tplMsg += (tplMsg ? ' · ' : '') + '📚 지침·템플릿 제안 ' + kns.넣음.length + '건 → 설정 › 시스템 관리 탭 「어젯밤 점검」 카드 「지침·템플릿 제안 대기」에서 채택'; }
+      if (typeof knhSyncFromGithub_ === 'function') { var kns = knhSyncFromGithub_(head.sha); if (kns && kns.넣음 && kns.넣음.length) tplMsg += (tplMsg ? ' · ' : '') + '📚 지침·템플릿 제안 ' + kns.넣음.length + '건 → 설정 › 점검·쓰임 탭 「어젯밤 점검」 카드 「지침·템플릿 제안 대기」에서 채택'; }
     } catch (e) { console.log('지침·템플릿 제안 동기화 실패: ' + e.message); }
     // [2026.10.13] 배포 직후 자동 점검 — [2026.10.20] 여기서 하지 않는다(새 버전 점검이 약 100초라 한 요청에 다 넣으면 화면이 멈춘 듯 보였다).
     //  반영 작업(deployJobRun_)은 두 번째 트리거 deployJobCheck_에서, 옛 화면용 gh_deploy_apply는 그 자리에서 점검한다.
@@ -33650,7 +33650,7 @@ function gh_deployApply_(body, stage) {
 //  그것이 원인은 아니다.
 //  이제: 화면은 deploy_job_start로 "시작"만 요청(곧바로 답) → 서버는 1회용 트리거 deployJobRun_로 따로 실행하며 단계를 DEPLOY_JOB에 적는다 →
 //  교체가 끝나면 두 번째 트리거 deployJobCheck_가 배포 직후 점검(6분 실행 한도를 나눠 씀) → 화면은 몇 초마다 deploy_job_status로 본다.
-//  반영 기록(DEPLOY_HISTORY)은 「수정 반영」·「승인·반영」·「되돌리기」·PC(clasp, tools/mark-deployed.js) 모두 남겨 대시보드·설정 › 운영·반영 탭 「운영 버전·오류 기록」 카드에 보인다
+//  반영 기록(DEPLOY_HISTORY)은 「수정 반영」·「승인·반영」·「되돌리기」·PC(clasp, tools/mark-deployed.js) 모두 남겨 대시보드·설정 › 운영·개발 탭 「운영 버전·반영」 카드에 보인다
 //  (세무사님 "잘난 너만 알면 되냐? 나도 알 수 있어야지").
 // =========================================================
 const DEPLOY_JOB_PROP_ = 'DEPLOY_JOB', DEPLOY_HIST_PROP_ = 'DEPLOY_HISTORY';
@@ -33773,7 +33773,7 @@ function deploySmokeAfter_(since) {
   }
   const l = fresh(); if (l) return l;
   return { at: Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm'), ts: Date.now(), ok: false,
-    items: [{ name: '배포 직후 점검', ok: false, msg: '4분 안에 점검 결과를 받지 못함 — 반영은 끝났습니다. 잠시 뒤 설정 › 운영·반영 탭 「운영 버전·오류 기록」 카드 맨 위 운영 버전 줄에서 점검 결과를 다시 확인해 주세요.' }] };
+    items: [{ name: '배포 직후 점검', ok: false, msg: '4분 안에 점검 결과를 받지 못함 — 반영은 끝났습니다. 잠시 뒤 설정 › 운영·개발 탭 「운영 버전·반영」 카드 맨 위 운영 버전 줄에서 점검 결과를 다시 확인해 주세요.' }] };
 }
 // 반영 기록 — 최근 20건(스크립트 속성 한 칸 9KB 안). kind: apply/merge/rollback/pc
 function deployHistGet_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty(DEPLOY_HIST_PROP_) || '[]') || []; } catch (e) { return []; } }
@@ -37822,7 +37822,7 @@ function cpGeo_(loc) {
       else if (k2 && k2.error) out.error += ' / 카카오 주소검색: ' + k2.error;
       else out.error += ' / 카카오 주소검색에서도 못 찾음(' + kw2 + ')';
     } catch (e2) { out.error += ' / 카카오 주소검색 실패: ' + (e2 && e2.message || e2); }
-  } else if (out && out.error) out.error += ' — 카카오 주소검색 열쇠(설정 › 열쇠 KAKAO_REST_API_KEY)가 없어 다시 찾지 못함'; // [2026-11-13 4차 12] 대안 길이 있는데 열쇠가 없어 조용히 건너뛰던 것을 드러냄
+  } else if (out && out.error) out.error += ' — 카카오 주소검색 열쇠(설정 › 연결·열쇠 › 열쇠 관리, KAKAO_REST_API_KEY)가 없어 다시 찾지 못함'; // [2026-11-13 4차 12] 대안 길이 있는데 열쇠가 없어 조용히 건너뛰던 것을 드러냄
   try { cache.put(key, JSON.stringify(out), 21600); } catch (e) {}
   return out;
 }
@@ -39672,7 +39672,7 @@ function tcBankStmtCost_(o) {
 //       열람 링크 — 토지이음(eum.go.kr, 열람 전용·오픈API 없음)·씨리얼(seereal.lh.or.kr, 오픈API 없음)·카카오맵. (조사: 2026-10-28 00:30~00:50)
 //  ⚠ 브이월드 토지 API의 오퍼레이션·응답 칸 이름은 공식 문서 페이지를 못 열어 개발자 사례로 정했다 — 응답을 칸 이름에 기대지 않고 통째로 받아
 //    이름 규칙(지목·면적·용도지역)으로 고르고, 원문 전체를 확보자료 PDF에 남긴다. 배포 직후 점검(EnvWatch envTechCheck_)이 고정 지번으로 실제 호출해
-//    응답이 오는지 설정 › 운영·반영 탭 「운영 버전·오류 기록」 카드에 보인다.
+//    응답이 오는지 설정 › 운영·개발 탭 「운영 버전·반영」 카드에 보인다.
 // =========================================================
 var OUTSIDE_MAX_PROPS_ = 8;      // 한 실행에서 돌리는 부동산 수(그 이상은 다음 실행에서 — 6분 한도)
 var OUTSIDE_BUDGET_MS_ = 100000; // 한 실행에서 바깥 조회에 쓰는 시간 상한

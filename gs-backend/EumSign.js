@@ -41,7 +41,7 @@ function eumSignB64Ok_(s, max) { s = String(s || ''); return s && s.length <= ma
 // [2026-12-01] 갑(위임자) 칸 채울 값 — 세무사님 「계약서에 보니까 이름옆에 싸인란만 있는 것이 아니라 생년월일, 주소, 연락처 기재하는 곳도 있는데?」 / 「서명외에는 서식에 모두 기재해 놓아야 하는 거지?」 → 권장안 「권장대로 하자」:
 //  고객관리에 있는 값은 「서명 받기」 때 화면이 계약서에 미리 채우고(이 함수), 그래도 빈 칸은 고객이 서명 화면에서 적는다(자리 kind 'text').
 function eumAdmSignPrefill_(b) {
-  // 사무실(세무대리인) 정보 — 위임장 세무대리인 칸·명단(설정 › 세무대리인 정보, 빈 칸은 수임계약서 을 칸과 같은 사무실 정보)
+  // 사무실(세무대리인) 정보 — 위임장 세무대리인 칸·명단(설정 › 기본 › 세무대리인 정보, 빈 칸은 수임계약서 을 칸과 같은 사무실 정보)
   var ag = null; try { ag = typeof poaAgent_ === 'function' ? poaAgent_() : null; } catch (e) { ag = null; }
   var r0 = eumAdmSignPrefill0_(b); if (ag) r0.agent = ag;
   return r0;

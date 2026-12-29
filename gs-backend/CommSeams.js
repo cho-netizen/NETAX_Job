@@ -53,7 +53,7 @@ function commSeamList_() {
     // [2026-12-03 셀프개선 장부] 세무사님 「셀프개선 항목을 효율적으로 관리하는 방안을 강구하라」 — 밤 보고서 → 장부(시트) 맞추기 → 커밋 [개선#S-] 반영됨 → 대시보드·설정 카드·아침 브리핑·PC 세션 시작
     { 길: '셀프개선 장부(밤 개선후보 보고서 → 장부 시트 맞추기 → 배포 기록 [개선#S-…] 반영됨 → 설정 「셀프개선 장부」 카드·대시보드 한 줄·아침 브리핑·PC 세션 시작 위 3줄)', fn: function () {
       if (typeof si_sync_ !== 'function' || typeof si_markShipped_ !== 'function' || typeof si_get_ !== 'function' || typeof si_set_ !== 'function') return '셀프개선 장부 함수가 이 판에 없음';
-      if (typeof si_cycle_ !== 'function' || !si_cycle_().label) return '일괄처리 주기(설정 › 운영·반영 탭 「셀프개선 장부」 카드)를 읽지 못함';
+      if (typeof si_cycle_ !== 'function' || !si_cycle_().label) return '일괄처리 주기(설정 › 점검·쓰임 탭 「셀프개선 장부」 카드)를 읽지 못함';
     if (typeof si_fireTick_ !== 'function' || String(typeof cpPrereadTickBody_ === 'function' ? cpPrereadTickBody_ : cpPrereadTick).indexOf('si_fireTick_') === -1) return '정하신 처리 시각에 일괄처리를 깨우는 길이 1분 틱에 없음';
       if (String(buildImprovementReport_).indexOf('si_sync_') === -1) return '밤 개선후보 보고서가 장부를 맞추지 않음';
       if (String(commRecordChanges_).indexOf('si_markShipped_') === -1) return '배포 기록이 [개선#S-…]를 반영됨으로 바꾸지 않음';
@@ -390,7 +390,7 @@ function commSeamList_() {
       return '';
     } },
     // [2026-12-24] 넥스 gemini_ask·밤일 작은 서버(netax-nex-free) — 도구가 두 넥스에 다 이어졌는지, 고객을 알아볼 글이 안 나가는지, 틀린 표를 거절하는지(바깥으로 보내지 않고 봄)
-    { 길: '넥스 gemini_ask → 가림 검사 → 무료 제미니·자동 흐름 시트 / 밤일 서버(free_take·free_give) → 서비스 계정 표 확인 → 결과는 설정 › 시스템 관리 「무료 제미니 밤일」', fn: function () {
+    { 길: '넥스 gemini_ask → 가림 검사 → 무료 제미니·자동 흐름 시트 / 밤일 서버(free_take·free_give) → 서비스 계정 표 확인 → 결과는 설정 › 점검·쓰임 탭 「어젯밤 점검」 카드 「무료 제미니 밤일」', fn: function () {
       if (typeof geminiAsk_ !== 'function' || typeof freeAi_serve_ !== 'function' || typeof freeNight_view_ !== 'function') return '무료 제미니(FreeAi.js)가 이 판에 없음';
       if (callClaude.toString().indexOf("'gemini_ask'") < 0) return '대화창 넥스가 gemini_ask를 처리하지 않음';
       var r = geminiAsk_({ do: 'issue', question: '홍길동(주민번호 ' + ['800101', '1234567'].join('-') + ')의 1세대1주택 비과세가 되는지' });
@@ -506,7 +506,7 @@ function commSeamList_() {
       return '';
     } },
     { 길: '사건 만들기 길 하나(예약·고객·사건 목록·의뢰메모·넥스 → 줄·달력·장부·폴더)', fn: function () { if (!BGQ_HANDLERS_.case_ledger) return '새 사건 장부 첫 칸 뒷일이 이 판에 없음'; if (String(work_createCase).indexOf('work_createCaseFull_') === -1) return '사건 만들기 입구가 관문을 안 지남'; if (String(work_createCaseFull_).indexOf('case_ledger') === -1) return '새 사건이 장부에 안 닿음'; if (String(toolCreateWorkCase).indexOf('work_createCase') === -1) return '넥스 사건 만들기가 다른 길'; return ''; } },
-    { 길: '문자 발송 실패 → 오류 기록(운영 버전·오류 기록 카드)', fn: function () { return typeof smsFailLog_ === 'function' ? '' : '문자 실패 기록이 이 판에 없음'; } },
+    { 길: '문자 발송 실패 → 오류 기록(설정 › 운영·개발 탭 「오류 기록」 카드)', fn: function () { return typeof smsFailLog_ === 'function' ? '' : '문자 실패 기록이 이 판에 없음'; } },
     // [2026.11.27 넥스 일감] 세무사님 「스마트폰에서 넥스에게 일 시키고 계속 화면만 지켜보는 사람이 어디 있겠나?」 — 넥스 단계는 서버가 붙잡고 끝까지(화면은 맡기고 묻기만), 화면이 없으면 1분 틱이 이어 감
     { 길: '넥스 일감(화면 nexjob_start/run/poll → 서버 nxChatRound_ 단계마다 저장 → 1분 틱 nxJob_tick_ → 대화에 답 넣기)', fn: function () {
       if (typeof nxJob_start_ !== 'function' || typeof nxJob_tick_ !== 'function') return 'NexJob.js가 이 판에 없음(clasp push 필요)';
@@ -576,7 +576,7 @@ function commSeamList_() {
       if (typeof tg_menuEnsure_ !== 'function' || String(tg_remindTick_).indexOf('tg_menuEnsure_') === -1) return '늘 떠 있는 「넥스 열기」 단추를 다는 길이 없음';
       const p = PropertiesService.getScriptProperties();
       if (!p.getProperty('TG_BOT_TOKEN')) return ''; // 아직 봇을 잇지 않음 — 알림은 지금처럼 문자(끊김 아님)
-      return p.getProperty('TG_CHAT_ID') ? '' : '봇 열쇠는 있는데 대화방이 이어지지 않음(설정 › 기본 › 텔레그램 알림 봇 「대화방 잇기」)';
+      return p.getProperty('TG_CHAT_ID') ? '' : '봇 열쇠는 있는데 대화방이 이어지지 않음(설정 › 연결·열쇠 › 텔레그램 알림 봇 「대화방 잇기」)';
     } },
     // [2026-12-17] 세무사님 「고객글과 넥스글을 직관적으로 구분하는 방법은 없나?」 → 「권장대로 하자」 — 고객 글은 이음챗 봇, 넥스 일은 넥스 봇
     { 길: '이음챗 봇(고객 글·고객 서류·답 없음·서명본 → 이음챗 봇 대화방 · 그 글에 「답장」 → 고객 · 같은 방 2분 안 글은 한 통 · 같은 글 두 번 막기)', fn: function () {
@@ -587,7 +587,7 @@ function commSeamList_() {
       if (String(eumFastFinish_).indexOf('SpreadsheetApp.flush') === -1) return '빠른 마무리가 잠금 풀기 전에 시트를 확정하지 않음 — 같은 고객 글이 두 번 갈 수 있음';
       const p = PropertiesService.getScriptProperties();
       if (!p.getProperty('TG_EUM_TOKEN')) return ''; // 아직 이음챗 봇 없음 — 고객 글은 넥스 봇으로(끊김 아님)
-      return p.getProperty('TG_EUM_CHAT') ? '' : '이음챗 봇 열쇠는 있는데 대화방이 이어지지 않음(설정 › 기본 › 텔레그램 알림 봇 「이음챗 봇 — 대화방 잇기」)';
+      return p.getProperty('TG_EUM_CHAT') ? '' : '이음챗 봇 열쇠는 있는데 대화방이 이어지지 않음(설정 › 연결·열쇠 › 이음챗 봇 「대화방 잇기」)';
     } },
     // [2026-11-30] 세무사님 「카카오채널을 완전히 없애서 넥스시스템자체로」 — 고객 ↔ 세무사님 대화방. 파일은 조용히 사건에, 대화는 세무사님이(기계가 고객 말에 답하지 않음)
     { 길: '이음챗(고객 글·파일 → 대화방·사건 제출자료·봇 알림 · 세무사님 화면/봇 답장 → 고객 대화방·알림 문자 · 받은 파일 확인 글은 틱이 모아서 한 번)', fn: function () {
@@ -1277,12 +1277,12 @@ function commSeamList_() {
     // [2026-12-03 넥스작업의 GAS화] 세무사님 「현재 넥스가 하는 일 중에 gas로 전환할 수 있는 것들을 전수조사하라」 → 「당장 되거나 보완하면 되는 일은 고치고 커푸배하라」
     //  (총괄관리자/_기록/넥스작업_GAS화_전수조사_20261203.html) — 정해진 규칙으로 되는 몫은 GAS가 하고 넥스는 판단·상의만. 아래 줄이 끊기면 다시 넥스가 그 일을 하며 돈이 든다
     { 길: '넥스작업의 GAS화 T1 — 텔레그램 「오늘 일정은?」·「내일 일정은?」·사건 이름만 → 봇이 0원으로 답(넥스 안 깨움)', fn: function () { if (typeof tg_parseCmd_ !== 'function' || typeof tg_dayText_ !== 'function') return '봇 날짜 명령(tg_dayText_)이 이 판에 없음'; var a = tg_parseCmd_('오늘 일정은?'), b = tg_parseCmd_('내일 일정 알려줘'), c = tg_parseCmd_('오늘 강남 상담 어땠어?'); if (!a || a.k !== 'today') return '「오늘 일정은?」이 명령으로 안 잡힘'; if (!b || b.k !== 'tomorrow') return '「내일 일정 알려줘」가 명령으로 안 잡힘'; if (c) return '「오늘 강남 상담 어땠어?」가 명령으로 잡힘(넥스 질문이어야)'; return String(tg_dayText_).indexOf('toolLookupCalendarEvents') !== -1 ? '' : '「오늘」·「내일」에 달력 일정이 빠짐'; } },
-    { 길: '서버 여는 시간 ㉠ — 텔레그램 받는 길을 관리 서버로(짧은 명령은 관리 서버가 답 → 넥스 대화 줄은 job 서버로 · 그 밖은 job 서버로 넘김 · 「지금 사건」은 시트 칸)', fn: function () { if (typeof tg_lightPush_ !== 'function' || typeof tg_curSet_ !== 'function') return '관리 서버 받는 길 코드(tg_lightPush_·tg_curSet_)가 이 판에 없음'; if (String(tg_webhook_).indexOf('__tgNotes') === -1 || String(doPost).indexOf('__tgNotes') === -1) return '관리 서버가 넘기는 넥스 대화 줄을 job 서버가 받지 않음'; if (String(tg_runOnCase_).indexOf('tg_curSet_') === -1 || String(tg_runCmd_).indexOf('tg_curSet_') === -1) return '「지금 사건」이 시트 칸으로 가지 않음(관리 서버가 못 봄)'; if (String(nxPropsMirrorWrite_).indexOf('TG_LIGHT_NONCE') === -1) return '관리 서버에 봇 설정을 넣는 표가 거울 파일에 안 실림'; var p = PropertiesService.getScriptProperties(); if (!p.getProperty('TG_BOT_TOKEN') || !p.getProperty('TG_CHAT_ID') || p.getProperty('TG_HOOK_AT') !== 'light') return ''; var ll = tg_lightLast_(); if (!ll) return '받는 곳이 관리 서버인데 관리 서버가 답하지 않음 — 설정 › 기본 › 텔레그램 알림 봇 「job 서버로 받기」'; return ll.ready ? '' : '관리 서버에 봇 설정이 없음 — 「받는 길 다시 걸기」'; } },
+    { 길: '서버 여는 시간 ㉠ — 텔레그램 받는 길을 관리 서버로(짧은 명령은 관리 서버가 답 → 넥스 대화 줄은 job 서버로 · 그 밖은 job 서버로 넘김 · 「지금 사건」은 시트 칸)', fn: function () { if (typeof tg_lightPush_ !== 'function' || typeof tg_curSet_ !== 'function') return '관리 서버 받는 길 코드(tg_lightPush_·tg_curSet_)가 이 판에 없음'; if (String(tg_webhook_).indexOf('__tgNotes') === -1 || String(doPost).indexOf('__tgNotes') === -1) return '관리 서버가 넘기는 넥스 대화 줄을 job 서버가 받지 않음'; if (String(tg_runOnCase_).indexOf('tg_curSet_') === -1 || String(tg_runCmd_).indexOf('tg_curSet_') === -1) return '「지금 사건」이 시트 칸으로 가지 않음(관리 서버가 못 봄)'; if (String(nxPropsMirrorWrite_).indexOf('TG_LIGHT_NONCE') === -1) return '관리 서버에 봇 설정을 넣는 표가 거울 파일에 안 실림'; var p = PropertiesService.getScriptProperties(); if (!p.getProperty('TG_BOT_TOKEN') || !p.getProperty('TG_CHAT_ID') || p.getProperty('TG_HOOK_AT') !== 'light') return ''; var ll = tg_lightLast_(); if (!ll) return '받는 곳이 관리 서버인데 관리 서버가 답하지 않음 — 설정 › 연결·열쇠 › 텔레그램 알림 봇 「job 서버로 받기」'; return ll.ready ? '' : '관리 서버에 봇 설정이 없음 — 「받는 길 다시 걸기」'; } },
     { 길: '넥스작업의 GAS화 T2 — 받을 서류만 생긴 중요한 순간 → GAS가 받을 서류 목록을 세무사님 알림·채팅 기록에 바로(같은 목록 한 번, 넥스 안 깨움)', fn: function () { if (typeof cpNexMomentGas_ !== 'function' || String(cpNexMomentWake_).indexOf('cpNexMomentGas_') === -1) return '중요한 순간 GAS 몫(cpNexMomentGas_)이 이 판에 없음'; var s = String(cpNexMomentGas_); return s.indexOf('caseProcAlertTo_') !== -1 && s.indexOf('cpNexChatNote_') !== -1 && s.indexOf('gasDocsSaid') !== -1 ? '' : 'GAS 받을 서류 알림이 세무사님 알림·채팅으로 안 가거나 같은 목록을 되풀이함'; } },
     { 길: '넥스작업의 GAS화 T3 — 밤 검토서 갱신: 서류 종류 표시·넥스가 넘긴 물음만 바뀐 날은 「바뀐 것」에서 빼 가장 비싼 모델을 깨우지 않음', fn: function () { if (typeof nrChanges_ !== 'function') return '밤 갱신 바뀐 것 찾기가 이 판에 없음'; return String(nrChanges_).indexOf('nrNoise') !== -1 ? '' : '바뀐 것 거르기(nrNoise)가 빠짐 — 서류 종류 표시만 바뀌어도 밤에 넥스(가장 비싼 모델)가 깸'; } },
     { 길: '넥스작업의 GAS화 B2 — 글자 판정이 종류를 못 정한 서류 → 파일 이름·첫머리 맞춤표로 잠정 종류(못 맞추면 「기타」 잠정) — 넥스 물음 없이(0원)', fn: function () { if (typeof ledgerDocGuess_ !== 'function' || String(ledgerDocRoles_).indexOf('ledgerDocGuess_') === -1) return '서류 종류 맞춤표(ledgerDocGuess_)가 이 판에 없음'; var g = ledgerDocGuess_('KakaoTalk_20261201_01.jpg', '등기사항전부증명서(말소사항 포함) - 집합건물'); var h = ledgerDocGuess_('홍길동 통장사본.pdf', ''); if (!g || g.kind !== '등기부') return '첫머리 「등기사항전부증명서」를 등기부로 못 맞춤'; return h && h.kind === '입금·통장 내역' ? '' : '파일 이름 「통장사본」을 통장 내역으로 못 맞춤'; } },
     { 길: '넥스작업의 GAS화 B3 — 새 서류가 들어오면 GAS가 종류를 아는 서류는 GAS 한 줄로 「본 것」(넥스 안 깨움), 처음 보는 종류·메모·조사·고지 서류만 넥스가 미리 읽기', fn: function () { if (typeof cpPrereadGasSplit_ !== 'function' || String(cpNexPrereadWake_).indexOf('cpPrereadGasSplit_') === -1) return '미리 읽기 GAS 나누기(cpPrereadGasSplit_)가 이 판에 없음'; return String(cpPrereadGasSplit_).indexOf('CP_PREREAD_NEX_ROLES_') !== -1 && String(cpPrereadGasMark_).indexOf('caseProcLogTo_') !== -1 ? '' : 'GAS가 본 서류가 넥스 몫 표·사건 기록에 안 남음'; } },
-    { 길: '넥스작업의 GAS화 B4 — 설정 › 정비도구 탭 「고객」 카드 「사건폴더 조사」의 이름 찾기는 GAS 낱말표(AI 안 부름)', fn: function () { if (typeof client_extractNamesFromFilenames_ !== 'function') return '이름 찾기 함수가 이 판에 없음'; if (/anthropic|UrlFetchApp/.test(String(client_extractNamesFromFilenames_))) return '이름 찾기가 다시 AI를 부름'; var r = client_extractNamesFromFilenames_('홍길동(홍길동)_양도_신고', ['홍길동'], [{ name: '매수인김철수_계약서.pdf' }, { name: '홍길동 등기부등본.pdf' }, { name: '공인중개사 박중개 영수증.pdf' }]); return r.length === 1 && r[0].성명 === '김철수' && r[0].관계 === '매수인' ? '' : '이름 찾기 낱말표가 어긋남: ' + JSON.stringify(r).slice(0, 120); } },
+    { 길: '넥스작업의 GAS화 B4 — 설정 › 정비도구 탭 「고객 정리」 카드 「사건폴더 조사」의 이름 찾기는 GAS 낱말표(AI 안 부름)', fn: function () { if (typeof client_extractNamesFromFilenames_ !== 'function') return '이름 찾기 함수가 이 판에 없음'; if (/anthropic|UrlFetchApp/.test(String(client_extractNamesFromFilenames_))) return '이름 찾기가 다시 AI를 부름'; var r = client_extractNamesFromFilenames_('홍길동(홍길동)_양도_신고', ['홍길동'], [{ name: '매수인김철수_계약서.pdf' }, { name: '홍길동 등기부등본.pdf' }, { name: '공인중개사 박중개 영수증.pdf' }]); return r.length === 1 && r[0].성명 === '김철수' && r[0].관계 === '매수인' ? '' : '이름 찾기 낱말표가 어긋남: ' + JSON.stringify(r).slice(0, 120); } },
     // [2026.11.11 판정 사실 잇기] 판정이 모르는 요건 → 장부 물음 줄(서류면 받을 서류, 아니면 여쭐 것) → 다시 판정해 풀리면 거둠
     { 길: '사건 상태 「취소」(12-04) — 끝난 사건(완료·취소)을 한 함수로 세어 기한 알림·미리 읽기·브리핑·텔레그램·이음챗·달력에서 빠짐', fn: function () { if (typeof caseClosed_ !== 'function') return '끝난 사건 함수(caseClosed_)가 이 판에 없음'; if (!caseClosed_({ 상태: '취소' }) || !caseClosed_('완료') || caseClosed_({ 상태: '보류' }) || caseClosed_({ 상태: '진행' })) return '끝난 사건 잣대가 어긋남'; var fs = [['기한 알림', typeof awOpen_ === 'function' ? awOpen_ : null], ['이음챗', typeof eumCaseOpen_ === 'function' ? eumCaseOpen_ : null], ['아침 브리핑', typeof brfDeadline_ === 'function' ? brfDeadline_ : null]]; var bad = fs.filter(function (x) { return x[1] && /상태 \|\| ''\)\s*!==\s*'완료'|\.상태 !== '완료'/.test(String(x[1])); }).map(function (x) { return x[0]; }); if (bad.length) return '「완료가 아니면 진행 중」으로 따로 세는 곳이 다시 생김: ' + bad.join('·'); if (work_calSig_({ 상태: '취소', 법정일: '2026-12-31' }) === work_calSig_({ 상태: '진행', 법정일: '2026-12-31' })) return '취소 사건 달력 지우기가 빠짐'; if (typeof awUnpaidCheck_ === 'function' && String(awUnpaidCheck_).indexOf('취소') === -1) return '미수 계산이 취소 사건 청구액을 셈'; return ''; } },
     // [2026-12-23 넥스 앱 Claude 수준 — 세무사님 「권커푸배」] 웹 찾기 새 판·화면 상태 대화 끝·드라이브 찾기/부분 고치기 — 거절되면 옛 길로 돌아가는지까지

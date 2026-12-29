@@ -809,7 +809,7 @@
   //  화면 사건 따라가기·사건 고르기 등은 옆 창과 같고, 대화 목록·미리보기 칸만 큰 모양(.mode-tab.in-big)으로 보인다.
   var NXAI_BIG_LEFT_MIN_ = 860, NXAI_BIG_FROM_W_ = 1200, NXAI_BIG_MENU_W_ = 40;
   var nxAiBigOn_ = false, nxAiBigWas_ = false; // On: 세무사님이 「크게」를 누른 뜻(이 기기 기억) · Was: 지난번에 실제로 큰 모양이었나
-  // [2026.12.03] 세무사님 「3840*2160 으로 사용중이다」 — 글자 크기(설정 › 화면)는 body 전체를 확대(zoom)하므로, 폭·높이 셈은 확대를 나눈 값(CSS 픽셀)으로 한다.
+  // [2026.12.03] 세무사님 「3840*2160 으로 사용중이다」 — 글자 크기(설정 › 기본 › 화면)는 body 전체를 확대(zoom)하므로, 폭·높이 셈은 확대를 나눈 값(CSS 픽셀)으로 한다.
   //  안 나누면 130%·150%에서 넥스 창이 1.3·1.5배로 커져 왼쪽 화면이 정한 몫(860)보다 좁아진다. 끌 때 손가락 자리(clientX/Y)도 화면 픽셀이라 나눈다.
   function nxAiZoom_(){ var z = parseFloat(getComputedStyle(document.body).zoom); return z > 0 ? z : 1; }
   function nxAiBigView_(){ var z = nxAiZoom_(); return { w: window.innerWidth / z, h: window.innerHeight / z, z: z }; }
@@ -1636,7 +1636,7 @@
           html += '<tr><td>' + when(x.at) + '</td><td>안 나눔</td><td class="w">' + esc(x.name || '') + ' — ' + esc(x.why || '') + '</td><td><button type="button" class="nxai-btn" data-tn="' + i + '">그래도 나누기</button></td></tr>';
         });
         var sw = r.switches || {};
-        html += '</table></div><div class="nxai-tidy-foot">사진→PDF ' + (sw.photo ? '켬' : '끔') + ' · 이름 바꾸기 ' + (sw.rename ? '켬' : '끔') + ' · 나누기 ' + (sw.split ? '켬' : '끔') + ' — 설정 › 정비도구 › 서류 글자인식·사건 정리 「저절로 정리」. 넥스에게 「되돌려」라고 말씀하셔도 됩니다.</div>';
+        html += '</table></div><div class="nxai-tidy-foot">사진→PDF ' + (sw.photo ? '켬' : '끔') + ' · 이름 바꾸기 ' + (sw.rename ? '켬' : '끔') + ' · 나누기 ' + (sw.split ? '켬' : '끔') + ' — 설정 › 정비도구 › 서류 저절로 정리·은행 서식표. 넥스에게 「되돌려」라고 말씀하셔도 됩니다.</div>';
       }
       bar.innerHTML = html;
       var head = bar.querySelector('.nxai-tidy-head');
@@ -2532,7 +2532,7 @@
   // [2026.11.28 채팅 기조 8절 ③⑤⑥] 넥스 답을 화면에 그릴 때 —
   //  ③ 내부 글자 거르기(안전망): updated: true·파일ID·저장본 번호·도구 이름이 새어 나오면 지우거나 쉬운 말로(첫째는 넥스 지시 [채팅 답] ⑦). 대화 기록 원문은 그대로.
   //  ⑤ 긴 답 접기: 여섯 줄 넘는 답은 첫 단락만 보이고 「더 보기」(세무사님 ㉣ 권장대로 — 새 기조에선 거의 안 쓰이고 일반 물음의 긴 답·옛 대화용).
-  //  ⑥ 답 성적: 답마다 길이·줄·표·제목·내부 글자 수를 그 말(stat)에 남긴다 — 서버 nxReplyStat_와 같은 셈, 설정 › 시스템 관리 「넥스 답 성적」이 모아 본다.
+  //  ⑥ 답 성적: 답마다 길이·줄·표·제목·내부 글자 수를 그 말(stat)에 남긴다 — 서버 nxReplyStat_와 같은 셈, 설정 › 조직·지침 탭 「넥스 답 성적」이 모아 본다.
   var NXAI_LEAK_RE_ = /(updated:?\s*true|파일 ?ID|fileId|\btc_\d{6,}|\b(?:apply_document_edit|save_file_to_folder|read_drive_file|list_drive_folder|case_ledger|job_lookup|lookup_statute_article)\b)/g;
   function nxAiReplyStat_(text){
     var t = String(text || ''), lines = t.split(/\r?\n/).filter(function(l){ return l.trim(); });
@@ -4433,7 +4433,7 @@
   }
   function nxAiGoCmdCard_(){
     if (typeof goToView_ === 'function') goToView_('settings'); else if (typeof showView === 'function') showView('settings');
-    setTimeout(function(){ var c = document.getElementById('stCmdCard'); if (!c) return; if (typeof window.stShowTab_ === 'function') window.stShowTab_(c.getAttribute('data-sttab') || '1'); c.scrollIntoView({ behavior: 'smooth' }); }, 300);
+    setTimeout(function(){ if (typeof window.stOpenCard_ === 'function') window.stOpenCard_('stCmdCard'); }, 300);
   }
   function nxAiCmdHelpMd_(){
     var on = nxAiCmdOn_(), pres = (Array.isArray((nxAiCmdUser_ || {}).prefixes) && nxAiCmdUser_.prefixes.length ? nxAiCmdUser_.prefixes : NXAI_CMD_PREFIX_DEFAULT_);
@@ -4496,7 +4496,7 @@
       return { md: (found.named ? '이름이 맞는 사건이 ' + found.list.length + '건입니다. ' : '') + '어느 사건인지 골라 주세요(' + what + ').', note: '[⚡명령 /' + c.name + '] 사건 고르기',
         choices: found.list.slice(0, 12).map(function(k){ return { label: (k.사건명 || k.고객명) + (nxCaseClosed_(k) ? ' (' + k.상태 + ')' : ''), run: function(){ return fn(k); } }; }) };
     };
-    // [2026-12-23] 세무사님 「넥스명령의 자리가 적절한지 검토하라」 → 「권커푸배」 — 안내 글 대신 그 자리에서 누를 단추(설정 › 기본 탭 넥스 명령 카드로 바로)
+    // [2026-12-23] 세무사님 「넥스명령의 자리가 적절한지 검토하라」 → 「권커푸배」 — 안내 글 대신 그 자리에서 누를 단추(설정 › 조직·지침 › 넥스 명령 카드로 바로)
     if (c.run === 'help') return local(function(){ return { md: c.md || nxAiCmdHelpMd_(), note: '[⚡명령 /도움] 명령 목록', choices: [{ label: '명령 고치기', run: function(){ nxAiGoCmdCard_(); return null; } }] }; });
     // [2026-12-05] /위하고 — 위하고 도우미 자료(app/wehago-kb.json, manage/bookkeep.html wkbLoadC_·wkbSearchC_)로 찾기(0원, 서버 안 거침)
     if (c.run === 'wehago') return local(function(){
@@ -5354,7 +5354,7 @@
     if (!open.length) return nxAiCpFlushAnswers_(st).then(function(){ return st.waiting ? st.resume() : null; });
     return Promise.resolve();
   }
-  // [2026.10.27 T6 3단계] 시험 서비스 토큰·주소 — GAS 'readerToken'으로 한 번 받아 50분 기억(직결 꺼짐이면 5분 기억). 설정 › 개발자 시험 탭 「빠른 읽기 서버·AI 위원 연결」 카드도 같이 쓴다(window.nxAiCpReaderToken_)
+  // [2026.10.27 T6 3단계] 시험 서비스 토큰·주소 — GAS 'readerToken'으로 한 번 받아 50분 기억(직결 꺼짐이면 5분 기억). 설정 › 운영·개발 탭 「빠른 읽기 서버·AI 위원 연결」 카드도 같이 쓴다(window.nxAiCpReaderToken_)
   var NXAI_RT_ = null;
   var NXAI_RT_P_ = null; // 지금 받으러 간 요청 { caseId, p } — 같은 사건이면 두 번 안 부르고 그 약속을 같이 기다린다
   // opts.forCase=true(처리개요에서 사건을 열 때): 기억된 토큰이 다른 사건 것이면 이 사건으로 서버를 한 번 부른다 — [2026.10.27 T6 4단계] 서버가 그때 그 사건 폴더를 시험 서비스에 공유하므로(사건처리 때만 공유), 토큰이 기억돼 있다고 건너뛰면 공유가 안 걸린다(가상양도20 확인에서 발견)
@@ -5377,7 +5377,7 @@
     return p;
   }
   window.nxAiCpReaderToken_ = nxAiCpReaderToken_;
-  window.nxAiCpReaderTokenReset_ = function(){ NXAI_RT_ = null; }; // 설정 › 개발자 시험 탭 「빠른 읽기 서버·AI 위원 연결」 카드 「직결 전환」 단추가 바꾼 뒤 토큰 기억을 비운다
+  window.nxAiCpReaderTokenReset_ = function(){ NXAI_RT_ = null; }; // 설정 › 운영·개발 탭 「빠른 읽기 서버·AI 위원 연결」 카드 「직결 전환」 단추가 바꾼 뒤 토큰 기억을 비운다
   function nxAiCpFlushAnswers_(st){
     if (st.applyReadP) return st.applyReadP.then(function(){ return nxAiCpFlushAnswers_(st); }, function(){ return nxAiCpFlushAnswers_(st); }); // [T6 3단계] 직결 읽기의 저장이 끝난 뒤에 답을 보낸다
     if (st.ansBusy){ st.ansAgain = true; return st.ansBusy; }
@@ -8717,7 +8717,7 @@
       new MutationObserver(function(){ document.body.classList.toggle('nx-big-v', side.classList.contains('nx-big-v') && side.classList.contains('expanded')); }).observe(side, { attributes: true, attributeFilter: ['class'] });
       var t = null; var again = function(){ clearTimeout(t); t = setTimeout(nxAiApplyBig_, 80); };
       window.addEventListener('resize', again); document.addEventListener('nx-layout-change', function(){ if (nxAiBigOn_) again(); });
-      new MutationObserver(function(){ if (nxAiBigOn_) again(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['style'] }); // 글자 크기(설정 › 화면)를 바꾸면
+      new MutationObserver(function(){ if (nxAiBigOn_) again(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['style'] }); // 글자 크기(설정 › 기본 › 화면)를 바꾸면
     })();
     // [2026.12.03] 미리보기 칸 끌기 — 폭(아래 배치면 높이), 이 기기에 기억, 두 번 누르면 기본
     (function(){

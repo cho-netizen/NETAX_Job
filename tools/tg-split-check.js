@@ -165,7 +165,7 @@ console.log('6. 넥스 쪽 글 줄이기');
   ok(/^🤖 홍길동 새 서류 — 바뀜\n취득가액/.test(t) && t.split('\n').length === 2 && t.length <= 150, '넥스가 한 일은 🤖 머리와 한 줄만 — ' + t);
   // [2026-12-23] 마지막 다듬기
   const tr = (s, a) => S.ctx.tg_trim_(s, a);
-  ok(tr('운영 @1520 반영됨 abc1234 (설정 › 운영·반영 탭) 끝').text === '반영됨 끝', '판·커밋 번호·화면 길을 뺀다 — ' + tr('운영 @1520 반영됨 abc1234 (설정 › 운영·반영 탭) 끝').text);
+  ok(tr('운영 @1520 반영됨 abc1234 (설정 › 운영·개발 탭) 끝').text === '반영됨 끝', '판·커밋 번호·화면 길을 뺀다 — ' + tr('운영 @1520 반영됨 abc1234 (설정 › 운영·개발 탭) 끝').text);
   ok(tr(Array.from({ length: 9 }, (_, i) => '줄' + i).join('\n')).text.split('\n').length === 6 && tr('가'.repeat(400)).text.length <= 150 && tr('짧은 글').cut === false, '여섯 줄·150자에서 자른다');
   ok(tr('2026-12-23 14:05 홍길동 3,500').text === '2026-12-23 14:05 홍길동 3,500', '날짜·시각·이름·숫자는 그대로');
   const nS = S.sends().length; S.ctx.tg_send_('가'.repeat(400), { alert: true }); S.ctx.tg_send_('가'.repeat(400), {});

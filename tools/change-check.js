@@ -177,6 +177,8 @@ try { const np = require('./nex-parity-check.js'); np.block.forEach((b) => block
 try { const ss = require('./screen-server-check.js'); ss.check(ss.load()).warn.forEach((w) => warn.push('화면↔서버 입구: ' + w)); } catch (e) { warn.push('화면↔서버 입구 맞대기를 못 돌림: ' + String(e && e.message || e).slice(0, 120)); }
 // [2026-12-25] 구조 점검(재발 방지) — 정의 없는 이름·같은 이름 둘·겹친 칸·저장 실패를 버리는 줄·세액 계산 두 벌이면 🚫, 안 불리는 함수는 알림(tools/structure-check.js, 예외는 까닭과 함께 structure-allow.json)
 try { const st = require('./structure-check.js').check(require('path').join(__dirname, '..')); st.block.forEach((b) => block.push('구조 점검: ' + b)); st.warn.forEach((w) => warn.push('구조 점검: ' + w)); } catch (e) { block.push('구조 점검을 못 돌림: ' + String((e && e.message) || e).slice(0, 200)); }
+// [2026-12-30] 설정 화면 점검(재발 방지) — 탭마다 카드 여섯 장까지, 상태 한 줄·찾기 낱말, 같은 이름 단추, 안내 글이 없는 탭·카드를 가리키는지(tools/settings-check.js)
+try { require('./settings-check.js').run().bad.forEach((b) => block.push('설정 화면 점검: ' + b)); } catch (e) { block.push('설정 화면 점검을 못 돌림: ' + String((e && e.message) || e).slice(0, 200)); }
 // [2026-12-17 job 서버 나누기] 쓸 때 받아오는 코드 묶음 — 대리·지문·받아올 파일이 원본과 같아야 올라간다(다르면 job 서버가 받아와도 지문이 안 맞아 못 씀)
 try { require('child_process').execFileSync(process.execPath, [require('path').join(__dirname, 'build-lazy.js'), '--check'], { stdio: 'pipe' }); } catch (e) { block.push('코드 묶음 검문: ' + String((e.stdout || '') + (e.stderr || '')).trim().split('\n').slice(0, 3).join(' / ') + ' — node tools/build-lazy.js'); }
 // [2026-12-25] 금융거래 거래장 — 말씀(고침)이 금액에 닿는지. 하나라도 안 닿으면 올리지 못한다

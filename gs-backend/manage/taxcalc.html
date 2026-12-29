@@ -9672,7 +9672,7 @@ function trHeadRecord_(seller, filingType, latestDate, opts){
   b = b.concat(ihPadChar_(seller.filingStatus === 'unreported' ? '03' : '01', 2)); // 9 신고구분상세코드(01 정기, 03 기한후 — 양도인 카드 '신고 상태'가 무신고면 기한후신고)
   b = b.concat(ihPadChar_(isPrelimAny_ ? 'D03' : 'D01', 3));  // 10 신고서종류코드(D01 확정신고서, D03 예정신고서)
   b = b.concat(ihPadChar_('FD001', 5));                       // 11 민원종류코드
-  b = b.concat(ihPadChar_(taxAgentField_('hometaxUserId'), 20)); // 12 사용자ID(설정 > 세무대리인 정보)
+  b = b.concat(ihPadChar_(taxAgentField_('hometaxUserId'), 20)); // 12 사용자ID(설정 › 기본 › 세무대리인 정보)
   b = b.concat(ihPadChar_(todayYmd.slice(0, 6), 6));          // 13 제출년월
   b = b.concat(ihPadChar_(seller.name || '', 30));            // 14 성명
   b = b.concat(ihPadChar_('', 3));                            // 15 은행코드(국세환급금)
@@ -9689,7 +9689,7 @@ function trHeadRecord_(seller, filingType, latestDate, opts){
   // [2026.10.20 전자신고 대조 V5.17] 2023.4.27 개정 — 26 세무대리인성명(60)·27 세무대리인생년월일(8) 신설, 공란 47(레코드 350B).
   //  예전엔 V4.7대로 26 공란 65(300B)라 26·27이 없었다. 27 생년월일은 계산기에 칸이 없어 비움(22 관리번호와 둘 중 하나 필수).
   b = b.concat(ihPadChar_(taxAgentField_('taxAgentName'), 60)); // 26 세무대리인성명
-  b = b.concat(ihPadChar_(ihOnlyDigits_(taxAgentField_('taxAgentBirth')).slice(0, 8), 8)); // 27 세무대리인생년월일(설정 > 세무대리인 정보)
+  b = b.concat(ihPadChar_(ihOnlyDigits_(taxAgentField_('taxAgentBirth')).slice(0, 8), 8)); // 27 세무대리인생년월일(설정 › 기본 › 세무대리인 정보)
   b = b.concat(ihPadChar_('', 47));                           // 28 공란
   return b;
 }
@@ -10281,8 +10281,8 @@ function trUnsoldHouseSect63PrintPageHtml_(asset){
 function trValidateEfileInputs_(){
   const errs = [];
   // [2026.10.20 전자신고 대조 V5.17] HEADER 22 관리번호·27 생년월일 중 하나 필수, 26 세무대리인성명 필수
-  if (!taxAgentField_('taxAgentName')) errs.push('설정 > 세무대리인 정보에 세무대리인 성명을 넣으세요(전자신고 머리 레코드 필수).');
-  if (!taxAgentField_('taxAgentMgmtNo') && ihOnlyDigits_(taxAgentField_('taxAgentBirth')).length !== 8) errs.push('설정 > 세무대리인 정보에 관리번호 또는 생년월일(YYYYMMDD)을 넣으세요(둘 중 하나 필수).');
+  if (!taxAgentField_('taxAgentName')) errs.push('설정 › 기본 › 세무대리인 정보에 세무대리인 성명을 넣으세요(전자신고 머리 레코드 필수).');
+  if (!taxAgentField_('taxAgentMgmtNo') && ihOnlyDigits_(taxAgentField_('taxAgentBirth')).length !== 8) errs.push('설정 › 기본 › 세무대리인 정보에 관리번호 또는 생년월일(YYYYMMDD)을 넣으세요(둘 중 하나 필수).');
   const validItems = (lastTransferResults_ || []).filter(function(item){ return item.result && !item.result.error; });
   const hasAny = validItems.length || lastStockTransferResult_ || lastOverseasTransferResult_;
   if (!hasAny){
@@ -11166,7 +11166,7 @@ function buildIhHeadRecord_(){
   b = b.concat(ihPadChar_('D11', 3));               // 7 신고서종류코드
   b = b.concat(ihPadChar_('1', 1));                 // 8 납세자구분(정상)
   b = b.concat(ihPadChar_(ym, 6));                  // 9 과세기간_년월(상속개시일의 년월)
-  b = b.concat(ihPadChar_(taxAgentField_('hometaxUserId'), 20)); // 10 사용자ID(설정 > 세무대리인 정보)
+  b = b.concat(ihPadChar_(taxAgentField_('hometaxUserId'), 20)); // 10 사용자ID(설정 › 기본 › 세무대리인 정보)
   b = b.concat(ihPadChar_(taxAgentField_('taxAgentName'), 30));    // 11 세무대리인성명
   b = b.concat(ihPadChar_(taxAgentField_('taxAgentMgmtNo'), 6));   // 12 세무대리인관리번호
   b = b.concat(ihPadChar_(ihOnlyDigits_(taxAgentField_('taxAgentPhone')), 14)); // 13 세무대리인전화번호
@@ -11886,8 +11886,7 @@ function renderGiftPane(){
     '</div>' +
     '<button type="button" class="taxcalc-run-btn" data-action="run-gift">세액 계산</button><button type="button" class="ghost-btn" data-action="tc-cross-check" data-kind="gift" style="margin-left:6px;" title="계산된 세액을 AI(Sonnet)가 입력값만 보고 따로 계산해 비교합니다(이름·주소는 보내지 않음, 한 번 수십 원)">2중 검증</button>' +
     '<div id="taxCalcGiftResult"></div>' +
-    // [2026.10.06 재구성, 재검토114] 세무대리인 정보 입력칸은 설정탭("⚙ 설정 > 세무대리인
-    // 정보")으로 옮겼다 — 세무사님 지적("기본정보가 왜 증여세 탭에 있나, 저장도 안 되는데")
+    // [2026.10.06 재구성, 재검토114] 세무대리인 정보 입력칸은 설정탭("⚙ 설정 › 기본 › 세무대리인 정보")으로 옮겼다 — 세무사님 지적("기본정보가 왜 증여세 탭에 있나, 저장도 안 되는데")
     // 대로, 사건마다 바뀌지 않는 값은 여기 DOM이 아니라 서버(PropertiesService)에 1회만
     // 저장해두고 taxAgentField_()가 그 값을 불러와 쓴다 — 계산 로직·인쇄서식(taxAgentPrintRows_
     // 등)은 전혀 안 바뀐다.
@@ -12477,7 +12476,7 @@ function gfHeadRecord_(doneeRegNo, giftDate){
   b = b.concat(ihPadChar_('D21', 3));              // 7 신고서종류코드(증여세 기본세율)
   b = b.concat(ihPadChar_('1', 1));                // 8 납세자구분(정상)
   b = b.concat(ihPadChar_(ym, 6));                 // 9 과세기간_년월(증여년월)
-  b = b.concat(ihPadChar_(taxAgentField_('hometaxUserId'), 20)); // 10 사용자ID(설정 > 세무대리인 정보)
+  b = b.concat(ihPadChar_(taxAgentField_('hometaxUserId'), 20)); // 10 사용자ID(설정 › 기본 › 세무대리인 정보)
   b = b.concat(ihPadChar_(taxAgentField_('taxAgentName'), 30));    // 11 세무대리인성명
   b = b.concat(ihPadChar_(taxAgentField_('taxAgentMgmtNo'), 6));   // 12 세무대리인관리번호
   b = b.concat(ihPadChar_(ihOnlyDigits_(taxAgentField_('taxAgentPhone')), 14)); // 13 세무대리인전화번호

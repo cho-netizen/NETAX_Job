@@ -451,7 +451,7 @@ function tg_reply_(r, thread) {
 }
 
 // ---------- 2단계: 봇에 짧게 시키기(0원) ----------
-// 넥스 명령표(설정 › 기본 › 넥스 명령)의 GAS 명령 가운데 서버에서 바로 답할 수 있는 것과 봇 전용 넷(일반·메모·서류 받음·주제).
+// 넥스 명령표(설정 › 조직·지침 › 넥스 명령)의 GAS 명령 가운데 서버에서 바로 답할 수 있는 것과 봇 전용 넷(일반·메모·서류 받음·주제).
 //  빗금(/)으로 시작하면 늘 명령, 빗금이 없으면 말 전체가 명령 이름이거나(오늘·마감·예약·진행·도움·일반) 「이름 + 내용」(상태·사건·메모)일 때만.
 var TG_CMDS_ = [
   { k: 'help', names: ['도움', '명령', '목록', 'help'] },
@@ -824,7 +824,7 @@ function tg_transcribe_(v) {
   } catch (e) { return { ok: false, error: '받아쓰기 실패: ' + String(e && e.message || e).slice(0, 160) }; }
 }
 
-// ---------- 설정 화면(설정 › 기본 › 텔레그램 알림 봇) ----------
+// ---------- 설정 화면(설정 › 연결·열쇠 › 텔레그램 알림 봇) ----------
 function tg_execUrl_(at) { return 'https://script.google.com/macros/s/' + (at === 'light' ? TG_LIGHT_ID_ : GH_DEPLOY_ID_) + '/exec'; }
 function tg_hookUrl_(secret, at) { return tg_execUrl_(at) + '?tg=' + encodeURIComponent(secret); }
 // [2026-12-03 서버 여는 시간 ㉠] 관리 서버에 봇 설정(열쇠·비밀 표·대화방·주제 번호)을 넣는다. clear면 지운다.

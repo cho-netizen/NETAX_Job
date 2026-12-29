@@ -268,7 +268,7 @@ function awLedgerHealth_(cases, startedAt) {
         cpFlowQueueAdd_(c.id, '첫 바퀴 — 밤 점검: 서류 ' + h.서류 + '개인데 계산 칸 0', 'read');
         h.고침.push('첫 바퀴 다시 줄 세움');
         const was = prev[c.id];
-        if (was && was.빨강) awNoticeAdd_('장부 비어 있음', '「' + h.사건 + '」 폴더 서류 ' + h.서류 + '개인데 이틀 밤째 장부 ' + h.잣대 + '이 0 — 서류 읽기가 막혔을 수 있음(설정 › 운영·반영 탭 「운영 버전·오류 기록」 카드·사건 장부 기록에서 까닭 확인)', c.id, 'health0_' + c.id + '_' + caseProcNow_().slice(0, 10), true);
+        if (was && was.빨강) awNoticeAdd_('장부 비어 있음', '「' + h.사건 + '」 폴더 서류 ' + h.서류 + '개인데 이틀 밤째 장부 ' + h.잣대 + '이 0 — 서류 읽기가 막혔을 수 있음(설정 › 운영·개발 탭 「오류 기록」 카드·사건 장부 기록에서 까닭 확인)', c.id, 'health0_' + c.id + '_' + caseProcNow_().slice(0, 10), true);
         h.빨강 = true;
       }
       if (h.어긋남) h.고침.push('종류 어긋남 ' + h.어긋남 + '개(다음 서류 읽기에서 묻기로)');
@@ -658,7 +658,7 @@ function nrEnsureTrigger_() {
   try { PropertiesService.getScriptProperties().deleteProperty('nr_review_list'); } catch (e) {} // [2026.11.14] 걷어 낸 목록 장부 흔적
   try { const has = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'nrNightTick'; }); if (!has) ScriptApp.newTrigger('nrNightTick').timeBased().everyMinutes(30).create(); return true; } catch (e) { return false; }
 }
-// 설정 › 시스템 관리 카드 — 밤 갱신 대상(진행 실사건의 내부 검토서)·지난 밤 결과
+// 설정 › 조직·지침 탭 「밤 검토서 갱신」 카드 — 밤 갱신 대상(진행 실사건의 내부 검토서)·지난 밤 결과
 function nrStatus_() {
   const list = nrTargets_().map(function (x) { const sv = caseProcLoad_(x.caseId) || {}; x.last = (sv.nightReview && sv.nightReview[x.fileId]) || null; return x; });
   let st = null; try { st = JSON.parse(PropertiesService.getScriptProperties().getProperty(NR_STATE_PROP_) || 'null'); } catch (e) { st = null; }

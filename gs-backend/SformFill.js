@@ -143,7 +143,7 @@ function sfValue_(S, r) {
   if (idx > 1) return { v: '', skip: true }; // 사람 칸 둘째 줄부터는 그 줄 값이 있을 때만(빈 줄 허용)
   if (p === 'agent') {
     var am = { name: ag.name, firm: ag.firm, addr: ag.addr, bizAddr: ag.addr, phone: ag.phone, birth: ag.birth, bizNo: ag.bizNo, mgmtNo: ag.mgmtNo, qual: ag.qual, regNo: ag.rrn };
-    return { v: am[f] || '', src: '설정 › 세무대리인 정보', path: 'sf.agent.' + f, label: '세무대리인 ' + sfFieldKo_(f), setting: true };
+    return { v: am[f] || '', src: '설정 › 기본 › 세무대리인 정보', path: 'sf.agent.' + f, label: '세무대리인 ' + sfFieldKo_(f), setting: true };
   }
   if (p === 'buyer') return led('c0.buyer.' + (f === 'name' ? 'name' : f === 'addr' ? 'address' : 'regNo'), '양수인 ' + sfFieldKo_(f));
   if (p === 'seller' && f !== 'phone' && f !== 'birth') { var s1 = led('seller.' + (f === 'name' ? 'name' : f === 'addr' ? 'address' : 'regNo'), '양도인 ' + sfFieldKo_(f)); if (s1.v) return s1; }
@@ -189,7 +189,7 @@ function sfFill_(md, c, opts) {
   });
   if (opts.ask && c && c.id && asks.length && typeof ledgerAsk_ === 'function') {
     asks.slice(0, 20).forEach(function (a) {
-      var where = a.setting ? '설정 › 세무대리인 정보' : a.client ? '고객관리(또는 장부)' : '사건 장부';
+      var where = a.setting ? '설정 › 기본 › 세무대리인 정보' : a.client ? '고객관리(또는 장부)' : '사건 장부';
       var q = (opts.form ? '서식 「' + opts.form + '」' : '서식') + ' 칸 「' + a.key + '」에 넣을 ' + a.label + '이(가) 사건 정보에 없습니다 — ' + where + '에 넣어 주시면 다음에 서식을 만들 때 저절로 채웁니다.';
       try { var rr = ledgerAsk_(c.id, { path: a.path, label: a.label, question: q, by: 'GAS', turn: '세무사님' }); if (rr && rr.ok !== false) res.asked.push(a.label); } catch (e) {}
     });
