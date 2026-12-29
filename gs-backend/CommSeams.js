@@ -53,6 +53,8 @@ function commSeamList_() {
     // [2026-12-03 셀프개선 장부] 세무사님 「셀프개선 항목을 효율적으로 관리하는 방안을 강구하라」 — 밤 보고서 → 장부(시트) 맞추기 → 커밋 [개선#S-] 반영됨 → 대시보드·설정 카드·아침 브리핑·PC 세션 시작
     { 길: '셀프개선 장부(밤 개선후보 보고서 → 장부 시트 맞추기 → 배포 기록 [개선#S-…] 반영됨 → 설정 「셀프개선 장부」 카드·대시보드 한 줄·아침 브리핑·PC 세션 시작 위 3줄)', fn: function () {
       if (typeof si_sync_ !== 'function' || typeof si_markShipped_ !== 'function' || typeof si_get_ !== 'function' || typeof si_set_ !== 'function') return '셀프개선 장부 함수가 이 판에 없음';
+      if (typeof si_cycle_ !== 'function' || !si_cycle_().label) return '일괄처리 주기(설정 › 운영·반영 탭 「셀프개선 장부」 카드)를 읽지 못함';
+    if (typeof si_fireTick_ !== 'function' || String(typeof cpPrereadTickBody_ === 'function' ? cpPrereadTickBody_ : cpPrereadTick).indexOf('si_fireTick_') === -1) return '정하신 처리 시각에 일괄처리를 깨우는 길이 1분 틱에 없음';
       if (String(buildImprovementReport_).indexOf('si_sync_') === -1) return '밤 개선후보 보고서가 장부를 맞추지 않음';
       if (String(commRecordChanges_).indexOf('si_markShipped_') === -1) return '배포 기록이 [개선#S-…]를 반영됨으로 바꾸지 않음';
       if (String(commStatus_).indexOf('si_summary_') === -1) return '대시보드 소통 상태에 장부 요약이 없음';

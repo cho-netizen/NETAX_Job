@@ -481,6 +481,7 @@ var ENV_KEY_CATALOG_ = [
   { k: 'GOOGLE_BIZ_REFRESH_TOKEN', use: '구글 비즈니스 프로필', url: '', bad: '구글 비즈니스', opt: 1, nos: 1, how: 'API 접근 승인 대기' },
   { k: 'KAKAO_WEBHOOK_KEY', use: '카카오 알림 받기 입구', url: '', bad: 'KAKAO_WEBHOOK_KEY', opt: 1, sys: 1 },
   { k: 'IMPROVE_READ_TOKEN', use: '주간 개선 보고서 읽기(웹 루틴)', url: '', bad: 'IMPROVE_READ_TOKEN', opt: 1, sys: 1 },
+  { k: 'ROUTINE_FIRE_TOKEN', use: '일괄처리 「지금 처리」·아침 8시 아닌 처리 시각', url: 'https://claude.ai/code/routines', bad: '일괄처리 열쇠', opt: 1, how: '설정 › 운영·반영 › 「셀프개선 장부」 카드 「열쇠 넣기」' },
   { k: 'ADMIN_CODE', use: '관리 비밀번호', sys: 1, need: 1 },
   { k: 'API_SECRET', use: '화면 ↔ 서버 비밀 열쇠', sys: 1, need: 1 },
   { k: 'SESSION_SIGN_KEY', use: '로그인 표 서명 열쇠', sys: 1, opt: 1 },

@@ -2453,7 +2453,9 @@ function doPost(e) {
     if (body.action === 'improve_report_public') {
       const tok = PropertiesService.getScriptProperties().getProperty('IMPROVE_READ_TOKEN');
       if (!tok || body.token !== tok) return jsonResponse({ error: '인증 실패' });
-      return jsonResponse(getImprovementReport_());
+      const rp_ = getImprovementReport_();
+      try { rp_.cycle = si_cycle_(1); } catch (e) {} // [2026-12-29] 설정에서 고르신 일괄처리 주기 — tools/improve-report.js가 「오늘 처리하는 날인가」를 봄
+      return jsonResponse(rp_);
     }
     // [2026-12-02 넥스 대화 Cloud Run] Cloud Run(netax-nex-talk) → job 서버. 로그인 없는 입구지만 그 서비스 계정의 구글 ID 토큰(_idt)과 일감 표를 NexTalk.js가 본다
     if (/^nxtalk_/.test(String(body.action || '')) && typeof nxTalk_entry_ === 'function') return jsonResponse(nxTalk_entry_(body));
@@ -10252,7 +10254,7 @@ function handleGetNightlyStatus(body) {
         ok: !r.candidateCount && !r.guideWorkCount,
         failLabel: '개선 후보 ' + r.candidateCount + '건' + (r.guideWorkCount ? ' · 지침 정비 ' + r.guideWorkCount : ''),
         date: String(r.generatedAt || '').slice(0, 10),
-        message: r.candidateCount ? (r.headline || []).slice(0, 4).join('\n') + '\n→ 웹 Claude Code 주간 루틴이 고쳐 깃허브에 올림(매주 월요일 아침 자동) — 설정 › 운영·반영 탭 「운영 버전·오류 기록」 카드의 「수정안」 단추에서 승인·반영' : '최근 7일 개선할 거리 없음'
+        message: r.candidateCount ? (r.headline || []).slice(0, 4).join('\n') + '\n→ 웹 Claude Code가 정하신 일괄처리 주기에 고쳐 깃허브에 올림 — 설정 › 운영·반영 탭 「운영 버전·오류 기록」 카드의 「수정안」 단추에서 승인·반영' : '최근 7일 개선할 거리 없음'
       });
     }
   } catch (e) { /* 보고서가 아직 없으면 생략 */ }
@@ -19479,6 +19481,7 @@ function cpPrereadTick() { // 시간 트리거가 부르는 이름(끝에 _ 없�
   tpMark('뒤 일 줄');
   try { if (typeof tg_remindTick_ === 'function') tg_remindTick_(); } catch (e) { try { console.log('[텔레그램 다시 알림] 오류: ' + (e && e.message || e)); } catch (e2) {} } // [2026-11-29] 급한 알림 단추를 30분 안 누르시면 봇으로 한 번 더 — 기다리는 것이 없으면 속성 한 번 읽고 끝
   tpMark('텔레그램 다시 알림');
+  try { if (typeof si_fireTick_ === 'function') si_fireTick_(); } catch (e) { try { console.log('[일괄처리 시각] 오류: ' + (e && e.message || e)); } catch (e2) {} }
   try { if (typeof eumTick_ === 'function') eumTick_(); } catch (e) { try { console.log('[이음챗 틱] 오류: ' + (e && e.message || e)); } catch (e2) {} } // [2026-11-30] 이음챗 — 고객 파일 묶음 알림·받은 파일 확인 글(10분 조용하면)·고객 알림 문자(3분 묶음). 방이 없으면 시트 한 번 읽고 끝
   tpMark('이음챗');
   try { if (typeof receiptSms_trackTick_ === 'function') receiptSms_trackTick_(20000); } catch (e) { try { console.log('[영수증 문자 도착 확인] 오류: ' + (e && e.message || e)); } catch (e2) {} } // [2026-11-26] 영수증 사진 문자 도착 결과 묻기 — 「확인 중」이 없으면 속성 한 번 읽고 끝
