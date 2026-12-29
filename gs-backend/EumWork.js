@@ -132,7 +132,7 @@ function eumEvMark_(caseId, bases, when) {
   });
   if (!hit) return 0;
   var wb = typeof WORK_WRITE_BY_ !== 'undefined' ? WORK_WRITE_BY_ : null;
-  try { if (wb !== null) WORK_WRITE_BY_ = 'GAS'; work_updateCase({ id: c.id, 증빙목록: list }); } finally { if (wb !== null) WORK_WRITE_BY_ = wb; }
+  try { if (wb !== null) WORK_WRITE_BY_ = 'GAS'; work_updateCaseMust_({ id: c.id, 증빙목록: list }); } finally { if (wb !== null) WORK_WRITE_BY_ = wb; }
   return hit;
 }
 
@@ -156,7 +156,7 @@ function eumTickWait_(pid) {
 }
 // 답할 필요 없는 짧은 대답·인사인가(12자 안 — 네·넵·감사·알겠·안녕·반가·좋아요·ㅎㅎ 등만, 물음표가 있으면 아님)
 function eumAckOnly_(t) {
-  var s = String(t || '').replace(/[\s~!.^ㅎㅋ♡❤😊🙏👍]+/g, '');
+  var s = String(t || '').replace(/[\s~!.^ㅎㅋ♡❤😊🙏👍]+/gu, '');
   if (!s || s.length > 12 || /[?？]/.test(String(t || ''))) return !s;
   return /^(네|넵|넹|예|응|ㅇㅇ|ㅇㅋ|오케이|ok|알겠습니다|알겠어요|알았습니다|알았어요|감사합니다|감사해요|감사드립니다|고맙습니다|고마워요|수고하세요|수고하셨습니다|안녕하세요|안녕허세요|안녕하십니까|반가워|반갑습니다|좋아요|좋습니다|넵감사합니다|네감사합니다|네알겠습니다|확인했습니다|확인감사합니다)$/i.test(s);
 }
@@ -175,12 +175,6 @@ function eumBriefLine_() {
 }
 
 // ── 다4 대화를 사건 기록으로 — 처리일지(GAS 0원)·의뢰서 상담기록(넥스가 쓴 요약, 세무사님 [실행]) ─────
-function eumMsgLine_(m, room) {
-  var who = m.누가 === 'c' ? String(room.이름 || '고객') : m.누가 === 't' ? '세무사' : '';
-  var fs = eumJson_(m.파일, []), files = fs.length ? '📎 ' + fs.map(function (f) { return String(f.nm || f.name || '파일'); }).slice(0, 4).join(', ') + (fs.length > 4 ? ' 외 ' + (fs.length - 4) : '') : '';
-  var t = String(m.글 || '').replace(/\s+/g, ' ').trim();
-  return '[이음챗] ' + eumHm_(m.때) + ' ' + who + ': ' + [t, files].filter(Boolean).join(' ');
-}
 // [2026-12-02 세무사님 「파일은 이렇게 관리가 되는데, 채팅내용은 자동으로 관리가 되지 않는 문제가 있구나」 → 「권장대로 고치고 커푸배하라」]
 //  처리일지에 저절로 남긴다(예전 사건 화면 「처리일지에 남기기」 단추를 대신 — 단추는 걷음). 5분마다(eumCaseTick_), GAS만·0원.
 //  대화 한 덩어리 = 30분 동안 글이 없으면 끝 → 그 덩어리를 처리일지 한 줄(앞 500자, 전문은 이음챗 방)로. 남긴 글은 표시 칸에 「|lg」.

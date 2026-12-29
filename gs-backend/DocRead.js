@@ -1683,16 +1683,19 @@ function docParseBizReg_(text) {
   return r;
 }
 
+// 「항목 | 내용」 표 — 빈 값 줄은 뺀다(esc: 칸 글자 다듬기는 부르는 쪽 것)
+function docKvTable_(rows, esc) {
+  rows = rows.filter(function (x) { return x[1] !== undefined && x[1] !== null && x[1] !== ''; });
+  return rows.length ? '| 항목 | 내용 |\n|---|---|\n' + rows.map(function (x) { return '| ' + esc(x[0]) + ' | ' + esc(x[1]) + ' |'; }).join('\n') : '';
+}
+
 // 서류 정리 결과 → 화면용 마크다운. 읽지 못한 칸은 비우고 ⚠로 드러낸다.
 function docToMarkdown_(type, r) {
   if (type === 'bldledger' || type === 'landledger') return ldToMarkdown_(type, r);
   if (/^(balance|pubprice|acqtax|lawyerfee|cashreceipt|cardreceipt|taxinvoice|funeralbill)$/.test(type)) return valToMarkdown_(type, r);
   var won = function (n) { return n == null || n === '' ? '' : Number(n).toLocaleString('ko-KR') + '원'; };
   var esc = function (v) { return String(v == null ? '' : v).replace(/\|/g, '/'); };
-  var kv = function (rows) {
-    rows = rows.filter(function (x) { return x[1] !== undefined && x[1] !== null && x[1] !== ''; });
-    return rows.length ? '| 항목 | 내용 |\n|---|---|\n' + rows.map(function (x) { return '| ' + esc(x[0]) + ' | ' + esc(x[1]) + ' |'; }).join('\n') : '';
-  };
+  var kv = function (rows) { return docKvTable_(rows, esc); };
   var out = [];
   if (type === 'family') {
     out.push('### 가족관계증명서' + (r.상세 ? '(상세)' : '') + (r.등록기준지 ? ' · 등록기준지 ' + r.등록기준지 : ''));
@@ -1811,7 +1814,6 @@ function ldParseBuilding_(text) {
   if (m) r.도로명주소 = m[1].trim();
   m = /호수\s*\/\s*가구수\s*\/\s*세대수\s*\n?\s*([\d]+\s*호\s*\/\s*\d+\s*가구\s*\/?\s*\d+\s*세대)/.exec(t);
   if (m) r.호가구세대 = m[1].replace(/\s+/g, '');
-  var lines = t.split('\n').map(function (x) { return x.trim(); });
 
   if (!isJeon) {
     // 대지면적·연면적 — "※대지면적 / 연면적 / ※지역 …" 이름표 다음 첫 두 면적
@@ -2266,10 +2268,7 @@ function ldToMarkdown_(type, r) {
   var esc = function (v) { return String(v == null ? '' : v).replace(/\|/g, '/'); };
   var m2 = function (v) { return v == null || v === '' ? '' : Number(v).toLocaleString('ko-KR') + '㎡'; };
   var won = function (v) { return v == null ? '' : Number(v).toLocaleString('ko-KR') + '원'; };
-  var kv = function (rows) {
-    rows = rows.filter(function (x) { return x[1] !== undefined && x[1] !== null && x[1] !== ''; });
-    return rows.length ? '| 항목 | 내용 |\n|---|---|\n' + rows.map(function (x) { return '| ' + esc(x[0]) + ' | ' + esc(x[1]) + ' |'; }).join('\n') : '';
-  };
+  var kv = function (rows) { return docKvTable_(rows, esc); };
   var out = [];
   if (type === 'bldledger') {
     var areaOk = /건폐율 일치/.test(r.면적검산 || '') && /용적률 일치/.test(r.면적검산 || '');
@@ -2875,8 +2874,8 @@ function docAcctHistoryParse_(t) {
       return o;
     });
     var fitP = function (p, q) { if (!p || !q || p.bal === null || q.bal === null) return null; var dl = q.bal - p.bal; if (q.amt !== null) return dl === q.amt ? 'in' : dl === -q.amt ? 'out' : false; return dl === q.inn - q.out && (q.inn || q.out) ? (q.inn ? 'in' : 'out') : false; };
-    var okP = 0, triedP = 0, fits = rows.map(function () { return null; });
-    for (var pi = 1; pi < rows.length; pi++) { var fr = fitP(P[pi - 1], P[pi]); if (fr === null) continue; triedP++; fits[pi] = fr; if (fr) okP++; }
+    var okP = 0, fits = rows.map(function () { return null; });
+    for (var pi = 1; pi < rows.length; pi++) { var fr = fitP(P[pi - 1], P[pi]); if (fr === null) continue; fits[pi] = fr; if (fr) okP++; }
     // 줄마다 머리글 칸 값 — 아래 사슬 검산과 합친다(사슬로 검산된 줄은 사슬 값, 아니면 머리글 칸으로 검산된 값, 둘 다 안 되면 적힌 금액을 "검산 안 됨"으로)
     if (okP >= 1) rows.forEach(function (row, i) {
       var q = P[i]; if (!q) return;
@@ -3192,7 +3191,7 @@ function docPassbookParse_(t) {
     var best = stars.map(function () { return 1; }), from = stars.map(function () { return -1; });
     for (var j = 1; j < stars.length; j++) for (var i = Math.max(0, j - 12); i < j; i++) { var dv = Math.abs(stars[j] - stars[i]); if (dv && sset[dv] && dv !== stars[j] && best[i] + 1 > best[j]) { best[j] = best[i] + 1; from[j] = i; } }
     var top = 0; best.forEach(function (v, i2) { if (v >= best[top]) top = i2; });
-    if (best[top] >= 3) { var ch = []; for (var q = top; q !== -1; q = from[q]) ch.unshift(stars[q]); r.잔액사슬 = ch; r.마지막잔액 = ch[ch.length - 1]; }
+    if (best[top] >= 3) { var chain = []; for (var q = top; q !== -1; q = from[q]) chain.unshift(stars[q]); r.잔액사슬 = chain; r.마지막잔액 = chain[chain.length - 1]; }
     r.마지막거래일 = r.거래.map(function (g) { return g.날짜; }).sort().slice(-1)[0] || '';
   }
   // [2026.10.17 통장 사진] 잔액 사슬로 거래 줄을 짝지을 수 있으면 거래 한 줄씩(날짜·상대방·출금·입금·잔액) — 통장목록으로 넘겨 비용·대금·보상금과 대조
@@ -3223,7 +3222,7 @@ function docBankStmtNum_(s) {
   return m ? (m[1] === '-' ? -1 : 1) * Number(m[2].replace(/,/g, '')) : null;
 }
 
-function docBankStmtDate_(s) { var m = /((?:19|20)\d{2})\s*[.\-\/년]\s*(\d{1,2})\s*[.\-\/월]\s*(\d{1,2})/.exec(String(s || '')); return m ? m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2) : ''; }
+function docDateIso_(s) { var m = /((?:19|20)\d{2})\s*[.\-\/년]\s*(\d{1,2})\s*[.\-\/월]\s*(\d{1,2})/.exec(String(s || '')); return m ? m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2) : ''; }
 
 function docBankStmtSplit_(line, sep) {
   if (sep !== ',') return line.split(sep);
@@ -3263,7 +3262,7 @@ function docBankStmtDelimRows_(t, r) {
   if (cols) {
     for (var j = hi + 1; j < lines.length; j++) {
       var cs = docBankStmtSplit_(lines[j], sep); if (cs.length <= cols.d) continue;
-      var d = docBankStmtDate_(cs[cols.d]); if (!d) continue;
+      var d = docDateIso_(cs[cols.d]); if (!d) continue;
       var tmm = /(\d{1,2}:\d{2}(?::\d{2})?)/.exec(cols.tm >= 0 ? cs[cols.tm] : cs[cols.d]);
       var outA = cols.out >= 0 ? docBankStmtNum_(cs[cols.out]) : null, inA = cols.inn >= 0 ? docBankStmtNum_(cs[cols.inn]) : null;
       if (cols.amt >= 0) { var av = docBankStmtNum_(cs[cols.amt]), kd = cols.kind >= 0 ? String(cs[cols.kind] || '') : ''; if (av) { if (/지급|출금|찾/.test(kd) || av < 0) outA = Math.abs(av); else if (/입금|맡/.test(kd)) inA = av; else outA = null; } }
@@ -3275,17 +3274,17 @@ function docBankStmtDelimRows_(t, r) {
     }
   } else {
     // 머리줄 없는 CSV(신한은행 내려받기: "은행,계좌,순번,2016-05-27,지급,,329,970,4,136,971,신한카드") — 날짜 칸 뒤 지급/입금 칸이 있는 줄이 셋 이상일 때만
-    var hits = lines.filter(function (L) { return L.split(',').length >= 5 && /(?:^|,)\s*(지급|입금|출금)\s*(?:,|$)/.test(L) && docBankStmtDate_(L); });
+    var hits = lines.filter(function (L) { return L.split(',').length >= 5 && /(?:^|,)\s*(지급|입금|출금)\s*(?:,|$)/.test(L) && docDateIso_(L); });
     if (hits.length < 3) return false;
     hits.forEach(function (L) {
       var cs = docBankStmtSplit_(L, ','), di = -1, ki = -1;
-      cs.forEach(function (x, k) { if (di < 0 && docBankStmtDate_(x) && /^\s*(?:19|20)\d{2}[.\-\/]\d{1,2}[.\-\/]\d{1,2}/.test(x)) di = k; else if (ki < 0 && di >= 0 && /^\s*(지급|입금|출금)\s*$/.test(x)) ki = k; });
+      cs.forEach(function (x, k) { if (di < 0 && docDateIso_(x) && /^\s*(?:19|20)\d{2}[.\-\/]\d{1,2}[.\-\/]\d{1,2}/.test(x)) di = k; else if (ki < 0 && di >= 0 && /^\s*(지급|입금|출금)\s*$/.test(x)) ki = k; });
       if (di < 0 || ki < 0) return;
       var nums = [], txt = [];
       cs.slice(ki + 1).forEach(function (x) { var v = docBankStmtNum_(x); if (v !== null && String(x).trim()) nums.push(v); else if (String(x).trim()) txt.push(String(x).trim()); });
       if (!nums.length) return;
       var outF = /지급|출금/.test(cs[ki]);
-      docBankStmtRow_(r, docBankStmtDate_(cs[di]), '', cs[ki].trim(), txt[txt.length - 1] || '', '', outF ? Math.abs(nums[0]) : 0, outF ? 0 : Math.abs(nums[0]), nums.length > 1 ? nums[1] : null);
+      docBankStmtRow_(r, docDateIso_(cs[di]), '', cs[ki].trim(), txt[txt.length - 1] || '', '', outF ? Math.abs(nums[0]) : 0, outF ? 0 : Math.abs(nums[0]), nums.length > 1 ? nums[1] : null);
     });
   }
   if (r.거래.length > n0) { r.서식 = '구분자 표'; return true; }
@@ -5055,8 +5054,6 @@ function docParseText_(text) {
 //  견적서·법무사 비용 계산서(고객Q·고객G·고객A), 위임장(고객A·고객S), 금융협회·중앙회 조회 결과(고객A·고객BE).
 //  칸은 서식에 있는 대로 넓게 받고, 못 읽은 칸은 비워 둔다(지어내지 않음).
 // =========================================================
-function docNk2Date_(s) { var m = /((?:19|20)\d{2})\s*[.\-\/년]\s*(\d{1,2})\s*[.\-\/월]\s*(\d{1,2})/.exec(String(s || '')); return m ? m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2) : ''; }
-
 function docNk2Won_(n) { return n ? Number(n).toLocaleString('ko-KR') + '원' : ''; }
 
 function docNk2Head_(text) { return String(text || '').slice(0, 300).replace(/\s+/g, ''); }
@@ -5077,10 +5074,10 @@ function docRegDoneParse_(text) {
   m = /대\s*리\s*인\s*[:：]\s*(법\s*무\s*사\s*[가-힣]{2,4}|[가-힣]{2,10})/.exec(f); if (m) r.대리인 = m[1].replace(/\s+/g, ' ');
   m = /부\s*동\s*산\s*고\s*유\s*번\s*호\s*[:：]?\s*(\d{4}-\d{4}-\d{6})/.exec(f); if (m) r.고유번호 = m[1];
   m = /부\s*동\s*산\s*소\s*재\s*[:：]?\s*(?:\[[^\]]{1,6}\]\s*)?([\s\S]{5,160}?)(?=\s*\(\s*도\s*로\s*명|\s*접\s*수\s*일\s*자)/.exec(f); if (m) r.소재지 = m[1].trim();
-  m = /접\s*수\s*일\s*자\s*[:：]?\s*((?:19|20)\d{2}\s*년\s*\d{1,2}\s*월\s*\d{1,2}\s*일)/.exec(f); if (m) r.접수일 = docNk2Date_(m[1]);
+  m = /접\s*수\s*일\s*자\s*[:：]?\s*((?:19|20)\d{2}\s*년\s*\d{1,2}\s*월\s*\d{1,2}\s*일)/.exec(f); if (m) r.접수일 = docDateIso_(m[1]);
   m = /등\s*기\s*목\s*적\s*[:：]?\s*([가-힣\s]{2,20}?)(?=\s*등\s*기\s*원\s*인|$)/.exec(f); if (m) r.등기목적 = m[1].replace(/\s+/g, '');
-  m = /등\s*기\s*원\s*인\s*및\s*일\s*자\s*[:：]?\s*((?:19|20)\d{2}\s*년\s*\d{1,2}\s*월\s*\d{1,2}\s*일)\s*([가-힣\s]{2,30}?)(?=\s*(?:부\s*착|적\s*색|대\s*법\s*원|등\s*기\s*필|$))/.exec(f); if (m) { r.원인일 = docNk2Date_(m[1]); r.원인 = m[2].replace(/\s+/g, ' ').trim(); }
-  m = /((?:19|20)\d{2}\s*년\s*\d{1,2}\s*월\s*\d{1,2}\s*일)\s*([가-힣]{2,12}(?:지방법원|지원)\s*[가-힣]{2,10}등기소)/.exec(f); if (m) { r.통지일 = docNk2Date_(m[1]); r.등기소 = m[2].replace(/\s+/g, ' '); }
+  m = /등\s*기\s*원\s*인\s*및\s*일\s*자\s*[:：]?\s*((?:19|20)\d{2}\s*년\s*\d{1,2}\s*월\s*\d{1,2}\s*일)\s*([가-힣\s]{2,30}?)(?=\s*(?:부\s*착|적\s*색|대\s*법\s*원|등\s*기\s*필|$))/.exec(f); if (m) { r.원인일 = docDateIso_(m[1]); r.원인 = m[2].replace(/\s+/g, ' ').trim(); }
+  m = /((?:19|20)\d{2}\s*년\s*\d{1,2}\s*월\s*\d{1,2}\s*일)\s*([가-힣]{2,12}(?:지방법원|지원)\s*[가-힣]{2,10}등기소)/.exec(f); if (m) { r.통지일 = docDateIso_(m[1]); r.등기소 = m[2].replace(/\s+/g, ' '); }
   if (!r.권리자 || !r.접수일) r.경고.push('권리자·접수일자 칸을 다 읽지 못함 — 원문 확인');
   return { type: 'regdone', label: r.종류, result: r, md: '### ' + r.종류 + '\n\n' + docMdTable_([['권리자', r.권리자], ['주민번호', r.주민번호], ['부동산 고유번호', r.고유번호], ['소재지', r.소재지], ['접수일자', r.접수일], ['접수번호', r.접수번호], ['등기목적', r.등기목적], ['등기원인·일자', (r.원인 || '') + (r.원인일 ? ' ' + r.원인일 : '')], ['대리인', r.대리인], ['통지', (r.통지일 || '') + ' ' + (r.등기소 || '')]]) + (r.경고.length ? '\n\n⚠ ' + r.경고.join('\n⚠ ') : '') };
 }
@@ -5092,7 +5089,7 @@ function docStampParse_(text) {
   var r = { 종류: '정부수입인지', 금액: null, 발급일: '', 성명: '', 등록번호: '', 고유번호: '', 용도: '', 경고: [] };
   var ws = (f.match(/(\d{1,3}(?:,\d{3})+)\s*원/g) || []).map(function (s) { return Number(s.replace(/[^\d]/g, '')); }).filter(function (v, i, a) { return a.indexOf(v) === i; });
   if (ws.length === 1) r.금액 = ws[0]; else if (ws.length > 1) r.경고.push('금액이 여럿 읽힘(' + ws.map(docNk2Won_).join('·') + ') — 원문 확인');
-  m = /(?:발\s*)?급\s*일\s*자\s*[:：]?\s*((?:19|20)\d{2}\s*[.\-]\s*\d{1,2}\s*[.\-]\s*\d{1,2})/.exec(f); if (m) r.발급일 = docNk2Date_(m[1]);
+  m = /(?:발\s*)?급\s*일\s*자\s*[:：]?\s*((?:19|20)\d{2}\s*[.\-]\s*\d{1,2}\s*[.\-]\s*\d{1,2})/.exec(f); if (m) r.발급일 = docDateIso_(m[1]);
   m = /(\d{7}-\d{9}|\d{8}\s+\d{8})/.exec(f); if (m) r.고유번호 = m[1];
   m = /(?:생\s*년\s*월\s*일\s*\/?\s*사\s*업\s*자\s*번\s*호)\s*[:：]?\s*(\d{6,10})/.exec(f); if (m) r.등록번호 = m[1];
   m = /원\s+([가-힣]{2,4})\s+생\s*년\s*월\s*일/.exec(f) || /성\s*명\s*\(\s*상\s*호\s*\)\s*[:：]?\s*([가-힣]{2,10})/.exec(f); if (m) r.성명 = m[1];
@@ -5107,7 +5104,7 @@ function docEstimateParse_(text) {
   if (!/견적서|견적일자|비용간편계산서/.test(h) || /계약서/.test(h)) return null;
   var t = String(text || ''), f = t.replace(/\s+/g, ' '), m;
   var r = { 종류: /비용간편계산서/.test(h) ? '법무사 비용 계산서(견적)' : '견적서', 견적일: '', 상호: '', 사업자번호: '', 대표자: '', 현장: '', 고객: '', 항목: [], 합계: null, 경고: [], 참고: ['견적은 지급 증빙이 아님 — 실제 지급은 영수증·세금계산서·통장으로 확인'] };
-  m = /(?:견\s*적\s*일\s*자?|일\s*자)\s*[:：]?\s*((?:19|20)\d{2}\s*[.\-년]?\s*\d{1,2}\s*[.\-월]?\s*\d{1,2})/.exec(f) || /((?:19|20)\d{2}\s*년\s*\d{1,2}\s*월\s*\d{1,2}\s*일)/.exec(f); if (m) r.견적일 = docNk2Date_(m[1]) || docNk2Date_(m[1].replace(/\s+/g, '.'));
+  m = /(?:견\s*적\s*일\s*자?|일\s*자)\s*[:：]?\s*((?:19|20)\d{2}\s*[.\-년]?\s*\d{1,2}\s*[.\-월]?\s*\d{1,2})/.exec(f) || /((?:19|20)\d{2}\s*년\s*\d{1,2}\s*월\s*\d{1,2}\s*일)/.exec(f); if (m) r.견적일 = docDateIso_(m[1]) || docDateIso_(m[1].replace(/\s+/g, '.'));
   m = /상\s*호\s*[:：]?\s*(?:\(\s*법\s*인\s*명\s*\)\s*)?([가-힣A-Za-z()]{2,20})/.exec(f) || /사\s*무\s*소\s*[:：]\s*([가-힣]{2,20})/.exec(f); if (m) r.상호 = m[1];
   m = /(?<!\d)(\d{3}-\d{2}-\d{5})(?!\d)/.exec(f); if (m) r.사업자번호 = m[1];
   m = /성\s*명\s*[:：]?\s*([가-힣]{2,4})(?=\s)/.exec(f); if (m) r.대표자 = m[1];
@@ -5137,7 +5134,7 @@ function docPoaParse_(text) {
   while ((m = re.exec(giv))) r.위임인.push({ 이름: m[1], 주민번호: m[2].replace(/\s+/g, '') });
   m = /(?:위\s*임\s*받\s*은\s*사\s*람|수\s*임\s*인)[\s\S]{0,40}?(?:성\s*명\s*[:：]?\s*)?(?:변\s*호\s*사\s+)?(?!변호사)(?<![가-힣])([가-힣]{2,4})(?=\s|$)/.exec(recv); if (m && !/성명|주소|변호사/.test(m[1])) { var who = { 이름: m[1] }; var mm = /(\d{6}\s*-\s*[\d*]{7})/.exec(recv); if (mm) who.주민번호 = mm[1].replace(/\s+/g, ''); r.수임인.push(who); }
   m = /(위\s*사\s*람을[\s\S]{5,240}?(?:위\s*임\s*한\s*다|위\s*임\s*함))/.exec(f); if (m) r.내용 = m[1].trim();
-  var ds = f.match(/(?:19|20)\d{2}\s*[.년]\s*\d{1,2}\s*[.월]\s*\d{1,2}/g) || []; if (ds.length) r.날짜 = docNk2Date_(ds[ds.length - 1]);
+  var ds = f.match(/(?:19|20)\d{2}\s*[.년]\s*\d{1,2}\s*[.월]\s*\d{1,2}/g) || []; if (ds.length) r.날짜 = docDateIso_(ds[ds.length - 1]);
   if (!r.위임인.length && !r.수임인.length) return null;
   return { type: 'poa', label: r.종류, result: r, md: '### 위임장\n\n' + docMdTable_([['위임인', r.위임인.map(function (q) { return q.이름 + (q.주민번호 ? '(' + q.주민번호 + ')' : ''); }).join(', ')], ['수임인', r.수임인.map(function (q) { return q.이름; }).join(', ')], ['부동산 표시', r.부동산표시], ['사건', r.사건], ['위임 내용', r.내용], ['날짜', r.날짜]]) };
 }
@@ -5956,11 +5953,11 @@ function jmHistory_(pages) {
     }
     var need = reasons.reduce(function (s, r) { return s + (JM_ONE_DATE_RE_.test(r) ? 1 : 2); }, 0);
     var datesOk = dates.length === need, addrOk = addrs.length === reasons.length && reasons.length > 0;
-    var sorted = dates.slice().sort(), k = 0;
+    var sorted = dates.slice().sort(), si = 0;
     if (!(datesOk && addrOk)) unsure++;
     reasons.forEach(function (r, idx) {
       var one = JM_ONE_DATE_RE_.test(r), occ = '', rep = '';
-      if (datesOk) { if (one) rep = sorted[k++]; else { occ = sorted[k++]; rep = sorted[k++]; } }
+      if (datesOk) { if (one) rep = sorted[si++]; else { occ = sorted[si++]; rep = sorted[si++]; } }
       var row = { 쪽: pg.n, 사유: r, 발생일: one ? '' : occ, 신고일: rep, 주소: addrOk ? addrs[idx] : '', 날짜확인필요: !datesOk, 짝확인필요: !addrOk };
       // 전입 신고는 이사 후 14일 안 — 발생일과 신고일이 90일 넘게 벌어지면 OCR이 숫자 하나를 잘못 읽었을 가능성(예: 2018→2015)
       if (occ && rep && (new Date(rep) - new Date(occ)) / 86400000 > 90) row.날짜확인필요 = true;
@@ -6188,7 +6185,6 @@ function jmMembers_(t) {
   rowsLines.forEach(function (lines) {
     var joined = lines.join('\n'), m = /(\d{6})\s*-\s*([\d*]{7})/.exec(joined);
     if (!m) return;
-    var after = joined.slice(m.index + m[0].length);
     var p = { 관계: '', 이름: '', 한자: '', 주민번호: m[1] + '-' + m[2].charAt(0) + '******', 전입일: '', 신고일: '', 변동사유: '', 상태: '' };
     var ds = [];
     lines.forEach(function (L) {
@@ -6888,7 +6884,7 @@ function docDealParseOne_(seg) {
 function docDealMd_(type, r) {
   var won = function (n) { return n == null || n === '' ? '' : Number(n).toLocaleString('ko-KR') + '원'; };
   var esc = function (v) { return String(v == null ? '' : v).replace(/\|/g, '/').replace(/\n/g, ' '); };
-  var kv = function (rows) { rows = rows.filter(function (x) { return x[1] !== undefined && x[1] !== null && x[1] !== ''; }); return rows.length ? '| 항목 | 내용 |\n|---|---|\n' + rows.map(function (x) { return '| ' + esc(x[0]) + ' | ' + esc(x[1]) + ' |'; }).join('\n') : ''; };
+  var kv = function (rows) { return docKvTable_(rows, esc); };
   var warn = function (b) { return b ? ' ⚠' : ''; };
   var out = [];
   if (type === 'contract') {
@@ -7426,7 +7422,7 @@ function ihParseRetirePay_(text) {
 function ihToMarkdown_(type, r) {
   var won = function (n) { return n == null || n === '' ? '' : Number(n).toLocaleString('ko-KR') + '원'; };
   var esc = function (v) { return String(v == null ? '' : v).replace(/\|/g, '/').replace(/\n/g, ' '); };
-  var kv = function (rows) { rows = rows.filter(function (x) { return x[1] !== undefined && x[1] !== null && x[1] !== ''; }); return rows.length ? '| 항목 | 내용 |\n|---|---|\n' + rows.map(function (x) { return '| ' + esc(x[0]) + ' | ' + esc(x[1]) + ' |'; }).join('\n') : ''; };
+  var kv = function (rows) { return docKvTable_(rows, esc); };
   var per = function (p) { return p ? (p.이름 || (p.생년6 ? '생년 ' + p.생년6 : '')) : ''; };
   var out = [];
   if (type === 'inhquery') {

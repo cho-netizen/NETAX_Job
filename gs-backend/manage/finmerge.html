@@ -91,10 +91,10 @@
   document.addEventListener('click', function(e){
     var b = e.target && e.target.closest ? e.target.closest('#fmNexFill') : null; if (!b) return;
     if (typeof window.nxAiAskCmd_ !== 'function'){ fmToast('넥스 대화창을 찾지 못했습니다 — 사건 화면의 넥스 대화창에서 「/금융답」을 보내 주세요.', 'error'); return; }
-    if (window.nxAiAskCmd_('/금융답')) fmToast('넥스에게 「여쭐 것」 채우기를 맡겼습니다 — 오른쪽 넥스 대화창에서 진행이 보입니다.');
+    if (window.nxAiAskCmd_('/금융답')) fmToast('넥스에게 답 채우기를 맡겼습니다 — 진행은 오른쪽 넥스 대화창에, 결과는 「거래장」에 보입니다.');
   });
   function fmOpen(caseId, caseName, tab){
-    FM.caseId = caseId || ''; FM.newFormats = [];
+    FM.caseId = caseId || ''; FM.newFormats = []; FM.reopen = $('fmBack').hidden; // 닫았다 다시 여시면 그사이 넥스가 적은 것까지 새로 읽는다
     $('fmBack').hidden = false; $('fmResult').innerHTML = ''; $('fmProg').hidden = true;
     $('fmTitle').textContent = '💰 금융거래' + (caseName ? ' — ' + caseName : '');
     document.querySelector('[data-fm-tab="book"]').hidden = !caseId;
@@ -104,7 +104,7 @@
   function fmTab(t){
     Array.prototype.forEach.call(document.querySelectorAll('[data-fm-tab]'), function(b){ b.classList.toggle('on', b.getAttribute('data-fm-tab') === t); });
     $('fmBook').hidden = t !== 'book'; document.querySelector('#fmBack .fm-box').classList.toggle('fm-wide', t === 'book');
-    if (t === 'book' && window.nxFinLedgerOpen_) window.nxFinLedgerOpen_(FM.caseId);
+    if (t === 'book' && window.nxFinLedgerOpen_) { var re = FM.reopen; FM.reopen = false; window.nxFinLedgerOpen_(FM.caseId, re); }
     $('fmMerge').hidden = t !== 'merge'; $('fmFmt').hidden = t !== 'fmt';
     if (t === 'fmt') fmLoadFormats();
   }
@@ -134,7 +134,7 @@
   // 세무사님이 정한 것(암호·서식)을 저장하면 금융거래 서버가 그 사건을 바로 다시 합친다 — 그동안 알림 한 줄, 끝나면 결과를 다시 읽음
   function fmBusy(on, msg){ FM.busy = on; $('fmProg').hidden = !on; $('fmProgTxt').textContent = msg || ''; }
   function fmShow(r){
-    var h = '<div class="fm-row"><b class="fm-ok">합친 시트:</b> <a href="' + esc(r.시트.url) + '" target="_blank" rel="noopener">' + esc(r.시트.name) + '</a>'
+    var h = '<div class="fm-row"><b class="fm-ok">합친 시트(보는 용도):</b> <a href="' + esc(r.시트.url) + '" target="_blank" rel="noopener">' + esc(r.시트.name) + '</a>'
       + ' <span class="fm-sub">· 계좌 ' + (r.계좌 || []).length + '개 · 거래 ' + won(r.거래줄) + '줄 · 겹쳐서 한 번만 센 줄 ' + won(r.겹친줄) + ' · 확인할 것 ' + won(r.확인수) + '</span></div>';
     h += '<div class="fm-grid-wrap" style="max-height:30vh"><table class="fm-grid" style="min-width:1040px"><colgroup><col style="width:70px"><col style="width:150px"><col style="width:70px"><col style="width:170px"><col style="width:60px"><col style="width:110px"><col style="width:110px"><col style="width:110px"><col style="width:60px"><col style="width:220px"></colgroup>'
       + '<thead><tr><th>기관</th><th>계좌</th><th>예금주</th><th>자료 기간</th><th>줄</th><th>입금 합계</th><th>출금 합계</th><th>끝 잔액</th><th>검산 ⚠</th><th>참고</th></tr></thead><tbody>'
@@ -148,13 +148,13 @@
     if (FM.newFormats.length) fmDrawNewFormats();
     fmTodoDraw(r.검토, FM.newFormats.length);
   }
-  // [2026.11.26] 맨 위 「하실 일」 줄 — 정하실 것(시트 「여쭐 것」 탭) 수·누가 답했나 + 🤖 넥스로 채우기(세무사님이 누르실 때만 넥스가 보라로 적음) + 처음 보는 서식으로 가기
+  // [2026.11.26] 맨 위 「하실 일」 줄 — 정하실 것 수·누가 답했나 + 🤖 넥스로 채우기(세무사님이 누르실 때만 넥스가 보라로 적음) + 처음 보는 서식으로 가기
   function fmTodoDraw(v, nNew){
     var box = $('fmTodo'), ql = (v && v.여쭐것목록) || [], h = '';
     if (ql.length) {
       var qn = ql.filter(function(q){ return q.누가 === 'nex'; }).length, qg = ql.filter(function(q){ return q.누가 === 'gas'; }).length;
-      h += '<b title="시트 「여쭐 것」 탭">정하실 것 ' + won(ql.length) + '곳</b> <span class="fm-sub">(넥스 답 ' + won(qn) + ' · GAS 답 ' + won(qg) + ' · 빈칸 ' + won(ql.length - qn - qg) + ')</span>'
-        + '<button type="button" class="ghost-btn sm" id="fmNexFill" title="넥스가 「여쭐 것」을 차례대로 채웁니다(보라 「넥스 · 」, 확정 전 잠정 · 넥스 비용이 듭니다)">🤖 넥스로 채우기</button>';
+      h += '<b title="「거래장」에서 정하십니다">정하실 것 ' + won(ql.length) + '곳</b> <span class="fm-sub">(넥스 답 ' + won(qn) + ' · GAS 답 ' + won(qg) + ' · 빈칸 ' + won(ql.length - qn - qg) + ')</span>'
+        + '<button type="button" class="ghost-btn sm" id="fmNexFill" title="넥스가 정하실 것을 차례대로 채웁니다(확정 전 잠정 · 넥스 비용이 듭니다)">🤖 넥스로 채우기</button>';
     }
     if (nNew) h += (h ? '<span class="fm-sub">·</span>' : '') + '<button type="button" class="ghost-btn sm fm-warn" id="fmGoNf" title="아래로 가서 칸 짝을 정해 서식표에 등록하면 그 사건을 다시 합칩니다">처음 보는 서식 ' + won(nNew) + '가지 정하기 ›</button>';
     box.innerHTML = h; box.hidden = !h;
@@ -174,7 +174,7 @@
     if (v.보고서 && v.보고서.url) h += '<div class="fm-row fm-sub">보고서 — <a href="' + esc(v.보고서.url) + '" target="_blank" rel="noopener">' + esc(v.보고서.name) + '</a> (GAS 칸은 저절로 · 의견은 그 아래에)</div>';
     if ((v.큰것 || []).length) h += '<div class="fm-sub" style="margin:4px 0">짚을 곳 큰 것부터(전부는 시트 「짚을 곳」 탭):<ol style="margin:2px 0 0 18px;padding:0">' + v.큰것.slice(0, 8).map(function(x){ return '<li>' + esc(x) + '</li>'; }).join('') + '</ol></div>';
     // [2026.11.26] 여쭐 것(정하실 것 수·넥스로 채우기)은 창 맨 위 「하실 일」 줄로 옮김(fmTodoDraw)
-    return h +'<div class="fm-row fm-sub">칸 하나에 셋이 적습니다 — 파랑 「GAS · 」 = GAS 답, 보라 「넥스 · 」 = 넥스 답, 검정 = 세무사님(확정). 답이 맞으면 「여쭐 것」 탭 「확정」 네모, 틀리면 그 칸에 고쳐 적으세요. 밤에 다시 셈하고, 바로 보시려면 위 「지금 다시 셈」(다시 합쳐도 지워지지 않음).</div></div>';
+    return h +'<div class="fm-row fm-sub">고치는 자리는 이 창의 「거래장」 하나입니다 — 고치시면 금액이 바로 바뀌고, 다시 합쳐도 지워지지 않습니다. 시트는 보는 용도입니다(예전에 시트에 적으신 답은 그대로 셈에 들어갑니다).</div></div>';
   }
   // 처음 보는 서식 — 짐작한 짝을 보여 드리고 한 번 정해 받아 서식표에 더한다(다음 사건부터 묻지 않음)
   function fmDrawNewFormats(){

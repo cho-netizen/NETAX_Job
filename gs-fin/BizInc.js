@@ -376,8 +376,8 @@ function biIncCore_(i, sep, sepP) {
   if (genRow) { addRows.unshift({ 이름: genRow.이름, 금액: gen, 근거: genRow.근거 }); addSum += gen; }
   if (noBook > 0) { addRows.push({ 이름: '장부의 기록·보관 불성실(무기장)', 금액: noBook, 근거: '소득세법 §81의5' }); addSum += noBook; }
   if (A.성실신고확인서미제출 && B.성실신고대상) {
-    var s1 = total > 0 ? fl(tax * Math.min(1, bizAll / total) * 0.05) : 0, s2 = fl(sales * 2 / 10000), sm = Math.max(s1, s2);
-    addRows.push({ 이름: '성실신고확인서 제출 불성실', 금액: sm, 근거: '소득세법 §81의2①' }); addSum += sm;
+    var s1 = total > 0 ? fl(tax * Math.min(1, bizAll / total) * 0.05) : 0, s2 = fl(sales * 2 / 10000), sgPen = Math.max(s1, s2);
+    addRows.push({ 이름: '성실신고확인서 제출 불성실', 금액: sgPen, 근거: '소득세법 §81의2①' }); addSum += sgPen;
   }
   put('㉙', addSum, '가산세', addRows.map(function (x) { return x.이름 + ' ' + x.금액; }).join(' · ') || '없음');
   put('㉚', 0, '추가납부세액', '');

@@ -103,7 +103,7 @@ function bkfile_result_(body) {
 function bkclose_wh_(body) {
   body = body || {};
   var key = bk_str_(body.key, 200), grids = (body.read && body.read.grids) || body.grids || [];
-  var g = null; for (var i = 0; i < grids.length; i++) { var cols = (grids[i].cols || []).join('|'); if (/과목/.test(cols) && /결산분개/.test(cols)) { g = grids[i]; break; } }
+  var g = null; for (var i = 0; i < grids.length; i++) { var colTxt = (grids[i].cols || []).join('|'); if (/과목/.test(colTxt) && /결산분개/.test(colTxt)) { g = grids[i]; break; } }
   if (!g) return { ok: false, error: '위하고 결산자료입력 표(과목·결산분개·결산금액)를 찾지 못했습니다 — 화면이 열려 있는지 보세요' };
   var cols = g.cols || [], ci = function (re) { for (var j = 0; j < cols.length; j++) if (re.test(cols[j])) return j; return -1; };
   var iN = ci(/과목/), iJ = ci(/결산분개/), iS = ci(/결산정리/), iT = ci(/결산금액/);

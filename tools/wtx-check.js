@@ -3,6 +3,7 @@
 const fs = require('fs'), path = require('path'), vm = require('vm'), crypto = require('crypto');
 const ROOT = path.join(__dirname, '..');
 const EXT = process.argv[2] || 'C:/NX-extension';
+if (!require('fs').existsSync(require('path').join(EXT, 'hometax-bg.js'))) { console.log('건너뜀 — ' + EXT + '에 홈택스 손이 든 커넥터(1.10.0 이상)가 없음'); process.exit(0); }
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) pass++; else { fail++; console.log('✗ ' + m); } };
 

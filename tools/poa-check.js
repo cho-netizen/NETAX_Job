@@ -57,7 +57,7 @@ ok(!/## 제출처/.test(md), '위임해지는 제출처 칸 없음(서식에 없
   const S = {
     console: console, JSON: JSON, Math: Math, Date: Date, Object: Object, Array: Array, String: String, Number: Number, RegExp: RegExp,
     Utilities: { formatDate: () => '2026-11-27', newBlob: (content, mime, name) => ({ content, mime, name }) },
-    withLock_: (ms, fn) => fn(), caseProcNow_: () => '2026-11-27 15:00',
+    withLock_: (ms, fn) => fn(), withLockStrict_: (ms, fn) => fn(), caseProcNow_: () => '2026-11-27 15:00',
     akReadCase_: (id) => id === 'C1' ? { id: 'C1', 고객명: '갑순이', 납세자: '갑순이', 고객ID: 'K1', 폴더ID: 'X', 사건명: '갑순이_상속_조사', 업무유형: '조사' } : null,
     caseProcNexAllFiles_: () => [{ id: 'N1', name: '세무조사 사전통지_갑순이.pdf', dir: '받은서류' }, { id: 'N2', name: '결과통지.pdf', dir: '' }],
     tc_docText_: (f) => f.id === 'N1' ? noticeText : '',

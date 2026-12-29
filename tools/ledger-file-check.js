@@ -15,7 +15,7 @@ function mkCtx() {
     DriveApp: { getFileById: id => { if (!files[id]) throw new Error('없음'); return files[id]; } },
     Utilities: { sleep() {} },
     getChiefManagerFolder_: () => ({}), getOrCreateSubfolder_: () => folder,
-    withLock_: (ms, fn) => fn(), caseProcNow_: () => '2026-12-23 12:00',
+    withLock_: (ms, fn) => fn(), withLockStrict_: (ms, fn) => fn(), caseProcNow_: () => '2026-12-23 12:00',
   };
   vm.createContext(ctx);
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'gs-backend/CaseLedger.js'), 'utf8'), ctx);

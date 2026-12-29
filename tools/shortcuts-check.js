@@ -4,7 +4,7 @@ const files = {}, arc = [];
 const mkFile = n => ({ getBlob: () => ({ getDataAsString: () => files[n] }), setContent: t => { files[n] = t; } });
 const folder = { getFilesByName: n => { let d = n in files; return { hasNext: () => d, next: () => { d = false; return mkFile(n); } }; }, createFile: (n, t) => { files[n] = t; return mkFile(n); } };
 let day = '2026-12-24';
-const ctx = { console, ai_convFolder_: () => folder, my_getOrCreateSubfolder_: () => ({ createFile: n => arc.push(n) }), withLock_: (ms, fn) => fn(), Utilities: { formatDate: (d, z, f) => f.length > 12 ? day + 'T10:00:00.000' : day } };
+const ctx = { console, ai_convFolder_: () => folder, my_getOrCreateSubfolder_: () => ({ createFile: n => arc.push(n) }), withLock_: (ms, fn) => fn(), withLockStrict_: (ms, fn) => fn(), Utilities: { formatDate: (d, z, f) => f.length > 12 ? day + 'T10:00:00.000' : day } };
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(path.join(__dirname, '../gs-backend/Shortcuts.js'), 'utf8'), ctx);
 let ok = 0, bad = 0; const t = (n, c) => { c ? ok++ : (bad++, console.log('✗ ' + n)); };

@@ -30,7 +30,7 @@ function env() {
     getChiefManagerFolder_: () => ({}),
     ai_convFolder_: () => ({ getFilesByName: n => ({ hasNext: () => n in files, next: () => fileObj(n) }), createFile: (n, t) => { files[n] = t; upd[n] = new Date(now); } }),
     commRoutineLog_: () => ({ last: { date: '2026-11-30' } }),
-    withLock_: (ms, fn) => fn(), tg_ready_: () => true, tg_filter_: t => t,
+    withLock_: (ms, fn) => fn(), withLockStrict_: (ms, fn) => fn(), tg_ready_: () => true, tg_filter_: t => t,
     followupChange_: (b, k) => { fu.push({ b, k }); return { ok: true }; },
     tg_send_: (t, o) => { tg.push({ t, o }); return { ok: true }; }, tg_api_: (m, b) => { api.push({ m, b }); return { ok: true }; },
     UW_RT_PREFIX_: 'UW_RT_'

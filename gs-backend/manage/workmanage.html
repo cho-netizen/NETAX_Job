@@ -709,7 +709,6 @@
 
   function renderWorkCaseDetail(c){
     var prog = workProgress(c);
-    var isManual = WORK_MANUAL_DEADLINE_TYPES_.indexOf(c.업무유형) !== -1;
     var isCompleted = c.상태 === '완료';
     // [2026.09.18] 법정일 직접수정 칸이 이제 모든 유형에서 항상 보인다 — 저장할 때 이 값을
     // 항상 그대로 보내버리면, 자동계산 유형에서 기준일만 바꾸고 이 칸은 안 건드린 "평소 저장"

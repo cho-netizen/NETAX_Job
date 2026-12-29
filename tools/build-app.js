@@ -84,7 +84,7 @@ fs.mkdirSync(OUT_DIR, { recursive: true });
 // [2026-12-25] 거래장이 화면에서 바로 셈하는 코드 — 금융 서버(gs-fin)와 같은 파일을 그대로 묶는다. 거래장을 처음 열 때만 받아 온다.
 const finEng = '// 자동 생성 — 고치지 말 것. 원본: gs-fin/*.js (tools/build-app.js, 목록 tools/fin-engine-files.js)\n(function () {\n' +
   require('./fin-engine-files.js').map((f) => fs.readFileSync(path.join(ROOT, 'gs-fin', f), 'utf8').replace(/\r\n/g, '\n')).join('\n') +
-  '\nwindow.NX_FIN_ENGINE = { finFixRun_: finFixRun_, finFixDiff_: finFixDiff_, finFixSay_: finFixSay_, finFixBad_: finFixBad_, finFixWon_: finFixWon_, finRvNorm_: finRvNorm_, FIN_RV_LANES_: FIN_RV_LANES_, FIN_RV_NATURES_: FIN_RV_NATURES_ };\n})();\n';
+  '\nwindow.NX_FIN_ENGINE = { finFixRun_: finFixRun_, finFixDiff_: finFixDiff_, finFixSay_: finFixSay_, finFixBad_: finFixBad_, finFixWon_: finFixWon_, finRvNorm_: finRvNorm_, FIN_RV_LANES_: FIN_RV_LANES_, FIN_RV_NATURES_: FIN_RV_NATURES_, finWordBad_: finWordBad_, finWordSay_: finWordSay_, finFixFlow_: finFixFlow_, finFixSheet_: finFixSheet_, finFixFromSheet_: finFixFromSheet_, finFlows_: finFlows_, finOldAnswers_: finOldAnswers_ };\n})();\n';
 fs.writeFileSync(path.join(OUT_DIR, 'fin-engine.js'), finEng);
 html = html.replace('@@FIN_ENGINE_V@@', require('crypto').createHash('sha1').update(finEng).digest('hex').slice(0, 10));
 fs.writeFileSync(path.join(OUT_DIR, 'index.html'), html);

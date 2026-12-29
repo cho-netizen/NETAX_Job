@@ -82,6 +82,7 @@ function brfNight_(today, yest) {
   // [2026-12-03 셀프개선 장부] 밤사이 새로 생긴 급함 1이 있는 날만 한 줄
   try { var si = typeof si_briefLine_ === 'function' ? si_briefLine_() : ''; if (si) extra.push(si); } catch (e) {}
   try { var sv = typeof sv_briefLine_ === 'function' ? sv_briefLine_() : ''; if (sv) extra.push(sv); } catch (e) {} // [셀프혁신] 성적표 한 줄
+  try { var orL = typeof or_briefLine_ === 'function' ? or_briefLine_() : ''; if (orL) extra.push(orL); } catch (e) {} // [2026-12-25 업무지시] 기한 지남·막힘·사흘 안 보신 것만
   try { var fm = typeof fm_briefLine_ === 'function' ? fm_briefLine_() : ''; if (fm) extra.push(fm); } catch (e) {} // [2026-12-24 빠른 자리] 목록 사본이 멈추거나 어긋난 날만
   try { var ts = typeof ts_briefLine_ === 'function' ? ts_briefLine_() : ''; if (ts) extra.push(ts); } catch (e) {} // [2026-12-24 1분 예약 줄이기] 바로 못 알아챈 서류가 있던 날만
   try { var ng = typeof nxGate_briefLine_ === 'function' ? nxGate_briefLine_() : ''; if (ng) extra.push('· ' + ng); } catch (e) {} // [2026-12-08 넥스 답 검문] 어제 답의 30% 넘게 걸린 날만 한 줄
@@ -198,7 +199,7 @@ function brfPart_(name, fn) {
 var BRF_PREV_PROP_ = 'BRF_PREV', BRF_MAX_LINES_ = 15;
 // 휴대폰에서 뜻이 없는 글자 빼기 — 요청·장부 번호, 표시 수, 화면 길, 앞머리 그림
 function brfClean_(l) {
-  return String(l || '').replace(/^[\s·\-]+/, '').replace(/^[⚠△⛔📊🌱🛠💬\uFE0F\s]+/, '')
+  return String(l || '').replace(/^[\s·\-]+/, '').replace(/^[⚠△⛔📊🌱🛠💬\uFE0F\s]+/u, '')
     .replace(/\s*\(\s*설정\s*›[^()]*\)/g, '').replace(/\[확인 필요\]\s*\d*(?:곳|건)?/g, '').replace(/\b[RS]-?\d{4,}\b/g, '').replace(/(^|\s)#\d+\b/g, '$1')
     .replace(/\(\s*[·,\s]*\)/g, '').replace(/[ \t]{2,}/g, ' ').replace(/\s*[·—:]\s*$/, '').trim();
 }
@@ -308,7 +309,7 @@ function brfSendMorning_() {
     if (tr.ok) return { sent: 'telegram', allQuiet: b.allQuiet };
   }
   if (!smsReady) { // 봇도 문자도 안 됨 — 꺼낸 묶음을 되돌려 놓아 다음 아침에 다시
-    try { withLock_(5000, function () { var q = []; try { q = JSON.parse(props.getProperty(NOTIFY_DIGEST_PROP_) || '[]'); } catch (e) { q = []; } props.setProperty(NOTIFY_DIGEST_PROP_, JSON.stringify(b.queued.concat(q).slice(-30))); }); } catch (e) {}
+    try { withLockStrict_(5000, function () { var q = []; try { q = JSON.parse(props.getProperty(NOTIFY_DIGEST_PROP_) || '[]'); } catch (e) { q = []; } props.setProperty(NOTIFY_DIGEST_PROP_, JSON.stringify(b.queued.concat(q).slice(-30))); }); } catch (e) {}
     smsFailLog_('아침 브리핑', '봇 보내기가 실패했고 문자 서비스 설정도 없어 아침 브리핑을 못 보냄'); return { sent: '' };
   }
   try { sendSolapiSms_(apiKey, apiSecret, senderPhone, targetPhone, b.sms.slice(0, 1900)); return { sent: 'sms', allQuiet: b.allQuiet }; }

@@ -12,7 +12,7 @@ function sheet(rows) {
 }
 const props = { BK_SHEET_ID: 'x' };
 const ctx = { PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] || null, setProperty: (k, v) => { props[k] = v; } }) },
-  Utilities: { formatDate: () => '2026-12-04' }, withLock_: (ms, fn) => fn(), console };
+  Utilities: { formatDate: () => '2026-12-04' }, withLock_: (ms, fn) => fn(), withLockStrict_: (ms, fn) => fn(), console };
 vm.createContext(ctx);
 ['Bookkeep.js', 'BookkeepCal.js', 'BookkeepWehago.js'].forEach(f => vm.runInContext(fs.readFileSync(path.join(__dirname, '../gs-backend', f), 'utf8'), ctx));
 const R = (o, Y) => ctx.bkcal_rules_(o, Y).items.map(i => i.tax);

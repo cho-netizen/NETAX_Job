@@ -5,14 +5,13 @@
 //  ㉠ 저절로 나눈 것은 확인(ok) 전까지 사건처리가 원본을 읽는다(caseProcScanPairs_ → slNeeds_) ㉡ 처음엔 모두 확인받음
 //  새 조각이 모두 올라간 뒤에만 옛 조각을 휴지통으로 — 도중에 끊기면 옛 조각이 남는다. 쪽 구성이 같은 조각은 건드리지 않는다. 원본은 늘 남는다
 // =========================================================
-function slKey_(pages) { return [].concat(pages || []).map(Number).join(','); }
 // 저절로 나눈 묶음인가(예전 기록엔 표시가 없어 「저절로 정리」 기록으로 안다)
 function slAuto_(sv, orig) { const r = (sv.bundleSplits || {})[orig]; if (!r) return false; if (r.auto !== undefined) return !!r.auto; return (sv.autoTidy || []).some(function (x) { return x && x.kind === 'split' && x.orig === orig && !x.undone; }); }
 function slNeeds_(sv, orig) { const r = (sv.bundleSplits || {})[orig]; return !!(r && !r.ok && slAuto_(sv, orig)); }
 // 쪽 덮임 검사 — 1..n이 정확히 한 번씩(나눈 서류 또는 떼지 않음). 순수 함수, 문제면 글
 function slCheck_(n, parts, skip) {
-  const seen = {}, bad = []; let total = 0;
-  parts.concat(skip || []).forEach(function (p) { const ps = [].concat(p.pages || []).map(Number); if (!ps.length) bad.push('쪽이 없는 서류'); ps.forEach(function (k) { total++; if (!(k >= 1 && k <= n) || k % 1) bad.push(k + '쪽은 원본에 없음'); else if (seen[k]) bad.push(k + '쪽이 두 번'); seen[k] = 1; }); });
+  const seen = {}, bad = [];
+  parts.concat(skip || []).forEach(function (p) { const ps = [].concat(p.pages || []).map(Number); if (!ps.length) bad.push('쪽이 없는 서류'); ps.forEach(function (k) { if (!(k >= 1 && k <= n) || k % 1) bad.push(k + '쪽은 원본에 없음'); else if (seen[k]) bad.push(k + '쪽이 두 번'); seen[k] = 1; }); });
   for (let k = 1; k <= n; k++) if (!seen[k]) bad.push(k + '쪽이 빠짐');
   return bad.length ? bad.slice(0, 5).join(' · ') : '';
 }

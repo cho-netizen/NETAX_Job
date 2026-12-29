@@ -49,7 +49,7 @@ function nxJob_snap_(job, extra) {
 var NXJOB_TOOL_LABEL_ = {
   case_ledger: '장부 적기', job_lookup: '자료 보기', case_status: '사건 보기', case_files: '서류 목록 보기', file_read: '서류 읽기', doc_view: '서류 보기', doc_facts: '서류 사실 보기', doc_find: '서류 찾기',
   law_lookup: '법령 찾기', lookup_statute_article: '법령 찾기', search_tax_precedent: '판례 찾기', lookup_nts_ruling: '예규 원문 보기', find_tax_cases: '예규·판례 찾기', gemini_ask: '제미나이에게 묻기', law_decisions: '판단 기록 보기', judge_tax_relief: '비과세·감면 판정',
-  calc_scenario: '경우별 세액 계산', browse_tax_calculators: '계산기 찾기', calc_fill: '계산 칸 채우기', followup_note: '후속 할 일 적기', lookup_adjusted_area: '조정대상지역 조회',
+  calc_scenario: '경우별 세액 계산', browse_tax_calculators: '계산기 찾기', calc_fill: '계산 칸 채우기', followup_note: '후속 할 일 적기', work_order: '업무지시', lookup_adjusted_area: '조정대상지역 조회',
   search_tax_items: '절세 자료 찾기', read_tax_item: '절세 자료 읽기', list_business_managers: '업무 지침 찾기', load_business_manager: '업무 지침 읽기', job_propose_action: '확인 카드 만들기',
   case_proc: '사건 처리', save_report: '보고서 저장', read_drive_file: '파일 읽기', bank_merge: '금융거래 보기', poa_form: '위임장', office_form: '서식 채우기', screen_action: '화면 일', wehago: '위하고 보기'
 };
@@ -82,13 +82,13 @@ function nxJob_save_(job) {
 }
 function nxJob_openList_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty(NXJOB_OPEN_PROP_) || '[]'); } catch (e) { return []; } }
 function nxJob_openSet_(id, on) {
-  withLock_(8000, function () {
+  try { withLockStrict_(15000, function () {
     const p = PropertiesService.getScriptProperties();
     let a = []; try { a = JSON.parse(p.getProperty(NXJOB_OPEN_PROP_) || '[]'); } catch (e) { a = []; }
     a = a.filter(function (x) { return x !== id; });
     if (on) a.push(id);
     p.setProperty(NXJOB_OPEN_PROP_, JSON.stringify(a.slice(-40)));
-  });
+  }); } catch (e) {} // 여기서 멈추면 답 전달까지 막힌다 — 실패 기록은 withLockStrict_가 남긴다
 }
 
 // 맡기기 — 같은 번호로 다시 오면(통신이 끊겨 화면이 다시 보냄) 새로 만들지 않고 이어 돌린다
@@ -194,7 +194,7 @@ function nxJob_applyRes_(job, res) {
   job.round++;
   job.reply = res.reply || '이번 요청에 답변을 받지 못했습니다. 다시 한 번 보내주세요.';
   if (job.kind === 'follow' && typeof nfTakeAlert_ === 'function') { try { nfTakeAlert_(job); } catch (eA) {} } // [2026-12-23] 「알림:」 한 줄을 답 검문이 줄이기 전에 떼어 둔다(텔레그램에는 이 줄만)
-  if (res.reply && typeof nxGateApply_ === 'function') nxGateApply_(job); // [2026-12-08 넥스 답 검문 다] 세무사님께 나가기 전에 GAS가 재고 거른다 — 원래 답은 job.gate.raw에 남는다
+  if (res.reply && job.kind !== 'order' && typeof nxGateApply_ === 'function') nxGateApply_(job); // [2026-12-08 넥스 답 검문 다] 세무사님께 나가기 전에 GAS가 재고 거른다 — 원래 답은 job.gate.raw에 남는다
   job.status = 'done';
   return 'done';
 }
@@ -348,6 +348,7 @@ function nxJob_dropSeenDocs_(job) {
 function nxJob_end_(job) {
   job.lease = null;
   if (job.status !== 'run') { job.endedMs = Date.now(); nxJob_logPaid_(job); }
+  if (job.status !== 'run' && job.kind === 'order' && typeof or_jobDone_ === 'function') { try { or_jobDone_(job); } catch (eOr) { console.error('업무지시 마무리 실패: ' + eOr.message); } } // [2026-12-25 업무지시] 맡은 팀 일이 끝나면 장부로
   if (job.status !== 'run' && typeof tg_jobDone_ === 'function') { try { tg_jobDone_(job); } catch (eTg) { console.error('텔레그램 답 보내기 실패: ' + eTg.message); } } // [2026-11-29] 봇이 맡긴 일이면 봇으로 답(job.tgSent로 한 번만)
   try { nxJob_save_(job); } catch (e2) { console.error('넥스 일감 저장 실패: ' + e2.message); }
 }
@@ -466,7 +467,7 @@ function nxJob_tick_(budgetMs) {
     if (!job.appended && job.endedMs && Date.now() - job.endedMs > NXJOB_APPEND_AFTER_MS_) {
       try {
         nxJob_appendToConv_(job); // 대화 저장이 안에서 잠근다(잠금을 겹쳐 쥐지 않음)
-        withLock_(10000, function () { const j2 = nxJob_load_(id); if (j2) { j2.appended = true; nxJob_save_(j2); } });
+        try { withLockStrict_(10000, function () { const j2 = nxJob_load_(id); if (j2) { j2.appended = true; nxJob_save_(j2); } }); } catch (eL) {} // 대화에는 이미 넣었다 — 표시만 못 남긴 것(기록은 withLockStrict_)
         if (typeof tg_jobUnseen_ === 'function') { try { tg_jobUnseen_(job); } catch (eTg) {} } // [2026-11-29] 화면이 못 받아 간 넥스 일 — 봇으로 「끝났습니다」(봇이 맡긴 일은 이미 답함)
         nxJob_openSet_(id, false);
       } catch (e) { console.error('넥스 일감 대화 넣기 실패: ' + e.message); }

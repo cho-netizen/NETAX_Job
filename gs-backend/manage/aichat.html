@@ -155,6 +155,7 @@
         <button type="button" class="nxai-btn" id="nxAiPvAttach" title="이 파일을 채팅에 첨부">첨부</button>
         <button type="button" class="nxai-btn" id="nxAiPvEum" title="이 파일을 고객 이음챗으로 보내기">이음챗</button>
         <a class="nxai-btn" id="nxAiPvOpen" href="#" target="_blank" rel="noopener" title="새 창에서 열기">↗ 새 창</a>
+        <button type="button" class="nxai-btn" id="nxAiPvClose" hidden title="미리보기를 닫습니다 — 닫아 두면 넥스가 이 문서를 고칠 때 바로 저장합니다">닫기</button>
       </div>
       <div class="nxai-pv-proposal" id="nxAiPvProposal" hidden>
         <span>📝 AI 수정안이 아래에 표시돼 있습니다 — <b>아직 저장되지 않았습니다.</b></span>
@@ -1555,9 +1556,28 @@
     if (!nxAiPreviewFile) return;
     var cur = (nxAiConv && nxAiConv.caseId) || '';
     if (String(nxAiPreviewFile.caseId || '') === String(cur)) return;
+    try { nxAiPvClear_('사건이 바뀌어 미리보기를 닫았습니다.'); } catch (e) {}
+  }
+  // [2026-12-25] 미리보기 비우기 — 파일이 없으면 다음 말에 「열린 문서」로 가지 않아, 넥스가 그 문서를 수정안 없이 바로 저장할 수 있다(Code.js openFile)
+  function nxAiPvClear_(msg){
     nxAiPreviewFile = null; nxAiPreviewText = null;
-    try { nxAiPvHideProposal_(); } catch (e) {}
-    try { var pc = nxAiEl_('nxAiPvContent'); if (pc) pc.innerHTML = '<div class="nxai-muted">사건이 바뀌어 미리보기를 닫았습니다.</div>'; } catch (e) {}
+    nxAiPvHideProposal_();
+    nxAiEl_('nxAiPvContent').innerHTML = '<div class="nxai-muted">' + nxAiEsc_(msg) + '</div>';
+    nxAiEl_('nxAiPvName').textContent = '—';
+    nxAiEl_('nxAiPvEditBar').hidden = true;
+    ['nxAiPvAiSees', 'nxAiPvEdit', 'nxAiPvManage', 'nxAiPvOpenRw'].forEach(function(id){ nxAiEl_(id).hidden = true; });
+    nxAiPvFileBtns_(false);
+  }
+  function nxAiPvFileBtns_(on){ ['nxAiPvAttach', 'nxAiPvEum', 'nxAiPvOpen', 'nxAiPvClose'].forEach(function(id){ nxAiEl_(id).hidden = !on; }); }
+  // [2026-12-25] 세무사님 「미리보기가 닫기기능이 없어서 … 바로 수정하지 못하고」 → 닫기. 저장하지 않은 고침·수정안이 있으면 먼저 여쭌다.
+  function nxAiPvClose_(){
+    var f = nxAiPreviewFile, ta = nxAiEl_('nxAiPvText');
+    var dirty = !!(f && ta && nxAiPreviewText !== null && ta.value !== nxAiPreviewText);
+    return (dirty ? nxAiConfirm_('저장하지 않은 고침이 있습니다. 버리고 닫을까요?') : Promise.resolve(true)).then(function(ok){
+      if (!ok || nxAiPreviewFile !== f) return;
+      nxAiPvClear_('열린 파일이 없습니다 — 「사건 자료」에서 파일을 누르면 여기 보입니다.');
+      nxAiPvShowTab_('files'); // 사건 없는 대화면 nxAiPvCaseGate_가 칸째 접는다
+    });
   }
   // [2026.11.29 저절로 정리 넷째 판] 세무사님 「서류탭을 내가 들어갈 일이 있나?」 / 「나는 채팅창이 뜨고 오른쪽에 창을 두고 보고 작업하는 것이 대부분이다」 → 「권장대로 하고 커푸배하라」
   //  (총괄관리자/_기록/서류_저절로_이름나누기_계획서_20261128.html 넷째 판 4·5절)
@@ -2143,6 +2163,7 @@
     nxAiPvShowTab_('view');
     nxAiEl_('nxAiPvName').textContent = f.name;
     nxAiEl_('nxAiPvOpen').href = nxAiPreviewFile.url;
+    nxAiPvFileBtns_(true);
     nxAiEl_('nxAiPvEditBar').hidden = true;
     var content = nxAiEl_('nxAiPvContent');
     var kind = nxAiFileKind_(f);
@@ -2159,7 +2180,7 @@
     if (kind === 'text'){
       content.innerHTML = '<div class="nxai-muted">불러오는 중…</div>';
       return callGas('readFile', { fileId: f.id }).then(function(res){
-        if (nxAiPreviewFile.id !== f.id) return; // 그 사이 다른 파일을 열었으면 무시
+        if (!nxAiPreviewFile || nxAiPreviewFile.id !== f.id) return; // 그 사이 닫았거나 다른 파일을 열었으면 무시
         if (!res || res.error){ content.innerHTML = '<div class="nxai-muted">' + nxAiEsc_(res && res.error || '읽지 못했습니다.') + '</div>'; return; }
         nxAiPreviewText = res.content || '';
         nxAiPvTextMode_(false); // 처음엔 보기 전용(증빙관리 파일보기와 같게) — 고치려면 ✏ 편집
@@ -2168,7 +2189,7 @@
     if (kind === 'image'){
       content.innerHTML = '<div class="nxai-muted">불러오는 중…</div>';
       return nxAiReadBin_(f.id).then(function(res){
-        if (nxAiPreviewFile.id !== f.id) return;
+        if (!nxAiPreviewFile || nxAiPreviewFile.id !== f.id) return;
         if (!res || res.error || !res.base64){ content.innerHTML = (typeof nxInTelegram_ === 'function' && nxInTelegram_()) ? nxTgFrameAlt_(nxAiDrivePreviewUrl_(f).replace(/\/preview$/, '/view')) : '<iframe src="' + nxAiDrivePreviewUrl_(f) + '" allow="autoplay"></iframe>'; return; }
         content.innerHTML = '<img alt="" src="data:' + (res.mimeType || f.mimeType) + ';base64,' + res.base64 + '">';
       });
@@ -2250,6 +2271,16 @@
       return true;
     });
   }
+  // [2026-12-25] 세무사님 「수정내용을 반영하여 당초 열때 처럼 편집모드가 아닌 미리보기 모드로 열리도록」 — 저장되면 처음 연 모양(보고서)으로.
+  //  저장하는 사이 더 고치셨으면 편집칸을 그대로 둔다.
+  function nxAiPvSaveView_(){
+    var f = nxAiPreviewFile;
+    return nxAiPvSave_().then(function(ok){
+      var ta = nxAiEl_('nxAiPvText');
+      if (ok && nxAiPreviewFile === f && ta && ta.value === nxAiPreviewText) nxAiPvTextMode_(false);
+      return ok;
+    });
+  }
   function nxAiPvHideProposal_(){
     nxAiPreviewProposalOriginal = null;
     nxAiEl_('nxAiPvProposal').hidden = true;
@@ -2266,10 +2297,12 @@
   // AI 수정안을 미리보기 칸에 띄운다 — 저장은 사람이 [이 수정안으로 저장]을 눌러야만 된다.
   function nxAiShowProposal_(targetFile, content){
     var show = function(){
+      if (!nxAiPreviewFile || (targetFile && nxAiPreviewFile.id !== targetFile.id)) return; // 여는 사이 닫으심 — 답 아래 「📝 수정안 보기」로 다시 볼 수 있다
       var ta = nxAiEl_('nxAiPvText');
       if (!ta && nxAiPreviewText !== null){ nxAiPvTextMode_(true); ta = nxAiEl_('nxAiPvText'); } // [2026.10.20] 보기 전용이면 편집으로 바꿔 수정안을 띄움
       if (!ta){ nxAiToast_('이 파일은 미리보기에서 바로 고칠 수 없는 형식입니다.'); return; }
       nxAiKeepLocks_(targetFile && targetFile.id, ta.value, content).then(function(kept){
+        if (!ta.isConnected) return; // 그 사이 닫으심
         nxAiPreviewProposalOriginal = ta.value;
         ta.value = kept;
         nxAiEl_('nxAiPvProposal').hidden = false;
@@ -3095,9 +3128,10 @@
       Promise.resolve(aOpen).then(function(){
         var ta = nxAiEl_('nxAiPvText');
         if (!ta && nxAiPreviewText !== null){ nxAiPvTextMode_(true); ta = nxAiEl_('nxAiPvText'); }
+        if (!nxAiPreviewFile){ aNote.textContent = '⚠️ 미리보기를 닫으셔서 저장하지 않았습니다 — 다시 말씀하시면 바로 고칩니다.'; return false; }
         if (!ta){ aNote.textContent = '⚠️ 이 파일은 미리보기에서 바로 고칠 수 없는 형식이라 저장하지 못했습니다.'; return false; }
         aPrev = (nxAiPreviewText !== null) ? nxAiPreviewText : ta.value;
-        return nxAiKeepLocks_(editTargetFile.id, aPrev, editAction.content || '').then(function(kept){ ta.value = kept; return nxAiPvSave_(); }, function(e){ aNote.textContent = '⚠️ ' + e.message; aPrev = null; return false; });
+        return nxAiKeepLocks_(editTargetFile.id, aPrev, editAction.content || '').then(function(kept){ ta.value = kept; return nxAiPvSaveView_(); }, function(e){ aNote.textContent = '⚠️ ' + e.message; aPrev = null; return false; });
       }).then(function(ok){
         if (ok === true){ aNote.textContent = '✅ 「' + (editTargetFile.name || '문서') + '」에 바로 저장했습니다 — 직전 내용으로 돌리려면 아래 「↩ 되돌리기」.'; }
         else if (ok === false && aNote.textContent.indexOf('⚠️') !== 0){ aNote.textContent = '⚠️ 저장하지 못했습니다 — 미리보기 칸의 [저장]을 눌러 주세요.'; }
@@ -3105,7 +3139,7 @@
       addLink('↩ 되돌리기', function(){
         if (aPrev === null){ nxAiToast_('되돌릴 직전 내용이 없습니다.'); return; }
         var go = (nxAiPreviewFile && nxAiPreviewFile.id === editTargetFile.id) ? Promise.resolve() : nxAiOpenPreview_(editTargetFile);
-        Promise.resolve(go).then(function(){ var ta = nxAiEl_('nxAiPvText'); if (!ta){ nxAiPvTextMode_(true); ta = nxAiEl_('nxAiPvText'); } if (!ta) return false; ta.value = aPrev; return nxAiPvSave_(); })
+        Promise.resolve(go).then(function(){ var ta = nxAiEl_('nxAiPvText'); if (!ta){ nxAiPvTextMode_(true); ta = nxAiEl_('nxAiPvText'); } if (!ta) return false; ta.value = aPrev; return nxAiPvSaveView_(); })
           .then(function(ok){ if (ok === true){ aPrev = null; aNote.textContent = '↩ 직전 내용으로 되돌려 저장했습니다.'; } });
       });
     } else if (editAction){
@@ -4309,12 +4343,6 @@
     return all.sort(function(a, b){ return b.length - a.length; }); // 「명령어」가 「명령」보다 먼저
   }
   function nxAiCmdById_(id){ return nxAiCmdTable_().filter(function(c){ return c.id === id; })[0] || null; }
-  function nxAiCmdFind_(word){
-    var w = nxAiCmdNorm_(word).replace(/^\//, '');
-    if (!w) return null;
-    var on = nxAiCmdOn_();
-    return on.filter(function(c){ return nxAiCmdNorm_(c.name) === w; })[0] || on.filter(function(c){ return (c.alias || []).some(function(a){ return nxAiCmdNorm_(a) === w; }); })[0] || null;
-  }
   // 「/수금 홍길동」·「명령 수금 홍길동」 → { cmd, args, via, word } · 명령이 아니면 null · 약속어·/는 있는데 없는 이름이면 { cmd:null, word }
   function nxAiCmdParse_(text){
     var t = String(text || '').trim();
@@ -5154,7 +5182,7 @@
     //  저장만 GAS가 뒤에서(applyRead). 토큰은 GAS 'readerToken'으로 한 번 받아 50분 기억. 실패(통신·401/403·blocked·partial·글자 기억 없는 서류·12초 초과·직결 꺼짐)면 그 자리에서 'all' 길로 복귀하고 "GAS로 처리(이유)" 한 줄
     st.gasRunDirect_ = function(){
       var give = function(why){ return { fallback: true, why: why }; };
-      var lineTo = function(key, txt, cls){ var d = document.createElement('div'); d.className = 'nxai-cp-line' + (cls ? ' ' + cls : ''); d.textContent = txt; st.steps[key].querySelector('.nxai-cp-lines').appendChild(d); };
+      var lineTo = function(key, txt, cls){ nxAiCpLineTo_(st, key, txt, cls); };
       var tDirect = Date.now();
       return nxAiCpReaderToken_(st.caseId).then(function(tk){
         if (!tk || tk.direct === false) return give('직결 꺼짐');
@@ -5238,7 +5266,7 @@
     //  ② 글자 읽기가 덜 끝나면(more) 사진 보정·묶음 나누기 뒤 같은 'all'을 다시, 시간이 모자라면(partial·next) 같은 입구를 다시 불러 이어 간다. 서버가 'all'을 모르면 { fallback: true }
     st.gasRunAll_ = function(){
       var rounds = 0;
-      var lineTo = function(key, txt, cls){ var d = document.createElement('div'); d.className = 'nxai-cp-line' + (cls ? ' ' + cls : ''); d.textContent = txt; st.steps[key].querySelector('.nxai-cp-lines').appendChild(d); };
+      var lineTo = function(key, txt, cls){ nxAiCpLineTo_(st, key, txt, cls); };
       var call = function(extra){
         (st.tool === 'fill' ? ['basic', 'overview'] : ['basic', 'evidence']).forEach(function(k){ st.setStep(k, '🔄', rounds ? '이어서 하는 중…' : (st.tool === 'fill' ? '장부 값을 세액계산기 칸으로 옮기는 중…' : '서류를 읽어 장부에 적는 중…')); });
         return st.run(st.tool, Object.assign({ budgetMs: 200000 }, nxAiCaseProcScreenDate_(st.caseId) || {}, extra || {}));
@@ -5401,28 +5429,10 @@
   }
   function nxAiCpPausedRefresh_(st, keys){
     st.prKeys = (st.prKeys || []).concat(keys || []).filter(function(k, i, a){ return a.indexOf(k) === i; });
-    clearTimeout(st.prTimer);
     if (st.gasSayEl) st.gasSayEl.textContent = nxAiCpGasSayText_(st);
     nxAiCaseProcFoot_(st);
     // [2026.10.23 특단 T3] 시계를 돌리지 않는다 — 답 뒤 ③은 ▶(flushRefresh)·마지막 답에서 nxAiCpFlushAnswers_가 한 번에. 아래 run은 flushRefresh(▶)에서만 쓰인다
     st.flushRefresh = function(){ return nxAiCpFlushAnswers_(st); };
-    return;
-    // [2026.10.22 묶음 ㄱ3] 세무사님이 다른 질문에 답을 적는 중(입력칸에 커서)이면 칸 다시 맞추기를 미룬다 — 다시 그리면서 적던 값이 날아가던 문제(가상양도7 표 14·15)
-    var answering = function(){ try { var ae = document.activeElement; return !!(ae && st.bubble.contains(ae) && /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName) && ae.closest('.nxai-cp-ask')); } catch (e) { return false; } };
-    var run = function(force){
-      // [2026.10.23 속도 ㅅ3차] 도는 중에 다시 부르면 — 그 사이 새 답이 있을 때(prKeys가 남아 있음)만 끝난 뒤 한 번 더. ▶(flushRefresh)가 새 답 없이 부르면 지금 도는 결과를 그대로 쓴다(예전엔 ▶마다 ③이 한 번 더 돌아 2분 추가 — 가상양도11)
-      if (st.prBusy){ if ((st.prKeys || []).length) st.prAgain = true; return st.prBusy; }
-      if (!force && answering()){ clearTimeout(st.prTimer); st.prTimer = setTimeout(run, 8000); return Promise.resolve(); }
-      var k = st.prKeys; st.prKeys = [];
-      if (!k.length) return Promise.resolve();
-      st.lightOverview = true; // [2026.10.23 속도 ㅅ8차] 답 뒤 다시 맞추기는 ③ 가벼운 길 — 사건파악 확인·메모 후보·장부는 처음 ③에서 이미 했으니 건너뛰고 칸 조립·질문만 다시(약 30초 덜)
-      st.prBusy = nxAiCaseProcRefresh_(st, k, true).catch(function(){}).then(function(){ st.lightOverview = false; st.prBusy = null; if (st.prAgain){ st.prAgain = false; return run(true); } });
-      return st.prBusy;
-    };
-    st.flushRefresh = function(force){ clearTimeout(st.prTimer); return run(force !== false).then(function(){ return st.prBusy || null; }); };
-    // [2026.10.22 속도 — 답 모아 한 번만] 마지막 답 뒤 20초 동안 다른 답이 없을 때 한 번(답할 때마다 시계를 다시 잰다). 이미 도는 중이면 새로 시작하지 않고 그 결과를 쓰되,
-    //  그 사이 답이 더 있었으면 끝난 뒤 한 번만 더(prAgain). ▶를 누르면 기다리지 않고 바로(flushRefresh). 예전 12초는 답 하나마다 거의 매번 맞추기를 띄워 줄을 세웠다(가상양도10 표 82: ▶ 뒤 5분 45초)
-    st.prTimer = setTimeout(run, 60000); // [2026.10.23 ㅅ16차 — 점검표 180·181·186] 20초 → 60초: 질문 5개를 차례로 답하면 답 사이가 20초를 넘겨 ③(40~80초)이 답마다 돌았다(상속8 19분·증여9 30분). ▶를 누르면 기다리지 않고 바로 맞춘다(flushRefresh)
   }
   // 사건 화면 — "GAS가 한 일" 한 줄(남은 질문을 계산기 항목별로). 답하실 때마다 다시 맞춘다
   function nxAiCpGasSayText_(st){
@@ -5448,7 +5458,7 @@
   function nxAiCpToolRow_(st){
     var row = document.createElement('div'); row.className = 'nxai-cp-toolrow'; row.style.cssText = 'display:flex; flex-wrap:wrap; gap:6px; margin:6px 0;';
     var waitApplies = function(){ var ps = (st.applyPending || []).slice(); return ps.length ? Promise.all(ps.map(function(p){ return p.then(null, function(){}); })).then(function(){ return (st.applyPending || []).length ? waitApplies() : null; }) : Promise.resolve(); };
-    var pending = function(){ return (st.prKeys || []).length || st.prBusy || (st.ansQ || []).length || st.ansBusy; };
+    var pending = function(){ return (st.prKeys || []).length || (st.ansQ || []).length || st.ansBusy; };
     var add = function(label, title, fn){ var b = document.createElement('button'); b.type = 'button'; b.className = 'nxai-btn'; b.textContent = label; b.title = title; b.addEventListener('click', function(){ if (b.disabled) return; if (st.running){ nxAiToast_('지금 도구가 도는 중입니다 — 끝난 뒤에 눌러 주세요.'); return; } b.disabled = true; st.running = true; Promise.resolve().then(fn).then(function(){ st.running = false; b.disabled = false; nxAiCaseProcFoot_(st); }, function(err){ st.running = false; b.disabled = false; nxAiToast_(nxErrText_(err)); /* [2026.11.12 전수조사 결함 3] 예전 오타 StringnxErrText_ — 도구 실패 알림이 안 떴음 */ }); }); row.appendChild(b); };
     // [2026.10.31 처리개요 도구 정리] 화면에서 띄운 상자는 그 화면 도구만 — 증빙확보엔 서류 읽기, 세액계산엔 칸 채우기·계산·서식·검토서. 반영 현황표는 📒 장부 화면에
     var homeSkip = !(st.screen && st.home) ? {} : st.home === 'docs' ? { '칸 채우기': 1, '세액계산': 1, '서식 대조': 1, '반영 현황표': 1, '종합검토서 쓰기': 1 } : { '서류 읽기': 1, '반영 현황표': 1 };
@@ -5648,7 +5658,7 @@
   //  이제 서류는 한 번 읽은 결과로만 칸을 채우고, 못 채운 칸은 넥스(판단)·세무사님(질문)에게 간다. round는 옛 부르는 곳과 맞추려고 받기만 한다.
   function nxAiCaseProcLoop_(st, round){
     var note = function(t){ st.loopNotes = (st.loopNotes || []).concat([t]); var d = document.createElement('div'); d.className = 'nxai-cp-line'; d.textContent = t; st.steps.overview.querySelector('.nxai-cp-lines').appendChild(d); };
-    return st.doStep('overview', st.lightOverview ? { light: true } : undefined).then(function(res){ // [2026.10.23 속도 ㅅ8차] 답 뒤 다시 맞추기는 가벼운 길(서버 caseProcOverview_ light)
+    return st.doStep('overview').then(function(res){ // [2026.10.23 속도 ㅅ8차] 답 뒤 다시 맞추기는 가벼운 길(서버 caseProcOverview_ light)
       if (!res) return;
       var lp = res.loop || {}, miss = res.needs ? res.needs.missing.length : null;
       if (lp.again) note('ℹ ' + lp.again + ' — 서류를 다시 읽지 않고 이 결과로 진행합니다');
@@ -6615,15 +6625,15 @@
       var picks = {};
       var box = document.createElement('div'); box.style.cssText = 'max-height:220px;overflow:auto;border:1px solid var(--line,#ddd);border-radius:6px;padding:4px 6px;margin:4px 0;';
       var sugg = (ask.suggest || []).map(function(f){ return f.name; });
-      var list = sugg.concat(st.files.map(function(f){ return f.name; }).filter(function(n){ return sugg.indexOf(n) === -1; }));
-      list.forEach(function(n){
+      var nameList = sugg.concat(st.files.map(function(f){ return f.name; }).filter(function(n){ return sugg.indexOf(n) === -1; }));
+      nameList.forEach(function(n){
         var lab = document.createElement('label'); lab.style.cssText = 'display:block;font-size:13px;padding:2px 0;cursor:pointer;';
         var cb = document.createElement('input'); cb.type = 'checkbox'; cb.style.marginRight = '6px';
         if (sugg.indexOf(n) !== -1){ cb.checked = true; picks[n] = true; }
         cb.addEventListener('change', function(){ if (cb.checked) picks[n] = true; else delete picks[n]; });
         lab.appendChild(cb); lab.appendChild(document.createTextNode((sugg.indexOf(n) !== -1 ? '✅ ' : '') + n)); box.appendChild(lab);
       });
-      if (list.length){
+      if (nameList.length){
         p('해당하는 파일을 모두 체크하세요(✅ = 서류 내용으로 찾은 후보).');
         pane.appendChild(box);
         var r4 = rowEl();
@@ -6661,7 +6671,7 @@
         box.textContent = (i + 1) + ') ' + clean + (read ? '  — 읽은 값: ' + read : '');
         pane.appendChild(box);
         var rr = rowEl();
-        var ok = btn('맞음', function(){ answers[i] = { field: field }; rr.innerHTML = ''; rr.appendChild(document.createTextNode('✅ 맞음')); finish(); }, true, rr);
+        btn('맞음', function(){ answers[i] = { field: field }; rr.innerHTML = ''; rr.appendChild(document.createTextNode('✅ 맞음')); finish(); }, true, rr);
         var e = document.createElement('input'); e.type = 'text'; e.placeholder = (field.length > 20 ? field.slice(0, 20) + '…' : field) + '의 맞는 값'; if (read) e.value = read; e.style.cssText = 'flex:1;min-width:120px;'; rr.appendChild(e);
         btn('이 값으로 기록', function(){
           var v = String(e.value || '').trim(); if (!v){ nxAiToast_('맞는 값을 적어 주세요.'); return; }
@@ -6707,8 +6717,13 @@
   // [2026.10.23 코드정리] base64 ↔ 바이트 — 사진 보정(NXAI_SCAN_)·쪽 나누기(NXAI_SPLIT_)·PDF 도구(NXAI_PDFDOC_) 세 묶음에 글자까지 같은 두 함수가 각각 있던 것을 한 벌로
   function b64ToBytes(b64){ var bin = atob(b64), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
   function bytesToB64(u){ var s = '', CH = 0x8000; for (var i = 0; i < u.length; i += CH) s += String.fromCharCode.apply(null, u.subarray(i, i + CH)); return btoa(s); }
+  // 사진 → 밝기 값 / 사진 바이트 → 그림 — 글자 읽기 전 보정·사진 펴기·묶어 PDF가 같이 쓴다
+  function nxImgGray_(d){ var g = new Float32Array(d.width * d.height); for (var i = 0, p = 0; i < d.data.length; i += 4, p++) g[p] = 0.299 * d.data[i] + 0.587 * d.data[i + 1] + 0.114 * d.data[i + 2]; return g; }
+  function nxImgLoad_(bytes, mime){ return new Promise(function(res, rej){ var url = URL.createObjectURL(new Blob([bytes], { type: mime || 'image/jpeg' })); var img = new Image(); img.onload = function(){ URL.revokeObjectURL(url); res(img); }; img.onerror = function(){ URL.revokeObjectURL(url); rej(new Error('사진을 열지 못함')); }; img.src = url; }); }
+  // 사건처리 카드의 한 단계 칸에 글 한 줄 — 직결·서버 길이 같이 쓴다
+  function nxAiCpLineTo_(st, key, txt, cls){ var d = document.createElement('div'); d.className = 'nxai-cp-line' + (cls ? ' ' + cls : ''); d.textContent = txt; st.steps[key].querySelector('.nxai-cp-lines').appendChild(d); }
   var NXAI_SCAN_ = (function(){
-    function gray(d){ var g = new Float32Array(d.width * d.height); for (var i = 0, p = 0; i < d.data.length; i += 4, p++) g[p] = 0.299 * d.data[i] + 0.587 * d.data[i + 1] + 0.114 * d.data[i + 2]; return g; }
+    var gray = nxImgGray_;
     function edge(getVal, len){ var skip = Math.floor(len * 0.03), maxD = 0, best = -1; for (var i = skip + 1; i < len * 0.5; i++){ var df = Math.abs(getVal(i) - getVal(i - 1)); if (df > maxD){ maxD = df; best = i; } } return { idx: best, s: maxD }; }
     function inset(g, w, h){
       function med(getVal, perp, along){ var hits = []; for (var s = 1; s <= 7; s++){ var a = Math.round(s / 8 * (along - 1)); var r = edge(function(p){ return getVal(a, p); }, perp); if (r.s > 15 && r.idx >= 0 && r.idx < perp * 0.35) hits.push(r.idx); } if (hits.length < 3) return null; hits.sort(function(x, y){ return x - y; }); return hits[Math.floor(hits.length / 2)]; }
@@ -6718,7 +6733,7 @@
     function homo(src, dst){ var A = [], B = []; for (var i = 0; i < 4; i++){ var sx = src[i].x, sy = src[i].y, dx = dst[i].x, dy = dst[i].y; A.push([sx, sy, 1, 0, 0, 0, -dx * sx, -dx * sy]); B.push(dx); A.push([0, 0, 0, sx, sy, 1, -dy * sx, -dy * sy]); B.push(dy); } var s = solve(A, B); return [s[0], s[1], s[2], s[3], s[4], s[5], s[6], s[7], 1]; }
     function inv(m){ var a = m[0], b = m[1], c = m[2], d = m[3], e = m[4], f = m[5], g = m[6], h = m[7], i = m[8]; var C00 = e * i - f * h, C01 = -(d * i - f * g), C02 = d * h - e * g, C10 = -(b * i - c * h), C11 = a * i - c * g, C12 = -(a * h - b * g), C20 = b * f - c * e, C21 = -(a * f - c * d), C22 = a * e - b * d; var det = a * C00 + b * C01 + c * C02, k = 1 / (det || 1e-12); return [C00 * k, C10 * k, C20 * k, C01 * k, C11 * k, C21 * k, C02 * k, C12 * k, C22 * k]; }
     function sample(im, sx, sy){ var w = im.width, h = im.height, d = im.data; if (sx < 0 || sy < 0 || sx > w - 1 || sy > h - 1) return [255, 255, 255]; var x0 = Math.floor(sx), y0 = Math.floor(sy), x1 = Math.min(x0 + 1, w - 1), y1 = Math.min(y0 + 1, h - 1), fx = sx - x0, fy = sy - y0; var i00 = (y0 * w + x0) * 4, i10 = (y0 * w + x1) * 4, i01 = (y1 * w + x0) * 4, i11 = (y1 * w + x1) * 4, r = []; for (var k = 0; k < 3; k++){ var t = d[i00 + k] * (1 - fx) + d[i10 + k] * fx, b = d[i01 + k] * (1 - fx) + d[i11 + k] * fx; r.push(t * (1 - fy) + b * fy); } return r; }
-    function loadImg(bytes, mime){ return new Promise(function(res, rej){ var url = URL.createObjectURL(new Blob([bytes], { type: mime || 'image/jpeg' })); var img = new Image(); img.onload = function(){ URL.revokeObjectURL(url); res(img); }; img.onerror = function(){ URL.revokeObjectURL(url); rej(new Error('사진을 열지 못함')); }; img.src = url; }); }
+    var loadImg = nxImgLoad_;
     // 사진 바이트 → 보정한 JPEG 바이트 + 모서리를 찾은 변 수
     async function correctJpg(bytes, mime){
       var img = await loadImg(bytes, mime), iw = img.naturalWidth, ih = img.naturalHeight;
@@ -6836,7 +6851,7 @@
   //  네 각 직각 ±12도·종이 넓이 25% 이상·모서리가 사진 안. 확실한 변이 하나도 없으면(이미 반듯한 스캔·화면 캡처·종이가 사진에 꽉 참·밝은 탁자 위) 그대로 둔다.
   //  시험(개발 사진 27장 + 시험에 안 쓴 사진 20장): 11장 폄, 글자 잘림 0 — 기준을 고치면 두 묶음을 다시 돌려 펴기 전/후를 눈으로 볼 것(방법: netax-inventory maps/설계_3번_PDF변환.md 펴기 절).
   var NXFLAT = (function () {
-    function gray(d) { var g = new Float32Array(d.width * d.height); for (var i = 0, p = 0; i < d.data.length; i += 4, p++) g[p] = 0.299 * d.data[i] + 0.587 * d.data[i + 1] + 0.114 * d.data[i + 2]; return g; }
+    var gray = nxImgGray_;
     // 한 줄을 바깥에서 안으로 훑어 가장 큰 밝기 변화 자리(사진 가장자리 3%는 건너뜀, 안쪽 40%까지)
     // 가장 센 변화가 아니라 "바깥에서 처음 만나는 센 변화"(그 띠 최대값의 절반 이상) — 종이 안 글자(검은 글씨)가 종이 가장자리보다 변화가 커서
     //  가장 센 자리를 고르면 글자 줄을 가장자리로 잡았다(고객AI 확인서 사진). 어두운→밝은(배경→종이) 방향만
@@ -6882,7 +6897,7 @@
       }
       // 종이 밝기(가운데 70% 자리 — 글자는 어두우니 위쪽 값)
       var pin = []; for (var yy3 = Math.round(h * 0.3); yy3 < h * 0.7; yy3 += 4) for (var xx3 = Math.round(w * 0.3); xx3 < w * 0.7; xx3 += 4) pin.push(g[yy3 * w + xx3]);
-      pin.sort(function (a, b) { return a - b; }); var paper = pin[Math.floor(pin.length * 0.7)];
+      pin.sort(function (a, b) { return a - b; });
       var border = { top: { a: 0, b: 0, border: 1 }, bottom: { a: 0, b: h - 1, border: 1 }, left: { a: 0, b: 0, border: 1 }, right: { a: 0, b: w - 1, border: 1 } };
       var why = {}, cand = {};
       K.forEach(function (k) {
@@ -7028,7 +7043,7 @@
     // 🪄 펴기(기본) — 휴대폰으로 찍은 서류 사진(JPEG)을 PDF에 담기 전에 NXFLAT로 테두리 찾기→원근 펴기→잘라내기(필요하면 명암).
     //  확실하지 않으면 원래 사진 그대로(이유를 보여 줌). 화면 캡처(PNG)·HEIC 등 JPEG 아닌 것은 펴지 않음. 원본 사진은 언제나 _원본사진에 그대로.
     var FLAT_SIDE_ = { top: '위', bottom: '아래', left: '왼쪽', right: '오른쪽' };
-    function loadImg(bytes, mime){ return new Promise(function(res, rej){ var url = URL.createObjectURL(new Blob([bytes], { type: mime || 'image/jpeg' })); var img = new Image(); img.onload = function(){ URL.revokeObjectURL(url); res(img); }; img.onerror = function(){ URL.revokeObjectURL(url); rej(new Error('사진을 열지 못함')); }; img.src = url; }); }
+    var loadImg = nxImgLoad_;
     function canvasOf(w, h){ var c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
     function smallUrl(cv){ var s = Math.min(1, 240 / Math.max(cv.width, cv.height)), t = canvasOf(Math.max(1, Math.round(cv.width * s)), Math.max(1, Math.round(cv.height * s))); t.getContext('2d').drawImage(cv, 0, 0, t.width, t.height); return t.toDataURL('image/jpeg', 0.7); }
     // 사진 하나 → { b64(편 JPEG — 폈을 때만), why(펴거나 안 편 까닭), before/after(미리 보기 작은 그림, preview일 때) }
@@ -8928,7 +8943,8 @@
       var ta = nxAiEl_('nxAiPvText');
       nxMdOpenWindow(f.name, ta ? ta.value : nxAiPreviewText);
     });
-    nxAiEl_('nxAiPvSave').addEventListener('click', function(){ nxAiPvSave_().then(function(ok){ if (ok){ nxAiPvTextMode_(false); nxAiToast_('저장했습니다.'); } }); });
+    nxAiEl_('nxAiPvSave').addEventListener('click', function(){ nxAiPvSaveView_().then(function(ok){ if (ok) nxAiToast_('저장했습니다.'); }); });
+    nxAiEl_('nxAiPvClose').addEventListener('click', nxAiPvClose_);
     nxAiEl_('nxAiPvEdit').addEventListener('click', function(){ nxAiPvTextMode_(true); });
     nxAiEl_('nxAiPvCancel').addEventListener('click', function(){ nxAiPvHideProposal_(); nxAiPvTextMode_(false); nxAiEl_('nxAiPvStatus').textContent = ''; });
     nxAiEl_('nxAiPvManage').addEventListener('click', nxAiPvManage_);
@@ -8936,7 +8952,7 @@
       var f = nxAiPreviewFile; if (!f || typeof goToReportWriter_ !== 'function') return;
       goToReportWriter_(nxAiConv.caseId || '', { fileId: f.id }); // 처리개요의 "문서 열기"와 같은 경로
     });
-    nxAiEl_('nxAiPvSaveProposal').addEventListener('click', nxAiPvSave_);
+    nxAiEl_('nxAiPvSaveProposal').addEventListener('click', function(){ nxAiPvSaveView_().then(function(ok){ if (ok) nxAiToast_('수정안을 저장했습니다.'); }); });
     nxAiEl_('nxAiPvDiscardProposal').addEventListener('click', function(){
       var ta = nxAiEl_('nxAiPvText');
       if (ta && nxAiPreviewProposalOriginal !== null) ta.value = nxAiPreviewProposalOriginal;
@@ -9421,7 +9437,6 @@
     nxAiEl_('nxAiTalkA').textContent = list.join(' ');
     next();
   }
-  function nxAiTalkSpeak_(text){ nxAiTalkSpeakList_(nxAiTalkSentences_(nxAiTalkSpeechText_(text)), 0); }
   // 7-8 넥스가 먼저 쓴 글(미리 읽기 알림·밤 물음 풀기·밤 검토서 갱신) — 말하기 화면을 열 때 이 대화에 새로 쌓인 것이 있으면 한 문장만 알리고 「응」이면 하나씩
   function nxAiTalkNotice_(){
     try {

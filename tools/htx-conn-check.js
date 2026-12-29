@@ -2,6 +2,7 @@
 // 실행: node tools/htx-conn-check.js [커넥터 폴더, 기본 C:/NX-extension]
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const DIR = process.argv[2] || 'C:/NX-extension';
+if (!require('fs').existsSync(require('path').join(DIR, 'hometax-bg.js'))) { console.log('건너뜀 — ' + DIR + '에 홈택스 손이 든 커넥터(1.10.0 이상)가 없음'); process.exit(0); }
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) pass++; else { fail++; console.log('✗ ' + m); } };
 const src = fs.readFileSync(path.join(DIR, 'hometax-bg.js'), 'utf8').replace("const HT_GOV = '';", "const HT_GOV = 'https://gov/exec';");
 

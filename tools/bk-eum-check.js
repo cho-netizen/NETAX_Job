@@ -9,6 +9,7 @@ function sheet(rows) {
       getDisplayValues() { const o = []; for (let i = 0; i < nr; i++) { const row = s.data[r - 1 + i] || []; o.push(Array.from({ length: nc }, (_, j) => row[c - 1 + j] == null ? '' : String(row[c - 1 + j]).replace(/^'/, ''))); } return o; },
       setNumberFormat() { return api; }, setFontWeight() { return api; }, setHorizontalAlignment() { return api; }, setBackground() { return api; },
       clearContent() { for (let i = 0; i < nr; i++) s.data.splice(r - 1, 1); return api; },
+      getValue() { return (s.data[r - 1] || [])[c - 1] == null ? "" : s.data[r - 1][c - 1]; },
       setValue(v) { s.data[r - 1] = s.data[r - 1] || []; s.data[r - 1][c - 1] = v; return api; },
       setValues(v) { v.forEach((row, i) => { s.data[r - 1 + i] = s.data[r - 1 + i] || []; row.forEach((x, j) => { s.data[r - 1 + i][c - 1 + j] = x; }); }); return api; } }; return api; } };
 }
@@ -19,7 +20,7 @@ const RealDate = Date;
 const ctx = {
   PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] || null, setProperty: (k, v) => { props[k] = v; } }) },
   CacheService: { getScriptCache: () => ({ get: k => cache[k] || null, put: (k, v) => { cache[k] = v; }, remove: k => { delete cache[k]; } }) },
-  Utilities: { formatDate: fmt }, withLock_: (ms, fn) => fn(), console,
+  Utilities: { formatDate: fmt }, withLock_: (ms, fn) => fn(), withLockStrict_: (ms, fn) => fn(), console,
   Date: class extends RealDate { constructor(...a) { if (a.length) super(...a); else super(NOW.getTime()); } static now() { return NOW.getTime(); } },
   EUM_R_: 'r', EUM_RH_: [], rooms: [],
   eumRoomMemo_: r => r.memo || {},
@@ -110,5 +111,15 @@ eq('5 밤', ctx.bke_tick_(NOW.getTime(), 300000), '');
 eq('5 글 틀 고침', (ctx.bke_tpl_set_({ tpl: { docs2: '다시 부탁드립니다 {이름}님' } }), ctx.bke_tpl_get_().tpl.docs2), '다시 부탁드립니다 {이름}님');
 eq('5 비우면 기본 글', (ctx.bke_tpl_set_({ tpl: { docs2: '' } }), ctx.bke_tpl_get_().tpl.docs2 === G('BKE_TPL_DEF_').docs2), true);
 eq('5 종류 가르기', ['통장거래내역.pdf', '카드 이용내역.xls', '급여대장.xlsx', 'KakaoTalk_2.jpg'].map(ctx.bke_kind_), ['통장', '카드', '급여', '종류 모름']);
+
+// 6 잠금·보내기 실패 — 두 번 나가지 않고, 못 보내면 초안으로 돌아온다
+{ const K = G('BKE_LOG_KEYS_'), put = gid => book.log.data.push(K.map(k => ({ gid, state: '초안', to: JSON.stringify([{ name: '최경리', pid: 'p1' }]), files: '[]', text: '{이름}님', bid: 'B-0001' })[k] || ''));
+  const st = gid => G('bke_logs_')(book).find(r => r.gid === gid).state, n0 = sentEum.length, wl = ctx.withLock_;
+  put('T1'); ctx.withLock_ = () => ({ error: '바쁨' });
+  eq('6 잠금 못 얻으면 안 보냄', [ctx.bke_sendRec_(book, 'T1').ok, sentEum.length - n0, st('T1')], [false, 0, '초안']); ctx.withLock_ = wl;
+  const rep = ctx.eumAdmReply_; ctx.eumAdmReply_ = () => ({ success: false, error: '방 없음' });
+  eq('6 못 보내면 초안으로', [ctx.bke_sendRec_(book, 'T1').ok, st('T1')], [false, '초안']); ctx.eumAdmReply_ = rep;
+  eq('6 다시 보내기', [ctx.bke_sendRec_(book, 'T1').ok, st('T1')], [true, '보냄']);
+  eq('6 두 번째는 안 나감', [ctx.bke_sendRec_(book, 'T1').ok, sentEum.length - n0], [false, 1]); }
 
 console.log(bad ? `통과 ${ok} · 실패 ${bad}` : `모두 통과 ${ok}`); process.exit(bad ? 1 : 0);

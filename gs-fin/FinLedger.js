@@ -105,13 +105,19 @@ function finLgPack_(R, U, taxpayer, notTx, learn, asks) {
   o.지문 = finHash32_(JSON.stringify([R.map(function (r) { return [r.k, r.in, r.out, r.acct, r.상대, r.내용]; }), o.U.rows || {}, o.U.base || {}, (o.U.guess || {}).D || '', (o.U.rel || []).filter(function (x) { return x.갈래 || x.관계; }).map(function (x) { return [x.이름, x.갈래, x.관계, x.별칭]; }), taxpayer, FIN_RV_VER_, FIN_FIX_VERSION_]));
   o.판 = FIN_FIX_VERSION_; o.at = new Date().toISOString(); return o;
 }
+/** B에만 있는 거래 수 — 앞에 거래가 끼어들면 뒷줄 잔액이 바뀌므로 잔액·번호를 떼고 통장·날짜·시각·금액으로 견준다 */
+function finLgNewN_(A, B) {
+  var n = {}, 새 = 0, base = function (r) { return String(r.k).replace(/#\d+$/, '').split('|').slice(0, 5).join('|'); };
+  A.forEach(function (r) { var k = base(r); n[k] = (n[k] || 0) + 1; });
+  B.forEach(function (r) { var k = base(r); if (n[k]) n[k]--; else 새++; });
+  return 새;
+}
 /** 새 재료를 놓는다 — 처음이면 거래장, 보시던 것이 있고 달라졌으면 「새」 자리에 */
 function finLgPut_(folder, P) {
   var now = finLgRead_(folder, FIN_LG_NOW_);
   if (!now) { finLgWrite_(folder, FIN_LG_NOW_, P); return { 처음: true }; }
   if (now.지문 === P.지문) { finLgDrop_(folder, FIN_LG_NEW_); return { 같음: true }; }
-  var had = {}; (now.R || []).forEach(function (r) { had[r.k] = 1; });
-  P.새줄 = P.R.filter(function (r) { return !had[r.k]; }).length; P.없어진줄 = (now.R || []).length + P.새줄 - P.R.length;
+  P.새줄 = finLgNewN_(now.R || [], P.R); P.없어진줄 = finLgNewN_(P.R, now.R || []);
   finLgWrite_(folder, FIN_LG_NEW_, P); return { 새: true, 새줄: P.새줄 };
 }
 function finLgNews_(N) { return N ? { 새줄: N.새줄 || 0, 없어진줄: N.없어진줄 || 0, at: N.at, 글: N.새줄 ? '새 거래 ' + N.새줄 + '줄이 있습니다' : '새로 셈한 결과가 있습니다' } : null; }
@@ -133,7 +139,7 @@ function finLedgerGet_(b) {
   var F = finLgFolder_(b), P = finLgRead_(F.folder, FIN_LG_NOW_) || finLgBuild_(F.c, F.folder);
   if (!P) return { ok: true, empty: true, 글: '아직 합친 거래가 없습니다. 통장 파일을 사건 폴더에 넣으시고 「지금 다시 셈」을 눌러 주세요.' };
   var last = finStateLoad_(F.folder).s.last || {};
-  return { ok: true, D: { R: P.R, U: P.U, taxpayer: P.taxpayer, notTx: P.notTx, learn: P.learn }, at: P.at, 물음: P.물음 || [], fix: finFixLoad_(F.folder).fix, 새: finLgNews_(finLgRead_(F.folder, FIN_LG_NEW_)), url: last.url || '' };
+  return { ok: true, D: { words: finWordsLoad_().words, R: P.R, U: P.U, taxpayer: P.taxpayer, notTx: P.notTx, learn: P.learn }, at: P.at, 물음: P.물음 || [], fix: finFixLoad_(F.folder).fix, 새: finLgNews_(finLgRead_(F.folder, FIN_LG_NEW_)), url: last.url || '' };
 }
 /** 고침 하나 더하기 — 세무사님(화면)과 넥스(도구)가 같은 길. 결과로 바뀐 줄과 금액을 답한다 */
 function finFixAdd_(b) {
@@ -146,8 +152,11 @@ function finFixAdd_(b) {
     var next = J.fix.concat([f]), out = { ok: true, id: f.id, 적음: finFixSay_(f) };
     if (b.답) { // 넥스·말로 고칠 때는 서버가 셈해 답한다(화면은 스스로 셈한다)
       var P = finLgRead_(F.folder, FIN_LG_NOW_) || finLgBuild_(F.c, F.folder); if (!P) return { error: '아직 합친 거래가 없습니다.' };
+      P.words = finWordsLoad_().words;
       var df = finFixDiff_(finFixRun_(P, J.fix), finFixRun_(P, next), [f]); out.줄 = df.줄; out.말 = df.말; out.금액 = df.금액;
-      if (f.종류 !== '기준' && !df.줄 && !df.금액.length) return { error: f.by === '넥스' ? '맞는 거래가 없거나 세무사님이 이미 정하신 것이라 적지 않았습니다.' : '이 말씀에 맞는 거래가 없어 적지 않았습니다.', 적음: out.적음 };
+      if (f.종류 === '흐름') { var has_ = {}; finFixRun_(P, J.fix).rows.forEach(function (r) { has_[r.k] = 1; }); var no_ = f.keys.filter(function (k) { return !has_[k]; });
+        if (no_.length) return { error: '거래장에 없는 줄 열쇠 ' + no_.length + '개 — 거래장을 다시 읽고 그 열쇠로 적으세요: ' + no_.slice(0, 3).join(', ') }; }
+      if (f.종류 !== '기준' && f.종류 !== '흐름' && !f.흐름 && !df.줄 && !df.금액.length) return { error: f.by === '넥스' ? '맞는 거래가 없거나 세무사님이 이미 정하신 것이라 적지 않았습니다.' : '이 말씀에 맞는 거래가 없어 적지 않았습니다.', 적음: out.적음 };
     }
     finLgWrite_(F.folder, FIN_LG_FIX_, { fix: next, n: J.n + 1 }); out.fix = next; return out;
   });

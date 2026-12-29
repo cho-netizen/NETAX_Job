@@ -26,6 +26,10 @@ var FIN_ACTIONS_ = {
   fin_fix_add: function (b) { return finFixAdd_(b); },
   fin_fix_undo: function (b) { return finFixUndo_(b); },
   fin_ledger_take: function (b) { return finLedgerTake_(b); },
+  fin_words_get: function (b) { return finWordsGet_(); },
+  fin_words_add: function (b) { return finWordsAdd_(b); },
+  fin_words_undo: function (b) { return finWordsUndo_(b); },
+  fin_nex_ledger: function (b) { return finNexLedger_(b); },
   fin_formats_get: function (b) { return finFormatsGet_(); },
   // [2026.11.25] 넥스가 쓰는 길 — 세무사님이 넥스를 부르실 때만(job 서버 넥스 도구 bank_note). 통장 글자 뜻·대상자 짐작·넥스 의견 → 다시 셈(FinDocs.js)
   fin_nex_note: function (b) { return finNexNote_(b); },

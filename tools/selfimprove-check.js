@@ -28,7 +28,7 @@ function env() {
     getChiefManagerFolder_: () => ({}),
     ai_convFolder_: () => ({ getFilesByName: n => ({ hasNext: () => n in files, next: () => ({ setContent: t => { files[n] = t; } }) }), createFile: (n, t) => { files[n] = t; } }),
     commRoutineLog_: () => ({ last: routineLast }),
-    withLock_: (ms, fn) => fn(), tg_ready_: () => true, tg_send_: t => { tg.push(t); return { ok: true }; }
+    withLock_: (ms, fn) => fn(), withLockStrict_: (ms, fn) => fn(), tg_ready_: () => true, tg_send_: t => { tg.push(t); return { ok: true }; }
   };
   vm.createContext(ctx); vm.runInContext(SRC, ctx);
   return { ctx, props, tg, files, grid: () => grid, day: d => { today = d; }, rows: () => ctx.si_read_(ctx.si_book_().sh), patch: (fp, ch) => { const sh = ctx.si_book_().sh, rs = ctx.si_read_(sh); rs.forEach(o => { if (o.fp === fp) Object.assign(o, ch); }); ctx.si_write_(sh, rs); }, routine: r => { routineLast = r; } };

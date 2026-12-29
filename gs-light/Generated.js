@@ -1007,7 +1007,7 @@ var LEDGER_KB_KIND_OF_ = [[/^i\.debtAmount$/, /대출 잔액|채무|부채|대�
   [/(^|\.)totalPrice$/, /매매대금|거래 금액|등기 거래가액|양도가액/], [/acquisitionPrice$/, /매매대금|거래 금액|등기 거래가액|취득가액/], [/^g\.giftAmount$/, /공시가격|감정가액|매매사례|예금 잔액|이체 금액|금액/]];
 
 // [2026.10.29 장부 하나로] 바탕(kb)은 칸 장부 파일 안 L.kb — 따로 두던 짝 파일(<사건ID>.바탕.json)은 처음 쓸 때 한 번 옮겨 오고 더는 쓰지 않는다.
-//  ledgerKbLoad_·ledgerKbStore_는 이름만 남긴 입구(직결 서비스·t6MergeLedger_가 부름) — 둘 다 칸 장부(ledgerLoad_·ledgerMutate_)를 거친다. 정답지 점검기 모래상자는 칸 장부만 바꿔 끼우면 바탕도 같이 메모리로 간다
+//  ledgerKbLoad_는 이름만 남긴 입구 — 칸 장부(ledgerLoad_·ledgerMutate_)를 거친다. 정답지 점검기 모래상자는 칸 장부만 바꿔 끼우면 바탕도 같이 메모리로 간다
 function ledgerKbOldFile_(caseId) {
   try { const it = ledgerFolder_().getFilesByName(String(caseId).replace(/[^\w-]/g, '_') + '.바탕.json'); return it.hasNext() ? it.next() : null; } catch (e) { return null; }
 }
@@ -1826,7 +1826,7 @@ function client_colMap_(headers, headerList) {
   return map;
 }
 
-function client_dateStr_(v) {
+function sheetDateStr_(v) {
   if (!v) return '';
   if (v instanceof Date) return Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd');
   return String(v).slice(0, 10);
@@ -1850,7 +1850,7 @@ function client_readClient_(col, row) {
   return {
     id: row[col.id], 성명: String(row[col.성명] || ''), 전화번호: String(row[col.전화번호] || ''), 구분: row[col.구분],
     사업자번호: String(row[col.사업자번호] || ''), 메모: row[col.메모],
-    등록일: client_dateStr_(row[col.등록일]), 수정일: client_dateStr_(row[col.수정일]),
+    등록일: sheetDateStr_(row[col.등록일]), 수정일: sheetDateStr_(row[col.수정일]),
     추가연락처: client_parseExtraContacts_(row[col.추가연락처]),
     주소: String(row[col.주소] || ''),
     // [2026.09.19 신규] 주민등록번호는 암호문조차 목록 조회에 안 실어보낸다 — 등록 여부만
@@ -1872,7 +1872,7 @@ function client_splitPhoneNumbers_(raw) {
 function client_readLog_(col, row) {
   return {
     id: row[col.id], 고객ID: row[col.고객ID], 고객명: row[col.고객명],
-    날짜: client_dateStr_(row[col.날짜]), 담당자: row[col.담당자], 유형: row[col.유형],
+    날짜: sheetDateStr_(row[col.날짜]), 담당자: row[col.담당자], 유형: row[col.유형],
     내용: row[col.내용], 관계: row[col.관계], 금액: row[col.금액], 수취증빙: row[col.수취증빙], 리뷰: row[col.리뷰],
     생성일: row[col.생성일], 승인번호: row[col.승인번호], 사건ID: row[col.사건ID],
     중복정리: row[col.중복정리] || ''
@@ -2097,12 +2097,6 @@ function work_colMap_(headers) {
   return map;
 }
 
-function work_dateStr_(v) {
-  if (!v) return '';
-  if (v instanceof Date) return Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd');
-  return String(v).slice(0, 10);
-}
-
 // [2026.09.23 신규] work_readRow_와 work_computeCanonicalCaseFolderNames_(폴더명 점검 도구)가
 // 똑같이 필요로 하던 "납세자↔사건개요 중 비어있는 쪽을 채운다" 로직을 한 곳으로 뽑았다 —
 // 두 곳에 따로 복사해두면 한쪽만 고치고 잊어버리는 사고가 재발하기 쉽다(이번에 실제로 그런
@@ -2198,12 +2192,12 @@ function work_readRow_(col, rowValues) {
     세목: rowValues[col.세목],
     업무유형: rowValues[col.업무유형],
     담당자: rowValues[col.담당자],
-    의뢰일: work_dateStr_(rowValues[col.의뢰일]),
-    기준일: work_dateStr_(rowValues[col.기준일]),
-    법정일: work_dateStr_(rowValues[col.법정일]),
+    의뢰일: sheetDateStr_(rowValues[col.의뢰일]),
+    기준일: sheetDateStr_(rowValues[col.기준일]),
+    법정일: sheetDateStr_(rowValues[col.법정일]),
     납세자: taxpayerForRead_,
     상태: rowValues[col.상태],
-    완료전법정일: work_dateStr_(rowValues[col.완료전법정일]),
+    완료전법정일: sheetDateStr_(rowValues[col.완료전법정일]),
     개요: rowValues[col.개요],
     처리방향: rowValues[col.처리방향],
     처리대상: rowValues[col.처리대상],
@@ -2487,7 +2481,7 @@ function tcPdfPages_(u, s0) {
     return out;
   };
   // 좌표 변환(cm) 곱 — 그림이 쪽에 그려질 때의 방향·크기(스캔 그림은 옆으로 누운 채 저장되고 cm으로 돌려 그리는 일이 흔함)
-  const mul = function (m, n) { return [m[0] * n[0] + m[1] * n[2], m[0] * n[1] + m[1] * n[3], m[2] * n[0] + m[3] * n[2], m[2] * n[1] + m[3] * n[3], m[4] * n[0] + m[5] * n[2] + n[4], m[4] * n[1] + m[5] * n[3] + n[5]]; };
+  const mul = tcMatMul_;
   const scan = function (cs, res, pg, depth, ctm0) {
     pg.textOps += (cs.match(/(?:\)|>|\])\s*(?:T[Jj]|'|")/g) || []).length;
     const rr = get(res), xo = rr && rr.D ? get(rr.D.XObject) : null;
@@ -2585,6 +2579,9 @@ function tcPdfOnePage_(u, pages, pg, imgs) {
   for (let k = 0; k < out.length; k++) if (out[k] > 127) out[k] -= 256; // GAS 바이트는 -128~127
   return out;
 }
+
+// 좌표 변환(cm) 곱
+function tcMatMul_(m, n) { return [m[0] * n[0] + m[1] * n[2], m[0] * n[1] + m[1] * n[3], m[2] * n[0] + m[3] * n[2], m[2] * n[1] + m[3] * n[3], m[4] * n[0] + m[5] * n[2] + n[4], m[4] * n[1] + m[5] * n[3] + n[5]]; }
 
 // [2026.10.19 3번 세션] 빼는 것은 job이 만드는 "_신고제출"뿐 — 밑줄 없는 지난 사건의 "신고제출" 폴더(고객BE: 서류별 PDF 15개)는 그 서류의 유일한 사본일 수 있어
 //  입력이다(세무사님: "현재는 신고제출용 파일만 남기고 원본이나 임시파일을 삭제하였을 가능성도 많다")
@@ -3366,14 +3363,14 @@ var CASEPROC_FIX_LABELS_ = { 'calc:a0.assetType': '과세대상 구분', expense
 
 // [2026.10.27 I] 화면에 보이는 칸 이름은 한국어(코드 이름은 title로만) — 세무사님 "코드 이름 대신 하는 일을 말한다"
 var CASEPROC_FIELD_KO_ = {
-  assetType: '과세대상 구분', assetKind: '자산 종류', assetLocation: '소재지', assetDong: '동', assetHo: '호', assetArea: '면적', acquisitionDate: '취득일', acquisitionPrice: '취득가액', transferPrice: '양도가액', transferDate: '양도일', isOneHouseOneFamily: '1세대1주택', isNonBusinessLand: '비사업용 토지', isUnregisteredTransfer: '미등기양도', isOverseasAsset: '국외자산',
+  assetType: '과세대상 구분', assetKind: '자산 종류', assetLocation: '소재지', assetDong: '동', assetHo: '호', assetArea: '면적', acquisitionDate: '취득일', acquisitionPrice: '취득가액', transferPrice: '양도가액', transferDate: '양도일', isOneHouseOneFamily: '1세대1주택 비과세 전제', isNonBusinessLand: '비사업용 토지', isUnregisteredTransfer: '미등기양도', isOverseasAsset: '국외자산',
   standardPriceAcquisition: '취득 기준시가', standardPriceTransfer: '양도 기준시가', acquisitionStandardPriceForExpense: '취득당시 기준시가', transferStandardPriceForConversion: '양도당시 기준시가', donorRelation: '증여자 관계', giftReceivedDate: '증여받은 날', doneeOwnAcquisitionPrice: '수증자 취득가액', holdingYears: '보유기간(년)', residenceYears: '거주기간(년)',
   totalPrice: '양도가액', date: '양도일', name: '성명', regNo: '주민등록번호', address: '주소', relation: '관계', multiHouseCount: '보유 주택 수', isTransferorResident: '거주자 여부',
   costs: '필요경비', taxfee: '신고 세무비용', 사건분류: '사건분류', split: '필지별 자산', compSplit: '보상 필지', relFmv: '시가(특수관계)',
   trTransferorName: '양도인 성명', trTransferorRegNo: '양도인 주민등록번호', trTransferorAddress: '양도인 주소', trBuyerName: '양수인 성명', trBuyerRegNo: '양수인 주민등록번호', trBuyerRelation: '양수인 관계', 기준일: '기준일', 양도가액: '양도가액', 취득가액: '취득가액', 취득일: '취득일', 주택판단: '주택 여부', 면적: '면적',
   giftDoneeName: '수증자 성명', giftDonorName: '증여자 성명', giftRelation: '관계', giftAmount: '증여재산가액', giftPriorAmount: '10년 내 합산 증여액', giftPriorPaidTax: '기납부 증여세', giftPriorDeductionUsed: '기사용 공제액', giftDebtAssumed: '인수채무', giftDebtProven: '채무 입증', giftAppraisalFee: '감정평가수수료', 증여재산종류: '증여재산 종류',
   ihDeceasedName: '피상속인 성명', 상속인성명: '대표 상속인 성명', 상속인수: '상속인 수',
-  transferExpenseItems: '양도비용', totalExpenseItems: '양도비용', acquisitionExpenseItems: '취득비용', isOneHouseOneFamily: '1세대1주택 비과세 전제', buyerRelation: '양수인 관계', relatedPartyActualPrice: '실제 거래가액(특수관계)',
+  transferExpenseItems: '양도비용', totalExpenseItems: '양도비용', acquisitionExpenseItems: '취득비용', buyerRelation: '양수인 관계', relatedPartyActualPrice: '실제 거래가액(특수관계)',
   giftDate: '증여일', taxableEstateAmount: '상속세 과세가액', hasSpouse: '배우자 있음', childCount: '자녀 수', netFinancialAssets: '순금융재산', funeralCostAmount: '장례비', debtAssumedAmount: '인수채무', priorGiftAmount: '10년 내 합산 증여액', appraisalFeeAmount: '감정평가수수료', isGenerationSkip: '세대생략'
 };
 

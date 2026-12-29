@@ -22,7 +22,6 @@ var BKWH_RECEIPT_ = { id: 'rcpt', step: '접수증·납부서 받아 기간 폴�
   check: '위하고 WE톡으로 이미 보냈으면 넥스 「납부서」로 또 보내지 않기(두 번 받으심)', nex: '기간 폴더에 넣으면 10분 안에 넥스가 읽어 단계 「신고」·세액을 적고 넥스 계산·작년 세액과 맞댐 → 「납부서」로 이음챗 보내기' };
 
 function bkwh_corp_(o) { return (o.entity || '개인사업자') !== '개인사업자'; }
-function bkwh_staff_(o) { return (parseInt(String(o.staff || '').replace(/\D/g, ''), 10) || 0) > 0 || /매월|반기/.test(o.whtCycle || ''); }
 
 var BKWH_FLOWS_ = {
   // 부가가치세 일반과세자 확정·예정신고

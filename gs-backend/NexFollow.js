@@ -53,7 +53,7 @@ function nfReviews_(files) {
 function nfOff_() { try { return String(PropertiesService.getScriptProperties().getProperty(NF_OFF_PROP_) || '') === '1'; } catch (e) { return false; } }
 function nfGet_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty(NF_PROP_) || '{}') || {}; } catch (e) { return {}; } }
 function nfSet_(o) { const p = PropertiesService.getScriptProperties(); if (Object.keys(o).length) p.setProperty(NF_PROP_, JSON.stringify(o)); else p.deleteProperty(NF_PROP_); }
-function nfDrop_(caseId) { try { withLock_(8000, function () { const o = nfGet_(); if (o[caseId]) { delete o[caseId]; nfSet_(o); } }); } catch (e) {} }
+function nfDrop_(caseId) { try { withLockStrict_(8000, function () { const o = nfGet_(); if (o[caseId]) { delete o[caseId]; nfSet_(o); } }); } catch (e) {} }
 // [2026-12-23 같은 일 두 번] 12-20~12-22에 같은 사건·같은 서류로 넥스가 4~36초 사이에 두 번씩 돈 까닭: 1분 틱 둘이 겹쳐 돌면서
 //  앞 틱이 일감을 만들기 전에 뒤 틱도 같은 줄을 읽었다. 그래서 시작하기 전에 잠금 안에서 줄에서 꺼내고(먼저 꺼낸 틱만 함), 도는 동안 5분 표시를 둔다.
 function nfClaim_(caseId) {
@@ -78,7 +78,7 @@ function nfPutBack_(caseId, e) {
 // ---------- 넥스 보고 → 알림 한 줄 ----------
 // 넥스가 보고 맨 끝에 따로 쓴 「알림: [바뀜] …」 줄을 떼어 job.alert에 두고, 대화에 남는 보고에서는 뺀다(답 검문이 글을 줄이기 전에 부른다 — NexJob.js).
 //  표시가 없으면: 관련 없음 → 그대로 / 장부·검토서를 실제로 고쳤으면(job.did) 바뀜 / 물음이 있으면 여쭘 / 아니면 그대로
-var NF_ALERT_RE_ = /^[\s*_`>#🤖•-]*알림\s*[*_]*\s*[:：][*_\s]*\[?\s*(바뀜|여쭘|그대로)\s*\]?[\s*_—:·-]*(.*)$/;
+var NF_ALERT_RE_ = /^[\s*_`>#🤖•-]*알림\s*[*_]*\s*[:：][*_\s]*\[?\s*(바뀜|여쭘|그대로)\s*\]?[\s*_—:·-]*(.*)$/u;
 function nfTakeAlert_(job) {
   const raw = String(job.reply || ''), keep = []; let k = '', t = '';
   raw.split('\n').forEach(function (l) { const m = NF_ALERT_RE_.exec(l); if (m) { k = m[1]; t = m[2]; } else keep.push(l); });
@@ -100,7 +100,7 @@ function nfNote_(c, files, changes) {
   if (!inc.length || !nfReviews_(files).length) return false;
   if (typeof awVirtual_ === 'function' && awVirtual_(c)) return false;
   const now = Date.now();
-  withLock_(8000, function () {
+  withLockStrict_(8000, function () {
     const o = nfGet_(), e = o[c.id] || { at: now, ids: [] };
     inc.forEach(function (x) { if (e.ids.indexOf(x.id) === -1) e.ids.push(x.id); });
     e.ids = e.ids.slice(-30); e.last = now; o[c.id] = e;
@@ -138,7 +138,7 @@ function nfQuiet_(sv, now) {
 // 고객 글을 저절로 이어 하기 줄에 — 시계는 글이 들어온 때로(훑은 때가 아님)
 function nfNoteText_(c, items) {
   if (!c || !c.id || nfOff_() || !items || !items.length) return false;
-  withLock_(8000, function () {
+  withLockStrict_(8000, function () {
     const o = nfGet_(), now = Date.now(), e = o[c.id] || { at: now, ids: [] };
     e.msgs = e.msgs || [];
     items.forEach(function (x) { if (e.msgs.indexOf(x.mid) === -1) e.msgs.push(x.mid); });
@@ -189,7 +189,7 @@ function nfEumScan_(started, DEADLINE) {
       });
     } catch (e) { lines.push(cid + ': 사건 기록 못 함 — ' + String(e && e.message || e).slice(0, 60)); return; }
     try { if (typeof ledgerMutate_ === 'function') ledgerMutate_(cid, function (L) { ledgerLogTo_(L, { by: '고객', what: '이음챗 글', detail: items.map(function (x) { return x.t.slice(0, 70) + (x.v === '무관' ? '(무관)' : ''); }).join(' / ') }); }); } catch (e) {}
-    if (act.length) nfNoteText_(c, act);
+    if (act.length) { try { nfNoteText_(c, act); } catch (e) { lines.push(cid + ': 반응 줄에 적지 못함 — ' + String(e && e.message || e).slice(0, 60)); return; } }
     lines.push(String(c.사건명 || cid).slice(0, 24) + ': 고객 글 ' + items.length + '개' + (act.length ? ' — 반응 줄에 ' + act.length + '개' : ' — 모두 인사·대답(넥스 안 깨움)'));
   });
   const ks = Object.keys(seen).filter(function (k) { return seen[k] >= from - 86400000; }).sort(function (a, b) { return seen[b] - seen[a]; }).slice(0, 800), keep = {};

@@ -4104,28 +4104,6 @@ function tcReportTransferCorrections_(assets){
   tcSendCorrections_(items);
 }
 
-const GIFT_AI_FIELD_MAP = {
-  // [2026.10.07 수정, 재검토114] relation은 <select>인데 'text'로 잘못 적혀 있었다 — 'input'
-  // 이벤트만 디스패치되면(아래) select엔 'change' 리스너만 있어서(이 파일의 다른 모든 select와
-  // 동일한 관례) 화면엔 값이 보여도 giftDonors[0].relation 배열엔 반영 안 되는 조용한 불일치가 났다.
-  giftAmount: { id: 'giftAmount', type: 'number' }, relation: { id: 'giftRelation', type: 'select' },
-  giftDate: { id: 'giftDate', type: 'date' }, debtAssumedAmount: { id: 'giftDebtAssumed', type: 'number' },
-  doneeName: { id: 'giftDoneeName', type: 'text' }, doneeRegNo: { id: 'giftDoneeRegNo', type: 'text' }, doneeAddress: { id: 'giftDoneeAddress', type: 'text' },
-  // [2026.10.07 신규, 재검토121] 관할세무서(증여세 납세지=수증자 주소지, §6) — 주소→관할세무서
-  // 매칭표가 없어 문서에 이미 명시돼 있을 때만 채워진다(아래 instruction 참고).
-  doneeTaxOffice: { id: 'giftDoneeTaxOffice', type: 'text' },
-  donorName: { id: 'giftDonorName', type: 'text' }, donorRegNo: { id: 'giftDonorRegNo', type: 'text' }, donorAddress: { id: 'giftDonorAddress', type: 'text' },
-  // [2026.10.07 신규, 재검토115] 세무사님 지시 — "감면은 모르겠다고 하면 안 된다." 핵심
-  // 신원·금액 필드만 보던 범위를 넓혀, 공제·비과세·세액공제·감면 금액 필드도 AI가 문서에서
-  // 적극적으로 찾게 한다(증거 없으면 null→0 그대로, 억지로 묻지는 않는다 — 금액형 공제는
-  // "있으면 입력, 없으면 0"이 자연스러운 기본값이라 아래 provisions처럼 예/아니오를 강제로
-  // 물을 필요는 없다).
-  appraisalFeeAmount: { id: 'giftAppraisalFee', type: 'number' }, disasterLossAmount: { id: 'giftDisasterLoss', type: 'number' },
-  nonTaxableAmount: { id: 'giftNonTaxable', type: 'number' }, publicInterestOrgAmount: { id: 'giftPublicOrg', type: 'number' },
-  publicTrustAmount: { id: 'giftPublicTrust', type: 'number' }, disabledTrustAmount: { id: 'giftDisabledTrust', type: 'number' },
-  foreignTaxPaidAmount: { id: 'giftForeignTax', type: 'number' }, foreignGiftTaxBase: { id: 'giftForeignBase', type: 'number' },
-  otherCreditsAmount: { id: 'giftOtherCredits', type: 'number' }, farmlandGiftTaxExemptionAmount: { id: 'giftFarmlandExemption', type: 'number' }
-};
 const GIFT_AI_FIELD_LABELS = {
   giftAmount: '증여재산가액', relation: '관계', giftDate: '증여일자', debtAssumedAmount: '인수채무액',
   doneeName: '수증자 성명', doneeRegNo: '수증자 주민등록번호', doneeAddress: '수증자 주소', doneeTaxOffice: '수증자 관할세무서',
@@ -4623,14 +4601,6 @@ const VALUATION_RATIO_EXEMPT_METHODS = ['listedStock', 'unlistedStock',
   'debtForgiveness', 'freePropertyUse', 'insuranceProceeds', 'trustIncome', 'lowPriceTransfer', 'interestFreeLoan',
   'mergerBenefit', 'propertyUseService', 'orgChangeBenefit', 'spousePropertyTransfer',
   'capitalIncreaseBenefit', 'capitalReductionBenefit', 'inKindContributionBenefit', 'deemedInheritanceItem'];
-// [2026.09.23 버그수정] 위 흡수 작업으로 추가한 증여세 전용 평가방법(§33~§45 등)이 상속재산
-// 평가목록 드롭다운에도 그대로 노출되고 있었다 — 증여세법 조문은 상속(사망)에는 적용되지
-// 않으므로 세목별로 분리해서 보여줘야 한다. 상속 전용(간주상속재산 등)도 마찬가지로 반대쪽엔
-// 안 보이게 분리한다.
-const GIFT_ONLY_VALUATION_METHODS = ['debtForgiveness', 'freePropertyUse', 'insuranceProceeds', 'trustIncome',
-  'lowPriceTransfer', 'interestFreeLoan', 'mergerBenefit', 'propertyUseService', 'orgChangeBenefit',
-  'spousePropertyTransfer', 'capitalIncreaseBenefit', 'capitalReductionBenefit', 'inKindContributionBenefit'];
-const INHERITANCE_ONLY_VALUATION_METHODS = ['deemedInheritanceItem'];
 // 임대료환산가액(상증세법§61⑤)은 개별 임대차(호실별 보증금·월세)를 전부 더한 합계로 계산해야 한다 —
 // 집계된 금액을 손으로 입력받지 말고, 임대차 건을 하나씩 입력받아 시스템이 자동으로 합산한다.
 function computeRentalLeaseTotals_(leases){
@@ -8104,7 +8074,7 @@ function taxCalcGiftAggregationInput_(prefix){
 // renderGiftPane()에 남아있음). 첫 번째 카드(idx===0)의 핵심 필드에는 하위호환을 위해
 // 예전 flat id(giftDonorName/giftDonorRegNo/giftDonorAddress/giftRelation/giftAmount/
 // giftDebtAssumed/giftPriorAmount)를 그대로 남겨둔다 — TC_OVERVIEW_INPUT_KEYS_·
-// GIFT_AI_FIELD_MAP·tcApplyGiftRelation_·tcSyncOverviewAmounts_가 이 id들을 직접
+// tcApplyGiftRelation_·tcSyncOverviewAmounts_가 이 id들을 직접
 // document.getElementById로 찾으므로, id가 사라지면 사건 불러오기/저장/AI자동입력이
 // 조용히 죽는다.
 function renderGiftDonorRegistry(){
@@ -16150,8 +16120,7 @@ function handleTaxCalcClick_(e){
       publicInterestOrgPenalty: numVal(document.getElementById('giftPublicOrgPenalty').value) || 0,
       museumDeferredTaxAmount: numVal(document.getElementById('giftMuseumDeferred').value) || 0,
       businessSuccessionDeferredTaxAmount: numVal(document.getElementById('giftBizSuccessionDeferred').value) || 0,
-      farmlandGiftTaxExemptionAmount: numVal(document.getElementById('giftFarmlandExemption').value) || 0,
-      giftDate: document.getElementById('giftDate').value
+      farmlandGiftTaxExemptionAmount: numVal(document.getElementById('giftFarmlandExemption').value) || 0
     };
     // 계산 그룹 구성: (증여자, 수증인) 쌍마다 금액을 구한 뒤, 동일인그룹으로 묶는다.
     // 수증인이 1명뿐이면(가장 흔한 경우) 금액은 지금까지처럼 각 증여자의 giftAmount 입력
