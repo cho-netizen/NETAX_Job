@@ -15,7 +15,7 @@
 //  · 언제: 1분 틱(job 서버 FinProxy.js → fin_merge_auto)이 1단계를 본 뒤 여기로 — 시트를 세무사님이 고치셨거나(파일 수정 시각),
 //    1단계가 다시 썼거나, 이 규칙 판(FIN_RV_VER_)·가족 지도가 바뀌었을 때만 다시 셈. 셈 결과가 같으면 시트를 다시 쓰지 않는다.
 // ============================================================
-var FIN_RV_VER_ = '2026-12-25a';   // 12-23 「안에서 옮김」을 글자째 성격·넥스 답(row:·nw:)으로도 정함(S-0186·0187) / 이전: 11-27 시트 쓰는 법 — 「여쭐 것」 맨 앞·쓰는 법 줄·차례 번호·탭 색(정하실 곳 노랑·결과 파랑·GAS 관리 회색)·✎ 머리 노랑 걷음 / 이전: 11-26 조사 사건 — 신고서·조사청 서류와 맞대기(짚을 곳 E·F, 「신고와 맞대기」·「조사청 제출용」 탭 — FinFiled.js). 앞 판 b: 칸 하나·여쭐 것 확정·넥스 답
+var FIN_RV_VER_ = '2026-12-25b';   // 12-23 「안에서 옮김」을 글자째 성격·넥스 답(row:·nw:)으로도 정함(S-0186·0187) / 이전: 11-27 시트 쓰는 법 — 「여쭐 것」 맨 앞·쓰는 법 줄·차례 번호·탭 색(정하실 곳 노랑·결과 파랑·GAS 관리 회색)·✎ 머리 노랑 걷음 / 이전: 11-26 조사 사건 — 신고서·조사청 서류와 맞대기(짚을 곳 E·F, 「신고와 맞대기」·「조사청 제출용」 탭 — FinFiled.js). 앞 판 b: 칸 하나·여쭐 것 확정·넥스 답
 var FIN_RV_FILE_ = '_금융거래_검토.json';
 var FIN_RV_DEF_ = { 큰돈: 10000000, 현금쪼갬합계: 10000000, 현금쪼갬일: 3, 자주횟수: 3, 자주합계: 10000000, 목록기준: 1000000, 직전일: 90, 경조한번: 1000000 };
 var FIN_RV_LANES_ = ['상속인', '상속인 아닌 가족·친척', '특수관계 법인', '세입자', '임대인', '매수인', '매도인', '공사·용역 업체', '그 밖 거래처', '금융기관·보험', '병원·요양', '공과금·세금', '생활 결제처', '피상속인 본인', '그 밖'];
@@ -46,7 +46,7 @@ var FIN_RV_TABS_ = ['여쭐 것', '신고와 맞대기', '조사청 제출용', 
 var FIN_RV_OLD_TABS_ = ['흐름', '관련인'];
 
 // ---------- 글자 다듬기·맞추기(순수) ----------
-var FIN_RV_GENERIC_RE_ = /^(대체|이체|현금|타행|타행이체|타행환|타행IB|타행MB|타행CD|타행SB|자동이체|자동납부|인터넷|인터넷뱅킹|인뱅|모바일|모바일뱅킹|스마트|스마트폰|스마트뱅킹|폰뱅킹|텔레뱅킹|CD|ATM|CDATM|창구|수표|자기앞|자기앞수표|이자|결산|결산이자|예금이자|해지|만기|지급|입금|출금|송금|당행|당행이체|CMS|펌뱅킹|오픈뱅킹|체크카드|전자금융|IB|MB|SB|BZ|대체입금|대체출금|현금입금|현금출금|이체입금|이체출금|기타|정상|취소|오류정정|원금|원리금|이자지급|과세|비과세|송금입금|가상계좌|무통장|무통장입금|입금이체|출금이체|일반|창구입금|창구출금|모바일입금|모바일출금|인터넷입금|인터넷출금|계좌이체|간편이체|간편송금|오픈|FB|EB|TB)$/;
+var FIN_RV_GENERIC_RE_ = /^(대체|이체|현금|타행|타행이체|타행환|타행IB|타행MB|타행CD|타행SB|자동이체|자동납부|인터넷|인터넷뱅킹|인뱅|모바일|모바일뱅킹|스마트|스마트폰|스마트뱅킹|폰뱅킹|텔레뱅킹|CD|ATM|CDATM|창구|수표|자기앞|자기앞수표|이자|결산|결산이자|예금이자|해지|만기|지급|입금|출금|송금|당행|당행이체|CMS|펌뱅킹|오픈뱅킹|체크카드|전자금융|IB|MB|SB|BZ|대체입금|대체출금|현금입금|현금출금|이체입금|이체출금|기타|정상|취소|오류정정|원금|원리금|이자지급|과세|비과세|송금입금|가상계좌|무통장|무통장입금|입금이체|출금이체|일반|창구입금|창구출금|모바일입금|모바일출금|인터넷입금|인터넷출금|계좌이체|간편이체|간편송금|오픈|이월|전월이월|차기이월|이월잔액|이월금액|FB|EB|TB)$/;
 function finRvNorm_(s) {
   return String(s == null ? '' : s).replace(/\(주\)|㈜|주식회사|유한회사|\(유\)|\(사\)|사단법인|재단법인/g, '').replace(/[\s()\[\]{}<>·.,\-_/\\:;'"`~!?@#$%^&+=|]/g, '').replace(/님$/, '').toUpperCase();
 }
@@ -259,6 +259,7 @@ function finRvAnalyze_(R, U, opt) {
     });
     if (best) { o.pair = best; best.pair = o; o.pairWhy = best.pairWhy = (hint(o, best) ? '상대계좌·본인 이름' : '같은 날 같은 금액') + (o.out !== best.in ? ' · 수수료 ' + finRvWon_(o.out - best.in) + '원' : ''); }
   });
+  finRvDeposit_(R, urow);   // ②-2 정기예금 넣고 찾기
   // 세무사님이 「안에서 옮김」으로 정하신 줄은 짝이 없어도 안에서 옮김
   // 짝 줄은 못 찾았지만 상대 계좌가 피상속인의 다른 계좌(이 시트에 있음)인 줄도 안에서 옮김
   var ownDg = acctList.filter(function (a) { return a.own && String(a.dg || '').replace(/\D/g, '').length >= 8; });
@@ -274,6 +275,7 @@ function finRvAnalyze_(R, U, opt) {
     var mine = !r.inner && r.own && !urow(r).상대;
     // 본인 이름 낱말이 따로 있을 때만(「국세+본인 이름」·「본인 이름+경기군포」처럼 세금·공과금을 본인 이름으로 낸 줄은 본인 계좌가 아님 — 11-24 시험)
     r.self = mine && ((P.length >= 2 && r.tok.indexOf(P) !== -1 && !/세금|공과금|병원|카드|보험|대출/.test(finRvNatureWord_(r, r.txt))) || /예금신규|예금추가|정기예금신규|적금신규|적금납입|신탁신규|펀드매수|청약저축/.test(r.txt.replace(/\s+/g, '')));
+    if (r.self && urow(r).성격 && !/안에서 옮김|본인|예금|적금|바깥/.test(urow(r).성격)) r.self = false; // 쓰임을 정하신 줄은 밖으로 나간 돈으로 셉니다
     if (r.own && !r.inner && !urow(r).상대 && finFixSelf_(r, U)) r.self = true; // [2026.12.25] 고치기 — 본인이라고 하신 이름
     r.selfMaybe = mine && !r.self && !r.tok.length && r.amt >= T.큰돈 && (r.cdg.replace(/\D/g, '').length >= 10 || /^\d{10,}$/.test(finRvNorm_(r.내용)) || /^\d{10,}$/.test(finRvNorm_(r.상대)));
   });
@@ -404,6 +406,7 @@ function finRvAnalyze_(R, U, opt) {
     // [2026.11.26] 「성격 모름 글자」 탭에서 세무사님이 글자째 정하신 성격 — 같은 글자의 모든 줄에(거래 탭 줄마다 「성격 ✎」이 있으면 그것이 먼저)
     r.txtKey = finRvTxtKey_(r.txt); var uw = (U.natWords || {})[r.txtKey];
     if (uw) { r.nature = uw; r.natWord = true; return; }
+    var fw = finWordNature_(r, U); if (fw) { r.nature = fw; r.natWord = true; return; }   // 낱말표(이 사건 → 모든 사건)
     if (!r.tok.length && !r.cdg && !finRvNatureWord_(r, r.txt)) { r.nature = '용도 모름(글자 없음)'; return; }
     var l = lane(r.party), w = finRvNatureWord_(r, r.txt);
     if (l === '세입자') w = r.in > 0 ? (w === '보증금 받음' || r.in >= T.큰돈 ? '보증금 받음' : '월세') : '보증금 돌려줌';
@@ -1110,7 +1113,7 @@ function finRvWrite_(ss, A, U, ctx) {
     if (tsh) links.push({ row: rw, col: 5, f: '=HYPERLINK("#gid=' + tsh.getSheetId() + '&range=' + tsh.getRange(p[1], p[2]).getA1Notation() + '","가기 ›")' });
     return [(i + 1) + '. ' + q.무엇, q.답안 || '', WHO_KO[q.누가 || ''], q.근거 || '', false, '', q.열쇠];
   });
-  askRows.unshift(['쓰는 법 — ① 이 탭만 위에서부터 차례대로 보십시오(번호 = 결론을 크게 가르는 차례). ② 「지금 답」이 맞으면 「확정」 네모에 체크. ③ 틀리면 「가기 ›」를 눌러 그 칸(바탕이 노란 칸)에 고쳐 적기. ④ 노란 바탕이 아닌 칸과 다른 탭은 근거를 보는 곳입니다 — 적으실 필요 없습니다. ⑤ 넥스에게 먼저 채우게 하시려면 사건 넥스 대화창에 「금융거래 여쭐 것 채워라」라고 말씀하십시오. 「지금 답」 글자색: 보라 = 넥스 답 · 파랑 = GAS 답 · 검정 = 세무사님.', '', '', '', '', '', '']);
+  askRows.unshift(['쓰는 법 — 고치기는 넥스 「금융거래」 창 「거래장」이 빠릅니다(고치시면 금액이 바로 바뀝니다). 여기에 적으셔도 셈에 들어갑니다. ① 이 탭만 위에서부터 차례대로 보십시오(번호 = 결론을 크게 가르는 차례). ② 「지금 답」이 맞으면 「확정」 네모에 체크. ③ 틀리면 「가기 ›」를 눌러 그 칸(바탕이 노란 칸)에 고쳐 적기. ④ 노란 바탕이 아닌 칸과 다른 탭은 근거를 보는 곳입니다 — 적으실 필요 없습니다. ⑤ 넥스에게 먼저 채우게 하시려면 사건 넥스 대화창에 「금융거래 여쭐 것 채워라」라고 말씀하십시오. 「지금 답」 글자색: 보라 = 넥스 답 · 파랑 = GAS 답 · 검정 = 세무사님.', '', '', '', '', '', '']);
   askRows.unshift([AS.length ? '■ 정하실 것 ' + AS.length + '곳 — 넥스 답 ' + cnt.nex + ' · GAS 답 ' + cnt.gas + ' · 빈칸 ' + cnt[''] + ' (바탕이 노란 칸 ' + nAll + '곳: ' + parts.join(' · ') + ')' : '■ 정하실 것 없음 — 모든 칸에 답이 있습니다(틀린 곳만 그 칸에 고쳐 적으시면 됨)', '', '', '', '', '', '']);
   var qsh = finRvTab_(ss, '여쭐 것', ['무엇', '지금 답', '누가', '근거', '확정', '가기', '열쇠'], askRows,
     { text: [6], who: [{ col: 1, whos: qWho }], checkCol: 4, checks: checks, links: links, note: '세무사님이 정하실 것은 이 표에 오른 것뿐입니다. 「지금 답」이 맞으면 「확정」 네모에 체크하십시오(다시 셈할 때 그 칸이 검정 — 세무사님 값으로 바뀌고 이 표에서 빠집니다. 저절로는 밤 0시 한 번, 바로 보시려면 「💰 금융거래」 창 「지금 다시 셈」). 틀리면 「가기 ›」를 눌러 그 칸(바탕이 노란 칸)에 고쳐 적으십시오. 「지금 답」 글자색: 보라 = 넥스 답, 파랑 = GAS 답, 빈칸 = 답 없음. 넥스에게 채우게 하시려면 사건 넥스 대화창에서 「금융거래 여쭐 것 채워라」 또는 /금융답(「💰 금융거래」 창 「🤖 넥스로 채우기」).' });
@@ -1239,7 +1242,7 @@ function finRvRun_(c, folder, st, opt) {
   var id = (/\/d\/([^/]+)/.exec(last.url) || [])[1]; if (!id) return { skip: '시트 주소 이상' };
   var file = DriveApp.getFileById(id), mod = file.getLastUpdated().getTime();
   // [2026-12-25] 고치신 것은 따로 둔 목록에서 — 보관 파일(U)에는 섞지 않고, 셈·시트·보고서에만 덧입힌다(FinLedger.js)
-  var FX = finFixLoad_(folder).fix, fxHash = finFixHash_(FX);
+  var FX = finFixLoad_(folder).fix, WD = finWordsLoad_().words, fxHash = finFixHash_(FX.concat(WD));
   var S = finRvLoad_(folder), U = S.U, budgetAt = Date.now() + (opt.budgetMs || 120000);
   var xChanged = finRvExcelScan_(folder, U, budgetAt);
   if (!U.relShown) U.relShown = U.rel.map(function (x) { return x.이름; }); // 옛 판 보관(시트에 보인 이름 기록 없음) — 지금 있는 이름이 시트에 보인 것
@@ -1266,8 +1269,8 @@ function finRvRun_(c, folder, st, opt) {
   var notTx = (last.확인 || []).filter(function (k) { return k.종류 === '거래내역 아님'; });
   var who = finLgWho_(finLgBook_(c.id || c.고객ID), folder.getName(), c.고객명 || c.사건명, X.R), day = finLgDay_(c, U), ro = { taxpayer: who.이름, notTx: notTx, learn: LN };
   var raw = finFixClone_(X.R), V = U, A;
-  var A0 = finRvAnalyze_(FX.length ? finFixClone_(X.R) : X.R, U, ro); // 고침 없는 셈 — 보관할 사람 표와 배울 것은 이것으로
-  if (FX.length) { V = finFixApply_(finFixClone_(U), FX, X.R); A = finRvAnalyze_(X.R, V, ro); } else A = A0;
+  var A0 = finRvAnalyze_((FX.length || WD.length) ? finFixClone_(X.R) : X.R, U, ro); // 고침 없는 셈 — 보관할 사람 표와 배울 것은 이것으로
+  if (FX.length || WD.length) { V = finFixApply_(finFixClone_(U), FX, X.R, WD); A = finRvAnalyze_(X.R, V, ro); } else A = A0;
   // 배운 별칭·계좌·새 후보를 보관에
   U.rel = finRvRelKeep_(A0.rels); // [2026.11.26] 넥스 답은 U.nexV에만 — 보관 짐작은 GAS 것
   var sum = finRvSummary_(A);
@@ -1343,4 +1346,38 @@ function finRvSummaryOf_(folder) {
 function finRvGuessDText_(t) {
   var m = /(상속\s*개시일|사망\s*일자?|사망일)\s*[:：]?\s*(\d{4})\s*[.\-년\/]\s*(\d{1,2})\s*[.\-월\/]\s*(\d{1,2})/.exec(String(t || ''));
   return m ? m[2] + '-' + ('0' + m[3]).slice(-2) + '-' + ('0' + m[4]).slice(-2) : '';
+}
+
+// ── 정기예금 넣고 찾기 ── 예금을 들며 나간 돈과 나중에 해지·만기로 들어온 돈을 짝지어 「안에서 옮김」으로 봅니다.
+// 찾은 돈이 원금 이상이고 이자가 해마다 7%(최소 석 달치)를 넘지 않는, 하나로 정해지는 짝만. 세무사님이 정하신 줄은 건드리지 않습니다.
+var FIN_RV_DEP_IN_ = /(정기|예금|적금|예탁금|신탁)[^가-힣]*(신규|가입|예입|개설|대체신규)|(예금|적금|예탁금)신규|신규(정기|예금|적금)/;
+var FIN_RV_DEP_OUT_ = /(정기|예금|적금|예탁금|신탁)[^가-힣]*(해지|만기|중도|상환)|(예금|적금|예탁금)(해지|만기)|(해지|만기)(원금|원리금|해지금|금|대체)|만기해지|중도해지/;
+function finRvDeposit_(R, urow) {
+  var free = function (r) { if (r.pair || !r.krw || !r.own) return false; var u = urow(r).성격; return !u || /안에서 옮김/.test(u); };
+  var g = function (r) { return String((r.txt || '') + ' ' + (r.구분 || '')).replace(/\s+/g, ''); };
+  var puts = [], gets = [];
+  R.forEach(function (r) {
+    if (!r.d || !free(r)) return;
+    var t = g(r); if (/보험|대출|이자만|청약환불/.test(t)) return;
+    if (r.out >= 1000000 && FIN_RV_DEP_IN_.test(t)) puts.push(r);
+    else if (r.in >= 1000000 && FIN_RV_DEP_OUT_.test(t)) gets.push(r);
+  });
+  var fits = function (o, i) {
+    if (i.d < o.d) return false;
+    var days = Math.abs(finRvDays_(o.d, i.d)), gap = i.in - o.out;
+    return gap >= 0 && gap <= Math.ceil(o.out * 0.07 * Math.max(days, 90) / 365);
+  };
+  // 서로 상대가 하나뿐인 짝부터 정하고, 남은 것으로 되풀이(순서와 상관없이 같은 결과)
+  for (var go = true; go;) {
+    go = false; var pick = [];
+    puts.forEach(function (o) {
+      if (o.pair) return;
+      var c = gets.filter(function (i) { return !i.pair && fits(o, i); }); if (c.length !== 1) return;
+      if (puts.filter(function (p) { return !p.pair && fits(p, c[0]); }).length === 1) pick.push([o, c[0]]);
+    });
+    pick.forEach(function (p) {
+      var o = p[0], i = p[1], rest = i.in - o.out; if (o.pair || i.pair) return;
+      o.pair = i; i.pair = o; o.pairWhy = i.pairWhy = '정기예금 넣고 찾음' + (rest ? ' · 이자 ' + finRvWon_(rest) + '원' : ''); i.depInt = rest; go = true;
+    });
+  }
 }
