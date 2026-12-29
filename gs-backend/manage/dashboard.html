@@ -1,7 +1,6 @@
 <div class="view" id="view-dashboard">
   <div class="view-head"><h2>오늘</h2></div>
   <div class="view-body">
-    <div id="dashSc"></div><!-- [2026-12-24] 바로가기 — 자주 여시는 것만(shortcuts.html scDrawDash_) -->
     <!-- [2026.10.22] 오늘 할 일 한 줄(기기 3종 2차) — 휴대폰 창구·현황판과 같은 목록(todo_list)의 건수만. 목록 자체는 아래 각 카드에 있으므로
          여기서는 되풀이하지 않고(시각적 중복 금지) 누르면 그 카드로 간다. 넥스가 묻는 질문만 다른 카드에 없어 펼쳐 보인다. -->
     <div class="card dash-cover" id="dashTodayCard" style="padding:10px 14px;">
@@ -234,7 +233,6 @@
     dashCommP_ = callGas('comm_status', {});
     dashCommP_.then(function(){ dashCommP_ = null; }, function(){ dashCommP_ = null; });
     loadDashToday_();
-    if (typeof nxScLoad_ === 'function') nxScLoad_().then(scDrawAll_, function(){}); // [2026-12-24] 바로가기 한 줄 — 못 받아도 「오늘」은 그대로
     loadDashDeadlines();
     loadDashOrder_();
     loadDashBk_();
@@ -1499,8 +1497,8 @@ function orToNex_(t){
       }).catch(function(){});
       // 「야간 자동점검 상태」 카드 한두 줄
       var rt = r.routine || {}, rl = rt.last, parts = [];
-      if (rt.off) parts.push('<span style="color:var(--sub);">🛠 주간 루틴 꺼짐(' + esc(String(rt.off).slice(5)) + ') — 밤 셀프혁신이 대신</span>');
-      else if (rt.missing) parts.push('<span style="color:#b3261e;">⚠ 이번 주 개발자 실행 기록 없음' + (rl ? '(마지막 ' + esc(String(rl.date).slice(5)) + ')' : '') + '</span>');
+      if (rt.off) parts.push('<span style="color:var(--sub);">🛠 일괄처리 쉬는 중(' + esc(String(rt.off).slice(5)) + '부터)</span>');
+      else if (rt.missing) parts.push('<span style="color:#b3261e;">⚠ 일괄처리(' + esc(rt.cycle || '매주 월요일') + ') 실행 기록 없음' + (rl ? '(마지막 ' + esc(String(rl.date).slice(5)) + ')' : '') + '</span>');
       else if (rl) parts.push('🛠 개발자 실행 ' + esc(String(rl.date).slice(5)) + ' — ' + (rl.status === 'error' ? '⚠ 멈춤' : rl.status === 'none' ? '후보 없음' : '고침 ' + (rl.fixed || []).length + '건 · 넘김 ' + (rl.skipped || []).length + '건') + (/^https:\/\/github\.com\//.test(String(rl.pr || '')) ? ' <a href="' + esc(rl.pr) + '" target="_blank" rel="noopener">수정안</a>' : ''));
       // [2026-12-03 셀프개선 장부] 한 줄 — 급함·다시 생김·가장 오래 묵은 것(누르면 설정 › 운영·반영 탭 「셀프개선 장부」 카드)
       var si = r.selfImp;

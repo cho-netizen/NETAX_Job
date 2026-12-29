@@ -403,6 +403,19 @@
       <h3>셀프개선 장부</h3>
       <div class="nx-help">밤마다 찾은 고칠 거리(건의·오류·자가점검·배포 직후 점검·넥스작업 GAS화 등)를 번호(S-…)로 한 줄씩 따라갑니다 — 새로 → 고치는 중 → 반영됨 → 효과 확인. 줄을 누르면 내용·날짜가 펼쳐지고, 「넘김」·「닫음」은 까닭을 적어야 눌립니다. AI 비용 0.</div>
       <div id="siSum" class="settings-tool-desc" style="margin:0 0 8px; padding:6px 8px; border:1px solid var(--line); border-radius:6px;">셀프개선 장부를 불러오는 중…</div>
+      <!-- [2026-12-29] 세무사님 「설정탭에서 일괄처리의 처리주기를 설정할 수 있도록」 — 웹 Claude Code가 개선 후보·건의를 한꺼번에 고치는 날 -->
+      <div id="siCyBox" style="display:none; margin:0 0 8px; padding:6px 8px; border:1px solid var(--line); border-radius:6px; font-size:13px;">
+        <div style="display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center;">
+          <b>일괄처리 주기</b>
+          <select id="siCyMode" title="개선 후보와 건의를 한꺼번에 고치는 날" style="width:auto;"><option value="day">매일</option><option value="week">요일 고르기</option><option value="off">쉬기</option></select>
+          <span id="siCyDays" style="display:inline-flex; flex-wrap:wrap; gap:4px 10px;"></span>
+          <select id="siCyHour" title="처리를 시작하는 시각" style="width:auto;"></select>
+          <button type="button" class="ghost-btn" id="siCySave" disabled>주기 저장</button>
+          <button type="button" class="ghost-btn" id="siCyRun" title="주기와 상관없이 일괄처리를 바로 한 번 시작">지금 처리</button>
+          <button type="button" class="ghost-btn" id="siCyKeyBtn" title="「지금 처리」와 아침 8시가 아닌 시각에 필요한 열쇠">열쇠 넣기</button>
+        </div>
+        <div id="siCyNote" style="font-size:12px; color:var(--sub); margin-top:4px;"></div>
+      </div>
       <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px; align-items:center;">
         <select id="siFView" title="보기"><option value="open">열린 것</option><option value="shipped">반영됨(효과 확인 기다림)</option><option value="done" title="효과 확인·넘김·닫음·안 보임">끝난 것</option><option value="all">전체</option></select>
         <select id="siFSrc" title="출처"><option value="">출처 모두</option></select>
@@ -429,6 +442,72 @@
     var STC = { '새로': '#1a73e8', '고치는 중': '#e37400', '다시 생김': '#b3261e', '반영됨': '#188038', '효과 확인': '#5f6368', '넘김': '#5f6368', '닫음': '#5f6368', '안 보임': '#9aa0a6' };
     var PRI = { 1: '<span style="color:#b3261e; font-weight:600;">1 급함</span>', 2: '<span>2 보통</span>', 3: '<span style="color:var(--sub);">3 나중</span>' };
     function tokenOk(){ try { return !!sessionStorage.getItem('nxManageSessionToken'); } catch (e) { return true; } }
+    // ── 일괄처리 주기: 고르기 → 「주기 저장」. 저장 안 한 고침은 목록을 다시 불러와도 덮지 않음
+    var cyBox = document.getElementById('siCyBox'), cyMode = document.getElementById('siCyMode'), cyDays = document.getElementById('siCyDays'), cySave = document.getElementById('siCySave'), cyNote = document.getElementById('siCyNote'), cyHour = document.getElementById('siCyHour'), cyRun = document.getElementById('siCyRun'), cyKeyBtn = document.getElementById('siCyKeyBtn'), cyNow = null;
+    function cyHm(h){ return h === 0 ? '밤 12시' : h < 6 ? '새벽 ' + h + '시' : h < 12 ? '아침 ' + h + '시' : h === 12 ? '낮 12시' : h < 18 ? '오후 ' + (h - 12) + '시' : h < 21 ? '저녁 ' + (h - 12) + '시' : '밤 ' + (h - 12) + '시'; }
+    for (var cyI = 0; cyI < 24; cyI++) cyHour.add(new Option(cyHm(cyI), cyI));
+    cyDays.innerHTML = [1, 2, 3, 4, 5, 6, 0].map(function(d){ return '<label style="display:inline-flex; gap:3px; align-items:center; cursor:pointer; margin:0;"><input type="checkbox" value="' + d + '" style="width:auto; margin:0;">' + '일월화수목금토'.charAt(d) + '</label>'; }).join('');
+    function cyPick(){ return { mode: cyMode.value, days: cyMode.value === 'week' ? [].slice.call(cyDays.querySelectorAll('input:checked')).map(function(x){ return Number(x.value); }) : [], hour: Number(cyHour.value) }; }
+    function cyKey(c){ return c.mode + ':' + (c.mode === 'week' ? c.days.slice().sort().join('') : '') + (c.mode === 'off' ? '' : '@' + c.hour); }
+    function cyDirty(){ return !!cyNow && cyKey(cyPick()) !== cyKey(cyNow); }
+    function cyPaint(){
+      var p = cyPick(), dirty = cyDirty(), none = p.mode === 'week' && !p.days.length;
+      cyDays.style.display = p.mode === 'week' ? 'inline-flex' : 'none';
+      cyHour.style.display = p.mode === 'off' ? 'none' : '';
+      [].forEach.call(cyHour.options, function(x){ x.disabled = !cyNow.hasKey && x.value !== '8' && Number(x.value) !== cyNow.hour; });
+      cyKeyBtn.textContent = cyNow.hasKey ? '열쇠 바꾸기' : '열쇠 넣기';
+      cySave.disabled = !dirty || none;
+      cyNote.textContent = none ? '처리할 요일을 하나 이상 골라 주세요.' : dirty ? '아직 저장하지 않았습니다.' : cyNow.mode === 'off' ? '일괄처리를 쉽니다 — 개선 후보는 장부에 계속 쌓이고, 🚨 긴급 건의를 직접 실행하는 것은 됩니다.'
+        : '지금 ' + cyNow.label + (cyNow.saved ? '' : '(처음 값)') + ' ' + cyHm(cyNow.hour) + '에 웹 Claude Code가 개선 후보와 건의를 한꺼번에 고쳐 수정안으로 올립니다 · 다음 ' + String(cyNow.next).slice(5) + '(' + cyNow.nextDay + ')';
+      if (!cyNow.hasKey) cyNote.appendChild(document.createElement('div')).textContent = '「지금 처리」와 아침 8시가 아닌 시각은 열쇠를 한 번 넣어야 됩니다.' + (cyNow.mode !== 'off' && cyNow.hour !== 8 ? ' 지금은 열쇠가 없어 정하신 시각에 시작하지 못합니다.' : '');
+      var f = cyNow.fire;
+      if (f && f.at) {
+        var ln = cyNote.appendChild(document.createElement('div'));
+        ln.textContent = '마지막 시작(' + f.by + ') ' + String(f.at).slice(5) + ' — ' + (f.ok ? '시작함 ' : f.wait ? '시작하는 중' : '시작하지 못함: ' + f.err);
+        if (!f.ok && !f.wait) ln.style.color = '#b3261e';
+        if (f.ok && /^https:\/\/claude\.ai\//.test(f.url || '')) { var a = ln.appendChild(document.createElement('a')); a.href = f.url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = '진행 보기'; }
+      }
+    }
+    function cyDraw(c){
+      if (!c || cyDirty()) return;
+      cyNow = c; cyBox.style.display = ''; cyMode.value = c.mode === 'day' || c.mode === 'off' ? c.mode : 'week'; cyHour.value = String(c.hour);
+      [].forEach.call(cyDays.querySelectorAll('input'), function(x){ x.checked = (c.mode === 'week' ? c.days : [1]).indexOf(Number(x.value)) !== -1; });
+      cyPaint();
+    }
+    cyMode.addEventListener('change', cyPaint); cyDays.addEventListener('change', cyPaint); cyHour.addEventListener('change', cyPaint);
+    // 새 값은 받되 아직 저장 안 한 고르기는 그대로 둠
+    function cyTake(c){ if (!c) return; if (cyDirty()) { cyNow.hasKey = c.hasKey; cyNow.fire = c.fire; cyPaint(); } else cyDraw(c); }
+    cyRun.addEventListener('click', function(){
+      if (!cyNow) return;
+      if (!cyNow.hasKey) { toast('「열쇠 넣기」를 먼저 해 주세요'); cyKeyBtn.focus(); return; }
+      nxConfirm_('개선 후보와 건의를 지금 한꺼번에 처리할까요?\n정하신 주기는 그대로이고, Claude 사용량이 한 번 더 듭니다.').then(function(y){
+        if (!y) return;
+        cyRun.disabled = true; cyRun.textContent = '시작하는 중…';
+        callGas('selfimp_set', { fireNow: 1 }).then(function(res){
+          cyTake(res && res.cycle);
+          if (!res || !res.ok) throw new Error(res && res.error || '답이 없습니다');
+          toast('일괄처리를 시작했습니다');
+        }).catch(function(e){ toast('시작하지 못했습니다: ' + (e && e.message || e)); }).then(function(){ cyRun.disabled = false; cyRun.textContent = '지금 처리'; });
+      });
+    });
+    cyKeyBtn.addEventListener('click', function(){
+      nxPrompt_('일괄처리 열쇠(sk-ant-oat01-…)를 붙여 주세요.\nclaude.ai/code/routines › 「job 개선 후보 처리」 › 편집 › Trigger 「+」 › API › Generate token에서 만듭니다(한 번만 보임).\n빈칸으로 확인하면 넣어 둔 열쇠를 지웁니다.', '').then(function(tok){
+        if (tok === null || tok === undefined || tok === false) return;
+        tok = String(tok).trim();
+        if (!tok && !(cyNow && cyNow.hasKey)) return;
+        callGas('selfimp_set', { fireToken: tok }).then(function(res){
+          if (!res || !res.ok) throw new Error(res && res.error || '답이 없습니다');
+          cyTake(res.cycle); toast(res.cleared ? '열쇠를 지웠습니다' + (res.note ? ' — ' + res.note : '') : '열쇠를 넣었습니다');
+        }).catch(function(e){ toast('열쇠를 넣지 못했습니다: ' + (e && e.message || e)); });
+      });
+    });
+    cySave.addEventListener('click', function(){
+      var p = cyPick(); cySave.disabled = true; cyMode.disabled = cyHour.disabled = true; cyNote.textContent = '저장하는 중…';
+      callGas('selfimp_set', { cycle: p }).then(function(res){
+        if (!res || !res.ok) throw new Error(res && res.error || '저장하지 못했습니다');
+        cyNow = null; cyMode.disabled = cyHour.disabled = false; cyDraw(res.cycle); toast('일괄처리 주기를 저장했습니다 — ' + res.cycle.label + (res.cycle.mode === 'off' ? '' : ' ' + cyHm(res.cycle.hour)));
+      }).catch(function(e){ cyMode.disabled = cyHour.disabled = false; cyPaint(); toast('일괄처리 주기를 저장하지 못했습니다: ' + (e && e.message || e)); });
+    });
     function sumHtml(s){
       if (!s) return '아직 장부가 없습니다 — 「다시 맞추기」를 누르거나 오늘 밤 점검 뒤에 생깁니다.';
       var c = s.count || {}, rt = s.routine;
@@ -437,8 +516,8 @@
       // [2026-12-23 조치 흐름] 고칠 것이 정한 날(급함 1은 3일·2는 7일·그 밖 14일) 안에 안 움직이면 기한 넘김 — 고치거나 까닭을 적어 닫을 때까지 남음
       if (s.overdue && s.overdue.length) bits.unshift('<span style="color:#b3261e;" title="' + esc(s.overdue.slice(0, 8).join(' / ')) + '">기한 넘김 <b>' + s.overdue.length + '</b></span>');
       if (s.mine) bits.push('세무사님 몫 <b>' + s.mine + '</b>');
-      if (rt && rt.off) bits.push('<span style="color:var(--sub);">주간 루틴 꺼짐(' + esc(String(rt.off).slice(5)) + ') — 밤 셀프혁신이 대신</span>');
-      else if (rt && rt.weeks >= 1) bits.push('<span style="color:#b3261e;">주간 루틴 ' + rt.weeks + '주째 안 돎(마지막 ' + esc(String(rt.date).slice(5)) + ')</span>');
+      if (rt && rt.off) bits.push('<span style="color:var(--sub);">일괄처리 쉬는 중(' + esc(String(rt.off).slice(5)) + '부터)</span>');
+      else if (rt && (rt.missing || rt.weeks >= 1)) bits.push('<span style="color:#b3261e;">일괄처리 실행 기록 ' + (rt.weeks >= 1 ? rt.weeks + '주째 ' : '') + '없음(마지막 ' + esc(String(rt.date).slice(5)) + ')</span>');
       return bits.join(' · ') + (s.oldest ? ' · 가장 오래 묵은 것 ' + s.oldest + '일' : '') + '<div style="font-size:12px; color:var(--sub); margin-top:2px;">맞춘 때 ' + esc(String(s.at || '').slice(5)) + ' · 전체 ' + (s.total || rows.length) + '줄</div>';
     }
     function fillSrc(){
@@ -484,7 +563,7 @@
     function render(res){
       if (!res || res.ok === false){ sumBox.textContent = '장부를 불러오지 못했습니다' + (res && res.error ? ': ' + res.error : ''); return; }
       rows = res.rows || []; sum = res.summary;
-      sumBox.innerHTML = sumHtml(sum);
+      sumBox.innerHTML = sumHtml(sum); cyDraw(res.cycle);
       if (sum && sum.url){ link.href = sum.url; link.style.display = ''; }
       fillSrc(); draw();
     }
@@ -539,7 +618,7 @@
         <button type="button" class="ghost-btn" id="stBtnSaveTimes" title="저장할 때마다 걸린 시간 — 서버 안에서 걸린 시간(최근 6시간)과 이 기기에서 잰 왕복 시간(최근 100건), 뒤에서 할 일 남은 수">저장 걸린 시간</button>
         <button type="button" class="ghost-btn" id="stBtnSelfCheck" title="세액계산 엔진 정답 사례·사건/고객/예약/AI대화 읽기를 지금 점검합니다(AI 비용 0, 매일 밤 자동으로도 돔)">자가점검</button>
         <!-- [2026-12-03] 「개선 후보」 단추는 아래 「셀프개선 장부」 카드로 옮김(계획서 ㉡) -->
-        <button type="button" class="ghost-btn" id="stBtnGhPrs" title="주간 루틴(웹 Claude Code)이 깃허브에 올린 수정안을 여기서 보고 ✅ 승인·반영 또는 ✖ 반려합니다 — 깃허브 사이트에 가지 않아도 됩니다">수정안</button>
+        <button type="button" class="ghost-btn" id="stBtnGhPrs" title="일괄처리(웹 Claude Code)가 깃허브에 올린 수정안을 여기서 보고 ✅ 승인·반영 또는 ✖ 반려합니다 — 깃허브 사이트에 가지 않아도 됩니다">수정안</button>
         <button type="button" class="ghost-btn" id="stBtnGhToken" title="승인·반려에 필요한 깃허브 열쇠(저장소 NETAX_Job 하나만, Contents·Pull requests 쓰기)를 넣습니다. 비워서 저장하면 지웁니다">깃허브 열쇠</button>
         <button type="button" class="ghost-btn" id="stBtnGhDeploy" title="웹 Claude Code가 깃허브에 올리고 세무사님이 승인(Merge)한 수정을 job에 반영합니다">수정 반영</button>
         <button type="button" class="ghost-btn" id="stBtnRollback" title="방금 반영한 수정 때문에 job이 이상하면, 바로 앞 버전으로 되돌립니다(주소는 그대로). 되돌린 뒤 자동으로 점검합니다">되돌리기</button>

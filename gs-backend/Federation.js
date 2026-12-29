@@ -568,7 +568,7 @@ function kakaoCaseMessages_(c, max) {
 
 // ⑦ [2026.10.21] 주간 개발자 실행 기록 — 웹 Claude 루틴이 끝날 때 tools/routine-log.js로 깃허브 routine-log 가지 docs/routine-log.json에 남긴다.
 //  세무사님 결정(2026-10-21 "진행하고 다음항목으로 넘어가자"): 10-12 실행이 주간 한도로 멈췄는데 "성공"으로 남아 아무도 몰랐고, 10-19 실행이 넘긴 38건의 사유가 수정안 글에만 있었다.
-//  job은 읽기만 한다. 이번 주 월요일 10시(한국)가 지났는데 그 주 기록이 없으면 missing — 실행이 안 됐거나 기록 전에 멈춘 것.
+//  job은 읽기만 한다. 설정에서 고르신 일괄처리 날(기본 매주 월요일) 고르신 시각 두 시간 뒤가 지났는데 그날부터의 기록이 없으면 missing — 실행이 안 됐거나 기록 전에 멈춘 것.
 function commRoutineLog_() {
   var cache = CacheService.getScriptCache(), hit = cache.get('routine_log_json'), txt = hit;
   if (hit === null) {
@@ -577,18 +577,15 @@ function commRoutineLog_() {
   }
   var arr = []; try { arr = JSON.parse(txt || '[]'); } catch (e) { arr = []; }
   if (!Array.isArray(arr)) arr = [];
-  var kst = new Date(Date.now() + 9 * 3600000), dow = kst.getUTCDay(); // 0=일
-  var monday = new Date(kst.getTime() - ((dow + 6) % 7) * 86400000), mondayStr = monday.toISOString().slice(0, 10);
-  var pastMon10 = ((dow + 6) % 7) > 0 || kst.getUTCHours() >= 10;
-  var thisWeek = arr.filter(function (e) { return e && String(e.date || '') >= mondayStr; });
   var last = arr.length ? arr[arr.length - 1] : null;
   var pcTodo = last ? (last.skipped || []).filter(function (s) { return s && s.pc; }) : [];
-  // [2026-12-23 설정 탭 일소 F9] 주간 루틴은 12-22에 껐다(밤 셀프혁신이 대신) — 그 뒤 기록이 없으면 「꺼짐」으로 알리고 「N주째 안 돎」 빨간 줄을 띄우지 않는다.
-  //  나중에 다시 켜서 그날 뒤 기록이 생기면 예전처럼 본다.
-  var off = !(last && String(last.date || '').slice(0, 10) >= COMM_ROUTINE_OFF_SINCE_);
-  return { last: last, recent: arr.slice(-6).reverse(), weekStart: mondayStr, missing: !off && pastMon10 && !thisWeek.length, pcTodo: off ? [] : pcTodo, off: off ? COMM_ROUTINE_OFF_SINCE_ : '' };
+  // [2026-12-29 일괄처리 주기] 요일을 코드에 박지 않고 설정에서 고르신 주기(SelfImprove.js si_cycle_)로 본다. 「쉬기」를 고르셨을 때만 off.
+  //  주기를 바꾸신 날과 그 전 날짜는 새 주기로 따지지 않는다.
+  var cy = si_cycle_(), off = cy.mode === 'off' ? (cy.at || '-') : '';
+  var due = cy.lastDue && (!cy.at || cy.lastDue > cy.at) ? cy.lastDue : '';
+  var missing = !!due && !arr.some(function (e) { return e && String(e.date || '').slice(0, 10) >= due; });
+  return { last: last, recent: arr.slice(-6).reverse(), missing: missing, pcTodo: off ? [] : pcTodo, off: off, cycle: cy.label, cycleSaved: cy.saved };
 }
-var COMM_ROUTINE_OFF_SINCE_ = '2026-12-22';
 // OpenRouter 키 넣기(「위원 상태」 목록의 「넣기」 단추)(세무사님이 직접 입력 — 값은 되돌려 주지 않음)
 var AI_KEY_NAMES_ = ['OPENROUTER_API_KEY'];
 function aiSetKey_(body) {

@@ -128,16 +128,7 @@
       <button type="button" class="nxai-pv-tab nx-tab sub" data-pv="view" id="nxAiPvTabView">미리보기</button>
       <span class="nxai-spacer"></span>
       <button type="button" class="nxai-icon dark" id="nxAiPvPosBtn" title="미리보기 위치">A</button>
-      <!-- [2026.11.25] 떠 있는 단추 넷(도움말·건의·손글씨 메모·보여주기)이 미리보기 칸 아래쪽(시트 탭 줄)을 가렸다 — 세무사님 "뜬버튼이 시트를 가린다" → "권장대로 하라":
-           미리보기 칸이 보이는 동안은 넷을 숨기고(body.nx-pv-fab) 이 「⋯」 하나로 모음. 누르면 넷이 차림표로 펼쳐지고, 고르면 원래 단추 일을 그대로 함 -->
-      <button type="button" class="nxai-icon dark" id="nxAiPvFab" title="도움말·개선 건의·손글씨 메모·고객에게 보여주기" aria-haspopup="true" aria-expanded="false">⋯</button>
       <button type="button" class="nxai-icon dark nxai-fold" id="nxAiPvToggle" title="미리보기 칸 숨기기">»</button>
-      <div class="nxai-pv-fabmenu" id="nxAiPvFabMenu" role="menu" hidden>
-        <button type="button" role="menuitem" data-fab="globalHelpBtn">❓ 이 화면 도움말</button>
-        <button type="button" role="menuitem" data-fab="nxSuggestBtn">💬 개선 건의 적기</button>
-        <button type="button" role="menuitem" data-fab="nxHandMemoBtn">✍ 손글씨 메모</button>
-        <button type="button" role="menuitem" data-fab="nxPresentBtn">🖥 고객에게 보여주기</button>
-      </div>
     </div>
     <div class="nxai-pv-tidy" id="nxAiPvTidy" hidden></div>
     <div class="nxai-pv-files" id="nxAiPvFiles"><div class="nxai-muted">사건 화면을 열면(또는 넥스에게 사건 이름을 말하면) 그 사건 폴더의 자료가 여기 보입니다.</div></div>
@@ -516,15 +507,6 @@
   html.nx-dark #nxAiPvPosBtn.fixed{ background:var(--gold); color:var(--navy); border-color:var(--gold); }
   .nxai-pv-head{ display:flex; align-items:center; gap:4px; padding:6px 8px; border-bottom:1px solid var(--line); position:relative; }
   /* [2026.11.25] 미리보기 칸이 보이는 동안 떠 있는 단추 넷을 숨기고 머리줄 「⋯」 차림표로(세무사님 "뜬버튼이 시트를 가린다" → "권장대로 하라") — 고객에게 보여주기 중엔 원래 단추 그대로(풀 길이 있어야 함) */
-  #nxAiPvFab{ display:none; font-size:15px; font-weight:700; min-width:22px; text-align:center; }
-  body.nx-pv-fab:not(.nx-present) #nxAiPvFab{ display:inline-block; }
-  body.nx-pv-fab:not(.nx-present) #globalHelpBtn, body.nx-pv-fab:not(.nx-present) #nxSuggestBtn, body.nx-pv-fab:not(.nx-present) #nxHandMemoBtn, body.nx-pv-fab:not(.nx-present) #nxPresentBtn, body.nx-pv-fab:not(.nx-present) #nxFabMore{ display:none !important; }
-  .nxai-pv-fabmenu{ position:absolute; right:8px; top:100%; z-index:1001; display:flex; flex-direction:column; min-width:176px; padding:4px; background:#fff; border:1px solid var(--line); border-radius:8px; box-shadow:0 4px 16px rgba(0,0,0,0.18); }
-  .nxai-pv-fabmenu[hidden]{ display:none; }
-  .nxai-pv-fabmenu button{ text-align:left; padding:7px 10px; border:none; background:none; border-radius:6px; font-size:13px; cursor:pointer; color:inherit; white-space:nowrap; }
-  .nxai-pv-fabmenu button:hover, .nxai-pv-fabmenu button:focus-visible{ background:#eef2f7; }
-  html.nx-dark .nxai-pv-fabmenu{ background:#141a26; border-color:#273042; }
-  html.nx-dark .nxai-pv-fabmenu button:hover, html.nx-dark .nxai-pv-fabmenu button:focus-visible{ background:#1f2838; }
   /* [2026.10.31] 사건 자료·미리보기 탭 모양은 공통 하위 탭(style.html .nx-tab) */
   .nxai-pv-files{ flex:1; overflow-y:auto; padding:8px; min-height:0; }
   /* [2026.10.20] 사건 작업대 — 위 칸 산출물 / 아래 칸 증빙(각자 스크롤) */
@@ -825,7 +807,7 @@
   //  가로 와이드: 오른쪽 옆 창을 넓힘(왼쪽 화면은 ㉠ 860px 이상 남김). 세로로 세운 와이드: 위는 보던 화면, 아래 넥스(㉤ 위 45%).
   //  좁은 화면(세로 모니터·노트북·태블릿·휴대폰)은 예전대로 가운데로 크게(view 'ai'). 넥스는 옆 창(mode 'side')에 있으므로
   //  화면 사건 따라가기·사건 고르기 등은 옆 창과 같고, 대화 목록·미리보기 칸만 큰 모양(.mode-tab.in-big)으로 보인다.
-  var NXAI_BIG_LEFT_MIN_ = 860, NXAI_BIG_MIN_W_ = 1000, NXAI_BIG_MENU_W_ = 40;
+  var NXAI_BIG_LEFT_MIN_ = 860, NXAI_BIG_FROM_W_ = 1200, NXAI_BIG_MENU_W_ = 40;
   var nxAiBigOn_ = false, nxAiBigWas_ = false; // On: 세무사님이 「크게」를 누른 뜻(이 기기 기억) · Was: 지난번에 실제로 큰 모양이었나
   // [2026.12.03] 세무사님 「3840*2160 으로 사용중이다」 — 글자 크기(설정 › 화면)는 body 전체를 확대(zoom)하므로, 폭·높이 셈은 확대를 나눈 값(CSS 픽셀)으로 한다.
   //  안 나누면 130%·150%에서 넥스 창이 1.3·1.5배로 커져 왼쪽 화면이 정한 몫(860)보다 좁아진다. 끌 때 손가락 자리(clientX/Y)도 화면 픽셀이라 나눈다.
@@ -836,17 +818,18 @@
     if (b.contains('lay-phone') || b.contains('lay-tablet') || b.contains('lay-cover') || window.nxCover) return '';
     var v = nxAiBigView_(), w = v.w, h = v.h;
     if (h >= w * 1.3 && h * 0.55 >= 900) return 'v'; // 세로로 세운 화면이 먼저 — 4K 세로(2160×3840)는 옆으로도 들어가지만 위아래로
-    if (w - NXAI_BIG_MENU_W_ - NXAI_BIG_LEFT_MIN_ >= NXAI_BIG_MIN_W_) return 'h';
+    if (w >= NXAI_BIG_FROM_W_) return 'h';
     return '';
   }
+  // [2026-12-29] 요청 R2612262033(노트북에서 「크게」를 누르면 왼쪽 화면이 사라짐) — 노트북 폭에서는 두 쪽 최소 폭을 창 폭에 맞춰 줄여 왼쪽을 남긴다
+  function nxAiBigLeft_(w){ return Math.min(NXAI_BIG_LEFT_MIN_, Math.max(480, Math.round(w * 0.4))); }
+  function nxAiBigClamp_(want, w){ var max = w - NXAI_BIG_MENU_W_ - nxAiBigLeft_(w); return Math.round(Math.min(Math.max(want || Math.min(1700, max), Math.min(840, max)), max)); }
   function nxAiPanes_(){ var r = nxAiEl_('nxAi'); return nxAiMode === 'tab' || !!(r && r.classList.contains('in-big')); }
   function nxAiBigSize_(fit){
     var side = nxAiEl_('sideAI'); if (!side) return;
     var vw = nxAiBigView_();
     if (fit === 'h'){
-      var maxW = vw.w - NXAI_BIG_MENU_W_ - NXAI_BIG_LEFT_MIN_;
-      var w = parseInt(nxAiLs_('nxAiBigW'), 10) || Math.min(1700, maxW);
-      side.style.setProperty('--ai-big-w', Math.round(Math.min(Math.max(w, 840), maxW)) + 'px');
+      side.style.setProperty('--ai-big-w', nxAiBigClamp_(parseInt(nxAiLs_('nxAiBigW'), 10), vw.w) + 'px');
     }
     if (fit === 'v'){
       var H = vw.h, hh = parseInt(nxAiLs_('nxAiBigH'), 10) || Math.round(H * 0.55);
@@ -885,7 +868,14 @@
 
   // script.html의 showView가 화면을 바꿀 때마다 부른다.
   var nxAiBackView_ = 'dashboard'; // 「작게」로 돌아갈 화면 = 크게 열기 직전에 보던 화면
+  var nxAiPinWait_ = false; // 고정해 두셨지만 아직 대시보드라 접어 둔 상태
   function nxAiOnViewChange_(name){
+    if (nxAiPinWait_ && name !== 'dashboard' && name !== 'ai' && name !== 'coverqr'){
+      nxAiPinWait_ = false;
+      var sp = nxAiEl_('sideAI');
+      if (sp && !sp.classList.contains('nxai-away')) sp.classList.add('expanded');
+      if (nxAiLs_('nxSideBig') === '1') nxAiBigOn_ = true;
+    }
     if (name !== 'ai') nxAiBackView_ = name;
     nxAiSetMode_(name === 'ai' ? 'tab' : 'side');
     if (name === 'ai'){
@@ -2309,6 +2299,12 @@
         nxAiPvUpdateDirty_();
       }, function(e){ nxAiToast_(e.message); });
     };
+    // [2026-12-29 S-0148] 열린 문서 없이 받은 수정안 — 고칠 문서를 모른 채 열다 화면 오류로 멈췄다. 미리보기에 연 문서가 있으면 거기에, 없으면 알린다
+    if (!targetFile){
+      if (nxAiPanes_() && nxAiPreviewFile && nxAiPreviewText !== null){ nxAiPvShowTab_('view'); show(); }
+      else nxAiToast_('어느 문서를 고칠지 정해지지 않았습니다 — 사건 자료에서 그 문서를 연 뒤 다시 눌러 주세요.');
+      return;
+    }
     if (!nxAiPanes_()) nxAiOpenBig_();
     if (nxAiPreviewFile && targetFile && nxAiPreviewFile.id === targetFile.id && nxAiPreviewText !== null){ nxAiPvShowTab_('view'); show(); return; }
     nxAiOpenPreview_(targetFile).then(show);
@@ -2527,7 +2523,7 @@
       ? nxAiJobCall_('nexjob_resume', { id: jobId }, opts.signal).then(function(r){ if (r && r.error && !r.status) throw new Error(r.error); return nxAiJobDrive_(jobId, null, opts); })
       : nxAiJobDrive_(jobId, null, opts);
     return nxAiJobFinish_(p, jobId, conv, opts).catch(function(err){
-      if (err && err.name === 'AbortError'){ nxAiJobCall_('nexjob_stop', { id: jobId }).catch(function(){}); nxAiJobReg_(conv.id, null); opts.onAbort(); return; }
+      if (err && err.name === 'AbortError'){ if (nxAiStopBy_) nxAiJobCall_('nexjob_stop', { id: jobId, by: nxAiStopBy_ }).catch(function(){}); nxAiJobReg_(conv.id, null); opts.onAbort(); return; }
       if (/찾지 못했습니다/.test(String(err && err.message))) nxAiJobReg_(conv.id, null);
       opts.onError('오류: ' + (err && err.message ? err.message : err));
     }).then(function(){ delete nxAiJobWatching_[jobId]; nxAiTurnEnd_(myAb); });
@@ -3631,7 +3627,7 @@
       nxAiJobReg_(conv.id, { id: jobId, at: Date.now(), q: q.slice(0, 80) });
       return nxAiJobFinish_(nxAiJobTalk_(jobId, start, opts), jobId, conv, opts);
     }).catch(function(err){
-      if (err && err.name === 'AbortError'){ nxAiJobCall_('nexjob_stop', { id: jobId }).catch(function(){}); nxAiJobReg_(conv.id, null); opts.onAbort(); return; }
+      if (err && err.name === 'AbortError'){ if (nxAiStopBy_) nxAiJobCall_('nexjob_stop', { id: jobId, by: nxAiStopBy_ }).catch(function(){}); nxAiJobReg_(conv.id, null); opts.onAbort(); return; }
       opts.onError('오류: ' + (err && err.message ? err.message : err));
     });
   }
@@ -3765,7 +3761,7 @@
           if (r && r.error && !r.status) throw new Error(r.error);
           return nxAiJobDrive_(jobId, null, o);
         }), jobId, conv, o).catch(function(err){
-          if (err && err.name === 'AbortError'){ nxAiJobCall_('nexjob_stop', { id: jobId }).catch(function(){}); o.onAbort(); return; }
+          if (err && err.name === 'AbortError'){ if (nxAiStopBy_) nxAiJobCall_('nexjob_stop', { id: jobId, by: nxAiStopBy_ }).catch(function(){}); o.onAbort(); return; }
           o.onError('오류: ' + (err && err.message ? err.message : err));
         });
       }, s);
@@ -7871,7 +7867,9 @@
     if (nxAiAbort){ nxAiToast_('넥스가 앞 말씀에 아직 답하는 중입니다 — 끝난 뒤 다시 눌러 주세요.'); return false; }
     input.value = String(text || ''); nxAiSend_(); return true;
   };
+  var nxAiSentAt_ = 0, nxAiStopBy_ = '';
   function nxAiSend_(){
+    if (!nxAiAbort){ nxAiSentAt_ = Date.now(); nxAiStopBy_ = ''; }
     // [2026-12-02 여는 속도] 지난 대화를 먼저 보이는 몇 초 동안은 보내지 않는다(적은 글은 입력 칸에 그대로 남음)
     if (nxAiStaleHold_ && nxAiConv && nxAiConv.id === nxAiStaleHold_){ nxAiToast_('지난 대화를 먼저 보이는 중입니다 — 새 내용을 받는 대로(몇 초) 다시 보내 주세요.'); return; }
     var input = nxAiEl_('nxAiInput');
@@ -8533,7 +8531,8 @@
     });
     var input = nxAiEl_('nxAiInput');
     nxAiEl_('nxAiSend').addEventListener('click', function(){
-      if (nxAiAbort){ nxAiAbort.abort(); return; }
+      // [2026-12-29] 보내기를 두 번 톡 누르면 방금 맡긴 일이 멈추던 것 — 보낸 지 1.2초 안의 누름은 멈춤으로 안 본다
+      if (nxAiAbort){ if (Date.now() - nxAiSentAt_ < 1200) return; nxAiStopBy_ = 'button'; nxAiAbort.abort(); return; }
       nxAiSend_();
     });
     // 한글 조합 중 Enter는 글자 확정용(isComposing/229) — 전송하지 않는다. keyCode 13도 같이 본다
@@ -8684,10 +8683,11 @@
       var isOn = function(){ try { return localStorage.getItem('nx_side_pin') === '1'; } catch (e) { return false; } };
       var paint = function(){ pin.classList.toggle('on', isOn()); pin.title = (isOn() ? '사이드바 고정 켜짐 — 누르면 해제' : '사이드바 고정 — 켜면 바깥을 눌러도 접히지 않습니다'); };
       // [2026.11.01] 고정 = 자리 차지(.pinned), 풀면 덮어 보이기로 돌아감(왼쪽 메뉴 NETAX 줄과 같은 뜻)
-      pin.addEventListener('click', function(e){ e.stopPropagation(); try { localStorage.setItem('nx_side_pin', isOn() ? '0' : '1'); } catch (er) {} paint(); var s = nxAiEl_('sideAI'); if (s){ s.classList.toggle('pinned', isOn()); if (isOn()) s.classList.add('expanded'); } });
+      pin.addEventListener('click', function(e){ e.stopPropagation(); try { localStorage.setItem('nx_side_pin', isOn() ? '0' : '1'); } catch (er) {} nxAiPinWait_ = false; paint(); var s = nxAiEl_('sideAI'); if (s){ s.classList.toggle('pinned', isOn()); if (isOn()) s.classList.add('expanded'); } });
       paint();
-      var s0 = nxAiEl_('sideAI'); if (s0){ s0.classList.toggle('pinned', isOn()); if (isOn() && !s0.classList.contains('nxai-away')) s0.classList.add('expanded'); }
-      if (isOn() && nxAiLs_('nxSideBig') === '1'){ nxAiBigOn_ = true; nxAiApplyBig_(); }
+      var s0 = nxAiEl_('sideAI'); if (s0){ s0.classList.toggle('pinned', isOn()); }
+      // [2026-12-29] 요청 R2612271629(처음 로그인한 대시보드에 넥스 창이 뜸) — 고정·크게는 기억하되, 대시보드가 아닌 화면으로 처음 갈 때 펼친다
+      nxAiPinWait_ = isOn();
     })();
     (function(){
       var side = nxAiEl_('sideAI'); if (!side) return;
@@ -8700,7 +8700,7 @@
         var onMove = function(ev){
           var vw = nxAiBigView_();
           if (v){ var H = vw.h; document.body.style.setProperty('--ai-big-h', Math.round(Math.min(Math.max((window.innerHeight - ev.clientY) / vw.z, 500), H - 400)) + 'px'); }
-          else { var maxW = vw.w - NXAI_BIG_MENU_W_ - NXAI_BIG_LEFT_MIN_; side.style.setProperty('--ai-big-w', Math.round(Math.min(Math.max((window.innerWidth - ev.clientX) / vw.z, 840), maxW)) + 'px'); }
+          else { side.style.setProperty('--ai-big-w', nxAiBigClamp_((window.innerWidth - (window.nxDockW_ ? nxDockW_() : 0) - ev.clientX) / vw.z, vw.w) + 'px'); }
         };
         var onUp = function(){
           g.classList.remove('dragging');
@@ -8905,30 +8905,6 @@
     });
     document.addEventListener('nx-layout-change', nxAiApplyPvPos_);
     nxAiApplyPvPos_();
-    // [2026.11.25] 미리보기 칸이 보이는 동안(넓이·높이가 있을 때 — 넥스 탭이 아니거나 칸을 접으면 0) 떠 있는 단추 넷을 숨기고 머리줄 「⋯」로 모음.
-    //  폰은 떠 있는 단추가 원래 없고(아래 탭 줄) 칸이 화면을 다 쓰므로 빼고. 크기 바뀜 감시(ResizeObserver)라 탭·접기·위치 바꿈을 모두 따라감.
-    (function(){
-      var pv = nxAiEl_('nxAiPreview'), fab = nxAiEl_('nxAiPvFab'), menu = nxAiEl_('nxAiPvFabMenu');
-      if (!pv || !fab || !menu) return;
-      var close = function(){ menu.hidden = true; fab.setAttribute('aria-expanded', 'false'); };
-      var upd = function(){
-        var on = pv.offsetWidth > 0 && pv.offsetHeight > 0 && !document.body.classList.contains('lay-phone');
-        document.body.classList.toggle('nx-pv-fab', on);
-        if (!on) close();
-      };
-      if (window.ResizeObserver) new ResizeObserver(upd).observe(pv);
-      window.addEventListener('resize', upd);
-      document.addEventListener('nx-layout-change', upd);
-      upd();
-      fab.addEventListener('click', function(e){ e.stopPropagation(); var open = menu.hidden; menu.hidden = !open; fab.setAttribute('aria-expanded', open ? 'true' : 'false'); });
-      menu.addEventListener('click', function(e){
-        var b = e.target.closest && e.target.closest('button[data-fab]'); if (!b) return;
-        e.stopPropagation(); close();
-        var orig = document.getElementById(b.getAttribute('data-fab')); if (orig) orig.click(); // 원래 단추의 일을 그대로
-      });
-      document.addEventListener('click', function(e){ if (!menu.hidden && !(e.target.closest && e.target.closest('#nxAiPvFabMenu, #nxAiPvFab'))) close(); });
-      document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && !menu.hidden) close(); });
-    })();
     // 폰 탭 전환
     Array.prototype.forEach.call(document.querySelectorAll('#nxAiPhoneTabs button'), function(b){
       b.addEventListener('click', function(){ nxAiPhoneTab_(b.getAttribute('data-ph')); });
@@ -8962,7 +8938,8 @@
     // 사이드바 너비 조절(예전 aisidebar.html에서 그대로) — 이 기기에만 기억
     var WIDTH_KEY = 'nxAiSbWidth', MIN_W = 220;
     var side = nxAiEl_('sideAI'), handle = nxAiEl_('nxAiResize');
-    var maxW = function(){ return Math.max(MIN_W, window.innerWidth * 0.88); };
+    // [2026-12-29] 요청 R2612262033 — 고정(자리 차지)일 때는 왼쪽 화면이 나누기를 유지할 폭(500)은 남긴다. 덮어 나올 때는 예전대로
+    var maxW = function(){ var w = window.innerWidth; return Math.max(MIN_W, side && side.classList.contains('pinned') && w >= 900 ? Math.min(w * 0.88, w - 540) : w * 0.88); };
     if (side){
       var caseWatch_ = null;
       new MutationObserver(function(){
@@ -8974,12 +8951,12 @@
         }
       }).observe(side, { attributes: true, attributeFilter: ['class'] });
       // [2026.10.16] 📌 고정으로 처음부터 펼쳐져 있으면 위 감시가 펼침을 못 보므로 여기서 사건 따라가기를 시작한다(점검 중 사이드바가 화면 사건을 안 따라감)
-      if (!caseWatch_) caseWatch_ = setInterval(nxAiSyncToScreenCase_, 1500); // [2026.11.14] 옆 창을 접어 두어도 화면 따라 대화를 맞춘다
+      if (!caseWatch_) caseWatch_ = setInterval(nxAiSyncToScreenCase_, 1500); window.nxAiSyncNow = nxAiSyncToScreenCase_; /* [2026-12-29 S-0239·S-0240] 이음챗에서 방을 그리면 1.5초를 기다리지 않고 바로 따라간다 */ // [2026.11.14] 옆 창을 접어 두어도 화면 따라 대화를 맞춘다
       handle.addEventListener('pointerdown', function(e){
         if (nxAiMode !== 'side') return;
         e.preventDefault(); e.stopPropagation();
         handle.classList.add('dragging'); handle.setPointerCapture(e.pointerId);
-        var onMove = function(ev){ side.style.setProperty('--ai-w', Math.min(Math.max(window.innerWidth - ev.clientX, MIN_W), maxW()) + 'px'); };
+        var onMove = function(ev){ side.style.setProperty('--ai-w', Math.min(Math.max(window.innerWidth - (window.nxDockW_ ? nxDockW_() : 0) - ev.clientX, MIN_W), maxW()) + 'px'); };
         var onUp = function(){
           handle.classList.remove('dragging');
           handle.removeEventListener('pointermove', onMove); handle.removeEventListener('pointerup', onUp);
@@ -9649,7 +9626,7 @@
         var rest = bs.slice(m[0].length).trim();
         L.queue = [];
         clearInterval(nxAiTalk_.watch); nxAiTalk_.seq++;
-        try { if (nxAiAbort) nxAiAbort.abort(); } catch (e) {}
+        try { if (nxAiAbort){ nxAiStopBy_ = 'voice'; nxAiAbort.abort(); } } catch (e) {}
         nxAiTalkSet_('idle', '멈췄습니다');
         if (rest.length >= 2) nxAiLiveAskWhenFree_(rest); else nxAiTalkSayShort_('멈췄습니다');
         return;

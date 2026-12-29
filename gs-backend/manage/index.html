@@ -123,6 +123,7 @@
         <div class="menu-group-label">사건</div>
         <div class="menu-item" data-view="workmanage">📌 사건 목록</div>
         <div class="menu-item" data-view="casehandling">🧭 사건 작업</div><!-- [2026.11.01] 세무사님 "<사건 작업공간>을 <사건 작업>으로" -->
+        <div class="menu-item" data-view="lawsearch" data-phone-more>⚖️ 법령·서식</div><!-- [2026-12-29 요청 R2612262100] 자료 묶음에서 사건 묶음으로 -->
 
         <!-- [2026.11.11] 현장 묶음(폰·태블릿만, PC엔 안 보임) — 기기 3종 검토(10-22)에서 만든 휴대폰 창구 도구들을 앱 메뉴에서 바로 연다. script.html nxFieldOpen_ -->
         <div class="menu-group-label menu-field">현장</div>
@@ -130,7 +131,6 @@
         <div class="menu-item menu-field" data-field="sign">✍ 서명 받기</div>
         <div class="menu-item menu-field" data-field="pen">🖊 펜 표시</div>
         <div class="menu-item menu-field" data-field="talk">🗣 넥스에게 말하기</div>
-        <div class="menu-item menu-field" data-field="present">🖥 고객에게 보여주기</div>
         <div class="menu-item menu-field" data-field="board">📺 현황판</div>
 
         <!-- [2026-12-08] 기장대행 — 세무사님 「4대보험을 포함한 기장대행은 완전히 별개로 구축해야 한다」 → 「권장대로 하고 커푸배하라」(계획서 세목서비스_기장대행_다시짜기_계획서_20261208). 사건 틀과 섞지 않는 따로 선 구역.
@@ -147,17 +147,24 @@
         <div class="menu-item" data-view="collections" data-phone-more>💰 수금</div>
 
         <div class="menu-group-label" data-phone-more>자료</div>
-        <div class="menu-item" data-view="lawsearch" data-phone-more>⚖️ 법령·서식</div>
         <div class="menu-item" data-view="reporthub" data-phone-more>📚 보고서들</div>
         <div class="menu-item" data-view="homepost" data-phone-more>🌐 홈페이지 글</div><!-- [2026-12-23] netax.kr/글 쓰기·올리기(manage/homepost.html) -->
         <div class="menu-item" data-view="shortcuts" data-phone-more>🔗 바로가기</div><!-- [2026-12-24] 바깥 사이트 모음(manage/shortcuts.html) -->
         <div class="menu-item" data-view="taxgap" data-phone-more>🧾 건전세정</div><!-- [2026.11.12] 요청 R2611040743 — 세무행정 사각지대 사례 모음(manage/taxgap.html) -->
         <div class="menu-item" data-view="manual" data-phone-more>❓ 매뉴얼</div>
 
+        <!-- [2026-12-29 S-0238] 화면 묶음 — 떠 있던 단추 넷(손글씨·보여주기·도움말·건의)도 메뉴 줄이 됨. 줄마다 메뉴판에 둘지 오른쪽 단추로 뺄지는 「메뉴·단추 고르기」(manage/menudock.html) -->
+        <div class="menu-group-label" data-phone-more>화면</div>
+        <div class="menu-item" data-field="handmemo" data-phone-more>✍ 손글씨 메모</div>
+        <div class="menu-item" data-field="present" data-phone-more>🖥 고객에게 보여주기</div>
+        <div class="menu-item" data-field="help" data-phone-more>💡 이 화면 도움말</div>
+        <div class="menu-item" data-field="suggest" data-phone-more>📮 개선 건의 적기</div>
+
         <div class="menu-group-label">설정</div>
         <div class="menu-item" data-view="settings">⚙️ 설정</div>
         <!-- [2026.11.11] 폰에서는 자주 쓰는 줄만 보이고 나머지는 여기로 펼친다(이 기기에 기억) -->
         <div class="menu-item" id="sideMenuMoreBtn">⋯ 더 보기</div>
+        <div class="menu-item" id="nxDockPickOpen">🧩 메뉴·단추 고르기</div>
       </div>
       <!-- [2026.11.01] 세무사님 "스크롤바를 … 두껍게 만들지 못할 것이라면 메뉴하단으로 그리고 상단으로 버튼" — 막대는 숨기고 더 갈 곳이 있을 때만 보임 -->
       <button type="button" class="sm-scroll" id="sideMenuUp" title="위로">▲</button>
@@ -310,15 +317,6 @@
       <button type="button" id="nxHandMemoBtn" title="메모 — 손글씨로 적기(메모 창 손글씨 탭)" onclick="goToView_('memo-hand')">✍</button>
       <button type="button" id="nxPresentBtn" title="고객에게 보여주기 — 메뉴·넥스 칸을 숨기고 이 화면만 크게"
         onclick="document.body.classList.toggle('nx-present')">🖥</button>
-      <!-- [2026-11-13 4차 43] 태블릿에서 떠 있는 단추 넷을 접어 두는 「⋯」(태블릿에서만 보임, style.html #nxFabMore). 단추 하나를 누르거나 바깥을 누르면 다시 접힘 -->
-      <button type="button" id="nxFabMore" title="도움말·건의·필기·고객에게 보여주기 단추 펼치기" aria-label="떠 있는 단추 펼치기"
-        onclick="event.stopPropagation(); document.body.classList.toggle('nx-fab-open');">⋯</button>
-      <script>
-        document.addEventListener('click', function(e){
-          if (!document.body.classList.contains('nx-fab-open') || (e.target.closest && e.target.closest('#nxFabMore'))) return;
-          document.body.classList.remove('nx-fab-open'); // 펼친 단추를 눌렀든 바깥을 눌렀든 접음(누른 단추의 일은 그대로 이어서 됨)
-        }, true); // 잡는 단계(true) — 단추가 퍼짐을 막아도(stopPropagation) 접히게
-      </script>
       <!-- [2026.11.11] 폰 아래 탭 줄(폰 배치에서만) — 오늘·사건·넥스·도구·메뉴. script.html nxPhoneBarInit_ -->
       <nav id="nxPhoneBar" aria-label="폰 아래 줄">
         <button type="button" data-pb="dashboard"><span class="ic">📊</span>오늘</button>
@@ -480,7 +478,7 @@
         if (m.classList.contains('peek') && inMenu) kind = 'closeMenu';
         else if (aiOpen() && !nxSidePinned_() && inAI) kind = 'closeAI';
         else if (sx <= EDGE && !m.classList.contains('pinned') && !m.classList.contains('peek')) kind = 'openMenu';
-        else if (sx >= window.innerWidth - EDGE && !aiOpen() && !a.classList.contains('nxai-away')) kind = 'openAI';
+        else if (sx >= window.innerWidth - (window.nxDockW_ ? nxDockW_() : 0) - EDGE && !aiOpen() && !a.classList.contains('nxai-away')) kind = 'openAI';
       }, { passive: true });
       document.addEventListener('touchend', function(e){
         var k = kind; kind = '';
@@ -604,5 +602,6 @@
   </script>
 
   <?!= include_('manage/script') ?>
+  <?!= include_('manage/menudock') ?>
 </body>
 </html>

@@ -19,7 +19,7 @@
 //     §47① 「10원 미만의 끝수가 있을 때에는 그 끝수는 계산하지 아니하고」 → 납부할 세액 10원 미만 버림 · 분납은 시행령 §109의2① — 끝수를 처음 낼 몫에 더함
 //  (12-05) 공동명의 1주택자 특례(§10의2·시행령 §5의2)는 넣음 — 아래 bizJongCalc가 부부 각자 과세와 특례를 둘 다 셈해 견줌
 //  쓰는 곳: 금융 서버 fin_biz_jong(넥스 biz_jong_calc) · 화면 「세액계산 › 종합부동산세」 — 한 벌.
-var BIZJONG_VERSION_ = '2026-12-17a';
+var BIZJONG_VERSION_ = '2026-12-29a';
 function bjFl_(v) { return Math.floor(Number(v) || 0); }
 function bjFl10_(v) { return Math.floor((Number(v) || 0) / 10) * 10; } // 국고금 관리법 §47①
 function bjProg_(x, T) { // T = [[상한, 율(1천분의), 기초세액]] — 법 표의 「기초 + 초과 금액의 율」 그대로
@@ -31,6 +31,17 @@ function bjProg_(x, T) { // T = [[상한, 율(1천분의), 기초세액]] — �
 var BJ_HOUSE2_ = [[3e8, 5, 0], [6e8, 7, 1500000], [12e8, 10, 3600000], [25e8, 13, 9600000], [50e8, 15, 26500000], [94e8, 20, 64000000], [null, 27, 152000000]];
 var BJ_HOUSE3_ = [[3e8, 5, 0], [6e8, 7, 1500000], [12e8, 10, 3600000], [25e8, 20, 9600000], [50e8, 30, 35600000], [94e8, 40, 110600000], [null, 50, 286600000]];
 var BJ_LANDG_ = [[15e8, 10, 0], [45e8, 20, 15000000], [null, 30, 75000000]];
+// [2026-12-29] 2026.12.22 공포 법률 제22153호(2027.1.1 시행 · 부칙 §2 시행 뒤 납세의무가 성립하는 분부터) — 귀속연도로 가름, 2026년까지는 위 표 그대로
+//  §9①1호가목(2027년 2주택 이하) / §9①1호나목(2027년 3주택 이상)·2호(2028년 이후, 주택 수 무관) / §14① 45억 초과 1천분의 40은 2028.1.1 시행
+var BJ_HOUSE27_ = [[3e8, 5, 0], [6e8, 7, 1500000], [12e8, 13, 3600000], [25e8, 15, 11400000], [50e8, 20, 30900000], [94e8, 27, 80900000], [null, 35, 199700000]];
+var BJ_HOUSE28_ = [[3e8, 5, 0], [6e8, 7, 1500000], [12e8, 13, 3600000], [25e8, 20, 11400000], [50e8, 30, 37400000], [94e8, 40, 112400000], [null, 50, 288400000]];
+var BJ_LANDG28_ = [[15e8, 10, 0], [45e8, 20, 15000000], [null, 40, 75000000]];
+// 거주 — true·'거주'·'예' / false·'비거주'·'아니오' / 그 밖(빈칸·모름) null
+function bjLive_(v) { return v === true || v === '거주' || v === '예' || v === 'true' ? true : v === false || v === '비거주' || v === '아니오' || v === 'false' ? false : null; }
+// 주택 공정시장가액비율 직접 넣기 — 2027년 뒤 §8① 「100분의 70부터 100분의 100까지의 범위에서 대통령령으로 정하는」, 범위 밖이면 안 씀
+function bjFairIn_(v) { v = bvNum_(v); return v >= 70 && v <= 100 ? v : 0; }
+function bjLiveRate_(h) { h = Number(h) || 0; return h >= 15 ? 50 : h >= 10 ? 40 : h >= 5 ? 20 : 0; } // 2027년 뒤 §9⑧ 거주기간별
+function bjHold27_(h) { h = Number(h) || 0; return h >= 15 ? 25 : h >= 10 ? 20 : h >= 5 ? 10 : 0; } // §9⑨2호 보유기간별(2027년만)
 var BJ_LANDS_ = [[200e8, 5, 0], [400e8, 6, 100000000], [null, 7, 220000000]];
 // 지방세법 §111① 재산세 표준세율(1천분의)
 var BJ_PT_HOUSE_ = [[6e7, 1, 0], [15e7, 1.5, 60000], [3e8, 2.5, 195000], [null, 4, 570000]];
@@ -38,7 +49,7 @@ var BJ_PT_LANDG_ = [[5e7, 2, 0], [1e8, 3, 100000], [null, 5, 250000]];
 var BJ_PT_LANDS_ = [[2e8, 2, 0], [10e8, 3, 400000], [null, 4, 2800000]];
 function bjFair_(y, kind) { // 시행령 §2의4 — 2022년부터 주택 60%·토지 100% (2022년 주택 60은 서식 31호 표)
   var t = { 2019: 85, 2020: 90, 2021: 95 }; if (t[y]) return t[y];
-  return kind === '주택' ? 60 : 100;
+  return kind === '주택' ? (y >= 2027 ? 70 : 60) : 100; // 2027년 뒤 주택은 시행령 공포 전 — 법률 하한 70%(잠정)
 }
 // 재산세 공정시장가액비율(1세대1주택) — 지방세법 시행령 §109①2호 단서, 연도마다 그 해 글자(12-04 법제처 연혁 원문):
 //  2022년 「100분의 45」(2022.6.30 시행판) · 2023년(2023.6.30)·2024년(2024.5.28)·2025년(2025.5.27)·2026년(2026.6.1 시행판) 「가. 3억원 이하 100분의 43 나. 3억원 초과 6억원 이하 100분의 44 다. 6억원 초과 100분의 45」
@@ -74,7 +85,7 @@ function bjForecast_(i) {
   for (var k = 0; k < yrs; k++) {
     var A = clone(i); delete A.예상; delete A.납부유예; delete A.추징; delete A.추징줄;
     A.연도 = y0 + k; A.주택 = grow(i.주택, k); A.종합합산 = grow(i.종합합산, k); A.별도합산 = grow(i.별도합산, k);
-    if (k > 0) { delete A.직전; if (n(i.나이) > 0) A.나이 = n(i.나이) + k; if (n(i.보유연수) > 0) A.보유연수 = n(i.보유연수) + k; }
+    if (k > 0) { delete A.직전; if (n(i.나이) > 0) A.나이 = n(i.나이) + k; if (n(i.보유연수) > 0) A.보유연수 = n(i.보유연수) + k; if (bjLive_(i.거주) && i.거주연수 !== '' && i.거주연수 != null) A.거주연수 = n(i.거주연수) + k; }
     var R = bjMain_(A);
     if (!R || !R.ok) { rows.push({ 연도: y0 + k, 오류: (R && R.error) || '셈 못 함' }); continue; }
     var pt = 0, pub = 0; ['주택', '종합합산', '별도합산'].forEach(function (kk) { var o = R.구분 && R.구분[kk]; if (o) { pt += n(o.해당재산세액); pub += n(o.공시가격); } });
@@ -93,23 +104,29 @@ function bjHouseYear_(H, o) {
   var A = 0, ptBase = 0, oneP = 0, specP = 0;
   H.forEach(function (h) { A += h.공시; ptBase += h.공시 * h.재산세율 / 100; if (h.특례) specP += h.공시; else oneP += h.공시; });
   var single = o.납세자 === '법인단일', one = !single && o.일세대 && o.납세자 === '개인';
-  var ded = single ? 0 : one ? 12e8 : 9e8;
-  var fair = bjFair_(o.연도, '주택');
+  var ded = single ? 0 : one ? 12e8 : 9e8, nu = o.연도 >= 2027;
+  if (nu && !single && o.납세자 === '개인') { // §8①1·2·4호 — 거주를 모르면 거주하지 않는 쪽으로
+    if (one) ded = o.거주 ? 14e8 : 12e8;
+    else if (o.공동각자) ded = o.거주 ? 9e8 : 6e8;
+    else { var liveP = 0; H.forEach(function (h) { if (h.거주) liveP += h.공시; }); ded = A > 0 ? Math.floor(4e8 + 5e8 * liveP / A) : 4e8; }
+  }
+  var fair = (nu && bjFairIn_(o.공정)) || bjFair_(o.연도, '주택');
   var tb = bjFl_(Math.max(0, A - ded) * fair / 100); // ③
-  var many = o.주택수 >= 3, rate = single ? (many ? 50 : 27) : null;
-  var tax = bjFl_(single ? tb * rate / 1000 : bjProg_(tb, many ? BJ_HOUSE3_ : BJ_HOUSE2_)); // ⑤
+  var many = o.주택수 >= 3, rate = single ? (many || o.연도 >= 2028 ? 50 : nu ? 35 : 27) : null; // 2027년 뒤 §9②3호
+  var tax = bjFl_(single ? tb * rate / 1000 : bjProg_(tb, nu ? (many || o.연도 >= 2028 ? BJ_HOUSE28_ : BJ_HOUSE27_) : many ? BJ_HOUSE3_ : BJ_HOUSE2_)); // ⑤
   var rAvg = A > 0 ? ptBase / A * 100 : 60;
   var std7 = single ? bjProg_(A * fair / 100 * rAvg / 100, BJ_PT_HOUSE_) : Math.max(0, A - ded) * fair / 100 * rAvg / 100 * 4 / 1000; // 서식 31호 작성방법 6
   var std8 = bjProg_(ptBase, BJ_PT_HOUSE_); // 작성방법 7 — 합산해 표준세율
   var pt = o.재산세;
   var ptDed = tb > 0 && std8 > 0 ? bjFl_(pt * Math.min(1, std7 / std8)) : 0; // ⑥ 시행령 §4의3①
   var calc = Math.max(0, tax - ptDed); // ⑦
-  var ageR = one ? bjAgeRate_(o.나이) : 0, holdR = one ? bjHoldRate_(o.보유) : 0, cr = Math.min(80, ageR + holdR); // §9⑤
+  var ageR = one ? bjAgeRate_(o.나이) : 0, holdR = one ? (nu ? Math.max(bjLiveRate_(o.거주연수), o.연도 === 2027 ? bjHold27_(o.보유) : 0) : bjHoldRate_(o.보유)) : 0, cr = Math.min(80, ageR + holdR); // §9⑤
   var share = A > 0 ? oneP / A : 0; // §9⑦·⑨ 공시가격 안분
-  var credit = one && cr > 0 ? bjFl_(calc * share * cr / 100) : 0; // ⑧
-  return { 공시가격: A, 공제금액: ded, 공정시장가액비율: fair, 과세표준: tb, 세율: single ? (rate / 10) + '%' : (many ? '3주택 이상 누진' : '2주택 이하 누진'), 주택수: o.주택수,
+  var credit = one && cr > 0 ? bjFl_(calc * share * cr / 100) : 0, creditMax = nu ? (o.연도 === 2027 ? 8e6 : 6e6) : null, creditRaw = credit; // ⑧
+  if (creditMax && credit > creditMax) credit = creditMax; // 2027년 뒤 §9⑤ 단서 — 600만원(2027년 800만원)
+  return { 공시가격: A, 공제금액: ded, 공정시장가액비율: fair, 과세표준: tb, 세율: single ? (rate / 10) + '%' : (o.연도 >= 2028 ? '누진(주택 수 무관)' : many ? '3주택 이상 누진' : '2주택 이하 누진'), 주택수: o.주택수,
     종부세액: tax, 재산세과세표준: bjFl_(ptBase), 과세표준표준세율재산세액: bjFl_(std7), 총표준세율재산세액: bjFl_(std8), 해당재산세액: pt, 공제할재산세액: ptDed,
-    산출세액: calc, 고령공제율: ageR, 장기공제율: holdR, 공제율: cr, 안분비율: Math.round(share * 10000) / 10000, 일세대공제액: credit, 상한전: Math.max(0, calc - credit) };
+    산출세액: calc, 고령공제율: ageR, 장기공제율: holdR, 공제율: cr, 안분비율: Math.round(share * 10000) / 10000, 일세대공제액: credit, 일세대공제한도: creditMax, 일세대공제한도전: creditRaw, 상한전: Math.max(0, calc - credit) };
 }
 // 토지 한 해 셈 — kind '종합합산'·'별도합산'
 function bjLandYear_(L, kind, y, pt) {
@@ -117,7 +134,7 @@ function bjLandYear_(L, kind, y, pt) {
   var ded = kind === '종합합산' ? 5e8 : 80e8, fair = bjFair_(y, kind);
   if (A <= ded) return { 공시가격: A, 공제금액: ded, 공정시장가액비율: fair, 과세표준: 0, 종부세액: 0, 공제할재산세액: 0, 산출세액: 0, 상한전: 0, 해당재산세액: pt, 대상아님: true };
   var tb = bjFl_((A - ded) * fair / 100);
-  var tax = bjFl_(bjProg_(tb, kind === '종합합산' ? BJ_LANDG_ : BJ_LANDS_));
+  var tax = bjFl_(bjProg_(tb, kind === '종합합산' ? (y >= 2028 ? BJ_LANDG28_ : BJ_LANDG_) : BJ_LANDS_));
   var std7 = (A - ded) * fair / 100 * 70 / 100 * (kind === '종합합산' ? 5 : 4) / 1000; // 서식 31호 작성방법 6 — 재산세 공정 70%(지방세법 시행령 §109①1호)
   var std8 = bjProg_(A * 70 / 100, kind === '종합합산' ? BJ_PT_LANDG_ : BJ_PT_LANDS_);
   var ptDed = std8 > 0 ? bjFl_(pt * Math.min(1, std7 / std8)) : 0;
@@ -136,18 +153,20 @@ function bjCore_(i) {
   var H = (i.주택 || []).filter(function (h) { return h && (n(h.공시가격) > 0 || n(h.직전공시가격) > 0); }).map(function (h, k) {
     var p = Math.max(0, n(h.공시가격)), pr = n(h.재산세공정비율) || (one ? bjOneHouseRatio_(p, y) : 60);
     return { 이름: String(h.이름 || ('주택' + (k + 1))), 공시: p, 재산세율: pr, 부과: n(h.재산세부과액), 직전공시: Math.max(0, n(h.직전공시가격)),
-      직전재산세율: n(h.직전재산세공정비율) || (one ? bjOneHouseRatio_(n(h.직전공시가격), y - 1) : 60), 특례: one && !!h.특례구분 && h.특례구분 !== '없음', 특례구분: h.특례구분 || '', 제외: !!h.주택수제외 };
+      직전재산세율: n(h.직전재산세공정비율) || (one ? bjOneHouseRatio_(n(h.직전공시가격), y - 1) : 60), 특례: one && !!h.특례구분 && h.특례구분 !== '없음', 특례구분: h.특례구분 || '', 제외: !!h.주택수제외, 거주: bjLive_(h.거주) === true };
   });
   var cnt = n(i.주택수) > 0 ? n(i.주택수) : H.filter(function (h) { return !h.제외 && h.공시 > 0; }).length; // 시행령 §4의3③
-  if (one && H.filter(function (h) { return !h.특례 && h.공시 > 0; }).length > 1) warn.push('1세대 1주택자로 두었는데 특례(부속토지·대체취득·상속·지방 저가) 아닌 주택이 둘 이상입니다 — 종부세법 §8④·시행령 §2의3을 다시 보세요');
+  if (one && H.filter(function (h) { return !h.특례 && h.공시 > 0; }).length > 1) warn.push('1세대 1주택자로 두었는데 특례(부속토지·대체취득·상속·지방 저가) 아닌 주택이 둘 이상입니다 — 종부세법 §8' + (y >= 2027 ? '⑤' : '④') + '·시행령 §2의3을 다시 보세요');
   if (i.일세대일주택 && who !== '개인') warn.push('법인은 1세대 1주택자가 될 수 없어 12억 공제·고령·장기보유 공제를 넣지 않았습니다(§8①1호·시행령 §2의3① 거주자)');
+  var live = bjLive_(i.거주); if (live === null && one && H.some(function (h) { return h.거주; })) live = true;
+  if (y >= 2027 && H.some(function (h) { return h.공시 > 0; })) bjNew27_(i, { y: y, who: who, one: one, live: live, H: H, cnt: cnt }, warn, note);
   var hPt = 0, hPtMissing = false; H.forEach(function (h) { if (h.공시 > 0 && !(h.부과 > 0)) hPtMissing = true; hPt += h.부과; });
   var house = null;
   if (H.some(function (h) { return h.공시 > 0; })) {
-    var cur = H.filter(function (h) { return h.공시 > 0; }).map(function (h) { return { 공시: h.공시, 재산세율: h.재산세율, 특례: h.특례 }; });
+    var cur = H.filter(function (h) { return h.공시 > 0; }).map(function (h) { return { 공시: h.공시, 재산세율: h.재산세율, 특례: h.특례, 거주: h.거주 }; });
     var ptGuess = hPtMissing ? H.reduce(function (s, h) { return s + (h.부과 > 0 ? h.부과 : bjPtGuess_(h.공시, h.재산세율, h.직전공시, y, one)); }, 0) : hPt;
     if (hPtMissing) note.push('주택분 재산세 부과액이 빈 주택은 표준세율로 셈한 재산세(잠정)로 공제했습니다 — 7·9월 재산세 고지서의 주택분 금액(지방교육세·도시지역분 빼고)을 넣으세요(서식 32호 작성방법 16)');
-    house = bjHouseYear_(cur, { 연도: y, 납세자: who, 일세대: one, 나이: i.나이, 보유: i.보유연수, 주택수: cnt, 재산세: ptGuess });
+    house = bjHouseYear_(cur, { 연도: y, 납세자: who, 일세대: one, 나이: i.나이, 보유: i.보유연수, 주택수: cnt, 재산세: ptGuess, 거주: live, 거주연수: i.거주연수, 공동각자: !!i.공동명의각자, 공정: i.주택공정비율 });
     house.재산세잠정 = hPtMissing;
   }
   // 토지 행
@@ -182,8 +201,8 @@ function bjCore_(i) {
     if (py >= 2023 && H.every(function (h) { return !(h.공시 > 0) || h.직전공시 > 0; })) {
       var prevRows = H.filter(function (h) { return h.공시 > 0; });
       var pPt = prevRows.reduce(function (s, h) { return s + bjFl_(bjProg_(h.직전공시 * h.직전재산세율 / 100, BJ_PT_HOUSE_)); }, 0); // 서식 32호 작성방법 18 — 주택마다
-      var pr = bjHouseYear_(prevRows.map(function (h) { return { 공시: h.직전공시, 재산세율: h.직전재산세율, 특례: h.특례 }; }),
-        { 연도: py, 납세자: who, 일세대: one, 나이: (n(i.나이) || 0) - 1, 보유: (n(i.보유연수) || 0) - 1, 주택수: cnt, 재산세: pPt }); // 시행령 §5②2호 — 직전 연령·보유기간
+      var pr = bjHouseYear_(prevRows.map(function (h) { return { 공시: h.직전공시, 재산세율: h.직전재산세율, 특례: h.특례, 거주: h.거주 }; }),
+        { 연도: py, 납세자: who, 일세대: one, 나이: (n(i.나이) || 0) - 1, 거주: live, 거주연수: Math.max(0, n(i.거주연수) - (live ? 1 : 0)), 공동각자: !!i.공동명의각자, 공정: i.직전주택공정비율, 보유: (n(i.보유연수) || 0) - 1, 주택수: cnt, 재산세: pPt }); // 시행령 §5②2호 — 직전 연령·보유기간
       hp = { 재산세: pPt, 종부: pr.상한전, 합계: pPt + pr.상한전, 셈: pr };
     }
     capOne('주택', house, P.주택총세액상당액, hp);
@@ -213,7 +232,7 @@ function bjCore_(i) {
   if (one && y > 2026 && H.some(function (h) { return !(n(h.재산세공정비율) > 0); })) note.push('1세대 1주택 재산세 공정시장가액비율 43·44·45%는 2026년까지의 글자입니다(지방세법 시행령 §109①2호 단서는 해마다 그 해 글자) — ' + y + '년은 고지서의 비율을 행에 넣으세요(지금은 2026년 값, 잠정)');
   if (one && y - 1 === 2022) note.push('직전 연도(2022년) 1세대 1주택 재산세 공정시장가액비율은 100분의 45(2022.6.30 시행 지방세법 시행령 §109①2호 단서)');
   var unknownExcl = H.some(function (h) { return h.제외; });
-  if (unknownExcl) note.push('「주택 수 제외」로 둔 주택은 세율 주택 수에서만 뺐고 과세표준에는 넣었습니다(시행령 §4의3③ — 합산배제(§8②)는 행을 지우세요). 제외 신청서(서식 27호)는 9월 16일~30일');
+  if (unknownExcl) note.push('「주택 수 제외」로 둔 주택은 세율 주택 수에서만 뺐고 과세표준에는 넣었습니다(시행령 §4의3③ — 합산배제(' + (y >= 2027 ? '§8③' : '§8②') + ')는 행을 지우세요). 제외 신청서(서식 27호)는 9월 16일~30일');
   return { ok: true, 세목: '종합부동산세', 판: BIZJONG_VERSION_, 버전: BIZJONG_VERSION_, 연도: y, 납세자: who, 일세대일주택: one, 주택수: cnt, 구분: parts,
     합계: { 결정세액: tot, 농어촌특별세: 농특, 납부할종부세: payJ, 납부할농특세: payN, 분납종부세: spJ, 분납농특세: spN,
       기한내종부세: payJ - spJ, 기한내농특세: payN - spN, 합계납부: payJ + payN, 기한: y + '-12-15', 분납기한: (y + 1) + '-06-15' },
@@ -259,10 +278,36 @@ function bjRateOn_(d) { var r = null; BJ_REFUND_RATE_.forEach(function (x) { if 
 //      나. 직전 과세기간의 종합소득과세표준에 합산되는 종합소득금액이 6천만원 이하일 것(직전 과세기간의 총급여액이 7천만원을 초과하지 아니하는 자로 한정한다) 4. 해당 연도의 주택분 종합부동산세액이 100만원을 초과할 것」
 //   ① 뒤 문장 담보 · 신청은 「납부기한 만료 3일 전까지」 · ⑥ 유예 기간엔 납부지연가산세 없음 · 농어촌특별세법 §9의2 농특세도 본세 납부유예의 예에 따라
 //  취소 때 징수(§20의2⑤ · 시행령 §16의2③) = (허가 금액 − 납부한 금액) + 그 금액 × (허가 연도 납부기한이 지난 날부터 고지일까지의 기간) × 국세기본법 시행령 §43의3② 본문 이자율
+// 2027년 귀속부터의 요건(법률 제22153호 §20의2① — 1호(60세·5년 보유 + 소득 8천만/7천만) 또는 2호(65세·10년 거주 + 보유세가 소득의 10% 이상)). no·unk·note에 채움
+function bjDeferNeed27_(i, R, D, no, unk, note) {
+  var n = bvNum_, h = (R.구분 && R.구분.주택) || {}, f = function (v) { return Math.round(v).toLocaleString(); };
+  var noG = D.직전총급여 === '' || D.직전총급여 == null, noI = D.직전종합소득금액 === '' || D.직전종합소득금액 == null, g = n(D.직전총급여), inc = n(D.직전종합소득금액), blind = noG && noI;
+  var age5 = n(i.나이) >= 60 || n(i.보유연수) >= 5, gOk = g <= 80000000, ok1 = age5 && !blind && (D.근로소득만 ? gOk : gOk && inc <= 70000000);
+  if (ok1) { note.push('§20의2①1호(60세 이상 또는 5년 이상 보유 + 직전 총급여 8천만원·종합소득금액 7천만원 이하)로 요건을 채움'); return; }
+  var why1 = !age5 ? '60세 이상도 5년 이상 보유도 아님' : (blind ? '직전 해 소득을 넣지 않음' : (!gOk ? '직전 총급여 ' + f(g) + '원이 8천만원 초과' : '직전 종합소득금액 ' + f(inc) + '원이 7천만원 초과'));
+  var liveBlank = i.거주연수 === '' || i.거주연수 == null, old = n(i.나이) >= 65, live10 = n(i.거주연수) >= 10;
+  var pt = n(h.해당재산세액), edu = bjFl_(pt * 20 / 100), hJ = n(h.결정세액), hold = pt + edu + hJ + bjFl_(hJ * 20 / 100), incs = [];
+  if (!noG && g > 0) incs.push(g); if (!noI && inc > 0) incs.push(inc);
+  var why2 = '';
+  if (!old) why2 = '65세 이상이 아님';
+  else if (liveBlank) { unk.push('1호 요건이 안 되고(' + why1 + '), 2호(65세·10년 이상 거주)는 거주연수를 넣지 않아 보지 못했습니다 — §20의2①2호'); return; }
+  else if (!live10) why2 = '그 주택 거주 ' + n(i.거주연수) + '년(10년 미만)';
+  else if (blind) { unk.push('직전 해 소득(총급여·종합소득금액)을 넣지 않아 소득 요건(§20의2①1호·2호)을 보지 못했습니다'); return; }
+  else {
+    var hit = incs.filter(function (v) { return hold * 10 >= v; }).length;
+    note.push('2호 셈: 주택분 재산세 ' + f(pt) + ' + 지방교육세 ' + f(edu) + ' + 주택분 종부세 ' + f(hJ) + ' + 농특세 ' + f(bjFl_(hJ * 20 / 100)) + ' = ' + f(hold) + '원을 직전 소득의 10%와 견줌' + (h.재산세잠정 ? ' — 재산세가 잠정이라 고지 금액을 넣어 다시 보세요' : ''));
+    if (!incs.length || hit === incs.length) return;
+    if (hit) { unk.push('보유세 합계가 총급여·종합소득금액 가운데 한쪽의 10%만 넘습니다 — 어느 쪽으로 보는지 [확인 필요: §20의2①2호 「총급여액 또는 종합소득금액」]'); return; }
+    why2 = '보유세 합계 ' + f(hold) + '원이 직전 소득의 10%(' + f(Math.min.apply(null, incs) / 10) + '원)에 못 미침';
+  }
+  if (blind && age5) { unk.push('직전 해 소득(총급여·종합소득금액)을 넣지 않아 소득 요건(§20의2①1호)을 보지 못했습니다'); return; }
+  no.push('1호 — ' + why1 + ' / 2호 — ' + why2 + ' (§20의2①1호·2호, 둘 중 하나는 채워야 함)');
+}
 function bjDefer_(i, R) {
   var n = bvNum_, D = i.납부유예 || {}, y = R.연도, no = [], unk = [], note = [];
   var spec = R.일세대일주택 || (R.공동명의비교 && R.공동명의비교.고름 === '특례');
-  if (!spec) no.push('과세기준일 현재 1세대 1주택자(공동명의 1주택자 특례 포함)가 아님 — §20의2①1호');
+  if (!spec) no.push('과세기준일 현재 1세대 1주택자(공동명의 1주택자 특례 포함)가 아님 — §20의2①' + (y >= 2027 ? '' : '1호'));
+  var n27 = y >= 2027; if (n27) bjDeferNeed27_(i, R, D, no, unk, note); else {
   if (!(n(i.나이) >= 60 || n(i.보유연수) >= 5)) no.push('만 60세 이상도 5년 이상 보유도 아님(나이 ' + (n(i.나이) || '—') + ' · 보유 ' + (n(i.보유연수) || '—') + '년) — §20의2①2호');
   var g = D.직전총급여, inc = D.직전종합소득금액;
   if (g === '' || g == null) { if (inc === '' || inc == null) unk.push('직전 해 소득(총급여·종합소득금액)을 넣지 않아 소득 요건(§20의2①3호)을 보지 못했습니다'); g = 0; }
@@ -270,13 +315,15 @@ function bjDefer_(i, R) {
     var gOk = n(g) <= 70000000, aOk = D.근로소득만 && gOk, bOk = gOk && !D.근로소득만 && n(inc) <= 60000000;
     if (!(aOk || bOk)) no.push(D.근로소득만 ? '직전 총급여 ' + n(g).toLocaleString() + '원이 7천만원 초과 — §20의2①3호가목' : (!gOk ? '직전 총급여 ' + n(g).toLocaleString() + '원이 7천만원 초과 — §20의2①3호나목 괄호' : '직전 종합소득금액(합산되는 것) ' + n(inc).toLocaleString() + '원이 6천만원 초과 — §20의2①3호나목'));
   }
+  }
   var hJ = R.구분 && R.구분.주택 ? R.구분.주택.결정세액 : 0, hN = bjFl_(hJ * 20 / 100); // 주택분 몫 — 공동명의 특례면 그 사람 몫 그대로
-  if (!(hJ > 1000000)) no.push('주택분 종합부동산세액 ' + hJ.toLocaleString() + '원이 100만원 이하 — §20의2①4호');
+  if (!(hJ > 1000000)) no.push('주택분 종합부동산세액 ' + hJ.toLocaleString() + '원이 100만원 이하 — §20의2①' + (n27 ? '' : '4호'));
   var due = bjDue_(y, D.납부기한), apply = new Date(due.d.getFullYear(), due.d.getMonth(), due.d.getDate() - 3);
   var out = { 가능: no.length === 0 && unk.length === 0, 안됨: no, 모름: unk, 유예종부세: hJ, 유예농특세: hN, 납부기한: bjYmd_(due.d), 신청기한: bjYmd_(apply) + '(납부기한 만료 3일 전까지 — §20의2①)', 알림: note };
   if (!due.넣음) note.push('납부기한 ' + out.납부기한 + '는 12월 15일(토·일이면 다음 날)로 셈 — 공휴일이면 「납부기한」 칸에 넣으세요(국세기본법 §5①)');
-  note.push('유예는 신청하고 허가받아야 하며 유예할 세액만큼 담보를 내야 합니다(§20의2① 뒤 문장). 유예 기간엔 납부지연가산세가 없고(⑥), 농어촌특별세도 같이 유예받을 수 있습니다(농어촌특별세법 §9의2).');
+  note.push('유예는 신청하고 허가받아야 하며 유예할 세액만큼 담보를 내야 합니다(§20의2① 뒤 문장). 유예 기간엔 납부지연가산세가 없고(' + (n27 ? '⑦' : '⑥') + '), 농어촌특별세도 같이 유예받을 수 있습니다(농어촌특별세법 §9의2).');
   note.push('주택을 팔거나 증여·상속이 시작되거나 1세대 1주택이 아니게 되면(또는 유예 세액을 내려 하면) 허가가 취소되고 유예 세액과 이자상당가산액을 냅니다(§20의2③⑤).');
+  if (n27) note.push('담보로 납세보증보험증권을 내면 이자상당가산액을 감면받습니다 — 보험료를 넘는 금액은 감면되지 않음(§20의2⑥, 2027년부터). 아래 이자는 감면 전 금액입니다.');
   var at = bjDate_(D.고지일);
   if (at) { // 취소 뒤 징수
     var paid = Math.max(0, n(D.납부한금액)), base = Math.max(0, hJ + hN - paid), from = new Date(due.d.getFullYear(), due.d.getMonth(), due.d.getDate() + 1), days = bjDays_(due.d, at);
@@ -312,6 +359,23 @@ function bjRecap_(T) {
   note.push('이자 = 경감세액 × (그 해 납부기한 다음 날부터 고지일까지 일수) × 1일 10만분의 22(시행령 §10②·⑥) — 납부기한은 12월 15일(토·일이면 다음 날)로 셈, 공휴일이면 줄의 「납부기한」에 넣으세요');
   return { 고지일: bjYmd_(at), 줄: rows, 추징세액: sumT, 이자상당가산액: sumI, 합계: bjFl10_(sumT + sumI), 알림: note };
 }
+// 2027년 뒤 귀속 — 무엇으로 셈했는지와 아직 정해지지 않은 것(법률 제22153호, 시행령 공포 전)
+function bjNew27_(i, c, warn, note) {
+  var y = c.y, f = bvNum_(i.주택공정비율);
+  if (f && !bjFairIn_(f)) warn.push('주택 공정시장가액비율 ' + f + '%는 법률 범위(70~100% — §8①) 밖이라 쓰지 않고 70%로 셈했습니다');
+  if (!bjFairIn_(f)) warn.push('[확인 필요] ' + y + '년 주택 공정시장가액비율은 시행령이 공포되기 전이라 법률 범위 70~100%의 하한 70%로 셈한 잠정치입니다(§8①) — 정해지면 「주택 공정비율」에 넣으세요');
+  if (c.who === '개인') {
+    if (c.one) {
+      if (c.live === null) warn.push('과세기준일 현재 그 주택에 거주하는지 비어 있어 거주하지 않는 것으로 보고 12억원을 공제했습니다(§8①1호나목) — 거주하면 14억원(가목)');
+      if (i.거주연수 === '' || i.거주연수 == null) warn.push('거주기간이 비어 있어 거주기간별 공제(§9⑧ — 5년 20%·10년 40%·15년 50%)는 넣지 않았습니다' + (y === 2027 ? '. 2027년은 보유기간별 공제(§9⑨2호 — 10·20·25%)와 견주어 큰 쪽입니다' : ' — 2028년부터 보유기간으로는 공제하지 않습니다'));
+      note.push('고령·거주(보유)기간 공제액은 합계 80%, ' + (y === 2027 ? '800만원' : '600만원') + '까지(§9⑤ 단서) · 거주기간 공제는 9월 16일~30일 신청(§9⑫) · 1년 이상 거주한 뒤 취학·요양·근무 형편 등으로 못 산 기간은 4년까지 거주기간에 넣음(§9⑩) — 사유는 시행령 공포 뒤 [확인 필요]');
+    } else if (i.공동명의각자) {
+      if (c.live === null) warn.push('공동명의 1주택 — 거주 여부가 비어 있어 거주하지 않는 것으로 보고 각자 6억원을 공제했습니다(§8①2호나목) — 거주하면 각자 9억원(가목)');
+    } else if (!c.H.some(function (h) { return h.거주; })) warn.push('거주하는 주택으로 표시한 줄이 없어 4억원만 공제했습니다(§8①4호 — 4억원 + 5억원 × 거주주택가액 ÷ 주택가액합계액) — 거주하는 주택이 있으면 그 줄의 「거주」를 켜세요');
+    note.push('거주하지 않아도 거주로 보는 경우(§8② — 1년 이상 계속 거주한 뒤 취학·요양·근무 형편 등, 모두 4회까지)는 9월 16일~30일 신청(§8⑥) — 사유는 시행령 공포 뒤 [확인 필요], 해당하면 「거주」로 두고 셈하세요');
+  } else if (c.who === '법인누진' && y === 2027 && c.cnt >= 3) warn.push('법인 누진세율 — 3주택 이상 표로 셈했습니다(§9②2호 공익법인등). 직접 공익목적에 쓰는 주택만 가진 공익법인등·공공주택사업자 등(§9②1호)이면 2027년은 2주택 이하 표(§9①1호가목)이니 「세율 주택 수」에 2를 넣으세요');
+  if (y >= 2028) note.push('직전 연도(' + (y - 1) + '년) 세액은 그 해 법으로, 거주 여부는 올해와 같은 것으로 보고 셈했습니다' + (bjFairIn_(i.직전주택공정비율) ? '' : '(직전 주택 공정비율은 하한 70% 잠정)'));
+}
 function bjMain_(i) {
   i = i || {}; var n = bvNum_, J = i.공동명의1주택;
   if (!J || !J.사용) return bjCore_(i);
@@ -337,6 +401,7 @@ function bjMain_(i) {
     var wholePt = n(h0.재산세부과액) > 0 ? n(h0.재산세부과액) : bjPtGuess_(whole, pr, wholePrev, y, true);
     B.주택 = [{ 이름: (h0.이름 || '주택') + ' 지분 ' + pct + '%', 공시가격: Math.floor(whole * pct / 100), 재산세부과액: Math.floor(wholePt * pct / 100),
       재산세공정비율: pr, 직전공시가격: wholePrev ? Math.floor(wholePrev * pct / 100) : '', 직전재산세공정비율: prPrev }];
+    B.공동명의각자 = true; B.거주 = mine || bjLive_(J.배우자거주) === null ? i.거주 : J.배우자거주; B.주택공정비율 = i.주택공정비율; B.직전주택공정비율 = i.직전주택공정비율; // 2027년 뒤 §8①2호 — 각자 거주 9억·비거주 6억
     if (B.직전) { B.직전 = clone(B.직전); delete B.직전.주택총세액상당액; }
     return bjCore_(B);
   }
@@ -346,7 +411,7 @@ function bjMain_(i) {
   var cmp = { 특례: { 결정세액: RS.합계.결정세액, 농어촌특별세: RS.합계.농어촌특별세, 합계납부: specPay },
     각자: { 본인: { 지분: sh, 결정세액: R1.합계.결정세액, 합계납부: R1.합계.합계납부 }, 배우자: { 지분: 100 - sh, 결정세액: R2.합계.결정세액, 합계납부: R2.합계.합계납부, 결과: R2 }, 합계납부: splitPay },
     고름: pick === 'S' ? '특례' : '각자' };
-  var line = '부부 공동명의 1주택 — 각자 과세(본인 지분 ' + sh + '% · 배우자 ' + (100 - sh) + '%, 각 9억 공제) 종부세+농특세 ' + splitPay.toLocaleString() + '원 / 공동명의 1주택자 특례(§10의2 — 12억 공제·고령·장기보유 공제) ' + specPay.toLocaleString() + '원 → ' + (J.선택 ? '고르신 ' : '적은 쪽 ') + (pick === 'S' ? '특례' : '각자 과세') + '.';
+  var line = '부부 공동명의 1주택 — 각자 과세(본인 지분 ' + sh + '% · 배우자 ' + (100 - sh) + '%, ' + (y >= 2027 ? '거주 9억·비거주 6억' : '각 9억') + ' 공제) 종부세+농특세 ' + splitPay.toLocaleString() + '원 / 공동명의 1주택자 특례(§10의2 — ' + (y >= 2027 ? '거주 14억·비거주 12억' : '12억') + ' 공제·고령·장기보유 공제) ' + specPay.toLocaleString() + '원 → ' + (J.선택 ? '고르신 ' : '적은 쪽 ') + (pick === 'S' ? '특례' : '각자 과세') + '.';
   var R;
   if (pick === 'S') {
     R = RS; R.메모.unshift(line);
@@ -359,6 +424,7 @@ function bjMain_(i) {
     T.두사람합계 = true;
   }
   R.공동명의비교 = cmp;
+  if (y >= 2027) R.메모.push('2027년부터는 신청하지 않아도 세무서장이 적은 쪽으로 결정·부과할 수 있습니다(§10의2) — 고지서를 두 값과 맞대 보세요');
   if (!(n(h0.재산세부과액) > 0)) R.메모.push('재산세 부과액을 비워 두어 각자 과세 쪽 공제할 재산세는 집 전체 재산세(잠정 — 공시가격 × 1세대1주택 공정비율, 직전 공시가격이 있으면 지방세법 §110③ 과세표준상한까지)를 지분으로 나눠 셈했습니다 — 9월 재산세 고지서 금액(집 전체)을 넣으면 그 값으로 다시 셈합니다.');
   return R;
 }

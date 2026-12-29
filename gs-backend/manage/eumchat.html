@@ -91,7 +91,7 @@
   /* [2026-12-17] 세무사님 「이 대화방을 새창으로 열었는데, 쓸데없는 것들이 많이 들어있구나. 방생성, QR생성, 새창, 사건연결, 하단메뉴는 필요없지 않나?」 → 권장안 5 「맘에 든다」
      대화방 「새 창」으로 연 창(창 이름표 nxEum_…)에서만 숨긴다 — 텔레그램 「넥스에서 열기」는 같은 주소라도 이름표가 없어 앱 전체 그대로.
      숨기는 것: 맨 위 줄(이음챗·«·방 생성·QR)·왼쪽 메뉴·넥스 옆 창·아래 메뉴줄·떠 있는 단추 · 대화방 목록·새 창·방 삭제·예약 잡기(누르면 이 창이 예약 화면으로 넘어가 돌아올 길이 없음)·사건 꼬리표 */
-  html.ec-solo #sideMenu, html.ec-solo #sideAI, html.ec-solo #nxPhoneBar, html.ec-solo #globalHelpBtn, html.ec-solo #nxSuggestBtn, html.ec-solo #nxHandMemoBtn, html.ec-solo #nxPresentBtn, html.ec-solo #nxFabMore{ display:none !important; }
+  html.ec-solo #sideMenu, html.ec-solo #sideAI, html.ec-solo #nxPhoneBar, html.ec-solo #globalHelpBtn, html.ec-solo #nxSuggestBtn, html.ec-solo #nxHandMemoBtn, html.ec-solo #nxPresentBtn, html.ec-solo #nxDock{ display:none !important; }
   html.ec-solo #centerWork > .view{ bottom:0 !important; }
   html.ec-solo #view-eumchat .ec-head, html.ec-solo #ecBack2, html.ec-solo #ecNewWin, html.ec-solo #ecDropBtn, html.ec-solo #ecMoBook, html.ec-solo #ecTop .ec-chip[data-case]{ display:none !important; }
   html.ec-solo #view-eumchat .ec-wrap{ top:0 !important; }
@@ -420,7 +420,7 @@
     var bar = ecEl_('ecBar'); if (!bar || bar.hidden) return;
     bar.style.paddingRight = '';
     var br = bar.getBoundingClientRect(), left = br.right;
-    ['globalHelpBtn', 'nxSuggestBtn', 'nxHandMemoBtn', 'nxPresentBtn', 'nxFabMore'].forEach(function(id){
+    ['nxDock'].forEach(function(id){
       var e = document.getElementById(id); if (!e) return; var r = e.getBoundingClientRect();
       if (r.width && r.bottom > br.top && r.top < br.bottom && r.right > br.left && r.left < left) left = r.left;
     });
@@ -493,9 +493,11 @@
     ecEl_('ecList').innerHTML = '<div class="ec-empty">불러오는 중…</div>';
     return ecLoadRoom_(pid, false);
   }
+  // [2026-12-29 S-0239·S-0240] 방을 그리자마자 넥스 창이 그 고객 사건으로 — 1.5초 틱을 기다리지 않는다(못 하면 틱이 맡음)
+  function ecNxNow_(){ if (typeof window.nxAiSyncNow === 'function') setTimeout(function(){ try { window.nxAiSyncNow(); } catch(e){} }, 0); }
   function ecLoadRoom_(pid, quiet){
     EC_.busy = true;
-    if (!quiet && !(EC_.data && EC_.data.room && EC_.data.room.pid === pid)){ var oldR = ecLc_('room_' + pid); if (oldR && oldR.room && oldR.room.pid === pid && Array.isArray(oldR.list)){ EC_.data = oldR; try { ecDrawRoom_(); var l0 = ecEl_('ecList'); l0.scrollTop = l0.scrollHeight; } catch (e) {} } }
+    if (!quiet && !(EC_.data && EC_.data.room && EC_.data.room.pid === pid)){ var oldR = ecLc_('room_' + pid); if (oldR && oldR.room && oldR.room.pid === pid && Array.isArray(oldR.list)){ EC_.data = oldR; try { ecDrawRoom_(); var l0 = ecEl_('ecList'); l0.scrollTop = l0.scrollHeight; ecNxNow_(); } catch (e) {} } }
     var here = ecUserHere_(), q = EC_.hidPid === pid ? { pid: pid, hid: 1 } : { pid: pid };
     if (!here) q.noSeen = 1; // [2026-12-22 ㉣] 자리에 안 계시면 서버도 안읽음을 걷지 않는다(EumChat.js eumAdmRoom_)
     return ecRead_('room', q).then(function(r){
@@ -515,6 +517,7 @@
       var row = EC_.rooms.filter(function(x){ return x.pid === pid; })[0]; if (row && row.unread && here){ row.unread = 0; ecDrawRooms_(); }
       if (!quiet && typeof window.nxSplitFromRoom_ === 'function'){ if (EC_.fromNexPid === pid) EC_.fromNexPid = ''; else window.nxSplitFromRoom_(); } // [2026-12-22] 방을 고르셨으면 위 칸을 그 사건 카드로(넥스가 연 방은 되돌려 보내지 않음)
       if (typeof window.nxSplitLayout_ === 'function') window.nxSplitLayout_();
+      if (!quiet) ecNxNow_();
     }).catch(function(e){ EC_.busy = false; if (!quiet) ecEl_('ecList').innerHTML = '<div class="ec-empty">' + ecEsc_(nxErrText_(e)) + '</div>'; });
   }
   function ecCaseName_(id){ return (EC_.data && EC_.data.caseNames && EC_.data.caseNames[id]) || ''; }
