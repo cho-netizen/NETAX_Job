@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-25 03:42 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-29 08:53 UTC) -->
   <base target="_top">
   <!-- [2026-12-24] 공용 PC — 세무사님 「언제어디서든 항상 같은 환경」·전자책상 검토서에서 찾은 흠(남의 PC에서 넥스를 쓰고 창만 닫으면
      고객 이름·사건 내용 사본이 그 브라우저에 남음) → 「권커푸배」.
@@ -6181,7 +6181,6 @@ function nxMdOpenWindow(title, src, opts){
       <div class="view" id="view-dashboard">
   <div class="view-head"><h2>오늘</h2></div>
   <div class="view-body">
-    <div id="dashSc"></div><!-- [2026-12-24] 바로가기 — 자주 여시는 것만(shortcuts.html scDrawDash_) -->
     <!-- [2026.10.22] 오늘 할 일 한 줄(기기 3종 2차) — 휴대폰 창구·현황판과 같은 목록(todo_list)의 건수만. 목록 자체는 아래 각 카드에 있으므로
          여기서는 되풀이하지 않고(시각적 중복 금지) 누르면 그 카드로 간다. 넥스가 묻는 질문만 다른 카드에 없어 펼쳐 보인다. -->
     <div class="card dash-cover" id="dashTodayCard" style="padding:10px 14px;">
@@ -6414,7 +6413,6 @@ function nxMdOpenWindow(title, src, opts){
     dashCommP_ = callGas('comm_status', {});
     dashCommP_.then(function(){ dashCommP_ = null; }, function(){ dashCommP_ = null; });
     loadDashToday_();
-    if (typeof nxScLoad_ === 'function') nxScLoad_().then(scDrawAll_, function(){}); // [2026-12-24] 바로가기 한 줄 — 못 받아도 「오늘」은 그대로
     loadDashDeadlines();
     loadDashOrder_();
     loadDashBk_();
@@ -63980,30 +63978,25 @@ async function rwOpenParaLock_(){
 </script>
 
       <!-- [2026-12-24] 🔗 바로가기 — 늘 쓰시는 바깥 사이트를 한 곳에서 새 탭으로 연다(세무사님 "자 그러면 넥스로 옮기는 것으로 하고" → "권커푸배")
-     목록은 서버 Shortcuts.js(드라이브 _바로가기.json). 같은 목록을 「오늘」 맨 위 한 줄(dashSc)과 넥스 대화창 「홈택스 열어」(aichat.html)가 함께 쓴다. -->
+     목록은 서버 Shortcuts.js(드라이브 _바로가기.json). 같은 목록을 넥스 대화창 「홈택스 열어」(aichat.html)가 함께 쓴다.
+     [2026-12-29] 「오늘」 맨 위 한 줄은 걷음(세무사님 "대시보드에 있는 바로가기는 의미가 없으니 없애라."), 묶음 이름 줄에 바탕색("그룹명줄에 색상을 달리 하여") -->
 <style>
   .sc-bar{ display:flex; gap:6px; align-items:center; flex-wrap:wrap; padding:10px 14px 0; }
   .sc-bar input{ flex:1 1 180px; max-width:320px; min-width:0; font:inherit; font-size:13px; padding:6px 10px; border:1px solid var(--line); border-radius:6px; background:var(--panel); color:inherit; }
   .sc-groups{ columns:3 300px; column-gap:12px; padding:10px 14px 90px; }
   .sc-group{ break-inside:avoid; margin:0 0 12px; border:1px solid var(--line); border-radius:8px; background:var(--panel); padding:8px 8px 6px; }
-  .sc-group h3{ margin:0 4px 4px; font-size:13px; color:var(--sub); font-weight:600; }
+  .sc-group h3{ margin:-8px -8px 6px; padding:6px 12px; border-radius:7px 7px 0 0; background:#dbe6f3; color:#1f3f66; font-size:13px; font-weight:700; }
   .sc-links{ display:grid; grid-template-columns:repeat(auto-fill, minmax(128px, 1fr)); gap:2px; }
   .sc-group.edit .sc-links{ grid-template-columns:1fr; }
   .sc-row{ display:flex; align-items:center; gap:4px; min-width:0; }
   .sc-link{ flex:1 1 auto; min-width:0; display:block; padding:7px 8px; border-radius:6px; font-size:13.5px; color:inherit; text-decoration:none; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .sc-link:hover, .sc-link:focus-visible{ background:rgba(31,111,235,0.10); }
   .sc-row .ghost-btn{ flex:0 0 auto; }
-  .sc-row .ghost-btn.on{ background:#b08a2a; border-color:#b08a2a; color:#fff; font-weight:700; }
   .sc-form{ margin:10px 14px 0; padding:10px; border:1px solid var(--line); border-radius:8px; background:var(--panel); display:flex; gap:8px; flex-wrap:wrap; align-items:flex-end; }
   .sc-form label{ display:flex; flex-direction:column; gap:3px; font-size:12px; color:var(--sub); flex:1 1 170px; min-width:0; }
   .sc-form input, .sc-form select{ font:inherit; font-size:13px; padding:6px 8px; border:1px solid var(--line); border-radius:6px; background:var(--panel); color:inherit; width:100%; box-sizing:border-box; }
   .sc-form[hidden]{ display:none; }
   .sc-old summary{ cursor:pointer; font-size:13px; color:var(--sub); padding:2px 4px; }
-  #dashSc{ column-span:all; display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:0 0 10px; }
-  #dashSc:empty{ display:none; }
-  #dashSc a{ font-size:13px; padding:5px 11px; border:1px solid var(--line); border-radius:999px; background:var(--panel); color:inherit; text-decoration:none; white-space:nowrap; }
-  #dashSc a:hover{ border-color:#b08a2a; }
-  #dashSc button{ font-size:12px; }
 </style>
 <div class="view" id="view-shortcuts">
   <div class="view-head"><h2>바로가기</h2></div>
@@ -64022,7 +64015,7 @@ async function rwOpenParaLock_(){
   <div class="sc-groups" id="scGroups"><span class="spinner">불러오는 중…</span></div>
 </div>
 <script>
-  // 서버는 로그인 뒤에만 — initShortcuts는 showView, nxScLoad_는 initDashboard·대화창 말씀에서만 불린다
+  // 서버는 로그인 뒤에만 — initShortcuts는 showView, nxScLoad_는 로그인 뒤 한 번(nxScWarm_)·대화창 말씀에서만 불린다
   var SC_ = { d: null, edit: false, cur: '', bound: false, oldOpen: false };
   function scNorm_(s){ return String(s || '').replace(/[\s·.()\[\]:]/g, '').toLowerCase(); }
   function scSafe_(u){ return /^https?:\/\//i.test(String(u || '')) ? String(u) : ''; }
@@ -64039,7 +64032,7 @@ async function rwOpenParaLock_(){
     if (!tok || SC_.d || SC_.warm) return; SC_.warm = true;
     nxScLoad_().then(scDrawAll_, function(){ SC_.warm = false; });
   };
-  function scDrawAll_(){ scDrawDash_(); if (SC_.bound) scDraw_(); }
+  function scDrawAll_(){ if (SC_.bound) scDraw_(); }
 
   // 누른 횟수 — 이 기기에 모았다가 날이 바뀐 뒤 목록을 받을 때 한 번에 보낸다(번호와 횟수만, 이름·주소 없음)
   function scCount_(id){
@@ -64071,16 +64064,9 @@ async function rwOpenParaLock_(){
     return live.filter(function(x){ return scNorm_(x.name).indexOf(q) !== -1; });
   };
 
-  function scDrawDash_(){
-    var el = document.getElementById('dashSc'); if (!el || !SC_.d) return;
-    var by = {}; scLive_().forEach(function(x){ by[x.id] = x; });
-    var list = SC_.d.today.map(function(id){ return by[id]; }).filter(Boolean);
-    el.innerHTML = list.length ? list.map(scA_).join('') + '<button type="button" class="ghost-btn sm" id="dashScAll">모두 보기</button>' : '';
-  }
   function scA_(x){ return '<a class="sc-link-a" href="' + escapeHtml(scSafe_(x.url)) + '" target="_blank" rel="noopener noreferrer" data-sc="' + escapeHtml(x.id) + '" title="' + escapeHtml(x.name) + '">' + escapeHtml(x.name) + '</a>'; }
   document.addEventListener('click', function(ev){
     var a = ev.target.closest && ev.target.closest('a[data-sc]'); if (a){ scCount_(a.getAttribute('data-sc')); return; }
-    if (ev.target.id === 'dashScAll') showView('shortcuts');
   });
 
   function initShortcuts(){
@@ -64104,13 +64090,12 @@ async function rwOpenParaLock_(){
     var q = scNorm_(document.getElementById('scFind').value), ed = SC_.edit, d = SC_.d;
     document.getElementById('scEditBtn').textContent = ed ? '고치기 끝' : '고치기';
     var ok = function(x){ return !q || scNorm_(x.name).indexOf(q) !== -1 || scNorm_(x.url).indexOf(q) !== -1; };
-    var btn = function(x, act, label, title, on){ return '<button type="button" class="ghost-btn sm' + (on ? ' on' : '') + '" data-act="' + act + '" data-id="' + escapeHtml(x.id) + '" title="' + title + '" aria-label="' + escapeHtml(x.name) + ' ' + title + '">' + label + '</button>'; };
+    var btn = function(x, act, label, title){ return '<button type="button" class="ghost-btn sm" data-act="' + act + '" data-id="' + escapeHtml(x.id) + '" title="' + title + '" aria-label="' + escapeHtml(x.name) + ' ' + title + '">' + label + '</button>'; };
     var html = d.groups.map(function(g){
       var list = scLive_().filter(function(x){ return x.group === g && ok(x); });
       if (!list.length) return '';
       return '<section class="sc-group' + (ed ? ' edit' : '') + '"><h3>' + escapeHtml(g) + '</h3><div class="sc-links">' + list.map(function(x){
-        var on = d.today.indexOf(x.id) !== -1;
-        return '<div class="sc-row">' + scA_(x).replace('sc-link-a', 'sc-link') + (ed ? btn(x, 'up', '↑', '앞으로') + btn(x, 'today', '오늘', on ? '「오늘」에서 내리기' : '「오늘」에 올리기', on) + btn(x, 'edit', '고침', '이름·주소·묶음 고치기') + btn(x, 'off', '보관', '보관으로 내리기') : '') + '</div>';
+        return '<div class="sc-row">' + scA_(x).replace('sc-link-a', 'sc-link') + (ed ? btn(x, 'up', '↑', '앞으로') + btn(x, 'edit', '고침', '이름·주소·묶음 고치기') + btn(x, 'off', '보관', '보관으로 내리기') : '') + '</div>';
       }).join('') + '</div></section>';
     }).join('');
     var old = d.items.filter(function(x){ return x.off && ok(x); });
@@ -64133,7 +64118,6 @@ async function rwOpenParaLock_(){
     if (act === 'off') return scSend_({ op: 'off', id: id }, '「' + x.name + '」을(를) 보관으로 내렸습니다.').then(done);
     if (act === 'on') return scSend_({ op: 'on', id: id }, '「' + x.name + '」을(를) 되살렸습니다.').then(done);
     if (act === 'up') return scSend_({ op: 'move', id: id, dir: -1 }).then(done);
-    if (act === 'today'){ var on = SC_.d.today.indexOf(id) === -1; return scSend_({ op: 'today', id: id, on: on }, on ? '「오늘」에 올렸습니다.' : '「오늘」에서 내렸습니다.').then(done); }
   }
   function scForm_(x){
     if (!SC_.d) return;
@@ -77307,7 +77291,7 @@ function bizAdjCalc(i) {
       <ul>
         <li><b>찾으려면</b>: 맨 위 찾기 칸에 몇 글자를 적고 <b>Enter</b>를 누르면 맨 앞 것이 열립니다.</li>
         <li><b>넣으려면</b>: 「추가」를 누르고 이름·주소·묶음을 적습니다.</li>
-        <li><b>고치려면</b>: 「고치기」를 누르면 줄마다 단추가 나옵니다 — <b>↑</b> 앞으로, <b>오늘</b> 「오늘」 맨 위 줄에 올리기·내리기, <b>고침</b> 이름·주소·묶음, <b>보관</b> 내려 두기.</li>
+        <li><b>고치려면</b>: 「고치기」를 누르면 줄마다 단추가 나옵니다 — <b>↑</b> 앞으로, <b>고침</b> 이름·주소·묶음, <b>보관</b> 내려 두기.</li>
         <li><b>보관한 것</b>은 지워지지 않고 맨 아래 「보관」에 있습니다. 「되살리기」를 누르면 원래 묶음으로 돌아갑니다.</li>
         <li>넥스 대화창에 「홈택스 열어」라고 하셔도 됩니다(0원).</li>
       </ul>
