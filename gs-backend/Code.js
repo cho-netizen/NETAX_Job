@@ -3145,11 +3145,25 @@ function toolSearchDriveText_(query, opts) {
 
 // 긴 글 파일(.md·.txt)의 한 부분만 바꾼다 — 통째로 다시 쓰다 잘리는 사고를 막는다. old_text가 꼭 한 군데여야 한다(여럿이면 replace_all).
 //  저장 규칙은 save_file_to_folder와 같다: 글 파일만·「_」 시스템 파일 안 됨·세무서 제출용 검토조서는 overwrite일 때만·화면에 열린 문서는 수정안으로·직전 판 「_이전판」.
+// [2026-12-29] 넥스가 old_str·new_str 같은 다른 이름표로 넣어 하루 16번 거절됐다 — 바른 이름표로 옮긴다(바른 이름표가 있으면 그대로).
+//  예규 문(ntxToolGate_)·세액 대조가 new_text를 보므로 도구를 돌리기 전, 문 앞에서 부른다.
+function editInputFix_(input) {
+  if (!input || typeof input !== 'object') return input;
+  [['old_text', ['old_str', 'old_string', 'oldText']], ['new_text', ['new_str', 'new_string', 'newText']]].forEach(function (p) {
+    p[1].forEach(function (k) {
+      if (typeof input[k] !== 'string') return;
+      if (input[p[0]] == null || (p[0] === 'old_text' && input.old_text === '')) input[p[0]] = input[k];
+      delete input[k];
+    });
+  });
+  return input;
+}
 function toolEditDriveFile_(input, opts) {
-  input = input || {}; opts = opts || {};
+  input = editInputFix_(input || {}); opts = opts || {};
   const fileId = String(input.fileId || '').trim(), oldT = String(input.old_text == null ? '' : input.old_text), newT = String(input.new_text == null ? '' : input.new_text);
   if (!fileId) return { error: 'fileId가 없습니다.' };
-  if (!oldT) return { error: 'old_text(바꿀 원래 글)가 비었습니다 — 파일 안에 있는 글을 그대로 주세요.' };
+  if (!oldT) return { error: 'old_text(바꿀 원래 글)가 비었습니다 — 파일 안에 있는 글을 그대로 주세요. 이름표는 fileId(파일 번호)·old_text(원래 글)·new_text(새 글)입니다.' };
+  if (input.new_text == null) return { error: 'new_text(새 글)가 없습니다 — 고치지 않았습니다. 그 글을 지우려는 것이면 new_text에 빈 글("")을 주세요.' };
   if (oldT === newT) return { error: 'old_text와 new_text가 같습니다 — 바뀌는 것이 없습니다.' };
   let file;
   try { file = DriveApp.getFileById(fileId); } catch (e) { return { error: '파일을 찾을 수 없습니다: ' + e.message }; }
@@ -8661,6 +8675,7 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
           } catch (e) { citeRes = { error: String(e && e.message || e) }; }
         }
         // [2026.12.25 — 세무사님 확정 ㉢] 전문을 읽은 적 없는 예규·판례 번호는 근거로 못 쓴다 — 한 번 돌려보내고, 그래도 남으면 그 번호를 빼고 저장한 뒤 알린다(NtsSets.js ntxToolGate_)
+        if (block.name === 'edit_drive_file') editInputFix_(block.input); // 이름표를 먼저 맞춰야 아래 문이 새 글을 본다
         const rg = nxCaseId_ && typeof ntxToolGate_ === 'function' ? ntxToolGate_(block, nxCaseId_, messages) : null;
         if (rg && rg.back) return rg.back;
         const r = runToolBlock_(block);
