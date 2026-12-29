@@ -877,6 +877,7 @@ function knhDeadlineDates_(text) {
     var mo = +m[2], d = +m[3];
     if (mo < 1 || mo > 12 || d < 1 || d > 31) continue;
     if (/^20\d\d-\d{1,2}-\d{1,2}$/.test(m[0]) && !/^\s*(이전|이후|까지|부터|전|후)/.test(t.slice(m.index + m[0].length, m.index + m[0].length + 6))) continue;
+    if (/^\s*\.?\s*(공포|원문\s*대조)/.test(t.slice(m.index + m[0].length, m.index + m[0].length + 10))) continue; // [2026.12.30] 공포일·대조한 날은 기한이 아님
     out[m[1] + '-' + (mo < 10 ? '0' : '') + mo + '-' + (d < 10 ? '0' : '') + d] = 1;
   }
   return Object.keys(out).sort();
@@ -906,7 +907,8 @@ function knhItemCites_(text) {
 // 시간에 따라 바뀌는 내용의 종류
 function knhItemVolatile_(text, dates, base) {
   var t = String(text || ''), out = [];
-  if (/개편안|확정\s*전|입법\s*예고|정부안/.test(t)) out.push('개편안');
+  // [2026.12.30] 「결산 확정 전」·「판결 확정 전」은 개편안이 아님 — 「확정 전」은 법 개정 이야기일 때만
+  if (/개편안|입법\s*예고|정부안|(?:개정|개편|시행령|법안|세법)[^\n.]{0,15}확정\s*전/.test(t)) out.push('개편안');
   if (/유예|한시|일몰|종료/.test(t)) out.push('유예·종료');
   if ((dates || []).some(function (d) { return d > base; })) out.push('기한·시행일');
   if (/세율|공제액|공제\s*한도|한도액|\d+\s*%/.test(t)) out.push('세율·공제액');
@@ -921,7 +923,8 @@ function knhDocFacts_(src, modified, cites) {
   src = String(src || '').replace(/^﻿/, '');
   var m = knhIdxMeta_(src);
   var lines = src.split(/\r?\n/), head = [], body = [];
-  lines.forEach(function (l, i) { (i < 14 && /^\s*>/.test(l) ? head : body).push(l); });
+  // [2026.12.30] 「개정 확인」 줄은 몇째 줄에 있어도 머리로 본다 — 15째 줄에 있던 확인 기록의 날짜(대조한 날·공포일)가 「본문 날짜 지남」으로 잡힌 일(지침 8·문단 1)
+  lines.forEach(function (l, i) { ((i < 14 && /^\s*>/.test(l)) || /^\s*(?:[>·\-]\s*)?개정\s*확인\s*[(:]/.test(l) ? head : body).push(l); });
   // 작성일: "작성:" 칸, 없으면 머리 줄의 첫 yyyy-MM-dd(지침 "> 상태: 초안(…) · 2026-10-20 · …")
   var made = String(m['작성'] || '').match(/(20\d\d)-(\d{2})-(\d{2})/) || head.join('\n').match(/(20\d\d)-(\d{2})-(\d{2})/);
   var own = String(m['기준일'] || '').match(/(20\d\d)\D{1,3}(\d{1,2})\D{1,3}(\d{1,2})/);

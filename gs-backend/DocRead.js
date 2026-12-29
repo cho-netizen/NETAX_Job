@@ -5059,7 +5059,73 @@ function docNk2Won_(n) { return n ? Number(n).toLocaleString('ko-KR') + '원' : 
 function docNk2Head_(text) { return String(text || '').slice(0, 300).replace(/\s+/g, ''); }
 
 function docNewKinds2Parse_(text) {
-  return docRegDoneParse_(text) || docStampParse_(text) || docEstimateParse_(text) || docPoaParse_(text) || docFinAssocParse_(text);
+  return docRegDoneParse_(text) || docStampParse_(text) || docEstimateParse_(text) || docPoaParse_(text) || docFinAssocParse_(text)
+    || docMarriageParse_(text) || docRegFeeSlipParse_(text) || docAmendReturnParse_(text);
+}
+
+// [2026.12.30 개선#S-0214] 종류는 아는데 값을 못 뽑던 서식 셋 — 읽어 둔 글 1,250장을 무작위로 돌려 두 장 이상 나온 정해진 서식만 더함.
+//  못 읽은 칸은 비우고, 어느 칸인지 가릴 수 없는 숫자는 넣지 않고 경고로 남긴다.
+// 혼인관계증명서 — 본인·배우자·혼인(이혼) 신고일(혼인합가 5·10년, 배우자공제·배우자 증여 관계 확인 재료)
+function docMarriageParse_(text) {
+  var f = String(text || '').replace(/\s+/g, ' '), m;
+  if (!(/혼인관계증명서/.test(docNk2Head_(text)) || /위\s*혼\s*인\s*관\s*계\s*증\s*명\s*서/.test(f)) || !/등\s*록\s*기\s*준\s*지/.test(f) || !/본\s*인/.test(f)) return null;
+  var D = '((?:19|20)\\d{2}\\s*년\\s*\\d{1,2}\\s*월\\s*\\d{1,2}\\s*일)', R = '(\\d{6}\\s*-\\s*[\\d*]{7})';
+  var r = { 종류: '혼인관계증명서', 본인: '', 본인주민번호: '', 배우자: '', 배우자주민번호: '', 혼인신고일: '', 이혼신고일: '', 기록: [], 발급일: '', 경고: [] };
+  var i0 = f.search(/구\s*분/), cut = f.search(/상\s*세\s*내\s*용/), top = f.slice(i0 < 0 ? 0 : i0, cut < 0 ? undefined : cut), low = cut < 0 ? '' : f.slice(cut).split(/위\s*혼\s*인\s*관\s*계/)[0];
+  var who = function (lab) { var q = new RegExp(lab + '\\s+([가-힣]{2,5})[^\\d]{0,14}' + D + '\\s*' + R).exec(top); return q ? { n: q[1], id: q[3].replace(/\s+/g, '') } : null; };
+  var me = who('본\\s*인'), sp = who('배\\s*우\\s*자');
+  if (me) { r.본인 = me.n; r.본인주민번호 = me.id; }
+  if (sp) { r.배우자 = sp.n; r.배우자주민번호 = sp.id; }
+  var re = new RegExp('(혼인|이혼)(?:\\s*\\[\\s*신\\s*고\\s*일\\s*\\]\\s*' + D + '|\\s+' + D + '\\s*신\\s*고)', 'g');
+  while ((m = re.exec(low))) { var nx = low.slice(m.index + m[0].length).split(/\s(?:혼인|이혼)\s/)[0], w = /\[?\s*배\s*우\s*자\s*\]?\s*([가-힣]{2,5})/.exec(nx); r.기록.push({ 구분: m[1], 신고일: docDateIso_(m[2] || m[3]), 배우자: w ? w[1] : '' }); }
+  var mr = r.기록.filter(function (q) { return q.구분 === '혼인'; }), dv = r.기록.filter(function (q) { return q.구분 === '이혼'; });
+  if (mr.length === 1) { r.혼인신고일 = mr[0].신고일; if (sp && mr[0].배우자 && mr[0].배우자 !== r.배우자) { r.경고.push('배우자 이름이 두 곳에서 다르게 읽힘 — 원문 확인'); r.배우자 = ''; } else if (!r.배우자) r.배우자 = mr[0].배우자; }
+  else if (mr.length > 1) r.경고.push('혼인 기록이 ' + mr.length + '건 — 어느 혼인인지 원문 확인');
+  if (dv.length === 1 && mr.length <= 1) r.이혼신고일 = dv[0].신고일;
+  m = new RegExp('증\\s*명\\s*합\\s*니\\s*다\\s*\\.?\\s*' + D).exec(f); if (m) r.발급일 = docDateIso_(m[1]);
+  if (!r.본인 && !r.기록.length) return null;
+  if (!r.본인) r.경고.push('본인 칸을 읽지 못함 — 원문 확인');
+  if (!r.기록.length) r.경고.push('혼인사항을 읽지 못함(혼인 기록이 없는 증명서일 수 있음) — 원문 확인');
+  return { type: 'marriage', label: r.종류, result: r, md: '### 혼인관계증명서\n\n' + docMdTable_([['본인', r.본인], ['배우자', r.배우자], ['혼인신고일', r.혼인신고일], ['이혼신고일', r.이혼신고일], ['발급일', r.발급일]]) + docNk2Warn_(r) };
+}
+function docNk2Warn_(r) { return r.경고.length ? '\n\n⚠ ' + r.경고.join(' / ') : ''; }
+
+// 등기신청수수료 전자납부 영수필확인서(인터넷등기소) — 한 장에 법원제출용·납부자보관용이 같은 값으로 두 번 찍힌다(두 번 세지 않음)
+function docRegFeeSlipParse_(text) {
+  var h = docNk2Head_(text); if (!/등기신청수수료/.test(h) || !/영수필확인서|납부내역서/.test(h)) return null;
+  var f = String(text || '').replace(/\s+/g, ' '), m, uniq = function (a) { return a.filter(function (v, i) { return a.indexOf(v) === i; }); };
+  var r = { 종류: '등기신청수수료 영수필확인서', 등기소: '', 금액: null, 납부번호: '', 납부의무자: '', 납부일: '', 경고: [] };
+  m = /([가-힣]{2,10}법원(?:\s*[가-힣]{2,8}지원)?\s*[가-힣]{2,10}등기소)/.exec(f.replace(/인터넷\s*등기소/g, '')); if (m) r.등기소 = m[1];
+  var nums = uniq((f.match(/납\s*부\s*번\s*호\s*\d{2}-\d{2}-\d{8}-\d/g) || []).map(function (x) { return x.replace(/[^\d-]/g, ''); }));
+  var won = uniq((f.match(/\d{1,3}(?:,\d{3})+\s*원/g) || []).map(function (x) { return Number(x.replace(/[^\d]/g, '')); }));
+  if (nums.length === 1) r.납부번호 = nums[0]; else if (nums.length > 1) r.경고.push('납부번호가 ' + nums.length + '건 — 건마다 나누어 확인');
+  if (won.length === 1 && nums.length <= 1) r.금액 = won[0]; else r.경고.push(won.length ? '납부금액이 여럿 읽힘 — 원문 확인' : '납부금액을 읽지 못함 — 원문 확인');
+  m = /납\s*부\s*의\s*무\s*자\s*(?:\(\s*납\s*부\s*인\s*\))?\s*성\s*명\s*([가-힣]{2,10})/.exec(f); if (m) r.납부의무자 = m[1];
+  m = /((?:19|20)\d{2}\s*\.\s*\d{1,2}\s*\.\s*\d{1,2})\s*\.?\s*\[\s*\d{1,2}:\d{2}/.exec(f); if (m) r.납부일 = docDateIso_(m[1]);
+  return { type: 'regfeeslip', label: r.종류, result: r, md: '### ' + r.종류 + '\n\n' + docMdTable_([['등기소', r.등기소], ['금액', docNk2Won_(r.금액)], ['납부의무자', r.납부의무자], ['납부번호', r.납부번호], ['납부일', r.납부일]]) + docNk2Warn_(r) };
+}
+
+// 과세표준수정신고서 및 추가자진납부계산서(국세기본법 시행규칙 서식) — 최초 신고·수정 신고 두 칸. 숫자가 하나만 읽히면 어느 칸인지 모르므로 넣지 않는다
+function docAmendReturnParse_(text) {
+  if (!/과세표준수정신고서/.test(docNk2Head_(text))) return null;
+  var f = String(text || '').replace(/\s+/g, ' ').split(/구\s*비\s*서\s*류/)[0], m;
+  var r = { 종류: '과세표준수정신고서', 신고인: '', 세목: '', 법정신고일: '', 최초신고일: '', 최초: {}, 수정: {}, 추가자진납부세액: null, 작성일: '', 세무서: '', 경고: [] };
+  var seg = function (lab, next) { var a = new RegExp(lab).exec(f); if (!a) return null; var t = f.slice(a.index + a[0].length), b = next ? new RegExp(next).exec(t) : null; return b ? t.slice(0, b.index) : null; }; // 다음 칸 이름까지만
+  var dt = function (t) { var q = /(?:19|20)\d{2}\s*[.년]\s*\d{1,2}\s*[.월]\s*\d{1,2}/.exec(t || ''); return q ? docDateIso_(q[0]) : ''; };
+  m = /성\s*명\s+([가-힣]{2,5})\s/.exec(f); if (m && !/주민|사업|등록/.test(m[1])) r.신고인 = m[1];
+  r.법정신고일 = dt(seg('법\\s*정\\s*신\\s*고\\s*일', '⑧')); r.최초신고일 = dt(seg('최\\s*초\\s*신\\s*고\\s*일', '⑨'));
+  m = /⑩\s*세\s*목\s*([가-힣]{2,10}세)(?=\s)/.exec(f); if (m) r.세목 = m[1];
+  [['과세표준', '⑪\\s*과\\s*세\\s*표\\s*준', '⑫'], ['산출세액', '⑫\\s*산\\s*출\\s*세\\s*액', '⑬'], ['가산세액', '⑬\\s*가\\s*산\\s*세\\s*액', '⑭'], ['공제감면세액', '⑭\\s*공\\s*제\\s*및\\s*감\\s*면\\s*세\\s*액', '⑮'], ['납부할세액', '⑮\\s*납\\s*부\\s*할\\s*세\\s*액', '⑯']].forEach(function (c) {
+    var t = seg(c[1], c[2]); if (t == null) return;
+    var n = (t.match(/(?:^|\s)-?(?:\d{1,3}(?:,\d{3})+|0)(?=\s|$)/g) || []).map(function (x) { return Number(x.replace(/[^\d-]/g, '')); });
+    if (n.length === 2) { r.최초[c[0]] = n[0]; r.수정[c[0]] = n[1]; } else if (n.length) r.경고.push(c[0] + ' 숫자가 ' + n.length + '개 읽힘(최초·수정 어느 칸인지 모름) — 원문 확인');
+  });
+  m = /⑱?\s*추\s*가\s*자\s*진\s*납\s*부\s*세\s*액\s*(\d{1,3}(?:,\d{3})+)(?=\s)/.exec(f); if (m) r.추가자진납부세액 = Number(m[1].replace(/,/g, ''));
+  m = /((?:19|20)\d{2}\s*년\s*\d{1,2}\s*월\s*\d{1,2}\s*일)\s*신\s*고\s*인/.exec(f); if (m) r.작성일 = docDateIso_(m[1]);
+  m = /([가-힣]{2,8})\s*세\s*무\s*서\s*장\s*귀\s*하/.exec(f); if (m) r.세무서 = m[1] + '세무서';
+  var w = docNk2Won_, keys = Object.keys(r.수정);
+  if (!keys.length && !r.추가자진납부세액) r.경고.push('세액 칸을 읽지 못함 — 원문 확인');
+  return { type: 'amendret', label: r.종류, result: r, md: '### 과세표준수정신고서\n\n' + docMdTable_([['신고인', r.신고인], ['세목', r.세목], ['법정신고일', r.법정신고일], ['최초신고일', r.최초신고일]].concat(keys.map(function (k) { return [k + '(최초 → 수정)', (r.최초[k] ? w(r.최초[k]) : '0원') + ' → ' + (r.수정[k] ? w(r.수정[k]) : '0원')]; }), [['추가자진납부세액', w(r.추가자진납부세액)], ['작성일', r.작성일], ['세무서', r.세무서]])) + docNk2Warn_(r) };
 }
 
 // 등기필정보 및 등기완료통지서 — 권리자·접수일·등기목적·원인과 일자·부동산 고유번호·소재(취득일·취득원인·명의 근거)
