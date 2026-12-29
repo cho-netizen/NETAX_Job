@@ -699,7 +699,7 @@
 
   function renderDoc_(){
     var box = document.getElementById('tpiDoc'); if (!box) return;
-    if (!cur_){ box.innerHTML = '<div class="tpi-note">왼쪽 목록에서 아이템을 고르세요.</div>'; return; }
+    if (!cur_){ box.innerHTML = '<div class="tpi-note">목록에서 아이템을 고르세요.</div>'; return; }
     // 제목은 문서 첫 줄(# 제목)이 보여 주므로 이 줄엔 다시 쓰지 않는다(시각적 중복). 고치는 중일 때만 파일 이름을 보인다.
     var head = '<div class="tpi-bar"><span class="tpi-note">' + esc_(cur_.group) + (editing_ ? ' · ' + esc_(title_(cur_.name)) : '') + '</span>' +
       '<span style="margin-left:auto; display:flex; gap:6px; flex-wrap:wrap;">' +

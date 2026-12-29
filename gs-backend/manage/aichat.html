@@ -632,6 +632,9 @@
   body.lay-phone .nxai.mode-tab .nxai-list, body.lay-phone .nxai.mode-tab .nxai-chat, body.lay-phone .nxai.mode-tab .nxai-preview{ display:none; width:auto; min-width:0; max-width:none; border:none; flex:1; min-height:0; }
   body.lay-phone .nxai.mode-tab.ph-list .nxai-list, body.lay-phone .nxai.mode-tab.ph-chat .nxai-chat, body.lay-phone .nxai.mode-tab.ph-files .nxai-preview{ display:flex; }
   body.lay-phone .nxai.mode-tab .nxai-fold, body.lay-phone .nxai.mode-tab #nxAiPvToggle, body.lay-phone .nxai.mode-tab #nxAiPvPosBtn{ display:none !important; }
+  body.lay-phone .nxai.mode-tab .nxai-title{ flex:0 1 auto; max-width:34%; }
+  body.lay-phone .nxai.mode-tab .nxai-case-chip{ flex:0 1 auto; max-width:60%; }
+  body.lay-phone .nxai-file .n{ white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow-wrap:anywhere; }
   body.lay-phone .nxai.mode-tab .nxai-main{ flex-direction:column; }
   body.lay-phone .nxai.mode-tab.ph-list .nxai-main{ display:none; }
   body.lay-phone .nxai.mode-tab .nxai-preview{ height:auto; }
@@ -3640,7 +3643,7 @@
   function nxAiToolsPri_(){ // 중요한 차례 — 앞일수록 줄에 오래 남는다
     var lab = function(id){ var x = nxAiEl_(id); return x ? x.closest('label') : null; };
     return [nxAiEl_('nxAiAttachBtn'), nxAiEl_('nxAiModel'), lab('nxAiModelLock'), nxAiEl_('nxAiSettingsBtn'), nxAiEl_('nxAiPasteBtn'), nxAiEl_('nxAiStrategyBtn'),
-      nxAiEl_('nxAiCaptureBtn'), nxAiEl_('nxAiGemBtn'), nxAiEl_('nxAiBothBtn'), nxAiEl_('nxAiGemTurns'), lab('nxAiAdvisor'), nxAiEl_('nxAiExtBtn')].filter(Boolean);
+      nxAiEl_('nxAiCaptureBtn'), nxAiEl_('nxAiGemBtn'), nxAiEl_('nxAiBothBtn'), nxAiEl_('nxAiGemTurns'), lab('nxAiAdvisor'), nxAiEl_('nxAiExtBtn')].concat(nxAiEl_('nxAiFontDown').hasAttribute('data-g') ? [nxAiEl_('nxAiFontDown'), nxAiEl_('nxAiFontUp')] : []).filter(Boolean);
   }
   function nxAiToolsWraps_(row){
     var lo = Infinity, hi = -Infinity;
@@ -3653,11 +3656,23 @@
     return row.scrollWidth > row.clientWidth + 1; // 접은 줄(줄바꿈 없음)은 옆으로 넘치는지로 잰다(시험에서 찾음: 접은 뒤엔 두 줄이 안 되고 옆으로 넘쳐 옮기지 않던 것)
   }
   var nxAiToolsBusy_ = false;
+  // [2026-12-29 S-0248] 휴대폰 넥스 화면 — 글자 크기 단추 둘은 아래 도구 줄(넘치면 「⋯」)로 옮기고, 머리줄엔 어느 사건 대화인지 보이게
+  function nxAiFontPlace_(){
+    var box = nxAiEl_('nxAi'), dn = nxAiEl_('nxAiFontDown'), up = nxAiEl_('nxAiFontUp'), row = nxAiEl_('nxAiTools'), back = nxAiEl_('nxAiOpenTab');
+    if (!box || !dn || !up || !row || !back) return;
+    var ph = document.body.classList.contains('lay-phone') && box.classList.contains('mode-tab');
+    if (ph === dn.hasAttribute('data-g')) return;
+    [dn, up].forEach(function(b, i){
+      if (ph){ b.setAttribute('data-g', '3'); b.style.order = String(20 + i); b.classList.add('nxai-tool'); row.appendChild(b); }
+      else { b.removeAttribute('data-g'); b.style.order = ''; b.classList.remove('nxai-tool'); back.parentNode.insertBefore(b, back); }
+    });
+  }
   function nxAiToolsFit_(){
     var row = nxAiEl_('nxAiTools'), panel = nxAiEl_('nxAiToolsPanel');
     if (!row || !panel || nxAiToolsBusy_ || !row.offsetParent) return;
     nxAiToolsBusy_ = true;
     try {
+      nxAiFontPlace_();
       var items = nxAiToolsPri_();
       items.forEach(function(el){ if (el.parentNode !== row) row.appendChild(el); }); // 먼저 모두 줄로
       row.classList.remove('fold');

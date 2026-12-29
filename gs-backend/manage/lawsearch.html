@@ -76,7 +76,7 @@
       </form>
       <div class="lsp-wrap" id="lspWrap">
         <div id="lspList" class="lsp-list"><div class="lsi-note">국세법령정보시스템의 예규·판례·심판례를 찾습니다(0원). 고객 이름은 넣지 마세요.</div></div>
-        <div id="lspDoc" class="lsp-doc"><div class="lsi-note">왼쪽에서 글을 고르면 원문이 나옵니다.</div></div>
+        <div id="lspDoc" class="lsp-doc"><div class="lsi-note">목록에서 글을 고르면 원문이 나옵니다.</div></div>
       </div>
     </div>
     <!-- [2026-12-23 차례 6] 자료실 — 걷은 「고객 열람」 화면 안에 있던 서식·해설서 폴더 보기를 그대로 옮김 -->
@@ -914,7 +914,7 @@
         lsiCell_(r.법제처 ? '<a href="' + lsiEsc_(r.법제처) + '" target="_blank" rel="noopener">법제처 ↗</a>' : ''),
         lsiCell_(fileHtml), lsiCell_(lsiOldFilesHtml_(r.formNo)), lsiCell_(mapHtml)];
     });
-    html += lsiGridHtml_([{ h: '서식번호', w: 10 }, { h: '서식 이름', w: 24 }, { h: '법령', w: 15 }, { h: '개정일', w: 7 }, { h: '법제처', w: 5.5 }, { h: '원본', w: 13 }, { h: '옛 판(예전 폴더)', w: 12 }, { h: '칸 해설', w: 13 }], gridRows);
+    html += lsiGridHtml_([{ h: '서식번호', w: 10 }, { h: '서식 이름', w: 24 }, { h: '법령', w: 15 }, { h: '개정일', w: 7 }, { h: '법제처', w: 5.5 }, { h: '원본', w: 13 }, { h: '옛 판(예전 폴더)', w: 12 }, { h: '칸 해설', w: 13 }], gridRows, 'lsi-cards');
     html += '<div class="nx-help">원본 옆 "?"는 서식번호만 같거나 제목으로 짝지은 것입니다(마우스를 올리면 이유가 보입니다).' + (lsiFolderFiles_ ? ' 이 세목에서 원본을 못 찾은 서식 ' + noFile + '개.' : '') + '</div></div>';
     html += '<div id="lsiFormMapBox"></div>';
     if (lsiFolderFiles_) html += lsiUnmatchedHtml_();
@@ -1153,8 +1153,14 @@
   //  (caseProcAdjMatch_·caseProcAdjAreaAt_)와 같다 — 읍·면·동·지구 경계를 주소로 못 가르면 '확인 필요'(토지이용계획 확인).
   var LSI_ADJ_SIDO_ = { '서울특별시': '서울', '서울시': '서울', '부산광역시': '부산', '대구광역시': '대구', '인천광역시': '인천', '광주광역시': '광주', '대전광역시': '대전', '울산광역시': '울산', '세종특별자치시': '세종', '경기도': '경기', '충청북도': '충북', '충청남도': '충남', '전라북도': '전북', '전북특별자치도': '전북', '전라남도': '전남', '경상북도': '경북', '경상남도': '경남' };
   function lsiAdjTok_(addr, t){ return new RegExp('(^|[\\s(,])' + t + '($|[\\s),])').test(addr) || new RegExp('(^|[\\s(,])[^\\s(,]*시' + t + '($|[\\s),])').test(addr); }
+  // [2026-12-30 S-0235] 2026-07-01 뒤 새 이름(제물포구·영종구·서해구·검단구·전남광주통합특별시)을 공고의 옛 이름으로 바꿔 견준다 — AdjArea.js caseProcAdjOldName_와 같은 규칙
+  function lsiAdjOldName_(addr){
+    var a = String(addr || '');
+    if (/인천/.test(a)) a = a.replace(/(제물포구|영종구)(?=$|[\s),])/g, '중구').replace(/(서해구|검단구)(?=$|[\s),])/g, '서구');
+    return a.replace(/전남\s*광주(?:통합)?(?:특별시)?(\s+)([가-힣]+)/g, function(all, sp, w){ return (/^(동구|서구|남구|북구|광산구)$/.test(w) ? '광주광역시' : '전라남도') + sp + w; });
+  }
   function lsiAdjMatch_(addr, m){
-    var a = ' ' + String(addr || '').replace(/[,·]/g, ' ') + ' ';
+    var a = ' ' + lsiAdjOldName_(addr).replace(/[,·]/g, ' ') + ' ';
     var sd = '';
     Object.keys(LSI_ADJ_SIDO_).forEach(function(k){ if (a.indexOf(k) !== -1) sd = LSI_ADJ_SIDO_[k]; });
     if (!sd) ['서울', '부산', '대구', '인천', '광주', '대전', '울산', '세종', '경기'].forEach(function(k){ if (lsiAdjTok_(a, k)) sd = k; });
@@ -1307,9 +1313,9 @@
   function lsiCell_(html, title){ return '<span class="lsi-cell"' + (title ? ' title="' + lsiEsc_(title) + '"' : '') + '>' + (html || '') + '</span>'; }
   function lsiTextCell_(v){ var t = lsiPlain_(v); return lsiCell_(lsiEsc_(t), t); }
   // cols: [{ h: '칸 이름', w: 12 }] (w = em) / rows: [[칸 html, …]] — 각 칸 html은 lsiCell_로 감싼 것
-  function lsiGridHtml_(cols, rows){
+  function lsiGridHtml_(cols, rows, cls){ // cls: 휴대폰에서 카드로 바꿀 표는 'lsi-cards'(style.html)
     var total = cols.reduce(function(n, c){ return n + c.w; }, 0);
-    return '<div class="lsi-grid-wrap"><table class="lsi-grid" style="width:' + total + 'em;"><colgroup>' + cols.map(function(c){ return '<col style="width:' + c.w + 'em;">'; }).join('') + '</colgroup>' +
+    return '<div class="lsi-grid-wrap"><table class="lsi-grid' + (cls ? ' ' + cls : '') + '" style="width:' + total + 'em;"><colgroup>' + cols.map(function(c){ return '<col style="width:' + c.w + 'em;">'; }).join('') + '</colgroup>' +
       '<thead><tr>' + cols.map(function(c){ return '<th>' + lsiCell_(lsiEsc_(c.h), c.h) + '</th>'; }).join('') + '</tr></thead><tbody>' +
       rows.map(function(r){ return '<tr>' + r.map(function(td){ return '<td>' + td + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>';
   }

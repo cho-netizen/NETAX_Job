@@ -461,6 +461,7 @@
         <span class="settings-tool-desc" id="stCmdMsg" style="margin:0; align-self:center;"></span>
       </div>
       <div id="stCmdForm"></div>
+      <button type="button" class="ghost-btn nx-phone-only" id="stCmdFold" aria-expanded="false" style="margin-top:10px;">명령 목록 펼치기</button>
       <div class="st-cmd-wrap"><table><thead><tr><th>켜짐</th><th>명령</th><th>다른 이름</th><th>말로 하는 표현</th><th>비용</th><th>하는 일</th><th>쓴 횟수</th><th></th></tr></thead><tbody id="stCmdRows"></tbody></table></div>
       <div style="margin-top:12px; font-size:13px; font-weight:600;">더할 만한 후보 — 넥스(유료)로 두 번 넘게 간 같은 말</div>
       <div class="st-cmd-cands" id="stCmdCands"><span class="settings-tool-desc">불러오는 중…</span></div>
@@ -564,6 +565,7 @@
         var tok = null; try { tok = sessionStorage.getItem('nxManageSessionToken'); } catch (e) {}
         if (tok) load(true);
       };
+      el('stCmdFold').addEventListener('click', function(){ var on = el('stCmdCard').classList.toggle('cmd-open'); this.setAttribute('aria-expanded', String(on)); this.textContent = on ? '명령 목록 접기' : '명령 목록 펼치기'; });
       el('stCmdRows').addEventListener('click', function(e){
         var b = e.target.closest('[data-act]'); if (!b) return;
         var tr = b.closest('tr'), c = nxAiCmdById_(tr.getAttribute('data-id')); if (!c) return;
@@ -611,6 +613,7 @@
       });
     })();
     </script>
+    <?!= include_('manage/aiinfo') ?>
     <!-- [2026.11.14 밤 내부검토서 갱신] 세무사님 "생성된 검토서 중 수정할 사항이 있는 경우에 야간작업에서 업데이트" — 어느 검토서를 넣을지 고르고 지난 밤 결과를 본다 -->
     <div class="card st-fold" data-sttab="org" id="stNightReviewCard" data-stfind="종합검토서 개별검토서 야간">
       <h3><span class="st-nm">밤 검토서 갱신</span><span class="st-stat" data-look="1">눌러서 보기</span></h3>

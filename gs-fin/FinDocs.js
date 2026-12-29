@@ -452,6 +452,19 @@ function finNexNote_(b) {
     var k = String(o && o.열쇠 || '').trim(), v = String(o && o.의견 || '').trim().slice(0, 300); if (!k || !v) return;
     var row = U.rows[k] || {}; if (row.넥스 !== v) { row.넥스 = v; U.rows[k] = row; (U.nexPend = U.nexPend || {})[k] = 1; n.의견++; }
   });
+  // [2026-12-29 S-0252] 세무사님이 넥스에게 「확정해라」 하신 여쭐 것 — 시트 「확정」 네모와 같은 길(finAskConfirm_). 시트 칸을 거둔 뒤에 넣어야 덮이지 않아 맡겨 두고(U.askPend) 다시 셈할 때 넣는다.
+  //  말씀(b.말씀)이 있을 때만. 답이 비었으면 지금 답을 그대로 확정하고, 목록에 없는 열쇠는 확정하지 않는다
+  n.확정 = 0;
+  if (Array.isArray(b.확정) && b.확정.length) {
+    var askL = ((U.sum || {}).여쭐것목록) || [];
+    b.확정.slice(0, 200).forEach(function (x) {
+      var k = String(x && x.열쇠 || '').trim(), q = askL.filter(function (z) { return z.열쇠 === k; })[0], v = String(x && x.값 || (q && q.지금답) || '').trim();
+      if (b.말씀 !== true) { n.안씀.push(k + ' — 확정은 세무사님이 말씀하셨을 때만'); return; }
+      if (!q) { n.안씀.push(k + ' — 「여쭐 것」에 없는 열쇠'); return; }
+      if (!v || /^\(/.test(v)) { n.안씀.push(k + ' — 확정할 답이 비어 있음'); return; }
+      (U.askPend = U.askPend || []).push({ k: k, v: v }); n.확정++;
+    });
+  }
   U.nex.at = at;
   finRvSave_(folder, S);
   var st = finStateLoad_(folder), rr = null;

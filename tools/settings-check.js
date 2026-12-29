@@ -61,7 +61,12 @@ function guideFiles() {
   return list.filter((f) => /\.(js|html|md)$/.test(f) && !/Generated|code-core|docs\/_기록|NexScreenGen|settings-check/.test(f) && fs.existsSync(path.join(ROOT, f)))
     .map((f) => ({ file: f, text: fs.readFileSync(path.join(ROOT, f), 'utf8') })).filter((g) => /설정/.test(g.text));
 }
-function run() { return check(fs.readFileSync(path.join(ROOT, 'gs-backend', 'manage', 'settings.html'), 'utf8'), guideFiles()); }
+// 다른 파일에 적은 카드(AI 정보 등)는 끼워 넣는 자리에 펴서 함께 센다
+function screen() {
+  const at = (n) => path.join(ROOT, 'gs-backend', n + '.html');
+  return fs.readFileSync(at('manage/settings'), 'utf8').replace(/<\?!= include_\('([\w\/-]+)'\) \?>/g, (m, n) => { const t = fs.existsSync(at(n)) ? fs.readFileSync(at(n), 'utf8') : ''; return /class="card[^"]*" data-sttab=/.test(t) ? t : m; });
+}
+function run() { return check(screen(), guideFiles()); }
 module.exports = { check, run };
 if (require.main === module) {
   if (process.argv.includes('--test')) { // 일부러 어지럽힌 견본을 실제로 막는지

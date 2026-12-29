@@ -1,0 +1,103 @@
+<!-- [2026-12-29 S-0255 · 요청 R2612262241] 접는 폰 커버화면에서 개선건의·메모 적기 — 세무사님 「커버화면에서 바로 개선건의나 메모를 … 입력이 안 되면 플립을 열어 이어 하기」
+     밀기는 늘리지 않고 띠 오른쪽 「✍ 적기」 하나. 쓰는 동안 글은 이 기기에 늘 보관하고, 저장이 끝난 뒤에만 지운다.
+     저장 길은 예전 그대로 — 건의 improve_request_add(✍ 개선 건의와 같음), 메모 nxMemoQuickSave_(memo.html, 일반메모 폴더). -->
+<style>
+  #nxCwBtn, #nxCw{ display:none; }
+  body.lay-cover #nxCwBtn{ display:block; position:fixed; top:0; right:0; height:36px; min-width:68px; z-index:66; border:0; border-left:1px solid rgba(255,255,255,.35); background:var(--navy); color:var(--gold); font:inherit; font-size:14px; font-weight:700; cursor:pointer; }
+  body.lay-cover.nx-cv-qr #nxCwBtn, body.lay-cover:not(.nx-cw-ready) #nxCwBtn{ display:none; }
+  body.lay-cover.nx-cw-ready #nxCoverBand{ padding-right:76px; }
+  /* 어두운 화면은 body에 붙은 창을 전역이 저절로 뒤집으므로 여기서 색을 또 바꾸지 않는다 */
+  #nxCw.on{ display:flex; position:fixed; inset:0; z-index:78; flex-direction:column; gap:8px; padding:10px; box-sizing:border-box; background:#fff; color:#1f2937; }
+  #nxCw .r{ display:flex; gap:8px; flex:0 0 auto; align-items:center; }
+  #nxCw button{ flex:1 1 0; min-height:42px; border:1px solid #8a93a6; border-radius:9px; background:transparent; color:inherit; font:inherit; font-size:15px; font-weight:700; cursor:pointer; padding:4px 6px; }
+  #nxCw .kind button[aria-pressed="true"]{ background:var(--navy); color:#fff; border-color:var(--navy); }
+  #nxCw .go{ background:var(--gold); color:#101827; border-color:var(--gold); }
+  #nxCw .go:disabled{ opacity:.55; }
+  #nxCw textarea{ flex:1 1 auto; min-height:60px; width:100%; box-sizing:border-box; resize:none; font:inherit; font-size:17px; line-height:1.5; padding:9px 11px; border:1px solid #8a93a6; border-radius:9px; background:#fff; color:#111827; }
+  #nxCw .m{ flex:0 0 auto; font-size:13px; line-height:1.4; }
+  #nxCw .m.bad{ color:#b3261e; font-weight:700; }
+  body:not(.lay-cover) #nxCw .unfold{ display:none; }
+  @media print{ #nxCw, #nxCwBtn{ display:none !important; } }
+</style>
+<script>
+(function(){
+  var KEY = 'nx_cover_draft', box = null, busy = false;
+  function tok_(){ try { return !!sessionStorage.getItem('nxManageSessionToken'); } catch (e) { return false; } }
+  function read_(){ try { var d = JSON.parse(localStorage.getItem(KEY) || 'null'); return d && typeof d.text === 'string' ? d : null; } catch (e) { return null; } }
+  function keep_(open){ // 쓰던 글 보관 — open: 폰을 펴거나 새로 열면 이 창이 다시 뜬다
+    var t = box.ta.value;
+    try { if (!t.trim() && !open) localStorage.removeItem(KEY); else localStorage.setItem(KEY, JSON.stringify({ kind: box.kind, text: t, open: !!open, where: box.where, at: Date.now() })); return true; } catch (e) { return false; }
+  }
+  function say_(t, bad){ box.m.textContent = t; box.m.classList.toggle('bad', !!bad); }
+  function kind_(k){
+    box.kind = k === 'memo' ? 'memo' : 'suggest';
+    [].forEach.call(box.el.querySelectorAll('[data-k]'), function(b){ b.setAttribute('aria-pressed', String(b.getAttribute('data-k') === box.kind)); });
+    box.ta.placeholder = box.kind === 'memo' ? '메모할 내용' : '고쳤으면 하는 점, 새로 원하는 기능';
+  }
+  function make_(){
+    var el = document.createElement('div'); el.id = 'nxCw'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', '적기');
+    el.innerHTML = '<div class="r kind"><button type="button" data-k="suggest">개선 건의</button><button type="button" data-k="memo">메모</button></div>'
+      + '<textarea aria-label="적을 내용"></textarea><div class="m" role="status"></div>'
+      + '<div class="r"><button type="button" class="go" data-a="save">저장</button><button type="button" class="unfold" data-a="unfold">펴서 이어 적기</button><button type="button" data-a="close">닫기</button></div>';
+    document.body.appendChild(el);
+    box = { el: el, ta: el.querySelector('textarea'), m: el.querySelector('.m'), kind: 'suggest', where: '' };
+    box.ta.addEventListener('input', function(){ if (!keep_(true)) say_('이 기기에 글을 보관하지 못했습니다. 저장을 먼저 눌러 주세요.', true); });
+    el.addEventListener('click', function(e){
+      var b = e.target.closest('button'); if (!b || busy) return;
+      if (b.hasAttribute('data-k')){ kind_(b.getAttribute('data-k')); keep_(true); box.ta.focus(); return; }
+      var a = b.getAttribute('data-a');
+      if (a === 'save') save_();
+      else if (a === 'close') close_(false);
+      else if (a === 'unfold'){ keep_(true); say_('폰을 펴면 이 글로 이어 적을 수 있습니다.'); }
+    });
+    el.addEventListener('keydown', function(e){ if (e.key === 'Escape' && !busy){ e.stopPropagation(); close_(false); } });
+  }
+  function open_(d){
+    if (!tok_()) return;
+    if (!box) make_();
+    if (on_()) return;
+    d = d || read_();
+    box.where = (d && d.where) || (window.nxCover ? '커버화면' : '휴대폰') + (typeof nxSuggestContext_ === 'function' && nxSuggestContext_() ? ' · ' + nxSuggestContext_() : '');
+    box.ta.value = d ? d.text : ''; kind_(d ? d.kind : 'suggest');
+    say_(d && d.text.trim() ? '적던 글을 이어 불러왔습니다.' : '');
+    box.el.classList.add('on'); keep_(true); box.ta.focus();
+  }
+  function on_(){ return !!(box && box.el.classList.contains('on')); }
+  function close_(done){ // 저장하지 않고 닫아도 글은 남아 다음 「적기」에 이어진다
+    if (done){ box.ta.value = ''; try { localStorage.removeItem(KEY); } catch (e) {} } else keep_(false);
+    box.ta.blur(); box.el.classList.remove('on');
+  }
+  function save_(){
+    var t = box.ta.value.trim(), go = box.el.querySelector('.go'); if (!t){ say_('적을 내용이 비어 있습니다.', true); box.ta.focus(); return; }
+    if (!tok_()){ keep_(true); say_('로그인이 풀렸습니다. 글은 이 기기에 남아 있으니 다시 로그인한 뒤 저장하세요.', true); return; }
+    keep_(true); busy = true; go.disabled = true; box.ta.readOnly = true; say_('저장하는 중…');
+    var memo = box.kind === 'memo', p;
+    try { p = memo ? window.nxMemoQuickSave_(t) : callGas('improve_request_add', { text: t, where: box.where, urgent: false, images: [] }); } catch (e) { p = Promise.reject(e); }
+    Promise.resolve(p).then(function(r){
+      if (memo ? r !== true : !(r && r.success)) throw new Error((r && r.error) || '서버가 저장했다고 답하지 않았습니다');
+      close_(true);
+      var ok = memo ? '메모를 저장했습니다' : '개선 건의를 저장했습니다';
+      if (window.nxCover && typeof nxCoverFlash_ === 'function') nxCoverFlash_(ok); else if (typeof toast === 'function') toast(ok);
+    }).catch(function(e){ say_('저장하지 못했습니다: ' + (typeof nxErrText_ === 'function' ? nxErrText_(e) : (e && e.message) || e) + ' · 글은 그대로 남아 있습니다.', true); })
+      .then(function(){ busy = false; go.disabled = false; box.ta.readOnly = false; });
+  }
+  window.nxCoverWriteOn_ = on_;
+  window.nxCoverWriteOpen_ = open_;
+
+  var btn = document.createElement('button'); btn.type = 'button'; btn.id = 'nxCwBtn'; btn.textContent = '✍ 적기'; btn.title = '개선 건의나 메모 적기';
+  btn.addEventListener('click', function(e){ e.stopPropagation(); open_(); });
+  document.body.appendChild(btn);
+  // 로그인한 뒤에만 단추를 보이고, 폰을 폈을 때(또는 펴서 새로 열었을 때) 적던 글이 있으면 이어 연다. 접힌 화면에서는 손님 앞 QR 위로 저절로 뜨지 않는다
+  function look_(){
+    var root = document.getElementById('appRoot'), shown = !!(root && root.classList.contains('shown')) && tok_();
+    document.body.classList.toggle('nx-cw-ready', shown);
+    if (!shown || window.nxCover || on_()) return;
+    var d = read_(); if (d && d.open && d.text.trim() && Date.now() - d.at < 86400000) open_(d);
+  }
+  var root = document.getElementById('appRoot');
+  if (root) new MutationObserver(look_).observe(root, { attributes: true, attributeFilter: ['class'] });
+  document.addEventListener('nx-layout-change', look_);
+  document.addEventListener('nx-cover-change', look_);
+  look_();
+})();
+</script>

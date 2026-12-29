@@ -251,6 +251,56 @@
   body.lay-pc .menu-field{ display:none; }
   body.lay-phone #view-settings .nx-tab:is([data-sttab="check"], [data-sttab="tool"], [data-sttab="ops"]){ display:none; }
   body.lay-phone #view-settings .card[data-sttab="org"]:not(#stCmdCard):not(.st-force){ display:none !important; } /* [2026-12-30] 휴대폰에는 기본, 연결·열쇠, 넥스 명령 */
+  /* [2026-12-29 S-0248] 휴대폰 화면 고침(스마트폰_전화면_점검표_20261229) — 모두 휴대폰 배치에서만. 설정에서 보일 탭은 바로 위 줄(정비계획서 ㉢)이 정한다 */
+  body:not(.lay-phone) :is(.nx-phone-only, .nx-tabpick){ display:none !important; }
+  body.lay-phone .nx-phone-only{ display:inline-flex; }
+  body.lay-phone .nx-phone-hide{ display:none !important; }
+  body.lay-phone.nx-present #nxPhoneBar{ display:none !important; } /* 고객에게 보여주는 동안은 「끝내기」만 */
+  /* 서식 목록·진행판·명령표·장부 표 — 옆으로 긴 표를 줄마다 카드로 */
+  body.lay-phone .lsi-cards, body.lay-phone .lsi-cards tbody, body.lay-phone .bk-bgrid, body.lay-phone .bk-bgrid tbody, body.lay-phone #stCmdCard .st-cmd-wrap table, body.lay-phone #stCmdRows,
+  body.lay-phone #lgBody [data-lg-sec="rows"] .lg-rows, body.lay-phone #lgBody [data-lg-sec="rows"] .lg-rows tbody{ display:block; width:100% !important; min-width:0; }
+  body.lay-phone :is(.lsi-cards, .bk-bgrid, .st-cmd-wrap table) :is(thead, colgroup), body.lay-phone .lg-rows tr:has(> th){ display:none; }
+  body.lay-phone .lsi-cards tr{ display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; padding:9px 6px; border-bottom:1px solid var(--line); }
+  body.lay-phone .lsi-cards td{ display:block; border:0; padding:0; position:static !important; box-shadow:none !important; background:none !important; overflow:visible; }
+  body.lay-phone .lsi-cards td .lsi-cell{ height:auto; overflow:visible; white-space:normal; line-height:1.5; }
+  body.lay-phone .lsi-cards td:nth-child(2){ order:-1; flex:1 1 100%; font-weight:700; font-size:14px; }
+  body.lay-phone .lsi-cards td:nth-child(1), body.lay-phone .lsi-cards td:nth-child(4){ color:var(--sub); }
+  body.lay-phone .lsi-cards td:nth-child(3), body.lay-phone .lsi-cards td:has(> .lsi-cell:empty){ display:none; }
+  body.lay-phone .lsi-cards :is(a, .lsi-link){ display:inline-block; padding:7px 4px; }
+  body.lay-phone .bk-bgrid tr[data-key]:not(.bk-more){ display:grid; grid-template-columns:auto minmax(0, 1fr); gap:5px 10px; align-items:center; padding:9px 8px; border-bottom:1px solid var(--line); }
+  body.lay-phone .bk-bgrid tr[data-key]:not(.bk-more) > td{ display:block; border:0; padding:0; white-space:normal; overflow:visible; }
+  body.lay-phone .bk-bgrid tr[data-key]:not(.bk-more) > td:nth-child(2){ font-weight:700; font-size:14px; }
+  body.lay-phone .bk-bgrid tr[data-key]:not(.bk-more) > td:nth-child(3){ grid-column:1 / -1; }
+  body.lay-phone .bk-bgrid tr[data-key]:not(.bk-more) > td:nth-child(4){ grid-column:1 / -1; color:var(--sub); }
+  body.lay-phone .bk-bgrid tr[data-key]:not(.bk-more) > td:nth-child(8){ justify-self:end; }
+  body.lay-phone .bk-bgrid tr[data-key]:not(.bk-more) > :is(td:nth-child(6), td:nth-child(7)){ display:none; }
+  body.lay-phone .bk-bgrid tr[data-key]:not(.bk-more):has(+ .bk-more:not([hidden])) > :is(td:nth-child(6), td:nth-child(7)){ display:block; grid-column:1 / -1; }
+  body.lay-phone .bk-bgrid tr.bk-more:not([hidden]), body.lay-phone .bk-bgrid tr.bk-more td{ display:block; }
+  body.lay-phone .bk-bgrid .bk-acts button{ min-height:36px; }
+  body.lay-phone .bk-bgrid td select{ min-height:36px; }
+  body.lay-phone #stCmdCard:not(.cmd-open) .st-cmd-wrap{ display:none; }
+  body.lay-phone #stCmdRows tr{ display:flex; align-items:center; gap:10px; padding:6px 8px; border-bottom:1px solid var(--line); }
+  body.lay-phone #stCmdRows td{ display:none; border:0; padding:0; }
+  body.lay-phone #stCmdRows td:nth-child(1), body.lay-phone #stCmdRows td:nth-child(8){ display:block; }
+  body.lay-phone #stCmdRows td:nth-child(2){ display:block; flex:1 1 0; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+  /* 사실(장부) — 탭 두 겹은 고르기 칸으로, 칸 장부는 이름·할 일 / 값·근거 카드로 */
+  body.lay-phone .nx-tabpick{ display:block; min-height:38px; font-size:14px; font-weight:700; max-width:100% !important; padding:4px 8px; border:1px solid var(--line); border-radius:7px; background:var(--panel); color:inherit; }
+  body.lay-phone .nx-tabpick + .nx-tabbar{ display:none !important; }
+  body.lay-phone .lg-rows tr{ display:flex; flex-wrap:wrap; align-items:center; gap:2px 10px; padding:7px 4px; border-top:1px solid var(--line); }
+  body.lay-phone .lg-rows tr > td{ display:block; border:0 !important; padding:0 !important; max-width:100% !important; white-space:normal !important; overflow:visible !important; overflow-wrap:anywhere; }
+  body.lay-phone .lg-rows tr > td[colspan]{ flex:1 1 100%; }
+  body.lay-phone .lg-rows tr > td:nth-child(1):not([colspan]){ flex:1 1 0; font-weight:700; font-size:13.5px; }
+  body.lay-phone .lg-rows tr > td.lg-act-td.lg-open{ flex:1 1 100%; order:9; }
+  body.lay-phone .lg-rows tr > td:nth-child(3){ flex:1 1 100%; }
+  body.lay-phone .lg-rows tr > :is(td:nth-child(4), td:nth-child(5), td:nth-child(6)){ color:var(--sub); font-size:12px; }
+  body.lay-phone .lg-rows tr > td:empty{ display:none; }
+  /* 보고서 — 고르기 칸 글자 위아래가 잘리던 것 */
+  body.lay-phone #view-reportwriter select{ padding-top:2px; padding-bottom:2px; line-height:1.35; min-height:32px; height:auto; }
+  /* 글 메모 — 떠 있는 단추가 켜져 있으면 그 자리를 비운다 */
+  body.lay-phone:not(.nx-dock-none) #centerWork #memoText{ padding-right:62px; }
+  /* 손글씨 — 어두운 화면에서도 종이는 희게(펜 색이 안 보이던 것) */
+  html.nx-dark body.lay-phone #centerWork > #view-memo-text #noteCanvasWrap{ filter:invert(1) hue-rotate(180deg); }
+  html.nx-dark body.lay-phone #centerWork > #view-memo-text #noteCanvasWrap canvas{ filter:none !important; }
   /* [2026.11.01] 사건 작업공간 머리줄(script.html nxCbInit_) — 사건 화면 여덟 위에 한 줄, 화면은 그 아래부터 */
   #nxCaseBar{ position:absolute; top:0; left:0; right:0; z-index:30; background:var(--panel); border-bottom:1px solid var(--line); padding:8px 16px 0; }
   #nxCaseBar[hidden]{ display:none; }

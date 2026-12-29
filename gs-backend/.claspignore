@@ -20,6 +20,7 @@ manage/reporthub.html
 manage/reportwriter.html
 manage/script.html
 manage/settings.html
+manage/aiinfo.html
 manage/style.html
 manage/sysadmin.html
 manage/orgchart.html
@@ -33,6 +34,7 @@ manage/publicpc.html
 manage/shortcuts.html
 manage/homepost.html
 manage/menudock.html
+manage/coverwrite.html
 manage/bookkeep.html
 manage/bizcalc.html
 manage/eumchat.html

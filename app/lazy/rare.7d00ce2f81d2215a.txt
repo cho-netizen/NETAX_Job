@@ -59,9 +59,9 @@ function ydk_nex_(input) {
     if (a === 'windows') return { ok: true, windows: wins, note: wins.length ? '' : '양도코리아가 꺼져 있습니다 — action start로 켤 수 있습니다(read 등은 꺼져 있으면 저절로 켜고 읽음)' };
     var hw = Number(input.hwnd) || 0, win = null;
     if (hw) win = wins.filter(function (w) { return Number(w.hwnd) === hw; })[0];
-    else if (input.win) { var q = String(input.win); win = wins.filter(function (w) { return String(w.title).indexOf(q) >= 0; })[0]; }
+    else if (input.win) { win = ydk_winPick_(wins, input.win); }
     else win = wins[0];
-    if (!win) return { ok: false, error: '그 창이 없습니다 — windows 로 지금 열린 창을 보세요', windows: wins };
+    if (!win) return { ok: false, error: ydk_winNone_(wins), windows: wins };
     var job = { op: a === 'scroll' ? 'wheel' : a, hwnd: win.hwnd };
     ['text', 'label', 'value', 'option', 'key', 'nth', 'wait', 'x', 'y', 'x0', 'x1', 'y0', 'y1', 'n', 'double', 'tab', 'clear'].forEach(function (k) { if (input[k] != null && a !== 'read' && a !== 'scroll') job[k] = input[k]; });
     if (a === 'scroll') { job.n = Number(input.n) || -5; if (input.x != null) job.x = input.x; if (input.y != null) job.y = input.y; }
@@ -76,17 +76,32 @@ function ydk_nex_(input) {
 
 // 화면 사전(app/ydk-screens.json — 12-15 손 프로그램으로 양도코리아 화면을 한 번에 훑은 것: 창·탭·칸 이름·단추 자리·하는 일·등급, 고객 자료 없음)
 var YDK_DICT_URL_ = 'https://job.netax.kr/app/ydk-screens.json';
+// 창 찾기 — 그대로 든 것 먼저, 없으면 띄어쓰기를 빼고 견준다. 비슷한 창을 대신 고르지는 않는다(다른 납세자 창에 적을 위험). [2026.12.29 S-0211]
+function ydk_winPick_(wins, name) {
+  var q = String(name || ''), sq = q.replace(/\s/g, ''); if (!sq) return null;
+  return wins.filter(function (w) { return String(w.title).indexOf(q) >= 0; })[0] || wins.filter(function (w) { return String(w.title).replace(/\s/g, '').indexOf(sq) >= 0; })[0] || null;
+}
+function ydk_winNone_(wins) {
+  var t = (wins || []).map(function (w) { return String(w.title || '').trim(); }).filter(Boolean).slice(0, 8);
+  return '그 창이 없습니다 — ' + (t.length ? '지금 열린 창: ' + t.join(' / ') : '지금 열린 양도코리아 창이 없습니다(프로그램을 켜고 로그인해 두셔야 합니다)');
+}
 function ydk_dict_() {
   var c = CacheService.getScriptCache(), n = Number(c.get('ydk_dict_n') || 0), parts = [];
   if (n) { for (var i = 0; i < n; i++) { var p = c.get('ydk_dict_' + i); if (p == null) { parts = null; break; } parts.push(p); } if (parts) try { return JSON.parse(parts.join('')); } catch (e) {} }
-  var txt = UrlFetchApp.fetch(YDK_DICT_URL_ + '?v=' + Date.now(), { muteHttpExceptions: true }).getContentText();
+  var r = UrlFetchApp.fetch(YDK_DICT_URL_ + '?v=' + Date.now(), { muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) throw new Error('YDK_DICT_NONE'); // [2026.12.29 S-0211] 사전 파일이 없으면 「없는 쪽」 글을 JSON으로 읽다 알 수 없는 오류가 났음
+  var txt = r.getContentText();
   var d = JSON.parse(txt), step = 90000, k = Math.ceil(txt.length / step);
   try { for (var j = 0; j < k; j++) c.put('ydk_dict_' + j, txt.slice(j * step, (j + 1) * step), 21600); c.put('ydk_dict_n', String(k), 21600); } catch (e) {}
   return d;
 }
 function ydk_find_(q) {
   var s = String(q || '').replace(/\s/g, ''); if (!s) return { ok: false, error: 'q(화면·칸·단추 이름 일부)가 필요' };
-  var d; try { d = ydk_dict_(); } catch (e) { return { ok: false, error: '화면 사전을 읽지 못함: ' + String(e && e.message || e).slice(0, 100) }; }
+  var d; try { d = ydk_dict_(); } catch (e) {
+    var m = String(e && e.message || e);
+    if (/YDK_DICT_NONE/.test(m)) return { ok: false, error: '양도코리아 화면 사전이 아직 없습니다 — 화면 이름을 찾지 말고, windows 로 지금 열린 창을 본 뒤 read 로 그 창을 읽어 칸과 단추를 찾으세요' };
+    return { ok: false, error: '화면 사전을 읽지 못함: ' + m.slice(0, 100) + ' — windows 와 read 로 화면을 직접 읽으세요' };
+  }
   var hit = (d.screens || []).filter(function (x) { return JSON.stringify([x.title, x.path, x.labels, x.buttons]).replace(/\s/g, '').indexOf(s) >= 0; }).slice(0, 8);
   return { ok: true, count: hit.length, made: d.made, note: d.note, screens: hit };
 }
@@ -813,9 +828,18 @@ var CASEPROC_ADJ_UNVERIFIED_ = [
 ];
 var CASEPROC_ADJ_SIDO_ = { '서울특별시': '서울', '서울시': '서울', '부산광역시': '부산', '대구광역시': '대구', '인천광역시': '인천', '광주광역시': '광주', '대전광역시': '대전', '울산광역시': '울산', '세종특별자치시': '세종', '경기도': '경기', '충청북도': '충북', '충청남도': '충남', '전라북도': '전북', '전북특별자치도': '전북', '전라남도': '전남', '경상북도': '경북', '경상남도': '경남' };
 function caseProcAdjTok_(addr, t) { return new RegExp('(^|[\\s(,])' + t + '($|[\\s),])').test(addr) || new RegExp('(^|[\\s(,])[^\\s(,]*시' + t + '($|[\\s),])').test(addr); }
+// [2026-12-29 S-0235] 공고는 그때 이름(인천 중·동·서구, 광주·전남)으로 적혀 있다 — 2026-07-01 뒤 새 이름 주소를 공고의 옛 이름으로 바꿔 견준다.
+//  안 바꾸면 「제물포구」·「전남광주통합특별시」 주소가 「지정된 적 없음」으로 말없이 빠져 중과·거주요건이 틀린다.
+//  제물포구 = 옛 중구 내륙 + 옛 동구(두 구는 모든 공고에서 함께 지정·해제되어 어느 쪽이든 판정이 같다). 영종구 = 옛 중구, 서해구·검단구 = 옛 서구
+function caseProcAdjOldName_(addr) {
+  let a = String(addr || '');
+  if (/인천/.test(a)) a = a.replace(/(제물포구|영종구)(?=$|[\s),])/g, '중구').replace(/(서해구|검단구)(?=$|[\s),])/g, '서구');
+  a = a.replace(/전남\s*광주(?:통합)?(?:특별시)?(\s+)([가-힣]+)/g, function (all, sp, w) { return (/^(동구|서구|남구|북구|광산구)$/.test(w) ? '광주광역시' : '전라남도') + sp + w; });
+  return a;
+}
 // 주소 하나가 공고 한 줄(area)에 드는지 — 'yes' | 'no' | 'unknown'(읍면동·지구 경계를 몰라 못 가름)
 function caseProcAdjMatch_(addr, m) {
-  const a = ' ' + String(addr || '').replace(/[,·]/g, ' ') + ' ';
+  const a = ' ' + caseProcAdjOldName_(addr).replace(/[,·]/g, ' ') + ' ';
   let sd = '';
   Object.keys(CASEPROC_ADJ_SIDO_).forEach(function (k) { if (a.indexOf(k) !== -1) sd = CASEPROC_ADJ_SIDO_[k]; });
   if (!sd) ['서울', '부산', '대구', '인천', '광주', '대전', '울산', '세종', '경기'].forEach(function (k) { if (caseProcAdjTok_(a, k)) sd = k; });
@@ -2852,6 +2876,7 @@ return {
   "caseProcAdjAreaAt_": caseProcAdjAreaAt_,
   "caseProcAdjL_": caseProcAdjL_,
   "caseProcAdjMatch_": caseProcAdjMatch_,
+  "caseProcAdjOldName_": caseProcAdjOldName_,
   "caseProcAdjTok_": caseProcAdjTok_,
   "consultRunQueue": consultRunQueue,
   "consult_appendTr_": consult_appendTr_,
@@ -3020,6 +3045,8 @@ return {
   "ydk_htxVerify_": ydk_htxVerify_,
   "ydk_nex_": ydk_nex_,
   "ydk_plan_": ydk_plan_,
-  "ydk_pressApproved_": ydk_pressApproved_
+  "ydk_pressApproved_": ydk_pressApproved_,
+  "ydk_winNone_": ydk_winNone_,
+  "ydk_winPick_": ydk_winPick_
 };
 })

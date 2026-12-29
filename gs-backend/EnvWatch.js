@@ -761,7 +761,8 @@ function envWatchForReport_() {
   (r.calendar || []).forEach(function (c) { if (c.코드확인) head.push('📅 ' + c.항목.split(' — ')[0] + ' — ' + c.코드확인); });
   var pc = r.precedents && r.precedents.items ? r.precedents.items.length + (r.precedents.admrul || []).length : 0;
   ((r.precedents && r.precedents.mntc && r.precedents.mntc.쓰인곳) || []).forEach(function (u) { head.push('⛔ 지워진 예규 ' + (u.번호 || '') + ' — ' + (u.파일 || '') + '에 인용됨' + (u.대신 && u.대신.length ? ', 대신 ' + [].concat(u.대신).slice(0, 2).join(', ') : '')); });
-  if (pc) head.push('📜 예규·판례·고시 신착 ' + pc + '건(주간)');
+  // [2026-12-29 S-0080] 건수만 적으면 한 주 뒤 무엇이었는지 알 수 없었다 — 번호와 제목을 함께 남긴다(공개된 재결·판례 이름)
+  if (pc) head.push('📜 예규·판례·고시 신착 ' + pc + '건(주간) — ' + (r.precedents.items || []).concat(r.precedents.admrul || []).slice(0, 6).map(function (x) { return (x.번호 || x.id || '') + ' ' + String(x.제목 || '').slice(0, 24); }).join(' / ') + (pc > 6 ? ' …' : ''));
   // [2026-12-04 ㉪] 새 경비율 고시 → 종소 추계 표(gs-fin/BizRate.js)에 그해 표를 더할 일(고시 첨부 한글을 node tools/build-bizrate.js로)
   ((r.precedents && r.precedents.admrul) || []).forEach(function (a) { var t = String(a.제목 || ''); if (a.쟁점 === '경비율' && t.indexOf('경비율') !== -1 && t.indexOf('고시') !== -1) head.push('📊 새 경비율 고시 「' + t + '」(국세청고시 ' + (a.번호 || '') + ', ' + a.날짜 + ') — 종소 추계 표에 더할 일: 고시 첨부 한글을 tools/build-bizrate.js로'); });
   // [2026-12-05] 위하고 새 공지(서식 개정·신고 기한 연장·점검 등) · 새 FAQ가 쌓이면 도우미 자료(app/wehago-kb.json)를 다시 만들 때

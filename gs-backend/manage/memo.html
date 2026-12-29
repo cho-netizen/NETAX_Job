@@ -274,6 +274,8 @@
     first = first.slice(0, 30).replace(/[\\\/:*?"<>|]/g, '').trim();
     return first || ('메모_' + memoStamp_());
   }
+  // [2026-12-29 S-0255] 커버화면 적기(coverwrite.html) — 지금 고른 메모 폴더에 첫 줄+시각 이름으로
+  window.nxMemoQuickSave_ = function(text){ var n = memoGenDefaultName_(text); return saveAsGeneralMemo_(text, null, /^메모_\d/.test(n) ? n : n + '_' + memoStamp_()); };
   // 폴더(예전 이름 노트북)를 펼쳐 보이고 고른다 — 폴더마다 메모 수와 최근 메모 이름(세무사님 "폴더만 잘 보여주면 된다")
   function renderGenFolderList_(){
     if (!memoGenFolderListEl) return;

@@ -247,7 +247,7 @@
   <div class="ec-wrap" id="ecWrap">
     <div class="ec-rooms" id="ecRooms"><div class="ec-empty">불러오는 중…</div></div>
     <div class="ec-conv">
-      <div class="ec-top" id="ecTop"><button type="button" class="ghost-btn sm ec-back" id="ecBack">목록</button><span class="ph">왼쪽에서 고객을 고르세요.</span></div>
+      <div class="ec-top" id="ecTop"><button type="button" class="ghost-btn sm ec-back" id="ecBack">목록</button><span class="ph">목록에서 고객을 고르세요.</span></div>
       <div class="ec-newbar" id="ecNewBar" hidden></div>
       <div class="ec-newbar ec-desk" id="ecDesk" hidden></div>   <!-- [2026-12-23 차례 3] 창구 의뢰 — 지금 상태와 다음에 누를 단추 -->
       <div class="ec-selbar" id="ecSelBar" hidden></div>
@@ -376,7 +376,7 @@
         var set = function(m){ var w = ecEl_('ecWrap'); if (m !== 'list' && m !== 'chat') m = 'both'; EC_.mode = m; w.classList.toggle('list-hidden', m === 'chat'); w.classList.toggle('list-only', m === 'list');
           if (b){ b.textContent = m === 'chat' ? '»' : '«'; b.title = m === 'chat' ? '고객 목록 열기' : '고객 목록 숨기기'; }
           if (seg) seg.querySelectorAll('[data-ec-mode]').forEach(function(x){ x.setAttribute('aria-pressed', x.getAttribute('data-ec-mode') === m ? 'true' : 'false'); });
-          var ph = ecEl_('ecTop').querySelector('span.ph'); if (ph) ph.textContent = m === 'chat' ? '머리줄 「◫ 같이」나 「☰ 목록」을 눌러 고객을 고르세요.' : '왼쪽에서 고객을 고르세요.'; };
+          var ph = ecEl_('ecTop').querySelector('span.ph'); if (ph) ph.textContent = m === 'chat' ? '머리줄 「◫ 같이」나 「☰ 목록」을 눌러 고객을 고르세요.' : '목록에서 고객을 고르세요.'; };
         // [2026-12-22] 세무사님 「사건목록과 이음챗 모두 열릴때 목록과 내용이 <같이>열리는 것을 디폴트로 하라」 — 열 때마다 같이(나눈 화면도). 지금 연 동안 고르신 것은 그대로
         var load = function(){ return 'both'; };
         var keep = function(m){ set(m); try { localStorage.setItem(Kfn(), EC_.mode); } catch (e) {} };
@@ -578,7 +578,7 @@
     var nb = ecEl_('ecNewBar'); if (nb) nb.hidden = true; // 앞 방의 「새 문의」 띠가 닫힌 뒤에도 남던 것
     ecEl_('ecWrap').classList.remove('open'); ecDrawRooms_();
     var hid = ecEl_('ecWrap').classList.contains('list-hidden');
-    ecEl_('ecTop').innerHTML = '<button type="button" class="ghost-btn sm ec-back" id="ecBack">목록</button><span class="ph">' + (hid ? '머리줄 「◫ 같이」나 「☰ 목록」을 눌러 고객을 고르세요.' : '왼쪽에서 고객을 고르세요.') + '</span>';
+    ecEl_('ecTop').innerHTML = '<button type="button" class="ghost-btn sm ec-back" id="ecBack">목록</button><span class="ph">' + (hid ? '머리줄 「◫ 같이」나 「☰ 목록」을 눌러 고객을 고르세요.' : '목록에서 고객을 고르세요.') + '</span>';
     ecEl_('ecBack').addEventListener('click', function(){ ecEl_('ecWrap').classList.remove('open'); });
     ecEl_('ecList').innerHTML = '';
     ecDropSync_();

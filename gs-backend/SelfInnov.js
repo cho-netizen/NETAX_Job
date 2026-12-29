@@ -121,7 +121,7 @@ function sv_loop_(now) {
   push({ k: 'apply', label: '반영(운영에 올림)', n: nUp, ok: !notUp.length && !autoUp.length, last: lastApply, note: notUp.length || autoUp.length ? SV_LOOP_APPLY_D_ + '일 넘게 안 올라감 — ' + (notUp.length ? '[반영] 하신 것 ' + notUp.length + '건' : '') + (notUp.length && autoUp.length ? '·' : '') + (autoUp.length ? '저절로 올릴 것 ' + autoUp.length + '건' : '') : nUp ? SV_FLOW_D_ + '일에 ' + nUp + '건' : '지나간 것 없음(밀린 것 없음)' });
   // ⑤ 효과 확인 — 장부 요약(SELFIMP_SUM)에서. 다시 잰 값이 남은 것만 센다
   var stuck = (sum && sum.stuckShip) || 0, dueEf = (sum && sum.effectDue) || 0, nEf = (sum && sum.effectN) || 0;
-  push({ k: 'effect', label: '효과 확인(장부)', n: nEf, ok: !stuck && !dueEf, last: (sum && sum.lastConfirm) || '', note: stuck ? '반영된 뒤 ' + SV_LOOP_EFFECT_D_ + '일 넘게 「반영됨」에 머문 줄 ' + stuck + '개' : dueEf ? '반영된 뒤 10일 넘게 효과를 못 잰 줄 ' + dueEf + '개' : nEf ? SV_FLOW_D_ + '일에 ' + nEf + '건 잼' : '지나간 것 없음(머문 줄 없음)' });
+  push({ k: 'effect', label: '효과 확인(장부)', n: nEf, ok: !stuck && !dueEf, last: (sum && sum.lastConfirm) || '', note: (stuck ? '반영된 뒤 ' + SV_LOOP_EFFECT_D_ + '일 넘게 「반영됨」에 머문 줄 ' + stuck + '개' : dueEf ? '반영된 뒤 10일 넘게 효과를 못 잰 줄 ' + dueEf + '개' : nEf ? SV_FLOW_D_ + '일에 ' + nEf + '건 잼' : '지나간 것 없음(머문 줄 없음)') + (sum && sum.reqWait ? ' · 세무사님 「잘 됨」 기다림 ' + sum.reqWait + '개' : '') });
   return { at: sv_now_(), stages: stages, stalled: stages.filter(function (s) { return !s.ok; }), waiting: waiting, waitAge: waitAge, turnsMonth: (sum && sum.loopMonth) || 0, turnsLast: (sum && sum.loopLast) || [] };
 }
 // [2026-12-22 고리 고침] 저절로 반영해도 되는 고침(㉡ (가)) — 밤 작업이 auto:true로 적고, 서버도 파일 갈래를 다시 본다.

@@ -38,25 +38,35 @@ function clean(t) {
 }
 const files = [];
 (function walk(d) { let es = []; try { es = fs.readdirSync(d, { withFileTypes: true }); } catch (e) { return; } for (const n of es) { const p = path.join(d, n.name); if (n.isDirectory()) { if (n.name !== 'subagents' && n.name !== 'tool-results' && n.name !== 'memory') walk(p); } else if (n.name.endsWith('.jsonl')) files.push(p); } })(ROOT);
+// [2026-12-29 셈 방식 고침] 세무사님이 치신 말만 센다. 예전엔 대화가 요약될 때 붙는 요약글(한 주 천 번 넘게, 한 번에 만 자)과 자동 알림·다른 세션 글까지 말씀으로 세어
+//  거의 모든 갈래가 「몫이 몇 배로 늘었다」로 떴다(장부 S-0090~0217 열여덟 줄). 몫은 나눠 갖는 것이라 모든 갈래가 함께 몇 배로 늘 수 없다.
+const MAXLEN = 2500; // 이보다 긴 글은 Claude가 쓴 지시문·붙여 넣은 글
+function typed(o, t) { // 이 줄이 세무사님이 손으로 치신 말인가
+  if (o.isMeta || o.isCompactSummary || o.isSidechain) return false;
+  if (o.origin && o.origin.kind && o.origin.kind !== 'human') return false;
+  return !/^(This session is being continued|Stop hook feedback|Tool loaded\.?$|<agent-message|<cross-session-message|<side-sessions-event|<ci-monitor-event|\[SYSTEM NOTIFICATION)/.test(t) && t.length <= MAXLEN;
+}
 const seen = new Set(), rows = [];
 const add = (ts, text) => { if (!text || text.length < 2) return; const k = text.slice(0, 200); if (seen.has(k)) return; seen.add(k); rows.push({ ts: ts || '', text }); };
-for (const f of files) {
-  let s = ''; try { s = fs.readFileSync(f, 'utf8'); } catch (e) { continue; }
-  for (const line of s.split('\n')) {
-    if (line.indexOf('"user"') < 0 && line.indexOf('new message while you were working') < 0) continue;
+// 한 파일이 512MB를 넘으면 통째로 못 읽어 말없이 빠졌다 — 한 줄씩 읽는다
+async function readOne(f) {
+  const rl = require('readline').createInterface({ input: fs.createReadStream(f), crlfDelay: Infinity });
+  for await (const line of rl) {
+    const isUser = line.indexOf('"type":"user"') >= 0, isMid = line.indexOf('new message while you were working') >= 0;
+    if ((!isUser && !isMid) || line.length > 5e6) continue;
     let o; try { o = JSON.parse(line); } catch (e) { continue; }
-    const ts = o.timestamp || '';
+    const ts = o.timestamp || '', say = t => { t = clean(t); if (t && typed(o, t)) add(ts, t); };
+    const mid = x => { const ss = (typeof x === 'string' ? x : JSON.stringify(x || '')).replace(/\\n/g, '\n'); let m; MID.lastIndex = 0; while ((m = MID.exec(ss))) { const t = clean(m[1]); if (t && t.length <= MAXLEN) add(ts, t); } };
     if (o.type === 'user' && o.message) {
       const c = o.message.content;
-      if (typeof c === 'string') add(ts, clean(c));
-      else if (Array.isArray(c)) for (const b of c) {
-        if (b.type === 'text') add(ts, clean(b.text));
-        if (b.type === 'tool_result') { const ss = (typeof b.content === 'string' ? b.content : JSON.stringify(b.content || '')).replace(/\\n/g, '\n'); let m; MID.lastIndex = 0; while ((m = MID.exec(ss))) add(ts, m[1].trim()); }
-      }
+      if (typeof c === 'string') say(c);
+      else if (Array.isArray(c)) for (const b of c) { if (b.type === 'text') say(b.text); if (b.type === 'tool_result' && isMid) mid(b.content); }
     }
-    if (o.type === 'attachment' || o.type === 'system') { const ss = JSON.stringify(o).replace(/\\n/g, '\n'); let m; MID.lastIndex = 0; while ((m = MID.exec(ss))) add(ts, m[1].trim()); }
+    if ((o.type === 'attachment' || o.type === 'system') && isMid) mid(o);
   }
 }
+(async () => {
+for (const f of files) { try { await readOne(f); } catch (e) { console.error('못 읽음', path.basename(f), e.message); } }
 rows.sort((a, b) => (a.ts < b.ts ? -1 : 1));
 const now = Date.now(), wk = now - 7 * 86400000;
 const kst = t => new Date(Date.parse(t) + 9 * 3600000).toISOString();
@@ -73,6 +83,7 @@ const themes = T.map(([name, re]) => {
   return { name, all: rows.filter(r => re.test(r.text)).length, dir: dir.length, recent7: recent.length, prevWeekly, shareRise, first: dir[0] ? kst(dir[0].ts).slice(0, 10) : '', last: dir.length ? kst(dir[dir.length - 1].ts).slice(0, 10) : '', byMonth };
 });
 const out = { at: kst(new Date().toISOString()).slice(0, 16).replace('T', ' '), files: files.length, total: rows.length, dirTotal: rows.filter(r => DIR.test(r.text)).length, recent7: rows.filter(r => Date.parse(r.ts) >= wk).length, themes };
-if (process.argv.includes('--dry')) { console.log(JSON.stringify(out, null, 1)); process.exit(0); }
+if (process.argv.includes('--dry')) { console.log(JSON.stringify(out, null, 1)); return; }
 fs.writeFileSync(OUT, JSON.stringify(out));
 console.log('말씀 대장 — 대화 ' + files.length + '개 · 말씀 ' + rows.length + ' · 최근 7일 ' + out.recent7 + ' · 다시 늘어난 갈래(7일 8번 넘고 말씀 가운데 몫이 앞 기간의 1.5배): ' + themes.filter(t => t.recent7 >= 8 && t.shareRise >= 1.5).map(t => t.name + ' ' + t.recent7 + '번·몫 ' + t.shareRise + '배').join(', ') + ' → ' + OUT);
+})();
