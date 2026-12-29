@@ -3147,7 +3147,9 @@ function toolSearchDriveText_(query, opts) {
 //  저장 규칙은 save_file_to_folder와 같다: 글 파일만·「_」 시스템 파일 안 됨·세무서 제출용 검토조서는 overwrite일 때만·화면에 열린 문서는 수정안으로·직전 판 「_이전판」.
 function toolEditDriveFile_(input, opts) {
   input = input || {}; opts = opts || {};
-  const fileId = String(input.fileId || '').trim(), oldT = String(input.old_text == null ? '' : input.old_text), newT = String(input.new_text == null ? '' : input.new_text);
+  // [2026-12-29] AI가 칸 이름을 old_str/new_str(흔한 다른 이름)로 보내 「old_text가 비었다」로 16번 거절된 것 — 같은 뜻이니 받아 준다
+  const oldRaw = input.old_text != null ? input.old_text : input.old_str, newRaw = input.new_text != null ? input.new_text : input.new_str;
+  const fileId = String(input.fileId || '').trim(), oldT = String(oldRaw == null ? '' : oldRaw), newT = String(newRaw == null ? '' : newRaw);
   if (!fileId) return { error: 'fileId가 없습니다.' };
   if (!oldT) return { error: 'old_text(바꿀 원래 글)가 비었습니다 — 파일 안에 있는 글을 그대로 주세요.' };
   if (oldT === newT) return { error: 'old_text와 new_text가 같습니다 — 바뀌는 것이 없습니다.' };
@@ -7703,7 +7705,7 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
         const resultObj = toolEditDriveFile_(block.input, { openFileId: docAutoE ? '' : ((body.context && body.context.openFile && body.context.openFile.id) || '') });
         // 사건 대화에서 고친 글의 세액 숫자도 보고서 저장 때와 같이 계산 저장본과 대조(GAS, 0원) — 암산 숫자를 고쳐 넣는 길을 막음
         if (nxCaseId_ && resultObj && resultObj.updated && typeof citeTaxFigures_ === 'function') {
-          try { const ccE = job_findCase_(nxCaseId_); if (ccE) { const tfE = citeTaxFigures_(ccE, String((block.input && block.input.new_text) || '')); const nt = citeTaxNote_(tfE); if (nt) resultObj.note += nt; } } catch (eT) { }
+          try { const ccE = job_findCase_(nxCaseId_); if (ccE) { const tfE = citeTaxFigures_(ccE, String((block.input && (block.input.new_text != null ? block.input.new_text : block.input.new_str)) || '')); const nt = citeTaxNote_(tfE); if (nt) resultObj.note += nt; } } catch (eT) { }
         }
         return { type: 'tool_result', tool_use_id: block.id, is_error: !!(resultObj && resultObj.error), content: JSON.stringify(resultObj) };
       }
