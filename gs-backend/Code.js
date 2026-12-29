@@ -3147,8 +3147,12 @@ function toolSearchDriveText_(query, opts) {
 //  저장 규칙은 save_file_to_folder와 같다: 글 파일만·「_」 시스템 파일 안 됨·세무서 제출용 검토조서는 overwrite일 때만·화면에 열린 문서는 수정안으로·직전 판 「_이전판」.
 function toolEditDriveFile_(input, opts) {
   input = input || {}; opts = opts || {};
+  // [2026-12-29 개선 후보] 넥스가 old_str/new_str(다른 편집 도구의 칸 이름)로 보내 「old_text가 비었습니다」로 16번 실패 — 같은 뜻으로 받는다(뒤의 세액 대조도 new_text를 읽으므로 input에 채워 둠)
+  if (input.old_text == null && input.old_str != null) input.old_text = input.old_str;
+  if (input.new_text == null && input.new_str != null) input.new_text = input.new_str;
   const fileId = String(input.fileId || '').trim(), oldT = String(input.old_text == null ? '' : input.old_text), newT = String(input.new_text == null ? '' : input.new_text);
   if (!fileId) return { error: 'fileId가 없습니다.' };
+  if (/[\/\\]|\.(md|txt)$/i.test(fileId)) return { error: 'fileId에 파일 이름·경로(「' + fileId.slice(0, 60) + '」)를 넣었다 — 파일 ID가 필요하다. search_drive_text나 list_drive_folder로 그 파일의 fileId를 먼저 찾아라.' };
   if (!oldT) return { error: 'old_text(바꿀 원래 글)가 비었습니다 — 파일 안에 있는 글을 그대로 주세요.' };
   if (oldT === newT) return { error: 'old_text와 new_text가 같습니다 — 바뀌는 것이 없습니다.' };
   let file;
