@@ -375,6 +375,13 @@
   //      피상속인이 65세 이전 사망 또는 천재지변·인재 등 부득이한 사유로 사망해 이 요건 자체가 면제됨
   //   5. heirBecameOfficerByFilingDeadline — ③2호다목: 상속세과세표준 신고기한까지 임원 취임
   //   6. heirBecameCeoWithin2Years — ③2호라목: 신고기한부터 2년 이내 대표이사등 취임
+  // [2026.12.29] 가업상속공제·가업승계 특례 새 규정(상증법 법률 제22150호·조특법 제22152호, 2026.12.22. 공포) — 2027.7.1. 이후 상속개시·증여분부터.
+  //  경영 20년 이상만 가업(§18의2①1호가목), 한도 20년 이상 50년 미만 = 경영 연수(1년 미만 버림) × 20억·50년 이상 1,000억(§18의2①2호, 조특법 §30의6①),
+  //  사후관리 10년 — 상속은 경영 20년 이상 30년 미만이면 (30년 − 경영 연수)를 더함(§18의2⑤·§72의2③3호가목). 조특법 §30의6③·§30의7③엔 더하는 글이 없음.
+  function bizSucc27_(d) { d = String(d || '').slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= '2027-07-01'; }
+  function bizSuccLimit27_(years) { const y = Math.floor(Number(years) || 0); return y < 20 ? 0 : y < 50 ? y * 2000000000 : 100000000000; }
+  function bizSuccWatch27_(years) { const y = Math.floor(Number(years) || 0); return 10 + (y >= 20 && y < 30 ? 30 - y : 0); }
+
   function businessInheritanceDeductionDetailed(p) {
     const years = Number(p.businessOwnershipYears) || 0;
     const individualNet = Number(p.businessInheritanceIndividualNetAssetValue) || 0;
@@ -395,7 +402,8 @@
 
     // [2026.10.19 조견표 2부-12] 상속개시일별 한도 — 2018~2022 200·300·500억(10·20·30년), 2014~2017 200·300·500억(10·15·20년)
     const bz_ = giRowAt_(REF_GI_.business, p.dateOfDeath || p.inheritanceDate);
-    const limitAmount = bz_ ? bz_.tiers.reduce(function (m, t) { return years >= t[0] ? t[1] : m; }, 0)
+    const biz27_ = bizSucc27_(bzDeath_);
+    const limitAmount = biz27_ ? bizSuccLimit27_(years) : bz_ ? bz_.tiers.reduce(function (m, t) { return years >= t[0] ? t[1] : m; }, 0)
       : (years < 10 ? 0 : (years < 20 ? 30000000000 : (years < 30 ? 40000000000 : 60000000000)));
     // [2026.10.20 법령 세션 옛 판 원문 — 2부-12] 2014년 전 §18②1호: 2005~2007 전액(1억 한도, 5년 이상 영위 — 시행령 §15),
     //  2008 가목 20%(30억)·2009~2011 40%(60·80·100억)·2012~2013 70%(100·150·300억)와 나목 2억(가액이 2억 미만이면 그 가액) 중 큰 것.
@@ -438,6 +446,7 @@
     return {
       targetAmount, limitAmount, deductionAmount, targetIndividual, targetCorporate, ratioInfo, mediumSizedGateApplied,
       requirementsUnverified, eligibilityGateApplied, failedRequirements,
+      note27: !biz27_ ? undefined : '2027.7.1. 이후 상속개시분 — 상증법 §18의2①(법률 제22150호 부칙 §2②·§17). ' + (years < 20 ? '피상속인 경영 20년 미만이라 가업에 해당하지 않아 공제 0(1호가목). ' : '한도 = ' + (years >= 50 ? '1,000억원(50년 이상)' : '경영 ' + Math.floor(years) + '년 × 20억원') + ', 사후관리 ' + bizSuccWatch27_(years) + '년(⑤). ') + '이 도구가 보지 않는 것: 별표 업종, 전문 기술·노하우에 대한 가업상속공제심사위원회 인정(1호라목), 업종이 둘 이상일 때 매출액 비율 등 안분 [확인 필요: 개정 시행령 공포 전].',
       ratePct: (bz_ && bz_.rate != null) ? Math.round(bz_.rate * 100) : null, floorAmount: (bz_ && bz_.floor) || null, tiers: (bz_ && bz_.tiers) || null // [2026.10.22 상속-11] 서식 부표1 칸·검산용(상속개시일 연혁)
     };
   }
@@ -991,6 +1000,9 @@
     return pen;
   }
   function genSkipMinorRateAt_(date) { const r = giRowAt_(REF_GI_.genSkip, date); return r ? r.minor : 0.4; } // 미성년·20억 초과 할증률(2016년 전 30%)
+  // [2026.12.29 2027 개정 S-0201] 장애인 신탁 과세가액 불산입 생애 한도(상증법 §52의2③) — 2027.1.1. 이후 증여받거나 타익신탁을 설정하는 분 10억원, 그 전 5억원
+  //  (법률 제22150호, 2026.12.22. 공포, 부칙 제7조 — 시행 전에 불산입 받은 자익 증여재산·타익 원본은 합산해 새 한도에서 뺌). 날짜를 모르면 종전 5억원.
+  function disabledTrustCapAt_(date) { const d = String(date || '').slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= '2027-01-01' ? 1000000000 : 500000000; }
   function marriageBirthAllowedAt_(date) { const d = String(date || '').slice(0, 10); return !(refHistoryOn_() && /^\d{4}-\d{2}-\d{2}$/.test(d) && REF_GI_.marriageFrom && d < REF_GI_.marriageFrom); }
   // [2026.10.19 조견표 2부-16] 미납 첫날(납부기한 다음 날) — 화면의 납부지연일수 계산(taxcalc.html recompute…UnpaidDays)과 같은 기한:
   //  양도 = 양도일이 속한 해의 다음해 5.31.(확정신고), 증여 = 증여일이 속한 달 말일부터 3개월, 상속 = 상속개시일이 속한 달 말일부터 6개월.
@@ -4411,7 +4423,7 @@
     const nonTaxableAmount = Number(p.nonTaxableAmount) || 0;
     const publicInterestOrgAmount = Number(p.publicInterestOrgAmount) || 0;
     const publicTrustAmount = Number(p.publicTrustAmount) || 0;
-    const disabledTrustAmount = Math.min(Number(p.disabledTrustAmount) || 0, Math.max(0, 500000000 - (Number(p.disabledTrustPriorCumulative) || 0))); // [2026.11.02 복잡사건 47] §52의2③ 장애인 생애 5억 한도(앞서 불산입 받은 누적 빼고) — 예전엔 넣은 값을 다 뺌
+    const disabledTrustAmount = Math.min(Number(p.disabledTrustAmount) || 0, Math.max(0, disabledTrustCapAt_(p.giftDate || p.giftReceivedDate) - (Number(p.disabledTrustPriorCumulative) || 0))); // [2026.11.02 복잡사건 47] §52의2③ 장애인 생애 한도(증여일 2027.1.1. 전 5억·이후 10억 — 앞서 불산입 받은 누적 빼고) — 예전엔 넣은 값을 다 뺌
     const netGiftAmount = Math.max(0, giftAmount - debtAssumedAmount - nonTaxableAmount - publicInterestOrgAmount - publicTrustAmount - disabledTrustAmount);
 
     // 시행령§46의2·§20의3③ — 비상장주식 신용평가전문기관 평가수수료(2호)는 일반 감정수수료(1호·3호,
@@ -4965,6 +4977,7 @@
         요건미확인: businessInheritanceDetail.requirementsUnverified,
         요건미충족으로_공제배제: businessInheritanceDetail.eligibilityGateApplied,
         미충족요건목록: businessInheritanceDetail.failedRequirements,
+        개정법_안내: businessInheritanceDetail.note27,
         그때법_공제율: businessInheritanceDetail.ratePct, 그때법_하한: businessInheritanceDetail.floorAmount, 그때법_영위기간구간: businessInheritanceDetail.tiers // [2026.10.22 상속-11]
       } : null,
       영농상속공제: farmingInheritanceDeduction,
@@ -5317,10 +5330,12 @@
       // 10년 미만이면 애초에 "가업"에 해당하지 않아 이 특례를 전혀 적용받을 수 없다(1~3호도
       // 전부 "10년 이상"을 전제로 300억/400억/600억을 구분할 뿐, 10년 미만 구간 자체가 없음).
       const years = Number(p.businessOwnershipYearsOfParent) || 0;
+      const sr27_ = bizSucc27_(srD_);
+      if (sr27_ && years < 20) return { error: '2027.7.1. 이후 증여분은 부모가 20년 이상 계속 경영한 가업이어야 조특법§30의6 특례를 적용받을 수 있습니다(상증법 §18의2①1호 요건 준용, 법률 제22152호 부칙 §49). businessOwnershipYearsOfParent를 확인하세요.' };
       if (years < 10) {
         return { error: '부모의 가업 계속경영기간이 10년 미만이면 조특법§30의6상 "가업"에 해당하지 않아 이 특례를 적용받을 수 없습니다(businessOwnershipYearsOfParent를 10년 이상으로 입력하거나, 요건을 다시 확인하세요).' };
       }
-      totalLimit = srOld_ && srOld_ < '2015-01-01' ? 3000000000 : srOld_ && srOld_ < '2023-01-01' ? 10000000000 : (years < 20 ? 30000000000 : (years < 30 ? 40000000000 : 60000000000));
+      totalLimit = sr27_ ? bizSuccLimit27_(years) : srOld_ && srOld_ < '2015-01-01' ? 3000000000 : srOld_ && srOld_ < '2023-01-01' ? 10000000000 : (years < 20 ? 30000000000 : (years < 30 ? 40000000000 : 60000000000));
     }
     const remainingLimit = Math.max(0, totalLimit - priorSpecialGiftAmount);
     const specialRateApplicableAmount = grossBase < totalLimit
@@ -5392,6 +5407,7 @@
       창업자금사용명세미제출가산세: usageStatementPenalty, 창업자금사용명세미제출가산세_별도부과: true,
       납부세액: finalTax,
       // [2026.11.02 복잡사건 35] Code.js 옛 도구엔 있던 안내 — 넥스는 이 엔진을 쓰므로 여기에도(특례 밖 몫을 빠뜨리지 않게)
+      개정법_안내: specialType !== 'startup' && bizSucc27_(srD_) ? '2027.7.1. 이후 증여분 — 조특법 §30의6①③(법률 제22152호 부칙 §49): 한도 = 부모 경영 연수(1년 미만 버림) × 20억원·50년 이상 1,000억원, 사후관리 10년. 별표 업종, 전문 기술·노하우의 심사위원회 인정(상증법 §18의2①1호라목), 업종이 둘 이상일 때 안분은 이 도구가 보지 않음 [확인 필요: 개정 시행령 공포 전].' : undefined,
       특례밖_안내: baseRateApplicableAmount > 0 ? ('특례 밖 ' + c_(baseRateApplicableAmount) + '원(' + (specialType === 'business_succession' ? '사업무관자산 몫·한도 넘는 몫' : '한도 넘는 몫') + ')은 이 결과에 없음 — 일반 증여세(calculate_gift_tax)로 따로 신고하고, 그 몫은 보통 사전증여처럼 10년 합산(상증법 §47②)·상속 가산(§13①)·§24 공제한도 차감 대상') : undefined
     };
   };
@@ -5449,6 +5465,7 @@
         ? '조특법§30의5⑥ — 창업자금 특례 위반사유가 발생하여 특례세율(10%) 대신 일반 증여세율로 재과세합니다. '
         : '조특법§30의6③ — 가업승계 특례 위반사유가 발생하여 특례세율(10%/20%) 대신 일반 증여세율로 재과세합니다. ')
         + '여기에 이자상당액(당초 증여세 신고기한 다음날부터 추징사유 발생일까지)을 가산해야 합니다. 사유발생일이 속하는 달의 말일부터 3개월 이내 신고·납부해야 합니다(§30의5⑦).'
+        + (specialType !== 'startup' && bizSucc27_(gDate_) ? ' 2027.7.1. 이후 증여분은 사후관리가 10년이고(§30의6③, 법률 제22152호 부칙 §49) 가업승계의 신고·납부 근거는 §30의6⑨입니다.' : '')
     };
   };
 
@@ -6901,7 +6918,7 @@
       const lst_ = JUST_[code];
       if (lst_ && lst_[jr_]) {
         return { 공제종류: isFarm ? '영농상속공제' : '가업상속공제', 위반유형코드: code, 위반유형: KIND[code], 상속개시일: inh, 사유발생일: viol, 추징여부: false, 정당한사유: lst_[jr_], 근거: '상증법 §18의2⑤ 「정당한 사유 없이」 · 시행령 §15⑧' + code.replace(/^0/, '') + '호',
-          안내: '시행령 §15⑧에 드는 정당한 사유라 추징하지 않습니다 — 괄호의 조건(대체 취득·계속 사용·최대주주등 유지·지위 승계 등)은 사실로 확인할 것 [확인 필요]. 이 사유로 자산을 바꿨어도 사후관리 기간(5년)은 계속 가고, 뒤의 다른 위반은 따로 봅니다.' };
+          안내: '시행령 §15⑧에 드는 정당한 사유라 추징하지 않습니다 — 괄호의 조건(대체 취득·계속 사용·최대주주등 유지·지위 승계 등)은 사실로 확인할 것 [확인 필요]. 이 사유로 자산을 바꿨어도 사후관리 기간(' + (!isFarm && bizSucc27_(inh) ? '10년 이상' : '5년') + ')은 계속 가고, 뒤의 다른 위반은 따로 봅니다.' };
       }
       const why_ = lst_ ? 'justifiedReason은 ' + Object.keys(lst_).join('/') + ' 중 하나(' + code + '호 사유)여야 합니다 — 받은 값 「' + jr_ + '」은 목록 밖이라 추징으로 셉니다.' : (isFarm ? '영농상속공제(07~09)의 정당한 사유는 시행령 §16 목록 — 이 도구엔 없으니 사람이 가를 것 [도구 부족]. 추징으로 셉니다.' : '위반유형 ' + code + '(정규직·총급여·형 확정)엔 시행령 §15⑧ 정당한 사유 목록이 없습니다 — 추징으로 셉니다.');
       p = Object.assign({}, p, { __justNote: why_ });
@@ -6929,7 +6946,12 @@
         if (oldEnd <= '2023-01-01') return { error: '2023.1.1. 당시 종전 사후관리 기간(' + oldYears + '년)이 이미 끝나 추징 대상이 아닙니다(법률 제19195호 부칙 제7조②2호).' };
         regime = '2023.1.1. 전 상속이지만 사후관리 중이라 새 규정(§18의2⑤, 5년·100%) — 법률 제19195호 부칙 제7조②. 2023.1.1. 전에 이미 상속세·이자상당액을 부과받았으면 종전 규정입니다.';
       } else regime = '상증법 §18의2⑤(사후관리 5년, 추징율 100% — 시행령 §15⑮)';
-      if (!isFraud && yrs >= 5) return { error: '상속개시일부터 5년이 지나 가업상속공제 사후관리 대상이 아닙니다(§18의2⑤' + (inh < '2023-01-01' ? ' — 2023.1.1. 전 상속도 그때 사후관리 중이었으면 새 규정의 5년이 적용됨, 법률 제19195호 부칙 제7조②' : '') + ').' };
+      if (bizSucc27_(inh)) {
+        const bizY_ = Number(base.businessOwnershipYears) || 0, watch_ = bizSuccWatch27_(bizY_);
+        regime = '상증법 §18의2⑤(2027.7.1. 이후 상속개시분 — 사후관리 ' + watch_ + '년' + (watch_ > 10 ? '(10년 + 30년에서 경영 ' + Math.floor(bizY_) + '년을 뺀 기간)' : '') + ', 법률 제22150호)';
+        unverified = '추징율은 지금 시행령 §15⑮의 100%로 셈했습니다 — 개정 시행령 공포 전 [확인 필요].' + (bizY_ ? '' : ' 당초 계산에 피상속인 경영 연수(businessOwnershipYears)가 없어 사후관리 기간에 더할 햇수를 빼고 10년으로 봤습니다.');
+        if (!isFraud && yrs >= watch_) return { error: '상속개시일부터 ' + watch_ + '년이 지나 가업상속공제 사후관리 대상이 아닙니다(§18의2⑤).' + (bizY_ ? '' : ' 피상속인 경영 연수가 20년 이상 30년 미만이면 기간이 더 깁니다 — 당초 계산에 연수를 넣어 다시 셈하세요.') };
+      } else if (!isFraud && yrs >= 5) return { error: '상속개시일부터 5년이 지나 가업상속공제 사후관리 대상이 아닙니다(§18의2⑤' + (inh < '2023-01-01' ? ' — 2023.1.1. 전 상속도 그때 사후관리 중이었으면 새 규정의 5년이 적용됨, 법률 제19195호 부칙 제7조②' : '') + ').' };
     } else if (viol < '2014-02-21') {
       regime = '2014.2.21. 전 위반 — 종전 규정(10년)';
       unverified = '2014.2.21. 전 위반의 추징율은 원문을 다 맞춰 보지 않았습니다 — 100%로 셈했습니다 [확인 필요].';
@@ -10926,7 +10948,7 @@
   // 장애인이 증여받은 재산의 과세가액 불산입 (상속세및증여세법§52의2) — 장애인이 재산을 증여받아 본인을
   // 수익자로 신탁(자익신탁)하거나 타인이 장애인을 수익자로 신탁(타익신탁)한 경우, 요건을 충족하면 그
   // 증여재산가액(자익) 또는 신탁수익(타익)을 증여세 과세가액에 산입하지 않는다. 장애인 생애 동안 자익
-  // 신탁 증여재산가액과 타익신탁 설정당시 원본가액을 합산해 5억원이 한도다(§52의2③). 신탁 해지·만료
+  // 신탁 증여재산가액과 타익신탁 설정당시 원본가액을 합산해 5억원(2027.1.1. 이후분 10억원)이 한도다(§52의2③). 신탁 해지·만료
   // (1개월내 재가입 제외)·수익자변경·이익 타인귀속·원본감소 등 사후관리 위반시 즉시 증여세를 부과한다
   // (부득이한 사유·의료비 등 인출은 예외).
   window.calculateDisabledPersonTrustExclusionJS = function (p) {
@@ -10975,16 +10997,17 @@
       return { 적용여부: true, 즉시과세대상: false, 납부세액대상금액: 0, 사유: why_ || '부득이한 사유·의료비 등 인출', 안내: (why_ || '부득이한 사유·의료비 등 인출') + ' — 즉시 과세하지 않습니다(§52의2④ 단서).' };
     }
 
-    const remainingLimit = Math.max(0, 500000000 - priorCumulativeAmount);
+    const capDate = String(p.giftDate || p.trustSetDate || '').slice(0, 10), lifeCap = disabledTrustCapAt_(capDate), capText = lifeCap / 100000000 + '억원';
+    const remainingLimit = Math.max(0, lifeCap - priorCumulativeAmount);
     const exclusionAmount = Math.min(amount, remainingLimit);
     const taxableAmount = amount - exclusionAmount;
     return {
       적용여부: true, 즉시과세대상: false,
-      생애누적한도: 500000000, 기존누적활용액: priorCumulativeAmount, 이번한도잔액: remainingLimit,
+      생애누적한도: lifeCap, 기존누적활용액: priorCumulativeAmount, 이번한도잔액: remainingLimit,
       과세가액불산입액: exclusionAmount, 과세가액산입액: taxableAmount,
       안내: (taxableAmount > 0
-        ? '장애인이 살아있는 동안 자익신탁 증여재산가액과 타익신탁 원본가액을 합산한 5억원 한도(§52의2③)를 초과해, 초과분(' + taxableAmount + '원)은 과세가액에 산입합니다.'
-        : '5억원 한도 이내여서 전액 증여세 과세가액에 산입하지 않습니다.') + ' 증여세 신고기한까지 신청해야 함(§52의2⑤ — 신탁계약서·장애인 증명 첨부, 시행령 §45의2⑫). 넘는 몫은 calculate_gift_tax의 disabledTrustAmount에 불산입액만 넣고(disabledTrustPriorCumulative = 앞선 누적).'
+        ? '장애인이 살아있는 동안 자익신탁 증여재산가액과 타익신탁 원본가액을 합산한 ' + capText + ' 한도(§52의2③)를 초과해, 초과분(' + taxableAmount + '원)은 과세가액에 산입합니다.'
+        : capText + ' 한도 이내여서 전액 증여세 과세가액에 산입하지 않습니다.') + (/^\d{4}-\d{2}-\d{2}$/.test(capDate) ? '' : ' 증여일(타익신탁은 설정일)이 없어 2027.1.1. 전 한도 5억원으로 셈함 — 2027.1.1. 이후분은 10억원(법률 제22150호 부칙 제7조, 앞선 누적은 합산).') + ' 증여세 신고기한까지 신청해야 함(§52의2⑤ — 신탁계약서·장애인 증명 첨부, 시행령 §45의2⑫). 넘는 몫은 calculate_gift_tax의 disabledTrustAmount에 불산입액만 넣고(disabledTrustPriorCumulative = 앞선 누적).'
     };
   };
 
@@ -12012,6 +12035,9 @@
 
     let clawbackAmount, note, ratioUsed = null;
     const yearsSinceBase = Number(p.yearsSinceBase);
+    // [2026.12.29] 2027.7.1. 이후 상속개시·증여분은 지분 감소 5년 → 10년(상증법 §72의2③3호 — 경영 20년 이상 30년 미만이면 30년에서 뺀 햇수를 더함 / 조특법 §30의7③2호·3호)
+    const baseDt_ = String(p.baseDate || '').slice(0, 10), new27_ = bizSucc27_(baseDt_);
+    const wy_ = !new27_ ? 5 : provision === 'inheritance' ? bizSuccWatch27_(p.businessOwnershipYears) : 10;
     if (triggerEvent === 'asset_disposed_40pct') {
       const disposalRatio = Math.max(0, Math.min(1, Number(p.disposalRatio) || 0));
       if (disposalRatio <= 0) return { error: '가업용자산 처분비율(0~1)이 필요합니다.' };
@@ -12023,9 +12049,9 @@
       note = personSubj + ' 가업에 종사하지 아니하게 되어 ' + provisionLabel + '③ 사유가 발생했습니다. 납부유예된 세액 전부를 추징합니다.';
     } else if (triggerEvent === 'equity_decreased') {
       if (!(yearsSinceBase >= 0)) return { error: baseDateLabel + '부터 지분 감소일까지의 경과연수가 필요합니다.' };
-      if (yearsSinceBase <= 5 && !redeferred_) {
+      if (yearsSinceBase <= wy_ && !redeferred_) {
         clawbackAmount = deferredTaxAmount;
-        note = baseDateLabel + '부터 5년 이내에 지분이 감소하여 ' + provisionLabel + '③ 사유가 발생했습니다. 납부유예된 세액 전부를 추징합니다.';
+        note = baseDateLabel + '부터 ' + wy_ + '년 이내에 지분이 감소하여 ' + provisionLabel + '③ 사유가 발생했습니다. 납부유예된 세액 전부를 추징합니다.';
       } else {
         // 시행령§69의3⑥(상속)·조특법시행령§27의7⑩(증여) — 세액 = A×(B÷C), A=납부유예세액,
         // B=감소한 지분율, C=기준일(상속개시일·증여일) 현재 지분율.
@@ -12045,14 +12071,14 @@
             baseNote = '직접 입력한 지분감소비율(B÷C)을 그대로 사용했습니다. ';
           }
         }
-        if (!ratioBC || ratioBC <= 0) return { error: baseDateLabel + '부터 5년 후 지분감소이므로 ' + baseDateLabel + ' 현재 지분율(equityRatioAtBase)과 감소 후 현재 지분율(currentEquityRatio)을 입력하거나, 이미 계산된 지분감소비율(equityDecreaseRatio, B÷C)을 직접 입력하세요.' };
+        if (!ratioBC || ratioBC <= 0) return { error: baseDateLabel + '부터 ' + wy_ + '년 후 지분감소이므로 ' + baseDateLabel + ' 현재 지분율(equityRatioAtBase)과 감소 후 현재 지분율(currentEquityRatio)을 입력하거나, 이미 계산된 지분감소비율(equityDecreaseRatio, B÷C)을 직접 입력하세요.' };
         ratioUsed = ratioBC;
         clawbackAmount = Math.round(deferredTaxAmount * ratioBC);
-        note = baseNote + baseDateLabel + '부터 5년 후에 지분이 감소하여 ' + provisionLabel + '③ 사유가 발생했습니다. ' + provisionCite + '에 따라 납부유예세액×(감소한지분율÷' + baseDateLabel + '현재지분율)로 추징세액을 계산했습니다.';
+        note = baseNote + baseDateLabel + '부터 ' + wy_ + '년 후에 지분이 감소하여 ' + provisionLabel + '③ 사유가 발생했습니다. ' + provisionCite + '에 따라 납부유예세액×(감소한지분율÷' + baseDateLabel + '현재지분율)로 추징세액을 계산했습니다.';
       }
     } else if (triggerEvent === 'employment_failed') {
       clawbackAmount = deferredTaxAmount;
-      note = baseDateLabel + '부터 5년간의 정규직 근로자 수 평균 및 총급여액 평균이 모두 직전 2개 사업연도 평균의 100분의 70에 미달하여 ' + provisionLabel + '③ 사유가 발생했습니다. 납부유예된 세액 전부를 추징합니다.';
+      note = baseDateLabel + '부터 ' + (wy_ > 5 && provision === 'gift' ? 10 : 5) + '년간의 정규직 근로자 수 평균 및 총급여액 평균이 모두 직전 2개 사업연도 평균의 100분의 70에 미달하여 ' + provisionLabel + '③ 사유가 발생했습니다. 납부유예된 세액 전부를 추징합니다.';
     } else { // heir_death / donee_death
       clawbackAmount = deferredTaxAmount;
       note = personSubj + ' 사망하여 상속이 개시되어 ' + provisionLabel + '③ 사유가 발생했습니다. 납부유예된 세액 전부를 추징합니다.';
@@ -12061,11 +12087,12 @@
     const redef_ = [];
     if (provision === 'inheritance' && triggerEvent === 'equity_decreased' && p.doneeGotSpecialOrDeferral === true) redef_.push('§72의2⑥1호 — 지분이 줄어든 것이 증여이고 수증자가 조특법 §30의6 특례 또는 §30의7 납부유예를 받았으면, 이 추징세액과 이자상당액을 다시 납부유예 신청할 수 있음(⑦: 그 뒤엔 5년 안 지분감소도 비율 계산·이자율 50%).');
     if (provision === 'inheritance' && triggerEvent === 'heir_death' && p.newHeirGotDeductionOrDeferral === true) redef_.push('§72의2⑥2호 — 다시 상속받은 상속인이 가업상속공제 또는 §72의2① 납부유예를 받았으면 다시 납부유예 신청 가능(⑦).');
-    if (redeferred_ && triggerEvent === 'equity_decreased' && yearsSinceBase <= 5) note += ' (⑥에 따라 재유예받은 건이라 5년 안 감소도 「지분 감소 비율」로 셈 — ⑦)';
+    if (redeferred_ && triggerEvent === 'equity_decreased' && yearsSinceBase <= wy_) note += ' (⑥에 따라 재유예받은 건이라 ' + wy_ + '년 안 감소도 「지분 감소 비율」로 셈 — ⑦)';
     return {
       상태: '추징대상', 납부유예세액: deferredTaxAmount, 추징세액: clawbackAmount, 사용비율: ratioUsed,
       사유발생일: trD_ || undefined, 신고납부기한: due_ || undefined,
       신고납부기한_근거: due_ ? provisionLabel + '④ — 사유일이 속하는 달의 말일부터 ' + dueM_ + '개월(쉬는 날이면 다음 날) · 납부유예 사후관리추징사유 신고 및 자진납부 계산서(시행령 §69의3⑧)' : undefined,
+      개정법_안내: new27_ ? baseDateLabel + ' 2027.7.1. 이후 — 지분 감소를 전부 징수하는 기간 ' + wy_ + '년(' + (provision === 'inheritance' ? '상증법 §72의2③3호, 법률 제22150호' + (Number(p.businessOwnershipYears) > 0 ? '' : ' · 피상속인 경영 연수를 넣지 않아 더할 햇수를 빼고 셈함') : '조특법 §30의7③2호·3호, 법률 제22152호 부칙 §50') + '). 개정 시행령 공포 전 [확인 필요].' : !baseDt_ ? baseDateLabel + '이 없어 지금 법(5년)으로 셈함 — 2027.7.1. 이후면 10년 이상이니 날짜(baseDate)를 넣을 것' : undefined,
       이자율_안내: redeferred_ ? '재유예(⑥) 건은 이자상당액 율에 50%를 곱함(시행령 §69의3⑦·⑨)' : undefined,
       재유예: redef_.length ? redef_ : undefined,
       안내: note + ' 사유발생일이 속하는 달의 말일부터 ' + (provision === 'inheritance' ? '6개월' : '3개월') + ' 이내에 신고하고 이 추징세액과 이자상당액을 납부해야 합니다(' + provisionLabel + '④). 이자상당액은 calculateClawbackInterestJS(위 "사후관리 위반 이자상당액 계산" 도구)에 이 추징세액과 납부유예 허가일(이자 기산일)·사유발생일을 넣어 별도로 계산하세요. "정당한 사유"가 있는 경우(수용, 폐업 후 사업전환 등 시행령이 정하는 사유)에는 추징하지 않으니 해당 여부를 먼저 확인하세요.'

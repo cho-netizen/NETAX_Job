@@ -93,10 +93,10 @@ function si_cands_(rep) {
       seenAt: String(e.last || '').slice(0, 10) }); // [2026-12-23 설정 탭 일소 B4] 그 오류가 마지막으로 난 날 — 반영 전에 난 것을 「다시 생김」으로 세지 않으려고
   });
   ((rep.paid && rep.paid.repeats) || []).forEach(function (g) {
-    add({ src: '넥스작업 GAS화', fp: 'paid:chat|' + g.pattern, text: '유료 AI로 반복된 요청 「' + String((g.samples || [])[0] || g.pattern).slice(0, 40) + '…」 7일 ' + g.count + '회 — 바로 처리(0원) 후보', who: 'Claude', pri: 2, effect: '그 요청 유료 호출 0번' });
+    add({ src: '넥스작업 GAS화', fp: 'paid:chat|' + g.pattern, text: '유료 AI로 반복된 요청 「' + String((g.samples || [])[0] || g.pattern).slice(0, 40) + '…」 7일 ' + g.count + '회 — 바로 처리(0원) 후보', who: 'Claude', pri: 2, effect: '그 요청 유료 호출 0번', winDays: 7 });
   });
   ((rep.gasify && rep.gasify.repeats) || []).forEach(function (g) {
-    add({ src: '넥스작업 GAS화', fp: 'paid:' + g.kind + '|' + g.pattern, text: '넥스 일 「' + g.label + '」에서 같은 꼴 ' + g.count + '회·' + g.krw + '원(7일) — 「' + String(g.sample || '').slice(0, 40) + '」', who: 'Claude', pri: 2, effect: '그 꼴 유료 호출 0번' });
+    add({ src: '넥스작업 GAS화', fp: 'paid:' + g.kind + '|' + g.pattern, text: '넥스 일 「' + g.label + '」에서 같은 꼴 ' + g.count + '회·' + g.krw + '원(7일) — 「' + String(g.sample || '').slice(0, 40) + '」', who: 'Claude', pri: 2, effect: '그 꼴 유료 호출 0번', winDays: 7 });
   });
   if (rep.perf && rep.perf.median > 10) add({ src: '화면 속도', fp: 'perf:dashboard', text: '대시보드 표시 가운데값 ' + rep.perf.median + '초(최대 ' + rep.perf.max + '초)', who: 'Claude', pri: 3, effect: '가운데값 10초 아래' });
   ((rep.docRegression && rep.docRegression.diffs) || []).forEach(function (d) {
@@ -115,7 +115,7 @@ function si_cands_(rep) {
   if (al.stall) add({ src: '넥스작업 GAS화', fp: 'leadstall', text: 'AI 지휘 두 주 연속 멈춤 — AI 없이 끝 비율·비용 그대로, 규칙 승격·새 도구 없음', who: 'Claude', pri: 2, effect: '다음 주 숫자가 움직임' });
   (rep.gaps || []).forEach(function (g) {
     var w = String(g.요청 || g.want || g.text || g.무엇 || '').replace(/\s+/g, ' ');
-    if (w) add({ src: '빠진 도구', fp: 'gap:' + si_norm_(w, 50), text: '넥스가 할 수 없었던 요청' + (g.상태 === '다시 신고' ? '(고쳤는데 다시 신고)' : '') + ' — ' + w.slice(0, 110), who: 'Claude', pri: (g.urgent || g.상태 === '다시 신고') ? 1 : 2, effect: '같은 신고 14일 0번' });
+    if (w) add({ src: '빠진 도구', fp: 'gap:' + si_norm_(w, 50), text: '넥스가 할 수 없었던 요청' + (g.상태 === '다시 신고' ? '(고쳤는데 다시 신고)' : '') + ' — ' + w.slice(0, 110), who: 'Claude', pri: (g.urgent || g.상태 === '다시 신고') ? 1 : 2, effect: '같은 신고 14일 0번', seenAt: String(g.at || '').slice(0, 10) });
   });
   (rep.kakaoErrors || []).forEach(function (k) { var m = String(k.message || k.error || k.text || ''); if (m) add({ src: '오류', fp: 'kakao:' + si_norm_(m, 50), text: '카카오 상담봇 오류 — ' + m.slice(0, 110), who: SI_OUTSIDE_RE_.test(m) ? '바깥' : 'Claude', pri: 2, effect: '7일 동안 0번' }); });
   // 법령·환경 감시(📜·⚖️·🔧·🛰️) — 보고서 머리줄 중 그 감시가 올린 줄
@@ -278,6 +278,14 @@ function si_night_(entries) {
     return { n: n, refused: refused };
   });
 }
+// [2026-12-25 밤 작업] 반영 전에 난 것만 보이나 — 신고 날이 반영일 이전이거나, 7일 묶음 셈인데 반영 뒤 이레가 안 지남(묶음에 반영 전 횟수가 섞임).
+//  12-24 새벽에 고친 줄이 12-14~12-20 신고·7일 묶음 횟수 때문에 하루 만에 「다시 생김」 9건으로 헛판정됐다. 같은 지문이 여럿이면 가장 늦은 날로 본다.
+function si_beforeShip_(c, o, today, newest) {
+  if (!o.shipped) return false;
+  if (c.winDays) return si_days_(o.shipped, today) < c.winDays;
+  var at = (newest && newest[c.fp]) || c.seenAt;
+  return /^\d{4}-\d{2}-\d{2}$/.test(at || '') && at <= o.shipped;
+}
 function si_sync_(rep, opt) {
   opt = opt || {};
   var today = opt.today || si_today_(), book = opt.book || si_book_();
@@ -285,6 +293,7 @@ function si_sync_(rep, opt) {
   var p = PropertiesService.getScriptProperties();
   rows.forEach(function (o) { byFp[o.fp] = o; });
   if (p.getProperty('SELFIMP_SEEDED') !== '1' || opt.seed) { si_seedRows_(rows, today); rows.forEach(function (o) { byFp[o.fp] = o; }); p.setProperty('SELFIMP_SEEDED', '1'); }
+  var newest = {}; cands.forEach(function (c) { if (c.seenAt && (!newest[c.fp] || c.seenAt > newest[c.fp])) newest[c.fp] = c.seenAt; });
   var set = function (o, st, why) { if (o.status === st) return; o.status = st; o.changed = today; if (why !== undefined) o.why = why; };
   var newIds = [];
   cands.forEach(function (c) {
@@ -296,7 +305,9 @@ function si_sync_(rep, opt) {
       rows.push(o); byFp[c.fp] = o; newIds.push(o.id); return;
     }
     // 반영 전에 난 오류가 7일 묶음에 남아 있을 뿐이면 「또 봄」으로 세지 않는다(마지막 본 날이 반영 뒤로 밀려 효과를 영영 못 재던 것 — 12-24)
-    var oldOnly = o.status === '반영됨' && c.seenAt && o.shipped && c.seenAt <= o.shipped;
+    var beforeShip = si_beforeShip_(c, o, today, newest);
+    if (beforeShip && o.status === '다시 생김' && /^반영\([^)]*\) 뒤 또 보임$/.test(o.why || '')) set(o, '반영됨', si_shipWhy_(o) || '반영 전 것뿐이라 「다시 생김」을 거둠'); // 헛판정으로 다시 열렸던 줄
+    var oldOnly = o.status === '반영됨' && beforeShip;
     if (!oldOnly && o.last !== today) { o.seen = (+o.seen || 0) + 1; o.last = today; }
     o.text = c.text; if (!o.effect) o.effect = c.effect;
     if (c.pri < (+o.pri || 3)) o.pri = c.pri; // 급함은 올라가기만(세무사님이 낮추신 것은 그대로 두려고 내리지 않음)
@@ -307,7 +318,6 @@ function si_sync_(rep, opt) {
       return;
     }
     // [2026-12-23 설정 탭 일소 B4] 오류 7일 묶음에는 반영 전에 난 것도 남아 있다 — 마지막으로 난 날이 반영일 이전이면 다시 생김이 아니다(S-0030·S-0129 헛판정)
-    var beforeShip = c.seenAt && /^\d{4}-\d{2}-\d{2}$/.test(c.seenAt) && o.shipped && c.seenAt <= o.shipped;
     if ((o.status === '반영됨' || o.status === '효과 확인') && o.shipped && today > o.shipped && !beforeShip) { set(o, '다시 생김', '반영(' + o.shipped + ') 뒤 또 보임'); return; }
     if (o.status === '안 보임') set(o, '새로');
     // [2026-12-23 다시 안 쌓이게 ③] 「다시 나면 다시 엶」으로 닫은 줄이 닫은 날 뒤에 또 나면 다시 연다
@@ -433,7 +443,7 @@ function si_summarize_(rows, today, url, newIds) {
   var effectN = rows.filter(function (o) { return si_proved_(o) && si_days_(o.confirmed, today) <= 7; }).length;
   var effectDue = rows.filter(function (o) { return o.status === '반영됨' && !/^(man|req):/.test(o.fp) && o.shipped && si_days_(o.shipped, today) > SI_EFFECT_DAYS_ + 3; }).length;
   var top = open.filter(function (o) { return o.who === 'Claude'; }).slice(0, 3).map(function (o) { return { id: o.id, pri: +o.pri, status: o.status, src: o.src, text: String(o.text).slice(0, 120), days: si_days_(o.first, today) }; });
-  var rt = null; try { var rlg = typeof commRoutineLog_ === 'function' ? commRoutineLog_() : null, rl = rlg && rlg.last; if (rlg && rlg.off) rt = { off: rlg.off }; else if (rl && rl.date) rt = { date: String(rl.date).slice(0, 10), weeks: Math.floor(si_days_(rl.date, today) / 7) }; } catch (e) {}
+  var rt = null; try { var rlg = typeof commRoutineLog_ === 'function' ? commRoutineLog_() : null, rl = rlg && rlg.last; if (rlg && rlg.off) rt = { off: rlg.off }; else if (rl && rl.date) rt = { date: String(rl.date).slice(0, 10), weeks: rlg.cycleSaved && !rlg.missing ? 0 : Math.floor(si_days_(rl.date, today) / 7), missing: !!rlg.missing }; } catch (e) {}
   // [2026-12-22 고리 고침] 고리 한 바퀴 점검(SelfInnov.js sv_loop_)용 — 반영 뒤 21일 넘게 「반영됨」에 머문 줄·마지막 효과 확인 날
   // [2026.12.29 S-0231] 개선요구(req:) 줄은 세무사님이 「잘 됨 — 끝」을 누르셔야 닫힌다 — 고리가 막힌 것으로 세지 않고 따로 센다(reqWait)
   var over21 = rows.filter(function (o) { return o.status === '반영됨' && !/^man:/.test(o.fp) && o.shipped && si_days_(o.shipped, today) > 21; });
@@ -500,10 +510,112 @@ function si_get_(body) {
   var book = si_book_(), rows = si_read_(book.sh), today = si_today_();
   var sum = si_summary_() || si_summarize_(rows, today, book.url, []);
   sum.url = book.url;
-  return { ok: true, summary: sum, rows: rows.map(function (o) { o.days = si_days_(o.first, today); delete o.fp; return o; }) };
+  return { ok: true, summary: sum, cycle: si_cycle_(), rows: rows.map(function (o) { o.days = si_days_(o.first, today); delete o.fp; return o; }) };
+}
+// ── [2026-12-29 일괄처리 주기] 세무사님 「설정탭에서 일괄처리의 처리주기를 설정할 수 있도록 개선해 달라」
+//  개선 후보·건의를 한꺼번에 고치는 일(웹 Claude Code 「job 개선 후보 처리」)을 어느 날 할지 — 설정 › 운영·반영 탭 「셀프개선 장부」 카드에서 고름.
+//  아침 8시: Claude 쪽 예약이 매일 깨어나 tools/improve-report.js로 이 값을 묻고, 정한 날이 아니면 바로 끝낸다(서버가 Claude 쪽 예약 시각을 바꿀 수는 없어서).
+//  다른 시각·「지금 처리」: 1분 예약(si_fireTick_)이나 단추가 그 예약을 바로 깨운다 — 세무사님이 claude.ai에서 만든 열쇠(속성 ROUTINE_FIRE_TOKEN)가 있어야 함.
+//  속성 IMPROVE_CYCLE = {mode:'week'|'day'|'off', days:[0=일…6=토], hour:0~23, at:'고르신 날', ts:고르신 때} · 고르신 적 없으면 매주 월요일 아침 8시.
+var SI_CYCLE_HOUR_ = 8;
+// nowMs = 지금(밀리초). 시각은 모두 한국 시각으로 셈
+function si_cycleOf_(saved, nowMs) {
+  var o = null; try { o = typeof saved === 'string' ? JSON.parse(saved || 'null') : saved; } catch (e) { o = null; }
+  var ok = !!(o && (o.mode === 'day' || o.mode === 'off' || (o.mode === 'week' && Array.isArray(o.days) && o.days.length)));
+  var mode = ok ? o.mode : 'week', DN = '일월화수목금토', k = new Date(nowMs + 9 * 3600000), h = k.getUTCHours();
+  var H = ok && typeof o.hour === 'number' && o.hour % 1 === 0 && o.hour >= 0 && o.hour <= 23 ? o.hour : SI_CYCLE_HOUR_;
+  var days = mode === 'day' ? [1, 2, 3, 4, 5, 6, 0] : mode === 'off' ? [] : ok ? [1, 2, 3, 4, 5, 6, 0].filter(function (d) { return o.days.indexOf(d) !== -1; }) : [1];
+  var day = function (n) { var d = new Date(k.getTime() + n * 86400000); return { s: d.toISOString().slice(0, 10), w: d.getUTCDay() }; };
+  var next = '', lastDue = '', i, d;
+  for (i = h < H ? 0 : 1; i <= 7 && !next; i++) { d = day(i); if (days.indexOf(d.w) !== -1) next = d.s; }
+  // 마지막으로 돌았어야 할 날 — 두 시간 여유를 두고 셈(밤 10·11시는 자정을 넘겨 셈)
+  for (i = h >= H + 2 ? 0 : h >= H - 22 ? 1 : 2; i <= 8 && !lastDue; i++) { d = day(-i); if (days.indexOf(d.w) !== -1) lastDue = d.s; }
+  var label = mode === 'off' ? '쉬기' : days.length === 7 ? '매일' : '매주 ' + days.map(function (x) { return DN.charAt(x); }).join('·') + '요일';
+  return { mode: mode, days: days, label: label, hour: H, due: days.indexOf(day(0).w) !== -1, next: next, nextDay: next ? DN.charAt(new Date(next + 'T00:00:00Z').getUTCDay()) : '', lastDue: lastDue, saved: ok, at: ok ? String(o.at || '') : '', ts: ok ? Number(o.ts) || 0 : 0 };
+}
+// pub = 로그인 없는 보고서 입구로 나가는 답 — 열쇠 유무·마지막 깨움은 빼고
+function si_cycle_(pub) {
+  var P = PropertiesService.getScriptProperties(), c = si_cycleOf_(P.getProperty('IMPROVE_CYCLE'), Date.now());
+  if (!pub) { c.hasKey = !!P.getProperty('ROUTINE_FIRE_TOKEN'); c.fire = si_fireLast_(); }
+  return c;
+}
+function si_cycleSet_(c) {
+  var mode = String(c && c.mode || ''), days = (Array.isArray(c && c.days) ? c.days : []).map(Number).filter(function (d, i, a) { return d >= 0 && d <= 6 && d % 1 === 0 && a.indexOf(d) === i; });
+  if (['week', 'day', 'off'].indexOf(mode) === -1) return { ok: false, error: '처리 주기가 올바르지 않음' };
+  if (mode === 'week' && !days.length) return { ok: false, error: '처리할 요일을 하나 이상 골라 주세요' };
+  var hour = c.hour === undefined || c.hour === null ? SI_CYCLE_HOUR_ : Number(c.hour), P = PropertiesService.getScriptProperties();
+  if (!(hour >= 0 && hour <= 23 && hour % 1 === 0)) return { ok: false, error: '처리 시각이 올바르지 않음' };
+  if (mode !== 'off' && hour !== SI_CYCLE_HOUR_ && !P.getProperty('ROUTINE_FIRE_TOKEN')) return { ok: false, error: '아침 8시가 아닌 시각은 「열쇠 넣기」를 먼저 해야 합니다' };
+  P.setProperty('IMPROVE_CYCLE', JSON.stringify({ mode: mode, days: mode === 'week' ? days : [], hour: hour, at: si_today_(), ts: Date.now() }));
+  return { ok: true, cycle: si_cycle_() };
+}
+// ── 일괄처리 예약을 바로 깨우기(Claude Code 예약의 API 트리거). 열쇠 값은 어디로도 돌려주지 않고 있음/없음만 알린다
+var SI_FIRE_URL_ = 'https://api.anthropic.com/v1/claude_code/routines/trig_01K6EHE36YV1H7sAUsNzguY3/fire';
+function si_fireLast_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('ROUTINE_FIRE') || 'null'); } catch (e) { return null; } }
+function si_fireKey_(t) {
+  var P = PropertiesService.getScriptProperties(); t = String(t || '').trim();
+  if (!t) {
+    P.deleteProperty('ROUTINE_FIRE_TOKEN');
+    var c = si_cycle_();
+    return { ok: true, cleared: true, cycle: c, note: c.mode !== 'off' && c.hour !== SI_CYCLE_HOUR_ ? '정하신 시각(' + c.hour + '시) 처리는 열쇠가 없어 돌지 않습니다 — 아침 8시로 바꾸거나 열쇠를 다시 넣어 주세요' : '' };
+  }
+  if (!/^sk-ant-oat01-[A-Za-z0-9_-]{20,}$/.test(t)) return { ok: false, error: '열쇠 모양이 아닙니다 — claude.ai 예약 화면에서 만든 「sk-ant-oat01-」로 시작하는 글자를 통째로 붙여 주세요' };
+  P.setProperty('ROUTINE_FIRE_TOKEN', t);
+  return { ok: true, cycle: si_cycle_() };
+}
+function si_fire_(by, nowMs) {
+  var P = PropertiesService.getScriptProperties(), tok = P.getProperty('ROUTINE_FIRE_TOKEN');
+  var rec = { ms: nowMs, at: new Date(nowMs + 9 * 3600000).toISOString().slice(0, 16).replace('T', ' '), by: by, ok: false, err: '', url: '' };
+  if (!tok) rec.err = '열쇠가 없습니다 — 「열쇠 넣기」를 먼저 해 주세요';
+  else {
+    rec.wait = 1; P.setProperty('ROUTINE_FIRE', JSON.stringify(rec)); delete rec.wait;
+    try {
+      var r = UrlFetchApp.fetch(SI_FIRE_URL_, { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+        headers: { Authorization: 'Bearer ' + tok, 'anthropic-version': '2023-06-01', 'anthropic-beta': 'experimental-cc-routine-2026-04-01' },
+        payload: JSON.stringify({ text: '넥스 설정에서 시작한 일괄처리(' + by + ') — 처리하는 날 확인을 건너뛰고 --now로 보고서를 읽어 처리하세요.' }) });
+      var code = r.getResponseCode(), j = null; try { j = JSON.parse(r.getContentText()); } catch (e) {}
+      if (code === 200) { rec.ok = true; rec.url = String(j && j.claude_code_session_url || ''); }
+      else rec.err = code === 401 || code === 403 ? '열쇠가 맞지 않습니다 — claude.ai에서 새로 만들어 「열쇠 넣기」로 바꿔 주세요' : code === 404 ? 'Claude 쪽 예약을 찾지 못했습니다' : code === 400 ? 'Claude 쪽이 받지 않았습니다 — 그 예약이 꺼져 있는지 봐 주세요' : code === 429 ? 'Claude 쪽 횟수 한도를 넘었습니다 — 한 시간쯤 뒤 다시 눌러 주세요' : 'Claude 쪽 오류(' + code + ') — 잠시 뒤 다시 눌러 주세요';
+    } catch (e) { rec.maybe = 1; rec.err = 'Claude 쪽 답을 받지 못했습니다 — 시작됐을 수도 있으니 claude.ai/code에서 먼저 봐 주세요'; }
+  }
+  P.setProperty('ROUTINE_FIRE', JSON.stringify(rec));
+  return rec;
+}
+// 「지금 처리」 단추 — 10분 안에 이미 시작했으면 겹쳐 시작하지 않음
+function si_fireNow_() {
+  var now = Date.now(), P = PropertiesService.getScriptProperties();
+  if (!P.getProperty('ROUTINE_FIRE_TOKEN')) return { ok: false, needKey: true, error: '「열쇠 넣기」를 먼저 해 주세요' };
+  var g = withLock_(10000, function () {
+    var f = si_fireLast_();
+    if (f && (f.ok || f.wait || f.maybe) && now - f.ms < 600000) return { ok: false, error: '조금 전(' + String(f.at).slice(11) + ')에 이미 시작했습니다 — 10분 뒤 다시 누를 수 있습니다' };
+    P.setProperty('ROUTINE_FIRE', JSON.stringify({ ms: now, at: new Date(now + 9 * 3600000).toISOString().slice(0, 16).replace('T', ' '), by: '지금 처리', ok: false, wait: 1 }));
+    return { ok: true };
+  });
+  if (!g || !g.ok) return g || { ok: false, error: '잠시 뒤 다시 눌러 주세요' };
+  var r = si_fire_('지금 처리', now);
+  return r.ok ? { ok: true, url: r.url, cycle: si_cycle_() } : { ok: false, error: r.err, cycle: si_cycle_() };
+}
+// 1분 예약에서 — 아침 8시가 아닌 시각을 고르셨으면 그날 그 시각에 한 번. 실패해도 되풀이하지 않고 알린다
+function si_fireTick_(nowMs) {
+  var P = PropertiesService.getScriptProperties(), raw = P.getProperty('IMPROVE_CYCLE');
+  if (!raw) return '';
+  nowMs = nowMs || Date.now();
+  var c = si_cycleOf_(raw, nowMs), k = new Date(nowMs + 9 * 3600000), h = k.getUTCHours(), day = k.toISOString().slice(0, 10);
+  if (!c.saved || !c.due || c.hour === SI_CYCLE_HOUR_ || h < c.hour || h >= c.hour + 3) return '';
+  if (c.ts > Date.parse(day + 'T00:00:00Z') + (c.hour - 9) * 3600000) return ''; // 그 시각이 지난 뒤에 고르셨으면 다음 처리일부터
+  if (P.getProperty('ROUTINE_FIRE_DAY') === day) return '';
+  P.setProperty('ROUTINE_FIRE_DAY', day);
+  var f = si_fireLast_();
+  if (f && (f.ok || f.wait) && nowMs - f.ms < 3 * 3600000) return 'skip'; // 방금 「지금 처리」를 누르셨으면 그것이 그날 몫
+  var r = si_fire_('정하신 시각', nowMs);
+  if (!r.ok) { try { if (tg_ready_()) tg_send_('🛠 개선 일괄처리를 정하신 ' + c.hour + '시에 시작하지 못했습니다.\n' + r.err, { topic: 'sys', alert: { lines: 6, chars: 330 } }); } catch (e) {} }
+  return r.ok ? 'fired' : 'fail';
 }
 // 상태 바꾸기 — 넘김·닫음은 까닭이 꼭 있어야(㉡ 계획서 3-2), 「다시 열기」는 새로로
 function si_set_(body) {
+  if (body && body.cycle) return si_cycleSet_(body.cycle);
+  if (body && typeof body.fireToken === 'string') return si_fireKey_(body.fireToken);
+  if (body && body.fireNow) return si_fireNow_();
   var id = String(body && body.id || ''), st = String(body && body.status || ''), why = String(body && body.why || '').trim().slice(0, 200);
   if (SI_STATUS_.indexOf(st) === -1) return { ok: false, error: '상태가 올바르지 않음' };
   if ((st === '넘김' || st === '닫음') && !why) return { ok: false, error: '넘김·닫음은 까닭을 적어야 합니다' };

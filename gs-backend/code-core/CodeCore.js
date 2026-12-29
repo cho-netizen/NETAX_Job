@@ -1468,7 +1468,7 @@ const JOB_AI_TOOLS_ = [
     description: '법인세 계산(토큰 0, GAS 엔진) — 법인세법 시행규칙 별지 제3호서식(법인세 과세표준 및 세액조정계산서) 칸 101~155로 돌려준다(지침 법인_계산구조_기본흐름, 조견표 2부-69). 세무조정 하나하나는 위하고 조정 결과의 합계를 받는다. 세율은 사업연도 개시일로 고른다(2026년 이후 10·20·22·25%, 2025년 9·19·21·24%). '
       + 'input은 엔진 입력 그대로: 기간{개시일, 종료일, 법정신고기한, 신고일}, 법인{중소기업, 중소졸업연차(1~5), 회생등, 소규모성실(§60의2①1호), 성실신고대상, 비영리}, '
       + '소득{당기순손익, 익금산입, 손금산입, 기부금한도초과, 기부금이월손금산입, 수입금액}, 과세표준{이월결손금(공제할 수 있는 잔액), 비과세, 소득공제, 최저한세대상소득공제}, '
-      + '세액{최저한세대상감면, 최저한세제외감면, 신고납부전가산세, 감면분추가납부, 사실과다른회계처리경정세액공제}, 토지등{항목:[{구분:주택|별장|비사업용토지|조합원입주권|분양권, 양도소득, 미등기}], 비과세, 감면, 공제, 가산세, 수시부과}, '
+      + '세액{최저한세대상감면, 최저한세제외감면, 신고납부전가산세, 감면분추가납부, 사실과다른회계처리경정세액공제}, 토지등{항목:[{구분:주택|별장|비사업용토지|조합원입주권|분양권, 양도소득, 미등기, 양도일(YYYY-MM-DD — 비사업용토지는 2028.1.1. 이후 양도분 20%, 그 전 10%)}], 비과세, 감면, 공제, 가산세, 수시부과}, '
       + '가산세{국기{신고:무신고|과소, 부정, 감면:기한후|수정, 기준세액, 미납세액, 법정납부기한, 납부일}, 무기장, 성실신고확인서미제출, 기타가산세}, 기납부{중간예납, 수시부과, 원천납부, 간접투자외국납부}, 분납{희망액}, 농특{대상감면}. '
       + 'key(job_lookup bookkeep의 진행판 「법인세 신고」 줄 key)를 주면 결과를 그 줄 「계산 세액」과 거래처 기간 폴더 법인세계산_기간.json에 남기고 위하고 서류 세액과 맞대어 다르면 「답하실 것」에 올린다(save=false면 계산만). '
       + '머리로 세액을 셈하지 말고 이 도구로 — 모르는 값은 0으로 두고 「잠정」이라 말씀드린다. 결과의 경고·알림(범위 밖·최저한세 배제·확인 필요)은 그대로 전한다.',
@@ -1497,16 +1497,16 @@ const JOB_AI_TOOLS_ = [
     name: 'biz_adj_calc',
     description: '세무조정 한도 계산(토큰 0, GAS 엔진) — 서식 칸 번호 그대로 돌려준다. 기업업무추진비: 법인세법 시행규칙 별지 제23호서식(갑) ①~⑰(법인세법 §25·시행령 §41·§42, 개인은 소득세법 §35③ 같은 틀) + 조특법 §136③ 문화·§136⑥ 전통시장·상품권 각 한도 20%·§136② 정부출자기관 70%·§25⑤ 부동산임대 주업 50%. 기부금(법인): 별지 제21호서식 ①~⑳·이월명세(법인세법 §24 — 특례 50%·우리사주 30%(조특법 §88의4⑬)·일반 10%(사회적기업 30%)·이월분 먼저·먼저 생긴 것부터·10년). 업무용승용차(법인): 별지 제29호서식 ⑨·⑫·㉔·㉙~㊲·㊷~㊻(§27의2·시행령 §50의2 — 운행기록 없으면 1,500만원 비례, 업무전용보험 없음·전용번호판 미부착이면 0, 감가상각비 800만원 한도·이월 추인, 부동산임대 주업 500만·400만). '
       + 'input: {기업업무추진비:{구분:법인|개인, 개시일, 종료일, 월수, 중소기업, 정부출자, 부동산임대주업, 해당금액(23호(을) ⑦), 신용카드미사용(23호(을) ⑰), 총수입금액, 일반수입금액(특수관계 거래 뺀 수입금액), 문화지출, 전통시장, 지역사랑, 온누리}, '
-      + '기부금:{차가감소득금액(제3호 ⑩④), 이월결손금, 결손금80한도(중소기업·회생 등이면 false), 특례, 우리사주, 일반, 사회적기업, 이월:[{연도, 종류:특례|일반, 잔액}]}, 승용차:{부동산임대주업, 사업연도월수, 차량:[{번호, 차종, 임차, 전용번호판대상, 전용번호판부착, 보험:전부|일부|없음, 의무일수, 가입일수, 운행기록, 총주행, 업무주행, 보유월수, 취득가액, 감가상각비(비우면 취득가액 정액법 5년), 임차료, 감가상각비상당액, 유류비, 보험료, 수선비, 자동차세, 기타, 전기이월}]}} — 있는 묶음만 셈. '
+      + '기부금:{차가감소득금액(제3호 ⑩④), 이월결손금, 결손금80한도(중소기업·회생 등이면 false), 특례, 우리사주, 일반, 사회적기업, 이월:[{연도, 종류:특례|일반, 잔액}]}, 승용차:{부동산임대주업, 사업연도월수, 차량:[{번호, 차종, 임차, 취득일(취득·임차 개시일 — 2027.1.1. 이후면 감가상각비 한도 700만원·전기/수소차 1,000만원, 그 전·비우면 800만원), 전기수소, 전용번호판대상, 전용번호판부착, 보험:전부|일부|없음, 의무일수, 가입일수, 운행기록, 총주행, 업무주행, 보유월수, 취득가액, 감가상각비(비우면 취득가액 정액법 5년), 임차료, 감가상각비상당액, 유류비, 보험료, 수선비, 자동차세, 기타, 전기이월}]}} — 있는 묶음만 셈. '
       + '결과 「법인세에」는 biz_corp_calc 입력(소득.익금산입·손금산입·기부금한도초과·기부금이월손금산입)으로 넘길 값 — 위하고 조정 합계에 이미 들어 있으면 두 번 더하지 않는다. 일반 감가상각 상각범위액·승용차 처분손실·개인 기부금은 이 도구에 없다(위하고 조정 결과를 씀). 머리로 셈하지 말고 이 도구로, 결과의 경고·알림은 그대로 전한다.',
     input_schema: { type: 'object', properties: { input: { type: 'object', description: '엔진 입력(위 설명의 모양)' } }, required: ['input'] }
   },
   {
     name: 'biz_jong_calc',
-    description: '종합부동산세 계산(토큰 0, GAS 엔진 — caseId를 주면 그 종부 사건의 계산 저장본에 안 이름으로 저장, 화면 「계산」 탭과 같은 자리) — 주택분·토지분(종합합산·별도합산) 과세표준·세액·공제할 재산세·1세대1주택 고령·장기보유 공제·세부담 상한·농어촌특별세·분납을 종합부동산세법 시행규칙 별지 제31호서식(세부담 상한은 제35호) 칸 차례로. 근거: 종부세법 §8①(공제 9억·1세대1주택 12억·단일세율 법인 0원, 공정시장가액비율 주택 60%·토지 100% — 시행령 §2의4) · §9①②(2주택 이하·3주택 이상 누진, 법인 2.7%·5.0%) · §9③·시행령 §4의3①(공제할 재산세 = 부과 재산세 × 과세표준 표준세율 재산세액 ÷ 총표준세율 재산세액) · §9⑤~⑨(고령 20·30·40 + 장기 20·40·50, 합계 80% 한도) · §10·§15(직전 총세액상당액 150%) · §13·§14(토지) · §20·시행령 §16(분납) · 농어촌특별세법 §5①8호(20%). '
-      + 'input: {연도(2023 이후), 납세자:개인|법인누진|법인단일, 일세대일주택(true/false), 나이(과세기준일 만 나이), 보유연수, 주택수(세율 주택 수 — 비우면 행에서 셈), 주택:[{이름, 공시가격(감면 후·지분), 재산세부과액(주택분 재산세 고지 금액 — 비우면 표준세율로 잠정), 재산세공정비율(%, 비우면 60·1세대1주택 2026년 43·44·45), 직전공시가격, 특례구분:없음|부속토지|대체취득|상속|지방저가, 주택수제외(true — 시행령 §4의3③3호)}], 종합합산:[{시군구, 공시가격, 재산세부과액, 직전공시가격}], 별도합산:[{시군구, 공시가격, 재산세부과액, 직전공시가격}], 직전:{주택총세액상당액, 종합합산총세액상당액, 별도합산총세액상당액}(직전 공시가격 대신), 공동명의1주택:{사용:true, 본인지분(%, 비우면 50), 선택:특례|각자(비우면 낼 세액 적은 쪽)}(부부 공동명의 1주택 — §10의2·시행령 §5의2: 주택 줄은 집 전체 공시가격·부부 재산세 합, 나이·보유연수는 특례로 신청할 사람; 결과 공동명의비교에 각자·특례 두 값), 납부유예:{사용:true, 근로소득만:bool, 직전총급여, 직전종합소득금액, 납부기한(YYYY-MM-DD, 비우면 12-15·토일 다음 날), 고지일(허가 취소 뒤 — 넣으면 이자), 납부한금액}(§20의2 — 1세대 1주택·60세 이상 또는 5년 보유·소득·주택분 100만원 초과 판정, 유예 세액 = 주택분 종부세 + 농특세(농특세법 §9의2), 이자 = 국세환급가산금 이자율(시행규칙 §19의3, 바뀐 날로 나눠 셈 — 고지일 율 값도 보임); 결과 납부유예), 추징:{고지일, 줄:[{연도, 경감세액, 납부기한}]}(§17⑤·시행령 §10 — 경감세액 × 납부기한 다음 날~고지일 × 1일 10만분의 22; 결과 추징)}. '
+    description: '종합부동산세 계산(토큰 0, GAS 엔진 — caseId를 주면 그 종부 사건의 계산 저장본에 안 이름으로 저장, 화면 「계산」 탭과 같은 자리) — 주택분·토지분(종합합산·별도합산) 과세표준·세액·공제할 재산세·1세대1주택 고령·장기보유 공제·세부담 상한·농어촌특별세·분납을 종합부동산세법 시행규칙 별지 제31호서식(세부담 상한은 제35호) 칸 차례로. 근거: 종부세법 §8①(공제 9억·1세대1주택 12억·단일세율 법인 0원, 공정시장가액비율 주택 60%·토지 100% — 시행령 §2의4) · §9①②(2주택 이하·3주택 이상 누진, 법인 2.7%·5.0%) · §9③·시행령 §4의3①(공제할 재산세 = 부과 재산세 × 과세표준 표준세율 재산세액 ÷ 총표준세율 재산세액) · §9⑤~⑨(고령 20·30·40 + 장기 20·40·50, 합계 80% 한도) · §10·§15(직전 총세액상당액 150%) · §13·§14(토지) · §20·시행령 §16(분납) · 농어촌특별세법 §5①8호(20%). 2027년·2028년 귀속은 법률 제22153호(2026.12.22.)의 새 공제·세율·거주 공제로 셈한다. '
+      + 'input: {연도(2023 이후), 납세자:개인|법인누진|법인단일, 일세대일주택(true/false), 나이(과세기준일 만 나이), 보유연수, 거주(거주|비거주 — 2027년 귀속부터 공제액·장기공제가 갈림, 모르면 비움), 거주연수(2027년 귀속부터 장기거주 공제), 주택공정비율(%, 비우면 60 — 2027년부터는 시행령 공포 전이라 법률 하한 70 잠정), 직전주택공정비율, 주택수(세율 주택 수 — 비우면 행에서 셈), 주택:[{이름, 공시가격(감면 후·지분), 재산세부과액(주택분 재산세 고지 금액 — 비우면 표준세율로 잠정), 재산세공정비율(%, 비우면 60·1세대1주택 2026년 43·44·45), 직전공시가격, 특례구분:없음|부속토지|대체취득|상속|지방저가, 주택수제외(true — 시행령 §4의3③3호), 거주(true — 2027년 귀속부터 거주주택 공제 4억+5억 안분)}], 종합합산:[{시군구, 공시가격, 재산세부과액, 직전공시가격}], 별도합산:[{시군구, 공시가격, 재산세부과액, 직전공시가격}], 직전:{주택총세액상당액, 종합합산총세액상당액, 별도합산총세액상당액}(직전 공시가격 대신), 공동명의1주택:{사용:true, 본인지분(%, 비우면 50), 배우자거주(거주|비거주 — 2027년 귀속부터, 비우면 본인과 같음), 선택:특례|각자(비우면 낼 세액 적은 쪽)}(부부 공동명의 1주택 — §10의2·시행령 §5의2: 주택 줄은 집 전체 공시가격·부부 재산세 합, 나이·보유연수는 특례로 신청할 사람; 결과 공동명의비교에 각자·특례 두 값), 납부유예:{사용:true, 근로소득만:bool, 직전총급여, 직전종합소득금액, 납부기한(YYYY-MM-DD, 비우면 12-15·토일 다음 날), 고지일(허가 취소 뒤 — 넣으면 이자), 납부한금액}(§20의2 — 1세대 1주택·60세 이상 또는 5년 보유·소득·주택분 100만원 초과 판정, 2027년부터 소득 8천만·7천만원 또는 65세·10년 거주·보유세가 소득의 10% 이상, 유예 세액 = 주택분 종부세 + 농특세(농특세법 §9의2), 이자 = 국세환급가산금 이자율(시행규칙 §19의3, 바뀐 날로 나눠 셈 — 고지일 율 값도 보임); 결과 납부유예), 추징:{고지일, 줄:[{연도, 경감세액, 납부기한}]}(§17⑤·시행령 §10 — 경감세액 × 납부기한 다음 날~고지일 × 1일 10만분의 22; 결과 추징)}. '
       + '보유세 연도별 예상(양도코리아 「보유세 예상」과 같은 일): input.예상 = {연수(1~10), 상승률(공시가격 해마다 바뀌는 %, 음수 가능)}을 주면 결과 연도별예상.행에 해마다 공시가격합계·재산세(본세 잠정 — 지방세법 §110③ 상한·1세대1주택 §111의2 특례세율, 도시지역분·지방교육세 빠짐)·종부세·농어촌특별세·합계·증감률이 온다 — 가정 셈이지 예측이 아님을 함께 말한다. '
-      + '합산배제(§8②)·주택 수 제외·1세대1주택 해당 여부는 이 도구가 판정하지 않는다 — 서류로 판정해 넣고(판정 묶음 「종부주택」·합산배제는 「종부합산배제」), 애매하면 세무사님께 여쭌다. 머리로 세액을 셈하지 말고 이 도구로 — 결과의 경고·메모(잠정·[확인 필요])는 그대로 전한다. '
+      + '합산배제(§8②, 2027년부터 ③)·주택 수 제외·1세대1주택 해당 여부는 이 도구가 판정하지 않는다 — 서류로 판정해 넣고(판정 묶음 「종부주택」·합산배제는 「종부합산배제」), 애매하면 세무사님께 여쭌다. 머리로 세액을 셈하지 말고 이 도구로 — 결과의 경고·메모(잠정·[확인 필요])는 그대로 전한다. '
       + '종부 사건(세목 jong)이면 caseId와 name(안 이름, 예: 고지 그대로·합산배제 반영·1세대1주택 특례)을 주어 저장한다 — 경우마다 따로 저장해 견주고, 검토서는 저장본 숫자만 인용한다.',
     input_schema: { type: 'object', properties: { input: { type: 'object', description: '엔진 입력(위 설명의 모양)' }, caseId: { type: 'string', description: '저장할 종부 사건 id(비우면 저장 안 함)' }, name: { type: 'string', description: '저장 안 이름' } }, required: ['input'] }
   },
@@ -1941,7 +1941,7 @@ function dispatchClientAction0_(body) {
   if (body.action === 'nexjob_talk') return jsonResponse(nxTalk_start_(body)); // [2026-12-02 넥스 대화 Cloud Run] 일감만 만들고 새 길 표(NexTalk.js)
   if (body.action === 'nexjob_run') return jsonResponse(nxJob_run_(body.id, 'screen', NXJOB_CHUNK_MS_));
   if (body.action === 'nexjob_poll') return jsonResponse(nxJob_poll_(body.id));
-  if (body.action === 'nexjob_stop') return jsonResponse(nxJob_stop_(body.id));
+  if (body.action === 'nexjob_stop') return jsonResponse(nxJob_stop_(body.id, body.by));
   if (body.action === 'nexjob_resume') return jsonResponse(nxJob_resume_(body.id));
   if (body.action === 'nexjob_ack') return jsonResponse(nxJob_ack_(body.id));
   if (body.action === 'nexjob_list') return jsonResponse(nxJob_listForConv_(body.convId));
@@ -2417,7 +2417,9 @@ function doPost(e) {
     if (body.action === 'improve_report_public') {
       const tok = PropertiesService.getScriptProperties().getProperty('IMPROVE_READ_TOKEN');
       if (!tok || body.token !== tok) return jsonResponse({ error: '인증 실패' });
-      return jsonResponse(getImprovementReport_());
+      const rp_ = getImprovementReport_();
+      try { rp_.cycle = si_cycle_(1); } catch (e) {} // [2026-12-29] 설정에서 고르신 일괄처리 주기 — tools/improve-report.js가 「오늘 처리하는 날인가」를 봄
+      return jsonResponse(rp_);
     }
     // [2026-12-02 넥스 대화 Cloud Run] Cloud Run(netax-nex-talk) → job 서버. 로그인 없는 입구지만 그 서비스 계정의 구글 ID 토큰(_idt)과 일감 표를 NexTalk.js가 본다
     if (/^nxtalk_/.test(String(body.action || '')) && typeof nxTalk_entry_ === 'function') return jsonResponse(nxTalk_entry_(body));
@@ -3109,11 +3111,52 @@ function toolSearchDriveText_(query, opts) {
 
 // 긴 글 파일(.md·.txt)의 한 부분만 바꾼다 — 통째로 다시 쓰다 잘리는 사고를 막는다. old_text가 꼭 한 군데여야 한다(여럿이면 replace_all).
 //  저장 규칙은 save_file_to_folder와 같다: 글 파일만·「_」 시스템 파일 안 됨·세무서 제출용 검토조서는 overwrite일 때만·화면에 열린 문서는 수정안으로·직전 판 「_이전판」.
+// [2026-12-29] 넥스가 old_str·new_str 같은 다른 이름표로 넣어 하루 16번 거절됐다 — 바른 이름표로 옮긴다(바른 이름표가 있으면 그대로).
+//  예규 문(ntxToolGate_)·세액 대조가 new_text를 보므로 도구를 돌리기 전, 문 앞에서 부른다.
+function editInputFix_(input) {
+  if (!input || typeof input !== 'object') return input;
+  [['old_text', ['old_str', 'old_string', 'oldText']], ['new_text', ['new_str', 'new_string', 'newText']]].forEach(function (p) {
+    p[1].forEach(function (k) {
+      if (typeof input[k] !== 'string') return;
+      if (input[p[0]] == null || (p[0] === 'old_text' && input.old_text === '')) input[p[0]] = input[k];
+      delete input[k];
+    });
+  });
+  return input;
+}
+function nxCaseFolderOf_(caseId) {
+  if (!caseId) return '';
+  try { const c = job_findCase_(caseId); return c ? String(c.폴더ID || '').trim() : ''; } catch (e) { return ''; }
+}
+// [2026-12-29 개선후보 S-0265] 넥스가 파일 번호 대신 「보고서/종합검토서.md」처럼 이름·경로를 주면 지금 사건 폴더 안에서 찾는다.
+//  경로대로 하나면 그 파일, 이름만이면 사건 폴더와 바로 아래 폴더에서 하나뿐일 때만(「_」 보관 폴더는 안 봄). 여럿이면 후보를 돌려주고 고치지 않는다.
+function nxFileByName_(caseFolderId, nameOrPath) {
+  const seg = String(nameOrPath || '').split(/[\/\\]/).map(function (s) { return s.trim(); }).filter(String);
+  if (!caseFolderId || !seg.length) return { hits: [] };
+  let root; try { root = DriveApp.getFolderById(caseFolderId); } catch (e) { return { hits: [], error: e.message }; }
+  const take = function (folder, name, where) { const out = [], it = folder.getFilesByName(name); while (it.hasNext()) { const f = it.next(); if (!f.isTrashed()) out.push({ id: f.getId(), path: where + name }); } return out; };
+  const name = seg[seg.length - 1];
+  let dir = root, ok = true;
+  seg.slice(0, -1).forEach(function (s) { if (!ok) return; const it = dir.getFoldersByName(s); if (it.hasNext()) dir = it.next(); else ok = false; });
+  if (ok && seg.length > 1) return { hits: take(dir, name, seg.slice(0, -1).join('/') + '/') };
+  if (seg.length > 1) return { hits: [] };
+  let hits = take(root, name, '');
+  const subs = root.getFolders();
+  while (subs.hasNext()) { const s = subs.next(); if (/^_/.test(s.getName())) continue; hits = hits.concat(take(s, name, s.getName() + '/')); }
+  return { hits: hits };
+}
 function toolEditDriveFile_(input, opts) {
-  input = input || {}; opts = opts || {};
-  const fileId = String(input.fileId || '').trim(), oldT = String(input.old_text == null ? '' : input.old_text), newT = String(input.new_text == null ? '' : input.new_text);
+  input = editInputFix_(input || {}); opts = opts || {};
+  let fileId = String(input.fileId || '').trim();
+  if (fileId && /[.\/\\\s가-힣]/.test(fileId)) {
+    const f = nxFileByName_(opts.caseFolderId, fileId);
+    if (f.hits.length === 1) fileId = f.hits[0].id;
+    else return { error: 'fileId 자리에 이름 「' + fileId + '」이 왔다 — ' + (f.hits.length ? '같은 이름이 ' + f.hits.length + '개라 고치지 않았다. 파일 번호로 골라라.' : '이 사건 폴더에서 그 파일을 찾지 못했다. list_drive_folder나 case_files로 파일 번호(fileId)를 확인하라.'), 후보: f.hits };
+  }
+  const oldT = String(input.old_text == null ? '' : input.old_text), newT = String(input.new_text == null ? '' : input.new_text);
   if (!fileId) return { error: 'fileId가 없습니다.' };
-  if (!oldT) return { error: 'old_text(바꿀 원래 글)가 비었습니다 — 파일 안에 있는 글을 그대로 주세요.' };
+  if (!oldT) return { error: 'old_text(바꿀 원래 글)가 비었습니다 — 파일 안에 있는 글을 그대로 주세요. 이름표는 fileId(파일 번호)·old_text(원래 글)·new_text(새 글)입니다.' };
+  if (input.new_text == null) return { error: 'new_text(새 글)가 없습니다 — 고치지 않았습니다. 그 글을 지우려는 것이면 new_text에 빈 글("")을 주세요.' };
   if (oldT === newT) return { error: 'old_text와 new_text가 같습니다 — 바뀌는 것이 없습니다.' };
   let file;
   try { file = DriveApp.getFileById(fileId); } catch (e) { return { error: '파일을 찾을 수 없습니다: ' + e.message }; }
@@ -4259,7 +4302,32 @@ const REAL_ESTATE_ENDPOINTS = {
   factory_warehouse: 'https://apis.data.go.kr/1613000/RTMSDataSvcInduTrade/getRTMSDataSvcInduTrade'
 };
 
+// [2026-12-29] 요청 R2612251842 — 행정구역이 바뀐 곳(2026-07-01 인천 중·동·서구 → 제물포·영종·서해·검단구, 전남·광주, 안양).
+//   새 코드 숫자를 지어 적지 않는다: 개편 전 인천 코드가 아닌 28*** 이 오면 개편 전 세 구 코드로도 찾아본다.
+const RE_ICN_OLD_ = ['28110', '28140', '28177', '28185', '28200', '28237', '28245', '28260', '28710', '28720'];
+function reOldLawd_(lawd) {
+  lawd = String(lawd || '');
+  return (/^28\d{3}$/.test(lawd) && RE_ICN_OLD_.indexOf(lawd) < 0) ? ['28110', '28140', '28260'] : [];
+}
+function reEmptyNote_(lawd, ym) {
+  let s = '이 지역·이 달의 신고된 거래가 0건입니다(조회는 정상 — 오류 아님). 다른 달이나 다른 유형도 보세요.';
+  if (String(ym) >= '202607' && /^(28110|28140|28260|29|46|4117)/.test(String(lawd))) s += ' 이 지역은 2026-07-01 행정구역이 바뀌었습니다 — 주소검색으로 지금 주소의 새 코드(앞 5자리)를 받아 다시 찾으세요.';
+  return s;
+}
 function toolLookupRealEstatePrice(propertyType, lawdCode, dealYearMonth) {
+  const r = rePriceOnce_(propertyType, lawdCode, dealYearMonth);
+  if (r.error || !Array.isArray(r.items) || r.items.length) return r;
+  const old = reOldLawd_(lawdCode), got = [];
+  let bad = '';
+  old.forEach(function (c) {
+    const o = rePriceOnce_(propertyType, c, dealYearMonth);
+    if (Array.isArray(o.items)) o.items.forEach(function (x) { x.lookupLawdCode = c; got.push(x); }); else bad = o.error || '읽지 못함';
+  });
+  if (got.length) { r.items = got; r.note = '지금 코드로는 0건이라 행정구역 개편 전 코드(' + old.join('·') + ')로 찾은 것입니다. 여러 구가 섞여 있으니 동 이름(umdNm)이 맞는 것만 쓰세요.'; }
+  else r.note = reEmptyNote_(lawdCode, dealYearMonth) + (old.length ? ' 개편 전 코드로도 ' + (bad ? '다 읽지 못했습니다(' + bad + ').' : '0건입니다.') : '');
+  return r;
+}
+function rePriceOnce_(propertyType, lawdCode, dealYearMonth) {
   const endpoint = REAL_ESTATE_ENDPOINTS[propertyType];
   if (!endpoint) {
     return { error: '아직 지원하지 않는 부동산 유형입니다: ' + propertyType + ' (지원: ' + Object.keys(REAL_ESTATE_ENDPOINTS).join(', ') + ')' };
@@ -6743,7 +6811,7 @@ function handleLookupRealPrice(body) {
       dealAmount: (Number(amountRaw) || 0) * 10000
     };
   });
-  return { items: list };
+  return { items: list, note: result.note || '' };
 }
 
 // 개별공시지가·공동주택가격·개별주택가격 자동조회(브이월드/공간정보 오픈플랫폼, vworld.kr — data.go.kr과는
@@ -6783,6 +6851,40 @@ function assemblePnu_(admCd, mtYn, lnbrMnnm, lnbrSlno) {
   const mnnm = ('0000' + lnbrMnnm).slice(-4);
   const slno = ('0000' + (lnbrSlno || '0')).slice(-4);
   return admCd + san + mnnm + slno;
+}
+// [2026-12-29 S-0270] 넥스 lookup_official_price — 취득일·양도일을 주면 그날 공시돼 있던 가격 둘을 찾아 환산취득가액 계산 도구(calculate_transfer_tax)의 칸 이름으로 돌려준다.
+//  계산식은 그대로(여기서는 조회만). 하나를 못 찾아도 찾은 하나는 싣는다. 화면 입구(handleLookupOfficialPrice)의 답 모양은 그대로다.
+function officialPriceForNex_(input) {
+  input = input || {};
+  const pnu = assemblePnu_(input.admCd, input.mtYn, input.lnbrMnnm, input.lnbrSlno);
+  if (!pnu) return { error: 'admCd·mtYn·lnbrMnnm이 필요합니다(search_address 결과를 그대로 넘기세요).' };
+  const kind = input.priceKind, ask = function (y) {
+    return handleLookupOfficialPrice({ pnu: pnu, priceKind: kind, dong: input.dong || '', ho: input.ho || '', stdrYear: y || '', floor: input.floor || '', buildingName: input.buildingName || '' });
+  };
+  const house = kind === 'apartment' || kind === 'house', T = 'calculate_transfer_tax';
+  const how = '취득가액을 확인할 수 없어 환산취득가액으로 계산할 때만: 취득 당시 기준시가는 acquisitionStandardPriceForConversion, 양도 당시 기준시가는 transferStandardPriceForConversion 칸에 넣는다. 실제 취득가액이 있으면 쓰지 않는다.';
+  if (!input.acquisitionDate && !input.transferDate) {
+    const one = ask(input.stdrYear);
+    if (one && one.price && house) one.next = { tool: T, how: how + ' 취득일·양도일(acquisitionDate·transferDate)을 이 도구에 주면 두 칸 값을 한 번에 찾는다.' };
+    return one;
+  }
+  if (!house) return { error: '취득일·양도일로 두 가격을 함께 찾는 것은 공동주택(apartment)·개별주택(house)만 됩니다. 토지는 해마다 stdrYear로 찾아 면적을 곱하고, 오피스텔은 stdrYear로 찾으세요.' };
+  const out = { next: { tool: T, fields: {}, how: how }, missing: [] }, first = kind === 'house' ? 2005 : 2006;
+  [['acquisitionDate', '취득', 'acquisitionStandardPriceForConversion'], ['transferDate', '양도', 'transferStandardPriceForConversion']].forEach(function (x) {
+    const d = String(input[x[0]] || '');
+    if (!d) { out.missing.push(x[1] + '일(' + x[0] + ')을 주지 않아 찾지 않음'); return; }
+    const y = cpOfficialYear_(d, kind);
+    if (!y) { out.missing.push(x[1] + '일 「' + d + '」은 YYYY-MM-DD 모양이 아님'); return; }
+    if (y < first) { out.missing.push(x[1] + '일 ' + d + '은 최초 공시(' + first + '년) 전 — calculate_pre_notice_standard_price(kind house)로 환산해 ' + x[2] + ' 칸에 넣는다'); return; }
+    const r = ask(String(y));
+    if (!r || r.error || !r.price) { out.missing.push(x[1] + ' 당시(' + y + '년 공시): ' + (r && r.error || '값 없음')); return; }
+    if (String(r.stdrYear || y) !== String(y)) { out.missing.push(x[1] + ' 당시: ' + y + '년을 물었는데 ' + r.stdrYear + '년 값이 와서 넣지 않음'); return; }
+    out[x[0]] = { date: d, stdrYear: y, price: r.price };
+    out.next.fields[x[2]] = r.price;
+  });
+  out.note = '그날 공시돼 있던 해의 값(공시일을 매년 4.30.로 봄 — 날짜가 4월 말 앞뒤면 그해 실제 공시일을 확인).';
+  if (!Object.keys(out.next.fields).length) { delete out.next; out.error = out.missing.join(' / '); }
+  return out;
 }
 function handleLookupOfficialPrice(body) {
   // [2026.12.24] 오피스텔·상업용 건물은 국세청 고시 기준시가(드라이브 자료, OfficetelPrice.js) — 브이월드에 없음
@@ -7184,6 +7286,39 @@ function aiPlainMessages_(messages) {
   return (messages || []).filter(function (m) { return m && m.role && m.content != null; }).map(function (m) { return { role: m.role, content: (m.role === 'assistant' && m.gate && typeof m.gate.raw === 'string' && m.gate.raw.trim() && typeof m.content === 'string') ? m.gate.raw : m.content }; });
 }
 
+// [2026-12-29 S-0154] 웹 찾기·읽기(AI 서버가 돌리는 도구)를 넥스 도구와 한 차례에 같이 부르면, 그 결과는 「도구 결과만」 든 다음 말을 보내야 이어서 온다.
+//  우리가 도구 결과 뒤에 되새김 글을 덧붙이면 「결과 없는 웹 도구」 오류(400)로 대화가 멈췄다 → 그 자리의 덧붙인 글만 빼고, 끝내 결과가 안 온 옛 부름은 걷는다.
+//  webOn=false(이번에 웹 도구를 안 줌)면 기다리는 부름을 이어 돌릴 수 없으니 그것도 걷는다.
+function aiPairServerTools_(messages, webOn) {
+  const arr = function (m) { return m && Array.isArray(m.content) ? m.content : []; };
+  const out = (messages || []).slice();
+  for (let i = 0; i < out.length; i++) {
+    if (out[i].role !== 'assistant') continue;
+    const has = function (list, id) { return list.some(function (b) { return b && b.tool_use_id === id && b.type !== 'tool_result'; }); };
+    const wait = arr(out[i]).filter(function (b) { return b && b.type === 'server_tool_use' && !has(arr(out[i]), b.id); });
+    if (!wait.length) continue;
+    const next = out[i + 1], isLast = i + 1 >= out.length, nextLast = i + 2 >= out.length;
+    const resumed = arr(next).some(function (b) { return b && b.type === 'tool_result'; });
+    const drop = {};
+    wait.forEach(function (b) {
+      const later = out.slice(i + 1).some(function (m) { return m.role === 'assistant' && has(arr(m), b.id); });
+      if (!later && !(webOn && (isLast || (resumed && nextLast)))) drop[b.id] = 1;
+    });
+    if (Object.keys(drop).length < wait.length && resumed) out[i + 1] = Object.assign({}, next, { content: next.content.filter(function (b) { return b && b.type === 'tool_result'; }) });
+    if (Object.keys(drop).length) {
+      const left = out[i].content.filter(function (b) { return !(b && b.type === 'server_tool_use' && drop[b.id]); });
+      out[i] = Object.assign({}, out[i], { content: left.length ? left : [{ type: 'text', text: '(웹 찾기를 마치지 못함)' }] });
+    }
+  }
+  return out;
+}
+// 마지막 차례가 웹 도구 결과를 기다리는 중인가 — 그러면 도구 결과 뒤에 아무 말도 붙이지 않는다
+function aiServerToolWaiting_(messages) {
+  const n = (messages || []).length, a = n && messages[n - 1].role === 'user' ? messages[n - 2] : null;
+  if (!a || a.role !== 'assistant' || !Array.isArray(a.content)) return false;
+  return a.content.some(function (b) { return b && b.type === 'server_tool_use' && !a.content.some(function (r) { return r && r.tool_use_id === b.id; }); });
+}
+
 function aiMaskMessages_(messages) {
   const maskBlock = function (b) {
     if (!b) return b;
@@ -7371,7 +7506,7 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
   // 내용을 캐시로 재사용하지 못함) — 도구를 여러 번 불러야 하는 무거운 질문일수록 이 낭비가
   // 라운드 수만큼 누적된다. 매 요청의 마지막 메시지 끝에 캐시 경계를 찍어두면, 다음 라운드가
   // 왔을 때(메시지가 몇 개 더 늘어난 상태) 그 경계까지는 그대로 캐시 재사용된다.
-  let messages = withMessagesCacheBreakpoint_(trimOldToolResults_(aiMaskMessages_(aiPlainMessages_(body.messages))));
+  let messages = withMessagesCacheBreakpoint_(aiPairServerTools_(trimOldToolResults_(aiMaskMessages_(aiPlainMessages_(body.messages))), !body.forceWrapUp));
   let result = null, status = null;
   let truncationRetries = 0; // content 파라미터가 토큰한도로 잘린 걸 감지했을 때 자동 재시도 횟수(최대 2회)
   const clientActions = []; // 문서수정/관계도수정/폴더이동 요청을 모아뒀다가 이번 라운드 응답에 함께 실어보낸다.
@@ -7400,12 +7535,13 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
   // [2026-12-23 A] 화면 상태 글 — 대화 맨 끝(사용자 차례 뒤)에 대화 중간 지시로. 캐시 경계는 그 앞 사용자 차례에 그대로 있다.
   if (dynInMsg_) {
     const lmD = messages.length ? messages[messages.length - 1] : null;
-    if (lmD && lmD.role === 'user') messages = messages.concat([{ role: 'system', content: '[지금 화면 상태 — 참고]\n' + cxMask_(systemPrompt.dynamic) }]);
+    if (lmD && lmD.role === 'user' && !aiServerToolWaiting_(messages)) messages = messages.concat([{ role: 'system', content: '[지금 화면 상태 — 참고]\n' + cxMask_(systemPrompt.dynamic) }]);
     else payload.system = payload.system.concat([{ type: 'text', text: cxMask_(systemPrompt.dynamic) }]);
   }
   const remoteBeta_ = betaFlags.length > 0 ? betaFlags.join(',') : '';
   if (body.__remotePrep) { payload.messages = messages; return { remotePayload: payload, remoteBeta: remoteBeta_ }; }
 
+  let pausedParts_ = []; // 멈췄다 이어 받은 앞부분 — 다 받으면 한 답으로 합친다
   for (let attempt = 0; attempt < 6; attempt++) {
     payload.messages = messages;
 
@@ -7423,7 +7559,15 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
 
     if (status !== 200) break;
     if (Date.now() - attemptLoopStartTime_ > ATTEMPT_LOOP_TIME_BUDGET_MS_) break;
-    if (result.stop_reason === 'pause_turn') continue;
+    if (result.stop_reason === 'pause_turn') {
+      // [2026-12-29 S-0154] 멈춘 답은 버리지 않고 대화에 붙여 보내야 AI 서버가 이어서 한다(예전엔 같은 요청을 처음부터 다시 보냄). Cloud Run 길은 앞 답을 돌려받지 못하므로 예전 그대로
+      if (!body.__remoteResult && attempt < 5 && Array.isArray(result.content) && result.content.length) {
+        pausedParts_ = pausedParts_.concat(result.content);
+        messages = messages.concat([{ role: 'assistant', content: result.content }]);
+        if (result.container && result.container.id) payload.container = result.container.id;
+      }
+      continue;
+    }
 
     // content 파라미터가 토큰한도에 걸려 잘린 것으로 보이면(위 isLikelyTruncatedContentToolCall_
     // 참고), 이번 응답은 버리고 max_tokens를 2배로 늘려 같은 요청을 다시 시도한다. 최대 2회까지만
@@ -7437,6 +7581,7 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
 
     break;
   }
+  if (status === 200 && pausedParts_.length && result && Array.isArray(result.content) && pausedParts_.slice(-result.content.length)[0] !== result.content[0]) result.content = pausedParts_.concat(result.content);
 
   if (status !== 200) {
     const errMsg = (result && result.error && result.error.message) ? result.error.message : ('Claude API 오류 (status ' + status + ')');
@@ -7656,15 +7801,14 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
 
       // [2026-12-23 넥스 앱 Claude 수준 D] 글자로 파일 찾기·파일 한 부분 고치기 — 사건 대화면 찾기는 그 사건 폴더 안만
       if (block.name === 'search_drive_text') {
-        let cf = '';
-        if (nxCaseId_) { try { const cr = job_findCase_(nxCaseId_); cf = cr ? String(cr.폴더ID || '').trim() : ''; } catch (e) { cf = ''; } }
+        const cf = nxCaseFolderOf_(nxCaseId_);
         const ri = block.input || {};
         const resultObj = toolSearchDriveText_(ri.query, { limit: ri.limit, caseFolderId: ri.wholeDrive === true ? '' : cf });
         return { type: 'tool_result', tool_use_id: block.id, is_error: !!resultObj.error, content: JSON.stringify(resultObj) };
       }
       if (block.name === 'edit_drive_file') {
         const docAutoE = nxDocAutoSave_(body);
-        const resultObj = toolEditDriveFile_(block.input, { openFileId: docAutoE ? '' : ((body.context && body.context.openFile && body.context.openFile.id) || '') });
+        const resultObj = toolEditDriveFile_(block.input, { caseFolderId: nxCaseFolderOf_(nxCaseId_), openFileId: docAutoE ? '' : ((body.context && body.context.openFile && body.context.openFile.id) || '') });
         // 사건 대화에서 고친 글의 세액 숫자도 보고서 저장 때와 같이 계산 저장본과 대조(GAS, 0원) — 암산 숫자를 고쳐 넣는 길을 막음
         if (nxCaseId_ && resultObj && resultObj.updated && typeof citeTaxFigures_ === 'function') {
           try { const ccE = job_findCase_(nxCaseId_); if (ccE) { const tfE = citeTaxFigures_(ccE, String((block.input && block.input.new_text) || '')); const nt = citeTaxNote_(tfE); if (nt) resultObj.note += nt; } } catch (eT) { }
@@ -7800,11 +7944,7 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
       }
 
       if (block.name === 'lookup_official_price') {
-        const input = block.input || {};
-        const pnu = assemblePnu_(input.admCd, input.mtYn, input.lnbrMnnm, input.lnbrSlno);
-        const resultObj = pnu
-          ? handleLookupOfficialPrice({ pnu: pnu, priceKind: input.priceKind, dong: input.dong || '', ho: input.ho || '', stdrYear: input.stdrYear || '', floor: input.floor || '', buildingName: input.buildingName || '' })
-          : { error: 'admCd·mtYn·lnbrMnnm이 필요합니다(search_address 결과를 그대로 넘기세요).' };
+        const resultObj = officialPriceForNex_(block.input);
         return { type: 'tool_result', tool_use_id: block.id, content: JSON.stringify(resultObj) };
       }
 
@@ -8625,6 +8765,7 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
           } catch (e) { citeRes = { error: String(e && e.message || e) }; }
         }
         // [2026.12.25 — 세무사님 확정 ㉢] 전문을 읽은 적 없는 예규·판례 번호는 근거로 못 쓴다 — 한 번 돌려보내고, 그래도 남으면 그 번호를 빼고 저장한 뒤 알린다(NtsSets.js ntxToolGate_)
+        if (block.name === 'edit_drive_file') editInputFix_(block.input); // 이름표를 먼저 맞춰야 아래 문이 새 글을 본다
         const rg = nxCaseId_ && typeof ntxToolGate_ === 'function' ? ntxToolGate_(block, nxCaseId_, messages) : null;
         if (rg && rg.back) return rg.back;
         const r = runToolBlock_(block);
@@ -10104,7 +10245,7 @@ function handleGetNightlyStatus(body) {
         ok: !r.candidateCount && !r.guideWorkCount,
         failLabel: '개선 후보 ' + r.candidateCount + '건' + (r.guideWorkCount ? ' · 지침 정비 ' + r.guideWorkCount : ''),
         date: String(r.generatedAt || '').slice(0, 10),
-        message: r.candidateCount ? (r.headline || []).slice(0, 4).join('\n') + '\n→ 웹 Claude Code 주간 루틴이 고쳐 깃허브에 올림(매주 월요일 아침 자동) — 설정 › 운영·반영 탭 「운영 버전·오류 기록」 카드의 「수정안」 단추에서 승인·반영' : '최근 7일 개선할 거리 없음'
+        message: r.candidateCount ? (r.headline || []).slice(0, 4).join('\n') + '\n→ 웹 Claude Code가 정하신 일괄처리 주기에 고쳐 깃허브에 올림 — 설정 › 운영·반영 탭 「운영 버전·오류 기록」 카드의 「수정안」 단추에서 승인·반영' : '최근 7일 개선할 거리 없음'
       });
     }
   } catch (e) { /* 보고서가 아직 없으면 생략 */ }
@@ -18799,6 +18940,7 @@ function cpPrereadTick() { // 시간 트리거가 부르는 이름(끝에 _ 없�
   tpMark('뒤 일 줄');
   try { if (typeof tg_remindTick_ === 'function') tg_remindTick_(); } catch (e) { try { console.log('[텔레그램 다시 알림] 오류: ' + (e && e.message || e)); } catch (e2) {} } // [2026-11-29] 급한 알림 단추를 30분 안 누르시면 봇으로 한 번 더 — 기다리는 것이 없으면 속성 한 번 읽고 끝
   tpMark('텔레그램 다시 알림');
+  try { if (typeof si_fireTick_ === 'function') si_fireTick_(); } catch (e) { try { console.log('[일괄처리 시각] 오류: ' + (e && e.message || e)); } catch (e2) {} }
   try { if (typeof eumTick_ === 'function') eumTick_(); } catch (e) { try { console.log('[이음챗 틱] 오류: ' + (e && e.message || e)); } catch (e2) {} } // [2026-11-30] 이음챗 — 고객 파일 묶음 알림·받은 파일 확인 글(10분 조용하면)·고객 알림 문자(3분 묶음). 방이 없으면 시트 한 번 읽고 끝
   tpMark('이음챗');
   try { if (typeof receiptSms_trackTick_ === 'function') receiptSms_trackTick_(20000); } catch (e) { try { console.log('[영수증 문자 도착 확인] 오류: ' + (e && e.message || e)); } catch (e2) {} } // [2026-11-26] 영수증 사진 문자 도착 결과 묻기 — 「확인 중」이 없으면 속성 한 번 읽고 끝
@@ -21735,24 +21877,48 @@ function tplFolders_() {
   try { if (rep) { var it = rep.getFoldersByName('문단'); para = it.hasNext() ? it.next() : rep.createFolder('문단'); } } catch (e) {}
   return { 보고서: rep, 의뢰서: cas, 문단: para };
 }
-function tplReadFolder_(folder) {
+// [2026.12.25 개선#S-0230] 템플릿 300여 장을 밤마다 모두 내려받느라 이 묶음만 297초(전체 318초)가 걸려 보고서가 4분 예산을 넘겼다.
+//  읽은 원문을 보고서 옆 파일에 기억해 두고, 읽은 뒤로 안 바뀐 파일은 다시 내려받지 않는다.
+//  (보고서 속 「현재원문」은 고객 낱말이 가려진 글이라 견주는 데 쓰면 제목이 달라 보여 따로 둔다 — 템플릿 글만 있고 고객 자료는 없다)
+function tplMemoFile_() {
+  var folder = improve_reportFile_().getParents().next(), it = folder.getFilesByName('_템플릿원문기억.json');
+  return it.hasNext() ? it.next() : folder.createFile('_템플릿원문기억.json', '{}', MimeType.PLAIN_TEXT);
+}
+// 폴더 하나 읽기 — 시간(until)이 차면 남은 파일은 out.덜읽음으로 세고 넘어간다(다음 밤에 이어 읽음)
+function tplReadFolder_(folder, memo, until) {
   var out = [];
   if (!folder) return out;
   var it = folder.getFiles();
-  while (it.hasNext()) { var f = it.next(); if (TEXT_TEMPLATE_EXT_REGEX_.test(f.getName())) { try { out.push({ name: f.getName(), file: f, text: f.getBlob().getDataAsString('UTF-8') }); } catch (e) {} } }
+  while (it.hasNext()) {
+    var f = it.next(), name = f.getName();
+    if (!TEXT_TEMPLATE_EXT_REGEX_.test(name)) continue;
+    try {
+      var id = f.getId(), upd = f.getLastUpdated(), old = memo[id];
+      if (old && old.name === name && old.수정 === upd.getTime() && old.읽은때 > old.수정) { out.push(old); continue; }
+      if (Date.now() > until) { if (old) out.push(old); out.덜읽음 = (out.덜읽음 || 0) + 1; continue; }
+      var at = Date.now(), text = f.getBlob().getDataAsString('UTF-8');
+      out.push({ id: id, name: name, md5: tplMd5_(text), chars: text.length, text: text.slice(0, 6000), 판: Utilities.formatDate(upd, 'Asia/Seoul', 'yyyy-MM-dd HH:mm'), 수정: upd.getTime(), 읽은때: at });
+    } catch (e) {}
+  }
   return out;
 }
 function tplNormHead_(h) { return String(h || '').replace(/^#+\s*/, '').replace(/[✅⚠️ℹ️📌🔎①-⑳\d.()\[\]\s·:—–-]+/gu, ' ').replace(/\s+/g, ' ').trim(); }
 function tplBuildUsageStats_() {
-  var F = tplFolders_(), templates = {}, sizeCap = 6000, folderIds = [];
+  var F = tplFolders_(), templates = {}, folderIds = [], late = 0, until = Date.now() + 100000, memo = {}, next = {};
+  try { memo = JSON.parse(tplMemoFile_().getBlob().getDataAsString('UTF-8') || '{}') || {}; } catch (e) { memo = {}; }
   ['보고서', '의뢰서', '문단'].forEach(function (k) {
     if (F[k]) folderIds.push(F[k].getId());
-    templates[k] = tplReadFolder_(F[k]).map(function (t) {
-      var ver = ''; try { ver = Utilities.formatDate(t.file.getLastUpdated(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm'); } catch (e) {}
-      return { name: t.name, md5: tplMd5_(t.text), chars: t.text.length, text: t.text.slice(0, sizeCap), 판: ver };
-    });
+    var got = tplReadFolder_(F[k], memo, until);
+    late += got.덜읽음 || 0;
+    templates[k] = got.map(function (t) { next[t.id] = t; return { name: t.name, md5: t.md5, chars: t.chars, text: t.text, 판: t.판 }; });
   });
-  // 사건 당사자 이름(통계 제목에서 빼려고) — 작업관리 고객명·납세자
+  try { tplMemoFile_().setContent(JSON.stringify(next)); } catch (e) {}
+  if (late) { // 아직 다 못 읽음(처음 며칠) — 반쪽 통계를 내지 않고 지난 통계를 그대로 싣는다
+    var was = (getImprovementReport_().report || {}).templates;
+    if (was && was.현재원문) { was.덜읽음 = late; return was; }
+    return { skipped: true, 덜읽음: late };
+  }
+  until = Date.now() + 60000; // 사본 읽기 몫  // 사건 당사자 이름(통계 제목에서 빼려고) — 작업관리 고객명·납세자
   var names = [];
   try {
     var sh = work_getSheet_(), vals = sh.getDataRange().getValues(), col = work_colMap_(vals[0]);
@@ -21767,7 +21933,7 @@ function tplBuildUsageStats_() {
       fields: 'files(id,name,parents,modifiedTime)', pageSize: 80, orderBy: 'modifiedTime desc' });
     (res.files || []).forEach(function (f) {
       if ((f.parents || []).some(function (p) { return folderIds.indexOf(p) !== -1; })) return;
-      if (copies.length >= 60) return;
+      if (copies.length >= 60 || Date.now() > until) return;
       try {
         var ctext = DriveApp.getFileById(f.id).getBlob().getDataAsString('UTF-8');
         copies.push({ name: f.name, text: ctext, stamp: typeof knhTplParseStamp_ === 'function' ? knhTplParseStamp_(ctext) : null }); // [2026.10.21] 바탕 템플릿 판 줄
@@ -24959,6 +25125,11 @@ function cpSecuredFlush_(caseId) {
   });
   return saved;
 }
+function cpOfficialYear_(date, kind) {
+  const d = String(date || ''); if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return 0;
+  const y = Number(d.slice(0, 4)), md = d.slice(5);
+  return kind === 'land' ? (md >= '05-31' ? y : y - 1) : (md >= '04-30' ? y : y - 1);
+}
 // 소재지 글 → 주소검색으로 지번 고유번호(PNU)·동·호
 function cpGeo_(loc) {
   const key = 'cpgeo_' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, String(loc || ''), Utilities.Charset.UTF_8)).slice(0, 16);
@@ -25067,7 +25238,9 @@ function cpRealCases_(loc, area, base, before, after) {
   const cases = [], errs = [];
   for (let m = new Date(lo.getFullYear(), lo.getMonth(), 1); m <= hi && m <= now; m = new Date(m.getFullYear(), m.getMonth() + 1, 1)) {
     const ym = m.getFullYear() + ('0' + (m.getMonth() + 1)).slice(-2);
-    const rows = cpRealMonth_(type, lawd, ym, umd, jibun);
+    let rows = cpRealMonth_(type, lawd, ym, umd, jibun);
+    // [2026-12-29 R2612251842] 행정구역이 바뀐 곳은 그달 거래가 개편 전 코드에 들어 있다
+    if (Array.isArray(rows) && !rows.length) reOldLawd_(lawd).forEach(function (c) { if (rows.length) return; const o = cpRealMonth_(type, c, ym, umd, jibun); if (Array.isArray(o)) rows = o; });
     if (!Array.isArray(rows)) { errs.push(ym + ' ' + rows.error); continue; }
     rows.forEach(function (r) {
       const d = new Date(r.d);

@@ -2512,7 +2512,11 @@ document.getElementById('btnDocPlus').addEventListener('click', (e) => {
   // [2026-12-01] 창 높이가 낮으면 아래 항목(위임해지·수임계약서·번역서·요약보고서)이 화면 밖으로 잘려 누를 수 없었다 — 창 안에서 넘기기
   if (pop.classList.contains('show')) {
     pop.style.maxHeight = ''; pop.style.overflowY = '';
-    const room = window.innerHeight - pop.getBoundingClientRect().top - 8;
+    // [2026.12.29 S-0248] 휴대폰은 아래 탭 줄이 끝 두 항목을 덮었다 — 탭 줄 위까지만, 글자 크기 배율도 나눠 셈
+    const pbar = document.getElementById('nxPhoneBar'), pbr = pbar ? pbar.getBoundingClientRect() : null;
+    const bottom = (pbr && pbr.height > 0) ? pbr.top : window.innerHeight;
+    const zoom = parseFloat(getComputedStyle(document.body).zoom) || 1;
+    const room = (bottom - pop.getBoundingClientRect().top) / zoom - 8;
     if (pop.scrollHeight > room) { pop.style.maxHeight = Math.max(160, room) + 'px'; pop.style.overflowY = 'auto'; }
   }
 });

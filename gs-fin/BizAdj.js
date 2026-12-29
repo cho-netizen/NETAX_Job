@@ -7,7 +7,7 @@
 //   ③ 업무용승용차(법인) — [별지 제29호서식](개정 2026.3.20.) 칸 ⑨·⑫·㉔·㉙~㊲·㊷~㊻ · 법인세법 §27의2 · 시행령 §50의2 · 시행규칙 §27의2
 //  넣지 않은 것: 일반 감가상각 상각범위액(내용연수 별표·상각률표 필요)·업무용승용차 처분손실(29호 4·5)·개인 기부금(소득세법 §34)·개인 업무용승용차(§33의2) — 알림으로 말함.
 //  쓰는 곳: 금융 서버 fin_biz_adj(넥스 biz_adj_calc) · 화면 「세액계산 › 세무조정 한도」 — 한 벌. 결과의 「법인세에」 칸은 BizCorp 입력(익금산입·기부금한도초과·기부금이월손금산입)으로 바로 넘김.
-var BIZADJ_VERSION_ = '2026-12-04a';
+var BIZADJ_VERSION_ = '2026-12-29a';
 
 function baNum_(v) { if (v == null || v === '') return 0; var n = Number(String(v).replace(/[,\s원%]/g, '')); return isFinite(n) ? n : 0; }
 function baFl_(n) { return n < 0 ? -Math.floor(-n) : Math.floor(n); }
@@ -112,13 +112,20 @@ function baDon_(i, out) {
 
 // ── ③ 업무용승용차(법인) — 29호
 // i: { 부동산임대주업:bool(시행령 §42② 요건 → 1,500만→500만·800만→400만, §50의2⑮), 사업연도월수(비우면 12),
-//      차량:[{ 번호, 차종, 임차:bool, 전용번호판대상:bool, 전용번호판부착:bool, 보험:'전부'|'일부'|'없음'(업무전용자동차보험·임대차 특약),
+//      차량:[{ 번호, 차종, 임차:bool, 취득일:'YYYY-MM-DD'(취득·임차 개시일), 전기수소:bool(전기·수소전기자동차), 전용번호판대상:bool, 전용번호판부착:bool, 보험:'전부'|'일부'|'없음'(업무전용자동차보험·임대차 특약),
 //              의무일수, 가입일수, 운행기록:bool, 총주행, 업무주행, 보유월수(비우면 사업연도월수), 취득가액,
 //              감가상각비(⑯ — 비우면 취득가액 정액법 5년으로 셈), 임차료(⑰), 감가상각비상당액(⑱), 유류비, 보험료, 수선비, 자동차세, 기타, 전기이월(㊷) }] }
+// [2026.12.29 2027 개정 S-0233] 감가상각비 한도(법인세법 §27의2③④⑤, 법률 제22148호 2026.12.22. 공포·2027.1.1. 시행) — 2027.1.1. 이후 취득·임차한 차량은
+//   전기·수소전기자동차(환경친화적자동차법 §2 3호·6호) 1,000만원, 그 밖 700만원. 그 전에 취득·임차한 차량은 종전 800만원(부칙 제7조). 부동산임대업 등 특정법인은 모두 400만원(§27의2⑤).
+function baCarCap_(v, smallBase) {
+  if (smallBase) return 4000000;
+  var d = String(v.취득일 || '').slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= '2027-01-01' ? (v.전기수소 ? 10000000 : 7000000) : 8000000;
+}
 function baCar_(i, out) {
   var n = baNum_, notes = out.notes, warn = out.warn, list = [], tot = {};
   var fy = n(i.사업연도월수) > 0 ? Math.min(12, Math.floor(n(i.사업연도월수))) : 12;
-  var smallBase = !!i.부동산임대주업, CAP15 = smallBase ? 5000000 : 15000000, CAP8 = smallBase ? 4000000 : 8000000;
+  var smallBase = !!i.부동산임대주업, CAP15 = smallBase ? 5000000 : 15000000, noDate = [];
   (i.차량 || []).forEach(function (v, idx) {
     var nm = String(v.번호 || ('차량 ' + (idx + 1))), lease = !!v.임차;
     var mo = n(v.보유월수) > 0 ? Math.min(fy, Math.floor(n(v.보유월수))) : fy;
@@ -128,7 +135,8 @@ function baCar_(i, out) {
     if (lease && !(n(v.감가상각비상당액) > 0) && rent > 0) warn.push(nm + ': 임차 승용차의 감가상각비 상당액(⑱)이 비었습니다 — 시설대여(리스)는 임차료에서 보험료·자동차세·수선유지비를 뺀 금액, 그 밖 렌터카는 임차료의 70%(시행규칙 §27의2⑥).');
     var other = ['유류비', '보험료', '수선비', '자동차세', '기타'].reduce(function (s, k) { return s + Math.max(0, n(v[k])); }, 0);
     var t24 = dep + rent + other;
-    var cap15 = Math.floor(CAP15 * mo / 12), cap8 = Math.floor(CAP8 * mo / 12);
+    var cap15 = Math.floor(CAP15 * mo / 12), CAP8 = baCarCap_(v, smallBase), cap8 = Math.floor(CAP8 * mo / 12);
+    if (!smallBase && !/^\d{4}-\d{2}-\d{2}/.test(String(v.취득일 || ''))) noDate.push(nm);
     var ratio, why;
     if (v.운행기록) { var tk = Math.max(0, n(v.총주행)), bk = Math.min(tk, Math.max(0, n(v.업무주행))); ratio = tk > 0 ? bk / tk : 0; why = '운행기록 ' + bk.toLocaleString() + '㎞ ÷ ' + tk.toLocaleString() + '㎞(시행령 §50의2⑤)'; }
     else { ratio = t24 <= cap15 ? 1 : cap15 / t24; why = '운행기록 없음 — 관련비용이 ' + cap15.toLocaleString() + '원 ' + (t24 <= cap15 ? '이하라 100%' : '을 넘어 ' + cap15.toLocaleString() + '원 ÷ 관련비용') + '(시행령 §50의2⑦' + (smallBase ? '·⑮ 500만원' : '') + ')'; }
@@ -149,8 +157,9 @@ function baCar_(i, out) {
     list.push(row);
     ['㉔합계', '㉛업무사용금액', '㉞업무외사용금액', '㉟감가상각비한도초과', '㊱손금불산입', '㊲손금산입', '㊺손금추인', '㊻차기이월'].forEach(function (k) { tot[k] = (tot[k] || 0) + row[k]; });
   });
+  if (noDate.length) notes.push('취득일(임차 개시일)이 없어 감가상각비 한도를 연 800만원(2026.12.31.까지 취득·임차한 차량)으로 셈했습니다: ' + noDate.join(', ') + ' — 2027.1.1. 이후 취득·임차분은 전기·수소차 1,000만원, 그 밖 700만원(법인세법 §27의2③2호, 법률 제22148호 부칙 제7조).');
   if (!list.length) notes.push('업무용승용차가 없습니다.');
-  notes.push('승용차 처분손실(29호 4·5 — 처분손실 800만원 넘는 금액 이월, §27의2④)은 이 계산기에 넣지 않았습니다.');
+  notes.push('승용차 처분손실(29호 4·5 — 처분손실이 위 감가상각비 한도 금액(차량마다 800만원, 2027.1.1. 이후 취득분 1,000만원·700만원)을 넘는 금액 이월, §27의2④)은 이 계산기에 넣지 않았습니다.');
   return { 차량: list, 합계: tot, 요약: { 손금불산입: tot['㊱손금불산입'] || 0, 전기이월손금추인: tot['㊺손금추인'] || 0, 차기이월: tot['㊻차기이월'] || 0 } };
 }
 

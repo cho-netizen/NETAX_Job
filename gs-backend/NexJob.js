@@ -138,7 +138,7 @@ function nxJob_run_(id, who, budgetMs) {
   let did = 0;
   try {
     while (job.status === 'run') {
-      if (cache.get('nxjob_stop_' + id)) { job.status = 'stopped'; job.error = '세무사님이 멈추셨습니다'; break; }
+      const stopBy = cache.get('nxjob_stop_' + id); if (stopBy) { job.status = 'stopped'; job.error = nxJob_stopWhy_(stopBy); break; }
       if (did > 0 && Date.now() - t0 > budgetMs) break; // 이 묶음은 여기까지 — 다음 묶음(화면 또는 1분 틱)이 이어 간다
       const body = nxJob_body_(job);
       let res;
@@ -370,14 +370,19 @@ function nxJob_poll_(id) {
   const job = nxJob_load_(id);
   return job ? nxJob_snap_(job, wh ? { wh: wh } : null) : { missing: true, id: id, status: '' };
 }
-function nxJob_stop_(id) {
+// [2026-12-29] 멈춘 까닭을 사실대로 — 누가 멈췄는지 모르면 「세무사님이」라고 쓰지 않는다
+function nxJob_stopWhy_(by) {
+  return { button: '화면의 멈춤 단추로 멈췄습니다', voice: '말씀으로 멈췄습니다', order: '업무지시를 거두어 멈췄습니다' }[String(by || '')] || '도중에 멈췄습니다';
+}
+function nxJob_stop_(id, by) {
+  by = /^(button|voice|order)$/.test(String(by || '')) ? String(by) : '1';
   id = nxJob_cleanId_(id);
-  try { CacheService.getScriptCache().put('nxjob_stop_' + id, '1', 21600); } catch (e) {}
+  try { CacheService.getScriptCache().put('nxjob_stop_' + id, by, 21600); } catch (e) {}
   let stoppedNow = null;
   const r = withLock_(10000, function () {
     const job = nxJob_load_(id);
     if (!job) return { missing: true };
-    if (job.status === 'run' && !(job.lease && job.lease.until > Date.now())) { job.status = 'stopped'; job.error = '세무사님이 멈추셨습니다'; job.endedMs = Date.now(); nxJob_save_(job); stoppedNow = job; }
+    if (job.status === 'run' && !(job.lease && job.lease.until > Date.now())) { job.status = 'stopped'; job.error = nxJob_stopWhy_(by); job.endedMs = Date.now(); nxJob_save_(job); stoppedNow = job; }
     return nxJob_snap_(job);
   });
   if (stoppedNow) { nxJob_logPaid_(stoppedNow); try { nxJob_save_(stoppedNow); } catch (e) {} } // 도는 실행이 있으면 그 실행이 다음 단계 앞에서 멈추고 적는다
