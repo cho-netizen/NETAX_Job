@@ -7,7 +7,7 @@
 - 동작: 읽기(windows·read·children·uia) · 켜기(start) · 누르기·넣기(open·tap·fill·type·pick·key·close·esc·wheel).
 - 문 셋(서버 `ydk_put_`와 PC 손 둘 다): ① 원격·이택스·결제·로그아웃·비밀번호·인증서는 늘 거절(tap은 누르는 자리 둘레 글자까지 봄) ② 마감·전자신고 파일·지우기·초기화·백업/복원·업데이트는 세무사님 [실행] 표(`ydk_approve_`, 10분·한 번) 뒤에만 — 넥스는 job_propose_action `yangdo_press` 카드로 ③ 비밀번호·인증서 칸엔 넣지 않음(파일 비밀번호는 세무사님).
 - 넥스 도구 `plan`(job `ydk_plan_`) — 사건 장부 → 양도코리아 칸 짝 표. 주민등록번호는 서류로 확정된 값만.
-- 넥스 도구 `find` — 화면 사전 `app/ydk-screens.json`(손으로 한 번에 훑은 창·탭·칸 이름·단추 자리·등급, 고객 자료 없음).
+- 넥스 도구 `find` — 화면 사전 `app/ydk-screens.json`(**아직 만들어 올린 적 없음, 2026-12-29 확인** — 없으면 windows·read로 직접 읽으라고 답한다. 만들 때 담을 것: 손으로 한 번에 훑은 창·탭·칸 이름·단추 자리·등급, 고객 자료 없음).
 - 넥스 도구 `htx_upload` — 양도코리아 전자신고 파일(C:\ERSDATA)·사건 폴더 첨부서류를 홈택스 파일 칸에(세무관청 서버 `upload` → NX 커넥터 1.12.0, 제출은 `hometax_press` 카드).
 
 ## 길

@@ -435,7 +435,9 @@ function si_summarize_(rows, today, url, newIds) {
   var top = open.filter(function (o) { return o.who === 'Claude'; }).slice(0, 3).map(function (o) { return { id: o.id, pri: +o.pri, status: o.status, src: o.src, text: String(o.text).slice(0, 120), days: si_days_(o.first, today) }; });
   var rt = null; try { var rlg = typeof commRoutineLog_ === 'function' ? commRoutineLog_() : null, rl = rlg && rlg.last; if (rlg && rlg.off) rt = { off: rlg.off }; else if (rl && rl.date) rt = { date: String(rl.date).slice(0, 10), weeks: Math.floor(si_days_(rl.date, today) / 7) }; } catch (e) {}
   // [2026-12-22 고리 고침] 고리 한 바퀴 점검(SelfInnov.js sv_loop_)용 — 반영 뒤 21일 넘게 「반영됨」에 머문 줄·마지막 효과 확인 날
-  var stuckShip = rows.filter(function (o) { return o.status === '반영됨' && !/^man:/.test(o.fp) && o.shipped && si_days_(o.shipped, today) > 21; }).length;
+  // [2026.12.29 S-0231] 개선요구(req:) 줄은 세무사님이 「잘 됨 — 끝」을 누르셔야 닫힌다 — 고리가 막힌 것으로 세지 않고 따로 센다(reqWait)
+  var over21 = rows.filter(function (o) { return o.status === '반영됨' && !/^man:/.test(o.fp) && o.shipped && si_days_(o.shipped, today) > 21; });
+  var reqWait = over21.filter(function (o) { return /^req:/.test(o.fp); }).length, stuckShip = over21.length - reqWait;
   var lastConfirm = rows.reduce(function (m, o) { return o.confirmed && o.confirmed > m ? o.confirmed : m; }, '');
   // [2026-12-23 조치 흐름] 고칠 것(누가 Claude·바깥)이 정해진 날 안에 움직이지 않으면 「기한 넘김」 — 급함 1은 3일, 2는 7일, 그 밖은 14일(처음 본 날 또는 다시 생긴 날부터)
   var due = function (o) { return +o.pri === 1 ? SI_URGENT_DAYS_ : +o.pri === 2 ? 7 : 14; };
@@ -444,7 +446,7 @@ function si_summarize_(rows, today, url, newIds) {
   var newUrgent = rows.filter(function (o) { return (newIds || []).indexOf(o.id) !== -1 && +o.pri === 1; }).map(function (o) { return o.id + ' ' + String(o.text).slice(0, 60); });
   return { at: Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm'), url: url || '', count: cnt, open: open.length, urgent: urgent.length, again: cnt['다시 생김'] || 0,
     oldest: oldest, okMonth: okMonth, top: top, routine: rt, newUrgent: newUrgent, total: rows.length, stuckShip: stuckShip, lastConfirm: lastConfirm, overdue: overdue, mine: mine,
-    work: si_work_(rows, today), loopMonth: loopMonth, loopLast: loops.slice(0, 3).map(function (o) { return o.id; }), effectN: effectN, effectDue: effectDue };
+    work: si_work_(rows, today), loopMonth: loopMonth, loopLast: loops.slice(0, 3).map(function (o) { return o.id; }), effectN: effectN, effectDue: effectDue, reqWait: reqWait };
 }
 function si_summary_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('SELFIMP_SUM') || 'null'); } catch (e) { return null; } }
 // PC Claude 세션 시작용 — _AI대화기록/_셀프개선_요약.json(훅이 읽어 「장부 위 3줄」로 붙임, 고객 이름은 보고서가 이미 가림)

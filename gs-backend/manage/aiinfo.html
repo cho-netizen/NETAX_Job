@@ -1,0 +1,134 @@
+<!-- [2026-12-29 요청#R2612272200] 설정 › 시스템 관리 「AI 정보」 카드 — 글만 있는 카드(서버 호출 0). settings.html이 끼워 넣는다.
+     내용은 2026-12-29에 확인한 것. 고칠 땐 확인한 날도 같이 바꾼다. -->
+<style>
+  #stAiInfoCard details details{ border-top:1px solid var(--line); padding:6px 0; }
+  #stAiInfoCard .ai-tbl{ overflow-x:auto; margin:6px 0; }
+  #stAiInfoCard table{ border-collapse:collapse; width:100%; min-width:460px; font-size:13px; }
+  #stAiInfoCard th, #stAiInfoCard td{ border:1px solid var(--line); padding:5px 8px; text-align:left; vertical-align:top; line-height:1.55; }
+  #stAiInfoCard th{ white-space:nowrap; background:var(--bg); }
+  #stAiInfoCard .ai-p, #stAiInfoCard .nx-li, #stAiInfoCard .ai-num{ font-size:13px; line-height:1.65; margin:4px 0; color:var(--ink); overflow-wrap:anywhere; }
+  #stAiInfoCard .ai-num{ display:flex; gap:6px; }
+  #stAiInfoCard .ai-num > div{ min-width:0; }
+  #stAiInfoCard code{ background:var(--bg); border:1px solid var(--line); border-radius:4px; padding:0 4px; overflow-wrap:anywhere; }
+</style>
+<div class="card" data-sttab="2" id="stAiInfoCard">
+<details class="kh-sec">
+<summary class="nx-l3">AI 정보 — API와 CLI·제미나이 연결·오픈소스 모델·클라우드로 쓰기</summary>
+<div class="nx-li">확인한 날: 2026-12-29. 숫자가 달린 문장은 그 번호를 누르면 근거 쪽이 열립니다. 번호 없는 문장은 풀이이거나 Claude의 의견입니다.</div>
+<div class="nx-li">이 분야는 몇 달 만에 이름과 조건이 바뀝니다. 돈이나 연결을 정하기 전에는 근거 쪽을 다시 여십시오.</div>
+<div class="nx-li">바탕이 되는 결정: 주된 AI는 Claude 하나, 나머지는 무료로. 고객 서류는 무료 API로 보내지 않음. 유료 제미나이 API는 쓰지 않음.</div>
+<details open><summary class="nx-l4">1. 한눈에</summary>
+<div class="ai-tbl"><table><thead><tr><th>궁금한 것</th><th>결론</th></tr></thead><tbody><tr><td>API와 CLI</td><td>API는 프로그램끼리 주고받는 창구, CLI는 사람이 글자로 시키는 창. CLI도 뒤에서는 AI 회사 서버를 부름</td></tr>
+<tr><td>제미나이 CLI를 회사 계정으로</td><td>이제는 「안티그래비티 CLI」에 회사 구글 계정으로 로그인하는 길이 맞음. 무료 시작 몫이 있음</td></tr>
+<tr><td>오픈소스 모델</td><td>지금은 설치할 까닭이 작음. 세무사님 노트북(메모리 7.8GB)으로는 작은 것만 시험해 볼 수 있음</td></tr>
+<tr><td>lps</td><td>어느 뜻으로 쓰신 말인지 아직 모릅니다(세무사님이 알려 주셔야 함). 후보 어느 쪽이든 지금 꼭 필요하지는 않아 보임</td></tr>
+<tr><td>설치 없이 쓰기</td><td>Claude는 claude.ai/code에서 바로 됨. 제미나이 쪽 웹판의 원격 작업은 회사 계정이면 유료가 필요함(웹 화면만 무료 몫으로 되는지는 [확인 필요])</td></tr></tbody></table></div>
+</details>
+<details><summary class="nx-l4">2. API와 CLI의 관계</summary>
+<div class="ai-p"><b>결론: 둘은 경쟁하는 것이 아니라 층이 다릅니다. 넥스 서버는 API를, 개발 작업은 CLI나 앱을 씁니다.</b></div>
+<div class="nx-li">API는 두 프로그램 사이의 약속된 창구입니다. (<a href="https://aws.amazon.com/what-is/api/" target="_blank" rel="noopener">출처 1</a>, 12-29 확인)</div>
+<div class="nx-li">CLI는 마우스 대신 자판으로 글자 명령을 넣어 쓰는 방식입니다. (<a href="https://aws.amazon.com/what-is/cli/" target="_blank" rel="noopener">출처 2</a>, 12-29 확인)</div>
+<div class="nx-li">식당에 비유하면 API는 주방으로 통하는 주문 창구이고, CLI와 앱은 그 창구에 주문을 넣어 주는 종업원입니다.</div>
+<div class="nx-li">Claude에는 이름이 비슷한 CLI가 둘 있습니다.</div>
+<div class="nx-li" style="margin-left:18px;">「Claude Code」: 파일을 읽고 고치고 명령을 돌리는 작업 도구입니다. 검은 창, 편집기, 데스크톱 앱, 웹에서 쓸 수 있습니다. (<a href="https://code.claude.com/docs/en/overview" target="_blank" rel="noopener">출처 3</a>, 12-29 확인)</div>
+<div class="nx-li" style="margin-left:18px;">「ant」: Claude API를 검은 창에서 직접 불러 보는 개발자용 도구입니다. 윈도에서는 WSL이라는 리눅스 칸 안에 깔 수 있다고 안내합니다. (<a href="https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart" target="_blank" rel="noopener">출처 4</a>, 12-29 확인)</div>
+<div class="ai-p">돈이 나가는 곳이 다릅니다.</div>
+<div class="ai-tbl"><table><thead><tr><th>쓰는 길</th><th>돈</th></tr></thead><tbody><tr><td>Claude 앱, Claude Code에 구독 계정으로 로그인</td><td>Pro, Max, Ultra 구독에 들어 있음 (<a href="https://support.claude.com/en/articles/11145838-use-claude-code-with-your-pro-or-max-plan" target="_blank" rel="noopener">출처 5</a>, 12-29 확인)</td></tr>
+<tr><td>Claude API (넥스 서버가 쓰는 길)</td><td>구독과 따로 계산. Max, Ultra, Team 구독에는 달마다 API 몫이 조금 딸려 옴 (<a href="https://support.claude.com/en/articles/9876003-i-have-a-paid-claude-subscription-pro-max-team-or-enterprise-plans-why-do-i-have-to-pay-separately-to-use-the-claude-api-and-console" target="_blank" rel="noopener">출처 6</a>, 12-29 확인)</td></tr></tbody></table></div>
+<div class="nx-li">조심할 점: PC에 <code>ANTHROPIC_API_KEY</code>라는 열쇠가 적혀 있으면 Claude Code가 구독 대신 그 열쇠를 써서 API 요금이 나갑니다. (<a href="https://support.claude.com/en/articles/11145838-use-claude-code-with-your-pro-or-max-plan" target="_blank" rel="noopener">출처 5</a>, 12-29 확인)</div>
+</details>
+<details><summary class="nx-l4">3. 제미나이를 구글 워크스페이스 계정으로 CLI에 연결하기</summary>
+<div class="ai-p"><b>결론: 「제미나이 CLI」 대신 「안티그래비티(Antigravity) CLI」를 깔고 회사 계정으로 로그인합니다. 돈을 내지 않아도 시작 몫은 쓸 수 있습니다.</b></div>
+<div class="ai-p">무엇이 바뀌었나</div>
+<div class="nx-li">무료 이용자와 Google One 이용자의 제미나이 CLI는 2026년 6월 18일에 안티그래비티 CLI로 바뀌었습니다. (<a href="https://geminicli.com/docs/get-started/authentication/" target="_blank" rel="noopener">출처 7</a>, 12-29 확인)</div>
+<div class="nx-li">옛 제미나이 CLI에 회사 계정으로 들어가려면 구글 클라우드 프로젝트가 필요합니다. (<a href="https://geminicli.com/docs/get-started/authentication/" target="_blank" rel="noopener">출처 7</a>, 12-29 확인)</div>
+<div class="nx-li">옛 제미나이 CLI는 워크스페이스 AI Standard와 Plus 등급을 지원하지 않는다고 적혀 있습니다. (<a href="https://geminicli.com/docs/resources/quota-and-pricing/" target="_blank" rel="noopener">출처 8</a>, 12-29 확인)</div>
+<div class="nx-li">2026년 12월 15일부터 워크스페이스 Business, Enterprise 요금제의 회사 계정으로 안티그래비티에 들어갈 수 있게 열리기 시작했습니다. (<a href="https://workspaceupdates.googleblog.com/2026/12/simplify-and-manage-google-antigravity-usage-for-Google-Workspace-accounts-and-explore-Google-AI-in-the-new-AI-discovery-hub.html" target="_blank" rel="noopener">출처 9</a>, 12-29 확인)</div>
+<div class="nx-li">이때 따로 구글 클라우드 프로젝트를 만들지 않아도 됩니다. (<a href="https://workspaceupdates.googleblog.com/2026/12/simplify-and-manage-google-antigravity-usage-for-Google-Workspace-accounts-and-explore-Google-AI-in-the-new-AI-discovery-hub.html" target="_blank" rel="noopener">출처 9</a>, 12-29 확인)</div>
+<div class="ai-p">연결하는 차례</div>
+<div class="ai-num"><span>1.</span><div>(관리자) 대개 할 일이 없습니다. 대상 조직에는 처음부터 켜져 있습니다. (<a href="https://knowledge.workspace.google.com/admin/generative-ai/gemini-for-business/set-up-antigravity" target="_blank" rel="noopener">출처 10</a>, 12-29 확인)<br>막혀 있으면 구글 관리 콘솔에서 「Google Cloud Platform」과 「AI developer tools」 설정을 봅니다. (<a href="https://knowledge.workspace.google.com/admin/generative-ai/gemini-for-business/set-up-antigravity" target="_blank" rel="noopener">출처 10</a>, 12-29 확인)</div></div>
+<div class="ai-num"><span>2.</span><div>윈도 파워셸을 열고 아래 한 줄을 넣습니다. (<a href="https://antigravity.google/docs/getting-started" target="_blank" rel="noopener">출처 11</a>, 12-29 확인)<br><code>irm https://antigravity.google/cli/install.ps1 | iex</code></div></div>
+<div class="ai-num"><span>3.</span><div>새 창에서 <code>agy --version</code>을 쳐서 판 번호를 봅니다. (<a href="https://antigravity.google/docs/getting-started" target="_blank" rel="noopener">출처 11</a>, 12-29 확인) 회사 계정은 1.5.31 이상이어야 합니다. (<a href="https://workspaceupdates.googleblog.com/2026/12/simplify-and-manage-google-antigravity-usage-for-Google-Workspace-accounts-and-explore-Google-AI-in-the-new-AI-discovery-hub.html" target="_blank" rel="noopener">출처 9</a>, 12-29 확인)</div></div>
+<div class="ai-num"><span>4.</span><div><code>agy</code>를 치면 로그인 방법을 고르게 됩니다. (<a href="https://antigravity.google/docs/cli/install" target="_blank" rel="noopener">출처 12</a>, 12-29 확인) 여기서 회사 이메일로 구글 로그인을 합니다. (<a href="https://knowledge.workspace.google.com/ai/antigravity" target="_blank" rel="noopener">출처 13</a>, 12-29 확인)</div></div>
+<div class="ai-num"><span>5.</span><div>유료 요금제가 안 보이면 무료 시작 몫으로 계속하면 됩니다. (<a href="https://knowledge.workspace.google.com/ai/antigravity" target="_blank" rel="noopener">출처 13</a>, 12-29 확인)</div></div>
+<div class="ai-p">돈과 한도</div>
+<div class="nx-li">유료 결제는 처음에 꺼져 있습니다. 관리자가 팀 요금제를 사거나 미리 충전하지 않으면 요금이 나가지 않습니다. (<a href="https://workspaceupdates.googleblog.com/2026/12/simplify-and-manage-google-antigravity-usage-for-Google-Workspace-accounts-and-explore-Google-AI-in-the-new-AI-discovery-hub.html" target="_blank" rel="noopener">출처 9</a>, 12-29 확인)</div>
+<div class="nx-li">무료 시작 몫이 하루 몇 번인지는 구글 쪽에 숫자가 없습니다. [확인 필요]</div>
+<div class="nx-li">구글 문서끼리 말이 다릅니다. 요금제 쪽은 「일반 워크스페이스 구독에는 안티그래비티 사용이 들어 있지 않다」고 하고 (<a href="https://antigravity.google/docs/plans" target="_blank" rel="noopener">출처 14</a>, 12-29 확인), 워크스페이스 도움말은 「무료 시작 몫이 기본으로 켜져 있다」고 합니다. (<a href="https://knowledge.workspace.google.com/ai/antigravity" target="_blank" rel="noopener">출처 13</a>, 12-29 확인) 「본격 사용은 빼고 맛보기만」으로 읽히지만 실제 로그인으로 확인해야 합니다. [확인 필요]</div>
+<div class="ai-p">자료 보호</div>
+<div class="nx-li">회사 계정의 코드, 물음, 자료를 구글 생성형 AI 학습에 쓰지 않는다고 밝힙니다. (<a href="https://knowledge.workspace.google.com/ai/antigravity" target="_blank" rel="noopener">출처 13</a>, 12-29 확인)</div>
+<div class="nx-li">다만 관리자가 물음 기록을 보거나 자료 유출을 막는 기능은 아직 지원하지 않습니다. (<a href="https://knowledge.workspace.google.com/admin/generative-ai/gemini-for-business/set-up-antigravity" target="_blank" rel="noopener">출처 10</a>, 12-29 확인)</div>
+<div class="nx-li">그래서 고객 서류를 다루는 데 쓰지 말고, 고객을 알아볼 수 없는 일에만 쓰기를 권합니다.</div>
+<div class="ai-p">섞지 말 것: AI 스튜디오에서 받는 「무료 API 열쇠」는 다른 길입니다.</div>
+<div class="nx-li">무료 API는 사람이 입력과 답을 읽을 수 있으니 민감한 정보, 비밀, 개인정보를 넣지 말라고 약관에 적혀 있습니다. (<a href="https://aistudio.google.com/docs/terms" target="_blank" rel="noopener">출처 15</a>, 12-29 확인)</div>
+<div class="nx-li">요금표에도 무료 등급의 내용은 「제품 개선에 쓰임: 예」로 되어 있습니다. (<a href="https://aistudio.google.com/docs/pricing" target="_blank" rel="noopener">출처 16</a>, 12-29 확인)</div>
+</details>
+<details><summary class="nx-l4">4. 오픈소스 모델의 종류와 고르는 기준</summary>
+<div class="ai-p"><b>결론: 고객 서류를 밖으로 내보내지 않고 AI를 쓰고 싶을 때 의미가 있습니다. 지금은 Claude로 충분하고, 시험하려면 Gemma 4의 작은 것부터가 맞습니다.</b></div>
+<div class="nx-li">오픈소스 AI의 정식 뜻은 학습 자료 정보, 프로그램 코드, 모델 값까지 내놓아 누구나 쓰고 고치고 나눌 수 있는 것입니다. (<a href="https://opensource.org/ai/open-source-ai-definition" target="_blank" rel="noopener">출처 17</a>, 12-29 확인)</div>
+<div class="nx-li">흔히 「오픈소스 모델」이라 부르는 것 가운데는 모델 값만 내려받게 한 「공개 가중치」 모델이 많습니다. 쓰는 데는 비슷하지만 허가 조건을 따로 봐야 합니다.</div>
+<div class="ai-p">지금 살펴볼 만한 것 (순위표가 아니라 크기별 보기입니다)</div>
+<div class="ai-tbl"><table><thead><tr><th>모델</th><th>만든 곳</th><th>허가</th><th>필요한 크기</th></tr></thead><tbody><tr><td>Gemma 4 E2B, E4B</td><td>구글</td><td>Apache 2.0 (<a href="https://huggingface.co/google/gemma-4-E4B-it" target="_blank" rel="noopener">출처 18</a>, 12-29 확인)</td><td>줄인 판 메모리 약 2.9GB, 4.5GB부터 (<a href="https://gemma.ai/models/gemma-4/" target="_blank" rel="noopener">출처 19</a>, 12-29 확인)</td></tr>
+<tr><td>Gemma 4 12B</td><td>구글</td><td>Apache 2.0 (<a href="https://huggingface.co/google/gemma-4-12B-it" target="_blank" rel="noopener">출처 20</a>, 12-29 확인)</td><td>줄인 판 메모리 약 6.7GB부터 (<a href="https://gemma.ai/models/gemma-4/" target="_blank" rel="noopener">출처 19</a>, 12-29 확인)</td></tr>
+<tr><td>gpt-oss-20b</td><td>OpenAI</td><td>Apache 2.0 (<a href="https://huggingface.co/openai/gpt-oss-20b" target="_blank" rel="noopener">출처 21</a>, 12-29 확인)</td><td>메모리 16GB 안에서 돎 (<a href="https://huggingface.co/openai/gpt-oss-20b" target="_blank" rel="noopener">출처 21</a>, 12-29 확인)</td></tr>
+<tr><td>Qwen3.8 27B</td><td>Qwen(중국 알리바바 계열)</td><td>Apache 2.0 (<a href="https://huggingface.co/Qwen/Qwen3.8-27B" target="_blank" rel="noopener">출처 22</a>, 12-29 확인)</td><td>내려받기 약 18GB (<a href="https://ollama.com/library/qwen3.8" target="_blank" rel="noopener">출처 23</a>, 12-29 확인)</td></tr>
+<tr><td>DeepSeek V4.1 Flash</td><td>DeepSeek(중국)</td><td>MIT (<a href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214" target="_blank" rel="noopener">출처 24</a>, 12-29 확인)</td><td>전문 서버용 (내려받기 510GB라는 소개 글 (<a href="https://travis.media/blog/best-open-weight-models/" target="_blank" rel="noopener">출처 25</a>, 12-29 확인))</td></tr>
+<tr><td>Kimi K3.1 Pro</td><td>Moonshot AI(중국)</td><td>자체 허가. 큰 사업은 따로 계약 (<a href="https://huggingface.co/moonshotai/Kimi-K3.1-Pro/blob/main/LICENSE" target="_blank" rel="noopener">출처 26</a>, 12-29 확인)</td><td>전문 서버용 (내려받기 1.56TB라는 소개 글 (<a href="https://travis.media/blog/best-open-weight-models/" target="_blank" rel="noopener">출처 25</a>, 12-29 확인))</td></tr></tbody></table></div>
+<div class="nx-li">표의 메모리는 모델을 올리는 데만 드는 양입니다. 긴 글을 넣으면 더 듭니다. (<a href="https://gemma.ai/models/gemma-4/" target="_blank" rel="noopener">출처 19</a>, 12-29 확인)</div>
+<div class="nx-li">메타의 Llama, 미스트랄 등 다른 계열은 공식 쪽을 열어 보지 못해 표에 넣지 않았습니다. [확인 필요]</div>
+<div class="ai-p">고르는 차례 (위에서 걸리면 아래는 볼 것 없습니다)</div>
+<div class="ai-num"><span>1.</span><div>쓸 까닭: Claude로 안 되거나 보내면 안 되는 일인가? 아니면 쓰지 않습니다.</div></div>
+<div class="ai-num"><span>2.</span><div>허가: 영업에 써도 되는가? Apache 2.0과 MIT가 가장 간단합니다.</div></div>
+<div class="ai-num"><span>3.</span><div>내 기계에 들어가는가: 모델 크기보다 메모리에 여유가 있어야 합니다.</div></div>
+<div class="ai-num"><span>4.</span><div>한국어와 세법 글을 제대로 읽는가: 소개 점수 말고 가짜 서류 열 장으로 직접 견줍니다.</div></div>
+<div class="ai-num"><span>5.</span><div>손이 얼마나 가는가: 새 판으로 바꾸기, 고장, 보안을 우리가 맡아야 합니다.</div></div>
+<div class="ai-num"><span>6.</span><div>세액 숫자는 맡기지 않습니다. 어느 모델이든 계산은 넥스 계산 엔진으로 합니다.</div></div>
+<div class="ai-p">세무사님 노트북으로 되나</div>
+<div class="nx-li">세무사님 노트북은 메모리 7.8GB에 따로 단 그래픽카드가 없습니다(2026-12-29 직접 확인. 다른 PC는 안 봤습니다).</div>
+<div class="nx-li">내 PC에서 모델을 돌리는 프로그램 「LM Studio」는 윈도에서 메모리 16GB, 그래픽 메모리 4GB 이상을 권합니다. (<a href="https://lmstudio.ai/docs/app/system-requirements" target="_blank" rel="noopener">출처 27</a>, 12-29 확인)</div>
+<div class="nx-li">그래서 세무사님 노트북에서는 가장 작은 것의 맛보기 정도이고, 실제 업무용으로는 맞지 않습니다.</div>
+</details>
+<details><summary class="nx-l4">5. 「lps」는 무엇이고 필요한가</summary>
+<div class="ai-p"><b>결론: 어느 뜻으로 쓰신 말인지 아직 모릅니다(세무사님이 알려 주셔야 함). 「LPS」라는 이름의 AI 용어는 찾지 못했습니다.</b></div>
+<div class="ai-tbl"><table><thead><tr><th>후보</th><th>그럴듯한 까닭</th><th>필요한가</th></tr></thead><tbody><tr><td>VPS (빌려 쓰는 가상 서버)</td><td>바로 뒤에 「무설치 클라우드 방법」이 이어지고 한 글자 차이</td><td>지금은 아님</td></tr>
+<tr><td>LPU (AI 답을 빨리 내는 전용 칩)</td><td>같은 AI 이야기이고 한 글자 차이</td><td>살 물건이 아님</td></tr>
+<tr><td>LLM (Claude, 제미나이 같은 글 AI)</td><td>앞에 「오픈소스 모델」이 나옴</td><td>이미 쓰고 있음</td></tr>
+<tr><td>로컬 서버 (내 PC에서 돌리는 AI)</td><td>「무설치」의 반대말로 쓰셨을 수 있음</td><td>4절과 같음</td></tr></tbody></table></div>
+<div class="nx-li">VPS는 실제 서버 한 대를 나누어 내 몫만 따로 쓰는 가상 컴퓨터입니다. (<a href="https://aws.amazon.com/what-is/vps/" target="_blank" rel="noopener">출처 28</a>, 12-29 확인) 넥스는 이미 구글 서버에서 돌고 있어 따로 빌릴 일이 아직 없습니다.</div>
+<div class="nx-li">LPU는 「Language Processing Unit」의 줄임말로, Groq라는 회사가 내놓은 새 갈래의 처리 장치입니다. (<a href="https://groq.com/blog/the-groq-lpu-explained" target="_blank" rel="noopener">출처 29</a>, 12-29 확인) AI 회사가 쓰는 장비라 사무실에서 살 것이 아닙니다.</div>
+<div class="nx-li">까닭 칸은 글자 모양과 앞뒤 말로 짐작한 것입니다. 답을 들은 뒤 이 절을 그 뜻 하나로 다시 씁니다.</div>
+</details>
+<details><summary class="nx-l4">6. PC에 설치하지 않고 클라우드로 쓰기</summary>
+<div class="ai-p"><b>결론: 가장 쉬운 길은 Claude 웹판(claude.ai/code)입니다. 이미 내는 구독 안에서 되고, 노트북을 닫아도 일이 이어집니다.</b></div>
+<div class="ai-tbl"><table><thead><tr><th>길</th><th>설치</th><th>돈</th><th>우리에게 맞나</th></tr></thead><tbody><tr><td>Claude Code 웹판</td><td>없음 (<a href="https://code.claude.com/docs/en/overview" target="_blank" rel="noopener">출처 3</a>, 12-29 확인)</td><td>Pro, Max, Ultra, Team 구독 몫을 함께 씀. 서버 값 따로 없음 (<a href="https://code.claude.com/docs/en/claude-code-on-the-web" target="_blank" rel="noopener">출처 30</a>, 12-29 확인)</td><td>맞음</td></tr>
+<tr><td>안티그래비티 웹판</td><td>없음 (<a href="https://antigravity.google/docs/getting-started" target="_blank" rel="noopener">출처 11</a>, 12-29 확인)</td><td>원격 작업은 개인 구글 계정이면 무료 등급도 되고, 회사 계정이면 유료 팀 요금제나 충전에 관리자 켜기까지 필요 (<a href="https://antigravity.google/docs/remote-agents/" target="_blank" rel="noopener">출처 31</a>, 12-29 확인)</td><td>원격 작업은 회사 계정으로 안 맞음. 웹 화면만 무료 몫으로 되는지는 [확인 필요]</td></tr>
+<tr><td>구글 클라우드 셸</td><td>없음. 브라우저 안의 검은 창 (<a href="https://docs.cloud.google.com/shell/docs/how-cloud-shell-works" target="_blank" rel="noopener">출처 32</a>, 12-29 확인)</td><td>저장 5GB 무료 (<a href="https://docs.cloud.google.com/shell/docs/how-cloud-shell-works" target="_blank" rel="noopener">출처 32</a>, 12-29 확인), 한 주 50시간까지 (<a href="https://docs.cloud.google.com/shell/docs/quotas-limits" target="_blank" rel="noopener">출처 33</a>, 12-29 확인)</td><td>개발할 때만</td></tr>
+<tr><td>Ollama 클라우드</td><td>공개 모델을 남의 서버에서 돌림</td><td>구독 없이 쓰면 쓴 만큼 냄 (<a href="https://ollama.com/pricing" target="_blank" rel="noopener">출처 34</a>, 12-29 확인)</td><td>무료가 아니라 안 맞음</td></tr></tbody></table></div>
+<div class="nx-li">Claude 웹판이 우리 코드를 다루려면 깃허브를 이어야 합니다. (<a href="https://code.claude.com/docs/en/claude-code-on-the-web" target="_blank" rel="noopener">출처 30</a>, 12-29 확인)</div>
+<div class="nx-li">Claude 웹판은 클라우드의 다른 컴퓨터에서 일하므로 이 PC의 파일이나 드라이브 폴더를 그대로 보지 못합니다. PC 파일이 필요한 일은 데스크톱 앱에서 합니다.</div>
+<div class="nx-li">클라우드 셸은 40분 쉬면 꺼지고, 120일 동안 안 쓰면 저장한 것이 지워집니다. (<a href="https://docs.cloud.google.com/shell/docs/quotas-limits" target="_blank" rel="noopener">출처 33</a>, 12-29 확인)</div>
+<div class="nx-li">클라우드 셸 안에서 안티그래비티 CLI를 회사 계정의 무료 몫으로 쓸 수 있는지는 확인하지 못했습니다. [확인 필요]</div>
+<div class="nx-li">「클라우드」는 자료가 밖으로 나간다는 뜻이기도 합니다. 무료 서비스에는 고객 서류를 올리지 않습니다.</div>
+</details>
+<details><summary class="nx-l4">7. 낱말 풀이</summary>
+<div class="nx-li"><b>모델</b>: AI의 머리. Claude Opus, 제미나이, Gemma 같은 이름이 모델 이름입니다.</div>
+<div class="nx-li"><b>LLM</b>: 글을 읽고 쓰는 큰 AI 모델.</div>
+<div class="nx-li"><b>API</b>: 프로그램이 다른 프로그램에 일을 시키는 창구. <b>API 열쇠</b>는 그 창구의 출입증이라 남에게 보이면 안 됩니다.</div>
+<div class="nx-li"><b>CLI, 터미널</b>: 글자로 명령을 넣는 방식과 그 검은 창.</div>
+<div class="nx-li"><b>토큰</b>: AI가 글을 세는 단위. API 요금은 대개 토큰 수로 냅니다.</div>
+<div class="nx-li"><b>공개 가중치</b>: 모델 값을 누구나 내려받게 한 것.</div>
+<div class="nx-li"><b>줄인 판(양자화)</b>: 정확도를 조금 내주고 크기를 줄인 모델.</div>
+<div class="nx-li"><b>Apache 2.0, MIT</b>: 영업에도 쓸 수 있게 넓게 풀어 준 허가 조건의 이름.</div>
+<div class="nx-li"><b>로컬</b>: 남의 서버가 아니라 내 PC에서 돌리는 것.</div>
+<div class="nx-li"><b>워크스페이스</b>: 회사 도메인으로 쓰는 구글 유료 업무 계정.</div>
+</details>
+<details><summary class="nx-l4">8. 아직 확인하지 못한 것</summary>
+<div class="nx-li">[확인 필요] 회사 계정 무료 시작 몫의 실제 한도와 쓸 수 있는 모델</div>
+<div class="nx-li">[확인 필요] 우리 워크스페이스가 대상인지. 등급, 결제 방식, 대리점 구매 여부에 따라 되는 것이 다름 (<a href="https://knowledge.workspace.google.com/admin/generative-ai/gemini-for-business/set-up-antigravity" target="_blank" rel="noopener">출처 10</a>, 12-29 확인)</div>
+<div class="nx-li">[확인 필요] 클라우드 셸에서 안티그래비티 CLI를 쓸 수 있는지</div>
+<div class="nx-li">[확인 필요] Llama, 미스트랄 계열의 지금 판과 허가 조건</div>
+<div class="nx-li">[확인 필요] 공개 모델들의 한국어, 세법 글 읽기 실력 (직접 견주어야 앎)</div>
+<div class="nx-li">[세무사님 몫: 뜻 확인] 「lps」가 5절 후보 가운데 어느 것인지</div>
+</details>
+</details>
+</div>
