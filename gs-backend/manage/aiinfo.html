@@ -9,6 +9,13 @@
   #stAiInfoCard .ai-p, #stAiInfoCard .nx-li, #stAiInfoCard .ai-num{ font-size:13px; line-height:1.65; margin:4px 0; color:var(--ink); overflow-wrap:anywhere; }
   #stAiInfoCard .ai-num{ display:flex; gap:6px; }
   #stAiInfoCard .ai-num > div{ min-width:0; }
+  #stAiInfoCard .ai-num > :first-child{ flex:0 0 auto; white-space:nowrap; }
+  /* 휴대폰 — 표를 옆으로 밀지 않게 줄마다 쌓는다(첫 칸이 이름) */
+  body.lay-phone #stAiInfoCard :is(table, tbody, tr, td){ display:block; min-width:0; }
+  body.lay-phone #stAiInfoCard thead{ display:none; }
+  body.lay-phone #stAiInfoCard tr{ padding:7px 0; border-top:1px solid var(--line); }
+  body.lay-phone #stAiInfoCard td{ border:0; padding:1px 2px; overflow-wrap:anywhere; }
+  body.lay-phone #stAiInfoCard td:first-child{ font-weight:700; }
   #stAiInfoCard code{ background:var(--bg); border:1px solid var(--line); border-radius:4px; padding:0 4px; overflow-wrap:anywhere; }
 </style>
 <div class="card" data-sttab="2" id="stAiInfoCard">

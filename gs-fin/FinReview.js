@@ -808,6 +808,8 @@ function finRvHarvest_(ss, U) {
     var QV = qt.getDataRange().getValues(), QI = finRvHdrIdx_(QV[0]);
     if (QI['확정'] !== undefined && QI['열쇠'] !== undefined && QI['지금 답'] !== undefined) QV.slice(1).forEach(function (r) { if (r[QI['확정']] === true && finAskConfirm_(U, String(r[QI['열쇠']] || '').trim(), String(r[QI['지금 답']] || '').trim())) changed = true; });
   }
+  // [2026-12-29 S-0252] 넥스에게 말씀으로 확정하신 것(finNexNote_가 맡겨 둔 것) — 네모 체크와 같은 자리에서
+  if (U.askPend && U.askPend.length) { U.askPend.forEach(function (p) { if (finAskConfirm_(U, p.k, p.v)) changed = true; }); delete U.askPend; changed = true; }
   return changed;
 }
 

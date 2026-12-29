@@ -4343,7 +4343,10 @@ const REAL_ESTATE_ENDPOINTS = {
 const RE_ICN_OLD_ = ['28110', '28140', '28177', '28185', '28200', '28237', '28245', '28260', '28710', '28720'];
 function reOldLawd_(lawd) {
   lawd = String(lawd || '');
-  return (/^28\d{3}$/.test(lawd) && RE_ICN_OLD_.indexOf(lawd) < 0) ? ['28110', '28140', '28260'] : [];
+  if (/^28\d{3}$/.test(lawd) && RE_ICN_OLD_.indexOf(lawd) < 0) return ['28110', '28140', '28260'];
+  // [2026-12-29 S-0235] 2026-07-01에 새로 생긴 시도 앞자리(전남광주통합특별시) — 뒤 세 자리가 같은 옛 광주(29)·전남(46) 코드로도 찾아본다. 틀린 구가 섞일 수 있어 동 이름·지번으로 거른다
+  if (/^\d{5}$/.test(lawd) && !/^(11|2[6-9]|3[016]|4[1-8]|5[0-2])/.test(lawd)) return ['29' + lawd.slice(2), '46' + lawd.slice(2)];
+  return [];
 }
 function reEmptyNote_(lawd, ym) {
   let s = '이 지역·이 달의 신고된 거래가 0건입니다(조회는 정상 — 오류 아님). 다른 달이나 다른 유형도 보세요.';
@@ -39835,8 +39838,11 @@ function cpZone_(jibun, sido, sgg) {
   }
   return R('', false, '읍·면·동까지 있는 지번이어야 가를 수 있음');
 }
+// [2026-12-29 S-0235] 전남광주통합특별시(2026-07-01) 주소는 옛 시도로 나눠 본다 — 구는 옛 광주광역시, 시·군은 옛 전라남도. 다른 법령의 「광역시 또는 도」에는 통합특별시가 들어간다(전남광주통합특별시 설치를 위한 특별법 §11①).
+//  안 나누면 「…특별시」의 끝 글자를 「시」로 읽어 군 지역까지 시지역으로 나왔다
+function cpOldSido_(s) { return String(s || '').replace(/^\s*전남\s*광주(?:통합)?(?:특별시)?\s+([가-힣]+)/, function (all, w) { return (/^(동구|서구|남구|북구|광산구)$/.test(w) ? '광주광역시 ' : '전라남도 ') + w; }); }
 function cpRegion_(jibun) {
-  const s = String(jibun || '').replace(/\s+/g, ' ').trim();
+  const s = cpOldSido_(String(jibun || '').replace(/\s+/g, ' ').trim());
   const sido = (/^(서울특별시|서울|부산광역시|부산|대구광역시|대구|인천광역시|인천|광주광역시|광주|대전광역시|대전|울산광역시|울산|세종특별자치시|세종|경기도|경기|강원특별자치도|강원도|강원|충청북도|충북|충청남도|충남|전북특별자치도|전라북도|전북|전라남도|전남|경상북도|경북|경상남도|경남|제주특별자치도|제주도|제주)/.exec(s) || [])[1] || '';
   const rest = s.slice(sido.length).trim();
   const sgg = (/^([가-힣]+?(?:시|군|구))(?:\s|$)/.exec(rest) || [])[1] || '';
@@ -39910,7 +39916,8 @@ function cpEumLand_(geo) {
       else {
         let h = res.getContentText('EUC-KR') || '';
         if (h.indexOf('�') !== -1 || h.indexOf('present_mark') === -1) { try { const h2 = res.getContentText('MS949'); if (h2 && h2.indexOf('present_mark') !== -1) h = h2; } catch (e) {} }
-        if (h.indexOf('present_mark1') === -1) out = { error: '토지이음 열람 화면에 지역·지구 칸이 없음(구조가 바뀌었거나 지번이 없음)' };
+        // [2026-12-29 S-0234] 까닭을 가른다 — 토지이용계획 화면은 왔는데 칸이 없으면 그 지번이 없는 것(행정구역이 바뀐 옛 지번 포함), 화면 자체가 아니면 점검·막힘
+        if (h.indexOf('present_mark1') === -1) out = /토지이용계획/.test(h) ? { error: '토지이음에 이 지번 자료가 없음 — 지번·행정구역이 바뀌었는지 주소를 다시 찾으세요(PNU ' + geo.pnu + ')' } : { error: '토지이음이 토지이용계획 화면을 주지 않음(점검 중이거나 잠시 막힘, ' + h.length + '자)' };
         else {
           const td = function (id) { const i = h.indexOf('id="' + id + '"'); if (i < 0) return ''; const s = h.indexOf('>', i) + 1, e = h.indexOf('</td>', s); return e > s ? h.slice(s, e) : ''; };
           const clean = function (t) { return String(t || '').replace(/<div class="layer_pop[\s\S]*?<\/div>\s*<\/div>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim(); };
@@ -39929,7 +39936,7 @@ function cpEumLand_(geo) {
         }
       }
     } catch (e) { out = { error: '토지이음 열람 읽기 실패: ' + (e && e.message || e) }; }
-    try { cache.put(key, JSON.stringify(out), 21600); } catch (e) {}
+    try { cache.put(key, JSON.stringify(out), out.error ? 600 : 21600); } catch (e) {} // 실패는 10분만 기억(6시간 기억하면 잠깐 막힌 것이 반나절 이어짐)
   }
   if (out && !out.error) cpSecuredNote_({
     name: cpSecuredFileName_('토지이용계획_토지이음_' + cpSecuredShortLoc_(geo)), kind: '토지이용계획확인(토지이음 열람)', target: String(out.loc || geo.jibun || ''),

@@ -758,9 +758,9 @@
     root.innerHTML = '<div class="card" id="pp"></div>';
     var box = document.getElementById('pp');
     withLogin(function () { return pickCase(box, '🖊 펜 표시 — 어느 사건?', []); }).then(function (c) {
-      box.innerHTML = '<b>🖊 ' + esc(c.name || c.client) + '</b><div class="muted" style="margin-top:6px">표시할 그림(검토서·서식 화면 캡처나 사진)을 고르고 펜으로 표시하세요.</div>' +
+      box.innerHTML = '<b>🖊 ' + esc(c.name || c.client) + '</b><div class="muted" style="margin-top:6px">표시할 그림(검토서·서식 화면 캡처나 사진)을 고르고 펜으로 표시하세요. 할 말을 비우면 표시한 곳의 고칠 점을 정리합니다.</div>' +
         '<input type="file" id="pf" accept="image/*" style="margin-top:8px"><div style="position:relative; margin-top:8px"><canvas id="pc" style="width:100%; touch-action:none; background:#fff; border-radius:8px"></canvas></div>' +
-        '<div style="display:flex; gap:6px"><button id="pclr" class="sub">표시 지우기</button><button id="psend">넥스에게 보내기</button></div><input id="pq" placeholder="넥스에게 할 말(비우면: 표시한 곳 고칠 점 정리)" style="margin-top:6px"><div id="po"></div>';
+        '<div style="display:flex; gap:6px"><button id="pclr" class="sub">표시 지우기</button><button id="psend">넥스에게 보내기</button></div><input id="pq" placeholder="넥스에게 할 말(비워도 됨)" style="margin-top:6px"><div id="po"></div>';
       var cv = document.getElementById('pc'), g = cv.getContext('2d'), bg = null, drawing = false, inked = false;
       function paintBg() { if (!bg) return; cv.width = bg.naturalWidth > 1600 ? 1600 : bg.naturalWidth; cv.height = Math.round(cv.width * bg.naturalHeight / bg.naturalWidth); g.drawImage(bg, 0, 0, cv.width, cv.height); g.lineWidth = Math.max(3, cv.width / 300); g.lineCap = 'round'; g.strokeStyle = '#e0242a'; }
       document.getElementById('pf').onchange = function () { var f = this.files[0]; if (!f) return; var img = new Image(); img.onload = function () { bg = img; paintBg(); inked = false; }; img.src = URL.createObjectURL(f); };

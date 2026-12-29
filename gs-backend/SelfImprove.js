@@ -121,7 +121,7 @@ function si_cands_(rep) {
   // 법령·환경 감시(📜·⚖️·🔧·🛰️) — 보고서 머리줄 중 그 감시가 올린 줄
   (rep.headline || []).forEach(function (h) {
     h = String(h);
-    if (/^(⚖️|⏳|📜|📅|🔧|🛰️)/.test(h)) add({ src: '법령·환경 감시', fp: 'env:' + si_norm_(h, 60), text: h.slice(0, 150), who: /열쇠|키 |API 키|결제/.test(h) ? '세무사님' : 'Claude', pri: /없어짐|모델 ID/.test(h) ? 1 : 2, effect: '다음 감시에서 같은 줄 없음' });
+    if (/^(⚖️|⏳|📜|📅|🔧|🛰️)/.test(h)) add({ src: '법령·환경 감시', fp: 'env:' + si_norm_(h.replace(/^(📜[^—]*?) — .*$/, '$1'), 60), text: h.slice(0, 150), who: /열쇠|키 |API 키|결제/.test(h) ? '세무사님' : 'Claude', pri: /없어짐|모델 ID/.test(h) ? 1 : 2, effect: '다음 감시에서 같은 줄 없음' });
   });
   // 지침·템플릿 정비 — 세무사님 몫은 「답하실 것」에 뜨므로 장부엔 한 줄로 상태만(같은 것을 두 곳에 띄우지 않음)
   if (rep.auditPending) add({ src: '지침·템플릿 정비', fp: 'audit:sys', text: String(rep.auditPending).slice(0, 150), who: '지침', pri: 3, effect: '지침 점검 문제 0건' });

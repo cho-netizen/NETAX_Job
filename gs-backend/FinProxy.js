@@ -141,8 +141,10 @@ function finProxyNexNote_(caseId, input) {
   if (Array.isArray(input.fixes) || Array.isArray(input.undo)) return finProxyNexFix_(caseId, input); // [2026-12-25] 거래장 고치기 — 세무사님 화면과 같은 길
   var arr = function (v, n) { return Array.isArray(v) ? v.slice(0, n) : []; }; // 도구 입력 칸 이름은 영문(Claude 도구 규격) → 금융거래 서버는 우리말 칸
   var body = { caseId: caseId, 성격: arr(input.natures, 500).map(function (x) { return { 글자: x && x.text, 성격: x && x.nature }; }), 대상자: arr(input.people, 200).map(function (x) { return { 이름: x && x.name, 갈래: x && x.lane, 관계: x && x.relation, 근거: x && x.basis }; }), 의견: arr(input.notes, 500).map(function (x) { return { 열쇠: x && x.key, 의견: x && x.note }; }),
-    답: arr(input.answers, 500).map(function (x) { return { 열쇠: x && x.key, 값: x && x.value, 근거: x && x.basis }; }) }; // [2026.11.26] 여쭐 것 차례대로(열쇠 = 검토.여쭐것목록[].열쇠)
-  if (!body.성격.length && !body.대상자.length && !body.의견.length && !body.답.length) return { error: 'fixes·undo·answers·natures·people·notes 중 하나는 있어야 한다' };
+    답: arr(input.answers, 500).map(function (x) { return { 열쇠: x && x.key, 값: x && x.value, 근거: x && x.basis }; }),
+    확정: arr(input.confirm, 200).map(function (x) { return typeof x === 'string' ? { 열쇠: x } : { 열쇠: x && x.key, 값: x && x.value }; }), 말씀: input.said === true }; // [2026-12-29 S-0252] confirm = 세무사님이 「확정해라」 하신 여쭐 것 / answers = [2026.11.26] 여쭐 것 차례대로(열쇠 = 검토.여쭐것목록[].열쇠)
+  if (!body.성격.length && !body.대상자.length && !body.의견.length && !body.답.length && !body.확정.length) return { error: 'fixes·undo·answers·confirm·natures·people·notes 중 하나는 있어야 한다' };
+  if (body.확정.length && !body.말씀) return { error: 'confirm(확정)은 세무사님이 확정하라고 말씀하셨을 때만 — said:true와 함께 보낸다. 넥스 판단이면 answers로 적는다' };
   return finProxyCall_('fin_nex_note', body);
 }
 

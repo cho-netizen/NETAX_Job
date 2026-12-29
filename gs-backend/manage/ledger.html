@@ -72,6 +72,7 @@
     if (tabsEl && !tabsEl._nxBound){ tabsEl._nxBound = true; tabsEl.addEventListener('click', function(e){ var t = e.target.closest('.nx-tab'); if (!t) return; Array.prototype.forEach.call(tabsEl.querySelectorAll('.nx-tab'), function(b){ b.classList.toggle('active', b === t); }); }); }
     var first = (opts && opts.tab) || 'chLedgerBtn';
     var fb = document.getElementById(first); if (fb) fb.click();
+    if (typeof nxTabPick_ === 'function') nxTabPick_(tabsEl, '도구');
   }
   function lgBindTools_(c, body){
     var tokOk = lgTokOk_;
@@ -372,7 +373,7 @@
           var st = sec.st, list = sec.list;
           if (!list.length) return;
           if (st === '물어볼것' || st === '증빙받을것') list.sort(function(a, b){ var ga = GROUP_ORDER.indexOf(a.group || '그 밖'), gb = GROUP_ORDER.indexOf(b.group || '그 밖'); return (ga < 0 ? 99 : ga) - (gb < 0 ? 99 : gb); });
-          h += '<div style="margin-top:8px;"' + (st === '물어볼것' && !sec.title ? ' id="chLgAskSec"' : '') + '><b class="nx-l3" style="display:inline-block; margin:6px 6px 4px 0;">' + esc(sec.title || (STATE_KO[st] + ' ' + list.length)) + '</b><div style="overflow-x:auto;"><table style="border-collapse:collapse; font-size:12px; white-space:nowrap; margin-top:3px;"><tr><th style="text-align:left;padding:2px 8px;">칸</th>' + (lgTouch ? '<th style="text-align:left;padding:2px 8px;">조치</th>' : '') + '<th style="text-align:left;padding:2px 8px;">값</th><th style="text-align:left;padding:2px 8px;">주인</th><th style="text-align:left;padding:2px 8px;">근거·질문</th><th style="text-align:left;padding:2px 8px;" title="장부가 모은 서류 사실 중 이 칸 값과 같은 값을 말한 것(같은 장부 안에서 쓸 때마다 다시 이음)">이 값을 말한 서류</th>' + (lgTouch ? '' : '<th style="text-align:left;padding:2px 8px;">조치</th>') + '</tr>';
+          h += '<div style="margin-top:8px;"' + (st === '물어볼것' && !sec.title ? ' id="chLgAskSec"' : '') + '><b class="nx-l3" style="display:inline-block; margin:6px 6px 4px 0;">' + esc(sec.title || (STATE_KO[st] + ' ' + list.length)) + '</b><div style="overflow-x:auto;"><table class="lg-rows" style="border-collapse:collapse; font-size:12px; white-space:nowrap; margin-top:3px;"><tr><th style="text-align:left;padding:2px 8px;">칸</th>' + (lgTouch ? '<th style="text-align:left;padding:2px 8px;">조치</th>' : '') + '<th style="text-align:left;padding:2px 8px;">값</th><th style="text-align:left;padding:2px 8px;">주인</th><th style="text-align:left;padding:2px 8px;">근거·질문</th><th style="text-align:left;padding:2px 8px;" title="장부가 모은 서류 사실 중 이 칸 값과 같은 값을 말한 것(같은 장부 안에서 쓸 때마다 다시 이음)">이 값을 말한 서류</th>' + (lgTouch ? '' : '<th style="text-align:left;padding:2px 8px;">조치</th>') + '</tr>';
           var lastGroup = null;
           list.forEach(function(x){
             if ((st === '물어볼것' || st === '증빙받을것') && (x.group || '그 밖') !== lastGroup){ lastGroup = x.group || '그 밖'; h += '<tr><td colspan="6" style="padding:5px 8px 2px; border-top:1px solid var(--line); font-weight:700; background:var(--bg2, #f6f7fa);">📂 ' + esc(lastGroup) + ' <span style="font-weight:400; color:var(--sub);">' + list.filter(function(y){ return (y.group || '그 밖') === lastGroup; }).length + '</span></td></tr>'; }
@@ -536,10 +537,11 @@
         try { var kp0 = window.__lgKeep_ && window.__lgKeep_[c.id]; if (kp0 && Date.now() - kp0.at < 900000) ['chLgOut', 'chLgToolOut'].forEach(function(id){ var el0 = document.getElementById(id); if (el0 && kp0[id]) el0.innerHTML = kp0[id]; }); } catch (e) {}
         var lgKeep_ = function(id, html){ try { window.__lgKeep_ = window.__lgKeep_ || {}; var k = window.__lgKeep_[c.id] = window.__lgKeep_[c.id] || {}; k[id] = html; k.at = Date.now(); } catch (e) {} };
         // [2026.10.29] 바탕 단추 — ①②③④ 칸 바꿔 보기(누른 칸만 펼침), 파일별 사실 보기, 서류 사실 다시 모으기
-        var showSec = function(name){ Array.prototype.forEach.call(body.querySelectorAll('[data-lg-sec]'), function(d){ d.style.display = d.getAttribute('data-lg-sec') === name ? '' : 'none'; }); Array.prototype.forEach.call(body.querySelectorAll('button[data-lg-tab]'), function(b){ b.classList.toggle('active', b.getAttribute('data-lg-tab') === name); }); var dEl = body.querySelector('.lg-tab-detail'), tEl = body.querySelector('button[data-lg-tab="' + name + '"]'); if (dEl) dEl.textContent = tEl ? (tEl.getAttribute('data-lg-detail') || '') : ''; try { sessionStorage.setItem('chLgTab', name); } catch (e) {} };
+        var showSec = function(name){ Array.prototype.forEach.call(body.querySelectorAll('[data-lg-sec]'), function(d){ d.style.display = d.getAttribute('data-lg-sec') === name ? '' : 'none'; }); Array.prototype.forEach.call(body.querySelectorAll('button[data-lg-tab]'), function(b){ b.classList.toggle('active', b.getAttribute('data-lg-tab') === name); }); var dEl = body.querySelector('.lg-tab-detail'), tEl = body.querySelector('button[data-lg-tab="' + name + '"]'); if (dEl) dEl.textContent = tEl ? (tEl.getAttribute('data-lg-detail') || '') : ''; try { sessionStorage.setItem('chLgTab', name); } catch (e) {} if (typeof nxTabPick_ === 'function') nxTabPick_(body.querySelector('.nx-tabbar.sub'), '장부 칸'); };
         Array.prototype.forEach.call(body.querySelectorAll('button[data-lg-tab]'), function(b){ b.addEventListener('click', function(){ showSec(b.getAttribute('data-lg-tab')); }); });
         var tab0 = 'flow'; try { tab0 = sessionStorage.getItem('chLgTab') || 'flow'; } catch (e) {} // [2026.10.29] 처음엔 ⓪ 사건 흐름부터
         if (!body.querySelector('[data-lg-sec="' + tab0 + '"]')) tab0 = 'rows';
+        if (typeof nxTabPick_ === 'function') nxTabPick_(body.querySelector('.nx-tabbar.sub'), '장부 칸');
         showSec(tab0);
         if (window.__lgScrollAsk_){ window.__lgScrollAsk_ = false; showSec('rows'); var askEl = document.getElementById('chLgAskSec') || body.querySelector('[data-lg-sec="rows"]'); if (askEl && askEl.scrollIntoView) setTimeout(function(){ askEl.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 50); } // [F9]
         // [2026.11.01 물건 장부] 고치기 → 아래 칸에 채움 · 저장(새 줄이거나 고친 줄) · 지우기 · 양도 자산으로

@@ -95,9 +95,18 @@ var CASEPROC_ADJ_UNVERIFIED_ = [
 ];
 var CASEPROC_ADJ_SIDO_ = { '서울특별시': '서울', '서울시': '서울', '부산광역시': '부산', '대구광역시': '대구', '인천광역시': '인천', '광주광역시': '광주', '대전광역시': '대전', '울산광역시': '울산', '세종특별자치시': '세종', '경기도': '경기', '충청북도': '충북', '충청남도': '충남', '전라북도': '전북', '전북특별자치도': '전북', '전라남도': '전남', '경상북도': '경북', '경상남도': '경남' };
 function caseProcAdjTok_(addr, t) { return new RegExp('(^|[\\s(,])' + t + '($|[\\s),])').test(addr) || new RegExp('(^|[\\s(,])[^\\s(,]*시' + t + '($|[\\s),])').test(addr); }
+// [2026-12-29 S-0235] 공고는 그때 이름(인천 중·동·서구, 광주·전남)으로 적혀 있다 — 2026-07-01 뒤 새 이름 주소를 공고의 옛 이름으로 바꿔 견준다.
+//  안 바꾸면 「제물포구」·「전남광주통합특별시」 주소가 「지정된 적 없음」으로 말없이 빠져 중과·거주요건이 틀린다.
+//  제물포구 = 옛 중구 내륙 + 옛 동구(두 구는 모든 공고에서 함께 지정·해제되어 어느 쪽이든 판정이 같다). 영종구 = 옛 중구, 서해구·검단구 = 옛 서구
+function caseProcAdjOldName_(addr) {
+  let a = String(addr || '');
+  if (/인천/.test(a)) a = a.replace(/(제물포구|영종구)(?=$|[\s),])/g, '중구').replace(/(서해구|검단구)(?=$|[\s),])/g, '서구');
+  a = a.replace(/전남\s*광주(?:통합)?(?:특별시)?(\s+)([가-힣]+)/g, function (all, sp, w) { return (/^(동구|서구|남구|북구|광산구)$/.test(w) ? '광주광역시' : '전라남도') + sp + w; });
+  return a;
+}
 // 주소 하나가 공고 한 줄(area)에 드는지 — 'yes' | 'no' | 'unknown'(읍면동·지구 경계를 몰라 못 가름)
 function caseProcAdjMatch_(addr, m) {
-  const a = ' ' + String(addr || '').replace(/[,·]/g, ' ') + ' ';
+  const a = ' ' + caseProcAdjOldName_(addr).replace(/[,·]/g, ' ') + ' ';
   let sd = '';
   Object.keys(CASEPROC_ADJ_SIDO_).forEach(function (k) { if (a.indexOf(k) !== -1) sd = CASEPROC_ADJ_SIDO_[k]; });
   if (!sd) ['서울', '부산', '대구', '인천', '광주', '대전', '울산', '세종', '경기'].forEach(function (k) { if (caseProcAdjTok_(a, k)) sd = k; });

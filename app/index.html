@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-29 13:26 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-29 15:15 UTC) -->
   <base target="_top">
   <!-- [2026-12-24] 공용 PC — 세무사님 「언제어디서든 항상 같은 환경」·전자책상 검토서에서 찾은 흠(남의 PC에서 넥스를 쓰고 창만 닫으면
      고객 이름·사건 내용 사본이 그 브라우저에 남음) → 「권커푸배」.
@@ -716,7 +716,56 @@
   body.lay-phone #sideMenu.show-more .menu-group-label[data-phone-more]{ display:block; }
   #sideMenuMoreBtn{ display:none; } body.lay-phone #sideMenuMoreBtn{ display:flex; color:#b9c0d6; }
   body.lay-pc .menu-field{ display:none; }
-  body.lay-phone #view-settings .nx-tab[data-sttab]:not([data-sttab="1"]){ display:none; }
+  /* [2026-12-29 S-0248] 휴대폰 화면 고침(스마트폰_전화면_점검표_20261229) — 모두 휴대폰 배치에서만. 설정 탭 넷(시스템 관리·운영·반영·정비도구·개발자 시험)은 이제 휴대폰에서도 보인다 */
+  body:not(.lay-phone) :is(.nx-phone-only, .nx-tabpick){ display:none !important; }
+  body.lay-phone .nx-phone-only{ display:inline-flex; }
+  body.lay-phone .nx-phone-hide{ display:none !important; }
+  body.lay-phone.nx-present #nxPhoneBar{ display:none !important; } /* 고객에게 보여주는 동안은 「끝내기」만 */
+  /* 서식 목록·진행판·명령표·장부 표 — 옆으로 긴 표를 줄마다 카드로 */
+  body.lay-phone .lsi-cards, body.lay-phone .lsi-cards tbody, body.lay-phone .bk-bgrid, body.lay-phone .bk-bgrid tbody, body.lay-phone #stCmdCard .st-cmd-wrap table, body.lay-phone #stCmdRows,
+  body.lay-phone #lgBody [data-lg-sec="rows"] .lg-rows, body.lay-phone #lgBody [data-lg-sec="rows"] .lg-rows tbody{ display:block; width:100% !important; min-width:0; }
+  body.lay-phone :is(.lsi-cards, .bk-bgrid, .st-cmd-wrap table) :is(thead, colgroup), body.lay-phone .lg-rows tr:has(> th){ display:none; }
+  body.lay-phone .lsi-cards tr{ display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; padding:9px 6px; border-bottom:1px solid var(--line); }
+  body.lay-phone .lsi-cards td{ display:block; border:0; padding:0; position:static !important; box-shadow:none !important; background:none !important; overflow:visible; }
+  body.lay-phone .lsi-cards td .lsi-cell{ height:auto; overflow:visible; white-space:normal; line-height:1.5; }
+  body.lay-phone .lsi-cards td:nth-child(2){ order:-1; flex:1 1 100%; font-weight:700; font-size:14px; }
+  body.lay-phone .lsi-cards td:nth-child(1), body.lay-phone .lsi-cards td:nth-child(4){ color:var(--sub); }
+  body.lay-phone .lsi-cards td:nth-child(3), body.lay-phone .lsi-cards td:has(> .lsi-cell:empty){ display:none; }
+  body.lay-phone .lsi-cards :is(a, .lsi-link){ display:inline-block; padding:7px 4px; }
+  body.lay-phone .bk-bgrid tr[data-key]:not(.bk-more){ display:grid; grid-template-columns:auto minmax(0, 1fr); gap:5px 10px; align-items:center; padding:9px 8px; border-bottom:1px solid var(--line); }
+  body.lay-phone .bk-bgrid tr[data-key]:not(.bk-more) > td{ display:block; border:0; padding:0; white-space:normal; overflow:visible; }
+  body.lay-phone .bk-bgrid tr[data-key]:not(.bk-more) > td:nth-child(2){ font-weight:700; font-size:14px; }
+  body.lay-phone .bk-bgrid tr[data-key]:not(.bk-more) > td:nth-child(3){ grid-column:1 / -1; }
+  body.lay-phone .bk-bgrid tr[data-key]:not(.bk-more) > td:nth-child(4){ grid-column:1 / -1; color:var(--sub); }
+  body.lay-phone .bk-bgrid tr[data-key]:not(.bk-more) > td:nth-child(8){ justify-self:end; }
+  body.lay-phone .bk-bgrid tr[data-key]:not(.bk-more) > :is(td:nth-child(6), td:nth-child(7)){ display:none; }
+  body.lay-phone .bk-bgrid tr[data-key]:not(.bk-more):has(+ .bk-more:not([hidden])) > :is(td:nth-child(6), td:nth-child(7)){ display:block; grid-column:1 / -1; }
+  body.lay-phone .bk-bgrid tr.bk-more:not([hidden]), body.lay-phone .bk-bgrid tr.bk-more td{ display:block; }
+  body.lay-phone .bk-bgrid .bk-acts button{ min-height:36px; }
+  body.lay-phone .bk-bgrid td select{ min-height:36px; }
+  body.lay-phone #stCmdCard:not(.cmd-open) .st-cmd-wrap{ display:none; }
+  body.lay-phone #stCmdRows tr{ display:flex; align-items:center; gap:10px; padding:6px 8px; border-bottom:1px solid var(--line); }
+  body.lay-phone #stCmdRows td{ display:none; border:0; padding:0; }
+  body.lay-phone #stCmdRows td:nth-child(1), body.lay-phone #stCmdRows td:nth-child(8){ display:block; }
+  body.lay-phone #stCmdRows td:nth-child(2){ display:block; flex:1 1 0; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+  /* 사실(장부) — 탭 두 겹은 고르기 칸으로, 칸 장부는 이름·할 일 / 값·근거 카드로 */
+  body.lay-phone .nx-tabpick{ display:block; min-height:38px; font-size:14px; font-weight:700; max-width:100% !important; padding:4px 8px; border:1px solid var(--line); border-radius:7px; background:var(--panel); color:inherit; }
+  body.lay-phone .nx-tabpick + .nx-tabbar{ display:none !important; }
+  body.lay-phone .lg-rows tr{ display:flex; flex-wrap:wrap; align-items:center; gap:2px 10px; padding:7px 4px; border-top:1px solid var(--line); }
+  body.lay-phone .lg-rows tr > td{ display:block; border:0 !important; padding:0 !important; max-width:100% !important; white-space:normal !important; overflow:visible !important; overflow-wrap:anywhere; }
+  body.lay-phone .lg-rows tr > td[colspan]{ flex:1 1 100%; }
+  body.lay-phone .lg-rows tr > td:nth-child(1):not([colspan]){ flex:1 1 0; font-weight:700; font-size:13.5px; }
+  body.lay-phone .lg-rows tr > td.lg-act-td.lg-open{ flex:1 1 100%; order:9; }
+  body.lay-phone .lg-rows tr > td:nth-child(3){ flex:1 1 100%; }
+  body.lay-phone .lg-rows tr > :is(td:nth-child(4), td:nth-child(5), td:nth-child(6)){ color:var(--sub); font-size:12px; }
+  body.lay-phone .lg-rows tr > td:empty{ display:none; }
+  /* 보고서 — 고르기 칸 글자 위아래가 잘리던 것 */
+  body.lay-phone #view-reportwriter select{ padding-top:2px; padding-bottom:2px; line-height:1.35; min-height:32px; height:auto; }
+  /* 글 메모 — 떠 있는 단추가 켜져 있으면 그 자리를 비운다 */
+  body.lay-phone:not(.nx-dock-none) #centerWork #memoText{ padding-right:62px; }
+  /* 손글씨 — 어두운 화면에서도 종이는 희게(펜 색이 안 보이던 것) */
+  html.nx-dark body.lay-phone #centerWork > #view-memo-text #noteCanvasWrap{ filter:invert(1) hue-rotate(180deg); }
+  html.nx-dark body.lay-phone #centerWork > #view-memo-text #noteCanvasWrap canvas{ filter:none !important; }
   /* [2026.11.01] 사건 작업공간 머리줄(script.html nxCbInit_) — 사건 화면 여덟 위에 한 줄, 화면은 그 아래부터 */
   #nxCaseBar{ position:absolute; top:0; left:0; right:0; z-index:30; background:var(--panel); border-bottom:1px solid var(--line); padding:8px 16px 0; }
   #nxCaseBar[hidden]{ display:none; }
@@ -12116,6 +12165,7 @@ function orToNex_(t){
     if (tabsEl && !tabsEl._nxBound){ tabsEl._nxBound = true; tabsEl.addEventListener('click', function(e){ var t = e.target.closest('.nx-tab'); if (!t) return; Array.prototype.forEach.call(tabsEl.querySelectorAll('.nx-tab'), function(b){ b.classList.toggle('active', b === t); }); }); }
     var first = (opts && opts.tab) || 'chLedgerBtn';
     var fb = document.getElementById(first); if (fb) fb.click();
+    if (typeof nxTabPick_ === 'function') nxTabPick_(tabsEl, '도구');
   }
   function lgBindTools_(c, body){
     var tokOk = lgTokOk_;
@@ -12416,7 +12466,7 @@ function orToNex_(t){
           var st = sec.st, list = sec.list;
           if (!list.length) return;
           if (st === '물어볼것' || st === '증빙받을것') list.sort(function(a, b){ var ga = GROUP_ORDER.indexOf(a.group || '그 밖'), gb = GROUP_ORDER.indexOf(b.group || '그 밖'); return (ga < 0 ? 99 : ga) - (gb < 0 ? 99 : gb); });
-          h += '<div style="margin-top:8px;"' + (st === '물어볼것' && !sec.title ? ' id="chLgAskSec"' : '') + '><b class="nx-l3" style="display:inline-block; margin:6px 6px 4px 0;">' + esc(sec.title || (STATE_KO[st] + ' ' + list.length)) + '</b><div style="overflow-x:auto;"><table style="border-collapse:collapse; font-size:12px; white-space:nowrap; margin-top:3px;"><tr><th style="text-align:left;padding:2px 8px;">칸</th>' + (lgTouch ? '<th style="text-align:left;padding:2px 8px;">조치</th>' : '') + '<th style="text-align:left;padding:2px 8px;">값</th><th style="text-align:left;padding:2px 8px;">주인</th><th style="text-align:left;padding:2px 8px;">근거·질문</th><th style="text-align:left;padding:2px 8px;" title="장부가 모은 서류 사실 중 이 칸 값과 같은 값을 말한 것(같은 장부 안에서 쓸 때마다 다시 이음)">이 값을 말한 서류</th>' + (lgTouch ? '' : '<th style="text-align:left;padding:2px 8px;">조치</th>') + '</tr>';
+          h += '<div style="margin-top:8px;"' + (st === '물어볼것' && !sec.title ? ' id="chLgAskSec"' : '') + '><b class="nx-l3" style="display:inline-block; margin:6px 6px 4px 0;">' + esc(sec.title || (STATE_KO[st] + ' ' + list.length)) + '</b><div style="overflow-x:auto;"><table class="lg-rows" style="border-collapse:collapse; font-size:12px; white-space:nowrap; margin-top:3px;"><tr><th style="text-align:left;padding:2px 8px;">칸</th>' + (lgTouch ? '<th style="text-align:left;padding:2px 8px;">조치</th>' : '') + '<th style="text-align:left;padding:2px 8px;">값</th><th style="text-align:left;padding:2px 8px;">주인</th><th style="text-align:left;padding:2px 8px;">근거·질문</th><th style="text-align:left;padding:2px 8px;" title="장부가 모은 서류 사실 중 이 칸 값과 같은 값을 말한 것(같은 장부 안에서 쓸 때마다 다시 이음)">이 값을 말한 서류</th>' + (lgTouch ? '' : '<th style="text-align:left;padding:2px 8px;">조치</th>') + '</tr>';
           var lastGroup = null;
           list.forEach(function(x){
             if ((st === '물어볼것' || st === '증빙받을것') && (x.group || '그 밖') !== lastGroup){ lastGroup = x.group || '그 밖'; h += '<tr><td colspan="6" style="padding:5px 8px 2px; border-top:1px solid var(--line); font-weight:700; background:var(--bg2, #f6f7fa);">📂 ' + esc(lastGroup) + ' <span style="font-weight:400; color:var(--sub);">' + list.filter(function(y){ return (y.group || '그 밖') === lastGroup; }).length + '</span></td></tr>'; }
@@ -12580,10 +12630,11 @@ function orToNex_(t){
         try { var kp0 = window.__lgKeep_ && window.__lgKeep_[c.id]; if (kp0 && Date.now() - kp0.at < 900000) ['chLgOut', 'chLgToolOut'].forEach(function(id){ var el0 = document.getElementById(id); if (el0 && kp0[id]) el0.innerHTML = kp0[id]; }); } catch (e) {}
         var lgKeep_ = function(id, html){ try { window.__lgKeep_ = window.__lgKeep_ || {}; var k = window.__lgKeep_[c.id] = window.__lgKeep_[c.id] || {}; k[id] = html; k.at = Date.now(); } catch (e) {} };
         // [2026.10.29] 바탕 단추 — ①②③④ 칸 바꿔 보기(누른 칸만 펼침), 파일별 사실 보기, 서류 사실 다시 모으기
-        var showSec = function(name){ Array.prototype.forEach.call(body.querySelectorAll('[data-lg-sec]'), function(d){ d.style.display = d.getAttribute('data-lg-sec') === name ? '' : 'none'; }); Array.prototype.forEach.call(body.querySelectorAll('button[data-lg-tab]'), function(b){ b.classList.toggle('active', b.getAttribute('data-lg-tab') === name); }); var dEl = body.querySelector('.lg-tab-detail'), tEl = body.querySelector('button[data-lg-tab="' + name + '"]'); if (dEl) dEl.textContent = tEl ? (tEl.getAttribute('data-lg-detail') || '') : ''; try { sessionStorage.setItem('chLgTab', name); } catch (e) {} };
+        var showSec = function(name){ Array.prototype.forEach.call(body.querySelectorAll('[data-lg-sec]'), function(d){ d.style.display = d.getAttribute('data-lg-sec') === name ? '' : 'none'; }); Array.prototype.forEach.call(body.querySelectorAll('button[data-lg-tab]'), function(b){ b.classList.toggle('active', b.getAttribute('data-lg-tab') === name); }); var dEl = body.querySelector('.lg-tab-detail'), tEl = body.querySelector('button[data-lg-tab="' + name + '"]'); if (dEl) dEl.textContent = tEl ? (tEl.getAttribute('data-lg-detail') || '') : ''; try { sessionStorage.setItem('chLgTab', name); } catch (e) {} if (typeof nxTabPick_ === 'function') nxTabPick_(body.querySelector('.nx-tabbar.sub'), '장부 칸'); };
         Array.prototype.forEach.call(body.querySelectorAll('button[data-lg-tab]'), function(b){ b.addEventListener('click', function(){ showSec(b.getAttribute('data-lg-tab')); }); });
         var tab0 = 'flow'; try { tab0 = sessionStorage.getItem('chLgTab') || 'flow'; } catch (e) {} // [2026.10.29] 처음엔 ⓪ 사건 흐름부터
         if (!body.querySelector('[data-lg-sec="' + tab0 + '"]')) tab0 = 'rows';
+        if (typeof nxTabPick_ === 'function') nxTabPick_(body.querySelector('.nx-tabbar.sub'), '장부 칸');
         showSec(tab0);
         if (window.__lgScrollAsk_){ window.__lgScrollAsk_ = false; showSec('rows'); var askEl = document.getElementById('chLgAskSec') || body.querySelector('[data-lg-sec="rows"]'); if (askEl && askEl.scrollIntoView) setTimeout(function(){ askEl.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 50); } // [F9]
         // [2026.11.01 물건 장부] 고치기 → 아래 칸에 채움 · 저장(새 줄이거나 고친 줄) · 지우기 · 양도 자산으로
@@ -12991,7 +13042,7 @@ function orToNex_(t){
       </form>
       <div class="lsp-wrap" id="lspWrap">
         <div id="lspList" class="lsp-list"><div class="lsi-note">국세법령정보시스템의 예규·판례·심판례를 찾습니다(0원). 고객 이름은 넣지 마세요.</div></div>
-        <div id="lspDoc" class="lsp-doc"><div class="lsi-note">왼쪽에서 글을 고르면 원문이 나옵니다.</div></div>
+        <div id="lspDoc" class="lsp-doc"><div class="lsi-note">목록에서 글을 고르면 원문이 나옵니다.</div></div>
       </div>
     </div>
     <!-- [2026-12-23 차례 6] 자료실 — 걷은 「고객 열람」 화면 안에 있던 서식·해설서 폴더 보기를 그대로 옮김 -->
@@ -13972,7 +14023,7 @@ function orToNex_(t){
         lsiCell_(r.법제처 ? '<a href="' + lsiEsc_(r.법제처) + '" target="_blank" rel="noopener">법제처 ↗</a>' : ''),
         lsiCell_(fileHtml), lsiCell_(lsiOldFilesHtml_(r.formNo)), lsiCell_(mapHtml)];
     });
-    html += lsiGridHtml_([{ h: '서식번호', w: 10 }, { h: '서식 이름', w: 24 }, { h: '법령', w: 15 }, { h: '개정일', w: 7 }, { h: '법제처', w: 5.5 }, { h: '원본', w: 13 }, { h: '옛 판(예전 폴더)', w: 12 }, { h: '칸 해설', w: 13 }], gridRows);
+    html += lsiGridHtml_([{ h: '서식번호', w: 10 }, { h: '서식 이름', w: 24 }, { h: '법령', w: 15 }, { h: '개정일', w: 7 }, { h: '법제처', w: 5.5 }, { h: '원본', w: 13 }, { h: '옛 판(예전 폴더)', w: 12 }, { h: '칸 해설', w: 13 }], gridRows, 'lsi-cards');
     html += '<div class="nx-help">원본 옆 "?"는 서식번호만 같거나 제목으로 짝지은 것입니다(마우스를 올리면 이유가 보입니다).' + (lsiFolderFiles_ ? ' 이 세목에서 원본을 못 찾은 서식 ' + noFile + '개.' : '') + '</div></div>';
     html += '<div id="lsiFormMapBox"></div>';
     if (lsiFolderFiles_) html += lsiUnmatchedHtml_();
@@ -14211,8 +14262,14 @@ function orToNex_(t){
   //  (caseProcAdjMatch_·caseProcAdjAreaAt_)와 같다 — 읍·면·동·지구 경계를 주소로 못 가르면 '확인 필요'(토지이용계획 확인).
   var LSI_ADJ_SIDO_ = { '서울특별시': '서울', '서울시': '서울', '부산광역시': '부산', '대구광역시': '대구', '인천광역시': '인천', '광주광역시': '광주', '대전광역시': '대전', '울산광역시': '울산', '세종특별자치시': '세종', '경기도': '경기', '충청북도': '충북', '충청남도': '충남', '전라북도': '전북', '전북특별자치도': '전북', '전라남도': '전남', '경상북도': '경북', '경상남도': '경남' };
   function lsiAdjTok_(addr, t){ return new RegExp('(^|[\\s(,])' + t + '($|[\\s),])').test(addr) || new RegExp('(^|[\\s(,])[^\\s(,]*시' + t + '($|[\\s),])').test(addr); }
+  // [2026-12-30 S-0235] 2026-07-01 뒤 새 이름(제물포구·영종구·서해구·검단구·전남광주통합특별시)을 공고의 옛 이름으로 바꿔 견준다 — AdjArea.js caseProcAdjOldName_와 같은 규칙
+  function lsiAdjOldName_(addr){
+    var a = String(addr || '');
+    if (/인천/.test(a)) a = a.replace(/(제물포구|영종구)(?=$|[\s),])/g, '중구').replace(/(서해구|검단구)(?=$|[\s),])/g, '서구');
+    return a.replace(/전남\s*광주(?:통합)?(?:특별시)?(\s+)([가-힣]+)/g, function(all, sp, w){ return (/^(동구|서구|남구|북구|광산구)$/.test(w) ? '광주광역시' : '전라남도') + sp + w; });
+  }
   function lsiAdjMatch_(addr, m){
-    var a = ' ' + String(addr || '').replace(/[,·]/g, ' ') + ' ';
+    var a = ' ' + lsiAdjOldName_(addr).replace(/[,·]/g, ' ') + ' ';
     var sd = '';
     Object.keys(LSI_ADJ_SIDO_).forEach(function(k){ if (a.indexOf(k) !== -1) sd = LSI_ADJ_SIDO_[k]; });
     if (!sd) ['서울', '부산', '대구', '인천', '광주', '대전', '울산', '세종', '경기'].forEach(function(k){ if (lsiAdjTok_(a, k)) sd = k; });
@@ -14365,9 +14422,9 @@ function orToNex_(t){
   function lsiCell_(html, title){ return '<span class="lsi-cell"' + (title ? ' title="' + lsiEsc_(title) + '"' : '') + '>' + (html || '') + '</span>'; }
   function lsiTextCell_(v){ var t = lsiPlain_(v); return lsiCell_(lsiEsc_(t), t); }
   // cols: [{ h: '칸 이름', w: 12 }] (w = em) / rows: [[칸 html, …]] — 각 칸 html은 lsiCell_로 감싼 것
-  function lsiGridHtml_(cols, rows){
+  function lsiGridHtml_(cols, rows, cls){ // cls: 휴대폰에서 카드로 바꿀 표는 'lsi-cards'(style.html)
     var total = cols.reduce(function(n, c){ return n + c.w; }, 0);
-    return '<div class="lsi-grid-wrap"><table class="lsi-grid" style="width:' + total + 'em;"><colgroup>' + cols.map(function(c){ return '<col style="width:' + c.w + 'em;">'; }).join('') + '</colgroup>' +
+    return '<div class="lsi-grid-wrap"><table class="lsi-grid' + (cls ? ' ' + cls : '') + '" style="width:' + total + 'em;"><colgroup>' + cols.map(function(c){ return '<col style="width:' + c.w + 'em;">'; }).join('') + '</colgroup>' +
       '<thead><tr>' + cols.map(function(c){ return '<th>' + lsiCell_(lsiEsc_(c.h), c.h) + '</th>'; }).join('') + '</tr></thead><tbody>' +
       rows.map(function(r){ return '<tr>' + r.map(function(td){ return '<td>' + td + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>';
   }
@@ -55236,7 +55293,7 @@ document.addEventListener('click', function(e){ var x = e.target.closest && e.ta
 
   function renderDoc_(){
     var box = document.getElementById('tpiDoc'); if (!box) return;
-    if (!cur_){ box.innerHTML = '<div class="tpi-note">왼쪽 목록에서 아이템을 고르세요.</div>'; return; }
+    if (!cur_){ box.innerHTML = '<div class="tpi-note">목록에서 아이템을 고르세요.</div>'; return; }
     // 제목은 문서 첫 줄(# 제목)이 보여 주므로 이 줄엔 다시 쓰지 않는다(시각적 중복). 고치는 중일 때만 파일 이름을 보인다.
     var head = '<div class="tpi-bar"><span class="tpi-note">' + esc_(cur_.group) + (editing_ ? ' · ' + esc_(title_(cur_.name)) : '') + '</span>' +
       '<span style="margin-left:auto; display:flex; gap:6px; flex-wrap:wrap;">' +
@@ -60929,6 +60986,8 @@ async function rwOpenParaLock_(){
     first = first.slice(0, 30).replace(/[\\\/:*?"<>|]/g, '').trim();
     return first || ('메모_' + memoStamp_());
   }
+  // [2026-12-29 S-0255] 커버화면 적기(coverwrite.html) — 지금 고른 메모 폴더에 첫 줄+시각 이름으로
+  window.nxMemoQuickSave_ = function(text){ var n = memoGenDefaultName_(text); return saveAsGeneralMemo_(text, null, /^메모_\d/.test(n) ? n : n + '_' + memoStamp_()); };
   // 폴더(예전 이름 노트북)를 펼쳐 보이고 고른다 — 폴더마다 메모 수와 최근 메모 이름(세무사님 "폴더만 잘 보여주면 된다")
   function renderGenFolderList_(){
     if (!memoGenFolderListEl) return;
@@ -63893,7 +63952,7 @@ async function rwOpenParaLock_(){
         <tbody id="tgRows"><tr><td colspan="3" style="color:var(--sub);">불러오는 중…</td></tr></tbody></table></div>
     </div>
     <div class="tg-one" id="tgOne">
-      <div class="explorer-status" id="tgEmpty">왼쪽에서 사례를 고르거나 「새 사례」를 누르세요.</div>
+      <div class="explorer-status" id="tgEmpty">목록에서 사례를 고르거나 「새 사례」를 누르세요.</div>
       <div id="tgForm" hidden>
         <div class="tg-meta" id="tgMeta"></div>
         <div class="tg-field"><label>제목</label><input type="text" id="tgTitle" maxlength="200" placeholder="예: 농지 매매 뒤 미등기 전매 — 양도 사실이 잡히지 않는 경우"></div>
@@ -64203,7 +64262,7 @@ async function rwOpenParaLock_(){
         <thead><tr><th>제목</th><th>갈래</th><th>상태</th></tr></thead><tbody id="hwRows"><tr><td colspan="3">불러오는 중…</td></tr></tbody></table></div>
     </div>
     <div class="hw-one">
-      <div class="explorer-status" id="hwEmpty">왼쪽에서 글을 고르거나 「새 글」을 누르세요.</div>
+      <div class="explorer-status" id="hwEmpty">목록에서 글을 고르거나 「새 글」을 누르세요.</div>
       <div id="hwForm" hidden>
         <div class="hw-meta" id="hwMeta"></div>
         <div class="nx-tabbar" style="margin-bottom:8px;">
@@ -64549,7 +64608,7 @@ function hpShort_(p, k) {
     if (!hw_('hwTitle').value.trim()){ toast('무엇에 대한 글인지 제목부터 적어 주세요'); hw_('hwTitle').focus(); return; }
     if (typeof window.nxAiAskCmd_ !== 'function'){ toast('넥스 창을 찾지 못했습니다'); return; }
     (hw_('hwBody').value.trim() ? nxConfirm_('본문이 이미 있습니다. 넥스가 이 글을 바탕으로 다시 쓰게 할까요? 지금 글은 바뀝니다.') : Promise.resolve(true)).then(function(ok){ if (!ok) return;
-      hwSave_().then(function(s){ if (!s) return; if (window.nxAiAskCmd_('홈페이지 글 초안을 써 줘. 제목 「' + HW_.p.title + '」, 갈래 ' + (HW_.p.field || '알맞게') + ', 종류 ' + (HW_.p.kind || '알맞게') + '. screen_action hpost_list로 「쓰는법」을 읽고, 근거 조문은 원문을 확인한 뒤, hpost_save(id: ' + HW_.id + ')로 저장하고 hpost_check로 검문까지 봐 줘. 올리지는 마.')) hwSay_('넥스에게 초안을 맡겼습니다 — 끝나면 왼쪽 목록에서 이 글을 다시 누르세요.'); }); });
+      hwSave_().then(function(s){ if (!s) return; if (window.nxAiAskCmd_('홈페이지 글 초안을 써 줘. 제목 「' + HW_.p.title + '」, 갈래 ' + (HW_.p.field || '알맞게') + ', 종류 ' + (HW_.p.kind || '알맞게') + '. screen_action hpost_list로 「쓰는법」을 읽고, 근거 조문은 원문을 확인한 뒤, hpost_save(id: ' + HW_.id + ')로 저장하고 hpost_check로 검문까지 봐 줘. 올리지는 마.')) hwSay_('넥스에게 초안을 맡겼습니다 — 끝나면 목록에서 이 글을 다시 누르세요.'); }); });
   }
   // ---- 바깥에 올리기 ----
   function hwOutKey_(){ return hw_('hwOutSel').value; }
@@ -64685,7 +64744,7 @@ function hpShort_(p, k) {
         <tbody id="bkRows"><tr><td colspan="4" style="color:var(--sub);">불러오는 중…</td></tr></tbody></table></div>
     </div>
     <div class="bk-one">
-      <div class="explorer-status" id="bkEmpty">왼쪽에서 거래처를 고르거나 「새 거래처」를 누르세요.</div>
+      <div class="explorer-status" id="bkEmpty">목록에서 거래처를 고르거나 「새 거래처」를 누르세요.</div>
       <form id="bkForm" hidden autocomplete="off">
         <div class="bk-meta" id="bkMeta"></div>
         <div id="bkSecs"></div>
@@ -71764,7 +71823,7 @@ function bizAdjCalc(i) {
   <div class="ec-wrap" id="ecWrap">
     <div class="ec-rooms" id="ecRooms"><div class="ec-empty">불러오는 중…</div></div>
     <div class="ec-conv">
-      <div class="ec-top" id="ecTop"><button type="button" class="ghost-btn sm ec-back" id="ecBack">목록</button><span class="ph">왼쪽에서 고객을 고르세요.</span></div>
+      <div class="ec-top" id="ecTop"><button type="button" class="ghost-btn sm ec-back" id="ecBack">목록</button><span class="ph">목록에서 고객을 고르세요.</span></div>
       <div class="ec-newbar" id="ecNewBar" hidden></div>
       <div class="ec-newbar ec-desk" id="ecDesk" hidden></div>   <!-- [2026-12-23 차례 3] 창구 의뢰 — 지금 상태와 다음에 누를 단추 -->
       <div class="ec-selbar" id="ecSelBar" hidden></div>
@@ -71893,7 +71952,7 @@ function bizAdjCalc(i) {
         var set = function(m){ var w = ecEl_('ecWrap'); if (m !== 'list' && m !== 'chat') m = 'both'; EC_.mode = m; w.classList.toggle('list-hidden', m === 'chat'); w.classList.toggle('list-only', m === 'list');
           if (b){ b.textContent = m === 'chat' ? '»' : '«'; b.title = m === 'chat' ? '고객 목록 열기' : '고객 목록 숨기기'; }
           if (seg) seg.querySelectorAll('[data-ec-mode]').forEach(function(x){ x.setAttribute('aria-pressed', x.getAttribute('data-ec-mode') === m ? 'true' : 'false'); });
-          var ph = ecEl_('ecTop').querySelector('span.ph'); if (ph) ph.textContent = m === 'chat' ? '머리줄 「◫ 같이」나 「☰ 목록」을 눌러 고객을 고르세요.' : '왼쪽에서 고객을 고르세요.'; };
+          var ph = ecEl_('ecTop').querySelector('span.ph'); if (ph) ph.textContent = m === 'chat' ? '머리줄 「◫ 같이」나 「☰ 목록」을 눌러 고객을 고르세요.' : '목록에서 고객을 고르세요.'; };
         // [2026-12-22] 세무사님 「사건목록과 이음챗 모두 열릴때 목록과 내용이 <같이>열리는 것을 디폴트로 하라」 — 열 때마다 같이(나눈 화면도). 지금 연 동안 고르신 것은 그대로
         var load = function(){ return 'both'; };
         var keep = function(m){ set(m); try { localStorage.setItem(Kfn(), EC_.mode); } catch (e) {} };
@@ -72095,7 +72154,7 @@ function bizAdjCalc(i) {
     var nb = ecEl_('ecNewBar'); if (nb) nb.hidden = true; // 앞 방의 「새 문의」 띠가 닫힌 뒤에도 남던 것
     ecEl_('ecWrap').classList.remove('open'); ecDrawRooms_();
     var hid = ecEl_('ecWrap').classList.contains('list-hidden');
-    ecEl_('ecTop').innerHTML = '<button type="button" class="ghost-btn sm ec-back" id="ecBack">목록</button><span class="ph">' + (hid ? '머리줄 「◫ 같이」나 「☰ 목록」을 눌러 고객을 고르세요.' : '왼쪽에서 고객을 고르세요.') + '</span>';
+    ecEl_('ecTop').innerHTML = '<button type="button" class="ghost-btn sm ec-back" id="ecBack">목록</button><span class="ph">' + (hid ? '머리줄 「◫ 같이」나 「☰ 목록」을 눌러 고객을 고르세요.' : '목록에서 고객을 고르세요.') + '</span>';
     ecEl_('ecBack').addEventListener('click', function(){ ecEl_('ecWrap').classList.remove('open'); });
     ecEl_('ecList').innerHTML = '';
     ecDropSync_();
@@ -73652,7 +73711,7 @@ function bizAdjCalc(i) {
   function engine(){
     if (window.NX_FIN_ENGINE) { E = window.NX_FIN_ENGINE; return Promise.resolve(); }
     return new Promise(function(ok, no){
-      var s = document.createElement('script'); s.src = (window.NX_FIN_ENGINE_SRC || '/app/fin-engine.js?v=76da129347');
+      var s = document.createElement('script'); s.src = (window.NX_FIN_ENGINE_SRC || '/app/fin-engine.js?v=6aec46a653');
       s.onload = function(){ E = window.NX_FIN_ENGINE; E ? ok() : no(new Error('셈하는 코드를 읽지 못했습니다')); };
       s.onerror = function(){ no(new Error('셈하는 코드를 받지 못했습니다 — 인터넷 연결을 확인해 주세요')); };
       document.head.appendChild(s);
@@ -74741,6 +74800,148 @@ function bizAdjCalc(i) {
       <div style="display:flex; flex-wrap:wrap; gap:6px;"><button type="button" class="ghost-btn" id="stBtnUsage">표 보기</button><button type="button" class="ghost-btn" id="stBtnUsageRun" title="밤을 기다리지 않고 지금 한 번 잽니다(비용 0, 30초 안팎)">지금 재기</button></div>
       <div id="stUsageOut" style="margin-top:8px;"></div>
     </div>
+    <!-- [2026-12-29 요청#R2612272200] 설정 › 시스템 관리 「AI 정보」 카드 — 글만 있는 카드(서버 호출 0). settings.html이 끼워 넣는다.
+     내용은 2026-12-29에 확인한 것. 고칠 땐 확인한 날도 같이 바꾼다. -->
+<style>
+  #stAiInfoCard details details{ border-top:1px solid var(--line); padding:6px 0; }
+  #stAiInfoCard .ai-tbl{ overflow-x:auto; margin:6px 0; }
+  #stAiInfoCard table{ border-collapse:collapse; width:100%; min-width:460px; font-size:13px; }
+  #stAiInfoCard th, #stAiInfoCard td{ border:1px solid var(--line); padding:5px 8px; text-align:left; vertical-align:top; line-height:1.55; }
+  #stAiInfoCard th{ white-space:nowrap; background:var(--bg); }
+  #stAiInfoCard .ai-p, #stAiInfoCard .nx-li, #stAiInfoCard .ai-num{ font-size:13px; line-height:1.65; margin:4px 0; color:var(--ink); overflow-wrap:anywhere; }
+  #stAiInfoCard .ai-num{ display:flex; gap:6px; }
+  #stAiInfoCard .ai-num > div{ min-width:0; }
+  #stAiInfoCard .ai-num > :first-child{ flex:0 0 auto; white-space:nowrap; }
+  /* 휴대폰 — 표를 옆으로 밀지 않게 줄마다 쌓는다(첫 칸이 이름) */
+  body.lay-phone #stAiInfoCard :is(table, tbody, tr, td){ display:block; min-width:0; }
+  body.lay-phone #stAiInfoCard thead{ display:none; }
+  body.lay-phone #stAiInfoCard tr{ padding:7px 0; border-top:1px solid var(--line); }
+  body.lay-phone #stAiInfoCard td{ border:0; padding:1px 2px; overflow-wrap:anywhere; }
+  body.lay-phone #stAiInfoCard td:first-child{ font-weight:700; }
+  #stAiInfoCard code{ background:var(--bg); border:1px solid var(--line); border-radius:4px; padding:0 4px; overflow-wrap:anywhere; }
+</style>
+<div class="card" data-sttab="2" id="stAiInfoCard">
+<details class="kh-sec">
+<summary class="nx-l3">AI 정보 — API와 CLI·제미나이 연결·오픈소스 모델·클라우드로 쓰기</summary>
+<div class="nx-li">확인한 날: 2026-12-29. 숫자가 달린 문장은 그 번호를 누르면 근거 쪽이 열립니다. 번호 없는 문장은 풀이이거나 Claude의 의견입니다.</div>
+<div class="nx-li">이 분야는 몇 달 만에 이름과 조건이 바뀝니다. 돈이나 연결을 정하기 전에는 근거 쪽을 다시 여십시오.</div>
+<div class="nx-li">바탕이 되는 결정: 주된 AI는 Claude 하나, 나머지는 무료로. 고객 서류는 무료 API로 보내지 않음. 유료 제미나이 API는 쓰지 않음.</div>
+<details open><summary class="nx-l4">1. 한눈에</summary>
+<div class="ai-tbl"><table><thead><tr><th>궁금한 것</th><th>결론</th></tr></thead><tbody><tr><td>API와 CLI</td><td>API는 프로그램끼리 주고받는 창구, CLI는 사람이 글자로 시키는 창. CLI도 뒤에서는 AI 회사 서버를 부름</td></tr>
+<tr><td>제미나이 CLI를 회사 계정으로</td><td>이제는 「안티그래비티 CLI」에 회사 구글 계정으로 로그인하는 길이 맞음. 무료 시작 몫이 있음</td></tr>
+<tr><td>오픈소스 모델</td><td>지금은 설치할 까닭이 작음. 세무사님 노트북(메모리 7.8GB)으로는 작은 것만 시험해 볼 수 있음</td></tr>
+<tr><td>lps</td><td>어느 뜻으로 쓰신 말인지 아직 모릅니다(세무사님이 알려 주셔야 함). 후보 어느 쪽이든 지금 꼭 필요하지는 않아 보임</td></tr>
+<tr><td>설치 없이 쓰기</td><td>Claude는 claude.ai/code에서 바로 됨. 제미나이 쪽 웹판의 원격 작업은 회사 계정이면 유료가 필요함(웹 화면만 무료 몫으로 되는지는 [확인 필요])</td></tr></tbody></table></div>
+</details>
+<details><summary class="nx-l4">2. API와 CLI의 관계</summary>
+<div class="ai-p"><b>결론: 둘은 경쟁하는 것이 아니라 층이 다릅니다. 넥스 서버는 API를, 개발 작업은 CLI나 앱을 씁니다.</b></div>
+<div class="nx-li">API는 두 프로그램 사이의 약속된 창구입니다. (<a href="https://aws.amazon.com/what-is/api/" target="_blank" rel="noopener">출처 1</a>, 12-29 확인)</div>
+<div class="nx-li">CLI는 마우스 대신 자판으로 글자 명령을 넣어 쓰는 방식입니다. (<a href="https://aws.amazon.com/what-is/cli/" target="_blank" rel="noopener">출처 2</a>, 12-29 확인)</div>
+<div class="nx-li">식당에 비유하면 API는 주방으로 통하는 주문 창구이고, CLI와 앱은 그 창구에 주문을 넣어 주는 종업원입니다.</div>
+<div class="nx-li">Claude에는 이름이 비슷한 CLI가 둘 있습니다.</div>
+<div class="nx-li" style="margin-left:18px;">「Claude Code」: 파일을 읽고 고치고 명령을 돌리는 작업 도구입니다. 검은 창, 편집기, 데스크톱 앱, 웹에서 쓸 수 있습니다. (<a href="https://code.claude.com/docs/en/overview" target="_blank" rel="noopener">출처 3</a>, 12-29 확인)</div>
+<div class="nx-li" style="margin-left:18px;">「ant」: Claude API를 검은 창에서 직접 불러 보는 개발자용 도구입니다. 윈도에서는 WSL이라는 리눅스 칸 안에 깔 수 있다고 안내합니다. (<a href="https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart" target="_blank" rel="noopener">출처 4</a>, 12-29 확인)</div>
+<div class="ai-p">돈이 나가는 곳이 다릅니다.</div>
+<div class="ai-tbl"><table><thead><tr><th>쓰는 길</th><th>돈</th></tr></thead><tbody><tr><td>Claude 앱, Claude Code에 구독 계정으로 로그인</td><td>Pro, Max, Ultra 구독에 들어 있음 (<a href="https://support.claude.com/en/articles/11145838-use-claude-code-with-your-pro-or-max-plan" target="_blank" rel="noopener">출처 5</a>, 12-29 확인)</td></tr>
+<tr><td>Claude API (넥스 서버가 쓰는 길)</td><td>구독과 따로 계산. Max, Ultra, Team 구독에는 달마다 API 몫이 조금 딸려 옴 (<a href="https://support.claude.com/en/articles/9876003-i-have-a-paid-claude-subscription-pro-max-team-or-enterprise-plans-why-do-i-have-to-pay-separately-to-use-the-claude-api-and-console" target="_blank" rel="noopener">출처 6</a>, 12-29 확인)</td></tr></tbody></table></div>
+<div class="nx-li">조심할 점: PC에 <code>ANTHROPIC_API_KEY</code>라는 열쇠가 적혀 있으면 Claude Code가 구독 대신 그 열쇠를 써서 API 요금이 나갑니다. (<a href="https://support.claude.com/en/articles/11145838-use-claude-code-with-your-pro-or-max-plan" target="_blank" rel="noopener">출처 5</a>, 12-29 확인)</div>
+</details>
+<details><summary class="nx-l4">3. 제미나이를 구글 워크스페이스 계정으로 CLI에 연결하기</summary>
+<div class="ai-p"><b>결론: 「제미나이 CLI」 대신 「안티그래비티(Antigravity) CLI」를 깔고 회사 계정으로 로그인합니다. 돈을 내지 않아도 시작 몫은 쓸 수 있습니다.</b></div>
+<div class="ai-p">무엇이 바뀌었나</div>
+<div class="nx-li">무료 이용자와 Google One 이용자의 제미나이 CLI는 2026년 6월 18일에 안티그래비티 CLI로 바뀌었습니다. (<a href="https://geminicli.com/docs/get-started/authentication/" target="_blank" rel="noopener">출처 7</a>, 12-29 확인)</div>
+<div class="nx-li">옛 제미나이 CLI에 회사 계정으로 들어가려면 구글 클라우드 프로젝트가 필요합니다. (<a href="https://geminicli.com/docs/get-started/authentication/" target="_blank" rel="noopener">출처 7</a>, 12-29 확인)</div>
+<div class="nx-li">옛 제미나이 CLI는 워크스페이스 AI Standard와 Plus 등급을 지원하지 않는다고 적혀 있습니다. (<a href="https://geminicli.com/docs/resources/quota-and-pricing/" target="_blank" rel="noopener">출처 8</a>, 12-29 확인)</div>
+<div class="nx-li">2026년 12월 15일부터 워크스페이스 Business, Enterprise 요금제의 회사 계정으로 안티그래비티에 들어갈 수 있게 열리기 시작했습니다. (<a href="https://workspaceupdates.googleblog.com/2026/12/simplify-and-manage-google-antigravity-usage-for-Google-Workspace-accounts-and-explore-Google-AI-in-the-new-AI-discovery-hub.html" target="_blank" rel="noopener">출처 9</a>, 12-29 확인)</div>
+<div class="nx-li">이때 따로 구글 클라우드 프로젝트를 만들지 않아도 됩니다. (<a href="https://workspaceupdates.googleblog.com/2026/12/simplify-and-manage-google-antigravity-usage-for-Google-Workspace-accounts-and-explore-Google-AI-in-the-new-AI-discovery-hub.html" target="_blank" rel="noopener">출처 9</a>, 12-29 확인)</div>
+<div class="ai-p">연결하는 차례</div>
+<div class="ai-num"><span>1.</span><div>(관리자) 대개 할 일이 없습니다. 대상 조직에는 처음부터 켜져 있습니다. (<a href="https://knowledge.workspace.google.com/admin/generative-ai/gemini-for-business/set-up-antigravity" target="_blank" rel="noopener">출처 10</a>, 12-29 확인)<br>막혀 있으면 구글 관리 콘솔에서 「Google Cloud Platform」과 「AI developer tools」 설정을 봅니다. (<a href="https://knowledge.workspace.google.com/admin/generative-ai/gemini-for-business/set-up-antigravity" target="_blank" rel="noopener">출처 10</a>, 12-29 확인)</div></div>
+<div class="ai-num"><span>2.</span><div>윈도 파워셸을 열고 아래 한 줄을 넣습니다. (<a href="https://antigravity.google/docs/getting-started" target="_blank" rel="noopener">출처 11</a>, 12-29 확인)<br><code>irm https://antigravity.google/cli/install.ps1 | iex</code></div></div>
+<div class="ai-num"><span>3.</span><div>새 창에서 <code>agy --version</code>을 쳐서 판 번호를 봅니다. (<a href="https://antigravity.google/docs/getting-started" target="_blank" rel="noopener">출처 11</a>, 12-29 확인) 회사 계정은 1.5.31 이상이어야 합니다. (<a href="https://workspaceupdates.googleblog.com/2026/12/simplify-and-manage-google-antigravity-usage-for-Google-Workspace-accounts-and-explore-Google-AI-in-the-new-AI-discovery-hub.html" target="_blank" rel="noopener">출처 9</a>, 12-29 확인)</div></div>
+<div class="ai-num"><span>4.</span><div><code>agy</code>를 치면 로그인 방법을 고르게 됩니다. (<a href="https://antigravity.google/docs/cli/install" target="_blank" rel="noopener">출처 12</a>, 12-29 확인) 여기서 회사 이메일로 구글 로그인을 합니다. (<a href="https://knowledge.workspace.google.com/ai/antigravity" target="_blank" rel="noopener">출처 13</a>, 12-29 확인)</div></div>
+<div class="ai-num"><span>5.</span><div>유료 요금제가 안 보이면 무료 시작 몫으로 계속하면 됩니다. (<a href="https://knowledge.workspace.google.com/ai/antigravity" target="_blank" rel="noopener">출처 13</a>, 12-29 확인)</div></div>
+<div class="ai-p">돈과 한도</div>
+<div class="nx-li">유료 결제는 처음에 꺼져 있습니다. 관리자가 팀 요금제를 사거나 미리 충전하지 않으면 요금이 나가지 않습니다. (<a href="https://workspaceupdates.googleblog.com/2026/12/simplify-and-manage-google-antigravity-usage-for-Google-Workspace-accounts-and-explore-Google-AI-in-the-new-AI-discovery-hub.html" target="_blank" rel="noopener">출처 9</a>, 12-29 확인)</div>
+<div class="nx-li">무료 시작 몫이 하루 몇 번인지는 구글 쪽에 숫자가 없습니다. [확인 필요]</div>
+<div class="nx-li">구글 문서끼리 말이 다릅니다. 요금제 쪽은 「일반 워크스페이스 구독에는 안티그래비티 사용이 들어 있지 않다」고 하고 (<a href="https://antigravity.google/docs/plans" target="_blank" rel="noopener">출처 14</a>, 12-29 확인), 워크스페이스 도움말은 「무료 시작 몫이 기본으로 켜져 있다」고 합니다. (<a href="https://knowledge.workspace.google.com/ai/antigravity" target="_blank" rel="noopener">출처 13</a>, 12-29 확인) 「본격 사용은 빼고 맛보기만」으로 읽히지만 실제 로그인으로 확인해야 합니다. [확인 필요]</div>
+<div class="ai-p">자료 보호</div>
+<div class="nx-li">회사 계정의 코드, 물음, 자료를 구글 생성형 AI 학습에 쓰지 않는다고 밝힙니다. (<a href="https://knowledge.workspace.google.com/ai/antigravity" target="_blank" rel="noopener">출처 13</a>, 12-29 확인)</div>
+<div class="nx-li">다만 관리자가 물음 기록을 보거나 자료 유출을 막는 기능은 아직 지원하지 않습니다. (<a href="https://knowledge.workspace.google.com/admin/generative-ai/gemini-for-business/set-up-antigravity" target="_blank" rel="noopener">출처 10</a>, 12-29 확인)</div>
+<div class="nx-li">그래서 고객 서류를 다루는 데 쓰지 말고, 고객을 알아볼 수 없는 일에만 쓰기를 권합니다.</div>
+<div class="ai-p">섞지 말 것: AI 스튜디오에서 받는 「무료 API 열쇠」는 다른 길입니다.</div>
+<div class="nx-li">무료 API는 사람이 입력과 답을 읽을 수 있으니 민감한 정보, 비밀, 개인정보를 넣지 말라고 약관에 적혀 있습니다. (<a href="https://aistudio.google.com/docs/terms" target="_blank" rel="noopener">출처 15</a>, 12-29 확인)</div>
+<div class="nx-li">요금표에도 무료 등급의 내용은 「제품 개선에 쓰임: 예」로 되어 있습니다. (<a href="https://aistudio.google.com/docs/pricing" target="_blank" rel="noopener">출처 16</a>, 12-29 확인)</div>
+</details>
+<details><summary class="nx-l4">4. 오픈소스 모델의 종류와 고르는 기준</summary>
+<div class="ai-p"><b>결론: 고객 서류를 밖으로 내보내지 않고 AI를 쓰고 싶을 때 의미가 있습니다. 지금은 Claude로 충분하고, 시험하려면 Gemma 4의 작은 것부터가 맞습니다.</b></div>
+<div class="nx-li">오픈소스 AI의 정식 뜻은 학습 자료 정보, 프로그램 코드, 모델 값까지 내놓아 누구나 쓰고 고치고 나눌 수 있는 것입니다. (<a href="https://opensource.org/ai/open-source-ai-definition" target="_blank" rel="noopener">출처 17</a>, 12-29 확인)</div>
+<div class="nx-li">흔히 「오픈소스 모델」이라 부르는 것 가운데는 모델 값만 내려받게 한 「공개 가중치」 모델이 많습니다. 쓰는 데는 비슷하지만 허가 조건을 따로 봐야 합니다.</div>
+<div class="ai-p">지금 살펴볼 만한 것 (순위표가 아니라 크기별 보기입니다)</div>
+<div class="ai-tbl"><table><thead><tr><th>모델</th><th>만든 곳</th><th>허가</th><th>필요한 크기</th></tr></thead><tbody><tr><td>Gemma 4 E2B, E4B</td><td>구글</td><td>Apache 2.0 (<a href="https://huggingface.co/google/gemma-4-E4B-it" target="_blank" rel="noopener">출처 18</a>, 12-29 확인)</td><td>줄인 판 메모리 약 2.9GB, 4.5GB부터 (<a href="https://gemma.ai/models/gemma-4/" target="_blank" rel="noopener">출처 19</a>, 12-29 확인)</td></tr>
+<tr><td>Gemma 4 12B</td><td>구글</td><td>Apache 2.0 (<a href="https://huggingface.co/google/gemma-4-12B-it" target="_blank" rel="noopener">출처 20</a>, 12-29 확인)</td><td>줄인 판 메모리 약 6.7GB부터 (<a href="https://gemma.ai/models/gemma-4/" target="_blank" rel="noopener">출처 19</a>, 12-29 확인)</td></tr>
+<tr><td>gpt-oss-20b</td><td>OpenAI</td><td>Apache 2.0 (<a href="https://huggingface.co/openai/gpt-oss-20b" target="_blank" rel="noopener">출처 21</a>, 12-29 확인)</td><td>메모리 16GB 안에서 돎 (<a href="https://huggingface.co/openai/gpt-oss-20b" target="_blank" rel="noopener">출처 21</a>, 12-29 확인)</td></tr>
+<tr><td>Qwen3.8 27B</td><td>Qwen(중국 알리바바 계열)</td><td>Apache 2.0 (<a href="https://huggingface.co/Qwen/Qwen3.8-27B" target="_blank" rel="noopener">출처 22</a>, 12-29 확인)</td><td>내려받기 약 18GB (<a href="https://ollama.com/library/qwen3.8" target="_blank" rel="noopener">출처 23</a>, 12-29 확인)</td></tr>
+<tr><td>DeepSeek V4.1 Flash</td><td>DeepSeek(중국)</td><td>MIT (<a href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214" target="_blank" rel="noopener">출처 24</a>, 12-29 확인)</td><td>전문 서버용 (내려받기 510GB라는 소개 글 (<a href="https://travis.media/blog/best-open-weight-models/" target="_blank" rel="noopener">출처 25</a>, 12-29 확인))</td></tr>
+<tr><td>Kimi K3.1 Pro</td><td>Moonshot AI(중국)</td><td>자체 허가. 큰 사업은 따로 계약 (<a href="https://huggingface.co/moonshotai/Kimi-K3.1-Pro/blob/main/LICENSE" target="_blank" rel="noopener">출처 26</a>, 12-29 확인)</td><td>전문 서버용 (내려받기 1.56TB라는 소개 글 (<a href="https://travis.media/blog/best-open-weight-models/" target="_blank" rel="noopener">출처 25</a>, 12-29 확인))</td></tr></tbody></table></div>
+<div class="nx-li">표의 메모리는 모델을 올리는 데만 드는 양입니다. 긴 글을 넣으면 더 듭니다. (<a href="https://gemma.ai/models/gemma-4/" target="_blank" rel="noopener">출처 19</a>, 12-29 확인)</div>
+<div class="nx-li">메타의 Llama, 미스트랄 등 다른 계열은 공식 쪽을 열어 보지 못해 표에 넣지 않았습니다. [확인 필요]</div>
+<div class="ai-p">고르는 차례 (위에서 걸리면 아래는 볼 것 없습니다)</div>
+<div class="ai-num"><span>1.</span><div>쓸 까닭: Claude로 안 되거나 보내면 안 되는 일인가? 아니면 쓰지 않습니다.</div></div>
+<div class="ai-num"><span>2.</span><div>허가: 영업에 써도 되는가? Apache 2.0과 MIT가 가장 간단합니다.</div></div>
+<div class="ai-num"><span>3.</span><div>내 기계에 들어가는가: 모델 크기보다 메모리에 여유가 있어야 합니다.</div></div>
+<div class="ai-num"><span>4.</span><div>한국어와 세법 글을 제대로 읽는가: 소개 점수 말고 가짜 서류 열 장으로 직접 견줍니다.</div></div>
+<div class="ai-num"><span>5.</span><div>손이 얼마나 가는가: 새 판으로 바꾸기, 고장, 보안을 우리가 맡아야 합니다.</div></div>
+<div class="ai-num"><span>6.</span><div>세액 숫자는 맡기지 않습니다. 어느 모델이든 계산은 넥스 계산 엔진으로 합니다.</div></div>
+<div class="ai-p">세무사님 노트북으로 되나</div>
+<div class="nx-li">세무사님 노트북은 메모리 7.8GB에 따로 단 그래픽카드가 없습니다(2026-12-29 직접 확인. 다른 PC는 안 봤습니다).</div>
+<div class="nx-li">내 PC에서 모델을 돌리는 프로그램 「LM Studio」는 윈도에서 메모리 16GB, 그래픽 메모리 4GB 이상을 권합니다. (<a href="https://lmstudio.ai/docs/app/system-requirements" target="_blank" rel="noopener">출처 27</a>, 12-29 확인)</div>
+<div class="nx-li">그래서 세무사님 노트북에서는 가장 작은 것의 맛보기 정도이고, 실제 업무용으로는 맞지 않습니다.</div>
+</details>
+<details><summary class="nx-l4">5. 「lps」는 무엇이고 필요한가</summary>
+<div class="ai-p"><b>결론: 어느 뜻으로 쓰신 말인지 아직 모릅니다(세무사님이 알려 주셔야 함). 「LPS」라는 이름의 AI 용어는 찾지 못했습니다.</b></div>
+<div class="ai-tbl"><table><thead><tr><th>후보</th><th>그럴듯한 까닭</th><th>필요한가</th></tr></thead><tbody><tr><td>VPS (빌려 쓰는 가상 서버)</td><td>바로 뒤에 「무설치 클라우드 방법」이 이어지고 한 글자 차이</td><td>지금은 아님</td></tr>
+<tr><td>LPU (AI 답을 빨리 내는 전용 칩)</td><td>같은 AI 이야기이고 한 글자 차이</td><td>살 물건이 아님</td></tr>
+<tr><td>LLM (Claude, 제미나이 같은 글 AI)</td><td>앞에 「오픈소스 모델」이 나옴</td><td>이미 쓰고 있음</td></tr>
+<tr><td>로컬 서버 (내 PC에서 돌리는 AI)</td><td>「무설치」의 반대말로 쓰셨을 수 있음</td><td>4절과 같음</td></tr></tbody></table></div>
+<div class="nx-li">VPS는 실제 서버 한 대를 나누어 내 몫만 따로 쓰는 가상 컴퓨터입니다. (<a href="https://aws.amazon.com/what-is/vps/" target="_blank" rel="noopener">출처 28</a>, 12-29 확인) 넥스는 이미 구글 서버에서 돌고 있어 따로 빌릴 일이 아직 없습니다.</div>
+<div class="nx-li">LPU는 「Language Processing Unit」의 줄임말로, Groq라는 회사가 내놓은 새 갈래의 처리 장치입니다. (<a href="https://groq.com/blog/the-groq-lpu-explained" target="_blank" rel="noopener">출처 29</a>, 12-29 확인) AI 회사가 쓰는 장비라 사무실에서 살 것이 아닙니다.</div>
+<div class="nx-li">까닭 칸은 글자 모양과 앞뒤 말로 짐작한 것입니다. 답을 들은 뒤 이 절을 그 뜻 하나로 다시 씁니다.</div>
+</details>
+<details><summary class="nx-l4">6. PC에 설치하지 않고 클라우드로 쓰기</summary>
+<div class="ai-p"><b>결론: 가장 쉬운 길은 Claude 웹판(claude.ai/code)입니다. 이미 내는 구독 안에서 되고, 노트북을 닫아도 일이 이어집니다.</b></div>
+<div class="ai-tbl"><table><thead><tr><th>길</th><th>설치</th><th>돈</th><th>우리에게 맞나</th></tr></thead><tbody><tr><td>Claude Code 웹판</td><td>없음 (<a href="https://code.claude.com/docs/en/overview" target="_blank" rel="noopener">출처 3</a>, 12-29 확인)</td><td>Pro, Max, Ultra, Team 구독 몫을 함께 씀. 서버 값 따로 없음 (<a href="https://code.claude.com/docs/en/claude-code-on-the-web" target="_blank" rel="noopener">출처 30</a>, 12-29 확인)</td><td>맞음</td></tr>
+<tr><td>안티그래비티 웹판</td><td>없음 (<a href="https://antigravity.google/docs/getting-started" target="_blank" rel="noopener">출처 11</a>, 12-29 확인)</td><td>원격 작업은 개인 구글 계정이면 무료 등급도 되고, 회사 계정이면 유료 팀 요금제나 충전에 관리자 켜기까지 필요 (<a href="https://antigravity.google/docs/remote-agents/" target="_blank" rel="noopener">출처 31</a>, 12-29 확인)</td><td>원격 작업은 회사 계정으로 안 맞음. 웹 화면만 무료 몫으로 되는지는 [확인 필요]</td></tr>
+<tr><td>구글 클라우드 셸</td><td>없음. 브라우저 안의 검은 창 (<a href="https://docs.cloud.google.com/shell/docs/how-cloud-shell-works" target="_blank" rel="noopener">출처 32</a>, 12-29 확인)</td><td>저장 5GB 무료 (<a href="https://docs.cloud.google.com/shell/docs/how-cloud-shell-works" target="_blank" rel="noopener">출처 32</a>, 12-29 확인), 한 주 50시간까지 (<a href="https://docs.cloud.google.com/shell/docs/quotas-limits" target="_blank" rel="noopener">출처 33</a>, 12-29 확인)</td><td>개발할 때만</td></tr>
+<tr><td>Ollama 클라우드</td><td>공개 모델을 남의 서버에서 돌림</td><td>구독 없이 쓰면 쓴 만큼 냄 (<a href="https://ollama.com/pricing" target="_blank" rel="noopener">출처 34</a>, 12-29 확인)</td><td>무료가 아니라 안 맞음</td></tr></tbody></table></div>
+<div class="nx-li">Claude 웹판이 우리 코드를 다루려면 깃허브를 이어야 합니다. (<a href="https://code.claude.com/docs/en/claude-code-on-the-web" target="_blank" rel="noopener">출처 30</a>, 12-29 확인)</div>
+<div class="nx-li">Claude 웹판은 클라우드의 다른 컴퓨터에서 일하므로 이 PC의 파일이나 드라이브 폴더를 그대로 보지 못합니다. PC 파일이 필요한 일은 데스크톱 앱에서 합니다.</div>
+<div class="nx-li">클라우드 셸은 40분 쉬면 꺼지고, 120일 동안 안 쓰면 저장한 것이 지워집니다. (<a href="https://docs.cloud.google.com/shell/docs/quotas-limits" target="_blank" rel="noopener">출처 33</a>, 12-29 확인)</div>
+<div class="nx-li">클라우드 셸 안에서 안티그래비티 CLI를 회사 계정의 무료 몫으로 쓸 수 있는지는 확인하지 못했습니다. [확인 필요]</div>
+<div class="nx-li">「클라우드」는 자료가 밖으로 나간다는 뜻이기도 합니다. 무료 서비스에는 고객 서류를 올리지 않습니다.</div>
+</details>
+<details><summary class="nx-l4">7. 낱말 풀이</summary>
+<div class="nx-li"><b>모델</b>: AI의 머리. Claude Opus, 제미나이, Gemma 같은 이름이 모델 이름입니다.</div>
+<div class="nx-li"><b>LLM</b>: 글을 읽고 쓰는 큰 AI 모델.</div>
+<div class="nx-li"><b>API</b>: 프로그램이 다른 프로그램에 일을 시키는 창구. <b>API 열쇠</b>는 그 창구의 출입증이라 남에게 보이면 안 됩니다.</div>
+<div class="nx-li"><b>CLI, 터미널</b>: 글자로 명령을 넣는 방식과 그 검은 창.</div>
+<div class="nx-li"><b>토큰</b>: AI가 글을 세는 단위. API 요금은 대개 토큰 수로 냅니다.</div>
+<div class="nx-li"><b>공개 가중치</b>: 모델 값을 누구나 내려받게 한 것.</div>
+<div class="nx-li"><b>줄인 판(양자화)</b>: 정확도를 조금 내주고 크기를 줄인 모델.</div>
+<div class="nx-li"><b>Apache 2.0, MIT</b>: 영업에도 쓸 수 있게 넓게 풀어 준 허가 조건의 이름.</div>
+<div class="nx-li"><b>로컬</b>: 남의 서버가 아니라 내 PC에서 돌리는 것.</div>
+<div class="nx-li"><b>워크스페이스</b>: 회사 도메인으로 쓰는 구글 유료 업무 계정.</div>
+</details>
+<details><summary class="nx-l4">8. 아직 확인하지 못한 것</summary>
+<div class="nx-li">[확인 필요] 회사 계정 무료 시작 몫의 실제 한도와 쓸 수 있는 모델</div>
+<div class="nx-li">[확인 필요] 우리 워크스페이스가 대상인지. 등급, 결제 방식, 대리점 구매 여부에 따라 되는 것이 다름 (<a href="https://knowledge.workspace.google.com/admin/generative-ai/gemini-for-business/set-up-antigravity" target="_blank" rel="noopener">출처 10</a>, 12-29 확인)</div>
+<div class="nx-li">[확인 필요] 클라우드 셸에서 안티그래비티 CLI를 쓸 수 있는지</div>
+<div class="nx-li">[확인 필요] Llama, 미스트랄 계열의 지금 판과 허가 조건</div>
+<div class="nx-li">[확인 필요] 공개 모델들의 한국어, 세법 글 읽기 실력 (직접 견주어야 앎)</div>
+<div class="nx-li">[세무사님 몫: 뜻 확인] 「lps」가 5절 후보 가운데 어느 것인지</div>
+</details>
+</details>
+</div>
+
     <div class="card sa-scope" data-sttab="2" id="stSysAdminCard">
       <h3>지침 파일</h3>
       <div class="nx-help">AI와 새벽 자기점검이 읽는 지침 파일들입니다. 눌러서 보고, 보고서 탭에서 고치고, 새 업무관리자 지침을 만들 수 있습니다. 고쳐 저장하면 직전 판이 같은 폴더 「_이전판」에 보관됩니다.</div>
@@ -75104,6 +75305,7 @@ function bizAdjCalc(i) {
         <span class="settings-tool-desc" id="stCmdMsg" style="margin:0; align-self:center;"></span>
       </div>
       <div id="stCmdForm"></div>
+      <button type="button" class="ghost-btn nx-phone-only" id="stCmdFold" aria-expanded="false" style="margin-top:10px;">명령 목록 펼치기</button>
       <div class="st-cmd-wrap"><table><thead><tr><th>켜짐</th><th>명령</th><th>다른 이름</th><th>말로 하는 표현</th><th>비용</th><th>하는 일</th><th>쓴 횟수</th><th></th></tr></thead><tbody id="stCmdRows"></tbody></table></div>
       <div style="margin-top:12px; font-size:13px; font-weight:600;">더할 만한 후보 — 넥스(유료)로 두 번 넘게 간 같은 말</div>
       <div class="st-cmd-cands" id="stCmdCands"><span class="settings-tool-desc">불러오는 중…</span></div>
@@ -75206,6 +75408,7 @@ function bizAdjCalc(i) {
         var tok = null; try { tok = sessionStorage.getItem('nxManageSessionToken'); } catch (e) {}
         if (tok) load(true);
       };
+      el('stCmdFold').addEventListener('click', function(){ var on = el('stCmdCard').classList.toggle('cmd-open'); this.setAttribute('aria-expanded', String(on)); this.textContent = on ? '명령 목록 접기' : '명령 목록 펼치기'; });
       el('stCmdRows').addEventListener('click', function(e){
         var b = e.target.closest('[data-act]'); if (!b) return;
         var tr = b.closest('tr'), c = nxAiCmdById_(tr.getAttribute('data-id')); if (!c) return;
@@ -77566,6 +77769,7 @@ function bizAdjCalc(i) {
         <li><b>고객 화면</b>: 대화방 「⋯」(더보기) 안 「고객화면」을 누르면 그 고객 휴대폰에 보이는 모양(휴대폰 폭·색·말풍선·서명 카드·파일 「열기」) 그대로 봅니다. 세무사님께만 보이는 줄(사건 꼬리표 등)은 빠지고, 보기만 하므로 쓰기·파일 보내기는 잠깁니다. 「넥스화면」으로 돌아옵니다.</li>
         <li><b>대화방 단추</b>(12-17): 「사건생성」(사건이 이어지지 않은 방만)·「서류요청」·「대답초안」·「새창」·「고객화면」·「예약잡기」·「확인끊기」·「새로고침」·「방삭제」가 이 차례로 한 줄에 놓이고, 창이 좁아 줄에 다 들어가지 않으면 뒤에서부터 「⋯」(더보기) 안으로 들어갑니다(다 들어가면 「⋯」(더보기)는 보이지 않음). 「⋯」(더보기)는 마우스를 올리면 저절로 펼쳐지고, 휴대폰·태블릿에서는 누르면 펼쳐집니다. 「새로고침」은 거의 쓸 일이 없습니다 — 새 글은 저절로 들어오고, 인터넷이 끊겼다 이어졌거나 다른 화면에서 바꾼 사건·번호를 곧바로 보실 때만 누르십시오. 「새창」으로 연 창에는 대화와 이 단추들만 남고 맨 위 줄·메뉴·목록은 숨습니다.</li>
         <li>마주 앉은 고객이 휴대폰으로 찍는 그림은 <b>QR 보기</b>(PC·태블릿은 왼쪽 메뉴 「이음챗」 아래, 휴대폰은 아래 「도구」 안)에 있습니다 — PC·태블릿은 홈페이지·전자명함·이음챗이 나란히 나오고 하나를 누르면 그것만 크게 보입니다. 휴대폰은 한 장씩이고 옆으로 밀거나 위의 이름을 누르면 바뀝니다. 「계좌」는 돈을 내실 고객에게만 보여 주세요 — 찍으면 입금 계좌와 「계좌번호 복사」·「토스로」·「카카오페이로」 단추가 뜹니다.</li>
+        <li><b>커버화면에서 적기</b>: QR이 아닌 화면의 오른쪽 위 「✍ 적기」를 누르면 개선 건의나 메모를 적어 저장합니다. 자판이 안 뜨면 「펴서 이어 적기」를 누르고 폰을 펴세요. 적던 글로 같은 창이 이어 열립니다. 저장하기 전까지 글은 이 폰에 남습니다.</li>
         <li><b>접는 폰 커버화면은 QR부터</b>(12-24): 폰을 접은 채 넥스를 열거나 다시 보면 전자명함 QR이 먼저 뜹니다(사건 이름은 안 보임). 왼쪽으로 밀 때마다 이음챗 → 계좌 → 홈페이지 → 전자명함으로 바뀝니다. 무슨 QR인지는 왼쪽 여백에 세로로 크게 적히고 색도 다릅니다(전자명함 파랑·이음챗 초록·계좌 보라·홈페이지 주황). 오른쪽으로 밀면 앞의 QR입니다. 손님 앞에 내미는 화면이라 아래로 밀어도 아무 일이 없습니다. 위로 밀면 넥스 말하기이고, 상담 녹음(아래로)과 고객 카드(오른쪽으로)는 말하기 화면에서 밉니다. 말하기에서 다시 위로 밀면 QR입니다. 녹음이나 말하기 중에는 바뀌지 않습니다. 폰을 펴면 보던 화면으로 돌아가고, 워치는 예전대로 요약입니다.</li>
       </ul>
     </section>
@@ -77928,7 +78132,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
             '<div class="jw-groups" id="jgwGroups"></div>' +
             '<div class="jw-list" id="jgwList"><div class="jw-empty">판정 목록을 받는 중…</div></div>' +
           '</div>' +
-          '<div class="jw-right" id="jgwRight"><div class="jw-empty">왼쪽에서 판정을 고르세요. 칸은 장부와 지난 판정에서 미리 채웁니다.</div></div>' +
+          '<div class="jw-right" id="jgwRight"><div class="jw-empty">목록에서 판정을 고르세요. 칸은 장부와 지난 판정에서 미리 채웁니다.</div></div>' +
         '</div>' +
       '</div>';
     document.body.appendChild(ov);
@@ -78853,6 +79057,9 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   body.lay-phone .nxai.mode-tab .nxai-list, body.lay-phone .nxai.mode-tab .nxai-chat, body.lay-phone .nxai.mode-tab .nxai-preview{ display:none; width:auto; min-width:0; max-width:none; border:none; flex:1; min-height:0; }
   body.lay-phone .nxai.mode-tab.ph-list .nxai-list, body.lay-phone .nxai.mode-tab.ph-chat .nxai-chat, body.lay-phone .nxai.mode-tab.ph-files .nxai-preview{ display:flex; }
   body.lay-phone .nxai.mode-tab .nxai-fold, body.lay-phone .nxai.mode-tab #nxAiPvToggle, body.lay-phone .nxai.mode-tab #nxAiPvPosBtn{ display:none !important; }
+  body.lay-phone .nxai.mode-tab .nxai-title{ flex:0 1 auto; max-width:34%; }
+  body.lay-phone .nxai.mode-tab .nxai-case-chip{ flex:0 1 auto; max-width:60%; }
+  body.lay-phone .nxai-file .n{ white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow-wrap:anywhere; }
   body.lay-phone .nxai.mode-tab .nxai-main{ flex-direction:column; }
   body.lay-phone .nxai.mode-tab.ph-list .nxai-main{ display:none; }
   body.lay-phone .nxai.mode-tab .nxai-preview{ height:auto; }
@@ -81861,7 +82068,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   function nxAiToolsPri_(){ // 중요한 차례 — 앞일수록 줄에 오래 남는다
     var lab = function(id){ var x = nxAiEl_(id); return x ? x.closest('label') : null; };
     return [nxAiEl_('nxAiAttachBtn'), nxAiEl_('nxAiModel'), lab('nxAiModelLock'), nxAiEl_('nxAiSettingsBtn'), nxAiEl_('nxAiPasteBtn'), nxAiEl_('nxAiStrategyBtn'),
-      nxAiEl_('nxAiCaptureBtn'), nxAiEl_('nxAiGemBtn'), nxAiEl_('nxAiBothBtn'), nxAiEl_('nxAiGemTurns'), lab('nxAiAdvisor'), nxAiEl_('nxAiExtBtn')].filter(Boolean);
+      nxAiEl_('nxAiCaptureBtn'), nxAiEl_('nxAiGemBtn'), nxAiEl_('nxAiBothBtn'), nxAiEl_('nxAiGemTurns'), lab('nxAiAdvisor'), nxAiEl_('nxAiExtBtn')].concat(nxAiEl_('nxAiFontDown').hasAttribute('data-g') ? [nxAiEl_('nxAiFontDown'), nxAiEl_('nxAiFontUp')] : []).filter(Boolean);
   }
   function nxAiToolsWraps_(row){
     var lo = Infinity, hi = -Infinity;
@@ -81874,11 +82081,23 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     return row.scrollWidth > row.clientWidth + 1; // 접은 줄(줄바꿈 없음)은 옆으로 넘치는지로 잰다(시험에서 찾음: 접은 뒤엔 두 줄이 안 되고 옆으로 넘쳐 옮기지 않던 것)
   }
   var nxAiToolsBusy_ = false;
+  // [2026-12-29 S-0248] 휴대폰 넥스 화면 — 글자 크기 단추 둘은 아래 도구 줄(넘치면 「⋯」)로 옮기고, 머리줄엔 어느 사건 대화인지 보이게
+  function nxAiFontPlace_(){
+    var box = nxAiEl_('nxAi'), dn = nxAiEl_('nxAiFontDown'), up = nxAiEl_('nxAiFontUp'), row = nxAiEl_('nxAiTools'), back = nxAiEl_('nxAiOpenTab');
+    if (!box || !dn || !up || !row || !back) return;
+    var ph = document.body.classList.contains('lay-phone') && box.classList.contains('mode-tab');
+    if (ph === dn.hasAttribute('data-g')) return;
+    [dn, up].forEach(function(b, i){
+      if (ph){ b.setAttribute('data-g', '3'); b.style.order = String(20 + i); b.classList.add('nxai-tool'); row.appendChild(b); }
+      else { b.removeAttribute('data-g'); b.style.order = ''; b.classList.remove('nxai-tool'); back.parentNode.insertBefore(b, back); }
+    });
+  }
   function nxAiToolsFit_(){
     var row = nxAiEl_('nxAiTools'), panel = nxAiEl_('nxAiToolsPanel');
     if (!row || !panel || nxAiToolsBusy_ || !row.offsetParent) return;
     nxAiToolsBusy_ = true;
     try {
+      nxAiFontPlace_();
       var items = nxAiToolsPri_();
       items.forEach(function(el){ if (el.parentNode !== row) row.appendChild(el); }); // 먼저 모두 줄로
       row.classList.remove('fold');
@@ -90360,7 +90579,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       enterApp._inited = true;
       initNav();
       tbCollapseInit_();
-      if (nxTalkForced_() && nxCoverHome_() === 'coverqr') setTimeout(function(){ goToView_('ai'); }, 0); // 「넥스에게 말하기」 바로가기로 열면 QR 대신 말하기 화면
+      if (nxTalkForced_()) setTimeout(function(){ goToView_('ai'); nxCoverSync_(); }, 0); // 「넥스에게 말하기」로 열면 어느 기기든 곧바로 말하기 화면 [2026-12-29 S-0248 — 요약이 먼저 떠서 한 번 더 밀어야 했음]
       showView(nxTalkForced_() ? 'dashboard' : nxCoverHome_()); // [2026-12-24] 접는 폰 커버화면은 QR부터(그때 오늘 화면은 펼 때 불러온다)
       if (nxCoverHome_() === 'dashboard' && typeof initDashboard === 'function') initDashboard();
       setTimeout(nxOutboxResume_, 3000); // [2026.11.03] 보낼 함에 남은 것 다시 보내기
@@ -90909,6 +91128,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     try { if (typeof nxCm_ !== 'undefined' && /^(starting|rec|paused|up|wait)$/.test(nxCm_.st)) return true; } catch (e) {}
     try { if (typeof nxAiTalk_ !== 'undefined' && nxAiTalk_.state !== 'idle') return true; } catch (e) {}
     try { if (typeof nxAiLive_ !== 'undefined' && nxAiLive_.on) return true; } catch (e) {}
+    if (window.nxCoverWriteOn_ && nxCoverWriteOn_()) return true; // 적는 중(coverwrite.html)
     return false;
   }
   //  세무사님 「도구버튼속에 있던 QR3개를 여기로 모두 옮겨오면 되겠구나」 — 왼쪽으로 밀 때마다 다음 장, 오른쪽은 앞 장. 열 때는 늘 첫 장부터.
@@ -91863,11 +92083,11 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
               '<div id="nxSuggestImgs" style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px;"></div>' +
               '<div style="display:flex; align-items:center; gap:10px; margin-top:8px; font-size:13px; flex-wrap:wrap;">' +
                 '<label style="display:flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" id="nxSuggestUrgent"> 🚨 긴급</label>' +
-                '<button type="button" class="ghost-btn sm" id="nxSuggestPick">화면 캡처 붙이기</button>' +
-                '<span style="font-size:11.5px; color:var(--sub);">캡처한 그림은 이 창에서 Ctrl+V로도 붙습니다</span>' +
+                '<button type="button" class="ghost-btn sm" id="nxSuggestPick">' + (document.body.classList.contains('lay-phone') ? '사진 고르기' : '화면 캡처 붙이기') + '</button>' +
+                '<span class="nx-phone-hide" style="font-size:11.5px; color:var(--sub);">캡처한 그림은 이 창에서 Ctrl+V로도 붙습니다</span>' +
                 '<input type="file" id="nxSuggestFile" accept="image/*" multiple hidden>' +
               '</div>') +
-            '<div style="font-size:12px; color:var(--sub); margin-top:6px;">' + (reopenId ? '저장하면 이 요청이 "재오픈"으로 바뀌고 다음 개발자 실행 때 먼저 고칩니다.' : noteId ? '저장하면 이 요청 글 끝에 보탬 줄이 붙습니다(상태는 그대로).' :'저장하면 개선 후보에 올라가고, 웹 Claude Code가 정하신 주기(설정 › 운영·반영 탭 「일괄처리 주기」)에 수정안으로 올립니다. 🚨 긴급이면 저장 직후 처리 실행 화면을 바로 엽니다.') + ' Ctrl+Enter로도 저장.</div>' +
+            '<div style="font-size:12px; color:var(--sub); margin-top:6px;">' + (reopenId ? '저장하면 이 요청이 "재오픈"으로 바뀌고 다음 개발자 실행 때 먼저 고칩니다.' : noteId ? '저장하면 이 요청 글 끝에 보탬 줄이 붙습니다(상태는 그대로).' :'저장하면 개선 후보에 올라가고, 웹 Claude Code가 정하신 주기(설정 › 운영·반영 탭 「일괄처리 주기」)에 수정안으로 올립니다. 🚨 긴급이면 저장 직후 처리 실행 화면을 바로 엽니다.') + '<span class="nx-phone-hide"> Ctrl+Enter로도 저장.</span></div>' +
             '<div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px;">' +
               '<button type="button" class="save-btn" data-nx-val="ok">저장</button>' +
               '<button type="button" class="ghost-btn" data-nx-val="cancel">닫기</button>' +
@@ -91990,6 +92210,20 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
 
   /* [2026.10.31] 하위 탭 줄이 좁은 화면에서 옆으로 밀려 뒤 탭이 가려지면 오른쪽 끝을 흐리고 ▶를 띄운다 — 세무사님 "작은화면에서 넘치면 어떻게 하려고 하는가?".
      ▶를 누르면 그 줄을 옆으로 민다. 끝까지 밀었거나 다 들어가면 사라진다. 서버를 부르지 않는 화면 일만. 탭 이름 전체는 title로. */
+  // [2026-12-29 S-0248] 휴대폰에서 여러 겹 탭 줄을 고르기 칸 하나로 — 탭 단추를 그대로 두고 고르면 그 단추를 누른다(PC·태블릿은 탭 그대로)
+  function nxTabPick_(bar, label){
+    if (!bar) return;
+    var tabs = Array.prototype.slice.call(bar.querySelectorAll('.nx-tab')), s = bar.previousElementSibling;
+    if (!s || !s.classList.contains('nx-tabpick')){
+      s = document.createElement('select'); s.className = 'nx-tabpick'; s.title = label; s.setAttribute('aria-label', label);
+      bar.parentNode.insertBefore(s, bar);
+      s.addEventListener('change', function(){ var t = bar.querySelectorAll('.nx-tab')[Number(s.value)]; if (t) t.click(); });
+      bar.addEventListener('click', function(){ setTimeout(function(){ nxTabPick_(bar, label); }, 0); });
+    }
+    var html = tabs.map(function(t, i){ return '<option value="' + i + '">' + escapeHtml(t.textContent.trim().replace(/\s+/g, ' ')) + '</option>'; }).join('');
+    if (s._h !== html){ s._h = html; s.innerHTML = html; }
+    var on = tabs.map(function(t){ return t.classList.contains('active'); }).indexOf(true); if (on >= 0) s.value = String(on);
+  }
   (function(){
     var SEL_ = '.nx-tabbar, .taxcalc-tabs, .taxcalc-subtabs'; // [2026.11.01] 사건 작업 탭 줄도 nx-tabbar라 함께 잰다
     var arrows_ = [], queued_ = false;
@@ -92004,6 +92238,17 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
         });
         var over = bar.offsetParent && bar.scrollWidth > bar.clientWidth + 2;
         var more = over && bar.scrollLeft + bar.clientWidth < bar.scrollWidth - 2, less = over && bar.scrollLeft > 2;
+        // [2026-12-29 S-0248] 휴대폰 — 지금 탭이 바뀌거나 줄이 맨 앞으로 되돌아가 지금 탭이 안 보이면 보이는 자리로 민다(손으로 미신 동안엔 건드리지 않음)
+        if (over && document.body.classList.contains('lay-phone')){
+          var cur_ = bar.querySelector('.nx-tab.active, .nx-tab.on, .taxcalc-tab.active, .taxcalc-subtab.active');
+          if (cur_ && (bar._nxCur !== cur_ || (bar.scrollLeft < 2 && bar._nxSl > 20 && !bar._nxTouch))){
+            var br_ = bar.getBoundingClientRect(), cr_ = cur_.getBoundingClientRect();
+            if (cr_.right > br_.right - 30 || cr_.left < br_.left + 4) bar.scrollLeft += (cr_.left + cr_.width / 2) - (br_.left + br_.width / 2);
+          }
+          if (!bar._nxB){ bar._nxB = 1; bar.addEventListener('touchstart', function(){ this._nxTouch = 1; }, { passive: true }); bar.addEventListener('click', function(){ this._nxTouch = 0; }); }
+          bar._nxCur = cur_; bar._nxSl = bar.scrollLeft;
+          more = bar.scrollLeft + bar.clientWidth < bar.scrollWidth - 2; less = bar.scrollLeft > 2;
+        }
         bar.classList.toggle('nx-more', !!more); bar.classList.toggle('nx-more-l', !!less);
         if (!more && !less) continue;
         var r = bar.getBoundingClientRect();
@@ -92021,7 +92266,8 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
           }
           a._bar = bar; a._dir = side[1]; a.textContent = side[1] > 0 ? '▶' : '◀'; a.title = side[1] > 0 ? '뒤 탭 보기' : '앞 탭 보기';
           a.style.position = 'fixed'; a.style.display = '';
-          a.style.left = (side[1] > 0 ? r.right - 24 : r.left + 2) + 'px'; a.style.top = (r.top + (r.height - 22) / 2) + 'px';
+          var zm = Number(getComputedStyle(document.body).zoom) || 1; // [2026-12-30 S-0248] 화면을 키워 두면(폰 1.1배) 잰 자리에 배율이 한 번 더 곱해져 화살표가 화면 밖으로 반쯤 나갔다
+          a.style.left = (side[1] > 0 ? r.right / zm - 24 : r.left / zm + 2) + 'px'; a.style.top = ((r.top + r.height / 2) / zm - 11) + 'px';
           used++;
         });
       }
@@ -92134,6 +92380,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   #nxDockExit{ display:none; position:fixed; right:14px; bottom:14px; z-index:60; border:0; border-radius:20px; background:var(--navy); color:var(--gold); font:inherit; font-size:14px; padding:10px 16px; box-shadow:0 2px 10px rgba(0,0,0,.28); opacity:.8; cursor:pointer; }
   body.nx-present #nxDockExit{ display:block; }
   body.lay-phone #nxDockExit{ bottom:calc(68px + env(safe-area-inset-bottom, 0px)); }
+  body.lay-phone.nx-present #nxDockExit{ bottom:calc(14px + env(safe-area-inset-bottom, 0px)); } /* 아래 탭 줄도 숨으므로 바닥에 */
 
   #nxDockPick{ position:fixed; inset:0; z-index:1500; background:rgba(15,23,42,.45); display:flex; align-items:center; justify-content:center; }
   #nxDockPick[hidden]{ display:none; }
@@ -92375,6 +92622,110 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   new MutationObserver(here_).observe(inner, { attributes:true, attributeFilter:['class'], subtree:true });
   new MutationObserver(here_).observe(document.body, { attributes:true, attributeFilter:['class'] });
   draw_();
+})();
+</script>
+
+  <!-- [2026-12-29 S-0255 · 요청 R2612262241] 접는 폰 커버화면에서 개선건의·메모 적기 — 세무사님 「커버화면에서 바로 개선건의나 메모를 … 입력이 안 되면 플립을 열어 이어 하기」
+     밀기는 늘리지 않고 띠 오른쪽 「✍ 적기」 하나. 쓰는 동안 글은 이 기기에 늘 보관하고, 저장이 끝난 뒤에만 지운다.
+     저장 길은 예전 그대로 — 건의 improve_request_add(✍ 개선 건의와 같음), 메모 nxMemoQuickSave_(memo.html, 일반메모 폴더). -->
+<style>
+  #nxCwBtn, #nxCw{ display:none; }
+  body.lay-cover #nxCwBtn{ display:block; position:fixed; top:0; right:0; height:36px; min-width:68px; z-index:66; border:0; border-left:1px solid rgba(255,255,255,.35); background:var(--navy); color:var(--gold); font:inherit; font-size:14px; font-weight:700; cursor:pointer; }
+  body.lay-cover.nx-cv-qr #nxCwBtn, body.lay-cover:not(.nx-cw-ready) #nxCwBtn{ display:none; }
+  body.lay-cover.nx-cw-ready #nxCoverBand{ padding-right:76px; }
+  /* 어두운 화면은 body에 붙은 창을 전역이 저절로 뒤집으므로 여기서 색을 또 바꾸지 않는다 */
+  #nxCw.on{ display:flex; position:fixed; inset:0; z-index:78; flex-direction:column; gap:8px; padding:10px; box-sizing:border-box; background:#fff; color:#1f2937; }
+  #nxCw .r{ display:flex; gap:8px; flex:0 0 auto; align-items:center; }
+  #nxCw button{ flex:1 1 0; min-height:42px; border:1px solid #8a93a6; border-radius:9px; background:transparent; color:inherit; font:inherit; font-size:15px; font-weight:700; cursor:pointer; padding:4px 6px; }
+  #nxCw .kind button[aria-pressed="true"]{ background:var(--navy); color:#fff; border-color:var(--navy); }
+  #nxCw .go{ background:var(--gold); color:#101827; border-color:var(--gold); }
+  #nxCw .go:disabled{ opacity:.55; }
+  #nxCw textarea{ flex:1 1 auto; min-height:60px; width:100%; box-sizing:border-box; resize:none; font:inherit; font-size:17px; line-height:1.5; padding:9px 11px; border:1px solid #8a93a6; border-radius:9px; background:#fff; color:#111827; }
+  #nxCw .m{ flex:0 0 auto; font-size:13px; line-height:1.4; }
+  #nxCw .m.bad{ color:#b3261e; font-weight:700; }
+  body:not(.lay-cover) #nxCw .unfold{ display:none; }
+  @media print{ #nxCw, #nxCwBtn{ display:none !important; } }
+</style>
+<script>
+(function(){
+  var KEY = 'nx_cover_draft', box = null, busy = false;
+  function tok_(){ try { return !!sessionStorage.getItem('nxManageSessionToken'); } catch (e) { return false; } }
+  function read_(){ try { var d = JSON.parse(localStorage.getItem(KEY) || 'null'); return d && typeof d.text === 'string' ? d : null; } catch (e) { return null; } }
+  function keep_(open){ // 쓰던 글 보관 — open: 폰을 펴거나 새로 열면 이 창이 다시 뜬다
+    var t = box.ta.value;
+    try { if (!t.trim() && !open) localStorage.removeItem(KEY); else localStorage.setItem(KEY, JSON.stringify({ kind: box.kind, text: t, open: !!open, where: box.where, at: Date.now() })); return true; } catch (e) { return false; }
+  }
+  function say_(t, bad){ box.m.textContent = t; box.m.classList.toggle('bad', !!bad); }
+  function kind_(k){
+    box.kind = k === 'memo' ? 'memo' : 'suggest';
+    [].forEach.call(box.el.querySelectorAll('[data-k]'), function(b){ b.setAttribute('aria-pressed', String(b.getAttribute('data-k') === box.kind)); });
+    box.ta.placeholder = box.kind === 'memo' ? '메모할 내용' : '고쳤으면 하는 점, 새로 원하는 기능';
+  }
+  function make_(){
+    var el = document.createElement('div'); el.id = 'nxCw'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', '적기');
+    el.innerHTML = '<div class="r kind"><button type="button" data-k="suggest">개선 건의</button><button type="button" data-k="memo">메모</button></div>'
+      + '<textarea aria-label="적을 내용"></textarea><div class="m" role="status"></div>'
+      + '<div class="r"><button type="button" class="go" data-a="save">저장</button><button type="button" class="unfold" data-a="unfold">펴서 이어 적기</button><button type="button" data-a="close">닫기</button></div>';
+    document.body.appendChild(el);
+    box = { el: el, ta: el.querySelector('textarea'), m: el.querySelector('.m'), kind: 'suggest', where: '' };
+    box.ta.addEventListener('input', function(){ if (!keep_(true)) say_('이 기기에 글을 보관하지 못했습니다. 저장을 먼저 눌러 주세요.', true); });
+    el.addEventListener('click', function(e){
+      var b = e.target.closest('button'); if (!b || busy) return;
+      if (b.hasAttribute('data-k')){ kind_(b.getAttribute('data-k')); keep_(true); box.ta.focus(); return; }
+      var a = b.getAttribute('data-a');
+      if (a === 'save') save_();
+      else if (a === 'close') close_(false);
+      else if (a === 'unfold'){ keep_(true); say_('폰을 펴면 이 글로 이어 적을 수 있습니다.'); }
+    });
+    el.addEventListener('keydown', function(e){ if (e.key === 'Escape' && !busy){ e.stopPropagation(); close_(false); } });
+  }
+  function open_(d){
+    if (!tok_()) return;
+    if (!box) make_();
+    if (on_()) return;
+    d = d || read_();
+    box.where = (d && d.where) || (window.nxCover ? '커버화면' : '휴대폰') + (typeof nxSuggestContext_ === 'function' && nxSuggestContext_() ? ' · ' + nxSuggestContext_() : '');
+    box.ta.value = d ? d.text : ''; kind_(d ? d.kind : 'suggest');
+    say_(d && d.text.trim() ? '적던 글을 이어 불러왔습니다.' : '');
+    box.el.classList.add('on'); keep_(true); box.ta.focus();
+  }
+  function on_(){ return !!(box && box.el.classList.contains('on')); }
+  function close_(done){ // 저장하지 않고 닫아도 글은 남아 다음 「적기」에 이어진다
+    if (done){ box.ta.value = ''; try { localStorage.removeItem(KEY); } catch (e) {} } else keep_(false);
+    box.ta.blur(); box.el.classList.remove('on');
+  }
+  function save_(){
+    var t = box.ta.value.trim(), go = box.el.querySelector('.go'); if (!t){ say_('적을 내용이 비어 있습니다.', true); box.ta.focus(); return; }
+    if (!tok_()){ keep_(true); say_('로그인이 풀렸습니다. 글은 이 기기에 남아 있으니 다시 로그인한 뒤 저장하세요.', true); return; }
+    keep_(true); busy = true; go.disabled = true; box.ta.readOnly = true; say_('저장하는 중…');
+    var memo = box.kind === 'memo', p;
+    try { p = memo ? window.nxMemoQuickSave_(t) : callGas('improve_request_add', { text: t, where: box.where, urgent: false, images: [] }); } catch (e) { p = Promise.reject(e); }
+    Promise.resolve(p).then(function(r){
+      if (memo ? r !== true : !(r && r.success)) throw new Error((r && r.error) || '서버가 저장했다고 답하지 않았습니다');
+      close_(true);
+      var ok = memo ? '메모를 저장했습니다' : '개선 건의를 저장했습니다';
+      if (window.nxCover && typeof nxCoverFlash_ === 'function') nxCoverFlash_(ok); else if (typeof toast === 'function') toast(ok);
+    }).catch(function(e){ say_('저장하지 못했습니다: ' + (typeof nxErrText_ === 'function' ? nxErrText_(e) : (e && e.message) || e) + ' · 글은 그대로 남아 있습니다.', true); })
+      .then(function(){ busy = false; go.disabled = false; box.ta.readOnly = false; });
+  }
+  window.nxCoverWriteOn_ = on_;
+  window.nxCoverWriteOpen_ = open_;
+
+  var btn = document.createElement('button'); btn.type = 'button'; btn.id = 'nxCwBtn'; btn.textContent = '✍ 적기'; btn.title = '개선 건의나 메모 적기';
+  btn.addEventListener('click', function(e){ e.stopPropagation(); open_(); });
+  document.body.appendChild(btn);
+  // 로그인한 뒤에만 단추를 보이고, 폰을 폈을 때(또는 펴서 새로 열었을 때) 적던 글이 있으면 이어 연다. 접힌 화면에서는 손님 앞 QR 위로 저절로 뜨지 않는다
+  function look_(){
+    var root = document.getElementById('appRoot'), shown = !!(root && root.classList.contains('shown')) && tok_();
+    document.body.classList.toggle('nx-cw-ready', shown);
+    if (!shown || window.nxCover || on_()) return;
+    var d = read_(); if (d && d.open && d.text.trim() && Date.now() - d.at < 86400000) open_(d);
+  }
+  var root = document.getElementById('appRoot');
+  if (root) new MutationObserver(look_).observe(root, { attributes: true, attributeFilter: ['class'] });
+  document.addEventListener('nx-layout-change', look_);
+  document.addEventListener('nx-cover-change', look_);
+  look_();
 })();
 </script>
 
