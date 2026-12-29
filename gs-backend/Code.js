@@ -24928,6 +24928,7 @@ function caseProcNexFindFile_(c, ref) {
   // [2026.12.15 셀프혁신] 같은 이름이 지금 판 하나와 「_」 보관 폴더(_이전판·_보관 등) 사본으로 갈리면 지금 판을 고른다 — 12-10~12-15 넥스가 「이름이 여럿에 맞음」으로 7번 되묻고 다시 부름. 보관 폴더 밖이 둘 이상이면(양도·증여 가족관계증명서) 그대로 묻는다.
   const live = function (arr) { return arr.filter(function (f) { return !String(f.dir || '').split('/').some(function (s) { return /^_/.test(s); }); }); };
   if (exact.length > 1) { const le = live(exact); if (le.length === 1) return le[0]; }
+  if (exact.length > 1) { const tw = caseProcNexTwin_(live(exact).length ? live(exact) : exact); if (tw) return tw; }
   if (exact.length > 1) return { 여러개: exact.slice(0, 8).map(function (f) { return (f.dir ? f.dir + '/' : '') + f.name; }) }; // 같은 이름이 여러 폴더에(양도·증여 가족관계증명서) — 폴더/파일로 고르게
   const loose = all.filter(function (f) { return rn && ((f.dir ? f.dir + '/' : '') + f.name).replace(/\s+/g, '').toLowerCase().indexOf(rn) !== -1; });
   if (loose.length > 1) { const ll = live(loose); if (ll.length === 1) return ll[0]; }
@@ -24948,6 +24949,15 @@ function caseProcNexFindFile_(c, ref) {
   //  case_files로 목록 전체를 다시 읽던 것 — 비슷한 이름을 후보로 돌려줘 한 번에 고르게 한다(저절로 고르지는 않음: 다른 서류를 읽게 될 수 있어)
   caseProcNexFindFile_.비슷한 = caseProcNexSimilar_(all, r).map(function (f) { return (f.dir ? f.dir + '/' : '') + f.name; });
   return null;
+}
+// [2026-12-30 셀프혁신 S-0030] 한 폴더 안에 이름까지 똑같은 파일이 둘(드라이브는 허용) — 후보가 같은 글자라 넥스가 고를 수 없어 같은 물음을 되풀이했다(12-28 4번).
+//  크기까지 같으면 같은 사본으로 보고 가장 새것을, 크기가 다르면 파일 번호로 고르게 한다. 폴더가 다르면 null(예전대로 물음)
+function caseProcNexTwin_(pool) {
+  const path = function (f) { return (f.dir ? f.dir + '/' : '') + f.name; };
+  if (pool.length < 2 || !pool.every(function (f) { return path(f) === path(pool[0]); })) return null;
+  const byNew = pool.slice().sort(function (x, y) { return (Number(y.modified) || 0) - (Number(x.modified) || 0); });
+  if (Number(pool[0].size) > 0 && pool.every(function (f) { return Number(f.size) === Number(pool[0].size); })) return Object.assign({}, byNew[0], { 따라감: '같은 폴더에 이름·크기가 같은 사본 ' + pool.length + '개 — 가장 새것을 읽음' });
+  return { 여러개: byNew.slice(0, 8).map(function (f) { return { 파일: path(f), file: f.id, 크기: Number(f.size) || 0, 수정: f.modified ? new Date(Number(f.modified) + 9 * 3600000).toISOString().slice(0, 16).replace('T', ' ') : '' }; }), 따라감: '같은 폴더에 이름이 똑같은 파일이 ' + pool.length + '개(크기가 다름) — 후보의 file 값(파일 번호)을 file에 그대로 넣어 골라라' };
 }
 // 이름 비슷한 순 — 글자 두 개씩 묶은 조각이 겹치는 비율(폴더 빼고 파일 이름끼리, 확장자 같으면 조금 더)
 function caseProcNexSimilar_(all, ref) {
