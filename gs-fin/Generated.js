@@ -1,6 +1,6 @@
 // 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/*.js, 생성: tools/build-light.js
 // 조회 시작점: bankParseRows_, bankReadFile_, bankFindHeader_, bankCell_, bankHdrKey_, bankDecodeBlob_, bankHtmlRows_, BANK_COL_, tc_docText_, docBankStmtParse_, docPassbookParse_, tcZipName_, tcInflateRaw_, tcTmpMeta_, work_getSheet_, work_colMap_, work_values_, work_findCaseRow_, work_readRow_, getBusinessManagerFolder_, jsonResponse, WORK_SHEET_ID, nameWordIs_
-// 포함한 최상위 선언 103개 (시트 쓰기가 들어 있는 것: getOrCreateSubfolder_, work_getSheet_, ocrFileText_, tcOcrStoreFolder_, tcOcrBlob_, tcBlobText_, tcPptxText_, tc_docText_, bankReadFile_)
+// 포함한 최상위 선언 104개 (시트 쓰기가 들어 있는 것: getOrCreateSubfolder_, work_getSheet_, ocrFileText_, tcOcrStoreFolder_, tcOcrBlob_, tcBlobText_, tcPptxText_, tc_docText_, bankReadFile_)
 
 // ============================================================
 // CaseLedger.js — 사건 장부: 사건의 모든 사실을 적는 단일 저장소 [2026.10.28 신설]
@@ -96,6 +96,12 @@ function getOrCreateSubfolder_(parent, name) {
   return iter.hasNext() ? iter.next() : parent.createFolder(name);
 }
 
+function sheetDateStr_(v) {
+  if (!v) return '';
+  if (v instanceof Date) return Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  return String(v).slice(0, 10);
+}
+
 // =========================================================
 // work 모듈 — 작업관리(사건별 세부업무 트리 + 법정기한 자동계산 + 캘린더 연동) (2026.08 신규)
 // 사건 1행 = Cases 시트 한 줄. 하위업무는 my_ 모듈의 체크리스트/제출상태와 같은 방식으로
@@ -143,12 +149,6 @@ function work_colMap_(headers) {
   const map = {};
   WORK_HEADERS.forEach(function (name) { map[name] = headers.indexOf(name); });
   return map;
-}
-
-function work_dateStr_(v) {
-  if (!v) return '';
-  if (v instanceof Date) return Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd');
-  return String(v).slice(0, 10);
 }
 
 // [2026.09.23 신규] work_readRow_와 work_computeCanonicalCaseFolderNames_(폴더명 점검 도구)가
@@ -246,12 +246,12 @@ function work_readRow_(col, rowValues) {
     세목: rowValues[col.세목],
     업무유형: rowValues[col.업무유형],
     담당자: rowValues[col.담당자],
-    의뢰일: work_dateStr_(rowValues[col.의뢰일]),
-    기준일: work_dateStr_(rowValues[col.기준일]),
-    법정일: work_dateStr_(rowValues[col.법정일]),
+    의뢰일: sheetDateStr_(rowValues[col.의뢰일]),
+    기준일: sheetDateStr_(rowValues[col.기준일]),
+    법정일: sheetDateStr_(rowValues[col.법정일]),
     납세자: taxpayerForRead_,
     상태: rowValues[col.상태],
-    완료전법정일: work_dateStr_(rowValues[col.완료전법정일]),
+    완료전법정일: sheetDateStr_(rowValues[col.완료전법정일]),
     개요: rowValues[col.개요],
     처리방향: rowValues[col.처리방향],
     처리대상: rowValues[col.처리대상],
@@ -498,7 +498,7 @@ function tcPdfPages_(u, s0) {
     return out;
   };
   // 좌표 변환(cm) 곱 — 그림이 쪽에 그려질 때의 방향·크기(스캔 그림은 옆으로 누운 채 저장되고 cm으로 돌려 그리는 일이 흔함)
-  const mul = function (m, n) { return [m[0] * n[0] + m[1] * n[2], m[0] * n[1] + m[1] * n[3], m[2] * n[0] + m[3] * n[2], m[2] * n[1] + m[3] * n[3], m[4] * n[0] + m[5] * n[2] + n[4], m[4] * n[1] + m[5] * n[3] + n[5]]; };
+  const mul = tcMatMul_;
   const scan = function (cs, res, pg, depth, ctm0) {
     pg.textOps += (cs.match(/(?:\)|>|\])\s*(?:T[Jj]|'|")/g) || []).length;
     const rr = get(res), xo = rr && rr.D ? get(rr.D.XObject) : null;
@@ -596,6 +596,9 @@ function tcPdfOnePage_(u, pages, pg, imgs) {
   for (let k = 0; k < out.length; k++) if (out[k] > 127) out[k] -= 256; // GAS 바이트는 -128~127
   return out;
 }
+
+// 좌표 변환(cm) 곱
+function tcMatMul_(m, n) { return [m[0] * n[0] + m[1] * n[2], m[0] * n[1] + m[1] * n[3], m[2] * n[0] + m[3] * n[2], m[2] * n[1] + m[3] * n[3], m[4] * n[0] + m[5] * n[2] + n[4], m[4] * n[1] + m[5] * n[3] + n[5]]; }
 
 // 드라이브 축소본(JPEG) 바이트 — 긴 변 px
 function tcThumbBytes_(fileId, px) {
@@ -1699,7 +1702,7 @@ function docPassbookParse_(t) {
     var best = stars.map(function () { return 1; }), from = stars.map(function () { return -1; });
     for (var j = 1; j < stars.length; j++) for (var i = Math.max(0, j - 12); i < j; i++) { var dv = Math.abs(stars[j] - stars[i]); if (dv && sset[dv] && dv !== stars[j] && best[i] + 1 > best[j]) { best[j] = best[i] + 1; from[j] = i; } }
     var top = 0; best.forEach(function (v, i2) { if (v >= best[top]) top = i2; });
-    if (best[top] >= 3) { var ch = []; for (var q = top; q !== -1; q = from[q]) ch.unshift(stars[q]); r.잔액사슬 = ch; r.마지막잔액 = ch[ch.length - 1]; }
+    if (best[top] >= 3) { var chain = []; for (var q = top; q !== -1; q = from[q]) chain.unshift(stars[q]); r.잔액사슬 = chain; r.마지막잔액 = chain[chain.length - 1]; }
     r.마지막거래일 = r.거래.map(function (g) { return g.날짜; }).sort().slice(-1)[0] || '';
   }
   // [2026.10.17 통장 사진] 잔액 사슬로 거래 줄을 짝지을 수 있으면 거래 한 줄씩(날짜·상대방·출금·입금·잔액) — 통장목록으로 넘겨 비용·대금·보상금과 대조
@@ -1730,7 +1733,7 @@ function docBankStmtNum_(s) {
   return m ? (m[1] === '-' ? -1 : 1) * Number(m[2].replace(/,/g, '')) : null;
 }
 
-function docBankStmtDate_(s) { var m = /((?:19|20)\d{2})\s*[.\-\/년]\s*(\d{1,2})\s*[.\-\/월]\s*(\d{1,2})/.exec(String(s || '')); return m ? m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2) : ''; }
+function docDateIso_(s) { var m = /((?:19|20)\d{2})\s*[.\-\/년]\s*(\d{1,2})\s*[.\-\/월]\s*(\d{1,2})/.exec(String(s || '')); return m ? m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2) : ''; }
 
 function docBankStmtSplit_(line, sep) {
   if (sep !== ',') return line.split(sep);
@@ -1770,7 +1773,7 @@ function docBankStmtDelimRows_(t, r) {
   if (cols) {
     for (var j = hi + 1; j < lines.length; j++) {
       var cs = docBankStmtSplit_(lines[j], sep); if (cs.length <= cols.d) continue;
-      var d = docBankStmtDate_(cs[cols.d]); if (!d) continue;
+      var d = docDateIso_(cs[cols.d]); if (!d) continue;
       var tmm = /(\d{1,2}:\d{2}(?::\d{2})?)/.exec(cols.tm >= 0 ? cs[cols.tm] : cs[cols.d]);
       var outA = cols.out >= 0 ? docBankStmtNum_(cs[cols.out]) : null, inA = cols.inn >= 0 ? docBankStmtNum_(cs[cols.inn]) : null;
       if (cols.amt >= 0) { var av = docBankStmtNum_(cs[cols.amt]), kd = cols.kind >= 0 ? String(cs[cols.kind] || '') : ''; if (av) { if (/지급|출금|찾/.test(kd) || av < 0) outA = Math.abs(av); else if (/입금|맡/.test(kd)) inA = av; else outA = null; } }
@@ -1782,17 +1785,17 @@ function docBankStmtDelimRows_(t, r) {
     }
   } else {
     // 머리줄 없는 CSV(신한은행 내려받기: "은행,계좌,순번,2016-05-27,지급,,329,970,4,136,971,신한카드") — 날짜 칸 뒤 지급/입금 칸이 있는 줄이 셋 이상일 때만
-    var hits = lines.filter(function (L) { return L.split(',').length >= 5 && /(?:^|,)\s*(지급|입금|출금)\s*(?:,|$)/.test(L) && docBankStmtDate_(L); });
+    var hits = lines.filter(function (L) { return L.split(',').length >= 5 && /(?:^|,)\s*(지급|입금|출금)\s*(?:,|$)/.test(L) && docDateIso_(L); });
     if (hits.length < 3) return false;
     hits.forEach(function (L) {
       var cs = docBankStmtSplit_(L, ','), di = -1, ki = -1;
-      cs.forEach(function (x, k) { if (di < 0 && docBankStmtDate_(x) && /^\s*(?:19|20)\d{2}[.\-\/]\d{1,2}[.\-\/]\d{1,2}/.test(x)) di = k; else if (ki < 0 && di >= 0 && /^\s*(지급|입금|출금)\s*$/.test(x)) ki = k; });
+      cs.forEach(function (x, k) { if (di < 0 && docDateIso_(x) && /^\s*(?:19|20)\d{2}[.\-\/]\d{1,2}[.\-\/]\d{1,2}/.test(x)) di = k; else if (ki < 0 && di >= 0 && /^\s*(지급|입금|출금)\s*$/.test(x)) ki = k; });
       if (di < 0 || ki < 0) return;
       var nums = [], txt = [];
       cs.slice(ki + 1).forEach(function (x) { var v = docBankStmtNum_(x); if (v !== null && String(x).trim()) nums.push(v); else if (String(x).trim()) txt.push(String(x).trim()); });
       if (!nums.length) return;
       var outF = /지급|출금/.test(cs[ki]);
-      docBankStmtRow_(r, docBankStmtDate_(cs[di]), '', cs[ki].trim(), txt[txt.length - 1] || '', '', outF ? Math.abs(nums[0]) : 0, outF ? 0 : Math.abs(nums[0]), nums.length > 1 ? nums[1] : null);
+      docBankStmtRow_(r, docDateIso_(cs[di]), '', cs[ki].trim(), txt[txt.length - 1] || '', '', outF ? Math.abs(nums[0]) : 0, outF ? 0 : Math.abs(nums[0]), nums.length > 1 ? nums[1] : null);
     });
   }
   if (r.거래.length > n0) { r.서식 = '구분자 표'; return true; }

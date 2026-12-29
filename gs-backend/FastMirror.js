@@ -56,7 +56,7 @@ function fmFull_(list, st) {
   return j;
 }
 function fmTick_(force) {
-  const p = PropertiesService.getScriptProperties(), c = CacheService.getScriptCache(), st = fmStat_(), now = Date.now(), out = {};
+  const c = CacheService.getScriptCache(), st = fmStat_(), now = Date.now(), out = {};
   if (fmOff_()) { if (!st.off) { try { fmPut_({ op: 'beat', off: true }); st.off = true; fmStatPut_(st); } catch (e) {} } return { off: true }; }
   const hm = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm'), day = hm.slice(0, 10), night = hm.slice(11, 13) === '04' && st.night !== day;
   const slow = force || night || st.off || now - (st.beat || 0) > 570000;

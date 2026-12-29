@@ -146,7 +146,7 @@ function finRpSave_(folder, A, U, sheetUrl) {
   if (a !== -1 && b > a) txt = old.slice(0, a) + block + old.slice(b + FIN_RP_E_.length);
   else txt = old.replace(/\s*$/, '') + '\n\n' + block + '\n';
   if (txt === old) { U.rpHash = h; U.rpFile = f.getId(); U.rpName = f.getName(); return { same: true }; }
-  try { var pi = rf.getFoldersByName('_이전판'), pf = pi.hasNext() ? pi.next() : rf.createFolder('_이전판'); pf.createFile(f.getName().replace(/\.md$/, '') + '_' + Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyyMMdd-HHmm') + '.md', old, 'text/markdown'); } catch (e) {}
+  try { var pi = rf.getFoldersByName('_이전판'), pf = pi.hasNext() ? pi.next() : rf.createFolder('_이전판'); pf.createFile(f.getName().replace(/\.md$/, '') + '_' + Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyyMMdd-HHmm') + '.md', old, 'text/markdown'); } catch (e) { console.error('보고서 이전판 보관 실패: ' + ((e && e.message) || e)); }
   f.setContent(txt);
   U.rpHash = h; U.rpFile = f.getId(); U.rpName = f.getName();
   return { updated: true, name: f.getName() };

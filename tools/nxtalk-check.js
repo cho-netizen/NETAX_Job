@@ -35,7 +35,7 @@ function makeEnv(opt) {
       if (/\/health$/.test(url)) return res(200, { ok: true, use: { sec: 2.5, n: 3, bytes: 1000 } });
       return res(404, {});
     } },
-    withLock_: (ms, fn) => fn(),
+    withLock_: (ms, fn) => fn(), withLockStrict_: (ms, fn) => fn(),
     my_getOrCreateSubfolder_: () => folder, ai_convFolder_: () => folder,
     ai_logPaid_: o => paid.push(o.entry), tg_jobDone_: () => {}, tg_sys_: t => tg.push(t),
     MODEL_CONFIG: { 'claude-sonnet-5': { provider: 'anthropic' }, 'gemini-x': { provider: 'gemini' } },

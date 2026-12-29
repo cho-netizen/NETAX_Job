@@ -687,7 +687,7 @@ function knhDecide_(body) {
     } else result = decision === 'reject' ? '반려했습니다 — 사유는 다음 주 루틴이 읽습니다.' : '유지하기로 했습니다 — 사유는 다음 주 루틴이 읽습니다.';
     if (decision === 'adopt' || decision === 'retire') knhIdxTouch_(folder); // [2026.10.21] 그 폴더 목록 색인도 바로 맞춘다
     // 처리한 제안 파일은 _제안함/_처리됨으로(지우지 않음)
-    if (p.fileId) { try { var pf = DriveApp.getFileById(p.fileId); pf.moveTo(knhSub_(knhSub_(folder, KNH_INBOX_, true), KNH_DONE_, true)); } catch (e) { } }
+    if (p.fileId) { try { var pf = DriveApp.getFileById(p.fileId); pf.moveTo(knhSub_(knhSub_(folder, KNH_INBOX_, true), KNH_DONE_, true)); } catch (e) { console.error('노하우 파일 옮기기 실패: ' + ((e && e.message) || e)); } }
     var at = knhNow_();
     var led = knhLedger_(), found = false;
     led.items.forEach(function (x) { if (x.id === p.id) { x.상태 = { adopt: '채택', reject: '반려', retire: '폐기', keep: '유지' }[decision]; x.결정일 = at; x.사유 = reason; found = true; } });
@@ -4067,11 +4067,6 @@ function sv_briefLine_() {
   return bits.length ? '· 🌱 셀프혁신: ' + bits.join(' · ') : '';
 }
 // 넥스·화면 조회용
-function sv_get_() {
-  var c = null; try { c = JSON.parse(PropertiesService.getScriptProperties().getProperty('SV_CARD') || 'null'); } catch (e) {}
-  var lp = null; try { lp = sv_loop_(); } catch (e) { lp = { error: String(e && e.message || e) }; }
-  return { ok: true, card: c, beats: sv_beats_(), words: sv_words_(), decisions: sv_decisions_(), loop: lp };
-}
 
 // ── CommSeams.js ──
 // ============================================================
@@ -4181,7 +4176,6 @@ function commSeamList_() {
     { 길: '넥스 → 금융거래 분석 보태기(bank_note, 부르실 때만, 11-25)', fn: function () { if (leadTools().indexOf('bank_note') === -1) return '사건 대화 도구에 bank_note 없음'; if (typeof finProxyNexNote_ !== 'function') return 'FinProxy.js finProxyNexNote_ 없음'; if (typeof NR_READ_TOOLS_ !== 'undefined' && NR_READ_TOOLS_.test('bank_note')) return '밤·자동 넥스가 bank_note를 쓸 수 있음(부르실 때만이어야 함)'; return ''; } },
     // [2026-12-25] 거래장 고치기 — 세무사님 말씀·넥스 판단이 화면과 같은 고침 목록으로(bank_note fixes → fin_fix_add), 계좌번호는 AI로 갈 때 가려짐
     { 길: '넥스 → 금융거래 거래장 고치기(bank_note fixes, 12-25)', fn: function () { if (typeof finProxyNexFix_ !== 'function') return 'FinProxy.js finProxyNexFix_ 없음'; if (/12345678901234/.test(cxMask_('국민은행 12345678901234 이체')) || /12345678901234/.test(cxMask_('12345678901234'))) return '숫자만 붙여 쓴 계좌번호가 안 가려짐(cxMask_)'; var r = finProxyCall_('fin_ledger_get', { caseId: '_없는사건_', 목록만: true }); return r && /받지 않는 요청/.test(String(r.error || '')) ? '금융거래 서버에 거래장 입구 없음: ' + r.error : ''; } },
-    { 길: '넥스 → 금융거래 거래장 읽기·돈 흐름 추정(bank_merge ledger, 12-29)', fn: function () { var r = finProxyCall_('fin_nex_ledger', { caseId: '_없는사건_', q: { view: '요약' } }); return r && /받지 않는 요청/.test(String(r.error || '')) ? '금융거래 서버에 거래장 읽기 입구 없음: ' + r.error : ''; } },
     // [2026.11.27] 상속 사건 「이 사건 처리하자」 → 넥스가 맨 먼저 금융거래 여쭐 것 채우기(bank_note) → 개별검토서_금융거래 읽기 → 종합검토서 반영(세무사님 11-27)
     { 길: '상속 사건 처리 → 넥스 금융거래 먼저(bank_note → 개별검토서_금융거래 → 종합검토서, 11-27)', fn: function () { if (typeof nxCaseChatGuide_ !== 'function') return 'AiLeadLive.js nxCaseChatGuide_ 없음'; var g = nxCaseChatGuide_('x'); if (g.indexOf('[상속 사건 — 금융거래 먼저]') === -1) return '사건 지시문에 상속 금융거래 순서 없음'; var t = typeof nxCaseChatToolNames_ === 'function' ? nxCaseChatToolNames_() : leadTools(); var miss = ['bank_merge', 'bank_note', 'file_read', 'report_parts'].filter(function (n) { return t.indexOf(n) === -1; }); return miss.length ? '사건 대화 도구에 ' + miss.join('·') + ' 없음' : ''; } },
     // [2026.11.24] 금융거래 2단계 — 1분 틱이 1단계를 본 뒤 금융거래 서버가 같은 시트에 사전증여·추정상속 선제 검토를 더하고(finRvRun_), 바뀌면 사건 기록부에 한 줄 → 넥스 bank_merge·「💰 금융거래」 창이 요약을 읽고 밤 검토서 갱신도 읽는다
@@ -4680,7 +4674,7 @@ function commSeamList_() {
       if (String(eumAuth_).indexOf('EUM_IDLE_DAYS_') === -1) return '이음챗 — 오래 안 연 기기도 본인 확인 없이 열림(마지막으로 연 때를 따지는 줄이 빠짐)';
       // [2026-12-01] 세무사님이 먼저 여는 방 — 입구가 있고, 고객이 아직 안 들어온 방의 문자에는 글 앞부분이 실리지 않으며, 고객이 들어오면 그 표시가 지워지는지
       if (typeof eumAdmOpen_ !== 'function' || String(eumAdmin_).indexOf("'open'") === -1) return '이음챗 — 세무사님이 고객 방을 먼저 여는 입구가 없음';
-      // [2026-12-17] 세무사님 황인택 사건 「pdf뷰어 어플이 사용기간 만료」·「당초분만 보고 있었던 것」 → 「ㄱ으로 하자」 — 고객 화면 「열기」는 이음챗 안 보기 창(휴대폰 PDF 앱·다운로드 폴더를 거치지 않음), 같은 이름 다시 보낸 파일은 판 표시
+      // [2026-12-17] 세무사님 증여 사건 「pdf뷰어 어플이 사용기간 만료」·「당초분만 보고 있었던 것」 → 「ㄱ으로 하자」 — 고객 화면 「열기」는 이음챗 안 보기 창(휴대폰 PDF 앱·다운로드 폴더를 거치지 않음), 같은 이름 다시 보낸 파일은 판 표시
       try { var hp = UrlFetchApp.fetch('https://netax.kr' + '/chat/?t=' + Date.now(), { muteHttpExceptions: true }); if (hp.getResponseCode() === 200) { var hs = hp.getContentText(); if (hs.indexOf('function pvOpen') === -1 || hs.indexOf('function fileVers') === -1) return '이음챗 — 고객 화면 「열기」가 보기 창이 아니라 내려받기로 돌아감(휴대폰 PDF 앱이 없으면 못 엶) 또는 같은 이름 파일 판 표시가 빠짐'; } } catch (e) {}
       // [2026-12-02] 고객관리에 휴대폰이 없는 같은 이름 고객을 열기 전에 여쭙고(새 문의 방으로 갈라지지 않게), 고르시면 그 방을 그분으로 잇는지
       if (typeof eumNoPhoneSameName_ !== 'function' || String(eumAdmOpen_).indexOf('eumNoPhoneSameName_') === -1 || String(eumAdmOpen_).indexOf('eumAdmLink_') === -1) return '이음챗 — 고객관리에 번호 없는 고객으로 방을 열면 사건에 이어지지 않는 새 문의 방이 됨';
@@ -5566,7 +5560,6 @@ return {
   "sv_decide_": sv_decide_,
   "sv_decisions_": sv_decisions_,
   "sv_file_": sv_file_,
-  "sv_get_": sv_get_,
   "sv_itemText_": sv_itemText_,
   "sv_loop_": sv_loop_,
   "sv_now_": sv_now_,

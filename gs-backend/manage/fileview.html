@@ -307,7 +307,6 @@
       });
       var info = function(){ var b = c.body.getBoundingClientRect(), n = 1; pages.forEach(function(p){ var r = p.el.getBoundingClientRect(); if (r.top < b.top + b.height / 3) n = p.n; }); c.info.textContent = n + '/' + doc.numPages + '쪽'; };
       c.body.addEventListener('scroll', info, { passive: true }); setTimeout(info, 300);
-      var tools = c.tools;
       addT_(c, btn_('−', '작게', function(){ c.zoom = Math.max(0.4, c.zoom / 1.25); layout(); }));
       addT_(c, btn_('＋', '크게', function(){ c.zoom = Math.min(4, c.zoom * 1.25); layout(); }));
       addT_(c, btn_('⟳', '돌리기', function(){ rot = (rot + 90) % 360; layout(); }));
@@ -491,7 +490,6 @@
         function peek(e){
           var leaf = e.filename.split('/').pop();
           dataOf(e).then(function(u){
-            var back = cur_; // 안 파일 보기 → Esc·◀ 목록이면 압축 목록으로 돌아온다
             FV.viewBytes({ name: leaf, mimeType: '' }, u, { onBack: function(){ FV.open(f, c.opts); } });
           }).catch(function(err){ if (err.message !== '취소') say('열지 못했습니다: ' + err.message); });
         }

@@ -32,11 +32,11 @@ function nxTalk_useAdd_(who, d) {
   const sec = Math.max(0, Math.min(86400, Number(d.sec) || 0)), n = Math.max(0, Math.min(1e6, Number(d.n) || 0)), bytes = Math.max(0, Math.min(5e9, Number(d.bytes) || 0));
   if (!sec && !n && !bytes) return;
   const ym = nxTalk_ym_();
-  withLock_(8000, function () {
+  try { withLockStrict_(15000, function () {
     const u = nxTalk_useGet_(ym), x = u[who] || (u[who] = { sec: 0, n: 0, bytes: 0 });
     x.sec = Math.round(((+x.sec || 0) + sec) * 10) / 10; x.n = (+x.n || 0) + n; x.bytes = (+x.bytes || 0) + bytes;
     PropertiesService.getScriptProperties().setProperty('NXTALK_USE_' + ym, JSON.stringify(u));
-  });
+  }); } catch (e) {} // 여기서 멈추면 답 전달까지 막힌다 — 실패 기록은 withLockStrict_가 남긴다
 }
 // 그달 쓴 몫을 돈으로 — 무료 몫 대비 몇 %
 function nxTalk_spend_(u) {

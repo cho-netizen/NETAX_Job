@@ -14,7 +14,7 @@ const book = [{ id: 'B1', name: '가나상사', ceo: '홍길동', clientId: 'C1'
 const ctx = { console, bk_str_: (v, n) => String(v == null ? '' : v).slice(0, n), bk_book_: () => ({}), bk_today_: () => '2026-12-09',
   bkcal_rows_: () => rows.map((r, i) => Object.assign({ _row: i + 2 }, r)), bk_rows_: () => book,
   BKCAL_STAGES_: ['', '자료 요청', '자료 받음', '위하고 입력', '검토', '신고', '납부서 전달', '끝', '해당 없음'], BKCAL_DONE_: ['끝', '해당 없음'],
-  withLock_: (ms, fn) => fn(), DriveApp: {}, MimeType: {}, PropertiesService: {}, CacheService: {} };
+  withLock_: (ms, fn) => fn(), withLockStrict_: (ms, fn) => fn(), DriveApp: {}, MimeType: {}, PropertiesService: {}, CacheService: {} };
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(path.join(__dirname, '../gs-backend/BizVatJob.js'), 'utf8'), ctx);
 vm.runInContext(fs.readFileSync(path.join(__dirname, '../gs-backend/BookkeepDocs.js'), 'utf8'), ctx);

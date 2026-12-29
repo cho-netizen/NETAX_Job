@@ -163,7 +163,7 @@ function nxfSave_(c, form, content, detail, overwrite, tplMd) {
   if (ex.hasNext()) {
     if (overwrite !== true) { var f0 = ex.next(); return { error: '「보고서」 폴더에 ' + tgt.name + '이(가) 이미 있습니다 — 덮어쓰지 않았습니다. 같은 서식을 또 만들면 detail(예: 신청인 이름)을, 세무사님이 그 서식을 고치라고 하셨으면 overwrite:true를 주세요.', fileId: f0.getId(), name: tgt.name }; }
     file = ex.next();
-    try { var prev = file.getBlob().getDataAsString('UTF-8'); var keep = reportFolderOf_(tgt.caseFolder, true); var old = keep.getFoldersByName('_이전판'); var od = old.hasNext() ? old.next() : keep.createFolder('_이전판'); od.createFile(Utilities.newBlob(prev, 'text/markdown', tgt.name.replace(/\.md$/, '') + '_' + Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyyMMdd-HHmm') + '.md')); } catch (e) {}
+    try { var prev = file.getBlob().getDataAsString('UTF-8'); var keep = reportFolderOf_(tgt.caseFolder, true); var old = keep.getFoldersByName('_이전판'); var od = old.hasNext() ? old.next() : keep.createFolder('_이전판'); od.createFile(Utilities.newBlob(prev, 'text/markdown', tgt.name.replace(/\.md$/, '') + '_' + Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyyMMdd-HHmm') + '.md')); } catch (e) { console.error('서식 이전판 보관 실패: ' + ((e && e.message) || e)); }
     file.setContent(content);
   } else file = tgt.folder.createFile(Utilities.newBlob(content, 'text/markdown', tgt.name));
   try { if (typeof workAppendLog_ === 'function') workAppendLog_({ caseId: c.id, text: form + ' 서식을 채워 「보고서」에 저장: ' + tgt.name }); } catch (e) {}

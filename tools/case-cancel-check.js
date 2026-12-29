@@ -79,6 +79,11 @@ console.log('4. 사유 없이 취소 · 완료 → 취소');
 addCase({ id: 'K2', 고객명: '을', 사건명: '을_증여_자문', 세목: 'gift', 업무유형: '자문', 상태: '진행', 법정일: '2027-02-28', 작업일지: '[]' });
 ctx.work_updateCase0_({ id: 'K2', 상태: '완료', 완료일: '2026-12-01' });
 ok(cell('K2', '법정일') === '2026-12-01' && cell('K2', '완료전법정일') === '2027-02-28', '완료 — 법정일이 완료일로·원래 날짜 보관(예전과 같음)');
+ok(calls.close.some(x => x[0] === 'K2' && x[1] === '사건 완료'), '완료 — 남은 질문 닫음(그 사건 id로)');
+vm.runInContext('__wl = withLock_; withLock_ = function () { return { error: "바쁨" }; };', ctx);
+let thrown = ''; try { ctx.work_updateCaseMust_({ id: 'K2', 상태: '진행' }); } catch (e) { thrown = String(e.message); }
+vm.runInContext('withLock_ = __wl;', ctx);
+ok(/바쁨/.test(thrown) && cell('K2', '상태') === '완료', '저장 잠금을 못 얻으면 예외로 알림(조용히 넘어가지 않음)');
 const u0 = calls.unshare.length;
 ctx.work_updateCase0_({ id: 'K2', 상태: '취소' });
 ok(cell('K2', '상태') === '취소' && cell('K2', '법정일') === '2027-02-28' && !cell('K2', '완료전법정일'), '완료 → 취소: 원래 법정일 되살림');

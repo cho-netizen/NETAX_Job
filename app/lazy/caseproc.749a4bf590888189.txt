@@ -620,7 +620,7 @@ function cpNexPrereadWake_(c, opt) {
   let chat = null;
   if (done && done.impact && done.line) {
     chat = cpNexChatNote_(c, String(done.line));
-    try { work_updateCase({ id: c.id, 작업일지: (Array.isArray(c.작업일지) ? c.작업일지 : []).concat([{ id: 'log_' + Date.now(), date: caseProcToday_(), text: '[넥스 미리 읽기] ' + String(done.line).slice(0, 200), dueDate: '' }]) }); } catch (e) {}
+    try { work_updateCaseMust_({ id: c.id, 작업일지: (Array.isArray(c.작업일지) ? c.작업일지 : []).concat([{ id: 'log_' + Date.now(), date: caseProcToday_(), text: '[넥스 미리 읽기] ' + String(done.line).slice(0, 200), dueDate: '' }]) }); } catch (e) {}
   }
   return { ok: !err, error: err || undefined, files: pend.length, texts: pendT.length, read: readList.length, impact: !!(done && done.impact), line: (done && done.line) || '', won: Math.round(won * 10) / 10, rounds: rounds, calls: calls, chat: chat, _ms: Date.now() - t0 };
 }
@@ -677,7 +677,7 @@ function cpNexMomentWake_(c, items, opt) {
   let chat = null;
   if (impact) {
     chat = cpNexChatNote_(c, line, '넥스 — 중요한 순간');
-    try { work_updateCase({ id: c.id, 작업일지: (Array.isArray(c.작업일지) ? c.작업일지 : []).concat([{ id: 'log_' + Date.now(), date: caseProcToday_(), text: '[넥스 — 중요한 순간] ' + line.slice(0, 200), dueDate: '' }]) }); } catch (e) {}
+    try { work_updateCaseMust_({ id: c.id, 작업일지: (Array.isArray(c.작업일지) ? c.작업일지 : []).concat([{ id: 'log_' + Date.now(), date: caseProcToday_(), text: '[넥스 — 중요한 순간] ' + line.slice(0, 200), dueDate: '' }]) }); } catch (e) {}
   }
   return { ok: !err, error: err || undefined, impact: impact, line: line, won: Math.round(won * 10) / 10, rounds: rounds, calls: calls, chat: chat, _ms: Date.now() - t0 };
 }
@@ -772,7 +772,7 @@ function tcPdfPages_(u, s0) {
     return out;
   };
   // 좌표 변환(cm) 곱 — 그림이 쪽에 그려질 때의 방향·크기(스캔 그림은 옆으로 누운 채 저장되고 cm으로 돌려 그리는 일이 흔함)
-  const mul = function (m, n) { return [m[0] * n[0] + m[1] * n[2], m[0] * n[1] + m[1] * n[3], m[2] * n[0] + m[3] * n[2], m[2] * n[1] + m[3] * n[3], m[4] * n[0] + m[5] * n[2] + n[4], m[4] * n[1] + m[5] * n[3] + n[5]]; };
+  const mul = tcMatMul_;
   const scan = function (cs, res, pg, depth, ctm0) {
     pg.textOps += (cs.match(/(?:\)|>|\])\s*(?:T[Jj]|'|")/g) || []).length;
     const rr = get(res), xo = rr && rr.D ? get(rr.D.XObject) : null;
@@ -868,10 +868,12 @@ function tcPdfOnePage_(u, pages, pg, imgs) {
   for (let k = 0; k < out.length; k++) if (out[k] > 127) out[k] -= 256; // GAS 바이트는 -128~127
   return out;
 }
+// 좌표 변환(cm) 곱
+function tcMatMul_(m, n) { return [m[0] * n[0] + m[1] * n[2], m[0] * n[1] + m[1] * n[3], m[2] * n[0] + m[3] * n[2], m[2] * n[1] + m[3] * n[3], m[4] * n[0] + m[5] * n[2] + n[4], m[4] * n[1] + m[5] * n[3] + n[5]]; }
 // 그림 바꾸기(풀지 않고 PDF 좌표로) — 쪽 공간에서 sx·sy 늘이기·줄이기, rot도 돌리기, clip(0~1 비율 [x0,y0,x1,y1], 위가 y0) 일부만.
 //  pg = {box, rot}, imgs = [{…, ctm}]. 돌려주는 것: 바뀐 {pg, imgs}
 function tcPdfVariant_(pg, imgs, v) {
-  const mul = function (m, n) { return [m[0] * n[0] + m[1] * n[2], m[0] * n[1] + m[1] * n[3], m[2] * n[0] + m[3] * n[2], m[2] * n[1] + m[3] * n[3], m[4] * n[0] + m[5] * n[2] + n[4], m[4] * n[1] + m[5] * n[3] + n[5]]; };
+  const mul = tcMatMul_;
   const b = pg.box, cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2;
   const th = (Number(v.rot || 0) + Number(pg.rot || 0) * -1) * Math.PI / 180; // 쪽의 /Rotate(시계 방향 표시)를 좌표 회전으로 풀어 넣는다
   let T = [1, 0, 0, 1, -cx, -cy];
@@ -1190,7 +1192,7 @@ function caseProcRenamePlan_(c) {
       if (t.replace(/[^가-힣0-9]/g, '').length < 30) { skip.noText.push((f.dir ? f.dir + '/' : '') + f.name); return; }
       const s = tcRenameSuggest_(c, f, t);
       if (!s) { skip.noKind.push((f.dir ? f.dir + '/' : '') + f.name); return; }
-      const key = (f.dir || '') + '/' + s.name, m = /^(.*?)(\.[a-z0-9]{2,5})?$/i.exec(s.name);
+      const m = /^(.*?)(\.[a-z0-9]{2,5})?$/i.exec(s.name);
       let nm = s.name, k = 2; while (used[(f.dir || '') + '/' + nm] && k < 50) nm = m[1] + '(' + (k++) + ')' + (m[2] || ''); used[(f.dir || '') + '/' + nm] = 1;
       items.push({ id: f.id, name: f.name, dir: f.dir || '', newName: nm, kind: s.kind, person: s.person, date: s.date, mimeType: f.mimeType });
     });
@@ -1897,23 +1899,6 @@ function tc_docText_(f) {
   if (costly) { if (zipRetry) tcOcrStoreSet_(key, text); else tcOcrStorePut_(key, text); }
   return text;
 }
-// [2026-12-03 넥스작업의 GAS화 T4] 세액계산 「서류에서 계산 칸 찾기」 유료 AI 입구(tc_extractCaseDocs_)를 걷었다 — 부르는 화면이 없었고(화면 파일 전부에서 0건),
-//  같은 일은 GAS 「칸 채우기」(11-13부터, 0원)가 한다. 규칙 요약표 만들기(docParseText_)·글자 기억은 그대로 쓰인다
-// [2026.10.20 보안] AI로 보낼 글을 cxMask_로 가리고, 답에 나온 "YYMMDD-*******"를 원래 주민번호로 되돌리는 함수를 함께 준다.
-// 같은 앞6자리에 서로 다른 번호가 둘 이상이면 어느 것인지 알 수 없어 되돌리지 않는다(가린 채로 — 사람이 확인).
-function tcMaskWithRestore_(text) {
-  const map = {}, dup = {};
-  String(text || '').replace(/(^|[^\d])(\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01]))\s*-?\s*([1-8]\d{6})(?!\d)/g, function (m, p, a, b) {
-    const v = a + '-' + b;
-    if (map[a] && map[a] !== v) dup[a] = true; else map[a] = v;
-    return m;
-  });
-  Object.keys(dup).forEach(function (a) { delete map[a]; });
-  return {
-    text: cxMask_(text),
-    restore: function (s) { return String(s || '').replace(/(\d{6})-\*{7}/g, function (m, a) { return map[a] || m; }); }
-  };
-}
 
 // [2026.10.16 1:1 고객Y] 증여세 과세표준 신고서(+ 증여재산 및 평가명세서) — 증여로 받은 부동산을 판 사건의 취득일·취득가액 근거(소득세법 시행령 §163⑨).
 //  읽는 것: 증여일(YYYY.MM.DD), 증여재산가액 합계, 지번별 평가액(지번 줄 다음 첫 금액 — 평가명세서가 뒤에 오면 그 값이 남음). 못 읽은 칸은 비워 둔다.
@@ -2400,7 +2385,7 @@ function tcHoldings_(regs, ledgers, names) {
     var mineR = rows.filter(function (q) { return mineName(q.이름); });
     if (!h.reg) {
       if (mineR.length) {
-        var q0 = mineR[mineR.length - 1], s2 = tcShareTxt_(q0.지분), lastD = rows.length ? rows[rows.length - 1].변동일 : '';
+        var q0 = mineR[mineR.length - 1], s2 = tcShareTxt_(q0.지분);
         var later = rows.filter(function (q) { return q.변동일 > q0.변동일 && !mineName(q.이름) && !q.지분; });
         h.mine = later.length && land ? '넘김' : (!q0.외 && (!s2 || s2 === '1/1') && rows.filter(function (q) { return !mineName(q.이름); }).length === 0 ? '단독' : '공유');
         h.ownTxt = (land ? '토지대장' : '건축물대장') + ' 소유자 ' + q0.이름 + (q0.외 ? ' 외 ' + q0.외 + '인' : '') + (s2 ? ' ' + s2 : '') + (h.mine === '넘김' ? ' → ' + later[later.length - 1].변동일 + ' ' + later[later.length - 1].이름 + ' 명의(확인)' : '');
@@ -2564,7 +2549,7 @@ function tc_ruleTransferFactsRaw_(body) {
       if (/\.(txt|csv)$/i.test(f.name) && !/^_/.test(f.name)) { try { var bp0 = docBankStmtParse_(tcBankFileText_(f)); if (bp0) bankStmts.push({ file: f.name, r: bp0.result }); } catch (e) {} }
       continue;
     }
-    // [2026.10.17] 이름이 "재산평가명세서"(상속·증여 결정 부속)면 양도 사건에선 물건별 취득가액 근거(§163⑨) — 이름으로 버리지 않고 아래 글자 판정(caseProcIsOutputText_ 'transfer')에 맡긴다(고객E)
+    // [2026.10.17] 이름이 "재산평가명세서"(상속·증여 결정 부속)면 양도 사건에선 물건별 취득가액 근거(§163⑨) — 이름으로 버리지 않고 아래 글자 판정(caseProcIsOutputTextFor_)에 맡긴다(고객E)
     // [2026.10.18 정밀분석 원인1] 이름 거름은 양도 사건 기준(caseProcIsOutputDocFor_) — 증여·상속세 신고서·결정 통지는 이름에 "신고서"가 있어도 취득가액 근거로 읽는다(고객L: 이름 때문에 2.2억을 버리고 "신고서가 없다"고 물음)
     if (/^_/.test(f.name) || caseProcIsOutputDocFor_(trC, f.name, f.dir)) continue; // 이미 낸 양도세 신고서·명세서·납부서 숫자는 입력으로 쓰지 않는다(정답지 전용)
     if (++docSeen > CASEPROC_DOC_MAX_ || Date.now() - started > 240000) { skippedForTime.push(f.name); continue; }
@@ -2748,8 +2733,8 @@ function tc_ruleTransferFactsRaw_(body) {
       // [2026.10.16] 정산서 합계 안의 국민주택채권 매입액(필요경비는 매각차손만, 시행령 §163③)과 할인 비용 — 고객J: 매입액 739만원이 통째로 취득비용에 들어갔다
       var lt = String(text || '').replace(/\s+/g, ' ');
       var bm = /국민\s*주택\s*채권\s*매\s*입\s*(?:비\s*용|금\s*액)?\s*[:：]?\s*(\d{1,3}(?:,\d{3})+)\s*원/.exec(lt);
-      var dm = /(?:할|합)\s*인\s*시?\s*(?:비\s*용|금\s*액|손\s*실)\s*\)?\s*([\d][\d.,]{2,})\s*원/.exec(lt);
-      var bond = bm ? Number(bm[1].replace(/,/g, '')) : 0, disc = dm ? Number(dm[1].replace(/[.,]/g, '')) : 0;
+      var discM = /(?:할|합)\s*인\s*시?\s*(?:비\s*용|금\s*액|손\s*실)\s*\)?\s*([\d][\d.,]{2,})\s*원/.exec(lt);
+      var bond = bm ? Number(bm[1].replace(/,/g, '')) : 0, disc = discM ? Number(discM[1].replace(/[.,]/g, '')) : 0;
       if (!(bond && (p.result.구성금액 || []).indexOf(bond) !== -1)) bond = 0; // 합계에 실제로 들어간 금액일 때만
       if (disc >= bond) disc = 0;
       lawyers.push({ file: f.name, r: p.result, bond: bond, disc: disc, amts: (lt.match(/\d{1,3}(?:,\d{3})+/g) || []).map(function (v) { return Number(v.replace(/,/g, '')); }) }); // amts: 정산서에 적힌 금액들(겹침 판단용, 2026-10-16)
@@ -3497,8 +3482,8 @@ function tc_ruleTransferFactsRaw_(body) {
     trDateCands = trDateCands.filter(function (q) { return q.v !== priorCalc.양도일; });
     trDateCands.unshift({ v: priorCalc.양도일, src: '당초 신고 계산근거 양도일자 「' + priorCalc.양도일근거 + '」' + (priorCalc.양도일후보.length > 1 ? ' 중 빠른 날' : '') + ' — ' + priorCalc.file + ' (수정신고·경정은 양도시기가 당초 신고 그대로, 국세기본법 §45 · 수용은 대금청산일·수용개시일·등기접수일 중 빠른 날, 시행령 §162①7호)' + (priorCalc.양도일주의 ? ' ⚠ ' + priorCalc.양도일주의 : ''), prior: true });
     // 취득일 — 날짜별 필지 수를 등기부(지금 납세자 명의 물건의 취득 접수일)와 대조
-    var regAcq = {}; (locCands || []).forEach(function (l) { if (l.acqDate) regAcq[l.acqDate] = (regAcq[l.acqDate] || 0) + 1; });
-    if (priorCalc.취득일.length) evidence.push('당초 신고 계산근거(' + priorCalc.file + ') 취득일: ' + priorCalc.취득일.map(function (q) { var n = regAcq[q.v] || 0; return q.v + (q.필지 ? ' ' + q.필지 + '필지' : '') + (Object.keys(regAcq).length ? (n ? ' ✅ 등기부 ' + n + '건 같은 날' : ' ⚠ 등기부에 같은 날 취득 없음') : ''); }).join(' · ') + ' — 필지마다 취득일은 그 등기부 취득 접수일로 넣고, 다르면 원문 확인');
+    var regAcqCnt = {}; (locCands || []).forEach(function (l) { if (l.acqDate) regAcqCnt[l.acqDate] = (regAcqCnt[l.acqDate] || 0) + 1; });
+    if (priorCalc.취득일.length) evidence.push('당초 신고 계산근거(' + priorCalc.file + ') 취득일: ' + priorCalc.취득일.map(function (q) { var n = regAcqCnt[q.v] || 0; return q.v + (q.필지 ? ' ' + q.필지 + '필지' : '') + (Object.keys(regAcqCnt).length ? (n ? ' ✅ 등기부 ' + n + '건 같은 날' : ' ⚠ 등기부에 같은 날 취득 없음') : ''); }).join(' · ') + ' — 필지마다 취득일은 그 등기부 취득 접수일로 넣고, 다르면 원문 확인');
     if (priorCalc.토지보상가) {
       var od0 = objDetails.filter(function (o) { return o.kind === '토지'; })[0];
       var hitN = od0 ? priorCalc.토지보상가.줄.filter(function (q) { return od0.rows.some(function (r) { return r.a === q.v; }); }).length : 0;
@@ -5048,7 +5033,7 @@ function cpfUnitAmounts_(text) {
     if (/[\d,.]/.test(prev)) continue; // 숫자 한가운데
     if (/(?:^|[^가-힣])제\s*$/.test(t.slice(Math.max(0, st - 3), st))) continue; // "제3천호"·"제2만번" 같은 번호 — "제"가 낱말 첫머리일 때만("공제 1억"·"누진공제 1,000만원"의 "제"는 아님)
     if ((!m[1] || !/\d/.test(m[1])) && /[가-힣]/.test(prev) && !/금\s*$/.test(t.slice(Math.max(0, st - 2), st))) continue; // 한글 수는 낱말 첫머리(또는 "금" 뒤)에서만
-    let i = st, total = 0, sec = 0, nums = 0, digit = false, lastBig = '', units = 0, note = '';
+    let i = st, total = 0, sec = 0, nums = 0, digit = false, lastBig = '', note = '';
     for (;;) {
       tok.lastIndex = i; const q = tok.exec(t); if (!q) break;
       const isNum = !!q[1], n = isNum ? (/\d/.test(q[1]) ? Number(q[1].replace(/,/g, '')) : CPF_HAN_DIGIT_[q[1]]) : 0;
@@ -5056,7 +5041,7 @@ function cpfUnitAmounts_(text) {
       if (isNum) { nums++; if (/\d/.test(q[1])) digit = true; }
       if (SMALL[q[2]]) sec += (isNum ? n : 1) * SMALL[q[2]];
       else { sec += isNum ? n : 0; if (!sec) sec = 1; total += sec * BIG[q[2]]; sec = 0; lastBig = q[2]; }
-      units++; i = tok.lastIndex;
+      i = tok.lastIndex;
       if (/[가-힣]/.test(t[i] || '') && !/^[ \t]*(?:\d|[일이삼사오육칠팔구]?[ \t]*[억천백십만])/.test(t.slice(i, i + 3))) break;
     }
     if (sec) { if (lastBig === '억' && sec < 10000) { total += sec * 1e4; note = '억 뒤 천·백은 만 단위로 읽음(관용 "1억9천")'; } else total += sec; }
@@ -7034,13 +7019,6 @@ function tcPriorCalcParse_(text) {
   }
   return r;
 }
-// [2026.10.15 1단계] 글자 내용으로 본 "이미 낸 신고서·명세서" — 파일 이름이 KakaoTalk_….jpg처럼 아무 말도 없는 사진 신고서(고객L 사건 7장)를 잡는다
-// [2026.10.16] tax를 주면 그 세목 기준 — 양도 사건에서 증여세·상속세 신고서(증여·상속받은 부동산의 취득가액 근거, 시행령 §163⑨)는 이미 낸 결과물이 아니라 입력
-//  (고객Y: "매매계약서, 증여세신고서.pdf" — 2012년 증여세 신고서·평가명세서가 취득가액 근거인데 신고서 내용 때문에 계약서까지 통째로 버릴 뻔했다)
-function caseProcIsOutputText_(text, tax) {
-  const k = caseProcOutputKind_(text);
-  return k === 'own' || k === 'calc' || k === 'memo' || (k === 'gi' && tax !== 'transfer'); // calc(간편계산 결과)·memo(우리 메모)도 입력 출처로는 쓰지 않음 — 장부엔 참고자료로
-}
 // [2026.10.22 꿰맞추기 점검 묶음4·5] 사건 성격(경정·수정·조사·불복) 판정 — 내용 먼저, 파일·폴더 이름은 보조.
 //  예전엔 이름만으로 정했다: 폴더 이름에 "당초"·"경정"이 있거나 「수정신고 안내.pdf」 한 장이 있으면 경정 사건, 「세무조사 사전통지」 이름이면 조사 사건 —
 //  참고로 받아 둔 안내문 하나, 이름만 그럴듯한 폴더 하나로 사건 경로(당초 신고서를 입력으로·불복 항목표·세액계산기 끄기)가 바뀌었다.
@@ -7440,16 +7418,16 @@ function caseProcPriorEventByName_(c, name, p) {
 function caseProcKrAmount_(s) {
   s = String(s || '');
   const big = /\d{1,3}(?:,\d{3}){2,}/.exec(s); if (big && !/[억만]/.test(s.slice(big.index + big[0].length, big.index + big[0].length + 2))) return Number(big[0].replace(/,/g, ''));
-  const re = /(\d[\d,]*(?:\.\d+)?)\s*(억|천|백|십|만)(?![가-힣]*(?:년|월|일|평|㎡|명|건|개|회|세|층|호|동|번|주))/g; let m, tot = 0, sub = 0, hitUnit = false, lastWas = '', prevEnd = -1;
+  const re = /(\d[\d,]*(?:\.\d+)?)\s*(억|천|백|십|만)(?![가-힣]*(?:년|월|일|평|㎡|명|건|개|회|세|층|호|동|번|주))/g; let m, tot = 0, sub = 0, hitUnit = false, prevEnd = -1;
   while ((m = re.exec(s))) {
     // 한 금액은 이어진 숫자 묶음까지만 — 사이에 다른 말이 끼면("9억 8천인데 요즘 같은 단지 13억", "보증금 5천만 월세 90만") 첫 금액에서 멈춘다(원·정도·쯤·가량은 금액 꼬리)
     if (prevEnd >= 0 && /[가-힣A-Za-z]/.test(s.slice(prevEnd, m.index).replace(/원|정도|쯤|가량|정|整/g, ''))) break;
     prevEnd = re.lastIndex;
     const n = Number(m[1].replace(/,/g, '')); if (!isFinite(n)) continue;
     const u = m[2]; hitUnit = true;
-    if (u === '억') { tot += (sub + n) * 1e8; sub = 0; lastWas = '억'; continue; }
-    if (u === '만') { tot += (sub + n) * 1e4; sub = 0; lastWas = '만'; continue; }
-    sub += n * (u === '천' ? 1000 : u === '백' ? 100 : 10); lastWas = u;
+    if (u === '억') { tot += (sub + n) * 1e8; sub = 0; continue; }
+    if (u === '만') { tot += (sub + n) * 1e4; sub = 0; continue; }
+    sub += n * (u === '천' ? 1000 : u === '백' ? 100 : 10);
     // 다음 단위가 "만"이면 그 때 ×1만, 아니면(끝이거나 다음이 억·다른 숫자) 여기서 만 단위로 올린다
     const rest = s.slice(re.lastIndex), nx = /^\s*(?:\d[\d,]*(?:\.\d+)?\s*)?(억|천|백|십|만)/.exec(rest);
     if (!nx || nx[1] === '억') { tot += sub * 1e4; sub = 0; }
@@ -10744,7 +10722,6 @@ function caseProcSavePdf_(c, body) {
   tpk(pdfB64 ? '원본 모양 PDF 받음(' + Math.round(pdfB64.length * 3 / 4 / 1024) + 'KB)' : 'PDF 변환(' + Math.round(html.length / 1024) + 'KB)', tp0); tp0 = Date.now();
   const file = folder.createFile(pdf);
   tpk('파일 저장', tp0); tp0 = Date.now();
-  const saved = caseProcLoad_(c.id);
   const lastCalc = caseProcLastCalc_(c).last;
   const fid = file.getId();
   // [2026.10.23 ㅅ15차 — 점검표 166·175] 어디서 응답이 끊기는지 보이게: 단계별 시각(화면이 보낸 원본 모양 만들기 시간 포함)을 작업 기록부 한 줄로 같은 저장에 남긴다 — 응답을 못 받아도 기록부엔 남는다
@@ -10857,7 +10834,7 @@ function caseProcStatus_(c, body) {
   let ledger = null;
   const tLg = Date.now(); // [2026.10.23 속도 ㅅ8차] ⑦ 안쪽 시간 — 장부(폴더 훑기+서류별 기억 읽기)가 1분 가까이 걸리던 것의 원인을 숫자로
   try { ledger = caseProcLedger_(c, saved); } catch (e) { ledger = { error: String(e && e.message || e) }; }
-  try { if (ledger && Array.isArray(ledger.rows)) ledgerKbFilesSave_(c.id, ledger.rows); } catch (e) {} // [2026.10.29] 파일마다 읽음·못읽음을 사건 장부 바탕에(「사실(장부)」 화면에서 세무사님이 봄)
+  try { if (ledger && Array.isArray(ledger.rows)) ledgerKbFilesSave_(c.id, ledger.rows); } catch (e) { console.error('파일 장부 못 저장: ' + ((e && e.message) || e)); } // [2026.10.29] 파일마다 읽음·못읽음을 사건 장부 바탕에(「사실(장부)」 화면에서 세무사님이 봄)
   try { if (ledger && Array.isArray(ledger.rows)) ledgerDocUse_(c, ledger.rows); } catch (e) { rows.push(['폴더 파일 점검', '서류 → 칸 이음', '⚠', '장부에 적지 못함: ' + (e && e.message || e)]); } // [2026.10.28] 내용을 못 쓴 서류는 장부 물음으로
   rows.push(['시간', '⏱ ⑦ 안쪽', '', '칸 모으기 ' + Math.round((tLg - tS0) / 100) / 10 + '초 · 폴더 파일 장부 ' + Math.round((Date.now() - tLg) / 100) / 10 + '초']);
   // [2026.10.23 특단 측정 잣대 통일] 화면이 잰 "⚡ 누른 때 → 세액 보인 때"·"▶ 누른 때 → 세액" 초 — 사건마다 같은 자로 잰다
@@ -11263,10 +11240,15 @@ function caseProcOutput_(c) {
   return { ok: true, lines: lines, items: items, needPdf: needPdf };
 }
 
+// 세무사님·넥스가 정한 값을 사건 작업일지에 한 줄 더한 목록
+function caseProcLogLines_(c, body, src, txt) {
+  return (Array.isArray(c.작업일지) ? c.작업일지 : []).concat([{ id: 'log_' + Date.now(), date: caseProcToday_(), text: caseProcLogHead_(src, body.by) + txt, dueDate: '' }]);
+}
+
 // [확인] 반영 — 세무사님이 고른 값을 사건에 넣는다(작업일지에 무엇을·어디서 왔는지 남김). 기준일은 법정일 자동 재계산.
 function caseProcApply_(c, body) {
   const target = String(body.target || ''), value = body.value, src = String(body.src || '세무사님 확인').slice(0, 80);
-  const logLine = function (txt) { return (Array.isArray(c.작업일지) ? c.작업일지 : []).concat([{ id: 'log_' + Date.now(), date: caseProcToday_(), text: caseProcLogHead_(src, body.by) + txt, dueDate: '' }]); };
+  const logLine = function (txt) { return caseProcLogLines_(c, body, src, txt); };
   if (target === 'base') return caseProcApplyBase_(c.id, value, src, CASEPROC_BASE_LABEL_[c.세목] || '기준일');
   // [2026.10.28] 서류 역할(장부 doc 줄) — 사이드바 [확인]·말 답이 세무사님 값으로 장부에 바로. 역할이 정해지면 다음 처리에서 칸 질문이 선다
   // [2026.10.28 시정 2단계] 장부에만 선 물음(서류 역할·서류 모순·넥스가 세운 물음 — 질문 목록에선 target "ledger:<칸>")의 답은 장부 그 칸에 바로
@@ -11282,7 +11264,7 @@ function caseProcApply_(c, body) {
       sv.decisions = sv.decisions || {};
       (sv.remaining || []).forEach(function (it) { if (!it || !it.ask || it.ask.mode !== 'docok' || it.ask.fileId !== fid) return; const dd = sv.decisions[it.id] && sv.decisions[it.id].d; if (dd === 'done' || dd === '무시') return; sv.decisions[it.id] = { d: 'done', at: caseProcToday_(), text: String(it.text || '').slice(0, 200), note: '서류 값 기록(' + field + ' = ' + val.slice(0, 40) + ')으로 닫힘' }; sv.closed = (sv.closed || []).filter(function (x) { return x.id !== it.id; }).concat([{ id: it.id, d: '확인', text: String(it.text || '').slice(0, 120) }]).slice(-60); });
     });
-    work_updateCase({ id: c.id, 작업일지: logLine('‘' + String(d.file || '') + '’ ' + field + ' ← ' + val + ' (' + src + ')') });
+    work_updateCaseMust_({ id: c.id, 작업일지: logLine('‘' + String(d.file || '') + '’ ' + field + ' ← ' + val + ' (' + src + ')') });
     return { ok: true, message: '‘' + String(d.file || '') + '’ ' + field + ' = ' + val + ' 기록(세무사님 입력)' };
   }
   if (c.세목 === 'transfer') { const tr = trcApply_(c, body); if (tr) return tr; } // [2026.10.17] 양도 — 세액계산기 칸으로
@@ -11292,7 +11274,7 @@ function caseProcApply_(c, body) {
     const list = (d && Array.isArray(d.items) ? d.items : []).map(function (x) { return { debtType: x.debtType === 'other' ? 'other' : 'loan', creditorName: String(x.creditorName || '').slice(0, 60), amount: Number(String(x.amount || '').replace(/[^\d]/g, '')) || 0, file: String(x.file || '').slice(0, 80), src: String(x.src || '').slice(0, 80) }; }).filter(function (x) { return x.amount > 0; });
     caseProcPatch_(c.id, function (sv) { sv.ihChoices = sv.ihChoices || {}; sv.ihChoices.debts = { items: list, src: src, at: caseProcToday_() }; });
     const tot = list.reduce(function (s, x) { return s + x.amount; }, 0);
-    work_updateCase({ id: c.id, 작업일지: logLine('상속 채무 확정 ← ' + list.length + '건 ' + tot.toLocaleString('ko-KR') + '원 (' + src + ')') });
+    work_updateCaseMust_({ id: c.id, 작업일지: logLine('상속 채무 확정 ← ' + list.length + '건 ' + tot.toLocaleString('ko-KR') + '원 (' + src + ')') });
     return { ok: true, message: '상속 채무 ' + list.length + '건 ' + tot.toLocaleString('ko-KR') + '원 확정' };
   }
   // [2026.10.17] 분할협의서 귀속 재산 ↔ 상속재산 목록 연결 답 — 목록 번호(1부터), 0 = 목록에 없는 재산
@@ -11301,7 +11283,7 @@ function caseProcApply_(c, body) {
     const n = String(value == null ? '' : value).replace(/[^\d]/g, '');
     if (n === '') return { ok: false, error: '목록 번호를 골라 주세요.' };
     caseProcPatch_(c.id, function (sv) { sv.ihChoices = sv.ihChoices || {}; sv.ihChoices[idv[1]] = { v: n, src: src, at: caseProcToday_() }; });
-    work_updateCase({ id: c.id, 작업일지: logLine((body.label || '분할 귀속 재산') + ' ← ' + (n === '0' ? '상속재산 목록에 없음' : '목록 ' + n + '번') + ' (' + src + ')') });
+    work_updateCaseMust_({ id: c.id, 작업일지: logLine((body.label || '분할 귀속 재산') + ' ← ' + (n === '0' ? '상속재산 목록에 없음' : '목록 ' + n + '번') + ' (' + src + ')') });
     return { ok: true, message: (body.label || '분할 귀속 재산') + ' — ' + (n === '0' ? '목록에 없는 재산으로 표시' : '목록 ' + n + '번 재산과 연결') };
   }
   const im = /^ih:(.+)$/.exec(target);
@@ -11595,7 +11577,6 @@ function trcFromEvidence_(c, rf, txs, ans) {
     const base = 'c' + ci;
     if (t.transferDate) { ct.date = t.transferDate; src[base + '.date'] = '잔금일·등기접수일 중 빠른 날(규칙 정리)'; }
     if (one && c.기준일) { ct.date = c.기준일; src[base + '.date'] = '사건 기준일(양도일' + (((caseProcLoad_(c.id) || {}).filled || {}).기준일 ? ' — ' + String(caseProcLoad_(c.id).filled.기준일.src || '').slice(0, 60) : '') + ')'; } // 사건 기준일 = 양도일(질문 base로 정함)
-    const price = t.transferPrice || (t.parcels ? t.contractTotal : 0);
     if (t.transferPrice) { ct.totalPrice = t.transferPrice; src[base + '.totalPrice'] = t.transferPriceSrc || '계약서·신고필증(검산 일치)'; }
     if (!t.transferPrice && t.transferPriceCand) cands[base + '.totalPrice'] = [{ v: String(t.transferPriceCand.v), src: '계약서 매매대금' + (t.transferPriceCand.note ? '(' + t.transferPriceCand.note + ')' : '') + ' — ' + t.transferPriceCand.file + '(검산 안 됨: ' + (t.transferPriceCand.why || '계약금·잔금') + ' — 원문 확인)' }];
     if (!t.transferPrice && t.transferPriceConflict) { cands[base + '.totalPrice'] = t.transferPriceConflict.map(function (x) { return { v: String(x.v), src: x.src }; }); facts.conflict = facts.conflict || {}; facts.conflict[base + '.totalPrice'] = true; }
@@ -12416,8 +12397,8 @@ function trcHouseUse_(c, loc) {
 // ── 답 반영(양도) — 계산기 칸 경로로 저장. 예전 질문 대상(ovAsset·expenses·trStdConv 등)도 같은 자리로 ──
 function trcApply_(c, body) {
   const target = String(body.target || ''), value = body.value, src = String(body.src || '세무사님 확인').slice(0, 80);
-  const logLine = function (txt) { return (Array.isArray(c.작업일지) ? c.작업일지 : []).concat([{ id: 'log_' + Date.now(), date: caseProcToday_(), text: caseProcLogHead_(src, body.by) + txt, dueDate: '' }]); };
-  const done = function (txt) { work_updateCase({ id: c.id, 작업일지: logLine(txt + ' (' + src + ')') }); return { ok: true, message: txt }; };
+  const logLine = function (txt) { return caseProcLogLines_(c, body, src, txt); };
+  const done = function (txt) { work_updateCaseMust_({ id: c.id, 작업일지: logLine(txt + ' (' + src + ')') }); return { ok: true, message: txt }; };
   let m;
   if ((m = /^calc:(.+)$/.exec(target))) {
     const path = m[1];
@@ -12469,7 +12450,7 @@ function trcApply_(c, body) {
     const v = String(value == null ? '' : value).trim();
     trcAnsSet_(c, '사건분류', v, src);
     const ov = JSON.parse(JSON.stringify(c.사건개요 || {})); ov.사건분류 = v; // 처리개요 요약·증빙목록 서식도 이 분류로
-    work_updateCase({ id: c.id, 사건개요: ov, 기대수정일: c.수정일 });
+    work_updateCaseMust_({ id: c.id, 사건개요: ov, 기대수정일: c.수정일 });
     caseProcRememberFill_(c.id, '사건분류', v, src); // [2026.10.22 묶음 ㄱ5] 현황표가 세무사님이 고른 사건분류를 "△ 확정 전"으로 보이던 것(가상양도7 표 40) — 근거 기록을 남겨 ✅로
     return done('특례(사건분류) ← ' + v);
   }
@@ -13842,7 +13823,7 @@ function tcAreaUnitRows_(text, opt) {
   const re = /(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?/g; let m;
   while ((m = re.exec(flat))) {
     const s = m[1].replace(/,/g, ''), v = Number(s + (m[2] || ''));
-    const prev = flat.charAt(m.index - 1), next = flat.charAt(re.lastIndex);
+    const prev = flat.charAt(m.index - 1);
     if (prev === '-' && /\d/.test(flat.charAt(m.index - 2))) continue; // 지번·날짜 뒷부분
     toks.push({ v: v, at: m.index, dec: !!m[2], comma: /,/.test(m[1]) });
   }
@@ -17602,7 +17583,7 @@ function famGenSkip_(F, donorWho, doneeWho, date) {
 // 받는 날 미성년(만 19세 미만, 민법 §4) — 증여재산공제 2천만원(상증법 §53 2호 단서)·세대생략 40% 할증(§57① 단서) 판정에 씀. 생년월일 없으면 null
 function famIsMinorAt_(F, who, date) { const p = famPerson_(F, who), b = famYmd_(p && p.생년월일), d = famYmd_(date); if (!b || !d) return null; return d < famAddY_(b, 19); }
 function famChildrenOf_(F, dec, at) {
-  const d = famName_(F, dec), sp = famSpouseOf_(F, d), out = [];
+  const d = famName_(F, dec), out = [];
   F.사람.forEach(function (p) {
     if (p.이름 === d || p.상속인 === false || p.상속인 === '아니오') return;
     const pa = famParentsOf_(F, p), rel = String(p.관계 || '');
@@ -18757,12 +18738,6 @@ function answerKeyGet_(body) {
   return { ok: true, key: k ? k.key : null, error: k && k.error };
 }
 // 양도코리아 결과 PDF → 정답지 초안(토큰 0: 무료 글자인식 + 규칙). 이미 있는 정답지의 "확정" 칸은 건드리지 않는다.
-// 서식 이름표(상속세·증여세·양도소득세 과세표준신고 및 자진납부계산서)의 숫자 칸을 이름표 바로 뒤 숫자로 읽는다.
-const AK_FORM_LABELS_ = {
-  inheritance: [['과세가액', /상\s*속\s*세\s*과\s*세\s*가\s*액/], ['상속공제', /상\s*속\s*공\s*제\s*(?:합\s*계|액)?/], ['과세표준', /과\s*세\s*표\s*준/], ['산출세액', /산\s*출\s*세\s*액/], ['신고세액공제', /신\s*고\s*세\s*액\s*공\s*제/], ['납부세액', /(?:자\s*진\s*)?납\s*부\s*할\s*세\s*액(?:\s*합\s*계)?/]],
-  gift: [['과세표준', /과\s*세\s*표\s*준/], ['산출세액', /산\s*출\s*세\s*액/], ['신고세액공제', /신\s*고\s*세\s*액\s*공\s*제/], ['납부세액', /(?:자\s*진\s*)?납\s*부\s*할\s*세\s*액(?:\s*합\s*계)?/]],
-  transfer: [['과세표준', /과\s*세\s*표\s*준/], ['산출세액', /산\s*출\s*세\s*액/], ['납부세액', /(?:자\s*진\s*)?납\s*부\s*할\s*세\s*액(?:\s*합\s*계)?/]]
-};
 // [2026.10.14] 서식 칸 배치는 글자인식마다 달라(숫자가 이름표 뒤가 아니라 다른 열에 몰림) "이름표 바로 뒤 숫자"는 연도(2026)·다른 칸 금액을 잘못 읽었다.
 // 이제 세법 계산이 서로 맞는 숫자 묶음만 쓴다: 과세표준 B와 산출세액 T = 누진세율(B)가 문서에 둘 다 있어야 하고,
 // 신고세액공제 = 3%(상속·증여), 납부할 세액 = 산출 − 세액공제(문서에 그 금액이 있을 때)까지 맞춰 본다. 맞는 묶음이 없으면 초안을 만들지 않는다(지어내지 않음).
@@ -19186,11 +19161,11 @@ return {
   "caseProcIsAdvisory_": caseProcIsAdvisory_,
   "caseProcIsLandKind_": caseProcIsLandKind_,
   "caseProcIsOutputDocFor_": caseProcIsOutputDocFor_,
-  "caseProcIsOutputText_": caseProcIsOutputText_,
   "caseProcJoinPages_": caseProcJoinPages_,
   "caseProcKrAmount_": caseProcKrAmount_,
   "caseProcKrDate_": caseProcKrDate_,
   "caseProcLedger_": caseProcLedger_,
+  "caseProcLogLines_": caseProcLogLines_,
   "caseProcLooksAddr_": caseProcLooksAddr_,
   "caseProcLooksMemo_": caseProcLooksMemo_,
   "caseProcLooksTranslation_": caseProcLooksTranslation_,
@@ -19535,7 +19510,7 @@ return {
   "tcLoanRepayParse_": tcLoanRepayParse_,
   "tcLooksBankText_": tcLooksBankText_,
   "tcMarkAcqCause_": tcMarkAcqCause_,
-  "tcMaskWithRestore_": tcMaskWithRestore_,
+  "tcMatMul_": tcMatMul_,
   "tcMedBillParse_": tcMedBillParse_,
   "tcMedPayRows_": tcMedPayRows_,
   "tcMedSummaryParse_": tcMedSummaryParse_,

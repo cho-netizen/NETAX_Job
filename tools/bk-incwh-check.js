@@ -16,7 +16,7 @@ const ctx = { console, DriveApp: { getFolderById: () => folder }, MimeType: { PL
   bk_str_: (v, n) => String(v == null ? '' : v).slice(0, n), bk_book_: () => ({}), bkcal_tab_: () => ({}), bk_today_: () => '2026-12-09',
   bkcal_rows_: () => rows.map((r, i) => Object.assign({ _row: i + 2 }, r)), bkcal_put_: (sh, at, y) => { Object.assign(rows[at - 2], y); },
   BKCAL_STAGES_: ['', '자료 요청', '자료 받음', '위하고 입력', '신고', '납부'], BKCAL_DONE_: ['납부'],
-  withLock_: (ms, fn) => fn(), awNoticeAdd_: (a, b) => notices.push(b) };
+  withLock_: (ms, fn) => fn(), withLockStrict_: (ms, fn) => fn(), awNoticeAdd_: (a, b) => notices.push(b) };
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(path.join(__dirname, '../gs-backend/BizVatJob.js'), 'utf8'), ctx);
 vm.runInContext(fs.readFileSync(path.join(__dirname, '../gs-backend/BookkeepCal.js'), 'utf8').match(/function bkcal_amt(?:In|Flag|Check)_\([\s\S]*?\n}/g).join('\n'), ctx); // 손으로 적은 세액을 지키는 함수는 진짜 것으로

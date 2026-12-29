@@ -4,6 +4,8 @@
 //  텔레그램으로 나간 것(sendMessage 등)·job 서버로 넘긴 것(?tg=)을 세어 「어디서 답했나」를 본다.
 //  쓰는 법: node tools/build-light.js gs-light && node tools/tg-light-check.js
 const fs = require('fs'), path = require('path'), vm = require('vm');
+class TestDate extends Date { constructor(...a) { if (a.length) super(...a); else super(TestDate.now()); } static now() { return Date.parse('2026-12-03T10:00:00+09:00'); } }
+globalThis.Date = TestDate; // 시험 자료(예약·법정일·거울 파일)가 모두 같은 날을 보게
 const ROOT = path.join(__dirname, '..');
 let fail = 0, pass = 0; const ok = (c, m) => { if (!c) { fail++; console.log('  ✗ ' + m); } else { pass++; console.log('  ✓ ' + m); } };
 const JOB = 'https://script.google.com/macros/s/AKfycbyFbvXiV6rSzCvhtc_T2WrzNF5ZxhOFWtSSsgzSavzPbjv4LBGhjXhu_Q2_8m-PDj8s/exec';
@@ -61,7 +63,6 @@ const notesOut = L => L.log.job.filter(x => x.body && x.body.__tgNotes);
 console.log('1. 관리 서버가 짧은 명령에 바로 답함');
 {
   const S = shared(), L = lightServer(S);
-  L.ctx.Date = Date;
   const out = L.post(msg('오늘 일정은?'));
   ok(out && out.html === 'ok', '받는 길 응답은 화면 응답(302 없음)');
   ok(sends(L).length === 1 && /09:30 세무서 방문/.test(sends(L)[0].body.text) && /14:00 상담 예약 — 박민수/.test(sends(L)[0].body.text), '「오늘 일정은?」 → 관리 서버가 달력·예약으로 바로 답');

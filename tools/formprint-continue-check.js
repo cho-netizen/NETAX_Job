@@ -13,10 +13,12 @@ const crypto = require('crypto');
 const { execFileSync } = require('child_process');
 
 const ROOT = path.join(__dirname, '..');
-const SCR = 'C:/Users/assa/AppData/Local/Temp/claude/C--GitHub/b8c13b8c-196b-4b52-8035-40a2435d0505/scratchpad';
-const NPM = process.env.NX_NPM || SCR + '/cha_npm/node_modules/';
+// [2026-12-25] 준비물: pdf-lib·@pdf-lib/fontkit 꾸러미 폴더(NX_NPM)와 서식 원본 PDF 폴더(NX_FORMPDF 또는 첫 인자). 없으면 실패가 아니라 까닭을 알리고 건너뜀.
+const SCR = fs.mkdtempSync(path.join(require('os').tmpdir(), 'nx-formprint-'));
+const NPM = process.env.NX_NPM || path.join(ROOT, 'node_modules');
 const POP = process.env.NX_POPPLER || 'C:/Users/assa/AppData/Local/Microsoft/WinGet/Packages/oschwartz10612.Poppler_Microsoft.Winget.Source_8wekyb3d8bbwe/poppler-25.07.0/Library/bin/';
-const LOCAL = process.argv[2] || SCR + '/formpdf';
+const LOCAL = process.argv[2] || process.env.NX_FORMPDF || 'J:/내 드라이브/0 NETAX/업무관리자/서식/법제처 원본(PDF)';
+if (!fs.existsSync(path.join(NPM, 'pdf-lib')) || !LOCAL || !fs.existsSync(LOCAL)) { console.log('건너뜀 — 이 컴퓨터에 준비물 없음(' + (fs.existsSync(path.join(NPM, 'pdf-lib')) ? '' : 'NX_NPM의 pdf-lib 꾸러미 ') + (LOCAL && fs.existsSync(LOCAL) ? '' : 'NX_FORMPDF 서식 원본 폴더') + ')'); process.exit(0); }
 const OUT = process.argv[3] || 'C:/GitHub/netax-inventory/maps/조견표/위치판/출력시험/이어찍기';
 const PDFLib = require(path.join(NPM, 'pdf-lib'));
 const fontkit = require(path.join(NPM, '@pdf-lib/fontkit'));

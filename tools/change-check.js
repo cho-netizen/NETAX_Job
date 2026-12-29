@@ -175,6 +175,8 @@ try { const nx = require('./nex-tool-check.js'); nx.block.forEach((b) => block.p
 try { const np = require('./nex-parity-check.js'); np.block.forEach((b) => block.push('넥스 대행 검문: ' + b)); np.warn.forEach((w) => warn.push('넥스 대행 검문: ' + w)); } catch (e) { block.push('넥스 대행 검문을 못 돌림: ' + e.message); }
 // [2026-12-24 셀프혁신 S-0085] 화면이 부르는 서버 입구 맞대기 — 배포 직후 점검과 같은 셈을 올리기 전에(끊긴 단추·점검기가 못 세는 입구). 알림만
 try { const ss = require('./screen-server-check.js'); ss.check(ss.load()).warn.forEach((w) => warn.push('화면↔서버 입구: ' + w)); } catch (e) { warn.push('화면↔서버 입구 맞대기를 못 돌림: ' + String(e && e.message || e).slice(0, 120)); }
+// [2026-12-25] 구조 점검(재발 방지) — 정의 없는 이름·같은 이름 둘·겹친 칸·저장 실패를 버리는 줄·세액 계산 두 벌이면 🚫, 안 불리는 함수는 알림(tools/structure-check.js, 예외는 까닭과 함께 structure-allow.json)
+try { const st = require('./structure-check.js').check(require('path').join(__dirname, '..')); st.block.forEach((b) => block.push('구조 점검: ' + b)); st.warn.forEach((w) => warn.push('구조 점검: ' + w)); } catch (e) { block.push('구조 점검을 못 돌림: ' + String((e && e.message) || e).slice(0, 200)); }
 // [2026-12-17 job 서버 나누기] 쓸 때 받아오는 코드 묶음 — 대리·지문·받아올 파일이 원본과 같아야 올라간다(다르면 job 서버가 받아와도 지문이 안 맞아 못 씀)
 try { require('child_process').execFileSync(process.execPath, [require('path').join(__dirname, 'build-lazy.js'), '--check'], { stdio: 'pipe' }); } catch (e) { block.push('코드 묶음 검문: ' + String((e.stdout || '') + (e.stderr || '')).trim().split('\n').slice(0, 3).join(' / ') + ' — node tools/build-lazy.js'); }
 // [2026-12-25] 금융거래 거래장 — 말씀(고침)이 금액에 닿는지. 하나라도 안 닿으면 올리지 못한다

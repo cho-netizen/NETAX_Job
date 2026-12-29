@@ -45,7 +45,7 @@ for (let y = 2001; y <= 2025; y++) {
   if (!r.error) {
     const per = Math.floor(400000 * (r.입력값.위치지수 / 100) * resid / 1000) * 1000;
     ok(r.고시_2001년_기준시가 === per * 300, '2001 고시 손셈 다름: ' + r.고시_2001년_기준시가 + ' ≠ ' + per * 300);
-    ok(r.건물기준시가 === Math.floor(per * 300 * r.기준율.율), '기준율 곱 다름');
+    ok(r.건물기준시가 === Math.floor(Math.round(per * 300 * r.기준율.율 * 1e4) / 1e4), '기준율 곱 다름');
   }
   const r85 = w.calculateBuildingStandardPriceByDateJS({ baseDate: '1980-05-01', structureName: '시멘트블럭조', useKeyword: '단독주택, 아파트', officialLandPricePerSqm: 120000, builtYear: 1970, floorAreaSqm: 60 });
   ok(!r85.error && r85.기준율.취득연도 === '1985이전', '1984 이전 취득은 「1985이전」 열이어야 함');

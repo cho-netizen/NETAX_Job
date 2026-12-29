@@ -6,6 +6,7 @@
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const G = process.env.GASIFY_SRC_DIR || path.join(__dirname, '..', 'gs-backend');
 let fail = 0, pass = 0; const ok = (c, m) => { if (!c) { fail++; console.log('  ✗ ' + m); } else { pass++; console.log('  ✓ ' + m); } };
+class TestDate extends Date { constructor(...a) { if (a.length) super(...a); else super(TestDate.now()); } static now() { return Date.parse('2026-12-03T10:00:00+09:00'); } }
 const src = {}; ['Code.js', 'CaseLedger.js', 'AutoWatch.js', 'Telegram.js', 'Federation.js'].forEach(f => { src[f] = (fs.readFileSync(path.join(G, f), 'utf8') + ({ 'Code.js': '\n' + fs.readFileSync(path.join(G, 'DocRead.js'), 'utf8'), 'Federation.js': '\n' + fs.readFileSync(path.join(G, 'CommSeams.js'), 'utf8') }[f] || '')).replace(/\r\n/g, '\n'); }); // 12-17 서류 읽기·이음매 점검표를 새 파일로 옮김
 function grab(file, name) { // 함수 하나를 괄호 짝으로(글자·정규식 안 괄호는 드물어 이 시험 범위에선 괄호 수로 충분)
   const s = src[file], i = s.indexOf('\nfunction ' + name + '(');
@@ -42,6 +43,7 @@ console.log('T1. 텔레그램 — 「오늘 일정은?」·「내일」·사건 
 {
   const E = env(); const ctx = E.ctx;
   load(ctx, [['Code.js', 'caseClosed_']]); // [2026.12.04 취소] 끝난 사건 잣대
+  ctx.Date = TestDate; // 예약·법정일 자료가 2026-12-03·04 — 그날로 고정
   vm.runInContext(src['Telegram.js'], ctx);
   ctx.work_getCases = () => ({ cases: [{ id: 'k1', 사건명: '홍길동(홍부친)_상속_세무조사', 고객명: '홍길동', 상태: '진행', 법정일: '2026-12-04' }, { id: 'k2', 사건명: '김영희(김영희)_양도_신고', 고객명: '김영희', 상태: '진행', 세목: 'transfer', 법정일: '2026-12-03' }] });
   ctx.booking_getBookings = () => ({ bookings: [{ status: '확정', reservedDate: '2026-12-03', reservedTime: '14:00', name: '박민수' }, { status: '확정', reservedDate: '2026-12-04', reservedTime: '10:00', name: '김영희' }] });
@@ -167,7 +169,7 @@ console.log('B3. 미리 읽기 — GAS가 종류를 아는 서류는 넥스 안 
 
 console.log('B4. 사건폴더 조사 — 파일 이름에서 이름 찾기(GAS, AI 안 부름)');
 {
-  const E = env(); load(E.ctx, [['Code.js', 'CLIENT_NAME_SURNAMES_', 1], ['Code.js', 'CLIENT_NAME_STOP_', 1], ['Code.js', 'CLIENT_NAME_DOC_SUFFIX_', 1], ['Code.js', 'CLIENT_NAME_REL_', 1], ['Code.js', 'CLIENT_NAME_NOT_CLIENT_', 1], ['Code.js', 'clientNameIsWord_'], ['Code.js', 'client_extractNamesFromFilenames_']]);
+  const E = env(); vm.runInContext(fs.readFileSync(path.join(G, 'NameWords.js'), 'utf8'), E.ctx); load(E.ctx, [['Code.js', 'nameNotPerson_'], ['Code.js', 'CLIENT_NAME_SURNAMES_', 1], ['Code.js', 'CLIENT_NAME_STOP_', 1], ['Code.js', 'CLIENT_NAME_DOC_SUFFIX_', 1], ['Code.js', 'CLIENT_NAME_REL_', 1], ['Code.js', 'CLIENT_NAME_NOT_CLIENT_', 1], ['Code.js', 'clientNameIsWord_'], ['Code.js', 'client_extractNamesFromFilenames_']]);
   const f = E.ctx.client_extractNamesFromFilenames_;
   ok(typeof f === 'function' && !/anthropic|UrlFetchApp/.test(String(f)), 'AI를 부르지 않음');
   if (typeof f === 'function') {
@@ -190,7 +192,7 @@ console.log('소통 이음매 — 배포 직후 점검 새 줄');
   ctx.work_getCases = () => ({ cases: [] }); ctx.toolLookupCalendarEvents = () => ({ 일정: [] });
   load(ctx, [['Code.js', 'cpNexMomentGas_'], ['Code.js', 'cpNexMomentWake_'], ['AutoWatch.js', 'nrChanges_'], ['CaseLedger.js', 'LEDGER_DOC_NAMED_', 1], ['CaseLedger.js', 'LEDGER_DOC_GUESS_', 1], ['CaseLedger.js', 'ledgerDocGuess_'], ['CaseLedger.js', 'ledgerDocRoles_'],
     ['Code.js', 'CP_PREREAD_NEX_ROLES_', 1], ['Code.js', 'cpPrereadGasSplit_'], ['Code.js', 'cpPrereadGasMark_'], ['Code.js', 'cpNexPrereadWake_'], ['Code.js', 'nfBgTail_'],
-    ['Code.js', 'CLIENT_NAME_SURNAMES_', 1], ['Code.js', 'CLIENT_NAME_STOP_', 1], ['Code.js', 'CLIENT_NAME_DOC_SUFFIX_', 1], ['Code.js', 'CLIENT_NAME_REL_', 1], ['Code.js', 'CLIENT_NAME_NOT_CLIENT_', 1], ['Code.js', 'clientNameIsWord_'], ['Code.js', 'client_extractNamesFromFilenames_'], ['Federation.js', 'commSeamList_']]);
+    ['Code.js', 'nameNotPerson_'], ['Code.js', 'CLIENT_NAME_SURNAMES_', 1], ['Code.js', 'CLIENT_NAME_STOP_', 1], ['Code.js', 'CLIENT_NAME_DOC_SUFFIX_', 1], ['Code.js', 'CLIENT_NAME_REL_', 1], ['Code.js', 'CLIENT_NAME_NOT_CLIENT_', 1], ['Code.js', 'clientNameIsWord_'], ['Code.js', 'client_extractNamesFromFilenames_'], ['Federation.js', 'commSeamList_']]);
   if (typeof ctx.commSeamList_ !== 'function') ok(false, '이음매 목록 함수 없음');
   else {
     const seams = ctx.commSeamList_().filter(s => /^넥스작업의 GAS화/.test(s.길));

@@ -61,7 +61,7 @@ const night = (bad, extra, okN) => ({ head: '🌙 밤 점검 — 이상', lines:
 {
   const be = src('BookkeepEum.js'), wf = src('WehagoFile.js'); let rec = null; ctx.tg_send_ = (t, o) => { SENT.push({ t, o }); return { ok: true }; };
   Object.assign(ctx, { BKE_LOG_KEYS_: ['gid'], BKE_KIND_NAME_: { prep: '준비사항' }, bke_gid_: () => 'g1', bk_safe_: x => x, bk_str_: x => String(x || ''), bke_json_: (s, d) => { try { return JSON.parse(s); } catch (e) { return d; } }, bke_book_: () => ({}), bke_logs_: () => [rec] });
-  vm.runInContext(pick(be, 'bke_make_') + pick(be, 'bke_tgButton_'), ctx);
+  vm.runInContext(pick(be, 'bke_logAdd_') + pick(be, 'bke_make_') + pick(be, 'bke_tgButton_'), ctx);
   const book = { log: { getLastRow: () => 1, getRange: () => ({ setNumberFormat() { return this; }, setValues() { return this; } }) } }, to = [{ name: '가상대표', title: '대표' }];
   const mk = text => { SENT = []; ctx.bke_make_(book, { id: 'B1', name: '가나상사' }, 'prep', null, text, [], to); return SENT[0]; };
   const s = mk('{이름}님 ' + '가'.repeat(400)); ok(s.t.includes('가'.repeat(400)) && s.o.buttons.length === 1, '600자까지는 전문'); ok(!s.o.alert, '초안은 다듬기를 거치지 않음');
