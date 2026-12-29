@@ -156,14 +156,21 @@ var FIN_NEX_FIX_ = {
   who_all: function (x) { return { 종류: '이름모두', 글자: x.text, 누구: x.who }; },
   why_all: function (x) { return { 종류: '사람왜', 이름: x.name, 왜: x.why || '' }; },
   rows: function (x) { return { 종류: '줄', keys: x.keys, 누구: x.who, 왜: x.why }; },
-  base: function (x) { return { 종류: '기준', 칸: { deceased: '피상속인', death_date: '상속개시일', big: '큰돈' }[x.field] || x.field, 값: x.value }; }
+  base: function (x) { return { 종류: '기준', 칸: { deceased: '피상속인', death_date: '상속개시일', big: '큰돈' }[x.field] || x.field, 값: x.value }; },
+  word: function (x) { return { 종류: '낱말', 갈래: x.nature ? '성격' : '기관', 글자: x.text, 성격: x.nature || '', 방향: { in: '들어옴', out: '나감' }[x.dir] || x.dir || '' }; },
+  flow: function (x) { return { 종류: '흐름', 누구: x.who, 왜: x.why, 까닭: x.because, 뜻: x.meaning || '', 확인: x.check || '', keys: x.keys || [] }; }
 };
 function finProxyNexFix_(caseId, input) {
   var said = input.said === true, by = said ? '세무사님' : '넥스', done = [], bad = [];
   (input.undo || []).slice(0, 50).forEach(function (id) { var r = finProxyCall_('fin_fix_undo', { caseId: caseId, id: id, by: by }); if (!r || r.error) bad.push({ id: id, 까닭: (r && r.error) || '응답 없음' }); else done.push({ id: id, 되돌림: !r.이미 }); });
   (input.fixes || []).slice(0, 30).forEach(function (x) {
     var mk = x && FIN_NEX_FIX_[x.kind]; if (!mk) { bad.push({ 고침: x, 까닭: 'kind는 ' + Object.keys(FIN_NEX_FIX_).join('·') + ' 중 하나' }); return; }
-    var r = finProxyCall_('fin_fix_add', { caseId: caseId, fix: mk(x), by: by, 답: true });
+    if (x.kind === 'word' && x.all === true) { // 모든 사건에 쓰는 낱말 규칙
+      var w = mk(x), a = finProxyCall_('fin_words_add', { word: { 갈래: w.갈래, 글자: w.글자, 성격: w.성격, 방향: w.방향 }, who: by, caseId: caseId });
+      if (!a || a.error || a.ok === false) bad.push({ 적음: x.text, 까닭: (a && a.error) || '응답 없음' }); else done.push({ 적음: '금융 낱말표 — ' + x.text, 모든사건: true });
+      return;
+    }
+    var r = finProxyCall_('fin_fix_add', { caseId: caseId, fix: mk(x), by: x.kind === 'flow' ? '넥스' : by, 답: true });   // 흐름은 늘 넥스의 추정 — 정하는 것은 세무사님
     if (!r || r.error) bad.push({ 적음: r && r.적음, 까닭: (r && r.error) || '응답 없음' }); else done.push({ id: r.id, 적음: r.적음, 바뀐줄: r.줄, 답: r.말 });
   });
   return { ok: !!done.length, 고친것: done, 못한것: bad, 안내: '고친 것과 바뀐 금액(답)을 세무사님께 그대로 짧게 전한다. 못한 것이 있으면 까닭도. 되돌릴 때는 undo에 id.' };
@@ -171,6 +178,10 @@ function finProxyNexFix_(caseId, input) {
 
 // ---------- 넥스 도구 bank_merge — 합친 결과 읽기, now=true면 그 자리에서 다시 돌린 뒤(2026-12-24) ----------
 function finProxyNex_(caseId, input) {
+  if (input && input.ledger) { // [2026-12-29] 거래장을 직접 읽는다(요약·상대별·일가·줄·흐름)
+    var g0 = finProxyCall_('fin_nex_ledger', { caseId: caseId, q: input.ledger });
+    return g0 || { error: '금융거래 서버 응답 없음' };
+  }
   var nw = input && input.now === true ? finNow_({ caseId: caseId, run: true }) : null;
   var L = finProxyCall_('fin_merge_list', { caseId: caseId });
   if (!L || L.error) return L || { error: '금융거래 서버 응답 없음' };

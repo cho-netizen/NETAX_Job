@@ -3814,7 +3814,7 @@ function finFdReport_(A, U) {
 //  · 언제: 1분 틱(job 서버 FinProxy.js → fin_merge_auto)이 1단계를 본 뒤 여기로 — 시트를 세무사님이 고치셨거나(파일 수정 시각),
 //    1단계가 다시 썼거나, 이 규칙 판(FIN_RV_VER_)·가족 지도가 바뀌었을 때만 다시 셈. 셈 결과가 같으면 시트를 다시 쓰지 않는다.
 // ============================================================
-var FIN_RV_VER_ = '2026-12-25a';   // 12-23 「안에서 옮김」을 글자째 성격·넥스 답(row:·nw:)으로도 정함(S-0186·0187) / 이전: 11-27 시트 쓰는 법 — 「여쭐 것」 맨 앞·쓰는 법 줄·차례 번호·탭 색(정하실 곳 노랑·결과 파랑·GAS 관리 회색)·✎ 머리 노랑 걷음 / 이전: 11-26 조사 사건 — 신고서·조사청 서류와 맞대기(짚을 곳 E·F, 「신고와 맞대기」·「조사청 제출용」 탭 — FinFiled.js). 앞 판 b: 칸 하나·여쭐 것 확정·넥스 답
+var FIN_RV_VER_ = '2026-12-25b';   // 12-23 「안에서 옮김」을 글자째 성격·넥스 답(row:·nw:)으로도 정함(S-0186·0187) / 이전: 11-27 시트 쓰는 법 — 「여쭐 것」 맨 앞·쓰는 법 줄·차례 번호·탭 색(정하실 곳 노랑·결과 파랑·GAS 관리 회색)·✎ 머리 노랑 걷음 / 이전: 11-26 조사 사건 — 신고서·조사청 서류와 맞대기(짚을 곳 E·F, 「신고와 맞대기」·「조사청 제출용」 탭 — FinFiled.js). 앞 판 b: 칸 하나·여쭐 것 확정·넥스 답
 var FIN_RV_FILE_ = '_금융거래_검토.json';
 var FIN_RV_DEF_ = { 큰돈: 10000000, 현금쪼갬합계: 10000000, 현금쪼갬일: 3, 자주횟수: 3, 자주합계: 10000000, 목록기준: 1000000, 직전일: 90, 경조한번: 1000000 };
 var FIN_RV_LANES_ = ['상속인', '상속인 아닌 가족·친척', '특수관계 법인', '세입자', '임대인', '매수인', '매도인', '공사·용역 업체', '그 밖 거래처', '금융기관·보험', '병원·요양', '공과금·세금', '생활 결제처', '피상속인 본인', '그 밖'];
@@ -3844,7 +3844,7 @@ var FIN_RV_TABS_ = ['여쭐 것', '신고와 맞대기', '조사청 제출용', 
 var FIN_RV_OLD_TABS_ = ['흐름', '관련인'];
 
 // ---------- 글자 다듬기·맞추기(순수) ----------
-var FIN_RV_GENERIC_RE_ = /^(대체|이체|현금|타행|타행이체|타행환|타행IB|타행MB|타행CD|타행SB|자동이체|자동납부|인터넷|인터넷뱅킹|인뱅|모바일|모바일뱅킹|스마트|스마트폰|스마트뱅킹|폰뱅킹|텔레뱅킹|CD|ATM|CDATM|창구|수표|자기앞|자기앞수표|이자|결산|결산이자|예금이자|해지|만기|지급|입금|출금|송금|당행|당행이체|CMS|펌뱅킹|오픈뱅킹|체크카드|전자금융|IB|MB|SB|BZ|대체입금|대체출금|현금입금|현금출금|이체입금|이체출금|기타|정상|취소|오류정정|원금|원리금|이자지급|과세|비과세|송금입금|가상계좌|무통장|무통장입금|입금이체|출금이체|일반|창구입금|창구출금|모바일입금|모바일출금|인터넷입금|인터넷출금|계좌이체|간편이체|간편송금|오픈|FB|EB|TB)$/;
+var FIN_RV_GENERIC_RE_ = /^(대체|이체|현금|타행|타행이체|타행환|타행IB|타행MB|타행CD|타행SB|자동이체|자동납부|인터넷|인터넷뱅킹|인뱅|모바일|모바일뱅킹|스마트|스마트폰|스마트뱅킹|폰뱅킹|텔레뱅킹|CD|ATM|CDATM|창구|수표|자기앞|자기앞수표|이자|결산|결산이자|예금이자|해지|만기|지급|입금|출금|송금|당행|당행이체|CMS|펌뱅킹|오픈뱅킹|체크카드|전자금융|IB|MB|SB|BZ|대체입금|대체출금|현금입금|현금출금|이체입금|이체출금|기타|정상|취소|오류정정|원금|원리금|이자지급|과세|비과세|송금입금|가상계좌|무통장|무통장입금|입금이체|출금이체|일반|창구입금|창구출금|모바일입금|모바일출금|인터넷입금|인터넷출금|계좌이체|간편이체|간편송금|오픈|이월|전월이월|차기이월|이월잔액|이월금액|FB|EB|TB)$/;
 function finRvNorm_(s) {
   return String(s == null ? '' : s).replace(/\(주\)|㈜|주식회사|유한회사|\(유\)|\(사\)|사단법인|재단법인/g, '').replace(/[\s()\[\]{}<>·.,\-_/\\:;'"`~!?@#$%^&+=|]/g, '').replace(/님$/, '').toUpperCase();
 }
@@ -4057,6 +4057,7 @@ function finRvAnalyze_(R, U, opt) {
     });
     if (best) { o.pair = best; best.pair = o; o.pairWhy = best.pairWhy = (hint(o, best) ? '상대계좌·본인 이름' : '같은 날 같은 금액') + (o.out !== best.in ? ' · 수수료 ' + finRvWon_(o.out - best.in) + '원' : ''); }
   });
+  finRvDeposit_(R, urow);   // ②-2 정기예금 넣고 찾기
   // 세무사님이 「안에서 옮김」으로 정하신 줄은 짝이 없어도 안에서 옮김
   // 짝 줄은 못 찾았지만 상대 계좌가 피상속인의 다른 계좌(이 시트에 있음)인 줄도 안에서 옮김
   var ownDg = acctList.filter(function (a) { return a.own && String(a.dg || '').replace(/\D/g, '').length >= 8; });
@@ -4072,6 +4073,7 @@ function finRvAnalyze_(R, U, opt) {
     var mine = !r.inner && r.own && !urow(r).상대;
     // 본인 이름 낱말이 따로 있을 때만(「국세+본인 이름」·「본인 이름+경기군포」처럼 세금·공과금을 본인 이름으로 낸 줄은 본인 계좌가 아님 — 11-24 시험)
     r.self = mine && ((P.length >= 2 && r.tok.indexOf(P) !== -1 && !/세금|공과금|병원|카드|보험|대출/.test(finRvNatureWord_(r, r.txt))) || /예금신규|예금추가|정기예금신규|적금신규|적금납입|신탁신규|펀드매수|청약저축/.test(r.txt.replace(/\s+/g, '')));
+    if (r.self && urow(r).성격 && !/안에서 옮김|본인|예금|적금|바깥/.test(urow(r).성격)) r.self = false; // 쓰임을 정하신 줄은 밖으로 나간 돈으로 셉니다
     if (r.own && !r.inner && !urow(r).상대 && finFixSelf_(r, U)) r.self = true; // [2026.12.25] 고치기 — 본인이라고 하신 이름
     r.selfMaybe = mine && !r.self && !r.tok.length && r.amt >= T.큰돈 && (r.cdg.replace(/\D/g, '').length >= 10 || /^\d{10,}$/.test(finRvNorm_(r.내용)) || /^\d{10,}$/.test(finRvNorm_(r.상대)));
   });
@@ -4202,6 +4204,7 @@ function finRvAnalyze_(R, U, opt) {
     // [2026.11.26] 「성격 모름 글자」 탭에서 세무사님이 글자째 정하신 성격 — 같은 글자의 모든 줄에(거래 탭 줄마다 「성격 ✎」이 있으면 그것이 먼저)
     r.txtKey = finRvTxtKey_(r.txt); var uw = (U.natWords || {})[r.txtKey];
     if (uw) { r.nature = uw; r.natWord = true; return; }
+    var fw = finWordNature_(r, U); if (fw) { r.nature = fw; r.natWord = true; return; }   // 낱말표(이 사건 → 모든 사건)
     if (!r.tok.length && !r.cdg && !finRvNatureWord_(r, r.txt)) { r.nature = '용도 모름(글자 없음)'; return; }
     var l = lane(r.party), w = finRvNatureWord_(r, r.txt);
     if (l === '세입자') w = r.in > 0 ? (w === '보증금 받음' || r.in >= T.큰돈 ? '보증금 받음' : '월세') : '보증금 돌려줌';
@@ -4908,7 +4911,7 @@ function finRvWrite_(ss, A, U, ctx) {
     if (tsh) links.push({ row: rw, col: 5, f: '=HYPERLINK("#gid=' + tsh.getSheetId() + '&range=' + tsh.getRange(p[1], p[2]).getA1Notation() + '","가기 ›")' });
     return [(i + 1) + '. ' + q.무엇, q.답안 || '', WHO_KO[q.누가 || ''], q.근거 || '', false, '', q.열쇠];
   });
-  askRows.unshift(['쓰는 법 — ① 이 탭만 위에서부터 차례대로 보십시오(번호 = 결론을 크게 가르는 차례). ② 「지금 답」이 맞으면 「확정」 네모에 체크. ③ 틀리면 「가기 ›」를 눌러 그 칸(바탕이 노란 칸)에 고쳐 적기. ④ 노란 바탕이 아닌 칸과 다른 탭은 근거를 보는 곳입니다 — 적으실 필요 없습니다. ⑤ 넥스에게 먼저 채우게 하시려면 사건 넥스 대화창에 「금융거래 여쭐 것 채워라」라고 말씀하십시오. 「지금 답」 글자색: 보라 = 넥스 답 · 파랑 = GAS 답 · 검정 = 세무사님.', '', '', '', '', '', '']);
+  askRows.unshift(['쓰는 법 — 고치기는 넥스 「금융거래」 창 「거래장」이 빠릅니다(고치시면 금액이 바로 바뀝니다). 여기에 적으셔도 셈에 들어갑니다. ① 이 탭만 위에서부터 차례대로 보십시오(번호 = 결론을 크게 가르는 차례). ② 「지금 답」이 맞으면 「확정」 네모에 체크. ③ 틀리면 「가기 ›」를 눌러 그 칸(바탕이 노란 칸)에 고쳐 적기. ④ 노란 바탕이 아닌 칸과 다른 탭은 근거를 보는 곳입니다 — 적으실 필요 없습니다. ⑤ 넥스에게 먼저 채우게 하시려면 사건 넥스 대화창에 「금융거래 여쭐 것 채워라」라고 말씀하십시오. 「지금 답」 글자색: 보라 = 넥스 답 · 파랑 = GAS 답 · 검정 = 세무사님.', '', '', '', '', '', '']);
   askRows.unshift([AS.length ? '■ 정하실 것 ' + AS.length + '곳 — 넥스 답 ' + cnt.nex + ' · GAS 답 ' + cnt.gas + ' · 빈칸 ' + cnt[''] + ' (바탕이 노란 칸 ' + nAll + '곳: ' + parts.join(' · ') + ')' : '■ 정하실 것 없음 — 모든 칸에 답이 있습니다(틀린 곳만 그 칸에 고쳐 적으시면 됨)', '', '', '', '', '', '']);
   var qsh = finRvTab_(ss, '여쭐 것', ['무엇', '지금 답', '누가', '근거', '확정', '가기', '열쇠'], askRows,
     { text: [6], who: [{ col: 1, whos: qWho }], checkCol: 4, checks: checks, links: links, note: '세무사님이 정하실 것은 이 표에 오른 것뿐입니다. 「지금 답」이 맞으면 「확정」 네모에 체크하십시오(다시 셈할 때 그 칸이 검정 — 세무사님 값으로 바뀌고 이 표에서 빠집니다. 저절로는 밤 0시 한 번, 바로 보시려면 「💰 금융거래」 창 「지금 다시 셈」). 틀리면 「가기 ›」를 눌러 그 칸(바탕이 노란 칸)에 고쳐 적으십시오. 「지금 답」 글자색: 보라 = 넥스 답, 파랑 = GAS 답, 빈칸 = 답 없음. 넥스에게 채우게 하시려면 사건 넥스 대화창에서 「금융거래 여쭐 것 채워라」 또는 /금융답(「💰 금융거래」 창 「🤖 넥스로 채우기」).' });
@@ -5037,7 +5040,7 @@ function finRvRun_(c, folder, st, opt) {
   var id = (/\/d\/([^/]+)/.exec(last.url) || [])[1]; if (!id) return { skip: '시트 주소 이상' };
   var file = DriveApp.getFileById(id), mod = file.getLastUpdated().getTime();
   // [2026-12-25] 고치신 것은 따로 둔 목록에서 — 보관 파일(U)에는 섞지 않고, 셈·시트·보고서에만 덧입힌다(FinLedger.js)
-  var FX = finFixLoad_(folder).fix, fxHash = finFixHash_(FX);
+  var FX = finFixLoad_(folder).fix, WD = finWordsLoad_().words, fxHash = finFixHash_(FX.concat(WD));
   var S = finRvLoad_(folder), U = S.U, budgetAt = Date.now() + (opt.budgetMs || 120000);
   var xChanged = finRvExcelScan_(folder, U, budgetAt);
   if (!U.relShown) U.relShown = U.rel.map(function (x) { return x.이름; }); // 옛 판 보관(시트에 보인 이름 기록 없음) — 지금 있는 이름이 시트에 보인 것
@@ -5064,8 +5067,8 @@ function finRvRun_(c, folder, st, opt) {
   var notTx = (last.확인 || []).filter(function (k) { return k.종류 === '거래내역 아님'; });
   var who = finLgWho_(finLgBook_(c.id || c.고객ID), folder.getName(), c.고객명 || c.사건명, X.R), day = finLgDay_(c, U), ro = { taxpayer: who.이름, notTx: notTx, learn: LN };
   var raw = finFixClone_(X.R), V = U, A;
-  var A0 = finRvAnalyze_(FX.length ? finFixClone_(X.R) : X.R, U, ro); // 고침 없는 셈 — 보관할 사람 표와 배울 것은 이것으로
-  if (FX.length) { V = finFixApply_(finFixClone_(U), FX, X.R); A = finRvAnalyze_(X.R, V, ro); } else A = A0;
+  var A0 = finRvAnalyze_((FX.length || WD.length) ? finFixClone_(X.R) : X.R, U, ro); // 고침 없는 셈 — 보관할 사람 표와 배울 것은 이것으로
+  if (FX.length || WD.length) { V = finFixApply_(finFixClone_(U), FX, X.R, WD); A = finRvAnalyze_(X.R, V, ro); } else A = A0;
   // 배운 별칭·계좌·새 후보를 보관에
   U.rel = finRvRelKeep_(A0.rels); // [2026.11.26] 넥스 답은 U.nexV에만 — 보관 짐작은 GAS 것
   var sum = finRvSummary_(A);
@@ -5143,6 +5146,40 @@ function finRvGuessDText_(t) {
   return m ? m[2] + '-' + ('0' + m[3]).slice(-2) + '-' + ('0' + m[4]).slice(-2) : '';
 }
 
+// ── 정기예금 넣고 찾기 ── 예금을 들며 나간 돈과 나중에 해지·만기로 들어온 돈을 짝지어 「안에서 옮김」으로 봅니다.
+// 찾은 돈이 원금 이상이고 이자가 해마다 7%(최소 석 달치)를 넘지 않는, 하나로 정해지는 짝만. 세무사님이 정하신 줄은 건드리지 않습니다.
+var FIN_RV_DEP_IN_ = /(정기|예금|적금|예탁금|신탁)[^가-힣]*(신규|가입|예입|개설|대체신규)|(예금|적금|예탁금)신규|신규(정기|예금|적금)/;
+var FIN_RV_DEP_OUT_ = /(정기|예금|적금|예탁금|신탁)[^가-힣]*(해지|만기|중도|상환)|(예금|적금|예탁금)(해지|만기)|(해지|만기)(원금|원리금|해지금|금|대체)|만기해지|중도해지/;
+function finRvDeposit_(R, urow) {
+  var free = function (r) { if (r.pair || !r.krw || !r.own) return false; var u = urow(r).성격; return !u || /안에서 옮김/.test(u); };
+  var g = function (r) { return String((r.txt || '') + ' ' + (r.구분 || '')).replace(/\s+/g, ''); };
+  var puts = [], gets = [];
+  R.forEach(function (r) {
+    if (!r.d || !free(r)) return;
+    var t = g(r); if (/보험|대출|이자만|청약환불/.test(t)) return;
+    if (r.out >= 1000000 && FIN_RV_DEP_IN_.test(t)) puts.push(r);
+    else if (r.in >= 1000000 && FIN_RV_DEP_OUT_.test(t)) gets.push(r);
+  });
+  var fits = function (o, i) {
+    if (i.d < o.d) return false;
+    var days = Math.abs(finRvDays_(o.d, i.d)), gap = i.in - o.out;
+    return gap >= 0 && gap <= Math.ceil(o.out * 0.07 * Math.max(days, 90) / 365);
+  };
+  // 서로 상대가 하나뿐인 짝부터 정하고, 남은 것으로 되풀이(순서와 상관없이 같은 결과)
+  for (var go = true; go;) {
+    go = false; var pick = [];
+    puts.forEach(function (o) {
+      if (o.pair) return;
+      var c = gets.filter(function (i) { return !i.pair && fits(o, i); }); if (c.length !== 1) return;
+      if (puts.filter(function (p) { return !p.pair && fits(p, c[0]); }).length === 1) pick.push([o, c[0]]);
+    });
+    pick.forEach(function (p) {
+      var o = p[0], i = p[1], rest = i.in - o.out; if (o.pair || i.pair) return;
+      o.pair = i; i.pair = o; o.pairWhy = i.pairWhy = '정기예금 넣고 찾음' + (rest ? ' · 이자 ' + finRvWon_(rest) + '원' : ''); i.depInt = rest; go = true;
+    });
+  }
+}
+
 /**
  * 금융거래 「고치기」 — 세무사님(또는 넥스가 대신) 말씀을 거래 줄에 덧입혀 다시 셈한다. [2026.12.25]
  *  계획서: 총괄관리자/_기록/금융거래분석_다시짜기_계획서_20261224.html 셋째 판 1번 차례.
@@ -5153,8 +5190,8 @@ function finRvGuessDText_(t) {
  *  종류: 지점{글자} 본인{이름} 사람{이름,갈래,관계} 일가{이름,일가} 이름모두{글자,누구} 줄{keys,누구,왜} 사람왜{이름,왜} 기준{칸,값}
  *  이기는 차례: 줄 고침 > 모두 고침 · 같은 갈래면 나중 말씀이 이김.
  */
-var FIN_FIX_VERSION_ = '2026-12-25a';
-var FIN_FIX_KINDS_ = ['지점', '본인', '사람', '일가', '이름모두', '줄', '사람왜', '기준'];
+var FIN_FIX_VERSION_ = '2026-12-25b';
+var FIN_FIX_KINDS_ = ['지점', '본인', '사람', '일가', '이름모두', '줄', '사람왜', '기준', '낱말', '흐름'];
 var FIN_FIX_BASE_ = ['피상속인', '상속개시일', '큰돈'];
 /** 「왜」에 이 말만 적혀 있으면 쓴 곳을 모르는 것 — 소명으로 세지 않는다 */
 var FIN_FIX_NOWHY_ = /^(모름|모르겠음|미상|아님|소명 ?안 ?됨|용도 ?모름|현금 ?인출|현금|수표|확인 ?중|확인 ?필요)$/;
@@ -5165,6 +5202,8 @@ function finFixClone_(o) { return o == null ? o : JSON.parse(JSON.stringify(o));
 function finFixBad_(f) {
   f = f || {}; var has = function (k) { return finRvNorm_(f[k]).length > 0; };
   if (FIN_FIX_KINDS_.indexOf(f.종류) === -1) return '무엇을 고치실지 알 수 없습니다.';
+  if (f.종류 === '낱말') return finWordBad_(f);
+  if (f.종류 === '흐름') return finFlowBad_(f);
   if (f.종류 === '지점' && finRvNorm_(f.글자).length < 2) return '지점 이름을 두 글자 넘게 적어 주세요.';
   if (f.종류 === '본인' && finRvNorm_(f.이름).length < 2) return '이름을 적어 주세요.';
   if (f.종류 === '사람' && (!has('이름') || !(has('갈래') || has('관계')))) return '이름과 어떤 분인지 골라 주세요.';
@@ -5188,10 +5227,22 @@ function finFixWhy_(w) {
   return { 성격: w, 소명액: w };
 }
 
+/** 자료를 다시 합쳐 잔액·#번호가 달라진 줄 — 통장·날짜·시각·금액이 하나로만 맞으면 그 줄로 다시 붙인다(둘 이상이면 붙이지 않음) */
+function finFixRekey_(keys, fix) {
+  var has = {}, by = {}, base = function (k) { return String(k).replace(/#\d+$/, '').split('|').slice(0, 5).join('|'); };
+  keys.forEach(function (k) { has[k] = 1; var b = base(k); (by[b] = by[b] || []).push(k); });
+  return (fix || []).map(function (f) {
+    if (!f || !f.keys || f.keys.every(function (k) { return has[k]; })) return f;
+    var o = {}; Object.keys(f).forEach(function (x) { o[x] = f[x]; });
+    o.keys = f.keys.map(function (k) { var c = has[k] ? null : by[base(k)]; return c && c.length === 1 ? c[0] : k; });
+    return o;
+  });
+}
 /** 말씀을 덧입힌 U 사본. 원래 U는 그대로 둔다 */
-function finFixApply_(U, fix, R) {
+function finFixApply_(U, fix, R, words) {
+  fix = finFixRekey_((R || []).map(function (r) { return r.k; }), fix);
   var V = finFixClone_(U || {}); V.rows = V.rows || {}; V.rel = V.rel || []; V.base = V.base || {};
-  var N = finRvNorm_, fx = { places: [], self: {}, alias: {}, whoWhy: {}, house: {}, rows: {} };
+  var N = finRvNorm_, fx = { places: [], self: {}, alias: {}, whoWhy: {}, house: {}, rows: {}, words: [] };
   var relOf = function (nm) {
     var n = N(nm), x = V.rel.filter(function (z) { return N(z.이름) === n; })[0];
     if (!x) { x = { 이름: String(nm).trim(), 갈래: '', 짐작: '', 관계: '', 별칭: [], 계좌: [], 출처: '고치기', 상태: '' }; V.rel.push(x); }
@@ -5205,9 +5256,11 @@ function finFixApply_(U, fix, R) {
   };
   // 세무사님이 고치신 것이 늘 이긴다 — 넥스가 스스로 적은 것을 먼저 입히고 그 위에 세무사님 것
   var isNex = function (f) { return f && f.by === '넥스'; };
-  (fix || []).filter(isNex).concat((fix || []).filter(function (f) { return !isNex(f); })).forEach(function (f) {
-    if (finFixBad_(f)) return;
-    if (f.종류 === '지점') { var g = N(f.글자); if (fx.places.indexOf(g) === -1) fx.places.push(g); dropName(function (n) { return n.indexOf(g) === 0; }); }
+  // 모든 사건 낱말표 먼저, 이 사건 고침이 나중(이김)
+  (words || []).concat((fix || []).filter(isNex), (fix || []).filter(function (f) { return !isNex(f); })).forEach(function (f) {
+    if (finFixBad_(f) || f.종류 === '흐름') return;   // 흐름 추정은 줄을 건드리지 않는다
+    if (f.종류 === '지점' || (f.종류 === '낱말' && f.갈래 === '기관')) { var g = N(f.글자); if (fx.places.indexOf(g) === -1) fx.places.push(g); dropName(function (n) { return n.indexOf(g) === 0; }); }
+    else if (f.종류 === '낱말') fx.words.push(f);
     else if (f.종류 === '본인') {
       var s = N(f.이름); fx.self[s] = 1; dropName(function (n) { return n === s; });
       // 지금 피상속인으로 아는 이름이 어느 통장의 예금주도 아니면(서류를 잘못 읽은 것) 이 이름으로 바꾼다
@@ -5281,9 +5334,10 @@ function finFixRows_(A, U) {
     var r = A.R[ix], line = fx.rows[r.k] || {}, o = (U && U.rows && U.rows[r.k]) || {};
     var 누구 = r.inner ? '본인 다른 통장' : r.self ? '본인' : r.party ? r.party.이름 : r.best ? r.best.raw : '';
     var ut = o._fxw ? (line.왜 != null ? line.왜 : fx.whoWhy[finRvNorm_(누구)]) : '';
-    var 왜 = o._fxw ? String(ut || '') : String(r.smText || '').replace(/^\S+ · /, '') || r.nature || '';
+    var 왜 = o._fxw ? String(ut || '') : finCellUser_(o.소명액) || finCellUser_(o.성격) || String(r.smText || '').replace(/^\S+ · /, '') || r.nature || ''; // 시트에 적으신 성격이 GAS 짐작보다 먼저
     return { k: r.k, d: r.d, t: r.t || '', in: r.in || 0, out: r.out || 0, bal: r.bal, acct: r.acct, org: r.org || '', own: !!r.own, krw: !!r.krw,
       글: r.tx.map(function (x) { return x.raw; }).filter(String).join(' · '), 누구: 누구, 누가: (line.누구 != null || (r.partyUser && !r.inner && !r.self)) ? '세무사님' : 'GAS',
+      묶음: r.bundle || '', 글열쇠: r.txtKey || '',
       왜: 왜, 왜누가: o._fxw || o.성격 || o.소명액 ? '세무사님' : r.smWho === 'nex' ? '넥스' : 'GAS',
       갈래: r.party ? (r.party.갈래 || r.party.짐작 || '') : '', 일가: r.inner || r.self ? '' : finFixHouseOf_(r.party, U), 안: !!(r.inner || r.self), 소명: (r.smSum || 0) };
   });
@@ -5295,19 +5349,72 @@ function finFixSum_(rows) {
   rows.forEach(function (r) { o.줄++; if (!r.krw) return; o.나감 += r.out; o.들어옴 += r.in; });
   o.순 = o.나감 - o.들어옴; return o;
 }
-function finFixBy_(rows, key) {
-  var g = {}; rows.forEach(function (r) { if (!r.own || r.안) return; var k = r[key] || ''; (g[k] = g[k] || []).push(r); });
-  return Object.keys(g).map(function (k) { var s = finFixSum_(g[k]); s.이름 = k; return s; }).sort(function (a, b) { return Math.max(b.나감, b.들어옴) - Math.max(a.나감, a.들어옴) || (a.이름 < b.이름 ? -1 : 1); });
-}
 
+/** 큰돈 표시 — 같은 상대와 같은 방향으로 이레 안에 오간 돈을 합쳐 큰돈 이상이면 그 줄들이 모두 큰돈이다(나누어 보낸 돈을 놓치지 않게).
+ *  누구인지 모르는 줄은 서로 다른 사람일 수 있어 합치지 않고 한 줄 금액으로만 본다. 외화는 세지 않는다. */
+function finFixBig_(rows, key, big) {
+  var mark = {}, g = {};
+  if (!(big > 0)) return mark;
+  rows.forEach(function (r) {
+    if (!r.own || r.안 || !r.krw) return;
+    ['out', 'in'].forEach(function (c) {
+      if (!(r[c] > 0)) return;
+      var who = r[key] || '';
+      if (!who) { if (r[c] >= big) mark[r.k] = true; return; }
+      var gk = c + '|' + who; (g[gk] = g[gk] || []).push({ k: r.k, d: r.d, a: r[c] });
+    });
+  });
+  Object.keys(g).forEach(function (gk) {
+    var L = g[gk].sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; }), sum = 0, lo = 0, upto = -1;
+    for (var hi = 0; hi < L.length; hi++) {
+      sum += L[hi].a;
+      while (L[lo].d < finRvAddD_(L[hi].d, -6)) sum -= L[lo++].a;
+      if (sum >= big) { for (var i = Math.max(lo, upto + 1); i <= hi; i++) mark[L[i].k] = true; upto = hi; }
+    }
+  });
+  return mark;
+}
+/** 상대별 표 한 벌 — key 가 '누구'면 이름대로, '일가'면 상속인 일가로 합친 표. 금액은 모두 finFixSum_ 하나로 센다.
+ *  이름대로 = 상속인 10년·그 밖 5년(상증법 §13①) 안 순액 / 상속인몫 = 그 돈을 실제로는 상속인이 받았다고 볼 때(모두 10년). */
+function finFixFlow_(rows, key, 기준, 사람표) {
+  var heir = {}, B = { D: 기준.상속개시일 || '', Dt: 기준.시각 || '' }, big = finFixBig_(rows, key, 기준.큰돈), g = {};
+  (사람표 || []).forEach(function (x) { if (x.갈래 === '상속인') heir[finRvNorm_(x.이름)] = true; });
+  rows.forEach(function (r) { if (!r.own || r.안) return; var k = r[key] || ''; (g[k] = g[k] || []).push(r); });
+  function within(r, y) { return finRvBefore_(r, B, y); }
+  function yrs(r) { return heir[finRvNorm_(r.누구 || '')] ? 10 : 5; }
+  function pack(L) {
+    var o = finFixSum_(L);
+    o.큰돈 = finFixSum_(L.filter(function (r) { return big[r.k]; }));
+    o.작은돈 = finFixSum_(L.filter(function (r) { return !big[r.k]; }));
+    o.처음 = L.reduce(function (m, r) { return !m || r.d < m ? r.d : m; }, '');
+    o.마지막 = L.reduce(function (m, r) { return r.d > m ? r.d : m; }, '');
+    o.이름대로 = B.D ? finFixSum_(L.filter(function (r) { return within(r, yrs(r)); })) : null;
+    o.상속인몫 = B.D ? finFixSum_(L.filter(function (r) { return within(r, 10); })) : null;
+    return o;
+  }
+  var out = Object.keys(g).map(function (k) {
+    var o = pack(g[k]); o.이름 = k; o.상속인 = !!heir[finRvNorm_(k)];
+    if (key === '일가' && k) {
+      var by = {}; g[k].forEach(function (r) { (by[r.누구 || ''] = by[r.누구 || ''] || []).push(r); });
+      o.식구 = Object.keys(by).map(function (n) { var m = pack(by[n]); m.이름 = n; m.상속인 = !!heir[finRvNorm_(n)]; return m; })
+        .sort(function (a, b) { return b.나감 + b.들어옴 - a.나감 - a.들어옴; });
+    }
+    return o;
+  }).sort(function (a, b) { return b.나감 + b.들어옴 - a.나감 - a.들어옴; });
+  return { 표: out, 큰줄: big };
+}
 /** 한 번에 셈 — D = {R, U, taxpayer, notTx, learn}. R·U는 사본으로 셈하므로 D는 그대로 남는다 */
 function finFixRun_(D, fix) {
-  var R = finFixClone_(D.R), U = finFixApply_(D.U, fix, R);
+  var R = finFixClone_(D.R), U = finFixApply_(D.U, fix, R, D.words);
   var A = finRvAnalyze_(R, U, { taxpayer: D.taxpayer, notTx: finFixClone_(D.notTx || []), learn: finFixClone_(D.learn || null) });
   var rows = finFixRows_(A, U);
-  return { rows: rows, 사람: finFixBy_(rows, '누구'), 일가: finFixBy_(rows, '일가').filter(function (x) { return x.이름; }), s15: A.s15, s13: A.s13,
-    기준: { 피상속인: A.B.피상속인 || '', 상속개시일: A.B.D || '', 큰돈: A.B.T.큰돈 },
-    사람표: A.rels.map(function (x) { return { 이름: x.이름, 갈래: x.갈래 || x.짐작 || '', 정함: !!x.갈래, 관계: x.관계 || x.관계짐작 || '', 일가: finFixHouseOf_(x, U) }; }),
+  var 사람표 = A.rels.map(function (x) { return { 이름: x.이름, 갈래: x.갈래 || x.짐작 || '', 정함: !!x.갈래, 관계: x.관계 || x.관계짐작 || '', 일가: finFixHouseOf_(x, U) }; });
+  var 기준 = { 피상속인: A.B.피상속인 || '', 상속개시일: A.B.D || '', 큰돈: A.B.T.큰돈, 시각: A.B.Dt || '' };
+  var F1 = finFixFlow_(rows, '누구', 기준, 사람표), F2 = finFixFlow_(rows, '일가', 기준, 사람표);
+  rows.forEach(function (r) { r.큼 = !!(r.일가 ? F2 : F1).큰줄[r.k]; });
+  return { rows: rows, 사람: F1.표, 일가: F2.표.filter(function (x) { return x.이름; }), s15: A.s15, s13: A.s13,
+    기준: 기준,
+    사람표: 사람표,
     accts: A.accts.map(function (a) { return { acct: a.acct, org: a.org || '', holder: a.holder || '', own: a.own, 줄: a.rows.length }; }) };
 }
 
@@ -5345,7 +5452,9 @@ function finFixDiff_(X, Y, 고침) {
 /** 고침 한 줄을 세무사님 말로 — 「고치신 목록」 */
 function finFixSay_(f) {
   if (f.말) return f.말;
+  if (f.종류 === '흐름') return '돈 흐름 추정 — ' + f.누구 + ' · ' + f.왜 + ' (' + f.keys.length + '줄)';
   var j = function (w, a, b) { return '「' + w + '」' + finFixJosa_(w, a, b); };
+  if (f.종류 === '낱말') return finWordSay_(f);
   if (f.종류 === '지점') return j(f.글자, '은', '는') + ' 은행 지점 이름';
   if (f.종류 === '본인') return j(f.이름, '은', '는') + ' 피상속인 본인';
   if (f.종류 === '사람') return j(f.이름, '은', '는') + ' ' + [f.갈래, f.관계].filter(String).filter(Boolean).join(' · ');
@@ -5356,5 +5465,335 @@ function finFixSay_(f) {
   return '거래 ' + f.keys.length + '줄 ' + [f.누구 != null ? '누구: ' + (f.누구 || '비움') : '', f.왜 != null ? '왜: ' + (f.왜 || '비움') : ''].filter(Boolean).join(' · ');
 }
 
-window.NX_FIN_ENGINE = { finFixRun_: finFixRun_, finFixDiff_: finFixDiff_, finFixSay_: finFixSay_, finFixBad_: finFixBad_, finFixWon_: finFixWon_, finRvNorm_: finRvNorm_, FIN_RV_LANES_: FIN_RV_LANES_, FIN_RV_NATURES_: FIN_RV_NATURES_ };
+/**
+ * FinWords.js — 금융 낱말 규칙표 (2026-12-25, 금융거래분석 다시 짜기 계획서 4절)
+ *
+ * 은행·지점·가게 이름과 쓰임 낱말을 코드가 아니라 표에 적어 두고, 세무사님과 넥스가 그 자리에서 고친다.
+ *  - 규칙 하나: {id, 종류:'낱말', 갈래:'기관'|'성격', 글자, 성격, 방향:'나감'|'들어옴'|'', 누가, 때}
+ *  - 이 사건만 쓰는 낱말은 그 사건의 고침 목록에, 모든 사건에 쓰는 낱말은 업무관리자 폴더의 표 파일에 둔다.
+ *  - 모든 사건 규칙을 먼저 입히고 그 위에 이 사건 고침을 입힌다(이 사건 것이 이김).
+ * 위쪽은 화면과 서버가 같이 쓰는 셈, 아래쪽(finWords…)은 서버만 쓰는 파일 읽기·쓰기다.
+ */
+function finWordBad_(w) {
+  w = w || {};
+  if (finRvNorm_(w.글자).length < 2) return '낱말을 두 글자 넘게 적어 주세요.';
+  if (w.갈래 === '기관') return '';
+  if (w.갈래 !== '성격') return '낱말이 은행·지점·가게 이름인지, 돈의 쓰임인지 골라 주세요.';
+  if (FIN_RV_NATURES_.indexOf(String(w.성격 || '')) === -1) return '돈의 쓰임을 목록에서 골라 주세요.';
+  if (w.방향 && w.방향 !== '나감' && w.방향 !== '들어옴') return '나간 돈인지 들어온 돈인지 골라 주세요.';
+  return '';
+}
+
+function finWordSay_(w) {
+  if (w.갈래 === '기관') return '「' + w.글자 + '」' + finFixJosa_(w.글자, '은', '는') + ' 은행·지점·가게 이름(사람 아님)';
+  return '「' + w.글자 + '」이 적힌 ' + (w.방향 === '나감' ? '나간 돈은 ' : w.방향 === '들어옴' ? '들어온 돈은 ' : '돈은 ') + w.성격;
+}
+
+/** 줄 하나에 걸리는 낱말 규칙의 쓰임 — 나중에 적은 것이 이긴다 */
+function finWordNature_(r, U) {
+  var ws = U && U._fx && U._fx.words;
+  if (!ws || !ws.length) return '';
+  var t = finRvNorm_(r.txt);
+  for (var i = ws.length - 1; i >= 0; i--) {
+    var w = ws[i];
+    if (w.방향 === '나감' && !(r.out > 0)) continue;
+    if (w.방향 === '들어옴' && !(r.in > 0)) continue;
+    if (t.indexOf(finRvNorm_(w.글자)) !== -1) return w.성격;
+  }
+  return '';
+}
+
+// ───────── 서버만 — 모든 사건에 쓰는 표 ─────────
+var FIN_WORDS_FILE_ = '_금융_낱말규칙표.json';
+
+/** 업무관리자 폴더 — 못 찾으면 빈 표로 넘기지 않고 멈춘다(빈 표로 덮어쓰지 않게). */
+function finWordsHome_() {
+  var f = getBusinessManagerFolder_();
+  if (!f) throw new Error('업무관리자 폴더를 찾지 못해 낱말표를 열 수 없습니다. 잠시 뒤 다시 해 주세요.');
+  return f;
+}
+function finWordsFile_() {
+  var it = finWordsHome_().getFilesByName(FIN_WORDS_FILE_);
+  return it.hasNext() ? it.next() : null;
+}
+
+/** 표가 깨졌으면 빈 표로 여기지 않고 멈춘다(빈 표로 덮어쓰면 적으신 낱말이 사라진다) */
+function finWordsLoad_() {
+  var f = finWordsFile_();
+  if (!f) return { words: [], n: 0 };
+  var o;
+  try { o = JSON.parse(f.getBlob().getDataAsString('UTF-8')); } catch (e) { o = null; }
+  if (!o || !Array.isArray(o.words)) throw new Error('금융 낱말 규칙표(' + FIN_WORDS_FILE_ + ')를 읽지 못했습니다. 표를 덮어쓰지 않고 멈췄습니다.');
+  return o;
+}
+
+function finWordsSave_(o) {
+  var s = JSON.stringify(o, null, 1), f = finWordsFile_();
+  if (f) f.setContent(s); else finWordsHome_().createFile(FIN_WORDS_FILE_, s, 'application/json');
+}
+
+function finWordsGet_() {
+  return { ok: true, words: finWordsLoad_().words.map(function (w) { return finWordRow_(w); }) };
+}
+
+function finWordRow_(w) {
+  var o = {};
+  Object.keys(w).forEach(function (k) { o[k] = w[k]; });
+  o.풀이 = finWordSay_(w);
+  return o;
+}
+
+/** 모든 사건에 쓰는 낱말 더하기. preview면 지금 사건에서 바뀔 줄만 돌려주고 적지 않는다. */
+function finWordsAdd_(b) {
+  var src = b.word || {}, w = { 종류: '낱말', 갈래: String(src.갈래 || ''), 글자: String(src.글자 || '').trim(), 성격: String(src.성격 || ''), 방향: String(src.방향 || ''), 누가: b.who === '넥스' ? '넥스' : '세무사님' };
+  if (w.갈래 === '기관') { w.성격 = ''; w.방향 = ''; }
+  var bad = finWordBad_(w);
+  if (bad) return { ok: false, error: bad };
+  var df = null;
+  if (b.caseId) {
+    var x = finLgFolder_(b), P = finLgRead_(x.folder, FIN_LG_NOW_);
+    if (P && P.R) {
+      var J = finFixLoad_(x.folder), base = finWordsLoad_().words;
+      P.words = base;
+      var before = finFixRun_(P, J.fix);
+      P.words = base.concat([w]);
+      df = finFixDiff_(before, finFixRun_(P, J.fix), [w]);
+    }
+  }
+  if (b.preview) return { ok: true, preview: true, 풀이: finWordSay_(w), 바뀜: df };
+  return finLgLock_(function () {
+    var o = finWordsLoad_();
+    var same = o.words.filter(function (q) { return q.갈래 === w.갈래 && finRvNorm_(q.글자) === finRvNorm_(w.글자) && (q.방향 || '') === w.방향; })[0];
+    if (same && same.성격 === w.성격) return { ok: false, error: '이미 표에 있는 낱말입니다 — ' + finWordSay_(same) };
+    if (same) o.words = o.words.filter(function (q) { return q !== same; });
+    o.n = (o.n || 0) + 1;
+    w.id = 'W' + o.n;
+    w.때 = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm');
+    if (same) w.앞 = same;
+    o.words.push(w);
+    finWordsSave_(o);
+    return { ok: true, word: finWordRow_(w), 바뀜: df, words: o.words.map(finWordRow_) };
+  });
+}
+
+/** 되돌리기 — 앞 규칙을 바꾼 것이면 앞 규칙을 되살린다 */
+function finWordsUndo_(b) {
+  return finLgLock_(function () {
+    var o = finWordsLoad_(), w = o.words.filter(function (q) { return q.id === b.id; })[0];
+    if (!w) return { ok: false, error: '그 낱말을 표에서 찾지 못했습니다.' };
+    o.words = o.words.filter(function (q) { return q !== w; });
+    if (w.앞) o.words.push(w.앞);
+    finWordsSave_(o);
+    return { ok: true, words: o.words.map(finWordRow_) };
+  });
+}
+
+// [2026-12-29] 거래장 ↔ 엑셀. 시트에는 줄마다 열쇠가 있어 차례를 바꾸거나 줄을 지워도 제 거래를 찾는다.
+// 받는 것은 「누구」「왜」뿐이다 — 날짜·금액은 통장이 준 것이라 엑셀에서 고쳐도 받지 않고 알린다.
+// 내려받을 때의 글을 같이 실어, 손대지 않은 칸이 그 사이 화면에서 고치신 것을 덮지 않게 한다.
+var FIN_XLS_HEAD_ = ['날짜', '시각', '통장', '들어옴', '나감', '통장에 적힌 글', '누구', '왜', '일가', '열쇠 (지우지 마세요)', '내려받을 때 누구', '내려받을 때 왜'];
+
+function finFixSheet_(X) {
+  var top = X.기준 || {}, days = !!top.상속개시일;
+  var flow = function (list, name) {
+    return [[name, '건수', '들어옴', '나감', '나감 − 들어옴', '큰돈 나감', '작은 돈 나감', '이름대로 기간 안 나감', '상속인이 받았다고 볼 때 나감', '처음', '마지막']].concat((list || []).map(function (x) {
+      return [x.이름 || '사람 없음', x.줄, x.들어옴, x.나감, x.나감 - x.들어옴, x.큰돈 ? x.큰돈.나감 : 0, x.작은돈 ? x.작은돈.나감 : 0,
+        days && x.이름대로 ? x.이름대로.나감 : '', days && x.상속인몫 ? x.상속인몫.나감 : '', x.처음 || '', x.마지막 || ''];
+    }));
+  };
+  return {
+    거래장: [FIN_XLS_HEAD_.slice()].concat((X.rows || []).map(function (r) {
+      return [r.d, r.t || '', r.acct, r.in || '', r.out || '', r.글 || '', r.누구 || '', r.왜 || '', r.일가 || '', r.k, r.누구 || '', r.왜 || ''];
+    })),
+    상대별: flow(X.사람, '상대'),
+    일가: flow(X.일가, '일가')
+  };
+}
+
+function finXlsTx_(v) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim(); }
+function finXlsNum_(v) { return Number(finXlsTx_(v).replace(/[^\d.\-]/g, '')) || 0; }
+// 엑셀이 날짜 칸을 제멋대로 바꾸어도(2025-1-3·2025. 1. 3·1/3/25) 같은 날이면 같게 본다
+function finXlsDay_(v) {
+  var s = finXlsTx_(v), m = /^(\d{4})\D+(\d{1,2})\D+(\d{1,2})/.exec(s), p = function (x) { return ('0' + x).slice(-2); };
+  if (m) return m[1] + '-' + p(m[2]) + '-' + p(m[3]);
+  m = /^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/.exec(s);
+  return m ? (m[3].length === 2 ? '20' + m[3] : m[3]) + '-' + p(m[1]) + '-' + p(m[2]) : s;
+}
+
+function finFixFromSheet_(X, tbl) {
+  var at = -1, i, col = {}, say = [];
+  for (i = 0; i < Math.min((tbl || []).length, 20) && at < 0; i++) if ((tbl[i] || []).some(function (c) { return /^열쇠/.test(finXlsTx_(c)); })) at = i;
+  if (at < 0) return { 고침: [], 알림: [], error: '「열쇠」 칸을 찾지 못했습니다. 여기서 내려받은 엑셀의 「거래장」 시트를 올려 주세요.' };
+  tbl[at].forEach(function (c, j) { var t = finXlsTx_(c); if (/^열쇠/.test(t)) t = '열쇠'; if (col[t] == null) col[t] = j; });
+  if (col.누구 == null && col.왜 == null) return { 고침: [], 알림: [], error: '「누구」와 「왜」 칸이 모두 없습니다.' };
+  var byK = {}, seen = {}, grp = {}, order = [], none = 0, dup = 0, amt = 0, late = 0;
+  (X.rows || []).forEach(function (r) { byK[r.k] = r; });
+  tbl.slice(at + 1).forEach(function (row) {
+    row = row || [];
+    if (!row.some(function (c) { return finXlsTx_(c); })) return;
+    var get = function (nm) { return col[nm] == null ? null : finXlsTx_(row[col[nm]]); };
+    var k = String(row[col.열쇠] == null ? '' : row[col.열쇠]).trim(), r = byK[k];
+    if (!r) { none++; return; }
+    if (seen[k]) { dup++; return; }
+    seen[k] = 1;
+    if ((col.들어옴 != null && finXlsNum_(row[col.들어옴]) !== (r.in || 0)) || (col.나감 != null && finXlsNum_(row[col.나감]) !== (r.out || 0)) ||
+      (col.날짜 != null && finXlsDay_(row[col.날짜]) !== r.d)) amt++;
+    var f = {};
+    ['누구', '왜'].forEach(function (nm) {
+      var v = get(nm); if (v == null) return;
+      var was = get('내려받을 때 ' + nm), now = finXlsTx_(r[nm]);
+      if (was == null) was = now;
+      if (v === was || v === now) return;
+      if (was !== now) late++;
+      f[nm] = v;
+    });
+    if (f.누구 == null && f.왜 == null) return;
+    var g = JSON.stringify([f.누구 == null ? null : f.누구, f.왜 == null ? null : f.왜]);
+    if (!grp[g]) { grp[g] = { 종류: '줄', keys: [] }; if (f.누구 != null) grp[g].누구 = f.누구; if (f.왜 != null) grp[g].왜 = f.왜; order.push(g); }
+    grp[g].keys.push(k);
+  });
+  if (none) say.push('이 사건 거래장에 없는 줄 ' + none + '개는 넣지 않습니다.');
+  if (dup) say.push('같은 거래가 두 번 있는 줄 ' + dup + '개는 먼저 나온 것만 봅니다.');
+  if (amt) say.push('날짜나 금액이 통장과 다른 줄이 ' + amt + '개 있습니다. 날짜와 금액은 통장 그대로 둡니다.');
+  if (late) say.push('내려받으신 뒤 화면에서 바뀐 칸 ' + late + '개는 엑셀에 적으신 글로 바꿉니다.');
+  return { 고침: order.map(function (g) { return grp[g]; }), 알림: say };
+}
+
+/** 돈 흐름 — 넥스가 추정하고 세무사님이 정하신다.
+ *  흐름 추정은 줄의 「누구·왜」와 상속세 금액을 바꾸지 않는다. 금액은 줄 열쇠로 GAS가 센다.
+ *  세무사님이 「맞음」 하시면 같은 줄들에 「누구·왜」가 적혀(고침 종류 '줄', 흐름 = 그 추정의 id) 그때 표와 금액이 바뀐다.
+ *  서버와 화면이 같이 쓰는 셈이다(구글 서비스 안 부름, 맨 아래 입구 하나만 서버용). */
+var FIN_FLOW_VER_ = '2026-12-29a';
+
+function finFlowBad_(f) {
+  if (!Array.isArray(f.keys) || !f.keys.length) return '어느 거래인지 줄을 골라 주세요';
+  if (!String(f.누구 || '').trim()) return '누구와 오간 돈인지 적어 주세요';
+  if (!String(f.왜 || '').trim()) return '왜 오간 돈인지 적어 주세요';
+  if (!String(f.까닭 || '').trim()) return '그렇게 본 까닭을 적어 주세요';
+  return '';
+}
+
+function finFlows_(X, fix) {
+  var by = {}, ok = {};
+  fix = finFixRekey_((X.rows || []).map(function (r) { return r.k; }), fix);
+  (X.rows || []).forEach(function (r) { by[r.k] = r; });
+  (fix || []).forEach(function (f) { if (f.종류 === '줄' && f.흐름 && f.by !== '넥스') ok[f.흐름] = f; });
+  return (fix || []).filter(function (f) { return f.종류 === '흐름' && !finFlowBad_(f); }).map(function (f) {
+    var c = ok[f.id], seen = {}, rs = [], gone = 0;
+    ((c && c.keys) || f.keys).forEach(function (k) { if (seen[k]) return; seen[k] = 1; if (by[k]) rs.push(by[k]); else gone++; });
+    rs.sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; });
+    var o = { id: f.id, 누구: (c && c.누구) || f.누구, 왜: (c && c.왜) || f.왜, 까닭: f.까닭, 뜻: f.뜻 || '', 확인: f.확인 || '',
+      상태: c ? '확정' : '추정', 확정id: c ? c.id : '', 줄: rs.length, 없어진줄: gone, 들어옴: 0, 나감: 0,
+      처음: rs.length ? rs[0].d : '', 마지막: rs.length ? rs[rs.length - 1].d : '', keys: rs.map(function (r) { return r.k; }) };
+    rs.forEach(function (r) { o.들어옴 += (+r.in || 0); o.나감 += (+r.out || 0); });
+    return o;
+  }).sort(function (a, b) { return (a.상태 === b.상태 ? 0 : a.상태 === '추정' ? -1 : 1) || (b.들어옴 + b.나감) - (a.들어옴 + a.나감); });
+}
+
+function finFlowAcct_(a) { a = String(a || ''); var d = a.replace(/[^0-9]/g, ''); return d.length > 4 ? '끝 ' + d.slice(-4) : a; }
+
+/** 넥스가 거래장을 읽는 셈. view: 요약(기본) · 상대별 · 일가 · 줄 · 흐름 */
+function finNexView_(X, q, fix) {
+  q = q || {};
+  var v = String(q.view || '요약'), num = function (s) { return +String(s == null ? '' : s).replace(/[^0-9.]/g, '') || 0; };
+  var sum = function (x) { return x ? { 줄: x.줄, 나감: x.나감, 들어옴: x.들어옴, 순: x.순 } : null; };
+  var who = function (x) { return { 이름: x.이름, 상속인: x.상속인, 나감: x.나감, 들어옴: x.들어옴, 순: x.순, 줄: x.줄, 큰돈: sum(x.큰돈), 작은돈: sum(x.작은돈),
+    처음: x.처음, 마지막: x.마지막, 이름대로: sum(x.이름대로), 상속인몫: sum(x.상속인몫) }; };
+  var line = function (r) { return { 열쇠: r.k, 날짜: r.d, 통장: finFlowAcct_(r.acct), 들어옴: r.in || 0, 나감: r.out || 0, 글: r.글, 누구: r.누구 || '모름', 누가적음: r.누가 || '',
+    왜: r.왜 || '모름', 왜누가: r.왜누가 || '', 일가: r.일가 || '' }; };
+  if (v === '상대별' || v === '일가') { var L = X[v === '일가' ? '일가' : '사람'] || []; return { 표: L.slice(0, 80).map(who), 모두: L.length, 보인것: Math.min(80, L.length) }; }
+  if (v === '흐름') return { 흐름: finFlows_(X, fix) };
+  if (v === '줄') {
+    var W = String(q.who || '').replace(/\s/g, ''), Y = String(q.why || '').replace(/\s/g, ''), T = String(q.text || '').replace(/\s/g, ''), big = num(q.big);
+    var hit = function (a, b) { return String(a || '모름').replace(/\s/g, '').indexOf(b) >= 0; };
+    var rs = (X.rows || []).filter(function (r) {
+      return (!W || hit(r.누구, W) || (r.일가 && hit(r.일가, W))) && (!Y || hit(r.왜, Y)) && (!T || hit(r.글, T)) &&
+        (!big || Math.max(r.in || 0, r.out || 0) >= big) && (!q.from || r.d >= q.from) && (!q.to || r.d <= q.to) && (q.inside || !r.안);
+    });
+    var n = Math.min(300, Math.max(1, num(q.limit) || 120)), a = 0, b = 0, s = num(q.skip);
+    rs.forEach(function (r) { a += r.in || 0; b += r.out || 0; });
+    return { 줄: rs.slice(s, s + n).map(line), 모두: rs.length, 들어옴: a, 나감: b, 보인것: Math.min(n, Math.max(0, rs.length - s)), 다음: s + n < rs.length ? s + n : 0 };
+  }
+  var lim = +((X.기준 || {}).큰돈) || 10000000;
+  var B = (X.rows || []).filter(function (r) { return !r.안 && Math.max(r.in || 0, r.out || 0) >= lim; });
+  return { 기준: X.기준, 가족과사람: (X.사람표 || []).slice(0, 80), 통장: (X.accts || []).map(function (a) { return { 통장: finFlowAcct_(a.acct), 은행: a.org, 본인것: a.own !== false, 줄: a.줄 }; }),
+    일가: (X.일가 || []).slice(0, 25).map(who), 큰돈줄: B.slice(0, 150).map(line), 큰돈줄수: B.length, 흐름: finFlows_(X, fix),
+    상속세: { 추정상속: X.s15, 사전증여: X.s13 } };
+}
+
+/** 서버 입구 — 넥스가 거래장을 읽는다(고치지 않음). */
+function finNexLedger_(b) {
+  var g = finLgFolder_(b), P = finLgRead_(g.folder, FIN_LG_NOW_) || finLgBuild_(g.c, g.folder);
+  if (!P) return { ok: false, error: '아직 합친 거래가 없습니다' };
+  P.words = finWordsLoad_().words;
+  var fix = finFixLoad_(g.folder).fix, o = finNexView_(finFixRun_(P, fix), b.q || {}, fix);
+  o.ok = true; return o;
+}
+
+/** 예전에 적으신 답 옮기기 [2026.12.29 — 계획서 4번 차례]
+ *  예전 화면(시트의 ✎ 칸)에 적으신 답은 `_금융거래_검토.json`에 그대로 있고 새 거래장도 그것을 읽어 센다.
+ *  여기서는 답을 하나씩 훑어 새 거래장에 이어졌는지 가른다 — 이어진 것 + 자리가 없는 것 = 모두(하나도 말없이 빠지지 않음).
+ *  셈은 바꾸지 않는다(보기만). 화면·시험이 같은 코드를 쓴다. */
+function finOldTxt_(v) { if (v == null || typeof v === 'object') return ''; return String(finCellUser_(String(v)) || '').trim(); }
+function finOldAnswers_(X, U) {
+  var out = [], by = {}, bun = {}, wd = {}, ppl = {};
+  U = U || {};
+  (X.rows || []).forEach(function (r) {
+    by[r.k] = r;
+    if (r.묶음) (bun[r.묶음] = bun[r.묶음] || []).push(r);
+    if (r.글열쇠) (wd[r.글열쇠] = wd[r.글열쇠] || []).push(r);
+  });
+  (X.사람표 || []).forEach(function (p) { ppl[finRvNorm_(p.이름)] = p; });
+  var put = function (무엇, 글, 답, 어디, 까닭, keys) {
+    out.push({ 무엇: 무엇, 글: 글, 답: 답, 이어짐: !!어디, 어디: 어디 || '', 까닭: 까닭 || '', keys: keys || [] });
+  };
+  var say = function (r, k) { return r ? r.d + ' ' + (r.out > 0 ? '나감 ' + finFixWon_(r.out) : '들어옴 ' + finFixWon_(r.in)) + ' ' + (r.글 || '') : '(찾지 못한 거래) ' + k; };
+  // ① 거래 줄에 적으신 것
+  Object.keys(U.rows || {}).forEach(function (k) {
+    var o = U.rows[k] || {}, r = by[k], ks = r ? [k] : [], gone = '지금 합친 거래에 이 줄이 없습니다(파일이 빠졌거나 줄이 바뀜)', t;
+    if ((t = finOldTxt_(o.상대))) put('상대', say(r, k), t, r && r.누가 === '세무사님' ? '누구' : '', r ? '새 거래장의 「누구」에 들어가지 않았습니다' : gone, ks);
+    var why = function (이름, v) { put(이름, say(r, k), v, r && r.왜누가 === '세무사님' ? '왜' : '', r ? '새 거래장의 「왜」에 들어가지 않았습니다' : gone, ks); };
+    if ((t = finOldTxt_(o.성격))) {
+      // 소명도 함께 적으신 줄은 「왜」에 소명이 들어간다 — 이어졌다고 하지 않고 사실대로
+      if (!r || r.왜 === t) why('성격', t); else put('성격', say(r, k), t, '', '「왜」에는 「' + r.왜 + '」이(가) 들어 있습니다 — 셈에는 이 성격도 그대로 씁니다', ks);
+    }
+    // 시트의 「소명 ✎」 칸은 이름이 소명액으로 저장된다 — 글도, 금액도 들어 있다
+    if ((t = finOldTxt_(o.소명액 != null && o.소명액 !== '' ? o.소명액 : o.소명))) why('소명', /^[\d,.]+$/.test(t) ? finFixWon_(Number(t.replace(/,/g, '')) || 0) : t);
+    if ((t = finOldTxt_(o.묶음))) put('묶음', say(r, k), t, '', r ? '새 거래장에는 묶음 칸이 없습니다 — 여러 줄을 골라 한 번에 고치시면 됩니다' : gone, ks);
+    if ((t = finOldTxt_(o.메모))) put('메모', say(r, k), t, '', '새 거래장에는 메모 칸이 없습니다', ks);
+  });
+  // ② 사람
+  (U.rel || []).forEach(function (x) {
+    var p = ppl[finRvNorm_(x.이름)], t = finOldTxt_(x.갈래);
+    if (t) put('사람', x.이름, t, p && p.정함 ? '사람' : '', '새 사람표에 없습니다');
+    if ((t = finOldTxt_(x.메모))) put('사람 메모', x.이름, t, '', '새 거래장에는 메모 칸이 없습니다');
+  });
+  // ③ 글자마다 정하신 성격 · 묶음마다 정하신 판단
+  var many = function (무엇, 이름, 답, rows, 없음) {
+    rows = rows || [];
+    var hit = rows.filter(function (r) { return r.왜 === 답 || r.왜누가 === '세무사님'; });
+    put(무엇, 이름 + (rows.length ? ' — ' + rows.length + '줄' : ''), 답, rows.length && hit.length === rows.length ? '왜' : '',
+      !rows.length ? 없음 : (rows.length - hit.length) + '줄의 「왜」가 이 답과 다릅니다', rows.map(function (r) { return r.k; }));
+  };
+  Object.keys(U.natWords || {}).forEach(function (k) { var t = finOldTxt_(U.natWords[k]); if (t) many('글자 성격', k, t, wd[k], '지금 합친 거래에 이 글자가 없습니다'); });
+  Object.keys(U.bundles || {}).forEach(function (k) {
+    var b = U.bundles[k] || {}, t = finOldTxt_(b.판단);
+    if (t) many('묶음 판단', k, t === '생활비·부양' ? '가족비' : t, bun[k], '지금 합친 거래에 이 묶음이 없습니다');
+    if ((t = finOldTxt_(b.메모))) put('묶음 메모', k, t, '', '새 거래장에는 메모 칸이 없습니다', (bun[k] || []).map(function (r) { return r.k; }));
+  });
+  // ④ 사건 기준
+  Object.keys(U.base || {}).forEach(function (k) { var t = finOldTxt_(U.base[k]); if (t) put('사건 기준', k, t, '기준', ''); });
+  // ⑤ 새 거래장에 자리가 없는 것 — 짚을 곳 · 받을 자료
+  [['flags', '짚을 곳', '상태'], ['wants', '받을 자료', '요청']].forEach(function (z) {
+    Object.keys(U[z[0]] || {}).forEach(function (k) {
+      var o = U[z[0]][k] || {}, t = finOldTxt_(o[z[2]]), id = k.replace(/^[^:]*:/, ''), ks = by[id] ? [id] : [], nm = by[id] ? say(by[id], id) : k;
+      if (t) put(z[1], nm, t, '', '검토서에는 그대로 들어갑니다 — 새 거래장에는 이 칸이 없습니다', ks);
+      if ((t = finOldTxt_(o.메모))) put(z[1] + ' 메모', nm, t, '', '검토서에는 그대로 들어갑니다 — 새 거래장에는 이 칸이 없습니다', ks);
+    });
+  });
+  var nex = Object.keys(U.nexV || {}).filter(function (k) { return U.nexV[k] && U.nexV[k].v; }).length;
+  return { 답: out, 모두: out.length, 이어짐: out.filter(function (x) { return x.이어짐; }).length, 넥스: nex };
+}
+
+window.NX_FIN_ENGINE = { finFixRun_: finFixRun_, finFixDiff_: finFixDiff_, finFixSay_: finFixSay_, finFixBad_: finFixBad_, finFixWon_: finFixWon_, finRvNorm_: finRvNorm_, FIN_RV_LANES_: FIN_RV_LANES_, FIN_RV_NATURES_: FIN_RV_NATURES_, finWordBad_: finWordBad_, finWordSay_: finWordSay_, finFixFlow_: finFixFlow_, finFixSheet_: finFixSheet_, finFixFromSheet_: finFixFromSheet_, finFlows_: finFlows_, finOldAnswers_: finOldAnswers_ };
 })();

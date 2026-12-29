@@ -8,8 +8,8 @@
  *  종류: 지점{글자} 본인{이름} 사람{이름,갈래,관계} 일가{이름,일가} 이름모두{글자,누구} 줄{keys,누구,왜} 사람왜{이름,왜} 기준{칸,값}
  *  이기는 차례: 줄 고침 > 모두 고침 · 같은 갈래면 나중 말씀이 이김.
  */
-var FIN_FIX_VERSION_ = '2026-12-25a';
-var FIN_FIX_KINDS_ = ['지점', '본인', '사람', '일가', '이름모두', '줄', '사람왜', '기준'];
+var FIN_FIX_VERSION_ = '2026-12-25b';
+var FIN_FIX_KINDS_ = ['지점', '본인', '사람', '일가', '이름모두', '줄', '사람왜', '기준', '낱말', '흐름'];
 var FIN_FIX_BASE_ = ['피상속인', '상속개시일', '큰돈'];
 /** 「왜」에 이 말만 적혀 있으면 쓴 곳을 모르는 것 — 소명으로 세지 않는다 */
 var FIN_FIX_NOWHY_ = /^(모름|모르겠음|미상|아님|소명 ?안 ?됨|용도 ?모름|현금 ?인출|현금|수표|확인 ?중|확인 ?필요)$/;
@@ -20,6 +20,8 @@ function finFixClone_(o) { return o == null ? o : JSON.parse(JSON.stringify(o));
 function finFixBad_(f) {
   f = f || {}; var has = function (k) { return finRvNorm_(f[k]).length > 0; };
   if (FIN_FIX_KINDS_.indexOf(f.종류) === -1) return '무엇을 고치실지 알 수 없습니다.';
+  if (f.종류 === '낱말') return finWordBad_(f);
+  if (f.종류 === '흐름') return finFlowBad_(f);
   if (f.종류 === '지점' && finRvNorm_(f.글자).length < 2) return '지점 이름을 두 글자 넘게 적어 주세요.';
   if (f.종류 === '본인' && finRvNorm_(f.이름).length < 2) return '이름을 적어 주세요.';
   if (f.종류 === '사람' && (!has('이름') || !(has('갈래') || has('관계')))) return '이름과 어떤 분인지 골라 주세요.';
@@ -43,10 +45,22 @@ function finFixWhy_(w) {
   return { 성격: w, 소명액: w };
 }
 
+/** 자료를 다시 합쳐 잔액·#번호가 달라진 줄 — 통장·날짜·시각·금액이 하나로만 맞으면 그 줄로 다시 붙인다(둘 이상이면 붙이지 않음) */
+function finFixRekey_(keys, fix) {
+  var has = {}, by = {}, base = function (k) { return String(k).replace(/#\d+$/, '').split('|').slice(0, 5).join('|'); };
+  keys.forEach(function (k) { has[k] = 1; var b = base(k); (by[b] = by[b] || []).push(k); });
+  return (fix || []).map(function (f) {
+    if (!f || !f.keys || f.keys.every(function (k) { return has[k]; })) return f;
+    var o = {}; Object.keys(f).forEach(function (x) { o[x] = f[x]; });
+    o.keys = f.keys.map(function (k) { var c = has[k] ? null : by[base(k)]; return c && c.length === 1 ? c[0] : k; });
+    return o;
+  });
+}
 /** 말씀을 덧입힌 U 사본. 원래 U는 그대로 둔다 */
-function finFixApply_(U, fix, R) {
+function finFixApply_(U, fix, R, words) {
+  fix = finFixRekey_((R || []).map(function (r) { return r.k; }), fix);
   var V = finFixClone_(U || {}); V.rows = V.rows || {}; V.rel = V.rel || []; V.base = V.base || {};
-  var N = finRvNorm_, fx = { places: [], self: {}, alias: {}, whoWhy: {}, house: {}, rows: {} };
+  var N = finRvNorm_, fx = { places: [], self: {}, alias: {}, whoWhy: {}, house: {}, rows: {}, words: [] };
   var relOf = function (nm) {
     var n = N(nm), x = V.rel.filter(function (z) { return N(z.이름) === n; })[0];
     if (!x) { x = { 이름: String(nm).trim(), 갈래: '', 짐작: '', 관계: '', 별칭: [], 계좌: [], 출처: '고치기', 상태: '' }; V.rel.push(x); }
@@ -60,9 +74,11 @@ function finFixApply_(U, fix, R) {
   };
   // 세무사님이 고치신 것이 늘 이긴다 — 넥스가 스스로 적은 것을 먼저 입히고 그 위에 세무사님 것
   var isNex = function (f) { return f && f.by === '넥스'; };
-  (fix || []).filter(isNex).concat((fix || []).filter(function (f) { return !isNex(f); })).forEach(function (f) {
-    if (finFixBad_(f)) return;
-    if (f.종류 === '지점') { var g = N(f.글자); if (fx.places.indexOf(g) === -1) fx.places.push(g); dropName(function (n) { return n.indexOf(g) === 0; }); }
+  // 모든 사건 낱말표 먼저, 이 사건 고침이 나중(이김)
+  (words || []).concat((fix || []).filter(isNex), (fix || []).filter(function (f) { return !isNex(f); })).forEach(function (f) {
+    if (finFixBad_(f) || f.종류 === '흐름') return;   // 흐름 추정은 줄을 건드리지 않는다
+    if (f.종류 === '지점' || (f.종류 === '낱말' && f.갈래 === '기관')) { var g = N(f.글자); if (fx.places.indexOf(g) === -1) fx.places.push(g); dropName(function (n) { return n.indexOf(g) === 0; }); }
+    else if (f.종류 === '낱말') fx.words.push(f);
     else if (f.종류 === '본인') {
       var s = N(f.이름); fx.self[s] = 1; dropName(function (n) { return n === s; });
       // 지금 피상속인으로 아는 이름이 어느 통장의 예금주도 아니면(서류를 잘못 읽은 것) 이 이름으로 바꾼다
@@ -136,9 +152,10 @@ function finFixRows_(A, U) {
     var r = A.R[ix], line = fx.rows[r.k] || {}, o = (U && U.rows && U.rows[r.k]) || {};
     var 누구 = r.inner ? '본인 다른 통장' : r.self ? '본인' : r.party ? r.party.이름 : r.best ? r.best.raw : '';
     var ut = o._fxw ? (line.왜 != null ? line.왜 : fx.whoWhy[finRvNorm_(누구)]) : '';
-    var 왜 = o._fxw ? String(ut || '') : String(r.smText || '').replace(/^\S+ · /, '') || r.nature || '';
+    var 왜 = o._fxw ? String(ut || '') : finCellUser_(o.소명액) || finCellUser_(o.성격) || String(r.smText || '').replace(/^\S+ · /, '') || r.nature || ''; // 시트에 적으신 성격이 GAS 짐작보다 먼저
     return { k: r.k, d: r.d, t: r.t || '', in: r.in || 0, out: r.out || 0, bal: r.bal, acct: r.acct, org: r.org || '', own: !!r.own, krw: !!r.krw,
       글: r.tx.map(function (x) { return x.raw; }).filter(String).join(' · '), 누구: 누구, 누가: (line.누구 != null || (r.partyUser && !r.inner && !r.self)) ? '세무사님' : 'GAS',
+      묶음: r.bundle || '', 글열쇠: r.txtKey || '',
       왜: 왜, 왜누가: o._fxw || o.성격 || o.소명액 ? '세무사님' : r.smWho === 'nex' ? '넥스' : 'GAS',
       갈래: r.party ? (r.party.갈래 || r.party.짐작 || '') : '', 일가: r.inner || r.self ? '' : finFixHouseOf_(r.party, U), 안: !!(r.inner || r.self), 소명: (r.smSum || 0) };
   });
@@ -150,19 +167,72 @@ function finFixSum_(rows) {
   rows.forEach(function (r) { o.줄++; if (!r.krw) return; o.나감 += r.out; o.들어옴 += r.in; });
   o.순 = o.나감 - o.들어옴; return o;
 }
-function finFixBy_(rows, key) {
-  var g = {}; rows.forEach(function (r) { if (!r.own || r.안) return; var k = r[key] || ''; (g[k] = g[k] || []).push(r); });
-  return Object.keys(g).map(function (k) { var s = finFixSum_(g[k]); s.이름 = k; return s; }).sort(function (a, b) { return Math.max(b.나감, b.들어옴) - Math.max(a.나감, a.들어옴) || (a.이름 < b.이름 ? -1 : 1); });
-}
 
+/** 큰돈 표시 — 같은 상대와 같은 방향으로 이레 안에 오간 돈을 합쳐 큰돈 이상이면 그 줄들이 모두 큰돈이다(나누어 보낸 돈을 놓치지 않게).
+ *  누구인지 모르는 줄은 서로 다른 사람일 수 있어 합치지 않고 한 줄 금액으로만 본다. 외화는 세지 않는다. */
+function finFixBig_(rows, key, big) {
+  var mark = {}, g = {};
+  if (!(big > 0)) return mark;
+  rows.forEach(function (r) {
+    if (!r.own || r.안 || !r.krw) return;
+    ['out', 'in'].forEach(function (c) {
+      if (!(r[c] > 0)) return;
+      var who = r[key] || '';
+      if (!who) { if (r[c] >= big) mark[r.k] = true; return; }
+      var gk = c + '|' + who; (g[gk] = g[gk] || []).push({ k: r.k, d: r.d, a: r[c] });
+    });
+  });
+  Object.keys(g).forEach(function (gk) {
+    var L = g[gk].sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; }), sum = 0, lo = 0, upto = -1;
+    for (var hi = 0; hi < L.length; hi++) {
+      sum += L[hi].a;
+      while (L[lo].d < finRvAddD_(L[hi].d, -6)) sum -= L[lo++].a;
+      if (sum >= big) { for (var i = Math.max(lo, upto + 1); i <= hi; i++) mark[L[i].k] = true; upto = hi; }
+    }
+  });
+  return mark;
+}
+/** 상대별 표 한 벌 — key 가 '누구'면 이름대로, '일가'면 상속인 일가로 합친 표. 금액은 모두 finFixSum_ 하나로 센다.
+ *  이름대로 = 상속인 10년·그 밖 5년(상증법 §13①) 안 순액 / 상속인몫 = 그 돈을 실제로는 상속인이 받았다고 볼 때(모두 10년). */
+function finFixFlow_(rows, key, 기준, 사람표) {
+  var heir = {}, B = { D: 기준.상속개시일 || '', Dt: 기준.시각 || '' }, big = finFixBig_(rows, key, 기준.큰돈), g = {};
+  (사람표 || []).forEach(function (x) { if (x.갈래 === '상속인') heir[finRvNorm_(x.이름)] = true; });
+  rows.forEach(function (r) { if (!r.own || r.안) return; var k = r[key] || ''; (g[k] = g[k] || []).push(r); });
+  function within(r, y) { return finRvBefore_(r, B, y); }
+  function yrs(r) { return heir[finRvNorm_(r.누구 || '')] ? 10 : 5; }
+  function pack(L) {
+    var o = finFixSum_(L);
+    o.큰돈 = finFixSum_(L.filter(function (r) { return big[r.k]; }));
+    o.작은돈 = finFixSum_(L.filter(function (r) { return !big[r.k]; }));
+    o.처음 = L.reduce(function (m, r) { return !m || r.d < m ? r.d : m; }, '');
+    o.마지막 = L.reduce(function (m, r) { return r.d > m ? r.d : m; }, '');
+    o.이름대로 = B.D ? finFixSum_(L.filter(function (r) { return within(r, yrs(r)); })) : null;
+    o.상속인몫 = B.D ? finFixSum_(L.filter(function (r) { return within(r, 10); })) : null;
+    return o;
+  }
+  var out = Object.keys(g).map(function (k) {
+    var o = pack(g[k]); o.이름 = k; o.상속인 = !!heir[finRvNorm_(k)];
+    if (key === '일가' && k) {
+      var by = {}; g[k].forEach(function (r) { (by[r.누구 || ''] = by[r.누구 || ''] || []).push(r); });
+      o.식구 = Object.keys(by).map(function (n) { var m = pack(by[n]); m.이름 = n; m.상속인 = !!heir[finRvNorm_(n)]; return m; })
+        .sort(function (a, b) { return b.나감 + b.들어옴 - a.나감 - a.들어옴; });
+    }
+    return o;
+  }).sort(function (a, b) { return b.나감 + b.들어옴 - a.나감 - a.들어옴; });
+  return { 표: out, 큰줄: big };
+}
 /** 한 번에 셈 — D = {R, U, taxpayer, notTx, learn}. R·U는 사본으로 셈하므로 D는 그대로 남는다 */
 function finFixRun_(D, fix) {
-  var R = finFixClone_(D.R), U = finFixApply_(D.U, fix, R);
+  var R = finFixClone_(D.R), U = finFixApply_(D.U, fix, R, D.words);
   var A = finRvAnalyze_(R, U, { taxpayer: D.taxpayer, notTx: finFixClone_(D.notTx || []), learn: finFixClone_(D.learn || null) });
   var rows = finFixRows_(A, U);
-  return { rows: rows, 사람: finFixBy_(rows, '누구'), 일가: finFixBy_(rows, '일가').filter(function (x) { return x.이름; }), s15: A.s15, s13: A.s13,
-    기준: { 피상속인: A.B.피상속인 || '', 상속개시일: A.B.D || '', 큰돈: A.B.T.큰돈 },
-    사람표: A.rels.map(function (x) { return { 이름: x.이름, 갈래: x.갈래 || x.짐작 || '', 정함: !!x.갈래, 관계: x.관계 || x.관계짐작 || '', 일가: finFixHouseOf_(x, U) }; }),
+  var 사람표 = A.rels.map(function (x) { return { 이름: x.이름, 갈래: x.갈래 || x.짐작 || '', 정함: !!x.갈래, 관계: x.관계 || x.관계짐작 || '', 일가: finFixHouseOf_(x, U) }; });
+  var 기준 = { 피상속인: A.B.피상속인 || '', 상속개시일: A.B.D || '', 큰돈: A.B.T.큰돈, 시각: A.B.Dt || '' };
+  var F1 = finFixFlow_(rows, '누구', 기준, 사람표), F2 = finFixFlow_(rows, '일가', 기준, 사람표);
+  rows.forEach(function (r) { r.큼 = !!(r.일가 ? F2 : F1).큰줄[r.k]; });
+  return { rows: rows, 사람: F1.표, 일가: F2.표.filter(function (x) { return x.이름; }), s15: A.s15, s13: A.s13,
+    기준: 기준,
+    사람표: 사람표,
     accts: A.accts.map(function (a) { return { acct: a.acct, org: a.org || '', holder: a.holder || '', own: a.own, 줄: a.rows.length }; }) };
 }
 
@@ -200,7 +270,9 @@ function finFixDiff_(X, Y, 고침) {
 /** 고침 한 줄을 세무사님 말로 — 「고치신 목록」 */
 function finFixSay_(f) {
   if (f.말) return f.말;
+  if (f.종류 === '흐름') return '돈 흐름 추정 — ' + f.누구 + ' · ' + f.왜 + ' (' + f.keys.length + '줄)';
   var j = function (w, a, b) { return '「' + w + '」' + finFixJosa_(w, a, b); };
+  if (f.종류 === '낱말') return finWordSay_(f);
   if (f.종류 === '지점') return j(f.글자, '은', '는') + ' 은행 지점 이름';
   if (f.종류 === '본인') return j(f.이름, '은', '는') + ' 피상속인 본인';
   if (f.종류 === '사람') return j(f.이름, '은', '는') + ' ' + [f.갈래, f.관계].filter(String).filter(Boolean).join(' · ');

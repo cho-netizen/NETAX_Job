@@ -50,10 +50,11 @@ const setup = (book, folderName) => {
     LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) }, PropertiesService: { getScriptProperties: () => ({ getProperty: () => null, setProperty() {} }) }, CacheService: { getScriptCache: () => ({ get: () => null, put() {} }) }, MimeType: {} };
   vm.createContext(box);
   fs.readdirSync(G).filter(f => /\.js$/.test(f)).forEach(f => vm.runInContext(fs.readFileSync(path.join(G, f), 'utf8'), box, { filename: f }));
-  Object.assign(box, { finCase_: () => c, finStateLoad_: () => st, finLnLoad_: () => ({ agg: null }), ledgerFolder_: () => mkLed(led), finDocsScan_: () => false, finTgContracts_: () => false, finRvExcelScan_: () => false, finRpSave_: () => null, finRvFamily_: () => false });
+  const BM = mkFolder('업무관리자');
+  Object.assign(box, { getBusinessManagerFolder_: () => BM.api, finCase_: () => c, finStateLoad_: () => st, finLnLoad_: () => ({ agg: null }), ledgerFolder_: () => mkLed(led), finDocsScan_: () => false, finTgContracts_: () => false, finRvExcelScan_: () => false, finRpSave_: () => null, finRvFamily_: () => false });
   const run = () => { clock += 60000; let r, k = 0; do { r = box.finRvRun_(c, F.api, st, { force: true, budgetMs: 9e6 }); } while (r && r.retry && ++k < 4); return r; };
   const J = t => JSON.parse(F.files[t] || 'null'), D = () => { const p = J('_금융거래_거래장.json'); return p; };
-  return { ss, F, box, run, J, D, c, view: (fix) => box.finFixRun_(D(), fix || J('_금융거래_고침.json')?.fix || []) };
+  return { ss, F, BM, box, run, J, D, c, view: (fix) => box.finFixRun_(D(), fix || J('_금융거래_고침.json')?.fix || []) };
 };
 const mkLed = led => mkFolderFrom(led).api; const mkFolderFrom = led => { const F = mkFolder('장부'); F.files = led.files; return F; };
 const out = (X, nm) => (X.사람.find(x => x.이름 === nm) || { 나감: 0 }).나감;
@@ -90,7 +91,22 @@ const nx = E.box.finFixAdd_({ caseId: 'C1', by: '넥스', 답: true, fix: { 종�
 const nl = E.J('_금융거래_고침.json').fix.length; ok(E.box.finFixAdd_({ caseId: 'C1', by: '넥스', 답: true, fix: { 종류: '사람왜', 이름: '없는이', 왜: '공사대금' } }).error && E.J('_금융거래_고침.json').fix.length === nl, '맞는 거래가 없으면 적지 않는다');
 
 // ── 4. 피상속인 이름
+{ const L = (a) => a.map((k) => ({ k })); const N = E.box.finLgNewN_;
+  const 앞 = L(['통|2025-01-01|10:00|0|100|900', '통|2025-01-02|10:00|0|100|800', '통|2025-01-02|10:00|0|100|700#2']), 뒤 = L(['통|2025-01-01|10:00|0|100|900', '통|2025-01-01|11:00|0|50|850', '통|2025-01-02|10:00|0|100|750', '통|2025-01-02|10:00|0|100|650#2']);
+  ok(N(앞, 뒤) === 1 && N(뒤, 앞) === 0, '가운데 한 줄이 끼어 잔액이 모두 바뀌어도 새 거래는 1줄'); ok(N(앞, 앞.concat(L(['통|2025-01-02|10:00|0|100|600#3']))) === 1, '같은 날 같은 금액이 하나 더 늘면 1줄'); }
 const E4 = setup('재발급'); E4.run(); const q = E4.box.finLedgerGet_({ caseId: 'C1' }); ok(q.물음.length === 1 && q.물음[0].지금 === '가나다' && !q.물음[0].고를것.includes('재발급') && q.물음[0].글.includes('재발급'), '장부 이름이 이상하면 폴더 이름과 견주어 여쭙는다: ' + S(q.물음));
 const E5 = setup('', '가라마_상속_신고'); E5.run(); ok(E5.box.finLedgerGet_({ caseId: 'C1' }).물음.length === 1, '이름을 어디서도 못 찾으면 여쭙는다');
 post(E5, { id: 'b1', 종류: '본인', 이름: '가나다' }); ok(out(E5.view(), '가나다') === 0 && E5.view().기준.피상속인 === '가나다', '답하시면 본인 거래가 거래 상대에서 빠진다'); const w5 = S(E5.view()); E5.run(); E5.run(); ok(S(E5.view()) === w5, '밤 셈 뒤에도 다시 상대로 서지 않는다');
+
+// ── 5. 금융 낱말 — 모든 사건에 쓰는 표
+const E6 = setup('가나다'); E6.run(); const WF = '_금융_낱말규칙표.json', wv = () => { const p = E6.D(); p.words = E6.box.finWordsLoad_().words; return E6.box.finFixRun_(p, []); };
+const w0 = S(wv()), word = { 갈래: '기관', 글자: '수풀동' };
+const pv = E6.box.finWordsAdd_({ caseId: 'C1', word, preview: true }); ok(pv.ok && pv.바뀜.줄 === 2 && !E6.BM.files[WF], '미리 보기는 바뀔 줄만 알려 주고 적지 않는다 ' + S(pv.바뀜 && pv.바뀜.말));
+const wa = E6.box.finWordsAdd_({ caseId: 'C1', word }); ok(wa.ok && wa.words.length === 1 && out(wv(), '수풀동') === 0, '더하면 표에 적히고 금액에 닿는다');
+ok(!E6.box.finWordsAdd_({ caseId: 'C1', word }).ok, '같은 낱말은 두 번 적지 않는다');
+const ur = E6.run(); ok(ur.ok && !/수풀동/.test(S(tab(E6, '분석대상자').map(r => r[0]))) && out(wv(), '수풀동') === 0, '밤 셈에도 표가 닿는다');
+E6.box.finWordsAdd_({ word: { 갈래: '성격', 글자: '현금', 성격: '병원비', 방향: '나감' } }); const ch = E6.box.finWordsAdd_({ word: { 갈래: '성격', 글자: '현금', 성격: '장례비', 방향: '나감' } });
+ok(ch.ok && ch.words.length === 2, '같은 낱말의 쓰임을 바꾸면 한 줄만 남는다 ' + S(ch.error || '')); ok(E6.box.finWordsUndo_({ id: ch.word.id }).words.some(w => w.성격 === '병원비'), '되돌리면 앞 쓰임이 돌아온다');
+E6.box.finWordsLoad_().words.slice().forEach(w => E6.box.finWordsUndo_({ id: w.id })); ok(S(wv()) === w0, '모두 되돌리면 처음과 같다');
+E6.BM.files[WF] = '{깨짐'; let bk = ''; try { E6.box.finWordsAdd_({ word }); } catch (e) { bk = e.message; } ok(/읽지 못/.test(bk) && E6.BM.files[WF] === '{깨짐', '표가 깨졌으면 덮어쓰지 않고 멈춘다');
 console.log(fail ? '실패 ' + fail + ' / ' + n : '모두 통과 ' + n); process.exitCode = fail ? 1 : 0;

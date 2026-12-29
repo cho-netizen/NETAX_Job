@@ -189,12 +189,12 @@ function ntxHtml_(h) {
 function ntxBody_(d, v) {
   const head = ntsClean_(v.ntstDcmCntn); let file = (d.dcmHwpEditorDVOList || []).filter(function (x) { return x && x.dcmFleTy === 'html' && x.dcmFleByte; }).map(function (x) { return ntxHtml_(x.dcmFleByte); }).join('\n');
   if (file.length <= head.length) return head;
-  // 심판례 끝의 「<별지> 관련 법령」은 조문 옮김이라 뺀다(조문은 법령 도구로 본다). 뺀 글자 수를 적어 둔다
-  file = file.replace(/\n[<\[〈【(]?\s*별\s*지\s*\d*\s*[>\]〉】)]?\s*관\s*[련계]\s*법\s*[령규][^\n]{0,20}\n[\s\S]*$/, function (m, at) { return at > 1500 ? '\n(별지 관련 법령 ' + m.length + '자는 뺌)' : m; });
+  // 심판례 끝의 「<별지> 관련 법령」은 조문 옮김이라 뺀다(조문은 법령 도구로 본다). 뺀 글자 수를 적어 둔다. 판결은 별지 표시가 글 가운데에 있고 그 뒤에 판단이 오기도 해, 뒤에 판단·결론 제목이 있으면 빼지 않는다
+  file = file.replace(/\n[<\[〈【(]?\s*별\s*지\s*\d*\s*[>\]〉】)]?\s*관\s*[련계]\s*법\s*[령규][^\n]{0,20}\n[\s\S]*$/, function (m, at) { return at > 1500 && !/\n\s*(?:[가-하]|\d{1,2})\s*[.)]\s*[^\n]{0,40}(?:판\s*단|결\s*론|인정\s*사실)[^\n]{0,12}\n/.test(m) ? '\n(별지 관련 법령 ' + m.length + '자는 뺌)' : m; });
   return head && file.replace(/\s/g, '').indexOf(head.replace(/\s/g, '').slice(0, 60)) < 0 ? '[결론] ' + head + '\n' + file : file;
 }
 function ntxFull_(id) {
-  const ck = 'ntxd3|' + id, cache = CacheService.getScriptCache();
+  const ck = 'ntxd4|' + id, cache = CacheService.getScriptCache();
   try { const hit = cache.get(ck); if (hit) return JSON.parse(hit); } catch (e) { }
   const d = ntsPost_('ASIQTB002PR01', { dcmDVO: { ntstDcmId: String(id) } }) || {}, v = d.dcmDVO;
   if (!v) return null;
