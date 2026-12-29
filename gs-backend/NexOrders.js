@@ -279,7 +279,7 @@ function or_drop_(id) {
   return or_out2_(r, '이미 닫힌 지시입니다.');
 }
 function or_go_() { try { or_startNext_(); } catch (e) { or_kick_(); } }
-function or_stopJob_(id) { if (id) try { nxJob_stop_(id); } catch (e) {} }
+function or_stopJob_(id) { if (id) try { nxJob_stop_(id, 'order'); } catch (e) {} }
 function or_out2_(r, no) { return r && r.success ? { success: true, row: r.row } : { success: false, message: (r && r.error) || no }; }
 function or_list_() {
   var b = or_book_(false), teams = or_teams_().map(function (t) { return { name: t.name, ready: t.ready }; });

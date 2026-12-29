@@ -145,6 +145,7 @@
     //  서버(AutoWatch.js nrMarkUse_)는 이 시각으로만 30분을 센다. 화면을 연 순간도 쓰신 것으로 친다.
     window.nxLastInputAt_ = Date.now();
     ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(function(ev){ document.addEventListener(ev, function(){ window.nxLastInputAt_ = Date.now(); }, { capture: true, passive: true }); });
+    function sideNetCut(err){ return /^(TypeError: )?(Failed to fetch|NetworkError|Load failed|signal is aborted|The user aborted|The operation was aborted)/i.test(String(err && err.message || '')); }
     function post(fnName, args){
       if (fnName === 'manageApp_call' && args && args.length >= 3) args = args.slice(0, 3).concat([Number(window.nxLastInputAt_) || 0]);
       return new Promise(function(resolve, reject){
@@ -164,7 +165,8 @@
             if (jobAsked) return; // 늦어서 job 서버에도 물어 둔 것 — 그 답을 기다린다
             // 두 번 연달아 실패하면 이 화면에서는 그 서버를 끈다(설치 전·장애 중에 매번 헛걸음하지 않게)
             if (++sv.fails >= 2) sv.off = true;
-            sideLog(sv, args[0] + ' 실패 → job 서버로', err && err.message);
+            // [2026-12-29 S-0210] 화면이 깨어나는 순간의 연결 끊김 한 번은 job 서버가 바로 대신 답한다 — 고장으로 적지 않고, 연달아 두 번째부터 적는다(서버가 준 오류 글은 처음부터 적음)
+            if (sv.fails > 1 || !sideNetCut(err)) sideLog(sv, args[0] + ' 실패 → job 서버로', err && err.message);
             askJob();
           });
           return;

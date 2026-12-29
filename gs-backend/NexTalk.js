@@ -150,8 +150,8 @@ function nxTalk_entry_(body) {
     if (!job) return { fallback: true, why: '일감 없음' };
     if (job.status !== 'run') return { done: true, snap: nxJob_snap_(job) };
     if (!(job.lease && job.lease.by === 'talk')) return { fallback: true, why: '다른 실행이 맡음', snap: nxJob_snap_(job) };
-    let stopped = false; try { stopped = !!CacheService.getScriptCache().get('nxjob_stop_' + id); } catch (e) {}
-    if (stopped) { job.status = 'stopped'; job.error = '세무사님이 멈추셨습니다'; nxJob_end_(job); return { done: true, snap: nxJob_snap_(job) }; }
+    let stopped = ''; try { stopped = CacheService.getScriptCache().get('nxjob_stop_' + id) || ''; } catch (e) {}
+    if (stopped) { job.status = 'stopped'; job.error = nxJob_stopWhy_(stopped); nxJob_end_(job); return { done: true, snap: nxJob_snap_(job) }; }
     let res;
     try { res = nxChatRound_(Object.assign(nxJob_body_(job), { __remoteResult: body.result || null })); } catch (e) { res = { error: '서버 처리 중 오류: ' + (e && e.message || e) }; }
     if (res && res.remotePayload) { job.lease.until = Date.now() + NXTALK_LEASE_MS_; nxJob_save_(job); return { payload: res.remotePayload, beta: res.remoteBeta || '', again: true, snap: nxJob_snap_(job) }; }

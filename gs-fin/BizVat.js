@@ -13,7 +13,7 @@
 //  한도 없이 「공제하거나 환급세액에 가산」. 그래서 (57)전자신고·(59)~(62)를 먼저, (58)전자세금계산서, (20)신용카드 차례로 남은 세액 안에서 뺀다 —
 //  차례가 바뀌어도 낼 세액은 같고 어느 칸이 줄어드는지만 다르다(서식 작성방법에 차례 글은 없음).
 // ============================================================
-var BIZVAT_VERSION_ = '2026-12-04b';
+var BIZVAT_VERSION_ = '2026-12-29a';
 
 function bvNum_(v) { if (v == null || v === '') return 0; var n = Number(String(v).replace(/[,\s원]/g, '')); return isFinite(n) ? n : 0; }
 function bvFloor_(n) { return n < 0 ? -Math.floor(-n) : Math.floor(n); }
@@ -169,7 +169,7 @@ function bizVatGeneral(i) {
   if (card > 0) {
     var okC = (B.개인 && B.카드업종 && n(B.직전공급가액) <= 1e9);
     var fy = P.연 || (bvDate_(P.법정신고기한) || new Date()).getFullYear();
-    var cr = fy <= 2026 ? 0.013 : 0.01, cap = fy <= 2026 ? 10000000 : 5000000;
+    var cr = fy <= 2027 ? 0.013 : 0.01, cap = fy <= 2027 ? 10000000 : 5000000;
     if (!okC) warn.push('신용카드매출전표등 발행세액공제 대상이 아닙니다(개인 + 시행령 §73①② 업종 + 직전 연도 사업장 공급가액 10억원 이하 — §46①1호 가목, 시행령 §88③; 법인 제외).');
     else {
       var raw = bvFloor_(card * cr);
@@ -277,7 +277,7 @@ function bizVatSimple(i) {
   var cardAmt = n(D.카드매출), t22 = 0;
   if (cardAmt > 0) {
     var yr = P.연 || (bvDate_(P.법정신고기한) || new Date()).getFullYear();
-    var cr = yr <= 2026 ? 0.013 : 0.01, cap = yr <= 2026 ? 10000000 : 5000000;
+    var cr = yr <= 2027 ? 0.013 : 0.01, cap = yr <= 2027 ? 10000000 : 5000000;
     t22 = Math.min(bvFloor_(cardAmt * cr), Math.max(0, cap - n(D.카드공제올해받은것)), room); room -= t22;
   }
   var t23 = Math.min(n(D.기타), room);

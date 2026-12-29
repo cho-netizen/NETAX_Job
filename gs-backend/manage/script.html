@@ -2404,7 +2404,7 @@
   //  · 한 줄 띠: 금색 = 줄여 둠(누르면 펼침) · 회색 = 없음(까닭 한 줄·끌기 막힘·누르면 사건 목록/이음챗 고객 목록)
   //  · 같은 사건: 방을 고르면 위 칸 = 그 사건 사건목록 카드(㉠) · 위 칸 사건을 바꾸면 그 고객 방 · 넥스는 화면을 따라(aichat.html nxAiScreenCaseId_)
   //    사건 없는 방 → 위 칸 회색 한 줄 + 넥스 「사람 대화」 / 방 없는 사건 → 아래 칸 회색 한 줄 / 위 칸이 사건 없는 화면(오늘·수금 등) → 방·넥스 그대로
-  //  · 폰·커버화면·왼쪽 폭 700 미만·고객에게 보여주기·이음챗 「새 창」은 나누지 않는다(㉧) · 인쇄 때는 아래 칸을 감춘다(style.html)
+  //  · 폰·커버화면·왼쪽 폭 490 미만·고객에게 보여주기·이음챗 「새 창」은 나누지 않는다(㉧) · 인쇄 때는 아래 칸을 감춘다(style.html)
   var NX_SPLIT_ = { on: false, ratio: 0.4, min: '', topNone: '', eumNone: '', inited: false, eumStarted: false, lastTop: undefined, want: null, eumConn: false, inner: 0 };
   var NX_SPLIT_BAND_ = 28, NX_SPLIT_BAR_ = 6;
   window.nxSplitOn_ = function(){ return NX_SPLIT_.on; };
@@ -2415,7 +2415,7 @@
     var tcase = typeof window.nxTopCaseId_ === 'function' ? window.nxTopCaseId_() : '';
     if (!tcase && !NX_SPLIT_.eumConn) return false;
     var w = cw.getBoundingClientRect().width;
-    return w >= (NX_SPLIT_.on ? 680 : 700); // 경계에서 깜박이지 않게 조금 띄운다
+    return w >= (NX_SPLIT_.on ? 470 : 490); // [2026-12-29] 700 → 490(R2612262033 노트북에서 넥스 창을 넓히면 이음챗이 사라짐). 경계에서 깜박이지 않게 조금 띄운다
   }
   function nxSplitTok_(){ try { return !!sessionStorage.getItem('nxManageSessionToken'); } catch (e) { return false; } }
   function nxSplitEumInit_(){ // 이음챗은 로그인 뒤에만 연다(10-14 원칙)
@@ -2738,15 +2738,16 @@
       var view = nxCoverActiveView_();
       // [세무사님 정정] 한 방향만 토글 — 위로 밀기: 요약 ↔ AI / 왼쪽으로 밀기(AI 화면): 음성 ↔ 문자.
       // 아래로 밀기: 상담 녹음 화면(consultmemo.html) — 거기서 위로 밀면 원래 화면으로. 오른쪽 밀기: 고객 카드.
-      // [2026-12-24] QR 화면은 손님 앞에 내미는 화면 — 옆으로는 다음/이전 QR만, 아래로는 아무 일 없음(녹음·다른 고객 이름이 뜨지 않게). 나가는 길은 위로 밀기 하나
-      if (view === 'coverqr' && dy > -60){ if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) nxCoverQrGo_(nxCoverQrI_ + (dx < 0 ? 1 : -1)); return; }
+      // [2026-12-24] QR 화면은 손님 앞에 내미는 화면 — 옆으로는 다음/이전 QR만(다른 고객 이름이 뜨지 않게), 위아래는 다른 화면과 같음
+      // [2026-12-29 요청 R2612262241] 아래로 밀기는 본래대로 상담 녹음 — 막는 것은 옆 밀기(고객 카드 대신 QR 넘기기)뿐
+      if (view === 'coverqr' && dy > -60 && !(dy > 60 && Math.abs(dy) > Math.abs(dx) * 1.5)){ if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) nxCoverQrGo_(nxCoverQrI_ + (dx < 0 ? 1 : -1)); return; }
       if (dy < -60 && Math.abs(dy) > Math.abs(dx) * 1.5){
         if (view === 'consult'){ goToView_(nxCoverBackView_ || nxCoverHome_()); nxCoverSync_(); return; }
         if (view !== 'ai' && !edgeBottom) return; // 요약은 넘길 목록이 남았으면 넘기기 우선
         goToView_(view === 'ai' ? nxCoverHome_() : 'ai');
         nxCoverSync_();
       } else if (dy > 60 && Math.abs(dy) > Math.abs(dx) * 1.5 && view !== 'consult'){
-        if (view !== 'ai' && !edgeTop) return; // 요약은 맨 위에서 더 끌어내릴 때만
+        if (view !== 'ai' && view !== 'coverqr' && !edgeTop) return; // 요약은 맨 위에서 더 끌어내릴 때만
         nxCoverBackView_ = view;
         goToView_('consult');
         nxCoverSync_();
@@ -2844,7 +2845,7 @@
     // ---- G1 방향 표시 — 지금 화면에서 실제로 갈 수 있는 쪽만(아래 밀기 처리와 같은 표) ----
     var MOVES_ = {
       dashboard:  { up: '↑ 밀면 넥스 말하기', down: '↓ 밀면 상담 녹음', right: '고객 →' },
-      coverqr:    { up: '↑ 밀면 넥스 말하기', left: '← 다음 QR' }, // [2026-12-24] QR 네 장
+      coverqr:    { up: '↑ 밀면 넥스 말하기', down: '↓ 밀면 상담 녹음', left: '← 다음 QR' }, // [2026-12-24] QR 네 장
       ai:         { up: '↑ 밀면 요약', down: '↓ 밀면 상담 녹음', right: '고객 →', left: '← 소리/글' },
       consult:    { up: '↑ 밀면 돌아가기', right: '고객 →' },
       clientcard: { up: '↑ 밀면 넥스 말하기', down: '↓ 밀면 상담 녹음', left: '← 돌아가기' }

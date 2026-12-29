@@ -123,28 +123,20 @@
   /* [2026.10.22] 고객에게 보여주기(🖥) — 태블릿·PC에서만 단추가 보이고, 누르면 메뉴·넥스 칸·도움말을 숨기고 가운데만 크게 */
   /* [2026.11.01] 오른쪽 아래 떠 있는 단추(넥스·펜·메모·?)가 화면 맨 아래 내용(처리개요 「저장」 등)을 가리던 것 — 화면마다 끝까지 내려도 단추 위로 올라오게 아래 여백을 둔다.
      통째로 스크롤하는 화면은 화면 자체에, 칸이 나뉜 화면은 오른쪽 아래 끝에 닿는 스크롤 칸에. */
-  #centerWork > .view{ padding-bottom:72px; }
+  #centerWork > .view{ padding-bottom:var(--nx-fab-pad, 72px); }
   /* [2026-11-14] 이 줄이 위 「#centerWork > .view」(더 센 규칙)에 져서 아홉 화면 모두 맨 아래 72px 빈칸이 남아 있었다 — 같은 세기로 앞에 #centerWork > 를 붙임(세무사님 "일곱화면도 고치고 커밋하라") */
   #centerWork > #view-ai, #centerWork > #view-workmanage, #centerWork > #view-clientmanage, #centerWork > #view-docs, #centerWork > #view-taxcalc, #centerWork > #view-reportwriter, #centerWork > #view-memo-text, #centerWork > #view-reporthub{ padding-bottom:0; }
   /*  화면 아래 빈칸을 걷은 대신, 떠 있는 단추 밑에 오는 굴리는 칸·쓰는 칸 안쪽에 72px — 끝까지 굴리거나 써도 단추 위로 올라온다.
       문서작성 미리보기·보고서 파일 목록은 위 줄의 72px가 그 화면 자체 규칙에 져서 0이었다(화면 아래 빈칸이 대신 막아 주던 것) — 두 아이디로 세게. 넥스 사건자료 목록·글 메모 쓰는 칸은 새로.
       손글씨 메모는 쓰는 판이 화면 끝까지 그려지는 그림판이라, 빈칸을 걷으면 단추가 판 위에 올라와 펜이 단추를 누를 수 있다 — 그 화면만 예전처럼 아래 72px를 둔다. */
-  #centerWork #previewPane, #centerWork #nxAiPvFiles, #centerWork #memoText{ padding-bottom:72px; }
-  #centerWork #rhFileListWrap{ padding-bottom:72px !important; } /* 보고서 파일 목록은 칸에 직접 적힌 여백(padding:0 4px)이 있어 그것을 이기려고 */
-  #view-workmanage .manage-split-detail, #clientDetailCol, #docsList, #view-taxcalc .taxcalc-body, #previewPane, #rhFileListWrap{ padding-bottom:72px; }
-  #nxPresentBtn{ position:absolute; right:68px; bottom:18px; z-index:35; width:42px; height:42px; border-radius:50%; border:none;
-    background:var(--navy); color:var(--gold); font-size:18px; cursor:pointer; box-shadow:0 2px 10px rgba(0,0,0,0.28); }
-  body.lay-phone #nxPresentBtn{ display:none; }
-  body.nx-present #sideMenu, body.nx-present #sideAI, body.nx-present #globalHelpBtn, body.nx-present #nxSuggestBtn{ display:none !important; }
+  #centerWork #previewPane, #centerWork #nxAiPvFiles, #centerWork #memoText{ padding-bottom:var(--nx-fab-pad, 72px); }
+  #centerWork #rhFileListWrap{ padding-bottom:var(--nx-fab-pad, 72px) !important; } /* 보고서 파일 목록은 칸에 직접 적힌 여백(padding:0 4px)이 있어 그것을 이기려고 */
+  #view-workmanage .manage-split-detail, #clientDetailCol, #docsList, #view-taxcalc .taxcalc-body, #previewPane, #rhFileListWrap{ padding-bottom:var(--nx-fab-pad, 72px); }
+  body.nx-present #sideMenu, body.nx-present #sideAI{ display:none !important; }
   /* [2026.11.11] 글자 크기(설정 › 화면) — 화면 전체 배율. 고객에게 보여주기(1.15)와 곱해지지 않게, 보여주기 중엔 둘 중 큰 쪽만 되도록 나눈다. 인쇄는 100%. */
   body{ zoom:var(--nx-font-zoom, 1); }
   body.nx-present #centerWork{ zoom:max(1, calc(1.15 / var(--nx-font-zoom, 1))); }
   @media print{ body{ zoom:1 !important; } }
-  body.nx-present #nxPresentBtn{ right:18px; opacity:0.55; }
-  /* [2026.11.01] 필기메모 떠 있는 단추(메뉴에서 뺌) */
-  #nxHandMemoBtn{ position:absolute; right:168px; bottom:18px; z-index:35; width:42px; height:42px; border-radius:50%; border:none;
-    background:var(--navy); color:var(--gold); font-size:18px; cursor:pointer; box-shadow:0 2px 10px rgba(0,0,0,0.28); }
-  body.nx-present #nxHandMemoBtn, body.lay-cover #nxHandMemoBtn{ display:none !important; }
   /* [2026.11.11] 기기별 화면 — 세무사님 "탭블릿모드와 스마트폰모드가 각각 어떤 특성이 있는지 … 피씨버젼과는 다른 각도에서 축소생략하거나 추가할 기능이나 ui".
      폰 = 이동 중 짧은 일(오늘·사건 확인·넥스에게 말하기·현장 도구). 아래에 엄지로 닿는 탭 줄 다섯(오늘·사건·넥스·도구·메뉴), 떠 있는 둥근 단추는 숨기고
      그 일(건의·필기·도움말)은 도구 시트로. 메뉴는 자주 쓰는 다섯 줄만 보이고 나머지는 「더 보기」. 설정은 기본 탭만(관리·정비·시험은 PC 일).
@@ -155,19 +147,6 @@
   #nxPhoneBar button .ic{ font-size:21px; line-height:1; }
   #nxPhoneBar button.on{ color:var(--gold); font-weight:700; }
   body.lay-phone:not(.lay-cover) #centerWork > .view{ bottom:56px; }
-  body.lay-phone:not(.lay-cover) #globalHelpBtn, body.lay-phone:not(.lay-cover) #nxSuggestBtn, body.lay-phone:not(.lay-cover) #nxHandMemoBtn, body.lay-phone:not(.lay-cover) #nxPresentBtn{ display:none !important; }
-  /* [2026-11-13 4차 43] 태블릿에서 오른쪽 아래 떠 있는 단추 넷(도움말·건의·보여주기·필기)이 표 끝을 덮었다 — 세무사님 "권장대로": 태블릿에선 「⋯」 한 단추로 접고, 누르면 세로로 펼친다(PC는 그대로, 폰은 원래 아래 줄 도구 시트). */
-  #nxFabMore{ display:none; }
-  body.lay-tablet:not(.lay-cover):not(.nx-present) #nxFabMore{ display:block; position:absolute; right:18px; bottom:18px; z-index:36; width:44px; height:44px; border-radius:50%; border:none; background:var(--navy); color:var(--gold); font-size:20px; font-weight:700; cursor:pointer; box-shadow:0 2px 10px rgba(0,0,0,0.28); }
-  body.lay-tablet.nx-fab-open:not(.nx-present) #nxFabMore{ background:var(--gold); color:var(--navy); }
-  body.lay-tablet:not(.nx-present):not(.nx-fab-open) #globalHelpBtn, body.lay-tablet:not(.nx-present):not(.nx-fab-open) #nxSuggestBtn, body.lay-tablet:not(.nx-present):not(.nx-fab-open) #nxHandMemoBtn, body.lay-tablet:not(.nx-present):not(.nx-fab-open) #nxPresentBtn{ display:none !important; }
-  body.lay-tablet.nx-fab-open:not(.nx-present) #globalHelpBtn{ right:18px !important; bottom:72px !important; width:44px !important; height:44px !important; }
-  body.lay-tablet.nx-fab-open:not(.nx-present) #nxSuggestBtn{ right:18px !important; bottom:124px !important; width:44px !important; height:44px !important; }
-  body.lay-tablet.nx-fab-open:not(.nx-present) #nxHandMemoBtn{ right:18px; bottom:176px; width:44px; height:44px; }
-  body.lay-tablet.nx-fab-open:not(.nx-present) #nxPresentBtn{ right:18px; bottom:228px; width:44px; height:44px; }
-  /* [2026.11.15] 메모 창 안에서는 떠 있는 ✍ 숨김(창 안 [글/손]과 같은 일) — 태블릿 「⋯」 펼침에서는 그 자리를 다음 단추가 채움 */
-  body.nx-in-memo #nxHandMemoBtn{ display:none !important; }
-  body.lay-tablet.nx-fab-open.nx-in-memo:not(.nx-present) #nxPresentBtn{ bottom:176px; }
   /* [2026-12-22] 왼쪽 위아래 — 세무사님 「좌측에 창을 상하로 나누어 상단은 사건목록을 하단에는 이음챗으로 하고 상하 영역의 크기를 조절할 수 있도록」 /
      「좌측 상단창에 사건관련창이 자리하면 되지 않나? 사건목록이든 사건작업이든 수금이든 뭐든 간에」 / 「최소크기와 없을때의 크기가 같아야 하지 않나?」 → 「계획서에 반영하고 만들고 커푸배하라」
      (총괄관리자/_기록/화면_왼쪽위아래_이음챗_계획서_20261222.html 넷째 판). 위 칸 = 지금처럼 메뉴로 고른 화면 · 아래 칸 = 이음챗(늘). 크기는 한 줄(28px)~남은 높이 전부, 끌어서.
@@ -678,7 +657,8 @@
   /* [2026.11.01] 세무사님 "습관적으로 붙인 아이콘은 없는지" — 평소엔 글만, 한 줄에 다 안 들어갈 때만(tb-tx-off) 글 대신 아이콘 */
   .btn-ic{ flex-shrink:0; display:none; }
   .tb-row.tb-tx-off .btn-ic, .scan-row.tb-tx-off .btn-ic{ display:inline; }
-  .tb-row.tb-tx-off .btn-tx, .scan-row.tb-tx-off .btn-tx{ display:none; }
+  /* [2026.12.29 S-0248] 아이콘이 있는 단추만 글을 숨긴다 — 아이콘 없는 단추(쇼츠·글감 만들기)가 빈 네모가 되던 것 */
+  .tb-row.tb-tx-off .btn-ic + .btn-tx, .scan-row.tb-tx-off .btn-ic + .btn-tx{ display:none; }
   /* [2026.11.01] 휴대폰 폭: 사건 고르기 칸(고정 220)·탭 이동 칸이 줄 밖으로 넘치던 것 — 좁은 화면에선 사건 줄만 두 줄로 꺾고 사건 칸은 남은 폭만큼 */
   @media (max-width:600px){ .tb-row:has(select[id$="CaseSelect"]){ flex-wrap:wrap; row-gap:6px; } .tb-row select[id$="CaseSelect"]{ width:auto !important; min-width:0; flex:1 1 140px; max-width:100%; } }
 

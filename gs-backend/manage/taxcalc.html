@@ -3920,7 +3920,7 @@ function openRealPriceModal_(lawdCd, onPick){
     (window.nxLookup_ || callGas)('lookupRealPrice', { lawdCd: lawdCd, dealYm: dealYm }).then(function(data){
       if (data.error){ listBox.innerHTML = '<div class="taxcalc-evidence-empty">' + data.error.replace(/</g,'&lt;') + '</div>'; return; }
       const items = data.items || [];
-      if (!items.length){ listBox.innerHTML = '<div class="taxcalc-evidence-empty">해당 월 거래 내역이 없습니다.</div>'; return; }
+      if (!items.length){ listBox.innerHTML = '<div class="taxcalc-evidence-empty">' + String(data.note || '해당 월 거래 내역이 없습니다.').replace(/</g,'&lt;') + '</div>'; return; }
       listBox.innerHTML = items.map(function(it, idx){
         return '<div class="taxcalc-evidence-item"><span class="name">' + (it.aptNm || '').replace(/</g,'&lt;') + ' ' + (it.dong || '') + ' ' + (it.jibun || '') +
           ' · ' + it.area + '㎡ · ' + it.floor + '층 · ' + it.dealDate + ' · ' + won(it.dealAmount) + '</span>' +
@@ -8383,7 +8383,7 @@ function renderGiftInheritanceSharedPane_(){
     // [2026.10.22] 가업·영농상속공제 사후관리 추징 재계산(상증법 §18의2⑤·⑧2호·§18의3④·⑥2호, 서식 별지 제9호서식 부표6) — 세무사님 "권장안대로"
     '<div class="taxcalc-subpane" data-subpane="sd" style="' + (giftInheritanceSharedActiveSubtab_ === 'sd' ? '' : 'display:none;') + '">' +
     '<div class="taxcalc-asset" style="margin-top:20px;">' +
-      '<div class="taxcalc-asset-head"><b>가업·영농상속공제를 받은 뒤 5년 안에 사후관리를 어겼을 때 추징 상속세를 다시 계산합니다 — 먼저 상속세 탭에서 당초 상속세를 한 번 계산하세요(그 입력을 그대로 다시 씁니다)</b></div>' +
+      '<div class="taxcalc-asset-head"><b>가업·영농상속공제를 받은 뒤 5년(가업상속은 2027.7.1. 이후 상속이면 10년 이상) 안에 사후관리를 어겼을 때 추징 상속세를 다시 계산합니다 — 먼저 상속세 탭에서 당초 상속세를 한 번 계산하세요(그 입력을 그대로 다시 씁니다)</b></div>' +
       '<div class="taxcalc-grid">' +
         '<div class="taxcalc-field"><label>사후관리 위반 유형(서식 ⑲)</label><select id="sdCode">' +
           '<option value="01">01 가업용 자산 40% 이상 처분(§18의2⑤1호)</option>' +
@@ -8503,6 +8503,8 @@ function renderGiftInheritanceSharedPane_(){
         '</select></div>' +
         '<div class="taxcalc-field"><label>처분비율</label><input type="number" step="0.01" id="bcDisposalRatio" placeholder="0~1"><span class="taxcalc-field-help">가업용자산처분만</span></div>' +
         '<div class="taxcalc-field"><label>상속개시일·증여일부터 경과연수</label><input type="number" id="bcYearsSinceBase" placeholder="년"><span class="taxcalc-field-help">지분감소만</span></div>' +
+        '<div class="taxcalc-field"><label>상속개시일·증여일</label><input type="date" id="bcBaseDate"><span class="taxcalc-field-help">2027.7.1. 이후면 사후관리 10년</span></div>' +
+        '<div class="taxcalc-field"><label>피상속인 경영 연수(상속)</label><input type="number" id="bcOwnerYears" placeholder="년" maxlength="2"><span class="taxcalc-field-help">2027.7.1. 이후 상속 — 20~30년 미만이면 기간이 늘어남</span></div>' +
         '<div class="taxcalc-field"><label>기준일 현재 지분율</label><input type="number" step="0.01" id="bcEquityRatioAtBase" placeholder="0~1"><span class="taxcalc-field-help">상속개시일·증여일 현재, 지분감소·5년후만</span></div>' +
         '<div class="taxcalc-field"><label>감소 후 현재 지분율</label><input type="number" step="0.01" id="bcCurrentEquityRatio" placeholder="0~1"><span class="taxcalc-field-help">지분감소·5년후만</span></div>' +
         '<div class="taxcalc-field"><label>지분감소비율 직접입력(선택)</label><input type="number" step="0.01" id="bcEquityDecreaseRatio" placeholder="0~1"><span class="taxcalc-field-help">위 2개 필드 대신 이미 계산된 B÷C값을 직접 입력할 때만, 지분감소·5년후만</span></div>' +
@@ -10731,7 +10733,7 @@ function renderInheritancePane(){
       '<div class="taxcalc-asset-head" style="margin-top:14px;"><b>가업상속공제(§18의2) — 아래 상세내역을 채우면 자동계산됩니다. 모르면 최종 공제액만 직접 입력하세요.</b></div>' +
       '<div class="taxcalc-grid">' +
         '<div class="taxcalc-field"><label>최종 공제액(직접 입력, 상세내역 없을 때만)</label><input type="number" id="ihBusinessDeduction" placeholder="원"></div>' +
-        '<div class="taxcalc-field"><label>가업영위기간</label><input type="number" id="ihBusinessYears" placeholder="년" maxlength="2"><span class="taxcalc-field-help">10년 미만이면 공제 불가</span></div>' +
+        '<div class="taxcalc-field"><label>가업영위기간</label><input type="number" id="ihBusinessYears" placeholder="년" maxlength="2"><span class="taxcalc-field-help">10년 미만이면 공제 불가(2027.7.1. 이후 상속은 20년 미만)</span></div>' +
         '<div class="taxcalc-field"><label>사업용자산 순액 합계</label><input type="number" id="ihBusinessIndividualNet" placeholder="원"><span class="taxcalc-field-help">자동, 위 상속재산명세의 "사업용자산" 체크분 합계 — 담보채무가 있으면 직접 차감해 수정, 개인사업</span></div>' +
         '<div class="taxcalc-field"><label>상속개시일 현재 주식등 가액</label><input type="number" id="ihBusinessStockValue" placeholder="원"><span class="taxcalc-field-help">가업법인 주식가액, 법인</span></div>' +
         '<div class="taxcalc-field"><label>총자산가액</label><input type="number" id="ihBusinessTotalAsset" placeholder="원"><span class="taxcalc-field-help">법인</span></div>' +
@@ -11909,7 +11911,7 @@ function renderGiftPane(){
         '<div class="taxcalc-field"><label>같은 날 함께 승계한 다른 수증자들이 받은 가업 주식 가액</label><input type="number" id="srCoSuccessorSameDay" placeholder="원"><span class="taxcalc-field-help">가업승계만 — 넣으면 1인이 모두 받은 것으로 세액을 내 이 사람 몫만큼 나눔(2020.1.1. 이후 증여)</span></div>' +
         '<div class="taxcalc-field checkbox"><input type="checkbox" id="srJobsCreated10Plus"><label for="srJobsCreated10Plus">(창업자금) 창업으로 10명 이상 신규고용 — 한도 100억(아니면 50억)</label></div>' +
         '<div class="taxcalc-field"><label>(창업자금) 사용명세 미제출·불분명 금액</label><input type="number" id="srUnclearUsage" placeholder="원"><span class="taxcalc-field-help">§30의5⑤, 0.3% 가산세 — 없으면 0</span></div>' +
-        '<div class="taxcalc-field"><label>(가업승계) 증여자(부모)의 가업영위기간</label><input type="number" id="srBusinessYears" placeholder="년" maxlength="2"><span class="taxcalc-field-help">20미만 300억/20~30 400억/30이상 600억</span></div>' +
+        '<div class="taxcalc-field"><label>(가업승계) 증여자(부모)의 가업영위기간</label><input type="number" id="srBusinessYears" placeholder="년" maxlength="2"><span class="taxcalc-field-help">20미만 300억/20~30 400억/30이상 600억 · 2027.7.1. 이후 증여는 20년부터 연수×20억, 50이상 1,000억</span></div>' +
         '<div class="taxcalc-field checkbox"><input type="checkbox" id="srReSuccession"><label for="srReSuccession">(가업승계) §30의6①단서 — 승계 당시 최대주주등(당초 증여자·수증자 제외)으로부터 재증여</label></div>' +
         // [2026.10.22 검토대상 증여-8] 2011~2019 증여는 당초 증여자에게서 다시 받아도 특례 제외(그때 판 단서)
         '<div class="taxcalc-field checkbox"><input type="checkbox" id="srReFromOriginalDonor"><label for="srReFromOriginalDonor">(가업승계) 승계 뒤 당초 증여자에게서 다시 받은 주식 — 2011~2019년 증여는 특례 제외(그때 §30의6① 단서)</label></div>' +
@@ -12413,10 +12415,11 @@ function renderGiftPane(){
     
       '</div>' +
       '<div id="giftUtilityToolType-dt" style="display:none;">' +
-      '<div class="taxcalc-asset-head"><b>장애인이 증여받은 재산의 과세가액 불산입(§52의2) — 장애인 본인 수익 자익신탁 또는 타인이 장애인 수익으로 설정한 타익신탁, 생애 5억원 한도</b></div>' +
+      '<div class="taxcalc-asset-head"><b>장애인이 증여받은 재산의 과세가액 불산입(§52의2) — 장애인 본인 수익 자익신탁 또는 타인이 장애인 수익으로 설정한 타익신탁, 생애 한도 5억원(2027.1.1. 이후 증여·설정분 10억원)</b></div>' +
       '<div class="taxcalc-grid">' +
         '<div class="taxcalc-field checkbox"><input type="checkbox" id="dtMeetsRequirements"><label for="dtMeetsRequirements">신탁업자 신탁·장애인 전부수익자 등 §52의2①·②요건 충족</label></div>' +
         '<div class="taxcalc-field"><label>증여받은 재산가액(자익) 또는 신탁원본가액(타익)</label><input type="number" id="dtAmount" placeholder="원"></div>' +
+        '<div class="taxcalc-field"><label>증여일(타익신탁은 설정일)</label><input type="date" id="dtGiftDate"><span class="taxcalc-field-help">비우면 종전 한도 5억원으로 셈</span></div>' +
         '<div class="taxcalc-field"><label>기존 누적 활용액(생애)</label><input type="number" id="dtPriorCumulative" placeholder="원"><span class="taxcalc-field-help">없으면 0</span></div>' +
         '<div class="taxcalc-field"><label>사후관리 위반 사유</label><select id="dtTriggerEvent">' +
           '<option value="none">없음</option>' +
@@ -16589,6 +16592,7 @@ function handleTaxCalcClick_(e){
     const input = {
       meetsRequirements: document.getElementById('dtMeetsRequirements').checked,
       amount: numVal(document.getElementById('dtAmount').value) || 0,
+      giftDate: document.getElementById('dtGiftDate').value || '',
       priorCumulativeAmount: numVal(document.getElementById('dtPriorCumulative').value) || 0,
       triggerEvent: document.getElementById('dtTriggerEvent').value,
       isExemptedReason: document.getElementById('dtExempted').checked
@@ -16736,6 +16740,8 @@ function handleTaxCalcClick_(e){
       triggerEvent: document.getElementById('bcTriggerEvent').value,
       disposalRatio: numVal(document.getElementById('bcDisposalRatio').value) || 0,
       yearsSinceBase: numVal(document.getElementById('bcYearsSinceBase').value) || 0,
+      baseDate: (document.getElementById('bcBaseDate') || {}).value || '',
+      businessOwnershipYears: numVal((document.getElementById('bcOwnerYears') || {}).value) || 0,
       equityDecreaseRatio: numVal(document.getElementById('bcEquityDecreaseRatio').value) || 0,
       equityRatioAtBase: numVal(document.getElementById('bcEquityRatioAtBase').value) || 0,
       currentEquityRatio: numVal(document.getElementById('bcCurrentEquityRatio').value) || 0

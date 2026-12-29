@@ -121,17 +121,27 @@ function judgeCohabit_(p) {
 //       대표재직: {절반이상, 십년승계, 최근10년중5년}(예/아니오), 상속인생년월일, 상속인종사년수, 피상속인65세전사망(예/아니오), 임원취임(신고기한까지, 예/아니오/앞으로), 업종해당(시행령 별표, 예/아니오), 가업상속재산가액,
 //       특례증여: {증여일, 가업자산상당액(증여 때 조특법 §30의6 특례를 받은 몫), 전부증여(피상속인이 가진 주식 전부를 줬나), 증여전지분율(%), 매출평균3년(증여일 속한 해 직전 3년, 중견일 때), 처분·지분감소(예/아니오), 종사또는대표(예/아니오)} }
 //  [2026.11.02 복잡사건 35 「계씨 가업승계 증여 뒤 사망」] 특례 증여 주식도 상속개시일 현재 요건을 갖추면 가업상속으로 봄(조특령 §27의6⑨)
+// [2026.12.29] 가업상속공제·가업승계 새 규정(2027.7.1. 이후 상속개시·증여분 — 상증법 법률 제22150호 부칙 §2②·§17, 조특법 제22152호 부칙 §49·§50)
+//  경영 연수(1년 미만 버림)로 한도와 사후관리 기간을 정한다. 엔진 taxcalc-engine.html의 bizSuccLimit27_·bizSuccWatch27_와 같은 식.
+function jmBizNew_(일) { return !!일 && 일 >= '2027-07-01'; }
+function jmBizLimit27_(y) { y = Math.floor(Number(y) || 0); return y < 20 ? 0 : y < 50 ? y * 2000000000 : 100000000000; }
+function jmBizWatch27_(y) { y = Math.floor(Number(y) || 0); return 10 + (y >= 20 && y < 30 ? 30 - y : 0); }
+function jmFullY_(시작, 끝) { let y = Number(끝.slice(0, 4)) - Number(시작.slice(0, 4)); if (famAddY_(시작, y) > 끝) y--; return y; }
+
 function judgeFamilyBiz_(p) {
   p = p || {};
   const 개시 = jmYmd_(p.상속개시일), reqs = [], notes = [], 할일 = [];
+  const n27 = jmBizNew_(개시);
   const size = String(p.기업규모 || '');
   const sg = p.특례증여 && (p.특례증여.증여일 || p.특례증여.가업자산상당액) ? p.특례증여 : null, sgAll = sg && jmYn_(sg.전부증여) === true;
   // 조특령 §27의6⑨1호 괄호: 매출액 평균은 증여일 속한 사업연도 직전 3년 기준 · 주식 전부를 증여했으면 지분 요건(§15③1호가목)은 받은 주식을 상속개시일까지 피상속인이 가진 것으로 봄 · §15③1호나목(대표 재직)은 적용 안 함
   if (sg && sg.매출평균3년 != null && sg.매출평균3년 !== '') p = Object.assign({}, p, { 매출평균3년: sg.매출평균3년 });
   reqs.push(jmReq_('중소기업 또는 중견기업(중견은 직전 3년 매출 평균 5천억원 미만)', !size ? null : /그밖|대기업/.test(size) ? false : /중견/.test(size) ? (p.매출평균3년 == null || p.매출평균3년 === '' ? null : famNum_(p.매출평균3년) < 500000000000) : true, size || '기업 규모를 모름', '상증법 §18의2①·시행령 §15①②'));
-  reqs.push(jmReq_('주된 업종이 시행령 별표 업종', jmYn_(p.업종해당), '', '시행령 §15①1호·②1호'));
+  reqs.push(jmReq_('주된 업종이 ' + (n27 ? '상증법' : '시행령') + ' 별표 업종', jmYn_(p.업종해당), '', n27 ? '상증법 §18의2①1호(2027.7.1. 시행 — 별표가 법으로 옮겨짐)' : '시행령 §15①1호·②1호'));
   const 경영 = jmYmd_(p.경영시작일), yrs = 경영 && 개시 ? jmDays_(경영, 개시) / 365.25 : null;
-  reqs.push(jmReq_('피상속인이 10년 이상 계속 경영', yrs == null ? null : yrs >= 10, yrs == null ? '경영 시작일을 모름(사업자등록·법인등기)' : '경영 ' + yrs.toFixed(1) + '년', '상증법 §18의2①'));
+  const y27 = n27 && yrs != null ? jmFullY_(경영, 개시) : null;
+  if (n27) reqs.push(jmReq_('전문 기술·노하우를 가업상속공제심사위원회가 인정', jmYn_(p.심사위원회인정), '', '상증법 §18의2①1호라목(2027.7.1. 시행)'));
+  reqs.push(jmReq_('피상속인이 ' + (n27 ? 20 : 10) + '년 이상 계속 경영', yrs == null ? null : n27 ? y27 >= 20 : yrs >= 10, yrs == null ? '경영 시작일을 모름(사업자등록·법인등기)' : '경영 ' + yrs.toFixed(1) + '년', '상증법 §18의2①'));
   const shareIn_ = sgAll && sg.증여전지분율 != null && sg.증여전지분율 !== '' ? sg.증여전지분율 : p.지분율;
   const share = shareIn_ == null || shareIn_ === '' ? null : Number(String(shareIn_).replace(/[^\d.]/g, ''));
   const listed = jmYn_(p.상장) === true;
@@ -145,7 +155,7 @@ function judgeFamilyBiz_(p) {
   reqs.push(jmReq_('상속인 상속개시 전 2년 이상 가업 종사', jmYn_(p.피상속인65세전사망) === true ? true : p.상속인종사년수 == null || p.상속인종사년수 === '' ? null : Number(p.상속인종사년수) >= 2, jmYn_(p.피상속인65세전사망) === true ? '피상속인이 65세 전 사망 — 이 요건 없음' : '', '시행령 §15③2호나목'));
   const exec = String(p.임원취임 == null ? '' : p.임원취임);
   reqs.push(jmReq_('신고기한까지 임원 취임(그 뒤 2년 안 대표이사 취임)', /앞으로|예정/.test(exec) ? null : jmYn_(exec), /앞으로|예정/.test(exec) ? '아직 — 할 일로 남김' : '', '시행령 §15③2호다·라목'));
-  const lim = yrs == null ? null : yrs >= 30 ? 60000000000 : yrs >= 20 ? 40000000000 : yrs >= 10 ? 30000000000 : 0;
+  const lim = yrs == null ? null : n27 ? jmBizLimit27_(y27) : yrs >= 30 ? 60000000000 : yrs >= 20 ? 40000000000 : yrs >= 10 ? 30000000000 : 0;
   const sgVal = sg ? famNum_(sg.가업자산상당액) : 0;
   const val = famNum_(p.가업상속재산가액) + sgVal, ded = lim != null && val ? Math.min(val, lim) : null;
   if (sg) {
@@ -153,18 +163,21 @@ function judgeFamilyBiz_(p) {
     notes.push('상속인 요건(시행령 §15③2호 — 18세·2년 종사·임원 취임) 중 무엇을 그대로 보는지 (원문 확인 2026-11-04: 조특령 §27의6⑨1호 단서·3호) — 그대로 대조함');
     notes.push('특례 증여세는 §28② 비율 한도 없이 상속세 산출세액에서 빼고 남으면 돌려받지 않음(조특법 §30의5⑩) — 계산기 specialGiftTaxCredit · 사전증여(priorGiftHeirs)에 넣지 말 것(§24 3호 공제한도도 줄이지 않음, §30의5⑨)');
     const sgBad_ = jmYn_(sg['처분·지분감소']) === true || jmYn_(sg.처분지분감소) === true || jmYn_(sg.종사또는대표) === false;
-    if (sgBad_) notes.push('받은 주식을 처분했거나 지분이 줄었거나 가업에서 손을 뗐음 → 특례 증여 주식은 가업상속공제 대상이 아님(조특령 §27의6⑨3호) · 증여일부터 5년 안이면 그 증여 자체도 일반 세율로 다시 매기고 이자상당액(조특법 §30의6③) · 피상속인이 남은 주식을 가졌으면 「특례증여」 칸을 비우고 남은 주식만으로 다시 판정할 것');
+    if (sgBad_) notes.push('받은 주식을 처분했거나 지분이 줄었거나 가업에서 손을 뗐음 → 특례 증여 주식은 가업상속공제 대상이 아님(조특령 §27의6⑨3호) · 증여일부터 ' + (jmBizNew_(jmYmd_(sg.증여일)) ? 10 : 5) + '년 안이면 그 증여 자체도 일반 세율로 다시 매기고 이자상당액(조특법 §30의6③) · 피상속인이 남은 주식을 가졌으면 「특례증여」 칸을 비우고 남은 주식만으로 다시 판정할 것');
     if (famNum_(p.가업상속재산가액) === 0 && !sgAll) notes.push('피상속인이 남은 주식을 가졌으면 그 가액(상속개시일 현재, 시행령 §15⑤)도 가업상속재산가액에 넣을 것');
   }
-  if (lim) notes.push('공제 한도 ' + famWon_(lim) + '(경영 ' + (yrs >= 30 ? '30년 이상' : yrs >= 20 ? '20~30년' : '10~20년') + ', 상증법 §18의2①1~3호)' + (ded != null ? ' → 공제 ' + famWon_(ded) : ''));
+  if (lim) notes.push('공제 한도 ' + famWon_(lim) + (n27 ? '(경영 ' + y27 + '년 — ' + (y27 >= 50 ? '50년 이상' : '연수 × 20억원') + ', 상증법 §18의2①2호)' : '(경영 ' + (yrs >= 30 ? '30년 이상' : yrs >= 20 ? '20~30년' : '10~20년') + ', 상증법 §18의2①1~3호)') + (ded != null ? ' → 공제 ' + famWon_(ded) : ''));
   if (/중견/.test(size)) notes.push('중견기업이면 가업상속재산 외 상속재산이 그 상속인 상속세의 일정 배수를 넘으면 공제 안 됨(§18의2②·시행령 §15⑦) — 계산기 결과를 함께 볼 것');
   notes.push('법인 가업은 주식가액 × (총자산 − 사업무관자산) ÷ 총자산(시행령 §15⑤2호) — 사업무관자산(임대 부동산·과다보유현금 등)을 빼야 함');
+  if (n27) notes.push('2027.7.1. 이후 상속개시분이라 개정된 §18의2(법률 제22150호)로 봄. 주된 업종이 둘 이상이면 매출액 비율 등으로 나눠 별표 업종 몫만 공제(대통령령) · 심사위원회 절차·공시 대상 규모·지분과 대표 재직 요건의 개정 시행령은 공포 전 [확인 필요] — 시행령 요건은 지금 조문으로 대조함');
+  if (n27) 할일.push({ 무엇: '사후관리 기간 동안 해마다 과세연도 종료일부터 3개월 안 공시(대통령령으로 정하는 규모일 때 — 상증법 §18의2⑭~⑯, 어기면 §87 과태료 5천만원 이하)', 때: '해마다' });
   if (개시) {
-    const end = famAddY_(개시, 5);
-    할일.push({ 무엇: '사후관리 5년(' + 개시 + '~' + end + '): 가업용 자산 40% 이상 처분 금지 · 상속인 가업 종사 · 지분 유지 · 정규직 수·총급여 유지(상증법 §18의2⑤1~4호)', 때: end });
+    const 관리년 = n27 ? jmBizWatch27_(y27) : 5, end = famAddY_(개시, 관리년);
+    if (n27 && y27 == null) notes.push('경영 시작일을 몰라 사후관리를 10년으로만 적음 — 경영 20년 이상 30년 미만이면 (30년 − 경영 연수)를 더함(§18의2⑤)');
+    할일.push({ 무엇: '사후관리 ' + 관리년 + '년(' + 개시 + '~' + end + '): 가업용 자산 40% 이상 처분 금지 · 상속인 가업 종사 · 지분 유지 · 정규직 수·총급여 유지(상증법 §18의2⑤1~4호)', 때: end });
     할일.push({ 무엇: '상속세 신고기한부터 2년 안 대표이사 취임(시행령 §15③2호라목)', 때: (function () { const y = Number(개시.slice(0, 4)), m = Number(개시.slice(5, 7)) + 6, yy = y + Math.floor((m - 1) / 12), mm = ((m - 1) % 12) + 1, last = new Date(Date.UTC(yy, mm, 0)).toISOString().slice(0, 10); return famAddY_(last, 2) + '(신고기한 ' + last + ' — 상속개시일 속한 달 말일부터 6개월, 상증법 §67①)'; })() });
   }
-  return jmWrap_('가업상속공제', reqs, { 경영연수: yrs == null ? null : Math.round(yrs * 10) / 10, 공제한도: lim, 공제추정: ded, 알림: notes, 할일: 할일, 엔진칸: ded ? { businessInheritanceDeduction: ded, businessOwnershipYearsOfParent: Math.floor(yrs) } : (yrs != null ? { businessOwnershipYearsOfParent: Math.floor(yrs) } : {}), 엔진칸뜻: '상속 계산에 businessInheritanceDeduction(충족일 때만) — 엔진이 세부 칸(자산 비율 등)을 받으면 그쪽이 셈' });
+  return jmWrap_('가업상속공제', reqs, { 경영연수: yrs == null ? null : Math.round(yrs * 10) / 10, 공제한도: lim, 공제추정: ded, 알림: notes, 할일: 할일, 엔진칸: ded ? { businessInheritanceDeduction: ded, businessOwnershipYearsOfParent: y27 != null ? y27 : Math.floor(yrs) } : (yrs != null ? { businessOwnershipYearsOfParent: y27 != null ? y27 : Math.floor(yrs) } : {}), 엔진칸뜻: '상속 계산에 businessInheritanceDeduction(충족일 때만) — 엔진이 세부 칸(자산 비율 등)을 받으면 그쪽이 셈' });
 }
 // [2026.11.02 복잡사건 「정씨 법인전환」] 법인전환 이월과세(조특법 §32) 요건 판정 — 엔진엔 사후관리 추징 셈(calculateBusinessTransferCarryoverJS)만 있고 요건 대조가 없었음
 //  근거 원문(2026.11.02 업무관리자\법령\_본문 2026-09-18 판에서 읽음): 조특법 §2①6호(이월과세 뜻) · §32①~⑤ · 시행령 §28①2호·②(순자산가액·사업용고정자산) · §29②~⑧
@@ -4190,7 +4203,7 @@ function judgeRefund_(p) {
 //  유예 금액(납부세액 × 가업상속재산 ÷ 총상속재산), 사후관리 사유마다 징수할 세액(처분 비율·종사·지분 감소 5년 안 전부/뒤 비율·고용 70%·상속인 사망)과
 //  이자상당액(신고기한 다음 날~사유일, 그때 이자율 ÷ 365로 나눠 셈, 다시 유예받은 것은 50%), 신고·납부기한(사유 달 말일부터 6개월), 다시 유예(⑥)를 가름.
 //  엔진에는 이자 계산(method split)만 있고, 유예 금액·사유별 징수세액·공제와 견주기를 셈하는 도구가 없었다. 이율 표는 환급가산금 판정(JM_REFUND_RATE_)과 같은 것을 씀.
-//  p: { 상속개시일, 비거주(예), 중소기업(예), 가업상속공제(예 — 받았으면 유예 못 함), 영농상속공제(예), 담보(예), 상속세납부세액, 가업상속재산가액, 총상속재산가액, 다시유예(예 — ⑥에 따라 받은 유예),
+//  p: { 상속개시일, 경영연수(2027.7.1. 이후 상속), 비거주(예), 중소기업(예), 가업상속공제(예 — 받았으면 유예 못 함), 영농상속공제(예), 담보(예), 상속세납부세액, 가업상속재산가액, 총상속재산가액, 다시유예(예 — ⑥에 따라 받은 유예),
 //       사유:[{ 일, 종류(처분|종사|휴폐업|지분|고용|사망|담보|징수불능), 처분비율(%), 감소지분율, 개시지분율, 정당한사유(예), 다음상속인공제(예 — 사망 때 다음 상속인이 가업상속공제·유예), 수증특례(예 — 지분 감소가 조특법 §30의6·§30의7 증여) }],
 //       고용:{ 정규직평균비율(%), 총급여평균비율(%) }(5년 평균 ÷ 직전 2년 평균), 기준일 }
 function judgeDefer_(p) {
@@ -4229,6 +4242,9 @@ function judgeDefer_(p) {
   };
   let 남 = 유예; const 징수줄 = [];
   const 오년 = 개시 ? famAddD_(jmAddM_(개시, 60), -1) : '';
+  // [2026.12.29] 2027.7.1. 이후 상속개시분은 지분 감소(3호)만 10년(+30년에서 뺀 경영 연수). 2호 종사·4호 정규직은 개정문에 없어 5년 그대로(법률 제22150호)
+  const n27 = jmBizNew_(개시), 지분년 = n27 ? jmBizWatch27_(p.경영연수) : 5, 지분끝 = n27 ? famAddD_(jmAddM_(개시, 지분년 * 12), -1) : 오년;
+  if (n27) notes.push('2027.7.1. 이후 상속개시분 — 가업은 피상속인이 20년 이상 경영한 것이라야 하고(상증법 §18의2①1호), 지분이 줄면 전부 징수하는 기간이 ' + 지분년 + '년(§72의2③3호)' + (Number(p.경영연수) > 0 ? (Number(p.경영연수) < 20 ? ' · 넣은 경영연수가 20년 미만이라 가업에 해당하지 않음' : '') : ' · 경영연수를 넣지 않아 더할 햇수(경영 20년 이상 30년 미만이면 30년에서 뺀 기간)는 빠짐') + '. 개정 시행령 공포 전 [확인 필요]');
   [].concat(p.사유 || []).map(function (x) { return Object.assign({}, x, { 일: jmYmd_(x.일) }); }).sort(function (a, b) { return (a.일 || '') < (b.일 || '') ? -1 : 1; }).forEach(function (x) {
     const 종 = String(x.종류 || ''), 일 = x.일, 정당 = jmYn_(x.정당한사유) === true;
     let 액 = 0, 왜 = '', 근거 = '', 다시 = false;
@@ -4245,11 +4261,11 @@ function judgeDefer_(p) {
       근거 = '§72의2③2호·시행령 §69의3④1호';
     } else if (/지분/.test(종)) {
       if (jmYn_(x.수증특례) === true) 다시 = true;
-      if (오년 && 일 <= 오년) { 액 = 남; 왜 = '상속개시일부터 5년 안 지분 감소 — 전부'; 근거 = '§72의2③3호가목'; }
+      if (지분끝 && 일 <= 지분끝) { 액 = 남; 왜 = '상속개시일부터 ' + 지분년 + '년 안 지분 감소 — 전부'; 근거 = '§72의2③3호가목'; }
       else {
         const b = n(x.감소지분율), c = n(x.개시지분율);
-        if (b && c) { 액 = Math.min(남, Math.floor(유예 * b / c)); 왜 = '5년 뒤 지분 감소 — 유예세액 × 감소 지분율 ' + b + ' ÷ 개시 지분율 ' + c; }
-        else 왜 = '5년 뒤 지분 감소 — 감소 지분율·개시 지분율이 있어야 셈(잠정 0)';
+        if (b && c) { 액 = Math.min(남, Math.floor(유예 * b / c)); 왜 = 지분년 + '년 뒤 지분 감소 — 유예세액 × 감소 지분율 ' + b + ' ÷ 개시 지분율 ' + c; }
+        else 왜 = 지분년 + '년 뒤 지분 감소 — 감소 지분율·개시 지분율이 있어야 셈(잠정 0)';
         근거 = '§72의2③3호나목·시행령 §69의3⑥';
       }
     } else if (/고용/.test(종)) {
@@ -4273,7 +4289,7 @@ function judgeDefer_(p) {
   const 낸 = 징수줄.reduce(function (s, x) { return s + (x.합계 || 0); }, 0);
   경우.push({ 이름: '① 납부유예 — 지금 안 내는 상속세', 유예세액: 유예, 신고때낼세액: 납부 - 유예 });
   if (징수줄.length) 경우.push({ 이름: '② 사유가 생겨 낼 돈(세액 + 이자)', 합계: 낸, 남은유예세액: 남 });
-  notes.push('가업상속공제(§18의2)와 견줄 것: 공제는 상속세 과세가액에서 빼고(최대 600억), 사후관리는 5년 — 유예는 세액을 미룰 뿐 사라지지 않고 지분 감소·처분·사망 때까지 계속 따라감(종사는 5년 한정, 휴폐업은 언제든). 공제 쪽은 판정 묶음 「가업상속」과 상속세 엔진칸(가업상속공제 칸)으로 셈');
+  notes.push('가업상속공제(§18의2)와 견줄 것: 공제는 상속세 과세가액에서 빼고(최대 ' + (n27 ? '1,000억' : '600억') + '), 사후관리는 ' + 지분년 + '년 — 유예는 세액을 미룰 뿐 사라지지 않고 지분 감소·처분·사망 때까지 계속 따라감(종사는 5년 한정, 휴폐업은 언제든). 공제 쪽은 판정 묶음 「가업상속」과 상속세 엔진칸(가업상속공제 칸)으로 셈');
   notes.push('이자율은 사유가 생긴 때의 국세환급가산금 이자율 ÷ 365, 기간 중 바뀌면 바뀌기 전 기간은 그때 이율(시행령 §69의3⑦3호) — 엔진 이자 계산(method split)과 같은 셈');
   if (반 < 1) notes.push('다시 받은 유예(§72의2⑥)라 이자율 × 50%(시행령 §69의3⑦)');
   notes.push('세무서는 해마다 사유가 생겼는지 확인(시행령 §69의3⑩) — 해마다 지분·종사·고용 자료를 챙길 것');
@@ -7453,7 +7469,7 @@ function judgeDebtSettle_(p) {
   return w;
 }
 
-// [2026.11.05 모의사건 179] 장애인이 증여받은 재산의 과세가액 불산입(상증법 §52의2) — 자익·타익 신탁 요건, 5억 생애 한도, 신고기한까지 신청, 사후관리 네 사유와 예외(1개월 재가입·부득이·의료비 등 인출)를 갈라 계산기(calculate_disabled_person_trust_exclusion)까지 잇는다
+// [2026.11.05 모의사건 179] 장애인이 증여받은 재산의 과세가액 불산입(상증법 §52의2) — 자익·타익 신탁 요건, 생애 한도(5억, 2027.1.1. 이후 증여·설정분 10억), 신고기한까지 신청, 사후관리 네 사유와 예외(1개월 재가입·부득이·의료비 등 인출)를 갈라 계산기(calculate_disabled_person_trust_exclusion)까지 잇는다
 //  근거 원문(2026.11.05 업무관리자\법령 읽기용 판 — 상증법 20260102·시행령 20261001·소득세법 시행령 20261001 시행판):
 //   §52의2①(자익신탁 — 장애인(소득령 §107①)이 금전·유가증권·부동산(시행령 §45의2③)을 증여받아 본인 수익자로 신탁: 1호 신탁업자 · 2호 이익 전부 수익자 · 3호 사망 때까지(끝나면 연장))
 //   ②(타익신탁 — 타인이 장애인 수익자로 신탁: 1호 신탁업자 · 2호 이익 전부 수익자(사망 뒤 잔여재산 제외) · 3호 계약에 가. 해지·만료 시 잔여재산 장애인 귀속 나. 수익자 변경 금지 다. 위탁자 사망 시 지위 이전) ③(자익 증여재산가액 + 타익 원본가액 생애 합산 5억 한도)
@@ -7487,17 +7503,18 @@ function judgeDisabledTrust_(p) {
   const 신청기한 = 증여 ? eom3_(증여) : '', 신청 = jmYmd_(p.신청일);
   reqs.push(jmReq_('신고기한까지 불산입 신청' + (타익 ? '(최초 수익의 신고기한)' : ''), 신청기한 ? (신청 ? 신청 <= 신청기한 : null) : null, 신청기한 ? (신청 ? '신청 ' + 신청 + (신청 <= 신청기한 ? ' ≤ ' : ' > ') + '기한 ' + 신청기한 : '기한 ' + 신청기한 + ' — 신탁계약서·장애인 증명 첨부') : '증여일을 넣을 것', '상증법 §52의2⑤·§68①'));
   if (신청기한 && !신청) 할일.push({ 무엇: '장애인 신탁 과세가액 불산입 신청(증여세 신고와 함께 — 신탁계약서·장애인 증명)', 때: 신청기한 });
-  // 4) 한도 — 계산기
+  // 4) 한도 — 계산기. [2026.12.29 2027 개정 S-0201] 2027.1.1. 이후 증여·타익신탁 설정분 10억(법률 제22150호 부칙 제7조 — 앞선 누적은 합산)
+  const 한도액 = 증여 && 증여 >= '2027-01-01' ? 1000000000 : 500000000, 한도글 = 한도액 / 100000000 + '억';
   const 요건ok = reqs.every(function (r) { return r.결과 === '✔'; });
   let R = null;
   if (eng && typeof eng.calculateDisabledPersonTrustExclusionJS === 'function' && 가액) {
-    try { R = eng.calculateDisabledPersonTrustExclusionJS({ ratioType: 타익 ? 'other' : 'self', amount: 가액, meetsRequirements: true, priorCumulativeAmount: 누적, triggerEvent: 'none' }); } catch (e) { R = null; }
+    try { R = eng.calculateDisabledPersonTrustExclusionJS({ ratioType: 타익 ? 'other' : 'self', amount: 가액, meetsRequirements: true, giftDate: 증여, priorCumulativeAmount: 누적, triggerEvent: 'none' }); } catch (e) { R = null; }
     if (R && R.error) { notes.push('계산기 — ' + R.error); R = null; }
   }
   if (R) {
-    reqs.push(jmReq_('생애 한도 5억(자익 증여재산 + 타익 원본 합산)', true, '앞선 누적 ' + won(누적) + ' + 이번 ' + won(가액) + ' → 불산입 ' + won(famNum_(R.과세가액불산입액)) + (famNum_(R.과세가액산입액) > 0 ? ' · 넘는 ' + won(famNum_(R.과세가액산입액)) + '은 과세가액에 산입(증여세 계산기 disabledTrustAmount에 불산입액만)' : ''), '상증법 §52의2③'));
+    reqs.push(jmReq_('생애 한도 ' + 한도글 + '(자익 증여재산 + 타익 원본 합산)', true, '앞선 누적 ' + won(누적) + ' + 이번 ' + won(가액) + ' → 불산입 ' + won(famNum_(R.과세가액불산입액)) + (famNum_(R.과세가액산입액) > 0 ? ' · 넘는 ' + won(famNum_(R.과세가액산입액)) + '은 과세가액에 산입(증여세 계산기 disabledTrustAmount에 불산입액만)' : ''), '상증법 §52의2③'));
     if (famNum_(R.과세가액산입액) > 0) 할일.push({ 무엇: '한도 넘는 ' + won(famNum_(R.과세가액산입액)) + ' 증여세 신고·납부(calculate_gift_tax — disabledTrustAmount·disabledTrustPriorCumulative)', 때: 신청기한 });
-  } else reqs.push(jmReq_('생애 한도 5억', 가액 ? (누적 + 가액 <= 500000000 ? true : null) : null, 가액 ? '앞선 누적 ' + won(누적) + ' + 이번 ' + won(가액) + (누적 + 가액 <= 500000000 ? ' — 한도 안' : ' — 넘는 몫 ' + won(누적 + 가액 - 500000000) + ' 과세') : '재산가액을 넣을 것', '상증법 §52의2③'));
+  } else reqs.push(jmReq_('생애 한도 ' + 한도글, 가액 ? (누적 + 가액 <= 한도액 ? true : null) : null, 가액 ? '앞선 누적 ' + won(누적) + ' + 이번 ' + won(가액) + (누적 + 가액 <= 한도액 ? ' — 한도 안' : ' — 넘는 몫 ' + won(누적 + 가액 - 한도액) + ' 과세') : '재산가액을 넣을 것', '상증법 §52의2③'));
   if (타익) notes.push('타익신탁은 최초 수익을 신고·신청하면 그 뒤 수익(불산입 몫)은 신고·신청을 안 해도 됨(§52의2⑥) · 원본 인출이 있으면 그 인출금도 「수익」에 넣음(②)');
   // 5) 사후관리(자익 — §52의2④)
   const s = p.사후관리 || {};
@@ -10242,7 +10259,7 @@ function judgeGiftAcquisitionDate_(p) {
 
 // [2026.11.04 복잡사건 141] 가업승계 주식 증여세 과세특례 요건·사후관리 — 조특법 §30의6(2026-09-18 시행판)·조특령 §27의6(2026-09-18 시행판)
 //  §30의6①: 18세 이상 거주자가 60세 이상 부모로부터 가업(중소기업 또는 직전 3개 과세연도 매출액 평균 5천억원 이상이 아닌 중견기업, 부모가 10년 이상 계속 경영)의
-//           주식등을 증여받고 가업을 승계하면 가업자산상당액(10~20년 300억 · 20~30년 400억 · 30년 이상 600억 한도)에서 10억원 공제 뒤 10%(과세표준 120억 초과분 20%).
+//           주식등을 증여받고 가업을 승계하면 가업자산상당액(10~20년 300억 · 20~30년 400억 · 30년 이상 600억 한도 — 2027.7.1. 이후 증여는 20년 이상만, 연수×20억·50년 이상 1,000억)에서 10억원 공제 뒤 10%(과세표준 120억 초과분 20%).
 //           단서: 가업 승계 뒤 승계 당시 최대주주등(당초 증여자·수증자 제외)에게서 받는 것은 제외. §53·§53의2·§56 적용 안 함(일반 공제·신고세액공제 없음).
 //  §30의6②·조특령 ②: 2인 이상 승계 — 1인이 모두 받은 것으로 보고, 같은 날이면 주식 가액 비율로 나눔(1호), 앞서 받은 승계자가 있으면 그 사람을 수증자로 봄(2호).
 //  §30의6③: 정당한 사유 없이 가업을 승계하지 않거나, 5년 안에 1. 가업에 종사하지 않거나 휴업·폐업 2. 지분 감소 → 그 주식 가액에 일반 증여세 + 이자상당액.
@@ -10256,7 +10273,7 @@ function judgeGiftAcquisitionDate_(p) {
 //  조특령 ⑦: 지분 감소 — 처분(합병·분할 등 조직변경으로 처분했지만 최대주주등인 경우, 상장 요건 맞추려 처분 등 제외), 유상증자 때 실권 등으로 지분율 낮아짐
 //            (투자 위한 제3자 배정·채무 출자전환으로 낮아졌지만 최대주주등인 경우 제외), 특수관계인 처분·실권으로 수증자가 최대주주등이 아니게 된 경우.
 //  조특령 ⑩: 가업자산상당액 = 주식가액 × (1 − 사업무관자산 ÷ 총자산), 상증령 §15⑤2호 준용(상속개시일 → 증여일).
-//  p: { 증여일, 수증자나이, 증여자나이, 수증자거주자, 증여자관계(부|모|조부모|기타), 기업규모(중소|중견|대기업), 중견3년평균매출(원), 계속경영연수,
+//  p: { 증여일, 수증자나이, 증여자나이, 수증자거주자, 증여자관계(부|모|조부모|기타), 기업규모(중소|중견|대기업), 중견3년평균매출(원), 계속경영연수, 심사위원회인정(2027.7.1. 이후 증여, 예/아니오),
 //       증여자지분율(특수관계인 합산 %), 상장(예/아니오), 지분보유연수, 대표재직연수, 영위연수, 최근10년대표연수, 최대주주등에게서(당초 증여자·수증자 아닌 최대주주등 — 예/아니오),
 //       주식가액(원), 총자산(원), 사업무관자산(원), 같은날다른승계자가액(원), 앞선특례증여가액, 앞선특례세액, 창업자금특례받음(예/아니오),
 //       종사시작일, 대표취임일(수증자 또는 배우자), 처벌(증여자·수증자 조세포탈·회계부정 확정 — 예/아니오), 처벌확정일, 결정일,
@@ -10280,8 +10297,13 @@ function judgeBizSuccessionGift_(p) {
   else if (/대/.test(규모)) { 규모결과 = false; 규모왜 = '대기업은 대상 아님'; }
   reqs.push(jmReq_('가업: 중소기업 또는 매출 평균 5천억원 미만 중견기업', 규모결과, 규모왜, '조특법 §30의6①·조특령 §27의6⑭⑮'));
   const 연수 = n(p.계속경영연수);
-  reqs.push(jmReq_('부모가 10년 이상 계속 경영', !연수 ? null : 연수 >= 10, !연수 ? '부모의 계속 경영 연수' : 연수 < 10 ? 연수 + '년' : '', '조특법 §30의6①'));
-  const 한도 = 연수 >= 30 ? 60000000000 : 연수 >= 20 ? 40000000000 : 연수 >= 10 ? 30000000000 : 0;
+  const n27 = jmBizNew_(증여일), 최소년 = n27 ? 20 : 10;
+  if (n27) {
+    reqs.push(jmReq_('전문 기술·노하우를 가업상속공제심사위원회가 인정', jmYn_(p.심사위원회인정), '', '조특법 §30의6① → 상증법 §18의2①1호라목(2027.7.1. 시행)'));
+    알림.push('2027.7.1. 이후 증여분이라 개정된 조특법 §30의6(법률 제22152호 부칙 §49)으로 봄 — 별표 업종·업종이 둘 이상일 때 안분·심사위원회 절차는 개정 시행령 공포 전 [확인 필요], 시행령 요건은 지금 조문으로 대조함');
+  }
+  reqs.push(jmReq_('부모가 ' + 최소년 + '년 이상 계속 경영', !연수 ? null : 연수 >= 최소년, !연수 ? '부모의 계속 경영 연수' : 연수 < 최소년 ? 연수 + '년' : '', '조특법 §30의6①'));
+  const 한도 = n27 ? jmBizLimit27_(연수) : 연수 >= 30 ? 60000000000 : 연수 >= 20 ? 40000000000 : 연수 >= 10 ? 30000000000 : 0;
   const 상장 = jmYn_(p.상장) === true, 지분 = Number(p.증여자지분율) || 0, 보유 = n(p.지분보유연수);
   reqs.push(jmReq_('증여자가 최대주주등으로 특수관계인과 ' + (상장 ? '20' : '40') + '% 이상을 10년 이상 계속 보유', !지분 || !보유 ? null : 지분 >= (상장 ? 20 : 40) && 보유 >= 10, !지분 || !보유 ? '주주명부·주식변동상황명세서(10년)' : (지분 < (상장 ? 20 : 40) ? '지분 ' + 지분 + '%' : '보유 ' + 보유 + '년'), '조특령 §27의6①1호가 → 상증령 §15③1호가목'));
   const 대표 = n(p.대표재직연수), 영위 = n(p.영위연수), 최근 = n(p.최근10년대표연수);
@@ -10319,7 +10341,7 @@ function judgeBizSuccessionGift_(p) {
   표.push({ 항목: '증여받은 주식 가액', 금액: 주식 });
   표.push({ 항목: '가업자산상당액(× ' + (Math.round(비율 * 10000) / 100) + '%)', 금액: 상당, 근거: '조특령 §27의6⑩' });
   if (무관몫) 표.push({ 항목: '사업무관자산 몫(특례 밖 — 일반 증여세)', 금액: 무관몫, 근거: '조특법 §30의6① 「가업자산상당액」' });
-  if (한도) 표.push({ 항목: '한도(계속 경영 ' + 연수 + '년)', 금액: 한도, 근거: '조특법 §30의6①1~3호' });
+  if (한도) 표.push({ 항목: '한도(계속 경영 ' + 연수 + '년)', 금액: 한도, 근거: n27 ? '조특법 §30의6①(경영 연수 × 20억원, 50년 이상 1,000억원)' : '조특법 §30의6①1~3호' });
   const 앞 = n(p.앞선특례증여가액);
   if (한도 && 상당 + 앞 > 한도) 알림.push('가업자산상당액 ' + won(상당 + 앞) + '원(앞선 특례 포함)이 한도 ' + won(한도) + '원을 넘음 — 넘는 몫은 일반 증여세로 (원문 확인 2026-11-04: 조특법 §30의6①1~3호)');
   // 엔진
@@ -10340,8 +10362,9 @@ function judgeBizSuccessionGift_(p) {
   const 특례세 = 특례결과 && !특례결과.error ? (특례결과.납부세액 != null ? 특례결과.납부세액 : 특례결과.산출세액) : null;
   const 일반세 = 일반결과 && !일반결과.error ? 일반결과.납부세액 : null;
   // 사후관리 5년
+  const 관리년 = n27 ? 10 : 5; // 2027.7.1. 이후 증여분 10년(조특법 §30의6③)
   let 끝5 = '';
-  if (증여일) { const d = new Date(증여일 + 'T00:00:00Z'); d.setUTCFullYear(d.getUTCFullYear() + 5); 끝5 = d.toISOString().slice(0, 10); }
+  if (증여일) { const d = new Date(증여일 + 'T00:00:00Z'); d.setUTCFullYear(d.getUTCFullYear() + 관리년); 끝5 = d.toISOString().slice(0, 10); }
   const 사건 = (p.사후사건 || []).filter(Boolean);
   let 추징일 = '', 추징사유 = '';
   if (취임결과 === false) { 추징일 = 대표기한; 추징사유 = '3년 안 대표이사 취임 안 함 → 가업 승계 안 함(조특령 ③)'; }
@@ -10349,7 +10372,7 @@ function judgeBizSuccessionGift_(p) {
   사건.forEach(function (e) {
     const 일 = jmYmd_(e.일), 종 = String(e.종류 || ''), 유지 = jmYn_(e.최대주주유지), 사유 = String(e.사유 || '');
     let 판 = '', 걸림 = false;
-    if (끝5 && 일 && 일 > 끝5) 판 = '5년(' + 끝5 + ') 지난 뒤 — 사후관리 끝';
+    if (끝5 && 일 && 일 > 끝5) 판 = 관리년 + '년(' + 끝5 + ') 지난 뒤 — 사후관리 끝';
     else if (/사망/.test(종)) 판 = '수증자 사망 — 상속인이 상속세 신고기한까지 수증자 지위를 이으면 정당한 사유(조특령 ④1호), 아니면 (원문 확인 2026-11-04: 조특령 §27의6④1호·3호(재정경제부령 부득이 사유))';
     else if (/국가/.test(종)) 판 = '국가·지방자치단체에 증여 — 정당한 사유(조특령 ④2호)';
     else if (/처분/.test(종) && !/특수/.test(종)) { if (/조직변경|상장/.test(사유) && 유지 !== false) 판 = (/상장/.test(사유) ? '상장 요건 맞추려 처분' : '합병·분할 등 조직변경') + ' — 최대주주등이면 지분 감소로 보지 않음(조특령 ⑦1호 단서) (원문 확인 2026-11-04: 조특령 §27의6⑦1호 가·나목)'; else { 걸림 = true; 판 = '처분 → 지분 감소(§30의6③2호·조특령 ⑦)'; } }
@@ -10374,7 +10397,7 @@ function judgeBizSuccessionGift_(p) {
   할일.push({ 무엇: '증여세 과세표준신고서와 함께 주식등 특례신청서 제출(신고기한까지 내지 않으면 특례 없음 (원문 확인 2026-11-04: 조특법 §30의6⑤→§30의5⑫))', 때: 신고기한 ? 신고기한 + '까지' : '증여세 신고 때', 근거: '조특법 §30의6⑤·조특령 §27의6⑬' });
   할일.push({ 무엇: '수증자(또는 배우자) 가업 종사 시작', 때: 신고기한 ? 신고기한 + '까지' : '신고기한까지', 근거: '조특령 §27의6①2호' });
   할일.push({ 무엇: '수증자(또는 배우자) 대표이사 취임', 때: 대표기한 ? 대표기한 + '까지' : '증여일부터 3년 안', 근거: '조특령 §27의6①2호' });
-  할일.push({ 무엇: '5년 동안 종사·대표 유지·휴폐업 없음·지분 유지(처분·실권 금지) 지켜보기', 때: 끝5 ? 끝5 + '까지' : '증여일부터 5년', 근거: '조특법 §30의6③·조특령 ⑥⑦' });
+  할일.push({ 무엇: 관리년 + '년 동안 종사·대표 유지·휴폐업 없음·지분 유지(처분·실권 금지) 지켜보기', 때: 끝5 ? 끝5 + '까지' : '증여일부터 ' + 관리년 + '년', 근거: '조특법 §30의6③·조특령 ⑥⑦' + (n27 ? '(대표 유지 기간은 지금 조특령 5년 — 개정 시행령 공포 전 [확인 필요])' : '') });
   const 경우 = [
     { 이름: '① 특례(가업자산상당액 − 10억 × 10%, 120억 초과 20%)', 납부세액: 특례세, 엔진칸: 엔진칸, 설명: 결론요건 ? '' : '요건이 빠져 특례를 못 받음' },
     { 이름: '② [견주기] 일반 증여세', 납부세액: 일반세, 엔진칸: 일반칸 }
@@ -11825,6 +11848,19 @@ function judgeCharityAnnualDuty_(p) {
 //  p: { 갈래, 연도(과세기준일 6월 1일), 상속개시일, 지분율(%), 지분공시가격, 수도권, 신규취득일, 종전조정, 신규조정, 공고전계약, 종전1주택,
 //       공시가격, 지역(수도권밖일반|광역시군|세종읍면|가평연천강화옹진|그밖), 취득일, 준공일, 전용면적, 취득가액, 아파트, 도시형생활주택, 최초계약, 미분양확인,
 //       인구감소지역, 인구감소관심지역, 접경지역, 광역시, 같은시군구, 기준시가, 권원없음, 무허가 }
+// [2026-12-29 S-0242] 종부세법 제22153호(2026.12.22. 공포·2027.1.1. 시행, 부칙 §2 시행 후 납세의무 성립분부터)로 §8에 한 항이 끼어 항 번호가 하나씩 밀림
+//   §8②→③ 합산배제 · ③→④ 보유현황 신고 · ④→⑤ 1세대 1주택 간주 · ⑤→⑥ 신청. 2027년 귀속부터 결과 글의 항 번호만 한 번에 바꾼다(요건은 시행령 그대로)
+function jongArt27_(o, y) {
+  if (!(y >= 2027)) return o;
+  const m = { '②': '③', '③': '④', '④': '⑤', '⑤': '⑥' };
+  const walk = function (v) {
+    if (typeof v === 'string') return v.replace(/§8([②③④⑤])/g, function (_, c) { return '§8' + m[c]; });
+    if (Array.isArray(v)) return v.map(walk);
+    if (v && typeof v === 'object') { Object.keys(v).forEach(function (k) { v[k] = walk(v[k]); }); return v; }
+    return v;
+  };
+  return walk(o);
+}
 function judgeJongHouse_(p) {
   p = p || {};
   const n = function (v) { const x = famNum_(v); return x > 0 ? x : 0; }, has = function (v) { return v !== undefined && v !== null && v !== ''; };
@@ -11863,6 +11899,7 @@ function judgeJongHouse_(p) {
     const ok = reqs.every(function (r) { return r.결과 === '✔'; }), bad = reqs.some(function (r) { return r.결과 === '✘'; });
     특례 = ok ? true : bad ? false : null; 제외 = 특례; // §4의3③3호마목
     if (특례) 할일.push({ 일: '1세대 1주택 특례 신청(별지 제24호)', 때: y + '-09-16 ~ ' + y + '-09-30', 근거: '종부세법 §8⑤ · 시행령 §4의2④' });
+    if (특례 && y >= 2027) 알림.push('2027년부터 법 §8의 신청 조항은 신규 주택 대체취득·상속주택(2호·3호)만 적고 지방 저가주택(4호)은 적지 않습니다(법률 제22153호) — 신청 없이 되는지 [확인 필요: 개정 시행령 공포 전]. 그때까지는 신청해 두는 것이 안전합니다.');
   } else if (/부속/.test(g) && !/무허가/.test(g)) {
     특례구분 = '부속토지';
     reqs.push(jmReq_('다른 주택의 부속토지만 가짐(건물과 부속토지 소유자가 다름)', jmYn_(p.부속토지만), jmYn_(p.부속토지만) === null ? '그 주택의 건물 소유자가 다른 사람인지' : '', '종부세법 §8④1호'));
@@ -11913,7 +11950,7 @@ function judgeJongHouse_(p) {
   if (제외 === true && !/상속|일시|대체|신규|지방|저가/.test(g)) 할일.push({ 일: '세율 적용 시 주택 수 산정 제외 신청서(별지 제27호)' + (/미분양/.test(g) ? ' + 확인 날인 매매계약서 사본' : ''), 때: y + '-09-16 ~ ' + y + '-09-30', 근거: '시행령 §4의3④ · 시행규칙 §4의9' });
   const o = jmWrap_('종부 주택 특례', reqs, { 일세대특례: 특례, 세율주택수제외: 제외, 계산기행: { 특례구분: 특례 ? 특례구분 : '없음', 주택수제외: 제외 === true }, 할일: 할일, 알림: 알림, 과세기준일: base });
   o.표시 = '종부 주택 특례 — ' + (g || '갈래 모름') + ': 1세대1주택 특례 ' + (특례 === true ? '됨' : 특례 === false ? '안 됨' : '모름') + ' · 세율 주택 수 제외 ' + (제외 === true ? '됨' : 제외 === false ? '안 됨' : '모름') + (o.남은것.length ? ' (남은 것: ' + o.남은것.length + ')' : '');
-  return o;
+  return jongArt27_(o, y);
 }
 
 // [2026-12-05] 종부세 합산배제 — 임대주택(시행령 §3)·사원용주택등(§4①1·2·4호) 판정
@@ -11952,7 +11989,7 @@ function judgeJongExclusion_(p) {
     '10호': '단기 건설임대(§3①10호)', '11호': '단기 매입임대(§3①11호)', '다가구': '다가구 임대주택(§3②)', '사원용': '사원용 주택(§4①1호)', '기숙사': '기숙사(§4①2호)', '어린이집': '어린이집용 주택(§4①4호)' };
   if (!kind) {
     reqs.push(jmReq_('유형', null, '장기일반매입·장기일반건설·단기매입·단기건설·매입임대(2018.3.31 전 등록)·건설임대(2018.3.31 전 등록)·미임대건설·다가구·사원용·기숙사·어린이집 가운데 하나 — 그 밖(2005년 전 임대·리츠·미분양 매입임대·분양전환 공공임대 등 §3①3·5·6·9호, §4①3·5·7~23호)은 이 판정에 없음, 원문으로', '종부세법 §8② · 시행령 §3①·§4①'));
-    const o0 = jmWrap_('종부 합산배제', reqs, { 합산배제: null, 할일: 할일, 알림: 알림, 과세기준일: base }); o0.표시 = '종부 합산배제 — 유형을 고르세요'; return o0;
+    const o0 = jmWrap_('종부 합산배제', reqs, { 합산배제: null, 할일: 할일, 알림: 알림, 과세기준일: base }); o0.표시 = '종부 합산배제 — 유형을 고르세요'; return jongArt27_(o0, y);
   }
   const rental = !/사원용|기숙사|어린이집/.test(kind);
   if (rental) {
@@ -12020,7 +12057,7 @@ function judgeJongExclusion_(p) {
   if (합산배제 === true) 알림.push('합산배제면 과세표준 합산에서 빠지고(§8②) 세율 주택 수에서도 빠집니다(시행령 §4의3③3호가목) — 종부 계산기 행에서 그 주택을 지웁니다');
   const o = jmWrap_('종부 합산배제', reqs, { 합산배제: 합산배제, 유형: L[kind], 할일: 할일, 알림: 알림, 과세기준일: base });
   o.표시 = '종부 합산배제 — ' + L[kind] + ': ' + (합산배제 === true ? '됨' : 합산배제 === false ? '안 됨' : '모름') + (o.남은것.length ? ' (남은 것: ' + o.남은것.length + ')' : '');
-  return o;
+  return jongArt27_(o, y);
 }
 
 var JUDGE_MORE_ = { '인적공제': judgeHeirPersonalDeduction_, '일괄공제': judgeHeirPersonalDeduction_, '장애인공제': judgeHeirPersonalDeduction_, '연로자공제': judgeHeirPersonalDeduction_, '미성년자공제': judgeHeirPersonalDeduction_, '임대담보평가': judgeLeaseMortgageValuation_, '저당평가': judgeLeaseMortgageValuation_, '임대료환산': judgeLeaseMortgageValuation_, '담보평가': judgeLeaseMortgageValuation_, '공동명의': judgeJointOwnership_, '지분증여': judgeJointOwnership_, '공동명의전환': judgeJointOwnership_, '부부공동명의': judgeJointOwnership_, '합병의제배당': judgeMergerDividend_, '분할의제배당': judgeMergerDividend_, '합병대가': judgeMergerDividend_, '분할대가': judgeMergerDividend_, '합병교부금': judgeMergerDividend_, '자기주식': judgeTreasuryStock_, '주식소각': judgeTreasuryStock_, '배우자증여소각': judgeTreasuryStock_, '이익소각': judgeTreasuryStock_, '교차증여': judgeCrossGift_, '맞바꾼증여': judgeCrossGift_, '우회증여': judgeCrossGift_, '실질증여자': judgeCrossGift_, '사망퇴직금': judgeRetirementDeathPay_, '퇴직금등': judgeRetirementDeathPay_, '유족연금': judgeRetirementDeathPay_, '간주상속퇴직금': judgeRetirementDeathPay_, '대여금채권': judgeLoanReceivable_, '대여금': judgeLoanReceivable_, '채권평가': judgeLoanReceivable_, '회수불능채권': judgeLoanReceivable_, '보험금과세': judgeInsuranceTax_, '보험금': judgeInsuranceTax_, '사망보험금': judgeInsuranceTax_, '§34': judgeInsuranceTax_, '상속추정재산': judgeDisposalPresumption_, '처분재산 추정': judgeDisposalPresumption_, '상속개시전 처분재산': judgeDisposalPresumption_, '§15': judgeDisposalPresumption_, '가업승계증여': judgeBizSuccessionGift_, '가업승계 증여세 특례': judgeBizSuccessionGift_, '가업승계 주식 증여': judgeBizSuccessionGift_, '§30의6': judgeBizSuccessionGift_, '증여일': judgeGiftAcquisitionDate_, '증여재산 취득시기': judgeGiftAcquisitionDate_, '증여재산취득시기': judgeGiftAcquisitionDate_, '§24': judgeGiftAcquisitionDate_, '주식취득분': judgeStockLotMatching_, '선입선출': judgeStockLotMatching_, '§162⑤': judgeStockLotMatching_, '상속외국납부': judgeForeignEstateTaxCredit_, '외국납부세액공제': judgeForeignEstateTaxCredit_, '§29': judgeForeignEstateTaxCredit_, '미분양주택특례': judgeUnsoldHouse_, '미분양주택': judgeUnsoldHouse_, '준공후미분양': judgeUnsoldHouse_, '§98의3': judgeUnsoldHouse_, '양도담보물적납세': judgeTransferSecurity_, '물적납세의무': judgeTransferSecurity_, '양도담보권자': judgeTransferSecurity_, '§42': judgeTransferSecurity_, '연대납세의무': judgeJointLiability_, '연대납세': judgeJointLiability_, '§25': judgeJointLiability_, '국세우선': judgeTaxPriority_, '배당순위': judgeTaxPriority_, '§35': judgeTaxPriority_, '법인제2차납세의무': judgeCorpSecondary_, '법인제2차': judgeCorpSecondary_, '사업양수인': judgeBusinessTransferee_, '사업양수인제2차납세의무': judgeBusinessTransferee_, '§41': judgeBusinessTransferee_, '징수권소멸시효': judgeCollectionLimitation_, '소멸시효': judgeCollectionLimitation_, '국세징수권': judgeCollectionLimitation_, '§27': judgeCollectionLimitation_, '금융재산공제': judgeFinancialDeduction_, '금융재산상속공제': judgeFinancialDeduction_, '§22': judgeFinancialDeduction_, '추계': judgeEstimatedPrice_, '추계결정': judgeEstimatedPrice_, '추계취득가액': judgeEstimatedPrice_, '§176의2': judgeEstimatedPrice_, '후발적경정청구': judgeLateCorrectionClaim_, '후발적경정': judgeLateCorrectionClaim_, '경정청구사유': judgeLateCorrectionClaim_, '§45의2②': judgeLateCorrectionClaim_, '납부기한연장': judgePayDeadlineExtension_, '납부고지유예': judgePayDeadlineExtension_, '징수유예': judgePayDeadlineExtension_, '납부기한등연장': judgePayDeadlineExtension_, '국세징수법 §13': judgePayDeadlineExtension_, '공익신탁': judgePublicTrust_, '공익신탁불산입': judgePublicTrust_, '공익신탁재산': judgePublicTrust_, '§17': judgePublicTrust_, '§52': judgePublicTrust_, '공익법인사후관리': judgeCharityAftercare_, '출연재산사후관리': judgeCharityAftercare_, '공익법인 사후관리': judgeCharityAftercare_, '§48②': judgeCharityAftercare_, '문화유산징수유예': judgeCulturalDeferral_, '문화재징수유예': judgeCulturalDeferral_, '박물관자료': judgeCulturalDeferral_, '§74': judgeCulturalDeferral_, '신탁상속': judgeTrustInheritance_, '유언대용신탁': judgeTrustInheritance_, '수익자연속신탁': judgeTrustInheritance_, '신탁 상속': judgeTrustInheritance_, '§9': judgeTrustInheritance_, '농업법인출자': judgeFarmCorpContribution_, '영농조합 현물출자': judgeFarmCorpContribution_, '농업회사법인 현물출자': judgeFarmCorpContribution_, '§66⑦': judgeFarmCorpContribution_, '§68③': judgeFarmCorpContribution_, '중소기업통합': judgeIncorp32_, '중소기업 간 통합': judgeIncorp32_, '§31': judgeIncorp32_, '공장이전': judgeFactoryRelocation_, '공장 이전 분할납부': judgeFactoryRelocation_, '§85의7': judgeFactoryRelocation_, '§85의8': judgeFactoryRelocation_, '농지교환': judgeFarmlandExchange_, '농지 교환': judgeFarmlandExchange_, '교환·분합': judgeFarmlandExchange_, '§89①2호': judgeFarmlandExchange_, '비상장평가': judgeUnlistedValuation_, '비상장주식 평가': judgeUnlistedValuation_, '순자산가치': judgeUnlistedValuation_, '§54': judgeUnlistedValuation_, '주식교환': judgeShareSwap_, '주식의 포괄적 교환': judgeShareSwap_, '포괄적 교환': judgeShareSwap_, '§38': judgeShareSwap_, '자경산지': judgeSelfForest_, '자경산지 감면': judgeSelfForest_, '산지 감면': judgeSelfForest_, '§69의4': judgeSelfForest_, '법인아닌단체': judgeClanLand_, '종중': judgeClanLand_, '종중 양도': judgeClanLand_, '법인 아닌 단체': judgeClanLand_, '§2③': judgeClanLand_, '재상속': judgeReinheritance_, '단기재상속': judgeReinheritance_, '§30': judgeReinheritance_, '연이은상속': judgeReinheritance_, '2차상속': judgeReinheritance_, '신탁수익권': judgeTrustBeneficiary_, '신탁 수익권': judgeTrustBeneficiary_, '수익권양도': judgeTrustBeneficiary_, '§94①6호': judgeTrustBeneficiary_, '배우자양도추정': judgeSpouseTransfer44_, '§44': judgeSpouseTransfer44_, '배우자 양도 증여추정': judgeSpouseTransfer44_, '우회양도 증여추정': judgeSpouseTransfer44_, '장기일반감면': judgeRental9705_, '§97의5': judgeRental9705_, '97의5': judgeRental9705_, '임대주택감면': judgeRental9705_, '신축주택감면': judgeNewHouse99_2_, '신축주택': judgeNewHouse99_2_, '§99의2': judgeNewHouse99_2_, '99의2': judgeNewHouse99_2_, '2013신축주택': judgeNewHouse99_2_, '축사용지': judgeLivestockLand_, '축사': judgeLivestockLand_, '축사용지감면': judgeLivestockLand_, '재해손실': judgeDisasterLoss_, '재해손실공제': judgeDisasterLoss_, '재난손실': judgeDisasterLoss_, '경영회생': judgeFarmRevival_, '경영회생 농지': judgeFarmRevival_, '농지 환매': judgeFarmRevival_, '대체주택': judgeReplacementHouse_, '재건축 대체주택': judgeReplacementHouse_, '사업기간 대체주택': judgeReplacementHouse_, '농어촌주택': judgeRuralHouse_, '고향주택': judgeRuralHouse_, '농어촌주택특례': judgeRuralHouse_, '경매': judgeAuction_, '공매': judgeAuction_, '경락': judgeAuction_, '경매취득': judgeAuction_, '부동산권리': judgeAcquireRight_, '분양권판정': judgeAcquireRight_, '택지공급권': judgeAcquireRight_, '지역주택조합': judgeAcquireRight_, '납세의무승계': judgeSuccession_, '상속인 납세의무': judgeSuccession_, '사망 전 양도': judgeSuccession_, '납부유예': judgeDefer_, '가업납부유예': judgeDefer_, '상속세납부유예': judgeDefer_, '환급가산금': judgeRefund_, '국세환급': judgeRefund_, '경정환급': judgeRefund_, '부정행위': judgeFraud_, '가산세판정': judgeFraud_, '신고불성실': judgeFraud_, '제척기간': judgeExclusionPeriod_, '부과제척기간': judgeExclusionPeriod_, '장기임대특례': judgeRental9703_, '장기일반민간임대': judgeRental9703_, '97의3': judgeRental9703_, '나눠팔기': judgeSplitSale_, '토지분할양도': judgeSplitSale_, '감면한도합산': judgeSplitSale_, '개발제한구역': judgeGbPurchase_, '개발제한구역감면': judgeGbPurchase_, '그린벨트': judgeGbPurchase_, '영농상속': judgeFarmInheritance_, '영농상속공제': judgeFarmInheritance_, '영농 상속': judgeFarmInheritance_, '법인거래': judgeCorpIndividualDeal_, '법인 거래': judgeCorpIndividualDeal_, '가족법인 거래': judgeCorpIndividualDeal_, '특수관계법인 거래': judgeCorpIndividualDeal_, '비거주자양도': judgeNonResidentTransfer_, '비거주자 양도': judgeNonResidentTransfer_, '재외국민 양도': judgeNonResidentTransfer_, '외국인 양도': judgeNonResidentTransfer_, '부담부증여': judgeBurdenedGift_, '부담부 증여': judgeBurdenedGift_, '채무 인수 증여': judgeBurdenedGift_, '환산가산세': judgeNewBuildConversion_, '신축 환산 가산세': judgeNewBuildConversion_, '감정가액 가산세': judgeNewBuildConversion_, '미등기': judgeUnregistered_, '미등기양도': judgeUnregistered_, '미등기 양도자산': judgeUnregistered_, '확정신고': judgeFinalReturn_, '확정신고 의무': judgeFinalReturn_, '예정신고 합산': judgeFinalReturn_, '정비청산': judgeRedevCash_, '현금청산': judgeRedevCash_, '재개발 현금청산': judgeRedevCash_, '매도청구': judgeRedevCash_, '의제취득': judgeDeemedAcq_, '의제취득일': judgeDeemedAcq_, '1985년 전 취득': judgeDeemedAcq_, '세대판정': judgeHousehold_, '1세대 범위': judgeHousehold_, '세대 구성': judgeHousehold_, '중과판정': judgeSurcharge_, '다주택 중과': judgeSurcharge_, '중과 제외': judgeSurcharge_, '필요경비': judgeExpenses_, '필요경비 판정': judgeExpenses_, '자본적지출': judgeExpenses_, '주택여부': judgeIsHouse_, '주택 해당': judgeIsHouse_, '사실상 주거용': judgeIsHouse_, '부수토지': judgeHouseLandExcess_, '주택부수토지': judgeHouseLandExcess_, '부수토지 배율': judgeHouseLandExcess_, '양도시기': judgeTransferTiming_, '취득시기': judgeTransferTiming_, '양도·취득시기': judgeTransferTiming_, '보상금구분': judgeCompensationSplit_, '수용보상금': judgeCompensationSplit_, '보상금 가르기': judgeCompensationSplit_, '대토보상': judgeLandReplacement_, '대토보상 과세이연': judgeLandReplacement_, '부동산매매업': judgeRealEstateDealer_, '매매업': judgeRealEstateDealer_, '부동산 단타': judgeRealEstateDealer_, '공동상속': judgeCoInheritedHouse_, '공동상속주택': judgeCoInheritedHouse_, '공동상속주택 소수지분': judgeCoInheritedHouse_, '다가구': judgeMultiHousehold_, '다가구주택': judgeMultiHousehold_, '다가구 한 채': judgeMultiHousehold_, '상속채무': judgeInheritDebt_, '상속 채무 공제': judgeInheritDebt_, '채무 공과금 장례비': judgeInheritDebt_, '토지건물구분': judgeLandBuildingSplit_, '일괄양도 안분': judgeLandBuildingSplit_, '토지 건물 가액 구분': judgeLandBuildingSplit_, '상속평가': judgeInheritValuation_, '상속 평가 선택': judgeInheritValuation_, '감정평가 신고': judgeInheritValuation_, '증여시기': judgeGiftTiming_, '증여 날짜': judgeGiftTiming_, '증여일 고르기': judgeGiftTiming_, '생활비교육비': judgeFamilySupportGift_, '비과세증여': judgeFamilySupportGift_, '혼인출산공제': judgeFamilySupportGift_, '세무조사절차': judgeTaxAudit_, '세무조사': judgeTaxAudit_, '세무조사 통지': judgeTaxAudit_, '세금대납': judgeTaxProxyPay_, '상속세 대납': judgeTaxProxyPay_, '증여세 대납': judgeTaxProxyPay_, '차명계좌': judgeBorrowedAccount_, '차명 예금': judgeBorrowedAccount_, '차명계좌 증여추정': judgeBorrowedAccount_, '부동산명의신탁': judgeNomineeRealty_, '명의신탁 부동산': judgeNomineeRealty_, '제2차납세의무': judgeSecondaryLiability_, '제2차 납세의무': judgeSecondaryLiability_, '과점주주': judgeSecondaryLiability_, '특별연고자': judgeSpecialRelation_, '특별연고자 분여': judgeSpecialRelation_, '재산분여': judgeSpecialRelation_, '기타자산': judgeOtherAsset_, '영업권': judgeOtherAsset_, '회원권': judgeOtherAsset_, '영업권·회원권': judgeOtherAsset_, '한정승인': judgeLimitedAccept_, '상속 한정승인': judgeLimitedAccept_, '특별한정승인': judgeLimitedAccept_, '국외증여': judgeForeignGift_, '국외 증여': judgeForeignGift_, '국외재산 증여': judgeForeignGift_, '거주자': judgeResidency_, '거주자 판정': judgeResidency_, '비거주자': judgeResidency_, '상속인': judgeHeirShares_, '법정상속분': judgeHeirShares_, '상속인·법정상속분': judgeHeirShares_, '불복기한': judgeAppealDeadline_, '불복': judgeAppealDeadline_, '경정청구기한': judgeAppealDeadline_, '양도여부': judgeTransferScope_, '계약해제': function (p) { p = Object.assign({}, p || {}); if (!p.유형) p.유형 = '계약해제'; return judgeTransferScope_(p); }, '양도로 보지 않음': judgeTransferScope_, '농지대토': judgeFarmSwap_, '대토': judgeFarmSwap_, '농지대토 감면': judgeFarmSwap_, '법인전환': judgeIncorp32_, '법인전환 이월과세': judgeIncorp32_, '8년자경': judgeSelfFarm_, '자경': judgeSelfFarm_, '8년 자경농지 감면': judgeSelfFarm_, '동거주택': judgeCohabit_, '동거주택 상속공제': judgeCohabit_, '가업상속': judgeFamilyBiz_, '가업상속공제': judgeFamilyBiz_, '청산인제2차납세의무': judgeLiquidatorSecondary_, '청산인': judgeLiquidatorSecondary_, '잔여재산분배': judgeLiquidatorSecondary_, '§38①': judgeLiquidatorSecondary_, '무상주': judgeBonusShare_, '자본전입': judgeBonusShare_, '무상증자': judgeBonusShare_, '의제배당무상주': judgeBonusShare_, '§17②2호': judgeBonusShare_, '대물변제': judgeDebtSettle_, '위자료': judgeDebtSettle_, '채무변제양도': judgeDebtSettle_, '양도담보충당': judgeDebtSettle_, '시효취득': judgeAdversePossession_, '점유취득시효': judgeAdversePossession_, '취득시효': judgeAdversePossession_, '시효취득양도': judgeAdversePossession_, '민법 §245': judgeAdversePossession_, '가족차용': judgeFamilyLoan_, '차용증': judgeFamilyLoan_, '금전무상대출': judgeFamilyLoan_, '저리대출': judgeFamilyLoan_, '§41의4': judgeFamilyLoan_, '담보제공이익': judgeFamilyLoan_, '국외재산평가': judgeForeignAssetValuation_, '국외재산': judgeForeignAssetValuation_, '외국부동산평가': judgeForeignAssetValuation_, '외화평가': judgeForeignAssetValuation_, '환율평가': judgeForeignAssetValuation_, '§58의3': judgeForeignAssetValuation_, '§58의4': judgeForeignAssetValuation_, '서화골동품': judgeArtAntique_, '서화': judgeArtAntique_, '골동품': judgeArtAntique_, '미술품': judgeArtAntique_, '미술품물납': judgeArtAntique_, '무체재산권': judgeIntangibleRight_, '특허권': judgeIntangibleRight_, '상표권': judgeIntangibleRight_, '저작권': judgeIntangibleRight_, '산업재산권': judgeIntangibleRight_, '§59⑤': judgeIntangibleRight_, '증액경정': judgeCorrectionEffect_, '감액경정': judgeCorrectionEffect_, '경정의효력': judgeCorrectionEffect_, '경정 효력': judgeCorrectionEffect_, '특례제척기간': judgeCorrectionEffect_, '재처분': judgeCorrectionEffect_, '§22의3': judgeCorrectionEffect_, '§26의2⑥': judgeCorrectionEffect_, '연부연납': judgeInstallmentPermit_, '연부연납허가': judgeInstallmentPermit_, '연부연납담보': judgeInstallmentPermit_, '연부연납취소': judgeInstallmentPermit_, '국세징수법 §18': judgeInstallmentPermit_, '강제징수': judgeEnforcementCollection_, '체납처분': judgeEnforcementCollection_, '압류금지': judgeEnforcementCollection_, '급여압류': judgeEnforcementCollection_, '공매절차': judgeEnforcementCollection_, '압류해제': judgeEnforcementCollection_, '국세징수법 §41': judgeEnforcementCollection_, '주식매수청구': judgeAppraisalRightSale_, '주식매수청구권': judgeAppraisalRightSale_, '반대주주': judgeAppraisalRightSale_, '매수청구양도': judgeAppraisalRightSale_, '§94①3호': judgeAppraisalRightSale_, '주식매수선택권': judgeStockOption_, '스톡옵션': judgeStockOption_, '벤처스톡옵션': judgeStockOption_, '선택권행사이익': judgeStockOption_, '§16의2': judgeStockOption_, '§16의4': judgeStockOption_, '우리사주': judgeEsop_, '우리사주조합': judgeEsop_, '우리사주인출': judgeEsop_, '자사주배정': judgeEsop_, '§88의4': judgeEsop_, '전환사채': judgeConvertibleBond_, '전환사채이익': judgeConvertibleBond_, '신주인수권부사채': judgeConvertibleBond_, '주식전환이익': judgeConvertibleBond_, '§40': judgeConvertibleBond_, '공동사업출자': judgePartnershipContribution_, '동업출자': judgePartnershipContribution_, '조합출자': judgePartnershipContribution_, '공동사업탈퇴': judgePartnershipContribution_, '송달': judgeServiceValidity_, '송달적법': judgeServiceValidity_, '공시송달': judgeServiceValidity_, '전자송달': judgeServiceValidity_, '고지서송달': judgeServiceValidity_, '국세기본법 §8': judgeServiceValidity_, '신고기한특례': judgeFilingTimeliness_, '우편신고': judgeFilingTimeliness_, '전자신고': judgeFilingTimeliness_, '기한특례': judgeFilingTimeliness_, '§5의2': judgeFilingTimeliness_, '국세기본법 §6': judgeFilingTimeliness_, '납세의무성립': judgeTaxLiabilityTiming_, '성립시기': judgeTaxLiabilityTiming_, '납세의무확정': judgeTaxLiabilityTiming_, '적용법령': judgeTaxLiabilityTiming_, '소급과세': judgeTaxLiabilityTiming_, '§22의2': judgeTaxLiabilityTiming_, '신뢰보호': judgeGoodFaithReliance_, '신의성실': judgeGoodFaithReliance_, '질의회신': judgeGoodFaithReliance_, '사전답변': judgeGoodFaithReliance_, '공적견해': judgeGoodFaithReliance_, '비과세관행': judgeGoodFaithReliance_, '§18③': judgeGoodFaithReliance_, '납세지': judgeTaxJurisdiction_, '과세관할': judgeTaxJurisdiction_, '관할세무서': judgeTaxJurisdiction_, '신고관할': judgeTaxJurisdiction_, '상증법 §6': judgeTaxJurisdiction_, '§43②': judgeTaxJurisdiction_, '고액상속사후조사': judgeEstateFollowUpAudit_, '상속사후조사': judgeEstateFollowUpAudit_, '상속인재산증가': judgeEstateFollowUpAudit_, '30억상속': judgeEstateFollowUpAudit_, '§76⑤': judgeEstateFollowUpAudit_, '가업상속자산양도': judgeBizAssetSale_, '가업상속자산': judgeBizAssetSale_, '가업자산양도': judgeBizAssetSale_, '§97의2④': judgeBizAssetSale_, '§18의2⑩': judgeBizAssetSale_, '국외전출': judgeExitTax_, '국외전출세': judgeExitTax_, '국외전출자': judgeExitTax_, '§118의9': judgeExitTax_, '§118의16': judgeExitTax_, '초과배당': judgeExcessDividend_, '불균등배당': judgeExcessDividend_, '배당포기': judgeExcessDividend_, '§41의2': judgeExcessDividend_, '장애인신탁': judgeDisabledTrust_, '장애인 신탁': judgeDisabledTrust_, '자익신탁': judgeDisabledTrust_, '타익신탁': judgeDisabledTrust_, '§52의2': judgeDisabledTrust_, '창업감면': judgeStartupReduction_, '창업중소기업 감면': judgeStartupReduction_, '창업중소기업': judgeStartupReduction_, '청년창업 감면': judgeStartupReduction_, '조특법 §6': judgeStartupReduction_, '공익법인의무': judgeCharityAnnualDuty_, '공익법인 의무': judgeCharityAnnualDuty_, '결산서류공시': judgeCharityAnnualDuty_, '공익법인 결산공시': judgeCharityAnnualDuty_, '공익법인 세무확인': judgeCharityAnnualDuty_, '공익법인 회계감사': judgeCharityAnnualDuty_, '§50의3': judgeCharityAnnualDuty_, '종부주택': judgeJongHouse_, '종부 주택 특례': judgeJongHouse_, '종부합산배제': judgeJongExclusion_, '종부 합산배제': judgeJongExclusion_, '합산배제 임대주택': judgeJongExclusion_, '종부 주택 수': judgeJongHouse_, '세율 주택 수 제외': judgeJongHouse_, '종부 1세대1주택 특례': judgeJongHouse_, '§8④': judgeJongHouse_ };

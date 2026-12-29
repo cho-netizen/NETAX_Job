@@ -295,7 +295,7 @@ function commSeamList_() {
       if (!(l.teams || []).some(function (t) { return t.ready; })) return '장부로 일하는 팀이 하나도 없음(업무관리자/넥스_팀매뉴얼_○○팀.md 또는 넥스_업무분장표.md를 못 찾음)';
       return '';
     } },
-    { 길: '바로가기 — 화면·「오늘」 한 줄·대화창 「홈택스 열어」·넥스(screen_action sc_*)가 같은 목록(Shortcuts.js)', fn: function () { if (typeof sc_ !== 'function') return '받칠 서버 함수(Shortcuts.js)가 없음'; if (nexScreenSpec_('sc_save')[0] !== 'w') return '넥스 대행 표에 sc_save 없음'; var r = sc_list(); return r && r.success ? (r.items.length ? '' : '바로가기 목록이 비어 있음(_바로가기.json)') : ((r && r.message) || '목록을 읽지 못함'); } },
+    { 길: '바로가기 — 화면·대화창 「홈택스 열어」·넥스(screen_action sc_*)가 같은 목록(Shortcuts.js)', fn: function () { if (typeof sc_ !== 'function') return '받칠 서버 함수(Shortcuts.js)가 없음'; if (nexScreenSpec_('sc_save')[0] !== 'w') return '넥스 대행 표에 sc_save 없음'; var r = sc_list(); return r && r.success ? (r.items.length ? '' : '바로가기 목록이 비어 있음(_바로가기.json)') : ((r && r.message) || '목록을 읽지 못함'); } },
     { 길: '건전세정 사례 — 화면 탭·사건에서 보내기·넥스 도구 같은 함수(TaxGap.js)', fn: function () { if (chatTools().indexOf('tax_gap_case') === -1) return '대화창 도구에 tax_gap_case 없음'; if (typeof taxGapList_ !== 'function' || typeof taxGapSave_ !== 'function' || typeof taxGapFromCase_ !== 'function' || typeof taxGapTool_ !== 'function') return '받칠 서버 함수(TaxGap.js)가 없음'; var t = taxGapParse_(taxGapBuild_({ 제목: '시험', 분야: '양도', 절: { '거래 모양': 'a' } })); return t.제목 === '시험' && t.분야 === '양도' && t.절['거래 모양'] === 'a' ? '' : 'md 쓰기↔읽기가 맞지 않음'; } },
     // [2026.11.15] 넥스 대화창 명령 — 채팅(/)·말하기(「명령 ○○」·「○○ 해라」)가 같은 명령표 한 장을 보고, 넥스 명령은 순서 글을 붙여 같은 넥스에게 간다
     { 길: '넥스 대화창 명령(/·약속어·말 표현) — 명령표 읽기·쓰기·쓰임·0원 확인(저장·폴더)', fn: function () { var have = { nxcmd_get: typeof nxcmd_get, nxcmd_save: typeof nxcmd_save, nxcmd_use: typeof nxcmd_use, nxcmd_stats: typeof nxcmd_stats, nxcmd_prefixCount: typeof nxcmd_prefixCount, nxcmd_folderCheck: typeof nxcmd_folderCheck, nxcmd_saveCheck: typeof nxcmd_saveCheck }; var miss = Object.keys(have).filter(function (n) { return have[n] !== 'function'; }); if (miss.length) return '서버 함수 없음: ' + miss.join(', '); var r = nxcmd_get(); if (!r || !r.success) return '명령표를 읽지 못함: ' + ((r && r.message) || ''); try { var p = buildContextSystemPrompt('', { context: { cmdHint: { name: '시험', steps: '시험 순서', via: 'slash' } } }); var ptxt = (p && typeof p === 'object') ? String(p.full || p.dynamic || '') : String(p || ''); if (ptxt.indexOf('[세무사님 명령 /시험]') === -1) return '넥스 명령의 순서 글이 넥스 지시문에 안 붙음'; } catch (e) { return '지시문 만들기 실패: ' + (e && e.message || e); } return ''; } },
@@ -1292,6 +1292,14 @@ function commSeamList_() {
       if (String(caseProcNexFindFile_).indexOf('\\*') === -1) return '넥스 파일 찾기가 가린 번호(****) 이름을 못 따라감';
       if (typeof ledgerCloseByLabel_ !== 'function' || typeof ledgerFindOpenPath_ !== 'function') return '장부 질문을 이름으로 닫는 길이 이 판에 없음(넥스 close_question이 「없음」만 받음)';
       return ''; } },
+    // [2026-12-29 S-0270] 공동·개별주택가격 조회 → 환산취득가액 계산 도구 칸
+    { 길: '공동·개별주택가격 — 넥스 lookup_official_price(취득일·양도일) → 그날 공시된 가격 둘 → calculate_transfer_tax 환산취득가액 칸', fn: function () {
+      if (typeof officialPriceForNex_ !== 'function' || typeof cpOfficialYear_ !== 'function') return '취득일·양도일로 찾는 코드가 이 판에 없음';
+      var all = typeof DRIVE_TOOLS !== 'undefined' ? DRIVE_TOOLS : [], prop = function (n) { var t = all.filter(function (x) { return x && x.name === n; })[0]; return (t && t.input_schema && t.input_schema.properties) || {}; };
+      if (!prop('lookup_official_price').transferDate) return '넥스 lookup_official_price에 취득일·양도일 칸이 없음';
+      var calc = prop('calculate_transfer_tax');
+      return calc.acquisitionStandardPriceForConversion && calc.transferStandardPriceForConversion ? '' : 'calculate_transfer_tax에 환산취득가액 칸 이름이 바뀜 — 조회 결과가 이어지지 않음';
+    } },
     // [2026-12-24 세무사님 「오피스텔 기준시가 파일을 넥스 조회 도구로 넣어라」] 국세청 고시 오피스텔·상업용 건물 기준시가 — 드라이브 자료(업무관리자/_오피스텔기준시가)
     { 길: '오피스텔·상업용 기준시가 — 넥스 lookup_official_price(officetel)·화면 공시가격 조회(재산평가 카드·서류 탭) → OfficetelPrice.js → 드라이브 국세청 파일', fn: function () {
       if (typeof handleLookupOfficetelPrice !== 'function' || typeof ofcpYearFolders_ !== 'function') return '오피스텔 기준시가 찾기 코드(OfficetelPrice.js)가 이 판에 없음';

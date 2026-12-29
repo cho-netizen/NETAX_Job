@@ -303,7 +303,11 @@ var LEDGER_PATH_NO_ROW_ = {
   spouseActualInheritedAmount: '배우자가 실제 받는 금액은 상속인 줄 i.heir#.inherited(관계 i.heir#.relation=배우자)로 적으면 계산이 씁니다',
   spouseLegalShareRatio: '배우자 법정상속분은 상속인 줄(i.heir#.relation·inherited)로 장부가 셈합니다(배우자·자녀뿐일 때 1.5:1)',
   isSpousePropertyDivided: '배우자 몫 분할은 상속인 줄 i.heir#.inherited를 적으면 분할된 것으로 보고, 분할 신고 기한은 물어볼 것으로 남습니다',
-  giftDate: '증여일은 장부 「기준일」 칸에 적으세요', taxableBase: '과세표준은 계산 결과입니다 — 장부에 적지 않습니다', calculatedTax: '산출세액은 계산 결과입니다 — 장부에 적지 않습니다'
+  giftDate: '증여일은 장부 「기준일」 칸에 적으세요', taxableBase: '과세표준은 계산 결과입니다 — 장부에 적지 않습니다', calculatedTax: '산출세액은 계산 결과입니다 — 장부에 적지 않습니다',
+  // [2026-12-29 S-0264] 일시적 2주택의 집 두 채 날짜 — 장부 줄이 없어 넥스가 되풀이 거절당하던 것
+  formerHouseAcquisitionDate: '종전주택이 이번에 파는 집이면 그 자산의 취득일 줄에 적고, 일시적 2주택 판정은 판정 도구 입력에 바로 넣으세요',
+  newHouseAcquisitionDate: '신규주택 취득일은 장부 줄이 없습니다 — 일시적 2주택 판정 도구 입력에 바로 넣고, 근거는 검토서에 적으세요',
+  formerHouseTransferDate: '종전주택 양도일은 장부 「기준일」(양도일) 칸에 적으세요'
 };
 function ledgerFixPath_(path) {
   const p = String(path || '').trim(); let m;

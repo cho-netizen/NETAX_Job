@@ -279,5 +279,26 @@ if (real && fs.existsSync(real)) {
   r = e.ctx.si_night_([{ sid: tm[1], do: '효과', before: 12, after: 1 }]); ok(get(tm[1]).status === '효과 확인' && /반영 전 12 → 반영 뒤 1/.test(get(tm[1]).why), '나아진 고침 → 효과 확인');
   const u = e.rows().filter(o => +o.pri === 1 && ['새로', '고치는 중', '다시 생김'].includes(o.status))[0]; if (u) { r = e.ctx.si_night_([{ sid: u.id, do: '닫음', why: '고친 커밋 abc1234가 운영에 있음' }]); ok(r.n === 0, '급함 1은 닫지 못함'); }
 }
+// [2026-12-25] 반영 전 신고·7일 묶음 셈을 「다시 생김」으로 세지 않음(12-24 고친 줄 9건 헛판정)
+{
+  const e = env(); ['SELFIMP_SWEEP_1223', 'SELFIMP_SWEEP_1223B', 'SELFIMP_SWEEP_1223C', 'SELFIMP_SWEEP_1223D'].forEach(k => e.props[k] = '1');
+  const gap = at => ({ at, 요청: '시험 달력 일정 등록' }), paid = { repeats: [{ kind: 'pre', label: '미리 읽기', pattern: 'p1', count: 113, krw: 4392, sample: '시험' }] };
+  const rep = gaps => R({ gaps, gasify: paid });
+  const G = () => e.rows().filter(o => /^gap:/.test(o.fp))[0], P = () => e.rows().filter(o => /^paid:pre/.test(o.fp))[0];
+  e.day('2026-12-23'); e.ctx.si_sync_(rep([gap('2026-12-14 21:50')]));
+  e.day('2026-12-24'); e.ctx.si_markIds_([G().id, P().id], 'abc1234');
+  e.day('2026-12-25'); e.ctx.si_sync_(rep([gap('2026-12-14 21:50')]));
+  ok(G().status === '반영됨', '반영 전 신고(12-14)만 있으면 다시 생김 아님 — ' + G().status);
+  ok(P().status === '반영됨', '7일 묶음은 반영 뒤 이레까지 다시 생김 아님 — ' + P().status);
+  // 이미 헛으로 다시 열린 줄은 거둔다 — 다른 까닭(효과 없음 등)으로 열린 줄은 그대로
+  e.patch(G().fp, { status: '다시 생김', why: '반영(2026-12-24) 뒤 또 보임' }); e.patch(P().fp, { status: '다시 생김', why: '효과 없음 — 12 → 12' });
+  e.day('2026-12-26'); e.ctx.si_sync_(rep([gap('2026-12-14 21:50')]));
+  ok(G().status === '반영됨', '헛 「다시 생김」 거둠 — ' + G().status); ok(P().status === '다시 생김', '다른 까닭으로 열린 줄은 그대로 — ' + P().status);
+  // 반영 뒤 새 신고면(옛 신고가 뒤에 섞여 있어도) 다시 생김
+  e.day('2026-12-27'); e.ctx.si_sync_(rep([gap('2026-12-26 10:00'), gap('2026-12-14 21:50')]));
+  ok(G().status === '다시 생김', '반영 뒤 새 신고는 다시 생김 — ' + G().status);
+  e.patch(P().fp, { status: '반영됨', why: '' }); e.day('2026-12-31'); e.ctx.si_sync_(rep([]));
+  ok(P().status === '다시 생김', '이레가 지나도 되풀이면 다시 생김 — ' + P().status);
+}
 console.log(fail ? '실패 ' + fail + ' · 통과 ' + pass : '모두 통과 ' + pass);
 process.exit(fail ? 1 : 0);
