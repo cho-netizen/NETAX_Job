@@ -1,0 +1,187 @@
+<!-- [2026.12.25] 설정 › 조직·지침 탭 「조직도」 카드 — 세무사님 "설정에 조직도를 반영하고 구성원에 포커스를 올리면 담당업무가 펼치지도록 하자"
+     업무관리자 폴더의 「넥스_업무분장표.md」를 읽어 그대로 그린다(여기에 팀 이름·업무를 적어 두지 않는다). 표를 고치면 조직도도 따라 바뀐다. -->
+<style>
+  #stOrgCard .og-head{ display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  #stOrgCard .og-head h3{ margin:0; }
+  #stOrgCard .og-guide{ font-size:12.5px; color:var(--sub); margin:4px 0 12px; }
+  #stOrgBody{ position:relative; }
+  .og-top{ display:flex; flex-direction:column; align-items:center; }
+  .og-row{ display:flex; flex-wrap:wrap; justify-content:center; gap:8px; }
+  .og-line{ width:2px; height:14px; background:var(--gold); }
+  .og-seat{ font:inherit; font-size:13px; line-height:1.3; padding:6px 10px; border:1px solid var(--line); border-radius:8px; background:var(--panel); color:var(--ink); cursor:pointer; text-align:left; }
+  .og-seat small{ font-size:11px; opacity:.75; margin-left:5px; white-space:nowrap; }
+  .og-seat:hover, .og-seat:focus-visible, .og-seat.on{ border-color:var(--gold); background:rgba(200,162,68,0.16); outline:none; }
+  .og-seat.boss{ background:var(--navy); border-color:var(--navy); color:#fff; font-weight:700; padding:8px 22px; }
+  .og-seat.boss:hover, .og-seat.boss:focus-visible, .og-seat.boss.on{ background:var(--navy); box-shadow:0 0 0 2px var(--gold); }
+  .og-seat.chief{ font-weight:700; border-color:var(--gold); }
+  .og-depts{ display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:10px; border-top:2px solid var(--gold); padding-top:12px; }
+  .og-dept{ border:1px solid var(--line); border-radius:10px; padding:8px; display:flex; flex-direction:column; gap:6px; background:var(--gray-bg); }
+  .og-dept > .og-seat.dept{ border-color:transparent; background:transparent; font-weight:700; text-align:center; font-size:13.5px; }
+  .og-dept > .og-seat.dept:hover, .og-dept > .og-seat.dept:focus-visible, .og-dept > .og-seat.dept.on{ border-color:var(--gold); }
+  .og-pop{ position:absolute; z-index:30; box-sizing:border-box; width:380px; max-width:100%; max-height:420px; overflow:auto; background:var(--panel); color:var(--ink); border:1px solid var(--gold); border-radius:10px; box-shadow:0 8px 24px rgba(0,0,0,.22); padding:12px 14px; font-size:13px; line-height:1.55; }
+  .og-pop h4{ margin:0 0 2px; font-size:14.5px; }
+  .og-pop .ai{ font-size:12px; color:var(--sub); margin-bottom:6px; }
+  .og-pop b.t{ display:block; margin-top:8px; color:var(--gold-ink); font-size:12.5px; }
+  .og-pop ul{ margin:2px 0 0; padding-left:18px; }
+</style>
+<script>
+(function(){
+  var FILE_ = '넥스_업무분장표.md';
+  // 업무분장표 [ ] 안 조합 이름의 뜻(넥스_조직도.md 와 같음)
+  var AI_ = { 'GAS':'GAS', '클AP':'클로드 API(넥스)', '클저':'클로드 앱 저가 모델', '클중':'클로드 앱 중가 모델', '클고':'클로드 앱 고가 모델',
+    '젬앱':'제미나이 앱', '젬웤':'구글 워크스페이스 자동 흐름의 제미나이', '젬AP':'제미나이 무료 API' };
+  var st_ = { loading:false, at:0, md:null, fileId:'', seats:[], pinned:null, timer:0 };
+
+  function esc_(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]; }); }
+  function clean_(s){ return String(s || '').split('**').join('').trim(); }
+  function name_(s){ var m = /^(.*?)\s*\[([^\]]*)\]\s*$/.exec(clean_(s)); return m ? { name:m[1].trim(), ai:m[2].trim() } : { name:clean_(s), ai:'' }; }
+  function aiText_(ai){
+    if (!ai) return '';
+    if (ai === 'GAS') return 'GAS로만 합니다(AI 비용 없음)';
+    return ai.split('+').map(function(k){ k = k.trim(); return AI_[k] || k; }).join(' + ');
+  }
+
+  // 「## 제목」마다 자리 표(첫 칸 「자리」, 둘째 칸 「맡는 일」)를 읽는다. 자리 표가 없는 절(지휘와 보고 등)은 조직도에 넣지 않는다.
+  function parse_(md){
+    var out = { boss:[], direct:[], depts:[] }, sec = null, kind = '';
+    String(md || '').split(/\r?\n/).forEach(function(ln){
+      var h = /^##\s+(.+)$/.exec(ln);
+      if (h) { sec = { n:name_(h[1]), desc:'', seats:[] }; kind = ''; return; }
+      if (!sec) return;
+      if (ln.charAt(0) !== '|') { kind = ''; if (ln.trim() && !sec.desc && !sec.seats.length) sec.desc = clean_(ln); return; }
+      var c = ln.trim().replace(/^\||\|$/g, '').split('|').map(clean_);
+      if (/^:?-+:?$/.test(c[0])) return;
+      if (!kind) { kind = c[0] === '자리' && c[1] === '맡는 일' ? 'seat' : c[0].indexOf('대표가 정하실 일') === 0 ? 'boss' : 'etc'; return; }
+      if (kind === 'boss') out.boss.push({ what:c[0], from:c[1] || '' });
+      if (kind === 'seat') {
+        if (!sec.seats.length) { if (sec.n.name === '대표 직속') out.direct = sec.seats; else out.depts.push(sec); }
+        var n = name_(c[0]);
+        sec.seats.push({ name:n.name, ai:n.ai, work:c[1] || '', give:c[2] || '', no:c[3] || '' });
+      }
+    });
+    return out;
+  }
+
+  // 쉼표로 이어진 긴 글을 한 줄씩 — 괄호 안 쉼표에서는 끊지 않는다.
+  function split_(s, sep){
+    var a = [], d = 0, cur = '';
+    String(s).split('').forEach(function(ch){
+      if (ch === '(') d++; if (ch === ')') d = Math.max(0, d - 1);
+      if (ch === sep && !d) { a.push(cur); cur = ''; } else cur += ch;
+    });
+    a.push(cur);
+    return a.map(function(x){ return x.trim(); }).filter(Boolean);
+  }
+  function list_(title, items){ return items.length ? '<b class="t">' + title + '</b><ul>' + items.map(function(x){ return '<li>' + esc_(x) + '</li>'; }).join('') + '</ul>' : ''; }
+
+  function seatBtn_(cls, name, ai, html){
+    st_.seats.push(html);
+    return '<button type="button" class="og-seat ' + cls + '" aria-expanded="false" data-og="' + (st_.seats.length - 1) + '">' + esc_(name) + (ai ? '<small>' + esc_(ai) + '</small>' : '') + '</button>';
+  }
+  function seat_(s, cls){
+    return seatBtn_(cls || '', s.name, s.ai, '<h4>' + esc_(s.name) + '</h4><div class="ai">' + esc_(aiText_(s.ai)) + '</div>'
+      + list_('맡는 일', split_(s.work, ',')) + list_('내놓는 것', split_(s.give, ',')) + list_('맡지 않는 일 → 넘길 곳', split_(s.no, '/')));
+  }
+
+  function render_(){
+    var box = document.getElementById('stOrgBody'); if (!box) return;
+    var o = parse_(st_.md);
+    st_.seats = []; st_.pinned = null;
+    if (!o.depts.length) { box.innerHTML = '<div class="empty">업무분장표에서 부서 표를 찾지 못했습니다. 「업무분장표 고치기」로 표를 확인해 주세요.</div>'; return; }
+    var chief = o.direct.filter(function(s){ return s.name === '총괄실장'; }), staff = o.direct.filter(function(s){ return s.name !== '총괄실장'; });
+    var h = '<div class="og-top">' + seatBtn_('boss', '대표', '', '<h4>대표</h4><div class="ai">팀이 준비하고 대표가 정하실 일</div>'
+      + list_('정하실 일 — 준비해 올리는 자리', o.boss.map(function(b){ return b.what + (b.from ? ' — ' + b.from : ''); })));
+    if (staff.length) h += '<div class="og-line"></div><div class="og-row">' + staff.map(function(s){ return seat_(s); }).join('') + '</div>';
+    if (chief.length) h += '<div class="og-line"></div>' + chief.map(function(s){ return seat_(s, 'chief'); }).join('');
+    h += '<div class="og-line"></div></div><div class="og-depts">' + o.depts.map(function(d){
+      return '<div class="og-dept">' + seatBtn_('dept', d.n.name, '', '<h4>' + esc_(d.n.name) + '</h4><div>' + esc_(d.desc) + '</div>' + list_('팀', d.seats.map(function(s){ return s.name; })))
+        + d.seats.map(function(s){ return seat_(s); }).join('') + '</div>';
+    }).join('') + '</div>';
+    box.innerHTML = h;
+  }
+
+  function close_(){
+    clearTimeout(st_.timer); st_.pinned = null;
+    var p = document.getElementById('stOrgPop'); if (p) p.remove();
+    document.querySelectorAll('#stOrgBody .og-seat.on').forEach(function(b){ b.classList.remove('on'); b.setAttribute('aria-expanded', 'false'); });
+  }
+  function open_(btn){
+    if (btn.classList.contains('on')) { clearTimeout(st_.timer); return; }
+    close_();
+    var box = document.getElementById('stOrgBody'), p = document.createElement('div');
+    p.id = 'stOrgPop'; p.className = 'og-pop'; p.innerHTML = st_.seats[+btn.dataset.og] || '';
+    box.appendChild(p);
+    btn.classList.add('on'); btn.setAttribute('aria-expanded', 'true');
+    // 글자 크기 확대가 걸려 있어도 맞게 — 화면에서 잰 값을 이 칸의 눈금으로 나눈다.
+    var r = box.getBoundingClientRect(), b = btn.getBoundingClientRect(), k = (r.width / box.offsetWidth) || 1;
+    var scr = btn.closest('.view-body'), sr = scr ? scr.getBoundingClientRect() : { top:0, bottom:window.innerHeight };
+    var top = Math.max(0, sr.top), bot = Math.min(window.innerHeight - 76, sr.bottom);
+    var below = (bot - b.bottom) / k - 12, above = (b.top - top) / k - 12, h = p.offsetHeight;
+    var up = h > below && above > below, room = Math.max(140, up ? above : below);
+    if (h > room) { p.style.maxHeight = Math.min(420, room) + 'px'; h = p.offsetHeight; }
+    p.style.left = Math.max(0, Math.min((b.left - r.left) / k, box.offsetWidth - p.offsetWidth)) + 'px';
+    p.style.top = (up ? (b.top - r.top) / k - h - 4 : (b.bottom - r.top) / k + 4) + 'px';
+  }
+  function seatOf_(t){ return t && t.closest ? t.closest('#stOrgBody .og-seat') : null; }
+
+  function bind_(){
+    var box = document.getElementById('stOrgBody'); if (!box) return;
+    box.addEventListener('pointerover', function(e){
+      if (e.pointerType !== 'mouse') return;
+      if (e.target.closest('.og-pop')) { clearTimeout(st_.timer); return; }
+      var b = seatOf_(e.target); if (b && !st_.pinned) open_(b);
+    });
+    box.addEventListener('pointerout', function(e){
+      if (e.pointerType !== 'mouse' || st_.pinned) return;
+      clearTimeout(st_.timer); st_.timer = setTimeout(close_, 220);
+    });
+    box.addEventListener('focusin', function(e){ var b = seatOf_(e.target); if (b && b.matches(':focus-visible')) open_(b); });
+    box.addEventListener('focusout', function(e){ if (!st_.pinned && !(e.relatedTarget && box.contains(e.relatedTarget))) { clearTimeout(st_.timer); st_.timer = setTimeout(close_, 220); } });
+    // 누르면 고정 — 다시 누르거나 바깥을 누르거나 Esc면 접힘
+    document.addEventListener('click', function(e){
+      var b = seatOf_(e.target);
+      if (b) { if (st_.pinned === b) { close_(); return; } open_(b); st_.pinned = b; return; }
+      if (document.getElementById('stOrgPop') && !e.target.closest('.og-pop')) close_();
+    });
+    document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && document.getElementById('stOrgPop')) close_(); });
+    document.getElementById('stOrgEdit').addEventListener('click', function(){
+      if (st_.fileId && typeof goToReportWriter_ === 'function') goToReportWriter_('', { fileId: st_.fileId, noDocTypeAsk: true });
+    });
+    // 설정 화면을 열 때 조직·지침 탭이 켜져 있으면 읽는다(탭을 누를 때는 settings.html 이 부른다)
+    var v = document.getElementById('view-settings');
+    if (v) new MutationObserver(function(){ if (v.classList.contains('active') && document.getElementById('stOrgCard').style.display !== 'none') window.nxOrgLoad_(); }).observe(v, { attributes:true, attributeFilter:['class'] });
+  }
+
+  window.nxOrgLoad_ = function(){
+    var box = document.getElementById('stOrgBody'), tok = '';
+    try { tok = sessionStorage.getItem('nxManageSessionToken') || ''; } catch (e) {}
+    if (!box || !tok || st_.loading || Date.now() - st_.at < 15000) return;
+    st_.loading = true;
+    // 답이 끝내 안 오면 「불러오는 중」에 묶이지 않게 40초 뒤 풀고 다시 부르는 단추를 보인다(늦게 온 앞 답은 버린다)
+    var no = st_.no = (st_.no || 0) + 1;
+    setTimeout(function(){
+      if (st_.no !== no || !st_.loading) return;
+      st_.loading = false; st_.no++;
+      if (!st_.md) { box.innerHTML = '<div class="empty">조직도 답이 오지 않습니다. <button type="button" class="ghost-btn">다시 불러오기</button></div>'; box.querySelector('button').onclick = function(){ window.nxOrgLoad_(); }; }
+    }, window.nxOrgWaitMs_ || 40000);
+    if (!st_.md) box.innerHTML = '<div class="empty">조직도를 불러오는 중입니다…</div>';
+    callGas('sysadmin_list', {}).then(function(res){
+      if (!res || res.error) throw new Error((res && res.error) || '파일 목록을 받지 못했습니다');
+      var it = (res.items || []).filter(function(x){ return x.name === FILE_ && x.fileId; })[0];
+      if (!it) throw new Error('업무관리자 폴더에서 ' + FILE_ + ' 파일을 찾지 못했습니다');
+      st_.fileId = it.fileId; document.getElementById('stOrgEdit').style.display = '';
+      return callGas('readFile', { fileId: it.fileId });
+    }).then(function(r){
+      if (st_.no !== no) return;
+      if (!r || r.error || !r.content) throw new Error((r && r.error) || '업무분장표를 읽지 못했습니다');
+      st_.loading = false; st_.at = Date.now();
+      if (r.content !== st_.md) { st_.md = r.content; render_(); }
+    }).catch(function(e){
+      if (st_.no !== no) return;
+      st_.loading = false;
+      if (!st_.md) box.innerHTML = '<div class="empty">조직도를 불러오지 못했습니다: ' + esc_(e && e.message || e) + '</div>';
+    });
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind_); else bind_();
+})();
+</script>

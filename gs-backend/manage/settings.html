@@ -22,6 +22,8 @@
   <!-- [2026.10.31] 세무사님 "하위탭명에 번호를 붙인 것은 대체 이유가 뭔가?" — 탭 차례에 뜻이 없어 번호를 뗌, 모양은 공통 하위 탭(style.html .nx-tab) -->
   <div id="stTabs" class="nx-tabbar" style="padding:0 14px;">
     <button type="button" class="nx-tab" data-sttab="1">기본</button>
+    <!-- [2026.12.25] 세무사님 "<넥스>라는 항목명이 이상하다" → 탭 이름 「조직·지침」. 조직도 카드는 orgchart.html -->
+    <button type="button" class="nx-tab" data-sttab="6">조직·지침</button>
     <button type="button" class="nx-tab" data-sttab="2">시스템 관리</button>
     <button type="button" class="nx-tab" data-sttab="3">운영·반영</button>
     <button type="button" class="nx-tab" data-sttab="4">정비도구</button>
@@ -342,6 +344,11 @@
     <!-- [2026.11.12] 세무사님 "설정-시스템관리가 너무 지저분하다 … 분류만 다시 한다는 것인가? 처리는 하지 않고?" → 확인조치사항 112건을 처리해 세무사님 몫만 남기고, 탭 ②는 카드 셋으로:
          ① (11-12 세무사님 "합쳐라" — 확인조치사항 카드는 대시보드 「답하실 것」 안으로, 법령 판단 기록도 그 안에 접힘) ② 어젯밤 점검(운영 버전·야간 점검 줄 + 규칙·AI 점검 + 지침·템플릿 정비, 묶음마다 접힘)
          ③ 지침 파일. 열쇠 관리·바로가기(개발자 성격)는 ③ 운영·반영 탭으로. -->
+    <div class="card" data-sttab="6" id="stOrgCard">
+      <div class="og-head"><h3>조직도</h3><button type="button" class="ghost-btn" id="stOrgEdit" style="display:none;">업무분장표 고치기</button></div>
+      <div class="og-guide">자리에 마우스를 올리거나 누르면 담당업무가 펼쳐집니다.</div>
+      <div id="stOrgBody"></div>
+    </div>
     <div class="card sa-scope" data-sttab="2" id="stSysCheckCard">
       <h3>어젯밤 점검</h3>
       <div class="nx-help">매일 새벽 저절로 도는 점검의 결과입니다 — 운영 버전·혼자 도는 점검, 규칙·AI 지침 점검, 지침·템플릿 정비 판정·제안. 손댈 것이 있는 묶음만 펼쳐져 있고, 나머지는 제목을 눌러 펼칩니다.</div>
@@ -562,7 +569,7 @@
       n = String(n || '1');
       Array.prototype.forEach.call(view.querySelectorAll('.card[data-sttab]'), function(c){ c.style.display = c.getAttribute('data-sttab') === n ? '' : 'none'; });
       Array.prototype.forEach.call(document.querySelectorAll('#stTabs [data-sttab]'), function(b){ var on = b.getAttribute('data-sttab') === n; b.classList.toggle('active', on); });
-      try { localStorage.setItem('nxSettingsTab', n); } catch (e) {}
+      try { localStorage.setItem('nxSettingsTab', n); } catch (e) {} if (n === '6' && typeof window.nxOrgLoad_ === 'function') window.nxOrgLoad_();
     }
     window.stShowTab_ = show;
     document.getElementById('stTabs').addEventListener('click', function(e){ var b = e.target.closest('[data-sttab]'); if (b) show(b.getAttribute('data-sttab')); });
