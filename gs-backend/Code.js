@@ -7219,6 +7219,14 @@ function toolProposeNewBusinessManager(name, content) {
 // 끌어당기는 힘만 줄어든다. 필요하면 같은 도구를 다시 호출해서 원문을 다시 가져오면 된다.
 const OLD_TOOL_RESULT_TRIM_THRESHOLD = 800;
 
+// 세무사님 말씀이 아니라 일하는 도중의 글인가 — 도구 결과가 들었거나, GAS가 돌려보낸 글(「[… — GAS 자동」으로 시작: NexJob.js 되짚기·NexOrders.js 보고 재촉)
+function isStepMsg_(m) {
+  if (!m || m.role !== 'user' || !Array.isArray(m.content) || !m.content.length) return false;
+  if (m.content.some(function (b) { return b && b.type === 'tool_result'; })) return true;
+  const b0 = m.content[0];
+  return m.content.length === 1 && !!b0 && b0.type === 'text' && /^\[[^\]\n]{1,30} — GAS 자동/.test(String(b0.text || ''));
+}
+
 function trimOldToolResults_(messages) {
   const lastIndex = messages.length - 1;
   // [2026.10.30] "이번 턴"은 세무사님이 마지막으로 하신 말씀(글이 든 user 메시지)부터 끝까지다 — 그 뒤 도구 왕복의 결과는 줄이지 않는다.
@@ -7228,12 +7236,16 @@ function trimOldToolResults_(messages) {
   for (let i = lastIndex; i >= 0; i--) {
     const mm = messages[i];
     if (!mm || mm.role !== 'user') continue;
-    const isToolResultOnly = Array.isArray(mm.content) && mm.content.length && mm.content.every(function (b) { return b && b.type === 'tool_result'; });
-    if (!isToolResultOnly) { turnStart = i; break; }
+    // [2026-12-30] 도구 결과가 「든」 글이면 이번 턴이다(예전엔 도구 결과「만」 든 글). 12-08부터 결과 뒤에 되새김 한 줄이 붙어(NexJob.js) 단계마다 새 말씀으로 잘못 알고
+    //  바로 앞 단계 결과까지 지웠다 — 앞 대화가 바뀌니 받아 둔 몫(캐시)도 깨져 대화를 제값에 다시 올렸다(12월 약 13만 원). GAS가 끝내기 전에 돌려보낸 글도 세무사님 말씀이 아니다.
+    if (!isStepMsg_(mm)) { turnStart = i; break; }
   }
-  // 이번 턴 안에서도 아주 긴 차례가 글을 한없이 키우지 않게 — 최근 6단계(도구 결과 메시지 6개)는 그대로, 그보다 앞선 단계는 8천 자 넘는 결과만 줄인다(계산 결과·짧은 조회는 그대로 남음)
-  let recentCut = turnStart, seen = 0; // 6단계가 안 되면 이번 턴 전부가 "최근"
-  for (let i = lastIndex; i > turnStart; i--) { const mm = messages[i]; if (mm && mm.role === 'user' && Array.isArray(mm.content)) { seen++; if (seen === 6) { recentCut = i; break; } } }
+  // 이번 턴 안에서도 아주 긴 차례가 글을 한없이 키우지 않게 — 최근 6단계(적어도)는 그대로, 그보다 앞선 단계는 8천 자 넘는 결과만 줄인다(계산 결과·짧은 조회는 그대로 남음)
+  //  [2026-12-30] 줄이는 자리는 여섯 단계마다 한 번에 옮긴다 — 단계마다 하나씩 옮기면 8단계부터 매번 앞 대화가 바뀌어 받아 둔 몫(캐시)이 깨진다. 그래서 최근 6~11단계가 남는다.
+  const stepAt = [];
+  for (let i = turnStart + 1; i <= lastIndex; i++) { const mm = messages[i]; if (mm && mm.role === 'user' && Array.isArray(mm.content)) stepAt.push(i); }
+  const cutN = Math.floor(Math.max(0, stepAt.length - 6) / 6) * 6; // 줄일 단계 수: 0(11단계까지) → 6(12~17) → 12 …
+  const recentCut = cutN ? stepAt[cutN] : turnStart; // 0이면 이번 턴 전부가 "최근"
   const limitFor = function (idx) { return idx < turnStart ? OLD_TOOL_RESULT_TRIM_THRESHOLD : (idx < recentCut ? 8000 : Infinity); };
   return messages.map(function (m, idx) {
     if (limitFor(idx) === Infinity) return m; // 이번 턴의 최근 단계(마지막 말씀 포함)는 절대 건드리지 않음
