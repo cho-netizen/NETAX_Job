@@ -32,7 +32,7 @@ ok(C[H] && /haiku-5-5/.test(H) && /sonnet-5-6/.test(S) && /opus-5-6/.test(O), '�
 ok(!('model' in order('고객팀', '', 'x').base) || order('고객팀', '', 'x').base.model === undefined, '표시가 없는데 모델을 적음');
 ['클AP저', '클AP', '클AP고', ''].forEach(m => ok(ev('or_viaOf_')(m) === 'nex', m + '가 넥스로 가지 않음')); ['클저', '클중', '클고'].forEach(m => ok(ev('or_viaOf_')(m) === 'app', m + '가 앱으로 가지 않음'));
 { // 업무분장표 글에서 그대로 읽히는지
-  delete cache.or_teams2; Object.assign(ctx, { toolLoadBusinessManager: () => ({ content: '| 가팀 [GAS+클AP저] | 일 | 답 | x |\n| 나팀 [GAS+클AP고] | 일 | 답 | x |\n| 다팀 [GAS] | 일 | 답 | x |' }), getBusinessManagerFolder_: () => ({ getFiles: () => ({ hasNext: () => false }) }) });
+  delete cache.or_teams3; Object.assign(ctx, { toolLoadBusinessManager: () => ({ content: '| 가팀 [GAS+클AP저] | 일 | 답 | x |\n| 나팀 [GAS+클AP고] | 일 | 답 | x |\n| 다팀 [GAS] | 일 | 답 | x |' }), getBusinessManagerFolder_: () => ({ getFiles: () => ({ hasNext: () => false }) }) });
   ok(ev('or_teams_')().map(t => t.name + ':' + ev('or_markOf_')(t.ai)).join() === '가팀:low,나팀:high,다팀:', '업무분장표의 표시를 읽지 못함');
 }
 

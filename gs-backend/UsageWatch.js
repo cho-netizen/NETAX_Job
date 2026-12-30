@@ -373,10 +373,26 @@ function uwCostRows_(ym) {
   var id = PropertiesService.getScriptProperties().getProperty('AI_COST_SHEET_ID'); if (!id) return null;
   var sh = SpreadsheetApp.openById(id).getSheetByName(ym); if (!sh) return null;
   if (sh.getLastRow() < 2) return [];
-  return sh.getRange(2, 1, sh.getLastRow() - 1, 16).getValues().filter(function (r) { return /^claude/.test(String(r[5])); }).map(function (r) {
+  return sh.getRange(2, 1, sh.getLastRow() - 1, 20).getValues().filter(function (r) { return /^claude/.test(String(r[5])); }).map(function (r) {
     return { d: r[0] instanceof Date ? Utilities.formatDate(r[0], 'Asia/Seoul', 'yyyy-MM-dd') : String(r[0]).slice(0, 10), caseId: String(r[1] || ''), caseName: String(r[2] || ''), kind: String(r[4] || '그 밖'), model: String(r[5]),
-      fresh: (+r[10] || 0) + (+r[11] || 0), cr: +r[12] || 0, out: +r[13] || 0, won: +r[15] || 0 };
+      fresh: (+r[10] || 0) + (+r[11] || 0), cr: +r[12] || 0, out: +r[13] || 0, won: +r[15] || 0, q: String(r[17] || ''), team: String(r[18] || ''), order: String(r[19] || '') };
   });
+}
+// 업무지시로 한 일은 적힌 팀, 지시 없이 한 일은 그 일을 맡은 팀(업무분장표)
+var UW_KIND_TEAM_ = { '넥스 대화': '총괄실장', '넥스 대화 마무리': '총괄실장', '넥스 미리 읽기': '총괄실장', 'AI 회의': '총괄실장', '서류 판단': '서류팀', '고객 이름 찾기': '서류팀', '세액 2중 검증': '세액팀', '상담 녹음 요약': '고객팀', '모델 견주기': '인사실', '블로그 글감': '콘텐츠팀', '쇼츠 대본': '콘텐츠팀', '보고서': '보고서팀', '지침 점검': '법령지침팀', '템플릿 점검': '법령지침팀' };
+function uwTeamOf_(x) { return x.kind === '모델 견주기' ? '인사실' : x.team || UW_KIND_TEAM_[x.kind] || '팀을 모름'; }
+function uwTeams_(rows, prev) {
+  var pt = {}; uwGroup_(prev, uwTeamOf_).forEach(function (x) { pt[x.name] = x.won; });
+  return uwGroup_(rows, uwTeamOf_).map(function (t) {
+    var mine = rows.filter(function (x) { return uwTeamOf_(x) === t.name; });
+    t.prev = pt[t.name] || 0; t.order = Math.round(mine.reduce(function (s, x) { return s + (x.order ? x.won : 0); }, 0));
+    t.works = uwGroup_(mine, function (x) { return x.order ? '업무지시' : x.kind; }).slice(0, 4);
+    return t;
+  });
+}
+function uwOrders_(rows) {
+  var m = {}; (rows || []).forEach(function (x) { if (x.order && !m[x.order]) m[x.order] = { team: uwTeamOf_(x), q: x.q }; });
+  return uwGroup_(rows, function (x) { return x.order; }).slice(0, 10).map(function (o) { o.team = m[o.name].team; o.q = m[o.name].q; return o; });
 }
 function uwGroup_(rows, key) {
   var g = {}; (rows || []).forEach(function (x) { var k = key(x); if (!k) return; g[k] = g[k] || { won: 0, n: 0 }; g[k].won += x.won; g[k].n++; });
@@ -409,14 +425,61 @@ function uwBudget_(ym) {
   var kinds = uwGroup_(rows, function (x) { return x.kind; }); kinds.forEach(function (x) { x.prev = pk[x.name] || 0; });
   var part = function (k) { return Math.round((rows || []).reduce(function (s, x) { return s + x[k]; }, 0)); };
   return { ok: true, ym: ym, cur: ym === cur, plan: plan, plans: plans, used: used, prevYm: pym, prevUsed: prevUsed, forecast: forecast, how: how, perDay: perDay, goal: goal, left: goal - used, over: forecast != null && forecast > goal,
-    kinds: kinds.slice(0, 10), models: uwGroup_(rows, function (x) { return x.model; }).slice(0, 6), cases: uwGroup_(rows, function (x) { return x.caseId && (x.caseName || x.caseId); }).slice(0, 5), days: uwGroup_(rows, function (x) { return x.d; }).slice(0, 3),
+    teams: uwTeams_(rows, prev), orders: uwOrders_(rows), kinds: kinds.slice(0, 10), models: uwGroup_(rows, function (x) { return x.model; }).slice(0, 6), cases: uwGroup_(rows, function (x) { return x.caseId && (x.caseName || x.caseId); }).slice(0, 5), days: uwGroup_(rows, function (x) { return x.d; }).slice(0, 3),
     parts: { fresh: part('fresh'), cacheRead: part('cr'), out: part('out') }, manual: { credit: set.credit || null, sub: set.sub || null }, set: { budgetKrw: set.budgetKrw || null }, notes: notes };
 }
 // 봇·알림에 나가는 한 줄(달러, 사건명 없음)
 function uwBudgetLine_(b) {
   var mx = (b.plans || []).filter(function (p) { return p.name === '맥스'; })[0];
   return '💰 예산실 — ' + (b.cur ? '이번 달' : b.ym) + ' 넥스 ' + uwUsd_(b.used) + '달러' + (b.cur ? (b.forecast != null ? ', 월말 전망 ' + uwUsd_(b.forecast) + '달러' : ', 월말 전망은 아직') : '')
-    + ' / 목표 ' + uwUsd_(b.goal) + '달러' + (b.over ? ' 넘음' : b.cur ? ', 남은 돈 ' + uwUsd_(b.left) + '달러' : ' 안') + (!b.cur && mx ? ' · 맥스였다면 총 ' + mx.total + '달러' : '');
+    + ' / 목표 ' + uwUsd_(b.goal) + '달러' + (b.over ? ' 넘음' : b.cur ? ', 남은 돈 ' + uwUsd_(b.left) + '달러' : ' 안') + (!b.cur && mx ? ' · 맥스였다면 총 ' + mx.total + '달러' : '')
+    + (b.teams && b.teams[0] ? ' · 가장 많이 쓴 팀 ' + b.teams[0].name + ' ' + uwUsd_(b.teams[0].won) + '달러' : '');
+}
+// ---------- [2026-12-31] 예산실 주간보고 — 세무사님 「팀별 업무별 예산사용현황을 모니터링해서 보고서에 반영해야 한다」 「주간보고로서 월요일 아침 6시이다」 ----------
+//  지난주 월~일을 그 앞주와 견준다. 1분 틱이 월요일 6시에 한 번 부른다(예약 실행을 새로 걸지 않음). 틱이 쉬었으면 정오 전까지 늦게라도, 못 보내면 세 번까지.
+var UW_WEEK_PROP_ = 'UW_WEEKLY', UW_WEEK_HOUR_ = 6;
+function uwWeek_() {
+  var now = new Date(), day = function (n) { return Utilities.formatDate(new Date(now.getTime() - n * 86400000), 'Asia/Seoul', 'yyyy-MM-dd'); };
+  var dow = (new Date(day(0) + 'T12:00:00Z').getUTCDay() + 6) % 7; // 월요일 0
+  var from = day(dow + 7), to = day(dow + 1), pfrom = day(dow + 14), pto = day(dow + 8), seen = {}, rows = [];
+  [pfrom, pto, from, to].forEach(function (d) { var ym = d.slice(0, 7); if (seen[ym]) return; seen[ym] = 1; rows = rows.concat(uwCostRows_(ym) || []); });
+  var cut = function (a, b) { return rows.filter(function (x) { return x.d >= a && x.d <= b; }); }, sum = function (l) { return Math.round(l.reduce(function (s, x) { return s + x.won; }, 0)); };
+  var cur = cut(from, to), prev = cut(pfrom, pto), pk = {}; uwGroup_(prev, function (x) { return x.kind; }).forEach(function (x) { pk[x.name] = x.won; });
+  var kinds = uwGroup_(cur, function (x) { return x.kind; }); kinds.forEach(function (x) { x.prev = pk[x.name] || 0; });
+  return { ok: true, week: true, from: from, to: to, used: sum(cur), prevUsed: sum(prev), teams: uwTeams_(cur, prev), kinds: kinds, orders: uwOrders_(cur), month: uwBudget_() };
+}
+// 텔레그램으로 가는 글 — 달러로, 사건명과 지시 말씀은 싣지 않는다
+function uwWeekText_(w) {
+  var u = function (v) { return uwUsd_(v) + '달러'; }, m = w.month, md = function (d) { return Number(d.slice(5, 7)) + '/' + Number(d.slice(8, 10)); };
+  var out = ['💰 예산실 주간보고 (' + md(w.from) + '~' + md(w.to) + ')', '지난주 ' + u(w.used) + ' · 그 앞주 ' + u(w.prevUsed),
+    '이번 달 ' + u(m.used) + (m.forecast != null ? ' · 월말 전망 ' + u(m.forecast) : ' · 월말 전망은 아직') + ' · 목표 ' + u(m.goal) + (m.over ? ' ⚠ 넘음' : ''), '요금제 ' + m.plan + ' · 총지출 ' + m.plans.map(function (p) { return p.name + ' ' + p.total + '달러'; }).join(', ')];
+  if (!w.teams.length) return out.concat('', '지난주 비용 기록이 없습니다.').join('\n');
+  out.push('', '■ 팀별(괄호는 그 앞주)'); w.teams.slice(0, 8).forEach(function (t) { out.push('· ' + t.name + ' ' + u(t.won) + ' (' + uwUsd_(t.prev) + ')'); });
+  out.push('', '■ 업무별(괄호는 그 앞주)'); w.kinds.slice(0, 6).forEach(function (k) { out.push('· ' + k.name + ' ' + u(k.won) + ' (' + uwUsd_(k.prev) + ')'); });
+  if (w.orders.length) { out.push('', '■ 많이 든 업무지시'); w.orders.slice(0, 5).forEach(function (o) { out.push('· ' + o.name + ' ' + o.team + ' ' + u(o.won)); }); }
+  return out.join('\n');
+}
+function uwWeeklyTick_() {
+  var now = new Date(), h = Number(Utilities.formatDate(now, 'Asia/Seoul', 'HH')), today = Utilities.formatDate(now, 'Asia/Seoul', 'yyyy-MM-dd');
+  if (h < UW_WEEK_HOUR_ || h >= 12 || new Date(today + 'T12:00:00Z').getUTCDay() !== 1) return false;
+  var P = PropertiesService.getScriptProperties(), st = {}; try { st = JSON.parse(P.getProperty(UW_WEEK_PROP_) || '{}'); } catch (e) { st = {}; }
+  if (st.d !== today) st = { d: today, n: 0, sent: {} };
+  if (st.ok || st.n >= 3) return false;
+  st.n++; P.setProperty(UW_WEEK_PROP_, JSON.stringify(st));
+  var w = null, errs = [];
+  // 두 통을 따로 — 하나가 막혀도 다른 하나는 가고, 간 것은 다시 보내지 않는다
+  [['업무', function () { return or_weekText_(or_week_(w)); }], ['예산', function () { return uwWeekText_(w); }]].forEach(function (x) {
+    if (st.sent[x[0]]) return;
+    try {
+      w = w || uwWeek_();
+      var r = tg_send_(x[1](), { topic: 'work', buttons: [[tg_openBtn_('')]] });
+      if (r && r.ok) { st.sent[x[0]] = 1; P.setProperty(UW_WEEK_PROP_, JSON.stringify(st)); } else errs.push(x[0] + ' ' + String(r && r.error || '보내지 못함'));
+    } catch (e) { errs.push(x[0] + ' ' + String(e && e.message || e)); }
+  });
+  if (!errs.length) st.ok = 1; else st.err = errs.join(' / ').slice(0, 160);
+  P.setProperty(UW_WEEK_PROP_, JSON.stringify(st));
+  if (!st.ok && st.n >= 3) awNoticeAdd_('주간보고', '주간보고를 보내지 못함: ' + st.err + ' — 설정의 「조직도」와 「예산실 보고」 카드에서 보실 수 있음', '', 'uwweek:' + today, false);
+  return !!st.ok;
 }
 function uwBudgetSet_(body) {
   var set = uwSet_(), b = body || {}, day = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd'), num = function (v) { v = String(v).replace(/[^\d.]/g, ''); return v === '' || isNaN(Number(v)) ? null : Number(v); };
@@ -456,8 +519,7 @@ function uwBrief_(today, yest) {
   if (!r || !r.d || uwDash_(r.d) < yest) return { bad: ['· ⚠ 📊 무료 몫 재기: 어젯밤 돌지 않음(마지막 ' + (r && r.at ? r.at : '기록 없음') + ')'], ok: 0, extra: [] };
   var its = r.items || [], ok = 0;
   its.forEach(function (x) { if (x.level === '경고' || x.level === '주의') bad.push('· ' + (x.level === '경고' ? '⚠' : '△') + ' 📊 ' + x.name + ' ' + uwShort_(x)); else if (x.level === '정상') ok++; });
-  // [2026-12-31 예산실] 월요일마다 이번 달 한 줄, 매달 1일엔 지난달 보고 한 줄
-  if (r.budget && r.budget.used && new Date(today + 'T12:00:00Z').getUTCDay() === 1) extra.push('· ' + r.budget.line);
+  // [2026-12-31 예산실] 매달 1일엔 지난달 보고 한 줄(주간보고는 월요일 6시에 따로 — uwWeeklyTick_)
   if (String(today).slice(8, 10) === '01') {
     if (r.budgetPrev) extra.push('· ' + r.budgetPrev + ' — 자세한 보고서는 설정 › 점검·쓰임 「예산실 보고」');
     var big = its.filter(function (x) { return x.room === '큼'; }).map(function (x) { return x.name.replace(/\(.*$/, ''); });
@@ -486,7 +548,7 @@ function uwDispatch_(body) {
   if (a === 'uw_status') return uwStatus_();
   if (a === 'uw_run') { var r = uwMeasure_(); return { ok: true, result: r }; }
   if (a === 'uw_set') { var s = uwSetSave_(body); try { uwMeasure_(); } catch (e) {} return Object.assign(s, uwStatus_()); }
-  if (a === 'uw_budget') return uwBudget_(body.ym);
+  if (a === 'uw_budget') return body.week ? uwWeek_() : uwBudget_(body.ym);
   if (a === 'uw_budget_set') return uwBudgetSet_(body);
   return { ok: false, error: '모르는 요청: ' + a };
 }
@@ -494,7 +556,7 @@ function uwDispatch_(body) {
 function uwNexLookup_() {
   var r = uwLast_(); if (!r) return { 안내: '무료 몫을 아직 잰 적이 없다 — 설정 › 점검·쓰임 탭 「무료 몫」에서 「지금 재기」' };
   var bud = null; try { var b = uwBudget_(), won = function (l) { return l.map(function (x) { return x.name + ' ' + x.won.toLocaleString() + '원(' + x.n + '번)'; }); };
-    bud = { 달: b.ym, 요금제: b.plan, 쓴돈원: b.used, 월말전망원: b.forecast, 전망방법: b.how, 목표원: b.goal, 지난달원: b.prevUsed, 요금제별총지출달러: b.plans, 일종류별: won(b.kinds), 모델별: won(b.models), 많이든사건: won(b.cases), 돈나눔원: { 새로읽기와저장: b.parts.fresh, 다시읽기: b.parts.cacheRead, 쓴글: b.parts.out }, 크레딧잔액: b.manual.credit || '모름(설정에 적어야 함)', 구독사용량: b.manual.sub || '모름(설정에 적어야 함)', 메모: b.notes };
+    bud = { 달: b.ym, 요금제: b.plan, 쓴돈원: b.used, 월말전망원: b.forecast, 전망방법: b.how, 목표원: b.goal, 지난달원: b.prevUsed, 요금제별총지출달러: b.plans, 팀별: won(b.teams), 업무지시별: b.orders.map(function (o) { return o.name + ' ' + o.team + ' 「' + o.q + '」 ' + o.won.toLocaleString() + '원'; }), 일종류별: won(b.kinds), 모델별: won(b.models), 많이든사건: won(b.cases), 돈나눔원: { 새로읽기와저장: b.parts.fresh, 다시읽기: b.parts.cacheRead, 쓴글: b.parts.out }, 크레딧잔액: b.manual.credit || '모름(설정에 적어야 함)', 구독사용량: b.manual.sub || '모름(설정에 적어야 함)', 메모: b.notes };
   } catch (e) { bud = { 오류: String(e && e.message || e).slice(0, 120) }; }
   return { 잰때: r.at, 예산: bud, 서비스: (r.items || []).map(function (x) { return { 이름: x.name, 쓴양: x.used, 몫: x.quota, 단위: x.unit, 퍼센트: x.pct, 남은몫: x.left, 흐름: x.trend || '', 더얹을크기: x.moreText || '', 여유: x.room, 수준: x.level, 넘으면: x.stops || '', 메모: x.note || '' }; }),
     안내: '새 기능을 얹어도 되는지 물으시면 그 기능이 어느 몫을 하루(한 달) 얼마나 쓰는지 어림해 「남은몫·더얹을크기」와 견줘 답하라(여유 안/빠듯/넘음). 「모름」 칸은 모른다고 밝힌다.' };

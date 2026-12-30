@@ -335,6 +335,7 @@ var NEX_SCREEN_ACTS_ = {
   gl_set: ['c', '구글 잇기 켜고 끄기 — {kind: task|cal|mail, on: true|false}'],
   // [2026-12-25 업무지시] 넥스는 work_order 도구로도 같은 일 · 「봤음」은 세무사님 몫
   order_list: ['r', '업무지시 장부 — 열린 지시·최근 끝난 것·장부로 일하는 팀'],
+  order_week: ['r', '주간 업무보고 — 팀장·부장별 지난주 받은 일·내놓은 일·남은 일·막힌 일·늦은 일'],
   order_add: ['w', '업무지시 맡기기 {text, team?, due?, urgent?, caseId?}'],
   order_again: ['w', '업무지시 다시 시키기 {id, text}'],
   order_move: ['w', '업무지시 다른 팀으로 {id, team}'],

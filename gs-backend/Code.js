@@ -2195,7 +2195,7 @@ function dispatchClientAction0_(body) {
   // [2026-12-24] 바로가기(Shortcuts.js)
   if (body.action === 'gl_status' || body.action === 'gl_preview' || body.action === 'gl_set') return jsonResponse(gl_(body)); // [2026-12-24] 구글 잇기(GoogleLink.js)
   if (body.action === 'sc_list' || body.action === 'sc_save' || body.action === 'sc_use') return jsonResponse(sc_(body));
-  if (body.action === 'order_list' || body.action === 'order_add' || body.action === 'order_seen' || body.action === 'order_again' || body.action === 'order_move' || body.action === 'order_drop' || body.action === 'order_paste') return jsonResponse(or_(body)); // [2026-12-25 업무지시] 업무지시 장부(NexOrders.js)
+  if (body.action === 'order_list' || body.action === 'order_add' || body.action === 'order_seen' || body.action === 'order_again' || body.action === 'order_move' || body.action === 'order_drop' || body.action === 'order_week' || body.action === 'order_paste') return jsonResponse(or_(body)); // [2026-12-25 업무지시] 업무지시 장부(NexOrders.js)
   // [2026.11.12] 건전세정 사례 모음(TaxGap.js) — 요청 R2611040743, 계획서 "모두 권장대로"
   if (body.action === 'tax_gap_list') return jsonResponse(taxGapList_());
   if (body.action === 'tax_gap_read') return jsonResponse(taxGapRead_(body));
@@ -7738,6 +7738,7 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
     const cm = body.costMeta || {}, lastU = (body.messages || []).slice().reverse().filter(function (m) { return m && m.role === 'user' && (typeof m.content === 'string' || (Array.isArray(m.content) && m.content.some(function (b) { return b && b.type === 'text'; }))); })[0];
     const qTxt = lastU ? (typeof lastU.content === 'string' ? lastU.content : lastU.content.filter(function (b) { return b && b.type === 'text'; }).map(function (b) { return b.text; }).join(' ')) : '';
     AI_COST_CTX_ = { kind: typeof NX_CMP_ !== 'undefined' && NX_CMP_ ? '모델 견주기' : '넥스 대화', caseId: nxCaseId_, caseName: String((body.context && body.context.linkedCase && body.context.linkedCase.name) || ''), convId: String(cm.convId || ''), step: cm.round || '', q: qTxt };
+    if (body.order) { AI_COST_CTX_.team = String(body.order.team || ''); AI_COST_CTX_.orderId = String(body.order.id || ''); AI_COST_CTX_.q = String(body.order.text || ''); } // [2026-12-31 예산실] 업무지시는 매뉴얼 글이 아니라 지시 말씀을 적음
   } catch (e) { AI_COST_CTX_ = { kind: '넥스 대화', caseId: nxCaseId_ }; }
   const costCtx_ = AI_COST_CTX_; // 도구 실행 중 다른 입구가 AI_COST_CTX_를 바꿔도 이 요청의 기록 정보는 그대로
   if ((nxCaseId_ || teamPick_) && isJobPanel_ && typeof nxCaseChatTools_ === 'function') {
@@ -9235,7 +9236,7 @@ var AI_COST_CTX_ = null; // 이 실행의 기본 기록 정보 { kind, caseId, c
 var AI_COST_NAME_MEMO_ = {};
 const AI_COST_SHEET_NAME_ = '_AI비용기록';
 const AI_COST_SHEET_PROP_ = 'AI_COST_SHEET_ID';
-const AI_COST_HEAD_ = ['시각', '사건ID', '사건명', '대화ID', '종류', '모델', '새로 읽은 글(토큰)', '캐시 쓰기(토큰)', '캐시 읽기(토큰)', '쓴 글(토큰)', '새로 읽기(원)', '캐시 쓰기(원)', '캐시 읽기(원)', '쓴 글(원)', '그 밖(원)', '합계(원)', '단계', '말씀 앞부분'];
+const AI_COST_HEAD_ = ['시각', '사건ID', '사건명', '대화ID', '종류', '모델', '새로 읽은 글(토큰)', '캐시 쓰기(토큰)', '캐시 읽기(토큰)', '쓴 글(토큰)', '새로 읽기(원)', '캐시 쓰기(원)', '캐시 읽기(원)', '쓴 글(원)', '그 밖(원)', '합계(원)', '단계', '말씀 앞부분', '팀', '업무지시']; // [2026-12-31 예산실] 팀·업무지시 번호 — 팀별·업무별 지출
 const AI_COST_KRW_ = 1400; // 사건처리 AI 비용과 같은 환율(CASEPROC_AI_KRW_)
 function aiCostSheet_(month) {
   const props = PropertiesService.getScriptProperties();
@@ -9275,14 +9276,16 @@ function aiCostRow_(info, meta, now) {
     String(m.kind || '그 밖').slice(0, 20), String(info.model || ''),
     info.inputTokens || 0, info.cacheWriteTokens || 0, info.cacheReadTokens || 0, info.outputTokens || 0,
     won(p.in), won(p.cw), won(p.cr), won(p.out), won(p.etc), won(info.costUsd),
-    m.step != null ? m.step : '', String(m.q || '').replace(/\s+/g, ' ').slice(0, 80)
+    m.step != null ? m.step : '', String(m.q || '').replace(/\s+/g, ' ').slice(0, 80), String(m.team || '').slice(0, 20), String(m.orderId || '').slice(0, 20)
   ];
 }
 function aiCostLog_(info, meta) {
   try {
     if (!info || !(info.costUsd > 0 || info.inputTokens || info.outputTokens)) return;
     const row = aiCostRow_(info, meta);
-    aiCostSheet_(String(row[0]).slice(0, 7)).appendRow(row);
+    const sh = aiCostSheet_(String(row[0]).slice(0, 7));
+    if (row[18]) { const h = sh.getRange(1, 19, 1, 2); if (!h.getValues()[0][0]) h.setValues([AI_COST_HEAD_.slice(18)]); } // 이미 있던 달 탭에는 팀 칸 이름이 없다
+    sh.appendRow(row);
   } catch (e) {
     console.error('AI 비용 기록 실패: ' + (e && e.message || e));
     try { ai_logBug({ entry: { kind: 'cost-log', where: 'aiCostLog_', message: 'AI 비용 기록을 시트에 쓰지 못함: ' + String(e && e.message || e).slice(0, 300), detail: JSON.stringify({ meta: meta || {}, model: info && info.model, usd: info && info.costUsd, in: info && info.inputTokens, cw: info && info.cacheWriteTokens, cr: info && info.cacheReadTokens, out: info && info.outputTokens }).slice(0, 1200) } }); } catch (e2) {}
@@ -19945,6 +19948,7 @@ function cpPrereadTick() { // 시간 트리거가 부르는 이름(끝에 _ 없�
   tpMark('뒤 일 줄');
   try { if (typeof tg_remindTick_ === 'function') tg_remindTick_(); } catch (e) { try { console.log('[텔레그램 다시 알림] 오류: ' + (e && e.message || e)); } catch (e2) {} } // [2026-11-29] 급한 알림 단추를 30분 안 누르시면 봇으로 한 번 더 — 기다리는 것이 없으면 속성 한 번 읽고 끝
   tpMark('텔레그램 다시 알림');
+  try { if (typeof uwWeeklyTick_ === 'function') uwWeeklyTick_(); } catch (e) { try { console.log('[예산실 주간보고] 오류: ' + (e && e.message || e)); } catch (e2) {} } // [2026-12-31] 월요일 아침 6시에 한 번 — 그 밖에는 시각만 보고 끝
   try { if (typeof si_fireTick_ === 'function') si_fireTick_(); } catch (e) { try { console.log('[일괄처리 시각] 오류: ' + (e && e.message || e)); } catch (e2) {} }
   try { if (typeof eumTick_ === 'function') eumTick_(); } catch (e) { try { console.log('[이음챗 틱] 오류: ' + (e && e.message || e)); } catch (e2) {} } // [2026-11-30] 이음챗 — 고객 파일 묶음 알림·받은 파일 확인 글(10분 조용하면)·고객 알림 문자(3분 묶음). 방이 없으면 시트 한 번 읽고 끝
   tpMark('이음챗');

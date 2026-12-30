@@ -233,7 +233,7 @@ function caseProcAiCall_(model, system, tools, messages, maxTokens, effort, cost
   // 시험 모드: 비용만 셈(buildClaudeUsageInfo_는 사용량 속성에 쓰고 ai_logPaid_는 기록 파일에 씀 — 둘 다 안 부름)
   if (CASEPROC_AI_DRY_) { const u = json.usage || {}; won = Math.round((((u.input_tokens || 0) * cfg.input + (u.output_tokens || 0) * cfg.output + (u.cache_creation_input_tokens || 0) * cfg.input * 1.25 + (u.cache_read_input_tokens || 0) * (cfg.cacheRead != null ? cfg.cacheRead : cfg.input * 0.1)) / 1e6) * CASEPROC_AI_KRW_ * 10) / 10; return { json: json, won: won }; }
   // [2026.10.30 비용 기록] 유료질문기록의 이름이 옛 "사건처리 AI 지휘"로만 찍혀 무엇에 쓴 돈인지 안 보였다 — 종류(넥스 미리 읽기·판단 도구)로
-  const cm = Object.assign({ kind: '판단 도구' }, (typeof AI_COST_CTX_ !== 'undefined' && AI_COST_CTX_) ? { caseId: AI_COST_CTX_.caseId, caseName: AI_COST_CTX_.caseName, convId: AI_COST_CTX_.convId, step: AI_COST_CTX_.step } : {}, costMeta || {});
+  const cm = Object.assign({ kind: '판단 도구' }, (typeof AI_COST_CTX_ !== 'undefined' && AI_COST_CTX_) ? { caseId: AI_COST_CTX_.caseId, caseName: AI_COST_CTX_.caseName, convId: AI_COST_CTX_.convId, step: AI_COST_CTX_.step, team: AI_COST_CTX_.team, orderId: AI_COST_CTX_.orderId } : {}, costMeta || {});
   try { const u = buildClaudeUsageInfo_(json, cfg, model, null, cm); won = Math.round(u.costUsd * CASEPROC_AI_KRW_ * 10) / 10; ai_logPaid_({ entry: { kind: 'caseproc-ai', model: model, usd: u.costUsd, q: (CASEPROC_AI_DRY_ ? '[시험] ' : '') + cm.kind + (cm.caseName ? ' — ' + cm.caseName : '') } }); } catch (e) {}
   return { json: json, won: won };
 }

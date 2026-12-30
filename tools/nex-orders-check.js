@@ -269,4 +269,17 @@ t('길을 더해도 번호 안 겹침', new Set(ctx.or_read_(sheet).map(o => o.i
   t('모두 맞으면 그것만', b.입구.some(r => r.입구 === 'hpost_list') && !b.알림);
   t('하나도 안 맞으면 0건', F('쿠쿠쿠 카카캉').찾은입구 === 0);
 }
+// [2026-12-31] 주간 업무보고
+{
+  const keep = [TABLE, grid.slice()], keepNow = now; Object.keys(cache).forEach(k => delete cache[k]); ctx.uwUsd_ = w => Math.round(w / 140) / 10;
+  TABLE = '## 대표 직속\n| 자리 | 맡는 일 | 내놓는 것 | 넘길 곳 |\n|---|---|---|---|\n| 예산실 [GAS+클AP저] | 돈 | 표 | 없음 |\n## 재산세부 [GAS]\n| 자리 | 맡는 일 | 내놓는 것 | 넘길 곳 |\n|---|---|---|---|\n| 양도팀 [GAS+클AP] | 양도 | 판정 | 없음 |\n| 취득보유팀 | 취득 | 판정 | 없음 |\n## 지휘와 보고\n| 자리 | 하는 일 | 못 하는 일 | x |\n|---|---|---|---|\n';
+  const day = n => fmt(new D(now - n * 86400000), 'yyyy-MM-dd'), R = (id, team, st, at, due, upd) => ['지시-' + id, at + ' 10:00', '홍길동 양도 보라', team, '', '답', due, '보통', st, '결과', '', '값 없음', '', '', upd + ' 10:00', ''];
+  grid.length = 1; grid.push(R('0901', '양도팀', '끝', day(5), day(3), day(4)), R('0902', '양도팀', '막힘', day(5), day(1), day(4)), R('0903', '양도팀', '하는 중', day(40), day(-3), day(40)), R('0904', '양도팀', '끝', day(40), day(38), day(38)), R('0905', '옛팀', '받음', day(5), day(-1), day(5)));
+  const w = ctx.or_week_({ from: day(7), to: day(1), teams: [{ name: '예산실', won: 14000 }] }), y = w.depts.find(d => d.name === '재산세부'), x = y.teams[0];
+  t('부서로 묶음', w.depts.map(d => d.name).join() === '대표 직속,재산세부,업무분장표에 없는 자리', w.depts.map(d => d.name));
+  t('팀 보고 — 받음·내놓음·남음·막힘·늦음', [x.got, x.done, x.open, x.stuck, x.late].join() === '2,1,1,1,1', x);
+  t('부장 합계', y.got === 2 && y.late === 1 && w.all.got === 3 && w.all.won === 14000 && y.teams[1].idle);
+  const s = ctx.or_weekText_(w); t('봇 글 — 번호만, 이름 없음', /■ 재산세부 — 받음 2 · 내놓음 1 · 남음 1 · ⚠막힘 1 · ⚠늦음 1/.test(s) && /살필 것: 지시-0902 막힘/.test(s) && /예산실: 업무지시 없음 · 10달러/.test(s) && /한 일이 없는 자리 1곳: 취득보유팀/.test(s) && !/홍길동/.test(s), s);
+  TABLE = keep[0]; grid.length = 0; keep[1].forEach(g => grid.push(g)); now = keepNow; Object.keys(cache).forEach(k => delete cache[k]);
+}
 console.log((bad ? '실패 ' + bad + ' / ' : '') + '통과 ' + ok); process.exit(bad ? 1 : 0);

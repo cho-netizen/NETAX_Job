@@ -132,8 +132,8 @@ for (const [mins, want] of [[248, '정상'], [256, '주의'], [328, '경고'], [
 // 7-2) [2026-12-31 예산실] 지출·전망·요금제 견주기·브리핑 줄·알림 한 번 — 비용 기록 시트 흉내
 {
   const sheets = { '2026-12': [], '2026-11': [] };
-  const row = (d, kind, won, o) => [d + ' 10:00:00', (o && o.c) || '', (o && o.n) || '', '', kind, (o && o.m) || 'claude-sonnet-x', 0, 0, 0, 0, won / 2, 0, won / 4, won / 4, 0, won, '', ''];
-  const wire = E => { E.props.AI_COST_SHEET_ID = 'S'; E.ctx.SpreadsheetApp = { openById: () => ({ getSheetByName: n => sheets[n] ? { getLastRow: () => sheets[n].length + 1, getRange: () => ({ getValues: () => sheets[n].map(r => r.slice(0, 16)) }) } : null }) }; return E; };
+  const row = (d, kind, won, o) => [d + ' 10:00:00', (o && o.c) || '', (o && o.n) || '', '', kind, (o && o.m) || 'claude-sonnet-x', 0, 0, 0, 0, won / 2, 0, won / 4, won / 4, 0, won, '', (o && o.q) || ''].concat(o && o.t ? [o.t, o.i] : []);
+  const wire = E => { E.props.AI_COST_SHEET_ID = 'S'; E.ctx.SpreadsheetApp = { openById: () => ({ getSheetByName: n => sheets[n] ? { getLastRow: () => sheets[n].length + 1, getRange: () => ({ getValues: () => sheets[n].map(r => { if (r.length > 20) throw new Error('칸 넘침'); return r.concat('', '').slice(0, 20); }) }) } : null }) }; return E; };
   for (let d = 1; d <= 13; d++) sheets['2026-12'].push(row('2026-12-' + String(d).padStart(2, '0'), d % 2 ? '넥스 대화' : '사건처리', 10000, d === 13 ? { c: 'C1', n: '시험사건' } : null));
   sheets['2026-12'].push(row('2026-12-13', '넥스 대화', 99999, { m: 'gemini-x' })); sheets['2026-11'].push(row('2026-11-05', '넥스 대화', 70000));
   const E = wire(makeEnv({ now: new Date('2026-12-14T00:00:00+09:00') })), b = E.ctx.uwBudget_();
@@ -143,12 +143,25 @@ for (const [mins, want] of [[248, '정상'], [256, '주의'], [328, '경고'], [
   ok(b.kinds[0].name === '넥스 대화' && b.kinds[0].won === 70000 && b.kinds[0].prev === 70000 && b.cases.length === 1 && b.cases[0].name === '시험사건', '일 종류·사건');
   const p = E.ctx.uwBudget_('2026-11'); ok(!p.cur && p.forecast === 70000 && !p.over && p.plans.find(x => x.name === '맥스').total === 100, '지난달 50달러면 맥스 총 100달러');
   E.ctx.uwRunNightly_(); E.ctx.uwRunNightly_(); ok(E.notices.filter(n => n.k === '예산').length === 1, '전망이 넘으면 알림 한 번');
-  const br = E.ctx.uwBrief_('2026-12-14', '2026-12-13'), line = br.extra.join('|'); ok(/예산실/.test(line) && !/원/.test(line) && !/시험사건/.test(line), '월요일 한 줄 — 원 금액·사건명 없음: ' + line);
-  ok(!E.ctx.uwBrief_('2026-12-15', '2026-12-13').extra.length, '월요일이 아니면 예산 줄 없음');
+  ok(!E.ctx.uwBrief_('2026-12-14', '2026-12-13').extra.length, '월요일 8시 브리핑에는 겹쳐 싣지 않음');
   const s = E.ctx.uwDispatch_({ action: 'uw_budget_set', plan: '맥스', creditUsd: '42.5', subPct: '' }); ok(s.ok && s.plan === '맥스' && s.manual.credit.usd === 42.5 && s.manual.credit.at === '2026-12-14' && !s.manual.sub, '요금제·잔액 적기');
   ok(E.ctx.uwBudget_('2026-11').plan === '울트라' && E.ctx.uwBudgetSet_({ plan: '없는것' }).ok === false, '지난달 요금제는 그대로·모르는 요금제는 거절');
   ok(E.ctx.uwNexLookup_().예산.쓴돈원 === 130000, '넥스 조회에 예산');
   const F = wire(makeEnv({ now: new Date('2027-01-01T04:00:00+09:00') })); F.ctx.uwMeasure_(); const f = F.ctx.uwBrief_('2027-01-01', '2026-12-31').extra.join('|'); ok(/2026-12 넥스 92\.9달러/.test(f) && /맥스였다면 총 100달러/.test(f), '1일 지난달 한 줄: ' + f);
+  { const T = E.ctx.uwTeams_, O = E.ctx.uwOrders_; sheets['2026-12'].push(row('2026-12-13', '넥스 대화', 40000, { t: '양도팀', i: 'W-1', q: '비과세 보라' }), row('2026-12-13', '판단 도구', 5000, { t: '양도팀', i: 'W-1' }), row('2026-12-13', '모델 견주기', 1000, { t: '양도팀', i: 'W-1' }));
+    const b2 = E.ctx.uwBudget_('2026-12'), t = n => b2.teams.find(x => x.name === n) || {};
+    ok(t('총괄실장').won === 70000 && t('총괄실장').prev === 70000 && t('양도팀').won === 45000 && t('양도팀').order === 45000 && t('팀을 모름').won === 60000 && t('인사실').won === 1000, '팀별 지출: ' + JSON.stringify(b2.teams));
+    ok(b2.teams.reduce((s, x) => s + x.won, 0) === b2.used, '팀 합계 = 쓴 돈'); ok(b2.orders.length === 1 && b2.orders[0].team === '양도팀' && b2.orders[0].q === '비과세 보라' && b2.orders[0].won === 46000, '업무지시별: ' + JSON.stringify(b2.orders)); }
+  { // 주간보고 — 월요일 6시에 한 번, 지난주(7~13일)와 그 앞주, 실패하면 세 번까지
+    const at = t => wire(makeEnv({ now: new Date(t + '+09:00') })), hook = (E, okv) => { const out = []; E.ctx.tg_send_ = (t, o) => { out.push([t, o]); return (typeof okv === 'function' ? okv(t) : okv) ? { ok: true } : { ok: false, error: '막힘' }; }; E.ctx.tg_openBtn_ = () => ({}); E.ctx.or_week_ = () => ({}); E.ctx.or_weekText_ = () => '업무'; return out; };
+    const A = at('2026-12-14T05:59:00'), a = hook(A, true); A.ctx.uwWeeklyTick_(); ok(!a.length, '6시 전에는 안 감');
+    A.setNow(new Date('2026-12-14T06:00:00+09:00')); A.ctx.uwWeeklyTick_(); A.ctx.uwWeeklyTick_(); ok(a.length === 2 && a[0][0] === '업무' && !(a[1][1].silent), '6시에 업무·예산 한 통씩 한 번만');
+    const t = a[1][0]; ok(/\(12\/7~12\/13\)/.test(t) && /지난주 82\.9달러 · 그 앞주 42\.9달러/.test(t) && /양도팀 32\.1달러/.test(t) && /■ 업무별/.test(t) && /W-1 양도팀/.test(t), '주간보고 글: ' + t);
+    ok(!/\d원/.test(t) && !/시험사건|비과세 보라/.test(t), '봇 글에 원 금액·사건명·지시 말씀 없음');
+    const B = at('2026-12-15T06:00:00'), b1 = hook(B, true); B.ctx.uwWeeklyTick_(); ok(!b1.length, '화요일엔 안 감');
+    const C = at('2026-12-14T06:00:00'), c = hook(C, false); for (let i = 0; i < 5; i++) C.ctx.uwWeeklyTick_(); ok(c.length === 6 && C.notices.length === 1, '못 보내면 세 번까지, 그 뒤 알림: ' + c.length);
+    const H = at('2026-12-14T06:00:00'), hh = hook(H, t => t === '업무'); for (let i = 0; i < 5; i++) H.ctx.uwWeeklyTick_(); ok(hh.filter(x => x[0] === '업무').length === 1 && hh.length === 4, '간 것은 다시 안 보냄');
+    const W = at('2027-01-04T06:00:00').ctx.uwWeek_(); ok(W.from === '2026-12-28' && W.to === '2027-01-03' && W.used === 0, '해를 넘는 주'); }
   sheets['2026-12'].length = 0; sheets['2026-11'].length = 0; const G = wire(makeEnv({ now: new Date('2026-12-02T04:00:00+09:00') })).ctx.uwBudget_(); ok(G.used === 0 && G.forecast === null && !G.over, '기록이 없으면 전망을 지어내지 않음');
 }
 // 8) 몫 오류 문구 — 오류 기록에서 서비스별로

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-30 15:46 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-30 15:55 UTC) -->
   <base target="_top">
   <!-- [2026-12-24] 공용 PC — 세무사님 「언제어디서든 항상 같은 환경」·전자책상 검토서에서 찾은 흠(남의 PC에서 넥스를 쓰고 창만 닫으면
      고객 이름·사건 내용 사본이 그 브라우저에 남음) → 「권커푸배」.
@@ -75052,10 +75052,13 @@ function bizAdjCalc(i) {
     </script>
 
     <!-- ===== 조직·지침 ===== -->
-    <div class="card st-fold" data-sttab="org" id="stOrgCard" data-stfind="부서 팀 담당 업무분장표 구성원 자리">
+    <div class="card st-fold" data-sttab="org" id="stOrgCard" data-stfind="부서 팀 담당 업무분장표 구성원 자리 팀장 부장 주간 업무보고">
       <h3><span class="st-nm">조직도</span><span class="st-stat" data-look="1">눌러서 보기</span></h3>
       <div class="og-head"><div class="og-guide">자리에 마우스를 올리거나 누르면 담당업무가 펼쳐집니다.</div><button type="button" class="ghost-btn" id="stOrgEdit" style="display:none;">업무분장표 고치기</button></div>
       <div id="stOrgBody"></div>
+      <!-- [2026-12-31] 주간 업무보고 — 세무사님 「모든 팀장 및 부장이 주간 업무보고를 해야한다」(NexOrders.js or_week_, 0원) -->
+      <div style="margin-top:14px;"><button type="button" class="ghost-btn" id="stBtnWeek" title="업무지시 장부에서 모읍니다(비용 0). 월요일 아침 6시에 텔레그램으로도 갑니다">지난주 업무보고 보기</button></div>
+      <div id="stWeekOut" style="margin-top:8px;"></div>
     </div>
     <!-- [2026.10.20] 설정 › 조직·지침 탭 「지침 파일」 카드 — 내용은 manage/sysadmin.html이 채운다(자리만 여기) -->
     <div class="card st-fold sa-scope" data-sttab="org" id="stSysAdminCard" data-stfind="업무관리자 마스터 프로필 공통원칙 작업원칙 새 지침">
@@ -75655,8 +75658,8 @@ function bizAdjCalc(i) {
     <!-- [2026-12-31] 예산실 보고 — 세무사님 「요금제는 뭐고, 요금은 어떻게 지출되었고, 사용량은 어떻게 되고, 월말까지 전망」(UsageWatch.js uwBudget_, 0원) -->
     <div class="card st-fold" data-sttab="check" id="stBudgetCard" data-stfind="예산 예산실 요금제 울트라 맥스 크레딧 지출 비용 전망 구독">
       <h3><span class="st-nm">예산실 보고</span><span class="st-stat" data-look="1">눌러서 보기</span></h3>
-      <div class="nx-help">요금제, 넥스가 쓴 돈, 월말 전망, 목표와 견준 결과를 비용 기록으로 셈합니다(비용 0). 월요일과 매달 1일 아침 브리핑에 한 줄로도 나옵니다.</div>
-      <div style="display:flex; flex-wrap:wrap; gap:6px;"><button type="button" class="ghost-btn" id="stBtnBudget">이번 달</button><button type="button" class="ghost-btn" id="stBtnBudgetPrev">지난달</button></div>
+      <div class="nx-help">요금제, 넥스가 쓴 돈, 월말 전망, 목표와 견준 결과를 비용 기록으로 셈합니다(비용 0). 월요일 아침 6시에 지난주 팀별·업무별 보고가 텔레그램으로 가고, 매달 1일 아침 브리핑에 지난달 한 줄이 나옵니다.</div>
+      <div style="display:flex; flex-wrap:wrap; gap:6px;"><button type="button" class="ghost-btn" id="stBtnBudget">이번 달</button><button type="button" class="ghost-btn" id="stBtnBudgetWeek">지난주</button><button type="button" class="ghost-btn" id="stBtnBudgetPrev">지난달</button></div>
       <div id="stBudgetOut" style="margin-top:8px;"></div>
     </div>
     <!-- [2026-12-01 📊 무료 몫] 세무사님 「무료 용량에 여유가 있을 경우 다른 기능까지 추가로 반영할 지 여부도 판단해야 하기 때문이다」 — 서비스마다 남은 몫·흐름·더 얹을 크기, 70%·90% 알림 -->
@@ -76500,6 +76503,26 @@ function bizAdjCalc(i) {
       b.addEventListener('click', function(){ load('uw_status', '📊 무료 몫을 불러오는 중…'); });
       br.addEventListener('click', function(){ load('uw_run', '📊 지금 재는 중(비용 0, 30초 안팎)…'); });
     })();
+    // [2026-12-31] 주간 업무보고 — 서버 order_week, 비용 0
+    (function(){
+      var b = document.getElementById('stBtnWeek'), out = document.getElementById('stWeekOut'); if (!b || !out) return;
+      var E = function(s){ return escapeHtml(String(s == null ? '' : s)); };
+      var cnt = function(x){ return '받음 ' + x.got + ' · 내놓음 ' + x.done + ' · 남음 ' + x.open + (x.stuck ? ' · <b style="color:#b3261e;">막힘 ' + x.stuck + '</b>' : '') + (x.late ? ' · <b style="color:#b3261e;">늦음 ' + x.late + '</b>' : '') + (x.wait ? ' · 확인 기다림 ' + x.wait : '') + (x.won ? ' · ' + Math.round(x.won).toLocaleString('ko-KR') + '원' : ''); };
+      b.addEventListener('click', function(){
+        out.textContent = '주간 업무보고를 불러오는 중…'; b.disabled = true;
+        callGas('order_week', {}).then(function(r){
+          if (!r || r.success !== true) throw new Error((r && (r.message || r.error)) || '응답 없음');
+          out.innerHTML = '<div style="font-size:13px;"><b>' + E(r.from) + ' ~ ' + E(r.to) + '</b><br>' + cnt(r.all) + '</div>' + r.depts.map(function(d){
+            var on = d.teams.filter(function(t){ return !t.idle; }), idle = d.teams.filter(function(t){ return t.idle; }).map(function(t){ return t.name; });
+            return '<div style="margin-top:12px; font-size:12.5px; line-height:1.6;"><b style="font-size:13.5px;">' + E(d.name) + '</b> ' + cnt(d) + on.map(function(t){
+              return '<div style="margin:6px 0 0 10px;"><b>' + E(t.name) + '</b> ' + cnt(t) + t.items.map(function(i){
+                return '<div style="margin-left:10px;">' + E(i.id) + ' [' + E(i.status) + (i.late ? ', 늦음' : '') + '] ' + E(i.text) + (i.due ? ' <span style="color:var(--sub);">기한 ' + E(i.due.slice(5)) + '</span>' : '') + (i.result ? '<div style="margin-left:10px; color:var(--sub);">' + E(i.result) + '</div>' : '') + '</div>';
+              }).join('') + '</div>';
+            }).join('') + (idle.length ? '<div style="margin-left:10px; color:var(--sub);">지난주 한 일 없음: ' + E(idle.join(', ')) + '</div>' : '') + '</div>';
+          }).join('');
+        }).catch(function(err){ out.textContent = '주간 업무보고를 불러오지 못했습니다: ' + (err && err.message ? err.message : err); }).then(function(){ b.disabled = false; });
+      });
+    })();
     // [2026-12-31] 예산실 보고 — 서버 uw_budget(보기)·uw_budget_set(요금제·잔액·구독 사용량 적기), 비용 0
     (function(){
       var b = document.getElementById('stBtnBudget'), bp = document.getElementById('stBtnBudgetPrev'), out = document.getElementById('stBudgetOut'); if (!b || !bp || !out) return;
@@ -76512,6 +76535,16 @@ function bizAdjCalc(i) {
         return '<div style="overflow-x:auto;"><table style="border-collapse:collapse; font-size:12.5px;"><tr>' + head.map(function(t, i){ return td(t, i, 'th'); }).join('') + '</tr>' + rows.map(function(r){ return '<tr>' + r.map(function(t, i){ return td(t, i, 'td'); }).join('') + '</tr>'; }).join('') + '</table></div>';
       };
       var sec = function(t, h){ return '<div style="margin-top:12px;"><b style="font-size:13px;">' + E(t) + '</b>' + h + '</div>'; };
+      var teamSec = function(r, before){
+        return sec('팀별', table(['팀', '쓴 돈', '몫', '번', before, '그중 업무지시', '무슨 일에'], (r.teams || []).map(function(x){ return [x.name, W(x.won), (r.used ? Math.round(x.won / r.used * 100) : 0) + '%', x.n, W(x.prev), W(x.order), x.works.map(function(w){ return w.name + ' ' + W(w.won); }).join(' · ')]; }))
+          + '<div style="font-size:12px; color:var(--sub); margin-top:3px;">지시 없이 한 일은 업무분장표에서 그 일을 맡은 팀으로 넣습니다. 세무사님과 나눈 넥스 대화는 총괄실장 몫이고, 사건처리처럼 팀이 정해지지 않은 일은 「팀을 모름」입니다.</div>')
+          + sec('업무지시별(많이 든 열 건)', table(['지시', '쓴 돈', '번', '팀', '말씀'], (r.orders || []).map(function(x){ return [x.name, W(x.won), x.n, x.team, x.q.slice(0, 40)]; })))
+          + sec('일 종류별', table(['일', '쓴 돈', '몫', '번', before], r.kinds.map(function(x){ return [x.name, W(x.won), (r.used ? Math.round(x.won / r.used * 100) : 0) + '%', x.n, W(x.prev)]; })));
+      };
+      var drawWeek = function(r){
+        var m = r.month;
+        out.innerHTML = '<div style="font-size:13px; line-height:1.7;"><b>' + E(r.from) + ' ~ ' + E(r.to) + '</b><br>지난주 쓴 돈 <b>' + W(r.used) + '</b> (' + D(r.used) + ') · 그 앞주 ' + W(r.prevUsed) + '<br>이번 달 ' + W(m.used) + ' · 월말 전망 ' + W(m.forecast) + ' · 월 목표 ' + W(m.goal) + '</div>' + teamSec(r, '그 앞주');
+      };
       var draw = function(r){
         var mx = r.plans.filter(function(p){ return p.name === '맥스'; })[0], m = r.manual || {};
         var verdict = r.forecast == null ? '월말 전망이 아직 없어 판단하지 않습니다.' : r.over ? '목표를 넘습니다. 아래에서 많이 쓴 일부터 보십시오.' : '목표 안입니다.';
@@ -76521,7 +76554,7 @@ function bizAdjCalc(i) {
           + '월 목표 ' + W(r.goal) + ' (' + D(r.goal) + ') · ' + (r.left >= 0 ? '남은 돈 ' + W(r.left) : '넘은 돈 ' + W(-r.left)) + '<br>' + E(verdict) + '</div>';
         h += sec('요금제별 총지출(' + (r.cur && r.forecast != null ? '월말 전망' : '쓴 돈') + ' 기준)', table(['요금제', '월 요금', '딸린 크레딧', '크레딧 넘는 돈', '총지출'], r.plans.map(function(p){ return [p.name + (p.now ? ' (지금)' : ''), p.fee + '달러', p.credit + '달러', p.over + '달러', p.total + '달러']; }))
           + '<div style="font-size:12px; color:var(--sub); margin-top:3px;">' + (mx ? '맥스로 바꾸면 넥스 몫은 ' + (mx.over > 0 ? '크레딧을 ' + mx.over + '달러 넘습니다.' : '크레딧 안에서 끝납니다.') + ' ' : '') + '개발에 쓰는 구독 사용량이 맥스에 맞는지는 여기서 셈하지 못합니다.</div>');
-        h += sec('일 종류별', table(['일', '쓴 돈', '몫', '번', '지난달'], r.kinds.map(function(x){ return [x.name, W(x.won), (r.used ? Math.round(x.won / r.used * 100) : 0) + '%', x.n, W(x.prev)]; })));
+        h += teamSec(r, '지난달');
         h += sec('AI 모델별', table(['모델', '쓴 돈', '번'], r.models.map(function(x){ return [x.name, W(x.won), x.n]; })));
         h += sec('많이 든 사건', table(['사건', '쓴 돈', '번'], r.cases.map(function(x){ return [x.name, W(x.won), x.n]; })));
         h += sec('많이 쓴 날', table(['날', '쓴 돈', '번'], r.days.map(function(x){ return [x.name, W(x.won), x.n]; })));
@@ -76542,17 +76575,18 @@ function bizAdjCalc(i) {
           }).catch(function(err){ showToast('적지 못했습니다: ' + (err && err.message ? err.message : err), 'error'); });
         });
       };
-      var no = 0, load = function(back){
+      var no = 0, load = function(back, week){
         var d = new Date(Date.now() + 9 * 3600000); if (back) d = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - 1, 15));
         var my = ++no; out.textContent = '예산실 보고를 불러오는 중…';
-        callGas('uw_budget', { ym: d.toISOString().slice(0, 7) }).then(function(r){
+        callGas('uw_budget', week ? { week: 1 } : { ym: d.toISOString().slice(0, 7) }).then(function(r){
           if (my !== no) return;
           if (!r || r.ok !== true) throw new Error((r && r.error) || '응답 없음');
-          draw(r);
+          (week ? drawWeek : draw)(r);
         }).catch(function(err){ if (my === no) out.textContent = '예산실 보고를 불러오지 못했습니다: ' + (err && err.message ? err.message : err); });
       };
       b.addEventListener('click', function(){ load(false); });
       bp.addEventListener('click', function(){ load(true); });
+      document.getElementById('stBtnBudgetWeek').addEventListener('click', function(){ load(false, true); });
     })();
     // [2026-12-16] 💬 이음챗 쓰임 — 이음챗 화면 맨 위 「쓰임」 단추에서 옮김(서버 eum_admin stats, 0원). 표 모양은 이음챗 화면 꾸밈(.ec-tbl.g2) 그대로
     (function(){
