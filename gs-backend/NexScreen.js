@@ -385,14 +385,23 @@ function nexScreenFind_(q) {
   var hit = function (t) { return ws.every(function (x) { return t.indexOf(x) >= 0; }); };
   var names = {}; Object.keys(NEX_SCREEN_ACTS_).forEach(function (a) { names[a] = 1; }); Object.keys(gen).forEach(function (a) { names[a] = 1; });
   var rows = Object.keys(names).map(function (a) { var s = nexScreenSpec_(a), g = gen[a] || {}; return { 입구: a, 갈래: NEX_SCREEN_KIND_WORD_[s[0]], 하는일: s[1], 값: (g.k || []).join(','), 화면: (g.f || []).join(',') }; });
-  if (ws.length) rows = rows.filter(function (r) { return hit(r.입구 + ' ' + r.하는일 + ' ' + r.화면); });
+  var part = false;
+  if (ws.length) {
+    var txt = function (r) { return r.입구 + ' ' + r.하는일 + ' ' + r.화면; }, all = rows.filter(function (r) { return hit(txt(r)); });
+    if (!all.length && ws.length > 1) { // [2026-12-30] 낱말이 모두 맞는 것이 없으면 많이 맞는 차례로 — 「홈페이지 글 바깥에 올리기」가 0건이라 팀이 「도구 없음」으로 멈췄다
+      var cnt = function (r) { var s = txt(r); return ws.filter(function (x) { return x.length > 1 && s.indexOf(x) >= 0; }).length; };
+      all = rows.map(function (r) { return { r: r, n: cnt(r) }; }).filter(function (x) { return x.n > 0; }).sort(function (a, b) { return b.n - a.n; }).slice(0, 15).map(function (x) { return x.r; });
+      part = all.length > 0;
+    }
+    rows = all;
+  }
   var btns = [], berr = '';
   try {
     btns = nexScreenButtons_().filter(function (b) { return !ws.length || hit(b[0] + ' ' + b[1] + ' ' + b[2] + ' ' + b[3]); })
       .map(function (b) { return { 단추: 'btn:' + b[0], 화면: b[1], 글자: b[2], 풀이: b[3], 갈래: b[7] === 'o' ? '세무사님만' : '세무사님 [실행] 카드(화면을 열고 그 단추를 누름)' }; });
   } catch (e) { berr = e.message; }
   return {
-    찾은입구: rows.length, 입구: rows.slice(0, 40), 찾은단추: btns.length, 단추: btns.slice(0, 40), 단추오류: berr || undefined, 고친신고: (function () { var x = typeof commGapsFixedLately_ === 'function' ? commGapsFixedLately_() : []; return x.length ? x : undefined; })(),
+    찾은입구: rows.length, 알림: part ? '낱말이 모두 맞는 입구는 없어 일부만 맞는 것을 보였다' : undefined, 입구: rows.slice(0, 40), 찾은단추: btns.length, 단추: btns.slice(0, 40), 단추오류: berr || undefined, 고친신고: (function () { var x = typeof commGapsFixedLately_ === 'function' ? commGapsFixedLately_() : []; return x.length ? x : undefined; })(),
     안내: '입구는 screen_action{action:입구, payload(화면이 보내는 값 이름 그대로)}, 화면 단추는 screen_action{action:"btn:…", payload:{caseId, fill:{칸 id 또는 안내 글자: 값}}}로 부른다. 「세무사님 [실행] 카드」는 카드만 띄우고, 「화면 안 일」·「세무사님만」은 부르지 않는다. 너무 많으면 낱말을 더 붙여 좁힌다.'
   };
 }

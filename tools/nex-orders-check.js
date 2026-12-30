@@ -242,4 +242,12 @@ t('지시 안에서 지우기·보내기 거절', !!G('delete_work_case', {}, od
 t('직접 하시는 대화는 그대로', !G('delete_work_case', {}, undefined) && !G('job_propose_action', { action: 'client_sms' }, undefined));
 t('길을 더해도 번호 안 겹침', new Set(ctx.or_read_(sheet).map(o => o.id)).size === ctx.or_read_(sheet).length);
 }
+{ // [2026-12-30] 화면 입구 찾기 — 낱말이 모두 맞는 것이 없으면 많이 맞는 차례로(팀이 있는 도구를 「없다」고 멈추지 않게)
+  const s = { console, PropertiesService: ctx.PropertiesService, CacheService: ctx.CacheService }; vm.createContext(s);
+  ['NexScreenGen.js', 'NexScreen.js'].forEach(n => vm.runInContext(fs.readFileSync(path.join(__dirname, '../gs-backend', n), 'utf8'), s));
+  const F = q => s.nexScreenFind_(q), a = F('홈페이지 글 바깥에 올리기'), b = F('홈페이지 글 목록');
+  t('일부만 맞아도 입구를 보여 줌', a.찾은입구 > 0 && a.입구.some(r => /^hpost_/.test(r.입구)) && !!a.알림, a.입구.map(r => r.입구));
+  t('모두 맞으면 그것만', b.입구.some(r => r.입구 === 'hpost_list') && !b.알림);
+  t('하나도 안 맞으면 0건', F('쿠쿠쿠 카카캉').찾은입구 === 0);
+}
 console.log((bad ? '실패 ' + bad + ' / ' : '') + '통과 ' + ok); process.exit(bad ? 1 : 0);
