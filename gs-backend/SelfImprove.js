@@ -657,7 +657,7 @@ function si_briefLine_() {
 var NX_CMP_WON_ = 10000;
 var NX_CMP_KIND_ = {
   preread: { n: '새로 들어온 파일 미리 읽기', want: 10, done: 'preread_done', max: 2500 },
-  moment: { n: '중요한 순간', want: 10, done: 'moment_done', max: 2000 },
+  moment: { n: '중요한 순간', want: 0, done: 'moment_done', max: 2000 }, // [2026-12-30] GAS가 바로 알리게 돼 견줄 것이 없음 — 예전에 받아 둔 것을 읽으려고 이름만 둠
   night: { n: '밤 내부검토서 갱신', want: 5, step: 1 },
   team: { n: '팀 업무지시', want: 15, step: 1 },
   question: { n: '물음 풀기', want: 10, step: 1, done: 'questions_done', max: 3000, effort: 'low' }, // [2026-12-30 비용] 12월 자동 작업 가운데 가장 많이 깬 일(273번)
@@ -993,7 +993,7 @@ function nxCmpAct_(body) {
       if (e) return { ok: false, error: e };
     }
     const st = nxCmpLoad_(), wait = st.items.filter(function (x) { return x.st === 'ready'; }), out = { ok: true, on: nxCmpOn_(), stop: st.stop || '', full: !!st.full, err: st.err || '', won: Math.round(nxCmpUsed_(st)), max: NX_CMP_WON_, wait: wait.length };
-    out.kinds = Object.keys(NX_CMP_KIND_).map(function (k) {
+    out.kinds = Object.keys(NX_CMP_KIND_).filter(function (k) { return NX_CMP_KIND_[k].want; }).map(function (k) {
       const over = st.full || !out.on, l = st.items.filter(function (x) { return x.kind === k && x.st !== 'fail' && (!over || x.v || x.st === 'ready'); }), n = function (s) { return l.filter(function (x) { return x.st === s; }).length; };
       const o = { n: NX_CMP_KIND_[k].n, want: NX_CMP_KIND_[k].want, got: l.length, ready: n('ready'), judged: n('judged'), seen: (st.seen || {})[k] || null };
       if (o.judged && o.judged === l.length && (over || o.judged >= o.want)) o.res = nxCmpSum_(k, l); // 그 종류를 다 고르신 뒤에만 — 먼저 보이면 남은 건에서 글투로 알아보신다

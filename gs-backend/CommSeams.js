@@ -506,7 +506,7 @@ function commSeamList_() {
       if (typeof ledgerEvWhere_ !== 'function' || ledgerEvWhere_('토지대장') !== '도구' || ledgerEvWhere_('주민등록초본') !== '고객') return '받을 증빙의 받는 곳(도구·세무사님·고객)을 못 가름';
       return '';
     } },
-    { 길: '중요한 순간(가설과 서류가 다름·새 쟁점·새 받을 서류) → 1분 틱이 넥스를 깨움 → 세무사님 알림·채팅 기록·작업일지', fn: function () { if (typeof cpNexMomentAdd_ !== 'function' || typeof cpNexMomentRun_ !== 'function' || typeof cpNexMomentWake_ !== 'function') return '중요한 순간 줄·깨우기 함수가 이 판에 없음'; if (String(cpWatchTick_).indexOf('cpNexMomentRun_') === -1) return '1분 틱이 중요한 순간 줄을 안 돌림'; if (String(caseFlowRound_).indexOf('cpNexMomentAdd_') === -1) return '한 바퀴가 중요한 순간을 줄에 안 넣음'; return String(cpNexMomentWake_).indexOf('caseProcAlertTo_') !== -1 && String(cpNexMomentWake_).indexOf('cpNexChatNote_') !== -1 ? '' : '넥스가 정한 한 줄이 세무사님 알림·채팅으로 안 감'; } },
+    { 길: '중요한 순간(가설과 서류가 다름·새 쟁점·새 받을 서류) → 1분 틱이 GAS로 바로 알림(12-30, 넥스 안 깨움·같은 일 한 번) → 세무사님 알림·채팅 기록·작업일지', fn: function () { if (typeof cpNexMomentAdd_ !== 'function' || typeof cpNexMomentRun_ !== 'function' || typeof cpNexMomentWake_ !== 'function') return '중요한 순간 줄·깨우기 함수가 이 판에 없음'; if (String(cpWatchTick_).indexOf('cpNexMomentRun_') === -1) return '1분 틱이 중요한 순간 줄을 안 돌림'; if (String(caseFlowRound_).indexOf('cpNexMomentAdd_') === -1) return '한 바퀴가 중요한 순간을 줄에 안 넣음'; return String(cpNexMomentGas_).indexOf('caseProcAlertTo_') !== -1 && String(cpNexMomentGas_).indexOf('cpNexChatNote_') !== -1 && String(cpNexMomentWake_).indexOf('caseProcAiCall_') === -1 ? '' : '중요한 순간이 세무사님 알림·채팅으로 안 가거나 넥스를 깨움'; } },
     { 길: '사건 장부 바탕(서류 사실·맞대기·칸으로 간 길) → 세무사님 화면', fn: function () { if (typeof ledgerKbSave_ !== 'function' || typeof ledgerKbView_ !== 'function' || typeof ledgerKbLoad_ !== 'function') return '장부 바탕 함수가 이 판에 없음'; if (typeof ledgerKbLink_ !== 'function') return '칸 맞대기 기록 함수 없음'; if (typeof ledgerKbBuild_ !== 'function') return '화면 다시 모으기 입구 없음'; if (typeof ledgerKbRelink_ !== 'function') return '칸↔서류 사실 잇기 함수 없음(장부 하나로)'; var LL = { rows: { 'c0.totalPrice': { v: '100000000', state: '확정' } }, kb: { facts: [{ k: '매매대금', v: '100,000,000', f: 'a.pdf', w: '' }] } }; ledgerKbRelink_(LL); if (!(LL.rows['c0.totalPrice'].fx || []).length) return '칸이 같은 값 서류 사실을 못 가리킴'; var g = ledgerKbGroups_([{ kind: '매매대금', raw: '100,000,000', value: 100000000, src: { file: 'a.pdf', docType: '매매계약서' }, keys: { asset: '가동 1' } }, { kind: '등기 거래가액', raw: '100,000,000', value: 100000000, src: { file: 'b.pdf', docType: '등기부' }, keys: { asset: '가동 1' } }]); return g.some(function (x) { return x.st === '일치'; }) ? '' : '서류끼리 같은 값을 일치로 못 묶음'; } },
     // 넥스 ↔ 개발자(Claude)
     { 길: '넥스 → 개발자 신고(대화창)', fn: function () { var m = need(chatTools(), ['report_capability_gap'], '대화창 도구'); if (m) return m; commGapsFile_(); return ''; } },
@@ -748,7 +748,7 @@ function commSeamList_() {
       if (typeof nfRun_ !== 'function' || typeof nfNote_ !== 'function' || typeof nfBgContext_ !== 'function' || typeof nfChatBusy_ !== 'function') return 'NexFollow.js가 이 판에 없음(clasp push 필요)';
       if (String(cpWatchCase_).indexOf('nfKeepDir_') === -1) return '보관 폴더(_이전판 등) 사본을 새 서류로 읽음 — 넥스가 옛 결론을 다시 보고함';
       if (String(cpWatchCase_).indexOf('nfNote_') === -1 || String(cpWatchTick_).indexOf('nfRun_') === -1) return '새 서류가 와도 넥스가 검토를 잇지 않음(감시 → 줄 → 1분 틱 길이 끊김)';
-      if ([cpNexQuestionWake_, cpNexPrereadWake_, cpNexMomentWake_].some(function (f) { return String(f).indexOf('nfBgTail_') === -1; })) return '뒤에서 도는 넥스가 사건 형편을 받지 못함 — 기다리던 서류를 「무관」으로 적음';
+      if ([cpNexQuestionWake_, cpNexPrereadWake_].some(function (f) { return String(f).indexOf('nfBgTail_') === -1; })) return '뒤에서 도는 넥스가 사건 형편을 받지 못함 — 기다리던 서류를 「무관」으로 적음';
       // [2026-12-15 실사건] 사건 형편에 장부 확정 칸·GAS가 읽은 서류 주소가 실려야 뒤 일 넥스가 확정된 것을 되묻거나 파일 이름만 보고 「못 정한다」며 넘기지 않는다
       if (typeof nfLedgerFacts_ !== 'function' || String(nfBgContext_).indexOf('nfLedgerFacts_') === -1) return '뒤에서 도는 넥스가 장부 확정 칸·서류 주소를 못 받음 — 이미 확정된 것을 되묻고 파일 이름만으로 넘김';
       if (String(cpWatchTick_).indexOf('nfChatBusy_') === -1 || String(cpNexQuestionRun_).indexOf('nfChatBusy_') === -1 || String(cpNexMomentRun_).indexOf('nfChatBusy_') === -1) return '넥스가 일하는 동안 뒤 일 글이 답보다 먼저 끼어듦';
@@ -770,11 +770,12 @@ function commSeamList_() {
     } },
     // [2026-12-10] 세무사님 「이음챗으로 들어오는 글이나 파일에 모두 반응하도록 하고, 수동으로 폴더에 들어오는 파일도 반응하도록 하라」
     //  / 「마지막 파일이나 글이 들어오고 나서 충분한 시간을 기다렸다가 반응하면 되지 않나?」 → 「권커푸배」
-    { 길: '이음챗 고객 글·파일·손으로 넣은 파일 → 사건 기록·장부 기록 → 사건 시계(조용 10분·한도 1시간) → 넥스 이어 하기/미리 읽기 → 밤 검토서 갱신', fn: function () {
+    { 길: '이음챗 고객 글·파일·손으로 넣은 파일 → 사건 기록·장부 기록 → 사건 시계(서류는 조용 20분·한도 2시간, 사실이 적힌 글만 왔으면 저녁 6시 뒤 하루치를 모아) → 넥스 이어 하기/미리 읽기 → 밤 검토서 갱신', fn: function () {
       if (typeof nfEumScan_ !== 'function' || typeof nfQuiet_ !== 'function' || typeof nfTextVerdict_ !== 'function' || typeof nfEumPending_ !== 'function') return 'NexFollow.js 고객 글 길이 이 판에 없음(clasp push 필요)';
       if (String(cpWatchTick_).indexOf('nfEumScan_') === -1) return '1분 틱이 이음챗 고객 글을 훑지 않음 — 글이 사건·넥스·검토서에 닿지 않음';
       if (String(cpWatchTick_).indexOf('nfQuiet_') === -1 || String(nfRun_).indexOf('NF_CAP_MS_') === -1) return '사건 시계가 끊김 — 글·서류가 이어 들어오는 동안에도 넥스를 깨움(또는 한도 없이 기다림)';
       if (String(nfStart_).indexOf('nfEumPending_') === -1 || String(cpNexPrereadWake_).indexOf('nfEumPending_') === -1) return '고객 글이 넥스 이어 하기·미리 읽기에 실리지 않음';
+      if (typeof nfTextFact_ !== 'function' || nfTextFact_('내일 몇 시에 방문하면 될까요?') || nfTextFact_('서류는 내일 보내드리겠습니다') || !nfTextFact_('작년 3월에 아파트를 5억에 팔았어요') || !nfTextFact_('다른 가구원이 소유한 주택은 없습니다')) return '넥스를 깨울 고객 글 가름이 틀림(약속·재촉은 안 깨우고 사실 글은 깨움, 12-30)';
       if (String(nrChanges_).indexOf('eumIn') === -1) return '밤 검토서 갱신이 고객 글을 「바뀐 것」으로 보지 않음';
       if (String(cpPrereadTick).indexOf('Drive.Changes') === -1) return '다른 폴더에서 옮겨 넣은 파일이 「돌아가며 보기」 차례까지 늦게 잡힘(바뀐 것 목록 안 읽음)';
       if (nfTextVerdict_('네 감사합니다').v !== '무관' || nfTextVerdict_('작년 3월에 아파트를 5억에 팔았어요').v !== '관련') return 'GAS 고객 글 가름이 틀림(인사는 무관·사실 글은 관련)';

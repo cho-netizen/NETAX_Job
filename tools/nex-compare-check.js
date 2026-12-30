@@ -69,7 +69,6 @@ const wipe = () => { box().kids.length = 0; costs = []; http = []; delete props.
 // 실제 일 네 자리 — 진짜 함수로
 const preread = n => { ctx.cpWatchPending_ = () => [{ id: 'f' + n, name: '메모.txt', at: '01-05', kind: '새' }]; ctx.caseProcAiLiveExec_ = () => ({ text: fileText });
   live([[use('file_read', { file: '메모.txt' })], [use('preread_done', { read: [{ file: '메모.txt', summary: '메모' }], impact: true, line: '처음답' })]]); return ev('cpNexPrereadWake_')(cases['s' + n], { force: true }); };
-const moment = (n, text) => { live([[use('moment_done', { impact: true, line: '처음답' })]]); return ev('cpNexMomentWake_')(cases['s' + n], [text || '새 쟁점 — 거주 요건'], {}); };
 // 물음 풀기 — 읽고, 적고, 닫고, 여쭙고 끝낸다
 const QP = [['q1', 'doc:메모.txt.role', '메모.txt — 무슨 서류인가'], ['q2', '', '서류끼리 이름이 다름'], ['q3', 'seller.name', '누구 것인가']];
 const question = (n, extra) => { const sv0 = ctx.caseProcLoad_, ex = ctx.caseProcAiLiveExec_, av = ctx.awVirtual_; ctx.awVirtual_ = () => false; ctx.caseProcLoad_ = () => ({ remaining: QP.map(q => ({ id: q[0], path: q[1], text: q[2] + (extra || ''), turn: '넥스', group: '서류' })) }); ctx.caseProcAiLiveExec_ = () => ({ text: fileText });
@@ -81,20 +80,20 @@ const team = (n, tm, text, mid, model) => { const job = { id: 'or' + n, kind: 'o
   messages: [{ role: 'user', content: '업무지시: ' + text }].concat(mid || [], (() => { const u = use('work_order', { do: 'report', result: '처음답' }); return [{ role: 'assistant', content: [u] }, { role: 'user', content: [{ type: 'tool_result', tool_use_id: u.id, content: '{"ok":true}' }] }]; })()) }; ev('nxJob_end_')(job); };
 
 // ① 꺼짐
-preread(1); moment(1); question(1); night(1); team(1, '고객팀', '안내 글 초안'); ctx.nxCmpTickIf_();
+preread(1); question(1); night(1); team(1, '고객팀', '안내 글 초안'); ctx.nxCmpTickIf_();
 ok(!root.dirs['_AI대화기록'] || !root.dirs['_AI대화기록'].dirs['_두답견주기'], '꺼져 있는데 받아 적음'); ok(!queued.length, '꺼져 있는데 뒷일을 맡김');
 
 // ② 받아 적기
 props.NX_COMPARE = '켬';
-let r = preread(2); ok(r.ok && r.impact, '미리 읽기가 예전대로 끝나지 않음: ' + JSON.stringify(r)); r = moment(3); ok(r.ok && r.impact, '중요한 순간이 예전대로 끝나지 않음: ' + JSON.stringify(r)); r = night(4); ok(r.o.saved === 1 && /처음답/.test(F[r.id].text), '밤 검토서가 예전대로 저장되지 않음: ' + JSON.stringify(r.o)); const nightFile = r.id; team(5, '고객팀', '안내 글 초안');
-['preread', 'moment', 'night', 'team'].forEach(k => ok(items(k).length === 1 && /처음답/.test(rec(items(k)[0].id).a.text), k + ': 받아 적지 않음'));
+let r = preread(2); ok(r.ok && r.impact, '미리 읽기가 예전대로 끝나지 않음: ' + JSON.stringify(r)); r = night(4); ok(r.o.saved === 1 && /처음답/.test(F[r.id].text), '밤 검토서가 예전대로 저장되지 않음: ' + JSON.stringify(r.o)); const nightFile = r.id; team(5, '고객팀', '안내 글 초안');
+['preread', 'night', 'team'].forEach(k => ok(items(k).length === 1 && /처음답/.test(rec(items(k)[0].id).a.text), k + ': 받아 적지 않음'));
 ok(!/처음답/.test(rec(items('night')[0].id).files[0].text), '밤 검토서를 고친 뒤 글로 받아 적음');
 r = question(15); ok(r.ok && r.closed === 1 && r.set === 1 && r.handed === 1, '물음 풀기가 예전대로 끝나지 않음: ' + JSON.stringify(r)); { const q = items('question'), t = q.length === 1 ? rec(q[0].id).a.text : ''; ok(/1\. 메모\.txt — 무슨 서류인가\n   → 적음[^\n]*처음답/.test(t) && /2\. [^\n]*\n   → 닫음\(done\) — 같은 사람/.test(t) && /3\. [^\n]*\n   → 세무사님께 여쭘 — 여쭙니다/.test(t) && !/그 밖에/.test(t), '물음 풀기: 물음별로 받아 적지 않음 ' + t); }
-preread(2); moment(3); ok(items('preread').length === 1 && items('moment').length === 1, '같은 사건을 두 번 받아 적음');
+preread(2); ok(items('preread').length === 1, '같은 사건을 두 번 받아 적음');
 fileText = '매매대금 5억 2천만원'; preread(6); question(16); fileText = '홍길동 900101-1******'; preread(7); question(17); fileText = '메모'; question(18, ' 3억'); { const s = st().seen; ok(s.question.fit === 1 && s.question.num === 3 && s.preread.num === 2, '뺀 수를 잘못 셈: ' + JSON.stringify(s)); }
-moment(8, '양도가액이 520,000,000으로 보임'); moment(9, '가설과 서류가 다름 — 취득일'); team(10, '고객팀', '수임료 300만원 안내'); team(11, '사실조사팀', '사실 정리'); team(12, '양도팀', '요건 정리'); team(13, '고객팀', '안내', null, H);
+team(10, '고객팀', '수임료 300만원 안내'); team(11, '사실조사팀', '사실 정리'); team(12, '양도팀', '요건 정리'); team(13, '고객팀', '안내', null, H);
 { const u = use('file_read', { file: 'x' }); team(14, '고객팀', '안내', [{ role: 'assistant', content: [u] }, { role: 'user', content: [{ type: 'tool_result', tool_use_id: u.id, content: '글' }] }]); }
-ok(st().items.length === 5, '금액·주민번호를 읽은 일이나 내릴 수 없는 팀·다른 모델의 일을 받아 적음: ' + st().items.map(x => x.kind + x.cid).join());
+ok(st().items.length === 4, '금액·주민번호를 읽은 일이나 내릴 수 없는 팀·다른 모델의 일을 받아 적음: ' + st().items.map(x => x.kind + x.cid).join());
 
 // ③ 견주는 동안 — 있는 도구를 모두 부른다
 ctx.caseProcAiLiveExec_ = liveExec;
@@ -120,12 +119,12 @@ runOnce(); runOnce(); runOnce(); runOnce(); runOnce();
 const outside = () => wrote.filter(w => !/_두답견주기\/|(고침|새 파일) (c\d+_\d+|state|snap)\.json|_두답견주기$/.test(w));
 ok(!outside().length, '견주는 동안 바뀐 것: ' + [...new Set(outside())].slice(0, 12).join(' / ')); ok(stamp() === before, '견주는 동안 사건·장부가 바뀜'); ok(F[nightFile].text === nightText, '견주는 동안 검토서 파일이 바뀜');
 ok(ev('NX_CMP_') === null, '견주기가 끝났는데 저장이 막힌 채임'); ok(nTeam >= 2, '팀 일을 다시 돌리지 않음 ' + nTeam);
-ok(st().items.every(x => x.st === 'ready'), '다섯 건이 모두 끝나지 않음: ' + JSON.stringify(st()));
+ok(st().items.every(x => x.st === 'ready'), '네 건이 모두 끝나지 않음: ' + JSON.stringify(st()));
 st().items.forEach(x => ok(/둘째답/.test((rec(x.id).b || {}).text), x.kind + ': 두 번째 답이 없음'));
 { const n = rec(items('night')[0].id), all = JSON.stringify(n.w.msgs); ok(/지금 열 수 없다/.test(all) && /장부에 적지 않는다/.test(all), '밤 검토서: 막는 답이 없음'); }
 { const q = rec(items('question')[0].id), all = JSON.stringify(q.w.msgs); ok(nQ === 3 && /지금은 볼 수 없다/.test(all) && /메모/.test(all.split('안 읽은 것')[1] || ''), '물음 풀기: 읽은 것은 주고 안 읽은 것은 막는 답이 아님'); ok(/1\. [^\n]*\n   → 손대지 않음/.test(q.b.text) && /3\. [^\n]*\n   → 적음 seller\.name = 둘째답/.test(q.b.text), '물음 풀기: 두 번째 답이 물음별이 아님 ' + q.b.text); }
 { const t = rec(items('team')[0].id).b.text; ok(/하려던 일/.test(t) && /두번째글/.test(t), '팀 일: 하려던 일을 보여 주지 않음'); }
-ok(sent && sent.length === 2 && sent.every(q => q.params.model === H && q.params.tools.length === 1 && !q.params.tool_choice && !q.params.stream) && /세무사님 메모/.test(JSON.stringify(sent)), '묶음 요청이 어긋남');
+ok(sent && sent.length === 1 && sent.every(q => q.params.model === H && q.params.tools.length === 1 && !q.params.tool_choice && !q.params.stream) && /세무사님 메모/.test(JSON.stringify(sent)), '묶음 요청이 어긋남');
 ok(http.some(h => h.m === 'delete' && /msgbatch_1$/.test(h.url)), '받은 뒤 묶음을 지우지 않음'); ok(costs.length && costs.every(c => c.kind === '모델 견주기'), '비용 기록 종류가 「모델 견주기」가 아님: ' + JSON.stringify(costs.slice(0, 2)));
 { const half = costs.filter(c => c.model === H)[0].usd; ok(Math.abs(half - (1000 * 0.1 + 200 * 0.5) / 1e6 / 2) < 1e-9, '묶음 값을 반값으로 세지 않음: ' + half); const sum = costs.reduce((s, c) => s + c.usd, 0) * 1400; ok(Math.abs(sum - st().spent) < 0.05 * (nQ + 2), '쓴 돈이 기록과 다름: ' + sum + ' / ' + st().spent); }
 ok(!props.NX_CMP_DUE, '할 일이 없는데 10분마다 깨움');
@@ -139,8 +138,8 @@ const act = b => ctx.nxCmpAct_(b); let a = act({ do: 'next' });
 const leak = o => /haiku|sonnet|opus|하이쿠|소네트|오퍼스|flip|won[AB]|"st"/i.test(JSON.stringify(o));
 ok(a.ok && a.item && !leak(a) && [a.item.a, a.item.b].filter(t => /처음답/.test(t)).length === 1, '화면으로 가는 글이 어긋나거나 어느 AI인지 샘: ' + JSON.stringify(a).slice(0, 300));
 ok(act({ do: 'pick', id: a.item.id, v: 'zzz' }).ok === false, '모르는 값을 받음');
-{ const map = {}; let g = 0; while (a.item && g++ < 9) { const x = a.item, v = /둘째답/.test(x.a) ? 'a' : 'b'; map[x.id] = v; const n = act({ do: 'pick', id: x.id, v, why: '까닭' }); ok(!leak(n), '덜 고르셨는데 결과가 보임'); ok(act({ do: 'pick', id: x.id, v }).ok === false, '같은 건을 두 번 고름'); a = n; } ok(Object.keys(map).length === 5, '다섯 건을 다 고르지 못함'); }
-a = act({ do: 'stop' }); ok(!a.on && a.kinds.filter(k => k.got).length === 5 && a.kinds.filter(k => k.got).every(k => k.res && k.res.cheap === 1 && k.res.now === 0 && k.res.n === 1), '고르신 결과가 거꾸로 세어짐: ' + JSON.stringify(a.kinds)); ok(props.NX_COMPARE === '끔', '끄기가 안 됨');
+{ const map = {}; let g = 0; while (a.item && g++ < 9) { const x = a.item, v = /둘째답/.test(x.a) ? 'a' : 'b'; map[x.id] = v; const n = act({ do: 'pick', id: x.id, v, why: '까닭' }); ok(!leak(n), '덜 고르셨는데 결과가 보임'); ok(act({ do: 'pick', id: x.id, v }).ok === false, '같은 건을 두 번 고름'); a = n; } ok(Object.keys(map).length === 4, '네 건을 다 고르지 못함'); }
+a = act({ do: 'stop' }); ok(!a.on && a.kinds.filter(k => k.got).length === 4 && a.kinds.filter(k => k.got).every(k => k.res && k.res.cheap === 1 && k.res.now === 0 && k.res.n === 1), '고르신 결과가 거꾸로 세어짐: ' + JSON.stringify(a.kinds)); ok(props.NX_COMPARE === '끔', '끄기가 안 됨');
 http = []; ctx.nxCmpRun_(); ok(!http.length, '껐는데 AI를 부름');
 ok(ev('nexScreenSpec_')('nx_compare')[0] === 'o', '넥스가 대신 켜거나 고를 수 있음');
 
@@ -152,8 +151,8 @@ ok(st().full && st().spent <= 10000 && st().spent > 5000 && big > 0, '1만 원�
 ok(ev('nxCmpMax_')(100000, 2000, H, false) > ev('nxCmpMax_')(60000, 2000, H, false) * 5, '긴 글 5배 값을 잡지 않음');
 
 // ⑥ 실패·끊김
-wipe(); moment(1); moment(2); ai = () => { throw new Error('끊김'); }; ctx.nxCmpRun_(); ok(st().spent > 0 && !st().batch && items('moment').every(x => x.st === 'fail' && !x.hold), '답을 못 받은 묶음의 돈을 세지 않음');
-wipe(); moment(1); ai = () => ({ code: 529, json: { error: { message: '바쁨' } } }); ctx.nxCmpRun_(); ok(st().spent === 0 && items('moment')[0].st === 'kept', '거절된 묶음을 다시 보내려 두지 않음'); ctx.nxCmpRun_(); ctx.nxCmpRun_(); ok(items('moment')[0].st === 'fail', '실패한 묶음을 끝없이 다시 보냄');
+wipe(); preread(1); preread(2); ai = () => { throw new Error('끊김'); }; ctx.nxCmpRun_(); ok(st().spent > 0 && !st().batch && items('preread').every(x => x.st === 'fail' && !x.hold), '답을 못 받은 묶음의 돈을 세지 않음');
+wipe(); preread(1); ai = () => ({ code: 529, json: { error: { message: '바쁨' } } }); ctx.nxCmpRun_(); ok(st().spent === 0 && items('preread')[0].st === 'kept', '거절된 묶음을 다시 보내려 두지 않음'); ctx.nxCmpRun_(); ctx.nxCmpRun_(); ok(items('preread')[0].st === 'fail', '실패한 묶음을 끝없이 다시 보냄');
 wipe(); team(1, '고객팀', '안내'); ai = () => { cases.s1.메모 = '그 사이 고침'; return msg([{ type: 'text', text: '끝' }]); }; ctx.nxCmpRun_(); ok(/사건이 바뀌었습니다/.test(st().stop) && ev('NX_CMP_') === null, '견주는 사이 사건이 바뀌었는데 멈추지 않음'); { const n = http.length; ctx.nxCmpRun_(); ok(http.length === n, '멈춘 뒤에도 부름'); }
 wipe(); team(1, '고객팀', '안내'); ev("nxCmpState_(function (s) { s.items[0].st = 'run'; s.items[0].hold = 77; s.items[0].until = 1; })"); ai = () => msg([{ type: 'text', text: '끝' }]); ctx.nxCmpRun_(); ok(st().spent >= 77, '끊긴 몫을 쓴 돈으로 세지 않음');
 wipe(); queued = []; ctx.nxCmpTickIf_(); ok(!queued.length, '할 일이 없는데 맡김'); team(1, '고객팀', '안내'); delete cache.nx_cmp_gap; ctx.nxCmpTickIf_(); ctx.nxCmpTickIf_(); ok(queued.join() === 'nx_compare' && ev('BGQ_HANDLERS_').nx_compare, '10분에 한 번 맡기지 않음');

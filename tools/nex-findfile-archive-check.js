@@ -7,7 +7,7 @@ if (!m) { console.log('✗ caseProcNexFindFile_ 함수를 찾지 못함'); proce
 const sim = src.match(/function caseProcNexSimilar_\([\s\S]*?\r?\n}\r?\n/); // 비슷한 이름 찾기 도우미(12-23)
 if (!sim) { console.log('✗ caseProcNexSimilar_ 함수를 찾지 못함'); process.exit(1); }
 let FILES = [];
-const fn = new Function('caseProcNexAllFiles_', m[0] + '\n' + sim[0] + '\nreturn caseProcNexFindFile_;')(function () { return FILES; });
+const fn = new Function('caseProcNexAllFiles_', (src.match(/function nfc_[^\n]*\r?\nfunction nfcFile_[^\n]*/) || [''])[0] + '\n' + m[0] + '\n' + sim[0] + '\nreturn caseProcNexFindFile_;')(function () { return FILES; });
 let ok = 0, bad = 0;
 function t(name, files, ref, want) {
   FILES = files; const r = fn({}, ref);

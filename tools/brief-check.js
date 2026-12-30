@@ -57,7 +57,7 @@ const night = (bad, extra, okN) => ({ head: '🌙 밤 점검 — 이상', lines:
   const aw = src('AutoWatch.js'), N = []; let al = 0, mo = 0;
   Object.assign(ctx, { AW_LAW_ALIAS_: {}, awOpen_: () => true, awCases_: () => [1, 2, 3].map(i => ({ id: 'c' + i, 사건명: '가상' + i })), ledgerLoad_: () => ({ judge: { a: '소득세법 §89 적용' } }), awNoticeAdd_: (...a) => { N.push(a); }, caseProcAlert_: () => { al++; }, cpNexMomentAdd_: () => { mo++; } });
   vm.runInContext(pick(aw, 'awLawImpact_'), ctx); const r = ctx.awLawImpact_('소득세법', ['89'], '2027-01-01 시행');
-  ok(r.cases === 3 && N.length === 1 && /사건 3건: 가상1, 가상2, 가상3/.test(N[0][1]) && N[0][5].join() === 'c1,c2,c3' && al === 3 && mo === 3, '법 하나에 한 건 — ' + JSON.stringify(N[0]));
+  ok(r.cases === 3 && N.length === 1 && /사건 3건: 가상1, 가상2, 가상3/.test(N[0][1]) && N[0][5].join() === 'c1,c2,c3' && al === 3 && mo === 0, '법 하나에 한 건(사건마다 넥스를 깨우지 않음) — ' + JSON.stringify(N[0]));
 }
 // 4. 기장 초안 전문·[전체 보기] / 신고 승인 [자세히]
 {
