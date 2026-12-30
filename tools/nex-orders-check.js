@@ -191,6 +191,15 @@ tool({ do: 'report', result: '결론은 이렇습니다' }, od(a)); t('넥스 �
   t('짧은 두 번째 보고가 결과를 덮지 않음', finish(b).status === '확인 기다림' && row(b).result === LONG, row(b)); see(b);
   b = nw('카드 이름 시험'); tool({ do: 'report', result: LONG }, od(b)); jobs[row(b).job].actions = [{ type: 'calc_browsed', label: '양도소득세' }, { type: 'case_link', case: null }, { type: 'confirm_action', label: '사건 취소' }]; finish(b);
   t('누르는 카드만 남은 것으로 적음', /남은 것\] 사건 취소$/.test(row(b).result) && !/양도소득세|case_link/.test(row(b).result), row(b).result.slice(-80)); see(b);
+  { // 이은 사건이 다음 단계로 넘어감 — 진짜 NexJob.js 단계 함수로
+    const jc = { console: ctx.console, Date, JSON, Math, Object, Array, String, Number, RegExp };
+    vm.createContext(jc); vm.runInContext(fs.readFileSync(path.join(__dirname, '../gs-backend/NexJob.js'), 'utf8'), jc);
+    const step = a => ({ done: false, clientActions: a, assistantContent: [], toolResults: [] }), j = { round: 1, maxRounds: 16, messages: [], base: { context: { aiPanel: 'order' } }, actions: [] }, lc = () => jc.nxJob_body_(j).context.linkedCase;
+    jc.nxJob_applyRes_(j, step([{ type: 'case_link', case: { id: 'C1', 사건명: '가상사건' } }]));
+    t('이은 사건이 다음 단계에 실림', lc() && lc().id === 'C1' && lc().name === '가상사건' && jc.nxJob_body_(j).context.aiPanel === 'order', lc());
+    jc.nxJob_applyRes_(j, step([])); t('그 뒤 단계에도 남음', lc() && lc().id === 'C1');
+    jc.nxJob_applyRes_(j, step([{ type: 'case_link', case: null }])); t('풀면 빠짐', !lc());
+  }
   b = nw('고쳐 보고 시험'); tool({ do: 'report', result: LONG }, od(b)); tool({ do: 'report', result: LONG + ' 고침' }, od(b)); t('고친 결과는 새로 받음', / 고침$/.test(row(b).result)); tool({ do: 'report', blocked: '원문이 없음' }, od(b)); t('나중에 막혀도 결과는 남음', finish(b).status === '막힘' && / 고침$/.test(row(b).result), row(b)); api('drop', { id: b });
   b = nw('한마디 보고 시험'); const r1 = tool({ do: 'report', result: '보고함' }, od(b)); t('한마디뿐인 첫 보고는 거절', !r1.ok && /결과 글 전체/.test(r1.error) && !row(b).result, r1);
   tool({ do: 'report', result: LONG }, od(b)); finish(b); api('again', { id: b, text: '짧게 다시' }); tool({ do: 'report', result: '짧은 새 결과' }, od(b)); t('다시 시킨 일의 짧은 결과는 받음', finish(b).status === '확인 기다림' && row(b).result === '짧은 새 결과', row(b)); see(b);

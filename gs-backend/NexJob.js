@@ -169,6 +169,13 @@ function nxJob_applyRes_(job, res) {
     u.tCr = (u.tCr || 0) + (+res.usage.cacheReadTokens || 0); u.tOut = (u.tOut || 0) + (+res.usage.outputTokens || 0);
   }
   job.actions = (job.actions || []).concat(res.clientActions || []);
+  // [2026.12.30] 넥스가 case_link로 이은 사건을 다음 단계에도 넘긴다 — 안 넘기면 한 단계 만에 사건 도구(office_form·case_ledger 등)가 사라져 「도구가 없다」고 멈췄다
+  (res.clientActions || []).forEach(function (a) {
+    if (!a || a.type !== 'case_link') return;
+    const c = Object.assign({}, job.base && job.base.context);
+    if (a.case && a.case.id) c.linkedCase = { id: a.case.id, name: a.case.사건명 || a.case.고객명 || '' }; else delete c.linkedCase;
+    job.base = Object.assign({}, job.base, { context: c });
+  });
   if (res.done === false) {
     job.toolN = (job.toolN || 0) + (Array.isArray(res.assistantContent) ? res.assistantContent.filter(function (b) { return b && b.type === 'tool_use'; }).length : 0);
     try { nxJob_tally_(job, res); } catch (eT) {} // [2026-12-02] 화면에 「지금 하는 일·거절 수」를 쉬운 말로
