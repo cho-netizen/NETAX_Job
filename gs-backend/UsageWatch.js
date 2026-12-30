@@ -170,6 +170,7 @@ function uwQuotaErrs_(ymdDash) {
 
 // 하루 한 번(밤 감시 앞) — 결과 한 장 + 기록 한 줄. 한 곳이 실패해도 나머지는 돈다(「읽지 못함」)
 function uwMeasure_() {
+  var budgetNow = null;
   var P = PropertiesService.getScriptProperties(), props = P.getProperties(), set = uwSet_(), man = set.manual || {}, q = set.quotas || {};
   var now = new Date(), today = uwYmd_(now), yest = uwYmd_(new Date(now.getTime() - 86400000)), ym = Utilities.formatDate(now, 'Asia/Seoul', 'yyyy-MM');
   var items = [], errs = [];
@@ -272,12 +273,13 @@ function uwMeasure_() {
   safe('ai_month', function () {
     var used = uwAiMonthKrw_(props, ym), past = [];
     for (var i = 1; i <= 3; i++) { var d = new Date(now.getFullYear(), now.getMonth() - i, 15); past.push(uwAiMonthKrw_(props, Utilities.formatDate(d, 'Asia/Seoul', 'yyyy-MM'))); }
-    var mx = Math.max.apply(null, past), propose = mx ? Math.ceil(mx * 1.5 / 10000) * 10000 : null, budget = Number(set.budgetKrw) || null;
+    var mx = Math.max.apply(null, past), propose = mx ? Math.ceil(mx * 1.5 / 10000) * 10000 : null, budget = uwGoalKrw_(set);
     var day = Number(Utilities.formatDate(now, 'Asia/Seoul', 'd')), dim = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
     var pace = day >= 7 ? Math.round(used / day * dim) : null; // 이레 전엔 빠르기가 크게 흔들려(1~2일 값으로 한 달 셈) 견주지 않음
-    return { id: 'ai_month', group: 'AI·문자·공공', name: '넥스(Anthropic) 이번 달 비용', unit: '원', quota: budget, used: used, room: budget ? null : '예산 미정',
+    try { budgetNow = uwBudget_(ym); if (budgetNow.forecast != null) pace = budgetNow.forecast; used = budgetNow.used; } catch (e) { errs.push('예산실 셈: ' + String(e && e.message || e).slice(0, 80)); } // [2026-12-31] 예산실 보고와 같은 전망
+    return { id: 'ai_month', group: 'AI·문자·공공', name: '넥스(Anthropic) 이번 달 비용', unit: '원', quota: budget, used: used, 
       level: budget ? (pace && pace >= budget ? (used >= budget * 0.9 ? '경고' : '주의') : null) : '정상',
-      note: '지난 석 달 ' + past.map(function (x) { return x.toLocaleString() + '원'; }).join(' · ') + (pace != null ? ' · 이 빠르기면 이 달 약 ' + pace.toLocaleString() + '원' : ' · 이레가 지나면 이 달 빠르기로도 견줌') + (budget ? '' : ' · 월 예산 미정 — 제안 ' + (propose ? propose.toLocaleString() + '원(지난 석 달 가장 많은 달의 1.5배)' : '없음(기록 없음)')),
+      note: '지난 석 달 ' + past.map(function (x) { return x.toLocaleString() + '원'; }).join(' · ') + (pace != null ? ' · 이 빠르기면 이 달 약 ' + pace.toLocaleString() + '원' : ' · 기록이 쌓이면 이 달 전망으로도 견줌') + (set.budgetKrw ? '' : ' · 월 예산을 적지 않으셔서 목표 ' + UW_GOAL_USD_ + '달러로 견줌'),
       stops: '넥스 대화·사건처리 판단(Anthropic 콘솔 월 한도에 닿으면 다음 달 1일 9시까지 멈춤)', more: function (l) { return l == null ? '' : '이 달 ' + Math.floor(l).toLocaleString() + '원 더'; }, extra: { propose: propose, pace: pace } };
   });
   safe('gemini_day', function () {
@@ -346,10 +348,88 @@ function uwMeasure_() {
   // 지난 날 틈틈이 센 속성 정리(오늘·어제만 남김 — 속성 개수·크기 보호)
   try { Object.keys(props).forEach(function (k) { var m = k.match(/^UW_(?:RT|CT)_(\d{8})_/) || k.match(/^UW_TP_(\d{8})$/); if (m && m[1] !== today && m[1] !== yest) P.deleteProperty(k); }); } catch (e) {}
   var res = { at: Utilities.formatDate(now, 'Asia/Seoul', 'yyyy-MM-dd HH:mm'), d: today, items: items, errors: errs };
+  if (budgetNow) res.budget = { line: uwBudgetLine_(budgetNow), over: budgetNow.over, spent: budgetNow.used > budgetNow.goal, used: budgetNow.used, ym: ym };
+  if (/01$/.test(today)) { try { var bp = uwBudget_(uwYmPrev_(ym)); if (bp.used) res.budgetPrev = uwBudgetLine_(bp); } catch (e) { errs.push('예산실 지난달 셈: ' + String(e && e.message || e).slice(0, 80)); } }
   try { envWriteJson_(UW_RESULT_NAME_, res); } catch (e) {}
   return res;
 }
 function uwLast_() { try { return envReadJson_(UW_RESULT_NAME_, null); } catch (e) { return null; } }
+
+// ---------- [2026-12-31] 예산실 — 세무사님 「요금제는 뭐고, 요금은 어떻게 지출되었고, 사용량은 어떻게 되고, 월말까지 전망 등등 다양한 분석보고를 예산담당으로부터 받아야」 → 「예산실을 만들자」 ----------
+//  모두 GAS가 비용 기록 시트(aiCostSheet_)와 AI_USAGE에서 셈한다(0원). 요금제·크레딧 잔액·구독 사용량은 서버가 읽을 길이 없어 설정 카드에 적은 값만 쓴다.
+//  봇으로 나가는 줄은 달러로 적는다(봇 거르개가 원 금액을 지운다). 사건명은 화면과 넥스 조회에만.
+var UW_PLANS_ = { '울트라': { fee: 200, credit: 200 }, '맥스': { fee: 100, credit: 100 } }; // 달러/월 — 월 요금과 딸린 API 크레딧
+var UW_GOAL_USD_ = 150; // 넥스 월 목표 100~150달러의 윗값 — 「넥스 월 예산」을 적으시면 그 값이 먼저
+function uwGoalKrw_(set) { return Number(set && set.budgetKrw) || UW_GOAL_USD_ * UW_KRW_; }
+function uwUsd_(won) { return Math.round((Number(won) || 0) / UW_KRW_ * 10) / 10; }
+// 그달 요금제 — 바꾸신 달부터 적히고, 적은 것이 없으면 울트라
+function uwPlanOf_(set, ym) {
+  var p = (set && set.plans) || {}, k = Object.keys(p).filter(function (m) { return m <= ym && UW_PLANS_[p[m]]; }).sort().pop();
+  return k ? p[k] : '울트라';
+}
+function uwYmPrev_(ym) { var y = Number(ym.slice(0, 4)), m = Number(ym.slice(5, 7)) - 1; if (!m) { m = 12; y--; } return y + '-' + ('0' + m).slice(-2); }
+// 비용 기록 시트의 그달 줄(claude 모델만) — 시트가 없으면 null(새로 만들지 않는다)
+function uwCostRows_(ym) {
+  var id = PropertiesService.getScriptProperties().getProperty('AI_COST_SHEET_ID'); if (!id) return null;
+  var sh = SpreadsheetApp.openById(id).getSheetByName(ym); if (!sh) return null;
+  if (sh.getLastRow() < 2) return [];
+  return sh.getRange(2, 1, sh.getLastRow() - 1, 16).getValues().filter(function (r) { return /^claude/.test(String(r[5])); }).map(function (r) {
+    return { d: r[0] instanceof Date ? Utilities.formatDate(r[0], 'Asia/Seoul', 'yyyy-MM-dd') : String(r[0]).slice(0, 10), caseId: String(r[1] || ''), caseName: String(r[2] || ''), kind: String(r[4] || '그 밖'), model: String(r[5]),
+      fresh: (+r[10] || 0) + (+r[11] || 0), cr: +r[12] || 0, out: +r[13] || 0, won: +r[15] || 0 };
+  });
+}
+function uwGroup_(rows, key) {
+  var g = {}; (rows || []).forEach(function (x) { var k = key(x); if (!k) return; g[k] = g[k] || { won: 0, n: 0 }; g[k].won += x.won; g[k].n++; });
+  return Object.keys(g).map(function (k) { return { name: k, won: Math.round(g[k].won), n: g[k].n }; }).sort(function (a, b) { return b.won - a.won; });
+}
+// 그달 예산 보고 — 이번 달이면 월말 전망까지, 지난달이면 확정 합계
+function uwBudget_(ym) {
+  var now = new Date(), P = PropertiesService.getScriptProperties(), set = uwSet_(), cur = Utilities.formatDate(now, 'Asia/Seoul', 'yyyy-MM');
+  ym = /^\d{4}-(0[1-9]|1[0-2])$/.test(String(ym || '')) ? String(ym) : cur;
+  var pym = uwYmPrev_(ym), notes = [], rows = null, prev = null;
+  try { rows = uwCostRows_(ym); prev = uwCostRows_(pym); } catch (e) { notes.push('비용 기록 시트를 읽지 못함: ' + String(e && e.message || e).slice(0, 80)); }
+  var use = {}; use['AI_USAGE_' + ym] = P.getProperty('AI_USAGE_' + ym); use['AI_USAGE_' + pym] = P.getProperty('AI_USAGE_' + pym);
+  var sum = function (a) { return Math.round((a || []).reduce(function (s, x) { return s + x.won; }, 0)); };
+  var a = sum(rows), b = uwAiMonthKrw_(use, ym), used = Math.max(a, b), prevUsed = Math.max(sum(prev), uwAiMonthKrw_(use, pym));
+  if (used && Math.abs(a - b) > used * 0.05) notes.push('두 기록이 다름 — 비용 시트 ' + a.toLocaleString() + '원, 모델별 합계 ' + b.toLocaleString() + '원. 큰 쪽으로 셈함');
+  var dim = new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0)).getUTCDate(), forecast = null, how = '', perDay = null;
+  if (ym < cur) { forecast = used; how = '지난 달이라 확정 합계'; }
+  else if (ym === cur) {
+    var gone = Number(Utilities.formatDate(now, 'Asia/Seoul', 'd')) - 1 + (Number(Utilities.formatDate(now, 'Asia/Seoul', 'HH')) || 0) / 24;
+    // 지난 이레(오늘 빼고) 하루 평균 × 남은 날 — 기록이 사흘도 안 되면 셈하지 않는다
+    var all = (prev || []).concat(rows || []), today = Utilities.formatDate(now, 'Asia/Seoul', 'yyyy-MM-dd'), day = function (n) { return Utilities.formatDate(new Date(now.getTime() - n * 86400000), 'Asia/Seoul', 'yyyy-MM-dd'); };
+    var first = all.reduce(function (m, x) { return !m || x.d < m ? x.d : m; }, ''), span = 0; for (var i = 1; i <= 7; i++) if (first && day(i) >= first) span++;
+    if (span >= 3) { perDay = Math.round(sum(all.filter(function (x) { return x.d >= day(span) && x.d < today; })) / span); forecast = Math.round(used + perDay * (dim - gone)); how = '지난 ' + span + '일 하루 평균 × 남은 날'; }
+    else if (gone >= 6) { perDay = Math.round(used / gone); forecast = Math.round(perDay * dim); how = '이 달 하루 평균 × 한 달'; }
+    else how = '기록이 사흘이 안 돼 아직 셈하지 않음';
+  }
+  var goal = uwGoalKrw_(set), n = uwUsd_(forecast == null ? used : forecast), plan = uwPlanOf_(set, ym);
+  var plans = Object.keys(UW_PLANS_).map(function (k) { var p = UW_PLANS_[k], over = Math.max(0, n - p.credit); return { name: k, fee: p.fee, credit: p.credit, over: Math.round(over * 10) / 10, total: Math.round((p.fee + over) * 10) / 10, now: k === plan }; });
+  var pk = {}; uwGroup_(prev, function (x) { return x.kind; }).forEach(function (x) { pk[x.name] = x.won; });
+  var kinds = uwGroup_(rows, function (x) { return x.kind; }); kinds.forEach(function (x) { x.prev = pk[x.name] || 0; });
+  var part = function (k) { return Math.round((rows || []).reduce(function (s, x) { return s + x[k]; }, 0)); };
+  return { ok: true, ym: ym, cur: ym === cur, plan: plan, plans: plans, used: used, prevYm: pym, prevUsed: prevUsed, forecast: forecast, how: how, perDay: perDay, goal: goal, left: goal - used, over: forecast != null && forecast > goal,
+    kinds: kinds.slice(0, 10), models: uwGroup_(rows, function (x) { return x.model; }).slice(0, 6), cases: uwGroup_(rows, function (x) { return x.caseId && (x.caseName || x.caseId); }).slice(0, 5), days: uwGroup_(rows, function (x) { return x.d; }).slice(0, 3),
+    parts: { fresh: part('fresh'), cacheRead: part('cr'), out: part('out') }, manual: { credit: set.credit || null, sub: set.sub || null }, set: { budgetKrw: set.budgetKrw || null }, notes: notes };
+}
+// 봇·알림에 나가는 한 줄(달러, 사건명 없음)
+function uwBudgetLine_(b) {
+  var mx = (b.plans || []).filter(function (p) { return p.name === '맥스'; })[0];
+  return '💰 예산실 — ' + (b.cur ? '이번 달' : b.ym) + ' 넥스 ' + uwUsd_(b.used) + '달러' + (b.cur ? (b.forecast != null ? ', 월말 전망 ' + uwUsd_(b.forecast) + '달러' : ', 월말 전망은 아직') : '')
+    + ' / 목표 ' + uwUsd_(b.goal) + '달러' + (b.over ? ' 넘음' : b.cur ? ', 남은 돈 ' + uwUsd_(b.left) + '달러' : ' 안') + (!b.cur && mx ? ' · 맥스였다면 총 ' + mx.total + '달러' : '');
+}
+function uwBudgetSet_(body) {
+  var set = uwSet_(), b = body || {}, day = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd'), num = function (v) { v = String(v).replace(/[^\d.]/g, ''); return v === '' || isNaN(Number(v)) ? null : Number(v); };
+  if (b.plan !== undefined) { if (!UW_PLANS_[b.plan]) return { ok: false, error: '모르는 요금제: ' + b.plan }; if (uwPlanOf_(set, day.slice(0, 7)) !== b.plan) { set.plans = set.plans || {}; set.plans[day.slice(0, 7)] = b.plan; } }
+  [['creditUsd', 'credit', 'usd'], ['subPct', 'sub', 'pct']].forEach(function (k) {
+    if (b[k[0]] === undefined) return;
+    var v = num(b[k[0]]); if (v == null) { delete set[k[1]]; return; }
+    if (set[k[1]] && set[k[1]][k[2]] === v) return; // 안 바꾼 값은 본 날을 그대로 둔다
+    set[k[1]] = { at: day }; set[k[1]][k[2]] = v;
+  });
+  PropertiesService.getScriptProperties().setProperty(UW_SET_PROP_, JSON.stringify(set));
+  return uwBudget_(b.ym);
+}
 
 // 밤 — 재고, 경고(90%·넘음·한도 오류)만 텔레그램 시스템 주제 + 대시보드 알림(같은 날 같은 것은 한 번)
 function uwRunNightly_() {
@@ -359,6 +439,8 @@ function uwRunNightly_() {
     var line = '📊 ' + x.name + ' — ' + uwShort_(x);
     try { if (typeof awNoticeAdd_ === 'function') awNoticeAdd_('무료 몫', line, '', 'uw:' + x.id + ':' + r.d, false); } catch (e) {}
   });
+  // [2026-12-31 예산실] 월말 전망이 목표를 넘으면 그달에 한 번, 쓴 돈이 정말 넘으면 한 번 더
+  try { var bg = r.budget; if (bg && (bg.over || bg.spent) && typeof awNoticeAdd_ === 'function') awNoticeAdd_('예산', bg.line, '', 'uwbg:' + bg.ym + (bg.spent ? ':넘음' : ':전망'), false); } catch (e) {}
   // [2026-12-17 봇 글 줄이기 ⑨] 봇으로 새벽에 보내지 않는다 — 대시보드 「답하실 것」(위)과 아침 8시 브리핑(uwBrief_ — 70% 넘은 몫 한 줄씩)에 나온다.
   return r;
 }
@@ -374,7 +456,10 @@ function uwBrief_(today, yest) {
   if (!r || !r.d || uwDash_(r.d) < yest) return { bad: ['· ⚠ 📊 무료 몫 재기: 어젯밤 돌지 않음(마지막 ' + (r && r.at ? r.at : '기록 없음') + ')'], ok: 0, extra: [] };
   var its = r.items || [], ok = 0;
   its.forEach(function (x) { if (x.level === '경고' || x.level === '주의') bad.push('· ' + (x.level === '경고' ? '⚠' : '△') + ' 📊 ' + x.name + ' ' + uwShort_(x)); else if (x.level === '정상') ok++; });
+  // [2026-12-31 예산실] 월요일마다 이번 달 한 줄, 매달 1일엔 지난달 보고 한 줄
+  if (r.budget && r.budget.used && new Date(today + 'T12:00:00Z').getUTCDay() === 1) extra.push('· ' + r.budget.line);
   if (String(today).slice(8, 10) === '01') {
+    if (r.budgetPrev) extra.push('· ' + r.budgetPrev + ' — 자세한 보고서는 설정 › 점검·쓰임 「예산실 보고」');
     var big = its.filter(function (x) { return x.room === '큼'; }).map(function (x) { return x.name.replace(/\(.*$/, ''); });
     var tight = its.filter(function (x) { return x.room === '적음'; }).map(function (x) { return x.name.replace(/\(.*$/, ''); });
     var unk = its.filter(function (x) { return x.room === '모름'; }).length;
@@ -401,12 +486,17 @@ function uwDispatch_(body) {
   if (a === 'uw_status') return uwStatus_();
   if (a === 'uw_run') { var r = uwMeasure_(); return { ok: true, result: r }; }
   if (a === 'uw_set') { var s = uwSetSave_(body); try { uwMeasure_(); } catch (e) {} return Object.assign(s, uwStatus_()); }
+  if (a === 'uw_budget') return uwBudget_(body.ym);
+  if (a === 'uw_budget_set') return uwBudgetSet_(body);
   return { ok: false, error: '모르는 요청: ' + a };
 }
 // 넥스 조회 job_lookup(kind=usage) — 「몫 어때?」·「○○ 기능 얹어도 되나?」에 같은 표를 읽어 답한다(0원)
 function uwNexLookup_() {
   var r = uwLast_(); if (!r) return { 안내: '무료 몫을 아직 잰 적이 없다 — 설정 › 점검·쓰임 탭 「무료 몫」에서 「지금 재기」' };
-  return { 잰때: r.at, 서비스: (r.items || []).map(function (x) { return { 이름: x.name, 쓴양: x.used, 몫: x.quota, 단위: x.unit, 퍼센트: x.pct, 남은몫: x.left, 흐름: x.trend || '', 더얹을크기: x.moreText || '', 여유: x.room, 수준: x.level, 넘으면: x.stops || '', 메모: x.note || '' }; }),
+  var bud = null; try { var b = uwBudget_(), won = function (l) { return l.map(function (x) { return x.name + ' ' + x.won.toLocaleString() + '원(' + x.n + '번)'; }); };
+    bud = { 달: b.ym, 요금제: b.plan, 쓴돈원: b.used, 월말전망원: b.forecast, 전망방법: b.how, 목표원: b.goal, 지난달원: b.prevUsed, 요금제별총지출달러: b.plans, 일종류별: won(b.kinds), 모델별: won(b.models), 많이든사건: won(b.cases), 돈나눔원: { 새로읽기와저장: b.parts.fresh, 다시읽기: b.parts.cacheRead, 쓴글: b.parts.out }, 크레딧잔액: b.manual.credit || '모름(설정에 적어야 함)', 구독사용량: b.manual.sub || '모름(설정에 적어야 함)', 메모: b.notes };
+  } catch (e) { bud = { 오류: String(e && e.message || e).slice(0, 120) }; }
+  return { 잰때: r.at, 예산: bud, 서비스: (r.items || []).map(function (x) { return { 이름: x.name, 쓴양: x.used, 몫: x.quota, 단위: x.unit, 퍼센트: x.pct, 남은몫: x.left, 흐름: x.trend || '', 더얹을크기: x.moreText || '', 여유: x.room, 수준: x.level, 넘으면: x.stops || '', 메모: x.note || '' }; }),
     안내: '새 기능을 얹어도 되는지 물으시면 그 기능이 어느 몫을 하루(한 달) 얼마나 쓰는지 어림해 「남은몫·더얹을크기」와 견줘 답하라(여유 안/빠듯/넘음). 「모름」 칸은 모른다고 밝힌다.' };
 }
 

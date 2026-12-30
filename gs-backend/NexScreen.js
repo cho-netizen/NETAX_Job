@@ -247,6 +247,8 @@ var NEX_SCREEN_ACTS_ = {
   uploadFile: ['w', '파일 올리기·덮어쓰기(글 파일은 save_file_to_folder가 같은 일)'],
   uw_set: ['c', '무료 몫 예산·한도 저장(설정)'],
   uw_status: ['r', '무료 몫 재기'],
+  uw_budget: ['r', '예산실 보고 — 요금제·지출·월말 전망'],
+  uw_budget_set: ['c', '예산실 — 요금제·크레딧 잔액·구독 사용량 적기'],
   work_append_log: ['w', '사건 작업일지 한 줄'],
   work_apply_report_filename_cleanup: ['c', '보고서 이름 한꺼번에 바꾸기'],
   work_apply_report_folder_merge: ['c', '보고서 폴더 한꺼번에 합치기'],

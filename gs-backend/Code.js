@@ -2223,7 +2223,7 @@ function dispatchClientAction0_(body) {
   if (body.action === 'nx_ping') return jsonResponse({ ok: true });
   if (body.action === 'nr_status') { nrEnsureTrigger_(); return jsonResponse(nrStatus_()); }
   // [2026-12-01 📊 무료 몫] 설정 › 점검·쓰임 탭 「무료 몫」 카드 — 지금 표·지금 재기·월 예산과 몫 적기(UsageWatch.js, 0원)
-  if ((body.action === 'uw_status' || body.action === 'uw_run' || body.action === 'uw_set') && typeof uwDispatch_ === 'function') return jsonResponse(uwDispatch_(body));
+  if ((body.action === 'uw_status' || body.action === 'uw_run' || body.action === 'uw_set' || body.action === 'uw_budget' || body.action === 'uw_budget_set') && typeof uwDispatch_ === 'function') return jsonResponse(uwDispatch_(body));
   if (body.action === 'nr_run_case') { const c = akReadCase_(String(body.caseId || '')); if (!c) return jsonResponse({ ok: false, error: '사건을 찾지 못함' }); const ids = nrCaseReviews_(c).map(function (x) { return x.fileId; }); return jsonResponse(ids.length ? Object.assign({ ok: true }, nrReviewCase_(c, ids, Date.now() + 300000)) : { ok: false, error: '이 사건 「보고서」 폴더에 내부 검토서가 없음' }); }
   if (body.action === 'bg_failed_act') return jsonResponse(bgqFailedAct_(body)); // [2026.11.03] 뒤에서 할 일 실패 — 다시 하기·지우기(대시보드 「답하실 것」)
   if (body.action === 'comm_request_confirm') return jsonResponse(commRequestConfirm_(body));
