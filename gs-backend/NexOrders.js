@@ -271,7 +271,8 @@ function or_back_(job) {
 function or_jobDone_(job) {
   var od = job && job.base && job.base.order;
   if (!od || !od.id) return;
-  var acts = (job.actions || []).map(function (x) { return String((x && (x.label || x.title || x.type)) || '').slice(0, 60); }).filter(Boolean);
+  // [2026.12.30] 누르는 카드만 — 본 계산기 이름(calc_browsed)·사건 연결(case_link)까지 「누르지 않은 것」으로 적혔다
+  var acts = (job.actions || []).filter(function (x) { return x && x.type === 'confirm_action'; }).map(function (x) { return String((x && (x.label || x.title || x.type)) || '').slice(0, 60); }).filter(Boolean);
   var r = or_set_(od.id, job.id, function (o) {
     if (o.status !== '하는 중') return false;
     if (o.team !== od.team || o.text !== od.text) { o.status = '받음'; o.job = ''; o.result = ''; o.files = ''; or_log_(o, '하시던 중 지시를 고치셔서 다시'); return; }
@@ -358,11 +359,18 @@ function or_tool_(input, body) {
     if (!res && !why) return { ok: false, error: 'result(결과) 또는 blocked(막힌 까닭)가 있어야 한다' };
     var bad = '', r = or_set_(mine.id, String(mine.job || ''), function (o) {
       if (o.status !== '하는 중') return false;
-      o.result = res.slice(0, 20000); o.files = files.slice(0, 2000); o.why = why.slice(0, 2000);
+      // [2026.12.30] 결과를 낸 뒤 「보고함」 한마디로 또 보고하면 앞 결과가 지워졌다 — 이번에 받은 결과가 있으면 훨씬 짧은 두 번째 보고로 덮지 않는다
+      var got = o.log.slice(o.log.lastIndexOf(' 시작')).indexOf('보고 받음') >= 0;
+      if (got && !why && !files && res.length * 2 < o.result.length) return;
+      if (!why && res.replace(/\s/g, '').length < 5) { bad = 'result에 결과 전체를 적지 않았습니다'; return false; }
+      if (!(got && !res)) o.result = res.slice(0, 20000);
+      o.files = files.slice(0, 2000) || (got ? o.files : ''); o.why = why.slice(0, 2000);
       if (!why) bad = or_check_(o);
+      if (!bad && !why && !got) or_log_(o, '보고 받음');
     });
+    if (bad && r && r.skipped) return { ok: false, error: bad + ' — 결과 글 전체를 result에 넣어 다시 보고한다' };
     if (!r || !r.success) return { ok: false, error: (r && r.error) || '이 지시는 거두셨거나 옮기셨다 — 더 하지 말고 끝낸다' };
-    return bad ? { ok: false, error: bad + ' — 실제로 만들어 저장한 뒤 다시 보고하거나, 못 하면 blocked로 보고한다' } : { ok: true, 안내: '보고를 받았다. 더 할 일이 없으면 「보고함」 한마디로 끝낸다.' };
+    return bad ? { ok: false, error: bad + ' — 실제로 만들어 저장한 뒤 다시 보고하거나, 못 하면 blocked로 보고한다' } : { ok: true, 안내: '보고를 받았다. 더 할 일이 없으면 work_order를 다시 부르지 말고, 채팅 답에만 「보고함」이라고 쓰고 끝낸다.' };
   }
   if (d === 'list') { var l = or_list_(); return { ok: true, 열린지시: l.rows.map(or_view_), 최근끝: (l.done || []).map(or_view_), 장부로일하는팀: l.teams.filter(function (t) { return t.ready; }).map(function (t) { return t.name; }) }; }
   if (mine) return { ok: false, error: '지시를 받아 일하는 자리에서는 새 지시를 만들거나 옮기거나 거두지 않는다 — 다른 팀이 할 일이면 result에 적는다' };

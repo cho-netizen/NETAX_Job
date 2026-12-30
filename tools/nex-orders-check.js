@@ -128,7 +128,7 @@ t('옮긴 뒤 옛 일감의 보고는 새 일에 안 적힘', !tool({ do: 'repor
 
 // 7. 일감이 오류로 끝남·답만 하고 보고 안 함·남은 카드
 t('오류로 끝나면 막힘', finish(a1, 'error', { error: '한도' }).status === '막힘');
-t('보고 없이 답만 해도 결과로 남음', /답은 이것/.test(finish(a3, 'done', { reply: '답은 이것입니다', actions: [{ label: '문자 보내기' }] }).result) && /누르지 않고 남은 것/.test(row(a3).result));
+t('보고 없이 답만 해도 결과로 남음', /답은 이것/.test(finish(a3, 'done', { reply: '답은 이것입니다', actions: [{ type: 'confirm_action', label: '문자 보내기' }] }).result) && /누르지 않고 남은 것/.test(row(a3).result));
 
 // [2026.12.30] 운영에서 시켜 보니 넥스가 보고 도구를 못 받고, 하다 만 답이 결과로 올라갔다
 t('넥스 일감은 job 도구가 실리는 자리(aiPanel)로', Object.values(jobs).length > 0 && Object.values(jobs).every(j => j._b.context && j._b.context.aiPanel === 'order'));
@@ -185,6 +185,16 @@ t('팀마다 길이 갈림', L().teams.map(x => x.name + x.via).join() === '나�
 
 let a = give('나팀', '예규 하나'); t('넥스 길 그대로', st(a) === '하는 중' && way(a) === 'nex' && jobOf(a)._b.kind === 'order');
 tool({ do: 'report', result: '결론은 이렇습니다' }, od(a)); t('넥스 길 한 바퀴', finish(a).status === '확인 기다림' && see(a));
+{ // [2026-12-30] 결과를 낸 뒤 「보고함」으로 또 보고해도 앞 결과가 남는다
+  const LONG = '결론은 이렇습니다. '.repeat(20).trim(), nw = x => api('add', { text: x, team: '나팀' }).row.id;
+  let b = nw('두 번 보고 시험'); tool({ do: 'report', result: LONG }, od(b)); tool({ do: 'report', result: '보고함' }, od(b)); tool({ do: 'report', result: '보고를 모두 마쳤습니다.' }, od(b));
+  t('짧은 두 번째 보고가 결과를 덮지 않음', finish(b).status === '확인 기다림' && row(b).result === LONG, row(b)); see(b);
+  b = nw('카드 이름 시험'); tool({ do: 'report', result: LONG }, od(b)); jobs[row(b).job].actions = [{ type: 'calc_browsed', label: '양도소득세' }, { type: 'case_link', case: null }, { type: 'confirm_action', label: '사건 취소' }]; finish(b);
+  t('누르는 카드만 남은 것으로 적음', /남은 것\] 사건 취소$/.test(row(b).result) && !/양도소득세|case_link/.test(row(b).result), row(b).result.slice(-80)); see(b);
+  b = nw('고쳐 보고 시험'); tool({ do: 'report', result: LONG }, od(b)); tool({ do: 'report', result: LONG + ' 고침' }, od(b)); t('고친 결과는 새로 받음', / 고침$/.test(row(b).result)); tool({ do: 'report', blocked: '원문이 없음' }, od(b)); t('나중에 막혀도 결과는 남음', finish(b).status === '막힘' && / 고침$/.test(row(b).result), row(b)); api('drop', { id: b });
+  b = nw('한마디 보고 시험'); const r1 = tool({ do: 'report', result: '보고함' }, od(b)); t('한마디뿐인 첫 보고는 거절', !r1.ok && /결과 글 전체/.test(r1.error) && !row(b).result, r1);
+  tool({ do: 'report', result: LONG }, od(b)); finish(b); api('again', { id: b, text: '짧게 다시' }); tool({ do: 'report', result: '짧은 새 결과' }, od(b)); t('다시 시킨 일의 짧은 결과는 받음', finish(b).status === '확인 기다림' && row(b).result === '짧은 새 결과', row(b)); see(b);
+}
 
 // 클로드 앱
 const APP = vm.runInContext('OR_APP_FILE_', ctx), DONE = vm.runInContext('OR_APP_DONE_', ctx), appRows = () => JSON.parse(disk[APP]).rows, appDone = x => { disk[DONE] = JSON.stringify({ rows: [].concat(x) }); };
