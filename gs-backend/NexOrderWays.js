@@ -36,7 +36,7 @@ function or_aiFor_(team, ai) {
 var OR_LAND_ = 'judge_tax_relief lookup_adjusted_area lookup_official_price lookup_real_estate_price lookup_building_register lookup_land_info';
 var OR_TEAM_TOOLS_ = {
   비서실: { low: 1, t: 'lookup_calendar_events lookup_google_tasks add_google_task search_emails' },
-  예산실: { low: 1, t: '' }, // 숫자는 job_lookup(usage)의 「예산」·「서비스」로 GAS가 셈해 준다
+  예산실: { t: '' }, // 금액을 읽어 low를 주지 않음. 숫자는 job_lookup(usage)의 「예산」·「서비스」로 GAS가 셈해 준다
   총괄실장: { own: 1, t: 'manage_task_plan list_clients' },
   고객팀: { low: 1, t: 'list_clients add_consult_log list_consult_logs lookup_calendar_events' },
   사건관리팀: { low: 1, t: 'create_work_case add_work_subtask update_work_subtask_status add_log_entry list_clients lookup_calendar_events lookup_google_tasks' },
