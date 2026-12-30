@@ -7689,8 +7689,11 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
   //  저장·고치기 도구 결과는 지우지 않는다(늘 실리는 도구만 적음 — 없는 도구 이름은 거절될 수 있어서). AI 서버가 거절하면(400) 아래 오류 자리에서 6시간 끄고 예전대로(trimOldToolResults_만) 한 번 더 보낸다.
   let ctxEditOn_ = !!body.costMeta && !body.__noCtxEdit && !body.__probe && model !== 'claude-haiku-4-5-20251001';
   try { if (ctxEditOn_ && CacheService.getScriptCache().get('nx_ctxedit_off')) ctxEditOn_ = false; } catch (e) { }
+  //  [2026-12-30 비용] 지울 때마다 받아 둔 몫(캐시)이 깨져 남은 대화를 제값에 다시 올린다(읽기의 25배). 12만이면 사건 일의 약 30%가 걸려, 아끼려던 장치가 돈을 더 썼다.
+  //   자리를 비우는 장치로만 쓴다 — 40만을 넘을 때 한 번에 10만 이상. Haiku는 10만을 넘으면 값이 5배라 예전 기준 그대로.
   if (ctxEditOn_) {
-    payload.context_management = { edits: [{ type: 'clear_tool_uses_20250919', trigger: { type: 'input_tokens', value: 120000 }, keep: { type: 'tool_uses', value: 3 }, clear_at_least: { type: 'input_tokens', value: 20000 }, exclude_tools: ['save_file_to_folder', 'edit_drive_file'] }] };
+    const ctxHaiku_ = /haiku/.test(model);
+    payload.context_management = { edits: [{ type: 'clear_tool_uses_20250919', trigger: { type: 'input_tokens', value: ctxHaiku_ ? 120000 : 400000 }, keep: { type: 'tool_uses', value: 3 }, clear_at_least: { type: 'input_tokens', value: ctxHaiku_ ? 20000 : 100000 }, exclude_tools: ['save_file_to_folder', 'edit_drive_file'] }] };
     betaFlags.push('context-management-2025-06-27');
   }
   let advisorModel = null;

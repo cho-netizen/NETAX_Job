@@ -543,7 +543,7 @@ function nrReviewCase_(c, fileIds, deadlineAt) {
   tools.push({ name: 'review_keep', description: '고칠 것 없음 — fileId 검토서는 바뀐 것을 보고도 고칠 곳이 없다(reason 한 줄). 신고·청구를 이미 냈거나 처리방향이 정해져 결론을 바꾸지 않는 경우도 여기에(reason에 그 사정).',
     input_schema: { type: 'object', properties: { fileId: { type: 'string' }, reason: { type: 'string' } }, required: ['fileId', 'reason'] } });
   const today = caseProcToday_();
-  const system = caseProcAiNexBase_() + '\n\n[밤 내부검토서 갱신 — 세무사님이 만들라고 하신 내부 검토서를 밤에 살핀다(세무사님이 부르신 대화가 아님)]\n'
+  const system = caseProcAiNexBase_({ doc: true }) + '\n\n[밤 내부검토서 갱신 — 세무사님이 만들라고 하신 내부 검토서를 밤에 살핀다(세무사님이 부르신 대화가 아님)]\n'
     + '- 할 일: 아래 [바뀐 것]이 검토서의 결론·사실관계·쟁점 검토·확인 필요 사항을 바꾸는지 본다. 필요하면 읽기 도구로 서류·장부·조문을 확인한다. 바뀌는 곳만 review_edit로 고치고, 고칠 곳이 없으면 review_keep. 검토서마다 둘 중 하나로 반드시 끝낸다.\n'
     + '- 고치는 법(지침 사건처리내용_정리절차 5절): 새로 갈아엎지 않는다. 전 결론과 지금 결론이 어떻게 달라졌는지 보이게 이어서 다듬는다 — 바뀐 자리에 「(' + today + ' 밤 갱신: 전 ○○ → 지금 △△, 근거 파일·조문)」를 남긴다.\n'
     + '- [세무사님 문단]은 세무사님이 직접 쓰신 글이다 — 한 글자도 바꾸거나 지우지 않는다. 달라 보이면 그 문단 바로 뒤에 빈 줄을 두고 「> 🌙 밤 갱신 메모(' + today + '): …」 한 줄만 덧붙인다.\n'

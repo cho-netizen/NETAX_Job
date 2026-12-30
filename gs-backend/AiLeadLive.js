@@ -152,9 +152,19 @@ function caseProcAiLiveTools_() {
 //  "넥스 하나로 합치는 쪽으로 승인한다. 같은 채팅창내에서의 대화는 어떤 ai라도 모두 공유하는 것으로 알고 있었다"
 //  사건 지휘도 채팅창 넥스와 같은 신분 — 같은 기본 지시문(DEFAULT_SYSTEM_PROMPT)과 마스터 프로필(remember_fact로 기억한 지침)을 앞에 둔다.
 //  야간 경로 점검(SysAudit.js)은 마스터 프로필을 job 경로에서 이미 보므로 지휘 고유 부분(caseProcAiLiveModeText_)만 본다.
-function caseProcAiNexBase_() {
+// [2026-12-30 비용] GAS가 깨운 일(물음 풀기·미리 읽기·중요한 순간·밤 검토서)은 드문드문 깨어 받아 둔 몫(캐시)이 없으므로 원칙 전문을 매번 제값에 싣는다(12월 760번).
+//  그 일에 쓰이지 않는 절만 뺀다. 이름을 적은 절만 빼므로 세무사님이 새로 더하신 절은 저절로 실리고, 절 이름이 바뀌면 빠지지 않고 그대로 실린다(모르는 새 원칙이 사라지지 않게).
+//  되돌리기: 스크립트 속성 NX_BG_LIGHT = 끄기 → 예전처럼 전문
+var NX_BG_DROP_ = /^##[ \t]+(?:\d+\.[ \t]*)?(?:넥스는 하나|점검과 고치기|정체성·역할|업무 영역|시스템 원칙)/;
+var NX_BG_DROP_DOC_ = /^##[ \t]+(?:\d+\.[ \t]*)?문서 작성/; // 문서를 고치는 일(밤 검토서)에는 남긴다
+function caseProcAiBgPrinciples_(text, doc) {
+  try { if (String(PropertiesService.getScriptProperties().getProperty('NX_BG_LIGHT') || '') === '끄기') return text; } catch (e) {}
+  return String(text || '').split(/^(?=##[ \t])/m).filter(function (s) { return !NX_BG_DROP_.test(s) && (doc || !NX_BG_DROP_DOC_.test(s)); }).join('');
+}
+function caseProcAiNexBase_(opt) { // opt.doc = 문서를 고치는 일
   let master = '';
   try { master = typeof getMasterProfileText_ === 'function' ? getMasterProfileText_() || '' : ''; } catch (e) { master = ''; }
+  master = caseProcAiBgPrinciples_(master, !!(opt && opt.doc));
   // [2026.10.21] 최근 바뀐 job 기능(배포 기록 — 대화창 넥스와 같은 글, Federation.js ①) — 사건 지휘 넥스도 새 도구·바뀐 동작을 알게
   let changes = ''; try { changes = typeof commRecentChangesPrompt_ === 'function' ? commRecentChangesPrompt_() : ''; } catch (e) { changes = ''; }
   return DEFAULT_SYSTEM_PROMPT + (master ? '\n\n' + master : '') + changes + '\n\n'
