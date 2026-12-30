@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-30 14:23 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-30 15:14 UTC) -->
   <base target="_top">
   <!-- [2026-12-24] 공용 PC — 세무사님 「언제어디서든 항상 같은 환경」·전자책상 검토서에서 찾은 흠(남의 PC에서 넥스를 쓰고 창만 닫으면
      고객 이름·사건 내용 사본이 그 브라우저에 남음) → 「권커푸배」.
@@ -76581,7 +76581,7 @@ function bizAdjCalc(i) {
           + '<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap:8px;"><div><b>가</b><div id="stCmpA" style="' + css + '">' + escapeHtml(it.a) + '</div></div><div><b>나</b><div id="stCmpB" style="' + css + '">' + escapeHtml(it.b) + '</div></div></div>'
           + '<input type="text" id="stCmpWhy" maxlength="300" placeholder="까닭 한 줄(안 적으셔도 됩니다)" aria-label="까닭 한 줄" style="width:100%; box-sizing:border-box; margin:8px 0;">'
           + '<div style="display:flex; flex-wrap:wrap; gap:6px;">' + [['a', '가가 낫다'], ['b', '나가 낫다'], ['same', '비슷하다'], ['bad', '둘 다 못 쓴다']].map(function(x){ return '<button type="button" class="ghost-btn" data-cmpv="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div></div>';
-        else h += (r.kinds || []).map(function(k){ return '<div style="font-size:12.5px;">· ' + escapeHtml(k.n) + ' — 모은 것 ' + k.got + '/' + k.want + '건 · 고르실 것 ' + k.ready + ' · 고르신 것 ' + k.judged + '</div>' + res(k); }).join('')
+        else h += (r.kinds || []).map(function(k){ return '<div style="font-size:12.5px;">· ' + escapeHtml(k.n) + ' — 모은 것 ' + k.got + '/' + k.want + '건 · 고르실 것 ' + k.ready + ' · 고르신 것 ' + k.judged + (k.seen && k.seen.num ? ' · 금액·주민번호가 있어 뺀 일 ' + k.seen.num + '/' + (k.seen.num + k.seen.fit) + '번' : '') + '</div>' + res(k); }).join('')
           + '<div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;">' + (r.wait ? '<button type="button" class="ghost-btn" data-cmpdo="next">고르기(' + r.wait + '건)</button>' : '')
           + (r.on && !r.stop ? '<button type="button" class="ghost-btn" data-cmpdo="stop">끄기</button>' : '<button type="button" class="ghost-btn" data-cmpdo="start">' + (r.stop ? '다시 시작' : '켜기(모두 합쳐 1만 원까지)') + '</button>') + '</div>'
           + '<div class="nx-help" style="margin-top:6px;">어느 답이 어느 AI의 것인지는 한 종류를 모두 고르신 뒤에 보여 드립니다. 고르셔도 쓰는 AI가 저절로 바뀌지는 않습니다. 금액·주민번호를 읽는 일은 견주지 않습니다(밤 내부검토서만 예외).</div>';

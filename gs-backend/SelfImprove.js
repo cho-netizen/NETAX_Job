@@ -659,7 +659,8 @@ var NX_CMP_KIND_ = {
   preread: { n: '새로 들어온 파일 미리 읽기', want: 10, done: 'preread_done', max: 2500 },
   moment: { n: '중요한 순간', want: 10, done: 'moment_done', max: 2000 },
   night: { n: '밤 내부검토서 갱신', want: 5, step: 1 },
-  team: { n: '팀 업무지시', want: 15, step: 1 }
+  team: { n: '팀 업무지시', want: 15, step: 1 },
+  question: { n: '물음 풀기', want: 10, step: 1, done: 'questions_done', max: 3000, effort: 'low' } // [2026-12-30 비용] 12월 자동 작업 가운데 가장 많이 깬 일(273번)
 };
 // 견주는 동안 실제로 실행해도 되는 도구 — 읽기만 하는 것. 여기 없는 이름(새로 생긴 도구 포함)은 실행하지 않는다
 var NX_CMP_READ_ = /^(law_lookup|law_search|law_decisions|lookup_statute_article|search_tax_precedent|get_tax_precedent_detail|lookup_nts_ruling|find_tax_cases|list_business_managers|load_business_manager|list_work_cases|list_clients|list_consult_logs|lookup_calendar_events|lookup_google_tasks|ledger_read|case_status|case_files|doc_find|fact_map|list_drive_folder|search_drive_text|search_tax_items|read_tax_item)$/;
@@ -706,13 +707,15 @@ function nxCmpKeep_(kind, r) {
     if (or_aiFor_(team, '클AP저').model !== CASEPROC_AI_LIGHT_MODEL_) return ''; // 값싼 모델로 내릴 수 없는 팀
     c = lc ? { id: lc.id, 사건명: lc.name } : null;
   }
-  const uses = nxCmpUses_(msgs);
-  if (kind === 'preread' && (nxCmpNum_(ask) || uses.some(function (u) { return u.name === 'file_read' && nxCmpNum_(u.r); }))) return '';
-  if (kind === 'moment' && (nxCmpNum_(ask) || /가설과 서류가 다름/.test(ask))) return '';
+  const uses = nxCmpUses_(msgs), num = function () { nxCmpSkip_(kind); return ''; }; // 뺀 수도 센다 — 값싼 모델로 내릴 수 있는 일이 전체의 얼마인지 알려고
+  if (kind === 'preread' && (nxCmpNum_(ask) || uses.some(function (u) { return u.name === 'file_read' && nxCmpNum_(u.r); }))) return num();
+  if (kind === 'moment' && (nxCmpNum_(ask) || /가설과 서류가 다름/.test(ask))) return num();
+  if (kind === 'question' && (nxCmpNum_(ask) || uses.some(function (u) { return nxCmpNum_(u.r) || nxCmpNum_(JSON.stringify(u.input)); }))) return num();
   if (kind === 'team' && (nxCmpNum_(ask) || uses.some(function (u) { return NX_CMP_NUMTOOL_.test(u.name) || (u.name === 'case_ledger' && /^(calc|judge)$/.test(String(u.input.do || ''))); }))) return '';
   const cid = String((c && c.id) || ''), a = nxCmpAns_(kind, msgs, job && job.reply);
   if (!a.text) return '';
   return nxCmpState_(function (st) {
+    nxCmpCount_(st, kind, 'fit');
     const same = st.items.filter(function (x) { return x.kind === kind && x.st !== 'fail'; });
     if (st.full || same.length >= K.want || (cid && same.some(function (x) { return x.cid === cid; }))) return ''; // 서로 다른 사건에서
     const id = 'c' + Date.now() + '_' + Math.floor(Math.random() * 1e6);
@@ -725,6 +728,9 @@ function nxCmpKeep_(kind, r) {
     return id;
   });
 }
+
+function nxCmpCount_(st, kind, k) { const m = st.seen || (st.seen = {}), o = m[kind] || (m[kind] = { fit: 0, num: 0 }); o[k]++; }
+function nxCmpSkip_(kind) { nxCmpState_(function (st) { nxCmpCount_(st, kind, 'num'); }); }
 
 // ② 두 답을 같은 모양으로 — 양쪽 모두 이 함수 하나로 뽑는다(모양으로 어느 쪽인지 알 수 없게)
 function nxCmpAns_(kind, msgs, reply) {
@@ -743,6 +749,18 @@ function nxCmpAns_(kind, msgs, reply) {
       if (u.name === 'review_keep') t += '그대로 둠: ' + (u.input.reason || '') + '\n';
       if (u.name === 'case_ledger' && u.input.do === 'ask') t += '여쭐 것: ' + String(u.input.q || u.input.text || u.input.question || JSON.stringify(u.input)) + '\n';
     });
+  } else if (kind === 'question') { // 물음 차례대로 — 부른 차례나 글투로 어느 쪽인지 드러나지 않게
+    const m0 = ((msgs || [])[0] || {}).content, first = typeof m0 === 'string' ? m0 : (m0 || []).map(function (b) { return b.text || ''; }).join('\n'), qs = [], rest = [];
+    first.split('\n').forEach(function (l) { const x = /^\d+\. \[[^\]]*\] (.+?) \| 칸 (.*?) \| (.*)$/.exec(l); if (x) qs.push({ id: x[1], path: x[2], q: x[3], a: [] }); });
+    const put = function (f, s) { const l = qs.filter(f); l.forEach(function (x) { x.a.push(s); }); if (!l.length) rest.push(s); };
+    us.forEach(function (u) {
+      const i = u.input, d = String(i.do || '');
+      if (u.name === 'close_question') { const ids = [].concat(i.itemIds || i.itemId || []); if (!ids.length) rest.push('닫음(어느 물음인지 없음)'); ids.forEach(function (id) { put(function (x) { return x.id === String(id); }, '닫음(' + (i.decision || '') + ') — ' + (i.note || '')); }); }
+      if (u.name === 'case_ledger' && d === 'set') put(function (x) { return x.path && x.path === i.path; }, '적음 ' + (i.path || '') + ' = ' + (i.value || '') + (i.file ? ' · ' + i.file : '') + (i.quote ? ' 「' + i.quote + '」' : ''));
+      if (u.name === 'case_ledger' && d === 'ask') put(function (x) { return x.path && x.path === i.path; }, '세무사님께 여쭘 — ' + (i.question || i.label || ''));
+    });
+    const e = last('questions_done');
+    if (us.length || texts.length) t = qs.map(function (x, n) { return (n + 1) + '. ' + x.q + '\n   → ' + (x.a.join('\n   → ') || '손대지 않음'); }).join('\n') + (rest.length ? '\n그 밖에\n   → ' + rest.join('\n   → ') : '') + (e && e.input.line ? '\n드릴 말: ' + e.input.line : '');
   } else {
     const rp = last('work_order', function (u) { return u.input.do === 'report'; });
     t = rp ? (rp.input.result || '') + (rp.input.blocked ? '\n막힌 까닭: ' + rp.input.blocked : '') : String(reply || '');
@@ -854,7 +872,7 @@ function nxCmpStep_(budgetMs) {
   try {
     while (!done && !err && Date.now() - t0 < budgetMs) {
       const chars = JSON.stringify(w.job ? w.job.messages : w.msgs).length + (w.job ? 150000 : JSON.stringify(rec.tools).length + rec.system.length); // 팀 일의 도구 설명·지시문은 넉넉히 15만 자로
-      const out = w.job ? EFFORT_MAP[EFFORT_MAP[w.job.base.effort] ? w.job.base.effort : DEFAULT_EFFORT].maxTokens : 6000, max = nxCmpMax_(chars, out, model, false);
+      const out = w.job ? EFFORT_MAP[EFFORT_MAP[w.job.base.effort] ? w.job.base.effort : DEFAULT_EFFORT].maxTokens : NX_CMP_KIND_[it.kind].max || 6000, max = nxCmpMax_(chars, out, model, false);
       if (!nxCmpState_(function (st) { return nxCmpTake_(st, nxCmpItem_(st, it.id), max); })) { stop = 'full'; break; }
       const t1 = Date.now(), r = w.job ? nxCmpTeamRound_(w) : nxCmpNightRound_(rec, w, it, model);
       const won = r.won == null ? (r.error ? 0 : max) : r.won;
@@ -878,12 +896,19 @@ function nxCmpTeamRound_(w) {
   return { done: nxJob_applyRes_(job, res) !== 'continue', won: u ? u.costUsd * CASEPROC_AI_KRW_ : null };
 }
 function nxCmpNightRound_(rec, w, it, model) {
-  const r = caseProcAiCall_(model, rec.system, rec.tools, caseProcAiCacheMark_(w.msgs), 6000, 'medium', { kind: '모델 견주기', caseId: it.cid, caseName: it.cname, step: w.n + 1, q: '밤 내부검토서' });
+  const K = NX_CMP_KIND_[it.kind], r = caseProcAiCall_(model, rec.system, rec.tools, caseProcAiCacheMark_(w.msgs), K.max || 6000, K.effort || 'medium', { kind: '모델 견주기', caseId: it.cid, caseName: it.cname, step: w.n + 1, q: K.n });
   if (r.error) return { error: r.error };
   const content = r.json.content || [], uses = content.filter(function (b) { return b.type === 'tool_use'; }), won = r.won > 0 ? r.won : null;
-  const res = uses.map(function (u) { return { type: 'tool_result', tool_use_id: u.id, content: nxCmpNightTool_(w, it, u.name, u.input || {}).slice(0, 9000) }; });
+  const res = uses.map(function (u) { return { type: 'tool_result', tool_use_id: u.id, content: (it.kind === 'question' ? nxCmpQTool_(u.name, u.input || {}) : nxCmpNightTool_(w, it, u.name, u.input || {})).slice(0, 9000) }; });
   w.msgs = w.msgs.concat([{ role: 'assistant', content: content }], res.length ? [{ role: 'user', content: res }] : []);
-  return { won: won, done: !uses.length || w.n + 1 >= 14 || w.files.every(function (x) { return w.end[x.id]; }) };
+  return { won: won, done: !uses.length || w.n + 1 >= 14 || (K.done ? uses.some(function (u) { return u.name === K.done; }) : w.files.every(function (x) { return w.end[x.id]; })) };
+}
+function nxCmpQTool_(name, inp) { // 물음 풀기 — 서류는 처음 일에서 읽은 것만, 적기·닫기는 받아 적기만
+  if (name === 'questions_done') return '{"ok":true}';
+  if (name === 'close_question' || (name === 'case_ledger' && /^(set|ask)$/.test(String(inp.do || '')))) return '{"ok":true}';
+  const w = (NX_CMP_ && NX_CMP_.was) || {}, k = name + JSON.stringify(inp);
+  const near = w[k] == null && name === 'file_read' && inp.file ? Object.keys(w).filter(function (x) { return x.indexOf(name + '{') === 0 && JSON.parse(x.slice(name.length)).file === inp.file; })[0] : k; // 같은 파일을 쪽만 달리 부른 것
+  return near && w[near] != null ? w[near] : JSON.stringify({ 오류: '지금은 볼 수 없다 — 이미 본 것만으로 판단한다' });
 }
 function nxCmpNightTool_(w, it, name, inp) {
   if (name === 'review_edit' || name === 'review_keep') { // 실제 파일은 열지 않는다 — 받아 적어 둔 글의 사본에만
@@ -926,7 +951,7 @@ function nxCmpAct_(body) {
     const st = nxCmpLoad_(), wait = st.items.filter(function (x) { return x.st === 'ready'; }), out = { ok: true, on: nxCmpOn_(), stop: st.stop || '', full: !!st.full, err: st.err || '', won: Math.round(nxCmpUsed_(st)), max: NX_CMP_WON_, wait: wait.length };
     out.kinds = Object.keys(NX_CMP_KIND_).map(function (k) {
       const over = st.full || !out.on, l = st.items.filter(function (x) { return x.kind === k && x.st !== 'fail' && (!over || x.v || x.st === 'ready'); }), n = function (s) { return l.filter(function (x) { return x.st === s; }).length; };
-      const o = { n: NX_CMP_KIND_[k].n, want: NX_CMP_KIND_[k].want, got: l.length, ready: n('ready'), judged: n('judged') };
+      const o = { n: NX_CMP_KIND_[k].n, want: NX_CMP_KIND_[k].want, got: l.length, ready: n('ready'), judged: n('judged'), seen: (st.seen || {})[k] || null };
       if (o.judged && o.judged === l.length && (over || o.judged >= o.want)) o.res = nxCmpSum_(k, l); // 그 종류를 다 고르신 뒤에만 — 먼저 보이면 남은 건에서 글투로 알아보신다
       return o;
     });

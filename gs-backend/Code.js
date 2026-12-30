@@ -19482,6 +19482,7 @@ function cpNexQuestionWake_(c, opt) {
     messages = messages.concat([{ role: 'assistant', content: content }, { role: 'user', content: results }]);
     if (done) break;
   }
+  if (typeof nxCmpKeepIf_ === 'function') nxCmpKeepIf_('question', function () { return { c: c, ask: pend.map(function (it) { return it.text; }).join('\n'), system: system, tools: tools, messages: messages, model: DEFAULT_MODEL, won: won, err: err }; }); // [2026-12-30 비용]
   const now = caseProcNow_();
   const cnt = function (name) { return calls.filter(function (x) { return x === name; }).length; };
   const res = { ok: !err, error: err || undefined, asked: pend.length, closed: Number(done && done.closed) || cnt('close_question'), set: Number(done && done.set) || 0, handed: Number(done && done.handed) || 0, won: Math.round(won * 10) / 10, rounds: rounds, calls: calls, _ms: Date.now() - t0 };

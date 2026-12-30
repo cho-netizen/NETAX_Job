@@ -539,6 +539,7 @@ function cpNexQuestionWake_(c, opt) {
     messages = messages.concat([{ role: 'assistant', content: content }, { role: 'user', content: results }]);
     if (done) break;
   }
+  if (typeof nxCmpKeepIf_ === 'function') nxCmpKeepIf_('question', function () { return { c: c, ask: pend.map(function (it) { return it.text; }).join('\n'), system: system, tools: tools, messages: messages, model: DEFAULT_MODEL, won: won, err: err }; }); // [2026-12-30 비용]
   const now = caseProcNow_();
   const cnt = function (name) { return calls.filter(function (x) { return x === name; }).length; };
   const res = { ok: !err, error: err || undefined, asked: pend.length, closed: Number(done && done.closed) || cnt('close_question'), set: Number(done && done.set) || 0, handed: Number(done && done.handed) || 0, won: Math.round(won * 10) / 10, rounds: rounds, calls: calls, _ms: Date.now() - t0 };
@@ -605,6 +606,7 @@ function cpNexPrereadWake_(c, opt) {
     messages = messages.concat([{ role: 'assistant', content: content }, { role: 'user', content: results }]);
     if (done) break;
   }
+  if (typeof nxCmpKeepIf_ === 'function') nxCmpKeepIf_('preread', function () { return { c: c, ask: first.slice(0, 1500), system: system, tools: tools, messages: messages, model: DEFAULT_MODEL, won: won, err: err }; }); // [2026-12-30 나-2]
   const now = caseProcNow_();
   const readList = done && Array.isArray(done.read) ? done.read : [];
   caseProcPatch_(c.id, function (sv2) {
@@ -667,6 +669,7 @@ function cpNexMomentWake_(c, items, opt) {
     messages = messages.concat([{ role: 'assistant', content: content }, { role: 'user', content: results }]);
     if (done) break;
   }
+  if (typeof nxCmpKeepIf_ === 'function') nxCmpKeepIf_('moment', function () { return { c: c, ask: items.slice(0, 20).join('\n'), system: system, tools: tools, messages: messages, model: DEFAULT_MODEL, won: won, err: err }; }); // [2026-12-30 나-2]
   const now = caseProcNow_(), line = String((done && done.line) || '').slice(0, 400), impact = !!(done && done.impact && line);
   caseProcPatch_(c.id, function (sv2) {
     sv2.nexPreread = sv2.nexPreread || {};
