@@ -1,6 +1,6 @@
 // 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/*.js, 생성: tools/build-light.js
 // 조회 시작점: work_getCases, client_getClients, client_getConsultLogs, booking_getBookings, jsonResponse, todoList_, ledgerView_, ledgerFlowBrief_, work_findCaseRow_, work_values_, caseProcRouteTax_, CP_SHEET_MEMO_ON_, eumAuth_, eumRead_, eumFastSend_, eumWait_, eumAdmLight_, eumFbCheck_, eumSeenMark_, eumDocsPub_, eumPubRep_, eumAdmRep_, tg_parseCmd_, tg_runCmd_, tg_runOnCase_, tg_caseById_, tg_send_, tg_isOwner_, tg_filter_, tg_api_
-// 포함한 최상위 선언 459개 (시트 쓰기가 들어 있는 것: bk_tab_, bk_book_, getOrCreateSubfolder_, client_ensureSheet_, work_getSheet_, ocrFileText_, tcOcrStoreFolder_, tcOcrBlob_, tcBlobText_, tcPptxText_, tc_docText_, eumSheet_, eumAdd_, eumSeenTouch_, eumSeenMark_, tg_curSheet_, tg_curSet_)
+// 포함한 최상위 선언 462개 (시트 쓰기가 들어 있는 것: bk_tab_, bk_book_, getOrCreateSubfolder_, client_ensureSheet_, work_getSheet_, ocrFileText_, tcOcrStoreFolder_, tcOcrBlob_, tcBlobText_, tcPptxText_, tc_docText_, eumSheet_, eumAdd_, eumSeenTouch_, eumSeenMark_, tg_curSheet_, tg_curSet_)
 
 function akReadCase_(caseId) {
   const sheet = work_getSheet_(), col = work_colMap_(sheet.getDataRange().getValues()[0]);
@@ -526,6 +526,7 @@ function ledgerSetInner_(L, p) {
     delete row.kbAsk; // 물음이 값으로 풀렸으면 "서류 있는데 없다고 본 추정" 표시도 내린다
     row.hist = (prev && Array.isArray(prev.hist) ? prev.hist : []).concat([{ at: row.at, by: by, kind: kind, prev: prev ? { v: prev.v, kind: prevKind, state: prev.state } : null, next: { v: norm.v, kind: kind, state: state }, why: src.why || src.quote || '' }]).slice(-30);
     L.rows[path] = row;
+    if (kind === '세무사님') ledgerBlurClose_(L, path); // 흐린 숫자 물음도 바로 닫힘
     ledgerLogTo_(L, { by: by, what: state === '추정' ? '추정 넣음' : (prev && prev.state === '물어볼것' ? '답 반영' : '값 정함'), path: path, detail: label + ' ' + (prev ? ledgerValueText_(path, prev.v) : '(비어 있음)') + ' → ' + ledgerValueText_(path, norm.v) + ' (' + kind + (src.file ? ' · ' + src.file : '') + (src.why ? ' · ' + src.why.slice(0, 60) : '') + ')' });
     return { ok: true, row: ledgerRowOut_(path, row), note: norm.note || '', message: '「' + label + '」 ← ' + ledgerValueText_(path, norm.v) + (state === '추정' ? ' (추정 — 검토서에 표시)' : '') + (norm.note ? ' (' + norm.note + ')' : '') };
   }
@@ -551,7 +552,8 @@ function ledgerAskInner_(L, path, o) {
 
 function ledgerRowOut_(path, r) {
   r = r || {};
-  return { path: path, label: r.label && !/^[a-zA-Z]/.test(String(r.label)) ? r.label : ledgerLabel_(path), v: r.v === undefined ? '' : r.v, 값: ledgerValueText_(path, r.v), state: r.state || '', kind: r.src ? r.src.kind : '', who: r.src ? r.src.who : '', file: r.src ? r.src.file : '', quote: r.src ? r.src.quote : '', why: r.src ? r.src.why : '', sure: r.sure || '', ask: r.ask || '', cands: (r.cands || []).map(function (x) { return { v: x.v, 값: ledgerValueText_(path, x.v), src: x.src }; }), at: r.at || '', note: r.note || '', histN: (r.hist || []).length, fx: r.fx || [], fk: r.fk || [], turn: ledgerQOpenState_(r.state) ? ledgerQTurnOf_(r, false) : '', group: r.group || ledgerQGroup_(path) };
+  const text = function (v) { return r.blur && r.blur.kind === '금액' && /^\d+$/.test(String(v)) ? Number(v).toLocaleString('ko-KR') + '원' : ledgerValueText_(path, v); }; // 흐린 숫자 물음은 칸 이름이 금액 칸이 아니어도 원으로
+  return { path: path, label: r.label && !/^[a-zA-Z]/.test(String(r.label)) ? r.label : ledgerLabel_(path), v: r.v === undefined ? '' : r.v, 값: text(r.v), state: r.state || '', kind: r.src ? r.src.kind : '', who: r.src ? r.src.who : '', file: r.src ? r.src.file : '', quote: r.src ? r.src.quote : '', why: r.src ? r.src.why : '', sure: r.sure || '', ask: r.ask || '', cands: (r.cands || []).map(function (x) { return { v: x.v, 값: text(x.v), src: x.src }; }), at: r.at || '', note: r.note || '', histN: (r.hist || []).length, fx: r.fx || [], fk: r.fk || [], turn: ledgerQOpenState_(r.state) ? ledgerQTurnOf_(r, false) : '', group: r.group || ledgerQGroup_(path), pic: ledgerBlurPic_(r) };
 }
 
 // ── 읽기 ──
@@ -915,7 +917,7 @@ function ledgerQRead_(caseId) {
       const it = r.qs[id], qd = r.qd && r.qd[id];
       if (qd && (qd.d === 'done' || qd.d === '무시')) return;
       if (!ledgerQOpenState_(r.state) && !(qd && /^(보류|예정)$/.test(qd.d))) { dec[id] = { d: r.state === '무시' ? '무시' : 'done', at: String(r.at || '').slice(0, 10), text: String(it.text || '').slice(0, 200), note: '장부 ' + (r.label || p) + ' ' + r.state }; return; }
-      items.push(Object.assign({}, it, { turn: ledgerQTurnOf_(r, nexOff), group: r.group || ledgerQGroup_(p), path: p }));
+      items.push(Object.assign({}, it, { turn: ledgerQTurnOf_(r, nexOff), group: r.group || ledgerQGroup_(p), path: p, pic: ledgerBlurPic_(r) }));
     });
     // GAS 질문이 붙지 않은 물음(서류 역할·서류 모순·넥스가 세운 물음)도 질문 목록에 — 세무사님이 AI 없이 GAS 화면만 쓰셔도 같은 물음을 보고 답한다(답은 장부 그 칸으로)
     if (!/^q:/.test(p) && ledgerQOpenState_(r.state) && !(r.qs && Object.keys(r.qs).some(function (id) { return !(r.qd && r.qd[id] && /^(done|무시)$/.test(r.qd[id].d)); }))) {
@@ -925,7 +927,7 @@ function ledgerQRead_(caseId) {
       const it = { id: id, step: 'ledger', kind: r.state === '증빙받을것' ? 'missing' : 'judge', text: String((r.label || p) + ' — ' + (r.ask || '값을 정해 주세요')).slice(0, 300),
         ask: { mode: opts || en ? 'options' : 'choose', target: id, label: r.label || p, cands: (r.cands || []).map(function (x) { return { v: String(x.v), label: '', src: String(x.src || '') }; }), options: opts || (en ? LEDGER_ENUMS_[en].codes.map(function (k) { return { label: LEDGER_ENUMS_[en].ko[k], value: k }; }) : undefined), withInput: !opts && !en } };
       it._n = /^doc:/.test(p) ? -1000 : -1;
-      it.turn = ledgerQTurnOf_(r, nexOff); it.group = r.group || ledgerQGroup_(p); it.path = p; // [2026.11.12 질문 정리 ①]
+      it.turn = ledgerQTurnOf_(r, nexOff); it.group = r.group || ledgerQGroup_(p); it.path = p; it.pic = ledgerBlurPic_(r); if (r.blur) it.ask.input = { 금액: 'money', 날짜: 'date' }[r.blur.kind]; // [2026.11.12 질문 정리 ①]
       if (r.qd && r.qd[id] && /^(보류|예정)$/.test(r.qd[id].d)) dec[id] = r.qd[id];
       items.push(it);
     }
@@ -933,6 +935,20 @@ function ledgerQRead_(caseId) {
   items.sort(function (a, b) { return (a._n || 0) - (b._n || 0); });
   return { remaining: items.map(function (it) { const x = Object.assign({}, it); delete x._n; return x; }), decisions: dec };
 }
+
+// ── 흐린 숫자 여쭙기 [2026-12-30 AI 활용 계획서 다-3] ──
+// 구글 Vision이 글자마다 매긴 확신도(low — tcLayoutFromWords_)는 글자 기억(ocrvis1_)에 저장만 되고 아무도 읽지 않아, 흐린 스캔의 잘못 읽은 금액·날짜·지분이 말없이 계산으로 갔다.
+//  계산 칸으로 간 서류 값(과 그 값의 근거 글에 적힌 금액·지분, 필요경비·채무 같은 합계의 한 줄 한 줄)을 그 서류의 Vision 글에서 찾아, 찾은 자리가 모두 흐릴 때만 「확인할 것」에 세운다.
+//  · 칸 값·상태는 건드리지 않는다(시험 계산은 그대로 돈다). 물음은 'chk:흐림.…' 줄 — 'chk:가설.' 줄과 같은 모양이라 계산·칸 목록은 저절로 거른다
+//  · 여쭙지 않는 것: 세무사님이 정하신 값, 다른 서류가 같은 값을 말한 것, 같은 서류의 다른 자리에 또렷하게 적힌 것, 검산·교차검증을 지난 값, 계산에 안 쓰인 흐린 숫자
+//    (넥스가 서류를 보고 적은 값은 여쭌다 — 넥스도 같은 흐린 글을 읽었을 수 있다)
+//  · 기준은 읽기 쪽 것 그대로(낱말 0.75·숫자 한 글자 0.9 — 흐린 팩스 6↔8이 낱말 확신도로는 안 잡힌 서버 실험①). 새로 읽지 않는다(기억만, 0원)
+//  끄기: 스크립트 속성 NX_LOWCONF = 끄기 → 다음 장부 적기 때 세워 둔 물음도 거둔다
+var LEDGER_BLUR_ = 'chk:흐림.';
+
+function ledgerBlurClose_(L, path) { const p = LEDGER_BLUR_ + path, r = L.rows[p]; if (r && /^(물어볼것|보류)$/.test(r.state)) delete L.rows[p]; }
+
+function ledgerBlurPic_(r) { const b = r && r.blur; return b && b.id ? { id: b.id, name: b.file, page: b.page, b: b.b || null, rot: b.rot || 0, wh: b.wh || null, line: b.line || '' } : undefined; }
 
 // ── 화면·넥스용 한 묶음 ──
 function ledgerView_(c) {

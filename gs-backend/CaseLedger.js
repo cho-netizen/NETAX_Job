@@ -327,6 +327,7 @@ function ledgerFixPath_(path) {
   return { path: p };
 }
 function ledgerSet_(caseId, input) {
+  if (input && String(input.path || '').indexOf(LEDGER_BLUR_) === 0) return ledgerBlurAnswer_(caseId, input); // [2026-12-30 다-3] 흐린 숫자 물음의 답
   if (input && !/^(서류|규칙|계산)$/.test(String(input.kind || ''))) {
     const fx = ledgerFixPath_(input.path);
     if (fx.error) return { ok: false, refused: true, error: fx.error };
@@ -405,6 +406,7 @@ function ledgerSetInner_(L, p) {
     delete row.kbAsk; // 물음이 값으로 풀렸으면 "서류 있는데 없다고 본 추정" 표시도 내린다
     row.hist = (prev && Array.isArray(prev.hist) ? prev.hist : []).concat([{ at: row.at, by: by, kind: kind, prev: prev ? { v: prev.v, kind: prevKind, state: prev.state } : null, next: { v: norm.v, kind: kind, state: state }, why: src.why || src.quote || '' }]).slice(-30);
     L.rows[path] = row;
+    if (kind === '세무사님') ledgerBlurClose_(L, path); // 흐린 숫자 물음도 바로 닫힘
     ledgerLogTo_(L, { by: by, what: state === '추정' ? '추정 넣음' : (prev && prev.state === '물어볼것' ? '답 반영' : '값 정함'), path: path, detail: label + ' ' + (prev ? ledgerValueText_(path, prev.v) : '(비어 있음)') + ' → ' + ledgerValueText_(path, norm.v) + ' (' + kind + (src.file ? ' · ' + src.file : '') + (src.why ? ' · ' + src.why.slice(0, 60) : '') + ')' });
     return { ok: true, row: ledgerRowOut_(path, row), note: norm.note || '', message: '「' + label + '」 ← ' + ledgerValueText_(path, norm.v) + (state === '추정' ? ' (추정 — 검토서에 표시)' : '') + (norm.note ? ' (' + norm.note + ')' : '') };
   }
@@ -512,7 +514,8 @@ function ledgerUndo_(caseId, input) {
 }
 function ledgerRowOut_(path, r) {
   r = r || {};
-  return { path: path, label: r.label && !/^[a-zA-Z]/.test(String(r.label)) ? r.label : ledgerLabel_(path), v: r.v === undefined ? '' : r.v, 값: ledgerValueText_(path, r.v), state: r.state || '', kind: r.src ? r.src.kind : '', who: r.src ? r.src.who : '', file: r.src ? r.src.file : '', quote: r.src ? r.src.quote : '', why: r.src ? r.src.why : '', sure: r.sure || '', ask: r.ask || '', cands: (r.cands || []).map(function (x) { return { v: x.v, 값: ledgerValueText_(path, x.v), src: x.src }; }), at: r.at || '', note: r.note || '', histN: (r.hist || []).length, fx: r.fx || [], fk: r.fk || [], turn: ledgerQOpenState_(r.state) ? ledgerQTurnOf_(r, false) : '', group: r.group || ledgerQGroup_(path) };
+  const text = function (v) { return r.blur && r.blur.kind === '금액' && /^\d+$/.test(String(v)) ? Number(v).toLocaleString('ko-KR') + '원' : ledgerValueText_(path, v); }; // 흐린 숫자 물음은 칸 이름이 금액 칸이 아니어도 원으로
+  return { path: path, label: r.label && !/^[a-zA-Z]/.test(String(r.label)) ? r.label : ledgerLabel_(path), v: r.v === undefined ? '' : r.v, 값: text(r.v), state: r.state || '', kind: r.src ? r.src.kind : '', who: r.src ? r.src.who : '', file: r.src ? r.src.file : '', quote: r.src ? r.src.quote : '', why: r.src ? r.src.why : '', sure: r.sure || '', ask: r.ask || '', cands: (r.cands || []).map(function (x) { return { v: x.v, 값: text(x.v), src: x.src }; }), at: r.at || '', note: r.note || '', histN: (r.hist || []).length, fx: r.fx || [], fk: r.fk || [], turn: ledgerQOpenState_(r.state) ? ledgerQTurnOf_(r, false) : '', group: r.group || ledgerQGroup_(path), pic: ledgerBlurPic_(r) };
 }
 // ── 읽기 ──
 function ledgerRows_(caseId, filter) {
@@ -1540,7 +1543,7 @@ function ledgerQRead_(caseId) {
       const it = r.qs[id], qd = r.qd && r.qd[id];
       if (qd && (qd.d === 'done' || qd.d === '무시')) return;
       if (!ledgerQOpenState_(r.state) && !(qd && /^(보류|예정)$/.test(qd.d))) { dec[id] = { d: r.state === '무시' ? '무시' : 'done', at: String(r.at || '').slice(0, 10), text: String(it.text || '').slice(0, 200), note: '장부 ' + (r.label || p) + ' ' + r.state }; return; }
-      items.push(Object.assign({}, it, { turn: ledgerQTurnOf_(r, nexOff), group: r.group || ledgerQGroup_(p), path: p }));
+      items.push(Object.assign({}, it, { turn: ledgerQTurnOf_(r, nexOff), group: r.group || ledgerQGroup_(p), path: p, pic: ledgerBlurPic_(r) }));
     });
     // GAS 질문이 붙지 않은 물음(서류 역할·서류 모순·넥스가 세운 물음)도 질문 목록에 — 세무사님이 AI 없이 GAS 화면만 쓰셔도 같은 물음을 보고 답한다(답은 장부 그 칸으로)
     if (!/^q:/.test(p) && ledgerQOpenState_(r.state) && !(r.qs && Object.keys(r.qs).some(function (id) { return !(r.qd && r.qd[id] && /^(done|무시)$/.test(r.qd[id].d)); }))) {
@@ -1550,7 +1553,7 @@ function ledgerQRead_(caseId) {
       const it = { id: id, step: 'ledger', kind: r.state === '증빙받을것' ? 'missing' : 'judge', text: String((r.label || p) + ' — ' + (r.ask || '값을 정해 주세요')).slice(0, 300),
         ask: { mode: opts || en ? 'options' : 'choose', target: id, label: r.label || p, cands: (r.cands || []).map(function (x) { return { v: String(x.v), label: '', src: String(x.src || '') }; }), options: opts || (en ? LEDGER_ENUMS_[en].codes.map(function (k) { return { label: LEDGER_ENUMS_[en].ko[k], value: k }; }) : undefined), withInput: !opts && !en } };
       it._n = /^doc:/.test(p) ? -1000 : -1;
-      it.turn = ledgerQTurnOf_(r, nexOff); it.group = r.group || ledgerQGroup_(p); it.path = p; // [2026.11.12 질문 정리 ①]
+      it.turn = ledgerQTurnOf_(r, nexOff); it.group = r.group || ledgerQGroup_(p); it.path = p; it.pic = ledgerBlurPic_(r); if (r.blur) it.ask.input = { 금액: 'money', 날짜: 'date' }[r.blur.kind]; // [2026.11.12 질문 정리 ①]
       if (r.qd && r.qd[id] && /^(보류|예정)$/.test(r.qd[id].d)) dec[id] = r.qd[id];
       items.push(it);
     }
@@ -1558,6 +1561,183 @@ function ledgerQRead_(caseId) {
   items.sort(function (a, b) { return (a._n || 0) - (b._n || 0); });
   return { remaining: items.map(function (it) { const x = Object.assign({}, it); delete x._n; return x; }), decisions: dec };
 }
+// ── 흐린 숫자 여쭙기 [2026-12-30 AI 활용 계획서 다-3] ──
+// 구글 Vision이 글자마다 매긴 확신도(low — tcLayoutFromWords_)는 글자 기억(ocrvis1_)에 저장만 되고 아무도 읽지 않아, 흐린 스캔의 잘못 읽은 금액·날짜·지분이 말없이 계산으로 갔다.
+//  계산 칸으로 간 서류 값(과 그 값의 근거 글에 적힌 금액·지분, 필요경비·채무 같은 합계의 한 줄 한 줄)을 그 서류의 Vision 글에서 찾아, 찾은 자리가 모두 흐릴 때만 「확인할 것」에 세운다.
+//  · 칸 값·상태는 건드리지 않는다(시험 계산은 그대로 돈다). 물음은 'chk:흐림.…' 줄 — 'chk:가설.' 줄과 같은 모양이라 계산·칸 목록은 저절로 거른다
+//  · 여쭙지 않는 것: 세무사님이 정하신 값, 다른 서류가 같은 값을 말한 것, 같은 서류의 다른 자리에 또렷하게 적힌 것, 검산·교차검증을 지난 값, 계산에 안 쓰인 흐린 숫자
+//    (넥스가 서류를 보고 적은 값은 여쭌다 — 넥스도 같은 흐린 글을 읽었을 수 있다)
+//  · 기준은 읽기 쪽 것 그대로(낱말 0.75·숫자 한 글자 0.9 — 흐린 팩스 6↔8이 낱말 확신도로는 안 잡힌 서버 실험①). 새로 읽지 않는다(기억만, 0원)
+//  끄기: 스크립트 속성 NX_LOWCONF = 끄기 → 다음 장부 적기 때 세워 둔 물음도 거둔다
+var LEDGER_BLUR_ = 'chk:흐림.';
+var LEDGER_BLUR_CELL_RE_ = /^(c\d+\.(totalPrice|date)|a\d+\.\w*(Price|Amount|Value|Date|share|ratio|Share|Ratio)\w*|a\d+\.sellerAllocations|g\d*\.gift(Amount|DebtAssumed|PriorAmount|PriorPaidTax|PriorDeductionUsed|AppraisalFee)|i\.\w+Amount|기준일|taxfee)$/;
+// 사무소·신고 결과물은 독립 근거가 아니다(서류끼리 맞음으로 세지 않음)
+var LEDGER_BLUR_DERIVED_RE_ = /신고서(?!.*거래)|계산명세|의뢰서|검토|메모/;
+function ledgerBlurOff_() { try { return /^(끄기|off)$/i.test(String(PropertiesService.getScriptProperties().getProperty('NX_LOWCONF') || '').trim()); } catch (e) { return false; } }
+// 한 줄 글에서 금액·날짜·지분 자리 — [{n: 맞대기 값, s, e}]
+function ledgerBlurSpans_(line, kind) {
+  const t = String(line || ''), out = []; let m;
+  const add = function (n, s, len) { out.push({ n: n, s: s, e: s + len }); };
+  if (kind === '날짜') {
+    const re = /((?:19|20)\d{2})\s*[.\-\/년]\s*(\d{1,2})\s*[.\-\/월]\s*(\d{1,2})/g;
+    while ((m = re.exec(t))) add(m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2), m.index, m[0].length);
+  } else if (kind === '지분') {
+    const a = /(\d+)\s*분\s*의\s*(\d+)/g, b = /(\d+)\s*\/\s*(\d+)/g;
+    while ((m = a.exec(t))) add(Number(m[2]) + '/' + Number(m[1]), m.index, m[0].length);
+    while ((m = b.exec(t))) add(Number(m[1]) + '/' + Number(m[2]), m.index, m[0].length);
+  } else {
+    const re = /\d{1,3}(?:\s?[,.]\s?\d{3})+(?!\d)|\d+/g;
+    while ((m = re.exec(t))) add(String(Number(m[0].replace(/\D/g, ''))), m.index, m[0].length);
+    try { if (typeof cpfUnitAmounts_ === 'function') { let from = 0; cpfUnitAmounts_(t).forEach(function (u) { const at = t.indexOf(u.raw, from); if (at < 0) return; from = at + u.raw.length; add(String(u.value), at, u.raw.length); }); } } catch (e) {}
+  }
+  return out;
+}
+// 이 값이 그 서류에서 어떻게 읽혔나 → {st: '또렷'|'흐림'|'다름'|'없음', page, line, c, b, rot, alt}
+//  다름 = 이 값은 Vision 글에 아예 없고, 한 글자만 다른 흐린 숫자가 있음(드라이브 글자인식과 Vision이 서로 다르게 읽음)
+function ledgerBlurFind_(vis, kind, n) {
+  const pages = (vis && vis.pages) || {}; let blur = null, near = null, clear = false;
+  Object.keys(pages).sort(function (a, b) { return a - b; }).forEach(function (k) {
+    const pg = pages[k]; if (!pg || clear) return;
+    // 흐린 숫자는 위에서부터 상한까지만 저장된다(지금 400개 — cut, 예전 80개 — 자리 at 없음). 잘린 뒤쪽은 표시가 없어도 또렷한 것이 아니라 모르는 것 — 흐린 것으로 다룬다(확신도 c는 null)
+    const low = pg.low || [], last = pg.cut || (low.length === 80 && low[0].at == null) ? low[low.length - 1] : null;
+    const by = {}; low.forEach(function (l) { if (l && /\d/.test(String(l.t || ''))) (by[l.line] = by[l.line] || []).push(l); });
+    String(pg.text || '').split('\n').forEach(function (line, i) {
+      if (clear) return;
+      ledgerBlurSpans_(line, kind).forEach(function (sp) {
+        const same = sp.n === n;
+        const one = !same && kind !== '지분' && n.length >= 4 && sp.n.length === n.length && sp.n.split('').filter(function (ch, j) { return ch !== n[j]; }).length === 1;
+        if (!same && !one) return;
+        let hit = (by[i + 1] || []).filter(function (l) {
+          const t = String(l.t); if (l.at != null) return l.at < sp.e && l.at + t.length > sp.s;
+          // 예전에 읽은 기억에는 자리(at)가 없다 — 그 줄에서 낱말을 찾되, 짧은 조각이 여러 번 나오면 어느 것인지 몰라 세지 않는다
+          const at = []; for (let q = line.indexOf(t); q !== -1; q = line.indexOf(t, q + 1)) at.push(q);
+          return (t.length >= 3 || at.length === 1) && at.some(function (q) { return q < sp.e && q + t.length > sp.s; });
+        }).sort(function (a, b) { return a.c - b.c; })[0];
+        if (!hit && last && (i + 1 > last.line || (i + 1 === last.line && (last.at == null || sp.s > last.at)))) hit = { c: null };
+        if (same && !hit) { clear = true; return; }
+        if (!hit) return;
+        const o = { page: Number(k), line: line.replace(/\s+/g, ' ').trim().slice(0, 80), c: hit.c, b: hit.b || null, rot: pg.rot || 0, wh: pg.wh || null };
+        const less = function (x) { return !x || (o.c != null && (x.c == null || o.c < x.c)); };
+        if (same) { if (less(blur)) blur = o; } else if (less(near)) near = Object.assign(o, { alt: sp.n });
+      });
+    });
+  });
+  return clear ? { st: '또렷' } : blur ? Object.assign({ st: '흐림' }, blur) : near ? Object.assign({ st: '다름' }, near) : { st: '없음' };
+}
+// 세액에 닿는 서류 값 모으기 — [{key, cell, label, kind, n, v, files:[이름]}]. cell이 있으면 칸 값 그 자체(답이 그 칸으로), 없으면 칸을 이루는 한 줄·근거 숫자(답은 「맞음」)
+function ledgerBlurTargets_(L, names, inh) {
+  const out = [], rows = L.rows || {}, facts = (L.kb && L.kb.facts) || [], fid = {};
+  facts.forEach(function (f) { if (f && f.id) fid[f.id] = f; });
+  const inText = function (s) { s = String(s || ''); return names.filter(function (n) { return s.indexOf(n) !== -1; }).filter(function (n, i, a) { return !a.some(function (o) { return o !== n && o.indexOf(n) !== -1; }); }); };
+  const part = function (label, kind, n, files) { if (n && files.length) out.push({ key: 'src:' + files[0].slice(0, 60) + '|' + n, cell: '', label: label, kind: kind, n: n, v: n, files: files }); };
+  const cited = function (label, text, files, self) { // 근거 글에 적힌 금액·지분(예: 「거래가액 350,000,000원 × 지분 2분의 1」)
+    const s = String(text || ''); let m; const w = /(\d{1,3}(?:,\d{3})+|\d{4,})\s*원/g, sh = /(\d+)\s*분의\s*(\d+)/g;
+    while ((m = w.exec(s))) { const n = String(Number(m[1].replace(/,/g, ''))); if (n !== self) part(label, '금액', n, files); }
+    while ((m = sh.exec(s))) part(label, '지분', Number(m[2]) + '/' + Number(m[1]), files);
+  };
+  Object.keys(rows).forEach(function (p) {
+    const r = rows[p]; if (!r || !/^(확정|추정)$/.test(r.state) || !r.src || !/^(서류|규칙|넥스)$/.test(r.src.kind) || r.v === '' || r.v == null) return;
+    const q = String(r.src.quote || '') + (r.src.kind === '넥스' ? ' ' + String(r.src.why || '') : ''), label = r.label || ledgerLabel_(p);
+    if (/검산 일치|교차검증|사건 기준일/.test(q)) return; // 이미 규칙으로 맞춰 본 값 · 사건 줄에 사람이 적은 기준일
+    if (p === 'costs' || /^a\d+\.costs$/.test(p)) { [].concat((r.v && r.v.acq) || [], (r.v && r.v.tr) || []).forEach(function (x) { if (x && x.file && Number(x.amount)) part(label + ' — ' + (x.label || ''), '금액', String(Number(x.amount)), inText(x.file)); }); return; }
+    if (!LEDGER_BLUR_CELL_RE_.test(p)) return;
+    let files = inText(String(r.src.file || '') + ' ' + q);
+    if (!files.length) files = (r.fx || []).map(function (id) { return fid[id]; }).filter(function (f) { return f && !f.cp; }).map(function (f) { return f.f; }).filter(function (f, i, a) { return names.indexOf(f) !== -1 && a.indexOf(f) === i; });
+    const n = typeof r.v === 'object' ? '' : ledgerKbNorm_('', r.v), date = /^\d{4}-\d{2}-\d{2}$/.test(n);
+    if (n && files.length && (date || /^\d+$/.test(n)) && n !== '0') out.push({ key: p, cell: p, label: label, kind: date ? '날짜' : '금액', n: n, v: r.v, files: files });
+    cited(label, q, files, n);
+  });
+  // 상속 칸은 여러 서류의 합계라 한 건씩 본다(장부 합계 칸이 서류 값일 때만 — 세무사님이 정하신 합계는 다시 묻지 않음)
+  const mine = function (p) { const r = rows[p]; return !!(r && r.src && /^(서류|규칙)$/.test(r.src.kind) && /^(확정|추정)$/.test(r.state)); };
+  if (inh) {
+    const one = function (p, label, amount, src, file) { if (!mine(p)) return; const fs = inText(String(file || '') + ' ' + String(src || '')), n = Number(amount) ? String(Number(amount)) : ''; part(label, '금액', n, fs); cited(label, src, fs, n); };
+    if (!Array.isArray(inh.debtsConfirmed)) (inh.debts || []).forEach(function (d) { if (d && d.sure) one('i.debtAmount', '채무 — ' + (d.creditorName || ''), d.amount, d.src, d.file); });
+    (inh.dues || []).forEach(function (d) { if (d) one('i.duesAmount', '공과금 — ' + (d.taxName || ''), d.amount, d.src, d.file); });
+    (inh.assets || []).forEach(function (a) { if (a && a.value) one('i.realEstateAmount', '상속재산 평가 — ' + String(a.loc || '').slice(0, 20), a.value, a.valueSrc, ''); });
+  }
+  return out;
+}
+// 고르기(순수 함수) — visOf(파일 이름) → 기억된 Vision 결과 | null(기억 없음). 돌려줌 {want: {줄 열쇠: 물음}, unknown: {파일 이름}}
+function ledgerBlurPick_(L, names, inh, visOf) {
+  const rows = L.rows || {}, facts = (L.kb && L.kb.facts) || [], want = {}, unknown = {}, seen = {};
+  const human = {}; // 세무사님이 이미 정한 값(어느 칸이든) — 같은 값을 다른 칸에서 다시 묻지 않음
+  Object.keys(rows).forEach(function (p) { const r = rows[p]; if (r && r.state === '확정' && r.src && r.src.kind === '세무사님' && r.v !== '' && r.v != null && typeof r.v !== 'object') human[p.indexOf(LEDGER_BLUR_) === 0 && r.blur ? r.blur.n : ledgerKbNorm_('', r.v)] = 1; });
+  ledgerBlurTargets_(L, names, inh).forEach(function (t) {
+    const sk = t.kind + '|' + t.n; if (seen[sk] || human[t.n]) return;
+    const km = t.cell ? LEDGER_KB_KIND_OF_.filter(function (x) { return x[0].test(t.cell); })[0] : null;
+    // 다른 서류가 같은 값을 말함 — 뜻이 정해진 칸은 같은 뜻의 사실만(우연히 같은 금액으로 "확인"된 일이 있었음)
+    const agree = facts.some(function (f) { return f && !f.cp && f.n === t.n && t.files.indexOf(f.f) === -1 && !LEDGER_BLUR_DERIVED_RE_.test(String(f.t || '') + ' ' + String(f.f || '')) && (!km || t.kind !== '금액' || km[1].test(String(f.k || ''))); });
+    if (agree || t.files.filter(function (f) { return !LEDGER_BLUR_DERIVED_RE_.test(f); }).length > 1) return;
+    const file = t.files[0], vis = visOf(file); if (!vis) { unknown[file] = 1; return; }
+    const h = ledgerBlurFind_(vis, t.kind, t.n); if (h.st !== '흐림' && h.st !== '다름') return;
+    seen[sk] = 1; want[LEDGER_BLUR_ + t.key] = Object.assign({ file: file }, t, { hit: h });
+  });
+  return { want: want, unknown: unknown };
+}
+// 장부에 세우기·거두기 — 바뀐 것만 쓴다. 같은 값의 물음은 다시 세우지 않는다(보류·무시·확인하신 것 포함)
+function ledgerBlurPut_(L, pick, idOf) {
+  const out = { asked: 0, dropped: 0 }, rows = L.rows, show = function (kind, n) { return kind === '금액' ? Number(n).toLocaleString('ko-KR') + '원' : kind === '지분' ? n.split('/')[1] + '분의 ' + n.split('/')[0] : n; };
+  Object.keys(rows).forEach(function (p) {
+    if (p.indexOf(LEDGER_BLUR_) !== 0) return;
+    const r = rows[p], w = pick.want[p];
+    if (w && r.blur && r.blur.n === w.n) return;
+    if (!w && r.blur && pick.unknown[r.blur.file]) return; // 이번에 기억을 못 읽은 서류 — 그대로
+    if (!w && !/^(물어볼것|보류)$/.test(r.state)) return; // 답하신 줄은 기록으로 남김
+    delete rows[p]; out.dropped++;
+    ledgerLogTo_(L, { by: 'GAS', what: '물음 거둠', path: p, detail: (r.label || p) + ' — 흐린 숫자 물음이 풀림(값이 바뀌었거나 다른 근거로 확인됨)' });
+  });
+  Object.keys(pick.want).forEach(function (p) {
+    if (rows[p]) return;
+    const w = pick.want[p], h = w.hit, txt = show(w.kind, w.n), where = w.file + ' ' + h.page + '쪽';
+    const q = h.st === '흐림' ? where + '의 글자가 흐려 「' + txt + '」을(를) 확실히 읽지 못했습니다(' + (h.c == null ? '흐린 숫자가 아주 많은 쪽' : '읽기 확신도 ' + Math.round(h.c * 100) + '%') + '). 원본 그 자리를 보고 맞는지 정해 주세요.'
+      : where + '의 글자가 흐려 두 번 읽은 값이 다릅니다 — 지금 칸 「' + txt + '」, 다시 읽은 값 「' + show(w.kind, h.alt) + '」. 원본 그 자리를 보고 정해 주세요.';
+    const cands = [{ v: w.v, src: where + ' — 지금 쓰는 값' }]; if (h.alt && w.cell) cands.push({ v: h.alt, src: where + ' — 다시 읽은 값' });
+    ledgerAskInner_(L, p, { label: ('흐린 ' + w.kind + ' — ' + w.label).slice(0, 40), question: q, cands: cands, by: 'GAS', turn: '세무사님', group: '흐린 숫자', keep: true });
+    rows[p].v = w.v;
+    rows[p].blur = { n: w.n, cell: w.cell, kind: w.kind, file: w.file, id: String((idOf && idOf(w.file)) || '').replace(/#.*$/, ''), page: h.page, b: h.b, rot: h.rot, wh: h.wh, line: h.line };
+    out.asked++;
+  });
+  return out;
+}
+// 한 바퀴 안에서 부르는 입구 — 기억된 것만 읽고(0원), 바뀔 때만 쓴다
+function ledgerBlurAsk_(c, lines) {
+  if (!c || !c.id || typeof caseProcFiles_ !== 'function' || typeof tcOcrStoreGet_ !== 'function') return null;
+  if (typeof cpOutsideCan_ === 'function' && !cpOutsideCan_()) return null; // 직결 서비스에서는 하지 않음 — 결과를 저장한 뒤 GAS가(t6ApplyRead_)
+  const L0 = ledgerLoad_(c.id, true), t0 = Date.now(), byName = {}, vis = {}; let pick = { want: {}, unknown: {} };
+  if (!ledgerBlurOff_()) {
+    (caseProcFiles_(c, { includeFiled: true }) || []).forEach(function (f) { if (f && f.name && !byName[f.name] && /pdf|^image\//.test(String(f.mimeType || ''))) byName[f.name] = f; });
+    let inh = null; if (/^(inheritance|상속|상속세)$/.test(String(c.세목 || ''))) { try { inh = caseProcInhFacts_(c); } catch (e) { inh = null; } }
+    pick = ledgerBlurPick_(L0, Object.keys(byName), inh, function (name) {
+      if (name in vis) return vis[name];
+      if (Date.now() - t0 > 20000) return null; // 한 바퀴를 오래 붙잡지 않음 — 못 본 서류의 물음은 그대로 두고 다음 바퀴에
+      const f = byName[name]; let v = null; try { v = JSON.parse(tcOcrStoreGet_('ocrvis1_' + String(f.id).replace(/#.*$/, '') + '_' + f.modified) || 'null'); } catch (e) { v = null; }
+      return (vis[name] = v);
+    });
+  }
+  const has = Object.keys(L0.rows || {}).some(function (p) { return p.indexOf(LEDGER_BLUR_) === 0; });
+  if (!has && !Object.keys(pick.want).length) return { asked: 0, dropped: 0 };
+  // 바뀔 것이 있는지 사본으로 먼저 본다(드라이브 쓰기 아낌)
+  const try0 = ledgerBlurPut_(JSON.parse(JSON.stringify(L0)), pick, null);
+  if (!try0.asked && !try0.dropped) return try0;
+  const r = ledgerMutate_(c.id, function (L) { return ledgerBlurPut_(L, pick, function (n) { return (byName[n] || {}).id; }); });
+  if (lines && r && r.asked) lines.push('🔍 흐린 숫자 확인: 서류 글자가 흐려 확실하지 않은 금액·날짜·지분 ' + r.asked + '건을 「확인할 것」에 올림(칸 값은 그대로)');
+  return r;
+}
+// 답 — 칸 값 물음이면 그 칸에(세무사님 값), 합계의 한 줄·근거 숫자면 「맞음」만 받는다(다르면 그 칸에서 고치시게)
+function ledgerBlurAnswer_(caseId, input) {
+  const r = ledgerLoad_(caseId).rows[input.path], b = r && r.blur;
+  if (!b) return { ok: false, error: '이미 풀린 물음입니다 — 화면을 새로 고쳐 주세요' };
+  if (b.cell) {
+    const a = ledgerSet_(caseId, Object.assign({}, input, { path: b.cell, label: '', why: (input.why ? String(input.why) + ' · ' : '') + '흐린 글자 확인(' + b.file + ' ' + b.page + '쪽)' }));
+    // 넥스가 세무사님 말씀을 받아 적은 답 — 답한 값으로 물음을 닫아 두어 다음 바퀴에 다시 여쭙지 않는다
+    if (a && a.ok && a.row && a.row.kind === '넥스') ledgerMutate_(caseId, function (L) { const q = L.rows[input.path]; if (!q || !q.blur) return; q.state = '확정'; q.ask = ''; q.v = a.row.v; q.blur.n = ledgerKbNorm_('', a.row.v); q.at = caseProcNow_(); });
+    return a;
+  }
+  if (String(input.value == null ? '' : input.value).trim() === String(r.v) || ledgerKbNorm_('', input.value) === b.n) return ledgerDecide_(caseId, { path: input.path, decision: '확인', by: input.kind === '넥스' ? '넥스' : '세무사님', note: '흐린 글자 확인' });
+  return { ok: false, error: '이 숫자는 「' + String(r.label || '').replace(/^흐린 [^—]*— /, '') + '」 칸을 이루는 근거입니다 — 다르면 그 칸의 값을 고쳐 주세요(여기서는 「맞음」만 받습니다)' };
+}
+function ledgerBlurClose_(L, path) { const p = LEDGER_BLUR_ + path, r = L.rows[p]; if (r && /^(물어볼것|보류)$/.test(r.state)) delete L.rows[p]; }
+function ledgerBlurPic_(r) { const b = r && r.blur; return b && b.id ? { id: b.id, name: b.file, page: b.page, b: b.b || null, rot: b.rot || 0, wh: b.wh || null, line: b.line || '' } : undefined; }
 // [2026.10.29] 사이드바 답을 장부로 베껴 쓰던 ledgerMirrorApply_는 걷어냈다 — 양도 답(답 저장소)·상속 세부 답·증여 칸·사건분류·기준일(근거 기록)이
 //  모두 장부 줄 그 자체가 되어, 답 넣기(caseProcApply_)가 쓰는 저장소가 곧 장부다.
 // 장부 값을 계산기 입력 위에 덮는다(장부가 이긴다) — 세액계산 화면이 받는 입력
@@ -1952,7 +2132,7 @@ function ledgerKbOfferInner_(L, kbFacts) {
   if (!Array.isArray(kbFacts) || !kbFacts.length) return 0;
   (function () {
     Object.keys(L.rows || {}).forEach(function (p) {
-      const r = L.rows[p];
+      const r = L.rows[p]; if (p.indexOf(LEDGER_BLUR_) === 0) return;
       if (!r || !/^(추정|물어볼것|증빙받을것)$/.test(String(r.state || '')) || (r.src && /^(세무사님|넥스)$/.test(r.src.kind))) return;
       const m = LEDGER_KB_KIND_OF_.filter(function (x) { return x[0].test(p); })[0]; if (!m) return;
       const have = {}; (r.cands || []).forEach(function (c) { have[ledgerKbNorm_('', c.v)] = 1; });
@@ -2699,6 +2879,7 @@ function caseFlowRound_(c, why, lines) {
       if (lk && lk.ok && lk.n && lines) lines.push('🔎 새 필지 공부 조회(GAS 규칙): ' + lk.message);
     }
   } catch (e) { if (lines) lines.push('⚠ 새 필지 공부 조회를 하지 못함: ' + String(e && e.message || e).slice(0, 100)); }
+  try { ledgerBlurAsk_(c, lines); } catch (e) { if (lines) lines.push('⚠ 흐린 숫자를 살피지 못함: ' + String(e && e.message || e).slice(0, 100)); } // [2026-12-30 다-3]
   const L1 = ledgerLoad_(c.id, true), after = ledgerFlowSnap_(L1);
   const diff = ledgerFlowDiff_(before, after);
   let c2 = c; try { c2 = (typeof akReadCase_ === 'function' ? akReadCase_(c.id) : null) || c; } catch (e) { c2 = c; }

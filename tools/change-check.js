@@ -91,7 +91,7 @@ const serverFiles = fs.readdirSync(GS).filter((f) => /\.(js|json)$/.test(f) && !
   // [2026.11.10 판정 서버] job 서버에 올라가는 판정 대리 파일(하위 폴더)도 용량에 넣는다
   // [2026-12-10 기장 서버] 기장 대리 파일(bk-remote)도
   .concat(['judge-remote', 'bk-remote', 'lazy-stubs', 'code-core'].reduce((acc, d) => acc.concat(fs.existsSync(path.join(GS, d)) ? fs.readdirSync(path.join(GS, d)).filter((f) => /\.js$/.test(f)).map((f) => d + '/' + f) : []), []));
-const HOSTS = { 'api.anthropic.com': 'Claude(유료)', 'generativelanguage.googleapis.com': 'Gemini', 'api.openai.com': 'OpenAI(유료)' };
+const HOSTS = { 'api.anthropic.com': 'Claude(유료)', 'generativelanguage.googleapis.com': 'Gemini', 'api.openai.com': 'OpenAI(유료)', 'api.cloudflare.com': 'Cloudflare(예비 AI)' };
 let bytes = 0;
 // [2026.10.22] 바뀐 파일만 기준판을 꺼내 비교 — 파일마다 git show를 하면 20초가 넘어 올리기 전 훅(12초)에서 시간 초과로 검사가 빠졌다
 const changedGs = new Set(git(['diff', '--name-only', base, '--', 'gs-backend']).split('\n').map((s) => s.trim()).filter(Boolean));
@@ -177,6 +177,8 @@ try { const np = require('./nex-parity-check.js'); np.block.forEach((b) => block
 try { require("./nex-trim-check.js").bad.forEach((b) => block.push("넥스 앞 단계 지키기: " + b)); } catch (e) { block.push("넥스 앞 단계 지키기 시험을 못 돌림: " + String((e && e.message) || e).slice(0, 200)); }
 // [2026-12-30 가-3] 모델 이름 한곳·비용표·5.6에서 앞 대화가 단계마다 그대로인지(tools/nex-model-check.js)
 try { require("./nex-model-check.js").bad.forEach((b) => block.push("넥스 모델: " + b)); } catch (e) { block.push("넥스 모델 시험을 못 돌림: " + String((e && e.message) || e).slice(0, 200)); }
+// [2026-12-30 다-3] 흐린 스캔 숫자 — 세액에 닿는 것만 여쭙고 나머지는 안 여쭙는지(tools/nex-lowconf-check.js)
+try { require("./nex-lowconf-check.js").bad.forEach((b) => block.push("흐린 숫자 여쭙기: " + b)); } catch (e) { block.push("흐린 숫자 여쭙기 시험을 못 돌림: " + String((e && e.message) || e).slice(0, 200)); }
 // [2026-12-24 셀프혁신 S-0085] 화면이 부르는 서버 입구 맞대기 — 배포 직후 점검과 같은 셈을 올리기 전에(끊긴 단추·점검기가 못 세는 입구). 알림만
 try { const ss = require('./screen-server-check.js'); ss.check(ss.load()).warn.forEach((w) => warn.push('화면↔서버 입구: ' + w)); } catch (e) { warn.push('화면↔서버 입구 맞대기를 못 돌림: ' + String(e && e.message || e).slice(0, 120)); }
 // [2026-12-25] 구조 점검(재발 방지) — 정의 없는 이름·같은 이름 둘·겹친 칸·저장 실패를 버리는 줄·세액 계산 두 벌이면 🚫, 안 불리는 함수는 알림(tools/structure-check.js, 예외는 까닭과 함께 structure-allow.json)

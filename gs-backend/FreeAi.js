@@ -6,7 +6,7 @@
 // 지키는 줄
 //   · 고객 자료는 어느 길로도 나가지 않는다 — 보내기 전에 이름·주소·번호를 빼고(freeGateBlur_) 보내기 직전에 한 번 더 막는다(aiFreeGate_).
 //   · 답은 모두 「의견」이다. 장부·세액·지침을 바꾸는 코드를 여기에 두지 않는다. 찾은 것은 목록에만 남긴다.
-//   · 돈 드는 길로 저절로 넘어가지 않는다 — 무료 한도에 닿으면 그날은 멈춘다.
+//   · 돈 드는 길로 저절로 넘어가지 않는다 — 무료 한도에 닿으면 밤일은 그날 멈추고, 낮에 묻는 것은 다른 무료 길로만 넘어간다(freeBackup_).
 // 이 파일은 「⑦ 가림 검사」 묶음(tools/build-lazy.js gate)에 든다 — 최상위 선언은 줄 맨 앞에서 시작할 것.
 // ============================================================================
 const FREE_SA_ = 'nex-free@netax-job.iam.gserviceaccount.com'; // 작은 서버(cloudrun-free)의 구글 서비스 계정 — 이 계정의 표만 받는다
@@ -45,6 +45,66 @@ function freeAi_entry_() {
 }
 function freeAi_today_() { return Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd'); }
 function freeAi_quota_(err) { return /\b429\b|RESOURCE_EXHAUSTED|quota/i.test(String(err || '')) && /day|daily|PerDay|하루/i.test(String(err || '')); }
+
+// ── [2026-12-30] 막힐 때의 예비 AI(넥스 AI 활용 계획서 라-2) ─────────────────────────
+//  차례: 늘 쓰는 무료 제미니 → 다른 무료 제미니 모델(한도는 모델마다 따로) → Cloudflare Workers AI 하나. 회사를 더 늘리지 않는다.
+//  · Cloudflare로는 팀 일(team — 사건이 걸린 지시는 NexOrderWays.js가 미리 넥스로 돌림)만 간다. 쟁점·반박은 고객 사건에서 떼어 낸 글이라 구글 안에서만 돈다.
+//  · 보낼 때마다 aiAskMany_의 가림 검사를 다시 지난다. 검사에 걸리면 거기서 끝 — 다음 AI로도 넘기지 않는다.
+//  · Cloudflare 열쇠 둘(CF_ACCOUNT_ID·CF_AI_TOKEN) 가운데 하나라도 없으면 그 길은 없는 것과 같다. 끄기: 스크립트 속성 FREE_BACKUP=0(예비 모두), 열쇠 지우기(Cloudflare만).
+const FREE_BACKUP_GEMINI_ = ['gemini-3.8-flash', 'gemini-3.5-flash-lite']; // 공식 값표에서 무료 등급이 있는 것(2026-12-30 확인)
+// 값: 공식 값표 100만 토큰에 뉴런 9,091(넣는 글)·27,273(나오는 글). Cloudflare는 넣은 글을 학습에 쓰지 않고 남기지 않는다(공식 「Data usage」, 〃 확인)
+const FREE_CF_ = { id: 'cloudflare', name: 'Cloudflare Workers AI', provider: 'cloudflare', model: '@cf/google/gemma-4-26b-a4b-it', keyProp: 'CF_AI_TOKEN', accountProp: 'CF_ACCOUNT_ID', clientData: false, inN: 9091, outN: 27273 };
+const FREE_CF_STOP_ = 9000;    // 하루 무료 1만 뉴런 앞에서 멈춘다(세계시 0시 = 우리 아침 9시에 새로 셈)
+const FREE_CF_TOKENS_ = 8000;  // 생각하는 모델이라 답 자리를 넉넉히
+const FREE_CF_PROP_ = 'FREE_CF_USE'; // 쓴 양 {d, n(뉴런), c(번), stop, past:[지난 14일]}
+const FREE_BACKUP_MS_ = 150000; // 여기까지 걸렸으면 다음 AI로 넘기지 않는다(예약 실행 6분 안에 끝나게)
+
+function freeBackup_on_() { return String(PropertiesService.getScriptProperties().getProperty('FREE_BACKUP') || '').trim() !== '0'; }
+// 막힌 것인가 — 한도(429)·붐빔·모델 없음(404). 열쇠가 틀린 것(400·401·403)은 막힌 게 아니라 고칠 일이라 넘기지 않고 그대로 알린다
+function freeBackup_stuck_(r) { return !!r && !r.ok && !r.gate && (r.code === 429 || r.code === 404 || r.code >= 500 || /quota|exhaust|RESOURCE_EXHAUSTED/i.test(r.error) || sysAuditAiTransient_(r.error)); }
+function freeCf_ready_() { const p = PropertiesService.getScriptProperties(); return !!p.getProperty(FREE_CF_.keyProp) && /^[0-9a-f]{32}$/i.test(String(p.getProperty(FREE_CF_.accountProp) || '').trim()); }
+function freeCf_day_() { return new Date().toISOString().slice(0, 10); }
+function freeCf_neurons_(inTok, outTok) { return Math.ceil((inTok * FREE_CF_.inN + outTok * FREE_CF_.outN) / 1e6); }
+// 쓴 양 기록을 잠그고 고친다. 잠금을 못 얻거나 기록이 깨졌으면 예외 — 부른 쪽은 보내지 않는다(셀 수 없으면 쓰지 않는다)
+function freeCf_use_(fn) {
+  const lock = LockService.getScriptLock(); if (!lock.tryLock(10000)) throw new Error('쓴 양 기록이 바쁨');
+  try {
+    const p = PropertiesService.getScriptProperties(), raw = p.getProperty(FREE_CF_PROP_), today = freeCf_day_();
+    let u = raw ? JSON.parse(raw) : { d: today, n: 0, c: 0, past: [] };
+    if (!u || typeof u.n !== 'number' || !isFinite(u.n)) throw new Error('쓴 양 기록이 깨짐');
+    if (u.d !== today) u = { d: today, n: 0, c: 0, past: [{ d: u.d, n: u.n, c: u.c }].concat(u.past || []).slice(0, 14) };
+    const out = fn(u); p.setProperty(FREE_CF_PROP_, JSON.stringify(u)); return out;
+  } finally { lock.releaseLock(); }
+}
+// 보내기 전에 가장 많이 들 만큼(한 글자 2토큰·답 자리 끝까지)을 먼저 적고, 답이 오면 실제 쓴 만큼으로 고친다. 쓴 양을 모르면 먼저 적은 대로 둔다
+function freeCf_ask_(prompt, opt) {
+  const no = function (why) { return { ai: FREE_CF_.id, name: FREE_CF_.name, ok: false, text: '', error: why }; }, hold = freeCf_neurons_(prompt.length * 2, FREE_CF_TOKENS_);
+  let day = '', full = '';
+  const g = aiFreeGate_(prompt, opt); if (!g.ok) return Object.assign(no('가림 검사에서 막음 — ' + g.why), { gate: true }); // 막힐 글로 몫을 잡아 두지 않게 먼저 본다(aiAskMany_가 보내기 직전 또 봄)
+  try { full = freeCf_use_(function (u) { if (u.stop) return u.stop; if (u.n + hold > FREE_CF_STOP_) return '오늘 무료 몫(' + FREE_CF_STOP_ + '뉴런)에 닿음'; u.n += hold; u.c++; day = u.d; return ''; }); }
+  catch (e) { return no('Cloudflare에 보내지 않음 — ' + String(e && e.message || e).slice(0, 80)); }
+  if (full) return no('Cloudflare에 보내지 않음 — ' + full);
+  let r; try { r = aiAskMany_([FREE_CF_], prompt, FREE_CF_TOKENS_, opt)[0] || Object.assign(no('Cloudflare 열쇠를 읽지 못함'), { code: 400 }); } catch (e) { r = no('Cloudflare 연결 실패: ' + String(e && e.message || e).replace(/accounts\/\w+/g, 'accounts/…').slice(0, 100)); }
+  const U = r.usage || {}, a = Number(U.prompt_tokens), b = Number(U.completion_tokens), refused = r.gate || (r.code >= 400 && r.code < 500 && r.code !== 408);
+  const real = refused ? 0 : a > 0 && b >= 0 ? freeCf_neurons_(a, b) : hold;
+  try { freeCf_use_(function (u) { if (u.d === day) u.n = Math.max(0, u.n - hold + real); if (r.code === 429 && /daily free|10,?000 neurons/i.test(r.error)) u.stop = 'Cloudflare가 하루 무료 몫을 다 썼다고 답함'; }); } catch (e) { console.error('Cloudflare 쓴 양을 고쳐 적지 못함(많이 잡힌 채 둠): ' + (e && e.message || e)); }
+  return r;
+}
+// 막힌 첫 답을 받아 다음 길로. 되는 답이 있으면 그것, 없으면 첫 답을 그대로 돌려준다(오류 글이 예전과 같게)
+function freeBackup_(first, base, prompt, opt, team, t0) {
+  if (!freeBackup_stuck_(first) || !freeBackup_on_()) return first;
+  for (let i = 0; i < FREE_BACKUP_GEMINI_.length; i++) {
+    const m = FREE_BACKUP_GEMINI_[i]; if (m === base.model) continue;
+    if (Date.now() - t0 > FREE_BACKUP_MS_) return first;
+    let r = null; try { r = aiAskMany_([Object.assign({}, base, { id: m, name: '무료 제미니(' + m + ')', model: m })], prompt, FREE_TOKENS_, opt)[0]; } catch (e) { console.error('예비 제미니 연결 실패: ' + m); }
+    if (r && (r.ok || r.gate)) return r;
+  }
+  if (!team || !freeCf_ready_() || Date.now() - t0 > FREE_BACKUP_MS_) return first;
+  const c = freeCf_ask_(prompt, opt);
+  if (c.ok || c.gate) return c;
+  console.error('예비 AI도 못 함: ' + c.error);
+  return first;
+}
 
 // ── 조문 원문(정비본) — 「소득세법 제55조」 같은 글을 받아 원문을 이어 붙인다. 못 찾은 것은 missing으로 돌려준다 ─────
 function freeAi_law_(text, max) {
@@ -339,11 +399,13 @@ function geminiAsk_free_(what, q) {
     ? '너는 우리나라 세법을 잘 아는 검토자다. 아래 쟁점에 답하라. 결론을 먼저, 그다음 근거 조문과 다르게 볼 여지를 짧게 적어라. 조문이나 판례 번호가 확실하지 않으면 「확인 필요」라고 적고 지어내지 마라.\n\n'
     : '너는 반대쪽에서 따지는 검토자다. 아래 결론이 틀릴 수 있는 까닭을 가장 센 것부터 셋까지 적어라. 요건을 빠뜨린 것, 단서와 예외, 뒤집힐 수 있는 사실을 보라. 반박할 것이 없으면 없다고 하라. 조문이나 판례 번호를 지어내지 마라.\n\n';
   const prompt = head + c.text + law.text;
-  let r = aiAskMany_([e], prompt, FREE_TOKENS_, { mode: 'issue', law: law.text })[0];
+  const t0 = Date.now(); let r = aiAskMany_([e], prompt, FREE_TOKENS_, { mode: 'issue', law: law.text })[0];
   if (r && !r.ok && !r.gate && sysAuditAiTransient_(r.error)) { Utilities.sleep(20000); r = aiAskMany_([e], prompt, FREE_TOKENS_, { mode: 'issue', law: law.text })[0]; }
   if (!r) return { error: '무료 제미니에 보내지 못함' };
+  r = freeBackup_(r, e, prompt, { mode: 'issue', law: law.text }, team, t0);
+  const who = r.ai === e.id ? '무료 제미니' : r.name;
   if (!r.ok) return { ok: false, 보냄: !r.gate, why: r.error };
-  return { ok: true, 보낸글: c.text, 답: r.text, 붙인조문: law.used, 못찾은조문: law.missing, 알림: '무료 제미니의 의견입니다. 금액·날짜는 바꿔 보냈으니 답 속 숫자를 쓰지 말고, 답에 나온 조문은 lookup_statute_article로 원문을 확인한 뒤에만 근거로 쓰세요.' };
+  return { ok: true, 누가: who, 보낸글: c.text, 답: r.text + (r.cut && r.ai !== e.id ? '\n(답이 길어 여기서 끊김)' : ''), 붙인조문: law.used, 못찾은조문: law.missing, 알림: who + '의 의견입니다. 금액·날짜는 바꿔 보냈으니 답 속 숫자를 쓰지 말고, 답에 나온 조문은 lookup_statute_article로 원문을 확인한 뒤에만 근거로 쓰세요.' };
 }
 // 워크스페이스 자동 흐름 — 시트 한 줄에 물음을 적으면 흐름이 「답」 칸을 채운다
 function freeFlow_sheet_() {

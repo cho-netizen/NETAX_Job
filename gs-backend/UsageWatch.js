@@ -285,6 +285,13 @@ function uwMeasure_() {
     return { id: 'gemini_day', group: 'AI·문자·공공', name: '제미니 무료 등급(오늘 부른 수)', unit: '번/일', quota: Number(q.gemini) || null, used: n,
       note: q.gemini ? '' : '모델별 하루 몫은 AI Studio에서만 보임 — 설정 표에 적으면 견줌', stops: '음성 받아쓰기·무료 점검·AI 회의(429)', more: function (l) { return l == null ? '' : '하루 ' + Math.floor(l) + '번 더'; } };
   });
+  // [2026-12-30 라-2] 예비 AI(Cloudflare) 오늘 쓴 뉴런 — 열쇠를 넣었을 때만 보임. 아침 9시에 새로 센다. 9,000에서 스스로 멈춤(FreeAi.js)
+  safe('cf_neuron', function () {
+    if (!props.CF_AI_TOKEN || !props.CF_ACCOUNT_ID) return null;
+    var u = JSON.parse(props.FREE_CF_USE || '{}'), t = u.d === new Date(now.getTime()).toISOString().slice(0, 10);
+    return { id: 'cf_neuron', group: 'AI·문자·공공', name: '예비 AI(Cloudflare) 오늘 쓴 양', unit: '뉴런/일', quota: 10000, used: t ? Number(u.n) || 0 : 0,
+      note: (t ? Number(u.c) || 0 : 0) + '번 부름 · 9,000에서 스스로 멈춤 · 아침 9시에 새로 셈', stops: '무료 제미니가 막혔을 때의 팀 일(돈은 안 나감)', more: function (l) { return l == null ? '' : '하루 ' + Math.floor(l).toLocaleString() + '뉴런 더'; } };
+  });
   safe('solapi', function () {
     var bal = uwSolapiBalance_(); if (bal == null) return { id: 'solapi', group: 'AI·문자·공공', name: '문자(솔라피) 잔액', unit: '원', level: '모름', note: '잔액을 읽지 못함(열쇠 확인)' };
     return { id: 'solapi', group: 'AI·문자·공공', name: '문자(솔라피) 잔액', unit: '원', used: null, quota: null, extra: { balance: bal }, level: bal < 3000 ? '경고' : '정상',

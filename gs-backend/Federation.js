@@ -64,6 +64,12 @@ function aiBuildRequest_(e, prompt, maxTokens) {
     return { url: e.endpoint, method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: h,
       payload: JSON.stringify({ model: model, messages: [{ role: 'user', content: prompt }], max_tokens: maxTokens || 1200, temperature: 0.2 }) };
   }
+  if (e.provider === 'cloudflare') { // [2026-12-30] 무료 제미니가 다 막혔을 때의 예비 하나(FreeAi.js freeBackup_) — 위원 명단(AI_REGISTRY_)에는 넣지 않는다
+    var acc = String(PropertiesService.getScriptProperties().getProperty(e.accountProp) || '').trim();
+    if (!key || !/^[0-9a-f]{32}$/i.test(acc)) return null;
+    return { url: 'https://api.cloudflare.com/client/v4/accounts/' + acc + '/ai/v1/chat/completions', method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + key },
+      payload: JSON.stringify({ model: model, messages: [{ role: 'user', content: prompt }], max_tokens: maxTokens || 1200, temperature: 0.2 }) };
+  }
   if (e.provider === 'claude') {
     return { url: 'https://api.anthropic.com/v1/messages', method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01' },
       payload: JSON.stringify({ model: model, max_tokens: maxTokens || 1200, messages: [{ role: 'user', content: prompt }] }) };
@@ -73,14 +79,16 @@ function aiBuildRequest_(e, prompt, maxTokens) {
 function aiParseResponse_(e, resp) {
   var code = resp.getResponseCode(), body = {};
   try { body = JSON.parse(resp.getContentText() || '{}'); } catch (x) { body = {}; }
-  if (code !== 200) return { ok: false, error: (body.error && (body.error.message || body.error)) ? String(body.error.message || body.error).slice(0, 160) : 'HTTP ' + code };
+  if (code !== 200 && e.provider === 'cloudflare') { var ce = [].concat(body.errors || body.error || [])[0] || {}; return { ok: false, code: code, error: 'HTTP ' + code + ' ' + String(ce.message || ce).slice(0, 160) }; }
+  if (code !== 200) return { ok: false, code: code, error: (body.error && (body.error.message || body.error)) ? String(body.error.message || body.error).slice(0, 160) : 'HTTP ' + code };
   var text = '';
   if (e.provider === 'gemini') text = (((body.candidates || [])[0] || {}).content || {}).parts ? body.candidates[0].content.parts.map(function (p) { return p.text || ''; }).join('') : '';
-  else if (e.provider === 'openai') text = (((body.choices || [])[0] || {}).message || {}).content || '';
+  else if (e.provider === 'openai' || e.provider === 'cloudflare') text = (((body.choices || [])[0] || {}).message || {}).content || '';
   else if (e.provider === 'claude') { text = (body.content || []).filter(function (b) { return b.type === 'text'; }).map(function (b) { return b.text; }).join('\n'); try { ai_logDirect_(body, aiModelOf_(e), 'federation', '연합체 호출'); } catch (x) {} }
   // [2026.10.31] 제미니가 글 없이 끝나면 끝난 까닭(MAX_TOKENS 등)도 적는다 — "빈 응답"만으로는 원인을 몰랐다
   var why = e.provider === 'gemini' ? String((((body.candidates || [])[0] || {}).finishReason) || (body.promptFeedback && body.promptFeedback.blockReason) || '') : '';
-  return text ? { ok: true, text: text } : { ok: false, error: '빈 응답' + (why ? '(' + why + ')' : '') };
+  if (e.provider === 'cloudflare') why = String(((body.choices || [])[0] || {}).finish_reason || '');
+  return text ? { ok: true, code: code, text: text, usage: body.usage || null, cut: why === 'length' || why === 'MAX_TOKENS' } : { ok: false, code: code, usage: body.usage || null, error: '빈 응답' + (why ? '(' + why + ')' : '') };
 }
 // 여러 AI에 동시에 묻기(fetchAll) — 실패·한도 초과는 그 AI만 빠진다
 // [2026-12-24 가림 검사] 무료 위원(clientData === false)이 하나라도 있으면 글이 먼저 가림 검사(FreeGate.js)를 지나야 한다 — 걸리면 아무 데도 보내지 않는다.
@@ -98,7 +106,7 @@ function aiAskMany_(entries, prompt, maxTokens, opt) {
     var r = aiParseResponse_(e, resps[i]);
     aiUsageAdd_(e.id, 1);
     h[e.id] = { ok: r.ok, at: Utilities.formatDate(new Date(), 'Asia/Seoul', 'MM-dd HH:mm'), error: r.ok ? '' : r.error };
-    return { ai: e.id, name: e.name, ok: r.ok, text: r.text || '', error: r.error || '', ms: Date.now() - t0 };
+    return { ai: e.id, name: e.name, ok: r.ok, text: r.text || '', error: r.error || '', ms: Date.now() - t0, code: r.code || 0, usage: r.usage || null, cut: !!r.cut };
   });
   PropertiesService.getScriptProperties().setProperty('AI_HEALTH', JSON.stringify(h));
   return out;

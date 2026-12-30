@@ -361,7 +361,7 @@
         h += '<div id="chLgFxBox" style="margin-top:6px;"></div>';
         var order = ['물어볼것', '증빙받을것', '추정', '확정', '보류', '무시'];
         // [2026.11.12 넥스 질문 정리 ③ — 세무사님 10-22 "항목별로 그루핑해서 질문하는 것이 기본"] 물어볼 것·증빙 받을 것은 세무사님 차례만 묶음(계산기 카드 순서)으로, 넥스 차례(GAS 물음을 넥스가 먼저 봄)는 수만 한 줄
-        var GROUP_ORDER = ['서류', '서류 대조', '사건 파악', '양도인', '양도계약', '자산', '취득', '안분', '특례·비용', '증여', '상속', '자문 쟁점', '그 밖'];
+        var GROUP_ORDER = ['서류', '서류 대조', '흐린 숫자', '사건 파악', '양도인', '양도계약', '자산', '취득', '안분', '특례·비용', '증여', '상속', '자문 쟁점', '그 밖'];
         var nexRows = rows.filter(function(x){ return (x.state === '물어볼것' || x.state === '증빙받을것') && x.turn === '넥스'; });
         // [2026-11-27 목적점검 3차 F7] 넥스 차례 물음도 표로 보이고 여기서 바로 답할 수 있게(예전엔 수만 한 줄 — 넥스를 안 쓰시면 답할 곳이 없었다. 공통원칙 1절 「AI 없이 내가 직접 작업하는 것에 불편함이 없도록」).
         //  세무사님 차례 묶음 아래에 따로 둔다 — 넥스가 먼저 풀 수도 있지만 기다리실 필요는 없다
@@ -379,6 +379,7 @@
             if ((st === '물어볼것' || st === '증빙받을것') && (x.group || '그 밖') !== lastGroup){ lastGroup = x.group || '그 밖'; h += '<tr><td colspan="6" style="padding:5px 8px 2px; border-top:1px solid var(--line); font-weight:700; background:var(--bg2, #f6f7fa);">📂 ' + esc(lastGroup) + ' <span style="font-weight:400; color:var(--sub);">' + list.filter(function(y){ return (y.group || '그 밖') === lastGroup; }).length + '</span></td></tr>'; }
             var basis = (st === '물어볼것' || st === '증빙받을것') ? (x.ask || '') : [x.file, x.quote ? '"' + x.quote + '"' : '', x.why].filter(Boolean).join(' · ');
             var act = '';
+            if (x.pic) act += '<button type="button" class="ghost-btn sm" data-lg-pic="' + esc(x.path) + '" title="서류 원본의 그 자리를 여기서 봅니다">🔍 그 자리</button> ';
             if (st === '물어볼것' || st === '증빙받을것' || st === '추정'){
               (x.cands || []).forEach(function(cd, i){ act += '<button type="button" class="ghost-btn sm" data-lg-pick="' + esc(x.path) + '" data-lg-v="' + esc(typeof cd.v === 'object' ? JSON.stringify(cd.v) : String(cd.v)) + '" title="' + esc(cd.src || '') + '">' + esc(cd.값 || String(cd.v)) + '</button> '; });
               act += '<input type="text" data-lg-in="' + esc(x.path) + '" placeholder="값" style="width:120px; font-size:11.5px;"> <button type="button" class="ghost-btn sm" data-lg-set="' + esc(x.path) + '">넣기</button> ';
@@ -648,6 +649,12 @@
           var box = document.getElementById('chLgFileFacts');
           box.innerHTML = '<b>' + esc(n) + '</b> <span style="color:var(--sub);">에서 모은 사실 ' + esc(list.length) + '건</span>' + tbl(['사실 종류', '값', '서류 종류', '서류 안 위치', '대상'], list.map(function(f){ return '<tr>' + cell(String(f.k).replace(/^기타:/, ''), 140, /^기타:/.test(f.k) ? ' color:var(--sub);' : '') + cell(f.v + (f.u ? ' (판독 불확실)' : '') + (f.cp ? ' (사본)' : ''), 260) + cell(f.t, 140) + cell(String(f.w || '').replace(/^docs\[\d+\]\.?/, '').replace(/\[(\d+)\]/g, function(_, n){ return ' ' + (Number(n) + 1) + '번째'; }).replace(/\./g, ' · ') || '파일 전체', 220, ' color:var(--sub);') + cell(String(f.s || '').replace(/^자산:/, '부동산 ').replace(/^사람:/, '사람 '), 200) + '</tr>'; }).join(''));
           box.scrollIntoView({ block: 'nearest' });
+        }); });
+        Array.prototype.forEach.call(body.querySelectorAll('button[data-lg-pic]'), function(b){ b.addEventListener('click', function(){ // [2026-12-30 다-3] 흐린 숫자 — 그 줄 바로 아래에 원본 그 자리
+          var p = b.getAttribute('data-lg-pic'), x = rows.filter(function(y){ return y.path === p; })[0], tr = b.closest('tr'), nx = tr && tr.nextElementSibling;
+          if (nx && nx.hasAttribute('data-lg-picrow')){ nx.remove(); return; }
+          if (!x || !x.pic || !tr || !window.nxBlurPic_) return;
+          var r2 = document.createElement('tr'), td = document.createElement('td'); r2.setAttribute('data-lg-picrow', '1'); td.colSpan = 6; r2.appendChild(td); tr.parentNode.insertBefore(r2, tr.nextSibling); window.nxBlurPic_(td, x.pic);
         }); });
         Array.prototype.forEach.call(body.querySelectorAll('button[data-lg-fx]'), function(b){ b.addEventListener('click', function(){
           var p = b.getAttribute('data-lg-fx'), x = rows.filter(function(y){ return y.path === p; })[0] || {}, box = document.getElementById('chLgFxBox');

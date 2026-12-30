@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-30 09:40 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-30 12:30 UTC) -->
   <base target="_top">
   <!-- [2026-12-24] 공용 PC — 세무사님 「언제어디서든 항상 같은 환경」·전자책상 검토서에서 찾은 흠(남의 PC에서 넥스를 쓰고 창만 닫으면
      고객 이름·사건 내용 사본이 그 브라우저에 남음) → 「권커푸배」.
@@ -12490,7 +12490,7 @@ function orToNex_(t){
         h += '<div id="chLgFxBox" style="margin-top:6px;"></div>';
         var order = ['물어볼것', '증빙받을것', '추정', '확정', '보류', '무시'];
         // [2026.11.12 넥스 질문 정리 ③ — 세무사님 10-22 "항목별로 그루핑해서 질문하는 것이 기본"] 물어볼 것·증빙 받을 것은 세무사님 차례만 묶음(계산기 카드 순서)으로, 넥스 차례(GAS 물음을 넥스가 먼저 봄)는 수만 한 줄
-        var GROUP_ORDER = ['서류', '서류 대조', '사건 파악', '양도인', '양도계약', '자산', '취득', '안분', '특례·비용', '증여', '상속', '자문 쟁점', '그 밖'];
+        var GROUP_ORDER = ['서류', '서류 대조', '흐린 숫자', '사건 파악', '양도인', '양도계약', '자산', '취득', '안분', '특례·비용', '증여', '상속', '자문 쟁점', '그 밖'];
         var nexRows = rows.filter(function(x){ return (x.state === '물어볼것' || x.state === '증빙받을것') && x.turn === '넥스'; });
         // [2026-11-27 목적점검 3차 F7] 넥스 차례 물음도 표로 보이고 여기서 바로 답할 수 있게(예전엔 수만 한 줄 — 넥스를 안 쓰시면 답할 곳이 없었다. 공통원칙 1절 「AI 없이 내가 직접 작업하는 것에 불편함이 없도록」).
         //  세무사님 차례 묶음 아래에 따로 둔다 — 넥스가 먼저 풀 수도 있지만 기다리실 필요는 없다
@@ -12508,6 +12508,7 @@ function orToNex_(t){
             if ((st === '물어볼것' || st === '증빙받을것') && (x.group || '그 밖') !== lastGroup){ lastGroup = x.group || '그 밖'; h += '<tr><td colspan="6" style="padding:5px 8px 2px; border-top:1px solid var(--line); font-weight:700; background:var(--bg2, #f6f7fa);">📂 ' + esc(lastGroup) + ' <span style="font-weight:400; color:var(--sub);">' + list.filter(function(y){ return (y.group || '그 밖') === lastGroup; }).length + '</span></td></tr>'; }
             var basis = (st === '물어볼것' || st === '증빙받을것') ? (x.ask || '') : [x.file, x.quote ? '"' + x.quote + '"' : '', x.why].filter(Boolean).join(' · ');
             var act = '';
+            if (x.pic) act += '<button type="button" class="ghost-btn sm" data-lg-pic="' + esc(x.path) + '" title="서류 원본의 그 자리를 여기서 봅니다">🔍 그 자리</button> ';
             if (st === '물어볼것' || st === '증빙받을것' || st === '추정'){
               (x.cands || []).forEach(function(cd, i){ act += '<button type="button" class="ghost-btn sm" data-lg-pick="' + esc(x.path) + '" data-lg-v="' + esc(typeof cd.v === 'object' ? JSON.stringify(cd.v) : String(cd.v)) + '" title="' + esc(cd.src || '') + '">' + esc(cd.값 || String(cd.v)) + '</button> '; });
               act += '<input type="text" data-lg-in="' + esc(x.path) + '" placeholder="값" style="width:120px; font-size:11.5px;"> <button type="button" class="ghost-btn sm" data-lg-set="' + esc(x.path) + '">넣기</button> ';
@@ -12777,6 +12778,12 @@ function orToNex_(t){
           var box = document.getElementById('chLgFileFacts');
           box.innerHTML = '<b>' + esc(n) + '</b> <span style="color:var(--sub);">에서 모은 사실 ' + esc(list.length) + '건</span>' + tbl(['사실 종류', '값', '서류 종류', '서류 안 위치', '대상'], list.map(function(f){ return '<tr>' + cell(String(f.k).replace(/^기타:/, ''), 140, /^기타:/.test(f.k) ? ' color:var(--sub);' : '') + cell(f.v + (f.u ? ' (판독 불확실)' : '') + (f.cp ? ' (사본)' : ''), 260) + cell(f.t, 140) + cell(String(f.w || '').replace(/^docs\[\d+\]\.?/, '').replace(/\[(\d+)\]/g, function(_, n){ return ' ' + (Number(n) + 1) + '번째'; }).replace(/\./g, ' · ') || '파일 전체', 220, ' color:var(--sub);') + cell(String(f.s || '').replace(/^자산:/, '부동산 ').replace(/^사람:/, '사람 '), 200) + '</tr>'; }).join(''));
           box.scrollIntoView({ block: 'nearest' });
+        }); });
+        Array.prototype.forEach.call(body.querySelectorAll('button[data-lg-pic]'), function(b){ b.addEventListener('click', function(){ // [2026-12-30 다-3] 흐린 숫자 — 그 줄 바로 아래에 원본 그 자리
+          var p = b.getAttribute('data-lg-pic'), x = rows.filter(function(y){ return y.path === p; })[0], tr = b.closest('tr'), nx = tr && tr.nextElementSibling;
+          if (nx && nx.hasAttribute('data-lg-picrow')){ nx.remove(); return; }
+          if (!x || !x.pic || !tr || !window.nxBlurPic_) return;
+          var r2 = document.createElement('tr'), td = document.createElement('td'); r2.setAttribute('data-lg-picrow', '1'); td.colSpan = 6; r2.appendChild(td); tr.parentNode.insertBefore(r2, tr.nextSibling); window.nxBlurPic_(td, x.pic);
         }); });
         Array.prototype.forEach.call(body.querySelectorAll('button[data-lg-fx]'), function(b){ b.addEventListener('click', function(){
           var p = b.getAttribute('data-lg-fx'), x = rows.filter(function(y){ return y.path === p; })[0] || {}, box = document.getElementById('chLgFxBox');
@@ -63603,6 +63610,109 @@ async function rwOpenParaLock_(){
     // ---- 「쇼츠」 탭 ----
     var rhShortsLoaded_ = false, rhShortsData_ = null, rhShortsUploadTarget_ = null;
     function rhShortsDriveFile_(id){ return 'https://drive.google.com/file/d/' + id + '/view'; }
+    // [2026-12-30 계획서 라-1] 그 편의 「목소리」 — ① 대본 보고 확인 ② 들어 보고 고르기 ③ 만들기 → 폴더에 목소리.wav·자막.srt
+    var rhVoOpen_ = '', rhVoData_ = null, rhVoTried_ = {}, rhVoUrl_ = '';
+    function rhVoBox_(){ return document.getElementById('rhVoBox'); }
+    function rhVoOpenRow_(folderId){
+      var old = document.getElementById('rhVoRow'); if (old) old.remove();
+      if (rhVoUrl_){ URL.revokeObjectURL(rhVoUrl_); rhVoUrl_ = ''; }
+      rhVoOpen_ = folderId; rhVoData_ = null;
+      if (!folderId) return;
+      var btn = document.querySelector('#rhShortsWrap .rhVoBtn[data-folder="' + folderId + '"]'); if (!btn){ rhVoOpen_ = ''; return; }
+      btn.closest('tr').insertAdjacentHTML('afterend', '<tr id="rhVoRow"><td colspan="4" style="white-space:normal;"><div id="rhVoBox" style="padding:8px 4px 12px; max-width:min(760px, calc(100vw - 90px)); font-size:13px; line-height:1.7;"><div class="spinner">대본을 읽는 중…</div></div></td></tr>');
+      rhVoLoad_();
+    }
+    function rhVoLoad_(){
+      var id = rhVoOpen_;
+      return callGas('shorts_voice_get', { folderId: id }).then(function(res){
+        if (rhVoOpen_ !== id || !rhVoBox_()) return;
+        if (!res || res.error || res.off){ rhVoBox_().textContent = '열지 못했습니다: ' + (res && res.off ? '목소리 만들기가 꺼져 있습니다' : (res && res.error) || '응답 없음'); return; }
+        rhVoData_ = res; rhVoDraw_();
+      }).catch(function(err){ if (rhVoOpen_ === id && rhVoBox_()) rhVoBox_().textContent = '열지 못했습니다: ' + nxErrText_(err); });
+    }
+    function rhVoOptions_(sel, self){
+      var h = self ? '<option value="self"' + (sel === 'self' ? ' selected' : '') + '>세무사님이 직접 녹음</option>' : '', g = '';
+      rhVoData_.voices.forEach(function(v){ if (v.g !== g){ h += (g ? '</optgroup>' : '') + '<optgroup label="' + esc(v.g) + '">'; g = v.g; } h += '<option value="' + esc(v.id) + '"' + (v.id === sel ? ' selected' : '') + '>' + esc(v.name) + '</option>'; });
+      return h + '</optgroup>';
+    }
+    function rhVoDraw_(){
+      var d = rhVoData_, who = { 질문: '순돌이', 답: '세무사', 정리: '순돌이 정리' }, sub = 'color:var(--sub); font-size:12.5px;';
+      var h = '<div><b>① 소리로 읽을 글</b> ' + (d.확인 ? '<span style="' + sub + '">✓ ' + esc(d.확인) + ' 확인하심</span>' : d.다시확인 ? '<span style="color:var(--danger,#b3261e);">확인하신 뒤 대본이 바뀌었습니다 — 다시 확인해 주세요</span>' : '') + '</div>';
+      h += d.parts.map(function(p){ return '<div style="margin:4px 0;"><span style="' + sub + '">' + who[p.who] + '</span><div style="white-space:pre-line;">' + esc(p.text) + '</div></div>'; }).join('');
+      if (d.notes.length) h += '<div style="margin:6px 0; ' + sub + '">읽지 않음 · ' + esc(d.notes.join(' ')) + '</div>';
+      if (d.bad){ rhVoBox_().innerHTML = h + '<div style="color:var(--danger,#b3261e);">' + esc(d.bad) + '</div><button type="button" class="ghost-btn rhVoReload"><span class="btn-tx">고친 대본 다시 읽기</span></button>'; return; }
+      if (!d.확인) h += '<button type="button" class="save-btn rhVoOk"><span class="btn-tx">이 대본으로 확인</span></button> <button type="button" class="ghost-btn rhVoReload"><span class="btn-tx">고친 대본 다시 읽기</span></button>';
+      else {
+        var pk = d.pick || {}, rate = pk.rate || 1, row = 'display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:6px 0;';
+        h += '<div style="margin-top:12px;"><b>② 목소리 고르기</b></div>' +
+          '<div style="' + row + '"><label for="rhVoDog" style="width:52px;">순돌이</label><select id="rhVoDog" title="순돌이 목소리">' + rhVoOptions_(pk.dog || d.voices[0].id, false) + '</select><button type="button" class="ghost-btn rhVoTry" data-who="질문"><span class="btn-tx">순돌이 들어 보기</span></button></div>' +
+          '<div style="' + row + '"><label for="rhVoAns" style="width:52px;">세무사</label><select id="rhVoAns" title="세무사 답 목소리">' + rhVoOptions_(pk.ans || 'ko-KR-Chirp3-HD-Charon', true) + '</select><button type="button" class="ghost-btn rhVoTry" data-who="답"><span class="btn-tx">세무사 들어 보기</span></button></div>' +
+          '<div style="' + row + '"><label for="rhVoRate" style="width:52px;">빠르기</label><select id="rhVoRate" title="읽는 빠르기">' + [0.9, 1, 1.1, 1.2].map(function(r){ return '<option value="' + r + '"' + (r === rate ? ' selected' : '') + '>' + (r === 1 ? '보통' : r + '배') + '</option>'; }).join('') + '</select>' +
+          '<button type="button" class="save-btn rhVoMake"><span class="btn-tx">이 목소리로 만들기</span></button></div>' +
+          '<div id="rhVoSay" style="' + sub + '" aria-live="polite">' + (d.key ? '' : '구글 열쇠가 없어 아직 만들 수 없습니다.') + '</div><audio id="rhVoSample" controls style="display:none; width:100%; max-width:420px;"></audio>';
+      }
+      if (d.made){
+        var m = d.made, self = m.pick.ans === 'self';
+        h += '<div style="margin-top:12px;"><b>③ 만든 소리</b> <span style="' + sub + '">' + esc(m.at) + ' · ' + m.sec + '초' + (self ? '(순돌이 말만)' : m.sec < 45 || m.sec > 55 ? ' — 쇼츠 기준 45~55초 밖(빠르기를 바꿔 다시 만들 수 있습니다)' : '') + '</span></div>' +
+          (d.대본바뀜 ? '<div style="color:var(--danger,#b3261e);">이 소리는 고치시기 전 대본으로 만든 것입니다</div>' : '') +
+          '<div style="display:flex; flex-wrap:wrap; gap:8px; margin:6px 0;">' + m.files.map(function(f){ return /\.wav$/.test(f.name) ? '<button type="button" class="ghost-btn rhVoPlay" data-id="' + esc(f.id) + '"><span class="btn-tx">' + (m.files.length > 2 || self ? esc(f.name.replace(/^목소리_|\.wav$/g, '').replace('_', ' ')) + ' ' : '') + '듣기</span></button>' : '<a class="ghost-btn" href="' + rhShortsDriveFile_(f.id) + '" target="_blank" rel="noopener">자막 파일</a>'; }).join('') + '</div>' +
+          '<audio id="rhVoFull" controls style="display:none; width:100%; max-width:420px;"></audio><div id="rhVoCue" style="min-height:1.7em; font-size:16px; font-weight:600;"></div>';
+      }
+      rhVoBox_().innerHTML = h;
+      var full = document.getElementById('rhVoFull');
+      if (full) full.addEventListener('timeupdate', function(){ var t = full.currentTime, c = (rhVoData_.made.cues || []).filter(function(x){ return t >= x.s && t < x.e; })[0]; document.getElementById('rhVoCue').textContent = c ? c.t : ''; });
+    }
+    function rhVoPlay_(el, b64, mime){
+      var bin = atob(b64), a = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
+      if (rhVoUrl_) URL.revokeObjectURL(rhVoUrl_);
+      document.querySelectorAll('#rhVoBox audio').forEach(function(x){ x.pause(); if (x !== el){ x.removeAttribute('src'); x.style.display = 'none'; } });
+      rhVoUrl_ = URL.createObjectURL(new Blob([a], { type: mime })); el.src = rhVoUrl_; el.style.display = 'block';
+      var p = el.play(); if (p && p.catch) p.catch(function(){ /* 휴대폰이 저절로 틀기를 막으면 보이는 재생 단추로 */ });
+    }
+    function rhVoSay_(t){ var s = document.getElementById('rhVoSay'); if (s) s.textContent = t; }
+    function rhVoClick_(ev){
+      var b = ev.target.closest('.rhVoBtn, .rhVoOk, .rhVoReload, .rhVoTry, .rhVoMake, .rhVoPlay'); if (!b) return false;
+      var id = rhVoOpen_, val = function(x){ return document.getElementById(x).value; };
+      if (b.classList.contains('rhVoBtn')){ rhVoOpenRow_(rhVoOpen_ === b.dataset.folder ? '' : b.dataset.folder); return true; }
+      if (b.disabled || !rhVoData_) return true;
+      var free = function(){ b.disabled = false; }, here = function(){ return rhVoOpen_ === id && rhVoBox_(); };
+      b.disabled = true;
+      if (b.classList.contains('rhVoReload')){ rhVoLoad_().then(free); return true; }
+      if (b.classList.contains('rhVoOk')){
+        callGas('shorts_script_confirm', { folderId: id, hash: rhVoData_.hash }).then(function(res){
+          if (!res || res.error) showToast('확인하지 못했습니다: ' + ((res && res.error) || '응답 없음'));
+          if (here() && res && res.ok) rhLoadShorts_(); // 단계 칸까지 새로(펴 둔 편은 그대로)
+          else if (here() && res && res.changed) return rhVoLoad_();
+        }).catch(function(err){ showToast('확인하지 못했습니다: ' + nxErrText_(err)); }).finally(free);
+        return true;
+      }
+      if (b.classList.contains('rhVoTry')){
+        var who = b.dataset.who, v = val(who === '답' ? 'rhVoAns' : 'rhVoDog'), rate = Number(val('rhVoRate'));
+        if (v === 'self'){ rhVoSay_('직접 녹음하실 자리라 들어 볼 소리가 없습니다.'); free(); return true; }
+        var k = [id, rhVoData_.hash, who, v, rate].join('|'), show = function(res){ if (!here()) return; rhVoSay_(''); rhVoPlay_(document.getElementById('rhVoSample'), res.audio, res.mime); };
+        if (rhVoTried_[k]){ show(rhVoTried_[k]); free(); return true; } // 들어 본 것은 다시 만들지 않음(무료 몫 아낌)
+        rhVoSay_('소리를 만드는 중…');
+        callGas('shorts_voice_try', { folderId: id, who: who, voice: v, rate: rate }).then(function(res){
+          if (!res || res.error){ if (here()) rhVoSay_((res && res.error) || '응답 없음'); return; }
+          rhVoTried_[k] = res; show(res);
+        }).catch(function(err){ if (here()) rhVoSay_(nxErrText_(err)); }).finally(free);
+        return true;
+      }
+      if (b.classList.contains('rhVoMake')){
+        rhVoSay_('문장마다 소리를 만들어 잇는 중… (20~40초)');
+        callGas('shorts_voice_make', { folderId: id, dog: val('rhVoDog'), ans: val('rhVoAns'), rate: Number(val('rhVoRate')) }).then(function(res){
+          if (!res || res.error){ if (here()) rhVoSay_('만들지 못했습니다: ' + ((res && res.error) || '응답 없음')); return; }
+          showToast('목소리를 만들어 그 편 폴더에 두었습니다(' + res.sec + '초).');
+          rhLoadShorts_();
+        }).catch(function(err){ if (here()) rhVoSay_('만들지 못했습니다: ' + nxErrText_(err)); }).finally(free);
+        return true;
+      }
+      callGas('readFileBinary', { fileId: b.dataset.id }).then(function(res){
+        if (!res || res.error || !res.base64){ showToast('소리를 열지 못했습니다: ' + ((res && res.error) || '응답 없음')); return; }
+        if (here()) rhVoPlay_(document.getElementById('rhVoFull'), res.base64, 'audio/wav');
+      }).catch(function(err){ showToast('소리를 열지 못했습니다: ' + nxErrText_(err)); }).finally(free);
+      return true;
+    }
     function rhLoadShorts_(){
       var wrap = document.getElementById('rhShortsWrap');
       wrap.innerHTML = '<div class="spinner">불러오는 중…</div>';
@@ -63622,18 +63732,20 @@ async function rwOpenParaLock_(){
           html += '<table class="list-table"><tr><th>편</th><th>진행</th><th>단계</th><th></th></tr>';
           res.episodes.forEach(function(e){
             html += '<tr><td>' + esc(e.name) + '</td>' +
-              '<td>' + chip(!!e.대본, '대본') + chip(e.녹음.length > 0, '녹음') + chip(e.영상.length > 0, '영상') + chip(!!e.게시, '게시') + '</td>' +
+              '<td>' + chip(!!e.대본, '대본') + chip((e.목소리 || []).length > 0, '목소리') + chip(e.녹음.length > 0, '녹음') + chip(e.영상.length > 0, '영상') + chip(!!e.게시, '게시') + '</td>' +
               '<td style="white-space:nowrap; font-size:12.5px;">' + esc(e.단계) + (e.게시 ? ' · <a href="' + esc(e.게시) + '" target="_blank" rel="noopener">보기</a>' : '') + '</td>' +
               '<td style="white-space:nowrap;">' +
               (e.대본 ? '<a class="ghost-btn" href="' + rhShortsDriveFile_(e.대본.id) + '" target="_blank" rel="noopener">📝 대본</a> ' : '') +
+              (e.대본 && res.voice ? '<button type="button" class="ghost-btn rhVoBtn" data-folder="' + e.folderId + '" title="대본을 확인하고 목소리를 들어 보고 골라 소리와 자막 파일을 만듭니다"><span class="btn-tx">목소리</span></button> ' : '') +
               '<button type="button" class="ghost-btn rhShortsUp" data-folder="' + e.folderId + '" data-kind="녹음·영상"><span class="btn-tx">녹음·영상</span></button> ' +
               '<button type="button" class="ghost-btn rhShortsPost" data-folder="' + e.folderId + '"><span class="btn-tx">게시 링크</span></button> ' +
               '<a class="ghost-btn" href="' + e.url + '" target="_blank" rel="noopener">📂</a></td></tr>';
           });
           html += '</table>';
         }
-        html += '<div style="margin-top:14px; font-size:12.5px; color:var(--sub); line-height:1.7;">만드는 순서: ① 대본 확인·수정(📝) ② 세무사님 답변 녹음 → ⬆ 녹음·영상 ③ Vrew·CapCut으로 기준 그림 + 클립보드 글자 교체 + 자동 자막(9:16) → 완성 영상 ⬆ ④ 유튜브 쇼츠에 올린 뒤 🔗 게시 링크. 20MB가 넘는 영상은 📂 폴더에 직접 넣어 주세요.</div>';
+        html += '<div style="margin-top:14px; font-size:12.5px; color:var(--sub); line-height:1.7;">만드는 순서: ① 대본 확인·수정(📝) ' + (res.voice ? '② 「목소리」에서 대본 확인 → 들어 보고 고르기 → 만들기(소리·자막 파일). 직접 녹음하시면 ⬆ 녹음·영상 ③ Vrew·CapCut으로 기준 그림 + 클립보드 글자 교체 + 소리·자막 넣기(9:16)' : '② 세무사님 답변 녹음 → ⬆ 녹음·영상 ③ Vrew·CapCut으로 기준 그림 + 클립보드 글자 교체 + 자동 자막(9:16)') + ' → 완성 영상 ⬆ ④ 유튜브 쇼츠에 올린 뒤 🔗 게시 링크. 20MB가 넘는 영상은 📂 폴더에 직접 넣어 주세요.</div>';
         wrap.innerHTML = html;
+        if (rhVoOpen_) rhVoOpenRow_(rhVoOpen_); // 목록을 새로 그려도 펴 둔 편은 그대로
       }).catch(function(err){ wrap.innerHTML = '<div class="empty-row">불러오기 실패: ' + esc(err && err.message || err) + '</div>'; });
     }
     document.getElementById('rhShortsRefreshBtn').addEventListener('click', rhLoadShorts_);
@@ -63675,6 +63787,7 @@ async function rwOpenParaLock_(){
       }).catch(function(err){ showToast('오류: ' + nxErrText_(err)); }).finally(function(){ btn.disabled = false; });
     });
     document.getElementById('rhShortsWrap').addEventListener('click', function(ev){
+      if (rhVoClick_(ev)) return;
       var up = ev.target.closest('.rhShortsUp');
       if (up){ rhShortsUploadTarget_ = up.dataset.folder; document.getElementById('rhShortsFileInput').click(); return; }
       var post = ev.target.closest('.rhShortsPost');
@@ -78108,7 +78221,7 @@ function bizAdjCalc(i) {
         <li><b>보고서를 찾으려면</b>: 모아보기 탭에서 검색칸에 고객명·사건명·파일명을 넣습니다. 🔄 새로고침은 저장해 둔 목록을 다시 불러옵니다.</li>
         <li><b>템플릿을 다듬으려면</b>: 템플릿다듬기 탭에서 🛠 다시 점검를 누릅니다 — 실제 사건에서 쓴 보고서 사본을 원본 템플릿과 견주어 공통으로 더한 항목·안 채워지는 항목을 보여 줍니다.</li>
         <li><b>블로그 글감을 만들려면</b>: 모아보기에서 보고서를 확인한 뒤 글감만들기 탭에서 고르고, 올릴 곳(네이버 블로그·구글 블로그·구글 비즈니스 등)을 골라 ✏ 글감 만들기 → 📤 올리기(처음 한 번은 연동하기).</li>
-        <li><b>쇼츠를 만들려면</b>: 쇼츠 탭에서 대본 확인·수정 → 세무사님 답변 녹음 순서대로 진행합니다.</li>
+        <li><b>쇼츠를 만들려면</b>: 쇼츠 탭에서 📝 대본을 고친 뒤 그 편의 「목소리」를 누릅니다 → 「이 대본으로 확인」 → 목소리를 들어 보고 골라 「이 목소리로 만들기」. 소리(목소리.wav)와 자막(자막.srt)이 그 편 폴더에 생깁니다. 답을 직접 녹음하시려면 「세무사님이 직접 녹음」을 고르면 순돌이 말만 만듭니다.</li>
         <li><b>파일 이름·템플릿 이름 일괄 정리·전체 다시 훑기</b>는 가끔 쓰는 도구라 설정 › 정비도구에 있습니다.</li>
         <li>사건 의뢰서(「의뢰서_○○」)는 보고서가 아니라 모아보기에 나오지 않습니다.</li>
       </ul>
@@ -85276,6 +85389,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       if (aj.q){ var dq = document.createElement('details'), sq = document.createElement('summary'), pq = document.createElement('pre'); sq.textContent = '물은 것(쟁점 묶음) 보기'; pq.textContent = aj.q; pq.style.cssText = 'white-space:pre-wrap;font-size:12px;max-height:240px;overflow:auto;'; dq.appendChild(sq); dq.appendChild(pq); pane.appendChild(dq); }
       p(aj.by === 'gas' || aj.value ? '맞으면 그대로 두세요. 다르면 아래에서 다른 값을 고르거나 직접 넣으세요(세무사님 값이 우선).' : '');
     }
+    if (it.pic && window.nxBlurPic_) window.nxBlurPic_(pane, it.pic); // [2026-12-30 다-3] 흐린 숫자 — 원본 그 자리
     var fmt = function(v, input){ return input === 'money' && /^\d+$/.test(String(v)) ? Number(v).toLocaleString('ko-KR') + '원' : String(v); };
     var inputEl = function(type, options){
       var r = rowEl(), e;
@@ -89755,6 +89869,56 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     return pr;
   }
   function callGas(action, payload){ return nxPressNote_(action, payload, callGasNoted_(action, payload)); }
+  // [2026-12-30 AI 활용 계획서 다-3] 흐린 숫자 물음 — 원본의 그 자리 그림을 물음 바로 아래에(새 화면 없음). 처리개요 「확인」과 장부 표가 함께 쓴다
+  //  pic: {id 파일, name, page 쪽, b [왼,위,오,아래](쪽 크기를 1로), rot 글 방향(도), wh [가로,세로], line 읽은 줄}. b가 없으면(예전에 읽은 서류) 그 쪽 전체를 보인다
+  var nxBlurMemo_ = {};
+  function nxBlurCrop_(pic, W, H){ // 잘라 볼 자리(픽셀) — 글 방향으로는 넉넉히(앞뒤 낱말), 줄 방향으로는 위아래 두 줄쯤
+    var b = pic.b; if (!b) return { x: 0, y: 0, w: W, h: H, box: null };
+    var side = pic.rot === 90 || pic.rot === 270, bw = (b[2] - b[0]) * W, bh = (b[3] - b[1]) * H, th = side ? bw : bh;
+    var gx = side ? th * 2.5 : W * 0.25, gy = side ? H * 0.25 : th * 2.5;
+    var x0 = Math.max(0, b[0] * W - gx), y0 = Math.max(0, b[1] * H - gy), x1 = Math.min(W, b[2] * W + gx), y1 = Math.min(H, b[3] * H + gy);
+    return { x: x0, y: y0, w: Math.max(1, x1 - x0), h: Math.max(1, y1 - y0), box: { x: b[0] * W - x0, y: b[1] * H - y0, w: bw, h: bh } };
+  }
+  function nxBlurPage_(pic){ // 그 쪽을 그림으로 — {src, w, h}. 같은 쪽은 다시 받지 않는다
+    var key = pic.id + '|' + pic.page; if (nxBlurMemo_[key]) return nxBlurMemo_[key];
+    var pr = callGas('readFileBinary', { fileId: pic.id }).then(async function(r){
+      if (!r || r.error || !r.base64) throw new Error((r && r.error) || '파일을 받지 못함');
+      var bin = atob(r.base64), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+      if (/pdf/.test(String(r.mimeType || '')) || /\.pdf$/i.test(pic.name || '')){
+        if (typeof pdfjsLib === 'undefined') throw new Error('PDF 그리기 도구를 불러오지 못함');
+        var doc = await pdfjsLib.getDocument({ data: u, isEvalSupported: false }).promise, pg = await doc.getPage(pic.page), v0 = pg.getViewport({ scale: 1 }), vp = pg.getViewport({ scale: Math.min(4, 2200 / Math.max(v0.width, v0.height)) });
+        var cv = document.createElement('canvas'); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+        await pg.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise; try { doc.destroy(); } catch (e) {}
+        return { src: cv, w: cv.width, h: cv.height };
+      }
+      var bl = new Blob([u], { type: r.mimeType || 'image/jpeg' }), a = await createImageBitmap(bl), raw = a;
+      try { raw = await createImageBitmap(bl, { imageOrientation: 'none' }); } catch (e) {}
+      // 휴대폰 사진은 돌린 방향이 따로 적혀 있다 — 읽을 때의 가로·세로와 맞는 쪽을 쓴다
+      var use = a, wh = pic.wh; if ((a.width > a.height) !== (raw.width > raw.height)){ if (wh && (wh[0] > wh[1]) === (raw.width > raw.height)) use = raw; } else if (pic.rot === 180) use = raw;
+      return { src: use, w: use.width, h: use.height };
+    });
+    nxBlurMemo_[key] = pr; pr.catch(function(){ delete nxBlurMemo_[key]; });
+    var ks = Object.keys(nxBlurMemo_); if (ks.length > 4) delete nxBlurMemo_[ks[0]];
+    return pr;
+  }
+  function nxBlurPic_(host, pic){
+    if (!host || !pic || !pic.id) return;
+    var box = document.createElement('div'); box.style.cssText = 'margin:4px 0 6px; white-space:normal;';
+    var cap = document.createElement('div'); cap.style.cssText = 'font-size:12px; margin-bottom:3px;'; cap.textContent = '원본 그림을 불러오는 중…'; box.appendChild(cap); host.appendChild(box);
+    var link = document.createElement('a'); link.href = 'https://drive.google.com/file/d/' + encodeURIComponent(pic.id) + '/view'; link.target = '_blank'; link.rel = 'noopener'; link.textContent = '원본 열기';
+    return nxBlurPage_(pic).then(function(pg){
+      var c = nxBlurCrop_(pic, pg.w, pg.h), side = pic.rot === 90 || pic.rot === 270, cv = document.createElement('canvas'), k = Math.min(3, Math.max(0.2, 1000 / (side ? c.h : c.w)));
+      cv.width = Math.round((side ? c.h : c.w) * k); cv.height = Math.round((side ? c.w : c.h) * k);
+      var g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
+      g.translate(cv.width / 2, cv.height / 2); g.rotate(-(pic.rot || 0) * Math.PI / 180); g.scale(k, k); g.translate(-c.w / 2, -c.h / 2);
+      g.drawImage(pg.src, c.x, c.y, c.w, c.h, 0, 0, c.w, c.h);
+      if (c.box){ var m = Math.max(3, Math.min(c.box.w, c.box.h) * 0.12); g.strokeStyle = '#d32f2f'; g.lineWidth = Math.max(1, 3 / k); g.strokeRect(c.box.x - m, c.box.y - m, c.box.w + 2 * m, c.box.h + 2 * m); }
+      cv.style.cssText = 'display:block; max-width:100%; border:1px solid #c9ced8; border-radius:4px;'; cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', pic.name + ' ' + pic.page + '쪽 원본 그림');
+      var wrap = document.createElement('div'); wrap.style.cssText = 'max-width:640px; max-height:360px; overflow:auto;'; wrap.appendChild(cv); box.appendChild(wrap);
+      cap.textContent = pic.name + ' ' + pic.page + '쪽' + (c.box ? ' 그 자리(붉은 네모)' : ' 전체 — 예전에 읽은 서류라 자리 표시가 없습니다') + (pic.line ? ' · 읽은 줄 「' + pic.line + '」 ' : ' '); cap.appendChild(link);
+    }).catch(function(e){ cap.textContent = '원본 그림을 보이지 못했습니다(' + (e && e.message || e) + ') '; cap.appendChild(link); });
+  }
+  window.nxBlurPic_ = nxBlurPic_;
   function callGasNoted_(action, payload){
     // [2026-12-02 여는 속도 — 모든 화면] 저장이 나가면(시작·끝) 세어 둔다 — 그 뒤 처음 읽는 조회는 지난 값 없이 서버 답을 기다린다(nxSwrCanStale_)
     if (nxIsWrite_(action, payload)){ nxWriteSeq_++; var nxBump_ = function(){ nxWriteSeq_++; }; return callGasInner_(action, payload).then(function(r){ nxBump_(); return r; }, function(e){ nxBump_(); throw e; }); }

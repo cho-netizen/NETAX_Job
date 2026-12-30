@@ -53,6 +53,11 @@ function makeEnv(opt) {
   E.ctx.uwCount_('molit'); E.ctx.uwCount_('molit');
   ok(E.props['UW_CT_20261201_molit'] === '2', '실거래가 셈');
 }
+// 1-2) [2026-12-30 라-2] 예비 AI(Cloudflare) 줄 — 열쇠 둘이 있을 때만, 어제 것은 0으로
+{
+  const day = { FREE_CF_USE: JSON.stringify({ d: '2026-12-01', n: 1234, c: 5 }) }, key = { CF_AI_TOKEN: 'x', CF_ACCOUNT_ID: 'y' }, cf = (props, now) => makeEnv({ props, now: new Date(now || '2026-12-01T10:00:00+09:00') }).ctx.uwMeasure_().items.find(x => x.id === 'cf_neuron');
+  ok(!cf(day), '열쇠가 없으면 예비 AI 줄이 없음'); ok((cf(Object.assign({}, day, key)) || {}).used === 1234, '예비 AI 오늘 쓴 뉴런'); ok((cf(Object.assign({}, day, key), '2026-12-02T10:00:00+09:00') || {}).used === 0, '아침 9시가 지나면 0부터');
+}
 // 2) 수준 — 69% 정상 · 71% 주의 · 91% 경고 · 100% 경고 (예약 실행 6시간 = 360분)
 for (const [mins, want] of [[248, '정상'], [256, '주의'], [328, '경고'], [360, '경고']]) {
   const E = makeEnv({ props: { 'UW_RT_20261201_1분 틱': JSON.stringify([1440, mins * 60000, 60000]) } });

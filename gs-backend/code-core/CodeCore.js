@@ -1976,6 +1976,10 @@ function dispatchClientAction0_(body) {
   if (body.action === 'registry_parse') return jsonResponse(registryParseFile_(body));
   if (body.action === 'shorts_list') return jsonResponse(shorts_list_()); // 「쇼츠」 탭(토큰 0)
   if (body.action === 'shorts_create_episode') return jsonResponse(shorts_createEpisode_(body));
+  if (body.action === 'shorts_voice_get') return jsonResponse(shorts_voiceGet_(body)); // [2026-12-30 라-1] 목소리·자막
+  if (body.action === 'shorts_script_confirm') return jsonResponse(shorts_confirm_(body));
+  if (body.action === 'shorts_voice_try') return jsonResponse(shorts_try_(body));
+  if (body.action === 'shorts_voice_make') return jsonResponse(shorts_make_(body));
   if (body.action === 'shorts_set_posted') return jsonResponse(shorts_setPosted_(body)); // 등기부 PDF 정리(토큰 0)
   if (body.action === 'doc_parse') return jsonResponse(docParseFile_(body)); // 서류 PDF 정리 — 등기부·가족관계·사업자등록·접수증·납부서(토큰 0)
   if (body.action === 'doc_parse_text') return jsonResponse(docParseCapturedText_(body));
@@ -18508,7 +18512,7 @@ function t6MergeLedger_(caseId, Lin) {
   const ops = [];
   Object.keys(Lin.rows).forEach(function (p) {
     const r = Lin.rows[p] || {}, k = r.src && r.src.kind;
-    if (/^q:/.test(p)) return;
+    if (/^(q:|chk:흐림\.)/.test(p)) return; // 흐린 숫자 물음은 GAS가 세우고 거둔다(ledgerBlurAsk_)
     if ((r.state === '확정' || r.state === '추정') && /^(서류|규칙|계산|추정)$/.test(k) && r.v !== '' && r.v !== undefined && r.v !== null) ops.push({ path: p, value: r.v, kind: k, by: 'GAS', file: r.src.file, page: r.src.page, quote: r.src.quote, why: r.src.why, sure: r.sure, label: r.label, estimate: r.state === '추정' });
     else if (/^(물어볼것|증빙받을것)$/.test(r.state) && !r.qs && (!r.src || /^(질문|서류|규칙)$/.test(r.src.kind))) ops.push({ ask: true, path: p, label: r.label, question: r.ask, cands: r.cands || [], by: 'GAS', needDoc: r.state === '증빙받을것' });
   });
@@ -18595,6 +18599,7 @@ function t6ApplyRead_(c, body) {
   // [2026.10.28 🌐 바깥 조회] 직결 서비스는 바깥 호출(UrlFetchApp)을 못 한다 — 결과를 저장한 뒤 GAS가 여기서 토지대장·토지이용계획·공시가격·건축물대장 묶음을 돌린다
   let outside = null;
   try { outside = cpOutsideAfterDirect_(c); } catch (e) { outside = { error: String(e && e.message || e) }; }
+  try { saved.blur = ledgerBlurAsk_(akReadCase_(c.id) || c, null); } catch (e) { saved.blur = { error: String(e && e.message || e).slice(0, 100) }; } // [2026-12-30 다-3] 직결로 읽은 사건의 흐린 숫자
   return { ok: true, step: 'applyRead', saved: saved, outside: outside, sec: Math.round((Date.now() - t0) / 100) / 10 };
 }
 // =========================================================
@@ -19281,10 +19286,12 @@ function tcLayoutFromWords_(words, opt) {
         //  (Vision은 한국어를 "감정 평가액"처럼 잘게 나눠 줘서 그냥 띄우면 기존 정리 규칙의 "감정평가액"이 안 맞음)
         s += gap > cw * (opt.colGap || 2.2) ? ' | ' : (pw.sp === false ? '' : ' ');
       }
-      s += w.t;
-      if ((w.c === undefined ? 1 : w.c) < (opt.lowConf || 0.75)) low.push({ t: w.t, line: li + 1, c: Math.round(w.c * 100) / 100 });
+      const at = s.length, n0 = low.length; s += w.t;
+      // [2026-12-30 다-3] 낱말 확신도까지 낮은(가장 흐린) 숫자에 digit 표시가 없어 저장할 때(tcVisionDocText_) 빠졌다. 줄 안 자리(at)·원본 그림 자리(b)도 함께 — 「확인할 것」의 그 자리 그림
+      if ((w.c === undefined ? 1 : w.c) < (opt.lowConf || 0.75)) low.push({ t: w.t, line: li + 1, c: Math.round(w.c * 100) / 100, digit: /\d/.test(w.t) || undefined });
       // 숫자는 글자 하나라도 확신이 낮으면(cmin) 따로 — 흐린 팩스의 6↔8·0↔8은 단어 확신도로는 안 잡혔다(서버 실험① vision)
       else if (/\d/.test(w.t) && w.cmin !== undefined && w.cmin < (opt.lowDigit || 0.9)) low.push({ t: w.t, line: li + 1, c: Math.round(w.cmin * 100) / 100, digit: true });
+      if (low.length > n0) { low[n0].at = at; if (w.o) low[n0].b = w.o; }
     });
     out.push(s);
   });
@@ -19739,7 +19746,7 @@ function tcVisionDocText_(f, deadline) {
   if (st && st.done) return st;
   if (!TC_BATCH_READ_ || TC_NO_NEW_OCR_ || !tcVisionKey_()) return st;
   const mt = String(f.mimeType || '');
-  const one = function (blob) { const r = tcVisionOcr_(blob); const ws = (r && r[0] && r[0].words) || []; const lay = tcLayoutFromWords_(ws); return { text: lay.text, low: lay.low.filter(function (x) { return x.digit; }).slice(0, 80) }; };
+  const one = function (blob) { const r = tcVisionOcr_(blob); const ws = (r && r[0] && r[0].words) || []; const lay = tcLayoutFromWords_(ws), low = lay.low.filter(function (x) { return x.digit; }); return { text: lay.text, low: low.slice(0, 400), cut: low.length > 400 || undefined, rot: (r && r[0] && r[0].rot) || 0, wh: r && r[0] && r[0].w ? [r[0].w, r[0].h] : undefined }; };
   if (/^image\//.test(mt)) {
     if (Date.now() > deadline) return st;
     const b = DriveApp.getFileById(f.id).getBlob();
@@ -20947,6 +20954,41 @@ var CPF_NOUN_SET_ = (function () { const o = {}; CPF_NOUN_WORDS_.split(',').forE
 //  숫자가 하나도 없는 단위 낱말("백만원"·"(단위: 천만원)")은 금액이 아님. 한글 수만으로 된 것은 "원·정"이 붙거나 "억"이 있을 때만(이름 "이만희" 거르기).
 //  "1억9천"(만 없이 억 뒤 천·백)은 관용대로 1억 9천만으로 읽고 note에 밝힌다. 돌려주는 것: [{ at, raw, value, han, note }]
 var CPF_HAN_DIGIT_ = { 일: 1, 이: 2, 삼: 3, 사: 4, 오: 5, 육: 6, 칠: 7, 팔: 8, 구: 9 };
+function cpfUnitAmounts_(text) {
+  const t = String(text || ''), out = [], BIG = { 억: 1e8, 만: 1e4 } /* 조는 뺌 — "제63조"(조문 번호)가 63조 원이 됐다(개발용 1,140건) */, SMALL = { 천: 1000, 백: 100, 십: 10 };
+  const start = /(\d[\d,]*(?:\.\d+)?|[일이삼사오육칠팔구])?[ \t]*(억|천|백|십|만)/g, tok = /[ \t]*(\d[\d,]*(?:\.\d+)?|[일이삼사오육칠팔구])?[ \t]*(억|천|백|십|만)/y;
+  let m, skipTo = -1;
+  while ((m = start.exec(t))) {
+    const st = m.index; if (st < skipTo) continue;
+    const prev = t[st - 1] || '';
+    if (/[\d,.]/.test(prev)) continue; // 숫자 한가운데
+    if (/(?:^|[^가-힣])제\s*$/.test(t.slice(Math.max(0, st - 3), st))) continue; // "제3천호"·"제2만번" 같은 번호 — "제"가 낱말 첫머리일 때만("공제 1억"·"누진공제 1,000만원"의 "제"는 아님)
+    if ((!m[1] || !/\d/.test(m[1])) && /[가-힣]/.test(prev) && !/금\s*$/.test(t.slice(Math.max(0, st - 2), st))) continue; // 한글 수는 낱말 첫머리(또는 "금" 뒤)에서만
+    let i = st, total = 0, sec = 0, nums = 0, digit = false, lastBig = '', note = '';
+    for (;;) {
+      tok.lastIndex = i; const q = tok.exec(t); if (!q) break;
+      const isNum = !!q[1], n = isNum ? (/\d/.test(q[1]) ? Number(q[1].replace(/,/g, '')) : CPF_HAN_DIGIT_[q[1]]) : 0;
+      if (isNum && n >= 1e7 && (q[2] === '만' || q[2] === '억')) { nums = 0; break; } /* "450,000,000 만원" — 이미 원 단위로 다 적힌 숫자(숫자 금액이 그대로 읽음) */
+      if (isNum) { nums++; if (/\d/.test(q[1])) digit = true; }
+      if (SMALL[q[2]]) sec += (isNum ? n : 1) * SMALL[q[2]];
+      else { sec += isNum ? n : 0; if (!sec) sec = 1; total += sec * BIG[q[2]]; sec = 0; lastBig = q[2]; }
+      i = tok.lastIndex;
+      if (/[가-힣]/.test(t[i] || '') && !/^[ \t]*(?:\d|[일이삼사오육칠팔구]?[ \t]*[억천백십만])/.test(t.slice(i, i + 3))) break;
+    }
+    if (sec) { if (lastBig === '억' && sec < 10000) { total += sec * 1e4; note = '억 뒤 천·백은 만 단위로 읽음(관용 "1억9천")'; } else total += sec; }
+    const tail = /^[ \t]*(원\s*정|원|정)/.exec(t.slice(i, i + 6)); if (tail) i += tail[0].length;
+    const raw = t.slice(st, i), han = !digit;
+    skipTo = i;
+    if (!nums) continue; // 숫자 없는 단위 낱말("백만원")
+    if (/단\s*위\s*[:：]?\s*\(?\s*$/.test(t.slice(Math.max(0, st - 8), st))) continue; // "(단위: 천만원)"
+    if (han && !tail && !/억/.test(raw)) continue; // 한글 수만 — "원·정"이나 "억"이 있어야 금액
+    if (!digit && !/[억만]/.test(raw)) continue;
+    if (digit && !/[억만]/.test(raw) && !tail) continue; // "3천 세대" 같은 것
+    if (!(total >= 10000) || !isFinite(total)) continue;
+    out.push({ at: st, raw: raw.trim(), value: Math.round(total), han: han, note: note });
+  }
+  return out;
+}
 function cpFacts_(c, opt) {
   opt = opt || {};
   const files = caseProcFiles_(c), cache = CacheService.getScriptCache(), started = Date.now();
@@ -21557,7 +21599,7 @@ function corrSummary_(sinceMs) {
 //  늘어난 것은 고장이 아니라 "알려 드림"(의도한 것이면 그대로 두고, 아니면 고친다) — 설정 › 운영·개발 탭 「운영 버전·반영」 카드 배포 직후 점검에 뜬다.
 const CHANGE_CHECK_NAME_ = '변경 점검(로그인 없는 입구·바깥 AI·서버 용량)';
 const CHANGE_CHECK_PROP_ = 'CHANGE_CHECK_SNAP';
-const CHANGE_CHECK_AI_HOSTS_ = { 'api.anthropic.com': 'Claude(유료)', 'generativelanguage.googleapis.com': 'Gemini', 'api.openai.com': 'OpenAI(유료)' };
+const CHANGE_CHECK_AI_HOSTS_ = { 'api.anthropic.com': 'Claude(유료)', 'generativelanguage.googleapis.com': 'Gemini', 'api.openai.com': 'OpenAI(유료)', 'api.cloudflare.com': 'Cloudflare(예비 AI)' };
 const CHANGE_CHECK_SIZE_WARN_ = 9800000;
 function changeCheckSnapshot_() {
   const r = UrlFetchApp.fetch('https://script.googleapis.com/v1/projects/' + ScriptApp.getScriptId() + '/content',
@@ -24947,22 +24989,23 @@ function shorts_list_() {
       continue;
     }
     if (!/^\d{2,3}_/.test(n)) continue;
-    var e = { folderId: f.getId(), name: n, url: f.getUrl(), 대본: null, 녹음: [], 영상: [], 그림: [], 게시: '' }, fs = f.getFiles();
+    var e = { folderId: f.getId(), name: n, url: f.getUrl(), 대본: null, 녹음: [], 영상: [], 그림: [], 목소리: [], 게시: '' }, fs = f.getFiles();
     while (fs.hasNext()) {
       var x = fs.next(), nm = x.getName(), mt = x.getMimeType();
-      if (nm === '_상태.json') { try { e.게시 = JSON.parse(x.getBlob().getDataAsString('UTF-8')).게시 || ''; } catch (er) {} }
+      if (nm === '_상태.json') { try { var st = JSON.parse(x.getBlob().getDataAsString('UTF-8')); e.게시 = st.게시 || ''; e.확인 = !!st.확인; } catch (er) {} }
       else if (/대본.*\.(md|txt)$/.test(nm) || mt === 'application/vnd.google-apps.document' && /대본/.test(nm)) e.대본 = { id: x.getId(), name: nm };
+      else if (/^목소리(_순돌이_(질문|정리))?\.wav$/.test(nm)) e.목소리.push(nm); // [2026-12-30 라-1] 구글 음성으로 만든 것 — 세무사님 녹음과 가름
       else if (/^audio\//.test(mt) || /\.(m4a|mp3|wav|aac|ogg)$/i.test(nm)) e.녹음.push(nm);
       else if (/^video\//.test(mt) || /\.(mp4|mov|webm)$/i.test(nm)) e.영상.push(nm);
       else if (/^image\//.test(mt)) e.그림.push(nm);
     }
-    e.단계 = e.게시 ? '게시 완료' : e.영상.length ? '영상 완성' : e.녹음.length ? '녹음 완료' : e.대본 ? '대본 확인' : '시작';
+    e.단계 = e.게시 ? '게시 완료' : e.영상.length ? '영상 완성' : e.녹음.length ? '녹음 완료' : e.목소리.length ? '목소리 완성' : e.대본 ? (e.확인 ? '대본 확인됨' : '대본 확인') : '시작';
     eps.push(e);
   }
   eps.sort(function (a, b) { return a.name < b.name ? -1 : 1; });
   var docs = [], rf = root.getFiles();
   while (rf.hasNext()) { var y = rf.next(); if (/\.(md|txt)$/.test(y.getName())) docs.push({ id: y.getId(), name: y.getName() }); }
-  return { ok: true, rootUrl: root.getUrl(), rootId: root.getId(), ref: ref, episodes: eps, docs: docs };
+  return { ok: true, rootUrl: root.getUrl(), rootId: root.getId(), ref: ref, episodes: eps, docs: docs, voice: shorts_voiceOn_() };
 }
 function shorts_createEpisode_(body) {
   var root = shorts_root_();
@@ -24977,8 +25020,211 @@ function shorts_setPosted_(body) {
   var id = String(body && body.folderId || ''), url = String(body && body.url || '').trim();
   if (!id || !/^https?:\/\//.test(url)) return { error: '편과 게시 주소가 필요합니다.' };
   var f = DriveApp.getFolderById(id);
-  writeFileOverwrite_(f, '_상태.json', JSON.stringify({ 게시: url, at: new Date().toISOString() }), 'application/json');
+  shorts_stateSet_(f, { 게시: url }); // [2026-12-30] 대본 확인·목소리 기록을 지우지 않게 그 칸만 고친다
   return { ok: true };
+}
+
+// ---------------------------------------------------------
+// [2026-12-30 계획서 라-1] 쇼츠 목소리·자막 — 세무사님이 확인하신 대본만 구글 음성으로 읽혀 그 편 폴더에 「목소리.wav」·「자막.srt」로 둔다.
+//  자막은 받아쓰지 않는다: 문장마다 소리를 따로 만들어 이어 붙이므로 소리 길이가 곧 그 문장의 시각이고, 글자는 확인받은 대본 그대로다.
+//  (한 문장이 길어 둘로 나눌 때 그 안의 시각만 글자 수로 나눈 어림값)
+//  열쇠는 서류 읽기에 쓰는 구글 열쇠(VISION_API_KEY) 그대로 — 구글 클라우드에서 음성(Cloud Text-to-Speech)을 켜고 열쇠가 받아들이게 해야 한다.
+//  무료 몫: 고급(Chirp3-HD)·Neural2 한 달 100만 자. 종류를 가리지 않고 90만 자에서 멈춘다. 끄기: 스크립트 속성 SHORTS_VOICE = 끄기
+// ---------------------------------------------------------
+var SHORTS_VOICE_CAP_ = 900000, SHORTS_CUE_MAX_ = 18;
+var SHORTS_VOICES_ = (function () {
+  var out = [];
+  'Kore Aoede Leda Zephyr Achernar Autonoe Callirrhoe Despina Erinome Gacrux Laomedeia Pulcherrima Sulafat Vindemiatrix'.split(' ').forEach(function (n) { out.push({ id: 'ko-KR-Chirp3-HD-' + n, name: '여 ' + n, g: '여자(고급)' }); });
+  'Charon Orus Puck Fenrir Achird Algenib Algieba Alnilam Enceladus Iapetus Rasalgethi Sadachbia Sadaltager Schedar Umbriel Zubenelgenubi'.split(' ').forEach(function (n) { out.push({ id: 'ko-KR-Chirp3-HD-' + n, name: '남 ' + n, g: '남자(고급)' }); });
+  [['Neural2-A', '여'], ['Neural2-B', '여'], ['Neural2-C', '남'], ['Wavenet-A', '여'], ['Wavenet-B', '여'], ['Wavenet-C', '남'], ['Wavenet-D', '남']].forEach(function (x) { out.push({ id: 'ko-KR-' + x[0], name: x[1] + ' ' + x[0], g: '보통' }); });
+  return out;
+})();
+function shorts_voiceOn_() { return !/^(끄기|끔|off|0)$/i.test(String(PropertiesService.getScriptProperties().getProperty('SHORTS_VOICE') || '').trim()); }
+// 편 폴더만 받는다(쇼츠 폴더 바로 아래 「NN_제목」) — 다른 폴더에 쓰지 않게
+function shorts_episode_(id) {
+  var f = DriveApp.getFolderById(String(id || '')), ps = f.getParents(), root = shorts_root_().getId(), ok = false;
+  while (ps.hasNext()) if (ps.next().getId() === root) ok = true;
+  if (!ok || !/^\d{2,3}_/.test(f.getName())) throw new Error('쇼츠 편 폴더가 아닙니다.');
+  return f;
+}
+function shorts_state_(folder) { try { return JSON.parse(readFileIfExists_(folder, '_상태.json') || '{}') || {}; } catch (e) { return {}; } }
+function shorts_stateSet_(folder, patch) {
+  return withLockStrict_(15000, function () {
+    var s = Object.assign(shorts_state_(folder), patch, { at: new Date().toISOString() });
+    writeFileOverwrite_(folder, '_상태.json', JSON.stringify(s), 'application/json');
+    return s;
+  });
+}
+// 대본 글 → 읽을 도막 [{who:'질문'|'답'|'정리', text}] + 확인 포인트. 「순돌이:」「세무사:」「순돌이 정리:」만 읽고 화면 글자·큰 자막 숫자·확인 포인트는 읽지 않는다
+function shorts_parse_(md) {
+  var parts = [], notes = [], cur = null, err = '';
+  String(md || '').replace(/\r/g, '').split('\n').forEach(function (raw) {
+    var line = raw.trim(), t = line.replace(/\*\*|__/g, '').trim();
+    if (/^>/.test(line)) { cur = null; notes.push(t.replace(/^>\s*/, '')); return; }
+    if (/^세무사님?\s*확인\s*포인트/.test(t)) { cur = null; notes.push(t); return; }
+    if (/^#/.test(line) || /^(-{3,}|\*{3,})$/.test(line)) { cur = null; return; }
+    var m = /^(순돌이\s*정리|순돌이|세무사님?)\s*[:：]\s*(.*)$/.exec(t);
+    if (m) { cur = { who: /정리/.test(m[1]) ? '정리' : /^순돌이/.test(m[1]) ? '질문' : '답', text: '' }; parts.push(cur); t = m[2]; }
+    else if (/^\*\*[^*]{1,20}[:：]\s*\*\*|^\*\*[^*]{1,20}\*\*\s*[:：]/.test(line) || /^(클립보드\s*질문|큰\s*자막\s*숫자)\s*[:：]/.test(t)) { cur = null; return; }
+    if (cur && t) cur.text += (cur.text ? '\n' : '') + t;
+  });
+  parts.forEach(function (p) {
+    p.text = p.text.replace(/[\u201C\u201D"]/g, '').replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]|[\u2600-\u27BF\uFE0F]/g, '').split('\n').map(function (l) { return l.replace(/\s+/g, ' ').trim(); }).filter(Boolean).join('\n');
+  });
+  parts = parts.filter(function (p) { return p.text; });
+  var n = function (w) { return parts.filter(function (p) { return p.who === w; }).length; };
+  if (n('질문') !== 1 || n('답') !== 1 || n('정리') > 1) err = '대본에서 읽을 곳을 찾지 못했습니다 — 「순돌이:」와 「세무사:」가 한 번씩, 「순돌이 정리:」는 한 번까지 있어야 합니다.';
+  else if (parts.some(function (p) { return p.text.length > 1000; })) err = '대본이 너무 깁니다 — 한 사람 말이 1,000자를 넘지 않게 줄여 주세요.';
+  return { parts: parts, notes: notes.filter(Boolean), error: err };
+}
+function shorts_script_(folder) {
+  var it = folder.getFiles(), hit = null;
+  while (it.hasNext()) {
+    var x = it.next(), nm = x.getName(), doc = x.getMimeType() === 'application/vnd.google-apps.document';
+    if (/대본.*\.(md|txt)$/.test(nm) || doc && /대본/.test(nm)) hit = { file: x, doc: doc }; // 목록(shorts_list_)이 여는 대본과 같은 고르기
+  }
+  if (!hit) return { error: '이 편에 대본이 없습니다.' };
+  var md = hit.doc ? exportGoogleDocText(hit.file.getId()) : hit.file.getBlob().getDataAsString('UTF-8');
+  var p = shorts_parse_(md);
+  p.id = hit.file.getId();
+  p.hash = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, md, Utilities.Charset.UTF_8)); // 대본이 한 글자라도 바뀌면 다시 확인
+  return p;
+}
+function shorts_use_(add) {
+  var props = PropertiesService.getScriptProperties(), m = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM'), u = {};
+  try { u = JSON.parse(props.getProperty('SHORTS_VOICE_USE') || '{}') || {}; } catch (e) { u = {}; }
+  if (u.m !== m) u = { m: m, n: 0 };
+  if (add) {
+    if (u.n + add > SHORTS_VOICE_CAP_) throw new Error('이번 달 구글 음성 무료 몫에 거의 닿아 멈췄습니다(' + u.n.toLocaleString() + '자 씀). 다음 달에 다시 해 주세요.');
+    u.n += add; props.setProperty('SHORTS_VOICE_USE', JSON.stringify(u));
+  }
+  return u.n;
+}
+function shorts_voiceGet_(body) {
+  if (!shorts_voiceOn_()) return { off: true };
+  var f = shorts_episode_(body && body.folderId), s = shorts_script_(f), st = shorts_state_(f), pick = {};
+  if (!s.hash) return { error: s.error };
+  try { pick = JSON.parse(PropertiesService.getScriptProperties().getProperty('SHORTS_VOICE_PICK') || '{}') || {}; } catch (e) { pick = {}; }
+  var made = st.목소리 || null;
+  if (made && made.files.some(function (x) { try { return DriveApp.getFileById(x.id).isTrashed(); } catch (e) { return true; } })) made = null; // 폴더에서 지우셨으면 없는 것으로
+  return { ok: true, scriptId: s.id, parts: s.parts, notes: s.notes, bad: s.error, hash: s.hash, 확인: st.확인 && st.확인.hash === s.hash ? st.확인.at : '', 다시확인: !!(st.확인 && st.확인.hash !== s.hash),
+    voices: SHORTS_VOICES_, pick: made ? made.pick : pick, made: made, 대본바뀜: !!(made && made.hash !== s.hash), used: shorts_use_(0), cap: SHORTS_VOICE_CAP_, key: !!tcVisionKey_() };
+}
+function shorts_confirm_(body) {
+  var f = shorts_episode_(body && body.folderId), s = shorts_script_(f);
+  if (s.error) return { error: s.error };
+  if (s.hash !== String(body && body.hash || '')) return { error: '그사이 대본이 바뀌었습니다 — 새로 뜬 글을 보고 다시 확인해 주세요.', changed: true };
+  shorts_stateSet_(f, { 확인: { hash: s.hash, at: Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm') } });
+  return { ok: true };
+}
+// 소리를 만들기 전 공통 확인 — 확인받지 않은(또는 확인 뒤 바뀐) 대본은 여기서 막힌다
+function shorts_ready_(body) {
+  if (!shorts_voiceOn_()) throw new Error('쇼츠 목소리 만들기가 꺼져 있습니다.');
+  var f = shorts_episode_(body && body.folderId), s = shorts_script_(f), st = shorts_state_(f);
+  if (s.error) throw new Error(s.error);
+  if (!st.확인 || st.확인.hash !== s.hash) throw new Error('확인하신 대본이 아닙니다 — 대본을 보고 「이 대본으로 확인」을 먼저 눌러 주세요.');
+  if (!tcVisionKey_()) throw new Error('구글 열쇠가 없습니다 — 설정에서 구글 열쇠를 넣어 주세요.');
+  return { folder: f, script: s, state: st };
+}
+function shorts_voiceId_(v) { v = String(v || ''); if (!SHORTS_VOICES_.some(function (x) { return x.id === v; })) throw new Error('목소리를 골라 주세요.'); return v; }
+function shorts_rate_(r) { r = Number(r) || 1; return Math.min(1.3, Math.max(0.8, r)); }
+// 구글 음성 부르기 — reqs [{text, voice}] → 소리(base64) 배열. 하나라도 안 되면 까닭을 쉬운 말로 던진다
+function shorts_tts_(reqs, rate, enc) {
+  var key = tcVisionKey_();
+  shorts_use_(reqs.reduce(function (n, r) { return n + r.text.length; }, 0));
+  var res = UrlFetchApp.fetchAll(reqs.map(function (r) {
+    return { url: 'https://texttospeech.googleapis.com/v1/text:synthesize', method: 'post', contentType: 'application/json', headers: { 'x-goog-api-key': key }, muteHttpExceptions: true,
+      payload: JSON.stringify({ input: { text: r.text }, voice: { languageCode: 'ko-KR', name: r.voice }, audioConfig: { audioEncoding: enc, speakingRate: rate, sampleRateHertz: 24000 } }) };
+  }));
+  return res.map(function (r) {
+    var code = r.getResponseCode(), js = {}; try { js = JSON.parse(r.getContentText() || '{}'); } catch (e) { js = {}; }
+    if (code === 200 && js.audioContent) return js.audioContent;
+    var why = JSON.stringify(js.error || {}); console.error('쇼츠 목소리 실패 ' + code + ': ' + why.slice(0, 400));
+    if (/API_KEY_SERVICE_BLOCKED/.test(why)) throw new Error('구글 열쇠가 음성에 쓰이지 않게 막혀 있습니다 — 구글 클라우드 「사용자 인증 정보」에서 이 열쇠의 허용 목록에 Cloud Text-to-Speech API를 더해 주세요.');
+    if (/SERVICE_DISABLED/.test(why)) throw new Error('구글 음성이 아직 꺼져 있습니다 — 구글 클라우드에서 Cloud Text-to-Speech API 「사용」을 눌러 주세요.');
+    if (/BILLING/.test(why)) throw new Error('구글 클라우드 결제 등록을 확인해 주세요 — 무료 몫 안에서도 결제 등록이 있어야 합니다.');
+    if (code === 429) throw new Error('구글 음성을 너무 빨리 불렀습니다 — 1분 뒤 다시 눌러 주세요.');
+    throw new Error('구글 음성이 소리를 만들지 못했습니다(답 ' + code + ').');
+  });
+}
+function shorts_try_(body) {
+  try {
+  var r = shorts_ready_(body), dog = body.who !== '답';
+  var p = r.script.parts.filter(function (x) { return x.who === (dog ? '질문' : '답'); })[0];
+  var text = dog ? p.text.replace(/\n/g, ' ') : shorts_sents_(p.text).slice(0, 2).join(' ');
+  return { ok: true, audio: shorts_tts_([{ text: text, voice: shorts_voiceId_(body.voice) }], shorts_rate_(body.rate), 'MP3')[0], mime: 'audio/mpeg' };
+  } catch (e) { return { error: String(e && e.message || e) }; }
+}
+// 문장 나누기 — 마침표 뒤가 빈칸이나 줄 끝일 때만(2017.8.3·1.5배는 자르지 않음)
+function shorts_sents_(text) {
+  var out = [];
+  String(text).split('\n').forEach(function (l) { l.replace(/([.!?…]+['\u2019)]*)\s+/g, '$1\n').split('\n').forEach(function (s) { s = s.trim(); if (/[0-9A-Za-z가-힣]/.test(s)) out.push(s); }); });
+  return out;
+}
+// 자막 한 장에 들어갈 만큼 띄어쓰기에서 고르게 자른다. 쉼표에서 먼저 끊고, 숫자와 그 뒤 짧은 말(12억 원을·2년 이상)은 떼지 않는다
+function shorts_cut_(s) {
+  var words = [], out = [], cur = '', goal = s.length / Math.ceil(s.length / SHORTS_CUE_MAX_);
+  s.split(' ').forEach(function (w) { var k = words.length - 1; if (k >= 0 && /\d/.test(words[k]) && !/[,.]$/.test(words[k]) && (w.length <= 4 && words[k].indexOf(' ') < 0 || /^(이상|이하|이내|초과|미만)/.test(w))) words[k] += ' ' + w; else words.push(w); });
+  words.forEach(function (w) {
+    var next = cur ? cur + ' ' + w : w;
+    if (cur && (next.length > SHORTS_CUE_MAX_ || cur.length >= goal - 1 || (/,$/.test(cur) && cur.length >= 7))) { out.push(cur); cur = w; } else cur = next;
+  });
+  if (cur) { if (out.length && cur.length < 5 && (out[out.length - 1] + ' ' + cur).length <= SHORTS_CUE_MAX_) out[out.length - 1] += ' ' + cur; else out.push(cur); }
+  return out;
+}
+// WAV(base64) → 소리 알맹이(base64). 6바이트(3바이트 묶음 × 2바이트 표본) 자리에서 잘라 글자째 이어 붙인다 — 수백만 칸 배열을 만들지 않음
+function shorts_pcm_(b64) {
+  var h = Utilities.base64Decode(b64.slice(0, 400)).map(function (x) { return x & 255; }), at = -1;
+  for (var i = 12; i < h.length - 8; i++) if (h[i] === 100 && h[i + 1] === 97 && h[i + 2] === 116 && h[i + 3] === 97) { at = i; break; } // 'data'
+  if (h[0] !== 82 || at < 0) throw new Error('구글 음성이 준 소리의 모양이 다릅니다.');
+  if (h[22] !== 1 || h[34] !== 16) throw new Error('구글 음성이 준 소리의 모양이 다릅니다.');
+  var total = b64.length / 4 * 3 - (/==$/.test(b64) ? 2 : /=$/.test(b64) ? 1 : 0), off = at + 8;
+  var size = h[at + 4] + h[at + 5] * 256 + h[at + 6] * 65536 + h[at + 7] * 16777216, end = size ? Math.min(total, off + size) : total, s = off;
+  while (s % 3 || (s - off) % 2) s++;
+  var len = end - s; len -= len % 6;
+  if (len <= 0) throw new Error('구글 음성이 빈 소리를 주었습니다.');
+  return { b64: b64.substr(s / 3 * 4, len / 3 * 4), len: len, rate: h[24] + h[25] * 256 + h[26] * 65536 };
+}
+// 문장 소리들을 이어 한 WAV로 — segs [{who, text, audio}] → { b64, sec, cues:[{s,e,t}] }
+function shorts_join_(segs) {
+  var ps = segs.map(function (x) { return shorts_pcm_(x.audio); }), rate = ps[0].rate, body = [], pos = 4, cues = []; // 머리 44바이트 뒤 4바이트는 조용함(3으로 나누어떨어지게)
+  if (ps.some(function (p) { return p.rate !== rate; })) throw new Error('문장마다 소리 빠르기가 달라 잇지 못했습니다.');
+  var sec = function (bytes) { return Math.round(bytes / (rate * 2) * 1000) / 1000; };
+  ps.forEach(function (p, i) {
+    if (i) { var gap = Math.round((segs[i].who === segs[i - 1].who ? 0.2 : 0.45) * rate * 2 / 6) * 6; body.push(new Array(gap / 3 + 1).join('AAAA')); pos += gap; }
+    var cut = shorts_cut_(segs[i].text), w = cut.map(function (c) { return c.replace(/\s/g, '').length + (/[,.!?]$/.test(c) ? 2 : 0); }), sum = w.reduce(function (a, b) { return a + b; }, 0), done = 0;
+    cut.forEach(function (c, k) { var a = done; done += w[k]; cues.push({ s: sec(pos + p.len * a / sum), e: sec(pos + p.len * done / sum), t: c }); });
+    body.push(p.b64); pos += p.len;
+  });
+  var le = function (n, k) { var o = []; for (var i = 0; i < k; i++) { o.push(n & 255); n = Math.floor(n / 256); } return o; }, ch = function (s) { return s.split('').map(function (c) { return c.charCodeAt(0); }); };
+  var head = ch('RIFF').concat(le(36 + pos, 4), ch('WAVEfmt '), le(16, 4), le(1, 2), le(1, 2), le(rate, 4), le(rate * 2, 4), le(2, 2), le(16, 2), ch('data'), le(pos, 4), [0, 0, 0, 0]).map(function (x) { return x > 127 ? x - 256 : x; });
+  return { b64: Utilities.base64Encode(head) + body.join(''), sec: sec(pos), cues: cues };
+}
+function shorts_srt_(cues) {
+  var tm = function (x) { var ms = Math.round(x * 1000), p = function (n, k) { return ('00' + n).slice(-k); }; return p(Math.floor(ms / 3600000), 2) + ':' + p(Math.floor(ms / 60000) % 60, 2) + ':' + p(Math.floor(ms / 1000) % 60, 2) + ',' + p(ms % 1000, 3); };
+  return cues.map(function (c, i) { return (i + 1) + '\n' + tm(c.s) + ' --> ' + tm(c.e) + '\n' + c.t + '\n'; }).join('\n');
+}
+// 고르신 목소리로 만들기. 답을 「직접 녹음」으로 고르시면 순돌이 말만 따로 만들고 자막은 만들지 않는다(녹음 길이를 모르므로)
+function shorts_make_(body) {
+  try {
+    var r = shorts_ready_(body), self = body.ans === 'self', rate = shorts_rate_(body.rate), dog = shorts_voiceId_(body.dog), ans = self ? 'self' : shorts_voiceId_(body.ans), segs = [];
+    r.script.parts.forEach(function (p) {
+      if (p.who === '답' && self) return;
+      shorts_sents_(p.text).forEach(function (s) { segs.push({ who: p.who, text: s, voice: p.who === '답' ? ans : dog }); });
+    });
+    if (!segs.length) return { error: '읽을 문장이 없습니다.' };
+    shorts_tts_(segs.map(function (s) { return { text: s.text.replace(/['\u2018\u2019]/g, ''), voice: s.voice }; }), rate, 'LINEAR16').forEach(function (a, i) { segs[i].audio = a; });
+    var out = [], cues = [], sec = 0;
+    if (self) ['질문', '정리'].forEach(function (w) { var g = segs.filter(function (s) { return s.who === w; }); if (g.length) { var j = shorts_join_(g); sec += j.sec; out.push(['목소리_순돌이_' + w + '.wav', 'audio/wav', Utilities.base64Decode(j.b64)]); } });
+    else { var a = shorts_join_(segs); sec = a.sec; cues = a.cues; out.push(['목소리.wav', 'audio/wav', Utilities.base64Decode(a.b64)], ['자막.srt', 'application/x-subrip', shorts_srt_(cues)]); }
+    // 새 것을 다 만든 뒤에 이 단추가 지난번 만든 것만 휴지통으로(직접 올리신 녹음은 건드리지 않음)
+    var files = out.map(function (o) { var f = r.folder.createFile(Utilities.newBlob(o[2], o[1], o[0])); return { id: f.getId(), name: o[0] }; });
+    var pick = { dog: dog, ans: ans, rate: rate };
+    shorts_stateSet_(r.folder, { 목소리: { files: files, pick: pick, sec: Math.round(sec * 10) / 10, cues: cues, hash: r.script.hash, at: Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm') } });
+    ((r.state.목소리 || {}).files || []).forEach(function (x) { try { DriveApp.getFileById(x.id).setTrashed(true); } catch (e) { console.error('지난 목소리 파일 치우기 실패: ' + e.message); } });
+    PropertiesService.getScriptProperties().setProperty('SHORTS_VOICE_PICK', JSON.stringify(pick)); // 다음 편은 이 목소리가 먼저 골라져 있게
+    return { ok: true, sec: Math.round(sec * 10) / 10 };
+  } catch (e) { return { error: String(e && e.message || e) }; }
 }
 
 function trcDigits_(v) { return String(v == null ? '' : v).replace(/[^\d]/g, ''); }

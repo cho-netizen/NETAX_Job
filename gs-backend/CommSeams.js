@@ -415,6 +415,12 @@ function commSeamList_() {
       if (!s || !s.error) return '틀린 표를 거절하지 않음';
       return '';
     } },
+    // [2026-12-30 라-2] 막힐 때의 예비 AI — 번호가 든 글이 Cloudflare 길에서도 막히는지(바깥으로 보내지 않고, 몫도 잡지 않고 봄)
+    { 길: '팀 일(무료) → 무료 제미니 막힘 → 다른 무료 제미니 → 가림 검사 → Cloudflare 하나(열쇠가 있을 때만)', fn: function () {
+      if (typeof freeCf_ask_ !== 'function' || typeof freeBackup_ !== 'function') return '예비 AI(FreeAi.js)가 이 판에 없음';
+      var r = freeCf_ask_('연락처 010-0000-' + '1234인 분께 보낼 안내 글을 써 주세요.', { mode: 'issue' });
+      return r && r.gate ? '' : '전화번호가 든 글이 예비 AI 길에서 막히지 않음';
+    } },
     // [2026-12-24] 무료 제미나이로 나가는 글은 모두 가림 검사를 지난다 — 가짜 번호가 든 글이 막히는지, 멀쩡한 쟁점 글은 지나가는지(바깥으로 보내지 않고 봄)
     { 길: '무료 AI에 묻기(지침 점검·AI 회의 칸) → 가림 검사(FreeGate.js) → 걸리면 어디에도 보내지 않음', fn: function () {
       if (typeof freeGateCheck_ !== 'function' || typeof aiFreeGate_ !== 'function') return '가림 검사(FreeGate.js)가 이 판에 없음';
@@ -1311,6 +1317,14 @@ function commSeamList_() {
       if (String(caseProcNexFindFile_).indexOf('\\*') === -1) return '넥스 파일 찾기가 가린 번호(****) 이름을 못 따라감';
       if (typeof ledgerCloseByLabel_ !== 'function' || typeof ledgerFindOpenPath_ !== 'function') return '장부 질문을 이름으로 닫는 길이 이 판에 없음(넥스 close_question이 「없음」만 받음)';
       return ''; } },
+    // [2026-12-30 AI 활용 계획서 다-3] 흐린 숫자 여쭙기
+    { 길: '흐린 숫자(구글 Vision 확신도 → 글자 기억 low → 세액에 닿는 금액·날짜·지분만 「확인할 것」 흐린 숫자 줄 → 답이 그 칸으로)', fn: function () {
+      if (typeof ledgerBlurAsk_ !== 'function' || typeof ledgerBlurAnswer_ !== 'function') return '흐린 숫자 코드가 이 판에 없음';
+      if (String(ledgerSet_).indexOf('ledgerBlurAnswer_') === -1) return '답이 칸으로 가는 길이 끊김(ledgerSet_)';
+      if (String(caseFlowRound_).indexOf('ledgerBlurAsk_') === -1 || (typeof t6ApplyRead_ === 'function' && String(t6ApplyRead_).indexOf('ledgerBlurAsk_') === -1)) return '사건 한 바퀴·직결 저장이 흐린 숫자를 살피지 않음';
+      var lay = tcLayoutFromWords_([{ t: '350', x: 0, y: 0, w: 30, h: 10, c: 0.5, cmin: 0.4, o: [0, 0, 1, 1] }], {});
+      return lay.low[0] && lay.low[0].digit && lay.low[0].b ? '' : '가장 흐린 숫자의 표시·그림 자리가 저장되지 않음';
+    } },
     // [2026-12-29 S-0270] 공동·개별주택가격 조회 → 환산취득가액 계산 도구 칸
     { 길: '공동·개별주택가격 — 넥스 lookup_official_price(취득일·양도일) → 그날 공시된 가격 둘 → calculate_transfer_tax 환산취득가액 칸', fn: function () {
       if (typeof officialPriceForNex_ !== 'function' || typeof cpOfficialYear_ !== 'function') return '취득일·양도일로 찾는 코드가 이 판에 없음';
@@ -1330,6 +1344,13 @@ function commSeamList_() {
       var r = handleLookupOfficetelPrice({ pnu: '1168010100107060011', ho: '301', stdrYear: ks[ks.length - 1] });
       if (ks.indexOf('2026') >= 0 && ks[ks.length - 1] === '2026') return r && r.price === 133990500 ? '' : '견본 값이 다름(강남 역삼 706-11 301호 2026 고시 133,990,500원 기대, 받은 ' + JSON.stringify(r).slice(0, 120) + ')';
       return r && r.price > 0 ? '' : '견본 지번 조회 실패: ' + JSON.stringify(r).slice(0, 120);
+    } },
+    // [2026-12-30 계획서 라-1] 쇼츠 목소리·자막
+    { 길: '쇼츠 목소리·자막 — 확인받은 대본 → 구글 음성(고객 정보 없는 공개용 글만) → 편 폴더 「목소리.wav」·「자막.srt」', fn: function () {
+      if (typeof shorts_make_ !== 'function' || typeof shorts_ready_ !== 'function') return '쇼츠 목소리 함수가 이 판에 없음';
+      if (String(shorts_make_).indexOf('shorts_ready_') === -1 || String(shorts_try_).indexOf('shorts_ready_') === -1) return '확인받지 않은 대본도 소리로 만들어짐';
+      if (nexScreenSpec_('shorts_script_confirm')[0] !== 'c') return '대본 확인을 넥스가 세무사님 [실행] 없이 누를 수 있음';
+      return '';
     } },
   ];
   // [2026.11.10 판정 서버] 판정만 쓰는 줄은 판정 서버에 한 번에 묻는다(judge-remote/JudgeRemote.js — 직결·시험 도구엔 없음)

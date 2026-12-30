@@ -294,6 +294,11 @@ function envTechCheck_() {
       if (gm.length) out.push({ 수준: '주의', 항목: 'Gemini 모델 ID가 목록에 없음: ' + gm.join(', ') });
     } else out.push({ 수준: '주의', 항목: 'Gemini 모델 목록 조회 실패(' + g.code + ')' });
   }
+  // [2026-12-30 라-2] 예비 AI — 열쇠 둘을 넣었을 때만(뉴런을 쓰지 않는 목록 조회)
+  if (props.getProperty('CF_AI_TOKEN') && props.getProperty('CF_ACCOUNT_ID')) {
+    var cf = envCfTry_(props.getProperty('CF_AI_TOKEN'), props.getProperty('CF_ACCOUNT_ID'));
+    if (cf.code !== 200) out.push({ 수준: cf.code === 401 || cf.code === 403 || cf.code === 404 ? '경고' : '주의', 항목: 'Cloudflare 예비 AI 열쇠 응답 이상(' + cf.code + ') — 열쇠·계정 번호 확인' });
+  }
   // 법령 OC 키
   var oc = props.getProperty('LAW_OC');
   if (!oc) out.push({ 수준: '경고', 항목: '법령 인증키(LAW_OC) 없음 — 법령·판례 조회와 법령 감시가 멈춤' });
@@ -457,6 +462,9 @@ function envKeyForget_(props, key) { // 정상이 되면 다시 알림·끊긴 �
 var ENV_KEY_CATALOG_ = [
   { k: 'ANTHROPIC_API_KEY', use: '넥스(Claude) 대화·판단', url: 'https://console.anthropic.com/settings/keys', bad: 'Anthropic 모델 목록 조회 실패', need: 1, live: 'anthropic' },
   { k: 'GEMINI_API_KEY', use: '무료 AI 점검(제미니)', url: 'https://aistudio.google.com/app/apikey', bad: 'Gemini 모델 목록 조회 실패', live: 'gemini' },
+  // [2026-12-30 라-2] 무료 제미니가 다 막혔을 때의 예비 — 둘 다 있어야 켜지고, 없으면 조용히 꺼져 있다(FreeAi.js)
+  { k: 'CF_ACCOUNT_ID', use: '예비 AI(Cloudflare) 계정 번호 — 먼저 넣기', url: 'https://dash.cloudflare.com/?to=/:account/ai/workers-ai', opt: 1 },
+  { k: 'CF_AI_TOKEN', use: '예비 AI(Cloudflare) 열쇠 — 무료 제미니가 막힐 때만', url: 'https://dash.cloudflare.com/?to=/:account/ai/workers-ai', bad: 'Cloudflare 예비 AI 열쇠', opt: 1, live: 'cf' },
   { k: 'LAW_OC', use: '법령·판례 조회, 법령 감시', url: 'https://open.law.go.kr/LSO/openApi/cuAskList.do', bad: '법령 인증키\\(LAW_OC\\)', need: 1, live: 'law' },
   { k: 'MOLIT_API_KEY', use: '아파트 실거래가 조회', url: 'https://www.data.go.kr/', bad: '실거래가 API 키\\(MOLIT_API_KEY\\)' },
   { k: 'VWORLD_API_KEY', use: '토지대장·토지이용계획 조회', url: 'https://www.vworld.kr/dev/v4dv_apikey_s001.do', bad: 'VWORLD_API_KEY|브이월드' },
@@ -573,6 +581,7 @@ function envKeyRecheck_(body) {
   else if (c.live === 'gemini') { r = envFetch_('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1&key=' + encodeURIComponent(val)); ok = r.code === 200; }
   else if (c.live === 'telegram') { var tgm = typeof tg_api_ === 'function' ? tg_api_('getMe', {}, val) : { ok: false, code: 0 }; r = { code: tgm.ok ? 200 : (tgm.code || 0) }; ok = !!tgm.ok; }
   else if (c.live === 'law') { r = envFetch_('https://www.law.go.kr/DRF/lawSearch.do?OC=' + encodeURIComponent(val) + '&target=eflaw&type=XML&display=1&query=' + encodeURIComponent('소득세법')); ok = r.code === 200 && /<law/.test(r.text); }
+  else if (c.live === 'cf') { r = envCfTry_(val, props.getProperty('CF_ACCOUNT_ID')); ok = r.code === 200; }
   else if (c.live === 'gh') { r = envFetch_('https://api.github.com/user', { headers: { Authorization: 'Bearer ' + val, 'User-Agent': 'netax-job' } }); ok = r.code === 200; }
   else if (c.live === 'solapi') { var sb = envSolapiBalance_(props); r = { code: sb.code }; ok = !!sb.ok; if (ok) { var sv = envSmsBalanceView_(props); note = sv.글; envSmsBalanceTell_(props, sv); } }
   if (!ok) return { success: false, error: '시험 호출이 실패했습니다(응답 ' + (r && r.code) + ') — 열쇠를 바꿔 넣어 주세요.' };
@@ -583,6 +592,10 @@ function envKeyRecheck_(body) {
   return { success: true, 시험: '시험 호출 통과' + (note ? ' — ' + note : '') };
 }
 
+// Cloudflare 열쇠 확인 — 모델 목록만 본다(뉴런을 쓰지 않음)
+function envCfTry_(val, acc) {
+  return envFetch_('https://api.cloudflare.com/client/v4/accounts/' + encodeURIComponent(String(acc || '').trim()) + '/ai/models/search?per_page=1', { headers: { Authorization: 'Bearer ' + val } });
+}
 // 넣기·바꾸기 — 목록에 있고 바꿀 수 있는 열쇠만. 값은 돌려주지 않는다. 바로 시험할 수 있는 열쇠는 시험하고, 실패하면 옛 값으로 되돌린다.
 function envKeySet_(body) {
   var name = String(body && body.name || ''), val = String(body && body.value || '').trim();
@@ -590,12 +603,14 @@ function envKeySet_(body) {
   if (!c || c.sys || c.nos) return { success: false, error: '이 열쇠는 화면에서 넣을 수 없습니다.' };
   if (!val) return { success: false, error: '빈 값은 넣지 않습니다.' };
   if (/\s/.test(val) || val.length > 500) return { success: false, error: '열쇠 모양이 아닙니다(빈칸·너무 긺).' };
+  if (name === 'CF_ACCOUNT_ID' && !/^[0-9a-f]{32}$/i.test(val)) return { success: false, error: '계정 번호 모양이 아닙니다(숫자와 a~f 32자).' };
   if (c.live === 'gh') { var g = gh_setToken_({ token: val }); return g && g.success ? { success: true, 시험: '깃허브 확인됨' } : { success: false, error: (g && g.error) || '깃허브 확인 실패' }; }
   var props = PropertiesService.getScriptProperties(), old = props.getProperty(name), r = null, ok = true;
   if (c.live === 'anthropic') { r = envFetch_('https://api.anthropic.com/v1/models?limit=1', { headers: { 'x-api-key': val, 'anthropic-version': '2023-06-01' } }); ok = r.code === 200; }
   else if (c.live === 'gemini') { r = envFetch_('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1&key=' + encodeURIComponent(val)); ok = r.code === 200; }
   else if (c.live === 'telegram') { var tgm = typeof tg_api_ === 'function' ? tg_api_('getMe', {}, val) : { ok: false, code: 0 }; r = { code: tgm.ok ? 200 : (tgm.code || 0) }; ok = !!tgm.ok; } // [2026-11-29] 봇 열쇠 확인(글은 안 보냄)
   else if (c.live === 'law') { r = envFetch_('https://www.law.go.kr/DRF/lawSearch.do?OC=' + encodeURIComponent(val) + '&target=eflaw&type=XML&display=1&query=' + encodeURIComponent('소득세법')); ok = r.code === 200 && /<law/.test(r.text); }
+  else if (c.live === 'cf') { var acc = props.getProperty('CF_ACCOUNT_ID'); if (!acc) return { success: false, error: 'Cloudflare 계정 번호(CF_ACCOUNT_ID)를 먼저 넣어 주세요.' }; r = envCfTry_(val, acc); ok = r.code === 200; }
   if (!ok) return { success: false, error: '시험 호출이 실패해 넣지 않았습니다(응답 ' + (r && r.code) + ') — 이전 열쇠 그대로' + (old ? '' : '(없음)') };
   props.setProperty(name, val);
   if (c.live) { var last = envKeyLastOk_(props); last[name] = new Date().toISOString(); props.setProperty('KEY_LAST_OK', JSON.stringify(last)); var re2 = {}; try { re2 = JSON.parse(props.getProperty('KEY_RECHECK_OK') || '{}') || {}; } catch (e) { re2 = {}; } re2[name] = last[name]; props.setProperty('KEY_RECHECK_OK', JSON.stringify(re2)); envKeyForget_(props, name); }
