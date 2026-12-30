@@ -606,12 +606,12 @@ function envKeySet_(body) {
 // 공개 릴리스 노트·변경 페이지(로그인·유료 불필요)만. 날짜 제목 아래 내용 중 관심 낱말이 든 것만 모은다.
 var ENV_CAP_SOURCES_ = [
   { id: 'claude', name: 'Claude(Anthropic) 릴리스 노트', url: 'https://docs.claude.com/en/release-notes/overview', type: 'html' },
-  { id: 'gemini', name: 'Gemini API 변경 내역', url: 'https://ai.google.dev/gemini-api/docs/changelog', type: 'html' },
+  { id: 'gemini', name: 'Gemini API 변경 내역', url: 'https://ai.google.dev/gemini-api/docs/changelog.md.txt', page: 'https://ai.google.dev/gemini-api/docs/changelog', type: 'md' },
   { id: 'gcpgemini', name: 'Google Cloud Gemini 릴리스 노트', url: 'https://cloud.google.com/feeds/gemini-release-notes.xml', type: 'rss' },
   { id: 'vision', name: 'Google Cloud Vision(OCR) 릴리스 노트', url: 'https://cloud.google.com/feeds/vision-release-notes.xml', type: 'rss' },
   { id: 'gas', name: 'Apps Script 릴리스 노트', url: 'https://developers.google.com/apps-script/release-notes', type: 'html' },
   { id: 'chromeai', name: '크롬 내장 AI(Prompt·Summarizer·Translator 등)', url: 'https://developer.chrome.com/docs/ai/built-in-apis', type: 'page' },
-  { id: 'chromeext', name: '크롬 확장프로그램 새 기능', url: 'https://developer.chrome.com/docs/extensions/whats-new', type: 'html' },
+  { id: 'chromeext', name: '크롬 확장프로그램 새 기능', url: 'https://developer.chrome.com/docs/extensions/whats-new.md.txt', page: 'https://developer.chrome.com/docs/extensions/whats-new', type: 'md' },
   { id: 'chromeblog', name: '크롬 개발자 블로그', url: 'https://developer.chrome.com/static/blog/feed.xml', type: 'rss' },
   { id: 'datagokr', name: '공공데이터포털 신규·수정 API(국세·부동산·등기·주민등록)', type: 'datagokr', keywords: ['국세', '부동산 거래', '공시가격', '건축물대장', '등기', '토지대장', '주민등록', '가족관계', '상속', '사업자등록'] }
 ];
@@ -644,9 +644,24 @@ function envDatedSections_(html) {
   });
   return out;
 }
+// [2026-12-30] 글(마크다운)로 주는 페이지 — 날짜가 제목에 있거나(제미나이 「## December 22, 2026」) 제목 바로 아래 「Posted on …」에 있다(크롬 확장프로그램).
+//  HTML 화면은 모양이 바뀌면 날짜가 하나도 안 잡혔다(제미나이는 10-30부터, 크롬 확장프로그램은 2021년 글 하나만).
+function envDatedMd_(md) {
+  var s = String(md || '').replace(/\r\n?/g, '\n'), marks = [], re = /^#{2,3} +(.+)$/gm, m;
+  while ((m = re.exec(s))) {
+    var title = m[1].replace(/\s*\{#[^}]*\}\s*$/, ''), after = /^\s*(?:Posted|Published|Updated) on ([^\n]+)/i.exec(s.slice(re.lastIndex, re.lastIndex + 200));
+    var inTitle = /^[A-Za-z]+ \d{1,2},? \d{4}$/.test(title.trim()) ? envParseDate_(title) : '', d = inTitle || (after ? envParseDate_(after[1]) : '');
+    if (d) marks.push({ at: m.index, end: re.lastIndex + (inTitle ? 0 : after[0].length), d: d, title: inTitle ? '' : title });
+  }
+  return marks.map(function (k, i) {
+    var body = s.slice(k.end, i + 1 < marks.length ? marks[i + 1].at : k.end + 20000);
+    var t = ((k.title ? k.title + ' — ' : '') + body).replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/^#+ +|\*\*|`/gm, '').replace(/^\s*[*-] +/gm, '').replace(/\s+/g, ' ').trim();
+    return { date: k.d, text: t.slice(0, 700) };
+  });
+}
 function envWatchCapabilities_(state, deadline) {
   state.cap = state.cap || {};
-  var found = [], status = [];
+  var found = [], status = [], broken = [];
   var floor = Utilities.formatDate(new Date(Date.now() - 45 * 86400000), 'Asia/Seoul', 'yyyyMMdd');
   ENV_CAP_SOURCES_.forEach(function (src) {
     if (Date.now() > deadline) { status.push(src.name + ': 시간 부족(다음 주)'); return; }
@@ -690,14 +705,16 @@ function envWatchCapabilities_(state, deadline) {
           if (st.hash && st.hash !== hsh) found.push({ 출처: src.name, 날짜: envToday_(), 제목: '페이지 내용이 바뀜 — 새 API·지원 범위 변화 확인', 링크: src.url });
           st.hash = hsh; state.cap[src.id] = st; status.push(src.name + ': ' + (st.hash ? '지문 비교' : '기준 저장'));
           return;
-        } else secs = envDatedSections_(r2.text);
+        } else secs = src.type === 'md' ? envDatedMd_(r2.text) : envDatedSections_(r2.text);
+        // [2026-12-30] 날짜를 하나도 못 찾으면 「0건」이 아니라 못 읽은 것 — 두 달 동안 새 소식이 없는 것처럼 보였다
+        if (!secs.length) { broken.push(src.name); status.push(src.name + ': 날짜를 못 찾음(페이지 모양이 바뀐 듯)'); return; }
         var cnt2 = 0;
         secs.forEach(function (s) {
           if (s.date <= last) return;
           if (s.date > newest) newest = s.date;
           if (!ENV_CAP_INTEREST_RE_.test(s.text)) return;
           cnt2++;
-          found.push({ 출처: src.name, 날짜: s.date, 제목: s.text.slice(0, 300), 링크: s.link || src.url });
+          found.push({ 출처: src.name, 날짜: s.date, 제목: s.text.slice(0, 300), 링크: s.link || src.page || src.url });
         });
         st.last = newest;
         status.push(src.name + ': ' + cnt2 + '건');
@@ -706,7 +723,7 @@ function envWatchCapabilities_(state, deadline) {
     state.cap[src.id] = st;
   });
   found.sort(function (a, b) { return b.날짜.localeCompare(a.날짜); });
-  return { items: found.slice(0, 40), status: status };
+  return { items: found.slice(0, 40), status: status, broken: broken };
 }
 
 // ---------- 묶음 실행 ----------
@@ -770,6 +787,7 @@ function envWatchForReport_() {
   if (r.wehago && r.wehago.faqNew >= 10) head.push('📒 위하고 고객센터 새 FAQ ' + r.wehago.faqNew + '개 — 도우미 자료 다시 만들기(node tools/build-wehago-kb.js → app 올리기)');
   var cc = r.capabilities && r.capabilities.items ? r.capabilities.items.length : 0;
   if (cc) head.push('🛰️ 새로 가능해진 기술 후보 ' + cc + '건(주간)');
+  ((r.capabilities && r.capabilities.broken) || []).forEach(function (n) { head.push('🔧 새 기술 감시 「' + n + '」 못 읽음 — 페이지 모양이 바뀐 듯(EnvWatch.js 읽는 자리 확인)'); });
   // [2026.10.31] 세무사님 "개선후보가 245건이라니 맞는 것인가?" → "권장안대로": 셈에는 고칠 거리만 — 그림 판독 진행 줄(진척 숫자)과
   //  바깥 서버 일시 장애(5xx 응답·연결 끊김, 다음 밤에 저절로 풀림)는 보여 주기만 하고 세지 않는다
   var notWork = head.filter(function (h) { return /^👁 /.test(h) || (/^🔧 /.test(h) && /응답 (5\d\d|없음)|Bad Gateway|Service Unavailable|timed? ?out|시간 초과/i.test(h) && !/고장\(\d+일째\)/.test(h)); }).length; // [2026.12.23] 사흘 넘은 고장은 셈

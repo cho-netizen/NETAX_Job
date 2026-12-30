@@ -244,6 +244,24 @@ g = df('기한은 2026.12.31.까지. 법률 제1호, 2026.12.22. 공포. 2026.12
 ok(g.날짜.join() === '2026-12-31', '공포일·대조한 날은 빼고 진짜 기한은 그대로 셈');
 ok(!df('결산 확정 전 가결산 숫자').변동.includes('개편안') && !df('판결 확정 전 공매 불가').변동.includes('개편안') && df('세법 개정안 확정 전이라 바뀔 수 있음').변동.includes('개편안') && df('2026년 개편안').변동.includes('개편안'), '「결산·판결 확정 전」은 개편안이 아니고 개정안은 그대로 잡힘');
 
+// ---------- 5-3) [2026.12.30] 새 기술 감시 — 글(마크다운)로 오는 변경 내역, 못 읽으면 못 읽었다고 — 지어낸 글
+console.log("\n[5-3] 새 기술 감시 읽기");
+{
+  const ec = vm.createContext({ console, Utilities: { formatDate: () => "20260101" }, page: "" });
+  vm.runInContext(fs.readFileSync(path.join(SRC, "EnvWatch.js"), "utf8"), ec);
+  ec.envFetch_ = () => ({ code: 200, text: ec.page });
+  const run = (page, id, last) => { ec.page = page; ec.st = { cap: { [id]: { last } } }; return vm.runInContext("var keep_ = keep_ || ENV_CAP_SOURCES_; ENV_CAP_SOURCES_ = keep_.filter(function (x) { return x.id === \"" + id + "\"; }); envWatchCapabilities_(st, Date.now() + 1e6)", ec); };
+  const gm = "# Release notes\n\n## March 5, 2026 {#03-05-2026}\n\n*   **New model** [A](/docs/a) with `token`\n\n### Notes\n\nmore\n\n## March 1, 2026 {#03-01-2026}\n\n*   old model\n";
+  let r = run(gm, "gemini", "20260301");
+  ok(r.items.length === 1 && r.items[0].날짜 === "20260305" && r.items[0].제목 === "New model A with token Notes more" && !/md\.txt/.test(r.items[0].링크) && ec.st.cap.gemini.last === "20260305", "날짜가 제목에 있는 글 — 새 것만 잡고 읽은 날을 올림(링크는 사람이 보는 쪽)");
+  r = run("## Chrome 200: New API\n\nPosted on March 7, 2026\n\nExtension text\n\n## Chrome 199: Old\n\nPosted on March 1, 2026\n\nExtension old\n", "chromeext", "20260301");
+  ok(r.items.length === 1 && r.items[0].제목 === "Chrome 200: New API — Extension text", "날짜가 제목 아래 「Posted on」에 있는 글");
+  r = run("<html><body>새 모양</body></html>", "gemini", "20260301");
+  ok(r.items.length === 0 && r.broken.length === 1 && /못 찾음/.test(r.status[0]) && ec.st.cap.gemini.last === "20260301", "날짜를 하나도 못 찾으면 0건이 아니라 못 읽음으로 알리고, 읽은 날은 그대로");
+  ec.envWatchLast_ = () => ({ capabilities: { items: [], broken: ["시험"] } });
+  ok(vm.runInContext("envWatchForReport_().head", ec).some(h => /시험.*못 읽음/.test(h)), "못 읽음이 개선 후보 보고서 머리줄에 나옴");
+}
+
 // ---------- 6) 다시 판정 — 채택한 지침이 현황판에 반영 ----------
 const r2 = C('knhNightly_({})');
 ok(r2.coverage.find(c => c.업무 === '사업 신고').핵심지침.includes('사업_계산구조_기본흐름'), '새 지침 채택 뒤 사업 신고 "이끄는 지침" 빈칸이 채워짐');
