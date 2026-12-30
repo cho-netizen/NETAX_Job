@@ -324,6 +324,7 @@ var NEX_SCREEN_ACTS_ = {
   shorts_voice_make: ['w', '쇼츠 목소리·자막 만들기(확인받은 대본만)'],
   shorts_voice_try: ['i', '쇼츠 목소리 들어보기(화면에서 듣는 것)'],
   sysadmin_list: ['r', '지침 파일 목록'],
+  sysadmin_org_get: ['r', '조직도(업무분장표) 읽기'],
   sysaudit_result: ['r', '시스템 점검 결과'],
   free_night_result: ['r', '무료 제미니 밤일 결과'],
   tax_gap_list: ['r', '건전세정 목록'],

@@ -2170,6 +2170,7 @@ function dispatchClientAction0_(body) {
   if (body.action === 'followup_answer') return jsonResponse(followupChange_(body, 'answer')); // [2026.11.12] 세무사님 [답 적기] — 항목 아래 💬 대화 줄로 저장(세무사님 "일방통행이네, 내가 의견개진할 방법이 없는데?")
   // [2026.10.20] 설정 › 조직·지침 탭 「지침 파일」 카드 — 시스템이 읽는 지침 파일 목록·새 업무관리자 지침(SysAdmin.js)
   if (body.action === 'sysadmin_list') return jsonResponse(sysAdminList_());
+  if (body.action === 'sysadmin_org_get') return jsonResponse(sysAdminOrgGet_()); // [2026-12-31] 조직도 — 업무분장표 하나만
   if (body.action === 'sysadmin_new_bm') return jsonResponse(sysAdminNewBm_(body));
   // [2026.10.20] 설정 › 점검·쓰임 탭 「어젯밤 점검」 카드 「규칙·AI 점검」 — 규칙 점검(0원)·무료 AI 점검(SysAudit.js)
   if (body.action === 'sysaudit_result') return jsonResponse(sysAuditResult_());
