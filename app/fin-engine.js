@@ -2,7 +2,26 @@
 (function () {
 // 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/*.js, 생성: tools/build-light.js
 // 조회 시작점: bankParseRows_, bankReadFile_, bankFindHeader_, bankCell_, bankHdrKey_, bankDecodeBlob_, bankHtmlRows_, BANK_COL_, tc_docText_, docBankStmtParse_, docPassbookParse_, tcZipName_, tcInflateRaw_, tcTmpMeta_, work_getSheet_, work_colMap_, work_values_, work_findCaseRow_, work_readRow_, getBusinessManagerFolder_, jsonResponse, WORK_SHEET_ID, nameWordIs_
-// 포함한 최상위 선언 104개 (시트 쓰기가 들어 있는 것: getOrCreateSubfolder_, work_getSheet_, ocrFileText_, tcOcrStoreFolder_, tcOcrBlob_, tcBlobText_, tcPptxText_, tc_docText_, bankReadFile_)
+// 포함한 최상위 선언 123개 (시트 쓰기가 들어 있는 것: getOrCreateSubfolder_, work_getSheet_, ocrFileText_, tcOcrStoreFolder_, tcOcrBlob_, tcBlobText_, tcPptxText_, tc_docText_, bankReadFile_)
+
+// ---- 날짜 ----
+function bkcal_pad_(n) { return (n < 10 ? '0' : '') + n; }
+
+function bkcal_holidays_() {
+  if (!bkcal_holidays_.set) { bkcal_holidays_.set = {}; (typeof NX_HOLIDAY_DATES_ !== 'undefined' ? NX_HOLIDAY_DATES_ : []).forEach(function (d) { bkcal_holidays_.set[d] = 1; }); }
+  return bkcal_holidays_.set;
+}
+
+// 토·일·공휴일·대체공휴일·노동절이면 다음 날로(국세기본법 §5① · 지방세기본법 §24①). 공휴일 목록은 조견표 1부-02에서 뽑은 것 — 2027년까지
+function bkcal_roll_(ymd) {
+  var h = bkcal_holidays_(), p = ymd.split('-'), t = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])), moved = 0;
+  for (var i = 0; i < 15; i++) {
+    var s = t.getUTCFullYear() + '-' + bkcal_pad_(t.getUTCMonth() + 1) + '-' + bkcal_pad_(t.getUTCDate()), w = t.getUTCDay();
+    if (w !== 0 && w !== 6 && !h[s]) return { ymd: s, moved: moved };
+    t = new Date(t.getTime() + 86400000); moved++;
+  }
+  return { ymd: ymd, moved: 0 };
+}
 
 // ============================================================
 // CaseLedger.js — 사건 장부: 사건의 모든 사실을 적는 단일 저장소 [2026.10.28 신설]
@@ -127,6 +146,68 @@ const WORK_HEADERS = ['id', '고객ID', '고객명', '사건명', '세목', '업
 // [2026.10.30] 불복 사건개요서(casehandling.html CH_CASE_OVERVIEW_FIELDS_.objection) — 청구인(납세자) 성명도 작업관리 납세자와 맞춘다
 const WORK_TAXPAYER_FIELD_BY_SEMOK_ = { transfer: 'trTransferorName', gift: 'giftDoneeName', inheritance: 'ihDeceasedName', business: 'bizTaxpayerName', vat: 'bizTaxpayerName', income: 'bizTaxpayerName', corp: 'bizTaxpayerName', objection: 'objTaxpayerName', jong: 'jongTaxpayerName' };
 
+// [2026.09] 사건개요 — "사건개요서" 구조화 양식(1단계: 양도소득세만). 세목별로 정해진
+// 항목({양도물건, 양도가액, 취득일...} 등, WORK_CASE_OVERVIEW_FIELDS_ 참고)에 사실관계를
+// 채워넣는 JSON 객체(배열이 아니라 객체 — {필드key: 값}). 처리방향(어떻게 처리할지 판단)과는
+// 다른 것 — 사건개요는 "무슨 사실관계인지"를 먼저 정리해야 처리방향도, 필요증빙(work_
+// buildEvidenceFromTemplate_)도 제대로 나온다는 지적에 따라 분리했다. 세액계산기가 이미
+// 아는 "이 계산에 필요한 입력값"을 그대로 항목으로 재사용한 것이 핵심 — 별도의 체크리스트
+// 지식을 새로 만들지 않고 세액계산코드 하나에 노하우를 집중시킨다는 원칙을 따른다.
+// [2026.09] 6단계 — 세액계산결과: 세액계산(taxcalc.html) 화면에서 "이 사건에 저장" 누르면
+// {id, 세목, 구분, 요약, 계산일} 배열로 쌓인다. 세목은 양도소득세/증여세/상속세/취득세, 구분은
+// 간편계산/정밀계산, 요약은 계산 결과 화면의 텍스트 그대로. 작업일지·법령예규판례와 같은
+// "배열 통째로 저장" 방식.
+// [2026.09] 5단계 — 폴더ID: 사건 시작 시 증빙관리(getDefaultFolder(), "고객사건" 루트)에 자동으로
+// 만드는 "고객명 사건명" Drive 폴더. my.netax.kr 연결 시 별도 폴더를 새로 만들지 않고 이 폴더를
+// 그대로 재사용해서, 고객이 my.netax.kr로 올리는 파일이 증빙관리에서 바로 보이게 한다.
+// [2026.09] 4단계 — my_report_id: my.netax.kr(my_ 모듈) Cases 시트의 report_id를 저장하는 외래키.
+// work_ 사건과 my_ 케이스는 원래 완전히 별개(다른 스프레드시트, 다른 ID체계)였는데, 이 필드로만
+// 연결한다(양쪽 시트 구조는 그대로 두고 최소 침습으로 연동).
+// [2026.09] 3단계 — 증빙목록: {source:'auto'|'manual'|'requested', label, note, status:'확보됨'|'미확보',
+// 요청일, 확보일} 배열. 자동확보는 이미 있는 searchAddress/lookupRealPrice/lookupOfficialPrice(세액계산
+// 화면이 쓰는 것과 동일한 함수)로 조회한 결과를 그대로 담는다.
+// [2026.09] 2단계 — 법령예규판례: toolSearchTaxPrecedent/toolGetTaxPrecedentDetail(law.go.kr 조회,
+// 원래 AI 도구용으로만 쓰던 상태없는 함수)를 화면에서 직접 호출해 검색하고, "이 사건에 첨부"하면
+// 이 컬럼에 {category,id,제목,요약,첨부일} 배열로 쌓인다. 작업일지와 같은 "배열 통째로 저장" 방식.
+// [2026.09] 사건처리 워크플로우 보강 — "개요" 한 칸으로는 처리방향(어떻게 처리할지)과
+// 처리대상(무엇을 대상으로 하는지)이 뒤섞여서 사건처리개시문서 역할을 못 했다. 두 필드로
+// 나누되 기존 "개요" 컬럼은 그대로 두고 건드리지 않는다(과거 데이터 보존, 화면에서도 당분간
+// 같이 보여줌). 작업일지: 경과지(옛 기능, GLOBAL_LOG_INDEX 등)와 같은 모양({id,date,text,dueDate})
+// 의 JSON 배열 — 사건 하나에 쌓이는 진행기록. dueDate가 있으면 work_syncCaseCalendar_가
+// 법정일·하위업무와 함께 구글캘린더에 반영한다(같은 [NX:work:사건ID] 태그로 묶여서 전체재생성됨).
+// 개요: 진행/보류 중이면 "처리방향"(어떻게 처리할 계획인지), 완료면 "처리내용"(실제 어떻게
+// 처리했는지)이라는 뜻으로 화면에서 라벨만 상태에 따라 바꿔 보여준다 — 컬럼 자체는 하나.
+// 완료전법정일: 완료 처리하는 순간 법정일을 완료일(오늘)로 덮어쓰기 직전의 원래 값을 잠깐
+// 보관해두는 내부용 컬럼(화면에는 안 보여줌) — 나중에 완료를 취소(진행/보류로 되돌림)하면
+// 이 값으로 법정일을 원상복구하기 위함.
+// [2026.08] 신고 업무만 다루는 게 아니라 상담·불복(이의신청 등)도 다루므로, 세목(양도/증여/
+// 상속/불복)만으로는 부족해서 '업무유형'을 추가했다. 세목이 양도/증여/상속이면 업무유형은
+// 신고/상담 중 하나, 세목이 불복이면 업무유형이 그 세부유형(이의신청/심사청구/...)이 된다.
+// 신고 업무는 "기준일이 속한 달의 말일" 기준 N개월 뒤(말일)로 계산하고, 불복 세부유형은
+// 일/년 단위로 정해진 기간을 그대로 더한다(기준일=그 기간의 기산일, 예: 고지서 수령일).
+// 상담·해명자료는 정해진 법정기한이 없어 자동계산하지 않고 사용자가 직접 입력한 값을 쓴다.
+const WORK_DEADLINE_MONTHS_ = { transfer: 2, gift: 3, inheritance: 6 };
+
+const WORK_DEADLINE_DAYS_ = { 이의신청: 90, 심사청구: 90, 심판청구: 90, 행정소송: 90, 과세적부: 30 };
+
+// [2026-12-04] 종부 — 기준일(과세기준일, 그 해 6월 1일 — 종합부동산세법 §3·지방세법 §114)이 속한 해의 정해진 날. 토·일·공휴일이면 다음 날(국세기본법 §5① — BookkeepCal.js bkcal_roll_)
+//  신고 = 12월 15일(§16③ 「해당 연도 12월 1일부터 12월 15일까지」) · 합산배제·특례신청 = 9월 30일(§8③ 합산배제 보유현황 신고·§8⑤ 1세대1주택 특례 신청·§10의2② 공동명의 1주택자 특례 신청 「9월 16일부터 9월 30일까지」)
+const WORK_DEADLINE_FIXED_ = { jong: { 신고: [12, 15], '합산배제·특례신청': [9, 30] } };
+
+// [2026-12-08] 부가·종소·법인 사건 — 기준일 = 과세기간(예정신고기간)·사업연도 종료일. 토·일·공휴일이면 다음 날(국세기본법 §5①). 기장 진행판(BookkeepCal.js bkcal_rules_)과 같은 규칙
+//  부가 신고 = 종료일 뒤 25일(부가가치세법 §48① 예정신고·§49① 확정신고 「끝난 후 25일 이내」)
+//  종소 신고 = 다음 연도 5월 31일(소득세법 §70①) · 성실신고확인 = 6월 30일(§70의2②) — 종료일(12월 31일)이 속한 달 말일부터 5·6개월 뒤 말일
+//  법인 신고 = 사업연도 종료일이 속하는 달의 말일부터 3개월(법인세법 §60①) · 성실신고확인서를 내면 4개월(같은 항)
+const WORK_DEADLINE_BIZ_ = { vat: { 신고: { days: 25 } }, income: { 신고: { months: 5 }, 성실신고확인: { months: 6 } }, corp: { 신고: { months: 3 }, 성실신고확인: { months: 4 } } };
+
+const WORK_DEADLINE_YEARS_ = { 경정청구: 5 };
+
+// [2026.09] 세무조사 대리·자금출처소명도 상담·해명자료와 같은 이유(법정기한 없이 과세관청과
+// 협의된 처리시한)로 자동계산 대상에서 빼고 사용자가 직접 입력한 값을 쓴다.
+// [2026.09.18 신규] "상담을 자문과 상담으로 세분" — 자문도 정해진 법정기한이 없는 유형이라
+// 같은 자리에 둔다(workmanage.html의 WORK_MANUAL_DEADLINE_TYPES_와 반드시 같은 값 유지).
+const WORK_MANUAL_DEADLINE_TYPES_ = ['자문', '상담', '해명자료', '세무조사', '자금출처소명', '가족법인·가업승계']; // [2026-11-12 3차 ④] 가족법인·가업승계도 법정기한 없이 처리시한 직접
+
 // 시트를 열고, 처음 만드는 거면 헤더까지 써준다. 이미 있는 시트인데 WORK_HEADERS에 새 컬럼이
 // 추가된 상태(예: 고객ID 신규 도입)면, 기존 데이터는 그대로 두고 빠진 헤더만 뒤에 이어붙인다
 // — work_colMap_이 이름으로 컬럼을 찾으므로 위치가 중간이 아니어도 문제없다.
@@ -151,6 +232,120 @@ function work_colMap_(headers) {
   const map = {};
   WORK_HEADERS.forEach(function (name) { map[name] = headers.indexOf(name); });
   return map;
+}
+
+// dateFns.addMonths와 동일하게 동작: 같은 일(day)을 유지하되, 그 달에 없는 날짜면 그 달의
+// 말일로 맞춘다(롤오버시키지 않음). explorer.js 기한계산 팝업과 계산 결과를 일치시키기 위함.
+function work_addMonthsClamped_(date, months) {
+  const targetIndex = date.getMonth() + months;
+  const targetYear = date.getFullYear() + Math.floor(targetIndex / 12);
+  const targetMonth = ((targetIndex % 12) + 12) % 12;
+  const lastDayOfTargetMonth = new Date(targetYear, targetMonth + 1, 0).getDate();
+  const day = Math.min(date.getDate(), lastDayOfTargetMonth);
+  return new Date(targetYear, targetMonth, day);
+}
+
+// [2026-12-30] 기한 셈 — 끝 날이 토·일·공휴일이면 다음 날(국세기본법 §5① 신고·청구·서류 제출, 행정소송 90일은 같은 법 §4 → 민법 §161), 경정청구는 5년만이 아니라 3개월도 셈
+//  경정청구(국세기본법 §45의2): ①본문 법정신고기한이 지난 후 5년 · ①단서 결정·경정으로 늘어난 세액은 처분 통지를 받은 날부터 3개월(5년 안에서만) · ② 뒤늦게 생긴 사유는 안 날부터 3개월(5년과 상관없음)
+//  두 날은 불복 사건개요의 「처분통지일」·「후발사유안날」 칸. 여럿이면 가장 이른 날을 법정일로(놓치면 되돌릴 수 없는 쪽), 나머지는 work_deadlineNote_ 안내 글에.
+const WORK_FIXED_HOLIDAYS_ = ['01-01', '03-01', '05-01', '05-05', '06-06', '07-17', '08-15', '10-03', '10-09', '12-25']; // 공휴일 표(HolidayDates.js) 끝 해 뒤에만 씀 — 설·추석·대체공휴일은 해마다 달라 표에만 있음
+
+function work_ymd_(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+
+function work_holidayLastYear_() { return typeof NX_HOLIDAY_DATES_ !== 'undefined' && NX_HOLIDAY_DATES_.length ? String(NX_HOLIDAY_DATES_[NX_HOLIDAY_DATES_.length - 1]).slice(0, 4) : '0000'; }
+
+function work_rollDeadline_(ymd) {
+  let d = String(ymd || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return d;
+  for (let i = 0; i < 10; i++) {
+    if (typeof bkcal_roll_ === 'function') d = bkcal_roll_(d).ymd;
+    if (!(d.slice(0, 4) > work_holidayLastYear_() && WORK_FIXED_HOLIDAYS_.indexOf(d.slice(5)) !== -1)) break;
+    const t = new Date(d + 'T00:00:00'); t.setDate(t.getDate() + 1); d = work_ymd_(t);
+  }
+  return d;
+}
+
+// 규칙이 없으면 null. raw = 미루기 전 날, ymd = 토·일·공휴일을 미룬 날(법정일), temp = 셈할 날이 아직 없어 넣는 임시값(오늘+7일)
+function work_deadlineParts_(seMok, upType, baseDateStr, overview) {
+  const hasDaysRule = WORK_DEADLINE_DAYS_[upType] !== undefined;
+  const hasYearsRule = WORK_DEADLINE_YEARS_[upType] !== undefined;
+  const hasMonthsRule = WORK_DEADLINE_MONTHS_[seMok] !== undefined;
+  const fixedRule = (WORK_DEADLINE_FIXED_[seMok] || {})[upType]; // [2026-12-04] 종부
+  const bizRule = (WORK_DEADLINE_BIZ_[seMok] || {})[upType]; // [2026-12-08] 부가·종소·법인
+  if (!hasDaysRule && !hasYearsRule && !hasMonthsRule && !fixedRule && !bizRule) return null;
+  const done = function (raw, more) { return Object.assign({ raw: raw, ymd: work_rollDeadline_(raw), temp: false }, more || {}); };
+  const ov = overview && typeof overview === 'object' ? overview : {};
+  const dayOf = function (v) { const s = String(v || '').trim().slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(new Date(s + 'T00:00:00').getTime()) ? s : ''; };
+  const plusMonths = function (s, n) { return work_ymd_(work_addMonthsClamped_(new Date(s + 'T00:00:00'), n)); };
+  if (hasYearsRule) {
+    const b = dayOf(baseDateStr), notice = dayOf(ov.처분통지일), known = dayOf(ov.후발사유안날), more = {};
+    if (b) more.five = plusMonths(b, WORK_DEADLINE_YEARS_[upType] * 12);
+    if (notice) { more.notice = notice; more.notice3 = plusMonths(notice, 3); if (more.five && more.notice3 > more.five) more.notice3 = more.five; }
+    if (known) { more.known = known; more.known3 = plusMonths(known, 3); }
+    const raws = [more.notice3, more.known3].filter(Boolean).sort();
+    if (raws.length || more.five) return done(raws[0] || more.five, more);
+  }
+
+  // [2026.09] 기준일(양도일·증여일·사망일 등)을 아직 안 입력한 상태 — 계산할 원시데이터가
+  // 없을 뿐, 이 세목/업무유형엔 분명히 기한 규칙이 있으므로 빈 값으로 두지 않는다. 상담처럼
+  // "우선 오늘부터 1주일"을 임시 기본값으로 잡아, 사건이 목록·대시보드 마감임박 집계에서
+  // 조용히 누락되지 않게 한다. 기준일을 입력하면(사건개요서 저장 시 recalc) 그 즉시 이
+  // 임시값이 진짜 기한으로 다시 계산된다.
+  if (!baseDateStr) {
+    const d = new Date();
+    d.setDate(d.getDate() + 7);
+    const s = Utilities.formatDate(d, Session.getScriptTimeZone(), 'yyyy-MM-dd');
+    return { raw: s, ymd: s, temp: true };
+  }
+  const base = new Date(baseDateStr + 'T00:00:00');
+  if (isNaN(base.getTime())) return null;
+  // [2026-12-04] 종부 — 기준일이 속한 해의 정해진 날
+  if (fixedRule) return done(base.getFullYear() + '-' + String(fixedRule[0]).padStart(2, '0') + '-' + String(fixedRule[1]).padStart(2, '0'));
+  if (bizRule) { // [2026-12-08] 부가(종료일 뒤 25일)·종소·법인(종료일이 속한 달 말일부터 N개월 뒤 말일)
+    let bd;
+    if (bizRule.days) { bd = new Date(base); bd.setDate(bd.getDate() + bizRule.days); }
+    else { const me = new Date(base.getFullYear(), base.getMonth() + 1, 0), rg = work_addMonthsClamped_(me, bizRule.months); bd = new Date(rg.getFullYear(), rg.getMonth() + 1, 0); }
+    return done(work_ymd_(bd));
+  }
+  // 불복 세부유형(이의신청/심사청구/심판청구/행정소송/과세적부) — 기준일(기산일)로부터 며칠
+  // 이내인지가 정해져 있으므로, 말일 정렬 없이 그 일수만큼 그대로 더한다.
+  if (hasDaysRule) {
+    const d = new Date(base);
+    d.setDate(d.getDate() + WORK_DEADLINE_DAYS_[upType]);
+    return done(work_ymd_(d));
+  }
+  if (!hasMonthsRule) return null;
+  const months = WORK_DEADLINE_MONTHS_[seMok];
+  const monthEnd = new Date(base.getFullYear(), base.getMonth() + 1, 0); // 기준일이 속한 달의 말일
+  const rough = work_addMonthsClamped_(monthEnd, months);
+  // [2026.08 버그수정] work_addMonthsClamped_는 day-of-month를 그대로 유지하며 개월수만 더하는
+  // 방식이라(예: 6/30 + 6개월 → 12/30), 도착한 달이 원래 달보다 길면 진짜 말일(12/31)이 아닌
+  // 어중간한 날짜가 나오는 문제가 있었다. 실사용으로 확인된 규칙("발생일의 말일로부터 각각
+  // N개월이 되는 달의 말일")대로, 도착한 달의 말일로 한 번 더 강제로 맞춘다.
+  return done(work_ymd_(new Date(rough.getFullYear(), rough.getMonth() + 1, 0)));
+}
+
+function work_casePartsOf_(c) { return !c || WORK_MANUAL_DEADLINE_TYPES_.indexOf(c.업무유형) !== -1 ? null : work_deadlineParts_(c.세목, c.업무유형, c.기준일, c.사건개요); }
+
+// 법정일 옆에 보일 안내 글(처리개요·사건 목록·넥스가 같이 씀) — 없으면 ''
+function work_deadlineNote_(c) {
+  if (!c || caseClosed_(c)) return '';
+  const p = work_casePartsOf_(c); if (!p) return '';
+  const out = [], s = String(c.법정일 || ''), claim = WORK_DEADLINE_YEARS_[c.업무유형] !== undefined;
+  const law = c.업무유형 === '행정소송' ? '국세기본법 §4·민법 §161' : '국세기본법 §5①';
+  if (claim) {
+    if (p.notice3) out.push('결정·경정으로 늘어난 세액은 통지 받은 날(' + p.notice + ')부터 3개월 — ' + work_rollDeadline_(p.notice3) + '까지(국세기본법 §45의2① 단서, 5년 안에서만' + (p.five ? '' : ' — 법정신고기한을 적으면 5년도 견줌') + ')');
+    if (p.known3) out.push('뒤늦게 생긴 사유는 안 날(' + p.known + ')부터 3개월 — ' + work_rollDeadline_(p.known3) + '까지(국세기본법 §45의2②)');
+    if (p.five) out.push('당초 신고한 세액은 법정신고기한 뒤 5년 — ' + work_rollDeadline_(p.five) + '까지(국세기본법 §45의2①)');
+    if (!p.notice3 && !p.known3) out.push('⚠ 3개월 기한이 먼저 올 수 있음 — 결정·경정으로 늘어난 세액은 통지 받은 날부터 3개월(국세기본법 §45의2① 단서), 뒤늦게 생긴 사유(판결·계약 해제 등)는 안 날부터 3개월(②). 해당하면 처리개요에 그 날을 적어 주세요');
+    if (s && !p.temp && s !== p.ymd && s !== p.raw) out.push('적힌 법정일 ' + s + '은(는) 그대로 둠(셈한 기한 ' + p.ymd + ')');
+  }
+  if (!p.temp && p.ymd !== p.raw) {
+    if (s === p.raw) out.push('적힌 날 ' + p.raw + '은(는) 토·일·공휴일이라 실제 기한은 ' + p.ymd + '(' + law + ')');
+    else if (s === p.ymd) out.push(p.raw + '이(가) 토·일·공휴일이라 ' + p.ymd + '까지(' + law + ')');
+  }
+  if (!p.temp && p.ymd.slice(0, 4) > work_holidayLastYear_()) out.push(p.ymd.slice(0, 4) + '년 설·추석·대체공휴일은 아직 공휴일 표에 없음 — 가까워지면 다시 확인');
+  return out.join(' · ');
 }
 
 // [2026.09.23 신규] work_readRow_와 work_computeCanonicalCaseFolderNames_(폴더명 점검 도구)가
@@ -251,6 +446,7 @@ function work_readRow_(col, rowValues) {
     의뢰일: sheetDateStr_(rowValues[col.의뢰일]),
     기준일: sheetDateStr_(rowValues[col.기준일]),
     법정일: sheetDateStr_(rowValues[col.법정일]),
+    법정일안내: work_deadlineNote_({ 세목: rowValues[col.세목], 업무유형: rowValues[col.업무유형], 기준일: sheetDateStr_(rowValues[col.기준일]), 법정일: sheetDateStr_(rowValues[col.법정일]), 상태: rowValues[col.상태], 사건개요: caseOverview }), // [2026-12-30] 읽을 때 만드는 글 — 시트 칸 아님
     납세자: taxpayerForRead_,
     상태: rowValues[col.상태],
     완료전법정일: sheetDateStr_(rowValues[col.완료전법정일]),
@@ -293,6 +489,8 @@ function work_findCaseRow_(sheet, col, caseId) {
   }
   return null;
 }
+
+function caseClosed_(c) { const s = String((c && typeof c === 'object') ? (c.상태 || '') : (c || '')).trim(); return s === '완료' || s === '취소'; }
 
 function jsonResponse(obj) {
   return ContentService
@@ -2033,6 +2231,10 @@ function docBankStmtParse_(text) {
 }
 
 function docMdTable_(rows) { rows = rows.filter(function (x) { return x[1] !== undefined && x[1] !== null && x[1] !== ''; }); return rows.length ? '| 항목 | 내용 |\n|---|---|\n' + rows.map(function (x) { return '| ' + x[0] + ' | ' + String(x[1]).replace(/\|/g, '/').replace(/\n/g, ' ') + ' |'; }).join('\n') : ''; }
+
+// 자동 생성 — tools/build-holidays.js가 조견표 1부-02(reftables/1부-02.json)에서 뽑음. 직접 고치지 말 것.
+// 법정 공휴일·대체공휴일·임시공휴일 (2015~2027) · 날짜 395개(2005-01-01~2027-12-27)
+var NX_HOLIDAY_DATES_ = ["2005-01-01","2005-02-08","2005-02-09","2005-02-10","2005-03-01","2005-04-05","2005-05-05","2005-05-15","2005-06-06","2005-07-17","2005-08-15","2005-09-17","2005-09-18","2005-09-19","2005-10-03","2005-12-25","2006-01-01","2006-01-28","2006-01-29","2006-01-30","2006-03-01","2006-05-05","2006-06-06","2006-07-17","2006-08-15","2006-10-03","2006-10-05","2006-10-06","2006-10-07","2006-12-25","2007-01-01","2007-02-17","2007-02-18","2007-02-19","2007-03-01","2007-05-05","2007-05-24","2007-06-06","2007-07-17","2007-08-15","2007-09-24","2007-09-25","2007-09-26","2007-10-03","2007-12-19","2007-12-25","2008-01-01","2008-02-06","2008-02-07","2008-02-08","2008-03-01","2008-04-09","2008-05-05","2008-05-12","2008-06-06","2008-08-15","2008-09-13","2008-09-14","2008-09-15","2008-10-03","2008-12-25","2009-01-01","2009-01-25","2009-01-26","2009-01-27","2009-03-01","2009-05-02","2009-05-05","2009-06-06","2009-08-15","2009-10-02","2009-10-03","2009-10-04","2009-12-25","2010-01-01","2010-02-13","2010-02-14","2010-02-15","2010-03-01","2010-05-05","2010-05-21","2010-06-02","2010-06-06","2010-08-15","2010-09-21","2010-09-22","2010-09-23","2010-10-03","2010-12-25","2011-01-01","2011-02-02","2011-02-03","2011-02-04","2011-03-01","2011-05-05","2011-05-10","2011-06-06","2011-08-15","2011-09-11","2011-09-12","2011-09-13","2011-10-03","2011-12-25","2012-01-01","2012-01-22","2012-01-23","2012-01-24","2012-03-01","2012-04-11","2012-05-05","2012-05-28","2012-06-06","2012-08-15","2012-09-29","2012-09-30","2012-10-01","2012-10-03","2012-12-19","2012-12-25","2013-01-01","2013-02-09","2013-02-10","2013-02-11","2013-03-01","2013-05-05","2013-05-17","2013-06-06","2013-08-15","2013-09-18","2013-09-19","2013-09-20","2013-10-03","2013-10-09","2013-12-25","2014-01-01","2014-01-30","2014-01-31","2014-02-01","2014-03-01","2014-05-05","2014-05-06","2014-06-04","2014-06-06","2014-08-15","2014-09-07","2014-09-08","2014-09-09","2014-09-10","2014-10-03","2014-10-09","2014-12-25","2015-01-01","2015-02-18","2015-02-19","2015-02-20","2015-03-01","2015-05-05","2015-05-25","2015-06-06","2015-08-14","2015-08-15","2015-09-26","2015-09-27","2015-09-28","2015-09-29","2015-10-03","2015-10-09","2015-12-25","2016-01-01","2016-02-07","2016-02-08","2016-02-09","2016-02-10","2016-03-01","2016-04-13","2016-05-05","2016-05-06","2016-05-14","2016-06-06","2016-08-15","2016-09-14","2016-09-15","2016-09-16","2016-10-03","2016-10-09","2016-12-25","2017-01-01","2017-01-27","2017-01-28","2017-01-29","2017-01-30","2017-03-01","2017-05-03","2017-05-05","2017-05-09","2017-06-06","2017-08-15","2017-10-02","2017-10-03","2017-10-04","2017-10-05","2017-10-06","2017-10-09","2017-12-25","2018-01-01","2018-02-15","2018-02-16","2018-02-17","2018-03-01","2018-05-05","2018-05-07","2018-05-22","2018-06-06","2018-06-13","2018-08-15","2018-09-23","2018-09-24","2018-09-25","2018-09-26","2018-10-03","2018-10-09","2018-12-25","2019-01-01","2019-02-04","2019-02-05","2019-02-06","2019-03-01","2019-05-05","2019-05-06","2019-05-12","2019-06-06","2019-08-15","2019-09-12","2019-09-13","2019-09-14","2019-10-03","2019-10-09","2019-12-25","2020-01-01","2020-01-24","2020-01-25","2020-01-26","2020-01-27","2020-03-01","2020-04-15","2020-04-30","2020-05-05","2020-06-06","2020-08-15","2020-08-17","2020-09-30","2020-10-01","2020-10-02","2020-10-03","2020-10-09","2020-12-25","2021-01-01","2021-02-11","2021-02-12","2021-02-13","2021-03-01","2021-05-05","2021-05-19","2021-06-06","2021-08-15","2021-08-16","2021-09-20","2021-09-21","2021-09-22","2021-10-03","2021-10-04","2021-10-09","2021-10-11","2021-12-25","2022-01-01","2022-01-31","2022-02-01","2022-02-02","2022-03-01","2022-03-09","2022-05-05","2022-05-08","2022-06-01","2022-06-06","2022-08-15","2022-09-09","2022-09-10","2022-09-11","2022-09-12","2022-10-03","2022-10-09","2022-10-10","2022-12-25","2023-01-01","2023-01-21","2023-01-22","2023-01-23","2023-01-24","2023-03-01","2023-05-05","2023-05-27","2023-05-29","2023-06-06","2023-08-15","2023-09-28","2023-09-29","2023-09-30","2023-10-02","2023-10-03","2023-10-09","2023-12-25","2024-01-01","2024-02-09","2024-02-10","2024-02-11","2024-02-12","2024-03-01","2024-04-10","2024-05-05","2024-05-06","2024-05-15","2024-06-06","2024-08-15","2024-09-16","2024-09-17","2024-09-18","2024-10-01","2024-10-03","2024-10-09","2024-12-25","2025-01-01","2025-01-27","2025-01-28","2025-01-29","2025-01-30","2025-03-01","2025-03-03","2025-05-05","2025-05-06","2025-06-03","2025-06-06","2025-08-15","2025-10-03","2025-10-05","2025-10-06","2025-10-07","2025-10-08","2025-10-09","2025-12-25","2026-01-01","2026-02-16","2026-02-17","2026-02-18","2026-03-01","2026-03-02","2026-05-01","2026-05-05","2026-05-24","2026-05-25","2026-06-03","2026-06-06","2026-07-17","2026-08-15","2026-08-17","2026-09-24","2026-09-25","2026-09-26","2026-10-03","2026-10-05","2026-10-09","2026-12-25","2027-01-01","2027-02-06","2027-02-07","2027-02-08","2027-02-09","2027-03-01","2027-05-01","2027-05-03","2027-05-05","2027-05-13","2027-06-06","2027-07-17","2027-07-19","2027-08-15","2027-08-16","2027-09-14","2027-09-15","2027-09-16","2027-10-03","2027-10-04","2027-10-09","2027-10-11","2027-12-25","2027-12-27"];
 
 // 저절로 만든 파일 — 고치지 말고 tools/build-name-words.js를 다시 돌릴 것(빈 서식 629장·법령 131개에서 뽑음, 고객 자료 없음)
 // 「사람 이름이 될 수 없는 낱말」 — 두 글자 3234개·세 글자 5956개(성씨로 시작하는 것 + 증명서 낱말). 붙여 적어 길이로 자른다.

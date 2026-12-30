@@ -1166,6 +1166,19 @@ function aiConfirmToolCard_(block, clientActions, kind, label, gasAction, payloa
   return { type: 'tool_result', tool_use_id: block.id, content: JSON.stringify({ status: 'proposed', note: '아직 실행하지 않았다 — 화면에 [실행] 확인 카드를 띄웠다. 사용자가 내용을 보고 눌러야 실행된다. 이미 했다고 말하지 마라.' }) };
 }
 
+// [2026.12.30] 넥스가 사건을 취소로 바꾸려 할 때 — update_work_case_status와 screen_action work_update_case가 같은 카드를 쓴다(카드 글은 서버가 실제 사건으로 만듦)
+//  돌려줌: { error… } | { already: true } | { payload, summary }
+function aiCaseCancelCard_(input, contextPath) {
+  const rc = work_resolveCase_(input, contextPath);
+  if (rc.error) return rc;
+  if (String(rc.row[rc.col.상태] || '').trim() === '취소') return { already: true };
+  const cid = rc.row[rc.col.id], why = String(input.cancelReason || '').trim().slice(0, 200);
+  return {
+    payload: { id: cid, 상태: '취소', 취소사유: why },
+    summary: '사건 「' + String(rc.row[rc.col.사건명] || cid) + '」을(를) 취소로 둡니다' + (why ? '(사유: ' + why + ')' : '') + ' — 기한 알림·달력에서 빠지고 남은 질문이 닫힙니다. 폴더·대화·수금 기록은 그대로입니다.'
+  };
+}
+
 function job_buildProposal_(input) {
   const spec = JOB_PROPOSE_ACTIONS_[input.action];
   if (!spec) return { error: '제안할 수 없는 작업입니다: ' + input.action };
@@ -1396,7 +1409,7 @@ const JOB_AI_TOOLS_ = [
     description: '되돌리기 어려운 job 작업을 사용자에게 "제안"한다 — 실행하지 않는다. 화면에 [실행] 버튼이 뜨고 사용자가 눌러야 실제로 실행된다. 반드시 summary에 무엇을 하는지 한두 문장으로 쓰고, 답변에서도 "제안을 띄웠으니 확인 후 실행을 누르라"고 안내하라(이미 했다고 말하지 마라). '
       + 'action별 params: booking_approve{rowIndex,eventId,phone,reservedDate,reservedTime} / booking_reject{rowIndex,phone} / booking_link_case{rowIndex,caseId} / booking_cancel{rowIndex} — 값은 job_lookup(bookings) 결과 그대로. '
       + 'client_sms{고객ID,message,caseId(선택: 이 문자가 걸린 사건 — 사건 처리일지에도 남음)}(고객ID는 list_clients로 확인; 보낸 문자는 상담 기록에 남고, 세무사님이 카드에서 글을 고쳐 보낼 수 있다) / '
-      + 'case_update{id, 바꿀 항목들…}(작업관리 사건 필드: 상태·법정일·처리방향·처리대상·개요·사건개요(JSON 문자열) 등; 폴더ID·고객ID 등 연결정보는 못 바꿈) / '
+      + 'case_update{id, 바꿀 항목들…}(작업관리 사건 필드: 상태·법정일·처리방향·처리대상·개요·사건개요(JSON 문자열 — 통째로 바뀌므로 있던 칸도 함께; 경정청구 사건은 처분통지일·후발사유안날을 넣으면 법정일을 3개월로 다시 셈) 등; 폴더ID·고객ID 등 연결정보는 못 바꿈) / '
       + 'memo_save{content}(메모 저장 창을 열어 사용자가 저장 위치를 고름) / blog_naver{content}·blog_google{content}(블로그 글 전문 — 공개 발행이므로 내용을 summary에 요약) / '
       + 'eum_draft{pid, text}(이음챗 고객 대화방 입력칸에 네가 쓴 답 초안을 넣는다 — 보내기는 세무사님이 고쳐서 누르신다. 고객에게 바로 보내는 길은 없다. pid는 job_lookup kind=eumchat으로 먼저 본다. 완성본 보고서를 고객 방으로 보내기(파일로·보기만)는 보고서 탭 「📤」 발행, 고객 화면 「받을 서류」에 올리기는 이음챗 「서류요청」 — screen_action{find}로 찾아 [실행] 카드로) / '
       + 'wehago_jnl{client, ym:"2026-01", day, lines:[{side:차변|대변, code, amt, memo}]}(위하고 일반전표입력에 직접 전표를 넣자고 제안 — 차변 합 = 대변 합일 때만, 한 번에 10줄까지, 위하고에 보이는 달이 ym과 다르면 넣지 않음, 세무사님 [실행]으로만) · wehago_send{client, sq:[일련번호…]}(위하고 통장 줄 전표전송을 제안 — 세무사님 [실행]으로만 보내고, 계정이 들어간 확정가능 줄만·한 번에 20줄까지) · wehago_acct{client, rows:[{sq, date, title, amt, code}]}(위하고 통장 미추천 줄에 상대계정을 넣자고 제안 — rows는 wehago action=acctPlan 결과 그대로에 code(계정 앞 세 자리, wehago action=account로 확인)만 정해 넣는다. 세무사님이 정해 주신 계정이나 acctPlan의 안(sug)만 쓰고 짐작으로 채우지 않는다. [실행]을 누르면 그 PC 위하고에서 한 줄씩 넣고 다시 조회해 확인하며, 전표전송은 하지 않는다. 지금은 쓰기 시험 거래처에서만 된다) / '
@@ -7775,7 +7788,7 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
       if (block.name === 'screen_action') {
         const sr = typeof nexScreenRun_ === 'function' ? nexScreenRun_(block.input || {}, nxCaseId_ || '') : { error: '화면 일 대행 길이 이 판에 없음' };
         if (sr.error) return { type: 'tool_result', tool_use_id: block.id, is_error: true, content: String(sr.error) };
-        if (sr.card) { clientActions.push(sr.card); return { type: 'tool_result', tool_use_id: block.id, content: JSON.stringify({ status: 'proposed', note: '화면에 [실행] 카드를 띄웠다. 아직 실행되지 않았다 — 세무사님이 누르셔야 실행된다.' }) }; }
+        if (sr.card) { clientActions.push(sr.card); return { type: 'tool_result', tool_use_id: block.id, content: JSON.stringify({ status: 'proposed', note: sr.note || '화면에 [실행] 카드를 띄웠다. 아직 실행되지 않았다 — 세무사님이 누르셔야 실행된다.' }) }; }
         return { type: 'tool_result', tool_use_id: block.id, content: typeof sr.result === 'string' ? sr.result : JSON.stringify(sr.result) };
       }
       if (block.name === 'job_propose_action') {
@@ -8552,12 +8565,10 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
         const targetPath = (body.context && Array.isArray(body.context.currentPath)) ? body.context.currentPath : [];
         // [2026.12.04 취소 ㉤] 넥스가 사건을 취소로 바꾸는 것은 사건 삭제와 같은 무게 — 바로 하지 않고 [실행] 확인 카드로(카드 글은 서버가 실제 사건으로 만듦)
         if (String(input.status || '').trim() === '취소') {
-          const rc = work_resolveCase_(input, targetPath);
-          if (rc.error) return { type: 'tool_result', tool_use_id: block.id, content: JSON.stringify(rc) };
-          const cid = rc.row[rc.col.id], why = String(input.cancelReason || '').trim().slice(0, 200);
-          if (String(rc.row[rc.col.상태] || '').trim() === '취소') return { type: 'tool_result', tool_use_id: block.id, content: JSON.stringify({ success: true, note: '이미 취소 상태인 사건이다.' }) };
-          return aiConfirmToolCard_(block, clientActions, 'case_cancel', '사건 취소', 'work_update_case', { id: cid, 상태: '취소', 취소사유: why },
-            '사건 「' + String(rc.row[rc.col.사건명] || cid) + '」을(를) 취소로 둡니다' + (why ? '(사유: ' + why + ')' : '') + ' — 기한 알림·달력에서 빠지고 남은 질문이 닫힙니다. 폴더·대화·수금 기록은 그대로입니다.');
+          const cc = aiCaseCancelCard_(input, targetPath);
+          if (cc.error) return { type: 'tool_result', tool_use_id: block.id, content: JSON.stringify(cc) };
+          if (cc.already) return { type: 'tool_result', tool_use_id: block.id, content: JSON.stringify({ success: true, note: '이미 취소 상태인 사건이다.' }) };
+          return aiConfirmToolCard_(block, clientActions, 'case_cancel', '사건 취소', 'work_update_case', cc.payload, cc.summary);
         }
         const resultObj = toolUpdateWorkCaseStatus(input, targetPath);
         if (resultObj && resultObj.success) clientActions.push({ type: 'work_manage_changed' });
@@ -15397,13 +15408,42 @@ function work_addMonthsClamped_(date, months) {
 
 // [2026-12-04] 한글 세목 이름 → 열쇠(장부 계산 세목이 아닌 것 — 양도·증여·상속은 ledgerTaxCode_). 넥스·작업관리가 「종부」·「종합부동산세」로 보내도 jong으로
 function work_semokAlias_(x) { const s = String(x || '').trim(); return ({ 종부: 'jong', 종부세: 'jong', 종합부동산세: 'jong', 불복: 'objection', 사업: 'business', 부가: 'vat', 부가세: 'vat', 부가가치세: 'vat', 종소: 'income', 종소세: 'income', 종합소득세: 'income', 법인: 'corp', 법인세: 'corp' })[s] || s; } // [2026-12-08] 부가·종소·법인
-function work_calcDeadline_(seMok, upType, baseDateStr) {
+// [2026-12-30] 기한 셈 — 끝 날이 토·일·공휴일이면 다음 날(국세기본법 §5① 신고·청구·서류 제출, 행정소송 90일은 같은 법 §4 → 민법 §161), 경정청구는 5년만이 아니라 3개월도 셈
+//  경정청구(국세기본법 §45의2): ①본문 법정신고기한이 지난 후 5년 · ①단서 결정·경정으로 늘어난 세액은 처분 통지를 받은 날부터 3개월(5년 안에서만) · ② 뒤늦게 생긴 사유는 안 날부터 3개월(5년과 상관없음)
+//  두 날은 불복 사건개요의 「처분통지일」·「후발사유안날」 칸. 여럿이면 가장 이른 날을 법정일로(놓치면 되돌릴 수 없는 쪽), 나머지는 work_deadlineNote_ 안내 글에.
+const WORK_FIXED_HOLIDAYS_ = ['01-01', '03-01', '05-01', '05-05', '06-06', '07-17', '08-15', '10-03', '10-09', '12-25']; // 공휴일 표(HolidayDates.js) 끝 해 뒤에만 씀 — 설·추석·대체공휴일은 해마다 달라 표에만 있음
+function work_ymd_(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function work_holidayLastYear_() { return typeof NX_HOLIDAY_DATES_ !== 'undefined' && NX_HOLIDAY_DATES_.length ? String(NX_HOLIDAY_DATES_[NX_HOLIDAY_DATES_.length - 1]).slice(0, 4) : '0000'; }
+function work_rollDeadline_(ymd) {
+  let d = String(ymd || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return d;
+  for (let i = 0; i < 10; i++) {
+    if (typeof bkcal_roll_ === 'function') d = bkcal_roll_(d).ymd;
+    if (!(d.slice(0, 4) > work_holidayLastYear_() && WORK_FIXED_HOLIDAYS_.indexOf(d.slice(5)) !== -1)) break;
+    const t = new Date(d + 'T00:00:00'); t.setDate(t.getDate() + 1); d = work_ymd_(t);
+  }
+  return d;
+}
+// 규칙이 없으면 null. raw = 미루기 전 날, ymd = 토·일·공휴일을 미룬 날(법정일), temp = 셈할 날이 아직 없어 넣는 임시값(오늘+7일)
+function work_deadlineParts_(seMok, upType, baseDateStr, overview) {
   const hasDaysRule = WORK_DEADLINE_DAYS_[upType] !== undefined;
   const hasYearsRule = WORK_DEADLINE_YEARS_[upType] !== undefined;
   const hasMonthsRule = WORK_DEADLINE_MONTHS_[seMok] !== undefined;
   const fixedRule = (WORK_DEADLINE_FIXED_[seMok] || {})[upType]; // [2026-12-04] 종부
   const bizRule = (WORK_DEADLINE_BIZ_[seMok] || {})[upType]; // [2026-12-08] 부가·종소·법인
-  if (!hasDaysRule && !hasYearsRule && !hasMonthsRule && !fixedRule && !bizRule) return '';
+  if (!hasDaysRule && !hasYearsRule && !hasMonthsRule && !fixedRule && !bizRule) return null;
+  const done = function (raw, more) { return Object.assign({ raw: raw, ymd: work_rollDeadline_(raw), temp: false }, more || {}); };
+  const ov = overview && typeof overview === 'object' ? overview : {};
+  const dayOf = function (v) { const s = String(v || '').trim().slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(new Date(s + 'T00:00:00').getTime()) ? s : ''; };
+  const plusMonths = function (s, n) { return work_ymd_(work_addMonthsClamped_(new Date(s + 'T00:00:00'), n)); };
+  if (hasYearsRule) {
+    const b = dayOf(baseDateStr), notice = dayOf(ov.처분통지일), known = dayOf(ov.후발사유안날), more = {};
+    if (b) more.five = plusMonths(b, WORK_DEADLINE_YEARS_[upType] * 12);
+    if (notice) { more.notice = notice; more.notice3 = plusMonths(notice, 3); if (more.five && more.notice3 > more.five) more.notice3 = more.five; }
+    if (known) { more.known = known; more.known3 = plusMonths(known, 3); }
+    const raws = [more.notice3, more.known3].filter(Boolean).sort();
+    if (raws.length || more.five) return done(raws[0] || more.five, more);
+  }
 
   // [2026.09] 기준일(양도일·증여일·사망일 등)을 아직 안 입력한 상태 — 계산할 원시데이터가
   // 없을 뿐, 이 세목/업무유형엔 분명히 기한 규칙이 있으므로 빈 값으로 두지 않는다. 상담처럼
@@ -15413,34 +15453,27 @@ function work_calcDeadline_(seMok, upType, baseDateStr) {
   if (!baseDateStr) {
     const d = new Date();
     d.setDate(d.getDate() + 7);
-    return Utilities.formatDate(d, Session.getScriptTimeZone(), 'yyyy-MM-dd');
+    const s = Utilities.formatDate(d, Session.getScriptTimeZone(), 'yyyy-MM-dd');
+    return { raw: s, ymd: s, temp: true };
   }
   const base = new Date(baseDateStr + 'T00:00:00');
-  if (isNaN(base.getTime())) return '';
-  if (fixedRule) { // [2026-12-04] 종부 — 기준일이 속한 해의 정해진 날, 토·일·공휴일이면 다음 날
-    const ymd = base.getFullYear() + '-' + String(fixedRule[0]).padStart(2, '0') + '-' + String(fixedRule[1]).padStart(2, '0');
-    return typeof bkcal_roll_ === 'function' ? bkcal_roll_(ymd).ymd : ymd;
-  }
-  if (bizRule) { // [2026-12-08] 부가(종료일 뒤 25일)·종소·법인(종료일이 속한 달 말일부터 N개월 뒤 말일) — 토·일·공휴일이면 다음 날
+  if (isNaN(base.getTime())) return null;
+  // [2026-12-04] 종부 — 기준일이 속한 해의 정해진 날
+  if (fixedRule) return done(base.getFullYear() + '-' + String(fixedRule[0]).padStart(2, '0') + '-' + String(fixedRule[1]).padStart(2, '0'));
+  if (bizRule) { // [2026-12-08] 부가(종료일 뒤 25일)·종소·법인(종료일이 속한 달 말일부터 N개월 뒤 말일)
     let bd;
     if (bizRule.days) { bd = new Date(base); bd.setDate(bd.getDate() + bizRule.days); }
     else { const me = new Date(base.getFullYear(), base.getMonth() + 1, 0), rg = work_addMonthsClamped_(me, bizRule.months); bd = new Date(rg.getFullYear(), rg.getMonth() + 1, 0); }
-    const bymd = bd.getFullYear() + '-' + String(bd.getMonth() + 1).padStart(2, '0') + '-' + String(bd.getDate()).padStart(2, '0');
-    return typeof bkcal_roll_ === 'function' ? bkcal_roll_(bymd).ymd : bymd;
+    return done(work_ymd_(bd));
   }
-
   // 불복 세부유형(이의신청/심사청구/심판청구/행정소송/과세적부) — 기준일(기산일)로부터 며칠
   // 이내인지가 정해져 있으므로, 말일 정렬 없이 그 일수만큼 그대로 더한다.
   if (hasDaysRule) {
     const d = new Date(base);
     d.setDate(d.getDate() + WORK_DEADLINE_DAYS_[upType]);
-    return Utilities.formatDate(d, Session.getScriptTimeZone(), 'yyyy-MM-dd');
+    return done(work_ymd_(d));
   }
-  // 경정청구 — 법정신고기한(기준일)으로부터 N년이 되는 날(같은 월/일).
-  if (hasYearsRule) {
-    const d = new Date(base.getFullYear() + WORK_DEADLINE_YEARS_[upType], base.getMonth(), base.getDate());
-    return Utilities.formatDate(d, Session.getScriptTimeZone(), 'yyyy-MM-dd');
-  }
+  if (!hasMonthsRule) return null;
   const months = WORK_DEADLINE_MONTHS_[seMok];
   const monthEnd = new Date(base.getFullYear(), base.getMonth() + 1, 0); // 기준일이 속한 달의 말일
   const rough = work_addMonthsClamped_(monthEnd, months);
@@ -15448,8 +15481,46 @@ function work_calcDeadline_(seMok, upType, baseDateStr) {
   // 방식이라(예: 6/30 + 6개월 → 12/30), 도착한 달이 원래 달보다 길면 진짜 말일(12/31)이 아닌
   // 어중간한 날짜가 나오는 문제가 있었다. 실사용으로 확인된 규칙("발생일의 말일로부터 각각
   // N개월이 되는 달의 말일")대로, 도착한 달의 말일로 한 번 더 강제로 맞춘다.
-  const deadline = new Date(rough.getFullYear(), rough.getMonth() + 1, 0);
-  return Utilities.formatDate(deadline, Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  return done(work_ymd_(new Date(rough.getFullYear(), rough.getMonth() + 1, 0)));
+}
+function work_calcDeadline_(seMok, upType, baseDateStr, overview) {
+  const p = work_deadlineParts_(seMok, upType, baseDateStr, overview);
+  return p ? p.ymd : '';
+}
+function work_ovOf_(v) { if (v && typeof v === 'object') return v; try { const o = JSON.parse(v || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; } }
+function work_casePartsOf_(c) { return !c || WORK_MANUAL_DEADLINE_TYPES_.indexOf(c.업무유형) !== -1 ? null : work_deadlineParts_(c.세목, c.업무유형, c.기준일, c.사건개요); }
+// 휴일을 미루지 않던 때 저장된 법정일이면 미룬 날, 그 밖(세무사님이 직접 적으신 날 포함)은 적힌 그대로 — 「기한이 지났다」를 가릴 때 씀(시트 값은 안 바꿈)
+function work_dueEffective_(c) {
+  const s = String(c && c.법정일 || ''), p = s ? work_casePartsOf_(c) : null;
+  return p && !p.temp && s === p.raw ? p.ymd : s;
+}
+// 법정일 옆에 보일 안내 글(처리개요·사건 목록·넥스가 같이 씀) — 없으면 ''
+function work_deadlineNote_(c) {
+  if (!c || caseClosed_(c)) return '';
+  const p = work_casePartsOf_(c); if (!p) return '';
+  const out = [], s = String(c.법정일 || ''), claim = WORK_DEADLINE_YEARS_[c.업무유형] !== undefined;
+  const law = c.업무유형 === '행정소송' ? '국세기본법 §4·민법 §161' : '국세기본법 §5①';
+  if (claim) {
+    if (p.notice3) out.push('결정·경정으로 늘어난 세액은 통지 받은 날(' + p.notice + ')부터 3개월 — ' + work_rollDeadline_(p.notice3) + '까지(국세기본법 §45의2① 단서, 5년 안에서만' + (p.five ? '' : ' — 법정신고기한을 적으면 5년도 견줌') + ')');
+    if (p.known3) out.push('뒤늦게 생긴 사유는 안 날(' + p.known + ')부터 3개월 — ' + work_rollDeadline_(p.known3) + '까지(국세기본법 §45의2②)');
+    if (p.five) out.push('당초 신고한 세액은 법정신고기한 뒤 5년 — ' + work_rollDeadline_(p.five) + '까지(국세기본법 §45의2①)');
+    if (!p.notice3 && !p.known3) out.push('⚠ 3개월 기한이 먼저 올 수 있음 — 결정·경정으로 늘어난 세액은 통지 받은 날부터 3개월(국세기본법 §45의2① 단서), 뒤늦게 생긴 사유(판결·계약 해제 등)는 안 날부터 3개월(②). 해당하면 처리개요에 그 날을 적어 주세요');
+    if (s && !p.temp && s !== p.ymd && s !== p.raw) out.push('적힌 법정일 ' + s + '은(는) 그대로 둠(셈한 기한 ' + p.ymd + ')');
+  }
+  if (!p.temp && p.ymd !== p.raw) {
+    if (s === p.raw) out.push('적힌 날 ' + p.raw + '은(는) 토·일·공휴일이라 실제 기한은 ' + p.ymd + '(' + law + ')');
+    else if (s === p.ymd) out.push(p.raw + '이(가) 토·일·공휴일이라 ' + p.ymd + '까지(' + law + ')');
+  }
+  if (!p.temp && p.ymd.slice(0, 4) > work_holidayLastYear_()) out.push(p.ymd.slice(0, 4) + '년 설·추석·대체공휴일은 아직 공휴일 표에 없음 — 가까워지면 다시 확인');
+  return out.join(' · ');
+}
+// 처리개요의 처분통지일·후발사유안날만 바뀐 저장에서 법정일을 다시 셈할지 — 지금 적힌 날이 저절로 셈한 값일 때만(세무사님이 직접 적으신 날은 그대로)
+function work_deadlineIsAuto_(stored, parts, madeDates) {
+  if (!stored) return true;
+  if (!parts) return false;
+  if (!parts.temp) return stored === parts.ymd || stored === parts.raw;
+  const t = new Date(stored + 'T00:00:00').getTime(); // 임시값 = 만든(고친) 날 + 7일 — 시간대 차이로 하루 어긋날 수 있어 앞뒤 하루까지
+  return (madeDates || []).some(function (m) { const x = new Date(String(m || '') + 'T00:00:00').getTime(); return !isNaN(x) && Math.abs(t - x - 7 * 86400000) <= 86400000 + 1000; });
 }
 
 // [2026.10.14 버그수정] 사건 시트에 행을 통째로 다시 쓸 때 날짜 칸이 7시간씩 앞당겨지던 문제 — 사건 시트의 시간대가 스크립트(서울)와
@@ -15596,6 +15667,7 @@ function work_readRow_(col, rowValues) {
     의뢰일: sheetDateStr_(rowValues[col.의뢰일]),
     기준일: sheetDateStr_(rowValues[col.기준일]),
     법정일: sheetDateStr_(rowValues[col.법정일]),
+    법정일안내: work_deadlineNote_({ 세목: rowValues[col.세목], 업무유형: rowValues[col.업무유형], 기준일: sheetDateStr_(rowValues[col.기준일]), 법정일: sheetDateStr_(rowValues[col.법정일]), 상태: rowValues[col.상태], 사건개요: caseOverview }), // [2026-12-30] 읽을 때 만드는 글 — 시트 칸 아님
     납세자: taxpayerForRead_,
     상태: rowValues[col.상태],
     완료전법정일: sheetDateStr_(rowValues[col.완료전법정일]),
@@ -16261,6 +16333,7 @@ function work_updateCase0_(params) {
     }
     const wasCompleted = row[col.상태] === '완료'; // 아래서 덮어쓰기 전에 미리 기억해둔다
     const oldStatus = String(row[col.상태] || '').trim(); // [2026.12.04 취소] 끝난 사건(완료·취소)으로 바뀌는 순간을 보려고
+    const dueBefore = { due: sheetDateStr_(row[col.법정일]), base: sheetDateStr_(row[col.기준일]), ov: work_ovOf_(row[col.사건개요]), made: [sheetDateStr_(row[col.생성일]), sheetDateStr_(row[col.수정일])] }; // [2026-12-30] 경정청구 3개월 기한 다시 셈
     const oldSemok = row[col.세목]; // 세목이 실제로 바뀌었는지 판단하려고 덮어쓰기 전에 기억해둔다
     ['고객명', '사건명', '담당자', '상태', '납세자', '개요', '처리방향', '처리대상', 'my_report_id'].forEach(function (key) {
       if (params[key] !== undefined) row[col[key]] = String(params[key]).trim();
@@ -16412,7 +16485,7 @@ function work_updateCase0_(params) {
       row[col.업무유형] = String(params.업무유형).trim();
     }
     if (params.기준일 !== undefined) {
-      if (String(params.기준일).trim() !== String(row[col.기준일] || '').trim()) recalc = true;
+      if (String(params.기준일).trim() !== sheetDateStr_(row[col.기준일])) recalc = true; // [2026-12-30] 시트가 날짜로 돌려준 값도 글자로 맞춰 견줌 — 안 바뀐 저장이 직접 적으신 법정일을 덮던 것
       row[col.기준일] = String(params.기준일).trim();
     }
     const upType = row[col.업무유형];
@@ -16427,7 +16500,12 @@ function work_updateCase0_(params) {
     } else if (WORK_MANUAL_DEADLINE_TYPES_.indexOf(upType) === -1 && recalc) {
       // [2026.10.30 버그수정] 시트가 기준일을 날짜로 바꿔 둔 칸은 날짜 객체로 읽혀 계산이 빈 값('')이 됐다 — 읽기(work_readRow_)처럼 글자로 바꿔 계산.
       //  이번 저장에 기준일이 안 실린 경우(사건개요서가 있는 세목을 작업관리에서 업무유형만 바꿈: 불복 이의신청→경정청구, 양도 상담→신고 등)에 법정일이 지워졌다(가상불복 운영 확인에서 발견)
-      row[col.법정일] = work_calcDeadline_(row[col.세목], upType, sheetDateStr_(row[col.기준일]));
+      row[col.법정일] = work_calcDeadline_(row[col.세목], upType, sheetDateStr_(row[col.기준일]), work_ovOf_(row[col.사건개요]));
+    } else if (WORK_DEADLINE_YEARS_[upType] !== undefined && !wasCompleted && !recalc) {
+      // [2026-12-30] 경정청구 — 처리개요에 처분 통지 받은 날·뒤늦은 사유를 안 날이 새로 적히거나 바뀌면 3개월 기한으로 다시 셈
+      const ovNew = work_ovOf_(row[col.사건개요]);
+      if (['처분통지일', '후발사유안날'].some(function (k) { return String(ovNew[k] || '') !== String(dueBefore.ov[k] || ''); })
+        && work_deadlineIsAuto_(dueBefore.due, work_deadlineParts_(row[col.세목], upType, dueBefore.base, dueBefore.ov), dueBefore.made)) row[col.법정일] = work_calcDeadline_(row[col.세목], upType, dueBefore.base, ovNew);
     }
     // [2026.08] 완료 처리하는 순간(진행/보류→완료로 바뀔 때만, 이미 완료인 걸 다시 저장할
     // 때는 건드리지 않음) 법정일/처리시한이 아직 남은 미래 날짜라도 실제 완료일(오늘)로
@@ -17530,7 +17608,7 @@ function toolListWorkCases(status, customerName) {
       })(c.하위업무);
       return {
         id: c.id, 고객명: c.고객명, 사건명: c.사건명, 세목: c.세목, 담당자: c.담당자,
-        기준일: c.기준일, 법정일: c.법정일, 상태: c.상태,
+        기준일: c.기준일, 법정일: c.법정일, 법정일안내: c.법정일안내 || undefined, 상태: c.상태,
         하위업무진행: total ? (done + '/' + total) : '없음'
       };
     })
@@ -21357,7 +21435,7 @@ function caseProcApplyBase_(caseId, date, file, what) {
   const found = work_findCaseRow_(sheet, col, caseId);
   if (!found) return { ok: false, error: '사건을 찾지 못했습니다.' };
   const c = work_readRow_(col, found.row);
-  const newDue = work_calcDeadline_(c.세목, c.업무유형, date);
+  const newDue = work_calcDeadline_(c.세목, c.업무유형, date, c.사건개요);
   // [2026.10.30 자문 계획서 ⑦] 처리시한 유형은 기준일로 법정일을 다시 계산하지 않으므로(아래 p.법정일) 일지에 신고기한 날짜를 적지 않는다
   const manualDue = WORK_MANUAL_DEADLINE_TYPES_.indexOf(c.업무유형) !== -1;
   const text = manualDue
