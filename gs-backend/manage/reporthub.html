@@ -427,6 +427,109 @@
     // ---- 「쇼츠」 탭 ----
     var rhShortsLoaded_ = false, rhShortsData_ = null, rhShortsUploadTarget_ = null;
     function rhShortsDriveFile_(id){ return 'https://drive.google.com/file/d/' + id + '/view'; }
+    // [2026-12-30 계획서 라-1] 그 편의 「목소리」 — ① 대본 보고 확인 ② 들어 보고 고르기 ③ 만들기 → 폴더에 목소리.wav·자막.srt
+    var rhVoOpen_ = '', rhVoData_ = null, rhVoTried_ = {}, rhVoUrl_ = '';
+    function rhVoBox_(){ return document.getElementById('rhVoBox'); }
+    function rhVoOpenRow_(folderId){
+      var old = document.getElementById('rhVoRow'); if (old) old.remove();
+      if (rhVoUrl_){ URL.revokeObjectURL(rhVoUrl_); rhVoUrl_ = ''; }
+      rhVoOpen_ = folderId; rhVoData_ = null;
+      if (!folderId) return;
+      var btn = document.querySelector('#rhShortsWrap .rhVoBtn[data-folder="' + folderId + '"]'); if (!btn){ rhVoOpen_ = ''; return; }
+      btn.closest('tr').insertAdjacentHTML('afterend', '<tr id="rhVoRow"><td colspan="4" style="white-space:normal;"><div id="rhVoBox" style="padding:8px 4px 12px; max-width:min(760px, calc(100vw - 90px)); font-size:13px; line-height:1.7;"><div class="spinner">대본을 읽는 중…</div></div></td></tr>');
+      rhVoLoad_();
+    }
+    function rhVoLoad_(){
+      var id = rhVoOpen_;
+      return callGas('shorts_voice_get', { folderId: id }).then(function(res){
+        if (rhVoOpen_ !== id || !rhVoBox_()) return;
+        if (!res || res.error || res.off){ rhVoBox_().textContent = '열지 못했습니다: ' + (res && res.off ? '목소리 만들기가 꺼져 있습니다' : (res && res.error) || '응답 없음'); return; }
+        rhVoData_ = res; rhVoDraw_();
+      }).catch(function(err){ if (rhVoOpen_ === id && rhVoBox_()) rhVoBox_().textContent = '열지 못했습니다: ' + nxErrText_(err); });
+    }
+    function rhVoOptions_(sel, self){
+      var h = self ? '<option value="self"' + (sel === 'self' ? ' selected' : '') + '>세무사님이 직접 녹음</option>' : '', g = '';
+      rhVoData_.voices.forEach(function(v){ if (v.g !== g){ h += (g ? '</optgroup>' : '') + '<optgroup label="' + esc(v.g) + '">'; g = v.g; } h += '<option value="' + esc(v.id) + '"' + (v.id === sel ? ' selected' : '') + '>' + esc(v.name) + '</option>'; });
+      return h + '</optgroup>';
+    }
+    function rhVoDraw_(){
+      var d = rhVoData_, who = { 질문: '순돌이', 답: '세무사', 정리: '순돌이 정리' }, sub = 'color:var(--sub); font-size:12.5px;';
+      var h = '<div><b>① 소리로 읽을 글</b> ' + (d.확인 ? '<span style="' + sub + '">✓ ' + esc(d.확인) + ' 확인하심</span>' : d.다시확인 ? '<span style="color:var(--danger,#b3261e);">확인하신 뒤 대본이 바뀌었습니다 — 다시 확인해 주세요</span>' : '') + '</div>';
+      h += d.parts.map(function(p){ return '<div style="margin:4px 0;"><span style="' + sub + '">' + who[p.who] + '</span><div style="white-space:pre-line;">' + esc(p.text) + '</div></div>'; }).join('');
+      if (d.notes.length) h += '<div style="margin:6px 0; ' + sub + '">읽지 않음 · ' + esc(d.notes.join(' ')) + '</div>';
+      if (d.bad){ rhVoBox_().innerHTML = h + '<div style="color:var(--danger,#b3261e);">' + esc(d.bad) + '</div><button type="button" class="ghost-btn rhVoReload"><span class="btn-tx">고친 대본 다시 읽기</span></button>'; return; }
+      if (!d.확인) h += '<button type="button" class="save-btn rhVoOk"><span class="btn-tx">이 대본으로 확인</span></button> <button type="button" class="ghost-btn rhVoReload"><span class="btn-tx">고친 대본 다시 읽기</span></button>';
+      else {
+        var pk = d.pick || {}, rate = pk.rate || 1, row = 'display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:6px 0;';
+        h += '<div style="margin-top:12px;"><b>② 목소리 고르기</b></div>' +
+          '<div style="' + row + '"><label for="rhVoDog" style="width:52px;">순돌이</label><select id="rhVoDog" title="순돌이 목소리">' + rhVoOptions_(pk.dog || d.voices[0].id, false) + '</select><button type="button" class="ghost-btn rhVoTry" data-who="질문"><span class="btn-tx">순돌이 들어 보기</span></button></div>' +
+          '<div style="' + row + '"><label for="rhVoAns" style="width:52px;">세무사</label><select id="rhVoAns" title="세무사 답 목소리">' + rhVoOptions_(pk.ans || 'ko-KR-Chirp3-HD-Charon', true) + '</select><button type="button" class="ghost-btn rhVoTry" data-who="답"><span class="btn-tx">세무사 들어 보기</span></button></div>' +
+          '<div style="' + row + '"><label for="rhVoRate" style="width:52px;">빠르기</label><select id="rhVoRate" title="읽는 빠르기">' + [0.9, 1, 1.1, 1.2].map(function(r){ return '<option value="' + r + '"' + (r === rate ? ' selected' : '') + '>' + (r === 1 ? '보통' : r + '배') + '</option>'; }).join('') + '</select>' +
+          '<button type="button" class="save-btn rhVoMake"><span class="btn-tx">이 목소리로 만들기</span></button></div>' +
+          '<div id="rhVoSay" style="' + sub + '" aria-live="polite">' + (d.key ? '' : '구글 열쇠가 없어 아직 만들 수 없습니다.') + '</div><audio id="rhVoSample" controls style="display:none; width:100%; max-width:420px;"></audio>';
+      }
+      if (d.made){
+        var m = d.made, self = m.pick.ans === 'self';
+        h += '<div style="margin-top:12px;"><b>③ 만든 소리</b> <span style="' + sub + '">' + esc(m.at) + ' · ' + m.sec + '초' + (self ? '(순돌이 말만)' : m.sec < 45 || m.sec > 55 ? ' — 쇼츠 기준 45~55초 밖(빠르기를 바꿔 다시 만들 수 있습니다)' : '') + '</span></div>' +
+          (d.대본바뀜 ? '<div style="color:var(--danger,#b3261e);">이 소리는 고치시기 전 대본으로 만든 것입니다</div>' : '') +
+          '<div style="display:flex; flex-wrap:wrap; gap:8px; margin:6px 0;">' + m.files.map(function(f){ return /\.wav$/.test(f.name) ? '<button type="button" class="ghost-btn rhVoPlay" data-id="' + esc(f.id) + '"><span class="btn-tx">' + (m.files.length > 2 || self ? esc(f.name.replace(/^목소리_|\.wav$/g, '').replace('_', ' ')) + ' ' : '') + '듣기</span></button>' : '<a class="ghost-btn" href="' + rhShortsDriveFile_(f.id) + '" target="_blank" rel="noopener">자막 파일</a>'; }).join('') + '</div>' +
+          '<audio id="rhVoFull" controls style="display:none; width:100%; max-width:420px;"></audio><div id="rhVoCue" style="min-height:1.7em; font-size:16px; font-weight:600;"></div>';
+      }
+      rhVoBox_().innerHTML = h;
+      var full = document.getElementById('rhVoFull');
+      if (full) full.addEventListener('timeupdate', function(){ var t = full.currentTime, c = (rhVoData_.made.cues || []).filter(function(x){ return t >= x.s && t < x.e; })[0]; document.getElementById('rhVoCue').textContent = c ? c.t : ''; });
+    }
+    function rhVoPlay_(el, b64, mime){
+      var bin = atob(b64), a = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
+      if (rhVoUrl_) URL.revokeObjectURL(rhVoUrl_);
+      document.querySelectorAll('#rhVoBox audio').forEach(function(x){ x.pause(); if (x !== el){ x.removeAttribute('src'); x.style.display = 'none'; } });
+      rhVoUrl_ = URL.createObjectURL(new Blob([a], { type: mime })); el.src = rhVoUrl_; el.style.display = 'block';
+      var p = el.play(); if (p && p.catch) p.catch(function(){ /* 휴대폰이 저절로 틀기를 막으면 보이는 재생 단추로 */ });
+    }
+    function rhVoSay_(t){ var s = document.getElementById('rhVoSay'); if (s) s.textContent = t; }
+    function rhVoClick_(ev){
+      var b = ev.target.closest('.rhVoBtn, .rhVoOk, .rhVoReload, .rhVoTry, .rhVoMake, .rhVoPlay'); if (!b) return false;
+      var id = rhVoOpen_, val = function(x){ return document.getElementById(x).value; };
+      if (b.classList.contains('rhVoBtn')){ rhVoOpenRow_(rhVoOpen_ === b.dataset.folder ? '' : b.dataset.folder); return true; }
+      if (b.disabled || !rhVoData_) return true;
+      var free = function(){ b.disabled = false; }, here = function(){ return rhVoOpen_ === id && rhVoBox_(); };
+      b.disabled = true;
+      if (b.classList.contains('rhVoReload')){ rhVoLoad_().then(free); return true; }
+      if (b.classList.contains('rhVoOk')){
+        callGas('shorts_script_confirm', { folderId: id, hash: rhVoData_.hash }).then(function(res){
+          if (!res || res.error) showToast('확인하지 못했습니다: ' + ((res && res.error) || '응답 없음'));
+          if (here() && res && res.ok) rhLoadShorts_(); // 단계 칸까지 새로(펴 둔 편은 그대로)
+          else if (here() && res && res.changed) return rhVoLoad_();
+        }).catch(function(err){ showToast('확인하지 못했습니다: ' + nxErrText_(err)); }).finally(free);
+        return true;
+      }
+      if (b.classList.contains('rhVoTry')){
+        var who = b.dataset.who, v = val(who === '답' ? 'rhVoAns' : 'rhVoDog'), rate = Number(val('rhVoRate'));
+        if (v === 'self'){ rhVoSay_('직접 녹음하실 자리라 들어 볼 소리가 없습니다.'); free(); return true; }
+        var k = [id, rhVoData_.hash, who, v, rate].join('|'), show = function(res){ if (!here()) return; rhVoSay_(''); rhVoPlay_(document.getElementById('rhVoSample'), res.audio, res.mime); };
+        if (rhVoTried_[k]){ show(rhVoTried_[k]); free(); return true; } // 들어 본 것은 다시 만들지 않음(무료 몫 아낌)
+        rhVoSay_('소리를 만드는 중…');
+        callGas('shorts_voice_try', { folderId: id, who: who, voice: v, rate: rate }).then(function(res){
+          if (!res || res.error){ if (here()) rhVoSay_((res && res.error) || '응답 없음'); return; }
+          rhVoTried_[k] = res; show(res);
+        }).catch(function(err){ if (here()) rhVoSay_(nxErrText_(err)); }).finally(free);
+        return true;
+      }
+      if (b.classList.contains('rhVoMake')){
+        rhVoSay_('문장마다 소리를 만들어 잇는 중… (20~40초)');
+        callGas('shorts_voice_make', { folderId: id, dog: val('rhVoDog'), ans: val('rhVoAns'), rate: Number(val('rhVoRate')) }).then(function(res){
+          if (!res || res.error){ if (here()) rhVoSay_('만들지 못했습니다: ' + ((res && res.error) || '응답 없음')); return; }
+          showToast('목소리를 만들어 그 편 폴더에 두었습니다(' + res.sec + '초).');
+          rhLoadShorts_();
+        }).catch(function(err){ if (here()) rhVoSay_('만들지 못했습니다: ' + nxErrText_(err)); }).finally(free);
+        return true;
+      }
+      callGas('readFileBinary', { fileId: b.dataset.id }).then(function(res){
+        if (!res || res.error || !res.base64){ showToast('소리를 열지 못했습니다: ' + ((res && res.error) || '응답 없음')); return; }
+        if (here()) rhVoPlay_(document.getElementById('rhVoFull'), res.base64, 'audio/wav');
+      }).catch(function(err){ showToast('소리를 열지 못했습니다: ' + nxErrText_(err)); }).finally(free);
+      return true;
+    }
     function rhLoadShorts_(){
       var wrap = document.getElementById('rhShortsWrap');
       wrap.innerHTML = '<div class="spinner">불러오는 중…</div>';
@@ -446,18 +549,20 @@
           html += '<table class="list-table"><tr><th>편</th><th>진행</th><th>단계</th><th></th></tr>';
           res.episodes.forEach(function(e){
             html += '<tr><td>' + esc(e.name) + '</td>' +
-              '<td>' + chip(!!e.대본, '대본') + chip(e.녹음.length > 0, '녹음') + chip(e.영상.length > 0, '영상') + chip(!!e.게시, '게시') + '</td>' +
+              '<td>' + chip(!!e.대본, '대본') + chip((e.목소리 || []).length > 0, '목소리') + chip(e.녹음.length > 0, '녹음') + chip(e.영상.length > 0, '영상') + chip(!!e.게시, '게시') + '</td>' +
               '<td style="white-space:nowrap; font-size:12.5px;">' + esc(e.단계) + (e.게시 ? ' · <a href="' + esc(e.게시) + '" target="_blank" rel="noopener">보기</a>' : '') + '</td>' +
               '<td style="white-space:nowrap;">' +
               (e.대본 ? '<a class="ghost-btn" href="' + rhShortsDriveFile_(e.대본.id) + '" target="_blank" rel="noopener">📝 대본</a> ' : '') +
+              (e.대본 && res.voice ? '<button type="button" class="ghost-btn rhVoBtn" data-folder="' + e.folderId + '" title="대본을 확인하고 목소리를 들어 보고 골라 소리와 자막 파일을 만듭니다"><span class="btn-tx">목소리</span></button> ' : '') +
               '<button type="button" class="ghost-btn rhShortsUp" data-folder="' + e.folderId + '" data-kind="녹음·영상"><span class="btn-tx">녹음·영상</span></button> ' +
               '<button type="button" class="ghost-btn rhShortsPost" data-folder="' + e.folderId + '"><span class="btn-tx">게시 링크</span></button> ' +
               '<a class="ghost-btn" href="' + e.url + '" target="_blank" rel="noopener">📂</a></td></tr>';
           });
           html += '</table>';
         }
-        html += '<div style="margin-top:14px; font-size:12.5px; color:var(--sub); line-height:1.7;">만드는 순서: ① 대본 확인·수정(📝) ② 세무사님 답변 녹음 → ⬆ 녹음·영상 ③ Vrew·CapCut으로 기준 그림 + 클립보드 글자 교체 + 자동 자막(9:16) → 완성 영상 ⬆ ④ 유튜브 쇼츠에 올린 뒤 🔗 게시 링크. 20MB가 넘는 영상은 📂 폴더에 직접 넣어 주세요.</div>';
+        html += '<div style="margin-top:14px; font-size:12.5px; color:var(--sub); line-height:1.7;">만드는 순서: ① 대본 확인·수정(📝) ' + (res.voice ? '② 「목소리」에서 대본 확인 → 들어 보고 고르기 → 만들기(소리·자막 파일). 직접 녹음하시면 ⬆ 녹음·영상 ③ Vrew·CapCut으로 기준 그림 + 클립보드 글자 교체 + 소리·자막 넣기(9:16)' : '② 세무사님 답변 녹음 → ⬆ 녹음·영상 ③ Vrew·CapCut으로 기준 그림 + 클립보드 글자 교체 + 자동 자막(9:16)') + ' → 완성 영상 ⬆ ④ 유튜브 쇼츠에 올린 뒤 🔗 게시 링크. 20MB가 넘는 영상은 📂 폴더에 직접 넣어 주세요.</div>';
         wrap.innerHTML = html;
+        if (rhVoOpen_) rhVoOpenRow_(rhVoOpen_); // 목록을 새로 그려도 펴 둔 편은 그대로
       }).catch(function(err){ wrap.innerHTML = '<div class="empty-row">불러오기 실패: ' + esc(err && err.message || err) + '</div>'; });
     }
     document.getElementById('rhShortsRefreshBtn').addEventListener('click', rhLoadShorts_);
@@ -499,6 +604,7 @@
       }).catch(function(err){ showToast('오류: ' + nxErrText_(err)); }).finally(function(){ btn.disabled = false; });
     });
     document.getElementById('rhShortsWrap').addEventListener('click', function(ev){
+      if (rhVoClick_(ev)) return;
       var up = ev.target.closest('.rhShortsUp');
       if (up){ rhShortsUploadTarget_ = up.dataset.folder; document.getElementById('rhShortsFileInput').click(); return; }
       var post = ev.target.closest('.rhShortsPost');

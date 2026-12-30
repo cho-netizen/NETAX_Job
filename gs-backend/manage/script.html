@@ -837,6 +837,56 @@
     return pr;
   }
   function callGas(action, payload){ return nxPressNote_(action, payload, callGasNoted_(action, payload)); }
+  // [2026-12-30 AI 활용 계획서 다-3] 흐린 숫자 물음 — 원본의 그 자리 그림을 물음 바로 아래에(새 화면 없음). 처리개요 「확인」과 장부 표가 함께 쓴다
+  //  pic: {id 파일, name, page 쪽, b [왼,위,오,아래](쪽 크기를 1로), rot 글 방향(도), wh [가로,세로], line 읽은 줄}. b가 없으면(예전에 읽은 서류) 그 쪽 전체를 보인다
+  var nxBlurMemo_ = {};
+  function nxBlurCrop_(pic, W, H){ // 잘라 볼 자리(픽셀) — 글 방향으로는 넉넉히(앞뒤 낱말), 줄 방향으로는 위아래 두 줄쯤
+    var b = pic.b; if (!b) return { x: 0, y: 0, w: W, h: H, box: null };
+    var side = pic.rot === 90 || pic.rot === 270, bw = (b[2] - b[0]) * W, bh = (b[3] - b[1]) * H, th = side ? bw : bh;
+    var gx = side ? th * 2.5 : W * 0.25, gy = side ? H * 0.25 : th * 2.5;
+    var x0 = Math.max(0, b[0] * W - gx), y0 = Math.max(0, b[1] * H - gy), x1 = Math.min(W, b[2] * W + gx), y1 = Math.min(H, b[3] * H + gy);
+    return { x: x0, y: y0, w: Math.max(1, x1 - x0), h: Math.max(1, y1 - y0), box: { x: b[0] * W - x0, y: b[1] * H - y0, w: bw, h: bh } };
+  }
+  function nxBlurPage_(pic){ // 그 쪽을 그림으로 — {src, w, h}. 같은 쪽은 다시 받지 않는다
+    var key = pic.id + '|' + pic.page; if (nxBlurMemo_[key]) return nxBlurMemo_[key];
+    var pr = callGas('readFileBinary', { fileId: pic.id }).then(async function(r){
+      if (!r || r.error || !r.base64) throw new Error((r && r.error) || '파일을 받지 못함');
+      var bin = atob(r.base64), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+      if (/pdf/.test(String(r.mimeType || '')) || /\.pdf$/i.test(pic.name || '')){
+        if (typeof pdfjsLib === 'undefined') throw new Error('PDF 그리기 도구를 불러오지 못함');
+        var doc = await pdfjsLib.getDocument({ data: u, isEvalSupported: false }).promise, pg = await doc.getPage(pic.page), v0 = pg.getViewport({ scale: 1 }), vp = pg.getViewport({ scale: Math.min(4, 2200 / Math.max(v0.width, v0.height)) });
+        var cv = document.createElement('canvas'); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+        await pg.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise; try { doc.destroy(); } catch (e) {}
+        return { src: cv, w: cv.width, h: cv.height };
+      }
+      var bl = new Blob([u], { type: r.mimeType || 'image/jpeg' }), a = await createImageBitmap(bl), raw = a;
+      try { raw = await createImageBitmap(bl, { imageOrientation: 'none' }); } catch (e) {}
+      // 휴대폰 사진은 돌린 방향이 따로 적혀 있다 — 읽을 때의 가로·세로와 맞는 쪽을 쓴다
+      var use = a, wh = pic.wh; if ((a.width > a.height) !== (raw.width > raw.height)){ if (wh && (wh[0] > wh[1]) === (raw.width > raw.height)) use = raw; } else if (pic.rot === 180) use = raw;
+      return { src: use, w: use.width, h: use.height };
+    });
+    nxBlurMemo_[key] = pr; pr.catch(function(){ delete nxBlurMemo_[key]; });
+    var ks = Object.keys(nxBlurMemo_); if (ks.length > 4) delete nxBlurMemo_[ks[0]];
+    return pr;
+  }
+  function nxBlurPic_(host, pic){
+    if (!host || !pic || !pic.id) return;
+    var box = document.createElement('div'); box.style.cssText = 'margin:4px 0 6px; white-space:normal;';
+    var cap = document.createElement('div'); cap.style.cssText = 'font-size:12px; margin-bottom:3px;'; cap.textContent = '원본 그림을 불러오는 중…'; box.appendChild(cap); host.appendChild(box);
+    var link = document.createElement('a'); link.href = 'https://drive.google.com/file/d/' + encodeURIComponent(pic.id) + '/view'; link.target = '_blank'; link.rel = 'noopener'; link.textContent = '원본 열기';
+    return nxBlurPage_(pic).then(function(pg){
+      var c = nxBlurCrop_(pic, pg.w, pg.h), side = pic.rot === 90 || pic.rot === 270, cv = document.createElement('canvas'), k = Math.min(3, Math.max(0.2, 1000 / (side ? c.h : c.w)));
+      cv.width = Math.round((side ? c.h : c.w) * k); cv.height = Math.round((side ? c.w : c.h) * k);
+      var g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
+      g.translate(cv.width / 2, cv.height / 2); g.rotate(-(pic.rot || 0) * Math.PI / 180); g.scale(k, k); g.translate(-c.w / 2, -c.h / 2);
+      g.drawImage(pg.src, c.x, c.y, c.w, c.h, 0, 0, c.w, c.h);
+      if (c.box){ var m = Math.max(3, Math.min(c.box.w, c.box.h) * 0.12); g.strokeStyle = '#d32f2f'; g.lineWidth = Math.max(1, 3 / k); g.strokeRect(c.box.x - m, c.box.y - m, c.box.w + 2 * m, c.box.h + 2 * m); }
+      cv.style.cssText = 'display:block; max-width:100%; border:1px solid #c9ced8; border-radius:4px;'; cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', pic.name + ' ' + pic.page + '쪽 원본 그림');
+      var wrap = document.createElement('div'); wrap.style.cssText = 'max-width:640px; max-height:360px; overflow:auto;'; wrap.appendChild(cv); box.appendChild(wrap);
+      cap.textContent = pic.name + ' ' + pic.page + '쪽' + (c.box ? ' 그 자리(붉은 네모)' : ' 전체 — 예전에 읽은 서류라 자리 표시가 없습니다') + (pic.line ? ' · 읽은 줄 「' + pic.line + '」 ' : ' '); cap.appendChild(link);
+    }).catch(function(e){ cap.textContent = '원본 그림을 보이지 못했습니다(' + (e && e.message || e) + ') '; cap.appendChild(link); });
+  }
+  window.nxBlurPic_ = nxBlurPic_;
   function callGasNoted_(action, payload){
     // [2026-12-02 여는 속도 — 모든 화면] 저장이 나가면(시작·끝) 세어 둔다 — 그 뒤 처음 읽는 조회는 지난 값 없이 서버 답을 기다린다(nxSwrCanStale_)
     if (nxIsWrite_(action, payload)){ nxWriteSeq_++; var nxBump_ = function(){ nxWriteSeq_++; }; return callGasInner_(action, payload).then(function(r){ nxBump_(); return r; }, function(e){ nxBump_(); throw e; }); }

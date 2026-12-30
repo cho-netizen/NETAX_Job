@@ -6426,6 +6426,7 @@
       if (aj.q){ var dq = document.createElement('details'), sq = document.createElement('summary'), pq = document.createElement('pre'); sq.textContent = '물은 것(쟁점 묶음) 보기'; pq.textContent = aj.q; pq.style.cssText = 'white-space:pre-wrap;font-size:12px;max-height:240px;overflow:auto;'; dq.appendChild(sq); dq.appendChild(pq); pane.appendChild(dq); }
       p(aj.by === 'gas' || aj.value ? '맞으면 그대로 두세요. 다르면 아래에서 다른 값을 고르거나 직접 넣으세요(세무사님 값이 우선).' : '');
     }
+    if (it.pic && window.nxBlurPic_) window.nxBlurPic_(pane, it.pic); // [2026-12-30 다-3] 흐린 숫자 — 원본 그 자리
     var fmt = function(v, input){ return input === 'money' && /^\d+$/.test(String(v)) ? Number(v).toLocaleString('ko-KR') + '원' : String(v); };
     var inputEl = function(type, options){
       var r = rowEl(), e;

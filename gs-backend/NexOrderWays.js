@@ -87,7 +87,7 @@ function or_runFree_(o, manual) {
   var ask = or_askSafe_(o, manual, 6000); if (!ask) return or_toNex_(OR_SAFE_WHY_);
   var r = geminiAsk_free_('team', { question: ask });
   if (r.ok) {
-    var f = or_finish_(o.id, o.job, { result: r.답 + '\n\n[알림] 무료 제미니의 답입니다. 금액·날짜는 바꿔 보냈으니 답 속 숫자와 조문은 원문으로 확인하세요.' });
+    var f = or_finish_(o.id, o.job, { result: r.답 + '\n\n[알림] ' + (r.누가 || '무료 제미니') + '의 답입니다. 금액·날짜는 바꿔 보냈으니 답 속 숫자와 조문은 원문으로 확인하세요.' });
     return f.ok ? { ok: true } : f;
   }
   if (r.보냄 === false) return or_toNex_('보내기 직전: ' + String(r.why || r.error || '').replace(/^보내지 않음 — /, ''));

@@ -991,7 +991,8 @@ function tcVisionOcr_(blob) {
         const xs = pts.map(function (p) { return p[0]; }), ys = pts.map(function (p) { return p[1]; });
         if (!xs.length) return;
         const x0 = Math.min.apply(null, xs), y0 = Math.min.apply(null, ys);
-        words.push({ t: t, x: x0, y: y0, w: Math.max.apply(null, xs) - x0, h: Math.max.apply(null, ys) - y0, c: w.confidence === undefined ? 1 : w.confidence, cmin: cmin, sp: sp });
+        const ox = vs.map(function (v) { return (v.x || 0) / (norm ? 1 : W); }), oy = vs.map(function (v) { return (v.y || 0) / (norm ? 1 : H); }), r4 = function (z) { return Math.round(z * 10000) / 10000; }; // 돌리기 전 쪽에서의 자리(0~1)
+        words.push({ t: t, x: x0, y: y0, w: Math.max.apply(null, xs) - x0, h: Math.max.apply(null, ys) - y0, c: w.confidence === undefined ? 1 : w.confidence, cmin: cmin, sp: sp, o: [r4(Math.min.apply(null, ox)), r4(Math.min.apply(null, oy)), r4(Math.max.apply(null, ox)), r4(Math.max.apply(null, oy))] });
       }); }); });
       out.push({ page: (r.context && r.context.pageNumber) || ri + 1, w: W, h: H, words: words, text: fa.text || '', rot: q * 90 });
     });
@@ -5026,41 +5027,6 @@ function cpfNounLike_(s) {
 }
 // 짐작한 이름이 사람 이름 같은가 — 성씨로 시작하고 흔한 낱말이 아님(규칙이 칸으로 준 이름은 성씨를 보지 않는다)
 function cpfLikelyName_(nm) { const s = String(nm || ''); if (!/^[가-힣]{2,4}$/.test(s)) return false; if (cpfNounLike_(s) || nameNotPerson_(s)) return false; if (s.length === 4) return CPF_SURNAME2_.test(s); return CPF_SURNAME_.indexOf(s[0]) !== -1 || CPF_SURNAME2_.test(s); } // 네 글자는 복성(남궁·황보 …)일 때만
-function cpfUnitAmounts_(text) {
-  const t = String(text || ''), out = [], BIG = { 억: 1e8, 만: 1e4 } /* 조는 뺌 — "제63조"(조문 번호)가 63조 원이 됐다(개발용 1,140건) */, SMALL = { 천: 1000, 백: 100, 십: 10 };
-  const start = /(\d[\d,]*(?:\.\d+)?|[일이삼사오육칠팔구])?[ \t]*(억|천|백|십|만)/g, tok = /[ \t]*(\d[\d,]*(?:\.\d+)?|[일이삼사오육칠팔구])?[ \t]*(억|천|백|십|만)/y;
-  let m, skipTo = -1;
-  while ((m = start.exec(t))) {
-    const st = m.index; if (st < skipTo) continue;
-    const prev = t[st - 1] || '';
-    if (/[\d,.]/.test(prev)) continue; // 숫자 한가운데
-    if (/(?:^|[^가-힣])제\s*$/.test(t.slice(Math.max(0, st - 3), st))) continue; // "제3천호"·"제2만번" 같은 번호 — "제"가 낱말 첫머리일 때만("공제 1억"·"누진공제 1,000만원"의 "제"는 아님)
-    if ((!m[1] || !/\d/.test(m[1])) && /[가-힣]/.test(prev) && !/금\s*$/.test(t.slice(Math.max(0, st - 2), st))) continue; // 한글 수는 낱말 첫머리(또는 "금" 뒤)에서만
-    let i = st, total = 0, sec = 0, nums = 0, digit = false, lastBig = '', note = '';
-    for (;;) {
-      tok.lastIndex = i; const q = tok.exec(t); if (!q) break;
-      const isNum = !!q[1], n = isNum ? (/\d/.test(q[1]) ? Number(q[1].replace(/,/g, '')) : CPF_HAN_DIGIT_[q[1]]) : 0;
-      if (isNum && n >= 1e7 && (q[2] === '만' || q[2] === '억')) { nums = 0; break; } /* "450,000,000 만원" — 이미 원 단위로 다 적힌 숫자(숫자 금액이 그대로 읽음) */
-      if (isNum) { nums++; if (/\d/.test(q[1])) digit = true; }
-      if (SMALL[q[2]]) sec += (isNum ? n : 1) * SMALL[q[2]];
-      else { sec += isNum ? n : 0; if (!sec) sec = 1; total += sec * BIG[q[2]]; sec = 0; lastBig = q[2]; }
-      i = tok.lastIndex;
-      if (/[가-힣]/.test(t[i] || '') && !/^[ \t]*(?:\d|[일이삼사오육칠팔구]?[ \t]*[억천백십만])/.test(t.slice(i, i + 3))) break;
-    }
-    if (sec) { if (lastBig === '억' && sec < 10000) { total += sec * 1e4; note = '억 뒤 천·백은 만 단위로 읽음(관용 "1억9천")'; } else total += sec; }
-    const tail = /^[ \t]*(원\s*정|원|정)/.exec(t.slice(i, i + 6)); if (tail) i += tail[0].length;
-    const raw = t.slice(st, i), han = !digit;
-    skipTo = i;
-    if (!nums) continue; // 숫자 없는 단위 낱말("백만원")
-    if (/단\s*위\s*[:：]?\s*\(?\s*$/.test(t.slice(Math.max(0, st - 8), st))) continue; // "(단위: 천만원)"
-    if (han && !tail && !/억/.test(raw)) continue; // 한글 수만 — "원·정"이나 "억"이 있어야 금액
-    if (!digit && !/[억만]/.test(raw)) continue;
-    if (digit && !/[억만]/.test(raw) && !tail) continue; // "3천 세대" 같은 것
-    if (!(total >= 10000) || !isFinite(total)) continue;
-    out.push({ at: st, raw: raw.trim(), value: Math.round(total), han: han, note: note });
-  }
-  return out;
-}
 // 이름이 아닌 낱말(칸 이름·조사로 끝나는 일반 낱말·역할 낱말) — 공통 뽑기의 이름 후보 거르기
 function cpfBadName_(nm) {
   const s = String(nm || '');
@@ -19320,7 +19286,6 @@ return {
   "cpfShare_": cpfShare_,
   "cpfSheetRows_": cpfSheetRows_,
   "cpfTextRows_": cpfTextRows_,
-  "cpfUnitAmounts_": cpfUnitAmounts_,
   "cxAiJudgedList_": cxAiJudgedList_,
   "cxAiOn_": cxAiOn_,
   "cxAiReportFrom_": cxAiReportFrom_,
