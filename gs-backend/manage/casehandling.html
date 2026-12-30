@@ -225,6 +225,11 @@
   //  근거: 국세기본법 §61①·§68①(통지를 받은 날부터 90일), §45의2①(법정신고기한부터 5년), §56③(심사·심판 결정의 통지를 받은 날부터 90일),
   //  §81의15②(1. 세무조사 결과 서면통지 2. 과세예고통지 — 통지를 받은 날부터 30일). [2026.11.13] 원문 대조 뒤 과세적부 이름표에 1호를 더함(세무사님 "고쳐라").
   var CH_OBJECTION_BASE_LABELS_ = { 이의신청: '처분 통지 받은 날', 심사청구: '처분 통지 받은 날', 심판청구: '처분 통지 받은 날', 행정소송: '결정 통지 받은 날', 과세적부: '세무조사 결과·과세예고 통지 받은 날', 경정청구: '법정신고기한' };
+  // [2026-12-30] 경정청구 3개월 기한 — 업무유형이 경정청구일 때만 보이는 두 칸(서버 work_deadlineParts_가 읽음). 비워 두면 5년만 셈하고 3개월 기한이 있을 수 있다고 알린다.
+  var CH_CLAIM_DATE_FIELDS_ = [
+    { key: '처분통지일', label: '결정·경정 통지 받은 날(있을 때)', title: '세무서가 결정·경정해 늘어난 세액은 이 날부터 3개월 안(법정신고기한 뒤 5년 안에서만) — 국세기본법 §45의2① 단서' },
+    { key: '후발사유안날', label: '뒤늦게 생긴 사유를 안 날(있을 때)', title: '판결·계약 해제 등 뒤늦게 생긴 사유는 안 날부터 3개월 안 — 국세기본법 §45의2②' }
+  ];
   function chObjectionBaseLabel_(upType){
     var l = CH_OBJECTION_BASE_LABELS_[upType];
     return l ? '기한 기산일 — ' + l : '기준일(처리시한은 사건 목록에서 직접)';
@@ -624,7 +629,10 @@
     return '<div>' +
       '<label style="font-size:12px; color:var(--sub); display:block; margin-bottom:3px;">' + escapeHtml(chObjectionBaseLabel_(c.업무유형)) + '</label>' +
       '<input type="date" id="chOvTransferDate" style=" box-sizing:border-box;" value="' + escapeHtml(c.기준일 || '') + '">' +
-      '</div>';
+      '</div>' + (c.업무유형 === '경정청구' ? CH_CLAIM_DATE_FIELDS_.map(function(f){
+        return '<div><label style="font-size:12px; color:var(--sub); display:block; margin-bottom:3px;" title="' + escapeHtml(f.title) + '">' + escapeHtml(f.label) + '</label>' +
+          '<input type="date" id="chOv_' + f.key + '" title="' + escapeHtml(f.title) + '" style=" box-sizing:border-box;" value="' + escapeHtml((c.사건개요 || {})[f.key] || '') + '"></div>';
+      }).join('') : '');
   }
 
   // [2026-12-08] 부가·종소·법인 — 과세기간(사업연도) 종료일 = 사건 기준일. 서버가 업무유형 「신고」·「성실신고확인」이면 법정일을 셈
@@ -985,6 +993,10 @@
           // [2026.10.30] 불복 기한 기산일 = 사건 기준일 — 서버(work_updateCase)가 업무유형별로 법정일(청구기한)을 다시 계산한다
           var objBaseEl = document.getElementById('chOvTransferDate');
           if (objBaseEl) payload.기준일 = objBaseEl.value;
+          if (c.세목 === 'objection') CH_CLAIM_DATE_FIELDS_.forEach(function(f){ // 칸이 안 보이는 업무유형이면 적혀 있던 값을 그대로 싣는다(개요는 통째로 새로 저장됨)
+            var el = document.getElementById('chOv_' + f.key), v = el ? el.value : (c.사건개요 || {})[f.key];
+            if (v) overview[f.key] = v;
+          });
         } else if (c.세목 === 'jong'){
           // [2026-12-04] 종부 과세연도 → 사건 기준일(그 해 6월 1일)
           var jyEl = document.getElementById('chOvJongYear'), jy = jyEl ? String(jyEl.value || '').replace(/\D/g, '') : '';
@@ -1506,7 +1518,7 @@
     var label = c.상태 === '완료' ? '완료일' : (manual ? '처리시한' : '법정일');
     var dday = '';
     // [2026.10.22 묶음 ㅁ2] 기준일(양도일·증여일·사망일)이 아직 없으면 서버가 "오늘+7일"을 임시로 넣어 둔다(목록·마감 집계에서 빠지지 않게) — 그걸 진짜 기한처럼 "(D-7)"로 굵게 보이면 급한 사건으로 오해한다(가상양도7 표 10). 임시값임을 밝히고 D-n은 기준일이 정해진 뒤에만
-    var provisional = !manual && !nxCaseClosed_(c) && c.법정일 && !c.기준일;
+    var provisional = !manual && !nxCaseClosed_(c) && c.법정일 && !c.기준일 && !(c.업무유형 === '경정청구' && c.사건개요 && (c.사건개요.처분통지일 || c.사건개요.후발사유안날)); // [2026-12-30] 경정청구는 통지 받은 날·사유를 안 날로도 셈
     if (String(c.상태 || '').trim() === '취소') dday = ' <span style="color:var(--sub);">(취소한 사건 — 기한 알림·달력에서 빠짐)</span>'; // [2026.12.04 취소]
     if (provisional) dday = ' <span style="color:var(--sub);">(임시 — 양도일·증여일·사망일이 정해지면 다시 계산됩니다)</span>';
     if (c.법정일 && !nxCaseClosed_(c) && !provisional){
@@ -1532,6 +1544,7 @@
       '</div>' +
       '<div style="font-size:13px; margin-top:6px;">' + escapeHtml(label) + ': ' + (c.법정일 ? escapeHtml(String(c.법정일).slice(0, 10)) + dday : '<span style="color:var(--sub);">아직 없음</span>') +
         ' · 상태: ' + escapeHtml(c.상태 || '') + (rows.length ? ' · 하위업무 ' + done + '/' + rows.length + ' 완료' : '') + '</div>' +
+      (c.법정일안내 && !nxCaseClosed_(c) ? '<div style="font-size:12.5px; color:var(--sub); margin-top:4px;">' + escapeHtml(c.법정일안내) + '</div>' : '') +
       (rows.length
         ? '<div style="margin-top:6px;">' + rows.map(function(r){
             return '<label style="display:flex; gap:6px; align-items:center; font-size:13px; padding:2px 0 2px ' + (r.depth * 18) + 'px;">' +
@@ -1550,7 +1563,7 @@
       nxCompleteCaseQuick_(c).then(function(updated){
         if (!updated){ doneBtn.disabled = false; doneBtn.textContent = '사건 완료'; return; }
         // 이 화면의 다른 저장이 기대수정일 충돌로 막히지 않게 상태·기한·수정일을 같이 맞추고 카드를 다시 그린다
-        ['상태', '법정일', '완료전법정일', '수정일'].forEach(function(k){ if (updated[k] !== undefined) c[k] = updated[k]; });
+        ['상태', '법정일', '법정일안내', '완료전법정일', '수정일'].forEach(function(k){ if (updated[k] !== undefined) c[k] = updated[k]; });
         chRenderProgress_(c);
         // 대시보드 마감임박 표도 다음에 열 때 이 사건이 빠지도록 다시 읽힌다(이미 그려져 있으면 지금 갱신)
         if (typeof loadDashDeadlines === 'function') try { loadDashDeadlines(); } catch (e) {}

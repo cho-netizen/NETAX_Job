@@ -746,6 +746,7 @@
       // 완료 상태에서는 이름표가 "완료일"(아래 onEditUptypeChange 참고). 자동계산 유형도 직접 고칠 수 있게 늘 보인다(2026.09.18).
       '<label id="wcEditManualDeadlineLabel" class="nx-fl" style="font-weight:600; color:var(--ink);"><span id="wcEditManualDeadlineText">' + escapeHtml(isCompleted ? '완료일' : workDeadlineFieldLabel_(c.업무유형)) + '</span> <input type="date" id="wcEditManualDeadline" value="' + escapeHtml(c.법정일 || '') + '"></label>' +
       '</div>' +
+      (c.법정일안내 && !isCompleted ? '<div style="font-size:12.5px; color:var(--sub); margin:-6px 0 12px;">' + escapeHtml(c.법정일안내) + '</div>' : '') +
       '<div style="margin-bottom:14px;">' +
       // [2026.11.14 ㉤] 「진행메모/처리내용」 → 「의뢰 요약」(서버·넥스가 의뢰 내용으로 읽는 칸). 처리 계획·결과는 아래 「작업일지에 적기」로(이미 적힌 글은 그대로)
       '<label id="wcEditOverviewLabel" style="font-size:12.5px; color:var(--sub); display:block; margin-bottom:4px;">의뢰 요약</label>' +

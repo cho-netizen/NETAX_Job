@@ -9528,7 +9528,7 @@ function renderCorrectionClaimResult(input){
   } else {
     html += '<div class="taxcalc-result-note">차액이 없습니다 — 경정청구 실익이 없습니다.</div>';
   }
-  html += '<div class="taxcalc-result-note">' + (input.reasonType === 'subsequent' ? '후발적 경정청구는 그 사유가 발생했음을 안 날부터 3개월 이내(국세기본법§45의2②)' : '통상적 경정청구는 법정신고기한부터 5년 이내(국세기본법§45의2①)') + '에 제기해야 합니다.</div>';
+  html += '<div class="taxcalc-result-note">' + (input.reasonType === 'subsequent' ? '후발적 경정청구는 그 사유가 발생했음을 안 날부터 3개월 이내(국세기본법§45의2②)' : '통상적 경정청구는 법정신고기한부터 5년 이내(국세기본법§45의2①), 결정·경정으로 늘어난 세액은 처분 통지를 받은 날부터 3개월 이내(5년 안에서만, 같은 항 단서)') + '에 제기해야 합니다.</div>';
   html += '<button type="button" class="taxcalc-run-btn" data-action="print-correction-claim" style="margin-top:8px;">경정청구서 서식 보기</button>' + tcToolSaveButtonHtml_('cr');
   html += '</div>';
   box.innerHTML = html;

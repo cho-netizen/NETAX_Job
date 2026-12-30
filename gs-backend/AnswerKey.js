@@ -260,7 +260,7 @@ function akSandbox_(caseId, fn, override) {
     work_updateCase = function (p) {
       if (String(p && p.id) !== String(caseId)) return { success: false, message: '점검 중에는 다른 사건을 고치지 않습니다.' };
       Object.keys(p).forEach(function (k) { if (k !== 'id' && k !== '기대수정일') mem.c[k] = copy(p[k]); });
-      if (p.기준일 && !p.법정일) { try { mem.c.법정일 = work_calcDeadline_(mem.c.세목, mem.c.업무유형, p.기준일) || mem.c.법정일; } catch (e) {} }
+      if (p.기준일 && !p.법정일) { try { mem.c.법정일 = work_calcDeadline_(mem.c.세목, mem.c.업무유형, p.기준일, mem.c.사건개요) || mem.c.법정일; } catch (e) {} }
       try { if (typeof ledgerFromCaseWrite_ === 'function') ledgerFromCaseWrite_(copy(mem.c), p, 'GAS'); } catch (e) {} // [2026.10.29 쓰는 문 하나] 운영 입구와 같게 장부 층에도(점검 중 쓰기는 모두 GAS)
       return { success: true, case: copy(mem.c) };
     };

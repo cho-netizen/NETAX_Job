@@ -7197,7 +7197,9 @@
     //  그 전은 2개월 — 종전 2개월이 2016.1.1. 전에 이미 지난 분은 종전대로(같은 부칙 제2조②). 기한후신고자는 2020.1.1. 이후 청구분부터(법률 제16841호, 부칙 제5조).
     const claimDate_ = String(p.claimDate || today).slice(0, 10);
     const ordinaryYears_ = claimDate_ < '2015-01-01' ? 3 : 5;
-    const ordinaryDeadline = addYearsToDateStr_(p.statutoryFilingDeadline, ordinaryYears_);
+    // [2026-12-30] 청구기한 끝 날이 토·일·공휴일이면 다음 날(국세기본법 §5①) — 공휴일 표 밖 해는 양력 고정 공휴일만(설·추석·대체공휴일은 표에만 있음). 사건 법정일(Code.js work_rollDeadline_)과 같은 규칙
+    const roll_ = function (d) { let x = shiftTaxDeadline_(d); const h = Object.keys(nxHolidays_()), last = h.length ? h.sort()[h.length - 1].slice(0, 4) : '0000'; for (let i = 0; i < 10 && x && x.slice(0, 4) > last && (nxFixedHolidayBeyondTable_(x) || x.slice(5) === '07-17'); i++) x = shiftTaxDeadline_(addDaysStr_(x, 1)); return x; };
+    const ordinaryDeadline = roll_(addMonthsToDateStr_(p.statutoryFilingDeadline, ordinaryYears_ * 12));
     if (!ordinaryDeadline) return { error: '법정신고기한 형식이 올바르지 않습니다.' };
 
     const result = {
@@ -7208,7 +7210,7 @@
     };
 
     if (p.wasIncreasedByCorrection && p.noticeReceivedDate) {
-      const noticeWindowRaw = addMonthsToDateStr_(p.noticeReceivedDate, 3);
+      const noticeWindowRaw = roll_(addMonthsToDateStr_(p.noticeReceivedDate, 3));
       const noticeWindow = (noticeWindowRaw && noticeWindowRaw <= ordinaryDeadline) ? noticeWindowRaw : ordinaryDeadline;
       result.증액경정분_통지일부터3개월 = noticeWindowRaw;
       result.증액경정분_청구기한_5년상한적용후 = noticeWindow;
@@ -7223,12 +7225,15 @@
       linked_period_or_item_adjusted: '이 결정·경정과 연동된 다른 세목(같은 과세기간) 또는 다른 과세기간(같은 세목)의 과세표준·세액이 과다하게 된 경우(§45의2②4호)',
       other_presidential_decree: '위와 유사한 사유로서 대통령령으로 정하는 사유가 법정신고기한이 지난 후 발생한 경우(§45의2②5호)'
     };
+    // [2026-12-30] 날을 안 주면 5년만 단정하지 않는다
+    if (!p.noticeReceivedDate && !p.subsequentEventKnownDate) result.안내.push('⚠ 3개월 기한이 먼저 올 수 있습니다 — 결정·경정으로 늘어난 세액은 처분 통지를 받은 날부터 3개월(§45의2① 단서), 뒤늦게 생긴 사유는 안 날부터 3개월(②). 그 날을 확인해 넣으면 셈합니다.');
+    result.안내.push('기한 끝 날이 토·일·공휴일이면 다음 날로 셈했습니다(국세기본법 §5①).');
     if (p.subsequentEventType && p.subsequentEventKnownDate) {
       if (!subsequentEventLabels[p.subsequentEventType]) {
         result.안내.push('subsequentEventType 값이 올바르지 않습니다: ' + Object.keys(subsequentEventLabels).join(', ') + ' 중 하나여야 합니다.');
       } else {
         const two_ = addMonthsToDateStr_(p.subsequentEventKnownDate, 2);
-        const eventWindow = (claimDate_ < '2016-01-01' || (two_ && two_ < '2016-01-01')) ? two_ : addMonthsToDateStr_(p.subsequentEventKnownDate, 3); // 2016.1.1. 전 청구·그 전에 2개월이 지난 분은 2개월
+        const eventWindow = roll_((claimDate_ < '2016-01-01' || (two_ && two_ < '2016-01-01')) ? two_ : addMonthsToDateStr_(p.subsequentEventKnownDate, 3)); // 2016.1.1. 전 청구·그 전에 2개월이 지난 분은 2개월
         result.후발적사유_유형 = subsequentEventLabels[p.subsequentEventType];
         result.후발적사유_안날 = p.subsequentEventKnownDate;
         result.후발적사유_청구기한_3개월 = eventWindow;
