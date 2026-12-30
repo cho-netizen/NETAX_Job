@@ -4107,7 +4107,7 @@
             : String(log || '').split(/\n+/);
           lines = lines.map(function(s){ return String(s).trim(); }).filter(Boolean).slice(-3);
           var md = '**' + (k.사건명 || k.고객명) + '**\n\n'
-            + nxAiMdTable_(['항목', '내용'], [['상태', k.상태 || '-'], ['세목·업무', [({ transfer: '양도소득세', gift: '증여세', inheritance: '상속세' })[k.세목] || k.세목, k.업무유형].filter(Boolean).join(' · ') || '-'], ['담당자', k.담당자 || '-'], ['의뢰일', k.의뢰일 || '-'], ['법정일', k.법정일 || '-'], ['처리방향', String(k.처리방향 || '-').slice(0, 120)]])
+            + nxAiMdTable_(['항목', '내용'], [['상태', k.상태 || '-'], ['세목·업무', [({ transfer: '양도소득세', gift: '증여세', inheritance: '상속세' })[k.세목] || k.세목, k.업무유형].filter(Boolean).join(' · ') || '-'], ['담당자', k.담당자 || '-'], ['의뢰일', k.의뢰일 || '-'], ['법정일', (k.법정일 || '-') + (k.법정일안내 ? ' — ' + k.법정일안내 : '')], ['처리방향', String(k.처리방향 || '-').slice(0, 120)]])
             + (lines.length ? '\n\n**최근 작업일지**\n' + lines.map(function(s){ return '- ' + s.slice(0, 100); }).join('\n') : '');
           var say = nxAiSayName_(k.사건명 || k.고객명) + ' 님 사건은 ' + (k.상태 || '상태가 적혀 있지 않은') + (k.상태 ? ' 중입니다.' : ' 사건입니다.') + (k.법정일 ? ' 법정일은 ' + nxAiSayDate_(k.법정일) + '입니다.' : '')
             + (lines.length ? ' 마지막 작업은 ' + String(lines[lines.length - 1]).slice(0, 40) + '입니다.' : '');
