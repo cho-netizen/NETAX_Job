@@ -201,11 +201,11 @@ function caseProcAiHasWhole_(flat, x) {
 }
 function caseProcAiFindFile_(c, ref, filed) {
   // filed: 이미 낸 신고서(양도코리아 등) 폴더까지 — 해명·경정·불복 사건은 당초 신고서가 입력(지침 0)
-  const files = caseProcFiles_(c, filed ? { includeFiled: true } : undefined);
+  const files = caseProcFiles_(c, filed ? { includeFiled: true } : undefined).map(nfcFile_);
   // caseProcFiles_가 묶음 파일을 "… (묶음 2-8).pdf" 조각으로 이미 펼쳐 준다 — 이름 그대로 먼저 찾고,
   //  없으면(원래 이름으로 물었을 때 등) 조각 이름을 뗀 원래 이름으로 한 번 더 찾는다
   const find = function (r) { return files.filter(function (f) { return f.id === r || f.name === r || (f.dir ? f.dir + '/' + f.name : f.name) === r; })[0] || files.filter(function (f) { return r && f.name.indexOf(r) !== -1; })[0] || null; };
-  const r0 = String(ref || '').trim();
+  const r0 = nfc_(ref).trim();
   const hit = find(r0) || find(r0.replace(/ \(묶음 \d+-\d+\)(\.[A-Za-z0-9]+)$/, '$1'));
   if (hit) return hit;
   // [2026.10.28 "gas속에 ai를 가두지 마라"] GAS 체크 목록·폴더 판정은 GAS 읽기에만 — 넥스(doc_view·근거 대조·저가 판단·doc_find)는 체크가 꺼진 파일·산출물·보관·이미 낸 신고서까지 사건 폴더 전체에서 찾는다
@@ -502,7 +502,7 @@ function caseProcAiExec_(caseId, name, input) {
         r = { ok: true, 서류수: parsed.length, 종류별: cnt };
       } else {
         const hit = parsed.filter(function (x) {
-          return (!input.type || x.p.type === input.type) && (!input.file || String(x.f.name).indexOf(input.file) !== -1) && (!input.find || JSON.stringify(x.p.result || {}).indexOf(input.find) !== -1);
+          return (!input.type || x.p.type === input.type) && (!input.file || nfc_(x.f.name).indexOf(nfc_(input.file)) !== -1) && (!input.find || nfc_(JSON.stringify(x.p.result || {})).indexOf(nfc_(input.find)) !== -1);
         }).slice(0, Math.min(Number(input.max) || 4, 8));
         r = { ok: true, 찾은서류: hit.length, 서류: hit.map(function (x) { return { 파일: x.f.name, 종류: x.p.label || x.p.type, 값: caseProcAiTrimObj_(x.p.result || {}, 0) }; }) };
       }

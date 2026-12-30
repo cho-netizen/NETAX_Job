@@ -85,6 +85,11 @@ ok(V('내일 몇 시에 방문하면 될까요?') === '무관', '일정·방문�
 ok(V('작년 3월에 아파트를 5억에 팔았어요') === '관련' && V('남편 명의로 오피스텔이 하나 더 있습니다') === '관련' && V('잔금은 2024.5.30에 치렀습니다') === '관련', '금액·날짜·재산·가족 글은 관련');
 ok(V('그 부분은 제가 잘 모르겠는데 다시 한번 설명해 주실 수 있을까요') === '모름', '그 밖의 긴 글은 모름(넥스가 읽고 정함)');
 
+// [2026-12-30] 글만으로 넥스를 깨울 사실이 적혔나
+const Fx = t => ctx.nfTextFact_(t);
+['총 주택수가 2채인데 그중 1채를 양도했습니다', '다른 가구원이 소유한 주택은 없습니다', '외손녀입니다', '채무는 전혀 없습니다', '취득일이 2023년 9월 25일입니다', '[Web발신] 가상은행 입금 1,200,000원', '2018년부터 계속 거주했어요'].forEach(t => ok(Fx(t), '깨움 — ' + t));
+['내일 몇 시에 방문하면 될까요?', '계약서는 내일 보내드리겠습니다', '수임료 110만원 송금했습니다', '언제쯤 신고가 되는지 궁금합니다', '등기부등본도 제출해야 하나요?', '네 감사합니다', '진행 상황 연락 부탁드립니다'].forEach(t => ok(!Fx(t), '안 깨움 — ' + t));
+
 console.log('\n② 처음 한 번은 지난 글을 표시만');
 say('c1', '예전에 보낸 글 — 아파트는 2019년에 샀어요');
 let L = scan();
@@ -114,29 +119,32 @@ ok((SV.c1.eumIn || []).length === 3, '빠른 길 글은 마무리된 뒤 잡힌�
 say('c9', '끝난 사건에 온 글 — 아파트 2억'); L = scan();
 ok(!SV.c9 && !queued('c9'), '끝난 사건 글은 표시만(반응 안 함)');
 
-console.log('\n④ 사건 시계 — 조용 10분·한도 1시간');
+console.log('\n④ 사건 시계 — 조용 20분·한도 2시간·글만이면 저녁 6시 뒤');
 FILES.c1 = [{ id: 'rv', name: '종합검토서_양도.md', dir: '보고서', modified: 1 }];
 delete props.NF_FOLLOW; JOBS = {}; SV.c1.eumIn.forEach(x => { x.seen = false; });
+NOW = new RealDate('2026-12-10T14:00:00+09:00').getTime();
 const b1 = say('c1', '잔금일은 2024.5.30 입니다'); scan();
 min(6); const b2 = say('c1', '그리고 남편 오피스텔은 지금 세 주고 있어요'); scan();
 min(6); L = run();
 ok(Object.keys(JOBS).length === 0, '마지막 글 뒤 6분 — 아직 기다린다(고객이 이어 보내는 중)');
-min(5); L = run();
-ok(Object.keys(JOBS).length === 1, '마지막 글 뒤 11분 — 모아서 넥스 한 번 — ' + (L[0] || ''));
+min(60); L = run();
+ok(Object.keys(JOBS).length === 0 && queued('c1'), '낮에는 글만으로 깨우지 않고 모은다');
+NOW = new RealDate('2026-12-10T18:05:00+09:00').getTime(); L = run();
+ok(Object.keys(JOBS).length === 1, '저녁 6시 뒤 — 모아서 넥스 한 번 — ' + (L[0] || ''));
 const J1 = JOBS[Object.keys(JOBS)[0]], P1 = J1 ? J1.messages[0].content : '';
 ok(/고객 이음챗 글/.test(P1) && P1.indexOf('잔금일은 2024.5.30') !== -1 && P1.indexOf('세 주고 있어요') !== -1 && P1.indexOf('네 감사합니다') === -1, '넥스 일감에 고객 글(인사는 뺌)이 한꺼번에');
 ok(/from=eum/.test(P1) && /고객에게 직접 답하지 않는다/.test(P1), '장부엔 고객 진술(from=eum)·고객에게 답하지 않음');
 ok(J1 && / · 고객 글 \d+개$/.test(J1.tg.head), '텔레그램 머리 글 — 사건 이름 · 고객 글 n개 — ' + (J1 && J1.tg.head));
 ok((SV.c1.eumIn || []).filter(x => x.mid === b1.mid || x.mid === b2.mid).every(x => x.seen && x.by === '이어 하기'), '넘긴 고객 글은 본 것으로(미리 읽기가 또 깨지 않음)');
 // 한도 1시간 — 5분마다 이어 오면
-delete props.NF_FOLLOW; JOBS = {}; SV.c1.nexFollow = { runs: [] };
+delete props.NF_FOLLOW; delete props.NF_FOLLOW_LAST; JOBS = {}; SV.c1.nexFollow = { runs: [] };
 const s0 = NOW; let started = false;
-for (let k = 0; k < 14 && !started; k++) { say('c1', '추가로 말씀드리면 ' + (k + 1) + '번째 — 계약금 ' + (k + 1) + '천만원'); scan(); min(5); run(); started = Object.keys(JOBS).length > 0; if (started) ok(NOW - s0 >= 60 * 60000 && NOW - s0 <= 66 * 60000, '이어 들어와도 첫 것부터 1시간이 되면 그때까지 것으로 한 번 — ' + Math.round((NOW - s0) / 60000) + '분'); }
+for (let k = 0; k < 30 && !started; k++) { say('c1', '추가로 말씀드리면 ' + (k + 1) + '번째 — 계약금 ' + (k + 1) + '천만원'); scan(); min(5); run(); started = Object.keys(JOBS).length > 0; if (started) ok(NOW - s0 >= 120 * 60000 && NOW - s0 <= 126 * 60000, '이어 들어와도 첫 것부터 2시간이 되면 그때까지 것으로 한 번 — ' + Math.round((NOW - s0) / 60000) + '분'); }
 ok(started, '끝없이 이어 들어와도 결국 반응한다');
 
 console.log('\n⑤⑥ 검토서 없는 사건 → 넥스 미리 읽기에 고객 글');
 delete props.NF_FOLLOW; JOBS = {}; AICALLS = [];
-FILES.c2 = []; min(1); const c2m = say('c2', '어머니가 2025년 1월에 아파트를 주셨어요'); scan(); min(11);
+FILES.c2 = []; min(1); const c2m = say('c2', '어머니가 2025년 1월에 아파트를 주셨어요'); scan(); min(21);
 L = run();
 ok(Object.keys(JOBS).length === 0 && AICALLS.length === 1, '검토서가 없으면 이어 하기 대신 미리 읽기 — ' + (L[0] || ''));
 ok(AICALLS[0] && AICALLS[0].first.indexOf('어머니가 2025년 1월에 아파트를 주셨어요') !== -1 && /고객이 이음챗으로 보낸 글/.test(AICALLS[0].system), '미리 읽기 첫 글에 고객 글·읽는 법');
@@ -148,8 +156,8 @@ console.log('\n⑦ 시계가 서류도 함께 본다(손으로 넣은 파일)');
 SV.c2.fileChanges = [{ at: ctx.caseProcNow_(), kind: '새', id: 'f1', name: '스캔.pdf', dir: '제출자료', nexSeen: false }];
 let qz = has('nfQuiet_') ? ctx.nfQuiet_(ctx.caseProcLoad_('c2')) : { wait: false };
 ok(qz.wait === true, '방금 들어온 서류가 있으면 기다린다');
-min(11); qz = has('nfQuiet_') ? ctx.nfQuiet_(ctx.caseProcLoad_('c2')) : { wait: true };
-ok(qz.wait === false, '서류 뒤 11분이면 반응');
+min(21); qz = has('nfQuiet_') ? ctx.nfQuiet_(ctx.caseProcLoad_('c2')) : { wait: true };
+ok(qz.wait === false, '서류 뒤 21분이면 반응');
 const codeTick = SRC.code.join('\n');
 ok(/nfQuiet_/.test(pick(SRC.code, 'cpWatchTick_')) && /nfEumScan_/.test(pick(SRC.code, 'cpWatchTick_')), '1분 틱의 넥스 미리 읽기가 시계를 따르고 고객 글을 훑는다');
 ok(/Drive\.Changes\.list/.test(pick(SRC.code, 'cpPrereadTick')) && /CP_DRIVE_CHG_TOKEN_/.test(codeTick), '다른 폴더에서 옮겨 넣은 파일 — 드라이브 바뀐 것 목록');
@@ -163,14 +171,14 @@ if (has('cpWatchTick_')) {
   props.cp_watch_pending = JSON.stringify(['c2']); DEFER = [];
   let w = ctx.cpWatchTick_({}, NOW, 300000);
   ok(AICALLS.length === 0 && DEFER.indexOf('c2') !== -1 && w.lines.some(l => /조용해지면/.test(l)), '방금 손으로 넣은 서류 — 넥스를 깨우지 않고 미룸 — ' + w.lines.join(' / '));
-  min(11); props.cp_watch_pending = JSON.stringify(['c2']); DEFER = [];
+  min(21); props.cp_watch_pending = JSON.stringify(['c2']); DEFER = [];
   w = ctx.cpWatchTick_({}, NOW, 300000);
-  ok(AICALLS.length === 1 && AICALLS[0].first.indexOf('손으로넣은계약서.pdf') !== -1, '10분 넘게 조용하면 미리 읽기가 그 서류를 읽음 — ' + w.lines.join(' / '));
+  ok(AICALLS.length === 1 && AICALLS[0].first.indexOf('손으로넣은계약서.pdf') !== -1, '20분 넘게 조용하면 미리 읽기가 그 서류를 읽음 — ' + w.lines.join(' / '));
 }
 
 console.log('\n⑧ 밤 검토서 갱신이 고객 글을 「바뀐 것」으로');
 const since = NOW - 3 * 3600000;
-SV.c1.eumIn.push({ mid: 'mx', at: NOW - 3600000, t: '전세 보증금은 2억입니다', v: '관련', seen: true });
+SV.c1.eumIn.push({ mid: 'mx', at: NOW - 3600000, t: '전세 보증금은 2억입니다', v: '관련' });
 SV.c1.eumIn.push({ mid: 'my', at: NOW - 3600000, t: '네 감사합니다', v: '무관' });
 const ch = has('nrChanges_') ? ctx.nrChanges_(CASES.c1, ['rv'], since) : [];
 ok(ch.some(s => /이음챗 고객 글/.test(s) && /전세 보증금은 2억/.test(s)), '검토서 뒤 온 사실 글이 바뀐 것에 — ' + ch.length + '줄');

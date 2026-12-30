@@ -63,7 +63,7 @@ console.log('T1. 텔레그램 — 「오늘 일정은?」·「내일」·사건 
 
 console.log('T2. 중요한 순간 — 받을 서류만이면 GAS가 바로 알림');
 {
-  const E = env(); load(E.ctx, [['Code.js', 'cpNexMomentGas_'], ['Code.js', 'cpNexMomentWake_'], ['Code.js', 'nfBgTail_']]);
+  const E = env(); load(E.ctx, [['Code.js', 'cpMomentKey_'], ['Code.js', 'cpNexMomentGas_'], ['Code.js', 'cpNexMomentWake_'], ['Code.js', 'nfBgTail_']]);
   ok(!E.ctx.__missing.length, '함수 있음' + (E.ctx.__missing.length ? ' — 없음: ' + E.ctx.__missing.join(',') : ''));
   if (!E.ctx.__missing.length) {
     const c = { id: 'C1', 사건명: '가상갑 양도', 상태: '진행' };
@@ -75,14 +75,18 @@ console.log('T2. 중요한 순간 — 받을 서류만이면 GAS가 바로 알�
     E.ctx.cpNexMomentWake_(c, items, {});
     ok(E.alerts.length === 1 && E.ai.length === 0, '같은 목록은 다시 알리지 않음(예전엔 22번까지 되풀이)');
     E.ctx.cpNexMomentWake_(c, items.concat(['가설과 서류가 다름 — 「취득일」 — 서류 값 2018-08-10']), {});
-    ok(E.ai.length === 1, '「가설과 서류가 다름」이 섞이면 예전처럼 넥스가 본다(말 걸기는 넥스 몫)');
+    ok(E.ai.length === 0 && E.alerts.length === 2 && /의뢰서와 서류 값이 다릅니다: 「취득일」/.test(E.alerts[1].text) && !/받을 서류/.test(E.alerts[1].text), '「가설과 서류가 다름」도 GAS가 바로 알림(새 것만)');
+    E.ctx.cpNexMomentWake_(c, ['새 쟁점(가설) — 거주 요건 [검토서.md]', '새 쟁점(가설) — 다주택 [대화기록_1.json]', '법령 개정: 소득세법'], {});
+    ok(E.alerts.length === 3 && /살펴볼 쟁점이 새로 보입니다: 거주 요건$/.test(E.alerts[2].text), '새 쟁점은 근거 글 없이 한 줄, 대화에서 나온 것·법령 개정은 뺌 — ' + (E.alerts[2] || {}).text);
+    const lg = E.logs.length; E.ctx.cpNexMomentWake_(c, ['새 쟁점(가설) — 거주 요건 [다른글.md]'], {});
+    ok(E.alerts.length === 3 && E.logs.length === lg, '같은 쟁점은 근거 글이 달라져도 다시 알리지 않음');
   }
 }
 
 console.log('T3. 밤 검토서 갱신 — 서류 종류 표시·넥스가 넘긴 물음만 바뀐 날은 안 깨움');
 {
   const E = env(); load(E.ctx, [['AutoWatch.js', 'nrChanges_']]);
-  Object.assign(E.ctx, { nrAfter_: () => true, nrTs_: () => Date.now(), awYmd_: () => '', awNoticeList_: () => [] });
+  Object.assign(E.ctx, { nfTextFact_: () => true, nfIncoming_: () => true, nrAfter_: () => true, nrTs_: () => Date.now(), awYmd_: () => '', awNoticeList_: () => [] });
   const c = { id: 'C1', 세액계산결과: [] };
   E.ledgers.C1 = { rows: {}, log: [
     { by: '넥스', what: '값 정함', path: 'doc:통장.pdf.role', at: '2026-12-02 10:00' },
@@ -190,7 +194,7 @@ console.log('소통 이음매 — 배포 직후 점검 새 줄');
   load(ctx, [['Code.js', 'caseClosed_']]); // [2026.12.04 취소] 끝난 사건 잣대
   vm.runInContext(src['Telegram.js'], ctx);
   ctx.work_getCases = () => ({ cases: [] }); ctx.toolLookupCalendarEvents = () => ({ 일정: [] });
-  load(ctx, [['Code.js', 'cpNexMomentGas_'], ['Code.js', 'cpNexMomentWake_'], ['AutoWatch.js', 'nrChanges_'], ['CaseLedger.js', 'LEDGER_DOC_NAMED_', 1], ['CaseLedger.js', 'LEDGER_DOC_GUESS_', 1], ['CaseLedger.js', 'ledgerDocGuess_'], ['CaseLedger.js', 'ledgerDocRoles_'],
+  load(ctx, [['Code.js', 'cpMomentKey_'], ['Code.js', 'cpNexMomentGas_'], ['Code.js', 'cpNexMomentWake_'], ['AutoWatch.js', 'nrChanges_'], ['CaseLedger.js', 'LEDGER_DOC_NAMED_', 1], ['CaseLedger.js', 'LEDGER_DOC_GUESS_', 1], ['CaseLedger.js', 'ledgerDocGuess_'], ['CaseLedger.js', 'ledgerDocRoles_'],
     ['Code.js', 'CP_PREREAD_NEX_ROLES_', 1], ['Code.js', 'cpPrereadGasSplit_'], ['Code.js', 'cpPrereadGasMark_'], ['Code.js', 'cpNexPrereadWake_'], ['Code.js', 'nfBgTail_'],
     ['Code.js', 'nameNotPerson_'], ['Code.js', 'CLIENT_NAME_SURNAMES_', 1], ['Code.js', 'CLIENT_NAME_STOP_', 1], ['Code.js', 'CLIENT_NAME_DOC_SUFFIX_', 1], ['Code.js', 'CLIENT_NAME_REL_', 1], ['Code.js', 'CLIENT_NAME_NOT_CLIENT_', 1], ['Code.js', 'clientNameIsWord_'], ['Code.js', 'client_extractNamesFromFilenames_'], ['Federation.js', 'commSeamList_']]);
   if (typeof ctx.commSeamList_ !== 'function') ok(false, '이음매 목록 함수 없음');

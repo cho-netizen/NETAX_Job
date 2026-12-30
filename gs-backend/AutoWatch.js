@@ -120,7 +120,7 @@ function awLawImpact_(lawName, articles, when) {
     const line = '「' + lawName + '」 ' + (when || '개정') + ' — 바뀐 조문 ' + (r.맞음.length ? r.맞음.map(function (a) { return '§' + a; }).join('·') : '') + (r.잠정.length ? (r.맞음.length ? ' · 잠정 ' : '잠정 ') + r.잠정.map(function (a) { return '§' + a; }).join('·') : '')
       + '을(를) 근거로 쓴 사건 「' + r.사건명 + '」 — 판정·자문을 다시 볼 것';
     try { caseProcAlert_(r.caseId, '법령 개정', line); } catch (e) {}
-    try { cpNexMomentAdd_(r.caseId, ['법령 개정: ' + line.slice(0, 160)]); } catch (e) {} // 낮에 넥스가 한 줄 — 미리 읽기 스위치가 꺼진 사건은 그쪽에서 걸러짐
+    // [2026-12-30 헛일 줄이기] 사건마다 넥스를 깨워 한 줄 받던 것은 걷음 — 위 사건 알림과 아래 법 하나에 한 건짜리 알림으로 충분(12월 38번 중 31번이 「말 걸 일 없음」)
   });
   // [2026-12-23 넥스 봇 글 재검토 ⑦] 알림은 사건마다가 아니라 법 하나에 한 건 — 12-20에 같은 개정이 사건 수만큼 쌓였다. 사건별 기록(위 두 줄)은 그대로, 밤 검토서 갱신은 caseIds로 찾는다
   if (res.length) {
@@ -321,7 +321,8 @@ function awNightlyLast_() { try { return JSON.parse(PropertiesService.getScriptP
 var NR_STATE_PROP_ = 'nr_state', NR_USE_PROP_ = 'nx_last_use';
 var NR_IDLE_MIN_ = 30, NR_START_H_ = 1, NR_END_H_ = 5, NR_REPORT_END_H_ = 8;
 var NR_REVIEW_RE_ = /^(종합검토서|개별검토서_.+)\.(md|txt)$/;
-var NR_READ_TOOLS_ = /^(case_status|ledger_read|case_files|file_read|fact_map|doc_find|law_lookup|law_search|case_ledger|bank_merge)$/; // [2026.11.24] bank_merge — 금융거래 2단계 검토를 개별검토서_금융거래에 다시 인용
+var NR_READ_TOOLS_ = /^(ledger_read|case_files|file_read|fact_map|doc_find|law_lookup|law_search|case_ledger|bank_merge)$/; // [2026-12-30] case_status는 뺌 — 만드는 데 오래 걸려 밤 시간을 다 썼다. 필요한 것은 nrPrepare_가 먼저 싣는다
+// [2026.11.24] bank_merge — 금융거래 2단계 검토를 개별검토서_금융거래에 다시 인용
 function nrHour_() { return Number(Utilities.formatDate(new Date(), 'Asia/Seoul', 'H')); }
 // job 화면이 서버를 부를 때마다(manageApp_call) — 5분에 한 번만 속성에 적는다(속성 쓰기 한도)
 // [2026.12.23 설정 탭 일소 ㉢] 세무사님 「권커푸배」(계획서 ㉢ — 화면이 켜져 있어도 30분 동안 누르거나 적은 것이 없으면 「쉬심」).
@@ -477,26 +478,29 @@ function nrTargets_(cases) {
   return out;
 }
 // ── 바뀐 것 찾기(GAS, 0원) — 검토서를 마지막으로 고친 뒤로
+//  [2026-12-30 헛일 줄이기] 세무사님 「밤검토서가 쓰레기가 아닌지 제대로 분석해 봐라」 → 「꼭 필요한 것만 남기고 나머지는 과감하게 없애거나 줄여라」
+//   12월 125번·약 38달러 중 71번이 시간이 모자라 아무것도 못 남겼고, 고친 것도 절반은 「결론 그대로」라는 메모였다. 검토서의 결론을 바꿀 만한 셋만 센다:
+//   ① 고객이 새로 보낸 서류(낮에 이어 하기가 이미 본 것은 뺌) ② 세무사님이 장부에 정하신 값 ③ 아직 넥스가 안 본 사실이 적힌 고객 글.
+//   넥스 자신이 적은 기록·계산 저장본·기한 지남·법령 알림(따로 알림이 감)·서버가 떼어 온 서류는 세지 않는다
 function nrChanges_(c, fileIds, since) {
   const out = [], seen = {};
   const add = function (s) { s = String(s).slice(0, 140); if (!seen[s]) { seen[s] = 1; out.push(s); } };
-  const sv = caseProcLoad_(c.id) || {};
+  const sv = caseProcLoad_(c.id) || {}, ran = {};
+  ((sv.nexFollow && sv.nexFollow.runs) || []).forEach(function (r) { (r.ids || []).forEach(function (k) { ran[k] = 1; }); });
   (Array.isArray(sv.fileChanges) ? sv.fileChanges : []).forEach(function (x) {
-    if (!x || fileIds.indexOf(x.id) !== -1 || x.by === '넥스' || !/^(새|바뀜|없어짐)$/.test(String(x.kind || ''))) return;
-    if (/^_/.test(String(x.name || '')) || /(^|\/)_/.test(String(x.dir || ''))) return;
+    if (!x || fileIds.indexOf(x.id) !== -1 || !/^(새|바뀜)$/.test(String(x.kind || '')) || !nfIncoming_(x) || ran[x.id + '@' + (Number(x.m) || 0)]) return;
     if (nrAfter_(x.at, since)) add('서류 ' + x.kind + ': ' + (x.dir ? x.dir + '/' : '') + x.name);
   });
   let L = null; try { L = ledgerLoad_(c.id, true); } catch (e) { L = null; }
-  // [2026-12-03 넥스작업의 GAS화 T3] 「이 파일이 무슨 서류인가」(doc:….role) 표시와 넥스가 세무사님 차례로 넘긴 물음(물어볼것·증빙받을것)만 바뀐 것은
-  //  검토서의 결론·사실관계·세액을 바꾸지 않는다 — 그것만 있는 날 가장 비싼 모델을 깨우지 않게 「바뀐 것」에서 뺀다(11-17 「서류 역할 15건·물음 1건 — 결론 그대로」로 끝난 사례)
-  const nrNoise = function (e) { return /^doc:.*\.role$/.test(String(e.path || '')) || (e.by === '넥스' && /^(물어볼것|증빙받을것)$/.test(String(e.what || ''))) || (e.by === '고객' && e.what === '이음챗 글'); }; // [2026-12-10] 고객 글은 아래 사건 기록(eumIn)에서 글 그대로·인사 빼고 본다
-  ((L && L.log) || []).forEach(function (e) { if (e && /^(세무사님|넥스|고객)$/.test(String(e.by || '')) && !nrNoise(e) && (e.by === '넥스' ? nrTs_(e.at) > since : nrAfter_(e.at, since)) && e.what !== '밤 검토서 갱신') add('사건 장부(' + e.by + '): ' + e.what + (e.path ? ' — ' + e.path : '') + (e.detail ? ' — ' + String(e.detail).slice(0, 60) : '')); });
-  // [2026-12-10 모두 반응] 이음챗 고객 글 — 검토서를 마지막으로 고친 뒤 온 글(인사·짧은 대답 뺌). 낮에 넥스가 이미 보고 검토서를 고쳤으면 그 뒤라 여기 안 잡힌다
-  (Array.isArray(sv.eumIn) ? sv.eumIn : []).forEach(function (x) { if (x && x.v !== '무관' && Number(x.at) > since) add('이음챗 고객 글(' + Utilities.formatDate(new Date(Number(x.at)), 'Asia/Seoul', 'MM-dd HH:mm') + '): 「' + String(x.t || '').slice(0, 100) + '」'); });
-  (Array.isArray(c.세액계산결과) ? c.세액계산결과 : []).forEach(function (x) { const m = /^tc_(\d{12,})/.exec(String(x && x.id || '')); if (m && Number(m[1]) > since) add('계산 저장본 새로: ' + [x.세목, x.구분, x.안이름 || x.name].filter(Boolean).join(' ')); });
-  const due = awYmd_(c.법정일); if (due) { const t = Date.parse(due + 'T00:00:00+09:00'); if (t > since && t <= Date.now()) add('법정기한 지남: ' + due); }
-  awNoticeList_().forEach(function (n) { if (n && (n.caseId === c.id || (n.caseIds || []).indexOf(String(c.id)) !== -1) && /법령/.test(String(n.kind || '')) && nrAfter_(n.at, since)) add('법령 개정 알림: ' + String(n.text || '').slice(0, 80)); });
+  const nrNoise = function (e) { return e.by !== '세무사님' || !/^(값 정함|답 반영)$/.test(String(e.what || '')) || /^(doc|q|chk):/.test(String(e.path || '')); }; // 서류 종류·물음·넥스 기록은 빼고 세무사님이 정하신 값만
+  ((L && L.log) || []).forEach(function (e) { if (e && !nrNoise(e) && nrAfter_(e.at, since)) add('사건 장부(세무사님): ' + e.what + (e.path ? ' — ' + e.path : '') + (e.detail ? ' — ' + String(e.detail).slice(0, 60) : '')); });
+  (Array.isArray(sv.eumIn) ? sv.eumIn : []).forEach(function (x) { if (x && !x.seen && Number(x.at) > since && nfTextFact_(x.t)) add('이음챗 고객 글(' + Utilities.formatDate(new Date(Number(x.at)), 'Asia/Seoul', 'MM-dd HH:mm') + '): 「' + String(x.t || '').slice(0, 100) + '」'); });
   return out.slice(0, 40);
+}
+// 신고를 이미 낸 사건 — 사건 폴더 첫 자리나 「_신고제출」에 납부서·접수증이 있음(파일 지문으로, 0원). 결론을 바꿀 일이 아니라 밤에 보지 않는다
+function nrFiled_(sv) {
+  const fp = (sv && sv.fileFp) || {};
+  return Object.keys(fp).some(function (k) { const x = fp[k] || {}; return /^(_신고제출.*)?$/.test(String(x.d || '')) && /(납부서|접수증)/.test(String(x.n || '')); });
 }
 // ── 고치기 — 찾아 바꾸기(한 곳만) → 세무사님 문단이 그대로인지 → 새로 넣은 세액 숫자가 계산 저장본에 있는지
 function nrApplyEdits_(text, edits, prot) {
@@ -511,7 +515,9 @@ function nrApplyEdits_(text, edits, prot) {
   }
   const have = {}; nrParas_(t).forEach(function (p) { have[p] = 1; });
   const lost = (prot || []).filter(function (p) { return !have[p]; });
-  if (lost.length) return { error: '세무사님이 쓰신 문단은 한 글자도 바꾸거나 지우지 않는다 — 바뀐 문단 ' + lost.length + '개: 「' + lost[0].slice(0, 80) + '」 … 달라 보이면 그 문단 바로 뒤에 빈 줄을 두고 「> 🌙 밤 갱신 메모(날짜): …」 한 줄을 덧붙여라', lost: lost };
+  if (lost.length) return { error: '세무사님이 쓰신 문단은 한 글자도 바꾸거나 지우지 않는다 — 바뀐 문단 ' + lost.length + '개: 「' + lost[0].slice(0, 80) + '」 … 그 문단은 그대로 두고, 달라 보이는 점은 summary에 적어라', lost: lost };
+  const trace = function (x) { return (String(x).match(/밤 갱신|\d{4}-\d{2}-\d{2}\s*(갱신|반영)\s*[:：]|전\s[^\n]{1,80}→\s*지금/g) || []).length; }; // [2026-12-30] 세무사님 「검토서를 중간과정 없이 최종본으로」
+  if (trace(t) > trace(text)) return { error: '검토서에는 최종 내용만 둔다 — 「(날짜) 밤 갱신」·「전 ○○ → 지금 △△」 같은 고친 흔적을 빼고 다시 저장하라(무엇이 바뀌었는지는 summary에)' };
   return { text: t };
 }
 function nrNewTaxNums_(c, before, after) {
@@ -519,6 +525,22 @@ function nrNewTaxNums_(c, before, after) {
   let a = [], b = []; try { a = citeTaxFigures_(c, before).없음 || []; b = citeTaxFigures_(c, after).없음 || []; } catch (e) { return []; }
   const had = {}; a.forEach(function (s) { had[String(s).replace(/,/g, '')] = 1; });
   return b.filter(function (s) { return !had[String(s).replace(/,/g, '')]; });
+}
+// ── [2026-12-30 헛일 줄이기] 이어 하기 기록 — 예전에는 5분 한도에 걸리면 읽은 것을 버리고 다음 밤에 처음부터 다시 했다(한 사건은 32번 돌아 한 번만 끝남).
+//  이제 단계마다 「_이전판/_밤이어하기_사건.json」에 적어 두고 30분 뒤 틱이 그 자리에서 잇는다. 세 번 나눠서도 못 끝내면 그만두고 알린다
+var NR_TRIES_ = 3;
+function nrStateFile_(caseId, file) { const f = nrSnapFolder_(file); if (!f) return null; const n = '_밤이어하기_' + caseId + '.json', it = f.getFilesByName(n); return { folder: f, name: n, file: it.hasNext() ? it.next() : null }; }
+function nrStateRead_(caseId, file) { try { const s = nrStateFile_(caseId, file); return s && s.file ? JSON.parse(s.file.getBlob().getDataAsString('UTF-8')) : null; } catch (e) { return null; } }
+function nrStateWrite_(caseId, file, st) {
+  try { const s = nrStateFile_(caseId, file); if (!s) return false; if (!st) { if (s.file) s.file.setTrashed(true); return true; } const t = JSON.stringify(st); if (s.file) s.file.setContent(t); else s.folder.createFile(Utilities.newBlob(t, 'application/json', s.name)); return true; } catch (e) { return false; }
+}
+// AI를 부르기 전에 GAS가 현황과 새 서류를 먼저 읽어 첫 글에 싣는다(0원) — 비싼 AI가 찾아보라고 시키고 기다리다 끝나던 왕복을 없앤다
+function nrPrepare_(c, ch, ctx, until) {
+  const out = [], ex = function (name, inp, label, n) { if (Date.now() > until) return; let r = null; try { r = caseProcAiLiveExec_(c.id, name, inp, ctx); } catch (e) { r = null; } const t = String((r && r.text) || ''); if (t) out.push('--- ' + label + ' ---\n' + t.slice(0, n)); };
+  const ps = ch.map(function (s) { const m = /^서류 (?:새|바뀜): (.+)$/.exec(s); return m && m[1]; }).filter(Boolean);
+  if (ps.length) ex('file_read', { files: ps }, '새 서류 — 사실조사팀이 읽은 사실', 13000);
+  try { out.push('--- 사건 장부 요약 ---\n' + JSON.stringify(ledgerNexBrief_(c, 6000)).slice(0, 7000)); } catch (e) {}
+  return out.length ? '[GAS가 미리 읽어 둔 것 — 같은 것을 도구로 다시 읽지 않는다]\n' + out.join('\n\n') : '';
 }
 // ── 한 사건 — 넥스가 한 번 파악하고 그 사건의 밤 갱신 검토서를 이어서 본다
 function nrReviewCase_(c, fileIds, deadlineAt) {
@@ -532,8 +554,13 @@ function nrReviewCase_(c, fileIds, deadlineAt) {
     files.push({ id: id, file: f, name: f.getName(), since: since, text: text, prot: nrProtected_(text, nrSnapRead_(f)).concat(nrLockRead_(f).map(nrNorm_)).filter(function (p, i, a) { return a.indexOf(p) === i; }) });
   });
   if (!files.length) return { skipped: '검토서 파일이 없음(지워졌거나 휴지통)' };
-  const since = Math.min.apply(null, files.map(function (x) { return x.since; }));
-  const ch = nrChanges_(c, fileIds, since);
+  const since = Math.min.apply(null, files.map(function (x) { return x.since; })), f0 = files[0].file;
+  const mt = function (x) { return x.file.getLastUpdated().getTime(); };
+  // 앞 틱에서 하던 것 — 하루 안이고 그사이 검토서가 바뀌지 않았으면 그대로 잇는다
+  let st = nrStateRead_(c.id, f0);
+  if (st && (Date.now() - (st.at || 0) > 26 * 3600000 || !Array.isArray(st.ch) || files.some(function (x) { return !(st.result || {})[x.id] && Number((st.m || {})[x.id]) !== mt(x); }))) { nrStateWrite_(c.id, f0, null); st = null; }
+  if (!st && nrFiled_(caseProcLoad_(c.id))) return { skipped: '신고를 이미 낸 사건' };
+  const ch = st ? st.ch : nrChanges_(c, fileIds, since);
   if (!ch.length) return { skipped: '바뀐 것 없음', files: files.map(function (x) { return x.name; }) };
   try { if (String(PropertiesService.getScriptProperties().getProperty('AI_LEAD') || '') === '끄기') return { skipped: 'AI 지휘 꺼짐(스크립트 속성 AI_LEAD = 끄기)' }; } catch (e) {}
   const ctx = { lastItems: null, lookups: [], decisions: [], asks: [], opinions: [], gaps: [], attaches: [], subWon: 0 };
@@ -542,30 +569,51 @@ function nrReviewCase_(c, fileIds, deadlineAt) {
     input_schema: { type: 'object', properties: { fileId: { type: 'string' }, edits: { type: 'array', items: { type: 'object', properties: { find: { type: 'string' }, replace: { type: 'string' } }, required: ['find', 'replace'] } }, summary: { type: 'string' } }, required: ['fileId', 'edits', 'summary'] } });
   tools.push({ name: 'review_keep', description: '고칠 것 없음 — fileId 검토서는 바뀐 것을 보고도 고칠 곳이 없다(reason 한 줄). 신고·청구를 이미 냈거나 처리방향이 정해져 결론을 바꾸지 않는 경우도 여기에(reason에 그 사정).',
     input_schema: { type: 'object', properties: { fileId: { type: 'string' }, reason: { type: 'string' } }, required: ['fileId', 'reason'] } });
-  const today = caseProcToday_();
   const system = caseProcAiNexBase_({ doc: true }) + '\n\n[밤 내부검토서 갱신 — 세무사님이 만들라고 하신 내부 검토서를 밤에 살핀다(세무사님이 부르신 대화가 아님)]\n'
     + '- 할 일: 아래 [바뀐 것]이 검토서의 결론·사실관계·쟁점 검토·확인 필요 사항을 바꾸는지 본다. 필요하면 읽기 도구로 서류·장부·조문을 확인한다. 바뀌는 곳만 review_edit로 고치고, 고칠 곳이 없으면 review_keep. 검토서마다 둘 중 하나로 반드시 끝낸다.\n'
-    + '- 고치는 법(지침 사건처리내용_정리절차 5절): 새로 갈아엎지 않는다. 전 결론과 지금 결론이 어떻게 달라졌는지 보이게 이어서 다듬는다 — 바뀐 자리에 「(' + today + ' 밤 갱신: 전 ○○ → 지금 △△, 근거 파일·조문)」를 남긴다.\n'
-    + '- [세무사님 문단]은 세무사님이 직접 쓰신 글이다 — 한 글자도 바꾸거나 지우지 않는다. 달라 보이면 그 문단 바로 뒤에 빈 줄을 두고 「> 🌙 밤 갱신 메모(' + today + '): …」 한 줄만 덧붙인다.\n'
+    + '- 고치는 법: 새로 갈아엎지 않고 바뀌는 문장만 최종 내용으로 고쳐 쓴다. 검토서에는 고친 흔적(「밤 갱신」·날짜·「전 ○○ → 지금 △△」)을 남기지 않는다 — 무엇이 왜 바뀌었는지는 summary에만 적는다(세무사님 「중간과정 없이 최종본으로」).\n'
+    + '- 결론·사실관계·세액·확인할 일이 달라지지 않으면 고치지 않는다. 「확인했으나 결론은 그대로」라는 말을 검토서에 덧붙이지 말고 review_keep으로 끝낸다.\n'
+    + '- [세무사님 문단]은 세무사님이 직접 쓰신 글이다 — 한 글자도 바꾸거나 지우지 않는다. 달라 보이는 점은 summary에 적어 알린다.\n'
     + '- 세액은 이 사건 계산 저장본에 있는 숫자만 옮긴다. 계산을 새로 해야 할 일이면 숫자를 쓰지 말고 「확인 필요 — 세액 다시 계산」으로 적는다(밤에는 계산 저장본을 만들지 않는다). 암산 금지.\n'
     + '- 사건 장부·계산기 칸은 바꾸지 않는다. 세무사님 판단이 필요한 것은 case_ledger do=ask(group 붙여)로만 넘긴다(do=set 등 다른 쓰기는 안 됨).\n'
-    + '- 작업관리 처리방향이 정해져 있으면(아래 표시) 결론 문장은 바꾸지 말고 「결정과 달라질 수 있음」을 메모로만 남긴다. 신고·청구를 이미 낸 사건이면(case_status 작업일지로 확인) 고치지 말고 review_keep(reason에 "신고 뒤 — 수정신고·경정청구 검토 필요 여부")로 끝낸다.\n'
+    + '- 작업관리 처리방향이 정해져 있으면(아래 표시) 결론 문장은 바꾸지 말고 「결정과 달라질 수 있음」을 summary나 reason으로만 알린다. 신고·청구를 이미 낸 사건이면 고치지 말고 review_keep(reason에 "신고 뒤 — 수정신고·경정청구 검토 필요 여부")로 끝낸다.\n'
     + '- 모든 글은 한국어. 개인정보(주민번호 뒷자리·계좌)는 적지 않는다. 지어내지 않는다(근거 없으면 [확인 필요]).';
   const first = '사건: ' + String(c.사건명 || c.고객명 || '') + ' (' + (CASEPROC_TAX_LABEL_[c.세목] || c.세목 || '') + ' · ' + (c.업무유형 || '') + ' · 상태 ' + (c.상태 || '') + ')\n'
     + '처리방향: ' + (String(c.처리방향 || '').trim() || '(정해지지 않음)') + '\n'
     + '[바뀐 것 — 검토서를 마지막으로 고친 뒤, GAS가 찾음]\n' + ch.map(function (s, i) { return (i + 1) + '. ' + s; }).join('\n') + '\n\n'
     + files.map(function (x) { return '===== 검토서 「' + x.name + '」 (fileId: ' + x.id + ') =====\n' + x.text.slice(0, 40000) + (x.text.length > 40000 ? '\n…(뒤 생략)' : '') + '\n\n[세무사님 문단 ' + x.prot.length + '개 — 바꾸지 말 것]\n' + x.prot.slice(0, 60).map(function (p) { return '· ' + p.slice(0, 200); }).join('\n'); }).join('\n\n');
   const orig = files.map(function (x) { return { id: x.id, name: x.name, text: x.text, prot: x.prot }; }); // [2026-12-30 나-2] 고치기 전 글(두 답 견주기)
-  let messages = [{ role: 'user', content: caseProcAiMask_(first) }], won = 0, rounds = 0, calls = [], err = '';
-  const result = {}; // fileId → {saved, summary, keep}
+  let messages = st ? st.messages || [] : [], won = st ? st.won || 0 : 0, rounds = st ? st.rounds || 0 : 0, calls = [], err = '', more = false;
+  const result = st ? st.result || {} : {}; // fileId → {saved, summary, keep}
+  const tries = (st ? st.tries || 0 : 0) + 1, m = {}; files.forEach(function (x) { m[x.id] = mt(x); });
+  const keepState = function () { nrStateWrite_(c.id, f0, { at: st ? st.at : t0, tries: tries, ch: ch, messages: messages, result: result, won: won, rounds: rounds, m: m }); };
   const pending = function () { return files.filter(function (x) { return !result[x.id]; }).length; };
-  for (; rounds < 14 && pending(); rounds++) {
-    if (Date.now() > deadlineAt - 60000) { err = '시간이 모자라 멈춤(다음 밤에 이어서)'; break; }
-    const r = caseProcAiCall_(HIGH_MODEL, system, tools, caseProcAiCacheMark_(messages), 6000, 'medium', { kind: '넥스 밤 검토서 갱신', caseId: c.id, caseName: c.사건명 || '', step: rounds + 1, q: '바뀐 것 ' + ch.length + '개' });
-    if (r.error) { err = r.error; break; }
-    won += r.won || 0;
-    const content = r.json.content || [], uses = content.filter(function (b) { return b.type === 'tool_use'; });
-    if (!uses.length) { err = err || '넥스가 고치기·그대로 두기 중 하나로 끝내지 않음'; break; }
+  const doLog = function (text) { caseProcPatch_(c.id, function (sv) { caseProcLogTo_(sv, { by: '넥스', what: '밤 검토서 갱신', detail: text }); }); };
+  if (tries > NR_TRIES_) { // 세 번 나눠서도 못 끝냄 — 같은 일을 다시 사지 않게 닫고 알린다
+    nrStateWrite_(c.id, f0, null);
+    caseProcPatch_(c.id, function (sv) { sv.nightReview = sv.nightReview || {}; files.forEach(function (x) { if (!result[x.id]) sv.nightReview[x.id] = { at: caseProcNow_(), ms: Date.now(), name: x.name, saved: false, summary: '세 번 나눠 봐도 끝나지 않아 그만둠', won: won }; }); });
+    doLog('그만둠 · 바뀐 것 ' + ch.length + '개 · ' + won + '원 · 세 번 나눠 봐도 끝나지 않음');
+    return { saved: 0, line: '', changes: ch.length, won: won, error: '세 번 나눠 봐도 끝나지 않아 그만둠 — 넥스 대화에서 「검토서를 갱신하라」고 시켜 주세요' };
+  }
+  keepState(); // 도는 중에 서버가 끊어도 번수는 센다
+  if (!messages.length) {
+    const pre = nrPrepare_(c, ch, ctx, Math.min(deadlineAt - 120000, t0 + 90000));
+    messages = [{ role: 'user', content: caseProcAiMask_(first + (pre ? '\n\n' + pre : '')) }]; keepState();
+  }
+  while (pending()) {
+    let last = messages[messages.length - 1];
+    if (last.role === 'user') {
+      if (rounds >= 14) { err = '14단계를 넘어 멈춤'; break; }
+      if (Date.now() > deadlineAt - 60000) { more = true; break; }
+      const r = caseProcAiCall_(HIGH_MODEL, system, tools, caseProcAiCacheMark_(messages), 6000, 'medium', { kind: '넥스 밤 검토서 갱신', caseId: c.id, caseName: c.사건명 || '', step: rounds + 1, q: '바뀐 것 ' + ch.length + '개' });
+      if (r.error) { more = true; break; } // AI 회사 쪽 오류 — 하던 것을 버리지 않고 다음 틱에
+      won += r.won || 0; rounds++;
+      last = { role: 'assistant', content: r.json.content || [] };
+      messages = messages.concat([last]); keepState(); // 산 답은 바로 적어 둔다
+    }
+    const uses = last.content.filter(function (b) { return b.type === 'tool_use'; });
+    if (!uses.length) { err = '넥스가 고치기·그대로 두기 중 하나로 끝내지 않음'; break; }
+    if (Date.now() > deadlineAt - 45000) { more = true; break; } // 도구는 다음 틱에 — 답은 이미 적혀 있다
     const results = [];
     uses.forEach(function (u) {
       calls.push(u.name);
@@ -602,15 +650,19 @@ function nrReviewCase_(c, fileIds, deadlineAt) {
       }
       results.push({ type: 'tool_result', tool_use_id: u.id, content: out.slice(0, 9000) });
     });
-    messages = messages.concat([{ role: 'assistant', content: content }, { role: 'user', content: results }]);
+    files.forEach(function (x) { if (result[x.id] && result[x.id].saved) m[x.id] = mt(x); });
+    messages = messages.concat([{ role: 'user', content: results }]); keepState();
   }
   won = Math.round((won + (ctx.subWon || 0)) * 10) / 10;
+  if (more) return { more: true, saved: 0, won: won, rounds: rounds, calls: calls, changes: ch.length, ms: Date.now() - t0 }; // 30분 뒤 틱이 잇는다
+  nrStateWrite_(c.id, f0, null);
   if (typeof nxCmpKeepIf_ === 'function') nxCmpKeepIf_('night', function () { return { c: c, ask: '검토서를 마지막으로 고친 뒤 바뀐 것:\n' + ch.join('\n'), system: system, tools: tools, messages: messages, files: orig, model: HIGH_MODEL, won: won, ms: Date.now() - t0, err: err }; }); // [2026-12-30 나-2]
   const now = caseProcNow_();
   const saved = files.filter(function (x) { return result[x.id] && result[x.id].saved; });
   caseProcPatch_(c.id, function (sv) {
     sv.nightReview = sv.nightReview || {};
-    files.forEach(function (x) { if (result[x.id]) sv.nightReview[x.id] = { at: now, ms: Date.now(), name: x.name, saved: !!result[x.id].saved, summary: result[x.id].summary || result[x.id].keep || '', won: won }; });
+    // 끝맺지 못한 검토서도 「본 것」으로 — 같은 바뀐 것으로 밤마다 다시 부르지 않는다
+    files.forEach(function (x) { if (!result[x.id] && !/^14단계|^넥스가/.test(err)) return; if (!result[x.id]) result[x.id] = { keep: '' }; sv.nightReview[x.id] = { at: now, ms: Date.now(), name: x.name, saved: !!result[x.id].saved, summary: result[x.id].summary || result[x.id].keep || '', won: won }; });
     caseProcLogTo_(sv, { by: '넥스', what: '밤 검토서 갱신', detail: (saved.length ? '고침 ' + saved.map(function (x) { return x.name + '(' + result[x.id].summary + ')'; }).join(' · ') : '고칠 것 없음') + ' · 바뀐 것 ' + ch.length + '개 · ' + won + '원' + (err ? ' · ' + err : '') });
   });
   const line = saved.map(function (x) { return x.name + ' — ' + result[x.id].summary; }).join(' / ');
@@ -642,6 +694,7 @@ function nrTick_(h, opt) {
     const it = st.queue.shift(); save();
     const c = akReadCase_(it.caseId);
     let r; try { r = c ? nrReviewCase_(c, it.fileIds, started + DEADLINE - 15000) : { skipped: '사건 없음' }; } catch (e) { r = { error: String(e && e.message || e).slice(0, 160) }; }
+    if (r.more) { st.queue.push(it); save(); break; } // 하던 자리에서 30분 뒤에
     st.done.push({ caseId: it.caseId, name: c ? String(c.사건명 || c.고객명 || '') : '', saved: r.saved || 0, line: String(r.line || '').slice(0, 300), keep: (r.keep || []).slice(0, 3), skipped: r.skipped || '', error: r.error || '', won: r.won || 0 });
     save();
   }

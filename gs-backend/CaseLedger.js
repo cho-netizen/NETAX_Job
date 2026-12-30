@@ -1886,7 +1886,8 @@ function ledgerKbFind_(c, q) {
   q = q || {};
   const L = ledgerLoad_(c.id), kb = L.kb || {}, facts = kb.facts || [];
   const lim = Math.max(1, Math.min(Number(q.limit) || 20, 60));
-  const has = function (s, w) { return String(s || '').indexOf(String(w)) !== -1; };
+  const flat = function (s) { return String(s == null ? '' : s).normalize('NFC').replace(/[\s,·]/g, ''); };
+  const has = function (s, w) { return flat(s).indexOf(flat(w)) !== -1; };
   const vn = q.find_value ? ledgerKbNorm_('', q.find_value) : '';
   const lab = function (p) { const r = (L.rows || {})[p]; return r && r.label && !/^[a-zA-Z]/.test(String(r.label)) ? r.label : ledgerLabel_(p); };
   const hit = facts.filter(function (f) {
@@ -1900,7 +1901,18 @@ function ledgerKbFind_(c, q) {
   return { ok: true, 모은때: kb.at || '', 전체사실: facts.length, 찾음: hit.length,
     사실: hit.slice(0, lim).map(function (f) { return { 번호: f.id, 종류: f.k, 값: f.v, 파일: f.f, 서류종류: f.t || undefined, 자리: f.w || undefined, 대상: f.s || undefined, 쓰인칸: f.to && f.to.length ? f.to.map(lab) : undefined, 판독: f.u ? '불확실' : undefined, 사본: f.cp ? '사본' : undefined }; }),
     종류별: q.find_kind ? undefined : Object.keys(kinds).sort(function (a, b) { return kinds[b] - kinds[a]; }).slice(0, 30).reduce(function (o, k) { o[k] = kinds[k]; return o; }, {}),
-    안내: facts.length ? undefined : '장부에 모은 서류 사실이 아직 없습니다 — 📖 서류 읽기(화면 단추·넥스 case_read)를 한 번 돌려야 모입니다.' };
+    가까운것: hit.length || !facts.length ? undefined : ledgerKbNear_(L, facts, q),
+    안내: facts.length ? (hit.length ? undefined : '그 이름으로는 0개 — 이름을 바꿔 되풀이하지 말고 「가까운것」의 종류·칸 이름으로 한 번만 다시 찾는다. 거기에도 없으면 서류에 없는 것이다.') : '장부에 모은 서류 사실이 아직 없습니다 — 📖 서류 읽기(화면 단추·넥스 case_read)를 한 번 돌려야 모입니다.' };
+}
+// [2026-12-31] 찾은 것이 0개일 때 — 찾던 낱말이 든 장부 칸(지금 값)과 장부에 있는 사실 종류를 알려 준다. 넥스가 이름을 바꿔 가며 13번 헛찾기를 했다
+function ledgerKbNear_(L, facts, q) {
+  const w = [q.find_kind, q.find_value, q.find_to, q.find_file].filter(Boolean).map(function (x) { return String(x).normalize('NFC').replace(/[\s,·]/g, ''); });
+  const g2 = function (s) { const o = {}; s = String(s || '').normalize('NFC').replace(/[\s,·]/g, ''); for (let i = 0; i < s.length - 1; i++) o[s.substr(i, 2)] = 1; return o; };
+  const near = function (s) { const g = g2(s); return w.some(function (x) { const h = Object.keys(g2(x)); return h.length && h.filter(function (k) { return g[k]; }).length / h.length >= 0.5; }); };
+  const kinds = {}; facts.forEach(function (f) { if (f.k) kinds[f.k] = (kinds[f.k] || 0) + 1; });
+  const ks = Object.keys(kinds).sort(function (a, b) { return kinds[b] - kinds[a]; }), nk = ks.filter(near);
+  const rows = Object.keys(L.rows || {}).filter(function (p) { const r = L.rows[p]; return r && r.v !== '' && r.v != null && !/^(q:|doc:)/.test(p) && (near(r.label || ledgerLabel_(p)) || near(p)); }).slice(0, 8);
+  return { 사실종류: (nk.length ? nk : ks).slice(0, 25), 장부칸: rows.map(function (p) { const r = L.rows[p]; return (r.label || ledgerLabel_(p)) + ' = ' + String(typeof r.v === 'object' ? JSON.stringify(r.v) : r.v).slice(0, 60) + ' (' + (r.state || '') + ')'; }) };
 }
 // [2026.10.29 거래 사슬] 양도 사실 정리(tcDealChain_)가 만든 물건별 사슬(계약서·등기 고리, 납세자 위치)과 사슬 밖 계약서를 장부에 — 바뀔 때만 적는다
 function ledgerChainPut_(caseId, rf) {
