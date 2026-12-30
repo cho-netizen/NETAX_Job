@@ -25,7 +25,6 @@
 </style>
 <script>
 (function(){
-  var FILE_ = '넥스_업무분장표.md';
   // 업무분장표 [ ] 안 조합 이름의 뜻(넥스_조직도.md 와 같음)
   var AI_ = { 'GAS':'GAS', '클AP':'클로드 API(넥스)', '클AP저':'클로드 API 저가 모델(넥스)', '클AP고':'클로드 API 고가 모델(넥스)', '클저':'클로드 앱 저가 모델', '클중':'클로드 앱 중가 모델', '클고':'클로드 앱 고가 모델',
     '젬앱':'제미나이 앱', '젬웤':'구글 워크스페이스 자동 흐름의 제미나이', '젬AP':'제미나이 무료 API' };
@@ -156,25 +155,22 @@
     try { tok = sessionStorage.getItem('nxManageSessionToken') || ''; } catch (e) {}
     if (!box || !tok || st_.loading || Date.now() - st_.at < 15000) return;
     st_.loading = true;
-    // 답이 끝내 안 오면 「불러오는 중」에 묶이지 않게 40초 뒤 풀고 다시 부르는 단추를 보인다(늦게 온 앞 답은 버린다)
+    // 40초가 지나면 「불러오는 중」을 풀고 다시 부르는 단추를 보인다. 그 뒤에 늦게 온 답도 버리지 않고 그린다
     var no = st_.no = (st_.no || 0) + 1;
     setTimeout(function(){
       if (st_.no !== no || !st_.loading) return;
-      st_.loading = false; st_.no++;
+      st_.loading = false;
       if (!st_.md) { box.innerHTML = '<div class="empty">조직도 답이 오지 않습니다. <button type="button" class="ghost-btn">다시 불러오기</button></div>'; box.querySelector('button').onclick = function(){ window.nxOrgLoad_(); }; }
     }, window.nxOrgWaitMs_ || 40000);
     if (!st_.md) box.innerHTML = '<div class="empty">조직도를 불러오는 중입니다…</div>';
-    callGas('sysadmin_list', {}).then(function(res){
-      if (!res || res.error) throw new Error((res && res.error) || '파일 목록을 받지 못했습니다');
-      var it = (res.items || []).filter(function(x){ return x.name === FILE_ && x.fileId; })[0];
-      if (!it) throw new Error('업무관리자 폴더에서 ' + FILE_ + ' 파일을 찾지 못했습니다');
-      st_.fileId = it.fileId; document.getElementById('stOrgEdit').style.display = '';
-      return callGas('readFile', { fileId: it.fileId });
-    }).then(function(r){
-      if (st_.no !== no) return;
+    // [2026-12-31] 업무분장표 하나만 읽는다(예전엔 지침 파일 목록을 통째로 받아 늦었다). 지난번 받은 조직도가 있으면 먼저 그리고, 바뀌었으면 다시 그린다
+    nxCacheFirstOnce_('sysadmin_org_get', {}).then(function(r){
       if (!r || r.error || !r.content) throw new Error((r && r.error) || '업무분장표를 읽지 못했습니다');
-      st_.loading = false; st_.at = Date.now();
+      st_.fileId = r.fileId; document.getElementById('stOrgEdit').style.display = '';
       if (r.content !== st_.md) { st_.md = r.content; render_(); }
+    }).then(function(){
+      if (st_.no === no) st_.loading = false;
+      st_.at = Date.now();
     }).catch(function(e){
       if (st_.no !== no) return;
       st_.loading = false;

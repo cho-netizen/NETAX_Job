@@ -155,6 +155,20 @@ function sysAdminList_() {
   return { success: true, items: items, warn: warn, canCreateBm: !!bmFolder };
 }
 
+// [2026-12-31] 설정 › 조직·지침 탭 「조직도」 — 세무사님 "조직도를 보자로 하는 건데 왜 다른것까지 읽으려고 하는지 모르겠다".
+//  예전엔 sysAdminList_로 지침 파일 100여 개를 다 열어 본 뒤에야 그려서 늦었다. 업무분장표 하나만 이름으로 찾아 읽는다.
+var SYSADMIN_ORG_NAME_ = '넥스_업무분장표.md';
+function sysAdminOrgGet_() {
+  var folder = getBusinessManagerFolder_();
+  if (!folder) return { error: '업무관리자 폴더를 열지 못했습니다(BUSINESS_MANAGER_FOLDER_ID).' };
+  var it = folder.getFilesByName(SYSADMIN_ORG_NAME_);
+  while (it.hasNext()) {
+    var f = it.next();
+    if (!f.isTrashed()) return { success: true, fileId: f.getId(), content: f.getBlob().getDataAsString('UTF-8') };
+  }
+  return { error: '업무관리자 폴더에서 ' + SYSADMIN_ORG_NAME_ + ' 파일을 찾지 못했습니다' };
+}
+
 // 새 업무관리자 지침 — 업무관리자 폴더에 .md를 만든다. 첫 줄 = "이 파일이 다루는 것 한 줄"(체크리스트 1번 규칙, toolListBusinessManagers가 그 줄을 AI에게 보여줌).
 function sysAdminNewBm_(body) {
   var name = String(body && body.name || '').trim().replace(/\.(md|txt)$/i, '').replace(/[\\\/:*?"<>|]/g, '').trim();
