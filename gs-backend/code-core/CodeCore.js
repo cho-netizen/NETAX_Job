@@ -233,6 +233,136 @@ const TAX_TOOL_TO_CATEGORY_ = (function () {
 //  → ② 화면이 열람한 분야를 대화에 기억해 문맥(context.browsedCategories)으로 보내면 그대로 연다(같은 대화에선 다시 열람할 필요 없음)
 //  → ③ 사건이 연결된 대화는 그 사건 세목의 계산기 분야를 처음부터 연다(양도 사건 → 양도소득세 분야 — 열람 단계 없이 바로 계산)
 var CASE_MAIN_CALC_ = { transfer: 'calculate_transfer_tax', gift: 'calculate_gift_tax', inheritance: 'calculate_inheritance_tax' }; // [2026-12-23 전수조사 ⑤] 사건 세목의 주 계산기
+// [2026-12-30 가-4 사건 일의 도구 짐 줄이기] 세무사님 「계획서대로 진행하라」(넥스_AI활용_계획서_20261230 3절 가-4).
+//  사건 일마다 도구 116개 설명을 모두 실어 첫 단계에 약 16만 토큰이었다(12-28 일감 기록). 아래 표의 도구는 이름만 두고, 사건의 세목·업무유형·말씀을 보고 GAS가 미리 꺼낸다.
+//  표에 없는 도구는 늘 싣는다(새 도구를 만들면 저절로 늘 싣는 쪽 — 모르는 새 빠지지 않게). 표를 비우거나 스크립트 속성 NX_TOOL_PICK = 끄기 면 예전처럼 모두 싣는다.
+//  12-10~12-23에 계산기를 이름만 두었더니 넥스가 거의 찾지 않았다 → ① 꺼내기는 GAS가 하고 ② 꺼내지 않은 것도 이름을 지시문에 적어 보인다(nxToolLaterText_).
+//  칸: t = 이 세목이면 싣는다 · u = 이 업무유형이면 · f = 신고 사건(이 세목)을 처리·신고·제출하라는 말씀이면 · w = 말씀에 이 말이 있으면 · n = 이름 옆에 적을 하는 일
+var NX_BIZ_TAX_ = ['vat', 'income', 'corp', 'business'];
+var NX_CASE_TAX_ = ['transfer', 'gift', 'inheritance'];
+var NX_LAND_TAX_ = ['transfer', 'gift', 'inheritance', 'jong', 'objection'];
+var NX_FILING_RE_ = /처리|신고서|신고까지|신고\s*(해|하자|하라|진행|준비)|전자신고|제출|접수증|납부서|파일\s*검증/;
+var NX_TOOL_LATER_ = {
+  judge_tax_relief: { t: NX_LAND_TAX_, w: /감면|비과세|공제|요건|판정/, n: '비과세·공제·감면 요건 판정' },
+  lookup_adjusted_area: { t: NX_LAND_TAX_, w: /조정대상|조정지역/, n: '조정대상지역 확인' },
+  lookup_official_price: { t: NX_LAND_TAX_, w: /공시|기준시가/, n: '공시가격' },
+  lookup_real_estate_price: { t: NX_LAND_TAX_, w: /실거래|시세|매매사례|시가/, n: '실거래가' },
+  lookup_building_register: { t: NX_LAND_TAX_, w: /대장|건축물|면적/, n: '건축물대장' },
+  lookup_land_info: { t: NX_LAND_TAX_, w: /토지|지목|용도지역/, n: '토지 정보' },
+  bank_merge: { t: ['inheritance', 'objection'], u: /세무조사/, w: /통장|금융|거래내역|계좌|자금출처|입출금|이체/, n: '금융거래 합친 결과 읽기' },
+  bank_note: { t: ['inheritance', 'objection'], u: /세무조사/, w: /통장|금융|거래내역|계좌|자금출처|입출금|이체/, n: '금융거래 시트에 답 적기' },
+  biz_jong_calc: { t: ['jong'], w: /종부|종합부동산|보유세/, n: '종합부동산세 계산' },
+  biz_vat_calc: { t: NX_BIZ_TAX_, w: /부가세|부가가치세/, n: '부가가치세 계산' },
+  biz_inc_calc: { t: NX_BIZ_TAX_, w: /종소세|종합소득/, n: '종합소득세 계산' },
+  biz_corp_calc: { t: NX_BIZ_TAX_, w: /법인세|법인전환/, n: '법인세 계산' },
+  biz_adj_calc: { t: NX_BIZ_TAX_, w: /세무조정/, n: '세무조정 한도 계산' },
+  biz_wht_calc: { t: NX_BIZ_TAX_, w: /원천세|원천징수/, n: '원천세 계산' },
+  biz_ye_calc: { t: NX_BIZ_TAX_, w: /연말정산/, n: '연말정산 계산' },
+  biz_ins_calc: { t: NX_BIZ_TAX_, w: /4대\s*보험|사대\s*보험|국민연금|건강보험/, n: '4대보험 계산' },
+  biz_pay_collect: { t: NX_BIZ_TAX_, w: /지급명세서/, n: '지급명세서 모음' },
+  wehago: { t: NX_BIZ_TAX_, w: /위하고|기장|전표|급여|결산/, n: '위하고(장부·전표·급여·결산)' },
+  yangdo_korea: { f: NX_CASE_TAX_, w: /양도코리아|양코/, n: '양도코리아(양도·증여·상속 신고 프로그램)' },
+  hometax: { t: NX_BIZ_TAX_.concat(['jong']), f: NX_CASE_TAX_, w: /홈택스|국세청|오피스텔|상가|기준시가/, n: '홈택스 조회·파일 검증' },
+  wetax: { t: NX_BIZ_TAX_, f: NX_CASE_TAX_, w: /위택스|지방소득세/, n: '위택스 조회·칸 채우기' },
+  office_form: { f: NX_CASE_TAX_.concat(NX_BIZ_TAX_, ['jong']), t: ['objection'], u: /세무조사|특례신청/, w: /서식|신고서|신청서|청구서|명세서|확인서|계약서|위임장|양식|별지|서류를?\s*(만들|작성)/, n: '관청·의뢰인 서식을 원본 칸 그대로 채우기' },
+  poa_form: { t: ['objection'], u: /세무조사/, w: /위임|해임|해지/, n: '세무조사 위임장·위임해지' },
+  calculate_tax_plan_compare: { u: /자문|상담/, w: /절세|비교|견주|유리|나을|낫/, n: '절세 비교 아홉 가지' },
+  gemini_ask: { t: ['objection'], u: /자문/, w: /제미나이|제미니|반박|검토서|보고서|쟁점|의견/, n: '제미나이의 다른 의견(무료)' },
+  verify_business_registration: { t: NX_BIZ_TAX_, w: /사업자/, n: '사업자등록 진위확인' },
+  lookup_business_status: { t: NX_BIZ_TAX_, w: /사업자/, n: '사업자 상태 조회' },
+  lookup_exchange_rate: { w: /환율|국외|해외|외화|달러/, n: '환율' },
+  get_building_price_index_tables: { w: /건물\s*기준시가|구조지수|용도지수/, n: '건물 기준시가 지수표' },
+  search_address_kakao: { w: /주소/, n: '카카오 주소 찾기' },
+  doc_organize: { w: /이름.{0,8}(정리|바꾸|바꿔|붙)|서류.{0,6}정리|나누|합치|합쳐|스캔/, n: '서류 이름 정리·나누기·합치기' },
+  set_read_scope: { w: /만\s*읽|읽지|빼라|빼고|읽을\s*(파일|범위)/, n: 'GAS가 읽을 파일 목록 바꾸기' },
+  work_order: { w: /업무지시|지시|시켜|맡겨|맡기|팀/, n: '업무지시 장부' },
+  tax_gap_case: { w: /건전세정|사각지대/, n: '건전세정 사례' },
+  job_open_screen: { w: /화면|열어|띄워|보여/, n: '넥스 화면 열기' },
+  navigate_to_folder: { w: /폴더/, n: '화면을 다른 폴더로 옮기기' },
+  manage_task_plan: { w: /계획|단계별/, n: '작업 계획표' },
+  create_work_case: { w: /사건.{0,8}(등록|만들|추가)|새\s*사건/, n: '새 사건 등록' },
+  delete_work_case: { w: /사건.{0,8}(삭제|지워|지우)/, n: '사건 삭제' },
+  add_work_subtask: { w: /하위업무|세부\s*업무|할\s*일/, n: '하위업무 추가' },
+  update_work_subtask_status: { w: /하위업무|세부\s*업무|할\s*일/, n: '하위업무 상태' },
+  list_clients: { w: /고객|연락처|전화번호/, n: '고객 명단' },
+  create_client: { w: /고객.{0,8}(등록|추가|만들)/, n: '고객 등록' },
+  update_client: { w: /고객|연락처|전화번호/, n: '고객 정보 고치기' },
+  add_consult_log: { w: /상담|자문\s*내역/, n: '상담 이력 적기' },
+  list_consult_logs: { w: /상담|자문\s*내역/, n: '상담 이력 보기' },
+  lookup_calendar_events: { w: /일정|캘린더|약속|예약/, n: '구글 일정' },
+  search_emails: { w: /메일/, n: '메일 찾기' },
+  send_email: { w: /메일/, n: '메일 초안' },
+  lookup_google_tasks: { w: /할\s*일/, n: '구글 할 일' },
+  add_google_task: { w: /할\s*일/, n: '구글 할 일 더하기' },
+  add_log_entry: { w: /경과|일지|기록/, n: '경과지 적기' }
+};
+function nxToolPickOff_() {
+  try { return String(PropertiesService.getScriptProperties().getProperty('NX_TOOL_PICK') || '') === '끄기' || !Object.keys(NX_TOOL_LATER_).length; } catch (e) { return false; }
+}
+// 이 대화에서 세무사님이 하신 말씀(GAS가 붙인 글·도구 결과는 빼고) — 지난 말씀까지 보아 한 번 꺼낸 도구는 다음 물음에도 그대로 둔다(목록이 바뀌면 대화를 제값에 다시 올림)
+function nxToolSaid_(body) {
+  if (body.order) return String(body.order.team || '') + ' ' + String(body.order.text || ''); // 업무지시 — 매뉴얼 글은 빼고 지시만
+  return (body.messages || []).map(function (m) {
+    if (!m || m.role !== 'user' || isStepMsg_(m)) return '';
+    if (typeof m.content === 'string') return m.content.slice(0, 3000);
+    return (Array.isArray(m.content) ? m.content : []).map(function (b) { return b && b.type === 'text' ? String(b.text || '').slice(0, 3000) : ''; }).join('\n');
+  }).join('\n');
+}
+// 처음 꺼낼 도구 이름(차례 = 사건으로 정한 것 → 주 계산기 → 말씀으로 정한 것). 사건을 못 찾으면 null(모두 싣는다)
+function nxToolPickFor_(c, body) {
+  const tm = nxToolTeam_(body); // [2026-12-30 나-1] 업무지시를 맡은 팀 — 사건이 없어도 팀으로 정하고, 세금 사건을 맡지 않는 팀(own 없음)은 사건 세목의 도구를 싣지 않는다
+  if (!c && !tm) return null;
+  const own = !tm || !!tm.own; c = c || {};
+  const tax = (typeof ledgerTaxCode_ === 'function' && ledgerTaxCode_(c.세목)) || work_semokAlias_(c.세목);
+  const up = String(c.업무유형 || ''), said = tm ? String(body.order.text || '') : nxToolSaid_(body), filing = (!up || /신고/.test(up)) && NX_FILING_RE_.test(said);
+  const byCase = [], bySaid = [];
+  Object.keys(NX_TOOL_LATER_).forEach(function (n) {
+    const r = NX_TOOL_LATER_[n];
+    if (own && ((r.t && r.t.indexOf(tax) !== -1) || (r.u && r.u.test(up)))) byCase.push(n);
+    else if ((own && r.f && filing && r.f.indexOf(tax) !== -1) || (r.w && r.w.test(said)) || (n === 'work_order' && body.order)) bySaid.push(n);
+  });
+  let calc = own && CASE_MAIN_CALC_[tax] ? [tax] : [];
+  if (tm && own && !calc.length) { // 사건 없이 시작한 세금 팀 — 말씀에 나온 세금, 없으면 그 팀의 세금
+    const ko = { transfer: /양도/, gift: /증여/, inheritance: /상속/ }, txt = String(body.order.text || '');
+    calc = (tm.calc || NX_CASE_TAX_).filter(function (k) { return ko[k].test(txt); });
+    if (!calc.length && tm.calc) calc = tm.calc;
+  }
+  const seen = {};
+  return byCase.concat(calc.map(function (k) { return CASE_MAIN_CALC_[k]; }), tm ? tm.t.split(' ') : [], bySaid).filter(function (n) { if (!n || seen[n]) return false; seen[n] = 1; return true; });
+}
+function nxToolTeam_(body) { return body.order && typeof or_teamTools_ === 'function' ? or_teamTools_(body.order.team) : null; } // 팀 표는 NexOrderWays.js OR_TEAM_TOOLS_
+// 이번 일감의 도구를 한 번 정해 끝까지 쓴다 — 정한 것은 일감에 저장된다(NexJob.js nxJob_body_의 toolPick). null이면 예전처럼 모두 싣는다
+//  사건 없이 시작한 일감은 모두 싣고, 도중에 사건을 이어도 그대로 둔다. 사건을 다른 사건으로 바꾸면 그 사건 도구를 더하기만 한다(빼지 않음)
+function nxToolPick_(body) {
+  const p = body.toolPick || {}, ctx = body.context || {}, cid = String((ctx.linkedCase && ctx.linkedCase.id) || '').trim();
+  if (p.all) return null;
+  if (p.on && (p.team || p.caseId === cid)) return p.on; // 팀 일감은 처음 정한 대로 끝까지 — 도중에 사건을 이어도 바꾸지 않는다
+  if (p.on && !cid) return p.on;
+  let on = null;
+  const team = !!nxToolTeam_(body);
+  try { if ((cid || team) && ctx.aiPanel && !nxToolPickOff_()) on = nxToolPickFor_(cid ? job_findCase_(cid) : null, body); } catch (e) { on = null; }
+  if (!on) { if (p.on) return p.on; p.all = true; return null; }
+  p.on = (p.on || []).concat(on.filter(function (n) { return (p.on || []).indexOf(n) === -1; }));
+  p.caseId = cid; if (team) p.team = 1;
+  return p.on;
+}
+// 다 모은 도구를 셋으로 — base 늘 싣는 것(모든 사건이 같음) · extra 이번 일에 꺼낸 것 · later 이름만
+function nxToolSplit_(tools, on) {
+  const o = { base: [], extra: [], later: [] }, picked = {};
+  tools.forEach(function (t) {
+    if (on.indexOf(t.name) !== -1) picked[t.name] = t;
+    else if (NX_TOOL_LATER_[t.name]) o.later.push(t);
+    else if (/^apply_/.test(t.name)) o.extra.push(t); // 문서·관계도 고치기는 화면에 열어 두셨을 때만 있어 앞자리를 흔들지 않게
+    else o.base.push(t);
+  });
+  on.forEach(function (n) { if (picked[n]) o.extra.push(picked[n]); });
+  return o;
+}
+function nxToolLaterText_(later) {
+  return '[이름만 둔 도구] 아래 도구도 네가 쓸 수 있다. 설명만 싣지 않았다. 필요하면 tool_search_tool_bm25로 그 이름을 찾아 실은 뒤 바로 부른다. 「도구가 없다」고 답하거나 다른 길로 흉내 내지 않는다.\n'
+    + later.map(function (t) { return t.name + '(' + NX_TOOL_LATER_[t.name].n + ')'; }).join(' · ')
+    + '\n세액·평가·가산세 계산기는 browse_tax_calculators(분야)로 이름을 본 뒤 같은 방법으로 실어 부른다. 암산하지 않는다.';
+}
 var BROWSE_CATS_BY_TAX_ = { transfer: ['transfer'], gift: ['gift_basic', 'gift_deemed', 'valuation'], inheritance: ['inheritance', 'valuation'] }; // [2026.11.04 한 길] 증여는 의제·평가 계산기까지, 상속은 평가까지 처음부터 연다
 function browsedTaxCategories_(messages, body, msgOnly) {
   const cats = new Set();
@@ -275,7 +405,7 @@ function browsedTaxCategories_(messages, body, msgOnly) {
 
 // browse_tax_calculators의 실제 실행부 — DRIVE_TOOLS가 이 시점엔 아직 선언 전이라(호이스팅으로
 // 함수 몸체 실행 시점엔 문제없음, GAS도 함수 선언은 파일 전체에서 먼저 등록됨) 여기 둬도 된다.
-function toolBrowseTaxCalculators(category) {
+function toolBrowseTaxCalculators(category, bySearch) {
   const cat = TAX_TOOL_CATEGORIES_[category];
   if (!cat) {
     return { error: '알 수 없는 분야입니다: ' + category + '. 가능한 분야: ' + Object.keys(TAX_TOOL_CATEGORIES_).join(', ') };
@@ -289,7 +419,8 @@ function toolBrowseTaxCalculators(category) {
     category: category,
     label: cat.label,
     tools: tools,
-    note: '이 분야의 계산기들은 지금부터(같은 답 안의 다음 단계부터) 바로 호출할 수 있습니다 — 사용자에게 다시 말하라고 하지 말고 이어서 부르세요.'
+    note: bySearch ? '쓸 계산기 이름을 tool_search_tool_bm25로 찾아 실은 뒤 같은 답 안에서 이어서 부르세요(이미 실린 것은 바로). 사용자에게 다시 말하라고 하지 마세요.'
+      : '이 분야의 계산기들은 지금부터(같은 답 안의 다음 단계부터) 바로 호출할 수 있습니다 — 사용자에게 다시 말하라고 하지 말고 이어서 부르세요.'
   };
 }
 
@@ -1915,6 +2046,7 @@ function dispatchClientAction0_(body) {
   // [2026.10.08] job AI탭 대화 저장소(ai_conv* 위 설명 참고)
   if (body.action === 'ai_conv_list') return jsonResponse(ai_convList());
   if (body.action === 'ai_conv_load') return jsonResponse(ai_convLoad(body));
+  if (body.action === 'nx_compare') return jsonResponse(nxCmpAct_(body)); // [2026-12-30 나-2] 두 답 견주기(설정 › 조직·지침)
   if (body.action === 'ai_reply_stats') return jsonResponse(ai_replyStats_()); // [2026.11.28 채팅 기조] 넥스 답 성적(설정 › 조직·지침)
   if (body.action === 'ai_conv_save') return jsonResponse(ai_convSave(Object.assign({}, body, { bg: false }))); // [2026.11.13 5차 재점검 E] 화면 저장은 늘 세무사님 쪽(뒤 일 표시는 서버 안에서만)
   if (body.action === 'ai_conv_rename') return jsonResponse(ai_convRename(body));
@@ -7460,12 +7592,15 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
   try { if (toolSearchOn_ && CacheService.getScriptCache().get('nx_toolsearch_off')) toolSearchOn_ = false; } catch (e) { }
   const browsedCats = browsedTaxCategories_(body.messages, body, toolSearchOn_); // [2026.11.04] 대화가 기억한 열람 분야 + 연결된 사건 세목 분야도 연다(도구 찾기를 쓸 때는 이번 요청에서 연 분야만)
   const isJobPanel_ = !!(body.context && body.context.aiPanel);
+  const toolPick_ = toolSearchOn_ && !body.__probe ? nxToolPick_(body) : null; // [2026-12-30 가-4] 이번 일감에 꺼낼 도구 — null이면 예전처럼 모두
+  const teamPick_ = !!(toolPick_ && body.toolPick && body.toolPick.team); // [2026-12-30 나-1] 팀 일감 — 사건 도구까지 처음부터 실어 두어, 도중에 사건을 이어도 목록이 그대로다
   const tools = DRIVE_TOOLS.filter(function (t) {
     // [2026.10.08] job 화면(AI탭·사이드바)에서는 담당자(업무관리자) 도구를 쓰지 않는다 — job에서 없앤 기능.
     // [2026.10.20] 세무사님 "업무관리자 지침을 업무별로 상세하게 구분하고 최대한 많이 만들라" — 목록·읽기 2개는 job에서도 켠다.
     //  감사(전체 원문 한꺼번에 — 토큰 큼, 야간 지침 점검이 함)·새 관리자 제안(설정 › 조직·지침 탭 「지침 파일」 카드에 있음)은 계속 뺀다.
     if (isJobPanel_ && (t.name === 'audit_business_managers' || t.name === 'propose_new_business_manager')) return false;
     if (BASIC_TOOL_NAMES_.has(t.name)) return true;
+    if (toolPick_) return toolPick_.indexOf(t.name) !== -1; // [2026-12-30 가-4] 도중에 연 계산기 분야는 도구 찾기로 싣는다 — 목록을 바꾸면 앞 짐을 모두 제값에 다시 올린다
     if (browsedCats.caseMainCalc_ && t.name === browsedCats.caseMainCalc_) return true; // [2026-12-23 전수조사 ⑤] 사건 세목 주 계산기
     const cat = TAX_TOOL_TO_CATEGORY_[t.name];
     return !!cat && browsedCats.has(cat);
@@ -7497,7 +7632,7 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
   // [2026-12-23 넥스 앱 Claude 수준 B — 세무사님 「권커푸배」 ㉠ 계산 칸은 사건 대화·가린 글만] 사건이 이어진 대화에서는 설정과 상관없이 계산 칸을 켠다.
   //  넥스에게 가는 글은 이미 가린 글(aiMaskMessages_·cxMask_)이고, 계산 칸은 같은 AI 호출 안의 도구라 바깥으로 새로 보내는 곳이 늘지 않는다.
   //  세액은 계산 도구로만 — 계산 칸은 표 합계·날짜 셈·검산용이라고 지시문 뒤에 한 줄 붙인다(사건 대화에만, 늘 같은 글이라 받아 둔 몫은 그대로).
-  const caseCodeOn_ = !!(body.context && body.context.linkedCase && body.context.linkedCase.id) && !body.__noCaseCode && !body.__probe;
+  const caseCodeOn_ = (teamPick_ || !!(body.context && body.context.linkedCase && body.context.linkedCase.id)) && !body.__noCaseCode && !body.__probe;
   if ((body.enableCodeExecution || caseCodeOn_) && cfg.codeExec) {
     tools.push({ type: 'code_execution_20260120', name: 'code_execution' });
     if (caseCodeOn_ && !body.enableCodeExecution) payload.system.push({ type: 'text', text: '[계산 칸] code_execution은 서류 표 합계·날짜 셈·검산에만 쓴다. 세액·과세표준은 계산 도구(calculate_*·case_ledger do=calc)로만 낸다.' });
@@ -7536,7 +7671,7 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
   //  1시간 경계는 5분 경계(대화 끝)보다 앞에 있어야 한다 — 도구 → 지시문 → 대화 차례라 그대로 맞다.
   const CACHE_1H_ = toolSearchOn_ ? { type: 'ephemeral', ttl: '1h' } : { type: 'ephemeral' };
   if (payload.system && payload.system[0]) payload.system[0] = Object.assign({}, payload.system[0], { cache_control: CACHE_1H_ });
-  if (tools.length) {
+  if (tools.length && !toolPick_) {
     const lastIdx = tools.length - 1;
     tools[lastIdx] = Object.assign({}, tools[lastIdx], { cache_control: CACHE_1H_ });
   }
@@ -7550,13 +7685,22 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
   try {
     const cm = body.costMeta || {}, lastU = (body.messages || []).slice().reverse().filter(function (m) { return m && m.role === 'user' && (typeof m.content === 'string' || (Array.isArray(m.content) && m.content.some(function (b) { return b && b.type === 'text'; }))); })[0];
     const qTxt = lastU ? (typeof lastU.content === 'string' ? lastU.content : lastU.content.filter(function (b) { return b && b.type === 'text'; }).map(function (b) { return b.text; }).join(' ')) : '';
-    AI_COST_CTX_ = { kind: '넥스 대화', caseId: nxCaseId_, caseName: String((body.context && body.context.linkedCase && body.context.linkedCase.name) || ''), convId: String(cm.convId || ''), step: cm.round || '', q: qTxt };
+    AI_COST_CTX_ = { kind: typeof NX_CMP_ !== 'undefined' && NX_CMP_ ? '모델 견주기' : '넥스 대화', caseId: nxCaseId_, caseName: String((body.context && body.context.linkedCase && body.context.linkedCase.name) || ''), convId: String(cm.convId || ''), step: cm.round || '', q: qTxt };
   } catch (e) { AI_COST_CTX_ = { kind: '넥스 대화', caseId: nxCaseId_ }; }
   const costCtx_ = AI_COST_CTX_; // 도구 실행 중 다른 입구가 AI_COST_CTX_를 바꿔도 이 요청의 기록 정보는 그대로
-  if (nxCaseId_ && isJobPanel_ && typeof nxCaseChatTools_ === 'function') {
+  if ((nxCaseId_ || teamPick_) && isJobPanel_ && typeof nxCaseChatTools_ === 'function') {
     try { nxCaseChatTools_(tools.map(function (t) { return t.name; })).forEach(function (t) { tools.push(t); }); } catch (e) { console.log('사건 도구 붙이기 실패: ' + e.message); }
   }
 
+  // [2026-12-30 가-4] 늘 싣는 것(받아 둘 경계는 그 끝 — 모든 사건이 같은 앞부분을 나눠 쓴다) → 이번 일에 꺼낸 것 → 이름만 둔 것
+  if (toolPick_) {
+    const sp = nxToolSplit_(tools, toolPick_), lb = sp.base.length - 1;
+    sp.base[lb] = Object.assign({}, sp.base[lb], { cache_control: CACHE_1H_ });
+    tools.length = 0;
+    sp.base.concat(sp.extra).forEach(function (t) { tools.push(t); });
+    sp.later.forEach(function (t) { tools.push(Object.assign({}, t, { defer_loading: true })); });
+    if (sp.later.length) payload.system.push({ type: 'text', text: nxToolLaterText_(sp.later) });
+  }
   deferredCalc_.forEach(function (t) { tools.push(t); }); // [2026.12.01 ㉡] 이름만 둔 계산기는 맨 끝(사건 도구 뒤) — 앞 짐을 흔들지 않는다
   // [2026.08] 클라이언트가 도구 왕복 라운드 상한에 도달했을 때 보내는 플래그 — 도구 자체를
   // 아예 안 줘서, 모델이 지금까지 대화 내용만으로 텍스트로 마무리하게 강제한다.
@@ -7710,6 +7854,7 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
   //  10-28에 넣은 사건 장부(case_ledger)·토지 정보(lookup_land_info)·카카오 주소(search_address_kakao)가 명단에서 빠져, 넥스가 부르면 결과 없이
   //  다음 요청이 나가 AI 서버가 "tool_use … without tool_result"로 거절했다(10-29 강문영 사건 "이 사건 검토하자"). 이제 명단 없이 넥스가 부른 도구는 전부
   //  아래로 가고, 처리 코드가 없는 이름은 실패 결과가 돌아간다. (웹 검색 등 AI 서버가 직접 돌리는 도구는 server_tool_use라 여기 해당 없음)
+  const cmpOn_ = typeof NX_CMP_ !== 'undefined' && !!NX_CMP_; // [2026-12-30 나-2] 두 답 견주기
   const toolUseBlocks = (result.content || []).filter(function (b) {
       return b && b.type === 'tool_use';
     });
@@ -7721,6 +7866,7 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
         const og = or_guard_(block.name, block.input || {}, body);
         if (og) return { type: 'tool_result', tool_use_id: block.id, is_error: true, content: JSON.stringify({ ok: false, error: og }) };
       }
+      if (teamPick_ && !nxCaseId_ && nxCaseChatToolNames_().indexOf(block.name) !== -1 && !DRIVE_TOOLS.some(function (t) { return t.name === block.name; })) return { type: 'tool_result', tool_use_id: block.id, is_error: true, content: JSON.stringify({ ok: false, error: '사건이 이어져 있지 않다 — case_link로 그 사건을 이은 뒤 다시 부른다. 이을 사건이 없는 일이면 이 도구 없이 한다' }) };
       // [2026.10.29 넥스 하나] 사건 도구 — 지휘 실행기 그대로(서버가 바로 실행). [2026.10.31] 화면이 돌리던 gas_run·gas_finish(clientAction case_gas)는 없앰
       if (nxCaseId_ && typeof nxCaseChatToolNames_ === 'function' && nxCaseChatToolNames_().indexOf(block.name) !== -1 && !(typeof DRIVE_TOOLS !== 'undefined' && DRIVE_TOOLS.some(function (t) { return t.name === block.name; }))) {
         let t; try { t = nxCaseChatToolRun_(nxCaseId_, block.name, block.input || {}); } catch (err) { t = JSON.stringify({ 오류: '사건 도구 실행 중 오류: ' + err.message }); }
@@ -7877,7 +8023,7 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
       }
 
       if (block.name === 'browse_tax_calculators') {
-        const resultObj = toolBrowseTaxCalculators(block.input && block.input.category);
+        const resultObj = toolBrowseTaxCalculators(block.input && block.input.category, !!toolPick_);
         // [2026.11.04 전용택 — 넥스 암산 원인] 열람한 분야를 화면이 대화에 기억하게 알린다(다음 요청에도 context.browsedCategories로 돌아와 계산기가 계속 열림)
         if (resultObj && resultObj.success) clientActions.push({ type: 'calc_browsed', category: resultObj.category, label: resultObj.label });
         return { type: 'tool_result', tool_use_id: block.id, content: JSON.stringify(resultObj) };
@@ -8836,6 +8982,7 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
     // [2026.10.29 넥스 도구 결과 보장] 넥스가 부른 도구 하나마다 결과가 꼭 하나 돌아가야 AI 서버가 다음 요청을 받는다.
     //  처리 중 예외가 나도, 처리 코드가 결과를 못 만들어도 그 자리에 "실패" 결과를 넣어 대화가 끊기지 않게 한다.
     const toolResults = toolUseBlocks.map(function (block) {
+      if (cmpOn_) { const cg = nxCmpGate_(block); if (cg != null) return { type: 'tool_result', tool_use_id: block.id, content: cg }; } // [2026-12-30 나-2] 견주는 중이면 읽기 허락 목록만 아래로
       try {
         // [2026.10.30 근거 확인 — 세무사님 "4번 시험사건에 내가 일일이 그런 걸 확인할 시간이 없다" → 계획서 "권하는 안대로"]
         //  (처음엔 넥스가 저장하는 글 끝에 GAS가 "근거 확인표"를 붙여 저장했다 — 아래 고침으로 뺌)
@@ -8907,7 +9054,7 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
       }
     });
     // [2026.10.31 J — 할 일 장부 4번 도구 카드] 사건이 연결된 대화면 넥스가 부른 도구마다 성공/실패·실패 까닭·도구 부족 신고를 그 사건 장부에 남긴다(한 묶음에 한 번 쓰기, 0원)
-    if (nxCaseId_ && typeof ledgerToolLogPut_ === 'function') {
+    if (nxCaseId_ && !cmpOn_ && typeof ledgerToolLogPut_ === 'function') {
       try {
         ledgerToolLogPut_(nxCaseId_, toolUseBlocks.map(function (b, i) {
           const r = toolResults[i] || {}, s = typeof r.content === 'string' ? r.content : '';
@@ -8921,7 +9068,7 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
     // 도구 호출이 있었다 — 아직 끝난 게 아니다. 이번 라운드의 원본 응답(assistant)과 도구
     // 실행결과(tool_result)를 클라이언트에 돌려주면, 클라이언트가 대화에 이어붙여서 즉시
     // 다음 라운드 요청을 보낸다(chat.js의 runChatTurn_).
-    ai_logToolErrors_(toolUseBlocks, toolResults, body.context || {});
+    if (!cmpOn_) ai_logToolErrors_(toolUseBlocks, toolResults, body.context || {});
     return {
       done: false,
       assistantContent: result.content,
@@ -16327,6 +16474,7 @@ function work_createCaseFull_(params) {
 //  장부가 시트를 비춰 쓸 때 = 장부(되돌려 적지 않음). 장부 쓰기가 실패해도 시트 저장은 그대로(실패는 로그로 드러냄)
 var WORK_WRITE_BY_ = 'GAS';
 function work_updateCase(params) {
+  if (typeof nxCmpHold_ === 'function' && nxCmpHold_()) return { success: false, message: '두 답을 견주는 중이라 사건을 고치지 않습니다' }; // [2026-12-30 나-2]
   const r = work_updateCase0_(params);
   if (r && r.success !== false && r.case && typeof ledgerFromCaseWrite_ === 'function') {
     try { const lr = ledgerFromCaseWrite_(r.case, params, WORK_WRITE_BY_); if (lr && lr.refused) r.ledgerNote = '장부: 세무사님·넥스가 정한 값 ' + lr.refused + '칸은 바꾸지 않음'; }
@@ -19104,6 +19252,7 @@ function cpPrereadTick() { // 시간 트리거가 부르는 이름(끝에 _ 없�
   // [2026.11.27 넥스 일감] 화면이 다음 묶음을 부르지 못한(화면 꺼짐·창 닫음·통신 끊김) 넥스 일을 이어 돌리고, 화면이 안 받아 간 답은 대화에 넣는다 — 일감이 없으면 속성 한 번 읽고 끝
   nxJobT0 = Date.now();
   try { if (typeof nxJob_tick_ === 'function') nxJob_tick_(120000); } catch (e) { try { console.log('[넥스 일감] 오류: ' + (e && e.message || e)); } catch (e2) {} }
+  try { if (typeof nxCmpTickIf_ === 'function') nxCmpTickIf_(); } catch (e) {} // [2026-12-30 나-2] 두 답 견주기 — 켜져 있고 할 일이 있을 때만 10분에 한 번 뒷일로
   tpMark('넥스 일감');
   try { if (typeof googleLinkTick_ === 'function') googleLinkTick_(40000); } catch (e) { try { console.log('[구글 잇기] 오류: ' + (e && e.message || e)); } catch (e2) {} } // [2026-12-24] 켜진 갈래만, 할 일 10분·달력 바뀐 때·메일 30분
   tpMark('구글 잇기');
@@ -20303,6 +20452,7 @@ function caseProcLoad_(caseId) {
   try { const f = caseProcFile_(caseId, false); const s = f ? (f.getBlob().getDataAsString('UTF-8') || '{}') : '{}'; let o = JSON.parse(s) || {}; o = caseProcQMigrate_(caseId, o, f); CASEPROC_SV_MEMO_[k] = JSON.stringify(o); return caseProcQHydrate_(caseId, o); } catch (e) { return caseProcQHydrate_(caseId, {}); }
 }
 function caseProcStore_(caseId, saved) {
+  if (typeof nxCmpHold_ === 'function' && nxCmpHold_()) return; // [2026-12-30 나-2] 두 답을 견주는 동안에는 사건에 적지 않는다
   const f = caseProcFile_(caseId, true); if (!f) return;
   const sp = caseProcQSplit_(saved || {});
   const s = JSON.stringify(sp.file); f.setContent(s); CASEPROC_SV_MEMO_[String(caseId || '')] = s;
@@ -20331,6 +20481,7 @@ function caseProcPatchFlush_() {
   });
 }
 function caseProcPatch_(caseId, mutate) {
+  if (typeof nxCmpHold_ === 'function' && nxCmpHold_()) { const s0 = caseProcLoad_(caseId) || {}, o0 = mutate(s0); return o0 === undefined ? s0 : o0; } // [2026-12-30 나-2] 견주는 동안 — 사본만 고치고 저장하지 않는다
   if (CASEPROC_PATCH_DEFER_) {
     const k = String(caseId || '');
     const saved = caseProcLoad_(caseId) || {};

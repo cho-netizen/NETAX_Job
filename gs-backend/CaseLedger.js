@@ -153,6 +153,7 @@ function ledgerLoadForWrite_(caseId) {
 }
 // 잠금 안에서 읽고-고치고-쓴다(동시에 도는 넥스·화면이 서로 덮지 않게). mutate(L)가 돌려준 값을 그대로 돌려준다
 function ledgerMutate_(caseId, mutate) {
+  if (typeof nxCmpHold_ === 'function' && nxCmpHold_()) return mutate(ledgerLoad_(caseId)); // [2026-12-30 나-2] 두 답을 견주는 동안 — 사본만 고치고 저장하지 않는다
   return withLock_(15000, function () {
     const L = ledgerLoadForWrite_(caseId);
     ledgerKbAdopt_(caseId, L);

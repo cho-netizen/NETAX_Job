@@ -128,6 +128,7 @@ var BGQ_HANDLERS_ = {
   //  줄에 남아 있을 수 있는 옛 일은 아무것도 하지 않고 끝낸다(실패 목록에 안 남게 이름만 둔다).
   portal_sync: function () {},
   report_notice: function () {},
+  nx_compare: function () { nxCmpRun_(); }, // [2026-12-30 나-2] 두 답 견주기 — 실패해도 되풀이하지 않는다(돈이 두 번 들지 않게 안에서 삼킴)
   // [2026.11.04 ⑩-4] 사건 만들기 — 장부 첫 칸(세목·업무유형·납세자·받을 서류). 같은 값은 다시 안 씀(ledgerFromCaseWrite_가 같은 값 건너뜀)
   case_ledger: function (a) {
     const c = job_findCase_(String(a.caseId || ''));
@@ -157,7 +158,7 @@ function bgqCaseRow_(caseId) {
   for (let i = 1; i < data.length; i++) if (String(data[i][col.id]) === String(caseId)) return { col: col, row: data[i] };
   return null;
 }
-var BGQ_LABELS_ = { sms: '문자 보내기', cal_delete: '예약 일정 지우기', cal_confirm: '예약 일정 확정 색', case_calendar: '사건 달력 맞추기', improve_report: '개선 후보 보고서 다시 만들기', case_folder: '사건 폴더 만들기', case_names: '사건 이름 맞추기(폴더·고객창구·보고서 목록)', case_std_subfolders: '신고제출 폴더 만들기', case_deleted: '지운 사건 달력·보고서 목록 정리(가상사건은 넥스 대화도)', portal_sync: '고객창구 점검표 맞추기', case_ledger: '새 사건 장부 첫 칸', report_notice: '발행 문서 고객 알림 문자' };
+var BGQ_LABELS_ = { nx_compare: '두 답 견주기', sms: '문자 보내기', cal_delete: '예약 일정 지우기', cal_confirm: '예약 일정 확정 색', case_calendar: '사건 달력 맞추기', improve_report: '개선 후보 보고서 다시 만들기', case_folder: '사건 폴더 만들기', case_names: '사건 이름 맞추기(폴더·고객창구·보고서 목록)', case_std_subfolders: '신고제출 폴더 만들기', case_deleted: '지운 사건 달력·보고서 목록 정리(가상사건은 넥스 대화도)', portal_sync: '고객창구 점검표 맞추기', case_ledger: '새 사건 장부 첫 칸', report_notice: '발행 문서 고객 알림 문자' };
 
 // 적기 — key를 주면 같은 열쇠의 일은 하나만 남는다(같은 사건을 연달아 고쳐도 달력은 마지막 값으로 한 번). why는 실패 목록에 보일 짧은 설명.
 function bgEnqueue_(kind, args, key, why) {

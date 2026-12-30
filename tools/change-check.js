@@ -175,6 +175,12 @@ try { const nx = require('./nex-tool-check.js'); nx.block.forEach((b) => block.p
 try { const np = require('./nex-parity-check.js'); np.block.forEach((b) => block.push('넥스 대행 검문: ' + b)); np.warn.forEach((w) => warn.push('넥스 대행 검문: ' + w)); } catch (e) { block.push('넥스 대행 검문을 못 돌림: ' + e.message); }
 // [2026-12-30] 넥스가 한 물음 안에서 앞 단계 결과를 잃지 않는지(재발 방지) — 앞 글이 단계마다 바뀌면 읽은 서류를 잃고 대화를 제값에 다시 올린다(tools/nex-trim-check.js)
 try { require("./nex-trim-check.js").bad.forEach((b) => block.push("넥스 앞 단계 지키기: " + b)); } catch (e) { block.push("넥스 앞 단계 지키기 시험을 못 돌림: " + String((e && e.message) || e).slice(0, 200)); }
+// [2026-12-30 가-4] 사건 일에 써야 할 도구가 빠지지 않고, 한 일감 안에서 도구 목록이 바뀌지 않는지(tools/nex-tool-load-check.js)
+try { require("./nex-tool-load-check.js").bad.forEach((b) => block.push("넥스 도구 꺼내기: " + b)); } catch (e) { block.push("넥스 도구 꺼내기 시험을 못 돌림: " + String((e && e.message) || e).slice(0, 200)); }
+// [2026-12-30 나-1] 팀 AI 표시 셋과 막는 규칙·팀 도구가 일하는 도중 바뀌지 않는지(tools/nex-team-ai-check.js)
+try { require("./nex-team-ai-check.js").bad.forEach((b) => block.push("넥스 팀 AI: " + b)); } catch (e) { block.push("넥스 팀 AI 시험을 못 돌림: " + String((e && e.message) || e).slice(0, 200)); }
+// [2026-12-30 나-2] 두 답을 견주는 동안 사건·장부·파일·보내기가 그대로인지, 1만 원에서 멈추는지(tools/nex-compare-check.js)
+try { require("./nex-compare-check.js").bad.forEach((b) => block.push("두 답 견주기: " + b)); } catch (e) { block.push("두 답 견주기 시험을 못 돌림: " + String((e && e.message) || e).slice(0, 200)); }
 // [2026-12-30 가-3] 모델 이름 한곳·비용표·5.6에서 앞 대화가 단계마다 그대로인지(tools/nex-model-check.js)
 try { require("./nex-model-check.js").bad.forEach((b) => block.push("넥스 모델: " + b)); } catch (e) { block.push("넥스 모델 시험을 못 돌림: " + String((e && e.message) || e).slice(0, 200)); }
 // [2026-12-30 다-3] 흐린 스캔 숫자 — 세액에 닿는 것만 여쭙고 나머지는 안 여쭙는지(tools/nex-lowconf-check.js)

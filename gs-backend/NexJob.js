@@ -105,7 +105,7 @@ function nxJob_create_(body) {
   const made = withLock_(10000, function () {
     if (nxJob_file_(id)) return { exists: true };
     const base = {};
-    Object.keys(body).forEach(function (k) { if (!/^(_token|_key|action|jobId|messages|q|kind|convId|maxRounds|forceWrapUp|costMeta|dynLog)$/.test(k)) base[k] = body[k]; });
+    Object.keys(body).forEach(function (k) { if (!/^(_token|_key|action|jobId|messages|q|kind|convId|maxRounds|forceWrapUp|costMeta|dynLog|toolPick)$/.test(k)) base[k] = body[k]; });
     const job = { id: id, convId: String(body.convId || ''), caseId: String((body.context && body.context.linkedCase && body.context.linkedCase.id) || ''),
       q: String(body.q || '').slice(0, 2000), kind: String(body.kind || 'chat').slice(0, 20), status: 'run', created: nxJob_now_(), createdMs: Date.now(),
       round: 0, toolN: 0, usage: { usd: 0, model: '', rounds: 0 }, messages: body.messages, base: base, actions: [], reply: '', error: '',
@@ -155,7 +155,8 @@ function nxJob_run_(id, who, budgetMs) {
 }
 // 이번 단계 요청 몸 — 지금 길(nxJob_run_)과 Cloud Run 길(NexTalk.js)이 같은 것을 쓴다
 function nxJob_body_(job) {
-  return Object.assign({}, job.base, { messages: job.messages, forceWrapUp: job.round >= job.maxRounds, dynLog: job.dynLog || (job.dynLog = []), costMeta: { round: job.round + 1, convId: job.convId } });
+  return Object.assign({}, job.base, { messages: job.messages, forceWrapUp: job.round >= job.maxRounds, dynLog: job.dynLog || (job.dynLog = []), toolPick: job.toolPick || (job.toolPick = {}), // 도구는 일감이 시작될 때 정해 끝까지(Code.js nxToolPick_)
+    costMeta: { round: job.round + 1, convId: job.convId } });
 }
 // 한 단계 결과를 일감에 반영 — 'continue'(도구를 썼고 다음 단계로) · 'done' · 'error'. 저장은 부르는 쪽이
 function nxJob_applyRes_(job, res) {
@@ -355,6 +356,7 @@ function nxJob_dropSeenDocs_(job) {
 // 실행을 놓을 때 — 끝났으면 유료 기록·텔레그램 답, 그리고 저장
 function nxJob_end_(job) {
   job.lease = null;
+  if (job.status === 'done' && job.kind === 'order') nxCmpKeepIf_('team', function () { return { job: job, model: job.usage && job.usage.model, won: ((job.usage && job.usage.usd) || 0) * CASEPROC_AI_KRW_ }; }); // [2026-12-30 나-2]
   if (job.status !== 'run') { job.endedMs = Date.now(); nxJob_logPaid_(job); }
   if (job.status !== 'run' && job.kind === 'order' && typeof or_jobDone_ === 'function') { try { or_jobDone_(job); } catch (eOr) { console.error('업무지시 마무리 실패: ' + eOr.message); } } // [2026-12-25 업무지시] 맡은 팀 일이 끝나면 장부로
   if (job.status !== 'run' && typeof tg_jobDone_ === 'function') { try { tg_jobDone_(job); } catch (eTg) { console.error('텔레그램 답 보내기 실패: ' + eTg.message); } } // [2026-11-29] 봇이 맡긴 일이면 봇으로 답(job.tgSent로 한 번만)
@@ -487,4 +489,19 @@ function nxJob_tick_(budgetMs) {
     }
   });
   return { n: ids.length, ran: ran };
+}
+
+// ── [2026-12-30 나-2] 두 답 견주기 — 늘 올라가 있는 작은 몫(스위치·막는 문·받아 적기·10분에 한 번 깨우기). 본체는 SelfImprove.js 끝(받아 쓰는 묶음)
+//  스위치: 스크립트 속성 NX_COMPARE = 켬. 처음에는 꺼져 있다. 끄면 받아 적지도 보내지도 않는다
+var NX_CMP_ = null; // 견주는 동안만 값이 있다(이 실행 안에서만). 있으면 사건 저장·장부·사건 고치기가 저장하지 않는다
+function nxCmpSet_(v) { NX_CMP_ = v || null; }
+function nxCmpHold_() { if (!NX_CMP_) return false; NX_CMP_.held = (NX_CMP_.held || 0) + 1; return true; }
+function nxCmpGate_(block) { return nxCmpTool_(block.name, block.input || {}); } // 글이면 그 글이 도구 결과, null이면 읽기라서 그대로 실행
+function nxCmpOn_() { try { return PropertiesService.getScriptProperties().getProperty('NX_COMPARE') === '켬'; } catch (e) { return false; } }
+function nxCmpKeepIf_(kind, make) { try { if (!NX_CMP_ && nxCmpOn_()) nxCmpKeep_(kind, make()); } catch (e) { console.error('두 답 견주기 받아 적기 실패: ' + (e && e.message || e)); } } // 하던 일은 그대로 간다
+function nxCmpTickIf_() {
+  const ch = CacheService.getScriptCache();
+  if (ch.get('nx_cmp_gap')) return;
+  ch.put('nx_cmp_gap', '1', 590);
+  if (nxCmpOn_() && PropertiesService.getScriptProperties().getProperty('NX_CMP_DUE')) bgEnqueue_('nx_compare', {}, 'nx_compare', '두 답 견주기');
 }

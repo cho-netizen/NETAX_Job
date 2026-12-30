@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-30 12:34 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-30 13:28 UTC) -->
   <base target="_top">
   <!-- [2026-12-24] 공용 PC — 세무사님 「언제어디서든 항상 같은 환경」·전자책상 검토서에서 찾은 흠(남의 PC에서 넥스를 쓰고 창만 닫으면
      고객 이름·사건 내용 사본이 그 브라우저에 남음) → 「권커푸배」.
@@ -75380,8 +75380,9 @@ function bizAdjCalc(i) {
     <div class="card st-fold" data-sttab="org" id="stReplyStatCard" data-stfind="채팅 길이 도구 쓰임">
       <h3><span class="st-nm">넥스 답 성적</span><span class="st-stat" data-look="1">눌러서 보기</span></h3>
       <div class="nx-help">채팅 기조(11-28 「채팅은 대화, 내용은 파일」) 뒤 넥스 답이 짧게 지켜지는지 봅니다 — 지난 7일 새 답의 가운데 길이·여섯 줄 넘는 답·표·제목·내부 글자를 11-28 기준(바꾸기 전 답 356개)과 견줍니다. 비용 없음.</div>
-      <div style="display:flex; flex-wrap:wrap; gap:6px;"><button type="button" class="ghost-btn" id="stBtnReplyStat">성적 보기</button></div>
+      <div style="display:flex; flex-wrap:wrap; gap:6px;"><button type="button" class="ghost-btn" id="stBtnReplyStat">성적 보기</button><button type="button" class="ghost-btn" id="stBtnCmp">두 답 견주기</button></div>
       <div id="stReplyStatOut" style="margin-top:8px;"></div>
+      <div id="stCmpOut" style="margin-top:8px;"></div>
     </div>
 
     <!-- ===== 점검·쓰임 ===== -->
@@ -76533,6 +76534,40 @@ function bizAdjCalc(i) {
         }).catch(function(err){ out.textContent = '성적을 모으지 못했습니다: ' + (err && err.message ? err.message : err); });
       });
     })();
+    // [2026-12-30 나-2] 두 답 견주기 — 서버 nx_compare. 고르시기 전에는 어느 AI의 답인지·값·시간을 서버가 보내지 않는다
+    (function(){
+      var b = document.getElementById('stBtnCmp'), out = document.getElementById('stCmpOut'); if (!b || !out) return;
+      var css = 'white-space:pre-wrap; overflow-wrap:anywhere; font-size:13px; line-height:1.6; max-height:420px; overflow:auto; border:1px solid var(--line); border-radius:8px; padding:10px 12px;';
+      function go(p){
+        Array.prototype.forEach.call(out.querySelectorAll('button'), function(x){ x.disabled = true; });
+        if (!out.innerHTML) out.textContent = '불러오는 중…';
+        callGas('nx_compare', p).then(function(r){ if (!r || r.ok === false) throw new Error((r && r.error) || '응답 없음'); draw(r); })
+          .catch(function(err){ Array.prototype.forEach.call(out.querySelectorAll('button'), function(x){ x.disabled = false; }); var m = document.getElementById('stCmpMsg'); (m || out).textContent = '하지 못했습니다: ' + (err && err.message ? err.message : err); });
+      }
+      function res(k){
+        var s = k.res; if (!s) return '';
+        return '<div style="font-size:12.5px; margin:2px 0 6px 12px;">값싼 AI(' + escapeHtml(s.mB) + ')가 못하지 않은 것 <b>' + (s.cheap + s.same) + '/' + s.n + '건</b> (더 나음 ' + s.cheap + ' · 비슷 ' + s.same + ') · 지금 AI(' + escapeHtml(s.mA) + ')가 나음 ' + s.now + ' · 둘 다 못 씀 ' + s.bad
+          + '<br>한 건 값 ' + s.wonA + '원 → ' + s.wonB + '원' + (s.msB ? ' · 걸린 시간 ' + Math.round(s.msA / 1000) + '초 → ' + Math.round(s.msB / 1000) + '초' : '') + (s.numA || s.numB ? ' · 근거 없는 세액을 쓰려다 막힌 것 ' + s.numA + '번 → ' + s.numB + '번' : '')
+          + (s.why || []).map(function(w){ return '<br>· ' + escapeHtml(w); }).join('') + '</div>';
+      }
+      function draw(r){
+        var it = r.item, h = '<div style="font-size:12.5px; margin-bottom:6px;">' + (r.on ? '<b>켜져 있음</b> — 실제로 한 일을 모아 다른 AI에게도 시켜 봅니다' : '<b>꺼져 있음</b> — 돈이 들지 않습니다') + ' · 쓴 돈 ' + Number(r.won).toLocaleString() + '원 / ' + Number(r.max).toLocaleString() + '원'
+          + (r.full ? ' · 한도에 닿아 더 묻지 않습니다' : '') + '</div>' + (r.stop ? '<div style="font-size:12.5px; color:#b00; margin-bottom:6px;">멈춤: ' + escapeHtml(r.stop) + '</div>' : '') + (r.err ? '<div style="font-size:12px; color:var(--muted); margin-bottom:6px;">마지막 오류: ' + escapeHtml(r.err) + '</div>' : '');
+        if (it) h += '<div style="border-top:1px solid var(--line); padding-top:8px;"><div style="font-size:13px;"><b>' + escapeHtml(it.kind) + '</b>' + (it.who ? ' · ' + escapeHtml(it.who) : '') + ' <span style="color:var(--muted);">남은 것 ' + r.wait + '건</span></div>'
+          + '<div style="' + css + ' max-height:140px; margin:6px 0; color:var(--muted);">' + escapeHtml(it.ask) + '</div>'
+          + '<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap:8px;"><div><b>가</b><div id="stCmpA" style="' + css + '">' + escapeHtml(it.a) + '</div></div><div><b>나</b><div id="stCmpB" style="' + css + '">' + escapeHtml(it.b) + '</div></div></div>'
+          + '<input type="text" id="stCmpWhy" maxlength="300" placeholder="까닭 한 줄(안 적으셔도 됩니다)" aria-label="까닭 한 줄" style="width:100%; box-sizing:border-box; margin:8px 0;">'
+          + '<div style="display:flex; flex-wrap:wrap; gap:6px;">' + [['a', '가가 낫다'], ['b', '나가 낫다'], ['same', '비슷하다'], ['bad', '둘 다 못 쓴다']].map(function(x){ return '<button type="button" class="ghost-btn" data-cmpv="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div></div>';
+        else h += (r.kinds || []).map(function(k){ return '<div style="font-size:12.5px;">· ' + escapeHtml(k.n) + ' — 모은 것 ' + k.got + '/' + k.want + '건 · 고르실 것 ' + k.ready + ' · 고르신 것 ' + k.judged + '</div>' + res(k); }).join('')
+          + '<div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;">' + (r.wait ? '<button type="button" class="ghost-btn" data-cmpdo="next">고르기(' + r.wait + '건)</button>' : '')
+          + (r.on && !r.stop ? '<button type="button" class="ghost-btn" data-cmpdo="stop">끄기</button>' : '<button type="button" class="ghost-btn" data-cmpdo="start">' + (r.stop ? '다시 시작' : '켜기(모두 합쳐 1만 원까지)') + '</button>') + '</div>'
+          + '<div class="nx-help" style="margin-top:6px;">어느 답이 어느 AI의 것인지는 한 종류를 모두 고르신 뒤에 보여 드립니다. 고르셔도 쓰는 AI가 저절로 바뀌지는 않습니다. 금액·주민번호를 읽는 일은 견주지 않습니다(밤 내부검토서만 예외).</div>';
+        out.innerHTML = h + '<div id="stCmpMsg" style="font-size:12.5px; color:#b00; margin-top:6px;"></div>';
+        Array.prototype.forEach.call(out.querySelectorAll('[data-cmpv]'), function(x){ x.addEventListener('click', function(){ go({ do: 'pick', id: it.id, v: x.getAttribute('data-cmpv'), why: document.getElementById('stCmpWhy').value }); }); });
+        Array.prototype.forEach.call(out.querySelectorAll('[data-cmpdo]'), function(x){ x.addEventListener('click', function(){ go({ do: x.getAttribute('data-cmpdo') }); }); });
+      }
+      b.addEventListener('click', function(){ go({ do: 'status' }); });
+    })();
     // [2026.10.27 T6 4단계] 「공유 정리」 단추 — 서버 t6_share_status(목록·점검) / t6_share_cleanup(완료·없는 사건의 공유 거두기). 세무사님도 직접 누른다
     (function(){
       var b = document.getElementById('stBtnT6Share'); if (!b) return;
@@ -77426,7 +77461,7 @@ function bizAdjCalc(i) {
 (function(){
   var FILE_ = '넥스_업무분장표.md';
   // 업무분장표 [ ] 안 조합 이름의 뜻(넥스_조직도.md 와 같음)
-  var AI_ = { 'GAS':'GAS', '클AP':'클로드 API(넥스)', '클저':'클로드 앱 저가 모델', '클중':'클로드 앱 중가 모델', '클고':'클로드 앱 고가 모델',
+  var AI_ = { 'GAS':'GAS', '클AP':'클로드 API(넥스)', '클AP저':'클로드 API 저가 모델(넥스)', '클AP고':'클로드 API 고가 모델(넥스)', '클저':'클로드 앱 저가 모델', '클중':'클로드 앱 중가 모델', '클고':'클로드 앱 고가 모델',
     '젬앱':'제미나이 앱', '젬웤':'구글 워크스페이스 자동 흐름의 제미나이', '젬AP':'제미나이 무료 API' };
   var st_ = { loading:false, at:0, md:null, fileId:'', seats:[], pinned:null, timer:0 };
 

@@ -18,6 +18,54 @@ function or_viaOf_(ai) {
   ai = String(ai || '');
   return /클저|클중|클고/.test(ai) ? 'app' : /젬AP/i.test(ai) ? 'free' : /젬웤/.test(ai) ? 'flow' : /젬앱/.test(ai) ? 'hand' : 'nex';
 }
+// [2026-12-30 나-1] 넥스가 맡는 팀의 AI — 업무분장표 표시 셋: 클AP저 = Haiku 5.5 · 클AP = Sonnet 5.6 · 클AP고 = Opus 5.6. 그 밖([GAS]만·모르는 표시·둘 이상)은 '' = 모델을 적지 않음(기본 모델)
+function or_markOf_(ai) {
+  var l = String(ai || '').split('+').map(function (x) { return x.trim(); }).filter(function (x) { return /^클AP/i.test(x); });
+  var m = l.length === 1 && /^클AP\s*([저고]?)$/i.exec(l[0]);
+  return !m ? '' : m[1] === '저' ? 'low' : m[1] === '고' ? 'high' : 'mid';
+}
+// 이 팀 일감에 적을 모델. low를 적지 않은 팀은 클AP저로 적혀 있어도 Sonnet으로 하고 까닭을 장부 기록에 남긴다
+function or_aiFor_(team, ai) {
+  var k = or_markOf_(ai), t = or_teamTools_(team);
+  if (k === 'low' && !(t && t.low)) return { model: DEFAULT_MODEL, note: '클AP저로 적혔으나 클AP로 함 — ' + (t ? '세액·금액·주민번호를 다루는 팀' : '도구 표에 없는 팀') };
+  return { model: k === 'low' ? CASEPROC_AI_LIGHT_MODEL_ : k === 'high' ? HIGH_MODEL : k === 'mid' ? DEFAULT_MODEL : '', note: '' };
+}
+// 팀마다 일감을 시작할 때 꺼내 줄 도구(확정안 3절 표 + 팀 매뉴얼에 적힌 도구). 늘 싣는 도구(Code.js NX_TOOL_LATER_에 없는 것)는 적지 않는다. 표에 없는 팀은 사건만 보고 정한다(가-4)
+//  t = 꺼낼 도구 · own = 사건 세목·업무유형의 도구와 주 계산기까지 싣는 팀 · calc = 사건이 없을 때의 주 계산기 · low = 클AP저를 받을 수 있는 팀
+//  low는 세액을 계산하지 않고 금액·주민번호를 읽지 않는 팀에만. 계산기를 실으면 10만 토큰을 넘어 Haiku 값이 5배가 되고, 예전에 Haiku가 금액을 잘못 읽었다. 풀려면 견준 뒤 세무사님 결정으로 이 표에 low를 적는다
+var OR_LAND_ = 'judge_tax_relief lookup_adjusted_area lookup_official_price lookup_real_estate_price lookup_building_register lookup_land_info';
+var OR_TEAM_TOOLS_ = {
+  비서실: { low: 1, t: 'lookup_calendar_events lookup_google_tasks add_google_task search_emails' },
+  총괄실장: { own: 1, t: 'manage_task_plan list_clients' },
+  고객팀: { low: 1, t: 'list_clients add_consult_log list_consult_logs lookup_calendar_events' },
+  사건관리팀: { low: 1, t: 'create_work_case add_work_subtask update_work_subtask_status add_log_entry list_clients lookup_calendar_events lookup_google_tasks' },
+  계약수금팀: { t: 'office_form poa_form list_clients list_consult_logs verify_business_registration lookup_business_status hometax' },
+  취득보유팀: { own: 1, t: OR_LAND_ + ' biz_jong_calc calculate_property_tax calculate_acquisition_tax' },
+  양도팀: { own: 1, calc: ['transfer'], t: OR_LAND_ },
+  상속증여팀: { own: 1, calc: ['inheritance', 'gift'], t: OR_LAND_ + ' bank_merge calculate_burdened_gift_transfer' },
+  비상장주식평가팀: { t: 'lookup_business_status calculate_unlisted_stock_value calculate_goodwill_value calculate_adjusted_share_count' },
+  자문팀: { own: 1, t: OR_LAND_ + ' gemini_ask calculate_tax_plan_compare calculate_burdened_gift_transfer' },
+  조사불복팀: { own: 1, t: OR_LAND_ + ' bank_merge bank_note office_form poa_form gemini_ask' },
+  심사팀: { t: 'gemini_ask judge_tax_relief' },
+  기장팀: { t: 'wehago hometax wetax office_form biz_vat_calc biz_inc_calc biz_corp_calc biz_adj_calc verify_business_registration lookup_business_status' },
+  급여팀: { t: 'wehago hometax biz_wht_calc biz_ye_calc biz_ins_calc biz_pay_collect' },
+  서류팀: { t: 'doc_organize search_emails' },
+  사실조사팀: { t: 'lookup_adjusted_area lookup_building_register lookup_land_info search_address_kakao verify_business_registration lookup_business_status' },
+  금융분석팀: { t: 'bank_merge bank_note' },
+  재산평가팀: { t: 'lookup_official_price lookup_real_estate_price lookup_building_register lookup_land_info hometax get_building_price_index_tables calculate_building_standard_price calculate_land_value calculate_house_value calculate_listed_stock_value calculate_rental_conversion_value calculate_mortgaged_or_leased_property_value check_fair_market_value_recognition' },
+  법령지침팀: { low: 1, t: 'gemini_ask tax_gap_case office_form' },
+  세액팀: { own: 1, t: 'yangdo_korea calculate_proportional_allocation calculate_acquisition_allocation calculate_filing_penalty_reduction calculate_installment_split_payment_limit calculate_installment_payment_schedule' },
+  보고서팀: { t: '' },
+  신고팀: { t: 'yangdo_korea hometax wetax office_form doc_organize' },
+  홍보팀: { low: 1, t: 'list_consult_logs' },
+  콘텐츠팀: { low: 1, t: '' },
+  매장관리팀: { low: 1, t: '' },
+  제휴팀: { low: 1, t: 'office_form add_consult_log add_work_subtask update_work_subtask_status' }
+};
+function or_teamTools_(team) {
+  team = String(team || '').normalize('NFC');
+  return Object.prototype.hasOwnProperty.call(OR_TEAM_TOOLS_, team) ? OR_TEAM_TOOLS_[team] : null;
+}
 // 이 지시가 갈 길 — 사건이 딸린 지시는 제미나이로 가지 않는다
 function or_viaFor_(o, teams) {
   var t = (teams || []).filter(function (x) { return x.name === o.team; })[0];

@@ -187,7 +187,8 @@ function or_startNext_(quick) {
     })[0];
     if (!o) return null;
     o.status = '하는 중'; o.job = way === 'nex' ? or_nexJobId_(o) : or_wayJob_(way, o); o.why = '';
-    or_log_(o, '시작');
+    var note = way === 'nex' ? or_aiFor_(o.team, or_aiMark_(o, teams)).note : '';
+    or_log_(o, '시작' + (note ? '(' + note + ')' : ''));
     or_put_(b.sh, o);
     return o;
   });
@@ -205,19 +206,21 @@ function or_startNext_(quick) {
     } else if (w.wait) { or_set_(got.id, got.job, function (o) { if (o.status !== '하는 중') return false; o.status = '받음'; o.job = ''; }); or_kick_(); return null; }
     else return w.ok ? got : null;
   }
-  if (!err) err = or_runNex_(got, man.content);
+  if (!err) err = or_runNex_(got, man.content, or_aiMark_(got, teams));
   if (err) { or_set_(got.id, got.job, function (o) { o.status = '막힘'; o.why = err; o.job = ''; or_log_(o, '막힘 — ' + err); }); return null; }
   try { tg_jobsAdd_(got.job); tg_kickSoon_(); } catch (e) {} // 안 걸려도 1분 점검이 이어 돌린다
   return got;
 }
-// 넥스 일감으로 — 못 만들면 까닭을 돌려준다
-function or_runNex_(got, manual) {
+function or_aiMark_(o, teams) { var t = (teams || []).filter(function (x) { return x.name === o.team; })[0]; return (t && t.ai) || ''; }
+// 넥스 일감으로 — 못 만들면 까닭을 돌려준다. 모델은 여기서 한 번 정해 일감에 적는다(도중에 표시를 고치셔도 하던 일은 그대로)
+function or_runNex_(got, manual, ai) {
   try {
     // [2026.12.30] aiPanel이 없으면 job 도구(work_order·job_lookup·screen_action·사건 도구)가 실리지 않아 팀이 보고도 못 했다
     //  currentView는 넣지 않는다 — 넣으면 「화면을 보고 계시니 짧게」가 실려 일을 끝내지 않고 짧은 답으로 멈춘다
     var ctx = { aiPanel: 'order' };
     if (got.caseId) ctx.linkedCase = { id: got.caseId, name: or_caseName_(got.caseId) };
-    var made = nxJob_create_({ jobId: got.job, convId: '', q: got.id + ' ' + got.text, kind: 'order', maxRounds: 16, messages: [{ role: 'user', content: caseProcAiMask_(or_prompt_(got, manual)) }], context: ctx, order: { id: got.id, job: got.job, team: got.team, text: got.text } });
+    var pick = or_aiFor_(got.team, ai);
+    var made = nxJob_create_({ jobId: got.job, model: pick.model || undefined, convId: '', q: got.id + ' ' + got.text, kind: 'order', maxRounds: 16, messages: [{ role: 'user', content: caseProcAiMask_(or_prompt_(got, manual)) }], context: ctx, order: { id: got.id, job: got.job, team: got.team, text: got.text } });
     return !made || made.error ? '일감을 만들지 못했습니다' + (made && made.error ? ' — ' + made.error : '') : '';
   } catch (e) { return '시작하지 못했습니다 — ' + e.message; }
 }
@@ -228,7 +231,7 @@ function or_prompt_(o, manual) {
     + (o.result || o.why ? '\n\n■ 지난번에 내놓은 것(다시 시키심)\n' + (o.result || o.why).slice(0, 3000) : '')
     + '\n\n■ 끝내는 법\n- 보고 있는 분이 없다. 「이어서 하겠습니다」로 멈추거나 되묻지 말고 도구로 끝까지 한 뒤 보고한다. 채팅 답을 짧게 쓰라는 규칙은 이 보고에 쓰지 않는다.\n- 다 했으면 work_order do=report에 result(결과 전체)를 넣어 보고한다. 문서를 만들었으면 files에 그 파일 주소를 넣는다 — GAS가 그 파일이 정말 있는지 본다.\n'
     + '- 더 할 수 없으면 work_order do=report에 blocked(무엇이 없어서 못 하는지, 대표가 무엇을 정하거나 주시면 되는지)를 넣는다. 억지로 채우지 않는다.\n'
-    + '- 서식(office_form)·장부(case_ledger) 같은 사건 도구는 사건을 이어야 실린다. 목록에 없으면 「도구가 없다」고 멈추지 말고 case_link로 그 사건을 이은 뒤 쓴다. 이을 사건이 없는 일이면 그렇게 적는다.\n'
+    + '- 서식(office_form)·장부(case_ledger) 같은 사건 도구는 사건을 이어야 돈다. 사건이 없다고 나오거나 목록에 없으면 「도구가 없다」고 멈추지 말고 case_link로 그 사건을 이은 뒤 쓴다. 이을 사건이 없는 일이면 그렇게 적는다.\n'
     + '- 신고 제출·고객에게 보내기·돈·지우기·운영 반영은 대표만 한다. 준비까지만 하고, 무엇이 남았는지 result에 적는다. 이 자리에는 [실행] 카드를 누를 분이 없으니 카드로 넘기지 않는다.\n'
     + '- 여기 답은 대표의 채팅창에 뜨지 않는다. 보고한 것만 「오늘」 화면 「업무지시」 카드에 뜬다.\n\n■ ' + o.team + ' 매뉴얼\n' + String(manual).slice(0, 30000);
 }

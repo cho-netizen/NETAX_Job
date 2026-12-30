@@ -266,6 +266,7 @@ var NEX_SCREEN_ACTS_ = {
   ai_list_bugs: ['r', '넥스 오류 기록 목록'],
   ai_log_bug: ['i', '화면 오류 기록 — 화면이 저절로 남긴다'],
   ai_reply_stats: ['r', '넥스 답 성적'],
+  nx_compare: ['o', '두 답 견주기 — 돈이 들고, 어느 AI의 답인지 모르는 채 세무사님이 고르시는 일이라 세무사님만'],
   ai_usage_month: ['r', '넥스 이번 달 쓴 돈'],
   ai_work_histories: ['r', '옛 work 대화 목록'],
   aw_notice_seen: ['w', '「답하실 것」 알림 확인(지움 — 값 id 또는 all)'],

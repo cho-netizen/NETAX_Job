@@ -173,6 +173,7 @@ function caseProcAiCtxLoad_(caseId) {
   return { lastItems: null, lookups: [], decisions: [], asks: [], opinions: [], gaps: [], attaches: [], subWon: 0 };
 }
 function caseProcAiCtxSave_(caseId, ctx) {
+  if (typeof nxCmpHold_ === 'function' && nxCmpHold_()) return; // [2026-12-30 나-2] 견주는 동안 — 이 사건의 넥스 기억을 덮지 않는다
   try {
     const keep = Object.assign({}, ctx, { lookups: (ctx.lookups || []).slice(-12), lastItems: (ctx.lastItems || []).slice(0, 60) });
     let s = JSON.stringify(keep);

@@ -555,6 +555,7 @@ function nrReviewCase_(c, fileIds, deadlineAt) {
     + '처리방향: ' + (String(c.처리방향 || '').trim() || '(정해지지 않음)') + '\n'
     + '[바뀐 것 — 검토서를 마지막으로 고친 뒤, GAS가 찾음]\n' + ch.map(function (s, i) { return (i + 1) + '. ' + s; }).join('\n') + '\n\n'
     + files.map(function (x) { return '===== 검토서 「' + x.name + '」 (fileId: ' + x.id + ') =====\n' + x.text.slice(0, 40000) + (x.text.length > 40000 ? '\n…(뒤 생략)' : '') + '\n\n[세무사님 문단 ' + x.prot.length + '개 — 바꾸지 말 것]\n' + x.prot.slice(0, 60).map(function (p) { return '· ' + p.slice(0, 200); }).join('\n'); }).join('\n\n');
+  const orig = files.map(function (x) { return { id: x.id, name: x.name, text: x.text, prot: x.prot }; }); // [2026-12-30 나-2] 고치기 전 글(두 답 견주기)
   let messages = [{ role: 'user', content: caseProcAiMask_(first) }], won = 0, rounds = 0, calls = [], err = '';
   const result = {}; // fileId → {saved, summary, keep}
   const pending = function () { return files.filter(function (x) { return !result[x.id]; }).length; };
@@ -604,6 +605,7 @@ function nrReviewCase_(c, fileIds, deadlineAt) {
     messages = messages.concat([{ role: 'assistant', content: content }, { role: 'user', content: results }]);
   }
   won = Math.round((won + (ctx.subWon || 0)) * 10) / 10;
+  if (typeof nxCmpKeepIf_ === 'function') nxCmpKeepIf_('night', function () { return { c: c, ask: '검토서를 마지막으로 고친 뒤 바뀐 것:\n' + ch.join('\n'), system: system, tools: tools, messages: messages, files: orig, model: HIGH_MODEL, won: won, ms: Date.now() - t0, err: err }; }); // [2026-12-30 나-2]
   const now = caseProcNow_();
   const saved = files.filter(function (x) { return result[x.id] && result[x.id].saved; });
   caseProcPatch_(c.id, function (sv) {

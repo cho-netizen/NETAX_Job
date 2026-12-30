@@ -301,6 +301,8 @@ function commSeamList_() {
     } },
     { 길: '업무지시 ↔ 팀마다 일하는 길 — 넥스·클로드 앱·무료 제미니·자동 흐름·붙여 넣기(NexOrderWays.js)', fn: function () { // [2026-12-29]
       if (typeof or_runWay_ !== 'function' || typeof or_tickWay_ !== 'function') return '받칠 서버 함수(NexOrderWays.js)가 없음';
+      if (or_viaOf_('클AP저') !== 'nex' || or_viaOf_('클AP고') !== 'nex' || or_aiFor_('고객팀', '클AP저').model !== CASEPROC_AI_LIGHT_MODEL_ || or_aiFor_('고객팀', '클AP').model !== DEFAULT_MODEL || or_aiFor_('양도팀', '클AP고').model !== HIGH_MODEL) return '팀 AI 표시(클AP저·클AP·클AP고)와 모델이 어긋남';
+      if (or_aiFor_('양도팀', '클AP저').model !== DEFAULT_MODEL || String(or_runNex_).indexOf('or_aiFor_') === -1) return '세액을 계산하는 팀이 값싼 모델로 내려갈 수 있음';
       if (or_viaOf_('클저') !== 'app' || or_viaOf_('젬AP') !== 'free' || or_viaOf_('젬웤') !== 'flow' || or_viaOf_('젬앱') !== 'hand' || or_viaOf_('클AP') !== 'nex') return '팀 조합과 길이 어긋남';
       if (typeof sv_readJson_ !== 'function' || typeof sv_writeJson_ !== 'function') return '클로드 앱: 지시와 답을 주고받을 파일 함수가 없음';
       if (typeof aiFreeGate_ !== 'function' || aiFreeGate_('시험용 번호 ' + '900101' + '-' + '1234567', { mode: 'issue' }).ok) return '제미나이로 가는 글에서 주민번호 모양을 막지 못함';
@@ -926,6 +928,21 @@ function commSeamList_() {
       if (def.indexOf('calculate_transfer_tax') === -1 || def.indexOf('calculate_inheritance_tax') === -1) return '계산기가 이름만 둔 목록에 없음 — 넥스가 찾아도 못 실음';
       if (def.some(function (n) { return !TAX_TOOL_TO_CATEGORY_[n]; })) return '계산기 아닌 도구가 이름만 둔 목록에 들어감';
       return '';
+    } },
+    // [2026-12-30 가-4] 사건 일은 세목·업무유형·말씀을 보고 GAS가 도구를 미리 꺼내고 나머지는 이름만 둔다(Code.js NX_TOOL_LATER_)
+    { 길: '두 답 견주기 — 견주는 동안 사건·장부를 고치지 않고, 넥스가 대신 고르지 못함(설정 › 조직·지침)', fn: function () { // [2026-12-30 나-2]
+      if (typeof nxCmpAct_ !== 'function' || typeof nxCmpHold_ !== 'function') return '받칠 서버 함수가 없음';
+      if ([caseProcPatch_, caseProcStore_, ledgerMutate_, work_updateCase].some(function (f) { return String(f).indexOf('nxCmpHold_') < 0; })) return '견주는 동안 사건·장부 저장을 막는 줄이 빠짐';
+      if (nxCmpTool_('case_ledger', { do: 'set' }) == null || nxCmpTool_('save_file_to_folder', {}) == null) return '견주는 동안 쓰기 도구가 실행될 수 있음';
+      if (nexScreenSpec_('nx_compare')[0] !== 'o') return '넥스가 견주기를 켜거나 대신 고를 수 있음';
+      return '';
+    } },
+    { 길: '사건 일의 도구 꺼내기(사건 세목·말씀 → GAS가 미리 실음, 나머지는 이름만 두고 도구 찾기로)', fn: function () {
+      if (nxToolPickOff_()) return '도구 꺼내기가 꺼져 있음(스크립트 속성 NX_TOOL_PICK) — 사건 일마다 도구를 모두 싣는 중';
+      var on = nxToolPickFor_({ 세목: 'transfer', 업무유형: '신고' }, { messages: [{ role: 'user', content: '이 사건 처리하자' }] }) || [];
+      var no = ['calculate_transfer_tax', 'judge_tax_relief', 'yangdo_korea', 'hometax', 'wetax'].filter(function (n) { return on.indexOf(n) === -1; });
+      if (no.length) return '양도 신고 사건에 안 꺼내지는 도구: ' + no.join(', ');
+      return String(nxJob_body_).indexOf('toolPick') === -1 ? '정한 도구가 일감에 저장되지 않음 — 단계마다 목록이 바뀔 수 있음' : '';
     } },
     // [2026-11-26] 세무사님 "도착 결과를 확인할 수 있게 하자" — 보낸 메시지 번호 → 1분 틱이 솔라피에 결과 묻기 → 영수증 목록·상담 기록·실패는 「답하실 것」+아침 묶음
     { 길: '영수증 문자 도착 확인(1분 틱 → 솔라피 결과 → 목록·상담 기록·실패 알림)', fn: function () {
