@@ -510,7 +510,7 @@
   (function(){
     document.addEventListener('click', function(e){
       var mi = e.target.closest && e.target.closest('.menu-item[data-view]'); if (mi) setTimeout(function(){ nxPhoneBarSync_(); }, 0); // 왼쪽 메뉴로 옮겨도 아래 탭 줄 표시 맞춤
-      var f = e.target.closest && e.target.closest('[data-field]');
+      var f = e.target.closest && e.target.closest('#nxFieldSheet [data-field], #sideMenu [data-field]'); // [2026.12.30] 현장 단추만 — 예전엔 '[data-field]' 전부라 계산기 체크 칸(data-field)까지 가로채 눌리지 않았음
       if (f){ e.preventDefault(); e.stopPropagation(); nxFieldOpen_(f.getAttribute('data-field')); return; }
       var pb = e.target.closest && e.target.closest('#nxPhoneBar [data-pb]');
       if (pb){

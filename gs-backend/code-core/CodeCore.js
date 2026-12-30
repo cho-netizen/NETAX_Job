@@ -24981,7 +24981,6 @@ function shorts_setPosted_(body) {
   return { ok: true };
 }
 
-function trcDigits_(v) { return String(v == null ? '' : v).replace(/[^\d]/g, ''); }
 function trcHash_(st) {
   return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, JSON.stringify(st), Utilities.Charset.UTF_8)).slice(0, 16);
 }
@@ -24999,35 +24998,6 @@ function giCalcHash_(c) {
   if (c.세목 === 'gift') o.giftDeal = sv.giftDeal || null;
   return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, JSON.stringify(o), Utilities.Charset.UTF_8)).slice(0, 16);
 }
-// ── 정답지 점검기 — 계산기와 같은 입력으로 계산(계산기 run-transfer와 같은 조립: 계약 안분 → 자산별 엔진 입력 → 합산) ──
-function trcEngineInputs_(st, transferDate) {
-  const eng = getUiCalcEngine_();
-  const assets = JSON.parse(JSON.stringify((st.transferAssets || []).filter(function (a) { return !a.isOverseasAsset; }))); // 국외자산은 계산기도 따로 계산(국외자산 카드)
-  const sum = function (l) { return (l || []).reduce(function (s, x) { return s + (Number(x.amount) || 0); }, 0); };
-  (st.transferContracts || []).forEach(function (ct) {
-    const mem = assets.filter(function (a) { return a.transferContractId === ct.id; });
-    if (!mem.length) return;
-    mem.forEach(function (a) { if (ct.date) a.transferDate = ct.date; });
-    if (mem.length === 1) { mem[0].transferPrice = ct.totalPrice || 0; mem[0].transferExpenseItems = (ct.totalExpenseItems || []).slice(); return; }
-    const r = eng.calculateProportionalAllocationJS({ assets: mem.map(function (a) { return { label: a.assetLocation || '', standardPriceAcquisition: Number(a.standardPriceAcquisition) || Math.round((Number(a.landPricePerSqmAcquisition) || 0) * (Number(a.assetArea) || 0)), standardPriceTransfer: Number(a.standardPriceTransfer) || Math.round((Number(a.landPricePerSqmTransfer) || 0) * (Number(a.assetArea) || 0)), isBuilding: a.assetKind === 'building' }; }), totalTransferPrice: ct.totalPrice || 0, method: 'standard_price' }); // [2026.10.22 ㄴ2] 기준시가 금액이 자산에 직접 있으면(겸용주택 주택/그 외 부분) 그것으로, 없으면 공시지가 × 면적
-    if (!r || r.error) return;
-    const te = sum(ct.totalExpenseItems);
-    const shares = mem.map(function (a, k) { return te ? Math.round(te * r.자산별_안분결과[k].안분비율_양도) : 0; });
-    if (te) { const d = te - shares.reduce(function (t, x) { return t + x; }, 0); if (d) { let big = 0; shares.forEach(function (x, k) { if (x > shares[big]) big = k; }); shares[big] += d; } } // 합계가 계약 양도비용과 정확히 같게(계산기와 같은 규칙)
-    mem.forEach(function (a, k) { const row = r.자산별_안분결과[k]; a.transferPrice = row.양도가액_안분액; a.transferExpenseItems = te ? [{ label: '양도 관련 비용(계약 안분)', amount: shares[k] }] : []; });
-  });
-  const s0 = (st.transferSellers || [])[0] || {};
-  const NUMK = /(Price|Value|Expenses|ExpensesOnly|Paid|Count|Years|Ratio|Amount|Sqm|Contribution)$/;
-  return assets.map(function (a) {
-    const base = {}; Object.keys(a).forEach(function (k) { if (/^_|Items$|^id$|ContractId$/.test(k)) return; base[k] = NUMK.test(k) && a[k] !== '' && a[k] != null ? (Number(trcDigits_(a[k])) || 0) : a[k]; });
-    return Object.assign(base, { assetType: a.assetType || 'other', buyerRelation: a.buyerRelation || 'none', acquisitionStandardPriceForExpense: Number(a.acquisitionStandardPriceForExpense) || 0, comparableTransactionPrice: Number(a.comparableTransactionPrice) || 0, appraisalValue: Number(a.appraisalValue) || 0,
-      transferStandardPriceForConversion: Number(a.transferStandardPriceForConversion) || 0, transferPrice: Number(a.transferPrice) || 0, acquisitionPrice: Number(a.acquisitionPrice) || 0,
-      necessaryExpenses: sum(a.acquisitionExpenseItems) + sum(a.transferExpenseItems), acquisitionDate: a.acquisitionDate || '', transferDate: a.transferDate || transferDate || '',
-      isOneHouseOneFamily: !!a.isOneHouseOneFamily, isNonBusinessLand: !!a.isNonBusinessLand, isUnregisteredTransfer: !!a.isUnregisteredTransfer, multiHouseCount: Number(s0.multiHouseCount) || 0, isTransferorResident: s0.isTransferorResident !== false,
-      donorRelation: a.donorRelation && a.donorRelation !== 'none' ? a.donorRelation : '', giftReceivedDate: a.giftReceivedDate || '', doneeOwnAcquisitionPrice: Number(a.doneeOwnAcquisitionPrice) || 0 });
-  });
-}
-
 function trcAllocList_(raw) {
   if (Array.isArray(raw)) return raw.filter(function (x) { return x && x.sellerIdx !== undefined && x.sellerIdx !== ''; });
   const s = String(raw || '').trim(); if (!s) return [];

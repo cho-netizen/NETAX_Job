@@ -777,6 +777,25 @@
   //  ④ 미등기·§104⑦ 중과 주택·비사업용 토지(2028.1.1.~ 새로)는 ②·③ 없음. ⑤ 장기거주 소득공제 한도(납세자 연간·주택별 10억, 2028년 20억).
   //  ⑦ 등록임대주택·어린이집 사용기간, ⑧ 재건축 등 공사기간의 50%는 거주기간별 공제율을 더함(한도 1세대1주택 80%·그 밖 30%).
   //  "대통령령으로 정하는 1세대1주택"(시행령 §159의4 — 보유기간 중 거주 2년 이상)은 2028년 시행령이 아직 없어 지금 판대로 본다 [확인 필요: 2028 시행령].
+  // [2026.12.30 소득세법 §103①단서·④·⑤ — 법률 제22151호(2026.12.22. 공포), 부칙 제13조 2027.1.1. 이후 양도분부터]
+  //  장기거주주택(1세대1주택, 보유기간 중 거주 10년 이상, 양도가액 30억원 이하, 대통령령으로 정하는 특수관계인에게 양도 제외)의 양도소득이 있으면 기본공제 연 2,500만원.
+  //  250만원을 넘는 몫(2,250만원까지)은 그 장기거주주택 양도소득금액에서만 뺀다. ④ 배우자 아닌 사람과 공동소유·분할 양도는 지분(분할) 비율로 안분(부부 공동은 안분하지 않음).
+  //  돌려주는 값 = 250만원을 넘겨 더 뺄 수 있는 한도(원)와 안내. 조합원입주권은 「주택」이 아니라 넣지 않는다.
+  //  [확인 필요: 시행령 전] 1세대1주택·특수관계인의 범위, 기간·안분 셈은 대통령령 — 안분한 값이 250만원보다 작으면 250만원으로 본다(잠정).
+  function longLive103_(t, core) {
+    const none = { extra: 0, note: undefined };
+    if (!t || !core || core.exempt || String(t.transferDate || '').slice(0, 10) < '2027-01-01') return none;
+    const rd = core.reconstructionDetail;
+    if (!(core.isOneHouse || (rd && rd.고가주택_12억초과비율 != null))) return none;
+    if (!((Number(t.residenceYears) || 0) >= 10)) return none;
+    const own = Number(core.transferPrice) || Number(t.transferPrice) || 0, whole = Math.max(own, Number(t.wholeHouseTransferPrice) || 0);
+    if (!(own > 0) || whole > 3000000000) return none;
+    if (String(t.ltb103RelatedBuyer) === 'true') return { extra: 0, note: '특수관계인에게 양도 — 장기거주주택 기본공제 2,500만원을 쓰지 않고 250만원(소득세법 §103①단서)' };
+    const shared = whole > own, split = shared && String(t.ltb103NonSpouseCoOwned) === 'true';
+    const cap = split ? Math.max(2500000, Math.floor(25000000 * own / whole)) : 25000000;
+    return { extra: cap - 2500000, note: '장기거주주택(거주 10년 이상·양도가액 30억원 이하) 기본공제 한도 ' + cap.toLocaleString('ko-KR') + '원 — 소득세법 §103①단서, 2027.1.1. 이후 양도(법률 제22151호 부칙 §13). 잠정: 1세대1주택·특수관계인 범위는 시행령이 나오면 다시 확인'
+      + (split ? '. 배우자 아닌 사람과 공동소유라 지분대로 나눔(§103④)' : shared ? '. 부부 공동명의로 보아 나누지 않음 — 배우자 아닌 사람과 공동이면 표시할 것(§103④)' : '') };
+  }
   function lt95New_(transferDate) { return String(transferDate || '').slice(0, 10) >= '2028-01-01'; }
   function ltHouseNon1At_(ownYears, liveYears, transferDate) {
     const own = Math.floor(Number(ownYears) || 0), live = Math.floor(Number(liveYears) || 0);
@@ -2428,7 +2447,8 @@
       };
     }
 
-    const basicDeduction = 2500000;
+    const ll103_ = longLive103_(t, core); // [2026.12.30 §103①단서] 장기거주주택 2,500만원
+    const basicDeduction = 2500000 + ll103_.extra;
     const taxBase = Math.max(0, core.incomeAmount - basicDeduction);
     let calculatedTax, appliedRateNote;
     const surchargeNotes = [];
@@ -2629,7 +2649,7 @@
       // [2026.11.05 모의사건 181] §89①3호 주택(고가주택이라 12억 초과분만 과세)임을 표시 — 이월과세 배제(§97의2②2호 괄호 「고가주택 포함」) 판정이 읽는다
       고가주택_1세대1주택: (core.isOneHouse || (core.reconstructionDetail && (core.reconstructionDetail.고가주택_12억초과비율 != null || core.reconstructionDetail.고가조합원입주권_12억초과비율 != null))) ? true : undefined,
       장기보유특별공제율: core.longTermRate, 장기보유특별공제액: core.longTermDeductionAmount, 장기거주소득공제_한도: core.lt95Cap != null ? core.lt95Cap : undefined,
-      양도소득금액: Math.round(core.incomeAmount), 기본공제: basicDeduction, 과세표준: taxBase,
+      양도소득금액: Math.round(core.incomeAmount), 기본공제: basicDeduction, 기본공제_안내: ll103_.note, 과세표준: taxBase,
       적용세율_설명: appliedRateNote, 세율가산_내역: surchargeNotes, 자경농지감면액: farmlandReduction,
       시점경고: rateHistoryWarning_(core) || undefined, // [2026.10.19] 2023 전 양도 임시 경고(위 RATE_TABLE_FROM_)
       자경농지감면_구분: farmlandReductionLabel, 자경농지감면_요건안내: farmlandGateNote || undefined, 자경농지감면_추징액: farmlandClawback,
@@ -3275,16 +3295,20 @@
       .concat(Number(filingParams.priorFiledIncomeAmount) > 0 ? [{ rateClass: 'g0', income: filingParams.priorFiledIncomeAmount, basicDeduction: filingParams.priorFiledBasicDeduction, tax: filingParams.priorFiledTaxAmount }] : [])
       .map(function (x) { return { cls: /^(g0|n10|h10|h20|h30)$/.test(String(x && x.rateClass)) ? x.rateClass : 'g0', inc: p107in_(x && x.income, 0), bdIn: x && x.basicDeduction, tax: p107in_(x && x.tax, 0) }; })
       .filter(function (x) { return x.inc > 0; });
+    // [2026.12.30 §103①단서] 앞선 신고에 장기거주주택이 있어 250만원을 넘겨 뺐으면(그때 쓴 기본공제 칸에 적은 값) 넘는 몫은 연 2,250만원 한도로 따로 센다(2027.1.1. 이후 양도 해만).
+    const extraYear103_ = cores.some(function (c) { return String((c.raw && c.raw.transferDate) || '') >= '2027-01-01'; }) ? 22500000 : 0;
+    let priorExtra103_ = 0;
     { let bdLeft_ = 2500000;
-      prior107_.forEach(function (x) { x.bd = Math.min(x.inc, bdLeft_, p107in_(x.bdIn, 2500000)); bdLeft_ -= x.bd; x.base = x.inc - x.bd;
+      prior107_.forEach(function (x) { const given_ = p107in_(x.bdIn, 2500000), b_ = Math.min(x.inc, bdLeft_, given_), e_ = Math.max(0, Math.min(x.inc - b_, extraYear103_ - priorExtra103_, given_ - 2500000));
+        bdLeft_ -= b_; priorExtra103_ += e_; x.bd = b_ + e_; x.base = x.inc - x.bd;
         x.addRate = x.cls === 'g0' ? 0 : Number(x.cls.slice(1)) / 100; x.sur = Math.round(x.base * x.addRate); }); }
     const priorInc107_ = prior107_.reduce(function (t, x) { return t + x.inc; }, 0);
     const priorBasic107_ = prior107_.reduce(function (t, x) { return t + x.bd; }, 0);
     const priorBase107_ = prior107_.reduce(function (t, x) { return t + x.base; }, 0);
     const priorTax107_ = prior107_.reduce(function (t, x) { return t + x.tax; }, 0);
-    const basicOf_ = {};
+    const basicOf_ = {}, notes103_ = [];
     (function () {
-      let left = (pooled.length || shortTerm.length) ? Math.max(0, 2500000 - priorBasic107_) : 0; // [§107②] 먼저 양도해 이미 신고한 자산이 쓴 기본공제는 뺀 나머지(§103②)
+      let left = (pooled.length || shortTerm.length) ? Math.max(0, 2500000 - (priorBasic107_ - priorExtra103_)) : 0; // [§107②] 먼저 양도해 이미 신고한 자산이 쓴 기본공제는 뺀 나머지(§103②)
       const redRatio_ = {};
       red90Assets_.forEach(function (a) { if (a.reds && a.reds.length) redRatio_[a.idx] = a.reducedRatio != null ? Math.max(0, Math.min(1, Number(a.reducedRatio) || 0)) : 1; });
       // [2026.10.20 세액 고침 — 양도 감사] §103② 기본공제는 양도차손 통산 뒤 양도소득금액에서 뺀다 — 누진(합산) 묶음 자산도 그 묶음 순소득을 이익 자산에 금액 비율로
@@ -3298,6 +3322,12 @@
       const rateOf90_ = {}; red90Assets_.forEach(function (a) { rateOf90_[a.idx] = (a.reds || []).reduce(function (t, r) { return t + (Number(r.rate) || 0); }, 0); });
       ord_.slice().sort(function (a, b) { return ((rateOf90_[a.idx] || 0) - (rateOf90_[b.idx] || 0)) || 0; })
         .forEach(function (c) { if (!(c.idx in redRatio_)) return; const red = incOf_(c) * redRatio_[c.idx]; const u = Math.min(left, red); basicOf_[c.idx] += u; left -= u; });
+      // [2026.12.30 §103①단서] 250만원을 넘는 몫은 장기거주주택의 남은 양도소득금액에서만 — 주택이 둘 이상이어도 한 해 2,250만원 한도 하나
+      let used103_ = priorExtra103_;
+      ord_.forEach(function (c) {
+        const ll = longLive103_(c.raw, c); if (ll.note && notes103_.indexOf(ll.note) < 0) notes103_.push(ll.note);
+        const u = Math.max(0, Math.min(ll.extra - used103_, incOf_(c) - (basicOf_[c.idx] || 0))); if (u > 0) { basicOf_[c.idx] += u; used103_ += u; }
+      });
     })();
     const basicPool_ = pooled.reduce(function (t, c) { return t + (basicOf_[c.idx] || 0); }, 0);
     const basicTotal_ = pooled.concat(shortTerm).reduce(function (t, c) { return t + (basicOf_[c.idx] || 0); }, 0);
@@ -3752,7 +3782,7 @@
       거래건수: transactions.length, 비과세건수: exempt.length,
       시점경고: rateHistoryWarningMulti_(cores) || undefined, // [2026.10.19] 2023 전 양도 임시 경고
       합산대상_장기거래건수: pooled.length, 합산소득금액: Math.round(poolIncomeSum),
-      기본공제: Math.round(basicTotal_),
+      기본공제: Math.round(basicTotal_), 기본공제_안내: notes103_.length ? notes103_.join(' / ') : undefined,
       세율별_자산: rateRows_, 합산과세표준: poolTaxBase, 합산기본세액: poolBaseTax, 합산가산액: poolSurchargeTotal, 합산자경감면액: farmlandReductionTotal, 합산자경감면_추징액: farmlandClawbackTotal,
       합산수용감면액: compensationReductionTotal, 합산채권만기특약위반_추징액: bondBreachClawbackTotal, 다운계약서_감면배제_추징액: downContractClawbackTotal, 비과세거래_다운계약서_추징액: exemptClawbackTotal,
       합산감면전_산출세액: red90_.reds.some(function (x) { return shortRed_.indexOf(x) < 0 || (cmp104_ && cmp104_.적용 === '1호'); }) ? ((cmp104_ && cmp104_.적용 === '1호') ? cmp104_['1호_산출세액'] : A90_) : undefined, 비교과세_104조5항: cmp104_ || undefined, // [2026.10.19] §90① A — 감면은 모두 이 값에서(자산별 산식은 자산별 특례 내역의 감면산식)
@@ -3779,7 +3809,7 @@
       환지분리_안내: replotAppend_.length ? transactions.filter(function (t) { return t._환지분리; }).map(function (t) { return t._환지분리; }) : undefined,
       양도차손_통산_적용여부: lossNettingApplied_,
       양도차손_통산_내역: lossNettingApplied_ ? lossNettingDetail_ : undefined,
-      안내: '2년 이상 보유·특례 없는(또는 다주택중과·비사업용토지만 해당하는) 거래는 소득금액을 합산해 기본공제(250만원, 전체 1회)와 누진세율을 함께 적용했습니다. 단기양도(2년 미만)·미등기양도는 합산 누진세 대상이 아니라 건별로 따로 계산해 더했습니다. 다주택중과·비사업용토지 가산액과 8년자경농지 감면액은 자산별 소득금액 비중으로 계산한 근사치이니, 특례가 여러 건 섞인 복잡한 합산은 결과를 참고용으로만 쓰고 반드시 재검토하세요. 신고불성실가산세는 전체 확정신고 기준(산출세액 합계)으로 한 번만 계산했고, 납부지연가산세는 실제 납부일이 있으면 예정신고분(그 자산 예정신고기한)·확정신고로 늘어난 몫(확정신고기한)으로 기산일을 나눠 계산했습니다(국세기본법 §47의4①⑤).' + (lossNettingApplied_ ? ' 일부 자산에서 발생한 양도차손은 소득세법§102②·시행령§167의2에 따라 같은 세율 자산의 소득금액에서 먼저, 남으면 다른 세율 자산들의 소득금액에 안분하여 공제했습니다(자산별_내역의 "양도차손통산후소득금액" 참고, 당해연도에 못 턴 손실은 이월되지 않고 소멸).' : '')
+      안내: '2년 이상 보유·특례 없는(또는 다주택중과·비사업용토지만 해당하는) 거래는 소득금액을 합산해 기본공제(한 해 한 번)와 누진세율을 함께 적용했습니다. 단기양도(2년 미만)·미등기양도는 합산 누진세 대상이 아니라 건별로 따로 계산해 더했습니다. 다주택중과·비사업용토지 가산액과 8년자경농지 감면액은 자산별 소득금액 비중으로 계산한 근사치이니, 특례가 여러 건 섞인 복잡한 합산은 결과를 참고용으로만 쓰고 반드시 재검토하세요. 신고불성실가산세는 전체 확정신고 기준(산출세액 합계)으로 한 번만 계산했고, 납부지연가산세는 실제 납부일이 있으면 예정신고분(그 자산 예정신고기한)·확정신고로 늘어난 몫(확정신고기한)으로 기산일을 나눠 계산했습니다(국세기본법 §47의4①⑤).' + (lossNettingApplied_ ? ' 일부 자산에서 발생한 양도차손은 소득세법§102②·시행령§167의2에 따라 같은 세율 자산의 소득금액에서 먼저, 남으면 다른 세율 자산들의 소득금액에 안분하여 공제했습니다(자산별_내역의 "양도차손통산후소득금액" 참고, 당해연도에 못 턴 손실은 이월되지 않고 소멸).' : '')
     };
   };
 

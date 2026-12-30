@@ -37484,6 +37484,7 @@ function trcEngineInputs_(st, transferDate) {
     const mem = assets.filter(function (a) { return a.transferContractId === ct.id; });
     if (!mem.length) return;
     mem.forEach(function (a) { if (ct.date) a.transferDate = ct.date; });
+    if ((Array.isArray(ct.buyers) ? ct.buyers : []).some(function (b) { return b && b.relation && b.relation !== 'none'; })) mem.forEach(function (a) { a.ltb103RelatedBuyer = true; }); // [2026.12.30 §103①단서] 특수관계인 양도 — 화면 hasRelatedBuyer와 같은 규칙
     if (mem.length === 1) { mem[0].transferPrice = ct.totalPrice || 0; mem[0].transferExpenseItems = (ct.totalExpenseItems || []).slice(); return; }
     const r = eng.calculateProportionalAllocationJS({ assets: mem.map(function (a) { return { label: a.assetLocation || '', standardPriceAcquisition: Number(a.standardPriceAcquisition) || Math.round((Number(a.landPricePerSqmAcquisition) || 0) * (Number(a.assetArea) || 0)), standardPriceTransfer: Number(a.standardPriceTransfer) || Math.round((Number(a.landPricePerSqmTransfer) || 0) * (Number(a.assetArea) || 0)), isBuilding: a.assetKind === 'building' }; }), totalTransferPrice: ct.totalPrice || 0, method: 'standard_price' }); // [2026.10.22 ㄴ2] 기준시가 금액이 자산에 직접 있으면(겸용주택 주택/그 외 부분) 그것으로, 없으면 공시지가 × 면적
     if (!r || r.error) return;

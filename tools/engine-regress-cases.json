@@ -4094,7 +4094,7 @@
   }
  },
  {
-  "이름": "[12-24 §95 2028] 1세대1주택(고가) 2028.6.30. 양도·보유 10년·거주 10년 — 새 표2 2028년(보유 2%×10 + 거주 6%×10 = 80%): 과세 양도차익 12억 × 20% − 250만 = 2.375억 × 38% − 1,994만 = 70,310,000 (법률 제22151호)",
+  "이름": "[12-24 §95 2028·12-30 §103①단서] 1세대1주택(고가) 2028.6.30. 양도·보유 10년·거주 10년·30억 — 새 표2 2028년(보유 2%×10 + 거주 6%×10 = 80%)·장기거주주택 기본공제 2,500만: 과세 양도차익 12억 × 20% − 2,500만 = 2.15억 × 38% − 1,994만 = 61,760,000 (법률 제22151호)",
   "도구": "calculate_transfer_tax",
   "고정": true,
   "입력": {
@@ -4108,7 +4108,7 @@
    "transferDate": "2028-06-30"
   },
   "정답": {
-   "산출세액": 70310000
+   "산출세액": 61760000
   }
  },
  {
@@ -4312,6 +4312,79 @@
   "정답": {
    "과세표준": 192500000,
    "산출세액": 91710000
+  }
+ },
+ {
+  "이름": "[12-30 §103①단서] 2027.1.1. 양도·거주 12년·20억 — 8,000만 − 2,500만 = 5,500만 × 24% − 576만 = 7,440,000 (소득세법 §103①단서, 법률 제22151호 부칙 §13)",
+  "도구": "calculate_transfer_tax",
+  "고정": true,
+  "입력": {
+   "assetType": "house",
+   "acquisitionDate": "2014-01-15",
+   "transferDate": "2027-01-01",
+   "transferPrice": 2000000000,
+   "acquisitionPrice": 1000000000,
+   "necessaryExpenses": 0,
+   "isOneHouseOneFamily": true,
+   "residenceYears": 12
+  },
+  "정답": {
+   "산출세액": 7440000
+  }
+ },
+ {
+  "이름": "[12-30 §103①단서] 2026.12.31. 양도(시행 전) — 8,000만 − 250만 = 7,750만 × 24% − 576만 = 12,840,000 (소득세법 §103①단서, 법률 제22151호 부칙 §13)",
+  "도구": "calculate_transfer_tax",
+  "고정": true,
+  "입력": {
+   "assetType": "house",
+   "acquisitionDate": "2014-01-15",
+   "transferDate": "2026-12-31",
+   "transferPrice": 2000000000,
+   "acquisitionPrice": 1000000000,
+   "necessaryExpenses": 0,
+   "isOneHouseOneFamily": true,
+   "residenceYears": 12
+  },
+  "정답": {
+   "산출세액": 12840000
+  }
+ },
+ {
+  "이름": "[12-30 §103①단서] 거주 9년 — 250만만 뺌: 9,600만 − 250만 = 9,350만 × 35% − 1,544만 = 17,285,000 (소득세법 §103①단서, 법률 제22151호 부칙 §13)",
+  "도구": "calculate_transfer_tax",
+  "고정": true,
+  "입력": {
+   "assetType": "house",
+   "acquisitionDate": "2014-01-15",
+   "transferDate": "2027-01-01",
+   "transferPrice": 2000000000,
+   "acquisitionPrice": 1000000000,
+   "necessaryExpenses": 0,
+   "isOneHouseOneFamily": true,
+   "residenceYears": 9
+  },
+  "정답": {
+   "산출세액": 17285000
+  }
+ },
+ {
+  "이름": "[12-30 §103①단서] 특수관계인에게 양도 — 250만만 뺌: 12,840,000 (소득세법 §103①단서, 법률 제22151호 부칙 §13)",
+  "도구": "calculate_transfer_tax",
+  "고정": true,
+  "입력": {
+   "assetType": "house",
+   "acquisitionDate": "2014-01-15",
+   "transferDate": "2027-01-01",
+   "transferPrice": 2000000000,
+   "acquisitionPrice": 1000000000,
+   "necessaryExpenses": 0,
+   "isOneHouseOneFamily": true,
+   "residenceYears": 12,
+   "ltb103RelatedBuyer": true
+  },
+  "정답": {
+   "산출세액": 12840000
   }
  }
 ]

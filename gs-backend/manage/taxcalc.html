@@ -210,6 +210,8 @@ function enhanceNumberInputs(container){
     el.type = 'text';
     el.setAttribute('inputmode', 'decimal');
     el.classList.add('taxcalc-money');
+    // [2026.12.30] 다시 그릴 때 value="2,000,000,000"처럼 쉼표 든 금액은 숫자 칸이 빈칸으로 버린다 — 적어 둔 값으로 되살림(계약 전체 양도가액 등)
+    if (el.value === '' && !el.dataset.commaEnhanced && /^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(el.getAttribute('value') || '')) el.value = el.getAttribute('value');
     if (el.value !== '') el.value = formatNumberInputValue_(el.value);
     // type 변환이 attribute가 아니라 property라 MutationObserver가 못 잡는다 — 변환 직후
     // 여기서 바로 실측 폭을 맞춘다(납부지연일수 등 금액 아닌 계산결과 필드 폭 버그, 재검토125).
@@ -6088,6 +6090,8 @@ function renderPropertyCardHtml_(idx, opts){
           '<div class="taxcalc-field checkbox" data-show-if="isOneHouseOneFamily" style="display:none;"><input type="checkbox" data-field="isBelowStandardAreaHighValueHouse" id="bsaHv-' + idx + '"><label for="bsaHv-' + idx + '">(2005년 양도 고가주택만) 기준면적 미만 — 단독 연면적 264㎡·부수토지 495㎡ 미만 또는 공동주택 전용 149㎡ 미만(시행령 §159의2): 장특공 5년 이상 25%·10년 이상 50%</label></div>' +
           '<div class="taxcalc-field"><button type="button" class="taxcalc-ai-btn" data-action="open-tax-relief-judge" data-idx="' + idx + '" title="1세대1주택 비과세 요건을 조문대로 하나씩 대조합니다(특례 확인 포함)">판정</button></div>' +
           '<div class="taxcalc-field" data-show-if="isOneHouseOneFamily" data-show-if-lt95="1" style="display:none;"><label>거주연수</label><input type="number" data-field="residenceYears" placeholder="년" maxlength="2"><span class="taxcalc-field-help">만 연수(장특공 표2는 연 단위). 2028.1.1. 이후 양도 주택은 1세대1주택이 아니어도 거주기간별로 공제(소득세법 §95② 표1, 법률 제22151호) — 취학·질병·근무 등 부득이한 사유로 못 산 기간(4년까지, §95⑥)도 더해 넣음</span></div>' +
+          // [2026.12.30 소득세법 §103①단서·④ — 2027.1.1. 이후 양도] 장기거주주택 기본공제 2,500만원의 공동소유 칸(특수관계인 양도는 양도계약의 양수인 「관계」로 가름) — 1세대1주택·거주 10년 이상일 때만 보임
+          '<div class="taxcalc-field checkbox" data-show-if-ltb103="1" style="display:none;"><input type="checkbox" data-field="ltb103NonSpouseCoOwned" id="ltb103Co-' + idx + '"><label for="ltb103Co-' + idx + '">배우자 아닌 사람과 공동소유 — 장기거주주택 기본공제 2,500만원을 지분대로 나눔(소득세법 §103④, 부부 공동은 그대로 둠). 산 사람이 특수관계인이면 양도계약의 양수인 「관계」를 고를 것 — 2,500만원 안 됨(§103①단서)</label></div>' +
           // [2026.12.24 소득세법 §95⑤⑦⑧ — 법률 제22151호, 2028.1.1. 이후 양도] 주택 장기거주 소득공제에 더하는 율·한도 — 주택이고 양도일이 2028.1.1. 이후일 때만 보임
           '<div class="taxcalc-field" data-show-if-lt95="1" style="display:none;"><label>등록임대·어린이집으로 쓴 기간(년, 2028 이후 양도)</label><input type="number" data-field="lt95RentalUseYears" placeholder="년" maxlength="2"><span class="taxcalc-field-help">§95⑦ — 거주기간으로 보아 표1 거주기간별 율을 더함(합산 한도 1세대1주택 80%·그 밖 30%). 비우면 등록임대 칸의 임대기간을 씀. 대상 임대주택·어린이집은 대통령령[확인 필요: 2028 시행령]</span></div>' +
           '<div class="taxcalc-field" data-show-if-lt95="1" style="display:none;"><label>재건축·재개발·리모델링 공사로 못 산 기간(년)</label><input type="number" data-field="lt95ConstructionYears" placeholder="년" step="0.5"><span class="taxcalc-field-help">§95⑧ — 공사기간의 50%를 거주기간으로 보아 율을 더함(1~2년 미만은 1세대1주택 8%·그 밖 2%)</span></div>' +
@@ -6464,7 +6468,7 @@ function renderSellerRegistry(){
         '<div class="taxcalc-field"><label>전자신고 신고 종류</label><select data-slfield="filingKind"><option value=""' + (s.filingKind !== 'prelim' ? ' selected' : '') + '>확정신고</option><option value="prelim"' + (s.filingKind === 'prelim' ? ' selected' : '') + '>예정신고</option></select><span class="taxcalc-field-help">전자신고 파일의 신고구분(예정 03·확정 01) — 세액 계산에는 쓰지 않음</span></div>' +
         // [2026.10.20 §107②] 같은 해 2회째 예정신고 — 이미 신고한 기본세율 자산과 합산(서식 84호 ⑤·⑰)
         '<div class="taxcalc-field"><label>[2회째 예정신고] 이미 신고한 양도소득금액(원)</label><input type="number" data-slfield="priorFiledIncomeAmount" placeholder="없으면 비움" value="' + (s.priorFiledIncomeAmount != null ? s.priorFiledIncomeAmount : '') + '"><span class="taxcalc-field-help">같은 해 앞서 예정신고한 기본세율(누진) 자산의 소득금액 — 합산해 셈(소득세법 §107②, 84호 ⑤)</span></div>' +
-        '<div class="taxcalc-field"><label>[2회째] 그때 쓴 기본공제(원)</label><input type="number" data-slfield="priorFiledBasicDeduction" placeholder="비우면 250만 한도" value="' + (s.priorFiledBasicDeduction != null ? s.priorFiledBasicDeduction : '') + '"></div>' +
+        '<div class="taxcalc-field"><label>[2회째] 그때 쓴 기본공제(원)</label><input type="number" data-slfield="priorFiledBasicDeduction" placeholder="비우면 250만 한도 — 장기거주주택이면 쓴 금액 그대로" value="' + (s.priorFiledBasicDeduction != null ? s.priorFiledBasicDeduction : '') + '"></div>' +
         '<div class="taxcalc-field"><label>[2회째] 이미 신고한 예정신고 산출세액(원)</label><input type="number" data-slfield="priorFiledTaxAmount" placeholder="원" value="' + (s.priorFiledTaxAmount != null ? s.priorFiledTaxAmount : '') + '"><span class="taxcalc-field-help">합산 세액에서 뺌(§107② E, 84호 ⑰)</span></div>' +
         // [2026.10.20 §107②2호] 비사업용 토지·중과 주택 자산 2회째 예정신고 — 그 세율 호의 이미 신고한 몫(한 줄)
         '<div class="taxcalc-field"><label>[2회째] 다른 세율 호 — 세율</label><select data-slfield="priorFiled2Class">' + [['n10', '비사업용 토지(기본세율 +10%p, §104①8호)'], ['h10', '중과 주택 +10%p'], ['h20', '중과 주택 +20%p'], ['h30', '중과 주택 +30%p']].map(function (o) { return '<option value="' + o[0] + '"' + ((s.priorFiled2Class || 'n10') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select><span class="taxcalc-field-help">§107②2호 — 같은 호 자산을 2회째 신고할 때만</span></div>' +
@@ -6961,7 +6965,7 @@ function renderTransferPane(){
       if (!el) return;
       if (el.type === 'checkbox') el.checked = !!vals[key];
       else {
-        el.value = vals[key];
+        el.value = (el.type === 'number' && typeof vals[key] === 'string') ? vals[key].replace(/,/g, '') : vals[key]; // [2026.12.30] 쉼표 든 금액을 숫자 칸에 그대로 넣으면 빈칸으로 보임(값은 남아 있음)
         if (el.tagName === 'SELECT'){ if (typeof tcResizeAutoWidthSelect_ === 'function') tcResizeAutoWidthSelect_(el); }
         else if (typeof tcResizeAutoWidthInput_ === 'function') tcResizeAutoWidthInput_(el);
       }
@@ -7187,6 +7191,12 @@ function updatePropertyCardConditionalVisibility_(card, idx){
     field.style.display = (lt95On_ || byOne_) ? '' : 'none';
     if (!lt95On_ && !field.dataset.showIf) field.querySelectorAll('input[data-field]').forEach(function(el){ if (a[el.dataset.field] !== undefined && a[el.dataset.field] !== '') { a[el.dataset.field] = ''; el.value = ''; } });
   });
+  // [2026.12.30 §103①단서] 장기거주주택 기본공제 칸 — 숨으면 체크도 지움(숨은 값이 계산에 들어가지 않게)
+  const ltb103On_ = a.assetType === 'house' && !!a.isOneHouseOneFamily && String(a.transferDate || '').slice(0, 10) >= '2027-01-01' && Number(a.residenceYears) >= 10;
+  card.querySelectorAll('[data-show-if-ltb103]').forEach(function(field){
+    field.style.display = ltb103On_ ? '' : 'none';
+    if (!ltb103On_) field.querySelectorAll('input[type="checkbox"][data-field]').forEach(function(cb){ cb.checked = false; a[cb.dataset.field] = false; });
+  });
   // [2026.10.22 검토대상 변경-2] 분양권 전용 체크(옛 조정지역 50% 예외) — 분양권이 아니면 숨기고 값도 지움(숨은 값이 계산에 들어가지 않게)
   const isPresale_ = a.assetType === 'presale_right';
   card.querySelectorAll('[data-show-if-presale]').forEach(function(field){
@@ -7280,6 +7290,7 @@ function collectTransferInput(vals){
     isBelowStandardAreaHighValueHouse: !!vals.isBelowStandardAreaHighValueHouse, // [2026.10.20] 2005년 양도 기준면적 미만 고가주택
     residenceYears: numVal(vals.residenceYears) || 0,
     lt95RentalUseYears: numVal(vals.lt95RentalUseYears) || 0, lt95ConstructionYears: numVal(vals.lt95ConstructionYears) || 0, // [2026.12.24 §95⑦⑧ 2028.1.1.~]
+    ltb103RelatedBuyer: !!vals.hasRelatedBuyer, ltb103NonSpouseCoOwned: !!vals.ltb103NonSpouseCoOwned, // [2026.12.30 §103①단서·④]
     lt95HouseSharePct: (vals.lt95HouseSharePct === '' || vals.lt95HouseSharePct == null) ? '' : numVal(vals.lt95HouseSharePct), lt95UsedThisYear: numVal(vals.lt95UsedThisYear) || 0, // [2026.12.24 §95⑤]
     houseConversionDate: vals.isOneHouseOneFamily ? (vals.houseConversionDate || '') : '', // [2026.10.22 양도-4]
     isTransferorResident: vals.isTransferorResident !== false,
@@ -7514,7 +7525,7 @@ function buildTransferCalcBasisLines(r){
   const gainForRate = r.과세대상양도차익 !== undefined ? r.과세대상양도차익 : r.양도차익;
   lines.push('장기보유특별공제액 = 과세대상양도차익 × 장기보유특별공제율(' + (r.장기보유특별공제율 * 100).toFixed(1) + '%, 보유기간 ' + iv.보유기간_년 + '년' + (r.장기임대주택특례_적용여부 ? ', 등록임대주택 특례' : '') + ') = ' + won(gainForRate) + ' × ' + r.장기보유특별공제율 + ' = ' + won(r.장기보유특별공제액));
   lines.push('양도소득금액 = 과세대상양도차익 - 장기보유특별공제액 = ' + won(gainForRate) + ' - ' + won(r.장기보유특별공제액) + ' = ' + won(r.양도소득금액));
-  lines.push('기본공제 = ' + won(r.기본공제));
+  lines.push('기본공제 = ' + won(r.기본공제) + (r.기본공제_안내 ? ' — ' + r.기본공제_안내 : ''));
   lines.push('과세표준 = 양도소득금액 - 기본공제 = ' + won(r.양도소득금액) + ' - ' + won(r.기본공제) + ' = ' + won(r.과세표준));
   // [2026.10.09] 엔진의 산출세액은 감면·추징을 이미 반영한 결정세액이다 — 감면이 있으면 감면 전 금액을 먼저 보여주고 끝에 결정세액을 적는다(산출 98,210,000 다음 감면 -1억처럼 안 맞아 보이던 것).
   const trAdjust_ = (r.자경농지감면액 || 0) + (r.수용감면액 || 0) - (r.자경농지감면_추징액 || 0) - (r.채권만기특약위반_추징액 || 0) - (r.다운계약서_감면배제_추징액 || 0);
@@ -7576,6 +7587,7 @@ function renderOneTransferResultHtml_(r, label, sellerIdx){
   html += taxCalcResultRow('거래건수 / 비과세', r.거래건수 + '건 / ' + r.비과세건수 + '건');
   html += taxCalcResultRow('합산대상(장기) 소득금액', won(r.합산소득금액));
   html += taxCalcResultRow('기본공제', won(r.기본공제));
+  if (r.기본공제_안내) html += '<div class="taxcalc-result-note">' + escapeHtml(r.기본공제_안내) + '</div>'; // [2026.12.30 §103①단서]
   html += taxCalcResultRow('합산과세표준', won(r.합산과세표준));
   if (r.합산가산액) html += taxCalcResultRow('다주택중과·비사업용토지 가산', won(r.합산가산액));
   if (r.합산자경감면액) html += taxCalcResultRow('8년자경농지 감면', '-' + won(r.합산자경감면액));
