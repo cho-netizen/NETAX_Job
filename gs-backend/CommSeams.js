@@ -3,6 +3,12 @@
 // job 서버에는 올리지 않고 쓸 때 받아와 job 서버 안에서 돈다(tools/build-lazy.js · gs-backend/Lazy.js). 새 길을 만들면 여기에 한 줄 더한다.
 // ============================================================
 
+// [2026.12.31 S-0226] 바깥 서비스 /health — 배포 직후엔 새 판이 뜨느라 429(바쁨)·503이 잠깐 온다. 1.5초씩 쉬고 두 번 더 물어, 그래도 아니면 그 답을 그대로 돌려준다(진짜 끊김은 그대로 잡힘)
+function commSeamHealth_(url, opt) {
+  let r = UrlFetchApp.fetch(url, opt);
+  for (let i = 0; i < 2 && (r.getResponseCode() === 429 || r.getResponseCode() === 503); i++) { Utilities.sleep(1500); r = UrlFetchApp.fetch(url, opt); }
+  return r;
+}
 function commSeamList_() {
   var toolNames = function (arr) { return (arr || []).map(function (t) { return t && t.name; }); };
   var chatTools = function () { return toolNames(typeof DRIVE_TOOLS !== 'undefined' ? DRIVE_TOOLS : []).concat(toolNames(typeof JOB_AI_TOOLS_ !== 'undefined' ? JOB_AI_TOOLS_ : [])); };
@@ -326,7 +332,7 @@ function commSeamList_() {
     { 길: '채팅창 말씀·최근 대화 → 사건을 맡은 넥스(같은 대화창 넥스)', fn: function () { var src = String(callClaude); if (src.indexOf('nxCaseChatGuide_') === -1 && String(buildContextSystemPrompt).indexOf('nxCaseChatGuide_') === -1) return '사건이 연결된 대화에 일하는 방식이 안 붙음'; return src.indexOf('nxCaseChatTools_(') === -1 ? '사건이 연결된 대화에 사건 도구가 안 붙음' : ''; } },
     // [2026.10.23 T6 2단계] GAS → Cloud Run 읽기 전용 시험 서비스(/health) — 주소(T6_READER_URL)가 있을 때만 본다(2단계 배포 전엔 길이 없는 것이 정상)
     // [2026.10.27 T6 3단계] 화면이 직접 부르는 길 — /health는 토큰 없이 ok(깨우기용), /read는 서비스 안에서 ID 토큰 검증. 직결이 켜져 있으면(T6_READER_DIRECT) 끊김이 곧 ⚡ 지연이라 더 중요
-    { 길: '화면 → Cloud Run 시험 서비스(/health' + (/^(1|true|on|켬)$/i.test(String(PropertiesService.getScriptProperties().getProperty('T6_READER_DIRECT') || '')) ? ', 직결 켬' : ', 직결 꺼짐') + ')', fn: function () { var url = String(PropertiesService.getScriptProperties().getProperty('T6_READER_URL') || (typeof T6_READER_URL_DEFAULT_==='string' ? T6_READER_URL_DEFAULT_ : '')).trim().replace(/\/+$/, ''); if (!url) return ''; try { var r = UrlFetchApp.fetch(url + '/health', { headers: { Authorization: 'Bearer ' + ScriptApp.getIdentityToken() }, muteHttpExceptions: true }); var code = r.getResponseCode(); if (code !== 200) return '/health 응답 ' + code; var j = {}; try { j = JSON.parse(r.getContentText()); } catch (e) {} return j.ok ? '' : '/health 응답이 ok가 아님'; } catch (e) { return '시험 서비스를 못 부름: ' + String(e && e.message || e).slice(0, 100); } } },
+    { 길: '화면 → Cloud Run 시험 서비스(/health' + (/^(1|true|on|켬)$/i.test(String(PropertiesService.getScriptProperties().getProperty('T6_READER_DIRECT') || '')) ? ', 직결 켬' : ', 직결 꺼짐') + ')', fn: function () { var url = String(PropertiesService.getScriptProperties().getProperty('T6_READER_URL') || (typeof T6_READER_URL_DEFAULT_==='string' ? T6_READER_URL_DEFAULT_ : '')).trim().replace(/\/+$/, ''); if (!url) return ''; try { var r = commSeamHealth_(url + '/health', { headers: { Authorization: 'Bearer ' + ScriptApp.getIdentityToken() }, muteHttpExceptions: true }); var code = r.getResponseCode(); if (code !== 200) return '/health 응답 ' + code; var j = {}; try { j = JSON.parse(r.getContentText()); } catch (e) {} return j.ok ? '' : '/health 응답이 ok가 아님'; } catch (e) { return '시험 서비스를 못 부름: ' + String(e && e.message || e).slice(0, 100); } } },
     // [2026.10.27 T6 4단계] 사건처리 때만 폴더 공유 — 현황 파일의 폴더가 모두 "완료 안 된 사건"인지(드라이브 호출 없이 사건 목록 대조)
     { 길: '시험 서비스 폴더 공유 = 완료 안 된 사건만', fn: function () { return typeof t6ShareCheck_ === 'function' ? t6ShareCheck_() : '공유 점검 함수 없음'; } },
     // [2026.10.30] 불복 사건개요서 — 세무사님 화면(처리개요 저장)과 넥스(사건 고치기 도구 case_update의 사건개요)가 같은 서버 입구(work_updateCase)로 쓰고, 청구인 ↔ 작업관리 납세자·고객관리 연결 매핑이 서버에 있는지
@@ -558,7 +564,7 @@ function commSeamList_() {
       if (String(doPost).indexOf('nxtalk_') === -1) return 'doPost에 Cloud Run 입구(nxtalk_)가 없음';
       if (String(cpPrereadTick).indexOf('nxTalk_tick_') === -1) return '1분 틱이 넥스 대화를 깨우지 않음·쓴 몫을 받아 적지 않음';
       const cfg = nxTalk_cfg_(); if (!cfg.on) return '';
-      try { const r = UrlFetchApp.fetch(cfg.url + '/health', { method: 'get', muteHttpExceptions: true }); if (r.getResponseCode() !== 200) return '넥스 대화 서비스 HTTP ' + r.getResponseCode(); const j = JSON.parse(r.getContentText()); if (j && j.use) nxTalk_useAdd_('talk', j.use); if (!j || !j.ok) return '넥스 대화 서비스 답 이상'; } catch (e) { return '넥스 대화 서비스에 닿지 못함: ' + String(e && e.message || e).slice(0, 80); }
+      try { const r = commSeamHealth_(cfg.url + '/health', { method: 'get', muteHttpExceptions: true }); if (r.getResponseCode() !== 200) return '넥스 대화 서비스 HTTP ' + r.getResponseCode(); const j = JSON.parse(r.getContentText()); if (j && j.use) nxTalk_useAdd_('talk', j.use); if (!j || !j.ok) return '넥스 대화 서비스 답 이상'; } catch (e) { return '넥스 대화 서비스에 닿지 못함: ' + String(e && e.message || e).slice(0, 80); }
       return '';
     } },
     // [2026-12-30 다-2] 지난 상담·메모 뜻 찾기
@@ -982,7 +988,7 @@ function commSeamList_() {
       if (String(doPost).indexOf('stt_(take') === -1) return 'doPost에 받아쓰기 입구(stt_)가 없음';
       if ((consult_sttServe_({ action: 'stt_take', _idt: 'x' }) || {}).error !== '인증 실패') return '틀린 표로도 받아쓰기 입구가 열림';
       const u = consult_sttUrl_(); if (!u) return ''; // 꺼 둠
-      try { const r = UrlFetchApp.fetch(u + '/health', { muteHttpExceptions: true }); return r.getResponseCode() === 200 ? '' : '받아쓰기 시작 문 HTTP ' + r.getResponseCode(); } catch (e) { return '받아쓰기 시작 문에 닿지 못함: ' + String(e && e.message || e).slice(0, 80); }
+      try { const r = commSeamHealth_(u + '/health', { muteHttpExceptions: true }); return r.getResponseCode() === 200 ? '' : '받아쓰기 시작 문 HTTP ' + r.getResponseCode(); } catch (e) { return '받아쓰기 시작 문에 닿지 못함: ' + String(e && e.message || e).slice(0, 80); }
     } },
     // [2026.11.14 메모 한 창 ㉥] 세무사님 "권장대로 하자" — 상담 내용은 사건마다 그 사건 의뢰서 파일 하나에(화면 「메모」 사건에 넣기 · 상담 녹음 요약이 같은 모양으로 맨 앞에 쌓임) → GAS·넥스가 의뢰서를 사건파악용으로 읽음
     { 길: '상담 녹음 요약 → 그 사건 의뢰서 파일 맨 앞 상담기록(녹음 끝 · 보관함에서 옮길 때) → GAS 가설·넥스 첫 응답', fn: function () {
