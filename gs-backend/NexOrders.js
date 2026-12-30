@@ -73,6 +73,7 @@ function or_edit_(make, fn) {
 function or_find_(rows, id) { id = String(id || '').trim(); if (/^\d+$/.test(id)) id = '지시-' + ('000' + (+id)).slice(-4); return rows.filter(function (o) { return o.id === id; })[0] || null; }
 
 // ---------- 팀 — 업무분장표에서 읽는다(고치시면 따라감) ----------
+var OR_CHIEF_ = '총괄실장'; // 「팀」·「실」로 끝나지 않는 자리 가운데 이 하나만 장부로 일을 받는다
 function or_teams_() {
   var c = CacheService.getScriptCache(), hit = c.get('or_teams2');
   if (hit) return JSON.parse(hit);
@@ -81,7 +82,7 @@ function or_teams_() {
     var m = line.split('|').map(function (x) { return x.trim(); });
     if (m.length < 5 || !m[1] || !m[2]) return;
     var nm = m[1].replace(/\*\*/g, '').replace(/\s*\[.*$/, '').trim();
-    if (!/.(팀|실)$/.test(nm) || /\s/.test(nm)) return;
+    if ((nm !== OR_CHIEF_ && !/.(팀|실)$/.test(nm)) || /\s/.test(nm)) return;
     if (!list.some(function (t) { return t.name === nm; })) list.push({ name: nm, ai: ((/\[GAS\+([^\]]+)\]/.exec(m[1]) || [])[1] || '').trim(), work: m[2], out: m[3] || '' });
   });
   if (!list.length) throw new Error('업무분장표(' + OR_TABLE_ + ')에서 팀을 읽지 못했습니다' + (doc && doc.error ? ' — ' + doc.error : ''));
@@ -105,6 +106,7 @@ function or_pick_(text) {
   var named = teams.filter(function (x) { return t.replace(/\s+/g, '').indexOf(x.name) >= 0; });
   if (named.length === 1) return { team: named[0], how: '말씀에 팀 이름' };
   if (named.length > 1) return { cands: named };
+  teams = teams.filter(function (x) { return x.name !== OR_CHIEF_; }); // 총괄실장은 이름을 짚으신 때만 — 맡는 일 낱말로 다른 팀 일을 가져오지 않게
   var df = {}, tw = teams.map(function (x) { var w = or_words_(x.work + ' ' + x.out); w.forEach(function (k) { df[k] = (df[k] || 0) + 1; }); return w; });
   var flat = t.replace(/\s+/g, '');
   var sc = teams.map(function (x, i) { var s = 0; tw[i].forEach(function (k) { if (flat.indexOf(k) >= 0) s += Math.min(k.length, 5) / df[k]; }); return { t: x, s: s }; }).filter(function (x) { return x.s > 0; }).sort(function (a, b) { return b.s - a.s; });

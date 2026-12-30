@@ -216,6 +216,17 @@ t('붙여 넣기 한 바퀴', api('paste', { id: a, text: '앱에서 받은 답�
 a = give('손팀', '홍길동 깊은 조사'); t('고객 글이면 붙여 넣을 글 대신 넥스가', way(a) === 'nex' && st(a) === '하는 중', row(a)); t('넥스 일엔 답을 못 올림', !api('paste', { id: a, text: '답입니다 답' }).success); finish(a); api('drop', { id: a });
 a = give('손팀', '셋째 깊은 조사'); grid[row(a)._r - 1][2] = '말씀을 고친 조사'; tick(61); tick(); t('말씀을 고치시면 글도 새로', st(a) === '하는 중' && /말씀을 고친/.test(row(a).result), row(a));
 
+// 총괄실장 — 「팀」·「실」로 끝나지 않아도 장부로 일을 받는다(12-30)
+const same0 = JSON.stringify(ctx.or_pick_('예규와 판례 찾기'));
+TABLE = TABLE.trimEnd() + '\n| 총괄실장 [GAS+클AP] | 예규와 판례 찾기, 일 나누기 | 묶은 답 | 없음 |\n| 부총괄실장 [GAS+클AP] | 없는 자리 | 답 | 없음 |\n| 대표 | 신고 제출 | 결재 | 없음 |\n';
+manuals.push('넥스_팀매뉴얼_총괄실장.md', '넥스_팀매뉴얼_부총괄실장.md'); Object.keys(cache).forEach(k => delete cache[k]);
+t('총괄실장만 더 오름', L().teams.some(x => x.name === '총괄실장' && x.ready && x.via === 'nex') && !L().teams.some(x => /^(부총괄실장|대표)$/.test(x.name)), L().teams);
+t('낱말로는 총괄실장에 안 감', JSON.stringify(ctx.or_pick_('예규와 판례 찾기')) === same0 && ctx.or_pick_('총괄실장이 묶어서 답하라').team.name === '총괄실장');
+a = give('총괄실장', '어디까지 됐는지 묶어서 답하라'); t('총괄실장이 일을 받음', st(a) === '하는 중' && jobOf(a)._b.kind === 'order', row(a));
+t('일하는 중엔 새로 맡기지 않음(돌지 않음)', tool({ do: 'create', team: '총괄실장', text: '다시 맡김' }, od(a)).ok === false);
+t('총괄실장도 대표만 하는 일은 거절', !!ctx.or_guard_('delete_work_case', {}, { order: od(a).order || od(a) }));
+tool({ do: 'report', result: '결론은 이렇습니다' }, od(a)); t('총괄실장 한 바퀴', finish(a).status === '확인 기다림' && see(a));
+
 // 대표만 하는 일
 const G = (n, i, o) => ctx.or_guard_(n, i, { order: o }), od1 = { id: a };
 t('지시 안에서 지우기·보내기 거절', !!G('delete_work_case', {}, od1) && !!G('job_propose_action', { action: 'client_sms' }, od1));
