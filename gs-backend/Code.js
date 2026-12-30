@@ -24689,6 +24689,8 @@ function caseProcScenario_(c, body) {
   if (tax === 'transfer') {
     let st = null;
     if (given && Array.isArray(given.transferAssets)) { st = given; baseFrom = '호출자가 준 계산기 입력'; }
+    // [2026.12.31 S-0261] 낱개 칸(transferPrice·acquisitionPrice…)으로 준 양도 한 건은 calculate_transfer_tax가 받는 모양 — 갈 길을 알려 준다(사건 대화에선 결과가 같은 경우(안) 저장본으로 남음)
+    else if (given && !given.transferAssets && (given.transferPrice != null || given.acquisitionPrice != null)) return { ok: false, use: 'calculate_transfer_tax', error: '양도 한 건을 낱개 칸(transferPrice·acquisitionPrice…)으로 주었습니다 — 그 값은 calculate_transfer_tax에 그대로 넣으세요(name·why도 함께, 사건 대화에선 경우(안) 저장본으로 남음). 사건 장부 바탕이면 여기서 input 없이 changes만 주세요.' };
     else return { ok: false, error: '양도 엔진 입력(input)은 transferAssets가 든 계산기 입력이어야 합니다 — 장부 바탕으로 계산하려면 input 없이 changes만 주세요.' };
     st.transferAssets = st.transferAssets || []; st.transferContracts = st.transferContracts || []; st.transferSellers = st.transferSellers && st.transferSellers.length ? st.transferSellers : [{}];
     changes.forEach(function (ch) {
