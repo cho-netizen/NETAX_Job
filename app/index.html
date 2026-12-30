@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-30 16:50 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-30 16:52 UTC) -->
   <base target="_top">
   <!-- [2026-12-24] 공용 PC — 세무사님 「언제어디서든 항상 같은 환경」·전자책상 검토서에서 찾은 흠(남의 PC에서 넥스를 쓰고 창만 닫으면
      고객 이름·사건 내용 사본이 그 브라우저에 남음) → 「권커푸배」.
@@ -1963,7 +1963,7 @@
              오늘 → 접수 → 사건 → 고객·돈 → 자료 → 설정. 사건 화면 여덟은 "사건 작업공간" 하나의 탭으로(script.html nxCbInit_), 넥스는 오른쪽 곁 창
              (넥스 대화 메뉴 줄은 11-01 없앰 — 곁 창의 「⤢ 크게」·「⤡ 작게」로 오감), 필기메모는 오른쪽 아래 떠 있는 단추로. 옛 메뉴 이름: AI·대시보드·예약관리·작업관리·고객관리·수금관리·처리개요… -->
         <!-- [2026.11.01] 세무사님 "오늘 항목에 오늘할일이 들어있는데, 그냥 <오늘>이라고만 하자" — 묶음 이름과 줄 이름이 겹쳐 줄 하나로 -->
-        <div class="menu-item active" data-view="dashboard">📊 현황</div><!-- [2026-12-31] 화면 머리의 [오늘|주간]으로 주간(orgchart.html)도 여기서 — 세무사님 「오늘 / 주간 … 둘 중 하나를 선택할 수 있도록 하여 탭을 간소화」 -->
+        <div class="menu-item active" data-view="dashboard">📊 대시보드</div><!-- [2026-12-31] 화면 머리의 [오늘|주간]으로 주간(orgchart.html)도 여기서 — 세무사님 「오늘 / 주간 … 둘 중 하나를 선택할 수 있도록 하여 탭을 간소화」 -->
 
         <div class="menu-group-label" data-phone-more>접수</div>
         <div class="menu-item" data-view="booking" data-phone-more>📅 예약·상담</div>
@@ -1980,7 +1980,7 @@
         <div class="menu-item menu-field" data-field="sign">✍ 서명 받기</div>
         <div class="menu-item menu-field" data-field="pen">🖊 펜 표시</div>
         <div class="menu-item menu-field" data-field="talk">🗣 넥스에게 말하기</div>
-        <div class="menu-item menu-field" data-field="board">📺 세워 두는 화면</div>
+        <div class="menu-item menu-field" data-field="board">📺 현황판</div>
 
         <!-- [2026-12-08] 기장대행 — 세무사님 「4대보험을 포함한 기장대행은 완전히 별개로 구축해야 한다」 → 「권장대로 하고 커푸배하라」(계획서 세목서비스_기장대행_다시짜기_계획서_20261208). 사건 틀과 섞지 않는 따로 선 구역.
              줄 셋은 화면 하나(manage/bookkeep.html)의 탭(script.html nxBkAlias_). 옛 메뉴 줄 「기장 거래처」·「세액계산」은 걷음 — 계산기(bizcalc.html)는 사건 작업 「계산」 탭과 진행판 줄 「계산」에서 엶 -->
@@ -74684,7 +74684,7 @@ function bizAdjCalc(i) {
   <div id="stTabs" class="nx-tabbar" style="padding:0 14px;">
     <button type="button" class="nx-tab" data-sttab="base">기본</button>
     <button type="button" class="nx-tab" data-sttab="link">연결·열쇠</button>
-    <!-- [2026.12.25] 세무사님 "<넥스>라는 항목명이 이상하다" → 탭 이름 「조직·지침」. 조직도와 주간 업무보고는 [2026-12-31] 「현황」 메뉴의 「주간」(orgchart.html)으로 옮김 -->
+    <!-- [2026.12.25] 세무사님 "<넥스>라는 항목명이 이상하다" → 탭 이름 「조직·지침」. 조직도와 주간 업무보고는 [2026-12-31] 「대시보드」 메뉴의 「주간」(orgchart.html)으로 옮김 -->
     <button type="button" class="nx-tab" data-sttab="org">조직·지침</button>
     <button type="button" class="nx-tab" data-sttab="check">점검·쓰임</button>
     <button type="button" class="nx-tab" data-sttab="tool">정비도구</button>
@@ -77518,7 +77518,7 @@ function bizAdjCalc(i) {
 })();
 </script>
 
-      <!-- [2026-12-31] 주간 — 메뉴 「현황」 화면 머리의 [오늘|주간]에서 고른다(메뉴 줄은 늘리지 않음). 세무사님 "조직도 및 업무분장 및 주간업무보고 등을 설정탭에 둘 것이 아니라 대시보드 성격이므로 오늘 다음에 배치해야" → 설정 › 조직·지침 탭의 카드를 이 화면으로 옮김.
+      <!-- [2026-12-31] 주간 — 메뉴 「대시보드」 화면 머리의 [오늘|주간]에서 고른다(메뉴 줄은 늘리지 않음). 세무사님 "조직도 및 업무분장 및 주간업무보고 등을 설정탭에 둘 것이 아니라 대시보드 성격이므로 오늘 다음에 배치해야" → 설정 › 조직·지침 탭의 카드를 이 화면으로 옮김.
      조직도(12-25)는 업무관리자 폴더의 「넥스_업무분장표.md」를 읽어 그대로 그린다(여기에 팀 이름·업무를 적어 두지 않는다). 표를 고치면 조직도도 따라 바뀐다.
      주간 업무보고는 서버 NexOrders.js or_week_(0원) — 세무사님 「모든 팀장 및 부장이 주간 업무보고를 해야한다」 -->
 <div class="view" id="view-week">
@@ -78136,8 +78136,8 @@ function bizAdjCalc(i) {
       <h3>목차</h3>
       <p style="color:var(--sub); font-size:12.5px; margin-top:-4px;">각 화면에서 오른쪽 아래 <b>❓ 버튼</b>을 누르면 지금 보고 있던 화면의 설명으로 바로 이동합니다. 아래 목차를 눌러 원하는 항목으로 바로 갈 수도 있습니다. 각 항목은 "무엇을 하려면 어떤 순서로 누르면 되는지"를 적어둔 실무 매뉴얼입니다.</p>
       <ul style="columns:2; column-gap:24px; line-height:2;">
-        <li><a href="#help-dashboard">현황 — 오늘</a></li>
-        <li><a href="#help-week">현황 — 주간(업무보고·조직도)</a></li>
+        <li><a href="#help-dashboard">대시보드 — 오늘</a></li>
+        <li><a href="#help-week">대시보드 — 주간(업무보고·조직도)</a></li>
         <li><a href="#help-booking">예약·상담</a></li>
         <li><a href="#help-workmanage">사건 목록</a></li>
         <li><a href="#help-clientmanage">고객</a></li>
@@ -78175,7 +78175,7 @@ function bizAdjCalc(i) {
     </div>
 
     <section class="card" id="help-dashboard">
-      <h3>현황 — 오늘</h3>
+      <h3>대시보드 — 오늘</h3>
       <p>로그인하면 가장 먼저 보이는 화면입니다. 오늘 챙겨야 할 것들을 한 화면에 모아 보여줍니다. 맨 위 [오늘 | 주간]에서 「주간」을 누르면 주간 업무보고와 조직도가 나옵니다.</p>
       <ul>
         <li><b>할일을 추가하려면</b>: ① 「할일」 제목 옆 「＋ 추가」를 누릅니다 → ② 나온 칸에 내용을 적고, 마감일이 있으면 「일정」을 눌러 날짜를 고릅니다 → ③ 「저장」을 누릅니다(Enter도 됩니다). 「＋ 추가」를 다시 누르면 칸이 닫힙니다.</li>
@@ -78189,8 +78189,8 @@ function bizAdjCalc(i) {
     </section>
 
     <section class="card" id="help-week">
-      <h3>현황 — 주간</h3>
-      <p>「현황」 화면 맨 위에서 [오늘 | 주간] 중 「주간」을 누르면 나옵니다. 주간 업무보고와 조직도·업무분장을 한 화면에서 봅니다.</p>
+      <h3>대시보드 — 주간</h3>
+      <p>「대시보드」 화면 맨 위에서 [오늘 | 주간] 중 「주간」을 누르면 나옵니다. 주간 업무보고와 조직도·업무분장을 한 화면에서 봅니다.</p>
       <ul>
         <li><b>조직도</b>: 대표, 직속실, 총괄실장, 부서와 팀을 한눈에 봅니다. 자리에 마우스를 올리거나 누르면 맡는 일, 내놓는 것, 맡지 않는 일과 넘길 곳이 펼쳐집니다. 누르면 펼친 채로 있고, 다시 누르거나 Esc를 누르면 접힙니다. 「업무분장표 고치기」로 표를 고치면 조직도도 따라 바뀝니다.</li>
         <li><b>주간 업무보고</b>: 화면을 열면 지난주 것이 나옵니다. 위는 비서실장 요약, 아래는 팀장·부장 원본 보고이고 부서와 팀을 눌러 펼칩니다. 「앞 주」, 「다음 주」로 지난 보고를 봅니다. 요약은 월요일 아침 6시에 텔레그램으로도 가고, 그 글의 「원본 보고 보기」를 누르면 이 자리가 열립니다.</li>
@@ -78628,7 +78628,7 @@ function bizAdjCalc(i) {
     <!-- [2026-12-25 업무지시] -->
     <section class="card" id="help-orders">
       <h3>업무지시</h3>
-      <p>바로 끝나지 않는 일을 팀에 맡기고, 끝까지 됐는지 한곳에서 보는 자리입니다. 「현황」 화면 「오늘」의 「업무지시」 카드에 있습니다.</p>
+      <p>바로 끝나지 않는 일을 팀에 맡기고, 끝까지 됐는지 한곳에서 보는 자리입니다. 「대시보드」 화면 「오늘」의 「업무지시」 카드에 있습니다.</p>
       <ul>
         <li><b>맡기려면</b>: 칸에 한 줄로 적고 <b>Enter</b>. 맡을 팀은 저절로 정해집니다. 넥스 대화창에 말씀하셔도 됩니다.</li>
         <li><b>끝나면</b>: 줄이 「확인 기다림」으로 바뀝니다. 줄을 누르면 결과와 파일이 보이고, <b>「봤음」</b>을 누르시면 닫힙니다.</li>
@@ -78677,7 +78677,7 @@ function bizAdjCalc(i) {
         <li><b>대화 켜 두기</b>(말하기 화면 아래 단추, 이어폰을 끼고 쓰세요): 한 번 누르면 끝낼 때까지 누르지 않고 말합니다. 넥스가 읽는 중에 말하면 읽기를 멈추고 듣고, 일하는 중에 말하면 줄에 세웠다가 이어서 합니다(「그만」·「취소」·「아니 그게 아니고 …」는 하던 일을 멈춤). 「잠깐」 = 듣기 쉬기, 「넥스야」 = 다시 듣기, 「대화 끝」 = 끄기. 5분 동안 말이 없으면 스스로 끕니다. 켜 둔 동안 화면은 꺼지지 않고 어두운 잠금 화면이 됩니다 — 길게 눌러 풀기.</li>
         <li><b>고객에게 보여주기</b>(🖥): 메뉴·넥스 칸을 숨기고 지금 화면만 크게 보여 줍니다. 「보여주기 끝내기」를 누르면 돌아옵니다.</li>
         <li><b>메뉴·단추 고르기</b>(🧩, 메뉴 맨 아래): 메뉴 한 줄마다 「메뉴판」에 둘지 「단추」로 뺄지 고릅니다. 단추로 빼면 PC·태블릿은 화면 오른쪽 띠에, 휴대폰은 오른쪽 가장자리에 늘 같은 자리에 있고 메뉴판에서는 빠집니다. 고른 것은 PC·태블릿·휴대폰마다 따로 기억합니다.</li>
-        <li><b>세워 두는 화면</b>(예전 이름 「현황판」): 태블릿을 사무실에 세워 두고 오늘 할 일을 보는 화면입니다(3분마다 새로 받음).</li>
+        <li><b>현황판</b>: 태블릿을 세워 두고 보는 사무실 현황판입니다(3분마다 새로 받음).</li>
       </ul>
     </section>
 
@@ -78693,7 +78693,7 @@ function bizAdjCalc(i) {
 
     <section class="card" id="help-aisidebar">
       <h3>넥스 (오른쪽 옆 창 · 크게)</h3>
-      <p>「현황」(오늘·주간)에서는 넥스 창이 저절로 열리지 않습니다. 고정해 두셨어도 접혀 있다가 다른 화면으로 가면 다시 펼쳐지고, 현황에서 쓰시려면 띠를 눌러 꺼냅니다. 화면 오른쪽 끝의 남색 띠를 누르면 넥스 창이 펼쳐집니다(태블릿은 오른쪽 끝을 안쪽으로 밉니다, 휴대폰은 아래 탭 줄 「넥스」). 창 머리 <b>⤢ 크게</b>를 누르면 가운데에 크게 열려 대화 목록·미리보기까지 보입니다. 와이드 모니터처럼 넓은 화면(가로로 쓰면 옆으로, 세로로 세우면 위아래로)에서는 보던 화면(이음챗 등)을 그대로 두고 넥스 창만 넓혀 대화 목록·미리보기를 보여 줍니다 — <b>⤡ 작게</b>로 좁은 옆 창으로 돌아갑니다. 넓은 창의 경계·미리보기 칸 경계는 끌어서 크기를 바꾸면 이 기기에 기억되고, 경계를 두 번 누르면 기본 크기로 돌아갑니다. 넥스는 사건 목록·고객·계산·사건 폴더 같은 job 기능(GAS 도구)을 세무사님 대신 씁니다.</p>
+      <p>「대시보드」(오늘·주간)에서는 넥스 창이 저절로 열리지 않습니다. 고정해 두셨어도 접혀 있다가 다른 화면으로 가면 다시 펼쳐지고, 대시보드에서 쓰시려면 띠를 눌러 꺼냅니다. 화면 오른쪽 끝의 남색 띠를 누르면 넥스 창이 펼쳐집니다(태블릿은 오른쪽 끝을 안쪽으로 밉니다, 휴대폰은 아래 탭 줄 「넥스」). 창 머리 <b>⤢ 크게</b>를 누르면 가운데에 크게 열려 대화 목록·미리보기까지 보입니다. 와이드 모니터처럼 넓은 화면(가로로 쓰면 옆으로, 세로로 세우면 위아래로)에서는 보던 화면(이음챗 등)을 그대로 두고 넥스 창만 넓혀 대화 목록·미리보기를 보여 줍니다 — <b>⤡ 작게</b>로 좁은 옆 창으로 돌아갑니다. 넓은 창의 경계·미리보기 칸 경계는 끌어서 크기를 바꾸면 이 기기에 기억되고, 경계를 두 번 누르면 기본 크기로 돌아갑니다. 넥스는 사건 목록·고객·계산·사건 폴더 같은 job 기능(GAS 도구)을 세무사님 대신 씁니다.</p>
       <ul>
         <li><b>질문하려면</b>: 입력창에 적고 Enter(또는 ➤)를 누릅니다. 줄바꿈은 Shift+Enter입니다.</li>
         <li><b>답이 흘러나옵니다</b>: 넥스 창 대화는 넥스 답 글자가 쓰이는 대로 바로 보입니다. 도구를 쓰는 동안은 글 아래에 「지금 하는 일」 한 줄이 보입니다. 이번 달 Cloud Run 무료 몫이 90%에 닿거나 연결이 끊기면 예전처럼 다 만든 뒤 한꺼번에 보입니다(넥스는 그대로 일하고 돈은 더 나가지 않습니다 — 설정 › 점검·쓰임 탭 「무료 몫」 카드 「Cloud Run 무료 몫」 줄).</li>
@@ -79170,7 +79170,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
         onclick="document.body.classList.toggle('nx-present')">🖥</button>
       <!-- [2026.11.11] 폰 아래 탭 줄(폰 배치에서만) — 오늘·사건·넥스·도구·메뉴. script.html nxPhoneBarInit_ -->
       <nav id="nxPhoneBar" aria-label="폰 아래 줄">
-        <button type="button" data-pb="dashboard"><span class="ic">📊</span>현황</button>
+        <button type="button" data-pb="dashboard"><span class="ic">📊</span>대시보드</button>
         <button type="button" data-pb="casehandling"><span class="ic">🧭</span>사건</button>
         <button type="button" data-pb="ai"><span class="ic">🤖</span>넥스</button>
         <button type="button" data-pb="tools"><span class="ic">🧰</span>도구</button>
@@ -80068,14 +80068,14 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
 
   // script.html의 showView가 화면을 바꿀 때마다 부른다.
   var nxAiBackView_ = 'dashboard'; // 「작게」로 돌아갈 화면 = 크게 열기 직전에 보던 화면
-  var nxAiPinWait_ = false; // 고정·크게를 기억하고 있지만 현황(오늘·주간)이라 접어 둔 상태
+  var nxAiPinWait_ = false; // 고정·크게를 기억하고 있지만 대시보드(오늘·주간)라 접어 둔 상태
   window.nxAiOnBoard_ = false;
   window.nxAiHeld_ = function(){ return nxAiPinWait_; };
   function nxAiIsBoard_(name){ return name === 'dashboard' || name === 'week'; }
   function nxAiOnViewChange_(name){
     var sp = nxAiEl_('sideAI'), board = nxAiIsBoard_(name);
     // [2026-12-31] 세무사님 「현황탭(오늘/주간)이 열렸을때는 넥스창이 열리지 않도록 … 굳이 사용자가 꺼내면 몰라도 현황판을 넥스창이 가릴 필요는 없다」
-    //  — 다른 화면에서 현황으로 오면 접고, 고정·크게는 기억했다가 현황을 떠날 때 되살린다. 오늘↔주간을 오갈 때는 꺼내 두신 그대로.
+    //  — 다른 화면에서 대시보드로 오면 접고, 고정·크게는 기억했다가 대시보드를 떠날 때 되살린다. 오늘↔주간을 오갈 때는 꺼내 두신 그대로.
     if (board && !window.nxAiOnBoard_){
       var pinOn = false; try { pinOn = localStorage.getItem('nx_side_pin') === '1'; } catch (e) {}
       nxAiPinWait_ = nxAiPinWait_ || pinOn || (nxAiBigOn_ && !!sp && sp.classList.contains('expanded'));
@@ -81858,7 +81858,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   // ============================================================
   // [2026.10.08] job 기능 연결 — 화면 열기 / 실행 제안 카드
   // ============================================================
-  var NXAI_VIEW_LABELS_ = { dashboard: '현황(오늘)', week: '현황(주간)', booking: '예약·상담', workmanage: '사건 목록', clientmanage: '고객', collections: '수금',
+  var NXAI_VIEW_LABELS_ = { dashboard: '대시보드(오늘)', week: '대시보드(주간)', booking: '예약·상담', workmanage: '사건 목록', clientmanage: '고객', collections: '수금',
     casehandling: '개요', ledger: '사실(장부)', lawsearch: '법령·서식', docs: '서류', taxcalc: '계산', print: '세액인쇄', taxplan: '절세', reportwriter: '보고서',
     'memo-text': '메모', 'memo-hand': '메모(손글씨)', reporthub: '보고서들', settings: '설정', manual: '매뉴얼', homepost: '홈페이지 글', shortcuts: '바로가기', taxgap: '건전세정', eumchat: '이음챗' };
   // 각 화면의 "그 사건으로 열기" 함수(goTo*_)를 그대로 쓴다 — 화면 버튼이 하는 것과 같은 동작.
@@ -89126,7 +89126,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       a.addEventListener('mouseenter', function(){
         clearTimeout(window.nxSideAIPeekT_);
         if (a.classList.contains('expanded') || a.classList.contains('nxai-away')) return;
-        if (window.nxAiOnBoard_) return; // [2026-12-31] 현황(오늘·주간)에서는 스쳐도 안 열림 — 띠를 누르거나 밀어 꺼내실 때만
+        if (window.nxAiOnBoard_) return; // [2026-12-31] 대시보드(오늘·주간)에서는 스쳐도 안 열림 — 띠를 누르거나 밀어 꺼내실 때만
         window.nxSideAIPeekT_ = setTimeout(function(){ a.classList.add('expanded'); }, 300);
       });
       a.addEventListener('mouseleave', function(){
@@ -89202,7 +89202,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     window.addEventListener('resize', nxSideMenuScrollBtns_);
     function nxSidePinned_(){
       var a = document.getElementById('sideAI'); if (a && a.classList.contains('nx-big')) return true; // [2026.12.03] 넓은 화면 「크게」로 자리를 차지한 넥스 창은 바깥을 눌러도 접지 않는다
-      if (window.nxAiHeld_ && window.nxAiHeld_()) return false; // [2026-12-31] 현황에서는 고정해 두셨어도 꺼낸 창이 바깥을 누르면 접힌다
+      if (window.nxAiHeld_ && window.nxAiHeld_()) return false; // [2026-12-31] 대시보드에서는 고정해 두셨어도 꺼낸 창이 바깥을 누르면 접힌다
       try { return localStorage.getItem('nx_side_pin') === '1'; } catch (e) { return false; }
     }
     document.addEventListener('click', function(e){
@@ -91164,11 +91164,11 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     .observe(document.documentElement, { childList: true, subtree: true });
   nxMarkPlaceholders_();
   var VIEW_LABELS_ = {
-    ai: 'AI', dashboard: '현황(오늘)', coverqr: 'QR', consult: '상담 녹음', clientcard: '고객 카드', booking: '예약·상담', workmanage: '사건 목록', casehandling: '개요', ledger: '사실(장부)', lawsearch: '법령·서식', clientmanage: '고객',
+    ai: 'AI', dashboard: '대시보드(오늘)', coverqr: 'QR', consult: '상담 녹음', clientcard: '고객 카드', booking: '예약·상담', workmanage: '사건 목록', casehandling: '개요', ledger: '사실(장부)', lawsearch: '법령·서식', clientmanage: '고객',
     collections: '수금',
     docs: '서류', taxcalc: '계산', print: '세액인쇄', taxplan: '절세', reportwriter: '보고서',
     'memo-text': '메모', 'memo-hand': '메모(손글씨)', reporthub: '보고서들', settings: '설정', manual: '매뉴얼',
-    week: '현황(주간)', // [2026-12-31]
+    week: '대시보드(주간)', // [2026-12-31]
     homepost: '홈페이지 글', // [2026-12-23]
     shortcuts: '바로가기',
     taxgap: '건전세정', // [2026.11.12] 요청 R2611040743
@@ -91937,7 +91937,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     showView(name);
     if (name === 'eumchat' && NX_SPLIT_ && NX_SPLIT_.on) return; // [2026-12-22] 나눈 화면 — 메뉴 불은 위 칸 화면 그대로
     name = nxBkAlias_(name); window.nxBkWantTab_ = '';
-    if (name === 'week') name = 'dashboard'; // [2026-12-31] 주간은 「현황」 메뉴 안의 화면 — 메뉴 불은 현황에
+    if (name === 'week') name = 'dashboard'; // [2026-12-31] 주간은 「대시보드」 메뉴 안의 화면 — 메뉴 불은 대시보드에
     var bkMenu = name === 'bookkeep' ? ({ board: 'bookkeep-board', pay: 'bookkeep-pay' }[(typeof BKB_ !== 'undefined' && BKB_.tab) || ''] || 'bookkeep') : (name === 'bizcalc' && !nxBzCaseId_() ? (window.nxBzFromTab_ === 'pay' ? 'bookkeep-pay' : 'bookkeep-board') : ''); // [2026-12-08] 기장대행 묶음의 메뉴 불
     if (typeof nxPhoneBarSync_ === 'function') nxPhoneBarSync_(name); // [2026.11.11] 폰 아래 탭 줄
     document.querySelectorAll('.menu-item[data-view]').forEach(function(i){

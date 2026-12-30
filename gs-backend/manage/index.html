@@ -114,7 +114,7 @@
              오늘 → 접수 → 사건 → 고객·돈 → 자료 → 설정. 사건 화면 여덟은 "사건 작업공간" 하나의 탭으로(script.html nxCbInit_), 넥스는 오른쪽 곁 창
              (넥스 대화 메뉴 줄은 11-01 없앰 — 곁 창의 「⤢ 크게」·「⤡ 작게」로 오감), 필기메모는 오른쪽 아래 떠 있는 단추로. 옛 메뉴 이름: AI·대시보드·예약관리·작업관리·고객관리·수금관리·처리개요… -->
         <!-- [2026.11.01] 세무사님 "오늘 항목에 오늘할일이 들어있는데, 그냥 <오늘>이라고만 하자" — 묶음 이름과 줄 이름이 겹쳐 줄 하나로 -->
-        <div class="menu-item active" data-view="dashboard">📊 현황</div><!-- [2026-12-31] 화면 머리의 [오늘|주간]으로 주간(orgchart.html)도 여기서 — 세무사님 「오늘 / 주간 … 둘 중 하나를 선택할 수 있도록 하여 탭을 간소화」 -->
+        <div class="menu-item active" data-view="dashboard">📊 대시보드</div><!-- [2026-12-31] 화면 머리의 [오늘|주간]으로 주간(orgchart.html)도 여기서 — 세무사님 「오늘 / 주간 … 둘 중 하나를 선택할 수 있도록 하여 탭을 간소화」 -->
 
         <div class="menu-group-label" data-phone-more>접수</div>
         <div class="menu-item" data-view="booking" data-phone-more>📅 예약·상담</div>
@@ -131,7 +131,7 @@
         <div class="menu-item menu-field" data-field="sign">✍ 서명 받기</div>
         <div class="menu-item menu-field" data-field="pen">🖊 펜 표시</div>
         <div class="menu-item menu-field" data-field="talk">🗣 넥스에게 말하기</div>
-        <div class="menu-item menu-field" data-field="board">📺 세워 두는 화면</div>
+        <div class="menu-item menu-field" data-field="board">📺 현황판</div>
 
         <!-- [2026-12-08] 기장대행 — 세무사님 「4대보험을 포함한 기장대행은 완전히 별개로 구축해야 한다」 → 「권장대로 하고 커푸배하라」(계획서 세목서비스_기장대행_다시짜기_계획서_20261208). 사건 틀과 섞지 않는 따로 선 구역.
              줄 셋은 화면 하나(manage/bookkeep.html)의 탭(script.html nxBkAlias_). 옛 메뉴 줄 「기장 거래처」·「세액계산」은 걷음 — 계산기(bizcalc.html)는 사건 작업 「계산」 탭과 진행판 줄 「계산」에서 엶 -->
@@ -319,7 +319,7 @@
         onclick="document.body.classList.toggle('nx-present')">🖥</button>
       <!-- [2026.11.11] 폰 아래 탭 줄(폰 배치에서만) — 오늘·사건·넥스·도구·메뉴. script.html nxPhoneBarInit_ -->
       <nav id="nxPhoneBar" aria-label="폰 아래 줄">
-        <button type="button" data-pb="dashboard"><span class="ic">📊</span>현황</button>
+        <button type="button" data-pb="dashboard"><span class="ic">📊</span>대시보드</button>
         <button type="button" data-pb="casehandling"><span class="ic">🧭</span>사건</button>
         <button type="button" data-pb="ai"><span class="ic">🤖</span>넥스</button>
         <button type="button" data-pb="tools"><span class="ic">🧰</span>도구</button>
@@ -450,7 +450,7 @@
       a.addEventListener('mouseenter', function(){
         clearTimeout(window.nxSideAIPeekT_);
         if (a.classList.contains('expanded') || a.classList.contains('nxai-away')) return;
-        if (window.nxAiOnBoard_) return; // [2026-12-31] 현황(오늘·주간)에서는 스쳐도 안 열림 — 띠를 누르거나 밀어 꺼내실 때만
+        if (window.nxAiOnBoard_) return; // [2026-12-31] 대시보드(오늘·주간)에서는 스쳐도 안 열림 — 띠를 누르거나 밀어 꺼내실 때만
         window.nxSideAIPeekT_ = setTimeout(function(){ a.classList.add('expanded'); }, 300);
       });
       a.addEventListener('mouseleave', function(){
@@ -526,7 +526,7 @@
     window.addEventListener('resize', nxSideMenuScrollBtns_);
     function nxSidePinned_(){
       var a = document.getElementById('sideAI'); if (a && a.classList.contains('nx-big')) return true; // [2026.12.03] 넓은 화면 「크게」로 자리를 차지한 넥스 창은 바깥을 눌러도 접지 않는다
-      if (window.nxAiHeld_ && window.nxAiHeld_()) return false; // [2026-12-31] 현황에서는 고정해 두셨어도 꺼낸 창이 바깥을 누르면 접힌다
+      if (window.nxAiHeld_ && window.nxAiHeld_()) return false; // [2026-12-31] 대시보드에서는 고정해 두셨어도 꺼낸 창이 바깥을 누르면 접힌다
       try { return localStorage.getItem('nx_side_pin') === '1'; } catch (e) { return false; }
     }
     document.addEventListener('click', function(e){

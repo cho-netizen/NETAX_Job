@@ -872,14 +872,14 @@
 
   // script.html의 showView가 화면을 바꿀 때마다 부른다.
   var nxAiBackView_ = 'dashboard'; // 「작게」로 돌아갈 화면 = 크게 열기 직전에 보던 화면
-  var nxAiPinWait_ = false; // 고정·크게를 기억하고 있지만 현황(오늘·주간)이라 접어 둔 상태
+  var nxAiPinWait_ = false; // 고정·크게를 기억하고 있지만 대시보드(오늘·주간)라 접어 둔 상태
   window.nxAiOnBoard_ = false;
   window.nxAiHeld_ = function(){ return nxAiPinWait_; };
   function nxAiIsBoard_(name){ return name === 'dashboard' || name === 'week'; }
   function nxAiOnViewChange_(name){
     var sp = nxAiEl_('sideAI'), board = nxAiIsBoard_(name);
     // [2026-12-31] 세무사님 「현황탭(오늘/주간)이 열렸을때는 넥스창이 열리지 않도록 … 굳이 사용자가 꺼내면 몰라도 현황판을 넥스창이 가릴 필요는 없다」
-    //  — 다른 화면에서 현황으로 오면 접고, 고정·크게는 기억했다가 현황을 떠날 때 되살린다. 오늘↔주간을 오갈 때는 꺼내 두신 그대로.
+    //  — 다른 화면에서 대시보드로 오면 접고, 고정·크게는 기억했다가 대시보드를 떠날 때 되살린다. 오늘↔주간을 오갈 때는 꺼내 두신 그대로.
     if (board && !window.nxAiOnBoard_){
       var pinOn = false; try { pinOn = localStorage.getItem('nx_side_pin') === '1'; } catch (e) {}
       nxAiPinWait_ = nxAiPinWait_ || pinOn || (nxAiBigOn_ && !!sp && sp.classList.contains('expanded'));
@@ -2662,7 +2662,7 @@
   // ============================================================
   // [2026.10.08] job 기능 연결 — 화면 열기 / 실행 제안 카드
   // ============================================================
-  var NXAI_VIEW_LABELS_ = { dashboard: '현황(오늘)', week: '현황(주간)', booking: '예약·상담', workmanage: '사건 목록', clientmanage: '고객', collections: '수금',
+  var NXAI_VIEW_LABELS_ = { dashboard: '대시보드(오늘)', week: '대시보드(주간)', booking: '예약·상담', workmanage: '사건 목록', clientmanage: '고객', collections: '수금',
     casehandling: '개요', ledger: '사실(장부)', lawsearch: '법령·서식', docs: '서류', taxcalc: '계산', print: '세액인쇄', taxplan: '절세', reportwriter: '보고서',
     'memo-text': '메모', 'memo-hand': '메모(손글씨)', reporthub: '보고서들', settings: '설정', manual: '매뉴얼', homepost: '홈페이지 글', shortcuts: '바로가기', taxgap: '건전세정', eumchat: '이음챗' };
   // 각 화면의 "그 사건으로 열기" 함수(goTo*_)를 그대로 쓴다 — 화면 버튼이 하는 것과 같은 동작.

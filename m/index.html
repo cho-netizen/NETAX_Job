@@ -653,13 +653,13 @@
   // ---------- 메뉴(휴대폰 창구 기능 모음) ----------
   function showMenu() {
     var items = [['📋', '오늘 할 일', '/m/?todo=1'], ['📷', '현장 서류 찍기', '/m/?scan=1'], ['📞', '통화 메모', '/m/?memo=1'], ['🚶', '방문 시작·끝', '/m/?visit=1'],
-      ['🎙', '넥스에게 말하기', '/m/?talk=1'], ['✍', '서명 받기', '/m/?sign=1'], ['🖊', '펜으로 표시해 넥스에게', '/m/?pen=1'], ['🖥', '세워 두는 화면', '/m/?board=1'],
+      ['🎙', '넥스에게 말하기', '/m/?talk=1'], ['✍', '서명 받기', '/m/?sign=1'], ['🖊', '펜으로 표시해 넥스에게', '/m/?pen=1'], ['🖥', '사무실 현황판', '/m/?board=1'],
       ['📥', '보관함 파일 사건에 넣기', '/m/?inbox=1'], ['🗂', 'job 열기', APP_URL]];
     root.innerHTML = '<div class="card"><b>NETAX job — 휴대폰 창구</b><div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px;">' +
       items.map(function (it) { return '<a class="btn sub" style="margin:0; text-align:center;" href="' + it[2] + '">' + it[0] + ' ' + it[1] + '</a>'; }).join('') + '</div></div>';
   }
 
-  // ---------- 오늘 할 일 / 세워 두는 화면 ----------
+  // ---------- 오늘 할 일 / 사무실 현황판 ----------
   function renderTodo(t, big) {
     var sec = function (title, rows) { return rows.length ? '<div style="margin-top:10px"><b>' + title + '</b>' + rows.join('') + '</div>' : ''; };
     var row = function (s) { return '<div class="item" style="display:block; padding:6px 0;' + (big ? 'font-size:18px;' : '') + '">' + s + '</div>'; };
@@ -676,10 +676,10 @@
     withLogin(function () { return call('todo_list', {}, 60000); }).then(function (t) { document.getElementById('td').innerHTML = '<div class="muted">' + esc(t.at || '') + ' 기준</div>' + renderTodo(t, false); })
       .catch(function (err) { document.getElementById('td').innerHTML = msg('err', esc(err.message)); });
   }
-  // 세워 두는 화면(예전 이름 사무실 현황판 — 태블릿 세워 두기) — 3분마다 새로(로그인 표가 있을 때만 — 로그인 전 서버 호출 금지). 폰으로 찍어 올린 서류도 "고객이 보낸 서류"·보관함에 뜸.
+  // 사무실 현황판(태블릿 세워 두기) — 3분마다 새로(로그인 표가 있을 때만 — 로그인 전 서버 호출 금지). 폰으로 찍어 올린 서류도 "고객이 보낸 서류"·보관함에 뜸.
   function showBoard() {
     document.body.style.maxWidth = 'none';
-    root.innerHTML = '<div class="card" style="max-width:none"><div style="display:flex; justify-content:space-between; align-items:center"><b style="font-size:22px">🖥 세워 두는 화면</b><span id="bdAt" class="muted"></span></div><div id="bd">' + msg('info', '불러오는 중…') + '</div></div>';
+    root.innerHTML = '<div class="card" style="max-width:none"><div style="display:flex; justify-content:space-between; align-items:center"><b style="font-size:22px">🖥 사무실 현황판</b><span id="bdAt" class="muted"></span></div><div id="bd">' + msg('info', '불러오는 중…') + '</div></div>';
     function tick() {
       if (!tokenValid(lsGet(TOKEN_KEY))) { document.getElementById('bd').innerHTML = msg('info', '로그인이 끝났습니다 — 다시 로그인하면 이어서 보입니다.'); ensureLogin().then(tick); return; }
       call('todo_list', {}, 60000).then(function (t) { document.getElementById('bd').innerHTML = renderTodo(t, true); document.getElementById('bdAt').textContent = (t.at || '') + ' (3분마다 새로)'; }, function (err) { document.getElementById('bdAt').textContent = '못 불러옴: ' + err.message; });

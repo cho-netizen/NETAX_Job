@@ -486,7 +486,7 @@ function uwWeeklyTick_() {
     if (r && r.ok) st.ok = 1; else st.err = String(r && r.error || '보내지 못함').slice(0, 160);
   } catch (e) { st.err = String(e && e.message || e).slice(0, 160); }
   P.setProperty(UW_WEEK_PROP_, JSON.stringify(st));
-  if (!st.ok && st.n >= 3) awNoticeAdd_('주간보고', '주간보고를 보내지 못함: ' + st.err + ' — 「현황」 메뉴의 「주간」에서 보실 수 있음', '', 'uwweek:' + today, false);
+  if (!st.ok && st.n >= 3) awNoticeAdd_('주간보고', '주간보고를 보내지 못함: ' + st.err + ' — 「대시보드」 메뉴의 「주간」에서 보실 수 있음', '', 'uwweek:' + today, false);
   return !!st.ok;
 }
 function uwBudgetSet_(body) {

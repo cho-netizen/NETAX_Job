@@ -1883,11 +1883,11 @@
     .observe(document.documentElement, { childList: true, subtree: true });
   nxMarkPlaceholders_();
   var VIEW_LABELS_ = {
-    ai: 'AI', dashboard: '현황(오늘)', coverqr: 'QR', consult: '상담 녹음', clientcard: '고객 카드', booking: '예약·상담', workmanage: '사건 목록', casehandling: '개요', ledger: '사실(장부)', lawsearch: '법령·서식', clientmanage: '고객',
+    ai: 'AI', dashboard: '대시보드(오늘)', coverqr: 'QR', consult: '상담 녹음', clientcard: '고객 카드', booking: '예약·상담', workmanage: '사건 목록', casehandling: '개요', ledger: '사실(장부)', lawsearch: '법령·서식', clientmanage: '고객',
     collections: '수금',
     docs: '서류', taxcalc: '계산', print: '세액인쇄', taxplan: '절세', reportwriter: '보고서',
     'memo-text': '메모', 'memo-hand': '메모(손글씨)', reporthub: '보고서들', settings: '설정', manual: '매뉴얼',
-    week: '현황(주간)', // [2026-12-31]
+    week: '대시보드(주간)', // [2026-12-31]
     homepost: '홈페이지 글', // [2026-12-23]
     shortcuts: '바로가기',
     taxgap: '건전세정', // [2026.11.12] 요청 R2611040743
@@ -2656,7 +2656,7 @@
     showView(name);
     if (name === 'eumchat' && NX_SPLIT_ && NX_SPLIT_.on) return; // [2026-12-22] 나눈 화면 — 메뉴 불은 위 칸 화면 그대로
     name = nxBkAlias_(name); window.nxBkWantTab_ = '';
-    if (name === 'week') name = 'dashboard'; // [2026-12-31] 주간은 「현황」 메뉴 안의 화면 — 메뉴 불은 현황에
+    if (name === 'week') name = 'dashboard'; // [2026-12-31] 주간은 「대시보드」 메뉴 안의 화면 — 메뉴 불은 대시보드에
     var bkMenu = name === 'bookkeep' ? ({ board: 'bookkeep-board', pay: 'bookkeep-pay' }[(typeof BKB_ !== 'undefined' && BKB_.tab) || ''] || 'bookkeep') : (name === 'bizcalc' && !nxBzCaseId_() ? (window.nxBzFromTab_ === 'pay' ? 'bookkeep-pay' : 'bookkeep-board') : ''); // [2026-12-08] 기장대행 묶음의 메뉴 불
     if (typeof nxPhoneBarSync_ === 'function') nxPhoneBarSync_(name); // [2026.11.11] 폰 아래 탭 줄
     document.querySelectorAll('.menu-item[data-view]').forEach(function(i){
