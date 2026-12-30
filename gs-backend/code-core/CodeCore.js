@@ -71,12 +71,17 @@ const MODEL_CONFIG = {
   //  Opus 5.5·Fable 5.1·Haiku 5.5는 생각을 끌 수 없고, Haiku 5.5는 temperature 같은 기본 아닌 샘플링 값도 400이라 temp: false.
   //  도구 강제 지정(tool_choice any/tool)은 Fable 5.1·Opus 5.5·Sonnet 5.5에서 400 — 이 코드는 강제 지정을 쓰지 않는다.
   //  cacheRead = 캐시 읽기 단가(달러/100만 토큰) — 입력단가의 10%가 아닌 모델이 있어 따로 적는다(Claude API 참고표 2026-10).
-  //  Haiku 5.5는 입력이 10만 토큰을 넘으면 단가가 0.50/2.50으로 오르는데, 여기는 짧은 쪽 값만 적는다(비용 표시가 그만큼 낮게 나올 수 있음).
+  //  Haiku 5.5는 들어간 글(받아 둔 몫 포함)이 10만 토큰을 넘으면 그 요청 전체가 5배 — longOver·longMult로 buildClaudeUsageInfo_가 셈한다.
   //  Haiku 5.5는 코드 실행 도구 지원을 확인하지 못해 Haiku 4.5와 같이 codeExec: false.
   'claude-fable-5-1':           { provider: 'claude', input: 10.00, output: 50.00, cacheRead: 0.25, temp: false, codeExec: true,  thinkingMode: 'adaptive' },
-  'claude-opus-5-5':            { provider: 'claude', input: 4.00,  output: 20.00, cacheRead: 0.20, temp: false, codeExec: true,  thinkingMode: 'adaptive' },
-  'claude-sonnet-5-5':          { provider: 'claude', input: 2.00,  output: 10.00, cacheRead: 0.20, temp: false, codeExec: true,  thinkingMode: 'adaptive' },
-  'claude-haiku-5-5':           { provider: 'claude', input: 0.10,  output: 0.50,  cacheRead: 0.01, temp: false, codeExec: false, thinkingMode: 'adaptive' },
+  'claude-opus-5-5':            { provider: 'claude', input: 4.00,  output: 20.00, cacheRead: 0.20, temp: false, codeExec: true,  thinkingMode: 'adaptive', midSys: 'sys' },
+  'claude-sonnet-5-5':          { provider: 'claude', input: 2.00,  output: 10.00, cacheRead: 0.10, temp: false, codeExec: true,  thinkingMode: 'adaptive', midSys: 'sys', advisors: ['claude-opus-5-6', 'claude-opus-5-5', 'claude-fable-5', 'claude-fable-5-1', 'claude-sonnet-5-5'] },
+  'claude-haiku-5-5':           { provider: 'claude', input: 0.10,  output: 0.50,  cacheRead: 0.01, longOver: 100000, longMult: 5, temp: false, codeExec: false, thinkingMode: 'adaptive', midSys: 'sys' },
+  // [2026-12-30 가-3] 5.6 — 값은 공식 가격표(5.5와 같음). 생각은 끌 수 없고, 앞 대화가 바뀐 채 생각을 되보내면 400이다(bind) → callClaude가 안전장치를 켠다.
+  //  midSys = 화면 상태 글을 대화 안에 두는 모양: 'sys' 말씀 뒤 대화 중간 지시 · 'user' 말씀 앞(Sonnet 5.6은 계산 물음 바로 뒤에 지시 글이 오면 답을 틀릴 수 있다고 공식 문서가 적음) · 없으면 지시문 끝.
+  //  advisors = 이 모델이 부를 수 있는 조언 모델(그 밖은 400 → HIGH_MODEL로 바꿔 보냄).
+  'claude-opus-5-6':            { provider: 'claude', input: 4.00,  output: 20.00, cacheRead: 0.20, temp: false, codeExec: true,  thinkingMode: 'adaptive', midSys: 'sys', bind: true, advisors: ['claude-opus-5-6', 'claude-opus-5-5', 'claude-fable-5', 'claude-fable-5-1'] },
+  'claude-sonnet-5-6':          { provider: 'claude', input: 2.00,  output: 10.00, cacheRead: 0.10, temp: false, codeExec: true,  thinkingMode: 'adaptive', midSys: 'user', bind: true, advisors: ['claude-opus-5-6', 'claude-opus-5-5', 'claude-fable-5', 'claude-fable-5-1', 'claude-sonnet-5-6'] },
   'gemini-3.1-pro-preview':     { provider: 'gemini', input: 2.00,  output: 12.00, temp: true,  codeExec: true  },
   'gemini-3.5-flash':           { provider: 'gemini', input: 1.50,  output: 9.00,  temp: true,  codeExec: true  },
   'gemini-3.1-flash-lite':      { provider: 'gemini', input: 0.25,  output: 1.50,  temp: true,  codeExec: true  },
@@ -90,7 +95,10 @@ const MODEL_CONFIG = {
   'gemini-3.6-flash':           { provider: 'gemini', input: 0.75,  output: 3.75,  temp: true,  codeExec: true  },
   'gemini-3.5-flash-lite':      { provider: 'gemini', input: 0.30,  output: 2.50,  temp: true,  codeExec: true  }
 };
-const DEFAULT_MODEL = 'claude-sonnet-5';
+// [2026-12-30 가-3] 서버가 쓰는 Claude 모델 이름은 여기 세 줄뿐 — 새 모델로 바꾸거나 되돌릴 때 이 줄만 고친다(화면은 aichat.html NXAI_MID_MODEL·NXAI_HIGH_MODEL).
+//  다른 파일 맨 위(파일을 읽을 때 도는 자리)에서는 쓰지 않는다 — 파일 싣는 차례에 따라 아직 없을 수 있다. 함수 안에서만 쓴다.
+const DEFAULT_MODEL = 'claude-sonnet-5-6'; // 중간 — 넥스 대화·물음 풀기·미리 읽기. 모델을 적지 않은 일감(저절로 이어 하기·업무지시·텔레그램)도 이것
+const HIGH_MODEL = 'claude-opus-5-6';      // 높음 — 어려운 판단·밤 검토서·조언
 // [2026.10.09] AI 사용 전략 2단계 — 판단이 필요 없는 단순 읽기·뽑아내기·짧은 문구 만들기는 저가 모델로.
 // (세무사님 원칙: GAS로 되는 건 토큰 0, 단순 작업은 싼 AI, 비싼 AI는 전략·판단에만)
 const LIGHT_MODEL = 'claude-haiku-4-5-20251001';
@@ -7373,6 +7381,34 @@ function aiMaskMessages_(messages) {
   });
 }
 
+// [2026-12-30 가-3] 화면 상태 글(dynamic)을 대화 안의 정해진 자리에 넣는다. 예전엔 단계마다 맨 끝에 새로 붙여 앞 단계에 보낸 대화가 다음 단계에 달라졌다 — 5.6은 그러면 멈춘다(400).
+//  처음엔 이번 말씀 자리에, 그 뒤 내용이 바뀌면(사건을 이음·이음챗을 읽음) 앞 글은 그대로 두고 그 단계 끝에 새 글을 하나 더 붙인다.
+//  log = [{ n: 몇째 글 뒤, t: 글 }] — 일감에 저장돼 다음 단계도 같은 자리에 넣는다(NexJob.js nxJob_body_). answered면 이미 보낸 요청의 답을 처리하는 중이라 새로 적지 않는다.
+//  둘 자리가 없으면 null(부르는 쪽이 예전처럼 지시문 끝에 둔다)
+function aiPlaceDyn_(messages, log, text, inUser, answered) {
+  const len = messages.length;
+  const can = function (n) { return n >= 1 && n <= len && messages[n - 1].role === 'user' && (n === len || messages[n].role === 'assistant') && !aiServerToolWaiting_(messages.slice(0, n)); };
+  if (!log.length) {
+    let q = len - 1;
+    while (q >= 0 && (messages[q].role !== 'user' || isStepMsg_(messages[q]))) q--;
+    const at = can(q + 1) ? q + 1 : (can(len) ? len : 0);
+    if (!at) return null;
+    log.push({ n: at, t: text });
+  } else if (!answered && log[log.length - 1].t !== text) {
+    if (log[log.length - 1].n === len) log[log.length - 1].t = text; // 답을 못 받고 다시 보내는 단계
+    else if (can(len)) log.push({ n: len, t: text });
+  }
+  const out = [];
+  messages.forEach(function (m, i) {
+    const e = log.filter(function (x) { return x.n === i + 1; })[0];
+    if (!e || !can(i + 1)) { out.push(m); return; }
+    const t = '[지금 화면 상태 — 참고. 세무사님 말씀이 아니라 GAS가 붙인 글]\n' + e.t;
+    if (inUser && !isStepMsg_(m)) { out.push(Object.assign({}, m, { content: [{ type: 'text', text: t + '\n[화면 상태 끝 — 아래가 이번에 맡은 말씀·일]' }].concat(typeof m.content === 'string' ? [{ type: 'text', text: m.content }] : m.content) })); return; }
+    out.push(m, { role: 'system', content: t });
+  });
+  return out;
+}
+
 function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
   // [2026.08] 예전엔 payload 맨 위에 cache_control 하나만 찍어서 "전체를 통째로" 캐시
   // 대상으로 삼았다 — 그런데 실측해보니 이건 부분 일치를 전혀 인정하지 않고, tools나
@@ -7383,8 +7419,8 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
   // 블록은 그대로 캐시 히트된다.
   // [2026-12-23 넥스 앱 Claude 수준 A] 화면 상태 글(dynamic)을 지시문 끝 대신 대화 맨 끝의 「대화 중간 지시(role system)」로 —
   //  지시문 안에 두면 화면을 옮길 때마다 그 뒤 대화 전체의 받아 둔 몫(캐시)이 깨졌다. 대화 끝에 두면 앞 대화는 그대로 받아 둔 값을 쓴다.
-  //  이 모양은 Opus·Sonnet·Haiku 5.5만 받는다(Sonnet 5 등은 400) — 그 밖 모델·거절되면(아래 오류 자리, 6시간) 예전처럼 지시문 끝에 둔다.
-  let dynInMsg_ = !!systemPrompt.dynamic && !body.__dynInSystem && ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'].indexOf(model) !== -1;
+  //  이 모양은 비용표에 midSys를 적은 모델만 받는다(Sonnet 5 등은 400) — 그 밖 모델·거절되면(아래 오류 자리, 6시간) 예전처럼 지시문 끝에 둔다.
+  let dynInMsg_ = !!systemPrompt.dynamic && !body.__dynInSystem && !!cfg.midSys;
   try { if (dynInMsg_ && CacheService.getScriptCache().get('nx_midsys_off')) dynInMsg_ = false; } catch (e) { }
   const payload = {
     model: model,
@@ -7431,6 +7467,12 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
     return !!cat && browsedCats.has(cat);
   });
   const betaFlags = [];
+  // [2026-12-30 가-3] 5.6은 생각 블록 앞의 대화가 바뀐 채 되보내면 400으로 멈춘다. 앞 대화는 그대로 두는 것이 원칙(aiPlaceDyn_·trimOldToolResults_)이고,
+  //  어쩔 수 없이 바뀌는 때(사건을 이어 도구가 늘 때·본 첨부를 뗄 때·긴 결과를 여섯 단계마다 줄일 때·도구를 거두는 마무리)에는 멈추지 말고 그 생각만 빼고 이어 가게 한다.
+  if (cfg.bind && payload.thinking) {
+    payload.thinking.block_binding = { prefix_mismatch_behavior: 'drop_block' };
+    betaFlags.push('thinking-binding-controls-2026-08-01');
+  }
 
   // [2026.08] 웹서치·웹페이지 가져오기도 다른 130개 넘는 도구와 똑같이 취급한다 — 화면에
   // 켜고 끄는 토글 없이 항상 도구를 쥐어주고, 필요할 때 쓸지는 AI가 알아서 판단하게 한다
@@ -7467,9 +7509,9 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
   }
   let advisorModel = null;
   if (body.enableAdvisor) {
-    advisorModel = MODEL_CONFIG[body.advisorModel] ? body.advisorModel : 'claude-opus-4-8';
-    // [2026.10.21 모델 맞추기] 소넷 5.5가 부르는 조언 모델은 오푸스 4.8·4.7·4.6·소넷 5면 400 — 오푸스 5.5로(공식 짝 표)
-    if (model === 'claude-sonnet-5-5' && ['claude-opus-5-5', 'claude-opus-5', 'claude-fable-5', 'claude-fable-5-1', 'claude-sonnet-5-5'].indexOf(advisorModel) === -1) advisorModel = 'claude-opus-5-5';
+    advisorModel = MODEL_CONFIG[body.advisorModel] ? body.advisorModel : HIGH_MODEL;
+    // [2026.10.21 모델 맞추기] 부르는 모델마다 받을 수 있는 조언 모델이 정해져 있다(공식 짝 표) — 짝이 아니면 400이라 높음 모델로
+    if (cfg.advisors && cfg.advisors.indexOf(advisorModel) === -1) advisorModel = HIGH_MODEL;
     tools.push({ type: 'advisor_20260301', name: 'advisor', model: advisorModel, max_uses: 3 });
     betaFlags.push('advisor-tool-2026-03-01');
   }
@@ -7569,10 +7611,10 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
       messages = messages.slice(0, -1).concat([Object.assign({}, lmW, { content: cW })]);
     }
   }
-  // [2026-12-23 A] 화면 상태 글 — 대화 맨 끝(사용자 차례 뒤)에 대화 중간 지시로. 캐시 경계는 그 앞 사용자 차례에 그대로 있다.
+  // [2026-12-23 A] 화면 상태 글은 지시문이 아니라 대화 안에 — [2026-12-30] 단계마다 맨 끝으로 옮기지 않고 처음 둔 자리에 그대로 둔다(aiPlaceDyn_)
   if (dynInMsg_) {
-    const lmD = messages.length ? messages[messages.length - 1] : null;
-    if (lmD && lmD.role === 'user' && !aiServerToolWaiting_(messages)) messages = messages.concat([{ role: 'system', content: '[지금 화면 상태 — 참고]\n' + cxMask_(systemPrompt.dynamic) }]);
+    const placed_ = aiPlaceDyn_(messages, Array.isArray(body.dynLog) ? body.dynLog : [], cxMask_(systemPrompt.dynamic), cfg.midSys === 'user', !!body.__remoteResult);
+    if (placed_) messages = placed_;
     else payload.system = payload.system.concat([{ type: 'text', text: cxMask_(systemPrompt.dynamic) }]);
   }
   const remoteBeta_ = betaFlags.length > 0 ? betaFlags.join(',') : '';
@@ -7618,6 +7660,7 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
 
     break;
   }
+  if (status === 200 && result && Array.isArray(result.input_transformations) && result.input_transformations.length) console.log('앞 대화가 바뀌어 뺀 생각: ' + result.input_transformations.length + '개(' + model + ')');
   if (status === 200 && pausedParts_.length && result && Array.isArray(result.content) && pausedParts_.slice(-result.content.length)[0] !== result.content[0]) result.content = pausedParts_.concat(result.content);
 
   if (status !== 200) {
@@ -8948,6 +8991,7 @@ function buildClaudeUsageInfo_(result, cfg, model, advisorModel, meta) {
   const cacheWriteTokens = usage.cache_creation_input_tokens || 0;
   const cacheReadTokens = usage.cache_read_input_tokens || 0;
 
+  if (cfg.longOver && inputTokens + cacheWriteTokens + cacheReadTokens > cfg.longOver) cfg = Object.assign({}, cfg, { input: cfg.input * cfg.longMult, output: cfg.output * cfg.longMult, cacheRead: cfg.cacheRead * cfg.longMult }); // [2026-12-30] 긴 글 단가(Haiku 5.5)
   let costUsd = (inputTokens / 1e6) * cfg.input + (outputTokens / 1e6) * cfg.output;
   // [2026-12-03 셀프혁신 비용 셈] 캐시 새로 쓰기 — 5분은 입력단가 1.25배, 1시간(㉢ 앞부분 1시간 받아 둠)은 2배. 예전엔 모두 1.25배로 셈해 1시간 몫을 적게 적었다
   const cw1h_ = (usage.cache_creation && usage.cache_creation.ephemeral_1h_input_tokens) || 0;
@@ -9896,7 +9940,7 @@ function runNightlySystemAudit(force, opts) {
       method: 'post',
       contentType: 'application/json',
       headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
-      payload: JSON.stringify({ model: DEFAULT_MODEL, max_tokens: 6000, messages: [{ role: 'user', content: prompt }] }),
+      payload: JSON.stringify({ model: DEFAULT_MODEL, max_tokens: 6000, output_config: { effort: 'high' }, messages: [{ role: 'user', content: prompt }] }),
       muteHttpExceptions: true
     });
 
@@ -10054,7 +10098,7 @@ function runTemplateReview_() {
       method: 'post',
       contentType: 'application/json',
       headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
-      payload: JSON.stringify({ model: DEFAULT_MODEL, max_tokens: 6000, messages: [{ role: 'user', content: prompt }] }),
+      payload: JSON.stringify({ model: DEFAULT_MODEL, max_tokens: 6000, output_config: { effort: 'high' }, messages: [{ role: 'user', content: prompt }] }),
       muteHttpExceptions: true
     });
 
@@ -14004,7 +14048,7 @@ function handleGenerateReportContent(body) {
       contentType: 'application/json',
       headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
       // 쇼츠 대본은 세법 숫자를 짧게 압축해야 해 정확도 우선(기본 모델), 블로그 글감은 저가 모델
-      payload: JSON.stringify({ model: style.model === 'default' ? DEFAULT_MODEL : LIGHT_MODEL, max_tokens: 3000, messages: [{ role: 'user', content: prompt }] }),
+      payload: JSON.stringify(Object.assign({ model: style.model === 'default' ? DEFAULT_MODEL : LIGHT_MODEL, max_tokens: 3000, messages: [{ role: 'user', content: prompt }] }, style.model === 'default' ? { output_config: { effort: 'high' } } : {})),
       muteHttpExceptions: true
     });
     const json = JSON.parse(response.getContentText());
@@ -21858,7 +21902,7 @@ function buildImprovementReport_() {
       report.guide.push('laws(⚖️·⏳ 법령 개정): 새로시행·시행예정 항목의 바뀐조문/바뀔조문을 현행 원문(법제처)으로 읽고, 영향함수(EngineLawMap 추정)와 실제 계산 로직을 대조해 엔진을 고친다. 시행일 전후로 양도·증여·상속일에 따라 옛 규정과 새 규정이 갈리면 둘 다 남기고 날짜로 분기. 고친 규정마다 SELF_CHECK_CALC_CASES_에 손계산 사례 1개 이상 추가. 바뀐 쟁점의 문단 라이브러리(gs-backend/templates 문단 md)도 같이 고친다. 영향이 없으면 PR 없이 이유만 적는다.');
       report.guide.push('precedents(📜 예규·판례·고시 신착): 각 건이 엔진·문단 라이브러리의 판단과 어긋나는지 본다. 어긋나면 해당 계산/문단을 고치거나 경고 문구를 넣는 PR, 아니면 건너뜀. 국세청 고시(건물기준시가 등)는 연도별 표 갱신 대상.');
       report.guide.push('calendar(📅 연례 고시): 코드확인 문구가 있는 항목은 코드의 연도별 표(DEPRECIATION_TABLE·BUILDING_BASE_PRICE_연도·LS_BOK_RATES_ 등)를 공식 고시 원문으로 갱신하는 PR. 숫자는 반드시 원문 확인(추정 금지).');
-      report.guide.push('tech(🔧 기술 환경): 모델 ID 없어짐 경고는 최우선 — 같은 등급 최신 모델로 MODEL_CONFIG·DEFAULT_MODEL·LIGHT_MODEL을 바꾸는 PR. API 키 이상은 코드 수정 대상이 아니라 PR 본문/답변에 "세무사님 확인 필요"로.');
+      report.guide.push('tech(🔧 기술 환경): 모델 ID 없어짐 경고는 최우선 — 같은 등급 최신 모델로 MODEL_CONFIG·DEFAULT_MODEL·HIGH_MODEL·LIGHT_MODEL을 바꾸는 PR. API 키 이상은 코드 수정 대상이 아니라 PR 본문/답변에 "세무사님 확인 필요"로.');
       report.guide.push('엔진 의존 조문 지도: Code.js·manage/taxcalc*.html을 고친 PR에는 node tools/build-engine-law-map.js 로 다시 만든 gs-backend/EngineLawMap.js도 함께 넣는다(법령 감시의 "영향 계산함수" 표시가 최신 코드를 따르게).');
       report.guide.push('capabilities(🛰️ 새로 가능해진 기술):docs/blocked-capabilities.md의 막힌 기능 표와 대조해, 대안이 생겼으면 시범 구현 PR(무료 범위·비용·개인정보 명시, 고객 자료를 무료 외부 AI로 보내는 대안 금지), 관련만 있으면 그 표의 관찰란 갱신.');
     }

@@ -34,7 +34,7 @@ function env() {
     caseProcAiCall_: (model, sys, tools, msgs, max, eff, meta) => { ai.push(meta && meta.kind); return { error: '시험 — 넥스 호출 막음' }; },
     caseProcAiLiveTools_: () => [{ name: 'case_files' }, { name: 'file_read' }], caseProcAiNexBase_: () => '', caseProcAiMask_: s => s, caseProcAiCacheMark_: m => m,
     ledgerLoad_: id => ({ rows: JSON.parse(JSON.stringify((ledgers[id] || {}).rows || {})), log: (ledgers[id] || {}).log || [] }),
-    ledgerNexBrief_: () => ({}), CASEPROC_TAX_LABEL_: {}, CASEPROC_AI_DIRECTOR_MODEL_: 'm', work_updateCase: () => {},
+    ledgerNexBrief_: () => ({}), CASEPROC_TAX_LABEL_: {}, DEFAULT_MODEL: 'm', work_updateCase: () => {},
     LEDGER_RANK_: { 세무사님: 3, 넥스: 2, 서류: 1, 규칙: 1, 추정: 1, 계산: 1 }, LEDGER_DOC_ROLES_: ['기타'] });
   return { ctx, props, sv, ledgers, alerts, notes, logs, ai, defer };
 }

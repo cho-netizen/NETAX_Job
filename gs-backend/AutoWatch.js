@@ -560,7 +560,7 @@ function nrReviewCase_(c, fileIds, deadlineAt) {
   const pending = function () { return files.filter(function (x) { return !result[x.id]; }).length; };
   for (; rounds < 14 && pending(); rounds++) {
     if (Date.now() > deadlineAt - 60000) { err = '시간이 모자라 멈춤(다음 밤에 이어서)'; break; }
-    const r = caseProcAiCall_(CASEPROC_AI_HIGH_MODEL_, system, tools, caseProcAiCacheMark_(messages), 6000, 'medium', { kind: '넥스 밤 검토서 갱신', caseId: c.id, caseName: c.사건명 || '', step: rounds + 1, q: '바뀐 것 ' + ch.length + '개' });
+    const r = caseProcAiCall_(HIGH_MODEL, system, tools, caseProcAiCacheMark_(messages), 6000, 'medium', { kind: '넥스 밤 검토서 갱신', caseId: c.id, caseName: c.사건명 || '', step: rounds + 1, q: '바뀐 것 ' + ch.length + '개' });
     if (r.error) { err = r.error; break; }
     won += r.won || 0;
     const content = r.json.content || [], uses = content.filter(function (b) { return b.type === 'tool_use'; });

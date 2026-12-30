@@ -58,7 +58,7 @@ const ctx = {
   // 미리 읽기(진짜 코드)가 부르는 것
   cpPrereadGasSplit_: (c, pend) => ({ gas: [], wait: [], nex: pend }), cpPrereadGasMark_: () => {},
   caseProcAiLiveTools_: () => [], caseProcAiNexBase_: () => '', CASEPROC_TAX_LABEL_: {}, nfBgTail_: () => '', caseProcAiCacheMark_: m => m,
-  CASEPROC_AI_DIRECTOR_MODEL_: 'm',
+  DEFAULT_MODEL: 'm',
   caseProcAiCall_: (model, system, tools, messages) => { AICALLS.push({ system, first: messages[0].content }); return { json: { content: [{ type: 'tool_use', id: 'u1', name: 'preread_done', input: { read: [], impact: true, line: '고객이 신규주택 취득일을 알려 왔습니다 — 서류로 확인할까요?' } }] }, won: 12 }; },
   caseProcAiText_: () => '', caseProcNexFindFile_: () => null, caseProcAlertTo_: () => {}, work_updateCase: () => ({ success: true }),
 };

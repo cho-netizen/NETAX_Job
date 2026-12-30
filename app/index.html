@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-30 04:21 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-30 09:40 UTC) -->
   <base target="_top">
   <!-- [2026-12-24] 공용 PC — 세무사님 「언제어디서든 항상 같은 환경」·전자책상 검토서에서 찾은 흠(남의 PC에서 넥스를 쓰고 창만 닫으면
      고객 이름·사건 내용 사본이 그 브라우저에 남음) → 「권커푸배」.
@@ -78379,7 +78379,7 @@ function bizAdjCalc(i) {
             <li>넥스가 묻거나 제안한 바로 뒤에 "ㅇ·ㅇㅋ·네·진행"이라고 답하시면 그대로 진행하라는 뜻으로 넥스에게 갑니다.</li>
             <li>더하기·빼기·이름 바꾸기·약속어는 <b>설정 › 조직·지침 › 넥스 명령</b>에서 합니다 — 넥스 창 「/도움」 목록 아래 「명령 고치기」를 누르면 바로 갑니다. 넥스 명령은 순서 글만 적으면 바로 쓸 수 있습니다.</li>
           </ul></li>
-        <li><b>🧠 전략 검토(최고급 AI)</b>: 사건 대화에서 🧠를 누르면, 화면이 사건자료(개요·처리방향·저장된 세액계산·증빙·첨부 법령)를 토큰 없이 정리해 최고급 AI(⚙에서 Fable 5 / Opus 4.8 선택)에게 넘깁니다. AI는 선택 가능한 경우의 수 2~5개를 정하고, 각 세액은 반드시 세액계산 엔진으로 계산해 비교표·추천안·위험·추가 확인사항을 보고서 형태로 답합니다. 시작 전에 예상 비용을 보여주고 확인을 받습니다. 입력창에 적어둔 요청(예: "자녀 2명에게 나눠 증여하는 안도 비교")이 있으면 함께 반영합니다.</li>
+        <li><b>🧠 전략 검토(최고급 AI)</b>: 사건 대화에서 🧠를 누르면, 화면이 사건자료(개요·처리방향·저장된 세액계산·증빙·첨부 법령)를 토큰 없이 정리해 최고급 AI(⚙에서 Fable 5 / Opus 5.6 선택)에게 넘깁니다. AI는 선택 가능한 경우의 수 2~5개를 정하고, 각 세액은 반드시 세액계산 엔진으로 계산해 비교표·추천안·위험·추가 확인사항을 보고서 형태로 답합니다. 시작 전에 예상 비용을 보여주고 확인을 받습니다. 입력창에 적어둔 요청(예: "자녀 2명에게 나눠 증여하는 안도 비교")이 있으면 함께 반영합니다.</li>
         <li><b>누가 처리했나·얼마 들었나</b>: 유료 AI 답변 아래에 "🤖 모델 · 약 ○원"이 붙습니다. ⚙ AI 설정 맨 위에 이번 달 단계별(⚡ 바로 처리·🔮 제미니·모델별) 사용 횟수와 금액이 나옵니다(유료는 job·work·모든 기기 합계).</li>
         <li><b>🎤 · 📷</b>: 🎤를 누르고 말씀하시면 글자로 바뀌어 입력창에 들어갑니다(보내기는 직접, 끝나면 ⏹ 또는 8초 조용하면 끝). 📷는 화면 고르기 창에서 크롬 밖 창(한글·엑셀 등)까지 골라 한 장 찍어 첨부합니다. 둘 다 확장프로그램 없이 됩니다. 크롬 확장프로그램으로 다른 사이트에서 가져온 글자·화면·PDF 횟수는 ⚙ AI 설정 맨 위 사용 표에 「🔌 커넥터」 줄로 보입니다.</li>
         <li><b>✕ · 0턴 · ⚖</b>: ✕는 입력창 비우기, 0턴~5턴은 🔮·⚖로 제미니에게 물을 때 직전 대화를 몇 개 같이 보낼지, ⚖는 같은 질문을 AI와 제미니에게 동시에 보내 서로 영향받지 않은 의견을 받습니다.</li>
@@ -78947,6 +78947,8 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       <button type="button" class="nxai-tool" id="nxAiExtBtn" title="NX 외부조회 커넥터 미연결 — 클릭하면 다시 연결합니다" style="order:8" data-g="3">🔌</button>
       <button type="button" class="nxai-tool" id="nxAiCaptureBtn" title="화면 캡처해서 첨부 — 다른 프로그램 창(한글·엑셀 등)도 고를 수 있음(안 되면 Win+Shift+S 후 입력창에 Ctrl+V)" style="order:9" data-g="1">📷</button>
       <select id="nxAiModel" class="nxai-model" title="AI 모델 — F(고정)가 아니면 질문 내용에 따라 자동으로 바뀝니다(지금 값은 마지막으로 실제 쓰인 모델)" style="order:11" data-g="3">
+        <option value="claude-sonnet-5-6">Sonnet 5.6</option>
+        <option value="claude-opus-5-6">Opus 5.6</option>
         <option value="claude-sonnet-5">Sonnet 5</option>
         <option value="claude-opus-4-8">Opus 4.8</option>
         <option value="claude-haiku-4-5-20251001">Haiku 4.5</option>
@@ -79047,16 +79049,15 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     <div id="nxAiSetAdvisorRow">
       <label class="nxai-label">어드바이저 모델 (+를 켰을 때)</label>
       <select id="nxAiSetAdvisorModel">
-        <option value="claude-opus-4-8">Claude Opus 4.8</option>
-        <option value="claude-sonnet-5">Claude Sonnet 5</option>
+        <option value="claude-opus-5-6">Claude Opus 5.6</option>
+        <option value="claude-sonnet-5-6">Claude Sonnet 5.6</option>
       </select>
     </div>
     <label class="nxai-label">🧠 전략 검토 모델 (최고급 — 경우의 수 비교·대안·전략에만 씀)</label>
     <select id="nxAiSetStrategyModel">
       <option value="claude-fable-5">Fable 5 (최고급)</option>
-      <option value="claude-opus-4-8">Opus 4.8 (약 절반 비용)</option>
       <option value="claude-fable-5-1">Fable 5.1 (최신 최고급)</option>
-      <option value="claude-opus-5-5">Opus 5.5 (최신, 약 40% 비용)</option>
+      <option value="claude-opus-5-6">Opus 5.6 (최신, 약 40% 비용)</option>
     </select>
     <label class="nxai-label">시스템 프롬프트 (비워두면 기본 프롬프트 사용)</label>
     <textarea id="nxAiSetSystemPrompt" rows="3"></textarea>
@@ -82058,16 +82059,26 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   // AI 설정 — work chat.js와 같은 저장 키/구조(같은 브라우저면 work에서 쓰던 설정을 그대로 이어받는다)
   // ============================================================
   var NXAI_SETTINGS_KEY = 'nx_ai_settings';
-  var NXAI_DEFAULT_SETTINGS = { model: 'auto', effort: 'high', temperature: null, maxTokens: null, enableCodeExecution: false, enableAdvisor: false, advisorModel: 'claude-opus-4-8', strategyModel: 'claude-fable-5', systemPrompt: '' };
+  // [2026-12-30 가-3] 화면이 쓰는 Claude 모델 이름은 여기 두 줄 — 서버(Code.js DEFAULT_MODEL·HIGH_MODEL)와 같게 둔다(tools/nex-model-check.js가 맞대 본다)
+  var NXAI_MID_MODEL = 'claude-sonnet-5-6', NXAI_HIGH_MODEL = 'claude-opus-5-6';
+  // 이 기기에 저장된 옛 모델을 한 번만 새 모델로 — 어느 기기에 「Sonnet 5 고정(F)」이 남아 12월에 527번이 옛 모델로 갔다. 고정은 그대로 두고 모델만 바꾼다. 그 뒤 직접 고르신 것은 건드리지 않는다(m56)
+  var NXAI_OLD_MODELS_ = { 'claude-sonnet-5': NXAI_MID_MODEL, 'claude-sonnet-5-5': NXAI_MID_MODEL, 'claude-opus-4-8': NXAI_HIGH_MODEL, 'claude-opus-5-5': NXAI_HIGH_MODEL };
+  function nxAiNewModels_(p){
+    if (p.m56) return p;
+    ['model', 'advisorModel', 'strategyModel'].forEach(function(k){ if (NXAI_OLD_MODELS_[p[k]]) p[k] = NXAI_OLD_MODELS_[p[k]]; });
+    p.m56 = 1;
+    return p;
+  }
+  var NXAI_DEFAULT_SETTINGS = { m56: 1, model: 'auto', effort: 'high', temperature: null, maxTokens: null, enableCodeExecution: false, enableAdvisor: false, advisorModel: NXAI_HIGH_MODEL, strategyModel: 'claude-fable-5', systemPrompt: '' };
   function nxAiLoadSettings_(){
     try{
       var raw = nxAiLs_(NXAI_SETTINGS_KEY);
-      if (raw){ var p = JSON.parse(raw); delete p.enableWebSearch; delete p.enableWebFetch; return Object.assign({}, NXAI_DEFAULT_SETTINGS, p); }
+      if (raw){ var p = JSON.parse(raw); delete p.enableWebSearch; delete p.enableWebFetch; return Object.assign({}, NXAI_DEFAULT_SETTINGS, nxAiNewModels_(p)); }
     }catch(e){}
     return Object.assign({}, NXAI_DEFAULT_SETTINGS);
   }
   var nxAiSettings = nxAiLoadSettings_();
-  var nxAiLastAutoModel = 'claude-sonnet-5-5';
+  var nxAiLastAutoModel = NXAI_MID_MODEL;
   function nxAiSaveSettings_(){ nxAiLs_(NXAI_SETTINGS_KEY, JSON.stringify(nxAiSettings)); }
 
   // 세무 조문·계산 등 어려운 판단이 필요해 보이면 Sonnet(높음), 그 외엔 Haiku(보통) — work와 같은 규칙.
@@ -82092,8 +82103,8 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   //  하이쿠 5.5는 하나 잘못 알아들음). 소넷 5.5는 소넷 5와 가격이 같고 사건 지휘 넥스와 같은 모델 → 판단·사건 대화는 소넷 5.5.
   //  사건 없는 단순 질문은 하이쿠 5.5(하이쿠 4.5의 약 10분의 1 가격, 대화 답 한도 12000이라 생각이 켜져도 안 잘림).
   function nxAiPickAutoModel_(text){
-    if (nxAiIsJudgeText_(text) || nxAiConvInJudgement_()) return { model: 'claude-sonnet-5-5', effort: 'high' };
-    if (nxAiConv.caseId) return { model: 'claude-sonnet-5-5', effort: 'medium' };
+    if (nxAiIsJudgeText_(text) || nxAiConvInJudgement_()) return { model: NXAI_MID_MODEL, effort: 'high' };
+    if (nxAiConv.caseId) return { model: NXAI_MID_MODEL, effort: 'medium' };
     return { model: 'claude-haiku-5-5', effort: 'medium' };
   }
   function nxAiRefreshModelUi_(){
@@ -82191,7 +82202,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
 
   function nxAiBuildSettingsPayload_(text, isCmd){
     var resolved = nxAiSettings.model === 'auto' ? nxAiPickAutoModel_(text) : { model: nxAiSettings.model, effort: nxAiSettings.effort };
-    if (isCmd && nxAiSettings.model === 'auto' && resolved.model === 'claude-haiku-5-5') resolved = { model: 'claude-sonnet-5-5', effort: 'high' }; // 넥스 명령은 하이쿠로 내리지 않음(위 줄 설명)
+    if (isCmd && nxAiSettings.model === 'auto' && resolved.model === 'claude-haiku-5-5') resolved = { model: NXAI_MID_MODEL, effort: 'high' }; // 넥스 명령은 하이쿠로 내리지 않음(위 줄 설명)
     if (nxAiSettings.model === 'auto'){ nxAiLastAutoModel = resolved.model; nxAiRefreshModelUi_(); }
     var p = { model: resolved.model, effort: resolved.effort };
     if (nxAiSettings.temperature !== null && nxAiSettings.temperature !== undefined) p.temperature = nxAiSettings.temperature;
@@ -87191,7 +87202,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   // 최고급 AI는 "어떤 경우의 수를 비교할지 정하고, 계산엔진 결과를 비교·판단"하는 데만 쓴다.
   // 세액은 반드시 calculate_* 도구(화면과 같은 계산엔진)로 — AI가 직접 셈하지 않는다.
   // ============================================================
-  var NXAI_STRATEGY_COST_ = { 'claude-fable-5': '약 1,500~4,000원', 'claude-opus-4-8': '약 800~2,000원', 'claude-fable-5-1': '약 1,500~4,000원', 'claude-opus-5-5': '약 650~1,600원' };
+  var NXAI_STRATEGY_COST_ = { 'claude-fable-5': '약 1,500~4,000원', 'claude-opus-4-8': '약 800~2,000원', 'claude-fable-5-1': '약 1,500~4,000원', 'claude-opus-5-5': '약 650~1,600원', 'claude-opus-5-6': '약 650~1,600원' };
   function nxAiCut_(s, n){ s = String(s == null ? '' : s).trim(); return s.length > n ? s.slice(0, n) + '…(생략)' : s; }
   function nxAiStrategyBrief_(k){
     var TAX = { transfer: '양도소득세', gift: '증여세', inheritance: '상속세' };

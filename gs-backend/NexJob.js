@@ -105,7 +105,7 @@ function nxJob_create_(body) {
   const made = withLock_(10000, function () {
     if (nxJob_file_(id)) return { exists: true };
     const base = {};
-    Object.keys(body).forEach(function (k) { if (!/^(_token|_key|action|jobId|messages|q|kind|convId|maxRounds|forceWrapUp|costMeta)$/.test(k)) base[k] = body[k]; });
+    Object.keys(body).forEach(function (k) { if (!/^(_token|_key|action|jobId|messages|q|kind|convId|maxRounds|forceWrapUp|costMeta|dynLog)$/.test(k)) base[k] = body[k]; });
     const job = { id: id, convId: String(body.convId || ''), caseId: String((body.context && body.context.linkedCase && body.context.linkedCase.id) || ''),
       q: String(body.q || '').slice(0, 2000), kind: String(body.kind || 'chat').slice(0, 20), status: 'run', created: nxJob_now_(), createdMs: Date.now(),
       round: 0, toolN: 0, usage: { usd: 0, model: '', rounds: 0 }, messages: body.messages, base: base, actions: [], reply: '', error: '',
@@ -155,7 +155,7 @@ function nxJob_run_(id, who, budgetMs) {
 }
 // 이번 단계 요청 몸 — 지금 길(nxJob_run_)과 Cloud Run 길(NexTalk.js)이 같은 것을 쓴다
 function nxJob_body_(job) {
-  return Object.assign({}, job.base, { messages: job.messages, forceWrapUp: job.round >= job.maxRounds, costMeta: { round: job.round + 1, convId: job.convId } });
+  return Object.assign({}, job.base, { messages: job.messages, forceWrapUp: job.round >= job.maxRounds, dynLog: job.dynLog || (job.dynLog = []), costMeta: { round: job.round + 1, convId: job.convId } });
 }
 // 한 단계 결과를 일감에 반영 — 'continue'(도구를 썼고 다음 단계로) · 'done' · 'error'. 저장은 부르는 쪽이
 function nxJob_applyRes_(job, res) {

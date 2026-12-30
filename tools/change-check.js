@@ -175,6 +175,8 @@ try { const nx = require('./nex-tool-check.js'); nx.block.forEach((b) => block.p
 try { const np = require('./nex-parity-check.js'); np.block.forEach((b) => block.push('넥스 대행 검문: ' + b)); np.warn.forEach((w) => warn.push('넥스 대행 검문: ' + w)); } catch (e) { block.push('넥스 대행 검문을 못 돌림: ' + e.message); }
 // [2026-12-30] 넥스가 한 물음 안에서 앞 단계 결과를 잃지 않는지(재발 방지) — 앞 글이 단계마다 바뀌면 읽은 서류를 잃고 대화를 제값에 다시 올린다(tools/nex-trim-check.js)
 try { require("./nex-trim-check.js").bad.forEach((b) => block.push("넥스 앞 단계 지키기: " + b)); } catch (e) { block.push("넥스 앞 단계 지키기 시험을 못 돌림: " + String((e && e.message) || e).slice(0, 200)); }
+// [2026-12-30 가-3] 모델 이름 한곳·비용표·5.6에서 앞 대화가 단계마다 그대로인지(tools/nex-model-check.js)
+try { require("./nex-model-check.js").bad.forEach((b) => block.push("넥스 모델: " + b)); } catch (e) { block.push("넥스 모델 시험을 못 돌림: " + String((e && e.message) || e).slice(0, 200)); }
 // [2026-12-24 셀프혁신 S-0085] 화면이 부르는 서버 입구 맞대기 — 배포 직후 점검과 같은 셈을 올리기 전에(끊긴 단추·점검기가 못 세는 입구). 알림만
 try { const ss = require('./screen-server-check.js'); ss.check(ss.load()).warn.forEach((w) => warn.push('화면↔서버 입구: ' + w)); } catch (e) { warn.push('화면↔서버 입구 맞대기를 못 돌림: ' + String(e && e.message || e).slice(0, 120)); }
 // [2026-12-25] 구조 점검(재발 방지) — 정의 없는 이름·같은 이름 둘·겹친 칸·저장 실패를 버리는 줄·세액 계산 두 벌이면 🚫, 안 불리는 함수는 알림(tools/structure-check.js, 예외는 까닭과 함께 structure-allow.json)
