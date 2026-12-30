@@ -174,18 +174,21 @@ function brfSchedule_(today, tomorrow) {
 // ---------- ⏰ 마감(예전 아침알림 그대로) ----------
 function brfDeadline_(today, cases) {
   var in3 = brfYmd_(new Date(Date.now() + 3 * 86400000)), lines = [], md = function (d) { return String(d).slice(5, 10); };
-  var open = (cases || []).filter(function (c) { return !caseClosed_(c) && c.상태 !== '보류' && c.법정일; });
-  var overdue = open.filter(function (c) { return c.법정일 < today; }).sort(function (a, b) { return String(a.법정일).localeCompare(String(b.법정일)); });
+  var open = (cases || []).filter(function (c) { return !caseClosed_(c) && c.법정일; }); // [2026-12-31 위임전결규정] 「보류」 사건도 3일 안이면 싣는다(지난 것은 예전처럼 뺀다)
+  var overdue = open.filter(function (c) { return c.상태 !== '보류' && c.법정일 < today; }).sort(function (a, b) { return String(a.법정일).localeCompare(String(b.법정일)); });
   var soon = open.filter(function (c) { return c.법정일 >= today && c.법정일 <= in3; }).sort(function (a, b) { return String(a.법정일).localeCompare(String(b.법정일)); });
   var dls = []; try { dls = typeof awDeadlineLines_ === 'function' ? awDeadlineLines_(7) : []; } catch (e) { dls = []; }
-  var nm = function (c) { return md(c.법정일) + ' ' + String(c.사건명 || c.고객명 || '').slice(0, 30); };
+  var nm = function (c) { return md(c.법정일) + ' ' + String(c.사건명 || c.고객명 || '').slice(0, 30) + (c.상태 === '보류' ? '(보류)' : ''); };
+  var law = [], lawErr = ''; try { law = typeof or_lawStuck_ === 'function' ? or_lawStuck_() : []; } catch (e) { lawErr = brfErr_(e); }
+  if (law.length) lines.push('· ⚠ 막힌 법정기한 일: ' + law.join(', '));
+  if (lawErr) { law = ['업무지시 장부를 읽지 못함: ' + lawErr]; lines.push('· ⚠ ' + law[0]); }
   if (soon.length) soon.slice(0, 5).forEach(function (c) { lines.push('· 3일 안: ' + nm(c)); });
   if (soon.length > 5) lines.push('· … 3일 안 그 밖 ' + (soon.length - 5) + '건');
   if (overdue.length) overdue.slice(0, 5).forEach(function (c) { lines.push('· ⚠ 기한 지남: ' + nm(c)); });
   if (overdue.length > 5) lines.push('· … 기한 지난 것 그 밖 ' + (overdue.length - 5) + '건');
   if (dls.length) { lines.push('· 7일 안 기한 ' + dls.length + '건'); dls.slice(0, 6).forEach(function (t) { lines.push('   ' + String(t).slice(0, 90)); }); }
-  var n = soon.length + overdue.length + dls.length;
-  return { head: '⏰ 마감' + (n ? ' ' + n + '건' : ' — 3일 안 마감·기한 지난 것 없음'), lines: lines, n: n, quiet: !n, soon: soon.map(nm), overdue: overdue.map(nm), dls: dls };
+  var n = soon.length + overdue.length + dls.length + law.length;
+  return { head: '⏰ 마감' + (n ? ' ' + n + '건' : ' — 3일 안 마감·기한 지난 것 없음'), lines: lines, n: n, quiet: !n, soon: soon.map(nm), overdue: overdue.map(nm), dls: dls, law: law };
 }
 
 // 묶음 하나를 안전하게 — 오류가 나면 「읽지 못함」으로 적는다(빈칸으로 넘기지 않음)
@@ -240,6 +243,7 @@ function brfCompose_(title, P, queued, today, yest, take) {
       if (eum) out.push('💬 ' + brfCut_(brfClean_(eum), 110));
     }
     if (!dl.failed && !dl.quiet) {
+      if ((dl.law || []).length) out.push('⚠ 막힌 법정기한 일 ' + dl.law.length + ': ' + brfJoin_(dl.law, 300)); // 풀릴 때까지 날마다
       if ((dl.soon || []).length) out.push('⏰ 3일 안 마감 ' + dl.soon.length + ': ' + brfJoin_(dl.soon, 90));
       if ((dl.overdue || []).length) out.push('⚠ 기한 지남 ' + dl.overdue.length + ': ' + brfJoin_(dl.overdue, 70));
       if ((dl.dls || []).length) out.push('⏰ 7일 안 기한 ' + dl.dls.length + ': ' + brfJoin_(dl.dls.map(function (t) { return brfClean_(t); }), 90));

@@ -457,17 +457,22 @@ function ledgerDecide_(caseId, input) {
   const path = String(input.path || '').trim(); if (!path) return { ok: false, error: '칸 경로(path)가 필요합니다' };
   const d = { 보류: '보류', 무시: '무시', 확인: '확정', done: '확정', 확정: '확정' }[String(input.decision || '').trim()];
   if (!d) return { ok: false, error: '결정은 확인·보류·무시 중 하나입니다' };
-  const by = String(input.by || '세무사님').slice(0, 6);
-  return ledgerMutate_(caseId, function (L) {
+  const act = or_actor_(), by = act ? '넥스' : String(input.by || '세무사님').slice(0, 6); // [2026-12-31 위임전결규정] 팀이 정한 것을 「세무사님」으로 적지 않는다
+  let wasOpen = false;
+  const res = ledgerMutate_(caseId, function (L) {
     const prev = L.rows[path] || { label: ledgerLabel_(path) };
+    const no = or_actNoDecide_(d, or_askOwner_(prev)); if (no) return { ok: false, refused: true, error: no };
+    wasOpen = ledgerQOpenState_(prev.state);
     if (d === '확정' && (prev.v === undefined || prev.v === null || prev.v === '')) return { ok: false, error: '「' + prev.label + '」에 값이 없어 확인으로 닫지 못합니다 — 값을 넣거나 보류·무시로' };
-    const row = Object.assign({}, prev, { state: d, at: caseProcNow_(), note: String(input.note || '').slice(0, 200) });
+    const row = Object.assign({}, prev, { state: d, at: caseProcNow_(), note: ((act ? '[' + act.team + '] ' : '') + String(input.note || '')).slice(0, 200) });
     if (d === '확정') { row.src = Object.assign({}, prev.src || {}, { kind: by === '넥스' ? '넥스' : '세무사님', who: by }); row.sure = '확실'; row.ask = ''; }
     row.hist = (Array.isArray(prev.hist) ? prev.hist : []).concat([{ at: row.at, by: by, kind: '결정', prev: { state: prev.state }, next: { state: d }, why: row.note }]).slice(-30);
     L.rows[path] = row;
     ledgerLogTo_(L, { by: by, what: '결정 ' + d, path: path, detail: row.label + (row.note ? ' — ' + row.note : '') });
     return { ok: true, row: ledgerRowOut_(path, row), message: '「' + row.label + '」 → ' + d };
   });
+  if (act && wasOpen && res && res.ok) or_actClosed_(d, 1, caseId, input.note);
+  return res;
 }
 // [2026-12-23 GAS 전면 재검토] 넥스가 질문 이름(「서류 역할 — 파일」·「상속 채무(임대보증금)」)이나 잘린 이름·칸 경로로 닫으려 할 때 열린 장부 질문 하나를 찾는다.
 //  둘 이상에 맞으면 닫지 않는다(엉뚱한 질문을 닫지 않게). 쓰는 곳: 질문 닫기(close_question)·case_ledger do=decide

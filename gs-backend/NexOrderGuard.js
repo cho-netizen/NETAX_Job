@@ -9,6 +9,7 @@ const OR_GUARD_FILE_ = '신고 제출';
 const OR_GUARD_SEND_ = '고객에게 보내기';
 const OR_GUARD_MONEY_ = '돈';
 const OR_GUARD_DEL_ = '지우기';
+const OR_GUARD_DONE_ = '사건 완료';     // [2026-12-31 위임전결규정] 완료는 대표 결정 — 남은 질문이 함께 닫힌다
 const OR_GUARD_CANCEL_ = '사건 취소';   // [2026.12.30] 사건을 지우는 것과 같은 무게 — 상태를 취소로 바꾸는 것만 막고, 다른 사건 고치기는 둔다
 // 운영 반영은 그 일을 하는 넥스 도구가 없다(화면 입구는 nexScreenRun_이 거절, 화면 단추는 아래에서 모두 막음)
 const OR_GUARD_ANY_ = '대표가 [실행]을 눌러야 하는 일';
@@ -57,7 +58,7 @@ const OR_GUARD_KEEP_DO_ = {
   tax_gap_case: 'list read add',
   wehago: 'status find flow account clients dash agent open menu screen read save acctPlan vat wht pay efstat efrep inc corp filecheck',
   wetax: 'status find menus open read fill step',
-  work_order: 'create list report move drop'
+  work_order: 'create list report move drop due'
 };
 
 // 그냥 두는 도구(조회·계산·초안·기록). calculate_로 시작하는 계산기는 모두 둠
@@ -90,7 +91,9 @@ function or_guardHas_(list, name) { return (' ' + list + ' ').indexOf(' ' + name
 // 막을 일이면 갈래 글, 아니면 '' — 일감인지는 보지 않는다(점검 도구도 이것을 부른다)
 function or_guardWhy_(name, input) {
   input = input || {};
-  if (or_guardCaseStatus_(name, input) === '취소') return OR_GUARD_CANCEL_;
+  const st = or_guardCaseStatus_(name, input);
+  if (st === '취소') return OR_GUARD_CANCEL_;
+  if (st === '완료') return OR_GUARD_DONE_;
   if (Object.prototype.hasOwnProperty.call(OR_GUARD_DENY_, name)) return OR_GUARD_DENY_[name];
   if (name === 'screen_action') return or_guardScreen_(input);
   const part = Object.prototype.hasOwnProperty.call(OR_GUARD_PART_, name) ? OR_GUARD_PART_[name] : null;
@@ -124,6 +127,31 @@ function or_guard_(name, input, body) {
   if (!why) return null;
   const act = String((input && (input.action || input.do)) || '').trim();
   return '업무지시로 맡은 일에서는 할 수 없습니다 — 막은 것: ' + name + (act ? ' ' + act : '') + ' (' + why + '). '
-    + '신고 제출·고객에게 보내기·돈·지우기·사건 취소·운영 반영은 대표만 합니다. 다른 도구로 돌아서 하지 말고, 여기까지 한 일과 함께 '
+    + '신고 제출·고객에게 보내기·돈·지우기·사건 완료와 취소·운영 반영은 대표만 합니다. 다른 도구로 돌아서 하지 말고, 여기까지 한 일과 함께 '
     + 'work_order do=report의 blocked에 까닭을 적어 막힘으로 보고하라.';
+}
+
+// ---------- [2026-12-31 위임전결규정] 지금 이 도구를 부른 자리 ----------
+// 업무지시 일감이 도구를 부르는 동안만 { id, team }, 그 밖(세무사님 화면·대화·밤 점검)에는 null — Code.js가 도구 하나를 부르기 앞뒤로 켜고 끈다.
+// 어느 도구로 돌아서 오더라도 막히게, 저장하는 함수(ledgerDecide_·caseProcDecide_·work_updateCase0_·caseProcRenameApply_·si_set_)가 이것을 본다.
+var OR_ACT_ = null;
+function or_actOn_(body) { const o = body && body.order; OR_ACT_ = o && typeof o === 'object' && !Array.isArray(o) && o.id ? { id: String(o.id), team: String(o.team || '').normalize('NFC') } : null; }
+function or_actOff_() { OR_ACT_ = null; }
+function or_actor_() { return OR_ACT_; }
+// 질문을 닫아도 되나 — 안 되면 까닭. d: done·확정·보류·무시·예정, owner: 대표께 여쭌 질문인가
+function or_actNoDecide_(d, owner) {
+  const a = or_actor_(); if (!a) return '';
+  const tail = ' — 위임전결규정. 닫지 말고, 까닭과 권하는 답을 work_order do=report의 blocked나 result에 적는다';
+  if (owner) return '대표께 여쭌 질문은 대표만 닫습니다' + tail;
+  if (d === 'done' || d === '확정') return '';
+  if (d === '보류') return a.team === OR_CHIEF_ ? '' : '질문 「보류」는 총괄실장만 합니다' + tail;
+  return '질문 「' + d + '」는 대표만 정합니다' + tail;
+}
+// 장부 줄이 대표께 여쭌 질문인가 — 받을 서류를 기다리는 줄은 서류가 오면 팀이 닫는다
+function or_askOwner_(r) { return !!r && ledgerQOpenState_(r.state) && r.state !== '증빙받을것' && ledgerQTurnOf_(r, false) === '세무사님'; }
+// 닫은 뒤 — 어느 자리가 닫았는지 전결 기록에
+function or_actClosed_(d, n, caseId, why) {
+  const a = or_actor_(); if (!a || !n) return;
+  const hold = d === '보류';
+  or_deleAdd_({ step: hold ? '총괄실장' : '팀장', seat: a.team, kind: hold ? '질문 보류' : '질문 닫기', n: n, why: why, caseId: caseId, order: a.id });
 }

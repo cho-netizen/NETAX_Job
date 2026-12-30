@@ -17,6 +17,7 @@ function world() {
   const mk = (name, body) => { const f = { name, body, getId: () => name, getSize: () => f.body.length, isTrashed: () => false, getBlob: () => ({ getDataAsString: () => f.body }), setContent: (s) => { w.writes++; f.body = s; } }; files[name] = f; return f; };
   const folder = { getFilesByName: (n) => { const l = files[n] ? [files[n]] : []; let i = 0; return { hasNext: () => i < l.length, next: () => l[i++] }; }, createFile: mk };
   const M = vm.createContext({
+    or_actor_: () => null, or_actNoDecide_: () => '', or_askOwner_: () => false, // 업무지시 자리에서 부른 것이 아님 — 그 갈래는 delegate-check.js
     console, CacheService: { getScriptCache: () => ({ get: (k) => cache[k] || null, put: (k, v) => { cache[k] = v; }, remove() {} }) },
     PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => prop[k] || null }) },
     DriveApp: { getFileById: (id) => files[id] || { getBlob: () => ({ getBytes: () => [1], getContentType: () => 'image/jpeg' }) } },

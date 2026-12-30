@@ -1774,15 +1774,16 @@ const JOB_AI_TOOLS_ = [
   },
   {
     name: 'work_order', // [2026-12-25 업무지시] NexOrders.js
-    description: '업무지시 장부(토큰 0) — 이 대화에서 바로 끝나지 않는 일이나 세무사님이 팀을 짚으신 일을 그 팀에게 정식으로 맡긴다. 팀이 제 매뉴얼을 읽고 뒤에서 일하고, 결과는 「오늘」 화면 「업무지시」 카드에 올라 세무사님이 보시면 닫힌다. do=create(팀을 비우면 GAS가 업무분장표로 가른다. 후보를 돌려주면 말씀의 뜻으로 골라 다시 부름) · list(어떻게 됐나) · move(다른 팀으로) · drop(거두심) · report(지시를 받아 일하는 자리에서만 — 결과·파일 또는 막힌 까닭). 지금 답할 수 있는 물음은 적지 않는다.',
+    description: '업무지시 장부(토큰 0) — 이 대화에서 바로 끝나지 않는 일이나 세무사님이 팀을 짚으신 일을 그 팀에게 정식으로 맡긴다. 팀이 제 매뉴얼을 읽고 뒤에서 일하고, 결과는 「오늘」 화면 「업무지시」 카드에 올라 세무사님이 보시면 닫힌다. do=create(팀을 비우면 GAS가 업무분장표로 가른다. 후보를 돌려주면 말씀의 뜻으로 골라 다시 부름) · list(어떻게 됐나) · move(다른 팀으로) · drop(거두심) · report(지시를 받아 일하는 자리에서만 — 결과·파일 또는 막힌 까닭) · due(총괄실장 자리에서만 — 기한 바꾸기). 지금 답할 수 있는 물음은 적지 않는다.',
     input_schema: { type: 'object', properties: {
-      do: { type: 'string', enum: ['create', 'list', 'report', 'move', 'drop'] },
+      do: { type: 'string', enum: ['create', 'list', 'report', 'move', 'drop', 'due'] },
       text: { type: 'string', description: 'create — 세무사님 말씀 그대로(줄이거나 넓히지 않음)' },
       team: { type: 'string', description: 'create·move — 팀 이름(예: 법령지침팀)' }, help: { type: 'string', description: 'create — 함께 할 팀' },
       out: { type: 'string', description: 'create — 내놓을 것' }, kind: { type: 'string', enum: ['file', 'answer'], description: 'create — 파일로 내놓나 글로 답하나' },
-      due: { type: 'string', description: 'create — YYYY-MM-DD, 말씀에 있을 때만' }, priority: { type: 'string', enum: ['법정기한', '급함', '보통'] },
+      due: { type: 'string', description: 'create — YYYY-MM-DD, 말씀에 있을 때만 · due — 새 기한' }, priority: { type: 'string', enum: ['법정기한', '급함', '보통'] },
       no_case: { type: 'boolean', description: 'create — 지금 사건과 관련 없는 일이면 true' },
-      id: { type: 'string', description: 'move·drop — 지시 번호' },
+      id: { type: 'string', description: 'move·drop·due — 지시 번호' }, why: { type: 'string', description: '총괄실장 자리에서 move·due — 까닭' },
+      decided: { type: 'array', description: 'report — 총괄실장·비서실·혁신실·인사실·예산실이 스스로 정한 것만', items: { type: 'object', properties: { kind: { type: 'string' }, what: { type: 'string' }, why: { type: 'string' } }, required: ['kind', 'what', 'why'] } },
       result: { type: 'string', description: 'report — 결과(결론 먼저)' }, files: { type: 'array', items: { type: 'string' }, description: 'report — 저장한 파일 주소나 ID' }, blocked: { type: 'string', description: 'report — 못 한 까닭과 세무사님이 정하실 것' }
     }, required: ['do'] }
   },
@@ -9058,7 +9059,7 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
         if (pg) return { type: 'tool_result', tool_use_id: block.id, is_error: true, content: pg };
         const rg = nxCaseId_ && typeof ntxToolGate_ === 'function' ? ntxToolGate_(block, nxCaseId_, messages) : null;
         if (rg && rg.back) return rg.back;
-        const r = runToolBlock_(block);
+        let r; try { or_actOn_(body); r = runToolBlock_(block); } finally { or_actOff_(); } // [2026-12-31 위임전결규정] 이 도구가 도는 동안만 「어느 자리가 부름」을 켠다
         if (rg && r && !r.is_error) { if (typeof r.content === 'string') r.content += rg.tail; clientActions.push({ type: 'gas_note', unread: rg.unread, cut: rg.cut }); }
         // [2026-12-08 넥스 답 검문 가] 아래 꼬리는 넥스가 틀린 근거를 고치라고 주는 글이다 — 넥스가 채팅에 옮겨 적던 것을 막고(머리 한 줄), 같은 결과를 GAS가 답 아래 회색 줄로 직접 보인다(gas_note → NexGate.js nxGateGasLine_)
         if (citeRes && r && !r.is_error && typeof r.content === 'string') r.content += '\n[아래는 넥스만 보는 줄 — 채팅 답에 옮겨 적지 않는다(GAS가 화면에 따로 보인다). ❌가 있으면 고쳐서 다시 저장만 한다]' + (citeRes.error ? '\n[근거 확인 실패] ' + citeRes.error : (citeNexNote_(citeRes) + (citeRes.tax && typeof citeTaxNote_ === 'function' ? citeTaxNote_(citeRes.tax) : '')));
@@ -16719,6 +16720,10 @@ function work_updateCase0_(params) {
       } catch (e) { /* 납세자 동기화 실패해도 저장은 계속 */ }
     }
     const wasCompleted = row[col.상태] === '완료'; // 아래서 덮어쓰기 전에 미리 기억해둔다
+    if (params.상태 !== undefined && or_actor_()) { // [2026-12-31 위임전결규정] 완료·취소와 그 되돌리기는 대표만 — 업무지시를 맡은 팀은 어느 도구로도 못 바꾼다
+      const s0 = String(row[col.상태] || '').trim(), s1 = String(params.상태).trim();
+      if (s0 !== s1 && (caseClosed_(s0) || caseClosed_(s1))) return { success: false, message: '사건을 완료·취소로 바꾸거나 되돌리는 것은 대표만 합니다 — 까닭을 적어 막힘으로 보고하세요.' };
+    }
     const oldStatus = String(row[col.상태] || '').trim(); // [2026.12.04 취소] 끝난 사건(완료·취소)으로 바뀌는 순간을 보려고
     const dueBefore = { due: sheetDateStr_(row[col.법정일]), base: sheetDateStr_(row[col.기준일]), ov: work_ovOf_(row[col.사건개요]), made: [sheetDateStr_(row[col.생성일]), sheetDateStr_(row[col.수정일])] }; // [2026-12-30] 경정청구 3개월 기한 다시 셈
     const oldSemok = row[col.세목]; // 세목이 실제로 바뀌었는지 판단하려고 덮어쓰기 전에 기억해둔다
@@ -16737,7 +16742,7 @@ function work_updateCase0_(params) {
     // [2026.12.04 취소 ㉢] 취소로 바꾸는 순간 — 남은 질문을 닫고(완료와 같게), 작업일지에 「사건 취소 — 사유」 한 줄. 취소에서 되돌리면 그것도 한 줄.
     if (params.상태 !== undefined && String(row[col.상태] || '').trim() !== oldStatus && (oldStatus === '취소' || String(row[col.상태] || '').trim() === '취소')) {
       const toCancel = String(row[col.상태] || '').trim() === '취소';
-      if (toCancel) { try { if (typeof ledgerCloseAllOpen_ === 'function') ledgerCloseAllOpen_(params.id, '사건 취소', '세무사님'); } catch (e) {} }
+      if (toCancel) { try { if (typeof ledgerCloseAllOpen_ === 'function') ledgerCloseAllOpen_(params.id, '사건 취소', WORK_WRITE_BY_); } catch (e) {} }
       try {
         let lg = []; try { lg = JSON.parse(row[col.작업일지] || '[]') || []; } catch (e) { lg = []; }
         if (!Array.isArray(lg)) lg = [];
@@ -16901,7 +16906,7 @@ function work_updateCase0_(params) {
     // 그대로 복구한다 — 단, 복구 시점에 기준일 등도 같이 바꿔서 recalc가 새로 일어났다면
     // 그 새 계산값이 우선(사용자가 그 요청에서 다른 것도 같이 바꾼 거라 더 최신 정보).
     if (params.상태 === '완료' && !wasCompleted) {
-      try { if (typeof ledgerCloseAllOpen_ === 'function') ledgerCloseAllOpen_(params.id, '사건 완료', '세무사님'); } catch (e) {} // [2026.11.12 질문 정리 ⑤ — 결정 다] 완료 사건에 답할 것이 남지 않게
+      try { if (typeof ledgerCloseAllOpen_ === 'function') { const cl = ledgerCloseAllOpen_(params.id, '사건 완료' + (WORK_WRITE_BY_ === '넥스' ? '(대화에서 넥스가 바꿈)' : ''), WORK_WRITE_BY_); if (cl && cl.closed) or_deleAdd_({ step: '자동', seat: 'GAS', kind: '완료 사건 질문 닫기', n: cl.closed, why: '완료로 바꿈: ' + WORK_WRITE_BY_, caseId: params.id }); } } catch (e) {} // [2026.11.12 질문 정리 ⑤ — 결정 다] 완료 사건에 답할 것이 남지 않게
       row[col.완료전법정일] = row[col.법정일];
       // [2026.09.16 버그수정] "시스템 개통 전에 이미 끝난 사건을 지금 완료 처리했더니 완료일이
       // 오늘(개통일 무렵) 날짜로 찍혀버린다"는 지적 — 예전엔 무조건 오늘 날짜로만 덮어써서,
@@ -18043,7 +18048,8 @@ function toolCreateWorkCase(input, contextPath) {
 function toolUpdateWorkCaseStatus(input, contextPath) {
   const resolved = work_resolveCase_(input, contextPath);
   if (resolved.error) return resolved;
-  return work_updateCase({ id: resolved.row[resolved.col.id], 상태: input.status });
+  const wb = WORK_WRITE_BY_; WORK_WRITE_BY_ = '넥스'; // [2026-12-31 위임전결규정] 넥스 도구로 바꾼 것을 「세무사님」으로 적지 않는다
+  try { return work_updateCase({ id: resolved.row[resolved.col.id], 상태: input.status }); } finally { WORK_WRITE_BY_ = wb; }
 }
 
 function toolAddWorkSubtask(input, contextPath) {
@@ -20839,6 +20845,7 @@ function caseProcRenameApply_(c, body) {
       const par = f.getParents(), folder = par.hasNext() ? par.next() : null;
       if (folder) { const mm = /^(.*?)(\.[A-Za-z0-9]{2,5})?$/.exec(nm); let k = 2; while (k < 50) { const it = folder.getFilesByName(nm); let clash = false; while (it.hasNext()) { if (it.next().getId() !== x.id) clash = true; } if (!clash) break; nm = mm[1] + '(' + (k++) + ')' + (mm[2] || ''); } }
       if (nm === old) { done.push({ id: x.id, old: old, name: nm, same: true }); return; }
+      if (or_actor_() && !tcBlandName_(old)) { errors.push({ id: x.id, why: '뜻이 있는 이름은 대표가 승인하셔야 바꿉니다(위임전결규정) — 바꿀 이름을 결과에 적으세요' }); return; }
       f.setName(nm);
       const newMod = DriveApp.getFileById(x.id).getLastUpdated().getTime(), carried = tcMemCarry_(x.id, oldMod, newMod);
       const rec = { id: x.id, old: old, name: nm, at: new Date().toISOString(), oldMod: oldMod, newMod: newMod, by: String(body.by || '세무사님').slice(0, 6) }; // [2026.11.12 2차 ①] 넥스(doc_organize)가 바꾼 것인지 남긴다
@@ -24591,9 +24598,9 @@ function caseProcDecide_(c, body) {
   const map = { done: 'done', 확인: 'done', 완료: 'done', 해소: 'done', 보류: '보류', 무시: '무시', 예정: '예정' };
   const d = map[String(body.d || body.decision || 'done').trim()];
   if (!d) return { ok: false, error: '결정은 확인(done)·보류·무시·예정 중 하나입니다.' };
-  const by = caseProcWho_('', body.by) === '넥스' ? '넥스' : '세무사님';
-  const note = String(body.note || '').slice(0, 200);
-  const out = { ok: true, closed: [], notFound: [], d: d };
+  const act = or_actor_(), by = act || caseProcWho_('', body.by) === '넥스' ? '넥스' : '세무사님';
+  const note = ((act ? '[' + act.team + '] ' : '') + String(body.note || '')).slice(0, 200);
+  const out = { ok: true, closed: [], notFound: [], d: d }, no = [], Lq = act ? ledgerLoad_(c.id) : null; // [2026-12-31 위임전결규정] 팀이 닫을 때만
   caseProcPatch_(c.id, function (s) {
     s.decisions = s.decisions || {};
     const rem = Array.isArray(s.remaining) ? s.remaining : [];
@@ -24602,13 +24609,16 @@ function caseProcDecide_(c, body) {
       // [2026.10.27 E] 넥스 질문(nex:…)은 화면이 저장하기 전엔 remaining에 없을 수 있다 — 화면이 질문 글(text)을 함께 보내면 그대로 결정으로 남긴다
       if (!it && /^nex:/.test(qid) && body.text) it = { id: qid, text: String(body.text).slice(0, 200) };
       if (!it) { out.notFound.push(qid); return; }
+      if (act) { const lr = it.path && Lq.rows[it.path], w = or_actNoDecide_(d, lr ? or_askOwner_(lr) : it.turn === '세무사님'); if (w) { no.push(qid + ': ' + w); return; } }
       s.decisions[qid] = { d: d, at: caseProcToday_(), text: String(it.text || '').slice(0, 200), note: ((by === '넥스' ? '🤖 넥스: ' : '') + note).slice(0, 200) };
       if (d === 'done' || d === '무시') s.closed = (s.closed || []).filter(function (x) { return x.id !== qid; }).concat([{ id: qid, d: d === 'done' ? '확인' : d, text: String(it.text || '').slice(0, 120) }]).slice(-60);
       caseProcLogTo_(s, { by: by, what: '결정 ' + (d === 'done' ? '확인' : d), key: qid, detail: String(it.text || '').slice(0, 90) + (note ? ' — ' + note.slice(0, 90) : '') });
       out.closed.push(qid);
     });
   });
-  if (out.notFound.length && !out.closed.length) { out.ok = false; out.error = '그 질문이 저장된 질문 목록에 없습니다: ' + out.notFound.join(', ') + ' — 사건처리 조회(job_lookup caseproc)의 qid 그대로 보내 주세요.'; }
+  if (no.length) { out.refused = no; if (!out.closed.length) { out.ok = false; out.error = no[0]; } }
+  if (act) or_actClosed_(d, out.closed.length, c.id, body.note);
+  if (!no.length && out.notFound.length && !out.closed.length) { out.ok = false; out.error = '그 질문이 저장된 질문 목록에 없습니다: ' + out.notFound.join(', ') + ' — 사건처리 조회(job_lookup caseproc)의 qid 그대로 보내 주세요.'; }
   out.message = (out.closed.length ? '질문 ' + out.closed.length + '건을 ' + (d === 'done' ? '확인으로 닫음' : d + '로 표시') : '') + (out.notFound.length ? ' · 못 찾은 질문 ' + out.notFound.length + '건' : '');
   return out;
 }

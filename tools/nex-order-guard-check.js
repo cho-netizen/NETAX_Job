@@ -117,7 +117,8 @@ const CANCEL = [
 CANCEL.forEach(([n, mk]) => {
   must(n, mk('취소')); must(n, mk(' 취소 '));
   ok(/사건 취소/.test(g(n, mk('취소')) || ''), '취소를 막은 까닭이 안 적힘: ' + n);
-  ['진행', '보류', '완료', '', null, undefined].forEach(s => pass_(n, mk(s)));
+  must(n, mk('완료')); ok(/사건 완료/.test(g(n, mk('완료')) || ''), '완료를 막은 까닭이 안 적힘: ' + n); // [2026-12-31 위임전결규정]
+  ['진행', '보류', '', null, undefined].forEach(s => pass_(n, mk(s)));
 });
 pass_('job_propose_action', { action: 'case_update', params: { id: 'K1', 개요: '고객이 취소를 문의함' } });
 pass_('screen_action', { action: 'work_update_case', payload: { id: 'K1', 개요: '취소', 법정일: '2027-01-31' } });

@@ -220,7 +220,11 @@
     var draw = function(r){
       var nav = '<div style="display:flex; gap:6px; margin:8px 0;"><button type="button" class="ghost-btn" data-wk="' + E(shift(r.from, -7)) + '">앞 주</button>' + (r.from < r.last ? '<button type="button" class="ghost-btn" data-wk="' + E(shift(r.from, 7)) + '">다음 주</button>' : '') + '</div>';
       if (r.none) { out.innerHTML = nav + '<div>' + E(r.from) + ' 주의 보고는 보관된 것이 없습니다.</div>'; return; }
-      out.innerHTML = nav + pre(r.text) + '<div style="margin-top:14px; font-size:13px; line-height:1.6;"><b style="font-size:14px;">원본 보고</b> <span style="color:var(--sub);">' + (r.kept ? E(r.kept) + '에 비서실이 모아 보관한 그대로' : '아직 보관 전이라 지금 장부로 셈한 것') + '</span>'
+      // [2026-12-31 위임전결규정] 스스로 정한 것 — 요약에는 번호만, 여기서는 무엇을 왜 정했는지까지
+      var de = r.dele, dn = de ? de.rows.length + de.qs.length : 0, dele = !de ? '' : fold('<b>전결</b> ' + (de.err ? red('못 읽은 것 있음') : dn || de.auto ? '' : '없음'),
+        (de.err ? '<div>' + E(de.err) + '</div>' : '') + de.rows.map(function(o){ return '<div style="margin-top:6px;"><b>' + E(o.seat) + '</b> ' + E(o.kind) + (o.n > 1 ? ' ' + o.n + '건' : '') + ' <span style="color:var(--sub);">' + E(String(o.at).slice(5)) + (o.order ? ' · ' + E(o.order) : '') + '</span><div>' + E(o.what) + '</div><div style="color:var(--sub);">까닭: ' + E(o.why || '적지 않음') + '</div></div>'; }).join('')
+        + (de.qs.length ? '<div style="margin-top:6px;">팀장이 닫은 질문: ' + de.qs.map(function(q){ return E(q.name) + ' ' + q.n; }).join(' · ') + '</div>' : '') + (de.auto ? '<div>완료 사건의 남은 질문 ' + de.auto + '건이 저절로 닫힘</div>' : ''));
+      out.innerHTML = nav + pre(r.text) + '<div style="margin-top:14px; font-size:13px; line-height:1.6;"><b style="font-size:14px;">원본 보고</b> <span style="color:var(--sub);">' + (r.kept ? E(r.kept) + '에 비서실이 모아 보관한 그대로' : '아직 보관 전이라 지금 장부로 셈한 것') + '</span>' + dele
         + r.depts.map(function(d){ return fold('<b>' + E(d.name) + '</b> ' + cnt(d), d.teams.map(function(t){ return team(t, r); }).join('')); }).join('') + '</div>';
     };
     var busy = null, at = 0;

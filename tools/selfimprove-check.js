@@ -25,6 +25,7 @@ function env() {
     Utilities: { formatDate: (d, tz, f) => (f === 'yyyy-MM-dd' ? today : today + ' 02:10') },
     SpreadsheetApp: { create: () => ss, openById: id => { if (id !== 'SS1') throw new Error('없음'); return ss; }, newDataValidation: () => ({ requireValueInList() { return this; }, setAllowInvalid() { return this; }, build() { return {}; } }) },
     DriveApp: { getFileById: () => ({ moveTo() {} }) },
+    or_actor_: () => null, // 업무지시 자리에서 부른 것이 아님 — 그 갈래는 delegate-check.js
     getChiefManagerFolder_: () => ({}),
     ai_convFolder_: () => ({ getFilesByName: n => ({ hasNext: () => n in files, next: () => ({ setContent: t => { files[n] = t; } }) }), createFile: (n, t) => { files[n] = t; } }),
     commRoutineLog_: () => ({ last: routineLast }),

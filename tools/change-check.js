@@ -177,6 +177,8 @@ try { const np = require('./nex-parity-check.js'); np.block.forEach((b) => block
 try { require("./nex-trim-check.js").bad.forEach((b) => block.push("넥스 앞 단계 지키기: " + b)); } catch (e) { block.push("넥스 앞 단계 지키기 시험을 못 돌림: " + String((e && e.message) || e).slice(0, 200)); }
 // [2026-12-30 가-4] 사건 일에 써야 할 도구가 빠지지 않고, 한 일감 안에서 도구 목록이 바뀌지 않는지(tools/nex-tool-load-check.js)
 try { require("./nex-tool-load-check.js").bad.forEach((b) => block.push("넥스 도구 꺼내기: " + b)); } catch (e) { block.push("넥스 도구 꺼내기 시험을 못 돌림: " + String((e && e.message) || e).slice(0, 200)); }
+// [2026-12-31 위임전결규정] 팀이 정할 수 없는 것은 저장 함수 안에서 막히고, 스스로 정한 것은 「전결」에 남는지(tools/delegate-check.js)
+try { require("./delegate-check.js").bad.forEach((b) => block.push("위임전결: " + b)); } catch (e) { block.push("위임전결 시험을 못 돌림: " + String((e && e.message) || e).slice(0, 200)); }
 // [2026-12-30 나-1] 팀 AI 표시 셋과 막는 규칙·팀 도구가 일하는 도중 바뀌지 않는지(tools/nex-team-ai-check.js)
 try { require("./nex-team-ai-check.js").bad.forEach((b) => block.push("넥스 팀 AI: " + b)); } catch (e) { block.push("넥스 팀 AI 시험을 못 돌림: " + String((e && e.message) || e).slice(0, 200)); }
 // [2026-12-30 나-2] 두 답을 견주는 동안 사건·장부·파일·보내기가 그대로인지, 1만 원에서 멈추는지(tools/nex-compare-check.js)

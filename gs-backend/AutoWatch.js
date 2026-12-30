@@ -306,7 +306,7 @@ function awQuestionsNightly_(cases) {
   const out = { 줄세움: 0, 완료닫음: 0, 휴지통: 0 };
   (cases || []).forEach(function (c) {
     try {
-      if (caseClosed_(c)) { if (typeof ledgerNexTurnCount_ === 'function' && typeof ledgerCloseAllOpen_ === 'function') { const q = ledgerQRead_(c.id); if (q.remaining.some(function (it) { return !(q.decisions[it.id] && q.decisions[it.id].d); })) { const r = ledgerCloseAllOpen_(c.id, '사건 완료(밤 점검)', 'GAS'); out.완료닫음 += (r && r.closed) || 0; } } return; }
+      if (caseClosed_(c)) { if (typeof ledgerNexTurnCount_ === 'function' && typeof ledgerCloseAllOpen_ === 'function') { const q = ledgerQRead_(c.id); if (q.remaining.some(function (it) { return !(q.decisions[it.id] && q.decisions[it.id].d); })) { const r = ledgerCloseAllOpen_(c.id, '사건 완료(밤 점검)', 'GAS'); if (r && r.closed) { out.완료닫음 += r.closed; or_deleAdd_({ step: '자동', seat: 'GAS', kind: '완료 사건 질문 닫기', n: r.closed, why: '밤 점검', caseId: c.id }); } } } return; }
       if (String(c.상태 || '') !== '진행' || awVirtual_(c)) return;
       if (typeof ledgerNexTurnCount_ === 'function' && ledgerNexTurnCount_(c.id) > 0 && typeof cpNexQEnqueue_ === 'function') { cpNexQEnqueue_(c.id); out.줄세움++; }
     } catch (e) {}

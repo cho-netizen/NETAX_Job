@@ -624,6 +624,9 @@ function si_set_(body) {
   return withLock_(10000, function () {
     var book = si_book_(), rows = si_read_(book.sh), o = rows.filter(function (x) { return x.id === id; })[0], today = si_today_();
     if (!o) return { ok: false, error: id + ' 줄이 장부에 없음' };
+    var act = (st === '닫음' || st === '넘김') && or_actor_(); // [2026-12-31 위임전결규정] 업무지시로 닫을 때 — 혁신실만, 급한 것과 대표 건의는 대표만
+    if (act && (act.team !== '혁신실' || /^req:/.test(o.fp) || +o.pri === 1)) return { ok: false, error: '개선 줄은 혁신실만 닫고, 급한 것과 대표 건의는 대표만 닫습니다 — 닫지 말고 결과에 적는다' };
+    if (act) why = ('혁신실: ' + why).slice(0, 200);
     if (closeNoFix && (+o.seen || 0) >= 3) return { ok: false, error: id + '는 ' + o.seen + '번 되풀이된 줄이라 「결함 아님」만으로 닫지 않습니다 — 고친 커밋(또는 바깥 원인·세무사님 몫)을 까닭에 적어 주세요' };
     o.status = st; o.changed = today; o.why = why || (st === '새로' ? '다시 엶(' + today + ')' : o.why);
     if (st === '반영됨') o.shipped = o.shipped || today;
@@ -633,6 +636,11 @@ function si_set_(body) {
     try { PropertiesService.getScriptProperties().setProperty('SELFIMP_SUM', JSON.stringify(sum)); si_writeTop_(sum); } catch (e) {}
     return { ok: true, row: o, summary: sum };
   });
+}
+// [2026-12-31 위임전결규정] 그 주에 혁신실이 스스로 닫은 줄(밤 작업·업무지시) — 화면에서 세무사님이 닫으신 것은 뺀다. NexOrders.js 주간 업무보고가 읽는다
+function si_closedBy_(from, to) {
+  if (!PropertiesService.getScriptProperties().getProperty('SELFIMP_SHEET_ID')) return [];
+  return si_read_(si_book_().sh).filter(function (o) { return (o.status === '닫음' || o.status === '넘김') && /^(밤 작업|혁신실): /.test(o.why) && o.changed >= from && o.changed <= to; });
 }
 // 아침 브리핑 한 줄 — 밤사이 새로 생긴 급함 1이 있을 때만
 function si_briefLine_() {
