@@ -130,6 +130,15 @@ t('옮긴 뒤 옛 일감의 보고는 새 일에 안 적힘', !tool({ do: 'repor
 t('오류로 끝나면 막힘', finish(a1, 'error', { error: '한도' }).status === '막힘');
 t('보고 없이 답만 해도 결과로 남음', /답은 이것/.test(finish(a3, 'done', { reply: '답은 이것입니다', actions: [{ label: '문자 보내기' }] }).result) && /누르지 않고 남은 것/.test(row(a3).result));
 
+// [2026.12.30] 운영에서 시켜 보니 넥스가 보고 도구를 못 받고, 하다 만 답이 결과로 올라갔다
+t('넥스 일감은 job 도구가 실리는 자리(aiPanel)로', Object.values(jobs).length > 0 && Object.values(jobs).every(j => j._b.context && j._b.context.aiPanel === 'order'));
+{ const J = { kind: 'order', round: 2, maxRounds: 16, messages: [{ role: 'user', content: 'x' }] };
+  t('보고 없이 끝내려 하면 한 번만 돌려보냄', /work_order do=report/.test(ctx.or_back_(J)) && ctx.or_back_(J) === '');
+  const rp = { role: 'assistant', content: [{ type: 'tool_use', name: 'work_order', input: { do: 'report', result: '됨' } }] };
+  t('보고했거나 다른 대화·단계 끝이면 안 돌려보냄', ![{ messages: [rp] }, { kind: 'chat' }, { round: 15 }].some(x => ctx.or_back_(Object.assign({}, J, { orderBack: 0 }, x)))); }
+t('보고 없이 끝난 결과에는 덜 끝났을 수 있다는 알림', /덜 끝난 일일 수/.test(row(a3).result));
+t('넥스로 넘긴 까닭이 남음', /고객을 알아볼 말/.test(ctx.or_toNex_('말씀: 이름').why) && /말씀: 이름/.test(ctx.or_toNex_('말씀: 이름').why));
+
 // 8. 시트에 직접 적음·고침
 grid.push(['', '', '예규 찾기 시트에서']); grid.push(['', '', '안내장 홍보 문구']);
 min(61); ctx.or_tick_();

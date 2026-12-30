@@ -11,6 +11,8 @@ var OR_APP_FILE_ = '_업무지시_클로드앱.json', OR_APP_DONE_ = '_업무지
 var OR_OUT_DIR_ = '업무지시 결과';
 var OR_WAY_MIN_ = 60000;
 var OR_TO_NEX_ = '고객을 알아볼 말이 있어 넥스가 합니다';
+var OR_SAFE_WHY_ = ''; // [2026.12.30] 방금 검사에 걸린 자리 — 장부 기록에 까닭을 남긴다
+function or_toNex_(why) { return { toNex: true, why: OR_TO_NEX_ + (why ? '(' + String(why).replace(/^보내지 않음 — /, '').slice(0, 80) + ')' : '') }; }
 
 function or_viaOf_(ai) {
   ai = String(ai || '');
@@ -49,9 +51,11 @@ function or_ask_(o, manual, max) {
 
 // 바깥으로 나갈 글 — 말씀과 지난 결과에 하나라도 걸리면 '' (넥스가 한다). 매뉴얼은 고객 글이 아니라 「지워진」 같은 헛걸림만 [가림]으로 바꾸고, 합친 글은 보내기 전에 한 번 더 검사된다
 function or_askSafe_(o, manual, max) {
-  if (!aiFreeGate_(String(o.text || '') + '\n' + String(o.result || ''), { mode: 'issue' }).ok) return '';
+  var g = aiFreeGate_(String(o.text || '') + '\n' + String(o.result || ''), { mode: 'issue' }); OR_SAFE_WHY_ = '';
+  if (!g.ok) { OR_SAFE_WHY_ = '말씀: ' + (g.why || ''); return ''; }
   var m = freeGateMask_(String(manual || ''), { mode: 'issue' });
-  return m.blocked ? '' : or_ask_(o, m.text, max);
+  if (m.blocked) { OR_SAFE_WHY_ = '매뉴얼을 가려도 남음'; return ''; }
+  return or_ask_(o, m.text, max);
 }
 
 function or_wayStuck_(o, why) {
@@ -80,25 +84,25 @@ function or_runWay_(way, o, manual) {
   } catch (e) { return or_wayStuck_(o, String((e && e.message) || e)); }
 }
 function or_runFree_(o, manual) {
-  var ask = or_askSafe_(o, manual, 6000); if (!ask) return { toNex: true, why: OR_TO_NEX_ };
+  var ask = or_askSafe_(o, manual, 6000); if (!ask) return or_toNex_(OR_SAFE_WHY_);
   var r = geminiAsk_free_('team', { question: ask });
   if (r.ok) {
     var f = or_finish_(o.id, o.job, { result: r.답 + '\n\n[알림] 무료 제미니의 답입니다. 금액·날짜는 바꿔 보냈으니 답 속 숫자와 조문은 원문으로 확인하세요.' });
     return f.ok ? { ok: true } : f;
   }
-  if (r.보냄 === false) return { toNex: true, why: OR_TO_NEX_ };
+  if (r.보냄 === false) return or_toNex_('보내기 직전: ' + String(r.why || r.error || '').replace(/^보내지 않음 — /, ''));
   return or_wayStuck_(o, r.why || r.error);
 }
 function or_runFlow_(o, manual) {
   var ask = or_askSafe_(o, manual, 6000), cache = CacheService.getScriptCache();
-  if (!ask) return { toNex: true, why: OR_TO_NEX_ };
+  if (!ask) return or_toNex_(OR_SAFE_WHY_);
   if (cache.get('or_flow_wait')) return { wait: true };
   var r = geminiAsk_flow_('general', { question: ask, nowait: true });
   if (r.ok && r.번호) {
     var s = or_set_(o.id, o.job, function (x) { if (x.status !== '하는 중') return false; x.job = 'flow_' + r.번호 + '_' + String(x.job).split('_').pop(); or_log_(x, '자동 흐름에 물음 ' + r.번호); });
     return s && s.success ? { ok: true } : { ok: false, why: (s && s.error) || '그사이 지시가 바뀌었습니다' }; // 못 적었으면 번호 없는 채로 남아 10분 뒤 막힘
   }
-  if (r.보냄 === false && r.걸린것) return { toNex: true, why: OR_TO_NEX_ };
+  if (r.보냄 === false && r.걸린것) return or_toNex_(r.why);
   if (r.보냄 === false) { cache.put('or_flow_wait', '1', 180); return { wait: true }; }
   return or_wayStuck_(o, r.why || r.error);
 }

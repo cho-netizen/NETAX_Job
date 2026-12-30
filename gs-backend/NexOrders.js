@@ -213,7 +213,9 @@ function or_startNext_(quick) {
 // 넥스 일감으로 — 못 만들면 까닭을 돌려준다
 function or_runNex_(got, manual) {
   try {
-    var ctx = { currentView: '업무지시 ' + got.id };
+    // [2026.12.30] aiPanel이 없으면 job 도구(work_order·job_lookup·screen_action·사건 도구)가 실리지 않아 팀이 보고도 못 했다
+    //  currentView는 넣지 않는다 — 넣으면 「화면을 보고 계시니 짧게」가 실려 일을 끝내지 않고 짧은 답으로 멈춘다
+    var ctx = { aiPanel: 'order' };
     if (got.caseId) ctx.linkedCase = { id: got.caseId, name: or_caseName_(got.caseId) };
     var made = nxJob_create_({ jobId: got.job, convId: '', q: got.id + ' ' + got.text, kind: 'order', maxRounds: 16, messages: [{ role: 'user', content: caseProcAiMask_(or_prompt_(got, manual)) }], context: ctx, order: { id: got.id, job: got.job, team: got.team, text: got.text } });
     return !made || made.error ? '일감을 만들지 못했습니다' + (made && made.error ? ' — ' + made.error : '') : '';
@@ -224,7 +226,7 @@ function or_prompt_(o, manual) {
   return '[업무지시 ' + o.id + ' — ' + o.team + '이 맡음]\n당신은 지금 넥스의 ' + o.team + ' 자리에서 일한다. 아래 매뉴얼과 대표(세무사님)의 지시를 함께 읽고 끝까지 한다. 매뉴얼과 지시가 다르면 지시를 따른다.\n\n'
     + '■ 대표의 말씀(그대로)\n' + o.text + '\n\n■ 내놓을 것: ' + o.out + '\n■ 기한: ' + o.due + ' (' + o.pri + ')' + (o.help ? '\n■ 돕는 팀: ' + o.help : '')
     + (o.result || o.why ? '\n\n■ 지난번에 내놓은 것(다시 시키심)\n' + (o.result || o.why).slice(0, 3000) : '')
-    + '\n\n■ 끝내는 법\n- 다 했으면 work_order do=report에 result(결과 전체)를 넣어 보고한다. 문서를 만들었으면 files에 그 파일 주소를 넣는다 — GAS가 그 파일이 정말 있는지 본다.\n'
+    + '\n\n■ 끝내는 법\n- 보고 있는 분이 없다. 「이어서 하겠습니다」로 멈추거나 되묻지 말고 도구로 끝까지 한 뒤 보고한다. 채팅 답을 짧게 쓰라는 규칙은 이 보고에 쓰지 않는다.\n- 다 했으면 work_order do=report에 result(결과 전체)를 넣어 보고한다. 문서를 만들었으면 files에 그 파일 주소를 넣는다 — GAS가 그 파일이 정말 있는지 본다.\n'
     + '- 더 할 수 없으면 work_order do=report에 blocked(무엇이 없어서 못 하는지, 대표가 무엇을 정하거나 주시면 되는지)를 넣는다. 억지로 채우지 않는다.\n'
     + '- 신고 제출·고객에게 보내기·돈·지우기·운영 반영은 대표만 한다. 준비까지만 하고, 무엇이 남았는지 result에 적는다. 이 자리에는 [실행] 카드를 누를 분이 없으니 카드로 넘기지 않는다.\n'
     + '- 여기 답은 대표의 채팅창에 뜨지 않는다. 보고한 것만 「오늘」 화면 「업무지시」 카드에 뜬다.\n\n■ ' + o.team + ' 매뉴얼\n' + String(manual).slice(0, 30000);
@@ -256,6 +258,15 @@ function or_check_(o) {
   }
   return '';
 }
+// [2026.12.30] 보고하지 않고 끝내려 하면 한 번만 돌려보낸다(NexJob.js nxJob_applyRes_) — 「이어서 하겠습니다」로 끝난 일이 다 된 것처럼 올라가지 않게
+function or_reported_(job) {
+  return ((job && job.messages) || []).some(function (m) { return m && m.role === 'assistant' && Array.isArray(m.content) && m.content.some(function (b) { return b && b.type === 'tool_use' && b.name === 'work_order' && b.input && b.input.do === 'report'; }); });
+}
+function or_back_(job) {
+  if (!job || job.kind !== 'order' || job.orderBack || (job.round || 0) + 1 >= (job.maxRounds || 0) || or_reported_(job)) return '';
+  job.orderBack = 1;
+  return '[업무지시 — GAS 자동] 아직 보고하지 않았다. 하겠다고 한 일이 남았으면 지금 도구로 끝까지 하고, 다 했으면 work_order do=report에 result(결과 전체)를, 더 할 수 없으면 blocked(무엇이 없어서 못 하는지)를 넣어 부른다. 글로만 답하고 끝내지 않는다.';
+}
 // 일감이 끝났을 때(NexJob.js nxJob_end_) — 팀이 보고한 것을 GAS가 보고 장부에 「확인 기다림」 또는 「막힘」으로
 function or_jobDone_(job) {
   var od = job && job.base && job.base.order;
@@ -265,7 +276,7 @@ function or_jobDone_(job) {
     if (o.status !== '하는 중') return false;
     if (o.team !== od.team || o.text !== od.text) { o.status = '받음'; o.job = ''; o.result = ''; o.files = ''; or_log_(o, '하시던 중 지시를 고치셔서 다시'); return; }
     if (job.status !== 'done') { o.status = '막힘'; o.why = o.why || ('일하다 멈췄습니다 — ' + String(job.error || job.status).slice(0, 200)); or_log_(o, '막힘(멈춤)'); return; }
-    if (!o.result && !o.why) { var raw = String((job.gate && job.gate.raw) || job.reply || ''); o.result = raw.slice(0, 20000); if (!o.files && /^파일/.test(o.out)) o.files = (raw.match(/https:\/\/\S*google\.com\/\S+/g) || []).join('\n'); or_log_(o, '보고 없이 끝나 답을 결과로'); }
+    if (!o.result && !o.why) { var raw = String((job.gate && job.gate.raw) || job.reply || ''); o.result = raw.slice(0, 20000); if (!o.files && /^파일/.test(o.out)) o.files = (raw.match(/https:\/\/\S*google\.com\/\S+/g) || []).join('\n'); o.result += '\n\n[알림] 팀이 보고 없이 끝냈습니다 — 덜 끝난 일일 수 있습니다.'; or_log_(o, '보고 없이 끝나 답을 결과로'); }
     if (acts.length) o.result += '\n\n[누르지 않고 남은 것] ' + acts.join(' · ');
     var bad = o.why ? '' : or_check_(o);
     if (bad) o.why = bad;

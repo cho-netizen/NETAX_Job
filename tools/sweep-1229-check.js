@@ -29,7 +29,7 @@ r = edit('겹침.md'); ok('둘이면 고치지 않고 후보', got.length === 0 
 r = edit('없는것.md'); ok('없으면 까닭', got.length === 0 && /찾지 못했다/.test(r.error), r);
 edit('1AbC_d-9xyzABCDEFGHIJKLMN'); ok('파일 번호는 그대로', got[0] === '1AbC_d-9xyzABCDEFGHIJKLMN', got);
 // S-0154 — 웹 도구와 넥스 도구를 같이 부른 차례
-vm.runInContext(['aiPairServerTools_', 'aiServerToolWaiting_'].map(cut).join(''), ctx);
+vm.runInContext(['aiPairServerTools_', 'aiServerToolWaiting_', 'aiDropToolSearch_'].map(cut).join(''), ctx);
 const U = { role: 'user', content: '물음' }, W = { type: 'server_tool_use', id: 's1', name: 'web_fetch' }, T = { type: 'tool_use', id: 't1', name: 'x' }, R = { type: 'tool_result', tool_use_id: 't1', content: '값' }, N = { type: 'text', text: '되새김' }, WR = { type: 'web_fetch_tool_result', tool_use_id: 's1' };
 const A = (...c) => ({ role: 'assistant', content: c }), Q = (...c) => ({ role: 'user', content: c }), ty = m => m.map(x => Array.isArray(x.content) ? x.content.map(b => b.type).join('+') : 'str').join(' / ');
 const pair = (m, on) => ty(ctx.aiPairServerTools_(m, on));
@@ -38,6 +38,10 @@ ok('이어 받은 뒤에도 그 자리 글 없음', pair([U, A(W, T), Q(R, N), A
 ok('도구를 거둔 요청이면 부름을 걷음', pair([U, A(W, T), Q(R, N)], false) === 'str / tool_use / tool_result+text', 0);
 ok('끝내 안 온 옛 부름은 걷음', pair([U, A(W), Q(N)], true) === 'str / text / text', 0);
 ok('짝 있는 것은 그대로', pair([U, A(W, WR, T), Q(R, N)], true) === 'str / server_tool_use+web_fetch_tool_result+tool_use / tool_result+text', 0);
+// [2026-12-30] 단계 한도 마무리 — 도구 찾기 자취(tool_reference)만 걷고 웹 도구·넥스 도구는 그대로
+{ const S = { type: 'server_tool_use', id: 's9', name: 'tool_search_tool_bm25' }, SR = { type: 'tool_search_tool_result', tool_use_id: 's9', content: {} };
+  ok('도구 찾기 자취만 걷음', ty(ctx.aiDropToolSearch_([U, A(S, SR, W, WR, T), Q(R)])) === 'str / server_tool_use+web_fetch_tool_result+tool_use / tool_result', 0);
+  ok('자취뿐인 차례는 글 한 줄로', ty(ctx.aiDropToolSearch_([U, A(S, SR)])) === 'str / text', 0); }
 ok('기다림 알아봄', ctx.aiServerToolWaiting_([U, A(W, T), Q(R)]) && !ctx.aiServerToolWaiting_([U, A(W, WR, T), Q(R)]), 0);
 // S-0270 — 공동주택가격 조회가 환산취득가액 계산 칸으로 이어짐
 vm.runInContext(['assemblePnu_', 'cpOfficialYear_', 'officialPriceForNex_'].map(cut).join(''), ctx);

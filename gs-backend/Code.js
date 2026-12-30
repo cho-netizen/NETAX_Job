@@ -7364,6 +7364,15 @@ function aiPairServerTools_(messages, webOn) {
   }
   return out;
 }
+// [2026-12-30] 도구 찾기로 펼친 계산기를 이번에는 싣지 않으면(단계 한도 마무리·도구 찾기를 끈 때) 앞 차례의 찾은 자취가 「없는 도구를 가리킴」 오류(400)로 대화를 멈춘다 → 그 자취만 걷는다. 부른 계산과 결과는 그대로.
+function aiDropToolSearch_(messages) {
+  const isTs = function (b) { return !!b && (b.type === 'tool_search_tool_result' || (b.type === 'server_tool_use' && /^tool_search_tool/.test(String(b.name || '')))); };
+  return (messages || []).map(function (m) {
+    if (!m || m.role !== 'assistant' || !Array.isArray(m.content) || !m.content.some(isTs)) return m;
+    const left = m.content.filter(function (b) { return !isTs(b); });
+    return Object.assign({}, m, { content: left.length ? left : [{ type: 'text', text: '(계산 도구를 찾음)' }] });
+  });
+}
 // 마지막 차례가 웹 도구 결과를 기다리는 중인가 — 그러면 도구 결과 뒤에 아무 말도 붙이지 않는다
 function aiServerToolWaiting_(messages) {
   const n = (messages || []).length, a = n && messages[n - 1].role === 'user' ? messages[n - 2] : null;
@@ -7558,7 +7567,7 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
   // 내용을 캐시로 재사용하지 못함) — 도구를 여러 번 불러야 하는 무거운 질문일수록 이 낭비가
   // 라운드 수만큼 누적된다. 매 요청의 마지막 메시지 끝에 캐시 경계를 찍어두면, 다음 라운드가
   // 왔을 때(메시지가 몇 개 더 늘어난 상태) 그 경계까지는 그대로 캐시 재사용된다.
-  let messages = withMessagesCacheBreakpoint_(aiPairServerTools_(trimOldToolResults_(aiMaskMessages_(aiPlainMessages_(body.messages))), !body.forceWrapUp));
+  let messages = withMessagesCacheBreakpoint_(aiPairServerTools_((function (ms) { return toolSearchOn_ ? ms : aiDropToolSearch_(ms); })(trimOldToolResults_(aiMaskMessages_(aiPlainMessages_(body.messages)))), !body.forceWrapUp));
   let result = null, status = null;
   let truncationRetries = 0; // content 파라미터가 토큰한도로 잘린 걸 감지했을 때 자동 재시도 횟수(최대 2회)
   const clientActions = []; // 문서수정/관계도수정/폴더이동 요청을 모아뒀다가 이번 라운드 응답에 함께 실어보낸다.
