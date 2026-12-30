@@ -504,7 +504,7 @@
   }
   function nxPhoneBarSync_(name){
     var cur = name || (function(){ var v = document.querySelector('#centerWork > .view.active'); return v ? v.id.replace(/^view-/, '') : ''; })();
-    var key = cur; try { if (typeof nxCbIsCaseView_ === 'function' && nxCbIsCaseView_(cur)) key = 'casehandling'; } catch (e) {} // 사건 머리줄이 아직 안 만들어졌을 때도 끊기지 않게
+    var key = cur === 'week' ? 'dashboard' : cur; try { if (typeof nxCbIsCaseView_ === 'function' && nxCbIsCaseView_(cur)) key = 'casehandling'; } catch (e) {} // 사건 머리줄이 아직 안 만들어졌을 때도 끊기지 않게
     document.querySelectorAll('#nxPhoneBar [data-pb]').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-pb') === key); });
   }
   (function(){
@@ -1887,6 +1887,7 @@
     collections: '수금',
     docs: '서류', taxcalc: '계산', print: '세액인쇄', taxplan: '절세', reportwriter: '보고서',
     'memo-text': '메모', 'memo-hand': '메모(손글씨)', reporthub: '보고서들', settings: '설정', manual: '매뉴얼',
+    week: '주간', // [2026-12-31]
     homepost: '홈페이지 글', // [2026-12-23]
     shortcuts: '바로가기',
     taxgap: '건전세정', // [2026.11.12] 요청 R2611040743
@@ -2132,7 +2133,7 @@
     var em = /^eumchat(?::(\w{1,40}))?$/.exec(v);
     if (em && typeof goToView_ === 'function'){ window.nxEumWant_ = em[1] || ''; goToView_('eumchat'); return; }
     if (c && typeof goToCaseHandling_ === 'function'){ goToCaseHandling_(c); return; }
-    if (v === 'weekly' && typeof goToView_ === 'function'){ goToView_('settings'); setTimeout(function(){ if (typeof window.nxWeekOpen_ === 'function') window.nxWeekOpen_(); }, 400); return; } // [2026-12-31] 비서실장 주간 요약의 [원본 보고 보기]
+    if (v === 'weekly' && typeof goToView_ === 'function'){ goToView_('week'); setTimeout(function(){ if (typeof window.nxWeekOpen_ === 'function') window.nxWeekOpen_(); }, 400); return; } // [2026-12-31] 비서실장 주간 요약의 [원본 보고 보기]
     if (/^(booking|workmanage|collections|clientmanage|casehandling)$/.test(v) && typeof goToView_ === 'function') goToView_(v);
   }
   function enterApp(){
@@ -2368,6 +2369,7 @@
       if (name === 'taxplan' && typeof initTaxPlan === 'function') initTaxPlan(); // [2026.10.21] 💡 절세플랜(taxplan.html) — 서버 호출 없음
       if (name === 'reportwriter' && typeof initReportWriter === 'function') initReportWriter();
       if (name === 'settings' && typeof initSettings === 'function') initSettings();
+      if (name === 'week' && typeof initWeek === 'function') initWeek(); // [2026-12-31] 주간(orgchart.html)
       if (name === 'homepost' && typeof initHomePost === 'function') initHomePost(); // [2026-12-23] 홈페이지 글(homepost.html)
       if (typeof nxScWarm_ === 'function') nxScWarm_(); // 어느 화면으로 들어오셔도 「홈택스 열어」가 되게 목록을 한 번 받아 둔다(로그인 뒤에만)
       if (name === 'shortcuts' && typeof initShortcuts === 'function') initShortcuts(); // [2026-12-24] 바로가기(shortcuts.html)
@@ -2654,6 +2656,7 @@
     showView(name);
     if (name === 'eumchat' && NX_SPLIT_ && NX_SPLIT_.on) return; // [2026-12-22] 나눈 화면 — 메뉴 불은 위 칸 화면 그대로
     name = nxBkAlias_(name); window.nxBkWantTab_ = '';
+    if (name === 'week') name = 'dashboard'; // [2026-12-31] 주간은 「오늘」 메뉴 안의 화면 — 메뉴 불은 오늘에
     var bkMenu = name === 'bookkeep' ? ({ board: 'bookkeep-board', pay: 'bookkeep-pay' }[(typeof BKB_ !== 'undefined' && BKB_.tab) || ''] || 'bookkeep') : (name === 'bizcalc' && !nxBzCaseId_() ? (window.nxBzFromTab_ === 'pay' ? 'bookkeep-pay' : 'bookkeep-board') : ''); // [2026-12-08] 기장대행 묶음의 메뉴 불
     if (typeof nxPhoneBarSync_ === 'function') nxPhoneBarSync_(name); // [2026.11.11] 폰 아래 탭 줄
     document.querySelectorAll('.menu-item[data-view]').forEach(function(i){
@@ -3575,6 +3578,7 @@
     collections: 'help-collections',
     docs: 'help-docs', taxcalc: 'help-taxcalc', taxplan: 'help-taxplan', reportwriter: 'help-reportwriter',
     'memo-text': 'help-memo-text', 'memo-hand': 'help-memo-text', settings: 'help-settings', reporthub: 'help-reporthub', ai: 'help-aisidebar', manual: 'help-toc',
+    week: 'help-week', // [2026-12-31]
     homepost: 'help-homepost', // [2026-12-23]
     shortcuts: 'help-shortcuts',
     taxgap: 'help-taxgap', // [2026.11.27] 건전세정 화면 ❓가 갈 곳이 없던 것

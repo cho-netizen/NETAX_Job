@@ -1,9 +1,33 @@
-<!-- [2026.12.25] 설정 › 조직·지침 탭 「조직도」 카드 — 세무사님 "설정에 조직도를 반영하고 구성원에 포커스를 올리면 담당업무가 펼치지도록 하자"
-     업무관리자 폴더의 「넥스_업무분장표.md」를 읽어 그대로 그린다(여기에 팀 이름·업무를 적어 두지 않는다). 표를 고치면 조직도도 따라 바뀐다. -->
+<!-- [2026-12-31] 주간 — 메뉴 「오늘」 화면 머리의 [오늘|주간]에서 고른다(메뉴 줄은 늘리지 않음). 세무사님 "조직도 및 업무분장 및 주간업무보고 등을 설정탭에 둘 것이 아니라 대시보드 성격이므로 오늘 다음에 배치해야" → 설정 › 조직·지침 탭의 카드를 이 화면으로 옮김.
+     조직도(12-25)는 업무관리자 폴더의 「넥스_업무분장표.md」를 읽어 그대로 그린다(여기에 팀 이름·업무를 적어 두지 않는다). 표를 고치면 조직도도 따라 바뀐다.
+     주간 업무보고는 서버 NexOrders.js or_week_(0원) — 세무사님 「모든 팀장 및 부장이 주간 업무보고를 해야한다」 -->
+<div class="view" id="view-week">
+  <div class="view-head"><h2>주간</h2><div class="nx-dw" role="group" aria-label="오늘·주간 고르기"><button type="button" data-dw="dashboard" aria-pressed="false">오늘</button><button type="button" data-dw="week" class="on" aria-pressed="true">주간</button></div></div>
+  <div class="view-body">
+    <div class="card" id="ogWeekCard">
+      <h3>주간 업무보고</h3>
+      <div class="og-head"><div class="og-guide">위는 비서실장 요약, 아래는 팀장·부장 원본 보고입니다(비용 0). 요약은 월요일 아침 6시에 텔레그램으로도 갑니다.</div><button type="button" class="ghost-btn" id="ogBtnWeek" title="지난주 보고를 다시 불러옵니다">지난주 보고 불러오기</button></div>
+      <div id="ogWeekOut"></div>
+    </div>
+    <div class="card" id="ogCard">
+      <h3>조직도·업무분장</h3>
+      <div class="og-head"><div class="og-guide">자리에 마우스를 올리거나 누르면 담당업무가 펼쳐집니다.</div><button type="button" class="ghost-btn" id="ogEdit" style="display:none;">업무분장표 고치기</button></div>
+      <div id="ogBody"></div>
+    </div>
+  </div>
+</div>
 <style>
-  #stOrgCard .og-head{ display:flex; align-items:center; justify-content:space-between; gap:8px; }
-  #stOrgCard .og-guide{ font-size:12.5px; color:var(--sub); margin:4px 0 12px; }
-  #stOrgBody{ position:relative; }
+  /* 단추가 화면 이름을 겸하므로 제목 글자는 읽어 주는 프로그램에만. 커버화면은 요약만이라 예전 제목 그대로 */
+  .nx-dw{ display:inline-flex; border:1px solid var(--navy); border-radius:8px; overflow:hidden; }
+  .nx-dw button{ font:inherit; font-size:15px; font-weight:700; line-height:1.3; padding:5px 18px; border:0; background:var(--panel); color:var(--navy); cursor:pointer; }
+  .nx-dw button.on{ background:var(--navy); color:#fff; cursor:default; }
+  .nx-dw button:focus-visible{ outline:2px solid var(--gold); outline-offset:-3px; }
+  body:not(.lay-cover) .view-head:has(> .nx-dw) > h2{ position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); margin:0; }
+  body.lay-cover .nx-dw{ display:none; }
+  body.lay-phone #view-week .og-head{ flex-wrap:wrap; } body.lay-phone #view-week .og-guide{ flex:1 1 100%; margin-bottom:0; }
+  #view-week .og-head{ display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  #view-week .og-guide{ font-size:12.5px; color:var(--sub); margin:4px 0 12px; }
+  #ogBody{ position:relative; }
   .og-top{ display:flex; flex-direction:column; align-items:center; }
   .og-row{ display:flex; flex-wrap:wrap; justify-content:center; gap:8px; }
   .og-line{ width:2px; height:14px; background:var(--gold); }
@@ -82,7 +106,7 @@
   }
 
   function render_(){
-    var box = document.getElementById('stOrgBody'); if (!box) return;
+    var box = document.getElementById('ogBody'); if (!box) return;
     var o = parse_(st_.md);
     st_.seats = []; st_.pinned = null;
     if (!o.depts.length) { box.innerHTML = '<div class="empty">업무분장표에서 부서 표를 찾지 못했습니다. 「업무분장표 고치기」로 표를 확인해 주세요.</div>'; return; }
@@ -100,14 +124,14 @@
 
   function close_(){
     clearTimeout(st_.timer); st_.pinned = null;
-    var p = document.getElementById('stOrgPop'); if (p) p.remove();
-    document.querySelectorAll('#stOrgBody .og-seat.on').forEach(function(b){ b.classList.remove('on'); b.setAttribute('aria-expanded', 'false'); });
+    var p = document.getElementById('ogPop'); if (p) p.remove();
+    document.querySelectorAll('#ogBody .og-seat.on').forEach(function(b){ b.classList.remove('on'); b.setAttribute('aria-expanded', 'false'); });
   }
   function open_(btn){
     if (btn.classList.contains('on')) { clearTimeout(st_.timer); return; }
     close_();
-    var box = document.getElementById('stOrgBody'), p = document.createElement('div');
-    p.id = 'stOrgPop'; p.className = 'og-pop'; p.innerHTML = st_.seats[+btn.dataset.og] || '';
+    var box = document.getElementById('ogBody'), p = document.createElement('div');
+    p.id = 'ogPop'; p.className = 'og-pop'; p.innerHTML = st_.seats[+btn.dataset.og] || '';
     box.appendChild(p);
     btn.classList.add('on'); btn.setAttribute('aria-expanded', 'true');
     // 글자 크기 확대가 걸려 있어도 맞게 — 화면에서 잰 값을 이 칸의 눈금으로 나눈다.
@@ -120,10 +144,10 @@
     p.style.left = Math.max(0, Math.min((b.left - r.left) / k, box.offsetWidth - p.offsetWidth)) + 'px';
     p.style.top = (up ? (b.top - r.top) / k - h - 4 : (b.bottom - r.top) / k + 4) + 'px';
   }
-  function seatOf_(t){ return t && t.closest ? t.closest('#stOrgBody .og-seat') : null; }
+  function seatOf_(t){ return t && t.closest ? t.closest('#ogBody .og-seat') : null; }
 
   function bind_(){
-    var box = document.getElementById('stOrgBody'); if (!box) return;
+    var box = document.getElementById('ogBody'); if (!box) return;
     box.addEventListener('pointerover', function(e){
       if (e.pointerType !== 'mouse') return;
       if (e.target.closest('.og-pop')) { clearTimeout(st_.timer); return; }
@@ -139,19 +163,16 @@
     document.addEventListener('click', function(e){
       var b = seatOf_(e.target);
       if (b) { if (st_.pinned === b) { close_(); return; } open_(b); st_.pinned = b; return; }
-      if (document.getElementById('stOrgPop') && !e.target.closest('.og-pop')) close_();
+      if (document.getElementById('ogPop') && !e.target.closest('.og-pop')) close_();
     });
-    document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && document.getElementById('stOrgPop')) close_(); });
-    document.getElementById('stOrgEdit').addEventListener('click', function(){
+    document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && document.getElementById('ogPop')) close_(); });
+    document.getElementById('ogEdit').addEventListener('click', function(){
       if (st_.fileId && typeof goToReportWriter_ === 'function') goToReportWriter_('', { fileId: st_.fileId, noDocTypeAsk: true });
     });
-    // 설정 화면을 열 때 조직·지침 탭이 켜져 있으면 읽는다(탭을 누를 때는 settings.html 이 부른다)
-    var v = document.getElementById('view-settings');
-    if (v) new MutationObserver(function(){ if (v.classList.contains('active') && document.getElementById('stOrgCard').style.display !== 'none') window.nxOrgLoad_(); }).observe(v, { attributes:true, attributeFilter:['class'] });
   }
 
   window.nxOrgLoad_ = function(){
-    var box = document.getElementById('stOrgBody'), tok = '';
+    var box = document.getElementById('ogBody'), tok = '';
     try { tok = sessionStorage.getItem('nxManageSessionToken') || ''; } catch (e) {}
     if (!box || !tok || st_.loading || Date.now() - st_.at < 15000) return;
     st_.loading = true;
@@ -166,7 +187,7 @@
     // [2026-12-31] 업무분장표 하나만 읽는다(예전엔 지침 파일 목록을 통째로 받아 늦었다). 지난번 받은 조직도가 있으면 먼저 그리고, 바뀌었으면 다시 그린다
     nxCacheFirstOnce_('sysadmin_org_get', {}).then(function(r){
       if (!r || r.error || !r.content) throw new Error((r && r.error) || '업무분장표를 읽지 못했습니다');
-      st_.fileId = r.fileId; document.getElementById('stOrgEdit').style.display = '';
+      st_.fileId = r.fileId; document.getElementById('ogEdit').style.display = '';
       if (r.content !== st_.md) { st_.md = r.content; render_(); }
     }).then(function(){
       if (st_.no === no) st_.loading = false;
@@ -179,4 +200,48 @@
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind_); else bind_();
 })();
+  // [2026-12-31] 주간 업무보고 — 서버 order_week, 비용 0. 위는 비서실장 요약, 아래는 부서·팀을 펼쳐 보는 원본
+  (function(){
+    var b = document.getElementById('ogBtnWeek'), out = document.getElementById('ogWeekOut'); if (!b || !out) return;
+    var E = function(s){ return escapeHtml(String(s == null ? '' : s)); };
+    var red = function(t){ return ' · <b style="color:#b3261e;">' + t + '</b>'; };
+    var cnt = function(x){ return '받음 ' + x.got + ' · 내놓음 ' + x.done + ' · 남음 ' + x.open + (x.stuck ? red('막힘 ' + x.stuck) : '') + (x.late ? red('늦음 ' + x.late) : '') + (x.wait ? ' · 확인 기다림 ' + x.wait : '') + (x.won ? ' · ' + Math.round(x.won).toLocaleString('ko-KR') + '원' : ''); };
+    var pre = function(t){ return '<div style="white-space:pre-wrap; font-size:13px; line-height:1.6;">' + E(t) + '</div>'; };
+    var shift = function(d, n){ var x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+    var fold = function(head, body){ return '<details style="margin:6px 0 0 10px;"><summary style="cursor:pointer; padding:4px 0;">' + head + '</summary><div style="margin:2px 0 6px 14px;">' + body + '</div></details>'; };
+    var item = function(i){
+      return '<div style="margin-top:6px;"><b>' + E(i.id) + '</b> [' + E(i.status) + (i.late ? ', 늦음' : '') + ']' + (i.due ? ' 기한 ' + E(i.due.slice(5)) : '') + '<div style="white-space:pre-wrap;">' + E(i.text) + '</div>' + (i.result ? '<div style="white-space:pre-wrap; color:var(--sub);">' + (i.status === '막힘' ? '막힌 까닭: ' : '결과: ') + E(i.result) + '</div>' : '') + '</div>';
+    };
+    var team = function(t, r){
+      var bg = t.name === '예산실' && r.budget ? pre(r.budget) : '';
+      if (t.idle && !bg) return '<div style="margin-left:10px; padding:4px 0; color:var(--sub);">' + E(t.name) + ' — 지난주 한 일 없음</div>';
+      return fold('<b>' + E(t.name) + '</b> ' + cnt(t), bg + (t.items.length ? t.items.map(item).join('') + (t.more ? '<div>그 밖에 ' + t.more + '건</div>' : '') : bg ? '' : '업무지시로 맡은 일은 없고 쓴 돈만 있습니다.'));
+    };
+    var draw = function(r){
+      var nav = '<div style="display:flex; gap:6px; margin:8px 0;"><button type="button" class="ghost-btn" data-wk="' + E(shift(r.from, -7)) + '">앞 주</button>' + (r.from < r.last ? '<button type="button" class="ghost-btn" data-wk="' + E(shift(r.from, 7)) + '">다음 주</button>' : '') + '</div>';
+      if (r.none) { out.innerHTML = nav + '<div>' + E(r.from) + ' 주의 보고는 보관된 것이 없습니다.</div>'; return; }
+      out.innerHTML = nav + pre(r.text) + '<div style="margin-top:14px; font-size:13px; line-height:1.6;"><b style="font-size:14px;">원본 보고</b> <span style="color:var(--sub);">' + (r.kept ? E(r.kept) + '에 비서실이 모아 보관한 그대로' : '아직 보관 전이라 지금 장부로 셈한 것') + '</span>'
+        + r.depts.map(function(d){ return fold('<b>' + E(d.name) + '</b> ' + cnt(d), d.teams.map(function(t){ return team(t, r); }).join('')); }).join('') + '</div>';
+    };
+    var busy = null, at = 0;
+    var load = function(from){
+      if (busy && !from) return busy;
+      out.textContent = '주간 업무보고를 불러오는 중…'; b.disabled = true;
+      var p = busy = callGas('order_week', from ? { from: from } : {}).then(function(r){
+        if (!r || r.success !== true) throw new Error((r && (r.message || r.error)) || '응답 없음');
+        if (busy === p){ draw(r); at = Date.now(); }
+      }).catch(function(err){ if (busy === p) out.textContent = '주간 업무보고를 불러오지 못했습니다: ' + (err && err.message ? err.message : err); }).then(function(){ if (busy === p){ busy = null; b.disabled = false; } });
+      return p;
+    };
+    b.addEventListener('click', function(){ load(''); });
+    out.addEventListener('click', function(ev){ var k = ev.target.closest ? ev.target.closest('[data-wk]') : null; if (k) load(k.getAttribute('data-wk')); });
+    // 화면을 열 때 — 5분 안에 받은 것이 있으면 보시던 그대로 둔다
+    window.nxWeekLoad_ = function(){ if (!busy && Date.now() - at < 300000) return Promise.resolve(); return load(''); };
+    // 텔레그램 [원본 보고 보기] — 주간 업무보고 자리로
+    window.nxWeekOpen_ = function(){ var go = function(){ document.getElementById('ogWeekCard').scrollIntoView({ block: 'start' }); }; go(); load('').then(go); };
+  })();
+  // 화면을 열 때 script.html showView 가 부른다
+  function initWeek(){ window.nxWeekLoad_(); window.nxOrgLoad_(); }
+  // [오늘|주간] — 두 화면 머리에 같은 단추
+  document.addEventListener('click', function(e){ var b = e.target.closest && e.target.closest('.nx-dw [data-dw]'); if (b && !b.classList.contains('on')) goToView_(b.getAttribute('data-dw')); });
 </script>
