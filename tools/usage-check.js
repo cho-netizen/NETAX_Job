@@ -100,7 +100,7 @@ for (const [mins, want] of [[248, '정상'], [256, '주의'], [328, '경고'], [
   E2.ctx.uwRunNightly_();
   ok(E2.sent.length === 0, '모두 괜찮으면 텔레그램 안 감');
 }
-// 6) 아침 브리핑 — 안 돌았으면 경고 줄, 주의는 △ 줄, 매달 1일 여유 요약
+// 6) 아침 브리핑 — 안 돌았으면 경고 줄, 주의는 △ 줄, 여유 요약은 주간보고로(12-31)
 {
   const E = makeEnv();
   let b = E.ctx.uwBrief_('2026-12-02', '2026-12-01');
@@ -113,7 +113,8 @@ for (const [mins, want] of [[248, '정상'], [256, '주의'], [328, '경고'], [
   const E1 = makeEnv({ now: new Date('2027-01-01T04:00:00+09:00') });
   E1.ctx.uwMeasure_();
   b = E1.ctx.uwBrief_('2027-01-01', '2026-12-31');
-  ok(b.extra.length === 1 && /이번 달 여유/.test(b.extra[0]) && /큼:/.test(b.extra[0]), '1일 여유 요약: ' + b.extra.join('|'));
+  ok(!b.extra.length, '매달 1일 브리핑에 따로 싣지 않음(예산실 주간보고로 옮김): ' + b.extra.join('|'));
+  const rw = E1.ctx.uwRoomWeek_(); ok(rw.big.length && !rw.old && rw.at, '주간보고용 여유: ' + JSON.stringify(rw)); ok(makeEnv().ctx.uwRoomWeek_().old, '잰 적이 없으면 재지 못함');
 }
 // 7) 설정 — 월 예산·몫 적기·지우기, 예산 넘을 빠르기면 주의
 {
@@ -143,11 +144,13 @@ for (const [mins, want] of [[248, '정상'], [256, '주의'], [328, '경고'], [
   ok(b.kinds[0].name === '넥스 대화' && b.kinds[0].won === 70000 && b.kinds[0].prev === 70000 && b.cases.length === 1 && b.cases[0].name === '시험사건', '일 종류·사건');
   const p = E.ctx.uwBudget_('2026-11'); ok(!p.cur && p.forecast === 70000 && !p.over && p.plans.find(x => x.name === '맥스').total === 100, '지난달 50달러면 맥스 총 100달러');
   E.ctx.uwRunNightly_(); E.ctx.uwRunNightly_(); ok(E.notices.filter(n => n.k === '예산').length === 1, '전망이 넘으면 알림 한 번');
-  ok(!E.ctx.uwBrief_('2026-12-14', '2026-12-13').extra.length, '월요일 8시 브리핑에는 겹쳐 싣지 않음');
+  ok(!E.ctx.uwBrief_('2026-12-14', '2026-12-13').extra.length, '월요일 브리핑에는 겹쳐 싣지 않음');
   const s = E.ctx.uwDispatch_({ action: 'uw_budget_set', plan: '맥스', creditUsd: '42.5', subPct: '' }); ok(s.ok && s.plan === '맥스' && s.manual.credit.usd === 42.5 && s.manual.credit.at === '2026-12-14' && !s.manual.sub, '요금제·잔액 적기');
   ok(E.ctx.uwBudget_('2026-11').plan === '울트라' && E.ctx.uwBudgetSet_({ plan: '없는것' }).ok === false, '지난달 요금제는 그대로·모르는 요금제는 거절');
   ok(E.ctx.uwNexLookup_().예산.쓴돈원 === 130000, '넥스 조회에 예산');
-  const F = wire(makeEnv({ now: new Date('2027-01-01T04:00:00+09:00') })); F.ctx.uwMeasure_(); const f = F.ctx.uwBrief_('2027-01-01', '2026-12-31').extra.join('|'); ok(/2026-12 넥스 92\.9달러/.test(f) && /맥스였다면 총 100달러/.test(f), '1일 지난달 한 줄: ' + f);
+  const F = wire(makeEnv({ now: new Date('2027-01-01T04:00:00+09:00') })); F.ctx.uwMeasure_(); ok(!F.ctx.uwBrief_('2027-01-01', '2026-12-31').extra.length, '1일 브리핑에 지난달 줄 없음');
+  F.setNow(new Date('2027-01-04T06:00:00+09:00')); const fw = F.ctx.uwWeek_(), f = F.ctx.uwWeekText_(fw); ok(/■ 지난달 결산\n· 2026-12 넥스 92\.9달러/.test(f) && /맥스였다면 총 100달러/.test(f) && /■ 무료 사용량·서버용량\(잰 때 2027-01-01/.test(f) && /⚠ 어젯밤 재지 못함/.test(f) && /여유 큼: /.test(f) && !/\d원/.test(f), '그달 첫 주간보고에 지난달 결산·여유: ' + f);
+  F.setNow(new Date('2027-01-11T06:00:00+09:00')); ok(F.ctx.uwWeek_().lastMonth === null, '둘째 월요일엔 지난달 결산 없음');
   { const T = E.ctx.uwTeams_, O = E.ctx.uwOrders_; sheets['2026-12'].push(row('2026-12-13', '넥스 대화', 40000, { t: '양도팀', i: 'W-1', q: '비과세 보라' }), row('2026-12-13', '판단 도구', 5000, { t: '양도팀', i: 'W-1' }), row('2026-12-13', '모델 견주기', 1000, { t: '양도팀', i: 'W-1' }));
     const b2 = E.ctx.uwBudget_('2026-12'), t = n => b2.teams.find(x => x.name === n) || {};
     ok(t('총괄실장').won === 70000 && t('총괄실장').prev === 70000 && t('양도팀').won === 45000 && t('양도팀').order === 45000 && t('팀을 모름').won === 60000 && t('인사실').won === 1000, '팀별 지출: ' + JSON.stringify(b2.teams));

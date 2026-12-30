@@ -13,11 +13,11 @@
 // ============================================================
 var SV_DIR_FILES_ = { words: '_말씀대장.json', ready: '_셀프혁신_준비.json', decide: '_셀프혁신_반영.json', card: '_셀프혁신_성적표.json' };
 // 밤에 꼭 돌아야 하는 일 — 이름표는 UsageWatch.js uwAddRun_ 이름 그대로. today = 5시 맞추기 때 이미 돈 것, yday = 어제 돈 것
-// [2026-12-22 고리 고침] due = 그 일이 오늘 끝났어야 하는 시각 — 아침 8시 브리핑 전에 셈하면(2시 밤 점검·4시 밤 감시 안·5시대 성적표) 어제 기록을 본다.
+// [2026-12-22 고리 고침] due = 그 일이 오늘 끝났어야 하는 시각 — 아침 6시 브리핑 전에 셈하면(2시 밤 점검·4시 밤 감시 안·5시대 성적표) 어제 기록을 본다.
 //  원인: 개선 후보 보고서(이 셈이 함께 돎)는 새벽 2시 밤 점검·4시 밤 감시 「안에서」, 그 일이 끝났다고 적기 전에 다시 만들어진다 →
 //  오늘 2·3·4시 일이 「안 돎」으로 세어져 S-0101~0103이 날마다 급함 1로 다시 보였다(헛경보 — 같은 날 5시 성적표는 빠진 일 0).
 var SV_BEATS_ = [
-  { label: '밤 점검(2시)', when: 'today', due: '08:00' }, { label: '규칙·AI 점검', when: 'today', due: '08:00' }, { label: '밤 감시(4시)', when: 'today', due: '08:00' },
+  { label: '밤 점검(2시)', when: 'today', due: '06:00' }, { label: '규칙·AI 점검', when: 'today', due: '06:00' }, { label: '밤 감시(4시)', when: 'today', due: '06:00' },
   { label: '1분 틱', when: 'today', due: '00:30' }, { label: '아침 브리핑', when: 'yday' }, { label: 'AI 명단 점검', when: 'yday' }
 ];
 var SV_PC_LATE_H_ = 30;      // PC 밤 작업 준비 파일이 이만큼 안 바뀌면 「안 돎」
@@ -225,7 +225,7 @@ function sv_tick_(force) {
     told = !!(s4 && s4.ok !== false); if (told) n++;
   }
   if (told) fresh.forEach(function (a) { sent['a:' + a.key] = sv_now_(); });
-  // [2026-12-17 봇 글 줄이기 ⑬] 밤 작업 문제(메모리 부족·밤 작업 안 돎)는 알기만 하면 되는 것 — 봇으로 보내지 않고 아침 8시 브리핑 셀프혁신 줄에(sv_briefLine_)
+  // [2026-12-17 봇 글 줄이기 ⑬] 밤 작업 문제(메모리 부족·밤 작업 안 돎)는 알기만 하면 되는 것 — 봇으로 보내지 않고 아침 6시 브리핑 셀프혁신 줄에(sv_briefLine_)
   if (r.j.problem && !sent['p:' + r.j.at]) { p.setProperty('SV_PROBLEM', JSON.stringify({ at: sv_now_(), t: String(r.j.problem).slice(0, 200) })); sent['p:' + r.j.at] = sv_now_(); }
   var ks = Object.keys(sent); if (ks.length > 300) ks.sort(function (a, b) { return sent[a] < sent[b] ? -1 : 1; }).slice(0, ks.length - 300).forEach(function (k) { delete sent[k]; });
   p.setProperty('SV_SENT', JSON.stringify(sent));

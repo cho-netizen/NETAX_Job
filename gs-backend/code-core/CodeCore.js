@@ -9756,7 +9756,7 @@ function toGeminiContents(messages) {
  * 스크립트 속성에 SOLAPI_API_KEY / SOLAPI_API_SECRET / SOLAPI_SENDER_PHONE / NX_REMINDER_PHONE
  * 4개가 모두 설정돼 있어야 실제로 발송된다(하나라도 없으면 조용히 아무 것도 안 함).
  * ⚠️ 이 함수 자체는 매일 자동으로 실행되지 않는다 — 아래 installDailyReminderTrigger()를
- * Apps Script 편집기에서 "실행" 버튼으로 한 번 눌러줘야 매일 아침 트리거가 걸린다(지금은 밤 점검이 저절로 건다 — 아침 8시, Briefing.js).
+ * Apps Script 편집기에서 "실행" 버튼으로 한 번 눌러줘야 매일 아침 트리거가 걸린다(지금은 밤 점검이 저절로 건다 — 아침 6시, Briefing.js).
  */
 function sendDailyDeadlineDigest() {
   // [2026-11-30 아침 브리핑] 세무사님 「매일아침 야간점검보고와 당일의 할일과 일정을 한꺼번에 브리핑받고 싶다」 — 마감만 싣던 아침알림을
@@ -9796,12 +9796,12 @@ function sendSolapiSms_(apiKey, apiSecret, from, to, text) {
 
 /**
  * 최초 1회만: Apps Script 편집기에서 이 함수를 선택하고 "실행" 버튼을 눌러주세요.
- * 이후 매일 아침 8시(Briefing.js BRF_HOUR_)에 sendDailyDeadlineDigest()가 자동으로 실행됩니다.
+ * 이후 매일 아침 6시(Briefing.js BRF_HOUR_)에 sendDailyDeadlineDigest()가 자동으로 실행됩니다.
  * (같은 이름의 트리거가 이미 있으면 중복 설치되지 않도록 먼저 지우고 새로 만듭니다.)
  */
 /**
  * 최초 1회만: Apps Script 편집기에서 이 함수를 선택하고 "실행" 버튼을 눌러주세요.
- * 이후 매일 아침 8시(Briefing.js BRF_HOUR_)에 sendDailyDeadlineDigest()가 자동으로 실행됩니다.
+ * 이후 매일 아침 6시(Briefing.js BRF_HOUR_)에 sendDailyDeadlineDigest()가 자동으로 실행됩니다.
  * (같은 이름의 트리거가 이미 있으면 중복 설치되지 않도록 먼저 지우고 새로 만듭니다.)
  */
 // [2026.10.22] 알림 한 통로 — 세무사님 "권장순서대로 하고 배포는 일괄배포하라"(기기 3종 검토 A-2).
@@ -9824,7 +9824,7 @@ function notifyOwner_(level, text, caseId) {
     if (r && r.success) return;
   }
   // [2026-12-17 봇 글 줄이기 ⑤] 보통 알림(「· …」 한 줄)은 봇으로 낱개로 보내지 않는다 — 17일 23통 중 22통이 새벽에 휴대폰을 깨웠고,
-  //  같은 내용이 대시보드 「답하실 것」과 아침 8시 브리핑 「밤사이 새 알림 n건」에 이미 나온다(텔레그램_봇글_전수검토_20261217.html). 아래 묶음에만 넣는다.
+  //  같은 내용이 대시보드 「답하실 것」과 아침 6시 브리핑 「밤사이 새 알림 n건」에 이미 나온다(텔레그램_봇글_전수검토_20261217.html). 아래 묶음에만 넣는다.
   try {
     withLockStrict_(5000, function () {
       const p = PropertiesService.getScriptProperties();
@@ -9971,15 +9971,15 @@ function placeSave_(body) {
 }
 function placeGet_() { try { return { success: true, place: JSON.parse(PropertiesService.getScriptProperties().getProperty(PLACE_PROP_) || 'null') }; } catch (e) { return { success: true, place: null }; } }
 function ensureDailyReminderTrigger_() {
-  // [2026-11-30 아침 브리핑] 없을 때뿐 아니라 시각이 정한 시각(아침 8시)과 다를 때도 다시 건다(Briefing.js)
+  // [2026-11-30 아침 브리핑] 없을 때뿐 아니라 시각이 정한 시각(아침 6시)과 다를 때도 다시 건다(Briefing.js)
   brfEnsureTrigger_();
 }
 function installDailyReminderTrigger() {
   ScriptApp.getProjectTriggers().forEach(function (t) {
     if (t.getHandlerFunction() === 'sendDailyDeadlineDigest') ScriptApp.deleteTrigger(t);
   });
-  ScriptApp.newTrigger('sendDailyDeadlineDigest').timeBased().everyDays(1).atHour(BRF_HOUR_).create();
-  PropertiesService.getScriptProperties().setProperty(BRF_HOUR_PROP_, String(BRF_HOUR_)); // [2026-11-30] 아침 8시
+  ScriptApp.newTrigger('sendDailyDeadlineDigest').timeBased().everyDays(1).atHour(BRF_HOUR_).nearMinute(15).create();
+  PropertiesService.getScriptProperties().setProperty(BRF_HOUR_PROP_, String(BRF_HOUR_)); // 아침 6시(Briefing.js)
 }
 
 /**

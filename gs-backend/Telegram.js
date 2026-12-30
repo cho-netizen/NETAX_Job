@@ -614,7 +614,7 @@ function tg_runCmd_(cmd) {
   if (cmd.k === 'help') {
     var cur = tg_cur_();
     return { text: '넥스 봇에서 쓰는 말' + (cur && cur.name ? ' (지금 사건: ' + cur.name + ')' : '') + '\n'
-      + '· 브리핑 — 밤 점검·오늘 할 일·오늘 일정·마감 한꺼번에(매일 아침 8시에 저절로 옴)\n· 오늘 — 오늘 일정(달력·상담 예약)·법정일·기한 지난 것(「오늘 일정은?」도 됨)\n· 내일 — 내일 일정·법정일(「내일 일정은?」도 됨)\n· 마감 — 14일 안 마감·기한 지남\n· 예약 — 승인 대기·앞으로 확정\n· 진행 — 진행 중 사건\n'
+      + '· 브리핑 — 밤 점검·오늘 할 일·오늘 일정·마감 한꺼번에(매일 아침 6시에 저절로 옴)\n· 오늘 — 오늘 일정(달력·상담 예약)·법정일·기한 지난 것(「오늘 일정은?」도 됨)\n· 내일 — 내일 일정·법정일(「내일 일정은?」도 됨)\n· 마감 — 14일 안 마감·기한 지남\n· 예약 — 승인 대기·앞으로 확정\n· 진행 — 진행 중 사건\n'
       + '· 상태 홍길동 — 그 사건 상태·최근 작업(사건 이름만 「홍길동」도 됨)\n· 사건 홍길동 양도 — 지금 사건으로(그다음부터 이름 없이)\n· 일반 — 지금 사건 풀기\n'
       + '· 메모 오늘 통화함 — 지금 사건 작업일지에(적기 전에 여쭘)\n· 홍길동 서류 받았음 — 작업일지에 서류 받음 한 줄\n'
       + '· 그 밖의 말 — 넥스에게 맡기고 끝나면 여기로 답(넥스 호출만큼 비용)\n· 음성 메시지도 받아써서 같은 차례로\n'
@@ -771,12 +771,12 @@ function tg_jobDone_(job) {
 function tg_autoHead_(h) { return '🤖 ' + String(h || '저절로 이어 하기').replace(/^\s*(📎|💬|🤖)\s*/, ''); }
 // 넥스 답이 「관련 없음」으로 끝난 것인가(NexFollow 지시 ② 「관련 없음 — 까닭 한 줄」)
 function tg_unrelated_(reply) { var s = String(reply || ''); return /^\s*(🤖\s*)?(관련\s*없음|무관합니다|무관\s*[—\-:])/.test(s) || /^[^\n]{0,40}관련\s*없음\s*[—\-:]/.test(s); }
-// 밤사이(밤 10시~아침 8시) 넥스가 저절로 한 일 — 아침 브리핑 한 줄 「밤사이 넥스가 한 일 n건」
+// 밤사이(밤 10시~아침 8시) 넥스가 저절로 한 일 — 어제 브리핑(아침 6시) 뒤로 적힌 것. 6~8시에 한 일은 다음 날 브리핑에 실린다. 아침 브리핑 한 줄 「밤사이 넥스가 한 일 n건」
 var TG_NIGHT_PROP_ = 'TG_NIGHT_DONE';
 function tg_nightList_() { try { return JSON.parse(tg_props_().getProperty(TG_NIGHT_PROP_) || '[]'); } catch (e) { return []; } }
 function tg_nightNote_(k) { try { withLockStrict_(5000, function () { tg_props_().setProperty(TG_NIGHT_PROP_, JSON.stringify(tg_nightList_().concat([{ at: Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm:ss').slice(0, 16), k: k }]).slice(-40))); }); } catch (e) {} }
 function tg_nightBrief_(yest) {
-  var a = tg_nightList_().filter(function (x) { return x && String(x.at) >= yest + ' 22:00'; }); if (!a.length) return '';
+  var a = tg_nightList_().filter(function (x) { return x && String(x.at) >= yest + BRF_SINCE_; }); if (!a.length) return '';
   var by = {}; a.forEach(function (x) { by[x.k] = (by[x.k] || 0) + 1; });
   return '밤사이 넥스가 한 일 ' + a.length + '건(' + Object.keys(by).map(function (k) { return k + ' ' + by[k]; }).join(' · ') + ')';
 }
@@ -901,7 +901,7 @@ function tg_connect_() {
   if (String(found.id) !== oldChat) { p.deleteProperty(TG_TOPIC_WORK_PROP_); p.deleteProperty(TG_TOPIC_SYS_PROP_); } // 대화방이 바뀌면 주제 번호는 새로
   var h = tg_setHook_();
   var group = found.type !== 'private';
-  tg_send_('넥스 봇에 이어졌습니다. 급한 알림·아침 8시 브리핑·상담신청·예약 확정이 문자 대신 여기로 오고, 「도움」으로 시킬 수 있는 말을 보실 수 있습니다.'
+  tg_send_('넥스 봇에 이어졌습니다. 급한 알림·아침 6시 브리핑·상담신청·예약 확정이 문자 대신 여기로 오고, 「도움」으로 시킬 수 있는 말을 보실 수 있습니다.'
     + (group ? '\n그룹 주제를 쓰시려면 「업무」 주제에서 /work, 「시스템」 주제에서 /sys를 한 번씩 보내 주세요(봇이 그룹 관리자여야 일반 말도 받습니다).' : ''));
   return { success: true, message: (group ? '그룹(' + (found.title || '') + ')' : '대화방(' + (found.first_name || '') + ')') + '을 이었습니다.' + (h.ok ? '' : ' 받는 길 걸기 실패: ' + h.error) };
 }

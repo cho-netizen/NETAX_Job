@@ -7,14 +7,15 @@
 //   📅 오늘 일정 — 구글 달력의 오늘 일정 + 오늘 확정 예약 + 승인 대기 예약 건수 + 내일 첫 일정 한 줄(㉣).
 //   ⏰ 마감 — 3일 안 법정일·기한 지난 사건·판정이 셈한 7일 안 기한(예전 아침알림 그대로) + 그 밖에(알림 묶음).
 //  지키는 것:
-//   · 매일 아침 8시(㉠), 주말·공휴일에도(㉥), 알릴 것이 없어도 한 줄은 보낸다(㉤ — 안 온 날이 고장인지 가릴 수 있게).
+//   · 매일 아침 6시(㉠ — 처음 8시, 세무사님 12-31 「비서실과 혁신실의 일일보고는 매일 아침 6시로 통일하라」. 혁신실 일일보고 = 이 글 「밤 점검」의 셀프혁신 줄), 주말·공휴일에도(㉥), 알릴 것이 없어도 한 줄은 보낸다(㉤ — 안 온 날이 고장인지 가릴 수 있게).
 //   · 넥스(AI)는 부르지 않는다(㉦) — 모으고 줄 세우는 일은 GAS만으로(0원).
 //   · 묶음 하나를 읽다가 오류가 나도 나머지는 보낸다. 못 읽은 묶음은 빈칸으로 넘기지 않고 「읽지 못함」이라고 적는다.
 //   · 봇으로 나가는 글은 봇 거르개(tg_filter_)를 거친다 — 전화·주민번호·계좌·금액은 지우고 이름은 그대로.
 //   · 봇이 실패하면 지금처럼 문자로(길이 한도 때문에 묶음마다 머리 줄과 첫 줄만).
 //  봇에 「브리핑」이라고 보내면 같은 글을 그때 기준으로 다시 받는다(알림 묶음은 꺼내지 않고 보기만).
 
-var BRF_HOUR_ = 8;                      // ㉠ 아침 8시
+var BRF_HOUR_ = 6;                      // ㉠ 아침 6시
+var BRF_SINCE_ = ' 0' + BRF_HOUR_ + ':00'; // 「새 알림」을 세는 시작 — 어제 브리핑 시각
 var BRF_HOUR_PROP_ = 'NX_BRIEF_HOUR';   // 지금 걸려 있는 예약 실행의 시각(다르면 다시 건다)
 var BRF_DAYS_ = ['일', '월', '화', '수', '목', '금', '토'];
 
@@ -47,7 +48,7 @@ function brfNight_(today, yest) {
     if (errs.length) errs.forEach(function (k) { bad.push('· ⚠ 혼자 도는 점검(' + k.replace(/오류$/, '') + '): ' + String(aw[k]).slice(0, 80)); });
     else okN++;
   }
-  // ②-2 [2026-12-01 📊 무료 몫] 70% 넘은 몫·몫 오류만 한 줄씩(㉠), 모두 괜찮으면 「점검 n가지 정상」에 한 가지로 — 매달 1일엔 「이번 달 여유」(㉨)
+  // ②-2 [2026-12-01 📊 무료 몫] 70% 넘은 몫·몫 오류만 한 줄씩(㉠), 모두 괜찮으면 「점검 n가지 정상」에 한 가지로 — 여유 요약(㉨)은 예산실 주간보고로 옮김(12-31)
   try {
     if (typeof uwBrief_ === 'function') { var uw = uwBrief_(today, yest); bad = bad.concat(uw.bad); if (!uw.bad.length) okN++; extra = extra.concat(uw.extra); }
   } catch (e) { bad.push('· ⚠ 📊 무료 몫: ' + brfErr_(e)); }
@@ -68,7 +69,7 @@ function brfNight_(today, yest) {
   } catch (e) { bad.push('· ⚠ 🔑 열쇠 상태를 읽지 못함: ' + brfErr_(e)); }
   // ③ 밤사이(어제 저녁 6시 뒤) 새로 생긴 알림 — 종류별 건수, 밤 검토서 갱신은 두 줄까지 풀어서
   var notices = typeof awNoticeList_ === 'function' ? awNoticeList_() : [];
-  var fresh = notices.filter(function (x) { return x && String(x.at || '') >= yest + ' 08:00'; }); // 어제 아침 브리핑 뒤로 생긴 것(「그 밖에」와 겹치지 않게 여기 한 곳에서만)
+  var fresh = notices.filter(function (x) { return x && String(x.at || '') >= yest + BRF_SINCE_; }); // 어제 아침 브리핑 뒤로 생긴 것(「그 밖에」와 겹치지 않게 여기 한 곳에서만)
   if (fresh.length) {
     var by = {}, order = [];
     fresh.forEach(function (x) { var k = String(x.kind || '알림'); if (!by[k]) { by[k] = []; order.push(k); } by[k].push(String(x.text || '')); });
@@ -280,7 +281,7 @@ function brfBuild_(opt) {
     else { try { queued = JSON.parse(PropertiesService.getScriptProperties().getProperty(NOTIFY_DIGEST_PROP_) || '[]') || []; } catch (e2) { queued = []; } }
   } catch (e) { queued = []; }
   // 「밤사이 새 알림」에 이미 센 것은 「그 밖에」에서 뺀다(같은 글이 두 곳에 나오던 것)
-  var rest = queued; try { var nt = (typeof awNoticeList_ === 'function' ? awNoticeList_() : []).filter(function (x) { return x && String(x.at || '') >= yest + ' 08:00'; }).map(function (x) { return String(x.text || '').slice(0, 60); }).filter(Boolean); rest = queued.filter(function (t) { return !nt.some(function (s) { return String(t).indexOf(s) !== -1; }); }); } catch (e) { rest = queued; }
+  var rest = queued; try { var nt = (typeof awNoticeList_ === 'function' ? awNoticeList_() : []).filter(function (x) { return x && String(x.at || '') >= yest + BRF_SINCE_; }).map(function (x) { return String(x.text || '').slice(0, 60); }).filter(Boolean); rest = queued.filter(function (t) { return !nt.some(function (s) { return String(t).indexOf(s) !== -1; }); }); } catch (e) { rest = queued; }
   var title = '☀ 아침 브리핑 ' + today.slice(5) + '(' + BRF_DAYS_[new Date(today + 'T12:00:00+09:00').getUTCDay()] + ')'; // 한국 날짜의 요일(낮 12시는 세계 표준시로도 같은 날)
   var allQuiet = parts.every(function (p) { return p.quiet && !p.failed; }) && !queued.length;
   var text, sms;
@@ -322,7 +323,7 @@ function brfEnsureTrigger_() {
   var has = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'sendDailyDeadlineDigest'; });
   if (has && p.getProperty(BRF_HOUR_PROP_) === String(BRF_HOUR_)) return false;
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'sendDailyDeadlineDigest') ScriptApp.deleteTrigger(t); });
-  ScriptApp.newTrigger('sendDailyDeadlineDigest').timeBased().everyDays(1).atHour(BRF_HOUR_).create();
+  ScriptApp.newTrigger('sendDailyDeadlineDigest').timeBased().everyDays(1).atHour(BRF_HOUR_).nearMinute(15).create();
   p.setProperty(BRF_HOUR_PROP_, String(BRF_HOUR_));
   return true;
 }

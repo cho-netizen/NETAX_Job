@@ -281,6 +281,7 @@ t('길을 더해도 번호 안 겹침', new Set(ctx.or_read_(sheet).map(o => o.i
   t('부장 합계', y.got === 2 && y.late === 1 && w.all.got === 3 && w.all.won === 14000 && y.teams[1].idle);
   const W = { from: day(7), to: day(1), used: 14000, prevUsed: 0, teams: [{ name: '예산실', won: 14000 }], kinds: [{ name: '넥스 대화', won: 14000 }], month: { used: 14000, forecast: null, goal: 210000 } };
   const s = ctx.or_weekText_(w, W); t('비서실장 요약 — 번호만, 이름 없음', /모은 자리 4곳 · 그 가운데 한 일 없음 1곳/.test(s) && /지시-0902 양도팀 — 막힘, 늦음/.test(s) && /재산세부: 받음 2 · 내놓음 1 · 남음 1 · 막힘 1 · 늦음 1/.test(s) && /지난주 10달러 · 그 앞주 0달러/.test(s) && !/홍길동|값 없음/.test(s), s);
+  const s2 = ctx.or_weekText_(w, Object.assign({}, W, { lastMonth: { used: 28000, goal: 210000, over: false }, room: { at: 'x', old: false, big: ['가'], tight: ['드라이브'], unknown: 1, warn: [] } })); t('요약에 지난달 결산·무료 사용량', /지난달 결산 20달러 · 목표 150달러 안/.test(s2) && /무료 사용량: 여유 적음 드라이브, 모름 1곳/.test(s2) && !/무료 사용량/.test(s), s2);
   const disk = {}; let wf = false, rf = false; ctx.uwWeek_ = () => W; ctx.uwWeekText_ = () => '예산 원본';
   ctx.envFolder_ = () => ({ getFilesByName: n => { if (rf) throw new Error('드라이브 막힘'); let left = disk[n] ? 1 : 0; return { hasNext: () => left > 0, next: () => (left--, { getBlob: () => ({ getDataAsString: () => disk[n] }) }) }; } });
   ctx.envWriteJson_ = (n, o) => { if (wf) throw new Error('용량'); disk[n] = JSON.stringify(o); };

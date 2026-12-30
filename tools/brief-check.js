@@ -4,7 +4,7 @@ const fs = require('fs'), vm = require('vm'), path = require('path');
 const G = path.join(__dirname, '..', 'gs-backend'), src = f => fs.readFileSync(path.join(G, f), 'utf8').replace(/\r\n/g, '\n');
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; if (process.argv[2] === '-v') console.log('✓ ' + m); } else { fail++; console.log('✗ ' + m); } };
 const pick = (t, n) => { const m = t.match(new RegExp('\\n(?:async )?function ' + n + '\\([\\s\\S]*?\\n}')); if (!m) throw new Error('없음 ' + n); return m[0]; };
-const Real = Date; let NOW = Real.parse('2026-12-22T08:00:00+09:00');
+const Real = Date; let NOW = Real.parse('2026-12-22T06:00:00+09:00');
 class FD extends Real { constructor(...a) { if (a.length) super(...a); else super(NOW); } static now() { return NOW; } }
 const props = {}, cache = {}; let SENT = [];
 const fmt = (d, tz, f) => { const k = new Real(d.getTime() + 9 * 3600000).toISOString(); return f === 'yyyy-MM-dd' ? k.slice(0, 10) : f === 'yyyy-MM-dd HH:mm' ? k.slice(0, 16).replace('T', ' ') : f === 'MM-dd HH:mm' ? k.slice(5, 16).replace('T', ' ') : f === 'HH:mm' ? k.slice(11, 16) : k.slice(0, 19).replace('T', ' '); };
@@ -49,6 +49,8 @@ const night = (bad, extra, okN) => ({ head: '🌙 밤 점검 — 이상', lines:
   ctx.brfNight_ = () => { throw new Error('기록 없음'); }; ok(/밤 점검 — 읽지 못함/.test(ctx.brfBuild_({}).text), '밤 점검을 못 읽어도 보임'); ctx.brfNight_ = () => NIGHT;
   props.TG_NIGHT_DONE = JSON.stringify([{ at: fmt(new FD(NOW - 5 * 3600000), '', 'yyyy-MM-dd HH:mm'), k: '바뀜' }, { at: '2026-12-01 03:00', k: '바뀜' }]); TODO = { head: '📌 오늘 할 일 1건', n: 1, lines: ['· 하나'], quiet: false };
   ok(/밤사이 넥스가 한 일 1건\(바뀜 1\)/.test(ctx.brfBuild_({}).text), '밤사이 넥스가 한 일 한 줄');
+  const nd = d => fmt(new FD(NOW - 86400000), '', 'yyyy-MM-dd') + d; props.TG_NIGHT_DONE = JSON.stringify([{ at: nd(' 07:10'), k: '바뀜' }, { at: nd(' 05:50'), k: '바뀜' }]); ok(/밤사이 넥스가 한 일 1건/.test(ctx.brfBuild_({}).text), '어제 브리핑 뒤 6~8시에 한 일도 빠지지 않고, 그 앞 것은 다시 안 셈');
+  { const T = []; const b = { timeBased: () => b, everyDays: () => b, atHour: h => { T.push(h); return b; }, nearMinute: m => { T.push(m); return b; }, create: () => {} }; ctx.ScriptApp = { getProjectTriggers: () => [{ getHandlerFunction: () => 'sendDailyDeadlineDigest' }], deleteTrigger: () => T.push('지움'), newTrigger: () => b }; props.NX_BRIEF_HOUR = '8'; ok(ctx.brfEnsureTrigger_() && T.join() === '지움,6,15' && !ctx.brfEnsureTrigger_(), '8시 예약을 지우고 6시로 한 번만 — ' + T.join()); }
 }
 // 3. 법령 개정 — 법 하나에 알림 한 건, 사건별 기록은 그대로
 {

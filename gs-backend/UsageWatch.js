@@ -2,7 +2,7 @@
 // [2026-12-01] 📊 무료 몫 지켜보기 — 세무사님 「파이어베이스를 포함하여 이와 유사한 무료 사용량을 모니터링하는 기능을 별도로 구현해야 하는 것 아닌가?」
 //  목적(원문): 「왜 사용량을 모니터링해야 하냐면, 무료 용량에 여유가 있을 경우 다른 기능까지 추가로 반영할 지 여부도 판단해야 하기 때문이다」
 //  계획서: 총괄관리자/_기록/넥스_무료사용량_지켜보기_계획서_20261201.html(둘째 판) — 세무사님 「권장대로 만들고 커푸배」(㉠~㉨ 권장안).
-//  ① 여유 보기: 서비스마다 몫·쓴 양·남은 몫·30일 흐름·언제 참·더 얹을 수 있는 크기 → 설정 「📊 무료 몫」 표·매달 1일 아침 브리핑·넥스 조회(usage)
+//  ① 여유 보기: 서비스마다 몫·쓴 양·남은 몫·30일 흐름·언제 참·더 얹을 수 있는 크기 → 설정 「📊 무료 몫」 표·예산실 주간보고(월요일 6시)·넥스 조회(usage)
 //  ② 넘기 전 알리기(㉠): 70% 넘으면 아침 브리핑 한 줄, 90%·넘음·한도 오류는 텔레그램 시스템 주제 + 대시보드 알림(하루 한 번)
 //  0원 — 바깥 AI를 부르지 않는다. 새 권한을 쓰지 않는다(㉡ 1단계 — 실행 기록·클라우드 지켜보기 권한 없이, 예약 실행은 스스로 잰 하루 합).
 // =========================================================
@@ -349,7 +349,6 @@ function uwMeasure_() {
   try { Object.keys(props).forEach(function (k) { var m = k.match(/^UW_(?:RT|CT)_(\d{8})_/) || k.match(/^UW_TP_(\d{8})$/); if (m && m[1] !== today && m[1] !== yest) P.deleteProperty(k); }); } catch (e) {}
   var res = { at: Utilities.formatDate(now, 'Asia/Seoul', 'yyyy-MM-dd HH:mm'), d: today, items: items, errors: errs };
   if (budgetNow) res.budget = { line: uwBudgetLine_(budgetNow), over: budgetNow.over, spent: budgetNow.used > budgetNow.goal, used: budgetNow.used, ym: ym };
-  if (/01$/.test(today)) { try { var bp = uwBudget_(uwYmPrev_(ym)); if (bp.used) res.budgetPrev = uwBudgetLine_(bp); } catch (e) { errs.push('예산실 지난달 셈: ' + String(e && e.message || e).slice(0, 80)); } }
   try { envWriteJson_(UW_RESULT_NAME_, res); } catch (e) {}
   return res;
 }
@@ -446,13 +445,28 @@ function uwWeek_() {
   var cut = function (a, b) { return rows.filter(function (x) { return x.d >= a && x.d <= b; }); }, sum = function (l) { return Math.round(l.reduce(function (s, x) { return s + x.won; }, 0)); };
   var cur = cut(from, to), prev = cut(pfrom, pto), pk = {}; uwGroup_(prev, function (x) { return x.kind; }).forEach(function (x) { pk[x.name] = x.won; });
   var kinds = uwGroup_(cur, function (x) { return x.kind; }); kinds.forEach(function (x) { x.prev = pk[x.name] || 0; });
-  return { ok: true, week: true, from: from, to: to, used: sum(cur), prevUsed: sum(prev), teams: uwTeams_(cur, prev), kinds: kinds, orders: uwOrders_(cur), month: uwBudget_() };
+  // 그달 첫 월요일 보고에는 지난달 결산도(예전 매달 1일 보고 자리)
+  var mon = day(dow), last = Number(mon.slice(8, 10)) <= 7 ? uwBudget_(uwYmPrev_(mon.slice(0, 7))) : null;
+  return { ok: true, week: true, lastMonth: last && last.used ? last : null, room: uwRoomWeek_(), from: from, to: to, used: sum(cur), prevUsed: sum(prev), teams: uwTeams_(cur, prev), kinds: kinds, orders: uwOrders_(cur), month: uwBudget_() };
+}
+// 무료 사용량·서버용량 여유 — 세무사님 12-31 「이 업무는 비서실업무에서 신설된 예산실장의 업무로 이관되었다. 보고는 주간업무보고에 포함하라」(예전 매달 1일 브리핑 줄). 어젯밤 잰 것을 읽기만 한다
+function uwRoomWeek_() {
+  var r = uwLast_(), its = (r && r.items) || [], nm = function (x) { return x.name.replace(/\(.*$/, '').trim(); }, pick = function (k) { return its.filter(function (x) { return x.room === k; }).map(nm); };
+  var old = !r || !r.d || uwDash_(r.d) < Utilities.formatDate(new Date(Date.now() - 86400000), 'Asia/Seoul', 'yyyy-MM-dd');
+  return { at: (r && r.at) || '', old: old, big: pick('큼'), tight: pick('적음'), unknown: pick('모름').length, warn: its.filter(function (x) { return (x.level === '경고' || x.level === '주의') && x.id !== 'ai_month'; }).map(function (x) { return nm(x) + ' ' + (x.daysLeft != null ? '약 ' + x.daysLeft + '일 남음' : x.pct != null ? x.pct + '%' : x.level); }) }; // 돈은 위 예산 줄에 — 원 금액은 싣지 않는다
 }
 // 예산실 보고 원본 글(비서실장 요약에는 줄여서 들어간다) — 달러로, 사건명과 지시 말씀은 싣지 않는다
 function uwWeekText_(w) {
   var u = function (v) { return uwUsd_(v) + '달러'; }, m = w.month, md = function (d) { return Number(d.slice(5, 7)) + '/' + Number(d.slice(8, 10)); };
   var out = ['💰 예산실 주간보고 (' + md(w.from) + '~' + md(w.to) + ')', '지난주 ' + u(w.used) + ' · 그 앞주 ' + u(w.prevUsed),
     '이번 달 ' + u(m.used) + (m.forecast != null ? ' · 월말 전망 ' + u(m.forecast) : ' · 월말 전망은 아직') + ' · 목표 ' + u(m.goal) + (m.over ? ' ⚠ 넘음' : ''), '요금제 ' + m.plan + ' · 총지출 ' + m.plans.map(function (p) { return p.name + ' ' + p.total + '달러'; }).join(', ')];
+  if (w.lastMonth) out.push('', '■ 지난달 결산', uwBudgetLine_(w.lastMonth).replace('💰 예산실 — ', '· '));
+  if (w.room) {
+    out.push('', '■ 무료 사용량·서버용량' + (w.room.at ? '(잰 때 ' + w.room.at + ')' : ''));
+    if (w.room.old) out.push('· ⚠ 어젯밤 재지 못함' + (w.room.at ? '' : ' — 기록 없음'));
+    if (w.room.at) out.push('· 여유 큼: ' + (w.room.big.join(', ') || '없음'), '· 여유 적음: ' + (w.room.tight.join(', ') || '없음') + (w.room.unknown ? ' · 모름 ' + w.room.unknown + '곳' : ''));
+    w.room.warn.forEach(function (t) { out.push('· △ ' + t); });
+  }
   if (!w.teams.length) return out.concat('', '지난주 비용 기록이 없습니다.').join('\n');
   out.push('', '■ 팀별(괄호는 그 앞주)'); w.teams.slice(0, 8).forEach(function (t) { out.push('· ' + t.name + ' ' + u(t.won) + ' (' + uwUsd_(t.prev) + ')'); });
   out.push('', '■ 업무별(괄호는 그 앞주)'); w.kinds.slice(0, 6).forEach(function (k) { out.push('· ' + k.name + ' ' + u(k.won) + ' (' + uwUsd_(k.prev) + ')'); });
@@ -498,7 +512,7 @@ function uwRunNightly_() {
   });
   // [2026-12-31 예산실] 월말 전망이 목표를 넘으면 그달에 한 번, 쓴 돈이 정말 넘으면 한 번 더
   try { var bg = r.budget; if (bg && (bg.over || bg.spent) && typeof awNoticeAdd_ === 'function') awNoticeAdd_('예산', bg.line, '', 'uwbg:' + bg.ym + (bg.spent ? ':넘음' : ':전망'), false); } catch (e) {}
-  // [2026-12-17 봇 글 줄이기 ⑨] 봇으로 새벽에 보내지 않는다 — 대시보드 「답하실 것」(위)과 아침 8시 브리핑(uwBrief_ — 70% 넘은 몫 한 줄씩)에 나온다.
+  // [2026-12-17 봇 글 줄이기 ⑨] 봇으로 새벽에 보내지 않는다 — 대시보드 「답하실 것」(위)과 아침 6시 브리핑(uwBrief_ — 70% 넘은 몫 한 줄씩)에 나온다.
   return r;
 }
 function uwShort_(x) {
@@ -507,20 +521,12 @@ function uwShort_(x) {
   return String(s).slice(0, 110) + (x.stops && x.level === '경고' ? ' — 넘으면: ' + String(x.stops).slice(0, 40) : '');
 }
 
-// 아침 브리핑 「🌙 밤 점검」 안 — 이상만 한 줄씩, 정상은 개수만. 매달 1일엔 여유 요약(㉨)
+// 아침 브리핑 「🌙 밤 점검」 안 — 이상만 한 줄씩, 정상은 개수만. 여유 요약(㉨)과 지난달 결산은 예산실 주간보고에(uwWeekText_)
 function uwBrief_(today, yest) {
   var r = uwLast_(), bad = [], extra = [];
   if (!r || !r.d || uwDash_(r.d) < yest) return { bad: ['· ⚠ 📊 무료 몫 재기: 어젯밤 돌지 않음(마지막 ' + (r && r.at ? r.at : '기록 없음') + ')'], ok: 0, extra: [] };
   var its = r.items || [], ok = 0;
   its.forEach(function (x) { if (x.level === '경고' || x.level === '주의') bad.push('· ' + (x.level === '경고' ? '⚠' : '△') + ' 📊 ' + x.name + ' ' + uwShort_(x)); else if (x.level === '정상') ok++; });
-  // [2026-12-31 예산실] 매달 1일엔 지난달 보고 한 줄(주간보고는 월요일 6시에 따로 — uwWeeklyTick_)
-  if (String(today).slice(8, 10) === '01') {
-    if (r.budgetPrev) extra.push('· ' + r.budgetPrev + ' — 자세한 보고서는 설정 › 점검·쓰임 「예산실 보고」');
-    var big = its.filter(function (x) { return x.room === '큼'; }).map(function (x) { return x.name.replace(/\(.*$/, ''); });
-    var tight = its.filter(function (x) { return x.room === '적음'; }).map(function (x) { return x.name.replace(/\(.*$/, ''); });
-    var unk = its.filter(function (x) { return x.room === '모름'; }).length;
-    extra.push('· 📊 이번 달 여유 — 큼: ' + (big.join(', ') || '없음') + ' / 적음: ' + (tight.join(', ') || '없음') + (unk ? ' / 모름 ' + unk + '곳' : '') + ' (설정 › 점검·쓰임 탭 「무료 몫」)');
-  }
   return { bad: bad.slice(0, 5), ok: ok, extra: extra };
 }
 

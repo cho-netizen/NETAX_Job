@@ -203,7 +203,7 @@
         <button type="button" class="ghost-btn" id="stTgHookJob" style="display:none">job 서버로 받기</button>
         <button type="button" class="ghost-btn" id="stTgOff">끊기</button>
       </div>
-      <div class="nx-help">봇을 이으면 지금 휴대폰 문자로 받으시는 알림 넷(급한 알림·아침 8시 브리핑·새 상담신청·예약 확정)이 텔레그램으로 옵니다. 급한 알림에는 [확인][보류][나중에] 단추가 붙고, 30분 안에 안 누르시면 한 번 더 옵니다. 봇 보내기가 실패하면 그 알림만 지금처럼 문자로 갑니다. 고객 이름은 그대로 실리고 전화번호·주민번호·계좌·금액은 빠집니다.<br>
+      <div class="nx-help">봇을 이으면 지금 휴대폰 문자로 받으시는 알림 넷(급한 알림·아침 6시 브리핑·새 상담신청·예약 확정)이 텔레그램으로 옵니다. 급한 알림에는 [확인][보류][나중에] 단추가 붙고, 30분 안에 안 누르시면 한 번 더 옵니다. 봇 보내기가 실패하면 그 알림만 지금처럼 문자로 갑니다. 고객 이름은 그대로 실리고 전화번호·주민번호·계좌·금액은 빠집니다.<br>
         봇에 짧게 시키기: 「브리핑」「오늘」「마감」「예약」「진행」「상태 홍길동」「사건 홍길동 양도」「메모 ○○」「홍길동 서류 받았음」(0원). 그 밖의 말은 넥스에게 맡기고 끝나면 봇으로 답합니다(넥스 호출만큼 비용). 음성 메시지도 받아써서 같은 차례로 처리합니다.<br>
         알림을 나눠 받으려면: 텔레그램에서 세무사님과 봇만 든 그룹을 만들고 주제(토픽)를 켜고 봇을 관리자로 → 그 그룹에서 아무 말 → 여기서 「대화방 잇기」 → 「업무」 주제에서 /work, 「시스템」 주제에서 /sys를 한 번씩.</div>
     </div>
@@ -872,7 +872,7 @@
     <!-- [2026-12-31] 예산실 보고 — 세무사님 「요금제는 뭐고, 요금은 어떻게 지출되었고, 사용량은 어떻게 되고, 월말까지 전망」(UsageWatch.js uwBudget_, 0원) -->
     <div class="card st-fold" data-sttab="check" id="stBudgetCard" data-stfind="예산 예산실 요금제 울트라 맥스 크레딧 지출 비용 전망 구독">
       <h3><span class="st-nm">예산실 보고</span><span class="st-stat" data-look="1">눌러서 보기</span></h3>
-      <div class="nx-help">요금제, 넥스가 쓴 돈, 월말 전망, 목표와 견준 결과를 비용 기록으로 셈합니다(비용 0). 월요일 아침 6시에 지난주 팀별·업무별 보고가 텔레그램으로 가고, 매달 1일 아침 브리핑에 지난달 한 줄이 나옵니다.</div>
+      <div class="nx-help">요금제, 넥스가 쓴 돈, 월말 전망, 목표와 견준 결과를 비용 기록으로 셈합니다(비용 0). 월요일 아침 6시 주간 업무보고에 지난주 팀별·업무별 지출과 무료 사용량 여유가 함께 가고, 그달 첫 주간보고에는 지난달 결산도 들어갑니다.</div>
       <div style="display:flex; flex-wrap:wrap; gap:6px;"><button type="button" class="ghost-btn" id="stBtnBudget">이번 달</button><button type="button" class="ghost-btn" id="stBtnBudgetWeek">지난주</button><button type="button" class="ghost-btn" id="stBtnBudgetPrev">지난달</button></div>
       <div id="stBudgetOut" style="margin-top:8px;"></div>
     </div>

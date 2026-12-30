@@ -817,7 +817,7 @@ function runEnvWatchNightlyBody_() {
     var w = typeof envWatchLast_ === 'function' ? envWatchLast_() : null, its = (w && w.tech && w.tech.items) || [];
     var bad = its.filter(function (x) { return x.수준 === '경고'; });
     // [2026-12-17 봇 글 줄이기 ⑧] 봇으로는 보내지 않는다 — 17일 16통 모두 새벽, 거의 같은 경고(브이월드 502)가 날마다 되풀이됐고
-    //  아침 8시 브리핑 「밤 점검」 줄(환경 감시 확인·기술 경고)에 같은 내용이 나온다(텔레그램_봇글_전수검토_20261217.html).
+    //  아침 6시 브리핑 「밤 점검」 줄(환경 감시 확인·기술 경고)에 같은 내용이 나온다(텔레그램_봇글_전수검토_20261217.html).
     void bad;
   } catch (e) {}
   try { buildImprovementReport_(); } catch (e) { console.error('개선 후보 보고서 실패: ' + (e && e.message)); }
