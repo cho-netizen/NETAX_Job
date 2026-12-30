@@ -298,6 +298,19 @@ function commSeamList_() {
       if (!(l.teams || []).some(function (t) { return t.ready; })) return '장부로 일하는 팀이 하나도 없음(업무관리자/넥스_팀매뉴얼_○○팀.md 또는 넥스_업무분장표.md를 못 찾음)';
       return '';
     } },
+    { 길: '업무지시 ↔ 팀마다 일하는 길 — 넥스·클로드 앱·무료 제미니·자동 흐름·붙여 넣기(NexOrderWays.js)', fn: function () { // [2026-12-29]
+      if (typeof or_runWay_ !== 'function' || typeof or_tickWay_ !== 'function') return '받칠 서버 함수(NexOrderWays.js)가 없음';
+      if (or_viaOf_('클저') !== 'app' || or_viaOf_('젬AP') !== 'free' || or_viaOf_('젬웤') !== 'flow' || or_viaOf_('젬앱') !== 'hand' || or_viaOf_('클AP') !== 'nex') return '팀 조합과 길이 어긋남';
+      if (typeof sv_readJson_ !== 'function' || typeof sv_writeJson_ !== 'function') return '클로드 앱: 지시와 답을 주고받을 파일 함수가 없음';
+      if (typeof aiFreeGate_ !== 'function' || aiFreeGate_('시험용 번호 ' + '900101' + '-' + '1234567', { mode: 'issue' }).ok) return '제미나이로 가는 글에서 주민번호 모양을 막지 못함';
+      if (nexScreenSpec_('order_paste')[0] !== 'w') return '제미나이 앱의 답 올리기 입구가 넥스 대행 갈래표에 없음';
+      return '';
+    } },
+    { 길: '업무지시 일감 — 신고 제출·보내기·돈·지우기 도구를 코드가 거절(NexOrderGuard.js)', fn: function () { // [2026-12-29]
+      if (typeof or_guard_ !== 'function') return '막는 함수(NexOrderGuard.js)가 없음';
+      var b = { order: { id: '시험' } }; if (!or_guard_('delete_work_case', {}, b) || !or_guard_('job_propose_action', { action: 'client_sms' }, b)) return '업무지시 일감이 대표만 하는 일을 할 수 있음';
+      return or_guard_('delete_work_case', {}, {}) ? '세무사님이 직접 하시는 대화까지 막음' : '';
+    } },
     { 길: '바로가기 — 화면·대화창 「홈택스 열어」·넥스(screen_action sc_*)가 같은 목록(Shortcuts.js)', fn: function () { if (typeof sc_ !== 'function') return '받칠 서버 함수(Shortcuts.js)가 없음'; if (nexScreenSpec_('sc_save')[0] !== 'w') return '넥스 대행 표에 sc_save 없음'; var r = sc_list(); return r && r.success ? (r.items.length ? '' : '바로가기 목록이 비어 있음(_바로가기.json)') : ((r && r.message) || '목록을 읽지 못함'); } },
     { 길: '건전세정 사례 — 화면 탭·사건에서 보내기·넥스 도구 같은 함수(TaxGap.js)', fn: function () { if (chatTools().indexOf('tax_gap_case') === -1) return '대화창 도구에 tax_gap_case 없음'; if (typeof taxGapList_ !== 'function' || typeof taxGapSave_ !== 'function' || typeof taxGapFromCase_ !== 'function' || typeof taxGapTool_ !== 'function') return '받칠 서버 함수(TaxGap.js)가 없음'; var t = taxGapParse_(taxGapBuild_({ 제목: '시험', 분야: '양도', 절: { '거래 모양': 'a' } })); return t.제목 === '시험' && t.분야 === '양도' && t.절['거래 모양'] === 'a' ? '' : 'md 쓰기↔읽기가 맞지 않음'; } },
     // [2026.11.15] 넥스 대화창 명령 — 채팅(/)·말하기(「명령 ○○」·「○○ 해라」)가 같은 명령표 한 장을 보고, 넥스 명령은 순서 글을 붙여 같은 넥스에게 간다

@@ -1,0 +1,194 @@
+// ═══════════════════════════════════════════════════════════════
+// 업무지시 — 넥스가 아닌 구성원의 길 넷 [2026.12.29]
+//   app  = 클로드 앱(클저·클중·클고) — 드라이브 목록에 적어 두면 PC의 밤 작업이 가져가 하고 결과 파일을 남긴다
+//   free = 무료 제미니(젬AP)        — 그 자리에서 답까지 받아 마친다
+//   flow = 자동 흐름(젬웤)          — 시트에 물음을 넣고 1분 점검이 답을 맞춘다
+//   hand = 제미나이 앱(젬앱)        — 붙여 넣을 글을 마련해 두고 대표가 답을 올리신다
+// 고객을 알아볼 말이 있으면 free·flow·hand로는 아무것도 보내지 않고 넥스에게 돌려준다(toNex).
+// 장부(NexOrders.js)의 상태는 여섯 그대로 — 어느 길인지는 「일감」 이름 앞머리로만 안다.
+// ═══════════════════════════════════════════════════════════════
+var OR_APP_FILE_ = '_업무지시_클로드앱.json', OR_APP_DONE_ = '_업무지시_클로드앱_결과.json';
+var OR_OUT_DIR_ = '업무지시 결과';
+var OR_WAY_MIN_ = 60000;
+var OR_TO_NEX_ = '고객을 알아볼 말이 있어 넥스가 합니다';
+
+function or_viaOf_(ai) {
+  ai = String(ai || '');
+  return /클저|클중|클고/.test(ai) ? 'app' : /젬AP/i.test(ai) ? 'free' : /젬웤/.test(ai) ? 'flow' : /젬앱/.test(ai) ? 'hand' : 'nex';
+}
+// 이 지시가 갈 길 — 사건이 딸린 지시는 제미나이로 가지 않는다
+function or_viaFor_(o, teams) {
+  var t = (teams || []).filter(function (x) { return x.name === o.team; })[0];
+  var via = (t && (t.via || or_viaOf_(t.ai))) || 'nex';
+  return o.caseId && /^(free|flow|hand)$/.test(via) ? 'nex' : via;
+}
+function or_jobWay_(job) { job = String(job || ''); var m = /^(app|free|flow|hand)_/.exec(job); return m ? m[1] : job ? 'nex' : ''; }
+// 팀과 말씀의 짧은 표식 — 하는 중에 지시를 고치셨는지 본다
+function or_mark_(o) {
+  var s = String(o.team || '') + '\n' + String(o.text || ''), h = 5381;
+  for (var i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
+  return h.toString(36);
+}
+function or_wayJob_(way, o) { return way + '_' + String(o.id).replace(/\D/g, '') + '_' + Date.now().toString(36) + '_' + or_mark_(o); }
+function or_sameMark_(o) { return String(o.job || '').split('_').pop() === or_mark_(o); }
+// 시작한 때 — 일감 이름(또는 자동 흐름 물음 번호) 속 시각
+function or_wayStart_(job) {
+  var p = String(job || '').split('_'), q = /^[QR](\d\d)(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)\d\d$/.exec(p[1] || '');
+  if (q) return Date.parse('20' + q[1] + '-' + q[2] + '-' + q[3] + 'T' + q[4] + ':' + q[5] + ':' + q[6] + '+09:00');
+  return parseInt(p[2], 36) || 0;
+}
+
+// 매뉴얼 + 말씀 — 고객 글이 섞이지 않게 사건·기한·파일 주소는 싣지 않는다
+function or_ask_(o, manual, max) {
+  var tail = '\n\n[지시]\n' + String(o.text || '').slice(0, 2000) + '\n\n[내놓을 것]\n' + (/^파일/.test(o.out) ? '파일에 그대로 담을 글' : '답');
+  if (o.result) tail += '\n\n[지난번에 낸 것]\n' + String(o.result).slice(0, 1200);
+  var head = '[' + o.team + ' 매뉴얼]\n', m = String(manual || '').trim(), cut = '\n(뒤 줄임)', room = Math.max(0, (max || 6000) - head.length - tail.length);
+  if (m.length > room) m = m.slice(0, Math.max(0, room - cut.length)) + cut;
+  return (head + m + tail).slice(0, max || 6000);
+}
+
+// 바깥으로 나갈 글 — 말씀과 지난 결과에 하나라도 걸리면 '' (넥스가 한다). 매뉴얼은 고객 글이 아니라 「지워진」 같은 헛걸림만 [가림]으로 바꾸고, 합친 글은 보내기 전에 한 번 더 검사된다
+function or_askSafe_(o, manual, max) {
+  if (!aiFreeGate_(String(o.text || '') + '\n' + String(o.result || ''), { mode: 'issue' }).ok) return '';
+  var m = freeGateMask_(String(manual || ''), { mode: 'issue' });
+  return m.blocked ? '' : or_ask_(o, m.text, max);
+}
+
+function or_wayStuck_(o, why) {
+  why = String(why || '시작하지 못했습니다').slice(0, 300);
+  var r = or_set_(o.id, o.job, function (x) { if (x.status !== '하는 중') return false; x.status = '막힘'; x.why = why; or_log_(x, '막힘 — ' + why.slice(0, 120)); });
+  or_wayAfter_(r);
+  return { ok: false, why: why };
+}
+function or_wayAfter_(r) {
+  or_kick_();
+  if (r && r.error) console.error('업무지시 장부에 결과를 못 적음: ' + r.error); // 1분 점검이 다시 본다
+  if (r && r.success && r.row.status !== '받음' && typeof or_alert_ === 'function') try { or_alert_(r.row); } catch (e) { console.error('업무지시 알림 ' + e); }
+}
+// 하는 중에 지시를 고치셨으면 하던 것을 버리고 처음부터
+function or_wayReset_(x) { x.status = '받음'; x.job = ''; x.result = ''; x.files = ''; or_log_(x, '지시를 고치셔서 다시'); }
+
+// 이미 「하는 중」으로 바뀐 줄을 시작한다(잠금 밖에서 부를 것)
+function or_runWay_(way, o, manual) {
+  try {
+    if (o.caseId && way !== 'app') return { toNex: true, why: OR_TO_NEX_ };
+    if (way === 'app') { or_appWrite_(); return { ok: true }; }
+    if (way === 'free') return or_runFree_(o, manual);
+    if (way === 'flow') return or_runFlow_(o, manual);
+    if (way === 'hand') return or_runHand_(o, manual);
+    return or_wayStuck_(o, '모르는 길입니다 — ' + way);
+  } catch (e) { return or_wayStuck_(o, String((e && e.message) || e)); }
+}
+function or_runFree_(o, manual) {
+  var ask = or_askSafe_(o, manual, 6000); if (!ask) return { toNex: true, why: OR_TO_NEX_ };
+  var r = geminiAsk_free_('team', { question: ask });
+  if (r.ok) {
+    var f = or_finish_(o.id, o.job, { result: r.답 + '\n\n[알림] 무료 제미니의 답입니다. 금액·날짜는 바꿔 보냈으니 답 속 숫자와 조문은 원문으로 확인하세요.' });
+    return f.ok ? { ok: true } : f;
+  }
+  if (r.보냄 === false) return { toNex: true, why: OR_TO_NEX_ };
+  return or_wayStuck_(o, r.why || r.error);
+}
+function or_runFlow_(o, manual) {
+  var ask = or_askSafe_(o, manual, 6000), cache = CacheService.getScriptCache();
+  if (!ask) return { toNex: true, why: OR_TO_NEX_ };
+  if (cache.get('or_flow_wait')) return { wait: true };
+  var r = geminiAsk_flow_('general', { question: ask, nowait: true });
+  if (r.ok && r.번호) {
+    var s = or_set_(o.id, o.job, function (x) { if (x.status !== '하는 중') return false; x.job = 'flow_' + r.번호 + '_' + String(x.job).split('_').pop(); or_log_(x, '자동 흐름에 물음 ' + r.번호); });
+    return s && s.success ? { ok: true } : { ok: false, why: (s && s.error) || '그사이 지시가 바뀌었습니다' }; // 못 적었으면 번호 없는 채로 남아 10분 뒤 막힘
+  }
+  if (r.보냄 === false && r.걸린것) return { toNex: true, why: OR_TO_NEX_ };
+  if (r.보냄 === false) { cache.put('or_flow_wait', '1', 180); return { wait: true }; }
+  return or_wayStuck_(o, r.why || r.error);
+}
+function or_runHand_(o, manual) {
+  var text = or_askSafe_(o, manual, 12000);
+  if (!text || !aiFreeGate_(text, { mode: 'issue' }).ok) return { toNex: true, why: OR_TO_NEX_ };
+  var s = or_set_(o.id, o.job, function (x) { if (x.status !== '하는 중') return false; x.result = text; or_log_(x, '제미나이 앱에 붙여 넣을 글 마련'); });
+  if (s && s.success) return { ok: true };
+  return s && s.error ? or_wayStuck_(o, s.error) : { ok: false, why: '그사이 지시가 바뀌었습니다' };
+}
+
+// 1분 점검 — 넥스가 아닌 「하는 중」 줄 하나를 본다(잠금 밖)
+function or_tickWay_(o, now) {
+  now = now || Date.now();
+  var way = or_jobWay_(o.job); if (!way || way === 'nex' || o.status !== '하는 중') return;
+  if (!or_sameMark_(o)) {
+    or_set_(o.id, o.job, function (x) { if (x.status !== '하는 중' || or_sameMark_(x)) return false; or_wayReset_(x); });
+    if (way === 'app') or_appWrite_();
+    or_kick_(); return;
+  }
+  if (way === 'hand') return;
+  var age = now - (or_wayStart_(o.job) || or_ms_(o.upd) || now);
+  if (way === 'app') return or_tickApp_(o, age);
+  var q = way === 'flow' && /^flow_([QR]\d{14})_/.exec(o.job);
+  if (!q) { if (age > 10 * OR_WAY_MIN_) or_wayStuck_(o, '시작하다 끊겼습니다 — 다시 시키시면 처음부터 합니다'); return; }
+  if (age > 10 * OR_WAY_MIN_ && age <= 60 * OR_WAY_MIN_ && !or_wayTurn_(o.job, 300)) return;
+  var r = geminiAsk_result_(q[1]);
+  if (r.ok && r.답) { or_finish_(o.id, o.job, { result: r.답 + (r.알림 ? '\n\n[알림] ' + r.알림 : '') }); return; }
+  if (r.ok === false) { or_wayStuck_(o, r.why || '답이 섞여 쓸 수 없습니다'); return; }
+  if (age > 60 * OR_WAY_MIN_) or_wayStuck_(o, '자동 흐름의 답이 한 시간 넘게 오지 않습니다');
+}
+// 오래 걸리는 일은 1분마다 드라이브를 열지 않는다
+function or_wayTurn_(job, sec) {
+  var c = CacheService.getScriptCache(), k = 'or_way_' + job;
+  if (c.get(k)) return false;
+  c.put(k, '1', sec); return true;
+}
+function or_tickApp_(o, age) {
+  var late = age > 4 * 86400000;
+  if (!late && !or_wayTurn_(o.job, 600)) return;
+  var d = sv_readJson_(OR_APP_DONE_), rows = (d && !d.bad && d.j && d.j.rows) || [];
+  var hit = rows.filter(function (x) { return x && x.id === o.id && x.job === o.job; }).pop();
+  if (hit) { or_finish_(o.id, o.job, { result: hit.result, files: hit.files, why: hit.blocked }); return; }
+  if (late) { or_wayStuck_(o, '클로드 앱의 밤 작업이 나흘 넘게 가져가지 않았습니다'); or_appWrite_(); }
+}
+
+// 클로드 앱이 할 지시 목록 — 통째로 다시 쓴다(끝난 줄은 저절로 빠진다)
+function or_appWrite_() {
+  var b = or_book_(false), ai = {}; if (!b) return 0;
+  var mine = or_read_(b.sh).filter(function (o) { return o.status === '하는 중' && or_jobWay_(o.job) === 'app'; });
+  if (mine.length) or_teams_().forEach(function (t) { ai[t.name] = t.ai || ''; });
+  sv_writeJson_(OR_APP_FILE_, { at: or_now_(), rows: mine.map(function (o) {
+    return { id: o.id, job: o.job, team: o.team, ai: ai[o.team] || '', text: caseProcAiMask_(o.text), out: o.out, due: o.due, pri: o.pri, manual: OR_MANUAL_ + o.team + '.md', prev: caseProcAiMask_(String(o.result || '').slice(0, 4000)) };
+  }) });
+  return mine.length;
+}
+
+function or_saveResult_(o, text) {
+  var root = getChiefManagerFolder_(), it = root.getFoldersByName(OR_OUT_DIR_), dir = it.hasNext() ? it.next() : root.createFolder(OR_OUT_DIR_);
+  return dir.createFile(o.id + '_' + String(o.team).replace(/[\\\/:*?"<>|\s]+/g, '') + '.md', text, 'text/markdown');
+}
+// 결과를 받아 마친다 — 파일 만들기와 실재 확인은 잠금 밖에서, 장부에는 번호와 일감이 그대로일 때만 적는다
+function or_finish_(id, job, d) {
+  d = d || {};
+  var b = or_book_(false), o = b && or_find_(or_read_(b.sh), id), made = null;
+  if (!o || o.job !== job || o.status !== '하는 중') return { ok: false, why: '그사이 지시가 바뀌었습니다' };
+  var text = String(d.result || ''), files = Array.isArray(d.files) ? d.files.join('\n') : String(d.files || ''), why = String(d.why || '').slice(0, 1000);
+  if (or_sameMark_(o)) {
+    if (!why && /^파일/.test(o.out) && !or_fileIds_(files).length && text.replace(/\s/g, '').length >= 5) {
+      try { made = or_saveResult_(o, text); files = (files ? files + '\n' : '') + made.getUrl(); } catch (e) { why = '결과 파일을 저장하지 못했습니다 — ' + String((e && e.message) || e).slice(0, 200); }
+    }
+    if (!why) { var c = {}; for (var k in o) c[k] = o[k]; c.result = text; c.files = files; why = or_check_(c); }
+  }
+  var r = or_set_(o.id, job, function (x) {
+    if (x.status !== '하는 중') return false;
+    if (!or_sameMark_(x)) { or_wayReset_(x); return; }
+    x.result = text.slice(0, 20000); x.files = files; x.why = why; x.status = why ? '막힘' : '확인 기다림';
+    or_log_(x, x.status + (why ? ' — ' + why.slice(0, 120) : ''));
+  });
+  if (made && !(r && r.success && r.row.files)) try { made.setTrashed(true); } catch (e) {} // 장부에 못 올린 방금 만든 파일만 거둔다
+  or_wayAfter_(r);
+  if (or_jobWay_(job) === 'app') try { or_appWrite_(); } catch (e) { console.error('클로드 앱 목록 ' + e); }
+  if (!r || !r.success) return { ok: false, why: (r && r.error) || '그사이 지시가 바뀌었습니다' };
+  return r.row.status === '확인 기다림' ? { ok: true, row: r.row } : { ok: false, why: r.row.why || '지시를 고치셔서 다시', row: r.row };
+}
+// 대표가 제미나이 앱의 답을 올리심
+function or_paste_(id, text) {
+  text = String(text || '').trim(); if (text.length < 5) return { success: false, message: '붙여 넣은 답이 없습니다.' };
+  var b = or_book_(false), o = b && or_find_(or_read_(b.sh), id);
+  if (!o || o.status !== '하는 중' || or_jobWay_(o.job) !== 'hand') return { success: false, message: '답을 기다리는 제미나이 앱 지시가 아닙니다.' };
+  var r = or_finish_(o.id, o.job, { result: text });
+  return r.row ? { success: true, row: r.row } : { success: false, message: r.why };
+}

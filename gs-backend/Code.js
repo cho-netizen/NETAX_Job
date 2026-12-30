@@ -2037,7 +2037,7 @@ function dispatchClientAction0_(body) {
   // [2026-12-24] 바로가기(Shortcuts.js)
   if (body.action === 'gl_status' || body.action === 'gl_preview' || body.action === 'gl_set') return jsonResponse(gl_(body)); // [2026-12-24] 구글 잇기(GoogleLink.js)
   if (body.action === 'sc_list' || body.action === 'sc_save' || body.action === 'sc_use') return jsonResponse(sc_(body));
-  if (body.action === 'order_list' || body.action === 'order_add' || body.action === 'order_seen' || body.action === 'order_again' || body.action === 'order_move' || body.action === 'order_drop') return jsonResponse(or_(body)); // [2026-12-25 업무지시] 업무지시 장부(NexOrders.js)
+  if (body.action === 'order_list' || body.action === 'order_add' || body.action === 'order_seen' || body.action === 'order_again' || body.action === 'order_move' || body.action === 'order_drop' || body.action === 'order_paste') return jsonResponse(or_(body)); // [2026-12-25 업무지시] 업무지시 장부(NexOrders.js)
   // [2026.11.12] 건전세정 사례 모음(TaxGap.js) — 요청 R2611040743, 계획서 "모두 권장대로"
   if (body.action === 'tax_gap_list') return jsonResponse(taxGapList_());
   if (body.action === 'tax_gap_read') return jsonResponse(taxGapRead_(body));
@@ -7671,6 +7671,11 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
 
     if (toolUseBlocks.length > 0) {
     const runToolBlock_ = function (block) {
+      // [2026.12.29] 업무지시 일감이면 대표만 하는 일(신고 제출·고객에게 보내기·돈·지우기·운영 반영)을 여기서 거절 — NexOrderGuard.js
+      if (body && body.order) {
+        const og = or_guard_(block.name, block.input || {}, body);
+        if (og) return { type: 'tool_result', tool_use_id: block.id, is_error: true, content: JSON.stringify({ ok: false, error: og }) };
+      }
       // [2026.10.29 넥스 하나] 사건 도구 — 지휘 실행기 그대로(서버가 바로 실행). [2026.10.31] 화면이 돌리던 gas_run·gas_finish(clientAction case_gas)는 없앰
       if (nxCaseId_ && typeof nxCaseChatToolNames_ === 'function' && nxCaseChatToolNames_().indexOf(block.name) !== -1 && !(typeof DRIVE_TOOLS !== 'undefined' && DRIVE_TOOLS.some(function (t) { return t.name === block.name; }))) {
         let t; try { t = nxCaseChatToolRun_(nxCaseId_, block.name, block.input || {}); } catch (err) { t = JSON.stringify({ 오류: '사건 도구 실행 중 오류: ' + err.message }); }

@@ -1,0 +1,116 @@
+// [2026.12.29] 업무지시 일감에서 대표만 하는 일 막기
+// 대표만 하는 일 다섯 — 신고 제출 · 고객에게 보내기 · 돈 · 지우기 · 운영 반영.
+// 업무지시 일감(body.order가 객체이고 id가 있음)에서 넥스가 그 일을 하는 도구를 부르면 여기서 거절한다.
+// 세무사님과 직접 하는 대화·화면 단추·사건 지휘에는 닿지 않는다(그 길에는 body.order가 없다).
+// 부르는 곳: Code.js runToolBlock_ 맨 앞 한 곳.
+// 새 도구·새 do/action·새 화면 입구를 만들면 아래 표에 한 줄 적는다 — 안 적으면 tools/nex-order-guard-check.js가 실패한다.
+
+const OR_GUARD_FILE_ = '신고 제출';
+const OR_GUARD_SEND_ = '고객에게 보내기';
+const OR_GUARD_MONEY_ = '돈';
+const OR_GUARD_DEL_ = '지우기';
+// 운영 반영은 그 일을 하는 넥스 도구가 없다(화면 입구는 nexScreenRun_이 거절, 화면 단추는 아래에서 모두 막음)
+const OR_GUARD_ANY_ = '대표가 [실행]을 눌러야 하는 일';
+
+// 통째로 막는 도구
+const OR_GUARD_DENY_ = { delete_work_case: OR_GUARD_DEL_ };
+
+// 일부 동작만 막는 도구 — by: 동작을 고르는 칸, deny: 막음(갈래), keep: 둠
+const OR_GUARD_PART_ = {
+  job_propose_action: {
+    by: 'action',
+    deny: {
+      client_sms: OR_GUARD_SEND_, receipt_sms: OR_GUARD_SEND_, sign_req: OR_GUARD_SEND_,
+      booking_approve: OR_GUARD_SEND_, booking_reject: OR_GUARD_SEND_, booking_cancel: OR_GUARD_SEND_, booking_result: OR_GUARD_SEND_,
+      blog_naver: OR_GUARD_SEND_, blog_google: OR_GUARD_SEND_,
+      hometax_press: OR_GUARD_FILE_, wetax_press: OR_GUARD_FILE_, yangdo_press: OR_GUARD_FILE_,
+      wehago_send: OR_GUARD_MONEY_, wehago_acct: OR_GUARD_MONEY_, wehago_jnl: OR_GUARD_MONEY_,
+      receipts_scan: OR_GUARD_MONEY_, receipts_import: OR_GUARD_MONEY_
+    },
+    keep: 'booking_link_case booking_dismiss_candidate eum_draft eum_summary mail_attach_save zip_unzip file_view print_pdf doc_pdf case_update memo_save'
+  },
+  case_ledger: {
+    by: 'do',
+    // asset_drop은 undo를 함께 주면 되살리기라 둔다(or_guard_에서 봄)
+    deny: { object_drop: OR_GUARD_DEL_, family_drop: OR_GUARD_DEL_, asset_drop: OR_GUARD_DEL_ },
+    keep: 'set ask decide undo calc lookup estimate compare import hyp facts brief objects object object_sell judge family person transfer chain plan advice advice_view taxes cite check_refs corp share holdings'
+  },
+  yangdo_korea: {
+    by: 'action',
+    // 제출은 아니지만 홈택스에 전자신고 파일을 올리는 일
+    deny: { htx_upload: OR_GUARD_FILE_ },
+    keep: 'status autorun start find plan htx_verify windows read gettext open tap fill type pick key close esc scroll children uia'
+  }
+};
+
+// 선택지가 있으나 모두 두는 도구 — 선택지까지 적어 새 선택지가 생기면 점검이 잡는다
+const OR_GUARD_KEEP_DO_ = {
+  case_link: 'list link unlink',
+  doc_organize: 'rename_plan rename_apply scan_cands submit_plan tidy_status tidy_undo tidy_merge tidy_keep tidy_split split_list split_view split_lines rules_list rules_preview rules_save rules_off',
+  filing_chain: 'status mark unmark',
+  gemini_ask: 'issue rebut general research result night',
+  hometax: 'status find menus open read',
+  manage_task_plan: 'create update read',
+  office_form: 'list get save make',
+  poa_form: 'status make revoke submitted',
+  tax_gap_case: 'list read add',
+  wehago: 'status find flow account clients dash agent open menu screen read save acctPlan vat wht pay efstat efrep inc corp filecheck',
+  wetax: 'status find menus open read fill step',
+  work_order: 'create list report move drop'
+};
+
+// 그냥 두는 도구(조회·계산·초안·기록). calculate_로 시작하는 계산기는 모두 둠
+const OR_GUARD_KEEP_ = 'add_consult_log add_google_task add_log_entry add_work_subtask allocate_inheritance_tax_by_heir apply_diagram_edit apply_document_edit ask_higher audit_business_managers bank_merge bank_note biz_adj_calc biz_corp_calc biz_inc_calc biz_ins_calc biz_jong_calc biz_pay_collect biz_vat_calc biz_wht_calc biz_ye_calc browse_tax_calculators calc_fill calc_scenario case_files case_read case_status case_view check_correction_claim_eligibility check_fair_market_value_recognition check_major_shareholder close_question contract_list create_client create_work_case doc_facts doc_find edit_drive_file explain_conditional_right_valuation_factors export_to_google_doc fact_map facts_find file_read find_judgment find_tax_cases followup_note form_needs forms_check get_building_price_index_tables get_tax_precedent_detail issue_bundle job_lookup job_open_screen judge_tax_relief law_attach law_checks law_decisions law_lookup law_search ledger_read list_business_managers list_clients list_consult_logs list_drive_folder list_work_cases load_business_manager lookup_adjusted_area lookup_building_register lookup_business_status lookup_calendar_events lookup_exchange_rate lookup_google_tasks lookup_land_info lookup_nts_ruling lookup_official_price lookup_real_estate_price lookup_statute_article money_links navigate_to_folder owner_assets people_roster propose_new_business_manager public_lookup quick_judge read_drive_file read_tax_item remember_fact report_capability_gap save_file_to_folder search_address search_address_kakao search_drive_text search_emails search_tax_items search_tax_precedent send_email set_read_scope time_order update_client update_work_case_status update_work_subtask_status verify_business_registration web_search web_fetch code_execution advisor tool_search_tool_bm25';
+
+// 화면 일 대행(screen_action) — 넥스가 바로 하는 쓰기 입구 가운데 막는 것
+const OR_GUARD_W_DENY_ = {
+  bke_open: OR_GUARD_SEND_, bke_auto: OR_GUARD_SEND_,
+  bkfee_add: OR_GUARD_MONEY_,
+  ai_clear_bugs: OR_GUARD_DEL_, bg_failed_act: OR_GUARD_DEL_,
+  order_add: '업무지시 장부 고치기', order_again: '업무지시 장부 고치기', order_move: '업무지시 장부 고치기', order_drop: '업무지시 장부 고치기', order_paste: '업무지시 장부 고치기'
+};
+const OR_GUARD_W_KEEP_ = 'add_google_task ai_conv_archive ai_conv_rename aw_nightly_now aw_notice_seen bk_history_add bk_people_save bk_save bkcal_folder bkcal_make bkcal_set bkclose_result bkdoc_scan bke_import bke_save bke_tpl_set bkpay_wehago_pay bkvat_save bkwh_step bkwt_adopt bkwt_export bkx_add bkx_judge case_proc client_add_consult_log client_create_client client_update_client comm_dev_answer comm_request_confirm consult_inbox_move createBlankDoc createFolder create_advisory_slide_report ensure_case_folder export_user_manual fin_now followup_add followup_answer generate_report_content hpost_out_mark hpost_out_save hpost_out_write hpost_save improve_report_run improve_request_add key_recheck knh_cls_run knh_law_confirm knh_run mark_email_read naver_generate_title_card nr_run_case ocr_batch_run poa_make poa_submitted reftable_judgment_set reftable_review_set rename_report_file restoreItem run_template_review_now sc_save self_check_run selfimp_set sf_copy_item sf_fp_log sf_fp_undo sf_mail_save sf_unzip_to_folder sform_fill shorts_create_episode shorts_set_posted syncGlobalLog sysaudit_ai_run sysaudit_run system_audit_run tax_gap_from_case tax_gap_save taxret_make uploadFile uw_run work_add_subtask work_append_log work_create_case work_update_case work_update_subtask env_watch_run doc_regress_run booking_link_review';
+// 이음챗 관리 입구 하나에 읽기와 보내기가 같이 들어 있어, 읽는 일만 둔다
+const OR_GUARD_EUM_READ_ = 'rooms room forCase signList signPrefill seal stats findClient caseCheck deskReceipts deskSlots';
+
+function or_guardHas_(list, name) { return (' ' + list + ' ').indexOf(' ' + name + ' ') >= 0; }
+
+// 막을 일이면 갈래 글, 아니면 '' — 일감인지는 보지 않는다(점검 도구도 이것을 부른다)
+function or_guardWhy_(name, input) {
+  input = input || {};
+  if (Object.prototype.hasOwnProperty.call(OR_GUARD_DENY_, name)) return OR_GUARD_DENY_[name];
+  if (name === 'screen_action') return or_guardScreen_(input);
+  const part = Object.prototype.hasOwnProperty.call(OR_GUARD_PART_, name) ? OR_GUARD_PART_[name] : null;
+  if (!part) return '';
+  const act = String(input[part.by] || '').trim();
+  if (!Object.prototype.hasOwnProperty.call(part.deny, act)) return '';
+  if (name === 'case_ledger' && act === 'asset_drop' && (input.undo === true || input.undo === 'true')) return '';
+  return part.deny[act];
+}
+
+function or_guardScreen_(input) {
+  const act = String(input.action || '').trim();
+  if (!act || act === '?' || input.find) return '';              // 찾기만 함
+  if (act.indexOf('btn:') === 0) return OR_GUARD_ANY_;           // 화면 단추 — 눌러 줄 분이 없고 무슨 일인지 가릴 수 없음
+  if (Object.prototype.hasOwnProperty.call(OR_GUARD_W_DENY_, act)) return OR_GUARD_W_DENY_[act];
+  const spec = nexScreenSpec_(act);
+  if (!spec || spec[0] !== 'c') return '';                       // 조회·쓰기는 두고, 주지 않는 입구는 도구가 스스로 거절
+  if (act === 'eum_admin') {
+    const op = input.payload && typeof input.payload === 'object' ? String(input.payload.op || '') : '';   // 도구도 객체만 받는다
+    if (op && or_guardHas_(OR_GUARD_EUM_READ_, op)) return '';
+    return OR_GUARD_SEND_;
+  }
+  return OR_GUARD_ANY_;
+}
+
+// 도구 실행 직전에 부른다. 막으면 넥스에게 돌려줄 거절 글, 아니면 null
+function or_guard_(name, input, body) {
+  const o = body && body.order;
+  if (!o || typeof o !== 'object' || Array.isArray(o) || !o.id) return null;
+  const why = or_guardWhy_(name, input);
+  if (!why) return null;
+  const act = String((input && (input.action || input.do)) || '').trim();
+  return '업무지시로 맡은 일에서는 할 수 없습니다 — 막은 것: ' + name + (act ? ' ' + act : '') + ' (' + why + '). '
+    + '신고 제출·고객에게 보내기·돈·지우기·운영 반영은 대표만 합니다. 다른 도구로 돌아서 하지 말고, 여기까지 한 일과 함께 '
+    + 'work_order do=report의 blocked에 까닭을 적어 막힘으로 보고하라.';
+}

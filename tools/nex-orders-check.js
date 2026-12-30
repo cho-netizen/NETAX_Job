@@ -19,7 +19,7 @@ const book = { getId: () => 'BOOK', getUrl: () => 'https://docs.google.com/sprea
 
 const props = {}, cache = {}, jobs = {}, files = {}, sent = [], manuals = ['넥스_팀매뉴얼_나팀.md', '넥스_팀매뉴얼_라팀.md'];
 let locked = false, lockFail = false, manualBroken = false;
-const TABLE = '| 팀 | 맡는 일 | 내놓는 것 | 맡지 않는 일 |\n|---|---|---|---|\n| 나팀 [GAS+클AP] | 예규와 판례 찾기, 지침 고치기 | 원문과 근거 | 없음 |\n| 다팀 [GAS+젬AP] | 홍보 문구, 안내장 | 안내장 | 없음 |\n| 라팀 [GAS+클AP] | 서식 양식 점검, 계산 견주기 | 점검표 | 없음 |\n';
+let TABLE = '| 팀 | 맡는 일 | 내놓는 것 | 맡지 않는 일 |\n|---|---|---|---|\n| 나팀 [GAS+클AP] | 예규와 판례 찾기, 지침 고치기 | 원문과 근거 | 없음 |\n| 다팀 [GAS+젬AP] | 홍보 문구, 안내장 | 안내장 | 없음 |\n| 라팀 [GAS+클AP] | 서식 양식 점검, 계산 견주기 | 점검표 | 없음 |\n';
 const ctx = {
   console: { log() {}, error() {} }, Date: D, Utilities: { formatDate: (d, z, f) => fmt(d, f) },
   PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] || null, setProperty: (k, v) => { props[k] = v; } }) },
@@ -35,7 +35,7 @@ const ctx = {
   nxJob_load_: id => jobs[id] || null, nxJob_stop_: id => { if (locked) throw new Error('잠금 안에서 멈춤'); if (jobs[id]) jobs[id].status = 'stopped'; }
 };
 vm.createContext(ctx);
-vm.runInContext(fs.readFileSync(path.join(__dirname, '../gs-backend/NexOrders.js'), 'utf8'), ctx);
+['NexOrders', 'NexOrderWays', 'NexOrderGuard'].forEach(f => vm.runInContext(fs.readFileSync(path.join(__dirname, '../gs-backend/' + f + '.js'), 'utf8'), ctx));
 let ok = 0, bad = 0; const t = (n, c, x) => { c ? ok++ : (bad++, console.log('✗ ' + n + (x === undefined ? '' : ' — ' + JSON.stringify(x).slice(0, 300)))); };
 const api = (a, b) => ctx.or_(Object.assign({ action: 'order_' + a }, b)), L = () => api('list'), row = id => ctx.or_read_(sheet).find(o => o.id === id);
 const jobOf = id => jobs[row(id).job];
@@ -153,4 +153,73 @@ t('모르는 일', !api('zzz').success && !tool({ do: 'zzz' }).ok);
 ctx.or_tick_(); min(61); ctx.or_tick_(); const g1 = JSON.stringify(grid); min(61); ctx.or_tick_(); min(61); ctx.or_tick_();
 t('바뀐 것 없으면 장부 그대로', JSON.stringify(grid) === g1);
 t('번호 안 겹침', new Set(ctx.or_read_(sheet).map(o => o.id)).size === ctx.or_read_(sheet).length);
+
+// 11. 길마다 한 바퀴 — 클로드 앱·무료 제미나이·자동 흐름·붙여 넣기 (바깥 AI는 모두 흉내)
+{
+const disk = {}, calls = { free: 0, flow: 0 }, asked = []; let freeAns, flowAns, resAns, gateBad = /홍길동/, made = 0, oneId = '';
+const out = f => { if (locked) throw new Error('잠금 안에서 바깥일'); return f(); };
+Object.assign(ctx, {
+  sv_readJson_: n => out(() => (disk[n] ? { j: JSON.parse(disk[n]) } : null)), sv_writeJson_: (n, j) => out(() => { disk[n] = JSON.stringify(j); }),
+  aiFreeGate_: s => ({ ok: !gateBad.test(s) }), freeGateMask_: s => ({ blocked: false, text: s }),
+  geminiAsk_free_: (k, a) => out(() => { calls.free++; asked.push(a.question); return freeAns; }),
+  geminiAsk_flow_: (k, a) => out(() => { calls.flow++; asked.push(a.question); return flowAns; }),
+  geminiAsk_result_: n => out(() => resAns),
+  getChiefManagerFolder_: () => ({ getFoldersByName: () => ({ hasNext: () => true, next: () => ({ createFile: (n, s) => out(() => { const id = ('M' + ++made).padEnd(30, 'm'); files[id] = { isTrashed: () => false, getLastUpdated: () => new D(now), getName: () => n }; return { getUrl: () => 'https://drive.google.com/file/d/' + id + '/view', setTrashed() {} }; }) }) }) })
+});
+TABLE = TABLE.trimEnd() + '\n' + [['앱팀', '클중', '화면 고치기'], ['무료팀', '젬AP', '법령 요약'], ['흐름팀', '젬웤', '자료 조사'], ['손팀', '젬앱', '깊은 조사']].map(x => '| ' + x[0] + ' [GAS+' + x[1] + '] | ' + x[2] + ' | 답 | 없음 |').join('\n') + '\n';
+['앱팀', '무료팀', '흐름팀', '손팀'].forEach(x => manuals.push('넥스_팀매뉴얼_' + x + '.md'));
+grid = grid.slice(0, 1); Object.keys(cache).forEach(k => delete cache[k]); min(61);
+const give = (team, text, more) => { const x = api('add', Object.assign({ team, text }, more)); oneId = x.row && x.row.id; return oneId; };
+const tick = m => { min(m || 1); ctx.or_tick_(); }, st = id => row(id).status, way = id => (L().rows.concat(L().done).find(x => x.id === id) || {}).way;
+const see = id => api('seen', { id }).success && st(id) === '끝';
+t('팀마다 길이 갈림', L().teams.map(x => x.name + x.via).join() === '나팀nex,다팀free,라팀nex,앱팀app,무료팀free,흐름팀flow,손팀hand', L().teams);
+
+let a = give('나팀', '예규 하나'); t('넥스 길 그대로', st(a) === '하는 중' && way(a) === 'nex' && jobOf(a)._b.kind === 'order');
+tool({ do: 'report', result: '결론은 이렇습니다' }, od(a)); t('넥스 길 한 바퀴', finish(a).status === '확인 기다림' && see(a));
+
+// 클로드 앱
+const APP = vm.runInContext('OR_APP_FILE_', ctx), DONE = vm.runInContext('OR_APP_DONE_', ctx), appRows = () => JSON.parse(disk[APP]).rows, appDone = x => { disk[DONE] = JSON.stringify({ rows: [].concat(x) }); };
+a = give('앱팀', '단추 자리 고치기'); t('앱 길 — 목록에 오름', st(a) === '하는 중' && way(a) === 'app' && appRows().length === 1 && appRows()[0].id === a && appRows()[0].job === row(a).job, row(a));
+tick(11); t('앱이 답하기 전엔 기다림', st(a) === '하는 중');
+appDone({ id: a, job: 'app_옛일감', result: '옛 답입니다 옛 답' }); tick(11); t('다른 일감의 답은 안 받음', st(a) === '하는 중');
+appDone({ id: a, job: row(a).job, result: '고침 준비했습니다' }); tick(11); t('앱 길 한 바퀴', st(a) === '확인 기다림' && !appRows().length && see(a), row(a));
+a = give('앱팀', '둘째 고치기'); appDone({ id: a, job: row(a).job, blocked: '시험이 실패했습니다' }); tick(11); t('앱이 막혔다면 까닭과 함께 막힘', st(a) === '막힘' && /시험이 실패/.test(row(a).why));
+api('drop', { id: a }); a = give('앱팀', '셋째 고치기'); tick(4 * 1440 + 5); t('나흘 넘으면 막힘', st(a) === '막힘' && !appRows().length); api('drop', { id: a });
+a = give('앱팀', '넷째 고치기'); api('drop', { id: a }); t('거두시면 앱 목록에서도 빠짐', !appRows().length, appRows());
+
+// 무료 제미나이
+freeAns = { ok: true, 답: '요약 답입니다' }; a = give('무료팀', '법령 요약'); t('말씀하시는 자리에서 기다리게 하지 않음', st(a) === '받음' && !calls.free);
+tick(); t('무료 길 한 바퀴', st(a) === '확인 기다림' && /요약 답입니다/.test(row(a).result) && /원문으로 확인/.test(row(a).result) && way(a) === 'free' && see(a), row(a));
+t('매뉴얼과 말씀이 함께 감', /매뉴얼 본문/.test(asked[0]) && /법령 요약/.test(asked[0]));
+a = give('무료팀', '법령 요약 하나'); const a2 = give('무료팀', '법령 요약 둘'); let n0 = calls.free; tick(); t('한 번에 하나만 물음', calls.free === n0 + 1); tick(); t('다음 점검에 이어서', st(a) === '확인 기다림' && st(a2) === '확인 기다림'); see(a); see(a2);
+freeAns = { ok: false, 보냄: true, why: '오늘 몫을 다 썼습니다' }; a = give('무료팀', '법령 요약 셋'); tick(); t('무료 길이 막히면 까닭', st(a) === '막힘' && /몫/.test(row(a).why)); api('drop', { id: a });
+n0 = calls.free; a = give('무료팀', '홍길동 건 요약'); tick(); t('고객 글이면 안 보내고 넥스가', calls.free === n0 && st(a) === '하는 중' && way(a) === 'nex' && !!jobOf(a), row(a)); finish(a); api('drop', { id: a });
+freeAns = { ok: false, 보냄: false }; a = give('무료팀', '법령 요약 넷'); tick(); t('보내기 전에 걸려도 넥스가', way(a) === 'nex' && st(a) === '하는 중'); finish(a); api('drop', { id: a });
+n0 = calls.free; r = tool({ do: 'create', text: '법령 요약', team: '무료팀' }, null, { id: 'C9' }); a = r.지시.번호; tick(); t('사건 딸린 지시는 넥스가', calls.free === n0 && way(a) === 'nex', row(a)); finish(a); api('drop', { id: a });
+freeAns = { ok: true, 답: '파일에 담을 긴 글입니다' }; r = tool({ do: 'create', text: '법령 요약 표', team: '무료팀', kind: 'file', out: '요약표' }); a = r.지시.번호; tick(); t('파일로 내라 하면 GAS가 파일을 만듦', st(a) === '확인 기다림' && /M1m/.test(row(a).files), row(a)); see(a);
+
+// 자동 흐름
+const Q = i => 'Q' + fmt(new D(now), 'yyyy-MM-dd HH:mm').replace(/\D/g, '').slice(2) + '00' + String(i).padStart(2, '0');
+flowAns = { ok: true, 번호: Q(1) }; resAns = { 기다림: true }; a = give('흐름팀', '자료 조사'); min(1); flowAns = { ok: true, 번호: Q(1) }; ctx.or_tick_();
+t('흐름에 물음', st(a) === '하는 중' && way(a) === 'flow' && row(a).job.includes(Q(1).slice(0, 8)), row(a));
+const b2 = give('흐름팀', '자료 조사 둘'); n0 = calls.flow; tick(); t('흐름은 하나씩', calls.flow === n0 && st(b2) === '받음');
+resAns = { ok: true, 답: '조사한 답입니다', 알림: '출처 확인' }; flowAns = { ok: true, 번호: Q(2) }; tick(); t('흐름 길 한 바퀴', st(a) === '확인 기다림' && /출처 확인/.test(row(a).result) && see(a), row(a));
+resAns = { ok: false, why: '답이 섞였습니다' }; tick(); tick(); t('섞인 답이면 막힘', st(b2) === '막힘' && /섞/.test(row(b2).why), row(b2)); api('drop', { id: b2 });
+resAns = { 기다림: true }; min(1); flowAns = { ok: true, 번호: Q(3) }; a = give('흐름팀', '자료 조사 셋'); ctx.or_tick_(); tick(5); t('흐름 답을 기다림', st(a) === '하는 중'); tick(61); t('한 시간 넘으면 막힘', st(a) === '막힘', row(a)); api('drop', { id: a });
+flowAns = { ok: false, 보냄: false }; a = give('흐름팀', '자료 조사 넷'); tick(); t('흐름이 차 있으면 기다렸다 다시', st(a) === '받음', row(a)); n0 = calls.flow; tick(); t('3분 안엔 다시 안 물음', calls.flow === n0); flowAns = { ok: true, 번호: Q(4) }; min(4); flowAns.번호 = Q(4); ctx.or_tick_(); t('그 뒤 다시 물음', st(a) === '하는 중' && calls.flow === n0 + 1, row(a)); api('drop', { id: a });
+flowAns = { ok: false, 보냄: false, 걸린것: ['이름'] }; min(4); a = give('흐름팀', '자료 조사 다섯'); tick(); t('흐름에서 걸리면 넥스가', way(a) === 'nex', row(a)); finish(a); api('drop', { id: a });
+
+// 붙여 넣기
+a = give('손팀', '깊은 조사'); t('붙여 넣을 글 마련', st(a) === '하는 중' && way(a) === 'hand' && /깊은 조사/.test(row(a).result) && /매뉴얼 본문/.test(row(a).result), row(a));
+tick(61); t('재촉 없이 기다림', st(a) === '하는 중'); t('빈 답 거절', !api('paste', { id: a, text: ' ' }).success);
+t('붙여 넣기 한 바퀴', api('paste', { id: a, text: '앱에서 받은 답입니다' }).success && row(a).result === '앱에서 받은 답입니다' && see(a), row(a)); t('두 번 못 올림', !api('paste', { id: a, text: '또 올립니다 답' }).success);
+a = give('손팀', '홍길동 깊은 조사'); t('고객 글이면 붙여 넣을 글 대신 넥스가', way(a) === 'nex' && st(a) === '하는 중', row(a)); t('넥스 일엔 답을 못 올림', !api('paste', { id: a, text: '답입니다 답' }).success); finish(a); api('drop', { id: a });
+a = give('손팀', '셋째 깊은 조사'); grid[row(a)._r - 1][2] = '말씀을 고친 조사'; tick(61); tick(); t('말씀을 고치시면 글도 새로', st(a) === '하는 중' && /말씀을 고친/.test(row(a).result), row(a));
+
+// 대표만 하는 일
+const G = (n, i, o) => ctx.or_guard_(n, i, { order: o }), od1 = { id: a };
+t('지시 안에서 지우기·보내기 거절', !!G('delete_work_case', {}, od1) && !!G('job_propose_action', { action: 'client_sms' }, od1));
+t('직접 하시는 대화는 그대로', !G('delete_work_case', {}, undefined) && !G('job_propose_action', { action: 'client_sms' }, undefined));
+t('길을 더해도 번호 안 겹침', new Set(ctx.or_read_(sheet).map(o => o.id)).size === ctx.or_read_(sheet).length);
+}
 console.log((bad ? '실패 ' + bad + ' / ' : '') + '통과 ' + ok); process.exit(bad ? 1 : 0);

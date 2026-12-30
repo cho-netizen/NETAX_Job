@@ -331,6 +331,7 @@ var NEX_SCREEN_ACTS_ = {
   order_again: ['w', '업무지시 다시 시키기 {id, text}'],
   order_move: ['w', '업무지시 다른 팀으로 {id, team}'],
   order_drop: ['w', '업무지시 거두기 {id}'],
+  order_paste: ['w', '업무지시 답 올리기 — 세무사님이 바깥 AI에서 받아 오신 답 {id, text}'],
   order_seen: ['o', '업무지시 「봤음」 — 세무사님이 보셨다는 표시라 넥스가 대신하지 않음'],
   sc_list: ['r', '바로가기 목록(바깥 사이트 이름·주소·묶음·「오늘」에 올린 것·보관)'],
   sc_save: ['w', '바로가기 고치기 — op: add{name,url,group}·edit{id,name,url,group}·off{id} 보관·on{id} 되살리기·today{id,on}·move{id,dir}'],

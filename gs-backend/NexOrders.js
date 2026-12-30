@@ -74,7 +74,7 @@ function or_find_(rows, id) { id = String(id || '').trim(); if (/^\d+$/.test(id)
 
 // ---------- 팀 — 업무분장표에서 읽는다(고치시면 따라감) ----------
 function or_teams_() {
-  var c = CacheService.getScriptCache(), hit = c.get('or_teams');
+  var c = CacheService.getScriptCache(), hit = c.get('or_teams2');
   if (hit) return JSON.parse(hit);
   var doc = toolLoadBusinessManager(OR_TABLE_), list = [];
   if (doc && doc.content) String(doc.content).split('\n').forEach(function (line) {
@@ -82,13 +82,13 @@ function or_teams_() {
     if (m.length < 5 || !m[1] || !m[2]) return;
     var nm = m[1].replace(/\*\*/g, '').replace(/\s*\[.*$/, '').trim();
     if (!/.(팀|실)$/.test(nm) || /\s/.test(nm)) return;
-    if (!list.some(function (t) { return t.name === nm; })) list.push({ name: nm, work: m[2], out: m[3] || '' });
+    if (!list.some(function (t) { return t.name === nm; })) list.push({ name: nm, ai: ((/\[GAS\+([^\]]+)\]/.exec(m[1]) || [])[1] || '').trim(), work: m[2], out: m[3] || '' });
   });
   if (!list.length) throw new Error('업무분장표(' + OR_TABLE_ + ')에서 팀을 읽지 못했습니다' + (doc && doc.error ? ' — ' + doc.error : ''));
   var ready = {}, folder = getBusinessManagerFolder_(), it = folder.getFiles();
   while (it.hasNext()) { var f = /^넥스_팀매뉴얼_(.+)\.md$/.exec(it.next().getName()); if (f) ready[f[1].normalize('NFC')] = 1; }
   list.forEach(function (t) { t.ready = !!ready[t.name.normalize('NFC')]; });
-  c.put('or_teams', JSON.stringify(list), 600);
+  c.put('or_teams2', JSON.stringify(list), 600);
   return list;
 }
 var OR_STOP_ = /^(확인|정리|관리|작성|만들기|보기|찾기|자료|고객|사건|업무|처리|결과|내용|필요한|새로|모든|함께|그리고|하기|것|일|때|등|및|있는지|맞는지|읽기|쓰기|적기|알림|준비|점검|보고|넣기|고치기)$/;
@@ -154,7 +154,7 @@ function or_add_(a) {
     return { success: true, row: o };
   });
   if (!r || r.error) return { success: false, message: (r && r.error) || '장부에 적지 못했습니다.' };
-  if (!r.dup) { try { or_startNext_(); } catch (e) { console.error('업무지시 시작 실패(1분 점검이 다시 시작함): ' + e.message); or_kick_(); } }
+  if (!r.dup) { try { or_startNext_(true); } catch (e) { console.error('업무지시 시작 실패(1분 점검이 다시 시작함): ' + e.message); or_kick_(); } }
   r.message = r.dup ? r.row.id + ' — 같은 지시가 이미 열려 있습니다(' + r.row.team + ', ' + r.row.status + ').' : r.row.team + '에 맡겼습니다(' + r.row.id + ', 기한 ' + due.slice(5) + ').';
   return r;
 }
@@ -162,32 +162,60 @@ function or_add_(a) {
 // ---------- 팀이 일하게 하기 ----------
 function or_kick_() { try { CacheService.getScriptCache().put('or_kick', '1', 3600); } catch (e) {} }
 function or_rank_(o) { return ('' + Math.max(0, OR_PRI_.indexOf(o.pri))) + (o.due || '9999') + o.at; }
-// 받음 하나를 집어 시작한다. 집는 것(장부)과 일감 만들기를 나눈다 — 일감 만들기도 같은 잠금을 쓴다
-function or_startNext_() {
+// 받음 하나를 집어 시작한다. 집는 것(장부)과 일 시키기를 나눈다 — 일감 만들기도 같은 잠금을 쓴다.
+// 팀마다 길이 다르다(NexOrderWays.js). quick = 화면에서 누르신 때 — 답을 한참 기다리는 길은 다음 1분 점검에 넘긴다
+function or_nexJobId_(o) { return 'or' + o.id.replace(/\D/g, '') + '_' + Date.now().toString(36); }
+function or_startNext_(quick) {
+  var teams;
+  if (!(+or_props_().getProperty(OR_OPEN_PROP_) > 0)) return null;
+  try { teams = or_teams_(); } catch (e) { console.error('업무지시 — ' + e.message); or_kick_(); return null; }
+  var c = CacheService.getScriptCache(), later = false, way = '';
   var got = or_edit_(false, function (rows, b) {
-    if (rows.filter(function (o) { return o.status === '하는 중'; }).length >= OR_RUN_MAX_) return null;
-    var o = rows.filter(function (x) { return x.status === '받음' && x.id && x.team; }).sort(function (x, y) { return or_rank_(x) < or_rank_(y) ? -1 : 1; })[0];
+    var run = rows.filter(function (o) { return o.status === '하는 중'; }).map(function (o) { return or_jobWay_(o.job); });
+    var cnt = function (w) { return run.filter(function (x) { return x === w; }).length; };
+    var o = rows.filter(function (x) { return x.status === '받음' && x.id && x.team; }).sort(function (x, y) { return or_rank_(x) < or_rank_(y) ? -1 : 1; }).filter(function (x) {
+      if (way) return false;
+      var w = or_viaFor_(x, teams);
+      if (w === 'nex' && cnt('nex') >= OR_RUN_MAX_) return false;
+      if (w === 'flow' && cnt('flow')) return false;
+      if (w === 'flow' && c.get('or_flow_wait')) { later = true; return false; } // 자리가 나는지 다음 1분 점검이 다시 본다
+      if (w === 'free' && cnt('free')) return false;
+      if (quick && (w === 'free' || w === 'flow')) { later = true; return false; }
+      way = w; return true;
+    })[0];
     if (!o) return null;
-    o.status = '하는 중'; o.job = 'or' + o.id.replace(/\D/g, '') + '_' + Date.now().toString(36); o.why = '';
+    o.status = '하는 중'; o.job = way === 'nex' ? or_nexJobId_(o) : or_wayJob_(way, o); o.why = '';
     or_log_(o, '시작');
     or_put_(b.sh, o);
     return o;
   });
+  if (later) or_kick_();
   if (!got || got.error || !got.job) return null;
-  var err = '';
-  try {
-    var man = toolLoadBusinessManager(OR_MANUAL_ + got.team);
-    if (!man || man.error || !man.content) err = got.team + ' 매뉴얼 파일을 읽지 못했습니다';
-    else {
-      var ctx = { currentView: '업무지시 ' + got.id };
-      if (got.caseId) ctx.linkedCase = { id: got.caseId, name: or_caseName_(got.caseId) };
-      var made = nxJob_create_({ jobId: got.job, convId: '', q: got.id + ' ' + got.text, kind: 'order', maxRounds: 16, messages: [{ role: 'user', content: caseProcAiMask_(or_prompt_(got, man.content)) }], context: ctx, order: { id: got.id, job: got.job, team: got.team, text: got.text } });
-      if (!made || made.error) err = '일감을 만들지 못했습니다' + (made && made.error ? ' — ' + made.error : '');
-    }
-  } catch (e) { err = '시작하지 못했습니다 — ' + e.message; }
+  var man = null, err = '';
+  try { man = toolLoadBusinessManager(OR_MANUAL_ + got.team); } catch (e) { err = '시작하지 못했습니다 — ' + e.message; }
+  if (!err && (!man || man.error || !man.content)) err = got.team + ' 매뉴얼 파일을 읽지 못했습니다';
+  if (!err && way !== 'nex') {
+    var w = or_runWay_(way, got, man.content);
+    if (w.toNex) { // 그 길로 보낼 수 없는 일 — 넥스가 한다
+      var r = or_set_(got.id, got.job, function (o) { if (o.status !== '하는 중') return false; o.job = or_nexJobId_(o); or_log_(o, '넥스가 하기로 — ' + String(w.why || '').slice(0, 120)); });
+      if (!r || !r.success) return null;
+      got = r.row;
+    } else if (w.wait) { or_set_(got.id, got.job, function (o) { if (o.status !== '하는 중') return false; o.status = '받음'; o.job = ''; }); or_kick_(); return null; }
+    else return w.ok ? got : null;
+  }
+  if (!err) err = or_runNex_(got, man.content);
   if (err) { or_set_(got.id, got.job, function (o) { o.status = '막힘'; o.why = err; o.job = ''; or_log_(o, '막힘 — ' + err); }); return null; }
   try { tg_jobsAdd_(got.job); tg_kickSoon_(); } catch (e) {} // 안 걸려도 1분 점검이 이어 돌린다
   return got;
+}
+// 넥스 일감으로 — 못 만들면 까닭을 돌려준다
+function or_runNex_(got, manual) {
+  try {
+    var ctx = { currentView: '업무지시 ' + got.id };
+    if (got.caseId) ctx.linkedCase = { id: got.caseId, name: or_caseName_(got.caseId) };
+    var made = nxJob_create_({ jobId: got.job, convId: '', q: got.id + ' ' + got.text, kind: 'order', maxRounds: 16, messages: [{ role: 'user', content: caseProcAiMask_(or_prompt_(got, manual)) }], context: ctx, order: { id: got.id, job: got.job, team: got.team, text: got.text } });
+    return !made || made.error ? '일감을 만들지 못했습니다' + (made && made.error ? ' — ' + made.error : '') : '';
+  } catch (e) { return '시작하지 못했습니다 — ' + e.message; }
 }
 function or_caseName_(id) { try { var c = job_findCase_(id); return String((c && c.사건명) || id); } catch (e) { return String(id); } }
 function or_prompt_(o, manual) {
@@ -244,7 +272,10 @@ function or_jobDone_(job) {
   });
   or_kick_(); // 기다리던 다음 지시를 1분 점검이 바로 집게
   if (r && r.error) { console.error('업무지시 장부에 결과를 못 적음 ' + od.id + ': ' + r.error); return; } // 1분 점검이 끝난 일감을 보고 다시 적는다
-  var o = r && r.row;
+  or_alert_(r && r.row);
+}
+// 급한 일이 막히면 봇으로 한 번
+function or_alert_(o) {
   if (o && o.status === '막힘' && (o.pri !== '보통' || (o.due && o.due <= or_day_(1)))) {
     try { tg_send_('업무지시 ' + o.id + ' — ' + o.team + '이 여쭙니다\n' + o.why.slice(0, 200), { topic: 'work', alert: true, buttons: [[tg_openBtn_('', 'dashboard', '넥스에서 열기')]] }); } catch (e) {}
   }
@@ -278,13 +309,14 @@ function or_drop_(id) {
   if (r && r.success) { or_stopJob_(old); or_kick_(); }
   return or_out2_(r, '이미 닫힌 지시입니다.');
 }
-function or_go_() { try { or_startNext_(); } catch (e) { or_kick_(); } }
-function or_stopJob_(id) { if (id) try { nxJob_stop_(id, 'order'); } catch (e) {} }
+function or_go_() { try { or_startNext_(true); } catch (e) { or_kick_(); } }
+function or_stopJob_(id) { var w = or_jobWay_(id); try { if (w === 'nex') nxJob_stop_(id, 'order'); else if (w === 'app') or_appWrite_(); } catch (e) {} }
 function or_out2_(r, no) { return r && r.success ? { success: true, row: r.row } : { success: false, message: (r && r.error) || no }; }
 function or_list_() {
-  var b = or_book_(false), teams = or_teams_().map(function (t) { return { name: t.name, ready: t.ready }; });
+  var b = or_book_(false), teams = or_teams_().map(function (t) { return { name: t.name, ready: t.ready, ai: t.ai || '', via: or_viaOf_(t.ai) }; });
   if (!b) return { success: true, rows: [], done: [], url: '', teams: teams, today: or_day_() };
   var rows = or_read_(b.sh).filter(function (o) { return o.id; });
+  rows.forEach(function (o) { o.way = or_jobWay_(o.job) || or_viaFor_(o, teams); });
   var done = rows.filter(function (o) { return o.status === '끝'; }).slice(-5).reverse();
   return { success: true, rows: rows.filter(or_isOpen_).sort(function (x, y) { return or_rank_(x) < or_rank_(y) ? -1 : 1; }), done: done, url: b.url, teams: teams, today: or_day_() };
 }
@@ -297,6 +329,7 @@ function or_(body) {
     if (a === 'order_seen') return or_seen_(body.id);
     if (a === 'order_again') return or_again_(body.id, body.text);
     if (a === 'order_move') return or_move_(body.id, body.team);
+    if (a === 'order_paste') return or_paste_(body.id, body.text);
     if (a === 'order_drop') return or_drop_(body.id);
   } catch (e) { return { success: false, message: '업무지시 장부 오류 — ' + e.message }; }
   return { success: false, message: '모르는 일입니다: ' + a };
@@ -339,7 +372,7 @@ function or_tick_() {
   if (!kick && c.get('or_tick')) return null;
   c.put('or_tick', '1', +p.getProperty(OR_OPEN_PROP_) > 0 ? 600 : 3600);
   if (kick) c.remove('or_kick');
-  var ended = [], stop = [], n = 0;
+  var ended = [], stop = [], ways = [], n = 0;
   var r = or_edit_(false, function (rows, b) {
     rows.forEach(function (o) {
       var ch = false;
@@ -350,6 +383,7 @@ function or_tick_() {
         else { o.team = pk.team.name; if (!pk.team.ready) { o.status = '막힘'; o.why = o.team + '은 아직 매뉴얼 파일이 없어 장부로 일을 받지 않습니다'; } }
         or_log_(o, '장부에 직접 적으심');
       } else if (!or_isOpen_(o) && o.job) { if (o.status === '거둠') stop.push(o.job); o.job = ''; ch = true; }
+      else if (o.status === '하는 중' && /^(app|free|flow|hand)$/.test(or_jobWay_(o.job))) ways.push(o); // 넥스 일감이 아닌 길 — 잠금 밖에서 본다
       else if (o.status === '하는 중') {
         var j = o.job ? nxJob_load_(o.job) : null;
         if (!j) { if (Date.now() - or_ms_(o.upd) > 600000) { o.status = '막힘'; o.why = '하던 일감이 사라졌습니다'; o.job = ''; or_log_(o, '막힘 — 일감 없음'); ch = true; } }
@@ -364,6 +398,8 @@ function or_tick_() {
   if (r && r.error) { or_kick_(); return { error: r.error }; }
   stop.forEach(or_stopJob_);
   ended.forEach(or_jobDone_);
+  ways.forEach(function (o) { try { or_tickWay_(o); } catch (e) { console.error('업무지시 ' + o.id + ': ' + e.message); } });
+  if (ways.some(function (o) { return /^(free|flow)_/.test(o.job); })) or_kick_(); // 답이 곧 올 길은 1분마다
   var st = or_startNext_();
   if (st) or_kick_(); // 기다리는 것이 더 있으면 다음 1분에
   return { fixed: n, ended: ended.length, started: st ? st.id : '' };
@@ -373,7 +409,7 @@ function or_tick_() {
 function or_briefLine_() {
   if (!or_props_().getProperty(OR_PROP_)) return '';
   var rows = or_list_().rows, t = or_day_(), f = function (s) { return rows.filter(function (o) { return o.status === s; }); };
-  var ask = f('막힘').length, wait = f('확인 기다림'), old = wait.filter(function (o) { return Date.now() - or_ms_(o.upd) > 3 * 86400000; }).length;
+  var ask = f('막힘').length + f('하는 중').filter(function (o) { return or_jobWay_(o.job) === 'hand'; }).length, wait = f('확인 기다림'), old = wait.filter(function (o) { return Date.now() - or_ms_(o.upd) > 3 * 86400000; }).length;
   var late = rows.filter(function (o) { return o.status !== '확인 기다림' && o.due && o.due < t; }).length, p = [];
   if (ask) p.push('여쭐 것 ' + ask);
   if (wait.length) p.push('확인 기다림 ' + wait.length + (old ? '(사흘 넘음 ' + old + ')' : ''));
