@@ -499,6 +499,7 @@ function nxCmpHold_() { if (!NX_CMP_) return false; NX_CMP_.held = (NX_CMP_.held
 function nxCmpGate_(block) { return nxCmpTool_(block.name, block.input || {}); } // 글이면 그 글이 도구 결과, null이면 읽기라서 그대로 실행
 function nxCmpOn_() { try { return PropertiesService.getScriptProperties().getProperty('NX_COMPARE') === '켬'; } catch (e) { return false; } }
 function nxCmpKeepIf_(kind, make) { try { if (!NX_CMP_ && nxCmpOn_()) nxCmpKeep_(kind, make()); } catch (e) { console.error('두 답 견주기 받아 적기 실패: ' + (e && e.message || e)); } } // 하던 일은 그대로 간다
+function nxCmpSnapIf_(team, cid, jobId) { try { if (cid && nxCmpOn_()) nxCmpSnap_(team, cid, jobId); } catch (e) { console.error('판단팀 시험 사본 뜨기 실패: ' + (e && e.message || e)); } } // 하던 일은 그대로 간다
 function nxCmpTickIf_() {
   const ch = CacheService.getScriptCache();
   if (ch.get('nx_cmp_gap')) return;

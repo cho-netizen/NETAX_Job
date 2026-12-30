@@ -220,6 +220,7 @@ function or_runNex_(got, manual, ai) {
     var ctx = { aiPanel: 'order' };
     if (got.caseId) ctx.linkedCase = { id: got.caseId, name: or_caseName_(got.caseId) };
     var pick = or_aiFor_(got.team, ai);
+    if (typeof nxCmpSnapIf_ === 'function') nxCmpSnapIf_(got.team, got.caseId, got.job); // [2026-12-30 비용] 판단팀 시험
     var made = nxJob_create_({ jobId: got.job, model: pick.model || undefined, convId: '', q: got.id + ' ' + got.text, kind: 'order', maxRounds: 16, messages: [{ role: 'user', content: caseProcAiMask_(or_prompt_(got, manual)) }], context: ctx, order: { id: got.id, job: got.job, team: got.team, text: got.text } });
     return !made || made.error ? '일감을 만들지 못했습니다' + (made && made.error ? ' — ' + made.error : '') : '';
   } catch (e) { return '시작하지 못했습니다 — ' + e.message; }

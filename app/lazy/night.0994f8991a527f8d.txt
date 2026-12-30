@@ -3937,10 +3937,14 @@ var NX_CMP_KIND_ = {
   moment: { n: '중요한 순간', want: 10, done: 'moment_done', max: 2000 },
   night: { n: '밤 내부검토서 갱신', want: 5, step: 1 },
   team: { n: '팀 업무지시', want: 15, step: 1 },
-  question: { n: '물음 풀기', want: 10, step: 1, done: 'questions_done', max: 3000, effort: 'low' } // [2026-12-30 비용] 12월 자동 작업 가운데 가장 많이 깬 일(273번)
+  question: { n: '물음 풀기', want: 10, step: 1, done: 'questions_done', max: 3000, effort: 'low' }, // [2026-12-30 비용] 12월 자동 작업 가운데 가장 많이 깬 일(273번)
+  judge: { n: '양도팀 — 판단만 따로 맡기기', want: 1, step: 1 } // [2026-12-30 비용] 판단팀 시험(NexJudge.js). 금액이 있는 일이지만 세무사님 「판단팀 만들어 시험」으로 한 건만
 };
 // 견주는 동안 실제로 실행해도 되는 도구 — 읽기만 하는 것. 여기 없는 이름(새로 생긴 도구 포함)은 실행하지 않는다
 var NX_CMP_READ_ = /^(law_lookup|law_search|law_decisions|lookup_statute_article|search_tax_precedent|get_tax_precedent_detail|lookup_nts_ruling|find_tax_cases|list_business_managers|load_business_manager|list_work_cases|list_clients|list_consult_logs|lookup_calendar_events|lookup_google_tasks|ledger_read|case_status|case_files|doc_find|fact_map|list_drive_folder|search_drive_text|search_tax_items|read_tax_item)$/;
+// 판단팀 시험에서 더 열어 주는 것 — 이 사건의 서류·조회·계산기(읽기와 셈만). 사건·장부는 지시를 시작할 때 떠 둔 사본을 본다
+var NX_CMP_JREAD_ = /^(ledger_read|case_files|case_view|file_read|doc_facts|facts_find|fact_map|doc_find|owner_assets|contract_list|find_judgment|browse_tax_calculators|lookup_(adjusted_area|official_price|real_estate_price|building_register|land_info)|law_lookup|law_search|law_decisions|lookup_statute_article|search_tax_precedent|get_tax_precedent_detail|lookup_nts_ruling|find_tax_cases|get_building_price_index_tables|search_tax_items|read_tax_item)$|^(calculate|check)_/;
+var NX_CMP_JLEDGER_ = /^(facts|brief|advice_view|objects|family|holdings)$/;
 // 이 도구를 쓴 팀 일은 견주지 않는다 — 서류를 읽거나 셈한 일(금액·주민번호)
 var NX_CMP_NUMTOOL_ = /^(file_read|read_drive_file|doc_facts|facts_find|fact_map|case_read|case_view|owner_assets|contract_list|office_form|quick_judge|judge_tax_relief|yangdo_korea|wehago|hometax|wetax|lookup_official_price|tax_gap_case)$|^(calc|calculate|check|bank|money|biz|form|forms)_/;
 
@@ -3977,11 +3981,14 @@ function nxCmpUses_(msgs) { // 부른 도구와 그 결과를 차례로
 function nxCmpKeep_(kind, r) {
   const K = NX_CMP_KIND_[kind], job = r.job;
   if (!K || r.err || r.model !== (kind === 'night' ? HIGH_MODEL : DEFAULT_MODEL)) return '';
-  let c = r.c, ask = String(r.ask || ''), msgs = r.messages, team = '';
+  let snap = null, c = r.c, ask = String(r.ask || ''), msgs = r.messages, team = '';
   if (job) {
     const od = (job.base && job.base.order) || {}, lc = job.base && job.base.context && job.base.context.linkedCase;
     team = String(od.team || ''); ask = String(od.text || ''); msgs = job.messages || [];
-    if (or_aiFor_(team, '클AP저').model !== CASEPROC_AI_LIGHT_MODEL_) return ''; // 값싼 모델로 내릴 수 없는 팀
+    if (kind === 'team' && JT_TEAMS_.indexOf(team) !== -1) { // 판단팀 시험 — 시작할 때 떠 둔 사본이 있어야(없으면 뒤에 하는 쪽이 앞 답을 보게 된다)
+      snap = lc && nxCmpRead_('snap.json'); if (!snap || snap.job !== job.id || snap.cid !== String(lc.id)) return '';
+      kind = 'judge';
+    } else if (or_aiFor_(team, '클AP저').model !== CASEPROC_AI_LIGHT_MODEL_) return ''; // 값싼 모델로 내릴 수 없는 팀
     c = lc ? { id: lc.id, 사건명: lc.name } : null;
   }
   const uses = nxCmpUses_(msgs), num = function () { nxCmpSkip_(kind); return ''; }; // 뺀 수도 센다 — 값싼 모델로 내릴 수 있는 일이 전체의 얼마인지 알려고
@@ -3994,10 +4001,11 @@ function nxCmpKeep_(kind, r) {
   return nxCmpState_(function (st) {
     nxCmpCount_(st, kind, 'fit');
     const same = st.items.filter(function (x) { return x.kind === kind && x.st !== 'fail'; });
-    if (st.full || same.length >= K.want || (cid && same.some(function (x) { return x.cid === cid; }))) return ''; // 서로 다른 사건에서
+    if (st.full || same.length >= NX_CMP_KIND_[kind].want || (cid && same.some(function (x) { return x.cid === cid; }))) return ''; // 서로 다른 사건에서
     const id = 'c' + Date.now() + '_' + Math.floor(Math.random() * 1e6);
     const rec = { id: id, kind: kind, ask: caseProcAiMask_(ask).slice(0, 4000), system: r.system || '', files: r.files || null, msgs: caseProcAiMaskMsgs_(msgs), a: { text: a.text, bad: a.bad, won: Math.round((r.won || 0) * 10) / 10, ms: r.ms || 0 } };
     if (r.tools) rec.tools = r.tools.map(function (t) { const x = Object.assign({}, t); delete x.cache_control; return x; });
+    if (snap) rec.snap = snap;
     if (job) rec.job = { id: id, kind: 'order', convId: '', base: job.base, maxRounds: job.maxRounds, toolPick: job.toolPick || {} };
     nxCmpWrite_(id + '.json', rec);
     st.items.push({ id: id, kind: kind, cid: cid, cname: String((c && (c.사건명 || c.고객명)) || ''), team: team, at: caseProcNow_(), st: 'kept', hold: 0 });
@@ -4006,6 +4014,19 @@ function nxCmpKeep_(kind, r) {
   });
 }
 
+// 판단팀 시험 — 팀이 일을 시작하기 전에 사건·장부를 떠 둔다(NexOrders.js or_runNex_)
+function nxCmpSnap_(team, cid, jobId) {
+  if (JT_TEAMS_.indexOf(team) === -1 || !cid) return;
+  const st = nxCmpLoad_(); if (st.stop || st.full || st.items.some(function (x) { return x.kind === 'judge' && x.st !== 'fail'; })) return;
+  const txt = function (f) { return f ? f.getBlob().getDataAsString('UTF-8') : ''; };
+  nxCmpWrite_('snap.json', { job: jobId, cid: String(cid), led: txt(ledgerFile_(cid, false)), cp: txt(caseProcFile_(cid, false)) });
+}
+function nxCmpMemo_(cid, snap) { // 이 실행 안에서 사건·장부를 읽으면 떠 둔 사본이 나오게. snap이 없으면 되돌림
+  delete LEDGER_MEMO_[cid]; delete CASEPROC_SV_MEMO_[cid];
+  if (!snap) return;
+  const o = snap.led ? JSON.parse(snap.led) : ledgerEmpty_(cid); o.caseId = cid; o.rows = o.rows || {}; o.log = Array.isArray(o.log) ? o.log : [];
+  LEDGER_MEMO_[cid] = JSON.stringify(o); CASEPROC_SV_MEMO_[cid] = snap.cp || '{}';
+}
 function nxCmpCount_(st, kind, k) { const m = st.seen || (st.seen = {}), o = m[kind] || (m[kind] = { fit: 0, num: 0 }); o[k]++; }
 function nxCmpSkip_(kind) { nxCmpState_(function (st) { nxCmpCount_(st, kind, 'num'); }); }
 
@@ -4042,22 +4063,39 @@ function nxCmpAns_(kind, msgs, reply) {
     const rp = last('work_order', function (u) { return u.input.do === 'report'; });
     t = rp ? (rp.input.result || '') + (rp.input.blocked ? '\n막힌 까닭: ' + rp.input.blocked : '') : String(reply || '');
     us.forEach(function (u) {
+      if (kind === 'judge' && (NX_CMP_JREAD_.test(u.name) || /^(judge_slip|judge_tax_relief|calc_scenario)$/.test(u.name) || (u.name === 'case_ledger' && /^(calc|judge|check_refs|cite|facts|brief|advice_view|objects|family|holdings)$/.test(String(u.input.do || ''))))) return; // 답에는 무엇을 읽고 셈했는지를 적지 않는다(어느 쪽인지 드러난다)
       if (NX_CMP_READ_.test(u.name) || u.name === 'work_order' || u.name === 'job_lookup' || (u.name === 'case_link' && u.input.do === 'list')) return;
       const body = u.input.content || u.input.text || u.input.body || '';
       t += '\n[하려던 일] ' + nxJob_toolLabel_({ name: u.name, input: u.input }) + (body ? '\n' + String(body).slice(0, 6000) : '');
     });
   }
+  if (kind === 'judge') bad = jt_loose_(t, jt_corpus_(msgs)).length; // 도구 결과에 없는 금액 — 두 답을 같은 잣대로
   return { text: t.trim().slice(0, 30000), bad: bad };
 }
 
 // ③ 도구 문 — 견주는 동안 모든 도구가 여기를 먼저 지난다. 글을 돌려주면 그것이 결과(실행 안 함), null이면 읽기 도구라 그대로 실행
 function nxCmpTool_(name, input) {
+  if (NX_CMP_ && NX_CMP_.j) return nxCmpJTool_(name, input || {});
   const k = name + JSON.stringify(input || {}), was = (NX_CMP_ && NX_CMP_.was) || {};
   if (was[k] != null) return was[k]; // 처음 일에서 같은 것을 불렀으면 그때 결과
   if (NX_CMP_READ_.test(name) || (name === 'case_link' && input.do === 'list')) return null;
   if (name === 'work_order' && input.do === 'report') return JSON.stringify({ ok: true, 안내: '보고를 받았다. 더 할 일이 없으면 한 줄로 끝낸다.' });
   if (name === 'file_read' || name === 'read_drive_file') return JSON.stringify({ 오류: '이 파일은 지금 열 수 없다 — 이미 본 것만으로 판단한다' });
   if (/^(list|get|search|lookup|find|read|load|browse|job_lookup|facts|people|time|law|public|case_view|case_read)/.test(name) || (name === 'screen_action' && (nexScreenSpec_(String(input.action || '')) || [])[0] === 'r')) return JSON.stringify({ 오류: '지금은 볼 수 없다 — 이미 본 것만으로 판단한다' });
+  return JSON.stringify({ ok: true, 안내: '받아 두었다. 된 것으로 보고 이어서 한다.' });
+}
+function nxCmpJTool_(name, input) { // 판단팀 시험의 도구 문
+  const X = NX_CMP_, d = String(input.do || ''), k = name + JSON.stringify(input), no = function (s) { return JSON.stringify({ 오류: s }); };
+  if (name === 'judge_slip') return jt_ask_(input, X.w.job.messages, X.j, { kind: '모델 견주기', caseId: X.cid, caseName: X.cname, q: '판단팀 — ' + String(input.question || '').slice(0, 60) });
+  if (name === 'work_order' && d === 'report') return jt_report_(input, X.w.job.messages, X.j) || JSON.stringify({ ok: true, 안내: '보고를 받았다. 더 할 일이 없으면 한 줄로 끝낸다.' });
+  if (input.caseId && String(input.caseId) !== X.cid) return no('이 사건만 본다');
+  if (name === 'judge_tax_relief') { const c = job_findCase_(X.cid); return cxMask_(JSON.stringify(c ? ledgerJudgeRun_(c, Object.assign({}, input, { caseId: X.cid, write: false }), '넥스') : { 오류: '사건을 찾지 못함' })).slice(0, 20000); }
+  if (name === 'case_ledger') return NX_CMP_JLEDGER_.test(d) ? cxMask_(JSON.stringify(ledgerToolRun_(Object.assign({}, input, { caseId: X.cid }), '넥스'))).slice(0, 20000) : /^(calc|cite)$/.test(d) ? no('여기서는 calculate_ 도구로 셈한다') : d === 'judge' ? no('judge_tax_relief로 본다') : JSON.stringify({ ok: true, 안내: '받아 두었다. 된 것으로 보고 이어서 한다.' });
+  if (name === 'calc_scenario') return no('여기서는 calculate_ 도구로 셈한다');
+  if (/^(law_|search_tax|get_tax|lookup_)/.test(name) && X.was[k] != null) return X.was[k]; // 조문·공시가격은 먼저 찾은 것을 그대로(사건과 관계없는 조회만)
+  if (name === 'file_read' && X.made.some(function (n) { return n && String(input.file || '').indexOf(n) !== -1; })) return no('그 파일은 없다'); // 먼저 한 쪽이 만든 글
+  if (NX_CMP_JREAD_.test(name)) return null;
+  if (/^(list|get|search|lookup|find|read|load|browse|job_lookup|case_status|case_read|web)/.test(name) || (name === 'case_link' && d === 'list')) return no('지금은 볼 수 없다 — 이미 본 것만으로 한다');
   return JSON.stringify({ ok: true, 안내: '받아 두었다. 된 것으로 보고 이어서 한다.' });
 }
 function nxCmpWas_(msgs) { const w = {}; nxCmpUses_(msgs).forEach(function (u) { if (u.r && !/^review_/.test(u.name)) w[u.name + JSON.stringify(u.input)] = u.r; }); return w; }
@@ -4143,23 +4181,29 @@ function nxCmpStep_(budgetMs) {
   if (!it) return;
   const rec = nxCmpRead_(it.id + '.json'), model = nxCmpModel_(it.kind), before = nxCmpPrint_(it.cid);
   const w = rec.w || (rec.w = { won: 0, ms: 0, n: 0, msgs: [rec.msgs[0]], files: rec.files, end: {} });
-  if (rec.job && !w.job) { w.job = JSON.parse(JSON.stringify(rec.job)); w.job.base.model = model; w.job.messages = w.msgs; w.job.round = 0; w.job.status = 'run'; }
+  if (rec.job && !w.job) { w.job = JSON.parse(JSON.stringify(rec.job)); w.job.base.model = model; w.job.messages = w.msgs; w.job.round = 0; w.job.status = 'run';
+    if (rec.snap) { // 판단팀 시험 — 준비하는 법과 쪽지 도구를 더한다
+      w.j = { n: 0, won: 0 }; w.job.base.order.judge = 1; w.job.toolPick = {};
+      const m0 = w.msgs[0].content; w.job.messages = w.msgs = [{ role: 'user', content: typeof m0 === 'string' ? m0 + JT_PREP_ : m0.concat([{ type: 'text', text: JT_PREP_ }]) }];
+    } }
   let done = false, err = '', stop = '';
   nxCmpSet_({ id: it.id, was: nxCmpWas_(rec.msgs) });
+  if (rec.snap) Object.assign(NX_CMP_, { j: w.j, w: w, cid: it.cid, cname: it.cname, snap: 1, made: nxCmpUses_(rec.msgs).filter(function (u) { return /^(save_file_to_folder|export_to_google_doc)$/.test(u.name); }).map(function (u) { return String(u.input.fileName || u.input.title || '').replace(/\.[a-z]+$/i, ''); }) });
   try {
+    if (rec.snap) nxCmpMemo_(it.cid, rec.snap);
     while (!done && !err && Date.now() - t0 < budgetMs) {
       const chars = JSON.stringify(w.job ? w.job.messages : w.msgs).length + (w.job ? 150000 : JSON.stringify(rec.tools).length + rec.system.length); // 팀 일의 도구 설명·지시문은 넉넉히 15만 자로
-      const out = w.job ? EFFORT_MAP[EFFORT_MAP[w.job.base.effort] ? w.job.base.effort : DEFAULT_EFFORT].maxTokens : NX_CMP_KIND_[it.kind].max || 6000, max = nxCmpMax_(chars, out, model, false);
+      const out = w.job ? EFFORT_MAP[EFFORT_MAP[w.job.base.effort] ? w.job.base.effort : DEFAULT_EFFORT].maxTokens : NX_CMP_KIND_[it.kind].max || 6000, max = nxCmpMax_(chars, out, model, false) + (w.j ? Math.max(0, JT_MAX_ - w.j.n) * nxCmpMax_(JT_CHARS_ + JT_SYS_.length, JT_OUT_, HIGH_MODEL, false) : 0), j0 = w.j ? w.j.won : 0;
       if (!nxCmpState_(function (st) { return nxCmpTake_(st, nxCmpItem_(st, it.id), max); })) { stop = 'full'; break; }
       const t1 = Date.now(), r = w.job ? nxCmpTeamRound_(w) : nxCmpNightRound_(rec, w, it, model);
-      const won = r.won == null ? (r.error ? 0 : max) : r.won;
+      const won = (r.won == null ? (r.error ? 0 : max) : r.won) + (w.j ? w.j.won - j0 : 0);
       w.won += won; w.ms += Date.now() - t1; w.n++; done = !!r.done; err = r.error || '';
       nxCmpWrite_(it.id + '.json', rec);
       nxCmpState_(function (st) { st.spent += won; nxCmpItem_(st, it.id).hold = 0; });
     }
-  } catch (e) { err = String(e && e.message || e); } finally { nxCmpSet_(null); }
+  } catch (e) { err = String(e && e.message || e); } finally { nxCmpSet_(null); if (rec.snap) nxCmpMemo_(it.cid, null); }
   const changed = nxCmpPrint_(it.cid) !== before;
-  if (done) { const a = nxCmpAns_(it.kind, w.job ? w.job.messages : w.msgs, w.job && w.job.reply); rec.b = { text: a.text, bad: a.bad, won: w.won, ms: w.ms }; nxCmpWrite_(it.id + '.json', rec); }
+  if (done) { const a = nxCmpAns_(it.kind, w.job ? w.job.messages : w.msgs, w.job && w.job.reply); rec.b = { text: a.text, bad: a.bad, won: w.won, ms: w.ms }; if (rec.snap) { rec.snap = null; nxCmpWrite_('snap.json', {}); } nxCmpWrite_(it.id + '.json', rec); } // 다 쓴 사본은 비운다
   nxCmpState_(function (st) {
     const x = nxCmpItem_(st, it.id); x.until = 0;
     if (x.hold) { st.spent += x.hold; x.hold = 0; }
@@ -4241,17 +4285,140 @@ function nxCmpAct_(body) {
   } catch (e) { return { ok: false, error: String(e && e.message || e).slice(0, 200) }; }
 }
 function nxCmpSum_(kind, l) {
-  const o = { n: l.length, now: 0, cheap: 0, same: 0, bad: 0, wonA: 0, wonB: 0, msA: 0, msB: 0, numA: 0, numB: 0, why: [], mA: nxCmpName_(kind === 'night' ? HIGH_MODEL : DEFAULT_MODEL), mB: nxCmpName_(nxCmpModel_(kind)) };
+  const o = { n: l.length, now: 0, cheap: 0, same: 0, bad: 0, wonA: 0, wonB: 0, msA: 0, msB: 0, numA: 0, numB: 0, why: [], mA: nxCmpName_(kind === 'night' ? HIGH_MODEL : DEFAULT_MODEL), mB: nxCmpName_(nxCmpModel_(kind)) + (kind === 'judge' ? ' + 판단팀' : '') };
   l.forEach(function (x) {
     const r = nxCmpRead_(x.id + '.json'), w = x.v === 'same' || x.v === 'bad' ? x.v : ((x.v === 'a') !== !!x.flip ? 'now' : 'cheap');
     o[w]++; o.wonA += r.a.won; o.wonB += r.b.won; o.msA += r.a.ms; o.msB += r.b.ms; o.numA += r.a.bad || 0; o.numB += r.b.bad || 0;
     if (x.why) o.why.push(({ now: '지금 AI가 나음', cheap: '값싼 AI가 나음', same: '비슷', bad: '둘 다 못 씀' })[w] + ' — ' + x.why);
   });
   ['wonA', 'wonB', 'msA', 'msB'].forEach(function (k) { o[k] = Math.round(o[k] / l.length * 10) / 10; });
+  if (kind === 'judge') { // 판단팀에 무엇을 몇 번 맡겼나
+    const j = ((nxCmpRead_(l[0].id + '.json') || {}).w || {}).j || {};
+    o.why.unshift('판단팀에 맡긴 것 ' + (j.list || []).length + '건' + (j.list || []).map(function (x) { return ' · ' + JT_KIND_[x.kind].n + '(' + nxCmpName_(x.model) + ', ' + Math.round(x.won) + '원)'; }).join('') + (j.no ? ' · 원문과 달라 돌려보낸 쪽지 ' + j.no + '번' : ''));
+  }
   if (kind !== 'night') { o.msA = 0; o.msB = 0; } // 시간은 같은 방법으로 돌린 밤 검토서만 잰다
   return o;
 }
 function nxCmpName_(m) { return ({ opus: '오퍼스', sonnet: '소네트', haiku: '하이쿠' })[(/opus|sonnet|haiku/.exec(m) || [''])[0]] || m; }
+
+// ── NexJudge.js ──
+// ═══════════════════════════════════════════════════════════════
+// 판단팀 [2026-12-30 비용] — 세무사님 「반드시 비싼 AI를 써야 하는 업무만 비싼 AI가 맡도록」 → 「판단팀 만들어 시험」
+//  싼 AI가 서류·조회·계산·글을 하고, 갈린 판단만 쪽지 한 장(judge_slip)으로 판단팀에 넘긴다. 판단팀은 도구 없이 쪽지만 읽고 한 번 답한다.
+//  지금은 시험만 — 「두 답 견주기」(SelfImprove.js)가 양도팀 지시 하나를 이 방식으로 한 번 더 해 본다. 실제 팀 일은 하나도 바뀌지 않는다.
+//   ① 쪽지의 사실은 이 일에서 도구가 준 원문에 그대로 있는 것만 받는다(금액·날짜까지 GAS가 대조) ② 쪽지는 한 일에 셋까지
+//   ③ 보고에 판단팀의 결론 글이 그대로 있어야 하고, 도구 결과에 없는 금액이 있으면 한 번 돌려보낸다
+// ═══════════════════════════════════════════════════════════════
+var JT_TEAMS_ = ['양도팀'];
+var JT_MAX_ = 3, JT_CHARS_ = 14000, JT_OUT_ = 6000;
+// 비싼 AI만 할 일 열 가지(계획서 「팀장 업무 분석」) — top은 Opus까지 쓰는 일
+var JT_KIND_ = {
+  '1': { n: '서류로 풀리지 않는 요건 판정' }, '2': { n: '대안과 권하는 안' }, '3': { n: '평가 방법이 갈릴 때의 의견' }, '4': { n: '큰돈의 성격' }, '5': { n: '쟁점과 다툴 길', top: 1 },
+  '6': { n: '주장과 반박', top: 1 }, '7': { n: '선례와 우리 사실 맞대기' }, '8': { n: '과세관청 눈으로 반박', top: 1 }, '9': { n: '검토서 판단 문단' }, '10': { n: '팀끼리 엇갈린 결론' }
+};
+function jt_model_(kind) { return JT_KIND_[kind] && JT_KIND_[kind].top ? HIGH_MODEL : DEFAULT_MODEL; }
+function jt_tool_() {
+  return { name: 'judge_slip', description: '판단팀에 판단 하나를 맡긴다(한 일에 ' + JT_MAX_ + '번까지). 서류에 답이 있거나 계산기·판정 도구로 풀리는 것은 맡기지 않는다. 판단팀은 이 쪽지만 본다 — 필요한 사실과 조문·선례를 빠짐없이 넣는다. '
+    + 'facts의 quote는 이 일에서 도구가 돌려준 글을 글자 그대로 옮긴다(GAS가 대조해 다르면 받지 않는다). 금액은 「억·만」 없이 숫자로 적는다.',
+    input_schema: { type: 'object', properties: {
+      kind: { type: 'string', enum: Object.keys(JT_KIND_), description: Object.keys(JT_KIND_).map(function (k) { return k + ' ' + JT_KIND_[k].n; }).join(' / ') },
+      question: { type: 'string', description: '정할 것 하나' },
+      facts: { type: 'array', items: { type: 'object', properties: { fact: { type: 'string', description: '사실 한 줄' }, source: { type: 'string', description: '서류 이름·쪽 또는 도구 이름' }, quote: { type: 'string', description: '원문 그대로(12자 이상)' } }, required: ['fact', 'source', 'quote'] } },
+      laws: { type: 'array', items: { type: 'object', properties: { name: { type: 'string', description: '조문·예규·판례 번호' }, quote: { type: 'string', description: '도구가 준 글 그대로' } }, required: ['name', 'quote'] } },
+      unknown: { type: 'array', items: { type: 'string' }, description: '확인하지 못한 것' },
+      options: { type: 'array', items: { type: 'string' }, description: '갈리는 답들' }
+    }, required: ['kind', 'question', 'facts'] } };
+}
+var JT_PREP_ = '\n\n■ 이번 일에서 일하는 법(위 매뉴얼보다 먼저)\n'
+  + '- 당신은 준비를 맡는다: 서류 읽기, 조회, 계산기, 표와 글 정리. 서류·판정 도구·계산기로 풀리는 것은 스스로 끝낸다.\n'
+  + '- 사실과 조문을 다 모으고도 답이 갈리는 것만 judge_slip으로 판단팀에 맡긴다. 갈리는 것이 없으면 맡기지 않는다. 스스로 정하지 않는다.\n'
+  + '- 판단팀이 준 「결론」 글은 보고의 그 자리에 글자 그대로 옮기고, 까닭·반대로 볼 점·더 확인할 것도 줄이거나 바꾸지 않는다. 판단팀에 맡겼다는 말은 보고에 쓰지 않는다.\n'
+  + '- 세액은 calculate_ 도구로 낸다. 금액은 도구가 준 숫자 그대로 옮긴다(암산하지 않는다).';
+var JT_SYS_ = '너는 세무사 사무실의 판단팀이다. 쪽지 한 장만 보고 물음 하나에 답한다. 도구는 없다.\n'
+  + '- 쪽지에 적힌 사실만 쓴다. 없는 사실은 지어내지 않고 「더 확인할 것」에 적는다.\n'
+  + '- 조문·예규·판례 번호는 쪽지에 있는 것만 적는다. 쪽지에 없는 근거가 필요하면 무엇을 찾아야 하는지만 적는다.\n'
+  + '- 세액을 셈하지 않는다. 쪽지에 없는 금액을 적지 않는다.\n'
+  + '- 확실하지 않으면 잠정이라고 하고, 무엇이 밝혀지면 결론이 바뀌는지 적는다.\n'
+  + '아래 네 줄 머리를 그대로 쓰고 다른 글은 붙이지 않는다.\n결론: (한두 문장)\n까닭: (쪽지의 사실과 근거를 짚어서)\n반대로 볼 점: (가장 센 반박과 그에 대한 답)\n더 확인할 것: (없으면 「없음」)';
+
+// ---------- 대조 ----------
+function jt_flat_(s) { return String(s == null ? '' : s).replace(/\\+[nrt]/g, '').replace(/[\s\\]+/g, ''); }
+// 이 일에서 도구가 돌려준 글(판단팀 답은 빼고)과 지시 글
+function jt_corpus_(msgs) {
+  const names = {}, out = [];
+  (msgs || []).forEach(function (m, i) {
+    if (typeof m.content === 'string') { if (i === 0) out.push(m.content); return; }
+    (m.content || []).forEach(function (b) {
+      if (!b) return;
+      if (b.type === 'tool_use') names[b.id] = b.name;
+      if (i === 0 && b.type === 'text') out.push(b.text);
+      if (b.type === 'tool_result' && !/^(judge_slip|work_order)$/.test(names[b.tool_use_id] || '')) out.push(typeof b.content === 'string' ? b.content : (b.content || []).map(function (x) { return x.text || ''; }).join('\n'));
+    });
+  });
+  const raw = out.join('\n');
+  return { text: jt_flat_(raw) + '\n' + jt_flat_(caseProcAiMask_(raw)), nums: jt_nums_(raw, true) }; // AI는 가린 글을 보고 옮긴다
+}
+// 금액으로 볼 숫자(다섯 자리 이상, 또는 쉼표가 든 것) — 날짜·번호(하이픈으로 이어진 것)는 뺀다
+function jt_nums_(s, map) {
+  const l = (String(s || '').match(/[\d*●-]*\d[\d,]*[\d*●-]*/g) || []).map(function (x) { return x.replace(/,+$/, ''); })
+    .filter(function (x) { return !/[*●-]/.test(x) && (/\d,\d{3}/.test(x) || /^\d{5,}$/.test(x)); }).map(function (x) { return x.replace(/,/g, '').replace(/^0+(?=\d)/, ''); });
+  if (!map) return l.filter(function (x, i) { return l.indexOf(x) === i; });
+  const o = {}; l.forEach(function (x) { o[x] = 1; }); return o;
+}
+function jt_loose_(text, corpus) { return jt_nums_(text).filter(function (n) { return !corpus.nums[n]; }); } // 도구 결과에 없는 금액
+function jt_dates_(s) { return (String(s || '').match(/\d{4}\s*[-.년\/]\s*\d{1,2}\s*[-.월\/]\s*\d{1,2}/g) || []).map(function (x) { return x.split(/\D+/).filter(Boolean).map(Number).join('-'); }); }
+function jt_bad_(i, corpus) { // 쪽지가 틀린 까닭들. 없으면 []
+  const bad = [], kind = String(i.kind || '');
+  if (!JT_KIND_[kind]) bad.push('kind는 1~10');
+  if (String(i.question || '').trim().length < 5) bad.push('question이 비었다');
+  if (!Array.isArray(i.facts) || !i.facts.length) bad.push('facts가 비었다');
+  const at = function (q) { q = jt_flat_(q); return q.length >= 8 && corpus.text.indexOf(q) !== -1; };
+  (Array.isArray(i.facts) ? i.facts : []).forEach(function (f, n) {
+    f = f || {}; const who = '사실 ' + (n + 1) + ': ', q = String(f.quote || '');
+    if (!at(q)) { bad.push(who + 'quote가 도구가 준 글에 그대로 있지 않다'); return; }
+    if (/\d\s*(억|천만|백만|만)\s*원?/.test(String(f.fact || ''))) bad.push(who + '금액을 숫자로 적는다');
+    const inQ = jt_nums_(q, true), dq = jt_dates_(q);
+    const no = jt_nums_(f.fact).filter(function (x) { return !inQ[x]; }).concat(jt_dates_(f.fact).filter(function (d) { return dq.indexOf(d) === -1; }));
+    if (no.length) bad.push(who + 'quote에 없는 금액·날짜 ' + no.join(', '));
+  });
+  (Array.isArray(i.laws) ? i.laws : []).forEach(function (f, n) { if (!f || !at(f.quote)) bad.push('근거 ' + (n + 1) + ': quote가 도구가 준 글에 그대로 있지 않다'); });
+  const lo = jt_loose_([i.question].concat(i.unknown || [], i.options || []).join('\n'), corpus); if (lo.length) bad.push('물음·갈리는 답에 도구 결과에 없는 금액 ' + lo.join(', '));
+  return bad;
+}
+function jt_slip_(i) {
+  const l = function (h, a, f) { return Array.isArray(a) && a.length ? '\n\n■ ' + h + '\n' + a.map(function (x, n) { return (n + 1) + '. ' + f(x); }).join('\n') : ''; };
+  return '■ 물음(' + JT_KIND_[String(i.kind)].n + ')\n' + i.question + l('사실', i.facts, function (f) { return f.fact + '\n   원문(' + f.source + '): ' + f.quote; }) + l('근거', i.laws, function (f) { return f.name + ': ' + f.quote; })
+    + l('갈리는 답', i.options, String) + l('확인하지 못한 것', i.unknown, String);
+}
+function jt_line_(text) { return ((/(?:^|\n)\s*결론\s*[:：]\s*([\s\S]*?)(?=\n\s*까닭\s*[:：]|$)/.exec(text) || [])[1] || '').trim(); }
+
+// ---------- 한 번 묻기 ----------
+//  s = { n: 물은 수, list: [{kind, model, c: 결론, won}], back: 보고를 돌려보낸 수 } — 부르는 쪽이 저장한다. 값(원)은 s.won에 더한다
+function jt_ask_(input, msgs, s, meta) {
+  if ((s.n || 0) >= JT_MAX_) return JSON.stringify({ ok: false, error: '판단은 한 일에 ' + JT_MAX_ + '번까지다. 남은 것은 「더 확인할 것」으로 보고한다' });
+  const cor = jt_corpus_(msgs), bad = jt_bad_(input, cor);
+  if (bad.length) { s.no = (s.no || 0) + 1; return JSON.stringify({ ok: false, error: '쪽지를 받지 않았다', 고칠것: bad.slice(0, 10) }); }
+  const slip = jt_slip_(input);
+  if (slip.length > JT_CHARS_) return JSON.stringify({ ok: false, error: '쪽지가 너무 길다(' + slip.length + '자). ' + JT_CHARS_ + '자 안으로 — 물음에 필요한 사실만' });
+  const model = jt_model_(String(input.kind));
+  s.n = (s.n || 0) + 1;
+  const r = caseProcAiCall_(model, JT_SYS_, null, [{ role: 'user', content: slip }], JT_OUT_, 'medium', meta);
+  if (r.error) return JSON.stringify({ ok: false, error: '판단팀이 답하지 못했다: ' + String(r.error).slice(0, 200) });
+  s.won = (s.won || 0) + (r.won || 0);
+  const t = caseProcAiText_(r.json), c = jt_line_(t);
+  if (!c || (r.json.stop_reason && r.json.stop_reason !== 'end_turn')) return JSON.stringify({ ok: false, error: '판단팀의 답이 끝까지 오지 않았다. 이 판단은 「더 확인할 것」으로 보고한다' });
+  (s.list || (s.list = [])).push({ kind: String(input.kind), model: model, c: c, won: r.won || 0 });
+  const lo = jt_nums_(t).filter(function (n) { return !jt_nums_(slip, true)[n]; });
+  return JSON.stringify({ ok: true, 판단: t, 안내: '결론은 글자 그대로 보고에 옮긴다' + (lo.length ? '. 쪽지에 없던 숫자가 있다(쓰지 않는다): ' + lo.join(', ') : '') });
+}
+// 보고를 받기 전에 — 돌려보낼 까닭. 한 번만 돌려보낸다(두 번째는 받고, 남은 것은 결과표의 수로 보인다)
+function jt_report_(input, msgs, s) {
+  if (s.back) return '';
+  const res = String(input.result || ''), f = jt_flat_(res), miss = (s.list || []).filter(function (x) { return f.indexOf(jt_flat_(x.c)) === -1; }), lo = jt_loose_(res, jt_corpus_(msgs));
+  if (!miss.length && !lo.length) return '';
+  s.back = 1;
+  return JSON.stringify({ ok: false, error: (miss.length ? '판단팀의 결론이 글자 그대로 들어 있지 않다: 「' + miss.map(function (x) { return x.c; }).join('」 「') + '」. ' : '') + (lo.length ? '도구 결과에 없는 금액이 있다: ' + lo.slice(0, 10).join(', ') + ' — 도구가 준 숫자로 고치거나 뺀다. ' : '') + '고쳐서 결과 전체를 다시 보고한다' });
+}
 
 // ── SelfInnov.js ──
 // ============================================================
@@ -6000,6 +6167,18 @@ return {
   "envWatchPrecedents_": envWatchPrecedents_,
   "envWatchRefs_": envWatchRefs_,
   "envWriteJson_": envWriteJson_,
+  "jt_ask_": jt_ask_,
+  "jt_bad_": jt_bad_,
+  "jt_corpus_": jt_corpus_,
+  "jt_dates_": jt_dates_,
+  "jt_flat_": jt_flat_,
+  "jt_line_": jt_line_,
+  "jt_loose_": jt_loose_,
+  "jt_model_": jt_model_,
+  "jt_nums_": jt_nums_,
+  "jt_report_": jt_report_,
+  "jt_slip_": jt_slip_,
+  "jt_tool_": jt_tool_,
   "knhAddDays_": knhAddDays_,
   "knhAuditGuides_": knhAuditGuides_,
   "knhAuditTemplates_": knhAuditTemplates_,
@@ -6098,9 +6277,11 @@ return {
   "nxCmpFolder_": nxCmpFolder_,
   "nxCmpHttp_": nxCmpHttp_,
   "nxCmpItem_": nxCmpItem_,
+  "nxCmpJTool_": nxCmpJTool_,
   "nxCmpKeep_": nxCmpKeep_,
   "nxCmpLoad_": nxCmpLoad_,
   "nxCmpMax_": nxCmpMax_,
+  "nxCmpMemo_": nxCmpMemo_,
   "nxCmpModel_": nxCmpModel_,
   "nxCmpName_": nxCmpName_,
   "nxCmpNightRound_": nxCmpNightRound_,
@@ -6115,6 +6296,7 @@ return {
   "nxCmpRun_": nxCmpRun_,
   "nxCmpSend_": nxCmpSend_,
   "nxCmpSkip_": nxCmpSkip_,
+  "nxCmpSnap_": nxCmpSnap_,
   "nxCmpState_": nxCmpState_,
   "nxCmpStep_": nxCmpStep_,
   "nxCmpSum_": nxCmpSum_,

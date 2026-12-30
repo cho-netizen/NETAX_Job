@@ -7692,6 +7692,7 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
 
   // 문서수정·관계도수정·폴더이동 도구 — 열려 있는 화면 상태(body.context)에 맞춰서만 추가된다.
   getClientActionTools_(body.context).forEach(function (t) { tools.push(t); });
+  if (body.order && body.order.judge && typeof NX_CMP_ !== 'undefined' && NX_CMP_) tools.push(jt_tool_()); // [2026-12-30 비용] 판단팀 쪽지(NexJudge.js) — 지금은 견주기 시험에서만
   // [2026.10.29 넥스 하나 — 계획서 3판 5단계] 대화가 사건에 연결돼 있으면 사건 도구(case_read·case_status·value_set·calc_scenario·law_* 등)도 같은 넥스가 쥔다.
   //  🤖 넥스로 처리·"이 사건 처리하자"도 이 대화창 넥스가 맡는다(AiLeadLive.js nxCaseChatTools_ 설명)
   let nxCaseId_ = String((body.context && body.context.linkedCase && body.context.linkedCase.id) || '').trim(); // [2026.11.04 한 길] case_link가 같은 요청 안에서 바꾼다

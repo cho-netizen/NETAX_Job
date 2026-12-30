@@ -2,6 +2,7 @@
 // [2026-12-30 나-2] 두 답 견주기 — node tools/nex-compare-check.js. 진짜 서버 함수를 가짜 드라이브·가짜 AI로 돌린다. AI는 부르지 않는다(0원)
 //  ① 꺼져 있으면 아무 일도 없음 ② 실제 일 네 자리에서 받아 적음(금액·주민번호·못 내리는 팀은 뺌) ③ 견주는 동안 모든 도구를 불러도 사건·장부·파일·보내기가 그대로
 //  ④ 1만 원에서 멈춤 ⑤ 화면으로 가는 글에 모델·값·어느 쪽인지가 없음 ⑥ 보내기 실패·끊김에도 돈을 덜 세지 않음
+//  ⑦ 판단팀 시험(NexJudge.js) — 양도팀 지시 하나를 싼 AI 준비 + 판단팀으로
 'use strict';
 const fs = require('fs'), vm = require('vm'), path = require('path');
 const GS = path.join(__dirname, '..', 'gs-backend');
@@ -116,7 +117,7 @@ const second = (url, m, b) => {
 const nightText = F[nightFile].text; ai = second; wrote = []; costs = []; let before = stamp();
 const runOnce = () => { ctx.nxCmpRun_(); };
 runOnce(); runOnce(); runOnce(); runOnce(); runOnce();
-const outside = () => wrote.filter(w => !/_두답견주기\/|(고침|새 파일) (c\d+_\d+|state)\.json|_두답견주기$/.test(w));
+const outside = () => wrote.filter(w => !/_두답견주기\/|(고침|새 파일) (c\d+_\d+|state|snap)\.json|_두답견주기$/.test(w));
 ok(!outside().length, '견주는 동안 바뀐 것: ' + [...new Set(outside())].slice(0, 12).join(' / ')); ok(stamp() === before, '견주는 동안 사건·장부가 바뀜'); ok(F[nightFile].text === nightText, '견주는 동안 검토서 파일이 바뀜');
 ok(ev('NX_CMP_') === null, '견주기가 끝났는데 저장이 막힌 채임'); ok(nTeam >= 2, '팀 일을 다시 돌리지 않음 ' + nTeam);
 ok(st().items.every(x => x.st === 'ready'), '다섯 건이 모두 끝나지 않음: ' + JSON.stringify(st()));
@@ -139,7 +140,7 @@ const leak = o => /haiku|sonnet|opus|하이쿠|소네트|오퍼스|flip|won[AB]|
 ok(a.ok && a.item && !leak(a) && [a.item.a, a.item.b].filter(t => /처음답/.test(t)).length === 1, '화면으로 가는 글이 어긋나거나 어느 AI인지 샘: ' + JSON.stringify(a).slice(0, 300));
 ok(act({ do: 'pick', id: a.item.id, v: 'zzz' }).ok === false, '모르는 값을 받음');
 { const map = {}; let g = 0; while (a.item && g++ < 9) { const x = a.item, v = /둘째답/.test(x.a) ? 'a' : 'b'; map[x.id] = v; const n = act({ do: 'pick', id: x.id, v, why: '까닭' }); ok(!leak(n), '덜 고르셨는데 결과가 보임'); ok(act({ do: 'pick', id: x.id, v }).ok === false, '같은 건을 두 번 고름'); a = n; } ok(Object.keys(map).length === 5, '다섯 건을 다 고르지 못함'); }
-a = act({ do: 'stop' }); ok(!a.on && a.kinds.every(k => k.res && k.res.cheap === 1 && k.res.now === 0 && k.res.n === 1), '고르신 결과가 거꾸로 세어짐: ' + JSON.stringify(a.kinds)); ok(props.NX_COMPARE === '끔', '끄기가 안 됨');
+a = act({ do: 'stop' }); ok(!a.on && a.kinds.filter(k => k.got).length === 5 && a.kinds.filter(k => k.got).every(k => k.res && k.res.cheap === 1 && k.res.now === 0 && k.res.n === 1), '고르신 결과가 거꾸로 세어짐: ' + JSON.stringify(a.kinds)); ok(props.NX_COMPARE === '끔', '끄기가 안 됨');
 http = []; ctx.nxCmpRun_(); ok(!http.length, '껐는데 AI를 부름');
 ok(ev('nexScreenSpec_')('nx_compare')[0] === 'o', '넥스가 대신 켜거나 고를 수 있음');
 
@@ -156,6 +157,54 @@ wipe(); moment(1); ai = () => ({ code: 529, json: { error: { message: '바쁨' }
 wipe(); team(1, '고객팀', '안내'); ai = () => { cases.s1.메모 = '그 사이 고침'; return msg([{ type: 'text', text: '끝' }]); }; ctx.nxCmpRun_(); ok(/사건이 바뀌었습니다/.test(st().stop) && ev('NX_CMP_') === null, '견주는 사이 사건이 바뀌었는데 멈추지 않음'); { const n = http.length; ctx.nxCmpRun_(); ok(http.length === n, '멈춘 뒤에도 부름'); }
 wipe(); team(1, '고객팀', '안내'); ev("nxCmpState_(function (s) { s.items[0].st = 'run'; s.items[0].hold = 77; s.items[0].until = 1; })"); ai = () => msg([{ type: 'text', text: '끝' }]); ctx.nxCmpRun_(); ok(st().spent >= 77, '끊긴 몫을 쓴 돈으로 세지 않음');
 wipe(); queued = []; ctx.nxCmpTickIf_(); ok(!queued.length, '할 일이 없는데 맡김'); team(1, '고객팀', '안내'); delete cache.nx_cmp_gap; ctx.nxCmpTickIf_(); ctx.nxCmpTickIf_(); ok(queued.join() === 'nx_compare' && ev('BGQ_HANDLERS_').nx_compare, '10분에 한 번 맡기지 않음');
+
+// ⑦ [2026-12-30 비용] 판단팀 시험(NexJudge.js) — 양도팀 지시 하나를 「싼 AI 준비 + 판단팀」으로 한 번 더
+{
+  wipe(); act({ do: 'start' }); ctx.caseProcAiLiveExec_ = liveExec; queued = [];
+  const J = 'or_judge', DOC = '매매계약서 1쪽 매매대금 금 520,000,000원 잔금일 2026-03-15 매도인은 전입한 사실이 있으나 실제 거주는 다툼이 있음';
+  const led = () => F[ev('ledgerFile_')('s5', true).getId()]; led().text = JSON.stringify({ rows: { 'a0.x': { v: '처음값', state: '확정' } }, log: [] }); ev('nxCmpMemo_')('s5', null);
+  const err = ev('or_runNex_')({ id: '지시-9', job: J, team: '양도팀', text: '비과세 되는지 보라', out: '답 — 근거', due: '2026-12-31', pri: '보통', help: '', result: '', why: '', caseId: 's5' }, '매뉴얼', '클AP'); ok(!err, '양도팀 일감을 못 만듦: ' + err);
+  let job = ev('nxJob_load_')(J); ok(job && job.base.model === S && !job.base.order.judge && !/준비를 맡는다/.test(JSON.stringify(job.messages)), '실제 양도팀 일이 바뀜');
+  { const p = ev('nxChatRound_')(Object.assign(ev('nxJob_body_')(job), { __remotePrep: true })).remotePayload; ok(!p.tools.some(t => t.name === 'judge_slip'), '실제 일에 판단팀 도구가 실림'); }
+  // 먼저 한 쪽이 장부를 고치고 글을 저장하고 끝냄
+  led().text = led().text.replace('처음값', '나중값'); ev('nxCmpMemo_')('s5', null);
+  const pair = (u, r) => [{ role: 'assistant', content: [u] }, { role: 'user', content: [{ type: 'tool_result', tool_use_id: u.id, content: r }] }];
+  job.messages = job.messages.concat(pair(use('file_read', { file: '계약서.pdf' }), DOC), pair(use('save_file_to_folder', { fileName: '앞답.md', content: '본문' }), '{"ok":true}'), pair(use('work_order', { do: 'report', result: '처음답 520,000,000원, 세금 77,777,777원' }), '{"ok":true}'));
+  job.status = 'done'; job.round = 3; job.usage = { model: S, usd: 0.4 }; ev('nxJob_end_')(job);
+  ok(items('judge').length === 1 && !items('team').length, '양도팀 일을 받아 적지 않음: ' + JSON.stringify(st().items)); const id = (items('judge')[0] || {}).id;
+  ok(rec(id).a.bad === 1 && !/하려던 일\] [^\n]*계약서/.test(rec(id).a.text), '근거 없는 금액을 세지 않음: ' + JSON.stringify(rec(id).a));
+  // 뒤에 하는 쪽
+  const q = '실제 거주는 다툼이 있음', slip = (o) => use('judge_slip', Object.assign({ kind: '1', question: '거주 요건을 채웠는가', facts: [{ fact: '매매대금 520,000,000원', source: '계약서.pdf 1쪽', quote: '매매대금 금 520,000,000원' }, { fact: '거주에 다툼이 있다', source: '계약서.pdf', quote: q }] }, o));
+  const f0 = ctx.caseProcNexFileText_, k0 = ctx.akReadCase_, b0 = ctx.ledgerNexBrief_; ctx.akReadCase_ = i => cases[i]; ctx.ledgerNexBrief_ = c => ({ 요약: JSON.stringify(ev('ledgerLoad_')(c.id).rows), 새로: JSON.stringify(ev('ledgerLoad_')(c.id, true).rows) }); ctx.caseProcNexFileText_ = (c, b) => ({ ok: true, 파일: b.file, 글: DOC });
+  let n = 0, judged = [], back = []; wrote = []; costs = []; const stamp7 = stamp();
+  const plan = [
+    () => [use('file_read', { file: '계약서.pdf' }), use('file_read', { file: '앞답.md' }), use('case_ledger', { do: 'brief' }), use('ledger_read', {}), use('case_ledger', { do: 'set', path: 'a0.x', value: '9' }), use('calc_scenario', { name: 'x' }), use('case_view', { caseId: 's6' }), use('save_file_to_folder', { fileName: 'b.md', content: '글' }), use('judge_tax_relief', { group: '1세대1주택' }), use('calculate_transfer_tax', { transferPrice: 520000000, acquisitionPrice: 300000000, acquisitionDate: '2019-03-15', transferDate: '2026-03-15' })],
+    () => [slip({ facts: [{ fact: '매매대금 530,000,000원', source: 'x', quote: '매매대금 금 520,000,000원' }] }), slip({ facts: [{ fact: '지은 말', source: 'x', quote: '서류에 없는 지어낸 글이다' }] }), slip({ facts: [{ fact: '잔금일은 2026-04-15', source: 'x', quote: '잔금일 2026-03-15' }] }), slip({ laws: [{ name: '법 1조', quote: '없는 조문 글을 지어냄' }] })],
+    () => [slip({}), slip({ kind: '6' })],
+    () => [use('work_order', { do: 'report', result: '판단을 바꿔 적음 88,888,888원' })],
+    () => [use('work_order', { do: 'report', result: '결론은 이렇다. 거주 요건을 채우지 못한 것으로 본다(잠정). 둘째답 520,000,000원' })],
+    () => [{ type: 'text', text: '끝' }] ];
+  let seenTools = null, one = {};
+  ai = (url, m, b) => {
+    if (b.model !== H) { judged.push(b); return msg([{ type: 'text', text: '결론: 거주 요건을 채우지 못한 것으로 본다(잠정).\n까닭: 다툼이 있다.\n반대로 볼 점: 전입 사실.\n더 확인할 것: 관리비 내역' }], { input_tokens: 3000, output_tokens: 500 }); }
+    if (n === 0) { seenTools = b.tools.map(t => t.name); one = b; } back.push(JSON.stringify(b.messages[b.messages.length - 1])); return msg((plan[n++] || plan[5])()); };
+  for (let i = 0; i < 6; i++) ctx.nxCmpRun_(); Object.assign(ctx, { caseProcNexFileText_: f0, akReadCase_: k0, ledgerNexBrief_: b0 });
+  ok(items('judge')[0].st === 'ready' && n === 6, '시험이 끝까지 가지 않음: ' + n + ' ' + JSON.stringify(st())); const R = rec(id);
+  ok(!outside().length && stamp() === stamp7, '시험하는 동안 바뀐 것: ' + [...new Set(outside())].slice(0, 9).join(' / ')); ok(ev('ledgerLoad_')('s5').rows['a0.x'].v === '나중값', '시험 뒤 장부가 옛 사본으로 보임');
+  ok(seenTools.includes('judge_slip') && /준비를 맡는다/.test(JSON.stringify(one.messages)), '준비하는 쪽에 쪽지 도구나 일하는 법이 없음');
+  const r1 = back[1], r2 = back[2], r3 = back[3];
+  ok(/매매대금/.test(r1) && /그 파일은 없다/.test(r1) && /이 사건만 본다/.test(r1), '서류는 읽고 앞 답·다른 사건은 막아야 함: ' + r1.slice(0, 1500)); ok(!/나중값/.test(r1) && (r1.match(/처음값/g) || []).length >= 4, '뒤에 하는 쪽이 앞 답이 적은 장부를 봄');
+  ok(/산출세액\\":\d{6,}/.test(r1), '계산기가 돌지 않음: ' + r1.slice(-1500));
+  ok((r2.match(/쪽지를 받지 않았다/g) || []).length === 4 && /530000000/.test(r2) && /2026-4-15/.test(r2), '틀린 쪽지를 받음: ' + r2); ok(judged.length === 2, '판단팀에 두 번 묻지 않음 ' + judged.length);
+  ok(judged.length === 2 && judged[0].model === S && judged[1].model === O && judged.every(b => !b.tools && b.messages.length === 1 && /520,000,000/.test(JSON.stringify(b)) && !/매뉴얼/.test(JSON.stringify(b))), '판단팀 요청이 어긋남');
+  ok(/거주 요건을 채우지 못한/.test(r3), '판단이 돌아오지 않음'); ok(/글자 그대로 들어 있지 않다/.test(back[4]) && /88888888/.test(back[4]), '판단을 바꾼 보고를 돌려보내지 않음: ' + back[4]);
+  ok(/둘째답/.test(R.b.text) && R.b.bad === 0 && !/판단팀|judge|쪽지/.test(R.a.text + R.b.text), '두 번째 답이 어긋나거나 어느 쪽인지 드러남: ' + R.b.text); ok(!R.snap && !/처음값/.test(JSON.stringify(box().kids.filter(f => f.name === 'snap.json').map(f => f.text))), '다 쓴 사본이 남음');
+  { const sum = costs.reduce((s, c) => s + c.usd, 0) * ev('CASEPROC_AI_KRW_'); ok(Math.abs(sum - st().spent) < 1 && costs.every(c => c.kind === '모델 견주기'), '판단팀에 쓴 돈을 빠뜨림: ' + sum + ' / ' + st().spent); }
+  // 고르신 뒤
+  let a7 = act({ do: 'next' }); ok(a7.item && !leak(a7), '화면에 어느 AI인지 샘'); a7 = act({ do: 'pick', id, v: 'same' }); const k7 = act({ do: 'stop' }).kinds.filter(k => k.res)[0]; ok(k7 && /판단팀/.test(k7.res.mB) && /2건/.test(k7.res.why[0]) && k7.res.numA === 1 && k7.res.numB === 0, '결과표가 어긋남: ' + JSON.stringify(k7));
+  act({ do: 'start' }); const snap0 = box().kids.filter(f => f.name === 'snap.json').map(f => f.at).join(); ev('nxCmpSnapIf_')('양도팀', 's6', 'or_again'); ok(box().kids.filter(f => f.name === 'snap.json').map(f => f.at).join() === snap0, '한 건을 마쳤는데 또 뜸');
+  ok(ev('JT_KIND_') && Object.keys(ev('JT_KIND_')).length === 10, '판단 열 가지가 아님');
+}
 
 if (require.main === module) { bad.forEach(x => console.log('✗ ' + x)); console.log((bad.length ? '실패 ' + bad.length + ' · ' : '') + '통과 ' + pass); process.exit(bad.length ? 1 : 0); }
 module.exports = { bad, pass };

@@ -57,7 +57,7 @@ function makeCtx(files, lazy) {
 const A = makeCtx(pushJs, true);   // job 서버(받아오기)
 const B = makeCtx(allTop, false);  // 원본 그대로(직결·시험)
 // 다: 나누기 전 job 서버 — 올라가는 파일 그대로에 대리 대신 묶음 원본(점검표 거르기 등 job 서버만의 길까지 같게 견줌)
-const modFiles = ['KnowHow.js', 'EnvWatch.js', 'SysAudit.js', 'SelfImprove.js', 'SelfInnov.js', 'CommSeams.js', 'DocRead.js'];
+const modFiles = ['KnowHow.js', 'EnvWatch.js', 'SysAudit.js', 'SelfImprove.js', 'NexJudge.js', 'SelfInnov.js', 'CommSeams.js', 'DocRead.js'];
 const C = makeCtx(pushJs.filter((f) => f !== 'lazy-stubs/LazyStubs.js').concat(modFiles.filter((f) => pushJs.indexOf(f) < 0)), false);
 const NR = (x) => String(x).replace(/\r/g, '');
 ok(typeof A.LAZY_MODS_ === 'object' && Object.keys(A.LAZY_MODS_).length >= 1, '가: 켠 묶음 ' + Object.keys(A.LAZY_MODS_ || {}).join('·'));

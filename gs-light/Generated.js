@@ -280,7 +280,7 @@ var LEDGER_MEMO_ = {};
 
 function ledgerLoad_(caseId, fresh) {
   const k = String(caseId || '');
-  if (!fresh && LEDGER_MEMO_[k]) return JSON.parse(LEDGER_MEMO_[k]);
+  if ((!fresh || (typeof NX_CMP_ !== 'undefined' && NX_CMP_ && NX_CMP_.snap)) && LEDGER_MEMO_[k]) return JSON.parse(LEDGER_MEMO_[k]);
   try {
     const f = ledgerFile_(caseId, false);
     if (!f) return ledgerEmpty_(caseId);
