@@ -87,6 +87,7 @@ function freeGateEsc_(s) { return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&
 function freeGateNameShape_(w, sure) {
   if (!/^[가-힣]{2,4}$/.test(w) || FREE_GATE_OWN_.indexOf(w) >= 0) return false;
   if (sure ? FREE_GATE_NOT_.indexOf(w) >= 0 || nameWordIs_(w, false) : freeGateNotName_(w) || nameWordIs_(w, true)) return false;
+  if (w === '안내장' && !sure) return false; // 홍보 글 「안내장」(2026-12-30) — 「성명: 안내장」 「안내장 님」처럼 이름 자리가 분명하면 그대로 막는다
   if (w.length === 4) return CPF_SURNAME2_.test(w);
   return CPF_SURNAME_.slice(0, 96).indexOf(w[0]) >= 0 || CPF_SURNAME2_.test(w);
 }
@@ -135,7 +136,8 @@ function freeGateFind_(t, mode, names) {
       if (a.length > 3 && nameWordIs_(a.slice(0, 2), false)) continue; // 「지분율은」 같은 낱말+낱말
       if (freeGateNameShape_(b)) push('사람 이름 꼴', m.index, b);
     }
-    var re5 = /[가-힣]\s?모\s?씨|국회의원|(?<!부\s?)장관|연예인|(?<![가-힣])가수(?![가-힣]?금)|(?<![가-힣])배우(?!자)|운동선수|재벌|그룹\s?(?:회장|총수)|언론|보도된|뉴스|유명인|(?<![가-힣])(?:시장|군수|도지사)(?:을|를)?\s?(?:지낸|역임|출신)/g;
+    // 「매장관리」 속 장관·「카드뉴스」 속 뉴스만 뺀다(2026-12-30) — 앞에 다른 글자가 붙은 것(「신용카드뉴스」)과 따로 선 장관·뉴스는 그대로 막는다
+    var re5 = /[가-힣]\s?모\s?씨|국회의원|(?<!부\s?)(?!(?<=(?<![가-힣])매)장관리)장관|연예인|(?<![가-힣])가수(?![가-힣]?금)|(?<![가-힣])배우(?!자)|운동선수|재벌|그룹\s?(?:회장|총수)|언론|보도된|(?<!(?<![가-힣])카드)뉴스|유명인|(?<![가-힣])(?:시장|군수|도지사)(?:을|를)?\s?(?:지낸|역임|출신)/g;
     while ((m = re5.exec(t))) push('누구인지 짐작되는 말', m.index, m[0]);
   }
   return out;
