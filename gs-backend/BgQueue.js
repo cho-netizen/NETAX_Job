@@ -116,6 +116,7 @@ var BGQ_HANDLERS_ = {
     work_deleteCaseCalendarEvents_(a.caseId);
     const idx = rh_loadReportIndex_();
     if (idx) { const kept = idx.filter(function (x) { return x.caseId !== a.caseId; }); if (kept.length !== idx.length) rh_saveReportIndex_(kept); }
+    try { rclDropCase_(a.caseId); } catch (e) { console.log('지난 상담 색인에서 빼기 실패(다음 밤 작업이 뺌): ' + e.message); } // [2026-12-30 다-2]
     // [2026.11.27 플립 보완 G4] 시험용 가상사건을 지우면 그 사건의 넥스 대화도 휴지통으로(30일 안에 되살릴 수 있음) —
     //  11-13에 가상사건·고객·폴더만 지우고 대화는 남겨, 대화 목록에 지운 가상사건 대화가 수십 개 쌓이고 사건 없는 대화 자리에 10-23 시험 대화가 남았다.
     //  실제 고객 사건 대화는 사건을 지워도 그대로 둔다(기록).

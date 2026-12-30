@@ -13,7 +13,7 @@ const NXTALK_AUD_ = 'https://job.netax.kr/nxtalk';                // ID 토큰�
 const NXTALK_LEASE_MS_ = 12 * 60000;                              // Cloud Run이 쥔 일감 — 단계마다 늘림. 죽으면 이만큼 뒤 1분 틱이 이어 감
 // 서울(2등급) 값 — cloud.google.com/run/pricing 12-02 읽음(요청할 때만 셈하는 방식, 일하는 시간). 무료 몫은 1등급 값으로 친 금액만큼 깎아 줌
 const NXTALK_PRICE_ = { cpu: 0.0000336, mem: 0.0000035, egressGiB: 0.19, freeCpuUsd: 180000 * 0.000024, freeMemUsd: 360000 * 0.0000025, egressCapUsd: 1, guard: 0.9 };
-const NXTALK_SIZE_ = { talk: { cpu: 0.25, mem: 0.5 }, reader: { cpu: 1, mem: 1 }, eum: { cpu: 1, mem: 0.25 }, free: { cpu: 0.25, mem: 0.25 } }; // ㉠ 넥스 대화 0.25 vCPU·512MiB · 사건 직결 1 vCPU·1GiB(cloudrun/README.md) · 이음챗 출입증 서버 1 vCPU·256MiB(12-02 파이어베이스 지킴이 때 더함)
+const NXTALK_SIZE_ = { talk: { cpu: 0.25, mem: 0.5 }, reader: { cpu: 1, mem: 1 }, eum: { cpu: 1, mem: 0.25 }, free: { cpu: 0.25, mem: 0.25 }, recall: { cpu: 2, mem: 4 } }; // ㉠ 넥스 대화 0.25 vCPU·512MiB · 사건 직결 1 vCPU·1GiB(cloudrun/README.md) · 이음챗 출입증 서버 1 vCPU·256MiB(12-02 파이어베이스 지킴이 때 더함)
 
 function nxTalk_cfg_() {
   const p = PropertiesService.getScriptProperties();
@@ -28,7 +28,7 @@ function nxTalk_useGet_(ym) {
 }
 // 쓴 몫 더하기 — who: 'talk' | 'reader', d: { sec, n, bytes } (서비스가 지난번 알린 뒤 쓴 만큼)
 function nxTalk_useAdd_(who, d) {
-  if (!d || !(who === 'talk' || who === 'reader' || who === 'eum' || who === 'free')) return;
+  if (!d || !(who === 'talk' || who === 'reader' || who === 'eum' || who === 'free' || who === 'recall')) return;
   const sec = Math.max(0, Math.min(86400, Number(d.sec) || 0)), n = Math.max(0, Math.min(1e6, Number(d.n) || 0)), bytes = Math.max(0, Math.min(5e9, Number(d.bytes) || 0));
   if (!sec && !n && !bytes) return;
   const ym = nxTalk_ym_();
@@ -41,14 +41,14 @@ function nxTalk_useAdd_(who, d) {
 // 그달 쓴 몫을 돈으로 — 무료 몫 대비 몇 %
 function nxTalk_spend_(u) {
   u = u || nxTalk_useGet_();
-  const P = NXTALK_PRICE_, S = NXTALK_SIZE_, t = u.talk || {}, r = u.reader || {}, eu = u.eum || {}, f = u.free || {};
-  const cpuUsd = (+t.sec || 0) * S.talk.cpu * P.cpu + (+r.sec || 0) * S.reader.cpu * P.cpu + (+eu.sec || 0) * S.eum.cpu * P.cpu + (+f.sec || 0) * S.free.cpu * P.cpu;
-  const memUsd = (+t.sec || 0) * S.talk.mem * P.mem + (+r.sec || 0) * S.reader.mem * P.mem + (+eu.sec || 0) * S.eum.mem * P.mem + (+f.sec || 0) * S.free.mem * P.mem;
+  const P = NXTALK_PRICE_, S = NXTALK_SIZE_, t = u.talk || {}, r = u.reader || {}, eu = u.eum || {}, f = u.free || {}, rc = u.recall || {};
+  const cpuUsd = (+t.sec || 0) * S.talk.cpu * P.cpu + (+r.sec || 0) * S.reader.cpu * P.cpu + (+eu.sec || 0) * S.eum.cpu * P.cpu + (+f.sec || 0) * S.free.cpu * P.cpu + (+rc.sec || 0) * S.recall.cpu * P.cpu;
+  const memUsd = (+t.sec || 0) * S.talk.mem * P.mem + (+r.sec || 0) * S.reader.mem * P.mem + (+eu.sec || 0) * S.eum.mem * P.mem + (+f.sec || 0) * S.free.mem * P.mem + (+rc.sec || 0) * S.recall.mem * P.mem;
   const egUsd = (+t.bytes || 0) / 1073741824 * P.egressGiB;
   const cpuPct = cpuUsd / P.freeCpuUsd * 100, memPct = memUsd / P.freeMemUsd * 100, egPct = egUsd / P.egressCapUsd * 100;
   const r1 = function (x) { return Math.round(x * 10) / 10; };
   return { cpuUsd: cpuUsd, memUsd: memUsd, egUsd: egUsd, cpuPct: r1(cpuPct), memPct: r1(memPct), egPct: r1(egPct), maxPct: r1(Math.max(cpuPct, memPct, egPct)),
-    talkSec: Math.round(+t.sec || 0), readerSec: Math.round(+r.sec || 0), eumSec: Math.round(+eu.sec || 0), freeSec: Math.round(+f.sec || 0), talkN: +t.n || 0, bytes: +t.bytes || 0 };
+    talkSec: Math.round(+t.sec || 0), readerSec: Math.round(+r.sec || 0), eumSec: Math.round(+eu.sec || 0), freeSec: Math.round(+f.sec || 0), recallSec: Math.round(+rc.sec || 0), talkN: +t.n || 0, bytes: +t.bytes || 0 };
 }
 function nxTalk_guard_() {
   const s = nxTalk_spend_();
@@ -192,7 +192,7 @@ function nxTalk_uwItem_() {
   const krw = function (usd) { return Math.round(usd * 1450).toLocaleString() + '원'; };
   return { id: 'cloudrun_free', group: '드라이브·클라우드', name: 'Cloud Run 무료 몫(넥스 대화·직결·이음챗 출입증·무료 밤일, 이번 달)', unit: '%', quota: 100, used: s.maxPct,
     stops: '90%에서 넥스 대화를 지금 길로 돌림(돈 안 나감) · 직결은 멈추지 않음',
-    note: '넥스 대화 ' + Math.round(s.talkSec / 60) + '분·' + s.talkN + '번 · 직결 ' + Math.round(s.readerSec / 60) + '분 · 이음챗 출입증 ' + Math.round(s.eumSec / 60) + '분 · 무료 밤일 ' + Math.round((s.freeSec || 0) / 60) + '분 · 계산 ' + s.cpuPct + '%·메모리 ' + s.memPct + '% · 전송 ' + krw(s.egUsd) + '(상한 1달러의 ' + s.egPct + '%)' + (cfg.on ? '' : ' · 새 길 꺼짐') + (g.ok ? '' : ' · ' + g.why),
+    note: '넥스 대화 ' + Math.round(s.talkSec / 60) + '분·' + s.talkN + '번 · 직결 ' + Math.round(s.readerSec / 60) + '분 · 이음챗 출입증 ' + Math.round(s.eumSec / 60) + '분 · 무료 밤일 ' + Math.round((s.freeSec || 0) / 60) + '분 · 지난 상담 찾기 ' + Math.round((s.recallSec || 0) / 60) + '분 · 계산 ' + s.cpuPct + '%·메모리 ' + s.memPct + '% · 전송 ' + krw(s.egUsd) + '(상한 1달러의 ' + s.egPct + '%)' + (cfg.on ? '' : ' · 새 길 꺼짐') + (g.ok ? '' : ' · ' + g.why),
     more: function (l) { return l == null ? '' : '넥스 대화 약 ' + Math.floor(l / 100 * NXTALK_PRICE_.freeCpuUsd / (NXTALK_SIZE_.talk.cpu * NXTALK_PRICE_.cpu) / 3600) + '시간 더(직결이 안 쓴다면)'; } };
 }
 
@@ -233,4 +233,264 @@ function eumFs_uwItem_() {
     note: (r.at ? '미국 서부 날짜 ' + r.day + ' · 읽기 ' + r.reads.toLocaleString() + '/50,000 · 쓰기 ' + r.writes.toLocaleString() + '/20,000 · 지우기 ' + r.deletes.toLocaleString() + '/20,000 · 잰 때 ' + t(r.at) : '아직 못 잼')
       + (r.off ? ' · 지금 닫힘' : '') + (r.error ?' · 마지막으로 못 잼(' + t(r.errAt) + '): ' + r.error : '') + (r.at && !fresh ? ' · 3시간 넘게 못 잼' : ''),
     more: function (l) { return l == null || !r.at ? '' : '오늘 읽기 약 ' + Math.max(0, Math.floor((50000 * 0.9) - r.reads)).toLocaleString() + '번 더(닫히는 선까지)'; } };
+}
+
+// ============================================================
+// [2026-12-30 다-2] 지난 상담·메모를 뜻으로 찾기 — 세무사님 「계획서대로 진행하라」(넥스 AI 활용 계획서 5절 다-2, 9절 ㉤ 「상담내용과 메모부터」)
+//  넥스는 job_lookup kind=past_talk 하나로 찾는다(새 도구 없음). 글자로 찾는 길(search_drive_text)·고객 이름으로 보는 길(consult_logs)은 그대로다.
+//  색인 만들기: 밤에 Cloud Run 작업(cloudrun-recall/index.js)이 rcl_take로 가린 글을 받아 bge-m3로 숫자를 만들고 rcl_put으로 돌려준다.
+//   가리기·드라이브 읽기·저장은 모두 여기서 한다 — Cloud Run에는 드라이브 권한도 사건 이름도 없다.
+//  색인 자리: 드라이브 「_AI대화기록/_지난상담색인.json」. 찾을 때: 물음 한 줄만 Cloud Run 서비스가 숫자로 바꾸고, 견주기는 여기서 한다.
+//  넣는 것: 상담내용_….md · 의뢰서의 「상담 메모」「상담기록」 자리 · 사건 개요 · 상담 기록(돈·문자 줄은 뺌) · 일반메모. 검토서·답변서는 넣지 않는다.
+//  끄기: 스크립트 속성 RECALL_ON = 끄기. 주소: RECALL_URL(없으면 낱말로만 찾음).
+// ============================================================
+const RCL_FILE_ = '_지난상담색인.json';
+const RCL_SA_ = 'nex-recall@netax-job.iam.gserviceaccount.com';
+const RCL_AUD_ = 'https://job.netax.kr/recall';
+const RCL_MODEL_ = 'bge-m3-q8-1'; // cloudrun-recall/embed.js의 MODEL_TAG와 같아야 한다 — 모델을 바꾸면 둘 다 올린다(다음 밤에 모두 다시 만듦)
+const RCL_CUT_ = 500;             // 한 토막 글자 수
+const RCL_TAKE_ = 40;             // 한 번에 넘기는 토막 수
+const RCL_MASK_ = ['주민·외국인등록번호', '휴대전화', '전화', '전화(한글)', '이메일', '법인·생년 번호', '카드번호', '계좌번호', '이름표 붙은 번호', '여권번호', '긴 번호'];
+
+function rclOn_() { return !/^(0|false|off|끔|끄기)$/i.test(String(PropertiesService.getScriptProperties().getProperty('RECALL_ON') || '').trim()); }
+function rclHash_(s) { return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(s), Utilities.Charset.UTF_8)).slice(0, 22); }
+// 번호 가리기 — 규칙은 가림 검사(FreeGate.js) 것을 그대로 쓴다. 못 받으면 예외가 나서 색인을 만들지 않는다. 날짜는 계좌로 보지 않는다
+function rclMask_(text) {
+  let t = freeGateTight_(freeGateNorm_(text));
+  freeGateNumRules_().forEach(function (r) {
+    if (RCL_MASK_.indexOf(r[0]) === -1) return;
+    r[1].lastIndex = 0;
+    t = t.replace(r[1], function (m) {
+      if (r[3] && !r[3](m)) return m;
+      const lead = /^[^\d]*[가-힣][^\d]*/.exec(m), head = lead && !/한글/.test(r[0]) ? lead[0] : '';
+      if (/^(?:19|20)\d{2}[-. ]+\d{1,2}[-. ]+\d{1,2}(?!\d)/.test(m.slice(head.length))) return m;
+      return head + '[가림]';
+    });
+  });
+  return t;
+}
+// 토막 내기 — 꾸밈 글자를 걷고 줄·문장에서 끊는다. 이름표만 있는 빈 양식 줄은 뺀다
+function rclChunks_(text) {
+  const out = []; let cur = '';
+  const flush = function () { const s = cur.trim(); if (s.replace(/[^가-힣A-Za-z0-9]/g, '').length >= 12) out.push(s); cur = ''; };
+  String(text || '').split(/\r?\n/).forEach(function (raw) {
+    const l = raw.replace(/<!--.*?-->/g, '').replace(/^[\s>#*•|-]+|[\s|]+$/g, '').replace(/\*\*|`/g, '').replace(/^\[[ xX]\]\s*/, '').trim();
+    if (!l || /^[^:：]{1,24}[:：]\s*$/.test(l) || /^(?:원본 음성|녹음 길이|정리|녹취 전문|상담 일시|원문)\s*:/.test(l)) return;
+    if (/^#{1,6}\s/.test(raw.trim())) { if (cur.length > RCL_CUT_ / 2) flush(); return; } // 제목 줄은 글로 치지 않는다(빈 양식이 걸리지 않게)
+    const parts = l.length > RCL_CUT_ ? (l.match(/[^.?!。]{1,480}(?:[.?!。]+\s*|$)|[^.?!。]{480}/g) || [l]) : [l];
+    parts.forEach(function (p) { if (cur && cur.length + p.length > RCL_CUT_) flush(); cur += (cur ? '\n' : '') + p.trim(); });
+  });
+  flush();
+  return out;
+}
+// 의뢰서에서 상담 자리만 — 녹음 상담기록은 상담내용 파일에 있으므로 뺀다. 상담기록은 구분선까지, 상담 메모는 다음 제목까지
+function rclRequestText_(md) {
+  const L = String(md || '').split(/\r?\n/), out = []; let on = '';
+  L.forEach(function (l) {
+    const h = /^##\s*상담\s*(메모|기록)(.*)$/.exec(l);
+    if (h) { on = h[1] === '기록' && /녹음\)/.test(h[2]) ? '' : h[1]; return; }
+    if (/^---\s*$/.test(l) || (on === '메모' && /^#{1,2}\s/.test(l))) { on = ''; return; }
+    if (on) out.push(l);
+  });
+  return out.join('\n');
+}
+function rclMoney_(g) { return (g.금액 !== '' && g.금액 != null && Number(g.금액)) || g.승인번호 || g.중복정리 || /수금|입금|영수증|문자/.test(String(g.유형 || '')) || /\[삭제된 사건:/.test(String(g.내용 || '')); }
+function rclCases_() {
+  const cs = ((work_getCases({}) || {}).cases || []).filter(function (c) { return c && c.id; });
+  if (!cs.length) throw new Error('사건 목록을 읽지 못함'); // 빈 목록으로 색인을 다 지우지 않게
+  return cs;
+}
+// 넣을 것 목록 — { k 열쇠, src 갈래, caseId, head 세목(사건 이름은 넣지 않음), when, sig 바뀜 표시, read 글 }
+function rclSources_() {
+  const cases = rclCases_(), byFolder = {}, byId = {}, out = [];
+  const ymd = function (d) { return Utilities.formatDate(new Date(d), 'Asia/Seoul', 'yyyy-MM-dd'); };
+  const headOf = function (c) { return c ? [c.세목, c.업무유형].filter(Boolean).join(' ') : ''; };
+  cases.forEach(function (c) {
+    byId[c.id] = c; if (c.폴더ID) byFolder[c.폴더ID] = c;
+    const t = String(c.개요 || '').trim();
+    if (t) out.push({ k: 'c:' + c.id, src: '사건 개요', caseId: String(c.id), head: headOf(c), when: String(c.의뢰일 || ''), sig: rclHash_(t), read: function () { return t; } });
+  });
+  const ib = getDefaultFolder().getFoldersByName('_상담녹음보관함'), inbox = ib.hasNext() ? ib.next().getId() : '';
+  ['상담내용_', '의뢰서_'].forEach(function (pre) {
+    const it = DriveApp.searchFiles("title contains '" + pre + "' and trashed = false");
+    while (it.hasNext()) {
+      const f = it.next(), n = f.getName(), talk = /^상담내용_.*\.md$/i.test(n);
+      if (!talk && !/^의뢰서_.*\.md$/i.test(n)) continue;
+      const ps = f.getParents(), pid = ps.hasNext() ? ps.next().getId() : '', c = byFolder[pid];
+      if (!c && !(talk && pid && pid === inbox)) continue; // 지운 사건 폴더·양식 폴더의 파일은 넣지 않는다
+      const u = f.getLastUpdated(), d = /(\d{4})(\d{2})(\d{2})/.exec(n);
+      out.push({ k: 'f:' + f.getId(), src: talk ? '상담내용' : '상담 메모', caseId: c ? String(c.id) : '', head: headOf(c), when: talk && d ? d[1] + '-' + d[2] + '-' + d[3] : ymd(u), sig: String(u.getTime()), fileId: f.getId(),
+        read: function () { const s = f.getBlob().getDataAsString('UTF-8'); return talk ? s.replace(/^# .*$/m, '') : rclRequestText_(s); } });
+    }
+  });
+  ((client_getConsultLogs({}) || {}).logs || []).forEach(function (g) {
+    const t = String(g.내용 || '').trim(), cid = String(g.사건ID || '').trim();
+    if (!g.id || !t || rclMoney_(g) || (cid && !byId[cid])) return;
+    out.push({ k: 'l:' + g.id, src: '상담 기록', caseId: cid, who: cid ? '' : String(g.고객명 || ''), head: headOf(byId[cid]), when: String(g.날짜 || ''), sig: rclHash_(t), read: function () { return t; } });
+  });
+  const walk = function (folder) {
+    const fi = folder.getFiles();
+    while (fi.hasNext()) { const f = fi.next(); if (/\.(md|txt)$/i.test(f.getName())) out.push({ k: 'f:' + f.getId(), src: '일반메모', caseId: '', title: f.getName().replace(/\.\w+$/, ''), head: '', when: ymd(f.getLastUpdated()), sig: String(f.getLastUpdated().getTime()), fileId: f.getId(), read: function () { return f.getBlob().getDataAsString('UTF-8'); } }); }
+    const di = folder.getFolders(); while (di.hasNext()) { const d = di.next(); if (d.getName().charAt(0) !== '_') walk(d); }
+  };
+  const root = getNetaxRootFolder_(), mf = root ? root.getFoldersByName('일반메모') : null;
+  if (mf && mf.hasNext()) walk(mf.next());
+  return out;
+}
+
+function rclFile_() { const it = ai_convFolder_().getFilesByName(RCL_FILE_); return it.hasNext() ? it.next() : null; }
+function rclLoad_() {
+  const f = rclFile_(); if (!f) return { model: RCL_MODEL_, docs: {}, at: '' };
+  const x = JSON.parse(f.getBlob().getDataAsString('UTF-8')); // 깨졌으면 예외 — 빈 것으로 덮지 않는다
+  return x && x.docs ? x : { model: RCL_MODEL_, docs: {}, at: '' };
+}
+function rclSave_(x) { const s = JSON.stringify(x), f = rclFile_(); if (f) f.setContent(s); else ai_convFolder_().createFile(RCL_FILE_, s, 'application/json'); }
+function rclMake_(s) { // 읽고 가리고 토막 — 토막마다 앞에 세목을 붙여 숫자로 바꾼다
+  const ch = rclChunks_(rclMask_(s.read()));
+  return { ch: ch, h: rclHash_(RCL_MODEL_ + '\n' + s.head + '\n' + ch.join('\n\n')) };
+}
+function rclMeta_(s, m) { const d = { src: s.src, caseId: s.caseId, when: s.when, sig: s.sig, h: m.h, head: s.head }; ['who', 'title', 'fileId'].forEach(function (k) { if (s[k]) d[k] = s[k]; }); return d; }
+
+// 밤 작업이 부르는 입구(doPost — 그 서비스 계정의 구글 표만 받는다)
+//  rcl_take{skip}: 없어진 것을 빼고, 새것·바뀐 것을 토막으로 준다 · rcl_put{docs:[{k,h,v}]}: 숫자를 받아 저장 · rcl_done{use}: 쓴 몫 적기
+function rclServe_(body) {
+  if (!nxTalk_verify_(body && body._idt, RCL_SA_, RCL_AUD_)) return { error: '인증 실패' };
+  if (body.action === 'rcl_done') { rclUseAdd_(body.use, body.note); return { ok: true }; }
+  if (!rclOn_()) return { stop: true, why: '꺼짐(RECALL_ON)' };
+  const lease = runLease_('rcl_running', 360);
+  if (!lease.ok) return { error: '다른 실행이 색인을 고치는 중', wait: 30 };
+  try { return body.action === 'rcl_take' ? rclTake_(body) : rclPut_(body); }
+  catch (e) { return { error: '색인 오류: ' + String(e && e.message || e).slice(0, 200) }; }
+  finally { lease.release(); }
+}
+function rclTake_(body) {
+  const t0 = Date.now(), S = rclSources_(), x = rclLoad_(), live = {}, skip = body.skip || [], out = []; let n = 0, left = 0, dirty = false, dropped = 0;
+  if (x.model !== RCL_MODEL_) { x.model = RCL_MODEL_; x.docs = {}; dirty = true; }
+  S.forEach(function (s) { live[s.k] = 1; });
+  Object.keys(x.docs).forEach(function (k) { if (!live[k]) { delete x.docs[k]; dropped++; dirty = true; } });
+  S.forEach(function (s) {
+    const d = x.docs[s.k];
+    if (d && d.sig === s.sig && d.head === s.head && d.caseId === s.caseId) return;
+    if (skip.indexOf(s.k) !== -1) return;
+    if (n >= RCL_TAKE_ || Date.now() - t0 > 150000) { left++; return; }
+    const m = rclMake_(s);
+    if (!m.ch.length || (d && d.h === m.h)) { x.docs[s.k] = Object.assign(rclMeta_(s, m), { c: m.ch.length ? d.c : [] }); dirty = true; return; } // 빈 양식·내용은 그대로 — 다시 계산하지 않는다
+    if (d) { delete x.docs[s.k]; dirty = true; } // 바뀐 글의 옛 대목은 바로 뺀다
+    out.push({ k: s.k, h: m.h, t: m.ch.map(function (c) { return (s.head ? s.head + ' 상담\n' : '') + c; }) }); n += m.ch.length;
+  });
+  if (dirty || !x.at) { x.at = nxJob_now_(); rclSave_(x); }
+  return { ok: true, model: RCL_MODEL_, docs: out, left: left, dropped: dropped, total: S.length };
+}
+function rclPut_(body) {
+  if (body.model !== RCL_MODEL_) return { error: '모델이 다름: ' + String(body.model || '').slice(0, 40), stop: true };
+  const want = {}; (body.docs || []).forEach(function (d) { want[d.k] = d; });
+  const S = rclSources_().filter(function (s) { return want[s.k]; }), x = rclLoad_(); let saved = 0;
+  S.forEach(function (s) {
+    const w = want[s.k], m = rclMake_(s);
+    if (m.h !== w.h || !Array.isArray(w.v) || w.v.length !== m.ch.length || w.v.some(function (b) { return !/^[A-Za-z0-9+\/]{1366}==$/.test(String(b)); })) return; // 그새 바뀌었으면 다음 번에
+    x.docs[s.k] = Object.assign(rclMeta_(s, m), { c: m.ch.map(function (t, i) { return { t: t, v: w.v[i] }; }) }); saved++;
+  });
+  x.at = nxJob_now_(); rclSave_(x);
+  return { ok: true, saved: saved };
+}
+// 지운 사건은 그 자리에서도 뺀다(BgQueue.js case_deleted) — 못 빼도 찾을 때 지금 사건 목록과 맞대고, 다음 밤 작업이 다시 뺀다
+function rclDropCase_(caseId) {
+  if (!rclFile_()) return 0;
+  const x = rclLoad_(); let n = 0;
+  Object.keys(x.docs).forEach(function (k) { if (x.docs[k].caseId === String(caseId)) { delete x.docs[k]; n++; } });
+  if (n) rclSave_(x);
+  return n;
+}
+// 밤 작업이 쓴 몫 — 「작업」 무료 몫은 넥스 대화(요청형) 몫과 다른 칸이라 따로 적는다
+function rclUseAdd_(u, note) {
+  const p = PropertiesService.getScriptProperties(), k = 'RECALL_USE_' + nxTalk_ym_(); let o = {}; try { o = JSON.parse(p.getProperty(k) || '{}'); } catch (e) {}
+  o.cpuSec = Math.round((+o.cpuSec || 0) + Math.max(0, Math.min(1e6, Number(u && u.cpuSec) || 0))); o.runs = (+o.runs || 0) + 1; o.chunks = (+o.chunks || 0) + Math.max(0, Number(u && u.chunks) || 0); o.at = nxJob_now_(); o.note = String(note || '').slice(0, 160);
+  p.setProperty(k, JSON.stringify(o));
+}
+
+// 물음 한 줄 → 숫자(Cloud Run 서비스). 못 받으면 null → 낱말로 찾는다
+function rclVec_(q) {
+  const url = String(PropertiesService.getScriptProperties().getProperty('RECALL_URL') || '').trim().replace(/\/+$/, '');
+  if (!url) return { why: '뜻 찾기 서버 주소가 없음' };
+  const g = nxTalk_guard_(); if (!g.ok) return { why: g.why };
+  const t0 = Date.now(); let r;
+  try {
+    r = UrlFetchApp.fetch(url + '/embed', { method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getIdentityToken() }, payload: JSON.stringify({ q: q }) });
+  } catch (e) { return { why: '뜻 찾기 서버에 닿지 못함' }; }
+  finally { nxTalk_useAdd_('recall', { sec: (Date.now() - t0) / 1000, n: 1 }); }
+  let j = null; try { j = JSON.parse(r.getContentText()); } catch (e) {}
+  if (r.getResponseCode() !== 200 || !j || !j.v) return { why: '뜻 찾기 서버 답 ' + r.getResponseCode() };
+  if (j.model !== RCL_MODEL_) return { why: '뜻 찾기 서버의 모델이 색인과 다름' };
+  return { v: j.v };
+}
+function rclCos_(a, b) { let d = 0, x = 0, y = 0; for (let i = 0; i < a.length; i++) { d += a[i] * b[i]; x += a[i] * a[i]; y += b[i] * b[i]; } return x && y ? d / Math.sqrt(x * y) : 0; }
+function rclWords_(q) { return String(q).split(/[^가-힣A-Za-z0-9]+/).map(function (w) { return w.length > 2 ? w.replace(/(?:에서|에게|으로|이랑|하고|했던|하는|은|는|이|가|을|를|의|에|도|로|와|과)$/, '') : w; }).filter(function (w) { return w.length >= 2 && !/^(?:예전|지난|비슷한|상담|사건|메모|찾아|있었|어떤)/.test(w); }); }
+
+// job_lookup kind=past_talk — ctx: { caseId 지금 이은 사건, convId 대화 번호 }
+function rclFind_(input, ctx) {
+  ctx = ctx || {};
+  if (!rclOn_()) return { error: '지난 상담 찾기가 꺼져 있다(RECALL_ON)' };
+  const q = String(input.search || '').trim().slice(0, 600);
+  if (q.length < 4) return { error: 'past_talk는 search에 찾을 상담의 상황을 한두 문장으로 적어야 한다(고객 이름 말고 사실관계)' };
+  const x = rclLoad_(), keys = Object.keys(x.docs).filter(function (k) { return x.docs[k].c.length; });
+  if (!keys.length) return { 찾은것: [], 안내: '색인에 든 상담·메모가 없다(밤 작업이 아직 안 돌았거나 넣을 글이 없음). 고객 이름을 알면 consult_logs, 글자를 알면 search_drive_text로 찾아라.' };
+  const byId = {}; rclCases_().forEach(function (c) { byId[c.id] = c; });
+  const vec = x.model === RCL_MODEL_ ? rclVec_(rclMask_(q)) : { why: '색인을 새 모델로 다시 만드는 중' };
+  const qv = vec.v ? Utilities.base64Decode(vec.v) : null, ws = qv ? [] : rclWords_(q), best = {};
+  keys.forEach(function (k) {
+    const d = x.docs[k], c = d.caseId ? byId[d.caseId] : null;
+    if (d.caseId && !c) return;                                  // 그새 지운 사건
+    if (ctx.caseId && d.caseId === String(ctx.caseId)) return;   // 지금 사건 자신
+    let s = -1, at = 0;
+    d.c.forEach(function (e, i) { const v = qv ? rclCos_(qv, Utilities.base64Decode(e.v)) : ws.filter(function (w) { return e.t.indexOf(w) !== -1; }).length / Math.max(1, ws.length); if (v > s) { s = v; at = i; } });
+    if (!qv && s <= 0) return;
+    const g = d.caseId ? 'case:' + d.caseId : k;                 // 한 사건은 가장 닮은 대목 하나
+    if (!best[g] || s > best[g].s) best[g] = { s: s, d: d, c: c, t: d.c[at].t };
+  });
+  const top = Object.keys(best).map(function (g) { return best[g]; }).sort(function (a, b) { return b.s - a.s; }).slice(0, 5);
+  if (top.length) { try { CacheService.getScriptCache().put(rclUsedKey_(ctx), '1', 21600); } catch (e) {} }
+  return {
+    찾은것: top.map(function (b) { return { 사건: b.c ? String(b.c.사건명 || b.c.고객명 || '') : (b.d.title ? '일반메모 「' + b.d.title + '」' : (b.d.who ? b.d.who + '(사건 없음)' : '사건 없는 상담')), caseId: b.d.caseId || '', 갈래: b.d.src, 때: b.d.when, 대목: b.t.slice(0, 500), 닮은정도: Math.round(b.s * 100) / 100, fileId: b.d.fileId || '' }; }),
+    방법: qv ? '뜻으로 찾음' : '낱말로만 찾음 — ' + vec.why, 색인: x.at,
+    안내: '세무사님께는 사건 이름과 그 대목을 보여 드린다. 순서는 닮은 차례일 뿐이니 상황이 정말 같은지 대목을 읽고 말하고, 안 비슷하면 없다고 한다. 다른 고객의 상담이다 — 이름·금액·사정을 고객에게 나가는 글(보고서·문자·메일·이음챗·블로그)에 옮기지 않는다. 옮기면 GAS가 저장을 막는다.'
+  };
+}
+
+// ── 다른 고객의 상담이 나가는 글에 섞이지 않게 막는 문(Code.js 도구 실행 바로 앞) ──
+//  이 대화에서 past_talk를 쓴 적이 있을 때만 본다. 색인 속 다른 고객 글과 스물네 글자 넘게 같거나, 다른 고객 이름·사건 이름·네 자리 넘는 금액이 그대로 있으면 저장·보내기 전에 돌려보낸다
+const RCL_OUT_ = ' save_file_to_folder export_to_google_doc edit_drive_file apply_document_edit apply_diagram_edit send_email office_form screen_action ';
+const RCL_OUT_ACT_ = ' client_sms receipt_sms eum_draft eum_summary blog_naver blog_google sign_req booking_approve booking_reject booking_cancel booking_result doc_pdf print_pdf ';
+function rclUsedKey_(ctx) { return 'rcl_used_' + String(ctx.convId || ctx.caseId || 'none').replace(/[^\w-]/g, '').slice(0, 80); }
+function rclFlat_(s) { return String(s || '').replace(/\[가림\]/g, '').replace(/[^가-힣A-Za-z0-9]/g, ''); }
+function rclNums_(s) { const o = {}; (String(s || '').match(/\d{1,3}(?:,\d{3})+|\d{6,}/g) || []).forEach(function (n) { n = n.replace(/,/g, ''); if (n.replace(/0+$/, '').length >= 4) o[n] = 1; }); return o; }
+function rclStrings_(v, k, out) { if (typeof v === 'string') { if (!/^(?:fileId|old_text|find|caseId|id|pid|고객ID|action)$/.test(k || '')) out.push(v); } else if (v && typeof v === 'object') Object.keys(v).forEach(function (x) { rclStrings_(v[x], Array.isArray(v) ? k : x, out); }); return out; }
+function rclGate_(block, ctx, messages) {
+  const n = String(block && block.name || ''), inp = block && block.input || {};
+  if (!(RCL_OUT_.indexOf(' ' + n + ' ') !== -1 || (n === 'job_propose_action' && RCL_OUT_ACT_.indexOf(' ' + inp.action + ' ') !== -1))) return '';
+  let used = (messages || []).some(function (m) { return m && Array.isArray(m.content) && m.content.some(function (b) { return b && b.type === 'tool_use' && b.name === 'job_lookup' && b.input && b.input.kind === 'past_talk'; }); });
+  if (!used) { try { used = !!CacheService.getScriptCache().get(rclUsedKey_(ctx)); } catch (e) {} }
+  if (!used) return '';
+  const text = rclStrings_(inp, '', []).join('\n'), flat = rclFlat_(text); if (!flat) return '';
+  let hit = '';
+  try {
+    const x = rclLoad_(), byId = {}, cs = rclCases_(), pr = inp.params || inp.payload || {};
+    cs.forEach(function (c) { byId[c.id] = c; });
+    const me = byId[String(ctx.caseId || pr.caseId || pr.id || inp.caseId || '')] || null, myId = me ? String(me.고객ID || '') : String(pr.고객ID || ''), myName = me ? String(me.고객명 || '') : '';
+    const mine = function (c) { return !!c && ((me && c.id === me.id) || (myId && String(c.고객ID || '') === myId) || (myName && c.고객명 === myName)); };
+    const said = (messages || []).filter(function (m) { return m && m.role === 'user'; }).map(function (m) { return typeof m.content === 'string' ? m.content : (m.content || []).filter(function (b) { return b && b.type === 'text'; }).map(function (b) { return b.text; }).join('\n'); }).join('\n');
+    const nums = rclNums_(text), okText = [said], others = [];
+    Object.keys(x.docs).forEach(function (k) { const d = x.docs[k], c = byId[d.caseId], t = d.c.map(function (e) { return e.t; }).join('\n'); if (!t || d.src === '일반메모') return; if (mine(c)) okText.push(t); else others.push({ t: t, c: c, who: d.who || '' }); });
+    if (me) okText.push(JSON.stringify(me));
+    const okAll = okText.join('\n'), okFlat = rclFlat_(okAll), okNum = rclNums_(okAll), win = {};
+    for (let i = 0; i + 24 <= flat.length; i++) win[flat.substr(i, 24)] = 1;
+    others.some(function (o) {
+      const names = [o.who, o.c && o.c.고객명, o.c && o.c.납세자, o.c && o.c.사건명].map(function (s) { return rclFlat_(s); });
+      if (names.some(function (w) { return w.length >= 3 && flat.indexOf(w) !== -1 && okFlat.indexOf(w) === -1; })) { hit = '다른 고객의 이름'; return true; }
+      const f = rclFlat_(o.t);
+      for (let i = 0; i + 24 <= f.length; i++) { const w = f.substr(i, 24); if (win[w] && okFlat.indexOf(w) === -1) { hit = '다른 고객 상담의 글'; return true; } }
+      const on = rclNums_(o.t); if (Object.keys(nums).some(function (v) { return on[v] && !okNum[v]; })) { hit = '다른 고객 상담의 금액'; return true; }
+      return false;
+    });
+  } catch (e) { hit = '확인하지 못함(' + String(e && e.message || e).slice(0, 60) + ')'; } // 모르면 막는다
+  return hit ? '하지 않았다 — 이 대화에서 찾은 지난 상담과 맞대니 이 글에 섞여 있다: ' + hit + '. 다른 고객의 이름·사정·금액을 빼고 이 사건의 사실만으로 다시 써라(맞대지 못했으면 잠시 뒤 다시).' : '';
 }

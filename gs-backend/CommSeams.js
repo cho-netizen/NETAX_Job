@@ -449,6 +449,15 @@ function commSeamList_() {
       const f = ntmFile_(); if (!f) return '지워진 예규 표(업무관리자/_지워진예규.json)가 없음 — 지워진 예규가 ✅로 나옴';
       return ntsMntcHit_('서면-2015-상속증여-0000') === null ? '' : '지워진 예규 표가 없는 번호를 있다고 함';
     } },
+    // [2026-12-30 나-3] 바깥 AI를 부르지 않고 잇는 자리만 본다
+    { 길: '넥스 find_tax_cases 긴 목록 → 검색어 가림 → 값싼 AI가 다른 사안만 가림(예규 거르기) → 양쪽 결론·뺀 번호와 함께 넥스 · 창구가 막히면 법제처 국세청 해석', fn: function () {
+      if (typeof ntfSift_ !== 'function' || typeof ntfLaw_ !== 'function') return '예규 거르기(NtsFind.js)가 이 판에 없음';
+      if (String(ntsFind_).indexOf('ntfSift_(a, ntfLaw_(a, ntsSets_(a)))') === -1) return '여러 벌 찾기가 거르기를 지나지 않음';
+      if (!MODEL_CONFIG[CASEPROC_AI_LIGHT_MODEL_]) return '거르는 모델이 모델 표에 없음';
+      if (ntfGrades_('{"1":"다?","2":"다?"}', 2) !== null || !ntfGrades_('{"1":"가+","2":"다-"}', 2)) return '이상한 답을 가려내지 못함';
+      if (!TAX_PRECEDENT_CATEGORY_.nts_interpretation) return '법제처 국세청 해석 길이 이 판에 없음';
+      return '';
+    } },
     { 길: '근거 확인표 예규 줄·넥스 lookup_nts_ruling·넥스 창 /예규 → 국세법령정보시스템 번호 찾기(ASIPDI002PR01)·본문(ASIQTB002PR01) → ✅ 요지 / ❌ 없는 번호', fn: function () {
       if (typeof ntsRulingLookup_ !== 'function' || typeof citeCheckRuling_ !== 'function') return '예규 원문 도구(CiteCheck.js ntsRulingLookup_)가 이 판에 없음';
       if (String(citeCheck_).indexOf('citeCheckRuling_(it, budget)') === -1) return '근거 확인표가 예규를 국세법령정보시스템으로 확인하지 않음(옛 ❓ 줄)';
@@ -550,6 +559,15 @@ function commSeamList_() {
       if (String(cpPrereadTick).indexOf('nxTalk_tick_') === -1) return '1분 틱이 넥스 대화를 깨우지 않음·쓴 몫을 받아 적지 않음';
       const cfg = nxTalk_cfg_(); if (!cfg.on) return '';
       try { const r = UrlFetchApp.fetch(cfg.url + '/health', { method: 'get', muteHttpExceptions: true }); if (r.getResponseCode() !== 200) return '넥스 대화 서비스 HTTP ' + r.getResponseCode(); const j = JSON.parse(r.getContentText()); if (j && j.use) nxTalk_useAdd_('talk', j.use); if (!j || !j.ok) return '넥스 대화 서비스 답 이상'; } catch (e) { return '넥스 대화 서비스에 닿지 못함: ' + String(e && e.message || e).slice(0, 80); }
+      return '';
+    } },
+    // [2026-12-30 다-2] 지난 상담·메모 뜻 찾기
+    { 길: '지난 상담 찾기(밤 작업 → doPost rcl_take·put → 드라이브 색인 → 넥스 job_lookup past_talk → 물음만 Cloud Run, 나가는 글은 rclGate_가 막음)', fn: function () {
+      if (typeof rclFind_ !== 'function' || typeof rclServe_ !== 'function') return 'NexTalk.js 지난 상담 찾기가 이 판에 없음(clasp push 필요)';
+      if (String(doPost).indexOf('rclServe_') === -1) return 'doPost에 밤 작업 입구(rcl_)가 없음';
+      if (String(job_lookup_).indexOf('past_talk') === -1) return 'job_lookup에 past_talk가 없음';
+      if (String(callClaude).indexOf('rclGate_') === -1) return '다른 고객 상담이 나가는 글에 섞이는 것을 막는 문이 없음';
+      if (/01012345678|010-1234-5678/.test(rclMask_('시험 010-1234-5678'))) return '색인에 넣기 전 번호 가리기가 안 됨';
       return '';
     } },
     // [2026-12-24] 세무사님 「근본적인 개선책을 마련하라」 → 「권커푸배」 — 사건·고객 목록 사본
@@ -959,6 +977,13 @@ function commSeamList_() {
     // [2026.10.28] 세무사님 "캘린더에서 일정색상을 변경하면 예약관리에서 따로 승인을 하지 않아도 승인되도록" — 10분 트리거가 손 설치뿐이라 빠져 있어도 아무도 몰랐음. 없으면 걸고, 못 걸면 ⚠
     { 길: '상담신청 → 캘린더(색 바꾸면 자동 승인, 10분 트리거)', fn: function () { if (typeof booking_ensureCalendarSyncTrigger_ !== 'function') return '자동 승인 트리거 장치가 이 판에 없음'; try { return booking_ensureCalendarSyncTrigger_() === 'installed' ? '트리거가 없어 이번에 걺(이전엔 빠져 있었음)' : ''; } catch (e) { return '트리거를 걸지 못함: ' + (e.message || e); } } },
     { 길: '휴대폰 창구 녹음 → 상담 녹음(받아쓰기·요약 → 사건)', fn: function () { return typeof consult_finish_ === 'function' && typeof consult_chunk_ === 'function' ? '' : '상담 녹음 서버 길이 이 판에 없음'; } },
+    { 길: '상담 녹음 → 받아쓰기 서버(netax-stt-kick → Cloud Run 작업 netax-stt → job 서버 stt_…) → 가린 글로 요약 → 사건 폴더(12-30 다-1)', fn: function () {
+      if (typeof consult_sttServe_ !== 'function' || typeof consult_sttUrl_ !== 'function') return '받아쓰기 입구가 이 판에 없음';
+      if (String(doPost).indexOf('stt_(take') === -1) return 'doPost에 받아쓰기 입구(stt_)가 없음';
+      if ((consult_sttServe_({ action: 'stt_take', _idt: 'x' }) || {}).error !== '인증 실패') return '틀린 표로도 받아쓰기 입구가 열림';
+      const u = consult_sttUrl_(); if (!u) return ''; // 꺼 둠
+      try { const r = UrlFetchApp.fetch(u + '/health', { muteHttpExceptions: true }); return r.getResponseCode() === 200 ? '' : '받아쓰기 시작 문 HTTP ' + r.getResponseCode(); } catch (e) { return '받아쓰기 시작 문에 닿지 못함: ' + String(e && e.message || e).slice(0, 80); }
+    } },
     // [2026.11.14 메모 한 창 ㉥] 세무사님 "권장대로 하자" — 상담 내용은 사건마다 그 사건 의뢰서 파일 하나에(화면 「메모」 사건에 넣기 · 상담 녹음 요약이 같은 모양으로 맨 앞에 쌓임) → GAS·넥스가 의뢰서를 사건파악용으로 읽음
     { 길: '상담 녹음 요약 → 그 사건 의뢰서 파일 맨 앞 상담기록(녹음 끝 · 보관함에서 옮길 때) → GAS 가설·넥스 첫 응답', fn: function () {
       if (typeof consult_prependToRequest_ !== 'function' || typeof consult_mdSummary_ !== 'function') return '녹음 요약을 의뢰서 파일에 쌓는 함수가 이 판에 없음';

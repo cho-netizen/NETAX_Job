@@ -1093,8 +1093,9 @@ function job_trimList_(arr, max) {
   return arr.length > max ? { 전체건수: arr.length, 앞부분만: arr.slice(0, max), 안내: '목록이 길어 앞 ' + max + '건만 보냅니다. 필요하면 search로 좁히세요.' } : arr;
 }
 
-function job_lookup_(input) {
+function job_lookup_(input, ctx) {
   const kind = input.kind;
+  if (kind === 'past_talk') return rclFind_(input, ctx); // [2026-12-30 다-2] 지난 상담·메모를 뜻으로(NexTalk.js)
   if (kind === 'bookings') {
     const r = job_execAction_('list_bookings', {});
     const list = (r.bookings || r.data || (Array.isArray(r) ? r : [])).map(function (b, i) {
@@ -1515,7 +1516,7 @@ const JOB_AI_TOOLS_ = [
   },
   {
     name: 'job_lookup',
-    description: 'job 화면의 자료를 조회한다(읽기 전용, 바로 실행). kind: bookings=상담 예약 목록(승인·거절 제안에 필요한 rowIndex 등 포함), booking_link_review=사건에 안 이은 확정 예약과 같은 건일 수 있는 사건 짝(근거: 전화번호 같음·이름 같음 — 이름만 같으면 동명이인일 수 있어 세무사님께 여쭌다), booking_case_candidates=예약 한 줄(rowIndex)의 후보 사건과 최근 사건 — 잇기는 booking_link_case, 같은 건 아님은 booking_dismiss_candidate, 결과(상담완료·노쇼·취소·일정변경)는 booking_result로 제안, consult_logs=고객 상담·자문·수금 기록(search=고객명으로 좁히기), checklist=사건의 요청자료(고객에게 받을 서류)와 확보 여부(caseId 필요), memos=일반메모 목록, case_log=전체 사건 처리일지, reports=사무소 기존 보고서 모음(📚 — 자문보고서·종합검토서·검토서 등; search 낱말로 사건명·파일 이름 좁히기, 본문은 read_drive_file(fileId) — 보고서를 쓸 때 같은 세목·종류 1~2개를 본보기로), bug_log=job 오류 자동기록(최근 100건), '
+    description: 'job 화면의 자료를 조회한다(읽기 전용, 바로 실행). kind: bookings=상담 예약 목록(승인·거절 제안에 필요한 rowIndex 등 포함), booking_link_review=사건에 안 이은 확정 예약과 같은 건일 수 있는 사건 짝(근거: 전화번호 같음·이름 같음 — 이름만 같으면 동명이인일 수 있어 세무사님께 여쭌다), booking_case_candidates=예약 한 줄(rowIndex)의 후보 사건과 최근 사건 — 잇기는 booking_link_case, 같은 건 아님은 booking_dismiss_candidate, 결과(상담완료·노쇼·취소·일정변경)는 booking_result로 제안, consult_logs=고객 상담·자문·수금 기록(search=고객명으로 좁히기), past_talk=예전에 비슷한 상담·메모를 뜻으로 찾기(search=찾을 상황을 한두 문장으로 — 낱말이 달라도 찾음, 닮은 사건 다섯과 그 대목), checklist=사건의 요청자료(고객에게 받을 서류)와 확보 여부(caseId 필요), memos=일반메모 목록, case_log=전체 사건 처리일지, reports=사무소 기존 보고서 모음(📚 — 자문보고서·종합검토서·검토서 등; search 낱말로 사건명·파일 이름 좁히기, 본문은 read_drive_file(fileId) — 보고서를 쓸 때 같은 세목·종류 1~2개를 본보기로), bug_log=job 오류 자동기록(최근 100건), '
       + 'caseproc=사건처리 상태(caseId 필요 — 남은 질문·넣을 칸·후보와 출처·AI 판단 값·지난 사건 지휘에서 넥스가 한 보고·판단·여쭌 것. "이 사건 처리하자" 뒤 세무사님이 질문·값·이유를 물으면 먼저 이것을 본다), '
       + 'ai_review=AI 판단이 쌓인 모습(주제별 판단 수·세무사님이 고친 비율·GAS 규칙 후보·빠진 도구), '
       + 'law_decisions=AI 회의 법령 안건(search=쟁점 낱말) — 상태 "결정"은 세무사님 결론이라 그대로 따르고, "판단 대기"·"보류"면 그 쟁점을 단정하지 말고 판단 대기 중이라고 밝힌다. 세법 판단을 답하기 전에 같은 쟁점이 있는지 먼저 본다. 사건·고객 목록 자체는 list_work_cases·list_clients를 써라. '
@@ -1525,14 +1526,14 @@ const JOB_AI_TOOLS_ = [
     input_schema: {
       type: 'object',
       properties: {
-        kind: { type: 'string', enum: ['bookings', 'consult_logs', 'checklist', 'memos', 'case_log', 'reports', 'bug_log', 'caseproc', 'ledger', 'ai_review', 'law_decisions', 'case_files', 'file_read', 'booking_link_review', 'booking_case_candidates', 'followup', 'todo', 'consult_inbox', 'mail_read', 'eumchat', 'usage', 'bookkeep', 'wehago', 'recent_work'] }, // [2026-11-27] mail_read = 메일 한 묶음 본문·첨부·맞는 사건 후보(threadId — 받은 메일 목록은 search_emails) // [2026.11.12 2차 ①] 대시보드 「답하실 것」 카드의 확인조치사항(후속 할 일)·할 일·상담 받은함도 넥스가 본다
+        kind: { type: 'string', enum: ['bookings', 'consult_logs', 'past_talk', 'checklist', 'memos', 'case_log', 'reports', 'bug_log', 'caseproc', 'ledger', 'ai_review', 'law_decisions', 'case_files', 'file_read', 'booking_link_review', 'booking_case_candidates', 'followup', 'todo', 'consult_inbox', 'mail_read', 'eumchat', 'usage', 'bookkeep', 'wehago', 'recent_work'] }, // [2026-11-27] mail_read = 메일 한 묶음 본문·첨부·맞는 사건 후보(threadId — 받은 메일 목록은 search_emails) // [2026.11.12 2차 ①] 대시보드 「답하실 것」 카드의 확인조치사항(후속 할 일)·할 일·상담 받은함도 넥스가 본다
         rowIndex: { type: 'number', description: 'booking_case_candidates일 때 예약 줄 번호(bookings의 rowIndex)' },
         threadId: { type: 'string', description: 'mail_read일 때 메일 묶음 id(search_emails 결과의 id) — 본문·첨부 목록·보낸 사람으로 찾은 사건 후보를 돌려준다' },
         caseId: { type: 'string', description: 'checklist·caseproc·case_files·file_read일 때 작업관리 사건ID · eumchat일 때 그 사건에 이어진 분들의 대화(선택)' },
         pid: { type: 'string', description: 'eumchat일 때 대화방 번호(선택 — 목록에서 본 pid)' },
         all: { type: 'boolean', description: 'bookkeep일 때 끝난 진행판 줄까지(선택)' },
         hours: { type: 'number', description: 'recent_work일 때 몇 시간 안(기본 72, 최대 336)' },
-        search: { type: 'string', description: 'eumchat일 때 고객 이름, bookkeep일 때 상호·사업자번호, wehago일 때 위하고 오류 문구·메뉴 이름, consult_logs일 때 고객명, law_decisions일 때 쟁점 낱말, case_files일 때 파일 이름 낱말(선택)' },
+        search: { type: 'string', description: 'eumchat일 때 고객 이름, bookkeep일 때 상호·사업자번호, wehago일 때 위하고 오류 문구·메뉴 이름, consult_logs일 때 고객명, past_talk일 때 찾을 상황, law_decisions일 때 쟁점 낱말, case_files일 때 파일 이름 낱말(선택)' },
         dir: { type: 'string', description: 'case_files일 때 폴더 이름으로 좁히기(선택)' },
         file: { type: 'string', description: 'file_read일 때 읽을 파일 이름(또는 폴더/파일 이름)' },
         page: { type: 'string', description: 'file_read일 때 쪽(예 "3", "2-4") — 쪽 나눔이 있는 글자 기억일 때(선택)' },
@@ -2582,6 +2583,10 @@ function doPost(e) {
     if (/^nxtalk_/.test(String(body.action || '')) && typeof nxTalk_entry_ === 'function') return jsonResponse(nxTalk_entry_(body));
     // [2026.12.24] 무료 제미니 밤일(Cloud Run netax-nex-free) — 화면 열쇠가 아니라 그 서비스 계정의 구글 표로 확인(FreeAi.js freeAi_serve_)
     if (/^free_(take|give)$/.test(String(body.action || '')) && typeof freeAi_serve_ === 'function') return jsonResponse(freeAi_serve_(body));
+    // [2026-12-30 다-1] 상담 녹음 받아쓰기(Cloud Run 작업 netax-stt) — 그 서비스 계정의 구글 표로 확인(Consult.js consult_sttServe_)
+    if (/^stt_(take|len|seg|done|fail|use)$/.test(String(body.action || '')) && typeof consult_sttServe_ === 'function') return jsonResponse(consult_sttServe_(body));
+    // [2026-12-30 다-2] 지난 상담 색인 밤 작업(Cloud Run netax-nex-recall-index) — 그 서비스 계정의 구글 표로 확인(NexTalk.js rclServe_)
+    if (/^rcl_(take|put|done)$/.test(String(body.action || '')) && typeof rclServe_ === 'function') return jsonResponse(rclServe_(body));
     // [2026-12-08 커넥터 직통] 세무사님 「커넥터가 넥스화면을 거치지 않도록 하라」 — PC 크롬의 NX 커넥터 → job 서버. 로그인 없는 입구지만 커넥터 열쇠의 지문이 맞을 때만 열리고 일감 받기·답 돌려주기 둘뿐(WehagoTool.js bkwt_conn_)
     if (body.action === 'bkwt_conn' && typeof bkwt_conn_ === 'function') return jsonResponse(bkwt_conn_(body));
     // [2026-12-10 기장 서버 나누기] 기장 서버(gs-bk) → job 서버. 로그인 없는 입구지만 연결 열쇠(스크립트 속성 BK_LINK_KEY)가 맞을 때만 — 열쇠 확인·속성 옮기기·정해 둔 job 함수 되묻기(bk-remote/BkRemote.js bkLinkEntry_)
@@ -3647,6 +3652,11 @@ const TAX_PRECEDENT_CATEGORY_ = {
     searchFields: { id: '법령해석례일련번호', 안건명: '안건명', 안건번호: '안건번호', 회신일자: '회신일자', 질의기관: '질의기관명', 회신기관: '회신기관명' },
     detailFields: { 안건명: '안건명', 질의요지: '질의요지', 회답: '회답', 이유: '이유' }
   },
+  // [2026-12-30 나-3] 국세청 법령해석 — 국세법령정보시스템이 막힐 때만 쓴다(NtsFind.js ntfLaw_). 본문 조회는 없음. 항목 태그 이름이 공식 안내에 없어 칸 이름으로 찾는다
+  nts_interpretation: {
+    target: 'ntsCgmExpc', byField: '안건명',
+    searchFields: { id: '법령해석일련번호', 안건명: '안건명', 안건번호: '안건번호', 해석일자: '해석일자', 링크: '법령해석상세링크' }
+  },
   administrative_rule: {
     target: 'admrul',
     searchFields: { id: '행정규칙일련번호', 행정규칙명: '행정규칙명', 행정규칙종류: '행정규칙종류', 발령일자: '발령일자', 발령번호: '발령번호', 소관부처: '소관부처명' }
@@ -3686,7 +3696,7 @@ function lawQueryCap_(q) {
   var cut = t.slice(0, 60), sp = cut.lastIndexOf(' ');
   return (sp > 20 ? cut.slice(0, sp) : cut).trim();
 }
-function toolSearchTaxPrecedent(category, query) {
+function toolSearchTaxPrecedent(category, query, more) { // more = 주소 뒤에 더 붙일 조건(서버 안에서만)
   const conf = TAX_PRECEDENT_CATEGORY_[category];
   if (!conf) return { error: 'category는 precedent, interpretation, administrative_rule, tax_tribunal, constitutional, law, form 중 하나여야 합니다.' };
   if (!query || !String(query).trim()) return { error: '검색어가 없습니다.' };
@@ -3696,13 +3706,14 @@ function toolSearchTaxPrecedent(category, query) {
 
   try {
     const url = 'https://www.law.go.kr/DRF/lawSearch.do?OC=' + encodeURIComponent(ocKey)
-      + '&target=' + conf.target + '&type=XML&display=20&query=' + encodeURIComponent(lawQueryCap_(query));
+      + '&target=' + conf.target + '&type=XML' + (/&display=/.test(more || '') ? '' : '&display=20') + '&query=' + encodeURIComponent(lawQueryCap_(query)) + (more || '');
     const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
     if (res.getResponseCode() !== 200) return { error: '검색 API 호출 실패 (status ' + res.getResponseCode() + ')' };
     const doc = XmlService.parse(res.getContentText('UTF-8'));
     const root = doc.getRootElement();
     const totalCnt = Number(root.getChildText('totalCnt')) || 0;
-    const items = root.getChildren(conf.itemTag || conf.target).map(function (el) {
+    if (conf.byField && !root.getChild('totalCnt')) return { error: '법제처가 거절함(' + String(root.getChildText('result') || root.getName()).slice(0, 60) + ')' };
+    const items = (conf.byField ? root.getChildren().filter(function (el) { return el.getChild(conf.byField); }) : root.getChildren(conf.itemTag || conf.target)).map(function (el) {
       const item = {};
       Object.keys(conf.searchFields).forEach(function (key) {
         item[key] = (el.getChildText(conf.searchFields[key]) || '').trim();
@@ -7892,7 +7903,7 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
       }
       if (block.name === 'job_lookup') {
         let r;
-        try { r = job_lookup_(block.input || {}); } catch (err) { r = { error: '조회 중 오류: ' + err.message }; }
+        try { r = job_lookup_(block.input || {}, { caseId: nxCaseId_, convId: (costCtx_ && costCtx_.convId) || '' }); } catch (err) { r = { error: '조회 중 오류: ' + err.message }; }
         const text = JSON.stringify(r);
         return { type: 'tool_result', tool_use_id: block.id, content: text.length > 60000 ? text.slice(0, 60000) + '…(너무 길어 잘림 — 조건을 좁혀 다시 조회하라)' : text };
       }
@@ -9000,6 +9011,8 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
         }
         // [2026.12.25 — 세무사님 확정 ㉢] 전문을 읽은 적 없는 예규·판례 번호는 근거로 못 쓴다 — 한 번 돌려보내고, 그래도 남으면 그 번호를 빼고 저장한 뒤 알린다(NtsSets.js ntxToolGate_)
         if (block.name === 'edit_drive_file') editInputFix_(block.input); // 이름표를 먼저 맞춰야 아래 문이 새 글을 본다
+        const pg = rclGate_(block, { caseId: nxCaseId_, convId: (costCtx_ && costCtx_.convId) || '' }, messages); // [2026-12-30 다-2] 다른 고객의 지난 상담이 나가는 글에 섞이면 돌려보냄(NexTalk.js)
+        if (pg) return { type: 'tool_result', tool_use_id: block.id, is_error: true, content: pg };
         const rg = nxCaseId_ && typeof ntxToolGate_ === 'function' ? ntxToolGate_(block, nxCaseId_, messages) : null;
         if (rg && rg.back) return rg.back;
         const r = runToolBlock_(block);

@@ -181,10 +181,14 @@ try { require("./nex-tool-load-check.js").bad.forEach((b) => block.push("넥스 
 try { require("./nex-team-ai-check.js").bad.forEach((b) => block.push("넥스 팀 AI: " + b)); } catch (e) { block.push("넥스 팀 AI 시험을 못 돌림: " + String((e && e.message) || e).slice(0, 200)); }
 // [2026-12-30 나-2] 두 답을 견주는 동안 사건·장부·파일·보내기가 그대로인지, 1만 원에서 멈추는지(tools/nex-compare-check.js)
 try { require("./nex-compare-check.js").bad.forEach((b) => block.push("두 답 견주기: " + b)); } catch (e) { block.push("두 답 견주기 시험을 못 돌림: " + String((e && e.message) || e).slice(0, 200)); }
+// [2026-12-30 다-1] 상담 녹음 받아쓰기 — 동의 없는 녹음·한 달 상한·틀린 표·이어 하기(재발 방지)
+try { require("child_process").execFileSync(process.execPath, [require("path").join(__dirname, "consult-stt-check.js")], { encoding: "utf8", timeout: 120000 }); } catch (e) { block.push("상담 녹음 받아쓰기: " + String((e && e.stdout) || e).slice(0, 300)); }
 // [2026-12-30 가-3] 모델 이름 한곳·비용표·5.6에서 앞 대화가 단계마다 그대로인지(tools/nex-model-check.js)
 try { require("./nex-model-check.js").bad.forEach((b) => block.push("넥스 모델: " + b)); } catch (e) { block.push("넥스 모델 시험을 못 돌림: " + String((e && e.message) || e).slice(0, 200)); }
 // [2026-12-30 다-3] 흐린 스캔 숫자 — 세액에 닿는 것만 여쭙고 나머지는 안 여쭙는지(tools/nex-lowconf-check.js)
 try { require("./nex-lowconf-check.js").bad.forEach((b) => block.push("흐린 숫자 여쭙기: " + b)); } catch (e) { block.push("흐린 숫자 여쭙기 시험을 못 돌림: " + String((e && e.message) || e).slice(0, 200)); }
+// [2026-12-30 다-2] 지난 상담 찾기 — 번호 가림·지운 사건 빼기·다른 고객 글이 나가는 글에 섞이지 않게 막는 문(tools/recall-check.js)
+try { require('child_process').execFileSync(process.execPath, [require('path').join(__dirname, 'recall-check.js')], { stdio: 'pipe' }); } catch (e) { block.push('지난 상담 찾기 시험: ' + String((e.stdout || '') + (e.stderr || '')).trim().split('\n').slice(0, 3).join(' / ')); }
 // [2026-12-24 셀프혁신 S-0085] 화면이 부르는 서버 입구 맞대기 — 배포 직후 점검과 같은 셈을 올리기 전에(끊긴 단추·점검기가 못 세는 입구). 알림만
 try { const ss = require('./screen-server-check.js'); ss.check(ss.load()).warn.forEach((w) => warn.push('화면↔서버 입구: ' + w)); } catch (e) { warn.push('화면↔서버 입구 맞대기를 못 돌림: ' + String(e && e.message || e).slice(0, 120)); }
 // [2026-12-25] 구조 점검(재발 방지) — 정의 없는 이름·같은 이름 둘·겹친 칸·저장 실패를 버리는 줄·세액 계산 두 벌이면 🚫, 안 불리는 함수는 알림(tools/structure-check.js, 예외는 까닭과 함께 structure-allow.json)

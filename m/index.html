@@ -251,10 +251,12 @@
       var ob = document.getElementById('upOut');
       ob.innerHTML = (imgs.length ? '<label class="chk" style="margin-top:8px"><input type="checkbox" id="optPdf" checked><span>사진 ' + imgs.length + '장을 <b>문서 하나(PDF)</b>로 묶기</span></label>'
           + '<input id="optName" placeholder="문서 이름(예: 매매계약서)" value="서류_' + stamp() + '" style="margin-top:6px">' : '')
-        + (auds.length ? '<label class="chk" style="margin-top:8px"><input type="checkbox" id="optAud" checked><span>녹음 ' + auds.length + '개는 <b>상담 녹음</b>으로 글 만들기(사건 고른 뒤 요약·녹취록 저장)</span></label>' : '')
+        + (auds.length ? '<label class="chk" style="margin-top:8px"><input type="checkbox" id="optAud" checked><span>녹음 ' + auds.length + '개는 <b>상담 녹음</b>으로 글 만들기(사건 고른 뒤 요약·녹취록 저장)</span></label>'
+          + '<label class="chk" style="margin-top:8px"><input type="checkbox" id="optCon"><span>고객이 <b>녹음에 동의함</b>(표시가 없으면 원본만 저장)</span></label>' : '')
         + '<button id="goUp">올리기</button>';
       document.getElementById('goUp').onclick = function () {
-        var p = document.getElementById('optPdf'), n = document.getElementById('optName'), a = document.getElementById('optAud');
+        var p = document.getElementById('optPdf'), n = document.getElementById('optName'), a = document.getElementById('optAud'), k = document.getElementById('optCon');
+        auds.forEach(function (it) { it.consent = !!(k && k.checked); });
         this.disabled = true;
         start({ pdf: !!(p && p.checked), pdfName: n ? n.value : '', consult: !!(a && a.checked) });
       };
@@ -345,7 +347,7 @@
           .then(function (b64) { return call('consult_chunk', { id: id, index: i, base64: b64 }, 120000); });
       })(i);
       return seq.then(function () { return audioDuration(blob); }).then(function (sec) {
-        return call('consult_finish', { id: id, total: total, mimeType: it.type || 'audio/mp4', caseId: caseId || '', durationSec: sec, startedAt: Date.now() - sec * 1000 }, 60000);
+        return call('consult_finish', { id: id, total: total, mimeType: it.type || 'audio/mp4', caseId: caseId || '', durationSec: sec, startedAt: Date.now() - sec * 1000, consent: it.consent === true, consentBy: '휴대폰 창구' }, 60000);
       }).then(function (r) {
         if (!r || r.error) throw new Error((r && r.error) || '상담 녹음 등록 실패');
         sh.cache.delete(it.key);
@@ -464,7 +466,7 @@
       seq.then(function () {
         mvOut.innerHTML = errs.length
           ? msg('err', moved + '개 옮김' + (sent ? ', 녹음 ' + sent + '개 보냄' : '') + ', ' + errs.length + '개 실패(휴대폰·보관함에 남음):<br>' + errs.map(esc).join('<br>'))
-          : msg('ok', '「' + esc(c.name || c.client) + '」 ' + (files.length ? '사건 폴더로 ' + moved + '개 옮겼습니다. ' : '') + (sent ? '상담 녹음 ' + sent + '개를 보냈습니다 — 글로 바꾸고 요약해 사건에 저장합니다(몇 분, 휴대폰을 꺼도 계속).' : ''));
+          : msg('ok', '「' + esc(c.name || c.client) + '」 ' + (files.length ? '사건 폴더로 ' + moved + '개 옮겼습니다. ' : '') + (sent ? '상담 녹음 ' + sent + '개를 보냈습니다 — ' + (auds.every(function (x) { return x.consent; }) ? '글로 바꾸고 요약해 사건에 저장합니다(몇 분, 휴대폰을 꺼도 계속).' : '동의 표시가 없어 원본만 저장합니다.') : ''));
         box.querySelector('a.btn').textContent = 'job 열기';
       });
     });

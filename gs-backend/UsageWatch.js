@@ -267,6 +267,7 @@ function uwMeasure_() {
   });
   // [2026-12-02 넥스 대화 Cloud Run] 넥스 대화·직결이 이번 달 쓴 Cloud Run 무료 몫 — 90%에서 넥스 대화는 지금 길로(NexTalk.js 지킴이)
   safe('cloudrun_free', function () { return typeof nxTalk_uwItem_ === 'function' ? ov('cloudrun_free', nxTalk_uwItem_()) : null; });
+  safe('consult_stt', function () { return typeof consult_sttUwItem_ === 'function' ? ov('consult_stt', consult_sttUwItem_()) : null; }); // [2026-12-30 다-1] 상담 녹음 받아쓰기 한 달 15시간
   // ③ AI·문자·공공 자료·깃허브
   safe('ai_month', function () {
     var used = uwAiMonthKrw_(props, ym), past = [];

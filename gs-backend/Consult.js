@@ -10,6 +10,7 @@
 //     너무 길어 서버 제한 시간에 걸린다), 모은 녹취록으로 요약을 만들어 사건 폴더에 상담내용_날짜_시각.md(요약+녹취록) 저장.
 //     한 번 실행은 4분 30초까지만 하고 남으면 다음 트리거로 이어간다(Apps Script 실행 6분 제한).
 //  4) consult_status — 화면이 진행 상황을 묻는다. 휴대폰이 꺼져 있어도 서버 처리는 계속된다.
+//  [2026-12-30 다-1] 3)의 받아쓰기는 이제 사무소 구글 서버의 Whisper가 한다(아래 「받아쓰기를 사무소 구글 서버 안에서」). 고객이 동의한 녹음만 받아쓴다.
 // 비용은 유료질문 기록(kind 'consult')에 남는다. 받아쓰기는 들린 것만 — 안 들리면 [불명확]으로 적고 추측하지 않는다.
 // ============================================================
 const CONSULT_MODEL_ = 'gemini-3.6-flash';
@@ -67,7 +68,7 @@ function consult_finish_(body) {
   const total = Number(body.total);
   if (!id || !(total > 0)) return { error: '녹음 정보가 없습니다.' };
   const already = consult_loadJob_(id);
-  if (already) return { success: true, job: consult_publicJob_(already) }; // 다시 보낸 요청 — 이미 등록됨
+  if (already) { if (body.again === true) consult_again_(already, body); return { success: true, job: consult_publicJob_(already) }; } // 다시 보낸 요청 — 이미 등록됨(again이면 멈춘 것을 다시)
   const tmp = consult_tmpFolder_();
   const partIds = [];
   let totalBytes = 0;
@@ -99,7 +100,7 @@ function consult_finish_(body) {
     folderId: folderId, inInbox: inInbox, partIds: partIds, totalBytes: totalBytes, audioId: '', mime: mime,
     stamp: Utilities.formatDate(startedAt, 'Asia/Seoul', 'yyyyMMdd_HHmm'),
     startedAt: startedAt.getTime(), durationSec: Math.max(1, Math.round(Number(body.durationSec) || 0)),
-    segDone: 0, trId: '', geminiFile: '', usd: 0, createdAt: Date.now()
+    segDone: 0, trId: '', geminiFile: '', usd: 0, createdAt: Date.now(), consent: consult_consent_(body), phase: ''
   };
   consult_saveJob_(job);
   consult_scheduleRun_();
@@ -152,7 +153,7 @@ function consult_scheduleRun_() {
 
 function consult_publicJob_(job) {
   return {
-    id: job.id, status: job.status, step: job.step, caseName: job.caseName, durationSec: job.durationSec,
+    id: job.id, status: job.status, consent: !!job.consent, step: job.step, caseName: job.caseName, durationSec: job.durationSec,
     segDone: job.segDone, segTotal: Math.max(1, Math.ceil(job.durationSec / CONSULT_SEG_SEC_)),
     mdId: job.mdId || '', mdUrl: job.mdUrl || '', brief: job.brief || '', error: job.error || '', usd: job.usd || 0
   };
@@ -162,7 +163,7 @@ function consult_publicJob_(job) {
 function consult_status_(body) {
   const job = consult_loadJob_(consult_safeId_(body.id));
   if (!job) return { error: '녹음 작업을 찾을 수 없습니다.' };
-  if ((job.status === 'queued' || job.status === 'working') && !CacheService.getScriptCache().get('consult_running')) { try { consult_scheduleRun_(); } catch (e) { } }
+  if ((job.status === 'queued' || job.status === 'working') && !(job.phase === 'stt' && consult_sttBusy_(job)) && !CacheService.getScriptCache().get('consult_running')) { try { consult_scheduleRun_(); } catch (e) { } }
   return { success: true, job: consult_publicJob_(job) };
 }
 
@@ -180,13 +181,16 @@ function consult_runQueue_() {
     const props = PropertiesService.getScriptProperties().getProperties();
     const jobs = Object.keys(props).filter(function (k) { return k.indexOf(CONSULT_JOB_PREFIX_) === 0; })
       .map(function (k) { try { return JSON.parse(props[k]); } catch (e) { return null; } })
-      .filter(function (j) { return j && (j.status === 'queued' || j.status === 'working'); })
+      .filter(function (j) { return j && (j.status === 'queued' || j.status === 'working' || (j.status === 'held' && j.heldYm !== consult_sttYm_() && !consult_sttStop_(0))); }) // 상한에 걸린 것은 달이 바뀌면 이어 한다
       .sort(function (a, b) { return a.createdAt - b.createdAt; });
     for (let i = 0; i < jobs.length; i++) {
-      const left = consult_work_(jobs[i], t0);
+      const j = consult_loadJob_(jobs[i].id); if (!j) continue; // 도는 동안 받아쓰기 작업이 고쳤을 수 있어 새로 읽는다
+      if (j.status === 'held') { j.status = 'queued'; j.error = ''; j.sttTries = 0; j.kicks = 0; j.kickAt = 0; consult_saveJob_(j); }
+      const left = consult_work_(j, t0);
       if (left) { more = true; break; }
     }
     consult_cleanupOld_(props);
+    if (jobs.some(function (j) { const n = consult_loadJob_(j.id); return n && n.phase === 'stt' && /^(queued|working)$/.test(n.status); })) soonTrigger_('consultSttWatch', 20 * 60000);
   } finally {
     lease.release();
   }
@@ -197,7 +201,8 @@ function consult_runQueue_() {
 function consult_work_(job, t0) {
   const key = PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY');
   try {
-    if (!key) throw new Error('GEMINI_API_KEY가 스크립트 속성에 없습니다.');
+    if (job.phase === 'stt') { consult_sttPush_(job.id); return false; }
+    if (job.phase === 'sum') return consult_sttSum_(job);
     job.status = 'working';
     if (!job.audioId) {
       job.step = '녹음 저장 중';
@@ -205,6 +210,21 @@ function consult_work_(job, t0) {
       job.audioId = consult_saveAudio_(job);
       consult_saveJob_(job);
     }
+    // [2026-12-30 다-1] 동의받은 녹음만, 사무소 구글 서버에서 받아쓴다. 조각은 원본으로 합쳐 저장했으니 치운다
+    const stt = consult_sttUrl_();
+    if (stt || geminiClientDataAllowed_()) {
+      if (!job.consent) {
+        (job.partIds || []).forEach(function (pid) { try { DriveApp.getFileById(pid).setTrashed(true); } catch (e) { } });
+        job.partIds = []; job.status = 'nocon'; job.step = '동의 표시가 없어 원본 녹음만 저장했습니다';
+        consult_saveJob_(job); return false;
+      }
+    }
+    if (stt) {
+      (job.partIds || []).forEach(function (pid) { try { DriveApp.getFileById(pid).setTrashed(true); } catch (e) { } });
+      job.partIds = []; job.phase = 'stt'; job.step = '받아쓰기 대기';
+      consult_saveJob_(job); consult_sttPush_(job.id); return false;
+    }
+    if (!key) throw new Error('GEMINI_API_KEY가 스크립트 속성에 없습니다.');
     // [2026.10.19 보안] 상담 녹음은 고객 자료 — 무료 제미니 키로는 올리지 않는다. 원본 녹음은 위에서 사건 폴더에 저장됐다.
     if (!geminiClientDataAllowed_()) {
       (job.partIds || []).forEach(function (pid) { try { DriveApp.getFileById(pid).setTrashed(true); } catch (e) { } });
@@ -237,6 +257,18 @@ function consult_work_(job, t0) {
     const transcript = consult_readTr_(job);
     const sum = consult_summarize_(job, transcript, key);
     job.usd += sum.usd;
+    consult_writeOut_(job, sum.text, transcript, CONSULT_MODEL_);
+    return false;
+  } catch (err) {
+    job.status = 'error'; job.step = '오류'; job.error = String(err && err.message || err).slice(0, 300);
+    consult_saveJob_(job);
+    return false;
+  }
+}
+
+// 상담내용 파일을 사건 폴더에 붙이고, 작업일지·의뢰서에 남긴다(두 받아쓰기 길이 같이 쓴다)
+function consult_writeOut_(job, summary, transcript, model) {
+    const sum = { text: summary };
     const folder = DriveApp.getFolderById(job.folderId);
     const md = consult_buildMd_(job, sum.text, transcript);
     const file = folder.createFile(Utilities.newBlob(md, 'text/markdown', '상담내용_' + job.stamp + '.md'));
@@ -261,13 +293,7 @@ function consult_work_(job, t0) {
         } catch (e) { console.log('상담녹음 의뢰서 파일 쌓기 실패: ' + e.message); }
       }
     }
-    try { ai_logPaid_({ entry: { kind: 'consult', model: CONSULT_MODEL_, usd: job.usd, q: '상담 음성메모 — ' + (job.caseName || '사건 없음') + ' ' + Math.round(job.durationSec / 60) + '분' } }); } catch (e) { }
-    return false;
-  } catch (err) {
-    job.status = 'error'; job.step = '오류'; job.error = String(err && err.message || err).slice(0, 300);
-    consult_saveJob_(job);
-    return false;
-  }
+    try { ai_logPaid_({ entry: { kind: 'consult', model: model, usd: job.usd, q: '상담 음성메모 — ' + (job.caseName || '사건 없음') + ' ' + Math.round(job.durationSec / 60) + '분' } }); } catch (e) { }
 }
 
 // 제미니 파일 올리기(재개 가능 업로드) — 48시간 보관, 여러 구간 받아쓰기에 같은 파일을 쓴다.
@@ -333,9 +359,9 @@ function consult_transcribeSeg_(job, from, to, segTotal, key) {
   return consult_gemini_([{ file_data: { mime_type: consult_geminiMime_(job.mime), file_uri: job.geminiFile } }, { text: prompt }], key, 16000);
 }
 
-function consult_summarize_(job, transcript, key) {
+function consult_sumPrompt_(job, transcript, extra) {
   const when = Utilities.formatDate(new Date(job.startedAt), 'Asia/Seoul', 'yyyy-MM-dd HH:mm');
-  const prompt = '아래는 세무사 사무실의 납세자 상담 녹취록이다(' + when + ', 약 ' + Math.round(job.durationSec / 60) + '분' +
+  return '아래는 세무사 사무실의 납세자 상담 녹취록이다(' + when + ', 약 ' + Math.round(job.durationSec / 60) + '분' +
     (job.caseName ? ', 사건: ' + job.caseName : '') + '). 세무사가 나중에 사건 처리에 바로 쓸 수 있게 마크다운으로 정리하라.\n' +
     '형식(제목은 그대로):\n' +
     '## 핵심 요약\n(3~5줄)\n' +
@@ -344,15 +370,16 @@ function consult_summarize_(job, transcript, key) {
     '## 고객 요청·약속한 것\n(세무사가 할 일 / 고객이 할 일을 나눠서)\n' +
     '## 추가로 받을 자료\n' +
     '## 확인 필요\n([불명확]으로 받아쓴 부분, 서로 다르게 말한 숫자 등 — 추측으로 채우지 말 것)\n' +
-    '녹취록에 없는 내용은 절대 만들지 마라.\n\n[녹취록]\n' + transcript;
-  return consult_gemini_([{ text: prompt }], key, 6000);
+    '녹취록에 없는 내용은 절대 만들지 마라.\n' + (extra || '') + '\n[녹취록]\n' + transcript;
 }
+function consult_summarize_(job, transcript, key) { return consult_gemini_([{ text: consult_sumPrompt_(job, transcript) }], key, 6000); }
 
 function consult_buildMd_(job, summary, transcript) {
   const when = Utilities.formatDate(new Date(job.startedAt), 'Asia/Seoul', 'yyyy-MM-dd HH:mm');
   return '# 상담내용 — ' + (job.caseName || '사건 미지정') + '\n\n' +
     '- 상담 일시: ' + when + '\n- 녹음 길이: 약 ' + Math.round(job.durationSec / 60) + '분\n' +
-    '- 원본 음성: 상담녹음/상담녹음_' + job.stamp + '\n- 정리: 자동 받아쓰기·요약(제미니) — 숫자·이름은 원본 음성으로 확인 후 사용\n\n' +
+    '- 원본 음성: 상담녹음/상담녹음_' + job.stamp + '\n- 녹음 동의: ' + (job.consent ? '받음(' + job.consent.at + ', ' + job.consent.by + '에서 표시)' : '표시 없음') +
+    '\n- 정리: 자동 받아쓰기·요약(' + (job.phase === 'sum' ? '사무소 구글 서버 Whisper · 요약 Claude, 말한 사람 표시 없음' : '제미니') + ') — 숫자·이름은 원본 음성으로 확인 후 사용\n\n' +
     summary + '\n\n---\n\n## 녹취록 전문\n\n' + transcript + '\n';
 }
 
@@ -368,9 +395,226 @@ function consult_cleanupOld_(props) {
     if (k.indexOf(CONSULT_JOB_PREFIX_) !== 0) return;
     try {
       const j = JSON.parse(props[k]);
-      if ((j.status === 'done' || j.status === 'error') && Date.now() - (j.createdAt || 0) > 3 * 86400000) sp.deleteProperty(k);
+      const age = Date.now() - (j.createdAt || 0);
+      if (((j.status === 'done' || j.status === 'error') && age > 3 * 86400000) || (/^(nocon|held)$/.test(j.status) && age > CONSULT_HOLD_DAYS_ * 86400000)) sp.deleteProperty(k);
     } catch (e) { sp.deleteProperty(k); }
   });
+}
+
+// ============================================================
+// [2026-12-30 다-1] 받아쓰기를 사무소 구글 서버 안에서 — Cloud Run 「작업」 netax-stt(cloudrun-stt/)가 Whisper로 받아쓴다. 녹음과 글은 구글 밖으로 나가지 않는다.
+//  차례: 원본 저장(phase '') → 받아쓰기(phase 'stt', 작업이 stt_take·len·seg·done으로 구간마다 돌려줌) → 요약(phase 'sum', 번호를 가린 글만 Claude로) → 상담내용 파일
+//  켜기: 스크립트 속성 CONSULT_STT_URL에 시작 문(netax-stt-kick) 주소를 넣는다. 끄기: CONSULT_STT = 끄기(예전 길로 — 무료 제미니 열쇠면 원본만 저장)
+//  상한: 한 달 녹음 15시간, 그리고 작업이 돈 시간 4만 5천 초(4 vCPU로 18만 vCPU초 = 서울에서 쓰는 무료 몫 20만의 90%). 넥스 대화의 무료 몫(NXTALK_USE_)과 다른 칸에 센다
+//  [값의 근거 2026-12-30 cloud.google.com/run/pricing] 작업 무료 몫 24만 vCPU초는 1등급 값(0.000018달러)으로 깎아 주므로 서울(0.0000216달러)에서는 20만 초다
+// ============================================================
+const CONSULT_STT_SA_ = 'nex-stt@netax-job.iam.gserviceaccount.com'; // 받아쓰기 작업의 서비스 계정 — 이 계정의 표만 받고, 녹음 파일 하나만 보기로 열어 준다
+const CONSULT_STT_AUD_ = 'https://job.netax.kr/stt';
+const CONSULT_STT_CAP_SEC_ = 15 * 3600;
+const CONSULT_STT_CAP_RUN_ = 45000;
+const CONSULT_STT_LEASE_MS_ = 40 * 60000; // 구간 하나(10분 녹음)를 끝낼 때마다 늘린다
+const CONSULT_STT_KICK_MS_ = 4 * 60000;   // 부른 뒤 이만큼은 다시 부르지 않는다
+const CONSULT_STT_TRIES_ = 3, CONSULT_STT_KICKS_ = 5;
+const CONSULT_HOLD_DAYS_ = 40;            // 동의 표시를 기다리거나 상한에 걸린 것은 이만큼 남겨 둔다
+
+function consult_sttUrl_() {
+  const p = PropertiesService.getScriptProperties();
+  if (/^(끄기|끔|0|off|false)$/i.test(String(p.getProperty('CONSULT_STT') || '').trim())) return '';
+  return String(p.getProperty('CONSULT_STT_URL') || '').trim().replace(/\/+$/, '');
+}
+function consult_sttYm_() { return Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyyMM'); }
+function consult_sttUse_() {
+  try { return Object.assign({ sec: 0, run: 0, n: 0 }, JSON.parse(PropertiesService.getScriptProperties().getProperty('CONSULT_STT_USE_' + consult_sttYm_()) || '{}')); } catch (e) { return { sec: 0, run: 0, n: 0 }; }
+}
+function consult_sttUseSave_(u) { PropertiesService.getScriptProperties().setProperty('CONSULT_STT_USE_' + consult_sttYm_(), JSON.stringify(u)); }
+// 더 받아써도 되나 — ''이면 됨. addSec = 새로 더할 녹음 길이, counted = 이미 몫을 뗀 녹음(이어 하기)
+function consult_sttStop_(addSec, counted) {
+  if (!consult_sttUrl_()) return '받아쓰기를 꺼 두었습니다';
+  const u = consult_sttUse_(), h = function (s) { return Math.round(s / 360) / 10; };
+  if (counted) { /* 길이는 이미 셌음 — 서버가 돈 시간만 본다 */ } else if (u.sec + (addSec || 0) > CONSULT_STT_CAP_SEC_ || (!addSec && u.sec >= CONSULT_STT_CAP_SEC_)) return '이번 달 받아쓰기 ' + h(CONSULT_STT_CAP_SEC_) + '시간 가운데 ' + h(u.sec) + '시간을 썼습니다' + (addSec ? '(이 녹음 ' + h(addSec) + '시간)' : '') + '. 다음 달에 새로 녹음하거나 「다시 해 보기」를 누르면 이어 합니다';
+  if (u.run >= CONSULT_STT_CAP_RUN_) return '이번 달 받아쓰기 서버의 무료 몫을 다 썼습니다. 다음 달에 새로 녹음하거나 「다시 해 보기」를 누르면 이어 합니다';
+  return '';
+}
+function consult_consent_(body) {
+  return body && body.consent === true ? { at: Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm'), by: String(body.consentBy || '녹음 화면').slice(0, 20) } : null;
+}
+// 끝나지 않고 멈춘 녹음(동의 표시 기다림·상한·오류)을 다시 — 녹음 화면의 단추가 consult_finish에 again을 실어 부른다. 원본은 이미 저장돼 있다
+function consult_again_(job, body) {
+  if (!/^(nocon|held|error)$/.test(job.status)) return;
+  const c = consult_consent_(body); if (c) job.consent = c;
+  job.status = 'queued'; job.step = '다시 시작 대기'; job.error = '';
+  job.sttTries = 0; job.kicks = 0; job.kickAt = 0; job.sumTries = 0; job.lease = null;
+  consult_saveJob_(job);
+  consult_scheduleRun_();
+}
+// 받아쓰기 작업의 계정에 그 녹음 파일 하나만 보기로 열고(on) 끝나면 거둔다
+function consult_sttShare_(job, on) {
+  if (!job.audioId || !!job.shared === !!on) return;
+  const f = DriveApp.getFileById(job.audioId);
+  if (on) f.addViewer(CONSULT_STT_SA_); else { try { f.removeViewer(CONSULT_STT_SA_); } catch (e) { console.error('받아쓰기 계정의 보기 권한을 거두지 못함(' + job.id + '): ' + (e && e.message)); return; } }
+  job.shared = !!on;
+}
+function consult_sttParts_(job) { try { return JSON.parse(consult_readTr_(job) || '[]'); } catch (e) { return []; } }
+function consult_sttBusy_(job) { return !!(job.lease && job.lease.until > Date.now()) || Date.now() - (job.kickAt || 0) < CONSULT_STT_KICK_MS_; }
+
+// 받아쓰기로 넘기기·다시 부르기 — 작업이 쥐고 있거나 방금 불렀으면 그대로 둔다
+function consult_sttPush_(id) {
+  const go = withLockStrict_(20000, function () {
+    const job = consult_loadJob_(id);
+    if (!job || job.phase !== 'stt' || !/^(queued|working)$/.test(job.status) || consult_sttBusy_(job)) return false;
+    const stop = consult_sttStop_(0, job.counted);
+    if (stop) { consult_sttHold_(job, stop); return false; }
+    if ((job.kicks || 0) >= CONSULT_STT_KICKS_) { job.status = 'error'; job.step = '오류'; job.error = '받아쓰기 서버를 ' + CONSULT_STT_KICKS_ + '번 불렀는데 시작되지 않았습니다.' + (job.kickErr ? ' ' + job.kickErr : ''); consult_sttShare_(job, false); consult_saveJob_(job); return false; }
+    consult_sttShare_(job, true);
+    job.status = 'working'; job.step = job.segDone ? '받아쓰기 이어 하는 중' : '받아쓰기 서버 여는 중';
+    job.kicks = (job.kicks || 0) + 1; job.kickAt = Date.now();
+    consult_saveJob_(job);
+    return true;
+  });
+  if (!go) return;
+  let err = '';
+  try {
+    const r = UrlFetchApp.fetch(consult_sttUrl_() + '/start', { method: 'post', muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getIdentityToken() } });
+    if (r.getResponseCode() !== 200) err = '(' + r.getResponseCode() + ')';
+  } catch (e) { err = String(e && e.message || e).slice(0, 80); }
+  if (err) withLockStrict_(20000, function () { const j = consult_loadJob_(id); if (j && j.phase === 'stt') { j.kickErr = err; consult_saveJob_(j); } });
+}
+function consult_sttHold_(job, why) {
+  job.status = 'held'; job.step = why; job.error = why; job.lease = null; job.heldYm = consult_sttYm_();
+  consult_sttShare_(job, false); consult_saveJob_(job);
+}
+// 휴대폰이 꺼져 있어도 멎은 받아쓰기를 다시 부르게 — 기다리는 녹음이 있을 때만 20분 뒤 한 번
+function consultSttWatch() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'consultSttWatch') ScriptApp.deleteTrigger(t); });
+  consult_runQueue_();
+}
+
+// 받아쓰기 작업 → job 서버(Code.js doPost의 stt_…). 로그인 없는 입구지만 그 서비스 계정의 구글 표가 있어야 열린다
+//  stt_take 할 일 받기 · stt_len 녹음 길이(여기서 상한을 보고 몫을 뗀다) · stt_seg 구간 하나 · stt_done 끝 · stt_fail 못 함 · stt_use 쓴 시간만
+function consult_sttServe_(body) {
+  if (!nxTalk_verify_(body && body._idt, CONSULT_STT_SA_, CONSULT_STT_AUD_)) return { error: '인증 실패' };
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return { wait: true };
+  try {
+    const run = Math.max(0, Math.min(86400, Number(body.use) || 0));
+    if (run) { const u = consult_sttUse_(); u.run = Math.round((u.run + run) * 10) / 10; consult_sttUseSave_(u); }
+    if (body.action === 'stt_use') return { ok: true };
+    const exec = String(body.exec || '').slice(0, 80);
+    if (!exec) return { error: '실행 이름 없음' };
+    if (body.action === 'stt_take') return consult_sttTake_(exec);
+    const job = consult_loadJob_(consult_safeId_(body.id));
+    if (!job) return { error: '일감 없음' };
+    if (job.phase !== 'stt' || !job.lease || job.lease.by !== exec) return { stop: true, why: '이 실행이 쥔 일감이 아님' };
+    job.lease.until = Date.now() + CONSULT_STT_LEASE_MS_;
+    if (body.action === 'stt_len') return consult_sttLen_(job, Number(body.durationSec));
+    if (body.action === 'stt_seg') return consult_sttSeg_(job, body.part);
+    if (body.action === 'stt_done') return consult_sttDone_(job, Number(body.durationSec));
+    if (body.action === 'stt_fail') {
+      job.lease = null; job.sttErr = String(body.error || '').slice(0, 200);
+      consult_saveJob_(job); return { ok: true }; // 같은 실행이 곧 다시 집는다(세 번까지, 끝낸 구간부터)
+    }
+    return { error: '모르는 동작' };
+  } catch (e) { return { error: '받아쓰기 처리 오류: ' + String(e && e.message || e).slice(0, 200) }; }
+  finally { lock.releaseLock(); }
+}
+function consult_sttTake_(exec) {
+  const props = PropertiesService.getScriptProperties().getProperties();
+  const jobs = Object.keys(props).filter(function (k) { return k.indexOf(CONSULT_JOB_PREFIX_) === 0; }).map(function (k) { try { return JSON.parse(props[k]); } catch (e) { return null; } })
+    .filter(function (j) { return j && j.phase === 'stt' && /^(queued|working)$/.test(j.status) && j.consent && j.audioId && !(j.lease && j.lease.until > Date.now() && j.lease.by !== exec); })
+    .sort(function (a, b) { return a.createdAt - b.createdAt; });
+  for (let i = 0; i < jobs.length; i++) {
+    const job = jobs[i], stop = consult_sttStop_(0, job.counted);
+    if (stop) { consult_sttHold_(job, stop); continue; }
+    if ((job.sttTries || 0) >= CONSULT_STT_TRIES_) {
+      job.status = 'error'; job.step = '오류'; job.lease = null; job.error = '받아쓰기를 ' + CONSULT_STT_TRIES_ + '번 했지만 끝내지 못했습니다' + (job.sttErr ? ': ' + job.sttErr : '');
+      consult_sttShare_(job, false); consult_saveJob_(job); continue;
+    }
+    consult_sttShare_(job, true);
+    job.sttTries = (job.sttTries || 0) + 1; job.kicks = 0; job.kickErr = ''; job.status = 'working';
+    job.lease = { by: exec, until: Date.now() + CONSULT_STT_LEASE_MS_ };
+    job.step = '받아쓰는 중';
+    consult_saveJob_(job);
+    return { id: job.id, fileId: job.audioId, size: job.totalBytes, segSec: CONSULT_SEG_SEC_, parts: consult_sttParts_(job) };
+  }
+  return { why: '받아쓸 것 없음' };
+}
+function consult_sttLen_(job, sec) {
+  if (!(sec > 0)) return { error: '녹음 길이가 이상함' };
+  job.durationSec = Math.max(1, Math.round(sec));
+  if (!job.counted) { // 몫은 한 녹음에 한 번만 뗀다(다시 해도 그대로)
+    const stop = consult_sttStop_(sec);
+    if (stop) { consult_sttHold_(job, stop); return { stop: true, why: stop }; }
+    const u = consult_sttUse_(); u.sec += Math.round(sec); u.n++; consult_sttUseSave_(u); job.counted = true;
+  }
+  job.step = consult_sttStep_(job);
+  consult_saveJob_(job); return { ok: true };
+}
+function consult_sttStep_(job) { const n = Math.max(1, Math.ceil(job.durationSec / CONSULT_SEG_SEC_)); return '받아쓰는 중 (' + Math.min(n, (job.segDone || 0) + 1) + '/' + n + ')'; }
+function consult_sttSeg_(job, p) {
+  if (!p || !(p.to > p.from) || !Array.isArray(p.segments)) return { error: '구간 모양이 이상함' };
+  const parts = consult_sttParts_(job).filter(function (x) { return x.from < p.from - 0.02; }); // 같은 구간이 다시 오면 덮어쓴다
+  parts.push(p);
+  consult_trFile_(job).setContent(JSON.stringify(parts));
+  job.segDone = parts.length; job.step = consult_sttStep_(job);
+  const u = consult_sttUse_(), stop = !consult_sttUrl_() ? '받아쓰기를 꺼 두었습니다' : u.run >= CONSULT_STT_CAP_RUN_ && p.to < job.durationSec - 1 ? consult_sttStop_(0, true) : '';
+  if (stop) { consult_sttHold_(job, stop); return { stop: true, why: stop }; }
+  consult_saveJob_(job); return { ok: true };
+}
+function consult_sttDone_(job, sec) {
+  const parts = consult_sttParts_(job); let at = 0;
+  parts.forEach(function (p) { if (Math.abs(p.from - at) < 0.05) at = p.to; });
+  if (!parts.length || Math.abs(at - sec) > 1) { job.lease = null; job.sttErr = '빠진 구간이 있음'; consult_saveJob_(job); return { ok: false }; }
+  job.phase = 'sum'; job.lease = null; job.step = '요약하는 중';
+  consult_sttShare_(job, false);
+  consult_saveJob_(job); consult_scheduleRun_();
+  return { ok: true };
+}
+// 구간들을 이어 녹취록 글로. 이음매에서 겹쳐 들은 같은 줄은 하나만(cloudrun-stt/core.js join과 같은 규칙)
+function consult_sttText_(parts) {
+  const out = [], flat = function (s) { return String(s).replace(/[\s.,!?~…]/g, ''); };
+  parts.forEach(function (p) { p.segments.forEach(function (s, i) {
+    const last = out[out.length - 1];
+    if (i === 0 && last && s.text !== '[불명확]' && flat(last.text) === flat(s.text) && s.start < last.end + 0.01) return;
+    out.push(s);
+  }); });
+  return out.map(function (s) { return '(' + consult_mmss_(s.start) + ') ' + s.text; }).join('\n');
+}
+// 요약 — 주민번호·전화·계좌를 가린 글만 보낸다. 글이 없으면 부르지 않는다
+function consult_sttSummarize_(job, transcript) {
+  const key = PropertiesService.getScriptProperties().getProperty('ANTHROPIC_API_KEY');
+  if (!key) throw new Error('Claude 열쇠가 없습니다');
+  const prompt = cxMask_(consult_sumPrompt_(job, transcript, '녹취록에는 말한 사람 표시가 없다. 누가 한 말인지는 글에서 분명할 때만 적고, 아니면 [화자 확인 필요]로 적어라. *로 가린 번호는 그대로 둔다.\n'));
+  const res = UrlFetchApp.fetch('https://api.anthropic.com/v1/messages', { method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01' },
+    payload: JSON.stringify({ model: DEFAULT_MODEL, max_tokens: 16000, output_config: { effort: 'medium' }, messages: [{ role: 'user', content: prompt }] }) });
+  let json = {}; try { json = JSON.parse(res.getContentText()); } catch (e) {}
+  if (json.error || res.getResponseCode() !== 200) throw new Error('요약 실패(' + res.getResponseCode() + ') ' + ((json.error && json.error.message) || ''));
+  let usd = 0;
+  try { usd = buildClaudeUsageInfo_(json, MODEL_CONFIG[DEFAULT_MODEL], DEFAULT_MODEL, null, { kind: '상담 녹음 요약', q: '상담 녹음 요약', caseId: job.caseId || '', caseName: job.caseName || '' }).costUsd || 0; } catch (e) {}
+  const text = (json.content || []).filter(function (b) { return b.type === 'text'; }).map(function (b) { return b.text; }).join('\n').trim();
+  if (!text) throw new Error('요약이 비어 있습니다');
+  return { text: text + (json.stop_reason === 'max_tokens' ? '\n\n(요약이 길어 끝이 잘렸습니다)' : ''), usd: usd };
+}
+// phase 'sum' — 남으면 true(요약을 다시). 세 번 못 하면 요약 없이 녹취록만이라도 저장한다
+function consult_sttSum_(job) {
+  const transcript = consult_sttText_(consult_sttParts_(job));
+  let sum;
+  if (!transcript) sum = { text: '## 핵심 요약\n(말소리를 찾지 못했습니다. 원본 녹음을 들어 보세요.)', usd: 0 };
+  else try { sum = consult_sttSummarize_(job, transcript); }
+  catch (e) {
+    job.sumTries = (job.sumTries || 0) + 1;
+    if (job.sumTries < 3) { job.step = '요약 다시 하는 중'; consult_saveJob_(job); return true; }
+    sum = { text: '## 핵심 요약\n(요약하지 못했습니다: ' + String(e && e.message || e).slice(0, 150) + '. 아래 녹취록을 보세요.)', usd: 0 };
+  }
+  job.usd += sum.usd;
+  consult_writeOut_(job, sum.text, transcript || '(없음)', DEFAULT_MODEL);
+  return false;
+}
+// 설정 › 점검·쓰임 탭 「무료 몫」 카드 한 줄(UsageWatch.js)
+function consult_sttUwItem_() {
+  const u = consult_sttUse_(), pct = Math.round(Math.max(u.sec / CONSULT_STT_CAP_SEC_, u.run / CONSULT_STT_CAP_RUN_) * 1000) / 10;
+  return { id: 'consult_stt', group: '드라이브·클라우드', name: '상담 녹음 받아쓰기(이번 달 15시간)', unit: '%', quota: 100, used: pct,
+    stops: '다 쓰면 받아쓰기만 멈춤(원본 녹음은 저장, 다음 달 첫 녹음 때 이어 함)', note: '녹음 ' + Math.round(u.sec / 60) + '분 · ' + u.n + '건 · 서버가 돈 시간 ' + Math.round(u.run / 60) + '분' + (consult_sttUrl_() ? '' : ' · 꺼짐'),
+    more: function (l) { return l == null ? '' : '녹음 약 ' + Math.floor(Math.max(0, CONSULT_STT_CAP_SEC_ - u.sec) / 60) + '분 더'; } };
 }
 
 // ============================================================
@@ -418,7 +662,7 @@ function consult_mdSummary_(md) {
   const cut = s.indexOf('\n---\n\n## 녹취록 전문');
   const head = cut >= 0 ? s.slice(0, cut) : s;
   const when = (/상담 일시:\s*([^\n]+)/.exec(head) || [])[1] || '';
-  const sum = head.replace(/^# 상담내용 — [^\n]*\n+/, '').replace(/^- (상담 일시|녹음 길이|원본 음성|정리):[^\n]*\n?/gm, '').trim();
+  const sum = head.replace(/^# 상담내용 — [^\n]*\n+/, '').replace(/^- (상담 일시|녹음 길이|원본 음성|녹음 동의|정리):[^\n]*\n?/gm, '').trim();
   return { when: when.trim(), summary: sum };
 }
 

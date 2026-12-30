@@ -4,8 +4,8 @@
      말로 들은 대로 자동 연결하지 않는다(잘못 연결되면 다른 사건 폴더에 상담내용이 들어가므로). 없으면 "사건 없이"(보관함).
   ② 녹음: 시작 · 일시정지 · 다시 시작 · 종료. 휴대폰 녹음 기능(MediaRecorder)을 쓰고, 5초마다 이 기기(IndexedDB)에도
      조각을 저장해 두어 앱이 꺼지거나 새로고침돼도 녹음이 사라지지 않는다. 녹음 중엔 화면이 꺼지지 않게 잡아 둔다.
-  ③ 종료: 2MB씩 서버로 올리고(끊기면 그 조각만 다시) → 서버(Consult.js)가 사건 폴더/상담녹음에 원본 저장, 제미니로
-     10분씩 받아쓰고 요약해 상담내용_날짜_시각.md를 사건 폴더에 저장. 휴대폰을 꺼도 서버 처리는 계속되고, 화면은 진행만 본다.
+  ③ 종료: 2MB씩 서버로 올리고(끊기면 그 조각만 다시) → 서버(Consult.js)가 사건 폴더/상담녹음에 원본 저장, 사무소 구글 서버의
+     Whisper로 받아쓰고(고객이 동의한 녹음만 — 녹음 중 「동의함」 단추, 2026-12-30) 요약해 상담내용_날짜_시각.md를 사건 폴더에 저장. 휴대폰을 꺼도 서버 처리는 계속되고, 화면은 진행만 본다.
 -->
 <div class="view" id="view-consult">
   <div class="cm" id="cmRoot">
@@ -40,7 +40,7 @@
 </style>
 <script>
   var nxCm_ = { st: 'pick', rec: null, stream: null, chunks: [], id: '', mime: '', caseId: '', caseName: '', startedAt: 0,
-    activeMs: 0, runFrom: 0, tick: null, wake: null, cases: null, poll: null, stopArm: 0 };
+    activeMs: 0, runFrom: 0, consent: false, tick: null, wake: null, cases: null, poll: null, stopArm: 0 };
   var NXCM_PART_ = 2097152; // 2MB — 서버가 드라이브에 이어 올릴 때 256KB의 배수여야 함
   function nxCmEl_(id){ return document.getElementById(id); }
   function nxCmEsc_(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -70,7 +70,7 @@
     }); });
   }
   function nxCmSaveMeta_(extra){
-    var m = Object.assign({ id: nxCm_.id, mime: nxCm_.mime, caseId: nxCm_.caseId, caseName: nxCm_.caseName, startedAt: nxCm_.startedAt, activeMs: nxCmActiveMs_() }, extra || {});
+    var m = Object.assign({ id: nxCm_.id, mime: nxCm_.mime, caseId: nxCm_.caseId, caseName: nxCm_.caseName, startedAt: nxCm_.startedAt, activeMs: nxCmActiveMs_(), consent: nxCm_.consent }, extra || {});
     return nxCmDbDo_('meta', 'readwrite', function(s){ s.put(m); }).catch(function(){});
   }
   function nxCmLoadLeft_(){
@@ -186,7 +186,7 @@
       nxCm_.mime = rec.mimeType || nxCm_.mime || 'audio/webm';
       nxCm_.rec = rec; nxCm_.chunks = [];
       nxCm_.id = 'cm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-      nxCm_.startedAt = Date.now(); nxCm_.activeMs = 0; nxCm_.runFrom = Date.now();
+      nxCm_.startedAt = Date.now(); nxCm_.activeMs = 0; nxCm_.runFrom = Date.now(); nxCm_.consent = false;
       rec.ondataavailable = function(e){
         if (!e.data || !e.data.size) return;
         nxCm_.chunks.push(e.data);
@@ -211,6 +211,7 @@
     nxCmEl_('cmCase').textContent = nxCm_.caseName || '사건 없음';
     nxCmEl_('cmBody').innerHTML =
       '<div class="cm-timer' + (paused ? ' paused' : '') + '">' + (paused ? '⏸ ' : '<span class="cm-dot"></span>') + '<span id="cmTimer">' + nxCmFmt_(nxCmActiveMs_()) + '</span></div>' +
+      '<button type="button" class="cm-btn' + (nxCm_.consent ? ' gold' : '') + '" id="cmConsent" aria-pressed="' + nxCm_.consent + '" style="text-align:center; flex-shrink:0">' + (nxCm_.consent ? '✓ 고객이 녹음에 동의함' : '고객이 동의하면 누르세요<small>동의한 녹음만 글로 바꿉니다</small>') + '</button>' +
       '<div class="cm-row" style="flex:1">' +
         (paused ? '<button type="button" class="cm-btn green big" id="cmResume">▶ 다시 시작</button>' : '<button type="button" class="cm-btn gold big" id="cmPause">⏸ 일시정지</button>') +
         '<button type="button" class="cm-btn red big" id="cmStop">⏹ 종료</button>' +
@@ -224,6 +225,18 @@
   function nxCmResume_(){
     if (!nxCm_.rec || nxCm_.rec.state !== 'paused') return;
     nxCm_.rec.resume(); nxCm_.runFrom = Date.now(); nxCm_.st = 'rec'; nxCmRenderRec_(); nxCmRecDot_();
+  }
+  function nxCmConsent_(){ nxCm_.consent = !nxCm_.consent; nxCmSaveMeta_(); nxCmRenderRec_(); }
+  // 동의 표시가 없거나 멈춘 녹음을 다시 — 원본은 서버에 있어 다시 올리지 않는다
+  function nxCmAgain_(btn, withConsent){
+    var w = nxCm_.watch; if (!w) return;
+    btn.disabled = true;
+    var p = { id: w.id, total: 1, again: true }; if (withConsent) p.consent = true;
+    callGas('consult_finish', p).then(function(r){
+      if (!r || r.error) throw new Error((r && r.error) || '응답 없음');
+      try { localStorage.setItem('nxConsultJob', JSON.stringify({ id: w.id, caseName: w.caseName, caseId: w.caseId })); } catch (e) {}
+      nxCmWatch_(w.id, w.caseName);
+    }).catch(function(err){ btn.disabled = false; btn.textContent = '다시 누르기 — ' + (err && err.message || err); });
   }
   // 종료는 실수로 누르지 않게 한 번 더 눌러야 한다(3초 안에)
   function nxCmStop_(){
@@ -239,7 +252,7 @@
     try { nxCm_.stream && nxCm_.stream.getTracks().forEach(function(t){ t.stop(); }); } catch (e) {}
     nxCmWake_(false); nxCmRecDot_(false);
     nxCmSaveMeta_({ stopped: true });
-    nxCmUpload_(new Blob(nxCm_.chunks, { type: nxCm_.mime }), { id: nxCm_.id, mime: nxCm_.mime, caseId: nxCm_.caseId, caseName: nxCm_.caseName, startedAt: nxCm_.startedAt, activeMs: nxCm_.activeMs });
+    nxCmUpload_(new Blob(nxCm_.chunks, { type: nxCm_.mime }), { id: nxCm_.id, mime: nxCm_.mime, caseId: nxCm_.caseId, caseName: nxCm_.caseName, startedAt: nxCm_.startedAt, activeMs: nxCm_.activeMs, consent: nxCm_.consent });
   }
 
   // ---------- ③ 올리기 → 서버 처리 지켜보기 ----------
@@ -267,7 +280,7 @@
     }
     function finish(tries){
       nxCmMsg_('<div class="cm-msg">서버에 맡기는 중…</div>');
-      return callGas('consult_finish', { id: meta.id, total: total, mimeType: meta.mime, startedAt: meta.startedAt, durationSec: Math.round(meta.activeMs / 1000), caseId: meta.caseId }).then(function(r){
+      return callGas('consult_finish', { id: meta.id, total: total, mimeType: meta.mime, startedAt: meta.startedAt, durationSec: Math.round(meta.activeMs / 1000), caseId: meta.caseId, consent: meta.consent === true }).then(function(r){
         if (!r || r.error){
           if (r && r.missing !== undefined){ i = r.missing; return sendPart(0); }
           throw new Error((r && r.error) || '응답 없음');
@@ -288,7 +301,8 @@
     nxCm_.retry = function(){ nxCmUpload_(blob, meta); };
   }
   function nxCmWatch_(id, caseName){
-    nxCm_.st = 'wait';
+    nxCm_.st = 'wait'; nxCm_.watch = { id: id, caseName: caseName, caseId: '' };
+    try { var kept = JSON.parse(localStorage.getItem('nxConsultJob') || 'null'); if (kept && kept.id === id) nxCm_.watch.caseId = kept.caseId || ''; } catch (e) {}
     nxCmEl_('cmCase').textContent = caseName || '사건 없음';
     clearInterval(nxCm_.poll);
     var check = function(){
@@ -303,11 +317,17 @@
             '<div class="cm-brief">' + nxCmEsc_(j.brief || '') + '</div>' +
             '<div class="cm-row"><button type="button" class="cm-btn" id="cmHear">요약 듣기</button><button type="button" class="cm-btn gold" id="cmNew">새 녹음</button></div>');
           nxCm_.lastBrief = j.brief || '';
+        } else if (j.status === 'nocon' || j.status === 'held'){ // 원본만 저장된 채 멈춤 — 표시를 지우지 않아 다시 열어도 이 화면이 나온다
+          clearInterval(nxCm_.poll);
+          nxCm_.st = 'done';
+          nxCmMsg_('<div class="cm-msg">' + nxCmEsc_(j.step || '') + '<br>원본 녹음은 "상담녹음" 폴더에 있습니다.</div>' +
+            '<button type="button" class="cm-btn gold" id="' + (j.status === 'nocon' ? 'cmConsentGo' : 'cmAgain') + '">' + (j.status === 'nocon' ? '고객이 동의했습니다 — 글로 바꾸기' : '다시 해 보기') + '</button>' +
+            '<button type="button" class="cm-btn" id="cmNew">새 녹음</button>');
         } else if (j.status === 'error'){
           clearInterval(nxCm_.poll);
           try { localStorage.removeItem('nxConsultJob'); } catch (e) {}
           nxCm_.st = 'done';
-          nxCmMsg_('<div class="cm-msg">⚠ 요약하지 못했습니다: ' + nxCmEsc_(j.error) + '<br>원본 녹음은 사건 폴더의 "상담녹음"에 저장돼 있습니다.</div><button type="button" class="cm-btn gold" id="cmNew">새 녹음</button>');
+          nxCmMsg_('<div class="cm-msg">⚠ 요약하지 못했습니다: ' + nxCmEsc_(j.error) + '<br>원본 녹음은 사건 폴더의 "상담녹음"에 저장돼 있습니다.</div><button type="button" class="cm-btn" id="cmAgain">다시 해 보기</button><button type="button" class="cm-btn gold" id="cmNew">새 녹음</button>');
         } else {
           nxCmMsg_('<div class="cm-timer" style="font-size:24px">⏳ ' + nxCmEsc_(j.step || '처리 중') + '</div><div class="cm-msg">' + nxCmFmt_((j.durationSec || 0) * 1000) + ' 녹음 · 서버가 받아쓰고 요약합니다. 휴대폰을 꺼도 계속됩니다.</div>');
         }
@@ -351,17 +371,20 @@
       return nxCmStart_(cid, name);
     }
     if (id === 'cmNoCase') return nxCmStart_('', '');
+    if (id === 'cmConsent') return nxCmConsent_();
+    if (id === 'cmConsentGo') return nxCmAgain_(t, true);
+    if (id === 'cmAgain') return nxCmAgain_(t, false);
     if (id === 'cmPause') return nxCmPause_();
     if (id === 'cmResume') return nxCmResume_();
     if (id === 'cmStop') return nxCmStop_();
     if (id === 'cmRetry' && nxCm_.retry) return nxCm_.retry();
-    if (id === 'cmNew'){ nxCm_.st = 'pick'; return nxCmRenderPick_(); }
+    if (id === 'cmNew'){ try { localStorage.removeItem('nxConsultJob'); } catch (er2) {} nxCm_.st = 'pick'; return nxCmRenderPick_(); }
     if (id === 'cmHear' && nxCm_.lastBrief && window.speechSynthesis){
       var u = new SpeechSynthesisUtterance(nxCm_.lastBrief); u.lang = 'ko-KR'; speechSynthesis.cancel(); speechSynthesis.speak(u); return;
     }
     if (id === 'cmLeftUp' && nxCm_.left){
       var m = nxCm_.left.meta;
-      return nxCmUpload_(nxCm_.left.blob, { id: m.id, mime: m.mime, caseId: m.caseId, caseName: m.caseName, startedAt: m.startedAt, activeMs: m.activeMs || 0 });
+      return nxCmUpload_(nxCm_.left.blob, { id: m.id, mime: m.mime, caseId: m.caseId, caseName: m.caseName, startedAt: m.startedAt, activeMs: m.activeMs || 0, consent: m.consent === true });
     }
     if (id === 'cmLeftDrop'){ nxCmConfirmDrop_(t); }
   });

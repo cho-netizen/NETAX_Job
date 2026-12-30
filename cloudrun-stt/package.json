@@ -1,0 +1,9 @@
+{
+  "name": "netax-stt",
+  "version": "1.0.0",
+  "private": true,
+  "description": "상담 녹음 받아쓰기 Cloud Run 작업 — 사무소 구글 안에서 Whisper로 글을 만든다",
+  "main": "job.js",
+  "engines": { "node": ">=22" },
+  "scripts": { "start": "node job.js", "test": "node ../tools/consult-stt-check.js" }
+}

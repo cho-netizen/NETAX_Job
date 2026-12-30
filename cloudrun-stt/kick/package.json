@@ -1,0 +1,10 @@
+{
+  "name": "netax-stt-kick",
+  "version": "1.0.0",
+  "private": true,
+  "description": "받아쓰기 작업(netax-stt)을 돌리는 작은 문",
+  "main": "server.js",
+  "engines": { "node": ">=22" },
+  "scripts": { "start": "node server.js" },
+  "dependencies": { "google-auth-library": "^9.15.0" }
+}

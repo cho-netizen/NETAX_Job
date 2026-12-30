@@ -1,0 +1,10 @@
+{
+  "name": "netax-nex-recall",
+  "version": "1.0.0",
+  "private": true,
+  "description": "지난 상담·메모 뜻 찾기 — 밤 색인 작업(index.js)과 물음 한 줄을 숫자로 바꾸는 서비스(server.js)",
+  "main": "server.js",
+  "engines": { "node": ">=22" },
+  "scripts": { "start": "node server.js", "index": "node index.js", "test": "node test.js" },
+  "dependencies": { "@huggingface/transformers": "4.4.0", "google-auth-library": "^9.14.0" }
+}
