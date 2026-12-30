@@ -258,7 +258,7 @@ var NEX_SCREEN_ACTS_ = {
   work_plan_std_subfolders: ['r', '표준 하위폴더 미리 보기'],
   work_resync_all_calendars: ['c', '사건 일정 달력 모두 다시 맞추기'],
   work_undo_report_cleanup: ['c', '보고서 이름 정리 되돌리기'],
-  work_update_case: ['w', '사건 정보 고치기(작업관리 칸 — 넥스 값으로 기록)'],
+  work_update_case: ['w', '사건 정보 고치기(작업관리 칸 — 넥스 값으로 기록. 상태를 취소로 바꾸는 것만 세무사님 [실행] 카드)'],
   // [2026-12-23] 감싼 호출로 부르던 입구 — 대장 밖에 있어 넥스 길이 없거나 저절로 카드로만 열리던 것(전수조사서 2-2절, 세무사님 「권커푸배」)
   ai_conv_delete: ['c', '넥스 대화 지우기'],
   ai_conv_rename: ['w', '넥스 대화 이름 바꾸기(값 id·title)'],
@@ -417,7 +417,25 @@ function nexScreenPress_(key, input, caseId) {
   return { card: { type: 'confirm_action', label: '화면 단추 누르기 — 「' + label + '」', summary: (sum ? sum + '\n' : '') + (b[1] ? '「' + b[1] + '」 화면을 열고 ' : '') + '「' + label + '」 단추를 누릅니다(세무사님이 누르시는 것과 같음).',
     gasAction: 'client:press', payload: { k: b[0], v: b[1], l: b[2], t: b[3], id: b[4], a: b[5], d: b[6], caseId: p.caseId || caseId || '', fill: p.fill || null }, kind: 'screen_press' } };
 }
-// 넥스 도구 — 돌려줌: { result } | { card } | { error }
+// [2026.12.30] 사건 고치기에 상태 「취소」가 들어오면 — 바로 저장하지 않고 update_work_case_status와 같은 [실행] 카드로.
+//  카드에는 취소와 사유만 싣는다(카드 글에 없는 칸이 함께 바뀌지 않게). 이미 취소인 사건이면 나머지 칸만 지금처럼 고친다. 세무사님 화면 저장은 이 길을 지나지 않는다.
+//  돌려줌: null(카드가 아님) | { card, note } | { result } | { error } | { payload(취소를 뺀 나머지) }
+function nexScreenCaseCancel_(payload) {
+  if (String(payload.상태 == null ? '' : payload.상태).trim() !== '취소') return null;
+  var id = String(payload.id || payload.caseId || '').trim();
+  if (!id) return { error: '어느 사건인지 알 수 없습니다 — payload에 id(사건 번호)를 주세요.' };
+  var cc = aiCaseCancelCard_({ caseId: id, cancelReason: payload.취소사유 }, []);
+  if (cc.error) return { error: cc.error };
+  var rest = Object.assign({}, payload); delete rest.상태; delete rest.취소사유;
+  var more = Object.keys(rest).filter(function (k) { return !/^(id|caseId|action|기대수정일|_.*)$/.test(k); });
+  if (cc.already) return more.length ? { payload: rest } : { result: { success: true, note: '이미 취소 상태인 사건이다.' } };
+  return {
+    card: { type: 'confirm_action', label: '사건 취소', summary: cc.summary, gasAction: 'work_update_case', payload: cc.payload, kind: 'case_cancel' },
+    note: '아직 실행하지 않았다 — 화면에 [실행] 확인 카드를 띄웠다. 세무사님이 내용을 보고 눌러야 취소된다. 이미 했다고 말하지 마라.'
+      + (more.length ? ' 함께 보낸 다른 칸(' + more.join(', ') + ')은 카드에 싣지 않았고 저장하지도 않았다 — 필요하면 상태를 빼고 따로 고쳐라.' : '')
+  };
+}
+// 넥스 도구 — 돌려줌: { result } | { card, note? } | { error }
 function nexScreenRun_(input, caseId) {
   input = input || {};
   var action = String(input.action || '').trim();
@@ -436,6 +454,11 @@ function nexScreenRun_(input, caseId) {
   if (k === 'c') {
     var sum = String(input.why || input.summary || '').trim().slice(0, 500);
     return { card: { type: 'confirm_action', label: what, summary: (sum ? sum + '\n' : '') + '화면의 같은 단추와 같은 일(' + action + ')을 합니다.', gasAction: action, payload: payload, kind: 'screen_action' } };
+  }
+  if (action === 'work_update_case') {
+    var cx = nexScreenCaseCancel_(payload);
+    if (cx && !cx.payload) return cx;
+    if (cx) payload = cx.payload;
   }
   var r;
   try { r = nexScreenDispatch_(action, action === 'work_update_case' ? Object.assign({ _by: '넥스' }, payload) : (action === 'bkcal_set' || action === 'tax_gap_save' || (action === 'case_proc' && /^ledgerFam/.test(String(payload.step || '')))) ? Object.assign({}, payload, { by: '넥스' }) : payload); } catch (e) { return { error: '서버 처리 중 오류: ' + e.message }; }

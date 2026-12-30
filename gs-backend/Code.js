@@ -1202,6 +1202,19 @@ function aiConfirmToolCard_(block, clientActions, kind, label, gasAction, payloa
   return { type: 'tool_result', tool_use_id: block.id, content: JSON.stringify({ status: 'proposed', note: '아직 실행하지 않았다 — 화면에 [실행] 확인 카드를 띄웠다. 사용자가 내용을 보고 눌러야 실행된다. 이미 했다고 말하지 마라.' }) };
 }
 
+// [2026.12.30] 넥스가 사건을 취소로 바꾸려 할 때 — update_work_case_status와 screen_action work_update_case가 같은 카드를 쓴다(카드 글은 서버가 실제 사건으로 만듦)
+//  돌려줌: { error… } | { already: true } | { payload, summary }
+function aiCaseCancelCard_(input, contextPath) {
+  const rc = work_resolveCase_(input, contextPath);
+  if (rc.error) return rc;
+  if (String(rc.row[rc.col.상태] || '').trim() === '취소') return { already: true };
+  const cid = rc.row[rc.col.id], why = String(input.cancelReason || '').trim().slice(0, 200);
+  return {
+    payload: { id: cid, 상태: '취소', 취소사유: why },
+    summary: '사건 「' + String(rc.row[rc.col.사건명] || cid) + '」을(를) 취소로 둡니다' + (why ? '(사유: ' + why + ')' : '') + ' — 기한 알림·달력에서 빠지고 남은 질문이 닫힙니다. 폴더·대화·수금 기록은 그대로입니다.'
+  };
+}
+
 function job_buildProposal_(input) {
   const spec = JOB_PROPOSE_ACTIONS_[input.action];
   if (!spec) return { error: '제안할 수 없는 작업입니다: ' + input.action };
@@ -7811,7 +7824,7 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
       if (block.name === 'screen_action') {
         const sr = typeof nexScreenRun_ === 'function' ? nexScreenRun_(block.input || {}, nxCaseId_ || '') : { error: '화면 일 대행 길이 이 판에 없음' };
         if (sr.error) return { type: 'tool_result', tool_use_id: block.id, is_error: true, content: String(sr.error) };
-        if (sr.card) { clientActions.push(sr.card); return { type: 'tool_result', tool_use_id: block.id, content: JSON.stringify({ status: 'proposed', note: '화면에 [실행] 카드를 띄웠다. 아직 실행되지 않았다 — 세무사님이 누르셔야 실행된다.' }) }; }
+        if (sr.card) { clientActions.push(sr.card); return { type: 'tool_result', tool_use_id: block.id, content: JSON.stringify({ status: 'proposed', note: sr.note || '화면에 [실행] 카드를 띄웠다. 아직 실행되지 않았다 — 세무사님이 누르셔야 실행된다.' }) }; }
         return { type: 'tool_result', tool_use_id: block.id, content: typeof sr.result === 'string' ? sr.result : JSON.stringify(sr.result) };
       }
       if (block.name === 'job_propose_action') {
@@ -8588,12 +8601,10 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
         const targetPath = (body.context && Array.isArray(body.context.currentPath)) ? body.context.currentPath : [];
         // [2026.12.04 취소 ㉤] 넥스가 사건을 취소로 바꾸는 것은 사건 삭제와 같은 무게 — 바로 하지 않고 [실행] 확인 카드로(카드 글은 서버가 실제 사건으로 만듦)
         if (String(input.status || '').trim() === '취소') {
-          const rc = work_resolveCase_(input, targetPath);
-          if (rc.error) return { type: 'tool_result', tool_use_id: block.id, content: JSON.stringify(rc) };
-          const cid = rc.row[rc.col.id], why = String(input.cancelReason || '').trim().slice(0, 200);
-          if (String(rc.row[rc.col.상태] || '').trim() === '취소') return { type: 'tool_result', tool_use_id: block.id, content: JSON.stringify({ success: true, note: '이미 취소 상태인 사건이다.' }) };
-          return aiConfirmToolCard_(block, clientActions, 'case_cancel', '사건 취소', 'work_update_case', { id: cid, 상태: '취소', 취소사유: why },
-            '사건 「' + String(rc.row[rc.col.사건명] || cid) + '」을(를) 취소로 둡니다' + (why ? '(사유: ' + why + ')' : '') + ' — 기한 알림·달력에서 빠지고 남은 질문이 닫힙니다. 폴더·대화·수금 기록은 그대로입니다.');
+          const cc = aiCaseCancelCard_(input, targetPath);
+          if (cc.error) return { type: 'tool_result', tool_use_id: block.id, content: JSON.stringify(cc) };
+          if (cc.already) return { type: 'tool_result', tool_use_id: block.id, content: JSON.stringify({ success: true, note: '이미 취소 상태인 사건이다.' }) };
+          return aiConfirmToolCard_(block, clientActions, 'case_cancel', '사건 취소', 'work_update_case', cc.payload, cc.summary);
         }
         const resultObj = toolUpdateWorkCaseStatus(input, targetPath);
         if (resultObj && resultObj.success) clientActions.push({ type: 'work_manage_changed' });

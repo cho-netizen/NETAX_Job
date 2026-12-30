@@ -1,5 +1,5 @@
 // [2026.12.29] 업무지시 일감에서 대표만 하는 일 막기
-// 대표만 하는 일 다섯 — 신고 제출 · 고객에게 보내기 · 돈 · 지우기 · 운영 반영.
+// 대표만 하는 일 — 신고 제출 · 고객에게 보내기 · 돈 · 지우기(사건 취소 포함) · 운영 반영.
 // 업무지시 일감(body.order가 객체이고 id가 있음)에서 넥스가 그 일을 하는 도구를 부르면 여기서 거절한다.
 // 세무사님과 직접 하는 대화·화면 단추·사건 지휘에는 닿지 않는다(그 길에는 body.order가 없다).
 // 부르는 곳: Code.js runToolBlock_ 맨 앞 한 곳.
@@ -9,6 +9,7 @@ const OR_GUARD_FILE_ = '신고 제출';
 const OR_GUARD_SEND_ = '고객에게 보내기';
 const OR_GUARD_MONEY_ = '돈';
 const OR_GUARD_DEL_ = '지우기';
+const OR_GUARD_CANCEL_ = '사건 취소';   // [2026.12.30] 사건을 지우는 것과 같은 무게 — 상태를 취소로 바꾸는 것만 막고, 다른 사건 고치기는 둔다
 // 운영 반영은 그 일을 하는 넥스 도구가 없다(화면 입구는 nexScreenRun_이 거절, 화면 단추는 아래에서 모두 막음)
 const OR_GUARD_ANY_ = '대표가 [실행]을 눌러야 하는 일';
 
@@ -73,11 +74,23 @@ const OR_GUARD_W_KEEP_ = 'add_google_task ai_conv_archive ai_conv_rename aw_nigh
 // 이음챗 관리 입구 하나에 읽기와 보내기가 같이 들어 있어, 읽는 일만 둔다
 const OR_GUARD_EUM_READ_ = 'rooms room forCase signList signPrefill seal stats findClient caseCheck deskReceipts deskSlots';
 
+// 사건 상태를 고치는 도구에서 새 상태를 꺼냄 — 사건 상태를 바꾸는 도구·입구를 새로 만들면 여기에도 적는다
+function or_guardCaseStatus_(name, input) {
+  const obj = function (x) { return x && typeof x === 'object' ? x : {}; };
+  const act = String(input.action || '').trim();
+  let v = '';
+  if (name === 'update_work_case_status') v = input.status;
+  else if (name === 'job_propose_action' && act === 'case_update') v = obj(input.params).상태;
+  else if (name === 'screen_action' && !input.find && /^work_(update|create)_case$/.test(act)) v = obj(input.payload).상태;
+  return String(v == null ? '' : v).trim();
+}
+
 function or_guardHas_(list, name) { return (' ' + list + ' ').indexOf(' ' + name + ' ') >= 0; }
 
 // 막을 일이면 갈래 글, 아니면 '' — 일감인지는 보지 않는다(점검 도구도 이것을 부른다)
 function or_guardWhy_(name, input) {
   input = input || {};
+  if (or_guardCaseStatus_(name, input) === '취소') return OR_GUARD_CANCEL_;
   if (Object.prototype.hasOwnProperty.call(OR_GUARD_DENY_, name)) return OR_GUARD_DENY_[name];
   if (name === 'screen_action') return or_guardScreen_(input);
   const part = Object.prototype.hasOwnProperty.call(OR_GUARD_PART_, name) ? OR_GUARD_PART_[name] : null;
@@ -111,6 +124,6 @@ function or_guard_(name, input, body) {
   if (!why) return null;
   const act = String((input && (input.action || input.do)) || '').trim();
   return '업무지시로 맡은 일에서는 할 수 없습니다 — 막은 것: ' + name + (act ? ' ' + act : '') + ' (' + why + '). '
-    + '신고 제출·고객에게 보내기·돈·지우기·운영 반영은 대표만 합니다. 다른 도구로 돌아서 하지 말고, 여기까지 한 일과 함께 '
+    + '신고 제출·고객에게 보내기·돈·지우기·사건 취소·운영 반영은 대표만 합니다. 다른 도구로 돌아서 하지 말고, 여기까지 한 일과 함께 '
     + 'work_order do=report의 blocked에 까닭을 적어 막힘으로 보고하라.';
 }

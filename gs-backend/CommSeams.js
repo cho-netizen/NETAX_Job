@@ -309,6 +309,7 @@ function commSeamList_() {
     { 길: '업무지시 일감 — 신고 제출·보내기·돈·지우기 도구를 코드가 거절(NexOrderGuard.js)', fn: function () { // [2026-12-29]
       if (typeof or_guard_ !== 'function') return '막는 함수(NexOrderGuard.js)가 없음';
       var b = { order: { id: '시험' } }; if (!or_guard_('delete_work_case', {}, b) || !or_guard_('job_propose_action', { action: 'client_sms' }, b)) return '업무지시 일감이 대표만 하는 일을 할 수 있음';
+      if (!or_guard_('screen_action', { action: 'work_update_case', payload: { 상태: '취소' } }, b) || or_guard_('screen_action', { action: 'work_update_case', payload: { 상태: '보류' } }, b)) return '업무지시 일감에서 사건 취소만 막는 것이 어긋남'; // [2026.12.30]
       return or_guard_('delete_work_case', {}, {}) ? '세무사님이 직접 하시는 대화까지 막음' : '';
     } },
     { 길: '바로가기 — 화면·대화창 「홈택스 열어」·넥스(screen_action sc_*)가 같은 목록(Shortcuts.js)', fn: function () { if (typeof sc_ !== 'function') return '받칠 서버 함수(Shortcuts.js)가 없음'; if (nexScreenSpec_('sc_save')[0] !== 'w') return '넥스 대행 표에 sc_save 없음'; var r = sc_list(); return r && r.success ? (r.items.length ? '' : '바로가기 목록이 비어 있음(_바로가기.json)') : ((r && r.message) || '목록을 읽지 못함'); } },
