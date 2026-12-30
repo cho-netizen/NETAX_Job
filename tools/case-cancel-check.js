@@ -1,7 +1,7 @@
 // [2026.12.04] 사건 상태 「취소」 흉내 시험 — 진짜 서버 코드(gs-backend/*.js 전부)를 가짜 시트 위에서 돌린다.
 //  세무사님 「사건 진행,보류,완료가 있는데, 취소로 분류할 수 있는 기능이 없다」 → 「권커푸배」(계획서 _기록/사건상태_취소_계획서_20261204.html)
 //  보는 것: 끝난 사건 잣대 · 진행→취소(질문 닫기·로봇 공유 거둠·작업일지 사유·법정일 그대로·달력 서명) · 취소→진행(되돌림 줄) · 완료→취소(법정일 되살림)
-//           기한 알림·이음챗·텔레그램·브리핑에서 빠짐 · 미수에서 청구액 빠짐 · 넥스 취소는 확인 카드 · 이음매 점검 줄
+//           기한 알림·이음챗·텔레그램·브리핑에서 빠짐 · 미수에서 청구액 빠짐 · 넥스 취소는 확인 카드(상태 도구·화면 일 대행 둘 다) · 이음매 점검 줄
 // 실행: node tools/case-cancel-check.js
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const G = path.join(__dirname, '..', 'gs-backend');
@@ -115,7 +115,31 @@ console.log('7. 넥스 도구·이음매');
 const tools = fs.readFileSync(path.join(G, 'NexTools.html'), 'utf8');
 ok(/enum: \['진행', '보류', '완료', '취소'\], description: '바꿀 상태' \},\s*\n?\s*cancelReason/.test(tools.replace(/\r/g, '')), '넥스 상태 바꾸기 도구에 취소·사유');
 const code = fs.readFileSync(path.join(G, 'Code.js'), 'utf8');
-ok(/String\(input\.status \|\| ''\)\.trim\(\) === '취소'\) \{[\s\S]{0,600}aiConfirmToolCard_\(block, clientActions, 'case_cancel'/.test(code), '넥스가 취소로 바꾸면 [실행] 확인 카드');
+ok(/String\(input\.status \|\| ''\)\.trim\(\) === '취소'\) \{[\s\S]{0,300}aiCaseCancelCard_\(input, targetPath\)[\s\S]{0,400}aiConfirmToolCard_\(block, clientActions, 'case_cancel'/.test(code), '넥스가 취소로 바꾸면 [실행] 확인 카드');
+// [2026.12.30] 화면 일 대행(screen_action work_update_case)의 취소도 카드로 — 저장 입구에 닿은 것을 세어 본다
+const saved = []; Object.assign(ctx, { __saved: saved });
+vm.runInContext('dispatchClientAction_ = function (b) { __saved.push(Object.assign({}, b)); var r = work_doPost(b); return { getContent: function () { return JSON.stringify(r); } }; };', ctx);
+addCase({ id: 'K7', 고객명: '정', 사건명: '정_양도_신고', 세목: 'transfer', 업무유형: '신고', 상태: '진행', 법정일: '2027-03-31', 작업일지: '[]' });
+const scr = p => ctx.nexScreenRun_({ action: 'work_update_case', payload: p }, '');
+let s1 = scr({ id: 'K7', 상태: ' 취소 ', 취소사유: '고객 철회', 담당자: '무' });
+ok(s1.card && !s1.result && saved.length === 0 && cell('K7', '상태') === '진행' && cell('K7', '담당자') === '' && logs('K7').length === 0, '화면 일 대행으로 취소 — 저장하지 않고 카드만');
+const same = ctx.aiCaseCancelCard_({ caseId: 'K7', cancelReason: '고객 철회' }, []);
+ok(s1.card && s1.card.type === 'confirm_action' && s1.card.kind === 'case_cancel' && s1.card.label === '사건 취소' && s1.card.gasAction === 'work_update_case' && s1.card.summary === same.summary && JSON.stringify(s1.card.payload) === JSON.stringify({ id: 'K7', 상태: '취소', 취소사유: '고객 철회' }), '이미 있는 취소 카드와 글·내용이 같음(다른 칸은 안 실음)');
+ok(/정_양도_신고/.test(same.summary) && /고객 철회/.test(same.summary) && /이미 했다고 말하지 마라/.test(s1.note) && /담당자/.test(s1.note), '넥스에게 「아직 안 했다」와 저장 안 한 칸을 알림');
+ok(/if \(sr\.card\) \{[^\n]*status: 'proposed', note: sr\.note \|\|/.test(code), '그 알림이 넥스 답으로 이어짐');
+ok(scr({ 상태: '취소' }).error && scr({ id: '없음', 상태: '취소' }).error && saved.length === 0, '사건 번호가 없거나 틀리면 거절');
+let s2 = scr({ id: 'K7', 상태: '보류', 담당자: '무' });
+ok(s2.result && s2.result.success !== false && saved.length === 1 && saved[0]._by === '넥스' && cell('K7', '상태') === '보류' && cell('K7', '담당자') === '무', '취소가 아닌 고치기는 바로 저장(넥스 값으로)');
+ctx.work_doPost(Object.assign({ action: s1.card.gasAction }, s1.card.payload));
+ok(cell('K7', '상태') === '취소' && logs('K7').slice(-1)[0].text === '사건 취소 — 고객 철회', '카드의 [실행]을 누르면 취소되고 사유가 남음');
+s2 = scr({ id: 'K7', 상태: '취소' });
+ok(s2.result && /이미 취소/.test(s2.result.note) && saved.length === 1, '이미 취소인 사건 — 카드 없이 알림만');
+s2 = scr({ id: 'K7', 상태: '취소', 담당자: '기' });
+ok(s2.result && !s2.card && saved.length === 2 && saved[1].상태 === undefined && cell('K7', '담당자') === '기' && cell('K7', '상태') === '취소', '이미 취소인 사건의 다른 칸 고치기는 그대로');
+s2 = scr({ id: 'K7', 상태: '진행' });
+ok(s2.result && cell('K7', '상태') === '진행', '취소 되돌리기는 그대로');
+ctx.work_doPost({ action: 'work_update_case', id: 'K7', 상태: '취소', 취소사유: '중복' });
+ok(cell('K7', '상태') === '취소' && logs('K7').slice(-1)[0].text === '사건 취소 — 중복', '세무사님 화면 저장은 카드 없이 바로 취소');
 const seam = (ctx.commSeamList_ ? ctx.commSeamList_() : []).find(s => /사건 상태 「취소」/.test(s.길));
 let sr = 'x'; try { sr = seam && seam.fn(); } catch (e) { sr = 'error ' + e.message; }
 ok(seam && sr === '', '이음매 점검 줄 통과' + (sr ? ' — ' + sr : ''));

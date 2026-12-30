@@ -107,6 +107,26 @@ by('r').concat(words(T.wKeep)).forEach(a => pass_('screen_action', { action: a }
 pass_('screen_action', { find: '문자 보내기' });
 pass_('screen_action', { action: '?' });
 
+// ── 사건 취소 — 상태를 「취소」로 바꾸는 길만 막고, 다른 사건 고치기는 둔다
+const CANCEL = [
+  ['update_work_case_status', s => ({ caseId: 'K1', status: s })],
+  ['job_propose_action', s => ({ action: 'case_update', params: { id: 'K1', 상태: s } })],
+  ['screen_action', s => ({ action: 'work_update_case', payload: { id: 'K1', 상태: s } })],
+  ['screen_action', s => ({ action: 'work_create_case', payload: { 고객명: '갑', 상태: s } })]
+];
+CANCEL.forEach(([n, mk]) => {
+  must(n, mk('취소')); must(n, mk(' 취소 '));
+  ok(/사건 취소/.test(g(n, mk('취소')) || ''), '취소를 막은 까닭이 안 적힘: ' + n);
+  ['진행', '보류', '완료', '', null, undefined].forEach(s => pass_(n, mk(s)));
+});
+pass_('job_propose_action', { action: 'case_update', params: { id: 'K1', 개요: '고객이 취소를 문의함' } });
+pass_('screen_action', { action: 'work_update_case', payload: { id: 'K1', 개요: '취소', 법정일: '2027-01-31' } });
+pass_('screen_action', { action: 'work_update_subtask', payload: { caseId: 'K1', 상태: '취소' } });
+pass_('list_work_cases', { status: '취소' });
+// 상태 칸을 받는 넥스 도구가 새로 생기면 알린다(취소가 새는 길이 되는지 사람이 봄)
+const stTools = names.filter(n => { const p = ((tools[n].input_schema || {}).properties || {}).status; return p && Array.isArray(p.enum) && p.enum.includes('취소'); }).sort().join();
+ok(/^(list_work_cases,)?update_work_case_status$/.test(stTools), '상태 「취소」를 받는 도구가 달라짐: ' + stTools + ' → or_guardCaseStatus_에 적을지 보세요');
+
 // 이음챗 읽기 목록이 도구 쪽(NexScreen.js)과 같은가
 const eum = (fs.readFileSync(path.join(GS, 'NexScreen.js'), 'utf8').match(/action === 'eum_admin' && \/\^\(([^)]+)\)\$\//) || [])[1] || '';
 ok(eum && eum.split('|').sort().join() === words(run('OR_GUARD_EUM_READ_')).sort().join(), '이음챗 읽기 목록이 NexScreen.js와 다름');
