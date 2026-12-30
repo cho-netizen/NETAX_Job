@@ -2132,6 +2132,7 @@
     var em = /^eumchat(?::(\w{1,40}))?$/.exec(v);
     if (em && typeof goToView_ === 'function'){ window.nxEumWant_ = em[1] || ''; goToView_('eumchat'); return; }
     if (c && typeof goToCaseHandling_ === 'function'){ goToCaseHandling_(c); return; }
+    if (v === 'weekly' && typeof goToView_ === 'function'){ goToView_('settings'); setTimeout(function(){ if (typeof window.nxWeekOpen_ === 'function') window.nxWeekOpen_(); }, 400); return; } // [2026-12-31] 비서실장 주간 요약의 [원본 보고 보기]
     if (/^(booking|workmanage|collections|clientmanage|casehandling)$/.test(v) && typeof goToView_ === 'function') goToView_(v);
   }
   function enterApp(){

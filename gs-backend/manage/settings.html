@@ -419,7 +419,7 @@
       <div class="og-head"><div class="og-guide">자리에 마우스를 올리거나 누르면 담당업무가 펼쳐집니다.</div><button type="button" class="ghost-btn" id="stOrgEdit" style="display:none;">업무분장표 고치기</button></div>
       <div id="stOrgBody"></div>
       <!-- [2026-12-31] 주간 업무보고 — 세무사님 「모든 팀장 및 부장이 주간 업무보고를 해야한다」(NexOrders.js or_week_, 0원) -->
-      <div style="margin-top:14px;"><button type="button" class="ghost-btn" id="stBtnWeek" title="업무지시 장부에서 모읍니다(비용 0). 월요일 아침 6시에 텔레그램으로도 갑니다">지난주 업무보고 보기</button></div>
+      <div style="margin-top:14px;"><button type="button" class="ghost-btn" id="stBtnWeek" title="비서실장 요약과, 비서실이 모은 팀장·부장 보고 원본입니다(비용 0). 요약은 월요일 아침 6시에 텔레그램으로도 갑니다">주간 업무보고 보기</button></div>
       <div id="stWeekOut" style="margin-top:8px;"></div>
     </div>
     <!-- [2026.10.20] 설정 › 조직·지침 탭 「지침 파일」 카드 — 내용은 manage/sysadmin.html이 채운다(자리만 여기) -->
@@ -1725,25 +1725,39 @@
       b.addEventListener('click', function(){ load('uw_status', '📊 무료 몫을 불러오는 중…'); });
       br.addEventListener('click', function(){ load('uw_run', '📊 지금 재는 중(비용 0, 30초 안팎)…'); });
     })();
-    // [2026-12-31] 주간 업무보고 — 서버 order_week, 비용 0
+    // [2026-12-31] 주간 업무보고 — 서버 order_week, 비용 0. 위는 비서실장 요약, 아래는 부서·팀을 펼쳐 보는 원본
     (function(){
       var b = document.getElementById('stBtnWeek'), out = document.getElementById('stWeekOut'); if (!b || !out) return;
       var E = function(s){ return escapeHtml(String(s == null ? '' : s)); };
-      var cnt = function(x){ return '받음 ' + x.got + ' · 내놓음 ' + x.done + ' · 남음 ' + x.open + (x.stuck ? ' · <b style="color:#b3261e;">막힘 ' + x.stuck + '</b>' : '') + (x.late ? ' · <b style="color:#b3261e;">늦음 ' + x.late + '</b>' : '') + (x.wait ? ' · 확인 기다림 ' + x.wait : '') + (x.won ? ' · ' + Math.round(x.won).toLocaleString('ko-KR') + '원' : ''); };
-      b.addEventListener('click', function(){
+      var red = function(t){ return ' · <b style="color:#b3261e;">' + t + '</b>'; };
+      var cnt = function(x){ return '받음 ' + x.got + ' · 내놓음 ' + x.done + ' · 남음 ' + x.open + (x.stuck ? red('막힘 ' + x.stuck) : '') + (x.late ? red('늦음 ' + x.late) : '') + (x.wait ? ' · 확인 기다림 ' + x.wait : '') + (x.won ? ' · ' + Math.round(x.won).toLocaleString('ko-KR') + '원' : ''); };
+      var pre = function(t){ return '<div style="white-space:pre-wrap; font-size:13px; line-height:1.6;">' + E(t) + '</div>'; };
+      var shift = function(d, n){ var x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+      var fold = function(head, body){ return '<details style="margin:6px 0 0 10px;"><summary style="cursor:pointer; padding:4px 0;">' + head + '</summary><div style="margin:2px 0 6px 14px;">' + body + '</div></details>'; };
+      var item = function(i){
+        return '<div style="margin-top:6px;"><b>' + E(i.id) + '</b> [' + E(i.status) + (i.late ? ', 늦음' : '') + ']' + (i.due ? ' 기한 ' + E(i.due.slice(5)) : '') + '<div style="white-space:pre-wrap;">' + E(i.text) + '</div>' + (i.result ? '<div style="white-space:pre-wrap; color:var(--sub);">' + (i.status === '막힘' ? '막힌 까닭: ' : '결과: ') + E(i.result) + '</div>' : '') + '</div>';
+      };
+      var team = function(t, r){
+        var bg = t.name === '예산실' && r.budget ? pre(r.budget) : '';
+        if (t.idle && !bg) return '<div style="margin-left:10px; padding:4px 0; color:var(--sub);">' + E(t.name) + ' — 지난주 한 일 없음</div>';
+        return fold('<b>' + E(t.name) + '</b> ' + cnt(t), bg + (t.items.length ? t.items.map(item).join('') + (t.more ? '<div>그 밖에 ' + t.more + '건</div>' : '') : bg ? '' : '업무지시로 맡은 일은 없고 쓴 돈만 있습니다.'));
+      };
+      var draw = function(r){
+        var nav = '<div style="display:flex; gap:6px; margin:8px 0;"><button type="button" class="ghost-btn" data-wk="' + E(shift(r.from, -7)) + '">앞 주</button>' + (r.from < r.last ? '<button type="button" class="ghost-btn" data-wk="' + E(shift(r.from, 7)) + '">다음 주</button>' : '') + '</div>';
+        if (r.none) { out.innerHTML = nav + '<div>' + E(r.from) + ' 주의 보고는 보관된 것이 없습니다.</div>'; return; }
+        out.innerHTML = nav + pre(r.text) + '<div style="margin-top:14px; font-size:13px; line-height:1.6;"><b style="font-size:14px;">원본 보고</b> <span style="color:var(--sub);">' + (r.kept ? E(r.kept) + '에 비서실이 모아 보관한 그대로' : '아직 보관 전이라 지금 장부로 셈한 것') + '</span>'
+          + r.depts.map(function(d){ return fold('<b>' + E(d.name) + '</b> ' + cnt(d), d.teams.map(function(t){ return team(t, r); }).join('')); }).join('') + '</div>';
+      };
+      var load = function(from){
         out.textContent = '주간 업무보고를 불러오는 중…'; b.disabled = true;
-        callGas('order_week', {}).then(function(r){
+        return callGas('order_week', from ? { from: from } : {}).then(function(r){
           if (!r || r.success !== true) throw new Error((r && (r.message || r.error)) || '응답 없음');
-          out.innerHTML = '<div style="font-size:13px;"><b>' + E(r.from) + ' ~ ' + E(r.to) + '</b><br>' + cnt(r.all) + '</div>' + r.depts.map(function(d){
-            var on = d.teams.filter(function(t){ return !t.idle; }), idle = d.teams.filter(function(t){ return t.idle; }).map(function(t){ return t.name; });
-            return '<div style="margin-top:12px; font-size:12.5px; line-height:1.6;"><b style="font-size:13.5px;">' + E(d.name) + '</b> ' + cnt(d) + on.map(function(t){
-              return '<div style="margin:6px 0 0 10px;"><b>' + E(t.name) + '</b> ' + cnt(t) + t.items.map(function(i){
-                return '<div style="margin-left:10px;">' + E(i.id) + ' [' + E(i.status) + (i.late ? ', 늦음' : '') + '] ' + E(i.text) + (i.due ? ' <span style="color:var(--sub);">기한 ' + E(i.due.slice(5)) + '</span>' : '') + (i.result ? '<div style="margin-left:10px; color:var(--sub);">' + E(i.result) + '</div>' : '') + '</div>';
-              }).join('') + '</div>';
-            }).join('') + (idle.length ? '<div style="margin-left:10px; color:var(--sub);">지난주 한 일 없음: ' + E(idle.join(', ')) + '</div>' : '') + '</div>';
-          }).join('');
+          draw(r);
         }).catch(function(err){ out.textContent = '주간 업무보고를 불러오지 못했습니다: ' + (err && err.message ? err.message : err); }).then(function(){ b.disabled = false; });
-      });
+      };
+      b.addEventListener('click', function(){ load(''); });
+      out.addEventListener('click', function(ev){ var k = ev.target.closest ? ev.target.closest('[data-wk]') : null; if (k) load(k.getAttribute('data-wk')); });
+      window.nxWeekOpen_ = function(){ if (typeof window.stOpenCard_ === 'function') window.stOpenCard_('stOrgCard'); load('').then(function(){ b.scrollIntoView({ block: 'start' }); }); };
     })();
     // [2026-12-31] 예산실 보고 — 서버 uw_budget(보기)·uw_budget_set(요금제·잔액·구독 사용량 적기), 비용 0
     (function(){

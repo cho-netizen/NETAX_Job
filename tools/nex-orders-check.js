@@ -279,7 +279,19 @@ t('길을 더해도 번호 안 겹침', new Set(ctx.or_read_(sheet).map(o => o.i
   t('부서로 묶음', w.depts.map(d => d.name).join() === '대표 직속,재산세부,업무분장표에 없는 자리', w.depts.map(d => d.name));
   t('팀 보고 — 받음·내놓음·남음·막힘·늦음', [x.got, x.done, x.open, x.stuck, x.late].join() === '2,1,1,1,1', x);
   t('부장 합계', y.got === 2 && y.late === 1 && w.all.got === 3 && w.all.won === 14000 && y.teams[1].idle);
-  const s = ctx.or_weekText_(w); t('봇 글 — 번호만, 이름 없음', /■ 재산세부 — 받음 2 · 내놓음 1 · 남음 1 · ⚠막힘 1 · ⚠늦음 1/.test(s) && /살필 것: 지시-0902 막힘/.test(s) && /예산실: 업무지시 없음 · 10달러/.test(s) && /한 일이 없는 자리 1곳: 취득보유팀/.test(s) && !/홍길동/.test(s), s);
+  const W = { from: day(7), to: day(1), used: 14000, prevUsed: 0, teams: [{ name: '예산실', won: 14000 }], kinds: [{ name: '넥스 대화', won: 14000 }], month: { used: 14000, forecast: null, goal: 210000 } };
+  const s = ctx.or_weekText_(w, W); t('비서실장 요약 — 번호만, 이름 없음', /모은 자리 4곳 · 그 가운데 한 일 없음 1곳/.test(s) && /지시-0902 양도팀 — 막힘, 늦음/.test(s) && /재산세부: 받음 2 · 내놓음 1 · 남음 1 · 막힘 1 · 늦음 1/.test(s) && /지난주 10달러 · 그 앞주 0달러/.test(s) && !/홍길동|값 없음/.test(s), s);
+  const disk = {}; let wf = false, rf = false; ctx.uwWeek_ = () => W; ctx.uwWeekText_ = () => '예산 원본';
+  ctx.envFolder_ = () => ({ getFilesByName: n => { if (rf) throw new Error('드라이브 막힘'); let left = disk[n] ? 1 : 0; return { hasNext: () => left > 0, next: () => (left--, { getBlob: () => ({ getDataAsString: () => disk[n] }) }) }; } });
+  ctx.envWriteJson_ = (n, o) => { if (wf) throw new Error('용량'); disk[n] = JSON.stringify(o); };
+  const dow = (new D(day(0) + 'T12:00:00Z').getUTCDay() + 6) % 7; W.from = day(dow + 7); W.to = day(dow + 1);
+  let o1 = api('week'); t('보관 전이면 지금 셈한 것', o1.success && !o1.kept && o1.from === W.from && o1.budget === '예산 원본' && !Object.keys(disk).length, o1);
+  wf = true; t('보관 실패를 요약에 적음', /원본을 보관하지 못했습니다/.test(ctx.or_weekKeep_(W).text)); wf = false;
+  const k1 = ctx.or_weekKeep_(W); grid.length = 1; const o2 = api('week'), k2 = ctx.or_weekKeep_(W);
+  t('굳힌 원본은 장부가 바뀌어도 그대로', !!k1.kept && o2.kept === k1.kept && JSON.stringify(o2.depts) === JSON.stringify(k1.depts) && o2.all.open > 0 && k2.text === k1.text);
+  t('원본에는 말씀과 막힌 까닭', /홍길동/.test(JSON.stringify(o2.depts)));
+  t('보관 안 된 주는 없다고', api('week', { from: '2026-01-05' }).none === true && !api('week', { from: '../x' }).success);
+  rf = true; t('못 읽으면 오류로', !api('week').success);
   TABLE = keep[0]; grid.length = 0; keep[1].forEach(g => grid.push(g)); now = keepNow; Object.keys(cache).forEach(k => delete cache[k]);
 }
 console.log((bad ? '실패 ' + bad + ' / ' : '') + '통과 ' + ok); process.exit(bad ? 1 : 0);

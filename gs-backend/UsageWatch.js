@@ -448,7 +448,7 @@ function uwWeek_() {
   var kinds = uwGroup_(cur, function (x) { return x.kind; }); kinds.forEach(function (x) { x.prev = pk[x.name] || 0; });
   return { ok: true, week: true, from: from, to: to, used: sum(cur), prevUsed: sum(prev), teams: uwTeams_(cur, prev), kinds: kinds, orders: uwOrders_(cur), month: uwBudget_() };
 }
-// 텔레그램으로 가는 글 — 달러로, 사건명과 지시 말씀은 싣지 않는다
+// 예산실 보고 원본 글(비서실장 요약에는 줄여서 들어간다) — 달러로, 사건명과 지시 말씀은 싣지 않는다
 function uwWeekText_(w) {
   var u = function (v) { return uwUsd_(v) + '달러'; }, m = w.month, md = function (d) { return Number(d.slice(5, 7)) + '/' + Number(d.slice(8, 10)); };
   var out = ['💰 예산실 주간보고 (' + md(w.from) + '~' + md(w.to) + ')', '지난주 ' + u(w.used) + ' · 그 앞주 ' + u(w.prevUsed),
@@ -463,22 +463,16 @@ function uwWeeklyTick_() {
   var now = new Date(), h = Number(Utilities.formatDate(now, 'Asia/Seoul', 'HH')), today = Utilities.formatDate(now, 'Asia/Seoul', 'yyyy-MM-dd');
   if (h < UW_WEEK_HOUR_ || h >= 12 || new Date(today + 'T12:00:00Z').getUTCDay() !== 1) return false;
   var P = PropertiesService.getScriptProperties(), st = {}; try { st = JSON.parse(P.getProperty(UW_WEEK_PROP_) || '{}'); } catch (e) { st = {}; }
-  if (st.d !== today) st = { d: today, n: 0, sent: {} };
+  if (st.d !== today) st = { d: today, n: 0 };
   if (st.ok || st.n >= 3) return false;
   st.n++; P.setProperty(UW_WEEK_PROP_, JSON.stringify(st));
-  var w = null, errs = [];
-  // 두 통을 따로 — 하나가 막혀도 다른 하나는 가고, 간 것은 다시 보내지 않는다
-  [['업무', function () { return or_weekText_(or_week_(w)); }], ['예산', function () { return uwWeekText_(w); }]].forEach(function (x) {
-    if (st.sent[x[0]]) return;
-    try {
-      w = w || uwWeek_();
-      var r = tg_send_(x[1](), { topic: 'work', buttons: [[tg_openBtn_('')]] });
-      if (r && r.ok) { st.sent[x[0]] = 1; P.setProperty(UW_WEEK_PROP_, JSON.stringify(st)); } else errs.push(x[0] + ' ' + String(r && r.error || '보내지 못함'));
-    } catch (e) { errs.push(x[0] + ' ' + String(e && e.message || e)); }
-  });
-  if (!errs.length) st.ok = 1; else st.err = errs.join(' / ').slice(0, 160);
+  // 비서실장 요약 한 통 — 팀장·부장 보고와 예산실 보고의 원본은 or_weekKeep_이 파일로 굳혀 두고, 단추가 그 화면을 연다
+  try {
+    var r = tg_send_(or_weekKeep_(uwWeek_()).text, { topic: 'work', buttons: [[tg_openBtn_('', 'weekly', '원본 보고 보기')]] });
+    if (r && r.ok) st.ok = 1; else st.err = String(r && r.error || '보내지 못함').slice(0, 160);
+  } catch (e) { st.err = String(e && e.message || e).slice(0, 160); }
   P.setProperty(UW_WEEK_PROP_, JSON.stringify(st));
-  if (!st.ok && st.n >= 3) awNoticeAdd_('주간보고', '주간보고를 보내지 못함: ' + st.err + ' — 설정의 「조직도」와 「예산실 보고」 카드에서 보실 수 있음', '', 'uwweek:' + today, false);
+  if (!st.ok && st.n >= 3) awNoticeAdd_('주간보고', '주간보고를 보내지 못함: ' + st.err + ' — 설정의 「조직도」 카드에서 보실 수 있음', '', 'uwweek:' + today, false);
   return !!st.ok;
 }
 function uwBudgetSet_(body) {

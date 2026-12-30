@@ -351,24 +351,25 @@ function or_(body) {
     if (a === 'order_move') return or_move_(body.id, body.team);
     if (a === 'order_paste') return or_paste_(body.id, body.text);
     if (a === 'order_drop') return or_drop_(body.id);
-    if (a === 'order_week') return Object.assign({ success: true }, or_week_());
+    if (a === 'order_week') return or_weekOpen_(body.from);
   } catch (e) { return { success: false, message: '업무지시 장부 오류 — ' + e.message }; }
   return { success: false, message: '모르는 일입니다: ' + a };
 }
 
 // ---------- [2026-12-31] 주간 업무보고 — 세무사님 「모든 팀장 및 부장이 주간 업무보고를 해야한다」(월요일 아침 6시, 예산실 주간보고와 함께 — UsageWatch.js uwWeeklyTick_) ----------
 //  팀장 보고 = 업무지시 장부에서 그 팀이 지난주(월~일)에 받은 일·내놓은 일과 지금 남은 일·막힌 일·늦은 일 + 쓴 돈. 부장 보고 = 그 부서 팀의 합계와 막힌 것·늦은 것(업무분장표 「부서 자리는 빠진 것, 늦은 것을 찾아」). 모두 GAS가 셈한다(0원)
+//  세무사님 「각 부장 팀장이 비서실에 보고하고 비서실장이 요약하여 나에게 보고… 취합한 원본내용도 필요시 내가 직접 확인할 수 있어야」 — 대표께는 비서실장 요약 한 통, 모은 원본은 주마다 파일로 굳혀 두고(장부는 날마다 바뀐다) 설정 「조직도」 카드에서 부서·팀을 펼쳐 보신다
 function or_week_(spend) {
   var w = spend || uwWeek_(), b = or_book_(false), rows = b ? or_read_(b.sh).filter(function (o) { return o.id; }) : [], t = or_day_(), won = {}, by = {}, list = [];
   (w.teams || []).forEach(function (x) { won[x.name] = x; });
-  var inWk = function (s) { s = String(s).slice(0, 10); return s >= w.from && s <= w.to; }, line = function (o) { return { id: o.id, text: o.text.split('\n')[0].slice(0, 120), status: o.status, due: o.due, late: late(o), result: (o.status === '막힘' ? o.why : o.result).replace(/\s+/g, ' ').slice(0, 160) }; };
+  var inWk = function (s) { s = String(s).slice(0, 10); return s >= w.from && s <= w.to; }, line = function (o) { return { id: o.id, text: o.text.slice(0, 600), status: o.status, due: o.due, late: late(o), result: (o.status === '막힘' ? o.why : o.result).slice(0, 1500) }; };
   function late(o) { return (o.status === '받음' || o.status === '하는 중' || o.status === '막힘') && !!o.due && o.due < t; }
   var mk = function (nm, dept) {
     var mine = rows.filter(function (o) { return o.team === nm; }), f = function (fn) { return mine.filter(fn); };
     var done = f(function (o) { return (o.status === '끝' || o.status === '확인 기다림') && inWk(o.upd); }), open = f(function (o) { return o.status === '받음' || o.status === '하는 중'; }), stuck = f(function (o) { return o.status === '막힘'; });
     var got = f(function (o) { return inWk(o.at); }), x = won[nm] || {};
     return { name: nm, dept: dept, got: got.length, done: done.length, open: open.length, stuck: stuck.length, late: mine.filter(late).length, wait: f(function (o) { return o.status === '확인 기다림'; }).length, won: x.won || 0,
-      idle: !got.length && !done.length && !open.length && !stuck.length && !x.won, items: stuck.concat(open, done).slice(0, 12).map(line) };
+      idle: !got.length && !done.length && !open.length && !stuck.length && !x.won, items: stuck.concat(open, done).slice(0, 60).map(line), more: Math.max(0, stuck.length + open.length + done.length - 60) };
   };
   or_teams_().forEach(function (x) { by[x.name] = 1; list.push(mk(x.name, x.dept || '부서 모름')); });
   rows.forEach(function (o) { if (o.team && !by[o.team]) { by[o.team] = 1; var z = mk(o.team, '업무분장표에 없는 자리'); if (!z.idle) list.push(z); } });
@@ -377,21 +378,41 @@ function or_week_(spend) {
   var all = {}; add.forEach(function (k) { all[k] = depts.reduce(function (s, d) { return s + d[k]; }, 0); });
   return { from: w.from, to: w.to, all: all, depts: depts, noBook: !b };
 }
-// 텔레그램 글 — 지시 말씀에는 고객 이름이 들어 있을 수 있어 번호만 싣는다
-function or_weekText_(r) {
-  var md = function (d) { return Number(d.slice(5, 7)) + '/' + Number(d.slice(8, 10)); }, cnt = function (x) { return '받음 ' + x.got + ' · 내놓음 ' + x.done + ' · 남음 ' + x.open + (x.stuck ? ' · ⚠막힘 ' + x.stuck : '') + (x.late ? ' · ⚠늦음 ' + x.late : ''); };
-  var out = ['📋 주간 업무보고 (' + md(r.from) + '~' + md(r.to) + ')', cnt(r.all) + (r.all.wait ? ' · 확인 기다림 ' + r.all.wait : '')], idle = [];
-  r.depts.forEach(function (d) {
-    var on = d.teams.filter(function (x) { return !x.idle; }); d.teams.forEach(function (x) { if (x.idle) idle.push(x.name); });
-    if (!on.length) return;
-    out.push('', '■ ' + d.name + ' — ' + cnt(d));
-    on.forEach(function (x) {
-      out.push('· ' + x.name + ': ' + (x.got || x.done || x.open || x.stuck ? cnt(x) : '업무지시 없음') + (x.won ? ' · ' + uwUsd_(x.won) + '달러' : ''));
-      var bad = x.items.filter(function (i) { return i.status === '막힘' || i.late; }).map(function (i) { return i.id + (i.status === '막힘' ? ' 막힘' : ' 늦음'); }); if (bad.length) out.push('   살필 것: ' + bad.slice(0, 5).join(', '));
-    });
-  });
-  if (idle.length) out.push('', '지난주 한 일이 없는 자리 ' + idle.length + '곳: ' + idle.join(', '));
+// 비서실장 요약(텔레그램 글) — 지시 말씀에는 고객 이름이 들어 있을 수 있어 번호만 싣는다. 막힌 것·늦은 것은 빼지 않고(열 넘으면 남은 수), 나머지는 부서 한 줄씩
+function or_weekText_(r, w) {
+  var md = function (d) { return Number(d.slice(5, 7)) + '/' + Number(d.slice(8, 10)); }, cnt = function (x) { return '받음 ' + x.got + ' · 내놓음 ' + x.done + ' · 남음 ' + x.open + (x.stuck ? ' · 막힘 ' + x.stuck : '') + (x.late ? ' · 늦음 ' + x.late : ''); };
+  var teams = [], see = [], idle = 0; r.depts.forEach(function (d) { teams = teams.concat(d.teams); });
+  teams.forEach(function (x) { if (x.idle) idle++; x.items.forEach(function (i) { if (i.status === '막힘' || i.late) see.push('· ' + i.id + ' ' + x.name + ' — ' + (i.status === '막힘' ? '막힘' + (i.late ? ', 늦음' : '') : '늦음') + (i.due ? '(기한 ' + md(i.due) + ')' : '')); }); });
+  var out = ['📋 비서실장 주간 요약 (' + md(r.from) + '~' + md(r.to) + ')', '보고 모은 자리 ' + teams.length + '곳' + (idle ? ' · 그 가운데 한 일 없음 ' + idle + '곳' : ''), cnt(r.all)];
+  if (r.all.wait) out.push('대표 확인을 기다리는 것 ' + r.all.wait + '건');
+  out.push('', '■ 막히거나 늦은 것'); if (see.length) { out = out.concat(see.slice(0, 10)); if (see.length > 10) out.push('· 그 밖에 ' + (see.length - 10) + '건'); } else out.push('· 없음');
+  var on = r.depts.filter(function (d) { return d.got || d.done || d.open || d.stuck; });
+  if (on.length) { out.push('', '■ 부서별'); on.forEach(function (d) { out.push('· ' + d.name + ': ' + cnt(d)); }); }
+  if (w) {
+    var m = w.month, u = function (v) { return uwUsd_(v) + '달러'; };
+    out.push('', '■ 예산(예산실)', '· 지난주 ' + u(w.used) + ' · 그 앞주 ' + u(w.prevUsed), '· 이번 달 ' + u(m.used) + (m.forecast != null ? ' · 월말 전망 ' + u(m.forecast) : ' · 월말 전망은 아직') + ' · 목표 ' + u(m.goal) + (m.over ? ' ⚠ 넘음' : ''));
+    if (w.teams.length) out.push('· 많이 쓴 팀: ' + w.teams.slice(0, 3).map(function (t) { return t.name + ' ' + u(t.won); }).join(', '));
+    if (w.kinds.length) out.push('· 많이 쓴 업무: ' + w.kinds.slice(0, 3).map(function (k) { return k.name + ' ' + u(k.won); }).join(', '));
+  }
   return out.join('\n');
+}
+function or_weekName_(from) { return '넥스_주간보고_' + from + '.json'; }
+function or_weekLoad_(from) { var it = envFolder_().getFilesByName(or_weekName_(from)); return it.hasNext() ? JSON.parse(it.next().getBlob().getDataAsString('UTF-8')) : null; } // 못 읽으면 오류를 그대로 — 「없음」으로 속이지 않게
+function or_weekMake_(w) { var r = or_week_(w); r.text = or_weekText_(r, w); r.budget = uwWeekText_(w); return r; }
+// 월요일 6시 — 굳혀 둔 것이 있으면(다시 보내기) 그것을 쓴다
+function or_weekKeep_(w) {
+  var r = or_weekLoad_(w.from); if (r) return r;
+  r = or_weekMake_(w); r.kept = or_now_();
+  try { envWriteJson_(or_weekName_(w.from), r); } catch (e) { delete r.kept; r.text += '\n\n⚠ 원본을 보관하지 못했습니다(' + String(e && e.message || e).slice(0, 80) + ') — 화면에서는 지금 장부로 다시 셈해 보여 드립니다'; }
+  return r;
+}
+// 화면 — from이 없으면 지난주. 보관한 원본이 먼저, 지난주 것이 아직 없으면 지금 셈해 보여 드린다(kept 없음)
+function or_weekOpen_(from) {
+  from = String(from || ''); if (from && !/^\d{4}-\d\d-\d\d$/.test(from)) return { success: false, message: '날짜 모양이 아닙니다: ' + from };
+  var dow = (new Date(or_day_() + 'T12:00:00Z').getUTCDay() + 6) % 7, last = or_day_(-dow - 7); from = from || last;
+  var r = or_weekLoad_(from);
+  if (!r && from === last) r = or_weekMake_(uwWeek_());
+  return r ? Object.assign({ success: true, last: last }, r) : { success: true, none: true, from: from, last: last };
 }
 
 // ---------- 넥스 도구 work_order ----------

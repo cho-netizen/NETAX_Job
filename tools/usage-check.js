@@ -153,14 +153,13 @@ for (const [mins, want] of [[248, '정상'], [256, '주의'], [328, '경고'], [
     ok(t('총괄실장').won === 70000 && t('총괄실장').prev === 70000 && t('양도팀').won === 45000 && t('양도팀').order === 45000 && t('팀을 모름').won === 60000 && t('인사실').won === 1000, '팀별 지출: ' + JSON.stringify(b2.teams));
     ok(b2.teams.reduce((s, x) => s + x.won, 0) === b2.used, '팀 합계 = 쓴 돈'); ok(b2.orders.length === 1 && b2.orders[0].team === '양도팀' && b2.orders[0].q === '비과세 보라' && b2.orders[0].won === 46000, '업무지시별: ' + JSON.stringify(b2.orders)); }
   { // 주간보고 — 월요일 6시에 한 번, 지난주(7~13일)와 그 앞주, 실패하면 세 번까지
-    const at = t => wire(makeEnv({ now: new Date(t + '+09:00') })), hook = (E, okv) => { const out = []; E.ctx.tg_send_ = (t, o) => { out.push([t, o]); return (typeof okv === 'function' ? okv(t) : okv) ? { ok: true } : { ok: false, error: '막힘' }; }; E.ctx.tg_openBtn_ = () => ({}); E.ctx.or_week_ = () => ({}); E.ctx.or_weekText_ = () => '업무'; return out; };
+    const at = t => wire(makeEnv({ now: new Date(t + '+09:00') })), hook = (E, okv) => { const out = []; E.ctx.tg_send_ = (t, o) => { out.push([t, o]); return (typeof okv === 'function' ? okv(t) : okv) ? { ok: true } : { ok: false, error: '막힘' }; }; E.ctx.tg_openBtn_ = () => ({}); E.ctx.or_weekKeep_ = w => ({ text: E.ctx.uwWeekText_(w) }); return out; };
     const A = at('2026-12-14T05:59:00'), a = hook(A, true); A.ctx.uwWeeklyTick_(); ok(!a.length, '6시 전에는 안 감');
-    A.setNow(new Date('2026-12-14T06:00:00+09:00')); A.ctx.uwWeeklyTick_(); A.ctx.uwWeeklyTick_(); ok(a.length === 2 && a[0][0] === '업무' && !(a[1][1].silent), '6시에 업무·예산 한 통씩 한 번만');
-    const t = a[1][0]; ok(/\(12\/7~12\/13\)/.test(t) && /지난주 82\.9달러 · 그 앞주 42\.9달러/.test(t) && /양도팀 32\.1달러/.test(t) && /■ 업무별/.test(t) && /W-1 양도팀/.test(t), '주간보고 글: ' + t);
+    A.setNow(new Date('2026-12-14T06:00:00+09:00')); A.ctx.uwWeeklyTick_(); A.ctx.uwWeeklyTick_(); ok(a.length === 1 && !(a[0][1].silent), '6시에 비서실장 요약 한 통 한 번만');
+    const t = a[0][0]; ok(/\(12\/7~12\/13\)/.test(t) && /지난주 82\.9달러 · 그 앞주 42\.9달러/.test(t) && /양도팀 32\.1달러/.test(t) && /■ 업무별/.test(t) && /W-1 양도팀/.test(t), '주간보고 글: ' + t);
     ok(!/\d원/.test(t) && !/시험사건|비과세 보라/.test(t), '봇 글에 원 금액·사건명·지시 말씀 없음');
     const B = at('2026-12-15T06:00:00'), b1 = hook(B, true); B.ctx.uwWeeklyTick_(); ok(!b1.length, '화요일엔 안 감');
-    const C = at('2026-12-14T06:00:00'), c = hook(C, false); for (let i = 0; i < 5; i++) C.ctx.uwWeeklyTick_(); ok(c.length === 6 && C.notices.length === 1, '못 보내면 세 번까지, 그 뒤 알림: ' + c.length);
-    const H = at('2026-12-14T06:00:00'), hh = hook(H, t => t === '업무'); for (let i = 0; i < 5; i++) H.ctx.uwWeeklyTick_(); ok(hh.filter(x => x[0] === '업무').length === 1 && hh.length === 4, '간 것은 다시 안 보냄');
+    const C = at('2026-12-14T06:00:00'), c = hook(C, false); for (let i = 0; i < 5; i++) C.ctx.uwWeeklyTick_(); ok(c.length === 3 && C.notices.length === 1, '못 보내면 세 번까지, 그 뒤 알림: ' + c.length);
     const W = at('2027-01-04T06:00:00').ctx.uwWeek_(); ok(W.from === '2026-12-28' && W.to === '2027-01-03' && W.used === 0, '해를 넘는 주'); }
   sheets['2026-12'].length = 0; sheets['2026-11'].length = 0; const G = wire(makeEnv({ now: new Date('2026-12-02T04:00:00+09:00') })).ctx.uwBudget_(); ok(G.used === 0 && G.forecast === null && !G.over, '기록이 없으면 전망을 지어내지 않음');
 }
