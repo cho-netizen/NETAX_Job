@@ -105,6 +105,7 @@ function aiAskMany_(entries, prompt, maxTokens, opt) {
   var out = used.map(function (e, i) {
     var r = aiParseResponse_(e, resps[i]);
     aiUsageAdd_(e.id, 1);
+    if (!r.ok && e.clientData === false && typeof dg_noteFreeFail_ === 'function') dg_noteFreeFail_(); // [2026-12-31 진단 3차례]
     h[e.id] = { ok: r.ok, at: Utilities.formatDate(new Date(), 'Asia/Seoul', 'MM-dd HH:mm'), error: r.ok ? '' : r.error };
     return { ai: e.id, name: e.name, ok: r.ok, text: r.text || '', error: r.error || '', ms: Date.now() - t0, code: r.code || 0, usage: r.usage || null, cut: !!r.cut };
   });

@@ -2587,7 +2587,7 @@ function doPost(e) {
     // [2026.12.24] 무료 제미니 밤일(Cloud Run netax-nex-free) — 화면 열쇠가 아니라 그 서비스 계정의 구글 표로 확인(FreeAi.js freeAi_serve_)
     if (/^free_(take|give)$/.test(String(body.action || '')) && typeof freeAi_serve_ === 'function') return jsonResponse(freeAi_serve_(body));
     // [2026-12-31] 진단 장부 — 구글 서버가 부르는 입구. 그 서비스 계정의 구글 표로 확인(Diag.js dg_serve_)
-    if (/^diag_(run|status)$/.test(String(body.action || '')) && typeof dg_serve_ === 'function') return jsonResponse(dg_serve_(body));
+    if (/^diag_(run|status|remind|put|test)$/.test(String(body.action || '')) && typeof dg_serve_ === 'function') return jsonResponse(dg_serve_(body));
     // [2026-12-30 다-1] 상담 녹음 받아쓰기(Cloud Run 작업 netax-stt) — 그 서비스 계정의 구글 표로 확인(Consult.js consult_sttServe_)
     if (/^stt_(take|len|seg|done|fail|use)$/.test(String(body.action || '')) && typeof consult_sttServe_ === 'function') return jsonResponse(consult_sttServe_(body));
     // [2026-12-30 다-2] 지난 상담 색인 밤 작업(Cloud Run netax-nex-recall-index) — 그 서비스 계정의 구글 표로 확인(NexTalk.js rclServe_)
@@ -9064,6 +9064,8 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
         if (nxCaseId_ && r && !r.is_error && /^(save_file_to_folder|export_to_google_doc)$/.test(block.name) && typeof cpNexWroteMark_ === 'function') {
           try { let so2 = {}; try { so2 = JSON.parse(String(r.content || '{}').split('\n')[0]); } catch (e) { so2 = {}; } if (so2 && !so2.error && (so2.id || so2.fileId)) { cpNexWroteMark_(nxCaseId_, so2.id || so2.fileId); } } catch (e) {}
         }
+        // [2026-12-31 진단 3차례] 방금 맞댄 결과의 수만 쪽지로 남긴다(DiagNote.js) — 진단이 한 주치를 모아 센다
+        if (citeRes && r && !r.is_error && typeof dg_noteSave_ === 'function') { try { const so3 = JSON.parse(String(r.content || '{}').split('\n')[0]); if (so3 && !so3.error) dg_noteSave_(so3.id || so3.fileId, nxCaseId_, citeRes); } catch (e) { console.error('진단 쪽지: ' + (e && e.message || e)); } }
         // [2026.10.30 2단계 보고서 한 길] 사건이 연결된 대화에서 넥스가 문서를 저장하면 자문 장부 보고서 칸에 적는다(어느 파일인지·언제) — 인용한 저장본은 넥스가 do=advice로 잇는다
         if (nxCaseId_ && r && !r.is_error && block.name === 'save_file_to_folder' && typeof ledgerAdvPut_ === 'function') {
           try { const cr = job_findCase_(nxCaseId_), bi = block.input || {}; let so = {}; try { so = JSON.parse(String(r.content || '{}').split('\n')[0]); } catch (e) { so = {}; }
@@ -9279,6 +9281,7 @@ function aiCostLog_(info, meta) {
     const sh = aiCostSheet_(String(row[0]).slice(0, 7));
     if (row[18]) { const h = sh.getRange(1, 19, 1, 2); if (!h.getValues()[0][0]) h.setValues([AI_COST_HEAD_.slice(18)]); } // 이미 있던 달 탭에는 팀 칸 이름이 없다
     sh.appendRow(row);
+    if (typeof dg_noteCost_ === 'function') dg_noteCost_(row[4]); // [2026-12-31 진단 3차례] 무료가 막힌 바로 뒤의 유료면 쪽지
   } catch (e) {
     console.error('AI 비용 기록 실패: ' + (e && e.message || e));
     try { ai_logBug({ entry: { kind: 'cost-log', where: 'aiCostLog_', message: 'AI 비용 기록을 시트에 쓰지 못함: ' + String(e && e.message || e).slice(0, 300), detail: JSON.stringify({ meta: meta || {}, model: info && info.model, usd: info && info.costUsd, in: info && info.inputTokens, cw: info && info.cacheWriteTokens, cr: info && info.cacheReadTokens, out: info && info.outputTokens }).slice(0, 1200) } }); } catch (e2) {}
