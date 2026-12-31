@@ -2586,6 +2586,8 @@ function doPost(e) {
     if (/^nxtalk_/.test(String(body.action || '')) && typeof nxTalk_entry_ === 'function') return jsonResponse(nxTalk_entry_(body));
     // [2026.12.24] 무료 제미니 밤일(Cloud Run netax-nex-free) — 화면 열쇠가 아니라 그 서비스 계정의 구글 표로 확인(FreeAi.js freeAi_serve_)
     if (/^free_(take|give)$/.test(String(body.action || '')) && typeof freeAi_serve_ === 'function') return jsonResponse(freeAi_serve_(body));
+    // [2026-12-31] 진단 장부 — 구글 서버가 부르는 입구. 그 서비스 계정의 구글 표로 확인(Diag.js dg_serve_)
+    if (/^diag_(run|status)$/.test(String(body.action || '')) && typeof dg_serve_ === 'function') return jsonResponse(dg_serve_(body));
     // [2026-12-30 다-1] 상담 녹음 받아쓰기(Cloud Run 작업 netax-stt) — 그 서비스 계정의 구글 표로 확인(Consult.js consult_sttServe_)
     if (/^stt_(take|len|seg|done|fail|use)$/.test(String(body.action || '')) && typeof consult_sttServe_ === 'function') return jsonResponse(consult_sttServe_(body));
     // [2026-12-30 다-2] 지난 상담 색인 밤 작업(Cloud Run netax-nex-recall-index) — 그 서비스 계정의 구글 표로 확인(NexTalk.js rclServe_)

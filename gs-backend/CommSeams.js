@@ -87,6 +87,13 @@ function commSeamList_() {
       var r = uwLast_(); if (r && r.d && (Date.now() - new Date(uwDash_(r.d) + 'T00:00:00+09:00').getTime()) > 2.5 * 86400000) return '무료 몫을 이틀 넘게 재지 않음(마지막 ' + r.at + ')';
       return '';
     } },
+    // [2026-12-31] 진단 장부
+    { 길: '진단 장부(밤 점검들의 결과 → Diag.js가 읽기만 → 구글 시트 「진단 장부」, 부르는 쪽은 구글 서버 표 diag_run)', fn: function () {
+      if (typeof dg_serve_ !== 'function' || typeof dg_judge_ !== 'function') return '진단 장부 코드가 이 판에 없음';
+      if ((dg_serve_({ action: 'diag_run' }) || {}).error !== '인증 실패') return '표 없이 부른 진단이 막히지 않음';
+      if (dg_judge_('진단-0219', null, null).판정 !== '못 봄') return '카드가 없는데 판정이 나옴';
+      return '';
+    } },
     // [2026.11.14 보고서 정식 이름·한 폴더] 세무사님 "모든 보고서는 보고서명 정식 명명규칙에 따르도록" / "보고서폴더로 합치자" — 보고서 탭·넥스 저장 두 길·고객 창구·밤 갱신이 같은 함수(Code.js reportSaveTarget_)를 거친다
     { 길: '보고서 정식 이름·「보고서」 한 폴더(보고서 탭 uploadFile · 넥스 save_file_to_folder/export_to_google_doc → nxCaseReportTarget_ · 발행본은 외부보고서 .html만)', fn: function () {
       if (typeof reportCanonName_ !== 'function' || typeof reportSaveTarget_ !== 'function' || typeof reportIsCustomerVisible_ !== 'function') return '정식 이름 함수가 이 판에 없음';

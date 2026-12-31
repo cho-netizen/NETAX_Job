@@ -1,0 +1,9 @@
+{
+  "name": "netax-nex-diag",
+  "version": "1.0.0",
+  "private": true,
+  "description": "진단 부르기 Cloud Run — 밤 점검이 끝난 뒤 job 서버의 진단 장부를 한 회차 끝까지 부른다",
+  "main": "server.js",
+  "engines": { "node": ">=22" },
+  "scripts": { "start": "node server.js", "test": "node test.js" }
+}

@@ -155,7 +155,7 @@ function check(root, opt) {
   // 원본 모으기
   const servers = PROJECTS.map(d => ({ d, files: listFiles(path.join(root, d), /\.js$/).map(f => path.join(root, d, f)) })).filter(p => p.files.length);
   const screens = ['gs-backend/manage', 'gs-backend/app-only', 'app-only'].flatMap(d => listFiles(path.join(root, d), /\.html$/).map(f => path.join(root, d, f)));
-  const others = ['m', 'cloudrun', 'cloudrun-eum', 'cloudrun-talk', 'cloudrun-free'].flatMap(d => listFiles(path.join(root, d), /\.(html|m?js)$/).map(f => path.join(root, d, f)));
+  const others = ['m', 'cloudrun', 'cloudrun-eum', 'cloudrun-talk', 'cloudrun-free', 'cloudrun-diag'].flatMap(d => listFiles(path.join(root, d), /\.(html|m?js)$/).map(f => path.join(root, d, f)));
 
   const serverFns = [];
   for (const p of servers) {
