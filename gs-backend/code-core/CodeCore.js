@@ -1211,8 +1211,8 @@ function job_lookup_(input, ctx) {
     const r = typeof followupGet_ === 'function' ? followupGet_() : { error: '이 판에 없음' };
     if (!r || r.error) return r;
     const q = String(input.search || '').trim();
-    const secs = (r.sections || []).map(function (s) { return { 절: s.title, 항목: (s.items || []).filter(function (x) { return !x.done && (!q || (String(x.text) + ' ' + String(x.detail || '')).indexOf(q) !== -1); }).map(function (x) { return { 줄: x.line, 글: String(x.text || '').slice(0, 300), 자세히: String(x.detail || '').slice(0, 300), 대화: (x.talk || []).map(function (k) { return k.who + '(' + k.date + '): ' + String(k.text).slice(0, 200); }), 차례: x.waiting === 'claude' ? 'Claude(세무사님이 답하셨고 아직 반영 안 됨)' : (x.waiting === 'tax' ? '세무사님' : '') }; }).slice(0, 40) }; }).filter(function (s) { return s.항목.length; }); // [2026.11.12] 대화 줄(💬)·차례도 넥스가 본다
-    return { 파일: r.file && r.file.name, 미결: r.open, 완료: r.closed, 절: secs.slice(0, 20), 안내: '이 사건·고객의 사후관리 기한·받을 일을 남기려면 followup_note(do=add, section=사건 이름 또는 「사후관리」). 완료 표시·고치기는 세무사님 화면(대시보드 📋)에서.' };
+    const secs = (r.sections || []).map(function (s) { return { 절: s.title, 항목: (s.items || []).filter(function (x) { return !x.done && (!q || (String(x.text) + ' ' + String(x.detail || '')).indexOf(q) !== -1); }).map(function (x) { return { 줄: x.line, 글: String(x.text || '').slice(0, 300), 자세히: String(x.detail || '').slice(0, 300), 대화: (x.talk || []).map(function (k) { return k.who + '(' + k.date + '): ' + String(k.text).slice(0, 200); }), 차례: x.rest ? '넥스 메모(보류·끝난 사건)' : x.memo ? '넥스 메모' : (x.waiting === 'claude' ? 'Claude(세무사님이 답하셨고 아직 반영 안 됨)' : (x.waiting === 'tax' ? '세무사님' : '')) }; }).slice(0, 40) }; }).filter(function (s) { return s.항목.length; }); // [2026.11.12] 대화 줄(💬)·차례도 넥스가 본다
+    return { 파일: r.file && r.file.name, 미결: r.open, 완료: r.closed, 절: secs.slice(0, 20), 안내: '이 사건·고객의 사후관리 기한·받을 일을 남기려면 followup_note(do=add, section=사건 이름 또는 「사후관리」). 「넥스 메모」 가운데 서류가 들어왔거나 신고가 끝난 줄은 followup_note do=done으로 닫는다.' };
   }
   if (kind === 'todo') { const t = typeof todoList_ === 'function' ? todoList_() : { error: '이 판에 없음' }; return JSON.parse(cxMask_(JSON.stringify(t))); }
   if (kind === 'consult_inbox') {
@@ -1756,8 +1756,8 @@ const JOB_AI_TOOLS_ = [
   },
   {
     name: 'followup_note',
-    description: '후속 할 일 적기(토큰 0, 바로 실행) — 오늘 화면 「답하실 것」 카드의 「확인조치사항」 묶음에 한 줄을 더한다(넥스가 적은 줄은 「[넥스]」로 시작해 누가 적었는지 보인다). 사후관리 기한(신고·납부·감면 신청·사후관리 끝·합산 기간 끝·이월과세 기간 끝), 받을 서류, 세무사님이 뒤에 정하실 것을 날짜와 함께. section=절 이름(사건 이름 또는 「사후관리」·「받을 서류」; 없으면 새 절). 먼저 job_lookup kind=followup으로 같은 줄이 있는지 본다.',
-    input_schema: { type: 'object', properties: { text: { type: 'string', description: '한 줄 — 무엇을·언제까지·어느 사건(날짜 YYYY-MM-DD 포함)' }, section: { type: 'string' } }, required: ['text'] }
+    description: '후속 할 일 적기·닫기(토큰 0, 바로 실행) — do=add(기본): 오늘 화면 「답하실 것」 카드 아래 접힌 「사건 메모」에 한 줄을 더한다(「[넥스]」로 시작). ask=true는 세무사님이 정하셔야만 일이 나아가는 것 하나뿐일 때만 — 그 줄만 「답하실 것」으로 센다(기한·받을 서류는 ask 아님). do=done: 서류가 들어왔거나 신고가 끝난 넥스 줄을 닫는다(text=그 줄의 글 일부, why=확인한 까닭 — 확인 없이 닫지 않는다). 적는 것: 사후관리 기한(신고·납부·감면 신청·사후관리 끝·합산 기간 끝·이월과세 기간 끝), 받을 서류, 세무사님이 뒤에 정하실 것을 날짜와 함께. section=절 이름(사건 이름 또는 「사후관리」·「받을 서류」; 없으면 새 절). 먼저 job_lookup kind=followup으로 같은 줄이 있는지 본다. 가상·시험 사건은 적지 않는다.',
+    input_schema: { type: 'object', properties: { do: { type: 'string', enum: ['add', 'done'] }, text: { type: 'string', description: 'add: 한 줄 — 무엇을·언제까지·어느 사건(날짜 YYYY-MM-DD 포함) / done: 닫을 줄의 글 일부' }, section: { type: 'string' }, ask: { type: 'boolean' }, why: { type: 'string', description: 'done일 때 끝난 까닭' } }, required: ['text'] }
   },
   // [2026.11.12] 건전세정 사례 모음(TaxGap.js) — 세무사님 "세무행정시스템의 사각지대에 놓여 있어서 세금부과가 이루어지지 않은 부분에 대하여 자료를 수집". 토큰 0, 바로 실행.
   {
@@ -8031,9 +8031,17 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
       }
       if (block.name === 'followup_note') { // [2026.11.12 2차 ①]
         let r; const fi = block.input || {};
-        try { const t = String(fi.text || '').replace(/\s+/g, ' ').trim().slice(0, 300); r = !t ? { error: 'text가 비었다' } : (typeof followupChange_ === 'function' ? followupChange_({ text: '[넥스] ' + t.replace(/^\[넥스\]\s*/, ''), section: String(fi.section || '사후관리').slice(0, 60) }, 'add') : { error: '이 판에 없음' }); }
+        const fSec = String(fi.section || '사후관리').slice(0, 60);
+        try {
+          const t = String(fi.text || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+          if (!t) r = { error: 'text가 비었다' };
+          else if (typeof followupChange_ !== 'function') r = { error: '이 판에 없음' };
+          else if (fi.do === 'done') r = followupChange_({ text: t, why: fi.why }, 'nexdone');
+          else if (/^(가상|모의|시험|테스트)/.test(fSec) || /^(가상|모의|시험|테스트)/.test(t)) r = { error: '가상·시험 사건은 적지 않는다' };
+          else r = followupChange_({ text: '[넥스] ' + (fi.ask === true ? '[여쭘] ' : '') + t.replace(/^\[넥스\]\s*(\[여쭘\]\s*)?/, ''), section: fSec }, 'add'); // [2026.12.31] 여쭐 것만 「답하실 것」
+        }
         catch (err) { r = { error: '적는 중 오류: ' + err.message }; }
-        const out = r && r.success ? { ok: true, 적음: true, 파일: r.file && r.file.name, 미결: r.open } : { ok: false, error: (r && r.error) || '못 적음' };
+        const out = r && r.success ? (fi.do === 'done' ? { ok: true, 닫음: true, 미결: r.open } : { ok: true, 적음: true, 파일: r.file && r.file.name, 미결: r.open, 같은절_열린줄: ((r.sections || []).filter(function (s) { return s.title === fSec; })[0] || { items: [] }).items.filter(function (x) { return !x.done && x.memo; }).map(function (x) { return String(x.text).slice(0, 120); }).slice(0, 10) }) : { ok: false, error: (r && r.error) || '못 적음' };
         return { type: 'tool_result', tool_use_id: block.id, content: JSON.stringify(out) };
       }
       // [2026.11.12] 건전세정 사례 모음(TaxGap.js) — 넥스가 적은 사례는 적은 이 「넥스」
