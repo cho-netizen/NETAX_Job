@@ -87,9 +87,12 @@ function brfNight_(today, yest) {
   try { var ts = typeof ts_briefLine_ === 'function' ? ts_briefLine_() : ''; if (ts) extra.push(ts); } catch (e) {} // [2026-12-24 1분 예약 줄이기] 바로 못 알아챈 서류가 있던 날만
   try { var ng = typeof nxGate_briefLine_ === 'function' ? nxGate_briefLine_() : ''; if (ng) extra.push('· ' + ng); } catch (e) {} // [2026-12-08 넥스 답 검문] 어제 답의 30% 넘게 걸린 날만 한 줄
   if (wait.length) extra.push('· ' + wait.join(' · ') + ' 대기');
+  // [2026-12-31 진단 3차례] 일일점검 고장과 멈춤, 답을 기다리는 급한 알림(맨 위) — DiagNote.js
+  var top = []; try { if (typeof dg_brief_ === 'function') { var dg = dg_brief_(); top = dg.top; bad = bad.concat(dg.bad); } } catch (e) { bad.push('· ⚠ 일일점검 결과를 읽지 못함: ' + brfErr_(e)); }
   var lines = bad.slice(0, 8);
+  if (top.length) lines.unshift('· 🚨 답을 기다리는 급한 알림 ' + top.length + ': ' + top.join(' · '));
   if (okN) lines.push('· ' + (bad.length ? '그 밖 ' : '') + '점검 ' + okN + '가지 정상');
-  return { head: '🌙 밤 점검 — ' + (bad.length ? '이상 ' + bad.length + '건' : '정상'), lines: lines.concat(extra), n: bad.length, quiet: !bad.length && !extra.length, bad: bad, extra: extra, okN: okN };
+  return { head: '🌙 밤 점검 — ' + (bad.length ? '이상 ' + bad.length + '건' : '정상'), lines: lines.concat(extra), n: bad.length, quiet: !bad.length && !extra.length && !top.length, bad: bad, extra: extra, okN: okN, top: top };
 }
 
 // ---------- 📌 오늘 할 일 ----------
@@ -234,6 +237,7 @@ function brfCompose_(title, P, queued, today, yest, take) {
   var nightDone = ''; try { nightDone = typeof tg_nightBrief_ === 'function' ? tg_nightBrief_(yest) : ''; } catch (e) { nightDone = ''; }
   var build = function (k) { // k = 할 일·일정에서 따로 적는 줄 수
     var out = [title];
+    if ((night.top || []).length) out.push('🚨 답을 기다리는 급한 알림 ' + night.top.length + ': ' + brfJoin_(night.top, 200)); // 답하실 때까지 맨 위
     if (keyWarn.length) out.push('🔑 고칠 때까지 날마다 ' + keyWarn.length + ': ' + brfJoin_(keyWarn.map(function (t) { return brfCut_(t.replace(/ — 설정 › .*$/, ''), 70); }), 150) + ' (설정 › 연결·열쇠 › 열쇠 관리)');
     if (!todo.failed && !todo.quiet) {
       var eum = (todo.lines || []).filter(function (l) { return /이음챗 답 기다리는/.test(l); })[0], ti = items(todo).filter(function (t) { return !/이음챗 답 기다리는/.test(t); });

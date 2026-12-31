@@ -94,6 +94,14 @@ function commSeamList_() {
       if (dg_judge_('진단-0219', null, null).판정 !== '못 봄') return '카드가 없는데 판정이 나옴';
       return '';
     } },
+    // [2026-12-31 3차례] 급한 고장 → 텔레그램 → 답 / 다시 알림 / 아침 브리핑
+    { 길: '급한 알림(진단의 급한 고장 → Diag.js가 봇으로 [확인][보류][나중에] → 답이 없으면 30분·2시간 뒤 다시 → 아침 브리핑 맨 위 DiagNote.js)', fn: function () {
+      if (typeof dg_alertRound_ !== 'function' || typeof dg_remind_ !== 'function' || typeof dg_brief_ !== 'function') return '급한 알림 코드가 이 판에 없음';
+      if ((dg_serve_({ action: 'diag_test' }) || {}).error !== '인증 실패') return '표 없이 부른 시험 경보가 막히지 않음';
+      if (String(brfNight_).indexOf('dg_brief_') < 0) return '아침 브리핑에 진단 줄이 없음';
+      if (typeof dg_noteSave_ !== 'function' || String(aiCostLog_).indexOf('dg_noteCost_') < 0) return '보고서·비용 쪽지를 적는 자리가 빠짐';
+      return '';
+    } },
     // [2026.11.14 보고서 정식 이름·한 폴더] 세무사님 "모든 보고서는 보고서명 정식 명명규칙에 따르도록" / "보고서폴더로 합치자" — 보고서 탭·넥스 저장 두 길·고객 창구·밤 갱신이 같은 함수(Code.js reportSaveTarget_)를 거친다
     { 길: '보고서 정식 이름·「보고서」 한 폴더(보고서 탭 uploadFile · 넥스 save_file_to_folder/export_to_google_doc → nxCaseReportTarget_ · 발행본은 외부보고서 .html만)', fn: function () {
       if (typeof reportCanonName_ !== 'function' || typeof reportSaveTarget_ !== 'function' || typeof reportIsCustomerVisible_ !== 'function') return '정식 이름 함수가 이 판에 없음';

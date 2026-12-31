@@ -35,7 +35,7 @@ function env(now) {
   const ctx = {
     JSON, Math, Number, String, Object, Array, RegExp, isFinite, Error, Date: D, console: { error() {}, log() {} },
     PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => (k in E.props ? E.props[k] : null), setProperty: (k, v) => { E.props[k] = String(v); }, getProperties: () => Object.assign({}, E.props) }) },
-    Utilities: { formatDate: fmt },
+    Utilities: { formatDate: fmt, newBlob: (t) => ({ getBytes: () => Buffer.from(String(t)) }) },
     SpreadsheetApp: { create: () => { E.made++; E.sheets.Sheet1 = mkSheet('Sheet1'); return ss; }, openById: (id) => { if (id !== 'SS1' || E.lost) throw new Error('시트를 열지 못함'); return ss; } },
     DriveApp: { getFileById: () => ({ moveTo() {} }) },
     getChiefManagerFolder_: () => folder('총괄'), ai_convFolder_: () => folder('대화'), sysAuditReportFolder_: () => folder('리포트'),
@@ -48,6 +48,7 @@ function env(now) {
   return E;
 }
 module.exports = { env };
+if (require.main !== module) return; // 다른 시험(diag-alert-check.js)이 흉내 자리만 가져다 씀
 
 // ---------- 실제 사본으로 ----------
 const arg = (n) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : null; };
@@ -67,7 +68,7 @@ const NOW = '2026-12-31 14:00', T = '2026-12-31 04:10';
 const card = (id, o) => Object.assign({ id: '진단-' + id, 묵음시간: 48, 값: null, 온전: true, 안본것: '안 본 것 가', 넘길곳: '시험팀' }, o);
 const CARDS = [card('0165', { 값: { 확인시작시: 8 }, 온전: false }), card('0208', { 묵음시간: 120, 값: { 주의: 100, 고장: 1000 } }), card('0218', { 값: { 주의: 30, 고장: 14 } }), card('0219', { 값: { 주의: 300, 고장: 360 } }), card('0243'), card('0326', { 값: { 주의: 1, 고장: 3 } }), card('0339', { 값: { 시간: 24, 주의: 1, 고장: 3 } }),
   card('0370', { 값: { 주의: 1, 고장: 10 } }), card('0376', { 값: { 주의: 1, 고장: 5 } }), card('0377'), card('0378', { 값: { 확인시작시: 8 } }), card('0379', { 값: { 주의: 1, 고장: 10 } }), card('0381', { 값: { 주의: 1, 고장: 20 } }), card('0493', { 값: { 주의: 1, 고장: 99 } }), card('0512'), card('0541'), card('0623'), card('0629'), card('0630'), card('0631'), card('0636'),
-  card('0638', { 값: { 시간: 24, 주의: 1, 고장: 10 } }), card('0670', { 값: { 고장: 3 } }), card('0317', { 못보는까닭: '읽을 곳 없음' })];
+  card('0638', { 값: { 시간: 24, 주의: 1, 고장: 10 } }), card('0670', { 값: { 고장: 3 } }), card('0998', { 못보는까닭: '읽을 곳 없음' })];
 const items = (ids) => ids.map((k, i) => ({ id: '진단-' + k, no: '1-' + (i + 1), 분야: '분야', 묶음: '묶음', 물음: '시험 물음 ' + k, 보는법: '=보는 법', 단서: '', 판정방식: 'G', 원래주기: '일', 담당: '가팀', 점검: ['0208', '0379'].includes(k) ? '일일-매주' : '일일-날마다', 재는길: '기록' }));
 function good(now) { // 모두 탈 없는 자료
   const E = env(now || NOW); E.verify = true;
@@ -78,6 +79,7 @@ function good(now) { // 모두 탈 없는 자료
   E.imp = { generatedAt: '2026-12-31 13:00', requestsOk: true, requests: [], cxAi: { revertWarn: [] } };
   E.errs = [{ at: '2026-12-31 09:00:00', kind: 'perf', message: '느림' }];
   E.aud = { at: T, ai: { blocked: [], masked: 3 } }; E.card = { days: [{ at: '2026-12-31 13:00', beatsMiss: [], pc: { late: false } }] }; E.ready = { at: T, problem: '' };
+  E.put('_종합진단', '바깥결과.json', { at: T, screens: { at: T, items: [{ n: 'a', r: '열림', c: 200, ms: 1 }] } });
   E.flush = () => { E.put('대화', '_무료몫결과.json', E.free); E.put('대화', '_환경감시결과.json', E.envw); E.put('대화', '_개선후보.json', E.imp); E.put('대화', '_오류기록.json', E.errs); E.put('대화', '_셀프혁신_성적표.json', E.card); E.put('대화', '_셀프혁신_준비.json', E.ready); E.put('리포트', '점검결과_최신.json', E.aud); };
   E.flush();
   Object.assign(E.props, { 'UW_RT_20261231_아침 브리핑': '[1,5000,5000]', 'UW_RT_20261231_1분 틱': '[9,9,9]', aw_nightly_last: JSON.stringify({ at: T, 기한: 5, 미수: 0, 멈춤: 0 }), aw_ledger_health: JSON.stringify({ at: T, 사건: 1, 빨강: 0, byId: { a: { 빨강: false } } }), TS_LATE: '{"20261220":{"n":4}}', KEY_BAD_SINCE: '{}',
@@ -92,9 +94,9 @@ const one = (id, fn) => { const E = good(); fn(E); E.flush(); const r = E.run();
 // 1. 정상
 let E = good(), r = E.run();
 ok(r.ok && !r.more && r.done === 24 && r.total === 24, '한 번에 끝 ' + JSON.stringify(r));
-CARDS.forEach((c) => { const k = c.id.slice(3), want = k === '0317' || k === '0165' ? '못 봄' : '정상'; ok(E.v(k) === want, k + ' 탈 없는 자료 → ' + want + ', 받은 ' + E.v(k) + ' ' + (E.row(c.id) || {}).까닭); });
+CARDS.forEach((c) => { const k = c.id.slice(3), want = k === '0998' || k === '0165' ? '못 봄' : '정상'; ok(E.v(k) === want, k + ' 탈 없는 자료 → ' + want + ', 받은 ' + E.v(k) + ' ' + (E.row(c.id) || {}).까닭); });
 ok(/일부만 봄/.test(E.row('진단-0165').까닭) && /안 본 것 가/.test(E.row('진단-0165').까닭) && E.row('진단-0165').근거, '일부만 보는 카드는 탈이 없어도 정상이 아님');
-ok(E.row('진단-0317').까닭 === '읽을 곳 없음', '재는 법이 없으면 까닭을 적음');
+ok(E.row('진단-0998').까닭 === '읽을 곳 없음', '재는 법이 없으면 까닭을 적음');
 ok(E.rows('물음').filter((o) => o['지금 판정'] === '정상').every((o) => o.근거), '정상마다 근거가 있음');
 ok(E.row('진단-0900')['지금 판정'] === '' && E.rows('먼저 적을 것').length === 1, '종합 물음은 안 보고, 먼저 적을 것 탭에 한 줄');
 ok(E.row('진단-0165')['보는 법'] === '=보는 법', '=로 시작하는 글이 셈식이 되지 않음');
