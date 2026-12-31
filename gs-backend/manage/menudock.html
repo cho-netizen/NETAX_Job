@@ -156,7 +156,7 @@
     [].forEach.call(inner.children, function(el){
       if (el.classList.contains('menu-group-label')){ endGroup(); head = el; left = 0; return; }
       if (el.getAttribute('data-view') === 'settings'){ left = 1; endGroup(); head = null; return; }
-      if (el.classList.contains('menu-item') && !el.classList.contains('nx-docked') && !(lay === 'pc' && el.classList.contains('menu-field'))) left++; // PC에서 안 보이는 현장 줄은 세지 않는다
+      if (el.classList.contains('menu-item') && getComputedStyle(el).display !== 'none') left++; // 이 기기에서 안 보이는 줄(PC의 현장 줄, 폰에서 접어 둔 줄)은 세지 않는다
     });
     endGroup();
     drawDock_(true);
@@ -314,6 +314,9 @@
   window.addEventListener('resize', later_);
   try { new ResizeObserver(function(){ if (!drag) place_(); }).observe(dock); } catch (e) {} // 로그인 뒤 처음 보일 때·묶음 크기가 바뀔 때 자리 다시 잡기
   document.addEventListener('nx-layout-change', later_);
+  // 폰 메뉴를 펴고 접으면(#sideMenu.show-more) 묶음 이름도 다시 셈 — 「더 보기」 누름은 script.html이 가로채므로 상태를 본다
+  var menu_ = document.getElementById('sideMenu'), more_ = menu_.classList.contains('show-more');
+  new MutationObserver(function(){ var on = menu_.classList.contains('show-more'); if (on !== more_){ more_ = on; later_(); } }).observe(menu_, { attributes:true, attributeFilter:['class'] });
   document.addEventListener('nx-cover-change', later_);
   new MutationObserver(later_).observe(document.documentElement, { attributes:true, attributeFilter:['style'] }); // 글자 크기(--nx-font-zoom)
   new MutationObserver(here_).observe(inner, { attributes:true, attributeFilter:['class'], subtree:true });

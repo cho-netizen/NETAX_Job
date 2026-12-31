@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-31 07:01 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-31 07:15 UTC) -->
   <base target="_top">
   <!-- [2026-12-24] 공용 PC — 세무사님 「언제어디서든 항상 같은 환경」·전자책상 검토서에서 찾은 흠(남의 PC에서 넥스를 쓰고 창만 닫으면
      고객 이름·사건 내용 사본이 그 브라우저에 남음) → 「권커푸배」.
@@ -1960,7 +1960,9 @@
         <!-- [2026.11.01] 세무사님 "오늘 항목에 오늘할일이 들어있는데, 그냥 <오늘>이라고만 하자" — 묶음 이름과 줄 이름이 겹쳐 줄 하나로 -->
         <div class="menu-item active" data-view="dashboard">📊 대시보드</div><!-- [2026-12-31] 화면 머리의 [오늘|주간]으로 주간(orgchart.html)도 여기서 — 세무사님 「오늘 / 주간 … 둘 중 하나를 선택할 수 있도록 하여 탭을 간소화」 -->
 
-        <div class="menu-group-label" data-phone-more>접수</div>
+        <!-- [2026-12-31] 이음챗을 고객·돈에서 접수 맨 위로 — 새 문의가 들어오는 곳(세무사님 「이음챗의 위치는 적절한가?」 → 「옮커반」). 폰에서 접지 않아도 보이게 묶음 이름은 늘 보임 -->
+        <div class="menu-group-label">접수</div>
+        <div class="menu-item" data-view="eumchat">💬 이음챗</div><!-- [2026.11.30] 고객과 주고받는 대화방(manage/eumchat.html) — 고객은 홈페이지 netax.kr 「고객 창구」로 들어온다 -->
         <div class="menu-item" data-view="booking" data-phone-more>📅 예약·상담</div>
         <div class="menu-item" data-view="memo-text" data-phone-more>📝 메모</div><!-- [2026.11.14] 세무사님 "<의뢰 메모> 탭을 <메모>로 변경하고, 일반메모와 필기메모를 하나의 창으로" — 글·손글씨 탭 -->
 
@@ -1988,7 +1990,6 @@
 
         <div class="menu-group-label">고객·돈</div>
         <div class="menu-item" data-view="clientmanage">🙋 고객</div>
-        <div class="menu-item" data-view="eumchat">💬 이음챗</div><!-- [2026.11.30] 고객과 주고받는 대화방(manage/eumchat.html) — 고객은 홈페이지 netax.kr 「고객 창구」로 들어온다 -->
         <div class="menu-item" data-view="collections" data-phone-more>💰 수금</div>
 
         <div class="menu-group-label" data-phone-more>자료</div>
@@ -93346,7 +93347,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     [].forEach.call(inner.children, function(el){
       if (el.classList.contains('menu-group-label')){ endGroup(); head = el; left = 0; return; }
       if (el.getAttribute('data-view') === 'settings'){ left = 1; endGroup(); head = null; return; }
-      if (el.classList.contains('menu-item') && !el.classList.contains('nx-docked') && !(lay === 'pc' && el.classList.contains('menu-field'))) left++; // PC에서 안 보이는 현장 줄은 세지 않는다
+      if (el.classList.contains('menu-item') && getComputedStyle(el).display !== 'none') left++; // 이 기기에서 안 보이는 줄(PC의 현장 줄, 폰에서 접어 둔 줄)은 세지 않는다
     });
     endGroup();
     drawDock_(true);
@@ -93504,6 +93505,9 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   window.addEventListener('resize', later_);
   try { new ResizeObserver(function(){ if (!drag) place_(); }).observe(dock); } catch (e) {} // 로그인 뒤 처음 보일 때·묶음 크기가 바뀔 때 자리 다시 잡기
   document.addEventListener('nx-layout-change', later_);
+  // 폰 메뉴를 펴고 접으면(#sideMenu.show-more) 묶음 이름도 다시 셈 — 「더 보기」 누름은 script.html이 가로채므로 상태를 본다
+  var menu_ = document.getElementById('sideMenu'), more_ = menu_.classList.contains('show-more');
+  new MutationObserver(function(){ var on = menu_.classList.contains('show-more'); if (on !== more_){ more_ = on; later_(); } }).observe(menu_, { attributes:true, attributeFilter:['class'] });
   document.addEventListener('nx-cover-change', later_);
   new MutationObserver(later_).observe(document.documentElement, { attributes:true, attributeFilter:['style'] }); // 글자 크기(--nx-font-zoom)
   new MutationObserver(here_).observe(inner, { attributes:true, attributeFilter:['class'], subtree:true });
