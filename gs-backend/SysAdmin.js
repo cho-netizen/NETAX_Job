@@ -237,6 +237,7 @@ function sysAdminBeforeSave_(file, body) {
   if (!kind) return null;
   if (kind === 'improve') return { error: '개선요구사항.md는 서버가 글자 수로 새 요청을 가려내는 파일이라 고쳐 저장하지 않습니다 — 새 요청은 오른쪽 아래 💬 단추(개선 건의 적기, Alt+Q)로 적어 주세요.' };
   if (body) delete body.reportMeta;
+  if (kind === 'bm' && typeof og_kick_ === 'function' && /^넥스_/.test(String(file.getName()).normalize('NFC'))) og_kick_(); // [2026-12-31] 저장하시면 다음 1분 점검이 조직 문서를 함께 맞춘다
   var backedUp = false;
   try {
     var ps = file.getParents();

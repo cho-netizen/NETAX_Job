@@ -179,6 +179,8 @@ try { require("./nex-trim-check.js").bad.forEach((b) => block.push("넥스 앞 �
 try { require("./nex-tool-load-check.js").bad.forEach((b) => block.push("넥스 도구 꺼내기: " + b)); } catch (e) { block.push("넥스 도구 꺼내기 시험을 못 돌림: " + String((e && e.message) || e).slice(0, 200)); }
 // [2026-12-31 위임전결규정] 팀이 정할 수 없는 것은 저장 함수 안에서 막히고, 스스로 정한 것은 「전결」에 남는지(tools/delegate-check.js)
 try { require("./delegate-check.js").bad.forEach((b) => block.push("위임전결: " + b)); } catch (e) { block.push("위임전결 시험을 못 돌림: " + String((e && e.message) || e).slice(0, 200)); }
+// [2026-12-31 조직 문서 연동] 한 곳을 고치면 나머지가 따라오는지, 화면 이름이 바뀌었으면 옮길 목록에 더한다(tools/org-sync-check.js·org-names.js)
+try { require('./org-names.js').main(); require('./org-sync-check.js').bad.forEach((b) => block.push('조직 문서 연동: ' + b)); } catch (e) { block.push('조직 문서 연동 시험을 못 돌림: ' + String((e && e.message) || e).slice(0, 200)); }
 // [2026-12-31 사건 담당자] 담당 정하기·검토서 심사·맡긴 일 돌려받기(tools/nex-seat-check.js)
 try { require("child_process").execFileSync(process.execPath, [require("path").join(__dirname, "nex-seat-check.js")], { encoding: "utf8", timeout: 60000 }); } catch (e) { block.push("사건 담당자: " + String((e && e.stdout) || e).slice(0, 300)); }
 // [2026-12-30 나-1] 팀 AI 표시 셋과 막는 규칙·팀 도구가 일하는 도중 바뀌지 않는지(tools/nex-team-ai-check.js)

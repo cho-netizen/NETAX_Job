@@ -321,7 +321,7 @@ function or_prompt_(o, manual) {
     + '- 서식(office_form)·장부(case_ledger) 같은 사건 도구는 사건을 이어야 돈다. 사건이 없다고 나오거나 목록에 없으면 「도구가 없다」고 멈추지 말고 case_link로 그 사건을 이은 뒤 쓴다. 이을 사건이 없는 일이면 그렇게 적는다.\n'
     + '- 신고 제출·고객에게 보내기·돈·지우기·사건 완료와 취소·운영 반영은 대표만 한다. 준비까지만 하고, 무엇이 남았는지 result에 적는다. 이 자리에는 [실행] 카드를 누를 분이 없으니 카드로 넘기지 않는다.\n'
     + '- 질문은 서류로 답이 확인된 것만 「확인」으로 닫는다(어느 서류 어느 값인지 note에). 대표께 여쭌 질문과 「무시」는 대표만, 「보류」는 ' + OR_COORD_ + '만 한다.\n'
-    + (OR_DELE_CAN_[o.team] ? '- 이 자리에서 스스로 정한 것(전결)이 있으면 보고할 때 decided에 넣는다 — kind는 ' + OR_DELE_CAN_[o.team].replace(/\|/g, '·') + ' 가운데 하나. 그 밖의 결정은 대표께 여쭌다.\n' : '')
+    + (or_deleCan_(o.team) ? '- 이 자리에서 스스로 정한 것(전결)이 있으면 보고할 때 decided에 넣는다 — kind는 ' + or_deleCan_(o.team).replace(/\|/g, '·') + ' 가운데 하나. 그 밖의 결정은 대표께 여쭌다.\n' : '')
     + (chief ? '- 열린 지시의 기한은 work_order do=due(id·due·why)로, GAS가 팀을 가르지 못한 지시의 팀은 do=move(id·team·why)로 정한다. 법정기한과 대표가 정하신 값·팀·기한은 바꾸지 못한다.\n'
       + '- 큰일을 나눌 때는 보고에 split을 넣는다: 팀마다 team·text(그 팀이 할 몫)·out, 이끄는 팀에 lead, 먼저 끝나야 하는 팀은 after. GAS가 그대로 맡긴다. 이끄는 팀은 after에 나머지 팀을 모두 넣어 마지막에 답 한 장을 내게 한다. 나눈 팀끼리는 돌려보내지 못한다. 한 팀이 끝낼 수 있는 일은 나누지 않는다.\n'
       + '- 올라온 막힌 일은 보고에 settle을 넣어 하나씩 푼다: id, how(이어하기 = 정한 것을 text에 적으면 그 팀이 이어 함 / 여쭘 = 대표께 여쭐 것을 text에 후보와 함께), why(근거 서류). 서류로 가려지는 것만 정한다. 세법 해석이 갈리는 것, 돈, 고객에게 할 말은 스스로 정하지 않고 의견을 나란히 적어 여쭘으로 한다.\n' : '')
@@ -521,12 +521,12 @@ function or_tool_(input, body) {
     if (!mine) return { ok: false, error: '업무지시 일감 안에서만 보고한다' };
     var files = Array.isArray(i.files) ? i.files.join('\n') : String(i.files || ''), res = String(i.result || '').trim(), why = String(i.blocked || '').trim();
     if (!res && !why) return { ok: false, error: 'result(결과) 또는 blocked(막힌 까닭)가 있어야 한다' };
-    var dec = (Array.isArray(i.decided) ? i.decided : []).filter(function (x) { return x && x.what; }).slice(0, 10), can = String(OR_DELE_CAN_[mine.team] || '').split('|');
+    var dec = (Array.isArray(i.decided) ? i.decided : []).filter(function (x) { return x && x.what; }).slice(0, 10), can = or_deleCan_(mine.team).split('|');
     if (body.jslip && body.jslip.list) { var jb = jt_report_(i, body.messages, body.jslip); if (jb) return JSON.parse(jb); } // [2026-12-31] 판단팀 결론을 글자 그대로 옮겼나(한 번만 돌려보냄)
     var sp = or_splitBad_(i.split, mine); if (sp) return { ok: false, error: sp };
     var bk = OR_WHY_K_.indexOf(String(i.blocked_kind || '')) >= 0 ? String(i.blocked_kind) : ''; if (why) why = '[' + (bk || or_whyKind_(why)) + '] ' + why.replace(/^\[[^\]]{1,6}\]\s*/, '');
     var ng = dec.filter(function (x) { return !x.why || can.indexOf(String(x.kind || '')) < 0; })[0];
-    if (ng) return { ok: false, error: '전결로 적을 수 없는 것이 있다: 「' + String(ng.what).slice(0, 60) + '」 — ' + (!OR_DELE_CAN_[mine.team] ? '이 자리는 decided를 쓰지 않는다' : 'kind는 ' + can.join('·') + ' 가운데 하나, why(근거)도 적는다') + '. 규정에 없는 결정은 대표께 여쭐 것으로 result에 적는다' };
+    if (ng) return { ok: false, error: '전결로 적을 수 없는 것이 있다: 「' + String(ng.what).slice(0, 60) + '」 — ' + (!or_deleCan_(mine.team) ? '이 자리는 decided를 쓰지 않는다' : 'kind는 ' + can.join('·') + ' 가운데 하나, why(근거)도 적는다') + '. 규정에 없는 결정은 대표께 여쭐 것으로 result에 적는다' };
     var bad = '', r = or_set_(mine.id, String(mine.job || ''), function (o) {
       if (o.status !== '하는 중') return false;
       // [2026.12.30] 결과를 낸 뒤 「보고함」 한마디로 또 보고하면 앞 결과가 지워졌다 — 이번에 받은 결과가 있으면 훨씬 짧은 두 번째 보고로 덮지 않는다
@@ -572,6 +572,7 @@ function or_chief_(d, i, mine) {
   var me = mine.team;
   if (!o || !or_isOpen_(o) || o.id === mine.id) return { ok: false, error: '열린 지시가 아니다: ' + String(i.id || '') };
   if (!why) return { ok: false, error: 'why(까닭)를 적는다' };
+  if (!or_deleHas_(me, d === 'move' ? '주관팀 정하기' : '중간 기한', true)) return no('위임전결규정이 이 자리에 맡기지 않은 일이다');
   if (d === 'move') {
     if (o.log.indexOf('세무사님이 고르심') >= 0) return no('대표가 팀을 고르신 지시다');
     if (or_pick_(o.text).team) return no('대표 말씀이나 업무분장표로 팀이 정해진 지시다');

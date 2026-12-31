@@ -19792,6 +19792,7 @@ function cpWatchTick_(touched, started, DEADLINE, mark0) {
   mark('감시 — 저절로 이어 하기');
   try { if (typeof or_tick_ === 'function') { var orT = or_tick_(); if (orT) { if (orT.error) out.lines.push('업무지시 실패: ' + String(orT.error).slice(0, 80)); else if (orT.fixed || orT.ended || orT.started) out.lines.push('업무지시 고침 ' + (orT.fixed || 0) + ' · 끝남 ' + (orT.ended || 0) + (orT.started ? ' · 시작 ' + orT.started : '')); } } } catch (e) { out.lines.push('업무지시 실패: ' + String(e && e.message || e).slice(0, 80)); } // [2026-12-25 업무지시] 
   mark('감시 — 업무지시');
+  try { if (typeof og_tick_ === 'function') { var ogT = og_tick_(); if (ogT) { if (ogT.error) out.lines.push('조직 문서 연동 실패: ' + String(ogT.error).slice(0, 80)); else if (ogT.fixed) out.lines.push('조직 문서 연동 ' + ogT.fixed + '개 고침 — ' + ogT.did.slice(0, 5).join(', ')); } } } catch (e) { out.lines.push('조직 문서 연동 실패: ' + String(e && e.message || e).slice(0, 80)); } // [2026-12-31] 한 곳을 고치시면 나머지도(OrgSync.js)
   try { const fp = cpFirstPassScan_(started, DEADLINE); if (fp) out.lines.push('첫 바퀴 ' + fp); } catch (e) { out.lines.push('첫 바퀴 찾기 실패: ' + String(e && e.message || e).slice(0, 80)); } // [2026.11.13 5차 가]
   mark('감시 — 첫 바퀴 찾기');
   try { cpFlowQueueRun_(started, DEADLINE).forEach(function (s) { out.lines.push('장부 적기 ' + s); out.flow = (out.flow || 0) + 1; }); } catch (e) { out.lines.push('장부 적기 실패: ' + String(e && e.message || e).slice(0, 100)); } // [2026.10.29 계획서 2단계]

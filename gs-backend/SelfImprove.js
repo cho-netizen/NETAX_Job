@@ -625,7 +625,7 @@ function si_set_(body) {
     var book = si_book_(), rows = si_read_(book.sh), o = rows.filter(function (x) { return x.id === id; })[0], today = si_today_();
     if (!o) return { ok: false, error: id + ' 줄이 장부에 없음' };
     var act = (st === '닫음' || st === '넘김') && or_actor_(); // [2026-12-31 위임전결규정] 업무지시로 닫을 때 — 혁신실만, 급한 것과 대표 건의는 대표만
-    if (act && (act.team !== '혁신실' || /^req:/.test(o.fp) || +o.pri === 1)) return { ok: false, error: '개선 줄은 혁신실만 닫고, 급한 것과 대표 건의는 대표만 닫습니다 — 닫지 말고 결과에 적는다' };
+    if (act && (!or_deleHas_(act.team, '개선 줄 닫기', act.team === '혁신실') || /^req:/.test(o.fp) || +o.pri === 1)) return { ok: false, error: '개선 줄은 혁신실만 닫고, 급한 것과 대표 건의는 대표만 닫습니다 — 닫지 말고 결과에 적는다' };
     if (act) why = ('혁신실: ' + why).slice(0, 200);
     if (closeNoFix && (+o.seen || 0) >= 3) return { ok: false, error: id + '는 ' + o.seen + '번 되풀이된 줄이라 「결함 아님」만으로 닫지 않습니다 — 고친 커밋(또는 바깥 원인·세무사님 몫)을 까닭에 적어 주세요' };
     o.status = st; o.changed = today; o.why = why || (st === '새로' ? '다시 엶(' + today + ')' : o.why);
