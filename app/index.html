@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-31 15:13 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-31 16:54 UTC) -->
   <base target="_top">
   <!-- [2026-12-24] 공용 PC — 세무사님 「언제어디서든 항상 같은 환경」·전자책상 검토서에서 찾은 흠(남의 PC에서 넥스를 쓰고 창만 닫으면
      고객 이름·사건 내용 사본이 그 브라우저에 남음) → 「권커푸배」.
@@ -6909,13 +6909,31 @@ function nxMdOpenWindow(title, src, opts){
     var end = new Date(); end.setDate(end.getDate() + after);
     return { startDate: toStr(start), endDate: toStr(end) };
   }
+  // [2027-01-01 셀프혁신] 날짜가 바뀐 뒤 처음 열면 조회 기간이 달라 지난 값이 없는 것으로 쳐서, 서버 답(13~41초)이 올 때까지 일정 칸만 「불러오는 중」이었다.
+  //  같은 범위로 받아 둔 지난 나흘 안의 값이 있으면 오늘부터의 일정만 먼저 그리고 「몇 시간 전에 받은 값」 띠를 붙인다. 새 값이 오면 그대로 바뀐다.
+  function dashCalOldFirst_(){
+    var tok = null; try { tok = sessionStorage.getItem('nxManageSessionToken'); } catch (e) {}
+    if (!tok || !window.nxLocalCache_) return;
+    var r = dashCalRangeDates_(), keyOf = function(x){ return 'gas_get_calendar_events_' + JSON.stringify(x); };
+    if (window.nxLocalCache_.get(keyOf(r))) return; // 오늘 받은 값이 있으면 nxCacheFirstOnce_가 그린다
+    var back = function(ymd, n){ var p = ymd.split('-'); return dashYmd_(new Date(+p[0], +p[1] - 1, +p[2] - n)); };
+    for (var n = 1; n <= 4; n++){
+      var old = window.nxLocalCache_.get(keyOf({ startDate: back(r.startDate, n), endDate: back(r.endDate, n) }));
+      if (!old || !Array.isArray(old.r.일정)) continue;
+      dashCalItems_ = old.r.일정.filter(function(ev){ return String(ev.시작).slice(0, 10) >= r.startDate || String(ev.종료 || '') > r.startDate + ' 00:00'; });
+      if (!dashCalItems_.length) return; // 남은 것이 없으면 「없습니다」로 잘못 보이지 않게 그대로 기다린다
+      dashCalDraw_(dashCalItems_); nxStaleMark_(document.getElementById('dashCalendar'), old.t);
+      return;
+    }
+  }
   function loadDashCalendar_(){
+    dashCalOldFirst_();
     nxCacheFirstOnce_('get_calendar_events', dashCalRangeDates_(), 'dashCalendar').then(function(res){ // [2026-12-02 여는 속도] 지난 값 먼저(그동안 단추 막음)
-      var box = document.getElementById('dashCalendar');
+      var box = document.getElementById('dashCalendar'); nxStaleClear_(box);
       if (res.error){ box.innerHTML = '<div class="empty-row">오류: ' + esc(res.error) + '</div>'; return; }
       dashCalItems_ = res.일정 || [];
       dashCalDraw_(dashCalItems_);
-    }).catch(function(e){ document.getElementById('dashCalendar').innerHTML = '<div class="empty-row">오류: '+esc(e.message)+'</div>'; });
+    }).catch(function(e){ nxStaleClear_(document.getElementById('dashCalendar')); document.getElementById('dashCalendar').innerHTML = '<div class="empty-row">오류: '+esc(e.message)+'</div>'; });
   }
   // [2026-12-03 체감속도 4차] 그리기를 따로 — 일정을 넣고·고치고·지우면 서버 답을 기다리지 않고 가진 목록으로 바로 다시 그린다
   var dashCalItems_ = [];
