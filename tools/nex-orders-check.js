@@ -21,7 +21,7 @@ const props = {}, cache = {}, jobs = {}, files = {}, sent = [], manuals = ['넥�
 let locked = false, lockFail = false, manualBroken = false;
 let TABLE = '| 팀 | 맡는 일 | 내놓는 것 | 맡지 않는 일 |\n|---|---|---|---|\n| 나팀 [GAS+클AP] | 예규와 판례 찾기, 지침 고치기 | 원문과 근거 | 없음 |\n| 다팀 [GAS+젬AP] | 홍보 문구, 안내장 | 안내장 | 없음 |\n| 라팀 [GAS+클AP] | 서식 양식 점검, 계산 견주기 | 점검표 | 없음 |\n';
 const ctx = {
-  DEFAULT_MODEL: 'S', HIGH_MODEL: 'O', CASEPROC_AI_LIGHT_MODEL_: 'H',   console: { log() {}, error() {} }, Date: D, Utilities: { formatDate: (d, z, f) => fmt(d, f) },
+  DEFAULT_MODEL: 'S', HIGH_MODEL: 'O', CASEPROC_AI_LIGHT_MODEL_: 'H',   console: { log() {}, error() {} }, Date: D, Utilities: { formatDate: (d, z, f) => fmt(d, f), sleep() {} },
   PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] || null, setProperty: (k, v) => { props[k] = v; } }) },
   CacheService: { getScriptCache: () => ({ get: k => (cache[k] && cache[k].t > now ? cache[k].v : null), put: (k, v, s) => { cache[k] = { v, t: now + s * 1000 }; }, remove: k => { delete cache[k]; } }) },
   SpreadsheetApp: { create: () => { created++; return book; }, openById: () => { if (openFail) throw new Error('못 엶'); return book; }, newDataValidation: () => chain({}) },

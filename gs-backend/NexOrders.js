@@ -200,8 +200,10 @@ function or_due_(text, pri) {
 }
 // [2026-12-31] 「상속세 신고기한 홍보 글」은 기한이 걸린 일이 아니라 기한을 다루는 글이다 — 사건이 있거나 말씀에 날짜·임박한 말이 있을 때만 법정기한
 function or_pri_(text, urgent, caseId) { var t = String(text || ''), w = /법정\s*기한|신고\s*기한|납부\s*기한|제출\s*기한/; return w.test(t) && (caseId || /\d\s*(월|일)|\d[-.\/]\d|오늘|내일|모레|글피|이번\s*(주|달)|다음\s*(주|달)|까지|임박|지났|지나기|넘기|놓치|남았/.test(t)) ? '법정기한' : (urgent || /급하|급히|당장|긴급|지금 바로/.test(t)) ? '급함' : '보통'; }
+// 「파일을 만들지 마라」·「파일은 필요 없다」는 파일을 내놓으라는 말이 아니다 [2026-12-31]
+var OR_NOFILE_RE_ = /(보고서|검토서|계획서|파일|문서|표)[^.\n]{0,30}?(만들|작성하|저장하|쓰|남기|고치|내놓)지\s*[는도]?\s*(말|마|않)[가-힣]*|(파일|문서)[은는이가도]?\s*(필요\s*없|없이|없어도)[가-힣]*/g;
 function or_out_(text, out, kind) {
-  var o = String(out || '').replace(/^(파일|답)\s*—\s*/, '').trim(), t = String(text || '');
+  var o = String(out || '').replace(/^(파일|답)\s*—\s*/, '').trim(), t = String(text || '').replace(OR_NOFILE_RE_, ' ');
   var file = kind ? kind === 'file' : (/^파일/.test(String(out || '')) || /(보고서|검토서|계획서|파일|문서|표)[^.]{0,12}(만들|작성|저장|써|쓰)/.test(t));
   return (file ? '파일 — ' : '답 — ') + (o || (file ? '만든 문서' : '물으신 것의 답과 근거'));
 }
@@ -278,8 +280,11 @@ function or_startNext_(quick) {
   if (later) or_kick_();
   if (!got || got.error || !got.job) return null;
   var man = null, err = '';
-  try { man = toolLoadBusinessManager(OR_MANUAL_ + got.team); } catch (e) { err = '시작하지 못했습니다 — ' + e.message; }
-  if (!err && (!man || man.error || !man.content)) err = got.team + ' 매뉴얼 파일을 읽지 못했습니다';
+  for (var mi = 0; mi < 3 && !(man && man.content); mi++) { // 드라이브가 잠깐 못 읽는 때가 있어 세 번까지 — 그래도 안 되면 까닭을 함께 남긴다 [2026-12-31]
+    if (mi) Utilities.sleep(1500 * mi);
+    try { man = toolLoadBusinessManager(OR_MANUAL_ + got.team); } catch (e) { man = { error: e.message }; }
+  }
+  if (!man || man.error || !man.content) err = got.team + ' 매뉴얼 파일을 읽지 못했습니다 — ' + String((man && man.error) || '빈 파일').slice(0, 160);
   if (!err && way !== 'nex') {
     var w = or_runWay_(way, got, man.content);
     if (w.toNex) { // 그 길로 보낼 수 없는 일 — 넥스가 한다
@@ -402,6 +407,7 @@ function or_again_(id, more, who) { // [2026-12-31] 빈 말도 된다(처음부�
     if (o.status !== '확인 기다림' && o.status !== '막힘' && o.status !== '끝') return false;
     if (more) o.text += '\n' + (who ? who + '이 정한 것(' : '덧붙이신 말씀(') + or_day_().slice(5) + '): ' + more.slice(0, 2000);
     o.result = (o.result ? o.result + (o.why ? '\n막힌 까닭: ' + o.why : '') : o.why).slice(0, 3000); if (/^plan:/.test(o.wait)) o.wait = ''; o.why = ''; o.files = ''; o.job = ''; o.status = '받음'; if (o.due < or_day_()) o.due = or_due_(more, o.pri);
+    if (/^파일/.test(o.out) && more.search(OR_NOFILE_RE_) >= 0 && !/^파일/.test(or_out_(more))) o.out = '답 — 물으신 것의 답과 근거'; // 파일이 필요 없다고 하셨으면 파일을 기다리지 않는다
     or_log_(o, who ? who + '이 정해 이어 함' : more ? '말씀을 덧붙여 다시' : '다시 시키심');
   });
   if (r && r.success) or_go_();
