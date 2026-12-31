@@ -1,33 +1,27 @@
 <!-- [2026-12-29 개선#S-0238·S-0241] 메뉴판과 떠 있는 단추를 한 표로 — 계획서 메뉴판_플로트버튼_스마트폰_계획서_20261229 (세무사님 「권장대로 하라」)
      · 왼쪽 메뉴 줄(.menu-item)이 곧 표다. 줄마다 「메뉴판」 또는 「단추」 중 한 곳에만 보인다. 새 메뉴를 더하면 저절로 단추로도 뺄 수 있다.
-     · 단추는 브라우저 창 오른쪽 아래에 고정 — 넥스 창을 넓히거나 옮겨도 안 움직인다. PC·태블릿은 오른쪽 끝 띠를 비워 아무것도 안 덮는다.
+     · [2026-12-31] 단추 묶음 — 세무사님 「띠를 없애고 … 버튼 딱 3개로 구성된 버튼묶음을 화면 아무곳이나 끌어서 가져다 놓을 수 있도록 … 디폴트는 화면 정중앙 … 마지막 1개속에는 표시되지 않은 버튼을 모두 넣어라」
+       화면 위에 떠 있고(자리를 비우지 않음) 앞 두 칸은 고른 단추, 셋째 칸 「⋯」에 나머지 전부. 놓은 자리는 기기 갈래마다 비율로 기억해 창 크기가 바뀌어도 화면 안에 있다.
      · 단추로 옮긴 줄을 누르면 원래 메뉴 줄의 일을 그대로 한다(여기서 따로 여는 길을 만들지 않는다). 고른 것은 기기 갈래(PC·태블릿·폰)마다 따로 기억.
      · script.html 다음에 불러온다(nxLs_·nxFieldOpen_ 사용). 서버는 부르지 않는다. -->
 <style>
-  body.lay-pc, body.lay-tablet{ --nx-fab-pad:16px; } /* 단추가 오른쪽 띠로 가서 화면 아래를 72px씩 비울 까닭이 없음 */
-  body{ --nx-dock-w:0px; }
-  body.lay-pc{ --nx-dock-w:48px; }
-  body.lay-tablet{ --nx-dock-w:52px; }
-  body.nx-dock-none, body.nx-present, body.lay-phone, body.lay-cover, html.ec-solo body{ --nx-dock-w:0px; }
-  #appRoot{ padding-right:var(--nx-dock-w); box-sizing:border-box; }
+  body.lay-pc, body.lay-tablet{ --nx-fab-pad:16px; } /* 단추 묶음은 끌어서 비키므로 화면 아래를 72px씩 비울 까닭이 없음 */
   /* 예전 떠 있는 단추 넷은 일(누름 처리)만 남기고 보이지 않는다 */
   #globalHelpBtn, #nxSuggestBtn, #nxHandMemoBtn, #nxPresentBtn{ display:none !important; }
   #sideMenu .menu-item.nx-docked, #sideMenu .menu-group-label.nx-docked{ display:none !important; }
 
-  #nxDock{ position:fixed; right:0; top:0; bottom:0; width:var(--nx-dock-w); z-index:60; background:var(--navy); display:flex; flex-direction:column-reverse; align-items:center; padding-bottom:8px; box-sizing:border-box; }
+  #nxDock{ position:fixed; left:0; top:0; z-index:1001; display:flex; gap:2px; padding:4px; border-radius:14px; background:var(--navy); border:1px solid rgba(255,255,255,.28); box-shadow:0 4px 16px rgba(0,0,0,.36); box-sizing:border-box; cursor:grab; touch-action:none; user-select:none; -webkit-user-select:none; }
   html.nx-dark #nxDock{ background:#0b1120; }
-  body.lay-phone #nxDock{ top:auto; bottom:calc(168px + env(safe-area-inset-bottom, 0px)); right:8px; width:48px; background:none; padding:0; z-index:35; }
+  #nxDock.drag, #nxDock.drag .nx-dk{ cursor:grabbing; }
+  #nxDock.drag{ opacity:.85; }
   body.nx-dock-none #nxDock, body.nx-present #nxDock, body.lay-cover #nxDock, html.ec-solo #nxDock{ display:none !important; }
   /* 폰 손메모: 그림판 귀퉁이를 가리지 않게 그동안만 숨긴다 */
   body.lay-phone:has(#view-memo-text.active #memoHandPane:not([style*="none"])) #nxDock{ display:none; }
-  .nx-dk{ flex:0 0 auto; width:44px; height:46px; margin:2px 0; padding:0; border:0; border-radius:9px; background:transparent; color:#fff; cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; font-family:inherit; touch-action:manipulation; -webkit-touch-callout:none; user-select:none; }
-  body.lay-tablet .nx-dk, body.lay-phone .nx-dk{ width:46px; height:48px; }
-  body.lay-phone .nx-dk{ background:var(--navy); box-shadow:0 2px 10px rgba(0,0,0,.28); }
+  .nx-dk{ flex:0 0 auto; width:46px; height:46px; margin:0; padding:0; border:0; border-radius:9px; background:transparent; color:#fff; cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; font-family:inherit; touch-action:none; -webkit-touch-callout:none; user-select:none; }
+  body.lay-tablet .nx-dk, body.lay-phone .nx-dk{ width:50px; height:48px; }
   .nx-dk:hover, .nx-dk:focus-visible, .nx-dk[aria-expanded="true"]{ background:rgba(200,162,68,.32); outline:none; }
-  body.lay-phone .nx-dk:hover{ background:var(--navy); }
   .nx-dk-i{ font-size:18px; line-height:20px; height:20px; }
   .nx-dk-t{ font-size:10px; line-height:12px; white-space:nowrap; }
-  .nx-dk.here{ visibility:hidden; }
 
   .nx-dk-pop{ position:fixed; z-index:1400; background:#fff; color:#1f2937; border:1px solid var(--line); border-radius:9px; box-shadow:0 6px 22px rgba(0,0,0,.24); padding:5px; min-width:150px; max-height:80vh; overflow:auto; }
   .nx-dk-pop[hidden]{ display:none; }
@@ -59,22 +53,14 @@
   html.nx-dark .nx-dp, html.nx-dark .nx-dk-pop{ background:#1a2233; color:#e5e9f2; border-color:#2e384c; }
   html.nx-dark .nx-dp button, html.nx-dark .nx-dp-head, html.nx-dark .nx-dp-foot{ border-color:#3a465e; }
   html.nx-dark .nx-dp-seg button[aria-pressed="true"]{ background:var(--gold); color:#101827; border-color:var(--gold); }
-  @media print{ #nxDock, #nxDockExit, .nx-dk-pop, #nxDockPick{ display:none !important; } #appRoot{ padding-right:0 !important; } }
+  @media print{ #nxDock, #nxDockExit, .nx-dk-pop, #nxDockPick{ display:none !important; } }
 </style>
 <script>
-  // 오른쪽 띠의 실제 폭(글자 크기 확대까지 반영한 화면 px) — 넥스 창 끌기·오른쪽 끝 밀기가 이만큼 빼고 센다. 폰은 자리를 비우지 않으므로 0
-  function nxDockW_(){
-    var d = document.getElementById('nxDock');
-    if (!d || document.body.classList.contains('lay-phone')) return 0;
-    var r = d.getBoundingClientRect(); return r.width ? Math.max(0, Math.round(window.innerWidth - r.left)) : 0;
-  }
-  window.nxDockW_ = nxDockW_;
 (function(){
   var root = document.getElementById('appRoot'), inner = document.getElementById('sideMenuInner');
   if (!root || !inner) return;
   // 처음 자리 — PC·태블릿은 예전에 떠 있던 넷, 폰은 없음(아래 탭 줄이 있음)
   var FIRST = { pc:['f:handmemo', 'f:present', 'f:help', 'f:suggest'], tablet:['f:handmemo', 'f:present', 'f:help', 'f:suggest'], phone:[] };
-  var SLOT = { pc:50, tablet:52, phone:52 }, PART = { pc:0.40, tablet:0.35, phone:0.25 };
   var LAY_NAME = { pc:'PC', tablet:'태블릿', phone:'휴대폰' };
   var SHORT = { 'f:handmemo':'손메모', 'f:present':'보여주기', 'f:help':'도움말', 'f:suggest':'건의' };
 
@@ -127,11 +113,27 @@
   }
 
   // ── 단추 그리기 ──
-  function fit_(){ // 자리 높이에 들어가는 칸 수
-    var lay = lay_(), h = window.innerHeight / zoom_();
-    if (lay === 'phone') h -= 56;
-    return Math.max(1, Math.floor(h * PART[lay] / SLOT[lay]));
+  var SHOW = 2; // 묶음은 늘 세 칸 — 앞 두 칸은 단추, 셋째 칸 「⋯」에 나머지 전부
+  function inside_(k){ // 지금 그 메뉴 속에 들어가 있나 — 그 단추는 숨긴다
+    return k === 'f:handmemo' ? document.body.classList.contains('nx-in-memo') : (k.charAt(0) === 'v' && byKey[k].el.classList.contains('active'));
   }
+  function split_(){ // 숨긴 단추 자리는 「⋯」 안의 다음 단추가 채운다(다른 칸은 안 움직임)
+    var a = list_(), rest = a.slice(SHOW).filter(function(k){ return !inside_(k); }), show = [];
+    a.slice(0, SHOW).forEach(function(k){ if (inside_(k)) k = rest.shift(); if (k) show.push(k); });
+    while (show.length < SHOW && rest.length) show.push(rest.shift());
+    return { show:show, rest:rest };
+  }
+
+  // ── 자리: 움직일 수 있는 너비·높이 가운데 몇 할인지로 기억(정중앙 = 0.5, 0.5) ──
+  function pos_(){
+    var p = null; try { p = JSON.parse(nxLs_('nx_dock_pos_' + lay_()) || 'null'); } catch (e) {}
+    return (p && p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1) ? p : { x:0.5, y:0.5 };
+  }
+  function room_(){ var r = dock.getBoundingClientRect(); return { w:Math.max(1, window.innerWidth - r.width), h:Math.max(1, window.innerHeight - r.height) }; }
+  function put_(x, y){ var z = zoom_(); dock.style.left = x / z + 'px'; dock.style.top = y / z + 'px'; } // x·y = 화면 px
+  function place_(){ var p = pos_(), m = room_(); put_(p.x * m.w, p.y * m.h); }
+  function center_(){ nxLs_('nx_dock_pos_' + lay_(), JSON.stringify({ x:0.5, y:0.5 })); place_(); }
+
   function btn_(icon, text, title){
     var b = document.createElement('button'); b.type = 'button'; b.className = 'nx-dk'; b.title = title; b.setAttribute('aria-label', title);
     var i = document.createElement('span'); i.className = 'nx-dk-i'; i.textContent = icon;
@@ -140,7 +142,7 @@
   }
   function draw_(){
     closePop_();
-    var a = list_(), n = fit_(), over = a.length > n;
+    var a = list_();
     document.body.classList.toggle('nx-dock-none', !a.length);
     rows.forEach(function(r){ var on = a.indexOf(r.key) >= 0; if (r.el.classList.contains('nx-docked') !== on) r.el.classList.toggle('nx-docked', on); });
     // 줄이 모두 단추로 나간 묶음은 묶음 이름도 숨김
@@ -152,30 +154,28 @@
       if (el.classList.contains('menu-item') && !el.classList.contains('nx-docked')) left++;
     });
     endGroup();
-    dock.textContent = '';
-    a.slice(0, over ? n - 1 : n).forEach(function(k){
-      var r = byKey[k], b = btn_(r.icon, SHORT[k] || r.name.replace(/\s/g, '').slice(0, 4), r.name);
-      b.setAttribute('data-dock', k); dock.appendChild(b);
-    });
-    if (over){
-      var m = btn_('⋯', '더 보기', '나머지 단추'); m.id = 'nxDockMore'; m.setAttribute('aria-haspopup', 'true'); m.setAttribute('aria-expanded', 'false');
-      dock.appendChild(m);
-    }
-    here_();
+    drawDock_(true);
     if (!pick.hidden) drawPick_();
     if (typeof nxSideMenuScrollBtns_ === 'function') setTimeout(nxSideMenuScrollBtns_, 0);
   }
-  function here_(){ // 지금 들어가 있는 메뉴의 단추는 그 칸만 비운다(나머지는 안 움직임)
-    var memo = document.body.classList.contains('nx-in-memo');
-    [].forEach.call(dock.querySelectorAll('[data-dock]'), function(b){
-      var k = b.getAttribute('data-dock');
-      b.classList.toggle('here', k === 'f:handmemo' ? memo : (k.charAt(0) === 'v' && byKey[k].el.classList.contains('active')));
+  var drawn = '';
+  function drawDock_(force){
+    var s = split_(), sig = s.show.join() + '|' + s.rest.join();
+    if (!force && sig === drawn) return;
+    drawn = sig; closePop_(); dock.textContent = '';
+    s.show.forEach(function(k){
+      var r = byKey[k], b = btn_(r.icon, SHORT[k] || r.name.replace(/\s/g, '').slice(0, 4), r.name);
+      b.setAttribute('data-dock', k); dock.appendChild(b);
     });
+    var m = btn_('⋯', '더 보기', '나머지 단추'); m.id = 'nxDockMore'; m.setAttribute('aria-haspopup', 'true'); m.setAttribute('aria-expanded', 'false');
+    dock.appendChild(m);
+    if (!drag) place_();
   }
+  function here_(){ drawDock_(false); }
 
   // ── 작은 차림표(「⋯」 목록 · 단추로 빼기 / 메뉴판으로 넣기) ──
   function closePop_(){ pop.hidden = true; var m = document.getElementById('nxDockMore'); if (m) m.setAttribute('aria-expanded', 'false'); }
-  function openPop_(items, x, y){ // x·y = 화면 좌표, 오른쪽·아래로 넘치면 안으로 당김
+  function openPop_(items, x, y, above){ // x·y = 화면 좌표, 오른쪽·아래로 넘치면 안으로 당김. above를 주면 아래가 모자랄 때 그 위로 편다
     pop.textContent = '';
     items.forEach(function(it){
       var b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'menuitem'); b.textContent = it.text;
@@ -184,21 +184,51 @@
     });
     pop.hidden = false; pop.style.left = '0px'; pop.style.top = '0px';
     var z = zoom_(), r = pop.getBoundingClientRect();
+    if (above !== undefined && y + r.height > window.innerHeight - 6) y = above - r.height;
     pop.style.left = Math.max(4, Math.min(x, window.innerWidth - r.width - 6)) / z + 'px';
     pop.style.top = Math.max(4, Math.min(y, window.innerHeight - r.height - 6)) / z + 'px';
   }
+  // 묶음 어디를 잡아도 끌린다 — 6px 넘게 움직이면 옮기기, 아니면 누르기
+  var drag = null, moved = false, pressed = null; // pressed = 누른 단추(붙잡은 뒤에는 누름이 단추가 아니라 묶음으로 오므로 따로 기억)
+  dock.addEventListener('pointerdown', function(e){
+    if (e.button || !e.isPrimary) return;
+    var r = dock.getBoundingClientRect(); moved = false;
+    drag = { id:e.pointerId, sx:e.clientX, sy:e.clientY, dx:e.clientX - r.left, dy:e.clientY - r.top, on:false };
+    pressed = e.target.closest('button');
+    try { dock.setPointerCapture(e.pointerId); } catch (err) {} // 누르는 순간 붙잡는다 — 빨리 끌거나 미리보기 틀 위를 지나도 놓치지 않게
+  });
+  dock.addEventListener('pointermove', function(e){
+    if (!drag || e.pointerId !== drag.id) return;
+    if (!drag.on){
+      if (!e.buttons){ drag = null; return; }
+      if (Math.abs(e.clientX - drag.sx) + Math.abs(e.clientY - drag.sy) < 6) return;
+      drag.on = moved = true; closePop_(); dock.classList.add('drag');
+    }
+    var m = room_(); drag.x = Math.min(m.w, Math.max(0, e.clientX - drag.dx)); drag.y = Math.min(m.h, Math.max(0, e.clientY - drag.dy));
+    put_(drag.x, drag.y);
+  });
+  function drop_(e){
+    if (!drag || e.pointerId !== drag.id) return;
+    var d = drag; drag = null; dock.classList.remove('drag');
+    if (d.on){ var m = room_(); nxLs_('nx_dock_pos_' + lay_(), JSON.stringify({ x:d.x / m.w, y:d.y / m.h })); place_(); }
+  }
+  dock.addEventListener('pointerup', drop_);
+  dock.addEventListener('pointercancel', drop_);
+  dock.addEventListener('touchstart', function(e){ e.stopPropagation(); }, { passive:true }); // 화면 끝에서 끌 때 메뉴·넥스 창 밀기로 잡히지 않게
   dock.addEventListener('click', function(e){
-    var b = e.target.closest('button'); if (!b) return;
     e.stopPropagation();
+    if (moved){ moved = false; return; }
+    var b = e.target.closest('button') || pressed; pressed = null; if (!b || !dock.contains(b)) return;
     if (b.id !== 'nxDockMore'){ run_(b.getAttribute('data-dock')); return; }
     if (!pop.hidden){ closePop_(); return; }
     var r = b.getBoundingClientRect();
-    openPop_(list_().slice(fit_() - 1).map(function(k){ return { text:byKey[k].icon + ' ' + byKey[k].name, go:function(){ run_(k); } }; }), r.left - 176 * zoom_(), r.top);
+    openPop_(split_().rest.map(function(k){ return { text:byKey[k].icon + ' ' + byKey[k].name, go:function(){ run_(k); } }; }).concat([
+      { text:'🧩 메뉴·단추 고르기', go:openPick_ }, { text:'🎯 묶음을 화면 가운데로', go:center_ }]), r.left, r.bottom + 6, r.top - 6);
     b.setAttribute('aria-expanded', 'true');
   });
   // 오른쪽 단추(손가락은 길게 누름)
   dock.addEventListener('contextmenu', function(e){
-    e.preventDefault(); var b = e.target.closest('[data-dock]'); if (!b) return;
+    e.preventDefault(); var b = e.target.closest('[data-dock]') || (drag && pressed && pressed.closest('[data-dock]')); if (!b || (drag && drag.on)) return;
     var k = b.getAttribute('data-dock');
     openPop_([{ text:'메뉴판으로 넣기', go:function(){ toMenu_(k); } }, { text:'메뉴·단추 고르기', go:openPick_ }], e.clientX - 160 * zoom_(), e.clientY);
   });
@@ -218,12 +248,12 @@
   // ── 고르는 창 ──
   function openPick_(){ if (typeof nxSideMenuPeek_ === 'function') nxSideMenuPeek_(false); pick.hidden = false; drawPick_(); var c = document.getElementById('nxDockPickClose'); if (c) c.focus(); }
   function drawPick_(){
-    var body = pick.querySelector('.nx-dp-body'), top = body ? body.scrollTop : 0, lay = lay_(), a = list_(), n = fit_();
+    var body = pick.querySelector('.nx-dp-body'), top = body ? body.scrollTop : 0, lay = lay_(), a = list_();
     var esc = function(s){ return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); };
     var h = '<div class="nx-dp" role="dialog" aria-modal="true" aria-label="메뉴·단추 고르기"><div class="nx-dp-head"><b>메뉴·단추 고르기</b><span>' + LAY_NAME[lay] + '에만 적용</span><button type="button" id="nxDockPickClose">닫기</button></div><div class="nx-dp-body">';
     h += '<h4>지금 떠 있는 단추 ' + a.length + '개</h4>';
     if (!a.length) h += '<p class="nx-dp-note">없습니다. 아래에서 「단추」를 누르면 여기로 옵니다.</p>';
-    else h += '<p class="nx-dp-note">맨 위 줄이 화면 맨 아래 단추입니다. ≡를 끌어 차례를 바꿉니다.' + (a.length > n ? ' 이 화면에는 ' + (n - 1) + '개까지 보이고 나머지는 「⋯」 안에 들어갑니다.' : '') + '</p><div id="nxDockOrder">' + a.map(function(k){
+    else h += '<p class="nx-dp-note">위의 두 줄이 묶음에 보이고, 나머지는 모두 셋째 칸 「⋯」 안에 들어갑니다. ≡를 끌어 차례를 바꿉니다.' + '</p><div id="nxDockOrder">' + a.map(function(k){
       return '<div class="nx-dp-row" data-key="' + esc(k) + '"><span class="nx-dp-grip" title="끌어서 차례 바꾸기">≡</span><span class="nm">' + esc(byKey[k].icon + ' ' + byKey[k].name) + '</span><button type="button" data-up title="위로">▲</button><button type="button" data-down title="아래로">▼</button></div>';
     }).join('') + '</div>';
     var g = null;
@@ -273,6 +303,7 @@
   // ── 창 크기·기기 갈래·글자 크기·들어간 메뉴가 바뀌면 따라감 ──
   var t = null, later_ = function(){ clearTimeout(t); t = setTimeout(draw_, 80); };
   window.addEventListener('resize', later_);
+  try { new ResizeObserver(function(){ if (!drag) place_(); }).observe(dock); } catch (e) {} // 로그인 뒤 처음 보일 때·묶음 크기가 바뀔 때 자리 다시 잡기
   document.addEventListener('nx-layout-change', later_);
   document.addEventListener('nx-cover-change', later_);
   new MutationObserver(later_).observe(document.documentElement, { attributes:true, attributeFilter:['style'] }); // 글자 크기(--nx-font-zoom)

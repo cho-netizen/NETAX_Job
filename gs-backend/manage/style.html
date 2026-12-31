@@ -195,8 +195,6 @@
   body.nx-split.nx-eum-band #nxEumBand{ display:flex; bottom:0; }
   body.nx-split.nx-top-band #nxCaseBar{ visibility:hidden; }
   body.nx-split.nx-eum-band #centerWork > #view-eumchat{ visibility:hidden; }
-  /* 떠 있는 단추(도움말·건의·메모·보여주기)는 예전 자리(왼쪽 오른쪽 아래 = 이음챗 칸 오른쪽 아래) 그대로 — 이음챗 「보내기」는 ecFabPad_가 비켜 준다.
-     위 칸으로 올렸더니 위 칸이 낮을 때 사건 카드 「저장」을 덮었다(시험 화면에서 찾음) */
   @media print{
     body.nx-split #centerWork > #view-eumchat, body.nx-split #nxSplitBar, body.nx-split .nx-band{ display:none !important; }
     body.nx-split #centerWork > .view{ bottom:0 !important; }
@@ -296,8 +294,6 @@
   body.lay-phone .lg-rows tr > td:empty{ display:none; }
   /* 보고서 — 고르기 칸 글자 위아래가 잘리던 것 */
   body.lay-phone #view-reportwriter select{ padding-top:2px; padding-bottom:2px; line-height:1.35; min-height:32px; height:auto; }
-  /* 글 메모 — 떠 있는 단추가 켜져 있으면 그 자리를 비운다 */
-  body.lay-phone:not(.nx-dock-none) #centerWork #memoText{ padding-right:62px; }
   /* 손글씨 — 어두운 화면에서도 종이는 희게(펜 색이 안 보이던 것) */
   html.nx-dark body.lay-phone #centerWork > #view-memo-text #noteCanvasWrap{ filter:invert(1) hue-rotate(180deg); }
   html.nx-dark body.lay-phone #centerWork > #view-memo-text #noteCanvasWrap canvas{ filter:none !important; }

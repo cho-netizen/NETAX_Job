@@ -479,7 +479,7 @@
         if (m.classList.contains('peek') && inMenu) kind = 'closeMenu';
         else if (aiOpen() && !nxSidePinned_() && inAI) kind = 'closeAI';
         else if (sx <= EDGE && !m.classList.contains('pinned') && !m.classList.contains('peek')) kind = 'openMenu';
-        else if (sx >= window.innerWidth - (window.nxDockW_ ? nxDockW_() : 0) - EDGE && !aiOpen() && !a.classList.contains('nxai-away')) kind = 'openAI';
+        else if (sx >= window.innerWidth - EDGE && !aiOpen() && !a.classList.contains('nxai-away')) kind = 'openAI';
       }, { passive: true });
       document.addEventListener('touchend', function(e){
         var k = kind; kind = '';

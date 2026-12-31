@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-31 02:08 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-31 06:09 UTC) -->
   <base target="_top">
   <!-- [2026-12-24] 공용 PC — 세무사님 「언제어디서든 항상 같은 환경」·전자책상 검토서에서 찾은 흠(남의 PC에서 넥스를 쓰고 창만 닫으면
      고객 이름·사건 내용 사본이 그 브라우저에 남음) → 「권커푸배」.
@@ -662,8 +662,6 @@
   body.nx-split.nx-eum-band #nxEumBand{ display:flex; bottom:0; }
   body.nx-split.nx-top-band #nxCaseBar{ visibility:hidden; }
   body.nx-split.nx-eum-band #centerWork > #view-eumchat{ visibility:hidden; }
-  /* 떠 있는 단추(도움말·건의·메모·보여주기)는 예전 자리(왼쪽 오른쪽 아래 = 이음챗 칸 오른쪽 아래) 그대로 — 이음챗 「보내기」는 ecFabPad_가 비켜 준다.
-     위 칸으로 올렸더니 위 칸이 낮을 때 사건 카드 「저장」을 덮었다(시험 화면에서 찾음) */
   @media print{
     body.nx-split #centerWork > #view-eumchat, body.nx-split #nxSplitBar, body.nx-split .nx-band{ display:none !important; }
     body.nx-split #centerWork > .view{ bottom:0 !important; }
@@ -763,8 +761,6 @@
   body.lay-phone .lg-rows tr > td:empty{ display:none; }
   /* 보고서 — 고르기 칸 글자 위아래가 잘리던 것 */
   body.lay-phone #view-reportwriter select{ padding-top:2px; padding-bottom:2px; line-height:1.35; min-height:32px; height:auto; }
-  /* 글 메모 — 떠 있는 단추가 켜져 있으면 그 자리를 비운다 */
-  body.lay-phone:not(.nx-dock-none) #centerWork #memoText{ padding-right:62px; }
   /* 손글씨 — 어두운 화면에서도 종이는 희게(펜 색이 안 보이던 것) */
   html.nx-dark body.lay-phone #centerWork > #view-memo-text #noteCanvasWrap{ filter:invert(1) hue-rotate(180deg); }
   html.nx-dark body.lay-phone #centerWork > #view-memo-text #noteCanvasWrap canvas{ filter:none !important; }
@@ -72188,7 +72184,7 @@ function bizAdjCalc(i) {
         if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.isComposing){ e.preventDefault(); ecSend_(); }
       });
       ecEl_('ecVeil').addEventListener('click', function(e){ if (e.target === this) ecCloseSheet_(); });
-      try { new ResizeObserver(function(){ ecEl_('ecWrap').classList.toggle('narrow', ecEl_('ecWrap').clientWidth < 680); ecFabPad_(); var w = ecEl_('ecWrap').clientWidth; if (w !== EC_.fitW_) { EC_.fitW_ = w; ecFitBtns_(); } }).observe(ecEl_('ecWrap')); } catch (e) {}
+      try { new ResizeObserver(function(){ ecEl_('ecWrap').classList.toggle('narrow', ecEl_('ecWrap').clientWidth < 680); var w = ecEl_('ecWrap').clientWidth; if (w !== EC_.fitW_) { EC_.fitW_ = w; ecFitBtns_(); } }).observe(ecEl_('ecWrap')); } catch (e) {}
       // [2026-12-01 최고 속도] 예전엔 20초마다 job 서버에 새 글을 물었다(한 번에 5~10초 + 위 진행 막대가 거의 늘 켜짐).
       //  이제 작은 서버에 「새 글이 오면 알려 달라」고 물어 두고(최대 20초 잡고 있다가 오는 순간 답함) 답을 받자마자 다시 묻는다 — ecWait_.
       //  이 타이머는 화면이 다시 보일 때 기다림을 되살리고, 작은 서버가 안 될 때만 15초마다 조용히(진행 막대 없이) job 서버에 묻는다.
@@ -72207,18 +72203,6 @@ function bizAdjCalc(i) {
     var want = window.nxEumWant_ || ''; window.nxEumWant_ = '';
     var openFor = window.nxEumOpenWant_ || null; window.nxEumOpenWant_ = null; // 사건 화면·고객관리에서 「방 열기」를 눌렀는데 휴대폰 번호가 없던 분 — 이름을 채운 「방 열기」 창을 띄운다
     ecLoadRooms_(false).then(function(){ if (want) ecOpen_(want); else if (EC_.pid) ecLoadRoom_(EC_.pid, true); if (openFor) ecShowOpen_(openFor); });
-  }
-
-  // 오른쪽 아래 떠 있는 단추(도움말·건의·메모 등)가 「보내기」를 덮지 않게 — 겹치는 만큼만 입력 줄 오른쪽을 비운다
-  function ecFabPad_(){
-    var bar = ecEl_('ecBar'); if (!bar || bar.hidden) return;
-    bar.style.paddingRight = '';
-    var br = bar.getBoundingClientRect(), left = br.right;
-    ['nxDock'].forEach(function(id){
-      var e = document.getElementById(id); if (!e) return; var r = e.getBoundingClientRect();
-      if (r.width && r.bottom > br.top && r.top < br.bottom && r.right > br.left && r.left < left) left = r.left;
-    });
-    if (left < br.right) bar.style.paddingRight = Math.round(br.right - left + 10) + 'px';
   }
 
   // ── 새 글 기다려 받기 ─────────────────────────────────────
@@ -72580,7 +72564,7 @@ function bizAdjCalc(i) {
       else if (dc) ecEl_('ecDupCl').addEventListener('click', function(){ ecLinkSameGo_(dc.id, dc.name); });
     } else { nb.hidden = true; nb.innerHTML = ''; }
     ecDeskBar_();
-    ecEl_('ecBar').hidden = false; ecFabPad_();
+    ecEl_('ecBar').hidden = false;
     ecCustLock_();
     if (EC_.cust){ nb.hidden = true; var lc = ecEl_('ecList'); lc.classList.add('cust'); lc.innerHTML = ecCustHtml_(d); return; }
     ecEl_('ecList').classList.remove('cust');
@@ -78688,7 +78672,7 @@ function bizAdjCalc(i) {
         <li><b>말하기는 비서와 하는 대화처럼</b>(2026-12-08): 넥스는 결론부터 한두 문장으로만 말합니다. 더 듣고 싶으면 <b>「자세히」</b>(방금 답에서 이어 읽음), 근거가 궁금하면 <b>「근거는?」</b>·<b>「왜?」</b>라고 하세요. 넥스가 여쭐 것이 여럿이면 하나씩 묻고, 답을 다 들은 뒤 한꺼번에 처리합니다 — 도중에 <b>「됐어」</b>·<b>「나중에」</b>라고 하시면 거기서 멈춥니다. 말씀을 받으면 「네」라고만 하고, 오래 걸리는 일만 「네, 1분쯤 걸립니다」라고 합니다.</li>
         <li><b>대화 켜 두기</b>(말하기 화면 아래 단추, 이어폰을 끼고 쓰세요): 한 번 누르면 끝낼 때까지 누르지 않고 말합니다. 넥스가 읽는 중에 말하면 읽기를 멈추고 듣고, 일하는 중에 말하면 줄에 세웠다가 이어서 합니다(「그만」·「취소」·「아니 그게 아니고 …」는 하던 일을 멈춤). 「잠깐」 = 듣기 쉬기, 「넥스야」 = 다시 듣기, 「대화 끝」 = 끄기. 5분 동안 말이 없으면 스스로 끕니다. 켜 둔 동안 화면은 꺼지지 않고 어두운 잠금 화면이 됩니다 — 길게 눌러 풀기.</li>
         <li><b>고객에게 보여주기</b>(🖥): 메뉴·넥스 칸을 숨기고 지금 화면만 크게 보여 줍니다. 「보여주기 끝내기」를 누르면 돌아옵니다.</li>
-        <li><b>메뉴·단추 고르기</b>(🧩, 메뉴 맨 아래): 메뉴 한 줄마다 「메뉴판」에 둘지 「단추」로 뺄지 고릅니다. 단추로 빼면 PC·태블릿은 화면 오른쪽 띠에, 휴대폰은 오른쪽 가장자리에 늘 같은 자리에 있고 메뉴판에서는 빠집니다. 고른 것은 PC·태블릿·휴대폰마다 따로 기억합니다.</li>
+        <li><b>메뉴·단추 고르기</b>(🧩, 메뉴 맨 아래): 메뉴 한 줄마다 「메뉴판」에 둘지 「단추」로 뺄지 고릅니다. 단추로 빼면 화면 위에 떠 있는 <b>단추 묶음</b>(세 칸)으로 가고 메뉴판에서는 빠집니다. 앞 두 칸에 단추 둘이 보이고 나머지는 모두 셋째 칸 <b>「⋯」</b> 안에 있습니다. 묶음은 처음에 화면 한가운데 있고, 끌어서 아무 데나 놓으면 그 자리를 기억합니다(「⋯」 › 「묶음을 화면 가운데로」로 되돌림). 고른 것은 PC·태블릿·휴대폰마다 따로 기억합니다.</li>
         <li><b>현황판</b>: 태블릿을 세워 두고 보는 사무실 현황판입니다(3분마다 새로 받음).</li>
       </ul>
     </section>
@@ -78797,7 +78781,7 @@ function bizAdjCalc(i) {
         <li><b>법령 판단 대기(2026.10.31 정리)</b>: 오늘 화면 「답하실 것」 카드 안 <b>「법령 판단 기록 — 회장(Claude) 결론·세무사님 결정」</b> 묶음. 법령 해석이 갈리는 안건마다 회장(Claude)이 조문 원문으로 결론을 내고, 결론이 안 난 것만 세무사님께 올라옵니다. ① <b>⚖️ 판단 기록</b> — 안건마다 근거(법제처 실재 ✔/⚠)·결론·결정(근거(법령) 탭 "판단 대기"와 같은 표). ② <b>🙋 세무사님 결정 필요</b> — 회장이 결론을 못 낸 안건만(오늘 화면 「답하실 것」 카드의 「확인조치사항」 ⚖️ 줄에도 건수가 보입니다). 개선요구사항 상태는 오늘 화면 「개선요구」 카드, 개발자 질문은 오늘 화면 「답하실 것」 카드의 「시스템이 올린 것」 묶음에서 답합니다. AI 위원 연결 상태는 설정 › 운영·개발 탭 「빠른 읽기 서버·AI 위원 연결」 카드의 「위원 상태」 단추에 있습니다.</li>
         <li><b>🩹 자가치유 장치(2026.10.14, 모두 AI 비용 0)</b>: ① <b>계산 자가점검</b> — 매일 밤 양도·증여·상속 51개 사례(법조문으로 손계산한 정답, 근거 조문 포함)를 계산엔진에 돌려 하나라도 어긋나면 개선 후보에 🩺로 올립니다. ② <b>서류 정리 회귀시험</b> — 서류 종류별 표본 35건을 밤마다 8건씩, 일주일에 한 바퀴 다시 정리해 예전과 다르게 읽으면 🧾로 올립니다(고객 금액은 저장하지 않고 "숫자 묶음의 지문"만 비교). ③ <b>고친 값 = 학습 신호</b> — 세액계산 자동채우기(규칙·AI)가 넣은 값을 세무사님이 고치면 "어느 화면·어느 칸을 고쳤는지"만 기록하고, 같은 칸이 반복되면 ✏️로 올립니다. ④ <b>배포 직후 자동 점검</b> — 「수정 반영」 직후 사건·고객·예약 목록, 계산엔진, 서류 정리 견본을 바로 돌려 보고, 이상하면 「운영 버전·반영」 카드와 개선 후보에 🚨로 알립니다. ⑤ <b>↩ 되돌리기</b> — 반영 뒤 job이 이상하면 설정 › 운영·개발 탭 「운영 버전·반영」 카드의 <b>「되돌리기」</b> 단추로 바로 앞 버전으로 돌아갑니다(주소 그대로, 되돌린 뒤 자동 점검). 다시 최신으로는 「수정 반영」. ⑥ <b>화면 배선 점검</b> — job을 열면 하루 한 번, 메뉴마다 화면과 버튼 기능이 제대로 연결돼 있는지 확인해 빠진 것을 오류 기록에 남깁니다. 올라온 후보는 매주 웹 Claude Code가 고쳐 수정안으로 올립니다.</li>
         <li><b>📚 지침·템플릿 정비 순환(2026.10.20)</b>: 업무관리자 지침과 보고서·의뢰서·문단 템플릿을 계속 만들고 고치고 정리하는 장치입니다. ① 매일 밤 job이(AI 비용 0) 모든 지침·템플릿을 <b>현행 / 수정 필요 / 폐기 후보</b>로 판정합니다 — 틀린 경로·도구·조문(시스템 자기점검과 같은 규칙), 인용한 조문의 법령 개정, [확인 필요] 남은 곳, 세무사님이 반복해서 고친 곳, 새 사건에 쓰이지 않는 의뢰서, 오래 안 쓰인 파일. 업무(세목×업무유형)별로 지침·템플릿이 있는지도 셉니다. 최근 완료 사건의 검토서·보고서(이름·금액 가림)도 재료로 모읍니다. ② 정하신 일괄처리 주기에 웹 Claude Code가 이걸 보고 새 지침·템플릿 초안, 수정본, 폐기 제안을 수정안(PR)으로 올리고, ✅ 승인·「수정 반영」 때 드라이브 각 폴더 「_제안함」에 들어갑니다 — <b>이때는 아직 쓰이지 않습니다</b>. ③ 설정 › 점검·쓰임 탭 「어젯밤 점검」 카드의 <b>지침·템플릿 제안 대기</b>에서 초안을 보고 지금 파일과 차이를 확인한 뒤 <b>✅ 채택</b>(지금 판은 「_이전판」에) / <b>보고서 탭에서 고쳐서 채택</b> / <b>✖ 반려</b>(사유를 다음 루틴이 읽음), 폐기 제안은 <b>✅ 폐기</b>(지우지 않고 「_폐기」 폴더로) / <b>✖ 유지</b>. 오늘 화면 <b>📚 지침·템플릿 제안</b> 줄에 대기 수가 나옵니다. 같은 화면의 <b>📊 업무별 보유 현황</b>에서 빨간 빈칸이 다음 작성 대상입니다.</li>
-        <li><b>✍ 개선 건의 — 어느 화면에서든</b>: 일하다 불편한 점이 보이면 <b>화면 오른쪽 띠의 📮 단추(휴대폰은 메뉴 「개선 건의 적기」)</b>(또는 <b>Alt+Q</b>)를 누르세요. 하던 창을 닫지 않고 작은 창이 겹쳐 뜨고, 적은 글은 <b>지금 탭·보고 있던 사건·세액계산 세목</b>과 함께 저장됩니다(나중에 봐도 어디서 겪은 일인지 남게). 화면 캡처는 그 창에서 <b>Ctrl+V</b>로 붙이거나 📎로 고릅니다(3장까지, 총괄관리자 _개선건의첨부 폴더에 저장되어 글에 링크가 붙음). 급하면 <b>🚨 긴급</b>만 체크하세요(사유 불필요) — 개선 후보 보고서 맨 위로 올라가고, 저장 직후 처리 실행 화면(웹 Claude Code)을 바로 열어 주니 "실행"을 한 번 누르면 그 자리에서 고치기 시작합니다. 보통 건의는 <b>정하신 일괄처리 주기</b>(처음 값은 매주 월요일 아침)에 루틴이 구현해서 수정안으로 올립니다(AI 비용 0). 수정안은 설정 › 운영·개발 탭 「운영 버전·반영」 카드의 「수정안」 단추에서 ✅ 승인·반영해야 job에 들어갑니다. 요청마다 <b>처리 내역</b>(누가·언제·무엇을·커밋·운영 판)이 오늘 화면 「개선요구」 카드에 남고, 정상이면 <b>「잘 됨 — 끝」</b>, 부족하면 <b>「내용 보태기」</b>로 그 자리에서 다시 적습니다.</li>
+        <li><b>✍ 개선 건의 — 어느 화면에서든</b>: 일하다 불편한 점이 보이면 <b>떠 있는 단추 묶음 「⋯」 안의 📮 「개선 건의 적기」(휴대폰은 메뉴에서)</b>(또는 <b>Alt+Q</b>)를 누르세요. 하던 창을 닫지 않고 작은 창이 겹쳐 뜨고, 적은 글은 <b>지금 탭·보고 있던 사건·세액계산 세목</b>과 함께 저장됩니다(나중에 봐도 어디서 겪은 일인지 남게). 화면 캡처는 그 창에서 <b>Ctrl+V</b>로 붙이거나 📎로 고릅니다(3장까지, 총괄관리자 _개선건의첨부 폴더에 저장되어 글에 링크가 붙음). 급하면 <b>🚨 긴급</b>만 체크하세요(사유 불필요) — 개선 후보 보고서 맨 위로 올라가고, 저장 직후 처리 실행 화면(웹 Claude Code)을 바로 열어 주니 "실행"을 한 번 누르면 그 자리에서 고치기 시작합니다. 보통 건의는 <b>정하신 일괄처리 주기</b>(처음 값은 매주 월요일 아침)에 루틴이 구현해서 수정안으로 올립니다(AI 비용 0). 수정안은 설정 › 운영·개발 탭 「운영 버전·반영」 카드의 「수정안」 단추에서 ✅ 승인·반영해야 job에 들어갑니다. 요청마다 <b>처리 내역</b>(누가·언제·무엇을·커밋·운영 판)이 오늘 화면 「개선요구」 카드에 남고, 정상이면 <b>「잘 됨 — 끝」</b>, 부족하면 <b>「내용 보태기」</b>로 그 자리에서 다시 적습니다.</li>
         <li><b>지침 점검</b>(설정 › 점검·쓰임 탭 「어젯밤 점검」 카드의 「유료 AI 점검」 단추): 매일 새벽 지침 파일을 규칙으로 점검하고(0원 — 없는 주소·도구·조문·경로·지침, 첫 줄, 중복 문장, [확인 필요]), 지침이 바뀐 날만 무료 AI(제미니)가 지침끼리·장기계획과 어긋나는지 봅니다. 결과는 설정 › 점검·쓰임 탭 「어젯밤 점검」 카드(줄을 누르면 그 줄로). 이 버튼은 유료 AI(Sonnet) 전체 점검이고, 세법 판단이 필요한 항목만 보내려면 같은 카드의 "🧾 판단 필요 N건만 유료 점검"을 누릅니다.</li>
         <li><b>🧩 빠진 기능 감시</b>: 배포(「수정 반영」·PC)할 때마다 job AI·work AI·AI 지휘에서 켜진 도구와 화면 버튼이 부르는 서버 동작을 기록해, 직전 배포보다 줄어든 것이 있으면 오늘 화면와 배포 직후 점검에 "⚠ 이번 반영으로 빠진 기능"을 띄웁니다. 매일 새벽 규칙 점검은 지시문·지침이 쓰라는 도구가 그 화면에 실제로 있는지도 봅니다.</li>
         <li><b>바로가기</b>(설정 › 연결·열쇠 탭 「열쇠 관리」 카드 아래): Claude 콘솔(AI 사용요금·키 확인), Google AI Studio.</li>
@@ -87949,7 +87933,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
         var onMove = function(ev){
           var vw = nxAiBigView_();
           if (v){ var H = vw.h; document.body.style.setProperty('--ai-big-h', Math.round(Math.min(Math.max((window.innerHeight - ev.clientY) / vw.z, 500), H - 400)) + 'px'); }
-          else { side.style.setProperty('--ai-big-w', nxAiBigClamp_((window.innerWidth - (window.nxDockW_ ? nxDockW_() : 0) - ev.clientX) / vw.z, vw.w) + 'px'); }
+          else { side.style.setProperty('--ai-big-w', nxAiBigClamp_((window.innerWidth - ev.clientX) / vw.z, vw.w) + 'px'); }
         };
         var onUp = function(){
           g.classList.remove('dragging');
@@ -88205,7 +88189,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
         if (nxAiMode !== 'side') return;
         e.preventDefault(); e.stopPropagation();
         handle.classList.add('dragging'); handle.setPointerCapture(e.pointerId);
-        var onMove = function(ev){ side.style.setProperty('--ai-w', Math.min(Math.max(window.innerWidth - (window.nxDockW_ ? nxDockW_() : 0) - ev.clientX, MIN_W), maxW()) + 'px'); };
+        var onMove = function(ev){ side.style.setProperty('--ai-w', Math.min(Math.max(window.innerWidth - ev.clientX, MIN_W), maxW()) + 'px'); };
         var onUp = function(){
           handle.classList.remove('dragging');
           handle.removeEventListener('pointermove', onMove); handle.removeEventListener('pointerup', onUp);
@@ -89167,7 +89151,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
         if (m.classList.contains('peek') && inMenu) kind = 'closeMenu';
         else if (aiOpen() && !nxSidePinned_() && inAI) kind = 'closeAI';
         else if (sx <= EDGE && !m.classList.contains('pinned') && !m.classList.contains('peek')) kind = 'openMenu';
-        else if (sx >= window.innerWidth - (window.nxDockW_ ? nxDockW_() : 0) - EDGE && !aiOpen() && !a.classList.contains('nxai-away')) kind = 'openAI';
+        else if (sx >= window.innerWidth - EDGE && !aiOpen() && !a.classList.contains('nxai-away')) kind = 'openAI';
       }, { passive: true });
       document.addEventListener('touchend', function(e){
         var k = kind; kind = '';
@@ -93209,34 +93193,28 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
 
   <!-- [2026-12-29 개선#S-0238·S-0241] 메뉴판과 떠 있는 단추를 한 표로 — 계획서 메뉴판_플로트버튼_스마트폰_계획서_20261229 (세무사님 「권장대로 하라」)
      · 왼쪽 메뉴 줄(.menu-item)이 곧 표다. 줄마다 「메뉴판」 또는 「단추」 중 한 곳에만 보인다. 새 메뉴를 더하면 저절로 단추로도 뺄 수 있다.
-     · 단추는 브라우저 창 오른쪽 아래에 고정 — 넥스 창을 넓히거나 옮겨도 안 움직인다. PC·태블릿은 오른쪽 끝 띠를 비워 아무것도 안 덮는다.
+     · [2026-12-31] 단추 묶음 — 세무사님 「띠를 없애고 … 버튼 딱 3개로 구성된 버튼묶음을 화면 아무곳이나 끌어서 가져다 놓을 수 있도록 … 디폴트는 화면 정중앙 … 마지막 1개속에는 표시되지 않은 버튼을 모두 넣어라」
+       화면 위에 떠 있고(자리를 비우지 않음) 앞 두 칸은 고른 단추, 셋째 칸 「⋯」에 나머지 전부. 놓은 자리는 기기 갈래마다 비율로 기억해 창 크기가 바뀌어도 화면 안에 있다.
      · 단추로 옮긴 줄을 누르면 원래 메뉴 줄의 일을 그대로 한다(여기서 따로 여는 길을 만들지 않는다). 고른 것은 기기 갈래(PC·태블릿·폰)마다 따로 기억.
      · script.html 다음에 불러온다(nxLs_·nxFieldOpen_ 사용). 서버는 부르지 않는다. -->
 <style>
-  body.lay-pc, body.lay-tablet{ --nx-fab-pad:16px; } /* 단추가 오른쪽 띠로 가서 화면 아래를 72px씩 비울 까닭이 없음 */
-  body{ --nx-dock-w:0px; }
-  body.lay-pc{ --nx-dock-w:48px; }
-  body.lay-tablet{ --nx-dock-w:52px; }
-  body.nx-dock-none, body.nx-present, body.lay-phone, body.lay-cover, html.ec-solo body{ --nx-dock-w:0px; }
-  #appRoot{ padding-right:var(--nx-dock-w); box-sizing:border-box; }
+  body.lay-pc, body.lay-tablet{ --nx-fab-pad:16px; } /* 단추 묶음은 끌어서 비키므로 화면 아래를 72px씩 비울 까닭이 없음 */
   /* 예전 떠 있는 단추 넷은 일(누름 처리)만 남기고 보이지 않는다 */
   #globalHelpBtn, #nxSuggestBtn, #nxHandMemoBtn, #nxPresentBtn{ display:none !important; }
   #sideMenu .menu-item.nx-docked, #sideMenu .menu-group-label.nx-docked{ display:none !important; }
 
-  #nxDock{ position:fixed; right:0; top:0; bottom:0; width:var(--nx-dock-w); z-index:60; background:var(--navy); display:flex; flex-direction:column-reverse; align-items:center; padding-bottom:8px; box-sizing:border-box; }
+  #nxDock{ position:fixed; left:0; top:0; z-index:1001; display:flex; gap:2px; padding:4px; border-radius:14px; background:var(--navy); border:1px solid rgba(255,255,255,.28); box-shadow:0 4px 16px rgba(0,0,0,.36); box-sizing:border-box; cursor:grab; touch-action:none; user-select:none; -webkit-user-select:none; }
   html.nx-dark #nxDock{ background:#0b1120; }
-  body.lay-phone #nxDock{ top:auto; bottom:calc(168px + env(safe-area-inset-bottom, 0px)); right:8px; width:48px; background:none; padding:0; z-index:35; }
+  #nxDock.drag, #nxDock.drag .nx-dk{ cursor:grabbing; }
+  #nxDock.drag{ opacity:.85; }
   body.nx-dock-none #nxDock, body.nx-present #nxDock, body.lay-cover #nxDock, html.ec-solo #nxDock{ display:none !important; }
   /* 폰 손메모: 그림판 귀퉁이를 가리지 않게 그동안만 숨긴다 */
   body.lay-phone:has(#view-memo-text.active #memoHandPane:not([style*="none"])) #nxDock{ display:none; }
-  .nx-dk{ flex:0 0 auto; width:44px; height:46px; margin:2px 0; padding:0; border:0; border-radius:9px; background:transparent; color:#fff; cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; font-family:inherit; touch-action:manipulation; -webkit-touch-callout:none; user-select:none; }
-  body.lay-tablet .nx-dk, body.lay-phone .nx-dk{ width:46px; height:48px; }
-  body.lay-phone .nx-dk{ background:var(--navy); box-shadow:0 2px 10px rgba(0,0,0,.28); }
+  .nx-dk{ flex:0 0 auto; width:46px; height:46px; margin:0; padding:0; border:0; border-radius:9px; background:transparent; color:#fff; cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; font-family:inherit; touch-action:none; -webkit-touch-callout:none; user-select:none; }
+  body.lay-tablet .nx-dk, body.lay-phone .nx-dk{ width:50px; height:48px; }
   .nx-dk:hover, .nx-dk:focus-visible, .nx-dk[aria-expanded="true"]{ background:rgba(200,162,68,.32); outline:none; }
-  body.lay-phone .nx-dk:hover{ background:var(--navy); }
   .nx-dk-i{ font-size:18px; line-height:20px; height:20px; }
   .nx-dk-t{ font-size:10px; line-height:12px; white-space:nowrap; }
-  .nx-dk.here{ visibility:hidden; }
 
   .nx-dk-pop{ position:fixed; z-index:1400; background:#fff; color:#1f2937; border:1px solid var(--line); border-radius:9px; box-shadow:0 6px 22px rgba(0,0,0,.24); padding:5px; min-width:150px; max-height:80vh; overflow:auto; }
   .nx-dk-pop[hidden]{ display:none; }
@@ -93268,22 +93246,14 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   html.nx-dark .nx-dp, html.nx-dark .nx-dk-pop{ background:#1a2233; color:#e5e9f2; border-color:#2e384c; }
   html.nx-dark .nx-dp button, html.nx-dark .nx-dp-head, html.nx-dark .nx-dp-foot{ border-color:#3a465e; }
   html.nx-dark .nx-dp-seg button[aria-pressed="true"]{ background:var(--gold); color:#101827; border-color:var(--gold); }
-  @media print{ #nxDock, #nxDockExit, .nx-dk-pop, #nxDockPick{ display:none !important; } #appRoot{ padding-right:0 !important; } }
+  @media print{ #nxDock, #nxDockExit, .nx-dk-pop, #nxDockPick{ display:none !important; } }
 </style>
 <script>
-  // 오른쪽 띠의 실제 폭(글자 크기 확대까지 반영한 화면 px) — 넥스 창 끌기·오른쪽 끝 밀기가 이만큼 빼고 센다. 폰은 자리를 비우지 않으므로 0
-  function nxDockW_(){
-    var d = document.getElementById('nxDock');
-    if (!d || document.body.classList.contains('lay-phone')) return 0;
-    var r = d.getBoundingClientRect(); return r.width ? Math.max(0, Math.round(window.innerWidth - r.left)) : 0;
-  }
-  window.nxDockW_ = nxDockW_;
 (function(){
   var root = document.getElementById('appRoot'), inner = document.getElementById('sideMenuInner');
   if (!root || !inner) return;
   // 처음 자리 — PC·태블릿은 예전에 떠 있던 넷, 폰은 없음(아래 탭 줄이 있음)
   var FIRST = { pc:['f:handmemo', 'f:present', 'f:help', 'f:suggest'], tablet:['f:handmemo', 'f:present', 'f:help', 'f:suggest'], phone:[] };
-  var SLOT = { pc:50, tablet:52, phone:52 }, PART = { pc:0.40, tablet:0.35, phone:0.25 };
   var LAY_NAME = { pc:'PC', tablet:'태블릿', phone:'휴대폰' };
   var SHORT = { 'f:handmemo':'손메모', 'f:present':'보여주기', 'f:help':'도움말', 'f:suggest':'건의' };
 
@@ -93336,11 +93306,27 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   }
 
   // ── 단추 그리기 ──
-  function fit_(){ // 자리 높이에 들어가는 칸 수
-    var lay = lay_(), h = window.innerHeight / zoom_();
-    if (lay === 'phone') h -= 56;
-    return Math.max(1, Math.floor(h * PART[lay] / SLOT[lay]));
+  var SHOW = 2; // 묶음은 늘 세 칸 — 앞 두 칸은 단추, 셋째 칸 「⋯」에 나머지 전부
+  function inside_(k){ // 지금 그 메뉴 속에 들어가 있나 — 그 단추는 숨긴다
+    return k === 'f:handmemo' ? document.body.classList.contains('nx-in-memo') : (k.charAt(0) === 'v' && byKey[k].el.classList.contains('active'));
   }
+  function split_(){ // 숨긴 단추 자리는 「⋯」 안의 다음 단추가 채운다(다른 칸은 안 움직임)
+    var a = list_(), rest = a.slice(SHOW).filter(function(k){ return !inside_(k); }), show = [];
+    a.slice(0, SHOW).forEach(function(k){ if (inside_(k)) k = rest.shift(); if (k) show.push(k); });
+    while (show.length < SHOW && rest.length) show.push(rest.shift());
+    return { show:show, rest:rest };
+  }
+
+  // ── 자리: 움직일 수 있는 너비·높이 가운데 몇 할인지로 기억(정중앙 = 0.5, 0.5) ──
+  function pos_(){
+    var p = null; try { p = JSON.parse(nxLs_('nx_dock_pos_' + lay_()) || 'null'); } catch (e) {}
+    return (p && p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1) ? p : { x:0.5, y:0.5 };
+  }
+  function room_(){ var r = dock.getBoundingClientRect(); return { w:Math.max(1, window.innerWidth - r.width), h:Math.max(1, window.innerHeight - r.height) }; }
+  function put_(x, y){ var z = zoom_(); dock.style.left = x / z + 'px'; dock.style.top = y / z + 'px'; } // x·y = 화면 px
+  function place_(){ var p = pos_(), m = room_(); put_(p.x * m.w, p.y * m.h); }
+  function center_(){ nxLs_('nx_dock_pos_' + lay_(), JSON.stringify({ x:0.5, y:0.5 })); place_(); }
+
   function btn_(icon, text, title){
     var b = document.createElement('button'); b.type = 'button'; b.className = 'nx-dk'; b.title = title; b.setAttribute('aria-label', title);
     var i = document.createElement('span'); i.className = 'nx-dk-i'; i.textContent = icon;
@@ -93349,7 +93335,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   }
   function draw_(){
     closePop_();
-    var a = list_(), n = fit_(), over = a.length > n;
+    var a = list_();
     document.body.classList.toggle('nx-dock-none', !a.length);
     rows.forEach(function(r){ var on = a.indexOf(r.key) >= 0; if (r.el.classList.contains('nx-docked') !== on) r.el.classList.toggle('nx-docked', on); });
     // 줄이 모두 단추로 나간 묶음은 묶음 이름도 숨김
@@ -93361,30 +93347,28 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       if (el.classList.contains('menu-item') && !el.classList.contains('nx-docked')) left++;
     });
     endGroup();
-    dock.textContent = '';
-    a.slice(0, over ? n - 1 : n).forEach(function(k){
-      var r = byKey[k], b = btn_(r.icon, SHORT[k] || r.name.replace(/\s/g, '').slice(0, 4), r.name);
-      b.setAttribute('data-dock', k); dock.appendChild(b);
-    });
-    if (over){
-      var m = btn_('⋯', '더 보기', '나머지 단추'); m.id = 'nxDockMore'; m.setAttribute('aria-haspopup', 'true'); m.setAttribute('aria-expanded', 'false');
-      dock.appendChild(m);
-    }
-    here_();
+    drawDock_(true);
     if (!pick.hidden) drawPick_();
     if (typeof nxSideMenuScrollBtns_ === 'function') setTimeout(nxSideMenuScrollBtns_, 0);
   }
-  function here_(){ // 지금 들어가 있는 메뉴의 단추는 그 칸만 비운다(나머지는 안 움직임)
-    var memo = document.body.classList.contains('nx-in-memo');
-    [].forEach.call(dock.querySelectorAll('[data-dock]'), function(b){
-      var k = b.getAttribute('data-dock');
-      b.classList.toggle('here', k === 'f:handmemo' ? memo : (k.charAt(0) === 'v' && byKey[k].el.classList.contains('active')));
+  var drawn = '';
+  function drawDock_(force){
+    var s = split_(), sig = s.show.join() + '|' + s.rest.join();
+    if (!force && sig === drawn) return;
+    drawn = sig; closePop_(); dock.textContent = '';
+    s.show.forEach(function(k){
+      var r = byKey[k], b = btn_(r.icon, SHORT[k] || r.name.replace(/\s/g, '').slice(0, 4), r.name);
+      b.setAttribute('data-dock', k); dock.appendChild(b);
     });
+    var m = btn_('⋯', '더 보기', '나머지 단추'); m.id = 'nxDockMore'; m.setAttribute('aria-haspopup', 'true'); m.setAttribute('aria-expanded', 'false');
+    dock.appendChild(m);
+    if (!drag) place_();
   }
+  function here_(){ drawDock_(false); }
 
   // ── 작은 차림표(「⋯」 목록 · 단추로 빼기 / 메뉴판으로 넣기) ──
   function closePop_(){ pop.hidden = true; var m = document.getElementById('nxDockMore'); if (m) m.setAttribute('aria-expanded', 'false'); }
-  function openPop_(items, x, y){ // x·y = 화면 좌표, 오른쪽·아래로 넘치면 안으로 당김
+  function openPop_(items, x, y, above){ // x·y = 화면 좌표, 오른쪽·아래로 넘치면 안으로 당김. above를 주면 아래가 모자랄 때 그 위로 편다
     pop.textContent = '';
     items.forEach(function(it){
       var b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'menuitem'); b.textContent = it.text;
@@ -93393,21 +93377,51 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     });
     pop.hidden = false; pop.style.left = '0px'; pop.style.top = '0px';
     var z = zoom_(), r = pop.getBoundingClientRect();
+    if (above !== undefined && y + r.height > window.innerHeight - 6) y = above - r.height;
     pop.style.left = Math.max(4, Math.min(x, window.innerWidth - r.width - 6)) / z + 'px';
     pop.style.top = Math.max(4, Math.min(y, window.innerHeight - r.height - 6)) / z + 'px';
   }
+  // 묶음 어디를 잡아도 끌린다 — 6px 넘게 움직이면 옮기기, 아니면 누르기
+  var drag = null, moved = false, pressed = null; // pressed = 누른 단추(붙잡은 뒤에는 누름이 단추가 아니라 묶음으로 오므로 따로 기억)
+  dock.addEventListener('pointerdown', function(e){
+    if (e.button || !e.isPrimary) return;
+    var r = dock.getBoundingClientRect(); moved = false;
+    drag = { id:e.pointerId, sx:e.clientX, sy:e.clientY, dx:e.clientX - r.left, dy:e.clientY - r.top, on:false };
+    pressed = e.target.closest('button');
+    try { dock.setPointerCapture(e.pointerId); } catch (err) {} // 누르는 순간 붙잡는다 — 빨리 끌거나 미리보기 틀 위를 지나도 놓치지 않게
+  });
+  dock.addEventListener('pointermove', function(e){
+    if (!drag || e.pointerId !== drag.id) return;
+    if (!drag.on){
+      if (!e.buttons){ drag = null; return; }
+      if (Math.abs(e.clientX - drag.sx) + Math.abs(e.clientY - drag.sy) < 6) return;
+      drag.on = moved = true; closePop_(); dock.classList.add('drag');
+    }
+    var m = room_(); drag.x = Math.min(m.w, Math.max(0, e.clientX - drag.dx)); drag.y = Math.min(m.h, Math.max(0, e.clientY - drag.dy));
+    put_(drag.x, drag.y);
+  });
+  function drop_(e){
+    if (!drag || e.pointerId !== drag.id) return;
+    var d = drag; drag = null; dock.classList.remove('drag');
+    if (d.on){ var m = room_(); nxLs_('nx_dock_pos_' + lay_(), JSON.stringify({ x:d.x / m.w, y:d.y / m.h })); place_(); }
+  }
+  dock.addEventListener('pointerup', drop_);
+  dock.addEventListener('pointercancel', drop_);
+  dock.addEventListener('touchstart', function(e){ e.stopPropagation(); }, { passive:true }); // 화면 끝에서 끌 때 메뉴·넥스 창 밀기로 잡히지 않게
   dock.addEventListener('click', function(e){
-    var b = e.target.closest('button'); if (!b) return;
     e.stopPropagation();
+    if (moved){ moved = false; return; }
+    var b = e.target.closest('button') || pressed; pressed = null; if (!b || !dock.contains(b)) return;
     if (b.id !== 'nxDockMore'){ run_(b.getAttribute('data-dock')); return; }
     if (!pop.hidden){ closePop_(); return; }
     var r = b.getBoundingClientRect();
-    openPop_(list_().slice(fit_() - 1).map(function(k){ return { text:byKey[k].icon + ' ' + byKey[k].name, go:function(){ run_(k); } }; }), r.left - 176 * zoom_(), r.top);
+    openPop_(split_().rest.map(function(k){ return { text:byKey[k].icon + ' ' + byKey[k].name, go:function(){ run_(k); } }; }).concat([
+      { text:'🧩 메뉴·단추 고르기', go:openPick_ }, { text:'🎯 묶음을 화면 가운데로', go:center_ }]), r.left, r.bottom + 6, r.top - 6);
     b.setAttribute('aria-expanded', 'true');
   });
   // 오른쪽 단추(손가락은 길게 누름)
   dock.addEventListener('contextmenu', function(e){
-    e.preventDefault(); var b = e.target.closest('[data-dock]'); if (!b) return;
+    e.preventDefault(); var b = e.target.closest('[data-dock]') || (drag && pressed && pressed.closest('[data-dock]')); if (!b || (drag && drag.on)) return;
     var k = b.getAttribute('data-dock');
     openPop_([{ text:'메뉴판으로 넣기', go:function(){ toMenu_(k); } }, { text:'메뉴·단추 고르기', go:openPick_ }], e.clientX - 160 * zoom_(), e.clientY);
   });
@@ -93427,12 +93441,12 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   // ── 고르는 창 ──
   function openPick_(){ if (typeof nxSideMenuPeek_ === 'function') nxSideMenuPeek_(false); pick.hidden = false; drawPick_(); var c = document.getElementById('nxDockPickClose'); if (c) c.focus(); }
   function drawPick_(){
-    var body = pick.querySelector('.nx-dp-body'), top = body ? body.scrollTop : 0, lay = lay_(), a = list_(), n = fit_();
+    var body = pick.querySelector('.nx-dp-body'), top = body ? body.scrollTop : 0, lay = lay_(), a = list_();
     var esc = function(s){ return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); };
     var h = '<div class="nx-dp" role="dialog" aria-modal="true" aria-label="메뉴·단추 고르기"><div class="nx-dp-head"><b>메뉴·단추 고르기</b><span>' + LAY_NAME[lay] + '에만 적용</span><button type="button" id="nxDockPickClose">닫기</button></div><div class="nx-dp-body">';
     h += '<h4>지금 떠 있는 단추 ' + a.length + '개</h4>';
     if (!a.length) h += '<p class="nx-dp-note">없습니다. 아래에서 「단추」를 누르면 여기로 옵니다.</p>';
-    else h += '<p class="nx-dp-note">맨 위 줄이 화면 맨 아래 단추입니다. ≡를 끌어 차례를 바꿉니다.' + (a.length > n ? ' 이 화면에는 ' + (n - 1) + '개까지 보이고 나머지는 「⋯」 안에 들어갑니다.' : '') + '</p><div id="nxDockOrder">' + a.map(function(k){
+    else h += '<p class="nx-dp-note">위의 두 줄이 묶음에 보이고, 나머지는 모두 셋째 칸 「⋯」 안에 들어갑니다. ≡를 끌어 차례를 바꿉니다.' + '</p><div id="nxDockOrder">' + a.map(function(k){
       return '<div class="nx-dp-row" data-key="' + esc(k) + '"><span class="nx-dp-grip" title="끌어서 차례 바꾸기">≡</span><span class="nm">' + esc(byKey[k].icon + ' ' + byKey[k].name) + '</span><button type="button" data-up title="위로">▲</button><button type="button" data-down title="아래로">▼</button></div>';
     }).join('') + '</div>';
     var g = null;
@@ -93482,6 +93496,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   // ── 창 크기·기기 갈래·글자 크기·들어간 메뉴가 바뀌면 따라감 ──
   var t = null, later_ = function(){ clearTimeout(t); t = setTimeout(draw_, 80); };
   window.addEventListener('resize', later_);
+  try { new ResizeObserver(function(){ if (!drag) place_(); }).observe(dock); } catch (e) {} // 로그인 뒤 처음 보일 때·묶음 크기가 바뀔 때 자리 다시 잡기
   document.addEventListener('nx-layout-change', later_);
   document.addEventListener('nx-cover-change', later_);
   new MutationObserver(later_).observe(document.documentElement, { attributes:true, attributeFilter:['style'] }); // 글자 크기(--nx-font-zoom)

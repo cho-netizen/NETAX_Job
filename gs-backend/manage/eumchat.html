@@ -394,7 +394,7 @@
         if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.isComposing){ e.preventDefault(); ecSend_(); }
       });
       ecEl_('ecVeil').addEventListener('click', function(e){ if (e.target === this) ecCloseSheet_(); });
-      try { new ResizeObserver(function(){ ecEl_('ecWrap').classList.toggle('narrow', ecEl_('ecWrap').clientWidth < 680); ecFabPad_(); var w = ecEl_('ecWrap').clientWidth; if (w !== EC_.fitW_) { EC_.fitW_ = w; ecFitBtns_(); } }).observe(ecEl_('ecWrap')); } catch (e) {}
+      try { new ResizeObserver(function(){ ecEl_('ecWrap').classList.toggle('narrow', ecEl_('ecWrap').clientWidth < 680); var w = ecEl_('ecWrap').clientWidth; if (w !== EC_.fitW_) { EC_.fitW_ = w; ecFitBtns_(); } }).observe(ecEl_('ecWrap')); } catch (e) {}
       // [2026-12-01 최고 속도] 예전엔 20초마다 job 서버에 새 글을 물었다(한 번에 5~10초 + 위 진행 막대가 거의 늘 켜짐).
       //  이제 작은 서버에 「새 글이 오면 알려 달라」고 물어 두고(최대 20초 잡고 있다가 오는 순간 답함) 답을 받자마자 다시 묻는다 — ecWait_.
       //  이 타이머는 화면이 다시 보일 때 기다림을 되살리고, 작은 서버가 안 될 때만 15초마다 조용히(진행 막대 없이) job 서버에 묻는다.
@@ -413,18 +413,6 @@
     var want = window.nxEumWant_ || ''; window.nxEumWant_ = '';
     var openFor = window.nxEumOpenWant_ || null; window.nxEumOpenWant_ = null; // 사건 화면·고객관리에서 「방 열기」를 눌렀는데 휴대폰 번호가 없던 분 — 이름을 채운 「방 열기」 창을 띄운다
     ecLoadRooms_(false).then(function(){ if (want) ecOpen_(want); else if (EC_.pid) ecLoadRoom_(EC_.pid, true); if (openFor) ecShowOpen_(openFor); });
-  }
-
-  // 오른쪽 아래 떠 있는 단추(도움말·건의·메모 등)가 「보내기」를 덮지 않게 — 겹치는 만큼만 입력 줄 오른쪽을 비운다
-  function ecFabPad_(){
-    var bar = ecEl_('ecBar'); if (!bar || bar.hidden) return;
-    bar.style.paddingRight = '';
-    var br = bar.getBoundingClientRect(), left = br.right;
-    ['nxDock'].forEach(function(id){
-      var e = document.getElementById(id); if (!e) return; var r = e.getBoundingClientRect();
-      if (r.width && r.bottom > br.top && r.top < br.bottom && r.right > br.left && r.left < left) left = r.left;
-    });
-    if (left < br.right) bar.style.paddingRight = Math.round(br.right - left + 10) + 'px';
   }
 
   // ── 새 글 기다려 받기 ─────────────────────────────────────
@@ -786,7 +774,7 @@
       else if (dc) ecEl_('ecDupCl').addEventListener('click', function(){ ecLinkSameGo_(dc.id, dc.name); });
     } else { nb.hidden = true; nb.innerHTML = ''; }
     ecDeskBar_();
-    ecEl_('ecBar').hidden = false; ecFabPad_();
+    ecEl_('ecBar').hidden = false;
     ecCustLock_();
     if (EC_.cust){ nb.hidden = true; var lc = ecEl_('ecList'); lc.classList.add('cust'); lc.innerHTML = ecCustHtml_(d); return; }
     ecEl_('ecList').classList.remove('cust');
