@@ -41,5 +41,21 @@ t('쓴 곳 셋을 찾아 알림', w.told === 1 && notes.length === 1 && /세액�
 save({ 'a0.acquisitionPrice': row(150000000) }, { 'a0.acquisitionPrice': row(160000000) }); { const b = ctx.vw_snap_(L); L = { rows: { 'a0.acquisitionPrice': row(150000000) } }; ctx.vw_diff_('c1', b, L); } now += 11 * 60000; ctx.vw_tick_(); t('되돌린 값은 알리지 않음', notes.length === 1);
 cs.세액계산결과 = []; FILES.f1.isTrashed = () => true; save({ 'x.memo': row('가나다라마') }, { 'x.memo': row('바사아자차') }); now += 11 * 60000; ctx.vw_tick_(); t('쓴 곳이 없으면 알리지 않음', notes.length === 1); save({ 'q:1': row(1), 'b': row(5, '물어볼것') }, { 'q:1': row(2), b: row(6) }); t('질문·처음 적는 값은 바뀜이 아님', ctx.vw_tick_() === null);
 t('짧은 값과 다른 숫자의 토막은 맞다고 보지 않음', !ctx.vw_has_('1,234,560원', '23,456원') && !ctx.vw_has_('3명', '3') && ctx.vw_has_('2010-01-05에 취득', '2010-01-05'));
+// ---------- [2026-12-31] 운영 시험에서 나온 흠 ----------
+const out = (x, o) => ctx.or_out_(x, o).slice(0, 2);
+t('만들지 말라는 파일은 내놓을 것이 아님', ['실제 고객·사건·파일·설정은 고치거나 만들지 말고, 결과는 보고 글로만 내라', '파일은 만들지 마라. 답만 다오', '보고서를 작성하지 말고 세액만 알려 달라', '문서는 필요 없다. 쓰던 대로 답하라'].every(x => out(x) === '답 '), 0);
+t('만들라는 파일은 그대로 파일', ['검토서를 작성하라', '보고서를 만들어라. 고객 파일은 고치지 마라', '파일은 만들지 말고 보고서를 써라', '표로 만들어 달라'].every(x => out(x) === '파일') && out('세액을 알려 달라', '파일 — 계산표') === '파일', 0);
+const F1 = ctx.or_add_({ text: '가상 검토서를 작성하라', team: '양도팀', from: 'screen' }).row.id; run(); end(F1, '글로만 적었습니다. 파일은 없습니다', { blocked: '파일 주소가 없습니다', blocked_kind: '도구' }); ctx.or_answer_(F1, '파일은 필요 없다. 글로 끝내라'); run();
+t('파일이 필요 없다고 답하시면 글로 끝남', /^답/.test(at(F1).out) && end(F1, '글로 낸 결과 전체').ok && at(F1).status === '확인 기다림', at(F1));
+{ let n = 0; const keep = ctx.toolLoadBusinessManager; ctx.Utilities.sleep = () => {}; ctx.toolLoadBusinessManager = x => (/팀매뉴얼/.test(x) && ++n < 3 ? { error: '드라이브가 잠깐 바쁨' } : keep(x)); const G = ctx.or_add_({ text: '가상 토지를 보아라', team: '양도팀', from: 'screen' }).row.id; run(); t('매뉴얼을 잠깐 못 읽으면 다시 읽음', at(G).status === '하는 중' && n === 3, [at(G).status, n]); ctx.or_drop_(G);
+  ctx.toolLoadBusinessManager = x => (/팀매뉴얼/.test(x) ? { error: '드라이브가 잠깐 바쁨' } : keep(x)); const H = ctx.or_add_({ text: '가상 상가를 보아라', team: '양도팀', from: 'screen' }).row.id; run(); t('끝내 못 읽으면 까닭이 남음', at(H).status === '막힘' && /읽지 못했습니다 — 드라이브가 잠깐 바쁨/.test(at(H).why), at(H)); ctx.toolLoadBusinessManager = keep; ctx.or_drop_(H); }
+// 값을 되돌리면 처음 값으로 만든 계산은 다시 맞다 / 근거 서류와 글귀도 돌아온다
+{ const cl = GS('CaseLedger.js').replace(/\r\n/g, '\n'), cut = n => { const i = cl.indexOf('\nfunction ' + n + '('), j = cl.indexOf('\nfunction ', i + 5), k = cl.indexOf('\n//', i + 5); return cl.slice(i, Math.min(j < 0 ? 1e9 : j, k < 0 ? 1e9 : k)); };
+  let R0 = null; const M = vm.createContext({ ledgerMutate_: (id, fn) => fn(R0), ledgerLogTo_() {}, ledgerValueText_: (p, v) => String(v), ledgerRowOut_: (p, r) => r, caseProcNow_: () => fmt(new D(), 'yyyy-MM-dd HH:mm'), ledgerBlurClose_() {}, LEDGER_RANK_: { 넥스: 2, 세무사님: 3 } }); ['ledgerHistTrim_', 'ledgerUndo_', 'ledgerSetInner_'].forEach(n => vm.runInContext(cut(n), M));
+  const S0 = (v, kind, src) => M.ledgerSetInner_(R0, { path: 'a0.acquisitionPrice', kind, sure: '확실', by: kind, hasValue: true, norm: { v }, label: '취득가액', src: Object.assign({ kind, who: kind }, src) });
+  R0 = { rows: {} }; S0(620, '넥스', { file: '가상 계약서.pdf', quote: '금 620' }); const t0 = now + 5 * 60000; now += 60 * 60000; S0(621, '세무사님', { why: '시험' }); const chg = now; now += 20 * 60000; const mid = now; now += 5 * 60000; M.ledgerUndo_('c', { path: 'a0.acquisitionPrice' }); const r1 = R0.rows['a0.acquisitionPrice'];
+  t('되돌리면 출처도 돌아옴', r1.v === 620 && r1.src.file === '가상 계약서.pdf' && r1.src.quote === '금 620' && r1.src.kind === '넥스', r1.src);
+  t('처음 값으로 만든 계산은 알리지 않음', ctx.vw_calcSame_({ id: 'tc_' + t0 }, r1) && !ctx.vw_calcSame_({ id: 'tc_' + mid }, r1) && !ctx.vw_calcSame_({ id: 'tc_' + (chg + 1000) }, r1) && !ctx.vw_calcSame_({ id: 'tc_' + t0 }, { v: 620 }));
+  for (let i = 0; i < 9; i++) { now += 60000; S0(700 + i, '세무사님', { why: 'x' }); } t('앞 출처는 마지막 세 줄만', R0.rows['a0.acquisitionPrice'].hist.filter(h => h.prev && h.prev.src).length === 3); }
 module.exports = { bad };
 if (require.main === module) { console.log((bad.length ? '실패 ' + bad.length + ' / ' : '✓ 부탁·판단·값 바뀜 시험 ') + '통과 ' + ok); process.exit(bad.length ? 1 : 0); }

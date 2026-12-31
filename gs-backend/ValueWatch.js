@@ -17,6 +17,13 @@ function vw_diff_(caseId, was, L) {
 // 옛 값이 글에 있나 — 짧은 숫자나 「예」 같은 값은 우연히 맞을 수 있어 보지 않는다
 function vw_has_(text, old) { var f = function (s) { return String(s).replace(/[\s,]/g, ''); }, o = f(old).replace(/원$/, ''), t = f(text); if (o.length < 4 || (/^\d+$/.test(o) && o.length < 5)) return false; var i = t.indexOf(o); while (i >= 0) { if (!/\d/.test(o.charAt(0)) || (!/\d/.test(t.charAt(i - 1)) && !/\d/.test(t.charAt(i + o.length)))) return true; i = t.indexOf(o, i + 1); } return false; }
 function vw_calcOld_(e, at) { var m = /^tc_(\d{12,})/.exec(String((e && e.id) || '')); return !!m && +m[1] < at; }
+// 그 계산을 저장할 때의 값이 지금 값과 같으면 옛 값으로 만든 것이 아니다(바꿨다가 되돌린 때) [2026-12-31]. 이력으로 가릴 수 없으면 알린다
+function vw_calcSame_(e, r) {
+  var m = /^tc_(\d{12,})/.exec(String((e && e.id) || '')), at = m ? +m[1] : 0, h = ((r && r.hist) || []).filter(function (x) { return x && x.next && 'v' in x.next; }); if (!at || !h.length) return false;
+  var on = null, i;
+  for (i = 0; i < h.length; i++) { var t = or_ms_(h[i].at); if (!t || (at >= t && at < t + 60000)) return false; if (t < at) on = h[i].next; else { if (!on) on = h[i].prev; break; } }
+  return !!on && 'v' in on && JSON.stringify(on.v) === JSON.stringify(r.v);
+}
 function vw_tick_() {
   var P = PropertiesService.getScriptProperties(), q = JSON.parse(P.getProperty(VW_Q_) || '[]'), done = [], told = 0; if (!q.length) return null;
   q.slice(0, 5).forEach(function (id) {
@@ -35,7 +42,7 @@ function vw_case_(id, e) {
   var c = akReadCase_(id); if (!c) return null;
   var used = [], b = or_book_(false), rows = b ? or_read_(b.sh).filter(function (o) { return o.caseId === String(id) && o.status !== '거둠'; }) : [];
   if (rows.some(function (o) { return o.status === '하는 중'; })) return { wait: true };
-  var calcs = (Array.isArray(c.세액계산결과) ? c.세액계산결과 : []).slice(-12).filter(function (x) { return ch.some(function (y) { return /^(seller|c\d|a\d|g\d*\.|i\.|costs|taxfee)/.test(y.p) && vw_calcOld_(x, y.at); }); });
+  var calcs = (Array.isArray(c.세액계산결과) ? c.세액계산결과 : []).slice(-12).filter(function (x) { return ch.some(function (y) { return /^(seller|c\d|a\d|g\d*\.|i\.|costs|taxfee)/.test(y.p) && vw_calcOld_(x, y.at) && !vw_calcSame_(x, L.rows[y.p]); }); });
   if (calcs.length) used.push('세액계산 저장본 ' + calcs.length + '개');
   var hit = rows.filter(function (o) { return o.result && ch.some(function (y) { return or_ms_(o.at) < y.at && vw_has_(o.result, y.old); }); });
   hit.forEach(function (o) { used.push(o.team + ' 결과(' + o.id + ')'); });

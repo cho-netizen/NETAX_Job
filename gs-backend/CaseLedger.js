@@ -407,7 +407,8 @@ function ledgerSetInner_(L, p) {
     const state = (kind === '추정' || input.estimate) ? '추정' : '확정';
     const row = Object.assign({}, prev || {}, { v: norm.v, label: label, src: src, sure: sure, state: state, ask: '', cands: [], at: caseProcNow_() });
     delete row.kbAsk; // 물음이 값으로 풀렸으면 "서류 있는데 없다고 본 추정" 표시도 내린다
-    row.hist = (prev && Array.isArray(prev.hist) ? prev.hist : []).concat([{ at: row.at, by: by, kind: kind, prev: prev ? { v: prev.v, kind: prevKind, state: prev.state } : null, next: { v: norm.v, kind: kind, state: state }, why: src.why || src.quote || '' }]).slice(-30);
+    row.hist = (prev && Array.isArray(prev.hist) ? prev.hist : []).concat([{ at: row.at, by: by, kind: kind, prev: prev ? { v: prev.v, kind: prevKind, state: prev.state, src: prev.src, sure: prev.sure } : null, next: { v: norm.v, kind: kind, state: state }, why: src.why || src.quote || '' }]).slice(-30);
+    ledgerHistTrim_(row.hist);
     L.rows[path] = row;
     if (kind === '세무사님') ledgerBlurClose_(L, path); // 흐린 숫자 물음도 바로 닫힘
     ledgerLogTo_(L, { by: by, what: state === '추정' ? '추정 넣음' : (prev && prev.state === '물어볼것' ? '답 반영' : '값 정함'), path: path, detail: label + ' ' + (prev ? ledgerValueText_(path, prev.v) : '(비어 있음)') + ' → ' + ledgerValueText_(path, norm.v) + ' (' + kind + (src.file ? ' · ' + src.file : '') + (src.why ? ' · ' + src.why.slice(0, 60) : '') + ')' });
@@ -502,6 +503,8 @@ function ledgerCloseByLabel_(caseId, askedList, decision, note, by) {
   });
   return out;
 }
+// 되돌릴 때 근거 서류·글귀도 살리려고 앞 출처를 이력에 함께 둔다 — 장부가 붓지 않게 마지막 세 줄만 [2026-12-31]
+function ledgerHistTrim_(h) { for (var i = 0; i < h.length - 3; i++) if (h[i] && h[i].prev && h[i].prev.src) h[i] = Object.assign({}, h[i], { prev: { v: h[i].prev.v, kind: h[i].prev.kind, state: h[i].prev.state } }); return h; }
 // 되돌리기 — 마지막 고침을 전 값으로(세무사님 요청 또는 넥스가 자기 값만)
 function ledgerUndo_(caseId, input) {
   input = input || {};
@@ -513,8 +516,10 @@ function ledgerUndo_(caseId, input) {
     if (by === '넥스' && row.src && row.src.kind === '세무사님') return { ok: false, refused: true, message: '세무사님이 정한 값은 넥스가 되돌리지 않습니다' };
     const back = last.prev || { v: '', state: '물어볼것' };
     const nrow = Object.assign({}, row, { v: back.v === undefined ? '' : back.v, state: back.state || (back.v ? '확정' : '물어볼것'), at: caseProcNow_() });
-    if (back.kind) nrow.src = Object.assign({}, row.src || {}, { kind: back.kind });
-    nrow.hist = row.hist.concat([{ at: nrow.at, by: by, kind: '되돌림', prev: { v: row.v, state: row.state }, next: { v: nrow.v, state: nrow.state }, why: '' }]).slice(-30);
+    if (back.src) { nrow.src = back.src; if (back.sure) nrow.sure = back.sure; }
+    else if (back.kind) nrow.src = Object.assign({}, row.src || {}, { kind: back.kind });
+    nrow.hist = row.hist.concat([{ at: nrow.at, by: by, kind: '되돌림', prev: { v: row.v, kind: (row.src && row.src.kind) || '', state: row.state, src: row.src, sure: row.sure }, next: { v: nrow.v, state: nrow.state }, why: '' }]).slice(-30);
+    ledgerHistTrim_(nrow.hist);
     L.rows[path] = nrow;
     ledgerLogTo_(L, { by: by, what: '되돌림', path: path, detail: (row.label || path) + ' ' + ledgerValueText_(path, row.v) + ' → ' + ledgerValueText_(path, nrow.v) });
     return { ok: true, row: ledgerRowOut_(path, nrow), message: '「' + (row.label || path) + '」 ' + ledgerValueText_(path, nrow.v) + '로 되돌림' };
