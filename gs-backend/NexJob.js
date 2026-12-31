@@ -155,7 +155,7 @@ function nxJob_run_(id, who, budgetMs) {
 }
 // 이번 단계 요청 몸 — 지금 길(nxJob_run_)과 Cloud Run 길(NexTalk.js)이 같은 것을 쓴다
 function nxJob_body_(job) {
-  return Object.assign({}, job.base, { messages: job.messages, forceWrapUp: job.round >= job.maxRounds, dynLog: job.dynLog || (job.dynLog = []), toolPick: job.toolPick || (job.toolPick = {}), // 도구는 일감이 시작될 때 정해 끝까지(Code.js nxToolPick_)
+  return Object.assign({}, job.base, { solo: job.kind === 'follow', messages: job.messages, forceWrapUp: job.round >= job.maxRounds, dynLog: job.dynLog || (job.dynLog = []), toolPick: job.toolPick || (job.toolPick = {}), // 도구는 일감이 시작될 때 정해 끝까지(Code.js nxToolPick_)
     costMeta: { round: job.round + 1, convId: job.convId } });
 }
 // 한 단계 결과를 일감에 반영 — 'continue'(도구를 썼고 다음 단계로) · 'done' · 'error'. 저장은 부르는 쪽이
@@ -362,6 +362,7 @@ function nxJob_end_(job) {
   if (job.status === 'done' && job.kind === 'order') nxCmpKeepIf_('team', function () { return { job: job, model: job.usage && job.usage.model, won: ((job.usage && job.usage.usd) || 0) * CASEPROC_AI_KRW_ }; }); // [2026-12-30 나-2]
   if (job.status !== 'run') { job.endedMs = Date.now(); nxJob_logPaid_(job); }
   if (job.status !== 'run' && job.kind === 'order' && typeof or_jobDone_ === 'function') { try { or_jobDone_(job); } catch (eOr) { console.error('업무지시 마무리 실패: ' + eOr.message); } } // [2026-12-25 업무지시] 맡은 팀 일이 끝나면 장부로
+  if (typeof cs_log_ === 'function') { try { cs_log_(job); } catch (eCs) { console.error('사건 담당 일지 실패: ' + eCs.message); } } // [2026-12-31] 사건 담당 일지
   if (job.status !== 'run' && typeof tg_jobDone_ === 'function') { try { tg_jobDone_(job); } catch (eTg) { console.error('텔레그램 답 보내기 실패: ' + eTg.message); } } // [2026-11-29] 봇이 맡긴 일이면 봇으로 답(job.tgSent로 한 번만)
   try { nxJob_save_(job); } catch (e2) { console.error('넥스 일감 저장 실패: ' + e2.message); }
 }

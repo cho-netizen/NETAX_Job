@@ -119,29 +119,38 @@ function or_guardScreen_(input) {
   return OR_GUARD_ANY_;
 }
 
+// 세무사님이 앞에 안 계신 자리 — 업무지시, 그리고 [2026-12-31] 서류·고객 글이 와서 사건 담당자가 혼자 이어 하는 일(NexJob.js nxJob_body_ solo)
+function or_seatOf_(body) {
+  const o = body && body.order;
+  if (o && typeof o === 'object' && !Array.isArray(o) && o.id) return { id: String(o.id), team: String(o.team || '').normalize('NFC') };
+  if (!body || body.solo !== true) return null;
+  const lc = body.context && body.context.linkedCase;
+  return { id: '이어 하기', team: (lc && lc.id && typeof cs_teamOf_ === 'function' && cs_teamOf_(lc.id)) || '사건 담당', solo: true };
+}
+
 // 도구 실행 직전에 부른다. 막으면 넥스에게 돌려줄 거절 글, 아니면 null
 function or_guard_(name, input, body) {
-  const o = body && body.order;
-  if (!o || typeof o !== 'object' || Array.isArray(o) || !o.id) return null;
+  const seat = or_seatOf_(body); if (!seat) return null;
   const why = or_guardWhy_(name, input);
   if (!why) return null;
   const act = String((input && (input.action || input.do)) || '').trim();
+  if (seat.solo) return '세무사님이 안 계신 자리에서는 할 수 없습니다 — 막은 것: ' + name + (act ? ' ' + act : '') + ' (' + why + '). 다른 도구로 돌아서 하지 말고, 준비까지만 한 뒤 보고에 무엇이 남았는지 적고 「알림: [여쭘] …」으로 끝낸다.';
   return '업무지시로 맡은 일에서는 할 수 없습니다 — 막은 것: ' + name + (act ? ' ' + act : '') + ' (' + why + '). '
     + '신고 제출·고객에게 보내기·돈·지우기·사건 완료와 취소·운영 반영은 대표만 합니다. 다른 도구로 돌아서 하지 말고, 여기까지 한 일과 함께 '
     + 'work_order do=report의 blocked에 까닭을 적어 막힘으로 보고하라.';
 }
 
 // ---------- [2026-12-31 위임전결규정] 지금 이 도구를 부른 자리 ----------
-// 업무지시 일감이 도구를 부르는 동안만 { id, team }, 그 밖(세무사님 화면·대화·밤 점검)에는 null — Code.js가 도구 하나를 부르기 앞뒤로 켜고 끈다.
+// 업무지시와 혼자 이어 하는 일감이 도구를 부르는 동안만 { id, team }, 그 밖(세무사님 화면·대화·밤 점검)에는 null — Code.js가 도구 하나를 부르기 앞뒤로 켜고 끈다.
 // 어느 도구로 돌아서 오더라도 막히게, 저장하는 함수(ledgerDecide_·caseProcDecide_·work_updateCase0_·caseProcRenameApply_·si_set_)가 이것을 본다.
 var OR_ACT_ = null;
-function or_actOn_(body) { const o = body && body.order; OR_ACT_ = o && typeof o === 'object' && !Array.isArray(o) && o.id ? { id: String(o.id), team: String(o.team || '').normalize('NFC') } : null; }
+function or_actOn_(body) { OR_ACT_ = or_seatOf_(body); }
 function or_actOff_() { OR_ACT_ = null; }
 function or_actor_() { return OR_ACT_; }
 // 질문을 닫아도 되나 — 안 되면 까닭. d: done·확정·보류·무시·예정, owner: 대표께 여쭌 질문인가
 function or_actNoDecide_(d, owner) {
   const a = or_actor_(); if (!a) return '';
-  const tail = ' — 위임전결규정. 닫지 말고, 까닭과 권하는 답을 work_order do=report의 blocked나 result에 적는다';
+  const tail = ' — 위임전결규정. 닫지 말고, 까닭과 권하는 답을 ' + (a.solo ? '보고에 적고 「알림: [여쭘]」으로 알린다' : 'work_order do=report의 blocked나 result에 적는다');
   if (owner) return '대표께 여쭌 질문은 대표만 닫습니다' + tail;
   if (d === 'done' || d === '확정') return '';
   if (d === '보류') return a.team === OR_CHIEF_ ? '' : '질문 「보류」는 총괄실장만 합니다' + tail;

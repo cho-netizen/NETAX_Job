@@ -206,6 +206,14 @@
     var E = function(s){ return escapeHtml(String(s == null ? '' : s)); };
     var red = function(t){ return ' · <b style="color:#b3261e;">' + t + '</b>'; };
     var cnt = function(x){ return '받음 ' + x.got + ' · 내놓음 ' + x.done + ' · 남음 ' + x.open + (x.stuck ? red('막힘 ' + x.stuck) : '') + (x.late ? red('늦음 ' + x.late) : '') + (x.wait ? ' · 확인 기다림 ' + x.wait : '') + (x.won ? ' · ' + Math.round(x.won).toLocaleString('ko-KR') + '원' : ''); };
+    // [2026-12-31] 사건 담당 통계 — 세무사님 「사건팀의 주간보고에 통계가 들어가야 하잖아」
+    var CS = [['cases','맡은 사건'],['isNew','새로 맡음'],['moved','움직인 사건'],['closed','끝낸 사건'],['due','다음 주 기한'],['direct','직접 지시'],['follow','서류·고객 글'],['ask','묻고 답함'],['docs','검토서'],['rev','심사'],['hits','심사가 짚은 것'],['noRev','심사 못 함'],['wait','여쭘'],['stuck','멈춤']];
+    var csTab = function(ts, all){
+      var th = 'padding:4px 8px; border:1px solid var(--line); white-space:nowrap; text-align:', row = function(h, x, tag){ return '<tr><th scope="row" style="' + th + 'left;">' + E(h) + '</th>' + CS.map(function(k){ var n = x[k[0]] || 0, bad = n && /^(noRev|stuck)$/.test(k[0]); return '<td style="' + th + 'right; font-variant-numeric:tabular-nums;' + (bad ? ' color:#b3261e; font-weight:700;' : '') + '">' + n + '</td>'; }).join('') + '</tr>'; };
+      return '<div style="overflow-x:auto; margin:4px 0;"><table style="border-collapse:collapse; font-size:12.5px;"><tr><th style="' + th + 'left;">팀</th>' + CS.map(function(k){ return '<th style="' + th + 'right;">' + k[1] + '</th>'; }).join('') + '</tr>' + ts.map(function(t){ return row(t.name, t.cs); }).join('') + (all ? row('합계', all) : '') + '</table></div>';
+    };
+    var csItem = function(i){ return '<div style="margin-top:6px;"><b>' + E(i.name || '사건 이름 없음') + '</b> [' + E(i.kind) + ' · ' + E(i.end) + '] <span style="color:var(--sub);">' + E(String(i.at).slice(5)) + (i.rev === '못 함' ? ' · 심사 못 함' : i.rev !== '' ? ' · 심사가 짚은 것 ' + E(i.rev) : '') + (i.won ? ' · ' + Math.round(i.won).toLocaleString('ko-KR') + '원' : '') + '</span><div>' + E(i.text) + '</div>' + (i.note ? '<div style="color:var(--sub);">멈춘 까닭: ' + E(i.note) + '</div>' : '') + '</div>'; };
+    var csTeam = function(t){ return !t.cs ? '' : csTab([t]) + (t.cs.items.length ? fold('사건별로 한 일 ' + (t.cs.items.length + (t.cs.more || 0)) + '건', t.cs.items.slice().reverse().map(csItem).join('') + (t.cs.more ? '<div>그 밖에 ' + t.cs.more + '건</div>' : '')) : ''); };
     var pre = function(t){ return '<div style="white-space:pre-wrap; font-size:13px; line-height:1.6;">' + E(t) + '</div>'; };
     var shift = function(d, n){ var x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
     var fold = function(head, body){ return '<details style="margin:6px 0 0 10px;"><summary style="cursor:pointer; padding:4px 0;">' + head + '</summary><div style="margin:2px 0 6px 14px;">' + body + '</div></details>'; };
@@ -215,7 +223,7 @@
     var team = function(t, r){
       var bg = t.name === '예산실' && r.budget ? pre(r.budget) : '';
       if (t.idle && !bg) return '<div style="margin-left:10px; padding:4px 0; color:var(--sub);">' + E(t.name) + ' — 지난주 한 일 없음</div>';
-      return fold('<b>' + E(t.name) + '</b> ' + cnt(t), bg + (t.items.length ? t.items.map(item).join('') + (t.more ? '<div>그 밖에 ' + t.more + '건</div>' : '') : bg ? '' : '업무지시로 맡은 일은 없고 쓴 돈만 있습니다.'));
+      return fold('<b>' + E(t.name) + '</b> ' + cnt(t), bg + csTeam(t) + (t.items.length ? t.items.map(item).join('') + (t.more ? '<div>그 밖에 ' + t.more + '건</div>' : '') : bg || t.cs ? '' : '업무지시로 맡은 일은 없고 쓴 돈만 있습니다.'));
     };
     var draw = function(r){
       var nav = '<div style="display:flex; gap:6px; margin:8px 0;"><button type="button" class="ghost-btn" data-wk="' + E(shift(r.from, -7)) + '">앞 주</button>' + (r.from < r.last ? '<button type="button" class="ghost-btn" data-wk="' + E(shift(r.from, 7)) + '">다음 주</button>' : '') + '</div>';
@@ -225,6 +233,7 @@
         (de.err ? '<div>' + E(de.err) + '</div>' : '') + de.rows.map(function(o){ return '<div style="margin-top:6px;"><b>' + E(o.seat) + '</b> ' + E(o.kind) + (o.n > 1 ? ' ' + o.n + '건' : '') + ' <span style="color:var(--sub);">' + E(String(o.at).slice(5)) + (o.order ? ' · ' + E(o.order) : '') + '</span><div>' + E(o.what) + '</div><div style="color:var(--sub);">까닭: ' + E(o.why || '적지 않음') + '</div></div>'; }).join('')
         + (de.qs.length ? '<div style="margin-top:6px;">팀장이 닫은 질문: ' + de.qs.map(function(q){ return E(q.name) + ' ' + q.n; }).join(' · ') + '</div>' : '') + (de.auto ? '<div>완료 사건의 남은 질문 ' + de.auto + '건이 저절로 닫힘</div>' : ''));
       out.innerHTML = nav + pre(r.text) + '<div style="margin-top:14px; font-size:13px; line-height:1.6;"><b style="font-size:14px;">원본 보고</b> <span style="color:var(--sub);">' + (r.kept ? E(r.kept) + '에 비서실이 모아 보관한 그대로' : '아직 보관 전이라 지금 장부로 셈한 것') + '</span>' + dele
+        + (function(){ var ts = []; r.depts.forEach(function(d){ d.teams.forEach(function(t){ if (t.cs) ts.push(t); }); }); return !r.cs ? '' : '<div style="margin-top:10px;"><b>사건 담당 통계</b>' + (r.cs.err ? red(E(r.cs.err)) : '') + (ts.length ? csTab(ts, ts.length > 1 ? r.cs.all : null) : '<div>없음</div>') + (r.cs.none ? '<div>담당을 정하지 못한 진행 사건 ' + r.cs.none + '건</div>' : '') + '</div>'; })()
         + r.depts.map(function(d){ return fold('<b>' + E(d.name) + '</b> ' + cnt(d), d.teams.map(function(t){ return team(t, r); }).join('')); }).join('') + '</div>';
     };
     var busy = null, at = 0;

@@ -424,19 +424,21 @@ function or_week_(spend) {
   (w.teams || []).forEach(function (x) { won[x.name] = x; });
   var inWk = function (s) { s = String(s).slice(0, 10); return s >= w.from && s <= w.to; }, line = function (o) { return { id: o.id, text: o.text.slice(0, 600), status: o.status, due: o.due, late: late(o), result: (o.status === '막힘' ? o.why : o.result).slice(0, 1500) }; };
   function late(o) { return (o.status === '받음' || o.status === '하는 중' || o.status === '막힘') && !!o.due && o.due < t; }
+  var cs = cs_week_(w.from, w.to);
   var mk = function (nm, dept) {
     var mine = rows.filter(function (o) { return o.team === nm; }), f = function (fn) { return mine.filter(fn); };
     var done = f(function (o) { return (o.status === '끝' || o.status === '확인 기다림') && inWk(o.upd); }), open = f(function (o) { return o.status === '받음' || o.status === '하는 중'; }), stuck = f(function (o) { return o.status === '막힘'; });
     var got = f(function (o) { return inWk(o.at); }), x = won[nm] || {};
-    return { name: nm, dept: dept, got: got.length, done: done.length, open: open.length, stuck: stuck.length, late: mine.filter(late).length, wait: f(function (o) { return o.status === '확인 기다림'; }).length, won: x.won || 0,
-      idle: !got.length && !done.length && !open.length && !stuck.length && !x.won, items: stuck.concat(open, done).slice(0, 60).map(line), more: Math.max(0, stuck.length + open.length + done.length - 60) };
+    return { name: nm, dept: dept, got: got.length, done: done.length, open: open.length, stuck: stuck.length, late: mine.filter(late).length, wait: f(function (o) { return o.status === '확인 기다림'; }).length, won: x.won || 0, cs: cs.by[nm] || null,
+      idle: !got.length && !done.length && !open.length && !stuck.length && !x.won && !cs.by[nm], items: stuck.concat(open, done).slice(0, 60).map(line), more: Math.max(0, stuck.length + open.length + done.length - 60) };
   };
   or_teams_().forEach(function (x) { by[x.name] = 1; list.push(mk(x.name, x.dept || '부서 모름')); });
   rows.forEach(function (o) { if (o.team && !by[o.team]) { by[o.team] = 1; var z = mk(o.team, '업무분장표에 없는 자리'); if (!z.idle) list.push(z); } });
+  Object.keys(cs.by).forEach(function (nm) { if (!by[nm]) { by[nm] = 1; list.push(mk(nm, '업무분장표에 없는 자리')); } });
   var depts = [], di = {}, add = ['got', 'done', 'open', 'stuck', 'late', 'wait', 'won'];
   list.forEach(function (x) { var d = di[x.dept]; if (!d) { d = di[x.dept] = { name: x.dept, teams: [] }; add.forEach(function (k) { d[k] = 0; }); depts.push(d); } d.teams.push(x); add.forEach(function (k) { d[k] += x[k]; }); });
   var all = {}; add.forEach(function (k) { all[k] = depts.reduce(function (s, d) { return s + d[k]; }, 0); });
-  return { from: w.from, to: w.to, all: all, depts: depts, noBook: !b, dele: or_deleWeek_(w.from, w.to) };
+  return { from: w.from, to: w.to, all: all, depts: depts, noBook: !b, cs: { all: cs.all, none: cs.none, err: cs.err }, dele: or_deleWeek_(w.from, w.to) };
 }
 // 비서실장 요약(텔레그램 글) — 지시 말씀에는 고객 이름이 들어 있을 수 있어 번호만 싣는다. 막힌 것·늦은 것은 빼지 않고(열 넘으면 남은 수), 나머지는 부서 한 줄씩
 function or_weekText_(r, w) {
@@ -446,6 +448,7 @@ function or_weekText_(r, w) {
   var out = ['📋 비서실장 주간 요약 (' + md(r.from) + '~' + md(r.to) + ')', '보고 모은 자리 ' + teams.length + '곳' + (idle ? ' · 그 가운데 한 일 없음 ' + idle + '곳' : ''), cnt(r.all)];
   if (r.all.wait) out.push('대표 확인을 기다리는 것 ' + r.all.wait + '건');
   out.push('', '■ 막히거나 늦은 것'); if (see.length) { out = out.concat(see.slice(0, 10)); if (see.length > 10) out.push('· 그 밖에 ' + (see.length - 10) + '건'); } else out.push('· 없음');
+  out = out.concat(cs_weekText_(r, teams));
   if (r.dele) out = out.concat(or_deleText_(r.dele));
   var on = r.depts.filter(function (d) { return d.got || d.done || d.open || d.stuck; });
   if (on.length) { out.push('', '■ 부서별'); on.forEach(function (d) { out.push('· ' + d.name + ': ' + cnt(d)); }); }
@@ -554,13 +557,14 @@ function or_isStale_(o) {
 function or_escalate_() {
   var p = or_props_(), today = or_day_(); if (p.getProperty(OR_ESC_PROP_) === today) return 0;
   var tm = or_teamByName_(OR_CHIEF_); if (!tm || !tm.ready) return 0;
-  var b = or_book_(false), l = b ? or_read_(b.sh).filter(or_isStale_).slice(0, 15) : []; if (!l.length) return 0;
+  var b = or_book_(false), l = b ? or_read_(b.sh).filter(or_isStale_).slice(0, 15) : [], cl = cs_stale_(); if (!l.length && !cl.length) return 0;
   var r = or_add_({ from: 'gas', team: OR_CHIEF_, pri: '보통', kind: 'answer', out: '지시마다 정한 것 또는 대표께 여쭐 것',
-    text: '사흘 넘게 안 풀린 지시 ' + l.length + '건이다. 스스로 정할 수 있는 것은 정하고, 나머지는 대표께 여쭐 것을 후보와 함께 한 번에 묶는다.\n' + l.map(function (o) { return '- ' + o.id + ' ' + o.team + ' · ' + o.status + ' · 기한 ' + o.due + ' · ' + o.text.slice(0, 120) + (o.why ? ' · 막힌 까닭: ' + o.why.slice(0, 200) : ''); }).join('\n') });
+    text: '사흘 넘게 안 풀린 일 ' + (l.length + cl.length) + '건이다. 스스로 정할 수 있는 것은 정하고, 나머지는 대표께 여쭐 것을 후보와 함께 한 번에 묶는다.\n' + l.map(function (o) { return '- ' + o.id + ' ' + o.team + ' · ' + o.status + ' · 기한 ' + o.due + ' · ' + o.text.slice(0, 120) + (o.why ? ' · 막힌 까닭: ' + o.why.slice(0, 200) : ''); }).concat(cl.map(function (o) { return '- 사건 담당 ' + (o.team || '없음') + ' · ' + o.name + '(사건 ' + o.caseId + ') · 도중에 멈춤 ' + o.at + ' · ' + o.text.slice(0, 120) + ' · ' + o.note.slice(0, 120); })).join('\n') });
   if (!r.success) return 0;
   p.setProperty(OR_ESC_PROP_, today);
   l.forEach(function (o) { or_set_(o.id, null, function (x) { if (!or_isOpen_(x)) return false; or_log_(x, OR_ESC_LOG_ + '(' + r.row.id + ')'); }); });
-  return l.length;
+  cs_staleMark_(cl, r.row.id);
+  return l.length + cl.length;
 }
 // 막힌 법정기한 일 — 풀릴 때까지 아침 브리핑에 날마다 번호와 기한을(Briefing.js 마감)
 function or_lawStuck_() {
@@ -658,7 +662,8 @@ function cs_set_(caseId, team) {
   var t = or_teamByName_(team); if (!t) return { ok: false, error: '「' + team + '」은 업무분장표에 없는 팀이다' };
   if (!t.ready) return { ok: false, error: t.name + '은 매뉴얼 파일이 없어 담당이 될 수 없다' };
   caseProcPatch_(String(caseId), function (sv) { sv.seat = { t: t.name, at: caseProcNow_() }; caseProcLogTo_(sv, { by: '세무사님', what: '사건 담당', detail: t.name }); });
-  var ch = CacheService.getScriptCache(); ch.remove('cs_seat_' + caseId);
+  CacheService.getScriptCache().remove('cs_seat_' + caseId);
+  var c = akReadCase_(String(caseId)) || {}; cs_logAdd_({ team: t.name, caseId: caseId, name: c.사건명, kind: CS_MOVE_, text: '담당을 바꾸심', end: '끝남' }); // 주간 통계가 맡은 사건을 셀 때 읽는다
   return { ok: true, 담당: t.name, 안내: '다음 말씀부터 ' + t.name + ' 담당자가 받는다. 답에는 이 한 줄만.' };
 }
 // 매뉴얼에서 늘 읽을 한 쪽 — 제목으로 골라낸다. 제목이 바뀌어 못 고르면 앞 2,500자
@@ -675,6 +680,7 @@ function cs_noteText_(caseId) {
   return '\n\n[사건 담당자 — ' + s.team + '] 너는 이 사건을 맡은 ' + s.team + ' 담당자 한 명이다. 이 사건에 들어오는 말씀·서류·고객 글은 모두 네가 받아 끝까지 한다.\n'
     + '- 세무사님 말씀이 아래 기준보다 먼저다. 직접 시키신 일을 매뉴얼을 들어 거절하지 않는다. 걸리는 것은 한 줄로 알린다.\n'
     + '- (앞의 [업무지시] 줄보다 이 글이 먼저) 이 사건 일을 work_order로 ' + s.team + '에 다시 맡기지 않는다. 다른 팀의 전문 일이고 여기서 끝낼 수 없을 때만 그 일 하나를 떼어 맡긴다(do=create, team). 결과는 이 대화로 돌아온다.\n'
+    + '- 다른 사건이나 다른 팀 일과 엇갈려 여기서 정할 수 없으면 work_order do=create, team 총괄실장으로 그 엇갈림만 올린다.\n'
     + '- 서류 두 개 이상은 file_read의 files로 사실조사팀에 한 번에 맡기고, 세액은 계산 도구로 낸다.\n'
     + '- 검토서를 저장하고 끝내면 심사팀이 저절로 본다. 돌려보낸 것은 받아들일지 스스로 판단해 고친다.\n'
     + '- 일하는 차례와 도구가 필요하면 load_business_manager로 「' + OR_MANUAL_ + s.team + '」을 펼친다.\n'
@@ -753,4 +759,110 @@ function cs_back_(o) {
   if (!o || !o.caseId || !/^(확인 기다림|막힘)$/.test(o.status)) return;
   var c = akReadCase_(o.caseId); if (!c) return;
   cpNexChatNote_(c, (o.status === '막힘' ? '못 함 — ' + o.why : o.result) + (o.files ? '\n파일: ' + o.files : ''), o.team + ' 보고 ' + o.id);
+}
+
+// ---------- 사건 담당 일지 — 업무지시 장부의 「사건담당」 시트 [2026-12-31] ----------
+//  세무사님이 사건 창에서 바로 시키신 일은 지휘라인에 따로 보고하지 않는다(이미 시키신 분이 결과를 보셨다). 일이 끝나면 GAS가 한 줄 적고(0원), 주간보고 통계와 총괄실장 「사흘」 점검이 이것을 읽는다
+//  세무사님 「사건팀의 주간보고에 통계가 들어가야 하잖아」
+var CS_LOG_ = '사건담당', CS_MOVE_ = '담당 바꿈';
+var CS_LOG_HEAD_ = ['때', '팀', '사건', '사건명', '갈래', '말씀', '일함', '결과', '검토서', '심사', '쓴 돈(원)', '비고', '올림'], CS_LOG_KEYS_ = ['at', 'team', 'caseId', 'name', 'kind', 'text', 'work', 'end', 'doc', 'rev', 'won', 'note', 'up'];
+function cs_sheet_(make) {
+  var b = or_book_(false); if (!b) return null;
+  var sh = b.ss.getSheetByName(CS_LOG_);
+  if (!sh && make) {
+    try { sh = b.ss.insertSheet(CS_LOG_, 1); } catch (e) { sh = b.ss.getSheetByName(CS_LOG_); if (!sh) throw e; } // 그사이 다른 실행이 만들었으면 그것을
+    if (sh.getLastRow() < 1) { sh.appendRow(CS_LOG_HEAD_); sh.setFrozenRows(1); }
+  }
+  return sh;
+}
+function cs_logAdd_(v) {
+  try {
+    var sh = cs_sheet_(true); if (!sh) return false;
+    v = Object.assign({}, v, { at: or_now_() });
+    sh.appendRow(CS_LOG_KEYS_.map(function (k) { return "'" + String(v[k] == null ? '' : v[k]).replace(/\s+/g, ' ').trim().slice(0, 300); }));
+    return true;
+  } catch (e) {
+    console.error('사건 담당 일지 못 적음: ' + e.message);
+    try { awNoticeAdd_('사건 담당 일지', '사건 담당 일지를 적지 못함 — 주간 통계에서 빠집니다(' + e.message + ')', String(v.caseId || ''), '', false); } catch (e2) {}
+    return false;
+  }
+}
+function cs_logRead_() { // 못 읽으면 오류를 그대로 — 부르는 쪽이 「없음」과 가른다
+  var sh = cs_sheet_(false), n = sh ? sh.getLastRow() : 0; if (n < 2) return [];
+  return sh.getRange(2, 1, n - 1, CS_LOG_HEAD_.length).getDisplayValues().map(function (r, i) { var o = { row: i + 2 }; CS_LOG_KEYS_.forEach(function (k, j) { o[k] = String(r[j] == null ? '' : r[j]).replace(/^'/, '').trim(); }); o.won = +o.won || 0; return o; });
+}
+// 일감이 끝날 때(NexJob.js nxJob_end_) — 사건에 이어진 말씀·이어 하기만. 업무지시는 제 장부에 이미 있다
+function cs_log_(job) {
+  if (!job || job.csLog || job.kind === 'order' || job.status === 'run') return;
+  var caseId = nxJob_caseId_(job); if (!caseId) return;
+  job.csLog = 1;
+  var did = job.did || {}, r = job.csr || {}, al = job.alert || {}, reply = String((job.gate && job.gate.raw) || job.reply || '').trim(), lc = job.base.context.linkedCase;
+  var end = job.status === 'error' ? '멈춤' : job.status === 'stopped' ? '그만두심' : (al.k ? al.k === '여쭘' : /[?？][\s*)」]*$/.test(reply)) ? '여쭘' : '끝남';
+  cs_logAdd_({ team: cs_teamOf_(caseId), caseId: caseId, name: lc.name, kind: job.kind === 'follow' ? '서류·글' : '직접', text: caseProcAiMask_(String(job.q || '')), work: did.save || did.work ? '일' : '', end: end,
+    doc: r.file || '', rev: r.err ? '못 함' : r.skip || r.n == null ? '' : r.n, won: Math.round(((job.usage && +job.usage.usd) || 0) * CASEPROC_AI_KRW_), note: job.status === 'error' ? job.error : '' });
+}
+// 팀마다 한 주 통계 — 맡은 사건은 작업관리에서 지금 세고, 한 일은 일지에서 센다
+function cs_week_(from, to) {
+  var by = {}, out = { by: by, all: null, none: 0, err: '' }, inWk = function (s) { s = String(s || '').slice(0, 10); return s >= from && s <= to; };
+  var zero = function () { return { cases: 0, isNew: 0, closed: 0, due: 0, moved: 0, direct: 0, ask: 0, follow: 0, docs: 0, rev: 0, hits: 0, noRev: 0, wait: 0, stuck: 0, items: [] }; };
+  var T = function (nm) { return by[nm] || (by[nm] = zero()); }, set = {}, rows = [], next = Utilities.formatDate(new Date(Date.parse(to + 'T12:00:00+09:00') + 7 * 86400000), 'Asia/Seoul', 'yyyy-MM-dd');
+  try { rows = cs_logRead_(); } catch (e) { out.err = '사건 담당 일지를 읽지 못함(' + e.message + ')'; }
+  rows.forEach(function (o) { if (o.kind === CS_MOVE_) set[o.caseId] = o.team; });
+  try {
+    var g = work_getCases({}), ws = g && g.getContent ? JSON.parse(g.getContent()) : g; if (!ws || !Array.isArray(ws.cases)) throw new Error((ws && (ws.error || ws.message)) || '목록 없음');
+    ws.cases.forEach(function (c) {
+      if (!c || !c.id || awVirtual_(c)) return;
+      var st = String(c.상태 || ''), nm = set[c.id] || cs_auto_(c), open = !/완료|취소/.test(st), dl = String(c.법정일 || '').slice(0, 10);
+      if (!nm) { if (open) out.none++; return; }
+      if (open) { var x = T(nm); x.cases++; if (dl > to && dl <= next) x.due++; }
+      if (st !== '취소' && inWk(c.의뢰일)) T(nm).isNew++;
+      if (st === '완료' && inWk(dl)) T(nm).closed++; // 완료하면 법정일 칸이 완료일로 바뀐다(work_updateCase)
+    });
+  } catch (e) { out.err += (out.err ? ' · ' : '') + '작업관리를 읽지 못함(' + e.message + ')'; }
+  var seen = {};
+  rows.forEach(function (o) {
+    if (o.kind === CS_MOVE_ || !inWk(o.at)) return;
+    var x = T(o.team || '담당 없음'), work = o.kind === '서류·글' || o.work || o.end === '멈춤';
+    if (o.kind === '서류·글') x.follow++; else if (work) x.direct++; else x.ask++;
+    if (!work) return;
+    var k = (o.team || '') + '|' + o.caseId; if (!seen[k]) { seen[k] = 1; x.moved++; }
+    if (o.doc) x.docs++;
+    if (o.rev === '못 함') x.noRev++; else if (o.rev !== '') { x.rev++; x.hits += +o.rev || 0; }
+    if (o.end === '여쭘') x.wait++; if (o.end === '멈춤') x.stuck++;
+    x.items.push({ at: o.at, name: o.name, kind: o.kind, text: o.text, end: o.end, rev: o.rev, won: o.won, note: o.note });
+  });
+  var all = zero(); delete all.items;
+  Object.keys(by).forEach(function (nm) { var x = by[nm]; Object.keys(all).forEach(function (k) { all[k] += x[k]; }); x.more = Math.max(0, x.items.length - 60); x.items = x.items.slice(-60); });
+  out.all = all;
+  return out;
+}
+function cs_cnt_(x) {
+  var p = ['맡은 사건 ' + x.cases + (x.isNew ? '(새로 ' + x.isNew + ')' : ''), '움직인 사건 ' + x.moved, '직접 지시 ' + x.direct, '서류·고객 글 ' + x.follow];
+  if (x.ask) p.push('묻고 답함 ' + x.ask);
+  if (x.docs) p.push('검토서 ' + x.docs + '(심사 ' + x.rev + ', 짚은 것 ' + x.hits + (x.noRev ? ', 심사 못 함 ' + x.noRev : '') + ')');
+  if (x.closed) p.push('끝낸 사건 ' + x.closed);
+  if (x.wait) p.push('여쭘 ' + x.wait);
+  if (x.stuck) p.push('멈춤 ' + x.stuck);
+  if (x.due) p.push('다음 주 기한 ' + x.due);
+  return p.join(' · ');
+}
+function cs_weekText_(r, teams) { // 텔레그램 글 — 고객 이름 없이 수만
+  var c = r.cs, on = teams.filter(function (t) { return t.cs; }), out = ['', '■ 사건 담당']; if (!c) return [];
+  if (c.err) out.push('· ⚠ ' + c.err);
+  on.forEach(function (t) { out.push('· ' + t.name + ': ' + cs_cnt_(t.cs)); });
+  if (on.length > 1) out.push('· 합계: ' + cs_cnt_(c.all));
+  if (c.none) out.push('· 담당을 정하지 못한 진행 사건 ' + c.none + '건');
+  if (out.length === 2) out.push('· 없음');
+  return out;
+}
+// 사흘 넘게 멈춘 채인 사건 일 — 그 뒤 같은 사건에서 끝낸 일이 있으면 풀린 것으로 본다. 두 주가 지난 것은 올리지 않는다
+function cs_stale_() {
+  try {
+    var rows = cs_logRead_(), last = {}; rows.forEach(function (o) { if (o.kind !== CS_MOVE_) last[o.caseId] = o; });
+    return Object.keys(last).map(function (k) { return last[k]; }).filter(function (o) { var d = Date.now() - or_ms_(o.at); return o.end === '멈춤' && !o.up && d > 3 * 86400000 && d < 14 * 86400000; }).slice(0, 10);
+  } catch (e) { console.error('사건 담당 일지 못 읽음: ' + e.message); return []; }
+}
+function cs_staleMark_(l, id) {
+  if (!l.length) return;
+  try { var sh = cs_sheet_(false), col = CS_LOG_KEYS_.indexOf('up') + 1; l.forEach(function (o) { sh.getRange(o.row, col, 1, 1).setValues([["'" + id]]); }); } catch (e) { console.error('총괄실장에게 올린 표시 못 함: ' + e.message); }
 }
