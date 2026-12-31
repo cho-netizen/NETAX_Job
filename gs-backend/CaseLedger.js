@@ -1971,7 +1971,9 @@ function ledgerToolRun_(input, by) {
   const c = typeof job_findCase_ === 'function' ? job_findCase_(String(input.caseId || '')) : null;
   if (!c) return { ok: false, error: '사건을 찾을 수 없습니다: ' + (input.caseId || '(없음)') };
   const d = String(input.do || '').trim();
-  const kind = input.kind === '세무사님' ? '세무사님' : input.kind === '추정' ? '추정' : '넥스';
+  // [2026-12-31 위임전결규정] 업무지시·이어 하기 자리에는 세무사님이 안 계신다 — 팀이 「세무사님」 값이라 적어도 넥스 값으로 받는다(서류 대조를 지나고, 세무사님 전용 칸은 잠정 + 여쭐 것)
+  const lone = input.kind === '세무사님' && !!or_actor_();
+  const kind = input.kind === '세무사님' && !lone ? '세무사님' : input.kind === '추정' ? '추정' : '넥스';
   const who = String(by || '넥스').slice(0, 6);
   let r;
   if (d === 'set' && kind !== '세무사님' && LEDGER_USER_ONLY_RE_.test(String(input.path || '') + ' ' + String(input.label || ''))) { // [2026.11.04 한 길] 세무사님 전용 칸 — 잠정 + 여쭐 것
@@ -2027,6 +2029,7 @@ function ledgerToolRun_(input, by) {
   else if (d === 'plan') r = famPlanRun_(c, input, who);
   else r = { ok: false, error: 'do는 set·ask·decide·undo·calc·taxes·lookup·estimate·compare·import·hyp·facts·brief·advice·advice_view·cite·check_refs·objects·object·object_drop·object_sell·asset_drop·judge·family·person·transfer·family_drop·corp·share·holdings·chain·plan 중 하나' };
   if (r && r.ok) r.남은질문 = ledgerQuestions_(c.id).length;
+  if (lone && r) r.값주인 = '넥스 값으로 받음 — 이 자리에는 세무사님이 안 계셔 「세무사님」 값으로 적지 않는다(위임전결규정). 세무사님이 정하실 값이면 보고에 여쭐 것으로 적는다';
   if (r && r.ok && /^(set|decide|undo)$/.test(d)) { try { r.처리개요 = ledgerGiftOvSync_(c.id); } catch (e) {} } // 증여 값은 장부가 주인 — 처리개요 요약을 다시 쓴다
   return r;
 }

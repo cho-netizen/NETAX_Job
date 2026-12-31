@@ -146,5 +146,24 @@ t('보류 사건도 3일 안이면, 지난 보류·완료는 빼고', d.soon.joi
 t('막힌 법정기한 일이 마감에', d.law.length === 1 && d.n === 4 && !d.quiet);
 const ols = ctx.or_list_; ctx.or_list_ = () => { throw new Error('못 엶'); }; t('장부를 못 읽으면 숨기지 않음', /읽지 못함/.test(ctx.brfDeadline_('2027-01-06', []).law[0])); ctx.or_list_ = ols;
 
+// 11. 값 주인 — 팀은 어느 길로도 「세무사님」 값을 적지 못한다(장부 적기 case_ledger · 금융거래 bank_note)
+let got = null, fin = [];
+Object.assign(ctx, { job_findCase_: () => ({ id: 'K1', 사건명: '가상' }), ledgerSet_: (id, x) => { got = { fn: 'set', kind: x.kind }; return { ok: true }; }, ledgerAsk_: () => { got.ask = true; return { ok: true }; }, ledgerNexGate_: () => ({ ok: true, kind: '넥스', why: '' }), ledgerNexSetBasis_: () => ({}),
+  ledgerDocNamed_: () => null, ledgerQuestions_: () => [], ledgerGiftOvSync_: () => null, famPersonSet_: (c, x, who) => { got = { fn: 'person', kind: who }; return { ok: true }; }, ledgerObjSet_: (c, x, who) => { got = { fn: 'object', kind: who }; return { ok: true }; },
+  finProxyCall_: (a, b) => { fin.push({ a, b }); return { ok: true }; } });
+run(led.split('\n').find(l => l.indexOf('var LEDGER_USER_ONLY_RE_') === 0)); run(fn(led, 'ledgerToolRun_'));
+const fp = GS('FinProxy.js'); run(fp.slice(fp.indexOf('var FIN_NEX_FIX_ = {'), fp.indexOf('\n};', fp.indexOf('var FIN_NEX_FIX_ = {')) + 3)); ['finProxyNexNote_', 'finProxyNexFix_'].forEach(n => run(fn(fp, n)));
+const L = (team, x) => { got = null; const r = as(team, () => ctx.ledgerToolRun_(Object.assign({ caseId: 'K1', kind: '세무사님' }, x), '넥스')); return { r, got }; };
+let v = L('양도팀', { do: 'set', path: 'a1.취득일', value: '2020-01-02' }); t('팀이 적은 「세무사님」 값은 넥스 값으로', v.got.kind === '넥스' && /위임전결/.test(v.r.값주인), v);
+v = L('양도팀', { do: 'set', path: 'g1.시가', value: '5억' }); t('전용 칸은 잠정으로 적고 여쭘', v.got.kind === '추정' && v.got.ask === true, v);
+v = L('', { do: 'set', path: 'a1.취득일', value: '2020-01-02' }); t('세무사님과 하는 대화에서는 예전대로 세무사님 값', v.got.kind === '세무사님' && !v.r.값주인, v);
+t('물건·가족 줄도 같음', L('양도팀', { do: 'object' }).got.kind === '넥스' && L('양도팀', { do: 'person' }).got.kind === '넥스' && L('', { do: 'person' }).got.kind === '세무사님');
+got = null; ctx.or_actOn_({ solo: true, context: {} }); try { ctx.ledgerToolRun_({ caseId: 'K1', kind: '세무사님', do: 'set', path: 'a1.취득일', value: '2020-01-02' }, '넥스'); } finally { ctx.or_actOff_(); } t('혼자 이어 하는 담당자도 같음', got.kind === '넥스', got);
+const F = (team, x) => { fin = []; return as(team, () => ctx.finProxyNexNote_('K1', x)); };
+t('금융거래 확정 — 팀은 못 함', !!F('자산평가팀', { confirm: ['q1'], said: true }).error && fin.length === 0);
+t('금융거래 확정 — 세무사님 말씀이면 됨', !F('', { confirm: ['q1'], said: true }).error && fin.length === 1 && fin[0].b.말씀 === true, fin);
+F('자산평가팀', { undo: ['f1'], said: true }); t('거래장 고침 — 팀은 넥스 이름으로', fin.length === 1 && fin[0].b.by === '넥스', fin);
+F('', { undo: ['f1'], said: true }); t('거래장 고침 — 세무사님 말씀은 세무사님 이름으로', fin.length === 1 && fin[0].b.by === '세무사님', fin);
+
 module.exports = { bad };
 if (require.main === module) { console.log((bad.length ? '실패 ' + bad.length + ' / ' : '✓ 위임전결 흉내 시험 ') + '통과 ' + ok); process.exit(bad.length ? 1 : 0); }

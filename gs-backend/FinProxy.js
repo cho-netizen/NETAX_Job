@@ -138,6 +138,8 @@ function finReviewLine_(rv) {
 //  세무사님 11-25 "내가 부를 때만 읽게 하라" · 계획서 총괄관리자_기록금융거래_답안먼저_계획서_20261125.html D절
 function finProxyNexNote_(caseId, input) {
   input = input || {};
+  // [2026-12-31 위임전결규정] 업무지시·이어 하기 자리에는 세무사님이 안 계신다 — said:true를 받지 않는다(확정은 아래에서 거절, 거래장 고침은 넥스 판단으로)
+  if (input.said === true && or_actor_()) input = Object.assign({}, input, { said: false });
   if (Array.isArray(input.fixes) || Array.isArray(input.undo)) return finProxyNexFix_(caseId, input); // [2026-12-25] 거래장 고치기 — 세무사님 화면과 같은 길
   var arr = function (v, n) { return Array.isArray(v) ? v.slice(0, n) : []; }; // 도구 입력 칸 이름은 영문(Claude 도구 규격) → 금융거래 서버는 우리말 칸
   var body = { caseId: caseId, 성격: arr(input.natures, 500).map(function (x) { return { 글자: x && x.text, 성격: x && x.nature }; }), 대상자: arr(input.people, 200).map(function (x) { return { 이름: x && x.name, 갈래: x && x.lane, 관계: x && x.relation, 근거: x && x.basis }; }), 의견: arr(input.notes, 500).map(function (x) { return { 열쇠: x && x.key, 의견: x && x.note }; }),
