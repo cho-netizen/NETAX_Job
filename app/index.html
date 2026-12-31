@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-31 15:12 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-31 15:13 UTC) -->
   <base target="_top">
   <!-- [2026-12-24] 공용 PC — 세무사님 「언제어디서든 항상 같은 환경」·전자책상 검토서에서 찾은 흠(남의 PC에서 넥스를 쓰고 창만 닫으면
      고객 이름·사건 내용 사본이 그 브라우저에 남음) → 「권커푸배」.
@@ -6499,7 +6499,7 @@ function nxMdOpenWindow(title, src, opts){
       h += '<div style="padding:0 0 10px;"><div style="' + box + ' color:var(--sub);">' + escapeHtml(o.text) + '</div>' + (o.from ? '<div style="' + box + ' color:var(--sub); margin-top:4px;">맡긴 곳: ' + escapeHtml(o.from) + ' · ' + escapeHtml(o.id) + ' · 기한 ' + escapeHtml(orDue_(o.due)) + '</div>' : '');
       if (o.why) h += '<div style="' + box + ' color:#c62828; margin-top:6px;">' + escapeHtml(String(o.why).replace(/^\[[^\]]{1,6}\]\s*/, '')) + '</div>';
       if (!done && !orHand_(o) && (o.status === '하는 중' || o.status === '받음') && orWayText_[o.way]) h += '<div style="' + box + ' margin-top:6px;">' + (o.status === '받음' ? '차례를 기다립니다.' : orWayText_[o.way]) + '</div>';
-      if (orHand_(o)) h += '<div style="' + box + ' margin-top:6px;">아래 글을 제미나이 앱에 붙여 넣고, 받은 답을 여기에 올려 주세요.</div>';
+      if (orHand_(o)) h += '<div style="' + box + ' margin-top:6px;">제미나이 앱에서 모델을 「카본」으로 고르고, 아래 글을 붙여 넣은 뒤 받은 답을 여기에 올려 주세요.</div>';
       if (o.result) h += '<div style="' + box + ' margin-top:6px; max-height:' + (orHand_(o) ? 140 : 320) + 'px; overflow:auto;">' + escapeHtml(o.result) + '</div>';
       if (orHand_(o)) h += '<div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;">' + orBtn_('copy', '글 복사', o.id, true) + orBtn_('gem', '제미나이 열기', o.id) + '</div>' +
         '<textarea data-or-paste="' + escapeHtml(o.id) + '" aria-label="제미나이 앱의 답" placeholder="제미나이 앱의 답을 여기에 붙여 넣기" style="display:block; width:100%; box-sizing:border-box; height:90px; margin:8px 0 6px; font-size:12.5px;">' + escapeHtml(orPaste_[o.id] || '') + '</textarea>' + orBtn_('paste', '답 올리기', o.id, true);
@@ -78628,7 +78628,7 @@ function bizAdjCalc(i) {
         <li><b>마음에 안 드시면</b>: 「다시 시키기」에 고칠 점을 적으시면 그 팀이 이어서 합니다. 비워 두시면 처음부터 다시 합니다. 「팀 옮기기」·「거두기」도 있습니다.</li>
         <li><b>막히거나 늦으면</b> 맨 위로 올라오고, 아침 브리핑에도 한 줄 나옵니다.</li>
         <li><b>누가 하나</b>: 조직도에 적힌 대로 팀마다 다릅니다. 넥스가 바로 하는 팀, 클로드 앱이 밤에 하는 팀, 제미나이가 하는 팀이 있습니다. 줄을 누르면 지금 누가 하는지 보입니다.</li>
-        <li><b>「붙여 넣기」가 뜨면</b>: 제미나이 앱이 할 일입니다. 줄을 눌러 「글 복사」→ 제미나이 앱에 붙여 넣기 → 받은 답을 칸에 넣고 <b>「답 올리기」</b>를 누르세요.</li>
+        <li><b>「붙여 넣기」가 뜨면</b>: 제미나이 앱이 할 일입니다. 줄을 눌러 「글 복사」→ 제미나이 앱에서 모델을 「카본」으로 고르고 붙여 넣기 → 받은 답을 칸에 넣고 <b>「답 올리기」</b>를 누르세요.</li>
         <li>고객 이름이나 번호가 든 일은 제미나이로 보내지 않고 넥스가 합니다.</li>
         <li>신고 제출·고객에게 보내기·돈이 나가는 일·지우기·사건 완료와 취소·대표께 여쭌 질문 닫기는 팀이 할 수 없게 막혀 있습니다. 준비까지만 합니다.</li>
         <li><b>큰일</b>은 일을 나누는 자리(조직도에서 말씀 받는 자리의 직속)가 나누어 맡기고 결과를 한 장으로 묶습니다. 네 팀이 넘게 필요하면 맡기기 전에 나눈 표를 먼저 보여 드립니다.</li>

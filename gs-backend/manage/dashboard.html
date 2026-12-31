@@ -285,7 +285,7 @@
       h += '<div style="padding:0 0 10px;"><div style="' + box + ' color:var(--sub);">' + escapeHtml(o.text) + '</div>' + (o.from ? '<div style="' + box + ' color:var(--sub); margin-top:4px;">맡긴 곳: ' + escapeHtml(o.from) + ' · ' + escapeHtml(o.id) + ' · 기한 ' + escapeHtml(orDue_(o.due)) + '</div>' : '');
       if (o.why) h += '<div style="' + box + ' color:#c62828; margin-top:6px;">' + escapeHtml(String(o.why).replace(/^\[[^\]]{1,6}\]\s*/, '')) + '</div>';
       if (!done && !orHand_(o) && (o.status === '하는 중' || o.status === '받음') && orWayText_[o.way]) h += '<div style="' + box + ' margin-top:6px;">' + (o.status === '받음' ? '차례를 기다립니다.' : orWayText_[o.way]) + '</div>';
-      if (orHand_(o)) h += '<div style="' + box + ' margin-top:6px;">아래 글을 제미나이 앱에 붙여 넣고, 받은 답을 여기에 올려 주세요.</div>';
+      if (orHand_(o)) h += '<div style="' + box + ' margin-top:6px;">제미나이 앱에서 모델을 「카본」으로 고르고, 아래 글을 붙여 넣은 뒤 받은 답을 여기에 올려 주세요.</div>';
       if (o.result) h += '<div style="' + box + ' margin-top:6px; max-height:' + (orHand_(o) ? 140 : 320) + 'px; overflow:auto;">' + escapeHtml(o.result) + '</div>';
       if (orHand_(o)) h += '<div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;">' + orBtn_('copy', '글 복사', o.id, true) + orBtn_('gem', '제미나이 열기', o.id) + '</div>' +
         '<textarea data-or-paste="' + escapeHtml(o.id) + '" aria-label="제미나이 앱의 답" placeholder="제미나이 앱의 답을 여기에 붙여 넣기" style="display:block; width:100%; box-sizing:border-box; height:90px; margin:8px 0 6px; font-size:12.5px;">' + escapeHtml(orPaste_[o.id] || '') + '</textarea>' + orBtn_('paste', '답 올리기', o.id, true);
