@@ -637,6 +637,19 @@ function ledgerApplyClass_(st, cls) {
 // 증여: 처리개요 칸 = 계산기 칸(GI_CALC_KEYS_ + 기납부세액·이미 쓴 공제) → g.<칸>. 값 주인은 그 칸 근거 기록(filled.src)으로 가른다.
 // 상속: 상속 사실(caseProcInhFacts_ — 서류 + 세무사님 세부 답 ihChoices)을 계산기 입력 단위로 → i.<칸>. 세무사님이 장부에서 이 칸을 직접 고치면 그 값이 이긴다(규칙 ①).
 var LEDGER_GIFT_KEYS_ = ['giftDoneeName', 'giftDonorName', 'giftRelation', 'giftAmount', 'giftDebtAssumed', 'giftDebtProven', 'giftPriorAmount', 'giftPriorPaidTax', 'giftPriorDeductionUsed', 'giftAppraisalFee', 'isMarriageGift', 'isBirthGift', 'giftPriorMarriageDeductionUsed']; // [2026.10.31 I] 혼인·출산공제 칸(_기능부족신고 10-30 — 장부 계산이 혼인·출산공제를 못 넣던 것)
+// [2026-12-31] 새 서류가 와서 금융재산을 다시 정해야 하는데(못 읽은 서류·서류끼리 다름) 예전에 규칙이 정한 값이 「확정」으로 남아 그대로 세액이 나왔다 — 잠정으로 내린다(세무사님·넥스가 정한 값은 그대로)
+function ledgerFinUnsure_(caseId, f) {
+  const old = ledgerLoad_(caseId).rows['i.financialAmount'];
+  if (!old || old.state !== '확정' || !old.src || old.src.kind !== '규칙') return;
+  ledgerMutate_(caseId, function (L) {
+    const row = L.rows['i.financialAmount']; if (!row || row.state !== '확정' || !row.src || row.src.kind !== '규칙') return { ok: false };
+    const why = String(f.financialAsk || '서류마다 금융재산 금액이 다름').slice(0, 160), at = caseProcNow_();
+    row.hist = (row.hist || []).concat([{ at: at, by: 'GAS', kind: '규칙', prev: { v: row.v, state: '확정' }, next: { v: row.v, state: '추정' }, why: why }]).slice(-30);
+    row.state = '추정'; row.at = at; row.src = Object.assign({}, row.src, { why: why });
+    ledgerLogTo_(L, { by: 'GAS', what: '잠정으로 내림', path: 'i.financialAmount', detail: why });
+    return { ok: true };
+  });
+}
 function ledgerFromGiftInh_(c, items) {
   if (!c || !/^(gift|inheritance)$/.test(c.세목)) return null;
   const sv = caseProcLoad_(c.id) || {}, filled = sv.filled || {}, ov = c.사건개요 || {}, ops = [];
@@ -659,6 +672,7 @@ function ledgerFromGiftInh_(c, items) {
     if (f) {
       const sum = function (l, key) { return (l || []).reduce(function (t, x) { return t + (Number(x[key || 'amount']) || 0); }, 0); };
       if (f.financialValue != null) put('i.financialAmount', f.financialValue, '규칙 — ' + String(f.financialSrc || '금융재산'), '', f.financialAssumedZero ? '금융재산 서류가 폴더에 없어 0원으로 봄' : '');
+      else if (f.financialDiff) ledgerFinUnsure_(c.id, f);
       const valued = (f.assets || []).filter(function (a) { return Number(a.value) > 0; });
       if (valued.length) put('i.realEstateAmount', valued.reduce(function (t, a) { return t + Number(a.value); }, 0), '규칙 — 상속재산 평가 ' + valued.length + '건(' + valued.map(function (a) { return String(a.loc || '').slice(0, 20); }).join(', ') + ')');
       const debts = Array.isArray(f.debtsConfirmed) ? f.debtsConfirmed : (f.debts || []).filter(function (d) { return d.sure; });

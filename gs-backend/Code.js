@@ -31322,6 +31322,7 @@ function caseProcInhFacts0_(c, parsed) {
       if (!/pdf|^image\/|spreadsheet|ms-excel|csv/.test(mt) && !/\.(xlsx?|xlsm|csv|pdf|jpe?g|png)$/i.test(n)) return;
       if (out.finUnread.indexOf(n) === -1) out.finUnread.push(n);
     });
+    by('balance').forEach(function (x) { const r = x.p.result || {}; if (!r.총액 && (r.경고 || []).length) out.finUnread.push(x.f.name + '(잔액 금액을 못 읽음)'); }); // [2026-12-31] 예전엔 말없이 빼고 나머지 계좌만으로 확정했다(1억 7천만원 누락)
     by('insurance').forEach(function (x) { const r = x.p.result || {}; if (r.종류 !== '보증보험증권' && !r.지급액 && /지급|사망|보험금/.test(String(r.종류 || '') + x.f.name)) out.finUnread.push(x.f.name + '(보험금 금액을 못 읽음)'); });
   } catch (e) {}
   if (!finCh && out.finUnread.length && out.financialValue !== null && cands.length) {
@@ -34584,7 +34585,8 @@ function balParse_(text) {
     var seg = norm.slice(prev, cu.at), after = norm.slice(cu.end, cu.end + 80);
     prev = cu.end;
     // 합계 금액은 쉼표 숫자이거나 화폐기호가 붙어야 한다(각주 번호 "1." 등을 합계로 읽지 않게)
-    var tm = /^[\s:：()원￦]*(?:(?:[#@\\₩￦]|KRW)\s*\\?\s*(\d{1,3}(?:,\d{3})*)|(\d{1,3}(?:,\d{3})+))(?![\d,])/.exec(after);
+    // [2026-12-31] 기업은행 통합잔액증명서 — 「KRW」 뒤 줄에 「₩」가 또 있고 그 사이에 복사 방지 글자(복사본·COPY)가 끼어 합계를 통째로 못 읽었다. 기호·복사 방지 글자는 몇 개든 건너뛴다
+    var tm = /^[\s:：()원￦]*(?:(?:(?:[#@\\₩￦]|KRW|복\s*사\s*본|사\s*본|COPY)\s*)+(\d{1,3}(?:,\d{3})*)|(\d{1,3}(?:,\d{3})+))(?![\d,])/.exec(after);
     if (!tm) return;
     var total = balAmt_(tm[1] || tm[2]);
     if (!total) return; // 잔액 0인 빈 칸 합계는 증명으로 세지 않는다

@@ -23271,7 +23271,8 @@ function balParse_(text) {
     var seg = norm.slice(prev, cu.at), after = norm.slice(cu.end, cu.end + 80);
     prev = cu.end;
     // 합계 금액은 쉼표 숫자이거나 화폐기호가 붙어야 한다(각주 번호 "1." 등을 합계로 읽지 않게)
-    var tm = /^[\s:：()원￦]*(?:(?:[#@\\₩￦]|KRW)\s*\\?\s*(\d{1,3}(?:,\d{3})*)|(\d{1,3}(?:,\d{3})+))(?![\d,])/.exec(after);
+    // [2026-12-31] 기업은행 통합잔액증명서 — 「KRW」 뒤 줄에 「₩」가 또 있고 그 사이에 복사 방지 글자(복사본·COPY)가 끼어 합계를 통째로 못 읽었다. 기호·복사 방지 글자는 몇 개든 건너뛴다
+    var tm = /^[\s:：()원￦]*(?:(?:(?:[#@\\₩￦]|KRW|복\s*사\s*본|사\s*본|COPY)\s*)+(\d{1,3}(?:,\d{3})*)|(\d{1,3}(?:,\d{3})+))(?![\d,])/.exec(after);
     if (!tm) return;
     var total = balAmt_(tm[1] || tm[2]);
     if (!total) return; // 잔액 0인 빈 칸 합계는 증명으로 세지 않는다
