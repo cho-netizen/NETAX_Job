@@ -6909,7 +6909,7 @@ function nxMdOpenWindow(title, src, opts){
     var end = new Date(); end.setDate(end.getDate() + after);
     return { startDate: toStr(start), endDate: toStr(end) };
   }
-  // [2027-01-01 셀프혁신] 날짜가 바뀐 뒤 처음 열면 조회 기간이 달라 지난 값이 없는 것으로 쳐서, 서버 답(13~41초)이 올 때까지 일정 칸만 「불러오는 중」이었다.
+  // [2027-01-01 셀프혁신] 날짜가 바뀐 뒤 처음 열면 조회 기간이 달라 지난 값이 없는 것으로 쳐서, 서버 답이 올 때까지 일정 칸만 「불러오는 중」이었다(그날 첫 열기 12-26 12초·12-31 28초 — 오류 기록 「늦은 칸 dashCalendar」).
   //  같은 범위로 받아 둔 지난 나흘 안의 값이 있으면 오늘부터의 일정만 먼저 그리고 「몇 시간 전에 받은 값」 띠를 붙인다. 새 값이 오면 그대로 바뀐다.
   function dashCalOldFirst_(){
     var tok = null; try { tok = sessionStorage.getItem('nxManageSessionToken'); } catch (e) {}
