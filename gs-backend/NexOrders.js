@@ -199,7 +199,8 @@ function or_due_(text, pri) {
   if (/오늘\s*(까지|중|안)/.test(t) || pri === '급함') return or_day_();
   return or_day_(3);
 }
-function or_pri_(text, urgent) { var t = String(text || ''); return /법정\s*기한|신고\s*기한|납부\s*기한|제출\s*기한/.test(t) ? '법정기한' : (urgent || /급하|급히|당장|긴급|지금 바로/.test(t)) ? '급함' : '보통'; }
+// [2026-12-31] 「상속세 신고기한 홍보 글」은 기한이 걸린 일이 아니라 기한을 다루는 글이다 — 사건이 있거나 말씀에 날짜·임박한 말이 있을 때만 법정기한
+function or_pri_(text, urgent, caseId) { var t = String(text || ''), w = /법정\s*기한|신고\s*기한|납부\s*기한|제출\s*기한/; return w.test(t) && (caseId || /\d\s*(월|일)|\d[-.\/]\d|오늘|내일|모레|글피|이번\s*(주|달)|다음\s*(주|달)|까지|임박|지났|지나기|넘기|놓치|남았/.test(t)) ? '법정기한' : (urgent || /급하|급히|당장|긴급|지금 바로/.test(t)) ? '급함' : '보통'; }
 function or_out_(text, out, kind) {
   var o = String(out || '').replace(/^(파일|답)\s*—\s*/, '').trim(), t = String(text || '');
   var file = kind ? kind === 'file' : (/^파일/.test(String(out || '')) || /(보고서|검토서|계획서|파일|문서|표)[^.]{0,12}(만들|작성|저장|써|쓰)/.test(t));
@@ -223,7 +224,7 @@ function or_add_(a) {
   if (a.caseId && !a.team && (a.from === 'desk' || (!pick.team && a.from === 'screen'))) { /* 사건 일은 그 사건 담당이 먼저 */ var st = or_teamByName_(cs_teamOf_(a.caseId)); if (st) pick = { team: st, how: '그 사건 담당' }; }
   if (!pick.team) return { success: false, needTeam: true, cands: names(pick.cands), message: pick.cands.length ? '어느 팀 일인지 가르지 못했습니다 — ' + names(pick.cands).join('·') + ' 가운데 골라 주세요.' : '어느 팀 일인지 가르지 못했습니다 — 팀을 골라 주세요.' };
   if (!pick.team.ready) return { success: false, notReady: true, team: pick.team.name, message: pick.team.name + ' 일입니다. 이 팀은 아직 매뉴얼 파일이 없어 장부로 일을 받지 않습니다 — 넥스 창에서 바로 시키시면 됩니다.' };
-  var pri = OR_PRI_.indexOf(a.pri) >= 0 ? a.pri : or_pri_(text, a.urgent);
+  var pri = OR_PRI_.indexOf(a.pri) >= 0 ? a.pri : or_pri_(text, a.urgent, a.caseId);
   var due = /^\d{4}-\d\d-\d\d$/.test(String(a.due || '')) ? a.due : or_due_(text, pri);
   var r = or_edit_(true, function (rows, b) {
     var same = rows.filter(function (o) { return or_isOpen_(o) && o.text === text && o.team === pick.team.name && o.caseId === String(a.caseId || ''); })[0];
@@ -313,6 +314,7 @@ function or_prompt_(o, manual) {
   var chief = or_isChief_(o.team), gas = String(o.log || '').indexOf(OR_ESC_LOG_) >= 0 || /에게 올림/.test(String(o.log || '').split('\n')[0]);
   return '[업무지시 ' + o.id + ' — ' + o.team + '이 맡음]\n당신은 지금 넥스의 ' + o.team + ' 자리에서 일한다. 아래 매뉴얼과 대표(세무사님)의 지시를 함께 읽고 끝까지 한다. 매뉴얼과 지시가 다르면 지시를 따른다.\n\n'
     + '■ ' + (o.par ? '큰일에서 나눈 일 — 네가 할 몫' : gas ? 'GAS가 올린 일 — 대표의 말씀이 아님' : '대표의 말씀(그대로)') + '\n' + o.text + (o.par && o.top ? '\n\n■ 큰일에 대한 대표의 말씀(그대로)\n' + o.top.slice(0, 2000) : '') + (o.prev ? '\n\n■ 먼저 끝난 일의 결과\n' + o.prev : '') + '\n\n■ 내놓을 것: ' + o.out + '\n■ 기한: ' + o.due + ' (' + o.pri + ')' + (o.help ? '\n■ 돕는 팀: ' + o.help : '')
+    + (o.par && o.wait && /이끄는 팀/.test(String(o.log).split('\n')[0]) ? '\n\n■ 네가 이끄는 팀이고 마지막이다 — 대표의 말씀에 대한 답 한 장을 네가 낸다. 결론부터 적고, 다른 팀 결과와 어긋난 곳은 돌려보내지 말고(돌려보낼 길이 없다) 근거가 확인된 쪽으로 네가 고친 뒤 무엇을 고쳤는지 적는다. 근거로 가려지지 않는 것만 여쭐 것으로 남긴다.' : '')
     + (o.result || o.why ? '\n\n■ 지난번에 내놓은 것(다시 시키심)\n' + (o.result || o.why).slice(0, 3000) : '')
     + '\n\n■ 끝내는 법\n- 보고 있는 분이 없다. 「이어서 하겠습니다」로 멈추거나 되묻지 말고 도구로 끝까지 한 뒤 보고한다. 채팅 답을 짧게 쓰라는 규칙은 이 보고에 쓰지 않는다.\n- 다 했으면 work_order do=report에 result(결과 전체)를 넣어 보고한다. 문서를 만들었으면 files에 그 파일 주소를 넣는다 — GAS가 그 파일이 정말 있는지 본다.\n'
     + '- 더 할 수 없으면 work_order do=report에 blocked(무엇이 없어서 못 하는지, 대표가 무엇을 정하거나 주시면 되는지)와 blocked_kind를 넣는다 — 답(대표의 답이 있어야 함)·서류(서류를 받아야 함)·도구(도구가 고장 나거나 없음)·엇갈림(다른 팀 결과나 서류와 어긋남)·정함(누가 어떤 차례로 할지 정해야 함). 억지로 채우지 않는다.\n'
@@ -321,7 +323,7 @@ function or_prompt_(o, manual) {
     + '- 질문은 서류로 답이 확인된 것만 「확인」으로 닫는다(어느 서류 어느 값인지 note에). 대표께 여쭌 질문과 「무시」는 대표만, 「보류」는 ' + OR_COORD_ + '만 한다.\n'
     + (OR_DELE_CAN_[o.team] ? '- 이 자리에서 스스로 정한 것(전결)이 있으면 보고할 때 decided에 넣는다 — kind는 ' + OR_DELE_CAN_[o.team].replace(/\|/g, '·') + ' 가운데 하나. 그 밖의 결정은 대표께 여쭌다.\n' : '')
     + (chief ? '- 열린 지시의 기한은 work_order do=due(id·due·why)로, GAS가 팀을 가르지 못한 지시의 팀은 do=move(id·team·why)로 정한다. 법정기한과 대표가 정하신 값·팀·기한은 바꾸지 못한다.\n'
-      + '- 큰일을 나눌 때는 보고에 split을 넣는다: 팀마다 team·text(그 팀이 할 몫)·out, 이끄는 팀에 lead, 먼저 끝나야 하는 팀은 after. GAS가 그대로 맡기고 결과를 한 장으로 묶게 한다. 한 팀이 끝낼 수 있는 일은 나누지 않는다.\n'
+      + '- 큰일을 나눌 때는 보고에 split을 넣는다: 팀마다 team·text(그 팀이 할 몫)·out, 이끄는 팀에 lead, 먼저 끝나야 하는 팀은 after. GAS가 그대로 맡긴다. 이끄는 팀은 after에 나머지 팀을 모두 넣어 마지막에 답 한 장을 내게 한다. 나눈 팀끼리는 돌려보내지 못한다. 한 팀이 끝낼 수 있는 일은 나누지 않는다.\n'
       + '- 올라온 막힌 일은 보고에 settle을 넣어 하나씩 푼다: id, how(이어하기 = 정한 것을 text에 적으면 그 팀이 이어 함 / 여쭘 = 대표께 여쭐 것을 text에 후보와 함께), why(근거 서류). 서류로 가려지는 것만 정한다. 세법 해석이 갈리는 것, 돈, 고객에게 할 말은 스스로 정하지 않고 의견을 나란히 적어 여쭘으로 한다.\n' : '')
     + (o.team === OR_FIX_ && gas ? '- 고친 길이나 돌아갈 길이 있으면 보고에 settle(id, how=이어하기, text=어떻게 하면 되는지, why)을 넣는다. 지금은 안 되면 how=여쭘으로 무엇이 고장인지 적는다.\n' : '')
     + (typeof jt_line2_ === 'function' ? jt_line2_({ order: { id: o.id, team: o.team } }) : '')
@@ -375,7 +377,7 @@ function or_jobDone_(job) {
     if (job.status !== 'done') { o.status = '막힘'; o.why = o.why || ('일하다 멈췄습니다 — ' + String(job.error || job.status).slice(0, 200)); or_log_(o, '막힘(멈춤)'); return; }
     if (!o.result && !o.why) { var raw = String((job.gate && job.gate.raw) || job.reply || ''); o.result = raw.slice(0, 20000); if (!o.files && /^파일/.test(o.out)) o.files = (raw.match(/https:\/\/\S*google\.com\/\S+/g) || []).join('\n'); o.result += '\n\n[알림] 팀이 보고 없이 끝냈습니다 — 덜 끝난 일일 수 있습니다.'; or_log_(o, '보고 없이 끝나 답을 결과로'); }
     if (acts.length) o.result += '\n\n[누르지 않고 남은 것] ' + acts.join(' · ');
-    var bad = o.why ? '' : or_check_(o);
+    var bad = o.why || /^plan:/.test(o.wait) ? '' : or_check_(o); // 나눠 맡긴다는 보고면 파일은 나중에 이끄는 팀이 낸다
     if (bad) o.why = bad;
     o.status = o.why ? '막힘' : '확인 기다림';
     or_log_(o, o.status + (o.why ? ' — ' + o.why.slice(0, 120) : ''));
@@ -533,7 +535,7 @@ function or_tool_(input, body) {
       if (!why && res.replace(/\s/g, '').length < 5) { bad = 'result에 결과 전체를 적지 않았습니다'; return false; }
       if (!(got && !res)) o.result = res.slice(0, 20000);
       o.files = files.slice(0, 2000) || (got ? o.files : ''); o.why = why.slice(0, 2000); if (Array.isArray(i.split) && i.split.length) o.wait = 'plan:' + JSON.stringify(i.split);
-      if (!why) bad = or_check_(o);
+      if (!why && !/^plan:/.test(o.wait)) bad = or_check_(o);
       if (!bad && !why && !got) or_log_(o, '보고 받음');
     });
     if (bad && r && r.skipped) return { ok: false, error: bad + ' — 결과 글 전체를 result에 넣어 다시 보고한다' };
@@ -624,7 +626,7 @@ function or_tick_() {
     rows.forEach(function (o) {
       var ch = false;
       if (!o.id) { // 시트에 직접 적으신 줄
-        o.id = or_nextId_(rows); o.at = o.at || or_now_(); o.pri = OR_PRI_.indexOf(o.pri) >= 0 ? o.pri : or_pri_(o.text); o.due = o.due || or_due_(o.text, o.pri); o.out = or_out_(o.text, o.out); o.status = '받음'; ch = true;
+        o.id = or_nextId_(rows); o.at = o.at || or_now_(); o.pri = OR_PRI_.indexOf(o.pri) >= 0 ? o.pri : or_pri_(o.text, false, o.caseId); o.due = o.due || or_due_(o.text, o.pri); o.out = or_out_(o.text, o.out); o.status = '받음'; ch = true;
         if (!o.caseId) { var hc = or_caseIn_(o.text); if (hc) o.caseId = hc.id; }
         var pk = o.team ? { team: or_teamByName_(o.team) } : or_pick_(o.text);
         if (!pk.team && !o.team && o.caseId) pk = { team: or_teamByName_(cs_teamOf_(o.caseId)), cands: pk.cands };
@@ -1075,6 +1077,8 @@ function or_join_(pid) {
   if (kids.some(open) || (sum && open(sum))) return;
   var done = kids.filter(function (o) { return o.status !== '거둠'; }), seat = p.log.split('\n')[0].indexOf(OR_SEAT_LOG_) >= 0, fin = sum && sum.status !== '거둠' ? sum : done.length === 1 ? done[0] : null;
   if (!done.length) { var z = or_set_(p.id, p.job, function (o) { o.status = '막힘'; o.job = ''; o.why = '[답] 나눈 일이 모두 거두어졌습니다'; or_log_(o, '막힘'); }); if (z && z.success) or_owner_(z.row); return; }
+  // [2026-12-31] 이끄는 팀이 나머지 결과를 모두 받아 마지막에 했으면 그것이 묶은 한 장이다 — 또 묶지 않는다(같은 일에 두 번 돈이 듦)
+  var ld = done.filter(function (o) { return o.log.indexOf('이끄는 팀') >= 0; })[0]; if (!fin && !seat && ld && done.every(function (o) { return o === ld || ld.wait.split(' ').indexOf(o.id) >= 0; })) fin = ld;
   if (fin || seat || sum) { // 담당자가 맡긴 큰일은 담당자가 묶는다
     var res = fin ? fin.result : done.map(function (o) { return '[' + o.team + ']\n' + o.result.slice(0, 6000); }).join('\n\n');
     var r = or_set_(p.id, p.job, function (o) { o.status = '확인 기다림'; o.job = ''; o.result = res.slice(0, 40000); o.files = (fin && fin.files ? [fin] : done).map(function (x) { return x.files; }).filter(Boolean).join('\n').slice(0, 2000); or_log_(o, '나눈 일이 모두 끝남'); });
@@ -1097,8 +1101,12 @@ function or_dropKids_(id) {
 var OR_DESK_TOOLS_ = 'work_order job_lookup job_open_screen screen_action lookup_calendar_events lookup_google_tasks add_google_task search_emails list_work_cases list_clients list_consult_logs list_drive_folder read_drive_file search_drive_text remember_fact followup_note case_link report_capability_gap web_search web_fetch';
 var OR_LAW_RE_ = /(양도소득세|양도세|증여세|상속세|취득세|재산세|종합소득세|종소세|종부세|법인세|부가가치세|부가세|세법|시행령|시행규칙|판례|예규|조문|§|비과세|감면|공제|과세|세율|세액|절세|불복|경정청구|가업승계|명의신탁|특수관계|평가액|법정상속분|유류분|부담부증여|이월과세|양도차익|중과|다주택|조정\s*대상|1세대|2주택|장기\s*보유|거주\s*요건|보유\s*기간|주택\s*수|기준시가)/;
 var OR_ASK_RE_ = /[?？]\s*$|(뭐|무엇|무슨|누구|누가|어떤|어떻게|왜|언제|어디|몇|얼마)|(인가|는가|나요|까요|습니까|있나|있어|했나|됐나|되나|하나|인지)\s*[.!~]*$/;
-var OR_DO_RE_ = /(시켜|시키|맡겨|맡기|하라고|하도록|부탁|전해|(해|하|써|적어|만들어|고쳐|바꿔|올려|뽑아|찾아|봐|보아|모아|나눠|챙겨|준비해|정리해|점검해|검토해|작성해|처리해|진행해)\s*(라|줘|주라|주세요|주십시오|둬|놔|세요)|(하|만들|쓰|찾|고치|바꾸)(시오|세요))\s*[.!~]*$/;
+var OR_DO_RE_ = /(시켜|시키|맡겨|맡기|하라고|하도록|부탁|전해|(해|하|써|적어|만들어|묶어|골라|고쳐|바꿔|올려|뽑아|찾아|봐|보아|모아|나눠|챙겨|준비해|정리해|점검해|검토해|작성해|처리해|진행해)\s*(라|줘|주라|주세요|주십시오|둬|놔|세요)|(하|만들|쓰|찾|고치|바꾸)(시오|세요))\s*[.!~]*$/;
 var OR_HI_RE_ = /^(안녕|안녕하세요|안녕하십니까|하이|hi|hello|좋은\s*(아침|저녁|오후)(이다|이야|입니다)?|반갑다|반가워|고마워|고맙다|고맙습니다|감사|감사합니다|수고|수고했다|수고했어|수고하셨습니다|잘했다|잘했어|굿)[\s.!~^ㅎㅋ]*$/i;
+// 시키시는 말씀인가 — 「보내지는 마라」처럼 덧붙이신 말은 떼고 본다. 먼저 물어보고 하라는 말씀은 넥스가 여쭙는다(0원 길이 아님)
+var OR_NOT_RE_ = /(지(는|도|를)?\s*(마|마라|말라|말아라|말아|마세요|마시오|말\s*것|말아\s*(줘|주라|주세요))|금지)$/;
+function or_isDo_(t) { var s = String(t || '').split(/[.!~\n]+/).map(function (x) { return x.trim(); }).filter(function (x) { return x && !OR_NOT_RE_.test(x); }); return !!s.length && OR_DO_RE_.test(s[s.length - 1]) && !/(나에게|나한테|내게|저에게|먼저)\s*(물어|묻고|여쭤|여쭙|확인\s*받)/.test(t); }
+var OR_LAWTEAM_ = '법령지침팀', OR_LAWDO_RE_ = /(법령|원문|조문|예규|판례|해석례|시행령|시행규칙|부칙|연혁)/;
 function or_deskOff_() { try { return String(or_props_().getProperty('NX_DESK') || '') === '끄기'; } catch (e) { return false; } }
 function or_msgText_(m) { return !m ? '' : typeof m.content === 'string' ? m.content : (Array.isArray(m.content) ? m.content : []).map(function (b) { return b && b.type === 'text' ? b.text : ''; }).join('\n'); }
 // 접수 넥스가 적은 글이 하신 말씀의 한 토막이면 그 토막, 아니면 말씀 전체
@@ -1164,7 +1172,7 @@ function or_desk_(body) {
   named.forEach(function (x) { rest = rest.split(x.name).join(' '); });
   var prevU = ms.slice(0, -1).filter(function (m) { return m && m.role === 'user' && or_msgText_(m); }).pop(), prevA = ms.slice(0, -1).filter(function (m) { return m && m.role === 'assistant' && or_msgText_(m); }).pop();
   var short = t.length < 15 || /^(그거|그것|그건|이거|이것|그|이)\s/.test(t), full = short && prevU ? or_msgText_(prevU).slice(0, 1500) + (prevA ? '\n(넥스의 답) ' + or_msgText_(prevA).slice(0, 700) : '') + '\n(이어 하신 말씀) ' + t : t;
-  var ask = OR_ASK_RE_.test(t), go = !ask && OR_DO_RE_.test(t), hit = [];
+  var ask = OR_ASK_RE_.test(t), go = !ask && or_isDo_(t), hit = [];
   try { hit = glCasesNamed_(glCases_(), t); } catch (e) { hit = []; }
   var work = go && !/(보여|알려|열어|띄워|말해|읽어)\s*(줘|주라|라|주세요)/.test(t);
   // 같은 고객의 사건이 둘 이상이면 먼저 여쭌다(사람이 여럿 나오는 말씀은 넥스가 가린다)
@@ -1177,6 +1185,8 @@ function or_desk_(body) {
     if (a) { var r = or_add_(a); if (r.success) return { reply: r.message + ' 끝나면 여기로 알려 드립니다.' }; }
   }
   if (body.desk === 'lock') return null; // 넥스 창에서 모델을 고정(F)하신 말씀은 고르신 넥스가 받는다
+  // [2026-12-31] 「법령 원문을 찾아 정리해라」는 물음이 아니라 일이다 — 법령지침팀에 바로(0원). 물으신 것은 예전대로 중간 넥스가 답한다
+  if (law && !named.length && !hit.length && !short && !/[?？]\s*$/.test(t) && or_isDo_(t) && OR_LAWDO_RE_.test(t) && !/(보여|알려|열어|띄워|말해|읽어)\s*(줘|주라|라|주세요)/.test(t)) { var lw = or_add_({ text: full, from: 'desk', src: or_srcOf_(body), team: OR_LAWTEAM_ }); if (lw.success) return { reply: lw.message + ' 끝나면 여기로 알려 드립니다.' }; }
   if (law) return { model: DEFAULT_MODEL };
   return { model: CASEPROC_AI_LIGHT_MODEL_, desk: { q: t, full: full, cid: hit.length === 1 ? String(hit[0].id) : '', cases: hit.slice(0, 6).map(function (c) { return String(c.사건명 || c.고객명); }) } };
 }

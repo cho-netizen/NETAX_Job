@@ -111,7 +111,7 @@ function or_askSafe_(o, manual, max) {
 }
 
 function or_wayStuck_(o, why) {
-  why = String(why || '시작하지 못했습니다').slice(0, 300);
+  why = aiNoKey_(why || '시작하지 못했습니다').slice(0, 300);
   var r = or_set_(o.id, o.job, function (x) { if (x.status !== '하는 중') return false; x.status = '막힘'; x.why = why; or_log_(x, '막힘 — ' + why.slice(0, 120)); });
   or_wayAfter_(r);
   return { ok: false, why: why };

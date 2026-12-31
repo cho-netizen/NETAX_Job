@@ -334,8 +334,7 @@ function freeNight_take_() {
   const id = Utilities.getUuid().slice(0, 12), prompt = j.prompt + j.law, req = aiBuildRequest_(e, prompt, FREE_TOKENS_);
   delete j.prompt; j.t = Date.now(); st.jobs[id] = j; st.day.n++;
   freeNight_save_(L.folder, st);
-  const u = String(req.url).split('?key=');
-  return { id: id, url: u[0], key: decodeURIComponent(u[1] || ''), payload: req.payload, left: FREE_NIGHT_MAX_ - st.day.n };
+  return { id: id, url: req.url, key: String((req.headers || {})['x-goog-api-key'] || ''), payload: req.payload, left: FREE_NIGHT_MAX_ - st.day.n };
 }
 function freeNight_give_(b) {
   const L = freeNight_load_(), st = L.st, id = String(b.id || '').slice(0, 20), job = st.jobs[id];

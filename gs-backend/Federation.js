@@ -50,12 +50,14 @@ function aiRegistryList_() {
     return { id: e.id, tier: e.tier, name: e.name, model: aiModelOf_(e) || '', specialties: e.specialties, clientData: e.clientData, dailyFree: e.dailyFree || null, usedToday: use[e.id] || 0, speed: e.speed || '', cost: e.cost || '', status: st, member: !!e.member, note: e.note || '', keyProp: e.keyProp || '', health: h[e.id] || null, price: (typeof MODEL_CONFIG !== 'undefined' && MODEL_CONFIG[aiModelOf_(e)]) ? { in: MODEL_CONFIG[aiModelOf_(e)].input, out: MODEL_CONFIG[aiModelOf_(e)].output } : null };
   });
 }
+// 오류 글에 주소째 실려 온 열쇠 값을 가린다
+function aiNoKey_(s) { return String(s == null ? '' : s).replace(/([?&](?:key|serviceKey|apiKey|api_key|OC)=)[^&\s"']+/gi, '$1***').replace(/AIza[\w-]{20,}|AQ\.[\w-]{20,}|sk-ant-[\w-]{10,}/g, '***'); }
 // 무료 API 요청 만들기(fetchAll용)
 function aiBuildRequest_(e, prompt, maxTokens) {
   var key = PropertiesService.getScriptProperties().getProperty(e.keyProp);
   var model = aiModelOf_(e);
   if (e.provider === 'gemini') {
-    return { url: 'https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent?key=' + encodeURIComponent(key), method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    return { url: 'https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { 'x-goog-api-key': key }, // [2026-12-31] 열쇠를 주소에 싣지 않는다 — 시간 초과 오류 글이 주소째 업무지시 장부·대화·봇에 적혔다
       payload: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { maxOutputTokens: maxTokens || 1200, temperature: 0.2 } }) };
   }
   if (e.provider === 'openai') {
@@ -101,7 +103,9 @@ function aiAskMany_(entries, prompt, maxTokens, opt) {
   }
   entries.forEach(function (e) { var r = aiBuildRequest_(e, prompt, maxTokens); if (r) { reqs.push(r); used.push(e); } });
   if (!reqs.length) return [];
-  var t0 = Date.now(), resps = UrlFetchApp.fetchAll(reqs), h = aiHealth_();
+  var t0 = Date.now(), resps, h = aiHealth_();
+  // [2026-12-31] 시간 초과는 예외로 와서 다시 묻기도 예비 AI도 못 타고 일이 멈췄다 — 「응답 없음」 답으로 바꿔 부른 쪽이 이어 하게
+  try { resps = UrlFetchApp.fetchAll(reqs); } catch (e) { return used.map(function (x) { return { ai: x.id, name: x.name, ok: false, text: '', error: '응답 없음 — ' + aiNoKey_(e && e.message || e).replace(/https?:\/\/\S+/g, '').trim().slice(0, 120), ms: Date.now() - t0, code: 0, usage: null, cut: false }; }); }
   var out = used.map(function (e, i) {
     var r = aiParseResponse_(e, resps[i]);
     aiUsageAdd_(e.id, 1);
@@ -208,7 +212,7 @@ function aiNightlyHealth_() {
   var get = function (url, headers) { try { var r = UrlFetchApp.fetch(url, { muteHttpExceptions: true, headers: headers || {} }); return { code: r.getResponseCode(), body: JSON.parse(r.getContentText() || '{}') }; } catch (e) { return { code: 0, body: {} }; } };
   AI_REGISTRY_.filter(function (e) { return e.tier === 'A' && e.keyProp && (e.provider === 'gemini' || e.provider === 'openai'); }).forEach(function (e) {
     var key = p.getProperty(e.keyProp); if (!key) return;
-    var r = e.provider === 'gemini' ? get('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key=' + encodeURIComponent(key)) : get(e.endpoint.replace(/\/chat\/completions$/, '/models'), { Authorization: 'Bearer ' + key });
+    var r = e.provider === 'gemini' ? get('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { 'x-goog-api-key': key }) : get(e.endpoint.replace(/\/chat\/completions$/, '/models'), { Authorization: 'Bearer ' + key });
     var models = (r.body.models || r.body.data || []).map(function (m) { return String(m.name || m.id || '').replace(/^models\//, ''); });
     var ok = r.code === 200 && (!models.length || models.indexOf(e.model) !== -1);
     h[e.id] = { ok: ok, at: at, error: r.code !== 200 ? '키·연결 확인(' + r.code + ')' : ok ? '' : '모델 ' + e.model + ' 없음 — 명단 갱신 필요' };

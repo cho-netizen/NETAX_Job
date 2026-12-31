@@ -20349,7 +20349,7 @@ function tcVisionOcr_(blob) {
   const payload = isPdf
     ? { requests: [{ inputConfig: { content: Utilities.base64Encode(blob.getBytes()), mimeType: 'application/pdf' }, features: feat, imageContext: ctx, pages: [1, 2, 3, 4, 5] }] }
     : { requests: [{ image: { content: Utilities.base64Encode(blob.getBytes()) }, features: feat, imageContext: ctx }] };
-  const res = UrlFetchApp.fetch('https://vision.googleapis.com/v1/' + (isPdf ? 'files' : 'images') + ':annotate?key=' + encodeURIComponent(key), { method: 'post', contentType: 'application/json', payload: JSON.stringify(payload), muteHttpExceptions: true });
+  const res = UrlFetchApp.fetch('https://vision.googleapis.com/v1/' + (isPdf ? 'files' : 'images') + ':annotate', { method: 'post', headers: { 'x-goog-api-key': key }, contentType: 'application/json', payload: JSON.stringify(payload), muteHttpExceptions: true });
   const js = JSON.parse(res.getContentText() || '{}');
   if (js.error) throw new Error('Vision: ' + (js.error.message || res.getResponseCode()));
   const resps = isPdf ? ((js.responses && js.responses[0] && js.responses[0].responses) || []) : (js.responses || []);

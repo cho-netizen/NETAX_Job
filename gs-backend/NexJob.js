@@ -104,7 +104,7 @@ function nxJob_create_(body) {
   if (!id) return { error: '일감 번호가 없습니다.' };
   if (!Array.isArray(body.messages) || !body.messages.length) return { error: '메시지가 비어 있습니다.' };
   // [2026-12-31 총괄실장 접수] 사건 없는 말씀의 첫 문(NexOrders.js or_desk_) — 넥스 창·봇·끊기지 않는 대화(Cloud Run)가 모두 여기로 온다. 장부를 쓰므로 아래 잠금 밖에서
-  let dk = null;
+  let dk = null; const deskBy = body.desk ? String(body.desk) : ''; // 'true' 자동 · 'lock' 넥스 창에서 모델 고정 — 접수가 왜 그 넥스로 갔는지 나중에 가리려고 일감에 남긴다
   if (body.desk) {
     try { if (!nxJob_file_(id)) dk = or_desk_(body); } catch (e) { console.error('총괄실장 접수 실패(예전대로 넥스가 받음): ' + (e && e.message || e)); }
     body = Object.assign({}, body, { desk: (dk && dk.desk) || undefined }); if (dk && dk.model) { body.model = dk.model; body.effort = dk.desk ? 'medium' : 'high'; }
@@ -118,6 +118,7 @@ function nxJob_create_(body) {
       round: 0, toolN: 0, usage: { usd: 0, model: '', rounds: 0 }, messages: body.messages, base: base, actions: [], reply: '', error: '',
       maxRounds: Math.max(1, Math.min(NXJOB_MAX_ROUNDS_, Number(body.maxRounds) || 14)), lease: null, acked: false, appended: false, paidUsd: 0 };
     if (dk && dk.reply) { job.status = 'done'; job.reply = dk.reply; job.endedMs = Date.now(); job.zero = 1; } // GAS가 바로 맡기거나 답함(0원)
+    if (deskBy) job.deskBy = deskBy;
     if (dk && dk.desk) job.n0 = body.messages.length;
     nxJob_save_(job);
     return { made: true, done: job.status === 'done' };

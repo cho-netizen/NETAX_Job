@@ -35,6 +35,7 @@ const ctx = {
   nxJob_load_: id => jobs[id] || null, nxJob_stop_: id => { if (locked) throw new Error('잠금 안에서 멈춤'); if (jobs[id]) jobs[id].status = 'stopped'; }
 };
 vm.createContext(ctx);
+vm.runInContext(/^function aiNoKey_.*$/m.exec(fs.readFileSync(path.join(__dirname, '../gs-backend/Federation.js'), 'utf8'))[0], ctx); // 진짜 열쇠 가림
 ['NexOrders', 'NexOrderWays', 'NexOrderGuard'].forEach(f => vm.runInContext(fs.readFileSync(path.join(__dirname, '../gs-backend/' + f + '.js'), 'utf8'), ctx));
 let ok = 0, bad = 0; const t = (n, c, x) => { c ? ok++ : (bad++, console.log('✗ ' + n + (x === undefined ? '' : ' — ' + JSON.stringify(x).slice(0, 300)))); };
 const api = (a, b) => ctx.or_(Object.assign({ action: 'order_' + a }, b)), L = () => api('list'), row = id => ctx.or_read_(sheet).find(o => o.id === id);

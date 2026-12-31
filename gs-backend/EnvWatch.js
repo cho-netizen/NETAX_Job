@@ -37,7 +37,7 @@ function envFetch_(url, opts) {
     var o = opts || {}; o.muteHttpExceptions = true; o.followRedirects = true;
     var r = UrlFetchApp.fetch(url, o);
     return { code: r.getResponseCode(), text: r.getContentText('UTF-8') };
-  } catch (e) { return { code: 0, text: '', error: String(e && e.message || e) }; }
+  } catch (e) { return { code: 0, text: '', error: aiNoKey_(e && e.message || e) }; }
 }
 
 // ---------- 1) 법령 개정 감시 ----------
@@ -285,7 +285,7 @@ function envTechCheck_() {
   var gkey = props.getProperty('GEMINI_API_KEY');
   var gUsed = Object.keys(MODEL_CONFIG || {}).filter(function (k) { return MODEL_CONFIG[k].provider === 'gemini'; });
   if (gkey) {
-    var g = envFetch_('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key=' + encodeURIComponent(gkey));
+    var g = envFetch_('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': gkey } });
     if (g.code === 200) {
       var gids = [];
       try { gids = (JSON.parse(g.text).models || []).map(function (x) { return String(x.name || '').replace(/^models\//, ''); }); } catch (e) {}
@@ -578,7 +578,7 @@ function envKeyRecheck_(body) {
   var val = props.getProperty(name); if (!val) return { success: false, error: '열쇠가 넣어져 있지 않습니다.' };
   var r = null, ok = false, note = '';
   if (c.live === 'anthropic') { r = envFetch_('https://api.anthropic.com/v1/models?limit=1', { headers: { 'x-api-key': val, 'anthropic-version': '2023-06-01' } }); ok = r.code === 200; }
-  else if (c.live === 'gemini') { r = envFetch_('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1&key=' + encodeURIComponent(val)); ok = r.code === 200; }
+  else if (c.live === 'gemini') { r = envFetch_('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1', { headers: { 'x-goog-api-key': val } }); ok = r.code === 200; }
   else if (c.live === 'telegram') { var tgm = typeof tg_api_ === 'function' ? tg_api_('getMe', {}, val) : { ok: false, code: 0 }; r = { code: tgm.ok ? 200 : (tgm.code || 0) }; ok = !!tgm.ok; }
   else if (c.live === 'law') { r = envFetch_('https://www.law.go.kr/DRF/lawSearch.do?OC=' + encodeURIComponent(val) + '&target=eflaw&type=XML&display=1&query=' + encodeURIComponent('소득세법')); ok = r.code === 200 && /<law/.test(r.text); }
   else if (c.live === 'cf') { r = envCfTry_(val, props.getProperty('CF_ACCOUNT_ID')); ok = r.code === 200; }
@@ -607,7 +607,7 @@ function envKeySet_(body) {
   if (c.live === 'gh') { var g = gh_setToken_({ token: val }); return g && g.success ? { success: true, 시험: '깃허브 확인됨' } : { success: false, error: (g && g.error) || '깃허브 확인 실패' }; }
   var props = PropertiesService.getScriptProperties(), old = props.getProperty(name), r = null, ok = true;
   if (c.live === 'anthropic') { r = envFetch_('https://api.anthropic.com/v1/models?limit=1', { headers: { 'x-api-key': val, 'anthropic-version': '2023-06-01' } }); ok = r.code === 200; }
-  else if (c.live === 'gemini') { r = envFetch_('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1&key=' + encodeURIComponent(val)); ok = r.code === 200; }
+  else if (c.live === 'gemini') { r = envFetch_('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1', { headers: { 'x-goog-api-key': val } }); ok = r.code === 200; }
   else if (c.live === 'telegram') { var tgm = typeof tg_api_ === 'function' ? tg_api_('getMe', {}, val) : { ok: false, code: 0 }; r = { code: tgm.ok ? 200 : (tgm.code || 0) }; ok = !!tgm.ok; } // [2026-11-29] 봇 열쇠 확인(글은 안 보냄)
   else if (c.live === 'law') { r = envFetch_('https://www.law.go.kr/DRF/lawSearch.do?OC=' + encodeURIComponent(val) + '&target=eflaw&type=XML&display=1&query=' + encodeURIComponent('소득세법')); ok = r.code === 200 && /<law/.test(r.text); }
   else if (c.live === 'cf') { var acc = props.getProperty('CF_ACCOUNT_ID'); if (!acc) return { success: false, error: 'Cloudflare 계정 번호(CF_ACCOUNT_ID)를 먼저 넣어 주세요.' }; r = envCfTry_(val, acc); ok = r.code === 200; }
