@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-31 06:21 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-31 06:28 UTC) -->
   <base target="_top">
   <!-- [2026-12-24] 공용 PC — 세무사님 「언제어디서든 항상 같은 환경」·전자책상 검토서에서 찾은 흠(남의 PC에서 넥스를 쓰고 창만 닫으면
      고객 이름·사건 내용 사본이 그 브라우저에 남음) → 「권커푸배」.
@@ -78672,7 +78672,7 @@ function bizAdjCalc(i) {
         <li><b>말하기는 비서와 하는 대화처럼</b>(2026-12-08): 넥스는 결론부터 한두 문장으로만 말합니다. 더 듣고 싶으면 <b>「자세히」</b>(방금 답에서 이어 읽음), 근거가 궁금하면 <b>「근거는?」</b>·<b>「왜?」</b>라고 하세요. 넥스가 여쭐 것이 여럿이면 하나씩 묻고, 답을 다 들은 뒤 한꺼번에 처리합니다 — 도중에 <b>「됐어」</b>·<b>「나중에」</b>라고 하시면 거기서 멈춥니다. 말씀을 받으면 「네」라고만 하고, 오래 걸리는 일만 「네, 1분쯤 걸립니다」라고 합니다.</li>
         <li><b>대화 켜 두기</b>(말하기 화면 아래 단추, 이어폰을 끼고 쓰세요): 한 번 누르면 끝낼 때까지 누르지 않고 말합니다. 넥스가 읽는 중에 말하면 읽기를 멈추고 듣고, 일하는 중에 말하면 줄에 세웠다가 이어서 합니다(「그만」·「취소」·「아니 그게 아니고 …」는 하던 일을 멈춤). 「잠깐」 = 듣기 쉬기, 「넥스야」 = 다시 듣기, 「대화 끝」 = 끄기. 5분 동안 말이 없으면 스스로 끕니다. 켜 둔 동안 화면은 꺼지지 않고 어두운 잠금 화면이 됩니다 — 길게 눌러 풀기.</li>
         <li><b>고객에게 보여주기</b>(🖥): 메뉴·넥스 칸을 숨기고 지금 화면만 크게 보여 줍니다. 「보여주기 끝내기」를 누르면 돌아옵니다.</li>
-        <li><b>메뉴·단추 고르기</b>(🧩, 메뉴 맨 아래): 메뉴 한 줄마다 「메뉴판」에 둘지 「단추」로 뺄지 고릅니다. 단추로 빼면 화면 위에 떠 있는 <b>단추 묶음</b>(세 칸)으로 가고 메뉴판에서는 빠집니다. 앞 두 칸에 단추 둘이 보이고 나머지는 모두 셋째 칸 <b>「⋯」</b> 안에 있습니다. 묶음은 처음에 화면 한가운데 있고, 끌어서 아무 데나 놓으면 그 자리를 기억합니다(「⋯」 › 「묶음을 화면 가운데로」로 되돌림). 고른 것은 PC·태블릿·휴대폰마다 따로 기억합니다.</li>
+        <li><b>메뉴·단추 고르기</b>(🧩, 메뉴 맨 아래): 메뉴 한 줄마다 「메뉴판」에 둘지 「단추」로 뺄지 고릅니다. 단추로 빼면 화면 위에 떠 있는 <b>단추 묶음</b>으로 가고 메뉴판에서는 빠집니다. 앞에는 단추 둘이 보이고(「앞에 보이는 단추 수」의 −·＋로 PC·태블릿은 0~8개, 휴대폰은 0~5개까지 바꿈. 0개면 「버튼모음」 한 칸만 남음) 나머지는 모두 맨 끝 <b>「⋯」</b> 안에 있습니다. 묶음은 처음에 화면 한가운데 있고, 끌어서 아무 데나 놓으면 그 자리를 기억합니다(「⋯」 › 「묶음을 화면 가운데로」로 되돌림). 고른 것은 PC·태블릿·휴대폰마다 따로 기억합니다.</li>
         <li><b>현황판</b>: 태블릿을 세워 두고 보는 사무실 현황판입니다(3분마다 새로 받음).</li>
       </ul>
     </section>
@@ -93194,7 +93194,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   <!-- [2026-12-29 개선#S-0238·S-0241] 메뉴판과 떠 있는 단추를 한 표로 — 계획서 메뉴판_플로트버튼_스마트폰_계획서_20261229 (세무사님 「권장대로 하라」)
      · 왼쪽 메뉴 줄(.menu-item)이 곧 표다. 줄마다 「메뉴판」 또는 「단추」 중 한 곳에만 보인다. 새 메뉴를 더하면 저절로 단추로도 뺄 수 있다.
      · [2026-12-31] 단추 묶음 — 세무사님 「띠를 없애고 … 버튼 딱 3개로 구성된 버튼묶음을 화면 아무곳이나 끌어서 가져다 놓을 수 있도록 … 디폴트는 화면 정중앙 … 마지막 1개속에는 표시되지 않은 버튼을 모두 넣어라」
-       화면 위에 떠 있고(자리를 비우지 않음) 앞 두 칸은 고른 단추, 셋째 칸 「⋯」에 나머지 전부. 놓은 자리는 기기 갈래마다 비율로 기억해 창 크기가 바뀌어도 화면 안에 있다.
+       화면 위에 떠 있고(자리를 비우지 않음) 앞 칸들은 고른 단추(처음 두 칸, 수는 고르는 창에서 바꿈), 맨 끝 칸 「⋯」에 나머지 전부. 놓은 자리는 기기 갈래마다 비율로 기억해 창 크기가 바뀌어도 화면 안에 있다.
      · 단추로 옮긴 줄을 누르면 원래 메뉴 줄의 일을 그대로 한다(여기서 따로 여는 길을 만들지 않는다). 고른 것은 기기 갈래(PC·태블릿·폰)마다 따로 기억.
      · script.html 다음에 불러온다(nxLs_·nxFieldOpen_ 사용). 서버는 부르지 않는다. -->
 <style>
@@ -93240,6 +93240,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   .nx-dp-row.drag{ background:rgba(200,162,68,.25); }
   .nx-dp-grip{ cursor:grab; touch-action:none; padding:8px 6px; opacity:.6; }
   .nx-dp button{ font:inherit; font-size:13px; border:1px solid var(--line); background:none; color:inherit; border-radius:6px; padding:6px 11px; cursor:pointer; }
+  .nx-dp button:disabled{ opacity:.4; cursor:default; }
   .nx-dp-seg{ display:flex; flex:0 0 auto; }
   .nx-dp-seg button{ border-radius:0; } .nx-dp-seg button:first-child{ border-radius:6px 0 0 6px; } .nx-dp-seg button:last-child{ border-radius:0 6px 6px 0; border-left:0; }
   .nx-dp-seg button[aria-pressed="true"]{ background:var(--navy); color:#fff; border-color:var(--navy); }
@@ -93306,14 +93307,17 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   }
 
   // ── 단추 그리기 ──
-  var SHOW = 2; // 묶음은 늘 세 칸 — 앞 두 칸은 단추, 셋째 칸 「⋯」에 나머지 전부
+  // 앞에 보이는 단추 수 — 기기 갈래마다 고름(처음 2), 맨 끝 「⋯」 한 칸은 늘 따로 있고 나머지 전부가 그 안에. [2026-12-31] 세무사님 「3버튼에 2개버튼 오픈으로 되어 있는데, 이것을 변경할 수 있도록」
+  var MAX = { pc:8, tablet:8, phone:5 };
+  function show_(){ var lay = lay_(), n = parseInt(nxLs_('nx_dock_show_' + lay), 10); return n >= 0 ? Math.min(n, MAX[lay]) : 2; }
+  function setShow_(n){ nxLs_('nx_dock_show_' + lay_(), String(Math.max(0, Math.min(MAX[lay_()], n)))); draw_(); }
   function inside_(k){ // 지금 그 메뉴 속에 들어가 있나 — 그 단추는 숨긴다
     return k === 'f:handmemo' ? document.body.classList.contains('nx-in-memo') : (k.charAt(0) === 'v' && byKey[k].el.classList.contains('active'));
   }
   function split_(){ // 숨긴 단추 자리는 「⋯」 안의 다음 단추가 채운다(다른 칸은 안 움직임)
-    var a = list_(), rest = a.slice(SHOW).filter(function(k){ return !inside_(k); }), show = [];
-    a.slice(0, SHOW).forEach(function(k){ if (inside_(k)) k = rest.shift(); if (k) show.push(k); });
-    while (show.length < SHOW && rest.length) show.push(rest.shift());
+    var a = list_(), n = show_(), rest = a.slice(n).filter(function(k){ return !inside_(k); }), show = [];
+    a.slice(0, n).forEach(function(k){ if (inside_(k)) k = rest.shift(); if (k) show.push(k); });
+    while (show.length < n && rest.length) show.push(rest.shift());
     return { show:show, rest:rest };
   }
 
@@ -93360,7 +93364,8 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       var r = byKey[k], b = btn_(r.icon, SHORT[k] || r.name.replace(/\s/g, '').slice(0, 4), r.name);
       b.setAttribute('data-dock', k); dock.appendChild(b);
     });
-    var m = btn_('⋯', '더 보기', '나머지 단추'); m.id = 'nxDockMore'; m.setAttribute('aria-haspopup', 'true'); m.setAttribute('aria-expanded', 'false');
+    // 혼자 남으면 「더 보기」가 말이 안 되므로 「버튼모음」 — 「바로가기」는 이미 있는 메뉴 이름(2026-12-31 세무사님 「혼자 남을 때를 대비해서 이름을 바꿔주라」)
+    var m = s.show.length ? btn_('⋯', '더 보기', '나머지 단추') : btn_('⋯', '버튼모음', '버튼모음 — 단추 모두 보기'); m.id = 'nxDockMore'; m.setAttribute('aria-haspopup', 'true'); m.setAttribute('aria-expanded', 'false');
     dock.appendChild(m);
     if (!drag) place_();
   }
@@ -93444,9 +93449,10 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     var body = pick.querySelector('.nx-dp-body'), top = body ? body.scrollTop : 0, lay = lay_(), a = list_();
     var esc = function(s){ return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); };
     var h = '<div class="nx-dp" role="dialog" aria-modal="true" aria-label="메뉴·단추 고르기"><div class="nx-dp-head"><b>메뉴·단추 고르기</b><span>' + LAY_NAME[lay] + '에만 적용</span><button type="button" id="nxDockPickClose">닫기</button></div><div class="nx-dp-body">';
+    h += '<h4>묶음 크기</h4><div class="nx-dp-row"><span class="nm">앞에 보이는 단추 수(「⋯」는 따로)</span><button type="button" id="nxDockLess" title="하나 줄이기"' + (show_() <= 0 ? ' disabled' : '') + '>−</button><b id="nxDockShowN">' + show_() + '개</b><button type="button" id="nxDockMoreN" title="하나 늘리기"' + (show_() >= MAX[lay] ? ' disabled' : '') + '>＋</button></div>';
     h += '<h4>지금 떠 있는 단추 ' + a.length + '개</h4>';
     if (!a.length) h += '<p class="nx-dp-note">없습니다. 아래에서 「단추」를 누르면 여기로 옵니다.</p>';
-    else h += '<p class="nx-dp-note">위의 두 줄이 묶음에 보이고, 나머지는 모두 셋째 칸 「⋯」 안에 들어갑니다. ≡를 끌어 차례를 바꿉니다.' + '</p><div id="nxDockOrder">' + a.map(function(k){
+    else h += '<p class="nx-dp-note">' + (show_() ? '위에서 ' + show_() + '줄까지 묶음에 보이고, 나머지는 모두 맨 끝 「⋯」 안에 들어갑니다.' : '모두 「버튼모음」 한 칸 안에 들어갑니다.') + ' ≡를 끌어 차례를 바꿉니다.' + '</p><div id="nxDockOrder">' + a.map(function(k){
       return '<div class="nx-dp-row" data-key="' + esc(k) + '"><span class="nx-dp-grip" title="끌어서 차례 바꾸기">≡</span><span class="nm">' + esc(byKey[k].icon + ' ' + byKey[k].name) + '</span><button type="button" data-up title="위로">▲</button><button type="button" data-down title="아래로">▼</button></div>';
     }).join('') + '</div>';
     var g = null;
@@ -93466,7 +93472,9 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     var b = e.target.closest('button'); if (!b) return;
     if (b.id === 'nxDockPickClose') pick.hidden = true;
     else if (b.id === 'nxDockAllMenu') save_([]);
-    else if (b.id === 'nxDockReset') save_(FIRST[lay_()].slice());
+    else if (b.id === 'nxDockLess') setShow_(show_() - 1);
+    else if (b.id === 'nxDockMoreN') setShow_(show_() + 1);
+    else if (b.id === 'nxDockReset'){ setShow_(2); save_(FIRST[lay_()].slice()); }
     else if (b.hasAttribute('data-menu')) toMenu_(b.getAttribute('data-menu'));
     else if (b.hasAttribute('data-btn')) toDock_(b.getAttribute('data-btn'));
     else if (b.hasAttribute('data-up') || b.hasAttribute('data-down')){
