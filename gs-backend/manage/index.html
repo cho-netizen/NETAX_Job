@@ -144,6 +144,7 @@
         <div class="menu-item" data-view="clientmanage">🙋 고객</div>
         <div class="menu-item" data-view="eumchat">💬 이음챗</div><!-- [2026.11.30] 고객과 주고받는 대화방(manage/eumchat.html) — 고객은 홈페이지 netax.kr 「고객 창구」로 들어온다 -->
         <div class="menu-item menu-nophone" data-field="qr">📱 QR 보기</div><!-- [2026-12-24] 홈페이지·전자명함·이음챗·계좌 네 장(script.html nxQrOpen_) -->
+        <div class="menu-item" data-field="present" data-phone-more>🖥 고객에게 보여주기</div>
         <div class="menu-item" data-view="collections" data-phone-more>💰 수금</div>
 
         <div class="menu-group-label" data-phone-more>자료</div>
@@ -152,19 +153,15 @@
         <div class="menu-item" data-view="shortcuts" data-phone-more>🔗 바로가기</div><!-- [2026-12-24] 바깥 사이트 모음(manage/shortcuts.html) -->
         <div class="menu-item" data-view="taxgap" data-phone-more>🧾 건전세정</div><!-- [2026.11.12] 요청 R2611040743 — 세무행정 사각지대 사례 모음(manage/taxgap.html) -->
         <div class="menu-item" data-view="manual" data-phone-more>❓ 매뉴얼</div>
-
-        <!-- [2026-12-29 S-0238] 화면 묶음 — 떠 있던 단추 넷(손글씨·보여주기·도움말·건의)도 메뉴 줄이 됨. 줄마다 메뉴판에 둘지 오른쪽 단추로 뺄지는 「메뉴·단추 고르기」(manage/menudock.html) -->
-        <div class="menu-group-label" data-phone-more>화면</div>
-        <div class="menu-item" data-field="handmemo" data-phone-more>✍ 손글씨 메모</div>
-        <div class="menu-item" data-field="present" data-phone-more>🖥 고객에게 보여주기</div>
         <div class="menu-item" data-field="help" data-phone-more>💡 이 화면 도움말</div>
-        <div class="menu-item" data-field="suggest" data-phone-more>📮 개선 건의 적기</div>
 
         <div class="menu-group-label">설정</div>
         <div class="menu-item" data-view="settings">⚙️ 설정</div>
+        <div class="menu-item" data-field="suggest" data-phone-more>📮 개선 건의 적기</div>
+        <!-- [2026-12-31] 「화면」 묶음(손글씨 메모·보여주기·도움말·건의)을 걷고 제 묶음으로 — 세무사님 「메뉴판도 다시 정비해야 한다」. 손글씨는 「메모」 한 줄에(창 안 [글/손], 마지막에 쓰던 쪽이 열림).
+             줄마다 메뉴판에 둘지 단추로 뺄지는 「메뉴·단추 고르기」(manage/menudock.html) — 여는 곳은 단추 묶음 「⋯」와 설정 › 기본 › 화면 -->
         <!-- [2026.11.11] 폰에서는 자주 쓰는 줄만 보이고 나머지는 여기로 펼친다(이 기기에 기억) -->
         <div class="menu-item" id="sideMenuMoreBtn">⋯ 더 보기</div>
-        <div class="menu-item" id="nxDockPickOpen">🧩 메뉴·단추 고르기</div>
       </div>
       <!-- [2026.11.01] 세무사님 "스크롤바를 … 두껍게 만들지 못할 것이라면 메뉴하단으로 그리고 상단으로 버튼" — 막대는 숨기고 더 갈 곳이 있을 때만 보임 -->
       <button type="button" class="sm-scroll" id="sideMenuUp" title="위로">▲</button>
@@ -314,7 +311,6 @@
       <!-- [2026.10.22] 고객에게 보여주기(기기 3종 검토 C-3, 태블릿) — 왼쪽 메뉴·넥스 칸·도움말을 숨기고 가운데 화면만 크게.
            세무사님 "권장순서대로 하고…" — 가장 작게 먼저: 지금 화면(세액 비교·절세 방안 등)을 그대로 크게 보여 줄 뿐, 내용은 바꾸지 않는다. -->
       <!-- [2026.11.01] 필기메모 — 메뉴에서 빼고 어느 화면에서나 띄우는 단추로(개편안 ③) -->
-      <button type="button" id="nxHandMemoBtn" title="메모 — 손글씨로 적기(메모 창 손글씨 탭)" onclick="goToView_('memo-hand')">✍</button>
       <button type="button" id="nxPresentBtn" title="고객에게 보여주기 — 메뉴·넥스 칸을 숨기고 이 화면만 크게"
         onclick="document.body.classList.toggle('nx-present')">🖥</button>
       <!-- [2026.11.11] 폰 아래 탭 줄(폰 배치에서만) — 오늘·사건·넥스·도구·메뉴. script.html nxPhoneBarInit_ -->

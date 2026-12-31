@@ -58,7 +58,7 @@
     <!-- ===== 기본 ===== -->
     <!-- [2026.10.08] work.netax.kr 설정 창에서 옮겨온 항목 — AI 관련 설정(강도·온도 등)은 대화하다
          바로 바꾸도록 AI 화면의 ⚙(Alt+S)에 두고, 앱 전체에 걸리는 것만 여기 둔다. 둘 다 이 기기에만 기억. -->
-    <div class="card st-fold open" data-sttab="base" id="stScreenCard" data-stfind="다크모드 어둡게 밝게 글자 크기 확대 배치 휴대폰 태블릿 소리 알림음">
+    <div class="card st-fold open" data-sttab="base" id="stScreenCard" data-stfind="다크모드 어둡게 밝게 글자 크기 확대 배치 휴대폰 태블릿 소리 알림음 메뉴 단추 버튼 묶음 버튼모음 고르기">
       <h3><span class="st-nm">화면</span><span class="st-stat"></span></h3>
       <!-- [2026-12-04] 다크모드 자동 — 세무사님 "시간으로 하되 정확한 일출일몰시간으로 하자". 계산·적용은 script.html nxSunTimes_/nxSetDark_. 이 기기에만 기억 -->
       <div style="font-size:13px; margin:6px 0 6px;">다크모드</div>
@@ -102,6 +102,9 @@
         <button type="button" id="settingsFontReset" class="btn" style="min-height:34px;">기본으로</button>
       </div>
       <div class="settings-tool-desc" id="settingsFontNow" style="margin-top:6px;"></div>
+      <!-- [2026-12-31] 왼쪽 메뉴 맨 아래에 있던 줄을 여기로 — 단추 묶음을 안 쓸 때도 여는 길(누름은 menudock.html) -->
+      <div style="font-size:13px; margin:14px 0 6px;">왼쪽 메뉴와 떠 있는 단추</div>
+      <button type="button" class="btn" id="nxDockPickOpen" style="min-height:34px;">🧩 메뉴·단추 고르기</button>
       <div class="nx-help">자동 감지가 기기에 잘 안 맞을 때(예: 큰 태블릿이 PC처럼 보이는데 좁게 쓰고 싶을 때) 고정합니다. 다크모드에서도 세액인쇄 서식·보고서 미리보기·사진은 원래 밝은 모습으로 보이고, 인쇄는 항상 밝게 나옵니다.</div>
     </div>
     <!-- [2026.10.22] 지문 로그인·모든 기기 로그아웃 — 세무사님 "지문으로, 나머지는 권장대로"(기기 3종 2차) -->

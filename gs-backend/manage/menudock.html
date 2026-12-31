@@ -6,8 +6,8 @@
      · script.html 다음에 불러온다(nxLs_·nxFieldOpen_ 사용). 서버는 부르지 않는다. -->
 <style>
   body.lay-pc, body.lay-tablet{ --nx-fab-pad:16px; } /* 단추 묶음은 끌어서 비키므로 화면 아래를 72px씩 비울 까닭이 없음 */
-  /* 예전 떠 있는 단추 넷은 일(누름 처리)만 남기고 보이지 않는다 */
-  #globalHelpBtn, #nxSuggestBtn, #nxHandMemoBtn, #nxPresentBtn{ display:none !important; }
+  /* 예전 떠 있는 단추 셋은 일(누름 처리)만 남기고 보이지 않는다 */
+  #globalHelpBtn, #nxSuggestBtn, #nxPresentBtn{ display:none !important; }
   #sideMenu .menu-item.nx-docked, #sideMenu .menu-group-label.nx-docked{ display:none !important; }
 
   #nxDock{ position:fixed; left:0; top:0; z-index:1001; display:flex; gap:2px; padding:4px; border-radius:14px; background:var(--navy); border:1px solid rgba(255,255,255,.28); box-shadow:0 4px 16px rgba(0,0,0,.36); box-sizing:border-box; cursor:grab; touch-action:none; user-select:none; -webkit-user-select:none; }
@@ -61,9 +61,9 @@
   var root = document.getElementById('appRoot'), inner = document.getElementById('sideMenuInner');
   if (!root || !inner) return;
   // 처음 자리 — PC·태블릿은 예전에 떠 있던 넷, 폰은 없음(아래 탭 줄이 있음)
-  var FIRST = { pc:['f:handmemo', 'f:present', 'f:help', 'f:suggest'], tablet:['f:handmemo', 'f:present', 'f:help', 'f:suggest'], phone:[] };
+  var FIRST = { pc:['v:memo-text', 'f:present', 'f:help', 'f:suggest'], tablet:['v:memo-text', 'f:present', 'f:help', 'f:suggest'], phone:[] };
   var LAY_NAME = { pc:'PC', tablet:'태블릿', phone:'휴대폰' };
-  var SHORT = { 'f:handmemo':'손메모', 'f:present':'보여주기', 'f:help':'도움말', 'f:suggest':'건의' };
+  var SHORT = { 'f:present':'보여주기', 'f:help':'도움말', 'f:suggest':'건의' };
 
   function mk_(tag, attrs, html){ var e = document.createElement(tag); for (var k in (attrs || {})) e.setAttribute(k, attrs[k]); if (html) e.innerHTML = html; root.appendChild(e); return e; }
   var dock = mk_('div', { id:'nxDock', role:'toolbar', 'aria-label':'떠 있는 단추' });
@@ -101,6 +101,7 @@
     var lay = lay_(), a = null;
     try { a = JSON.parse(nxLs_('nx_dock_' + lay) || 'null'); } catch (e) {}
     if (!Array.isArray(a)) a = FIRST[lay];
+    a = a.map(function(k){ return k === 'f:handmemo' ? 'v:memo-text' : k; }); // 예전에 고른 「손글씨 메모」는 「메모」로
     return a.filter(function(k, i){ return byKey[k] && can_(byKey[k], lay) && a.indexOf(k) === i; });
   }
   function save_(a){ nxLs_('nx_dock_' + lay_(), JSON.stringify(a)); draw_(); }
@@ -119,7 +120,7 @@
   function show_(){ var lay = lay_(), n = parseInt(nxLs_('nx_dock_show_' + lay), 10); return n >= 0 ? Math.min(n, MAX[lay]) : 2; }
   function setShow_(n){ nxLs_('nx_dock_show_' + lay_(), String(Math.max(0, Math.min(MAX[lay_()], n)))); draw_(); }
   function inside_(k){ // 지금 그 메뉴 속에 들어가 있나 — 그 단추는 숨긴다
-    return k === 'f:handmemo' ? document.body.classList.contains('nx-in-memo') : (k.charAt(0) === 'v' && byKey[k].el.classList.contains('active'));
+    return k.charAt(0) === 'v' && byKey[k].el.classList.contains('active');
   }
   function split_(){ // 숨긴 단추 자리는 「⋯」 안의 다음 단추가 채운다(다른 칸은 안 움직임)
     var a = list_(), n = show_(), rest = a.slice(n).filter(function(k){ return !inside_(k); }), show = [];

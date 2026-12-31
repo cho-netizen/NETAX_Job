@@ -2083,9 +2083,9 @@
 
   // ---- 「메모」 한 창 — 「글」/「손」 전환 (세무사님 11-14 "일반메모와 필기메모를 하나의 창으로 전환") ----
   //  탭을 바꿔도 적던 글·그리던 그림은 그대로(손글씨 그림판은 숨은 동안 크기를 다시 재지 않는다 — memoHandFit_)
-  var memoTab_ = 'text';
+  var memoTab_ = 'text'; try { if (localStorage.getItem('nx_memo_tab') === 'hand') memoTab_ = 'hand'; } catch (e) {} // 마지막에 쓰던 쪽(이 기기) — 메뉴·단추 「메모」가 이쪽으로 엶
   function memoSetTab_(t){
-    if (t === 'text' || t === 'hand') memoTab_ = t;
+    if (t === 'text' || t === 'hand'){ memoTab_ = t; try { localStorage.setItem('nx_memo_tab', t); } catch (e) {} }
     var hand = memoTab_ === 'hand';
     document.getElementById('memoTextPane').style.display = hand ? 'none' : '';
     document.getElementById('memoHandPane').style.display = hand ? '' : 'none';

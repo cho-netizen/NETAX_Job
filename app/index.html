@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-31 06:28 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-31 06:40 UTC) -->
   <base target="_top">
   <!-- [2026-12-24] 공용 PC — 세무사님 「언제어디서든 항상 같은 환경」·전자책상 검토서에서 찾은 흠(남의 PC에서 넥스를 쓰고 창만 닫으면
      고객 이름·사건 내용 사본이 그 브라우저에 남음) → 「권커푸배」.
@@ -1989,6 +1989,7 @@
         <div class="menu-item" data-view="clientmanage">🙋 고객</div>
         <div class="menu-item" data-view="eumchat">💬 이음챗</div><!-- [2026.11.30] 고객과 주고받는 대화방(manage/eumchat.html) — 고객은 홈페이지 netax.kr 「고객 창구」로 들어온다 -->
         <div class="menu-item menu-nophone" data-field="qr">📱 QR 보기</div><!-- [2026-12-24] 홈페이지·전자명함·이음챗·계좌 네 장(script.html nxQrOpen_) -->
+        <div class="menu-item" data-field="present" data-phone-more>🖥 고객에게 보여주기</div>
         <div class="menu-item" data-view="collections" data-phone-more>💰 수금</div>
 
         <div class="menu-group-label" data-phone-more>자료</div>
@@ -1997,19 +1998,15 @@
         <div class="menu-item" data-view="shortcuts" data-phone-more>🔗 바로가기</div><!-- [2026-12-24] 바깥 사이트 모음(manage/shortcuts.html) -->
         <div class="menu-item" data-view="taxgap" data-phone-more>🧾 건전세정</div><!-- [2026.11.12] 요청 R2611040743 — 세무행정 사각지대 사례 모음(manage/taxgap.html) -->
         <div class="menu-item" data-view="manual" data-phone-more>❓ 매뉴얼</div>
-
-        <!-- [2026-12-29 S-0238] 화면 묶음 — 떠 있던 단추 넷(손글씨·보여주기·도움말·건의)도 메뉴 줄이 됨. 줄마다 메뉴판에 둘지 오른쪽 단추로 뺄지는 「메뉴·단추 고르기」(manage/menudock.html) -->
-        <div class="menu-group-label" data-phone-more>화면</div>
-        <div class="menu-item" data-field="handmemo" data-phone-more>✍ 손글씨 메모</div>
-        <div class="menu-item" data-field="present" data-phone-more>🖥 고객에게 보여주기</div>
         <div class="menu-item" data-field="help" data-phone-more>💡 이 화면 도움말</div>
-        <div class="menu-item" data-field="suggest" data-phone-more>📮 개선 건의 적기</div>
 
         <div class="menu-group-label">설정</div>
         <div class="menu-item" data-view="settings">⚙️ 설정</div>
+        <div class="menu-item" data-field="suggest" data-phone-more>📮 개선 건의 적기</div>
+        <!-- [2026-12-31] 「화면」 묶음(손글씨 메모·보여주기·도움말·건의)을 걷고 제 묶음으로 — 세무사님 「메뉴판도 다시 정비해야 한다」. 손글씨는 「메모」 한 줄에(창 안 [글/손], 마지막에 쓰던 쪽이 열림).
+             줄마다 메뉴판에 둘지 단추로 뺄지는 「메뉴·단추 고르기」(manage/menudock.html) — 여는 곳은 단추 묶음 「⋯」와 설정 › 기본 › 화면 -->
         <!-- [2026.11.11] 폰에서는 자주 쓰는 줄만 보이고 나머지는 여기로 펼친다(이 기기에 기억) -->
         <div class="menu-item" id="sideMenuMoreBtn">⋯ 더 보기</div>
-        <div class="menu-item" id="nxDockPickOpen">🧩 메뉴·단추 고르기</div>
       </div>
       <!-- [2026.11.01] 세무사님 "스크롤바를 … 두껍게 만들지 못할 것이라면 메뉴하단으로 그리고 상단으로 버튼" — 막대는 숨기고 더 갈 곳이 있을 때만 보임 -->
       <button type="button" class="sm-scroll" id="sideMenuUp" title="위로">▲</button>
@@ -62903,9 +62900,9 @@ async function rwOpenParaLock_(){
 
   // ---- 「메모」 한 창 — 「글」/「손」 전환 (세무사님 11-14 "일반메모와 필기메모를 하나의 창으로 전환") ----
   //  탭을 바꿔도 적던 글·그리던 그림은 그대로(손글씨 그림판은 숨은 동안 크기를 다시 재지 않는다 — memoHandFit_)
-  var memoTab_ = 'text';
+  var memoTab_ = 'text'; try { if (localStorage.getItem('nx_memo_tab') === 'hand') memoTab_ = 'hand'; } catch (e) {} // 마지막에 쓰던 쪽(이 기기) — 메뉴·단추 「메모」가 이쪽으로 엶
   function memoSetTab_(t){
-    if (t === 'text' || t === 'hand') memoTab_ = t;
+    if (t === 'text' || t === 'hand'){ memoTab_ = t; try { localStorage.setItem('nx_memo_tab', t); } catch (e) {} }
     var hand = memoTab_ === 'hand';
     document.getElementById('memoTextPane').style.display = hand ? 'none' : '';
     document.getElementById('memoHandPane').style.display = hand ? '' : 'none';
@@ -71881,7 +71878,7 @@ function bizAdjCalc(i) {
   /* [2026-12-17] 세무사님 「이 대화방을 새창으로 열었는데, 쓸데없는 것들이 많이 들어있구나. 방생성, QR생성, 새창, 사건연결, 하단메뉴는 필요없지 않나?」 → 권장안 5 「맘에 든다」
      대화방 「새 창」으로 연 창(창 이름표 nxEum_…)에서만 숨긴다 — 텔레그램 「넥스에서 열기」는 같은 주소라도 이름표가 없어 앱 전체 그대로.
      숨기는 것: 맨 위 줄(이음챗·«·방 생성·QR)·왼쪽 메뉴·넥스 옆 창·아래 메뉴줄·떠 있는 단추 · 대화방 목록·새 창·방 삭제·예약 잡기(누르면 이 창이 예약 화면으로 넘어가 돌아올 길이 없음)·사건 꼬리표 */
-  html.ec-solo #sideMenu, html.ec-solo #sideAI, html.ec-solo #nxPhoneBar, html.ec-solo #globalHelpBtn, html.ec-solo #nxSuggestBtn, html.ec-solo #nxHandMemoBtn, html.ec-solo #nxPresentBtn, html.ec-solo #nxDock{ display:none !important; }
+  html.ec-solo #sideMenu, html.ec-solo #sideAI, html.ec-solo #nxPhoneBar, html.ec-solo #globalHelpBtn, html.ec-solo #nxSuggestBtn, html.ec-solo #nxPresentBtn, html.ec-solo #nxDock{ display:none !important; }
   html.ec-solo #centerWork > .view{ bottom:0 !important; }
   html.ec-solo #view-eumchat .ec-head, html.ec-solo #ecBack2, html.ec-solo #ecNewWin, html.ec-solo #ecDropBtn, html.ec-solo #ecMoBook, html.ec-solo #ecTop .ec-chip[data-case]{ display:none !important; }
   html.ec-solo #view-eumchat .ec-wrap{ top:0 !important; }
@@ -74680,7 +74677,7 @@ function bizAdjCalc(i) {
     <!-- ===== 기본 ===== -->
     <!-- [2026.10.08] work.netax.kr 설정 창에서 옮겨온 항목 — AI 관련 설정(강도·온도 등)은 대화하다
          바로 바꾸도록 AI 화면의 ⚙(Alt+S)에 두고, 앱 전체에 걸리는 것만 여기 둔다. 둘 다 이 기기에만 기억. -->
-    <div class="card st-fold open" data-sttab="base" id="stScreenCard" data-stfind="다크모드 어둡게 밝게 글자 크기 확대 배치 휴대폰 태블릿 소리 알림음">
+    <div class="card st-fold open" data-sttab="base" id="stScreenCard" data-stfind="다크모드 어둡게 밝게 글자 크기 확대 배치 휴대폰 태블릿 소리 알림음 메뉴 단추 버튼 묶음 버튼모음 고르기">
       <h3><span class="st-nm">화면</span><span class="st-stat"></span></h3>
       <!-- [2026-12-04] 다크모드 자동 — 세무사님 "시간으로 하되 정확한 일출일몰시간으로 하자". 계산·적용은 script.html nxSunTimes_/nxSetDark_. 이 기기에만 기억 -->
       <div style="font-size:13px; margin:6px 0 6px;">다크모드</div>
@@ -74724,6 +74721,9 @@ function bizAdjCalc(i) {
         <button type="button" id="settingsFontReset" class="btn" style="min-height:34px;">기본으로</button>
       </div>
       <div class="settings-tool-desc" id="settingsFontNow" style="margin-top:6px;"></div>
+      <!-- [2026-12-31] 왼쪽 메뉴 맨 아래에 있던 줄을 여기로 — 단추 묶음을 안 쓸 때도 여는 길(누름은 menudock.html) -->
+      <div style="font-size:13px; margin:14px 0 6px;">왼쪽 메뉴와 떠 있는 단추</div>
+      <button type="button" class="btn" id="nxDockPickOpen" style="min-height:34px;">🧩 메뉴·단추 고르기</button>
       <div class="nx-help">자동 감지가 기기에 잘 안 맞을 때(예: 큰 태블릿이 PC처럼 보이는데 좁게 쓰고 싶을 때) 고정합니다. 다크모드에서도 세액인쇄 서식·보고서 미리보기·사진은 원래 밝은 모습으로 보이고, 인쇄는 항상 밝게 나옵니다.</div>
     </div>
     <!-- [2026.10.22] 지문 로그인·모든 기기 로그아웃 — 세무사님 "지문으로, 나머지는 권장대로"(기기 3종 2차) -->
@@ -78432,7 +78432,7 @@ function bizAdjCalc(i) {
 
     <section class="card" id="help-memo-text">
       <h3 id="help-memo-hand">메모</h3>
-      <p>전화 통화 중 바로 적는 메모장입니다. 한 창 안에서 맨 왼쪽 단추 <b>[글]</b>↔<b>[손]</b>을 눌러 글과 손글씨를 바꿔 가며 씁니다(단추에는 지금 쓰는 쪽이 보이고, 바꿔도 적던 글·그림은 그대로). 관리 단추는 맨 위 한 줄에 — [글/손] · 일반메모 찾기 · 새 메모 · 양식 · ◧(창보기) …… [저장]. 오른쪽 아래 오른쪽 띠의 ✍ 단추(폰은 메뉴 「손글씨 메모」)를 누르면 어느 화면에서나 손글씨로 열립니다.</p>
+      <p>전화 통화 중 바로 적는 메모장입니다. 한 창 안에서 맨 왼쪽 단추 <b>[글]</b>↔<b>[손]</b>을 눌러 글과 손글씨를 바꿔 가며 씁니다(단추에는 지금 쓰는 쪽이 보이고, 바꿔도 적던 글·그림은 그대로). 관리 단추는 맨 위 한 줄에 — [글/손] · 일반메모 찾기 · 새 메모 · 양식 · ◧(창보기) …… [저장]. 떠 있는 단추 묶음이나 메뉴의 「메모」를 누르면 마지막에 쓰던 쪽(글 또는 손)이 열립니다. 폰은 아래 「도구」의 「손글씨 메모」로 바로 손글씨를 열 수 있습니다.</p>
       <ul>
         <li><b>통화하면서 바로 적으려면</b>: 입력창에 그냥 타이핑합니다. 서식을 입힌 모양은 ◧ 단추(작성관리 창보기와 같은 기호)로 봅니다 — 누르면 ◨(미리보기), 다시 누르면 ◧(편집창).</li>
         <li><b>의뢰서 양식대로 적으려면</b>: 「양식」에서 양식을 고르면 그 칸에 불러옵니다(이미 적은 글이 있으면 뒤에 붙일지 묻습니다).</li>
@@ -78672,7 +78672,7 @@ function bizAdjCalc(i) {
         <li><b>말하기는 비서와 하는 대화처럼</b>(2026-12-08): 넥스는 결론부터 한두 문장으로만 말합니다. 더 듣고 싶으면 <b>「자세히」</b>(방금 답에서 이어 읽음), 근거가 궁금하면 <b>「근거는?」</b>·<b>「왜?」</b>라고 하세요. 넥스가 여쭐 것이 여럿이면 하나씩 묻고, 답을 다 들은 뒤 한꺼번에 처리합니다 — 도중에 <b>「됐어」</b>·<b>「나중에」</b>라고 하시면 거기서 멈춥니다. 말씀을 받으면 「네」라고만 하고, 오래 걸리는 일만 「네, 1분쯤 걸립니다」라고 합니다.</li>
         <li><b>대화 켜 두기</b>(말하기 화면 아래 단추, 이어폰을 끼고 쓰세요): 한 번 누르면 끝낼 때까지 누르지 않고 말합니다. 넥스가 읽는 중에 말하면 읽기를 멈추고 듣고, 일하는 중에 말하면 줄에 세웠다가 이어서 합니다(「그만」·「취소」·「아니 그게 아니고 …」는 하던 일을 멈춤). 「잠깐」 = 듣기 쉬기, 「넥스야」 = 다시 듣기, 「대화 끝」 = 끄기. 5분 동안 말이 없으면 스스로 끕니다. 켜 둔 동안 화면은 꺼지지 않고 어두운 잠금 화면이 됩니다 — 길게 눌러 풀기.</li>
         <li><b>고객에게 보여주기</b>(🖥): 메뉴·넥스 칸을 숨기고 지금 화면만 크게 보여 줍니다. 「보여주기 끝내기」를 누르면 돌아옵니다.</li>
-        <li><b>메뉴·단추 고르기</b>(🧩, 메뉴 맨 아래): 메뉴 한 줄마다 「메뉴판」에 둘지 「단추」로 뺄지 고릅니다. 단추로 빼면 화면 위에 떠 있는 <b>단추 묶음</b>으로 가고 메뉴판에서는 빠집니다. 앞에는 단추 둘이 보이고(「앞에 보이는 단추 수」의 −·＋로 PC·태블릿은 0~8개, 휴대폰은 0~5개까지 바꿈. 0개면 「버튼모음」 한 칸만 남음) 나머지는 모두 맨 끝 <b>「⋯」</b> 안에 있습니다. 묶음은 처음에 화면 한가운데 있고, 끌어서 아무 데나 놓으면 그 자리를 기억합니다(「⋯」 › 「묶음을 화면 가운데로」로 되돌림). 고른 것은 PC·태블릿·휴대폰마다 따로 기억합니다.</li>
+        <li><b>메뉴·단추 고르기</b>(🧩, 떠 있는 단추 묶음의 「⋯」 안 또는 설정 › 기본 › 「화면」 카드): 메뉴 한 줄마다 「메뉴판」에 둘지 「단추」로 뺄지 고릅니다. 단추로 빼면 화면 위에 떠 있는 <b>단추 묶음</b>으로 가고 메뉴판에서는 빠집니다. 앞에는 단추 둘이 보이고(「앞에 보이는 단추 수」의 −·＋로 PC·태블릿은 0~8개, 휴대폰은 0~5개까지 바꿈. 0개면 「버튼모음」 한 칸만 남음) 나머지는 모두 맨 끝 <b>「⋯」</b> 안에 있습니다. 묶음은 처음에 화면 한가운데 있고, 끌어서 아무 데나 놓으면 그 자리를 기억합니다(「⋯」 › 「묶음을 화면 가운데로」로 되돌림). 고른 것은 PC·태블릿·휴대폰마다 따로 기억합니다.</li>
         <li><b>현황판</b>: 태블릿을 세워 두고 보는 사무실 현황판입니다(3분마다 새로 받음).</li>
       </ul>
     </section>
@@ -79161,7 +79161,6 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       <!-- [2026.10.22] 고객에게 보여주기(기기 3종 검토 C-3, 태블릿) — 왼쪽 메뉴·넥스 칸·도움말을 숨기고 가운데 화면만 크게.
            세무사님 "권장순서대로 하고…" — 가장 작게 먼저: 지금 화면(세액 비교·절세 방안 등)을 그대로 크게 보여 줄 뿐, 내용은 바꾸지 않는다. -->
       <!-- [2026.11.01] 필기메모 — 메뉴에서 빼고 어느 화면에서나 띄우는 단추로(개편안 ③) -->
-      <button type="button" id="nxHandMemoBtn" title="메모 — 손글씨로 적기(메모 창 손글씨 탭)" onclick="goToView_('memo-hand')">✍</button>
       <button type="button" id="nxPresentBtn" title="고객에게 보여주기 — 메뉴·넥스 칸을 숨기고 이 화면만 크게"
         onclick="document.body.classList.toggle('nx-present')">🖥</button>
       <!-- [2026.11.11] 폰 아래 탭 줄(폰 배치에서만) — 오늘·사건·넥스·도구·메뉴. script.html nxPhoneBarInit_ -->
@@ -91620,7 +91619,6 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       if (NX_SPLIT_ && typeof nxSplitApply_ === 'function') nxSplitApply_(); // [2026-12-22] 화면을 바꾸면 곧바로 나누기 끄고 켬(사건·이음챗 연결) — 처음 열 때(나누기 준비 전)는 건너뜀
       nxCbOnView_(name); // [2026.11.01] 사건 작업공간 머리줄
       window._currentViewLabel = VIEW_LABELS_[name] || name;
-      document.body.classList.toggle('nx-in-memo', name === 'memo-text'); // [2026.11.15] 메모 창 안에서는 떠 있는 ✍(손글씨 메모)를 숨김 — 창 안 [글/손]과 겹침(세무사님 "메모탭에서 메모버튼이 떠 있으면 어떻하나?")
       if (name === 'memo-text' && typeof memoSetTab_ === 'function'){ memoSetTab_(window.nxMemoWantTab_ || ''); window.nxMemoWantTab_ = ''; } // 글·손글씨 탭(떠 있는 ✍·폰 도구·넥스는 손글씨 탭으로)
       // [2026.10.08] AI 화면 하나를 AI탭 ↔ 오른쪽 사이드바로 옮긴다(aichat.html nxAiOnViewChange_)
       if (typeof nxAiOnViewChange_ === 'function') nxAiOnViewChange_(name);
@@ -93199,8 +93197,8 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
      · script.html 다음에 불러온다(nxLs_·nxFieldOpen_ 사용). 서버는 부르지 않는다. -->
 <style>
   body.lay-pc, body.lay-tablet{ --nx-fab-pad:16px; } /* 단추 묶음은 끌어서 비키므로 화면 아래를 72px씩 비울 까닭이 없음 */
-  /* 예전 떠 있는 단추 넷은 일(누름 처리)만 남기고 보이지 않는다 */
-  #globalHelpBtn, #nxSuggestBtn, #nxHandMemoBtn, #nxPresentBtn{ display:none !important; }
+  /* 예전 떠 있는 단추 셋은 일(누름 처리)만 남기고 보이지 않는다 */
+  #globalHelpBtn, #nxSuggestBtn, #nxPresentBtn{ display:none !important; }
   #sideMenu .menu-item.nx-docked, #sideMenu .menu-group-label.nx-docked{ display:none !important; }
 
   #nxDock{ position:fixed; left:0; top:0; z-index:1001; display:flex; gap:2px; padding:4px; border-radius:14px; background:var(--navy); border:1px solid rgba(255,255,255,.28); box-shadow:0 4px 16px rgba(0,0,0,.36); box-sizing:border-box; cursor:grab; touch-action:none; user-select:none; -webkit-user-select:none; }
@@ -93254,9 +93252,9 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   var root = document.getElementById('appRoot'), inner = document.getElementById('sideMenuInner');
   if (!root || !inner) return;
   // 처음 자리 — PC·태블릿은 예전에 떠 있던 넷, 폰은 없음(아래 탭 줄이 있음)
-  var FIRST = { pc:['f:handmemo', 'f:present', 'f:help', 'f:suggest'], tablet:['f:handmemo', 'f:present', 'f:help', 'f:suggest'], phone:[] };
+  var FIRST = { pc:['v:memo-text', 'f:present', 'f:help', 'f:suggest'], tablet:['v:memo-text', 'f:present', 'f:help', 'f:suggest'], phone:[] };
   var LAY_NAME = { pc:'PC', tablet:'태블릿', phone:'휴대폰' };
-  var SHORT = { 'f:handmemo':'손메모', 'f:present':'보여주기', 'f:help':'도움말', 'f:suggest':'건의' };
+  var SHORT = { 'f:present':'보여주기', 'f:help':'도움말', 'f:suggest':'건의' };
 
   function mk_(tag, attrs, html){ var e = document.createElement(tag); for (var k in (attrs || {})) e.setAttribute(k, attrs[k]); if (html) e.innerHTML = html; root.appendChild(e); return e; }
   var dock = mk_('div', { id:'nxDock', role:'toolbar', 'aria-label':'떠 있는 단추' });
@@ -93294,6 +93292,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     var lay = lay_(), a = null;
     try { a = JSON.parse(nxLs_('nx_dock_' + lay) || 'null'); } catch (e) {}
     if (!Array.isArray(a)) a = FIRST[lay];
+    a = a.map(function(k){ return k === 'f:handmemo' ? 'v:memo-text' : k; }); // 예전에 고른 「손글씨 메모」는 「메모」로
     return a.filter(function(k, i){ return byKey[k] && can_(byKey[k], lay) && a.indexOf(k) === i; });
   }
   function save_(a){ nxLs_('nx_dock_' + lay_(), JSON.stringify(a)); draw_(); }
@@ -93312,7 +93311,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   function show_(){ var lay = lay_(), n = parseInt(nxLs_('nx_dock_show_' + lay), 10); return n >= 0 ? Math.min(n, MAX[lay]) : 2; }
   function setShow_(n){ nxLs_('nx_dock_show_' + lay_(), String(Math.max(0, Math.min(MAX[lay_()], n)))); draw_(); }
   function inside_(k){ // 지금 그 메뉴 속에 들어가 있나 — 그 단추는 숨긴다
-    return k === 'f:handmemo' ? document.body.classList.contains('nx-in-memo') : (k.charAt(0) === 'v' && byKey[k].el.classList.contains('active'));
+    return k.charAt(0) === 'v' && byKey[k].el.classList.contains('active');
   }
   function split_(){ // 숨긴 단추 자리는 「⋯」 안의 다음 단추가 채운다(다른 칸은 안 움직임)
     var a = list_(), n = show_(), rest = a.slice(n).filter(function(k){ return !inside_(k); }), show = [];
