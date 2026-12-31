@@ -153,6 +153,11 @@ t('급하지 않으면 모아 둠', !rows().some(o => ['혁신실', '조정팀']
 t('하루 한 번 — 도구는 혁신실, 정함은 조정팀', up === 2 && F && F.text.indexOf(x2.id) >= 0 && F.text.indexOf(x3.id) < 0 && G.text.indexOf(x3.id) >= 0 && G.text.indexOf(x2.id) < 0, [up, F, G]); t('같은 날 또 안 올림', ctx.or_escalate_() === 0); run();
 did(F.id, { result: '원인을 찾지 못했습니다' }); t('못 풀면 의견을 붙여 세무사님께', /^\[답\]/.test(row(x2.id).why) && /혁신실 의견/.test(row(x2.id).why) && said(A).order === x2.id, row(x2.id).why);
 rep(G.id, { result: '여쭙니다', settle: [{ id: x3.id, how: '여쭘', text: '갑안과 을안이 있습니다', why: '돈이 걸림' }] }); fin(G.id); t('조정팀이 못 정하면 후보를 붙여 여쭘', /갑안과 을안/.test(said(A).content), said(A)); [x2, x3, F, G].forEach(o => ctx.or_drop_(o.id));
+// [2026-12-31] 막힌 것 없이 기한만 넘긴 지시는 총괄실장(값싼 모델)에게, 막힌 일은 그대로 조정팀에
+{ win('양도팀이 늦은 일을 정리해라', A); const y1 = last(); const o1 = Object.assign({}, row(y1.id), { status: '받음', job: '', due: '2020-01-02' }); delete o1._r; ctx.or_put_(sheet, Object.assign(row(y1.id), o1)); delete props[ev('OR_ESC_PROP_')]; const n = ctx.or_escalate_(), L = rows().filter(o => o.team === '총괄실장').pop();
+  t('기한만 넘긴 지시는 총괄실장에게', n === 1 && L && L.text.indexOf(y1.id) >= 0 && /do=due/.test(L.text) && !/settle/.test(L.text) && !rows().some(o => o.team === '조정팀' && o.text.indexOf(y1.id) >= 0), [n, L]);
+  t('기한은 총괄실장만 바꿈', ev('or_dueCan_')('총괄실장') === true && ev('or_dueCan_')('조정팀') === false); t('총괄실장 글에는 기한 도구, 조정팀 글에는 없음', /do=due/.test(ctx.or_prompt_(L, 'm')) && !/do=due/.test(ctx.or_prompt_(Object.assign({}, L, { team: '조정팀', text: '나눠라' }), 'm')));
+  [y1, L].forEach(o => o && ctx.or_drop_(o.id)); }
 win('양도팀이 서류 목록 정리해라', A); const x4 = last(); did(x4.id, { blocked: '등기부가 필요합니다', blocked_kind: '서류' }); t('서류 기다림은 바로 세무사님께', said(A).order === x4.id && !/에 올림/.test(row(x4.id).log)); ctx.or_drop_(x4.id);
 manuals = manuals.filter(x => x !== '조정팀'); Object.keys(cache).forEach(z => delete cache[z]); t('조정팀 매뉴얼이 아직 없으면 총괄실장이', ctx.or_coord_() === '총괄실장'); manuals.push('조정팀'); Object.keys(cache).forEach(z => delete cache[z]);
 t('엇갈림 줄도 조정팀으로', /team 조정팀/.test(String(ctx.cs_noteText_ ? ctx.or_coord_() && 'team ' + ctx.or_coord_() : '')));

@@ -155,6 +155,11 @@ for (let i = 0; i < 40; i++) ctx.nxCmpRun_();
 ok(st().full && st().spent <= 10000 && st().spent > 5000 && big > 0, '1만 원에서 멈추지 않음: ' + st().spent + '원, ' + big + '번'); { const b0 = big; ctx.nxCmpRun_(); ok(big === b0, '한도 뒤에도 부름'); ok(!props.NX_CMP_DUE, '한도 뒤에도 깨움'); }
 ok(ev('nxCmpMax_')(100000, 2000, H, false) > ev('nxCmpMax_')(60000, 2000, H, false) * 5, '긴 글 5배 값을 잡지 않음');
 
+// ④-2 [2026-12-31] 팀마다 다섯 건씩 — 한 팀이 자리를 다 차지하지 않고, 정한 여섯 팀만
+wipe(); act({ do: 'start' }); for (let i = 1; i <= 7; i++) team(i, '고객팀', '안내 글 초안'); team(1, '제휴팀', '안내 글 초안'); team(2, '법령지침팀', '조문 찾기'); team(3, '비서실', '할 일 정리');
+{ const c = n => items('team').filter(x => x.team === n).length, k = act({ do: 'status' }).kinds.filter(x => /업무지시/.test(x.n)); ok(c('고객팀') === 5 && c('제휴팀') === 1 && !c('법령지침팀') && !c('비서실'), '팀마다 다섯 건이 아님: ' + JSON.stringify(items('team').map(x => x.team)));
+  ok(k.length === 6 && k.every(x => x.want === 5) && k.some(x => x.n === '고객팀 업무지시' && x.got === 5), '팀마다 따로 보이지 않음: ' + JSON.stringify(k)); }
+
 // ⑥ 실패·끊김
 wipe(); preread(1); preread(2); ai = () => { throw new Error('끊김'); }; ctx.nxCmpRun_(); ok(st().spent > 0 && !st().batch && items('preread').every(x => x.st === 'fail' && !x.hold), '답을 못 받은 묶음의 돈을 세지 않음');
 wipe(); preread(1); ai = () => ({ code: 529, json: { error: { message: '바쁨' } } }); ctx.nxCmpRun_(); ok(st().spent === 0 && items('preread')[0].st === 'kept', '거절된 묶음을 다시 보내려 두지 않음'); ctx.nxCmpRun_(); ctx.nxCmpRun_(); ok(items('preread')[0].st === 'fail', '실패한 묶음을 끝없이 다시 보냄');

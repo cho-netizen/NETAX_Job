@@ -60,7 +60,7 @@ const has = (team, text, cid, yes, no) => { const h = names(send(order(team, '�
 has('양도팀', '비과세 되는지 보라', 'y', 'calculate_transfer_tax judge_tax_relief lookup_official_price', 'wehago bank_merge list_clients yangdo_korea');
 has('양도팀', '신고서까지 준비하라', 'y', 'calculate_transfer_tax yangdo_korea hometax office_form', 'wehago');
 has('양도팀', '중과 요건을 정리하라', '', 'calculate_transfer_tax judge_tax_relief', 'calculate_inheritance_tax wehago');
-has('법령지침팀', '일시적 2주택 예규를 찾아라', '', 'search_tax_precedent lookup_nts_ruling find_judgment tax_gap_case office_form', 'calculate_transfer_tax wehago yangdo_korea judge_tax_relief');
+has('법령지침팀', '일시적 2주택 예규를 찾아라', '', 'search_tax_precedent lookup_nts_ruling find_judgment office_form', 'calculate_transfer_tax wehago yangdo_korea judge_tax_relief');
 has('법령지침팀', '일시적 2주택 예규를 찾아라', 'y', 'search_tax_precedent', 'calculate_transfer_tax wehago yangdo_korea');
 has('고객팀', '진행 상황 알리는 글 초안을 써라', 'y', 'list_clients list_consult_logs lookup_calendar_events', 'calculate_transfer_tax wehago judge_tax_relief');
 has('고객팀', '메일로 온 문의에 답 초안', '', 'search_emails', '');

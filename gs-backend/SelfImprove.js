@@ -666,10 +666,12 @@ var NX_CMP_WON_ = 10000;
 var NX_CMP_KIND_ = {
   preread: { n: '새로 들어온 파일 미리 읽기', want: 10, done: 'preread_done', max: 2500 },
   moment: { n: '중요한 순간', want: 0, done: 'moment_done', max: 2000 }, // [2026-12-30] GAS가 바로 알리게 돼 견줄 것이 없음 — 예전에 받아 둔 것을 읽으려고 이름만 둠
-  team: { n: '팀 업무지시', want: 15, step: 1 },
+  team: { n: '팀 업무지시', want: 30, step: 1 }, // 팀마다 NX_CMP_TEAM_N_건씩
   question: { n: '물음 풀기', want: 10, step: 1, done: 'preread_done', max: 3000, effort: 'low' }, // [2026-12-30 비용] 12월 자동 작업 가운데 가장 많이 깬 일(273번)
   judge: { n: '판단만 따로 맡기기', want: 1, step: 1 } // [2026-12-30 비용] 판단팀 시험(NexJudge.js). 금액이 있는 일이지만 세무사님 「판단팀 만들어 시험」으로 한 건만
 };
+// [2026-12-31] 저가로 내릴지 정할 팀만, 팀마다 다섯 건씩 — 한 팀이 다 채우면 나머지 팀은 고르실 거리가 없다. 결과도 팀마다 따로 보여 드린다
+var NX_CMP_TEAMS_ = ['client', 'cases', 'partner', 'pr', 'content', 'store'], NX_CMP_TEAM_N_ = 5;
 // 견주는 동안 실제로 실행해도 되는 도구 — 읽기만 하는 것. 여기 없는 이름(새로 생긴 도구 포함)은 실행하지 않는다
 var NX_CMP_READ_ = /^(law_lookup|law_search|law_decisions|lookup_statute_article|search_tax_precedent|get_tax_precedent_detail|lookup_nts_ruling|find_tax_cases|list_business_managers|load_business_manager|list_work_cases|list_clients|list_consult_logs|lookup_calendar_events|lookup_google_tasks|ledger_read|case_status|case_files|doc_find|fact_map|list_drive_folder|search_drive_text|search_tax_items|read_tax_item)$/;
 // 판단팀 시험에서 더 열어 주는 것 — 이 사건의 서류·조회·계산기(읽기와 셈만). 사건·장부는 지시를 시작할 때 떠 둔 사본을 본다
@@ -717,7 +719,7 @@ function nxCmpKeep_(kind, r) {
     if (kind === 'team' && JT_TEAMS_.indexOf(og_idOf_(team)) !== -1) { // 판단팀 시험 — 시작할 때 떠 둔 사본이 있어야(없으면 뒤에 하는 쪽이 앞 답을 보게 된다)
       snap = lc && nxCmpRead_('snap.json'); if (!snap || snap.job !== job.id || snap.cid !== String(lc.id)) return '';
       kind = 'judge';
-    } else if (or_aiFor_(team, '클AP저').model !== CASEPROC_AI_LIGHT_MODEL_) return ''; // 값싼 모델로 내릴 수 없는 팀
+    } else if (NX_CMP_TEAMS_.indexOf(og_idOf_(team)) === -1 || or_aiFor_(team, '클AP저').model !== CASEPROC_AI_LIGHT_MODEL_) return ''; // 값싼 모델로 내릴 수 없는 팀
     c = lc ? { id: lc.id, 사건명: lc.name } : null;
   }
   const uses = nxCmpUses_(msgs), num = function () { nxCmpSkip_(kind); return ''; }; // 뺀 수도 센다 — 값싼 모델로 내릴 수 있는 일이 전체의 얼마인지 알려고
@@ -729,8 +731,8 @@ function nxCmpKeep_(kind, r) {
   if (!a.text) return '';
   return nxCmpState_(function (st) {
     nxCmpCount_(st, kind, 'fit');
-    const same = st.items.filter(function (x) { return x.kind === kind && x.st !== 'fail'; });
-    if (st.full || same.length >= NX_CMP_KIND_[kind].want || (cid && same.some(function (x) { return x.cid === cid; }))) return ''; // 서로 다른 사건에서
+    const same = st.items.filter(function (x) { return x.kind === kind && x.st !== 'fail' && (kind !== 'team' || og_idOf_(x.team) === og_idOf_(team)); });
+    if (st.full || same.length >= (kind === 'team' ? NX_CMP_TEAM_N_ : NX_CMP_KIND_[kind].want) || (cid && same.some(function (x) { return x.cid === cid; }))) return ''; // 서로 다른 사건에서
     const id = 'c' + Date.now() + '_' + Math.floor(Math.random() * 1e6);
     const rec = { id: id, kind: kind, ask: caseProcAiMask_(ask).slice(0, 4000), system: r.system || '', msgs: caseProcAiMaskMsgs_(msgs), a: { text: a.text, bad: a.bad, won: Math.round((r.won || 0) * 10) / 10, ms: r.ms || 0 } };
     if (r.tools) rec.tools = r.tools.map(function (t) { const x = Object.assign({}, t); delete x.cache_control; return x; });
@@ -977,10 +979,11 @@ function nxCmpAct_(body) {
       if (e) return { ok: false, error: e };
     }
     const st = nxCmpLoad_(), wait = st.items.filter(function (x) { return x.st === 'ready'; }), out = { ok: true, on: nxCmpOn_(), stop: st.stop || '', full: !!st.full, err: st.err || '', won: Math.round(nxCmpUsed_(st)), max: NX_CMP_WON_, wait: wait.length };
-    out.kinds = Object.keys(NX_CMP_KIND_).filter(function (k) { return NX_CMP_KIND_[k].want; }).map(function (k) {
-      const over = st.full || !out.on, l = st.items.filter(function (x) { return x.kind === k && x.st !== 'fail' && (!over || x.v || x.st === 'ready'); }), n = function (s) { return l.filter(function (x) { return x.st === s; }).length; };
-      const o = { n: NX_CMP_KIND_[k].n, want: NX_CMP_KIND_[k].want, got: l.length, ready: n('ready'), judged: n('judged'), seen: (st.seen || {})[k] || null };
-      if (o.judged && o.judged === l.length && (over || o.judged >= o.want)) o.res = nxCmpSum_(k, l); // 그 종류를 다 고르신 뒤에만 — 먼저 보이면 남은 건에서 글투로 알아보신다
+    out.kinds = Object.keys(NX_CMP_KIND_).filter(function (k) { return NX_CMP_KIND_[k].want; }).reduce(function (a, k) { return a.concat(k === 'team' ? NX_CMP_TEAMS_.map(function (t) { return { k: k, t: t }; }) : [{ k: k }]); }, []).map(function (g) {
+      const k = g.k, want = g.t ? NX_CMP_TEAM_N_ : NX_CMP_KIND_[k].want;
+      const over = st.full || !out.on, l = st.items.filter(function (x) { return x.kind === k && (!g.t || og_idOf_(x.team) === g.t) && x.st !== 'fail' && (!over || x.v || x.st === 'ready'); }), n = function (s) { return l.filter(function (x) { return x.st === s; }).length; };
+      const o = { n: g.t ? og_nm_(g.t) + ' 업무지시' : NX_CMP_KIND_[k].n, want: want, got: l.length, ready: n('ready'), judged: n('judged'), seen: (st.seen || {})[k] || null };
+      if (o.judged && o.judged === l.length && (over || o.judged >= want)) o.res = nxCmpSum_(k, l); // 그 종류를 다 고르신 뒤에만 — 먼저 보이면 남은 건에서 글투로 알아보신다
       return o;
     });
     if (d === 'next' || d === 'pick') {

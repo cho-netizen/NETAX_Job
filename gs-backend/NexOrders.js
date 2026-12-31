@@ -327,7 +327,7 @@ function or_prompt_(o, manual) {
     + (chief || or_isAsk_(o) ? '' : '- 다른 팀이 맡은 일이 있어야 끝나거나 다른 팀 결과가 틀려 보이면 work_order do=ask(team·text·why)로 그 팀에 바로 부탁한다(한 지시에 ' + OR_ASK_MAX_ + '번까지, 돈이 드니 꼭 필요한 것만). 부탁한 뒤에는 지금까지 한 것을 보고하고 끝내면 결과가 온 뒤 이어진다.\n')
     + '- 질문은 서류로 답이 확인된 것만 「확인」으로 닫는다(어느 서류 어느 값인지 note에). 대표께 여쭌 질문과 「무시」는 대표만, 「보류」는 ' + og_nm_('coord') + '만 한다.\n'
     + (or_deleCan_(o.team) ? '- 이 자리에서 스스로 정한 것(전결)이 있으면 보고할 때 decided에 넣는다 — kind는 ' + or_deleCan_(o.team).replace(/\|/g, '·') + ' 가운데 하나. 그 밖의 결정은 대표께 여쭌다.\n' : '')
-    + (chief ? '- 열린 지시의 기한은 work_order do=due(id·due·why)로, GAS가 팀을 가르지 못한 지시의 팀은 do=move(id·team·why)로 정한다. 법정기한과 대표가 정하신 값·팀·기한은 바꾸지 못한다.\n'
+    + (chief ? '- ' + (or_dueCan_(o.team) ? '열린 지시의 기한은 work_order do=due(id·due·why)로, ' : '열린 지시의 기한은 ' + og_nm_('chief') + '이 정하니 바꾸지 않는다. ') + 'GAS가 팀을 가르지 못한 지시의 팀은 do=move(id·team·why)로 정한다. 법정기한과 대표가 정하신 값·팀·기한은 바꾸지 못한다.\n'
       + '- 큰일을 나눌 때는 보고에 split을 넣는다: 팀마다 team·text(그 팀이 할 몫)·out, 이끄는 팀에 lead, 먼저 끝나야 하는 팀은 after. GAS가 그대로 맡긴다. 이끄는 팀은 after에 나머지 팀을 모두 넣어 마지막에 답 한 장을 내게 한다. 나눈 팀끼리는 돌려보내지 못한다. 한 팀이 끝낼 수 있는 일은 나누지 않는다.\n'
       + '- 올라온 막힌 일은 보고에 settle을 넣어 하나씩 푼다: id, how(이어하기 = 정한 것을 text에 적으면 그 팀이 이어 함 / 여쭘 = 대표께 여쭐 것을 text에 후보와 함께), why(근거 서류). 서류로 가려지는 것만 정한다. 세법 해석이 갈리는 것, 돈, 고객에게 할 말은 스스로 정하지 않고 의견을 나란히 적어 여쭘으로 한다.\n' : '')
     + (o.team === og_nm_('innov') && gas ? '- 고친 길이나 돌아갈 길이 있으면 보고에 settle(id, how=이어하기, text=어떻게 하면 되는지, why)을 넣는다. 지금은 안 되면 how=여쭘으로 무엇이 고장인지 적는다.\n' : '')
@@ -603,13 +603,15 @@ function or_askTeam_(i, mine) {
   if (r && r.error) return no(r.error); if (bad) return no(bad);
   return { ok: true, 부탁: or_view_(kid), 안내: '부탁했다. 그 결과를 여기서 기다리지 않는다. 더 부탁할 것과 네가 할 수 있는 일을 마저 하고, 지금까지 한 것을 빠짐없이 result에 적어 do=report로 끝낸다. 부탁한 결과가 오면 GAS가 네 result와 함께 이 일을 다시 시작한다.' };
 }
+// [2026-12-31] 열린 지시의 기한은 총괄실장(값싼 모델)이 정한다. 조정팀에서 옮김. 위임전결규정 4절 「중간 기한」이 먼저
+function or_dueCan_(team) { return or_deleHas_(team, '중간 기한', team === og_nm_('chief')); }
 // [2026-12-31 위임전결규정 4절] 총괄실장 자리에서 — GAS가 못 가른 지시의 팀, GAS가 매긴 기한만 바꾼다
 function or_chief_(d, i, mine) {
   var no = function (t) { return { ok: false, error: t + ' — 바꾸지 말고 대표께 여쭐 것으로 result에 적는다' }; }, b = or_book_(false), o = b && or_find_(or_read_(b.sh), i.id), why = String(i.why || '').trim();
   var me = mine.team;
   if (!o || !or_isOpen_(o) || o.id === mine.id) return { ok: false, error: '열린 지시가 아니다: ' + String(i.id || '') };
   if (!why) return { ok: false, error: 'why(까닭)를 적는다' };
-  if (!or_deleHas_(me, d === 'move' ? '주관팀 정하기' : '중간 기한', true)) return no('위임전결규정이 이 자리에 맡기지 않은 일이다');
+  if (!(d === 'move' ? or_deleHas_(me, '주관팀 정하기', true) : or_dueCan_(me))) return no('위임전결규정이 이 자리에 맡기지 않은 일이다');
   if (d === 'move') {
     if (o.log.indexOf('세무사님이 고르심') >= 0) return no('대표가 팀을 고르신 지시다');
     if (or_pick_(o.text).team) return no('대표 말씀이나 업무분장표로 팀이 정해진 지시다');
@@ -640,6 +642,10 @@ function or_escalate_() {
   var to = or_coord_(), fix = or_ready_(og_nm_('innov')), b = or_book_(false), rows = b ? or_read_(b.sh) : [], n = 0;
   var tools = fix ? rows.filter(function (o) { return o.status === '막힘' && o.team !== fix && or_whyKind_(o.why) === '도구' && !OR_UP_RE_.test(o.log) && o.log.indexOf(OR_ESC_LOG_) < 0; }).slice(0, 15) : [];
   var l = to ? rows.filter(or_isStale_).filter(function (o) { return tools.indexOf(o) < 0; }).slice(0, 15) : [], cl = to ? cs_stale_() : [];
+  // [2026-12-31] 막힌 것 없이 기한만 넘긴 지시는 기한만 다시 정하면 된다 — 조정팀이 아니라 총괄실장(값싼 모델)에게
+  var due = or_ready_(og_nm_('chief')), late = due && due !== to && or_dueCan_(due) ? l.filter(function (o) { return o.status !== '막힘'; }) : [];
+  l = l.filter(function (o) { return late.indexOf(o) < 0; });
+  if (late.length && or_up_(late, due, null, true)) n += late.length;
   if (tools.length && or_up_(tools, fix)) n += tools.length;
   if (l.length || cl.length) { var id = or_up_(l, to, cl); if (id) { n += l.length + cl.length; cs_staleMark_(cl, id); } }
   if (n) p.setProperty(OR_ESC_PROP_, today);
@@ -1013,10 +1019,10 @@ function or_stuck_(o) {
 }
 function or_owner_(o) { if (!/^tg:/.test(o.src)) or_alert_(o); or_return_(o); cs_back_(o); }
 // 막힌 일을 조정팀·혁신실에. 올린 지시 번호를 돌려준다
-function or_up_(l, to, cl) {
+function or_up_(l, to, cl, late) { // late = 기한만 넘긴 지시
   var one = l.length === 1 && !(cl || []).length, o = l[0], line = function (x) { return '- ' + x.id + ' ' + x.team + ' · ' + x.status + ' · 기한 ' + x.due + ' · ' + x.text.slice(0, one ? 1500 : 160) + (x.why ? '\n  막힌 까닭: ' + x.why.slice(0, one ? 1500 : 300) : '') + (one && x.result ? '\n  지금까지 한 것: ' + x.result.slice(0, 4000) : ''); };
-  var r = or_add_({ from: 'gas', team: to, pri: one ? o.pri : '보통', due: one ? o.due : '', kind: 'answer', src: one ? o.src : '', caseId: one ? o.caseId : '', out: one ? OR_ONE_ : '지시마다 정한 것 또는 대표께 여쭐 것',
-    text: '안 풀린 일 ' + (l.length + (cl || []).length) + '건이다. ' + (to === og_nm_('innov') ? '도구가 왜 안 되는지 찾고 돌아갈 길을 적는다.' : '서류로 가려지는 것은 정하고, 나머지는 대표께 여쭐 것을 후보와 함께 적는다.') + ' 하나씩 settle에 넣는다.\n' + l.map(line).concat((cl || []).map(function (x) { return '- 사건 담당 ' + (x.team || '없음') + ' · ' + x.name + '(사건 ' + x.caseId + ') · 도중에 멈춤 ' + x.at + ' · ' + x.text.slice(0, 120) + ' · ' + x.note.slice(0, 120); })).join('\n') });
+  var r = or_add_({ from: 'gas', team: to, pri: one ? o.pri : '보통', due: one && !late ? o.due : '', kind: 'answer', src: one ? o.src : '', caseId: one ? o.caseId : '', out: late ? '지시마다 새 기한과 까닭, 또는 대표께 여쭐 것' : one ? OR_ONE_ : '지시마다 정한 것 또는 대표께 여쭐 것',
+    text: (late ? '기한을 사흘 넘긴 지시 ' + l.length + '건이다. 하나씩 어디까지 됐는지 보고 work_order do=due로 새 기한을 정한다. 바꾸지 못하는 기한과 까닭을 모르는 것은 대표께 여쭐 것으로 적는다. 일의 내용은 정하지 않는다.' : '안 풀린 일 ' + (l.length + (cl || []).length) + '건이다. ' + (to === og_nm_('innov') ? '도구가 왜 안 되는지 찾고 돌아갈 길을 적는다.' : '서류로 가려지는 것은 정하고, 나머지는 대표께 여쭐 것을 후보와 함께 적는다.') + ' 하나씩 settle에 넣는다.') + '\n' + l.map(line).concat((cl || []).map(function (x) { return '- 사건 담당 ' + (x.team || '없음') + ' · ' + x.name + '(사건 ' + x.caseId + ') · 도중에 멈춤 ' + x.at + ' · ' + x.text.slice(0, 120) + ' · ' + x.note.slice(0, 120); })).join('\n') });
   if (!r.success || r.dup) return '';
   l.forEach(function (x) { or_set_(x.id, null, function (y) { if (!or_isOpen_(y)) return false; or_log_(y, to + '에 올림(' + r.row.id + ')'); }); });
   return r.row.id;
