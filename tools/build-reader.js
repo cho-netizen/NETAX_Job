@@ -77,8 +77,8 @@ FILES.forEach((f) => {
   perFile[f] = ch.length;
   ch.forEach((c) => all.push(c));
 });
-const byName = {};
-const dup = {};
+const byName = Object.create(null); // [2026-12-31] 빈 {}는 constructor·toString을 이미 가진 것으로 답해, 코드에 그 낱말이 나오면 조립이 멈췄다
+const dup = Object.create(null);
 all.forEach((c, i) => { c.idx = i; c.names.forEach((n) => { if (byName[n] !== undefined) (dup[n] = dup[n] || [all[byName[n]].file]).push(c.file); else byName[n] = i; }); });
 
 // ---------- 2) 닿는 덩어리 모으기 ----------
