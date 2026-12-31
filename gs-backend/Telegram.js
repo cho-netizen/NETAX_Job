@@ -676,7 +676,12 @@ function tg_convNote_(caseId, caseName, q, a) {
 // 명령표에 없는 말 → 넥스 일감(11-27 「끊겨도 이어 가기」의 서버 일감)으로 맡기고 곧바로 「받았습니다」. 텔레그램이 기다리지 않게
 //  일감은 여기서 만들기만 하고, 1초 뒤 도는 예약 실행(tgJobKick)이 돌린다(못 걸면 1분 틱이 이어 감). 끝나면 tg_jobDone_이 봇으로 답한다.
 function tg_nexAsk_(text, thread, heard) {
-  var cur = tg_cur_(), caseId = cur && cur.id ? String(cur.id) : '', caseName = cur && cur.name ? String(cur.name) : '';
+  var cur = tg_cur_(), caseId = cur && cur.id ? String(cur.id) : '', caseName = cur && cur.name ? String(cur.name) : '', named = '';
+  // [2026-12-31] 「지금 사건」은 풀 때까지 남는다 — 말씀에 다른 고객 이름이 있으면 이번 말씀만 그 사건으로(여럿이면 사건 없이 넥스가 가림). 예전에는 며칠 전에 고른 사건에 붙었다
+  try {
+    var hit = glCasesNamed_(tg_cases_(), text);
+    if (hit.length && !hit.some(function (c) { return String(c.id) === caseId; })) { caseId = hit.length === 1 ? String(hit[0].id) : ''; caseName = caseId ? tg_caseName_(hit[0]) : ''; named = caseName; }
+  } catch (e) { console.error('텔레그램 — 말씀 속 고객 이름을 찾지 못함: ' + (e && e.message || e)); }
   var convId = '';
   try { convId = tg_convIdFor_(caseId, caseName); } catch (e) { convId = ''; }
   var hist = [];
@@ -694,7 +699,7 @@ function tg_nexAsk_(text, thread, heard) {
   var id = 'tg' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   var body = { jobId: id, convId: convId, q: text, kind: 'telegram', messages: hist.concat([{ role: 'user', content: text }]),
     context: { telegram: true, aiPanel: 'telegram', currentView: '텔레그램 봇', linkedCase: caseId ? { id: caseId, name: caseName } : null },
-    tg: { thread: thread || '', heard: !!heard } };
+    tg: { thread: thread || '', heard: !!heard, named: named } };
   var made = nxJob_create_(body);
   if (made && made.error) { tg_send_('⚠ 넥스에게 맡기지 못했습니다: ' + made.error, { thread: thread }); return { nex: 'fail' }; }
   tg_jobsAdd_(id);
@@ -760,7 +765,7 @@ function tg_jobDone_(job) {
     var reply = String(job.reply || '').replace(/\n{3,}/g, '\n\n').trim();
     if (reply.length > 1500) reply = reply.slice(0, 1500) + ' …(넥스 화면에서 이어 보기)';
     var screenOnly = (job.actions || []).filter(function (a) { return a && /^(edit_document|diagram_mermaid|navigate_to|open_view|confirm_action|preview_reload)$/.test(a.type); }).length;
-    tg_send_('🤖 ' + reply + (screenOnly ? '\n\n(화면에서 할 일 ' + screenOnly + '건은 넥스 화면에서 다시 시켜 주세요)' : ''), { thread: th, buttons: [[tg_openBtn_(job.caseId || '')]] });
+    tg_send_('🤖 ' + (job.base.tg.named ? '(' + job.base.tg.named + ') ' : '') + reply + (screenOnly ? '\n\n(화면에서 할 일 ' + screenOnly + '건은 넥스 화면에서 다시 시켜 주세요)' : ''), { thread: th, buttons: [[tg_openBtn_(job.caseId || '')]] });
   } else {
     tg_send_('⚠ 넥스가 일하다 멈췄습니다: ' + String(job.error || job.status).slice(0, 200) + ' — 넥스 화면에서 「이어서」로 이어 가실 수 있습니다.', { thread: th });
   }

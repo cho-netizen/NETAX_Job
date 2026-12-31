@@ -191,13 +191,20 @@ function or_out_(text, out, kind) {
 }
 
 // ---------- 지시 받기 ----------
+// [2026-12-31] 화면·장부 시트에서 맡기신 말씀에 고객 이름이 있고 그 이름의 진행 사건이 하나뿐이면 그 사건에 잇는다 — 예전에는 사건 없이 도는 일이 되어 사건 장부도, 결과를 돌려받을 대화도 없었다
+function or_caseIn_(text) {
+  try { var hit = glCasesNamed_(glCases_(), text); return hit.length === 1 ? { id: String(hit[0].id), name: String(hit[0].사건명 || hit[0].고객명 || '') } : null; }
+  catch (e) { console.error('업무지시 — 사건을 찾지 못함: ' + (e && e.message || e)); return null; }
+}
 function or_add_(a) {
-  a = a || {};
+  a = Object.assign({}, a);
   var text = String(a.text || '').trim().slice(0, 4000);
   if (!text) return { success: false, message: '지시하실 말씀이 비어 있습니다.' };
+  var hitC = !a.caseId && a.from === 'screen' ? or_caseIn_(text) : null; if (hitC) a.caseId = hitC.id;
   var teams = or_teams_(), names = function (l) { return l.map(function (t) { return t.name; }); }, pick;
   if (a.team) { var tm = or_teamByName_(a.team); if (!tm) return { success: false, message: '「' + a.team + '」은 업무분장표에 없는 팀입니다.', teams: names(teams) }; pick = { team: tm, how: a.from === 'screen' ? '세무사님이 고르심' : a.from === 'gas' ? OR_ESC_LOG_ : '넥스가 고름' }; }
   else pick = or_pick_(text);
+  if (!pick.team && a.caseId && a.from === 'screen') { var st = or_teamByName_(cs_teamOf_(a.caseId)); if (st) pick = { team: st, how: '그 사건 담당' }; }
   if (!pick.team) return { success: false, needTeam: true, cands: names(pick.cands), message: pick.cands.length ? '어느 팀 일인지 가르지 못했습니다 — ' + names(pick.cands).join('·') + ' 가운데 골라 주세요.' : '어느 팀 일인지 가르지 못했습니다 — 팀을 골라 주세요.' };
   if (!pick.team.ready) return { success: false, notReady: true, team: pick.team.name, message: pick.team.name + ' 일입니다. 이 팀은 아직 매뉴얼 파일이 없어 장부로 일을 받지 않습니다 — 넥스 창에서 바로 시키시면 됩니다.' };
   var pri = OR_PRI_.indexOf(a.pri) >= 0 ? a.pri : or_pri_(text, a.urgent);
@@ -206,7 +213,7 @@ function or_add_(a) {
     var same = rows.filter(function (o) { return or_isOpen_(o) && o.text === text && o.team === pick.team.name && o.caseId === String(a.caseId || ''); })[0];
     if (same) return { success: true, dup: true, row: same };
     var o = { id: or_nextId_(rows), at: or_now_(), text: text, team: pick.team.name, help: String(a.help || '').slice(0, 100), out: or_out_(text, a.out, a.kind), due: due, pri: pri, status: '받음', result: '', files: '', why: '', caseId: String(a.caseId || ''), job: '', log: '' };
-    or_log_(o, '받음 — ' + pick.how);
+    or_log_(o, '받음 — ' + pick.how + (hitC ? ' · 사건은 말씀 속 이름으로' : ''));
     rows.push(o); or_put_(b.sh, o);
     return { success: true, row: o };
   });
@@ -214,7 +221,7 @@ function or_add_(a) {
   // [2026-12-31 위임전결규정] GAS가 가르지 못한 일의 팀을 넥스(총괄실장)가 정했으면 총괄실장 전결로 남긴다
   if (!r.dup && a.team && a.from === 'nex') { var gp = or_pick_(text); if (!gp.team) or_deleAdd_({ step: '총괄실장', seat: OR_CHIEF_, kind: '주관팀 정하기', what: pick.team.name, why: 'GAS가 가르지 못함' + (gp.cands && gp.cands.length ? '(' + names(gp.cands).join('·') + ')' : ''), caseId: a.caseId, order: r.row.id }); }
   if (!r.dup) { try { or_startNext_(true); } catch (e) { console.error('업무지시 시작 실패(1분 점검이 다시 시작함): ' + e.message); or_kick_(); } }
-  r.message = r.dup ? r.row.id + ' — 같은 지시가 이미 열려 있습니다(' + r.row.team + ', ' + r.row.status + ').' : r.row.team + '에 맡겼습니다(' + r.row.id + ', 기한 ' + due.slice(5) + ').';
+  r.message = r.dup ? r.row.id + ' — 같은 지시가 이미 열려 있습니다(' + r.row.team + ', ' + r.row.status + ').' : r.row.team + '에 맡겼습니다(' + r.row.id + (hitC ? ', 사건 ' + hitC.name : '') + ', 기한 ' + due.slice(5) + ').';
   return r;
 }
 
@@ -234,6 +241,7 @@ function or_startNext_(quick) {
     var cnt = function (w) { return run.filter(function (x) { return x === w; }).length; };
     var o = rows.filter(function (x) { return x.status === '받음' && x.id && x.team; }).sort(function (x, y) { return or_rank_(x) < or_rank_(y) ? -1 : 1; }).filter(function (x) {
       if (way) return false;
+      if (x.caseId && nfChatBusy_(x.caseId)) { later = true; return false; } // [2026-12-31] 그 사건을 다른 일감이 하는 중 — 두 담당자가 같은 장부·검토서를 함께 고치지 않게 끝난 뒤에
       var w = or_viaFor_(x, teams);
       if (w === 'nex' && cnt('nex') >= OR_RUN_MAX_) return false;
       if (w === 'flow' && cnt('flow')) return false;
@@ -586,7 +594,9 @@ function or_tick_() {
       var ch = false;
       if (!o.id) { // 시트에 직접 적으신 줄
         o.id = or_nextId_(rows); o.at = o.at || or_now_(); o.pri = OR_PRI_.indexOf(o.pri) >= 0 ? o.pri : or_pri_(o.text); o.due = o.due || or_due_(o.text, o.pri); o.out = or_out_(o.text, o.out); o.status = '받음'; ch = true;
+        if (!o.caseId) { var hc = or_caseIn_(o.text); if (hc) o.caseId = hc.id; }
         var pk = o.team ? { team: or_teamByName_(o.team) } : or_pick_(o.text);
+        if (!pk.team && !o.team && o.caseId) pk = { team: or_teamByName_(cs_teamOf_(o.caseId)), cands: pk.cands };
         if (!pk.team) { o.status = '막힘'; o.why = '어느 팀 일인지 가르지 못했습니다' + (pk.cands && pk.cands.length ? ' — ' + pk.cands.map(function (t) { return t.name; }).join('·') : ''); }
         else { o.team = pk.team.name; if (!pk.team.ready) { o.status = '막힘'; o.why = o.team + '은 아직 매뉴얼 파일이 없어 장부로 일을 받지 않습니다'; } }
         or_log_(o, '장부에 직접 적으심');
@@ -642,7 +652,10 @@ function cs_auto_(c) {
   if (/가족법인|가업승계/.test(up)) return '자문팀';
   var tr = tax === 'transfer' || /양도/.test(tax), gi = /^(gift|inheritance)$/.test(tax) || /증여|상속/.test(tax);
   if (CS_ADVICE_.test(up) && ((/양도/.test(nm) && /증여|상속/.test(nm)) || (!tr && !gi))) return '자문팀'; // 세목 하나인 자문은 그 세목 팀이 맡는다(양도팀·상속증여팀 매뉴얼 「시작하는 때」)
-  return tr ? '양도팀' : gi ? '상속증여팀' : '';
+  if (tr || gi) return tr ? '양도팀' : '상속증여팀';
+  // [2026-12-31] 업무분장표대로 — 종부세·취득세·재산세는 취득보유팀, 부가세·종소세·법인세는 기장팀. 예전에는 담당 없이 일반 넥스가 받아 심사도 붙지 않았다
+  if (tax === 'jong' || /종부|종합부동산/.test(tax) || (!tax && /종부세|종합부동산세|취득세|재산세/.test(nm))) return '취득보유팀';
+  return /^(vat|income|corp|business)$/.test(tax) || (!tax && /부가세|부가가치세|종소세|종합소득세|법인세/.test(nm)) ? '기장팀' : '';
 }
 // 사건 담당 — { team, by } 또는 null(가르지 못함 → 예전처럼 넥스가 한다)
 function cs_seat_(caseId) {

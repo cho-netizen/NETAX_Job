@@ -68,6 +68,20 @@ t('보시면 끝', api('seen', { id: '지시-0001' }).success && row('지시-000
 t('두 번 닫지 않음', !api('seen', { id: '지시-0001' }).success);
 t('일감 밖에서는 보고 못 함', !tool({ do: 'report', result: '가나다라마' }).ok);
 
+// 2-2. [2026-12-31] 말씀 속 고객 이름으로 사건 잇기 · 그 사건이 일하는 중이면 기다리기
+{
+  const C = [{ id: 'k1', 고객명: '가상갑', 사건명: '가상갑_양도' }, { id: 'k2', 고객명: '가상을', 사건명: '가상을_상속' }, { id: 'k3', 고객명: '가상을', 사건명: '가상을_양도' }];
+  ctx.glCases_ = () => C; ctx.glCasesNamed_ = (cs, s) => cs.filter(c => s.indexOf(c.고객명) >= 0); const seat = ctx.cs_teamOf_; ctx.cs_teamOf_ = id => (id === 'k1' ? '라팀' : '');
+  let busy = 'k1'; ctx.nfChatBusy_ = id => id === busy;
+  let a = api('add', { text: '가상갑 그거 좀 봐라' });
+  t('이름 하나면 그 사건·그 담당', a.success && a.row.caseId === 'k1' && a.row.team === '라팀' && /가상갑_양도/.test(a.message), a);
+  t('그 사건이 일하는 중이면 기다림', row(a.row.id).status === '받음');
+  busy = ''; min(1); ctx.or_tick_(); t('끝나면 시작', row(a.row.id).status === '하는 중', row(a.row.id));
+  tool({ do: 'report', result: '결론을 적은 보고입니다.' }, od(a.row.id)); finish(a.row.id); api('seen', { id: a.row.id });
+  t('같은 이름 사건이 둘이면 잇지 않음', api('add', { text: '가상을 그거 좀 봐라' }).needTeam === true);
+  ctx.cs_teamOf_ = seat; ctx.glCases_ = () => []; ctx.nfChatBusy_ = () => false;
+}
+
 // 3. 못 가르는 말·받지 않는 팀·없는 팀
 t('못 가르면 후보를 돌려줌', api('add', { text: '그거 좀 봐라' }).needTeam === true);
 t('매뉴얼 없는 팀', api('add', { text: '안내장 홍보 문구' }).notReady === true);

@@ -100,7 +100,7 @@ function nfFree_(caseId) { try { CacheService.getScriptCache().remove('nf_go_' +
 function nfPutBack_(caseId, e) {
   withLockStrict_(8000, function () {
     const o = nfGet_(), n = o[caseId], uniq = function (a) { return a.filter(function (v, i) { return a.indexOf(v) === i; }).slice(-30); };
-    o[caseId] = n ? Object.assign({}, n, { at: Math.min(n.at || e.at, e.at || n.at), last: Math.max(n.last || 0, e.last || 0), hold: e.hold, tries: e.tries, q: e.q || n.q, set: e.set || n.set, hot: e.hot || n.hot, ids: uniq((e.ids || []).concat(n.ids || [])), msgs: uniq((e.msgs || []).concat(n.msgs || [])) }) : e;
+    o[caseId] = n ? Object.assign({}, n, { at: Math.min(n.at || e.at, e.at || n.at), last: Math.max(n.last || 0, e.last || 0), hold: e.hold, tries: e.tries, q: e.q || n.q, set: e.set || n.set, hot: e.hot || n.hot, more: e.more || n.more, ids: uniq((e.ids || []).concat(n.ids || [])), msgs: uniq((e.msgs || []).concat(n.msgs || [])) }) : e;
     nfSet_(o);
   });
 }
@@ -122,6 +122,7 @@ function nfTakeAlert_(job) {
 }
 // 감시가 변동을 찾은 자리에서(Code.js cpWatchCase_) — 진행 사건에 새·바뀐 서류가 오면 받은함에(0원). 급한 서류인지는 이름으로 — 정리가 이름을 바꿔 준 뒤에도 본다
 function nfNote_(c, changes) {
+  nfShut_(c, changes);
   if (!c || !c.id || nfOff_() || String(c.상태 || '') !== '진행' || (typeof awVirtual_ === 'function' && awVirtual_(c))) return false;
   const hot = function (x) { return nfHot_(x.name); };
   const inc = (changes || []).filter(function (x) { return x && (x.kind === '새' || x.kind === '바뀜') && nfIncoming_(x); }), named = (changes || []).filter(function (x) { return x && x.kind === '옮김' && hot(x); });
@@ -130,6 +131,17 @@ function nfNote_(c, changes) {
     inc.forEach(function (x) { if (e.ids.indexOf(x.id) === -1) e.ids.push(x.id); });
     e.ids = e.ids.slice(-30); if (inc.length) e.last = now;
     if (inc.some(hot) || named.some(function (x) { return e.ids.indexOf(x.id) !== -1; })) e.hot = 1;
+  });
+}
+// [2026-12-31] 보류·완료 사건은 담당자를 깨우지 않는다. 그래도 고지서·조사 통지가 오면 말없이 두지 않고 세무사님께 한 번 알린다(0원)
+function nfShut_(c, changes) {
+  const st = String((c && c.상태) || ''); if (!c || !c.id || !/^(보류|완료)$/.test(st) || (typeof awVirtual_ === 'function' && awVirtual_(c))) return;
+  (changes || []).filter(function (x) { return x && /^(새|바뀜|옮김)$/.test(x.kind) && nfIncoming_(x) && nfHot_(x.name); }).forEach(function (x) {
+    const nm = String(c.사건명 || c.고객명 || '');
+    try {
+      if (!awNoticeAdd_('급한 서류', st + ' 사건 「' + nm + '」에 ' + x.name + '가 들어왔습니다. 진행으로 바꾸시면 담당자가 받습니다', c.id, 'nfshut:' + x.id, false)) return;
+      tg_send_(tg_autoHead_(nm + ' · ' + st + ' 사건') + ' — 급한 서류\n고지서나 조사 통지로 보이는 서류가 들어왔습니다. 진행으로 바꾸시면 담당자가 받습니다.', { topic: 'work', silent: tg_quiet_(), alert: true, buttons: [[tg_openBtn_(String(c.id))]] });
+    } catch (e) { console.error('멈춘 사건의 급한 서류를 알리지 못함: ' + (e && e.message || e)); }
   });
 }
 // GAS가 서류에서 못 정한 물음이 섰을 때(CaseLedger.js ledgerQWrite_)·밤 점검이 남은 물음을 볼 때
@@ -200,9 +212,15 @@ function nfNow_(caseId) {
   nfPut_(caseId, function (e, now) { e.set = 1; e.q = 1; e.last = e.last || now; });
   const e = nfClaim_(caseId); if (!e) return { ok: false, error: '이 사건은 방금 시작했습니다 — 몇 분 뒤 다시 눌러 주십시오' };
   let r; try { r = nfStart_(caseId, e); } catch (err) { r = { wait: true, why: String(err && err.message || err).slice(0, 120) }; }
-  if (r.wait) nfPutBack_(caseId, e); nfFree_(caseId);
+  if (r.wait) nfPutBack_(caseId, e); else nfKeepLeft_(caseId, r.left); nfFree_(caseId);
   if (r.job || r.woke) nfLastMark_(caseId);
   return { ok: true, started: !!r.job, read: !!r.woke, why: r.why || '' };
+}
+
+// [2026-12-31] 한 번에 다 싣지 못한 서류·글 — 받은함에 남겨 이번 것이 끝나는 대로 잇는다(3시간 기다리지 않음). 예전에는 싣지 못한 것도 「본 것」으로 적혀 아무도 읽지 않았다
+function nfKeepLeft_(caseId, left) {
+  if (!left || !((left.ids || []).length || (left.msgs || []).length)) return;
+  const now = Date.now(); nfPutBack_(caseId, { at: now, last: now, ids: (left.ids || []).slice(0, 30), msgs: (left.msgs || []).slice(0, 40), more: 1 });
 }
 
 // ── [2026-12-10 모두 반응] 이음챗 고객 글 ─────────────────────────────────
@@ -232,6 +250,9 @@ function nfTextFact_(text) {
   if (num && word && !ask) return true;
   return word && !ask && !send && /(입니다|이에요|예요|습니다|어요|았어요|했어요|거든요|인데요?|고요)[\s.~!]*$/.test(t);
 }
+// [2026-12-31] 넥스에게 한 번에 싣는 고객 글 — 오래된 것부터 NF_TEXTS_MAX_자까지. 못 실은 글은 「본 것」으로 적지 않고 받은함에 남긴다
+var NF_TEXT_MAX_ = 1200, NF_TEXTS_MAX_ = 12000;
+function nfTextFit_(texts) { let n = 0; return (texts || []).filter(function (x, i) { n += String(x.t || '').length + 60; return !i || n <= NF_TEXTS_MAX_; }); }
 // 넥스가 아직 보지 않은 고객 글(무관 뺌)
 function nfEumPending_(sv) { return (Array.isArray(sv && sv.eumIn) ? sv.eumIn : []).filter(function (x) { return x && !x.seen && x.v !== '무관'; }); }
 // 고객 글을 저절로 이어 하기 줄에 — 시계는 글이 들어온 때로(훑은 때가 아님)
@@ -272,9 +293,10 @@ function nfEumScan_(started, DEADLINE) {
     if (Date.now() - started > DEADLINE - 60000) return;
     const msgs = by[cid].sort(function (a, b) { return Number(a.때) - Number(b.때); });
     const c = typeof akReadCase_ === 'function' ? akReadCase_(cid) : null;
+    if (c && String(c.상태 || '') === '보류') return; // 보류가 풀리면 그때 읽는다(7일 안)
     msgs.forEach(function (m) { seen[m.mid] = Number(m.때); });
     if (!c || String(c.상태 || '') !== '진행' || (typeof awVirtual_ === 'function' && awVirtual_(c))) return; // 끝난·가상 사건 — 표시만
-    const items = msgs.map(function (m) { const vv = nfTextVerdict_(m.글); return { mid: m.mid, at: Number(m.때), t: String(m.글).replace(/\s+/g, ' ').trim().slice(0, 400), v: vv.v, why: vv.why }; });
+    const items = msgs.map(function (m) { const vv = nfTextVerdict_(m.글); return { mid: m.mid, at: Number(m.때), t: String(m.글).replace(/\s+/g, ' ').trim().slice(0, NF_TEXT_MAX_), v: vv.v, why: vv.why }; });
     const act = items.filter(function (x) { return nfTextFact_(x.t); }); // [2026-12-30] 사실이 적힌 글만 넥스를 깨운다
     try {
       caseProcPatch_(cid, function (sv) {
@@ -477,13 +499,15 @@ function nfRun_(started, DEADLINE) {
     if (now < (e.hold || 0) || (now - (e.last || 0) < (e.hot ? NF_HOT_MS_ : NF_SETTLE_MS_) && now - (e.at || now) < NF_CAP_MS_)) return; // 조용 20분(급한 서류 3분), 이어 들어오면 첫 것부터 2시간
     // [2026-12-30] 하루 2번·3시간 사이 — 넘으면 줄에 둔 채 다음 차례에 모아서. 고객 글뿐이면 저녁 6시 뒤(어제 온 글이면 바로)
     const ls = last[caseId] || {};
-    if ((!e.hot && now - (ls.t || 0) < NF_GAP_MS_) || (ls.d === today && ls.n >= NF_DAY_MAX_ + (e.hot ? NF_HOT_MORE_ : 0))) return;
-    if (!(e.ids || []).length && !e.q && !e.set && hour < NF_TEXT_H_ && nfDay_(e.at || now) === today) return;
+    const rush = e.hot || e.more; // more = 한 번에 다 싣지 못해 남은 것
+    if ((!rush && now - (ls.t || 0) < NF_GAP_MS_) || (ls.d === today && ls.n >= NF_DAY_MAX_ + (rush ? NF_HOT_MORE_ : 0))) return;
+    if (!(e.ids || []).length && !e.q && !e.set && !e.more && hour < NF_TEXT_H_ && nfDay_(e.at || now) === today) return;
     if (nfChatBusy_(caseId)) return; // 세무사님이 이미 시키셨거나 앞 이어 하기가 도는 중 — 끝난 뒤 넥스가 읽지 않은 서류만 다시 본다
     let mine = null; try { mine = nfClaim_(caseId); } catch (err) { mine = null; }
     if (!mine) return; // 다른 틱이 먼저 꺼냄(또는 잠금을 못 얻음 — 다음 틱에)
     let r = null; try { r = nfStart_(caseId, mine); } catch (err) { mine.tries = (mine.tries || 0) + 1; r = { wait: mine.tries < 3, hold: 600000, why: '오류: ' + String(err && err.message || err).slice(0, 100) }; } // 드라이브가 잠깐 안 될 때 — 10분 뒤 다시(세 번까지, 그 뒤는 밤 모으기가)
     if (r && r.wait) { if (r.hold) mine.hold = Date.now() + r.hold; try { nfPutBack_(caseId, mine); } catch (err) { lines.push(caseId + ': 받은함에 되돌리지 못함 — ' + String(err && err.message || err).slice(0, 60)); } nfFree_(caseId); if (r.why) lines.push(String(r.name || caseId).slice(0, 30) + ': ' + r.why); return; }
+    try { nfKeepLeft_(caseId, r && r.left); } catch (err) { lines.push(caseId + ': 남은 것을 받은함에 적지 못함(밤 모으기가 다시 넣음) — ' + String(err && err.message || err).slice(0, 60)); }
     nfFree_(caseId);
     if (r && (r.job || r.woke)) nfLastMark_(caseId);
     lines.push(String((r && r.name) || caseId).slice(0, 30) + ': ' + (r && r.job ? '시작(' + r.files + '개 서류' + (r.texts ? '·고객 글 ' + r.texts + '개' : '') + (r.skipped ? ', 무관 ' + r.skipped + '개는 뺌' : '') + ')' : r && r.woke ? (r.err ? '못 읽음(세 번 멈춤) — ' : '읽고 답함 — ') + String(r.why || '') : '안 함 — ' + String((r && r.why) || '')));
@@ -531,9 +555,9 @@ function nfStart_(caseId, e) {
   const recOf = function (f) { return chg[f.id] || { id: f.id, name: f.name, dir: f.dir || '', kind: '새', at: caseProcNow_(), m: Number(f.modified) || 0 }; };
   // 싼 길 — 읽고, 물음을 풀고, 사건이 달라질 만하면 한 줄로 알린다(검토서는 고치지 않음)
   const light = function (docs, withReview) {
-    const r = cpNexPrereadWake_(c, { sv: sv, files: docs, recs: docs.map(recOf), texts: docs.length || texts.length ? pendT : [], qs: qs, review: reviews[0], quiet: withReview, last: (e.tries || 0) >= 2 });
+    const r = cpNexPrereadWake_(c, { sv: sv, files: docs, recs: docs.map(recOf), texts: docs.length || texts.length ? nfTextFit_(pendT) : [], qs: qs, review: reviews[0], quiet: withReview, last: (e.tries || 0) >= 2 });
     if (r.error) { e.tries = (e.tries || 0) + 1; if (e.tries < 3) return { name: name, wait: true, hold: 3600000, why: '읽다가 멈춤(' + r.error + ') — 한 시간 뒤 다시' }; } // 세 번 못 하면 ⚠(못 읽음)으로 남기고 그만둔다
-    return { name: name, woke: true, err: !!r.error, impact: r.impact, why: r.error || ('서류 ' + docs.length + '개' + (qs.length ? ' · 물음 ' + qs.length + '개(닫음 ' + r.closed + '·적음 ' + r.set + ')' : '') + (r.impact ? ' · 알림' : '') + ' · ' + r.won + '원') };
+    return { name: name, woke: true, left: r.left, err: !!r.error, impact: r.impact, why: r.error || ('서류 ' + docs.length + '개' + (qs.length ? ' · 물음 ' + qs.length + '개(닫음 ' + r.closed + '·적음 ' + r.set + ')' : '') + (r.impact ? ' · 알림' : '') + ' · ' + r.won + '원') };
   };
   if (!reviews.length) {
     // 검토서가 없는 사건 — 종류를 아는 서류는 GAS 한 줄로 끝(0원), 나머지만 싼 길로
@@ -567,18 +591,20 @@ function nfStart_(caseId, e) {
     qs = []; // 물음은 싼 길에서 풀었다
   }
   if (!cur.length && !texts.length && !sets.length) return { name: name, why: 'GAS가 보기에 검토서와 무관(' + none.length + '개) — 대화에 한 줄만' };
-  texts = pendT; // 그동안 쌓인 고객 글도 함께
-  const fileLines = cur.slice(0, 12).map(pathOf);
-  const textLines = texts.slice(0, 12).map(function (x) { return '- ' + (typeof eumHm_ === 'function' ? eumHm_(x.at) : '') + ' 「' + String(x.t || '').slice(0, 300) + '」 — GAS 판정 ' + x.v + (x.why ? '(' + x.why + ')' : ''); });
+  texts = nfTextFit_(pendT); // 그동안 쌓인 고객 글도 함께
+  const pack = ffPack_(c, { sv: sv, files: files, cur: cur, none: none, texts: texts, review: review }); // [2026-12-31] 사실조사팀이 먼저 읽는다
+  const left = { ids: pack.left.map(function (f) { return f.id; }), msgs: pendT.slice(texts.length).map(function (x) { return x.mid; }) };
+  cur = cur.filter(function (f) { return pack.left.indexOf(f) === -1; }); // 싣지 못한 서류는 다음 번에
+  const fileLines = cur.map(pathOf);
+  const textLines = texts.map(function (x) { return '- ' + (typeof eumHm_ === 'function' ? eumHm_(x.at) : '') + ' 「' + String(x.t || '') + '」 — GAS 판정 ' + x.v + (x.why ? '(' + x.why + ')' : ''); });
   const what = [cur.length ? '새 서류 ' + cur.length + '개' : '', texts.length ? '고객 글 ' + texts.length + '개' : '', sets.length ? '정하신 값 ' + sets.length + '개' : '', qs.length ? '물음 ' + qs.length + '개' : ''].filter(String).join('·');
   let mineText = ''; try { const rf = DriveApp.getFileById(review.id); mineText = nrProtected_(rf.getBlob().getDataAsString('UTF-8'), nrSnapRead_(rf)).slice(0, 40).map(function (p) { return '- ' + p.slice(0, 160); }).join('\n'); } catch (err) { mineText = ''; }
-  const relLines = cur.slice(0, 12).map(function (f) { const r = rel[f.id]; return '- ' + pathOf(f) + ' — GAS 판정 ' + r.v + (r.kind ? '(' + r.kind + ')' : '') + ': ' + r.why.slice(0, 3).join(' / '); });
+  const relLines = cur.map(function (f) { const r = rel[f.id]; return '- ' + pathOf(f) + ' — GAS 판정 ' + r.v + (r.kind ? '(' + r.kind + ')' : '') + ': ' + r.why.slice(0, 3).join(' / '); });
   let ctxText = ''; try { ctxText = nfBgContext_(c, { sv: sv, files: files }); } catch (err) { ctxText = ''; }
-  const pack = ffPack_(c, { sv: sv, files: files, cur: cur, none: none, texts: texts, review: review }); // [2026-12-31] 사실조사팀이 먼저 읽는다
   const extra = pack.files.filter(function (f) { return cur.indexOf(f) === -1; });
   const prompt = '[저절로 이어 하기 — 세무사님이 지금 시키신 것이 아니라, 검토서를 쓰는 중인 사건에 ' + what + '가 들어와 조용해지자 서버가 담당자인 너를 깨웠다]\n'
-    + (cur.length ? '새로 들어온 서류(' + cur.length + '개 — GAS가 서류 종류·소재지·이름을 장부와 검토서에 맞대어 본 결과. 「관련」은 그 근거부터 확인하고, 「모름」은 네가 읽어 보고 정한다):\n' + relLines.join('\n') + (cur.length > 12 ? '\n… 외 ' + (cur.length - 12) + '개' : '') + '\n' : '')
-    + (texts.length ? '새로 온 고객 이음챗 글(' + texts.length + '개 — GAS가 숫자·재산·가족·세금 낱말을 보고 인사·짧은 대답은 뺐다):\n' + textLines.join('\n') + (texts.length > 12 ? '\n… 외 ' + (texts.length - 12) + '개' : '') + '\n' : '')
+    + (cur.length ? '새로 들어온 서류(' + cur.length + '개 — GAS가 서류 종류·소재지·이름을 장부와 검토서에 맞대어 본 결과. 「관련」은 그 근거부터 확인하고, 「모름」은 네가 읽어 보고 정한다):\n' + relLines.join('\n') + (left.ids.length ? '\n(서류 ' + left.ids.length + '개가 더 있다 — 이번 일이 끝나면 서버가 이어서 준다. 찾아 읽지 않는다)' : '') + '\n' : '')
+    + (texts.length ? '새로 온 고객 이음챗 글(' + texts.length + '개 — GAS가 숫자·재산·가족·세금 낱말을 보고 인사·짧은 대답은 뺐다):\n' + textLines.join('\n') + '\n' : '')
     + (sets.length ? '세무사님이 장부에 정하신 값(' + sets.length + '개 — 검토서를 마지막으로 고친 뒤. 이 값이 맞다고 보고 검토서를 맞춘다. 세액이 달라지면 계산 도구로 다시 낸다):\n' + sets.map(function (x) { return '- ' + x; }).join('\n') + '\n' : '')
     + (qs.length ? 'GAS가 서류에서 못 정한 물음(' + qs.length + '개 — ' + nfQHow_() + '):\n' + nfQLines_(qs) + '\n' : '')
     + '작성 중인 검토서: ' + reviewPath + '\n' + (mineText ? '세무사님이 검토서에 직접 쓰신 문단 — 한 글자도 바꾸거나 지우지 않는다. 달라 보이면 보고에만 적는다:\n' + mineText + '\n' : '') + '\n' + (ctxText ? ctxText + '\n\n' : '') + (pack.text ? pack.text + '\n\n' : '')
@@ -605,11 +631,11 @@ function nfStart_(caseId, e) {
   caseProcPatch_(c.id, function (sv2) {
     (Array.isArray(sv2.fileChanges) ? sv2.fileChanges : []).forEach(function (x) { if (ids.indexOf(x.id) !== -1) x.nexSeen = true; }); // 미리 읽기가 같은 서류로 또 깨어나지 않게
     (Array.isArray(sv2.eumIn) ? sv2.eumIn : []).forEach(function (x) { if (mids.indexOf(x.mid) !== -1) { x.seen = true; x.by = '이어 하기'; } }); // [2026-12-10] 넘긴 고객 글 — 미리 읽기가 또 깨어나지 않게
-    sv2.nexFollow = sv2.nexFollow || {}; if (sets.length) sv2.nexFollow.setAt = Date.now(); sv2.nexFollow.runs = (sv2.nexFollow.runs || []).concat([{ at: now, job: id, files: fileLines.slice(0, 8), ids: cur.concat(extra).slice(0, 40).map(verOf), qs: qsk.length ? qsk : undefined, review: reviewPath }]).slice(-30);
+    sv2.nexFollow = sv2.nexFollow || {}; if (sets.length) sv2.nexFollow.setAt = Date.now(); sv2.nexFollow.runs = (sv2.nexFollow.runs || []).concat([{ at: now, job: id, files: fileLines.slice(0, 8), ids: cur.concat(extra).map(verOf), qs: qsk.length ? qsk : undefined, review: reviewPath }]).slice(-30);
     caseProcLogTo_(sv2, { by: '넥스', what: '저절로 이어 하기', detail: (what + ' ' + fileLines.slice(0, 3).join(', ') + ' → ' + review.name + ' (일감 ' + id + ')').slice(0, 240) });
   });
   try { if (typeof tg_jobsAdd_ === 'function') { tg_jobsAdd_(id); tg_kickSoon_(); } } catch (err) {} // 곧바로 돌림 — 못 걸면 1분 틱(nxJob_tick_)이 이어 간다
-  return { name: name, job: id, files: cur.length, texts: texts.length, skipped: none.length };
+  return { name: name, job: id, left: left, files: cur.length, texts: texts.length, skipped: none.length };
 }
 
 // ── [2026-12-31] 사실조사팀 — 세무사님 「그래서 금번 조직화에 사실관계 파악에 ai를 붙이기로 한 거였다」
@@ -617,7 +643,7 @@ function nfStart_(caseId, e) {
 //  서류 읽기는 그 짐 없이 한 번에 하고(서류 글만 보냄), 넥스에게는 사실·근거 문구·장부와 다른 곳만 건넨다. 판단은 넥스가 한다.
 //  · 근거 문구가 서류 글에 그대로 없으면 GAS가 버린다(지어낸 사실 막기) · 짧은 서류는 AI 없이 글 그대로 · 읽은 것은 사건 기록(sv.ff)에 두어 같은 서류를 두 번 읽지 않는다
 //  · 모델은 업무분장표의 사실조사팀 표시대로. 표시가 [GAS]뿐이면 기본 모델
-var FF_FILE_MAX_ = 14000, FF_CALL_MAX_ = 40000, FF_SHORT_ = 900, FF_KEEP_ = 40;
+var FF_FILE_MAX_ = 14000, FF_CALL_MAX_ = 40000, FF_SHORT_ = 900, FF_KEEP_ = 40, FF_ONCE_ = 20; // FF_ONCE_ = 한 번에 싣는 서류 수
 var FF_SYS_ = '너는 세무사 사무실의 사실조사팀이다. 서류 글을 읽고 세금 판단에 쓰일 사실만 뽑는다. 판단·의견·세법 설명은 하지 않는다.\n'
   + '- 서류마다: 무슨 서류인지, 누구 것인지(당사자), 어느 물건·거래 것인지, 날짜·금액·면적·지분·주소·가족관계·전입전출·특약을 뽑는다. 서류 하나에 많아야 15개, 세금과 상관없는 것(안내문·수수료·연락처)은 뺀다.\n'
   + '- 사실마다 근거 = 서류에 적힌 글을 한 글자도 바꾸지 않고 옮긴 5~60자. 옮길 수 없으면 그 사실을 적지 않는다.\n'
@@ -699,6 +725,12 @@ function ffLines_(files, notes) {
   }).filter(String).join('\n');
 }
 var FF_HOW_ = '근거 문구는 서류에 있는 그대로다(GAS가 대조함) — 장부에 적을 때 quote로 그대로 쓴다. 이 서류들을 file_read로 다시 읽지 않는다. 결론을 가르는 대목이 여기에 없을 때만 그 서류를 find로 좁혀 읽는다.';
+// [2026-12-31] 글 한도 안에 드는 서류만 싣고 나머지는 left로 — 예전에는 한도를 넘은 글이 잘려도 모두 읽은 것으로 적혔다
+function ffFit_(files, notes, max) {
+  const inn = [], left = []; let text = '';
+  files.forEach(function (f) { const t = ffLines_([f], notes); if (left.length || (inn.length && text.length + t.length + 1 > max)) { left.push(f); return; } inn.push(f); text += (text ? '\n' : '') + t; });
+  return { text: text.slice(0, max), files: inn, left: left };
+}
 // 넥스가 file_read에 files를 줄 때
 function ffTool_(c, names) {
   const files = [], no = [], used = {};
@@ -735,13 +767,17 @@ function ffTextRows_(c, texts) {
 }
 // 넥스를 깨우기 전에 갖춰 줄 것 — 서류 사실·글이 가리키는 장부 값·검토서 전문
 function ffPack_(c, o) {
-  const out = []; let all = [];
+  const out = []; let all = [], left = [];
   try {
     const skip = {}; o.cur.concat(o.none || []).forEach(function (f) { skip[f.id] = 1; });
-    const more = ffArrived_(c, o.sv, o.files, o.texts, skip); all = o.cur.concat(more).slice(0, 20);
-    if (all.length) { const r = ffRead_(c, all); out.push('[사실조사팀이 읽은 새 서류 ' + all.length + '개' + (more.length ? ' — 이 가운데 ' + more.length + '개는 고객 글과 함께 들어온 것(압축에서 풀린 것 포함)' : '') + ']\n' + ffLines_(all, r.notes).slice(0, 24000) + '\n' + FF_HOW_); }
-  } catch (e) { out.push('[사실조사 못 함 — ' + String(e && e.message || e).slice(0, 80) + ' · 새 서류는 file_read의 files로 한 번에 읽는다]'); all = o.cur; }
+    const more = ffArrived_(c, o.sv, o.files, o.texts, skip); all = o.cur.concat(more);
+    if (all.length) {
+      left = all.slice(FF_ONCE_); all = all.slice(0, FF_ONCE_);
+      const r = ffRead_(c, all), fit = ffFit_(all, r.notes, 24000), moreN = fit.files.filter(function (f) { return more.indexOf(f) !== -1; }).length; left = fit.left.concat(left); all = fit.files;
+      out.push('[사실조사팀이 읽은 새 서류 ' + all.length + '개' + (moreN ? ' — 이 가운데 ' + moreN + '개는 고객 글과 함께 들어온 것(압축에서 풀린 것 포함)' : '') + ']\n' + fit.text + '\n' + FF_HOW_);
+    }
+  } catch (e) { out.push('[사실조사 못 함 — ' + String(e && e.message || e).slice(0, 80) + ' · 새 서류는 file_read의 files로 한 번에 읽는다]'); all = o.cur.slice(0, FF_ONCE_); left = o.cur.slice(FF_ONCE_); }
   try { const t = ffTextRows_(c, o.texts); if (t) out.push('[고객 글과 관련된 장부 칸의 지금 값 — 글이 이 값과 같으면 새 사실이 아니다. 장부를 더 뒤지지 말고 「관련 없음」으로 끝낸다]\n' + t); } catch (e) {}
   try { const t = nfc_(DriveApp.getFileById(o.review.id).getBlob().getDataAsString('UTF-8')); if (t) out.push('[검토서 지금 글 — ' + ffPath_(o.review) + ' · 파일 번호 ' + o.review.id + (t.length > 16000 ? ' · 전체 ' + t.length + '자 중 앞 16,000자' : ' · 전문') + ' — 다시 읽지 않는다]\n' + t.slice(0, 16000)); } catch (e) {}
-  return { text: out.join('\n\n'), files: all };
+  return { text: out.join('\n\n'), files: all, left: left };
 }

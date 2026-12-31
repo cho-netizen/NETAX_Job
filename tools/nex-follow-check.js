@@ -273,6 +273,32 @@ if (has('nfRelate_')) {
   ok(CHAT.length === 1 && /국민연금 가입증명서\(2\)\.pdf/.test(CHAT[0].text), '빠진 무관 서류는 대화에 한 줄');
 } else ok(false, 'nfRelate_가 있다');
 
+// ⑩ [2026-12-31] 일이 시작되는 곳 다시 점검 — 많이 와도 빠지지 않고, 멈춘 사건의 급한 서류는 알린다
+console.log('\n⑩ 한꺼번에 많이 오면 · 멈춘 사건');
+{
+  const left0 = () => (JSON.parse(props.NF_FOLLOW || '{}').c1 || {}), seenN = () => (SV.c1.fileChanges || []).filter(x => /^many/.test(x.id) && x.nexSeen).length;
+  ctx.nfc_ = x => String(x).normalize('NFC'); ctx.cpNexReadMark_ = () => {}; const long = i => '묶음' + i + ' ' + '계약 내용 '.repeat(260); // 서류마다 1,500자쯤 — 스무 개면 한 번에 싣는 한도(24,000자)를 넘는다
+  ctx.ffRead_ = (c, fs) => { const notes = {}; fs.forEach(f => { notes[f.id] = { f: f.dir + '/' + f.name, t: long(f.id) }; }); return { notes, won: 0, err: '' }; };
+  OPEN = []; JOBS = {}; WOKE = []; delete props.NF_FOLLOW; delete props.NF_FOLLOW_LAST; min(1);
+  (SV.c1.fileChanges || []).forEach(x => { x.nexSeen = true; }); SV.c1.eumIn = [];
+  for (let i = 1; i <= 27; i++) { FILES.push(F('many' + i, '매매계약서_가상을_2023042' + i + '.pdf', '제출자료')); TEXTS['many' + i] = TEXTS.r1 + ' 묶음' + i; }
+  watch(); min(21); let ln = ctx.nfRun_(NOW, 300000), J1 = Object.values(JOBS)[0], p = J1 ? J1.messages[0].content : '';
+  const shown = n => (p.match(/■ 제출자료\/매매계약서_가상을_2023042/g) || []).length;
+  ok(J1 && shown() > 0 && seenN() === shown(), '「본 것」으로 적힌 서류 = 실제로 실린 서류 — ' + shown() + '/' + seenN() + ' · ' + (ln[0] || ''));
+  ok((left0().ids || []).length === 27 - shown() && left0().more === 1, '나머지는 받은함에 남는다 — ' + (left0().ids || []).length);
+  let turns = 1; while (left0().ids && turns < 5) { OPEN = []; JOBS = {}; min(21); ctx.nfRun_(NOW, 300000); J1 = Object.values(JOBS)[0]; turns++; }
+  ok(seenN() === 27 && !held(), '3시간을 기다리지 않고 ' + turns + '번에 모두 읽는다');
+  OPEN = []; JOBS = {}; delete props.NF_FOLLOW; delete props.NF_FOLLOW_LAST; min(1);
+  SV.c1.eumIn = []; for (let i = 0; i < 20; i++) SV.c1.eumIn.push({ mid: 'x' + i, at: NOW, t: '글' + i + ' 배우자가 2021년에 산 아파트가 있습니다. ' + '가'.repeat(900) + '끝' + i + '번', v: '관련', why: '' });
+  ctx.nfNoteText_(CASE, SV.c1.eumIn); min(26 * 60); ctx.nfRun_(NOW, 300000); p = Object.values(JOBS)[0].messages[0].content;
+  const sn = SV.c1.eumIn.filter(x => x.seen); ok(sn.length > 0 && sn.length < 20 && sn.every(x => p.indexOf('끝' + x.mid.slice(1) + '번') !== -1) && left0().msgs.length === 20 - sn.length, '고객 글도 실린 것만 「본 것」 — ' + sn.length + '개, 남김 ' + (left0().msgs || []).length);
+  SV.c1.eumIn = []; OPEN = []; JOBS = {}; delete props.NF_FOLLOW; delete props.NF_FOLLOW_LAST;
+  const nt = {}; ctx.awNoticeAdd_ = (k, t, id, key) => (nt[key] ? false : (nt[key] = t, true)); SENT = [];
+  const nf = (st, name) => ctx.nfNote_(Object.assign({}, CASE, { 상태: st }), [{ id: 'z' + name, kind: '새', name, dir: '제출자료' }]);
+  nf('완료', '과세예고통지서.pdf'); nf('완료', '과세예고통지서.pdf'); nf('보류', '납세고지서.pdf'); nf('완료', '등기부.pdf'); nf('취소', '납세고지서.pdf'); nf('완료', '재산세 고지서.pdf');
+  ok(Object.keys(nt).length === 2 && SENT.length === 2 && !held(), '완료·보류 사건의 고지서·통지는 한 번씩 알리고 넥스는 깨우지 않는다 — ' + SENT.length);
+}
+
 // ⑥ 원본 첨부
 console.log('\n⑥ 원본 첨부');
 if (has('nxJob_dropSeenDocs_')) {

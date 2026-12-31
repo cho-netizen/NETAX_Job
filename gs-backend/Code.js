@@ -19502,7 +19502,8 @@ function cpPrereadGasMark_(c, list) {
 //  서류는 사실조사팀이 먼저 읽어 싣고(ffRead_), 담당자는 물음을 풀고 사건이 달라질 만한지 정한다. 검토서는 여기서 고치지 않는다
 //  o: { sv, files 읽을 서류, recs 서류 변동 줄, texts 고객 글, qs 물음, review 작성 중인 검토서, quiet 사건이 달라질 만하면 바로 검토서를 잇는다(알림은 그쪽에서), last 마지막 시도 }
 function cpNexPrereadWake_(c, o) {
-  const t0 = Date.now(), files = o.files, texts = o.texts || [], qs = o.qs || [], notes = files.length ? ffRead_(c, files, t0 + 60000) : { notes: {}, won: 0 };
+  const t0 = Date.now(), once = o.files.slice(0, FF_ONCE_), texts = o.texts || [], qs = o.qs || [], notes = once.length ? ffRead_(c, once, t0 + 60000) : { notes: {}, won: 0 };
+  const fit = ffFit_(once, notes.notes, 20000), files = fit.files, lefts = fit.left.concat(o.files.slice(FF_ONCE_)); // [2026-12-31] 싣지 못한 서류는 「본 것」으로 적지 않고 돌려준다(받은함에 남음)
   const team = cs_teamOf_(c.id), seat = { solo: true, context: { linkedCase: { id: String(c.id) } } }, ctx = { lastItems: qs.length ? caseProcAiSlimItems_(qs) : null, lookups: [], decisions: [], asks: [], opinions: [], gaps: [], attaches: [], subWon: 0 };
   const tools = caseProcAiLiveTools_().filter(function (t) { return NR_READ_TOOLS_.test(t.name) && (qs.length || !/^(case_ledger|close_question)$/.test(t.name)); });
   tools.push({ name: 'preread_done', description: '끝냄 — impact: 들어온 것으로 사건이 달라질 만한가(값·결론·할 일·기한). line: 세무사님께 드릴 한 줄(쉬운 말. impact가 true이거나 세무사님께 넘긴 물음이 있을 때만).', input_schema: { type: 'object', properties: { impact: { type: 'boolean' }, line: { type: 'string' } }, required: ['impact'] } });
@@ -19513,8 +19514,8 @@ function cpNexPrereadWake_(c, o) {
     + '- 모든 글은 한국어, 개인정보(주민번호 뒷자리·계좌)는 적지 않는다. 끝나면 preread_done을 한 번 부른다.';
   let rv = ''; if (o.review && files.length) { try { rv = '\n\n[작성 중인 검토서 ' + o.review.name + ' — 앞 6,000자]\n' + DriveApp.getFileById(o.review.id).getBlob().getDataAsString('UTF-8').slice(0, 6000); } catch (e) { rv = ''; } }
   const first = '사건: ' + String(c.사건명 || c.고객명 || '') + ' (' + (CASEPROC_TAX_LABEL_[c.세목] || c.세목 || '') + ' · ' + (c.업무유형 || '') + ')'
-    + (files.length ? '\n새 서류(' + files.length + '개):\n' + o.recs.slice(0, 40).map(function (x) { return (x.kind === '바뀜' ? '✏ 바뀜 ' : '🆕 새 ') + (x.dir ? x.dir + '/' : '') + x.name + ' (' + x.at + ')'; }).join('\n') + '\n\n[사실조사팀이 읽은 것]\n' + ffLines_(files, notes.notes).slice(0, 20000) + '\n' + FF_HOW_ : '')
-    + (texts.length ? '\n고객 이음챗 글(' + texts.length + '개):\n' + texts.slice(0, 15).map(function (x) { return '💬 ' + (typeof eumHm_ === 'function' ? eumHm_(x.at) : '') + ' 「' + String(x.t || '').slice(0, 300) + '」'; }).join('\n') : '')
+    + (files.length ? '\n새 서류(' + files.length + '개):\n' + o.recs.filter(function (x) { return files.some(function (f) { return f.id === x.id; }); }).map(function (x) { return (x.kind === '바뀜' ? '✏ 바뀜 ' : '🆕 새 ') + (x.dir ? x.dir + '/' : '') + x.name + ' (' + x.at + ')'; }).join('\n') + '\n\n[사실조사팀이 읽은 것]\n' + fit.text + '\n' + FF_HOW_ : '')
+    + (texts.length ? '\n고객 이음챗 글(' + texts.length + '개):\n' + texts.map(function (x) { return '💬 ' + (typeof eumHm_ === 'function' ? eumHm_(x.at) : '') + ' 「' + String(x.t || '') + '」'; }).join('\n') : '')
     + (qs.length ? '\n넥스 차례 물음(' + qs.length + '개):\n' + nfQLines_(qs) : '') + rv
     + nfBgTail_(c); // [2026-12-02] 사건 형편(세대·물건·받기로 한 증빙·이음챗·세무사님 말씀)
   if (qs.length) nfQMark_(c.id, qs.map(function (x) { return x.id; }), true); // 도는 중에 끊겨도 번수는 센다
@@ -19567,7 +19568,7 @@ function cpNexPrereadWake_(c, o) {
     }
   }
   if (end && !pass) cs_logAdd_({ team: team, caseId: c.id, name: c.사건명, kind: '서류·글', text: caseProcAiMask_(detail), work: set || closed ? '일' : '', end: err ? '멈춤' : say ? '여쭘' : '끝남', won: Math.round(won), note: err }); // [2026-12-31] 주간 통계
-  return { ok: !err, error: err || undefined, impact: impact, line: line, won: won, closed: closed, set: set, handed: handed, rounds: rounds, calls: calls };
+  return { ok: !err, error: err || undefined, impact: impact, line: line, won: won, closed: closed, set: set, handed: handed, rounds: rounds, calls: calls, left: { ids: lefts.map(function (f) { return f.id; }) } };
 }
 // [2026.10.29] 폴더 변동 뒤 시간 한도로 못 다시 모은 사건 장부 — 다음 틱 첫머리에 모은다
 var CP_LEDGER_STALE_ = 'cp_ledger_stale';

@@ -78,6 +78,14 @@ const question = (n, extra) => { const ex = ctx.caseProcAiLiveExec_; ctx.casePro
 const team = (n, tm, text, mid, model) => { const job = { id: 'or' + n, kind: 'order', status: 'done', round: 1, maxRounds: 16, usage: { model: model || S, usd: 0.05 }, reply: '보고함', toolPick: {}, base: { model: S, context: { aiPanel: 'order', linkedCase: n ? { id: 's' + n, name: '가상사건' + n } : undefined }, order: { id: '지시-1', job: 'or' + n, team: tm, text } },
   messages: [{ role: 'user', content: '업무지시: ' + text }].concat(mid || [], (() => { const u = use('work_order', { do: 'report', result: '처음답' }); return [{ role: 'assistant', content: [u] }, { role: 'user', content: [{ type: 'tool_result', tool_use_id: u.id, content: '{"ok":true}' }] }]; })()) }; ev('nxJob_end_')(job); };
 
+// ⓪ [2026-12-31] 싼 길 — 한 번에 다 싣지 못한 서류는 「본 것」으로 적지 않고 돌려준다
+{ const fs = Array.from({ length: 25 }, (_, i) => ({ id: 'w' + i, name: '서류' + i + '.txt', dir: '', modified: 1 })); let q = ''; const rd = ctx.ffRead_;
+  ctx.caseProcPatch_('s30', sv => { sv.fileChanges = fs.map(f => ({ id: f.id, name: f.name, kind: '새', at: '01-05', m: 1 })); });
+  ctx.ffRead_ = (c, l) => { const notes = {}; l.forEach(f => { notes[f.id] = { f: f.name, t: '〔' + f.id + '〕' + '내용 '.repeat(500) }; }); return { notes, won: 0 }; };
+  ai = (url, m, b) => { q = JSON.stringify(b.messages); return msg([use('preread_done', { impact: false, line: '' })]); };
+  const r0 = wake(30, { files: fs, recs: fs.map(f => ({ id: f.id, name: f.name, at: '01-05', kind: '새' })) }); ctx.ffRead_ = rd;
+  const seen = ctx.caseProcLoad_('s30').fileChanges.filter(x => x.nexSeen).map(x => x.id);
+  ok(r0.ok && seen.length > 0 && seen.length < 25 && seen.length + r0.left.ids.length === 25 && seen.every(i => q.indexOf('〔' + i + '〕') !== -1) && r0.left.ids.every(i => q.indexOf('〔' + i + '〕') === -1), '못 실은 서류를 본 것으로 적음: ' + seen.length + '/' + JSON.stringify(r0.left)); }
 // ① 꺼짐
 preread(1); question(1); team(1, '고객팀', '안내 글 초안'); ctx.nxCmpTickIf_();
 ok(!root.dirs['_AI대화기록'] || !root.dirs['_AI대화기록'].dirs['_두답견주기'], '꺼져 있는데 받아 적음'); ok(!queued.length, '꺼져 있는데 뒷일을 맡김');
