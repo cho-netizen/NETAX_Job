@@ -20,7 +20,7 @@ const BASE = 'https://job.netax.kr/app/lazy/';
 const MODS = {
   nextools: { k: 'text', files: ['NexTools.html'], label: '① 넥스 도구 설명표' },
   engine: { k: 'text', files: ['manage/taxcalc-engine.html'], label: '② 세액계산 엔진' },
-  night: { k: 'js', files: ['KnowHow.js', 'EnvWatch.js', 'SysAudit.js', 'SelfImprove.js', 'NexJudge.js', 'SelfInnov.js', 'CommSeams.js'], label: '③ 밤 점검·이음매 점검표' },
+  night: { k: 'js', files: ['KnowHow.js', 'EnvWatch.js', 'SysAudit.js', 'SelfImprove.js', 'NexJudge.js', 'SelfInnov.js', 'CommSeams.js', 'Diag.js'], label: '③ 밤 점검·이음매 점검표' },
   docread: { k: 'js', files: ['DocRead.js'], label: '④ 서류 읽기' },
   // [2026-12-17 job 서버 묶음 셋째 판] 세무사님 「합치기는 보류하고 JOB서버를 분리하거나 묶음처리하는 것을 보다 상세하게 검토하라」 → 「권커푸배」
   //  (docs/_기록/서버_최고속도_분리병합묶음_검토서_20261217.html 셋째 판 — 나누기 안 함·묶음으로만·0→1→2단계·예비 사본)
