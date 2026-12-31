@@ -85,7 +85,7 @@ const team = (n, tm, text, mid, model) => { const job = { id: 'or' + n, kind: 'o
   ai = (url, m, b) => { q = JSON.stringify(b.messages); return msg([use('preread_done', { impact: false, line: '' })]); };
   const r0 = wake(30, { files: fs, recs: fs.map(f => ({ id: f.id, name: f.name, at: '01-05', kind: '새' })) }); ctx.ffRead_ = rd;
   const seen = ctx.caseProcLoad_('s30').fileChanges.filter(x => x.nexSeen).map(x => x.id);
-  ok(r0.ok && seen.length > 0 && seen.length < 25 && seen.length + r0.left.ids.length === 25 && seen.every(i => q.indexOf('〔' + i + '〕') !== -1) && r0.left.ids.every(i => q.indexOf('〔' + i + '〕') === -1), '못 실은 서류를 본 것으로 적음: ' + seen.length + '/' + JSON.stringify(r0.left)); }
+  ok(r0.ok && seen.length > 0 && seen.length < 25 && seen.length + r0.left.ids.length === 25 && seen.every(i => q.indexOf('〔' + i + '〕') !== -1) && r0.left.ids.every(i => q.indexOf('〔' + i + '〕') === -1), '못 실은 서류를 본 것으로 적음: ' + seen.length + '/' + JSON.stringify(r0.left)); logs = []; costs = []; wrote.length = 0; }
 // ① 꺼짐
 preread(1); question(1); team(1, '고객팀', '안내 글 초안'); ctx.nxCmpTickIf_();
 ok(!root.dirs['_AI대화기록'] || !root.dirs['_AI대화기록'].dirs['_두답견주기'], '꺼져 있는데 받아 적음'); ok(!queued.length, '꺼져 있는데 뒷일을 맡김');
