@@ -301,6 +301,17 @@ function rclCases_() {
   if (!cs.length) throw new Error('사건 목록을 읽지 못함'); // 빈 목록으로 색인을 다 지우지 않게
   return cs;
 }
+// 드라이브 목록을 한 번에(1,000개씩) — [2026-12-31] 파일마다 상위 폴더를 따로 물으니 첫 색인이 5분을 넘겨 끊겼다
+function rclList_(q) {
+  const out = []; let tok = null;
+  do {
+    const r = Drive.Files.list({ q: q + ' and trashed = false', fields: 'nextPageToken, files(id,name,mimeType,modifiedTime,parents)', pageSize: 1000, pageToken: tok || undefined });
+    (r.files || []).forEach(function (f) { out.push({ id: f.id, name: String(f.name || ''), dir: f.mimeType === 'application/vnd.google-apps.folder', at: new Date(f.modifiedTime), pid: (f.parents || [])[0] || '' }); });
+    tok = r.nextPageToken;
+  } while (tok);
+  return out;
+}
+function rclText_(id) { return DriveApp.getFileById(id).getBlob().getDataAsString('UTF-8'); }
 // 넣을 것 목록 — { k 열쇠, src 갈래, caseId, head 세목(사건 이름은 넣지 않음), when, sig 바뀜 표시, read 글 }
 function rclSources_() {
   const cases = rclCases_(), byFolder = {}, byId = {}, out = [];
@@ -313,29 +324,29 @@ function rclSources_() {
   });
   const ib = getDefaultFolder().getFoldersByName('_상담녹음보관함'), inbox = ib.hasNext() ? ib.next().getId() : '';
   ['상담내용_', '의뢰서_'].forEach(function (pre) {
-    const it = DriveApp.searchFiles("title contains '" + pre + "' and trashed = false");
-    while (it.hasNext()) {
-      const f = it.next(), n = f.getName(), talk = /^상담내용_.*\.md$/i.test(n);
-      if (!talk && !/^의뢰서_.*\.md$/i.test(n)) continue;
-      const ps = f.getParents(), pid = ps.hasNext() ? ps.next().getId() : '', c = byFolder[pid];
-      if (!c && !(talk && pid && pid === inbox)) continue; // 지운 사건 폴더·양식 폴더의 파일은 넣지 않는다
-      const u = f.getLastUpdated(), d = /(\d{4})(\d{2})(\d{2})/.exec(n);
-      out.push({ k: 'f:' + f.getId(), src: talk ? '상담내용' : '상담 메모', caseId: c ? String(c.id) : '', head: headOf(c), when: talk && d ? d[1] + '-' + d[2] + '-' + d[3] : ymd(u), sig: String(u.getTime()), fileId: f.getId(),
-        read: function () { const s = f.getBlob().getDataAsString('UTF-8'); return talk ? s.replace(/^# .*$/m, '') : rclRequestText_(s); } });
-    }
+    rclList_("name contains '" + pre + "'").forEach(function (f) {
+      const n = f.name, talk = /^상담내용_.*\.md$/i.test(n);
+      if (f.dir || (!talk && !/^의뢰서_.*\.md$/i.test(n))) return;
+      const pid = f.pid, c = byFolder[pid];
+      if (!c && !(talk && pid && pid === inbox)) return; // 지운 사건 폴더·양식 폴더의 파일은 넣지 않는다
+      const u = f.at, d = /(\d{4})(\d{2})(\d{2})/.exec(n);
+      out.push({ k: 'f:' + f.id, src: talk ? '상담내용' : '상담 메모', caseId: c ? String(c.id) : '', head: headOf(c), when: talk && d ? d[1] + '-' + d[2] + '-' + d[3] : ymd(u), sig: String(u.getTime()), fileId: f.id,
+        read: function () { const s = rclText_(f.id); return talk ? s.replace(/^# .*$/m, '') : rclRequestText_(s); } });
+    });
   });
   ((client_getConsultLogs({}) || {}).logs || []).forEach(function (g) {
     const t = String(g.내용 || '').trim(), cid = String(g.사건ID || '').trim();
     if (!g.id || !t || rclMoney_(g) || (cid && !byId[cid])) return;
     out.push({ k: 'l:' + g.id, src: '상담 기록', caseId: cid, who: cid ? '' : String(g.고객명 || ''), head: headOf(byId[cid]), when: String(g.날짜 || ''), sig: rclHash_(t), read: function () { return t; } });
   });
-  const walk = function (folder) {
-    const fi = folder.getFiles();
-    while (fi.hasNext()) { const f = fi.next(); if (/\.(md|txt)$/i.test(f.getName())) out.push({ k: 'f:' + f.getId(), src: '일반메모', caseId: '', title: f.getName().replace(/\.\w+$/, ''), head: '', when: ymd(f.getLastUpdated()), sig: String(f.getLastUpdated().getTime()), fileId: f.getId(), read: function () { return f.getBlob().getDataAsString('UTF-8'); } }); }
-    const di = folder.getFolders(); while (di.hasNext()) { const d = di.next(); if (d.getName().charAt(0) !== '_') walk(d); }
+  const walk = function (id) {
+    rclList_("'" + id + "' in parents").forEach(function (f) {
+      if (f.dir) { if (f.name.charAt(0) !== '_') walk(f.id); return; }
+      if (/\.(md|txt)$/i.test(f.name)) out.push({ k: 'f:' + f.id, src: '일반메모', caseId: '', title: f.name.replace(/\.\w+$/, ''), head: '', when: ymd(f.at), sig: String(f.at.getTime()), fileId: f.id, read: function () { return rclText_(f.id); } });
+    });
   };
   const root = getNetaxRootFolder_(), mf = root ? root.getFoldersByName('일반메모') : null;
-  if (mf && mf.hasNext()) walk(mf.next());
+  if (mf && mf.hasNext()) walk(mf.next().getId());
   return out;
 }
 

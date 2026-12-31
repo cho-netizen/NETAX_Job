@@ -31,7 +31,10 @@ const props = {}, cache = {}, calls = { save: 0, embed: 0 }; let dead = false, U
 const ctx = { console: { log() {}, error() {} }, Buffer,
   PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => (k in props ? props[k] : null), setProperty: (k, v) => { props[k] = v; }, deleteProperty: (k) => { delete props[k]; } }) },
   CacheService: { getScriptCache: () => ({ get: (k) => (k in cache ? cache[k] : null), put: (k, v) => { cache[k] = v; }, remove: (k) => { delete cache[k]; } }) },
-  DriveApp: { searchFiles: (q) => { if (searchFail) throw new Error('드라이브 막힘'); const p = /title contains '([^']+)'/.exec(q)[1]; return iter(Object.values(F).filter((x) => !x.dir && x.name.includes(p)).map(wrap)); }, getFolderById: (i) => wrap(F[i]) },
+  DriveApp: { getFileById: (i) => wrap(F[i]), getFolderById: (i) => wrap(F[i]) },
+  Drive: { Files: { list: (a) => { if (searchFail) throw new Error('드라이브 막힘'); if (!/ and trashed = false$/.test(a.q)) throw new Error('휴지통'); const p = /^name contains '([^']+)'/.exec(a.q), d = /^'([^']+)' in parents/.exec(a.q); if (!p && !d) throw new Error('물음 ' + a.q);
+    const all = Object.values(F).filter((x) => p ? x.name.startsWith(p[1]) : x.parent === d[1]), at = Number(a.pageToken || 0); // 두 개씩 나눠 준다(이어 받기 시험)
+    return { files: all.slice(at, at + 2).map((x) => ({ id: x.id, name: x.name, mimeType: x.dir ? 'application/vnd.google-apps.folder' : 'text/markdown', modifiedTime: new Date(x.at).toISOString(), parents: x.parent ? [x.parent] : undefined })), nextPageToken: at + 2 < all.length ? String(at + 2) : undefined }; } } },
   ScriptApp: { getIdentityToken: () => 'OFFICE' },
   Utilities: { formatDate: (d) => new Date(d).toISOString().slice(0, 10), sleep() {}, Charset: { UTF_8: 1 }, DigestAlgorithm: { SHA_256: 1, MD5: 2 }, computeDigest: (a, s) => Array.from(crypto.createHash('sha256').update(String(s)).digest()), base64EncodeWebSafe: (b) => Buffer.from(b).toString('base64url'), base64Encode: (b) => Buffer.from(b).toString('base64'), base64Decode: (s) => Array.from(new Int8Array(Buffer.from(s, 'base64'))) } };
 vm.createContext(ctx);
