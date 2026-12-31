@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-31 07:58 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-31 08:07 UTC) -->
   <base target="_top">
   <!-- [2026-12-24] 공용 PC — 세무사님 「언제어디서든 항상 같은 환경」·전자책상 검토서에서 찾은 흠(남의 PC에서 넥스를 쓰고 창만 닫으면
      고객 이름·사건 내용 사본이 그 브라우저에 남음) → 「권커푸배」.
@@ -1986,7 +1986,7 @@
         <div class="menu-group-label" data-phone-more>기장대행</div>
         <div class="menu-item" data-view="bookkeep-board" data-phone-more>🗓 진행판</div>
         <div class="menu-item" data-view="bookkeep" data-phone-more>📒 거래처</div>
-        <div class="menu-item" data-view="bookkeep-pay" data-phone-more>💵 급여·4대보험</div>
+        <div class="menu-item" data-view="bookkeep-pay" data-phone-more>💵 급여·보험</div>
 
         <div class="menu-group-label">고객·돈</div>
         <div class="menu-item" data-view="clientmanage">🙋 고객</div>
@@ -64898,7 +64898,7 @@ function hpShort_(p, k) {
   @media (max-width:760px){ .bk-list{ flex:1 1 100%; } #view-bookkeep .view-head h2{ display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; } }
 </style>
 <div class="view" id="view-bookkeep">
-  <div class="view-head"><h2>📒 기장대행 <span class="bk-tabs" role="tablist"><button type="button" data-bk-tab="board" class="on" title="거래처마다 신고 기한과 일하는 단계(자료 요청 → 자료 받음 → 위하고 입력 → 검토 → 신고 → 납부서 전달)">진행판</button><button type="button" data-bk-tab="list" title="거래처 대장·법인 장부 — 저장하면 그 해 일정이 저절로 생깁니다">거래처</button><button type="button" data-bk-tab="pay" title="원천세·연말정산(지급명세서)·4대보험 줄만 — 줄의 「계산」에서 급여·4대보험을 셈하고 그 줄에 저장합니다">급여·4대보험</button></span></h2></div>
+  <div class="view-head"><h2>📒 기장대행 <span class="bk-tabs" role="tablist"><button type="button" data-bk-tab="board" class="on" title="거래처마다 신고 기한과 일하는 단계(자료 요청 → 자료 받음 → 위하고 입력 → 검토 → 신고 → 납부서 전달)">진행판</button><button type="button" data-bk-tab="list" title="거래처 대장·법인 장부 — 저장하면 그 해 일정이 저절로 생깁니다">거래처</button><button type="button" data-bk-tab="pay" title="원천세·연말정산(지급명세서)·4대보험 줄만 — 줄의 「계산」에서 급여·4대보험을 셈하고 그 줄에 저장합니다">급여·보험</button></span></h2></div>
   <!-- [2026-12-03] 진행판 — 계획서 6절 A 나(신고 달력·진행판)·다(자료 받기). 한 줄 = 거래처 × 신고 × 기간. 서버 BookkeepCal.js -->
   <div class="bk-board" id="bkPaneBoard" hidden>
     <div class="bk-board-bar">
@@ -65377,7 +65377,7 @@ function hpShort_(p, k) {
   var BKB_ = { rows: [], stages: [], draft: null, seq: 0, tab: 'board', open: {} };
   // [2026-12-08] 진행판 줄 단추 — 줄에는 지금 단계에 맞는 단추 하나만, 나머지는 「모두 n」(또는 줄을 누름)으로 아래에 펼침.
   //  세무사님 「4대보험을 포함한 기장대행은 완전히 별개로 구축」 → 「권장대로 하고 커푸배하라」(계획서 세목서비스_기장대행_다시짜기_계획서_20261208 4절 — 12-07 점검: 한 줄 단추 최대 7개가 330px 칸에서 잘려 못 누름)
-  var BK_PAY_RE_ = /원천세|지급명세서|보수총액|4대보험|연말정산|퇴직금/; // 「급여·4대보험」 탭에 보일 줄
+  var BK_PAY_RE_ = /원천세|지급명세서|보수총액|4대보험|연말정산|퇴직금/; // 「급여·보험」 탭에 보일 줄
   var BKB_PREF_ = { '': ['draft', 'vat', 'flow'], '자료 요청': ['draft', 'vat', 'flow'], '자료 받음': ['wehago', 'vat', 'flow', 'scan'], '위하고 입력': ['flow', 'vat', 'scan'], '검토': ['vat', 'close', 'scan'], '신고': ['pay', 'scan'], '납부서 전달': ['folder'], '끝': ['folder'], '해당 없음': ['folder'] };
   function bkbFold_(x, row){
     var M = '<td><span class="bk-acts">', E = '</span></td></tr>', i = row.lastIndexOf(M), j = row.lastIndexOf(E); if (i < 0 || j < i) return row;
@@ -66088,7 +66088,7 @@ function hpShort_(p, k) {
   function bkbAdd_(ymd, days){ var p = ymd.split('-'); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2] + days)).toISOString().slice(0, 10); }
   function bkbDay_(ymd){ var p = String(ymd).split('-'); return p.length < 3 ? '' : '일월화수목금토'.charAt(new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])).getUTCDay()); }
   function bkTab_(t){
-    t = t === 'list' || t === 'pay' ? t : 'board'; BKB_.tab = t; // [2026-12-08] 급여·4대보험 = 진행판을 급여 줄만으로
+    t = t === 'list' || t === 'pay' ? t : 'board'; BKB_.tab = t; // [2026-12-08] 급여·보험 = 진행판을 급여 줄만으로
     document.querySelectorAll('[data-bk-tab]').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-bk-tab') === t); });
     document.getElementById('bkPaneList').hidden = t !== 'list';
     document.getElementById('bkPaneBoard').hidden = t === 'list';
@@ -66134,7 +66134,7 @@ function hpShort_(p, k) {
         + '<td><input type="text" data-f="docs" maxlength="1000" value="' + bkEsc_(x.docs) + '" placeholder="통장 ✓ 카드 ✓ …" title="' + bkEsc_(x.docs || '받은 자료를 적습니다 — 이음챗으로 받은 파일은 저절로 적힙니다') + '"></td>'
         + '<td class="bk-rd" title="' + bkEsc_([x.read ? '읽은 서류: ' + x.read : '읽은 서류 없음 — 기간 폴더에 위하고 신고서·접수증·납부서 PDF를 넣으면 10분 안에 저절로 읽습니다', x.check ? '⚠ 검토: ' + x.check : '', x.calc !== '' && x.calc != null ? '넥스 계산 세액: ' + Number(x.calc).toLocaleString('ko-KR') + '원(' + (x.calcAt || '') + ')' : ''].filter(String).join('\n')) + '">' + (x.check ? '<span style="color:#c62828;">⚠ </span>' : '') + bkbAmt_(x) + (x.calc !== '' && x.calc != null ? '<span style="color:var(--sub);">' + ((x.amt !== '' && x.amt != null) || x.read ? ' · ' : '') + '계산 ' + Number(x.calc).toLocaleString('ko-KR') + '</span>' : '') + '</td>'
         + '<td><span class="bk-acts">' + bkwhBtn_(x) + (/^부가가치세 (확정|예정)신고$/.test(x.tax) ? '<button type="button" class="ghost-btn sm" data-act="whvat" title="이 PC 위하고에서 이 거래처 부가가치세신고서를 이 기간으로 조회해 읽고(저장·마감은 안 누름) 넥스 계산 세액과 맞댑니다">위하고 신고서</button>' : '') + (/^원천세 신고/.test(x.tax) ? '<button type="button" class="ghost-btn sm" data-act="whwht" title="이 PC 위하고 급여 창 원천징수이행상황신고서의 「신고리스트」에서 이 지급연월 신고서를 불러와 읽고(저장·마감은 안 누름) 넥스 계산 세액과 맞댑니다">위하고 신고서</button><button type="button" class="ghost-btn sm" data-act="whpay" title="이 PC 위하고 급여 창 급여자료입력에서 이 기간 달마다 사원별 지급·공제를 읽고(재계산·완료는 안 누름) 넥스 원천세 계산과 사람마다 맞댑니다">위하고 급여</button>' : '') + (/^종합소득세 확정신고|^법인세 신고/.test(x.tax) ? '<button type="button" class="ghost-btn sm" data-act="whinc" title="이 PC 위하고 조정 창에서 이 거래처 종합소득세신고서(개인)·법인세 세액조정계산서(법인)를 열어 세액 칸을 읽고(저장·마감은 안 누름) 넥스 계산 세액과 맞댑니다 — 위하고 조정 창의 기수가 이 연도여야 합니다">위하고 신고서</button>' : '') + (/^부가가치세 (확정|예정)신고|^원천세 신고|^종합소득세 확정신고|^법인세 신고/.test(x.tax) ? '<button type="button" class="ghost-btn sm" data-act="filechk" title="신고 앞에 맞출 것(위하고 신고서 읽음·마감·넥스 계산과 맞음·검토 칸·기한)을 짚습니다 — 전자신고 제작·제출은 넥스가 누르지 않고 세무사님이 위하고에서 직접 누르십니다">신고 점검</button>' : '') + (/종합소득세 확정|법인세 신고/.test(x.tax) && !/중간예납|청산소득/.test(x.tax) ? '<button type="button" class="ghost-btn sm" data-act="close" title="' + bkEsc_(x.close ? '지난 점검: ' + x.close : '위하고에서 뽑은 합계잔액시산표(PDF·엑셀)를 이 기간 폴더에 넣고 누르면 마이너스 현금·가지급금·감가상각 누락·부가세 정리분개·재고·한도 조정 대상을 짚습니다') + '">결산 점검' + (x.close && /⚠ [1-9]/.test(x.close) ? ' ⚠' : '') + '</button><button type="button" class="ghost-btn sm" data-act="whclose" title="이 PC 위하고 회계 창 결산자료입력을 열어 과목별 결산정리 금액을 읽고(넣지·저장하지 않음) 빈 과목을 짚습니다 — 전표추가·마감후이월은 그 뒤 승인 단추로만">위하고 결산</button>' : '') + (BKX_EV_RE_.test(x.tax) ? bkxActs_(x) : ((/부가/.test(x.tax) && !/고지서|예정고지/.test(x.tax)) || /종합소득세 확정|법인세 신고|원천세 신고|지급명세서 제출/.test(x.tax) ? '<button type="button" class="ghost-btn sm" data-act="vat" title="이 줄의 계산기를 엽니다 — 부가세(일반·간이)·종합소득세·법인세·원천세·연말정산(지급명세서 줄)을 신고서 칸으로 계산하고, 저장하면 위하고 서류 세액과 맞댑니다">계산</button>' : '') + (/^원천세 신고/.test(x.tax) ? '<button type="button" class="ghost-btn sm" data-act="payxl" title="이 줄에 저장한 원천세 계산(직원 급여·4대보험)으로 위하고 [급여자료입력] 「엑셀불러오기」용 엑셀을 기간 폴더에 만듭니다">급여 엑셀</button>' : '') + (/간이지급명세서|지급명세서 제출/.test(x.tax) ? '<button type="button" class="ghost-btn sm" data-act="paycol" title="이 거래처의 그 기간 원천세 계산 저장본(사람별 급여·지급 명세)을 사람 × 지급월로 모읍니다 — 간이지급명세서·지급명세서를 위하고에 넣을 때 맞대는 표(인쇄 가능)">모음</button>' : '') + (x.needsDocs ? '<button type="button" class="ghost-btn sm" data-act="draft" title="거래처 칸에 맞춘 자료 요청 글 초안">요청 글</button>' : '') + '<button type="button" class="ghost-btn sm" data-act="whscreen" title="' + bkEsc_('크롬에 켜 둔 위하고에서 이 거래처의 ' + bkWhMap_(x.tax).label + '을(를) 열고 표를 읽어 옵니다 — 읽기만 하고 위하고에 저장되는 단추는 누르지 않습니다') + '">위하고 화면</button>' + '<button type="button" class="ghost-btn sm" data-act="folder" title="거래처 폴더(정기-기장대행) 안의 이 기간 자료 폴더를 엽니다 — 없으면 만듭니다">폴더</button>' + (BKB_WEHAGO_RE_.test(x.tax) && !/고지서/.test(x.tax) ? '<button type="button" class="ghost-btn sm" data-act="wehago" title="이 기간 폴더의 통장 거래내역·카드 사용내역으로 위하고 「엑셀서식 불러오기」용 엑셀을 같은 폴더에 만듭니다(통장은 계좌마다, 카드는 신용카드 매입 서식)">위하고 엑셀</button>' : '') + '<button type="button" class="ghost-btn sm" data-act="scan" title="기간 폴더의 위하고 신고서·접수증·납부서 PDF를 지금 읽습니다(10분마다 저절로도 읽음)">서류 읽기</button>' + (x.amt !== '' && x.amt != null && /납부서/.test(x.read || '') ? '<button type="button" class="ghost-btn sm" data-act="pay" title="납부서를 고객 이음챗으로 보낼 글을 만듭니다 — 보내기는 세무사님이 누르십니다">납부서</button>' : (Number(x.amt) > 0 && /위하고 (신고서|원천세 신고서|종합소득세신고서|법인세 세액조정계산서)\(마감\)/.test(x.read || '') ? '<button type="button" class="ghost-btn sm" data-act="pay" title="기간 폴더에 납부서 파일이 없어 위하고 신고서에서 읽은 세액으로 납부 안내 글을 만듭니다 — 보내기는 세무사님이 누르십니다">납부 안내</button>' : ''))) + '</span></td></tr>');
-    }).join('') : '<tr><td colspan="8" style="color:var(--sub);">' + (BK_.rows.length ? (BKB_.tab === 'pay' ? '이 기간에 급여·4대보험 줄이 없습니다 — 거래처 카드의 「직원 수」·「원천세 신고 주기」를 적어 저장하면 줄이 생깁니다.' : '이 기간에 기한이 없습니다 — 거래처를 저장하면 그 해 일정이 저절로 생깁니다(다른 해는 해를 고르고 「이 해 일정 만들기」).') : '먼저 「거래처」 탭에서 기장 거래처를 올리세요.') + '</td></tr>';
+    }).join('') : '<tr><td colspan="8" style="color:var(--sub);">' + (BK_.rows.length ? (BKB_.tab === 'pay' ? '이 기간에 급여·보험 줄이 없습니다 — 거래처 카드의 「직원 수」·「원천세 신고 주기」를 적어 저장하면 줄이 생깁니다.' : '이 기간에 기한이 없습니다 — 거래처를 저장하면 그 해 일정이 저절로 생깁니다(다른 해는 해를 고르고 「이 해 일정 만들기」).') : '먼저 「거래처」 탭에서 기장 거래처를 올리세요.') + '</td></tr>';
   }
   function bkbMake_(){
     var y = document.getElementById('bkbYear').value, btn = document.getElementById('bkbMake'); btn.disabled = true;
@@ -71631,7 +71631,7 @@ function bizAdjCalc(i) {
     if (inCase) { bzCaseTabsSync_(); return; }
     var r = BZ_.row, pay = BZ_.fromTab === 'pay';
     document.getElementById('bzTitle').textContent = '🧾 ' + (r ? r.name + ' — ' + r.period + ' ' + r.tax : BZ_.key ? '진행판 줄 읽는 중…' : '세액계산(저장 없이 셈만)');
-    document.getElementById('bzBack').textContent = pay ? '← 급여·4대보험으로' : '← 진행판으로';
+    document.getElementById('bzBack').textContent = pay ? '← 급여·보험으로' : '← 진행판으로';
   }
   function bzOpenCase_(id, wantType){
     BZ_.key = ''; BZ_.row = null; BZ_.client = null; BZ_.caseId = id; BZ_.case = null; BZ_JC_PICK_ = []; BZ_.jcDirty = false; BZ_.caseType = wantType || '';
@@ -78162,7 +78162,7 @@ function bizAdjCalc(i) {
         <li><a href="#help-orders">업무지시</a></li>
         <li><a href="#help-shortcuts">바로가기</a></li>
         <li><a href="#help-taxgap">건전세정</a></li>
-        <li><a href="#help-bookkeep">기장대행(진행판·거래처·급여·4대보험)</a></li>
+        <li><a href="#help-bookkeep">기장대행(진행판·거래처·급여·보험)</a></li>
         <li><a href="#help-bizcalc">부가세·종합소득세·법인세·종부세 계산</a></li>
         <li><a href="#help-eumchat">💬 이음챗(고객 대화방)</a></li>
         <li><a href="#help-field">현장 도구(태블릿·휴대폰)</a></li>
@@ -78545,13 +78545,13 @@ function bizAdjCalc(i) {
     </section>
 
     <section class="card" id="help-bookkeep">
-      <h3>기장대행(진행판·거래처·급여·4대보험)</h3>
-      <p><b>기장대행은 사건과 따로 선 구역입니다.</b> 왼쪽 메뉴 묶음 「기장대행」의 세 줄 — <b>진행판</b>(거래처마다 신고 기한과 단계, 구역의 첫 화면)·<b>거래처</b>(거래처 대장·법인 장부)·<b>급여·4대보험</b>(원천세·연말정산·4대보험·지급명세서 줄만 모은 진행판) — 이 한 화면의 탭입니다. 로그인·고객·이음챗·넥스는 사건 쪽과 같이 씁니다. 사건으로 맡은 부가세·종합소득세·법인세 일(자문·조사·한 번 신고)은 📌 사건 목록에서 그 세목 사건으로 만드세요(아래 「부가세·종합소득세·법인세·종부세 계산」).</p>
+      <h3>기장대행(진행판·거래처·급여·보험)</h3>
+      <p><b>기장대행은 사건과 따로 선 구역입니다.</b> 왼쪽 메뉴 묶음 「기장대행」의 세 줄 — <b>진행판</b>(거래처마다 신고 기한과 단계, 구역의 첫 화면)·<b>거래처</b>(거래처 대장·법인 장부)·<b>급여·보험</b>(원천세·연말정산·4대보험·지급명세서 줄만 모은 진행판) — 이 한 화면의 탭입니다. 로그인·고객·이음챗·넥스는 사건 쪽과 같이 씁니다. 사건으로 맡은 부가세·종합소득세·법인세 일(자문·조사·한 번 신고)은 📌 사건 목록에서 그 세목 사건으로 만드세요(아래 「부가세·종합소득세·법인세·종부세 계산」).</p>
       <ul>
         <li><b>거래처를 저장하면 일정이 저절로</b>: 「거래처」 탭에서 저장하면 그 해에 기한이 오는 신고 줄이 진행판에 바로 생깁니다(이미 있는 줄은 그대로, 지난 기한은 안 만듦). 다른 해는 진행판에서 해를 고르고 「이 해 일정 만들기」.</li>
       <li><b>관계자·이음챗 안내</b>(2026-12-08): 거래처 카드 아래 「관계자 · 이음챗 안내」에 대표·경리처럼 연락하는 분을 이름·직책·휴대폰·받을 안내(둘 다 / 자료 요청 / 납부 안내 / 없음)로 올리고 「관계자 저장」 → 줄의 「방 열기」로 그분 이음챗 방을 엽니다(안내 문자 한 통). 그분 방으로 온 파일은 그 거래처 기간 폴더로 가고(두 업체에 걸친 분이면 텔레그램에 「어느 업체?」 단추), 10분 조용하면 종류를 세어 통장·카드는 위하고 엑셀까지 만들고 텔레그램으로 한 줄 알립니다. 안내 셋 — 준비사항(처음 한 번) · 받을 서류(기한 15일 전, 7일 전까지 안 오면 한 번 더) · 세금 납부(납부서가 읽히면, 기한 전날 한 번 더) — 은 낮(8시~밤 9시)에 텔레그램으로 초안과 [보내기]·[건너뛰기]가 오고, 카드의 안내 기록에서도 「보내기」를 누를 수 있습니다. 「안내 저절로 보내기」를 켠 거래처는 묻지 않고 나갑니다. 「안내 글 틀」에서 글을 고칩니다. 모두 GAS(0원)입니다.</li>
         <li><b>줄의 단추</b>: 진행판 줄에는 지금 단계에 맞는 단추 하나와 「모두 n」만 보입니다. 「모두 n」을 누르거나 줄을 누르면 그 줄에서 할 수 있는 일(요청 글·폴더·위하고 엑셀·서류 읽기·계산·순서·납부서 …)이 아래에 모두 펼쳐집니다.</li>
-        <li><b>급여·4대보험</b>: 원천세 줄의 「계산」에서 직원 급여·간이세액·4대보험을 함께 셈하고, 지급명세서 줄의 「계산」은 연말정산입니다. 저장은 그 줄에 남고, 「모음」·「급여 엑셀」로 이어집니다. 직원이 들어오고 나가면 「일 더하기」의 입사·퇴사.</li>
+        <li><b>급여·보험</b>: 원천세 줄의 「계산」에서 직원 급여·간이세액·4대보험을 함께 셈하고, 지급명세서 줄의 「계산」은 연말정산입니다. 저장은 그 줄에 남고, 「모음」·「급여 엑셀」로 이어집니다. 직원이 들어오고 나가면 「일 더하기」의 입사·퇴사.</li>
       </ul>
       <p>기장·신고만·조정만·비영리 거래처를 한 장부(드라이브 「정기-기장대행」 폴더의 「기장 거래처 대장」 시트)로 관리하는 화면입니다. 장부와 신고 계산은 위하고에서 하시고, 넥스는 거래처 정보·법인 장부·(다음에) 신고 달력과 자료 받기를 맡습니다.</p>
       <ul>
@@ -78582,7 +78582,7 @@ function bizAdjCalc(i) {
     </section>
     <section class="card" id="help-bizcalc">
       <h3>부가세·종합소득세·법인세·종부세 계산</h3>
-      <p><b>여는 길은 둘입니다.</b> ① <b>사건으로</b> — 📌 사건 목록에서 세목 「부가」·「종소」·「법인」·「종부」 사건을 만들고 🧭 사건 작업 › 「계산」 탭을 누르면 그 세목 계산기가 먼저 열립니다. 위 탭 줄(양도소득세·증여세·상속세·공통·취득세·등록면허세·부가세·종합소득세·법인세·종부세)로 다른 세목도 같은 사건에서 셉니다. 「사건에 저장」을 누르면 안 이름을 붙여 그 사건에 남고, 「이 사건에 저장한 안」에서 열기·견주기를 합니다. 사건개요서의 칸(사업자 종류·과세유형·기장의무·중소기업·과세기간 종료일 등)이 계산기 머리 칸으로 들어갑니다. 법정일은 「신고」면 저절로 — 부가세는 과세기간이 끝난 뒤 25일, 종합소득세는 다음 해 5월 31일(성실신고확인 6월 30일), 법인세는 사업연도 종료일이 속한 달 말일부터 3개월(성실신고확인 4개월), 토·일·공휴일이면 다음 날. ② <b>기장 거래처로</b> — 🗓 기장대행 › 진행판(또는 급여·4대보험) 줄의 「계산」을 누르면 같은 계산기가 그 거래처·기간으로 열리고 「진행판에 저장」으로 그 줄에 남습니다. 원천세·연말정산·4대보험은 기장대행 쪽에서만 엽니다. 예전 메뉴 줄 「사업 세액계산」은 없앴습니다.</p>
+      <p><b>여는 길은 둘입니다.</b> ① <b>사건으로</b> — 📌 사건 목록에서 세목 「부가」·「종소」·「법인」·「종부」 사건을 만들고 🧭 사건 작업 › 「계산」 탭을 누르면 그 세목 계산기가 먼저 열립니다. 위 탭 줄(양도소득세·증여세·상속세·공통·취득세·등록면허세·부가세·종합소득세·법인세·종부세)로 다른 세목도 같은 사건에서 셉니다. 「사건에 저장」을 누르면 안 이름을 붙여 그 사건에 남고, 「이 사건에 저장한 안」에서 열기·견주기를 합니다. 사건개요서의 칸(사업자 종류·과세유형·기장의무·중소기업·과세기간 종료일 등)이 계산기 머리 칸으로 들어갑니다. 법정일은 「신고」면 저절로 — 부가세는 과세기간이 끝난 뒤 25일, 종합소득세는 다음 해 5월 31일(성실신고확인 6월 30일), 법인세는 사업연도 종료일이 속한 달 말일부터 3개월(성실신고확인 4개월), 토·일·공휴일이면 다음 날. ② <b>기장 거래처로</b> — 🗓 기장대행 › 진행판(또는 급여·보험) 줄의 「계산」을 누르면 같은 계산기가 그 거래처·기간으로 열리고 「진행판에 저장」으로 그 줄에 남습니다. 원천세·연말정산·4대보험은 기장대행 쪽에서만 엽니다. 예전 메뉴 줄 「사업 세액계산」은 없앴습니다.</p>
       <p>기장 거래처의 부가가치세(일반과세자 별지 제21호, 간이과세자 별지 제44호), 종합소득세(별지 제40호서식(1) 제3쪽 「세액의 계산」 ⑲~㊿)와 법인세(별지 제3호서식 「법인세 과세표준 및 세액조정계산서」 칸 101~155 — 세무조정은 위하고 결과의 합계를 넣음, 세율은 사업연도 개시일로), 원천세(별지 제21호서식 「원천징수이행상황신고서」 코드 A01~A99·환급세액 조정 ⑫~㉑ — 근로 간이세액은 시행령 별표 2), 근로소득 연말정산(별지 제24호서식(1) 「근로소득 원천징수영수증」 정산명세 ㉑~⑧⓪)을 신고서 칸 차례대로 계산합니다. 맨 위 「세목·유형」에서 고릅니다. 업무관리자 지침 「부가_계산구조_기본흐름」·「부가_간이과세」·「종소_계산구조_기본흐름」·「법인_계산구조_기본흐름」·「원천_계산구조_기본흐름」·「원천_연말정산」과 조견표 2부-67·2부-68·2부-69·2부-70·2부-71을 따릅니다.</p>
       <ul>
         <li><b>여는 곳</b>: 「기장대행 › 진행판」에서 부가세·종합소득세·법인세·원천세·지급명세서(연말정산) 줄의 「계산」을 누르면 그 거래처·기간(법인세는 사업연도 개시일·종료일과 대장의 중소기업 칸, 원천세는 지급연월·매월/반기·납부기한)·과세유형이 채워진 채 열립니다.</li>
@@ -91220,7 +91220,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     homepost: '홈페이지 글', // [2026-12-23]
     shortcuts: '바로가기',
     taxgap: '건전세정', // [2026.11.12] 요청 R2611040743
-    bookkeep: '기장대행', 'bookkeep-board': '기장대행 진행판', 'bookkeep-pay': '기장대행 급여·4대보험', // [2026-12-08] 메뉴 묶음 「기장대행」(진행판·거래처·급여·4대보험)
+    bookkeep: '기장대행', 'bookkeep-board': '기장대행 진행판', 'bookkeep-pay': '기장대행 급여·보험', // [2026-12-08] 메뉴 묶음 「기장대행」(진행판·거래처·급여·보험)
     bizcalc: '세액계산', // [2026-12-03 B 부가세] 부가가치세 일반·간이
     eumchat: '이음챗' // [2026.11.30] 고객 대화방
   };
@@ -91640,7 +91640,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     tbCollapseAll_();
   }
 
-  // [2026-12-08] 기장대행 묶음 — 메뉴 줄 셋(진행판·거래처·급여·4대보험)이 화면 하나(bookkeep.html)의 탭. 사건 세목 가운데 사업 계산기(bizcalc.html)로 가는 것
+  // [2026-12-08] 기장대행 묶음 — 메뉴 줄 셋(진행판·거래처·급여·보험)이 화면 하나(bookkeep.html)의 탭. 사건 세목 가운데 사업 계산기(bizcalc.html)로 가는 것
   function nxBkAlias_(name){ if (name === 'bookkeep-board'){ window.nxBkWantTab_ = 'board'; return 'bookkeep'; } if (name === 'bookkeep-pay'){ window.nxBkWantTab_ = 'pay'; return 'bookkeep'; } if (name === 'bookkeep' && !window.nxBkWantTab_) window.nxBkWantTab_ = 'list'; return name; }
   function nxBizSemok_(s){ return s === 'jong' || s === 'vat' || s === 'income' || s === 'corp' || s === 'business'; }
   function showView(name){

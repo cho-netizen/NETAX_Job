@@ -1891,7 +1891,7 @@
     homepost: '홈페이지 글', // [2026-12-23]
     shortcuts: '바로가기',
     taxgap: '건전세정', // [2026.11.12] 요청 R2611040743
-    bookkeep: '기장대행', 'bookkeep-board': '기장대행 진행판', 'bookkeep-pay': '기장대행 급여·4대보험', // [2026-12-08] 메뉴 묶음 「기장대행」(진행판·거래처·급여·4대보험)
+    bookkeep: '기장대행', 'bookkeep-board': '기장대행 진행판', 'bookkeep-pay': '기장대행 급여·보험', // [2026-12-08] 메뉴 묶음 「기장대행」(진행판·거래처·급여·보험)
     bizcalc: '세액계산', // [2026-12-03 B 부가세] 부가가치세 일반·간이
     eumchat: '이음챗' // [2026.11.30] 고객 대화방
   };
@@ -2311,7 +2311,7 @@
     tbCollapseAll_();
   }
 
-  // [2026-12-08] 기장대행 묶음 — 메뉴 줄 셋(진행판·거래처·급여·4대보험)이 화면 하나(bookkeep.html)의 탭. 사건 세목 가운데 사업 계산기(bizcalc.html)로 가는 것
+  // [2026-12-08] 기장대행 묶음 — 메뉴 줄 셋(진행판·거래처·급여·보험)이 화면 하나(bookkeep.html)의 탭. 사건 세목 가운데 사업 계산기(bizcalc.html)로 가는 것
   function nxBkAlias_(name){ if (name === 'bookkeep-board'){ window.nxBkWantTab_ = 'board'; return 'bookkeep'; } if (name === 'bookkeep-pay'){ window.nxBkWantTab_ = 'pay'; return 'bookkeep'; } if (name === 'bookkeep' && !window.nxBkWantTab_) window.nxBkWantTab_ = 'list'; return name; }
   function nxBizSemok_(s){ return s === 'jong' || s === 'vat' || s === 'income' || s === 'corp' || s === 'business'; }
   function showView(name){

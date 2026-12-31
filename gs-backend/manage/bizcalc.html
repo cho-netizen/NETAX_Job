@@ -1034,7 +1034,7 @@
     if (inCase) { bzCaseTabsSync_(); return; }
     var r = BZ_.row, pay = BZ_.fromTab === 'pay';
     document.getElementById('bzTitle').textContent = '🧾 ' + (r ? r.name + ' — ' + r.period + ' ' + r.tax : BZ_.key ? '진행판 줄 읽는 중…' : '세액계산(저장 없이 셈만)');
-    document.getElementById('bzBack').textContent = pay ? '← 급여·4대보험으로' : '← 진행판으로';
+    document.getElementById('bzBack').textContent = pay ? '← 급여·보험으로' : '← 진행판으로';
   }
   function bzOpenCase_(id, wantType){
     BZ_.key = ''; BZ_.row = null; BZ_.client = null; BZ_.caseId = id; BZ_.case = null; BZ_JC_PICK_ = []; BZ_.jcDirty = false; BZ_.caseType = wantType || '';
