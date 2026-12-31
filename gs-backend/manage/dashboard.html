@@ -1121,7 +1121,7 @@
 
   // [2026.10.20] 확인조치사항(대시보드 「답하실 것」 카드) — 원본 파일(0 NETAX/_확인조치사항.md)을 서버(Followup.js)가 읽어 절별로 준다.
   // 체크·고치기·추가는 서버가 저장 직전 최신 파일에서 그 줄만 바꾸고, 바뀐 뒤의 목록을 다시 돌려준다(그대로 다시 그림).
-  var dashFollow_ = { items: {}, open: {}, doneOpen: false, answeredOpen: false, sec: '', draft: {} }; // draft: 답 칸을 닫아도 쓰던 글을 남긴다(항목 글 기준)
+  var dashFollow_ = { items: {}, open: {}, doneOpen: false, answeredOpen: false, memoOpen: false, sec: '', draft: {} }; // draft: 답 칸을 닫아도 쓰던 글을 남긴다(항목 글 기준)
   function dashFollowMd_(s){
     return esc(s).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>');
   }
@@ -1188,14 +1188,18 @@
     dashFollow_.items = {};
     // [2026.11.12] 세무사님 "아니 좀 생각을 해봐라" → "맞다": 「답하실 것」에는 세무사님 답을 기다리는 항목만. 답을 적으신 항목은 세무사님 몫이 끝난 것이라
     //  접힌 "답한 것 — Claude 처리 중"으로 내려가고, Claude가 반영하면 끝난 것으로, 더 여쭐 것이 있으면 💬 Claude 줄을 붙여 다시 위로 올라온다.
-    var openHtml = '', answeredRows = [], doneRows = [], askCount = 0;
+    var openHtml = '', answeredRows = [], doneRows = [], memoRows = [], askCount = 0;
     res.sections.forEach(function(s){
-      var ask = s.items.filter(function(x){ return !x.done && x.waiting !== 'claude'; });
-      s.items.forEach(function(x){ x.sec = s.title; dashFollow_.items[x.line] = x; if (x.done) doneRows.push({ it: x, sec: s.title }); else if (x.waiting === 'claude') answeredRows.push({ it: x, sec: s.title }); });
+      var ask = s.items.filter(function(x){ return !x.done && !x.memo && !x.rest && x.waiting !== 'claude'; }); // [2026.12.31] 넥스가 적은 사건 기한·받을 서류(memo)는 아래 접힌 묶음으로
+      s.items.forEach(function(x){ x.sec = s.title; dashFollow_.items[x.line] = x; if (x.done) doneRows.push({ it: x, sec: s.title }); else if (x.waiting === 'claude') answeredRows.push({ it: x, sec: s.title }); else if (x.memo && !x.rest) memoRows.push({ it: x, sec: s.title }); });
       askCount += ask.length;
       if (ask.length) openHtml += '<div class="nx-l3">' + esc(dashNoLeadIcon_(s.title)) + '<span class="nx-l-sub">' + ask.length + '건</span></div>' + ask.map(function(x){ return dashFollowRowHtml_(x, ''); }).join('');
     });
     var html = openHtml || ''; // [2026.11.12] 빈 글 없음(카드엔 확인조치사항 입력칸이 있어 카드는 남김)
+    if (memoRows.length){
+      html += '<details id="dashFollowMemo" style="margin-top:8px;"' + (dashFollow_.memoOpen ? ' open' : '') + '><summary style="cursor:pointer; font-size:12.5px; color:var(--sub);">사건 메모 ' + memoRows.length + '건 <span style="font-weight:400;">(넥스가 적은 기한·받을 서류 — 답하실 것 아님, 끝나면 넥스가 닫음' + (res.rests ? ' · 보류·완료·취소 사건 ' + res.rests + '건은 뺌' : '') + ')</span></summary>'
+        + memoRows.map(function(r){ return dashFollowRowHtml_(r.it, r.sec); }).join('') + '</details>';
+    }
     if (answeredRows.length){
       html += '<details id="dashFollowAnswered" style="margin-top:8px;"' + (dashFollow_.answeredOpen ? ' open' : '') + '><summary style="cursor:pointer; font-size:12.5px; color:var(--sub);">💬 답한 것 — Claude 처리 중 ' + answeredRows.length + '건 <span style="font-weight:400;">(다음 Claude 세션이 열릴 때 전달됩니다)</span></summary>'
         + answeredRows.map(function(r){ return dashFollowRowHtml_(r.it, r.sec); }).join('') + '</details>';
@@ -1251,6 +1255,7 @@
   document.getElementById('dashFollowList').addEventListener('toggle', function(e){
     if (e.target && e.target.id === 'dashFollowDone') dashFollow_.doneOpen = e.target.open;
     if (e.target && e.target.id === 'dashFollowAnswered') dashFollow_.answeredOpen = e.target.open;
+    if (e.target && e.target.id === 'dashFollowMemo') dashFollow_.memoOpen = e.target.open;
   }, true);
   document.getElementById('dashFollowList').addEventListener('click', function(e){
     var row = e.target.closest('.fu-row[data-fu-line]');
@@ -1260,7 +1265,7 @@
     if (e.target.classList.contains('fuMore')){
       var k = dashFollowKey_(it);
       dashFollow_.open[k] = !dashFollow_.open[k];
-      row.outerHTML = dashFollowRowHtml_(it, row.closest('#dashFollowDone') ? it.sec : '');
+      row.outerHTML = dashFollowRowHtml_(it, row.closest('#dashFollowDone, #dashFollowMemo') ? it.sec : '');
       dashFollowFit_();
       return;
     }
@@ -1272,7 +1277,7 @@
       var key2 = dashFollowKey_(it);
       if (!dashFollow_.open[key2] && (dashFollowDetailNoTalk_(it.detail).trim() || (it.text || '').length > 70)){
         dashFollow_.open[key2] = true;
-        row.outerHTML = dashFollowRowHtml_(it, row.closest('#dashFollowDone, #dashFollowAnswered') ? it.sec : '');
+        row.outerHTML = dashFollowRowHtml_(it, row.closest('#dashFollowDone, #dashFollowAnswered, #dashFollowMemo') ? it.sec : '');
         row = document.querySelector('#dashFollowList .fu-row[data-fu-line="' + it.line + '"]');
         if (!row) return;
       }
