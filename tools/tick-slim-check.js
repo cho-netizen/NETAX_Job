@@ -50,14 +50,14 @@ function world(o) {
     PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => (k in props ? props[k] : null), getProperties: () => ({ ...props }), setProperty: (k, v) => { if (Buffer.byteLength(String(v)) > 9216) throw new Error('속성 한 칸 9KB 넘음 ' + k); props[k] = String(v); }, deleteProperty: (k) => { delete props[k]; } }) },
     getDefaultFolder: () => fo('ROOT'), MY_SHEET_ID: 'MYSHEET', WORK_SHEET_ID: 'WORKSHEET',
     work_getCases: () => { cnt.cases++; return { cases: W.cases }; }, awCases_: () => W.cases, awVirtual_: () => false, akReadCase_: (id) => W.cases.find(c => c.id === id),
-    caseProcLoad_: (id) => clone(W.svs[id] || {}), caseProcPatch_: (id, fn) => { fn(W.svs[id] || (W.svs[id] = {})); }, caseProcLogTo_: (s, e) => { (s.workLog = s.workLog || []).push(e); }, caseProcHypTextsForget_: () => {},
+    caseProcLoad_: (id) => clone(W.svs[id] || {}), caseProcPatch_: (id, fn) => { fn(W.svs[id] || (W.svs[id] = {})); }, caseProcLogTo_: (s, e) => { (s.workLog = s.workLog || []).push(e); }, caseProcHypTextsForget_: () => {}, nfNoNeed_: () => false,
     cpWatchFiles_: (c) => { cnt.walk++; return walk(c.폴더ID, '', []); }, t6PrereadDirectOn_: () => true, cpFlowQueueAdd_: (id, w, k) => W.flows.push(id),
-    cpNexPrereadWake_: (c) => { (W.wakes = W.wakes || []).push(c.id); return { read: 0, files: 0, won: 0 }; }, cpLedgerStaleRun_: () => [], cpNexQuestionRun_: () => '', cpFlowQueueRun_: () => [], cpNexMomentRun_: () => [],
+    cpLedgerStaleRun_: () => [], cpFlowQueueRun_: () => [], cpNexMomentRun_: () => [],
     cpFirstPassOne_: (c) => { W.first.push(c.id); if (W.slowFirst) W.now += W.slowFirst; return c.사건명; }, nfEumScan_: () => { cnt.eum++; return []; }, uwReadDay_: (p, pre, d) => (W.rt && W.rt[d]) || {},
     caseProcParsed_: () => ({ sg: [] }), t6OcrMemWrite_: () => ({}), tc_docText_: () => '글자', docBundleCuts_: () => [], TC_NO_NEW_OCR_: false, tcRenameSuggest_: () => null, tcMemCarry_: () => {}, caseProcRenameApply_: () => ({ done: [] }) };
   vm.createContext(ctx);
   const P = picker(o.old ? OLD : CODE);
-  const parts = [P.v(/^var CASEPROC_SKIP_DIR_RE_/), P.v(/^var CP_PREREAD_SINCE_/), P.v(/^var CP_WATCH_PENDING_/), P.v(/^var CASEPROC_IMAGE_RE_/), P.v(/^var T6_OCRMEM_FILE_/),
+  const parts = [P.v(/^var CASEPROC_SKIP_DIR_RE_/), P.v(/^var CP_PREREAD_SINCE_/), P.v(/^var CASEPROC_IMAGE_RE_/), P.v(/^var T6_OCRMEM_FILE_/),
     ...['tcBlandName_', 'caseProcScanBase_', 'caseProcScanSerial_', 'caseProcFolderRule_', 'caseIsFiledReturnFolder_', 'tcIsSubmitDir_', 'caseProcRefDirName_', 'tcIsOrigPhotoDir_', 'tcFolderKey_', 'caseClosed_', 'caseProcNow_', 'cpNexWroteSame_',
       'cpWatchCaseOf_', 'cpWatchPending_', 'cpPrereadInCases_', 't6CaseFolderOf_', 'cpWatchCase_', 'cpWatchTick_', 'cpPrereadTick', 'cpGap_', 'cpFirstPassScan_', 'caseProcDirKind_', 'caseProcFileRule_', 'caseProcIsIntakeMemo_'].map(x => P.fn(x)),
     TIDY, picker(BGQ).fn('runLease_'), o.old ? '' : SLIM];

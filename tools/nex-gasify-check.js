@@ -30,7 +30,6 @@ function env() {
     caseProcPatch_: (id, fn) => { const o = sv[id] || (sv[id] = {}); fn(o); },
     caseProcLogTo_: (o, e) => { logs.push(e); }, caseProcAlertTo_: (o, kind, text) => { alerts.push({ kind, text }); },
     cpNexChatNote_: (c, text, tag) => { notes.push({ text, tag }); return { ok: true }; },
-    cpWatchDefer_: id => { defer.push(id); },
     caseProcAiCall_: (model, sys, tools, msgs, max, eff, meta) => { ai.push(meta && meta.kind); return { error: '시험 — 넥스 호출 막음' }; },
     caseProcAiLiveTools_: () => [{ name: 'case_files' }, { name: 'file_read' }], caseProcAiNexBase_: () => '', caseProcAiMask_: s => s, caseProcAiCacheMark_: m => m,
     ledgerLoad_: id => ({ rows: JSON.parse(JSON.stringify((ledgers[id] || {}).rows || {})), log: (ledgers[id] || {}).log || [] }),
@@ -83,18 +82,18 @@ console.log('T2. 중요한 순간 — 받을 서류만이면 GAS가 바로 알�
   }
 }
 
-console.log('T3. 밤 검토서 갱신 — 서류 종류 표시·넥스가 넘긴 물음만 바뀐 날은 안 깨움');
+console.log('T3. 검토서 — 서류 종류 표시·넥스가 넘긴 물음만 바뀐 날은 다시 고치지 않음');
 {
-  const E = env(); load(E.ctx, [['AutoWatch.js', 'nrChanges_']]);
-  Object.assign(E.ctx, { nfTextFact_: () => true, nfIncoming_: () => true, nrAfter_: () => true, nrTs_: () => Date.now(), awYmd_: () => '', awNoticeList_: () => [] });
-  const c = { id: 'C1', 세액계산결과: [] };
+  const E = env(); vm.runInContext(fs.readFileSync(path.join(G, 'NexFollow.js'), 'utf8'), E.ctx); load(E.ctx, [['AutoWatch.js', 'nrTs_']]);
+  const c = { id: 'C1' };
   E.ledgers.C1 = { rows: {}, log: [
     { by: '넥스', what: '값 정함', path: 'doc:통장.pdf.role', at: '2026-12-02 10:00' },
     { by: '넥스', what: '물어볼것', path: 'c0.date', at: '2026-12-02 10:00' },
-    { by: '세무사님', what: '결정 확인', path: 'doc:계약서.pdf.role', at: '2026-12-02 10:00' }] };
-  ok(E.ctx.nrChanges_(c, [], 0).length === 0, '서류 종류·넘긴 물음만 → 바뀐 것 0(밤 갱신 안 깸)');
+    { by: '세무사님', what: '값 정함', path: 'doc:계약서.pdf.role', at: '2026-12-02 10:00' }] };
+  ok(E.ctx.nfSets_(c, {}, 1).length === 0, '서류 종류·넘긴 물음만 → 바뀐 것 0');
   E.ledgers.C1.log.push({ by: '세무사님', what: '값 정함', path: 'a0.acquisition.price', detail: '취득가액 6.2억', at: '2026-12-02 11:00' });
-  ok(E.ctx.nrChanges_(c, [], 0).length === 1, '세무사님이 값을 정하면 바뀐 것으로 셈(예전처럼 깸)');
+  ok(E.ctx.nfSets_(c, {}, 1).length === 1, '세무사님이 값을 정하면 바뀐 것으로 셈');
+  ok(E.ctx.nfSets_(c, {}, Date.parse('2026-12-02T12:00:00+09:00')).length === 0, '그 뒤에 검토서를 고쳤으면 세지 않음');
 }
 
 console.log('T4. 안 쓰는 「서류에서 계산 칸 찾기」 AI 입구 걷음');
@@ -144,30 +143,30 @@ console.log('B2. 서류 종류 맞춤표 — 넥스 물음 없이 잠정 종류'
 
 console.log('B3. 미리 읽기 — GAS가 종류를 아는 서류는 넥스 안 깨움');
 {
-  const E = env(); load(E.ctx, [['Code.js', 'CP_PREREAD_NEX_NAME_', 1], ['Code.js', 'CP_PREREAD_NEX_ROLES_', 1], ['Code.js', 'cpPrereadAtMs_'], ['Code.js', 'cpPrereadGasSplit_'], ['Code.js', 'cpPrereadGasMark_'], ['Code.js', 'cpWatchPending_'], ['Code.js', 'cpNexPrereadWake_'], ['Code.js', 'nfBgTail_']]);
+  const E = env(); vm.runInContext(fs.readFileSync(path.join(G, 'NexFollow.js'), 'utf8'), E.ctx); const woke = [];
+  Object.assign(E.ctx, { awVirtual_: () => false, akReadCase_: () => ({ id: 'C1', 사건명: '가상갑 양도', 상태: '진행' }), caseProcNexAllFiles_: () => (E.sv.C1.fileChanges || []).map(x => ({ id: x.id, name: x.name, dir: '', modified: x.m, size: x.m })), cpNexPrereadWake_: (c, o) => { woke.push(o); return { ok: true, won: 0 }; } });
+  load(E.ctx, [['Code.js', 'CP_PREREAD_NEX_NAME_', 1], ['Code.js', 'CP_PREREAD_NEX_ROLES_', 1], ['Code.js', 'cpPrereadAtMs_'], ['Code.js', 'cpPrereadGasSplit_'], ['Code.js', 'cpPrereadGasMark_'], ['Code.js', 'cpWatchPending_'], ['Code.js', 'nfBgTail_']]);
   ok(!E.ctx.__missing.length, '함수 있음' + (E.ctx.__missing.length ? ' — 없음: ' + E.ctx.__missing.join(',') : ''));
   if (!E.ctx.__missing.length) {
     const c = { id: 'C1', 사건명: '가상갑 양도', 상태: '진행' };
     const old = '2026-12-01 08:00', fresh = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 16).replace('T', ' ');
     E.sv.C1 = { fileChanges: [{ id: 'f1', name: '매매계약서.pdf', kind: '새', at: old, m: 1 }, { id: 'f2', name: '건축물대장.pdf', kind: '새', at: old, m: 2 }] };
     E.ledgers.C1 = { rows: { 'doc:매매계약서.pdf.role': { state: '확정', v: '양도계약서', src: { kind: '규칙' } }, 'doc:건축물대장.pdf.role': { state: '추정', v: '건축물대장', src: { kind: '규칙' } } } };
-    let r = E.ctx.cpNexPrereadWake_(c, {});
-    ok(r && r.gas === 2 && E.ai.length === 0, '종류를 아는 서류 둘 → 넥스 안 깨움(0원)');
+    const go = () => { delete E.props.NF_FOLLOW_LAST; return E.ctx.nfStart_('C1', { at: 1, last: 1, ids: [] }); }; // 받은함이 여는 문
+    let r = go();
+    ok(!r.woke && /GAS가 종류를 아는 서류 2개/.test(r.why) && E.ai.length === 0, '종류를 아는 서류 둘 → 넥스 안 깨움(0원)');
     ok(E.sv.C1.fileChanges.every(x => x.nexSeen && x.seenBy === 'GAS') && /양도계약서/.test(E.sv.C1.nexRead.f1.sum), '본 것으로 표시·GAS 한 줄(종류) 남김');
     E.sv.C1.fileChanges.push({ id: 'f3', name: '의뢰인 메모.pdf', kind: '새', at: old, m: 3 }, { id: 'f4', name: '세무조사통지.pdf', kind: '새', at: old, m: 4 });
     E.ledgers.C1.rows['doc:세무조사통지.pdf.role'] = { state: '확정', v: '세무조사 통지서', src: { kind: '규칙' } };
-    r = E.ctx.cpNexPrereadWake_(c, {});
-    ok(E.ai.length === 1, '메모·세무조사 통지서처럼 넥스가 읽을 서류가 있으면 넥스를 깨움');
-    E.ai.length = 0; E.sv.C1.fileChanges.forEach(x => { x.nexSeen = true; });
+    woke.length = 0; r = go();
+    ok(woke.length === 1 && woke[0].files.map(f => f.id).join() === 'f3,f4', '메모·세무조사 통지서처럼 넥스가 읽을 서류가 있으면 넥스를 깨움');
+    woke.length = 0; E.sv.C1.fileChanges.forEach(x => { x.nexSeen = true; });
     E.sv.C1.fileChanges.push({ id: 'f5', name: '20261203.pdf', kind: '새', at: fresh, m: 5 });
-    r = E.ctx.cpNexPrereadWake_(c, {});
-    ok(E.ai.length === 0 && r.wait === 1 && E.defer.indexOf('C1') !== -1, 'GAS 서류 읽기 전(30분 안)이면 기다렸다 다시 — 다음 틱에 다시 봄');
+    r = go();
+    ok(!woke.length && r.wait && r.hold === 180000, 'GAS 서류 읽기 전(30분 안)이면 기다렸다 다시');
     E.sv.C1.fileChanges[4].at = old;
-    r = E.ctx.cpNexPrereadWake_(c, {});
-    ok(E.ai.length === 1, '30분 지나도 종류를 모르면 넥스가 읽음');
-    E.ai.length = 0; E.sv.C1.fileChanges.forEach(x => { x.nexSeen = false; });
-    E.ctx.cpNexPrereadWake_(c, { force: true });
-    ok(E.ai.length === 1, '세무사님이 직접 부르신 미리 읽기(force)는 예전처럼 넥스가 읽음');
+    r = go();
+    ok(woke.length === 1, '30분 지나도 종류를 모르면 넥스가 읽음');
   }
 }
 
@@ -194,9 +193,10 @@ console.log('소통 이음매 — 배포 직후 점검 새 줄');
   load(ctx, [['Code.js', 'caseClosed_']]); // [2026.12.04 취소] 끝난 사건 잣대
   vm.runInContext(src['Telegram.js'], ctx);
   ctx.work_getCases = () => ({ cases: [] }); ctx.toolLookupCalendarEvents = () => ({ 일정: [] });
-  load(ctx, [['Code.js', 'cpMomentKey_'], ['Code.js', 'cpNexMomentGas_'], ['Code.js', 'cpNexMomentWake_'], ['AutoWatch.js', 'nrChanges_'], ['CaseLedger.js', 'LEDGER_DOC_NAMED_', 1], ['CaseLedger.js', 'LEDGER_DOC_GUESS_', 1], ['CaseLedger.js', 'ledgerDocGuess_'], ['CaseLedger.js', 'ledgerDocRoles_'],
+  load(ctx, [['Code.js', 'cpMomentKey_'], ['Code.js', 'cpNexMomentGas_'], ['Code.js', 'cpNexMomentWake_'], ['CaseLedger.js', 'LEDGER_DOC_NAMED_', 1], ['CaseLedger.js', 'LEDGER_DOC_GUESS_', 1], ['CaseLedger.js', 'ledgerDocGuess_'], ['CaseLedger.js', 'ledgerDocRoles_'],
     ['Code.js', 'CP_PREREAD_NEX_ROLES_', 1], ['Code.js', 'cpPrereadGasSplit_'], ['Code.js', 'cpPrereadGasMark_'], ['Code.js', 'cpNexPrereadWake_'], ['Code.js', 'nfBgTail_'],
     ['Code.js', 'nameNotPerson_'], ['Code.js', 'CLIENT_NAME_SURNAMES_', 1], ['Code.js', 'CLIENT_NAME_STOP_', 1], ['Code.js', 'CLIENT_NAME_DOC_SUFFIX_', 1], ['Code.js', 'CLIENT_NAME_REL_', 1], ['Code.js', 'CLIENT_NAME_NOT_CLIENT_', 1], ['Code.js', 'clientNameIsWord_'], ['Code.js', 'client_extractNamesFromFilenames_'], ['Federation.js', 'commSeamList_']]);
+  vm.runInContext(fs.readFileSync(path.join(G, 'NexFollow.js'), 'utf8'), ctx);
   if (typeof ctx.commSeamList_ !== 'function') ok(false, '이음매 목록 함수 없음');
   else {
     const seams = ctx.commSeamList_().filter(s => /^넥스작업의 GAS화/.test(s.길));

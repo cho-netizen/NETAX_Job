@@ -566,7 +566,7 @@ function uwNexLookup_() {
 // 1분 틱(cpPrereadTick)·아침 브리핑(sendDailyDeadlineDigest)·새벽 2시 묶음(runNightlyChiefManager)은 배포 점검이 본문 글자를 읽으므로 본문 안에서 직접 더한다(Code.js).
 function booking_checkCalendarSync() { return uwTimed_('달력 맞추기', booking_checkCalendarSyncBody_, this, arguments); }
 function cpOcrBatchTick() { return uwTimed_('글자인식 묶음', cpOcrBatchTickBody_, this, arguments); }
-function nrNightTick() { return uwTimed_('밤 검토서', nrNightTickBody_, this, arguments); }
+function nrNightTick() { return uwTimed_('밤 모으기', nrNightTickBody_, this, arguments); }
 function bgqRunSoon() { return uwTimed_('뒤에서 할 일', bgqRunSoonBody_, this, arguments); }
 function tgJobKick() { return uwTimed_('텔레그램 넥스 일', tgJobKickBody_, this, arguments); }
 function aiFederationNightly() { return uwTimed_('AI 명단 점검', aiFederationNightlyBody_, this, arguments); }

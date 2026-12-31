@@ -3,7 +3,7 @@
 //  진짜 서버 코드(NexFollow.js·Code.js·AutoWatch.js의 해당 함수)를 흉내 위에서 돌린다.
 //  ① GAS 고객 글 가름 ② 처음엔 지난 글 표시만 ③ 사건에 이어진 글 → 사건 기록·장부 기록·반응 줄(무관만이면 줄 안 섬, 꼬리표 전·빠른 길 글은 기다림)
 //  ④ 사건 시계(조용 10분·한도 1시간) ⑤ 검토서 있는 사건 → 넥스 이어 하기에 고객 글 ⑥ 검토서 없는 사건 → 넥스 미리 읽기에 고객 글
-//  ⑦ 1분 틱 미리 읽기도 시계를 따름 ⑧ 밤 검토서 갱신이 고객 글을 「바뀐 것」으로
+//  ⑦ 손으로 넣은 파일도 같은 시계 ⑧ 밤 모으기가 놓친 고객 글을 받은함에
 //  쓰는 법: node tools/eum-react-check.js   (고치기 전 판으로: NF_SRC_DIR=옛 gs-backend 폴더 — 그러면 실패해야 맞다)
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const G = process.env.NF_SRC_DIR || path.join(__dirname, '..', 'gs-backend');
@@ -24,7 +24,7 @@ class FakeDate extends RealDate { constructor(...a) { if (a.length) super(...a);
 const kst = ms => new RealDate(ms + 9 * 3600000).toISOString();
 const props = {}, cache = {}, SV = {}, LEDGER = {};
 const CASES = { c1: { id: 'c1', 사건명: '가상갑 양도', 상태: '진행', 폴더ID: 'F1' }, c2: { id: 'c2', 사건명: '가상을 증여', 상태: '진행', 폴더ID: 'F2' }, c9: { id: 'c9', 사건명: '가상병 상속', 상태: '완료', 폴더ID: 'F9' } };
-let MSGS = [], FILES = { c1: [], c2: [] }, JOBS = {}, CHAT = [], PREREAD = [], AICALLS = [], DEFER = [];
+let MSGS = [], FILES = { c1: [], c2: [] }, JOBS = {}, CHAT = [], PREREAD = [], AICALLS = [];
 const ctx = {
   Date: FakeDate, JSON, Math, Object, Array, String, Number, RegExp, console,
   Utilities: { formatDate: (d, tz, f) => { const k = kst(d.getTime()); return f === 'yyyy-MM-dd' ? k.slice(0, 10) : f === 'MM-dd HH:mm' ? k.slice(5, 16).replace('T', ' ') : f === 'H' ? String(Number(k.slice(11, 13))) : k.slice(0, 16).replace('T', ' '); } },
@@ -54,7 +54,6 @@ const ctx = {
   eumRows_: () => ({ rows: MSGS }), EUM_M_: 'M', EUM_MH_: [],
   eumHm_: t => kst(Number(t)).slice(5, 16).replace('T', ' '),
   eumCaseRooms_: () => [], eumCases_: () => [],
-  cpWatchDefer_: id => { DEFER.push(id); },
   // 미리 읽기(진짜 코드)가 부르는 것
   cpPrereadGasSplit_: (c, pend) => ({ gas: [], wait: [], nex: pend }), cpPrereadGasMark_: () => {},
   caseProcAiLiveTools_: () => [], caseProcAiNexBase_: () => '', CASEPROC_TAX_LABEL_: {}, nfBgTail_: () => '', caseProcAiCacheMark_: m => m,
@@ -66,10 +65,10 @@ vm.createContext(ctx);
 const nfSrc = read('NexFollow.js');
 ok(!!nfSrc, 'NexFollow.js가 있다');
 try { vm.runInContext(nfSrc, ctx); } catch (e) { ok(false, 'NexFollow.js 실행: ' + e.message); }
-['cpWatchPending_', 'cpNexPrereadWake_'].forEach(n => { const s = pick(SRC.code, n); if (s) vm.runInContext(s, ctx); });
-['nrTs_', 'nrAfter_', 'nrChanges_'].forEach(n => { const s = pick(SRC.aw, n); if (s) vm.runInContext(s, ctx); });
+['cpWatchPending_', 'cpNexPrereadWake_', 'cpPrereadAtMs_'].forEach(n => { const s = pick(SRC.code, n); if (s) vm.runInContext(s, ctx); });
+['nrTs_', 'nrFiled_'].forEach(n => { const s = pick(SRC.aw, n); if (s) vm.runInContext(s, ctx); });
 { const s = pick(SRC.lg, 'ledgerLogTo_'); if (s) vm.runInContext(s, ctx); }
-ctx.awYmd_ = () => ''; ctx.awNoticeList_ = () => [];
+Object.assign(ctx, { NR_READ_TOOLS_: /^(case_files|file_read)$/, cs_teamOf_: () => '상속증여팀', cs_note_: () => '', cs_logAdd_: v => { CSLOG.push(v); }, or_guard_: () => null, or_actOn_: () => {}, or_actOff_: () => {}, cpNexQHand_: () => {}, tg_quiet_: () => false, tg_autoHead_: x => x, tg_send_: () => {}, tg_openBtn_: () => ({}), work_updateCaseMust_: () => {}, nfc_: x => String(x), nrProtected_: () => [], nrSnapRead_: () => null }); const CSLOG = [];
 const has = n => typeof ctx[n] === 'function';
 const min = n => { NOW += n * 60000; };
 let seq = 0;
@@ -147,44 +146,32 @@ delete props.NF_FOLLOW; JOBS = {}; AICALLS = [];
 FILES.c2 = []; min(1); const c2m = say('c2', '어머니가 2025년 1월에 아파트를 주셨어요'); scan(); min(21);
 L = run();
 ok(Object.keys(JOBS).length === 0 && AICALLS.length === 1, '검토서가 없으면 이어 하기 대신 미리 읽기 — ' + (L[0] || ''));
-ok(AICALLS[0] && AICALLS[0].first.indexOf('어머니가 2025년 1월에 아파트를 주셨어요') !== -1 && /고객이 이음챗으로 보낸 글/.test(AICALLS[0].system), '미리 읽기 첫 글에 고객 글·읽는 법');
+ok(AICALLS[0] && AICALLS[0].first.indexOf('어머니가 2025년 1월에 아파트를 주셨어요') !== -1 && /고객 이음챗 글에/.test(AICALLS[0].system) && CSLOG.length === 1 && CSLOG[0].end === '여쭘', '첫 글에 고객 글·읽는 법');
 ok((SV.c2.eumIn || []).filter(x => x.mid === c2m.mid).every(x => x.seen), '미리 읽기가 본 고객 글은 본 것으로');
-AICALLS = []; const r2 = has('cpNexPrereadWake_') ? ctx.cpNexPrereadWake_(CASES.c2, {}) : {};
-ok(AICALLS.length === 0 && /못 본 변동 없음/.test(r2.skipped || ''), '본 글로 다시 깨지 않는다');
+AICALLS = []; props.NF_FOLLOW = JSON.stringify({ c2: { at: NOW - 86400000, last: NOW - 86400000, ids: [], msgs: [c2m.mid] } }); delete props.NF_FOLLOW_LAST; L = run();
+ok(AICALLS.length === 0, '본 글로 다시 깨지 않는다 — ' + (L[0] || ''));
 
-console.log('\n⑦ 시계가 서류도 함께 본다(손으로 넣은 파일)');
-SV.c2.fileChanges = [{ at: ctx.caseProcNow_(), kind: '새', id: 'f1', name: '스캔.pdf', dir: '제출자료', nexSeen: false }];
-let qz = has('nfQuiet_') ? ctx.nfQuiet_(ctx.caseProcLoad_('c2')) : { wait: false };
-ok(qz.wait === true, '방금 들어온 서류가 있으면 기다린다');
-min(21); qz = has('nfQuiet_') ? ctx.nfQuiet_(ctx.caseProcLoad_('c2')) : { wait: true };
-ok(qz.wait === false, '서류 뒤 21분이면 반응');
+console.log('\n⑦ 손으로 넣은 파일 — 같은 시계, 같은 받은함(진짜 cpWatchTick_)');
 const codeTick = SRC.code.join('\n');
-ok(/nfQuiet_/.test(pick(SRC.code, 'cpWatchTick_')) && /nfEumScan_/.test(pick(SRC.code, 'cpWatchTick_')), '1분 틱의 넥스 미리 읽기가 시계를 따르고 고객 글을 훑는다');
 ok(/Drive\.Changes\.list/.test(pick(SRC.code, 'cpPrereadTick')) && /CP_DRIVE_CHG_TOKEN_/.test(codeTick), '다른 폴더에서 옮겨 넣은 파일 — 드라이브 바뀐 것 목록');
-
-console.log('\n⑦-2 1분 틱(진짜 cpWatchTick_) — 조용해질 때까지 미리 읽기 미룸');
-{ const s = pick(SRC.code, 'cpWatchTick_'); if (s) vm.runInContext("var CP_WATCH_PENDING_ = 'cp_watch_pending';\n" + s, ctx); }
-Object.assign(ctx, { cpLedgerStaleRun_: () => [], cpWatchCaseOf_: () => null, cpNexQuestionRun_: () => '', cpFirstPassScan_: () => '', cpFlowQueueRun_: () => [], cpNexMomentRun_: () => [] });
-if (has('cpWatchTick_')) {
-  delete props.NF_FOLLOW; AICALLS = [];
-  SV.c2.fileChanges = [{ at: ctx.caseProcNow_(), kind: '새', id: 'f2', name: '손으로넣은계약서.pdf', dir: '제출자료', nexSeen: false }];
-  props.cp_watch_pending = JSON.stringify(['c2']); DEFER = [];
+{ const s = pick(SRC.code, 'cpWatchTick_'); if (s) vm.runInContext(s, ctx); }
+Object.assign(ctx, { cpLedgerStaleRun_: () => [], cpWatchCaseOf_: () => null, cpFirstPassScan_: () => '', cpFlowQueueRun_: () => [], cpNexMomentRun_: () => [] });
+{
+  delete props.NF_FOLLOW; delete props.NF_FOLLOW_LAST; AICALLS = [];
+  const f2 = { at: ctx.caseProcNow_(), kind: '새', id: 'f2', name: '손으로넣은계약서.pdf', dir: '제출자료', nexSeen: false };
+  SV.c2.fileChanges = [f2]; FILES.c2 = [{ id: 'f2', name: f2.name, dir: f2.dir, modified: 5 }]; ctx.nfNote_(CASES.c2, [f2]);
   let w = ctx.cpWatchTick_({}, NOW, 300000);
-  ok(AICALLS.length === 0 && DEFER.indexOf('c2') !== -1 && w.lines.some(l => /조용해지면/.test(l)), '방금 손으로 넣은 서류 — 넥스를 깨우지 않고 미룸 — ' + w.lines.join(' / '));
-  min(21); props.cp_watch_pending = JSON.stringify(['c2']); DEFER = [];
-  w = ctx.cpWatchTick_({}, NOW, 300000);
-  ok(AICALLS.length === 1 && AICALLS[0].first.indexOf('손으로넣은계약서.pdf') !== -1, '20분 넘게 조용하면 미리 읽기가 그 서류를 읽음 — ' + w.lines.join(' / '));
+  ok(AICALLS.length === 0 && queued('c2'), '방금 손으로 넣은 서류 — 깨우지 않고 받은함에');
+  min(21); w = ctx.cpWatchTick_({}, NOW, 300000);
+  ok(AICALLS.length === 1 && AICALLS[0].first.indexOf('손으로넣은계약서.pdf') !== -1 && w.woke === 1 && SV.c2.fileChanges[0].nexSeen, '20분 넘게 조용하면 그 서류를 읽음 — ' + w.lines.join(' / '));
 }
 
-console.log('\n⑧ 밤 검토서 갱신이 고객 글을 「바뀐 것」으로');
-const since = NOW - 3 * 3600000;
-SV.c1.eumIn.push({ mid: 'mx', at: NOW - 3600000, t: '전세 보증금은 2억입니다', v: '관련' });
-SV.c1.eumIn.push({ mid: 'my', at: NOW - 3600000, t: '네 감사합니다', v: '무관' });
-const ch = has('nrChanges_') ? ctx.nrChanges_(CASES.c1, ['rv'], since) : [];
-ok(ch.some(s => /이음챗 고객 글/.test(s) && /전세 보증금은 2억/.test(s)), '검토서 뒤 온 사실 글이 바뀐 것에 — ' + ch.length + '줄');
-ok(!ch.some(s => /네 감사합니다/.test(s)) && !ch.some(s => /사건 장부\(고객\): 이음챗 글/.test(s)), '인사 글·장부의 같은 기록은 두 번 넣지 않는다');
-const chOld = has('nrChanges_') ? ctx.nrChanges_(CASES.c1, ['rv'], NOW) : [];
-ok(!chOld.some(s => /이음챗 고객 글/.test(s)), '검토서를 고친 뒤면(낮에 반영됨) 밤에 다시 안 잡힌다');
+console.log('\n⑧ 밤 모으기 — 낮에 놓친 고객 글');
+delete props.NF_FOLLOW; AICALLS = []; SV.c1.eumIn.forEach(x => { x.seen = true; });
+ok(ctx.nfGather_(CASES.c1, SV.c1) === null, '다 본 글이면 넣지 않는다');
+SV.c1.eumIn.push({ mid: 'mx', at: NOW - 3600000, t: '전세 보증금은 2억입니다', v: '관련' }, { mid: 'my', at: NOW - 3600000, t: '네 감사합니다', v: '무관' });
+const gt = ctx.nfGather_(CASES.c1, SV.c1), qg = queued('c1');
+ok(gt && gt.says === 1 && qg && qg.msgs.join() === 'mx' && AICALLS.length === 0, '사실 글만 받은함에(인사 글은 뺌, AI 0번)');
 
 console.log(fail ? '\n실패 ' + fail + '건' : '\n모두 통과');
 process.exit(fail ? 1 : 0);

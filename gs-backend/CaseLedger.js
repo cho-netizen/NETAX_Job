@@ -1230,7 +1230,7 @@ function ledgerNexOff_(caseId) { // 이 사건의 넥스 미리 읽기 스위치
     return !!(o.nexPreread && o.nexPreread.off);
   } catch (e) { return false; }
 }
-// [2026-11-27 목적점검 3차 F7] 넥스가 이 사건 물음을 실제로 먼저 볼 수 있나 — 차례(turn)를 「넥스」로 두는 조건을 깨우는 조건(cpNexQuestionWake_)과 맞춘다.
+// [2026-11-27 목적점검 3차 F7] 넥스가 이 사건 물음을 실제로 먼저 볼 수 있나 — 차례(turn)를 「넥스」로 두는 조건을 깨우는 조건(NexFollow.js nfStart_)과 맞춘다.
 //  예전엔 스위치만 보고 넥스 차례로 두어, 넥스가 깨지 않는 사건(가상·시험 사건, 진행 아닌 사건, AI 지휘 꺼짐)의 물음이 장부 「물어볼 것」에서 빠진 채 아무도 안 보는 곳에 남았다
 //  (가상전수양도: 서류 읽기 뒤 질문 4개가 모두 「넥스가 먼저 보는 물음」으로만 세어지고 답할 곳이 없었다 — 공통원칙 1절 「AI 없이 내가 직접 작업하는 것에 불편함이 없도록」)
 var LEDGER_NEXSKIP_MEMO_ = {};
@@ -1451,8 +1451,8 @@ function ledgerDocUse_(c, fileRows) {
 //  o.partial: 이번 목록이 질문 전부가 아님(가벼운 다시 맞추기 — 사건파악·메모 질문을 다시 만들지 않음) → 목록에 없다고 떼지 않는다
 function ledgerQWrite_(caseId, rem, dec, o) {
   const res = ledgerQWrite0_(caseId, rem, dec, o);
-  // [2026.11.12 질문 정리 ②] GAS가 새 물음을 세웠으면(넥스 차례) 미리 읽기 틱이 넥스를 깨우게 줄을 선다(진행 사건만 — 깨우기 쪽에서 가림)
-  try { if (res && res.asked && typeof cpNexQEnqueue_ === 'function') cpNexQEnqueue_(caseId); } catch (e) {}
+  // [2026.11.12 질문 정리 ②] GAS가 새 물음을 세웠으면(넥스 차례) 사건 받은함에 적는다(NexFollow.js — 진행 사건만, 깨우기 쪽에서 가림)
+  try { if (res && res.asked && typeof nfNoteQ_ === 'function') nfNoteQ_(caseId); } catch (e) {}
   return res;
 }
 function ledgerQWrite0_(caseId, rem, dec, o) {

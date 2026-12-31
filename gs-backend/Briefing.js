@@ -67,14 +67,13 @@ function brfNight_(today, yest) {
       });
     }
   } catch (e) { bad.push('· ⚠ 🔑 열쇠 상태를 읽지 못함: ' + brfErr_(e)); }
-  // ③ 밤사이(어제 저녁 6시 뒤) 새로 생긴 알림 — 종류별 건수, 밤 검토서 갱신은 두 줄까지 풀어서
+  // ③ 밤사이(어제 저녁 6시 뒤) 새로 생긴 알림 — 종류별 건수
   var notices = typeof awNoticeList_ === 'function' ? awNoticeList_() : [];
   var fresh = notices.filter(function (x) { return x && String(x.at || '') >= yest + BRF_SINCE_; }); // 어제 아침 브리핑 뒤로 생긴 것(「그 밖에」와 겹치지 않게 여기 한 곳에서만)
   if (fresh.length) {
     var by = {}, order = [];
     fresh.forEach(function (x) { var k = String(x.kind || '알림'); if (!by[k]) { by[k] = []; order.push(k); } by[k].push(String(x.text || '')); });
     extra.push('· 새 알림 ' + fresh.length + '건: ' + order.map(function (k) { return k + ' ' + by[k].length; }).join(' · '));
-    (by['밤 검토서 갱신'] || []).slice(0, 2).forEach(function (t) { extra.push('   - ' + t.slice(0, 90)); });
   }
   // ④ 답하실 것(확인조치사항에서 세무사님 차례인 것)·확인 안 하신 알림
   var wait = [];

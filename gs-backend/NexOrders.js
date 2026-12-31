@@ -672,11 +672,12 @@ function cs_page_(man) {
   return (out || String(man || '')).slice(0, out ? 5000 : 2500);
 }
 // 사건에 이어진 넥스 대화·이어 하기에 붙는 담당자 자리(Code.js buildContextSystemPrompt). 업무지시 일감에는 붙지 않는다
-function cs_note_(caseId) { try { return cs_noteText_(caseId); } catch (e) { console.error('사건 담당자 붙이기 실패: ' + e.message); return ''; } }
-function cs_noteText_(caseId) {
+function cs_note_(caseId, brief) { try { return cs_noteText_(caseId, brief); } catch (e) { console.error('사건 담당자 붙이기 실패: ' + e.message); return ''; } }
+function cs_noteText_(caseId, brief) { // brief = 서버가 깨운 싼 길(도구가 몇 개뿐이라 업무지시·심사 줄은 뺀다)
   var s = cs_seat_(caseId); if (!s) return '';
   var ch = CacheService.getScriptCache(), k = 'cs_page_' + s.team, page = ch.get(k);
   if (!page) { var m = toolLoadBusinessManager(OR_MANUAL_ + s.team); if (!m || m.error || !m.content) return ''; page = cs_page_(m.content); ch.put(k, page, 1800); }
+  if (brief) return '\n\n[사건 담당자 — ' + s.team + '] 너는 이 사건을 맡은 ' + s.team + ' 담당자 한 명이다. 아래는 네가 지킬 기준이다.\n' + page;
   return '\n\n[사건 담당자 — ' + s.team + '] 너는 이 사건을 맡은 ' + s.team + ' 담당자 한 명이다. 이 사건에 들어오는 말씀·서류·고객 글은 모두 네가 받아 끝까지 한다.\n'
     + '- 세무사님 말씀이 아래 기준보다 먼저다. 직접 시키신 일을 매뉴얼을 들어 거절하지 않는다. 걸리는 것은 한 줄로 알린다.\n'
     + '- (앞의 [업무지시] 줄보다 이 글이 먼저) 이 사건 일을 work_order로 ' + s.team + '에 다시 맡기지 않는다. 다른 팀의 전문 일이고 여기서 끝낼 수 없을 때만 그 일 하나를 떼어 맡긴다(do=create, team). 결과는 이 대화로 돌아온다.\n'
@@ -800,6 +801,7 @@ function cs_log_(job) {
   var end = job.status === 'error' ? '멈춤' : job.status === 'stopped' ? '그만두심' : (al.k ? al.k === '여쭘' : /[?？][\s*)」]*$/.test(reply)) ? '여쭘' : '끝남';
   cs_logAdd_({ team: cs_teamOf_(caseId), caseId: caseId, name: lc.name, kind: job.kind === 'follow' ? '서류·글' : '직접', text: caseProcAiMask_(String(job.q || '')), work: did.save || did.work ? '일' : '', end: end,
     doc: r.file || '', rev: r.err ? '못 함' : r.skip || r.n == null ? '' : r.n, won: Math.round(((job.usage && +job.usage.usd) || 0) * CASEPROC_AI_KRW_), note: job.status === 'error' ? job.error : '' });
+  if (job.kind === 'follow') nfQDone_(caseId, job); // 함께 맡긴 물음 가운데 남은 것은 세무사님 차례로
 }
 // 팀마다 한 주 통계 — 맡은 사건은 작업관리에서 지금 세고, 한 일은 일지에서 센다
 function cs_week_(from, to) {

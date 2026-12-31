@@ -97,8 +97,8 @@ const MODEL_CONFIG = {
 };
 // [2026-12-30 가-3] 서버가 쓰는 Claude 모델 이름은 여기 세 줄뿐 — 새 모델로 바꾸거나 되돌릴 때 이 줄만 고친다(화면은 aichat.html NXAI_MID_MODEL·NXAI_HIGH_MODEL).
 //  다른 파일 맨 위(파일을 읽을 때 도는 자리)에서는 쓰지 않는다 — 파일 싣는 차례에 따라 아직 없을 수 있다. 함수 안에서만 쓴다.
-const DEFAULT_MODEL = 'claude-sonnet-5-6'; // 중간 — 넥스 대화·물음 풀기·미리 읽기. 모델을 적지 않은 일감(저절로 이어 하기·업무지시·텔레그램)도 이것
-const HIGH_MODEL = 'claude-opus-5-6';      // 높음 — 어려운 판단·밤 검토서·조언
+const DEFAULT_MODEL = 'claude-sonnet-5-6'; // 중간 — 넥스 대화·담당자가 먼저 보기. 모델을 적지 않은 일감(저절로 이어 하기·업무지시·텔레그램)도 이것
+const HIGH_MODEL = 'claude-opus-5-6';      // 높음 — 어려운 판단·조언
 // [2026.10.09] AI 사용 전략 2단계 — 판단이 필요 없는 단순 읽기·뽑아내기·짧은 문구 만들기는 저가 모델로.
 // (세무사님 원칙: GAS로 되는 건 토큰 0, 단순 작업은 싼 AI, 비싼 AI는 전략·판단에만)
 const LIGHT_MODEL = 'claude-haiku-4-5-20251001';
@@ -2185,12 +2185,12 @@ function dispatchClientAction0_(body) {
   if (body.action === 'save_times') return jsonResponse(saveTimesRead_());
   if (body.action === 'aw_notice_seen') return jsonResponse(awNoticeSeen_(body)); // [2026.11.04 혼자 도는] 「답하실 것」 알림 확인(지움)
   if (body.action === 'aw_nightly_now') return jsonResponse(awNightly_()); // [2026.11.04 혼자 도는] 설정 › 점검·쓰임 탭 「지금 점검」 카드 「혼자 도는 점검 지금」 단추 — 밤 점검을 지금 돌림(시험용)
-  // [2026.11.14 밤 내부검토서 갱신] 쓰는 흔적(화면 10분마다) · 설정 › 조직·지침 탭 「밤 검토서 갱신」 카드(목록·고르기·한 사건 지금 돌려 보기)
+  // [2026.11.14 밤 내부검토서 갱신] 쓰는 흔적(화면 10분마다) · 설정 › 조직·지침 탭 「사건 받은함·밤 모으기」 카드(받은함·한 사건 지금 맡기기)
   if (body.action === 'nx_ping') return jsonResponse({ ok: true });
   if (body.action === 'nr_status') { nrEnsureTrigger_(); return jsonResponse(nrStatus_()); }
   // [2026-12-01 📊 무료 몫] 설정 › 점검·쓰임 탭 「무료 몫」 카드 — 지금 표·지금 재기·월 예산과 몫 적기(UsageWatch.js, 0원)
   if ((body.action === 'uw_status' || body.action === 'uw_run' || body.action === 'uw_set' || body.action === 'uw_budget' || body.action === 'uw_budget_set') && typeof uwDispatch_ === 'function') return jsonResponse(uwDispatch_(body));
-  if (body.action === 'nr_run_case') { const c = akReadCase_(String(body.caseId || '')); if (!c) return jsonResponse({ ok: false, error: '사건을 찾지 못함' }); const ids = nrCaseReviews_(c).map(function (x) { return x.fileId; }); return jsonResponse(ids.length ? Object.assign({ ok: true }, nrReviewCase_(c, ids, Date.now() + 300000)) : { ok: false, error: '이 사건 「보고서」 폴더에 내부 검토서가 없음' }); }
+  if (body.action === 'nr_run_case') return jsonResponse(nfNow_(String(body.caseId || '')));
   if (body.action === 'bg_failed_act') return jsonResponse(bgqFailedAct_(body)); // [2026.11.03] 뒤에서 할 일 실패 — 다시 하기·지우기(대시보드 「답하실 것」)
   if (body.action === 'comm_request_confirm') return jsonResponse(commRequestConfirm_(body));
   if (body.action === 'comm_request_done') return jsonResponse(commRequestDone_(body)); // [2026.10.28] PC Claude가 요청을 고쳤다고 처리 내역 남기기(tools/request-done.js)
@@ -9920,7 +9920,7 @@ function todoList_() {
     out.예약결과 = ((o && o.bookings) || []).filter(function (b) { return b.status === '확정' && !b.caseId && !(b.reservedDate && b.reservedDate < bkStale) && ((!b.result && b.reservedDate && b.reservedDate < today) || (b.linkCandidates && b.linkCandidates.length)); }).length;
   } catch (e) {}
   // [2026.11.12 넥스 질문 정리 계획서 ④ — 세무사님 "날짜제한을 둔 자체가 바보짓이고, 이게 급한 일로 분류해야 하는지도 의문"] 넥스 질문은 급한 일이 아니다 —
-  //  장부 열린 칸은 GAS가 못 푼 것을 넥스가 먼저 보고(cpNexQuestionWake_), 남은 것만 그 사건 안(사실 장부 ④ 물어볼 것)에서 묶음으로 여쭙는다. 여기(대시보드·휴대폰 창구·현황판)에는 싣지 않는다.
+  //  장부 열린 칸은 GAS가 못 푼 것을 넥스가 먼저 보고(cpNexPrereadWake_), 남은 것만 그 사건 안(사실 장부 ④ 물어볼 것)에서 묶음으로 여쭙는다. 여기(대시보드·휴대폰 창구·현황판)에는 싣지 않는다.
   //  (예전엔 수정일 날짜 값을 글자로 비교해 14일 거름이 죽어 시트 앞 12건만 보였다 — 실상 점검서 20261112)
   _lap('예약');
   try { out.고객서류 = custUploadsRecent_(3).slice(0, 10); } catch (e) {} _lap('고객서류');
@@ -18787,7 +18787,6 @@ function t6ApplyRead_(c, body) {
 //        ③ 변동 틱 직후 그 사건의 넥스를 깨워(서버 함수 — AI 열쇠는 서버에만) 🆕/✏만 읽고 기록부에 "읽음(넥스·시각·파일·한 줄 요약)", 영향 있어 보이면 채팅 기록·알림에 한 줄 보고(칸은 바꾸지 않음). 사건별 "넥스 미리 읽기 끔" 스위치, 비용(토큰) 기록
 //  "gas속에 ai를 가두지 마라" — 감시 대상은 GAS 체크 목록·폴더 판정과 무관하게 사건 폴더의 모든 파일(시스템 파일만 뺌). 넥스가 무엇을 읽을지는 넥스가 정한다.
 // =========================================================
-var CP_WATCH_PENDING_ = 'cp_watch_pending'; // 밤에 변동이 생긴 사건 — 아침 첫 틱에 넥스를 깨울 목록
 // [2026.10.28 속도 ③바퀴 ④] GAS ①②③이 돈 뒤 읽은 길 기록 — 10분 안에 직결(Cloud Run)이 읽었다고 적혀 있으면 그 기록을 지키고 'GAS도 돌음'만 덧붙인다(가상양도30: timing은 직결인데 readRoute가 GAS로 덮여 둘이 안 맞았음)
 function cpReadRouteLog_(caseId, src) { try { caseProcPatch_(caseId, function (sv) { sv.readRouteLog = (Array.isArray(sv.readRouteLog) ? sv.readRouteLog : []).concat([{ at: caseProcNow_(), src: String(src).slice(0, 60), 길: sv.readRoute ? sv.readRoute.길 : '' }]).slice(-8); }); } catch (e) {} } // [2026.10.28 ④바퀴 ⓔ] 누가 언제 readRoute를 썼는지(원인 찾기용)
 function cpWatchNight_(d) { const h = Number(Utilities.formatDate(d || new Date(), 'Asia/Seoul', 'H')); return h >= 22 || h < 7; }
@@ -18831,6 +18830,7 @@ function cpWatchCase_(c, opt) {
   if (!first) Object.keys(fp0).forEach(function (id) { if (!fp1[id]) changes.push({ at: now, kind: '없어짐', id: id, name: fp0[id].n, dir: fp0[id].d || '', m: 0, nexSeen: true }); });
   caseProcPatch_(c.id, function (sv) {
     sv.fileFp = fp1; sv.watch = { at: now, n: files.length, first: first };
+    changes.forEach(function (x) { if (!x.nexSeen && nfNoNeed_(x)) { x.nexSeen = true; x.seenBy = 'GAS'; } }); // [2026-12-30 헛일 줄이기] 우리가 쓴 보고서·서버가 떼어 온 서류·낸 신고서는 본 것으로
     if (changes.length) {
       const prev = Array.isArray(sv.fileChanges) ? sv.fileChanges : [];
       // 같은 파일의 아직 넥스가 못 본 변동이 있으면 그 줄을 새 변동으로 바꾼다(겹쳐 쌓지 않음)
@@ -18842,7 +18842,7 @@ function cpWatchCase_(c, opt) {
   const realCh = changes.filter(function (x) { return x.by !== 'GAS 금융'; }); // 금융 서버 결과물만 바뀐 바퀴는 장부 다시 모으기·사건 줄도 돌리지 않음(S-0052)
   if (changes.length) caseProcHypTextsForget_(c.id); // [2026.10.28 속도 B] 메모·의뢰서가 바뀌었을 수 있다
   // [2026-12-02 저절로 이어 하기] 검토서를 쓰는 중인 사건에 새·바뀐 서류가 오면 줄에 적는다 — 1분 틱(nfRun_)이 조용해진 뒤 넥스에게 검토를 잇게 한다(NexFollow.js)
-  try { if (!first && realCh.length && typeof nfNote_ === 'function') nfNote_(c, files, realCh); } catch (e) {}
+  try { if (!first && realCh.length && typeof nfNote_ === 'function') nfNote_(c, realCh); } catch (e) { console.error('사건 받은함에 적지 못함(밤 모으기가 다시 넣음): ' + (e && e.message || e)); }
   // [2026.12.01] 저절로 정리 줄 — 감시가 찾은 새·바뀜·옮겨 온 사진·PDF의 폴더(처음 대조면 뜻 없는 이름 폴더). 수정 시각이 옛 파일(스캔·PC에서 넣음)도 정리되게
   try { if (typeof atWatchNote_ === 'function' && (first || changes.length)) atWatchNote_(c, files, changes, first); } catch (e) {}
   // [2026.11.13 5차 라] 폴더에 없는 파일의 장부 줄 — 실사건 장부에 옮기거나 이름이 바뀐 파일 셋의 줄이 남아 넥스가 "파일이 없어 못 읽음"을 세무사님께 넘겼다
@@ -18920,9 +18920,7 @@ function cpNexChatNote_(c, text, tag) {
   } catch (e) { return { ok: false, error: String(e && e.message || e).slice(0, 120) }; }
 }
 // [2026.11.12 넥스 질문 정리 계획서 ②] 넥스 선처리 — GAS가 세운 물음(넥스 차례)을 넥스가 먼저 푼다. 세무사님 원문 "넥스선처리를 미리읽기 틱에 얹는 것은 맞는데, 진행중인 사건만을 대상으로 해야 한다"
-//  · 줄 서기: ledgerQWrite_가 새 물음을 세우면 cpNexQEnqueue_, 밤 점검(awQuestionsNightly_)이 진행 사건을 훑어 다시 세움
-//  · 틱마다 한 사건, 상태 「진행」·가상 아님·스위치 켬·AI 지휘 켬·낮(22~07시 밖)일 때만. 도구: case_files·file_read·case_ledger(set/ask)·close_question·questions_done
-//  · 넥스가 못 정한 것은 case_ledger do=ask(group 붙여)로 세무사님 차례로 넘긴다 — 세무사님께는 사실 장부 ④ 물어볼 것에 묶음으로 보인다
+//  [2026-12-31 한 길로] 따로 돌던 줄을 없애고 사건 받은함(NexFollow.js nfNoteQ_)에 넣는다 — 서류·고객 글과 함께 담당자가 한 번에 본다. 못 정한 것은 세무사님 차례로(cpNexQHand_)
 // [2026.11.13 5차 마] 열린 문서 바로 저장 — 세무사님 말씀(마지막 말)이 "반영·수정·고쳐·작성·저장·업데이트·합치·넣어·삽입·추가·바꿔"면 화면이 수정안을 바로 저장한다
 //  (실사건 11-06 "저장되지 않았다", 넥스가 「[이 수정안으로 저장]을 눌러 주세요」를 10번 넘게 말함). "수정안만·보여만·저장하지 마"면 예전처럼 수정안만. 세무사님 11-13 "당장 수정하라"(5차 정하실 것 ① 권장안)
 function nxDocAutoSave_(body) {
@@ -18935,30 +18933,19 @@ function nxDocAutoSave_(body) {
   if (/[?？]\s*$|(까|나요|가요|는지|을지|ㄹ지|인가|일까|할까|될까|좋을까|맞나|맞는가|없나|있나|되나)\s*[.!]?\s*$/.test(t.trim())) return false;
   return /반영|수정|고쳐|고치|작성|저장|업데이트|갱신|합치|합쳐|넣어|삽입|추가|바꿔|바꾸|정리|보완/.test(t);
 }
-var CP_NEXQ_PENDING_ = 'cp_nexq_pending', CP_NEXQ_SUPPRESS_ = false;
+var CP_NEXQ_SUPPRESS_ = false; // 첫 바퀴가 물음을 세우는 동안 true — 받은함에 넣지 않는다
 // [2026-12-02] 뒤에서 도는 넥스 첫 글 끝에 붙는 사건 형편(NexFollow.js nfBgContext_) — 없거나 못 만들면 빈 글
 function nfBgTail_(c) { try { const t = typeof nfBgContext_ === 'function' ? nfBgContext_(c) : ''; return t ? '\n\n' + t : ''; } catch (e) { return ''; } }
-function cpNexQEnqueue_(caseId) {
-  const id = String(caseId || ''); if (!id || CP_NEXQ_SUPPRESS_) return;
-  const props = PropertiesService.getScriptProperties();
-  let q = []; try { q = JSON.parse(props.getProperty(CP_NEXQ_PENDING_) || '[]'); } catch (e) { q = []; }
-  if (q.indexOf(id) === -1) { q.push(id); props.setProperty(CP_NEXQ_PENDING_, JSON.stringify(q.slice(-60))); }
+// 넥스가 풀어 보고도 남은 물음 — 아직 넥스 차례로 열려 있으면 세무사님 차례로(GAS만, 0원)
+function cpNexQHand_(caseId, items) {
+  try {
+    ledgerMutate_(caseId, function (L) {
+      let n = 0;
+      items.forEach(function (it) { const r = it.path && L.rows && L.rows[it.path]; if (r && /^(물어볼것|증빙받을것)$/.test(String(r.state || '')) && r.turn !== '세무사님') { r.turn = '세무사님'; n++; } });
+      return n;
+    });
+  } catch (e) {}
 }
-function cpNexQuestionRun_(started, DEADLINE) {
-  if (Date.now() - started > DEADLINE - 150000) return ''; // 넥스 한 바퀴(최대 2분)가 들어갈 시간이 남아야
-  // [2026.11.14 세무사님 "깨우는 제한을 없애라"] 밤(22~07시)에도 넥스를 깨운다 — 예전 "밤엔 미룸"은 Claude 권장안(10-28)이었고 필요성이 약했다
-  const props = PropertiesService.getScriptProperties();
-  let q = []; try { q = JSON.parse(props.getProperty(CP_NEXQ_PENDING_) || '[]'); } catch (e) { q = []; }
-  if (!q.length) return '';
-  const id = q.shift();
-  if (q.length) props.setProperty(CP_NEXQ_PENDING_, JSON.stringify(q)); else props.deleteProperty(CP_NEXQ_PENDING_);
-  const c = akReadCase_(id); if (!c) return String(id).slice(0, 8) + ': 사건 없음';
-  try { if (typeof nfChatBusy_ === 'function' && nfChatBusy_(c.id)) { cpNexQEnqueue_(c.id); return String(c.사건명 || c.id) + ': 넥스가 이 사건 일을 하는 중 — 미룸'; } } catch (e) {} // [2026-12-02] 대화 넥스 답보다 먼저 끼어들지 않게
-  try { if (typeof nfQuiet_ === 'function' && nfQuiet_(caseProcLoad_(c.id) || {}).wait) { cpNexQEnqueue_(c.id); return ''; } } catch (e) {} // [2026-12-30] 서류가 이어 들어오는 동안은 기다렸다 한 번에
-  let r = null; try { r = cpNexQuestionWake_(c, {}); } catch (e) { r = { ok: false, error: String(e && e.message || e).slice(0, 120) }; }
-  return String(c.사건명 || c.id) + ': ' + (r.skipped || r.error || ('물음 ' + r.asked + '개 → 닫음 ' + r.closed + ' · 적음 ' + r.set + ' · 세무사님께 ' + r.handed + ' · ' + r.won + '원'));
-}
-// ③ 넥스 깨우기 — 변동(🆕/✏)이 있고 진행 중 사건이고 스위치가 켜져 있을 때. 밤(22~07시)이면 미루었다가 아침 첫 틱에. 도구는 case_files·file_read·preread_done 셋뿐(칸은 못 바꿈)
 // [2026-12-03 넥스작업의 GAS화 B3] 미리 읽기 나누기 — gas: GAS가 종류를 정한 서류 / nex: 넥스가 읽을 서류 / wait: GAS 서류 읽기를 기다릴 서류
 var CP_PREREAD_NEX_NAME_ = /메모|의견|예규|판례|심판|질의|회신|소명|호소|답변|검토|요청서|안내문|통지|의뢰/;
 var CP_PREREAD_NEX_ROLES_ = /기타|세무조사 통지서|과세예고통지서|납세고지서|결정통지서|경정청구서|불복|확인서|문답서|신고서/;
@@ -18969,7 +18956,7 @@ function cpPrereadGasSplit_(c, pend) {
   const now = Date.now();
   (pend || []).forEach(function (x) {
     const nm = String(x && x.name || '');
-    if (!nm || CP_PREREAD_NEX_NAME_.test(nm) || /\.(md|txt|hwp|hwpx|doc|docx|eml|msg)$/i.test(nm)) { out.nex.push(x); return; } // 글로 쓴 것·메모·예규·소명 — 넥스가 읽는다
+    if (!nm || nfHot_(nm) || CP_PREREAD_NEX_NAME_.test(nm) || /\.(md|txt|hwp|hwpx|doc|docx|eml|msg)$/i.test(nm)) { out.nex.push(x); return; } // 글로 쓴 것·메모·예규·소명 — 넥스가 읽는다
     const r = rows['doc:' + nm.slice(0, 80) + '.role'];
     const role = r && /^(확정|추정)$/.test(String(r.state || '')) ? String(r.v || '') : '';
     if (role && !CP_PREREAD_NEX_ROLES_.test(role)) { out.gas.push({ x: x, role: role, state: r.state }); return; }
@@ -19151,31 +19138,18 @@ function cpNexMomentWake_(c, items) {
   if (String(c.상태 || '') !== '진행') return { ok: true, skipped: '진행 중 사건이 아님 — 장부 기록만' };
   return cpNexMomentGas_(c, sv, items);
 }
-function cpWatchDefer_(caseId) { try { const props = PropertiesService.getScriptProperties(); let q = []; try { q = JSON.parse(props.getProperty(CP_WATCH_PENDING_) || '[]'); } catch (e) { q = []; } if (q.indexOf(caseId) === -1) q.push(caseId); props.setProperty(CP_WATCH_PENDING_, JSON.stringify(q.slice(-100))); } catch (e) {} }
-// 틱 끝에서 — 이번 틱에 파일이 바뀐 사건 폴더들을 대조하고, 변동이 있으면 넥스를 깨운다(밤이면 미룸). 아침 첫 틱은 미뤄 둔 사건부터
+// 틱 끝에서 — 이번 틱에 파일이 바뀐 사건 폴더들을 대조하고, 변동은 사건 받은함(NexFollow.js nfNote_)에 넣는다. 담당자를 깨우는 것은 nfRun_ 하나 [2026-12-31 한 길로]
 // [2026.12.23 설정 탭 일소 ㉡ 가] 세무사님 「권커푸배」(1분 틱 계획서 12-17) — 매분 할 까닭 없는 일은 간격을 둔다. 처음이거나 간격이 지났으면 true(그리고 표시)
-//  이음챗 글 장부 훑기(nfEumScan_): 3분 — 고객 글 반응은 어차피 마지막 글 뒤 10분 조용할 때(nfQuiet_)라 늦어도 몇 분
+//  이음챗 글 장부 훑기(nfEumScan_): 3분 — 고객 글 반응은 어차피 마지막 글 뒤 10분 조용할 때(nfRun_)라 늦어도 몇 분
 function cpGap_(key, sec) {
   try { const c = CacheService.getScriptCache(); if (c.get(key)) return false; c.put(key, '1', Math.max(30, Number(sec) || 60)); } catch (e) {}
   return true;
 }
 function cpWatchTick_(touched, started, DEADLINE, mark0) {
   const mark = function (n) { try { if (mark0) mark0(n); } catch (e) {} }; // [2026-12-24 1분 예약 줄이기 ①] 일마다 걸린 시간
-  const out = { cases: 0, changes: 0, woke: 0, deferred: 0, lines: [] };
-  const props = PropertiesService.getScriptProperties();
-  const wake = function (c) {
-    if (Date.now() - started > DEADLINE) return;
-    // [2026-12-02] 그 사건 넥스 일감이 도는 중이거나 저절로 이어 하기 줄에 서 있으면 미리 읽기를 미룬다 — 대화 넥스의 답보다 뒤 일 글이 먼저 끼어들었다(실사건 12-02 23:18·23:20). 다음 틱에 다시 보고, 그사이 넥스가 읽은 서류는 변동에서 빠진다
-    try { if (typeof nfChatBusy_ === 'function' && (nfChatBusy_(c.id) || nfHolds_(c.id))) { cpWatchDefer_(c.id); out.deferred++; out.lines.push(String(c.사건명 || c.id) + ': 넥스가 이 사건 일을 하는 중 — 미리 읽기 미룸'); return; } } catch (e) {}
-    // [2026-12-10 모두 반응] 사건 시계 — 서류·고객 글이 이어 들어오는 동안은 미룬다(마지막 것 뒤 10분 조용하면, 이어 들어오면 첫 것부터 1시간에 한 번)
-    try { if (typeof nfQuiet_ === 'function') { const qz = nfQuiet_(caseProcLoad_(c.id) || {}); if (qz.wait) { cpWatchDefer_(c.id); out.deferred++; out.lines.push(String(c.사건명 || c.id) + ': 마지막으로 들어온 것 뒤 ' + qz.mins + '분 — 조용해지면 넥스 미리 읽기'); return; } } } catch (e) {}
-    let r = null; try { r = cpNexPrereadWake_(c, {}); } catch (e) { r = { ok: false, error: String(e && e.message || e) }; }
-    if (r && r.deferred) out.deferred++; else if (r && !r.skipped) out.woke++;
-    out.lines.push(String(c.사건명 || c.id) + ': ' + (r.skipped || r.error || ('읽음 ' + r.read + '/' + r.files + (r.impact ? ' · 보고' : '') + ' · ' + r.won + '원')));
-  };
+  const out = { cases: 0, changes: 0, woke: 0, lines: [] };
   try { if (typeof finNowRun_ === 'function') { const fn = finNowRun_(started, DEADLINE); if (fn) out.lines.push(fn); } } catch (e) { out.lines.push('금융거래 즉시 실패: ' + String(e && e.message || e).slice(0, 80)); } // [2026-12-24] 「지금 다시 셈」 줄 — 맨 먼저
   try { cpLedgerStaleRun_(started, DEADLINE).forEach(function (s) { out.lines.push('장부 갱신 ' + s); }); } catch (e) {} // [2026.10.29] 미뤄 둔 사건 장부 갱신부터(밤에도 — GAS만, 0원)
-  { let q = []; try { q = JSON.parse(props.getProperty(CP_WATCH_PENDING_) || '[]'); } catch (e) { q = []; } if (q.length) { /* [2026.11.14] 예전 밤에 미뤄 둔 줄이 남아 있으면 지금 깨운다(밤 제한 없앰) */ props.deleteProperty(CP_WATCH_PENDING_); q.forEach(function (id) { if (touched[id]) return; const c = akReadCase_(id); if (c) wake(c); }); } }
   mark('감시 — 금융거래 즉시·미뤄 둔 장부');
   Object.keys(touched).forEach(function (fid) {
     if (Date.now() - started > DEADLINE) return;
@@ -19187,20 +19161,16 @@ function cpWatchTick_(touched, started, DEADLINE, mark0) {
     if (!w || !w.ok) return;
     if (w.first && typeof tsOn_ === 'function' && tsOn_('night')) try { cpFirstPassOne_(c); } catch (e) {} // 처음 맞춘 사건(폴더가 막 생김) — 첫 바퀴는 기다리지 않고 여기서
     if (how === 'sweep' && !w.first && typeof tsLate_ === 'function') tsLate_(c, w.changes);
-    if (touched[fid] === 'sweep' && !(w.changes || []).length) return; // [2026.12.01] 돌아가며 본 사건에 바뀐 것이 없으면 넥스를 깨우지 않는다(비용 0)
     out.changes += (w.changes || []).length;
     if (w.ledger) { out.ledger = (out.ledger || 0) + 1; out.lines.push(String(c.사건명 || c.id) + ': 장부 ' + (w.ledger.deferred ? '갱신 미룸(시간)' : w.ledger.ok ? '바로 갱신 — 서류 사실 ' + ((w.ledger.sum && w.ledger.sum.사실) || 0) + '건' : '갱신 못 함')); }
-    if (cpWatchPending_(caseProcLoad_(c.id) || {}).length) wake(c);
   });
   mark('감시 — 바뀐 서류 맞춤');
   try { if (typeof nfEumScan_ === 'function' && (typeof tsEumDue_ !== 'function' || tsEumDue_()) && cpGap_('nf_eum_gap', 170)) { if (typeof tsEumDone_ === 'function') tsEumDone_(); nfEumScan_(started, DEADLINE).forEach(function (s) { out.lines.push('이음챗 글 ' + s); }); } } catch (e) { out.lines.push('이음챗 글 훑기 실패: ' + String(e && e.message || e).slice(0, 80)); } // [2026-12-10 모두 반응] 고객 글 → 사건 기록·장부 기록·반응 줄(GAS, 0원)
   mark('감시 — 이음챗 글 훑기');
-  try { if (typeof nfRun_ === 'function') nfRun_(started, DEADLINE).forEach(function (s) { out.lines.push('저절로 이어 하기 ' + s); out.follow = (out.follow || 0) + 1; }); } catch (e) { out.lines.push('저절로 이어 하기 실패: ' + String(e && e.message || e).slice(0, 80)); } // [2026-12-02] 검토서 작성 중 새 서류 → 넥스가 검토를 잇고 텔레그램 보고
+  try { if (typeof nfRun_ === 'function') nfRun_(started, DEADLINE).forEach(function (s) { out.lines.push('담당자 깨우기 ' + s); out.woke++; }); } catch (e) { out.lines.push('저절로 이어 하기 실패: ' + String(e && e.message || e).slice(0, 80)); } // [2026-12-02] 검토서 작성 중 새 서류 → 넥스가 검토를 잇고 텔레그램 보고
   mark('감시 — 저절로 이어 하기');
   try { if (typeof or_tick_ === 'function') { var orT = or_tick_(); if (orT) { if (orT.error) out.lines.push('업무지시 실패: ' + String(orT.error).slice(0, 80)); else if (orT.fixed || orT.ended || orT.started) out.lines.push('업무지시 고침 ' + (orT.fixed || 0) + ' · 끝남 ' + (orT.ended || 0) + (orT.started ? ' · 시작 ' + orT.started : '')); } } } catch (e) { out.lines.push('업무지시 실패: ' + String(e && e.message || e).slice(0, 80)); } // [2026-12-25 업무지시] 
   mark('감시 — 업무지시');
-  try { const qw = cpNexQuestionRun_(started, DEADLINE); if (qw) { out.lines.push('넥스 질문 풀기 ' + qw); out.nexq = (out.nexq || 0) + 1; } } catch (e) { out.lines.push('넥스 질문 풀기 실패: ' + String(e && e.message || e).slice(0, 80)); } // [2026.11.12 질문 정리 ②]
-  mark('감시 — 넥스 물음 풀기');
   try { const fp = cpFirstPassScan_(started, DEADLINE); if (fp) out.lines.push('첫 바퀴 ' + fp); } catch (e) { out.lines.push('첫 바퀴 찾기 실패: ' + String(e && e.message || e).slice(0, 80)); } // [2026.11.13 5차 가]
   mark('감시 — 첫 바퀴 찾기');
   try { cpFlowQueueRun_(started, DEADLINE).forEach(function (s) { out.lines.push('장부 적기 ' + s); out.flow = (out.flow || 0) + 1; }); } catch (e) { out.lines.push('장부 적기 실패: ' + String(e && e.message || e).slice(0, 100)); } // [2026.10.29 계획서 2단계]
@@ -19400,12 +19370,12 @@ function cpPrereadTick() { // 시간 트리거가 부르는 이름(끝에 _ 없�
     tpMark('깨우기·몫 받아 적기');
     try { if (Date.now() - started < DEADLINE - 15000 && typeof fmTick_ === 'function') fmTick_(); } catch (e) {} // [2026-12-24 빠른 자리] 시트가 바뀐 때만 목록 사본 맞추기
     tpMark('빠른 자리(목록 사본)');
-    if (watch && (watch.changes || watch.woke)) try { console.log('[감시] 사건 ' + watch.cases + ' · 변동 ' + watch.changes + ' · 넥스 깨움 ' + watch.woke + ' · 미룸 ' + watch.deferred + ': ' + watch.lines.join(' / ')); } catch (e) {}
+    if (watch && (watch.changes || watch.woke)) try { console.log('[감시] 사건 ' + watch.cases + ' · 변동 ' + watch.changes + ' · 받은함 처리 ' + watch.woke + ': ' + watch.lines.join(' / ')); } catch (e) {}
     if (read) try { console.log('[미리 읽기] ' + read + '개 읽음(본 파일 ' + seen + ', 글자기억 파일 ' + memWrote + ') ' + Math.round((Date.now() - started) / 1000) + '초: ' + names.slice(0, 8).join(', ')); } catch (e) {}
   } catch (e) { try { console.log('[미리 읽기] 오류: ' + (e && e.message || e)); } catch (e2) {} }
   finally {
     // [2026.10.23 속도 특단조치 T1] 마지막 틱 기록 — 트리거가 실제로 도는지를 화면(사건처리 step 'preread')에서 확인할 수 있게. 콘솔 로그는 아무도 보지 않았다
-    try { props.setProperty('cp_preread_last', JSON.stringify({ at: caseProcNow_(), ms: Date.now() - started, read: read, seen: seen, memWrote: memWrote, names: names.slice(0, 8), watch: watch ? { cases: watch.cases, changes: watch.changes, woke: watch.woke, deferred: watch.deferred, lines: (watch.lines || []).slice(0, 5), error: watch.error } : null, health: health, tidy: tidy ? tidy.slice(0, 5) : null })); } catch (e3) {}
+    try { props.setProperty('cp_preread_last', JSON.stringify({ at: caseProcNow_(), ms: Date.now() - started, read: read, seen: seen, memWrote: memWrote, names: names.slice(0, 8), watch: watch ? { cases: watch.cases, changes: watch.changes, woke: watch.woke, lines: (watch.lines || []).slice(0, 5), error: watch.error } : null, health: health, tidy: tidy ? tidy.slice(0, 5) : null })); } catch (e3) {}
     lease.release();
     try { if (typeof uwPollLight_ === 'function') uwPollLight_(); } catch (e) {} // 30분마다 — 관리 서버 이음챗 기다려 받기 동시 수
     try { if (typeof uwAddRun_ === 'function') uwAddRun_('1분 틱', Date.now() - uwT0); } catch (e) {}

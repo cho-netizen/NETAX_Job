@@ -27,7 +27,7 @@ class FakeDate extends RealDate { constructor(...a) { if (a.length) super(...a);
 const props = {}, cache = {};
 const SV = {}; // 사건 기록
 const CASE = { id: 'c1', 사건명: '가상갑 양도 신고', 상태: '진행', 폴더ID: 'F' };
-let FILES = [], JOBS = {}, OPEN = [], SENT = [], CHAT = [], CONVS = {}, LOGS = [], QUEUE = { q: [], moment: [] }, WOKE = [], NIGHTS = [];
+let FILES = [], JOBS = {}, OPEN = [], SENT = [], CHAT = [], CONVS = {}, LOGS = [], QUEUE = { q: [], moment: [] }, WOKE = [], NIGHTS = [], LIGHT = { impact: true }, /* 싼 길의 가짜 답 — 글을 못 읽은 서류는 싼 길을 거쳐 검토서로 이어진다 */ LLOG = [];
 const ctx = {
   Date: FakeDate, JSON, Math, Object, Array, String, Number, RegExp, console,
   Utilities: { formatDate: (d, tz, f) => { const k = new RealDate(d.getTime() + 9 * 3600000).toISOString(); return f === 'yyyy-MM-dd' ? k.slice(0, 10) : f === 'yyyyMMdd_HHmm' ? k.slice(0, 16).replace(/[-:T]/g, '') : k.slice(0, 19).replace('T', ' '); } },
@@ -59,7 +59,7 @@ const ctx = {
   nxJob_openList_: () => OPEN.slice(),
   nxJob_load_: id => JOBS[id] || null,
   nxJob_create_: body => { JOBS[body.jobId] = { id: body.jobId, convId: body.convId, caseId: body.context.linkedCase.id, q: body.q, kind: body.kind, status: 'run', createdMs: NOW, base: { context: body.context, tg: body.tg }, messages: body.messages, maxRounds: body.maxRounds }; OPEN.push(body.jobId); return { id: body.jobId }; },
-  cpNexQEnqueue_: id => { QUEUE.q.push(id); }, cpNexQuestionWake_: c => { WOKE.push('q'); return { asked: 1, closed: 0, set: 0, handed: 0, won: 0 }; },
+  cpNexPrereadWake_: (c, o) => { WOKE.push(o); return Object.assign({ ok: true, impact: false, line: '', closed: 0, set: 0, handed: 0, won: 1 }, LIGHT); }, cpNexQHand_: () => {}, cpPrereadGasSplit_: (c, p) => ({ gas: [], wait: [], nex: p }), cpPrereadGasMark_: () => {}, LEDGER_DOC_ROLES_: ['기타'], caseProcAiCut_: (x, n) => String(x).slice(0, n), ledgerLoad_: () => ({ rows: {}, log: LLOG }), nrTs_: x => Date.parse(String(x).replace(' ', 'T') + ':00+09:00'), cpPrereadAtMs_: x => Date.parse(String(x).replace(' ', 'T') + ':00+09:00'), nrFiled_: () => false, nrProtected_: () => ['세무사님 문단'], nrSnapRead_: () => null,
   cpNexMomentAdd_: (id, items) => { QUEUE.moment.push({ id, items }); }, cpNexMomentWake_: () => { WOKE.push('m'); return { impact: false, won: 0 }; },
   // 이음챗
   eumCases_: () => [], eumCaseRooms_: () => [{ pid: 'r1', 고객ID: 'k1', 이름: '가상갑' }], eumCasesOf_: () => ({ own: [CASE] }),
@@ -70,9 +70,9 @@ vm.createContext(ctx);
 const nfSrc = read('NexFollow.js');
 ok(!!nfSrc, 'NexFollow.js가 있다');
 if (nfSrc) vm.runInContext(nfSrc, ctx);
-['cpWatchCase_', 'cpNexWroteSame_', 'cpWatchPending_', 'cpNexQuestionRun_', 'cpNexMomentRun_', 'nfBgTail_', 'tcPdfConvName_', 'tcCaseKnownNames_'].forEach(n => { const s = pick(SRC.code, n); if (s) vm.runInContext(s, ctx); });
+['cpWatchCase_', 'cpNexWroteSame_', 'cpWatchPending_', 'cpNexMomentRun_', 'nfBgTail_', 'tcPdfConvName_', 'tcCaseKnownNames_'].forEach(n => { const s = pick(SRC.code, n); if (s) vm.runInContext(s, ctx); });
 { const i = SRC.eum.findIndex(l => l.startsWith('var EUM_DOC_SYN_')); if (i >= 0) { let j = i; while (!/\];\s*$/.test(SRC.eum[j])) j++; vm.runInContext(SRC.eum.slice(i, j + 1).join('\n') + '\n' + ['eumDocNorm_', 'eumDocKey_', 'eumDocSame_'].map(n => pick(SRC.eum, n)).join('\n'), ctx); } }
-vm.runInContext("var TC_NO_NEW_OCR_ = false; var CP_NEXQ_PENDING_ = 'cp_nexq_pending', CP_NEXQ_SUPPRESS_ = false, CP_NEX_MOMENT_ = 'cp_nex_moment';", ctx);
+vm.runInContext("var TC_NO_NEW_OCR_ = false; var CP_NEXQ_SUPPRESS_ = false, CP_NEX_MOMENT_ = 'cp_nex_moment';", ctx);
 ['nxJob_dropSeenDocs_', 'nxJob_appendToConv_', 'nxJob_snap_'].forEach(n => { const s = pick(SRC.job, n); if (s) vm.runInContext(s, ctx); });
 // [2026-12-23] 봇 글 재검토 — 저절로 이어 하기는 🤖 머리·「알림:」 한 줄·「그대로」 안 보냄(Telegram.js 도우미 함께)
 ctx.tg_nightNote_ = k => { NIGHTS.push(k); };
@@ -81,9 +81,10 @@ ctx.tg_ackDrop_ = () => {};
 { const s = pick(SRC.at, 'atDropDupImgs_'); if (s) vm.runInContext(s, ctx); }
 const has = n => typeof ctx[n] === 'function';
 const min = n => { NOW += n * 60000; };
+const held = () => !!JSON.parse(props.NF_FOLLOW || '{}').c1; // 사건 받은함에 있나
 
 // ── 사건 폴더: 검토서 작성 중, 서류 몇 개
-const F = (id, name, dir, extra) => Object.assign({ id, name, dir, size: 100, modified: NOW, kind: 'doc' }, extra || {});
+let fz = 100; const F = (id, name, dir, extra) => Object.assign({ id, name, dir, size: ++fz, modified: NOW, kind: 'doc' }, extra || {});
 FILES = [F('rv', '개별검토서_일시적2주택비과세.md', '보고서'), F('d1', '등기부_가상동.pdf', '제출자료'), F('memo', '의뢰서_양도신고.md', '')];
 CONVS.convfile = { id: 'conv1', caseId: 'c1', messages: [{ role: 'user', content: '일시적2주택 비과세 해당여부를 먼저 검토하라' }, { role: 'assistant', content: '조건부입니다 — 신규주택 계약서가 필요합니다.' }] };
 SV.c1 = { remaining: [{ id: 'ledger:신규주택 취득일 — 잔금청산일', turn: '세무사님', text: '신규주택 취득일 — 잔금청산일 확인할 매매계약서·잔금 영수증이 필요합니다' }], decisions: {} };
@@ -105,7 +106,7 @@ console.log('\n② 새 서류가 들어오면');
 min(1);
 FILES.push(F('j1', 'Screenshot_1.jpg', '제출자료', { kind: 'image', size: 777 }), F('j2', 'Screenshot_1.jpg', '제출자료', { kind: 'image', size: 777 }));
 w = watch();
-ok(has('nfHolds_') && ctx.nfHolds_('c1'), '검토서가 있는 사건에 새 서류가 오면 이어 하기 줄에 선다');
+ok(held(), '검토서가 있는 사건에 새 서류가 오면 이어 하기 줄에 선다');
 let lines = has('nfRun_') ? ctx.nfRun_(NOW, 300000) : [];
 ok(Object.keys(JOBS).length === 0, '바로 시작하지 않는다(조용해지길 기다림)');
 min(3); // 저절로 정리: 사진 → PDF(원본은 _원본사진으로, 같은 사진 하나는 중복으로 옮김)
@@ -126,15 +127,14 @@ if (job) {
   ok(job.kind === 'follow' && job.base.tg && job.base.tg.auto && job.base.context.linkedCase.id === 'c1' && job.convId === 'conv1', '일감이 그 사건·그 대화에 이어지고 텔레그램 보고 표시가 있다');
   ok((QUEUE.tgjobs || []).indexOf(jid) !== -1, '곧바로 돌릴 줄에 선다');
   ok((SV.c1.fileChanges || []).filter(x => x.id === 'p1').every(x => x.nexSeen), '그 서류는 미리 읽기가 또 깨어나지 않게 본 것으로');
-  ok(!ctx.nfHolds_('c1') && SV.c1.nexFollow.runs.length === 1, '줄에서 빠지고 사건 기록에 남는다');
+  ok(!held() && SV.c1.nexFollow.runs.length === 1, '줄에서 빠지고 사건 기록에 남는다');
 }
 
 // ③ 넥스가 일하는 동안 뒤 일은 미룸
 console.log('\n③ 넥스가 그 사건 일을 하는 동안');
 ok(has('nfChatBusy_') && ctx.nfChatBusy_('c1') === true && ctx.nfChatBusy_('other') === false, '그 사건 일감이 도는 중임을 안다(다른 사건은 아님)');
-props.cp_nexq_pending = JSON.stringify(['c1']); WOKE = []; QUEUE.q = [];
-let qr = ctx.cpNexQuestionRun_(NOW, 600000);
-ok(WOKE.length === 0 && QUEUE.q.indexOf('c1') !== -1, '물음 풀기는 깨우지 않고 줄에 다시 세운다 — ' + qr);
+{ props.NF_FOLLOW = JSON.stringify({ c1: { at: NOW - 3 * 3600000, last: NOW - 3 * 3600000, ids: [], q: 1 } }); WOKE = []; const l0 = props.NF_FOLLOW_LAST; delete props.NF_FOLLOW_LAST; const n0 = Object.keys(JOBS).length; ctx.nfRun_(NOW, 600000);
+ok(!WOKE.length && Object.keys(JOBS).length === n0 && held(), '받은함은 깨우지 않고 그대로 둔다'); delete props.NF_FOLLOW; if (l0) props.NF_FOLLOW_LAST = l0; }
 props.cp_nex_moment = JSON.stringify([{ id: 'c1', items: ['새 쟁점'] }]); WOKE = []; QUEUE.moment = [];
 let mr = ctx.cpNexMomentRun_(NOW, 600000);
 ok(WOKE.length === 0 && QUEUE.moment.length === 1, '중요한 순간도 깨우지 않고 줄에 다시 세운다 — ' + (mr[0] || ''));
@@ -169,8 +169,6 @@ if (job) {
   ok(last.role === 'assistant' && /^📎 저절로 이어 하기 — 새 서류/.test(last.content) && /비과세 요건 충족/.test(last.content), '대화에 넥스 글로 남는다(무슨 일이었는지 머리에)');
   ok(!ms.some(m => m.role === 'user' && /저절로 이어 하기/.test(m.content)), '세무사님이 하신 말처럼 넣지 않는다');
   ok(ctx.nfChatBusy_('c1') === false, '끝난 뒤에는 뒤 일을 막지 않는다');
-  WOKE = []; props.cp_nexq_pending = JSON.stringify(['c1']); ctx.cpNexQuestionRun_(NOW, 600000);
-  ok(WOKE.indexOf('q') !== -1, '끝난 뒤 물음 풀기가 다시 돈다');
 }
 
 // ④ 뒤 일 첫 글의 사건 형편
@@ -181,8 +179,8 @@ ok(/잔금청산일/.test(tail), '받기로 한 증빙·열린 물음');
 ok(/세무사님: 가상아파트 취득계약서를 확인해야/.test(tail) && /고객: \(글 없음\) \[파일 Screenshot_1\.jpg\]/.test(tail), '이음챗 요청과 고객이 보낸 파일');
 ok(/「일시적2주택 비과세 해당여부를 먼저 검토하라」/.test(tail) && !/저절로 이어 하기 — 새 서류/.test(tail.split('최근 하신 말씀')[1] || ''), '세무사님이 넥스 창에서 하신 말씀(넥스 글은 아님)');
 ok(/「무관」「기타」로 정하거나/.test(tail), '「무관」으로 적기 전에 맞대어 보라는 읽는 법');
-['cpNexQuestionWake_', 'cpNexPrereadWake_'].forEach(n => ok(/nfBgTail_\(c\)/.test(pick(SRC.code, n)), n + ' 첫 글에 사건 형편이 붙는다'));
-ok(/nfChatBusy_\(c\.id\) \|\| nfHolds_\(c\.id\)/.test(pick(SRC.code, 'cpWatchTick_')) && /nfRun_\(started, DEADLINE\)/.test(pick(SRC.code, 'cpWatchTick_')), '1분 틱이 미리 읽기를 미루고 이어 하기를 돌린다');
+['cpNexPrereadWake_'].forEach(n => ok(/nfBgTail_\(c\)/.test(pick(SRC.code, n)), n + ' 첫 글에 사건 형편이 붙는다'));
+ok(/nfRun_\(started, DEADLINE\)/.test(pick(SRC.code, 'cpWatchTick_')) && !/cpNexPrereadWake_/.test(pick(SRC.code, 'cpWatchTick_')), '1분 틱은 받은함(nfRun_)만 돌리고 따로 깨우지 않는다');
 
 // ② 덧 — 넥스가 이미 읽은 서류·하루 한도·검토서 없는 사건
 console.log('\n② 덧 — 하지 않는 경우');
@@ -195,9 +193,9 @@ if (has('nfRun_')) {
   // [2026-12-30] 3시간 사이·하루 2번 — 넘친 서류는 버리지 않고 다음 차례에 함께
   const go = () => { lines = ctx.nfRun_(NOW, 300000); return Object.keys(JOBS).length; }, day0 = NOW;
   NOW = Date.parse('2026-12-04T09:00:00+09:00'); FILES.push(F('p3', '이체내역1.pdf', '제출자료', { size: 301 })); watch(); min(21); ok(go() === 1, '첫 번');
-  OPEN = []; min(5); FILES.push(F('p31', '이체내역2.pdf', '제출자료', { size: 302 })); watch(); min(30); ok(go() === 1 && ctx.nfHolds_('c1'), '3시간 안에는 다시 돌지 않고 줄에 둔다');
+  OPEN = []; min(5); FILES.push(F('p31', '이체내역2.pdf', '제출자료', { size: 302 })); watch(); min(30); ok(go() === 1 && held(), '3시간 안에는 다시 돌지 않고 줄에 둔다');
   min(160); ok(go() === 2, '3시간이 지나면 둘째 번');
-  OPEN = []; min(5); FILES.push(F('p32', '이체내역3.pdf', '제출자료', { size: 303 })); watch(); min(240); ok(go() === 2 && ctx.nfHolds_('c1'), '하루 2번을 넘으면 그날은 줄에 둔다');
+  OPEN = []; min(5); FILES.push(F('p32', '이체내역3.pdf', '제출자료', { size: 303 })); watch(); min(240); ok(go() === 2 && held(), '하루 2번을 넘으면 그날은 줄에 둔다');
   NOW = Date.parse('2026-12-05T00:10:00+09:00'); ok(go() === 3 && /이체내역3/.test(Object.values(JOBS)[2].messages[0].content), '다음 날 그 서류로 돈다');
   OPEN = []; delete props.NF_FOLLOW_LAST; min(5); FILES.push(F('p33', '이체내역3(1).pdf', '제출자료', { size: 303 })); watch(); min(21); ok(go() === 3, '크기까지 같은 서류를 다시 보내면 돌지 않는다 — ' + (lines[0] || ''));
   const no = ['보고서_외부/설명서.pdf|보고서_외부', '건축물대장_가상동 1.pdf|확보자료', '토지이용계획_토지이음_가상동 1.pdf|확보자료', '납부서_가상갑.pdf|', '양도소득세_신고서.pdf|', '접수증.pdf|', 'x.pdf|양도코리아'];
@@ -205,12 +203,15 @@ if (has('nfRun_')) {
   NOW = Math.max(NOW, day0); JOBS = {}; OPEN = [];
   SV.c1.nexFollow.runs = [];
   FILES = FILES.filter(f => f.id !== 'rv'); min(1); FILES.push(F('p4', '주민등록초본.pdf', '제출자료')); watch();
-  ok(!ctx.nfHolds_('c1'), '검토서가 없는 사건은 줄에 서지 않는다(예전처럼 미리 읽기만)');
+  ok(held(), '검토서가 없는 사건도 같은 받은함에');
+  WOKE = []; delete props.NF_FOLLOW_LAST; min(21); lines = ctx.nfRun_(NOW, 300000);
+  ok(WOKE.length === 1 && WOKE[0].files.some(f => f.id === 'p4') && !Object.keys(JOBS).length && !held(), '검토서가 없으면 싼 길로 한 번 — ' + (lines[0] || ''));
+  SV.c1.fileChanges.forEach(x => { x.nexSeen = true; });
   FILES.push(F('rv', '개별검토서_일시적2주택비과세.md', '보고서')); watch();
   min(1); FILES.push(F('n1', '개별검토서_일시적2주택비과세.md', '보고서', { id: 'n1x' })); SV.c1.nexWrote = {}; watch();
-  ok(!ctx.nfHolds_('c1'), '보고서 폴더에 생긴 파일(넥스·세무사님이 쓴 글)은 들어온 서류가 아니다');
+  ok(!held(), '보고서 폴더에 생긴 파일(넥스·세무사님이 쓴 글)은 들어온 서류가 아니다');
   props.NF_FOLLOW_OFF = '1'; min(1); FILES.push(F('p5', '가족관계증명서.pdf', '제출자료')); watch();
-  ok(!ctx.nfHolds_('c1'), '끄기(NF_FOLLOW_OFF = 1)면 줄에 서지 않는다'); delete props.NF_FOLLOW_OFF;
+  ok(!held(), '끄기(NF_FOLLOW_OFF = 1)면 줄에 서지 않는다'); delete props.NF_FOLLOW_OFF;
 }
 
 // ⑨ GAS 관련성 판정
@@ -236,15 +237,32 @@ if (has('nfRelate_')) {
   ctx.ledgerLoad_ = () => ({ rows: { 'ev:잔금': { state: '증빙받을것', label: '잔금 이체확인증', ask: '잔금 실제 지급일' }, 'x.y': { state: '확정', label: '매매계약서' } } });
   const b3 = ctx.nfRelateBase_(CASE, { remaining: [], decisions: {} }, null);
   ok(b3.ev.length === 1 && /잔금 이체확인증/.test(b3.ev[0]), '장부의 「증빙받을것」 줄도 받기로 한 증빙으로 본다(확정 줄은 아님)');
-  delete ctx.ledgerLoad_;
+  ctx.ledgerLoad_ = () => ({ rows: {}, log: LLOG });
   // 흐름 — 무관만 오면 넥스를 부르지 않는다
+  LIGHT = {};
   OPEN = []; JOBS = {}; SENT = []; CHAT = []; SV.c1.nexFollow = { runs: [] }; SV.c1.nexRead = {}; delete props.NF_FOLLOW;
   { const seen = {}; FILES = FILES.filter(f => (f.id === 'rv' || f.id === 'd1') && !seen[f.id] && (seen[f.id] = 1)); } watch(); delete props.NF_FOLLOW; // 검토서와 예전부터 있던 등기부만 남김
   min(1); FILES.push(F('u1', '국민연금 가입증명서_20261130.pdf', '제출자료')); TEXTS.u1 = T.pension; watch(); min(21); delete props.NF_FOLLOW_LAST;
   lines = ctx.nfRun_(NOW, 300000);
   ok(Object.keys(JOBS).length === 0 && SENT.length === 0, '무관한 서류만 오면 넥스 일감도 텔레그램도 없다 — ' + (lines[0] || ''));
   ok(CHAT.length === 1 && CHAT[0].tag === 'GAS 새 서류 확인' && /국민연금 가입증명서_20261130\.pdf/.test(CHAT[0].text) && /검토를 잇지 않았습니다/.test(CHAT[0].text), '대화에 GAS 글 한 줄');
-  ok((SV.c1.fileChanges || []).filter(x => x.id === 'u1').every(x => x.nexSeen) && !ctx.nfHolds_('c1'), '그 서류로 미리 읽기도 깨우지 않고 줄에서 빠진다');
+  ok((SV.c1.fileChanges || []).filter(x => x.id === 'u1').every(x => x.nexSeen) && !held(), '그 서류로 미리 읽기도 깨우지 않고 줄에서 빠진다');
+  // [2026-12-31 한 길로] 모르는 서류뿐이면 싼 길로 먼저 — 달라질 만하지 않으면 거기서 끝, 달라질 만하면 검토서를 잇는다
+  min(1); FILES.push(F('k0', '스캔0000.pdf', '제출자료')); watch(); min(21); delete props.NF_FOLLOW_LAST; WOKE = []; lines = ctx.nfRun_(NOW, 300000);
+  ok(WOKE.length === 1 && WOKE[0].quiet && !Object.keys(JOBS).length, '모르는 서류뿐 → 싼 길로 읽고 끝 — ' + (lines[0] || '')); SV.c1.fileChanges.forEach(x => { x.nexSeen = true; });
+  min(1); FILES.push(F('k9', '스캔0009.pdf', '제출자료')); watch(); min(21); delete props.NF_FOLLOW_LAST; WOKE = []; LIGHT = { impact: true }; ctx.nfRun_(NOW, 300000);
+  ok(WOKE.length === 1 && Object.keys(JOBS).length === 1, '달라질 만하면 이어서 검토서 일감 하나'); LIGHT = {}; OPEN = []; JOBS = {};
+  // 일감 만들기가 안 되면 10분 뒤 다시, 세 번까지 — 싼 길을 되풀이하지 않는다
+  { const mk = ctx.nxJob_create_; ctx.nxJob_create_ = () => ({ error: '막힘' }); min(1); FILES.push(F('k8', '스캔0008.pdf', '제출자료')); watch(); min(21); delete props.NF_FOLLOW_LAST; WOKE = []; LIGHT = { impact: true };
+    for (let i = 0; i < 6; i++) { ctx.nfRun_(NOW, 300000); min(11); } ok(WOKE.length === 1 && !held(), '일감을 못 만들어도 AI는 한 번만 — ' + WOKE.length); ctx.nxJob_create_ = mk; LIGHT = {}; SV.c1.fileChanges.forEach(x => { x.nexSeen = true; }); }
+  // 급한 서류 — 3분, 3시간 사이 없이, 무관이라도 읽는다
+  min(1); delete props.NF_FOLLOW; FILES.push(F('h1', '과세예고통지서.pdf', '제출자료')); TEXTS.h1 = T.pension; watch(); props.NF_FOLLOW_LAST = JSON.stringify({ c1: { t: NOW, d: new RealDate(NOW + 9 * 3600000).toISOString().slice(0, 10), n: 2 } }); min(4); WOKE = []; ctx.nfRun_(NOW, 300000);
+  ok(WOKE.length === 1 && WOKE[0].files[0].id === 'h1', '과세예고 통지는 4분 만에, 하루 두 번을 다 썼어도 본다'); SV.c1.fileChanges.forEach(x => { x.nexSeen = true; });
+  // 세무사님이 정하신 값 — 한 번만
+  LLOG = [{ by: '세무사님', what: '값 정함', path: 'a0.price', detail: '5억', at: ctx.caseProcNow_() }, { by: '넥스', what: '값 정함', path: 'a0.x', at: ctx.caseProcNow_() }, { by: '세무사님', what: '값 정함', path: 'doc:가.role', at: ctx.caseProcNow_() }];
+  delete props.NF_FOLLOW_LAST; delete props.NF_FOLLOW; WOKE = []; let gt = ctx.nfGather_(CASE, SV.c1); ok(gt && gt.sets === 1 && !WOKE.length && !Object.keys(JOBS).length, '밤 모으기는 넣기만(AI 0번), 세무사님 값 하나만 센다');
+  min(21); ctx.nfRun_(NOW, 300000); const js = Object.values(JOBS)[0], ps = js ? js.messages[0].content : ''; ok(/a0\.price — 5억/.test(ps) && !/a0\.x/.test(ps) && /세무사님 문단/.test(ps) && !WOKE.length, '정하신 값은 검토서 일감으로, 세무사님 문단과 함께');
+  ok(ctx.nfGather_(CASE, SV.c1) === null, '넘긴 값은 다음 밤에 다시 넣지 않는다'); LLOG = []; OPEN = []; JOBS = {}; WOKE = [];
   // 흐름 — 관련·무관·모름이 섞여 오면
   min(1); FILES.push(F('r1', '매매계약서_가상을_20230422.pdf', '제출자료'), F('u2', '국민연금 가입증명서(2).pdf', '제출자료'), F('k1', '스캔0001.pdf', '제출자료'));
   TEXTS.r1 = T.contract; TEXTS.u2 = T.pension; watch(); min(21); delete props.NF_FOLLOW_LAST; CHAT = []; lines = ctx.nfRun_(NOW, 300000);

@@ -72,11 +72,11 @@ const ctx = {
   getDefaultFolder: () => folderObj('ROOT'),
   work_getCases: () => ({ cases }), awCases_: () => cases, awVirtual_: () => false, akReadCase_: (id) => cases.find(c => c.id === id),
   caseProcLoad_: (id) => clone(svs[id] || {}), caseProcPatch_: (id, fn) => { const s = svs[id] || (svs[id] = {}); fn(s); },
-  caseProcLogTo_: (sv, e) => { (sv.workLog = sv.workLog || []).push(e); }, caseProcHypTextsForget_: () => {},
+  caseProcLogTo_: (sv, e) => { (sv.workLog = sv.workLog || []).push(e); }, caseProcHypTextsForget_: () => {}, nfNoNeed_: () => false,
   cpWatchFiles_: (c) => walk(c.폴더ID, '', []),
   t6PrereadDirectOn_: () => true, cpFlowQueueAdd_: (id, w, k) => flows.push(w),
-  cpNexPrereadWake_: (c) => { wakes.push(c.id); return { read: 0, files: 0, won: 0 }; },
-  cpLedgerStaleRun_: () => [], cpNexQuestionRun_: () => '', cpFirstPassScan_: () => '', cpFlowQueueRun_: () => [], cpNexMomentRun_: () => [],
+  nfNote_: (c) => { wakes.push(c.id); return true; },
+  cpLedgerStaleRun_: () => [], cpFirstPassScan_: () => '', cpFlowQueueRun_: () => [], cpNexMomentRun_: () => [],
   caseProcParsed_: (f) => { const n = scans.find((s, i) => 'P' + i === f.id); return n && n[2] > 1 ? { sg: Array.from({ length: n[2] }, (_, k) => [k, '서류' + (k + 1)]) } : { sg: [] }; },
   t6OcrMemWrite_: () => ({}),
   // [2026-12-10] 나누기 후보는 글자 전체로 본다(atSplitCand_) — 서류 여럿 든 스캔은 발급확인번호가 서류 수만큼, 한 장짜리는 하나
@@ -89,7 +89,7 @@ const ctx = {
 vm.createContext(ctx);
 const BF = (fs.readFileSync(path.join(G, 'AutoTidy.js'), 'utf8').match(/AT_BACKFILL_PROP_ = '([^']+)'/) || [])[1] || 'AUTOTIDY_BACKFILL_20261201'; // 배포 뒤 한 번 훑기 속성 이름(판마다 바뀜)
 const parts = [
-  pickVar(/^var CASEPROC_SKIP_DIR_RE_/), pickVar(/^var CP_PREREAD_SINCE_/), pickVar(/^var CP_WATCH_PENDING_/),
+  pickVar(/^var CASEPROC_SKIP_DIR_RE_/), pickVar(/^var CP_PREREAD_SINCE_/),
   ...['tcBlandName_', 'caseProcScanBase_', 'caseProcScanSerial_', 'caseProcFolderRule_', 'caseIsFiledReturnFolder_', 'tcIsSubmitDir_', 'caseProcRefDirName_', 'tcIsOrigPhotoDir_', 'tcFolderKey_',
     'caseClosed_', 'caseProcNow_', 'cpNexWroteSame_', 'cpWatchCaseOf_', 'cpWatchPending_', 'cpPrereadInCases_', 't6CaseFolderOf_', 'cpWatchCase_', 'cpWatchTick_', 'cpPrereadTick'].map(pick),
   fs.readFileSync(path.join(G, 'AutoTidy.js'), 'utf8')
@@ -157,7 +157,7 @@ const w0 = wakes.filter(x => x === 'C2').length;
 tick10('17:51:00'); tick('17:51:30'); ok(!props.AUTOTIDY_PENDING || !JSON.parse(props.AUTOTIDY_PENDING).SUB2, '10분 안의 다음 틱은 돌아가며 보기를 건너뜀'); tick10('18:01:00'); // 진행 사건 둘을 돌아가며 — 10분 간격 두 번에 C2를 봄
 ok(Q().SUB2, '처음 대조에서 뜻 없는 이름 사진이 든 폴더를 줄에 세움');
 ok(!Q().CASE2, '뜻 있는 이름만 있는 폴더는 세우지 않음');
-ok(wakes.filter(x => x === 'C2').length === w0, '돌아보기만 한 사건(바뀐 것 없음)에서는 넥스를 깨우지 않음');
+ok(wakes.filter(x => x === 'C2').length === w0, '돌아보기만 한 사건(바뀐 것 없음)은 받은함에 넣지 않음');
 mkFile('O3', '20260101_0001.pdf', 'SUB2', T('08:00:00'), T('08:00:00')); // 웹에서 옮겨 넣음 — 두 시각 모두 옛
 delete props.AUTOTIDY_PENDING;
 tick10('18:11:00'); tick10('18:21:00');
