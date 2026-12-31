@@ -274,7 +274,7 @@ var NX_TOOL_LATER_ = {
   search_address_kakao: { w: /주소/, n: '카카오 주소 찾기' },
   doc_organize: { w: /이름.{0,8}(정리|바꾸|바꿔|붙)|서류.{0,6}정리|나누|합치|합쳐|스캔/, n: '서류 이름 정리·나누기·합치기' },
   set_read_scope: { w: /만\s*읽|읽지|빼라|빼고|읽을\s*(파일|범위)/, n: 'GAS가 읽을 파일 목록 바꾸기' },
-  work_order: { w: /업무지시|지시|시켜|맡겨|맡기|팀/, n: '업무지시 장부' },
+  work_order: { w: /업무지시|지시|시켜|맡겨|맡기|팀|담당(을|자)/, n: '업무지시 장부' },
   tax_gap_case: { w: /건전세정|사각지대/, n: '건전세정 사례' },
   job_open_screen: { w: /화면|열어|띄워|보여/, n: '넥스 화면 열기' },
   navigate_to_folder: { w: /폴더/, n: '화면을 다른 폴더로 옮기기' },
@@ -1776,7 +1776,7 @@ const JOB_AI_TOOLS_ = [
     name: 'work_order', // [2026-12-25 업무지시] NexOrders.js
     description: '업무지시 장부(토큰 0) — 이 대화에서 바로 끝나지 않는 일이나 세무사님이 팀을 짚으신 일을 그 팀에게 정식으로 맡긴다. 팀이 제 매뉴얼을 읽고 뒤에서 일하고, 결과는 「오늘」 화면 「업무지시」 카드에 올라 세무사님이 보시면 닫힌다. do=create(팀을 비우면 GAS가 업무분장표로 가른다. 후보를 돌려주면 말씀의 뜻으로 골라 다시 부름) · list(어떻게 됐나) · move(다른 팀으로) · drop(거두심) · report(지시를 받아 일하는 자리에서만 — 결과·파일 또는 막힌 까닭) · due(총괄실장 자리에서만 — 기한 바꾸기). 지금 답할 수 있는 물음은 적지 않는다.',
     input_schema: { type: 'object', properties: {
-      do: { type: 'string', enum: ['create', 'list', 'report', 'move', 'drop', 'due'] },
+      do: { type: 'string', enum: ['create', 'list', 'report', 'move', 'drop', 'due', 'seat'], description: 'seat — 세무사님이 이 사건 담당 팀을 바꾸실 때(team)' },
       text: { type: 'string', description: 'create — 세무사님 말씀 그대로(줄이거나 넓히지 않음)' },
       team: { type: 'string', description: 'create·move — 팀 이름(예: 법령지침팀)' }, help: { type: 'string', description: 'create — 함께 할 팀' },
       out: { type: 'string', description: 'create — 내놓을 것' }, kind: { type: 'string', enum: ['file', 'answer'], description: 'create — 파일로 내놓나 글로 답하나' },
@@ -2892,6 +2892,7 @@ function buildContextSystemPrompt(basePrompt, body) {
       + ' — 사건 폴더는 위 [현재 화면 상태]의 위치다. 사용자가 특정하지 않으면 이 사건에 대한 질문으로 보고 그 폴더의 자료부터 확인하라.';
     if (ctx.linkedCase.id && ctx.aiPanel && typeof nxCaseChatGuide_ === 'function') dynamicExtra += nxCaseChatGuide_(ctx.linkedCase.id); // [2026.10.29 넥스 하나] 사건을 맡은 넥스의 일하는 방식
     // [2026-12-02 세무사님 「채팅내용은 자동으로 관리가 되지 않는 문제」] 이 사건 고객의 이음챗 대화가 있으면 한 줄만(글 수·마지막·넥스가 읽은 뒤 새 글) — 전문은 넥스가 job_lookup eumchat으로 읽는다(짐 늘리지 않음)
+    if (ctx.linkedCase.id && ctx.aiPanel && !body.order && typeof cs_note_ === 'function') dynamicExtra += cs_note_(ctx.linkedCase.id);
     if (ctx.linkedCase.id && ctx.aiPanel && typeof eumNexCaseHint_ === 'function') { try { const eh = eumNexCaseHint_(ctx.linkedCase.id); if (eh) dynamicExtra += '\n' + eh; } catch (e) {} }
   }
   // [2026.10.23 ㅅ12차 — 점검표 142] 사건처리 넥스가 묻는 중(또는 단추 대기 중)에 세무사님이 채팅으로 답했는데 GAS 규칙이 못 알아들은 말 — 열린 질문 목록과 함께 받아 "어느 질문에 어떤 답"으로 풀어 넣기를 제안한다
@@ -7740,7 +7741,7 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
     const cm = body.costMeta || {}, lastU = (body.messages || []).slice().reverse().filter(function (m) { return m && m.role === 'user' && (typeof m.content === 'string' || (Array.isArray(m.content) && m.content.some(function (b) { return b && b.type === 'text'; }))); })[0];
     const qTxt = lastU ? (typeof lastU.content === 'string' ? lastU.content : lastU.content.filter(function (b) { return b && b.type === 'text'; }).map(function (b) { return b.text; }).join(' ')) : '';
     AI_COST_CTX_ = { kind: typeof NX_CMP_ !== 'undefined' && NX_CMP_ ? '모델 견주기' : '넥스 대화', caseId: nxCaseId_, caseName: String((body.context && body.context.linkedCase && body.context.linkedCase.name) || ''), convId: String(cm.convId || ''), step: cm.round || '', q: qTxt };
-    if (body.order) { AI_COST_CTX_.team = String(body.order.team || ''); AI_COST_CTX_.orderId = String(body.order.id || ''); AI_COST_CTX_.q = String(body.order.text || ''); } // [2026-12-31 예산실] 업무지시는 매뉴얼 글이 아니라 지시 말씀을 적음
+    if (body.order) { AI_COST_CTX_.team = String(body.order.team || ''); AI_COST_CTX_.orderId = String(body.order.id || ''); AI_COST_CTX_.q = String(body.order.text || ''); } else if (nxCaseId_ && typeof cs_teamOf_ === 'function') AI_COST_CTX_.team = cs_teamOf_(nxCaseId_); // [2026-12-31 예산실] 업무지시는 매뉴얼 글이 아니라 지시 말씀을 적음
   } catch (e) { AI_COST_CTX_ = { kind: '넥스 대화', caseId: nxCaseId_ }; }
   const costCtx_ = AI_COST_CTX_; // 도구 실행 중 다른 입구가 AI_COST_CTX_를 바꿔도 이 요청의 기록 정보는 그대로
   if ((nxCaseId_ || teamPick_) && isJobPanel_ && typeof nxCaseChatTools_ === 'function') {

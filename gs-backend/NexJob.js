@@ -192,9 +192,11 @@ function nxJob_applyRes_(job, res) {
   // [2026-12-23 넥스 앱 Claude 수준 C] 끝내기 전 되짚기 — 사건 일에서 답 속 세액 숫자가 이 사건 계산 저장본에 없으면(암산) 한 번만 돌려보낸다
   try {
     const ob = typeof or_back_ === 'function' ? or_back_(job) : ''; // [2026.12.30] 업무지시 — 보고 없이 끝내려 하면 한 번 돌려보냄
-    const back = ob || nxJob_finalCheck_(job, res);
+    const fc = ob ? '' : nxJob_finalCheck_(job, res);
+    let rv = ''; if (!ob && !fc && res.reply && typeof cs_review_ === 'function') { try { rv = cs_review_(job); } catch (eR) { job.csr = { err: String(eR && eR.message || eR).slice(0, 80) }; } } // [2026-12-31 사건 담당자] 검토서는 심사를 거쳐야 끝난다
+    const back = ob || fc || rv;
     if (back) {
-      if (!ob) job.recheck = (job.recheck || 0) + 1;
+      if (fc) job.recheck = (job.recheck || 0) + 1;
       job.messages = job.messages.concat([{ role: 'assistant', content: (Array.isArray(res.assistantContent) && res.assistantContent.length) ? res.assistantContent : [{ type: 'text', text: String(res.reply || '') }] }, { role: 'user', content: [{ type: 'text', text: back }] }]);
       job.round++;
       return 'continue';

@@ -352,6 +352,7 @@ function or_jobDone_(job) {
   or_kick_(); // 기다리던 다음 지시를 1분 점검이 바로 집게
   if (r && r.error) { console.error('업무지시 장부에 결과를 못 적음 ' + od.id + ': ' + r.error); return; } // 1분 점검이 끝난 일감을 보고 다시 적는다
   or_alert_(r && r.row);
+  try { if (r && r.success && !r.skipped) cs_back_(r.row); } catch (e) { console.error('맡긴 일 돌려주기 실패: ' + e.message); }
 }
 // 급한 일이 막히면 봇으로 한 번
 function or_alert_(o) {
@@ -510,7 +511,9 @@ function or_tool_(input, body) {
   if (d === 'list') { var l = or_list_(); return { ok: true, 열린지시: l.rows.map(or_view_), 최근끝: (l.done || []).map(or_view_), 장부로일하는팀: l.teams.filter(function (t) { return t.ready; }).map(function (t) { return t.name; }) }; }
   if (mine && mine.team === OR_CHIEF_ && (d === 'move' || d === 'due')) return or_chief_(d, i, mine);
   if (mine) return { ok: false, error: '지시를 받아 일하는 자리에서는 새 지시를 만들거나 옮기거나 거두지 않는다 — 다른 팀이 할 일이면 result에 적는다' };
+  if (d === 'seat') return lc && lc.id ? cs_set_(lc.id, i.team) : { ok: false, error: '사건이 이어진 대화에서만 담당을 바꾼다' };
   if (d === 'create') {
+    if (lc && lc.id && !i.no_case && i.team && cs_teamOf_(lc.id) === String(i.team).replace(/\s+/g, '')) return { ok: false, 안내: '이 사건의 ' + i.team + ' 담당자가 바로 너다 — 다시 맡기지 말고 이 대화에서 그대로 한다.' };
     var c = or_add_({ text: i.text, team: i.team, help: i.help, out: i.out, kind: i.kind, due: i.due, pri: i.priority, caseId: i.no_case ? '' : (lc && lc.id) || '', from: 'nex' });
     if (c.success) return { ok: true, 지시: or_view_(c.row), 안내: '답에 한 줄만: 「' + c.message + '」 그 일을 여기서 또 하지 않는다.' };
     if (c.needTeam) return { ok: false, 후보: c.cands, 안내: '말씀의 뜻으로 팀을 골라 team에 넣어 다시 부른다. 세무사님께 팀을 여쭙지 않는다.' };
@@ -518,7 +521,7 @@ function or_tool_(input, body) {
     return { ok: false, error: c.message };
   }
   if (d === 'move' || d === 'drop') { var x = d === 'move' ? or_move_(i.id, i.team) : or_drop_(i.id); return x.success ? { ok: true, 지시: or_view_(x.row) } : { ok: false, error: x.message }; }
-  return { ok: false, error: 'do는 create·list·report·move·drop 가운데 하나(due는 총괄실장 자리에서만)' };
+  return { ok: false, error: 'do는 create·list·report·move·drop·seat 가운데 하나(due는 총괄실장 자리에서만)' };
 }
 // [2026-12-31 위임전결규정 4절] 총괄실장 자리에서 — GAS가 못 가른 지시의 팀, GAS가 매긴 기한만 바꾼다
 function or_chief_(d, i, mine) {
@@ -617,4 +620,137 @@ function or_briefLine_() {
   if (wait.length) p.push('확인 기다림 ' + wait.length + (old ? '(사흘 넘음 ' + old + ')' : ''));
   if (late) p.push('늦은 것 ' + late);
   return p.length ? '· 업무지시 — ' + p.join(' · ') : '';
+}
+
+// ═══════════════════════════════════════════════════════════════
+// 사건 담당자 [2026-12-31] — 세무사님 「이미 개별사건에 연결되어 있는데 그것을 굳이 풀어 버릴 필요는 없지 않느냐」
+//  「1개의 양도사건을 처리하는데 양도팀 전체가 움직이는 건 비효율이지않나」 → 「담당자 방식으로 만들기」
+//  사건에 연결된 말씀·서류·고객 글은 총괄실장을 다시 거치지 않고 그 사건 담당자 한 명이 받는다. 새 팀을 만들지 않는다.
+//   ① 담당은 GAS가 업무유형·세목으로 정한다(0원, 저장하지 않으므로 업무유형이 바뀌면 담당도 따라 바뀐다). 세무사님이 정하신 것만 사건에 적는다(sv.seat)
+//   ② 담당자에게는 팀 매뉴얼의 「기준·금지·여쭐 때·내놓을 것」만 싣고, 나머지는 필요할 때 load_business_manager로 펼친다
+//   ③ 검토서를 저장하고 끝내려 하면 심사팀(AI 한 번, 도구 없음)이 먼저 본다. 어긋난 것은 담당자에게 한 번 돌려보낸다
+// ═══════════════════════════════════════════════════════════════
+var CS_FIGHT_ = /조사|해명|소명|불복|이의|심사청구|심판|적부|경정/, CS_ADVICE_ = /자문|상담|컨설팅|가족법인|가업승계/;
+var CS_PAGE_ = /지킬 기준|하면 안 되는|여쭐 때|끝난 것으로 보는/;
+function cs_auto_(c) {
+  var up = String((c && c.업무유형) || ''), nm = String((c && c.사건명) || ''), tax = String((c && c.세목) || '');
+  if (CS_FIGHT_.test(up) || (!up && CS_FIGHT_.test(nm))) return '조사불복팀';
+  if (/가족법인|가업승계/.test(up)) return '자문팀';
+  var tr = tax === 'transfer' || /양도/.test(tax), gi = /^(gift|inheritance)$/.test(tax) || /증여|상속/.test(tax);
+  if (CS_ADVICE_.test(up) && ((/양도/.test(nm) && /증여|상속/.test(nm)) || (!tr && !gi))) return '자문팀'; // 세목 하나인 자문은 그 세목 팀이 맡는다(양도팀·상속증여팀 매뉴얼 「시작하는 때」)
+  return tr ? '양도팀' : gi ? '상속증여팀' : '';
+}
+// 사건 담당 — { team, by } 또는 null(가르지 못함 → 예전처럼 넥스가 한다)
+function cs_seat_(caseId) {
+  caseId = String(caseId || ''); if (!caseId) return null;
+  var ch = CacheService.getScriptCache(), k = 'cs_seat_' + caseId, hit = ch.get(k);
+  if (hit) return JSON.parse(hit);
+  var c = akReadCase_(caseId), out = null;
+  if (c) {
+    var set = (caseProcLoad_(caseId) || {}).seat, nm = (set && set.t) || cs_auto_(c), t = nm ? or_teamByName_(nm) : null;
+    if (t && t.ready) out = { team: t.name, by: set && set.t ? '세무사님' : 'GAS' };
+  }
+  ch.put(k, JSON.stringify(out), 600);
+  return out;
+}
+function cs_teamOf_(caseId) { try { var s = cs_seat_(caseId); return s ? s.team : ''; } catch (e) { return ''; } }
+function cs_set_(caseId, team) {
+  var t = or_teamByName_(team); if (!t) return { ok: false, error: '「' + team + '」은 업무분장표에 없는 팀이다' };
+  if (!t.ready) return { ok: false, error: t.name + '은 매뉴얼 파일이 없어 담당이 될 수 없다' };
+  caseProcPatch_(String(caseId), function (sv) { sv.seat = { t: t.name, at: caseProcNow_() }; caseProcLogTo_(sv, { by: '세무사님', what: '사건 담당', detail: t.name }); });
+  var ch = CacheService.getScriptCache(); ch.remove('cs_seat_' + caseId);
+  return { ok: true, 담당: t.name, 안내: '다음 말씀부터 ' + t.name + ' 담당자가 받는다. 답에는 이 한 줄만.' };
+}
+// 매뉴얼에서 늘 읽을 한 쪽 — 제목으로 골라낸다. 제목이 바뀌어 못 고르면 앞 2,500자
+function cs_page_(man) {
+  var out = String(man || '').split(/\n(?=##\s)/).filter(function (p) { return /^##\s/.test(p) && CS_PAGE_.test(p.split('\n')[0]); }).join('\n').trim();
+  return (out || String(man || '')).slice(0, out ? 5000 : 2500);
+}
+// 사건에 이어진 넥스 대화·이어 하기에 붙는 담당자 자리(Code.js buildContextSystemPrompt). 업무지시 일감에는 붙지 않는다
+function cs_note_(caseId) { try { return cs_noteText_(caseId); } catch (e) { console.error('사건 담당자 붙이기 실패: ' + e.message); return ''; } }
+function cs_noteText_(caseId) {
+  var s = cs_seat_(caseId); if (!s) return '';
+  var ch = CacheService.getScriptCache(), k = 'cs_page_' + s.team, page = ch.get(k);
+  if (!page) { var m = toolLoadBusinessManager(OR_MANUAL_ + s.team); if (!m || m.error || !m.content) return ''; page = cs_page_(m.content); ch.put(k, page, 1800); }
+  return '\n\n[사건 담당자 — ' + s.team + '] 너는 이 사건을 맡은 ' + s.team + ' 담당자 한 명이다. 이 사건에 들어오는 말씀·서류·고객 글은 모두 네가 받아 끝까지 한다.\n'
+    + '- 세무사님 말씀이 아래 기준보다 먼저다. 직접 시키신 일을 매뉴얼을 들어 거절하지 않는다. 걸리는 것은 한 줄로 알린다.\n'
+    + '- (앞의 [업무지시] 줄보다 이 글이 먼저) 이 사건 일을 work_order로 ' + s.team + '에 다시 맡기지 않는다. 다른 팀의 전문 일이고 여기서 끝낼 수 없을 때만 그 일 하나를 떼어 맡긴다(do=create, team). 결과는 이 대화로 돌아온다.\n'
+    + '- 서류 두 개 이상은 file_read의 files로 사실조사팀에 한 번에 맡기고, 세액은 계산 도구로 낸다.\n'
+    + '- 검토서를 저장하고 끝내면 심사팀이 저절로 본다. 돌려보낸 것은 받아들일지 스스로 판단해 고친다.\n'
+    + '- 일하는 차례와 도구가 필요하면 load_business_manager로 「' + OR_MANUAL_ + s.team + '」을 펼친다.\n'
+    + '- 세무사님이 담당을 바꾸라고 하시면 work_order do=seat, team.\n' + page;
+}
+
+// ---------- 심사 ----------
+var CS_REV_MAX_ = 30000, CS_REV_SMALL_ = 400, CS_REV_KEEP_ = 6;
+var CS_REV_SYS_ = '너는 세무사 사무실의 심사팀이다. 담당자가 쓴 검토서가 세무사님께 가기 전에 한 번 본다. 도구는 없다. 글을 고치지 않고 어긋난 것만 짚는다.\n'
+  + '짚을 것은 네 가지뿐이다.\n'
+  + '- 사실: 검토서의 사실이 [세무사님 말씀]·[의뢰서]·[서류 사실]·[장부]와 다르다.\n'
+  + '- 이미있음: 검토서가 확인이 필요하다고 한 것이 위 자료에 이미 있다.\n'
+  + '- 빠짐: 세무사님이 말씀하신 쟁점이나 지시, 의뢰서의 물음이 검토서에 없다.\n'
+  + '- 논리: 검토서 안에서 앞뒤 결론이나 숫자가 서로 어긋난다.\n'
+  + '문장 취향, 더 넣으면 좋을 것, 조문 번호가 맞는지는 짚지 않는다. 자료끼리 다르면 세무사님 말씀, 그중 나중 말씀이 앞선다. 확실한 것만, 중요한 것부터 다섯까지. 없으면 빈 목록을 낸다.\n'
+  + '「검토서」에는 검토서의 글을, 「자료」에는 자료의 글을 8자 이상 글자 그대로 옮긴다(GAS가 대조해 다르면 버린다). 「빠짐」은 검토서 칸을, 「논리」는 자료 칸에 어긋나는 검토서의 다른 글을 옮긴다.\n'
+  + 'JSON만 낸다: {"짚음":[{"갈래":"사실|이미있음|빠짐|논리","검토서":"","자료":"","까닭":"한 문장"}]}';
+function cs_flat_(s) { return String(s == null ? '' : s).normalize('NFC').replace(/[\s*_`#>|]+/g, ''); }
+function cs_paras_(t) { return String(t || '').split(/\n+/).map(cs_flat_).filter(function (p) { return p.length > 1; }); }
+function cs_hash_(s) { var h = 5381; for (var i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return h.toString(36); }
+// 이 일감에서 저장한 검토서 — 저장 도구를 불렀고, 일감이 시작된 뒤 실제로 바뀐 파일
+function cs_reviewFile_(job, c) {
+  var used = (job.messages || []).some(function (m) { return m && m.role === 'assistant' && Array.isArray(m.content) && m.content.some(function (b) { return b && b.type === 'tool_use' && /^(save_file_to_folder|edit_drive_file|apply_document_edit)$/.test(b.name); }); });
+  if (!used) return null;
+  return nfReviews_(caseProcNexAllFiles_(c) || []).filter(function (f) { return (Number(f.modified) || 0) >= (Number(job.createdMs) || 0); })[0] || null;
+}
+function cs_sources_(c, sv, job) {
+  var out = [], files = caseProcNexAllFiles_(c) || [], add = function (h, t, n) { t = String(t || '').trim(); if (t) out.push('[' + h + ']\n' + t.slice(0, n)); };
+  var said = []; try { said = nfOwnerSaid_(c.id, 12); } catch (e) {}
+  if (job.kind !== 'follow' && job.q && said.indexOf(job.q) < 0) said.push(job.q);
+  add('세무사님 말씀 — 아래로 갈수록 나중', said.map(function (s) { return '- ' + String(s).replace(/\s+/g, ' ').slice(0, 700); }).join('\n').slice(-7000), 7000);
+  try { files.filter(function (f) { return /의뢰서/.test(nfc_(f.name)) && !nfKeepDir_(String(f.dir || '')); }).slice(0, 2).forEach(function (f) { add('의뢰서 ' + nfc_(f.name), tc_docText_(f), 6000); }); } catch (e) {}
+  try { var ff = sv.ff || {}, fs = files.filter(function (f) { return ff[f.id] && ff[f.id].v === ffVer_(f); }); add('서류 사실 — 사실조사팀', ffLines_(fs, ff), 12000); } catch (e) {}
+  add('장부', ffLedger_(c, 5000), 5000);
+  return out.join('\n\n');
+}
+// 끝내기 직전(NexJob.js nxJob_applyRes_) — 돌려보낼 글, 없으면 ''. 결과는 job.csr에 남아 답 아래 회색 줄로 보인다
+function cs_review_(job) {
+  if (!job || job.csr || (typeof NX_CMP_ !== 'undefined' && NX_CMP_)) return '';
+  var caseId = nxJob_caseId_(job); if (!caseId) return '';
+  if (job.kind !== 'order' && !cs_seat_(caseId)) return '';
+  var c = akReadCase_(caseId), f = c && cs_reviewFile_(job, c); if (!f) return '';
+  var sv = caseProcLoad_(caseId) || {}, seen = (sv.csr || {})[f.id];
+  var text = caseProcAiMask_(nfc_(DriveApp.getFileById(f.id).getBlob().getDataAsString('UTF-8'))), ps = cs_paras_(text), hs = ps.map(cs_hash_);
+  if (seen) { // 지난 심사 뒤 새로 쓰거나 고친 문단이 적으면 다시 보지 않는다(한 줄 고칠 때마다 돈이 들지 않게)
+    var old = {}; seen.h.forEach(function (x) { old[x] = 1; });
+    if (ps.filter(function (p, i) { return !old[hs[i]]; }).join('').length < CS_REV_SMALL_) { job.csr = { skip: 1 }; return ''; }
+  }
+  var src = caseProcAiMask_(cs_sources_(c, sv, job)), ai = ''; try { ai = (or_teamByName_('심사팀') || {}).ai || ''; } catch (e) {}
+  var r = caseProcAiCall_(or_aiFor_('심사팀', ai).model || DEFAULT_MODEL, CS_REV_SYS_, null, [{ role: 'user', content: src + '\n\n[검토서 — ' + f.name + (text.length > CS_REV_MAX_ ? ' · 앞 ' + CS_REV_MAX_ + '자만' : '') + ']\n' + text.slice(0, CS_REV_MAX_) }], 6000, 'low', { kind: '검토서 심사', caseId: caseId, caseName: String(c.사건명 || ''), team: '심사팀' });
+  var list = null;
+  if (r && !r.error) { var t = String(caseProcAiText_(r.json) || ''), a = t.indexOf('{'), b = t.lastIndexOf('}'); try { list = JSON.parse(t.slice(a, b + 1)).짚음; } catch (e) { list = null; } }
+  if (!Array.isArray(list)) { job.csr = { err: String((r && r.error) || '답을 읽지 못함').slice(0, 80) }; return ''; }
+  var rv = cs_flat_(text), sf = cs_flat_(src), has = function (h, q) { q = cs_flat_(q); return q.length >= 6 && h.indexOf(q) >= 0; };
+  var good = list.filter(function (x) {
+    if (!x || !/^(사실|이미있음|빠짐|논리)$/.test(x.갈래)) return false;
+    return x.갈래 === '빠짐' ? has(sf, x.자료) : x.갈래 === '논리' ? has(rv, x.검토서) && has(rv, x.자료) && cs_flat_(x.검토서) !== cs_flat_(x.자료) : has(rv, x.검토서) && has(sf, x.자료);
+  }).slice(0, 5);
+  job.csr = { n: good.length, cut: list.length - good.length, file: f.name };
+  caseProcPatch_(caseId, function (s2) { var m = s2.csr || {}; delete m[f.id]; m[f.id] = { h: hs.slice(0, 600), at: caseProcNow_() }; Object.keys(m).slice(0, -CS_REV_KEEP_).forEach(function (k) { delete m[k]; }); s2.csr = m; });
+  if (!good.length) return '';
+  var lines = good.map(function (x, i) { return (i + 1) + '. [' + x.갈래 + '] ' + (x.갈래 === '빠짐' ? '' : '검토서 「' + String(x.검토서).slice(0, 160) + '」 ↔ ') + '자료 「' + String(x.자료).slice(0, 200) + '」 — ' + String(x.까닭 || '').slice(0, 200); }).join('\n');
+  if ((job.round || 0) + 4 >= (job.maxRounds || 0)) { job.csr.left = good.map(function (x) { return String(x.까닭 || x.자료).slice(0, 100); }).join(' / '); return ''; } // 고칠 단계가 없으면 세무사님께 그대로 보인다
+  job.csr.sent = 1;
+  return '[심사팀 → 담당자 — GAS 자동, 넥스만 보는 줄] 「' + f.name + '」에서 어긋난 것 ' + good.length + '가지다. 양쪽 글은 GAS가 원문에 있는지 대조했다.\n' + lines
+    + '\n하나씩 자료와 맞대어, 맞으면 edit_drive_file로 그 자리만 고치고(장부도 틀렸으면 함께) 틀린 지적이면 그대로 둔다. 새로 넓게 찾지 않는다. '
+    + (job.kind === 'order' ? '고친 뒤 work_order do=report로 결과 전체를 다시 보고한다.' : '고친 뒤 처음 하려던 답을 다시 쓴다(이 심사 이야기는 결론이 바뀐 때만 한 줄).');
+}
+function cs_line_(job) {
+  var r = job && job.csr; if (!r || r.skip) return '';
+  if (r.err) return '심사 못 함(' + r.err + ')';
+  return !r.n ? '심사 — 어긋난 것 없음' : r.left ? '심사가 짚은 ' + r.n + '가지를 고치지 못함: ' + r.left : '심사가 짚은 ' + r.n + '가지를 담당자가 다시 봄';
+}
+// 사건에서 떼어 맡긴 일이 끝나면 그 사건 대화로 결과를 돌려준다 — 담당자가 다음 차례에 이어 읽는다(0원)
+function cs_back_(o) {
+  if (!o || !o.caseId || !/^(확인 기다림|막힘)$/.test(o.status)) return;
+  var c = akReadCase_(o.caseId); if (!c) return;
+  cpNexChatNote_(c, (o.status === '막힘' ? '못 함 — ' + o.why : o.result) + (o.files ? '\n파일: ' + o.files : ''), o.team + ' 보고 ' + o.id);
 }

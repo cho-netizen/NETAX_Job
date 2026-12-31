@@ -230,6 +230,7 @@ function nxGateGasLine_(job, r) {
     if (a.tax) { parts.push(a.tax.bad ? '세액 숫자 ' + a.tax.bad + '개가 계산 저장본에 없음' : '세액 대조 맞음'); if (a.tax.bad) bad = true; }
   });
   if (parts.length > 3) parts = parts.slice(-3);
+  var cs = typeof cs_line_ === 'function' ? cs_line_(job) : ''; if (cs) { parts.push(cs); if (job.csr.err || job.csr.left) bad = true; }
   if (r.rep) parts.push('앞서 여쭌 것 ' + r.rep + '건은 그대로 남아 있음');
   if (r.cut === 'ai' || r.cut === 'gas') parts.push('긴 답을 줄였습니다');
   return { text: parts.join(' · '), bad: bad };

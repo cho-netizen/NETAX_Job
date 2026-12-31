@@ -58,7 +58,7 @@ const OR_GUARD_KEEP_DO_ = {
   tax_gap_case: 'list read add',
   wehago: 'status find flow account clients dash agent open menu screen read save acctPlan vat wht pay efstat efrep inc corp filecheck',
   wetax: 'status find menus open read fill step',
-  work_order: 'create list report move drop due'
+  work_order: 'create list report move drop due seat'
 };
 
 // 그냥 두는 도구(조회·계산·초안·기록). calculate_로 시작하는 계산기는 모두 둠
