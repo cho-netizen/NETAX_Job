@@ -447,7 +447,7 @@
       a.addEventListener('mouseenter', function(){
         clearTimeout(window.nxSideAIPeekT_);
         if (a.classList.contains('expanded') || a.classList.contains('nxai-away')) return;
-        if (window.nxAiOnBoard_) return; // [2026-12-31] 대시보드(오늘·주간)에서는 스쳐도 안 열림 — 띠를 누르거나 밀어 꺼내실 때만
+        if (window.nxAiOnBoard_) return; // [2026-12-31] 개별 사건·거래처가 아닌 화면에서는 스쳐도 안 열림 — 띠를 누르거나 밀어 꺼내실 때만
         window.nxSideAIPeekT_ = setTimeout(function(){ a.classList.add('expanded'); }, 300);
       });
       a.addEventListener('mouseleave', function(){
@@ -523,7 +523,7 @@
     window.addEventListener('resize', nxSideMenuScrollBtns_);
     function nxSidePinned_(){
       var a = document.getElementById('sideAI'); if (a && a.classList.contains('nx-big')) return true; // [2026.12.03] 넓은 화면 「크게」로 자리를 차지한 넥스 창은 바깥을 눌러도 접지 않는다
-      if (window.nxAiHeld_ && window.nxAiHeld_()) return false; // [2026-12-31] 대시보드에서는 고정해 두셨어도 꺼낸 창이 바깥을 누르면 접힌다
+      if (window.nxAiHeld_ && window.nxAiHeld_()) return false; // [2026-12-31] 개별 사건·거래처가 아닌 화면에서는 고정해 두셨어도 꺼낸 창이 바깥을 누르면 접힌다
       try { return localStorage.getItem('nx_side_pin') === '1'; } catch (e) { return false; }
     }
     document.addEventListener('click', function(e){
