@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-31 07:01 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-31 07:29 UTC) -->
   <base target="_top">
   <!-- [2026-12-24] 공용 PC — 세무사님 「언제어디서든 항상 같은 환경」·전자책상 검토서에서 찾은 흠(남의 PC에서 넥스를 쓰고 창만 닫으면
      고객 이름·사건 내용 사본이 그 브라우저에 남음) → 「권커푸배」.
@@ -1960,7 +1960,9 @@
         <!-- [2026.11.01] 세무사님 "오늘 항목에 오늘할일이 들어있는데, 그냥 <오늘>이라고만 하자" — 묶음 이름과 줄 이름이 겹쳐 줄 하나로 -->
         <div class="menu-item active" data-view="dashboard">📊 대시보드</div><!-- [2026-12-31] 화면 머리의 [오늘|주간]으로 주간(orgchart.html)도 여기서 — 세무사님 「오늘 / 주간 … 둘 중 하나를 선택할 수 있도록 하여 탭을 간소화」 -->
 
-        <div class="menu-group-label" data-phone-more>접수</div>
+        <!-- [2026-12-31] 이음챗을 고객·돈에서 접수 맨 위로 — 새 문의가 들어오는 곳(세무사님 「이음챗의 위치는 적절한가?」 → 「옮커반」). 폰에서 접지 않아도 보이게 묶음 이름은 늘 보임 -->
+        <div class="menu-group-label">접수</div>
+        <div class="menu-item" data-view="eumchat">💬 이음챗</div><!-- [2026.11.30] 고객과 주고받는 대화방(manage/eumchat.html) — 고객은 홈페이지 netax.kr 「고객 창구」로 들어온다 -->
         <div class="menu-item" data-view="booking" data-phone-more>📅 예약·상담</div>
         <div class="menu-item" data-view="memo-text" data-phone-more>📝 메모</div><!-- [2026.11.14] 세무사님 "<의뢰 메모> 탭을 <메모>로 변경하고, 일반메모와 필기메모를 하나의 창으로" — 글·손글씨 탭 -->
 
@@ -1988,7 +1990,6 @@
 
         <div class="menu-group-label">고객·돈</div>
         <div class="menu-item" data-view="clientmanage">🙋 고객</div>
-        <div class="menu-item" data-view="eumchat">💬 이음챗</div><!-- [2026.11.30] 고객과 주고받는 대화방(manage/eumchat.html) — 고객은 홈페이지 netax.kr 「고객 창구」로 들어온다 -->
         <div class="menu-item" data-view="collections" data-phone-more>💰 수금</div>
 
         <div class="menu-group-label" data-phone-more>자료</div>
@@ -65177,6 +65178,13 @@ function hpShort_(p, k) {
       + (o.updated ? '<span>고친 날 ' + bkEsc_(o.updated) + (o.updatedBy ? ' · ' + bkEsc_(o.updatedBy) : '') + '</span>' : '')
       + (o.id && (BK_.ready || []).length ? '<span style="color:#c62828;" title="' + bkEsc_(BK_.ready.join('\n')) + '">위하고 준비 ' + BK_.ready.length + '가지 빠짐: ' + bkEsc_(BK_.ready[0]) + (BK_.ready.length > 1 ? ' …' : '') + '</span>' : '');
   }
+  // [2026-12-31] 개별 거래처를 열어 보고 있는가(aichat.html nxAiHome_) — null = 여는 중
+  window.bkShown_ = function(){
+    if (BKB_.tab !== 'list') return false;
+    var f = document.getElementById('bkForm'), e = document.getElementById('bkEmpty');
+    if (f && !f.hidden) return !!(BK_.cur && BK_.cur.id);
+    return e && e.textContent === '여는 중…' ? null : false;
+  };
   function bkOpenNew_(){
     if (!BK_.choices.kind) { (BK_.loading || bkLoad_()).then(function(){ if (BK_.choices.kind) bkOpenNew_(); }); return; }
     BK_.cur = { id: '', kind: '기장', entity: '개인사업자', status: '진행' }; BK_.people = []; BK_.ready = [];
@@ -78688,7 +78696,7 @@ function bizAdjCalc(i) {
 
     <section class="card" id="help-aisidebar">
       <h3>넥스 (오른쪽 옆 창 · 크게)</h3>
-      <p>「대시보드」(오늘·주간)에서는 넥스 창이 저절로 열리지 않습니다. 고정해 두셨어도 접혀 있다가 다른 화면으로 가면 다시 펼쳐지고, 대시보드에서 쓰시려면 띠를 눌러 꺼냅니다. 화면 오른쪽 끝의 남색 띠를 누르면 넥스 창이 펼쳐집니다(태블릿은 오른쪽 끝을 안쪽으로 밉니다, 휴대폰은 아래 탭 줄 「넥스」). 창 머리 <b>⤢ 크게</b>를 누르면 가운데에 크게 열려 대화 목록·미리보기까지 보입니다. 와이드 모니터처럼 넓은 화면(가로로 쓰면 옆으로, 세로로 세우면 위아래로)에서는 보던 화면(이음챗 등)을 그대로 두고 넥스 창만 넓혀 대화 목록·미리보기를 보여 줍니다 — <b>⤡ 작게</b>로 좁은 옆 창으로 돌아갑니다. 넓은 창의 경계·미리보기 칸 경계는 끌어서 크기를 바꾸면 이 기기에 기억되고, 경계를 두 번 누르면 기본 크기로 돌아갑니다. 넥스는 사건 목록·고객·계산·사건 폴더 같은 job 기능(GAS 도구)을 세무사님 대신 씁니다.</p>
+      <p>넥스 창은 <b>개별 사건·개별 거래처</b>(사건이 있는 이음챗 방 포함)를 보고 계실 때만 고정(📌)·크게 해 두신 대로 펼쳐집니다. 그 밖의 화면(대시보드·목록·수금·설정 등)에서는 고정해 두셨어도 접혀 있고, 띠를 눌러 꺼내신 창도 다른 화면으로 가면 접힙니다. 화면 오른쪽 끝의 남색 띠를 누르면 넥스 창이 펼쳐집니다(태블릿은 오른쪽 끝을 안쪽으로 밉니다, 휴대폰은 아래 탭 줄 「넥스」). 창 머리 <b>⤢ 크게</b>를 누르면 가운데에 크게 열려 대화 목록·미리보기까지 보입니다. 와이드 모니터처럼 넓은 화면(가로로 쓰면 옆으로, 세로로 세우면 위아래로)에서는 보던 화면(이음챗 등)을 그대로 두고 넥스 창만 넓혀 대화 목록·미리보기를 보여 줍니다 — <b>⤡ 작게</b>로 좁은 옆 창으로 돌아갑니다. 넓은 창의 경계·미리보기 칸 경계는 끌어서 크기를 바꾸면 이 기기에 기억되고, 경계를 두 번 누르면 기본 크기로 돌아갑니다. 넥스는 사건 목록·고객·계산·사건 폴더 같은 job 기능(GAS 도구)을 세무사님 대신 씁니다.</p>
       <ul>
         <li><b>질문하려면</b>: 입력창에 적고 Enter(또는 ➤)를 누릅니다. 줄바꿈은 Shift+Enter입니다.</li>
         <li><b>답이 흘러나옵니다</b>: 넥스 창 대화는 넥스 답 글자가 쓰이는 대로 바로 보입니다. 도구를 쓰는 동안은 글 아래에 「지금 하는 일」 한 줄이 보입니다. 이번 달 Cloud Run 무료 몫이 90%에 닿거나 연결이 끊기면 예전처럼 다 만든 뒤 한꺼번에 보입니다(넥스는 그대로 일하고 돈은 더 나가지 않습니다 — 설정 › 점검·쓰임 탭 「무료 몫」 카드 「Cloud Run 무료 몫」 줄).</li>
@@ -80062,28 +80070,73 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
 
   // script.html의 showView가 화면을 바꿀 때마다 부른다.
   var nxAiBackView_ = 'dashboard'; // 「작게」로 돌아갈 화면 = 크게 열기 직전에 보던 화면
-  var nxAiPinWait_ = false; // 고정·크게를 기억하고 있지만 대시보드(오늘·주간)라 접어 둔 상태
-  window.nxAiOnBoard_ = false;
+  // [2026-12-31] 넥스 창을 저절로 펼쳐 두는 기준은 하나 — 「개별 사건·개별 거래처를 보고 있는가」. 세무사님 「개별사건이나 개별거래처가 아닌 탭에서는 넥스창이 안 열리는 것을 디폴트로」
+  //  · 연 사건·거래처·사건 있는 이음챗 방 = 고정·크게 해 두신 대로 / 그 밖(목록만 볼 때 포함) = 접힘(고정·크게는 기억했다가 되살림). 직접 꺼내신 창은 다른 화면으로 가실 때 접는다.
+  var nxAiPinWait_ = false; // 고정·크게를 기억하고 있지만 개별 사건·거래처가 아니라 접어 둔 상태
+  var NXAI_AT_ = { key: '', home: false, pend: false, waitKey: '', since: 0, was: false, goKey: '', goUntil: 0 };
+  window.nxAiOnBoard_ = true; // 개별 사건·거래처가 아닌 화면인가(index.html — 마우스가 스쳐도 안 열림)
   window.nxAiHeld_ = function(){ return nxAiPinWait_; };
   function nxAiIsBoard_(name){ return name === 'dashboard' || name === 'week'; }
-  function nxAiOnViewChange_(name){
-    var sp = nxAiEl_('sideAI'), board = nxAiIsBoard_(name);
-    // [2026-12-31] 세무사님 「현황탭(오늘/주간)이 열렸을때는 넥스창이 열리지 않도록 … 굳이 사용자가 꺼내면 몰라도 현황판을 넥스창이 가릴 필요는 없다」
-    //  — 다른 화면에서 대시보드로 오면 접고, 고정·크게는 기억했다가 대시보드를 떠날 때 되살린다. 오늘↔주간을 오갈 때는 꺼내 두신 그대로.
-    if (board && !window.nxAiOnBoard_){
-      var pinOn = false; try { pinOn = localStorage.getItem('nx_side_pin') === '1'; } catch (e) {}
-      nxAiPinWait_ = nxAiPinWait_ || pinOn || (nxAiBigOn_ && !!sp && sp.classList.contains('expanded'));
-      clearTimeout(window.nxSideAIPeekT_);
-      if (sp) sp.classList.remove('expanded', 'pinned');
+  function nxAiMayCase_(v){ return v === 'workmanage' || v === 'eumchat' || v === 'bookkeep' || (typeof nxCbIsCaseView_ === 'function' && nxCbIsCaseView_(v)); }
+  function nxAiRoomHome_(){
+    if (typeof EC_ === 'undefined' || !EC_.pid || typeof window.ecScreenCaseId_ !== 'function') return false;
+    var w = document.getElementById('ecWrap'); if (w && w.classList.contains('list-only')) return false;
+    var c = window.ecScreenCaseId_(); return c === null ? null : !!c;
+  }
+  // true = 개별 사건·거래처 / false = 아님 / null = 여는 중이라 아직 모름(그대로 둠)
+  function nxAiHome_(v){
+    if (nxAiIsBoard_(v)) return false;
+    var b = document.body.classList, split = typeof window.nxSplitOn_ === 'function' && window.nxSplitOn_();
+    if (split && b.contains('nx-split-locked') && b.contains('nx-top-band')) return false; // 사건 없는 이음챗 방
+    if (v === 'bookkeep') return typeof window.bkShown_ === 'function' ? window.bkShown_() : false;
+    if (v === 'eumchat') return nxAiRoomHome_();
+    if (v === 'workmanage'){
+      var d = document.getElementById('workCaseDetail');
+      return typeof workSelectedCaseId !== 'undefined' && !!workSelectedCaseId && !!d && d.offsetParent !== null; // 목록만 보기면 카드가 안 보임
+    }
+    if (typeof nxCbIsCaseView_ === 'function' && nxCbIsCaseView_(v)){
+      if (v === 'lawsearch' && NX_CB_.lawFree) return false;
+      return !!(nxCbCaseOf_(v) || NX_CB_.shownId);
+    }
+    return split ? nxAiRoomHome_() : false;
+  }
+  function nxAiHomeSync_(name){
+    var a = document.querySelector('#centerWork > .view.active'), v = name || (a ? a.id.replace(/^view-/, '') : '');
+    if (!v || v === 'ai' || v === 'coverqr' || (!name && nxAiMode !== 'side')) return;
+    var sp = nxAiEl_('sideAI'), at = NXAI_AT_, key = nxAiIsBoard_(v) ? 'board' : v, h = nxAiHome_(v), now = Date.now();
+    if (h === true){
+      at.key = key; at.home = true; at.pend = false; at.waitKey = ''; at.goKey = ''; window.nxAiOnBoard_ = false;
+      if (nxAiPinWait_){
+        nxAiPinWait_ = false;
+        if (sp){ try { sp.classList.toggle('pinned', localStorage.getItem('nx_side_pin') === '1'); } catch (e) {} }
+        if (sp && !sp.classList.contains('nxai-away')) sp.classList.add('expanded');
+        if (nxAiLs_('nxSideBig') === '1'){ nxAiBigOn_ = true; if (nxAiMode === 'side') nxAiApplyBig_(); }
+      }
+      return;
+    }
+    if (at.home || key !== at.key) at.pend = true;
+    at.key = key; at.home = false;
+    if (h === null || !at.pend) return;
+    var close = true;
+    if (nxAiMayCase_(v)){ // 사건을 여는 사이 잠깐 비는 것까지 접지 않게 0.8초(넥스가 그 사건으로 여는 길은 15초까지) 기다린다
+      if (at.waitKey !== key){ at.waitKey = key; at.since = now; at.was = !!sp && sp.classList.contains('expanded'); }
+      if (now - at.since < 800 || (at.goKey === key && now < at.goUntil)) return;
+      close = at.was; // 기다리는 사이 직접 꺼내신 창은 그대로
+    }
+    at.pend = false; at.waitKey = '';
+    window.nxAiOnBoard_ = true;
+    var pinOn = false; try { pinOn = localStorage.getItem('nx_side_pin') === '1'; } catch (e) {}
+    nxAiPinWait_ = nxAiPinWait_ || pinOn || (nxAiBigOn_ && !!sp && sp.classList.contains('expanded'));
+    clearTimeout(window.nxSideAIPeekT_);
+    if (sp) sp.classList.remove('pinned');
+    if (close){
+      if (sp) sp.classList.remove('expanded');
       if (nxAiBigOn_){ nxAiBigOn_ = false; nxAiApplyBig_(); }
     }
-    window.nxAiOnBoard_ = board;
-    if (nxAiPinWait_ && !board && name !== 'ai' && name !== 'coverqr'){
-      nxAiPinWait_ = false;
-      if (sp){ try { sp.classList.toggle('pinned', localStorage.getItem('nx_side_pin') === '1'); } catch (e) {} }
-      if (sp && !sp.classList.contains('nxai-away')) sp.classList.add('expanded');
-      if (nxAiLs_('nxSideBig') === '1'){ nxAiBigOn_ = true; if (nxAiMode === 'side') nxAiApplyBig_(); }
-    }
+  }
+  setInterval(function(){ try { nxAiHomeSync_(); } catch (e) {} }, 400); // 화면을 바꾸지 않고 사건·거래처·방을 고르거나 닫을 때
+  function nxAiOnViewChange_(name){
+    nxAiHomeSync_(name);
     if (name !== 'ai') nxAiBackView_ = name;
     nxAiSetMode_(name === 'ai' ? 'tab' : 'side');
     if (name === 'ai'){
@@ -80096,7 +80149,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   function nxAiGoToView_(name){
     if (typeof goToView_ === 'function') goToView_(name);
     var side = nxAiEl_('sideAI');
-    if (side && !nxAiIsBoard_(name)){
+    if (side && name !== 'ai' && nxAiHome_(name) === true){ // 개별 사건·거래처일 때만 펼친다
       // [2026.11.01] 옆 메뉴는 수동 접기 — AI 창을 펼쳐도 메뉴는 그대로 둔다
       side.classList.add('expanded');
     }
@@ -81858,7 +81911,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   // 각 화면의 "그 사건으로 열기" 함수(goTo*_)를 그대로 쓴다 — 화면 버튼이 하는 것과 같은 동작.
   function nxAiOpenJobView_(view, caseId, clientId, then, taxTab){
     var side = nxAiEl_('sideAI');
-    var openSide = function(){ if (side && !nxAiIsBoard_(view)) side.classList.add('expanded'); };
+    var openSide = function(){ if (!side || !caseId || !nxAiMayCase_(view)) return; NXAI_AT_.goKey = view; NXAI_AT_.goUntil = Date.now() + 15000; side.classList.add('expanded'); }; // 그 사건으로 여는 길만
     // 세액계산 자동계산 — 화면의 [📄 자동계산] 버튼과 같은 동작(tcRunAutoCalc_)을 그 사건·세목으로 실행
     if (view === 'taxcalc' && caseId && then === 'autocalc' && typeof goToTaxCalc_ === 'function'){
       goToTaxCalc_(caseId); openSide();
@@ -87917,7 +87970,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       pin.addEventListener('click', function(e){ e.stopPropagation(); try { localStorage.setItem('nx_side_pin', isOn() ? '0' : '1'); } catch (er) {} nxAiPinWait_ = false; paint(); var s = nxAiEl_('sideAI'); if (s){ s.classList.toggle('pinned', isOn()); if (isOn()) s.classList.add('expanded'); } });
       paint();
       var s0 = nxAiEl_('sideAI'); if (s0){ s0.classList.toggle('pinned', isOn() && !window.nxAiOnBoard_); }
-      // [2026-12-29] 요청 R2612271629(처음 로그인한 대시보드에 넥스 창이 뜸) — 고정·크게는 기억하되, 대시보드가 아닌 화면으로 처음 갈 때 펼친다
+      // [2026-12-29] 요청 R2612271629(처음 로그인한 대시보드에 넥스 창이 뜸) — 고정·크게는 기억하되, 개별 사건·거래처를 처음 열 때 펼친다
       nxAiPinWait_ = isOn();
     })();
     (function(){
@@ -89120,7 +89173,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       a.addEventListener('mouseenter', function(){
         clearTimeout(window.nxSideAIPeekT_);
         if (a.classList.contains('expanded') || a.classList.contains('nxai-away')) return;
-        if (window.nxAiOnBoard_) return; // [2026-12-31] 대시보드(오늘·주간)에서는 스쳐도 안 열림 — 띠를 누르거나 밀어 꺼내실 때만
+        if (window.nxAiOnBoard_) return; // [2026-12-31] 개별 사건·거래처가 아닌 화면에서는 스쳐도 안 열림 — 띠를 누르거나 밀어 꺼내실 때만
         window.nxSideAIPeekT_ = setTimeout(function(){ a.classList.add('expanded'); }, 300);
       });
       a.addEventListener('mouseleave', function(){
@@ -89196,7 +89249,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     window.addEventListener('resize', nxSideMenuScrollBtns_);
     function nxSidePinned_(){
       var a = document.getElementById('sideAI'); if (a && a.classList.contains('nx-big')) return true; // [2026.12.03] 넓은 화면 「크게」로 자리를 차지한 넥스 창은 바깥을 눌러도 접지 않는다
-      if (window.nxAiHeld_ && window.nxAiHeld_()) return false; // [2026-12-31] 대시보드에서는 고정해 두셨어도 꺼낸 창이 바깥을 누르면 접힌다
+      if (window.nxAiHeld_ && window.nxAiHeld_()) return false; // [2026-12-31] 개별 사건·거래처가 아닌 화면에서는 고정해 두셨어도 꺼낸 창이 바깥을 누르면 접힌다
       try { return localStorage.getItem('nx_side_pin') === '1'; } catch (e) { return false; }
     }
     document.addEventListener('click', function(e){
@@ -93346,7 +93399,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     [].forEach.call(inner.children, function(el){
       if (el.classList.contains('menu-group-label')){ endGroup(); head = el; left = 0; return; }
       if (el.getAttribute('data-view') === 'settings'){ left = 1; endGroup(); head = null; return; }
-      if (el.classList.contains('menu-item') && !el.classList.contains('nx-docked') && !(lay === 'pc' && el.classList.contains('menu-field'))) left++; // PC에서 안 보이는 현장 줄은 세지 않는다
+      if (el.classList.contains('menu-item') && getComputedStyle(el).display !== 'none') left++; // 이 기기에서 안 보이는 줄(PC의 현장 줄, 폰에서 접어 둔 줄)은 세지 않는다
     });
     endGroup();
     drawDock_(true);
@@ -93504,6 +93557,9 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   window.addEventListener('resize', later_);
   try { new ResizeObserver(function(){ if (!drag) place_(); }).observe(dock); } catch (e) {} // 로그인 뒤 처음 보일 때·묶음 크기가 바뀔 때 자리 다시 잡기
   document.addEventListener('nx-layout-change', later_);
+  // 폰 메뉴를 펴고 접으면(#sideMenu.show-more) 묶음 이름도 다시 셈 — 「더 보기」 누름은 script.html이 가로채므로 상태를 본다
+  var menu_ = document.getElementById('sideMenu'), more_ = menu_.classList.contains('show-more');
+  new MutationObserver(function(){ var on = menu_.classList.contains('show-more'); if (on !== more_){ more_ = on; later_(); } }).observe(menu_, { attributes:true, attributeFilter:['class'] });
   document.addEventListener('nx-cover-change', later_);
   new MutationObserver(later_).observe(document.documentElement, { attributes:true, attributeFilter:['style'] }); // 글자 크기(--nx-font-zoom)
   new MutationObserver(here_).observe(inner, { attributes:true, attributeFilter:['class'], subtree:true });

@@ -333,6 +333,13 @@
       + (o.updated ? '<span>고친 날 ' + bkEsc_(o.updated) + (o.updatedBy ? ' · ' + bkEsc_(o.updatedBy) : '') + '</span>' : '')
       + (o.id && (BK_.ready || []).length ? '<span style="color:#c62828;" title="' + bkEsc_(BK_.ready.join('\n')) + '">위하고 준비 ' + BK_.ready.length + '가지 빠짐: ' + bkEsc_(BK_.ready[0]) + (BK_.ready.length > 1 ? ' …' : '') + '</span>' : '');
   }
+  // [2026-12-31] 개별 거래처를 열어 보고 있는가(aichat.html nxAiHome_) — null = 여는 중
+  window.bkShown_ = function(){
+    if (BKB_.tab !== 'list') return false;
+    var f = document.getElementById('bkForm'), e = document.getElementById('bkEmpty');
+    if (f && !f.hidden) return !!(BK_.cur && BK_.cur.id);
+    return e && e.textContent === '여는 중…' ? null : false;
+  };
   function bkOpenNew_(){
     if (!BK_.choices.kind) { (BK_.loading || bkLoad_()).then(function(){ if (BK_.choices.kind) bkOpenNew_(); }); return; }
     BK_.cur = { id: '', kind: '기장', entity: '개인사업자', status: '진행' }; BK_.people = []; BK_.ready = [];
