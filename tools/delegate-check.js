@@ -22,7 +22,7 @@ const ctx = { console: { log() {}, error() {} }, Date: D, Utilities: { formatDat
   caseProcAiMask_: s => s, tg_jobsAdd_() {}, tg_kickSoon_() {}, tg_openBtn_: () => ({}), tg_send_() {}, job_findCase_: () => ({ 사건명: '가상' }), awNoticeAdd_: (k, t) => notices.push(k + ' ' + t), uwUsd_: w => w,
   nxJob_create_: b => { jobs[b.jobId] = { id: b.jobId, status: 'run', createdMs: now, base: { order: b.order }, _b: b, actions: [] }; return { success: true }; }, nxJob_load_: id => jobs[id] || null, nxJob_stop_() {}, nexScreenSpec_: () => null };
 let locked = false; const FILES = {};
-vm.createContext(ctx); const run = s => vm.runInContext(s, ctx);
+vm.createContext(ctx); require('./org-seat-fix.js').put(ctx); const run = s => vm.runInContext(s, ctx);
 ['OrgSync.js', 'NexOrders.js', 'NexOrderWays.js', 'NexOrderGuard.js'].forEach(f => run(GS(f)));
 const code = GS('Code.js'), led = GS('CaseLedger.js'), si = GS('SelfImprove.js'), brf = GS('Briefing.js');
 const fn = (src, n) => { const i = src.indexOf('\nfunction ' + n + '('); if (i < 0) throw new Error('함수 없음: ' + n); const one = src.slice(i + 1, src.indexOf('\n', i + 1)); return /\}\s*(\/\/.*)?$/.test(one) ? one : src.slice(i + 1, src.indexOf('\n}', i) + 2); };
@@ -135,7 +135,7 @@ failDele = true; t('못 적으면 알림', ctx.or_deleAdd_({ step: '팀장', sea
 let SR; Object.assign(ctx, { SI_STATUS_: ['새로', '닫음', '넘김'], si_today_: () => '2027-01-06', si_read_: () => SR, si_write_() {}, si_summarize_: () => ({}), si_writeTop_() {} }); run(fn(si, 'si_set_'));
 const ss = (team, id) => as(team, () => ctx.si_set_({ id, status: '닫음', why: '고쳤음 @1' }));
 const sr = () => { SR = [{ id: 'S-1', fp: 'x', pri: 2, status: '새로' }, { id: 'S-2', fp: 'x', pri: 1, status: '새로' }, { id: 'S-3', fp: 'req:1', pri: 2, status: '새로' }]; }; sr();
-t('혁신실은 보통 줄만 닫음', ss('혁신실', 'S-1').ok && /^혁신실: /.test(SR[0].why) && !ss('혁신실', 'S-2').ok && !ss('혁신실', 'S-3').ok); sr();
+t('혁신실은 보통 줄만 닫음', ss('혁신실', 'S-1').ok && /^전결: /.test(SR[0].why) && !ss('혁신실', 'S-2').ok && !ss('혁신실', 'S-3').ok); sr();
 t('다른 팀은 못 닫고 세무사님은 닫으심', !ss('양도팀', 'S-1').ok && ss('', 'S-2').ok && SR[1].why === '고쳤음 @1');
 
 // 10. 아침 브리핑 마감

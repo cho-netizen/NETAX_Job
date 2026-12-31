@@ -628,7 +628,7 @@ function nfStart_(caseId, e) {
     + (qs.length ? 'GAS가 서류에서 못 정한 물음(' + qs.length + '개 — ' + nfQHow_() + '):\n' + nfQLines_(qs) + '\n' : '')
     + '작성 중인 검토서: ' + reviewPath + '\n' + (mineText ? '세무사님이 검토서에 직접 쓰신 문단 — 한 글자도 바꾸거나 지우지 않는다. 달라 보이면 보고에만 적는다:\n' + mineText + '\n' : '') + '\n' + (ctxText ? ctxText + '\n\n' : '') + (pack.text ? pack.text + '\n\n' : '')
     + '할 일:\n'
-    + '① 서류는 사실조사팀이 이미 읽었고 검토서도 위에 실려 있다 — 다시 읽지 말고, 위 사실을 검토서의 「확인 필요 사항」·남은 위험, 받기로 한 증빙·열린 물음·이음챗 요청에 맞대어 관련 있는지 정한다. 「장부와 다름」부터 본다. 원본 통째 읽기(read_drive_file raw)는 쓰지 않는다 — 비용이 크다.\n'
+    + '① 서류는 이미 따로 읽었고 검토서도 위에 실려 있다 — 다시 읽지 말고, 위 사실을 검토서의 「확인 필요 사항」·남은 위험, 받기로 한 증빙·열린 물음·이음챗 요청에 맞대어 관련 있는지 정한다. 「장부와 다름」부터 본다. 원본 통째 읽기(read_drive_file raw)는 쓰지 않는다 — 비용이 크다.\n'
     + '② 관련이 없으면 아무것도 고치지 말고 「관련 없음 — 까닭 한 줄」로 끝낸다.\n'
     + '②-2 고칠 것이 정해지면 장부 적기와 검토서 고치기(edit_drive_file — 위 파일 번호)를 한 차례에 함께 부른다.\n'
     + '③ 관련이 있으면 그 서류로 확인된 사실만큼만 검토를 잇는다: 서류 역할이 틀렸으면 바로잡고 → 장부(case_ledger)에 근거 문구와 함께 적고 → 풀린 물음을 닫고 → 판정이 달라지면 판정 도구로 다시 보고 → 검토서를 같은 이름으로 갱신한다(save_file_to_folder). 검토서에는 최종 내용만 둔다 — 「전 ○○ → 지금 △△」·「(날짜) 갱신」 같은 고친 흔적은 검토서가 아니라 이 보고에만 쓴다. 이번 서류와 상관없는 새 쟁점을 넓게 찾아 나서지 않는다. 서류에 없는 것은 추측으로 채우지 않는다.\n'
@@ -663,7 +663,7 @@ function nfStart_(caseId, e) {
 //  · 근거 문구가 서류 글에 그대로 없으면 GAS가 버린다(지어낸 사실 막기) · 짧은 서류는 AI 없이 글 그대로 · 읽은 것은 사건 기록(sv.ff)에 두어 같은 서류를 두 번 읽지 않는다
 //  · 모델은 업무분장표의 사실조사팀 표시대로. 표시가 [GAS]뿐이면 기본 모델
 var FF_FILE_MAX_ = 14000, FF_CALL_MAX_ = 40000, FF_SHORT_ = 900, FF_KEEP_ = 40, FF_ONCE_ = 20; // FF_ONCE_ = 한 번에 싣는 서류 수
-var FF_SYS_ = '너는 세무사 사무실의 사실조사팀이다. 서류 글을 읽고 세금 판단에 쓰일 사실만 뽑는다. 판단·의견·세법 설명은 하지 않는다.\n'
+var FF_SYS_ = '너는 세무사 사무실의 {{facts}}이다. 서류 글을 읽고 세금 판단에 쓰일 사실만 뽑는다. 판단·의견·세법 설명은 하지 않는다.\n'
   + '- 서류마다: 무슨 서류인지, 누구 것인지(당사자), 어느 물건·거래 것인지, 날짜·금액·면적·지분·주소·가족관계·전입전출·특약을 뽑는다. 서류 하나에 많아야 15개, 세금과 상관없는 것(안내문·수수료·연락처)은 뺀다.\n'
   + '- 사실마다 근거 = 서류에 적힌 글을 한 글자도 바꾸지 않고 옮긴 5~60자. 옮길 수 없으면 그 사실을 적지 않는다.\n'
   + '- 물건 주소와 사람 주소(우편 주소·은행 지점·중개사무소)를 섞지 않는다. 항목에 누구의 무엇인지 적는다(예: 매도인 가상갑 주소).\n'
@@ -674,8 +674,8 @@ var FF_SYS_ = '너는 세무사 사무실의 사실조사팀이다. 서류 글�
 
 function ffModel_() {
   let ai = '';
-  try { const t = or_teams_().filter(function (x) { return x.name === '사실조사팀'; })[0]; ai = (t && t.ai) || ''; } catch (e) {}
-  try { return or_aiFor_('사실조사팀', ai).model || DEFAULT_MODEL; } catch (e) { return DEFAULT_MODEL; }
+  try { const t = or_teams_().filter(function (x) { return x.name === og_nm_('facts'); })[0]; ai = (t && t.ai) || ''; } catch (e) {}
+  try { return or_aiFor_(og_nm_('facts'), ai).model || DEFAULT_MODEL; } catch (e) { return DEFAULT_MODEL; }
 }
 function ffFlat_(s) { return String(s == null ? '' : s).normalize('NFC').replace(/\s+/g, ''); }
 function ffPath_(f) { return (f.dir ? f.dir + '/' : '') + f.name; }
@@ -710,7 +710,7 @@ function ffRead_(c, files, untilMs) {
     const part = []; let n = 0;
     while (todo.length && (!part.length || n + todo[0].t.length <= FF_CALL_MAX_)) { n += todo[0].t.length; part.push(todo.shift()); }
     const q = '[장부에 지금 적힌 값]\n' + (led || '(없음)') + '\n\n' + part.map(function (p, i) { return '=== 서류 ' + (i + 1) + ': ' + caseProcAiMask_(ffPath_(p.f)) + ' ===\n' + p.t; }).join('\n\n');
-    const r = caseProcAiCall_(ffModel_(), FF_SYS_, null, [{ role: 'user', content: q }], 12000, 'low', { kind: '사실조사', caseId: String(c.id), caseName: String(c.사건명 || ''), team: '사실조사팀' });
+    const r = caseProcAiCall_(ffModel_(), og_tx_(FF_SYS_), null, [{ role: 'user', content: q }], 12000, 'low', { kind: '사실조사', caseId: String(c.id), caseName: String(c.사건명 || ''), team: og_nm_('facts') });
     const got = r && !r.error ? ffParse_(caseProcAiText_(r.json)) : null; won += (r && r.won) || 0;
     if (!got) { err = (r && r.error) || '답을 읽지 못함'; part.forEach(function (p) { notes[p.f.id] = { f: ffPath_(p.f), no: '사실조사 실패 — 이 서류만 file_read로 읽는다' }; }); if (r && r.error) break; continue; }
     part.forEach(function (p, i) {
@@ -793,7 +793,7 @@ function ffPack_(c, o) {
     if (all.length) {
       left = all.slice(FF_ONCE_); all = all.slice(0, FF_ONCE_);
       const r = ffRead_(c, all), fit = ffFit_(all, r.notes, 24000), moreN = fit.files.filter(function (f) { return more.indexOf(f) !== -1; }).length; left = fit.left.concat(left); all = fit.files;
-      out.push('[사실조사팀이 읽은 새 서류 ' + all.length + '개' + (moreN ? ' — 이 가운데 ' + moreN + '개는 고객 글과 함께 들어온 것(압축에서 풀린 것 포함)' : '') + ']\n' + fit.text + '\n' + FF_HOW_);
+      out.push('[따로 읽은 새 서류 ' + all.length + '개' + (moreN ? ' — 이 가운데 ' + moreN + '개는 고객 글과 함께 들어온 것(압축에서 풀린 것 포함)' : '') + ']\n' + fit.text + '\n' + FF_HOW_);
     }
   } catch (e) { out.push('[사실조사 못 함 — ' + String(e && e.message || e).slice(0, 80) + ' · 새 서류는 file_read의 files로 한 번에 읽는다]'); all = o.cur.slice(0, FF_ONCE_); left = o.cur.slice(FF_ONCE_); }
   try { const t = ffTextRows_(c, o.texts); if (t) out.push('[고객 글과 관련된 장부 칸의 지금 값 — 글이 이 값과 같으면 새 사실이 아니다. 장부를 더 뒤지지 말고 「관련 없음」으로 끝낸다]\n' + t); } catch (e) {}

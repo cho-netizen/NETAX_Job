@@ -10,7 +10,7 @@ const ctx = vm.createContext({ console, JSON, Math, String, Number, Object, Arra
   caseProcNexAllFiles_: () => FILES, caseProcLoad_: () => JSON.parse(JSON.stringify(SV)), caseProcPatch_: (id, fn) => fn(SV), caseProcAiMask_: s => s, tc_docText_: f => TEXT[f.id] || '', ledgerLoad_: () => LED, ledgerLabel_: p => p, ledgerKbNorm_: () => '',
   caseProcAiText_: j => j, caseProcAiCall_: (m, s, t, msgs) => { sent.push({ m, t, q: msgs[0].content }); return ans(msgs[0].content); }, or_teams_: () => teams, or_aiFor_: (n, a) => ({ model: a === '클AP고' ? 'O' : a ? 'S' : '' }), cpNexReadMark_: (c, f) => { (SV.nexRead = SV.nexRead || {})[f.id] = { m: f.modified }; },
   nrTs_: s => Date.parse(s.replace(' ', 'T') + ':00+09:00'), DriveApp: { getFileById: () => ({ getBlob: () => ({ getDataAsString: () => RV }) }) } });
-vm.runInContext(src('NexFollow.js'), ctx);
+require('./org-seat-fix.js').put(ctx); vm.runInContext(src('NexFollow.js'), ctx);
 ['nfc_', 'nfcFile_', 'caseProcNexFindFile_', 'caseProcNexTidyFollow_', 'caseProcNexSimilar_'].forEach(n => vm.runInContext(pick(src('Code.js'), n), ctx));
 ['ledgerKbFind_', 'ledgerKbNear_'].forEach(n => vm.runInContext(pick(src('CaseLedger.js'), n), ctx));
 const C = { id: 'c1', 사건명: '가상사건' }, F = (id, name, dir, o) => Object.assign({ id, name, dir: dir || '', modified: 5, size: 100 }, o);

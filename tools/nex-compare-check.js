@@ -51,7 +51,7 @@ vm.createContext(ctx);
 const JOB = process.argv.includes('--job');
 const files = JOB ? JSON.parse(require('child_process').execSync('clasp status --json', { cwd: GS }).toString()).filesToPush.map(f => f.replace(/\\/g, '/')).filter(f => f.endsWith('.js')) : fs.readdirSync(GS).filter(f => f.endsWith('.js'));
 files.forEach(f => vm.runInContext(fs.readFileSync(path.join(GS, f), 'utf8'), ctx, { filename: f }));
-const ev = s => vm.runInContext(s, ctx), S = ev('DEFAULT_MODEL'), O = ev('HIGH_MODEL'), H = ev('CASEPROC_AI_LIGHT_MODEL_');
+require('./org-seat-fix.js').put(ctx); const ev = s => vm.runInContext(s, ctx), S = ev('DEFAULT_MODEL'), O = ev('HIGH_MODEL'), H = ev('CASEPROC_AI_LIGHT_MODEL_');
 
 const cases = {}; for (let i = 1; i <= 30; i++) cases['s' + i] = { id: 's' + i, 사건명: '가상사건' + i, 세목: 'transfer', 업무유형: '신고', 상태: '진행', 작업일지: [] };
 Object.assign(ctx, { job_findCase_: id => cases[id] || null, work_getCases: () => ({ cases: Object.values(cases) }), work_updateCase0_: p => { wrote.push('사건 줄 고침'); Object.assign(cases[p.id] || {}, p); return { success: true, case: cases[p.id] }; },
@@ -200,12 +200,12 @@ wipe(); queued = []; ctx.nxCmpTickIf_(); ok(!queued.length, '할 일이 없는�
   ok(/매매대금/.test(r1) && /그 파일은 없다/.test(r1) && /이 사건만 본다/.test(r1), '서류는 읽고 앞 답·다른 사건은 막아야 함: ' + r1.slice(0, 1500)); ok(!/나중값/.test(r1) && (r1.match(/처음값/g) || []).length >= 4, '뒤에 하는 쪽이 앞 답이 적은 장부를 봄');
   ok(/산출세액\\":\d{6,}/.test(r1), '계산기가 돌지 않음: ' + r1.slice(-1500));
   ok((r2.match(/쪽지를 받지 않았다/g) || []).length === 4 && /530000000/.test(r2) && /2026-4-15/.test(r2), '틀린 쪽지를 받음: ' + r2); ok(judged.length === 2, '판단팀에 두 번 묻지 않음 ' + judged.length);
-  ok(judged.length === 2 && judged[0].model === S && judged[1].model === O && judged.every(b => !b.tools && b.messages.length === 1 && /520,000,000/.test(JSON.stringify(b)) && !/매뉴얼/.test(JSON.stringify(b))), '판단팀 요청이 어긋남');
+  ok(judged.length === 2 && judged.every(b => b.model === ctx.jt_model_()) && judged.every(b => !b.tools && b.messages.length === 1 && /520,000,000/.test(JSON.stringify(b)) && !/매뉴얼/.test(JSON.stringify(b))), '판단팀 요청이 어긋남');
   ok(/거주 요건을 채우지 못한/.test(r3), '판단이 돌아오지 않음'); ok(/글자 그대로 들어 있지 않다/.test(back[4]) && /88888888/.test(back[4]), '판단을 바꾼 보고를 돌려보내지 않음: ' + back[4]);
   ok(/둘째답/.test(R.b.text) && R.b.bad === 0 && !/판단팀|judge|쪽지/.test(R.a.text + R.b.text), '두 번째 답이 어긋나거나 어느 쪽인지 드러남: ' + R.b.text); ok(!R.snap && !/처음값/.test(JSON.stringify(box().kids.filter(f => f.name === 'snap.json').map(f => f.text))), '다 쓴 사본이 남음');
   { const sum = costs.reduce((s, c) => s + c.usd, 0) * ev('CASEPROC_AI_KRW_'); ok(Math.abs(sum - st().spent) < 1 && costs.every(c => c.kind === '모델 견주기'), '판단팀에 쓴 돈을 빠뜨림: ' + sum + ' / ' + st().spent); }
   // 고르신 뒤
-  let a7 = act({ do: 'next' }); ok(a7.item && !leak(a7), '화면에 어느 AI인지 샘'); a7 = act({ do: 'pick', id, v: 'same' }); const k7 = act({ do: 'stop' }).kinds.filter(k => k.res)[0]; ok(k7 && /판단팀/.test(k7.res.mB) && /2건/.test(k7.res.why[0]) && k7.res.numA === 1 && k7.res.numB === 0, '결과표가 어긋남: ' + JSON.stringify(k7));
+  let a7 = act({ do: 'next' }); ok(a7.item && !leak(a7), '화면에 어느 AI인지 샘'); a7 = act({ do: 'pick', id, v: 'same' }); const k7 = act({ do: 'stop' }).kinds.filter(k => k.res)[0]; ok(k7 && /판단 자리/.test(k7.res.mB) && /2건/.test(k7.res.why[0]) && k7.res.numA === 1 && k7.res.numB === 0, '결과표가 어긋남: ' + JSON.stringify(k7));
   act({ do: 'start' }); const snap0 = box().kids.filter(f => f.name === 'snap.json').map(f => f.at).join(); ev('nxCmpSnapIf_')('양도팀', 's6', 'or_again'); ok(box().kids.filter(f => f.name === 'snap.json').map(f => f.at).join() === snap0, '한 건을 마쳤는데 또 뜸');
   ok(ev('JT_KIND_') && Object.keys(ev('JT_KIND_')).length === 10, '판단 열 가지가 아님');
 }

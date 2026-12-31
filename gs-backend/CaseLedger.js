@@ -157,6 +157,7 @@ function ledgerMutate_(caseId, mutate) {
   return withLock_(15000, function () {
     const L = ledgerLoadForWrite_(caseId);
     ledgerKbAdopt_(caseId, L);
+    const vw0 = typeof vw_snap_ === 'function' ? vw_snap_(L) : null; // [2026-12-31] 값이 바뀌면 그 값을 쓴 팀에 알림(ValueWatch.js)
     const out = mutate(L);
     ledgerKbRelink_(L);
     L.at = caseProcNow_();
@@ -164,6 +165,7 @@ function ledgerMutate_(caseId, mutate) {
     const s = JSON.stringify(L);
     f.setContent(s);
     LEDGER_MEMO_[String(caseId || '')] = s;
+    if (vw0) vw_diff_(String(caseId || ''), vw0, L);
     return out;
   });
 }

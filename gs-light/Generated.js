@@ -1,6 +1,6 @@
 // 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/*.js, 생성: tools/build-light.js
 // 조회 시작점: work_getCases, client_getClients, client_getConsultLogs, booking_getBookings, jsonResponse, todoList_, ledgerView_, ledgerFlowBrief_, work_findCaseRow_, work_values_, caseProcRouteTax_, CP_SHEET_MEMO_ON_, eumAuth_, eumRead_, eumFastSend_, eumWait_, eumAdmLight_, eumFbCheck_, eumSeenMark_, eumDocsPub_, eumPubRep_, eumAdmRep_, tg_parseCmd_, tg_runCmd_, tg_runOnCase_, tg_caseById_, tg_send_, tg_isOwner_, tg_filter_, tg_api_
-// 포함한 최상위 선언 469개 (시트 쓰기가 들어 있는 것: bk_tab_, bk_book_, getOrCreateSubfolder_, client_ensureSheet_, work_getSheet_, ocrFileText_, tcOcrStoreFolder_, tcOcrBlob_, tcBlobText_, tcPptxText_, tc_docText_, eumSheet_, eumAdd_, eumSeenTouch_, eumSeenMark_, tg_curSheet_, tg_cur_, tg_curSet_)
+// 포함한 최상위 선언 473개 (시트 쓰기가 들어 있는 것: bk_tab_, bk_book_, getOrCreateSubfolder_, client_ensureSheet_, work_getSheet_, ocrFileText_, tcOcrStoreFolder_, tcOcrBlob_, tcBlobText_, tcPptxText_, tc_docText_, eumSheet_, eumAdd_, eumSeenTouch_, eumSeenMark_, tg_curSheet_, tg_cur_, tg_curSet_)
 
 function akReadCase_(caseId) {
   const sheet = work_getSheet_(), col = work_colMap_(sheet.getDataRange().getValues()[0]);
@@ -320,6 +320,7 @@ function ledgerMutate_(caseId, mutate) {
   return withLock_(15000, function () {
     const L = ledgerLoadForWrite_(caseId);
     ledgerKbAdopt_(caseId, L);
+    const vw0 = typeof vw_snap_ === 'function' ? vw_snap_(L) : null; // [2026-12-31] 값이 바뀌면 그 값을 쓴 팀에 알림(ValueWatch.js)
     const out = mutate(L);
     ledgerKbRelink_(L);
     L.at = caseProcNow_();
@@ -327,6 +328,7 @@ function ledgerMutate_(caseId, mutate) {
     const s = JSON.stringify(L);
     f.setContent(s);
     LEDGER_MEMO_[String(caseId || '')] = s;
+    if (vw0) vw_diff_(String(caseId || ''), vw0, L);
     return out;
   });
 }
@@ -5143,6 +5145,26 @@ function tg_runCmd_(cmd) {
       buttons: wt.length ? [[tg_openBtn_('', 'booking', '넥스에서 승인하기')]] : null, note: { caseId: '', name: '', q: '예약' } };
   }
   return null;
+}
+
+// 값이 바뀌면 알림 [2026-12-31] — 업무분장표 「협조하는 법」: 앞 팀의 값이 바뀌면 그 값을 쓴 팀 모두에 GAS가 알린다(AI를 쓰지 않는다, 0원)
+//  사건 장부를 저장할 때(CaseLedger.js ledgerMutate_) 바뀐 칸과 옛 값을 적어 두고, 10분 조용하면 그 값을 쓴 것을 찾는다:
+//   ① 그 전에 저장한 세액계산 ② 옛 값이 글에 들어 있는 업무지시 결과 ③ 옛 값이 들어 있는 검토서(심사한 것)
+//  찾은 것이 있을 때만 그 사건 대화(담당자가 다음에 이어 읽는다)와 업무지시 결과 머리, 「답하실 것」 알림에 적는다. 결과를 저절로 다시 만들지는 않는다
+var VW_Q_ = 'VW_Q', VW_ = 'VW_', VW_WAIT_MS_ = 600000, VW_MAX_ = 20;
+
+function vw_on_(p, r) { return !!r && (r.state === '확정' || r.state === '추정') && r.v !== '' && r.v !== undefined && r.v !== null && !/^(q|doc):/.test(p); }
+
+function vw_snap_(L) { var o = {}; Object.keys((L && L.rows) || {}).forEach(function (p) { if (vw_on_(p, L.rows[p])) o[p] = JSON.stringify(L.rows[p].v); }); return o; }
+
+function vw_diff_(caseId, was, L) {
+  try {
+    var ch = Object.keys(was).filter(function (p) { return vw_on_(p, L.rows[p]) && JSON.stringify(L.rows[p].v) !== was[p]; }); if (!ch.length) return;
+    var P = lightProps_(), k = VW_ + caseId, e = JSON.parse(P.getProperty(k) || 'null') || { t0: Date.now(), v: {} };
+    ch.forEach(function (p) { if (!e.v[p] && Object.keys(e.v).length < VW_MAX_) e.v[p] = [String(ledgerValueText_(p, JSON.parse(was[p]))).slice(0, 60), Date.now()]; }); // 여러 번 바뀌면 처음 값을 둔다
+    e.at = Date.now(); P.setProperty(k, JSON.stringify(e));
+    var q = JSON.parse(P.getProperty(VW_Q_) || '[]'); if (q.indexOf(caseId) < 0) P.setProperty(VW_Q_, JSON.stringify(q.concat([caseId]).slice(-200)));
+  } catch (x) { console.error('값 바뀜을 적지 못함: ' + (x && x.message || x)); }
 }
 
 // ===== [2026-11-13 job 서버 나누기] 관리 서버는 읽기만 — tools/build-light.js가 Generated.js 맨 뒤에 붙인다(같은 이름은 뒤의 것이 이김) =====

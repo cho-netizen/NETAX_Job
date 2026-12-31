@@ -276,7 +276,7 @@ function uwMeasure_() {
     var mx = Math.max.apply(null, past), propose = mx ? Math.ceil(mx * 1.5 / 10000) * 10000 : null, budget = uwGoalKrw_(set);
     var day = Number(Utilities.formatDate(now, 'Asia/Seoul', 'd')), dim = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
     var pace = day >= 7 ? Math.round(used / day * dim) : null; // 이레 전엔 빠르기가 크게 흔들려(1~2일 값으로 한 달 셈) 견주지 않음
-    try { budgetNow = uwBudget_(ym); if (budgetNow.forecast != null) pace = budgetNow.forecast; used = budgetNow.used; } catch (e) { errs.push('예산실 셈: ' + String(e && e.message || e).slice(0, 80)); } // [2026-12-31] 예산실 보고와 같은 전망
+    try { budgetNow = uwBudget_(ym); if (budgetNow.forecast != null) pace = budgetNow.forecast; used = budgetNow.used; } catch (e) { errs.push('예산 셈: ' + String(e && e.message || e).slice(0, 80)); } // [2026-12-31] 예산실 보고와 같은 전망
     return { id: 'ai_month', group: 'AI·문자·공공', name: '넥스(Anthropic) 이번 달 비용', unit: '원', quota: budget, used: used, 
       level: budget ? (pace && pace >= budget ? (used >= budget * 0.9 ? '경고' : '주의') : null) : '정상',
       note: '지난 석 달 ' + past.map(function (x) { return x.toLocaleString() + '원'; }).join(' · ') + (pace != null ? ' · 이 빠르기면 이 달 약 ' + pace.toLocaleString() + '원' : ' · 기록이 쌓이면 이 달 전망으로도 견줌') + (set.budgetKrw ? '' : ' · 월 예산을 적지 않으셔서 목표 ' + UW_GOAL_USD_ + '달러로 견줌'),
@@ -379,8 +379,8 @@ function uwCostRows_(ym) {
 }
 // [2026-12-31] 팀이 적히지 않은 넥스 대화는 「세무사님 직접」 — 총괄실장 접수는 총괄실장, 사건 대화는 그 사건 담당으로 따로 적힌다
 // 업무지시로 한 일은 적힌 팀, 지시 없이 한 일은 그 일을 맡은 팀(업무분장표)
-var UW_KIND_TEAM_ = { '넥스 대화': '세무사님 직접', '넥스 대화 마무리': '세무사님 직접', '넥스 미리 읽기': '사건 담당', '판단팀 쪽지': '판단팀', '사실조사': '사실조사팀', '검토서 심사': '심사팀', 'AI 회의': '세무사님 직접', '서류 판단': '서류팀', '고객 이름 찾기': '서류팀', '세액 2중 검증': '세액팀', '상담 녹음 요약': '고객팀', '모델 견주기': '인사실', '블로그 글감': '콘텐츠팀', '쇼츠 대본': '콘텐츠팀', '보고서': '보고서팀', '지침 점검': '법령지침팀', '템플릿 점검': '법령지침팀' };
-function uwTeamOf_(x) { return x.kind === '모델 견주기' ? '인사실' : x.team || UW_KIND_TEAM_[x.kind] || '팀을 모름'; }
+var UW_KIND_TEAM_ = { '넥스 대화': '세무사님 직접', '넥스 대화 마무리': '세무사님 직접', '넥스 미리 읽기': '사건 담당', '판단 쪽지': '{{judge}}', '사실조사': '{{facts}}', '검토서 심사': '{{review}}', 'AI 회의': '세무사님 직접', '서류 판단': '{{docs}}', '고객 이름 찾기': '{{docs}}', '세액 2중 검증': '{{calc}}', '상담 녹음 요약': '{{client}}', '모델 견주기': '{{hr}}', '블로그 글감': '{{content}}', '쇼츠 대본': '{{content}}', '보고서': '{{report}}', '지침 점검': '{{law}}', '템플릿 점검': '{{law}}' };
+function uwTeamOf_(x) { return x.kind === '모델 견주기' ? og_nm_('hr') : og_now_(x.team) || og_tx_(UW_KIND_TEAM_[x.kind] || '') || '팀을 모름'; }
 function uwTeams_(rows, prev) {
   var pt = {}; uwGroup_(prev, uwTeamOf_).forEach(function (x) { pt[x.name] = x.won; });
   return uwGroup_(rows, uwTeamOf_).map(function (t) {
@@ -431,7 +431,7 @@ function uwBudget_(ym) {
 // 봇·알림에 나가는 한 줄(달러, 사건명 없음)
 function uwBudgetLine_(b) {
   var mx = (b.plans || []).filter(function (p) { return p.name === '맥스'; })[0];
-  return '💰 예산실 — ' + (b.cur ? '이번 달' : b.ym) + ' 넥스 ' + uwUsd_(b.used) + '달러' + (b.cur ? (b.forecast != null ? ', 월말 전망 ' + uwUsd_(b.forecast) + '달러' : ', 월말 전망은 아직') : '')
+  return '💰 예산 — ' + (b.cur ? '이번 달' : b.ym) + ' 넥스 ' + uwUsd_(b.used) + '달러' + (b.cur ? (b.forecast != null ? ', 월말 전망 ' + uwUsd_(b.forecast) + '달러' : ', 월말 전망은 아직') : '')
     + ' / 목표 ' + uwUsd_(b.goal) + '달러' + (b.over ? ' 넘음' : b.cur ? ', 남은 돈 ' + uwUsd_(b.left) + '달러' : ' 안') + (!b.cur && mx ? ' · 맥스였다면 총 ' + mx.total + '달러' : '')
     + (b.teams && b.teams[0] ? ' · 가장 많이 쓴 팀 ' + b.teams[0].name + ' ' + uwUsd_(b.teams[0].won) + '달러' : '');
 }
@@ -459,9 +459,9 @@ function uwRoomWeek_() {
 // 예산실 보고 원본 글(비서실장 요약에는 줄여서 들어간다) — 달러로, 사건명과 지시 말씀은 싣지 않는다
 function uwWeekText_(w) {
   var u = function (v) { return uwUsd_(v) + '달러'; }, m = w.month, md = function (d) { return Number(d.slice(5, 7)) + '/' + Number(d.slice(8, 10)); };
-  var out = ['💰 예산실 주간보고 (' + md(w.from) + '~' + md(w.to) + ')', '지난주 ' + u(w.used) + ' · 그 앞주 ' + u(w.prevUsed),
+  var out = ['💰 예산 주간보고 (' + md(w.from) + '~' + md(w.to) + ')', '지난주 ' + u(w.used) + ' · 그 앞주 ' + u(w.prevUsed),
     '이번 달 ' + u(m.used) + (m.forecast != null ? ' · 월말 전망 ' + u(m.forecast) : ' · 월말 전망은 아직') + ' · 목표 ' + u(m.goal) + (m.over ? ' ⚠ 넘음' : ''), '요금제 ' + m.plan + ' · 총지출 ' + m.plans.map(function (p) { return p.name + ' ' + p.total + '달러'; }).join(', ')];
-  if (w.lastMonth) out.push('', '■ 지난달 결산', uwBudgetLine_(w.lastMonth).replace('💰 예산실 — ', '· '));
+  if (w.lastMonth) out.push('', '■ 지난달 결산', uwBudgetLine_(w.lastMonth).replace('💰 예산 — ', '· '));
   if (w.room) {
     out.push('', '■ 무료 사용량·서버용량' + (w.room.at ? '(잰 때 ' + w.room.at + ')' : ''));
     if (w.room.old) out.push('· ⚠ 어젯밤 재지 못함' + (w.room.at ? '' : ' — 기록 없음'));

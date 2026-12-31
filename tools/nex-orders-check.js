@@ -34,7 +34,7 @@ const ctx = {
   nxJob_create_: b => { if (locked) throw new Error('잠금 안에서 일감'); jobs[b.jobId] = { id: b.jobId, status: 'run', createdMs: now, base: b.base || { order: b.order }, _b: b, actions: [] }; return { success: true }; },
   nxJob_load_: id => jobs[id] || null, nxJob_stop_: id => { if (locked) throw new Error('잠금 안에서 멈춤'); if (jobs[id]) jobs[id].status = 'stopped'; }
 };
-vm.createContext(ctx);
+vm.createContext(ctx); require('./org-seat-fix.js').put(ctx);
 vm.runInContext(/^function aiNoKey_.*$/m.exec(fs.readFileSync(path.join(__dirname, '../gs-backend/Federation.js'), 'utf8'))[0], ctx); // 진짜 열쇠 가림
 ['OrgSync', 'NexOrders', 'NexOrderWays', 'NexOrderGuard'].forEach(f => vm.runInContext(fs.readFileSync(path.join(__dirname, '../gs-backend/' + f + '.js'), 'utf8'), ctx));
 let ok = 0, bad = 0; const t = (n, c, x) => { c ? ok++ : (bad++, console.log('✗ ' + n + (x === undefined ? '' : ' — ' + JSON.stringify(x).slice(0, 300)))); };

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-31 10:28 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-31 12:35 UTC) -->
   <base target="_top">
   <!-- [2026-12-24] 공용 PC — 세무사님 「언제어디서든 항상 같은 환경」·전자책상 검토서에서 찾은 흠(남의 PC에서 넥스를 쓰고 창만 닫으면
      고객 이름·사건 내용 사본이 그 브라우저에 남음) → 「권커푸배」.
@@ -75621,9 +75621,9 @@ function bizAdjCalc(i) {
     });
   })();
 </script>
-    <!-- [2026-12-31] 예산실 보고 — 세무사님 「요금제는 뭐고, 요금은 어떻게 지출되었고, 사용량은 어떻게 되고, 월말까지 전망」(UsageWatch.js uwBudget_, 0원) -->
-    <div class="card st-fold" data-sttab="check" id="stBudgetCard" data-stfind="예산 예산실 요금제 울트라 맥스 크레딧 지출 비용 전망 구독">
-      <h3><span class="st-nm">예산실 보고</span><span class="st-stat" data-look="1">눌러서 보기</span></h3>
+    <!-- [2026-12-31] 예산 보고 — 세무사님 「요금제는 뭐고, 요금은 어떻게 지출되었고, 사용량은 어떻게 되고, 월말까지 전망」(UsageWatch.js uwBudget_, 0원) -->
+    <div class="card st-fold" data-sttab="check" id="stBudgetCard" data-stfind="예산 요금제 울트라 맥스 크레딧 지출 비용 전망 구독">
+      <h3><span class="st-nm">예산 보고</span><span class="st-stat" data-look="1">눌러서 보기</span></h3>
       <div class="nx-help">요금제, 넥스가 쓴 돈, 월말 전망, 목표와 견준 결과를 비용 기록으로 셈합니다(비용 0). 월요일 아침 6시 주간 업무보고에 지난주 팀별·업무별 지출과 무료 사용량 여유가 함께 가고, 그달 첫 주간보고에는 지난달 결산도 들어갑니다.</div>
       <div style="display:flex; flex-wrap:wrap; gap:6px;"><button type="button" class="ghost-btn" id="stBtnBudget">이번 달</button><button type="button" class="ghost-btn" id="stBtnBudgetWeek">지난주</button><button type="button" class="ghost-btn" id="stBtnBudgetPrev">지난달</button></div>
       <div id="stBudgetOut" style="margin-top:8px;"></div>
@@ -76477,7 +76477,7 @@ function bizAdjCalc(i) {
       var sec = function(t, h){ return '<div style="margin-top:12px;"><b style="font-size:13px;">' + E(t) + '</b>' + h + '</div>'; };
       var teamSec = function(r, before){
         return sec('팀별', table(['팀', '쓴 돈', '몫', '번', before, '그중 업무지시', '무슨 일에'], (r.teams || []).map(function(x){ return [x.name, W(x.won), (r.used ? Math.round(x.won / r.used * 100) : 0) + '%', x.n, W(x.prev), W(x.order), x.works.map(function(w){ return w.name + ' ' + W(w.won); }).join(' · ')]; }))
-          + '<div style="font-size:12px; color:var(--sub); margin-top:3px;">지시 없이 한 일은 업무분장표에서 그 일을 맡은 팀으로 넣습니다. 세무사님과 나눈 넥스 대화는 총괄실장 몫이고, 사건처리처럼 팀이 정해지지 않은 일은 「팀을 모름」입니다.</div>')
+          + '<div style="font-size:12px; color:var(--sub); margin-top:3px;">지시 없이 한 일은 업무분장표에서 그 일을 맡은 팀으로 넣습니다. 세무사님과 나눈 넥스 대화는 말씀을 받는 자리 몫이고, 사건처리처럼 팀이 정해지지 않은 일은 「팀을 모름」입니다.</div>')
           + sec('업무지시별(많이 든 열 건)', table(['지시', '쓴 돈', '번', '팀', '말씀'], (r.orders || []).map(function(x){ return [x.name, W(x.won), x.n, x.team, x.q.slice(0, 40)]; })))
           + sec('일 종류별', table(['일', '쓴 돈', '몫', '번', before], r.kinds.map(function(x){ return [x.name, W(x.won), (r.used ? Math.round(x.won / r.used * 100) : 0) + '%', x.n, W(x.prev)]; })));
       };
@@ -76517,12 +76517,12 @@ function bizAdjCalc(i) {
       };
       var no = 0, load = function(back, week){
         var d = new Date(Date.now() + 9 * 3600000); if (back) d = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - 1, 15));
-        var my = ++no; out.textContent = '예산실 보고를 불러오는 중…';
+        var my = ++no; out.textContent = '예산 보고를 불러오는 중…';
         callGas('uw_budget', week ? { week: 1 } : { ym: d.toISOString().slice(0, 7) }).then(function(r){
           if (my !== no) return;
           if (!r || r.ok !== true) throw new Error((r && r.error) || '응답 없음');
           (week ? drawWeek : draw)(r);
-        }).catch(function(err){ if (my === no) out.textContent = '예산실 보고를 불러오지 못했습니다: ' + (err && err.message ? err.message : err); });
+        }).catch(function(err){ if (my === no) out.textContent = '예산 보고를 불러오지 못했습니다: ' + (err && err.message ? err.message : err); });
       };
       b.addEventListener('click', function(){ load(false); });
       bp.addEventListener('click', function(){ load(true); });
@@ -76619,7 +76619,7 @@ function bizAdjCalc(i) {
         else h += (r.kinds || []).map(function(k){ return '<div style="font-size:12.5px;">· ' + escapeHtml(k.n) + ' — 모은 것 ' + k.got + '/' + k.want + '건 · 고르실 것 ' + k.ready + ' · 고르신 것 ' + k.judged + (k.seen && k.seen.num ? ' · 금액·주민번호가 있어 뺀 일 ' + k.seen.num + '/' + (k.seen.num + k.seen.fit) + '번' : '') + '</div>' + res(k); }).join('')
           + '<div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;">' + (r.wait ? '<button type="button" class="ghost-btn" data-cmpdo="next">고르기(' + r.wait + '건)</button>' : '')
           + (r.on && !r.stop ? '<button type="button" class="ghost-btn" data-cmpdo="stop">끄기</button>' : '<button type="button" class="ghost-btn" data-cmpdo="start">' + (r.stop ? '다시 시작' : '켜기(모두 합쳐 1만 원까지)') + '</button>') + '</div>'
-          + '<div class="nx-help" style="margin-top:6px;">어느 답이 어느 AI의 것인지는 한 종류를 모두 고르신 뒤에 보여 드립니다. 고르셔도 쓰는 AI가 저절로 바뀌지는 않습니다. 금액·주민번호를 읽는 일은 견주지 않습니다(밤 내부검토서와 양도팀 지시 한 건만 예외).</div>';
+          + '<div class="nx-help" style="margin-top:6px;">어느 답이 어느 AI의 것인지는 한 종류를 모두 고르신 뒤에 보여 드립니다. 고르셔도 쓰는 AI가 저절로 바뀌지는 않습니다. 금액·주민번호를 읽는 일은 견주지 않습니다(밤 내부검토서와 판단 시험 한 건만 예외).</div>';
         out.innerHTML = h + '<div id="stCmpMsg" style="font-size:12.5px; color:#b00; margin-top:6px;"></div>';
         Array.prototype.forEach.call(out.querySelectorAll('[data-cmpv]'), function(x){ x.addEventListener('click', function(){ go({ do: 'pick', id: it.id, v: x.getAttribute('data-cmpv'), why: document.getElementById('stCmpWhy').value }); }); });
         Array.prototype.forEach.call(out.querySelectorAll('[data-cmpdo]'), function(x){ x.addEventListener('click', function(){ go({ do: x.getAttribute('data-cmpdo') }); }); });
@@ -77498,7 +77498,7 @@ function bizAdjCalc(i) {
   <div class="view-body">
     <div class="card" id="ogWeekCard">
       <h3>주간 업무보고</h3>
-      <div class="og-head"><div class="og-guide">위는 비서실장 요약, 아래는 팀장·부장 원본 보고입니다(비용 0). 요약은 월요일 아침 6시에 텔레그램으로도 갑니다.</div><button type="button" class="ghost-btn" id="ogBtnWeek" title="지난주 보고를 다시 불러옵니다">지난주 보고 불러오기</button></div>
+      <div class="og-head"><div class="og-guide">위는 요약, 아래는 팀장·부장 원본 보고입니다(비용 0). 요약은 월요일 아침 6시에 텔레그램으로도 갑니다.</div><button type="button" class="ghost-btn" id="ogBtnWeek" title="지난주 보고를 다시 불러옵니다">지난주 보고 불러오기</button></div>
       <div id="ogWeekOut"></div>
     </div>
     <div class="card" id="ogCard">
@@ -77602,7 +77602,7 @@ function bizAdjCalc(i) {
     var o = parse_(st_.md);
     st_.seats = []; st_.pinned = null;
     if (!o.depts.length) { box.innerHTML = '<div class="empty">업무분장표에서 부서 표를 찾지 못했습니다. 「업무분장표 고치기」로 표를 확인해 주세요.</div>'; return; }
-    var chief = o.direct.filter(function(s){ return s.name === '총괄실장'; }), staff = o.direct.filter(function(s){ return s.name !== '총괄실장'; });
+    var chief = o.direct.filter(function(s){ return s.name === st_.chief; }), staff = o.direct.filter(function(s){ return s.name !== st_.chief; });
     var h = '<div class="og-top">' + seatBtn_('boss', '대표', '', '<h4>대표</h4><div class="ai">팀이 준비하고 대표가 정하실 일</div>'
       + list_('정하실 일 — 준비해 올리는 자리', o.boss.map(function(b){ return b.what + (b.from ? ' — ' + b.from : ''); })));
     if (staff.length) h += '<div class="og-line"></div><div class="og-row">' + staff.map(function(s){ return seat_(s); }).join('') + '</div>';
@@ -77680,7 +77680,7 @@ function bizAdjCalc(i) {
     nxCacheFirstOnce_('sysadmin_org_get', {}).then(function(r){
       if (!r || r.error || !r.content) throw new Error((r && r.error) || '업무분장표를 읽지 못했습니다');
       st_.fileId = r.fileId; document.getElementById('ogEdit').style.display = '';
-      if (r.content !== st_.md) { st_.md = r.content; render_(); }
+      if (r.content !== st_.md || r.chief !== st_.chief) { st_.chief = r.chief; st_.md = r.content; render_(); }
     }).then(function(){
       if (st_.no === no) st_.loading = false;
       st_.at = Date.now();
@@ -77692,7 +77692,7 @@ function bizAdjCalc(i) {
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind_); else bind_();
 })();
-  // [2026-12-31] 주간 업무보고 — 서버 order_week, 비용 0. 위는 비서실장 요약, 아래는 부서·팀을 펼쳐 보는 원본
+  // [2026-12-31] 주간 업무보고 — 서버 order_week, 비용 0. 위는 요약, 아래는 부서·팀을 펼쳐 보는 원본
   (function(){
     var b = document.getElementById('ogBtnWeek'), out = document.getElementById('ogWeekOut'); if (!b || !out) return;
     var E = function(s){ return escapeHtml(String(s == null ? '' : s)); };
@@ -77713,7 +77713,7 @@ function bizAdjCalc(i) {
       return '<div style="margin-top:6px;"><b>' + E(i.id) + '</b> [' + E(i.status) + (i.late ? ', 늦음' : '') + ']' + (i.due ? ' 기한 ' + E(i.due.slice(5)) : '') + '<div style="white-space:pre-wrap;">' + E(i.text) + '</div>' + (i.result ? '<div style="white-space:pre-wrap; color:var(--sub);">' + (i.status === '막힘' ? '막힌 까닭: ' : '결과: ') + E(i.result) + '</div>' : '') + '</div>';
     };
     var team = function(t, r){
-      var bg = t.name === '예산실' && r.budget ? pre(r.budget) : '';
+      var bg = t.name === r.budgetSeat && r.budget ? pre(r.budget) : '';
       if (t.idle && !bg) return '<div style="margin-left:10px; padding:4px 0; color:var(--sub);">' + E(t.name) + ' — 지난주 한 일 없음</div>';
       return fold('<b>' + E(t.name) + '</b> ' + cnt(t), bg + csTeam(t) + (t.items.length ? t.items.map(item).join('') + (t.more ? '<div>그 밖에 ' + t.more + '건</div>' : '') : bg || t.cs ? '' : '업무지시로 맡은 일은 없고 쓴 돈만 있습니다.'));
     };
@@ -77724,7 +77724,7 @@ function bizAdjCalc(i) {
       var de = r.dele, dn = de ? de.rows.length + de.qs.length : 0, dele = !de ? '' : fold('<b>전결</b> ' + (de.err ? red('못 읽은 것 있음') : dn || de.auto ? '' : '없음'),
         (de.err ? '<div>' + E(de.err) + '</div>' : '') + de.rows.map(function(o){ return '<div style="margin-top:6px;"><b>' + E(o.seat) + '</b> ' + E(o.kind) + (o.n > 1 ? ' ' + o.n + '건' : '') + ' <span style="color:var(--sub);">' + E(String(o.at).slice(5)) + (o.order ? ' · ' + E(o.order) : '') + '</span><div>' + E(o.what) + '</div><div style="color:var(--sub);">까닭: ' + E(o.why || '적지 않음') + '</div></div>'; }).join('')
         + (de.qs.length ? '<div style="margin-top:6px;">팀장이 닫은 질문: ' + de.qs.map(function(q){ return E(q.name) + ' ' + q.n; }).join(' · ') + '</div>' : '') + (de.auto ? '<div>완료 사건의 남은 질문 ' + de.auto + '건이 저절로 닫힘</div>' : ''));
-      out.innerHTML = nav + pre(r.text) + '<div style="margin-top:14px; font-size:13px; line-height:1.6;"><b style="font-size:14px;">원본 보고</b> <span style="color:var(--sub);">' + (r.kept ? E(r.kept) + '에 비서실이 모아 보관한 그대로' : '아직 보관 전이라 지금 장부로 셈한 것') + '</span>' + dele
+      out.innerHTML = nav + pre(r.text) + '<div style="margin-top:14px; font-size:13px; line-height:1.6;"><b style="font-size:14px;">원본 보고</b> <span style="color:var(--sub);">' + (r.kept ? E(r.kept) + '에 모아 보관한 그대로' : '아직 보관 전이라 지금 장부로 셈한 것') + '</span>' + dele
         + (function(){ var ts = []; r.depts.forEach(function(d){ d.teams.forEach(function(t){ if (t.cs) ts.push(t); }); }); return !r.cs ? '' : '<div style="margin-top:10px;"><b>사건 담당 통계</b>' + (r.cs.err ? red(E(r.cs.err)) : '') + (ts.length ? csTab(ts, ts.length > 1 ? r.cs.all : null) : '<div>없음</div>') + (r.cs.none ? '<div>담당을 정하지 못한 진행 사건 ' + r.cs.none + '건</div>' : '') + '</div>'; })()
         + r.depts.map(function(d){ return fold('<b>' + E(d.name) + '</b> ' + cnt(d), d.teams.map(function(t){ return team(t, r); }).join('')); }).join('') + '</div>';
     };
@@ -78177,8 +78177,8 @@ function bizAdjCalc(i) {
       <h3>대시보드 — 주간</h3>
       <p>「대시보드」 화면 맨 위에서 [오늘 | 주간] 중 「주간」을 누르면 나옵니다. 주간 업무보고와 조직도·업무분장을 한 화면에서 봅니다.</p>
       <ul>
-        <li><b>조직도</b>: 대표, 직속실, 총괄실장, 부서와 팀을 한눈에 봅니다. 자리에 마우스를 올리거나 누르면 맡는 일, 내놓는 것, 맡지 않는 일과 넘길 곳이 펼쳐집니다. 누르면 펼친 채로 있고, 다시 누르거나 Esc를 누르면 접힙니다. 「업무분장표 고치기」로 표를 고치면 조직도도 따라 바뀝니다.</li>
-        <li><b>주간 업무보고</b>: 화면을 열면 지난주 것이 나옵니다. 위는 비서실장 요약, 아래는 팀장·부장 원본 보고이고 부서와 팀을 눌러 펼칩니다. 「앞 주」, 「다음 주」로 지난 보고를 봅니다. 요약은 월요일 아침 6시에 텔레그램으로도 가고, 그 글의 「원본 보고 보기」를 누르면 이 자리가 열립니다. 총괄실장과 직속실이 스스로 정한 것, 팀장이 닫은 질문 수는 「전결」에 모입니다. 요약에는 건수와 번호만 나오고, 원본의 「전결」을 펼치면 무엇을 왜 정했는지 보입니다.</li>
+        <li><b>조직도</b>: 대표, 직속 자리, 부서와 팀을 한눈에 봅니다. 자리에 마우스를 올리거나 누르면 맡는 일, 내놓는 것, 맡지 않는 일과 넘길 곳이 펼쳐집니다. 누르면 펼친 채로 있고, 다시 누르거나 Esc를 누르면 접힙니다. 「업무분장표 고치기」로 표를 고치면 조직도도 따라 바뀝니다. 업무분장표, 조직도, 팀 매뉴얼은 한 곳만 고치시면 나머지가 5~7분 안에 따라 바뀝니다. 팀 이름을 바꾸시거나 새 팀을 더하셔도 같습니다(새 팀은 매뉴얼 초안이 생깁니다).</li>
+        <li><b>주간 업무보고</b>: 화면을 열면 지난주 것이 나옵니다. 위는 요약, 아래는 팀장·부장 원본 보고이고 부서와 팀을 눌러 펼칩니다. 「앞 주」, 「다음 주」로 지난 보고를 봅니다. 요약은 월요일 아침 6시에 텔레그램으로도 가고, 그 글의 「원본 보고 보기」를 누르면 이 자리가 열립니다. 대표 직속 자리가 스스로 정한 것, 팀장이 닫은 질문 수는 「전결」에 모입니다. 요약에는 건수와 번호만 나오고, 원본의 「전결」을 펼치면 무엇을 왜 정했는지 보입니다.</li>
       </ul>
     </section>
 
@@ -78615,7 +78615,7 @@ function bizAdjCalc(i) {
       <h3>일 맡기기와 「맡긴 일」</h3>
       <p>일은 넥스 창이나 넥스 봇에서 말씀으로 맡기십니다. 어디서 맡기셨든 「대시보드」 화면 「오늘」의 「맡긴 일」에 모두 모입니다.</p>
       <ul>
-        <li><b>사건에 이어진 말씀</b>은 그 사건 담당자가 바로 받습니다. <b>사건이 없는 말씀</b>은 총괄실장이 받아 맞는 팀에 맡깁니다. 「양도팀이 … 해라」처럼 팀 이름을 넣으시면 그 팀에 바로 갑니다.</li>
+        <li><b>사건에 이어진 말씀</b>은 그 사건 담당자가 바로 받습니다. <b>사건이 없는 말씀</b>은 말씀을 받는 자리가 맞는 팀에 맡깁니다. 「○○팀이 … 해라」처럼 팀 이름을 넣으시면 그 팀에 바로 갑니다.</li>
         <li><b>답은 맡기신 그 자리로</b> 돌아옵니다. 넥스 창에서 맡기셨으면 그 대화에, 봇에서 맡기셨으면 봇에 옵니다.</li>
         <li><b>팀이 여쭈면</b>: 넥스 창과 「맡긴 일」에서는 <b>「답하기」</b>, 봇에서는 그 글에 <b>「답장」</b>을 하시면 하던 팀이 이어서 합니다.</li>
         <li><b>봇에서 멈추려면</b> 「그만」이라고 보내세요.</li>
@@ -78626,8 +78626,9 @@ function bizAdjCalc(i) {
         <li><b>「붙여 넣기」가 뜨면</b>: 제미나이 앱이 할 일입니다. 줄을 눌러 「글 복사」→ 제미나이 앱에 붙여 넣기 → 받은 답을 칸에 넣고 <b>「답 올리기」</b>를 누르세요.</li>
         <li>고객 이름이나 번호가 든 일은 제미나이로 보내지 않고 넥스가 합니다.</li>
         <li>신고 제출·고객에게 보내기·돈이 나가는 일·지우기·사건 완료와 취소·대표께 여쭌 질문 닫기는 팀이 할 수 없게 막혀 있습니다. 준비까지만 합니다.</li>
-        <li><b>큰일</b>은 조정팀이 나누어 맡기고 결과를 한 장으로 묶습니다. 네 팀이 넘게 필요하면 맡기기 전에 나눈 표를 먼저 보여 드립니다.</li>
-        <li><b>팀끼리 엇갈리거나 사흘 넘게 안 풀리면</b> 하루 한 번 모아 조정팀에 올라갑니다. 급한 것은 바로 올라갑니다. 조정팀이 정한 것은 주간 업무보고 「전결」에 나옵니다. 세법 해석이 갈리는 것, 돈, 고객에게 할 말은 의견을 붙여 세무사님께 여쭙니다.</li>
+        <li><b>큰일</b>은 일을 나누는 자리(조직도의 대표 직속)가 나누어 맡기고 결과를 한 장으로 묶습니다. 네 팀이 넘게 필요하면 맡기기 전에 나눈 표를 먼저 보여 드립니다.</li>
+        <li><b>팀끼리 엇갈리거나 사흘 넘게 안 풀리면</b> 하루 한 번 모아 그 자리에 올라갑니다. 급한 것은 바로 올라갑니다. 그 자리가 정한 것은 주간 업무보고 「전결」에 나옵니다. 세법 해석이 갈리는 것, 돈, 고객에게 할 말은 의견을 붙여 세무사님께 여쭙니다.</li>
+        <li><b>팀끼리 부탁하기</b>: 일하던 팀이 다른 팀의 일이 필요하면 바로 부탁하고, 결과가 오면 하던 일을 이어서 합니다(한 건에 두 번까지). 사건 장부의 값이 바뀌면 그 값을 쓴 계산, 결과, 검토서를 GAS가 찾아 알려 드립니다.</li>
         <li>매뉴얼이 마련된 팀만 장부로 일합니다. 아직인 팀의 일은 넥스 대화창에 말씀하시면 됩니다.</li>
       </ul>
     </section>

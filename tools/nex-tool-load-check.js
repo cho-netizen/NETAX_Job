@@ -13,7 +13,7 @@ ctx.CacheService = { getScriptCache: () => ({ get: k => cache[k] || null, put: (
 ctx.PropertiesService = { getScriptProperties: () => ({ getProperty: k => props[k] || null, setProperty: (k, v) => { props[k] = v; } }) };
 vm.createContext(ctx);
 fs.readdirSync(GS).filter(f => f.endsWith('.js')).forEach(f => vm.runInContext(fs.readFileSync(path.join(GS, f), 'utf8'), ctx, { filename: f }));
-const ev = s => vm.runInContext(s, ctx);
+require('./org-seat-fix.js').put(ctx); const ev = s => vm.runInContext(s, ctx);
 const bad = []; let pass = 0;
 const ok = (c, what) => { if (c) pass++; else bad.push(what); };
 

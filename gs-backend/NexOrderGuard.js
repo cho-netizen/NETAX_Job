@@ -59,7 +59,7 @@ const OR_GUARD_KEEP_DO_ = {
   tax_gap_case: 'list read add',
   wehago: 'status find flow account clients dash agent open menu screen read save acctPlan vat wht pay efstat efrep inc corp filecheck',
   wetax: 'status find menus open read fill step',
-  work_order: 'create list report answer up move drop due seat'
+  work_order: 'create list report answer up move drop due seat ask'
 };
 
 // 그냥 두는 도구(조회·계산·초안·기록). calculate_로 시작하는 계산기는 모두 둠
@@ -154,7 +154,7 @@ function or_actNoDecide_(d, owner) {
   const tail = ' — 위임전결규정. 닫지 말고, 까닭과 권하는 답을 ' + (a.solo ? '보고에 적고 「알림: [여쭘]」으로 알린다' : 'work_order do=report의 blocked나 result에 적는다');
   if (owner) return '대표께 여쭌 질문은 대표만 닫습니다' + tail;
   if (d === 'done' || d === '확정') return '';
-  if (d === '보류') return or_deleHas_(a.team, '질문 보류', or_isChief_(a.team)) ? '' : '질문 「보류」는 조정팀만 합니다' + tail; // [2026-12-31] 정하는 일은 조정팀으로(조정팀이 없으면 총괄실장)
+  if (d === '보류') return or_deleHas_(a.team, '질문 보류', or_isChief_(a.team)) ? '' : '질문 「보류」는 ' + og_nm_('coord') + '만 합니다' + tail; // [2026-12-31] 정하는 일은 조정팀으로(조정팀이 없으면 총괄실장)
   return '질문 「' + d + '」는 대표만 정합니다' + tail;
 }
 // 장부 줄이 대표께 여쭌 질문인가 — 받을 서류를 기다리는 줄은 서류가 오면 팀이 닫는다

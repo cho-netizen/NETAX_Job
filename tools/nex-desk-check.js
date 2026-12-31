@@ -15,7 +15,7 @@ ctx.CacheService = { getScriptCache: () => ({ get: k => cache[k] || null, put: (
 ctx.PropertiesService = { getScriptProperties: () => ({ getProperty: k => props[k] || null, setProperty: (k, v) => { props[k] = String(v); }, deleteProperty: k => { delete props[k]; } }) };
 vm.createContext(ctx);
 fs.readdirSync(GS).filter(f => f.endsWith('.js')).forEach(f => vm.runInContext(fs.readFileSync(path.join(GS, f), 'utf8'), ctx, { filename: f }));
-const ev = s => vm.runInContext(s, ctx);
+require('./org-seat-fix.js').put(ctx); const ev = s => vm.runInContext(s, ctx);
 let ok = 0, bad = 0; const t = (n, c, x) => { c ? ok++ : (bad++, console.log('✗ ' + n + (x === undefined ? '' : ' — ' + JSON.stringify(x).slice(0, 500)))); };
 
 // ── 가짜 바깥
@@ -165,7 +165,7 @@ t('담당자가 맡긴 일 → 담당자를 깨움', od.some(x => x[0] === 'k1' 
 t('판단팀 도구를 주는 자리', ctx.jt_on_({ order: { team: '조정팀' } }) && ctx.jt_on_({ order: { team: '양도팀' } }) && !ctx.jt_on_({ order: { team: '고객팀' } }) && !ctx.jt_on_({ desk: {}, context: {} })); props.NX_JUDGE = '끄기'; t('판단팀도 스위치로 끔', !ctx.jt_on_({ order: { team: '양도팀' } })); delete props.NX_JUDGE;
 
 // ⑬ 예산실 셈
-t('쓴 돈은 실제 일한 자리로', ctx.uwTeamOf_({ kind: '넥스 대화', team: '' }) === '세무사님 직접' && ctx.uwTeamOf_({ kind: '넥스 대화', team: '총괄실장' }) === '총괄실장' && ctx.uwTeamOf_({ kind: '판단팀 쪽지', team: '' }) === '판단팀');
+t('쓴 돈은 실제 일한 자리로', ctx.uwTeamOf_({ kind: '넥스 대화', team: '' }) === '세무사님 직접' && ctx.uwTeamOf_({ kind: '넥스 대화', team: '총괄실장' }) === '총괄실장' && ctx.uwTeamOf_({ kind: '판단 쪽지', team: '' }) === '판단팀');
 
 // 0원 답·기한
 cal.push({ 시작: '2027-01-07 14:00', 종료: '2027-01-07 15:00', 제목: '가상 상담' }, { 시작: '2027-01-12 10:00', 종료: '2027-01-12 11:00', 제목: '다음 주 일' });

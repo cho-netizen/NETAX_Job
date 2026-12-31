@@ -12,7 +12,7 @@ const ctx = vm.createContext({ console, DEFAULT_MODEL: 'S', HIGH_MODEL: 'O', CAS
   caseProcNexAllFiles_: () => FILES, tc_docText_: f => f.id === 'b' ? BRIEF : '', ledgerLoad_: () => LED, ledgerLabel_: p => p, caseProcAiText_: j => j, nfc_: s => String(s == null ? '' : s).normalize('NFC'),
   caseProcAiCall_: (m, s, t, msgs, mx, ef, cm) => { sent.push({ m, t, q: msgs[0].content, cm }); return ans(); }, cpNexChatNote_: (c, t, tag) => notes.push([t, tag]),
   toolLoadBusinessManager: n => /양도팀$/.test(n) ? { content: MAN } : { error: '없음' }, DriveApp: { getFileById: () => ({ getBlob: () => ({ getDataAsString: () => RV }) }) } });
-['OrgSync.js', 'NexFollow.js', 'NexOrderWays.js', 'NexJob.js', 'NexOrders.js'].forEach(f => vm.runInContext(src(f), ctx));
+require('./org-seat-fix.js').put(ctx); ['OrgSync.js', 'NexFollow.js', 'NexOrderWays.js', 'NexJob.js', 'NexOrders.js'].forEach(f => vm.runInContext(src(f), ctx));
 ctx.or_teams_ = () => TEAMS; ctx.nfOwnerSaid_ = () => SAID.slice(); ctx.or_teamByName_ = n => TEAMS.filter(t => t.name === String(n).replace(/\s/g, ''))[0] || null;
 
 // ① 담당

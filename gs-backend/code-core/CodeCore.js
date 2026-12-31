@@ -1537,7 +1537,7 @@ const JOB_AI_TOOLS_ = [
         search: { type: 'string', description: 'eumchat일 때 고객 이름, bookkeep일 때 상호·사업자번호, wehago일 때 위하고 오류 문구·메뉴 이름, consult_logs일 때 고객명, past_talk일 때 찾을 상황, law_decisions일 때 쟁점 낱말, case_files일 때 파일 이름 낱말(선택)' },
         dir: { type: 'string', description: 'case_files일 때 폴더 이름으로 좁히기(선택)' },
         file: { type: 'string', description: 'file_read일 때 읽을 파일 이름(또는 폴더/파일 이름)' },
-        files: { type: 'array', items: { type: 'string' }, description: 'file_read일 때 서류 2개 이상이면 이름을 모두 — 사실조사팀이 한꺼번에 읽어 사실·근거 문구만 돌려준다' },
+        files: { type: 'array', items: { type: 'string' }, description: 'file_read일 때 서류 2개 이상이면 이름을 모두 — 따로 한꺼번에 읽어 사실·근거 문구만 돌려준다' },
         page: { type: 'string', description: 'file_read일 때 쪽(예 "3", "2-4") — 쪽 나눔이 있는 글자 기억일 때(선택)' },
         start: { type: 'number', description: 'file_read일 때 시작 글자 위치(선택, 기본 0)' },
         find: { type: 'string', description: 'file_read일 때 그 낱말 앞뒤를 보기(선택)' },
@@ -1739,19 +1739,19 @@ const JOB_AI_TOOLS_ = [
   },
   {
     name: 'work_order', // [2026-12-25 업무지시] NexOrders.js
-    description: '업무지시 장부(토큰 0) — 이 대화에서 바로 끝나지 않는 일이나 세무사님이 팀을 짚으신 일을 그 팀에게 정식으로 맡긴다. 팀이 제 매뉴얼을 읽고 뒤에서 일하고, 결과와 여쭐 것은 GAS가 이 대화와 「오늘」 화면 「맡긴 일」에 돌려준다. do=create(팀을 비우면 GAS가 업무분장표로 가른다. 후보를 돌려주면 말씀의 뜻으로 골라 다시 부름) · answer(맡긴 일이 여쭌 것에 세무사님이 답하셨을 때 — id) · up(총괄실장 접수 자리에서만 — 판단이 필요한 물음을 넘김) · list(어떻게 됐나) · move(다른 팀으로) · drop(거두심) · report(지시를 받아 일하는 자리에서만 — 결과·파일 또는 막힌 까닭) · due(조정팀 자리에서만 — 기한 바꾸기). 지금 답할 수 있는 물음은 적지 않는다.',
+    description: '업무지시 장부(토큰 0) — 이 대화에서 바로 끝나지 않는 일이나 세무사님이 팀을 짚으신 일을 그 팀에게 정식으로 맡긴다. 팀이 제 매뉴얼을 읽고 뒤에서 일하고, 결과와 여쭐 것은 GAS가 이 대화와 「오늘」 화면 「맡긴 일」에 돌려준다. do=create(팀을 비우면 GAS가 업무분장표로 가른다. 후보를 돌려주면 말씀의 뜻으로 골라 다시 부름) · answer(맡긴 일이 여쭌 것에 세무사님이 답하셨을 때 — id) · up(접수 자리에서만 — 판단이 필요한 물음을 넘김) · list(어떻게 됐나) · move(다른 팀으로) · drop(거두심) · report(지시를 받아 일하는 자리에서만 — 결과·파일 또는 막힌 까닭) · due(일을 나누는 자리에서만 — 기한 바꾸기) · ask(지시를 받아 일하다 다른 팀의 일이 있어야 끝날 때 — 그 팀에 부탁). 지금 답할 수 있는 물음은 적지 않는다.',
     input_schema: { type: 'object', properties: {
-      do: { type: 'string', enum: ['create', 'list', 'report', 'answer', 'up', 'move', 'drop', 'due', 'seat'], description: 'seat — 세무사님이 이 사건 담당 팀을 바꾸실 때(team)' },
+      do: { type: 'string', enum: ['create', 'list', 'report', 'answer', 'up', 'move', 'drop', 'due', 'seat', 'ask'], description: 'seat — 세무사님이 이 사건 담당 팀을 바꾸실 때(team)' },
       text: { type: 'string', description: 'create — 세무사님 말씀 그대로(줄이거나 넓히지 않음)' },
-      team: { type: 'string', description: 'create·move — 팀 이름(예: 법령지침팀)' }, help: { type: 'string', description: 'create — 함께 할 팀' },
+      team: { type: 'string', description: 'create·move — 팀 이름(업무분장표에 있는 그대로)' }, help: { type: 'string', description: 'create — 함께 할 팀' },
       out: { type: 'string', description: 'create — 내놓을 것' }, kind: { type: 'string', enum: ['file', 'answer'], description: 'create — 파일로 내놓나 글로 답하나' },
       due: { type: 'string', description: 'create — YYYY-MM-DD, 말씀에 있을 때만 · due — 새 기한' }, priority: { type: 'string', enum: ['법정기한', '급함', '보통'] },
       no_case: { type: 'boolean', description: 'create — 지금 사건과 관련 없는 일이면 true' },
       id: { type: 'string', description: 'answer·move·drop·due — 지시 번호' }, why: { type: 'string', description: 'up·move·due — 까닭' },
-      decided: { type: 'array', description: 'report — 조정팀·비서실·혁신실·인사실·예산실이 스스로 정한 것만', items: { type: 'object', properties: { kind: { type: 'string' }, what: { type: 'string' }, why: { type: 'string' } }, required: ['kind', 'what', 'why'] } },
+      decided: { type: 'array', description: 'report — 위임전결규정이 맡긴 자리에서 스스로 정한 것만', items: { type: 'object', properties: { kind: { type: 'string' }, what: { type: 'string' }, why: { type: 'string' } }, required: ['kind', 'what', 'why'] } },
       result: { type: 'string', description: 'report — 결과(결론 먼저)' }, files: { type: 'array', items: { type: 'string' }, description: 'report — 저장한 파일 주소나 ID' }, blocked: { type: 'string', description: 'report — 못 한 까닭과 세무사님이 정하실 것' }, blocked_kind: { type: 'string', enum: ['답', '서류', '도구', '엇갈림', '정함'], description: 'blocked와 함께' },
-      split: { type: 'array', description: 'report — 조정팀만. 큰일을 나눈 안', items: { type: 'object', properties: { team: { type: 'string' }, text: { type: 'string', description: '그 팀이 할 몫' }, out: { type: 'string' }, lead: { type: 'boolean', description: '이끄는 팀' }, after: { type: 'array', items: { type: 'string' }, description: '먼저 끝나야 하는 팀' } }, required: ['team', 'text'] } },
-      settle: { type: 'array', description: 'report — 조정팀·혁신실만. 올라온 막힌 일마다 정한 것', items: { type: 'object', properties: { id: { type: 'string' }, how: { type: 'string', enum: ['이어하기', '여쭘'] }, text: { type: 'string' }, why: { type: 'string' } }, required: ['id', 'how', 'text', 'why'] } }
+      split: { type: 'array', description: 'report — 일을 나누는 자리만. 큰일을 나눈 안', items: { type: 'object', properties: { team: { type: 'string' }, text: { type: 'string', description: '그 팀이 할 몫' }, out: { type: 'string' }, lead: { type: 'boolean', description: '이끄는 팀' }, after: { type: 'array', items: { type: 'string' }, description: '먼저 끝나야 하는 팀' } }, required: ['team', 'text'] } },
+      settle: { type: 'array', description: 'report — 막힌 일을 받는 자리만. 올라온 막힌 일마다 정한 것', items: { type: 'object', properties: { id: { type: 'string' }, how: { type: 'string', enum: ['이어하기', '여쭘'] }, text: { type: 'string' }, why: { type: 'string' } }, required: ['id', 'how', 'text', 'why'] } }
     }, required: ['do'] }
   },
   {
@@ -7734,7 +7734,7 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
     const cm = body.costMeta || {}, lastU = (body.messages || []).slice().reverse().filter(function (m) { return m && m.role === 'user' && (typeof m.content === 'string' || (Array.isArray(m.content) && m.content.some(function (b) { return b && b.type === 'text'; }))); })[0];
     const qTxt = lastU ? (typeof lastU.content === 'string' ? lastU.content : lastU.content.filter(function (b) { return b && b.type === 'text'; }).map(function (b) { return b.text; }).join(' ')) : '';
     AI_COST_CTX_ = { kind: typeof NX_CMP_ !== 'undefined' && NX_CMP_ ? '모델 견주기' : '넥스 대화', caseId: nxCaseId_, caseName: String((body.context && body.context.linkedCase && body.context.linkedCase.name) || ''), convId: String(cm.convId || ''), step: cm.round || '', q: qTxt };
-    if (body.order) { AI_COST_CTX_.team = String(body.order.team || ''); AI_COST_CTX_.orderId = String(body.order.id || ''); AI_COST_CTX_.q = String(body.order.text || ''); } else if (nxCaseId_ && typeof cs_teamOf_ === 'function') AI_COST_CTX_.team = cs_teamOf_(nxCaseId_); else if (body.desk) AI_COST_CTX_.team = OR_CHIEF_; // [2026-12-31 예산실] 업무지시는 매뉴얼 글이 아니라 지시 말씀을 적음
+    if (body.order) { AI_COST_CTX_.team = String(body.order.team || ''); AI_COST_CTX_.orderId = String(body.order.id || ''); AI_COST_CTX_.q = String(body.order.text || ''); } else if (nxCaseId_ && typeof cs_teamOf_ === 'function') AI_COST_CTX_.team = cs_teamOf_(nxCaseId_); else if (body.desk) AI_COST_CTX_.team = og_nm_('chief'); // [2026-12-31 예산실] 업무지시는 매뉴얼 글이 아니라 지시 말씀을 적음
   } catch (e) { AI_COST_CTX_ = { kind: '넥스 대화', caseId: nxCaseId_ }; }
   const costCtx_ = AI_COST_CTX_; // 도구 실행 중 다른 입구가 AI_COST_CTX_를 바꿔도 이 요청의 기록 정보는 그대로
   if ((nxCaseId_ || teamPick_) && isJobPanel_ && typeof nxCaseChatTools_ === 'function') {
@@ -8026,7 +8026,7 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
         return { type: 'tool_result', tool_use_id: block.id, is_error: !!(r && r.ok === false && r.error), content: JSON.stringify(r).slice(0, 30000) };
       }
       if (block.name === 'judge_slip') { // [2026-12-31] 판단팀(NexJudge.js)
-        let r; try { r = jt_run_(block.input || {}, body); } catch (err) { r = JSON.stringify({ ok: false, error: '판단팀에 묻지 못했다: ' + err.message }); }
+        let r; try { r = jt_run_(block.input || {}, body); } catch (err) { r = JSON.stringify({ ok: false, error: '판단을 묻지 못했다: ' + err.message }); }
         return { type: 'tool_result', tool_use_id: block.id, content: r };
       }
       if (block.name === 'followup_note') { // [2026.11.12 2차 ①]
@@ -19222,6 +19222,7 @@ function cpWatchTick_(touched, started, DEADLINE, mark0) {
   mark('감시 — 저절로 이어 하기');
   try { if (typeof or_tick_ === 'function') { var orT = or_tick_(); if (orT) { if (orT.error) out.lines.push('업무지시 실패: ' + String(orT.error).slice(0, 80)); else if (orT.fixed || orT.ended || orT.started) out.lines.push('업무지시 고침 ' + (orT.fixed || 0) + ' · 끝남 ' + (orT.ended || 0) + (orT.started ? ' · 시작 ' + orT.started : '')); } } } catch (e) { out.lines.push('업무지시 실패: ' + String(e && e.message || e).slice(0, 80)); } // [2026-12-25 업무지시] 
   mark('감시 — 업무지시');
+  try { if (typeof vw_tick_ === 'function') { var vwT = vw_tick_(); if (vwT && vwT.told) out.lines.push('값이 바뀜 알림 ' + vwT.told + '건'); } } catch (e) { out.lines.push('값이 바뀜 알림 실패: ' + String(e && e.message || e).slice(0, 80)); } // [2026-12-31] ValueWatch.js
   try { if (typeof og_tick_ === 'function') { var ogT = og_tick_(); if (ogT) { if (ogT.error) out.lines.push('조직 문서 연동 실패: ' + String(ogT.error).slice(0, 80)); else if (ogT.fixed) out.lines.push('조직 문서 연동 ' + ogT.fixed + '개 고침 — ' + ogT.did.slice(0, 5).join(', ')); } } } catch (e) { out.lines.push('조직 문서 연동 실패: ' + String(e && e.message || e).slice(0, 80)); } // [2026-12-31] 한 곳을 고치시면 나머지도(OrgSync.js)
   try { const fp = cpFirstPassScan_(started, DEADLINE); if (fp) out.lines.push('첫 바퀴 ' + fp); } catch (e) { out.lines.push('첫 바퀴 찾기 실패: ' + String(e && e.message || e).slice(0, 80)); } // [2026.11.13 5차 가]
   mark('감시 — 첫 바퀴 찾기');
@@ -19307,7 +19308,7 @@ function cpPrereadTick() { // 시간 트리거가 부르는 이름(끝에 _ 없�
   tpMark('뒤 일 줄');
   try { if (typeof tg_remindTick_ === 'function') tg_remindTick_(); } catch (e) { try { console.log('[텔레그램 다시 알림] 오류: ' + (e && e.message || e)); } catch (e2) {} } // [2026-11-29] 급한 알림 단추를 30분 안 누르시면 봇으로 한 번 더 — 기다리는 것이 없으면 속성 한 번 읽고 끝
   tpMark('텔레그램 다시 알림');
-  try { if (typeof uwWeeklyTick_ === 'function') uwWeeklyTick_(); } catch (e) { try { console.log('[예산실 주간보고] 오류: ' + (e && e.message || e)); } catch (e2) {} } // [2026-12-31] 월요일 아침 6시에 한 번 — 그 밖에는 시각만 보고 끝
+  try { if (typeof uwWeeklyTick_ === 'function') uwWeeklyTick_(); } catch (e) { try { console.log('[예산 주간보고] 오류: ' + (e && e.message || e)); } catch (e2) {} } // [2026-12-31] 월요일 아침 6시에 한 번 — 그 밖에는 시각만 보고 끝
   try { if (typeof si_fireTick_ === 'function') si_fireTick_(); } catch (e) { try { console.log('[일괄처리 시각] 오류: ' + (e && e.message || e)); } catch (e2) {} }
   try { if (typeof eumTick_ === 'function') eumTick_(); } catch (e) { try { console.log('[이음챗 틱] 오류: ' + (e && e.message || e)); } catch (e2) {} } // [2026-11-30] 이음챗 — 고객 파일 묶음 알림·받은 파일 확인 글(10분 조용하면)·고객 알림 문자(3분 묶음). 방이 없으면 시트 한 번 읽고 끝
   tpMark('이음챗');

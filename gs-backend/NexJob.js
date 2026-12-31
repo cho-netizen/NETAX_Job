@@ -106,7 +106,7 @@ function nxJob_create_(body) {
   // [2026-12-31 총괄실장 접수] 사건 없는 말씀의 첫 문(NexOrders.js or_desk_) — 넥스 창·봇·끊기지 않는 대화(Cloud Run)가 모두 여기로 온다. 장부를 쓰므로 아래 잠금 밖에서
   let dk = null; const deskBy = body.desk ? String(body.desk) : ''; // 'true' 자동 · 'lock' 넥스 창에서 모델 고정 — 접수가 왜 그 넥스로 갔는지 나중에 가리려고 일감에 남긴다
   if (body.desk) {
-    try { if (!nxJob_file_(id)) dk = or_desk_(body); } catch (e) { console.error('총괄실장 접수 실패(예전대로 넥스가 받음): ' + (e && e.message || e)); }
+    try { if (!nxJob_file_(id)) dk = or_desk_(body); } catch (e) { console.error('접수 실패(예전대로 넥스가 받음): ' + (e && e.message || e)); }
     body = Object.assign({}, body, { desk: (dk && dk.desk) || undefined }); if (dk && dk.model) { body.model = dk.model; body.effort = dk.desk ? 'medium' : 'high'; }
   }
   const made = withLock_(10000, function () {
@@ -243,7 +243,7 @@ function nxJob_capUsd_(job) {
 function nxJob_planNote_(job) {
   if (job.capUsd && job.capAt === (job.round || 0)) return '[돈 한도 — 넥스만 보는 줄] 이 일에 쓸 몫이 거의 찼다. 앞으로 ' + (job.maxRounds - job.round - 1) + '단계만 도구를 쓸 수 있다. 더 읽지 말고, 확인된 것을 장부와 검토서에 먼저 저장한다. 업무지시면 보고까지 한다. 못 끝낸 것은 답에 적는다(말씀하시면 이어서 한다).';
   const isCase = !!nxJob_caseId_(job), r = job.round || 0;
-  if (isCase && r === 0) return '[차례 — 넥스만 보는 줄] 여러 단계 일이면 먼저 이 말씀을 끝내는 데 할 일 차례(읽을 서류 → 장부 → 계산 도구 → 저장)를 세우고 그 차례대로 간다. 세액은 계산 도구로만, 모르는 값은 근거 있는 잠정치로. 서류가 2개 이상이면 file_read의 files에 이름을 모두 넣어 한 번에(사실조사팀이 읽어 사실만 줌).';
+  if (isCase && r === 0) return '[차례 — 넥스만 보는 줄] 여러 단계 일이면 먼저 이 말씀을 끝내는 데 할 일 차례(읽을 서류 → 장부 → 계산 도구 → 저장)를 세우고 그 차례대로 간다. 세액은 계산 도구로만, 모르는 값은 근거 있는 잠정치로. 서류가 2개 이상이면 file_read의 files에 이름을 모두 넣어 한 번에(따로 읽어 사실만 줌).';
   if (r === 5 && (job.maxRounds || 0) > 6) return '[되짚기 — 넥스만 보는 줄] 다섯 단계를 넘었다. 말씀하신 일 가운데 끝낸 것·남은 것을 스스로 짚고, 남은 것만 이어 간다. 이미 한 도구 호출을 되풀이하지 않는다.';
   if ((job.maxRounds || 0) >= 12 && r === job.maxRounds - 4) return '[남은 단계 — 넥스만 보는 줄] 세 단계 뒤면 도구를 못 쓴다. 더 읽지 말고, 지금까지 확인된 것을 장부와 검토서에 먼저 저장한다. 못 끝낸 것은 답에 적는다.';
   return '';
@@ -527,7 +527,7 @@ function nxCmpHold_() { if (!NX_CMP_) return false; NX_CMP_.held = (NX_CMP_.held
 function nxCmpGate_(block) { return nxCmpTool_(block.name, block.input || {}); } // 글이면 그 글이 도구 결과, null이면 읽기라서 그대로 실행
 function nxCmpOn_() { try { return PropertiesService.getScriptProperties().getProperty('NX_COMPARE') === '켬'; } catch (e) { return false; } }
 function nxCmpKeepIf_(kind, make) { try { if (!NX_CMP_ && nxCmpOn_()) nxCmpKeep_(kind, make()); } catch (e) { console.error('두 답 견주기 받아 적기 실패: ' + (e && e.message || e)); } } // 하던 일은 그대로 간다
-function nxCmpSnapIf_(team, cid, jobId) { try { if (cid && nxCmpOn_()) nxCmpSnap_(team, cid, jobId); } catch (e) { console.error('판단팀 시험 사본 뜨기 실패: ' + (e && e.message || e)); } } // 하던 일은 그대로 간다
+function nxCmpSnapIf_(team, cid, jobId) { try { if (cid && nxCmpOn_()) nxCmpSnap_(team, cid, jobId); } catch (e) { console.error('판단 시험 사본 뜨기 실패: ' + (e && e.message || e)); } } // 하던 일은 그대로 간다
 function nxCmpTickIf_() {
   const ch = CacheService.getScriptCache();
   if (ch.get('nx_cmp_gap')) return;

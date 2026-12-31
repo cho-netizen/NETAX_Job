@@ -6,7 +6,7 @@
   <div class="view-body">
     <div class="card" id="ogWeekCard">
       <h3>주간 업무보고</h3>
-      <div class="og-head"><div class="og-guide">위는 비서실장 요약, 아래는 팀장·부장 원본 보고입니다(비용 0). 요약은 월요일 아침 6시에 텔레그램으로도 갑니다.</div><button type="button" class="ghost-btn" id="ogBtnWeek" title="지난주 보고를 다시 불러옵니다">지난주 보고 불러오기</button></div>
+      <div class="og-head"><div class="og-guide">위는 요약, 아래는 팀장·부장 원본 보고입니다(비용 0). 요약은 월요일 아침 6시에 텔레그램으로도 갑니다.</div><button type="button" class="ghost-btn" id="ogBtnWeek" title="지난주 보고를 다시 불러옵니다">지난주 보고 불러오기</button></div>
       <div id="ogWeekOut"></div>
     </div>
     <div class="card" id="ogCard">
@@ -110,7 +110,7 @@
     var o = parse_(st_.md);
     st_.seats = []; st_.pinned = null;
     if (!o.depts.length) { box.innerHTML = '<div class="empty">업무분장표에서 부서 표를 찾지 못했습니다. 「업무분장표 고치기」로 표를 확인해 주세요.</div>'; return; }
-    var chief = o.direct.filter(function(s){ return s.name === '총괄실장'; }), staff = o.direct.filter(function(s){ return s.name !== '총괄실장'; });
+    var chief = o.direct.filter(function(s){ return s.name === st_.chief; }), staff = o.direct.filter(function(s){ return s.name !== st_.chief; });
     var h = '<div class="og-top">' + seatBtn_('boss', '대표', '', '<h4>대표</h4><div class="ai">팀이 준비하고 대표가 정하실 일</div>'
       + list_('정하실 일 — 준비해 올리는 자리', o.boss.map(function(b){ return b.what + (b.from ? ' — ' + b.from : ''); })));
     if (staff.length) h += '<div class="og-line"></div><div class="og-row">' + staff.map(function(s){ return seat_(s); }).join('') + '</div>';
@@ -188,7 +188,7 @@
     nxCacheFirstOnce_('sysadmin_org_get', {}).then(function(r){
       if (!r || r.error || !r.content) throw new Error((r && r.error) || '업무분장표를 읽지 못했습니다');
       st_.fileId = r.fileId; document.getElementById('ogEdit').style.display = '';
-      if (r.content !== st_.md) { st_.md = r.content; render_(); }
+      if (r.content !== st_.md || r.chief !== st_.chief) { st_.chief = r.chief; st_.md = r.content; render_(); }
     }).then(function(){
       if (st_.no === no) st_.loading = false;
       st_.at = Date.now();
@@ -200,7 +200,7 @@
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind_); else bind_();
 })();
-  // [2026-12-31] 주간 업무보고 — 서버 order_week, 비용 0. 위는 비서실장 요약, 아래는 부서·팀을 펼쳐 보는 원본
+  // [2026-12-31] 주간 업무보고 — 서버 order_week, 비용 0. 위는 요약, 아래는 부서·팀을 펼쳐 보는 원본
   (function(){
     var b = document.getElementById('ogBtnWeek'), out = document.getElementById('ogWeekOut'); if (!b || !out) return;
     var E = function(s){ return escapeHtml(String(s == null ? '' : s)); };
@@ -221,7 +221,7 @@
       return '<div style="margin-top:6px;"><b>' + E(i.id) + '</b> [' + E(i.status) + (i.late ? ', 늦음' : '') + ']' + (i.due ? ' 기한 ' + E(i.due.slice(5)) : '') + '<div style="white-space:pre-wrap;">' + E(i.text) + '</div>' + (i.result ? '<div style="white-space:pre-wrap; color:var(--sub);">' + (i.status === '막힘' ? '막힌 까닭: ' : '결과: ') + E(i.result) + '</div>' : '') + '</div>';
     };
     var team = function(t, r){
-      var bg = t.name === '예산실' && r.budget ? pre(r.budget) : '';
+      var bg = t.name === r.budgetSeat && r.budget ? pre(r.budget) : '';
       if (t.idle && !bg) return '<div style="margin-left:10px; padding:4px 0; color:var(--sub);">' + E(t.name) + ' — 지난주 한 일 없음</div>';
       return fold('<b>' + E(t.name) + '</b> ' + cnt(t), bg + csTeam(t) + (t.items.length ? t.items.map(item).join('') + (t.more ? '<div>그 밖에 ' + t.more + '건</div>' : '') : bg || t.cs ? '' : '업무지시로 맡은 일은 없고 쓴 돈만 있습니다.'));
     };
@@ -232,7 +232,7 @@
       var de = r.dele, dn = de ? de.rows.length + de.qs.length : 0, dele = !de ? '' : fold('<b>전결</b> ' + (de.err ? red('못 읽은 것 있음') : dn || de.auto ? '' : '없음'),
         (de.err ? '<div>' + E(de.err) + '</div>' : '') + de.rows.map(function(o){ return '<div style="margin-top:6px;"><b>' + E(o.seat) + '</b> ' + E(o.kind) + (o.n > 1 ? ' ' + o.n + '건' : '') + ' <span style="color:var(--sub);">' + E(String(o.at).slice(5)) + (o.order ? ' · ' + E(o.order) : '') + '</span><div>' + E(o.what) + '</div><div style="color:var(--sub);">까닭: ' + E(o.why || '적지 않음') + '</div></div>'; }).join('')
         + (de.qs.length ? '<div style="margin-top:6px;">팀장이 닫은 질문: ' + de.qs.map(function(q){ return E(q.name) + ' ' + q.n; }).join(' · ') + '</div>' : '') + (de.auto ? '<div>완료 사건의 남은 질문 ' + de.auto + '건이 저절로 닫힘</div>' : ''));
-      out.innerHTML = nav + pre(r.text) + '<div style="margin-top:14px; font-size:13px; line-height:1.6;"><b style="font-size:14px;">원본 보고</b> <span style="color:var(--sub);">' + (r.kept ? E(r.kept) + '에 비서실이 모아 보관한 그대로' : '아직 보관 전이라 지금 장부로 셈한 것') + '</span>' + dele
+      out.innerHTML = nav + pre(r.text) + '<div style="margin-top:14px; font-size:13px; line-height:1.6;"><b style="font-size:14px;">원본 보고</b> <span style="color:var(--sub);">' + (r.kept ? E(r.kept) + '에 모아 보관한 그대로' : '아직 보관 전이라 지금 장부로 셈한 것') + '</span>' + dele
         + (function(){ var ts = []; r.depts.forEach(function(d){ d.teams.forEach(function(t){ if (t.cs) ts.push(t); }); }); return !r.cs ? '' : '<div style="margin-top:10px;"><b>사건 담당 통계</b>' + (r.cs.err ? red(E(r.cs.err)) : '') + (ts.length ? csTab(ts, ts.length > 1 ? r.cs.all : null) : '<div>없음</div>') + (r.cs.none ? '<div>담당을 정하지 못한 진행 사건 ' + r.cs.none + '건</div>' : '') + '</div>'; })()
         + r.depts.map(function(d){ return fold('<b>' + E(d.name) + '</b> ' + cnt(d), d.teams.map(function(t){ return team(t, r); }).join('')); }).join('') + '</div>';
     };

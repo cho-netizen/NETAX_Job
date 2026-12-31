@@ -164,7 +164,7 @@ function sysAdminOrgGet_() {
   var it = folder.getFilesByName(SYSADMIN_ORG_NAME_);
   while (it.hasNext()) {
     var f = it.next();
-    if (!f.isTrashed()) return { success: true, fileId: f.getId(), content: f.getBlob().getDataAsString('UTF-8') };
+    if (!f.isTrashed()) return { success: true, chief: og_nm_('chief'), fileId: f.getId(), content: f.getBlob().getDataAsString('UTF-8') };
   }
   return { error: '업무관리자 폴더에서 ' + SYSADMIN_ORG_NAME_ + ' 파일을 찾지 못했습니다' };
 }

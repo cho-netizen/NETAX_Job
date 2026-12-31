@@ -37,7 +37,7 @@ function makeEnv(opt) {
     awNoticeAdd_: (k, t, c, key) => { if (notices.some(n => n.key === key)) return false; notices.push({ k, t, key }); return true; },
     tg_sys_: t => sent.push(t)
   };
-  vm.createContext(ctx);
+  vm.createContext(ctx); require('./org-seat-fix.js').put(ctx);
   vm.runInContext(fs.readFileSync(path.join(root, 'gs-backend/UsageWatch.js'), 'utf8'), ctx);
   return { ctx, props, cache, files, sent, notices, setNow: d => { now = d; } };
 }

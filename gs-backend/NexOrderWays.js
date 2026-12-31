@@ -35,39 +35,39 @@ function or_aiFor_(team, ai) {
 //  low는 세액을 계산하지 않고 금액·주민번호를 읽지 않는 팀에만. 계산기를 실으면 10만 토큰을 넘어 Haiku 값이 5배가 되고, 예전에 Haiku가 금액을 잘못 읽었다. 풀려면 견준 뒤 세무사님 결정으로 이 표에 low를 적는다
 var OR_LAND_ = 'judge_tax_relief lookup_adjusted_area lookup_official_price lookup_real_estate_price lookup_building_register lookup_land_info';
 var OR_TEAM_TOOLS_ = {
-  비서실: { low: 1, t: 'lookup_calendar_events lookup_google_tasks add_google_task search_emails' },
-  예산실: { low: 1, t: '' }, // 세무사님 결정(2026-12-31) — 견주기 없이 예외. 숫자는 job_lookup(usage)의 「예산」·「서비스」로 GAS가 셈해 준다
-  총괄실장: { low: 1, t: 'list_clients lookup_calendar_events lookup_google_tasks add_google_task search_emails' }, // [2026-12-31] 접수와 전달만 — 세액 계산기는 싣지 않는다
-  조정팀: { t: 'judge_tax_relief list_clients' }, // 서류와 결과는 GAS가 챙겨 준다
-  판단팀: { t: '' },
-  혁신실: { t: '' },
-  고객팀: { low: 1, t: 'list_clients add_consult_log list_consult_logs lookup_calendar_events' },
-  사건관리팀: { low: 1, t: 'create_work_case add_work_subtask update_work_subtask_status add_log_entry list_clients lookup_calendar_events lookup_google_tasks' },
-  계약수금팀: { t: 'office_form poa_form list_clients list_consult_logs verify_business_registration lookup_business_status hometax' },
-  취득보유팀: { own: 1, t: OR_LAND_ + ' biz_jong_calc calculate_property_tax calculate_acquisition_tax' },
-  양도팀: { own: 1, calc: ['transfer'], t: OR_LAND_ },
-  상속증여팀: { own: 1, calc: ['inheritance', 'gift'], t: OR_LAND_ + ' bank_merge calculate_burdened_gift_transfer' },
-  비상장주식평가팀: { t: 'lookup_business_status calculate_unlisted_stock_value calculate_goodwill_value calculate_adjusted_share_count' },
-  자문팀: { own: 1, t: OR_LAND_ + ' gemini_ask calculate_tax_plan_compare calculate_burdened_gift_transfer' },
-  조사불복팀: { own: 1, t: OR_LAND_ + ' bank_merge bank_note office_form poa_form gemini_ask' },
-  심사팀: { t: 'gemini_ask judge_tax_relief' },
-  기장팀: { t: 'wehago hometax wetax office_form biz_vat_calc biz_inc_calc biz_corp_calc biz_adj_calc verify_business_registration lookup_business_status' },
-  급여팀: { t: 'wehago hometax biz_wht_calc biz_ye_calc biz_ins_calc biz_pay_collect' },
-  서류팀: { t: 'doc_organize search_emails' },
-  사실조사팀: { t: 'lookup_adjusted_area lookup_building_register lookup_land_info search_address_kakao verify_business_registration lookup_business_status' },
-  금융분석팀: { t: 'bank_merge bank_note' },
-  재산평가팀: { t: 'lookup_official_price lookup_real_estate_price lookup_building_register lookup_land_info hometax get_building_price_index_tables calculate_building_standard_price calculate_land_value calculate_house_value calculate_listed_stock_value calculate_rental_conversion_value calculate_mortgaged_or_leased_property_value check_fair_market_value_recognition' },
-  법령지침팀: { low: 1, t: 'gemini_ask tax_gap_case office_form' },
-  세액팀: { own: 1, t: 'yangdo_korea calculate_proportional_allocation calculate_acquisition_allocation calculate_filing_penalty_reduction calculate_installment_split_payment_limit calculate_installment_payment_schedule' },
-  보고서팀: { t: '' },
-  신고팀: { t: 'yangdo_korea hometax wetax office_form doc_organize' },
-  홍보팀: { low: 1, t: 'list_consult_logs' },
-  콘텐츠팀: { low: 1, t: '' },
-  매장관리팀: { low: 1, t: '' },
-  제휴팀: { low: 1, t: 'office_form add_consult_log add_work_subtask update_work_subtask_status' }
+  secretary: { low: 1, t: 'lookup_calendar_events lookup_google_tasks add_google_task search_emails' },
+  budget: { low: 1, t: '' }, // 세무사님 결정(2026-12-31) — 견주기 없이 예외. 숫자는 job_lookup(usage)의 「예산」·「서비스」로 GAS가 셈해 준다
+  chief: { low: 1, t: 'list_clients lookup_calendar_events lookup_google_tasks add_google_task search_emails' }, // [2026-12-31] 접수와 전달만 — 세액 계산기는 싣지 않는다
+  coord: { t: 'judge_tax_relief list_clients' }, // 서류와 결과는 GAS가 챙겨 준다
+  judge: { t: '' },
+  innov: { t: '' },
+  client: { low: 1, t: 'list_clients add_consult_log list_consult_logs lookup_calendar_events' },
+  cases: { low: 1, t: 'create_work_case add_work_subtask update_work_subtask_status add_log_entry list_clients lookup_calendar_events lookup_google_tasks' },
+  contract: { t: 'office_form poa_form list_clients list_consult_logs verify_business_registration lookup_business_status hometax' },
+  hold: { own: 1, t: OR_LAND_ + ' biz_jong_calc calculate_property_tax calculate_acquisition_tax' },
+  transfer: { own: 1, calc: ['transfer'], t: OR_LAND_ },
+  inherit: { own: 1, calc: ['inheritance', 'gift'], t: OR_LAND_ + ' bank_merge calculate_burdened_gift_transfer' },
+  stock: { t: 'lookup_business_status calculate_unlisted_stock_value calculate_goodwill_value calculate_adjusted_share_count' },
+  advice: { own: 1, t: OR_LAND_ + ' gemini_ask calculate_tax_plan_compare calculate_burdened_gift_transfer' },
+  appeal: { own: 1, t: OR_LAND_ + ' bank_merge bank_note office_form poa_form gemini_ask' },
+  review: { t: 'gemini_ask judge_tax_relief' },
+  book: { t: 'wehago hometax wetax office_form biz_vat_calc biz_inc_calc biz_corp_calc biz_adj_calc verify_business_registration lookup_business_status' },
+  pay: { t: 'wehago hometax biz_wht_calc biz_ye_calc biz_ins_calc biz_pay_collect' },
+  docs: { t: 'doc_organize search_emails' },
+  facts: { t: 'lookup_adjusted_area lookup_building_register lookup_land_info search_address_kakao verify_business_registration lookup_business_status' },
+  bank: { t: 'bank_merge bank_note' },
+  value: { t: 'lookup_official_price lookup_real_estate_price lookup_building_register lookup_land_info hometax get_building_price_index_tables calculate_building_standard_price calculate_land_value calculate_house_value calculate_listed_stock_value calculate_rental_conversion_value calculate_mortgaged_or_leased_property_value check_fair_market_value_recognition' },
+  law: { low: 1, t: 'gemini_ask tax_gap_case office_form' },
+  calc: { own: 1, t: 'yangdo_korea calculate_proportional_allocation calculate_acquisition_allocation calculate_filing_penalty_reduction calculate_installment_split_payment_limit calculate_installment_payment_schedule' },
+  report: { t: '' },
+  filing: { t: 'yangdo_korea hometax wetax office_form doc_organize' },
+  pr: { low: 1, t: 'list_consult_logs' },
+  content: { low: 1, t: '' },
+  store: { low: 1, t: '' },
+  partner: { low: 1, t: 'office_form add_consult_log add_work_subtask update_work_subtask_status' }
 };
 function or_teamTools_(team) {
-  team = String(team || '').normalize('NFC');
+  team = og_idOf_(team);
   return Object.prototype.hasOwnProperty.call(OR_TEAM_TOOLS_, team) ? OR_TEAM_TOOLS_[team] : null;
 }
 // 이 지시가 갈 길 — 사건이 딸린 지시는 제미나이로 가지 않는다

@@ -5,16 +5,17 @@
 //   ① 쪽지의 사실은 이 일에서 도구가 준 원문에 그대로 있는 것만 받는다(금액·날짜까지 GAS가 대조) ② 쪽지는 한 일에 셋까지
 //   ③ 보고에 판단팀의 결론 글이 그대로 있어야 하고, 도구 결과에 없는 금액이 있으면 한 번 돌려보낸다
 // ═══════════════════════════════════════════════════════════════
-var JT_TEAMS_ = ['양도팀'];
+var JT_TEAMS_ = ['transfer']; // 자리 번호(OrgSync.js og_nm_)
 var JT_MAX_ = 3, JT_CHARS_ = 14000, JT_OUT_ = 6000;
-// 비싼 AI만 할 일 열 가지(계획서 「팀장 업무 분석」) — top은 Opus까지 쓰는 일
+// 비싼 AI만 할 일 열 가지(계획서 「팀장 업무 분석」)
 var JT_KIND_ = {
-  '1': { n: '서류로 풀리지 않는 요건 판정' }, '2': { n: '대안과 권하는 안' }, '3': { n: '평가 방법이 갈릴 때의 의견' }, '4': { n: '큰돈의 성격' }, '5': { n: '쟁점과 다툴 길', top: 1 },
-  '6': { n: '주장과 반박', top: 1 }, '7': { n: '선례와 우리 사실 맞대기' }, '8': { n: '과세관청 눈으로 반박', top: 1 }, '9': { n: '검토서 판단 문단' }, '10': { n: '팀끼리 엇갈린 결론' }
+  '1': { n: '서류로 풀리지 않는 요건 판정' }, '2': { n: '대안과 권하는 안' }, '3': { n: '평가 방법이 갈릴 때의 의견' }, '4': { n: '큰돈의 성격' }, '5': { n: '쟁점과 다툴 길' },
+  '6': { n: '주장과 반박' }, '7': { n: '선례와 우리 사실 맞대기' }, '8': { n: '과세관청 눈으로 반박' }, '9': { n: '검토서 판단 문단' }, '10': { n: '팀끼리 엇갈린 결론' }
 };
-function jt_model_(kind) { return JT_KIND_[kind] && JT_KIND_[kind].top ? HIGH_MODEL : DEFAULT_MODEL; }
+// [2026-12-31] 쓰는 AI는 업무분장표에 적힌 판단 자리의 AI다 — 표를 고치시면 따라간다(예전에는 세 가지만 표대로였다). 표를 못 읽으면 기본 모델
+function jt_model_() { var ai = ''; try { ai = (or_teamByName_(og_nm_('judge')) || {}).ai || ''; } catch (e) {} return or_markOf_(ai) === 'high' ? HIGH_MODEL : DEFAULT_MODEL; }
 function jt_tool_() {
-  return { name: 'judge_slip', description: '판단팀에 판단 하나를 맡긴다(한 일에 ' + JT_MAX_ + '번까지). 서류에 답이 있거나 계산기·판정 도구로 풀리는 것은 맡기지 않는다. 판단팀은 이 쪽지만 본다 — 필요한 사실과 조문·선례를 빠짐없이 넣는다. '
+  return { name: 'judge_slip', description: og_nm_('judge') + '에 판단 하나를 맡긴다(한 일에 ' + JT_MAX_ + '번까지). 서류에 답이 있거나 계산기·판정 도구로 풀리는 것은 맡기지 않는다. ' + og_nm_('judge') + '은 이 쪽지만 본다 — 필요한 사실과 조문·선례를 빠짐없이 넣는다. '
     + 'facts의 quote는 이 일에서 도구가 돌려준 글을 글자 그대로 옮긴다(GAS가 대조해 다르면 받지 않는다). 금액은 「억·만」 없이 숫자로 적는다.',
     input_schema: { type: 'object', properties: {
       kind: { type: 'string', enum: Object.keys(JT_KIND_), description: Object.keys(JT_KIND_).map(function (k) { return k + ' ' + JT_KIND_[k].n; }).join(' / ') },
@@ -29,22 +30,22 @@ function jt_tool_() {
 function jt_on_(body) {
   if (!body || body.desk || body.forceWrapUp || (typeof NX_CMP_ !== 'undefined' && NX_CMP_)) return false;
   try { if (String(PropertiesService.getScriptProperties().getProperty('NX_JUDGE') || '') === '끄기') return false; } catch (e) {}
-  if (body.order) { var t = or_teamTools_(body.order.team); return body.order.team === OR_COORD_ || !!(t && t.own); }
+  if (body.order) { var t = or_teamTools_(body.order.team); return body.order.team === og_nm_('coord') || !!(t && t.own); }
   var c = body.context || {}; return !!(c.aiPanel && c.linkedCase && c.linkedCase.id);
 }
 function jt_line2_(body) {
-  return jt_on_(body) ? '- 사실과 조문을 다 모으고도 세법 판단이 갈리면 스스로 정하지 말고 judge_slip으로 판단팀에 한 번 묻는다. 서류나 계산 도구로 풀리는 것은 묻지 않는다. 받은 결론은 글자 그대로 옮기고 반대로 볼 점과 더 확인할 것도 함께 알린다. 마지막 결정은 대표가 하신다.\n' : '';
+  return jt_on_(body) ? '- 사실과 조문을 다 모으고도 세법 판단이 갈리면 스스로 정하지 말고 judge_slip으로 ' + og_nm_('judge') + '에 한 번 묻는다. 서류나 계산 도구로 풀리는 것은 묻지 않는다. 받은 결론은 글자 그대로 옮기고 반대로 볼 점과 더 확인할 것도 함께 알린다. 마지막 결정은 대표가 하신다.\n' : '';
 }
 function jt_run_(input, body) {
   var c = (body.context && body.context.linkedCase) || {};
-  return jt_ask_(input, body.messages, body.jslip || (body.jslip = {}), { kind: '판단팀 쪽지', team: OR_JUDGE_, caseId: String(c.id || ''), caseName: String(c.name || ''), q: String(input.question || '').slice(0, 80) });
+  return jt_ask_(input, body.messages, body.jslip || (body.jslip = {}), { kind: '판단 쪽지', team: og_nm_('judge'), caseId: String(c.id || ''), caseName: String(c.name || ''), q: String(input.question || '').slice(0, 80) });
 }
 var JT_PREP_ = '\n\n■ 이번 일에서 일하는 법(위 매뉴얼보다 먼저)\n'
   + '- 당신은 준비를 맡는다: 서류 읽기, 조회, 계산기, 표와 글 정리. 서류·판정 도구·계산기로 풀리는 것은 스스로 끝낸다.\n'
-  + '- 사실과 조문을 다 모으고도 답이 갈리는 것만 judge_slip으로 판단팀에 맡긴다. 갈리는 것이 없으면 맡기지 않는다. 스스로 정하지 않는다.\n'
-  + '- 판단팀이 준 「결론」 글은 보고의 그 자리에 글자 그대로 옮기고, 까닭·반대로 볼 점·더 확인할 것도 줄이거나 바꾸지 않는다. 판단팀에 맡겼다는 말은 보고에 쓰지 않는다.\n'
+  + '- 사실과 조문을 다 모으고도 답이 갈리는 것만 judge_slip으로 {{judge}}에 맡긴다. 갈리는 것이 없으면 맡기지 않는다. 스스로 정하지 않는다.\n'
+  + '- {{judge}}이 준 「결론」 글은 보고의 그 자리에 글자 그대로 옮기고, 까닭·반대로 볼 점·더 확인할 것도 줄이거나 바꾸지 않는다. {{judge}}에 맡겼다는 말은 보고에 쓰지 않는다.\n'
   + '- 세액은 calculate_ 도구로 낸다. 금액은 도구가 준 숫자 그대로 옮긴다(암산하지 않는다).';
-var JT_SYS_ = '너는 세무사 사무실의 판단팀이다. 쪽지 한 장만 보고 물음 하나에 답한다. 도구는 없다.\n'
+var JT_SYS_ = '너는 세무사 사무실의 {{judge}}이다. 쪽지 한 장만 보고 물음 하나에 답한다. 도구는 없다.\n'
   + '- 쪽지에 적힌 사실만 쓴다. 없는 사실은 지어내지 않고 「더 확인할 것」에 적는다.\n'
   + '- 조문·예규·판례 번호는 쪽지에 있는 것만 적는다. 쪽지에 없는 근거가 필요하면 무엇을 찾아야 하는지만 적는다.\n'
   + '- 세액을 셈하지 않는다. 쪽지에 없는 금액을 적지 않는다.\n'
@@ -112,11 +113,11 @@ function jt_ask_(input, msgs, s, meta) {
   if (slip.length > JT_CHARS_) return JSON.stringify({ ok: false, error: '쪽지가 너무 길다(' + slip.length + '자). ' + JT_CHARS_ + '자 안으로 — 물음에 필요한 사실만' });
   const model = jt_model_(String(input.kind));
   s.n = (s.n || 0) + 1;
-  const r = caseProcAiCall_(model, JT_SYS_, null, [{ role: 'user', content: slip }], JT_OUT_, 'medium', meta);
-  if (r.error) return JSON.stringify({ ok: false, error: '판단팀이 답하지 못했다: ' + String(r.error).slice(0, 200) });
+  const r = caseProcAiCall_(model, og_tx_(JT_SYS_), null, [{ role: 'user', content: slip }], JT_OUT_, 'medium', meta);
+  if (r.error) return JSON.stringify({ ok: false, error: og_nm_('judge') + '이 답하지 못했다: ' + String(r.error).slice(0, 200) });
   s.won = (s.won || 0) + (r.won || 0);
   const t = caseProcAiText_(r.json), c = jt_line_(t);
-  if (!c || (r.json.stop_reason && r.json.stop_reason !== 'end_turn')) return JSON.stringify({ ok: false, error: '판단팀의 답이 끝까지 오지 않았다. 이 판단은 「더 확인할 것」으로 보고한다' });
+  if (!c || (r.json.stop_reason && r.json.stop_reason !== 'end_turn')) return JSON.stringify({ ok: false, error: og_nm_('judge') + '의 답이 끝까지 오지 않았다. 이 판단은 「더 확인할 것」으로 보고한다' });
   (s.list || (s.list = [])).push({ kind: String(input.kind), model: model, c: c, won: r.won || 0 });
   const lo = jt_nums_(t).filter(function (n) { return !jt_nums_(slip, true)[n]; });
   return JSON.stringify({ ok: true, 판단: t, 안내: '결론은 글자 그대로 보고에 옮긴다' + (lo.length ? '. 쪽지에 없던 숫자가 있다(쓰지 않는다): ' + lo.join(', ') : '') });
@@ -127,5 +128,5 @@ function jt_report_(input, msgs, s) {
   const res = String(input.result || ''), f = jt_flat_(res), miss = (s.list || []).filter(function (x) { return f.indexOf(jt_flat_(x.c)) === -1; }), lo = jt_loose_(res, jt_corpus_(msgs));
   if (!miss.length && !lo.length) return '';
   s.back = 1;
-  return JSON.stringify({ ok: false, error: (miss.length ? '판단팀의 결론이 글자 그대로 들어 있지 않다: 「' + miss.map(function (x) { return x.c; }).join('」 「') + '」. ' : '') + (lo.length ? '도구 결과에 없는 금액이 있다: ' + lo.slice(0, 10).join(', ') + ' — 도구가 준 숫자로 고치거나 뺀다. ' : '') + '고쳐서 결과 전체를 다시 보고한다' });
+  return JSON.stringify({ ok: false, error: (miss.length ? og_nm_('judge') + '의 결론이 글자 그대로 들어 있지 않다: 「' + miss.map(function (x) { return x.c; }).join('」 「') + '」. ' : '') + (lo.length ? '도구 결과에 없는 금액이 있다: ' + lo.slice(0, 10).join(', ') + ' — 도구가 준 숫자로 고치거나 뺀다. ' : '') + '고쳐서 결과 전체를 다시 보고한다' });
 }
