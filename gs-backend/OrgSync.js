@@ -65,11 +65,11 @@ function og_orgAi_(md) {
 function og_model_(id) { var m = /^claude-(opus|sonnet|haiku|fable)-(\d+)(?:-(\d{1,2}))?(?!\d)/.exec(String(id || '')); return m ? { opus: '오퍼스', sonnet: '소넷', haiku: '하이쿠', fable: '페이블' }[m[1]] + ' ' + m[2] + (m[3] ? '.' + m[3] : '') : String(id || '모델 확인 안 됨'); }
 function og_aiNote_() {
   var lo = og_model_(typeof CASEPROC_AI_LIGHT_MODEL_ === 'undefined' ? '' : CASEPROC_AI_LIGHT_MODEL_), mid = og_model_(typeof DEFAULT_MODEL === 'undefined' ? '' : DEFAULT_MODEL), hi = og_model_(typeof HIGH_MODEL === 'undefined' ? '' : HIGH_MODEL);
-  return [['GAS', '구글 서버에서 도는 프로그램. AI가 아니며 AI 비용이 없음'], ['클AP저', '클로드 API ' + lo + '(넥스). 값싼 모델'], ['클AP중', '클로드 API ' + mid + '(넥스). 기본 모델'], ['클AP고', '클로드 API ' + hi + '(넥스). 셋 가운데 가장 비싼 모델'],
-    ['클앱저', '클로드 앱 저가 모델. PC 밤 작업을 저가 모델로 따로 돌릴 때 씀'], ['클앱중', '클로드 앱 중가 모델. PC 밤 작업을 중가 모델로 따로 돌릴 때 씀'], ['클앱고', '클로드 앱 고가 모델. PC 밤 작업이 함'],
-    ['젬앱', '제미나이 앱. 붙여 넣을 글을 넥스가 마련하고 대표가 답을 올림'], ['젬웤', '구글 워크스페이스 자동 흐름의 제미나이'], ['젬AP', '제미나이 무료 API']];
+  return [['내, 외', '내는 넥스 안에서 바로 부르는 API, 외는 넥스 밖의 앱. 뒤의 저, 중, 고는 모델의 값'], ['GAS', '구글 서버에서 도는 프로그램. AI가 아니며 AI 비용이 없음'], ['클내저', '클로드 API ' + lo + '(넥스). 값싼 모델'], ['클내중', '클로드 API ' + mid + '(넥스). 기본 모델'], ['클내고', '클로드 API ' + hi + '(넥스). 셋 가운데 가장 비싼 모델'],
+    ['클외저', '클로드 앱 저가 모델. PC 밤 작업을 저가 모델로 따로 돌릴 때 씀'], ['클외중', '클로드 앱 중가 모델. PC 밤 작업을 중가 모델로 따로 돌릴 때 씀'], ['클외고', '클로드 앱 고가 모델. PC 밤 작업이 함'],
+    ['젬외', '제미나이 앱. 붙여 넣을 글을 넥스가 마련하고 대표가 답을 올림'], ['젬웤', '구글 워크스페이스 자동 흐름의 제미나이'], ['젬내', '제미나이 무료 API']];
 }
-var OG_AINOTE_ = '표시는 업무지시를 맡겼을 때 쓰는 AI입니다. [GAS]만 적힌 자리는 날마다 하는 일을 AI 없이 하고, 업무지시를 맡기시면 클AP중과 같은 모델로 합니다. 제미나이 자리(젬앱, 젬웤, 젬AP)도 사건이 딸렸거나 고객을 알아볼 말이 있으면 제미나이에 보내지 않고 클AP중과 같은 모델로 합니다. 제미나이 표시 뒤에 클AP저를 함께 적으시면(예: 젬AP+클AP저) 그때는 클AP저로 합니다.';
+var OG_AINOTE_ = '표시는 업무지시를 맡겼을 때 쓰는 AI입니다. [GAS]만 적힌 자리는 날마다 하는 일을 AI 없이 하고, 업무지시를 맡기시면 클내중과 같은 모델로 합니다. 제미나이 자리(젬외, 젬웤, 젬내)도 사건이 딸렸거나 고객을 알아볼 말이 있으면 제미나이에 보내지 않고 클내중과 같은 모델로 합니다. 제미나이 표시 뒤에 클내저를 함께 적으시면(예: 젬내+클내저) 그때는 클내저로 합니다.';
 function og_orgMake_(seats) {
   var n = Object.keys(seats), top = n.filter(function (x) { return seats[x].dept === '대표 직속'; }), sub = n.filter(function (x) { return top.indexOf(x) < 0 && / 직속$/.test(seats[x].dept); }), team = n.filter(function (x) { return top.indexOf(x) < 0 && sub.indexOf(x) < 0; }), dp = [], sd = [];
   sub.forEach(function (x) { if (sd.indexOf(seats[x].dept) < 0) sd.push(seats[x].dept); }); // [2026-12-31] 세무사님 「이 두개의 팀은 총괄실장의 직속팀이다」 — 업무분장표의 「## ○○ 직속」을 그대로 따른다

@@ -60,7 +60,7 @@
   function name_(s){ var m = /^(.*?)\s*\[([^\]]*)\]\s*$/.exec(clean_(s)); return m ? { name:m[1].trim(), ai:m[2].trim() } : { name:clean_(s), ai:'' }; }
   function aiText_(ai){
     if (!ai) return '';
-    if (ai === 'GAS') return 'GAS로 합니다. 업무지시를 맡기시면 클AP중과 같은 모델을 씁니다';
+    if (ai === 'GAS') return 'GAS로 합니다. 업무지시를 맡기시면 클내중과 같은 모델을 씁니다';
     return ai.split('+').map(function(k){ k = k.trim(); return AI_[k] ? k + ': ' + AI_[k] : k; }).join(' / ');
   }
 
@@ -122,8 +122,8 @@
         + d.seats.map(function(s){ return seat_(s); }).join('') + '</div>';
     }).join('') + '</div>';
     var ks = Object.keys(AI_), md = st_.md; // 지금 조직도에 쓰인 이름만
-    ks = ks.filter(function(k){ return new RegExp('^\\|[^|\\n]*\\[(?:[^\\]|]*\\+)?' + k + '(?:\\+[^\\]|]*)?\\]', 'm').test(md); });
-    if (ks.length) h += '<div class="og-ai"><b>AI 종류</b><dl>' + ks.map(function(k){ return '<dt>' + esc_(k) + '</dt><dd>' + esc_(AI_[k]) + '</dd>'; }).join('') + '</dl><p>' + esc_(st_.aiNote || '') + '</p></div>';
+    ks = ks.filter(function(k){ return k === '내, 외' || new RegExp('^\\|[^|\\n]*\\[(?:[^\\]|]*\\+)?' + k + '(?:\\+[^\\]|]*)?\\]', 'm').test(md); });
+    if (ks.length > 1) h += '<div class="og-ai"><b>AI 종류</b><dl>' + ks.map(function(k){ return '<dt>' + esc_(k) + '</dt><dd>' + esc_(AI_[k]) + '</dd>'; }).join('') + '</dl><p>' + esc_(st_.aiNote || '') + '</p></div>';
     box.innerHTML = h;
   }
 

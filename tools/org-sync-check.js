@@ -58,7 +58,7 @@ t('카드 이름이 바뀜', J(N.diff(h('업무지시', '가기'), h('맡긴 일
 // 이름표와 옛 이름
 { const c = ctxOf(), v = {}, fd = { getFilesByName: () => ({ hasNext: () => true, next: () => ({ setContent: x => { v.f = x; } }) }) }; c.PropertiesService = { getScriptProperties: () => ({ setProperty: (k, x) => { v.p = x; } }) }; c.og_idsMove_(fd, { 양도팀: '양도세팀' }); c.og_idsMove_(fd, { 양도세팀: '재산세팀' });
   t('이름을 두 번 바꿔도 옛 이름이 지금 이름으로', c.og_nm_('transfer') === '재산세팀' && c.og_now_('양도팀') === '재산세팀' && c.og_now_('양도세팀') === '재산세팀' && c.og_idOf_('양도팀') === 'transfer' && v.f === v.p && c.og_tx_('{{transfer}}이') === '재산세팀이', JSON.parse(v.f).was); c.og_idsMove_(fd, { 재산세팀: '양도팀' }); t('처음 이름으로 되돌림', c.og_nm_('transfer') === '양도팀' && c.og_now_('재산세팀') === '양도팀' && c.og_now_('양도팀') === '양도팀'); }
-t('AI 이름 설명이 지금 모델을 따라감', (() => { const x = ctxOf({ DEFAULT_MODEL: 'claude-sonnet-5-6', HIGH_MODEL: 'claude-opus-6', CASEPROC_AI_LIGHT_MODEL_: 'claude-haiku-4-5-20251001' }), o = x.og_orgMake_(S); return /클AP중 \| 클로드 API 소넷 5\.6\(/.test(o) && /클AP고 \| 클로드 API 오퍼스 6\(/.test(o) && /클AP저 \| 클로드 API 하이쿠 4\.5\(/.test(o) && J(x.og_orgAi_(o)) === J(C.og_orgAi_(org)); })());
+t('AI 이름 설명이 지금 모델을 따라감', (() => { const x = ctxOf({ DEFAULT_MODEL: 'claude-sonnet-5-6', HIGH_MODEL: 'claude-opus-6', CASEPROC_AI_LIGHT_MODEL_: 'claude-haiku-4-5-20251001' }), o = x.og_orgMake_(S); return /클내중 \| 클로드 API 소넷 5\.6\(/.test(o) && /클내고 \| 클로드 API 오퍼스 6\(/.test(o) && /클내저 \| 클로드 API 하이쿠 4\.5\(/.test(o) && J(x.og_orgAi_(o)) === J(C.og_orgAi_(org)); })());
 // ○○ 직속 — 「대표 직속」이 아닌 자리의 직속
 (() => {
   const T2 = TABLE.replace('\n## 재산부 [GAS]', '\n## 총괄실장 직속\n\n' + H + row('조정팀', '[GAS+클AP]', '나누기', '안', '쟁점 → 판단팀') + '\n## 재산부 [GAS]'), s = C.og_seats_(T2), o = C.og_orgMake_(s);
