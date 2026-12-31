@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-31 06:40 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-31 06:53 UTC) -->
   <base target="_top">
   <!-- [2026-12-24] 공용 PC — 세무사님 「언제어디서든 항상 같은 환경」·전자책상 검토서에서 찾은 흠(남의 PC에서 넥스를 쓰고 창만 닫으면
      고객 이름·사건 내용 사본이 그 브라우저에 남음) → 「권커푸배」.
@@ -680,7 +680,6 @@
   .lg-act-td.lg-open .lg-act{ display:flex; flex-direction:column; align-items:stretch; gap:6px; margin-top:6px; min-width:180px; white-space:normal; }
   .lg-act-td.lg-open .lg-act .ghost-btn, .lg-act-td.lg-open .lg-act input{ min-height:44px; font-size:13px !important; width:auto !important; }
   /* [2026-12-24] QR 세 장(script.html nxQrOpen_) — 야간에는 다른 창처럼 어두워지고 QR 그림만 흰 바탕 그대로 */
-  body.lay-phone .menu-nophone{ display:none; }
   #nxQrVeil{ position:fixed; inset:0; z-index:5000; background:rgba(8,14,32,.62); display:flex; align-items:center; justify-content:center; padding:14px; }
   #nxQrVeil .box{ width:min(360px, 100%); max-height:100%; overflow-y:auto; background:#fff; color:#0D1B3D; border-radius:14px; padding:14px; box-sizing:border-box; text-align:center; }
   #nxQrVeil button{ min-height:36px; border:1px solid #B08A2A; border-radius:8px; background:#fff; color:#0D1B3D; font:inherit; font-size:14px; cursor:pointer; padding:4px 6px; }
@@ -1971,12 +1970,15 @@
         <div class="menu-item" data-view="lawsearch" data-phone-more>⚖️ 법령·서식</div><!-- [2026-12-29 요청 R2612262100] 자료 묶음에서 사건 묶음으로 -->
 
         <!-- [2026.11.11] 현장 묶음(폰·태블릿만, PC엔 안 보임) — 기기 3종 검토(10-22)에서 만든 휴대폰 창구 도구들을 앱 메뉴에서 바로 연다. script.html nxFieldOpen_ -->
-        <div class="menu-group-label menu-field">현장</div>
+        <!-- [2026-12-31] QR 보기·고객에게 보여주기도 고객 앞에서 쓰는 도구라 이 묶음 — 세무사님 「이것은 주로 폰이나 태블릿에서 사용하는 것인데」. 이 둘은 PC에도 보임 -->
+        <div class="menu-group-label">현장</div>
         <div class="menu-item menu-field" data-field="scan">📷 서류 찍기</div>
         <div class="menu-item menu-field" data-field="sign">✍ 서명 받기</div>
         <div class="menu-item menu-field" data-field="pen">🖊 펜 표시</div>
         <div class="menu-item menu-field" data-field="talk">🗣 넥스에게 말하기</div>
         <div class="menu-item menu-field" data-field="board">📺 현황판</div>
+        <div class="menu-item" data-field="qr">📱 QR 보기</div><!-- [2026-12-24] 홈페이지·전자명함·이음챗·계좌 네 장(script.html nxQrOpen_) -->
+        <div class="menu-item" data-field="present">🖥 고객에게 보여주기</div>
 
         <!-- [2026-12-08] 기장대행 — 세무사님 「4대보험을 포함한 기장대행은 완전히 별개로 구축해야 한다」 → 「권장대로 하고 커푸배하라」(계획서 세목서비스_기장대행_다시짜기_계획서_20261208). 사건 틀과 섞지 않는 따로 선 구역.
              줄 셋은 화면 하나(manage/bookkeep.html)의 탭(script.html nxBkAlias_). 옛 메뉴 줄 「기장 거래처」·「세액계산」은 걷음 — 계산기(bizcalc.html)는 사건 작업 「계산」 탭과 진행판 줄 「계산」에서 엶 -->
@@ -1988,8 +1990,6 @@
         <div class="menu-group-label">고객·돈</div>
         <div class="menu-item" data-view="clientmanage">🙋 고객</div>
         <div class="menu-item" data-view="eumchat">💬 이음챗</div><!-- [2026.11.30] 고객과 주고받는 대화방(manage/eumchat.html) — 고객은 홈페이지 netax.kr 「고객 창구」로 들어온다 -->
-        <div class="menu-item menu-nophone" data-field="qr">📱 QR 보기</div><!-- [2026-12-24] 홈페이지·전자명함·이음챗·계좌 네 장(script.html nxQrOpen_) -->
-        <div class="menu-item" data-field="present" data-phone-more>🖥 고객에게 보여주기</div>
         <div class="menu-item" data-view="collections" data-phone-more>💰 수금</div>
 
         <div class="menu-group-label" data-phone-more>자료</div>
@@ -78530,7 +78530,7 @@ function bizAdjCalc(i) {
         <li><b>서명 요청</b>: 보고서 탭에서 수임계약서·위임장을 「✍ 이음챗으로 서명 받기」로 보내면, 고객 휴대폰에는 「서명하기」 카드가, 세무사님 화면에는 그 글 아래 작은 줄이 붙습니다 — 서명 전에는 「요청 거두기」, 서명 뒤에는 「서명본 열기」(차례는 <a href="#help-esign">✍ 계약서·위임장 서명 받기</a>).</li>
         <li><b>고객 화면</b>: 대화방 「⋯」(더보기) 안 「고객화면」을 누르면 그 고객 휴대폰에 보이는 모양(휴대폰 폭·색·말풍선·서명 카드·파일 「열기」) 그대로 봅니다. 세무사님께만 보이는 줄(사건 꼬리표 등)은 빠지고, 보기만 하므로 쓰기·파일 보내기는 잠깁니다. 「넥스화면」으로 돌아옵니다.</li>
         <li><b>대화방 단추</b>(12-17): 「사건생성」(사건이 이어지지 않은 방만)·「서류요청」·「대답초안」·「새창」·「고객화면」·「예약잡기」·「확인끊기」·「새로고침」·「방삭제」가 이 차례로 한 줄에 놓이고, 창이 좁아 줄에 다 들어가지 않으면 뒤에서부터 「⋯」(더보기) 안으로 들어갑니다(다 들어가면 「⋯」(더보기)는 보이지 않음). 「⋯」(더보기)는 마우스를 올리면 저절로 펼쳐지고, 휴대폰·태블릿에서는 누르면 펼쳐집니다. 「새로고침」은 거의 쓸 일이 없습니다 — 새 글은 저절로 들어오고, 인터넷이 끊겼다 이어졌거나 다른 화면에서 바꾼 사건·번호를 곧바로 보실 때만 누르십시오. 「새창」으로 연 창에는 대화와 이 단추들만 남고 맨 위 줄·메뉴·목록은 숨습니다.</li>
-        <li>마주 앉은 고객이 휴대폰으로 찍는 그림은 <b>QR 보기</b>(PC·태블릿은 왼쪽 메뉴 「이음챗」 아래, 휴대폰은 아래 「도구」 안)에 있습니다 — PC·태블릿은 홈페이지·전자명함·이음챗이 나란히 나오고 하나를 누르면 그것만 크게 보입니다. 휴대폰은 한 장씩이고 옆으로 밀거나 위의 이름을 누르면 바뀝니다. 「계좌」는 돈을 내실 고객에게만 보여 주세요 — 찍으면 입금 계좌와 「계좌번호 복사」·「토스로」·「카카오페이로」 단추가 뜹니다.</li>
+        <li>마주 앉은 고객이 휴대폰으로 찍는 그림은 <b>QR 보기</b>(왼쪽 메뉴 「현장」 묶음, 휴대폰은 아래 「도구」 안에도)에 있습니다 — PC·태블릿은 홈페이지·전자명함·이음챗이 나란히 나오고 하나를 누르면 그것만 크게 보입니다. 휴대폰은 한 장씩이고 옆으로 밀거나 위의 이름을 누르면 바뀝니다. 「계좌」는 돈을 내실 고객에게만 보여 주세요 — 찍으면 입금 계좌와 「계좌번호 복사」·「토스로」·「카카오페이로」 단추가 뜹니다.</li>
         <li><b>커버화면에서 적기</b>: QR이 아닌 화면의 오른쪽 위 「✍ 적기」를 누르면 개선 건의나 메모를 적어 저장합니다. 자판이 안 뜨면 「펴서 이어 적기」를 누르고 폰을 펴세요. 적던 글로 같은 창이 이어 열립니다. 저장하기 전까지 글은 이 폰에 남습니다.</li>
         <li><b>접는 폰 커버화면은 QR부터</b>(12-24): 폰을 접은 채 넥스를 열거나 다시 보면 전자명함 QR이 먼저 뜹니다(사건 이름은 안 보임). 왼쪽으로 밀 때마다 이음챗 → 계좌 → 홈페이지 → 전자명함으로 바뀝니다. 무슨 QR인지는 왼쪽 여백에 세로로 크게 적히고 색도 다릅니다(전자명함 파랑·이음챗 초록·계좌 보라·홈페이지 주황). 오른쪽으로 밀면 앞의 QR입니다. 손님 앞에 내미는 화면이라 아래로 밀어도 아무 일이 없습니다. 위로 밀면 넥스 말하기이고, 상담 녹음(아래로)과 고객 카드(오른쪽으로)는 말하기 화면에서 밉니다. 말하기에서 다시 위로 밀면 QR입니다. 녹음이나 말하기 중에는 바뀌지 않습니다. 폰을 펴면 보던 화면으로 돌아가고, 워치는 예전대로 요약입니다.</li>
       </ul>
@@ -89729,7 +89729,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     location.href = url;
   }
   // [2026-12-24] QR 네 장(홈페이지·전자명함·이음챗·계좌) — 세무사님 「qr을 3개 만들어라. 그리고 이음챗에 들어있는 qr버튼은 없애자」·「슬라이드처럼 손으로 오른쪽이나 위로」.
-  //  어느 화면에서든 왼쪽 메뉴 「QR 보기」(이음챗 아래 — PC·태블릿), 폰은 아래 「도구」 안로 연다. 폰은 한 번에 하나만 보이고 옆으로 밀거나 이름을 눌러 바꾼다(마지막에 본 장을 이 기기가 기억).
+  //  어느 화면에서든 왼쪽 메뉴 「QR 보기」(현장 묶음), 폰은 아래 「도구」 안에서도 연다. 폰은 한 번에 하나만 보이고 옆으로 밀거나 이름을 눌러 바꾼다(마지막에 본 장을 이 기기가 기억).
   //  [2026-12-24] 넓은 화면(PC·태블릿)은 셋을 나란히 — 하나를 누르면 그것만 크게. 계좌는 「계좌」를 눌러야만 나온다(돈 내실 고객에게만).
   var NX_QR_ = [
     { k: 'home', n: '홈페이지', u: 'netax.kr', t: '「고객 창구」 또는 「자문 의뢰」를 누르시면 됩니다', q: '1111111001011001101111111/1000001000110000001000001/1011101011111010101011101/1011101011011000001011101/1011101011000111001011101/1000001011010111001000001/1111111010101010101111111/0000000010111100000000000/1011111001101011101111100/0010010010010000100100010/1001111101000001111011011/0101010110111010011110001/0011001010000000011010111/1011010111001110110101010/1011011011100111011111011/1000010101001100101110001/1111001111101010111110100/0000000011000001100011000/1111111001111000101010111/1000001010010011100011001/1011101011110001111110101/1011101010001111011011111/1011101011100111100001101/1000001000101100101111001/1111111010101010011111111' },
@@ -93284,7 +93284,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   function can_(r, lay){ // 그 기기에 원래 없는 줄은 고를 수 없다
     var c = r.el.classList;
     if (lay !== 'tablet' && c.contains('menu-field')) return false;
-    return !(lay === 'phone' && c.contains('menu-nophone'));
+    return true;
   }
 
   // ── 고른 것(기기 갈래마다) ──
@@ -93347,7 +93347,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     [].forEach.call(inner.children, function(el){
       if (el.classList.contains('menu-group-label')){ endGroup(); head = el; left = 0; return; }
       if (el.getAttribute('data-view') === 'settings'){ left = 1; endGroup(); head = null; return; }
-      if (el.classList.contains('menu-item') && !el.classList.contains('nx-docked')) left++;
+      if (el.classList.contains('menu-item') && !el.classList.contains('nx-docked') && !(lay === 'pc' && el.classList.contains('menu-field'))) left++; // PC에서 안 보이는 현장 줄은 세지 않는다
     });
     endGroup();
     drawDock_(true);

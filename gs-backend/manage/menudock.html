@@ -93,7 +93,7 @@
   function can_(r, lay){ // 그 기기에 원래 없는 줄은 고를 수 없다
     var c = r.el.classList;
     if (lay !== 'tablet' && c.contains('menu-field')) return false;
-    return !(lay === 'phone' && c.contains('menu-nophone'));
+    return true;
   }
 
   // ── 고른 것(기기 갈래마다) ──
@@ -156,7 +156,7 @@
     [].forEach.call(inner.children, function(el){
       if (el.classList.contains('menu-group-label')){ endGroup(); head = el; left = 0; return; }
       if (el.getAttribute('data-view') === 'settings'){ left = 1; endGroup(); head = null; return; }
-      if (el.classList.contains('menu-item') && !el.classList.contains('nx-docked')) left++;
+      if (el.classList.contains('menu-item') && !el.classList.contains('nx-docked') && !(lay === 'pc' && el.classList.contains('menu-field'))) left++; // PC에서 안 보이는 현장 줄은 세지 않는다
     });
     endGroup();
     drawDock_(true);
