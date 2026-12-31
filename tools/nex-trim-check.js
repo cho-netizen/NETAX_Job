@@ -10,7 +10,7 @@ let pass = 0; const bad = []; const ok = (c, m) => { if (c) pass++; else bad.pus
 const ctx = { console: { log() {}, error() {} }, JSON, Math, Number, String, Object, Array, RegExp, Date, PropertiesService: { getScriptProperties: () => ({ getProperty: () => null }) }, CacheService: { getScriptCache: () => ({ get: () => null, put() {} }) } };
 vm.createContext(ctx);
 vm.runInContext(G('NexGate.js') + '\n' + G('NexJob.js') + '\n' + pick(G('CrossCheck.js'), 'cxMask_') + '\nconst OLD_TOOL_RESULT_TRIM_THRESHOLD = 800;\n'
-  + ['isStepMsg_', 'trimOldToolResults_', 'aiMaskMessages_', 'aiPlainMessages_', 'aiPairServerTools_', 'withMessagesCacheBreakpoint_'].map(n => pick(code, n, n !== 'isStepMsg_')).join('\n'), ctx);
+  + ['isStepMsg_', 'nxSeenRead_', 'trimOldToolResults_', 'aiMaskMessages_', 'aiPlainMessages_', 'aiPairServerTools_', 'withMessagesCacheBreakpoint_'].map(n => pick(code, n, n !== 'isStepMsg_')).join('\n'), ctx);
 const fn = n => vm.runInContext(n, ctx);
 const send = ms => fn('withMessagesCacheBreakpoint_')(fn('aiPairServerTools_')(fn('trimOldToolResults_')(fn('aiMaskMessages_')(fn('aiPlainMessages_')(ms))), true));
 // 캐시 경계 표시와 글·블록 모양 차이는 AI 서버에서 같은 글이다
@@ -41,5 +41,23 @@ ok(gone(c.last) === 10, '새 말씀이 왔는데 지난 물음의 결과가 남�
 const texts = (G('NexJob.js') + G('NexOrders.js')).match(/return '\[[^\]']*GAS 자동[^\]']*\]/g) || [];
 ok(texts.length >= 4, 'GAS가 돌려보내는 글을 못 찾음: ' + texts.length);
 texts.forEach(t => { const ms = a.job.messages.concat([{ role: 'assistant', content: '답' }, { role: 'user', content: [{ type: 'text', text: t.slice(8) + ' …' }] }]); ok(gone(send(ms).map(norm)) === 0, '돌려보낸 글을 새 말씀으로 앎: ' + t.slice(8, 40)); });
+// [2026-12-31] 돈 한도 — 1.5달러면 세 단계, 2달러면 한 단계 안에 마무리하고 넥스에게 알린다
+const spend = (usds, max) => { const j = { id: 'j', kind: 'chat', status: 'run', round: 0, maxRounds: max || 40, base: {}, messages: [{ role: 'user', content: '일' }] }; let tools = 0;
+  for (const u of usds) { if (fn('nxJob_body_')(j).forceWrapUp) break; tools++; fn('nxJob_applyRes_')(j, { done: false, usage: { costUsd: u, model: 'O' }, assistantContent: [{ type: 'tool_use', id: 't' + tools, name: 'x', input: {} }], toolResults: [{ type: 'tool_result', tool_use_id: 't' + tools, content: '결과' }] }); }
+  return { tools, wrap: fn('nxJob_body_')(j).forceWrapUp, notes: (JSON.stringify(j.messages).match(/돈 한도/g) || []).length, j }; };
+let q = spend(Array(30).fill(0.04)); ok(q.tools === 30 && !q.wrap && !q.notes, '적게 쓴 일이 돈 한도에 걸림 ' + JSON.stringify([q.tools, q.notes]));
+q = spend([0.8, 0.8].concat(Array(20).fill(0.02))); ok(q.tools === 5 && q.wrap && q.notes === 1, '1.5달러 뒤 세 단계가 아님 ' + JSON.stringify([q.tools, q.notes]));
+q = spend([2.4].concat(Array(20).fill(0.5))); ok(q.tools === 2 && q.wrap && q.notes === 1, '2달러 뒤 한 단계가 아님 ' + JSON.stringify([q.tools, q.notes]));
+q = spend([0.8, 0.8, 0.8, 0.8, 0.8]); ok(q.tools === 4 && q.wrap, '마무리하다 2달러를 넘으면 더 당김 ' + q.tools);
+q = spend([3, 0.1, 0.1], 2); ok(q.j.maxRounds === 2, '원래 한도를 늘림');
+// [2026-12-31] 되풀이 읽기 — 그대로 남은 글만 막는다
+const RD = (id, input, name) => ({ type: 'tool_use', id, name: name || 'job_lookup', input: Object.assign({ kind: 'file_read', caseId: 'C1' }, input) }), U = t => ({ role: 'user', content: t }), A = b => ({ role: 'assistant', content: [b] }), R = (id, t, e) => ({ role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: t, is_error: e }] });
+const long = '가'.repeat(900), seen = (ms, b) => !!fn('nxSeenRead_')(b, ms), F1 = { file: '계약서.pdf' }, base = [U('일'), A(RD('a', F1)), R('a', long)];
+ok(seen(base, RD('z', F1)), '같은 자리를 또 읽는데 안 막음');
+ok(!seen(base, RD('z', { file: '계약서.pdf', page: '2' })) && !seen(base, RD('z', { file: '등기부.pdf' })), '다른 자리·다른 서류를 막음');
+ok(!seen([U('일'), A(RD('a', F1)), R('a', long, true)], RD('z', F1)) && !seen([U('일'), A(RD('a', F1)), R('a', '[이전 턴에서 도구 실행 결과 — ' + long)], RD('z', F1)), '실패했거나 지워진 결과를 보라고 함');
+ok(!seen(base.concat([A({ type: 'tool_use', id: 'b', name: 'edit_drive_file', input: {} }), R('b', 'ok')]), RD('z', F1)), '고친 뒤 다시 읽기를 막음');
+ok(!seen(base.concat([A({ type: 'text', text: '답' }), U('다시 봐라')]), RD('z', F1)), '새 말씀 뒤 다시 읽기를 막음');
+ok(!seen(base, { type: 'tool_use', id: 'z', name: 'job_lookup', input: { kind: 'ledger', caseId: 'C1' } }), '바뀌는 장부 읽기를 막음');
 if (require.main === module) { bad.forEach(x => console.log('✗ ' + x)); console.log((bad.length ? '실패 ' + bad.length + ' · ' : '') + '통과 ' + pass); process.exit(bad.length ? 1 : 0); }
 module.exports = { bad, pass };

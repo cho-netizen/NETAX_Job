@@ -7350,6 +7350,29 @@ function isStepMsg_(m) {
   return m.content.length === 1 && !!b0 && b0.type === 'text' && /^\[[^\]\n]{1,30} — GAS 자동/.test(String(b0.text || ''));
 }
 
+// [2026-12-31 되풀이 읽기] 이번 말씀 안에서 똑같은 서류·똑같은 자리를 이미 읽었고 그 글이 아직 대화에 그대로 있으면, 다시 싣지 않고 앞 결과를 보라고 한 줄만 준다.
+//  줄여서 지워진 결과·사진 원본·실패한 읽기, 그 뒤에 저장·고치기가 있었던 것은 그대로 다시 읽는다. messages = 이번에 실제로 보낸 대화
+function nxSeenRead_(block, messages) {
+  const isRead = function (b) { return b && b.type === 'tool_use' && (b.name === 'read_drive_file' || (b.name === 'job_lookup' && b.input && b.input.kind === 'file_read')); };
+  if (!isRead(block) || !Array.isArray(messages)) return '';
+  const key = function (b) { const x = b.input || {}; return b.name + cxMask_(JSON.stringify(Object.keys(x).sort().map(function (k) { return [k, x[k]]; }))); };
+  const want = key(block), res = {};
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const m = messages[i]; if (!m) continue;
+    if (m.role === 'user') {
+      if (!isStepMsg_(m)) return '';
+      m.content.forEach(function (b) { if (b && b.type === 'tool_result') res[b.tool_use_id] = b; });
+      continue;
+    }
+    const uses = Array.isArray(m.content) ? m.content.filter(function (b) { return b && b.type === 'tool_use'; }) : [];
+    if (uses.some(function (b) { return NXJOB_SAVE_TOOLS_[b.name]; })) return '';
+    const hit = uses.filter(function (b) { return isRead(b) && key(b) === want; })[0]; if (!hit) continue;
+    const r = res[hit.id], t = r && !r.is_error && typeof r.content === 'string' ? r.content : '';
+    return t.length > 400 && t.indexOf('[이전 턴에서') !== 0 && !/^\{"error"/.test(t) ? '[이미 읽음] 이 서류의 같은 자리를 이번 일에서 이미 읽었고 그 글이 위에 그대로 있다 — 위 결과를 쓴다. 다른 자리가 필요하면 page·start·find를 바꿔 부른다.' : '';
+  }
+  return '';
+}
+
 function trimOldToolResults_(messages) {
   const lastIndex = messages.length - 1;
   // [2026.10.30] "이번 턴"은 세무사님이 마지막으로 하신 말씀(글이 든 user 메시지)부터 끝까지다 — 그 뒤 도구 왕복의 결과는 줄이지 않는다.
@@ -9024,6 +9047,7 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
         if (pg) return { type: 'tool_result', tool_use_id: block.id, is_error: true, content: pg };
         const rg = nxCaseId_ && typeof ntxToolGate_ === 'function' ? ntxToolGate_(block, nxCaseId_, messages) : null;
         if (rg && rg.back) return rg.back;
+        const sr = nxSeenRead_(block, messages); if (sr) return { type: 'tool_result', tool_use_id: block.id, content: sr }; // [2026-12-31] 같은 서류 같은 자리를 또 읽으면 앞 결과를 가리킴
         let r; try { or_actOn_(body); r = runToolBlock_(block); } finally { or_actOff_(); } // [2026-12-31 위임전결규정] 이 도구가 도는 동안만 「어느 자리가 부름」을 켠다
         if (rg && r && !r.is_error) { if (typeof r.content === 'string') r.content += rg.tail; clientActions.push({ type: 'gas_note', unread: rg.unread, cut: rg.cut }); }
         // [2026-12-08 넥스 답 검문 가] 아래 꼬리는 넥스가 틀린 근거를 고치라고 주는 글이다 — 넥스가 채팅에 옮겨 적던 것을 막고(머리 한 줄), 같은 결과를 GAS가 답 아래 회색 줄로 직접 보인다(gas_note → NexGate.js nxGateGasLine_)

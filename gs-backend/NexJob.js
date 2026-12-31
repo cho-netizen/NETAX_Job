@@ -16,6 +16,7 @@ const NXJOB_CHUNK_MS_ = 150000;             // 한 묶음 안에서 새 단계�
 const NXJOB_LEASE_MS_ = 380000;             // 쥔 실행이 이만큼 지나면 죽은 것으로 본다(구글 서버 한 실행 최대 6분)
 const NXJOB_APPEND_AFTER_MS_ = 60000;       // 끝난 뒤 화면이 이만큼 안 받아 가면 서버가 대화에 넣는다
 const NXJOB_MAX_ROUNDS_ = 80;
+const NXJOB_USD_SOFT_ = 1.5, NXJOB_USD_CAP_ = 2; // [2026-12-31 돈 한도] 일 하나에 1.5달러를 쓰면 저장부터 하고 세 단계 안에, 2달러를 쓰면 한 단계 안에 마무리(말씀하시면 새 몫으로 이어 감)
 
 function nxJob_folder_() { return my_getOrCreateSubfolder_(ai_convFolder_(), NXJOB_FOLDER_); }
 function nxJob_cleanId_(id) { return String(id || '').replace(/[^\w-]/g, '').slice(0, 40); }
@@ -183,6 +184,7 @@ function nxJob_applyRes_(job, res) {
     // [2026-12-08 넥스 답 검문 나] 이번 차례에 한 일(문서 저장·장부)을 적어 두고, 넥스가 다음 단계 맨 끝에서 볼 「채팅 답 되새김」 한 줄을 도구 결과 뒤에 붙인다(NexGate.js)
     let trNote = res.toolResults;
     try { const rem = typeof nxGateStep_ === 'function' ? nxGateStep_(job, res) : ''; if (rem && Array.isArray(trNote)) trNote = trNote.concat([{ type: 'text', text: rem }]); } catch (eG) {}
+    nxJob_capUsd_(job);
     try { const pl = nxJob_planNote_(job); if (pl && Array.isArray(trNote)) trNote = trNote.concat([{ type: 'text', text: pl }]); } catch (eP) {}
     nxJob_dropSeenDocs_(job); // [2026-12-02] 앞 단계에서 이미 본 원본 첨부는 글 한 줄로 — 새 결과를 붙이기 전에
     job.messages = job.messages.concat([{ role: 'assistant', content: res.assistantContent }, { role: 'user', content: trNote }]);
@@ -217,7 +219,14 @@ function nxJob_caseId_(job) {
   const lc = job && job.base && job.base.context && job.base.context.linkedCase;
   return String((lc && lc.id) || '').trim();
 }
+// 돈 한도 — 단계 한도를 앞당긴다. 뒤쪽 장치(되짚기·보고 재촉·심사)가 모두 단계 한도를 보므로 따로 고칠 것이 없다
+function nxJob_capUsd_(job) {
+  const usd = +(job.usage && job.usage.usd) || 0, r = job.round || 0;
+  const lim = usd >= NXJOB_USD_CAP_ ? r + 2 : usd >= NXJOB_USD_SOFT_ ? r + 4 : 0;
+  if (lim && lim < (job.maxRounds || 0)) { job.maxRounds = lim; job.capUsd = usd; job.capAt = r; }
+}
 function nxJob_planNote_(job) {
+  if (job.capUsd && job.capAt === (job.round || 0)) return '[돈 한도 — 넥스만 보는 줄] 이 일에 쓸 몫이 거의 찼다. 앞으로 ' + (job.maxRounds - job.round - 1) + '단계만 도구를 쓸 수 있다. 더 읽지 말고, 확인된 것을 장부와 검토서에 먼저 저장한다. 업무지시면 보고까지 한다. 못 끝낸 것은 답에 적는다(말씀하시면 이어서 한다).';
   const isCase = !!nxJob_caseId_(job), r = job.round || 0;
   if (isCase && r === 0) return '[차례 — 넥스만 보는 줄] 여러 단계 일이면 먼저 이 말씀을 끝내는 데 할 일 차례(읽을 서류 → 장부 → 계산 도구 → 저장)를 세우고 그 차례대로 간다. 세액은 계산 도구로만, 모르는 값은 근거 있는 잠정치로. 서류가 2개 이상이면 file_read의 files에 이름을 모두 넣어 한 번에(사실조사팀이 읽어 사실만 줌).';
   if (r === 5 && (job.maxRounds || 0) > 6) return '[되짚기 — 넥스만 보는 줄] 다섯 단계를 넘었다. 말씀하신 일 가운데 끝낸 것·남은 것을 스스로 짚고, 남은 것만 이어 간다. 이미 한 도구 호출을 되풀이하지 않는다.';
