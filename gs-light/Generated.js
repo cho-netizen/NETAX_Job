@@ -1,6 +1,6 @@
 // 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/*.js, 생성: tools/build-light.js
 // 조회 시작점: work_getCases, client_getClients, client_getConsultLogs, booking_getBookings, jsonResponse, todoList_, ledgerView_, ledgerFlowBrief_, work_findCaseRow_, work_values_, caseProcRouteTax_, CP_SHEET_MEMO_ON_, eumAuth_, eumRead_, eumFastSend_, eumWait_, eumAdmLight_, eumFbCheck_, eumSeenMark_, eumDocsPub_, eumPubRep_, eumAdmRep_, tg_parseCmd_, tg_runCmd_, tg_runOnCase_, tg_caseById_, tg_send_, tg_isOwner_, tg_filter_, tg_api_
-// 포함한 최상위 선언 469개 (시트 쓰기가 들어 있는 것: bk_tab_, bk_book_, getOrCreateSubfolder_, client_ensureSheet_, work_getSheet_, ocrFileText_, tcOcrStoreFolder_, tcOcrBlob_, tcBlobText_, tcPptxText_, tc_docText_, eumSheet_, eumAdd_, eumSeenTouch_, eumSeenMark_, tg_curSheet_, tg_curSet_)
+// 포함한 최상위 선언 469개 (시트 쓰기가 들어 있는 것: bk_tab_, bk_book_, getOrCreateSubfolder_, client_ensureSheet_, work_getSheet_, ocrFileText_, tcOcrStoreFolder_, tcOcrBlob_, tcBlobText_, tcPptxText_, tc_docText_, eumSheet_, eumAdd_, eumSeenTouch_, eumSeenMark_, tg_curSheet_, tg_cur_, tg_curSet_)
 
 function akReadCase_(caseId) {
   const sheet = work_getSheet_(), col = work_colMap_(sheet.getDataRange().getValues()[0]);
@@ -4826,7 +4826,7 @@ function tg_api_(method, payload, token) {
 
 // 거르개 — 봇으로 나가기 직전에. 이름은 그대로 두고(세무사님 11-29 「이름은 전부 실어야 소통이 원활해 진다」)
 //  주민번호·전화번호·계좌번호·금액만 지운다. 날짜(2026-11-29)·사건번호처럼 짧은 숫자 묶음은 건드리지 않는다.
-function tg_filter_(text) {
+function tg_filter_(text, money) { // money: 세무사님이 봇에서 물으신 답 — 금액은 그대로 보인다(12-31 「금액 보이기」)
   var s = String(text || '');
   s = s.replace(/\b\d{6}\s*-\s*[1-8]\d{6}\b/g, '[주민번호]');
   s = s.replace(/\b\d{6}[1-8]\d{6}\b/g, '[주민번호]');
@@ -4837,6 +4837,7 @@ function tg_filter_(text) {
     if (/^\d{4}-\d{2}-\d{2}$/.test(m)) return m; // 날짜
     return digits.length >= 10 ? '[계좌]' : m;
   });
+  if (money) return s;
   s = s.replace(/(?:\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*(?:조|억|천만|백만|만|천)?(?:\s*\d+(?:,\d{3})*\s*(?:천만|백만|만|천)?)*\s*원/g, '[금액]');
   s = s.replace(/\b\d+(?:\.\d+)?\s*억(?:\s*\d+(?:,\d{3})*\s*만)?/g, '[금액]');
   return s;
@@ -4878,7 +4879,7 @@ function tg_send_(text, opt) {
   var eum = opt.bot === 'eum' && tge_ready_();
   var chat = tg_props_().getProperty(eum ? TG_EUM_CHAT_PROP_ : TG_CHAT_PROP_);
   if (!chat) return { ok: false, error: '대화방이 이어져 있지 않음' };
-  var outText = tg_filter_(text), btns = opt.buttons;
+  var outText = tg_filter_(text, opt.money), btns = opt.buttons;
   if (opt.alert && !eum) { var tr = tg_trim_(outText, opt.alert); outText = tr.text; if (tr.cut && !tg_hasOpen_(btns)) btns = (btns || []).concat([[tg_openBtn_('')]]); }
   var body = { chat_id: chat, text: outText.slice(0, 3900), disable_web_page_preview: true };
   if (opt.silent) body.disable_notification = true;
@@ -4935,6 +4936,7 @@ var TG_CMDS_ = [
   { k: 'case', names: ['사건'], arg: 1 },
   { k: 'general', names: ['일반', '일반대화'] },
   { k: 'memo', names: ['메모'], arg: 1 },
+  { k: 'stop', names: ['그만', '멈춰', '멈춤', '중지', '스톱', 'stop'] }, // [2026-12-31] 봇이 하던 일 멈추기
   { k: 'work', names: ['업무', 'work'] },
   { k: 'sys', names: ['시스템', 'sys'] }
 ];
@@ -5014,13 +5016,15 @@ function tg_cur_() {
   try {
     var sh = tg_curSheet_(false);
     if (!sh) return JSON.parse(tg_props_().getProperty(TG_CUR_PROP_) || 'null');
-    var v = String(sh.getRange('A1').getValue() || '');
-    return v ? JSON.parse(v) : null;
+    var v = String(sh.getRange('A1').getValue() || ''), o = v ? JSON.parse(v) : null;
+    // [2026-12-31] 고르신 지 하루가 지나면 풀린다 — 며칠 전에 고른 사건에 새 말씀이 붙던 것. 때가 없는 것(관리 서버가 적은 것)은 처음 본 때부터 센다
+    if (o && o.id && !o.at) { o.at = Date.now(); try { sh.getRange('A1').setValue(JSON.stringify(o)); } catch (e) {} }
+    return o && Date.now() - o.at > 86400000 ? null : o;
   } catch (e) { return null; }
 }
 
 function tg_curSet_(v) {
-  tg_curSheet_(true).getRange('A1').setValue(v && v.id ? JSON.stringify({ id: String(v.id), name: String(v.name || '') }) : '');
+  tg_curSheet_(true).getRange('A1').setValue(v && v.id ? JSON.stringify({ id: String(v.id), name: String(v.name || ''), at: Date.now() }) : '');
   try { tg_props_().deleteProperty(TG_CUR_PROP_); } catch (e) {} // 관리 서버에서는 속성을 못 지움(괜찮음 — 탭이 생기면 옛 속성은 안 읽힘)
 }
 
@@ -5102,7 +5106,7 @@ function tg_runCmd_(cmd) {
       + '· 브리핑 — 밤 점검·오늘 할 일·오늘 일정·마감 한꺼번에(매일 아침 6시에 저절로 옴)\n· 오늘 — 오늘 일정(달력·상담 예약)·법정일·기한 지난 것(「오늘 일정은?」도 됨)\n· 내일 — 내일 일정·법정일(「내일 일정은?」도 됨)\n· 마감 — 14일 안 마감·기한 지남\n· 예약 — 승인 대기·앞으로 확정\n· 진행 — 진행 중 사건\n'
       + '· 상태 홍길동 — 그 사건 상태·최근 작업(사건 이름만 「홍길동」도 됨)\n· 사건 홍길동 양도 — 지금 사건으로(그다음부터 이름 없이)\n· 일반 — 지금 사건 풀기\n'
       + '· 메모 오늘 통화함 — 지금 사건 작업일지에(적기 전에 여쭘)\n· 홍길동 서류 받았음 — 작업일지에 서류 받음 한 줄\n'
-      + '· 그 밖의 말 — 넥스에게 맡기고 끝나면 여기로 답(넥스 호출만큼 비용)\n· 음성 메시지도 받아써서 같은 차례로\n'
+      + '· 그 밖의 말 — 넥스에게 맡기고 끝나면 여기로 답(넥스 호출만큼 비용)\n· 그만 — 넥스가 하던 일 멈추기\n· 맡긴 일의 결과나 여쭘에 「답장」 — 그 팀이 이어서 함\n· 음성 메시지도 받아써서 같은 차례로\n'
       + '· 글 아래 [넥스에서 열기] — 텔레그램 안에서 비밀번호 없이 그 사건 화면(1:1 대화방. 그룹은 브라우저로)' };
   }
   if (cmd.k === 'general') { tg_curSet_(null); return { text: '💬 지금 사건을 풀었습니다 — 질문은 넥스 일반 대화로 갑니다.' }; }

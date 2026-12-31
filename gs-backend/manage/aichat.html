@@ -1272,6 +1272,7 @@
       convAtSave._unsaved = false; convAtSave._mergeTries = 0;
       convAtSave.id = res.id;
       convAtSave.updatedAt = res.updatedAt; // [2026.11.13 ④] 다음 저장의 기준 시각
+      if (res.added && res.added.length){ var have0 = {}; convAtSave.messages.forEach(function(m){ if (m && typeof m.content === 'string') have0[m.content] = 1; }); res.added = res.added.filter(function(m){ return !have0[m.content]; }); Array.prototype.push.apply(convAtSave.messages, res.added); if (res.added.length && nxAiConv === convAtSave && !nxAiAbort) nxAiRenderConversation_(); } // [2026-12-31] 서버가 합친 글(맡긴 일 결과 등)을 이 창에도
       var existing = nxAiConvList.find(function(c){ return c.id === res.id; });
       var meta = { id: res.id, sourceFileId: convAtSave.sourceFileId || '', title: convAtSave.title, caseId: convAtSave.caseId, caseName: convAtSave.caseName, caseFolderId: convAtSave.caseFolderId, roomPid: convAtSave.caseId ? '' : (convAtSave.roomPid || ''), roomName: convAtSave.caseId ? '' : (convAtSave.roomName || ''), updatedAt: res.updatedAt, count: convAtSave.messages.length };
       if (existing) Object.assign(existing, meta); else nxAiConvList.unshift(meta);
@@ -2536,6 +2537,7 @@
       else if (m.gasTidy){ el.className = 'nxai-msg nxai-gasline'; el.textContent = text; var tl = document.createElement('a'); tl.textContent = '자세히'; tl.addEventListener('click', function(){ try { NXAI_TIDY_.open(); } catch (e) {} }); el.appendChild(tl); } // [2026.11.29] GAS 저절로 정리 줄 — 세무사님↔넥스 말과 구분
       else if (m.role === 'assistant'){ el.innerHTML = '<div class="nxai-md">' + (m.preread || text.indexOf('[⚡') === 0 ? nxAiMd_(text) : nxAiReplyHtml_(text)) + '</div>'; if (m.gate) nxAiGateRow_(el, m.gate); } // [2026.11.28 채팅 기조] 내부 글자 거르기·긴 답 접기
       if (ref) el._nxMsgRef = m; else el.classList.add('nxai-arch');
+      if (ref && m.order && !m.orderDone) nxAiOrderRow_(el, m);
       // [2026.11.27 넥스 일감] 화면이 없는 사이 멈춘 일감을 서버가 대화에 적어 둔 줄 — 그 자리에서 「이어서 하기」
       if (ref && m.nxJob && m.nxJobState && m.nxJobState !== 'done' && !m._nxResumed){
         var rb = document.createElement('button'); rb.type = 'button'; rb.className = 'nxai-btn'; rb.textContent = '↻ 이어서 하기';
@@ -2555,6 +2557,37 @@
     nxAiScrollBottom_(true);
     nxAiJobResumeWatch_();
   }
+  // [2026-12-31 총괄실장 일원화] 맡긴 일의 결과·여쭘 아래 단추 — 답은 일하던 팀에 바로 간다(0원, 서버 NexOrders.js or_answer_)
+  function nxAiOrderRow_(el, m){
+    var ask = /^❓/.test(String(m.content || '')), row = document.createElement('div'); row.style.cssText = 'display:flex; gap:6px; margin-top:8px;';
+    var send = function(action, p){
+      row.querySelectorAll('button').forEach(function(b){ b.disabled = true; });
+      callGas(action, p).then(function(r){
+        if (!r || !r.success) throw new Error((r && r.message) || '전하지 못했습니다');
+        m.orderDone = true; row.remove(); nxAiToast_(r.message || '닫았습니다'); nxAiOrderWait_ = 0;
+        if (p.text && nxAiConv.messages.indexOf(m) !== -1){ nxAiConv.messages.push({ role: 'user', content: p.text }, { role: 'assistant', content: '[⚡바로 처리] ' + r.message }); nxAiRenderConversation_(); }
+        nxAiScheduleSave_();
+      }).catch(function(e){ row.querySelectorAll('button').forEach(function(b){ b.disabled = false; }); nxAiToast_(nxErrText_(e)); });
+    };
+    var add = function(t, fn){ var b = document.createElement('button'); b.type = 'button'; b.className = 'nxai-btn'; b.textContent = t; b.addEventListener('click', fn); row.appendChild(b); };
+    if (!ask) add('봤음', function(){ send('order_seen', { id: m.order }); });
+    add(ask ? '답하기' : '다시 시키기', function(){ nxAiPrompt_(ask ? '그 팀에 전할 답을 적어 주세요.' : '무엇을 고칠지 적어 주세요. 비워 두시면 처음부터 다시 합니다.', '').then(function(v){ if (v === null || v === undefined || (ask && !String(v).trim())) return; v = String(v).trim(); send(v ? 'order_answer' : 'order_again', v ? { id: m.order, text: v } : { id: m.order }); }); });
+    el.appendChild(row);
+  }
+  // 이 대화에서 맡긴 일이 아직 돌아오지 않았으면 1분마다 서버 판을 본다(30분 뒤부터는 5분마다, 세 시간까지)
+  var nxAiOrderWait_ = 0;
+  setInterval(function(){
+    var c = nxAiConv; if (!sessionStorage.getItem('nxManageSessionToken') || document.hidden || nxAiAbort || !c || !c.id || c._unsaved || !nxAiEl_('nxAiBody').offsetParent) return;
+    var out = {}; (c.messages || []).slice(-30).forEach(function(m){ if (!m || m.role !== 'assistant' || typeof m.content !== 'string') return; if (m.order) delete out[m.order]; else (m.content.match(/지시-\d+/g) || []).forEach(function(id){ if (/맡겼습니다|전했습니다|맡았습니다/.test(m.content)) out[id] = 1; }); });
+    if (!Object.keys(out).length){ nxAiOrderWait_ = 0; return; }
+    nxAiOrderWait_++; if (nxAiOrderWait_ > 180 || (nxAiOrderWait_ > 30 && nxAiOrderWait_ % 5)) return;
+    callGas('ai_conv_load', { id: c.id }).then(function(res){
+      var srv = res && res.conversation; if (!srv || nxAiConv !== c || nxAiAbort) return;
+      var have = {}; c.messages.forEach(function(m){ if (m && typeof m.content === 'string') have[m.content] = 1; });
+      var add = (srv.messages || []).filter(function(m){ return m && m.order && typeof m.content === 'string' && !have[m.content]; });
+      if (add.length){ Array.prototype.push.apply(c.messages, add); nxAiRenderConversation_(); nxAiToast_('맡기신 일의 답이 왔습니다.'); }
+    }).catch(function(){});
+  }, 60000);
   // [2026.11.27 넥스 일감] 이 기기에서 넥스에게 맡긴 일이 아직 안 끝난 대화를 다시 열면(창을 닫았다 엶·화면 꺼졌다 켬) 그 진행을 이어 보인다
   var nxAiJobWatching_ = {};
   function nxAiJobResumeWatch_(){
@@ -3312,6 +3345,8 @@
   //  하이쿠 5.5는 하나 잘못 알아들음). 소넷 5.5는 소넷 5와 가격이 같고 사건 지휘 넥스와 같은 모델 → 판단·사건 대화는 소넷 5.5.
   //  사건 없는 단순 질문은 하이쿠 5.5(하이쿠 4.5의 약 10분의 1 가격, 대화 답 한도 12000이라 생각이 켜져도 안 잘림).
   function nxAiPickAutoModel_(text){
+    // [2026-12-31] 인사말은 며칠 전 세법 이야기가 남은 대화라도 싼 넥스로(보통은 서버가 0원으로 답한다)
+    if (!nxAiConv.caseId && /^(안녕\S*|하이|고마워|고맙\S*|감사\S*|수고\S*|잘했\S*|좋은\s*(아침|저녁|오후)\S*)[\s.!~]*$/.test(String(text || '').trim())) return { model: 'claude-haiku-5-5', effort: 'low' };
     if (nxAiIsJudgeText_(text) || nxAiConvInJudgement_()) return { model: NXAI_MID_MODEL, effort: 'high' };
     if (nxAiConv.caseId) return { model: NXAI_MID_MODEL, effort: 'medium' };
     return { model: 'claude-haiku-5-5', effort: 'medium' };
@@ -3697,6 +3732,7 @@
     return Promise.resolve(idP).then(function(){
       var start = Object.assign({ jobId: jobId, convId: conv.id || '', q: q.slice(0, 2000), kind: opts.paidKind || 'chat', maxRounds: maxRounds,
         messages: initialMessages, context: opts.context, autoRef: true }, opts.settingsPayload);
+      if (!opts.paidKind || opts.paidKind === 'chat') start.desk = nxAiSettings.model === 'auto' ? true : 'lock'; // [2026-12-31] 총괄실장 접수 — 받을지는 서버가 가린다(NexOrders.js or_desk_)
       nxAiJobReg_(conv.id, { id: jobId, at: Date.now(), q: q.slice(0, 80) });
       return nxAiJobFinish_(nxAiJobTalk_(jobId, start, opts), jobId, conv, opts);
     }).catch(function(err){
@@ -3918,7 +3954,7 @@
     //  사건 대화에서는 고객 연락처는 "연락처·전화번호·휴대폰·고객 정보"라고 분명히 말할 때만, 사건 상태는 "진행 상황·진행 상태·사건 상태"일 때만 바로 처리한다.
     var inCaseConv = !!nxAiConv.caseId;
     var clientInfoRe = inCaseConv ? /(연락처|전화\s*번호|전번|휴대\s*폰|핸드폰|고객\s*정보)/ : /(연락처|전화\s*번호|전번|휴대\s*폰|핸드폰|주소|고객\s*정보)/;
-    var caseStatusRe = inCaseConv ? /(진행\s*상황|진행\s*상태|사건\s*상태)/ : /(진행\s*상황|진행\s*상태|어디까지|사건\s*상태|상태\s*(는|가|좀|알려|보여))/;
+    var caseStatusRe = inCaseConv ? /(진행\s*상황|진행\s*상태|사건\s*상태)/ : /(진행\s*상황|진행\s*상태|어디까지|사건\s*상태|상태\s*(는|가|좀|알려|보여|[?？.!]*$))/;
     if (clientInfoRe.test(t) && !/(바꿔|변경|수정|등록|추가|저장|보내|문자)/.test(t)) return { kind: 'client_info' };
     if (caseStatusRe.test(t) && !/예약/.test(t)) return { kind: 'case_status' };
     if (/예약/.test(t) && !/(승인|거절|취소|연결|등록)/.test(t) && /(보여|목록|확인|대기|몇|있어|있나|현황|알려|내일|모레|이번\s*주|다음\s*주|이번\s*달)/.test(t)) return { kind: 'bookings' };
@@ -8585,14 +8621,14 @@
   var NXAI_GEM_UNSAFE_RE = /(파일|폴더|저장|불러|읽어|열어|찾아|검색|조회|일정|캘린더|할일|메일|이메일|보내|발송|사건|고객|상담|기억해|등록|계산|세액|세금|양도|증여|상속|취득세|재산세|법인세|소득세|부가가치세|세법|시행령|시행규칙|판례|예규|조문|비과세|감면|공제|세율|공시가격|시세|등기|사업자|주소|건축물|첨부|반영|수정|고쳐|삭제)/;
   function nxAiIsGemSafe_(text){
     if (!text || text.length > 200) return false;
+    if (!NXAI_GEM_OK_RE.test(text)) return false; // [2026-12-31] 바깥 상식만 — 사무소 일과 의견은 제미니가 받지 않는다
     if (NXAI_GEM_UNSAFE_RE.test(text)) return false;
     if (NXAI_COMPLEX_RE.test(text)) return false;
     return true;
   }
-  var NXAI_GEM_ROUTES = [
-    { app: 'calendar', label: '구글캘린더', re: /(일정|캘린더|스케줄|미팅|약속|몇\s*시|언제)/ },
-    { app: 'gmail', label: 'Gmail', re: /(메일|이메일|편지함|받은편지)/ },
-    { app: 'drive', label: '드라이브', re: /(드라이브|파일|폴더|문서)/ }
+  var NXAI_GEM_OK_RE = /(날씨|기온|비\s*(가\s*)?(오|와|올)|눈\s*(이\s*)?(오|와|올)|미세\s*먼지|환율|유가|기름\s*값|주가|코스피|코스닥|뉴스|맛집|길\s*막|번역|영어로|한자로|무슨\s*뜻|뜻이\s*뭐)/;
+  var NXAI_GEM_ROUTES = [ // [2026-12-31] 메일 조회만 — 일정은 서버가 0원으로 바로, 드라이브는 넥스가 찾는다
+    { app: 'gmail', label: 'Gmail', re: /(메일|이메일|편지함|받은편지)/ }
   ];
   var NXAI_GEM_WRITE_RE = /(추가|등록|삭제|취소|변경|수정|만들어|잡아|저장|고쳐|반영|보내|발송|답장|이동|복사|공유|이름\s*바꿔)/;
   var NXAI_GEM_STRUCT_RE = /(사건|고객|상담|기억해|계산|세액|세금|양도|증여|상속|취득세|재산세|법인세|소득세|부가가치세|세법|시행령|시행규칙|판례|예규|조문|비과세|감면|공제|세율|공시가격|시세|등기|사업자|주소|건축물|첨부)/;
@@ -9506,7 +9542,7 @@
       if (!window.nxCover || nxAiTalkMode_() !== 'voice' || !nxAiConv || !nxAiConv.messages || nxAiTalk_.state !== 'idle') return;
       var key = 'nxAiTalkSeen_' + (nxAiConv.id || 'none'), ms = nxAiConv.messages, seen = Number(nxAiLs_(key)) || 0;
       if (seen > ms.length) seen = 0;
-      var fresh = ms.slice(seen).filter(function(m){ return m && m.role === 'assistant' && (m.preread || /^🤖 넥스 (미리 읽기|물음 풀기)|밤 검토서/.test(String(m.content || ''))); });
+      var fresh = ms.slice(seen).filter(function(m){ return m && m.role === 'assistant' && (m.preread || m.order || /^🤖 넥스 (미리 읽기|물음 풀기)|밤 검토서/.test(String(m.content || ''))); });
       nxAiLs_(key, String(ms.length));
       if (!fresh.length) return;
       nxAiTalk_.notes = fresh.map(function(m){ return String(m.content || '').replace(/^🤖 넥스 [^—]*—\s*/, ''); });

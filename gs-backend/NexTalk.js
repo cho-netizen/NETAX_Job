@@ -63,6 +63,7 @@ function nxTalk_start_(body) {
   if (made && made.error) return made;
   const id = made.id, cfg = nxTalk_cfg_();
   const no = function (why) { return { id: id, talk: null, why: why }; };
+  if (made.done) return no('GAS가 바로 답함');
   if (!cfg.on) return no('새 길 꺼짐');
   const m = (typeof MODEL_CONFIG !== 'undefined' && MODEL_CONFIG[body.model]) || null;
   if (m && m.provider === 'gemini') return no('제미니 모델은 지금 길로');

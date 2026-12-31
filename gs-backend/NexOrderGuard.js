@@ -58,18 +58,18 @@ const OR_GUARD_KEEP_DO_ = {
   tax_gap_case: 'list read add',
   wehago: 'status find flow account clients dash agent open menu screen read save acctPlan vat wht pay efstat efrep inc corp filecheck',
   wetax: 'status find menus open read fill step',
-  work_order: 'create list report move drop due seat'
+  work_order: 'create list report answer up move drop due seat'
 };
 
 // 그냥 두는 도구(조회·계산·초안·기록). calculate_로 시작하는 계산기는 모두 둠
-const OR_GUARD_KEEP_ = 'add_consult_log add_google_task add_log_entry add_work_subtask allocate_inheritance_tax_by_heir apply_diagram_edit apply_document_edit ask_higher audit_business_managers bank_merge bank_note biz_adj_calc biz_corp_calc biz_inc_calc biz_ins_calc biz_jong_calc biz_pay_collect biz_vat_calc biz_wht_calc biz_ye_calc browse_tax_calculators calc_fill calc_scenario case_files case_read case_status case_view check_correction_claim_eligibility check_fair_market_value_recognition check_major_shareholder close_question contract_list create_client create_work_case doc_facts doc_find edit_drive_file explain_conditional_right_valuation_factors export_to_google_doc fact_map facts_find file_read find_judgment find_tax_cases followup_note form_needs forms_check get_building_price_index_tables get_tax_precedent_detail issue_bundle job_lookup job_open_screen judge_tax_relief law_attach law_checks law_decisions law_lookup law_search ledger_read list_business_managers list_clients list_consult_logs list_drive_folder list_work_cases load_business_manager lookup_adjusted_area lookup_building_register lookup_business_status lookup_calendar_events lookup_exchange_rate lookup_google_tasks lookup_land_info lookup_nts_ruling lookup_official_price lookup_real_estate_price lookup_statute_article money_links navigate_to_folder owner_assets people_roster propose_new_business_manager public_lookup quick_judge read_drive_file read_tax_item remember_fact report_capability_gap save_file_to_folder search_address search_address_kakao search_drive_text search_emails search_tax_items search_tax_precedent send_email set_read_scope time_order update_client update_work_case_status update_work_subtask_status verify_business_registration web_search web_fetch code_execution advisor tool_search_tool_bm25';
+const OR_GUARD_KEEP_ = 'add_consult_log add_google_task add_log_entry add_work_subtask allocate_inheritance_tax_by_heir apply_diagram_edit apply_document_edit ask_higher audit_business_managers bank_merge bank_note biz_adj_calc biz_corp_calc biz_inc_calc biz_ins_calc biz_jong_calc biz_pay_collect biz_vat_calc biz_wht_calc biz_ye_calc browse_tax_calculators calc_fill calc_scenario case_files case_read case_status case_view check_correction_claim_eligibility check_fair_market_value_recognition check_major_shareholder close_question contract_list create_client create_work_case doc_facts doc_find edit_drive_file explain_conditional_right_valuation_factors export_to_google_doc judge_slip fact_map facts_find file_read find_judgment find_tax_cases followup_note form_needs forms_check get_building_price_index_tables get_tax_precedent_detail issue_bundle job_lookup job_open_screen judge_tax_relief law_attach law_checks law_decisions law_lookup law_search ledger_read list_business_managers list_clients list_consult_logs list_drive_folder list_work_cases load_business_manager lookup_adjusted_area lookup_building_register lookup_business_status lookup_calendar_events lookup_exchange_rate lookup_google_tasks lookup_land_info lookup_nts_ruling lookup_official_price lookup_real_estate_price lookup_statute_article money_links navigate_to_folder owner_assets people_roster propose_new_business_manager public_lookup quick_judge read_drive_file read_tax_item remember_fact report_capability_gap save_file_to_folder search_address search_address_kakao search_drive_text search_emails search_tax_items search_tax_precedent send_email set_read_scope time_order update_client update_work_case_status update_work_subtask_status verify_business_registration web_search web_fetch code_execution advisor tool_search_tool_bm25';
 
 // 화면 일 대행(screen_action) — 넥스가 바로 하는 쓰기 입구 가운데 막는 것
 const OR_GUARD_W_DENY_ = {
   bke_open: OR_GUARD_SEND_, bke_auto: OR_GUARD_SEND_,
   bkfee_add: OR_GUARD_MONEY_,
   ai_clear_bugs: OR_GUARD_DEL_, bg_failed_act: OR_GUARD_DEL_,
-  order_add: '업무지시 장부 고치기', order_again: '업무지시 장부 고치기', order_move: '업무지시 장부 고치기', order_drop: '업무지시 장부 고치기', order_paste: '업무지시 장부 고치기'
+  order_add: '업무지시 장부 고치기', order_again: '업무지시 장부 고치기', order_move: '업무지시 장부 고치기', order_drop: '업무지시 장부 고치기', order_answer: '업무지시 장부 고치기', order_paste: '업무지시 장부 고치기'
 };
 const OR_GUARD_W_KEEP_ = 'add_google_task ai_conv_archive ai_conv_rename aw_nightly_now aw_notice_seen bk_history_add bk_people_save bk_save bkcal_folder bkcal_make bkcal_set bkclose_result bkdoc_scan bke_import bke_save bke_tpl_set bkpay_wehago_pay bkvat_save bkwh_step bkwt_adopt bkwt_export bkx_add bkx_judge case_proc client_add_consult_log client_create_client client_update_client comm_dev_answer comm_request_confirm consult_inbox_move createBlankDoc createFolder create_advisory_slide_report ensure_case_folder export_user_manual fin_now followup_add followup_answer generate_report_content hpost_out_mark hpost_out_save hpost_out_write hpost_save improve_report_run improve_request_add key_recheck knh_cls_run knh_law_confirm knh_run mark_email_read naver_generate_title_card nr_run_case ocr_batch_run poa_make poa_submitted reftable_judgment_set reftable_review_set rename_report_file restoreItem run_template_review_now sc_save self_check_run selfimp_set sf_copy_item sf_fp_log sf_fp_undo sf_mail_save sf_unzip_to_folder sform_fill shorts_create_episode shorts_set_posted shorts_voice_make syncGlobalLog sysaudit_ai_run sysaudit_run system_audit_run tax_gap_from_case tax_gap_save taxret_make uploadFile uw_run work_add_subtask work_append_log work_create_case work_update_case work_update_subtask env_watch_run doc_regress_run booking_link_review';
 // 이음챗 관리 입구 하나에 읽기와 보내기가 같이 들어 있어, 읽는 일만 둔다
@@ -153,7 +153,7 @@ function or_actNoDecide_(d, owner) {
   const tail = ' — 위임전결규정. 닫지 말고, 까닭과 권하는 답을 ' + (a.solo ? '보고에 적고 「알림: [여쭘]」으로 알린다' : 'work_order do=report의 blocked나 result에 적는다');
   if (owner) return '대표께 여쭌 질문은 대표만 닫습니다' + tail;
   if (d === 'done' || d === '확정') return '';
-  if (d === '보류') return a.team === OR_CHIEF_ ? '' : '질문 「보류」는 총괄실장만 합니다' + tail;
+  if (d === '보류') return or_isChief_(a.team) ? '' : '질문 「보류」는 조정팀만 합니다' + tail; // [2026-12-31] 정하는 일은 조정팀으로(조정팀이 없으면 총괄실장)
   return '질문 「' + d + '」는 대표만 정합니다' + tail;
 }
 // 장부 줄이 대표께 여쭌 질문인가 — 받을 서류를 기다리는 줄은 서류가 오면 팀이 닫는다
@@ -162,5 +162,5 @@ function or_askOwner_(r) { return !!r && ledgerQOpenState_(r.state) && r.state !
 function or_actClosed_(d, n, caseId, why) {
   const a = or_actor_(); if (!a || !n) return;
   const hold = d === '보류';
-  or_deleAdd_({ step: hold ? '총괄실장' : '팀장', seat: a.team, kind: hold ? '질문 보류' : '질문 닫기', n: n, why: why, caseId: caseId, order: a.id });
+  or_deleAdd_({ step: hold ? a.team : '팀장', seat: a.team, kind: hold ? '질문 보류' : '질문 닫기', n: n, why: why, caseId: caseId, order: a.id });
 }

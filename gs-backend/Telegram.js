@@ -83,7 +83,7 @@ function tg_api_(method, payload, token) {
 
 // 거르개 — 봇으로 나가기 직전에. 이름은 그대로 두고(세무사님 11-29 「이름은 전부 실어야 소통이 원활해 진다」)
 //  주민번호·전화번호·계좌번호·금액만 지운다. 날짜(2026-11-29)·사건번호처럼 짧은 숫자 묶음은 건드리지 않는다.
-function tg_filter_(text) {
+function tg_filter_(text, money) { // money: 세무사님이 봇에서 물으신 답 — 금액은 그대로 보인다(12-31 「금액 보이기」)
   var s = String(text || '');
   s = s.replace(/\b\d{6}\s*-\s*[1-8]\d{6}\b/g, '[주민번호]');
   s = s.replace(/\b\d{6}[1-8]\d{6}\b/g, '[주민번호]');
@@ -94,6 +94,7 @@ function tg_filter_(text) {
     if (/^\d{4}-\d{2}-\d{2}$/.test(m)) return m; // 날짜
     return digits.length >= 10 ? '[계좌]' : m;
   });
+  if (money) return s;
   s = s.replace(/(?:\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*(?:조|억|천만|백만|만|천)?(?:\s*\d+(?:,\d{3})*\s*(?:천만|백만|만|천)?)*\s*원/g, '[금액]');
   s = s.replace(/\b\d+(?:\.\d+)?\s*억(?:\s*\d+(?:,\d{3})*\s*만)?/g, '[금액]');
   return s;
@@ -135,7 +136,7 @@ function tg_send_(text, opt) {
   var eum = opt.bot === 'eum' && tge_ready_();
   var chat = tg_props_().getProperty(eum ? TG_EUM_CHAT_PROP_ : TG_CHAT_PROP_);
   if (!chat) return { ok: false, error: '대화방이 이어져 있지 않음' };
-  var outText = tg_filter_(text), btns = opt.buttons;
+  var outText = tg_filter_(text, opt.money), btns = opt.buttons;
   if (opt.alert && !eum) { var tr = tg_trim_(outText, opt.alert); outText = tr.text; if (tr.cut && !tg_hasOpen_(btns)) btns = (btns || []).concat([[tg_openBtn_('')]]); }
   var body = { chat_id: chat, text: outText.slice(0, 3900), disable_web_page_preview: true };
   if (opt.silent) body.disable_notification = true;
@@ -415,6 +416,7 @@ function tg_handleUpdate_(u) {
   }
   var m = u.message || u.edited_message;
   if (!m || !m.chat) return { ignored: true };
+  if (!u.message) { if (tg_isOwner_(m.chat.id, m.from && m.from.id)) tg_send_('고치신 글로는 다시 일하지 않습니다. 새 글로 보내 주세요.', { thread: m.message_thread_id ? String(m.message_thread_id) : '', silent: true }); return { ignored: true, edited: true }; } // [2026-12-31] 글을 고치시면 같은 일을 두 번 하던 것
   if (!tg_isOwner_(m.chat.id, m.from && m.from.id)) return { ignored: true }; // 세무사님 말이 아니면 대답하지 않는다
   var mThread = m.message_thread_id ? String(m.message_thread_id) : '';
   // [5단계] 음성 메시지 — 받아써서 글로(받아쓴 글이 아래 차례를 그대로 탄다)
@@ -425,7 +427,10 @@ function tg_handleUpdate_(u) {
     if (!tr.ok) { tg_send_('🎤 ' + tr.error, { thread: mThread }); return { voice: 'fail' }; }
     text = tr.text; heard = true;
   }
-  if (!text) return { ignored: true };
+  if (!text) {
+    if (m.photo || m.document || m.video) tg_send_('사진과 파일은 이 봇으로 받지 못합니다. 넥스 창에서 올려 주세요.', { thread: mThread });
+    return { ignored: true };
+  }
   // 민감한 무늬(주민번호·전화번호·계좌·금액)가 든 말은 봇 대화방에서 지운다(계획서 4절 2번). 넥스는 원래 글로 처리하고, 봇이 내보내는 글은 거르개를 거친다.
   if (tg_filter_(text) !== text) {
     tg_api_('deleteMessage', { chat_id: chat, message_id: m.message_id });
@@ -438,9 +443,15 @@ function tg_handleUpdate_(u) {
     var eu = null; try { eu = eumTgReply_(m.reply_to_message.message_id, text); } catch (e) { eu = { ok: false, error: String(e && e.message || e) }; }
     if (eu) { tg_send_(eu.ok ? '✅ ' + eu.name + ' 님께 보냈습니다' : '⚠ 고객께 보내지 못했습니다: ' + eu.error, { thread: mThread, silent: true }); return { eum: eu.ok ? 'sent' : 'fail' }; }
   }
+  // [2026-12-31] 맡긴 일의 결과·여쭘에 「답장」 — 그 팀에 바로 전한다(0원). 봇이 보낸 ❓·✅·업무지시 알림 글만
+  if (u.message && m.reply_to_message && m.reply_to_message.from && m.reply_to_message.from.is_bot) {
+    var oid = /^(?:❓|✅|업무지시)[^\n]*(지시-\d+)/.exec(String(m.reply_to_message.text || ''));
+    if (oid) { var oa = or_answer_(oid[1], text); tg_send_((oa.success ? '✅ ' : '⚠ ') + oa.message, { thread: mThread, silent: true }); return { order: oid[1], ok: !!oa.success }; }
+  }
   if (/^\/start\b/.test(text)) { tg_send_('넥스 봇에 이어져 있습니다. 알림이 여기로 오고, 짧은 지시(「도움」으로 목록)와 넥스 질문도 여기서 하실 수 있습니다.', { thread: mThread }); return { start: true }; }
   var cmd = tg_parseCmd_(text);
   if (cmd && (cmd.k === 'work' || cmd.k === 'sys')) return tg_setTopic_(cmd.k, m);
+  if (cmd && cmd.k === 'stop') { tg_reply_(tg_stop_(), mThread); return { cmd: 'stop' }; } // tg_runCmd_에 두면 관리 서버 묶음이 일감 코드까지 끌고 간다
   if (cmd) { tg_reply_(tg_runCmd_(cmd), mThread); return { cmd: cmd.k }; }
   return tg_nexAsk_(text, mThread, heard); // [3단계] 명령표에 없는 말은 넥스에게
 }
@@ -465,6 +476,7 @@ var TG_CMDS_ = [
   { k: 'case', names: ['사건'], arg: 1 },
   { k: 'general', names: ['일반', '일반대화'] },
   { k: 'memo', names: ['메모'], arg: 1 },
+  { k: 'stop', names: ['그만', '멈춰', '멈춤', '중지', '스톱', 'stop'] }, // [2026-12-31] 봇이 하던 일 멈추기
   { k: 'work', names: ['업무', 'work'] },
   { k: 'sys', names: ['시스템', 'sys'] }
 ];
@@ -534,12 +546,14 @@ function tg_cur_() {
   try {
     var sh = tg_curSheet_(false);
     if (!sh) return JSON.parse(tg_props_().getProperty(TG_CUR_PROP_) || 'null');
-    var v = String(sh.getRange('A1').getValue() || '');
-    return v ? JSON.parse(v) : null;
+    var v = String(sh.getRange('A1').getValue() || ''), o = v ? JSON.parse(v) : null;
+    // [2026-12-31] 고르신 지 하루가 지나면 풀린다 — 며칠 전에 고른 사건에 새 말씀이 붙던 것. 때가 없는 것(관리 서버가 적은 것)은 처음 본 때부터 센다
+    if (o && o.id && !o.at) { o.at = Date.now(); try { sh.getRange('A1').setValue(JSON.stringify(o)); } catch (e) {} }
+    return o && Date.now() - o.at > 86400000 ? null : o;
   } catch (e) { return null; }
 }
 function tg_curSet_(v) {
-  tg_curSheet_(true).getRange('A1').setValue(v && v.id ? JSON.stringify({ id: String(v.id), name: String(v.name || '') }) : '');
+  tg_curSheet_(true).getRange('A1').setValue(v && v.id ? JSON.stringify({ id: String(v.id), name: String(v.name || ''), at: Date.now() }) : '');
   try { tg_props_().deleteProperty(TG_CUR_PROP_); } catch (e) {} // 관리 서버에서는 속성을 못 지움(괜찮음 — 탭이 생기면 옛 속성은 안 읽힘)
 }
 // 사건이 필요한 명령 — 이름이 있으면 찾고(하나면 바로, 여럿이면 단추), 없으면 지금 사건
@@ -617,7 +631,7 @@ function tg_runCmd_(cmd) {
       + '· 브리핑 — 밤 점검·오늘 할 일·오늘 일정·마감 한꺼번에(매일 아침 6시에 저절로 옴)\n· 오늘 — 오늘 일정(달력·상담 예약)·법정일·기한 지난 것(「오늘 일정은?」도 됨)\n· 내일 — 내일 일정·법정일(「내일 일정은?」도 됨)\n· 마감 — 14일 안 마감·기한 지남\n· 예약 — 승인 대기·앞으로 확정\n· 진행 — 진행 중 사건\n'
       + '· 상태 홍길동 — 그 사건 상태·최근 작업(사건 이름만 「홍길동」도 됨)\n· 사건 홍길동 양도 — 지금 사건으로(그다음부터 이름 없이)\n· 일반 — 지금 사건 풀기\n'
       + '· 메모 오늘 통화함 — 지금 사건 작업일지에(적기 전에 여쭘)\n· 홍길동 서류 받았음 — 작업일지에 서류 받음 한 줄\n'
-      + '· 그 밖의 말 — 넥스에게 맡기고 끝나면 여기로 답(넥스 호출만큼 비용)\n· 음성 메시지도 받아써서 같은 차례로\n'
+      + '· 그 밖의 말 — 넥스에게 맡기고 끝나면 여기로 답(넥스 호출만큼 비용)\n· 그만 — 넥스가 하던 일 멈추기\n· 맡긴 일의 결과나 여쭘에 「답장」 — 그 팀이 이어서 함\n· 음성 메시지도 받아써서 같은 차례로\n'
       + '· 글 아래 [넥스에서 열기] — 텔레그램 안에서 비밀번호 없이 그 사건 화면(1:1 대화방. 그룹은 브라우저로)' };
   }
   if (cmd.k === 'general') { tg_curSet_(null); return { text: '💬 지금 사건을 풀었습니다 — 질문은 넥스 일반 대화로 갑니다.' }; }
@@ -673,17 +687,15 @@ function tg_convNote_(caseId, caseName, q, a) {
 }
 
 // ---------- 3단계: 넥스에게 맡기기 ----------
+// 봇에서 일하는 넥스에게 주는 가림 규칙(Code.js 지시문 ③) — 세무사님이 물으신 답은 금액이 보인다
+function tg_maskRule_(body) {
+  return body.tg && !body.tg.auto ? '\n③ 고객 주민번호·전화번호·계좌번호는 텔레그램 글에서 지워진다. 금액은 그대로 보인다.'
+    : '\n③ 고객 주민번호·전화번호·계좌번호·금액은 텔레그램 글에서 지워진다 — 금액은 "약 3억"처럼 어림으로 말하고 정확한 값은 파일에.';
+}
 // 명령표에 없는 말 → 넥스 일감(11-27 「끊겨도 이어 가기」의 서버 일감)으로 맡기고 곧바로 「받았습니다」. 텔레그램이 기다리지 않게
 //  일감은 여기서 만들기만 하고, 1초 뒤 도는 예약 실행(tgJobKick)이 돌린다(못 걸면 1분 틱이 이어 감). 끝나면 tg_jobDone_이 봇으로 답한다.
-function tg_nexAsk_(text, thread, heard) {
-  var cur = tg_cur_(), caseId = cur && cur.id ? String(cur.id) : '', caseName = cur && cur.name ? String(cur.name) : '', named = '';
-  // [2026-12-31] 「지금 사건」은 풀 때까지 남는다 — 말씀에 다른 고객 이름이 있으면 이번 말씀만 그 사건으로(여럿이면 사건 없이 넥스가 가림). 예전에는 며칠 전에 고른 사건에 붙었다
-  try {
-    var hit = glCasesNamed_(tg_cases_(), text);
-    if (hit.length && !hit.some(function (c) { return String(c.id) === caseId; })) { caseId = hit.length === 1 ? String(hit[0].id) : ''; caseName = caseId ? tg_caseName_(hit[0]) : ''; named = caseName; }
-  } catch (e) { console.error('텔레그램 — 말씀 속 고객 이름을 찾지 못함: ' + (e && e.message || e)); }
-  var convId = '';
-  try { convId = tg_convIdFor_(caseId, caseName); } catch (e) { convId = ''; }
+// [2026-12-31] 대화의 지난 말씀 여덟 개와 이번 말씀 — 넥스에게 보낼 글
+function tg_hist_(convId, text) {
   var hist = [];
   if (convId) {
     try {
@@ -696,12 +708,38 @@ function tg_nexAsk_(text, thread, heard) {
       if (hist.length && hist[hist.length - 1].role === 'user') hist.pop();
     } catch (e) { hist = []; }
   }
+  return hist.concat([{ role: 'user', content: text }]);
+}
+// [2026-12-31] 같은 대화의 앞 말씀을 아직 하는 중이면 기다린다(두 일이 같은 장부를 함께 고치지 않게). 차례가 오면 앞 답까지 실어 시작한다
+function tg_waitPrev_(id) {
+  var j = nxJob_load_(id); if (!j || j.status !== 'run' || j.round || !j.base || !j.base.tg || j.base.tg.auto || !j.convId) return false;
+  var c = CacheService.getScriptCache(), busy = tg_jobs_().some(function (x) { if (x === id) return false; var o = nxJob_load_(x); return !!o && o.status === 'run' && o.convId === j.convId && (o.createdMs || 0) < (j.createdMs || 0) && Date.now() - (o.createdMs || 0) < 2 * 3600000; });
+  if (busy) { c.put('tgw_' + id, '1', 21600); return true; }
+  if (c.get('tgw_' + id)) { c.remove('tgw_' + id); withLockStrict_(10000, function () { var k = nxJob_load_(id); if (k && k.status === 'run' && !k.round && !(k.lease && k.lease.until > Date.now())) { k.messages = tg_hist_(k.convId, k.q); if (k.n0) k.n0 = k.messages.length; nxJob_save_(k); } }); }
+  return false;
+}
+function tg_stop_() {
+  var on = tg_jobs_().map(function (id) { return nxJob_load_(id); }).filter(function (j) { return j && j.status === 'run' && j.base && j.base.tg && !j.base.tg.auto; });
+  if (!on.length) return { text: '지금 봇에서 시키신 일 가운데 하는 중인 것이 없습니다.' };
+  on.forEach(function (j) { nxJob_stop_(j.id, 'voice'); tg_ackDrop_(j.id); });
+  return { text: '멈췄습니다 — ' + on.map(function (j) { return '「' + String(j.q || '').slice(0, 30) + '」'; }).join(', ') };
+}
+function tg_nexAsk_(text, thread, heard) {
+  var cur = tg_cur_(), caseId = cur && cur.id ? String(cur.id) : '', caseName = cur && cur.name ? String(cur.name) : '', named = '';
+  // [2026-12-31] 「지금 사건」은 풀 때까지 남는다 — 말씀에 다른 고객 이름이 있으면 이번 말씀만 그 사건으로(여럿이면 사건 없이 넥스가 가림). 예전에는 며칠 전에 고른 사건에 붙었다
+  try {
+    var hit = glCasesNamed_(tg_cases_(), text);
+    if (hit.length && !hit.some(function (c) { return String(c.id) === caseId; })) { caseId = hit.length === 1 ? String(hit[0].id) : ''; caseName = caseId ? tg_caseName_(hit[0]) : ''; named = caseName; }
+  } catch (e) { console.error('텔레그램 — 말씀 속 고객 이름을 찾지 못함: ' + (e && e.message || e)); }
+  var convId = '';
+  try { convId = tg_convIdFor_(caseId, caseName); } catch (e) { convId = ''; }
   var id = 'tg' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-  var body = { jobId: id, convId: convId, q: text, kind: 'telegram', messages: hist.concat([{ role: 'user', content: text }]),
+  var body = { jobId: id, convId: convId, q: text, kind: 'telegram', messages: tg_hist_(convId, text), desk: true, maxRounds: caseId ? 80 : undefined, // [2026-12-31] 사건 일은 사건 넥스창과 같은 단계까지, 사건 없는 말씀은 총괄실장이 먼저
     context: { telegram: true, aiPanel: 'telegram', currentView: '텔레그램 봇', linkedCase: caseId ? { id: caseId, name: caseName } : null },
     tg: { thread: thread || '', heard: !!heard, named: named } };
   var made = nxJob_create_(body);
   if (made && made.error) { tg_send_('⚠ 넥스에게 맡기지 못했습니다: ' + made.error, { thread: thread }); return { nex: 'fail' }; }
+  if (made && made.done) { nxJob_end_(nxJob_load_(id)); return { nex: id, zero: true }; } // GAS가 바로 맡기거나 답함(0원)
   tg_jobsAdd_(id);
   // [2026-12-17 봇 글 줄이기 ⑪] 「받았습니다」는 곧 답이 오면 겹친다 — 1분 넘게 걸릴 때만 1분 틱(tg_ackTick_)이 보낸다
   tg_ackAdd_({ id: id, at: Date.now(), thread: thread || '', name: caseName });
@@ -761,16 +799,21 @@ function tg_jobDone_(job) {
     tg_jobsDrop_(job.id);
     return;
   }
+  if (job.status === 'stopped') { tg_jobsDrop_(job.id); tg_append_(job); tg_kickMore_(); return; } // 세무사님이 멈추신 것 — 「멈췄습니다」는 이미 답함
+  var lcT = job.base.context && job.base.context.linkedCase, nmT = (lcT && lcT.name) || job.base.tg.named || ''; // 답마다 어느 사건인지 보인다
   if (job.status === 'done') {
     var reply = String(job.reply || '').replace(/\n{3,}/g, '\n\n').trim();
     if (reply.length > 1500) reply = reply.slice(0, 1500) + ' …(넥스 화면에서 이어 보기)';
     var screenOnly = (job.actions || []).filter(function (a) { return a && /^(edit_document|diagram_mermaid|navigate_to|open_view|confirm_action|preview_reload)$/.test(a.type); }).length;
-    tg_send_('🤖 ' + (job.base.tg.named ? '(' + job.base.tg.named + ') ' : '') + reply + (screenOnly ? '\n\n(화면에서 할 일 ' + screenOnly + '건은 넥스 화면에서 다시 시켜 주세요)' : ''), { thread: th, buttons: [[tg_openBtn_(job.caseId || '')]] });
+    tg_send_('🤖 ' + (nmT ? '(' + nmT + ') ' : '') + reply + (screenOnly ? '\n\n(화면에서 할 일 ' + screenOnly + '건은 넥스 화면에서 다시 시켜 주세요)' : ''), { thread: th, money: true, buttons: [[tg_openBtn_(job.caseId || '')]] });
   } else {
     tg_send_('⚠ 넥스가 일하다 멈췄습니다: ' + String(job.error || job.status).slice(0, 200) + ' — 넥스 화면에서 「이어서」로 이어 가실 수 있습니다.', { thread: th });
   }
-  tg_jobsDrop_(job.id);
+  tg_jobsDrop_(job.id); tg_append_(job); tg_kickMore_();
 }
+// [2026-12-31] 봇의 답을 대화에 바로 — 1분을 기다리면 곧바로 하신 「응」에 앞말이 실리지 않았다. 못 넣으면 1분 점검이 넣는다. 저장은 부른 쪽(nxJob_end_)이
+function tg_append_(job) { try { if (!job.appended) nxJob_appendToConv_(job); } catch (e) { console.error('봇 답을 대화에 바로 못 넣음(1분 점검이 넣음): ' + (e && e.message || e)); } }
+function tg_kickMore_() { if (tg_jobs_().length) tg_kickSoon_(); }
 // 화면에서 맡긴 넥스 일이 끝났는데 화면이 받아 가지 못해 대화에 넣었을 때(NexJob.js 1분 틱) — 봇으로 알린다
 // 저절로 이어 하기 머리 — 📎는 고객 서류 도착(이음챗)에만 쓴다. 넥스가 한 일은 🤖로(12-17 「고객글과 넥스글을 직관적으로 구분」)
 function tg_autoHead_(h) { return '🤖 ' + String(h || '저절로 이어 하기').replace(/^\s*(📎|💬|🤖)\s*/, ''); }

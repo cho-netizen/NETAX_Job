@@ -100,7 +100,7 @@ function nfFree_(caseId) { try { CacheService.getScriptCache().remove('nf_go_' +
 function nfPutBack_(caseId, e) {
   withLockStrict_(8000, function () {
     const o = nfGet_(), n = o[caseId], uniq = function (a) { return a.filter(function (v, i) { return a.indexOf(v) === i; }).slice(-30); };
-    o[caseId] = n ? Object.assign({}, n, { at: Math.min(n.at || e.at, e.at || n.at), last: Math.max(n.last || 0, e.last || 0), hold: e.hold, tries: e.tries, q: e.q || n.q, set: e.set || n.set, hot: e.hot || n.hot, more: e.more || n.more, ids: uniq((e.ids || []).concat(n.ids || [])), msgs: uniq((e.msgs || []).concat(n.msgs || [])) }) : e;
+    o[caseId] = n ? Object.assign({}, n, { at: Math.min(n.at || e.at, e.at || n.at), last: Math.max(n.last || 0, e.last || 0), hold: e.hold, tries: e.tries, q: e.q || n.q, set: e.set || n.set, hot: e.hot || n.hot, more: e.more || n.more, od: uniq((e.od || []).concat(n.od || [])), ids: uniq((e.ids || []).concat(n.ids || [])), msgs: uniq((e.msgs || []).concat(n.msgs || [])) }) : e;
     nfSet_(o);
   });
 }
@@ -496,12 +496,13 @@ function nfRun_(started, DEADLINE) {
     if (Date.now() - started > DEADLINE - 150000) return; // 싼 길 한 바퀴(2분)가 들어갈 시간이 남아야
     const e = o[caseId] || {};
     if (now - (e.at || 0) > NF_KEEP_MS_) { nfDrop_(caseId); return; }
-    if (now < (e.hold || 0) || (now - (e.last || 0) < (e.hot ? NF_HOT_MS_ : NF_SETTLE_MS_) && now - (e.at || now) < NF_CAP_MS_)) return; // 조용 20분(급한 서류 3분), 이어 들어오면 첫 것부터 2시간
+    const od = (e.od || []).length; // [2026-12-31] 담당자가 다른 팀에 맡긴 일의 결과 — 기다리지 않고 바로 이어 한다
+    if (now < (e.hold || 0) || (!od && now - (e.last || 0) < (e.hot ? NF_HOT_MS_ : NF_SETTLE_MS_) && now - (e.at || now) < NF_CAP_MS_)) return; // 조용 20분(급한 서류 3분), 이어 들어오면 첫 것부터 2시간
     // [2026-12-30] 하루 2번·3시간 사이 — 넘으면 줄에 둔 채 다음 차례에 모아서. 고객 글뿐이면 저녁 6시 뒤(어제 온 글이면 바로)
     const ls = last[caseId] || {};
     const rush = e.hot || e.more; // more = 한 번에 다 싣지 못해 남은 것
-    if ((!rush && now - (ls.t || 0) < NF_GAP_MS_) || (ls.d === today && ls.n >= NF_DAY_MAX_ + (rush ? NF_HOT_MORE_ : 0))) return;
-    if (!(e.ids || []).length && !e.q && !e.set && !e.more && hour < NF_TEXT_H_ && nfDay_(e.at || now) === today) return;
+    if (!od && ((!rush && now - (ls.t || 0) < NF_GAP_MS_) || (ls.d === today && ls.n >= NF_DAY_MAX_ + (rush ? NF_HOT_MORE_ : 0)))) return;
+    if (!od && !(e.ids || []).length && !e.q && !e.set && !e.more && hour < NF_TEXT_H_ && nfDay_(e.at || now) === today) return;
     if (nfChatBusy_(caseId)) return; // 세무사님이 이미 시키셨거나 앞 이어 하기가 도는 중 — 끝난 뒤 넥스가 읽지 않은 서류만 다시 본다
     let mine = null; try { mine = nfClaim_(caseId); } catch (err) { mine = null; }
     if (!mine) return; // 다른 틱이 먼저 꺼냄(또는 잠금을 못 얻음 — 다음 틱에)
@@ -509,14 +510,32 @@ function nfRun_(started, DEADLINE) {
     if (r && r.wait) { if (r.hold) mine.hold = Date.now() + r.hold; try { nfPutBack_(caseId, mine); } catch (err) { lines.push(caseId + ': 받은함에 되돌리지 못함 — ' + String(err && err.message || err).slice(0, 60)); } nfFree_(caseId); if (r.why) lines.push(String(r.name || caseId).slice(0, 30) + ': ' + r.why); return; }
     try { nfKeepLeft_(caseId, r && r.left); } catch (err) { lines.push(caseId + ': 남은 것을 받은함에 적지 못함(밤 모으기가 다시 넣음) — ' + String(err && err.message || err).slice(0, 60)); }
     nfFree_(caseId);
-    if (r && (r.job || r.woke)) nfLastMark_(caseId);
-    lines.push(String((r && r.name) || caseId).slice(0, 30) + ': ' + (r && r.job ? '시작(' + r.files + '개 서류' + (r.texts ? '·고객 글 ' + r.texts + '개' : '') + (r.skipped ? ', 무관 ' + r.skipped + '개는 뺌' : '') + ')' : r && r.woke ? (r.err ? '못 읽음(세 번 멈춤) — ' : '읽고 답함 — ') + String(r.why || '') : '안 함 — ' + String((r && r.why) || '')));
+    if (r && !r.od && (r.job || r.woke)) nfLastMark_(caseId);
+    lines.push(String((r && r.name) || caseId).slice(0, 30) + ': ' + (r && r.od ? '맡긴 일 결과로 시작(' + r.od + ')' : r && r.job ? '시작(' + r.files + '개 서류' + (r.texts ? '·고객 글 ' + r.texts + '개' : '') + (r.skipped ? ', 무관 ' + r.skipped + '개는 뺌' : '') + ')' : r && r.woke ? (r.err ? '못 읽음(세 번 멈춤) — ' : '읽고 답함 — ') + String(r.why || '') : '안 함 — ' + String((r && r.why) || '')));
   });
   return lines;
+}
+// [2026-12-31 총괄실장 일원화] 담당자가 다른 팀에 맡긴 일이 끝나면 그 결과로 담당자가 바로 이어 한다. 함께 쌓여 있던 서류·글은 받은함에 남겨 다음 차례에
+function nfOrders_(c, name, e) {
+  const l = e.od.map(function (id) { return or_byId_(id); }).filter(function (o) { return o && /^(확인 기다림|끝)$/.test(o.status); }), left = { ids: e.ids || [], msgs: e.msgs || [], q: e.q, set: e.set };
+  if (!l.length) { delete e.od; return (left.ids.length || left.msgs.length || left.q || left.set) ? { name: name, wait: true, hold: 60000 } : { name: name, why: '맡긴 일의 결과가 없음' }; }
+  const prompt = '[맡긴 일의 결과 — 세무사님이 지금 시키신 것이 아니라, 담당자인 네가 다른 팀에 맡긴 일이 끝나 서버가 너를 깨웠다]\n'
+    + l.map(function (o) { return '■ ' + o.id + ' ' + o.team + '에 맡긴 것: ' + o.text.slice(0, 600) + '\n결과:\n' + o.result.slice(0, 12000) + (o.files ? '\n파일: ' + o.files : ''); }).join('\n\n')
+    + '\n\n할 일: 이 결과를 기다리느라 멈춘 일을 이어서 끝낸다. 장부와 검토서에 반영할 것이 있으면 반영한다. 이번 결과와 상관없는 새 쟁점은 찾아 나서지 않는다. 더 할 일이 없으면 「더 할 일 없음」 한 줄로 끝낸다.\n'
+    + '답은 결론부터 짧게. 맨 끝에 빈 줄 하나를 두고 「알림: [바뀜|여쭘|그대로] …」 가운데 하나를 60자 안으로 쓴다(휴대폰에는 이 줄만 간다. 파일·도구·사건 이름은 쓰지 않음).';
+  let convId = ''; try { convId = tg_convIdFor_(c.id, name); } catch (err) { convId = ''; }
+  const id = 'nf' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), ids = l.map(function (o) { return o.id; }).join(', ');
+  const made = nxJob_create_({ jobId: id, convId: convId, q: '[저절로 이어 하기] 맡긴 일 결과 ' + ids, kind: 'follow', maxRounds: 30, messages: [{ role: 'user', content: caseProcAiMask_(prompt) }],
+    context: { telegram: true, aiPanel: 'telegram', currentView: '저절로 이어 하기', linkedCase: { id: String(c.id), name: name } }, tg: { thread: '', auto: true, head: name + ' · 맡긴 일 결과' } });
+  if (made && made.error) { e.tries = (e.tries || 0) + 1; return { name: name, wait: e.tries < 3, hold: 600000, why: '일감을 만들지 못함: ' + made.error }; }
+  if (left.q || left.set || left.ids.length || left.msgs.length) { try { nfPut_(c.id, function (n, now) { n.ids = (left.ids || []).concat(n.ids || []).slice(-30); n.msgs = (left.msgs || []).concat(n.msgs || []).slice(-30); n.q = left.q || n.q; n.set = left.set || n.set; n.last = n.last || e.last || now; n.at = Math.min(n.at || now, e.at || now); }); } catch (err) {} }
+  try { tg_jobsAdd_(id); tg_kickSoon_(); } catch (err) {}
+  return { name: name, job: id, od: ids };
 }
 function nfStart_(caseId, e) {
   const c = akReadCase_(caseId); if (!c) return { why: '사건 없음' };
   const name = String(c.사건명 || c.고객명 || '');
+  if ((e.od || []).length) return nfOrders_(c, name, e);
   if (String(c.상태 || '') !== '진행') return { name: name, why: '진행 중 사건이 아님' };
   if (typeof awVirtual_ === 'function' && awVirtual_(c)) return { name: name, why: '가상·모의 사건' };
   const sv = caseProcLoad_(c.id) || {};

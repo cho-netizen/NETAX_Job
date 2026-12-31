@@ -37,7 +37,8 @@ ok(!('model' in order('고객팀', '', 'x').base) || order('고객팀', '', 'x')
 }
 
 // ② 막는 규칙
-const NUM = '취득보유팀 양도팀 상속증여팀 비상장주식평가팀 자문팀 조사불복팀 심사팀 세액팀 신고팀 기장팀 급여팀 계약수금팀 서류팀 사실조사팀 금융분석팀 재산평가팀 보고서팀 총괄실장';
+const NUM = '취득보유팀 양도팀 상속증여팀 비상장주식평가팀 자문팀 조사불복팀 심사팀 세액팀 신고팀 기장팀 급여팀 계약수금팀 서류팀 사실조사팀 금융분석팀 재산평가팀 보고서팀 조정팀';
+ok(ev('or_aiFor_')('총괄실장', '클AP저').model === H, '총괄실장이 클AP저를 못 받음'); // [2026-12-31] 접수와 전달만
 w(NUM).concat('새로만든팀').forEach(t => { const a = ev('or_aiFor_')(t, '클AP저'); ok(a.model === S && /클AP로 함/.test(a.note) && send(order(t, '클AP저', '보라')).model === S, t + '이 클AP저로 내려감'); ok(ev('or_aiFor_')(t, '클AP고').model === O && !ev('or_aiFor_')(t, '클AP').note, t + ' 클AP·클AP고'); });
 Object.keys(T).filter(t => T[t].low).forEach(t => ok(!T[t].own && !/calculate_|biz_|bank_|yangdo|tax_relief/.test(T[t].t), t + ': 클AP저를 받는 팀의 도구에 계산기·통장이 있음'));
 
@@ -47,7 +48,7 @@ const all = new Set(send(order('고객팀', '', 'x')).tools.map(t => t.name));
 Object.keys(T).forEach(t => ['', 'y'].forEach(cid => {
   const p = send(order(t, '클AP', '맡은 일을 하라', cid)), h = names(p), miss = w(ALWAYS + ' ' + T[t].t).filter(x => !h.includes(x)), k = size(p);
   ok(!miss.length, t + (cid ? '(사건)' : '') + ': 빠진 도구 ' + miss.join(', '));
-  ok(new Set(p.tools.map(x => x.name)).size === p.tools.length && p.tools.length === all.size, t + ': 같은 도구가 둘이거나 이름조차 없어진 도구가 있음');
+  ok(new Set(p.tools.map(x => x.name)).size === p.tools.length && p.tools.filter(x => x.name !== 'judge_slip').length === all.size && p.tools.some(x => x.name === 'judge_slip') === !!(T[t].own || t === '조정팀'), t + ': 같은 도구가 둘이거나 이름조차 없어진 도구가 있음');
   ok(w(T[t].t).every(x => LATER[x] || /^(calculate|check)_/.test(x)), t + ': 늘 싣는 도구를 표에 적음');
   ok(p.tools.filter(x => x.defer_loading && LATER[x.name]).every(x => JSON.stringify(p.system).includes(x.name + '(')), t + ': 이름만 둔 도구가 지시문에 없음');
   ok((JSON.stringify(p).match(/"cache_control"/g) || []).length <= 4, t + ': 받아 둘 경계가 넷을 넘음');

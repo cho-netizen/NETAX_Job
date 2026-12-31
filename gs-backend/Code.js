@@ -877,13 +877,14 @@ function ai_convSave(body) {
     //  시각을 안 보내는 옛 화면·시각이 비어 있는 대화는 예전처럼 저장한다.
     // [2026.11.13 5차 재점검 E] 넥스 미리 읽기·물음 풀기 글(뒤 일, body.bg)도 같은 대화에 저장해 시각이 바뀌어, 다른 창을 연 적이 없는데 막혔다.
     //  세무사님 쪽 마지막 저장 시각(userUpdatedAt)을 따로 두고: 화면 기준 시각이 그것과 같으면 그 뒤에 붙은 것은 뒤 일 글뿐 — 막지 않고 그 글을 화면 대화 끝에 합쳐 저장한다(글을 잃지 않음)
+    const added = []; // [2026-12-31] 합친 글을 화면에도 돌려준다 — 화면이 모르면 다음 저장이 그 글을 지웠다
     const userAt0 = prevEntry ? String(prevEntry.userUpdatedAt || prevEntry.updatedAt || '') : '';
     if (!body.bg && prevEntry && typeof c.baseUpdatedAt === 'string' && c.baseUpdatedAt && prevEntry.updatedAt && c.baseUpdatedAt !== String(prevEntry.updatedAt)) {
       if (c.baseUpdatedAt !== userAt0) return { error: '다른 창에서 이 대화가 이어졌습니다 — 다시 불러온 뒤 보내 주세요.', conflict: true, updatedAt: prevEntry.updatedAt };
       try {
         const old = prevEntry.fileId ? JSON.parse(DriveApp.getFileById(prevEntry.fileId).getBlob().getDataAsString('UTF-8')) : null;
         const have = {}; c.messages.forEach(function (m) { if (m && typeof m.content === 'string') have[m.content] = 1; });
-        ((old && old.messages) || []).forEach(function (m) { if (m && (m.preread || m.nxJob) && typeof m.content === 'string' && !have[m.content]) c.messages.push(m); }); // [2026.11.27] 넥스 일감이 넣은 질문·답(nxJob)도 같이 합침
+        ((old && old.messages) || []).forEach(function (m) { if (m && (m.preread || m.nxJob) && typeof m.content === 'string' && !have[m.content]) { c.messages.push(m); added.push(m); } }); // [2026.11.27] 넥스 일감이 넣은 질문·답(nxJob)도 같이 합침
       } catch (e) {}
     }
     const conv = {
@@ -926,7 +927,7 @@ function ai_convSave(body) {
     if (conv.caseId && typeof caseProcHypTextsForget_ === 'function') caseProcHypTextsForget_(conv.caseId); // [2026.10.28 속도 B] 대화가 바뀌면 가설 출처 글 기억을 지운다
     if (entry) Object.assign(entry, meta); else idx.list.push(meta);
     ai_convWriteIndex_(folder, idx, idx.list);
-    return { success: true, id: id, updatedAt: now };
+    return { success: true, id: id, updatedAt: now, added: added.length ? added : undefined };
   });
 }
 
@@ -1774,17 +1775,19 @@ const JOB_AI_TOOLS_ = [
   },
   {
     name: 'work_order', // [2026-12-25 업무지시] NexOrders.js
-    description: '업무지시 장부(토큰 0) — 이 대화에서 바로 끝나지 않는 일이나 세무사님이 팀을 짚으신 일을 그 팀에게 정식으로 맡긴다. 팀이 제 매뉴얼을 읽고 뒤에서 일하고, 결과는 「오늘」 화면 「업무지시」 카드에 올라 세무사님이 보시면 닫힌다. do=create(팀을 비우면 GAS가 업무분장표로 가른다. 후보를 돌려주면 말씀의 뜻으로 골라 다시 부름) · list(어떻게 됐나) · move(다른 팀으로) · drop(거두심) · report(지시를 받아 일하는 자리에서만 — 결과·파일 또는 막힌 까닭) · due(총괄실장 자리에서만 — 기한 바꾸기). 지금 답할 수 있는 물음은 적지 않는다.',
+    description: '업무지시 장부(토큰 0) — 이 대화에서 바로 끝나지 않는 일이나 세무사님이 팀을 짚으신 일을 그 팀에게 정식으로 맡긴다. 팀이 제 매뉴얼을 읽고 뒤에서 일하고, 결과와 여쭐 것은 GAS가 이 대화와 「오늘」 화면 「맡긴 일」에 돌려준다. do=create(팀을 비우면 GAS가 업무분장표로 가른다. 후보를 돌려주면 말씀의 뜻으로 골라 다시 부름) · answer(맡긴 일이 여쭌 것에 세무사님이 답하셨을 때 — id) · up(총괄실장 접수 자리에서만 — 판단이 필요한 물음을 넘김) · list(어떻게 됐나) · move(다른 팀으로) · drop(거두심) · report(지시를 받아 일하는 자리에서만 — 결과·파일 또는 막힌 까닭) · due(조정팀 자리에서만 — 기한 바꾸기). 지금 답할 수 있는 물음은 적지 않는다.',
     input_schema: { type: 'object', properties: {
-      do: { type: 'string', enum: ['create', 'list', 'report', 'move', 'drop', 'due', 'seat'], description: 'seat — 세무사님이 이 사건 담당 팀을 바꾸실 때(team)' },
+      do: { type: 'string', enum: ['create', 'list', 'report', 'answer', 'up', 'move', 'drop', 'due', 'seat'], description: 'seat — 세무사님이 이 사건 담당 팀을 바꾸실 때(team)' },
       text: { type: 'string', description: 'create — 세무사님 말씀 그대로(줄이거나 넓히지 않음)' },
       team: { type: 'string', description: 'create·move — 팀 이름(예: 법령지침팀)' }, help: { type: 'string', description: 'create — 함께 할 팀' },
       out: { type: 'string', description: 'create — 내놓을 것' }, kind: { type: 'string', enum: ['file', 'answer'], description: 'create — 파일로 내놓나 글로 답하나' },
       due: { type: 'string', description: 'create — YYYY-MM-DD, 말씀에 있을 때만 · due — 새 기한' }, priority: { type: 'string', enum: ['법정기한', '급함', '보통'] },
       no_case: { type: 'boolean', description: 'create — 지금 사건과 관련 없는 일이면 true' },
-      id: { type: 'string', description: 'move·drop·due — 지시 번호' }, why: { type: 'string', description: '총괄실장 자리에서 move·due — 까닭' },
-      decided: { type: 'array', description: 'report — 총괄실장·비서실·혁신실·인사실·예산실이 스스로 정한 것만', items: { type: 'object', properties: { kind: { type: 'string' }, what: { type: 'string' }, why: { type: 'string' } }, required: ['kind', 'what', 'why'] } },
-      result: { type: 'string', description: 'report — 결과(결론 먼저)' }, files: { type: 'array', items: { type: 'string' }, description: 'report — 저장한 파일 주소나 ID' }, blocked: { type: 'string', description: 'report — 못 한 까닭과 세무사님이 정하실 것' }
+      id: { type: 'string', description: 'answer·move·drop·due — 지시 번호' }, why: { type: 'string', description: 'up·move·due — 까닭' },
+      decided: { type: 'array', description: 'report — 조정팀·비서실·혁신실·인사실·예산실이 스스로 정한 것만', items: { type: 'object', properties: { kind: { type: 'string' }, what: { type: 'string' }, why: { type: 'string' } }, required: ['kind', 'what', 'why'] } },
+      result: { type: 'string', description: 'report — 결과(결론 먼저)' }, files: { type: 'array', items: { type: 'string' }, description: 'report — 저장한 파일 주소나 ID' }, blocked: { type: 'string', description: 'report — 못 한 까닭과 세무사님이 정하실 것' }, blocked_kind: { type: 'string', enum: ['답', '서류', '도구', '엇갈림', '정함'], description: 'blocked와 함께' },
+      split: { type: 'array', description: 'report — 조정팀만. 큰일을 나눈 안', items: { type: 'object', properties: { team: { type: 'string' }, text: { type: 'string', description: '그 팀이 할 몫' }, out: { type: 'string' }, lead: { type: 'boolean', description: '이끄는 팀' }, after: { type: 'array', items: { type: 'string' }, description: '먼저 끝나야 하는 팀' } }, required: ['team', 'text'] } },
+      settle: { type: 'array', description: 'report — 조정팀·혁신실만. 올라온 막힌 일마다 정한 것', items: { type: 'object', properties: { id: { type: 'string' }, how: { type: 'string', enum: ['이어하기', '여쭘'] }, text: { type: 'string' }, why: { type: 'string' } }, required: ['id', 'how', 'text', 'why'] } }
     }, required: ['do'] }
   },
   {
@@ -2197,7 +2200,7 @@ function dispatchClientAction0_(body) {
   // [2026-12-24] 바로가기(Shortcuts.js)
   if (body.action === 'gl_status' || body.action === 'gl_preview' || body.action === 'gl_set') return jsonResponse(gl_(body)); // [2026-12-24] 구글 잇기(GoogleLink.js)
   if (body.action === 'sc_list' || body.action === 'sc_save' || body.action === 'sc_use') return jsonResponse(sc_(body));
-  if (body.action === 'order_list' || body.action === 'order_add' || body.action === 'order_seen' || body.action === 'order_again' || body.action === 'order_move' || body.action === 'order_drop' || body.action === 'order_week' || body.action === 'order_paste') return jsonResponse(or_(body)); // [2026-12-25 업무지시] 업무지시 장부(NexOrders.js)
+  if (body.action === 'order_list' || body.action === 'order_add' || body.action === 'order_seen' || body.action === 'order_again' || body.action === 'order_answer' || body.action === 'order_move' || body.action === 'order_drop' || body.action === 'order_week' || body.action === 'order_paste') return jsonResponse(or_(body)); // [2026-12-25 업무지시] 업무지시 장부(NexOrders.js)
   // [2026.11.12] 건전세정 사례 모음(TaxGap.js) — 요청 R2611040743, 계획서 "모두 권장대로"
   if (body.action === 'tax_gap_list') return jsonResponse(taxGapList_());
   if (body.action === 'tax_gap_read') return jsonResponse(taxGapRead_(body));
@@ -2859,7 +2862,7 @@ function buildContextSystemPrompt(basePrompt, body) {
     dynamicExtra += '\n\n[텔레그램 창구] 세무사님은 텔레그램 봇(휴대폰·워치·접은 플립)으로 묻고, 답도 텔레그램으로 읽는다. [채팅 답] 규칙에 더해:'
       + '\n① 답은 세 줄 이내, 첫 줄에 결론. 표·제목·굵은 글씨·긴 근거는 쓰지 않는다(필요하면 파일에 두고 "넥스 화면에서 보세요").'
       + '\n② 화면에서 확인·단추가 필요한 일(수정안 저장·실행 카드·고객에게 문자·지우기·배포)은 하지 말고 "넥스 화면에서 열어 주세요"로 끝낸다. 조회·계산 저장·파일 저장은 해도 된다.'
-      + '\n③ 고객 주민번호·전화번호·계좌번호·금액은 텔레그램 글에서 지워진다 — 금액은 "약 3억"처럼 어림으로 말하고 정확한 값은 파일에.'
+      + tg_maskRule_(body)
       + '\n④ 받아쓰기(음성)로 온 말은 이름·지번이 틀렸을 수 있다 — 무엇을 바꾸기 전에 들은 대로 복창하고 맞는지 묻는다.';
   } else if (ctx.currentView) {
     if (ctx.aiPanel === 'tab') {
@@ -2888,6 +2891,7 @@ function buildContextSystemPrompt(basePrompt, body) {
     dynamicExtra += '\n[job 기능] 예약·상담/수금 기록·증빙 체크리스트·메모·처리일지·보고서 목록은 job_lookup으로 조회하고, 예약 승인·거절·문자 발송·체크리스트 표시·사건정보 수정은 job_propose_action으로 "제안"만 하라(사용자가 [실행]을 눌러야 실행됨). 화면을 보여줄 때는 job_open_screen.';
   }
   if (!(ctx.linkedCase && ctx.linkedCase.id) && ctx.linkedPerson && ctx.linkedPerson.pid && typeof eumNexPersonHint_ === 'function') { try { const ph = eumNexPersonHint_(ctx.linkedPerson.pid); if (ph) dynamicExtra += '\n' + ph; } catch (e) {} } // [2026-12-22 왼쪽 위아래] 사건 없는 이음챗 방의 사람 대화
+  if (body.desk) dynamicExtra += or_deskNote_(body.desk);
   if (ctx.linkedCase && ctx.linkedCase.name) {
     dynamicExtra += '\n[이 대화에 연결된 사건] "' + ctx.linkedCase.name + '"'
       + (ctx.linkedCase.id ? ' (작업관리 사건ID: ' + ctx.linkedCase.id + ')' : '')
@@ -7664,7 +7668,7 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
   // [2026.12.01 ㉡ 세무사님 「권장대로 만들고 커푸배하라」 — 넥스_한번싣는짐_줄이기_계획서 ㉡ (가)] 계산기 설명(약 8.5만 자)을 처음부터 싣지 않고
   //  Claude의 도구 찾기(tool search)로 이름만 두었다가 넥스가 계산할 때 찾아 싣는다. 찾는 길이 늘 열려 있어 11-04 「암산」 걱정(계산기가 안 보여 머리로 셈)이 덜하다.
   //  AI 서버가 이 기능을 거절하면(400) 아래 오류 자리에서 6시간 끄고 예전 방식(대화가 연 분야·사건 세목 분야를 처음부터 엶)으로 한 번 더 보낸다.
-  let toolSearchOn_ = !body.forceWrapUp && !body.__noToolSearch;
+  let toolSearchOn_ = !body.forceWrapUp && !body.__noToolSearch && !body.desk; // [2026-12-31] 총괄실장 접수는 정해진 도구만(NexOrders.js OR_DESK_TOOLS_)
   try { if (toolSearchOn_ && CacheService.getScriptCache().get('nx_toolsearch_off')) toolSearchOn_ = false; } catch (e) { }
   const browsedCats = browsedTaxCategories_(body.messages, body, toolSearchOn_); // [2026.11.04] 대화가 기억한 열람 분야 + 연결된 사건 세목 분야도 연다(도구 찾기를 쓸 때는 이번 요청에서 연 분야만)
   const isJobPanel_ = !!(body.context && body.context.aiPanel);
@@ -7757,7 +7761,7 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
 
   // 문서수정·관계도수정·폴더이동 도구 — 열려 있는 화면 상태(body.context)에 맞춰서만 추가된다.
   getClientActionTools_(body.context).forEach(function (t) { tools.push(t); });
-  if (body.order && body.order.judge && typeof NX_CMP_ !== 'undefined' && NX_CMP_) tools.push(jt_tool_()); // [2026-12-30 비용] 판단팀 쪽지(NexJudge.js) — 지금은 견주기 시험에서만
+  if ((body.order && body.order.judge && typeof NX_CMP_ !== 'undefined' && NX_CMP_)) tools.push(jt_tool_()); // 판단팀 쪽지(NexJudge.js) — 견주기 시험. 실제 일은 아래 도구 맨 끝에
   // [2026.10.29 넥스 하나 — 계획서 3판 5단계] 대화가 사건에 연결돼 있으면 사건 도구(case_read·case_status·value_set·calc_scenario·law_* 등)도 같은 넥스가 쥔다.
   //  🤖 넥스로 처리·"이 사건 처리하자"도 이 대화창 넥스가 맡는다(AiLeadLive.js nxCaseChatTools_ 설명)
   let nxCaseId_ = String((body.context && body.context.linkedCase && body.context.linkedCase.id) || '').trim(); // [2026.11.04 한 길] case_link가 같은 요청 안에서 바꾼다
@@ -7766,7 +7770,7 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
     const cm = body.costMeta || {}, lastU = (body.messages || []).slice().reverse().filter(function (m) { return m && m.role === 'user' && (typeof m.content === 'string' || (Array.isArray(m.content) && m.content.some(function (b) { return b && b.type === 'text'; }))); })[0];
     const qTxt = lastU ? (typeof lastU.content === 'string' ? lastU.content : lastU.content.filter(function (b) { return b && b.type === 'text'; }).map(function (b) { return b.text; }).join(' ')) : '';
     AI_COST_CTX_ = { kind: typeof NX_CMP_ !== 'undefined' && NX_CMP_ ? '모델 견주기' : '넥스 대화', caseId: nxCaseId_, caseName: String((body.context && body.context.linkedCase && body.context.linkedCase.name) || ''), convId: String(cm.convId || ''), step: cm.round || '', q: qTxt };
-    if (body.order) { AI_COST_CTX_.team = String(body.order.team || ''); AI_COST_CTX_.orderId = String(body.order.id || ''); AI_COST_CTX_.q = String(body.order.text || ''); } else if (nxCaseId_ && typeof cs_teamOf_ === 'function') AI_COST_CTX_.team = cs_teamOf_(nxCaseId_); // [2026-12-31 예산실] 업무지시는 매뉴얼 글이 아니라 지시 말씀을 적음
+    if (body.order) { AI_COST_CTX_.team = String(body.order.team || ''); AI_COST_CTX_.orderId = String(body.order.id || ''); AI_COST_CTX_.q = String(body.order.text || ''); } else if (nxCaseId_ && typeof cs_teamOf_ === 'function') AI_COST_CTX_.team = cs_teamOf_(nxCaseId_); else if (body.desk) AI_COST_CTX_.team = OR_CHIEF_; // [2026-12-31 예산실] 업무지시는 매뉴얼 글이 아니라 지시 말씀을 적음
   } catch (e) { AI_COST_CTX_ = { kind: '넥스 대화', caseId: nxCaseId_ }; }
   const costCtx_ = AI_COST_CTX_; // 도구 실행 중 다른 입구가 AI_COST_CTX_를 바꿔도 이 요청의 기록 정보는 그대로
   if ((nxCaseId_ || teamPick_) && isJobPanel_ && typeof nxCaseChatTools_ === 'function') {
@@ -7782,6 +7786,11 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
     sp.later.forEach(function (t) { tools.push(Object.assign({}, t, { defer_loading: true })); });
     if (sp.later.length) payload.system.push({ type: 'text', text: nxToolLaterText_(sp.later) });
   }
+  if (body.desk) { // [2026-12-31 총괄실장 접수] 맡기고 찾아보는 도구만 — 말씀 한 번에 싣는 짐을 줄인다. 모자라면 work_order do=up으로 중간 넥스에
+    const dk = (' ' + OR_DESK_TOOLS_ + ' '), keep = tools.filter(function (t) { return dk.indexOf(' ' + t.name + ' ') !== -1; }), n = keep.length - 1;
+    tools.length = 0; keep.forEach(function (t, i) { tools.push(i === n ? Object.assign({}, t, { cache_control: CACHE_1H_ }) : Object.assign({}, t, { cache_control: undefined })); });
+  }
+  if (typeof jt_on_ === 'function' && jt_on_(body)) tools.push(jt_tool_()); // [2026-12-31] 판단팀 쪽지 — 모든 팀이 나눠 쓰는 앞부분을 흔들지 않게 그 뒤에
   deferredCalc_.forEach(function (t) { tools.push(t); }); // [2026.12.01 ㉡] 이름만 둔 계산기는 맨 끝(사건 도구 뒤) — 앞 짐을 흔들지 않는다
   // [2026.08] 클라이언트가 도구 왕복 라운드 상한에 도달했을 때 보내는 플래그 — 도구 자체를
   // 아예 안 줘서, 모델이 지금까지 대화 내용만으로 텍스트로 마무리하게 강제한다.
@@ -8049,7 +8058,12 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
       }
       if (block.name === 'work_order') { // [2026-12-25 업무지시]
         let r; try { r = or_tool_(block.input || {}, body); } catch (err) { r = { ok: false, error: '업무지시 장부 오류: ' + err.message }; }
+        if (r && r.up) clientActions.push({ type: 'desk_up' });
         return { type: 'tool_result', tool_use_id: block.id, is_error: !!(r && r.ok === false && r.error), content: JSON.stringify(r).slice(0, 30000) };
+      }
+      if (block.name === 'judge_slip') { // [2026-12-31] 판단팀(NexJudge.js)
+        let r; try { r = jt_run_(block.input || {}, body); } catch (err) { r = JSON.stringify({ ok: false, error: '판단팀에 묻지 못했다: ' + err.message }); }
+        return { type: 'tool_result', tool_use_id: block.id, content: r };
       }
       if (block.name === 'followup_note') { // [2026.11.12 2차 ①]
         let r; const fi = block.input || {};

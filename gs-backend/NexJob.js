@@ -103,25 +103,34 @@ function nxJob_create_(body) {
   const id = nxJob_cleanId_(body.jobId);
   if (!id) return { error: '일감 번호가 없습니다.' };
   if (!Array.isArray(body.messages) || !body.messages.length) return { error: '메시지가 비어 있습니다.' };
+  // [2026-12-31 총괄실장 접수] 사건 없는 말씀의 첫 문(NexOrders.js or_desk_) — 넥스 창·봇·끊기지 않는 대화(Cloud Run)가 모두 여기로 온다. 장부를 쓰므로 아래 잠금 밖에서
+  let dk = null;
+  if (body.desk) {
+    try { if (!nxJob_file_(id)) dk = or_desk_(body); } catch (e) { console.error('총괄실장 접수 실패(예전대로 넥스가 받음): ' + (e && e.message || e)); }
+    body = Object.assign({}, body, { desk: (dk && dk.desk) || undefined }); if (dk && dk.model) { body.model = dk.model; body.effort = dk.desk ? 'medium' : 'high'; }
+  }
   const made = withLock_(10000, function () {
     if (nxJob_file_(id)) return { exists: true };
     const base = {};
-    Object.keys(body).forEach(function (k) { if (!/^(_token|_key|action|jobId|messages|q|kind|convId|maxRounds|forceWrapUp|costMeta|dynLog|toolPick)$/.test(k)) base[k] = body[k]; });
+    Object.keys(body).forEach(function (k) { if (body[k] !== undefined && !/^(_token|_key|action|jobId|messages|q|kind|convId|maxRounds|forceWrapUp|costMeta|dynLog|toolPick|jslip)$/.test(k)) base[k] = body[k]; });
     const job = { id: id, convId: String(body.convId || ''), caseId: String((body.context && body.context.linkedCase && body.context.linkedCase.id) || ''),
       q: String(body.q || '').slice(0, 2000), kind: String(body.kind || 'chat').slice(0, 20), status: 'run', created: nxJob_now_(), createdMs: Date.now(),
       round: 0, toolN: 0, usage: { usd: 0, model: '', rounds: 0 }, messages: body.messages, base: base, actions: [], reply: '', error: '',
       maxRounds: Math.max(1, Math.min(NXJOB_MAX_ROUNDS_, Number(body.maxRounds) || 14)), lease: null, acked: false, appended: false, paidUsd: 0 };
+    if (dk && dk.reply) { job.status = 'done'; job.reply = dk.reply; job.endedMs = Date.now(); job.zero = 1; } // GAS가 바로 맡기거나 답함(0원)
+    if (dk && dk.desk) job.n0 = body.messages.length;
     nxJob_save_(job);
-    return { made: true };
+    return { made: true, done: job.status === 'done' };
   });
   if (made && made.error) return made;
   nxJob_openSet_(id, true);
-  return { id: id };
+  return { id: id, done: !!made.done };
 }
 
 // 이어 돌리기 — 다른 실행이 쥐고 있으면 기다리지 않고 진행만 돌려준다(busy)
 function nxJob_run_(id, who, budgetMs) {
   id = nxJob_cleanId_(id);
+  if (/^tg/.test(id) && typeof tg_waitPrev_ === 'function' && tg_waitPrev_(id)) return { id: id, status: 'run', busy: true }; // [2026-12-31] 같은 대화의 앞 말씀이 끝난 뒤에
   const got = withLock_(10000, function () {
     const job = nxJob_load_(id);
     if (!job) return { missing: true, id: id, status: '' };
@@ -156,9 +165,11 @@ function nxJob_run_(id, who, budgetMs) {
 }
 // 이번 단계 요청 몸 — 지금 길(nxJob_run_)과 Cloud Run 길(NexTalk.js)이 같은 것을 쓴다
 function nxJob_body_(job) {
-  return Object.assign({}, job.base, { solo: job.kind === 'follow', messages: job.messages, forceWrapUp: job.round >= job.maxRounds, dynLog: job.dynLog || (job.dynLog = []), toolPick: job.toolPick || (job.toolPick = {}), // 도구는 일감이 시작될 때 정해 끝까지(Code.js nxToolPick_)
+  return Object.assign({}, job.base, { solo: job.kind === 'follow', messages: job.messages, forceWrapUp: job.round >= job.maxRounds, dynLog: job.dynLog || (job.dynLog = []), toolPick: job.toolPick || (job.toolPick = {}), jslip: job.jslip || (job.jslip = {}), // 도구는 일감이 시작될 때 정해 끝까지(Code.js nxToolPick_)
     costMeta: { round: job.round + 1, convId: job.convId } });
 }
+// 총괄실장이 넘긴 물음 — 싼 넥스를 내려놓고 중간 넥스가 받는다. 도구도 다시 고른다
+function nxJob_deskUp_(job) { job.base = Object.assign({}, job.base, { model: DEFAULT_MODEL, desk: undefined }); job.toolPick = {}; job.dynLog = []; }
 // 한 단계 결과를 일감에 반영 — 'continue'(도구를 썼고 다음 단계로) · 'done' · 'error'. 저장은 부르는 쪽이
 function nxJob_applyRes_(job, res) {
   if (!res || res.error) { job.status = 'error'; job.error = String((res && res.error) || '응답 없음').slice(0, 500); return 'error'; }
@@ -176,8 +187,11 @@ function nxJob_applyRes_(job, res) {
     if (!a || a.type !== 'case_link') return;
     const c = Object.assign({}, job.base && job.base.context);
     if (a.case && a.case.id) c.linkedCase = { id: a.case.id, name: a.case.사건명 || a.case.고객명 || '' }; else delete c.linkedCase;
-    job.base = Object.assign({}, job.base, { context: c });
+    job.base = Object.assign({}, job.base, { context: c }); job.caseId = String((c.linkedCase && c.linkedCase.id) || ''); // [2026-12-31] 일감의 사건도 함께 — 「그 사건을 하는 중」을 다른 길이 볼 수 있게
+    if (job.base.desk && c.linkedCase) nxJob_deskUp_(job);
   });
+  const up = job.base && job.base.desk && (res.clientActions || []).some(function (a) { return a && a.type === 'desk_up'; });
+  if (up) { nxJob_deskUp_(job); job.actions = job.actions.filter(function (a) { return a.type !== 'desk_up'; }); job.messages = job.messages.slice(0, job.n0 || job.messages.length); job.round++; return 'continue'; } // 처음 말씀부터 중간 넥스가 다시
   if (res.done === false) {
     job.toolN = (job.toolN || 0) + (Array.isArray(res.assistantContent) ? res.assistantContent.filter(function (b) { return b && b.type === 'tool_use'; }).length : 0);
     try { nxJob_tally_(job, res); } catch (eT) {} // [2026-12-02] 화면에 「지금 하는 일·거절 수」를 쉬운 말로
@@ -491,7 +505,7 @@ function nxJob_tick_(budgetMs) {
       job = nxJob_load_(id);
       if (!job || job.status === 'run') return;
     }
-    if (job.acked) { nxJob_openSet_(id, false); return; }
+    if (job.acked || job.appended) { nxJob_openSet_(id, false); return; }
     if (!job.appended && job.endedMs && Date.now() - job.endedMs > NXJOB_APPEND_AFTER_MS_) {
       try {
         nxJob_appendToConv_(job); // 대화 저장이 안에서 잠근다(잠금을 겹쳐 쥐지 않음)

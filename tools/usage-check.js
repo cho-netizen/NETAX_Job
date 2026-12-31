@@ -153,7 +153,7 @@ for (const [mins, want] of [[248, '정상'], [256, '주의'], [328, '경고'], [
   F.setNow(new Date('2027-01-11T06:00:00+09:00')); ok(F.ctx.uwWeek_().lastMonth === null, '둘째 월요일엔 지난달 결산 없음');
   { const T = E.ctx.uwTeams_, O = E.ctx.uwOrders_; sheets['2026-12'].push(row('2026-12-13', '넥스 대화', 40000, { t: '양도팀', i: 'W-1', q: '비과세 보라' }), row('2026-12-13', '판단 도구', 5000, { t: '양도팀', i: 'W-1' }), row('2026-12-13', '모델 견주기', 1000, { t: '양도팀', i: 'W-1' }));
     const b2 = E.ctx.uwBudget_('2026-12'), t = n => b2.teams.find(x => x.name === n) || {};
-    ok(t('총괄실장').won === 70000 && t('총괄실장').prev === 70000 && t('양도팀').won === 45000 && t('양도팀').order === 45000 && t('팀을 모름').won === 60000 && t('인사실').won === 1000, '팀별 지출: ' + JSON.stringify(b2.teams));
+    ok(t('세무사님 직접').won === 70000 && t('세무사님 직접').prev === 70000 && t('양도팀').won === 45000 && t('양도팀').order === 45000 && t('팀을 모름').won === 60000 && t('인사실').won === 1000, '팀별 지출: ' + JSON.stringify(b2.teams));
     ok(b2.teams.reduce((s, x) => s + x.won, 0) === b2.used, '팀 합계 = 쓴 돈'); ok(b2.orders.length === 1 && b2.orders[0].team === '양도팀' && b2.orders[0].q === '비과세 보라' && b2.orders[0].won === 46000, '업무지시별: ' + JSON.stringify(b2.orders)); }
   { // 주간보고 — 월요일 6시에 한 번, 지난주(7~13일)와 그 앞주, 실패하면 세 번까지
     const at = t => wire(makeEnv({ now: new Date(t + '+09:00') })), hook = (E, okv) => { const out = []; E.ctx.tg_send_ = (t, o) => { out.push([t, o]); return (typeof okv === 'function' ? okv(t) : okv) ? { ok: true } : { ok: false, error: '막힘' }; }; E.ctx.tg_openBtn_ = () => ({}); E.ctx.or_weekKeep_ = w => ({ text: E.ctx.uwWeekText_(w) }); return out; };

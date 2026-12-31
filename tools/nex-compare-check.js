@@ -169,7 +169,7 @@ wipe(); queued = []; ctx.nxCmpTickIf_(); ok(!queued.length, '할 일이 없는�
   const led = () => F[ev('ledgerFile_')('s5', true).getId()]; led().text = JSON.stringify({ rows: { 'a0.x': { v: '처음값', state: '확정' } }, log: [] }); ev('nxCmpMemo_')('s5', null);
   const err = ev('or_runNex_')({ id: '지시-9', job: J, team: '양도팀', text: '비과세 되는지 보라', out: '답 — 근거', due: '2026-12-31', pri: '보통', help: '', result: '', why: '', caseId: 's5' }, '매뉴얼', '클AP'); ok(!err, '양도팀 일감을 못 만듦: ' + err);
   let job = ev('nxJob_load_')(J); ok(job && job.base.model === S && !job.base.order.judge && !/준비를 맡는다/.test(JSON.stringify(job.messages)), '실제 양도팀 일이 바뀜');
-  { const p = ev('nxChatRound_')(Object.assign(ev('nxJob_body_')(job), { __remotePrep: true })).remotePayload; ok(!p.tools.some(t => t.name === 'judge_slip'), '실제 일에 판단팀 도구가 실림'); }
+  { const p = ev('nxChatRound_')(Object.assign(ev('nxJob_body_')(job), { __remotePrep: true })).remotePayload; ok(p.tools.filter(t => t.name === 'judge_slip').length === 1, '실제 일에 판단팀 도구가 하나 실리지 않음(12-31부터 실림)'); }
   // 먼저 한 쪽이 장부를 고치고 글을 저장하고 끝냄
   led().text = led().text.replace('처음값', '나중값'); ev('nxCmpMemo_')('s5', null);
   const pair = (u, r) => [{ role: 'assistant', content: [u] }, { role: 'user', content: [{ type: 'tool_result', tool_use_id: u.id, content: r }] }];

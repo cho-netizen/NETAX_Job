@@ -100,8 +100,8 @@ t('없는 파일 거절', !tool({ do: 'report', result: '다 했습니다', file
 t('지시 전 파일 거절', /그대로/.test(tool({ do: 'report', result: '다 했습니다', files: [OLD] }, od(f)).error));
 t('거짓 보고로 끝나면 막힘', finish(f).status === '막힘' && !!row(f).why);
 t('막힌 것은 「보심」으로 못 닫음', !api('seen', { id: f }).success);
-t('덧붙임 없이 다시는 안 됨', !api('again', { id: f }).success);
 t('다시 시키기', api('again', { id: f, text: '새로 만들어라' }).success && row(f).status === '하는 중' && /새로 만들어라/.test(row(f).text));
+{ finish(f); const w0 = row(f).text; t('비워 두고 다시 시키기(12-31)', api('again', { id: f }).success && row(f).status === '하는 중' && row(f).text === w0, row(f)); }
 min(1); files[ID] = { isTrashed: () => false, getLastUpdated: () => new D(now), getName: () => '점검표' };
 t('진짜 파일이면 받음', tool({ do: 'report', result: '다 했습니다', files: ['https://drive.google.com/file/d/' + ID + '/view'] }, od(f)).ok && finish(f).status === '확인 기다림', row(f));
 

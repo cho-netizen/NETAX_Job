@@ -37,7 +37,10 @@ var OR_LAND_ = 'judge_tax_relief lookup_adjusted_area lookup_official_price look
 var OR_TEAM_TOOLS_ = {
   비서실: { low: 1, t: 'lookup_calendar_events lookup_google_tasks add_google_task search_emails' },
   예산실: { low: 1, t: '' }, // 세무사님 결정(2026-12-31) — 견주기 없이 예외. 숫자는 job_lookup(usage)의 「예산」·「서비스」로 GAS가 셈해 준다
-  총괄실장: { own: 1, t: 'manage_task_plan list_clients' },
+  총괄실장: { low: 1, t: 'list_clients lookup_calendar_events lookup_google_tasks add_google_task search_emails' }, // [2026-12-31] 접수와 전달만 — 세액 계산기는 싣지 않는다
+  조정팀: { t: 'judge_tax_relief list_clients' }, // 서류와 결과는 GAS가 챙겨 준다
+  판단팀: { t: '' },
+  혁신실: { t: '' },
   고객팀: { low: 1, t: 'list_clients add_consult_log list_consult_logs lookup_calendar_events' },
   사건관리팀: { low: 1, t: 'create_work_case add_work_subtask update_work_subtask_status add_log_entry list_clients lookup_calendar_events lookup_google_tasks' },
   계약수금팀: { t: 'office_form poa_form list_clients list_consult_logs verify_business_registration lookup_business_status hometax' },
@@ -73,7 +76,7 @@ function or_viaFor_(o, teams) {
   var via = (t && (t.via || or_viaOf_(t.ai))) || 'nex';
   return o.caseId && /^(free|flow|hand)$/.test(via) ? 'nex' : via;
 }
-function or_jobWay_(job) { job = String(job || ''); var m = /^(app|free|flow|hand)_/.exec(job); return m ? m[1] : job ? 'nex' : ''; }
+function or_jobWay_(job) { job = String(job || ''); var m = /^(app|free|flow|hand|sub)_/.exec(job); return m ? m[1] : job ? 'nex' : ''; }
 // 팀과 말씀의 짧은 표식 — 하는 중에 지시를 고치셨는지 본다
 function or_mark_(o) {
   var s = String(o.team || '') + '\n' + String(o.text || ''), h = 5381;
@@ -116,7 +119,7 @@ function or_wayStuck_(o, why) {
 function or_wayAfter_(r) {
   or_kick_();
   if (r && r.error) console.error('업무지시 장부에 결과를 못 적음: ' + r.error); // 1분 점검이 다시 본다
-  if (r && r.success && r.row.status !== '받음' && typeof or_alert_ === 'function') try { or_alert_(r.row); } catch (e) { console.error('업무지시 알림 ' + e); }
+  if (r && r.success) or_after_(r.row);
 }
 // 하는 중에 지시를 고치셨으면 하던 것을 버리고 처음부터
 function or_wayReset_(x) { x.status = '받음'; x.job = ''; x.result = ''; x.files = ''; or_log_(x, '지시를 고치셔서 다시'); }
@@ -169,10 +172,11 @@ function or_tickWay_(o, now) {
   var way = or_jobWay_(o.job); if (!way || way === 'nex' || o.status !== '하는 중') return;
   if (!or_sameMark_(o)) {
     or_set_(o.id, o.job, function (x) { if (x.status !== '하는 중' || or_sameMark_(x)) return false; or_wayReset_(x); });
-    if (way === 'app') or_appWrite_();
+    if (way === 'app') or_appWrite_(); else if (way === 'sub') or_dropKids_(o.id);
     or_kick_(); return;
   }
   if (way === 'hand') return;
+  if (way === 'sub') return or_join_(o.id);
   var age = now - (or_wayStart_(o.job) || or_ms_(o.upd) || now);
   if (way === 'app') return or_tickApp_(o, age);
   var q = way === 'flow' && /^flow_([QR]\d{14})_/.exec(o.job);

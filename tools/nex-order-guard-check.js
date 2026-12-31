@@ -24,6 +24,7 @@ const tools = {};
 [run('DRIVE_TOOLS.slice()'), run("getClientActionTools_({aiPanel:true,openFile:{liveContent:'x'},openDiagram:{}})"), run('caseProcAiLiveTools_()')]
   .forEach(l => l.forEach(t => { if (t && t.name && !tools[t.name]) tools[t.name] = t; }));
 ['web_search', 'web_fetch', 'code_execution', 'advisor', 'tool_search_tool_bm25'].forEach(n => { tools[n] = tools[n] || { name: n }; });
+tools.judge_slip = run('jt_tool_()'); // 판단팀 쪽지는 업무지시·사건 자리에만 붙는다
 const names = Object.keys(tools);
 ok(names.length > 200, '도구를 제대로 못 뽑음: ' + names.length + '개');
 

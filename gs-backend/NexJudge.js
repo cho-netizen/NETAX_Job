@@ -1,7 +1,7 @@
 // ═══════════════════════════════════════════════════════════════
 // 판단팀 [2026-12-30 비용] — 세무사님 「반드시 비싼 AI를 써야 하는 업무만 비싼 AI가 맡도록」 → 「판단팀 만들어 시험」
 //  싼 AI가 서류·조회·계산·글을 하고, 갈린 판단만 쪽지 한 장(judge_slip)으로 판단팀에 넘긴다. 판단팀은 도구 없이 쪽지만 읽고 한 번 답한다.
-//  지금은 시험만 — 「두 답 견주기」(SelfImprove.js)가 양도팀 지시 하나를 이 방식으로 한 번 더 해 본다. 실제 팀 일은 하나도 바뀌지 않는다.
+//  [2026-12-31] 실제 일에도 — 업무지시(세금 팀·조정팀)와 사건 담당자가 일하는 자리에서 바로 쓴다(jt_on_). 끄려면 스크립트 속성 NX_JUDGE = 끄기. 「두 답 견주기」(SelfImprove.js) 시험은 그대로
 //   ① 쪽지의 사실은 이 일에서 도구가 준 원문에 그대로 있는 것만 받는다(금액·날짜까지 GAS가 대조) ② 쪽지는 한 일에 셋까지
 //   ③ 보고에 판단팀의 결론 글이 그대로 있어야 하고, 도구 결과에 없는 금액이 있으면 한 번 돌려보낸다
 // ═══════════════════════════════════════════════════════════════
@@ -24,6 +24,20 @@ function jt_tool_() {
       unknown: { type: 'array', items: { type: 'string' }, description: '확인하지 못한 것' },
       options: { type: 'array', items: { type: 'string' }, description: '갈리는 답들' }
     }, required: ['kind', 'question', 'facts'] } };
+}
+// 이 자리에 쪽지 도구를 주나 — 총괄실장 접수·견주기 시험에는 주지 않는다
+function jt_on_(body) {
+  if (!body || body.desk || body.forceWrapUp || (typeof NX_CMP_ !== 'undefined' && NX_CMP_)) return false;
+  try { if (String(PropertiesService.getScriptProperties().getProperty('NX_JUDGE') || '') === '끄기') return false; } catch (e) {}
+  if (body.order) { var t = or_teamTools_(body.order.team); return body.order.team === OR_COORD_ || !!(t && t.own); }
+  var c = body.context || {}; return !!(c.aiPanel && c.linkedCase && c.linkedCase.id);
+}
+function jt_line2_(body) {
+  return jt_on_(body) ? '- 사실과 조문을 다 모으고도 세법 판단이 갈리면 스스로 정하지 말고 judge_slip으로 판단팀에 한 번 묻는다. 서류나 계산 도구로 풀리는 것은 묻지 않는다. 받은 결론은 글자 그대로 옮기고 반대로 볼 점과 더 확인할 것도 함께 알린다. 마지막 결정은 대표가 하신다.\n' : '';
+}
+function jt_run_(input, body) {
+  var c = (body.context && body.context.linkedCase) || {};
+  return jt_ask_(input, body.messages, body.jslip || (body.jslip = {}), { kind: '판단팀 쪽지', team: OR_JUDGE_, caseId: String(c.id || ''), caseName: String(c.name || ''), q: String(input.question || '').slice(0, 80) });
 }
 var JT_PREP_ = '\n\n■ 이번 일에서 일하는 법(위 매뉴얼보다 먼저)\n'
   + '- 당신은 준비를 맡는다: 서류 읽기, 조회, 계산기, 표와 글 정리. 서류·판정 도구·계산기로 풀리는 것은 스스로 끝낸다.\n'
