@@ -65,7 +65,7 @@
 
   // 「## 제목」마다 자리 표(첫 칸 「자리」, 둘째 칸 「맡는 일」)를 읽는다. 자리 표가 없는 절(지휘와 보고 등)은 조직도에 넣지 않는다.
   function parse_(md){
-    var out = { boss:[], direct:[], depts:[] }, sec = null, kind = '';
+    var out = { boss:[], direct:[], under:[], depts:[] }, sec = null, kind = '';
     String(md || '').split(/\r?\n/).forEach(function(ln){
       var h = /^##\s+(.+)$/.exec(ln);
       if (h) { sec = { n:name_(h[1]), desc:'', seats:[] }; kind = ''; return; }
@@ -76,7 +76,7 @@
       if (!kind) { kind = c[0] === '자리' && c[1] === '맡는 일' ? 'seat' : c[0].indexOf('대표가 정하실 일') === 0 ? 'boss' : 'etc'; return; }
       if (kind === 'boss') out.boss.push({ what:c[0], from:c[1] || '' });
       if (kind === 'seat') {
-        if (!sec.seats.length) { if (sec.n.name === '대표 직속') out.direct = sec.seats; else out.depts.push(sec); }
+        if (!sec.seats.length) { if (sec.n.name === '대표 직속') out.direct = sec.seats; else if (/. 직속$/.test(sec.n.name)) out.under.push(sec); else out.depts.push(sec); }
         var n = name_(c[0]);
         sec.seats.push({ name:n.name, ai:n.ai, work:c[1] || '', give:c[2] || '', no:c[3] || '' });
       }
@@ -115,6 +115,7 @@
       + list_('정하실 일 — 준비해 올리는 자리', o.boss.map(function(b){ return b.what + (b.from ? ' — ' + b.from : ''); })));
     if (staff.length) h += '<div class="og-line"></div><div class="og-row">' + staff.map(function(s){ return seat_(s); }).join('') + '</div>';
     if (chief.length) h += '<div class="og-line"></div>' + chief.map(function(s){ return seat_(s, 'chief'); }).join('');
+    o.under.forEach(function(d){ h += '<div class="og-line"></div><div class="og-row" role="group" aria-label="' + esc_(d.n.name) + '">' + d.seats.map(function(s){ return seat_(s); }).join('') + '</div>'; }); // [2026-12-31] 「## ○○ 직속」 자리는 그 자리 바로 아래에
     h += '<div class="og-line"></div></div><div class="og-depts">' + o.depts.map(function(d){
       return '<div class="og-dept">' + seatBtn_('dept', d.n.name, '', '<h4>' + esc_(d.n.name) + '</h4><div>' + esc_(d.desc) + '</div>' + list_('팀', d.seats.map(function(s){ return s.name; })))
         + d.seats.map(function(s){ return seat_(s); }).join('') + '</div>';

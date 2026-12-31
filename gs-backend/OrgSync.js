@@ -19,7 +19,7 @@ function og_aiIn_(s) { var m = /\[GAS(?:\+([^\]]+))?\]/.exec(String(s || '')); r
 function og_rows_(md, fn) { // 자리 표의 줄마다 fn(이름, 칸들, 줄 번호, 부서)
   var dept = '';
   String(md).split('\n').forEach(function (line, i) {
-    var h = /^##\s+(.+?)\s*(\[.*)?$/.exec(line.trim()); if (h) { dept = /부$|^대표 직속$/.test(h[1]) ? h[1] : ''; return; }
+    var h = /^##\s+(.+?)\s*(\[.*)?$/.exec(line.trim()); if (h) { dept = /부$|. 직속$/.test(h[1]) ? h[1] : ''; return; }
     if (!dept || line.charAt(0) !== '|') return;
     var c = line.trim().replace(/^\||\|$/g, '').split('|').map(function (x) { return x.trim(); });
     if (c.length !== 4 || c[0] === '자리' || /^:?-+:?$/.test(c[0])) return;
@@ -62,13 +62,15 @@ function og_orgAi_(md) {
   return out;
 }
 function og_orgMake_(seats) {
-  var n = Object.keys(seats), top = n.filter(function (x) { return seats[x].dept === '대표 직속'; }), team = n.filter(function (x) { return top.indexOf(x) < 0; }), dp = [];
+  var n = Object.keys(seats), top = n.filter(function (x) { return seats[x].dept === '대표 직속'; }), sub = n.filter(function (x) { return top.indexOf(x) < 0 && / 직속$/.test(seats[x].dept); }), team = n.filter(function (x) { return top.indexOf(x) < 0 && sub.indexOf(x) < 0; }), dp = [], sd = [];
+  sub.forEach(function (x) { if (sd.indexOf(seats[x].dept) < 0) sd.push(seats[x].dept); }); // [2026-12-31] 세무사님 「이 두개의 팀은 총괄실장의 직속팀이다」 — 업무분장표의 「## ○○ 직속」을 그대로 따른다
+  var tbl = function (l) { return '\n\n| 자리 | 맡는 일 | 조합 |\n|---|---|---|\n' + l.map(function (x) { return '| ' + x + ' | ' + og_split_(seats[x].work, ',').slice(0, 3).join(', ') + ' | ' + og_mark_(seats[x].ai) + ' |'; }).join('\n'); };
   team.forEach(function (x) { if (dp.indexOf(seats[x].dept) < 0) dp.push(seats[x].dept); });
   return '# 넥스 조직도 — 대표 아래 자리 ' + n.length + '개와 자리마다 붙인 [GAS+AI] 조합\n\n'
     + '> 업무분장표에서 저절로 그려집니다. 자리의 AI는 여기서 고치셔도 업무분장표와 매뉴얼이 함께 바뀝니다. 세액이나 사건 처리 지침은 아닙니다.\n\n관련 문서: 넥스_업무분장표.md, 넥스_위임전결규정.md\n\n'
-    + '자리 ' + n.length + '개는 대표 직속 ' + top.length + '개와 부서 ' + dp.length + '개의 팀 ' + team.length + '개입니다. 부서 자리는 GAS만으로 진행을 챙기며, 이 수에 넣지 않았습니다.\n\n'
+    + '자리 ' + n.length + '개는 대표 직속 ' + top.length + (sd.length ? '개, ' : '개와 ') + sd.map(function (d) { return d + ' ' + sub.filter(function (x) { return seats[x].dept === d; }).length + '개, '; }).join('') + '부서 ' + dp.length + '개의 팀 ' + team.length + '개입니다. 부서 자리는 GAS만으로 진행을 챙기며, 이 수에 넣지 않았습니다.\n\n'
     + '## 말씀이 가는 길\n\n- 사건에 연결된 말씀: 그 사건 담당자가 바로 받습니다.\n- 사건 없는 말씀: ' + og_nm_('chief') + '이 받아 맞는 팀에 그대로 맡깁니다.\n- 큰일, 막힌 일, 엇갈린 일: ' + og_nm_('coord') + '이 정합니다.\n- 세법 쟁점이 갈릴 때: ' + og_nm_('judge') + '에 쪽지로 한 번 묻습니다.\n- 마지막 결정: 대표가 하십니다.\n\n'
-    + '## 대표 직속\n\n| 자리 | 맡는 일 | 조합 |\n|---|---|---|\n' + top.map(function (x) { return '| ' + x + ' | ' + og_split_(seats[x].work, ',').slice(0, 3).join(', ') + ' | ' + og_mark_(seats[x].ai) + ' |'; }).join('\n')
+    + '## 대표 직속' + tbl(top) + sd.map(function (d) { return '\n\n## ' + d + tbl(sub.filter(function (x) { return seats[x].dept === d; })); }).join('')
     + '\n\n## 부서\n\n| 부서 | 부서 조합 | 팀 | 팀 조합 |\n|---|---|---|---|\n' + team.map(function (x) { return '| ' + seats[x].dept + ' | [GAS] | ' + x + ' | ' + og_mark_(seats[x].ai) + ' |'; }).join('\n')
     + '\n\n## 조합에 쓰인 AI 이름\n\n| 이름 | 뜻 |\n|---|---|\n| 클AP저 | 클로드 API 하이쿠(넥스) |\n| 클AP | 클로드 API 소넷(넥스) |\n| 클AP고 | 클로드 API 오퍼스(넥스) |\n| 클저 | 클로드 앱 저가 모델 |\n| 클중 | 클로드 앱 중가 모델 |\n| 클고 | 클로드 앱 고가 모델 |\n| 젬앱 | 제미나이 앱 |\n| 젬웤 | 구글 워크스페이스 자동 흐름의 제미나이 |\n| 젬AP | 제미나이 무료 API |\n\n'
     + '[GAS]만 적힌 자리는 날마다 하는 일을 AI 없이 GAS로 합니다. 이 자리에 업무지시를 맡기시면 그 일은 넥스가 기본 AI로 합니다.\n';

@@ -58,6 +58,13 @@ t('카드 이름이 바뀜', J(N.diff(h('업무지시', '가기'), h('맡긴 일
 // 이름표와 옛 이름
 { const c = ctxOf(), v = {}, fd = { getFilesByName: () => ({ hasNext: () => true, next: () => ({ setContent: x => { v.f = x; } }) }) }; c.PropertiesService = { getScriptProperties: () => ({ setProperty: (k, x) => { v.p = x; } }) }; c.og_idsMove_(fd, { 양도팀: '양도세팀' }); c.og_idsMove_(fd, { 양도세팀: '재산세팀' });
   t('이름을 두 번 바꿔도 옛 이름이 지금 이름으로', c.og_nm_('transfer') === '재산세팀' && c.og_now_('양도팀') === '재산세팀' && c.og_now_('양도세팀') === '재산세팀' && c.og_idOf_('양도팀') === 'transfer' && v.f === v.p && c.og_tx_('{{transfer}}이') === '재산세팀이', JSON.parse(v.f).was); c.og_idsMove_(fd, { 재산세팀: '양도팀' }); t('처음 이름으로 되돌림', c.og_nm_('transfer') === '양도팀' && c.og_now_('재산세팀') === '양도팀' && c.og_now_('양도팀') === '양도팀'); }
+// ○○ 직속 — 「대표 직속」이 아닌 자리의 직속
+(() => {
+  const T2 = TABLE.replace('\n## 재산부 [GAS]', '\n## 총괄실장 직속\n\n' + H + row('조정팀', '[GAS+클AP]', '나누기', '안', '쟁점 → 판단팀') + '\n## 재산부 [GAS]'), s = C.og_seats_(T2), o = C.og_orgMake_(s);
+  t('총괄실장 직속으로 읽음', s.조정팀 && s.조정팀.dept === '총괄실장 직속' && s.비서실.dept === '대표 직속' && s.양도팀.dept === '재산부', s);
+  t('조직도에 따로 그림', /대표 직속 2개, 총괄실장 직속 1개, 부서 1개의 팀 2개/.test(o) && /\n## 총괄실장 직속\n\n[^#]*\| 조정팀 \|/.test(o) && !/## 부서[\s\S]*조정팀/.test(o), o);
+  t('직속 자리의 AI를 조직도에서 고쳐도 받음', C.og_orgAi_(o).조정팀 === '클AP'); t('직속이 대표뿐이면 예전 글 그대로', /대표 직속 2개와 부서 1개의 팀 2개/.test(org));
+})();
 // 위임전결규정
 const RULE = '# 규정\n\n## 4. 전결\n\n| 자리 | 스스로 정하는 일 | 넘지 못하는 선 | 기록 이름 |\n|---|---|---|---|\n| 조정팀 | 가 | 나 | 주관팀 정하기, 질문 보류 |\n| 인사실 | 가 | 나 | 신고 제출, 매뉴얼 바로잡기 |\n\n## 5. 팀장\n';
 t('규정 표 읽기 · 대표만 하시는 일은 걸러냄', J(C.og_ruleCan_(RULE)) === J({ 조정팀: ['주관팀 정하기', '질문 보류'], 인사실: ['매뉴얼 바로잡기'] })); t('칸이 없으면 못 읽음', C.og_ruleCan_(RULE.replace('기록 이름', '이름')) === null);
