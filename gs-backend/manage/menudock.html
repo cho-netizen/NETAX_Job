@@ -1,6 +1,6 @@
 <!-- [2026-12-29 개선#S-0238·S-0241] 메뉴판과 떠 있는 단추를 한 표로 — 계획서 메뉴판_플로트버튼_스마트폰_계획서_20261229 (세무사님 「권장대로 하라」)
      · 왼쪽 메뉴 줄(.menu-item)이 곧 표다. 줄마다 「메뉴판」 또는 「단추」 중 한 곳에만 보인다. 새 메뉴를 더하면 저절로 단추로도 뺄 수 있다.
-     · [2026-12-31] 단추 묶음 — 세무사님 「띠를 없애고 … 버튼 딱 3개로 구성된 버튼묶음을 화면 아무곳이나 끌어서 가져다 놓을 수 있도록 … 디폴트는 화면 정중앙 … 마지막 1개속에는 표시되지 않은 버튼을 모두 넣어라」
+     · [2026-12-31] 단추 묶음 — 세무사님 「띠를 없애고 … 버튼 딱 3개로 구성된 버튼묶음을 화면 아무곳이나 끌어서 가져다 놓을 수 있도록 … 디폴트는 화면 정중앙(→ 아래 「자리」에서 바꿈) … 마지막 1개속에는 표시되지 않은 버튼을 모두 넣어라」
        화면 위에 떠 있고(자리를 비우지 않음) 앞 칸들은 고른 단추(처음 두 칸, 수는 고르는 창에서 바꿈), 맨 끝 칸 「⋯」에 나머지 전부. 놓은 자리는 기기 갈래마다 비율로 기억해 창 크기가 바뀌어도 화면 안에 있다.
      · 단추로 옮긴 줄을 누르면 원래 메뉴 줄의 일을 그대로 한다(여기서 따로 여는 길을 만들지 않는다). 고른 것은 기기 갈래(PC·태블릿·폰)마다 따로 기억.
      · script.html 다음에 불러온다(nxLs_·nxFieldOpen_ 사용). 서버는 부르지 않는다. -->
@@ -129,15 +129,38 @@
     return { show:show, rest:rest };
   }
 
-  // ── 자리: 움직일 수 있는 너비·높이 가운데 몇 할인지로 기억(정중앙 = 0.5, 0.5) ──
+  // ── 자리: 끌어다 놓으신 자리는 움직일 수 있는 너비·높이 가운데 몇 할인지로 기억. 놓으신 적이 없으면 덜 가리는 자리를 스스로 찾는다 ──
+  //  세무사님 「어떤창이 열리고 어디를 가리는지 가늠해서 가장 적절한 위치를 찾아서 배치해 줄 것으로 기대했었다」 — 화면·넥스 창 조합 34가지를 재니 작업 칸(메뉴·넥스 창을 뺀 가운데)의
+  //  오른쪽 끝 78% 높이가 메모 말고는 아무 칸도 막지 않았다(정중앙은 태블릿에서 법령·설정, 오른쪽 맨 아래는 이음챗 「보내기」를 막음). 그 자리가 막히면 오른쪽 끝을 따라, 다음엔 머리줄의 빈 곳으로 비킨다.
   function pos_(){
     var p = null; try { p = JSON.parse(nxLs_('nx_dock_pos_' + lay_()) || 'null'); } catch (e) {}
-    return (p && p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1) ? p : { x:0.5, y:0.5 };
+    return (p && p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1 && !(p.x === 0.5 && p.y === 0.5)) ? p : null; // 0.5·0.5 = 예전 「가운데로」 — 놓으신 자리로 치지 않음
   }
   function room_(){ var r = dock.getBoundingClientRect(); return { w:Math.max(1, window.innerWidth - r.width), h:Math.max(1, window.innerHeight - r.height) }; }
   function put_(x, y){ var z = zoom_(); dock.style.left = x / z + 'px'; dock.style.top = y / z + 'px'; } // x·y = 화면 px
-  function place_(){ var p = pos_(), m = room_(); put_(p.x * m.w, p.y * m.h); }
-  function center_(){ nxLs_('nx_dock_pos_' + lay_(), JSON.stringify({ x:0.5, y:0.5 })); place_(); }
+  var work_ = document.getElementById('centerWork');
+  function blocks_(x, y, w, h){ // 그 자리에 늘 붙어 있는 칸·단추가 있나(밀면 비켜 나는 목록 속 단추는 세지 않음)
+    for (var i = 0; i <= 7; i++) for (var j = 0; j <= 3; j++){
+      var el = document.elementsFromPoint(x + 1 + (w - 2) * i / 7, y + 1 + (h - 2) * j / 3).filter(function(n){ return n !== work_ && work_.contains(n); })[0];
+      var c = el && el.closest('button, input, select, textarea, canvas, a[href], [contenteditable="true"]'); if (!c || !work_.contains(c)) continue;
+      for (var p = c.parentElement, s = false; p && p !== work_ && !s; p = p.parentElement) s = p.scrollHeight > p.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(p).overflowY);
+      if (!s) return true;
+    }
+    return false;
+  }
+  function auto_(){
+    var r = dock.getBoundingClientRect(), a = work_.getBoundingClientRect(), G = 8; if (!r.width || !a.width) return;
+    var right = a.right, ai = document.getElementById('sideAI'), n = ai && ai.classList.contains('expanded') ? ai.getBoundingClientRect() : null;
+    if (n && n.width && n.left < right && n.left - a.left > r.width + 40 && n.top < a.top + a.height / 2) right = n.left; // 덮어 나온 넥스 창도 피한다
+    var L = a.left + G, T = a.top + G, W = Math.max(0, right - a.left - r.width - G * 2), H = Math.max(0, a.height - r.height - G * 2);
+    var at = [0.78, 0.7, 0.62, 0.54, 0.46, 0.38, 0.86].map(function(y){ return [1, y]; });
+    for (var x = 20; x >= 0; x--) at.push([x / 20, 0]);
+    var hit = at.filter(function(q){ return !blocks_(L + W * q[0], T + H * q[1], r.width, r.height); })[0] || at[0];
+    put_(L + W * hit[0], T + H * hit[1]);
+  }
+  function place_(){ var p = pos_(), m; if (!p){ auto_(); return; } m = room_(); put_(p.x * m.w, p.y * m.h); }
+  function home_(){ try { localStorage.removeItem('nx_dock_pos_' + lay_()); } catch (e) {} place_(); }
+  var pt = null, again_ = function(){ clearTimeout(pt); pt = setTimeout(function(){ if (!drag && pop.hidden && !pos_()) auto_(); }, 260); }; // 화면·창이 바뀌면 다시 가늠(끌어다 놓으신 자리는 그대로)
 
   function btn_(icon, text, title){
     var b = document.createElement('button'); b.type = 'button'; b.className = 'nx-dk'; b.title = title; b.setAttribute('aria-label', title);
@@ -177,7 +200,7 @@
     dock.appendChild(m);
     if (!drag) place_();
   }
-  function here_(){ drawDock_(false); }
+  function here_(){ drawDock_(false); again_(); }
 
   // ── 작은 차림표(「⋯」 목록 · 단추로 빼기 / 메뉴판으로 넣기) ──
   function closePop_(){ pop.hidden = true; var m = document.getElementById('nxDockMore'); if (m) m.setAttribute('aria-expanded', 'false'); }
@@ -229,7 +252,7 @@
     if (!pop.hidden){ closePop_(); return; }
     var r = b.getBoundingClientRect();
     openPop_(split_().rest.map(function(k){ return { text:byKey[k].icon + ' ' + byKey[k].name, go:function(){ run_(k); } }; }).concat([
-      { text:'🧩 메뉴·단추 고르기', go:openPick_ }, { text:'🎯 묶음을 화면 가운데로', go:center_ }]), r.left, r.bottom + 6, r.top - 6);
+      { text:'🧩 메뉴·단추 고르기', go:openPick_ }, { text:'🎯 묶음을 제자리로', go:home_ }]), r.left, r.bottom + 6, r.top - 6);
     b.setAttribute('aria-expanded', 'true');
   });
   // 오른쪽 단추(손가락은 길게 누름)
@@ -314,6 +337,10 @@
   window.addEventListener('resize', later_);
   try { new ResizeObserver(function(){ if (!drag) place_(); }).observe(dock); } catch (e) {} // 로그인 뒤 처음 보일 때·묶음 크기가 바뀔 때 자리 다시 잡기
   document.addEventListener('nx-layout-change', later_);
+  try { new ResizeObserver(again_).observe(work_); } catch (e) {} // 메뉴 고정·넥스 창이 작업 칸을 밀 때
+  new MutationObserver(again_).observe(document.getElementById('sideAI'), { attributes:true, attributeFilter:['class'] });
+  document.getElementById('sideAI').addEventListener('transitionend', function(e){ if (e.target === this) again_(); }); // 미끄러져 다 열린 뒤 한 번 더
+  document.addEventListener('click', again_, true); // 화면 안의 탭·방을 바꿨을 때
   // 폰 메뉴를 펴고 접으면(#sideMenu.show-more) 묶음 이름도 다시 셈 — 「더 보기」 누름은 script.html이 가로채므로 상태를 본다
   var menu_ = document.getElementById('sideMenu'), more_ = menu_.classList.contains('show-more');
   new MutationObserver(function(){ var on = menu_.classList.contains('show-more'); if (on !== more_){ more_ = on; later_(); } }).observe(menu_, { attributes:true, attributeFilter:['class'] });
