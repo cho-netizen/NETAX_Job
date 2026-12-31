@@ -329,7 +329,7 @@ function commSeamList_() {
       if (typeof or_runWay_ !== 'function' || typeof or_tickWay_ !== 'function') return '받칠 서버 함수(NexOrderWays.js)가 없음';
       if (or_viaOf_('클내저') !== 'nex' || or_viaOf_('클내고') !== 'nex' || or_aiFor_(og_nm_('client'), '클내저').model !== CASEPROC_AI_LIGHT_MODEL_ || or_aiFor_(og_nm_('client'), '클내중').model !== DEFAULT_MODEL || or_markOf_('클내중') !== 'mid' || or_aiFor_(og_nm_('transfer'), '클내고').model !== HIGH_MODEL) return '팀 AI 표시(클내저·클내중·클내고)와 모델이 어긋남';
       if (or_aiFor_(og_nm_('transfer'), '클내저').model !== DEFAULT_MODEL || String(or_runNex_).indexOf('or_aiFor_') === -1) return '세액을 계산하는 팀이 값싼 모델로 내려갈 수 있음';
-      if (or_viaOf_('클외저') !== 'app' || or_viaOf_('클외고') !== 'app' || or_viaOf_('젬내') !== 'free' || or_viaOf_('젬웤') !== 'flow' || or_viaOf_('젬외') !== 'hand' || or_viaOf_('젬내+클내저') !== 'free' || or_viaOf_('젬외+클내저') !== 'hand' || or_aiFor_(og_nm_('pr'), '젬내+클내저').model !== CASEPROC_AI_LIGHT_MODEL_ || or_viaOf_('클내중') !== 'nex') return '팀 조합과 길이 어긋남';
+      if (or_viaOf_('클외저') !== 'app' || or_viaOf_('클외고') !== 'app' || or_viaOf_('젬내무') !== 'free' || or_viaOf_('젬웤') !== 'flow' || or_viaOf_('젬외') !== 'hand' || or_viaOf_('젬내무+클내저') !== 'free' || or_viaOf_('젬외+클내저') !== 'hand' || or_aiFor_(og_nm_('pr'), '젬내무+클내저').model !== CASEPROC_AI_LIGHT_MODEL_ || or_viaOf_('클내중') !== 'nex') return '팀 조합과 길이 어긋남';
       if (typeof sv_readJson_ !== 'function' || typeof sv_writeJson_ !== 'function') return '클로드 앱: 지시와 답을 주고받을 파일 함수가 없음';
       if (typeof aiFreeGate_ !== 'function' || aiFreeGate_('시험용 번호 ' + '900101' + '-' + '1234567', { mode: 'issue' }).ok) return '제미나이로 가는 글에서 주민번호 모양을 막지 못함';
       if (nexScreenSpec_('order_paste')[0] !== 'w') return '제미나이 앱의 답 올리기 입구가 넥스 대행 갈래표에 없음';
