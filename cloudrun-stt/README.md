@@ -1,6 +1,6 @@
 # 상담·통화 녹음 받아쓰기 (다-1)
 
-지금 상태: **만듦, 반영 전**(2026-12-30). 구글에 올린 적 없고, 진짜 녹음으로 돌린 적도 없다.
+지금 상태: **구글 서버 올림**(2026-12-31, 판 v1). 진짜 녹음으로 돌린 적은 아직 없다.
 
 녹음 화면 → job 서버가 원본을 드라이브에 저장 → 시작 문(`netax-stt-kick`)을 부름 → 받아쓰기 작업(`netax-stt`)이 할 일을 받아 받아쓰고 구간마다 돌려줌 → job 서버가 요약해 사건 폴더에 「상담내용」 저장.
 
@@ -47,11 +47,11 @@
 
        gcloud run jobs add-iam-policy-binding netax-stt --region asia-northeast3 --project=netax-job --member serviceAccount:nex-stt-kick@netax-job.iam.gserviceaccount.com --role roles/run.invoker
 
-6. 켜기: job 스크립트 속성 `CONSULT_STT_URL` = 시작 문 주소
+6. 켜기: 시작 문 주소는 `gs-backend/Consult.js` 기본값(`CONSULT_STT_URL_DEFAULT_`)에 적혀 있다. 다른 주소로 바꿀 때만 job 스크립트 속성 `CONSULT_STT_URL`
 
 ## 끄기와 되돌리기
 
-- 끄기: 스크립트 속성 `CONSULT_STT` = `끄기`(또는 `CONSULT_STT_URL`을 비움). 예전 길로 돌아간다(무료 제미니 열쇠면 원본만 저장).
+- 끄기: 스크립트 속성 `CONSULT_STT` = `끄기`. 예전 길로 돌아간다(무료 제미니 열쇠면 원본만 저장).
 - 앞 판으로: 3·4의 이미지 끝을 앞 판 이름으로 바꿔 다시 올린다.
 - 없애기: `gcloud run jobs delete netax-stt`, `gcloud run services delete netax-stt-kick`(둘 다 `--region asia-northeast3 --project=netax-job`).
 

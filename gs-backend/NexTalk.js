@@ -242,10 +242,11 @@ function eumFs_uwItem_() {
 //   가리기·드라이브 읽기·저장은 모두 여기서 한다 — Cloud Run에는 드라이브 권한도 사건 이름도 없다.
 //  색인 자리: 드라이브 「_AI대화기록/_지난상담색인.json」. 찾을 때: 물음 한 줄만 Cloud Run 서비스가 숫자로 바꾸고, 견주기는 여기서 한다.
 //  넣는 것: 상담내용_….md · 의뢰서의 「상담 메모」「상담기록」 자리 · 사건 개요 · 상담 기록(돈·문자 줄은 뺌) · 일반메모. 검토서·답변서는 넣지 않는다.
-//  끄기: 스크립트 속성 RECALL_ON = 끄기. 주소: RECALL_URL(없으면 낱말로만 찾음).
+//  끄기: 스크립트 속성 RECALL_ON = 끄기. 주소: 아래 기본값, 바꾸려면 RECALL_URL(서버에 못 닿으면 낱말로만 찾음).
 // ============================================================
 const RCL_FILE_ = '_지난상담색인.json';
 const RCL_SA_ = 'nex-recall@netax-job.iam.gserviceaccount.com';
+const RCL_URL_DEFAULT_ = 'https://netax-nex-recall-721297467805.asia-northeast3.run.app';
 const RCL_AUD_ = 'https://job.netax.kr/recall';
 const RCL_MODEL_ = 'bge-m3-q8-1'; // cloudrun-recall/embed.js의 MODEL_TAG와 같아야 한다 — 모델을 바꾸면 둘 다 올린다(다음 밤에 모두 다시 만듦)
 const RCL_CUT_ = 500;             // 한 토막 글자 수
@@ -410,7 +411,7 @@ function rclUseAdd_(u, note) {
 
 // 물음 한 줄 → 숫자(Cloud Run 서비스). 못 받으면 null → 낱말로 찾는다
 function rclVec_(q) {
-  const url = String(PropertiesService.getScriptProperties().getProperty('RECALL_URL') || '').trim().replace(/\/+$/, '');
+  const url = String(PropertiesService.getScriptProperties().getProperty('RECALL_URL') || RCL_URL_DEFAULT_).trim().replace(/\/+$/, '');
   if (!url) return { why: '뜻 찾기 서버 주소가 없음' };
   const g = nxTalk_guard_(); if (!g.ok) return { why: g.why };
   const t0 = Date.now(); let r;

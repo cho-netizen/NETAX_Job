@@ -404,11 +404,12 @@ function consult_cleanupOld_(props) {
 // ============================================================
 // [2026-12-30 다-1] 받아쓰기를 사무소 구글 서버 안에서 — Cloud Run 「작업」 netax-stt(cloudrun-stt/)가 Whisper로 받아쓴다. 녹음과 글은 구글 밖으로 나가지 않는다.
 //  차례: 원본 저장(phase '') → 받아쓰기(phase 'stt', 작업이 stt_take·len·seg·done으로 구간마다 돌려줌) → 요약(phase 'sum', 번호를 가린 글만 Claude로) → 상담내용 파일
-//  켜기: 스크립트 속성 CONSULT_STT_URL에 시작 문(netax-stt-kick) 주소를 넣는다. 끄기: CONSULT_STT = 끄기(예전 길로 — 무료 제미니 열쇠면 원본만 저장)
+//  켜짐(2026-12-31 구글 서버 올림): 시작 문(netax-stt-kick) 주소는 아래 기본값, 바꾸려면 스크립트 속성 CONSULT_STT_URL. 끄기: CONSULT_STT = 끄기(예전 길로 — 무료 제미니 열쇠면 원본만 저장)
 //  상한: 한 달 녹음 15시간, 그리고 작업이 돈 시간 4만 5천 초(4 vCPU로 18만 vCPU초 = 서울에서 쓰는 무료 몫 20만의 90%). 넥스 대화의 무료 몫(NXTALK_USE_)과 다른 칸에 센다
 //  [값의 근거 2026-12-30 cloud.google.com/run/pricing] 작업 무료 몫 24만 vCPU초는 1등급 값(0.000018달러)으로 깎아 주므로 서울(0.0000216달러)에서는 20만 초다
 // ============================================================
 const CONSULT_STT_SA_ = 'nex-stt@netax-job.iam.gserviceaccount.com'; // 받아쓰기 작업의 서비스 계정 — 이 계정의 표만 받고, 녹음 파일 하나만 보기로 열어 준다
+const CONSULT_STT_URL_DEFAULT_ = 'https://netax-stt-kick-721297467805.asia-northeast3.run.app';
 const CONSULT_STT_AUD_ = 'https://job.netax.kr/stt';
 const CONSULT_STT_CAP_SEC_ = 15 * 3600;
 const CONSULT_STT_CAP_RUN_ = 45000;
@@ -420,7 +421,7 @@ const CONSULT_HOLD_DAYS_ = 40;            // 동의 표시를 기다리거나 �
 function consult_sttUrl_() {
   const p = PropertiesService.getScriptProperties();
   if (/^(끄기|끔|0|off|false)$/i.test(String(p.getProperty('CONSULT_STT') || '').trim())) return '';
-  return String(p.getProperty('CONSULT_STT_URL') || '').trim().replace(/\/+$/, '');
+  return String(p.getProperty('CONSULT_STT_URL') || CONSULT_STT_URL_DEFAULT_).trim().replace(/\/+$/, '');
 }
 function consult_sttYm_() { return Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyyMM'); }
 function consult_sttUse_() {

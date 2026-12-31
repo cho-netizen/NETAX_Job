@@ -1,6 +1,6 @@
-# 지난 상담 찾기 (다-2) — 만듦, 반영 전
+# 지난 상담 찾기 (다-2) — 구글 서버 올림(2026-12-31)
 
-아래 명령은 하나도 실행하지 않았다. 세무사님 말씀이 있을 때 위에서부터 차례로 한다.
+아래 명령은 2026-12-31에 실행했다(이미지 5cf6abe2). 다시 올릴 때도 이 차례로 한다.
 
 ## 하는 일
 - 밤 작업(`index.js`): job 서버가 번호를 가려 준 새것·바뀐 것만 bge-m3로 숫자로 바꿔 돌려준다. 드라이브 권한 없음, 글을 남기지 않음.
@@ -25,7 +25,7 @@ gcloud builds submit --config cloudbuild.yaml --substitutions _TAG=<태그> --pr
 ```
 gcloud run deploy netax-nex-recall --image asia-northeast3-docker.pkg.dev/netax-job/netax-nex-recall/netax-nex-recall:<태그> --region asia-northeast3 --project netax-job --service-account nex-recall@netax-job.iam.gserviceaccount.com --cpu 2 --memory 4Gi --concurrency 1 --min-instances 0 --max-instances 1 --timeout 60 --no-invoker-iam-check --set-env-vars ALLOWED_EMAILS=cho@netax.kr,ID_AUDIENCE=638504746086-826uq73k9hj7ikingvmuub8o240ddfjt.apps.googleusercontent.com
 ```
-나온 주소를 job 서버 스크립트 속성 `RECALL_URL`에 넣는다(끝의 `/` 없이).
+주소는 `gs-backend/NexTalk.js` 기본값(`RCL_URL_DEFAULT_`)에 적혀 있다. 다른 주소로 바꿀 때만 스크립트 속성 `RECALL_URL`에 넣는다(끝의 `/` 없이).
 
 ```
 gcloud run jobs deploy netax-nex-recall-index --image asia-northeast3-docker.pkg.dev/netax-job/netax-nex-recall/netax-nex-recall:<태그> --region asia-northeast3 --project netax-job --service-account nex-recall@netax-job.iam.gserviceaccount.com --cpu 2 --memory 4Gi --tasks 1 --max-retries 0 --task-timeout 3600 --command node --args index.js --set-env-vars GAS_URL=<exec주소>
@@ -53,7 +53,7 @@ gcloud scheduler jobs create http nex-recall-nightly --location asia-northeast3 
 - 출처: [Cloud Run](https://cloud.google.com/run/pricing) · [Scheduler](https://cloud.google.com/scheduler/pricing) · [Artifact Registry](https://cloud.google.com/artifact-registry/pricing) · [Cloud Build](https://cloud.google.com/build/pricing)
 
 ## 끄기·되돌리기
-- 바로 끄기: 스크립트 속성 `RECALL_ON` = `끄기`(찾기와 밤 작업 모두 멈춤). 뜻 찾기만 끄려면 `RECALL_URL`을 비운다.
+- 바로 끄기: 스크립트 속성 `RECALL_ON` = `끄기`(찾기와 밤 작업 모두 멈춤). 서버에 못 닿으면 낱말로 찾는다.
 - 예약 멈춤: `gcloud scheduler jobs pause nex-recall-nightly --location asia-northeast3 --project netax-job`
 - 색인 다시 만들기: 드라이브의 `_지난상담색인.json`을 휴지통에 넣고 밤 작업을 한 번 돌린다.
 
