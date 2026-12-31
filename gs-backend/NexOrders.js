@@ -139,7 +139,7 @@ function or_teams_() {
   if (hit) return JSON.parse(hit);
   var doc = toolLoadBusinessManager(OR_TABLE_), list = [], dept = '';
   if (doc && doc.content) String(doc.content).split('\n').forEach(function (line) {
-    var hd = /^##\s+(.+?)\s*(\[.*)?$/.exec(line.trim()); if (hd) { dept = /부$|^대표 직속$/.test(hd[1]) ? hd[1] : ''; return; } // [2026-12-31] 주간 업무보고를 부서로 묶는다
+    var hd = /^##\s+(.+?)\s*(\[.*)?$/.exec(line.trim()); if (hd) { dept = /부$|. 직속$/.test(hd[1]) ? hd[1] : ''; return; } // [2026-12-31] 주간 업무보고를 부서로 묶는다
     var m = line.split('|').map(function (x) { return x.trim(); });
     if (m.length < 5 || !m[1] || !m[2]) return;
     var nm = m[1].replace(/\*\*/g, '').replace(/\s*\[.*$/, '').trim();
