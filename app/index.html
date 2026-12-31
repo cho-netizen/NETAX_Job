@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-31 07:51 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2026-12-31 07:58 UTC) -->
   <base target="_top">
   <!-- [2026-12-24] 공용 PC — 세무사님 「언제어디서든 항상 같은 환경」·전자책상 검토서에서 찾은 흠(남의 PC에서 넥스를 쓰고 창만 닫으면
      고객 이름·사건 내용 사본이 그 브라우저에 남음) → 「권커푸배」.
@@ -1997,11 +1997,12 @@
         <div class="menu-item" data-view="homepost" data-phone-more>🌐 홈페이지 글</div><!-- [2026-12-23] netax.kr/글 쓰기·올리기(manage/homepost.html) -->
         <div class="menu-item" data-view="shortcuts" data-phone-more>🔗 바로가기</div><!-- [2026-12-24] 바깥 사이트 모음(manage/shortcuts.html) -->
         <div class="menu-item" data-view="taxgap" data-phone-more>🧾 건전세정</div><!-- [2026.11.12] 요청 R2611040743 — 세무행정 사각지대 사례 모음(manage/taxgap.html) -->
+
+        <div class="menu-group-label">설정·도움말</div>
+        <div class="menu-item" data-view="settings">⚙️ 설정</div>
+        <!-- [2026-12-31] 매뉴얼·이 화면 도움말을 「자료」에서 옮김 — 일의 자료가 아니라 이 프로그램 쓰는 법(세무사님 「매뉴얼이 자료탭에 있는 것이 맞나?」) -->
         <div class="menu-item" data-view="manual" data-phone-more>❓ 매뉴얼</div>
         <div class="menu-item" data-field="help" data-phone-more>💡 이 화면 도움말</div>
-
-        <div class="menu-group-label">설정</div>
-        <div class="menu-item" data-view="settings">⚙️ 설정</div>
         <div class="menu-item" data-field="suggest" data-phone-more>📮 개선 건의 적기</div>
         <!-- [2026-12-31] 「화면」 묶음(손글씨 메모·보여주기·도움말·건의)을 걷고 제 묶음으로 — 세무사님 「메뉴판도 다시 정비해야 한다」. 손글씨는 「메모」 한 줄에(창 안 [글/손], 마지막에 쓰던 쪽이 열림).
              줄마다 메뉴판에 둘지 단추로 뺄지는 「메뉴·단추 고르기」(manage/menudock.html) — 여는 곳은 단추 묶음 「⋯」와 설정 › 기본 › 화면 -->
@@ -77204,7 +77205,7 @@ function bizAdjCalc(i) {
       + '<div class="sa-view-bar">'
       + (it.editable ? '<button type="button" class="save-btn" data-sa-v="edit">보고서 탭에서 편집</button>' : '')
       + (it.url ? '<a class="ghost-btn" href="' + saEsc_(it.url) + '" target="_blank" rel="noopener" style="text-decoration:none;">드라이브에서 열기 ↗</a>' : '')
-      + '<span class="sa-view-note">' + (it.editable ? '편집창에서 💾 저장하면 직전 판이 같은 폴더 「_이전판」에 보관됩니다.' : (it.key === 'improve' ? '보기 전용 — 새 요청은 오른쪽 아래 💬 단추(개선 건의 적기, Alt+Q)로.' : '보기 전용 — 고치기는 오늘 화면 「답하실 것」 카드의 「확인조치사항」 묶음에서.')) + '</span>'
+      + '<span class="sa-view-note">' + (it.editable ? '편집창에서 💾 저장하면 직전 판이 같은 폴더 「_이전판」에 보관됩니다.' : (it.key === 'improve' ? '보기 전용 — 새 요청은 📮 「개선 건의 적기」(떠 있는 단추 묶음 「⋯」 안, Alt+Q)로.' : '보기 전용 — 고치기는 오늘 화면 「답하실 것」 카드의 「확인조치사항」 묶음에서.')) + '</span>'
       + '</div>'
       + '<div class="sa-view-body" id="saViewBody"><div class="settings-tool-desc" style="padding:14px;">불러오는 중…</div></div>'
       + '</div>';
@@ -78136,7 +78137,7 @@ function bizAdjCalc(i) {
   <div class="view-body">
     <div class="card" id="help-toc">
       <h3>목차</h3>
-      <p style="color:var(--sub); font-size:12.5px; margin-top:-4px;">각 화면에서 오른쪽 아래 <b>❓ 버튼</b>을 누르면 지금 보고 있던 화면의 설명으로 바로 이동합니다. 아래 목차를 눌러 원하는 항목으로 바로 갈 수도 있습니다. 각 항목은 "무엇을 하려면 어떤 순서로 누르면 되는지"를 적어둔 실무 매뉴얼입니다.</p>
+      <p style="color:var(--sub); font-size:12.5px; margin-top:-4px;">각 화면에서 <b>💡 이 화면 도움말</b>(떠 있는 단추 묶음이나 왼쪽 메뉴 「설정·도움말」 묶음)을 누르면 지금 보고 있던 화면의 설명으로 바로 이동합니다. 아래 목차를 눌러 원하는 항목으로 바로 갈 수도 있습니다. 각 항목은 "무엇을 하려면 어떤 순서로 누르면 되는지"를 적어둔 실무 매뉴얼입니다.</p>
       <ul style="columns:2; column-gap:24px; line-height:2;">
         <li><a href="#help-dashboard">대시보드 — 오늘</a></li>
         <li><a href="#help-week">대시보드 — 주간(업무보고·조직도)</a></li>
@@ -83305,7 +83306,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       return Promise.resolve({ say: '네, 듣고 있습니다. 말씀하세요.', md: '네, 듣고 있습니다. 말씀하세요.', note: '[⚡바로 처리] 듣고 있는지 확인 — 0원' });
     }
     if (intent.kind === 'unpaid'){
-      return Promise.resolve({ md: 'job은 사건마다 **받을 금액(보수·수임료 약정액)을 따로 기록하지 않아** 미수금은 계산할 수 없습니다 — 유료 AI에게 물어도 같은 자료로는 답이 나오지 않습니다.\n\n지금 볼 수 있는 것: 받은 돈은 **수금** 화면이나 "○○ 수금 내역", 기간 합계는 "이번 달 수금 얼마"로 바로 조회됩니다. 미수금 관리가 필요하시면 오른쪽 아래 💬 단추(개선 건의 적기, Alt+Q)로 적어 주세요(사건에 약정 보수 칸을 넣는 기능).',
+      return Promise.resolve({ md: 'job은 사건마다 **받을 금액(보수·수임료 약정액)을 따로 기록하지 않아** 미수금은 계산할 수 없습니다 — 유료 AI에게 물어도 같은 자료로는 답이 나오지 않습니다.\n\n지금 볼 수 있는 것: 받은 돈은 **수금** 화면이나 "○○ 수금 내역", 기간 합계는 "이번 달 수금 얼마"로 바로 조회됩니다. 미수금 관리가 필요하시면 📮 「개선 건의 적기」(떠 있는 단추 묶음 「⋯」 안, Alt+Q)로 적어 주세요(사건에 약정 보수 칸을 넣는 기능).',
         note: '[⚡바로 처리] 미수금 문의 — 받을 금액 미기록 안내',
         choices: [{ label: '수금 열기', run: function(){ nxAiOpenJobView_('collections'); return { md: '수금 화면을 열었습니다.', note: '[⚡바로 처리] 수금 열기' }; } }] });
     }
