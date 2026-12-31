@@ -30,7 +30,7 @@ const w = s => s.split(' ').filter(Boolean);
 ok(C[H] && /haiku-5-5/.test(H) && /sonnet-5-6/.test(S) && /opus-5-6/.test(O), '세 모델: ' + [H, S, O]);
 [['클AP저', H], ['클AP', S], ['클AP고', O], ['클AP 고', O], ['', S], ['클AP중', S], ['클AP저+클AP고', S], ['젬웤', S]].forEach(([m, want]) => ok(send(order('고객팀', m, '답 초안 써라')).model === want, '고객팀 [' + m + '] → ' + want + '이 아님'));
 ok(!('model' in order('고객팀', '', 'x').base) || order('고객팀', '', 'x').base.model === undefined, '표시가 없는데 모델을 적음');
-['클AP저', '클AP', '클AP고', ''].forEach(m => ok(ev('or_viaOf_')(m) === 'nex', m + '가 넥스로 가지 않음')); ['클저', '클중', '클고'].forEach(m => ok(ev('or_viaOf_')(m) === 'app', m + '가 앱으로 가지 않음'));
+ok(ev('or_markOf_')('클AP중') === 'mid', '클AP중을 못 읽음'); ['클AP저', '클AP', '클AP중', '클AP고', ''].forEach(m => ok(ev('or_viaOf_')(m) === 'nex', m + '가 넥스로 가지 않음')); ['클저', '클중', '클고', '클앱저', '클앱중', '클앱고'].forEach(m => ok(ev('or_viaOf_')(m) === 'app', m + '가 앱으로 가지 않음'));
 { // 업무분장표 글에서 그대로 읽히는지
   delete cache.or_teams3; Object.assign(ctx, { toolLoadBusinessManager: () => ({ content: '| 가팀 [GAS+클AP저] | 일 | 답 | x |\n| 나팀 [GAS+클AP고] | 일 | 답 | x |\n| 다팀 [GAS] | 일 | 답 | x |' }), getBusinessManagerFolder_: () => ({ getFiles: () => ({ hasNext: () => false }) }) });
   ok(ev('or_teams_')().map(t => t.name + ':' + ev('or_markOf_')(t.ai)).join() === '가팀:low,나팀:high,다팀:', '업무분장표의 표시를 읽지 못함');
@@ -39,7 +39,7 @@ ok(!('model' in order('고객팀', '', 'x').base) || order('고객팀', '', 'x')
 // ② 막는 규칙
 const NUM = '취득보유팀 양도팀 상속증여팀 비상장주식평가팀 자문팀 조사불복팀 심사팀 세액팀 신고팀 기장팀 급여팀 계약수금팀 서류팀 사실조사팀 금융분석팀 재산평가팀 보고서팀 조정팀';
 ok(ev('or_aiFor_')('총괄실장', '클AP저').model === H, '총괄실장이 클AP저를 못 받음'); // [2026-12-31] 접수와 전달만
-w(NUM).concat('새로만든팀').forEach(t => { const a = ev('or_aiFor_')(t, '클AP저'); ok(a.model === S && /클AP로 함/.test(a.note) && send(order(t, '클AP저', '보라')).model === S, t + '이 클AP저로 내려감'); ok(ev('or_aiFor_')(t, '클AP고').model === O && !ev('or_aiFor_')(t, '클AP').note, t + ' 클AP·클AP고'); });
+w(NUM).concat('새로만든팀').forEach(t => { const a = ev('or_aiFor_')(t, '클AP저'); ok(a.model === S && /클AP중으로 함/.test(a.note) && send(order(t, '클AP저', '보라')).model === S, t + '이 클AP저로 내려감'); ok(ev('or_aiFor_')(t, '클AP고').model === O && !ev('or_aiFor_')(t, '클AP').note, t + ' 클AP·클AP고'); });
 const NM = require('./org-seat-fix.js').ids;
 Object.keys(T).filter(t => T[t].low).forEach(t => ok(!T[t].own && !/calculate_|biz_|bank_|yangdo|tax_relief/.test(T[t].t), t + ': 클AP저를 받는 팀의 도구에 계산기·통장이 있음'));
 

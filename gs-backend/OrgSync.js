@@ -61,6 +61,15 @@ function og_orgAi_(md) {
   String(md || '').split('\n').forEach(function (l) { if (l.charAt(0) !== '|') return; var c = l.trim().replace(/^\||\|$/g, '').split('|').map(function (x) { return x.trim(); }), a = og_aiIn_(c[c.length - 1]); if (a !== null && (c.length === 3 || c.length === 4)) out[c.length === 4 ? c[2] : c[0]] = a; });
   return out;
 }
+// AI 이름의 뜻 — 조직도 문서와 「주간」 화면이 함께 쓴다. 클로드 API는 지금 쓰는 모델 이름을 설정(Code.js·AiLeadLive.js)에서 읽어, 모델을 바꾸면 설명도 따라 바뀐다
+function og_model_(id) { var m = /^claude-(opus|sonnet|haiku|fable)-(\d+)(?:-(\d{1,2}))?(?!\d)/.exec(String(id || '')); return m ? { opus: '오퍼스', sonnet: '소넷', haiku: '하이쿠', fable: '페이블' }[m[1]] + ' ' + m[2] + (m[3] ? '.' + m[3] : '') : String(id || '모델 확인 안 됨'); }
+function og_aiNote_() {
+  var lo = og_model_(typeof CASEPROC_AI_LIGHT_MODEL_ === 'undefined' ? '' : CASEPROC_AI_LIGHT_MODEL_), mid = og_model_(typeof DEFAULT_MODEL === 'undefined' ? '' : DEFAULT_MODEL), hi = og_model_(typeof HIGH_MODEL === 'undefined' ? '' : HIGH_MODEL);
+  return [['GAS', '구글 서버에서 도는 프로그램. AI가 아니며 AI 비용이 없음'], ['클AP저', '클로드 API ' + lo + '(넥스). 값싼 모델'], ['클AP중', '클로드 API ' + mid + '(넥스). 기본 모델'], ['클AP고', '클로드 API ' + hi + '(넥스). 셋 가운데 가장 비싼 모델'],
+    ['클앱저', '클로드 앱 저가 모델. PC 밤 작업을 저가 모델로 따로 돌릴 때 씀'], ['클앱중', '클로드 앱 중가 모델. PC 밤 작업을 중가 모델로 따로 돌릴 때 씀'], ['클앱고', '클로드 앱 고가 모델. PC 밤 작업이 함'],
+    ['젬앱', '제미나이 앱. 붙여 넣을 글을 넥스가 마련하고 대표가 답을 올림'], ['젬웤', '구글 워크스페이스 자동 흐름의 제미나이'], ['젬AP', '제미나이 무료 API']];
+}
+var OG_AINOTE_ = '표시는 업무지시를 맡겼을 때 쓰는 AI입니다. [GAS]만 적힌 자리는 날마다 하는 일을 AI 없이 하고, 업무지시를 맡기시면 클AP중과 같은 모델로 합니다. 제미나이 자리(젬앱, 젬웤, 젬AP)도 사건이 딸렸거나 고객을 알아볼 말이 있으면 제미나이에 보내지 않고 클AP중과 같은 모델로 합니다.';
 function og_orgMake_(seats) {
   var n = Object.keys(seats), top = n.filter(function (x) { return seats[x].dept === '대표 직속'; }), sub = n.filter(function (x) { return top.indexOf(x) < 0 && / 직속$/.test(seats[x].dept); }), team = n.filter(function (x) { return top.indexOf(x) < 0 && sub.indexOf(x) < 0; }), dp = [], sd = [];
   sub.forEach(function (x) { if (sd.indexOf(seats[x].dept) < 0) sd.push(seats[x].dept); }); // [2026-12-31] 세무사님 「이 두개의 팀은 총괄실장의 직속팀이다」 — 업무분장표의 「## ○○ 직속」을 그대로 따른다
@@ -72,8 +81,7 @@ function og_orgMake_(seats) {
     + '## 말씀이 가는 길\n\n- 사건에 연결된 말씀: 그 사건 담당자가 바로 받습니다.\n- 사건 없는 말씀: ' + og_nm_('chief') + '이 받아 맞는 팀에 그대로 맡깁니다.\n- 큰일, 막힌 일, 엇갈린 일: ' + og_nm_('coord') + '이 정합니다.\n- 세법 쟁점이 갈릴 때: ' + og_nm_('judge') + '에 쪽지로 한 번 묻습니다.\n- 마지막 결정: 대표가 하십니다.\n\n'
     + '## 대표 직속' + tbl(top) + sd.map(function (d) { return '\n\n## ' + d + tbl(sub.filter(function (x) { return seats[x].dept === d; })); }).join('')
     + '\n\n## 부서\n\n| 부서 | 부서 조합 | 팀 | 팀 조합 |\n|---|---|---|---|\n' + team.map(function (x) { return '| ' + seats[x].dept + ' | [GAS] | ' + x + ' | ' + og_mark_(seats[x].ai) + ' |'; }).join('\n')
-    + '\n\n## 조합에 쓰인 AI 이름\n\n| 이름 | 뜻 |\n|---|---|\n| 클AP저 | 클로드 API 하이쿠(넥스) |\n| 클AP | 클로드 API 소넷(넥스) |\n| 클AP고 | 클로드 API 오퍼스(넥스) |\n| 클저 | 클로드 앱 저가 모델 |\n| 클중 | 클로드 앱 중가 모델 |\n| 클고 | 클로드 앱 고가 모델 |\n| 젬앱 | 제미나이 앱 |\n| 젬웤 | 구글 워크스페이스 자동 흐름의 제미나이 |\n| 젬AP | 제미나이 무료 API |\n\n'
-    + '[GAS]만 적힌 자리는 날마다 하는 일을 AI 없이 GAS로 합니다. 이 자리에 업무지시를 맡기시면 그 일은 넥스가 기본 AI로 합니다.\n';
+    + '\n\n## 조합에 쓰인 AI 이름\n\n| 이름 | 뜻 |\n|---|---|\n' + og_aiNote_().map(function (x) { return '| ' + x[0] + ' | ' + x[1] + ' |'; }).join('\n') + '\n\n' + OG_AINOTE_ + '\n';
 }
 
 // ---------- 맞추기 — 글만 받아 글만 돌려준다(드라이브에 닿지 않음) ----------

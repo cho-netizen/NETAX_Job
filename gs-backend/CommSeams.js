@@ -327,9 +327,9 @@ function commSeamList_() {
     } },
     { 길: '업무지시 ↔ 팀마다 일하는 길 — 넥스·클로드 앱·무료 제미니·자동 흐름·붙여 넣기(NexOrderWays.js)', fn: function () { // [2026-12-29]
       if (typeof or_runWay_ !== 'function' || typeof or_tickWay_ !== 'function') return '받칠 서버 함수(NexOrderWays.js)가 없음';
-      if (or_viaOf_('클AP저') !== 'nex' || or_viaOf_('클AP고') !== 'nex' || or_aiFor_(og_nm_('client'), '클AP저').model !== CASEPROC_AI_LIGHT_MODEL_ || or_aiFor_(og_nm_('client'), '클AP').model !== DEFAULT_MODEL || or_aiFor_(og_nm_('transfer'), '클AP고').model !== HIGH_MODEL) return '팀 AI 표시(클AP저·클AP·클AP고)와 모델이 어긋남';
+      if (or_viaOf_('클AP저') !== 'nex' || or_viaOf_('클AP고') !== 'nex' || or_aiFor_(og_nm_('client'), '클AP저').model !== CASEPROC_AI_LIGHT_MODEL_ || or_aiFor_(og_nm_('client'), '클AP중').model !== DEFAULT_MODEL || or_markOf_('클AP중') !== 'mid' || or_aiFor_(og_nm_('transfer'), '클AP고').model !== HIGH_MODEL) return '팀 AI 표시(클AP저·클AP중·클AP고)와 모델이 어긋남';
       if (or_aiFor_(og_nm_('transfer'), '클AP저').model !== DEFAULT_MODEL || String(or_runNex_).indexOf('or_aiFor_') === -1) return '세액을 계산하는 팀이 값싼 모델로 내려갈 수 있음';
-      if (or_viaOf_('클저') !== 'app' || or_viaOf_('젬AP') !== 'free' || or_viaOf_('젬웤') !== 'flow' || or_viaOf_('젬앱') !== 'hand' || or_viaOf_('클AP') !== 'nex') return '팀 조합과 길이 어긋남';
+      if (or_viaOf_('클앱저') !== 'app' || or_viaOf_('클앱고') !== 'app' || or_viaOf_('젬AP') !== 'free' || or_viaOf_('젬웤') !== 'flow' || or_viaOf_('젬앱') !== 'hand' || or_viaOf_('클AP중') !== 'nex') return '팀 조합과 길이 어긋남';
       if (typeof sv_readJson_ !== 'function' || typeof sv_writeJson_ !== 'function') return '클로드 앱: 지시와 답을 주고받을 파일 함수가 없음';
       if (typeof aiFreeGate_ !== 'function' || aiFreeGate_('시험용 번호 ' + '900101' + '-' + '1234567', { mode: 'issue' }).ok) return '제미나이로 가는 글에서 주민번호 모양을 막지 못함';
       if (nexScreenSpec_('order_paste')[0] !== 'w') return '제미나이 앱의 답 올리기 입구가 넥스 대행 갈래표에 없음';

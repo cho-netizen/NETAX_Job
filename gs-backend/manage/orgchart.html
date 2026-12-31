@@ -41,6 +41,8 @@
   .og-dept{ border:1px solid var(--line); border-radius:10px; padding:8px; display:flex; flex-direction:column; gap:6px; background:var(--gray-bg); }
   .og-dept > .og-seat.dept{ border-color:transparent; background:transparent; font-weight:700; text-align:center; font-size:13.5px; }
   .og-dept > .og-seat.dept:hover, .og-dept > .og-seat.dept:focus-visible, .og-dept > .og-seat.dept.on{ border-color:var(--gold); }
+  .og-ai{ margin-top:14px; border-top:1px solid var(--line); padding-top:10px; font-size:12.5px; line-height:1.6; color:var(--sub); }
+  .og-ai b{ color:var(--ink); } .og-ai dl{ display:grid; grid-template-columns:max-content 1fr; gap:2px 12px; margin:6px 0; } .og-ai dt{ font-weight:700; color:var(--ink); } .og-ai dd{ margin:0; } .og-ai p{ margin:6px 0 0; }
   .og-pop{ position:absolute; z-index:30; box-sizing:border-box; width:380px; max-width:100%; max-height:420px; overflow:auto; background:var(--panel); color:var(--ink); border:1px solid var(--gold); border-radius:10px; box-shadow:0 8px 24px rgba(0,0,0,.22); padding:12px 14px; font-size:13px; line-height:1.55; }
   .og-pop h4{ margin:0 0 2px; font-size:14.5px; }
   .og-pop .ai{ font-size:12px; color:var(--sub); margin-bottom:6px; }
@@ -49,9 +51,8 @@
 </style>
 <script>
 (function(){
-  // 업무분장표 [ ] 안 조합 이름의 뜻(넥스_조직도.md 와 같음)
-  var AI_ = { 'GAS':'GAS', '클AP':'클로드 API(넥스)', '클AP저':'클로드 API 저가 모델(넥스)', '클AP고':'클로드 API 고가 모델(넥스)', '클저':'클로드 앱 저가 모델', '클중':'클로드 앱 중가 모델', '클고':'클로드 앱 고가 모델',
-    '젬앱':'제미나이 앱', '젬웤':'구글 워크스페이스 자동 흐름의 제미나이', '젬AP':'제미나이 무료 API' };
+  // 업무분장표 [ ] 안 조합 이름의 뜻 — 서버(OrgSync.js og_aiNote_)가 준다. 넥스_조직도.md 와 같은 글
+  var AI_ = {};
   var st_ = { loading:false, at:0, md:null, fileId:'', seats:[], pinned:null, timer:0 };
 
   function esc_(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]; }); }
@@ -59,8 +60,8 @@
   function name_(s){ var m = /^(.*?)\s*\[([^\]]*)\]\s*$/.exec(clean_(s)); return m ? { name:m[1].trim(), ai:m[2].trim() } : { name:clean_(s), ai:'' }; }
   function aiText_(ai){
     if (!ai) return '';
-    if (ai === 'GAS') return 'GAS로만 합니다(AI 비용 없음)';
-    return ai.split('+').map(function(k){ k = k.trim(); return AI_[k] || k; }).join(' + ');
+    if (ai === 'GAS') return 'GAS로 합니다. 업무지시를 맡기시면 클AP중과 같은 모델을 씁니다';
+    return ai.split('+').map(function(k){ k = k.trim(); return AI_[k] ? k + ': ' + AI_[k] : k; }).join(' / ');
   }
 
   // 「## 제목」마다 자리 표(첫 칸 「자리」, 둘째 칸 「맡는 일」)를 읽는다. 자리 표가 없는 절(지휘와 보고 등)은 조직도에 넣지 않는다.
@@ -120,6 +121,9 @@
       return '<div class="og-dept">' + seatBtn_('dept', d.n.name, '', '<h4>' + esc_(d.n.name) + '</h4><div>' + esc_(d.desc) + '</div>' + list_('팀', d.seats.map(function(s){ return s.name; })))
         + d.seats.map(function(s){ return seat_(s); }).join('') + '</div>';
     }).join('') + '</div>';
+    var ks = Object.keys(AI_), md = st_.md; // 지금 조직도에 쓰인 이름만
+    ks = ks.filter(function(k){ return new RegExp('^\\|[^|\\n]*\\[(?:[^\\]|]*\\+)?' + k + '(?:\\+[^\\]|]*)?\\]', 'm').test(md); });
+    if (ks.length) h += '<div class="og-ai"><b>AI 종류</b><dl>' + ks.map(function(k){ return '<dt>' + esc_(k) + '</dt><dd>' + esc_(AI_[k]) + '</dd>'; }).join('') + '</dl><p>' + esc_(st_.aiNote || '') + '</p></div>';
     box.innerHTML = h;
   }
 
@@ -189,7 +193,7 @@
     nxCacheFirstOnce_('sysadmin_org_get', {}).then(function(r){
       if (!r || r.error || !r.content) throw new Error((r && r.error) || '업무분장표를 읽지 못했습니다');
       st_.fileId = r.fileId; document.getElementById('ogEdit').style.display = '';
-      if (r.content !== st_.md || r.chief !== st_.chief) { st_.chief = r.chief; st_.md = r.content; render_(); }
+      if (r.content !== st_.md || r.chief !== st_.chief || JSON.stringify([r.ai, r.aiNote]) !== st_.aiKey) { AI_ = {}; (r.ai || []).forEach(function(x){ AI_[x[0]] = x[1]; }); st_.aiNote = r.aiNote || ''; st_.aiKey = JSON.stringify([r.ai, r.aiNote]); st_.chief = r.chief; st_.md = r.content; render_(); }
     }).then(function(){
       if (st_.no === no) st_.loading = false;
       st_.at = Date.now();

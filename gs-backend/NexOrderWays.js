@@ -1,6 +1,6 @@
 // ═══════════════════════════════════════════════════════════════
 // 업무지시 — 넥스가 아닌 구성원의 길 넷 [2026.12.29]
-//   app  = 클로드 앱(클저·클중·클고) — 드라이브 목록에 적어 두면 PC의 밤 작업이 가져가 하고 결과 파일을 남긴다
+//   app  = 클로드 앱(클앱저·클앱중·클앱고) — 드라이브 목록에 적어 두면 PC의 밤 작업이 가져가 하고 결과 파일을 남긴다
 //   free = 무료 제미니(젬AP)        — 그 자리에서 답까지 받아 마친다
 //   flow = 자동 흐름(젬웤)          — 시트에 물음을 넣고 1분 점검이 답을 맞춘다
 //   hand = 제미나이 앱(젬앱)        — 붙여 넣을 글을 마련해 두고 대표가 답을 올리신다
@@ -16,18 +16,18 @@ function or_toNex_(why) { return { toNex: true, why: OR_TO_NEX_ + (why ? '(' + S
 
 function or_viaOf_(ai) {
   ai = String(ai || '');
-  return /클저|클중|클고/.test(ai) ? 'app' : /젬AP/i.test(ai) ? 'free' : /젬웤/.test(ai) ? 'flow' : /젬앱/.test(ai) ? 'hand' : 'nex';
+  return /클앱|클[저중고]/.test(ai) ? 'app' : /젬AP/i.test(ai) ? 'free' : /젬웤/.test(ai) ? 'flow' : /젬앱/.test(ai) ? 'hand' : 'nex';
 }
-// [2026-12-30 나-1] 넥스가 맡는 팀의 AI — 업무분장표 표시 셋: 클AP저 = Haiku 5.5 · 클AP = Sonnet 5.6 · 클AP고 = Opus 5.6. 그 밖([GAS]만·모르는 표시·둘 이상)은 '' = 모델을 적지 않음(기본 모델)
+// [2026-12-30 나-1] 넥스가 맡는 팀의 AI — 업무분장표 표시 셋: 클AP저 = Haiku 5.5 · 클AP중 = Sonnet 5.6 · 클AP고 = Opus 5.6(2026-12-31 세무사님 말씀으로 앱은 클앱저·중·고, API는 클AP저·중·고. 옛 표시 클AP·클저·클중·클고도 그대로 알아본다). 그 밖([GAS]만·모르는 표시·둘 이상)은 '' = 모델을 적지 않음(기본 모델)
 function or_markOf_(ai) {
   var l = String(ai || '').split('+').map(function (x) { return x.trim(); }).filter(function (x) { return /^클AP/i.test(x); });
-  var m = l.length === 1 && /^클AP\s*([저고]?)$/i.exec(l[0]);
+  var m = l.length === 1 && /^클AP\s*([저중고]?)$/i.exec(l[0]);
   return !m ? '' : m[1] === '저' ? 'low' : m[1] === '고' ? 'high' : 'mid';
 }
 // 이 팀 일감에 적을 모델. low를 적지 않은 팀은 클AP저로 적혀 있어도 Sonnet으로 하고 까닭을 장부 기록에 남긴다
 function or_aiFor_(team, ai) {
   var k = or_markOf_(ai), t = or_teamTools_(team);
-  if (k === 'low' && !(t && t.low)) return { model: DEFAULT_MODEL, note: '클AP저로 적혔으나 클AP로 함 — ' + (t ? '세액·금액·주민번호를 다루는 팀' : '도구 표에 없는 팀') };
+  if (k === 'low' && !(t && t.low)) return { model: DEFAULT_MODEL, note: '클AP저로 적혔으나 클AP중으로 함 — ' + (t ? '세액·금액·주민번호를 다루는 팀' : '도구 표에 없는 팀') };
   return { model: k === 'low' ? CASEPROC_AI_LIGHT_MODEL_ : k === 'high' ? HIGH_MODEL : k === 'mid' ? DEFAULT_MODEL : '', note: '' };
 }
 // 팀마다 일감을 시작할 때 꺼내 줄 도구(확정안 3절 표 + 팀 매뉴얼에 적힌 도구). 늘 싣는 도구(Code.js NX_TOOL_LATER_에 없는 것)는 적지 않는다. 표에 없는 팀은 사건만 보고 정한다(가-4)

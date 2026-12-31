@@ -47,7 +47,7 @@ try {
   const ns = load(['NexScreen.js']);
   const acts = ns.NEX_SCREEN_ACTS_ || {};
   // 화면 단추 없이 넥스만 쓰는 입구(서버에 함수가 살아 있음) — 화면에서 안 부른다고 지우지 말 것
-  const NEX_ONLY = { env_watch_get: 1, env_watch_run: 1, doc_regress_run: 1, booking_link_review: 1 };
+  const NEX_ONLY = { env_watch_get: 1, env_watch_run: 1, doc_regress_run: 1, booking_link_review: 1, order_add: 1 }; // order_add: 업무지시는 말씀으로만 맡기셔서 화면 단추가 없다(CommSeams.js 배포 직후 점검도 이 입구를 본다)
   const no = Object.keys(gen).filter((a) => !acts[a]);
   if (no.length && false) block.push('넥스 길이 없는 화면 입구 ' + no.length + '개(NexScreen.js NEX_SCREEN_ACTS_에 갈래·하는 일을 적을 것 — 세무사님 「수동으로 하는 일은 모두 넥스가」): ' + no.join(', '));
   Object.keys(acts).forEach((a) => {
