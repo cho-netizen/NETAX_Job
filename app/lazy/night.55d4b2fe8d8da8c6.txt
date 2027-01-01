@@ -1475,11 +1475,16 @@ function envFetch_(url, opts) {
 // ---------- 1) 법령 개정 감시 ----------
 // 같은 법령명의 판들 중 현행 1개 + 시행 예정 판들을 뽑는다(lawSearch target=eflaw).
 function envLawVersions_(oc, name) {
-  var r = envFetch_('https://www.law.go.kr/DRF/lawSearch.do?OC=' + encodeURIComponent(oc) + '&target=eflaw&type=XML&display=50&query=' + encodeURIComponent(name));
-  if (r.code !== 200) return { error: '법령 검색 실패(' + r.code + ')' };
-  var laws;
-  try { laws = XmlService.parse(r.text).getRootElement().getChildren('law'); } catch (e) { return { error: '법령 검색 응답 해석 실패' }; }
-  var today = envToday_();
+  // [2027-01-01] 예전엔 첫 쪽 50건만 봐서 이름이 짧은 법(상법 등)과 시행령 예정 판을 놓쳤다 — 시행일 늦은 것부터 100건씩, 현행 판이 나올 때까지(여섯 쪽까지)
+  var today = envToday_(), laws = [];
+  for (var pg = 1; pg <= 6; pg++) {
+    var r = envFetch_('https://www.law.go.kr/DRF/lawSearch.do?OC=' + encodeURIComponent(oc) + '&target=eflaw&type=XML&sort=efdes&display=100&page=' + pg + '&query=' + encodeURIComponent(name));
+    if (r.code !== 200) return { error: '법령 검색 실패(' + r.code + ')' };
+    var part;
+    try { part = XmlService.parse(r.text).getRootElement().getChildren('law'); } catch (e) { return { error: '법령 검색 응답 해석 실패' }; }
+    laws = laws.concat(part);
+    if (part.length < 100 || part.some(function (x) { return x.getChildText('법령명한글') === name && /현행/.test(x.getChildText('현행연혁코드') || ''); })) break;
+  }
   var same = laws.filter(function (x) { return x.getChildText('법령명한글') === name; }).map(function (x) {
     return { mst: x.getChildText('법령일련번호'), ef: String(x.getChildText('시행일자') || ''), prom: String(x.getChildText('공포일자') || ''),
       no: x.getChildText('공포번호') || '', kind: x.getChildText('제개정구분명') || '', cur: /현행/.test(x.getChildText('현행연혁코드') || '') };
@@ -1487,6 +1492,9 @@ function envLawVersions_(oc, name) {
   if (!same.length) return { error: '"' + name + '" 검색 결과 없음' };
   var cur = same.filter(function (x) { return x.cur; })[0];
   if (!cur) cur = same.filter(function (x) { return x.ef <= today; }).sort(function (a, b) { return b.ef.localeCompare(a.ef); })[0] || same[0];
+  // [2027-01-01] 시행 당일 새벽엔 법제처가 아직 옛 판을 「현행」으로 준다 — 오늘까지 시행된 더 새 판이 있으면 그것이 현행(1월 1일 시행분을 통째로 놓친 까닭)
+  var due = same.filter(function (x) { return x.ef <= today && x.ef > cur.ef && x.prom >= cur.prom; }).sort(function (a, b) { return b.ef.localeCompare(a.ef) || b.prom.localeCompare(a.prom) || Number(b.no) - Number(a.no); })[0];
+  if (due) cur = due;
   // 시행 예정판 중 현행보다 "나중에 공포된" 것만이 새 개정이다. 예전에 공포돼 미래에 시행되는 조문(예: 2024 공포·2027 시행)을 담은
   // 옛 판은 그 뒤 개정으로 이미 대체돼 현행과 비교하면 거꾸로 된 차이가 나온다. 같은 시행일이 여럿이면 가장 늦게 공포된 판 하나만.
   var byEf = {};
@@ -1551,6 +1559,21 @@ function envImpactedFns_(lawName, articles) {
   articles.forEach(function (a) { var base = String(a.조).split('의')[0], key = String(a.조); (map[key] || map[base] || []).forEach(function (f) { fns[f] = 1; }); });
   return Object.keys(fns).slice(0, 30);
 }
+// 감시/개정대조_장부.json = { 항목: [{ 법령, 판:'시행일_공포번호', 바뀐조문수, 대조조문수, 상태:'닫음'|'진행', 남은것 }] } — 세법개정팀이 조문을 하나하나 대조한 뒤 적는다
+var ENV_LEDGER_ = null, ENV_DBIDX_ = null;
+function envLawGaps_(item, v, st) {
+  if (!ENV_LEDGER_) ENV_LEDGER_ = (envDbJson_('감시', '개정대조_장부.json', { 항목: [] }).항목) || [];
+  if (!ENV_DBIDX_) ENV_DBIDX_ = (typeof lawDbIdx_ === 'function' && lawDbIdx_()) || { 법령: {} };
+  var ent = (ENV_DBIDX_.법령 || {})[String(item.법령).replace(/\s/g, '')], today = envToday_();
+  var day = function (d) { return Math.round((Date.UTC(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8)) - Date.UTC(+today.slice(0, 4), +today.slice(4, 6) - 1, +today.slice(6, 8))) / 86400000); };
+  var all = [v.cur].concat(v.futures), tag = function (x) { return x.ef + '_' + x.no; };
+  if (ent) item.보관함없음 = all.filter(function (x) { return JSON.stringify(ent).indexOf(tag(x)) === -1; }).map(tag);
+  item.대조남음 = all.filter(function (x) { var n = day(x.ef); return n <= 45 && n >= -90 && x.ef >= '20270101'; }).map(function (x) {
+    var g = ENV_LEDGER_.filter(function (l) { return l.법령 === item.법령 && l.판 === tag(x); })[0];
+    if (g && g.상태 === '닫음' && Number(g.대조조문수) >= Number(g.바뀐조문수)) return null;
+    return { 판: tag(x), 남은날: day(x.ef), 상태: g ? g.상태 + ' ' + (g.대조조문수 || 0) + '/' + (g.바뀐조문수 || '?') : '대조 기록 없음', 남은것: g && g.남은것 || '' };
+  }).filter(Boolean);
+}
 function envWatchLaws_(state, deadline) {
   var oc = PropertiesService.getScriptProperties().getProperty('LAW_OC');
   if (!oc) return { error: 'LAW_OC 인증키 없음' };
@@ -1586,14 +1609,17 @@ function envWatchLaws_(state, deadline) {
     var knownF = st.futures || {};
     item.시행예정 = v.futures.map(function (f) {
       var rec = knownF[f.mst];
+      if (rec && rec.바뀔조문 && rec.바뀔조문수 > rec.바뀔조문.length) rec = null; // [2027-01-01] 80개에서 잘라 둔 옛 목록은 다시 만든다
       if (!rec && Date.now() < deadline && st.hashes) {
         var fh = envLawArticleHashes_(oc, f.mst, f.ef);
-        if (fh) { var fl2 = envFlagged_(fh), d = fl2.length ? fl2 : envDiffArticles_(st.hashes, fh); try { if (d.length && typeof awLawImpact_ === 'function') awLawImpact_(name, d, '시행 예정(' + f.ef + ')'); } catch (e) {} rec = { 바뀔조문: d.slice(0, 80), 바뀔조문수: d.length, 영향함수: envImpactedFns_(name, d), 처음본날: envToday_() }; }
+        if (fh) { var fl2 = envFlagged_(fh), d = fl2.length ? fl2 : envDiffArticles_(st.hashes, fh); try { if (d.length && typeof awLawImpact_ === 'function') awLawImpact_(name, d, '시행 예정(' + f.ef + ')'); } catch (e) {} rec = { 바뀔조문: d.slice(0, 600), 바뀔조문수: d.length, 영향함수: envImpactedFns_(name, d), 처음본날: envToday_() }; }
       }
       if (rec) knownF[f.mst] = rec;
       return { 시행일: f.ef, 공포일: f.prom, 공포번호: f.no, 구분: f.kind, 신규: !!(rec && rec.처음본날 === envToday_()), 바뀔조문: rec ? rec.바뀔조문 : null, 바뀔조문수: rec ? rec.바뀔조문수 : null, 영향함수: rec ? rec.영향함수 : null };
     });
     Object.keys(knownF).forEach(function (k) { if (!v.futures.some(function (f) { return f.mst === k; })) delete knownF[k]; });
+    // [2027-01-01] 법령 보관함에 없는 판 · 전 조문 대조가 끝나지 않은 판(시행 45일 전부터 시행 90일 뒤까지) — 닫힐 때까지 밤마다 다시 알린다
+    try { envLawGaps_(item, v, st); } catch (e) { item.대조오류 = String(e && e.message || e).slice(0, 100); }
     st.futures = knownF; st.mst = v.cur.mst; st.ef = v.cur.ef;
     state.laws[name] = st;
     items.push(item);
@@ -1609,7 +1635,7 @@ var ENV_PREC_TARGETS_ = [
   { target: 'ttSpecialDecc', tag: 'decc', id: '특별행정심판재결례일련번호', title: '사건명', no: '청구번호', date: '의결일자', kind: '조세심판 등 재결' }
 ];
 // 국세청 고시·훈령(행정규칙) — 건물기준시가 고시·사무처리규정 개정 감지
-var ENV_ADMRUL_KEYWORDS_ = ['건물 기준시가', '오피스텔 및 상업용 건물 기준시가', '양도소득세 사무처리규정', '상속세 및 증여세 사무처리규정', '재산평가심의위원회', '경비율', '간이과세']; // [2026-12-04 ㉪] '경비율' — 해마다 국세청 경비율 고시(종소 추계 표 gs-fin/BizRate.js) · '간이과세' — 반년마다 새로 나오는 「간이과세 배제기준」 등 국세청 고시(지침 부가_간이과세 8절·읽기용(md) 원문을 새 판으로)
+var ENV_ADMRUL_KEYWORDS_ = ['건물 기준시가', '오피스텔 및 상업용 건물 기준시가', '양도소득세 사무처리규정', '상속세 및 증여세 사무처리규정', '재산평가심의위원회', '경비율', '간이과세', '연금보험료 지원', '고용보험료의 지원', '건강보험료액의 상한과 하한', '기준소득월액', '사업종류별 산재보험료율', '최저임금']; // [2026-12-04 ㉪] '경비율' — 해마다 국세청 경비율 고시(종소 추계 표 gs-fin/BizRate.js) · '간이과세' — 반년마다 새로 나오는 「간이과세 배제기준」 등 국세청 고시(지침 부가_간이과세 8절·읽기용(md) 원문을 새 판으로)
 function envWatchPrecedents_(state, deadline) {
   var oc = PropertiesService.getScriptProperties().getProperty('LAW_OC');
   if (!oc) return { error: 'LAW_OC 인증키 없음' };
@@ -2215,6 +2241,8 @@ function envWatchForReport_() {
   laws.forEach(function (l) {
     if (l.새로시행) head.push('⚖️ ' + l.법령 + ' 새 개정 시행(' + l.현행.시행일 + ')' + (l.바뀐조문 ? ' — 바뀐 조문 ' + l.바뀐조문.length + '개' + (l.영향함수 && l.영향함수.length ? ', 영향 계산함수 ' + l.영향함수.length + '개' : '') : ''));
     if (l.새로시행) head.push('⚖️ ' + l.법령 + ' — 법령 정비본 갱신 대상' + (l.보정재확인 && l.보정재확인.length ? ', 산식 보정 다시 확인 ' + l.보정재확인.map(function (j) { return '제' + j + '조'; }).join('·') : ''));
+    if (l.보관함없음 && l.보관함없음.length) head.push('📥 ' + l.법령 + ' — 법령 보관함에 없는 판 ' + l.보관함없음.join(', '));
+    (l.대조남음 || []).forEach(function (g) { head.push('⏰ ' + l.법령 + ' ' + g.판 + (g.남은날 > 0 ? ' 시행 ' + g.남은날 + '일 전' : g.남은날 === 0 ? ' 오늘 시행' : ' 시행 ' + (-g.남은날) + '일 지남') + ' — 개정 대조 안 닫힘(' + g.상태 + ')' + (g.남은것 ? ' · ' + String(g.남은것).slice(0, 80) : '')); });
     (l.시행예정 || []).forEach(function (f) { if (f.신규) head.push('⏳ ' + l.법령 + ' 공포됨·시행 예정 ' + f.시행일 + (f.바뀔조문 ? ' — 바뀔 조문 ' + (f.바뀔조문수 || f.바뀔조문.length) + '개' + (f.영향함수 && f.영향함수.length ? ', 영향 계산함수 ' + f.영향함수.length + '개' : '') : '')); });
   });
   ((r.forms && r.forms.items) || []).forEach(function (f) { head.push('📄 서식 ' + (f.이름 || f.법령 || '') + ' — ' + (f.구분 || f.오류)); });
@@ -6856,6 +6884,7 @@ return {
   "envKeyTell_": envKeyTell_,
   "envLawArticleHashes_": envLawArticleHashes_,
   "envLawDbDir_": envLawDbDir_,
+  "envLawGaps_": envLawGaps_,
   "envLawVersions_": envLawVersions_,
   "envOutageMark_": envOutageMark_,
   "envParseDate_": envParseDate_,

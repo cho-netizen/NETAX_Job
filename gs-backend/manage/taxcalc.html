@@ -3078,8 +3078,8 @@ function openTaxReliefJudgeModal_(idx){
         '<div id="ohjResult"></div>' +
         '<div class="taxcalc-asset-head" style="margin-top:14px;"><b>특례 확인</b><span class="taxcalc-field-help" style="margin-left:8px;">다른 주택이 있거나 보유·거주 요건이 모자랄 때 — 확인 결과는 위 판정에 들어갑니다</span></div>' +
         '<div class="taxcalc-field" style="margin-bottom:8px;"><label>적용 조문</label><select id="ohsProvision">' +
-          '<option value="u9">수도권 밖 준공후미분양주택(조특법§98의9, 2024.1.10~2026.12.31 취득)</option>' +
-          '<option value="pd">인구감소지역 주택(조특법§71의2, 2024.1.4~2026.12.31 취득)</option>' +
+          '<option value="u9">수도권 밖 준공후미분양주택(조특법§98의9, 2024.1.10~2027.12.31 취득)</option>' +
+          '<option value="pd">인구감소지역등 주택(조특법§71의2, 2024.1.4~2029.12.31 취득)</option>' +
           '<option value="rh">농어촌주택등(조특법§99의4, 2003.8.1~2028.12.31 취득)</option>' +
           '<option value="pr">1주택+1분양권 보유(소득세법시행령§156의3, 2021.2.17~)</option>' +
           '<option value="tw">일시적 2주택(소득세법시행령§155①)</option>' +
@@ -3110,7 +3110,7 @@ function openTaxReliefJudgeModal_(idx){
           '<div class="taxcalc-field"><label>인구감소지역주택 취득일</label><input type="date" id="pdAcquisitionDate" min="1900-01-01" max="2099-12-31"></div>' +
           '<div class="taxcalc-field checkbox"><input type="checkbox" id="pdPopulationDeclineArea"><label for="pdPopulationDeclineArea">인구감소지역 또는 수도권 밖 인구감소관심지역에 소재</label></div>' +
           '<div class="taxcalc-field checkbox"><input type="checkbox" id="pdWasOneOrFewer"><label for="pdWasOneOrFewer">취득 전 주택·조합원입주권·분양권 중 1채(1개)를 보유한 1세대였음</label></div>' +
-          '<div class="taxcalc-field"><label>지역 종류</label><select id="pdAreaKind"><option value="decline">인구감소지역</option><option value="interest">인구감소관심지역(2025.11.28. 이후 취득)</option></select></div>' +
+          '<div class="taxcalc-field"><label>지역 종류</label><select id="pdAreaKind"><option value="decline">인구감소지역</option><option value="interest">인구감소관심지역(2025.11.28. 이후 취득)</option><option value="other">그 밖의 수도권 밖 지역(2027.1.1. 이후 취득)</option></select></div>' +
           '<div class="taxcalc-field checkbox"><input type="checkbox" id="pdCapital"><label for="pdCapital">수도권(접경지역)에 있음</label></div>' +
           '<div class="taxcalc-field"><label>주택+딸린 토지 기준시가 합계(취득일 현재, 원)</label><input type="text" id="pdStdPrice" placeholder="4억(2025.8.14. 이후 수도권 밖 9억) 이하"></div>' +
           '<div class="taxcalc-field checkbox"><input type="checkbox" id="pdAreaPriceOk"><label for="pdAreaPriceOk">광역시(군 제외)·종전주택과 같은 시군구가 아님(시행령 §68의2①)</label></div>' +
@@ -4795,7 +4795,7 @@ function computeValuationAssetValue(a){
     }
     case 'capitalIncreaseBenefit': {
       const r = window.calculateCapitalIncreaseGiftTaxJS({
-        caseType: a.ciCaseType || 'low_allocated', preValuePerShare: a.ciPreValue, preShares: a.ciPreShares,
+        giftDate: (document.getElementById('giftDate') || {}).value || '', isTreasuryShareDisposal: !!a.ciTreasury, caseType: a.ciCaseType || 'low_allocated', preValuePerShare: a.ciPreValue, preShares: a.ciPreShares,
         issuePricePerShare: a.ciIssuePrice, increasedShares: a.ciIncreasedShares, allocatedShares: a.ciAllocatedShares,
         equalIncreaseShares: a.ciEqualIncreaseShares, deemedAllocatedShares: a.ciDeemedAllocatedShares,
         forfeitedShares: a.ciForfeitedShares, relatedAcquiredShares: a.ciRelatedAcquiredShares,
@@ -4808,7 +4808,7 @@ function computeValuationAssetValue(a){
     }
     case 'capitalReductionBenefit': {
       const r = window.calculateCapitalReductionGiftTaxJS({
-        caseType: a.crCaseType || 'low_price', valuePerShare: a.crValuePerShare, paymentPerShare: a.crPaymentPerShare,
+        giftDate: (document.getElementById('giftDate') || {}).value || '', isTreasuryShareAcquisition: !!a.crTreasury, caseType: a.crCaseType || 'low_price', valuePerShare: a.crValuePerShare, paymentPerShare: a.crPaymentPerShare,
         totalReducedShares: a.crTotalReducedShares, postReductionOwnershipRatio: a.crPostRatio,
         relatedReducedShares: a.crRelatedShares, ownReducedShares: a.crOwnShares, faceValuePerShare: a.crFaceValue,
         priorBenefitsWithinOneYear: (numVal(a.crPriorBenefitsSum) > 0 ? [numVal(a.crPriorBenefitsSum)] : [])
@@ -5129,6 +5129,7 @@ function valuationAssetMethodFieldsHtml(m, a){
     '<div class="taxcalc-field"><label>당초양도자·양수자 소득세 결정세액 합계(재양도일 때만)</label><input type="number" data-field="spPriorTaxesSum" placeholder="원" value="' + (a.spPriorTaxesSum || '') + '"></div>' +
     '<div class="taxcalc-field"><label>재양도가액 증여추정시 증여세액 직접입력</label><input type="number" data-field="spComparisonGiftTax" placeholder="원" value="' + (a.spComparisonGiftTax || '') + '"><span class="taxcalc-field-help">선택, 재양도일 때만 — 비워두면 자동계산</span></div>';
   if (m === 'capitalIncreaseBenefit') return '' +
+    '<div class="taxcalc-field checkbox"><input type="checkbox" data-field="ciTreasury"' + (a.ciTreasury ? ' checked' : '') + '><label>회사의 자기주식 처분(2027.1.1. 이후, §39③) — 아래 「신주」를 자기주식으로, 「발행」을 처분으로 보고 넣음</label></div>' +
     '<div class="taxcalc-field"><label>케이스 구분</label><select data-field="ciCaseType">' +
       '<option value="low_allocated"' + (a.ciCaseType === 'low_allocated' || !a.ciCaseType ? ' selected' : '') + '>저가발행 - 실권주 배정(또는 비주주직접배정·균등초과배정)</option>' +
       '<option value="low_unallocated"' + (a.ciCaseType === 'low_unallocated' ? ' selected' : '') + '>저가발행 - 실권주 미배정(특수관계인이 신주인수)</option>' +
@@ -5150,6 +5151,7 @@ function valuationAssetMethodFieldsHtml(m, a){
     '<div class="taxcalc-field"><label>비주주배정+균등초과인수 신주 총수</label><input type="number" data-field="ciNonShareholderTotalShares" placeholder="주" value="' + (a.ciNonShareholderTotalShares || '') + '"><span class="taxcalc-field-help">고가비주주만</span></div>' +
     '<div class="taxcalc-field"><label>1년 이내 동일유형 이전거래 이익 합계(§43②)</label><input type="number" data-field="ciPriorBenefitsSum" placeholder="원" value="' + (a.ciPriorBenefitsSum || '') + '"><span class="taxcalc-field-help">없으면 비움</span></div>';
   if (m === 'capitalReductionBenefit') return '' +
+    '<div class="taxcalc-field checkbox"><input type="checkbox" data-field="crTreasury"' + (a.crTreasury ? ' checked' : '') + '><label>회사의 자기주식 취득(2027.1.1. 이후, §39의2②) — 아래 「소각」을 취득으로 보고 넣음. 증여일은 대금지급일</label></div>' +
     '<div class="taxcalc-field"><label>케이스 구분</label><select data-field="crCaseType">' +
       '<option value="low_price"' + (a.crCaseType !== 'high_price' ? ' selected' : '') + '>저가소각(시가보다 낮은 대가로 소각 — 다른 대주주등이 이익)</option>' +
       '<option value="high_price"' + (a.crCaseType === 'high_price' ? ' selected' : '') + '>고가소각(시가보다 높은 대가로 소각, 1주당평가액이 액면가 미달일 때 — 소각된 주주 본인이 이익)</option>' +
@@ -6107,6 +6109,8 @@ function renderPropertyCardHtml_(idx, opts){
           '<div class="taxcalc-field" data-show-if="isResidenceHouseSpecial" style="display:none;"><label>임대의무기간 종료일</label><input type="date" data-field="resRentalObligationEndDate" min="1990-01-01" max="2099-12-31"><span class="taxcalc-field-help">아파트 매입임대는 이날 등록이 자동 말소됨. 2027.1.1. 이후 끝나면 양도기한 = 이날부터 1년(§167의3⑪1호)</span></div>' +
           '<div class="taxcalc-field" data-show-if="isResidenceHouseSpecial" style="display:none;"><label>그 밖의 늦은 양도기한</label><input type="date" data-field="resRentalDeadlineLater" min="2027-01-01" max="2099-12-31"><span class="taxcalc-field-help">해당할 때만 — 2027년 뒤 새로 조정대상지역이 된 곳은 공고일부터 1년, 재건축·재개발 대상은 이전고시일부터 1년(§167의3⑪2·3호)</span></div>' +
           '<div class="taxcalc-field checkbox"><input type="checkbox" data-field="isAdjustedArea" id="adj-' + idx + '"><label for="adj-' + idx + '">조정대상지역(2026.5.9까지 양도분은 시행령§167조의3①12호의2 등에 따라 중과 한시배제 자동 적용, 이후 재연장 여부는 별도 확인)</label></div>' +
+          '<div class="taxcalc-field checkbox" data-show-if="isAdjustedArea" style="display:none;"><input type="checkbox" data-field="isSect104_8House" id="s1048-' + idx + '"><label for="s1048-' + idx + '">다주택 중과 완화 대상 주택(소득세법 §104⑧) — 2027년 양도 +5%p(3주택 이상 +10%p), 2028년 +10%p(+15%p). 2026.5.10.~12.31. 양도분은 2027년에 신고할 때만. 대상 주택은 시행령으로 정함(공포 전)</label></div>' +
+          '<div class="taxcalc-field checkbox" data-show-if="isAdjustedArea" style="display:none;"><input type="checkbox" data-field="isSect97_11Apartment" id="s9711a-' + idx + '"><label for="s9711a-' + idx + '">조정대상지역 매입임대아파트(조특법 §97의11①) — 2028년 양도 +10%p(3주택 이상 +15%p)</label></div>' +
           // [2026.10.22 검토대상 변경-2] 2018.1.1.~2021.5.31. 양도 조정지역 분양권 50%의 예외(옛 소득세법 §104①4호 단서·시행령 §167의6) — 분양권일 때만 보임
           '<div class="taxcalc-field checkbox" data-show-if-presale="1"' + (transferAssets[idx] && transferAssets[idx].assetType === 'presale_right' ? '' : ' style="display:none;"') + '><input type="checkbox" data-field="presaleContractBeforeAdjNotice" id="psb-' + idx + '"' + (transferAssets[idx] && transferAssets[idx].presaleContractBeforeAdjNotice ? ' checked' : '') + '><label for="psb-' + idx + '">[분양권, 2018.1.1.~2021.5.31. 양도] 조정지역 공고일 전에 매매계약·계약금 수령(증빙 있음) — 50% 대신 일반 세율(옛 §104①4호 단서)</label></div>' +
           '<div class="taxcalc-field checkbox" data-show-if-presale="1"' + (transferAssets[idx] && transferAssets[idx].assetType === 'presale_right' ? '' : ' style="display:none;"') + '><input type="checkbox" data-field="presaleNoHouseException" id="psn-' + idx + '"' + (transferAssets[idx] && transferAssets[idx].presaleNoHouseException ? ' checked' : '') + '><label for="psn-' + idx + '">[분양권, 같은 기간] 무주택 1세대 · 다른 분양권 없음 · 30세 이상 또는 배우자 있음 — 50% 대신 일반 세율(옛 시행령 §167의6)</label></div>' +
@@ -6316,9 +6320,22 @@ function renderPropertyCardHtml_(idx, opts){
           '<div class="taxcalc-field" data-show-if="unsoldHouseReductionProvision" style="display:none;"><label>5년 시점 기준시가</label><input type="number" data-field="uhFiveYearStandardPrice" placeholder="원"></div>' +
           '<div class="taxcalc-field" data-show-if="unsoldHouseReductionProvision" style="display:none;"><label>양도 당시 기준시가</label><input type="number" data-field="uhTransferStandardPrice" placeholder="원"></div>' +
         '</div>' +
-        '<div class="taxcalc-asset-head" style="margin-top:14px;"><b>공공매입임대주택 건설목적 토지양도 감면(조특법§97의10, 2027.12.31까지 양도분) — 공공주택사업자와 건설·양도 약정을 맺은 주택건설사업자에게 토지를 양도할 때 산출세액의 10%를 자동으로 감면합니다(장기보유(2년 이상) 거래에만 자동 반영됩니다)</b></div>' +
+        '<div class="taxcalc-asset-head" style="margin-top:14px;"><b>공공매입임대주택 건설목적 토지양도 감면(조특법§97의10, 2028.12.31까지 양도분) — 공공주택사업자와 건설·양도 약정을 맺은 주택건설사업자에게 토지를 양도할 때 산출세액의 15%(2026.12.31.까지 양도는 10%)를 자동으로 감면합니다</b></div>' +
         '<div class="taxcalc-grid">' +
           '<div class="taxcalc-field checkbox"><input type="checkbox" data-field="isPublicRentalHousingLand" id="prLand-' + idx + '"><label for="prLand-' + idx + '">이 토지 양도가 §97의10 감면대상임(공공주택사업자와 건설·양도 약정을 맺은 주택건설사업자에게 양도)</label></div>' +
+          '<div class="taxcalc-field checkbox" data-show-if="isPublicRentalHousingLand" style="display:none;"><input type="checkbox" data-field="publicRentalFiledFrom2027" id="prLand27-' + idx + '"><label for="prLand27-' + idx + '">2026.8.13.~12.31. 양도분을 2027.1.1. 이후 신고(15% 적용 — 법률 제22152호 부칙 §59②)</label></div>' +
+        '</div>' +
+        // [2027.01.01] 조특법 §71의3·§97의11⑥ 신설(법률 제22152호)
+        '<div class="taxcalc-asset-head" style="margin-top:14px;"><b>지방 이주자 수도권주택 감면(조특법 §71의3) · 매입임대아파트 공공임대 공급 양도 감면(§97의11⑥) — 2027.1.1.~2028.12.31. 양도분. 대상 주택·지역은 시행령으로 정함(공포 전)</b></div>' +
+        '<div class="taxcalc-grid">' +
+          '<div class="taxcalc-field"><label>§71의3 구분</label><select data-field="sect71_3Type"><option value="">해당 없음</option><option value="senior">60세 이상 — 본인·배우자가 지방 이주(2027년 50%·5억, 2028년 30%·3억)</option><option value="general">그 밖 — 지방 주택을 사서 이주(2027년 25%·2억, 2028년 15%·1억)</option></select></div>' +
+          '<div class="taxcalc-field" data-show-if="sect71_3Type" style="display:none;"><label>이 주택 거주연수(보유기간 중)</label><input type="number" data-field="sect71_3ResidenceYears" placeholder="년"><span class="taxcalc-field-help">5년 이상, 양도일 현재 2년 이상 계속 거주</span></div>' +
+          '<div class="taxcalc-field" data-show-if="sect71_3Type" style="display:none;"><label>양도일 현재 나이(만)</label><input type="number" data-field="sect71_3SellerAge" placeholder="세"></div>' +
+          '<div class="taxcalc-field" data-show-if="sect71_3Type" style="display:none;"><label>이 주택 지분(%)</label><input type="number" data-field="sect71_3SharePct" placeholder="100"><span class="taxcalc-field-help">한도는 주택 하나 기준이라 지분만큼 나눔(§71의3③)</span></div>' +
+          '<div class="taxcalc-field checkbox" data-show-if="sect71_3Type" style="display:none;"><input type="checkbox" data-field="sect71_3NotMet" id="s713n-' + idx + '"><label for="s713n-' + idx + '">못 갖춘 요건 있음(수도권주택 1채만 보유·2년 계속 거주·앞뒤 6개월 안 이주·특수관계인 아닌 사람에게 양도)</label></div>' +
+          '<div class="taxcalc-field checkbox"><input type="checkbox" data-field="isSect97_11PublicSale" id="s9711p-' + idx + '"><label for="s9711p-' + idx + '">§97의11⑥ — 조정대상지역 매입임대아파트를 공공임대로 공급하려는 자에게 양도(2027년 25%·2억, 2028년 15%·1억)</label></div>' +
+          '<div class="taxcalc-field" data-show-if="isSect97_11PublicSale" style="display:none;"><label>전에 받은 §97의11⑥ 감면세액</label><input type="number" data-field="sect97_11PriorReduction" placeholder="원"></div>' +
+          '<div class="taxcalc-field" data-show-if="isSect97_11PublicSale" style="display:none;"><label>이 주택 지분(%)</label><input type="number" data-field="sect97_11SharePct" placeholder="100"></div>' +
         '</div>' +
         // [2026.09.23 신규] 국가양도산지·구조조정대상부동산·장기임대주택 감면(예전엔 별도
         // 계산기였음, 세무사님 지시로 흡수) — 위 공공매입임대주택과 같은 방식으로 자산 카드
@@ -6471,7 +6488,7 @@ function renderSellerRegistry(){
         '<div class="taxcalc-field"><label>[2회째] 그때 쓴 기본공제(원)</label><input type="number" data-slfield="priorFiledBasicDeduction" placeholder="비우면 250만 한도 — 장기거주주택이면 쓴 금액 그대로" value="' + (s.priorFiledBasicDeduction != null ? s.priorFiledBasicDeduction : '') + '"></div>' +
         '<div class="taxcalc-field"><label>[2회째] 이미 신고한 예정신고 산출세액(원)</label><input type="number" data-slfield="priorFiledTaxAmount" placeholder="원" value="' + (s.priorFiledTaxAmount != null ? s.priorFiledTaxAmount : '') + '"><span class="taxcalc-field-help">합산 세액에서 뺌(§107② E, 84호 ⑰)</span></div>' +
         // [2026.10.20 §107②2호] 비사업용 토지·중과 주택 자산 2회째 예정신고 — 그 세율 호의 이미 신고한 몫(한 줄)
-        '<div class="taxcalc-field"><label>[2회째] 다른 세율 호 — 세율</label><select data-slfield="priorFiled2Class">' + [['n10', '비사업용 토지(기본세율 +10%p, §104①8호)'], ['h10', '중과 주택 +10%p'], ['h20', '중과 주택 +20%p'], ['h30', '중과 주택 +30%p']].map(function (o) { return '<option value="' + o[0] + '"' + ((s.priorFiled2Class || 'n10') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select><span class="taxcalc-field-help">§107②2호 — 같은 호 자산을 2회째 신고할 때만</span></div>' +
+        '<div class="taxcalc-field"><label>[2회째] 다른 세율 호 — 세율</label><select data-slfield="priorFiled2Class">' + [['n10', '비사업용 토지(기본세율 +10%p, §104①8호)'], ['h5', '중과 주택 +5%p(§104⑧)'], ['h15', '중과 주택 +15%p(§104⑧·조특법 §97의11)'], ['h10', '중과 주택 +10%p'], ['h20', '중과 주택 +20%p'], ['h30', '중과 주택 +30%p']].map(function (o) { return '<option value="' + o[0] + '"' + ((s.priorFiled2Class || 'n10') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select><span class="taxcalc-field-help">§107②2호 — 같은 호 자산을 2회째 신고할 때만</span></div>' +
         '<div class="taxcalc-field"><label>[2회째] 그 호 이미 신고한 양도소득금액(원)</label><input type="number" data-slfield="priorFiled2Income" placeholder="없으면 비움" value="' + (s.priorFiled2Income != null ? s.priorFiled2Income : '') + '"></div>' +
         '<div class="taxcalc-field"><label>[2회째] 그 호 그때 쓴 기본공제(원)</label><input type="number" data-slfield="priorFiled2Basic" placeholder="비우면 남은 250만 한도" value="' + (s.priorFiled2Basic != null ? s.priorFiled2Basic : '') + '"></div>' +
         '<div class="taxcalc-field"><label>[2회째] 그 호 이미 신고한 예정신고 산출세액(원)</label><input type="number" data-slfield="priorFiled2Tax" placeholder="원" value="' + (s.priorFiled2Tax != null ? s.priorFiled2Tax : '') + '"></div>' +
@@ -7455,6 +7472,12 @@ function collectTransferInput(vals){
     // [2026.09 신규, 2026.10.01 조문번호 정정] 공공매입임대주택 건설목적 토지양도 감면(조특법§97의10,
     // 2026.2.27 개정전 §97의9) — 세액 10% 감면
     isPublicRentalHousingLand: !!vals.isPublicRentalHousingLand,
+    publicRentalFiledFrom2027: !!vals.publicRentalFiledFrom2027,
+    // [2027.01.01] 소득세법 §104⑧·조특법 §71의3·§97의11 신설
+    isSect104_8House: !!vals.isSect104_8House, isSect97_11Apartment: !!vals.isSect97_11Apartment,
+    sect71_3Type: vals.sect71_3Type || '', sect71_3ResidenceYears: numVal(vals.sect71_3ResidenceYears) || 0, sect71_3SellerAge: vals.sect71_3SellerAge === '' || vals.sect71_3SellerAge == null ? '' : numVal(vals.sect71_3SellerAge),
+    sect71_3SharePct: numVal(vals.sect71_3SharePct) || 0, sect71_3NotMet: !!vals.sect71_3NotMet,
+    isSect97_11PublicSale: !!vals.isSect97_11PublicSale, sect97_11PriorReduction: numVal(vals.sect97_11PriorReduction) || 0, sect97_11SharePct: numVal(vals.sect97_11SharePct) || 0,
     // [2026.09.23 신규] 국가양도산지(§85의10, 세액 10% 감면) — 예전 별도 계산기(nf) 흡수.
     isNationalForestLandReduction: !!vals.isNationalForestLandReduction,
     nfIsUrbanArea: !!vals.nfIsUrbanArea,
@@ -13771,8 +13794,8 @@ function renderAcquisitionPane(){
         '<div class="taxcalc-field checkbox"><input type="checkbox" id="atFirstTimeBuyer"><label for="atFirstTimeBuyer">[유상취득·1주택만] 생애최초 주택 구입(§36의3, 본인·배우자 모두 무주택, 취득당시가액 12억원 이하) — 산출세액 200만원(소형·저가주택은 300만원) 한도 공제</label></div>' +
         '<div class="taxcalc-field checkbox"><input type="checkbox" id="atSmallLowValueHousing"><label for="atSmallLowValueHousing">[위 체크시만] 소형·저가주택(전용 60㎡이하+3억(수도권 6억)이하 등) — 한도 300만원</label></div>' +
         '<div class="taxcalc-field"><label>다른 공동취득자가 이미 사용한 감면액</label><input type="number" id="atCoOwnerReliefUsed" placeholder="원"><span class="taxcalc-field-help">§36의3②, 한 주택당 총 감면 한도 300만/200만원을 넘지 않도록 공제 — 아래 "+ 공동취득인 추가"로 취득인을 등록하면 이 칸은 무시되고 순서대로 자동 계산됩니다. 이 칸은 공동취득인을 등록하지 않고 감면 사용액만 알 때만 쓰세요</span></div>' +
-        '<div class="taxcalc-field checkbox"><input type="checkbox" id="atSelfFarmingFarmer"><label for="atSelfFarmingFarmer">[농지만, 유상·상속 모두] 자경농민 농지 감면(§6①, 2년이상 영농종사) — 유상취득은 취득세·지방교육세 50% 경감·농특세 비과세, 상속취득은 §15①2호나목 특례세율(0.3%)이 최종 세액</label></div>' +
-        '<div class="taxcalc-field checkbox"><input type="checkbox" id="atNationalMeritorious"><label for="atNationalMeritorious">국가유공자등 대부금 감면(§29①, 국가유공자법 등에 따른 대부금 수령자)</label></div>' +
+        '<div class="taxcalc-field checkbox"><input type="checkbox" id="atSelfFarmingFarmer"><label for="atSelfFarmingFarmer">[농지만, 유상·상속 모두] 자경농민 농지 감면(§6①, 2년이상 영농종사, 2026.12.31까지 취득) — 유상취득은 취득세·지방교육세 50% 경감·농특세 비과세, 상속취득은 §15①2호나목 특례세율(0.3%)이 최종 세액</label></div>' +
+        '<div class="taxcalc-field checkbox"><input type="checkbox" id="atNationalMeritorious"><label for="atNationalMeritorious">국가유공자등 대부금 감면(§29①, 2026.12.31까지 취득, 국가유공자법 등에 따른 대부금 수령자)</label></div>' +
         '<div class="taxcalc-field checkbox"><input type="checkbox" id="atSmallHouse85"><label for="atSmallHouse85">[위 체크시·주택만] 전용면적 85㎡ 이하 — 대부금 초과분 포함 전액 면제</label></div>' +
         '<div class="taxcalc-field"><label>대부금</label><input type="number" id="atMeritoriousLoan" placeholder="원"><span class="taxcalc-field-help">대부금 한도까지만 비례 면제, 위 체크시·85㎡초과 주택 또는 그 외 부동산만</span></div>' +
         '<div class="taxcalc-field checkbox"><input type="checkbox" id="atChildbirthHousing"><label for="atChildbirthHousing">[주택만] 출산·양육 주택 취득 감면(§36의5, 출산일 전후 5년 이내 12억원 이하 주택, 유상·증여·상속 모두 가능) — 500만원 한도 공제/면제</label></div>' +
@@ -15542,7 +15565,8 @@ function handleTaxCalcClick_(e){
       priorPropertyValueBeforeEminentDomain: numVal(document.getElementById('atPriorEminentDomainValue').value) || 0,
       isAbsenteeOwnerReplacement: document.getElementById('atAbsenteeOwner').checked,
       exclusiveAreaSqm: numVal(document.getElementById('atExclusiveArea').value) || 0,
-      isEupMyeonArea: document.getElementById('atEupMyeonArea').checked
+      isEupMyeonArea: document.getElementById('atEupMyeonArea').checked,
+      acquisitionDate: document.getElementById('atAcquisitionDate').value // [2027.01.01] 2026.12.31. 끝난 지방세 감면 가르기
     };
     // 취득인 01(flat) + 공동취득인들 — 각자의 개인 사정만 뽑아 배열로 통일해서 순회한다.
     const acquirerInputs = [{

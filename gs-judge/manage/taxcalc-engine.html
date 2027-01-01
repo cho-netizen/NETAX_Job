@@ -915,9 +915,17 @@
     return pick(r);
   }
   // 다주택 중과 가산율(+%p, 소수) — 0이면 그 양도일엔 중과 없음(2014.1.1.~2018.3.31.)
-  function multiSurchargeRateAt_(transferDate, houseCount) {
+  // [2027.01.01 소득세법 §104⑧ 신설(법률 제22151호)·조특법 §97의11① 신설(법률 제22152호)] 완화 가산율 — 납세자가 해당 주택임을 표시(t)한 때만.
+  //  §104⑧ 「보유기간 등을 고려하여 대통령령으로 정하는 주택」(시행령 전): 2027년 양도 +5%p(3주택 이상 +10%p), 2028년 양도 +10%p(+15%p). 2026.5.10.~12.31. 양도분도 2027.1.1. 이후 신고하면 +5%p(+10%p) — 부칙 §14②.
+  //  §97의11① 조정대상지역 매입임대아파트: 적용기간(2028.1.1.~12.31., 임대의무기간 중 등은 시행령이 정하는 기간) 양도 +10%p(+15%p).
+  function multiSurchargeRateAt_(transferDate, houseCount, t) {
     const d = String(transferDate || '').slice(0, 10);
     const now = houseCount >= 3 ? 0.30 : 0.20;
+    if (t && d >= '2026-05-10' && d <= '2028-12-31') {
+      const many_ = houseCount >= 3;
+      if (t.isSect104_8House) return d >= '2028-01-01' ? (many_ ? 0.15 : 0.10) : (many_ ? 0.10 : 0.05);
+      if (t.isSect97_11Apartment && d >= '2028-01-01') return many_ ? 0.15 : 0.10;
+    }
     if (!refHistoryOn_() || !d || d >= '2021-06-01') return now;
     const r = refRowAt_(REF_SR_.multi, d);
     return r ? (houseCount >= 3 ? r.three : r.two) : now; // 2014년 전은 표에 없음 — 지금 값(경고는 rateHistoryWarning_)
@@ -1855,7 +1863,13 @@
       const rentalSpecialSkipsSurcharge_ = isRentalSpecial && ['rental_general', 'rental_long'].indexOf(t.rentalSpecialType) === -1;
       isMultiHouseSurcharge = !isOneHouse && !rentalSpecialSkipsSurcharge_ && !!t.isAdjustedArea && multiHouseCount >= 2 && !isMultiHouseSurchargeExcluded && !isReductionHouseExcluded_
         && !t.isMultiHouseRentalExemption
-        && multiSurchargeRateAt_(t.transferDate, multiHouseCount) > 0;
+        && multiSurchargeRateAt_(t.transferDate, multiHouseCount, t) > 0;
+      if (isMultiHouseSurcharge && (t.isSect104_8House || t.isSect97_11Apartment)) {
+        const d27_ = String(t.transferDate || '').slice(0, 10), low_ = multiSurchargeRateAt_(d27_, multiHouseCount, t), std_ = multiSurchargeRateAt_(d27_, multiHouseCount);
+        acquisitionPriceMethodNote += (acquisitionPriceMethodNote ? ' ' : '') + (low_ < std_
+          ? '다주택 중과 완화 세율: 기본세율 +' + Math.round(low_ * 100) + '%p(' + (t.isSect104_8House ? '소득세법 §104⑧' + (d27_ < '2027-01-01' ? '·법률 제22151호 부칙 §14② — 2027.1.1. 이후 예정·확정신고하는 경우만' : '') : '조특법 §97의11①, 과세특례 신청 ⑨') + ') — 대상 주택의 범위는 시행령으로 정하므로 [확인 필요: 시행령 공포 전]. 장기보유특별공제는 ' + (d27_ < '2028-01-01' ? '그대로 배제(§95② — §104⑦ 각 호 자산).' : '2028년 규정으로 따로 확인하세요.')
+          : '다주택 중과 완화 세율(소득세법 §104⑧·조특법 §97의11①)은 이 양도일(' + d27_ + ')에 적용되지 않습니다.');
+      }
       // [2026.11.12 세무사님 결정(확인조치사항 권장안 채택)] 2009.3.16.~2012.12.31. 취득한 주택은 조정대상지역 다주택 중과세율(§104⑦)을 적용하지 않는다 — 법률 제9270호 부칙 §14의
       //  문언은 §104①4~9호(옛 번호)만 들지만, 국세청 해석 재산세제과-1422(2023.12.26.)·477(2024.4.17.)이 §104⑦ 중과도 기본세율로 봄(10억 예에서 약 1.3억 차이). 장특공은
       //  해석대로 2018.4.1.~2022.5.9. 양도분만 배제(§95② 괄호), 그 밖의 양도분은 보유기간대로. 취득일은 실제 취득일(의제취득일 아님) — nonbizAcqWindowExempt_와 같은 창.
@@ -1977,7 +1991,7 @@
     // [2026.11.04 137] §98의2①2호 "§104①3호에도 불구하고 … 기본세율" — 단기 세율까지 빼는지는 그 호 번호가 개정마다 달라 [확인 필요]: 값은 그대로, 알림만
     if (t.unsoldHouseReductionProvision === 'sect98_2' && shortRate !== null) acquisitionPriceMethodNote += (acquisitionPriceMethodNote ? ' ' : '') + '⚠ 지방 미분양주택(§98의2①2호)은 기본세율 — 단기 보유 세율 ' + Math.round(shortRate * 100) + '%를 그대로 두었습니다 [확인 필요: §104①3호 대신 기본세율을 쓰는 범위].';
     const isPoolable = shortRate === null; // 기본세율(누진) 대상, 합산 가능
-    const multiAddRate = isMultiHouseSurcharge ? multiSurchargeRateAt_(t.transferDate, multiHouseCount) : 0;
+    const multiAddRate = isMultiHouseSurcharge ? multiSurchargeRateAt_(t.transferDate, multiHouseCount, t) : 0;
     const nbAcqExempt_ = !!t.isNonBusinessLand && nonbizAcqWindowExempt_(t.acquisitionDate); // [2026.10.20] 법률 제9270호 부칙 제14조
     const nonBusinessLandAdd = t.isNonBusinessLand && !nbAcqExempt_ && !(String(t.transferDate || '').slice(0, 10) >= '2005-01-01' && String(t.transferDate || '').slice(0, 10) < '2014-01-01') ? nonBusinessLandAddAt_(t.transferDate) : 0;
     if (nbAcqExempt_ && String(t.transferDate || '').slice(0, 10) >= '2014-01-01') acquisitionPriceMethodNote += (acquisitionPriceMethodNote ? ' ' : '') + '비사업용 토지지만 2009.3.16.~2012.12.31. 취득(' + String(t.acquisitionDate).slice(0, 10) + ')이라 +10%p 없이 기본세율(법률 제9270호 부칙 제14조①)';
@@ -2189,12 +2203,13 @@
     const d = String(yearDate || '').slice(0, 10);
     opts = opts || {};
     // 2025.1.1. 이후 양도(법률 제20778호 부칙 제15조①): ① 자경 등 + §43·§85의10, ② §77·§77의2·§77의3 따로
-    if (!refHistoryOn_() || !d || d >= '2025-01-01') return { warn: '', groups: [
+    if (!refHistoryOn_() || !d || d >= '2025-01-01') return { warn: opts.pr15 ? '직전 4개 과세기간 수용 등 감면세액에 2027.1.1. 전 §97의10(10%) 감면분은 넣지 마세요(법률 제22152호 부칙 §35③).' : '', groups: [
       [{ 이름: '§133①1호(과세기간 1억원)', 한도: 100000000, set: S133_FARM_.concat(['43', '85_10']) },
         { 이름: '§133①2호가목(5개 과세기간 §70 1억원)', 한도: 100000000, set: ['70'], prior: 'p70' },
         { 이름: '§133①2호나목(5개 과세기간 §66~§70 2억원)', 한도: 200000000, set: S133_FARM_, prior: 'pFarm' }],
-      [{ 이름: '§133②1호(과세기간 §77·§77의2·§77의3 2억원)', 한도: 200000000, set: ['77', '77_2', '77_3'] },
-        { 이름: '§133②2호(5개 과세기간 §77·§77의2·§77의3 3억원)', 한도: 300000000, set: ['77', '77_2', '77_3'], prior: 'pComp' }]] };
+      // [2027.01.01] 2027.1.1. 이후 양도(부칙 §59②로 15%를 고른 2026.8.13.~12.31. 양도 포함)의 §97의10도 이 묶음(법률 제22152호 §133②·부칙 §35①) — 종전 §97의10(10%) 감면은 sec 'other'라 안 들어옴, 직전 감면세액에도 합산하지 않음(부칙 §35③)
+      [{ 이름: d >= '2027-01-01' || opts.pr15 ? '§133②1호(과세기간 §77·§77의2·§77의3·§97의10 2억원)' : '§133②1호(과세기간 §77·§77의2·§77의3 2억원)', 한도: 200000000, set: ['77', '77_2', '77_3', '97_10'] },
+        { 이름: d >= '2027-01-01' || opts.pr15 ? '§133②2호(5개 과세기간 §77·§77의2·§77의3·§97의10 3억원)' : '§133②2호(5개 과세기간 §77·§77의2·§77의3 3억원)', 한도: 300000000, set: ['77', '77_2', '77_3', '97_10'], prior: 'pComp' }]] };
     // 2018.1.1.~2024.12.31. 양도(법률 제15227호 부칙 제2조③): 수용까지 한 묶음
     if (d >= '2018-01-01') return { warn: '', groups: [[
       { 이름: '옛 §133①1호(과세기간 1억원, 수용 포함)', 한도: 100000000, set: S133_FARM_.concat(['43', '85_10', '77', '77_2', '77_3']) },
@@ -2295,6 +2310,48 @@
     return { 근거: "소득세법 시행령 §173④", 판결확정일: fd || undefined, 추가신고기한: due || undefined,
       안내: "보상금 증액(감액) 행정소송 판결로 양도소득금액이 바뀌면 " + (due ? due + "(판결 확정일이 속하는 달의 다음 다음 달 말일)" : "판결 확정일이 속하는 달의 다음 다음 달 말일") + "까지 추가신고·납부(환급이면 그 신고)하면 기한 내 신고로 봅니다 — 그때 늘어난 보상금을 양도가액에 넣어 다시 계산하세요. [확인 필요] 원문은 \"확정신고를 한 자\" — 예정신고만 한 경우도 미치는지 확인." };
   }
+  // [2027.01.01] 조특법 §97의10① 감면율 — 2021.3.16.~2026.12.31. 양도 10%, 2027.1.1.~2028.12.31. 양도 15%(법률 제22152호 부칙 §59①).
+  //  2026.8.13.~12.31. 양도분을 2027.1.1. 이후 예정·확정신고하면 15%를 적용받을 수 있다(부칙 §59② — publicRentalFiledFrom2027). 0이면 대상 기간 밖.
+  function rate9710_(raw) {
+    const d = String((raw && raw.transferDate) || '').slice(0, 10);
+    if (d < '2021-03-16' || d > '2028-12-31') return 0;
+    return d >= '2027-01-01' || (d >= '2026-08-13' && raw.publicRentalFiledFrom2027) ? 0.15 : 0.10;
+  }
+  // [2027.01.01] 조특법 §71의3(수도권 밖으로 이주하는 고령자 등의 수도권주택 감면)·§97의11⑥(조정대상지역 매입임대아파트를 공공임대로 공급하려는 자에게 양도) — 법률 제22152호 신설.
+  //  §71의3①: 2027년 양도 50%·한도 5억원 / 2028년 30%·3억원(양도일 현재 60세 이상 등) · ②: 25%·2억원 / 15%·1억원. 한도는 수도권주택 하나 기준이라 지분이면 안분(③). ①②는 겹쳐 적용 안 함(⑥).
+  //  §97의11⑥: 2027년 양도 25% / 2028년 15%, 거주자별 누적 한도 2억원 / 1억원(⑦, 지분 안분). §133 종합한도에는 들어 있지 않다.
+  //  대상 주택·이주 지역·특수관계인·양수자 범위는 시행령 공포 전이라 해당 여부를 사람이 고르고 [확인 필요]로 알린다.
+  function moveOutReds_(raw, notes, idx) {
+    const out = [], d = String((raw && raw.transferDate) || '').slice(0, 10), y28 = d >= '2028-01-01';
+    const inWin = d >= '2027-01-01' && d <= '2028-12-31';
+    const say = function (구분, ok, 글) { if (notes) notes.push({ idx: idx, 구분: 구분, 적용여부: ok, 안내: 글 }); };
+    const pct = function (v) { const n = Number(v); return n > 0 && n < 100 ? n / 100 : 1; };
+    const k71 = String(raw.sect71_3Type || '');
+    if (k71 === 'senior' || k71 === 'general') {
+      const senior = k71 === 'senior', 구분 = '지방 이주자 수도권주택 감면(§71의3' + (senior ? '①' : '②') + ')', bad = [];
+      if (!inWin) bad.push('양도일(' + (d || '없음') + ')이 2027.1.1.~2028.12.31. 밖');
+      const ry = raw.sect71_3ResidenceYears ? Number(raw.sect71_3ResidenceYears) : null;
+      if (ry != null && ry < 5) bad.push('거주기간 ' + ry + '년 — 보유기간 중 5년 이상 거주해야 함');
+      if (raw.sect71_3SellerAge !== '' && raw.sect71_3SellerAge != null && senior && Number(raw.sect71_3SellerAge) < 60) bad.push('양도일 현재 ' + raw.sect71_3SellerAge + '세 — 60세 이상(배우자 나이 등을 본 예외는 시행령)');
+      if (raw.sect71_3NotMet) bad.push('한 채 보유·2년 계속 거주·앞뒤 6개월 안 이주·특수관계인 아닌 사람에게 양도 가운데 못 갖춘 것이 있음');
+      if (bad.length) say(구분, false, bad.join(' · ') + ' — 조특법 §71의3으로 감면하지 않습니다.');
+      else {
+        const rate = senior ? (y28 ? 0.30 : 0.50) : (y28 ? 0.15 : 0.25), cap = Math.floor((senior ? (y28 ? 3e8 : 5e8) : (y28 ? 1e8 : 2e8)) * pct(raw.sect71_3SharePct));
+        out.push({ key: 'percent', sec: '71_3', rate: rate, label: 구분.replace('감면(§', '감면(조특법 §').replace(/\)$/, ', 세액 ' + Math.round(rate * 100) + '%)'), ownCap: cap, ownCapKey: raw.sect71_3HouseKey ? 'h' + raw.sect71_3HouseKey : undefined, ownCapLabel: '조특법 §71의3③ 한도 ' + cap.toLocaleString() + '원' });
+        say(구분, true, '세액의 ' + Math.round(rate * 100) + '%, 한도 ' + cap.toLocaleString() + '원. 요건: 수도권주택 1채만 보유(이주용 주택 예외), 거주 5년 이상·양도일 현재 2년 이상 계속 거주, 양도일 앞뒤 6개월 안에 ' + (senior ? '본인과 배우자가 이주' : '수도권 밖 주택을 사서 본인과 배우자가 이주') + '. 양도 뒤 5년 안에 수도권 주택을 사거나 수도권으로 다시 이주하면 감면세액과 이자를 냅니다(④⑤). [확인 필요: 대상 주택·지역은 시행령 공포 전]');
+      }
+    }
+    if (raw.isSect97_11PublicSale) {
+      const 구분 = '매입임대아파트 공공임대 공급 양도 감면(§97의11⑥)';
+      if (!inWin) say(구분, false, '양도일(' + (d || '없음') + ')이 2027.1.1.~2028.12.31. 밖이라 감면하지 않습니다(적용기간 예외 ⑧ 단서는 시행령 확인).');
+      else {
+        const rate = y28 ? 0.15 : 0.25, sh = pct(raw.sect97_11SharePct), tot = y28 ? 1e8 : 2e8, pr = Math.max(0, Number(raw.sect97_11PriorReduction) || 0);
+        out.push({ key: 'percent', sec: '97_11', rate: rate, label: '매입임대아파트 공공임대 공급 양도 감면(조특법 §97의11⑥, 세액 ' + Math.round(rate * 100) + '%)', ownCap: Math.floor(tot * sh), ownTotal: Math.max(0, tot - pr), ownCapKey: '97_11', ownCapLabel: '조특법 §97의11⑦ 한도(거주자별 ' + (tot / 1e8) + '억원' + (pr ? ' − 전에 감면받은 ' + pr.toLocaleString() + '원' : '') + ')' });
+        say(구분, true, '세액의 ' + Math.round(rate * 100) + '%, 거주자별 누적 한도 ' + (tot / 1e8) + '억원(지분이면 안분). 대상 주택과 양수자(공공지원민간임대·공공매입임대로 공급하려는 자)의 범위는 시행령으로 정함 [확인 필요: 시행령 공포 전]. 과세특례 신청 필요(⑨)');
+      }
+    }
+    return out;
+  }
   function reductions90_(assets, o) {
     const dupA_ = assets.filter(function (a) { return a.reds && a.reds.length > 1; });
     if (!dupA_.length) return reductions90one_(assets, o);
@@ -2368,9 +2425,18 @@
       x.t63 = x.sec === '69' && !!x.half && !!nt && nt < '2016-01-01' && yd_ >= '2016-01-01' && yd_ <= '2017-12-31';
       x.t61 = (x.sec === '69' || x.sec === '69_2') && !!x.half && !!nt && nt < '2018-01-01' && yd_ >= '2018-01-01' && yd_ <= '2019-12-31';
     });
-    const g133 = sect133Groups_(o.yearDate, { t63: reds.some(function (x) { return x.t63; }), t61: reds.some(function (x) { return x.t61; }) });
+    const g133 = sect133Groups_(o.yearDate, { t63: reds.some(function (x) { return x.t63; }), t61: reds.some(function (x) { return x.t61; }), pr15: reds.some(function (x) { return x.sec === '97_10'; }) });
     const cuts = [];
-    const inCap = function (x, cap) {
+    // [2027.01.01] 조문 자체 한도 — 조특법 §71의3③(주택마다, 지분 안분)·§97의11⑦(거주자별 누적, 지분 안분). §133 묶음 밖.
+    const ownLeft_ = {};
+    reds.forEach(function (x) {
+      if (x.ownCap == null) return;
+      const k_ = x.ownCapKey || ('a' + x.idx), cap_ = Math.max(0, Number(x.ownCap) || 0);
+      const left_ = Math.min(cap_, ownLeft_[k_] != null ? ownLeft_[k_] : Infinity), ok_ = Math.min(x.allowed, x.ownTotal != null ? Math.min(left_, Math.max(0, x.ownTotal - (ownLeft_['u' + k_] || 0))) : left_);
+      ownLeft_['u' + k_] = (ownLeft_['u' + k_] || 0) + ok_;
+      if (ok_ < x.allowed) { cuts.push({ 한도: x.ownCapLabel || '조문 한도', 감면받을세액_합계: x.allowed, 감면하지않는금액: x.allowed - ok_ }); x.cut += x.allowed - ok_; x.allowed = ok_; }
+    });
+    const inCap = function (x, cap) { // 묶음에 드는 감면인지
       if (cap.set.indexOf(x.sec) === -1) return false;
       if (x.sec === '77' && cap.low77 && !x.compLow) return false;
       if (x.sec === '77' && cap.high77 && x.compLow) return false;
@@ -2520,7 +2586,7 @@
         : '농지대토 감면(조특법§70)';
       redsS_.push({ key: 'farm', sec: farmSecS_, rate: 1, label: farmlandReductionLabel, notice: t.sect133TransitNoticeDate || t.publicNoticeDate || '', half: !!t.sect133TransitHalfAcquired }); // [J20] 경과조치
       if (core.isEightYearFarmland) {
-        farmlandGateNote = '§69①은 "농지 소재지에 거주하는" 거주자의 8년 이상 직접경작만 감면 대상입니다(재촌+자경 요건을 모두 충족해야 함). 경영이양 직접지불보조금 대상 농지를 한국농어촌공사·농업법인에 2026.12.31까지 양도하는 경우는 예외적으로 3년 이상 경작만으로도 충족됩니다.';
+        farmlandGateNote = '§69①은 "농지 소재지에 거주하는" 거주자의 8년 이상 직접경작만 감면 대상입니다(재촌+자경 요건을 모두 충족해야 함). 경영이양 직접지불보조금 대상 농지를 한국농어촌공사·농업법인에 2027.12.31까지 양도하는 경우는 예외적으로 3년 이상 경작만으로도 충족됩니다.';
       }
     } else if (core.isForestManagementExempt) {
       // 조특법§69의4① — 10년 이상 직접 경영해야 하며(미만이면 감면 없음), 경영기간 구간별로 감면율이
@@ -2533,7 +2599,8 @@
       }
     }
     // 조특법§77①(감면율 연혁은 compRateAt_) — 현금보상·채권보상·3년만기특약·5년만기특약.
-    // §77의2(대토보상, 2026.12.31까지 양도분) — 40% 감면(또는 과세이연 선택 가능하나, 과세이연은 향후
+    // §77·§77의2 기한 2028.12.31.(법률 제22152호, 2027.1.1. 시행 — 종전 2026.12.31.)
+    // §77의2(대토보상, 2028.12.31까지 양도분) — 40% 감면(또는 과세이연 선택 가능하나, 과세이연은 향후
     // 재양도시까지 세액을 이연하는 별도 구조라 이 도구는 감면 선택만 계산한다).
     // §77의3(개발제한구역 매수, 2028.12.31까지 양도분) — 지정일 이전 취득분 40%, 매수청구·사업인정고시일로부터
     // 20년 이전 취득분 25%(①구역 지정 상태·②해제 후 협의매수·수용 모두 세율 동일).
@@ -2543,8 +2610,8 @@
       restricted_zone_40: 0.40, restricted_zone_25: 0.25
     };
     const COMPENSATION_SUNSET_DATE = {
-      cash: '2026-12-31', bond: '2026-12-31', bond_3y: '2026-12-31', bond_5y: '2026-12-31',
-      land_replacement: '2026-12-31',
+      cash: '2028-12-31', bond: '2028-12-31', bond_3y: '2028-12-31', bond_5y: '2028-12-31',
+      land_replacement: '2028-12-31',
       restricted_zone_40: '2028-12-31', restricted_zone_25: '2028-12-31'
     };
     let compensationReduction = 0;
@@ -2933,7 +3000,7 @@
     const baseCore = transferAssetCore(t);
     if (baseCore.error) return orig_;
     const reduction = window.calculateLongTermRentalHouseReductionJS({
-      provision: t.longTermRentalHouseProvision, subType: t.lrSubType,
+      provision: t.longTermRentalHouseProvision, subType: t.lrSubType, transferDate: t.transferDate,
       transferPrice: Number(t.transferPrice) || 0,
       acquisitionPrice: baseCore.acquisitionPrice, necessaryExpenses: baseCore.necessaryExpenses,
       registrationDateValue: Number(t.lrRegistrationValue) || 0,
@@ -3214,8 +3281,8 @@
       restricted_zone_40: 0.40, restricted_zone_25: 0.25
     };
     const COMPENSATION_SUNSET_DATE_M = {
-      cash: '2026-12-31', bond: '2026-12-31', bond_3y: '2026-12-31', bond_5y: '2026-12-31',
-      land_replacement: '2026-12-31',
+      cash: '2028-12-31', bond: '2028-12-31', bond_3y: '2028-12-31', bond_5y: '2028-12-31',
+      land_replacement: '2028-12-31',
       restricted_zone_40: '2028-12-31', restricted_zone_25: '2028-12-31'
     };
     const red90Assets_ = pooled.map(function (c) {
@@ -3230,15 +3297,17 @@
         if (forestRate > 0) reds.push({ key: 'farm', sec: '69_4', rate: forestRate, label: '자경산지감면(안분, ' + Math.round(forestRate * 100) + '%)' });
       }
       let label = null, rate = 0, sec = 'other';
-      // [2026.10.22 검토대상 양도-14] 기간 요건을 단건 도구처럼 확인 — §98의4 "2009.3.16.~2010.2.11. 취득", §97의10① "2027.12.31.까지 … 양도"(2021.3.16. 신설, 법제처 원문)
+      // [2026.10.22 검토대상 양도-14] 기간 요건을 단건 도구처럼 확인 — §98의4 "2009.3.16.~2010.2.11. 취득", §97의10① "2028.12.31.까지 … 양도"(2021.3.16. 신설, 2026.12.22. 개정으로 15%·2028년까지, 법제처 원문)
       const acq984_ = String(c.raw.acquisitionDate || '').slice(0, 10), trf9710_ = String(c.raw.transferDate || '').slice(0, 10);
       if (c.raw.unsoldHouseReductionProvision === 'sect98_4') {
-        if (acq984_ >= '2009-03-16' && acq984_ <= '2010-02-11') { label = '비거주자 특례(조특법§98의4, 2009.3.16~2010.2.11 취득분, 세액 10% 감면)'; rate = 0.10; }
+        if (trf9710_ > '2028-12-31') assetNotes.push({ idx: c.idx, 구분: '비거주자 특례(§98의4)', 적용여부: false, 사유: '양도일(' + trf9710_ + ')이 2028.12.31.을 지나 감면하지 않습니다(조특법 §98의4, 법률 제22152호).' });
+        else if (acq984_ >= '2009-03-16' && acq984_ <= '2010-02-11') { label = '비거주자 특례(조특법§98의4, 2009.3.16~2010.2.11 취득분, 세액 10% 감면)'; rate = 0.10; }
         else assetNotes.push({ idx: c.idx, 구분: '비거주자 특례(§98의4)', 적용여부: false, 사유: '취득일(' + (acq984_ || '없음') + ')이 2009.3.16.~2010.2.11. 밖이라 감면하지 않습니다(조특법 §98의4).' });
       }
       else if (c.raw.isPublicRentalHousingLand) {
-        if (trf9710_ >= '2021-03-16' && trf9710_ <= '2027-12-31') { label = '공공매입임대주택 건설목적 토지양도 감면(조특법§97의10, 세액 10% 감면)'; rate = 0.10; }
-        else assetNotes.push({ idx: c.idx, 구분: '공공매입임대주택 건설 토지(§97의10)', 적용여부: false, 사유: '양도일(' + (trf9710_ || '없음') + ')이 2021.3.16.(신설)~2027.12.31. 밖이라 감면하지 않습니다(조특법 §97의10①).' });
+        const r9710_ = rate9710_(c.raw);
+        if (r9710_ > 0) { label = '공공매입임대주택 건설목적 토지양도 감면(조특법§97의10, 세액 ' + Math.round(r9710_ * 100) + '% 감면)'; rate = r9710_; if (r9710_ === 0.15) sec = '97_10'; }
+        else assetNotes.push({ idx: c.idx, 구분: '공공매입임대주택 건설 토지(§97의10)', 적용여부: false, 사유: '양도일(' + (trf9710_ || '없음') + ')이 2021.3.16.(신설)~2028.12.31. 밖이라 감면하지 않습니다(조특법 §97의10①).' });
       }
       else if (c.raw.isNationalForestLandReduction) {
         const acqTime = new Date(c.raw.acquisitionDate).getTime();
@@ -3258,6 +3327,7 @@
         rate = c.raw._장기임대감면_세액감면율 / 100;
       }
       if (label && rate > 0) reds.push({ key: 'percent', sec: sec, rate: rate, label: label });
+      moveOutReds_(c.raw, assetNotes, c.idx).forEach(function (x) { reds.push(x); }); // [2027.01.01] §71의3·§97의11⑥
       const rate0_ = COMPENSATION_REDUCTION_RATES_M[c.raw.compensationType];
       if (rate0_ !== undefined && !(c.raw.transferDate > COMPENSATION_SUNSET_DATE_M[c.raw.compensationType])) {
         const isEminentDomainOrReplacement = ['cash', 'bond', 'bond_3y', 'bond_5y', 'land_replacement'].indexOf(c.raw.compensationType) !== -1;
@@ -3288,12 +3358,12 @@
     //  filingParams.priorFiledIncomeAmount(A), priorFiledBasicDeduction(그때 쓴 기본공제, 비우면 min(250만, A)), priorFiledTaxAmount(E). A는 누진 묶음의 일반(기본세율) 몫에
     //  과세표준(A − 그때 쓴 기본공제)으로 더하고, E는 산출세액 뒤에 뺀다(⑰ — 가산세·지방소득세는 뺀 뒤 금액 기준).
     //  [2026.10.20 §107②2호 — 회장 지시] 비사업용 토지(§104①8호, 기본세율 + 10%p)·중과 주택(§104⑦ 등, + 10·20·30%p) 자산도 같은 산식 — D가 그 호 세율.
-    //  filingParams.priorFiled107 = [{ rateClass: 'g0'|'n10'|'h10'|'h20'|'h30', income, basicDeduction, tax }] — 엔진 세율 묶음(§104⑤2호 단서, 같은 호끼리)에
+    //  filingParams.priorFiled107 = [{ rateClass: 'g0'|'n10'|'h5'|'h10'|'h15'|'h20'|'h30', income, basicDeduction, tax }] — 엔진 세율 묶음(§104⑤2호 단서, 같은 호끼리)에
     //  그 몫을 가짜 자산(-1, -2, …)으로 넣고 가산율 몫도 더한다. 기본공제는 연 250만원 한 번이라 앞 줄부터 차례로(§103②). 위 세 칸(priorFiledIncomeAmount…)은 'g0' 한 줄과 같다.
     const p107in_ = function (v, d) { return (v === undefined || v === null || v === '') ? d : Math.max(0, Number(v) || 0); };
     const prior107_ = (Array.isArray(filingParams.priorFiled107) ? filingParams.priorFiled107 : [])
       .concat(Number(filingParams.priorFiledIncomeAmount) > 0 ? [{ rateClass: 'g0', income: filingParams.priorFiledIncomeAmount, basicDeduction: filingParams.priorFiledBasicDeduction, tax: filingParams.priorFiledTaxAmount }] : [])
-      .map(function (x) { return { cls: /^(g0|n10|h10|h20|h30)$/.test(String(x && x.rateClass)) ? x.rateClass : 'g0', inc: p107in_(x && x.income, 0), bdIn: x && x.basicDeduction, tax: p107in_(x && x.tax, 0) }; })
+      .map(function (x) { return { cls: /^(g0|n10|h5|h10|h15|h20|h30)$/.test(String(x && x.rateClass)) ? x.rateClass : 'g0', inc: p107in_(x && x.income, 0), bdIn: x && x.basicDeduction, tax: p107in_(x && x.tax, 0) }; })
       .filter(function (x) { return x.inc > 0; });
     // [2026.12.30 §103①단서] 앞선 신고에 장기거주주택이 있어 250만원을 넘겨 뺐으면(그때 쓴 기본공제 칸에 적은 값) 넘는 몫은 연 2,250만원 한도로 따로 센다(2027.1.1. 이후 양도 해만).
     const extraYear103_ = cores.some(function (c) { return String((c.raw && c.raw.transferDate) || '') >= '2027-01-01'; }) ? 22500000 : 0;
@@ -3526,7 +3596,7 @@
     // [2026.10.20 N22 회장 결론] 단기(2년 미만) 자산의 세액감면 — 감면마다 보유 요건 원문을 보면 자경(§69 8년)·축사(§69의2 8년)·어업(§69의3 8년)·
     //  대토(§70 4년+)·자경산지(§69의4 10년)·국가양도산지(§85의10 10년)·수용(§77 사업인정고시일 2년 전 취득)·개발제한구역(§77의3 지정 전 취득)·
     //  장기임대(§97 5년 임대)·구조조정(§43 1999.12.31. 전 취득)·§98의4·미분양 §98계열(2009~2015 취득)은 요건이나 취득 시기상 2년 미만 보유가 될 수 없다.
-    //  보유 요건이 없는 것은 조특법 §97의10(공공매입임대주택 건설용 토지를 주택건설사업자에게 2027.12.31.까지 양도, 세액 10%)뿐 — 예전엔 감면을 합산(장기)
+    //  보유 요건이 없는 것은 조특법 §97의10(공공매입임대주택 건설용 토지를 주택건설사업자에게 2028.12.31.까지 양도, 세액 10%(2027.1.1. 이후 양도 15%))뿐 — 예전엔 감면을 합산(장기)
     //  묶음에서만 계산해, 이 토지를 2년 안에 팔면 감면이 빠졌다. §90① A×(B−C)÷D×E: 단기 자산은 그 자산(또는 같은 가산율 묶음)이 세율 묶음이라
     //  A÷D = 그 자산 산출세액 ÷ 과세표준, B−C = 그 자산 과세표준 → 감면 = 그 자산 산출세액 × 10%. 비교과세 1호 채택 해는 아래 cmp104_에서 A·D를 그 해 전체로.
     //  미등기 자산은 감면 배제(소득세법 §91①) — 넣지 않음.
@@ -3534,8 +3604,8 @@
     shortItems.forEach(function (it, i) {
       const c = it.c;
       if (!(c.raw && c.raw.isPublicRentalHousingLand)) return;
-      const amt = Math.floor(shortResults[i] * 0.10 + 1e-6);
-      if (amt > 0) shortRed_.push({ idx: c.idx, key: 'percent', sec: 'other', rate: 0.10, label: '공공매입임대주택 건설목적 토지양도 감면(조특법§97의10, 세액 10% 감면 — 단기 자산)', base: it.base, B: it.base + it.bd, C: it.bd, share: shortResults[i], raw: amt, allowed: amt, cut: 0, date: String(c.raw.transferDate || ''), A: shortResults[i], D: it.base });
+      const rS_ = rate9710_(c.raw), amt = Math.floor(shortResults[i] * rS_ + 1e-6);
+      if (amt > 0) shortRed_.push({ idx: c.idx, key: 'percent', sec: rS_ === 0.15 ? '97_10' : 'other', rate: rS_, label: '공공매입임대주택 건설목적 토지양도 감면(조특법§97의10, 세액 ' + Math.round(rS_ * 100) + '% 감면 — 단기 자산)', base: it.base, B: it.base + it.bd, C: it.bd, share: shortResults[i], raw: amt, allowed: amt, cut: 0, date: String(c.raw.transferDate || ''), A: shortResults[i], D: it.base });
     });
     let shortReductionTotal_ = shortRed_.reduce(function (t, x) { return t + x.allowed; }, 0);
     percentTaxReductionTotal += shortReductionTotal_;
@@ -5584,8 +5654,8 @@
   window.calculateHoldingCompanyContributionDeferralJS = function (p) {
     p = p || {};
     const contributionDate = p.contributionDate;
-    if (contributionDate && contributionDate > '2026-12-31') {
-      return { 이연적용여부: false, 안내: '조특법§38의2① — 2026.12.31까지 현물출자한 경우에만 적용됩니다.' };
+    if (contributionDate && contributionDate > '2028-12-31') {
+      return { 이연적용여부: false, 안내: '조특법§38의2① — 2028.12.31까지 현물출자한 경우에만 적용됩니다.' };
     }
     if (p.willHoldUntilFiscalYearEnd === false) {
       return { 이연적용여부: false, 안내: '조특법§38의2①1호 — 사업연도 종료일까지 보유해야 합니다.' };
@@ -7714,12 +7784,17 @@
         candidates.push({ finalTax: ft, finalEduTax: fe, finalNaTax: naTax, note: ' §36의3(생애최초 주택 구입 감면, 지방세특례제한법) — 산출세액 ' + tax + '원 중 ' + reduction + '원을 감면해 취득세 ' + ft + '원만 납부합니다(지방교육세도 같은 비율로 감면되어 ' + fe + '원).' + coOwnerNote + ' 취득한 날부터 3년 이내에 매각·증여(배우자 제외)하거나 다른 용도(임대 포함)로 사용하면 감면된 취득세가 추징됩니다(§36의3④) — 이 도구는 그 사후관리를 판정하지 않습니다.' });
       }
     }
-    if (acquisitionType === 'paid' && propertyType === 'farmland' && p.isSelfFarmingFarmer) {
+    // [2027.01.01] 지방세특례제한법 §6①·§29①·§36의4①③ 기한 2026.12.31. — 2027.1.1. 시행 판(법률 제22158호)에도 연장이 없다. 연장 개정이 공포되면 이 날짜를 고친다.
+    const acqOver26_ = String(p.acquisitionDate || '').slice(0, 10) > '2026-12-31';
+    if (acqOver26_ && ((acquisitionType === 'paid' && propertyType === 'farmland' && p.isSelfFarmingFarmer) || p.isNationalMeritorious || p.isJeonseFraudVictimHousing)) {
+      candidates.push({ finalTax: tax, finalEduTax: eduTax, finalNaTax: naTax, note: ' 고른 지방세 감면(' + [p.isSelfFarmingFarmer ? '§6① 자경농민' : '', p.isNationalMeritorious ? '§29① 국가유공자 대부금' : '', p.isJeonseFraudVictimHousing ? '§36의4① 전세사기피해자' : ''].filter(Boolean).join(', ') + ', 지방세특례제한법)은 2026.12.31.까지 취득분만 대상이라 적용하지 않았습니다 — 2027.1.1. 현재 법에 연장 규정이 없습니다. [확인 필요: 연장 개정 공포 여부]' });
+    }
+    if (!acqOver26_ && acquisitionType === 'paid' && propertyType === 'farmland' && p.isSelfFarmingFarmer) {
       const ft = Math.round(tax * 0.5);
       const fe = Math.round(eduTax * 0.5);
       candidates.push({ finalTax: ft, finalEduTax: fe, finalNaTax: 0, note: ' §6①(자경농민 농지 감면, 지방세특례제한법) — 산출세액의 50%를 경감해 취득세 ' + ft + '원만 납부합니다(지방교육세도 50% 감면). 농어촌특별세는 농어촌특별세법§4 10호에 따라 비과세됩니다. 취득일부터 2년 이내 직접 경작을 시작하지 않거나 2년 미만 경작 상태에서 매각·증여·다른 용도 사용시 감면된 취득세가 추징됩니다(§6①단서) — 이 도구는 그 사후관리를 판정하지 않습니다.' });
     }
-    if (p.isNationalMeritorious) {
+    if (p.isNationalMeritorious && !acqOver26_) {
       if (propertyType === 'house' && p.isSmallHouse85sqmOrLess) {
         candidates.push({ finalTax: 0, finalEduTax: 0, finalNaTax: naTax, note: ' §29①1호(국가유공자등 대부금 감면, 지방세특례제한법) — 전용면적 85제곱미터 이하 주택이어서 대부금 초과분을 포함해 취득세 전액을 면제합니다(지방교육세도 전액 감면).' });
       } else {
@@ -7746,7 +7821,7 @@
         candidates.push({ finalTax: ft, finalEduTax: fe, finalNaTax: naTax, note: ' §36의5(출산·양육을 위한 주택 취득 감면, 지방세특례제한법) — 산출세액 ' + tax + '원 중 ' + reduction + '원을 감면해 취득세 ' + ft + '원만 납부합니다(지방교육세도 같은 비율로 감면되어 ' + fe + '원). 유상취득뿐 아니라 증여·상속으로 취득해도 적용됩니다(§36의3과 달리 "유상거래" 제한이 없음). 자녀 출산일부터 5년 이내(출산 전 1년 이내 포함) 취득, 그 결과 1가구1주택이 될 것(취득일부터 3개월 이내 충족 포함) 등 요건은 이 도구가 자동판정하지 않으니 확인 후 적용하세요. 3년 이내 매각·증여(배우자 제외)·다른 용도 사용시 추징됩니다(§36의5②) — 사후관리는 판정하지 않습니다.' });
       }
     }
-    if (p.isJeonseFraudVictimHousing) {
+    if (p.isJeonseFraudVictimHousing && !acqOver26_) {
       const reduction = Math.min(tax, 2000000);
       const ft = tax - reduction;
       const reliefRatio = tax > 0 ? reduction / tax : 0;
@@ -7860,8 +7935,8 @@
       };
     }
 
-    if (type === 'lease_right' && p.isJeonseFraudVictimLeaseRegistration) {
-      return { 산출세액: 0, 지방교육세: 0, 납부세액_합계: 0, 적용근거: '§36의4③(전세사기피해자 지원 감면, 지방세특례제한법) — 전세사기피해자가 본인의 임차권 보호를 위해 신청한 임차권등기명령의 집행에 따른 임차권등기', 안내: '2026.12.31까지 신청분에 대해 등록면허세를 전액 면제합니다.' };
+    if (type === 'lease_right' && p.isJeonseFraudVictimLeaseRegistration && !(String(p.registrationDate || '').slice(0, 10) > '2026-12-31')) {
+      return { 산출세액: 0, 지방교육세: 0, 납부세액_합계: 0, 적용근거: '§36의4③(전세사기피해자 지원 감면, 지방세특례제한법) — 전세사기피해자가 본인의 임차권 보호를 위해 신청한 임차권등기명령의 집행에 따른 임차권등기', 안내: '2026.12.31까지의 임차권등기에 대해 등록면허세를 전액 면제합니다. 2027.1.1. 이후 등기는 현재 법에 연장 규정이 없어 면제되지 않습니다 [확인 필요: 연장 개정 공포 여부].' };
     }
 
     const baseAmount = Number(p.baseAmount);
@@ -8690,8 +8765,8 @@
   };
 
   // [2026.10.06 신규, 재검토110] 국외전출자 국내주식등 과세특례(소득세법 제11절, §118의9~18)
-  // — law.go.kr 원문 직접 확인(현행 조문, 2025.12.23 개정분은 2027.1.1 시행이라 아직 미시행
-  // — 그 경우 해외주식등까지 과세대상에 포함되지만, 현행은 국내주식등만 대상). 출국을 양도로
+  // — law.go.kr 원문 직접 확인(2025.12.23 개정분이 2027.1.1 시행 — 2027.1.1 이후 출국은
+  // 국외주식등까지 과세대상, 그 전 출국은 국내주식등만). 출국을 양도로
   // 의제해 과세하는 완전히 별도 세목이다. 세율은 §118의11에 구체적 숫자가 없고 "다음의 계산식에
   // 따라"로 위임되어 있는데, 대상자산(§94①3호가·나목, 4호다·라목)이 일반 국내주식 대주주
   // 양도세 대상자산과 동일해, 기존 DOMESTIC_STOCK_DAEJUJU_BRACKETS(3억 이하 20%, 초과 25%)를
@@ -8797,6 +8872,7 @@
       과세표준_신고납부: exMonthEndPlus3_(exD_) + '까지 — 납세관리인을 신고했으면 ' + (Number(exD_.slice(0, 4)) + 1) + '-05-31까지(§118의15②, §110①)',
       납부유예_안팔면_납부기한: exMonthEndPlus3_(exAddYears_(exD_, exYrs_)) + '까지 + 이자상당액(§118의16②④, ' + exYrs_ + '년' + (exYrs_ === 10 ? ' — 국외유학 등' : '') + ')',
       납부유예_팔았으면_납부기한: /^\d{4}-\d{2}-\d{2}$/.test(exSold_) ? exMonthEndPlus3_(exSold_) + '까지 + 이자상당액(§118의16③④)' : '실제 양도일이 속하는 달 말일부터 3개월(§118의16③)',
+      오년뒤_재입국_취득가액: '양도소득세를 낸 뒤 출국일부터 5년이 지나 재입국(2027.1.1. 이후)해 그 주식을 실제로 팔 때, 실제 양도가액이 출국일 시가와 같거나 높으면 출국일 시가를 취득가액으로 봄(§118의17⑤, 법률 제22151호 부칙 §15)',
       재입국_증여_상속_환급기간: exD_ + ' ~ ' + exAddYears_(exD_, 5) + ' 사이에 주식을 안 팔고 재입국(거주자)·거주자에게 증여·상속되면 그날부터 1년 안에 환급(납부유예면 취소) 신청(§118의17①) — 보유현황 미신고가산세는 환급 안 됨(③), 증여·상속 환급엔 환급가산금 없음(④)',
       조정공제_경정청구: /^\d{4}-\d{2}-\d{2}$/.test(exSold_) ? exAddYears_(exSold_, 2) + '까지(§118의15⑤)' : '실제 양도일부터 2년 안(§118의15⑤)'
     } : null;
@@ -9122,7 +9198,7 @@
   };
 
   // 수도권 밖의 지역에 있는 준공후미분양주택 취득자에 대한 1세대1주택 비과세 특례 (조특법§98의9,
-  // 2024.1.10~2026.12.31 취득분) — 1주택을 보유한 1세대가 이 기간 중 수도권 밖 준공후미분양주택을
+  // 2024.1.10~2027.12.31 취득분 — 법률 제22152호로 1년 연장) — 1주택을 보유한 1세대가 이 기간 중 수도권 밖 준공후미분양주택을
   // 취득한 후 종전주택을 양도하면, 그 준공후미분양주택은 1세대1주택 비과세(소득세법§89①3호) 판정시
   // 소유주택으로 보지 않는다. 세액 자체를 계산하지 않고 적용 가능 여부만 판정한다 — 적용되면 위 일반
   // 양도세 계산기에서 "1세대1주택 비과세 요건 충족 전제"를 체크하고 종전주택 기준으로 계산하면 된다.
@@ -9132,11 +9208,11 @@
     if (!acquisitionDate) return { error: '준공후미분양주택의 취득일이 필요합니다.' };
     const acqTime = new Date(acquisitionDate).getTime();
     const windowStart = new Date('2024-01-10').getTime();
-    const windowEnd = new Date('2026-12-31').getTime();
+    const windowEnd = new Date('2027-12-31').getTime();
     if (!(acqTime >= windowStart && acqTime <= windowEnd)) {
       return {
         적용여부: false,
-        안내: '취득일이 2024.1.10~2026.12.31 기간을 벗어나 조특법§98의9의 적용대상이 아닙니다.'
+        안내: '취득일이 2024.1.10~2027.12.31 기간을 벗어나 조특법§98의9의 적용대상이 아닙니다.'
       };
     }
     if (!p.isOutsideMetropolitanArea) {
@@ -9161,7 +9237,7 @@
       return { 적용여부: false, 안내: '양도자(사업주체·분양사업자·공사대금으로 받은 시공자)·최초 매매계약·선착순 공급 등 시행령 §98의8① 요건(전용 85㎡ 이하, 취득가액 ' + (limitU9_ / 1e8) + '억원 이하 포함)을 충족하지 못해 적용대상이 아닙니다.' };
     }
     // [2026.11.05 모의사건 267] 2025.12.23. 개정으로 취득 기간이 2026.12.31까지 늘어남(종전 2025.12.31) — 2026년 취득분은 개정 후 조문으로 적용. 신고 때 과세특례신고서 + 확인 날인 매매계약서 사본(시행령 §98의8③).
-    const histU9_ = String(acquisitionDate).slice(0, 10) >= '2026-01-01' ? ' 취득일이 2026년이라 2025.12.23. 개정(기간을 2026.12.31까지 연장)으로 들어온 분 — 개정 전 조문(~2025.12.31)으로 보면 대상이 아니었음.' : '';
+    const histU9_ = String(acquisitionDate).slice(0, 10) >= '2027-01-01' ? ' 취득일이 2027년이라 2026.12.22. 개정(법률 제22152호, 기간을 2027.12.31까지 연장)으로 들어온 분.' : String(acquisitionDate).slice(0, 10) >= '2026-01-01' ? ' 취득일이 2026년이라 2025.12.23. 개정(기간을 2026.12.31까지 연장)으로 들어온 분 — 개정 전 조문(~2025.12.31)으로 보면 대상이 아니었음.' : '';
     return {
       적용여부: true,
       양도주택: '취득 전 보유한 주택(종전주택)',
@@ -10898,6 +10974,13 @@
   // 2호(고가소각) = (지급액-1주당평가액) × 해당주주등의감자주식수
   window.calculateCapitalReductionGiftTaxJS = function (p) {
     p = p || {};
+    // [2027.01.01] 상증법 §39의2② 신설(법률 제22150호, 부칙 제5조) — 자기주식 취득도 이 조의 산식을 준용(2027.1.1. 이후분)
+    let treasuryNote_ = '';
+    if (p.isTreasuryShareAcquisition) {
+      const dT_ = String(p.giftDate || p.giftReceivedDate || '').slice(0, 10);
+      if (dT_ && dT_ < '2027-01-01') return { 과세대상여부: false, 증여의제이익: 0, 납부세액: 0, 안내: '자기주식 취득에 이 조를 준용하는 규정(상증법 §39의2②)은 2027.1.1. 이후분부터입니다(법률 제22150호 부칙 제5조) — 그 전 거래는 이 조로 계산하지 않습니다(다른 증여 규정은 따로 확인).' };
+      treasuryNote_ = ' 자기주식 취득 — 상증법 §39의2② 준용. 주식 수·증여일을 정하는 개정 시행령이 공포되기 전이라 잠정 계산입니다 [확인 필요].';
+    }
     const caseType = p.caseType;
     if (['low_price', 'high_price'].indexOf(caseType) === -1) {
       return { error: 'caseType을 low_price(저가소각)/high_price(고가소각) 중에서 선택하세요.' };
@@ -10935,7 +11018,7 @@
     // §43②·시행령§32의4 — 증여일부터 소급 1년 이내 같은 호(caseType)의 이익이 더 있으면 합산해 기준금액을 계산.
     const thisTransactionGiftAmount = giftAmount;
     const priorBenefitSum = sumPriorBenefitsWithinOneYear(p.priorBenefitsWithinOneYear);
-    const aggNote = priorBenefitSum > 0 ? (' (§43②에 따라 1년 이내 이전거래 이익 ' + priorBenefitSum + '원을 합산한 금액입니다.)') : '';
+    const aggNote = (priorBenefitSum > 0 ? (' (§43②에 따라 1년 이내 이전거래 이익 ' + priorBenefitSum + '원을 합산한 금액입니다.)') : '') + treasuryNote_;
     giftAmount = thisTransactionGiftAmount + priorBenefitSum;
     if (giftAmount < gateThreshold) {
       return {
@@ -11367,7 +11450,7 @@
     };
   };
 
-  // 공공매입임대주택 건설을 목적으로 양도한 토지에 대한 과세특례 (조특법§97의10, 2027.12.31까지
+  // 공공매입임대주택 건설을 목적으로 양도한 토지에 대한 과세특례 (조특법§97의10, 2028.12.31까지
   // 양도분) — Code.js toolCalculatePublicRentalHousingLandReduction와 1:1 대응.
   // [2026.10.01 정정, 재검토102] law.go.kr 조특법 시행령 제97조의10 본문 각주("[제97조의9에서
   // 이동 <2026. 2. 27.>]")로 확인 — 이 조문은 2026.2.27 개정으로 §97의9에서 §97의10으로
@@ -11377,8 +11460,9 @@
     p = p || {};
     const transferDate = p.transferDate;
     if (!transferDate) return { error: '양도일이 필요합니다.' };
-    if (transferDate > '2027-12-31') {
-      return { 적용여부: false, 안내: '양도일이 2027.12.31을 초과하여 조특법§97의10의 적용대상이 아닙니다(적용기한 만료).' };
+    const rPr_ = Math.round(rate9710_(p) * 100);
+    if (!rPr_) {
+      return { 적용여부: false, 안내: '양도일이 2021.3.16.~2028.12.31. 밖이어서 조특법§97의10의 적용대상이 아닙니다(적용기한 만료).' };
     }
     if (p.isNotBuiltWithin3Years && !p.hasJustifiableDelayReason) {
       const originalReductionAmount = Number(p.originalReductionAmount) || 0;
@@ -11394,8 +11478,8 @@
     return {
       적용여부: true,
       전체양도차익: Math.round(totalGain),
-      세액감면율: 10,
-      안내: '조특법§97의10 — 공공매입임대주택을 건설할 주택건설사업자(공공주택사업자와 건설·양도 약정을 체결한 자)에게 2027.12.31까지 주택건설용 토지를 양도하면 그 양도소득세 산출세액의 100분의 10을 감면합니다. 위 일반 양도세 계산기로 전체 양도차익 기준 세액을 계산한 뒤 그 산출세액에서 10%를 차감하세요. 토지를 양도받은 날부터 3년 이내에 공공매입임대주택을 건설해 공공주택사업자에게 양도하지 않으면(인허가 지연 등 부득이한 사유 제외) 감면세액과 이자상당액을 추징합니다.'
+      세액감면율: rPr_,
+      안내: '조특법§97의10 — 공공매입임대주택을 건설할 주택건설사업자(공공주택사업자와 건설·양도 약정을 체결한 자)에게 2028.12.31까지 주택건설용 토지를 양도하면 그 양도소득세 산출세액의 100분의 ' + rPr_ + '을 감면합니다(2027.1.1. 이후 양도 15%, 그 전 10%. 2026.8.13.~12.31. 양도분을 2027년에 신고하면 15% 가능 — 법률 제22152호 부칙 §59②). 15% 감면은 수용 감면과 함께 §133② 한도(1년 2억·5년 3억원)에 들어갑니다. 위 일반 양도세 계산기로 전체 양도차익 기준 세액을 계산한 뒤 그 산출세액에서 ' + rPr_ + '%를 차감하세요. 토지를 양도받은 날부터 3년 이내에 공공매입임대주택을 건설해 공공주택사업자에게 양도하지 않으면(인허가 지연 등 부득이한 사유 제외) 감면세액과 이자상당액을 추징합니다.'
     };
   };
 
@@ -11521,6 +11605,11 @@
       reqNotes_.push('임대주택은 §89①3호 1세대1주택 판정에서 소유주택으로 보지 않음(§97②·§97의2②).');
       reqNotes_.push('주택임대신고서는 임대 개시일부터 3개월 안(시행령 §97③), 감면신청서는 양도한 해 확정신고와 함께 임대사업자 등록증·임대차계약서·임차인 주민등록 자료 첨부(§97④).');
       reqNotes_.push('감면 대상 토지는 건물 연면적의 2배 이내(§97①).');
+      // [2027.01.01] 법률 제22152호(2026.12.22. 공포) — §97①·§97의2①에 양도기한이 생김(2031.12.31., 수도권 아파트 2029.12.31.)
+      const td_ = ymdL_(p.transferDate);
+      if (td_ > '2031-12-31') return { 적용여부: false, 안내: '양도일 ' + td_ + ' — 2031.12.31.까지 양도해야 감면됩니다(조특법 §97①·§97의2①, 수도권 아파트는 2029.12.31.까지).' };
+      if (td_ > '2029-12-31') reqNotes_.push('⚠ 수도권 아파트이면 2029.12.31.까지 양도한 것만 감면됩니다(§97①·§97의2①) — 수도권 아파트인지 확인하세요.');
+      else if (td_ >= '2027-01-01') reqNotes_.push('양도기한: 2031.12.31.까지, 수도권 아파트는 2029.12.31.까지(§97①·§97의2①, 2027.1.1. 시행).');
     } else {
       const acq_ = ymdL_(p.acquisitionDate), ctr_ = ymdL_(p.contractDepositDate), reg_ = ymdL_(p.registrationDate);
       if (acq_ && acq_ > '2018-12-31' && !(ctr_ && ctr_ <= '2018-12-31')) return { 적용여부: false, 안내: '취득일 ' + acq_ + ' — §97의5①1호는 2018.12.31.까지 취득(그때까지 매매계약 체결 + 계약금 납부 포함)한 매입임대주택만. 계약·계약금이 2018년 안이면 contractDepositDate를 넣을 것.' };
@@ -11646,6 +11735,13 @@
   //   이익 = (신주1주당인수가액-증자후1주당평가액) × 미달배정주주의그신주수 × (그특수관계인이인수한신주수/(비주주배정신주+균등초과인수신주총수))
   window.calculateCapitalIncreaseGiftTaxJS = function (p) {
     p = p || {};
+    // [2027.01.01] 상증법 §39③ 신설(법률 제22150호, 부칙 제4조) — 자기주식 처분도 이 조의 산식을 준용(2027.1.1. 이후분)
+    let treasuryNote_ = '';
+    if (p.isTreasuryShareDisposal) {
+      const dT_ = String(p.giftDate || p.giftReceivedDate || '').slice(0, 10);
+      if (dT_ && dT_ < '2027-01-01') return { 과세대상여부: false, 증여의제이익: 0, 납부세액: 0, 안내: '자기주식 처분에 이 조를 준용하는 규정(상증법 §39③)은 2027.1.1. 이후분부터입니다(법률 제22150호 부칙 제4조) — 그 전 거래는 이 조로 계산하지 않습니다(다른 증여 규정은 따로 확인).' };
+      treasuryNote_ = ' 자기주식 처분 — 상증법 §39③ 준용. 주식 수·증여일을 정하는 개정 시행령이 공포되기 전이라 잠정 계산입니다 [확인 필요].';
+    }
     const caseType = p.caseType;
     const validCases = ['low_allocated', 'low_unallocated', 'high_allocated', 'high_unallocated', 'high_nonshareholder'];
     if (validCases.indexOf(caseType) === -1) {
@@ -11707,7 +11803,7 @@
     // §43②·시행령§32의4 — 증여일부터 소급 1년 이내 같은 호(caseType)의 이익이 더 있으면 합산해 기준금액을 계산.
     const thisTransactionGiftAmount = giftAmount;
     const priorBenefitSum = sumPriorBenefitsWithinOneYear(p.priorBenefitsWithinOneYear);
-    const aggNote = priorBenefitSum > 0 ? (' (§43②에 따라 1년 이내 이전거래 이익 ' + priorBenefitSum + '원을 합산한 금액입니다.)') : '';
+    const aggNote = (priorBenefitSum > 0 ? (' (§43②에 따라 1년 이내 이전거래 이익 ' + priorBenefitSum + '원을 합산한 금액입니다.)') : '') + treasuryNote_;
     giftAmount = thisTransactionGiftAmount + priorBenefitSum;
 
     // 게이트 판정 — low_unallocated·high_unallocated는 "이익 3억원 이상 또는 차액비율 30%이상" 중 하나만 충족해도 과세.
@@ -11820,7 +11916,7 @@
     };
   };
 
-  // 인구감소지역 주택 취득자에 대한 1세대1주택 비과세 특례 (조특법§71의2, 2024.1.4~2026.12.31 취득분,
+  // 인구감소지역 주택 취득자에 대한 1세대1주택 비과세 특례 (조특법§71의2, 2024.1.4~2029.12.31 취득분 — 2027.1.1. 이후 취득은 수도권 밖 모든 지역,
   // 현재 시행중) — §98의9와 같은 구조. 1채를 보유한 1세대가 이 기간 중 인구감소지역·인구감소관심지역
   // 주택을 취득한 후 종전주택을 양도하면, 그 주택은 1세대1주택 비과세(소득세법§89①3호·4호) 판정시
   // 소유주택으로 보지 않는다. 세액을 계산하지 않고 적용 가능 여부만 판정한다.
@@ -11830,12 +11926,20 @@
     if (!acquisitionDate) return { error: '인구감소지역주택의 취득일이 필요합니다.' };
     const acqTime = new Date(acquisitionDate).getTime();
     const windowStart = new Date('2024-01-04').getTime();
-    const windowEnd = new Date('2026-12-31').getTime();
+    const windowEnd = new Date('2029-12-31').getTime();
     if (!(acqTime >= windowStart && acqTime <= windowEnd)) {
       return {
         적용여부: false,
-        안내: '취득일이 2024.1.4~2026.12.31 기간을 벗어나 조특법§71의2의 적용대상이 아닙니다.'
+        안내: '취득일이 2024.1.4~2029.12.31 기간을 벗어나 조특법§71의2의 적용대상이 아닙니다.'
       };
+    }
+    // [2027.01.01] 법률 제22152호 §71의2①3호 — 인구감소·관심지역이 아닌 수도권 밖 지역도 대상(2027.1.1. 이후 취득분부터, 부칙 §16). 주택 가액 등 요건은 시행령 — 개정 시행령 전이라 확인 필요
+    const otherPd_ = p.areaKind === 'other';
+    if (otherPd_) {
+      if (String(acquisitionDate).slice(0, 10) < '2027-01-01') return { 적용여부: false, 안내: '인구감소지역·인구감소관심지역이 아닌 수도권 밖 지역의 주택은 2027.1.1. 이후 취득분부터 대상입니다(조특법 §71의2①3호, 법률 제22152호 부칙 §16).' };
+      if (p.isCapitalArea) return { 적용여부: false, 안내: '§71의2①3호는 수도권 밖의 지역만 대상입니다.' };
+      if (!p.wasOneOrFewerBeforeAcquisition) return { 적용여부: false, 안내: '취득 전 주택·조합원입주권·분양권 중 1채(1개)를 보유한 1세대가 아니어서 적용대상이 아닙니다.' };
+      return { 적용여부: null, 안내: '수도권 밖 그 밖의 지역(조특법 §71의2①3호) 주택 — 지역과 취득일은 맞습니다. 다만 주택 가액·소재지 등 세부 요건을 정하는 개정 시행령이 아직 공포되지 않아 적용 여부를 확정하지 않습니다 [확인 필요: 시행령 §68의2 개정].' };
     }
     if (!p.isPopulationDeclineArea) {
       return { 적용여부: false, 안내: '인구감소지역 또는 수도권 밖 인구감소관심지역에 소재한 주택이 아니어서 적용대상이 아닙니다.' };

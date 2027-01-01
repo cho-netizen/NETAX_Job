@@ -10,6 +10,12 @@ const SRC = path.join(__dirname, '..', 'gs-backend', 'Code.js');
 const OUT = path.join(__dirname, '..', 'gs-backend', 'EngineLawMap.js');
 
 const LAW_TOKENS = [
+  // [2027-01-01] 사업세·지방세·4대보험 — 전에는 없어서 이 법들이 바뀌어도 「영향 계산함수」가 비었다
+  [/부가(?:가치세)?(?:법)?\s*시행령|부가령/, '부가가치세법 시행령'], [/부가(?:가치세)?법/, '부가가치세법'],
+  [/법인세법\s*시행령|법인령/, '법인세법 시행령'], [/법인세법/, '법인세법'],
+  [/종부(?:세)?령|종합부동산세법\s*시행령/, '종합부동산세법 시행령'], [/종부세법|종합부동산세법/, '종합부동산세법'],
+  [/지특법|지방세특례제한법/, '지방세특례제한법'], [/지방세법\s*시행령|지방령/, '지방세법 시행령'], [/지방세법/, '지방세법'],
+  [/징수법\s*시행령/, '고용보험 및 산업재해보상보험의 보험료징수 등에 관한 법률 시행령'], [/국민건강보험법\s*시행령/, '국민건강보험법 시행령'], [/장기요양(?:보험)?법\s*시행령/, '노인장기요양보험법 시행령'], [/국민연금법/, '국민연금법'],
   [/조특령|조세특례제한법\s*시행령|조특법\s*시행령/, '조세특례제한법 시행령'],
   [/조특칙|조세특례제한법\s*시행규칙|조특법\s*시행규칙/, '조세특례제한법 시행규칙'],
   [/조특법|조세특례제한법/, '조세특례제한법'],
@@ -40,6 +46,10 @@ function lawFor(prefix, fam) {
 // 서버(Code.js)와 화면 계산엔진(manage/taxcalc*.html — 1세대1주택·장특공제 등 세액 계산 본체가 여기 있다)
 const MANAGE = path.join(__dirname, '..', 'gs-backend', 'manage');
 const files = [{ file: SRC, label: '' }].concat(fs.readdirSync(MANAGE).filter((n) => /^taxcalc.*\.html$/.test(n)).map((n) => ({ file: path.join(MANAGE, n), label: n.replace(/\.html$/, '') + ':' })));
+// [2027-01-01] 사업세 서버(gs-fin — 원천세·4대보험·연말정산·종소·부가·법인)와 판정(JudgeMore.js)도 본다
+const FIN = path.join(__dirname, '..', 'gs-fin');
+fs.readdirSync(FIN).filter((n) => /^Biz.*\.js$/.test(n)).forEach((n) => files.push({ file: path.join(FIN, n), label: n.replace(/\.js$/, '') + ':' }));
+files.push({ file: path.join(__dirname, '..', 'gs-backend', 'JudgeMore.js'), label: 'JudgeMore:' });
 const fns = [];
 let lines = [];
 files.forEach((fi) => {
