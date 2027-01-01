@@ -1784,6 +1784,7 @@ const JOB_AI_TOOLS_ = [
       due: { type: 'string', description: 'create — YYYY-MM-DD, 말씀에 있을 때만 · due — 새 기한' }, priority: { type: 'string', enum: ['법정기한', '급함', '보통'] },
       no_case: { type: 'boolean', description: 'create — 지금 사건과 관련 없는 일이면 true' },
       id: { type: 'string', description: 'answer·move·drop·due — 지시 번호' }, why: { type: 'string', description: 'up·move·due — 까닭' },
+      gem: { type: 'array', description: '제미나이 반박마다', items: { type: 'object', properties: { point: { type: 'string' }, source: { type: 'string', enum: ['있음', '없음', '다름', '확인 못 함'] }, changes: { type: 'boolean' }, take: { type: 'boolean' }, why: { type: 'string' } } } },
       decided: { type: 'array', description: 'report — 위임전결규정이 맡긴 자리에서 스스로 정한 것만', items: { type: 'object', properties: { kind: { type: 'string' }, what: { type: 'string' }, why: { type: 'string' } }, required: ['kind', 'what', 'why'] } },
       result: { type: 'string', description: 'report — 결과(결론 먼저)' }, files: { type: 'array', items: { type: 'string' }, description: 'report — 저장한 파일 주소나 ID' }, blocked: { type: 'string', description: 'report — 못 한 까닭과 세무사님이 정하실 것' }, blocked_kind: { type: 'string', enum: ['답', '서류', '도구', '엇갈림', '정함'], description: 'blocked와 함께' },
       split: { type: 'array', description: 'report — 일을 나누는 자리만. 큰일을 나눈 안', items: { type: 'object', properties: { team: { type: 'string' }, text: { type: 'string', description: '그 팀이 할 몫' }, out: { type: 'string' }, lead: { type: 'boolean', description: '이끄는 팀' }, after: { type: 'array', items: { type: 'string' }, description: '먼저 끝나야 하는 팀' } }, required: ['team', 'text'] } },
@@ -2203,7 +2204,7 @@ function dispatchClientAction0_(body) {
   if (body.action === 'order_list' || body.action === 'order_add' || body.action === 'order_seen' || body.action === 'order_again' || body.action === 'order_answer' || body.action === 'order_move' || body.action === 'order_drop' || body.action === 'order_week' || body.action === 'order_paste') return jsonResponse(or_(body)); // [2026-12-25 업무지시] 업무지시 장부(NexOrders.js)
   // [2026.11.12] 건전세정 사례 모음(TaxGap.js) — 요청 R2611040743, 계획서 "모두 권장대로"
   if (body.action === 'gk_ready' || body.action === 'gk_save') return jsonResponse(gk_(body)); // [2027-01-01] 사건 검토서 → 제미나이 전용창(GemMask.js)
-  if (body.action === 'gm_list' || body.action === 'gm_set' || body.action === 'gm_add' || body.action === 'gm_drop' || body.action === 'gm_reset') return jsonResponse(gm_(body)); // [2027-01-01] 설정 › 조직·지침 › 「제미나이 자문」(GemList.js)
+  if (body.action === 'gm_list' || body.action === 'gm_set' || body.action === 'gm_mode' || body.action === 'gm_add' || body.action === 'gm_drop' || body.action === 'gm_reset') return jsonResponse(gm_(body)); // [2027-01-01] 설정 › 조직·지침 › 「제미나이 자문」(GemList.js)
   if (body.action === 'tax_gap_list') return jsonResponse(taxGapList_());
   if (body.action === 'tax_gap_read') return jsonResponse(taxGapRead_(body));
   if (body.action === 'tax_gap_save') return jsonResponse(taxGapSave_(body, body.by === '넥스' ? '넥스' : '세무사님'));

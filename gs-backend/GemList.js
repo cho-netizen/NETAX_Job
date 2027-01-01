@@ -335,7 +335,7 @@ function gm_hasM_(x) { return /^(op|rb|hd)$/.test(x.w) && x.st !== 'run'; }
 function gm_load_() {
   var raw = PropertiesService.getScriptProperties().getProperty(GM_PROP_);
   if (!raw) return { v: {}, add: [], n: 0 };
-  var d = JSON.parse(raw); return { v: d.v || {}, add: d.add || [], n: d.n || 0 };
+  var d = JSON.parse(raw); return { v: d.v || {}, add: d.add || [], n: d.n || 0, mode: d.mode || '', cap: d.cap || {} };
 }
 // 이 일에 고를 수 있는 방법 — 세법 쟁점(이름 뺀 쟁점이 나가거나 의견·반박으로 시작하는 일)은 통째로 맡기지 않는다
 function gm_ways_(x) {
@@ -373,7 +373,7 @@ function gm_match_(o) {
 }
 // 통째로 맡길 일이면 그 일 — 사건이 딸린 것은 or_viaFor_가 막는다. 먼저 끝난 일의 결과를 받아 하는 지시는 그 결과를 밖으로 보내지 않으니 담당이 한다
 function gm_whole_(o) {
-  var x = gm_match_(o);
+  var x = gm_match_(o); if (x && x.w === 'hd' && GM_PIC_.indexOf(' ' + x.id + ' ') < 0 && gm_mode_(o) === 'save') return null; // 담당이 다시 읽고 고치는 일은 비용이 줄지 않는다
   return x && x.on && GM_VIA_[x.w] && !GM_STOP_.test(String(o.text || '')) && !or_waitIds_(o).length ? x : null;
 }
 // 이 지시가 갈 길. base = 업무분장표 표시로 정한 길. 자리가 이름표에 있으면 표시가 제미나이여도 목록이 정한다
@@ -392,8 +392,8 @@ function gm_note_(o, way) {
 // 맡기는 법(GemHow.js, 쓸 때 받아오는 묶음 ⑦) — 못 받아도 일은 그대로 간다
 function gm_howSafe_(id) { try { return gm_howOf_(id); } catch (e) { console.error('제미나이 자문 — 맡기는 법을 못 받음: ' + e.message); return null; } }
 // 통째로 나가는 글에 붙일 것 / 돌아온 답에 붙일 것
-function gm_howAsk_(o) { var x = gm_whole_(o), h = x && gm_howSafe_(x.id); return h ? '[맡기는 법]\n' + h.ask + '.\n받을 모양: ' + h.form + '.\n정해야 하는데 지시에 없는 것(' + h.give + ')은 흔한 경우로 정하고, 무엇을 그렇게 정했는지 첫 줄에 적어라.\n\n' : ''; }
-function gm_howChk_(o) { var x = gm_whole_(o), h = x && gm_howSafe_(x.id); return h ? '\n\n[받은 뒤 확인] ' + h.chk : ''; }
+function gm_howAsk_(o) { var x = gm_whole_(o), h = x && gm_howSafe_(x.id); return h ? gm_lawAsk_(x) + '[맡기는 법]\n' + h.ask + '.\n받을 모양: ' + h.form + '.\n정해야 하는데 지시에 없는 것(' + h.give + ')은 흔한 경우로 정하고, 무엇을 그렇게 정했는지 첫 줄에 적어라.\n\n' : ''; }
+function gm_howChk_(o) { var x = gm_whole_(o), h = x && gm_howSafe_(x.id); return h ? '\n\n[받은 뒤 확인] ' + h.chk + (gm_isLaw_(x) ? GM_SRC_ : '') : ''; }
 // 전용창 지시마다 여는 법(카드의 「제미나이 전용창에서 하기」) — go 바로 보냄 · up 자료를 먼저 올려야 함(없이 보내면 지어낸다) · pic 그림과 영상(답이 파일이라 직접 내려받으심) · nt 노트북(다른 화면이라 전용창에 넣지 않음)
 var GM_UP_ = ' contract1 contract2 report1 security2 store5 store6 perf5 ', GM_PIC_ = ' content9 content10 ';
 function gm_win_(o) {
@@ -405,6 +405,8 @@ function gm_isResearch_(o) { var x = gm_whole_(o); return !!(x && x.w === 'rs');
 // 일하다 묻기(gemini_ask) — 그 팀에 켜 두신 그 방법의 일이 없으면 보내지 않는다. order가 없으면(대화·사건 지휘) 모든 팀의 것을 본다. 말씀에 제미나이를 짚으셨으면 그대로 묻는다
 function gm_askWhy_(what, order) {
   if (!/^(issue|rebut|research|general)$/.test(what) || (order && /제미나이|제미니/.test(String(order.text || '')))) return '';
+  var md = gm_mode_(order), op = /^(issue|rebut)$/.test(what); if (op && md === 'save') return '비용 우선 모드라 의견과 반박은 묻지 않습니다(검토서 반박만 저절로 나갑니다). 자문 없이 끝내세요.';
+  if (op && md === 'up' && order && order.team && gm_isLaw_({ id: '', w: 'rb', seat: og_idOf_(order.team) })) return ''; // 능력 우선 — 켜 두지 않은 법령 쟁점도 묻는다
   return gm_askItem_(what, order) ? '' : '설정 › 조직·지침 › 「제미나이 자문」에서 켜 두신 일이 아니라 묻지 않았습니다. 자문 없이 끝내세요.';
 }
 // 그 물음에 맞는 켜 두신 일 — 지시에 맞는 것 먼저(전용창에서 따질 일도 사건이 딸리면 담당이 묻는다), 없으면 그 팀의 것
@@ -415,19 +417,25 @@ function gm_askItem_(what, order) {
 function gm_ask_(input, order) {
   var what = String((input && input.do) || ''), why = gm_askWhy_(what, order);
   if (!why && order && order.job && /^(issue|rebut)$/.test(what) && gd_live_()) return gd_ask_(what, input || {}, order); // 전용창(GemDesk.js). PC가 꺼져 있으면 예전 길로
-  return why ? { ok: false, 보냄: false, why: why } : geminiAsk_(input);
+  if (!why && what === 'research') { var y = gm_askItem_(what, order), law = gm_lawAsk_(y, input.question); if (law) input = Object.assign({}, input, { question: law + '[물음]\n' + String(input.question || '') }); }
+  if (why) return { ok: false, 보냄: false, why: why };
+  var r = geminiAsk_(input); // 무료 길의 의견·반박은 검색하지 못한다 — 법령 일이면 그렇게 알린다
+  if (r && r.ok && /^(issue|rebut)$/.test(what) && gm_isLaw_(gm_askItem_(what, order), [input.question, input.issue, input.laws].join(' '))) r.알림 = '⚠ 검색하지 않고 답한 것입니다. 근거로 쓰지 말고 확인할 거리로만 보세요. ' + (r.알림 || '');
+  return r;
 }
 // 이 팀이 일하다 물을 수 있는 일
 function gm_asks_(team) { var seat = og_idOf_(team); return !seat ? [] : gm_items_().filter(function (x) { return x.seat === seat && x.on && GM_DO_[x.w] && x.st === 'go'; }); }
 // 팀 지시문 한 줄 — 켜 둔 일과 묻는 법
 function gm_line_(o) {
-  var l = gm_asks_(o.team), t = or_teamTools_(o.team), x = gm_match_(o), hd = x && x.on && x.w === 'hd' && o.caseId && gm_win_(o).k === 'go', mine = x && x.on && (x.w === 'op' || x.w === 'rb' || hd), h = mine && gm_howSafe_(x.id); if (!l.length && !mine) return t && /gemini_ask/.test(t.t) ? '- 제미나이 자문(gemini_ask)은 켜 두신 일이 없으니 쓰지 않는다.\n' : '';
+  var md = gm_mode_(o), guide = gm_guide_(o); if (md === 'save') return '- 지금은 비용 우선이다. 제미나이 의견과 반박(gemini_ask issue·rebut)은 묻지 않는다.\n' + guide;
+  var lawUp = md === 'up' && gm_isLaw_({ id: '', w: 'rb', seat: og_idOf_(o.team) }); if (lawUp) guide = '- 지금은 능력 우선이다. 결론을 낸 뒤, 결론이 흔들릴 만한 세법 쟁점마다 gemini_ask do=rebut로 한 번씩 묻는다.\n' + guide;
+  var l = gm_asks_(o.team), t = or_teamTools_(o.team), x = gm_match_(o), hd = x && x.on && x.w === 'hd' && o.caseId && gm_win_(o).k === 'go', mine = x && x.on && (x.w === 'op' || x.w === 'rb' || hd), h = mine && gm_howSafe_(x.id); if (!l.length && !mine) return lawUp ? guide : (t && /gemini_ask/.test(t.t) ? '- 제미나이 자문(gemini_ask)은 켜 두신 일이 없으니 쓰지 않는다.\n' : '') + guide;
   return '- 제미나이는 자문역이다(gemini_ask). 대표가 켜 두신 이 일에만 묻는다: ' + l.map(function (y) { return y.t + '(do=' + GM_DO_[y.w] + ')'; }).join(', ') + '. 세액 숫자, 마지막 판정, 고객을 알아볼 말은 묻지 않는다. 답은 의견일 뿐이니 원문으로 확인해 네가 정하고, 막히면 자문 없이 끝낸다.\n'
-    + (o.caseId ? '- 사건의 이름은 바꾸지 말고 그대로 적어 묻는다. GAS가 가려 보내고 답에서 되돌린다.\n' : '') + (mine && !o.gm ? '- 이 지시는 「' + x.t + '」에 해당한다. 결론을 내기 전에 do=' + (hd ? 'rebut' : GM_DO_[x.w]) + '로 한 번 묻고, 무엇을 받아들이고 버렸는지 한 줄로 적는다.\n' + (h ? '  물을 때 줄 것: ' + h.give + ' / 물을 말: ' + h.ask + ' / 받을 모양: ' + h.form + ' / 받은 뒤 확인: ' + h.chk + '\n' : '') : '');
+    + (o.caseId ? '- 사건의 이름은 바꾸지 말고 그대로 적어 묻는다. GAS가 가려 보내고 답에서 되돌린다.\n' : '') + (mine && !o.gm ? '- 이 지시는 「' + x.t + '」에 해당한다. 결론을 내기 전에 do=' + (hd ? 'rebut' : GM_DO_[x.w]) + '로 한 번 묻고, 무엇을 받아들이고 버렸는지 한 줄로 적는다.\n' + (h ? '  물을 때 줄 것: ' + h.give + ' / 물을 말: ' + h.ask + ' / 받을 모양: ' + h.form + ' / 받은 뒤 확인: ' + h.chk + '\n' : '') : '') + guide;
 }
 // 켜 두신 일이 있는 팀에는 묻는 도구를 꺼내 준다(Code.js nxToolTeam_)
 function gm_tools_(t, team) {
-  if (!t || /(^| )gemini_ask( |$)/.test(t.t) || !gm_asks_(team).some(function (x) { return x.w === 'op' || x.w === 'rb'; })) return t;
+  if (!t || /(^| )gemini_ask( |$)/.test(t.t) || !(gm_mode_() === 'up' && gm_isLaw_({ id: '', w: 'rb', seat: og_idOf_(team) })) && !gm_asks_(team).some(function (x) { return x.w === 'op' || x.w === 'rb'; })) return t;
   var c = {}; for (var k in t) c[k] = t[k]; c.t = (t.t ? t.t + ' ' : '') + 'gemini_ask'; return c;
 }
 function gm_nightOn_(kind) { var l = gm_items_().filter(function (x) { return x.st === 'run' && x.why === kind; }); return !l.length || l[0].on; }
@@ -459,7 +467,8 @@ function gm_view_() {
       rest: mine.filter(function (x) { return !x.can; }).map(function (x) { return { t: x.t, c: x.st === 'no' && x.c === 1 ? 0 : x.c, why: x.c === 3 ? x.why : '' }; }) };
   });
   var use = ''; try { use = gd_useLine_(); } catch (e) { use = '쓴 몫을 읽지 못함'; }
-  return { success: true, groups: groups, warn: warn, use: use };
+  var d = {}; try { d = gm_load_(); } catch (e) {}
+  return { success: true, groups: groups, warn: warn, use: use, mode: d.mode || '', cap: { C: gd_cap_('C'), N: gd_cap_('N'), H: gd_cap_('H') }, pace: gm_pace_() };
 }
 function gm_save_(fn) {
   var r = withLock_(8000, function () {
@@ -482,6 +491,11 @@ function gm_(body) {
         if (gm_ways_(x).indexOf(w) < 0) return '이 일은 그 방법으로 맡길 수 없습니다.';
         if (on === x.rec && w === x.w0 && m === x.m0) delete d.v[x.id]; else d.v[x.id] = m === x.m0 ? [on ? 1 : 0, w] : [on ? 1 : 0, w, m];
       });
+    }
+    if (a === 'gm_mode') {
+      var mo = String(body.mode || ''), cp = body.cap; if (['', 'up', 'save'].indexOf(mo) < 0) return { success: false, message: '없는 모드입니다.' };
+      if (cp && ['C', 'N', 'H'].some(function (k) { return !(Number(cp[k]) >= 0 && Number(cp[k]) <= 1000) || Number(cp[k]) % 1; })) return { success: false, message: '한도는 0에서 1000까지 숫자로 적으세요.' };
+      return gm_save_(function (d) { d.mode = mo; if (cp) d.cap = { C: Number(cp.C), N: Number(cp.N), H: Number(cp.H) }; });
     }
     if (a === 'gm_add') {
       var t = String(body.text || '').replace(/[「」|\s]+/g, ' ').trim(), s = String(body.seat || ''), w = String(body.way || '');
@@ -506,7 +520,14 @@ function gm_(body) {
 var GD_FILE_ = '_제미나이차례.json', GD_OPEN_ = 'GD_OPEN', GD_PARK_ = 'GD_PARK';
 var GD_NM_ = { C: 'Carbon', N: 'Neon', H: 'Helium' }, GD_KO_ = { C: '카본', N: '네온', H: '헬륨' };
 // 구글 안내(업무용, 2027-01-01 확인): 5시간에 카본 10·네온 30·헬륨 100, 모델마다 따로 셈. 세무사님이 직접 쓰실 몫을 남긴다
-var GD_SPAN_ = 5 * 3600000, GD_CAP_ = { C: 7, N: 24, H: 80 };
+var GD_SPAN_ = 5 * 3600000, GD_CAP_ = { C: 7, N: 24, H: 80 }, GD_KEEP_ = 2;
+function gd_cap_(m) { try { var c = gm_load_().cap[m]; return c === undefined ? GD_CAP_[m] : c; } catch (e) { return GD_CAP_[m]; } } // 구글 요금제를 바꾸시면 설정에서 고치신다
+// 모드 — '' 보통 · up 능력 우선 · save 비용 우선. 지시에 적으신 말이 설정보다 먼저다
+function gm_mode_(o) {
+  var t = String((o && o.text) || ''); if (/능력\s?(?:을\s?)?우선/.test(t)) return 'up'; if (/비용\s?(?:을\s?)?우선/.test(t)) return 'save'; if (/보통\s?모드/.test(t)) return '';
+  try { return gm_load_().mode; } catch (e) { return ''; }
+}
+var GM_SRC_ = '. 찾은 곳의 주소와 옮긴 문장이 없는 것은 근거로 쓰지 않기';
 var GD_HEAD_ = '[제미나이 자문 — ', GD_NONE_ = '[제미나이를 거치지 못함] ', GD_CAME_ = '제미나이 반박이 왔다';
 var GD_MIN_ = 60000;
 function gd_seen_() { var t = +CacheService.getScriptCache().get('gd_seen') || 0; return t ? Date.now() - t : Infinity; }

@@ -113,6 +113,24 @@ var GM_HOW_ = {
 };
 var GM_HOW_MY_ = '맡기는 일의 목적, 읽을 분, 꼭 넣을 것(이름·금액 없이)|준 것만으로 하고, 모르는 것은 지어내지 말고 확인 필요라고 적어라|결과를 먼저, 까닭은 짧게|숫자와 사실을 원문으로 보고 아닌 것은 버리기'; // 세무사님이 더하신 일
 
+// [2027-01-01] 법령 일에만 붙이는 조건 — 세무사님 「법령과 관련된 것은 반드시 <검색하여>라는 조건을 붙여주어야 한다」 「컨텐츠와 같은 법령외에는 그렇게 할 필요가 없다」
+//  원문을 함께 주는 일(지침 맞대기·개정 전후 견주기·판결문 요지)과 준 자료에서만 찾는 노트북은 빼 둔다
+var GM_LAW_SEAT_ = ' hold transfer inherit stock advice appeal review judge value law taxlaw ', GM_LAW_ID_ = ' book1 pay3 ', GM_LAW_NOT_ = ' stock1 law4 law7 law8 law9 taxlaw4 taxlaw5 ';
+var GM_LAW_TEXT_ = '[찾는 법] 반드시 검색하여 답하라. 외운 것으로 답하지 마라.\n'
+  + '1. 국가법령정보센터, 국세법령정보시스템, 조세심판원, 대법원, 국세청의 자료를 먼저 보라. 블로그와 카페의 글은 근거로 대지 마라.\n'
+  + '2. 일이 일어난 때에 시행되던 조문을 찾고, 부칙의 적용례와 경과조치까지 보라. 때가 적혀 있지 않으면 오늘 시행되는 것으로 보고 그렇게 적어라.\n'
+  + '3. 본문만 보지 말고 단서, 각 호, 시행령, 시행규칙까지 보라.\n'
+  + '4. 근거마다 조문이나 문서의 번호, 시행일이나 선고한 날, 찾은 곳의 주소를 적고 그 문장을 그대로 짧게 옮겨라. 주소는 링크로 걸지 말고 글자로 적어라.\n'
+  + '5. 결론에 불리한 것도 찾아 적어라.\n'
+  + '6. 찾지 못한 것은 「검색했으나 못 찾음」이라고 적고 짐작으로 채우지 마라.\n\n';
+// 날짜를 며칠 옮겨 보내는 물음(사건에 묶이지 않은 것)에만 — 그 며칠 사이에 시행일이 끼면 다른 법을 찾아온다
+var GM_LAW_DAY_ = '글 속 날짜는 앞뒤 열이틀 안에서 옮겨 적은 것이다. 그 사이에 시행일이 있으면 바뀌기 전과 뒤를 모두 적어라.\n\n';
+function gm_isLaw_(x, text) {
+  if (!x) return /세법|조문|법령|시행령|시행규칙|부칙|판례|예규|심판례|과세|세율|공제|감면|제\s?\d+조/.test(String(text || ''));
+  var id = ' ' + x.id + ' '; return /^(op|rb|rs|hd)$/.test(x.w) && GM_LAW_NOT_.indexOf(id) < 0 && (GM_LAW_ID_.indexOf(id) >= 0 || GM_LAW_SEAT_.indexOf(' ' + x.seat + ' ') >= 0);
+}
+function gm_lawAsk_(x, text) { return gm_isLaw_(x, text) ? GM_LAW_TEXT_ : ''; }
+
 // 번호 → {give 줄 것, ask 시킬 말, form 받을 모양, chk 받은 뒤 확인}
 function gm_howOf_(id) {
   var p = (Object.prototype.hasOwnProperty.call(GM_HOW_, id) ? GM_HOW_[id] : GM_HOW_MY_).split('|');

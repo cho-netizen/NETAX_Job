@@ -6,7 +6,7 @@ const c = { console: { log() {}, error() {} }, Utilities: { formatDate: () => '2
 const pick = (re) => { const m = re.exec(code); if (!m) throw new Error('못 찾음 ' + re); return m[0].replace(/^const /, 'var '); };
 vm.runInContext([/^(?:var|const) CPF_SURNAME_ = .*$/m, /^(?:var|const) CPF_SURNAME2_ = .*$/m, /^const REPORT_SFORM_LABELS_ = .*$/m].map(pick).join('\n')
   + '\n' + pick(/^const REPORT_KINDS_ = \[[\s\S]*?^\]\.concat\(.*$/m) + '\n' + pick(/^function reportKindOf_\(x\) \{[\s\S]*?^\}/m), c);
-['NameWords.js', 'FreeGate.js', 'GemMask.js'].forEach((f) => vm.runInContext(fs.readFileSync(path.join(G, f), 'utf8').replace(/^(const|let) /gm, 'var '), c));
+['NameWords.js', 'FreeGate.js', 'GemHow.js', 'GemMask.js'].forEach((f) => vm.runInContext(fs.readFileSync(path.join(G, f), 'utf8').replace(/^(const|let) /gm, 'var '), c));
 // 가짜 드라이브
 let files = {}, seq = 0, store = null, logs = [];
 const F = (name, text) => { const id = 'f' + (++seq); files[id] = { id, name, text, t: seq }; return id; };

@@ -238,7 +238,7 @@ function gk_(body) {
       if (text.length < 30) return Object.assign(base, { ok: false, why: '검토서에 글이 없습니다' });
       if (text.length > GK_MAX_) return Object.assign(base, { ok: false, why: '글이 너무 깁니다(' + text.length + '자, 한 번에 ' + GK_MAX_ + '자까지)' });
       var m = gk_case_(id, '', text, { allow: (Array.isArray(body.allow) ? body.allow.slice(0, 60) : []).map(String) });
-      var send = m.ok ? m.text.slice(0, m.text.length - m.body.length) + GK_ASK_ + m.body : '';
+      var send = m.ok ? m.text.slice(0, m.text.length - m.body.length) + GM_LAW_TEXT_ + GK_ASK_ + m.body : '';
       return Object.assign(base, { ok: !!m.ok, why: m.why || '', stop: m.stop || [], n: (m.list || []).length, send: send });
     }
     var ans = String(body.answer || '').trim(); if (ans.length < 20) return { success: false, message: '받은 답이 비어 있어 저장하지 않았습니다' };

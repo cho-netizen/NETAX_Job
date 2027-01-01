@@ -31,15 +31,16 @@ function gd_put_(e) {
   var r = gd_edit_(function (b, now) {
     var old = b.q.filter(function (x) { return x.h === e.h && (x.caseId || '') === (e.caseId || '') && x.kind !== 'order' && e.kind !== 'order' && x.st !== 'no'; }).pop();
     if (old) return { old: old };
-    e.id = gd_id_(); e.at = now; e.st = 'wait'; e.until = now + (e.urgent ? 30 : e.want === 'C' ? 310 : 120) * GD_MIN_; b.q.push(e); return { id: e.id };
+    e.id = gd_id_(); e.at = now; e.st = 'wait'; e.until = now + (e.mode === 'save' ? 15 : e.mode === 'up' ? (e.urgent ? 90 : 620) : e.urgent ? 30 : e.want === 'C' ? 310 : 120) * GD_MIN_; b.q.push(e); return { id: e.id };
   });
   if (!r || r.error) throw new Error((r && r.error) || '차례에 세우지 못함'); return r;
 }
-function gd_left_(b, m, now) { return (b.stop[m] || 0) > now ? 0 : Math.max(0, GD_CAP_[m] - b.use.filter(function (u) { return u.m === m && now - u.at < GD_SPAN_; }).length); }
+function gd_left_(b, m, now) { return (b.stop[m] || 0) > now ? 0 : Math.max(0, gd_cap_(m) - b.use.filter(function (u) { return u.m === m && now - u.at < GD_SPAN_; }).length); }
 // 지금 쓸 모델 — 무거운 일(카본)은 낮은 모델로 돌리지 않고 기다린다. 한 사건에 카본은 한 번(검토서를 고쳐 다시 반박받는 것은 따로)
 function gd_model_(b, e, now) {
-  var w = e.want; if (w === 'C' && e.caseId && e.kind !== 'review' && b.q.some(function (x) { return x !== e && x.caseId === e.caseId && x.m === 'C' && x.sent; })) w = 'N';
+  var w = e.want; if (w === 'C' && e.caseId && e.kind !== 'review' && e.mode !== 'up' && b.q.some(function (x) { return x !== e && x.caseId === e.caseId && x.m === 'C' && x.sent; })) w = 'N';
   if (w === 'N' && !gd_left_(b, 'N', now)) w = 'H';
+  if (w === 'C' && !e.urgent && !e.caseId && gd_left_(b, 'C', now) <= GD_KEEP_) return ''; // 급한 일과 사건의 몫을 남긴다
   return gd_left_(b, w, now) ? w : '';
 }
 function gd_no_(e, why) { e.st = 'no'; e.why = String(why || '까닭 모름').slice(0, 200); e.text = ''; }
@@ -71,7 +72,7 @@ function gd_end_(e) {
 function gd_orderBack_(e) {
   var done = e.st === 'done';
   if (done && e.pic) { or_finish_(e.orderId, e.job, { result: '제미나이가 만들어 두었습니다. 여기서 보고 내려받으세요: ' + (e.url || 'https://gemini.google.com/app') + (e.ans ? '\n\n' + e.ans : '') }); return; }
-  var r = or_set_(e.orderId, e.job, function (x) { if (x.status !== '하는 중') return false; gd_handOver_(x, done ? e.by : '', done ? e.ans : e.why); });
+  var r = or_set_(e.orderId, e.job, function (x) { if (x.status !== '하는 중') return false; gd_handOver_(x, done ? e.by : '', done ? gd_noSrc_(e) + e.ans : e.why); });
   if (r && r.success) or_kick_();
 }
 // 통째로 맡긴 일의 답을 담당에게 — 「받음」으로 돌려 담당이 차례대로 이어 한다
@@ -89,7 +90,7 @@ function gd_say_(s) {
 // ---------- 통째로 맡긴 지시(전용창) ----------
 function gd_order_(o) {
   var w = gm_win_(o), x = gm_whole_(o); if (w.k !== 'go' && w.k !== 'pic') return; // 자료를 올려야 하는 일과 노트북은 세무사님이 여신다
-  gd_put_({ kind: 'order', orderId: o.id, job: o.job, team: o.team, title: w.t || o.text.slice(0, 60), text: o.result, pic: w.k === 'pic' ? 1 : 0, want: gm_modelOf_(x), rank: or_rank_(o), urgent: gd_urgent_(o) });
+  gd_put_({ kind: 'order', orderId: o.id, job: o.job, team: o.team, title: w.t || o.text.slice(0, 60), text: o.result, law: gm_isLaw_(x) ? 1 : 0, pic: w.k === 'pic' ? 1 : 0, mode: gm_mode_(o), want: gm_isLaw_(x) && gm_mode_(o) === 'up' ? 'C' : gm_modelOf_(x), rank: or_rank_(o), urgent: gd_urgent_(o) });
 }
 // 차례에 못 섰거나 줄이 사라진 지시 — 여섯 시간 넘으면 담당이 혼자
 function gd_handTick_(o, age) { if (age > 360 * GD_MIN_ && /^(go|pic)$/.test(gm_win_(o).k)) gd_orderBack_({ orderId: o.id, job: o.job, st: 'no', why: '차례가 오지 않음' }); }
@@ -99,12 +100,15 @@ function gd_ask_(what, q, order) {
   var b = or_book_(false), o = (b && or_find_(or_read_(b.sh), order.id)) || {}, cid = String(o.caseId || ''), x = gm_askItem_(what, order);
   var made = geminiAsk_make_(what, q, cid ? function (t) { var m = gk_case_(cid, order.team, t, {}); return m.ok ? { ok: true, text: m.text } : { ok: false, out: { ok: false, 보냄: false, why: '보내지 않음 — ' + m.why, 할것: '그 말을 빼거나 「갑」처럼 바꾸지 말고, 사건에 적힌 이름 그대로 다시 적어 물으세요.' } }; } : null);
   if (made.out) return made.out;
+  var law = gm_isLaw_(x, made.text); if (law) made.prompt = GM_LAW_TEXT_ + (cid ? '' : GM_LAW_DAY_) + made.prompt;
   if (!cid) { var g = aiFreeGate_(made.prompt, { mode: 'issue', law: made.law.text }); if (!g.ok) return { ok: false, 보냄: false, why: '보내지 않음 — ' + g.why }; }
-  var r = gd_put_({ kind: 'ask', what: what, caseId: cid, orderId: order.id, nx: order.job, team: order.team, title: order.team + ' ' + (what === 'rebut' ? '반박' : '의견'), text: made.prompt, real: cid ? 1 : 0, want: gm_modelOf_(x), rank: o.id ? or_rank_(o) : '9', urgent: gd_urgent_(o) });
+  var r = gd_put_({ kind: 'ask', what: what, caseId: cid, orderId: order.id, nx: order.job, team: order.team, title: order.team + ' ' + (what === 'rebut' ? '반박' : '의견'), text: made.prompt, law: law ? 1 : 0, real: cid ? 1 : 0, mode: gm_mode_(order), want: law && gm_mode_(order) === 'up' ? 'C' : gm_modelOf_(x), rank: o.id ? or_rank_(o) : '9', urgent: gd_urgent_(o) });
   return r.old && r.old.st === 'done' ? gd_answer_(r.old) : { gd: r.id || r.old.id, 기다림: 1 };
 }
+// 법령 일인데 찾은 곳의 주소가 하나도 없으면 외워서 답한 것으로 본다
+function gd_noSrc_(e) { return e.law && !/https?:\/\/|www\.|[a-z]\.(?:go|or)\.kr/i.test(String(e.ans || '')) ? '⚠ 이 답에는 찾은 곳의 주소가 없습니다. 검색하지 않고 외워서 답한 것일 수 있으니 근거로 쓰지 말고 확인할 거리로만 보세요. ' : ''; }
 function gd_answer_(e) {
-  return e.st === 'done' ? { ok: true, 누가: '제미나이 ' + e.by, 답: e.ans, 알림: '의견일 뿐입니다. ' + (e.real ? '' : '금액·날짜는 바꿔 보냈으니 답 속 숫자를 쓰지 말고, ') + '조문은 lookup_statute_article로 원문을 확인한 뒤에만 근거로 쓰세요. 받아들인 것과 버린 것을 한 줄로 적으세요.' }
+  return e.st === 'done' ? { ok: true, 누가: '제미나이 ' + e.by, 법령: e.law ? 1 : undefined, 답: e.ans, 알림: gd_noSrc_(e) + '의견일 뿐입니다. ' + (e.real ? '' : '금액·날짜는 바꿔 보냈으니 답 속 숫자를 쓰지 말고, ') + '조문은 lookup_statute_article로 원문을 확인한 뒤에만 근거로 쓰세요. 원문에서 근거를 찾은 것만으로 결론을 바꾸고, 받아들인 것과 버린 것을 까닭과 함께 적으세요.' }
     : { ok: false, why: '제미나이를 거치지 못함 — ' + (e.why || '줄이 사라짐'), 할것: '다시 묻지 말고, 네가 반대쪽에서 한 번 따져 본 뒤 끝내세요.' };
 }
 
@@ -120,12 +124,12 @@ function gd_review_(job) {
   if (od && (job.round || 0) + 4 >= (job.maxRounds || 0)) return gd_note_(job, '검토서 반박은 고칠 단계가 모자라 거치지 못함');
   var r = gk_({ action: 'gk_ready', caseId: cid, fileId: f.id }); if (!r || !r.success || !r.ok) return gd_note_(job, '검토서 반박은 보내지 않음(' + String((r && (r.why || r.message)) || '까닭 모름').slice(0, 120) + ')');
   var b = od && or_book_(false), o = (b && or_find_(or_read_(b.sh), od.id)) || {};
-  var p = gd_put_({ kind: 'review', caseId: cid, fileId: r.doc.id, doc: r.doc.name, nx: od ? job.id : '', then: od ? 0 : 1, orderId: od ? od.id : '', team: od ? od.team : '', title: '검토서 반박', text: r.send, real: 1, want: gm_modelOf_(it), rank: o.id ? or_rank_(o) : '1', urgent: gd_urgent_(o) });
+  var p = gd_put_({ kind: 'review', caseId: cid, fileId: r.doc.id, doc: r.doc.name, nx: od ? job.id : '', then: od ? 0 : 1, orderId: od ? od.id : '', team: od ? od.team : '', title: '검토서 반박', text: r.send, law: 1, mode: gm_mode_(od), real: 1, want: gm_modelOf_(it), rank: o.id ? or_rank_(o) : '1', urgent: gd_urgent_(o) });
   if (p.old) return gd_note_(job, '검토서가 그대로라 다시 묻지 않음');
   return od ? '{"gd":"' + p.id + '"}' : gd_note_(job, '검토서 반박을 청함 — 오면 담당이 이어 봄');
 }
 function gd_reviewSay_(e) {
-  return e.st === 'done' ? '[제미나이 ' + e.by + '의 검토서 반박 — GAS 자동, 넥스만 보는 줄] 이름을 가린 「' + e.doc + '」만 보고 낸 의견이다.\n' + String(e.ans).slice(0, 14000) + '\n\n네가 이 검토서의 담당이다. 하나씩 조문과 서류의 원문으로 확인해 맞는 것만 edit_drive_file로 그 자리에 반영하고(장부도 틀렸으면 함께), 아닌 것은 버린다. 그런 뒤 work_order do=report로 결과 전체를 다시 보고하면서 받아들인 것과 버린 것을 까닭과 함께 적는다.'
+  return e.st === 'done' ? '[제미나이 ' + e.by + '의 검토서 반박 — GAS 자동, 넥스만 보는 줄] 이름을 가린 「' + e.doc + '」만 보고 낸 의견이다. ' + gd_noSrc_(e) + '\n' + String(e.ans).slice(0, 14000) + '\n\n네가 이 검토서의 담당이다. 하나씩 조문과 서류의 원문으로 확인해 맞는 것만 edit_drive_file로 그 자리에 반영하고(장부도 틀렸으면 함께), 아닌 것은 버린다. 그런 뒤 work_order do=report의 gem에 반박마다 받고 버린 것을 적어 결과 전체를 다시 보고하면서 받아들인 것과 버린 것을 까닭과 함께 적는다.'
     : '[GAS 자동] 제미나이의 검토서 반박을 받지 못했다(' + (e.why || '줄이 사라짐') + '). 네가 세무서 눈으로 결론의 가장 약한 곳을 한 번 따져 보고, 고칠 것이 있으면 고친 뒤 work_order do=report로 결과 전체를 다시 보고한다.';
 }
 
@@ -189,4 +193,26 @@ function gd_connGo_(body) {
   return { ok: false, message: '모르는 동작' };
 }
 // 설정 카드에 보일 한 줄
-function gd_useLine_() { var b = gd_book_(), now = Date.now(); return '지난 5시간에 넥스가 쓴 몫: ' + ['C', 'N', 'H'].map(function (m) { var n = b.use.filter(function (u) { return u.m === m && now - u.at < GD_SPAN_; }).length; return GD_KO_[m] + ' ' + n + '/' + GD_CAP_[m] + ((b.stop[m] || 0) > now ? '(쉬는 중)' : ''); }).join(' · ') + (gd_live_() ? '' : ' · 지금은 PC의 크롬이 물으러 오지 않음'); }
+function gd_useLine_() { var b = gd_book_(), now = Date.now(); return '지난 5시간에 넥스가 쓴 몫: ' + ['C', 'N', 'H'].map(function (m) { var n = b.use.filter(function (u) { return u.m === m && now - u.at < GD_SPAN_; }).length; return GD_KO_[m] + ' ' + n + '/' + gd_cap_(m) + ((b.stop[m] || 0) > now ? '(쉬는 중)' : ''); }).join(' · ') + (gd_live_() ? '' : ' · 지금은 PC의 크롬이 물으러 오지 않음'); }
+
+// 모든 팀이 같은 지침(업무관리자/넥스_자문지침.md) 가운데 일할 때 쓰는 절만 — 세법 결론을 내거나 살피는 팀에만 싣는다. 파일이 없으면 싣지 않는다
+function gm_guide_(o) {
+  if (typeof jt_on_ !== 'function' || !jt_on_({ order: { team: o.team } })) return '';
+  var c = CacheService.getScriptCache(), s = c.get('gm_guide');
+  if (s === null) { s = ''; try { var d = toolLoadBusinessManager('넥스_자문지침'); s = String((d && d.content) || '').split(/\n(?=## )/).filter(function (x) { return /^## [2348]\./.test(x); }).join('\n').slice(0, 5000); } catch (e) { console.error('자문 지침을 못 읽음: ' + e.message); } c.put('gm_guide', s || '-', 600); }
+  return s && s !== '-' ? '\n■ 제미나이 자문과 판단 쪽지 지침\n' + s + '\n' : '';
+}
+// 달마다 물은 수·받은 수·버린 수·판단팀에 간 수 — 끌 일을 가리고 창구로 몰리는지 본다
+function gm_count_(x) {
+  try { withLockStrict_(8000, function () { var P = PropertiesService.getScriptProperties(), ym = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM'), d = JSON.parse(P.getProperty('GM_COUNT') || '{}'); if (d.ym !== ym) d = { ym: ym, prev: d.ym ? { ym: d.ym, n: d.n, take: d.take, drop: d.drop, slip: d.slip } : undefined }; ['n', 'take', 'drop', 'slip'].forEach(function (k) { d[k] = (d[k] || 0) + (x[k] || 0); }); P.setProperty('GM_COUNT', JSON.stringify(d)); }); } catch (e) { console.error('자문 횟수를 못 적음: ' + e.message); }
+}
+// 남은 양으로 본 속도 — 이달 API에 쓴 돈과 요금제에 딸린 크레딧(예산실 기록). 모르는 값은 적지 않는다
+function gm_pace_() {
+  var out = [];
+  try { var d = JSON.parse(PropertiesService.getScriptProperties().getProperty('GM_COUNT') || '{}'); if (d.n && d.ym === Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM')) out.push('이달 법령 자문 ' + d.n + '건: 반박 받음 ' + (d.take || 0) + ' · 버림 ' + (d.drop || 0) + ' · ' + og_nm_('judge') + '에 물은 일 ' + (d.slip || 0) + '건(' + Math.round((d.slip || 0) / d.n * 100) + '%' + (d.n >= 10 && d.slip / d.n > 0.2 ? ', 다섯에 하나를 넘음' : '') + ')'); } catch (e) {}
+  try {
+    var b = uwBudget_(), now = new Date(), day = Number(Utilities.formatDate(now, 'Asia/Seoul', 'd')), last = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate(), cr = (UW_PLANS_[b.plan] || {}).credit, used = uwUsd_(b.used);
+    if (cr && b.used != null) { var end = day >= 3 && used > 0 ? Math.floor(cr / (used / day)) : 0; out.push('이달 API에 쓴 돈 ' + used + '달러 / ' + b.plan + ' 크레딧 ' + cr + '달러' + (!end ? '' : end < last ? ' · ⚠ 이 속도면 ' + Math.max(end, day) + '일쯤 바닥남' : ' · 이 속도면 이달은 넘지 않음')); }
+  } catch (e) { out.push('이달 쓴 돈을 읽지 못함'); }
+  return out.join('\n');
+}

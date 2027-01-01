@@ -23,7 +23,7 @@ const ctx = { console: { log() {}, error() {} }, Date: D, Utilities: { formatDat
   nxJob_create_: b => { jobs[b.jobId] = { id: b.jobId, status: 'run', createdMs: now, base: { order: b.order }, _b: b, actions: [] }; return { success: true }; }, nxJob_load_: id => jobs[id] || null, nxJob_stop_() {}, nexScreenSpec_: () => null };
 let locked = false; const FILES = {};
 vm.createContext(ctx); require('./org-seat-fix.js').put(ctx); const run = s => vm.runInContext(s, ctx);
-['OrgSync.js', 'NexOrders.js', 'NexOrderWays.js', 'GemList.js', 'GemDesk.js', 'NexOrderGuard.js'].forEach(f => run(GS(f)));
+['OrgSync.js', 'NexOrders.js', 'NexOrderWays.js', 'GemHow.js', 'GemList.js', 'GemDesk.js', 'NexOrderGuard.js'].forEach(f => run(GS(f)));
 const code = GS('Code.js'), led = GS('CaseLedger.js'), si = GS('SelfImprove.js'), brf = GS('Briefing.js');
 const fn = (src, n) => { const i = src.indexOf('\nfunction ' + n + '('); if (i < 0) throw new Error('함수 없음: ' + n); const one = src.slice(i + 1, src.indexOf('\n', i + 1)); return /\}\s*(\/\/.*)?$/.test(one) ? one : src.slice(i + 1, src.indexOf('\n}', i) + 2); };
 let ok = 0; const bad = [], t = (n, c, x) => { c ? ok++ : (bad.push(n), require.main === module && console.log('✗ ' + n + (x === undefined ? '' : ' — ' + JSON.stringify(x).slice(0, 400)))); };

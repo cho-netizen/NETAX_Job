@@ -535,6 +535,7 @@ function or_tool_(input, body) {
     if (!res && !why) return { ok: false, error: 'result(결과) 또는 blocked(막힌 까닭)가 있어야 한다' };
     var dec = (Array.isArray(i.decided) ? i.decided : []).filter(function (x) { return x && x.what; }).slice(0, 10), can = or_deleCan_(mine.team).split('|');
     if (body.jslip && body.jslip.list) { var jb = jt_report_(i, body.messages, body.jslip); if (jb) return JSON.parse(jb); } // [2026-12-31] 판단팀 결론을 글자 그대로 옮겼나(한 번만 돌려보냄)
+    if (!why && typeof jt_gem_ === 'function') { var jg = jt_gem_(i, body); if (jg.err) return { ok: false, error: jg.err }; if (jg.text) res = res.slice(0, 17000) + jg.text; } // [2027-01-01] 제미나이의 반박을 받고 버린 것
     var sp = or_splitBad_(i.split, mine); if (sp) return { ok: false, error: sp };
     var bk = OR_WHY_K_.indexOf(String(i.blocked_kind || '')) >= 0 ? String(i.blocked_kind) : ''; if (why) why = '[' + (bk || or_whyKind_(why)) + '] ' + why.replace(/^\[[^\]]{1,6}\]\s*/, '');
     var ng = dec.filter(function (x) { return !x.why || can.indexOf(String(x.kind || '')) < 0; })[0];

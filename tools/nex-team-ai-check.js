@@ -49,7 +49,7 @@ const all = new Set(send(order('고객팀', '', 'x')).tools.map(t => t.name));
 Object.keys(T).forEach(t => ['', 'y'].forEach(cid => {
   const p = send(order(NM[t], '클AP', '맡은 일을 하라', cid)), h = names(p), miss = w(ALWAYS + ' ' + T[t].t).filter(x => !h.includes(x)), k = size(p);
   ok(!miss.length, t + (cid ? '(사건)' : '') + ': 빠진 도구 ' + miss.join(', '));
-  ok(new Set(p.tools.map(x => x.name)).size === p.tools.length && p.tools.filter(x => x.name !== 'judge_slip').length === all.size && p.tools.some(x => x.name === 'judge_slip') === !!(T[t].own || t === 'coord'), t + ': 같은 도구가 둘이거나 이름조차 없어진 도구가 있음');
+  ok(new Set(p.tools.map(x => x.name)).size === p.tools.length && p.tools.filter(x => x.name !== 'judge_slip').length === all.size && p.tools.some(x => x.name === 'judge_slip') === !!(T[t].own || /^(coord|review|stock|value|book|bank)$/.test(t)), t + ': 같은 도구가 둘이거나 이름조차 없어진 도구가 있음');
   ok(w(T[t].t).every(x => LATER[x] || /^(calculate|check)_/.test(x)), t + ': 늘 싣는 도구를 표에 적음');
   ok(p.tools.filter(x => x.defer_loading && LATER[x.name]).every(x => JSON.stringify(p.system).includes(x.name + '(')), t + ': 이름만 둔 도구가 지시문에 없음');
   ok((JSON.stringify(p).match(/"cache_control"/g) || []).length <= 4, t + ': 받아 둘 경계가 넷을 넘음');

@@ -333,6 +333,7 @@ var NEX_SCREEN_ACTS_ = {
   gm_set: ['c', '제미나이 자문 켜고 끄기·방법 — {id, on, way}(way: op 의견·rb 반박·rs 조사·df·dp 초안·hd 전용창·nt 노트북)'],
   gm_add: ['c', '제미나이 자문 더하기 — {seat, text, way}'],
   gm_drop: ['c', '제미나이 자문에 더한 일 지우기 — {id}'],
+  gm_mode: ['c', '제미나이 자문 모드와 5시간 한도 — {mode, cap:{C,N,H}}(mode: 빈칸 보통·up 능력 우선·save 비용 우선)'],
   gm_reset: ['c', '제미나이 자문을 권장대로 되돌리기'],
   sysaudit_result: ['r', '시스템 점검 결과'],
   free_night_result: ['r', '무료 제미니 밤일 결과'],
