@@ -40,7 +40,7 @@ const MAN = { '1부-02': '매년:7', '1부-03': '매월', '1부-04': '매월', '
     const m = /^(.+?시행규칙)\s*\[별지 제(\d+)호(?:의(\d+))?서식/.exec(j.서식번호 || ''), law = m && known.find((n) => key(n) === key(m[1]));
     if (!law) { odd.push(f + ' — ' + j.서식번호); continue; }
     const no = '서식' + m[2].padStart(4, '0') + String(m[3] || 0).padStart(2, '0'), id = '서식:' + key(law) + ':' + no;
-    (forms[id] = forms[id] || { id, 종류: '서식', 이름: law + ' 별지 제' + m[2] + '호' + (m[3] ? '의' + m[3] : '') + '서식', 확인: { 방법: '법제처법령', 관련법령: law, 별표번호: no }, 주기: '매주', 기준값: '', 기준일: today, 영향: [], 담당: '세법개정팀' }).영향.push('서식 조견표 ' + f.replace(/\.json$/, ''));
+    (forms[id] = forms[id] || { id, 종류: '서식', 이름: law + ' 별지 제' + m[2] + '호' + (m[3] ? '의' + m[3] : '') + '서식', 확인: { 방법: '법제처법령', 관련법령: law, 별표번호: no }, 주기: '매주', 기준값: '', 기준일: '', 영향: [], 담당: '세법개정팀' }).영향.push('서식 조견표 ' + f.replace(/\.json$/, ''));
   }
   const laws = [...new Set(Object.values(forms).map((x) => x.확인.관련법령))];
   await Promise.all(laws.map(async (law) => {
@@ -61,7 +61,7 @@ const MAN = { '1부-02': '매년:7', '1부-03': '매월', '1부-04': '매월', '
       const [q, re] = ADM[j.번호], t = await get('https://www.law.go.kr/DRF/lawSearch.do?OC=' + OC + '&target=admrul&type=XML&display=50&sort=ddes&query=' + encodeURIComponent(q));
       const a = (t.match(/<admrul [\s\S]*?<\/admrul>/g) || []).map((x) => { const g = (n) => (x.match(new RegExp('<' + n + '>(?:<!\\[CDATA\\[)?([^<\\]]*)')) || [])[1] || ''; return { 제목: g('행정규칙명'), 번호: g('발령번호'), 날짜: g('발령일자') }; }).filter((x) => new RegExp(re).test(x.제목))[0];
       if (!a) out.push(j.번호 + ' — 고시를 못 찾음'); else if (!JSON.stringify(j).includes(a.번호)) late.push(j.번호 + ' ' + j.이름 + ' — 가장 새 고시 ' + a.번호 + '(' + a.날짜 + ') ' + a.제목 + '이 표에 안 적혀 있음');
-      refs.push(Object.assign({ id: '고시:' + j.번호 }, base, { 확인: { 방법: '행정규칙', 찾을말: q, 이름꼴: re }, 주기: '매주', 기준값: a && !JSON.stringify(j).includes(a.번호) ? '표에 적힌 고시보다 새 고시' : a ? a.번호 + '(' + a.날짜 + ') ' + a.제목 : '' })); any = true;
+      refs.push(Object.assign({ id: '고시:' + j.번호 }, base, { 확인: { 방법: '행정규칙', 찾을말: q, 이름꼴: re }, 주기: '매주', 기준일: '', /* 비워야 첫 밤에 바로 견준다(오늘로 적으면 한 주 뒤에야 봄) */ 기준값: a && !JSON.stringify(j).includes(a.번호) ? '표에 적힌 고시보다 새 고시' : a ? a.번호 + '(' + a.날짜 + ') ' + a.제목 : '' })); any = true;
     }
     if (MAN[j.번호]) { const u = [].concat(j.출처 || []).map((s) => s.주소 || '').find((s) => /^https/.test(s) && !/law\.go\.kr/.test(s)) || ''; refs.push(Object.assign({ id: '사람:' + j.번호 }, base, { 확인: { 방법: '사람확인', 주소: u }, 주기: MAN[j.번호] })); any = true; }
     if (!any) out.push(j.번호 + ' — 지켜볼 근거를 못 뽑음');
