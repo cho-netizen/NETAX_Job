@@ -16,7 +16,7 @@ var FREE_GATE_OWN_ = ['조종호', '이음세무컨설팅', '이음 세무컨설
 
 // 보낼 글에서 조문 뒤 동그라미 항 번호를 괄호로 — 그냥 고르면 「§5①」이 「§51」이 되어 다른 조문으로 읽힌다(2026-12-24). 조문 뒤에 붙은 것만 바꾸므로 동그라미로 적은 번호는 그대로 걸린다
 function freeGateJo_(text) {
-  return String(text == null ? '' : text).replace(/((?:§|제)\s?\d{1,3}(?:조)?(?:의\s?\d{1,2})?\s?)([①-⑳]{1,6})(?![\d①-⑳])/g, function (_, a, b) {
+  return String(text == null ? '' : text).replace(/((?:§|제)\s?\d{1,3}(?:조)?(?:의\s?\d{1,2})?\s?)([①-⑳]{1,6})(?![①-⑳]|\d(?!\d?(?:의\s?\d{1,2})?\s?호))/g, function (_, a, b) {
     return a + b.split('').map(function (c) { return '(' + (c.charCodeAt(0) - 0x245F) + ')'; }).join('');
   });
 }
