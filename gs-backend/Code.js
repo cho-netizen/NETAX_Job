@@ -33569,9 +33569,20 @@ function tplFolders_() {
 // [2026.12.25 개선#S-0230] 템플릿 300여 장을 밤마다 모두 내려받느라 이 묶음만 297초(전체 318초)가 걸려 보고서가 4분 예산을 넘겼다.
 //  읽은 원문을 보고서 옆 파일에 기억해 두고, 읽은 뒤로 안 바뀐 파일은 다시 내려받지 않는다.
 //  (보고서 속 「현재원문」은 고객 낱말이 가려진 글이라 견주는 데 쓰면 제목이 달라 보여 따로 둔다 — 템플릿 글만 있고 고객 자료는 없다)
-function tplMemoFile_() {
-  var folder = improve_reportFile_().getParents().next(), it = folder.getFilesByName('_템플릿원문기억.json');
-  return it.hasNext() ? it.next() : folder.createFile('_템플릿원문기억.json', '{}', MimeType.PLAIN_TEXT);
+function tplMemoFile_(name) {
+  name = name || '_템플릿원문기억.json';
+  var folder = improve_reportFile_().getParents().next(), it = folder.getFilesByName(name);
+  return it.hasNext() ? it.next() : folder.createFile(name, '{}', MimeType.PLAIN_TEXT);
+}
+// [2027-01-02] 세무사님 「밤 보고서서 사본 다시 내려받지 않게 고쳐라」 — 사본 60장도 안 바뀌었으면 다시 내려받지 않는다.
+//  사본에는 고객 글이 있으므로 원문은 남기지 않고 통계가 묻는 답(판 줄·제목·칸이 비었나·낱말이 있나)만 기억한다.
+//  물음(템플릿의 칸·문단 제목·쟁점 낱말)이 바뀌면 sig가 달라져 그날만 다시 읽는다.
+function tplCopyFacts_(text, labels, words) {
+  var heads = [], 칸 = {}, 낱말 = {};
+  tplHeads_(text).forEach(function (h) { if (heads.indexOf(h) === -1) heads.push(h); });
+  labels.forEach(function (lb) { var m = new RegExp('^-\\s*' + lb.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ':\\s*(.*)$', 'm').exec(text); if (m) 칸[lb] = m[1].trim() ? 1 : 0; });
+  words.forEach(function (w) { if (text.indexOf(w) !== -1) 낱말[w] = 1; });
+  return { stamp: typeof knhTplParseStamp_ === 'function' ? knhTplParseStamp_(text) : null, heads: heads, 칸: 칸, 낱말: 낱말 }; // [2026.10.21] stamp = 바탕 템플릿 판 줄
 }
 // 폴더 하나 읽기 — 시간(until)이 차면 남은 파일은 out.덜읽음으로 세고 넘어간다(다음 밤에 이어 읽음)
 function tplReadFolder_(folder, memo, until) {
@@ -33592,6 +33603,9 @@ function tplReadFolder_(folder, memo, until) {
   return out;
 }
 function tplNormHead_(h) { return String(h || '').replace(/^#+\s*/, '').replace(/[✅⚠️ℹ️📌🔎①-⑳\d.()\[\]\s·:—–-]+/gu, ' ').replace(/\s+/g, ' ').trim(); }
+function tplHeads_(t) { return (String(t).match(/^#{2,3}\s.+$/gm) || []).map(tplNormHead_).filter(function (h) { return h.length >= 2; }); }
+function tplLabels_(t) { return (t.match(/^-\s*([^:\n]{1,20}):\s*$/gm) || []).map(function (x) { return x.replace(/^-\s*|:\s*$/g, ''); }); }
+function tplParaHead_(t) { return (t.match(/^##\s.+$/m) || [''])[0].replace(/^##\s*/, '').trim(); }
 function tplBuildUsageStats_() {
   var F = tplFolders_(), templates = {}, folderIds = [], late = 0, until = Date.now() + 100000, memo = {}, next = {};
   try { memo = JSON.parse(tplMemoFile_().getBlob().getDataAsString('UTF-8') || '{}') || {}; } catch (e) { memo = {}; }
@@ -33608,28 +33622,43 @@ function tplBuildUsageStats_() {
     return { skipped: true, 덜읽음: late };
   }
   until = Date.now() + 60000; // 사본 읽기 몫  // 사건 당사자 이름(통계 제목에서 빼려고) — 작업관리 고객명·납세자
-  var names = [];
+  var names = [], longNames = [];
   try {
     var sh = work_getSheet_(), vals = sh.getDataRange().getValues(), col = work_colMap_(vals[0]);
-    vals.slice(1).forEach(function (r) { [r[col.고객명], r[col.납세자]].forEach(function (v) { String(v || '').split(/[,()\s]+/).forEach(function (n) { if (n.length >= 2 && n.length <= 4) names.push(n); }); }); });
+    vals.slice(1).forEach(function (r) { [r[col.고객명], r[col.납세자]].forEach(function (v) { String(v || '').split(/[,()\s]+/).forEach(function (n) { if (n.length >= 2 && n.length <= 4) names.push(n); else if (n.length > 4 && tplNormHead_(n).length >= 2) longNames.push(tplNormHead_(n)); }); }); });
   } catch (e) {}
   var hasName = function (s) { return names.some(function (n) { return s.indexOf(n) !== -1; }); };
   // 최근 40일 사본 — 보고서·의뢰서 이름이 든 .md(템플릿 폴더 자체는 제외)
   var cutoff = Utilities.formatDate(new Date(Date.now() - 40 * 86400000), 'Asia/Seoul', "yyyy-MM-dd'T'HH:mm:ss");
-  var copies = [];
+  var copies = [], labelsAll = [], words = TPL_ISSUE_WORDS_.slice(), cmemo = {}, cnext = {}, fresh = 0;
+  templates.보고서.concat(templates.의뢰서).forEach(function (tp) { tplLabels_(tp.text).forEach(function (lb) { if (labelsAll.indexOf(lb) === -1) labelsAll.push(lb); }); });
+  templates.문단.forEach(function (p) { var h = tplParaHead_(p.text); if (h && words.indexOf(h) === -1) words.push(h); });
+  var sig = tplMd5_('1|' + JSON.stringify([labelsAll.slice().sort(), words.slice().sort()]));
+  try { var was2 = JSON.parse(tplMemoFile_('_템플릿사본기억.json').getBlob().getDataAsString('UTF-8') || '{}') || {}; if (was2.sig === sig) cmemo = was2.사본 || {}; } catch (e) { cmemo = {}; }
   try {
     var res = Drive.Files.list({ q: "name contains '.md' and trashed = false and modifiedTime > '" + cutoff + "' and (name contains '검토서' or name contains '보고서' or name contains '의뢰서' or name contains '청구서')",
       fields: 'files(id,name,parents,modifiedTime)', pageSize: 80, orderBy: 'modifiedTime desc' });
     (res.files || []).forEach(function (f) {
       if ((f.parents || []).some(function (p) { return folderIds.indexOf(p) !== -1; })) return;
-      if (copies.length >= 60 || Date.now() > until) return;
+      if (copies.length >= 60) return;
       try {
-        var ctext = DriveApp.getFileById(f.id).getBlob().getDataAsString('UTF-8');
-        copies.push({ name: f.name, text: ctext, stamp: typeof knhTplParseStamp_ === 'function' ? knhTplParseStamp_(ctext) : null }); // [2026.10.21] 바탕 템플릿 판 줄
+        var upd = new Date(f.modifiedTime).getTime(), old = cmemo[f.id], fact;
+        if (old && old.수정 === upd && old.읽은때 > upd) { fact = old.답; cnext[f.id] = old; }
+        else {
+          if (Date.now() > until) return;
+          var at = Date.now();
+          fact = tplCopyFacts_(DriveApp.getFileById(f.id).getBlob().getDataAsString('UTF-8'), labelsAll, words);
+          fresh++;
+          // 당사자 이름이 든 제목은 남기지 않는다. 이름 목록을 못 읽은 밤과 긴 상호가 제목에 든 사본은 아예 기억하지 않는다(다음 밤에 다시 읽음)
+          if (names.length && !fact.heads.some(function (h) { return longNames.some(function (n) { return h.indexOf(n) !== -1; }); })) {
+            cnext[f.id] = { 수정: upd, 읽은때: at, 답: { stamp: fact.stamp, heads: fact.heads.filter(function (h) { return !hasName(h); }), 칸: fact.칸, 낱말: fact.낱말 } };
+          }
+        }
+        copies.push({ name: f.name, stamp: fact.stamp, heads: fact.heads, 칸: fact.칸, 낱말: fact.낱말 });
       } catch (e) {}
     });
+    if (fresh || Object.keys(cnext).length !== Object.keys(cmemo).length) tplMemoFile_('_템플릿사본기억.json').setContent(JSON.stringify({ sig: sig, 사본: cnext }));
   } catch (e) {}
-  var heads = function (t) { return (String(t).match(/^#{2,3}\s.+$/gm) || []).map(tplNormHead_).filter(function (h) { return h.length >= 2; }); };
   var perTemplate = [];
   ['보고서', '의뢰서'].forEach(function (k) {
     templates[k].forEach(function (tp) {
@@ -33639,12 +33668,11 @@ function tplBuildUsageStats_() {
       if (!mine.length) return;
       var verCnt = {}, oldVer = 0;
       mine.forEach(function (c) { if (!c.stamp) return; verCnt[c.stamp.ver] = (verCnt[c.stamp.ver] || 0) + 1; if (tp.판 && c.stamp.ver < tp.판) oldVer++; });
-      var orig = heads(tp.text), added = {}, emptyCnt = {}, presentCnt = {}, labels = (tp.text.match(/^-\s*([^:\n]{1,20}):\s*$/gm) || []).map(function (x) { return x.replace(/^-\s*|:\s*$/g, ''); });
+      var orig = tplHeads_(tp.text), added = {}, emptyCnt = {}, presentCnt = {}, labels = tplLabels_(tp.text);
       mine.forEach(function (c) {
-        var seen = {};
-        heads(c.text).forEach(function (h) { if (orig.indexOf(h) === -1 && !seen[h] && !hasName(h)) { seen[h] = 1; added[h] = (added[h] || 0) + 1; } });
+        c.heads.forEach(function (h) { if (orig.indexOf(h) === -1 && !hasName(h)) added[h] = (added[h] || 0) + 1; });
         // 칸 줄 자체가 없으면(머리말을 새로 쓴 사본) 세지 않는다 — 그 줄이 있는 사본 중에서 비어 있는 비율만 본다
-        labels.forEach(function (lb) { var m = new RegExp('^-\\s*' + lb.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ':\\s*(.*)$', 'm').exec(c.text); if (!m) return; presentCnt[lb] = (presentCnt[lb] || 0) + 1; if (!m[1].trim()) emptyCnt[lb] = (emptyCnt[lb] || 0) + 1; });
+        labels.forEach(function (lb) { if (!(lb in c.칸)) return; presentCnt[lb] = (presentCnt[lb] || 0) + 1; if (!c.칸[lb]) emptyCnt[lb] = (emptyCnt[lb] || 0) + 1; });
       });
       var need = Math.max(2, Math.ceil(mine.length * 0.3));
       perTemplate.push({ 종류: k, 템플릿: tp.name, 사본수: mine.length, 지금판: tp.판, 사본판별: verCnt, 옛판사본: oldVer,
@@ -33654,15 +33682,15 @@ function tplBuildUsageStats_() {
   });
   // 문단 라이브러리 사용 횟수 — 문단 첫 제목 줄이 사본에 그대로 들어 있으면 1회
   var paraUse = templates.문단.filter(function (p) { return !/^_/.test(p.name); }).map(function (p) {
-    var h = (p.text.match(/^##\s.+$/m) || [''])[0].replace(/^##\s*/, '').trim();
-    return { 문단: p.name, 사용: h ? copies.filter(function (c) { return c.text.indexOf(h) !== -1; }).length : 0 };
+    var h = tplParaHead_(p.text);
+    return { 문단: p.name, 사용: h ? copies.filter(function (c) { return c.낱말[h]; }).length : 0 };
   });
   // 자주 나오는 쟁점 낱말 — 사본 3건 이상에 나오는데 어느 문단 제목·추천어에도 없는 것 = 새 문단 후보
   var paraWords = templates.문단.map(function (p) { return p.text.slice(0, 400); }).join(' ');
-  var issue = TPL_ISSUE_WORDS_.map(function (w) { return { 낱말: w, 사본: copies.filter(function (c) { return c.text.indexOf(w) !== -1; }).length }; })
+  var issue = TPL_ISSUE_WORDS_.map(function (w) { return { 낱말: w, 사본: copies.filter(function (c) { return c.낱말[w]; }).length }; })
     .filter(function (x) { return x.사본 >= 3; }).sort(function (a, b) { return b.사본 - a.사본; });
   var newIssue = issue.filter(function (x) { return paraWords.indexOf(x.낱말) === -1; }).slice(0, 15);
-  return { 기간: '최근 40일', 사본수: copies.length, 템플릿별: perTemplate, 문단사용: paraUse, 자주나온쟁점: issue.slice(0, 20), 새문단후보: newIssue, 현재원문: templates };
+  return { 기간: '최근 40일', 사본수: copies.length, 사본새로읽음: fresh, 템플릿별: perTemplate, 문단사용: paraUse, 자주나온쟁점: issue.slice(0, 20), 새문단후보: newIssue, 현재원문: templates };
 }
 // 「수정 반영」 때 템플릿 동기화 — 저장소 gs-backend/templates/_index.txt(경로·PR 기준본 MD5) 목록대로 받아 드라이브와 비교.
 // 덮어쓰는 조건: 드라이브 파일 MD5가 PR 기준본(_index.txt) 또는 지난 동기화 때 기록한 값(TPL_SYNC_BASE)과 같을 때만.

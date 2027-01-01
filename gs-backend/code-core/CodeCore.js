@@ -16951,9 +16951,17 @@ function tplFolders_() {
   try { if (rep) { var it = rep.getFoldersByName('문단'); para = it.hasNext() ? it.next() : rep.createFolder('문단'); } } catch (e) {}
   return { 보고서: rep, 의뢰서: cas, 문단: para };
 }
-function tplMemoFile_() {
-  var folder = improve_reportFile_().getParents().next(), it = folder.getFilesByName('_템플릿원문기억.json');
-  return it.hasNext() ? it.next() : folder.createFile('_템플릿원문기억.json', '{}', MimeType.PLAIN_TEXT);
+function tplMemoFile_(name) {
+  name = name || '_템플릿원문기억.json';
+  var folder = improve_reportFile_().getParents().next(), it = folder.getFilesByName(name);
+  return it.hasNext() ? it.next() : folder.createFile(name, '{}', MimeType.PLAIN_TEXT);
+}
+function tplCopyFacts_(text, labels, words) {
+  var heads = [], 칸 = {}, 낱말 = {};
+  tplHeads_(text).forEach(function (h) { if (heads.indexOf(h) === -1) heads.push(h); });
+  labels.forEach(function (lb) { var m = new RegExp('^-\\s*' + lb.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ':\\s*(.*)$', 'm').exec(text); if (m) 칸[lb] = m[1].trim() ? 1 : 0; });
+  words.forEach(function (w) { if (text.indexOf(w) !== -1) 낱말[w] = 1; });
+  return { stamp: typeof knhTplParseStamp_ === 'function' ? knhTplParseStamp_(text) : null, heads: heads, 칸: 칸, 낱말: 낱말 }; // [2026.10.21] stamp = 바탕 템플릿 판 줄
 }
 function tplReadFolder_(folder, memo, until) {
   var out = [];
@@ -16973,6 +16981,9 @@ function tplReadFolder_(folder, memo, until) {
   return out;
 }
 function tplNormHead_(h) { return String(h || '').replace(/^#+\s*/, '').replace(/[✅⚠️ℹ️📌🔎①-⑳\d.()\[\]\s·:—–-]+/gu, ' ').replace(/\s+/g, ' ').trim(); }
+function tplHeads_(t) { return (String(t).match(/^#{2,3}\s.+$/gm) || []).map(tplNormHead_).filter(function (h) { return h.length >= 2; }); }
+function tplLabels_(t) { return (t.match(/^-\s*([^:\n]{1,20}):\s*$/gm) || []).map(function (x) { return x.replace(/^-\s*|:\s*$/g, ''); }); }
+function tplParaHead_(t) { return (t.match(/^##\s.+$/m) || [''])[0].replace(/^##\s*/, '').trim(); }
 function tplBuildUsageStats_() {
   var F = tplFolders_(), templates = {}, folderIds = [], late = 0, until = Date.now() + 100000, memo = {}, next = {};
   try { memo = JSON.parse(tplMemoFile_().getBlob().getDataAsString('UTF-8') || '{}') || {}; } catch (e) { memo = {}; }
@@ -16989,27 +17000,41 @@ function tplBuildUsageStats_() {
     return { skipped: true, 덜읽음: late };
   }
   until = Date.now() + 60000; // 사본 읽기 몫  // 사건 당사자 이름(통계 제목에서 빼려고) — 작업관리 고객명·납세자
-  var names = [];
+  var names = [], longNames = [];
   try {
     var sh = work_getSheet_(), vals = sh.getDataRange().getValues(), col = work_colMap_(vals[0]);
-    vals.slice(1).forEach(function (r) { [r[col.고객명], r[col.납세자]].forEach(function (v) { String(v || '').split(/[,()\s]+/).forEach(function (n) { if (n.length >= 2 && n.length <= 4) names.push(n); }); }); });
+    vals.slice(1).forEach(function (r) { [r[col.고객명], r[col.납세자]].forEach(function (v) { String(v || '').split(/[,()\s]+/).forEach(function (n) { if (n.length >= 2 && n.length <= 4) names.push(n); else if (n.length > 4 && tplNormHead_(n).length >= 2) longNames.push(tplNormHead_(n)); }); }); });
   } catch (e) {}
   var hasName = function (s) { return names.some(function (n) { return s.indexOf(n) !== -1; }); };
   var cutoff = Utilities.formatDate(new Date(Date.now() - 40 * 86400000), 'Asia/Seoul', "yyyy-MM-dd'T'HH:mm:ss");
-  var copies = [];
+  var copies = [], labelsAll = [], words = TPL_ISSUE_WORDS_.slice(), cmemo = {}, cnext = {}, fresh = 0;
+  templates.보고서.concat(templates.의뢰서).forEach(function (tp) { tplLabels_(tp.text).forEach(function (lb) { if (labelsAll.indexOf(lb) === -1) labelsAll.push(lb); }); });
+  templates.문단.forEach(function (p) { var h = tplParaHead_(p.text); if (h && words.indexOf(h) === -1) words.push(h); });
+  var sig = tplMd5_('1|' + JSON.stringify([labelsAll.slice().sort(), words.slice().sort()]));
+  try { var was2 = JSON.parse(tplMemoFile_('_템플릿사본기억.json').getBlob().getDataAsString('UTF-8') || '{}') || {}; if (was2.sig === sig) cmemo = was2.사본 || {}; } catch (e) { cmemo = {}; }
   try {
     var res = Drive.Files.list({ q: "name contains '.md' and trashed = false and modifiedTime > '" + cutoff + "' and (name contains '검토서' or name contains '보고서' or name contains '의뢰서' or name contains '청구서')",
       fields: 'files(id,name,parents,modifiedTime)', pageSize: 80, orderBy: 'modifiedTime desc' });
     (res.files || []).forEach(function (f) {
       if ((f.parents || []).some(function (p) { return folderIds.indexOf(p) !== -1; })) return;
-      if (copies.length >= 60 || Date.now() > until) return;
+      if (copies.length >= 60) return;
       try {
-        var ctext = DriveApp.getFileById(f.id).getBlob().getDataAsString('UTF-8');
-        copies.push({ name: f.name, text: ctext, stamp: typeof knhTplParseStamp_ === 'function' ? knhTplParseStamp_(ctext) : null }); // [2026.10.21] 바탕 템플릿 판 줄
+        var upd = new Date(f.modifiedTime).getTime(), old = cmemo[f.id], fact;
+        if (old && old.수정 === upd && old.읽은때 > upd) { fact = old.답; cnext[f.id] = old; }
+        else {
+          if (Date.now() > until) return;
+          var at = Date.now();
+          fact = tplCopyFacts_(DriveApp.getFileById(f.id).getBlob().getDataAsString('UTF-8'), labelsAll, words);
+          fresh++;
+          if (names.length && !fact.heads.some(function (h) { return longNames.some(function (n) { return h.indexOf(n) !== -1; }); })) {
+            cnext[f.id] = { 수정: upd, 읽은때: at, 답: { stamp: fact.stamp, heads: fact.heads.filter(function (h) { return !hasName(h); }), 칸: fact.칸, 낱말: fact.낱말 } };
+          }
+        }
+        copies.push({ name: f.name, stamp: fact.stamp, heads: fact.heads, 칸: fact.칸, 낱말: fact.낱말 });
       } catch (e) {}
     });
+    if (fresh || Object.keys(cnext).length !== Object.keys(cmemo).length) tplMemoFile_('_템플릿사본기억.json').setContent(JSON.stringify({ sig: sig, 사본: cnext }));
   } catch (e) {}
-  var heads = function (t) { return (String(t).match(/^#{2,3}\s.+$/gm) || []).map(tplNormHead_).filter(function (h) { return h.length >= 2; }); };
   var perTemplate = [];
   ['보고서', '의뢰서'].forEach(function (k) {
     templates[k].forEach(function (tp) {
@@ -17018,11 +17043,10 @@ function tplBuildUsageStats_() {
       if (!mine.length) return;
       var verCnt = {}, oldVer = 0;
       mine.forEach(function (c) { if (!c.stamp) return; verCnt[c.stamp.ver] = (verCnt[c.stamp.ver] || 0) + 1; if (tp.판 && c.stamp.ver < tp.판) oldVer++; });
-      var orig = heads(tp.text), added = {}, emptyCnt = {}, presentCnt = {}, labels = (tp.text.match(/^-\s*([^:\n]{1,20}):\s*$/gm) || []).map(function (x) { return x.replace(/^-\s*|:\s*$/g, ''); });
+      var orig = tplHeads_(tp.text), added = {}, emptyCnt = {}, presentCnt = {}, labels = tplLabels_(tp.text);
       mine.forEach(function (c) {
-        var seen = {};
-        heads(c.text).forEach(function (h) { if (orig.indexOf(h) === -1 && !seen[h] && !hasName(h)) { seen[h] = 1; added[h] = (added[h] || 0) + 1; } });
-        labels.forEach(function (lb) { var m = new RegExp('^-\\s*' + lb.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ':\\s*(.*)$', 'm').exec(c.text); if (!m) return; presentCnt[lb] = (presentCnt[lb] || 0) + 1; if (!m[1].trim()) emptyCnt[lb] = (emptyCnt[lb] || 0) + 1; });
+        c.heads.forEach(function (h) { if (orig.indexOf(h) === -1 && !hasName(h)) added[h] = (added[h] || 0) + 1; });
+        labels.forEach(function (lb) { if (!(lb in c.칸)) return; presentCnt[lb] = (presentCnt[lb] || 0) + 1; if (!c.칸[lb]) emptyCnt[lb] = (emptyCnt[lb] || 0) + 1; });
       });
       var need = Math.max(2, Math.ceil(mine.length * 0.3));
       perTemplate.push({ 종류: k, 템플릿: tp.name, 사본수: mine.length, 지금판: tp.판, 사본판별: verCnt, 옛판사본: oldVer,
@@ -17031,14 +17055,14 @@ function tplBuildUsageStats_() {
     });
   });
   var paraUse = templates.문단.filter(function (p) { return !/^_/.test(p.name); }).map(function (p) {
-    var h = (p.text.match(/^##\s.+$/m) || [''])[0].replace(/^##\s*/, '').trim();
-    return { 문단: p.name, 사용: h ? copies.filter(function (c) { return c.text.indexOf(h) !== -1; }).length : 0 };
+    var h = tplParaHead_(p.text);
+    return { 문단: p.name, 사용: h ? copies.filter(function (c) { return c.낱말[h]; }).length : 0 };
   });
   var paraWords = templates.문단.map(function (p) { return p.text.slice(0, 400); }).join(' ');
-  var issue = TPL_ISSUE_WORDS_.map(function (w) { return { 낱말: w, 사본: copies.filter(function (c) { return c.text.indexOf(w) !== -1; }).length }; })
+  var issue = TPL_ISSUE_WORDS_.map(function (w) { return { 낱말: w, 사본: copies.filter(function (c) { return c.낱말[w]; }).length }; })
     .filter(function (x) { return x.사본 >= 3; }).sort(function (a, b) { return b.사본 - a.사본; });
   var newIssue = issue.filter(function (x) { return paraWords.indexOf(x.낱말) === -1; }).slice(0, 15);
-  return { 기간: '최근 40일', 사본수: copies.length, 템플릿별: perTemplate, 문단사용: paraUse, 자주나온쟁점: issue.slice(0, 20), 새문단후보: newIssue, 현재원문: templates };
+  return { 기간: '최근 40일', 사본수: copies.length, 사본새로읽음: fresh, 템플릿별: perTemplate, 문단사용: paraUse, 자주나온쟁점: issue.slice(0, 20), 새문단후보: newIssue, 현재원문: templates };
 }
 function tplSyncFromGithub_(sha) {
   var out = { 덮어씀: [], 새로만듦: [], 같음: 0, 충돌: [] };
