@@ -37,6 +37,8 @@ ctx.eumRows_ = () => ({ rows: ctx.rooms });
 vm.createContext(ctx);
 ['Bookkeep.js', 'BookkeepCal.js', 'BookkeepEum.js'].forEach(f => vm.runInContext(fs.readFileSync(path.join(__dirname, '../gs-backend', f), 'utf8'), ctx));
 const G = n => vm.runInContext(n, ctx);
+// [2027-01-01] 시계를 세워 둔 시험이라 같은 때 만든 안내 둘의 번호가 우연히(1,296번에 한 번) 겹치면 엉뚱하게 실패했다 — 뽑는 수를 차례대로 준다(운영은 만들 때마다 시각이 달라 겹치지 않음)
+let rnd = 0; G('Math').random = () => (rnd = (rnd + 1) % 1296) / 1296;
 const BK_HEAD = G('BK_HEAD_'), BK_KEYS = G('BK_KEYS_'), CAL_HEAD = G('BKCAL_HEAD_'), CAL_KEYS = G('BKCAL_KEYS_');
 const row = (keys, o) => keys.map(k => o[k] == null ? '' : o[k]);
 const book = { ss: {}, url: '', sh: sheet([BK_HEAD,
