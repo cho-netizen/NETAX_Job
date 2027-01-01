@@ -134,7 +134,7 @@
   #view-workmanage .manage-split-detail, #clientDetailCol, #docsList, #view-taxcalc .taxcalc-body, #previewPane, #rhFileListWrap{ padding-bottom:var(--nx-fab-pad, 72px); }
   body.nx-present #sideMenu, body.nx-present #sideAI{ display:none !important; }
   /* [2026.11.11] 글자 크기(설정 › 기본 › 화면) — 화면 전체 배율. 고객에게 보여주기(1.15)와 곱해지지 않게, 보여주기 중엔 둘 중 큰 쪽만 되도록 나눈다. 인쇄는 100%. */
-  body{ zoom:var(--nx-font-zoom, 1); }
+  body{ zoom:var(--cd-fit, var(--nx-font-zoom, 1)); } /* --cd-fit: 노트북에서 새 사건창 전체를 줄여 담는 배율(casedesk.html fit_) */
   body.nx-present #centerWork{ zoom:max(1, calc(1.15 / var(--nx-font-zoom, 1))); }
   @media print{ body{ zoom:1 !important; } }
   /* [2026.11.11] 기기별 화면 — 세무사님 "탭블릿모드와 스마트폰모드가 각각 어떤 특성이 있는지 … 피씨버젼과는 다른 각도에서 축소생략하거나 추가할 기능이나 ui".
