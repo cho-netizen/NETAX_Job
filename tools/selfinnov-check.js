@@ -129,6 +129,14 @@ const putFile = (e, n, o) => { e.files[n] = JSON.stringify(o); e.upd[n] = new Da
   // 성적표 — 반영 기다림·오늘 밤 반영 셈
   const card = e.ctx.sv_card_({ open: 1, urgent: 0, again: 0, okMonth: 0 });
   ok(card.waiting === 2 && card.toApply === 0, '기다림 2(3·4번)·반영할 것 0(1번은 이미 올림) — ' + card.waiting + '/' + card.toApply);
+  { // [2027-01-02] 낮에 못 올린 것 → 한 번 알림, 밤 작업이 올리면 그것도 한 번 알림
+    const raw = e.files['_셀프혁신_준비.json'], j = JSON.parse(raw), n0 = e.tg.length, put = a => putFile(e, '_셀프혁신_준비.json', Object.assign({}, j, { applied: (j.applied || []).concat([a]) }));
+    put({ key: 'hx', ok: false, title: '낮 고침', note: '시험 실패', hand: true }); e.ctx.sv_tick_(true); e.ctx.sv_tick_(true);
+    const a1 = e.tg.slice(n0).filter(x => /못 함[\s\S]*낮 고침 — 시험 실패/.test(x.t)).length;
+    put({ key: 'hx', ok: true, title: '낮 고침', hand: true }); e.ctx.sv_tick_(true); e.ctx.sv_tick_(true);
+    ok(a1 === 1 && e.tg.slice(n0).filter(x => /✅[\s\S]*낮 고침/.test(x.t)).length === 1, '낮에 못 올린 것도, 그 뒤 올린 것도 한 번씩 알림');
+    e.files['_셀프혁신_준비.json'] = raw; e.tg.length = n0;
+  }
   // [2026-12-17 봇 글 줄이기] 밤 작업 문제는 봇으로 안 보내고 아침 브리핑 셀프혁신 줄에
   putFile(e, '_셀프혁신_준비.json', { at: '2026-12-06 01:40', items: [], problem: '배포가 자동 점검에 막힘' });
   const n1 = e.tg.length; e.ctx.sv_tick_(true); e.ctx.sv_tick_(true);
