@@ -95,19 +95,28 @@ var AW_LAW_ALIAS_ = { '소득세법': ['소득세법', '소득령', '소득세�
   '조세특례제한법': ['조특법', '조특령', '조세특례제한법', '조특규칙'], '국세기본법': ['국세기본법', '국기법', '국기령', '국세기본법 시행령'], '국세징수법': ['국세징수법', '징수법', '징수령'], '국제조세조정에 관한 법률': ['국조법', '국조령', '국제조세조정'],
   // [2026-12-03] 기장·조정·법인 업무
   '부가가치세법': ['부가가치세법', '부가세법', '부가법', '부가령', '부가가치세법 시행령'], '법인세법': ['법인세법', '법법', '법인령', '법인세법 시행령'], '종합부동산세법': ['종합부동산세법', '종부세법', '종부령'] };
-function awLawImpact_(lawName, articles, when) {
-  const arts = (articles || []).map(function (a) { return String(a && (a.조 || a) || '').trim(); }).filter(Boolean).slice(0, 40);
-  if (!arts.length) return { cases: 0 };
-  const base = String(lawName || '').replace(/\s+/g, ''), aliases = AW_LAW_ALIAS_[String(lawName || '')] || AW_LAW_ALIAS_[base] || [String(lawName || '')];
-  const esc = function (s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); };
-  const aliasRe = new RegExp('(' + aliases.map(function (a) { return esc(a.replace(/\s+/g, '')); }).join('|') + ')');
-  const res = []; const t0 = Date.now();
+var AW_IMPACT_TEXTS_ = null; // [2027-01-01] 진행 사건 장부 글은 한 실행에 한 번만 읽는다(법마다 다시 읽어 개정이 몰린 날 감시가 시간을 다 썼다)
+function awImpactTexts_() {
+  if (AW_IMPACT_TEXTS_) return AW_IMPACT_TEXTS_;
+  const out = [], t0 = Date.now();
   awCases_().filter(awOpen_).slice(0, 80).forEach(function (c) {
     if (Date.now() - t0 > 120000) return;
     let L = null; try { L = ledgerLoad_(c.id, true); } catch (e) { L = null; }
     if (!L) return;
     let text = ''; try { text = JSON.stringify({ j: L.judge || {}, a: L.adv || {} }); } catch (e) { text = ''; }
-    if (!text || text.indexOf('§') === -1) return;
+    if (text && text.indexOf('§') !== -1) out.push({ c: c, text: text });
+  });
+  return (AW_IMPACT_TEXTS_ = out);
+}
+function awLawImpact_(lawName, articles, when) {
+  const arts = (articles || []).map(function (a) { return String(a && (a.조 || a) || '').trim(); }).filter(Boolean).slice(0, 600); // [2027-01-01] 40개에서 자르면 조특법(146개)처럼 큰 개정의 뒤쪽 조문을 쓴 사건을 놓친다
+  if (!arts.length) return { cases: 0 };
+  const base = String(lawName || '').replace(/\s+/g, ''), aliases = AW_LAW_ALIAS_[String(lawName || '')] || AW_LAW_ALIAS_[base] || [String(lawName || '')];
+  const esc = function (s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); };
+  const aliasRe = new RegExp('(' + aliases.map(function (a) { return esc(a.replace(/\s+/g, '')); }).join('|') + ')');
+  const res = [];
+  awImpactTexts_().forEach(function (o) {
+    const c = o.c, text = o.text;
     const hit = [], soft = [];
     arts.forEach(function (art) {
       const re = new RegExp('§\\s*' + esc(art) + '(?![0-9의])', 'g'); let m;
