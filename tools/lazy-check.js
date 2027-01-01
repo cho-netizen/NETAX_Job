@@ -122,11 +122,11 @@ if (ON.docread) {
 // ⑤ 사건처리·교차검증(Code.js에서 뺀 것 + CrossCheck 등) · ⑥ 가끔 쓰는 것 — [12-17 묶음 셋째 판]
 if (ON.caseproc || ON.rare) {
   const A0 = makeCtx(pushJs, true);
-  ok(!A0.LAZY_EXPORTS_.caseproc && !A0.LAZY_EXPORTS_.rare && !A0.LAZY_EXPORTS_.desk && !A0.__stats.fetch, '⑤⑥ 서버를 열기만 해서는 묶음을 안 받음(올림 파일 차례대로 실음 — 받기 ' + A0.__stats.fetch + ')');
+  ok(!A0.LAZY_EXPORTS_.caseproc && !A0.LAZY_EXPORTS_.rare && !A0.LAZY_EXPORTS_.desk && !A0.LAZY_EXPORTS_.ledger && !A0.LAZY_EXPORTS_.nex && !A0.__stats.fetch, '⑤⑥ 서버를 열기만 해서는 묶음을 안 받음(올림 파일 차례대로 실음 — 받기 ' + A0.__stats.fetch + ')');
   ok(pushJs.indexOf('Code.js') < 0 === !!ON.caseproc && (!ON.caseproc || pushJs.indexOf('code-core/CodeCore.js') === pushJs.indexOf('CiteCheck.js') + 1), '⑤ 원본 Code.js 대신 올림 사본이 Code.js 자리(CiteCheck.js 다음)에');
-  ['caseproc', 'rare', 'desk'].filter((m) => ON[m]).forEach((m) => {
+  ['caseproc', 'rare', 'desk', 'ledger', 'nex'].filter((m) => ON[m]).forEach((m) => {
     const names = A.LAZY_NAMES_[m] || [], bad = names.filter((n) => typeof B[n] !== 'function' || NR(A[n]) !== NR(B[n]));
-    ok(names.length > 20 && !bad.length, ({ caseproc: '⑤', rare: '⑥', desk: '⑧' })[m] + ' 대리 ' + names.length + '개 모두 원본 함수 글과 같음' + (bad.length ? ' — 다름 ' + bad.slice(0, 5).join(',') : ''));
+    ok(names.length > 20 && !bad.length, ({ caseproc: '⑤', rare: '⑥', desk: '⑧', ledger: '⑨', nex: '⑩' })[m] + ' 대리 ' + names.length + '개 모두 원본 함수 글과 같음' + (bad.length ? ' — 다름 ' + bad.slice(0, 5).join(',') : ''));
   });
 }
 if (ON.caseproc) {
@@ -161,6 +161,20 @@ if (ON.desk) {
   ok(J(A.nxfGate_('위임장', '# 위임장')) === J(B.nxfGate_('위임장', '# 위임장')), '⑧ 서식 흉내 막기 같음');
   ok(J(A.ntfTokens_('일시적 2주택 비과세 중복보유 기간')) === J(B.ntfTokens_('일시적 2주택 비과세 중복보유 기간')), '⑧ 예규 찾기 낱말 가르기 같음');
   ok(['receiptSms_trackTick_', 'og_tick_', 'ntxToolGate_'].every((n) => typeof A[n] === 'function' && (A.LAZY_NAMES_.desk || []).indexOf(n) < 0), '⑧ 1분 틱·도구마다 거치는 것은 job 서버에 그대로');
+}
+// ⑨ 사건 장부 · ⑩ 넥스 대화 — [2027-01-02 성능정비 01 ③]
+if (ON.ledger && ON.nex) {
+  const T = makeCtx(pushJs, true), T2 = makeCtx(pushJs, true); let te = '';
+  try { T.cpWatchTick_({}, Date.now(), 270000); } catch (e) { te = e.message; }
+  ok(!te && !T.LAZY_EXPORTS_.ledger && !T.LAZY_EXPORTS_.nex, '⑨⑩ 할 일 없는 1분 틱은 장부·넥스 묶음을 안 풂' + (te ? ' — ' + te : ''));
+  ['양도소득세', '증여세', '상속세', '자문'].forEach((t) => ok(J(T2.ledgerTaxCode_(t)) === J(B.ledgerTaxCode_(t)), '⑨ 세목 가르기 「' + t + '」 같음'));
+  ok(T2.LAZY_EXPORTS_.ledger && !T2.LAZY_EXPORTS_.nex, '⑨ 장부만 쓰면 넥스 묶음은 안 풂');
+  ok(['or_tick_', 'nfRun_', 'nfEumScan_', 'or_actor_', 'vw_tick_'].every((n) => typeof A[n] === 'function' && (A.LAZY_NAMES_.ledger || []).concat(A.LAZY_NAMES_.nex || []).indexOf(n) < 0), '⑩ 1분 틱이 매번 부르는 것은 job 서버에 그대로');
+  const body = { context: { aiPanel: true, menu: 'case' }, messages: [{ role: 'user', content: '이 사건 처리하자' }] };
+  const sp = (X) => { try { return J(X.buildContextSystemPrompt('바탕 지시문', JSON.parse(J(body)))); } catch (e) { return 'E:' + e.message; } };
+  const a = sp(A), b = sp(B); ok(a === b && a.length > 200 && !/^E:/.test(a), '⑩ 넥스 지시문 짓기 같음' + (a === b ? '(' + a.length + '자) ' + a.slice(0, 60) : ' — ' + a.slice(0, 120) + ' / ' + b.slice(0, 120)));
+  const pr = (X) => { try { return J(X.callClaude({ __probe: X.SYS_AUDIT_PROBE_, context: { aiPanel: true }, messages: [{ role: 'user', content: 'x' }] }, X.eval ? undefined : 'claude-opus-5-6', {}, {}, 1000, { static: '', dynamic: '' }, 'x')); } catch (e) { return 'E:' + e.message; } };
+  const c = pr(A), d = pr(B); ok(c === d && c.length > 1000 && !/^E:/.test(c), '⑩ 넥스에게 보낼 짐(도구 목록까지) 같음 — ' + (c === d ? c.length + '자 ' + c.slice(0, 80) : c.slice(0, 160) + ' / ' + d.slice(0, 160)));
 }
 // 모든 묶음 — 받아와 풀리고 대리 이름이 모두 진짜 함수로 있음
 const chk = A.lazyCheck_();
