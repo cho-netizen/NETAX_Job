@@ -10,7 +10,9 @@ var LAZY_MODS_ = {
   caseproc: {"k":"js","h":"ed719ef36a0bcfbc2a9cdd4919f43002af87c26a49e07c0c26bd1bb571555e37","f":"caseproc.ed719ef36a0bcfbc.txt","c":1772782},
   rare: {"k":"js","h":"732c6815b017111a057f47e25adfd5a42b636b5e4700a0c38480a336da3254c0","f":"rare.732c6815b017111a.txt","c":251660},
   gate: {"k":"js","h":"0f9fc4b0dfb9794d018d23b1192fda87c785c82fd5acc7a053dad1a249f056ae","f":"gate.0f9fc4b0dfb9794d.txt","c":145536},
-  desk: {"k":"js","h":"212f239f56da0f432234b9126e3a7543e649d29aab9fdaafbf6be5864f36128a","f":"desk.212f239f56da0f43.txt","c":157486}
+  desk: {"k":"js","h":"212f239f56da0f432234b9126e3a7543e649d29aab9fdaafbf6be5864f36128a","f":"desk.212f239f56da0f43.txt","c":157486},
+  ledger: {"k":"js","h":"de82a2d06334c47495c76e57f56b3d8cb8ccf8159c0c892209eb99da5aa15a17","f":"ledger.de82a2d06334c474.txt","c":355568},
+  nex: {"k":"js","h":"3b99f9eeeb65c9b28f7befb2cac0beb04f7d27f6256bf85bdad905c91589fada","f":"nex.3b99f9eeeb65c9b2.txt","c":294685}
 };
 var LAZY_NAMES_ = {
   night: ["commSeamHealth_","commSeamList_","dg_add_","dg_alertOn_","dg_alertOpen_","dg_alertRound_","dg_alertSend_","dg_alertsSet_","dg_alerts_","dg_answer_","dg_badSet_","dg_beat_","dg_book_","dg_cell_","dg_ctx_","dg_deploy_","dg_dir_","dg_errs_","dg_file_","dg_fmt_","dg_free_","dg_inCase_","dg_items_","dg_judge_","dg_known_","dg_lim_","dg_list_","dg_logDone_","dg_mail_","dg_mark_","dg_ms_","dg_newRound_","dg_night_","dg_no_","dg_notes_","dg_num_","dg_off_","dg_open_","dg_pcs_","dg_pick_","dg_props_","dg_put_","dg_put_web_","dg_read_","dg_remind_","dg_reports_","dg_roundRow_","dg_run_","dg_safe_","dg_savedGone_","dg_saved_","dg_serve_","dg_stateSet_","dg_state_","dg_status_","dg_syncDue_","dg_sync_","dg_tail_","dg_techName_","dg_techRes_","dg_tech_","dg_test_","dg_up_","dg_web_","dg_write_","dg_ymd_","envCalendar_","envCfTry_","envDatedMd_","envDatedSections_","envDbJson_","envDiffArticles_","envDue_","envEnsureTrigger_","envFetch_","envFlagged_","envFolder_","envHash_","envImpactedFns_","envKeyForget_","envKeyLastOk_","envKeyNightly_","envKeyRecheck_","envKeySet_","envKeyStatus_","envKeyTell_","envLawArticleHashes_","envLawDbDir_","envLawGaps_","envLawVersions_","envMoreSoon_","envOutageMark_","envParseDate_","envReadJson_","envRecent_","envScrubKeys_","envSmsBalanceRecord_","envSmsBalanceTell_","envSmsBalanceView_","envSolapiBalance_","envStripHtml_","envTechCheck_","envToday_","envWatchCapabilities_","envWatchForReport_","envWatchForms_","envWatchLast_","envWatchLaws_","envWatchList_","envWatchPrecedents_","envWatchRefs_","envWriteJson_","jt_ask_","jt_bad_","jt_corpus_","jt_dates_","jt_flat_","jt_gemLaw_","jt_gem_","jt_line2_","jt_line_","jt_loose_","jt_model_","jt_nums_","jt_on_","jt_report_","jt_run_","jt_slip_","jt_tool_","knhAddDays_","knhAuditGuides_","knhAuditTemplates_","knhBase_","knhCaseMaterial_","knhCaseRows_","knhChangeRatio_","knhCitationKeys_","knhClsCheck_","knhClsNightly_","knhClsPointers_","knhClsWords_","knhCountUse_","knhCoverage_","knhCurrencyCtx_","knhCurrency_","knhDaysBetween_","knhDeadlineDates_","knhDecide_","knhDecisions_","knhDir_","knhDispatch_","knhDocCurrencyNow_","knhDocFacts_","knhFindFile_","knhFolder_","knhForReport_","knhIdxAddCurrency_","knhIdxBrief_","knhIdxCompare_","knhIdxEntry_","knhIdxForScreen_","knhIdxGather_","knhIdxGist_","knhIdxIsItem_","knhIdxListing_","knhIdxMeta_","knhIdxMod_","knhIdxNightly_","knhIdxReadFile_","knhIdxRoots_","knhIdxSubs_","knhIdxSync_","knhIdxTitle_","knhIdxTouch_","knhItemCites_","knhItemDates_","knhItemFacts_","knhItemScore_","knhItemTerms_","knhItemVolatile_","knhJudgeDecide_","knhJudgeDecisions_","knhJudge_","knhLawChanges_","knhLawConfirmKey_","knhLawConfirmMap_","knhLawConfirm_","knhLawLabel_","knhLawReview_","knhLedger_","knhListFiles_","knhMask_","knhMd5_","knhNightly_","knhNow_","knhPaidGaps_","knhParseIndex_","knhPickIntake_","knhProposalDetail_","knhProposals_","knhRaiseDecisions_","knhReadJson_","knhStatusOf_","knhStripHeader_","knhSub_","knhSyncFromGithub_","knhTaxItemRead_","knhTaxItemsAll_","knhTaxItemsSearch_","knhTotals_","knhTplApplyStamp_","knhTplParseStamp_","knhTplStampDesc_","knhTplStampLine_","knhTplStampText_","knhTplVer_","knhUses_","knhWriteJson_","knhYmd_","lawVisionRun_","nxCmpAct_","nxCmpAns_","nxCmpCount_","nxCmpFetch_","nxCmpFolder_","nxCmpHttp_","nxCmpItem_","nxCmpJTool_","nxCmpKeep_","nxCmpLoad_","nxCmpMax_","nxCmpMemo_","nxCmpName_","nxCmpNum_","nxCmpOne_","nxCmpPay_","nxCmpPrint_","nxCmpQRound_","nxCmpQTool_","nxCmpRead_","nxCmpReady_","nxCmpRun_","nxCmpSend_","nxCmpSkip_","nxCmpSnap_","nxCmpState_","nxCmpStep_","nxCmpSum_","nxCmpTake_","nxCmpTeamRound_","nxCmpTool_","nxCmpUsed_","nxCmpUses_","nxCmpWas_","nxCmpWrite_","runEnvWatchMoreBody_","runEnvWatchNightlyBody_","runEnvWatch_","runSysAuditAiNightlyBody_","runSysAuditAiRetryBody_","si_beforeShip_","si_book_","si_briefLine_","si_cands_","si_closedBy_","si_cycleOf_","si_cycleSet_","si_cycle_","si_days_","si_effectWhy_","si_fireKey_","si_fireLast_","si_fireNow_","si_fireTick_","si_fire_","si_get_","si_group_","si_markIds_","si_markShipped_","si_measured_","si_nextId_","si_night_","si_norm_","si_num_","si_proved_","si_read_","si_seedRows_","si_set_","si_shipWhy_","si_skipMap_","si_summarize_","si_summary_","si_sync_","si_today_","si_urgentTg_","si_work_","si_writeTop_","si_write_","sv_autoOk_","sv_beats_","sv_briefLine_","sv_bundle_","sv_byHand_","sv_cands_","sv_card_","sv_care_","sv_days_","sv_decide_","sv_decisions_","sv_file_","sv_itemText_","sv_loop_","sv_now_","sv_readJson_","sv_sentMap_","sv_tgButton_","sv_tick_","sv_words_","sv_writeJson_","sv_ymd_","sysAuditAiChunks_","sysAuditAiNightly_","sysAuditAiPrompt_","sysAuditAiRunNow_","sysAuditAiTransient_","sysAuditCitations_","sysAuditCollectFiles_","sysAuditEnsureTrigger_","sysAuditFeatureDiffText_","sysAuditFeatureDiff_","sysAuditFeatureList_","sysAuditFeatureRecord_","sysAuditFlaggedAuditData_","sysAuditFlaggedForPaid_","sysAuditGuard_","sysAuditHash_","sysAuditLaw_","sysAuditMaskClient_","sysAuditNightly_","sysAuditNow_","sysAuditParseAi_","sysAuditPathCheck_","sysAuditPathData_","sysAuditPathResolver_","sysAuditPrefixRoutes_","sysAuditReadJson_","sysAuditReportFolder_","sysAuditReportMd_","sysAuditResult_","sysAuditRules_","sysAuditRunAi_","sysAuditRunNow_","sysAuditSave_","sysAuditScreenActions_","sysAuditServerActions_","sysAuditStale_","sysAuditSummary_","sysAuditToolNames_","sysAuditWalk_"],
@@ -18,7 +20,9 @@ var LAZY_NAMES_ = {
   caseproc: ["akArchiveMd_","akCasesWithKey_","akGiftTaxable_","akKeyFile_","akLoadKey_","akNoSourceDocs_","akOldTransferDate_","akParseFormResult_","akPaySlipAmount_","akProcessAudit_","akProg_","akQuestionKind_","akReadCase_","akResultFolder_","akResultOldFolders_","akReturnOwner_","akRunCase0_","akRunCase_","akSame_","akSandbox_","akSaveSt_","akToolValues_","akTrace_","akTransferEngine_","akTransferInputs_","akUsable_","akZeroReturn_","answerKeyDraft_","answerKeyForReport_","answerKeyGet_","answerKeyLast_","answerKeyRun_","answerKeySave_","answerKeyTrace_","caseProc0_","caseProcAdvisoryItems_","caseProcAgeAt_","caseProcAlreadyFiled_","caseProcAppealSummary_","caseProcApplyLog_","caseProcApply_","caseProcBaseCands_","caseProcBaseDateCands_","caseProcBaseDateCheck_","caseProcBasic0_","caseProcBasic_","caseProcBlockingWarns_","caseProcBundleCands_","caseProcBundlePages_","caseProcBundleParts_","caseProcCalcCut_","caseProcCalcHints_","caseProcCalcIn_","caseProcCalcVals_","caseProcCalc_","caseProcCashGift_","caseProcChatTexts_","caseProcCleanCands_","caseProcCleanName_","caseProcDateCheck_","caseProcDocSignalsFrom_","caseProcDongHoOf_","caseProcDueSame_","caseProcDue_","caseProcDupDrop_","caseProcEvTypes_","caseProcEvidenceBaseDates_","caseProcEvidenceParties_","caseProcEvidence_","caseProcExpandBundles_","caseProcFactsView_","caseProcFiles0_","caseProcGiWhy_","caseProcGiftClass_","caseProcGiftInhFacts_","caseProcGiftRetWhy_","caseProcGraspCheck_","caseProcGraspMore_","caseProcGrasp_","caseProcHasFiled_","caseProcHypTexts_","caseProcInhAssetItems_","caseProcInhBankRoute_","caseProcInhClaimGifts_","caseProcInhDeedHeirs_","caseProcInhFacts0_","caseProcInhHeirSet_","caseProcInhSepDiv_","caseProcInhSpouse_","caseProcIntakeText_","caseProcIsAdvisory_","caseProcIsLandKind_","caseProcIsOutputDocFor_","caseProcJoinPages_","caseProcKrAmount_","caseProcKrDate_","caseProcLedger_","caseProcLogLines_","caseProcLooksAddr_","caseProcLooksMemo_","caseProcLooksTranslation_","caseProcLotOf_","caseProcMemoCands_","caseProcMemoCross_","caseProcMemoFactCands_","caseProcMemoTexts_","caseProcNameClaims_","caseProcNameTax_","caseProcNewDocChecks_","caseProcNexFindFile_","caseProcNexSimilar_","caseProcNexView_","caseProcNm_","caseProcNoteUsed_","caseProcNumPrint_","caseProcOpenInputs_","caseProcOutput_","caseProcOverseasFacts_","caseProcOverseasOrig_","caseProcOverview0_","caseProcOverview_","caseProcPageMark_","caseProcParagraphs_","caseProcParsed_","caseProcPdfApply_","caseProcPdfPlan_","caseProcPdfReflat_","caseProcPersonIn_","caseProcPriorEventByName_","caseProcPriorGiftWhy_","caseProcReadListSave_","caseProcReadListStem_","caseProcReadList_","caseProcReadScope_","caseProcReferenceDocs_","caseProcRenamePlan_","caseProcReviewDoc_","caseProcRouteLines_","caseProcRrnCross_","caseProcSamePlace_","caseProcSavePdf_","caseProcSave_","caseProcScanCands_","caseProcScanSaved_","caseProcScanSeq_","caseProcScanUnique_","caseProcScenarioSet_","caseProcScenario_","caseProcSepTax_","caseProcSplitCands_","caseProcSplitDirs_","caseProcSplitPages_","caseProcSplitSaved_","caseProcStatus_","caseProcSubmitPlan_","caseProcSubmitSave_","caseProcSupplyOf_","caseProcSyncTaxpayer_","caseProcTableBankDocs_","caseProcTableBankResult_","caseProcTableBankSeen_","caseProcTool_","caseProcUnzipAll_","caseProcUnzipFolderOf_","caseProcUsd_","caseProcUserView_","caseProcValueUndo_","caseProcZipEntries_","caseProcZipPresence_","cpAnswerValueNorm_","cpBldStructName_","cpBldUseNo_","cpBuilding_","cpEumLand_","cpLandUse_","cpNexPrereadWake_","cpOcrBatch_","cpOcrProbe_","cpOutsideOne_","cpPermitApplies_","cpReadRouteGas_","cpSecuredBuilding_","cpZone_","cpfAccountKey_","cpfAssetFullKey_","cpfAssetKey_","cpfAssetParts_","cpfBadName_","cpfBankName_","cpfBankRow_","cpfBlankTemplateHelp_","cpfCheckOf_","cpfCommon_","cpfCompFacts_","cpfCompKind_","cpfCouples_","cpfCreditorAddr_","cpfDate_","cpfFile_","cpfFromResult_","cpfKeysFinish_","cpfLabelKind_","cpfLikelyName_","cpfMask_","cpfName_","cpfNormalize_","cpfNounLike_","cpfNum_","cpfOcrConf_","cpfPageAt_","cpfPageMarks_","cpfPayerDeals_","cpfPersonKey_","cpfPipeRows_","cpfRegHeads_","cpfRegLists_","cpfRoadKey_","cpfRowValue_","cpfShare_","cpfSheetRows_","cpfTextRows_","cxAiJudgedList_","cxAiOn_","cxAiReportFrom_","cxAkSame_","cxAk_","cxAnswerRecord_","cxAskOrder_","cxBindCheckGI_","cxBindCheck_","cxBindGI_","cxBind_","cxCallAi_","cxCaseRows_","cxCaseSummary_","cxContextFor_","cxContractList_","cxContracts_","cxCopyKey_","cxDateOk_","cxDateWeight_","cxDays_","cxDocTextByName_","cxEstateRoster_","cxFactsFromParsed_","cxFacts_","cxFilesIn_","cxFolderChars_","cxGiftWindows_","cxGraphCheck_","cxGraph_","cxHash_","cxHoldDelta_","cxInhSummary_","cxInlineTransfer_","cxIssueText_","cxIssuesFromItems_","cxJudgeField_","cxJudge_","cxKindOf_","cxLawChecks_","cxLeaseAtDeath_","cxLogUserAnswer_","cxMarkCopies_","cxMask_","cxModelFor_","cxMoneyKinds_","cxMoneyLinks_","cxNormV_","cxOtherGifts_","cxOwnerAssets_","cxParseAnswers_","cxPersonChecks_","cxReadCase_","cxRefind_","cxRegRows_","cxRelEvidenceText_","cxRelEvidence_","cxResolve0_","cxResolve_","cxRole_","cxSetPath_","cxShape_","cxSnippets_","cxSpecialHints_","cxSupport_","cxSure_","cxTimeOrder_","cxTrJudgeMaterials_","cxValVariants_","cxValidAnswer_","cxWeighDateItems_","cxYears_","cxaCardByWords_","cxaCardOf_","cxaGuessTax_","cxaMerge_","cxaNormV_","cxaTax_","cxaTrAssetField_","cxgCalcFields_","cxgEdit1_","cxgFactNum_","cxgFieldKind_","cxgFrac_","cxgName_","cxgNorm_","cxgNumOrDate_","cxgSame_","cxgScope_","cxgSubject_","cxgValueCheck_","cxgValueFields_","cxgValueOf_","cxmtBankLines_","cxmtBank_","cxmtChk_","cxmtContractPays_","cxmtDate_","cxmtDays_","cxmtDedupPays_","cxmtFileKey_","cxmtGroupKey_","cxmtName_","cxmtNum_","cxmtOtherDoc_","cxmtOwnerLines_","cxmtPersonName_","cxmtRecHead_","cxmtReceipts_","cxmtSameAsset_","cxmtSameBank_","cxmtSum_","cxmtSure_","cxmtTransferor_","cxmtWon_","famAddY_","famApplyEstatePriors_","famAutoEstatePrior_","famAutoPriorGift_","famCases_","famChainInputs_","famChainRun_","famChildrenOf_","famCorpFacts_","famCorpFill_","famCorpSet_","famCorp_","famDebt_","famDrop_","famEmpty_","famEvents_","famFile_","famGenSkip_","famGiftDue_","famGiftReturn_","famGiftValue_","famHas_","famHoldings_","famIsGift_","famIsMinorAt_","famKept_","famKeyOf_","famLoad_","famLoanGifts_","famLog_","famMutate_","famName_","famNorm_","famNum_","famOwn_","famParentsOf_","famPct_","famPersonSet_","famPerson_","famPlanCompute_","famPlanLines_","famPlanRun_","famPriorForEstate_","famPriorGifts_","famPut_","famSaleNorm_","famSame_","famShareSet_","famSpecial_","famSplitSpecial_","famSpouseOf_","famTimeline_","famTransferSet_","famView_","famWon_","famYmd_","ocrbCaseFolders_","ocrbCopyDup_","ocrbDupKeys_","ocrbFill_","ocrbImgSuspect_","ocrbKind_","ocrbLate_","ocrbPdfPages_","ocrbSaveTick_","ocrbSave_","ocrbThinMemory_","ocrbVisOne_","ocrbVisPages_","ocrbWalk_","tcApprItemFor_","tcAreaUnitRows_","tcBankFileText_","tcBankRowKey_","tcBankStmtCost_","tcBankStmtIncome_","tcBlobText_","tcBundleHay_","tcBundleSplitAll_","tcBytesLatin1_","tcCfbOpen_","tcCompObjBizLot_","tcCompObjByKind_","tcCompObjCat_","tcCompObjGroups_","tcContractItems_","tcContractParties1_","tcCopyMarks_","tcCostLedger_","tcCostSane_","tcCostTextItems_","tcCostVerdict_","tcCtCheckWhy_","tcDealChain_","tcGiftReturnParse_","tcHoldingLine_","tcHoldings_","tcInflateRaw_","tcJaegyeolParse_","tcJoinCands_","tcKrMoney_","tcLoanRepayParse_","tcLooksBankText_","tcMarkAcqCause_","tcMatMul_","tcMedBillParse_","tcMedPayRows_","tcMedSummaryParse_","tcMimeFix_","tcObjectionDetail_","tcOcrBigImage_","tcPageSrc_","tcPdfConvName_","tcPdfConvPhotos_","tcPdfImgFill_","tcPdfImgPageList_","tcPdfOnePage_","tcPdfPages_","tcPdfTok_","tcPdfVariant_","tcPptxText_","tcPriorCalcParse_","tcRegAcqFill_","tcShareLots_","tcShareSplit_","tcShareTxt_","tcSheetGridKeep_","tcSheetGridText_","tcSheetText_","tcValuationStmtParse_","tcVisionOcr_","tcWorkDoc_","tcWorkLink_","tcZipBlobsText_","tcZipSibs_","tcZipText_","tc_docText_","tc_ruleTransferFactsRaw_","trcAnsLoad_","trcAnsSet_","trcApplyAns_","trcApply_","trcCause_","trcClassOptions_","trcCompCands_","trcCost_","trcDigits_","trcEngNameSame_","trcEngineInputsBySeller_","trcEngineInputs_","trcFromEvidence_","trcHouseUse_","trcMigrate_","trcMixedHouse_","trcNeedScanFocus_","trcNeedsSummary_","trcNeeds_","trcNum_","trcOfficetel_","trcOfficialStd_","trcOtherCaseGiftCands_","trcOutside_","trcOverseasPeople_","trcOverseasRes5_","trcOverseas_","trcOverview_","trcPad_","trcProvClass_","trcQuestions_","trcResYears_","trcShareAssets_","trcShareFrac_","trcStdQuestion_","trcStore_","trcSummaryToOv_"],
   rare: ["adjAreaLookupTool_","caseProcAdjAreaAt_","caseProcAdjL_","caseProcAdjMatch_","caseProcAdjOldName_","caseProcAdjTok_","consultRunQueue","consultSttWatch","consult_again_","consult_appendTr_","consult_brief_","consult_buildMd_","consult_chunk_","consult_cleanupOld_","consult_consent_","consult_finish_","consult_geminiMime_","consult_geminiUpload_","consult_gemini_","consult_header_","consult_inboxFolder_","consult_inboxList_","consult_inboxMove_","consult_loadJob_","consult_logToCase_","consult_mdSummary_","consult_mmss_","consult_prependToRequest_","consult_publicJob_","consult_readTr_","consult_runQueue_","consult_safeId_","consult_saveAudio_","consult_saveJob_","consult_scheduleRun_","consult_status_","consult_sttBusy_","consult_sttDone_","consult_sttHold_","consult_sttLen_","consult_sttParts_","consult_sttPush_","consult_sttSeg_","consult_sttServe_","consult_sttShare_","consult_sttStep_","consult_sttStop_","consult_sttSum_","consult_sttSummarize_","consult_sttTake_","consult_sttText_","consult_sttUrl_","consult_sttUseSave_","consult_sttUse_","consult_sttUwItem_","consult_sttYm_","consult_sumPrompt_","consult_summarize_","consult_tmpFolder_","consult_trFile_","consult_transcribeSeg_","consult_work_","consult_writeOut_","formIndexLoad_","formNeeds_","hpBody_","hpBuild_","hpEsc_","hpIndex_","hpInline_","hpPage_","hpParse_","hpPath_","hpPlain_","hpShell_","hpShort_","hpSitemap_","hpSlug_","hpTail_","hpUrl_","hpWords_","hpost_","hpost_checkPost_","hpost_check_","hpost_commit_","hpost_file_","hpost_folder_","hpost_get_","hpost_gh_","hpost_guide_","hpost_key_","hpost_list_","hpost_live_","hpost_names_","hpost_outCheck_","hpost_outMark_","hpost_outSave_","hpost_outWrite_","hpost_publish_","hpost_save_","hpost_site_","hpost_text_","hpost_today_","hpost_unpublish_","judgeAskSync_","judgeCalcCatalog_","judgeCalcField_","judgeCatalog_","judgeFieldGroup_","judgeFieldNorm_","judgeFieldsOf_","judgeFnBody_","judgeListApi_","judgePrefill_","nxFindJudgment_","poaAgent_","poaBuildMd_","poaClient_","poaDot_","poaFindNotice_","poaMake_","poaMaskRrn_","poaNeed_","poaNexTool_","poaNoticeParse_","poaSigned_","poaStatus_","poaSubmitted_","poaToday_","poa_dispatch_","taxGapBuild_","taxGapFolder_","taxGapFromCase_","taxGapList_","taxGapNow_","taxGapParse_","taxGapRead_","taxGapSave_","taxGapStamp_","taxGapTool_","taxpayerBulkFix_","taxretMake_","taxret_dispatch_","tpfCandidates_","tpfLastResult_","tpfResolveOne_","tpfSave_","txrAgent_","txrCalcs_","txrCheckAmounts_","txrFill_","txrFmt_","txrIsForm_","txrMake_","txrNF_","txrNexTool_","txrPerson_","txrPick_","txrRow_","txrRuns_","txrToday_","uwAddD_","uwCaseSum_","uwCaseWeeks_","uwCases_","uwCycle_","uwGapD_","uwGuideLine_","uwGuide_","uwReset_","uwSend_","uwStageNow_","uwStage_","uwSubLeft_","uwUnits_","uwWatchNightly_","uwWatch_","uwWhen_","ydkAcqJob_","ydkAddrJob_","ydkAssetBtn_","ydkDocOk_","ydkDrivePath_","ydkEditTextAt_","ydkFilingSteps_","ydkFindWin_","ydkHtxJob_","ydkJibun_","ydkKindStep_","ydkLinkEntry_","ydkLinkKey_","ydkLooseMatch_","ydkMonthEndPlus_","ydkNewWins_","ydkNorm_","ydkOpenDlg_","ydkParseJibun_","ydkPenaltyJob_","ydkPlanGift_","ydkPlanInh_","ydkRemote_","ydkRoadKey_","ydkRun1_","ydkRun_","ydkSelectJob_","ydkTodayKst_","ydkTypeCheck_","ydk_autorun_","ydk_dict_","ydk_dispatch_","ydk_find_","ydk_htxUpload_","ydk_htxVerify_","ydk_nex_","ydk_plan_","ydk_pressApproved_","ydk_winNone_","ydk_winPick_"],
   gate: ["freeAi_engine_","freeAi_entry_","freeAi_flat_","freeAi_has_","freeAi_joText_","freeAi_json_","freeAi_law_","freeAi_num_","freeAi_quota_","freeAi_serve_","freeAi_today_","freeBackup_","freeBackup_on_","freeBackup_stuck_","freeCf_ask_","freeCf_day_","freeCf_neurons_","freeCf_ready_","freeCf_use_","freeFlow_busy_","freeFlow_read_","freeFlow_sheet_","freeGateBlur_","freeGateCheck_","freeGateCommon_","freeGateDates_","freeGateEsc_","freeGateFind_","freeGateJo_","freeGateLawDays_","freeGateMask_","freeGateNameShape_","freeGateNames_","freeGateNorm_","freeGateNotName_","freeGateNumRules_","freeGateOwn_","freeGateRound_","freeGateTight_","freeGateWon_","freeNight_blank_","freeNight_casePrompt_","freeNight_case_","freeNight_doc_","freeNight_docs_","freeNight_files_","freeNight_give_","freeNight_guidePrompt_","freeNight_guide_","freeNight_judge_","freeNight_load_","freeNight_log_","freeNight_make_","freeNight_pick_","freeNight_read_","freeNight_save_","freeNight_take_","freeNight_view_","gd_answer_","gd_ask_","gd_book_","gd_by_","gd_connGo_","gd_direct_","gd_drop_","gd_edit_","gd_end_","gd_err_","gd_expire_","gd_fill_","gd_handOver_","gd_handTick_","gd_id_","gd_left_","gd_model_","gd_noSrc_","gd_no_","gd_note_","gd_open_","gd_orderBack_","gd_order_","gd_put_","gd_reviewItem_","gd_reviewSay_","gd_review_","gd_say_","gd_tell_","gd_urgent_","gd_useLine_","geminiAsk_","geminiAsk_answer_","geminiAsk_clean_","geminiAsk_flow_","geminiAsk_free_","geminiAsk_make_","geminiAsk_result_","gk_","gk_addrRe_","gk_addr_","gk_back_","gk_caseBack_","gk_case_","gk_code_","gk_docs_","gk_give_","gk_head_","gk_josa_","gk_keyOf_","gk_mask_","gk_new_","gk_rx_","gk_sidoOf_","gk_swap_","gk_town_","gk_wrap_","gm_count_","gm_guide_","gm_howOf_","gm_isLaw_","gm_lawAsk_","gm_pace_","nameWordIs_","nameWordPart_"],
-  desk: ["NXF_NONE_","handleLookupOfficetelPrice","ntfAsk_","ntfFaint_","ntfGrades_","ntfLaw_","ntfNoSift_","ntfOne_","ntfPull_","ntfRank_","ntfSafe_","ntfSide_","ntfSiftOn_","ntfSift_","ntfTitleHit_","ntfTokens_","ntfWords_","ntmFile_","ntmIndex_","ntmKey_","ntmLoad_","ntmSplit_","ntmUnique_","ntsFindDoc_","ntsFind_","ntsMntcHit_","ntsMntcRefresh_","ntsMntcText_","nxfCheck_","nxfForms_","nxfGate_","nxfLeft_","nxfList_","nxfNexTool_","nxfNorm_","nxfPrefillOld_","nxfPrefill_","nxfResolve_","nxfRestore_","nxfSave_","nxfSkeleton_","nxfStripNotes_","nxfTemplate_","nxfUnmask_","nxfcCase_","nxfcMark_","nxfcMarks_","nxfcProps_","nxfcStatus_","nxfc_","ofcpFileId_","ofcpNorm_","ofcpPickYear_","ofcpSidoList_","ofcpYearFolders_","receiptSms_auth_","receiptSms_caseInfo_","receiptSms_checkFile_","receiptSms_ctx_","receiptSms_doPost_","receiptSms_findPhones_","receiptSms_fmtPhone_","receiptSms_list_","receiptSms_memoLoad_","receiptSms_memoSave_","receiptSms_nameOf_","receiptSms_placeOfFolder_","receiptSms_place_","receiptSms_prepare_","receiptSms_readView_","receiptSms_read_","receiptSms_savePhone_","receiptSms_sendMms_","receiptSms_sendTest_","receiptSms_send_","receiptSms_when_","sfAgentRrnMasked_","sfAgentRrnSave_","sfAgentRrn_","sfCalAdd_","sfCalDelete_","sfCalTimes_","sfCalUpdate_","sfClassify_","sfCopyItem_","sfDot_","sfExtLog_","sfExtStats_","sfFieldKo_","sfFill_","sfFpCaseOut_","sfFpCases_","sfFpChain_","sfFpDest_","sfFpFreeName_","sfFpGet_","sfFpInfo_","sfFpJournal_","sfFpLog_","sfFpMove_","sfFpNames_","sfFpRootId_","sfFpSubFolder_","sfFpSubs_","sfFpSystem_","sfFpText_","sfFpUndo_","sfMailGet_","sfMailSave_","sfMailSuggestCases_","sfMimeOf_","sfNum_","sfRow_","sfSources_","sfSplitKey_","sfToday_","sfUnzipToFolder_","sfValue_","sf_dispatch_","sform_dispatch_","sysAdminBeforeSave_","sysAdminClaudeRuleTier_","sysAdminClaudeRuleUse_","sysAdminFileInfo_","sysAdminFolderLabel_","sysAdminKindOf_","sysAdminList_","sysAdminNewBm_","sysAdminOrgGet_","taxOfficeFromAddress_","taxOfficeSplitAddr_","taxOffice_lookup_"]
+  desk: ["NXF_NONE_","handleLookupOfficetelPrice","ntfAsk_","ntfFaint_","ntfGrades_","ntfLaw_","ntfNoSift_","ntfOne_","ntfPull_","ntfRank_","ntfSafe_","ntfSide_","ntfSiftOn_","ntfSift_","ntfTitleHit_","ntfTokens_","ntfWords_","ntmFile_","ntmIndex_","ntmKey_","ntmLoad_","ntmSplit_","ntmUnique_","ntsFindDoc_","ntsFind_","ntsMntcHit_","ntsMntcRefresh_","ntsMntcText_","nxfCheck_","nxfForms_","nxfGate_","nxfLeft_","nxfList_","nxfNexTool_","nxfNorm_","nxfPrefillOld_","nxfPrefill_","nxfResolve_","nxfRestore_","nxfSave_","nxfSkeleton_","nxfStripNotes_","nxfTemplate_","nxfUnmask_","nxfcCase_","nxfcMark_","nxfcMarks_","nxfcProps_","nxfcStatus_","nxfc_","ofcpFileId_","ofcpNorm_","ofcpPickYear_","ofcpSidoList_","ofcpYearFolders_","receiptSms_auth_","receiptSms_caseInfo_","receiptSms_checkFile_","receiptSms_ctx_","receiptSms_doPost_","receiptSms_findPhones_","receiptSms_fmtPhone_","receiptSms_list_","receiptSms_memoLoad_","receiptSms_memoSave_","receiptSms_nameOf_","receiptSms_placeOfFolder_","receiptSms_place_","receiptSms_prepare_","receiptSms_readView_","receiptSms_read_","receiptSms_savePhone_","receiptSms_sendMms_","receiptSms_sendTest_","receiptSms_send_","receiptSms_when_","sfAgentRrnMasked_","sfAgentRrnSave_","sfAgentRrn_","sfCalAdd_","sfCalDelete_","sfCalTimes_","sfCalUpdate_","sfClassify_","sfCopyItem_","sfDot_","sfExtLog_","sfExtStats_","sfFieldKo_","sfFill_","sfFpCaseOut_","sfFpCases_","sfFpChain_","sfFpDest_","sfFpFreeName_","sfFpGet_","sfFpInfo_","sfFpJournal_","sfFpLog_","sfFpMove_","sfFpNames_","sfFpRootId_","sfFpSubFolder_","sfFpSubs_","sfFpSystem_","sfFpText_","sfFpUndo_","sfMailGet_","sfMailSave_","sfMailSuggestCases_","sfMimeOf_","sfNum_","sfRow_","sfSources_","sfSplitKey_","sfToday_","sfUnzipToFolder_","sfValue_","sf_dispatch_","sform_dispatch_","sysAdminBeforeSave_","sysAdminClaudeRuleTier_","sysAdminClaudeRuleUse_","sysAdminFileInfo_","sysAdminFolderLabel_","sysAdminKindOf_","sysAdminList_","sysAdminNewBm_","sysAdminOrgGet_","taxOfficeFromAddress_","taxOfficeSplitAddr_","taxOffice_lookup_"],
+  ledger: ["caseFlowEvidence_","caseFlowRound_","ledgerAdjFill_","ledgerAdvBrief_","ledgerAdvByObject_","ledgerAdvFacts_","ledgerAdvGaps_","ledgerAdvList_","ledgerAdvPut_","ledgerAliasRow_","ledgerAnsRead_","ledgerAnsSrcText_","ledgerAnsWrite_","ledgerApi_","ledgerApplyClass_","ledgerAskInner_","ledgerAsk_","ledgerAssetDrop_","ledgerAssetGone_","ledgerAssetRows_","ledgerBatch_","ledgerBlurAnswer_","ledgerBlurAsk_","ledgerBlurClose_","ledgerBlurFind_","ledgerBlurOff_","ledgerBlurPic_","ledgerBlurPick_","ledgerBlurPut_","ledgerBlurSpans_","ledgerBlurTargets_","ledgerCalcGiftInh_","ledgerCalcRun_","ledgerCalcState_","ledgerChainPut_","ledgerCloseAllOpen_","ledgerCloseByLabel_","ledgerCompare_","ledgerCutKeys_","ledgerDecide_","ledgerDocGone_","ledgerDocGuess_","ledgerDocNamed_","ledgerDocRoles_","ledgerDocUse_","ledgerEmpty_","ledgerEnumGuess_","ledgerEnumOf_","ledgerEstimate_","ledgerEvKey_","ledgerEvOwner_","ledgerEvProposeFromAsk_","ledgerEvPutInner_","ledgerEvToolHas_","ledgerEvVal_","ledgerEvWhere_","ledgerFile_","ledgerFilledPath_","ledgerFinUnsure_","ledgerFindOpenPath_","ledgerFixHistMigrate_","ledgerFixHist_","ledgerFixPath_","ledgerFlowAdoptInner_","ledgerFlowBrief_","ledgerFlowDiff_","ledgerFlowKind_","ledgerFlowRows_","ledgerFlowSnap_","ledgerFlowView_","ledgerFolder_","ledgerFromCaseWrite_","ledgerFromGas_","ledgerFromGiftInh_","ledgerGiftFilledRead_","ledgerGiftFilledWrite_","ledgerGiftFromOvEdit_","ledgerGiftInput_","ledgerGiftKind_","ledgerGiftOvSync_","ledgerGoneFilter_","ledgerGoneSame_","ledgerHeirs_","ledgerHistTrim_","ledgerHypAdd_","ledgerHypClaims_","ledgerHypMapFor_","ledgerHypMap_","ledgerHypPut_","ledgerHypVsCalcInner_","ledgerImportLegacy_","ledgerInhInput_","ledgerInqStatus_","ledgerJudgeEvWant_","ledgerJudgeInput_","ledgerJudgeLabel_","ledgerJudgeRun_","ledgerKbAdopt_","ledgerKbBuild_","ledgerKbDiff_","ledgerKbFactId_","ledgerKbFacts_","ledgerKbFilesSave_","ledgerKbFind_","ledgerKbGroups_","ledgerKbLink_","ledgerKbLiveLinks_","ledgerKbLoad_","ledgerKbNear_","ledgerKbNorm_","ledgerKbOfferInner_","ledgerKbOffer_","ledgerKbOldFile_","ledgerKbPut_","ledgerKbRelink_","ledgerKbSave_","ledgerKbSeen_","ledgerKbSum_","ledgerKbView_","ledgerKeptEstimate_","ledgerKrw_","ledgerLabel_","ledgerLayerSetInner_","ledgerLoadForWrite_","ledgerLoad_","ledgerLogTo_","ledgerLookupTargets_","ledgerLookup_","ledgerMapRead_","ledgerMapWrite_","ledgerMomentKeys_","ledgerMutate_","ledgerNexBrief_","ledgerNexGate_","ledgerNexOff_","ledgerNexSetBasis_","ledgerNexSkip_","ledgerNexTurnCount_","ledgerNormCmp_","ledgerNorm_","ledgerObjAddrKey_","ledgerObjDrop_","ledgerObjEnumTrim_","ledgerObjEvWant_","ledgerObjHouseGuess_","ledgerObjKind_","ledgerObjList_","ledgerObjOut_","ledgerObjScan_","ledgerObjSell_","ledgerObjSet_","ledgerObjState_","ledgerObjSyncInner_","ledgerObjSync_","ledgerObjText_","ledgerOrphanTrash_","ledgerOvFromHypInner_","ledgerOvLabel_","ledgerOvOwned_","ledgerOverlayState_","ledgerPathSort_","ledgerPathTax_","ledgerPathToTarget_","ledgerPubKey_","ledgerPubPut_","ledgerPubRows_","ledgerPubSlim_","ledgerQAutoTurn_","ledgerQBack_","ledgerQGroup_","ledgerQOpenState_","ledgerQPath_","ledgerQRead_","ledgerQTurnOf_","ledgerQWrite0_","ledgerQWrite_","ledgerQuestions_","ledgerRefResolver_","ledgerReportCheck_","ledgerReviewNotes_","ledgerRowOut_","ledgerRows_","ledgerSame_","ledgerSetInner_","ledgerSetPrep_","ledgerSet_","ledgerShiftKeys_","ledgerSummary_","ledgerTargetPath_","ledgerTaxCode_","ledgerTaxesSet_","ledgerTaxes_","ledgerToolCard_","ledgerToolFile_","ledgerToolLogPut_","ledgerToolLogRead_","ledgerToolRun_","ledgerUndo_","ledgerValueText_","ledgerView_"],
+  nex: ["buildContextSystemPrompt","callClaude","caseProcAiAdjSpot_","caseProcAiArr_","caseProcAiAttachSave_","caseProcAiAxis_","caseProcAiBgPrinciples_","caseProcAiCacheMark_","caseProcAiCall_","caseProcAiCheckBasis_","caseProcAiCtxKey_","caseProcAiCtxLoad_","caseProcAiCtxSave_","caseProcAiCut_","caseProcAiDocFind_","caseProcAiDocKind_","caseProcAiExec_","caseProcAiFactMap_","caseProcAiFactTool_","caseProcAiFilled_","caseProcAiFindFile_","caseProcAiGapRefind_","caseProcAiHasWhole_","caseProcAiIsRefHead_","caseProcAiLawText_","caseProcAiLaw_","caseProcAiLiveExec_","caseProcAiLiveTools_","caseProcAiLogGaps_","caseProcAiMaskMsgs_","caseProcAiMask_","caseProcAiNexAskItems_","caseProcAiNexBase_","caseProcAiNorm_","caseProcAiOpts_","caseProcAiOwnerRows_","caseProcAiReadJson_","caseProcAiRouteTable_","caseProcAiRoute_","caseProcAiSlimItems_","caseProcAiStoredText_","caseProcAiSubJudge_","caseProcAiSumCase_","caseProcAiSumItems_","caseProcAiSumLines_","caseProcAiSummarize_","caseProcAiText_","caseProcAiTopic_","caseProcAiTrimN_","caseProcAiTrimObj_","caseProcAiValKey_","caseProcAiValueForms_","caseProcAiVarSpots_","caseProcAiWeeklyFrom_","caseProcAiWeekly_","caseProcAiYmd_","nxCaseCalcToolSave_","nxCaseChatGuide_","nxCaseChatToolNames_","nxCaseChatToolRun_","nxCaseChatTools_","nxCaseReportParts_","nxCaseReportTarget_","nxCaseSaveFolder_","nxOutProgRun_"]
 };
 var LAZY_ENGINE_NAMES_ = ["BUILDING_ADJUSTMENT_TABLE","BUILDING_STRUCTURE_TABLE","BUILDING_USE_TABLE","CALC_TAX_FUNC_NAMES","NX_RATE_TABLES_","__NX_REF_HISTORY_ON","allocateInheritanceTaxByHeirJS","calculateAcquisitionAllocationJS","calculateAcquisitionTaxJS","calculateAdjustedShareCountJS","calculateBuildingStandardPriceByDateJS","calculateBuildingStandardPriceJS","calculateBuildingStandardPriceMultiJS","calculateBurdenedGiftTransferJS","calculateBusinessOpportunityGiftTaxJS","calculateBusinessSuccessionDeferralAmountJS","calculateBusinessSuccessionDeferralClawbackJS","calculateBusinessTransferCarryoverJS","calculateCapitalIncreaseGiftTaxJS","calculateCapitalReductionGiftTaxJS","calculateCharityDonationTaxExclusionJS","calculateClawbackInterestJS","calculateCoInheritedRightPriorityJS","calculateCohabitationMergerExclusionJS","calculateControllingShareholderStockJS","calculateConvertibleBondGiftTaxJS","calculateCulturalHeritageHouseExclusionJS","calculateCulturalHeritageTaxDeferralJS","calculateDebtForgivenessGiftTaxJS","calculateDeemedInheritancePropertyJS","calculateDerivativeTransferTaxJS","calculateDisabledPersonTrustExclusionJS","calculateDividendDifferenceJS","calculateDonorDirectTransferDeemedJS","calculateEmigratedFarmHouseExclusionJS","calculateExcessDividendGiftTaxJS","calculateExitTaxJS","calculateFarmlandGiftTaxReductionJS","calculateFarmlandRepurchaseRefundJS","calculateFilingPenaltyReductionJS","calculateForcedShareReturnJS","calculateFreePropertyUseGiftTaxJS","calculateGiftReturnJS","calculateGiftSpecialProvisionOverlapJS","calculateGiftTaxJS","calculateGoodwillValueJS","calculateGroundRightValueJS","calculateHoldingCompanyContributionDeferralJS","calculateHoldingResidencyExceptionJS","calculateHouseValueJS","calculateInKindContributionGiftTaxJS","calculateIndustrialComplexRelocationLotRateJS","calculateInheritanceRedivisionGiftJS","calculateInheritanceSpecialCorrectionJS","calculateInheritanceTaxJS","calculateInheritedHouseExclusionJS","calculateInheritedHouseUndividedRegistrationClawbackJS","calculateInheritedPresaleRightExclusionJS","calculateInheritedUnionRightExclusionJS","calculateInstallmentPaymentScheduleJS","calculateInstallmentSplitPaymentLimitJS","calculateInsuranceProceedsGiftTaxJS","calculateInterestFreeLoanGiftAmountJS","calculateLandValueJS","calculateListedStockValueJS","calculateLongTermMortgageHouseExclusionJS","calculateLongTermRentalHouseReductionJS","calculateLowPriceTransferGiftAmountJS","calculateMarriageMergerExclusionJS","calculateMemberRightValueJS","calculateMergerBenefitGiftTaxJS","calculateMiningRightValueJS","calculateMortgagedOrLeasedPropertyValueJS","calculateMuseumRelocationInstallmentJS","calculateMutualGrowthLeaseExclusionJS","calculateNationalForestLandReductionJS","calculateNewHouseAcquisitionReductionJS","calculateNomineeTrustGiftTaxJS","calculateNonBusinessLandJS","calculateNontaxableGiftPropertyJS","calculateNontaxableInheritancePropertyJS","calculateOpportunitySegmentProfitJS","calculateOrgChangeGiftTaxJS","calculateOtherTangiblePropertyValueJS","calculateOverseasAssetTransferTaxJS","calculateOverseasAssetTransferTaxMultiJS","calculatePatentRightValueJS","calculatePeriodicPaymentRightValueJS","calculatePopulationDeclineAreaHouseExclusionJS","calculatePre1990AcquisitionStandardPriceJS","calculatePreIpoStockValueJS","calculatePreNoticeStandardPriceJS","calculatePresaleRightOneHouseExclusionJS","calculateProjectReitContributionDeferralJS","calculatePropertyAcquisitionFundsGiftTaxJS","calculatePropertyInKindPaymentEligibilityJS","calculatePropertyInKindStockReceiptValueJS","calculatePropertyTaxJS","calculatePropertyUseServiceGiftTaxJS","calculatePropertyValueIncreaseGiftTaxJS","calculateProportionalAllocationJS","calculatePublicInterestOrgPenaltyJS","calculatePublicRentalHousingLandReductionJS","calculateReconstructionRightsOneHouseExclusionJS","calculateRegistrationLicenseTaxJS","calculateRelatedPartyTransactionGiftTaxJS","calculateRentalConversionValueJS","calculateRentalHousingResidenceClawbackJS","calculateRentalHousingResidenceExclusionJS","calculateReplacementHouseExclusionJS","calculateRestructuringPropertyReductionJS","calculateReturnFarmHouseClawbackJS","calculateReturnFarmHouseExclusionJS","calculateRuralHouseOneHouseExclusionJS","calculateShareSwapGainRecognitionJS","calculateSpecialRateGiftTaxClawbackJS","calculateSpecialRateGiftTaxJS","calculateSpecificCorporationGiftTaxJS","calculateSpousePropertyTransferGiftTaxJS","calculateStockListingGiftTaxJS","calculateStockTransferTaxJS","calculateStockTransferTaxWithCarryoverJS","calculateSuccessionDeductionClawbackJS","calculateTaxExclusionPeriodJS","calculateTemporaryTwoHouseExclusionJS","calculateTransferRelatedPartyPriceAdjustmentJS","calculateTransferTaxMultiJS","calculateTransferTaxSingleJS","calculateTransferTaxWithCarryoverJS","calculateTrustBenefitValueJS","calculateTrustIncomeGiftTaxJS","calculateUnlistedStockValueJS","calculateUnsoldHouseAcquisitionReductionJS","calculateUnsoldHouseOneHouseExclusionJS","calculateVirtualAssetValueJS","checkCorrectionClaimEligibilityJS","checkFairMarketValueRecognitionJS","checkMajorShareholderJS","expandReplotmentIncreaseJS","explainConditionalRightValuationFactorsJS","inheritanceAssetSplitJS","judgeTaxReliefJS","judgeTaxReliefKindsJS","listBuildingPriceTablesByYearJS","lookupLandGradeValueJS","lt95FillYearUsedJS","nxRefundRateAt_","nxShiftTaxDeadline_","prelimDeadlineJS","resolveCalcTaxFunctions","stockPrelimDeadlineJS","transferFilingKindJS","ydkHouseCategoryJS"];
 // ── ③ 밤 점검·이음매 점검표 대리 359개 ──
@@ -1575,6 +1579,273 @@ function sysAdminOrgGet_() { return lazyCall_("desk", "sysAdminOrgGet_", this, a
 function taxOfficeFromAddress_() { return lazyCall_("desk", "taxOfficeFromAddress_", this, arguments); }
 function taxOfficeSplitAddr_() { return lazyCall_("desk", "taxOfficeSplitAddr_", this, arguments); }
 function taxOffice_lookup_() { return lazyCall_("desk", "taxOffice_lookup_", this, arguments); }
+// ── ⑨ 사건 장부 대리 200개 ──
+function caseFlowEvidence_() { return lazyCall_("ledger", "caseFlowEvidence_", this, arguments); }
+function caseFlowRound_() { return lazyCall_("ledger", "caseFlowRound_", this, arguments); }
+function ledgerAdjFill_() { return lazyCall_("ledger", "ledgerAdjFill_", this, arguments); }
+function ledgerAdvBrief_() { return lazyCall_("ledger", "ledgerAdvBrief_", this, arguments); }
+function ledgerAdvByObject_() { return lazyCall_("ledger", "ledgerAdvByObject_", this, arguments); }
+function ledgerAdvFacts_() { return lazyCall_("ledger", "ledgerAdvFacts_", this, arguments); }
+function ledgerAdvGaps_() { return lazyCall_("ledger", "ledgerAdvGaps_", this, arguments); }
+function ledgerAdvList_() { return lazyCall_("ledger", "ledgerAdvList_", this, arguments); }
+function ledgerAdvPut_() { return lazyCall_("ledger", "ledgerAdvPut_", this, arguments); }
+function ledgerAliasRow_() { return lazyCall_("ledger", "ledgerAliasRow_", this, arguments); }
+function ledgerAnsRead_() { return lazyCall_("ledger", "ledgerAnsRead_", this, arguments); }
+function ledgerAnsSrcText_() { return lazyCall_("ledger", "ledgerAnsSrcText_", this, arguments); }
+function ledgerAnsWrite_() { return lazyCall_("ledger", "ledgerAnsWrite_", this, arguments); }
+function ledgerApi_() { return lazyCall_("ledger", "ledgerApi_", this, arguments); }
+function ledgerApplyClass_() { return lazyCall_("ledger", "ledgerApplyClass_", this, arguments); }
+function ledgerAskInner_() { return lazyCall_("ledger", "ledgerAskInner_", this, arguments); }
+function ledgerAsk_() { return lazyCall_("ledger", "ledgerAsk_", this, arguments); }
+function ledgerAssetDrop_() { return lazyCall_("ledger", "ledgerAssetDrop_", this, arguments); }
+function ledgerAssetGone_() { return lazyCall_("ledger", "ledgerAssetGone_", this, arguments); }
+function ledgerAssetRows_() { return lazyCall_("ledger", "ledgerAssetRows_", this, arguments); }
+function ledgerBatch_() { return lazyCall_("ledger", "ledgerBatch_", this, arguments); }
+function ledgerBlurAnswer_() { return lazyCall_("ledger", "ledgerBlurAnswer_", this, arguments); }
+function ledgerBlurAsk_() { return lazyCall_("ledger", "ledgerBlurAsk_", this, arguments); }
+function ledgerBlurClose_() { return lazyCall_("ledger", "ledgerBlurClose_", this, arguments); }
+function ledgerBlurFind_() { return lazyCall_("ledger", "ledgerBlurFind_", this, arguments); }
+function ledgerBlurOff_() { return lazyCall_("ledger", "ledgerBlurOff_", this, arguments); }
+function ledgerBlurPic_() { return lazyCall_("ledger", "ledgerBlurPic_", this, arguments); }
+function ledgerBlurPick_() { return lazyCall_("ledger", "ledgerBlurPick_", this, arguments); }
+function ledgerBlurPut_() { return lazyCall_("ledger", "ledgerBlurPut_", this, arguments); }
+function ledgerBlurSpans_() { return lazyCall_("ledger", "ledgerBlurSpans_", this, arguments); }
+function ledgerBlurTargets_() { return lazyCall_("ledger", "ledgerBlurTargets_", this, arguments); }
+function ledgerCalcGiftInh_() { return lazyCall_("ledger", "ledgerCalcGiftInh_", this, arguments); }
+function ledgerCalcRun_() { return lazyCall_("ledger", "ledgerCalcRun_", this, arguments); }
+function ledgerCalcState_() { return lazyCall_("ledger", "ledgerCalcState_", this, arguments); }
+function ledgerChainPut_() { return lazyCall_("ledger", "ledgerChainPut_", this, arguments); }
+function ledgerCloseAllOpen_() { return lazyCall_("ledger", "ledgerCloseAllOpen_", this, arguments); }
+function ledgerCloseByLabel_() { return lazyCall_("ledger", "ledgerCloseByLabel_", this, arguments); }
+function ledgerCompare_() { return lazyCall_("ledger", "ledgerCompare_", this, arguments); }
+function ledgerCutKeys_() { return lazyCall_("ledger", "ledgerCutKeys_", this, arguments); }
+function ledgerDecide_() { return lazyCall_("ledger", "ledgerDecide_", this, arguments); }
+function ledgerDocGone_() { return lazyCall_("ledger", "ledgerDocGone_", this, arguments); }
+function ledgerDocGuess_() { return lazyCall_("ledger", "ledgerDocGuess_", this, arguments); }
+function ledgerDocNamed_() { return lazyCall_("ledger", "ledgerDocNamed_", this, arguments); }
+function ledgerDocRoles_() { return lazyCall_("ledger", "ledgerDocRoles_", this, arguments); }
+function ledgerDocUse_() { return lazyCall_("ledger", "ledgerDocUse_", this, arguments); }
+function ledgerEmpty_() { return lazyCall_("ledger", "ledgerEmpty_", this, arguments); }
+function ledgerEnumGuess_() { return lazyCall_("ledger", "ledgerEnumGuess_", this, arguments); }
+function ledgerEnumOf_() { return lazyCall_("ledger", "ledgerEnumOf_", this, arguments); }
+function ledgerEstimate_() { return lazyCall_("ledger", "ledgerEstimate_", this, arguments); }
+function ledgerEvKey_() { return lazyCall_("ledger", "ledgerEvKey_", this, arguments); }
+function ledgerEvOwner_() { return lazyCall_("ledger", "ledgerEvOwner_", this, arguments); }
+function ledgerEvProposeFromAsk_() { return lazyCall_("ledger", "ledgerEvProposeFromAsk_", this, arguments); }
+function ledgerEvPutInner_() { return lazyCall_("ledger", "ledgerEvPutInner_", this, arguments); }
+function ledgerEvToolHas_() { return lazyCall_("ledger", "ledgerEvToolHas_", this, arguments); }
+function ledgerEvVal_() { return lazyCall_("ledger", "ledgerEvVal_", this, arguments); }
+function ledgerEvWhere_() { return lazyCall_("ledger", "ledgerEvWhere_", this, arguments); }
+function ledgerFile_() { return lazyCall_("ledger", "ledgerFile_", this, arguments); }
+function ledgerFilledPath_() { return lazyCall_("ledger", "ledgerFilledPath_", this, arguments); }
+function ledgerFinUnsure_() { return lazyCall_("ledger", "ledgerFinUnsure_", this, arguments); }
+function ledgerFindOpenPath_() { return lazyCall_("ledger", "ledgerFindOpenPath_", this, arguments); }
+function ledgerFixHistMigrate_() { return lazyCall_("ledger", "ledgerFixHistMigrate_", this, arguments); }
+function ledgerFixHist_() { return lazyCall_("ledger", "ledgerFixHist_", this, arguments); }
+function ledgerFixPath_() { return lazyCall_("ledger", "ledgerFixPath_", this, arguments); }
+function ledgerFlowAdoptInner_() { return lazyCall_("ledger", "ledgerFlowAdoptInner_", this, arguments); }
+function ledgerFlowBrief_() { return lazyCall_("ledger", "ledgerFlowBrief_", this, arguments); }
+function ledgerFlowDiff_() { return lazyCall_("ledger", "ledgerFlowDiff_", this, arguments); }
+function ledgerFlowKind_() { return lazyCall_("ledger", "ledgerFlowKind_", this, arguments); }
+function ledgerFlowRows_() { return lazyCall_("ledger", "ledgerFlowRows_", this, arguments); }
+function ledgerFlowSnap_() { return lazyCall_("ledger", "ledgerFlowSnap_", this, arguments); }
+function ledgerFlowView_() { return lazyCall_("ledger", "ledgerFlowView_", this, arguments); }
+function ledgerFolder_() { return lazyCall_("ledger", "ledgerFolder_", this, arguments); }
+function ledgerFromCaseWrite_() { return lazyCall_("ledger", "ledgerFromCaseWrite_", this, arguments); }
+function ledgerFromGas_() { return lazyCall_("ledger", "ledgerFromGas_", this, arguments); }
+function ledgerFromGiftInh_() { return lazyCall_("ledger", "ledgerFromGiftInh_", this, arguments); }
+function ledgerGiftFilledRead_() { return lazyCall_("ledger", "ledgerGiftFilledRead_", this, arguments); }
+function ledgerGiftFilledWrite_() { return lazyCall_("ledger", "ledgerGiftFilledWrite_", this, arguments); }
+function ledgerGiftFromOvEdit_() { return lazyCall_("ledger", "ledgerGiftFromOvEdit_", this, arguments); }
+function ledgerGiftInput_() { return lazyCall_("ledger", "ledgerGiftInput_", this, arguments); }
+function ledgerGiftKind_() { return lazyCall_("ledger", "ledgerGiftKind_", this, arguments); }
+function ledgerGiftOvSync_() { return lazyCall_("ledger", "ledgerGiftOvSync_", this, arguments); }
+function ledgerGoneFilter_() { return lazyCall_("ledger", "ledgerGoneFilter_", this, arguments); }
+function ledgerGoneSame_() { return lazyCall_("ledger", "ledgerGoneSame_", this, arguments); }
+function ledgerHeirs_() { return lazyCall_("ledger", "ledgerHeirs_", this, arguments); }
+function ledgerHistTrim_() { return lazyCall_("ledger", "ledgerHistTrim_", this, arguments); }
+function ledgerHypAdd_() { return lazyCall_("ledger", "ledgerHypAdd_", this, arguments); }
+function ledgerHypClaims_() { return lazyCall_("ledger", "ledgerHypClaims_", this, arguments); }
+function ledgerHypMapFor_() { return lazyCall_("ledger", "ledgerHypMapFor_", this, arguments); }
+function ledgerHypMap_() { return lazyCall_("ledger", "ledgerHypMap_", this, arguments); }
+function ledgerHypPut_() { return lazyCall_("ledger", "ledgerHypPut_", this, arguments); }
+function ledgerHypVsCalcInner_() { return lazyCall_("ledger", "ledgerHypVsCalcInner_", this, arguments); }
+function ledgerImportLegacy_() { return lazyCall_("ledger", "ledgerImportLegacy_", this, arguments); }
+function ledgerInhInput_() { return lazyCall_("ledger", "ledgerInhInput_", this, arguments); }
+function ledgerInqStatus_() { return lazyCall_("ledger", "ledgerInqStatus_", this, arguments); }
+function ledgerJudgeEvWant_() { return lazyCall_("ledger", "ledgerJudgeEvWant_", this, arguments); }
+function ledgerJudgeInput_() { return lazyCall_("ledger", "ledgerJudgeInput_", this, arguments); }
+function ledgerJudgeLabel_() { return lazyCall_("ledger", "ledgerJudgeLabel_", this, arguments); }
+function ledgerJudgeRun_() { return lazyCall_("ledger", "ledgerJudgeRun_", this, arguments); }
+function ledgerKbAdopt_() { return lazyCall_("ledger", "ledgerKbAdopt_", this, arguments); }
+function ledgerKbBuild_() { return lazyCall_("ledger", "ledgerKbBuild_", this, arguments); }
+function ledgerKbDiff_() { return lazyCall_("ledger", "ledgerKbDiff_", this, arguments); }
+function ledgerKbFactId_() { return lazyCall_("ledger", "ledgerKbFactId_", this, arguments); }
+function ledgerKbFacts_() { return lazyCall_("ledger", "ledgerKbFacts_", this, arguments); }
+function ledgerKbFilesSave_() { return lazyCall_("ledger", "ledgerKbFilesSave_", this, arguments); }
+function ledgerKbFind_() { return lazyCall_("ledger", "ledgerKbFind_", this, arguments); }
+function ledgerKbGroups_() { return lazyCall_("ledger", "ledgerKbGroups_", this, arguments); }
+function ledgerKbLink_() { return lazyCall_("ledger", "ledgerKbLink_", this, arguments); }
+function ledgerKbLiveLinks_() { return lazyCall_("ledger", "ledgerKbLiveLinks_", this, arguments); }
+function ledgerKbLoad_() { return lazyCall_("ledger", "ledgerKbLoad_", this, arguments); }
+function ledgerKbNear_() { return lazyCall_("ledger", "ledgerKbNear_", this, arguments); }
+function ledgerKbNorm_() { return lazyCall_("ledger", "ledgerKbNorm_", this, arguments); }
+function ledgerKbOfferInner_() { return lazyCall_("ledger", "ledgerKbOfferInner_", this, arguments); }
+function ledgerKbOffer_() { return lazyCall_("ledger", "ledgerKbOffer_", this, arguments); }
+function ledgerKbOldFile_() { return lazyCall_("ledger", "ledgerKbOldFile_", this, arguments); }
+function ledgerKbPut_() { return lazyCall_("ledger", "ledgerKbPut_", this, arguments); }
+function ledgerKbRelink_() { return lazyCall_("ledger", "ledgerKbRelink_", this, arguments); }
+function ledgerKbSave_() { return lazyCall_("ledger", "ledgerKbSave_", this, arguments); }
+function ledgerKbSeen_() { return lazyCall_("ledger", "ledgerKbSeen_", this, arguments); }
+function ledgerKbSum_() { return lazyCall_("ledger", "ledgerKbSum_", this, arguments); }
+function ledgerKbView_() { return lazyCall_("ledger", "ledgerKbView_", this, arguments); }
+function ledgerKeptEstimate_() { return lazyCall_("ledger", "ledgerKeptEstimate_", this, arguments); }
+function ledgerKrw_() { return lazyCall_("ledger", "ledgerKrw_", this, arguments); }
+function ledgerLabel_() { return lazyCall_("ledger", "ledgerLabel_", this, arguments); }
+function ledgerLayerSetInner_() { return lazyCall_("ledger", "ledgerLayerSetInner_", this, arguments); }
+function ledgerLoadForWrite_() { return lazyCall_("ledger", "ledgerLoadForWrite_", this, arguments); }
+function ledgerLoad_() { return lazyCall_("ledger", "ledgerLoad_", this, arguments); }
+function ledgerLogTo_() { return lazyCall_("ledger", "ledgerLogTo_", this, arguments); }
+function ledgerLookupTargets_() { return lazyCall_("ledger", "ledgerLookupTargets_", this, arguments); }
+function ledgerLookup_() { return lazyCall_("ledger", "ledgerLookup_", this, arguments); }
+function ledgerMapRead_() { return lazyCall_("ledger", "ledgerMapRead_", this, arguments); }
+function ledgerMapWrite_() { return lazyCall_("ledger", "ledgerMapWrite_", this, arguments); }
+function ledgerMomentKeys_() { return lazyCall_("ledger", "ledgerMomentKeys_", this, arguments); }
+function ledgerMutate_() { return lazyCall_("ledger", "ledgerMutate_", this, arguments); }
+function ledgerNexBrief_() { return lazyCall_("ledger", "ledgerNexBrief_", this, arguments); }
+function ledgerNexGate_() { return lazyCall_("ledger", "ledgerNexGate_", this, arguments); }
+function ledgerNexOff_() { return lazyCall_("ledger", "ledgerNexOff_", this, arguments); }
+function ledgerNexSetBasis_() { return lazyCall_("ledger", "ledgerNexSetBasis_", this, arguments); }
+function ledgerNexSkip_() { return lazyCall_("ledger", "ledgerNexSkip_", this, arguments); }
+function ledgerNexTurnCount_() { return lazyCall_("ledger", "ledgerNexTurnCount_", this, arguments); }
+function ledgerNormCmp_() { return lazyCall_("ledger", "ledgerNormCmp_", this, arguments); }
+function ledgerNorm_() { return lazyCall_("ledger", "ledgerNorm_", this, arguments); }
+function ledgerObjAddrKey_() { return lazyCall_("ledger", "ledgerObjAddrKey_", this, arguments); }
+function ledgerObjDrop_() { return lazyCall_("ledger", "ledgerObjDrop_", this, arguments); }
+function ledgerObjEnumTrim_() { return lazyCall_("ledger", "ledgerObjEnumTrim_", this, arguments); }
+function ledgerObjEvWant_() { return lazyCall_("ledger", "ledgerObjEvWant_", this, arguments); }
+function ledgerObjHouseGuess_() { return lazyCall_("ledger", "ledgerObjHouseGuess_", this, arguments); }
+function ledgerObjKind_() { return lazyCall_("ledger", "ledgerObjKind_", this, arguments); }
+function ledgerObjList_() { return lazyCall_("ledger", "ledgerObjList_", this, arguments); }
+function ledgerObjOut_() { return lazyCall_("ledger", "ledgerObjOut_", this, arguments); }
+function ledgerObjScan_() { return lazyCall_("ledger", "ledgerObjScan_", this, arguments); }
+function ledgerObjSell_() { return lazyCall_("ledger", "ledgerObjSell_", this, arguments); }
+function ledgerObjSet_() { return lazyCall_("ledger", "ledgerObjSet_", this, arguments); }
+function ledgerObjState_() { return lazyCall_("ledger", "ledgerObjState_", this, arguments); }
+function ledgerObjSyncInner_() { return lazyCall_("ledger", "ledgerObjSyncInner_", this, arguments); }
+function ledgerObjSync_() { return lazyCall_("ledger", "ledgerObjSync_", this, arguments); }
+function ledgerObjText_() { return lazyCall_("ledger", "ledgerObjText_", this, arguments); }
+function ledgerOrphanTrash_() { return lazyCall_("ledger", "ledgerOrphanTrash_", this, arguments); }
+function ledgerOvFromHypInner_() { return lazyCall_("ledger", "ledgerOvFromHypInner_", this, arguments); }
+function ledgerOvLabel_() { return lazyCall_("ledger", "ledgerOvLabel_", this, arguments); }
+function ledgerOvOwned_() { return lazyCall_("ledger", "ledgerOvOwned_", this, arguments); }
+function ledgerOverlayState_() { return lazyCall_("ledger", "ledgerOverlayState_", this, arguments); }
+function ledgerPathSort_() { return lazyCall_("ledger", "ledgerPathSort_", this, arguments); }
+function ledgerPathTax_() { return lazyCall_("ledger", "ledgerPathTax_", this, arguments); }
+function ledgerPathToTarget_() { return lazyCall_("ledger", "ledgerPathToTarget_", this, arguments); }
+function ledgerPubKey_() { return lazyCall_("ledger", "ledgerPubKey_", this, arguments); }
+function ledgerPubPut_() { return lazyCall_("ledger", "ledgerPubPut_", this, arguments); }
+function ledgerPubRows_() { return lazyCall_("ledger", "ledgerPubRows_", this, arguments); }
+function ledgerPubSlim_() { return lazyCall_("ledger", "ledgerPubSlim_", this, arguments); }
+function ledgerQAutoTurn_() { return lazyCall_("ledger", "ledgerQAutoTurn_", this, arguments); }
+function ledgerQBack_() { return lazyCall_("ledger", "ledgerQBack_", this, arguments); }
+function ledgerQGroup_() { return lazyCall_("ledger", "ledgerQGroup_", this, arguments); }
+function ledgerQOpenState_() { return lazyCall_("ledger", "ledgerQOpenState_", this, arguments); }
+function ledgerQPath_() { return lazyCall_("ledger", "ledgerQPath_", this, arguments); }
+function ledgerQRead_() { return lazyCall_("ledger", "ledgerQRead_", this, arguments); }
+function ledgerQTurnOf_() { return lazyCall_("ledger", "ledgerQTurnOf_", this, arguments); }
+function ledgerQWrite0_() { return lazyCall_("ledger", "ledgerQWrite0_", this, arguments); }
+function ledgerQWrite_() { return lazyCall_("ledger", "ledgerQWrite_", this, arguments); }
+function ledgerQuestions_() { return lazyCall_("ledger", "ledgerQuestions_", this, arguments); }
+function ledgerRefResolver_() { return lazyCall_("ledger", "ledgerRefResolver_", this, arguments); }
+function ledgerReportCheck_() { return lazyCall_("ledger", "ledgerReportCheck_", this, arguments); }
+function ledgerReviewNotes_() { return lazyCall_("ledger", "ledgerReviewNotes_", this, arguments); }
+function ledgerRowOut_() { return lazyCall_("ledger", "ledgerRowOut_", this, arguments); }
+function ledgerRows_() { return lazyCall_("ledger", "ledgerRows_", this, arguments); }
+function ledgerSame_() { return lazyCall_("ledger", "ledgerSame_", this, arguments); }
+function ledgerSetInner_() { return lazyCall_("ledger", "ledgerSetInner_", this, arguments); }
+function ledgerSetPrep_() { return lazyCall_("ledger", "ledgerSetPrep_", this, arguments); }
+function ledgerSet_() { return lazyCall_("ledger", "ledgerSet_", this, arguments); }
+function ledgerShiftKeys_() { return lazyCall_("ledger", "ledgerShiftKeys_", this, arguments); }
+function ledgerSummary_() { return lazyCall_("ledger", "ledgerSummary_", this, arguments); }
+function ledgerTargetPath_() { return lazyCall_("ledger", "ledgerTargetPath_", this, arguments); }
+function ledgerTaxCode_() { return lazyCall_("ledger", "ledgerTaxCode_", this, arguments); }
+function ledgerTaxesSet_() { return lazyCall_("ledger", "ledgerTaxesSet_", this, arguments); }
+function ledgerTaxes_() { return lazyCall_("ledger", "ledgerTaxes_", this, arguments); }
+function ledgerToolCard_() { return lazyCall_("ledger", "ledgerToolCard_", this, arguments); }
+function ledgerToolFile_() { return lazyCall_("ledger", "ledgerToolFile_", this, arguments); }
+function ledgerToolLogPut_() { return lazyCall_("ledger", "ledgerToolLogPut_", this, arguments); }
+function ledgerToolLogRead_() { return lazyCall_("ledger", "ledgerToolLogRead_", this, arguments); }
+function ledgerToolRun_() { return lazyCall_("ledger", "ledgerToolRun_", this, arguments); }
+function ledgerUndo_() { return lazyCall_("ledger", "ledgerUndo_", this, arguments); }
+function ledgerValueText_() { return lazyCall_("ledger", "ledgerValueText_", this, arguments); }
+function ledgerView_() { return lazyCall_("ledger", "ledgerView_", this, arguments); }
+// ── ⑩ 넥스 대화·사건 지휘 대리 65개 ──
+function buildContextSystemPrompt() { return lazyCall_("nex", "buildContextSystemPrompt", this, arguments); }
+function callClaude() { return lazyCall_("nex", "callClaude", this, arguments); }
+function caseProcAiAdjSpot_() { return lazyCall_("nex", "caseProcAiAdjSpot_", this, arguments); }
+function caseProcAiArr_() { return lazyCall_("nex", "caseProcAiArr_", this, arguments); }
+function caseProcAiAttachSave_() { return lazyCall_("nex", "caseProcAiAttachSave_", this, arguments); }
+function caseProcAiAxis_() { return lazyCall_("nex", "caseProcAiAxis_", this, arguments); }
+function caseProcAiBgPrinciples_() { return lazyCall_("nex", "caseProcAiBgPrinciples_", this, arguments); }
+function caseProcAiCacheMark_() { return lazyCall_("nex", "caseProcAiCacheMark_", this, arguments); }
+function caseProcAiCall_() { return lazyCall_("nex", "caseProcAiCall_", this, arguments); }
+function caseProcAiCheckBasis_() { return lazyCall_("nex", "caseProcAiCheckBasis_", this, arguments); }
+function caseProcAiCtxKey_() { return lazyCall_("nex", "caseProcAiCtxKey_", this, arguments); }
+function caseProcAiCtxLoad_() { return lazyCall_("nex", "caseProcAiCtxLoad_", this, arguments); }
+function caseProcAiCtxSave_() { return lazyCall_("nex", "caseProcAiCtxSave_", this, arguments); }
+function caseProcAiCut_() { return lazyCall_("nex", "caseProcAiCut_", this, arguments); }
+function caseProcAiDocFind_() { return lazyCall_("nex", "caseProcAiDocFind_", this, arguments); }
+function caseProcAiDocKind_() { return lazyCall_("nex", "caseProcAiDocKind_", this, arguments); }
+function caseProcAiExec_() { return lazyCall_("nex", "caseProcAiExec_", this, arguments); }
+function caseProcAiFactMap_() { return lazyCall_("nex", "caseProcAiFactMap_", this, arguments); }
+function caseProcAiFactTool_() { return lazyCall_("nex", "caseProcAiFactTool_", this, arguments); }
+function caseProcAiFilled_() { return lazyCall_("nex", "caseProcAiFilled_", this, arguments); }
+function caseProcAiFindFile_() { return lazyCall_("nex", "caseProcAiFindFile_", this, arguments); }
+function caseProcAiGapRefind_() { return lazyCall_("nex", "caseProcAiGapRefind_", this, arguments); }
+function caseProcAiHasWhole_() { return lazyCall_("nex", "caseProcAiHasWhole_", this, arguments); }
+function caseProcAiIsRefHead_() { return lazyCall_("nex", "caseProcAiIsRefHead_", this, arguments); }
+function caseProcAiLawText_() { return lazyCall_("nex", "caseProcAiLawText_", this, arguments); }
+function caseProcAiLaw_() { return lazyCall_("nex", "caseProcAiLaw_", this, arguments); }
+function caseProcAiLiveExec_() { return lazyCall_("nex", "caseProcAiLiveExec_", this, arguments); }
+function caseProcAiLiveTools_() { return lazyCall_("nex", "caseProcAiLiveTools_", this, arguments); }
+function caseProcAiLogGaps_() { return lazyCall_("nex", "caseProcAiLogGaps_", this, arguments); }
+function caseProcAiMaskMsgs_() { return lazyCall_("nex", "caseProcAiMaskMsgs_", this, arguments); }
+function caseProcAiMask_() { return lazyCall_("nex", "caseProcAiMask_", this, arguments); }
+function caseProcAiNexAskItems_() { return lazyCall_("nex", "caseProcAiNexAskItems_", this, arguments); }
+function caseProcAiNexBase_() { return lazyCall_("nex", "caseProcAiNexBase_", this, arguments); }
+function caseProcAiNorm_() { return lazyCall_("nex", "caseProcAiNorm_", this, arguments); }
+function caseProcAiOpts_() { return lazyCall_("nex", "caseProcAiOpts_", this, arguments); }
+function caseProcAiOwnerRows_() { return lazyCall_("nex", "caseProcAiOwnerRows_", this, arguments); }
+function caseProcAiReadJson_() { return lazyCall_("nex", "caseProcAiReadJson_", this, arguments); }
+function caseProcAiRouteTable_() { return lazyCall_("nex", "caseProcAiRouteTable_", this, arguments); }
+function caseProcAiRoute_() { return lazyCall_("nex", "caseProcAiRoute_", this, arguments); }
+function caseProcAiSlimItems_() { return lazyCall_("nex", "caseProcAiSlimItems_", this, arguments); }
+function caseProcAiStoredText_() { return lazyCall_("nex", "caseProcAiStoredText_", this, arguments); }
+function caseProcAiSubJudge_() { return lazyCall_("nex", "caseProcAiSubJudge_", this, arguments); }
+function caseProcAiSumCase_() { return lazyCall_("nex", "caseProcAiSumCase_", this, arguments); }
+function caseProcAiSumItems_() { return lazyCall_("nex", "caseProcAiSumItems_", this, arguments); }
+function caseProcAiSumLines_() { return lazyCall_("nex", "caseProcAiSumLines_", this, arguments); }
+function caseProcAiSummarize_() { return lazyCall_("nex", "caseProcAiSummarize_", this, arguments); }
+function caseProcAiText_() { return lazyCall_("nex", "caseProcAiText_", this, arguments); }
+function caseProcAiTopic_() { return lazyCall_("nex", "caseProcAiTopic_", this, arguments); }
+function caseProcAiTrimN_() { return lazyCall_("nex", "caseProcAiTrimN_", this, arguments); }
+function caseProcAiTrimObj_() { return lazyCall_("nex", "caseProcAiTrimObj_", this, arguments); }
+function caseProcAiValKey_() { return lazyCall_("nex", "caseProcAiValKey_", this, arguments); }
+function caseProcAiValueForms_() { return lazyCall_("nex", "caseProcAiValueForms_", this, arguments); }
+function caseProcAiVarSpots_() { return lazyCall_("nex", "caseProcAiVarSpots_", this, arguments); }
+function caseProcAiWeeklyFrom_() { return lazyCall_("nex", "caseProcAiWeeklyFrom_", this, arguments); }
+function caseProcAiWeekly_() { return lazyCall_("nex", "caseProcAiWeekly_", this, arguments); }
+function caseProcAiYmd_() { return lazyCall_("nex", "caseProcAiYmd_", this, arguments); }
+function nxCaseCalcToolSave_() { return lazyCall_("nex", "nxCaseCalcToolSave_", this, arguments); }
+function nxCaseChatGuide_() { return lazyCall_("nex", "nxCaseChatGuide_", this, arguments); }
+function nxCaseChatToolNames_() { return lazyCall_("nex", "nxCaseChatToolNames_", this, arguments); }
+function nxCaseChatToolRun_() { return lazyCall_("nex", "nxCaseChatToolRun_", this, arguments); }
+function nxCaseChatTools_() { return lazyCall_("nex", "nxCaseChatTools_", this, arguments); }
+function nxCaseReportParts_() { return lazyCall_("nex", "nxCaseReportParts_", this, arguments); }
+function nxCaseReportTarget_() { return lazyCall_("nex", "nxCaseReportTarget_", this, arguments); }
+function nxCaseSaveFolder_() { return lazyCall_("nex", "nxCaseSaveFolder_", this, arguments); }
+function nxOutProgRun_() { return lazyCall_("nex", "nxOutProgRun_", this, arguments); }
 // ── 묶음 밖에서도 쓰는 값(묶음에서 빼고 여기 하나만) ──
 // =============================================================================================
 // [2026.10.20 추가] 세무사님 "아니 이런 말도 안되는 일이 있나? 내가 모르는 사이에 소리없이 시스템이 망가졌구나"
@@ -1694,5 +1965,167 @@ var OFCP_DIR_ = '_오피스텔기준시가';
 
 var SYSADMIN_PLAN_NAME_ = 'NX_장기개발계획.md';
 var SYSADMIN_CHECKLIST_NAME_ = '체크리스트.md';
+// 값 주인 우열 — 같은 급 이상만 덮는다
+var LEDGER_RANK_ = { 세무사님: 3, 넥스: 2, 서류: 1, 규칙: 1, 추정: 1, 계산: 1 };
+// [2026.11.13 5차 다] 넥스가 고를 수 있는 역할이 열둘뿐이라 수용재결서·보상금 내역·건축물대장 같은 흔한 서류를 「기타」로 확정했다(실사건 9건) — 실사건에서 나온 종류를 더함
+var LEDGER_DOC_ROLES_ = ['양도계약서', '취득계약서', '증여계약서', '등기부', '등기신청서·등기필증', '건축물대장', '토지대장', '전소유자 분양계약서', '분양권 매매계약서', '중개대상물 확인설명서', '수용재결서', '손실보상 협의서', '보상금 내역·영수증', '수용사실 확인서', '입금·통장 내역', '취득세 영수증', '영수증', '장례비 영수증', '간편계산서', '감정평가서', '매매사례·공시가격', '신고서', '사망 서류', '상속재산분할협의서', '재산조회 회보서', '등초본', '가족관계', '공부 자료(조회)', '세무조사 통지서', '과세예고통지서', '납세고지서·결정통지서', '경정청구서', '불복 청구서·결정서', '확인서·문답서', '법인등기부', '정관', '주주명부', '재무제표', '기타']; // [2026-11-27 목적점검 3차] 조사·불복·가족법인 서류도 고를 역할이 있게(예전엔 「기타」밖에 없었음)
+// 한 실행 안의 읽기 메모 — 사건 처리 저장 파일을 불러올 때마다(질문·결정을 장부에서 붙임) 드라이브를 다시 읽지 않게. 쓰기(ledgerMutate_)는 잠금 안에서 늘 새로 읽고, 쓴 뒤 메모를 바꾼다
+var LEDGER_MEMO_ = {};
+// ── 증여·상속 — 계산기 칸을 장부 줄로(처리개요 단계 끝에서 부름) ──
+// 증여: 처리개요 칸 = 계산기 칸(GI_CALC_KEYS_ + 기납부세액·이미 쓴 공제) → g.<칸>. 값 주인은 그 칸 근거 기록(filled.src)으로 가른다.
+// 상속: 상속 사실(caseProcInhFacts_ — 서류 + 세무사님 세부 답 ihChoices)을 계산기 입력 단위로 → i.<칸>. 세무사님이 장부에서 이 칸을 직접 고치면 그 값이 이긴다(규칙 ①).
+var LEDGER_GIFT_KEYS_ = ['giftDoneeName', 'giftDonorName', 'giftRelation', 'giftAmount', 'giftDebtAssumed', 'giftDebtProven', 'giftPriorAmount', 'giftPriorPaidTax', 'giftPriorDeductionUsed', 'giftAppraisalFee', 'isMarriageGift', 'isBirthGift', 'giftPriorMarriageDeductionUsed']; // [2026.10.31 I] 혼인·출산공제 칸(_기능부족신고 10-30 — 장부 계산이 혼인·출산공제를 못 넣던 것)
+// ── 증여 값 = 장부 줄 [2026.10.28 시정 2단계 — 증여] ──
+// 세무사님 원칙(10-16) "처리개요는 요약, 증빙·사이드바 답은 계산기 칸으로 직접". 증여 계산 칸(LEDGER_GIFT_KEYS_)의 값과 출처는 장부 g.<칸> 줄 하나다.
+//  근거 기록(filled)의 증여 칸은 장부에서 뽑은 모양, 처리개요 증여 칸은 장부를 보여 주는 요약(ledgerGiftOvSync_)이다.
+//  처리개요·세액계산 화면에서 세무사님이 직접 고친 증여 칸은 사건 고치기 입구에서 세무사님 값으로 장부에 적는다(ledgerGiftFromOvEdit_, 세무사님 결정 10-28 "직접 고침 유지").
+// [2026.10.29] 사건분류·기준일도 같은 길(세 세목 모두) — 근거 기록의 그 칸은 장부 줄에서, 화면 고침은 장부로, 장부 고침은 처리개요·사건 줄(기준일은 법정일까지)로
+var LEDGER_FILLED_KEYS_ = LEDGER_GIFT_KEYS_.concat(['사건분류', '기준일']);
+// 넥스 도구(채팅 넥스 case_ledger · 지휘 넥스 case_ledger) — 바로 실행. 세무사님 말씀을 옮긴 값은 kind 세무사님(값 주인)·by 넥스(적은 이)
+// [2026.11.04 한 길] 세무사님 전용 칸(특수관계·시가·감정가·사전증여) — 넥스 값은 막지 않고 잠정으로 적고 여쭐 것으로 세운다(공통원칙 5절: 모르는 값에서 멈추지 않는다 / 특수관계는 세무사님 답으로만)
+var LEDGER_USER_ONLY_RE_ = /relation|relfmv|fmv|marketvalue|시가|특수관계|가족관계|감정가|appraisal|donorrelation|giftrelation|giftprior|priorgift|사전증여|합산/i;
+// 의뢰서 등이 말한 거래(날짜·금액)를 계산기 칸의 서류 값과 맞댄다 — 다르면 서류 값으로 계산하되(세무사님 결정 10-29 권장안 3 "서류가 이기되, 다르다는 사실을 질문으로")
+//  'chk:가설.<칸>' 줄을 보류로 세운다: 사이드바 질문 목록에 보이고(계산은 막지 않음), 검토서 "추가로 확인할 사항"에 들어간다. 같아지거나 가설이 사라지면 GAS가 세운 줄은 내린다
+// [2026-11-13 4차 42] 의뢰 메모의 상속·증여 말(예금·장례비·시가·공시)도 — 같은 말이 세목마다 다른 칸이면 줄을 여럿 두고, 쓰는 곳이 사건(주·함께 보는) 세목에 맞는 줄을 고른다
+var LEDGER_HYP_CALC_ = [[/^(양도|매도|매각|잔금)/, 'c0.totalPrice', 'c0.date'], [/^(취득|매수)/, 'a0.acquisitionPrice', 'a0.acquisitionDate'], [/^분양/, 'a0.acquisitionPrice', ''] /* [2026-11-27 목적점검 3차 F2] 분양가는 취득가액 쪽 말(분양 계약일은 취득일이 아니라 날짜 길은 없음) — 메모에 새 집 취득 금액도 있으면 값이 둘이 되어 여쭌다 */, [/^증여/, 'g.giftAmount', '기준일'], [/^(사망|상속개시)/, '', '기준일'], [/^(대출|채무)/, 'i.debtAmount', ''],
+  [/^금융/, 'i.financialAmount', ''], [/^장례/, 'i.funeralAmount', ''], [/^(시가|매매사례)/, 'i.realEstateAmount', ''], [/^(시가|매매사례|공시|기준시가)/, 'g.giftAmount', '']]; // 상속 부동산은 시가 말만(공시는 물건마다 달라 합치면 틀림), 증여는 시가·공시를 함께 띄워 여쭘(평가 방법 고르기)
+var LEDGER_ADV_KINDS_ = { 문의: 'inqs', 쟁점: 'issues', 대안: 'alts', 근거: 'basis', 위험: 'risks', 권고: 'recs', 보고서: 'reports' };
+var CASEPROC_AI_TOOLS_ = [
+  { name: 'case_view', description: '사건 보기 — 사건 기본(세목·업무유형·납세자·기준일·법정기한·폴더), 사건파악 가설(출처별), 지난 결정 수, 질문. 처리를 시작할 때 맨 먼저 부른다.',
+    input_schema: { type: 'object', properties: { caseId: { type: 'string' } }, required: ['caseId'] } },
+  { name: 'calc_fill', description: '세액계산기 칸 채우기 — 서류 규칙·사실·교차검증으로 계산기 칸을 채우고(공시가격·실거래가 조회 포함), 채운 칸(값·출처)·남은 칸(왜 필요)·미결 쟁점·되돌아갈 힌트·질문을 돌려준다. 새 사실이 생기면 다시 부른다.',
+    input_schema: { type: 'object', properties: { caseId: { type: 'string' } }, required: ['caseId'] } },
+  { name: 'doc_facts', description: '서류 정리 결과 — 서류마다 GAS 규칙이 뽑은 값(등기 소유권 이력·가족관계 목록·계약 당사자·대금·통장 거래·공시가격 등)을 표로. 종류(type)·파일·낱말로 좁혀서 부른다.',
+    input_schema: { type: 'object', properties: { caseId: { type: 'string' }, type: { type: 'string', description: 'registry·family·contract·bank·officialprice·realprice·appraisal·lease 등(비우면 종류별 개수만)' }, file: { type: 'string' }, find: { type: 'string' }, max: { type: 'number' } }, required: ['caseId'] } },
+  { name: 'forms_check', description: '서식 대조 — 세액인쇄 서식 PDF 유무, 참고자료(기신고서)와 차이(참고만).',
+    input_schema: { type: 'object', properties: { caseId: { type: 'string' } }, required: ['caseId'] } },
+  // [2026.10.19 B-5 조견표 세션] 서식을 막는 빈 칸 — calc_fill 다음(질문 고르기·urgent 표시에)
+  { name: 'form_needs', description: '필요 서식·빈 칸 — 이 사건 세목의 법정서식(본표·부표)마다 칸 수와 값 있음/빈 칸/화면 입력(확인 불가)/계산기에 없음, 서식을 막는 빈 칸 목록(계산기칸·질문id = calc_fill 질문 target과 같은 꼴, 20개까지). 토큰 0.',
+    input_schema: { type: 'object', properties: { caseId: { type: 'string' } }, required: ['caseId'] } },
+  // ---- [2026.10.19 빠진 도구 — 도구대조 문서 2절] 재료는 1번 cpFacts_(facts-fix)·2번 CrossCheck*.js(crosscheck) — 속 함수는 고치지 않고 감싸기만 ----
+  { name: 'facts_find', description: '사실 찾기 — 사건 서류에서 뽑은 사실(1번 사실 목록)을 조건으로 좁혀 표로: 종류(kind 낱말)·자산·사람·날짜 범위·금액 범위. 출처 파일·위치·판독 확신도·사본 표시 포함.',
+    input_schema: { type: 'object', properties: { caseId: { type: 'string' }, kind: { type: 'string' }, asset: { type: 'string' }, person: { type: 'string' }, from: { type: 'string' }, to: { type: 'string' }, min: { type: 'number' }, max: { type: 'number' }, limit: { type: 'number' } }, required: ['caseId'] } },
+  { name: 'owner_assets', description: '명의 자산 — 그 사람(기본 납세자)이 등기 권리자인 줄(자산·원인·접수일) + 증여·상속 원인이면 바로 앞 권리자. 1세대1주택·상속주택·이월과세 판단 재료(판정은 안 함).',
+    input_schema: { type: 'object', properties: { caseId: { type: 'string' }, person: { type: 'string' } }, required: ['caseId'] } },
+  { name: 'contract_list', description: '계약 목록 — 서류 속 매매계약서마다 자산·계약일·잔금일·매매대금·당사자(역할 판독 의심 표시). 이 사건 양도분인지 다른 집 취득인지(일시적 2주택·대체취득)는 판단 몫.',
+    input_schema: { type: 'object', properties: { caseId: { type: 'string' } }, required: ['caseId'] } },
+  { name: 'money_links', description: '돈 맞대기 — 계약 대금 회차·영수증 ↔ 통장 줄을 금액·날짜로 짝짓기(같은 돈 한 판정), 짝 없는 돈·금액 불일치. 짝 없는 돈이 무슨 돈인지는 판단 몫.',
+    input_schema: { type: 'object', properties: { caseId: { type: 'string' } }, required: ['caseId'] } },
+  { name: 'time_order', description: '시간 순서 — 같은 계약의 계약일≤중도금일≤잔금일, 등기 순위·접수일 순서 모순, 보유기간 경계(1·2·3·10년)를 넘나드는 날짜 후보.',
+    input_schema: { type: 'object', properties: { caseId: { type: 'string' } }, required: ['caseId'] } },
+  { name: 'people_roster', description: '사람 명단 — 서류 속 사람(이름·관계·생년·사망·주소·출처)과 같은 사람 판정·어긋남, 상속이면 상속인·재산 명단 맞대기.',
+    input_schema: { type: 'object', properties: { caseId: { type: 'string' } }, required: ['caseId'] } },
+  { name: 'law_checks', description: '법령 갈림길 재료 — 서류 사실로 본 특례·요건 확인 줄(판정 아님, 근거만).',
+    input_schema: { type: 'object', properties: { caseId: { type: 'string' } }, required: ['caseId'] } },
+  { name: 'public_lookup', description: '공적 조회 — 조건을 정해 다시 조회: kind=official(공시가격, priceKind land/house/apartment, year) · real(매매사례, base 평가기준일, before/after 개월, area ㎡) · building(건축물대장) · adjusted(조정대상지역 — loc + dates[{label,date,purpose}]로 날짜별 판정·근거 공고, 토큰 0). 결과 전부와 근거키(확보자료 PDF와 같은 근거).',
+    input_schema: { type: 'object', properties: { caseId: { type: 'string' }, kind: { type: 'string', enum: ['official', 'real', 'building', 'adjusted'] }, loc: { type: 'string' }, dates: { type: 'array', items: { type: 'object', properties: { label: { type: 'string' }, date: { type: 'string' }, purpose: { type: 'string', enum: ['일반', '거주요건'] } } } }, priceKind: { type: 'string' }, year: { type: 'number' }, base: { type: 'string' }, before: { type: 'number' }, after: { type: 'number' }, area: { type: 'number' } }, required: ['caseId', 'kind', 'loc'] } },
+  // [2026.11.12 2차 전면 재검토 ①] 서류 정리 — 세무사님 화면(aichat 📂 서류 정리)에만 있던 일(10-18 원문 "문서 나누기, 여러파일을 하나의 문서로 합치기, 적절한 파일명 부여하기 등등 끝도없이 많다")을 넥스도 같은 서버 함수로.
+  //  나누기·묶음 PDF 만들기는 화면(pdf-lib)이 PDF를 다시 써야 해서 서버만으로는 못 한다 — 그 둘은 계획(보기)만 돌려주고 "화면 📂에서 저장"을 안내한다.
+  { name: 'doc_organize', description: '서류 정리(토큰 0) — do=rename_plan: 뜻 없는 이름(스캔001·IMG_… 등) 파일마다 읽은 종류·사람·날짜로 새 이름 제안(고객 폴더 안 바뀜) / do=rename_apply{items:[{id,newName}]}: 제안대로(또는 세무사님이 고친 이름대로) 이름 바꾸기 — 되돌리기 기록 남음. 세무사님이 "이름 정리해라"고 하셨거나 제안을 보여 드려 좋다고 하신 뒤에만 / do=scan_cands: 여러 장 사진으로 나뉜 서류·원근 보정이 필요한 사진 후보(합치기·보정은 화면 📂 서류 정리에서) / do=submit_plan{ids,groups?}: 고른 PDF를 홈택스 첨부 기준(한 파일 MB·개수)에 맞춰 종류별 묶음·번호 계획(합쳐 저장은 화면 📂에서) / do=tidy_status: GAS 저절로 정리(사진→서류별 PDF·뜻 없는 이름 바꾸기·「제출자료」 묶음 나누기)가 이 사건에 한 일과 「합칠지 모름」·「나눌지 모름」 / do=tidy_undo{kind:rename|photo|split, id}: 세무사님이 되돌리라고 하신 것 되돌리기(id = 이름은 파일ID, 사진은 pdfId, 나누기는 원본 orig) / do=tidy_merge{pdfIds}: 저절로 따로 만든 사진 PDF 둘 이상을 한 PDF로 / do=tidy_keep{id}: 그대로 두기 / do=tidy_split{orig}: 「나눌지 모름」 묶음을 짐작한 자리대로 나누기. 저절로 정리의 되돌리기·합치기·나누기는 세무사님이 말씀하셨을 때만. 이름 바꾸기 외에는 고객 폴더를 바꾸지 않는다. / 묶음 PDF 분리선: do=split_list: 이 사건에서 나눈 묶음과 확인 안 받은 것 / do=split_view{orig}: 그 묶음이 지금 어디서 잘렸나(쪽·서류 이름·자신 없는 자리) / do=split_lines{orig, sections:[{pages:[1,2], name}], skip, why}: 원본 쪽 글을 읽고 바르게 정한 선 — 모든 쪽이 sections나 skip에 한 번씩 들어가야 한다. 세무사님 넥스 창이 원본에서 다시 나누고 마지막 확인은 세무사님(세무사님이 확인하신 묶음은 못 바꾼다). / GAS 서류 규칙표: do=rules_list / do=rules_preview{kind,word,to,scope}: 넣으면 이 사건에서 몇 줄이 바뀌나 / do=rules_save{kind,word,to,scope,why} / do=rules_off{id}. kind = title(이 낱말이 쪽 맨 위에 있으면 새 서류)·notTitle(제목이 아님)·doctype(이 낱말이면 to 종류), scope = case(이 사건만)·all(모든 사건). GAS가 서류를 같은 까닭으로 거듭 틀리면 미리 보고 규칙을 고친다.',
+    input_schema: { type: 'object', properties: { caseId: { type: 'string' }, do: { type: 'string', enum: ['rename_plan', 'rename_apply', 'scan_cands', 'submit_plan', 'tidy_status', 'tidy_undo', 'tidy_merge', 'tidy_keep', 'tidy_split', 'split_list', 'split_view', 'split_lines', 'rules_list', 'rules_preview', 'rules_save', 'rules_off'] }, orig: { type: 'string' }, id: { type: 'string' }, kind: { type: 'string' }, pdfIds: { type: 'array', items: { type: 'string' } }, sections: { type: 'array', items: { type: 'object', properties: { pages: { type: 'array', items: { type: 'integer' } }, name: { type: 'string' } } } }, skip: { type: 'array', items: { type: 'integer' } }, word: { type: 'string' }, to: { type: 'string' }, scope: { type: 'string', enum: ['case', 'all'] }, why: { type: 'string' }, items: { type: 'array', items: { type: 'object', properties: { id: { type: 'string' }, newName: { type: 'string' } } } }, ids: { type: 'array', items: { type: 'string' } }, groups: { type: 'array', items: { type: 'object', properties: { title: { type: 'string' }, ids: { type: 'array', items: { type: 'string' } } } } } }, required: ['caseId', 'do'] } },
+  // [2026.11.20] 금융거래 원시파일 한 파일로 합치기(1단계) — 세무사님 화면 💰 금융거래 합치기와 같은 서버(gs-fin)·같은 함수(FinProxy.js). 계획서 docs/_기록/금융거래_10년검토_계획서_20261120.html
+  { name: 'bank_merge', description: '금융거래 합친 결과 읽기(토큰 0) — 상속 사건 폴더의 은행 거래내역 원시파일(엑셀·PDF·사진·압축)은 GAS가 밤마다 한 번(0시~) 저절로 사건 폴더의 구글 시트 하나(「금융거래_통합_…」 — 탭: 계좌 목록·거래·겹쳐서 한 번만 센 줄·확인할 것·칸 대응표·계좌별 원본)로 합쳐 둔다. 낮에 급하면 now=true — 그 자리에서 다시 합치고 셈한 뒤 결과를 준다(0원, 30초 안팎·파일이 많으면 뒤에서 이어 돌림). 이 도구는 그 결과를 읽는다: 시트 주소·합친 때·계좌마다 기간·줄·입출금 합계·끝 잔액, 확인할 것(잔액 검산 ⚠·암호·못 읽은 파일·처음 보는 서식), 합친 파일·안 넣은 파일과 까닭. 최신=false면 새 자료가 아직 안 들어간 것 — now=true로 다시 부른다. 세무사님이 시트 ✎ 칸을 방금 고치셨을 때도 now=true. 거래를 하나하나 볼 때는 시트를 file_read로 읽는다. 2단계(11-24): GAS가 같은 시트에 사전증여·추정상속 선제 검토를 저절로 더한다 — 거래 탭 전체 잔액·안에서 옮김·상대(관련인)·성격 후보·짚임 칸, 탭 「짚을 곳」(A 자료 빈틈·B 추정상속 §15·C 사전증여 §13·D 큰돈 출처·행방)·「추정상속(§15)」·「사전증여(§13)」·「묶음」·「받을 자료」·「사건 기준」, [2026.11.25] 분석 차례대로 「증감분석」(전체 예금이 언제 얼마나 줄었나·크게 줄어든 구간 D3)·「분석대상자」(① 상속인·특수관계자 ② 주요 거래대상자 — 세입자·매수인 등, 사건 폴더 계약서에서 찾은 이름 포함 ③ 살펴볼 사람 ④ 일상 거래처)·「대상자별 거래」·「배운 것」(다른 사건에서 세무사님 판단으로 배운 짐작). 보고서: 사건 폴더 「보고서/개별검토서_금융거래.md」의 GAS 표시 사이 칸은 GAS가 저절로 채우고, 그 아래 「세무사님·넥스 의견」에 판단·소명 방향을 쓴다(GAS 칸은 고치지 않는다). 결과의 검토 칸이 그 요약. 노란 ✎ 칸(상대·성격·묶음·소명액·관련인 갈래·묶음 판단)은 세무사님 판단 — 그 값만 사실로 쓰고, GAS 후보(맞춘 까닭·짐작)는 후보로만 인용한다. 개별검토서_금융거래 검토서는 이 숫자를 인용해 쓴다. [2026.11.26] 조사·경정·불복 사건: GAS가 사건 폴더의 이미 낸 상속세 신고서(부표 1·2·3)·조사청 소명 안내·이미 낸 소명자료·조사관 지정 거래 엑셀을 읽어 탭 「신고와 맞대기」(신고 금융재산↔개시일 잔액·신고 사전증여·채무·장례비·추정상속·상속인)·「조사청 제출용」(조사관 엑셀과 같은 칸 차례 — 사용처는 거래 탭 「소명 ✎」, 근거서류는 「메모 ✎」)을 만들고, 짚을 곳 F(조사청이 묻는 곳)·E(신고와 다른 곳)를 맨 위에 둔다 — 검토.신고맞대기·검토.조사청·짚을곳.E·F. 조사청 지정 거래의 사용처를 넥스가 적을 때는 bank_note answers에 그 줄 열쇠(row:줄열쇠:소명·row:줄열쇠:메모)나 여쭐것목록의 ask:F… 열쇠로. 거래장 읽기는 ledger:{view 요약|상대별|일가|줄|흐름, who, why, text, big(이 금액 이상), from, to, limit, skip} — 줄마다 고칠 때 쓰는 열쇠가 온다.',
+    input_schema: { type: 'object', properties: { caseId: { type: 'string' }, now: { type: 'boolean', description: 'true면 밤을 기다리지 않고 지금 다시 합치고 셈한 뒤 결과를 준다' }, ledger: { type: 'object', properties: { view: { type: 'string', enum: ['요약', '상대별', '일가', '줄', '흐름'] }, who: { type: 'string' }, why: { type: 'string' }, text: { type: 'string' }, from: { type: 'string' }, to: { type: 'string' }, big: { type: 'number' }, limit: { type: 'number' }, skip: { type: 'number' }, inside: { type: 'boolean' } } } }, required: ['caseId'] } },
+  // [2026-11-27] 세무조사 위임장·위임해지 — 세무사님 「그래야 넥스가 위임,해임을 처리할 수 있다」(계획서 총괄관리자/_기록/세무조사_위임장_넥스구현_계획서_20261127.html)
+  { name: 'poa_form', description: '세무조사 위임장·위임해지(토큰 0, 보고서 탭 「위임장 만들기」와 같은 GAS) — 조사사무처리규정 별지 제13호 위임장·제13-1호 위임해지를 칸만 채운 md로 사건 「보고서」 폴더에 저장한다(위임장.md·위임해지.md, 덮어쓰지 않음 — 이미 있으면 detail에 세목을 줘 따로). 세무대리인=설정 › 기본 › 세무대리인 정보, 위임자=고객관리(개인은 주민번호 앞 6자리와 뒤 첫 자리까지), 조사관서·기간·세목·제출처=사건 폴더 「세무조사 사전통지」 글자에서 GAS가 읽고, 못 채운 칸은 ⚠로 남겨 돌려준다(확인할칸 — 세무사님께 여쭐 것). 장부 「세무대리 위임」 줄(poa.*)에 위임일·해지일을 적어 지금 위임 중인지 안다. do: status(지금 위임 상태·할 일) | make(위임장) | revoke(위임해지 — 장부의 같은 조사·대리인을 이어 씀) | submitted(세무사님이 서명·날인해 냈다고 말씀하셨을 때만, revoke:true면 위임해지 제출). 세무조사 사건을 맡으면 status를 보고 위임장이 없으면 make, 수임이 끝나거나 대리인이 바뀌면 revoke. 세무서에 보내지 않는다 — 서명·날인·제출은 세무사님.',
+    input_schema: { type: 'object', properties: { caseId: { type: 'string' }, do: { type: 'string', enum: ['status', 'make', 'revoke', 'submitted'] }, detail: { type: 'string', description: '같은 사건에 조사가 둘 이상일 때 세부명칭(예: 양도소득세) — 위임장_양도소득세.md' }, revoke: { type: 'boolean', description: 'submitted에서 위임해지 제출이면 true' }, date: { type: 'string', description: 'submitted 제출일(YYYY-MM-DD, 비우면 오늘)' } }, required: ['caseId', 'do'] } },
+  // [2026-12-16] 관청·의뢰인 서식 142장(NexForm.js) — 보고서 탭 「관청 서식 만들기」·「의뢰인 서식 만들기」와 같은 양식·같은 미리 채우기·같은 저장 자리
+  { name: 'office_form', description: '관청·의뢰인 서식 채우기(토큰 0, 보고서 탭 「관청 서식 만들기」·「의뢰인 서식 만들기」와 같은 GAS) — 연부연납허가신청서·납부기한등연장신청서·결정경정청구서·이의신청서·심사청구서·조세심판청구서·사전증여재산확인신청서·상속인금융거래조회위임장·사업자등록신청서·해명자료·상담확인서·증여계약서·표준근로계약서·4대보험 신고서 등 서식 142장을 원본 칸 그대로 채운다. '
+    + '세무사님이 「○○신청서·○○청구서·○○신고서·위임장 작성(만들어)」라고 하시면 보고서 글로 짓지 말고 이것(국세 과세표준신고서 본체 — 증여세과세표준신고서(별지 제10호)·상속세과세표준신고서(제9호)·양도소득세과세표준신고서(제84호) — 도 md 서식: do=make{form, calcId}면 GAS가 저장된 계산으로 금액을 채워 바로 저장, 금액은 넥스가 짓지 않음). 목록에 없는 서식(예: 종합소득세·부가세·법인세 신고서 본체)은 「md 서식이 없습니다」라고 말씀드리고 멈춘다 — 보고서 글·PDF·비슷한 서식으로 대신하지 않는다(세무사님 12-17 「md서식이 없으면 없다고 해야지 무슨 이상한 짓을 하지 못하게 막아라」). '
+    + 'do: list{q}(서식 이름 찾기) | get{form}(원본 양식 — 고객 성명·주소·등록번호(앞 6자리·뒤 첫 자리)·세무대리인 칸은 GAS가 미리 채움, 남은칸 목록) | save{form, content, detail, overwrite} | make{form, calcId, which·who(신고인이 여럿), installment·split(연부연납·분납 금액), filing(신고구분)}(국세 신고서만 — GAS가 채워 저장, 계산 저장본이 여럿이면 목록이 돌아오니 calcId로 고름). '
+    + 'get으로 받은 양식 글을 그대로 두고 값만 채운다 — 굵은 칸 이름·제목·인쇄 문장·표 「^」「<」·{서명}·숨은 작성 안내는 바꾸지 않는다(바뀌면 GAS가 저장을 거절). 값은 사건 장부·저장된 계산(case_ledger do=calc·calc_scenario)에서, 근거 없는 칸은 ⚠ 그대로 두고 세무사님께 여쭌다. 신청인이 여럿이면 사람마다 한 장(detail=신청인 이름). '
+    + '저장은 사건 「보고서」에 서식 이름 정식 이름으로(같은 이름이 있으면 덮어쓰지 않음 — 세무사님이 고치라고 하셨을 때만 overwrite:true, 직전 판은 _이전판). 보고서 탭에서 원본 서식 모양으로 보이고 인쇄·PDF·이음챗 서명 받기가 된다. 세무서 제출·서명·날인은 세무사님.',
+    input_schema: { type: 'object', properties: { caseId: { type: 'string' }, do: { type: 'string', enum: ['list', 'get', 'save', 'make'] }, calcId: { type: 'string', description: '국세 신고서 — 채울 계산 저장본 id(tc_…)' }, which: { type: 'number' }, who: { type: 'string' }, installment: { type: 'number', description: '국세 신고서 — 연부연납 신청 금액' }, split: { type: 'number', description: '국세 신고서 — 분납 금액' }, filing: { type: 'string', description: '국세 신고서 — 예정신고·확정신고·기한 내 신고·수정신고·기한 후 신고' }, q: { type: 'string', description: 'list — 서식 이름 낱말' }, form: { type: 'string', description: '서식 이름(list 결과 그대로, 예: 연부연납허가신청서)' }, content: { type: 'string', description: 'save — get 양식에 값을 채운 글 전체' }, detail: { type: 'string', description: '같은 서식이 둘 이상일 때 세부명칭(예: 신청인 이름)' }, overwrite: { type: 'boolean', description: '세무사님이 그 서식을 고치라고 하셨을 때만 true' } }, required: ['do'] } },
+  // [2026.11.25] 넥스가 금융 시트에 쓰는 길 —세무사님이 넥스를 부르셨을 때만(밤·자동 넥스는 못 씀). 계획서 총괄관리자_기록금융거래_답안먼저_계획서_20261125.html D절
+  { name: 'bank_note', description: '금융거래 시트에 넥스 답 적기(토큰 0, 세무사님이 넥스를 부르셨을 때만 — 「금융거래 여쭐 것 채워라」·/금융답·「💰 금융거래」 창 「🤖 넥스로 채우기」, 그리고 같은 뜻의 평소 말: 「금융거래_통합 파일(시트)에서 확인·결정할 사항을 네가 보완하라」·「노란 칸 채워라」·「정하실 것 답해 둬라」·「금융 분석 마저 해라」 같은 말씀도 이 일이다(11-27 세무사님 「넥스에게 말로 시키는 것을 보완하라」), 상속 사건을 맡기실 때(「이 사건 처리하자」)는 맨 먼저 이 일을 한다) — 먼저 bank_merge로 검토 요약을 읽고(검토.여쭐것목록: 열쇠·무엇·지금답·누가·근거·곳), 사건 폴더의 지난 보고서(보고서 폴더 전부)·서류(가족관계증명서·사망진단서·계약서·차용증 등)를 읽은 뒤, 여쭐것목록을 차례대로 따라가 항목마다 answers:[{key(여쭐것목록의 열쇠 그대로), value(답 — 상속개시일은 2026-04-06 꼴, 상속인 확정(ask:heirs)은 상속인 이름들을 「 · 」로, 갈래는 상속인·상속인 아닌 가족·친척·특수관계 법인·세입자·임대인·매수인·매도인·공사·용역 업체·그 밖 거래처 중 하나, 짚을 곳 상태는 확인 전·소명 됨·소명 안 됨·해당 없음, 묶음 판단은 대여(채권 남음)·사전증여·생계비·가족비·경조비·자기 돈 왕복·정상 거래·미소명, 통장 글자 성격은 세금·병원비·생활비·장례비·경조비·가족비 등 — 피상속인 본인의 다른 계좌(지명·지점 이름으로 찍힌 종합금융 등)와 오간 돈이면 「안에서 옮김」으로 적는다: 그 줄은 §15 1년·2년 순인출 셈에서 빠진다(12-23)), basis(근거 서류·글 — 짧게)}]. 모르는 것은 적지 말고 묶어서 세무사님께 여쭌다. 열쇠를 직접 써도 됨(row:줄열쇠:성격|소명|메모 · rel:이름:갈래|관계 · want:받을자료 열쇠). 적은 답은 시트 그 칸에 보라 「넥스 · 」로 보이고 잠정으로 셈한다 — 세무사님 값(검정)이 있으면 보이지도 셈하지도 않고, 세무사님이 「여쭐 것」 탭 「확정」으로 확정하신다. ★확정(12-29): 세무사님이 「그 답 맞다, 확정해라」·「여쭐 것 다 확정」처럼 말씀하시면 confirm:[{key(여쭐것목록 열쇠), value(고쳐 말씀하신 답 — 그대로면 생략)}]과 said:true로 보낸다(시트의 확정 네모와 같음). 말씀 없이 넥스 판단으로 확정하지 않는다. value를 비워 보내면 그 넥스 답을 거둔다. 옛 칸: natures[{text, nature}]·people[{name, lane, relation, basis}]·notes[{key, note}](거래 줄 메모 칸에 보라). 쓴 뒤 그 사건 분석을 바로 다시 셈한다. ★거래장 고치기(12-25) — 세무사님이 「○○은 지점 이름이다」·「그 돈은 병원비다」·「△△는 큰아들 아내다」처럼 바로잡으시면 answers가 아니라 fixes로 적는다: fixes:[{kind:branch(은행 지점 이름 — text)|self(피상속인 본인 — name)|person(사람 — name, lane, relation)|family(누구 일가 — name, of, of 비우면 뺌)|who_all(그 글자 거래 모두 누구 — text, who)|why_all(그 사람 거래 모두 왜 — name, why)|rows(몇 줄만 — keys, who, why)|base(field: deceased·death_date·big, value)|word(낱말표 — text, nature(비우면 기관 이름), dir, all:true면 모든 사건)|flow(돈 흐름 추정 — keys, who, why, because, meaning, check: 세무사님께 확인할 것 한 줄)}], said:true(세무사님이 말씀하신 것)/생략(넥스 판단 — 세무사님 고침이 이김). 되돌리기는 undo:[id]. 답에 바뀐 줄 수와 금액이 온다 — 그대로 전한다. 이미 고치신 목록은 bank_merge의 거래장고침.',
+    input_schema: { type: 'object', properties: { caseId: { type: 'string' }, answers: { type: 'array', items: { type: 'object', properties: { key: { type: 'string' }, value: { type: 'string' }, basis: { type: 'string' } } } }, confirm: { type: 'array', items: { type: 'object', properties: { key: { type: 'string' }, value: { type: 'string' } } } }, natures: { type: 'array', items: { type: 'object', properties: { text: { type: 'string' }, nature: { type: 'string' } } } }, people: { type: 'array', items: { type: 'object', properties: { name: { type: 'string' }, lane: { type: 'string' }, relation: { type: 'string' }, basis: { type: 'string' } } } }, notes: { type: 'array', items: { type: 'object', properties: { key: { type: 'string' }, note: { type: 'string' } } } }, fixes: { type: 'array', items: { type: 'object', properties: { kind: { type: 'string', enum: ['branch', 'self', 'person', 'family', 'who_all', 'why_all', 'rows', 'base', 'word', 'flow'] }, text: { type: 'string' }, name: { type: 'string' }, lane: { type: 'string' }, relation: { type: 'string' }, of: { type: 'string' }, who: { type: 'string' }, why: { type: 'string' }, field: { type: 'string' }, value: { type: 'string' }, keys: { type: 'array', items: { type: 'string' } }, nature: { type: 'string' }, dir: { type: 'string', enum: ['in', 'out'] }, all: { type: 'boolean' }, because: { type: 'string' }, meaning: { type: 'string' }, check: { type: 'string' } } } }, undo: { type: 'array', items: { type: 'string' } }, said: { type: 'boolean' } }, required: ['caseId'] } },
+];
+// [2026.10.19] 지침 초안(maps/작업지시AI_지침초안.md A절)을 그대로 — 블라인드 모의 3건으로 고친 판, 약 3,800자
+
+// [2026.10.19 5번] 조정지역 이력표 스위치 — 처음엔 세무사님 확인 전이라 false(재현기 재기에서만 true)였다.
+// [2026.10.20] 운영에서 켬 — 세무사님 "조정대상지역은 사용하려고 만든 것이니 ai가 사용하게 해야 한다". '확인 필요'는 판정하지 않고 빈 칸(질문)으로 남는다
+var CASEPROC_AI_ADJ_TRIAL_ = true;
+// =========================================================
+// [2026.10.19 5번 — AI 지휘 운영 흐름] 세무사님 결정(원문): "그렇다면 이번에 지휘권을 ai에게 넘기는 것으로 하자. 어차피 가야할 방향이다"
+//  "이 사건 처리하자"의 기본 동작:
+//   1) GAS 입구가 상수 한 바퀴(사건파악 → 증빙 읽기·나누기·보정 → 칸 채우기 반복)를 돈다 — 지금 ⚡ 처리 그대로, 토큰 0.
+//   2) 그 결과에서 AI 자리(caseProcAiVarSpots_)를 센다(step 'spots'). AI 자리가 없으면 AI를 부르지 않고 계산·저장으로 끝(0원).
+//   3) AI 자리가 있으면 지휘 AI(DEFAULT_MODEL)가 도구(AiLead.js CASEPROC_AI_TOOLS_ + 좁은 판단 두 개)를 부려 판단한다(step 'turn',
+//      화면이 차례마다 부름 — 한 번 부를 때 모델 한 번 + 그 차례의 도구 실행, Apps Script 6분 한도 안).
+//   4) 끝나면 화면이 칸 채우기를 한 번 더 돌려 AI가 넣은 값을 보이고, 계산·서식·저장·검토서·현황표는 지금 ⚡ 처리 그대로.
+//  세무사님이 정한 세부(결정표 ① 5번 추천 채택):
+//   · 비용 상한: 단순·일반 신고 1,000원, 절세·불복(경정·해명·조사 포함) 5,000원. 최고급 모델(Fable)은 쓰기 전 여쭘(자동으로 안 씀)
+//   · AI가 "확실"이라 한 판단은 넣고 🤖 표시와 근거(출처 칸). 시가·관계처럼 세액이 크게 갈리는 칸은 세무사님 답으로만
+//   · 좁은 판단은 저가 AI(Haiku 5.5 — quick_judge), 어려운 판단만 상위(HIGH_MODEL — ask_higher), 사건 전체 판단은 지휘 AI
+//   · 질문은 계산을 막는 것만 바로(urgent), 나머지는 끝에 모아서
+//   · 주민번호 뒷자리·계좌·전화 가림(caseProcAiMask_) · 되돌리기 어려운 일은 ▶실행 카드(도구가 없음 — 보고에 적게 함)
+//   · 규칙 승격은 처음 보는 사건 2건 이상 확인 뒤(이 파일은 판단 기록만 남김 — _사건처리AI판단기록.json)
+//  예비 경로: "GAS 순서로 처리" 말·단추, AI 오류·비용 상한·바퀴 한도면 화면이 그 자리에서 지금 GAS 순서로 이어간다.
+//  모델 표는 Code.js MODEL_CONFIG. 도구 강제 지정(tool_choice)은 최신 모델에서 400이라 쓰지 않는다.
+// [2026.10.22 넥스가 주인 — 위 1)~4) 순서를 바꿈] 세무사님 원문: "가급적 ai없이 돌아가는 gas를 원하는 거지. 최상위 ai가 도구로 사용하는 것이 gas인 것이다"
+//  / "이런 방향이 맞다고 이미 말했는데, 아직까지 이러고 있는 것이 말이 되나?" (공통원칙 1절 정리 10-22)
+//  이제 "이 사건 처리하자"는 넥스가 먼저 받는다(step 'turn' 0바퀴). 넥스가 gas_run(GAS 한 바퀴 — 사건파악·서류 읽기·나누기·보정·칸 채우기·교차검증,
+//  AI 없이 0원, 다시 읽기 없음)을 부르면 화면이 그 도구를 실행해 결과(GAS가 못 푼 자리)를 넥스에게 돌려준다. 넥스가 판단·질문하고 끝내면
+//  화면이 계산·서식·저장·검토서를 한다. "판단할 자리 없으면 AI 안 부름" 관문(3-1)과 GAS 안의 저비용 AI 자동 판단은 쓰지 않는다(GAS가 못 푼 것은 넥스에게).
+// [2026.10.31 정리] 위 1)~4)의 단계(step spots·turn·finish)와 gas_run·gas_finish 묶음은 모두 없어졌다(세무사님 "gas로 처리라는 말 자체가 말도 안되는 소리다").
+//  지금 이 파일은 넥스 사건 대화가 쓰는 도구 표(caseProcAiLiveTools_)·도구 실행(caseProcAiLiveExec_)·넥스 채팅 연결(nxCaseChat*)이다.
+// =========================================================
+var CASEPROC_AI_CLIENT_TOOLS_ = []; // [2026.10.31 묶음 해체] 화면이 대신 돌리던 묶음 도구(gas_run 한 바퀴·gas_finish 마무리)는 없앴다 — 넥스 도구는 모두 서버가 바로 실행(화면 단추와 같은 입구)
+// 중간·높음 모델은 Code.js DEFAULT_MODEL·HIGH_MODEL(2026-12-30 이름을 한곳으로)
+var CASEPROC_AI_LIGHT_MODEL_ = 'claude-haiku-5-5';
+var CASEPROC_AI_KRW_ = 1400;
+// ---------- 지휘 AI에게 주는 도구 — AiLead.js 도구 + 좁은 판단 둘. 운영에서 바뀌는 설명만 고친다 ----------
+// [2026-12-25 바깥 프로그램 넥스 실무] 넥스가 부리는 바깥 프로그램 넷 — 위하고(기장)·양도코리아(양도·증여·상속 신고서)·홈택스(파일 검증까지)·위택스(신고 앞까지)
+var NX_OUT_PROG_TOOLS_ = ['wehago', 'yangdo_korea', 'hometax', 'wetax', 'filing_chain'];
+// ============================================================
+// [2026.10.29 넥스 하나 — 계획서 3판 5단계 "두 입구가 같은 도구 목록과 같은 지시문을 쓴다"]
+// 세무사님 원문(10-29): "이 문제는 종전에 해결한다고 하지 않았던가? 또 사기친것인가?" — 20:47 "계획서 3판을 모두 만들었습니다"라고
+//  보고했으나 사건 처리 입구는 여전히 따로 짠 도구 22개·비용 상한·"짧게"였다. 이제 🤖 넥스로 처리·"이 사건 처리하자"도 대화창 넥스
+//  (callClaude) 하나가 맡는다 — 대화창 도구 전부 + 아래 사건 도구. 사건 도구 실행은 지휘 실행기(caseProcAiLiveExec_)를 그대로 쓰고,
+//  [2026.10.31] 넥스 사건 도구는 모두 서버가 바로 실행한다(예전 gas_run·gas_finish를 화면이 돌리던 clientAction case_gas는 없앰).
+// ============================================================
+// 대화창에 이미 같은 일을 하는 도구가 있거나 대화창에서 뜻이 없는 것 — ask_user(질문은 case_ledger do=ask + 채팅으로 묶어 여쭘)·save_draft(화면 마무리 전용)
+// [2026.10.30 1단계 길 정리] 서류 읽기는 file_read(원문) + doc_facts(GAS 정리값) 한 길 — doc_view는 같은 글자 기억을 앞 3천 자만 주고 서류 종류를 GAS 규칙으로 다시 정해
+//  의뢰서를 "대출잔액증명서"로 보이게 했다(10-29 운영 시험). 도구 부족 신고는 대화창 report_capability_gap 한 길(사건 연결 땐 사건처리 빠진 도구 기록에도 함께 — Code.js)
+// [2026.11.04 한 길] 세무사님 "당장 고치고 … 재발방지대책" — 값을 넣는 길은 case_ledger 하나(value_set 뺌), 계산은 case_ledger do=calc·calc_scenario·calculate_*(tax_calc 뺌). 같은 일에 길이 둘이면 규칙이 어긋난다(넥스_일하는방식_전면재검토_20261104)
+var NX_CASE_CHAT_SKIP_ = ['case_ledger', 'list_business_managers', 'load_business_manager', 'search_tax_items', 'read_tax_item']; // [2026.11.11] 옛 도구 이름(ask_user·value_set·tax_calc·doc_view·doc_text·save_draft·report_tool_gap)은 정의 자체를 지워 여기서 뺌
+// [2026.10.30 1단계 보고서 한 길] ✍문서작성 탭의 서버 기능 다섯 가지를 넥스도 쓰게 — 공통원칙 "세무사님만 할 수 있는 화면 동작이 있으면 넥스 대행이 덜 된 것"
+//  (쟁점 문단 라이브러리·적용 조문 원문 부록·사건 서류 값·보고서 틀·슬라이드 자문보고서). 화면과 같은 서버 함수를 부른다(토큰 0)
+var NX_CASE_REPORT_TOOL_ = { name: 'report_parts', description: '보고서 재료(토큰 0, 보고서 탭과 같은 기능): do=template(label: 보고서 틀 이름 — 자문보고서·종합검토서·개별검토서·불복청구서·조사의견서·소명서·경정청구서·요약보고서·진행보고서·검토조서·신고보고서·번역서) 틀 본문 / do=paragraphs 쟁점 문단 라이브러리 목록(세무사님이 다듬은 표준 문단 — 맞는 문단을 가져다 빈칸만 채운다) / do=statutes(laws:[{lawName, articleNo}]) 적용 조문 원문 부록 / do=docfacts 사건 서류 정리 값(문단 빈칸용) / do=slides 슬라이드 자문보고서 틀을 사건 폴더에 만듦 / do=reviewnotes 장부의 추정·받을 증빙·보류 줄과 보류·받을 예정 질문(종합검토서 "확인 필요 사항"에 옮길 것 — 세무사님 보고서 탭 새 종합검토서와 같은 입구). 보고서 본문은 save_file_to_folder로 .md로 저장하면 (정식 이름·자리 — 세무사님 "모든 보고서는 보고서명 정식 명명규칙에 따르도록": 보고서는 reportKind(종류)·reportDetail(세부명칭)을 주면 GAS가 정식 이름 <보고서명칭_세부명칭>(사건명·고객명·날짜 넣지 않음)으로 사건 폴더 「보고서」에 저장한다. 내부보고서=종합검토서·개별검토서(세부명칭 필수, 사무소 안 문서), 외부보고서=자문보고서·신고보고서·진행보고서·요약보고서·검토조서·불복청구서·번역서(고객·세무서에 내는 문서 — 고객 창구에는 발행한 .html만 보인다). 다른 이름을 주면 GAS가 정식 이름으로 바꿔 저장하고 알려 준다. 어디에 무슨 이름으로 저장됐는지는 결과의 name·folderPath 그대로 말한다) 자문 장부 보고서 칸에 저절로 적힌다. 쓰기 전에 job_lookup kind=reports(search)로 사무소 기존 보고서 1~2개를 본보기로 읽는다.',
+  input_schema: { type: 'object', properties: { do: { type: 'string', enum: ['template', 'paragraphs', 'statutes', 'docfacts', 'reviewnotes', 'slides'] }, label: { type: 'string' }, laws: { type: 'array', items: { type: 'object', properties: { lawName: { type: 'string' }, articleNo: { type: 'string' } } } } }, required: ['do'] } };
+// =========================================================
+// [2026.10.19 5번 — AI 지휘의 세 겹과 GAS 고도화 고리] 세무사님 조건(원문):
+//  "하지만 내가 처음에 이것을 경계했던 이유는 그렇게 되면 gas를 고도화하지 않고 종전의 work와 같아질 우려때문이었다.
+//   gas를 고도화했고 계속하여 고도화하는 방안이 가미된다면 지금 그렇게 해도 될 것 같다"
+//  "세겹으로하고 ai지휘를 켠다"
+//  ── 세 겹 ──
+//   ① 미리 정한 기준(GAS, 0원): 쟁점 종류(주제)로 길을 나눈다 — 표는 설정값(스크립트 속성 AI_ROUTE_TABLE, JSON 배열)이라 코드 수정 없이 바꿈.
+//      서류 한두 장 안에서 끝나고 세액 영향이 작은 것(판독·날짜 고르기·중복·서류 종류·값 고르기) → 저비용(Haiku·제미니)
+//      여러 서류·거래를 엮거나 세액이 크게 갈리는 것(사건분류·특수관계 정황·돈 흐름 성격·사전증여 성격·시가·주택 여부) → 총괄(지휘) AI
+//   ② 올려보내기: 저비용 AI는 답·sure·"묶음만으로 모자란 정보"(need)를 돌려준다. 불확실·모자라면 GAS가 총괄로 올리고, 총괄도 서류로 못 정하면 세무사님 질문.
+//      저비용 전송부는 2번 교차검증의 cxCallAi_(쟁점 묶음만·보내기 직전 가림·6시간 캐시) — 스크립트 속성 CX_AI_AUTO="켜기"일 때만 보냄(AI 지휘 반영 때 함께 켬).
+//   ③ 기록으로 고치기: 주제별 "세무사님이 고친 비율"·"총괄 답이 늘 같은 비율"을 주간 점검표에 — 내리기·올리기 후보는 사람이 승인.
+//  ── GAS 고도화 다섯 가지 ──
+//   ① 판단 기록: 판단마다 칸·근거 서류·쪽·값·모델·비용·세무사님이 고쳤는지 — 2번 틀(유료질문 기록 kind 'cx' + sv.cxAi.applied → cxLogUserFix_)을 그대로 이어 씀
+//   ② 주간 점검표(토큰 0): 되풀이되는 AI 판단 → "GAS 규칙 후보"(처음 보는 사건 2건 이상에서 맞은 것만) — 개선후보 보고서(buildImprovementReport_ → 월요일 루틴 PR → 「수정 반영」)에 실림
+//   ③ 빠진 도구: AI가 도구로 못 한 일(원문을 직접 뒤지려 함·손계산·도구 부족 신고) → _사건처리빠진도구.json → 점검표
+//   ④ AI의 서류 접근은 GAS 도구로만(글자인식 기억 대조·사실 목록·쟁점 묶음) — 폴더 통째 읽기(docs_read)·원문 직접 읽기(doc_text)는 지휘 AI에게 주지 않음
+//   ⑤ 매주 숫자: AI 없이 끝난 사건 비율↑, 사건당 AI 판단 수·비용↓, 규칙으로 옮긴 판단 수, 새로 만든 도구 수 — 두 주 연속 멈추면 경고
+// =========================================================
+var CASEPROC_AI_ROUTE_DEFAULT_ = [
+  // 위에서부터 처음 맞는 줄. re는 쟁점 id·종류·칸 이름·질문 글에 대고 본다
+  { topic: '사건분류', route: 'lead', re: '^ov:사건분류|^cls:|사건분류|1세대1주택|일시적 ?2주택|비과세|중과|감면|특례' }, // 맨 위 — 사건분류 질문 글에 '가족관계' 같은 낱말이 있어도 사건분류로
+  { topic: '특수관계', route: 'lead', re: '특수관계|관계인지|buyerrel|buyer\\.relation|donorRelation|giftRelation|양수인관계|이월과세관계|가족관계' },
+  { topic: '돈흐름', route: 'lead', re: '무슨 돈|^money:|이체 성격|송금 성격|돈 흐름|대여|차용|자금출처' },
+  { topic: '사전증여', route: 'lead', re: '사전증여|10년 ?(내|이내)|합산|재차증여' },
+  { topic: '시가평가', route: 'lead', re: '시가|relfmv|평가액|감정가|매매사례|유사사례|보충적 평가' },
+  { topic: '주택여부', route: 'lead', re: '주택 여부|과세대상 구분|assetType|오피스텔|용도' },
+  { topic: '서류종류', route: 'light', re: '처음 보는 서류|^doc:' },
+  { topic: '판독', route: 'light', re: '판독|^cxt:|모순|regNo|주민등록번호' },
+  { topic: '중복', route: 'light', re: '중복|사본|같은 서류' },
+  { topic: '같은지', route: 'light', re: '같은지|표기|같은 사람|주소 표기' },
+  { topic: '날짜고르기', route: 'light', re: '일자|날짜|[Dd]ate|취득일|양도일|잔금|증여일|접수일' },
+  { topic: '값고르기', route: 'light', re: '값고르기|어긋남|서류끼리 다름|금액' }
+];
 // 대리의 글(String(함수))은 진짜 함수 글로 — 이음매 점검이 함수 글 속 낱말을 본다
 (function () { var g = typeof globalThis !== "undefined" ? globalThis : this; Object.keys(LAZY_NAMES_).forEach(function (m) { LAZY_NAMES_[m].forEach(function (n) { var f = g[n]; if (typeof f === "function") f.toString = function () { return lazyFn_(m, n).toString(); }; }); }); })();

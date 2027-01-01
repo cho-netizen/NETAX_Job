@@ -32,7 +32,11 @@ const MODS = {
   gate: { k: 'js', files: ['NameWords.js', 'FreeGate.js', 'FreeAi.js', 'GemHow.js', 'GemMask.js', 'GemDesk.js'], label: '⑦ 가림 검사·제미나이에게 맡기는 법' },
   // [2027-01-01 성능정비 01] ⑧ 화면·넥스가 가끔 부르는 것 — 영수증 문자 목록·보내기, 압축 풀기·메일·달력, 예규 찾기, 신고 차례표, 서식 채우기, 관할 세무서, 오피스텔 시가, 지침 파일 목록.
   //  1분 틱이 매번 부르는 것(ReceiptSmsTrack·OrgSync)과 넥스가 도구를 쓸 때마다 거치는 것(NtsSets의 ntxToolGate_)은 넣지 않는다 — 넣으면 그때마다 묶음을 푼다.
-  desk: { k: 'js', files: ['ReceiptSms.js', 'Standalone.js', 'NtsFind.js', 'FilingChain.js', 'SformFill.js', 'NexForm.js', 'TaxOffice.js', 'OfficetelPrice.js', 'SysAdmin.js'], label: '⑧ 화면·넥스가 가끔 부르는 것' }
+  desk: { k: 'js', files: ['ReceiptSms.js', 'Standalone.js', 'NtsFind.js', 'FilingChain.js', 'SformFill.js', 'NexForm.js', 'TaxOffice.js', 'OfficetelPrice.js', 'SysAdmin.js'], label: '⑧ 화면·넥스가 가끔 부르는 것' },
+  // [2027-01-02 성능정비 01 ③] 세무사님 「넥스 장부묶음도 진행하라」 — ⑨ 사건 장부 · ⑩ 넥스 대화·사건 지휘(Code.js의 pick 두 함수까지). 장부만 쓸 때 넥스 것을 풀지 않게 둘로 나눔.
+  //  1분 틱이 조건 없이 매번 부르는 NexOrders(or_tick_)·NexFollow(nfRun_)와 저장 때마다 거치는 NexOrderGuard(or_actor_)는 넣지 않는다.
+  ledger: { k: 'js', files: ['CaseLedger.js'], label: '⑨ 사건 장부' },
+  nex: { k: 'js', files: ['AiLead.js', 'AiLeadLive.js', 'AiLeadTiers.js'], pick: ['callClaude', 'buildContextSystemPrompt'], label: '⑩ 넥스 대화·사건 지휘' }
 };
 // ⑤에서 Code.js의 어느 선언을 빼나 — 사건처리 이름이면 빼되, 1분 틱이 매번 부르는 것·묶음 밖에서 부르는 작은 도우미(4KB 아래)·
 //  묶음 밖에서 이름이 나오는 값(상수)은 남긴다(남긴 작은 도우미가 큰 함수를 부르면 그때만 묶음을 받음).
@@ -99,8 +103,13 @@ if (CARVE_ON) {
       if (!c.fn || Buffer.byteLength(c.text) < 4000) { cand.delete(n); changed = true; }
     });
   }
+  // pick — 이름을 적어 둔 Code.js 함수를 그 묶음으로(⑩). 못 찾으면 멈춤(이름이 바뀐 것)
+  const pickText = {}, picked = new Set();
+  ON.filter((m) => MODS[m].pick).forEach((m) => {
+    pickText[m] = MODS[m].pick.map((n) => { const c = byName[n]; if (!c || !c.fn) throw new Error('묶음 「' + m + '」에 넣을 Code.js 함수 ' + n + '을(를) 못 찾음'); picked.add(n); return c.text; }).join('\n');
+  });
   const keep = new Array(L.length).fill(true);
-  st.forEach((c) => { if (cand.has(c.name)) for (let i = c.s; i < c.e; i++) keep[i] = false; });
+  st.forEach((c) => { if (cand.has(c.name) || picked.has(c.name)) for (let i = c.s; i < c.e; i++) keep[i] = false; });
   const coreFull = '// 자동 생성 — 직접 고치지 말 것. 원본 gs-backend/Code.js에서 사건처리 함수(쓸 때 받아오는 묶음 ⑤)를 뺀 job 서버 올림 사본. 생성: tools/build-lazy.js\n' +
     L.filter((_, i) => keep[i]).join('\n');
   const coreText = dropNotes(coreFull);
@@ -108,7 +117,7 @@ if (CARVE_ON) {
   // 남긴 값의 첫 줄(초기값)이 뺀 함수를 부르면 서버를 열 때마다 묶음을 받게 됨 — 알림
   const fnCand = [...cand].filter((n) => byName[n].fn);
   const loadWarn = st.filter((c) => !cand.has(c.name) && !c.fn && fnCand.some((n) => new RegExp('\\b' + esc(n) + '\\s*\\(').test(c.text.split('\n').filter((l) => !/^\/\//.test(l))[0] || ''))).map((c) => c.name);
-  carve = { coreText, carvedText, names: [...cand], fnNames: fnCand, loadWarn, bytes: Buffer.byteLength(carvedText), coreBytes: Buffer.byteLength(coreText) };
+  carve = { coreText, carvedText, pickText, names: [...cand], fnNames: fnCand, loadWarn, bytes: Buffer.byteLength(carvedText), coreBytes: Buffer.byteLength(coreText) };
 }
 const rdPushed = (f) => (f === 'Code.js' && carve ? carve.coreText : rd(f));
 const outsideText = pushedJs().map((f) => rdPushed(f)).join('\n');
@@ -121,7 +130,7 @@ let engineNames = [];
 // [12-17] 다른 묶음 안에서 쓰는 값도 「밖에서 쓰는 값」 — 묶음끼리는 서로의 이름을 못 봄
 //  (배포 직후 점검: 이음매 점검표(③ 밤 묶음)가 ⑥의 YDK_SERVER_URL_·TXR_FORMS_를 못 찾음)
 const otherModText = (mod) => ON.filter((m) => m !== mod && MODS[m].k === 'js')
-  .map((m) => MODS[m].files.map((f) => rd(f)).join('\n') + (MODS[m].carve && carve ? '\n' + carve.carvedText : '')).join('\n');
+  .map((m) => MODS[m].files.map((f) => rd(f)).join('\n') + (MODS[m].carve && carve ? '\n' + carve.carvedText : '') + (carve && carve.pickText[m] ? '\n' + carve.pickText[m] : '')).join('\n');
 ON.forEach((mod) => {
   const M = MODS[mod];
   let text;
@@ -131,6 +140,8 @@ ON.forEach((mod) => {
   } else {
     const parts = [], fns = new Set(), skip = new Set();
     if (M.carve && carve) { parts.push(carve.carvedText); carve.fnNames.forEach((n) => fns.add(n)); }
+    if (M.pick && !carve) throw new Error('묶음 「' + mod + '」은 ⑤(caseproc)와 함께 켜야 함');
+    if (M.pick) { parts.push('// ── Code.js(' + M.pick.join('·') + ') ──\n' + carve.pickText[mod]); M.pick.forEach((n) => fns.add(n)); }
     M.files.forEach((f) => {
       const { st } = chunks(rd(f));
       // 묶음 밖(올라가는 파일)에서 쓰는 값은 묶음에서 빼서 대리 파일로 — 같은 것이 하나여야 함(SYS_AUDIT_PROBE_처럼 같은지 맞대는 값)
