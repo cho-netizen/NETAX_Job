@@ -335,6 +335,12 @@ function commSeamList_() {
       if (nexScreenSpec_('order_paste')[0] !== 'w') return '제미나이 앱의 답 올리기 입구가 넥스 대행 갈래표에 없음';
       return '';
     } },
+    { 길: '설정 「제미나이 자문」 → 업무지시의 길·gemini_ask·무료 밤일(GemList.js)', fn: function () { // [2027-01-01]
+      if (typeof gm_via_ !== 'function' || String(or_viaFor_).indexOf('gm_via_') < 0) return '켜고 끈 것이 업무지시에 이어지지 않음';
+      if (nexScreenSpec_('gm_set')[0] !== 'c') return '켜고 끄기가 넥스에게 바로 열려 있음';
+      var it = gm_items_(), no = it.filter(function (x) { return !og_ids_().ids[x.seat]; }); if (it.bad) return it.bad;
+      return no.length ? '목록의 자리를 이름표에서 찾지 못함: ' + no.length + '가지' : '';
+    } },
     { 길: '업무지시 일감 — 신고 제출·보내기·돈·지우기 도구를 코드가 거절(NexOrderGuard.js)', fn: function () { // [2026-12-29]
       if (typeof or_guard_ !== 'function') return '막는 함수(NexOrderGuard.js)가 없음';
       var b = { order: { id: '시험' } }; if (!or_guard_('delete_work_case', {}, b) || !or_guard_('job_propose_action', { action: 'client_sms' }, b)) return '업무지시 일감이 대표만 하는 일을 할 수 있음';

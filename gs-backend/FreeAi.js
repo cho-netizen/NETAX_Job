@@ -255,6 +255,7 @@ function freeNight_make_(st) {
   const t0 = Date.now();
   for (let i = 0; i < FREE_TURN_.length * 4 && Date.now() - t0 < 100000; i++) {
     const k = FREE_TURN_[st.turn % FREE_TURN_.length]; st.turn++;
+    if (typeof gm_nightOn_ === 'function' && !gm_nightOn_(k)) continue; // [2027-01-01] 설정 「제미나이 자문」에서 끄신 밤일
     const j = k === 'guide' ? freeNight_guide_(st) : k === 'case' ? freeNight_case_(st) : freeNight_doc_();
     if (!j) continue;
     const g = aiFreeGate_(j.prompt + j.law, { mode: j.mode, law: j.law, fixed: j.kind === 'guide' ? freeNight_guidePrompt_('') : j.prompt }); // 가상사건·가짜 서류 물음은 통째로 코드가 지은 글
@@ -330,7 +331,7 @@ function freeNight_take_() {
   const stop = st.day.stop || (st.day.n >= FREE_NIGHT_MAX_ ? '오늘 몫 ' + FREE_NIGHT_MAX_ + '번을 다 씀' : '');
   if (stop) return { stop: true, why: stop };
   const j = freeNight_make_(st);
-  if (!j) { freeNight_save_(L.folder, st); return { stop: true, why: '보낼 수 있는 물음을 찾지 못함' }; }
+  if (!j) { freeNight_save_(L.folder, st); return { stop: true, why: (typeof gm_nightOn_ === 'function' && !FREE_TURN_.some(gm_nightOn_) ? '설정 「제미나이 자문」에서 밤일을 모두 끔' : '보낼 수 있는 물음을 찾지 못함') }; }
   const id = Utilities.getUuid().slice(0, 12), prompt = j.prompt + j.law, req = aiBuildRequest_(e, prompt, FREE_TOKENS_);
   delete j.prompt; j.t = Date.now(); st.jobs[id] = j; st.day.n++;
   freeNight_save_(L.folder, st);

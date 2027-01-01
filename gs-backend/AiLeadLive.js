@@ -357,7 +357,7 @@ function caseProcAiLiveExec_(caseId, name, input, ctx) {
   if (name === 'search_tax_items') return { text: JSON.stringify(knhTaxItemsSearch_(input)).slice(0, 8000) }; // [2026.10.21] 절세 아이템(사건 내용 아님 — 가리기 안 함)
   if (name === 'read_tax_item') return { text: JSON.stringify(knhTaxItemRead_(input)).slice(0, 20000) };
   if (name === 'law_decisions') { const c0 = akReadCase_(caseId); return { text: JSON.stringify(typeof aiJudgeForNex_ === 'function' ? aiJudgeForNex_(input.query || '', c0 ? (CASEPROC_TAX_LABEL_[c0.세목] || '').replace(/소득세|세$/g, '') : '') : { 오류: '이 판에 없음' }).slice(0, 8000) }; }
-  if (name === 'gemini_ask') return { text: JSON.stringify(geminiAsk_(input)).slice(0, 20000) };
+  if (name === 'gemini_ask') return { text: JSON.stringify(gm_ask_(input)).slice(0, 20000) };
   if (name === 'find_tax_cases') return { text: caseProcAiMask_(JSON.stringify(input.id ? ntsFindDoc_(input.id) : ntsFind_(input))).slice(0, 40000) };
   if (name === 'lookup_nts_ruling') return { text: ntxReadFromTool_(name, input, caseProcAiMask_(JSON.stringify(ntsLookupAny_(input.no))).slice(0, 6000)) };
   if (name === 'law_lookup' || name === 'law_search' || name === 'law_attach') return { text: caseProcAiMask_(JSON.stringify(caseProcAiLaw_(caseId, name, input, ctx))).slice(0, 6000) };

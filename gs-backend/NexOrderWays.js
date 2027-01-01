@@ -70,10 +70,11 @@ function or_teamTools_(team) {
   team = og_idOf_(team);
   return Object.prototype.hasOwnProperty.call(OR_TEAM_TOOLS_, team) ? OR_TEAM_TOOLS_[team] : null;
 }
-// 이 지시가 갈 길 — 사건이 딸린 지시는 제미나이로 가지 않는다
+// 이 지시가 갈 길 — 「제미나이 자문」(GemList.js)에서 통째로 맡기게 켜 두신 일만 제미나이로 가고, 나머지는 담당이 한다. 사건이 딸린 지시는 제미나이로 가지 않는다
 function or_viaFor_(o, teams) {
   var t = (teams || []).filter(function (x) { return x.name === o.team; })[0];
   var via = (t && (t.via || or_viaOf_(t.ai))) || 'nex';
+  via = gm_via_(o, via);
   return o.caseId && /^(free|flow|hand)$/.test(via) ? 'nex' : via;
 }
 function or_jobWay_(job) { job = String(job || ''); var m = /^(app|free|flow|hand|sub)_/.exec(job); return m ? m[1] : job ? 'nex' : ''; }
@@ -93,8 +94,8 @@ function or_wayStart_(job) {
 }
 
 // 매뉴얼 + 말씀 — 고객 글이 섞이지 않게 사건·기한·파일 주소는 싣지 않는다
-function or_ask_(o, manual, max) {
-  var tail = '\n\n[지시]\n' + String(o.text || '').slice(0, 2000) + '\n\n[내놓을 것]\n' + (/^파일/.test(o.out) ? '파일에 그대로 담을 글' : '답');
+function or_ask_(o, manual, max, how) {
+  var tail = '\n\n' + (how || '') + '[지시]\n' + String(o.text || '').slice(0, 2000) + '\n\n[내놓을 것]\n' + (/^파일/.test(o.out) ? '파일에 그대로 담을 글' : '답');
   if (o.result) tail += '\n\n[지난번에 낸 것]\n' + String(o.result).slice(0, 1200);
   var head = '[' + o.team + ' 매뉴얼]\n', m = String(manual || '').trim(), cut = '\n(뒤 줄임)', room = Math.max(0, (max || 6000) - head.length - tail.length);
   if (m.length > room) m = m.slice(0, Math.max(0, room - cut.length)) + cut;
@@ -107,7 +108,7 @@ function or_askSafe_(o, manual, max) {
   if (!g.ok) { OR_SAFE_WHY_ = '말씀: ' + (g.why || ''); return ''; }
   var m = freeGateMask_(String(manual || ''), { mode: 'issue' });
   if (m.blocked) { OR_SAFE_WHY_ = '매뉴얼을 가려도 남음'; return ''; }
-  return or_ask_(o, m.text, max);
+  return or_ask_(o, m.text, max, gm_howAsk_(o));
 }
 
 function or_wayStuck_(o, why) {
@@ -139,7 +140,7 @@ function or_runFree_(o, manual) {
   var ask = or_askSafe_(o, manual, 6000); if (!ask) return or_toNex_(OR_SAFE_WHY_);
   var r = geminiAsk_free_('team', { question: ask });
   if (r.ok) {
-    var f = or_finish_(o.id, o.job, { result: r.답 + '\n\n[알림] ' + (r.누가 || '무료 제미니') + '의 답입니다. 금액·날짜는 바꿔 보냈으니 답 속 숫자와 조문은 원문으로 확인하세요.' });
+    var f = or_finish_(o.id, o.job, { result: r.답 + '\n\n[알림] ' + (r.누가 || '무료 제미니') + '의 답입니다. 금액·날짜는 바꿔 보냈으니 답 속 숫자와 조문은 원문으로 확인하세요.' + gm_howChk_(o) });
     return f.ok ? { ok: true } : f;
   }
   if (r.보냄 === false) return or_toNex_('보내기 직전: ' + String(r.why || r.error || '').replace(/^보내지 않음 — /, ''));
@@ -149,7 +150,7 @@ function or_runFlow_(o, manual) {
   var ask = or_askSafe_(o, manual, 6000), cache = CacheService.getScriptCache();
   if (!ask) return or_toNex_(OR_SAFE_WHY_);
   if (cache.get('or_flow_wait')) return { wait: true };
-  var r = geminiAsk_flow_('general', { question: ask, nowait: true });
+  var r = geminiAsk_flow_(gm_isResearch_(o) ? 'research' : 'general', { question: ask, nowait: true });
   if (r.ok && r.번호) {
     var s = or_set_(o.id, o.job, function (x) { if (x.status !== '하는 중') return false; x.job = 'flow_' + r.번호 + '_' + String(x.job).split('_').pop(); or_log_(x, '자동 흐름에 물음 ' + r.번호); });
     return s && s.success ? { ok: true } : { ok: false, why: (s && s.error) || '그사이 지시가 바뀌었습니다' }; // 못 적었으면 번호 없는 채로 남아 10분 뒤 막힘
@@ -183,7 +184,7 @@ function or_tickWay_(o, now) {
   if (!q) { if (age > 10 * OR_WAY_MIN_) or_wayStuck_(o, '시작하다 끊겼습니다 — 다시 시키시면 처음부터 합니다'); return; }
   if (age > 10 * OR_WAY_MIN_ && age <= 60 * OR_WAY_MIN_ && !or_wayTurn_(o.job, 300)) return;
   var r = geminiAsk_result_(q[1]);
-  if (r.ok && r.답) { or_finish_(o.id, o.job, { result: r.답 + (r.알림 ? '\n\n[알림] ' + r.알림 : '') }); return; }
+  if (r.ok && r.답) { or_finish_(o.id, o.job, { result: r.답 + (r.알림 ? '\n\n[알림] ' + r.알림 : '') + gm_howChk_(o) }); return; }
   if (r.ok === false) { or_wayStuck_(o, r.why || '답이 섞여 쓸 수 없습니다'); return; }
   if (age > 60 * OR_WAY_MIN_) or_wayStuck_(o, '자동 흐름의 답이 한 시간 넘게 오지 않습니다');
 }

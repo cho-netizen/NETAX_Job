@@ -330,7 +330,7 @@ function nxToolPickFor_(c, body) {
   const seen = {};
   return byCase.concat(calc.map(function (k) { return CASE_MAIN_CALC_[k]; }), tm ? tm.t.split(' ') : [], bySaid).filter(function (n) { if (!n || seen[n]) return false; seen[n] = 1; return true; });
 }
-function nxToolTeam_(body) { return body.order && typeof or_teamTools_ === 'function' ? or_teamTools_(body.order.team) : null; } // 팀 표는 NexOrderWays.js OR_TEAM_TOOLS_
+function nxToolTeam_(body) { return body.order && typeof or_teamTools_ === 'function' ? gm_tools_(or_teamTools_(body.order.team), body.order.team) : null; } // 팀 표는 NexOrderWays.js OR_TEAM_TOOLS_
 // 이번 일감의 도구를 한 번 정해 끝까지 쓴다 — 정한 것은 일감에 저장된다(NexJob.js nxJob_body_의 toolPick). null이면 예전처럼 모두 싣는다
 //  사건 없이 시작한 일감은 모두 싣고, 도중에 사건을 이어도 그대로 둔다. 사건을 다른 사건으로 바꾸면 그 사건 도구를 더하기만 한다(빼지 않음)
 function nxToolPick_(body) {
@@ -2166,6 +2166,7 @@ function dispatchClientAction0_(body) {
   if (body.action === 'sc_list' || body.action === 'sc_save' || body.action === 'sc_use') return jsonResponse(sc_(body));
   if (body.action === 'order_list' || body.action === 'order_add' || body.action === 'order_seen' || body.action === 'order_again' || body.action === 'order_answer' || body.action === 'order_move' || body.action === 'order_drop' || body.action === 'order_week' || body.action === 'order_paste') return jsonResponse(or_(body)); // [2026-12-25 업무지시] 업무지시 장부(NexOrders.js)
   // [2026.11.12] 건전세정 사례 모음(TaxGap.js) — 요청 R2611040743, 계획서 "모두 권장대로"
+  if (body.action === 'gm_list' || body.action === 'gm_set' || body.action === 'gm_add' || body.action === 'gm_drop' || body.action === 'gm_reset') return jsonResponse(gm_(body)); // [2027-01-01] 설정 › 조직·지침 › 「제미나이 자문」(GemList.js)
   if (body.action === 'tax_gap_list') return jsonResponse(taxGapList_());
   if (body.action === 'tax_gap_read') return jsonResponse(taxGapRead_(body));
   if (body.action === 'tax_gap_save') return jsonResponse(taxGapSave_(body, body.by === '넥스' ? '넥스' : '세무사님'));
@@ -8209,7 +8210,7 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
       }
 
       if (block.name === 'gemini_ask') { // [2026.12.24] 제미나이 의견(FreeAi.js) — 가림 검사를 지난 글만 나간다
-        return { type: 'tool_result', tool_use_id: block.id, content: JSON.stringify(geminiAsk_(block.input || {})).slice(0, 20000) };
+        return { type: 'tool_result', tool_use_id: block.id, content: JSON.stringify(gm_ask_(block.input || {}, body.order)).slice(0, 20000) };
       }
       if (block.name === 'lookup_nts_ruling') {
         const resultObj = ntsLookupAny_((block.input || {}).no);

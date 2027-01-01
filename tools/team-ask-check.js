@@ -15,7 +15,7 @@ const ctx = vm.createContext({ console: { log() {}, error() {} }, Date: D, Utili
   caseProcAiMask_: s => s, tg_jobsAdd_() {}, tg_kickSoon_() {}, tg_send_() {}, tg_openBtn_: () => ({}), job_findCase_: () => ({ 사건명: '가상' }), nfChatBusy_: () => false, nfPut_() {}, akReadCase_: () => cs, caseProcLoad_: () => ({ csr: { f1: 1 } }), caseProcPatch_() {},
   cpNexChatNote_: (c, x, g) => notes.push(g + '|' + x), awNoticeAdd_: (k, x) => alarms.push(k + '|' + x), ledgerLoad_: () => L, ledgerLabel_: p => p, ledgerValueText_: (p, v) => (typeof v === 'number' ? v.toLocaleString('en-US') + '원' : String(v)),
   nxJob_create_: b => { jobs[b.jobId] = { id: b.jobId, status: 'run', createdMs: now, base: { order: b.order }, text: b.messages[0].content, actions: [] }; return { success: true }; }, nxJob_load_: id => jobs[id] || null, nxJob_stop_() {} });
-S.put(ctx); ['OrgSync.js', 'NexOrders.js', 'NexOrderWays.js', 'NexJudge.js', 'ValueWatch.js'].forEach(f => vm.runInContext(GS(f), ctx));
+S.put(ctx); ['OrgSync.js', 'NexOrders.js', 'NexOrderWays.js', 'GemList.js', 'NexJudge.js', 'ValueWatch.js'].forEach(f => vm.runInContext(GS(f), ctx));
 const rows = () => ctx.or_read_(sh), at = id => rows().filter(o => o.id === id)[0], run = () => { let x, n = 0; while ((x = ctx.or_startNext_()) && n++ < 9); }, body = id => ({ order: { id, job: at(id).job, team: at(id).team, text: at(id).text } });
 const end = (id, res, more) => { const b = body(id), r = ctx.or_tool_(Object.assign({ do: 'report', result: res }, more), b); jobs[b.order.job].status = 'done'; ctx.or_jobDone_(jobs[b.order.job]); return r; };
 const ask = (id, o) => ctx.or_tool_(Object.assign({ do: 'ask', team: '재산평가팀', text: '가상 토지의 증여일 시가를 표로 내 달라', why: '평가는 그 팀 일' }, o), body(id));

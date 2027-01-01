@@ -247,7 +247,7 @@
   #sideMenuMoreBtn{ display:none; } body.lay-phone #sideMenuMoreBtn{ display:flex; color:#b9c0d6; }
   body.lay-pc .menu-field{ display:none; }
   body.lay-phone #view-settings .nx-tab:is([data-sttab="check"], [data-sttab="tool"], [data-sttab="ops"]){ display:none; }
-  body.lay-phone #view-settings .card[data-sttab="org"]:not(#stCmdCard):not(.st-force){ display:none !important; } /* [2026-12-30] 휴대폰에는 기본, 연결·열쇠, 넥스 명령 */
+  body.lay-phone #view-settings .card[data-sttab="org"]:not(#stCmdCard):not(#stGemCard):not(.st-force){ display:none !important; } /* [2026-12-30] 휴대폰에는 기본, 연결·열쇠, 넥스 명령, 제미나이 자문(2027-01-01) */
   /* [2026-12-29 S-0248] 휴대폰 화면 고침(스마트폰_전화면_점검표_20261229) — 모두 휴대폰 배치에서만. 설정에서 보일 탭은 바로 위 줄(정비계획서 ㉢)이 정한다 */
   body:not(.lay-phone) :is(.nx-phone-only, .nx-tabpick){ display:none !important; }
   body.lay-phone .nx-phone-only{ display:inline-flex; }

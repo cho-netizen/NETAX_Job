@@ -271,7 +271,7 @@ function or_startNext_(quick) {
     })[0];
     if (!o) return null;
     o.status = '하는 중'; o.job = way === 'nex' ? or_nexJobId_(o) : or_wayJob_(way, o); o.why = '';
-    var note = way === 'nex' ? or_aiFor_(o.team, or_aiMark_(o, teams)).note : '';
+    var note = way === 'nex' ? or_aiFor_(o.team, or_aiMark_(o, teams)).note : '', gn = gm_note_(o, way); if (gn) note = gn + (note ? ', ' + note : ''); // [2027-01-01] 제미나이 자문
     or_log_(o, '시작' + (note ? '(' + note + ')' : ''));
     or_put_(b.sh, o);
     o.top = o.par ? (or_find_(rows, o.par) || {}).text : ''; o.prev = or_waitIds_(o).map(function (id) { return or_find_(rows, id); }).filter(Boolean).map(function (y) { return '[' + y.id + ' ' + y.team + ']\n' + (y.result || y.why || '(거두심)').slice(0, 6000) + (y.files ? '\n파일: ' + y.files : ''); }).join('\n\n').slice(0, 40000);
@@ -332,6 +332,7 @@ function or_prompt_(o, manual) {
       + '- 올라온 막힌 일은 보고에 settle을 넣어 하나씩 푼다: id, how(이어하기 = 정한 것을 text에 적으면 그 팀이 이어 함 / 여쭘 = 대표께 여쭐 것을 text에 후보와 함께), why(근거 서류). 서류로 가려지는 것만 정한다. 세법 해석이 갈리는 것, 돈, 고객에게 할 말은 스스로 정하지 않고 의견을 나란히 적어 여쭘으로 한다.\n' : '')
     + (o.team === og_nm_('innov') && gas ? '- 고친 길이나 돌아갈 길이 있으면 보고에 settle(id, how=이어하기, text=어떻게 하면 되는지, why)을 넣는다. 지금은 안 되면 how=여쭘으로 무엇이 고장인지 적는다.\n' : '')
     + (typeof jt_line2_ === 'function' ? jt_line2_({ order: { id: o.id, team: o.team } }) : '')
+    + gm_line_(o)
     + '- 여기 답은 대표의 채팅창에 뜨지 않는다. 보고한 것을 GAS가 지시하신 자리와 「오늘」 화면 「맡긴 일」에 올린다.\n\n■ ' + o.team + ' 매뉴얼\n' + String(manual).slice(0, 30000);
 }
 // 번호와 일감이 둘 다 맞는 줄만 고친다(그사이 거두시거나 다시 시키신 줄을 옛 일감이 덮지 않게)
