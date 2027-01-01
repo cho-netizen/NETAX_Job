@@ -5,7 +5,7 @@ const src = f => fs.readFileSync(path.join(__dirname, '../gs-backend/' + f + '.j
 const props = {}, asked = []; let logs = [];
 const ctx = { DEFAULT_MODEL: 'S', HIGH_MODEL: 'O', CASEPROC_AI_LIGHT_MODEL_: 'H', console: { log() {}, error() {} }, PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] || null, setProperty: (k, v) => { props[k] = v; } }) },
   CacheService: { getScriptCache: () => ({ get: () => null, put() {}, remove() {} }) }, Utilities: { newBlob: t => ({ getBytes: () => Buffer.from(t) }), formatDate: () => '2027-01-01' },
-  withLock_: (ms, fn) => fn(), geminiAsk_: i => { asked.push(i); return { ok: true }; } };
+  SpreadsheetApp: { flush() {} }, withLock_: (ms, fn) => fn(), geminiAsk_: i => { asked.push(i); return { ok: true }; } };
 vm.createContext(ctx); S.put(ctx); ['NexOrders', 'NexOrderWays', 'NexOrderGuard', 'GemList', 'GemDesk', 'GemHow'].forEach(f => vm.runInContext(src(f), ctx));
 ctx.or_book_ = () => ({ sh: 1 }); ctx.or_read_ = () => logs;
 ctx.or_teams_ = () => Object.keys(ids).map(k => ({ name: ids[k], dept: '시험부', ai: k === 'pr' ? '젬내무' : '클내중', ready: true }));
