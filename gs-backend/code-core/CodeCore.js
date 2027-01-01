@@ -1853,6 +1853,7 @@ function dispatchClientAction0_(body) {
   if (body.action === 'followup_add') return jsonResponse(followupChange_(body, 'add'));
   const HPOST_ACTIONS_ = ['hpost_list', 'hpost_get', 'hpost_save', 'hpost_check', 'hpost_publish', 'hpost_unpublish', 'hpost_live', 'hpost_out_save', 'hpost_out_write', 'hpost_out_mark', 'hpost_key'];
   if (HPOST_ACTIONS_.indexOf(body.action) !== -1) return jsonResponse(hpost_(body));
+  if (body.action === 'topic_list' || body.action === 'topic_add' || body.action === 'topic_mark' || body.action === 'topic_fix' || body.action === 'topic_source') return jsonResponse(topic_(body));
   if (body.action === 'gl_status' || body.action === 'gl_preview' || body.action === 'gl_set') return jsonResponse(gl_(body)); // [2026-12-24] 구글 잇기(GoogleLink.js)
   if (body.action === 'sc_list' || body.action === 'sc_save' || body.action === 'sc_use') return jsonResponse(sc_(body));
   if (body.action === 'order_list' || body.action === 'order_add' || body.action === 'order_seen' || body.action === 'order_again' || body.action === 'order_answer' || body.action === 'order_move' || body.action === 'order_drop' || body.action === 'order_week' || body.action === 'order_paste') return jsonResponse(or_(body)); // [2026-12-25 업무지시] 업무지시 장부(NexOrders.js)

@@ -23,6 +23,7 @@
     <div class="hw-list">
       <div class="hw-bar">
         <button type="button" class="save-btn sm" id="hwNew">새 글</button>
+        <button type="button" class="ghost-btn sm" id="hwTopicBtn" title="바깥 세법 책·기고문·블로그에서 모은 글감">글감 창고</button>
         <button type="button" class="ghost-btn sm" id="hwReload" title="목록 다시 불러오기">↻</button>
         <a class="ghost-btn sm" id="hwFolder" target="_blank" rel="noopener" hidden>폴더 열기</a>
         <button type="button" class="ghost-btn sm" id="hwKey" title="홈페이지에 올릴 때 쓰는 깃허브 열쇠(한 번만)">열쇠</button>
@@ -31,6 +32,22 @@
         <thead><tr><th>제목</th><th>갈래</th><th>상태</th></tr></thead><tbody id="hwRows"><tr><td colspan="3">불러오는 중…</td></tr></tbody></table></div>
     </div>
     <div class="hw-one">
+      <!-- [2027-01-02] 글감 창고(서버 TopicBox.js) — 세무사님 「우수한 글감을 누적관리하며 조견표나 절세아이템을 보완」 -->
+      <div id="hwTopic" hidden>
+        <div class="hw-bar">
+          <select id="hwtState" style="width:auto;" aria-label="상태"><option value="good">좋은 후보</option><option value="">모두</option><option>새것</option><option>우수</option><option>보통</option><option>썼음</option><option>버림</option></select>
+          <select id="hwtField" style="width:auto;" aria-label="갈래"></select>
+          <input type="text" id="hwtQ" style="width:170px;" placeholder="제목·글쓴이 찾기" aria-label="글감 찾기">
+          <button type="button" class="ghost-btn sm" id="hwtAdd" title="책이나 구독 주소가 없는 글을 손으로 담습니다">글감 담기</button>
+          <button type="button" class="ghost-btn sm" id="hwtSrc" title="날마다 읽을 블로그나 신문 주소를 더합니다">출처 더하기</button>
+          <span class="hw-cnt" id="hwtCnt"></span>
+        </div>
+        <div class="hw-grid-wrap"><table class="hw-grid" style="min-width:640px;"><colgroup><col style="width:84px"><col style="width:64px"><col><col style="width:92px"><col style="width:84px"><col style="width:76px"></colgroup>
+          <thead><tr><th>날짜</th><th>갈래</th><th>제목</th><th>출처</th><th>상태</th><th></th></tr></thead><tbody id="hwtRows"></tbody></table></div>
+        <h3 style="font-size:14px; margin:14px 0 6px;">조견표·절세 아이템에서 보완할 것</h3>
+        <div class="hw-grid-wrap" style="max-height:34vh;"><table class="hw-grid" style="min-width:640px;"><colgroup><col style="width:150px"><col><col style="width:200px"><col style="width:104px"></colgroup>
+          <thead><tr><th>대상</th><th>보완할 내용</th><th>근거</th><th>상태</th></tr></thead><tbody id="hwtFix"></tbody></table></div>
+      </div>
       <div class="explorer-status" id="hwEmpty">목록에서 글을 고르거나 「새 글」을 누르세요.</div>
       <div id="hwForm" hidden>
         <div class="hw-meta" id="hwMeta"></div>
@@ -82,6 +99,12 @@
       hw_('hwOutSel').innerHTML = Object.keys(HP_OUTS_).map(function(k){ return '<option value="' + k + '">' + HP_OUTS_[k].name + '</option>'; }).join('');
       hw_('hwNew').addEventListener('click', function(){ hwLeave_().then(function(ok){ if (ok) hwShow_({ id: '', at: 0, post: hpParse_(''), outsText: {} }); }); });
       hw_('hwReload').addEventListener('click', hwLoad_);
+      hw_('hwTopicBtn').addEventListener('click', function(){ hwLeave_().then(function(ok){ if (ok) hwTopicOn_(hw_('hwTopic').hidden); }); });
+      hw_('hwtField').innerHTML = '<option value="">갈래 모두</option>' + HP_FIELDS_.map(function(x){ return '<option>' + hpEsc_(x) + '</option>'; }).join('');
+      ['hwtState', 'hwtField', 'hwtQ'].forEach(function(i){ hw_(i).addEventListener('change', hwTopicLoad_); });
+      hw_('hwtRows').addEventListener('change', function(e){ var s = e.target.closest('select[data-hwt]'); if (s) hwTopicMark_(s); });
+      hw_('hwtRows').addEventListener('click', function(e){ var b = e.target.closest('button[data-hwtuse]'); if (b) hwTopicUse_(b.getAttribute('data-hwtuse')); });
+      hw_('hwtAdd').addEventListener('click', hwTopicAdd_); hw_('hwtSrc').addEventListener('click', hwTopicSrc_);
       hw_('hwRows').addEventListener('click', function(e){ var tr = e.target.closest('tr[data-hw]'); if (tr) hwLeave_().then(function(ok){ if (ok) hwOpen_(tr.getAttribute('data-hw')); }); });
       ['hwTitle', 'hwField', 'hwKind', 'hwSlug', 'hwSum', 'hwBody'].forEach(function(i){ hw_(i).addEventListener('input', function(){ HW_.dirty = true; hwCnt_(); hwBtns_(); }); });
       document.querySelectorAll('#view-homepost [data-hwtab]').forEach(function(b){ b.addEventListener('click', function(){ hwTab_(b.getAttribute('data-hwtab')); }); });
@@ -115,7 +138,7 @@
   function hwShow_(r){
     HW_.id = r.id; HW_.p = r.post; HW_.at = r.at; HW_.outs = r.outsText || {}; HW_.dirty = false;
     var p = r.post; hw_('hwTitle').value = p.title; hw_('hwField').value = p.field; hw_('hwKind').value = p.kind; hw_('hwSlug').value = p.slug; hw_('hwSum').value = p.summary; hw_('hwBody').value = p.body;
-    hw_('hwEmpty').hidden = true; hw_('hwForm').hidden = false; hw_('hwChk').hidden = true;
+    hw_('hwEmpty').hidden = true; hw_('hwForm').hidden = false; hw_('hwChk').hidden = true; hw_('hwTopic').hidden = true; hw_('hwTopicBtn').textContent = '글감 창고';
     hwRows_(); hwCnt_(); hwBtns_(); hwTab_(r.id ? HW_.tab : 'write'); if (!r.id) hw_('hwTitle').focus();
   }
   function hwForm_(){ return Object.assign({}, HW_.p, { title: hw_('hwTitle').value.trim(), field: hw_('hwField').value, kind: hw_('hwKind').value, slug: hpSlug_(hw_('hwSlug').value || hw_('hwTitle').value), summary: hw_('hwSum').value.trim(), body: hw_('hwBody').value.trim() }); }
@@ -191,6 +214,32 @@
     if (typeof window.nxAiAskCmd_ !== 'function'){ toast('넥스 창을 찾지 못했습니다'); return; }
     (hw_('hwBody').value.trim() ? nxConfirm_('본문이 이미 있습니다. 넥스가 이 글을 바탕으로 다시 쓰게 할까요? 지금 글은 바뀝니다.') : Promise.resolve(true)).then(function(ok){ if (!ok) return;
       hwSave_().then(function(s){ if (!s) return; if (window.nxAiAskCmd_('홈페이지 글 초안을 써 줘. 제목 「' + HW_.p.title + '」, 갈래 ' + (HW_.p.field || '알맞게') + ', 종류 ' + (HW_.p.kind || '알맞게') + '. screen_action hpost_list로 「쓰는법」을 읽고, 근거 조문은 원문을 확인한 뒤, hpost_save(id: ' + HW_.id + ')로 저장하고 hpost_check로 검문까지 봐 줘. 올리지는 마.')) hwSay_('넥스에게 초안을 맡겼습니다 — 끝나면 목록에서 이 글을 다시 누르세요.'); }); });
+  }
+  // ---- 글감 창고 ----
+  var HWT_ = { items: [], n: 0 };
+  function hwTopicOn_(on){ hw_('hwTopic').hidden = !on; hw_('hwTopicBtn').textContent = on ? '글로 돌아가기' : '글감 창고'; hw_('hwForm').hidden = on || !HW_.p; hw_('hwEmpty').hidden = on || !!HW_.p; if (on) hwTopicLoad_(); }
+  function hwTopicLoad_(){
+    var my = ++HWT_.n, st = hw_('hwtState').value; hw_('hwtCnt').textContent = '불러오는 중…';
+    callGas('topic_list', { state: st === 'good' ? '' : st, good: st === 'good' ? 1 : '', field: hw_('hwtField').value, q: hw_('hwtQ').value.trim(), limit: 200 }).then(function(r){
+      if (my !== HWT_.n) return; if (!r || !r.success){ hw_('hwtCnt').textContent = hwErr_(r); return; }
+      HWT_.items = r.items; hw_('hwtCnt').textContent = r.걸린수 + '건' + (r.모은날 ? ' · 마지막 모은 날 ' + r.모은날 : ' · 아직 모은 적 없음');
+      hw_('hwtRows').innerHTML = r.items.length ? r.items.map(function(x){
+        var t = hpEsc_(x.제목), tip = hpEsc_([x.제목, x.글쓴이, x.요지, x.쓸곳 ? '쓸 곳: ' + x.쓸곳 : ''].filter(Boolean).join('\n'));
+        return '<tr><td>' + hpEsc_(x.날짜 || '') + '</td><td>' + hpEsc_(x.갈래 || '') + '</td><td title="' + tip + '">' + (/^https?:/.test(x.주소 || '') ? '<a href="' + hpEsc_(x.주소) + '" target="_blank" rel="noopener">' + t + '</a>' : t) + '</td><td title="' + hpEsc_(x.종류) + '">' + hpEsc_(x.출처 || x.종류) + '</td><td><select data-hwt="' + hpEsc_(x.id) + '" aria-label="상태" style="padding:2px 4px; font-size:12px;">' + ['새것', '우수', '보통', '버림', '썼음'].map(function(s){ return '<option' + (s === x.상태 ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select></td><td><button type="button" class="ghost-btn sm" data-hwtuse="' + hpEsc_(x.id) + '" title="이 글감으로 새 글을 엽니다">글쓰기</button></td></tr>';
+      }).join('') : '<tr><td colspan="6">걸린 글감이 없습니다.</td></tr>';
+      hw_('hwtFix').innerHTML = (r.보완 || []).length ? r.보완.map(function(x){ return '<tr><td title="' + hpEsc_(x.대상) + '">' + hpEsc_(x.대상종류 + ' ' + x.대상) + '</td><td style="white-space:normal;">' + hpEsc_(x.내용) + '</td><td style="white-space:normal;">' + hpEsc_(x.근거 || '아직 없음') + '</td><td>' + hpEsc_(x.상태) + '</td></tr>'; }).join('') : '<tr><td colspan="4">올라온 것이 없습니다.</td></tr>';
+    }, function(e){ if (my === HWT_.n) hw_('hwtCnt').textContent = hwErr_({ error: String(e && e.message || e) }); });
+  }
+  function hwTopicMark_(s){ var id = s.getAttribute('data-hwt'), x = HWT_.items.filter(function(i){ return i.id === id; })[0]; callGas('topic_mark', { id: id, state: s.value }).then(function(r){ if (r && r.success){ if (x) x.상태 = s.value; toast('적었습니다'); } else { if (x) s.value = x.상태; toast(hwErr_(r)); } }, function(){ if (x) s.value = x.상태; toast(hwErr_()); }); }
+  function hwTopicUse_(id){ var x = HWT_.items.filter(function(i){ return i.id === id; })[0]; if (!x) return; hwTopicOn_(false); hwShow_({ id: '', at: 0, post: hpParse_(''), outsText: {} }); if (HP_FIELDS_.indexOf(x.갈래) !== -1) hw_('hwField').value = x.갈래; hw_('hwTitle').placeholder = '글감: ' + x.제목 + ' — 제목은 우리 말로 새로'; hw_('hwTitle').focus(); }
+  function hwTopicAdd_(){
+    nxPrompt_('글 제목(책이면 책 이름)', '', '글감 담기').then(function(t){ if (!t || !t.trim()) return;
+      nxPrompt_('글 주소. 책이면 펴낸 곳이나 서점 주소', '', '글감 담기').then(function(u){ if (u === null) return; u = String(u).trim(); var web = /^https?:/.test(u);
+        callGas('topic_add', web ? { title: t.trim(), url: u } : { title: t.trim(), kind: '책', publisher: u }).then(function(r){ if (r && r.success){ toast(r.이미있음 ? '이미 담긴 글감입니다' : '담았습니다'); hw_('hwtState').value = ''; hwTopicLoad_(); } else toast(hwErr_(r)); }); }); });
+  }
+  function hwTopicSrc_(){
+    nxPrompt_('블로그나 신문의 이름', '', '출처 더하기').then(function(n){ if (!n || !n.trim()) return;
+      nxPrompt_('주소(네이버 블로그 주소나 구독(RSS) 주소)', 'https://', '출처 더하기').then(function(u){ if (!u) return; callGas('topic_source', { name: n.trim(), url: u.trim() }).then(function(r){ toast(r && r.success ? '더했습니다. 다음 새벽부터 읽습니다' : hwErr_(r)); }); }); });
   }
   // ---- 바깥에 올리기 ----
   function hwOutKey_(){ return hw_('hwOutSel').value; }
