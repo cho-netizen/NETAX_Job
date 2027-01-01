@@ -9,6 +9,8 @@
 
 - [2027-01-02 — 세무사님 「고치는 일도 바로 하도록 하라」] 업무지시와 🚨 긴급 건의는 이 PC의 「NX 클로드 손」(`C:/Users/assa/NX_Claude`)이 낮에 바로 읽고, 고치고, 시험해 준비 파일 `items`에 `now:true`로 올린다(가지 `claude/hand-<날짜>-<n>`, 이 PC에만 있고 깃허브에는 없음). 이 작업은 그것을 [반영] 뒤에 올리고, 손이 못 끝낸 것(까닭은 `C:/Users/assa/NX_Claude/일지.txt`)을 이어서 한다. 같은 것을 다시 고치지 않는다.
 
+- [2027-01-02 — 세무사님 「올리는 것도 반영을 누르면 바로 올리라」] [반영]을 누르신 것은 「NX 클로드 손」이 낮에 바로 올리고 준비 파일 `applied`에 `hand:true`로 적는다. 이 작업은 새벽 1~3시에 누르신 것과 손이 못 올린 것(`hand:true, ok:false`, 까닭은 `note`)만 2절대로 올리고, 그 줄을 `ok:true`로 바꾼다. `note`에 「직결 다시 빌드 남음」이 있으면 2절 ⑧만 하고 그 글을 「직결 <sha>」로 바꾼다.
+
 ## 0. 늘 지킬 것 (✕ 절대 안 함)
 - ✕ 세법 문장·세액 값·서식 칸 산식·조견표·법령 자료를 바꾸지 않는다. 다만 2-3절의 법령 보관함 새 판 더하기는 한다(세무사님 판단 몫 — 장부 줄을 「세무사님」으로 남김).
 - ✕ 고객 자료(고객사건 폴더 서류·이름·번호)를 읽어 코드·커밋·준비 파일에 옮기지 않는다. 바깥 AI로 보내는 길을 새로 만들지 않는다.
@@ -25,7 +27,7 @@
 5. 읽을 것(모두 `J:/내 드라이브/고객사건/_AI대화기록/`): `_셀프혁신_준비.json`(어제 준비한 것), `_셀프혁신_반영.json`(세무사님 답), `_셀프개선_요약.json`(`work` = 고칠 수 있는 장부 줄 열 개, `cycle` = 세무사님이 고르신 밤 작업 주기), `_개선후보.json`(밤 보고서 — `guide`는 항목마다 처리하는 법, 0절의 ✕가 그보다 먼저), `_오류기록.json`, `_말씀대장.json`, `_셀프혁신_성적표.json`, `_업무지시_클로드앱.json`(팀에 맡기신 일, 2-2절).
 
 ## 2. [반영]을 누르신 것 올리기
-- `_셀프혁신_반영.json`의 `d`에서 `d === '반영'`이고 준비 파일 `applied`에 아직 없는 열쇠마다, 준비 파일 `items`에서 같은 `key`의 가지(`branch`)를 찾는다.
+- `_셀프혁신_반영.json`의 `d`에서 `d === '반영'`이고 준비 파일 `applied`에 아직 없거나 `ok:false`인 열쇠마다, 준비 파일 `items`에서 같은 `key`의 가지(`branch`)를 찾는다.
 - 차례(작업원칙 2층 L2_deploy.md 그대로): ① `C:/GitHub/NETAX_Job/.deploy-lock`을 열어 본다 — 남이 걸었으면 이번 밤엔 올리지 않고 `applied`에 `{key, ok:false, note:'배포 잠금 — 다음 밤'}`(다음 밤 다시) ② 비었으면 `node C:/Users/assa/.claude/hooks/deploy-lock.js take "셀프혁신 반영"`으로 건다 ③ 새 작업 폴더에서 origin/main 위에 그 가지를 합친다(부딪히면 접고 note) ④ 화면 파일을 고쳤으면 `node tools/build-app.js` ⑤ 그 고침이 든 시험(tools/*-check.js)과 `node tools/change-check.js` — 🚫면 접음 ⑤-2 조립 뒤 `app/lazy/`에 새 묶음 파일이 생겼으면(CommSeams·SelfInnov 등 밤 묶음 코드를 고친 때) **⑦ main 푸시를 먼저** 하고 `https://job.netax.kr/lazy/<새 파일>`(없으면 `/app/lazy/<새 파일>`)이 200으로 뜬 뒤 ⑥을 한다 — 거꾸로 하면 서버가 없는 묶음을 찾는다 ⑥ 서버(gs-backend) 파일을 고쳤으면(조립이 바꾼 `gs-backend/lazy-stubs/LazyStubs.js`도 서버 파일) `gs-backend`에서 바로 앞에 `git fetch` + `git merge-base --is-ancestor origin/main HEAD` 확인 뒤 `clasp push`(출력에 Pushed 확인) → `clasp deploy -i AKfycbyFbvXiV6rSzCvhtc_T2WrzNF5ZxhOFWtSSsgzSavzPbjv4LBGhjXhu_Q2_8m-PDj8s -d "selfinnov-<key>"`(Deployed @NNNN 확인) ⑦ `git push origin HEAD:main` ⑧ 서버·사건처리 코드면 Cloud Run 직결도 다시 빌드(cloudrun/README.md) ⑨ `node tools/mark-deployed.js` ⑩ 잠금을 그 자리에서 푼다(`node C:/Users/assa/.claude/hooks/deploy-lock.js release`) ⑪ job.netax.kr/app/에 새 글자가 있는지(화면 고침일 때) 확인.
 - 어느 단계든 자동 점검·권한에 막히면 우회하지 않는다 — 잠금을 풀고 `applied`에 `{key, ok:false, note:'막힘: 무엇'}`, `problem`에 한 줄.
 - 다 되면 `applied`에 `{key, ok:true, title, sid, sha, at:'yyyy-MM-dd HH:mm', note:'운영 @NNNN · main <sha>'}`. 세무사님이 PC 세션에서 직접 시키신 고침을 applied에 적을 땐 `by:'pc'`(그 자리에서 보셨으므로 텔레그램으로 다시 알리지 않음 — 12-23). 장부 번호(sid)는 커밋 제목 `[개선#S-xxxx]`와 applied의 sid 두 곳에 — 서버가 둘 다로 장부를 「반영됨」으로 바꾼다(12-22: 그전엔 225커밋에 표시 0개라 장부가 고침을 몰랐다).

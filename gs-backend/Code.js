@@ -14350,7 +14350,7 @@ function tplStatsMarkdown_(tp) {
   });
   if ((tp.새문단후보 || []).length) L.push('### 새 쟁점 문단 후보(자주 나오는데 문단 라이브러리에 없음)', tp.새문단후보.map(function (x) { return x.낱말 + '(' + x.사본 + '건)'; }).join(', '), '');
   if ((tp.문단사용 || []).length) L.push('### 쟁점 문단 사용 횟수', tp.문단사용.map(function (x) { return x.문단.replace(/\.md$/, '') + ' ' + x.사용 + '회'; }).join(', '), '');
-  L.push('_매주 월요일 밤 작업이 이 통계로 템플릿 고침을 만듭니다 → 텔레그램 [반영] → 다음 밤 올릴 때 드라이브 템플릿 갱신(드라이브에서 직접 고친 파일은 덮지 않음)._');
+  L.push('_매주 월요일 밤 작업이 이 통계로 템플릿 고침을 만듭니다 → 텔레그램 [반영] → 바로 올리면서 드라이브 템플릿 갱신(드라이브에서 직접 고친 파일은 덮지 않음)._');
   return L.join('\n');
 }
 function handleGetLatestTemplateReview(body) {
