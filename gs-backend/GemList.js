@@ -141,7 +141,7 @@ var GM_BASE_ = {
     '검토서 결론의 약한 곳 찾기|rb|1|1|go|1',
     '빠진 단서와 예외 찾기|op|1|1|go|1',
     '큰 사건 결론을 카본으로 따지기|hd|1|1|me|1',
-    '검토서 전체에서 앞뒤 안 맞는 곳 찾기|hd|2|0|go|3|자료',
+    '검토서 전체에서 앞뒤 안 맞는 곳 찾기|rb|2|1|go|1|검토서', // [2027-01-01] 이름을 가려 보내기로 정하심 — 검토서를 끝내기 직전에 프로그램이 묻는다(GemDesk.js gd_review_)
     '검토서 근거 원문 열어 보기|op|0|0|go|2',
     '검토서 합격 여부 결정|op|0|0|go|3|정함'
   ],
@@ -248,7 +248,7 @@ var GM_BASE_ = {
   ],
   content: [
     '글감 찾기|df|0|1|go|1',
-    '공들일 칼럼 초안(카본)|hd|0|1|me|1',
+    '공들일 칼럼 초안|hd|0|1|me|1',
     '질문 하나, 답 하나 글 초안|df|0|1|go|1',
     '카드뉴스 문구|df|0|1|go|1',
     '쇼츠 대본|df|0|1|go|1',
@@ -327,7 +327,11 @@ var GM_DO_ = { op: 'issue', rb: 'rebut', rs: 'research', df: 'general' };
 var GM_VIA_ = { rs: 'flow', df: 'flow', dp: 'free', hd: 'hand', nt: 'hand' };
 var GM_WAYNM_ = { op: '의견', rb: '반박', rs: '조사', df: '초안', dp: '초안', hd: '전용창', nt: '노트북' };
 
-// 저장된 것 { v: {번호: [켬 1/0, 방법]}, add: [{id, s: 자리, t: 할 일, w: 방법, g: 자료}], n } — 권장과 다른 것만 적는다
+// 일마다 먼저 쓸 모델(세무사님이 체크리스트에서 바꾸심) — 무거운 일 C 카본 · 보통 N 네온 · 가벼운 일 H 헬륨. 전용창으로 가는 방법(의견·반박·전용창)에서만 뜻이 있다
+function gm_m0_(x) { return x.w0 === 'rb' || / (appeal|review|judge|advice) /.test(' ' + x.seat + ' ') ? 'C' : x.id === 'pr6' || /명함/.test(x.t) ? 'H' : 'N'; }
+function gm_modelOf_(x) { return (x && GD_NM_[x.m] && x.m) || 'N'; }
+function gm_hasM_(x) { return /^(op|rb|hd)$/.test(x.w) && x.st !== 'run'; }
+// 저장된 것 { v: {번호: [켬 1/0, 방법, 모델]}, add: [{id, s: 자리, t: 할 일, w: 방법, g: 자료}], n } — 권장과 다른 것만 적는다
 function gm_load_() {
   var raw = PropertiesService.getScriptProperties().getProperty(GM_PROP_);
   if (!raw) return { v: {}, add: [], n: 0 };
@@ -336,6 +340,7 @@ function gm_load_() {
 // 이 일에 고를 수 있는 방법 — 세법 쟁점(이름 뺀 쟁점이 나가거나 의견·반박으로 시작하는 일)은 통째로 맡기지 않는다
 function gm_ways_(x) {
   if (x.c !== 1 || x.st === 'no' || x.st === 'run') return [x.w0];
+  if (x.g === 2) return ['rb'];
   if (x.st === 'me') return ['hd', 'nt'];
   return x.w0 === 'op' || x.w0 === 'rb' ? ['op', 'rb', 'hd', 'nt'] : ['rs', 'df', 'dp', 'op', 'hd', 'nt'];
 }
@@ -345,9 +350,9 @@ function gm_items_() {
   var out = [];
   var put = function (x) {
     var s = d.v[x.id], ways = gm_ways_(x), can = x.c === 1 && x.st !== 'no';
-    x.can = can; x.on = !bad && can && (s ? !!s[0] : x.rec); x.w = can && s && ways.indexOf(s[1]) >= 0 ? s[1] : x.w0; out.push(x);
+    x.can = can; x.on = !bad && can && (s ? !!s[0] : x.rec); x.w = can && s && ways.indexOf(s[1]) >= 0 ? s[1] : x.w0; x.m0 = gm_m0_(x); x.m = can && s && GD_NM_[s[2]] ? s[2] : x.m0; out.push(x);
   };
-  Object.keys(GM_BASE_).forEach(function (seat) { GM_BASE_[seat].forEach(function (l, i) { var p = l.split('|'), g = +p[2]; put({ id: seat + (i + 1), seat: seat, t: p[0], w0: p[1], g: g, rec: p[3] === '1', st: p[4], c: g >= 2 ? 3 : +p[5] || 1, why: p[6] || '' }); }); });
+  Object.keys(GM_BASE_).forEach(function (seat) { GM_BASE_[seat].forEach(function (l, i) { var p = l.split('|'), g = +p[2]; put({ id: seat + (i + 1), seat: seat, t: p[0], w0: p[1], g: g, rec: p[3] === '1', st: p[4], c: g >= 2 && p[6] !== '검토서' ? 3 : +p[5] || 1, why: p[6] || '' }); }); });
   d.add.forEach(function (a) { put({ id: a.id, seat: a.s, t: a.t, w0: a.w, g: +a.g, rec: false, st: 'go', c: +a.g >= 2 ? 3 : 1, why: '', mine: true }); });
   out.bad = bad;
   return (GM_MEMO_ = out);
@@ -373,6 +378,7 @@ function gm_whole_(o) {
 }
 // 이 지시가 갈 길. base = 업무분장표 표시로 정한 길. 자리가 이름표에 있으면 표시가 제미나이여도 목록이 정한다
 function gm_via_(o, base) {
+  if (gd_has_(o)) return 'nex'; // 제미나이 답을 받았거나 못 받은 일은 담당이 끝낸다
   if (!o || !og_idOf_(o.team)) return base;
   var x = gm_whole_(o);
   return x ? GM_VIA_[x.w] : base === 'app' ? 'app' : 'nex';
@@ -388,25 +394,36 @@ function gm_howSafe_(id) { try { return gm_howOf_(id); } catch (e) { console.err
 // 통째로 나가는 글에 붙일 것 / 돌아온 답에 붙일 것
 function gm_howAsk_(o) { var x = gm_whole_(o), h = x && gm_howSafe_(x.id); return h ? '[맡기는 법]\n' + h.ask + '.\n받을 모양: ' + h.form + '.\n정해야 하는데 지시에 없는 것(' + h.give + ')은 흔한 경우로 정하고, 무엇을 그렇게 정했는지 첫 줄에 적어라.\n\n' : ''; }
 function gm_howChk_(o) { var x = gm_whole_(o), h = x && gm_howSafe_(x.id); return h ? '\n\n[받은 뒤 확인] ' + h.chk : ''; }
+// 전용창 지시마다 여는 법(카드의 「제미나이 전용창에서 하기」) — go 바로 보냄 · up 자료를 먼저 올려야 함(없이 보내면 지어낸다) · pic 그림과 영상(답이 파일이라 직접 내려받으심) · nt 노트북(다른 화면이라 전용창에 넣지 않음)
+var GM_UP_ = ' contract1 contract2 report1 security2 store5 store6 perf5 ', GM_PIC_ = ' content9 content10 ';
+function gm_win_(o) {
+  var x = gm_whole_(o) || gm_match_(o), h = x && gm_howSafe_(x.id), k = ' ' + (x && x.id) + ' '; if (!x) return { k: 'go', t: '', give: '', chk: '' };
+  return { k: x.w === 'nt' ? 'nt' : GM_UP_.indexOf(k) >= 0 ? 'up' : GM_PIC_.indexOf(k) >= 0 ? 'pic' : 'go', t: x.t, give: (h && h.give) || '', chk: (h && h.chk) || '' };
+}
 function gm_isResearch_(o) { var x = gm_whole_(o); return !!(x && x.w === 'rs'); }
 
 // 일하다 묻기(gemini_ask) — 그 팀에 켜 두신 그 방법의 일이 없으면 보내지 않는다. order가 없으면(대화·사건 지휘) 모든 팀의 것을 본다. 말씀에 제미나이를 짚으셨으면 그대로 묻는다
 function gm_askWhy_(what, order) {
   if (!/^(issue|rebut|research|general)$/.test(what) || (order && /제미나이|제미니/.test(String(order.text || '')))) return '';
-  var seat = order && order.team ? og_idOf_(order.team) : '';
-  return gm_items_().some(function (x) { return (!seat || x.seat === seat) && x.on && GM_DO_[x.w] === what; }) ? '' : '설정 › 조직·지침 › 「제미나이 자문」에서 켜 두신 일이 아니라 묻지 않았습니다. 자문 없이 끝내세요.';
+  return gm_askItem_(what, order) ? '' : '설정 › 조직·지침 › 「제미나이 자문」에서 켜 두신 일이 아니라 묻지 않았습니다. 자문 없이 끝내세요.';
+}
+// 그 물음에 맞는 켜 두신 일 — 지시에 맞는 것 먼저(전용창에서 따질 일도 사건이 딸리면 담당이 묻는다), 없으면 그 팀의 것
+function gm_askItem_(what, order) {
+  var seat = order && order.team ? og_idOf_(order.team) : '', x = order && gm_match_(order); if (x && x.on && (GM_DO_[x.w] === what || (x.w === 'hd' && /^(issue|rebut)$/.test(what)))) return x;
+  return gm_items_().filter(function (y) { return (!seat || y.seat === seat) && y.on && GM_DO_[y.w] === what; })[0] || null;
 }
 function gm_ask_(input, order) {
-  var why = gm_askWhy_(String((input && input.do) || ''), order);
+  var what = String((input && input.do) || ''), why = gm_askWhy_(what, order);
+  if (!why && order && order.job && /^(issue|rebut)$/.test(what) && gd_live_()) return gd_ask_(what, input || {}, order); // 전용창(GemDesk.js). PC가 꺼져 있으면 예전 길로
   return why ? { ok: false, 보냄: false, why: why } : geminiAsk_(input);
 }
 // 이 팀이 일하다 물을 수 있는 일
 function gm_asks_(team) { var seat = og_idOf_(team); return !seat ? [] : gm_items_().filter(function (x) { return x.seat === seat && x.on && GM_DO_[x.w] && x.st === 'go'; }); }
 // 팀 지시문 한 줄 — 켜 둔 일과 묻는 법
 function gm_line_(o) {
-  var l = gm_asks_(o.team), t = or_teamTools_(o.team), x = gm_match_(o), h = x && x.on && (x.w === 'op' || x.w === 'rb') && gm_howSafe_(x.id); if (!l.length) return t && /gemini_ask/.test(t.t) ? '- 제미나이 자문(gemini_ask)은 켜 두신 일이 없으니 쓰지 않는다.\n' : '';
+  var l = gm_asks_(o.team), t = or_teamTools_(o.team), x = gm_match_(o), hd = x && x.on && x.w === 'hd' && o.caseId && gm_win_(o).k === 'go', mine = x && x.on && (x.w === 'op' || x.w === 'rb' || hd), h = mine && gm_howSafe_(x.id); if (!l.length && !mine) return t && /gemini_ask/.test(t.t) ? '- 제미나이 자문(gemini_ask)은 켜 두신 일이 없으니 쓰지 않는다.\n' : '';
   return '- 제미나이는 자문역이다(gemini_ask). 대표가 켜 두신 이 일에만 묻는다: ' + l.map(function (y) { return y.t + '(do=' + GM_DO_[y.w] + ')'; }).join(', ') + '. 세액 숫자, 마지막 판정, 고객을 알아볼 말은 묻지 않는다. 답은 의견일 뿐이니 원문으로 확인해 네가 정하고, 막히면 자문 없이 끝낸다.\n'
-    + (x && x.on && (x.w === 'op' || x.w === 'rb') ? '- 이 지시는 「' + x.t + '」에 해당한다. 결론을 내기 전에 do=' + GM_DO_[x.w] + '로 한 번 묻고, 무엇을 받아들이고 버렸는지 한 줄로 적는다.\n' + (h ? '  물을 때 줄 것: ' + h.give + ' / 물을 말: ' + h.ask + ' / 받을 모양: ' + h.form + ' / 받은 뒤 확인: ' + h.chk + '\n' : '') : '');
+    + (o.caseId ? '- 사건의 이름은 바꾸지 말고 그대로 적어 묻는다. GAS가 가려 보내고 답에서 되돌린다.\n' : '') + (mine && !o.gm ? '- 이 지시는 「' + x.t + '」에 해당한다. 결론을 내기 전에 do=' + (hd ? 'rebut' : GM_DO_[x.w]) + '로 한 번 묻고, 무엇을 받아들이고 버렸는지 한 줄로 적는다.\n' + (h ? '  물을 때 줄 것: ' + h.give + ' / 물을 말: ' + h.ask + ' / 받을 모양: ' + h.form + ' / 받은 뒤 확인: ' + h.chk + '\n' : '') : '');
 }
 // 켜 두신 일이 있는 팀에는 묻는 도구를 꺼내 준다(Code.js nxToolTeam_)
 function gm_tools_(t, team) {
@@ -438,10 +455,11 @@ function gm_view_() {
   var groups = teams.map(function (t) {
     var seat = og_idOf_(t.name), mine = it.filter(function (x) { return seat && x.seat === seat; });
     return { seat: seat, team: t.name, dept: t.dept || '', ai: t.ai || '', add: !!seat && t.ready && GM_NOADD_.indexOf(' ' + seat + ' ') < 0,
-      rows: mine.filter(function (x) { return x.can; }).map(function (x) { return { id: x.id, t: x.t, on: x.on, w: x.w, w0: x.w0, ways: gm_ways_(x), g: x.g, rec: x.rec, st: x.st, mine: !!x.mine, s: st[seat + '|' + x.t] || null }; }),
+      rows: mine.filter(function (x) { return x.can; }).map(function (x) { return { id: x.id, t: x.t, on: x.on, w: x.w, w0: x.w0, ways: gm_ways_(x), g: x.g, m: x.m, m0: x.m0, hm: gm_hasM_(x), rec: x.rec, st: x.st, mine: !!x.mine, s: st[seat + '|' + x.t] || null }; }),
       rest: mine.filter(function (x) { return !x.can; }).map(function (x) { return { t: x.t, c: x.st === 'no' && x.c === 1 ? 0 : x.c, why: x.c === 3 ? x.why : '' }; }) };
   });
-  return { success: true, groups: groups, warn: warn };
+  var use = ''; try { use = gd_useLine_(); } catch (e) { use = '쓴 몫을 읽지 못함'; }
+  return { success: true, groups: groups, warn: warn, use: use };
 }
 function gm_save_(fn) {
   var r = withLock_(8000, function () {
@@ -460,9 +478,9 @@ function gm_(body) {
       return gm_save_(function (d) {
         GM_MEMO_ = null; var x = gm_items_().filter(function (y) { return y.id === String(body.id || ''); })[0]; if (!x) return '목록에 없는 일입니다. 화면을 다시 여세요.';
         if (!x.can) return x.c === 3 ? '제미나이에게 맡기면 안 되는 일이라 켤 수 없습니다.' : '체크리스트에 없는 일이라 켤 수 없습니다.';
-        var on = body.on === true || body.on === 'true', w = String(body.way || x.w);
+        var on = body.on === true || body.on === 'true', w = String(body.way || x.w), m = String(body.model || x.m); if (!GD_NM_[m]) return '없는 모델입니다.';
         if (gm_ways_(x).indexOf(w) < 0) return '이 일은 그 방법으로 맡길 수 없습니다.';
-        if (on === x.rec && w === x.w0) delete d.v[x.id]; else d.v[x.id] = [on ? 1 : 0, w];
+        if (on === x.rec && w === x.w0 && m === x.m0) delete d.v[x.id]; else d.v[x.id] = m === x.m0 ? [on ? 1 : 0, w] : [on ? 1 : 0, w, m];
       });
     }
     if (a === 'gm_add') {
@@ -482,4 +500,50 @@ function gm_(body) {
     if (a === 'gm_reset') return gm_save_(function (d) { d.v = {}; }); // 더하신 일은 남고 꺼진다
   } catch (e) { return { success: false, message: '제미나이 자문 — ' + e.message }; }
   return { success: false, message: '모르는 일입니다: ' + a };
+}
+
+// ---------- 전용창의 차례(GemDesk.js) 가운데 늘 쓰는 작은 것 [2027-01-01] ----------
+var GD_FILE_ = '_제미나이차례.json', GD_OPEN_ = 'GD_OPEN', GD_PARK_ = 'GD_PARK';
+var GD_NM_ = { C: 'Carbon', N: 'Neon', H: 'Helium' }, GD_KO_ = { C: '카본', N: '네온', H: '헬륨' };
+// 구글 안내(업무용, 2027-01-01 확인): 5시간에 카본 10·네온 30·헬륨 100, 모델마다 따로 셈. 세무사님이 직접 쓰실 몫을 남긴다
+var GD_SPAN_ = 5 * 3600000, GD_CAP_ = { C: 7, N: 24, H: 80 };
+var GD_HEAD_ = '[제미나이 자문 — ', GD_NONE_ = '[제미나이를 거치지 못함] ', GD_CAME_ = '제미나이 반박이 왔다';
+var GD_MIN_ = 60000;
+function gd_seen_() { var t = +CacheService.getScriptCache().get('gd_seen') || 0; return t ? Date.now() - t : Infinity; }
+function gd_live_() { return gd_seen_() < 10 * GD_MIN_; } // 커넥터가 요즘 물으러 왔나(PC의 크롬이 켜져 있나)
+function gd_has_(o) { var s = String((o && o.result) || ''); return s.indexOf(GD_HEAD_) === 0 || s.indexOf(GD_NONE_) === 0; }
+function gd_parked_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty(GD_PARK_) || '{}'); } catch (e) { return {}; } }
+function gd_parkSet_(id, on) {
+  try { withLockStrict_(8000, function () { var p = gd_parked_(), now = Date.now(); Object.keys(p).forEach(function (k) { if (now - p[k] > 86400000) delete p[k]; }); if (on) p[id] = now; else delete p[id]; PropertiesService.getScriptProperties().setProperty(GD_PARK_, JSON.stringify(p)); }); } catch (e) { console.error('제미나이 답 기다림 표시를 못 적음(자리만 더 차지함): ' + e.message); }
+}
+function gd_each_(job, fn) {
+  var m = (job.messages || [])[(job.messages || []).length - 1]; if (!m || m.role !== 'user' || !Array.isArray(m.content)) return;
+  m.content.forEach(function (b) { var k = b && b.type === 'tool_result' ? 'content' : b && b.type === 'text' ? 'text' : '', x = k && typeof b[k] === 'string' && /^\{"gd":"(G\w+)"/.exec(b[k]); if (x) fn(b, k, x[1]); });
+}
+function gd_park_(job) { var ids = []; gd_each_(job, function (b, k, id) { ids.push(id); }); if (!ids.length) return false; job.gd = ids; gd_parkSet_(job.id, true); return true; }
+function gd_hold_(job) { // 아직 기다리나 — 5분에 한 번만 파일을 연다(답이 오면 gd_end_가 바로 깨운다)
+  var c = CacheService.getScriptCache(), k = 'gd_look_' + job.id; if (c.get(k)) return true; c.put(k, '1', 290);
+  try { var on = gd_book_().q.some(function (e) { return job.gd.indexOf(e.id) >= 0 && gd_open_(e); }); if (!on) c.remove(k); return on; } catch (e) { console.error(e.message); return true; }
+}
+function gd_tick_() {
+  var c = CacheService.getScriptCache(); if (!(+PropertiesService.getScriptProperties().getProperty(GD_OPEN_) > 0) || c.get('gd_tick')) return;
+  c.put('gd_tick', '1', 290); var r = gd_edit_(gd_expire_); if (Array.isArray(r)) r.forEach(gd_end_);
+}
+function gd_keyOk_(k) {
+  k = String(k || ''); if (k.length < 40 || k.length > 100) return false;
+  var h = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, k, Utilities.Charset.UTF_8).map(function (b) { return ('0' + ((b + 256) % 256).toString(16)).slice(-2); }).join('');
+  var c = CacheService.getScriptCache(); if (c.get('gd_key_' + h)) return true;
+  if (htx_keyHas_(h) !== true) return false;
+  c.put('gd_key_' + h, '1', 3600); return true; // 열쇠를 없애시면 늦어도 한 시간 안에 닫힌다
+}
+// 커넥터가 물으러 오는 입구(gemw_conn) — 로그인 없이 닿지만 커넥터 열쇠의 지문이 맞을 때만. 물을 것이 없으면 여기서 끝난다
+function gd_conn_(body) {
+  body = body || {}; var op = String(body.op || '');
+  try {
+    if (!gd_keyOk_(body.ckey)) return { ok: false, message: '열쇠가 맞지 않음' };
+    CacheService.getScriptCache().put('gd_seen', String(Date.now()), 1800);
+    if (op === 'seen') return { ok: true };
+    if (op === 'take' && !(+PropertiesService.getScriptProperties().getProperty(GD_OPEN_) > 0)) return { ok: true, job: null };
+    return gd_connGo_(body);
+  } catch (e) { console.error('제미나이 전용창: ' + (e && e.message || e)); return { ok: false, message: '서버에서 막힘: ' + String((e && e.message) || e).slice(0, 200) }; }
 }

@@ -2202,6 +2202,7 @@ function dispatchClientAction0_(body) {
   if (body.action === 'sc_list' || body.action === 'sc_save' || body.action === 'sc_use') return jsonResponse(sc_(body));
   if (body.action === 'order_list' || body.action === 'order_add' || body.action === 'order_seen' || body.action === 'order_again' || body.action === 'order_answer' || body.action === 'order_move' || body.action === 'order_drop' || body.action === 'order_week' || body.action === 'order_paste') return jsonResponse(or_(body)); // [2026-12-25 업무지시] 업무지시 장부(NexOrders.js)
   // [2026.11.12] 건전세정 사례 모음(TaxGap.js) — 요청 R2611040743, 계획서 "모두 권장대로"
+  if (body.action === 'gk_ready' || body.action === 'gk_save') return jsonResponse(gk_(body)); // [2027-01-01] 사건 검토서 → 제미나이 전용창(GemMask.js)
   if (body.action === 'gm_list' || body.action === 'gm_set' || body.action === 'gm_add' || body.action === 'gm_drop' || body.action === 'gm_reset') return jsonResponse(gm_(body)); // [2027-01-01] 설정 › 조직·지침 › 「제미나이 자문」(GemList.js)
   if (body.action === 'tax_gap_list') return jsonResponse(taxGapList_());
   if (body.action === 'tax_gap_read') return jsonResponse(taxGapRead_(body));
@@ -2633,6 +2634,8 @@ function doPost(e) {
     // [2026-12-30 다-2] 지난 상담 색인 밤 작업(Cloud Run netax-nex-recall-index) — 그 서비스 계정의 구글 표로 확인(NexTalk.js rclServe_)
     if (/^rcl_(take|put|done)$/.test(String(body.action || '')) && typeof rclServe_ === 'function') return jsonResponse(rclServe_(body));
     // [2026-12-08 커넥터 직통] 세무사님 「커넥터가 넥스화면을 거치지 않도록 하라」 — PC 크롬의 NX 커넥터 → job 서버. 로그인 없는 입구지만 커넥터 열쇠의 지문이 맞을 때만 열리고 일감 받기·답 돌려주기 둘뿐(WehagoTool.js bkwt_conn_)
+    // [2027-01-01 제미나이 전용창] NX 커넥터 → job 서버. 로그인 없는 입구지만 커넥터 열쇠의 지문이 맞을 때만 — 가림 검사를 마친 물음 받기·답 올리기뿐(GemDesk.js gd_conn_)
+    if (body.action === 'gemw_conn') return jsonResponse(gd_conn_(body));
     if (body.action === 'bkwt_conn' && typeof bkwt_conn_ === 'function') return jsonResponse(bkwt_conn_(body));
     // [2026-12-10 기장 서버 나누기] 기장 서버(gs-bk) → job 서버. 로그인 없는 입구지만 연결 열쇠(스크립트 속성 BK_LINK_KEY)가 맞을 때만 — 열쇠 확인·속성 옮기기·정해 둔 job 함수 되묻기(bk-remote/BkRemote.js bkLinkEntry_)
     if (body.action === '__bklink' && typeof bkLinkEntry_ === 'function') return jsonResponse(bkLinkEntry_(body));

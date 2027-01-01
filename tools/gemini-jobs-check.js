@@ -6,7 +6,7 @@ const props = {}, asked = []; let logs = [];
 const ctx = { DEFAULT_MODEL: 'S', HIGH_MODEL: 'O', CASEPROC_AI_LIGHT_MODEL_: 'H', console: { log() {}, error() {} }, PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] || null, setProperty: (k, v) => { props[k] = v; } }) },
   CacheService: { getScriptCache: () => ({ get: () => null, put() {}, remove() {} }) }, Utilities: { newBlob: t => ({ getBytes: () => Buffer.from(t) }), formatDate: () => '2027-01-01' },
   withLock_: (ms, fn) => fn(), geminiAsk_: i => { asked.push(i); return { ok: true }; } };
-vm.createContext(ctx); S.put(ctx); ['NexOrders', 'NexOrderWays', 'NexOrderGuard', 'GemList', 'GemHow'].forEach(f => vm.runInContext(src(f), ctx));
+vm.createContext(ctx); S.put(ctx); ['NexOrders', 'NexOrderWays', 'NexOrderGuard', 'GemList', 'GemDesk', 'GemHow'].forEach(f => vm.runInContext(src(f), ctx));
 ctx.or_book_ = () => ({ sh: 1 }); ctx.or_read_ = () => logs;
 ctx.or_teams_ = () => Object.keys(ids).map(k => ({ name: ids[k], dept: '시험부', ai: k === 'pr' ? '젬내무' : '클내중', ready: true }));
 let ok = 0, bad = 0; const t = (n, c, x) => { c ? ok++ : (bad++, console.log('✗ ' + n + (x === undefined ? '' : ' — ' + JSON.stringify(x).slice(0, 1500)))); };
@@ -16,8 +16,8 @@ const one = id => all().find(x => x.id === id), byT = s => all().find(x => x.t =
 
 // 1. 세 갈래
 let A = all(); const R = api('list').groups.flatMap(g => g.rest.map(x => Object.assign({ seat: g.seat }, x))), items = () => { fresh(); return ctx.gm_items_(); }, find = x => items().find(y => y.t === x);
-t('체크리스트에는 맡겨도 되는 것만', A.length === 104 && A.every(x => x.g < 2) && R.length === 131, [A.length, R.length]);
-t('나머지 갈래', [0, 2, 3].map(c => R.filter(x => x.c === c).length).join() === '9,50,72' && R.filter(x => x.c === 3).every(x => x.why), [0, 2, 3].map(c => R.filter(x => x.c === c).length));
+t('체크리스트에는 맡겨도 되는 것만', A.length === 105 && A.every(x => x.g < 2 || x.id === 'review4') && R.length === 130, [A.length, R.length]);
+t('나머지 갈래', [0, 2, 3].map(c => R.filter(x => x.c === c).length).join() === '9,50,71' && R.filter(x => x.c === 3).every(x => x.why), [0, 2, 3].map(c => R.filter(x => x.c === c).length));
 t('모든 자리를 갈랐음', Object.keys(ids).every(k => items().some(x => x.seat === k)));
 t('처음 켬은 권장대로', A.every(x => x.on === x.rec));
 t('이름이 겹치는 일 없음', new Set(items().map(x => x.seat + x.t)).size === items().length);
@@ -27,6 +27,10 @@ t('세법 쟁점은 통째로 못 맡김', A.filter(x => x.g === 1 && (x.w0 === 
 // 2. 업무지시의 길
 t('초안은 자동 흐름', via('content', '종부세 쇼츠 대본 하나 써 줘') === 'flow');
 t('노트북은 붙여 넣는 길', via('law', '집행기준과 우리 지침에서 일시적 2주택 근거 자리 찾아 줘') === 'hand');
+{ const w = (seat, text) => { fresh(); return ctx.gm_win_({ team: ids[seat], text: text }); }; // 전용창 — 일마다 여는 법
+  t('카본으로 따질 일은 바로 보냄', w('appeal', '큰 쟁점을 카본으로 깊이 따지기').k === 'go'); t('틀과 사진은 자료를 먼저 올림', w('contract', '수임계약서와 위임장 틀에서 빠진 조항 보기').k === 'up' && w('perf', '가짜 자료 화면에서 잘린 글과 겹친 단추 찾기').k === 'up');
+  t('그림과 영상은 저장 없이', w('content', '글에 넣을 그림').k === 'pic' && w('content', '짧은 영상').k === 'pic'); t('노트북은 전용창에 안 넣음', w('law', '집행기준과 우리 지침에서 근거 자리 찾기').k === 'nt');
+  t('전용창 일 13가지가 모두 갈래를 가짐', items().filter(x => x.w0 === 'hd' && x.c === 1).map(x => { fresh(); return ctx.gm_win_({ team: ids[x.seat], text: x.t }); }).every(x => x.t && /^(go|up|pic)$/.test(x.k) && (x.k !== 'up' || x.give)), items().filter(x => x.w0 === 'hd' && x.c === 1).map(x => x.id + ':' + (fresh(), ctx.gm_win_({ team: ids[x.seat], text: x.t }).k))); }
 t('목록에 없는 일은 팀 표시가 제미나이여도 담당이', via('content', '지난달 글 몇 개 올렸나') === 'nex' && via('pr', '무엇이든 다른 일') === 'nex');
 t('사건이 딸리거나 앞 결과를 받으면 담당이', via('content', '종부세 쇼츠 대본', { caseId: 'c1' }) === 'nex' && via('content', '종부세 쇼츠 대본', { wait: '지시-0001' }) === 'nex');
 t('의견과 반박은 담당이 맡음', via('review', '검토서 결론의 약한 곳 찾기') === 'nex' && via('appeal', '조사관이 물을 질문 뽑기') === 'nex');
@@ -37,6 +41,10 @@ const sc = byT('쇼츠 대본');
 t('끄기', api('set', { id: sc.id, on: false }).success && via('content', '종부세 쇼츠 대본') === 'nex' && (fresh(), /자문을 끈 일 「쇼츠 대본」/.test(ctx.gm_note_({ team: ids.content, text: '쇼츠 대본' }, 'nex'))));
 t('방법 바꾸기', api('set', { id: sc.id, on: true, way: 'dp' }).success && via('content', '종부세 쇼츠 대본') === 'free' && api('set', { id: sc.id, on: true, way: 'op' }).success && via('content', '종부세 쇼츠 대본') === 'nex');
 fresh(); t('조사는 조사로', ctx.gm_isResearch_({ team: ids.taxlaw, text: '개정 예고와 보도자료 모으기' }) && !ctx.gm_isResearch_({ team: ids.content, text: '쇼츠 대본' }));
+
+// 모델 — 무거운 일 카본·보통 네온·가벼운 일 헬륨, 세무사님이 바꾸심
+t('처음 모델', one('appeal1').m === 'C' && one('review4').m === 'C' && one('content2').m === 'N' && byT('명함과 안내장 문안').m === 'H' && one('review4').ways.join() === 'rb');
+t('모델 바꾸기', api('set', { id: 'content2', on: true, model: 'C' }).success && one('content2').m === 'C' && one('content2').w === 'hd' && !api('set', { id: 'content2', on: true, model: 'X' }).success && api('set', { id: 'content2', on: true, model: 'N' }).success && !(JSON.parse(props.GEMINI_JOBS).v.content2));
 
 // 3. 잠금
 t('맡기면 안 되는 일·안 맡겨도 되는 일·길 없는 일은 켤 길이 없음', items().filter(x => !x.can).every(x => !api('set', { id: x.id, on: true, sure: true }).success) && items().filter(x => !x.can).every(x => !x.on));

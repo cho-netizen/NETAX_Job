@@ -8388,6 +8388,45 @@
       });
     });
   }
+  // [2027-01-01] 제미나이 전용창 — 진짜 제미나이 창을 열고 커넥터가 「넥스 띠」를 붙인다(커넥터 gemini-band.js). 세무사님 「넥스창이 아니고 제미나이 전용창」
+  //  task = { key 같은 일이면 같은 창, title, text, auto 바로 보냄, wait·end·chk 띠에 보일 말, save 저장할 자리 }
+  var nxGemWinWait_ = {};
+  window.nxGemWin_ = function(task){
+    return nxAiEnsureExt_().then(function(ok){
+      if (!ok) throw new Error('커넥터가 연결되지 않았습니다. 이 PC의 크롬인지, 커넥터가 켜져 있는지 보고 이 화면을 새로고침하세요.');
+      nxAiBridgeVer = ''; nxAiExtPost_({ type: 'NX_PING' });
+      return new Promise(function(res){ var n = 0; (function t(){ if (nxAiBridgeVer || ++n > 20) return res(); setTimeout(t, 100); })(); });
+    }).then(function(){
+      var v = String(nxAiBridgeVer || '0').split('.'); if (+v[0] < 1 || (+v[0] === 1 && !(parseInt(v[1], 10) >= 5))) throw new Error('커넥터가 옛 판입니다. 크롬 확장프로그램 화면에서 「NX 커넥터」의 새로고침을 누르고, 이 화면도 새로고침하세요.');
+      return new Promise(function(res, rej){
+        var id = 'w' + Date.now() + Math.random().toString(36).slice(2, 6), tm = setTimeout(function(){ delete nxGemWinWait_[id]; rej(new Error('제미나이 창을 열지 못했습니다.')); }, 15000);
+        nxGemWinWait_[id] = function(d){ clearTimeout(tm); delete nxGemWinWait_[id]; if (d.ok) res(d); else rej(new Error(d.message || '제미나이 창을 열지 못했습니다.')); };
+        nxAiExtPost_({ type: 'NX_GEM_TASK', requestId: id, task: Object.assign({ mode: 'Carbon' }, task) });
+      });
+    });
+  };
+  // 띠의 「이 답을 넥스에 저장」 — 저장할 자리는 둘뿐(업무지시·사건)
+  function nxGemWinSave_(d){
+    var s = d.save || {}, back = function(ok, m){ nxAiExtPost_({ type: 'NX_BAND_SAVED', saveId: d.saveId, ok: ok, message: m }); };
+    if (!sessionStorage.getItem('nxManageSessionToken')) return back(false, '넥스에 로그인한 뒤 다시 누르세요.');
+    var p = s.to === 'order' ? callGas('order_paste', { id: s.id, text: d.answer }) : s.to === 'case' ? callGas('gk_save', { caseId: s.caseId, fileId: s.fileId, answer: d.answer, mode: d.mode || '' }) : null;
+    if (!p) return back(false, '저장할 자리를 모릅니다.');
+    p.then(function(r){
+      if (!r || !r.success) return back(false, (r && (r.message || r.error)) || '저장하지 못했습니다.');
+      back(true, s.to === 'order' ? '답을 담당에게 돌려주었습니다. 담당이 가려 마무리합니다.' : '사건 「보고서」 폴더에 「' + r.name + '」로 저장했습니다.');
+      nxAiCountFree_('gem'); if (s.to === 'order' && typeof window.nxOrderReload_ === 'function') window.nxOrderReload_();
+    }, function(e){ back(false, String((e && e.message) || e)); });
+  }
+  // 사건 검토서 — 가린 글을 전용창에 넣어 두기만 한다. 읽어 보고 「보내기」를 누르셔야 나간다
+  window.nxGemCase_ = function(caseId, name, fileId, allow){
+    return callGas('gk_ready', { caseId: caseId, fileId: fileId || '', allow: allow || [] }).then(function(r){
+      if (!r || !r.success) throw new Error((r && (r.message || r.error)) || '가린 글을 만들지 못했습니다.');
+      if (!r.ok && r.stop && r.stop.length && !allow) return nxAiConfirm_('보내기 전에 보실 것이 있습니다.\n' + r.why + '\n\n그래도 가린 글을 만들까요?').then(function(y){ return y ? window.nxGemCase_(caseId, name, r.doc.id, r.stop) : null; });
+      if (!r.ok) throw new Error('보낼 수 없습니다: ' + r.why);
+      return window.nxGemWin_({ key: 'case:' + caseId + ':' + r.doc.id, title: (name || '사건') + ' 검토서 반박', text: r.send, auto: false, save: { to: 'case', caseId: caseId, fileId: r.doc.id },
+        wait: r.n + '가지를 가린 글입니다. 덜 가린 말이 있으면 고치고 「보내기」를 누르세요.', chk: '조문과 판례를 원문으로 보기' });
+    });
+  };
   // 🔮 버튼 — 입력창 내용을 제미니에게 직접 물어본다(자동 판단 없이, 세무사님이 고른 경우).
   var NXAI_GEM_TURNS_KEY = 'nx_ai_gem_turns';
   // 직전 대화 N턴을 "[참고 — 직전 대화]" 형태로 붙인다 — work chat.js buildRecentContextText_와 같은 형식.
@@ -8565,6 +8604,8 @@
     if (!d || d.source !== 'nx-bridge' || !d.type) return;
     if (d.type === 'NX_HELLO_ACK'){ nxAiExtTarget = event.source; nxAiExtConnected = true; nxAiExtUi_(); return; }
     if (d.type === 'NX_BRIDGE_PONG'){ nxAiBridgeVer = (d.version || '?') + (d.where === 'parent' ? '·바깥 틀' : ''); return; }
+    if (d.type === 'NX_GEM_TASK_RESULT'){ if (nxGemWinWait_[d.requestId]) nxGemWinWait_[d.requestId](d); return; }
+    if (d.type === 'NX_BAND_SAVE'){ nxGemWinSave_(d); return; }
     if (d.type === 'NX_GEM_PROGRESS') return; // 진행 문구는 생략(말풍선은 "물어보는 중" 그대로)
     if (d.type === 'NX_GEM_ANSWER' || d.type === 'NX_GEM_ERROR'){
       var p = nxAiGemPending[d.requestId]; if (!p) return;

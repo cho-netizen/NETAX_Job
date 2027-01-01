@@ -6,7 +6,7 @@
 //  - 이름은 여기 한 곳에서만 짓고 이름표 파일에 적는다. 이름표는 밖으로 보내지 않는다.
 //  - 금액·거래 날짜·면적·지분·가족 관계·조문·공개 판례는 그대로 둔다(무료 API로 나가는 글은 FreeGate.js의 freeGateBlur_ 그대로 — 여기와 섞지 말 것).
 //  - 돌아온 답에 다른 사건의 표시가 있으면 되돌리지 않는다.
-// 이 파일에는 바깥으로 보내는 코드가 없다. 시험: node tools/gem-mask-check.js
+// 이 서버는 바깥으로 보내지 않는다 — 가린 글을 화면에 주고, 보내는 것은 대표가 제미나이 전용창에서 「보내기」를 누르실 때다. 시험: node tools/gem-mask-check.js
 // ============================================================
 var GK_FILE_ = '_제미나이_이름표.json';
 var GK_KIND_ = { p: '사람', c: '회사', a: '물건', d: '동네' };
@@ -208,4 +208,48 @@ function gk_case_(caseId, team, text, o) {
 function gk_caseBack_(caseId, answer) {
   var f = sv_readJson_(GK_FILE_), c = f && f.j && f.j.cases, t = c && c[caseId]; if (t && t.same) t = c[t.same];
   return t ? gk_back_(answer, t) : { ok: false, why: '이 사건의 이름표가 없습니다' };
+}
+
+// ---------- 사건 화면 「제미나이 전용창」 — gk_ready(가린 글 마련) · gk_save(답을 되돌려 사건에 저장) ----------
+//  검토서는 고치지 않는다. 의견은 「보고서」 폴더의 「제미나이의견_○○.md」에 새것이 위로 쌓인다(고객 창구에는 안 보임 — 거기는 .html만).
+var GK_ASK_ = '아래 [검토서]를 반박하라. 결론이 무너질 수 있는 곳을 센 것부터 다섯까지 적고, 숫자나 사실의 앞뒤가 맞지 않는 곳이 있으면 따로 적어라. 글솜씨는 보지 마라.\n'
+  + '조문과 판례는 확실한 것만 적고, 확실하지 않으면 「확인 필요」라고 적어라. 번호를 지어내지 마라.\n'
+  + '곳마다 제목 한 줄, 까닭, 확인할 것을 적어라. 맨 끝에 반박할 것이 없는 결론을 한 줄로 적어라.\n\n[검토서]\n';
+var GK_MAX_ = 60000;
+function gk_docs_(caseId) {
+  var c = job_findCase_(String(caseId || '')); if (!c || !String(c.폴더ID || '').trim()) return { error: '사건 폴더를 찾지 못했습니다' };
+  var dir = reportFolderOf_(DriveApp.getFolderById(String(c.폴더ID).trim()), false), out = []; if (!dir) return { error: '이 사건에 「보고서」 폴더가 없습니다' };
+  var it = dir.getFiles(); while (it.hasNext()) {
+    var f = it.next(), n = f.getName(); if (!/\.(md|txt)$/i.test(n) || /^제미나이의견/.test(n)) continue;
+    var k = reportKindOf_(n); out.push({ id: f.getId(), name: n, rev: !!(k && /^review/.test(k.code)), at: f.getLastUpdated().getTime(), f: f });
+  }
+  out.sort(function (a, b) { return (b.rev - a.rev) || (b.at - a.at); });
+  return { c: c, dir: dir, docs: out };
+}
+function gk_(body) {
+  body = body || {}; var a = String(body.action || ''), id = String(body.caseId || '');
+  try {
+    if (a !== 'gk_ready' && a !== 'gk_save') return { success: false, message: '모르는 일입니다' };
+    var d = gk_docs_(id); if (d.error) return { success: false, message: d.error };
+    var doc = d.docs.filter(function (x) { return body.fileId ? x.id === String(body.fileId) : x.rev; })[0];
+    if (!doc) return { success: false, message: body.fileId ? '그 문서가 이 사건의 「보고서」 폴더에 없습니다' : '이 사건에 검토서가 없습니다' };
+    if (a === 'gk_ready') {
+      var text = doc.f.getBlob().getDataAsString('UTF-8').trim(), base = { success: true, doc: { id: doc.id, name: doc.name } };
+      if (text.length < 30) return Object.assign(base, { ok: false, why: '검토서에 글이 없습니다' });
+      if (text.length > GK_MAX_) return Object.assign(base, { ok: false, why: '글이 너무 깁니다(' + text.length + '자, 한 번에 ' + GK_MAX_ + '자까지)' });
+      var m = gk_case_(id, '', text, { allow: (Array.isArray(body.allow) ? body.allow.slice(0, 60) : []).map(String) });
+      var send = m.ok ? m.text.slice(0, m.text.length - m.body.length) + GK_ASK_ + m.body : '';
+      return Object.assign(base, { ok: !!m.ok, why: m.why || '', stop: m.stop || [], n: (m.list || []).length, send: send });
+    }
+    var ans = String(body.answer || '').trim(); if (ans.length < 20) return { success: false, message: '받은 답이 비어 있어 저장하지 않았습니다' };
+    var r = gk_caseBack_(id, ans); if (!r.ok) return { success: false, message: r.why };
+    var name = '제미나이의견_' + doc.name.replace(/\.(md|txt)$/i, '') + '.md', was = readFileIfExists_(d.dir, name) || '', model = String(body.mode || '').replace(/[^A-Za-z가-힣0-9 .]/g, '').slice(0, 20);
+    var top = '# 제미나이 의견 — ' + doc.name.replace(/\.(md|txt)$/i, '') + '\n\n> 제미나이가 가린 글만 보고 낸 의견입니다. 검토서는 고치지 않았습니다. 조문과 판례는 원문을 확인한 뒤 쓰세요.\n\n';
+    var at = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm'), old = was.indexOf('\n## ') >= 0 ? was.slice(was.indexOf('\n## ') + 1) : '';
+    var s = toolSaveFileToFolder([], name, top + '## ' + at + (model ? ' · ' + model : '') + '\n\n' + r.text.replace(/^#{1,2} /gm, '### ') + '\n\n' + old, { folder: d.dir });
+    if (!s || s.error) return { success: false, message: '드라이브에 저장하지 못했습니다: ' + ((s && s.error) || '까닭 모름') };
+    caseProcLog_(id, { by: '제미나이', what: '제미나이 의견', detail: doc.name + ' → ' + name });
+    var f2 = d.dir.getFilesByName(name);
+    return { success: true, text: r.text, name: name, fileId: f2.hasNext() ? f2.next().getId() : '' };
+  } catch (e) { console.error('제미나이 의견: ' + (e && e.stack || e)); return { success: false, message: '제미나이 의견 처리 중 막힘: ' + (e && e.message || e) }; }
 }

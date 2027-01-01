@@ -327,6 +327,8 @@ var NEX_SCREEN_ACTS_ = {
   shorts_voice_try: ['i', '쇼츠 목소리 들어보기(화면에서 듣는 것)'],
   sysadmin_list: ['r', '지침 파일 목록'],
   sysadmin_org_get: ['r', '조직도(업무분장표) 읽기'],
+  gk_ready: ['i', '검토서를 가려 제미나이 전용창에 넣을 글 마련(대표가 읽고 보내는 창)'],
+  gk_save: ['i', '제미나이 답을 되돌려 사건에 저장(커넥터가 받은 답)'],
   gm_list: ['r', '제미나이 자문 목록(설정 › 조직·지침)'],
   gm_set: ['c', '제미나이 자문 켜고 끄기·방법 — {id, on, way}(way: op 의견·rb 반박·rs 조사·df·dp 초안·hd 전용창·nt 노트북)'],
   gm_add: ['c', '제미나이 자문 더하기 — {seat, text, way}'],

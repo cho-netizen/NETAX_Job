@@ -253,9 +253,9 @@ function or_startNext_(quick) {
   var teams;
   if (!(+or_props_().getProperty(OR_OPEN_PROP_) > 0)) return null;
   try { teams = or_teams_(); } catch (e) { console.error('업무지시 — ' + e.message); or_kick_(); return null; }
-  var c = CacheService.getScriptCache(), later = false, way = '';
+  var c = CacheService.getScriptCache(), later = false, way = '', pk = gd_parked_(); // pk = 제미나이 답을 기다리느라 세워 둔 일감(자리를 차지하지 않음)
   var got = or_edit_(false, function (rows, b) {
-    var run = rows.filter(function (o) { return o.status === '하는 중'; }).map(function (o) { return or_jobWay_(o.job); });
+    var run = rows.filter(function (o) { return o.status === '하는 중' && !pk[o.job]; }).map(function (o) { return or_jobWay_(o.job); });
     var cnt = function (w) { return run.filter(function (x) { return x === w; }).length; };
     var o = rows.filter(function (x) { return x.status === '받음' && x.id && x.team; }).sort(function (x, y) { return or_rank_(x) < or_rank_(y) ? -1 : 1; }).filter(function (x) {
       if (way) return false;
@@ -273,7 +273,8 @@ function or_startNext_(quick) {
     o.status = '하는 중'; o.job = way === 'nex' ? or_nexJobId_(o) : or_wayJob_(way, o); o.why = '';
     var note = way === 'nex' ? or_aiFor_(o.team, or_aiMark_(o, teams)).note : '', gn = gm_note_(o, way); if (gn) note = gn + (note ? ', ' + note : ''); // [2027-01-01] 제미나이 자문
     or_log_(o, '시작' + (note ? '(' + note + ')' : ''));
-    or_put_(b.sh, o);
+    var gm = gd_has_(o) ? o.result : ''; if (gm) o.result = ''; // 제미나이 답은 지시문에 싣고 결과 칸은 비운다(담당의 결과가 들어갈 자리)
+    or_put_(b.sh, o); o.gm = gm;
     o.top = o.par ? (or_find_(rows, o.par) || {}).text : ''; o.prev = or_waitIds_(o).map(function (id) { return or_find_(rows, id); }).filter(Boolean).map(function (y) { return '[' + y.id + ' ' + y.team + ']\n' + (y.result || y.why || '(거두심)').slice(0, 6000) + (y.files ? '\n파일: ' + y.files : ''); }).join('\n\n').slice(0, 40000);
     return o;
   });
@@ -309,7 +310,7 @@ function or_runNex_(got, manual, ai) {
     if (got.caseId) ctx.linkedCase = { id: got.caseId, name: or_caseName_(got.caseId) };
     var pick = or_aiFor_(got.team, ai);
     if (typeof nxCmpSnapIf_ === 'function') nxCmpSnapIf_(got.team, got.caseId, got.job); // [2026-12-30 비용] 판단팀 시험
-    var made = nxJob_create_({ jobId: got.job, model: pick.model || undefined, convId: '', q: got.id + ' ' + got.text, kind: 'order', maxRounds: got.caseId ? 40 : 16, messages: [{ role: 'user', content: caseProcAiMask_(or_prompt_(got, manual)) }], context: ctx, order: { id: got.id, job: got.job, team: got.team, text: got.text } });
+    var made = nxJob_create_({ jobId: got.job, model: pick.model || undefined, convId: '', q: got.id + ' ' + got.text, kind: 'order', maxRounds: got.caseId ? 40 : 16, messages: [{ role: 'user', content: caseProcAiMask_(or_prompt_(got, manual)) }], context: ctx, order: { id: got.id, job: got.job, team: got.team, text: got.text, gm: got.gm ? gd_by_(got.gm) : undefined } });
     return !made || made.error ? '일감을 만들지 못했습니다' + (made && made.error ? ' — ' + made.error : '') : '';
   } catch (e) { return '시작하지 못했습니다 — ' + e.message; }
 }
@@ -320,6 +321,7 @@ function or_prompt_(o, manual) {
     + '■ ' + (o.par && or_isAsk_(o) ? '다른 팀의 부탁 — 네가 할 몫(결과는 부탁한 팀에 그대로 간다. 값, 단위, 출처, 기준일, 확실한지 짐작인지를 적는다)' : o.par ? '큰일에서 나눈 일 — 네가 할 몫' : gas ? 'GAS가 올린 일 — 대표의 말씀이 아님' : '대표의 말씀(그대로)') + '\n' + o.text + (o.par && o.top ? (or_isAsk_(o) ? '\n\n■ 부탁한 팀이 받은 말씀(참고만)\n' : '\n\n■ 큰일에 대한 대표의 말씀(그대로)\n') + o.top.slice(0, 2000) : '') + (o.prev ? '\n\n■ 먼저 끝난 일의 결과\n' + o.prev : '') + '\n\n■ 내놓을 것: ' + o.out + '\n■ 기한: ' + o.due + ' (' + o.pri + ')' + (o.help ? '\n■ 돕는 팀: ' + o.help : '')
     + (o.par && o.wait && /이끄는 팀/.test(String(o.log).split('\n')[0]) ? '\n\n■ 네가 이끄는 팀이고 마지막이다 — 대표의 말씀에 대한 답 한 장을 네가 낸다. 결론부터 적고, 다른 팀 결과와 어긋난 곳은 돌려보내지 말고(돌려보낼 길이 없다) 근거가 확인된 쪽으로 네가 고친 뒤 무엇을 고쳤는지 적는다. 근거로 가려지지 않는 것만 여쭐 것으로 남긴다.' : '')
     + (o.result || o.why ? (/부탁한 결과를 기다림[^\n]*(\n[^\n]*시작[^\n]*)?$/.test(o.log) ? '\n\n■ 네가 부탁하기 전까지 해 둔 것 — 부탁한 결과는 위 「먼저 끝난 일의 결과」에 있다. 둘을 합쳐 끝내고 결과 전체를 다시 보고한다\n' + (o.result || o.why).slice(0, 20000) : '\n\n■ 지난번에 내놓은 것(다시 시키심)\n' + (o.result || o.why).slice(0, 3000)) : '')
+    + (o.gm ? gd_say_(o.gm) : '')
     + '\n\n■ 끝내는 법\n- 보고 있는 분이 없다. 「이어서 하겠습니다」로 멈추거나 되묻지 말고 도구로 끝까지 한 뒤 보고한다. 채팅 답을 짧게 쓰라는 규칙은 이 보고에 쓰지 않는다.\n- 다 했으면 work_order do=report에 result(결과 전체)를 넣어 보고한다. 문서를 만들었으면 files에 그 파일 주소를 넣는다 — GAS가 그 파일이 정말 있는지 본다.\n'
     + '- 더 할 수 없으면 work_order do=report에 blocked(무엇이 없어서 못 하는지, 대표가 무엇을 정하거나 주시면 되는지)와 blocked_kind를 넣는다 — 답(대표의 답이 있어야 함)·서류(서류를 받아야 함)·도구(도구가 고장 나거나 없음)·엇갈림(다른 팀 결과나 서류와 어긋남)·정함(누가 어떤 차례로 할지 정해야 함). 억지로 채우지 않는다.\n'
     + '- 서식(office_form)·장부(case_ledger) 같은 사건 도구는 사건을 이어야 돈다. 사건이 없다고 나오거나 목록에 없으면 「도구가 없다」고 멈추지 말고 case_link로 그 사건을 이은 뒤 쓴다. 이을 사건이 없는 일이면 그렇게 적는다.\n'
@@ -382,6 +384,7 @@ function or_jobDone_(job) {
     if (o.team !== od.team || o.text !== od.text) { o.status = '받음'; o.job = ''; o.result = ''; o.files = ''; or_log_(o, '하시던 중 지시를 고치셔서 다시'); return; }
     if (job.status !== 'done') { o.status = '막힘'; o.why = o.why || ('일하다 멈췄습니다 — ' + String(job.error || job.status).slice(0, 200)); or_log_(o, '막힘(멈춤)'); return; }
     if (!o.result && !o.why) { var raw = String((job.gate && job.gate.raw) || job.reply || ''); o.result = raw.slice(0, 20000); if (!o.files && /^파일/.test(o.out)) o.files = (raw.match(/https:\/\/\S*google\.com\/\S+/g) || []).join('\n'); o.result += '\n\n[알림] 팀이 보고 없이 끝냈습니다 — 덜 끝난 일일 수 있습니다.'; or_log_(o, '보고 없이 끝나 답을 결과로'); }
+    var gl = (od.gm ? [od.gm] : []).concat(job.gdl || []); if (gl.length && o.result) o.result += '\n\n[제미나이 자문] ' + gl.join(' · ');
     if (acts.length) o.result += '\n\n[누르지 않고 남은 것] ' + acts.join(' · ');
     if (!o.why && or_askNow_(o)) { o.status = '받음'; o.job = ''; or_log_(o, '부탁한 결과를 기다림'); return; }
     var bad = o.why || /^plan:/.test(o.wait) ? '' : or_check_(o); // 나눠 맡긴다는 보고면 파일은 나중에 이끄는 팀이 낸다
@@ -435,7 +438,8 @@ function or_list_() {
   var b = or_book_(false), teams = or_teams_().map(function (t) { return { name: t.name, ready: t.ready, ai: t.ai || '', via: or_viaOf_(t.ai) }; });
   if (!b) return { success: true, rows: [], done: [], url: '', teams: teams, today: or_day_() };
   var rows = or_read_(b.sh).filter(function (o) { return o.id; });
-  rows.forEach(function (o) { o.way = or_jobWay_(o.job) || or_viaFor_(o, teams); o.from = or_from_(o); });
+  var pk = gd_parked_();
+  rows.forEach(function (o) { o.way = or_jobWay_(o.job) || or_viaFor_(o, teams); o.from = or_from_(o); if (o.way === 'hand' && o.status === '하는 중') { o.win = gm_win_(o); o.win.auto = /^(go|pic)$/.test(o.win.k); o.win.sent = /제미나이 \S+에 물음[^\n]*$/.test(o.log); } else if (pk[o.job]) o.gem = 1; });
   var done = rows.filter(function (o) { return o.status === '끝'; }).slice(-5).reverse();
   return { success: true, rows: rows.filter(or_isOpen_).sort(function (x, y) { return or_rank_(x) < or_rank_(y) ? -1 : 1; }), done: done, url: b.url, teams: teams, today: or_day_() };
 }
@@ -707,7 +711,7 @@ function or_tick_() {
 function or_briefLine_() {
   if (!or_props_().getProperty(OR_PROP_)) return '';
   var rows = or_list_().rows, t = or_day_(), f = function (s) { return rows.filter(function (o) { return o.status === s; }); };
-  var ask = f('막힘').length + f('하는 중').filter(function (o) { return or_jobWay_(o.job) === 'hand'; }).length, wait = f('확인 기다림'), old = wait.filter(function (o) { return Date.now() - or_ms_(o.upd) > 3 * 86400000; }).length;
+  var ask = f('막힘').length + f('하는 중').filter(function (o) { return or_jobWay_(o.job) === 'hand' && !/^(go|pic)$/.test(gm_win_(o).k); }).length, wait = f('확인 기다림'), old = wait.filter(function (o) { return Date.now() - or_ms_(o.upd) > 3 * 86400000; }).length;
   var late = rows.filter(function (o) { return o.status !== '확인 기다림' && o.due && o.due < t; }).length, p = [];
   if (ask) p.push('여쭐 것 ' + ask);
   if (wait.length) p.push('확인 기다림 ' + wait.length + (old ? '(사흘 넘음 ' + old + ')' : ''));
@@ -843,7 +847,8 @@ function cs_review_(job) {
     + '\n하나씩 자료와 맞대어, 맞으면 edit_drive_file로 그 자리만 고치고(장부도 틀렸으면 함께) 틀린 지적이면 그대로 둔다. 새로 넓게 찾지 않는다. '
     + (job.kind === 'order' ? '고친 뒤 work_order do=report로 결과 전체를 다시 보고한다.' : '고친 뒤 처음 하려던 답을 다시 쓴다(이 심사 이야기는 결론이 바뀐 때만 한 줄).');
 }
-function cs_line_(job) {
+function cs_line_(job) { var a = cs_line1_(job), g = (job && job.kind !== 'order' && job.gdl) || []; return [a].concat(g.length ? ['제미나이 ' + g.join(' · ')] : []).filter(Boolean).join(' / '); }
+function cs_line1_(job) {
   var r = job && job.csr; if (!r || r.skip) return '';
   if (r.err) return '심사 못 함(' + r.err + ')';
   return !r.n ? '심사 — 어긋난 것 없음' : r.left ? '심사가 짚은 ' + r.n + '가지를 고치지 못함: ' + r.left : '심사가 짚은 ' + r.n + '가지를 담당자가 다시 봄';

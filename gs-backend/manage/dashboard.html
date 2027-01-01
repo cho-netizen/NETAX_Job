@@ -258,14 +258,18 @@
       if (r && r.success){ orData_ = r; orDraw_(); } else orFail_((r && r.message) || '');
     }).catch(function(e){ orFail_(e && e.message); });
   }
+  window.nxOrderReload_ = loadDashOrder_; // 제미나이 전용창에서 답이 올라왔을 때(aichat.html)
   function orFail_(m){ var el = document.getElementById('dashOrder'); if (el && !orData_) el.innerHTML = '<div style="font-size:12.5px; color:var(--sub);">장부를 읽지 못했습니다. ' + escapeHtml(m || '') + '</div>'; }
   function orHand_(o){ return o.status === '하는 중' && o.way === 'hand'; } // 제미나이 앱 — 글을 붙여 넣고 답을 올려 주셔야 이어진다
+  function orWin_(o){ return o.win && o.win.k !== 'nt' ? o.win : null; } // 제미나이 전용창에서 할 수 있는 일(노트북은 다른 화면이라 붙여 넣기)
+  function orAuto_(o){ var w = orWin_(o); return orHand_(o) && !!w && !!w.auto; } // 커넥터가 저절로 묻는 일(누르실 것 없음)
   // 하는 중인 일을 누가 하는지 한 줄(팀마다 길이 다르다 — 서버 NexOrderWays.js)
   var orWayText_ = { nex: '넥스가 하고 있습니다.', app: '클로드 앱이 이 PC에서 밤 작업 때 합니다.', sub: '여러 팀이 나눠 하고 있습니다. 모두 끝나면 한 장으로 묶어 드립니다.', free: '무료 제미니가 합니다.', flow: '제미나이 자동 흐름이 하고 있습니다.' };
   function orDue_(d){ d = String(d || ''); if (!/^\d{4}-\d\d-\d\d$/.test(d)) return d; return d.slice(5) + '(' + '일월화수목금토'.charAt(new Date(d + 'T12:00:00Z').getUTCDay()) + ')'; }
   function orKind_(o){
     if (o.status === '막힘') return { n: 0, t: '여쭐 것', c: '#c62828' };
-    if (orHand_(o)) return { n: 0, t: '붙여 넣기', c: '#c62828' };
+    if (orAuto_(o) || (o.status === '하는 중' && o.gem)) return { n: 3, t: '자문 중', c: 'var(--sub)' };
+    if (orHand_(o)) return { n: 0, t: orWin_(o) ? '제미나이' : '붙여 넣기', c: '#c62828' };
     if (o.status === '확인 기다림') return { n: 1, t: '확인 기다림', c: '#1b6e3c' };
     if (o.due && o.due < (orData_.today || '')) return { n: 2, t: '늦음', c: '#c62828' };
     return { n: 3, t: o.status, c: 'var(--sub)' };
@@ -285,10 +289,15 @@
       h += '<div style="padding:0 0 10px;"><div style="' + box + ' color:var(--sub);">' + escapeHtml(o.text) + '</div>' + (o.from ? '<div style="' + box + ' color:var(--sub); margin-top:4px;">맡긴 곳: ' + escapeHtml(o.from) + ' · ' + escapeHtml(o.id) + ' · 기한 ' + escapeHtml(orDue_(o.due)) + '</div>' : '');
       if (o.why) h += '<div style="' + box + ' color:#c62828; margin-top:6px;">' + escapeHtml(String(o.why).replace(/^\[[^\]]{1,6}\]\s*/, '')) + '</div>';
       if (!done && !orHand_(o) && (o.status === '하는 중' || o.status === '받음') && orWayText_[o.way]) h += '<div style="' + box + ' margin-top:6px;">' + (o.status === '받음' ? '차례를 기다립니다.' : orWayText_[o.way]) + '</div>';
-      if (orHand_(o)) h += '<div style="' + box + ' margin-top:6px;">제미나이 앱에서 모델을 「카본」으로 고르고, 아래 글을 붙여 넣은 뒤 받은 답을 여기에 올려 주세요.</div>';
+      var win = orHand_(o) && orWin_(o);
+      if (win && orAuto_(o)) h += '<div style="' + box + ' margin-top:6px;">' + (win.sent ? '제미나이가 답하는 중입니다. 답이 오면 ' : '제미나이에 물을 차례를 기다립니다. 누르실 것은 없고, 답이 오면 ') + (win.k === 'pic' ? '여기에 올라옵니다.' : '담당이 가려 마무리합니다.') + '</div>';
+      if (o.status === '하는 중' && o.gem) h += '<div style="' + box + ' margin-top:6px;">담당이 제미나이에 물어 두고 답을 기다립니다. 누르실 것은 없습니다.</div>';
+      if (win) h += (win.k === 'up' ? '<div style="margin-top:8px;">' + orBtn_('win', '제미나이 전용창 열기', o.id, true) + '</div>' : '') + (win.k === 'up' ? '<div style="' + box + ' margin-top:6px;">전용창에 이 자료를 올린 뒤 보내세요: ' + escapeHtml(win.give) + '</div>' : '') +
+        '<details data-or-hand="' + escapeHtml(o.id) + '"' + (orOpen_['hand' + o.id] ? ' open' : '') + ' style="margin-top:8px; font-size:12.5px;"><summary style="color:var(--sub); cursor:pointer;">직접 붙여 넣기</summary>';
+      if (orHand_(o)) h += '<div style="' + box + ' margin-top:6px;">' + (o.win && o.win.k === 'nt' ? '제미나이 노트북에서 자료를 고르고,' : '제미나이 앱에서 모델을 「카본」으로 고르고,') + ' 아래 글을 붙여 넣은 뒤 받은 답을 여기에 올려 주세요.</div>';
       if (o.result) h += '<div style="' + box + ' margin-top:6px; max-height:' + (orHand_(o) ? 140 : 320) + 'px; overflow:auto;">' + escapeHtml(o.result) + '</div>';
       if (orHand_(o)) h += '<div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;">' + orBtn_('copy', '글 복사', o.id, true) + orBtn_('gem', '제미나이 열기', o.id) + '</div>' +
-        '<textarea data-or-paste="' + escapeHtml(o.id) + '" aria-label="제미나이 앱의 답" placeholder="제미나이 앱의 답을 여기에 붙여 넣기" style="display:block; width:100%; box-sizing:border-box; height:90px; margin:8px 0 6px; font-size:12.5px;">' + escapeHtml(orPaste_[o.id] || '') + '</textarea>' + orBtn_('paste', '답 올리기', o.id, true);
+        '<textarea data-or-paste="' + escapeHtml(o.id) + '" aria-label="제미나이 앱의 답" placeholder="제미나이 앱의 답을 여기에 붙여 넣기" style="display:block; width:100%; box-sizing:border-box; height:90px; margin:8px 0 6px; font-size:12.5px;">' + escapeHtml(orPaste_[o.id] || '') + '</textarea>' + orBtn_('paste', '답 올리기', o.id, true) + (win ? '</details>' : '');
       var f = orLinks_(o); if (f) h += '<div style="font-size:12.5px; margin-top:6px;">' + f + '</div>';
       if (!done) h += '<div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;">' + (o.status === '확인 기다림' ? orBtn_('seen', '봤음', o.id, true) : '') + (o.status === '막힘' && o.team ? orBtn_('answer', '답하기', o.id, true) : '') +
         (o.status === '확인 기다림' || (o.status === '막힘' && o.team) ? orBtn_('again', '다시 시키기', o.id) : '') + orBtn_('move', '팀 옮기기', o.id) + orBtn_('drop', '거두기', o.id) + '</div>';
@@ -305,7 +314,7 @@
     var done = orData_.done || [];
     el.innerHTML = rows.map(function(o){ return orRow_(o); }).join('') + (done.length ? '<details' + (orOpen_['_done'] ? ' open' : '') + ' id="dashOrderDone" style="font-size:12.5px; margin-top:6px;"><summary style="color:var(--sub); cursor:pointer;">최근 끝난 것 ' + done.length + '</summary>' + done.map(function(o){ return orRow_(o, true); }).join('') + '</details>' : '');
     // 하는 중인 것이 있고 화면을 보고 계실 때만 1분 뒤 한 번 더
-    clearTimeout(orTimer_); if (rows.some(function(o){ return (o.status === '하는 중' && !orHand_(o)) || o.status === '받음'; })) orTimer_ = setTimeout(orAgainLoad_, 60000);
+    clearTimeout(orTimer_); if (rows.some(function(o){ return (o.status === '하는 중' && (!orHand_(o) || orAuto_(o))) || o.status === '받음'; })) orTimer_ = setTimeout(orAgainLoad_, 60000);
   }
   function orAgainLoad_(){ var c = document.getElementById('dashOrderCard'); if (!c || !c.offsetParent) return; var a = document.activeElement; if (document.hidden || (a && a.getAttribute && a.getAttribute('data-or-paste'))){ orTimer_ = setTimeout(orAgainLoad_, 60000); return; } loadDashOrder_(); }
   function orDo_(action, p, okMsg){ // 누르신 일 하나 — 되면 장부를 다시 읽어 그린다
@@ -322,17 +331,24 @@
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function(){ toast('복사했습니다'); }, old); else old();
   }
   document.addEventListener('input', function(ev){ var p = ev.target && ev.target.getAttribute && ev.target.getAttribute('data-or-paste'); if (p) orPaste_[p] = ev.target.value; });
-  document.addEventListener('toggle', function(ev){ if (ev.target && ev.target.id === 'dashOrderDone') orOpen_['_done'] = ev.target.open; }, true);
+  document.addEventListener('toggle', function(ev){ if (ev.target && ev.target.id === 'dashOrderDone') orOpen_['_done'] = ev.target.open; var hd = ev.target && ev.target.getAttribute && ev.target.getAttribute('data-or-hand'); if (hd) orOpen_['hand' + hd] = ev.target.open; }, true);
   document.addEventListener('click', function(ev){
     var t = ev.target.closest && ev.target.closest('#dashOrderCard button'); if (!t) return;
     if (t.id === 'dashOrderSheet'){ if (orData_ && orData_.url) window.open(orData_.url, '_blank', 'noopener'); return; }
     var row = t.getAttribute('data-or-row'); if (row){ orOpen_[row] = !orOpen_[row]; orDraw_(); return; }
     var act = t.getAttribute('data-or-act'), id = t.getAttribute('data-or-id'); if (!act) return;
     if (act === 'copy'){ var it = (orData_.rows || []).filter(function(o){ return o.id === id; })[0]; if (it) orCopy_(String(it.result || '')); return; }
+    if (act === 'win'){
+      var wo = (orData_.rows || []).filter(function(o){ return o.id === id; })[0]; if (!wo || typeof window.nxGemWin_ !== 'function') return; t.disabled = true;
+      var w = wo.win || {}; window.nxGemWin_({ key: 'order:' + id, title: w.t || wo.text, text: String(wo.result || ''), auto: false, save: { to: 'order', id: id },
+        wait: w.k === 'up' ? '자료를 올리고 「보내기」를 누르세요: ' + w.give : '', chk: w.chk || '' })
+        .then(function(r){ if (r.again) toast('열어 둔 제미나이 창을 앞으로 가져왔습니다'); }, function(e){ toast(e.message); orOpen_['hand' + id] = true; orDraw_(); }).then(function(){ t.disabled = false; });
+      return;
+    }
     if (act === 'gem'){ window.open('https://gemini.google.com/app', '_blank', 'noopener'); return; }
     if (act === 'paste'){
       var ans = String(orPaste_[id] || '').trim(); if (!ans){ toast('제미나이 앱의 답을 칸에 붙여 넣어 주세요'); return; }
-      orDo_('order_paste', { id: id, text: ans }, '답을 올렸습니다').then(function(r){ if (r && r.success) delete orPaste_[id]; }); return;
+      orDo_('order_paste', { id: id, text: ans }, '답을 담당에게 돌려주었습니다').then(function(r){ if (r && r.success) delete orPaste_[id]; }); return;
     }
     if (act === 'seen'){ orDo_('order_seen', { id: id }, '닫았습니다'); return; }
     if (act === 'answer'){ nxPrompt_('그 팀에 전할 답을 적어 주세요.', '', '답하기').then(function(v){ v = String(v || '').trim(); if (v) orDo_('order_answer', { id: id, text: v }, '전했습니다'); }); return; }

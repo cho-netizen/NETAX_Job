@@ -36,7 +36,7 @@ const ctx = {
 };
 vm.createContext(ctx); require('./org-seat-fix.js').put(ctx);
 vm.runInContext(/^function aiNoKey_.*$/m.exec(fs.readFileSync(path.join(__dirname, '../gs-backend/Federation.js'), 'utf8'))[0], ctx); // 진짜 열쇠 가림
-['OrgSync', 'NexOrders', 'NexOrderWays', 'GemList', 'NexOrderGuard'].forEach(f => vm.runInContext(fs.readFileSync(path.join(__dirname, '../gs-backend/' + f + '.js'), 'utf8'), ctx));
+['OrgSync', 'NexOrders', 'NexOrderWays', 'GemList', 'GemDesk', 'NexOrderGuard'].forEach(f => vm.runInContext(fs.readFileSync(path.join(__dirname, '../gs-backend/' + f + '.js'), 'utf8'), ctx));
 let ok = 0, bad = 0; const t = (n, c, x) => { c ? ok++ : (bad++, console.log('✗ ' + n + (x === undefined ? '' : ' — ' + JSON.stringify(x).slice(0, 300)))); };
 const api = (a, b) => ctx.or_(Object.assign({ action: 'order_' + a }, b)), L = () => api('list'), row = id => ctx.or_read_(sheet).find(o => o.id === id);
 const jobOf = id => jobs[row(id).job];
@@ -183,7 +183,7 @@ t('번호 안 겹침', new Set(ctx.or_read_(sheet).map(o => o.id)).size === ctx.
 const disk = {}, calls = { free: 0, flow: 0 }, asked = []; let freeAns, flowAns, resAns, gateBad = /홍길동/, made = 0, oneId = '';
 const out = f => { if (locked) throw new Error('잠금 안에서 바깥일'); return f(); };
 Object.assign(ctx, {
-  sv_readJson_: n => out(() => (disk[n] ? { j: JSON.parse(disk[n]) } : null)), sv_writeJson_: (n, j) => out(() => { disk[n] = JSON.stringify(j); }),
+  sv_readJson_: n => n === '_제미나이차례.json' ? (disk[n] ? { j: JSON.parse(disk[n]) } : null) : out(() => (disk[n] ? { j: JSON.parse(disk[n]) } : null)), sv_writeJson_: (n, j) => n === '_제미나이차례.json' ? void (disk[n] = JSON.stringify(j)) : out(() => { disk[n] = JSON.stringify(j); }),
   aiFreeGate_: s => ({ ok: !gateBad.test(s) }), freeGateMask_: s => ({ blocked: false, text: s }),
   geminiAsk_free_: (k, a) => out(() => { calls.free++; asked.push(a.question); return freeAns; }),
   geminiAsk_flow_: (k, a) => out(() => { calls.flow++; asked.push(a.question); return flowAns; }),
@@ -255,7 +255,7 @@ flowAns = { ok: false, 보냄: false, 걸린것: ['이름'] }; min(4); a = give(
 // 붙여 넣기
 a = give('손팀', '깊은 조사'); t('붙여 넣을 글 마련', st(a) === '하는 중' && way(a) === 'hand' && /깊은 조사/.test(row(a).result) && /매뉴얼 본문/.test(row(a).result), row(a));
 tick(61); t('재촉 없이 기다림', st(a) === '하는 중'); t('빈 답 거절', !api('paste', { id: a, text: ' ' }).success);
-t('붙여 넣기 한 바퀴', api('paste', { id: a, text: '앱에서 받은 답입니다' }).success && row(a).result === '앱에서 받은 답입니다' && see(a), row(a)); t('두 번 못 올림', !api('paste', { id: a, text: '또 올립니다 답' }).success);
+t('붙여 넣은 답은 담당이 가려 마무리', api('paste', { id: a, text: '앱에서 받은 답입니다' }).success && way(a) === 'nex' && !row(a).result && /앱에서 받은 답입니다[\s\S]*네가 이 일의 담당이다/.test(jobOf(a)._b.messages[0].content), row(a)); tool({ do: 'report', result: '가려서 낸 결과입니다' }, od(a)); t('담당의 결과가 올라감', finish(a).status === '확인 기다림' && /^가려서 낸 결과입니다[\s\S]*\[제미나이 자문\] 직접 물으신 제미나이의 답을 담당이 가려 씀/.test(row(a).result) && see(a), row(a)); t('두 번 못 올림', !api('paste', { id: a, text: '또 올립니다 답' }).success);
 a = give('손팀', '홍길동 깊은 조사'); t('고객 글이면 붙여 넣을 글 대신 넥스가', way(a) === 'nex' && st(a) === '하는 중', row(a)); t('넥스 일엔 답을 못 올림', !api('paste', { id: a, text: '답입니다 답' }).success); finish(a); api('drop', { id: a });
 a = give('손팀', '셋째 깊은 조사'); grid[row(a)._r - 1][2] = '말씀을 고친 조사'; tick(61); tick(); t('말씀을 고치시면 글도 새로', st(a) === '하는 중' && /말씀을 고친/.test(row(a).result), row(a));
 

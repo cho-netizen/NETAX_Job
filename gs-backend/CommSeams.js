@@ -341,6 +341,16 @@ function commSeamList_() {
       var it = gm_items_(), no = it.filter(function (x) { return !og_ids_().ids[x.seat]; }); if (it.bad) return it.bad;
       return no.length ? '목록의 자리를 이름표에서 찾지 못함: ' + no.length + '가지' : '';
     } },
+    { 길: '사건 화면 검토서 → 제미나이 전용창 → 사건에 저장(GemMask.js)', fn: function () { // [2027-01-01] 바깥으로 보내지 않고 가리기·되돌리기만 본다
+      if (typeof gk_ !== 'function' || typeof gk_mask_ !== 'function') return '가리는 함수(GemMask.js)가 없음';
+      var t = gk_new_({}), m = gk_mask_('양도인 가나다라 시험, 주식회사 이음시험상사가 서울 마포구 성산동 123-45를 12억원에 팔았다', t, ['시험이름없음'], {});
+      if (m.body && m.body.indexOf('123-45') >= 0) return '주소를 가리지 못함';
+      var o = t.code === 'Q55' ? 'Q56' : 'Q55'; if (gk_back_(o + '사람1은 다른 사건', t).ok) return '다른 사건 이름이 섞인 답을 막지 못함';
+      return nexScreenSpec_('gk_save')[0] === 'i' ? '' : '답 저장 입구가 넥스에게 열려 있음';
+    } },
+    { 길: '제미나이 지시 → 커넥터가 저절로 → 전용창 → 업무지시에 답(GemDesk.js gd_conn_)', fn: function () { // [2027-01-01]
+      return typeof gd_conn_ !== 'function' ? '받는 함수가 없음' : gd_conn_({ op: 'take', ckey: '틀린열쇠' }).ok ? '틀린 열쇠로도 열림' : '';
+    } },
     { 길: '업무지시 일감 — 신고 제출·보내기·돈·지우기 도구를 코드가 거절(NexOrderGuard.js)', fn: function () { // [2026-12-29]
       if (typeof or_guard_ !== 'function') return '막는 함수(NexOrderGuard.js)가 없음';
       var b = { order: { id: '시험' } }; if (!or_guard_('delete_work_case', {}, b) || !or_guard_('job_propose_action', { action: 'client_sms' }, b)) return '업무지시 일감이 대표만 하는 일을 할 수 있음';

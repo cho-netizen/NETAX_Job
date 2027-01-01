@@ -163,7 +163,7 @@ function or_runHand_(o, manual) {
   var text = or_askSafe_(o, manual, 12000);
   if (!text || !aiFreeGate_(text, { mode: 'issue' }).ok) return { toNex: true, why: OR_TO_NEX_ };
   var s = or_set_(o.id, o.job, function (x) { if (x.status !== '하는 중') return false; x.result = text; or_log_(x, '제미나이 앱에 붙여 넣을 글 마련'); });
-  if (s && s.success) return { ok: true };
+  if (s && s.success) { gd_order_(s.row); return { ok: true }; }
   return s && s.error ? or_wayStuck_(o, s.error) : { ok: false, why: '그사이 지시가 바뀌었습니다' };
 }
 
@@ -176,9 +176,9 @@ function or_tickWay_(o, now) {
     if (way === 'app') or_appWrite_(); else if (way === 'sub') or_dropKids_(o.id);
     or_kick_(); return;
   }
-  if (way === 'hand') return;
   if (way === 'sub') return or_join_(o.id);
   var age = now - (or_wayStart_(o.job) || or_ms_(o.upd) || now);
+  if (way === 'hand') return gd_handTick_(o, age);
   if (way === 'app') return or_tickApp_(o, age);
   var q = way === 'flow' && /^flow_([QR]\d{14})_/.exec(o.job);
   if (!q) { if (age > 10 * OR_WAY_MIN_) or_wayStuck_(o, '시작하다 끊겼습니다 — 다시 시키시면 처음부터 합니다'); return; }
@@ -247,6 +247,7 @@ function or_paste_(id, text) {
   text = String(text || '').trim(); if (text.length < 5) return { success: false, message: '붙여 넣은 답이 없습니다.' };
   var b = or_book_(false), o = b && or_find_(or_read_(b.sh), id);
   if (!o || o.status !== '하는 중' || or_jobWay_(o.job) !== 'hand') return { success: false, message: '답을 기다리는 제미나이 앱 지시가 아닙니다.' };
-  var r = or_finish_(o.id, o.job, { result: text });
-  return r.row ? { success: true, row: r.row } : { success: false, message: r.why };
+  var r = or_set_(o.id, o.job, function (x) { if (x.status !== '하는 중') return false; gd_handOver_(x, '직접 물으신 제미나이', text); }); // [2027-01-01] 제미나이는 자문역 — 담당이 가려 마무리한다(GemDesk.js)
+  if (r && r.success) or_go_();
+  return or_out2_(r, '그사이 지시가 바뀌었습니다.');
 }

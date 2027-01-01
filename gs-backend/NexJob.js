@@ -136,6 +136,7 @@ function nxJob_run_(id, who, budgetMs) {
     const job = nxJob_load_(id);
     if (!job) return { missing: true, id: id, status: '' };
     if (job.status !== 'run') return { snap: nxJob_snap_(job) };
+    if (job.gd && gd_hold_(job)) return { snap: nxJob_snap_(job, { busy: true }) }; // [2027-01-01] 제미나이 답을 기다리는 중(GemDesk.js)
     if (job.lease && job.lease.until > Date.now()) return { snap: nxJob_snap_(job, { busy: true }) };
     job.lease = { by: who, at: nxJob_now_(), until: Date.now() + NXJOB_LEASE_MS_ };
     nxJob_save_(job);
@@ -151,11 +152,12 @@ function nxJob_run_(id, who, budgetMs) {
     while (job.status === 'run') {
       const stopBy = cache.get('nxjob_stop_' + id); if (stopBy) { job.status = 'stopped'; job.error = nxJob_stopWhy_(stopBy); break; }
       if (did > 0 && Date.now() - t0 > budgetMs) break; // 이 묶음은 여기까지 — 다음 묶음(화면 또는 1분 틱)이 이어 간다
+      if (job.gd && !gd_fill_(job)) break;
       const body = nxJob_body_(job);
       let res;
       try { res = nxChatRound_(body); } catch (e) { res = { error: '서버 처리 중 오류: ' + (e && e.message || e) }; }
       did++;
-      if (nxJob_applyRes_(job, res) === 'continue') { job.lease.until = Math.max(job.lease.until, Date.now() + 60000); nxJob_save_(job); continue; } // 단계마다 저장 — 어디서 끊겨도 이 단계까지는 남는다
+      if (nxJob_applyRes_(job, res) === 'continue') { job.lease.until = Math.max(job.lease.until, Date.now() + 60000); if (typeof gd_park_ === 'function' && gd_park_(job)) break; nxJob_save_(job); continue; } // 단계마다 저장 — 어디서 끊겨도 이 단계까지는 남는다
     }
   } catch (e) {
     job.status = 'error'; job.error = '서버 처리 중 오류: ' + String(e && e.message || e).slice(0, 300);
@@ -211,7 +213,8 @@ function nxJob_applyRes_(job, res) {
     const ob = typeof or_back_ === 'function' ? or_back_(job) : ''; // [2026.12.30] 업무지시 — 보고 없이 끝내려 하면 한 번 돌려보냄
     const fc = ob ? '' : nxJob_finalCheck_(job, res);
     let rv = ''; if (!ob && !fc && res.reply && typeof cs_review_ === 'function') { try { rv = cs_review_(job); } catch (eR) { job.csr = { err: String(eR && eR.message || eR).slice(0, 80) }; } } // [2026-12-31 사건 담당자] 검토서는 심사를 거쳐야 끝난다
-    const back = ob || fc || rv;
+    let gr = ''; if (!ob && !fc && !rv && res.reply && job.csr && !job.csr.skip && !job.gdr && typeof gd_review_ === 'function') { try { gr = gd_review_(job); } catch (eG) { gd_note_(job, '검토서 반박을 청하지 못함(' + String(eG && eG.message || eG).slice(0, 80) + ')'); } } // [2027-01-01] 심사 뒤 제미나이 반박
+    const back = ob || fc || rv || gr;
     if (back) {
       if (fc) job.recheck = (job.recheck || 0) + 1;
       job.messages = job.messages.concat([{ role: 'assistant', content: (Array.isArray(res.assistantContent) && res.assistantContent.length) ? res.assistantContent : [{ type: 'text', text: String(res.reply || '') }] }, { role: 'user', content: [{ type: 'text', text: back }] }]);
@@ -492,6 +495,7 @@ function nxJob_appendToConv_(job) {
 
 // 1분 틱 — 주인 없는 일감을 이어 돌리고, 끝났는데 화면이 안 받아 간 결과를 대화에 넣는다
 function nxJob_tick_(budgetMs) {
+  try { if (typeof gd_tick_ === 'function') gd_tick_(); } catch (e) { console.error('제미나이 차례 점검 실패: ' + e.message); }
   const t0 = Date.now(), ids = nxJob_openList_();
   if (!ids.length) return { n: 0 };
   let ran = 0;
@@ -501,6 +505,7 @@ function nxJob_tick_(budgetMs) {
     if (!job) { nxJob_openSet_(id, false); return; }
     if (job.createdMs && Date.now() - job.createdMs > 2 * 86400000) { nxJob_openSet_(id, false); return; } // 이틀 지난 것은 목록에서만 뺌(파일은 남김)
     if (job.status === 'run') {
+      if (job.gd && gd_hold_(job)) return;
       if (job.lease && job.lease.until > Date.now()) return; // 다른 실행(화면 묶음)이 돌리는 중
       try { nxJob_run_(id, 'tick', Math.max(30000, budgetMs - (Date.now() - t0) - 60000)); ran++; } catch (e) { console.error('넥스 일감 이어 돌리기 실패: ' + e.message); }
       job = nxJob_load_(id);
