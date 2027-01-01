@@ -39,6 +39,7 @@ function makeEnv(opt) {
   };
   vm.createContext(ctx); require('./org-seat-fix.js').put(ctx);
   vm.runInContext(fs.readFileSync(path.join(root, 'gs-backend/UsageWatch.js'), 'utf8'), ctx);
+  vm.runInContext(fs.readFileSync(path.join(root, 'gs-backend/BudgetWatch.js'), 'utf8'), ctx);
   return { ctx, props, cache, files, sent, notices, setNow: d => { now = d; } };
 }
 

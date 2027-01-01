@@ -500,6 +500,7 @@ function or_weekText_(r, w) {
   if (w) {
     var m = w.month, u = function (v) { return uwUsd_(v) + '달러'; };
     out.push('', '■ 예산(' + og_nm_('budget') + ')', '· 지난주 ' + u(w.used) + ' · 그 앞주 ' + u(w.prevUsed), '· 이번 달 ' + u(m.used) + (m.forecast != null ? ' · 월말 전망 ' + u(m.forecast) : ' · 월말 전망은 아직') + ' · 목표 ' + u(m.goal) + (m.over ? ' ⚠ 넘음' : ''));
+    if (w.watch) out.push('· ' + uwWatchLine_(w.watch));
     if (w.lastMonth) out.push('· 지난달 결산 ' + u(w.lastMonth.used) + ' · 목표 ' + u(w.lastMonth.goal) + (w.lastMonth.over ? ' ⚠ 넘음' : ' 안'));
     if (w.room) out.push('· 무료 사용량: ' + (w.room.old ? '⚠ 어젯밤 재지 못함' + (w.room.at ? '(마지막 ' + w.room.at + ')' : '') : '여유 적음 ' + (w.room.tight.join(', ') || '없음') + (w.room.unknown ? ', 모름 ' + w.room.unknown + '곳' : '')));
     if (w.teams.length) out.push('· 많이 쓴 팀: ' + w.teams.slice(0, 3).map(function (t) { return t.name + ' ' + u(t.won); }).join(', '));

@@ -1028,7 +1028,7 @@
   })();
 </script>
     <!-- [2026-12-31] 예산 보고 — 세무사님 「요금제는 뭐고, 요금은 어떻게 지출되었고, 사용량은 어떻게 되고, 월말까지 전망」(UsageWatch.js uwBudget_, 0원) -->
-    <div class="card st-fold" data-sttab="check" id="stBudgetCard" data-stfind="예산 요금제 울트라 맥스 크레딧 지출 비용 전망 구독">
+    <div class="card st-fold" data-sttab="check" id="stBudgetCard" data-stfind="예산 요금제 프로 울트라 맥스 크레딧 지출 비용 전망 구독 결제일 지켜보기 마감">
       <h3><span class="st-nm">예산 보고</span><span class="st-stat" data-look="1">눌러서 보기</span></h3>
       <div class="nx-help">요금제, 넥스가 쓴 돈, 월말 전망, 목표와 견준 결과를 비용 기록으로 셈합니다(비용 0). 월요일 아침 6시 주간 업무보고에 지난주 팀별·업무별 지출과 무료 사용량 여유가 함께 가고, 그달 첫 주간보고에는 지난달 결산도 들어갑니다.</div>
       <div style="display:flex; flex-wrap:wrap; gap:6px;"><button type="button" class="ghost-btn" id="stBtnBudget">이번 달</button><button type="button" class="ghost-btn" id="stBtnBudgetWeek">지난주</button><button type="button" class="ghost-btn" id="stBtnBudgetPrev">지난달</button></div>
@@ -1891,15 +1891,42 @@
         var m = r.month;
         out.innerHTML = '<div style="font-size:13px; line-height:1.7;"><b>' + E(r.from) + ' ~ ' + E(r.to) + '</b><br>지난주 쓴 돈 <b>' + W(r.used) + '</b> (' + D(r.used) + ') · 그 앞주 ' + W(r.prevUsed) + '<br>이번 달 ' + W(m.used) + ' · 월말 전망 ' + W(m.forecast) + ' · 월 목표 ' + W(m.goal) + '</div>' + teamSec(r, '그 앞주');
       };
+      // [2027-01-01] 구독 지켜보기 — 서버 uwWatch_가 셈한 것을 그리기만 한다. 요금제를 바꾸실 일이 있을 때만 카드 맨 위에 네 칸 안내
+      var U = function(v){ return v == null ? '모름' : Number(v).toLocaleString('ko-KR') + '달러'; }, MD = function(d){ return Number(d.slice(5, 7)) + '/' + Number(d.slice(8, 10)); };
+      var P = function(t){ return '<div style="font-size:12.5px; line-height:1.7;">' + t + '</div>'; }, ASK = '<b style="color:#a35a00;">적어 주세요</b>';
+      var guideBox = function(w){
+        var g = w && w.mode !== '끔' && w.guide; if (!g || !g.needs) return '';
+        var row = function(t, v){ return '<div style="margin-top:6px;"><b>' + t + '</b><br>' + [].concat(v).map(E).join('<br>') + '</div>'; };
+        return '<div id="stBgGuide" style="border:1px solid #a35a00; border-radius:8px; padding:10px 12px; margin-bottom:12px; font-size:12.5px; line-height:1.7;"><b style="font-size:13.5px;">요금제 안내</b>'
+          + row('무엇을 바꿔야 하나', g.what) + row('왜', g.why) + row('저절로 처리한 것', g.auto) + row('세무사님이 하실 것', g.todo) + '</div>';
+      };
+      var watchSec = function(w){
+        if (!w) return '';
+        if (w.error) return sec('구독 지켜보기', P('셈하지 못했습니다: ' + E(w.error)));
+        var c = w.cycle, end = c.byPay ? '다음 결제일' : '월말', h = '';
+        h += sec('크레딧 소진 전망', P((c.byPay ? '결제일 기준 ' + MD(c.from) + '부터 ' + MD(c.to) + ' 전까지' : '결제일을 ' + ASK + ' 적기 전에는 달력의 달로 셈합니다(' + MD(c.from) + '부터 ' + MD(c.to) + ' 전까지)')
+          + '<br>쓴 값 ' + U(c.used) + ' · ' + end + '까지 전망 ' + (c.forecast == null ? '아직(2027년 기록이 사흘은 모여야 함)' : U(c.forecast) + '(지난 ' + c.paceDays + '일 하루 평균 ' + U(c.pace) + ')')
+          + '<br>' + E(w.plan) + ' 크레딧 ' + U(c.credit) + (!c.credit || c.forecast == null ? '' : c.used >= c.credit ? ' · <b>다 씀</b>' : c.out ? ' · <b>' + MD(c.out) + '쯤 바닥날 것으로 봄</b>' : ' · ' + end + '까지 남을 것으로 봄')));
+        h += sec('구독 주간 한도', P('새로 차는 때 ' + E(w.reset.nextText) + (w.reset.def ? ' (기본값)' : '') + '<br>남은 것 ' + (w.sub.left == null ? '모름(' + E(w.sub.why) + ') ' + ASK : w.sub.left + '% (' + E(w.sub.why) + ')')));
+        h += sec('앞으로 마감될 사건(주간 한도 주기별)', w.weeks ? table(['기간', '사건', '넥스 값', '유형'], w.weeks.map(function(x){ return [MD(x.from) + '~' + MD(x.to), x.n + '건', !x.n ? '—' : x.usd == null ? '재는 중' : U(x.usd), x.types.map(function(t){ return t.name + ' ' + t.n + (t.ready ? '' : '(재는 중)'); }).join(' · ')]; }))
+          + '<div style="font-size:12px; color:var(--sub); margin-top:3px;">넥스 값은 재기 시작한 날 뒤에 맡아 끝낸 같은 유형 사건 세 건부터 셈하고, 이미 쓴 몫은 뺍니다.' + (w.noDue ? ' 기한이 아직 정해지지 않은 사건 ' + w.noDue + '건은 뺐습니다.' : '') + (w.late ? ' 기한이 지난 진행 사건 ' + w.late + '건도 뺐습니다.' : '') + '</div>' : P('사건 목록을 읽지 못했습니다.'));
+        h += sec('지금 단계(넥스 값만 보면)', P(w.stage ? '<b>' + w.stage + '단계 ' + E(w.stageName) + '</b>' + (w.solid ? '' : ' (잠정)') + ' · ' + end + '까지 전망 ' + U(w.usd) + '<br><span style="color:var(--sub);">' + E(w.how) + '</span><br>구독으로 보냈을지 <b>' + E(w.send) + '</b> · ' + E(w.sendWhy)
+          : '<b>재는 중</b> · ' + (w.since ? E(w.measuring) : '재기 시작한 날을 ' + ASK)) + '<div style="font-size:12px; color:var(--sub); margin-top:3px;">개발 사용량은 여기서 모르므로 요금제를 권하는 것이 아닙니다. 요금제는 저절로 바뀌지 않습니다.</div>');
+        h += sec('지켜보기 기록', w.mode === '끔' ? P('꺼 두셨습니다.') : w.log.length ? table(['날', '단계', '전망', '구독으로 보냈을지', '까닭'], w.log.map(function(x){ return [MD(x.d), x.stage ? x.stage + '단계 ' + x.name : '재는 중', U(x.usd), x.send, x.why]; })) : P('아직 없습니다. 밤 4시에 하루 한 줄씩 적습니다. 실제로 구독으로 보내지는 않습니다.'));
+        if (w.notes.length) h += '<div style="font-size:12px; color:#a35a00; margin-top:8px;">' + w.notes.map(E).join('<br>') + '</div>';
+        return h;
+      };
       var draw = function(r){
+        var wt = r.watch, ws = wt && !wt.error ? wt : null;
         var mx = r.plans.filter(function(p){ return p.name === '맥스'; })[0], m = r.manual || {};
         var verdict = r.forecast == null ? '월말 전망이 아직 없어 판단하지 않습니다.' : r.over ? '목표를 넘습니다. 아래에서 많이 쓴 일부터 보십시오.' : '목표 안입니다.';
-        var h = '<div style="font-size:13px; line-height:1.7;"><b>' + E(r.ym) + '</b> · 요금제 <b>' + E(r.plan) + '</b><br>'
+        var h = guideBox(ws) + '<div style="font-size:13px; line-height:1.7;"><b>' + E(r.ym) + '</b> · 요금제 <b>' + E(r.plan) + '</b><br>'
           + '쓴 돈 <b>' + W(r.used) + '</b> (' + D(r.used) + ') · 지난달 ' + W(r.prevUsed) + '<br>'
           + (r.cur ? '월말 전망 <b style="color:' + (r.over ? '#b3261e' : 'inherit') + ';">' + W(r.forecast) + '</b>' + (r.forecast == null ? '' : ' (' + D(r.forecast) + ')') + ' · ' + E(r.how) + '<br>' : '')
           + '월 목표 ' + W(r.goal) + ' (' + D(r.goal) + ') · ' + (r.left >= 0 ? '남은 돈 ' + W(r.left) : '넘은 돈 ' + W(-r.left)) + '<br>' + E(verdict) + '</div>';
         h += sec('요금제별 총지출(' + (r.cur && r.forecast != null ? '월말 전망' : '쓴 돈') + ' 기준)', table(['요금제', '월 요금', '딸린 크레딧', '크레딧 넘는 돈', '총지출'], r.plans.map(function(p){ return [p.name + (p.now ? ' (지금)' : ''), p.fee + '달러', p.credit + '달러', p.over + '달러', p.total + '달러']; }))
           + '<div style="font-size:12px; color:var(--sub); margin-top:3px;">' + (mx ? '맥스로 바꾸면 넥스 몫은 ' + (mx.over > 0 ? '크레딧을 ' + mx.over + '달러 넘습니다.' : '크레딧 안에서 끝납니다.') + ' ' : '') + '개발에 쓰는 구독 사용량이 맥스에 맞는지는 여기서 셈하지 못합니다.</div>');
+        h += watchSec(wt);
         h += teamSec(r, '지난달');
         h += sec('AI 모델별', table(['모델', '쓴 돈', '번'], r.models.map(function(x){ return [x.name, W(x.won), x.n]; })));
         h += sec('많이 든 사건', table(['사건', '쓴 돈', '번'], r.cases.map(function(x){ return [x.name, W(x.won), x.n]; })));
@@ -1910,12 +1937,17 @@
           + '<label>지금 요금제 <select id="stBgPlan">' + r.plans.map(function(p){ return '<option' + (p.now ? ' selected' : '') + '>' + E(p.name) + '</option>'; }).join('') + '</select></label>'
           + '<label>남은 크레딧(달러) <input type="text" inputmode="decimal" id="stBgCredit" style="width:80px;" value="' + E(m.credit ? m.credit.usd : '') + '"></label>' + (m.credit ? '<span style="color:var(--sub);">' + E(m.credit.at) + '에 봄</span>' : '')
           + '<label>구독 사용량(%) <input type="text" inputmode="decimal" id="stBgSub" style="width:60px;" value="' + E(m.sub ? m.sub.pct : '') + '"></label>' + (m.sub ? '<span style="color:var(--sub);">' + E(m.sub.at) + '에 봄</span>' : '')
+          + (!ws ? '' : '<label>결제일 <input type="text" inputmode="numeric" id="stBgPay" placeholder="1~31" style="width:56px;" value="' + E(ws.payDay || '') + '">일</label>' + (ws.payDay ? '' : ASK)
+            + '<label>주간 한도가 새로 차는 때 <select id="stBgDow">' + ['일', '월', '화', '수', '목', '금', '토'].map(function(t, i){ return '<option value="' + i + '"' + (i === ws.reset.dow ? ' selected' : '') + '>' + t + '요일</option>'; }).join('') + '</select> <input type="time" id="stBgHm" value="' + E(ws.reset.hm) + '"></label>'
+            + '<label>재기 시작한 날 <input type="date" id="stBgSince" min="2027-01-01" value="' + E(ws.since) + '"></label>' + (ws.since ? '' : ASK)
+            + '<label>구독으로 일하기 <select id="stBgWork">' + ['끔', '지켜보기'].map(function(t){ return '<option' + (t === ws.mode ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select></label>')
           + '<button type="submit" class="ghost-btn sm">적기</button></form>'
-          + '<div style="font-size:11.5px; color:var(--sub); margin-top:4px;">이 세 가지는 넥스가 읽어 오지 못합니다. 클로드 결제·사용량 화면에서 보고 적어 주십시오. 요금제는 적은 달부터 바뀐 것으로 셈합니다. 월 목표는 아래 「무료 몫」 표의 「넥스 월 예산」에서 바꿉니다.</div>';
+          + '<div style="font-size:11.5px; color:var(--sub); margin-top:4px;">' + (ws ? '결제일이 그 달에 없는 날이면 말일로 봅니다. 지켜보기는 구독으로 보냈을지를 적기만 하고 실제로 일하는 길은 바꾸지 않습니다. ' : '') + '요금제, 크레딧, 구독 사용량, 결제일은 넥스가 읽어 오지 못합니다. 클로드 결제·사용량 화면에서 보고 적어 주십시오. 요금제는 적은 달부터 바뀐 것으로 셈합니다. 월 목표는 아래 「무료 몫」 표의 「넥스 월 예산」에서 바꿉니다.</div>';
         out.innerHTML = h;
         document.getElementById('stBudgetForm').addEventListener('submit', function(ev){
           ev.preventDefault();
-          callGas('uw_budget_set', { plan: document.getElementById('stBgPlan').value, creditUsd: document.getElementById('stBgCredit').value.trim(), subPct: document.getElementById('stBgSub').value.trim(), ym: r.ym }).then(function(r2){
+          var V = function(id){ var el = document.getElementById(id); return el ? el.value.trim() : undefined; }; // 지난달 보고에는 결제일부터의 칸이 없다 — 보내지 않으면 서버가 그대로 둔다
+          callGas('uw_budget_set', { plan: V('stBgPlan'), creditUsd: V('stBgCredit'), subPct: V('stBgSub'), payDay: V('stBgPay'), resetDow: V('stBgDow'), resetHm: V('stBgHm'), since: V('stBgSince'), subWork: V('stBgWork'), ym: r.ym }).then(function(r2){
             if (!r2 || r2.ok !== true) throw new Error((r2 && r2.error) || '응답 없음');
             showToast('적었습니다', 'info'); draw(r2);
           }).catch(function(err){ showToast('적지 못했습니다: ' + (err && err.message ? err.message : err), 'error'); });
