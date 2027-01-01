@@ -16835,7 +16835,7 @@ function buildImprovementReport_() {
   if (irOver('환경 감시')) {} else try {
     var ew = envWatchForReport_();
     if (ew) {
-      report.laws = ew.laws; report.precedents = ew.precedents; report.calendar = ew.calendar; report.tech = ew.tech; report.capabilities = ew.capabilities;
+      report.laws = ew.laws; report.precedents = ew.precedents; report.calendar = ew.calendar; report.tech = ew.tech;
       report.envWatchAt = ew.at;
       ew.head.forEach(function (h) { headline.push(h); });
       report.candidateCount += ew.count;
@@ -16844,7 +16844,6 @@ function buildImprovementReport_() {
       report.guide.push('calendar(📅 연례 고시): 코드확인 문구가 있는 항목은 코드의 연도별 표(DEPRECIATION_TABLE·BUILDING_BASE_PRICE_연도·LS_BOK_RATES_ 등)를 공식 고시 원문으로 갱신하는 고침. 숫자는 반드시 원문 확인(추정 금지).');
       report.guide.push('tech(🔧 기술 환경): 모델 ID 없어짐 경고는 최우선 — 같은 등급 최신 모델로 MODEL_CONFIG·DEFAULT_MODEL·HIGH_MODEL·LIGHT_MODEL을 바꾸는 고침. API 키 이상은 코드 수정 대상이 아니라 준비 줄에 "세무사님 확인 필요"로.');
       report.guide.push('엔진 의존 조문 지도: Code.js·manage/taxcalc*.html을 고친 가지에는 node tools/build-engine-law-map.js 로 다시 만든 gs-backend/EngineLawMap.js도 함께 넣는다(법령 감시의 "영향 계산함수" 표시가 최신 코드를 따르게).');
-      report.guide.push('capabilities(🛰️ 새로 가능해진 기술):docs/blocked-capabilities.md의 막힌 기능 표와 대조해, 대안이 생겼으면 시범 구현(무료 범위·비용·개인정보 명시, 고객 자료를 무료 외부 AI로 보내는 대안 금지), 관련만 있으면 그 표의 관찰란 갱신.');
     }
   } catch (e) { report.envWatch = { error: String(e && e.message || e).slice(0, 200) }; }
   irMark('환경 감시');

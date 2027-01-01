@@ -10,10 +10,10 @@
 //           반복된 유료 AI 질문 / 법령 개정(EnvWatch 결과 → 그 조문을 인용한 파일) / 쓰인 횟수(템플릿)·읽힌 횟수(지침).
 //     틀린 경로·도구·조문·옛 방식은 시스템 자기점검(SysAudit.js sysAuditRules_)과 **같은 함수**로 본다 — 지침은 그 점검 결과를 그대로 읽고,
 //     템플릿은 같은 함수에 템플릿 본문을 넣어 돌린다(그 파일이 서버에 없으면 이 부분만 건너뛰고 "자기점검 결과 없음"으로 적는다).
-//  ② 주간 웹 Claude Code 루틴(구독): 개선 후보 보고서의 knowhow(knhForReport_)를 읽어 신규·수정 초안·폐기 제안을
-//     gs-backend/knowhow/ 아래 파일 + _index.txt 한 줄로 PR에 올린다(루틴은 드라이브에 직접 못 씀).
-//  ③ 세무사님이 PR 승인 → 「수정 반영」 때 gh_deployApply_가 knhSyncFromGithub_로 그 제안 파일을 드라이브 각 폴더의 "_제안함"에 넣는다(바로 쓰이지 않음).
-//  ④ 설정 › 점검·쓰임 탭 「어젯밤 점검」 카드 「지침·템플릿 제안 대기」(manage/knowhow.html)에서 보기·차이 보기 → ✅ 채택(이전 판은 "_이전판") / ✏ 작성관리에서 고쳐서 채택 / ✖ 반려(사유 → 다음 루틴이 읽음),
+//  ② 이 PC의 밤 작업(구독, 월요일 밤 — tools/selfinnov-night.md 4절): 개선 후보 보고서의 knowhow(knhForReport_)를 읽어 신규·수정 초안·폐기 제안을
+//     gs-backend/knowhow/ 아래 파일 + _index.txt 한 줄로 가지에 올린다.
+//  ③ 세무사님이 [반영] → main에 올린 뒤 배포 기록(tools/mark-deployed.js → gh_sync_docs, 단추로는 gh_deployApply_)이 knhSyncFromGithub_로 그 제안 파일을 드라이브 각 폴더의 "_제안함"에 넣는다(바로 쓰이지 않음).
+//  ④ 설정 › 점검·쓰임 탭 「어젯밤 점검」 카드 「지침·템플릿 제안 대기」(manage/knowhow.html)에서 보기·차이 보기 → ✅ 채택(이전 판은 "_이전판") / ✏ 작성관리에서 고쳐서 채택 / ✖ 반려(사유 → 다음 밤 작업이 읽음),
 //     폐기 제안은 ✅ 폐기(지우지 않고 그 폴더 "_폐기"로 옮김) / ✖ 유지. 처리한 제안 파일은 "_제안함/_처리됨"으로 옮긴다(지우지 않음).
 // 저장: 총괄관리자/_지침정비/ — 정비판정_최신.json(판정·현황판), _정비상태.json(법령 개정 누적·본 사건), _제안목록.json(제안 원장), _제안결정기록.json(결정)
 // 순수 함수(knhCoverage_·knhJudge_·knhParseIndex_·knhMask_·knhChangeRatio_)는 드라이브를 모른다 — tools/knowhow-check.js가 node에서 실제 드라이브 목록으로 같은 함수를 돌린다.
@@ -545,7 +545,7 @@ function knhNightly_(opts) {
 }
 
 // [2026-11-12] 판정 결과 중 세무사님 결정이 필요한 것 → 확인조치사항 「결정할 것」(대시보드 「답하실 것」 카드) — 같은 줄이 있으면(끝난 것 포함) 다시 올리지 않는다.
-//  올리는 것: ① [판단 대기] 표시가 남은 파일 ② 지침이 하나도 없는 업무(세목 범위를 넣을지 — 사업 세목 등). 고칠 것·폐기 후보·빈 템플릿은 Claude·주간 루틴 몫이라 올리지 않는다.
+//  올리는 것: ① [판단 대기] 표시가 남은 파일 ② 지침이 하나도 없는 업무(세목 범위를 넣을지 — 사업 세목 등). 고칠 것·폐기 후보·빈 템플릿은 밤 작업 몫이라 올리지 않는다.
 function knhRaiseDecisions_(res) {
   if (typeof followupGet_ !== 'function' || typeof followupChange_ !== 'function') return { skipped: '확인조치사항 함수 없음' };
   var want = [];
@@ -581,7 +581,7 @@ function knhJudgeDecisions_() { var d = knhReadJson_(KNH_JUDGE_DEC_, { items: []
 function knhJudgeDecide_(body) {
   var kind = String(body && body.kind || ''), name = String(body && body.name || ''), md5 = String(body && body.md5 || ''), decision = String(body && body.decision || ''), reason = String(body && body.reason || '').trim().slice(0, 500);
   if (KNH_KINDS_.indexOf(kind) === -1 || !name || ['keep', 'retire'].indexOf(decision) === -1) return { error: '무엇을 할지 알 수 없습니다.' };
-  if (decision === 'keep' && !reason) return { error: '바꾸지 않는 사유를 한 줄 적어 주세요 — 판정 줄에 남고 주간 루틴이 읽습니다.' };
+  if (decision === 'keep' && !reason) return { error: '바꾸지 않는 사유를 한 줄 적어 주세요 — 판정 줄에 남고 밤 작업이 읽습니다.' };
   return withLock_(15000, function () {
     var at = knhNow_(), folder = knhFolder_(kind);
     if (!folder) return { error: kind + ' 폴더를 찾지 못했습니다.' };
@@ -725,7 +725,7 @@ function knhSyncFromGithub_(sha) {
       if (old) { old.setContent(text); fileId = old.getId(); }
       else fileId = inbox.createFile(Utilities.newBlob(text, 'text/markdown', e.대상)).getId();
     }
-    led.items.push({ id: e.id, 종류: e.종류, 작업: e.작업, 대상: e.대상, 이유: e.이유, 기준md5: e.기준md5, fileId: fileId, at: at, sha: String(sha).slice(0, 7), 출처: '주간 루틴', 상태: '대기' });
+    led.items.push({ id: e.id, 종류: e.종류, 작업: e.작업, 대상: e.대상, 이유: e.이유, 기준md5: e.기준md5, fileId: fileId, at: at, sha: String(sha).slice(0, 7), 출처: '밤 작업', 상태: '대기' });
     out.넣음.push(e.id + ' ' + e.작업 + ' ' + e.대상);
   });
   if (out.넣음.length) knhWriteJson_(KNH_LEDGER_, led);
@@ -733,7 +733,7 @@ function knhSyncFromGithub_(sha) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// 개선 후보 보고서(주간 루틴이 읽음) — Code.js buildImprovementReport_가 부른다
+// 개선 후보 보고서(밤 작업이 읽음) — Code.js buildImprovementReport_가 부른다
 // ---------------------------------------------------------------------------------------------
 function knhForReport_() {
   var r = knhReadJson_(KNH_RESULT_, null);
@@ -742,7 +742,7 @@ function knhForReport_() {
   try { pend = knhProposals_(); } catch (e) { }
   var t = r.totals || {};
   if (!r.ran) head.push('📚 지침·템플릿 정비 판정 안 됨 — ' + (r.reason || '이유 모름'));
-  else head.push('📚 지침·템플릿 정비 — 수정 필요 ' + (t['수정 필요'] || 0) + '(급함 ' + (t.급함 || 0) + ', [확인 필요]만 ' + (t.보완만 || 0) + ') · 폐기 후보 ' + (t['폐기 후보'] || 0) + ' · 빈칸(신규 필요) ' + (t.신규필요 || 0) + (pend.length ? ' · 세무사님 승인 대기 ' + pend.length : '') + ' — 주간 루틴이 초안 PR');
+  else head.push('📚 지침·템플릿 정비 — 수정 필요 ' + (t['수정 필요'] || 0) + '(급함 ' + (t.급함 || 0) + ', [확인 필요]만 ' + (t.보완만 || 0) + ') · 폐기 후보 ' + (t['폐기 후보'] || 0) + ' · 빈칸(신규 필요) ' + (t.신규필요 || 0) + (pend.length ? ' · 세무사님 승인 대기 ' + pend.length : '') + ' — 밤 작업이 초안을 만듦');
   var cutoff = Utilities.formatDate(new Date(Date.now() - 90 * 86400000), 'Asia/Seoul', 'yyyy-MM-dd');
   var decisions = knhDecisions_().items.filter(function (d) { return String(d.at) >= cutoff; });
   var led = knhLedger_().items.map(function (x) { return { id: x.id, 종류: x.종류, 작업: x.작업, 대상: x.대상, 상태: x.상태 }; });
@@ -1433,8 +1433,8 @@ function knhClsNightly_(opts) {
 // =========================================================
 // [2026.10.13] 환경 감시 — 세법·예규판례·연례 고시·기술 환경 변화에 job이 스스로 적응하기 위한 "야간 감시"(토큰 0)
 // 세무사님 판단: 시스템 존속은 "법령~예규판례 변경과 도구 최신기술에 얼마나 신속정확하게 적응하느냐"에 달렸다.
-// 원칙: 감시·수집은 매일/매주 밤 job이 무료 API·공개 페이지로(토큰 0), 판단·수정은 주간 웹 Claude Code 루틴(구독)이 PR로,
-//       반영은 세무사님 Merge 후 「수정 반영」. 결과는 개선 후보 보고서(_개선후보.json)의 laws·precedents·calendar·tech·capabilities 항목.
+// 원칙: 감시·수집은 매일/매주 밤 job이 무료 API·공개 페이지로(토큰 0), 판단·수정은 이 PC의 밤 작업(구독)이 가지와 [반영] 카드로,
+//       반영은 세무사님 Merge 후 「수정 반영」. 결과는 개선 후보 보고서(_개선후보.json)의 laws·precedents·calendar·tech 항목.
 // 상태(직전 법령 판·조문 지문·마지막으로 본 날짜)는 개선 후보 보고서와 같은 폴더의 _환경감시상태.json에 둔다.
 // =========================================================
 var ENV_WATCH_LAWS_ = ['소득세법', '소득세법 시행령', '소득세법 시행규칙', '상속세 및 증여세법', '상속세 및 증여세법 시행령', '상속세 및 증여세법 시행규칙',
@@ -1952,8 +1952,6 @@ var ENV_KEY_CATALOG_ = [
   { k: 'GOOGLE_BLOG_REFRESH_TOKEN', use: '구글 블로그 자동 발행', url: '', bad: '구글 블로그', opt: 1, nos: 1, how: '보고서들 › 구글 블로그 다시 로그인' },
   { k: 'GOOGLE_BIZ_REFRESH_TOKEN', use: '구글 비즈니스 프로필', url: '', bad: '구글 비즈니스', opt: 1, nos: 1, how: 'API 접근 승인 대기' },
   { k: 'KAKAO_WEBHOOK_KEY', use: '카카오 알림 받기 입구', url: '', bad: 'KAKAO_WEBHOOK_KEY', opt: 1, sys: 1 },
-  { k: 'IMPROVE_READ_TOKEN', use: '주간 개선 보고서 읽기(웹 루틴)', url: '', bad: 'IMPROVE_READ_TOKEN', opt: 1, sys: 1 },
-  { k: 'ROUTINE_FIRE_TOKEN', use: '일괄처리 「지금 처리」·아침 8시 아닌 처리 시각', url: 'https://claude.ai/code/routines', bad: '일괄처리 열쇠', opt: 1, how: '설정 › 점검·쓰임 탭 「셀프개선 장부」 카드 「열쇠 넣기」' },
   { k: 'ADMIN_CODE', use: '관리 비밀번호', sys: 1, need: 1 },
   { k: 'API_SECRET', use: '화면 ↔ 서버 비밀 열쇠', sys: 1, need: 1 },
   { k: 'SESSION_SIGN_KEY', use: '로그인 표 서명 열쇠', sys: 1, opt: 1 },
@@ -2081,132 +2079,11 @@ function envKeySet_(body) {
   return { success: true, 시험: c.live ? '시험 호출 통과' : '다음 밤 감시(새벽 4시)에서 확인' };
 }
 
-// ---------- 5) 새로 가능해진 기술 수집(능력 정찰, 매주) ----------
-// 공개 릴리스 노트·변경 페이지(로그인·유료 불필요)만. 날짜 제목 아래 내용 중 관심 낱말이 든 것만 모은다.
-var ENV_CAP_SOURCES_ = [
-  { id: 'claude', name: 'Claude(Anthropic) 릴리스 노트', url: 'https://docs.claude.com/en/release-notes/overview', type: 'html' },
-  { id: 'gemini', name: 'Gemini API 변경 내역', url: 'https://ai.google.dev/gemini-api/docs/changelog.md.txt', page: 'https://ai.google.dev/gemini-api/docs/changelog', type: 'md' },
-  { id: 'gcpgemini', name: 'Google Cloud Gemini 릴리스 노트', url: 'https://cloud.google.com/feeds/gemini-release-notes.xml', type: 'rss' },
-  { id: 'vision', name: 'Google Cloud Vision(OCR) 릴리스 노트', url: 'https://cloud.google.com/feeds/vision-release-notes.xml', type: 'rss' },
-  { id: 'gas', name: 'Apps Script 릴리스 노트', url: 'https://developers.google.com/apps-script/release-notes', type: 'html' },
-  { id: 'chromeai', name: '크롬 내장 AI(Prompt·Summarizer·Translator 등)', url: 'https://developer.chrome.com/docs/ai/built-in-apis', type: 'page' },
-  { id: 'chromeext', name: '크롬 확장프로그램 새 기능', url: 'https://developer.chrome.com/docs/extensions/whats-new.md.txt', page: 'https://developer.chrome.com/docs/extensions/whats-new', type: 'md' },
-  { id: 'chromeblog', name: '크롬 개발자 블로그', url: 'https://developer.chrome.com/static/blog/feed.xml', type: 'rss' },
-  { id: 'datagokr', name: '공공데이터포털 신규·수정 API(국세·부동산·등기·주민등록)', type: 'datagokr', keywords: ['국세', '부동산 거래', '공시가격', '건축물대장', '등기', '토지대장', '주민등록', '가족관계', '상속', '사업자등록'] }
-];
-var ENV_CAP_INTEREST_RE_ = /(ocr|document ai|vision|pdf|handwrit|korean|한국어|batch|discount|price|pricing|cheaper|free tier|deprecat|retire|shut ?down|new model|model|prompt api|summarizer|translator|writer|rewriter|language detector|on-device|gemini nano|built-in ai|extension|side ?panel|offscreen|scripting|downloads|urlfetch|drive|docs|sheets|quota|limit|apps script|structured output|citation|files api|token|cache|caching)/i;
-var ENV_MONTHS_ = { january: 1, february: 2, march: 3, april: 4, may: 5, june: 6, july: 7, august: 8, september: 9, october: 10, november: 11, december: 12 };
+// ---------- 5) 새 기술 찾기는 성능개발팀의 tools/perf-scout.js로 옮김 [2027-01-02] — 이 PC의 밤 작업이 주마다 돌리고 _성능찾기.json에 적는다(서버 실행 시간을 아낌) ----------
 function envStripHtml_(s) { return String(s || '').replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#(x[0-9a-f]+|\d+);/gi, function (m, n) { return String.fromCharCode(n.charAt(0).toLowerCase() === 'x' ? parseInt(n.slice(1), 16) : parseInt(n, 10)); }).replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim(); }
-function envParseDate_(s) {
-  var m = /(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2}),?\s+(\d{4})/i.exec(s);
-  if (m) return m[3] + ('0' + ENV_MONTHS_[m[1].toLowerCase()]).slice(-2) + ('0' + m[2]).slice(-2);
-  m = /\b(january|february|march|april|may|june|july|august|september|october|november|december)-(\d{1,2})-(\d{4})\b/i.exec(s);
-  if (m) return m[3] + ('0' + ENV_MONTHS_[m[1].toLowerCase()]).slice(-2) + ('0' + m[2]).slice(-2);
-  m = /\b(\d{1,2})-(\d{1,2})-(\d{4})\b/.exec(s);
-  if (m) return m[3] + ('0' + m[1]).slice(-2) + ('0' + m[2]).slice(-2);
-  m = /(\d{4})-(\d{2})-(\d{2})/.exec(s);
-  if (m) return m[1] + m[2] + m[3];
-  return '';
-}
-// 날짜 제목(h2·h3 또는 id="october-9-2026" 꼴) 단위로 나눠 [{date, text}]
-function envDatedSections_(html) {
-  var marks = [], re = /<h[23][^>]*>([\s\S]*?)<\/h[23]>|id="((?:january|february|march|april|may|june|july|august|september|october|november|december)-\d{1,2}-\d{4})"/gi, m;
-  while ((m = re.exec(html))) {
-    var d = envParseDate_(m[2] || envStripHtml_(m[1]) || '') || (m[0].match(/id="([^"]+)"/) ? envParseDate_(m[0].match(/id="([^"]+)"/)[1]) : '');
-    if (d) marks.push({ at: m.index, end: re.lastIndex, d: d });
-  }
-  var out = [];
-  marks.forEach(function (k, i) {
-    if (i && marks[i - 1].d === k.d && k.at - marks[i - 1].at < 400) return; // 같은 날짜가 바로 겹쳐 잡힌 것
-    var next = i + 1 < marks.length ? marks[i + 1].at : Math.min(html.length, k.end + 20000);
-    out.push({ date: k.d, text: envStripHtml_(html.slice(k.end, next)).slice(0, 700) });
-  });
-  return out;
-}
-// [2026-12-30] 글(마크다운)로 주는 페이지 — 날짜가 제목에 있거나(제미나이 「## December 22, 2026」) 제목 바로 아래 「Posted on …」에 있다(크롬 확장프로그램).
-//  HTML 화면은 모양이 바뀌면 날짜가 하나도 안 잡혔다(제미나이는 10-30부터, 크롬 확장프로그램은 2021년 글 하나만).
-function envDatedMd_(md) {
-  var s = String(md || '').replace(/\r\n?/g, '\n'), marks = [], re = /^#{2,3} +(.+)$/gm, m;
-  while ((m = re.exec(s))) {
-    var title = m[1].replace(/\s*\{#[^}]*\}\s*$/, ''), after = /^\s*(?:Posted|Published|Updated) on ([^\n]+)/i.exec(s.slice(re.lastIndex, re.lastIndex + 200));
-    var inTitle = /^[A-Za-z]+ \d{1,2},? \d{4}$/.test(title.trim()) ? envParseDate_(title) : '', d = inTitle || (after ? envParseDate_(after[1]) : '');
-    if (d) marks.push({ at: m.index, end: re.lastIndex + (inTitle ? 0 : after[0].length), d: d, title: inTitle ? '' : title });
-  }
-  return marks.map(function (k, i) {
-    var body = s.slice(k.end, i + 1 < marks.length ? marks[i + 1].at : k.end + 20000);
-    var t = ((k.title ? k.title + ' — ' : '') + body).replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/^#+ +|\*\*|`/gm, '').replace(/^\s*[*-] +/gm, '').replace(/\s+/g, ' ').trim();
-    return { date: k.d, text: t.slice(0, 700) };
-  });
-}
-function envWatchCapabilities_(state, deadline) {
-  state.cap = state.cap || {};
-  var found = [], status = [], broken = [];
-  var floor = Utilities.formatDate(new Date(Date.now() - 45 * 86400000), 'Asia/Seoul', 'yyyyMMdd');
-  ENV_CAP_SOURCES_.forEach(function (src) {
-    if (Date.now() > deadline) { status.push(src.name + ': 시간 부족(다음 주)'); return; }
-    var st = state.cap[src.id] || {}, last = st.last || floor, newest = last;
-    try {
-      if (src.type === 'datagokr') {
-        var seen = st.seen || {}, first = !st.seen, cnt = 0;
-        src.keywords.forEach(function (kw) {
-          var r = envFetch_('https://www.data.go.kr/tcs/dss/selectDataSetList.do?dType=API&sort=updtDt&perPage=20&keyword=' + encodeURIComponent(kw));
-          if (r.code !== 200) return;
-          var re = /<a href="\/data\/(\d+)\/openapi\.do">([\s\S]*?)<\/a>[\s\S]*?수정일<\/strong>\s*([\d-]{10})/g, m;
-          while ((m = re.exec(r.text))) {
-            var id = m[1], title = envStripHtml_(m[2]), d = m[3].replace(/-/g, '');
-            if (seen[id] === d) continue;
-            var isNew = !seen[id];
-            seen[id] = d;
-            if (!first && d >= last) { found.push({ 출처: src.name, 날짜: d, 제목: title + (isNew ? ' (신규 등록)' : ' (수정)'), 링크: 'https://www.data.go.kr/data/' + id + '/openapi.do', 낱말: kw }); cnt++; }
-            if (d > newest) newest = d;
-          }
-        });
-        st.seen = seen; st.last = newest;
-        status.push(src.name + ': ' + (first ? '기준 목록 저장(다음 주부터 신규 비교)' : cnt + '건'));
-      } else {
-        var r2 = envFetch_(src.url);
-        if (r2.code !== 200) { status.push(src.name + ': 읽기 실패(' + r2.code + ')'); return; }
-        var secs = [];
-        if (src.type === 'rss') {
-          var ir = /<(item|entry)>([\s\S]*?)<\/\1>/g, it;
-          while ((it = ir.exec(r2.text))) {
-            var body = it[2];
-            var t = envStripHtml_((/<title[^>]*>([\s\S]*?)<\/title>/.exec(body) || [])[1] || '').replace(/^<!\[CDATA\[|\]\]>$/g, '');
-            var dRaw = (/<(pubDate|updated|published)>([^<]+)</.exec(body) || [])[2] || '';
-            var dd = dRaw ? Utilities.formatDate(new Date(dRaw), 'Asia/Seoul', 'yyyyMMdd') : '';
-            var desc = envStripHtml_(((/<(description|content|summary)[^>]*>([\s\S]*?)<\/\1>/.exec(body) || [])[2] || '').replace(/<!\[CDATA\[|\]\]>/g, ''));
-            var link = envStripHtml_((/<link>([^<]+)<\/link>/.exec(body) || /<link[^>]*href="([^"]+)"/.exec(body) || [])[1] || '');
-            if (dd) secs.push({ date: dd, text: (t + ' — ' + desc).slice(0, 700), link: link });
-          }
-        } else if (src.type === 'page') {
-          // 날짜 제목이 없는 안내 페이지 — 본문 지문이 바뀌면 "바뀜"으로만 알린다
-          var txt = envStripHtml_(r2.text), hsh = envHash_(txt.slice(0, 60000));
-          if (st.hash && st.hash !== hsh) found.push({ 출처: src.name, 날짜: envToday_(), 제목: '페이지 내용이 바뀜 — 새 API·지원 범위 변화 확인', 링크: src.url });
-          st.hash = hsh; state.cap[src.id] = st; status.push(src.name + ': ' + (st.hash ? '지문 비교' : '기준 저장'));
-          return;
-        } else secs = src.type === 'md' ? envDatedMd_(r2.text) : envDatedSections_(r2.text);
-        // [2026-12-30] 날짜를 하나도 못 찾으면 「0건」이 아니라 못 읽은 것 — 두 달 동안 새 소식이 없는 것처럼 보였다
-        if (!secs.length) { broken.push(src.name); status.push(src.name + ': 날짜를 못 찾음(페이지 모양이 바뀐 듯)'); return; }
-        var cnt2 = 0;
-        secs.forEach(function (s) {
-          if (s.date <= last) return;
-          if (s.date > newest) newest = s.date;
-          if (!ENV_CAP_INTEREST_RE_.test(s.text)) return;
-          cnt2++;
-          found.push({ 출처: src.name, 날짜: s.date, 제목: s.text.slice(0, 300), 링크: s.link || src.page || src.url });
-        });
-        st.last = newest;
-        status.push(src.name + ': ' + cnt2 + '건');
-      }
-    } catch (e) { status.push(src.name + ': 오류 ' + String(e && e.message || e).slice(0, 60)); }
-    state.cap[src.id] = st;
-  });
-  found.sort(function (a, b) { return b.날짜.localeCompare(a.날짜); });
-  return { items: found.slice(0, 40), status: status, broken: broken };
-}
 
 // ---------- 묶음 실행 ----------
-// 매일 밤: 법령·기술·달력 / 매주(일요일 밤 또는 지난 실행 후 6일 경과): 예규판례·능력정찰
+// 매일 밤: 법령·기술·달력 / 매주(일요일 밤 또는 지난 실행 후 6일 경과): 예규판례
 // [2027-01-01] 못 본 법만 이어서 — 결과는 그날 감시 결과의 같은 법 줄에 끼워 넣는다. 하루 12번까지
 function envMoreSoon_(state) {
   if (!(state.lawMore || []).length) return;
@@ -2245,12 +2122,12 @@ function runEnvWatch_(opts) {
   if (weeklyDue && Date.now() < deadline + 120000) {
     var wDeadline = Date.now() + 120000;
     try { res.precedents = envWatchPrecedents_(state, wDeadline); } catch (e) { res.precedents = { error: String(e && e.message || e) }; }
-    try { res.capabilities = envWatchCapabilities_(state, wDeadline + 60000); } catch (e) { res.capabilities = { error: String(e && e.message || e) }; }
+    delete state.cap; // 옮긴 새 기술 감시가 남긴 기록
     state.weeklyAt = new Date().toISOString();
     res.weeklyAt = res.at;
   } else {
     // 주간 결과는 다음 주간 실행 때까지 그대로 보여 준다
-    res.precedents = prev.precedents || null; res.capabilities = prev.capabilities || null; res.weeklyAt = prev.weeklyAt || null;
+    res.precedents = prev.precedents || null; res.weeklyAt = prev.weeklyAt || null;
   }
   try { res.lawVision = lawVisionRun_(Math.min(Date.now() + 60000, started + 310000)); } catch (e) { res.lawVision = { error: String(e && e.message || e) }; }
   res.secs = Math.round((Date.now() - started) / 1000);
@@ -2287,13 +2164,10 @@ function envWatchForReport_() {
   // [2026-12-05] 위하고 새 공지(서식 개정·신고 기한 연장·점검 등) · 새 FAQ가 쌓이면 도우미 자료(app/wehago-kb.json)를 다시 만들 때
   ((r.wehago && r.wehago.items) || []).forEach(function (w) { head.push('📒 위하고 새 공지 「' + w.제목 + '」(' + w.날짜 + ')'); });
   if (r.wehago && r.wehago.faqNew >= 10) head.push('📒 위하고 고객센터 새 FAQ ' + r.wehago.faqNew + '개 — 도우미 자료 다시 만들기(node tools/build-wehago-kb.js → app 올리기)');
-  var cc = r.capabilities && r.capabilities.items ? r.capabilities.items.length : 0;
-  if (cc) head.push('🛰️ 새로 가능해진 기술 후보 ' + cc + '건(주간)');
-  ((r.capabilities && r.capabilities.broken) || []).forEach(function (n) { head.push('🔧 새 기술 감시 「' + n + '」 못 읽음 — 페이지 모양이 바뀐 듯(EnvWatch.js 읽는 자리 확인)'); });
   // [2026.10.31] 세무사님 "개선후보가 245건이라니 맞는 것인가?" → "권장안대로": 셈에는 고칠 거리만 — 그림 판독 진행 줄(진척 숫자)과
   //  바깥 서버 일시 장애(5xx 응답·연결 끊김, 다음 밤에 저절로 풀림)는 보여 주기만 하고 세지 않는다
   var notWork = head.filter(function (h) { return /^👁 /.test(h) || (/^🔧 /.test(h) && /응답 (5\d\d|없음)|Bad Gateway|Service Unavailable|timed? ?out|시간 초과/i.test(h) && !/고장\(\d+일째\)/.test(h)); }).length; // [2026.12.23] 사흘 넘은 고장은 셈
-  return { at: r.at, head: head, laws: r.laws, forms: r.forms, refs: r.refs, lawVision: r.lawVision, precedents: r.precedents, calendar: r.calendar, tech: r.tech, capabilities: r.capabilities,
+  return { at: r.at, head: head, laws: r.laws, forms: r.forms, refs: r.refs, lawVision: r.lawVision, precedents: r.precedents, calendar: r.calendar, tech: r.tech,
     count: head.length - notWork };
 }
 // 새벽 4시 전용 실행(시간 트리거) — 감시 후 개선 후보 보고서를 다시 만든다(2시 묶음이 만든 보고서에 이 결과를 덧붙이려고)
@@ -3775,7 +3649,6 @@ function si_summarize_(rows, today, url, newIds) {
   var effectN = rows.filter(function (o) { return si_proved_(o) && si_days_(o.confirmed, today) <= 7; }).length;
   var effectDue = rows.filter(function (o) { return o.status === '반영됨' && !/^(man|req):/.test(o.fp) && o.shipped && si_days_(o.shipped, today) > SI_EFFECT_DAYS_ + 3; }).length;
   var top = open.filter(function (o) { return o.who === 'Claude'; }).slice(0, 3).map(function (o) { return { id: o.id, pri: +o.pri, status: o.status, src: o.src, text: String(o.text).slice(0, 120), days: si_days_(o.first, today) }; });
-  var rt = null; try { var rlg = typeof commRoutineLog_ === 'function' ? commRoutineLog_() : null, rl = rlg && rlg.last; if (rlg && rlg.off) rt = { off: rlg.off }; else if (rl && rl.date) rt = { date: String(rl.date).slice(0, 10), weeks: rlg.cycleSaved && !rlg.missing ? 0 : Math.floor(si_days_(rl.date, today) / 7), missing: !!rlg.missing }; } catch (e) {}
   // [2026-12-22 고리 고침] 고리 한 바퀴 점검(SelfInnov.js sv_loop_)용 — 반영 뒤 21일 넘게 「반영됨」에 머문 줄·마지막 효과 확인 날
   // [2026.12.29 S-0231] 개선요구(req:) 줄은 세무사님이 「잘 됨 — 끝」을 누르셔야 닫힌다 — 고리가 막힌 것으로 세지 않고 따로 센다(reqWait)
   var over21 = rows.filter(function (o) { return o.status === '반영됨' && !/^man:/.test(o.fp) && o.shipped && si_days_(o.shipped, today) > 21; });
@@ -3787,14 +3660,14 @@ function si_summarize_(rows, today, url, newIds) {
   var mine = open.filter(function (o) { return o.who === '세무사님'; }).length;
   var newUrgent = rows.filter(function (o) { return (newIds || []).indexOf(o.id) !== -1 && +o.pri === 1; }).map(function (o) { return o.id + ' ' + String(o.text).slice(0, 60); });
   return { at: Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm'), url: url || '', count: cnt, open: open.length, urgent: urgent.length, again: cnt['다시 생김'] || 0,
-    oldest: oldest, okMonth: okMonth, top: top, routine: rt, newUrgent: newUrgent, total: rows.length, stuckShip: stuckShip, lastConfirm: lastConfirm, overdue: overdue, mine: mine,
+    oldest: oldest, okMonth: okMonth, top: top, newUrgent: newUrgent, total: rows.length, stuckShip: stuckShip, lastConfirm: lastConfirm, overdue: overdue, mine: mine,
     work: si_work_(rows, today), loopMonth: loopMonth, loopLast: loops.slice(0, 3).map(function (o) { return o.id; }), effectN: effectN, effectDue: effectDue, reqWait: reqWait };
 }
 function si_summary_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('SELFIMP_SUM') || 'null'); } catch (e) { return null; } }
 // PC Claude 세션 시작용 — _AI대화기록/_셀프개선_요약.json(훅이 읽어 「장부 위 3줄」로 붙임, 고객 이름은 보고서가 이미 가림)
 function si_writeTop_(sum) {
   var folder = ai_convFolder_(), name = '_셀프개선_요약.json', it = folder.getFilesByName(name);
-  var body = JSON.stringify({ at: sum.at, url: sum.url, open: sum.open, urgent: sum.urgent, again: sum.again, oldest: sum.oldest, top: sum.top, routine: sum.routine, work: sum.work, loopMonth: sum.loopMonth, loopLast: sum.loopLast });
+  var body = JSON.stringify({ at: sum.at, url: sum.url, open: sum.open, urgent: sum.urgent, again: sum.again, oldest: sum.oldest, top: sum.top, cycle: si_cycleForNight_(), work: sum.work, loopMonth: sum.loopMonth, loopLast: sum.loopLast });
   if (it.hasNext()) it.next().setContent(body); else folder.createFile(name, body, 'application/json');
 }
 // ㉥ 긴급 건의가 3일 넘게 「새로」면 하루 한 번 텔레그램
@@ -3842,112 +3715,46 @@ function si_get_(body) {
   var book = si_book_(), rows = si_read_(book.sh), today = si_today_();
   var sum = si_summary_() || si_summarize_(rows, today, book.url, []);
   sum.url = book.url;
-  return { ok: true, summary: sum, cycle: si_cycle_(), rows: rows.map(function (o) { o.days = si_days_(o.first, today); delete o.fp; return o; }) };
+  return { ok: true, summary: sum, cycle: si_cycle_(), night: typeof commNightRun_ === 'function' ? commNightRun_() : null, rows: rows.map(function (o) { o.days = si_days_(o.first, today); delete o.fp; return o; }) };
 }
-// ── [2026-12-29 일괄처리 주기] 세무사님 「설정탭에서 일괄처리의 처리주기를 설정할 수 있도록 개선해 달라」
-//  개선 후보·건의를 한꺼번에 고치는 일(웹 Claude Code 「job 개선 후보 처리」)을 어느 날 할지 — 설정 › 점검·쓰임 탭 「셀프개선 장부」 카드에서 고름.
-//  아침 8시: Claude 쪽 예약이 매일 깨어나 tools/improve-report.js로 이 값을 묻고, 정한 날이 아니면 바로 끝낸다(서버가 Claude 쪽 예약 시각을 바꿀 수는 없어서).
-//  다른 시각·「지금 처리」: 1분 예약(si_fireTick_)이나 단추가 그 예약을 바로 깨운다 — 세무사님이 claude.ai에서 만든 열쇠(속성 ROUTINE_FIRE_TOKEN)가 있어야 함.
-//  속성 IMPROVE_CYCLE = {mode:'week'|'day'|'off', days:[0=일…6=토], hour:0~23, at:'고르신 날', ts:고르신 때} · 고르신 적 없으면 매주 월요일 아침 8시.
-var SI_CYCLE_HOUR_ = 8;
-// nowMs = 지금(밀리초). 시각은 모두 한국 시각으로 셈
+// ── [2026-12-29 처리 주기 · 2027-01-02 밤 작업 하나로] 세무사님 「처리주기를 설정할 수 있도록」 → 「종전 일하는 방식을 모두 새로운 일하는 방식으로 변경하라」
+//  새 고침을 만드는 밤을 설정 › 점검·쓰임 탭 「셀프개선 장부」 카드에서 고른다. 고치는 손은 이 PC의 밤 작업(새벽 2시 전, tools/selfinnov-night.md) 하나 —
+//  웹 예약(「job 개선 후보 처리」)·깨우는 열쇠·1분마다 시각 보기는 걷었다. 밤 작업은 날마다 깨어나고, 고르신 밤이 아니면 🚨 긴급 건의 말고는 새 고침을 만들지 않는다([반영] 올리기·팀 지시는 그대로).
+//  속성 IMPROVE_CYCLE = {mode:'week'|'day'|'off', days:[0=일…6=토], at:'고르신 날'} · 고르신 적 없으면 매일. 밤 작업은 _셀프개선_요약.json의 cycle로 읽는다.
+var SI_NIGHT_HOUR_ = 2; // 그날 밤 작업은 새벽 2시 전에 시작하므로, 2시가 지나면 다음 밤을 셈
+// nowMs = 지금(밀리초). 날짜는 모두 한국 시각으로 셈
 function si_cycleOf_(saved, nowMs) {
   var o = null; try { o = typeof saved === 'string' ? JSON.parse(saved || 'null') : saved; } catch (e) { o = null; }
   var ok = !!(o && (o.mode === 'day' || o.mode === 'off' || (o.mode === 'week' && Array.isArray(o.days) && o.days.length)));
-  var mode = ok ? o.mode : 'week', DN = '일월화수목금토', k = new Date(nowMs + 9 * 3600000), h = k.getUTCHours();
-  var H = ok && typeof o.hour === 'number' && o.hour % 1 === 0 && o.hour >= 0 && o.hour <= 23 ? o.hour : SI_CYCLE_HOUR_;
-  var days = mode === 'day' ? [1, 2, 3, 4, 5, 6, 0] : mode === 'off' ? [] : ok ? [1, 2, 3, 4, 5, 6, 0].filter(function (d) { return o.days.indexOf(d) !== -1; }) : [1];
+  var mode = ok ? o.mode : 'day', DN = '일월화수목금토', k = new Date(nowMs + 9 * 3600000), h = k.getUTCHours();
+  var days = mode === 'day' ? [1, 2, 3, 4, 5, 6, 0] : mode === 'off' ? [] : [1, 2, 3, 4, 5, 6, 0].filter(function (d) { return o.days.indexOf(d) !== -1; });
   var day = function (n) { var d = new Date(k.getTime() + n * 86400000); return { s: d.toISOString().slice(0, 10), w: d.getUTCDay() }; };
-  var next = '', lastDue = '', i, d;
-  for (i = h < H ? 0 : 1; i <= 7 && !next; i++) { d = day(i); if (days.indexOf(d.w) !== -1) next = d.s; }
-  // 마지막으로 돌았어야 할 날 — 두 시간 여유를 두고 셈(밤 10·11시는 자정을 넘겨 셈)
-  for (i = h >= H + 2 ? 0 : h >= H - 22 ? 1 : 2; i <= 8 && !lastDue; i++) { d = day(-i); if (days.indexOf(d.w) !== -1) lastDue = d.s; }
+  var next = '', i, d;
+  for (i = h < SI_NIGHT_HOUR_ ? 0 : 1; i <= 7 && !next; i++) { d = day(i); if (days.indexOf(d.w) !== -1) next = d.s; }
   var label = mode === 'off' ? '쉬기' : days.length === 7 ? '매일' : '매주 ' + days.map(function (x) { return DN.charAt(x); }).join('·') + '요일';
-  return { mode: mode, days: days, label: label, hour: H, due: days.indexOf(day(0).w) !== -1, next: next, nextDay: next ? DN.charAt(new Date(next + 'T00:00:00Z').getUTCDay()) : '', lastDue: lastDue, saved: ok, at: ok ? String(o.at || '') : '', ts: ok ? Number(o.ts) || 0 : 0 };
+  return { mode: mode, days: days, label: label, due: days.indexOf(day(0).w) !== -1, next: next, nextDay: next ? DN.charAt(new Date(next + 'T00:00:00Z').getUTCDay()) : '', saved: ok, at: ok ? String(o.at || '') : '' };
 }
-// pub = 로그인 없는 보고서 입구로 나가는 답 — 열쇠 유무·마지막 깨움은 빼고
-function si_cycle_(pub) {
-  var P = PropertiesService.getScriptProperties(), c = si_cycleOf_(P.getProperty('IMPROVE_CYCLE'), Date.now());
-  if (!pub) { c.hasKey = !!P.getProperty('ROUTINE_FIRE_TOKEN'); c.fire = si_fireLast_(); }
-  return c;
-}
+function si_cycle_() { return si_cycleOf_(PropertiesService.getScriptProperties().getProperty('IMPROVE_CYCLE'), Date.now()); }
 function si_cycleSet_(c) {
   var mode = String(c && c.mode || ''), days = (Array.isArray(c && c.days) ? c.days : []).map(Number).filter(function (d, i, a) { return d >= 0 && d <= 6 && d % 1 === 0 && a.indexOf(d) === i; });
-  if (['week', 'day', 'off'].indexOf(mode) === -1) return { ok: false, error: '처리 주기가 올바르지 않음' };
-  if (mode === 'week' && !days.length) return { ok: false, error: '처리할 요일을 하나 이상 골라 주세요' };
-  var hour = c.hour === undefined || c.hour === null ? SI_CYCLE_HOUR_ : Number(c.hour), P = PropertiesService.getScriptProperties();
-  if (!(hour >= 0 && hour <= 23 && hour % 1 === 0)) return { ok: false, error: '처리 시각이 올바르지 않음' };
-  if (mode !== 'off' && hour !== SI_CYCLE_HOUR_ && !P.getProperty('ROUTINE_FIRE_TOKEN')) return { ok: false, error: '아침 8시가 아닌 시각은 「열쇠 넣기」를 먼저 해야 합니다' };
-  P.setProperty('IMPROVE_CYCLE', JSON.stringify({ mode: mode, days: mode === 'week' ? days : [], hour: hour, at: si_today_(), ts: Date.now() }));
-  return { ok: true, cycle: si_cycle_() };
-}
-// ── 일괄처리 예약을 바로 깨우기(Claude Code 예약의 API 트리거). 열쇠 값은 어디로도 돌려주지 않고 있음/없음만 알린다
-var SI_FIRE_URL_ = 'https://api.anthropic.com/v1/claude_code/routines/trig_01K6EHE36YV1H7sAUsNzguY3/fire';
-function si_fireLast_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('ROUTINE_FIRE') || 'null'); } catch (e) { return null; } }
-function si_fireKey_(t) {
-  var P = PropertiesService.getScriptProperties(); t = String(t || '').trim();
-  if (!t) {
-    P.deleteProperty('ROUTINE_FIRE_TOKEN');
-    var c = si_cycle_();
-    return { ok: true, cleared: true, cycle: c, note: c.mode !== 'off' && c.hour !== SI_CYCLE_HOUR_ ? '정하신 시각(' + c.hour + '시) 처리는 열쇠가 없어 돌지 않습니다 — 아침 8시로 바꾸거나 열쇠를 다시 넣어 주세요' : '' };
-  }
-  if (!/^sk-ant-oat01-[A-Za-z0-9_-]{20,}$/.test(t)) return { ok: false, error: '열쇠 모양이 아닙니다 — claude.ai 예약 화면에서 만든 「sk-ant-oat01-」로 시작하는 글자를 통째로 붙여 주세요' };
-  P.setProperty('ROUTINE_FIRE_TOKEN', t);
-  return { ok: true, cycle: si_cycle_() };
-}
-function si_fire_(by, nowMs) {
-  var P = PropertiesService.getScriptProperties(), tok = P.getProperty('ROUTINE_FIRE_TOKEN');
-  var rec = { ms: nowMs, at: new Date(nowMs + 9 * 3600000).toISOString().slice(0, 16).replace('T', ' '), by: by, ok: false, err: '', url: '' };
-  if (!tok) rec.err = '열쇠가 없습니다 — 「열쇠 넣기」를 먼저 해 주세요';
-  else {
-    rec.wait = 1; P.setProperty('ROUTINE_FIRE', JSON.stringify(rec)); delete rec.wait;
-    try {
-      var r = UrlFetchApp.fetch(SI_FIRE_URL_, { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
-        headers: { Authorization: 'Bearer ' + tok, 'anthropic-version': '2023-06-01', 'anthropic-beta': 'experimental-cc-routine-2026-04-01' },
-        payload: JSON.stringify({ text: '넥스 설정에서 시작한 일괄처리(' + by + ') — 처리하는 날 확인을 건너뛰고 --now로 보고서를 읽어 처리하세요.' }) });
-      var code = r.getResponseCode(), j = null; try { j = JSON.parse(r.getContentText()); } catch (e) {}
-      if (code === 200) { rec.ok = true; rec.url = String(j && j.claude_code_session_url || ''); }
-      else rec.err = code === 401 || code === 403 ? '열쇠가 맞지 않습니다 — claude.ai에서 새로 만들어 「열쇠 넣기」로 바꿔 주세요' : code === 404 ? 'Claude 쪽 예약을 찾지 못했습니다' : code === 400 ? 'Claude 쪽이 받지 않았습니다 — 그 예약이 꺼져 있는지 봐 주세요' : code === 429 ? 'Claude 쪽 횟수 한도를 넘었습니다 — 한 시간쯤 뒤 다시 눌러 주세요' : 'Claude 쪽 오류(' + code + ') — 잠시 뒤 다시 눌러 주세요';
-    } catch (e) { rec.maybe = 1; rec.err = 'Claude 쪽 답을 받지 못했습니다 — 시작됐을 수도 있으니 claude.ai/code에서 먼저 봐 주세요'; }
-  }
-  P.setProperty('ROUTINE_FIRE', JSON.stringify(rec));
-  return rec;
-}
-// 「지금 처리」 단추 — 10분 안에 이미 시작했으면 겹쳐 시작하지 않음
-function si_fireNow_() {
-  var now = Date.now(), P = PropertiesService.getScriptProperties();
-  if (!P.getProperty('ROUTINE_FIRE_TOKEN')) return { ok: false, needKey: true, error: '「열쇠 넣기」를 먼저 해 주세요' };
-  var g = withLock_(10000, function () {
-    var f = si_fireLast_();
-    if (f && (f.ok || f.wait || f.maybe) && now - f.ms < 600000) return { ok: false, error: '조금 전(' + String(f.at).slice(11) + ')에 이미 시작했습니다 — 10분 뒤 다시 누를 수 있습니다' };
-    P.setProperty('ROUTINE_FIRE', JSON.stringify({ ms: now, at: new Date(now + 9 * 3600000).toISOString().slice(0, 16).replace('T', ' '), by: '지금 처리', ok: false, wait: 1 }));
-    return { ok: true };
+  if (['week', 'day', 'off'].indexOf(mode) === -1) return { ok: false, error: '밤 작업 주기가 올바르지 않음' };
+  if (mode === 'week' && !days.length) return { ok: false, error: '고침을 만들 요일을 하나 이상 골라 주세요' };
+  return withLock_(10000, function () {
+    var P = PropertiesService.getScriptProperties(), old = P.getProperty('IMPROVE_CYCLE');
+    P.setProperty('IMPROVE_CYCLE', JSON.stringify({ mode: mode, days: mode === 'week' ? days : [], at: si_today_() }));
+    // 밤 작업이 읽는 요약 파일에도 바로 — 못 적으면 저장도 물린다(화면과 밤 작업이 서로 다른 주기를 보지 않게)
+    try { si_cycleToFile_(); } catch (e) { if (old) P.setProperty('IMPROVE_CYCLE', old); else P.deleteProperty('IMPROVE_CYCLE'); return { ok: false, error: '밤 작업이 읽는 파일에 적지 못했습니다 — 잠시 뒤 다시 저장해 주세요' }; }
+    return { ok: true, cycle: si_cycle_() };
   });
-  if (!g || !g.ok) return g || { ok: false, error: '잠시 뒤 다시 눌러 주세요' };
-  var r = si_fire_('지금 처리', now);
-  return r.ok ? { ok: true, url: r.url, cycle: si_cycle_() } : { ok: false, error: r.err, cycle: si_cycle_() };
 }
-// 1분 예약에서 — 아침 8시가 아닌 시각을 고르셨으면 그날 그 시각에 한 번. 실패해도 되풀이하지 않고 알린다
-function si_fireTick_(nowMs) {
-  var P = PropertiesService.getScriptProperties(), raw = P.getProperty('IMPROVE_CYCLE');
-  if (!raw) return '';
-  nowMs = nowMs || Date.now();
-  var c = si_cycleOf_(raw, nowMs), k = new Date(nowMs + 9 * 3600000), h = k.getUTCHours(), day = k.toISOString().slice(0, 10);
-  if (!c.saved || !c.due || c.hour === SI_CYCLE_HOUR_ || h < c.hour || h >= c.hour + 3) return '';
-  if (c.ts > Date.parse(day + 'T00:00:00Z') + (c.hour - 9) * 3600000) return ''; // 그 시각이 지난 뒤에 고르셨으면 다음 처리일부터
-  if (P.getProperty('ROUTINE_FIRE_DAY') === day) return '';
-  P.setProperty('ROUTINE_FIRE_DAY', day);
-  var f = si_fireLast_();
-  if (f && (f.ok || f.wait) && nowMs - f.ms < 3 * 3600000) return 'skip'; // 방금 「지금 처리」를 누르셨으면 그것이 그날 몫
-  var r = si_fire_('정하신 시각', nowMs);
-  if (!r.ok) { try { if (tg_ready_()) tg_send_('🛠 개선 일괄처리를 정하신 ' + c.hour + '시에 시작하지 못했습니다.\n' + r.err, { topic: 'sys', alert: { lines: 6, chars: 330 } }); } catch (e) {} }
-  return r.ok ? 'fired' : 'fail';
+function si_cycleForNight_() { var c = si_cycle_(); return { mode: c.mode, days: c.days, label: c.label }; }
+function si_cycleToFile_() {
+  var it = ai_convFolder_().getFilesByName('_셀프개선_요약.json'); if (!it.hasNext()) return; // 아직 없으면 다음 맞추기가 주기까지 함께 씀
+  var f = it.next(), j = JSON.parse(f.getBlob().getDataAsString('UTF-8')); j.cycle = si_cycleForNight_(); f.setContent(JSON.stringify(j));
 }
 // 상태 바꾸기 — 넘김·닫음은 까닭이 꼭 있어야(㉡ 계획서 3-2), 「다시 열기」는 새로로
 function si_set_(body) {
   if (body && body.cycle) return si_cycleSet_(body.cycle);
-  if (body && typeof body.fireToken === 'string') return si_fireKey_(body.fireToken);
-  if (body && body.fireNow) return si_fireNow_();
   var id = String(body && body.id || ''), st = String(body && body.status || ''), why = String(body && body.why || '').trim().slice(0, 200);
   if (SI_STATUS_.indexOf(st) === -1) return { ok: false, error: '상태가 올바르지 않음' };
   if ((st === '넘김' || st === '닫음') && !why) return { ok: false, error: '넘김·닫음은 까닭을 적어야 합니다' };
@@ -4507,20 +4314,6 @@ function jt_gem_(input, body) {
 }
 
 // ── SelfInnov.js ──
-// ============================================================
-// [2026-12-03 셀프혁신] 세무사님 「스스로 성장하는 셀프혁신기능을 구현하고 싶다 … 즉시 또는 야간작업으로 … 하루단위로 대응」
-//  → 검토서(총괄관리자/_기록/셀프혁신_검토서_20261203.html 일곱째 판) → 「권장대로 만들고 커푸배 하라」
-//  → 「내가 더이상 시스템 업그레이드에 신경쓰지 않을 수준으로 구현하라」.
-// 이 파일(서버, AI 비용 0): 셀프혁신 고리의 「재기·모으기」와 「세무사님 단추」를 맡는다. 고치는 손은 이 PC의 밤 작업(Claude 예약 작업).
-//  ① 심장박동 — 밤 일(2·3·4·5시·1분 틱·아침 브리핑)과 PC 밤 작업이 제때 돌았나. 빠지면 셀프개선 장부에 급함 1 줄(si_cands_ 끝에서 sv_cands_).
-//  ② 말씀 대장 — PC가 대화 기록에서 센 세무사님 방향 말씀 18 갈래(_말씀대장.json). 최근 7일 같은 갈래가 3번 넘게 다시 나오면 장부 줄
-//     (세무사님이 같은 말씀을 또 하시기 전에 시스템이 알아채기 — 검토서 3-1·5-3).
-//  ③ 고칠 준비 → 텔레그램 [반영]/[보류] — PC 밤 작업이 고친 판을 시험까지 마쳐 _셀프혁신_준비.json에 적으면, 1분 틱(10분마다)이 한 건씩 단추로 보낸다.
-//     누르신 답은 _셀프혁신_반영.json에 적고, 다음 PC 밤 작업이 [반영]만 정해진 배포 차례대로 올린다(㉤). 올린 결과도 한 번 알린다.
-//  ④ 성적표 한 줄 — 위 셋과 장부를 모아 _셀프혁신_성적표.json(30일)·아침 브리핑 한 줄·속성 SV_CARD.
-// 세법 문장·세액 값·고객 자료는 이 고리가 고치지 않는다(PC 밤 작업 지시문에 ✕로 박음 — 검토서 9절 처방 네 단계).
-// ============================================================
-var SV_DIR_FILES_ = { words: '_말씀대장.json', ready: '_셀프혁신_준비.json', decide: '_셀프혁신_반영.json', card: '_셀프혁신_성적표.json' };
 // 밤에 꼭 돌아야 하는 일 — 이름표는 UsageWatch.js uwAddRun_ 이름 그대로. today = 5시 맞추기 때 이미 돈 것, yday = 어제 돈 것
 // [2026-12-22 고리 고침] due = 그 일이 오늘 끝났어야 하는 시각 — 아침 6시 브리핑 전에 셈하면(2시 밤 점검·4시 밤 감시 안·5시대 성적표) 어제 기록을 본다.
 //  원인: 개선 후보 보고서(이 셈이 함께 돎)는 새벽 2시 밤 점검·4시 밤 감시 「안에서」, 그 일이 끝났다고 적기 전에 다시 만들어진다 →
@@ -4529,7 +4322,6 @@ var SV_BEATS_ = [
   { label: '밤 점검(2시)', when: 'today', due: '06:00' }, { label: '규칙·AI 점검', when: 'today', due: '06:00' }, { label: '밤 감시(4시)', when: 'today', due: '06:00' },
   { label: '1분 틱', when: 'today', due: '00:30' }, { label: '아침 브리핑', when: 'yday' }, { label: 'AI 명단 점검', when: 'yday' }
 ];
-var SV_PC_LATE_H_ = 30;      // PC 밤 작업 준비 파일이 이만큼 안 바뀌면 「안 돎」
 // [2026-12-22 고리 고침] 고리 한 바퀴 점검 기준 — 세무사님 12-22 「도대체 이렇게 개판이 된 것 원인이 뭔가」 → 「원인이 맞다」 → 「권커푸배」
 //  (총괄관리자/_기록/유지보수_성능개선_고리_고칠계획서_20261222.html 다·나 — ㉢ 멈출 때만 하루 한 통 · ㉣ 3일 뒤 다시 · 7일이면 「답하실 것」)
 var SV_LOOP_PC_H_ = 48;      // 고칠 준비(PC 밤 작업) 2일 넘게 안 돎
@@ -4542,7 +4334,9 @@ var SV_WORD_HOT_ = 8, SV_WORD_RISE_ = 1.5; // 최근 7일 같은 갈래 방향 �
 function sv_now_() { return Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm'); }
 function sv_ymd_(d) { return Utilities.formatDate(d || new Date(), 'Asia/Seoul', 'yyyyMMdd'); }
 function sv_file_(name) { var it = ai_convFolder_().getFilesByName(name); return it.hasNext() ? it.next() : null; }
-function sv_readJson_(name) { var f = sv_file_(name); if (!f) return null; try { return { j: JSON.parse(f.getBlob().getDataAsString('UTF-8') || 'null'), at: f.getLastUpdated() }; } catch (e) { return { j: null, at: f.getLastUpdated(), bad: true }; } }
+// [2027-01-02] 준비 파일은 낮에 「NX 클로드 손」도 한 줄 더한다(now) — 그때는 파일 바뀐 때가 아니라 밤 작업이 적은 때(at)를 본다(밤 작업이 멈춘 것을 가리지 않게)
+function sv_ranAt_(name, j, f) { var t = name === SV_DIR_FILES_.ready && j && (j.items || []).some(function (x) { return x && x.now; }) ? Date.parse(String(j.at || '').replace(' ', 'T') + ':00+09:00') : NaN; return isNaN(t) ? f.getLastUpdated() : new Date(t); }
+function sv_readJson_(name) { var f = sv_file_(name); if (!f) return null; try { var j = JSON.parse(f.getBlob().getDataAsString('UTF-8') || 'null'); return { j: j, at: sv_ranAt_(name, j, f) }; } catch (e) { return { j: null, at: f.getLastUpdated(), bad: true }; } }
 function sv_writeJson_(name, obj) { var f = sv_file_(name), t = JSON.stringify(obj); if (f) f.setContent(t); else ai_convFolder_().createFile(name, t, 'application/json'); }
 
 // ---- ① 심장박동 ----
@@ -4563,6 +4357,15 @@ function sv_beats_(now) {
   return { ok: ok, miss: miss, cut: cut, pc: pc };
 }
 
+// [2027-01-02] 성능 찾기(성능개발팀, tools/perf-scout.js) — 주마다 끝까지 돌았나. 전에는 밤 작업이 「이번 주 찾지 않음」으로 넘겨도 아무도 몰랐다
+var SV_PERF_LATE_D_ = 8;
+function sv_perf_(now) {
+  try { if (si_cycle_().mode === 'off') return { late: false, off: true }; } catch (e) {} // 밤 작업을 쉬게 하신 동안
+  var r = null; try { r = sv_readJson_(SV_DIR_FILES_.perf); } catch (e) { return { late: true, note: '결과 파일을 못 읽음' }; }
+  var j = r && r.j, d = j && j.at ? sv_days_(j.at, now) : null;
+  return { late: d == null || d > SV_PERF_LATE_D_, note: (d == null ? '끝까지 돈 적 없음' : d + '일째 결과 없음') + (j && j.problem ? ' — ' + String(j.problem).slice(0, 80) : ''), broken: (j && j.broken) || [] };
+}
+
 // ---- ② 말씀 대장 ----
 function sv_words_() {
   var r = null; try { r = sv_readJson_(SV_DIR_FILES_.words); } catch (e) { r = null; }
@@ -4579,6 +4382,7 @@ function sv_cands_() {
     out.push({ src: '셀프혁신 심장박동', fp: 'sv:hb:' + l, text: '밤 일 「' + l + (b.cut.indexOf(l) !== -1 ? '」이 시작은 했으나 끝까지 못 감(실행 한도 6분에 끊긴 것으로 보임)' : '」이 제때 돌지 않음(예약 실행 기록 없음)'), who: 'Claude', pri: 1, effect: '그 일 7일 동안 날마다 돎' });
   });
   if (b.pc && b.pc.late) out.push({ src: '셀프혁신 심장박동', fp: 'sv:hb:pc', text: 'PC 밤 셀프혁신 작업이 ' + (b.pc.hours == null ? '한 번도' : b.pc.hours + '시간째') + ' 안 돎 — 까닭: 노트북·Claude 앱이 밤에 꺼져 있음 또는 Claude 사용 한도(주간 한도)', who: '세무사님', pri: (b.pc.hours == null || b.pc.hours > SV_LOOP_PC_H_) ? 1 : 2, effect: 'PC 밤 작업 날마다 돎' });
+  var pf = sv_perf_(); if (pf.late) out.push({ src: '셀프혁신 심장박동', fp: 'sv:hb:perf', text: '성능 찾기 멈춤 — ' + pf.note, who: 'Claude', pri: 2, effect: '주마다 결과가 남음' });
   // [2026-12-22 고리 고침] 고리 단계가 멈추면 장부 급함 1(재기·고칠 준비는 위 줄이 맡음)
   try {
     (sv_loop_().stalled || []).forEach(function (s) {
@@ -4704,6 +4508,12 @@ function sv_tick_(force) {
   // 묻는 것 — 하루 한 통. 새로 준비됐거나, 물은 지 3일이 또 지났거나, 고리가 멈춘 날만(고리 멈춤은 이 묶음의 첫 줄)
   var day = Utilities.formatDate(now, 'Asia/Seoul', 'yyyy-MM-dd'), stalled = []; try { stalled = sv_loop_(now).stalled || []; } catch (e) { stalled = []; }
   var asks = (r.j.items || []).filter(function (it) { return it && it.key && !dec[it.key] && !sv_autoOk_(it); }); // ㉡ (가) 저절로 반영하는 고침은 묻지 않음
+  // [2027-01-02] 세무사님 「고치는 일도 바로 하도록 하라」 — 시키신 일을 낮에 바로 고친 것(now)은 하루 한 통을 기다리지 않고 준비되는 대로 여쭙는다
+  var quick = asks.filter(function (it) { return it.now && !sent['i:' + it.key]; });
+  if (quick.length) {
+    var qb = sv_bundle_(quick, sent, [], now), qs = tg_send_(qb.text.replace(/^[^\n]*/, '🛠 시키신 고침이 준비됐습니다 — ' + quick.length + '건'), { topic: 'sys', buttons: qb.buttons, alert: { lines: 10, chars: 700 } });
+    if (qs && qs.ok !== false) { n++; qb.shown.forEach(function (it) { sent['i:' + it.key] = sv_now_(); }); }
+  }
   var due = asks.filter(function (it) { var last = sent['r:' + it.key] || sent['i:' + it.key]; return !last || (sv_days_(last, now) || 0) >= SV_RENOTIFY_D_; });
   // 같은 멈춤은 날마다 되풀이하지 않는다 — 멈춘 곳이 바뀌었거나 3일이 지났을 때만(12-24)
   var stKey = 'st:' + stalled.map(function (s) { return s.k; }).join('+'), stNew = stalled.length && (!sent[stKey] || (sv_days_(sent[stKey], now) || 0) >= SV_RENOTIFY_D_);
@@ -4793,6 +4603,7 @@ function sv_briefLine_() {
   var stop = [], lpB = null; try { lpB = sv_loop_(now); stop = lpB.stalled; } catch (e) { stop = []; }
   var turns = lpB ? '저절로 끝난 고침 이번 달 ' + lpB.turnsMonth + '건' + (lpB.turnsLast.length ? '(최근 ' + lpB.turnsLast[0] + ')' : '') : ''; // 0건이면 0건이라고 날마다
   if (stop.length) bits.unshift('⛔ 고리 멈춤 — ' + stop.map(function (s) { return s.label + ' ' + s.note; }).join(' / '));
+  var pf = sv_perf_(now); if (pf.late) bits.push('성능 찾기 멈춤 — ' + pf.note); else if ((pf.broken || []).length) bits.push('성능 찾기가 못 읽은 곳 ' + pf.broken.slice(0, 3).join(', '));
   if (turns) bits.push(turns);
   if (!c || String(c.at).slice(0, 10) !== d0) return bits.length ? '· 🌱 셀프혁신: ' + bits.join(' · ') : '';
   if (c.beatsMiss && c.beatsMiss.length) bits.push('밤 일 빠짐 ' + c.beatsMiss.join('·'));
@@ -4866,8 +4677,8 @@ function commSeamList_() {
     // [2026-12-03 셀프개선 장부] 세무사님 「셀프개선 항목을 효율적으로 관리하는 방안을 강구하라」 — 밤 보고서 → 장부(시트) 맞추기 → 커밋 [개선#S-] 반영됨 → 대시보드·설정 카드·아침 브리핑·PC 세션 시작
     { 길: '셀프개선 장부(밤 개선후보 보고서 → 장부 시트 맞추기 → 배포 기록 [개선#S-…] 반영됨 → 설정 「셀프개선 장부」 카드·대시보드 한 줄·아침 브리핑·PC 세션 시작 위 3줄)', fn: function () {
       if (typeof si_sync_ !== 'function' || typeof si_markShipped_ !== 'function' || typeof si_get_ !== 'function' || typeof si_set_ !== 'function') return '셀프개선 장부 함수가 이 판에 없음';
-      if (typeof si_cycle_ !== 'function' || !si_cycle_().label) return '일괄처리 주기(설정 › 점검·쓰임 탭 「셀프개선 장부」 카드)를 읽지 못함';
-    if (typeof si_fireTick_ !== 'function' || String(typeof cpPrereadTickBody_ === 'function' ? cpPrereadTickBody_ : cpPrereadTick).indexOf('si_fireTick_') === -1) return '정하신 처리 시각에 일괄처리를 깨우는 길이 1분 틱에 없음';
+      if (typeof si_cycle_ !== 'function' || !si_cycle_().label) return '밤 작업 주기(설정 › 점검·쓰임 탭 「셀프개선 장부」 카드)를 읽지 못함';
+      if (String(si_writeTop_).indexOf('cycle') === -1) return '고르신 밤 작업 주기가 밤 작업이 읽는 파일에 안 실림';
       if (String(buildImprovementReport_).indexOf('si_sync_') === -1) return '밤 개선후보 보고서가 장부를 맞추지 않음';
       if (String(commRecordChanges_).indexOf('si_markShipped_') === -1) return '배포 기록이 [개선#S-…]를 반영됨으로 바꾸지 않음';
       if (String(commStatus_).indexOf('si_summary_') === -1) return '대시보드 소통 상태에 장부 요약이 없음';
@@ -4937,7 +4748,7 @@ function commSeamList_() {
     { 길: '넥스 → 금융거래 거래장 고치기(bank_note fixes, 12-25)', fn: function () { if (typeof finProxyNexFix_ !== 'function') return 'FinProxy.js finProxyNexFix_ 없음'; if (/12345678901234/.test(cxMask_('국민은행 12345678901234 이체')) || /12345678901234/.test(cxMask_('12345678901234'))) return '숫자만 붙여 쓴 계좌번호가 안 가려짐(cxMask_)'; var r = finProxyCall_('fin_ledger_get', { caseId: '_없는사건_', 목록만: true }); return r && /받지 않는 요청/.test(String(r.error || '')) ? '금융거래 서버에 거래장 입구 없음: ' + r.error : ''; } },
     { 길: '넥스 → 금융거래 거래장 읽기·돈 흐름 추정(bank_merge ledger, 12-29)', fn: function () { var r = finProxyCall_('fin_nex_ledger', { caseId: '_없는사건_', q: { view: '요약' } }); return r && /받지 않는 요청/.test(String(r.error || '')) ? '금융거래 서버에 거래장 읽기 입구 없음: ' + r.error : ''; } },
     // [2026.11.27] 상속 사건 「이 사건 처리하자」 → 맨 먼저 금융분석 → 종합검토서 반영(세무사님 11-27). [2027-01-02] 어느 사건이든 담당자가 금융분석을 의뢰하고 결과를 받아 반영
-    { 길: '사건 담당자 → 금융분석 의뢰 → 목적에 맞춘 분석 → 종합검토서(11-27·01-02)', fn: function () { if (typeof nxCaseChatGuide_ !== 'function') return 'AiLeadLive.js nxCaseChatGuide_ 없음'; var g = nxCaseChatGuide_('x'); if (g.indexOf('[금융분석 의뢰]') === -1) return '사건 지시문에 금융분석 의뢰 줄 없음'; if (typeof or_bankLine_ !== 'function' || String(or_prompt_).indexOf('or_bankLine_') === -1) return '금융분석 업무지시에 목적별 분석 줄이 안 붙음'; var t = typeof nxCaseChatToolNames_ === 'function' ? nxCaseChatToolNames_() : leadTools(); var miss = ['work_order', 'bank_merge', 'bank_note', 'file_read', 'report_parts'].filter(function (n) { return t.indexOf(n) === -1; }); return miss.length ? '사건 대화 도구에 ' + miss.join('·') + ' 없음' : ''; } },
+    { 길: '사건 담당자 → 금융분석 의뢰 → 목적에 맞춘 분석 → 종합검토서(11-27·01-02)', fn: function () { if (typeof nxCaseChatGuide_ !== 'function') return 'AiLeadLive.js nxCaseChatGuide_ 없음'; var g = nxCaseChatGuide_('x'); if (g.indexOf('[금융분석 의뢰]') === -1) return '사건 지시문에 금융분석 의뢰 줄 없음'; if (typeof or_bankLine_ !== 'function' || String(or_prompt_).indexOf('or_bankLine_') === -1) return '금융분석 업무지시에 목적별 분석 줄이 안 붙음'; var t = (typeof nxCaseChatToolNames_ === 'function' ? nxCaseChatToolNames_() : leadTools()).concat(getClientActionTools_({ aiPanel: 'chat' }).map(function (x) { return x.name; })); var miss = ['work_order', 'bank_merge', 'bank_note', 'file_read', 'report_parts'].filter(function (n) { return t.indexOf(n) === -1; }); return miss.length ? '사건 대화 도구에 ' + miss.join('·') + ' 없음' : ''; } },
     // [2026.11.24] 금융거래 2단계 — 1분 틱이 1단계를 본 뒤 금융거래 서버가 같은 시트에 사전증여·추정상속 선제 검토를 더하고(finRvRun_), 바뀌면 사건 기록부에 한 줄 → 넥스 bank_merge·「💰 금융거래」 창이 요약을 읽는다
     { 길: '금융거래 2단계 — 1분 틱(밤 한 번·급한 줄) → 금융거래 서버 추려내기(짚을 곳 A~D·§15·§13) → 사건 기록부 한 줄 · 넥스 bank_merge·💰 요약(11-24)', fn: function () { if (typeof finReviewLine_ !== 'function') return 'FinProxy.js finReviewLine_ 없음'; if (String(finOne_).indexOf('finReviewLine_') === -1) return '1분 틱이 2단계 결과를 기록하지 않음'; if (String(finProxyNex_).indexOf('검토') === -1) return '넥스 bank_merge가 2단계 요약을 안 돌려줌'; var t = finReviewLine_({ changed: true, 요약: { 짚을곳: { A: 1, B: 0, C: 0, D: 0, 남은것: 1 }, 상속개시일: '', 추정상속: [] } }); return /짚을 곳 A1/.test(t) ? '' : '2단계 기록 줄 모양 이상'; } },
     // [2026.11.25] 금융거래 3단계 — 금융거래 서버가 증감분석·분석대상자·자체 학습 뒤 사건 폴더 「보고서/개별검토서_금융거래.md」의 GAS 칸을 채우고, 밤 내부검토서 갱신(넥스)이 같은 파일의 의견 문단을 다듬는다(GAS 칸은 넥스가 손대지 않는 문단으로 잡힘)
@@ -5364,9 +5175,9 @@ function commSeamList_() {
     { 길: 'GAS 도구 고쳐 쓰기(묶음 PDF 분리선·서류 규칙표·자산 지우기·수도권 권역 — 화면과 넥스 같은 입구)', fn: function () { if (typeof slRedo_ !== 'function' || typeof docRulesStep_ !== 'function' || typeof ledgerAssetDrop_ !== 'function' || typeof cpZone_ !== 'function') return '함수가 이 판에 없음'; var o = docRulesLoad_(true); return o.broken ? o.broken : ''; } },
     { 길: '신고 처리 장부(처리됨·다시 신고)', fn: function () { return Array.isArray(commGapsResolved_()) ? '' : '장부를 못 읽음'; } },
     { 길: '개발자 → 넥스(최근 바뀐 기능)', fn: function () { return commRecentChangesPrompt_() ? '' : '최근 바뀐 기능 기록이 비어 있음'; } },
-    { 길: '세무사님 원칙 → 웹 Claude(보고서 공통원칙)', fn: function () { return getCommonPrinciplesText_() ? '' : '공통원칙.md를 못 읽음'; } },
-    { 길: '웹 Claude 실행 기록 → job', fn: function () { var r = commRoutineLog_(); return r && r.last ? '' : '실행 기록을 못 읽음'; } },
-    // [2026.10.28] 세무사님 "화면 어디서라도 수시로 기재할 수 있도록 하자" — 어느 화면에서든 ✍ 건의(자리·긴급 포함) → 개선요구사항 원장 → 요청 번호(R…) → 웹 Claude. 자리·🚨 머리가 붙어도 원장 읽기가 그대로 되는지
+    { 길: '세무사님 원칙 → 밤 작업(보고서 공통원칙)', fn: function () { return getCommonPrinciplesText_() ? '' : '공통원칙.md를 못 읽음'; } },
+    { 길: '이 PC의 밤 작업 실행 기록 → job(대시보드·설정 카드)', fn: function () { var r = commNightRun_(); return r && r.at ? '' : '밤 작업 기록(_셀프혁신_준비.json)을 못 읽음'; } },
+    // [2026.10.28] 세무사님 "화면 어디서라도 수시로 기재할 수 있도록 하자" — 어느 화면에서든 ✍ 건의(자리·긴급 포함) → 개선요구사항 원장 → 요청 번호(R…) → 밤 작업. 자리·🚨 머리가 붙어도 원장 읽기가 그대로 되는지
     { 길: '세무사님 건의(어느 화면에서든 ✍·Alt+Q, 자리·🚨 포함) → 개선요구사항 원장 → 요청 번호', fn: function () {
       if (typeof improve_addRequest_ !== 'function') return '건의 저장 함수가 이 판에 없음';
       var it = commLedgerItems_('- [2026-10-28 09:00] 🚨 긴급 — (세액계산 · 사건: 시험 · 세목: 양도소득세) 글\n  둘째 줄\n')[0];
@@ -6658,9 +6469,11 @@ var DG_M_ = {
   },
   '진단-0512': function (c, k) { return dg_deploy_(c, k, /^변경 점검/); },
   '진단-0541': function (c, k) {
-    var f = c.file('_환경감시결과.json'), cap = dg_list_(f.j.capabilities && f.j.capabilities.items, 'capabilities.items'), w = f.j.wehago, wl = Array.isArray(w) ? w : (w && Array.isArray(w.items) ? w.items : []);
+    var f = c.file('_환경감시결과.json'), p = c.file('_성능찾기.json'), cap = dg_list_(p.j.news, '_성능찾기.json news'), w = f.j.wehago, wl = Array.isArray(w) ? w : (w && Array.isArray(w.items) ? w.items : []);
+    if (!w) throw dg_no_('_환경감시결과.json 에 wehago 칸이 없음');
+    c.fresh(dg_ms_(p.j.at), 9 * 24, '_성능찾기.json'); // 주마다 도는 일
     var hit = cap.concat(wl).filter(function (x) { return /유출|침해|해킹|보안 사고|breach|security incident/i.test(JSON.stringify(x)); }).length;
-    return { v: hit ? '주의' : '정상', 값: hit + '건', at: c.fresh(f.at, k.묵음시간, '_환경감시결과.json'), 근거: '_환경감시결과.json 새 소식 ' + (cap.length + wl.length) + '건 가운데 사고 낱말 ' + hit + '건' };
+    return { v: hit ? '주의' : '정상', 값: hit + '건', at: c.fresh(f.at, k.묵음시간, '_환경감시결과.json'), 근거: '_성능찾기.json·_환경감시결과.json 새 소식 ' + (cap.length + wl.length) + '건 가운데 사고 낱말 ' + hit + '건' };
   },
   '진단-0623': function (c, k) {
     var f = c.file('_셀프혁신_성적표.json'), d = dg_list_(f.j.days, '성적표 days'), x = d.slice().sort(function (a, b) { return String(a.at) < String(b.at) ? -1 : 1; }).pop(); if (!x) throw dg_no_('성적표에 날짜 줄이 없음');
@@ -6938,8 +6751,6 @@ return {
   "dg_ymd_": dg_ymd_,
   "envCalendar_": envCalendar_,
   "envCfTry_": envCfTry_,
-  "envDatedMd_": envDatedMd_,
-  "envDatedSections_": envDatedSections_,
   "envDbJson_": envDbJson_,
   "envDiffArticles_": envDiffArticles_,
   "envDue_": envDue_,
@@ -6962,7 +6773,6 @@ return {
   "envLawVersions_": envLawVersions_,
   "envMoreSoon_": envMoreSoon_,
   "envOutageMark_": envOutageMark_,
-  "envParseDate_": envParseDate_,
   "envReadJson_": envReadJson_,
   "envRecent_": envRecent_,
   "envScrubKeys_": envScrubKeys_,
@@ -6973,7 +6783,6 @@ return {
   "envStripHtml_": envStripHtml_,
   "envTechCheck_": envTechCheck_,
   "envToday_": envToday_,
-  "envWatchCapabilities_": envWatchCapabilities_,
   "envWatchForReport_": envWatchForReport_,
   "envWatchForms_": envWatchForms_,
   "envWatchLast_": envWatchLast_,
@@ -7135,16 +6944,13 @@ return {
   "si_briefLine_": si_briefLine_,
   "si_cands_": si_cands_,
   "si_closedBy_": si_closedBy_,
+  "si_cycleForNight_": si_cycleForNight_,
   "si_cycleOf_": si_cycleOf_,
   "si_cycleSet_": si_cycleSet_,
+  "si_cycleToFile_": si_cycleToFile_,
   "si_cycle_": si_cycle_,
   "si_days_": si_days_,
   "si_effectWhy_": si_effectWhy_,
-  "si_fireKey_": si_fireKey_,
-  "si_fireLast_": si_fireLast_,
-  "si_fireNow_": si_fireNow_,
-  "si_fireTick_": si_fireTick_,
-  "si_fire_": si_fire_,
   "si_get_": si_get_,
   "si_group_": si_group_,
   "si_markIds_": si_markIds_,
@@ -7183,6 +6989,8 @@ return {
   "sv_itemText_": sv_itemText_,
   "sv_loop_": sv_loop_,
   "sv_now_": sv_now_,
+  "sv_perf_": sv_perf_,
+  "sv_ranAt_": sv_ranAt_,
   "sv_readJson_": sv_readJson_,
   "sv_sentMap_": sv_sentMap_,
   "sv_tgButton_": sv_tgButton_,
