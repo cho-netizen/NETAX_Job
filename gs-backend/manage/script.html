@@ -3746,8 +3746,8 @@
           if (r && r.success){
             toast(reopenId ? '↩ 다시 요구를 남겼습니다 — 다음 밤 작업이 먼저 고칩니다' : noteId ? '✍ 내용을 보탰습니다' : '✅ 건의를 적었습니다 — 개선 후보에 올라갔습니다' + (images.length ? ' (캡처 ' + images.length + '장 첨부)' : ''));
             close(r);
-            // 🚨 긴급 — 세무사님 "긴급을 체크하면 언제 처리하는가?": 오늘 밤 작업이 맨 먼저. [2027-01-02] 웹 예약 실행 화면을 열던 것은 걷음
-            if (!special && urgent) toast('🚨 긴급으로 올렸습니다 — 오늘 밤 작업이 맨 먼저 고칩니다. 더 급하면 PC Claude에게 「셀프개선 처리하라」고 하세요');
+            // 🚨 긴급 — 세무사님 "긴급을 체크하면 언제 처리하는가?": 이 PC의 클로드가 바로(하루 세 건), 못 끝내면 그날 밤 작업이 맨 먼저. [2027-01-02] 웹 예약 실행 화면을 열던 것은 걷음
+            if (!special && urgent) toast('🚨 긴급으로 올렸습니다 — 이 PC의 클로드가 몇 분 안에 시작합니다. 못 끝내면 오늘 밤 작업이 맨 먼저 고칩니다');
           }
           else { okBtn.disabled = false; okBtn.textContent = '저장'; toast('저장하지 못했습니다: ' + ((r && r.error) || '')); }
         }).catch(function(err){ okBtn.disabled = false; okBtn.textContent = '저장'; toast('저장 중 오류: ' + nxErrText_(err)); });

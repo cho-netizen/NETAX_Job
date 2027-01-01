@@ -863,7 +863,7 @@
       cyDays.style.display = p.mode === 'week' ? 'inline-flex' : 'none';
       cySave.disabled = !dirty || none;
       cyNote.textContent = none ? '고침을 만들 요일을 하나 이상 골라 주세요.' : dirty ? '아직 저장하지 않았습니다.' : cyNow.mode === 'off' ? '새 고침 만들기를 쉽니다 — 🚨 긴급 건의를 고치는 것과, [반영] 누르신 고침을 올리는 것은 그대로 합니다.'
-        : cyNow.label + ' 새벽 2시쯤 이 PC의 밤 작업이 장부에서 골라 고치고 시험까지 한 뒤 텔레그램 [반영] 단추로 여쭙니다. 누르신 것은 다음 밤에 올립니다 · 다음 ' + String(cyNow.next).slice(5) + '(' + cyNow.nextDay + ')' + (cyNow.mode === 'week' ? ' · 다른 밤에는 🚨 긴급 건의만 고칩니다' : '');
+        : cyNow.label + ' 새벽 2시쯤 이 PC의 밤 작업이 장부에서 골라 고치고 시험까지 한 뒤 텔레그램 [반영] 단추로 여쭙니다. 누르신 것은 다음 밤에 올립니다 · 다음 ' + String(cyNow.next).slice(5) + '(' + cyNow.nextDay + ')' + (cyNow.mode === 'week' ? ' · 다른 밤에는 🚨 긴급 건의만 고칩니다' : '') + ' · 업무지시로 시키신 일과 🚨 긴급 건의는 이 주기와 상관없이 바로 시작합니다';
       if (cyNight) { var ln = cyNote.appendChild(document.createElement('div')); ln.textContent = nightText(cyNight); if (cyNight.missing || cyNight.problem) ln.style.color = '#b3261e'; }
     }
     // 마지막 밤 작업이 무엇을 했나 — 이 PC의 밤 작업이 남긴 기록(Federation.js commNightRun_)

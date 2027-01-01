@@ -172,6 +172,15 @@ const putFile = (e, n, o) => { e.files[n] = JSON.stringify(o); e.upd[n] = new Da
   e3.ctx.sv_tick_(true);
   ok(e3.cards().length === 2 && /3일째/.test(e3.cards()[1].t), '3일 답 없으면 묶음 한 통으로 다시 — ' + (e3.cards()[1] || {}).t);
   e3.ctx.sv_tick_(true); ok(e3.cards().length === 2, '다시 여쭘도 하루 한 통');
+  { // [2027-01-02] 시키신 고침은 그날 묶음이 이미 나갔어도 바로 · 한 번만 · 밤 작업이 멈춘 것을 가리지 않음
+    const raw = e3.files['_셀프혁신_준비.json'], up = e3.upd['_셀프혁신_준비.json'], j = JSON.parse(raw), t0 = e3.tg.length;
+    putFile(e3, '_셀프혁신_준비.json', Object.assign({}, j, { at: '2026-12-11 01:40', items: j.items.concat([{ key: 'hand1', title: '시키신 것', now: true, files: ['gs-backend/Code.js'] }]) })); e3.upd['_셀프혁신_준비.json'] = new Date('2026-12-13T08:50:00+09:00');
+    e3.ctx.sv_tick_(true); const m = e3.tg[t0];
+    ok(e3.tg.length === t0 + 1 && /^🛠 시키신 고침이 준비됐습니다 — 1건/.test(m.t) && /시키신 것/.test(m.t) && !/고침 A/.test(m.t), '시키신 고침은 하루 한 통을 기다리지 않고 바로 — ' + (m || {}).t);
+    e3.ctx.sv_tick_(true); ok(e3.tg.length === t0 + 1, '바로 여쭘도 한 번만');
+    ok(e3.ctx.sv_beats_().pc.late, '낮에 줄을 더해도 밤 작업이 멈춘 것은 드러남');
+    e3.tg.length = t0; e3.files['_셀프혁신_준비.json'] = raw; e3.upd['_셀프혁신_준비.json'] = up;
+  }
   e3.at('2026-12-14T09:00:00+09:00'); e3.upd['_셀프혁신_준비.json'] = new Date('2026-12-14T01:40:00+09:00');
   ['밤 점검(2시)', '규칙·AI 점검', '밤 감시(4시)', '1분 틱', '아침 브리핑', 'AI 명단 점검'].forEach(l => { beat(e3, '20261213', l); beat(e3, '20261214', l); }); e3.ctx.sv_tick_(true); ok(e3.cards().length === 2, '다음 날은 조용(3일 지나야 다시)');
   e3.at('2026-12-17T09:00:00+09:00'); e3.upd['_셀프혁신_준비.json'] = new Date('2026-12-17T01:40:00+09:00');
