@@ -192,7 +192,8 @@
       if (!t || t.error){ box.innerHTML = '<span style="color:var(--sub)">오늘 할 일을 불러오지 못했습니다' + (t && t.error ? ': ' + esc(t.error) : '') + '</span>'; return; }
       var chip = function(n, label, target, warn){ if (!n) return ''; return '<a href="#" data-today-go="' + target + '" style="padding:2px 9px; border-radius:12px; text-decoration:none; border:1px solid ' + (warn ? '#b3261e' : 'var(--line)') + '; color:' + (warn ? '#b3261e' : 'inherit') + ';">' + label + ' <b>' + n + '</b></a>'; };
       // [2026.11.12 넥스 질문 정리 ④ — 세무사님 "이게 급한 일로 분류해야 하는지도 의문"] 넥스 질문 칩·사건별 ❓ 줄 걷음 — 물음은 그 사건 사실 장부 ④에서(넥스가 먼저 풀고 남은 것만)
-      var html = '' // [2026.11.12 밤] 세무사님 "급한일이라는 항목명을 없애자" — 칩만
+      var u0 = (t.지남 || [])[0] || (t.마감 || [])[0], un = u0 && typeof u0 === 'object' ? (u0.사건 || '') : ''; // [2027-01-02] 가장 급한 한 건은 이름까지
+      var html = (un ? '<a href="#" data-today-case="' + esc(u0.caseId || '') + '" style="font-weight:700; color:#b3261e;">' + esc(un) + ((t.지남 || []).length ? ' 기한 지남' : ' 마감 임박') + (u0.법정일 ? ' ' + esc(String(u0.법정일).slice(5, 10)) : '') + '</a>' : '') // [2026.11.12 밤] 세무사님 "급한일이라는 항목명을 없애자" — 칩만
         + chip((t.지남 || []).length, '기한 지남', 'dashDeadlines', true)
         + chip((t.마감 || []).length, '3일 안 마감', 'dashDeadlines')
         + chip((t.오늘예약 || []).length, '오늘 예약', 'booking:todo')
@@ -209,6 +210,8 @@
     }).catch(function(e){ var b = document.getElementById('dashToday'); if (b) b.innerHTML = '<span style="color:var(--sub)">오늘 할 일 오류: ' + esc(e.message) + '</span>'; });
   }
   document.addEventListener('click', function(ev){
+    var uc = ev.target.closest && ev.target.closest('[data-today-case]');
+    if (uc){ ev.preventDefault(); if (uc.getAttribute('data-today-case') && typeof goToCaseHandling_ === 'function') goToCaseHandling_(uc.getAttribute('data-today-case')); return; }
     var g = ev.target.closest && ev.target.closest('[data-today-go]');
     if (g){ ev.preventDefault(); var go = g.getAttribute('data-today-go');
       if (/^booking:/.test(go)){ if (typeof bookingShowMode_ === 'function') bookingShowMode_(go.slice(8)); else if (typeof goToView_ === 'function') goToView_('booking'); return; } // [2026.11.12 밤] 세무사님 "오늘예약1 이라은 것을 클릭해도 아무 변화가 없네?"

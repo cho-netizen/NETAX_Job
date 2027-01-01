@@ -81,7 +81,7 @@
     [].forEach.call(inner.children, function(el){
       if (el.classList.contains('menu-group-label')){ group = el.textContent.trim(); return; }
       var v = el.getAttribute('data-view'), f = el.getAttribute('data-field');
-      if (!el.classList.contains('menu-item') || (!v && !f)) return;
+      if (!el.classList.contains('menu-item') || el.classList.contains('nx-merged') || (!v && !f)) return;
       var key = v ? 'v:' + v : 'f:' + f; if (byKey[key]) return;
       var lab = el.querySelector('.mi-label'), full = el.textContent.trim().replace(/\s+/g, ' ');
       var name = lab ? lab.textContent.trim() : full.replace(/^\S+\s/, '');

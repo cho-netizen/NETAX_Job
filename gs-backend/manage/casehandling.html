@@ -1350,6 +1350,7 @@
   //  고른 사건으로 또 그려, 앞 사건이 잠깐 보이고 그 사건의 조회(현황·수금·폴더·이음챗)까지 헛되이 나갔다. 고른 사건을 먼저 적어 두고 화면을 연다.
   var chInitRuns_ = 0;
   function goToCaseHandling_(caseId){
+    if (!window.nxOldOvOnce_ && typeof window.cdDesk_ === 'function' && window.cdDesk_()){ chSelectedId = caseId; window.cdGo_(caseId); return; } // [2027-01-02] 새 사건창
     chSelectedId = caseId;
     var before = chInitRuns_;
     if (typeof goToView_ === 'function') goToView_('casehandling');

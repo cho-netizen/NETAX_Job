@@ -881,6 +881,7 @@
   // true = 개별 사건·거래처 / false = 아님 / null = 여는 중이라 아직 모름(그대로 둠)
   function nxAiHome_(v){
     if (nxAiIsBoard_(v)) return false;
+    if (v === 'casedesk' || (typeof window.cdOn_ === 'function' && window.cdOn_())) return true; // [2027-01-02] 세 창 — 넥스창은 늘 오른쪽 위에
     var b = document.body.classList, split = typeof window.nxSplitOn_ === 'function' && window.nxSplitOn_();
     if (split && b.contains('nx-split-locked') && b.contains('nx-top-band')) return false; // 사건 없는 이음챗 방
     if (v === 'bookkeep') return typeof window.bkShown_ === 'function' ? window.bkShown_() : false;
@@ -890,7 +891,7 @@
       return typeof workSelectedCaseId !== 'undefined' && !!workSelectedCaseId && !!d && d.offsetParent !== null; // 목록만 보기면 카드가 안 보임
     }
     if (typeof nxCbIsCaseView_ === 'function' && nxCbIsCaseView_(v)){
-      if (v === 'lawsearch' && NX_CB_.lawFree) return false;
+      if ((v === 'lawsearch' || v === 'taxplan') && NX_CB_.lawFree) return false;
       return !!(nxCbCaseOf_(v) || NX_CB_.shownId);
     }
     return split ? nxAiRoomHome_() : false;
@@ -1425,6 +1426,7 @@
   window.nxTopCaseId_ = function(){ var v = document.querySelector('#centerWork > .view.active'); if (v && v.id === 'view-eumchat') return ''; var r = nxAiScreenCaseId_(); return r == null ? '' : r; };
   // 화면이 가리키는 넥스 대화 열쇠 — 사건 번호 / 'p:'+방 번호(사건 없는 이음챗 방) / ''(일반) / null(모름 — 그대로 둠)
   function nxAiScreenKey_(){
+    if (typeof window.cdOn_ === 'function' && (window.cdOn_() || (document.getElementById('view-casedesk') || { classList: { contains: function(){ return false; } } }).classList.contains('active'))) return window.cdNexKey_(); // [2027-01-02] 새 사건창 — 사건창이 든 사건(사건 없는 분이면 사람 대화)
     var split = typeof window.nxSplitOn_ === 'function' && window.nxSplitOn_();
     var pidNow = function(){ return typeof window.ecCurPid_ === 'function' ? (window.ecCurPid_() || '') : ''; };
     if (split){
@@ -2735,7 +2737,7 @@
   // ============================================================
   var NXAI_VIEW_LABELS_ = { dashboard: '대시보드(오늘)', week: '대시보드(주간)', booking: '예약·상담', workmanage: '사건 목록', clientmanage: '고객', collections: '수금',
     casehandling: '개요', ledger: '사실(장부)', lawsearch: '법령·서식', docs: '서류', taxcalc: '계산', print: '세액인쇄', taxplan: '절세', reportwriter: '보고서',
-    'memo-text': '메모', 'memo-hand': '메모(손글씨)', reporthub: '보고서들', settings: '설정', manual: '매뉴얼', homepost: '홈페이지 글', shortcuts: '바로가기', taxgap: '건전세정', eumchat: '이음챗' };
+    'memo-text': '메모', 'memo-hand': '메모(손글씨)', reporthub: '보고서 모음', settings: '설정', manual: '매뉴얼', homepost: '홈페이지 글', shortcuts: '바로가기', taxgap: '건전세정', eumchat: '이음챗' };
   // 각 화면의 "그 사건으로 열기" 함수(goTo*_)를 그대로 쓴다 — 화면 버튼이 하는 것과 같은 동작.
   function nxAiOpenJobView_(view, caseId, clientId, then, taxTab){
     var side = nxAiEl_('sideAI');
@@ -3914,7 +3916,7 @@
     [/^설정\s*(화면|창)?\s*(열어|열기|보여|띄워|가자|가\s*줘|이동|켜)/, 'settings'], [/사용자\s*메뉴얼|사용\s*설명서|매뉴얼|메뉴얼/, 'manual'],
     // [2026.11.15 명령 계획서 2절] 지금 메뉴 이름으로도 — 옛 이름(작업 관리·고객 관리·대시보드…)만 알아들어 "사건 목록 열어"가 넥스로 갔다
     [/사건\s*목록/, 'workmanage'], [/^고객\s*(화면|목록|창)?\s*(열어|열기|보여|띄워|가자|가\s*줘|이동|켜)/, 'clientmanage'], [/예약\s*[·.]?\s*상담|예약\s*(화면|창)/, 'booking'],
-    [/오늘\s*(화면|탭|창)/, 'dashboard'], [/고객\s*열람/, 'reportwriter'], [/보고서들/, 'reporthub'], [/사실\s*\(?\s*장부|장부\s*(화면|탭|창)/, 'ledger'],
+    [/오늘\s*(화면|탭|창)/, 'dashboard'], [/고객\s*열람/, 'reportwriter'], [/보고서들|보고서\s*모음/, 'reporthub'], [/사실\s*\(?\s*장부|장부\s*(화면|탭|창)/, 'ledger'],
     [/조직도|업무\s*분장|주간\s*업무\s*보고|주간\s*(화면|탭|창)/, 'week'], [/^현황\s*(화면|탭|창)?\s*(열어|열기|보여|띄워|가자|가\s*줘|이동|켜)/, 'dashboard'], [/절세\s*(화면|탭|창|플랜)/, 'taxplan'], [/건전\s*세정/, 'taxgap'], [/바로\s*가기/, 'shortcuts'], [/홈\s*페이지\s*글/, 'homepost'], [/이음\s*챗|고객\s*대화/, 'eumchat'], [/법령\s*[·.]?\s*서식/, 'lawsearch'], [/사건\s*작업|개요\s*(화면|탭|창)/, 'casehandling']
   ];
   var NXAI_LOCAL_OPEN_RE_ = /(열어|열기|보여|띄워|가자|가\s*줘|이동|켜\s*줘|들어가)/;

@@ -1886,8 +1886,10 @@
     ai: 'AI', dashboard: '대시보드(오늘)', coverqr: 'QR', consult: '상담 녹음', clientcard: '고객 카드', booking: '예약·상담', workmanage: '사건 목록', casehandling: '개요', ledger: '사실(장부)', lawsearch: '법령·서식', clientmanage: '고객',
     collections: '수금',
     docs: '서류', taxcalc: '계산', print: '세액인쇄', taxplan: '절세', reportwriter: '보고서',
-    'memo-text': '메모', 'memo-hand': '메모(손글씨)', reporthub: '보고서들', settings: '설정', manual: '매뉴얼',
+    'memo-text': '메모', 'memo-hand': '메모(손글씨)', reporthub: '보고서 모음', settings: '설정', manual: '매뉴얼',
     week: '대시보드(주간)', // [2026-12-31]
+    casedesk: '사건창', // [2027-01-02] casedesk.html
+    'reporthub-content': '글감만들기', 'reporthub-shorts': '쇼츠',
     homepost: '홈페이지 글', // [2026-12-23]
     shortcuts: '바로가기',
     taxgap: '건전세정', // [2026.11.12] 요청 R2611040743
@@ -2185,11 +2187,11 @@
         var fromAct = document.querySelector('.menu-item.active[data-view]');
         var fromCase = fromAct ? nxScreenCaseIdOf_(fromAct.getAttribute('data-view')) : '';
         if (fromCase) nxLastCaseId_ = fromCase;
-        nxCbSetLawFree_(view === 'lawsearch'); // [2026.11.01] 자료 › 법령·서식은 사건 머리줄 없이
+        nxCbSetLawFree_(view === 'lawsearch' || view === 'taxplan'); // [2026.11.01] 자료 › 법령·서식은 사건 머리줄 없이
         showView(view);
         if (view === 'eumchat' && NX_SPLIT_ && NX_SPLIT_.on) return; // [2026-12-22] 나눈 화면 — 이음챗은 아래 칸을 크게만, 메뉴 불은 위 칸 화면 그대로
         items.forEach(function(i){ i.classList.remove('active'); });
-        item.classList.add('active');
+        item.classList.add('active'); nxMenuParent_();
         nxFollowCaseOnMenu_(view);
       });
     });
@@ -2204,6 +2206,7 @@
   var NX_CASE_FOLLOW_VIEWS_ = ['casehandling', 'ledger', 'lawsearch', 'docs', 'taxcalc', 'print', 'reportwriter'];
   function nxScreenCaseIdOf_(v){
     try {
+      if (v === 'casedesk') return window.cdCaseId_ ? window.cdCaseId_() : '';
       if (v === 'casehandling' && typeof chSelectedId !== 'undefined') return chSelectedId || '';
       if (v === 'ledger' && typeof lgSelectedId !== 'undefined') return lgSelectedId || ''; // [2026.10.31] 사실(장부) 탭
       if (v === 'workmanage' && typeof workSelectedCaseId !== 'undefined') return workSelectedCaseId || '';
@@ -2218,7 +2221,7 @@
   function nxFollowCaseOnMenu_(view){
     var old = document.getElementById('nxCaseFollowBar');
     if (old) old.remove();
-    if (!nxLastCaseId_ || NX_CASE_FOLLOW_VIEWS_.indexOf(view) === -1) return;
+    if (!nxLastCaseId_ || NX_CASE_FOLLOW_VIEWS_.indexOf(view) === -1 || nxCbFree_(view)) return; // 메뉴 「법령·서식」「절세」는 사건 없이
     var lastId = nxLastCaseId_;
     var cur = nxScreenCaseIdOf_(view);
     if (cur === lastId) return;
@@ -2312,10 +2315,12 @@
   }
 
   // [2026-12-08] 기장대행 묶음 — 메뉴 줄 셋(진행판·거래처·급여·보험)이 화면 하나(bookkeep.html)의 탭. 사건 세목 가운데 사업 계산기(bizcalc.html)로 가는 것
-  function nxBkAlias_(name){ if (name === 'bookkeep-board'){ window.nxBkWantTab_ = 'board'; return 'bookkeep'; } if (name === 'bookkeep-pay'){ window.nxBkWantTab_ = 'pay'; return 'bookkeep'; } if (name === 'bookkeep' && !window.nxBkWantTab_) window.nxBkWantTab_ = 'list'; return name; }
+  function nxBkAlias_(name){ if (/^reporthub/.test(name)){ window.nxRhWantTab_ = name.split('-')[1] || 'collect'; return 'reporthub'; } if (name === 'bookkeep-board'){ window.nxBkWantTab_ = 'board'; return 'bookkeep'; } if (name === 'bookkeep-pay'){ window.nxBkWantTab_ = 'pay'; return 'bookkeep'; } if (name === 'bookkeep' && !window.nxBkWantTab_) window.nxBkWantTab_ = 'list'; return name; }
   function nxBizSemok_(s){ return s === 'jong' || s === 'vat' || s === 'income' || s === 'corp' || s === 'business'; }
   function showView(name){
     name = nxBkAlias_(name);
+    // [2027-01-02] 사건 화면의 첫 자리는 새 사건창 — 메뉴·대시보드·넥스가 「사건 작업(개요)」을 열면 상황판으로(「직접 하기 › 예전 개요 화면」으로 여신 것은 그대로)
+    if (name === 'casehandling'){ var oldOv = window.nxOldOvOnce_; window.nxOldOvOnce_ = false; if (!oldOv && typeof window.cdDesk_ === 'function' && window.cdDesk_()) name = 'casedesk'; }
     if (NX_SPLIT_ && !NX_SPLIT_.inner && name !== 'eumchat') NX_SPLIT_.eumConn = false; // [2026-12-22] 다른 화면을 고르시면 이음챗 연결을 풂(방을 고르시면 다시 연결 — nxSplitFromRoom_, 사건이 이어진 화면은 사건으로 나뉨)
     // [2026-12-22 왼쪽 위아래 ㉤] 나눈 화면에서는 이음챗이 늘 아래 칸에 있다 — 메뉴 「💬 이음챗」은 위 칸을 한 줄로 줄이고 아래 칸을 크게(위 화면은 그대로)
     if (name === 'eumchat' && NX_SPLIT_ && NX_SPLIT_.on){ NX_SPLIT_.min = 'top'; nxSplitLayout_(); if (typeof initEumChat === 'function') initEumChat(); return; }
@@ -2356,13 +2361,14 @@
       if (name === 'booking' && typeof initBooking === 'function') initBooking();
       if (name === 'workmanage' && typeof initWorkManage === 'function') initWorkManage();
       if (name === 'casehandling' && typeof initCaseHandling === 'function') initCaseHandling();
+      if (name === 'casedesk' && typeof initCaseDesk === 'function') initCaseDesk(); // [2027-01-02] 사건창(casedesk.html)
       if (name === 'ledger' && typeof initLedger === 'function') initLedger();
       if (name === 'lawsearch' && typeof initLawSearch === 'function') initLawSearch();
       if (name === 'clientmanage' && typeof initClientManage === 'function') initClientManage();
       if (name === 'collections' && typeof initCollections === 'function') initCollections();
       if (name === 'docs' && typeof initDocs === 'function') initDocs();
       if (name === 'memo-text' && typeof initMemoText === 'function') initMemoText();
-      if (name === 'reporthub' && typeof initReportHub === 'function') initReportHub();
+      if (name === 'reporthub' && typeof initReportHub === 'function'){ initReportHub(); if (window.rhShowTab_) window.rhShowTab_(window.nxRhWantTab_ || 'collect'); }
       if (name === 'taxcalc' && typeof initTaxCalc === 'function') initTaxCalc();
       if (name === 'print' && typeof initPrintHub === 'function') initPrintHub();
       if (name === 'taxplan' && typeof initTaxPlan === 'function') initTaxPlan(); // [2026.10.21] 💡 절세플랜(taxplan.html) — 서버 호출 없음
@@ -2430,10 +2436,10 @@
       if (!p.view || p.view === 'dashboard' || /\|Claude/.test(String(p.device || ''))) return;
       var dash = document.getElementById('view-dashboard'); if (!dash || document.getElementById('nxPlaceBar')) return;
       var bar = document.createElement('div'); bar.id = 'nxPlaceBar';
-      bar.style.cssText = 'display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:0 0 10px; padding:8px 12px; border:1px solid var(--line); border-radius:8px;';
+      bar.style.cssText = 'margin-left:auto; display:flex; gap:4px; align-items:center; min-width:0;'; // [2027-01-02] 급한 일보다 위에 한 줄을 차지하던 것 → 제목 줄 작은 단추, 사건 이름까지
+      var pc = p.caseId ? nxFindCase_(p.caseId) : null, pcn = pc ? (pc.사건명 || pc.고객명 || '') : '';
       var mins = Math.max(1, Math.round((Date.now() - p.at) / 60000));
-      bar.innerHTML = '<span>' + (mins < 60 ? mins + '분' : Math.round(mins / 60) + '시간') + ' 전에 보던 「<b>' + escapeHtml(p.label || p.view) + '</b>」</span>'
-        + '<button type="button" class="save-btn sm" data-place="go">이어 열기</button><button type="button" class="ghost-btn sm" data-place="x">닫기</button>';
+      bar.innerHTML = '<button type="button" class="ghost-btn sm" data-place="go" style="max-width:340px; overflow:hidden; text-overflow:ellipsis;" title="' + (mins < 60 ? mins + '분' : Math.round(mins / 60) + '시간') + ' 전에 보던 화면">' + escapeHtml((pcn ? pcn + ' · ' : '') + (p.label || p.view)) + ' 이어 열기</button><button type="button" class="ghost-btn sm" data-place="x" aria-label="이어 열기 닫기">✕</button>';
       bar.addEventListener('click', function(e){
         var b = e.target.closest('[data-place]'); if (!b) return;
         bar.remove();
@@ -2443,7 +2449,7 @@
         if (p.view) goToView_(p.view);
       });
       var head = dash.querySelector('.view-head');
-      if (head) head.insertAdjacentElement('afterend', bar); else dash.insertBefore(bar, dash.firstChild);
+      if (head) head.appendChild(bar); else dash.insertBefore(bar, dash.firstChild);
     }).catch(function(){});
   }
 
@@ -2459,11 +2465,14 @@
   //  · 폰·커버화면·왼쪽 폭 490 미만·고객에게 보여주기·이음챗 「새 창」은 나누지 않는다(㉧) · 인쇄 때는 아래 칸을 감춘다(style.html)
   var NX_SPLIT_ = { on: false, ratio: 0.4, min: '', topNone: '', eumNone: '', inited: false, eumStarted: false, lastTop: undefined, want: null, eumConn: false, inner: 0 };
   var NX_SPLIT_BAND_ = 28, NX_SPLIT_BAR_ = 6;
-  window.nxSplitOn_ = function(){ return NX_SPLIT_.on; };
+  window.nxSplitOn_ = function(){ return NX_SPLIT_.on || nxDeskOn_(); };
+  function nxDeskOn_(){ return typeof window.cdOn_ === 'function' && window.cdOn_(); }
   function nxSplitWanted_(){
+    if (typeof window.cdWant3_ === 'function' && window.cdWant3_()) return false; // [2027-01-02] 새 사건창 — 이음창은 오른쪽 아래(casedesk.html)
     var b = document.body, cw = document.getElementById('centerWork');
     if (!cw || b.classList.contains('lay-phone') || b.classList.contains('lay-cover') || b.classList.contains('nx-present') || document.documentElement.classList.contains('ec-solo')) return false;
     // [2026-12-22] 세무사님 「대시보드에서는 창을 나누면 안되지」 → 「내가 사건에 연결되거나 이음챗에 연결되었을때라고 했잖아」 — 위 칸에 사건이 이어졌거나 이음챗 방을 고르셨을 때만 나눈다(그 밖 화면은 왼쪽 통째)
+    if (nxCbFree_(nxCbActiveView_())) return false; // [2027-01-02] 사건 없이 찾는 화면은 통째로
     var tcase = typeof window.nxTopCaseId_ === 'function' ? window.nxTopCaseId_() : '';
     if (!tcase && !NX_SPLIT_.eumConn) return false;
     var w = cw.getBoundingClientRect().width;
@@ -2540,8 +2549,8 @@
   }
   window.nxSplitLayout_ = nxSplitLayout_;
   // 이음챗(eumchat.html)이 「이 사건은 방이 없다」를 알릴 때 — 아래 칸 회색 한 줄(까닭)
-  window.nxSplitEumNone_ = function(why, cid){ if (!NX_SPLIT_.on) return false; NX_SPLIT_.eumNoneCase = String(cid || ''); NX_SPLIT_.eumNone = String(why || '이 사건 고객은 이음챗 방이 없습니다'); nxSplitLayout_(); return true; };
-  window.nxSplitEumOk_ = function(){ if (NX_SPLIT_.eumNone){ NX_SPLIT_.eumNone = ''; nxSplitLayout_(); } };
+  window.nxSplitEumNone_ = function(why, cid){ if (nxDeskOn_()) return window.cdEumNone_(why, cid); if (!NX_SPLIT_.on) return false; NX_SPLIT_.eumNoneCase = String(cid || ''); NX_SPLIT_.eumNone = String(why || '이 사건 고객은 이음챗 방이 없습니다'); nxSplitLayout_(); return true; };
+  window.nxSplitEumOk_ = function(){ if (nxDeskOn_()) window.cdEumOk_(); if (NX_SPLIT_.eumNone){ NX_SPLIT_.eumNone = ''; nxSplitLayout_(); } };
   // 사건 목록 카드로 — ㉠ 넥스·이음챗 어디서 고르든 위 칸은 그 사건의 사건 목록 카드만
   function nxSplitShowCaseCard_(cid){
     cid = String(cid || ''); if (!cid) return;
@@ -2555,6 +2564,7 @@
   }
   // 이음챗에서 방을 고르셨을 때(eumchat.html이 부름) — 방의 사건 → 위 칸 사건 목록 카드 / 사건 없는 방 → 위 칸 회색 한 줄(넥스는 사람 대화)
   window.nxSplitFromRoom_ = function(){
+    if (nxDeskOn_()){ window.cdFromRoom_(); return; }
     NX_SPLIT_.eumConn = true; if (!NX_SPLIT_.on) nxSplitApply_(); // [2026-12-22] 이음챗 방을 고르셨다 = 이음챗에 연결
     if (!NX_SPLIT_.on || typeof window.ecScreenCaseId_ !== 'function') return;
     var cid = window.ecScreenCaseId_(); if (cid === null) return;
@@ -2564,6 +2574,7 @@
   };
   // 넥스에서 대화를 바꾸셨을 때(aichat.html nxAiTellScreen_) — 사건 대화면 위 칸 카드 + 그 고객 방 · 사람 대화면 그 방 · 일반 대화면 화면 그대로
   window.nxSplitFromNex_ = function(key){
+    if (nxDeskOn_()){ window.cdFromNex_(key); return; }
     if (!NX_SPLIT_.on) return;
     key = String(key || '');
     if (/^p:/.test(key)){ NX_SPLIT_.eumConn = true; if (typeof window.ecOpenPid_ === 'function') window.ecOpenPid_(key.slice(2)); return; }
@@ -2650,6 +2661,10 @@
   // 다른 화면의 버튼에서 메뉴를 직접 클릭한 것처럼 화면을 전환할 때 씀(예: 작업관리 사건
   // 상세의 "이 사건 처리하기" 버튼 → 사건처리 화면으로 이동). showView만 부르면 좌측 메뉴의
   // active 표시가 안 바뀌므로 같이 처리한다.
+  // [2027-01-02] 한 줄로 합친 메뉴 — 숨은 줄(data-into)에 불이 들어오면 합친 줄에도 불을 켠다
+  function nxMenuParent_(){
+    document.querySelectorAll('.menu-item[data-into]').forEach(function(m){ if (!m.classList.contains('active')) return; var p = document.querySelector('.menu-item[data-view="' + m.getAttribute('data-into') + '"]'); if (p) p.classList.add('active'); });
+  }
   function goToView_(name){
     if (name === 'memo-hand'){ window.nxMemoWantTab_ = 'hand'; name = 'memo-text'; } // [2026.11.14 메모 한 창] 메뉴 불도 「메모」에
     showView(name);
@@ -2659,8 +2674,9 @@
     var bkMenu = name === 'bookkeep' ? ({ board: 'bookkeep-board', pay: 'bookkeep-pay' }[(typeof BKB_ !== 'undefined' && BKB_.tab) || ''] || 'bookkeep') : (name === 'bizcalc' && !nxBzCaseId_() ? (window.nxBzFromTab_ === 'pay' ? 'bookkeep-pay' : 'bookkeep-board') : ''); // [2026-12-08] 기장대행 묶음의 메뉴 불
     if (typeof nxPhoneBarSync_ === 'function') nxPhoneBarSync_(name); // [2026.11.11] 폰 아래 탭 줄
     document.querySelectorAll('.menu-item[data-view]').forEach(function(i){
-      i.classList.toggle('active', i.getAttribute('data-view') === (bkMenu || (nxCbIsCaseView_(name) && !(name === 'lawsearch' && NX_CB_.lawFree) ? 'casehandling' : name))); // [2026.11.01] 사건 화면은 모두 사건 작업공간 안의 탭
+      i.classList.toggle('active', i.getAttribute('data-view') === (bkMenu || (nxCbIsCaseView_(name) && !nxCbFree_(name) ? 'casehandling' : name === 'reporthub' && window.nxRhWantTab_ && window.nxRhWantTab_ !== 'collect' && window.nxRhWantTab_ !== 'template' ? 'reporthub-' + window.nxRhWantTab_ : name))); // [2026.11.01] 사건 화면은 모두 사건 작업공간 안의 탭
     });
+    nxMenuParent_();
   }
 
   // [2026.10.15] 커버화면(nxApplyLayout_의 lay-cover) — 약식 대시보드와 AI 두 화면만 아래 버튼으로 오간다.
@@ -3063,6 +3079,7 @@
     ['print', '세액인쇄'], ['reportwriter', '보고서'], ['lawsearch', '근거(법령)']];
   function nxCaseJump_(view, caseId){
     NX_CB_.lawFree = false; // [2026.11.01] 사건을 들고 법령정보로 가면 작업공간의 근거 탭
+    if (view === 'casedesk'){ if (window.cdDesk_ && window.cdDesk_()){ window.cdGo_(caseId); return; } view = 'casehandling'; } // 폰·태블릿·예전 사건창에서는 개요로
     if (!caseId){ showToast('먼저 위에서 사건을 골라 주세요.'); return; }
     if (view === 'casehandling' && typeof goToCaseHandling_ === 'function'){ goToCaseHandling_(caseId); return; }
     if (view === 'ledger' && typeof goToLedger_ === 'function'){ goToLedger_(caseId); return; } // [2026.10.31] 사실(장부) 탭
@@ -3202,14 +3219,15 @@
   // [2026-12-04] 종부 사건 — 「계산」 탭이 세액계산(종합부동산세) 화면을 그 사건으로 연다(bizcalc.html bzOpenCase_). 그동안 그 화면도 사건 탭으로 친다
   function nxBzCaseId_(){ return (typeof BZ_ !== 'undefined' && BZ_ && BZ_.caseId) || ''; }
   function nxCbViewOf_(v){ return v === 'print' || (v === 'bizcalc' && nxBzCaseId_()) ? 'taxcalc' : v; }
-  function nxCbIsCaseView_(v){ return v === 'print' || (v === 'bizcalc' && !!nxBzCaseId_()) || NX_CB_TABS_.some(function(t){ return t[0] === v; }); }
+  function nxCbFree_(v){ return !!NX_CB_.lawFree && (v === 'lawsearch' || v === 'taxplan'); } // [2027-01-02] 메뉴 「법령·서식」「절세」 — 사건 없이 찾는 중
+  function nxCbIsCaseView_(v){ return v === 'casedesk' || v === 'print' || (v === 'bizcalc' && !!nxBzCaseId_()) || NX_CB_TABS_.some(function(t){ return t[0] === v; }); }
   function nxCbActiveView_(){ var a = document.querySelector('#centerWork > .view.active'); return a ? a.id.replace(/^view-/, '') : ''; }
   function nxCbCaseOf_(v){
     if (v === 'taxplan') v = 'taxcalc';
     if (v === 'taxcalc' && nxCbActiveView_() === 'bizcalc') v = 'bizcalc'; // [2026-12-04] 종부 사건 계산 — 머리줄은 「계산」, 사건은 세액계산 화면이 든 사건
     return nxScreenCaseIdOf_(v);
   }
-  function nxCbCurId_(){ var v = nxCbActiveView_(); return (nxCbIsCaseView_(v) && nxCbCaseOf_(v)) || NX_CB_.shownId || nxLastCaseId_ || ''; }
+  function nxCbCurId_(){ var v = nxCbActiveView_(); if (v === 'casedesk') return window.cdCaseId_ ? window.cdCaseId_() : ''; return (nxCbIsCaseView_(v) && nxCbCaseOf_(v)) || NX_CB_.shownId || nxLastCaseId_ || ''; }
   function nxCbLoadCases_(){
     var tok = null; try { tok = sessionStorage.getItem('nxManageSessionToken'); } catch (e) {}
     if (!tok || NX_CB_.loading) return;
@@ -3239,16 +3257,37 @@
     sel.innerHTML = buildCaseOptionsHtml_(list, { placeholder: '사건 선택' });
     sel.value = cur || '';
   }
+  // [2027-01-02] 탭 줄 — 새 사건창(casedesk.html)이면 상황판·쟁점·법령·절세안·서류·보고서·직접 하기, 아니면 예전 탭 그대로
+  function nxCbDrawTabs_(){
+    var bar = document.getElementById('nxCaseBar'); if (!bar) return;
+    var desk = typeof window.cdDesk_ === 'function' && window.cdDesk_();
+    bar.querySelector('.cb-tabs').innerHTML = desk ? window.cdTabsHtml_() : NX_CB_TABS_.map(function(t){ return '<button type="button" class="cb-tab nx-tab" data-cb-tab="' + t[0] + '">' + t[1] + '</button>' + (t[0] === 'taxcalc' ? '<button type="button" class="cb-tab nx-tab" id="cbJudge" title="비과세·감면·기한 등 판정 묶음을 골라 돌립니다">판정</button>' : ''); }).join('')
+      + (typeof window.cdAble_ === 'function' && window.cdAble_() ? '<button type="button" class="cb-tab nx-tab" id="cdOnBtn" style="margin-left:auto;">새 사건창으로</button>' : '');
+    if (typeof window.cdMenu_ === 'function') window.cdMenu_(desk);
+    nxCbMarkTab_(); nxCbMeasure_();
+  }
+  function nxCbMarkTab_(){
+    var bar = document.getElementById('nxCaseBar'); if (!bar) return;
+    var v = nxCbViewOf_(nxCbActiveView_()), key = v === 'casedesk' ? window.cdTabKey_() : (v === 'lawsearch' && window.cdDesk_ && window.cdDesk_()) ? 'casedesk:law' : v, hit = false;
+    bar.querySelectorAll('.cb-tabs [data-cb-tab]').forEach(function(b){ var on = b.getAttribute('data-cb-tab') === key; if (on) hit = true; b.classList.toggle('on', on); });
+    var more = document.getElementById('cdMore'); if (more){ var it = hit ? null : bar.querySelector('#cdMoreMenu [data-cb-tab="' + key + '"]'); more.classList.toggle('on', !!it); more.textContent = '직접 하기' + (it ? ' · ' + it.textContent : '') + ' ▾'; }
+  }
   function nxCbInit_(){
     if (NX_CB_.inited) return;
     var bar = document.getElementById('nxCaseBar'); if (!bar) return;
     NX_CB_.inited = true;
     // [2026.11.04 큰일 ④] 「판정」은 탭이 아니라 창 — 계산 바로 뒤에 두고 누르면 판정 창(manage/judgewin.html)
-    bar.querySelector('.cb-tabs').innerHTML = NX_CB_TABS_.map(function(t){ return '<button type="button" class="cb-tab nx-tab" data-cb-tab="' + t[0] + '">' + t[1] + '</button>' + (t[0] === 'taxcalc' ? '<button type="button" class="cb-tab nx-tab" id="cbJudge" title="비과세·감면·기한 등 판정 묶음을 골라 돌립니다">판정</button>' : ''); }).join('');
-    bar.addEventListener('click', function(e){
+    nxCbDrawTabs_();
+    bar.querySelector('.cb-row').insertAdjacentHTML('afterbegin', '<button type="button" class="ghost-btn sm" id="cdListOpen" title="사건 목록 펴기">☰ 목록</button>');
+    bar.querySelector('.cb-meta').insertAdjacentHTML('afterend', '<span id="cdNext"></span>');
+        bar.addEventListener('click', function(e){
       if (e.target.closest('#cbJudge')) { if (typeof nxJudgeOpen_ === 'function') nxJudgeOpen_(); return; }
       var b = e.target.closest('[data-cb-tab]'); if (!b) return;
-      nxCbGo_(b.getAttribute('data-cb-tab'), nxCbCurId_());
+      var ck = b.getAttribute('data-cb-tab');
+      if (/^casedesk:/.test(ck)){ NX_CB_.lawFree = false; window.cdTab_(ck, nxCbCurId_()); return; }
+      if (ck === 'casehandling') window.nxOldOvOnce_ = true; // 「예전 개요 화면」을 골라 여신 것
+      nxCbGo_(ck, nxCbCurId_());
+      if (ck === 'taxplan' && window.nxTpCalc_) setTimeout(window.nxTpCalc_, 700);
     });
     document.getElementById('cbCaseSelect').addEventListener('change', function(){
       var id = this.value; if (!id) return;
@@ -3324,18 +3363,20 @@
     // 로그인 게이트가 이 파일을 다 읽기 전에 첫 화면을 열 수 있어(아래 NX_LG_ 등이 아직 없음) 한 박자 뒤에 맞춘다
     if (typeof NX_LG_ === 'undefined' || !NX_LG_){ setTimeout(function(){ nxCbOnView_(name); }, 0); return; }
     nxCbInit_();
-    var on = nxCbIsCaseView_(name) && !(name === 'lawsearch' && NX_CB_.lawFree);
+    var on = nxCbIsCaseView_(name) && !nxCbFree_(name);
+    document.body.classList.toggle('nx-lawfree', nxCbFree_(name)); if (name === 'lawsearch' && window.lsSyncFree_) window.lsSyncFree_(nxCbFree_(name)); // [2027-01-02] 사건 없이 찾는 중 — 사건 고르기·장부 띠를 숨긴다
     document.body.classList.toggle('cb-on', on);
     var bar = document.getElementById('nxCaseBar'); if (bar) bar.hidden = !on;
     nxCbMeasure_();
     if (on) nxCbSync_();
+    if (typeof window.cdApply_ === 'function') window.cdApply_(); // [2027-01-02] 새 사건창 배치
   }
   function nxCbSync_(){
     var bar = document.getElementById('nxCaseBar'); if (!bar || bar.hidden) return;
     var v = nxCbViewOf_(nxCbActiveView_());
-    bar.querySelectorAll('[data-cb-tab]').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-cb-tab') === v); });
+    nxCbMarkTab_();
     // 화면이 아직 사건을 못 잡았으면(증빙확보가 폴더를 여는 중 등) 머리줄은 보던 사건을 그대로 둔다 — 사건이 비어 보이지 않게
-    var id = (nxCbIsCaseView_(v) ? (nxCbCaseOf_(v) || '') : '') || NX_CB_.shownId || '';
+    var id = v === 'casedesk' ? nxCbCurId_() : (nxCbIsCaseView_(v) ? (nxCbCaseOf_(v) || '') : '') || NX_CB_.shownId || '';
     if (id) nxLastCaseId_ = id;
     if (id === NX_CB_.shownId) return;
     NX_CB_.shownId = id;

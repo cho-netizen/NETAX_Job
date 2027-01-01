@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2027-01-01 13:36 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2027-01-01 15:39 UTC) -->
   <base target="_top">
   <!-- [2026-12-24] 공용 PC — 세무사님 「언제어디서든 항상 같은 환경」·전자책상 검토서에서 찾은 흠(남의 PC에서 넥스를 쓰고 창만 닫으면
      고객 이름·사건 내용 사본이 그 브라우저에 남음) → 「권커푸배」.
@@ -807,6 +807,7 @@
   @media (max-width:600px){ #nxCaseBar{ padding:6px 10px 0; } #nxCaseBar .cb-pick{ margin-left:0; width:100%; } #nxCaseBar #cbCaseSelect{ flex:1 1 0 !important; min-width:0 !important; max-width:none !important; } }
   @media print{ #nxCaseBar{ display:none !important; } body.cb-on #centerWork > .view{ top:0; } }
   /* 작업공간 안에서는 화면마다 따로 있던 사건 고르기·장부 띠·화면 제목을 숨긴다(머리줄이 대신함, 기능은 그대로) */
+  body.nx-lawfree #view-lawsearch :is(#lsCaseSelect, .nx-case-jump, .nx-ledger-strip){ display:none !important; }
   body.cb-on #centerWork > .view .nx-ledger-strip,
   body.cb-on #centerWork > .view :is(#chCaseSelect, #chCaseFilterBox, #lgCaseSelect, #docsCaseSelect, #tcCaseSelect, #lsCaseSelect, #rwCaseSelect, .nx-case-jump),
   body.cb-on #tpCaseBar > span:first-child{ display:none !important; }
@@ -814,6 +815,7 @@
   body.cb-on #centerWork > .view .view-head > h2, body.cb-on #centerWork > .view .editor-toolbar > h2.tb-title{ position:absolute !important; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); clip-path:inset(50%); white-space:nowrap; margin:0 !important; padding:0 !important; }
   body.cb-on #centerWork > .view .view-head:not(:has(> :not(h2))){ height:0; min-height:0 !important; padding:0 !important; border:0 !important; overflow:hidden; }
   body.cb-on #centerWork > .view .tb-row:not(:has(> :not(:is(select[id$="CaseSelect"], #chCaseFilterBox, .nx-case-jump)))){ display:none !important; }
+  .menu-item.nx-merged{ display:none !important; } /* [2027-01-02] 한 줄로 합친 메뉴 */
   /* [2026.10.22] 원본 서류 나란히(계산기 오른쪽) — 폰에서는 단추 숨김 */
   body.lay-phone #tcDocPaneBtn{ display:none; }
   #tcDocPane{ position:fixed; top:0; right:0; bottom:0; width:44vw; z-index:60; background:var(--card, #fff); border-left:1px solid var(--line); display:flex; flex-direction:column; box-shadow:-4px 0 14px rgba(0,0,0,0.15); }
@@ -1966,10 +1968,13 @@
         <div class="menu-item" data-view="booking" data-phone-more>📅 예약·상담</div>
         <div class="menu-item" data-view="memo-text" data-phone-more>📝 메모</div><!-- [2026.11.14] 세무사님 "<의뢰 메모> 탭을 <메모>로 변경하고, 일반메모와 필기메모를 하나의 창으로" — 글·손글씨 탭 -->
 
-        <div class="menu-group-label">사건</div>
-        <div class="menu-item" data-view="workmanage">📌 사건 목록</div>
-        <div class="menu-item" data-view="casehandling">🧭 사건 작업</div><!-- [2026.11.01] 세무사님 "<사건 작업공간>을 <사건 작업>으로" -->
-        <div class="menu-item" data-view="lawsearch" data-phone-more>⚖️ 법령·서식</div><!-- [2026-12-29 요청 R2612262100] 자료 묶음에서 사건 묶음으로 -->
+        <!-- [2027-01-02] 세무사님 「만들자」(메뉴·화면 구성 원점 검토) — 목록·작업을 「사건」 한 줄로, 기장대행 세 줄도 한 줄로. 숨은 줄(nx-merged)은 넥스·도움말·메뉴 불이 쓰므로 남긴다 -->
+        <div class="menu-group-label">일</div>
+        <div class="menu-item nx-merged" data-into="workmanage" data-view="casehandling">🧭 사건 작업</div><!-- [2026.11.01] 세무사님 "<사건 작업공간>을 <사건 작업>으로" -->
+        <div class="menu-item" data-view="workmanage">📌 사건</div>
+        <div class="menu-item nx-merged" data-into="bookkeep-board" data-view="bookkeep">📒 거래처</div>
+        <div class="menu-item nx-merged" data-into="bookkeep-board" data-view="bookkeep-pay">💵 급여·보험</div>
+        <div class="menu-item" data-view="bookkeep-board" data-phone-more>🗓 기장대행</div>
 
         <!-- [2026.11.11] 현장 묶음(폰·태블릿만, PC엔 안 보임) — 기기 3종 검토(10-22)에서 만든 휴대폰 창구 도구들을 앱 메뉴에서 바로 연다. script.html nxFieldOpen_ -->
         <!-- [2026-12-31] 고객에게 보여주기도 고객 앞에서 쓰는 도구라 이 묶음(PC에도 보임). QR 보기 줄은 뺌 — 세무사님 「폰에서 커버화면에 보이도록 했으니 이건 빼자」. 폰 커버화면과 아래 「도구」에 있음 -->
@@ -1983,30 +1988,31 @@
 
         <!-- [2026-12-08] 기장대행 — 세무사님 「4대보험을 포함한 기장대행은 완전히 별개로 구축해야 한다」 → 「권장대로 하고 커푸배하라」(계획서 세목서비스_기장대행_다시짜기_계획서_20261208). 사건 틀과 섞지 않는 따로 선 구역.
              줄 셋은 화면 하나(manage/bookkeep.html)의 탭(script.html nxBkAlias_). 옛 메뉴 줄 「기장 거래처」·「세액계산」은 걷음 — 계산기(bizcalc.html)는 사건 작업 「계산」 탭과 진행판 줄 「계산」에서 엶 -->
-        <div class="menu-group-label" data-phone-more>기장대행</div>
-        <div class="menu-item" data-view="bookkeep-board" data-phone-more>🗓 진행판</div>
-        <div class="menu-item" data-view="bookkeep" data-phone-more>📒 거래처</div>
-        <div class="menu-item" data-view="bookkeep-pay" data-phone-more>💵 급여·보험</div>
 
         <div class="menu-group-label">고객·돈</div>
         <div class="menu-item" data-view="clientmanage">🙋 고객</div>
         <div class="menu-item" data-view="collections" data-phone-more>💰 수금</div>
 
-        <div class="menu-group-label" data-phone-more>자료</div>
-        <div class="menu-item" data-view="reporthub" data-phone-more>📚 보고서들</div>
-        <div class="menu-item" data-view="homepost" data-phone-more>🌐 홈페이지 글</div><!-- [2026-12-23] netax.kr/글 쓰기·올리기(manage/homepost.html) -->
+        <div class="menu-group-label" data-phone-more>찾기</div>
+        <div class="menu-item" data-view="lawsearch" data-phone-more>⚖️ 법령·서식</div><!-- [2026-12-29 요청 R2612262100] 자료 묶음에서 사건 묶음으로 -->
+        <div class="menu-item" data-view="taxplan" data-phone-more>💡 절세</div><!-- 사건 없이 절세 글·비교 계산 -->
+        <div class="menu-item nx-merged" data-into="reporthub" data-view="taxgap" data-phone-more>🧾 건전세정</div><!-- [2026.11.12] 요청 R2611040743 — 세무행정 사각지대 사례 모음(manage/taxgap.html) -->
+        <div class="menu-item" data-view="reporthub" data-phone-more>📚 보고서 모음</div>
         <div class="menu-item" data-view="shortcuts" data-phone-more>🔗 바로가기</div><!-- [2026-12-24] 바깥 사이트 모음(manage/shortcuts.html) -->
-        <div class="menu-item" data-view="taxgap" data-phone-more>🧾 건전세정</div><!-- [2026.11.12] 요청 R2611040743 — 세무행정 사각지대 사례 모음(manage/taxgap.html) -->
-
-        <div class="menu-group-label">설정·도움말</div>
-        <div class="menu-item" data-view="settings">⚙️ 설정</div>
-        <!-- [2026-12-31] 매뉴얼·이 화면 도움말을 「자료」에서 옮김 — 일의 자료가 아니라 이 프로그램 쓰는 법(세무사님 「매뉴얼이 자료탭에 있는 것이 맞나?」) -->
         <div class="menu-item" data-view="manual" data-phone-more>❓ 매뉴얼</div>
+
+        <div class="menu-group-label" data-phone-more>홍보관리</div>
+        <div class="menu-item" data-view="homepost" data-phone-more>🌐 홈페이지 글</div><!-- [2026-12-23] netax.kr/글 쓰기·올리기(manage/homepost.html) -->
+        <div class="menu-item" data-view="reporthub-content" data-phone-more>✏️ 글감만들기</div>
+        <div class="menu-item" data-view="reporthub-shorts" data-phone-more>🎬 쇼츠</div>
+
+        <!-- [2026-12-31] 매뉴얼·이 화면 도움말을 「자료」에서 옮김 — 일의 자료가 아니라 이 프로그램 쓰는 법(세무사님 「매뉴얼이 자료탭에 있는 것이 맞나?」) -->
         <div class="menu-item" data-field="help" data-phone-more>💡 이 화면 도움말</div>
         <div class="menu-item" data-field="suggest" data-phone-more>📮 개선 건의 적기</div>
         <!-- [2026-12-31] 「화면」 묶음(손글씨 메모·보여주기·도움말·건의)을 걷고 제 묶음으로 — 세무사님 「메뉴판도 다시 정비해야 한다」. 손글씨는 「메모」 한 줄에(창 안 [글/손], 마지막에 쓰던 쪽이 열림).
              줄마다 메뉴판에 둘지 단추로 뺄지는 「메뉴·단추 고르기」(manage/menudock.html) — 여는 곳은 단추 묶음 「⋯」와 설정 › 기본 › 화면 -->
         <!-- [2026.11.11] 폰에서는 자주 쓰는 줄만 보이고 나머지는 여기로 펼친다(이 기기에 기억) -->
+        <div class="menu-item" data-view="settings">⚙️ 설정</div>
         <div class="menu-item" id="sideMenuMoreBtn">⋯ 더 보기</div>
       </div>
       <!-- [2026.11.01] 세무사님 "스크롤바를 … 두껍게 만들지 못할 것이라면 메뉴하단으로 그리고 상단으로 버튼" — 막대는 숨기고 더 갈 곳이 있을 때만 보임 -->
@@ -6406,7 +6412,8 @@ function nxMdOpenWindow(title, src, opts){
       if (!t || t.error){ box.innerHTML = '<span style="color:var(--sub)">오늘 할 일을 불러오지 못했습니다' + (t && t.error ? ': ' + esc(t.error) : '') + '</span>'; return; }
       var chip = function(n, label, target, warn){ if (!n) return ''; return '<a href="#" data-today-go="' + target + '" style="padding:2px 9px; border-radius:12px; text-decoration:none; border:1px solid ' + (warn ? '#b3261e' : 'var(--line)') + '; color:' + (warn ? '#b3261e' : 'inherit') + ';">' + label + ' <b>' + n + '</b></a>'; };
       // [2026.11.12 넥스 질문 정리 ④ — 세무사님 "이게 급한 일로 분류해야 하는지도 의문"] 넥스 질문 칩·사건별 ❓ 줄 걷음 — 물음은 그 사건 사실 장부 ④에서(넥스가 먼저 풀고 남은 것만)
-      var html = '' // [2026.11.12 밤] 세무사님 "급한일이라는 항목명을 없애자" — 칩만
+      var u0 = (t.지남 || [])[0] || (t.마감 || [])[0], un = u0 && typeof u0 === 'object' ? (u0.사건 || '') : ''; // [2027-01-02] 가장 급한 한 건은 이름까지
+      var html = (un ? '<a href="#" data-today-case="' + esc(u0.caseId || '') + '" style="font-weight:700; color:#b3261e;">' + esc(un) + ((t.지남 || []).length ? ' 기한 지남' : ' 마감 임박') + (u0.법정일 ? ' ' + esc(String(u0.법정일).slice(5, 10)) : '') + '</a>' : '') // [2026.11.12 밤] 세무사님 "급한일이라는 항목명을 없애자" — 칩만
         + chip((t.지남 || []).length, '기한 지남', 'dashDeadlines', true)
         + chip((t.마감 || []).length, '3일 안 마감', 'dashDeadlines')
         + chip((t.오늘예약 || []).length, '오늘 예약', 'booking:todo')
@@ -6423,6 +6430,8 @@ function nxMdOpenWindow(title, src, opts){
     }).catch(function(e){ var b = document.getElementById('dashToday'); if (b) b.innerHTML = '<span style="color:var(--sub)">오늘 할 일 오류: ' + esc(e.message) + '</span>'; });
   }
   document.addEventListener('click', function(ev){
+    var uc = ev.target.closest && ev.target.closest('[data-today-case]');
+    if (uc){ ev.preventDefault(); if (uc.getAttribute('data-today-case') && typeof goToCaseHandling_ === 'function') goToCaseHandling_(uc.getAttribute('data-today-case')); return; }
     var g = ev.target.closest && ev.target.closest('[data-today-go]');
     if (g){ ev.preventDefault(); var go = g.getAttribute('data-today-go');
       if (/^booking:/.test(go)){ if (typeof bookingShowMode_ === 'function') bookingShowMode_(go.slice(8)); else if (typeof goToView_ === 'function') goToView_('booking'); return; } // [2026.11.12 밤] 세무사님 "오늘예약1 이라은 것을 클릭해도 아무 변화가 없네?"
@@ -11731,6 +11740,7 @@ function nxMdOpenWindow(title, src, opts){
   //  고른 사건으로 또 그려, 앞 사건이 잠깐 보이고 그 사건의 조회(현황·수금·폴더·이음챗)까지 헛되이 나갔다. 고른 사건을 먼저 적어 두고 화면을 연다.
   var chInitRuns_ = 0;
   function goToCaseHandling_(caseId){
+    if (!window.nxOldOvOnce_ && typeof window.cdDesk_ === 'function' && window.cdDesk_()){ chSelectedId = caseId; window.cdGo_(caseId); return; } // [2027-01-02] 새 사건창
     chSelectedId = caseId;
     var before = chInitRuns_;
     if (typeof goToView_ === 'function') goToView_('casehandling');
@@ -13330,6 +13340,11 @@ function nxMdOpenWindow(title, src, opts){
   // 유형). 다른 화면들처럼 최초 1회만 자동 로드하고, 재방문 시 목록 새로고침은
   // goToLawSearch_가 필요할 때만 명시적으로 하게 한다.
   var lsLoaded = false;
+  // [2027-01-02] 사건 없이 찾기 ↔ 사건에서 찾기를 오갈 때 지금 화면이 다른 쪽이면 다시 그린다
+  window.lsSyncFree_ = function(free){
+    var nowFree = !!(lsCurrentCase && lsCurrentCase._free);
+    if (free ? !nowFree : (nowFree && lsSelectedId)) renderLsBody_();
+  };
   function initLawSearch(){
     if (lsLoaded) return;
     lsLoaded = true;
@@ -13431,12 +13446,8 @@ function nxMdOpenWindow(title, src, opts){
   function renderLsBody_(){
     lsGeneration_++;
     lsResultItems = [];
-    if (!lsSelectedId){
-      lsBodyEl.innerHTML = '<div class="explorer-status">위에서 사건을 선택해주세요.</div>';
-      lsCurrentCase = null;
-      return;
-    }
-    var c = lsCases.filter(function(x){ return x.id === lsSelectedId; })[0];
+    var free_ = !lsSelectedId || (typeof NX_CB_ !== 'undefined' && NX_CB_.lawFree); // [2027-01-02] 메뉴 「법령·서식」 — 사건 없이도 찾는다(붙이기만 사건이 있어야 함)
+    var c = free_ ? { id: '', 사건명: '사건 없이 찾기', 법령예규판례: [], _free: true } : lsCases.filter(function(x){ return x.id === lsSelectedId; })[0];
     if (!c){
       lsBodyEl.innerHTML = '<div class="explorer-status">사건을 찾을 수 없습니다.</div>';
       lsCurrentCase = null;
@@ -13593,9 +13604,11 @@ function nxMdOpenWindow(title, src, opts){
 
   function attachSelected_(){
     var checked = Array.prototype.map.call(document.querySelectorAll('.lsResultChk:checked'), function(el){ return Number(el.dataset.idx); });
+    if (!lsCurrentCase || lsCurrentCase._free){ showToast('사건에 붙이려면 사건창의 「쟁점·법령」에서 찾아 주세요.', 'warning'); return; }
     if (!checked.length){ showToast('첨부할 항목을 체크해주세요.', 'warning'); return; }
+    var cdFor = window.cdLawFor_ && String(window.cdLawFor_.cid) === String(lsCurrentCase.id) ? window.cdLawFor_ : null; // [2027-01-02] 쟁점에서 찾으러 온 것 — 그 쟁점에 붙이고 돌아간다
     // [2026.10.19] 어디에 쓸지 한 줄 — 관련법령 파일·검토서 근거·AI 지휘가 이것으로 쓴다(비워도 됨, 취소하면 첨부 안 함)
-    var use = window.prompt('어디에 쓸 자료인가요? 쟁점이나 계산 칸을 적어 주세요(비워도 됩니다).', '');
+    var use = cdFor ? cdFor.t : window.prompt('어디에 쓸 자료인가요? 쟁점이나 계산 칸을 적어 주세요(비워도 됩니다).', '');
     if (use === null) return;
     var btn = document.getElementById('lsAttachSelectedBtn');
     btn.disabled = true;
@@ -13627,6 +13640,7 @@ function nxMdOpenWindow(title, src, opts){
       lsSaveAttachments_(newList, targetCase).then(function(ok){
         btn.disabled = false;
         btn.textContent = '선택한 항목 첨부';
+        if (ok && cdFor && window.cdLawFor_ === cdFor){ showToast(newEntries.length + '건 붙였습니다.', 'success'); window.cdLawBack_(); return; }
         if (ok){
           showToast((targetCase === lsCurrentCase ? '' : ('(' + (targetCase.사건명 || '') + ') ')) + newEntries.length + '건 첨부했습니다.', 'success');
           // [2026.09 버그수정] 그 사이 다른 사건으로 넘어갔으면 지금 화면(#lsResults)은 이미
@@ -13939,10 +13953,12 @@ function nxMdOpenWindow(title, src, opts){
       var b = ev.target.closest('[data-lspa]'); if (!b || !cur) return; var x = cur, say = function(t, bad){ if (typeof showToast === 'function') showToast(t, bad ? 'error' : undefined); };
       if (b.dataset.lspa === 'back'){ $('lspWrap').classList.remove('doc'); return; }
       if (b.dataset.lspa === 'nex'){ if (typeof window.nxAiAskCmd_ === 'function') window.nxAiAskCmd_('국세법령정보시스템 ' + x.번호 + '(' + x.제목.slice(0, 80) + ') 원문을 읽고, 이 사건에 쓸 수 있는지와 사실관계가 다른 점을 말해 줘'); return; }
+      if (typeof NX_CB_ !== 'undefined' && NX_CB_.lawFree){ say('사건에 붙이려면 사건창의 「쟁점·법령」에서 찾아 주세요', true); return; } // 사건 없이 찾는 중 — 숨은 사건에 붙지 않게
       if (!lsSelectedId){ say('위에서 사건을 먼저 고르세요', true); $('lsCaseSelect').focus(); return; }
       b.disabled = true;
-      callGas('case_proc', { caseId: lsSelectedId, step: 'ledgerAdvice', by: '세무사님', item: '근거', title: x.번호 + ' ' + x.제목.slice(0, 70), text: (x.결과 ? '결과 ' + x.결과 + ' — ' : '') + x.요지, refs: [x.번호] }).then(function(r){
+      callGas('case_proc', { caseId: lsSelectedId, step: 'ledgerAdvice', by: '세무사님', item: '근거', title: x.번호 + ' ' + x.제목.slice(0, 70), text: (x.결과 ? '결과 ' + x.결과 + ' — ' : '') + x.요지, refs: [x.번호], links: window.cdLawFor_ && window.cdLawFor_.id && String(window.cdLawFor_.cid) === String(lsSelectedId) ? [window.cdLawFor_.id] : undefined }).then(function(r){
         if (!r || !r.ok){ b.disabled = false; say(r && r.error || '붙이지 못했습니다', true); return; }
+        if (window.cdLawFor_ && String(window.cdLawFor_.cid) === String(lsSelectedId)){ say('붙였습니다.'); window.cdLawBack_(); return; }
         b.textContent = '붙임'; say('사건 자문 장부의 근거로 붙였습니다 — 「사실(장부)」 화면 「자문」에서 보입니다');
       }).catch(function(e){ b.disabled = false; say(err(e), true); });
     });
@@ -55650,6 +55666,17 @@ document.addEventListener('click', function(e){ var x = e.target.closest && e.ta
     });
   }
 
+  // [2027-01-02] 사건창 「절세안」에서 — 그 절세 글을 바로 열고(목록을 읽는 중이면 기다림), 「비교 계산기」는 계산 쪽으로
+  window.nxTpOpenItem_ = function(id){
+    setMode_('items'); var n = 0;
+    (function go(){
+      var hit = null; (groups_ || []).forEach(function(g){ (g.files || []).forEach(function(f){ if (f.id === id) hit = { id: f.id, name: f.name, group: g.name }; }); });
+      if (!hit){ if (++n < 40) setTimeout(go, 300); return; }
+      if (editing_) return; // 고치던 글이 있으면 그대로 둔다
+      cur_ = hit; render_(); renderDoc_();
+    })();
+  };
+  window.nxTpCalc_ = function(){ setMode_('calc'); };
   window.nxTaxPlanItems_ = { init: function(){ bind_(); setMode_(mode_); }, meta_: meta_, title_: title_ };
 })();
 </script>
@@ -63373,10 +63400,11 @@ async function rwOpenParaLock_(){
      실제 네이버 블로그·구글 등록/업로드는 별도 프로젝트로 미뤄뒀고, 여기서는 "복사해서
      붙여넣을 수 있는 초안"까지만 만든다. -->
 <div class="view" id="view-reporthub">
-  <div class="view-head"><h2>보고서들</h2></div>
+  <div class="view-head"><h2 id="rhTitle">보고서 모음</h2></div>
   <div class="nx-tabbar" style="padding:0 14px; margin:8px 0 0;">
     <button type="button" class="rh-subtab-btn nx-tab active" data-rhtab="collect">모아보기</button>
     <button type="button" class="rh-subtab-btn nx-tab" data-rhtab="template">템플릿다듬기</button>
+    <button type="button" class="nx-tab" id="rhToTaxGap">건전세정</button>
     <button type="button" class="rh-subtab-btn nx-tab" data-rhtab="content">글감만들기</button>
     <button type="button" class="rh-subtab-btn nx-tab" data-rhtab="shorts">쇼츠</button>
   </div>
@@ -63486,6 +63514,16 @@ async function rwOpenParaLock_(){
         if ((target === 'shorts' || target === 'content') && !rhAllFiles_.length) rhLoadFiles_();
       });
     });
+
+    // [2027-01-02] 메뉴 「찾기 › 보고서 모음」과 「홍보관리 › 글감만들기·쇼츠」 — 같은 화면을 두 입구로(탭은 그 입구의 것만)
+    window.rhShowTab_ = function(t){
+      var promo = t === 'content' || t === 'shorts';
+      document.getElementById('rhTitle').textContent = promo ? '홍보관리' : '보고서 모음';
+      document.querySelectorAll('.rh-subtab-btn').forEach(function(b){ b.hidden = /content|shorts/.test(b.dataset.rhtab) !== promo; });
+      document.getElementById('rhToTaxGap').hidden = promo;
+      var b = document.querySelector('.rh-subtab-btn[data-rhtab="' + t + '"]'); if (b) b.click();
+    };
+    document.getElementById('rhToTaxGap').addEventListener('click', function(){ goToView_('taxgap'); });
 
     // ---- 모아보기 ----
     function rhRenderFileList_(files){
@@ -64276,7 +64314,8 @@ async function rwOpenParaLock_(){
   .tg-meta{ font-size:12px; color:var(--sub); margin-bottom:8px; }
 </style>
 <div class="view" id="view-taxgap">
-  <div class="view-head"><h2>🧾 건전세정</h2></div>
+  <div class="view-head"><h2>보고서 모음</h2></div>
+  <div class="nx-tabbar" style="padding:0 14px; margin:8px 0 0;"><button type="button" class="nx-tab" onclick="goToView_('reporthub')">모아보기</button><button type="button" class="nx-tab" onclick="goToView_('reporthub-template')">템플릿다듬기</button><button type="button" class="nx-tab on">건전세정</button></div>
   <!-- [2026.11.12] 세무사님 "설명이라는 버튼도 필요없다" — 안내문(공통 장치가 「? 설명」 단추로 바꾸던 것) 걷어 냄 -->
   <div class="tg-wrap">
     <div class="tg-list">
@@ -72388,7 +72427,7 @@ function bizAdjCalc(i) {
   function ecLive_(){ // 로그인했고, 이음챗 화면이 지금 보이는 때만
     var tok = null; try { tok = sessionStorage.getItem('nxManageSessionToken'); } catch (e) {}
     var v = ecEl_('view-eumchat');
-    return !!(tok && !document.hidden && v && v.offsetParent !== null && !document.body.classList.contains('nx-eum-band')); // [2026-12-22] 나눈 화면에서 아래 칸을 한 줄로 줄여 두면 기다리지 않는다
+    return !!(tok && !document.hidden && v && v.getClientRects().length && (!document.body.classList.contains('nx-eum-band') || document.body.classList.contains('cd3'))); // [2026-12-22] 나눈 화면에서 아래 칸을 한 줄로 줄여 두면 기다리지 않는다
   }
   function ecWait_(){
     if (EC_.waiting || !ecLive_() || Date.now() < EC_.lightOffUntil) return;
@@ -72543,7 +72582,8 @@ function bizAdjCalc(i) {
   window.ecShowCase_ = function(cid){
     cid = String(cid || '');
     if (!cid){ if (EC_.pid) ecCloseRoom_(); return; }
-    var room = (EC_.rooms || []).filter(function(r){ return (r.cases || []).some(function(c){ return String(c.id) === cid; }); })[0];
+    var rs_ = (EC_.rooms || []).filter(function(r){ return (r.cases || []).some(function(c){ return String(c.id) === cid; }); });
+    var room = typeof window.cdPickRoom_ === 'function' ? window.cdPickRoom_(rs_) : rs_[0]; // [2027-01-02] 사건 하나에 방이 여럿 — 새 사건창에서는 열어 둔 방 → 새 글 있는 방부터
     // [2026-12-17] 보류·완료 사건이거나 다른 역할로 걸린 사건이면 방 목록 줄에 없다 — 그 사건 주 고객의 방으로 찾는다
     if (!room && typeof window.nxAiCaseClient_ === 'function'){ var cl = window.nxAiCaseClient_(cid); if (cl) room = (EC_.rooms || []).filter(function(r){ return String(r.clientId || '') === cl; })[0]; }
     if (!room){
@@ -73759,6 +73799,607 @@ function bizAdjCalc(i) {
       showToast((r && r.error) || '대화방을 열지 못했습니다.', 'error');
     }).catch(function(e){ if (btn) btn.disabled = false; showToast(nxErrText_(e), 'error'); });
   }
+</script>
+
+      <!-- [2027-01-02] 사건창 — 세무사님 「이렇게 되면 사건창을 좌측에 전부 배치하고 우측에 넥스창과 이음창이 상하로 나누어서」 / 「사건하나에 이음창이 여러개인 것도 있다」 → 「만들자」
+     (넥스_사건창_견본_20270101.html 넷째 판 그대로)
+     · 맨 왼쪽: 사건 목록 하나 · 가운데: 사건창(상황판·쟁점·법령·절세안·서류·보고서·직접 하기) · 오른쪽 위: 넥스 · 오른쪽 아래: 이음창(사람마다 탭)
+     · PC 폭 1200 이상에서만. 태블릿·폰·좁은 창·넥스를 크게 펼친 동안은 예전 모양 그대로다.
+     · 예전 화면은 하나도 지우지 않았다 — 「직접 하기」에서 열고, 「예전 사건창으로」로 통째로 되돌린다(이 기기에 기억, nxDeskOff).
+     · 이 화면은 AI를 부르지 않는다. 읽기는 case_proc ledger·view, 쓰기는 이미 있는 장부 길(ledgerSet·ledgerDecide·ledgerAdvice·ledgerCalc)만 쓴다. -->
+<style>
+  #cdList, #cdVGrip, #cdRStrip, #cdEumBar{ display:none; }
+  body.cd3:not(.cd-lfold) #cdList{ display:flex; flex-direction:column; flex:0 0 205px; width:205px; min-height:0; height:100%; background:var(--panel); border-right:1px solid var(--line); z-index:20; }
+  html.nx-dark #cdList, html.nx-dark #cdRStrip{ filter:invert(1) hue-rotate(180deg); }
+  #cdList .cdl-top{ padding:8px 8px 6px; border-bottom:1px solid var(--line); }
+  #cdList input{ width:100%; box-sizing:border-box; height:30px; border:1px solid var(--line); border-radius:6px; padding:0 8px; font:inherit; font-size:13px; background:#f7f8fa; color:var(--ink); }
+  .cdl-seg{ display:flex; gap:2px; margin-top:6px; align-items:center; }
+  .cdl-seg button{ flex:1 1 auto; border:0; background:none; font:inherit; font-size:12.5px; padding:3px 4px; cursor:pointer; color:var(--sub); border-bottom:2px solid transparent; white-space:nowrap; }
+  .cdl-seg button.on{ color:var(--navy); font-weight:700; border-color:var(--navy); }
+  .cdl-seg button.fold{ flex:0 0 auto; }
+  #cdListBody{ flex:1 1 auto; min-height:0; overflow-y:auto; }
+  .cdl-it{ display:block; width:100%; box-sizing:border-box; text-align:left; border:0; border-bottom:1px solid var(--line); background:none; padding:7px 10px; font:inherit; font-size:13px; color:var(--ink); cursor:pointer; }
+  .cdl-it:hover{ background:var(--bg); }
+  .cdl-it.on{ background:#e7edf7; box-shadow:inset 3px 0 0 var(--navy); font-weight:700; }
+  .cdl-it .nm{ display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .cdl-it .mt{ display:flex; gap:8px; font-size:12px; font-weight:400; color:var(--sub); }
+  .cd-new{ color:#b3261e; font-weight:700; }
+  #cdListFoot{ border-top:1px solid var(--line); padding:6px 8px; }
+
+  /* 세 창 */
+  body.cd3 #centerWork{ min-width:0; }
+  body.cd3 #sideAI, body.cd3 #sideAI.expanded, body.cd3 #sideAI:not(.expanded){ width:var(--cd-w, 420px) !important; flex:0 0 var(--cd-w, 420px) !important; height:calc(100% - var(--cd-eh, 420px)) !important; align-self:flex-start; overflow:hidden; border-left:1px solid var(--line); cursor:default; z-index:20; }
+  body.cd3 #sideAI #sideAIInner{ display:flex !important; left:0 !important; right:0 !important; width:auto !important; box-shadow:none !important; }
+  body.cd3 #sideAI .ai-sb-resize-handle{ display:none; }
+  body.cd3 #centerWork > #view-eumchat{ display:block !important; position:fixed; left:auto; top:auto !important; right:0; bottom:0; width:var(--cd-w, 420px); height:var(--cd-eh, 420px); padding:0; overflow:hidden; z-index:22; box-sizing:border-box; border-left:1px solid var(--line); background:var(--panel); }
+  body.cd3 #view-eumchat > .ec-head, body.cd3 #view-eumchat #ecModes, body.cd3 #view-eumchat .ec-rooms, body.cd3 #view-eumchat .ec-back{ display:none !important; }
+  body.cd3 #view-eumchat .ec-wrap{ top:34px !important; }
+  body.cd3 #view-eumchat.cd-many .ec-wrap{ top:64px !important; }   /* 사람이 여럿이면 탭을 한 줄 더 — 이름이 잘리지 않게 */
+  body.cd3 #view-eumchat.cd-many #cdEumBar{ height:64px; flex-wrap:wrap; align-content:center; }
+  body.cd3 #view-eumchat.cd-many #cdEumBar .rt{ order:9; flex:1 0 100%; }
+  #view-eumchat.cd-many #cdEumBar .gap{ flex:1 1 auto; }
+  body.cd3 #view-eumchat .ec-conv{ display:flex !important; }
+  body.cd3 #view-eumchat #ecTop{ padding:4px 10px !important; min-height:0 !important; }
+  body.cd3 #cdEumBar{ display:flex; align-items:center; gap:2px 4px; position:absolute; left:0; right:0; top:0; height:34px; box-sizing:border-box; padding:0 8px; background:#dbe3f0; border-top:3px solid #7a8aa6; border-bottom:1px solid var(--line); cursor:ns-resize; touch-action:none; z-index:6; font-size:13px; }
+  #cdEumBar b{ flex:none; margin-right:4px; color:var(--navy); }
+  #cdEumBar .rt{ display:flex; gap:2px; min-width:0; overflow-x:auto; scrollbar-width:none; flex:1 1 auto; }
+  #cdEumBar .rt::-webkit-scrollbar{ display:none; }
+  #cdEumBar button{ flex:none; border:1px solid transparent; background:none; border-radius:5px; font:inherit; font-size:12.5px; padding:2px 7px; cursor:pointer; color:var(--ink); white-space:nowrap; }
+  #cdEumBar button:hover{ background:#fff; }
+  #cdEumBar button.on{ background:#fff; border-color:#8fa0bd; font-weight:700; }
+  #cdEumBar.ask{ background:#fff0c4; }
+  #cdEumBar.ask .rt button{ background:#fff; border-color:#b98a1e; }
+  #cdNoRoom{ display:none; position:absolute; left:0; right:0; top:34px; bottom:0; z-index:5; background:var(--panel); padding:16px; font-size:13.5px; }
+  body.cd3 #cdNoRoom.show{ display:block; }
+  body.cd3 #cdVGrip{ display:block; position:fixed; top:0; bottom:0; right:calc(var(--cd-w, 420px) - 4px); width:8px; cursor:ew-resize; z-index:24; touch-action:none; }
+  #cdVGrip:hover, #cdVGrip.dragging{ background:rgba(200,162,68,.45); }
+  body.cd3.cd-rfold #sideAI, body.cd3.cd-rfold #view-eumchat{ visibility:hidden; }
+  body.cd3.cd-rfold #sideAI{ width:28px !important; flex-basis:28px !important; }
+  body.cd3.cd-rfold #cdVGrip{ display:none; }
+  body.cd3.cd-rfold #cdRStrip{ display:flex; align-items:center; justify-content:flex-start; gap:10px; writing-mode:vertical-rl; position:fixed; right:0; top:0; bottom:0; width:28px; box-sizing:border-box; border:0; border-left:1px solid var(--line); background:#dbe3f0; color:var(--navy); font:inherit; font-size:13px; padding:12px 0; cursor:pointer; z-index:24; }
+  body.cd3 #previewControls{ right:calc(var(--cd-w, 420px) + 16px) !important; }
+  body.cd3.cd-rfold #previewControls{ right:44px !important; }
+  #nxCaseBar.cd-nocase .cb-tabs{ display:none; }   /* 사건 없는 분 — 사건 탭은 뜻이 없다 */
+
+  /* 머리줄 */
+  body.cd3 #nxCaseBar .cb-pick{ display:none; }
+  body.cd-desk #nxCaseBar .cb-strip-host{ display:none; }
+  #cdListOpen{ display:none; }
+  body.cd3.cd-lfold #cdListOpen{ display:inline-flex; }
+  #cdNext{ font-size:13px; color:var(--ink); min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #cdMoreMenu{ position:absolute; z-index:60; background:var(--panel); border:1px solid var(--line); border-radius:8px; box-shadow:0 8px 22px rgba(13,27,61,.22); padding:6px; width:240px; }
+  #cdMoreMenu[hidden]{ display:none; }
+  #cdMoreMenu button{ display:block; width:100%; text-align:left; border:0; background:none; font:inherit; font-size:13.5px; padding:7px 10px; border-radius:5px; cursor:pointer; color:var(--ink); }
+  #cdMoreMenu button:hover{ background:var(--bg); }
+  #cdMoreMenu hr{ border:0; border-top:1px solid var(--line); margin:5px 0; }
+
+  /* 사건창 */
+  #view-casedesk{ overflow-y:auto; background:var(--panel); padding:12px 16px 72px; font-size:14px; line-height:1.55; color:var(--ink); word-break:keep-all; }
+  #view-casedesk h3{ margin:0 0 6px; padding-bottom:4px; font-size:14px; color:var(--navy); border-bottom:1px solid var(--line); display:flex; gap:8px; align-items:baseline; }
+  #view-casedesk h3 .sp{ margin-left:auto; }
+  #view-casedesk p{ margin:4px 0; }
+  .cd-g{ display:grid; grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) minmax(0,1fr); gap:22px; align-items:start; }
+  .cd-g2{ display:grid; grid-template-columns:220px minmax(0,1fr); gap:20px; align-items:start; }
+  .cd-sec + .cd-sec{ margin-top:16px; }
+  .cd-q{ padding:7px 0 10px; border-bottom:1px solid var(--line); }
+  .cd-q:last-child{ border-bottom:0; }
+  .cd-a{ display:flex; flex-wrap:wrap; gap:5px; margin-top:5px; align-items:center; }
+  .cd-a input{ flex:1 1 84px; min-width:84px; max-width:260px; height:29px; box-sizing:border-box; border:1px solid var(--line); border-radius:5px; padding:0 8px; font:inherit; font-size:13px; background:var(--panel); color:var(--ink); }
+  .cd-lawrow{ display:flex; gap:10px; align-items:flex-start; padding:5px 0; }
+  .cd-lawrow > :first-child{ flex:1 1 auto; min-width:0; }
+  .cd-lawrow > .cd-a{ flex:none; margin:0; }
+  .cd-sub{ color:var(--sub); font-size:13px; }
+  .cd-red{ color:#b3261e; font-weight:700; }
+  .cd-grn{ color:#1f6b3f; font-weight:700; }
+  .cd-big{ font-size:23px; font-weight:700; color:var(--navy); line-height:1.3; }
+  .cd-band{ background:#fff6dd; padding:7px 12px; margin:0 0 12px; display:flex; flex-wrap:wrap; gap:6px 12px; align-items:center; border-radius:5px; }
+  .cd-tw{ overflow-x:auto; }
+  #view-casedesk table{ border-collapse:collapse; width:100%; font-size:13.5px; }
+  #view-casedesk th, #view-casedesk td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  #view-casedesk th{ color:var(--sub); font-weight:400; font-size:13px; white-space:nowrap; }
+  #view-casedesk td.n{ text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .cd-li{ display:block; width:100%; text-align:left; border:0; border-bottom:1px solid var(--line); background:none; padding:8px; font:inherit; font-size:13.5px; cursor:pointer; color:var(--ink); }
+  .cd-li:hover{ background:var(--bg); }
+  .cd-li.on{ background:#e7edf7; font-weight:700; }
+  #view-casedesk details > summary{ cursor:pointer; }
+  #view-casedesk .cd-txt{ white-space:pre-wrap; max-width:760px; font-size:13px; }
+  #view-casedesk.slim .cd-g{ grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); }
+  #view-casedesk.slim .cd-g > :last-child{ grid-column:1 / -1; }
+  .cd-lawband{ background:#fff6dd; padding:7px 14px; display:flex; flex-wrap:wrap; gap:6px 12px; align-items:center; font-size:13.5px; border-bottom:1px solid var(--line); }
+  @media print{ #cdList, #cdVGrip, #cdRStrip, body.cd3 #view-eumchat, body.cd3 #sideAI{ display:none !important; } }
+</style>
+<div class="view" id="view-casedesk"><div id="cdMain"></div></div>
+<script>
+(function(){
+  var CDK = window.CDK_ = { desk:false, on:false, cid:'', pid:'', tab:'board', issue:'', data:{}, seg:'all', q:'', all:false, ask:null, none:'', lastSync:null, answered:{}, big:'', eumStarted:false };
+  var $ = function(id){ return document.getElementById(id); };
+  var esc = function(s){ return escapeHtml(String(s == null ? '' : s)); };
+  var ls = function(k, v){ try { if (v === undefined) return localStorage.getItem(k); if (v === null || v === '') localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} return null; };
+  var tok = function(){ try { return !!sessionStorage.getItem('nxManageSessionToken'); } catch (e) { return false; } };
+  var won = function(n){ return Number(n).toLocaleString('ko-KR') + '원'; };
+  var say = function(t, k){ if (typeof showToast === 'function') showToast(t, k || 'info'); };
+  var list = function(a){ return Array.isArray(a) ? a : []; };
+  var caseOf = function(id){ return NX_CB_.cases.filter(function(c){ return String(c.id) === String(id); })[0] || null; };
+  var rooms = function(){ return typeof EC_ !== 'undefined' && EC_ && Array.isArray(EC_.rooms) ? EC_.rooms : []; };
+  var roomsOf = function(cid){ return rooms().filter(function(r){ return list(r.cases).some(function(c){ return String(c.id) === String(cid); }); }); };
+  var btn = function(act, text, attrs, cls){ return '<button type="button" class="' + (cls || 'ghost-btn') + ' sm" data-cd="' + act + '"' + (attrs || '') + '>' + text + '</button>'; };
+  var at = function(k, v){ return ' data-' + k + '="' + esc(v) + '"'; };
+
+  // ── 켜고 끄기 ─────────────────────────────────────────
+  function able_(){ var b = document.body.classList; return b.contains('lay-pc') && !b.contains('nx-present') && !document.documentElement.classList.contains('ec-solo') && window.innerWidth >= 1200; }
+  function wantDesk_(){ return able_() && ls('nxDeskOff') !== '1'; }
+  function isBig_(){ var s = $('sideAI'); return !!(s && s.classList.contains('nx-big') && s.classList.contains('expanded')); }
+  function want3_(){
+    if (!wantDesk_() || isBig_() || !tok()) return false;
+    var v = nxCbActiveView_();
+    return nxCbIsCaseView_(v) && !nxCbFree_(v);
+  }
+  window.cdWant3_ = want3_;
+  window.cdOn_ = function(){ return CDK.on; };
+  window.cdDesk_ = wantDesk_;
+  window.cdAble_ = able_;
+  window.cdCaseId_ = function(){ return CDK.cid; };
+  window.cdTabKey_ = function(){ return 'casedesk:' + CDK.tab; };
+  // 넥스 대화가 따라갈 열쇠(aichat.html nxAiScreenKey_) — 사건 / 'p:'방 / null(그대로)
+  window.cdNexKey_ = function(){ if (nxCbActiveView_() !== 'casedesk') return nxCbCurId_() || null; return CDK.cid || (CDK.pid ? 'p:' + CDK.pid : null); };
+
+  function apply_(){
+    var desk = wantDesk_(), on = want3_(), b = document.body, side = $('sideAI');
+    if (desk !== CDK.desk){
+      CDK.desk = desk; b.classList.toggle('cd-desk', desk);
+      if (NX_CB_.inited) nxCbDrawTabs_();
+      if (!desk && nxCbActiveView_() === 'casedesk'){ var id = CDK.cid; if (id) goToCaseHandling_(id); else goToView_('workmanage'); on = false; }
+    }
+    if (on !== CDK.on){
+      CDK.on = on; b.classList.toggle('cd3', on);
+      if (on){
+        if (CDK.lfold === undefined) CDK.lfold = ls('nxCdListFold') ? ls('nxCdListFold') === '1' : window.innerWidth < 1500;
+        ensure_(); CDK.lastSync = null; CDK.sig = '';
+        if (!NX_CB_.cases.length) nxCbLoadCases_();
+      } else {
+        ['cd-rfold', 'nx-eum-band'].forEach(function(c){ b.classList.remove(c); });
+        $('cdNoRoom') && $('cdNoRoom').classList.remove('show');
+      }
+      nxSplitApply_();
+      if (on && typeof nxSplitEumInit_ === 'function') nxSplitEumInit_();
+    }
+    if (on) layout_();
+  }
+  window.cdApply_ = apply_;
+
+  function ensure_(){
+    var root = $('appRoot'), cw = $('centerWork'), ev = $('view-eumchat');
+    if (!$('cdList')){
+      var l = document.createElement('nav'); l.id = 'cdList'; l.setAttribute('aria-label', '사건 목록');
+      l.innerHTML = '<div class="cdl-top"><input type="search" id="cdFind" placeholder="이름·사건 찾기" aria-label="이름·사건 찾기"><div class="cdl-seg"></div></div><div id="cdListBody"></div><div id="cdListFoot"><button type="button" class="ghost-btn sm" data-cdl="manage" title="사건을 새로 만들거나 세목·기한·상태를 고칩니다">사건 관리·새 사건</button></div>';
+      root.insertBefore(l, cw);
+      $('cdFind').addEventListener('input', function(){ CDK.q = this.value.trim(); drawList_(); });
+      l.addEventListener('click', listClick_);
+      var g = document.createElement('div'); g.id = 'cdVGrip'; g.title = '끌어서 오른쪽 두 창의 폭을 바꿉니다'; root.appendChild(g); drag_(g, function(x){ var W = root.clientWidth; CDK.wr = Math.min(.46, Math.max(340 / W, (W - x) / W)); ls('nxCdW', CDK.wr.toFixed(3)); });
+      var s = document.createElement('button'); s.type = 'button'; s.id = 'cdRStrip'; s.addEventListener('click', function(){ CDK.rfold = false; layout_(); }); root.appendChild(s);
+    }
+    if (!$('cdEumBar')){
+      var bar = document.createElement('div'); bar.id = 'cdEumBar'; bar.title = '위아래로 끌면 넥스창과 이음창의 높이가 바뀝니다'; ev.appendChild(bar);
+      var no = document.createElement('div'); no.id = 'cdNoRoom'; ev.appendChild(no);
+      bar.addEventListener('click', barClick_); no.addEventListener('click', function(e){ var b = e.target.closest('[data-i]'); if (b && CDK.acts && CDK.acts[b.getAttribute('data-i')]) CDK.acts[b.getAttribute('data-i')].fn(); });
+      drag_(bar, function(x, y){ var H = root.clientHeight; CDK.big = ''; CDK.er = Math.min(.85, Math.max(.15, (H - y) / H)); ls('nxCdEh', CDK.er.toFixed(3)); });
+    }
+  }
+  function drag_(el, move){
+    el.addEventListener('pointerdown', function(e){
+      if (e.target.closest('button')) return;
+      e.preventDefault(); el.classList.add('dragging'); try { el.setPointerCapture(e.pointerId); } catch (x) {}
+      var z = parseFloat(getComputedStyle(document.body).zoom) || 1;
+      var mv = function(ev){ move(ev.clientX / z, ev.clientY / z); layout_(); };
+      var up = function(){ el.classList.remove('dragging'); ['pointermove', 'pointerup', 'pointercancel'].forEach(function(t, i){ el.removeEventListener(t, i ? up : mv); }); };
+      el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+    });
+  }
+  function layout_(){
+    var root = $('appRoot'), b = document.body, side = $('sideAI'); if (!root || !CDK.on) return;
+    if (!CDK.wr) CDK.wr = parseFloat(ls('nxCdW')) || .3;
+    if (!CDK.er) CDK.er = parseFloat(ls('nxCdEh')) || .48;
+    var W = root.clientWidth, H = root.clientHeight;
+    var w = Math.round(Math.min(Math.max(CDK.wr * W, 340), W * .46)); if (!ls('nxCdW')) w = Math.min(w, 520);
+    var eh = CDK.big === 'nex' ? ($('view-eumchat').classList.contains('cd-many') ? 64 : 34) : CDK.big === 'eum' ? H : Math.round(CDK.er * H);
+    b.style.setProperty('--cd-w', w + 'px'); b.style.setProperty('--cd-eh', eh + 'px');
+    b.classList.toggle('cd-lfold', !!CDK.lfold); b.classList.toggle('cd-rfold', !!CDK.rfold);
+    b.classList.toggle('nx-eum-band', CDK.big === 'nex' || !!CDK.rfold); // 이음창이 접혀 있는 동안은 고객 글을 「읽음」으로 걷지 않는다(eumchat.html ecUserHere_)
+    if (side && !side.classList.contains('expanded')) side.classList.add('expanded');
+    var v = $('view-casedesk'); if (v) v.classList.toggle('slim', v.clientWidth > 0 && v.clientWidth < 760);
+    var lk = [w, eh, W, !!CDK.lfold, !!CDK.rfold, nxCbActiveView_()].join('|');
+    if (lk !== CDK.lk){ CDK.lk = lk; if (typeof updatePreviewControlsPosition === 'function') setTimeout(function(){ try { updatePreviewControlsPosition(); } catch (e) {} }, 60); } // 보고서 미리보기 확대 단추(화면 고정 자리)도 새 폭에 맞춘다
+    drawBar_();
+  }
+
+  // ── 왼쪽 사건 목록 ─────────────────────────────────────
+  function unread_(rs){ return rs.reduce(function(a, r){ return a + Number(r.unread || 0); }, 0); }
+  function due_(c){ var d = String(c.법정일 || '').slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : ''; }
+  function dueText_(d){
+    if (!d) return '';
+    var n = Math.round((new Date(d + 'T00:00:00') - new Date(nxLocalDateStr_() + 'T00:00:00')) / 864e5);
+    return '<span' + (n <= 7 ? ' class="cd-red"' : '') + '>' + d.slice(5) + (n < 0 ? ' 지남' : n === 0 ? ' 오늘' : '') + '</span>';
+  }
+  function items_(){
+    var q = CDK.q.replace(/\s+/g, ''), hit = function(s){ return !q || String(s).replace(/\s+/g, '').indexOf(q) !== -1; };
+    var out = NX_CB_.cases.filter(function(c){
+      if (c.id === CDK.cid && !q) return true;
+      if (!q && /완료|종결|취소|보류/.test(String(c.상태 || ''))) return false; // 끝난·보류 사건은 이름으로 찾을 때만
+      return hit([c.사건명, c.고객명, c.납세자].join(' '));
+    }).map(function(c){ var rs = roomsOf(c.id); return { cid: String(c.id), name: c.사건명 || c.고객명 || '(이름 없음)', due: due_(c), n: unread_(rs), at: Math.max.apply(null, [0].concat(rs.map(function(r){ return Number(r.at) || 0; }))), st: /완료|종결|취소|보류/.test(String(c.상태 || '')) ? c.상태 : '' }; });
+    rooms().forEach(function(r){ if (!list(r.cases).length && hit(r.name)) out.push({ pid: r.pid, name: r.name || '(이름 없음)', due: '', n: Number(r.unread || 0), at: Number(r.at) || 0, st: '사건 없음' }); });
+    if (CDK.seg === 'new') out = out.filter(function(x){ return x.n; });
+    return out.sort(CDK.seg === 'due' ? function(a, b){ return (a.due || '9') < (b.due || '9') ? -1 : 1; } : function(a, b){ return b.at - a.at || (a.due || '9').localeCompare(b.due || '9'); });
+  }
+  function drawList_(){
+    if (!$('cdList')) return;
+    var all = unread_(rooms()), its = items_();
+    $('cdList').querySelector('.cdl-seg').innerHTML = [['all', '전체'], ['new', '새 글' + (all ? ' <span class="cd-new">' + all + '</span>' : '')], ['due', '기한순']].map(function(x){ return '<button type="button" data-cdl="seg"' + at('v', x[0]) + ' class="' + (CDK.seg === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '<button type="button" class="fold" data-cdl="fold" title="사건 목록 접기" aria-label="사건 목록 접기">«</button>';
+    $('cdListBody').innerHTML = its.map(function(x){
+      return '<button type="button" class="cdl-it' + ((x.cid ? x.cid === String(nxCbCurId_() || '') : x.pid === CDK.pid && !CDK.cid) ? ' on' : '') + '" data-cdl="go"' + (x.cid ? at('cid', x.cid) : at('pid', x.pid)) + ' title="' + esc(x.name) + '"><span class="nm">' + esc(x.name) + '</span><span class="mt">' + (x.st ? '<span>' + esc(x.st) + '</span>' : '') + dueText_(x.due) + (x.n ? '<span class="cd-new">새 글 ' + x.n + '</span>' : '') + '</span></button>';
+    }).join('') || '<p class="cd-sub" style="padding:10px;">' + (NX_CB_.loading ? '불러오는 중…' : CDK.seg === 'new' ? '새 글이 없습니다.' : '찾은 사건이 없습니다.') + '</p>';
+    var o = $('cdListOpen'); if (o) o.innerHTML = '☰ 목록' + (all ? ' <span class="cd-new" style="margin-left:4px;">새 글 ' + all + '</span>' : '');
+    var s = $('cdRStrip'); if (s) s.innerHTML = '◂ 넥스·이음 펴기' + (all ? ' <span class="cd-new">새 글 ' + all + '</span>' : '');
+  }
+  function listClick_(e){
+    var b = e.target.closest('[data-cdl]'); if (!b) return;
+    var k = b.getAttribute('data-cdl');
+    if (k === 'seg'){ CDK.seg = b.getAttribute('data-v'); drawList_(); }
+    else if (k === 'fold') foldList_(true);
+    else if (k === 'manage') goToView_('workmanage');
+    else if (k === 'go'){ if (b.getAttribute('data-cid')) go_(b.getAttribute('data-cid')); else goRoom_(b.getAttribute('data-pid')); }
+  }
+  function foldList_(f){ CDK.lfold = f; ls('nxCdListFold', f ? '1' : '0'); layout_(); drawList_(); }
+
+  // ── 사건·방 열기 ───────────────────────────────────────
+  function show_(){
+    if (nxCbActiveView_() !== 'casedesk') goToView_('casedesk'); else { NX_CB_.shownId = null; nxCbSync_(); draw_(); load_(CDK.cid, true); }
+    apply_();
+  }
+  function go_(cid, tab){
+    cid = String(cid || ''); if (!cid) return;
+    if (cid !== CDK.cid){ CDK.issue = ''; CDK.all = false; CDK.ask = null; }
+    CDK.cid = cid; CDK.pid = ''; CDK.tab = tab || 'board'; nxLastCaseId_ = cid;
+    show_();
+  }
+  window.cdGo_ = go_;
+  function goRoom_(pid){
+    CDK.cid = ''; CDK.pid = pid; CDK.tab = 'board'; CDK.ask = null; nxLastCaseId_ = '';
+    show_();
+  }
+  window.cdTab_ = function(key, id){ CDK.tab = key.split(':')[1] || 'board'; if (id && id !== CDK.cid){ go_(id, CDK.tab); return; } show_(); };
+  window.initCaseDesk = function(){
+    if (!CDK.cid && !CDK.pid && nxLastCaseId_) CDK.cid = nxLastCaseId_;
+    if (!NX_CB_.cases.length) nxCbLoadCases_();
+    draw_(); load_(CDK.cid, true);
+  };
+  // 이음창에서 방이 열렸을 때 — 지금 사건의 사람이면 그대로, 아니면 그 방의 사건으로
+  window.cdFromRoom_ = function(){
+    var pid = EC_.pid, r = rooms().filter(function(x){ return x.pid === pid; })[0];
+    var cur = nxCbCurId_();
+    if (cur && r && list(r.cases).some(function(c){ return String(c.id) === String(cur); })){ drawBar_(true); return; }
+    var c = window.ecScreenCaseId_(); if (c === null || (c && String(c) === String(cur))) return;
+    if (c) go_(c); else if (CDK.pid !== pid) goRoom_(pid); else draw_();
+  };
+  window.cdFromNex_ = function(key){ key = String(key || ''); if (/^p:/.test(key)){ if (CDK.pid !== key.slice(2)) goRoom_(key.slice(2)); } else if (key && key !== String(nxCbCurId_() || '')) go_(key); };
+  // 사건 하나에 방이 여럿이면: 열어 둔 방 → 새 글 있는 방 → 첫 방
+  window.cdPickRoom_ = function(rs){ if (!CDK.on) return rs[0]; return rs.filter(function(r){ return r.pid === EC_.pid; })[0] || rs.filter(function(r){ return r.unread; })[0] || rs[0]; };
+  window.cdEumNone_ = function(why){ CDK.none = String(why || '이 사건의 고객은 이음챗 방이 없습니다'); drawBar_(true); return true; };
+  window.cdEumOk_ = function(){ if (CDK.none){ CDK.none = ''; drawBar_(true); } };
+  function openRoom_(pid){
+    var cid = nxCbCurId_();
+    if (cid) ecNxPick_(pid, cid);
+    if (EC_.pid === pid) return Promise.resolve();
+    EC_.fromNexPid = pid; return ecOpen_(pid);
+  }
+
+  // ── 이음창 머리(사람 탭·크게·접기) ───────────────────────
+  function drawBar_(force){
+    var bar = $('cdEumBar'), no = $('cdNoRoom'); if (!bar || !CDK.on) return;
+    var cid = nxCbCurId_(), rs = cid ? roomsOf(cid) : [], sig = JSON.stringify([cid, CDK.pid, EC_.pid, CDK.ask, CDK.big, CDK.none, rs.map(function(r){ return [r.pid, r.name, r.unread]; })]);
+    if (!force && sig === CDK.barSig) return; CDK.barSig = sig;
+    bar.classList.toggle('ask', !!CDK.ask);
+    var tabs = rs.length > 1 ? rs.map(function(r){ return '<button type="button" data-room="' + esc(r.pid) + '" class="' + (!CDK.ask && r.pid === EC_.pid ? 'on' : '') + '">' + esc(r.name || '(이름 없음)') + (r.unread ? ' <span class="cd-new">' + r.unread + '</span>' : '') + '</button>'; }).join('') : '';
+    $('view-eumchat').classList.toggle('cd-many', rs.length > 1);
+    bar.innerHTML = '<b>' + (CDK.ask ? '누구에게 보낼까요?' : '이음창') + '</b><span class="gap"></span><span class="rt">' + tabs + '</span>' + (CDK.ask ? '<button type="button" data-bar="cancel">그만두기</button>' :
+      '<button type="button" data-bar="nex" title="이음창을 접고 넥스창을 크게">넥스 크게</button><button type="button" data-bar="half" title="두 창을 반반으로">반반</button><button type="button" data-bar="eum" title="넥스창을 접고 이음창을 크게">이음 크게</button><button type="button" data-bar="fold" title="오른쪽 두 창을 한꺼번에 접습니다">접기 ▸</button>');
+    bar.querySelectorAll('[data-bar]').forEach(function(x){ var k = x.getAttribute('data-bar'); if ((k === 'nex' || k === 'eum') && CDK.big === k) x.classList.add('on'); });
+    if (no){
+      var show = !!(cid && CDK.none && !rs.length); no.classList.toggle('show', show);
+      if (show){ CDK.acts = typeof window.ecNoRoomActs_ === 'function' ? (window.ecNoRoomActs_(cid) || []) : []; no.innerHTML = '<b>이 사건은 이음챗 방이 없습니다</b><p class="cd-sub">' + esc(CDK.none) + '</p><div class="cd-a">' + CDK.acts.map(function(a, i){ return '<button type="button" class="ghost-btn sm" data-i="' + i + '">' + esc(a.t) + '</button>'; }).join('') + '</div>'; }
+    }
+  }
+  function barClick_(e){
+    var r = e.target.closest('[data-room]'), b = e.target.closest('[data-bar]');
+    if (r){ var pid = r.getAttribute('data-room'); if (CDK.ask){ var t = CDK.ask; CDK.ask = null; put_(pid, t); } else openRoom_(pid); drawBar_(true); return; }
+    if (!b) return; var k = b.getAttribute('data-bar');
+    if (k === 'cancel') CDK.ask = null; else if (k === 'fold') CDK.rfold = true; else CDK.big = k === 'half' || CDK.big === k ? '' : k;
+    if (k === 'half'){ CDK.er = .5; ls('nxCdEh', '0.5'); }
+    layout_(); drawBar_(true); drawList_();
+  }
+  // 고객에게 보낼 글 — 입력칸에 덧붙여 둘 뿐, 보내기는 세무사님이 누르신다
+  function put_(pid, text){
+    if (EC_.pid !== pid) EC_.drafts[pid] = (EC_.drafts[pid] ? EC_.drafts[pid] + '\n' : '') + text;
+    else { var ta = $('ecText'); ta.value = (ta.value ? ta.value + '\n' : '') + text; ta.dispatchEvent(new Event('input')); }
+    openRoom_(pid); say('이음창 입력칸에 넣었습니다. 보내기는 직접 눌러 주세요.', 'success');
+  }
+  function askClient_(text){
+    var rs = roomsOf(nxCbCurId_()); CDK.rfold = false; if (CDK.big === 'nex') CDK.big = '';
+    if (!rs.length) say('이 사건은 이음챗 방이 없습니다. 오른쪽 아래에서 방을 먼저 여세요.', 'warning');
+    else if (rs.length === 1) put_(rs[0].pid, text); else CDK.ask = text;
+    layout_(); drawBar_(true);
+  }
+
+  // ── 자료 읽기 ─────────────────────────────────────────
+  function load_(cid, quietIfHave){
+    if (!cid || !tok()) return Promise.resolve();
+    var d = CDK.data[cid] || (CDK.data[cid] = {}); if (d.busy) return d.busy;
+    if (quietIfHave && d.L && Date.now() - d.at < 20000) return Promise.resolve();
+    d.busy = Promise.all([callGas('case_proc', { caseId: cid, step: 'ledger' }), callGas('case_proc', { caseId: cid, step: 'view', light: true }).catch(function(){ return {}; })]).then(function(r){
+      if (!r[0] || r[0].ok === false || r[0].error) throw new Error((r[0] && r[0].error) || '사건 자료를 읽지 못했습니다');
+      d.L = r[0]; d.V = r[1] || {}; d.at = Date.now(); d.err = '';
+    }).catch(function(e){ d.err = nxErrText_(e); }).then(function(){ d.busy = null; if (cid === CDK.cid) draw_(); });
+    draw_(); return d.busy;
+  }
+  function D(){ return CDK.data[CDK.cid] || {}; }
+  function adv_(k){ return list((D().L || {}).자문 && D().L.자문[k]).filter(function(x){ return x.상태 !== '버림'; }); }
+  function chosen_(){ return adv_('대안').filter(function(x){ return x.상태 === '확정'; }); }
+  function calcs_(){ return list((D().L || {}).계산저장본); }
+  function base_(){ var b = calcs_().filter(function(x){ return x.이름 === '기본 저장본'; }).slice(-1)[0]; return b && b.최종세액 != null ? b : null; }
+
+  // 정하실 것 = 쟁점마다 모르는 사실 + 장부의 물어볼 것(넥스 차례인 것은 뺌). 답에 따라 결론이 갈리는 것 먼저
+  function qs_(){
+    var out = [];
+    adv_('쟁점').forEach(function(s){ list(s.확인할사실).forEach(function(f, i){ if (f.st !== '앎') out.push({ k: 'fact', key: s.id + '#' + i, id: s.id, no: i, q: f.q, v: f.v, why: f.alt, src: f.src, issue: s.id, rank: f.alt ? 0 : 2 }); }); });
+    list((D().L || {}).줄).forEach(function(r){ if (r.state === '물어볼것' && r.turn !== '넥스') out.push({ k: 'row', key: r.path, path: r.path, q: r.ask || (r.label + '을(를) 정해 주세요'), cands: list(r.cands), why: r.why, file: r.file, quote: r.quote, rank: list(r.cands).length ? 1 : 2, judge: (/^q:판정:([^:]+):/.exec(r.path) || [])[1] || '' }); });
+    var a = CDK.answered[CDK.cid] || {};
+    return out.filter(function(x){ return !(x.key in a); }).sort(function(a, b){ return a.rank - b.rank; });
+  }
+  function opts_(x){
+    if (x.k === 'fact'){ if (x.v) return [[x.v, '「' + x.v + '」 맞음']]; return /습니까|했나|있나|인가|여부|는지/.test(x.q) && !/언제|얼마|몇|누구|어디|무엇|어느/.test(x.q) ? [['예', '예'], ['아니오', '아니오']] : []; }
+    if (x.cands.length) return x.cands.slice(0, 4).map(function(c){ return [String(c.v), (c.값 || c.v) + (c.src ? ' <span class="cd-sub">(' + esc(String(c.src).slice(0, 24)) + ')</span>' : ''), 1]; });
+    var tail = x.path.split('.').pop(), en = ((D().L || {}).칸코드 || {})[tail];
+    if (en && list(en.codes).length && en.codes.length <= 7) return en.codes.map(function(c){ return [c, (en.ko && en.ko[c]) || c]; });
+    return /^is[A-Z]/.test(tail) ? [['예', '예'], ['아니오', '아니오']] : [];
+  }
+  function qHtml_(x, inIssue){
+    return '<div class="cd-q" data-q="' + esc(x.key) + '"><b>' + esc(x.q) + '</b>' + (x.why ? '<div class="cd-sub">' + esc(x.why) + '</div>' : '') + (x.file || x.src ? '<div class="cd-sub">본 곳: ' + esc(x.file || x.src) + (x.quote ? ' 「' + esc(String(x.quote).slice(0, 80)) + '」' : '') + '</div>' : '') +
+      '<div class="cd-a">' + opts_(x).map(function(o){ return btn('ans', o[2] ? o[1] : esc(o[1]), at('v', o[0])); }).join('') + '<input placeholder="직접 적기" aria-label="답 직접 적기">' + btn('ansin', '적기') + btn('askq', '고객에게 묻기') + (!inIssue && (x.issue || x.judge) ? btn('issue', '쟁점 보기', at('id', x.issue || 'judge.' + x.judge)) : '') + '</div></div>';
+  }
+  function answer_(key, v){
+    v = String(v || '').trim(); if (!v){ say('답을 적어 주세요.', 'warning'); return; }
+    var x = qs_().filter(function(y){ return y.key === key; })[0]; if (!x) return;
+    var cid = CDK.cid, a = CDK.answered[cid] || (CDK.answered[cid] = {}); a[key] = { q: x.q, v: /^\d{5,}$/.test(String(v)) ? won(v) : v };
+    var p = x.k === 'fact' ? { step: 'ledgerAdvice', item: '쟁점', id: x.id, fact: { no: x.no, q: x.q, v: v } } : { step: 'ledgerSet', path: x.path, value: v, kind: '세무사님', estimate: false };
+    draw_();
+    nxSaveLater_('case_proc', Object.assign({ caseId: cid, by: '세무사님' }, p), { key: 'ledger_' + cid, label: '사건 답', onDone: function(r){
+      if (r && r.ok === false){ delete a[key]; say('적지 못했습니다. ' + (r.error || r.message || ''), 'error'); if (cid === CDK.cid) draw_(); return; }
+      a[key].saved = true; recalcSoon_(cid);
+    } });
+  }
+  // 답이 다 들어간 뒤 장부로 한 번만 다시 셈한다(AI를 부르지 않음). 기본 계산이 있는 양도·증여·상속 사건만
+  var reT = {};
+  function recalcSoon_(cid){
+    clearTimeout(reT[cid]);
+    reT[cid] = setTimeout(function(){
+      var d = CDK.data[cid] || {}, had = list((d.L || {}).계산저장본).some(function(x){ return x.이름 === '기본 저장본'; });
+      var go = had ? calc_(cid) : Promise.resolve();
+      go.then(function(){ d.at = 0; return load_(cid); });
+    }, 2500);
+  }
+  function calc_(cid){
+    var d = CDK.data[cid] || (CDK.data[cid] = {}); d.calcing = true; d.calcErr = ''; if (cid === CDK.cid) draw_();
+    return callGas('case_proc', { caseId: cid, step: 'ledgerCalc', by: '세무사님' }).then(function(r){ if (!r || r.ok === false) d.calcErr = (r && (r.error || r.message)) || '계산하지 못했습니다'; }).catch(function(e){ d.calcErr = nxErrText_(e); }).then(function(){ d.calcing = false; });
+  }
+
+  // ── 상황판 ────────────────────────────────────────────
+  var KEYNUM = /양도가액|취득가액|필요경비|증여재산|상속재산|채무|보유기간|거주(기간|연수)|주택 ?수|기준시가|공제/;
+  function board_(){
+    var d = D(), L = d.L, qs = qs_(), sh = CDK.all ? qs : qs.slice(0, 3), b = base_(), V = d.V || {};
+    var done = CDK.answered[CDK.cid] || {}, nDone = Object.keys(done).length;
+    var h = '<div class="cd-g"><div><h3>정하실 것 ' + (qs.length ? '<span class="cd-red">' + qs.length + '</span>' : '') + '</h3>' +
+      (sh.map(function(x){ return qHtml_(x); }).join('') || '<p class="cd-sub">지금 정하실 것이 없습니다.</p>') +
+      (qs.length > 3 ? btn('all', CDK.all ? '급한 셋만 보기' : '나머지 ' + (qs.length - 3) + '가지 펼치기') : '') +
+      (nDone ? '<div class="cd-band" style="margin-top:10px;"><span>답하신 것 ' + nDone + '가지를 적었습니다.</span>' + btn('tonex', '넥스가 이어서 하기', '', 'save-btn') + '</div>' : '') + '</div>';
+    var rec = adv_('권고').slice(-1)[0], iss = adv_('쟁점'), tax = b ? b.최종세액 : V.계산 && V.계산.세액 != null ? V.계산.세액 : null;
+    var nums = list(L.줄).filter(function(r){ return /확정|추정/.test(r.state) && KEYNUM.test(r.label) && r.값 !== ''; }).slice(0, 6);
+    h += '<div><h3>지금 결론</h3>' + (d.calcing ? '<p class="cd-sub">답을 넣어 다시 계산하는 중…</p>' : '') + (d.calcErr ? '<p class="cd-red">' + esc(d.calcErr) + '</p>' : '') +
+      (tax != null ? '<div class="cd-sub">' + (chosen_().length ? '지금 이대로 낼 세금' : '예상 세금') + '</div><div class="cd-big">' + won(tax) + '</div>' : '<p class="cd-sub">아직 계산한 세금이 없습니다.</p><div class="cd-a">' + btn('calc', '지금 자료로 계산') + '</div>') +
+      chosen_().map(function(x){ var t = list(x.저장본).filter(function(y){ return y && y.최종세액 != null; })[0]; return '<p style="margin:4px 0 6px"><b>정한 안: ' + esc(x.제목) + '</b>' + (t ? ' ' + won(t.최종세액) : '') + '</p>'; }).join('') +
+      (rec ? '<p><b>' + esc(rec.제목) + '</b>' + (rec.내용 ? '<br>' + esc(rec.내용) : '') + '</p>' : iss.length ? '<p>' + iss.slice(0, 3).map(function(s){ return esc(s.제목) + (s.내용 ? ': ' + esc(String(s.내용).slice(0, 90)) : ''); }).join('<br>') + '</p>' : '') +
+      (nums.length ? '<div class="cd-tw"><table>' + nums.map(function(r){ return '<tr><td>' + esc(r.label) + (r.state === '추정' ? ' <span class="cd-sub">추정</span>' : '') + '</td><td class="n">' + esc(r.값) + '</td></tr>'; }).join('') + '</table></div>' : '') +
+      '<div class="cd-a">' + btn('tab', '법령 근거', at('v', 'law')) + btn('tab', '다른 안과 견주기', at('v', 'plan')) + '</div></div>';
+    var docs = list(L.줄).filter(function(r){ return r.state === '증빙받을것'; });
+    var diff = list(((L.흐름 || {}).마지막 || {}).diff), news = list(V.알림).concat(list(V.넥스알림)).map(function(x){ return typeof x === 'string' ? x : x.text || x.글 || ''; }).filter(Boolean).concat(diff.map(function(x){ return String(x).replace(/^칸 (\d+) /, '계산에 쓰는 값 $1개 ').replace(/^질문 (\d+) /, '물어볼 것 $1개 '); }));
+    h += '<div><div class="cd-sec"><h3>받을 서류 ' + (docs.length || '') + (docs.length > 1 ? '<span class="sp"></span>' + btn('reqall', '모두 요청') : '') + '</h3>' + (docs.map(function(r){ return '<div class="cd-q"><div>' + esc(r.label) + '</div>' + (r.ask ? '<div class="cd-sub">' + esc(r.ask) + '</div>' : '') + '<div class="cd-a">' + btn('req', '고객에게 요청', at('v', r.label)) + '</div></div>'; }).join('') || '<p class="cd-sub">받을 서류가 없습니다.</p>') + '</div>' +
+      '<div class="cd-sec"><h3>새로 바뀐 것</h3>' + (news.slice(0, 6).map(function(t){ return '<p>' + esc(t) + '</p>'; }).join('') || '<p class="cd-sub">없습니다.</p>') + '</div></div></div>';
+    return h;
+  }
+
+  // ── 쟁점·법령 ─────────────────────────────────────────
+  function judges_(){ var j = (D().L || {}).판정들 || {}; return Object.keys(j).map(function(k){ return Object.assign({ key: 'judge.' + k, 묶음: k.split('@')[0] }, j[k]); }); }
+  function linksOf_(s){ return list(s.이음풀이).concat(list(s.저장본), list(s.이음).map(function(x){ return typeof x === 'string' ? { id: x } : x; })).map(function(x){ return String((x && x.id) || ''); }); }
+  function issues_(){
+    var js = judges_(), used = {};
+    var out = adv_('쟁점').map(function(s){ var ids = linksOf_(s), j = js.filter(function(x){ return ids.indexOf(x.key) !== -1 || ids.indexOf(x.key.slice(6)) !== -1 || String(s.제목).replace(/\s/g, '').indexOf(x.묶음.replace(/\s/g, '')) !== -1; })[0]; if (j) used[j.key] = 1; return { id: s.id, t: s.제목, txt: s.내용, st: s.상태, facts: list(s.확인할사실), refs: list(s.근거), j: j }; });
+    js.forEach(function(j){ if (!used[j.key]) out.push({ id: j.key, t: j.묶음, txt: '', st: '', facts: [], refs: [], j: j }); });
+    return out;
+  }
+  function qOf_(s, qs){ return qs.filter(function(q){ return q.issue === s.id || (s.j && q.judge && q.judge.split('@')[0] === s.j.묶음); }); }
+  function curIssue_(){ var a = issues_(); return a.filter(function(s){ return s.id === CDK.issue || (s.j && s.j.key === CDK.issue); })[0] || a[0] || null; }
+  function law_(){
+    var a = issues_(), s = curIssue_(), qs = qs_(), c = caseOf(CDK.cid) || {};
+    var att = list(c.법령예규판례);
+    if (!s) return '<h3>쟁점</h3><p class="cd-sub">아직 적힌 쟁점이 없습니다.</p><div class="cd-a">' + btn('nexissue', '넥스에게 쟁점 찾게 하기') + btn('findlaw', '법령·예규 찾기') + '</div>' + attHtml_(att, null);
+    var mine = qOf_(s, qs), j = s.j;
+    var h = '<div class="cd-g2"><div><h3>쟁점</h3>' + a.map(function(x){ var n = qOf_(x, qs).length; return '<button type="button" class="cd-li' + (x === s ? ' on' : '') + '" data-cd="issue"' + at('id', x.id) + '>' + esc(x.t) + (n ? '<br><span class="cd-red" style="font-size:12.5px;">정하실 것 ' + n + '</span>' : '') + '</button>'; }).join('') + '</div><div>';
+    h += '<div class="cd-sec"><h3>' + esc(s.t) + (s.st ? '<span class="cd-sub">' + esc(s.st) + '</span>' : '') + '</h3>' + (j ? '<p><b class="' + (j.결론 === '충족' ? 'cd-grn' : j.결론 === '안 됨' ? 'cd-red' : '') + '">' + esc(j.결론 || '') + (j.잠정 ? ' (잠정)' : '') + '</b> ' + esc(j.표시 || '') + '</p>' : '') + (s.txt ? '<p class="cd-txt">' + esc(s.txt) + '</p>' : j ? '' : '<p class="cd-sub">아직 적힌 결론이 없습니다.</p>') + '</div>';
+    if (mine.length) h += '<div class="cd-sec"><h3>이 쟁점에서 정하실 것</h3>' + mine.map(function(x){ return qHtml_(x, true); }).join('') + '</div>';
+    if (j && list(j.요건).length) h += '<div class="cd-sec"><h3>법이 요구하는 것과 이 사건</h3><div class="cd-tw"><table><tr><th>법이 요구하는 것</th><th>이 사건의 사실</th><th>판단</th><th>근거</th></tr>' + j.요건.map(function(r){ var v = r.결과; return '<tr><td>' + esc(r.이름) + '</td><td>' + esc(r.왜) + '</td><td style="white-space:nowrap;">' + (v === '✔' ? '<span class="cd-grn">맞음</span>' : v === '✘' ? '<span class="cd-red">안 맞음</span>' : v === '?' ? '모름' : esc(v)) + '</td><td>' + esc(r.근거) + '</td></tr>'; }).join('') + '</table></div></div>';
+    else if (s.facts.some(function(f){ return f.v; })) h += '<div class="cd-sec"><h3>확인한 사실</h3><div class="cd-tw"><table><tr><th>확인할 사실</th><th>이 사건</th><th>달라지면</th></tr>' + s.facts.filter(function(f){ return f.v; }).map(function(f){ return '<tr><td>' + esc(f.q) + '</td><td>' + (f.v ? esc(f.v) + (f.st === '잠정' ? ' <span class="cd-sub">잠정</span>' : '') : '<span class="cd-red">모름</span>') + (f.src ? '<div class="cd-sub">' + esc(f.src) + '</div>' : '') + '</td><td>' + esc(f.alt || '') + '</td></tr>'; }).join('') + '</table></div></div>';
+    h += '<div class="cd-sec">' + attHtml_(att, s) + '</div>';
+    return h + '<div class="cd-a" style="margin-top:12px;">' + btn('findlaw', '법령·예규 더 찾기') + btn('counter', '넥스에게 반대 논리 찾게 하기') + '</div></div></div>';
+  }
+  // 이 쟁점에 쓴 법령 — 쟁점에 적힌 조문 + 자문 장부 근거(이 쟁점에 이은 것) + 사건에 붙인 법령·예규. 어느 쟁점 것인지 모르는 것은 따로 묶는다
+  function attHtml_(att, s){
+    var rows = [], rest = [], put = function(mine, o){ (mine ? rows : rest).push(o); };
+    if (s) s.refs.concat(s.j && s.j.근거 ? [].concat(s.j.근거) : []).forEach(function(r){ r = String(r); if (!rows.some(function(x){ return x.t === r; })) rows.push({ t: r, ref: 1 }); });
+    adv_('근거').forEach(function(b){ put(s && (linksOf_(b).indexOf(s.id) !== -1), { t: b.제목, x: b.내용, adv: b.id }); });
+    att.forEach(function(e, i){ put(s && e.쓸곳 && (String(s.t).indexOf(e.쓸곳) !== -1 || String(e.쓸곳).indexOf(s.t) !== -1), { t: e.제목 + (e.번호 ? ' (' + e.번호 + ')' : ''), x: e.요약, use: e.쓸곳, att: i, aid: e.id }); });
+    var line = function(o){ return '<div class="cd-q cd-lawrow"><div>' + (o.x ? '<details><summary>' + esc(o.t) + '</summary><div class="cd-txt">' + esc(o.x) + '</div></details>' : '<div>' + esc(o.t) + '</div>') + (o.use ? '<div class="cd-sub">쓸 곳: ' + esc(o.use) + '</div>' : '') + '</div><div class="cd-a">' + btn('orig', '원문 찾기', at('v', o.t)) + (o.ref ? '' : btn('dropref', '빼기', (o.adv ? at('adv', o.adv) : at('aid', o.aid)) + at('v', o.t))) + '</div></div>'; };
+    return (s ? '<h3>이 쟁점에 쓴 법령</h3>' + (rows.map(line).join('') || '<p class="cd-sub">아직 없습니다.</p>') : '') + (rest.length ? '<h3 style="margin-top:14px;">' + (s ? '사건에 붙여 둔 그 밖의 법령·예규' : '사건에 붙여 둔 법령·예규') + ' ' + rest.length + '</h3>' + rest.map(line).join('') : '');
+  }
+  function findLaw_(word){
+    var s = CDK.tab === 'law' ? curIssue_() : null, c = caseOf(CDK.cid) || {};
+    window.cdLawFor_ = { cid: CDK.cid, id: s ? s.id : '', t: s ? s.t : '', name: c.사건명 || c.고객명 || '' };
+    nxCaseJump_('lawsearch', CDK.cid); lawBand_();
+    var n = 0, tm = setInterval(function(){ var i = $('lsQuery'); if (i && i.offsetParent){ clearInterval(tm); i.value = word || (s ? s.t : ''); i.scrollIntoView({ block: 'center' }); i.focus(); } else if (++n > 40) clearInterval(tm); }, 150);
+  }
+  function lawBand_(){
+    var v = $('view-lawsearch'), b = $('cdLawBand'), f = window.cdLawFor_; if (!v) return;
+    if (!f || String(f.cid) !== String(nxCbCurId_())){ if (b) b.remove(); return; }
+    if (!b){ b = document.createElement('div'); b.id = 'cdLawBand'; b.className = 'cd-lawband'; v.insertBefore(b, v.firstChild); b.addEventListener('click', function(e){ if (e.target.closest('button')) window.cdLawBack_(); }); }
+    b.innerHTML = '<span><b>「' + esc(f.name) + (f.t ? ' · ' + esc(f.t) : '') + '」</b>에 붙일 것을 찾는 중입니다.</span><button type="button" class="ghost-btn sm">쟁점으로 돌아가기</button>';
+  }
+  window.cdLawBack_ = function(){ var f = window.cdLawFor_; if (!f) return; window.cdLawFor_ = null; var b = $('cdLawBand'); if (b) b.remove(); CDK.issue = f.id; var d = CDK.data[f.cid]; if (d) d.at = 0; nxCbLoadCases_(); go_(f.cid, 'law'); load_(f.cid); CDK.issue = f.id; draw_(); };
+
+  // ── 절세안 ────────────────────────────────────────────
+  function plan_(){
+    var b = base_(), alts = adv_('대안'), risks = adv_('위험'), used = {}, rows = [];
+    if (b) rows.push({ t: '지금 이대로', tax: b.최종세액, now: !alts.some(function(x){ return x.상태 === '확정'; }) });
+    alts.forEach(function(x){
+      var c = list(x.저장본).filter(function(y){ return y.최종세액 != null; })[0]; list(x.저장본).forEach(function(y){ used[y.id] = 1; });
+      var ids = linksOf_(x); rows.push({ id: x.id, t: x.제목, tax: c ? c.최종세액 : null, cond: x.내용, risk: risks.filter(function(r){ return linksOf_(r).indexOf(x.id) !== -1 || ids.indexOf(r.id) !== -1; }).map(function(r){ return r.제목 + (r.내용 ? ': ' + r.내용 : ''); }).join('\n'), now: x.상태 === '확정' });
+    });
+    calcs_().forEach(function(c){ if (c.이름 !== '기본 저장본' && !used[c.id]) rows.push({ calc: c.id, t: c.이름, tax: c.최종세액, cond: '' }); });
+    var h = '<h3>절세안 견주기</h3>' + (rows.length ? '<div class="cd-tw"><table><tr><th>안</th><th style="text-align:right;">세금</th><th style="text-align:right;">지금과 차이</th><th>조건</th><th>위험</th><th></th></tr>' + rows.map(function(r){
+      var df = b && r.tax != null ? r.tax - b.최종세액 : null;
+      return '<tr><td><b>' + esc(r.t) + '</b></td><td class="n">' + (r.tax != null ? won(r.tax) : '<span class="cd-sub">계산 전</span>') + '</td><td class="n">' + (df ? '<span class="' + (df < 0 ? 'cd-grn' : 'cd-red') + '">' + (df > 0 ? '+' : '−') + won(Math.abs(df)) + '</span>' : '') + '</td><td>' + esc(r.cond || '') + '</td><td>' + esc(r.risk || '') + '</td><td>' + (r.now ? '<span class="cd-grn">고른 안</span>' : r.id || r.calc ? btn('pick', '이 안으로', at('id', r.id || '') + at('calc', r.calc || '') + at('v', r.t)) : '') + '</td></tr>';
+    }).join('') + '</table></div>' : '<p class="cd-sub">아직 견줄 안이 없습니다.</p>') +
+      '<div class="cd-a" style="margin:10px 0 18px;">' + btn('moreplan', '넥스에게 다른 안 찾게 하기') + btn('calcplan', '직접 견주기(비교 계산기)') + '</div>';
+    var loose = risks.filter(function(r){ return !rows.some(function(x){ return x.risk && x.risk.indexOf(r.제목) !== -1; }); });
+    if (loose.length) h += '<div class="cd-sec"><h3>함께 살필 위험</h3>' + loose.map(function(r){ return '<p><b>' + esc(r.제목) + '</b> ' + esc(r.내용 || '') + '</p>'; }).join('') + '</div>';
+    return h + '<div class="cd-sec"><h3>이 사건에 맞는 절세 글</h3><div id="cdTips"><p class="cd-sub">불러오는 중…</p></div></div>';
+  }
+  function tips_(){
+    var box = $('cdTips'); if (!box) return;
+    var c = caseOf(CDK.cid) || {}, sm = String((typeof WORK_SEMOK_LABELS !== 'undefined' && WORK_SEMOK_LABELS[c.세목]) || c.세목 || ''), key = (/양도|증여|상속|종부|종합부동산|부가|소득|법인/.exec(sm) || [''])[0];
+    var words = issues_().map(function(s){ return s.t; }).concat(adv_('대안').map(function(x){ return x.제목; })).join(' ').split(/[\s·,()「」]+/).filter(function(w){ return w.length >= 3; });
+    var get = CDK.tips ? Promise.resolve(CDK.tips) : callGas('knh_index', { key: '절세' }).then(function(r){ if (!r || r.error) throw new Error((r && r.error) || '목록을 받지 못했습니다'); return (CDK.tips = list(r.folders)); });
+    get.then(function(fs){
+      var out = []; fs.forEach(function(g){ if (key && String(g.name).indexOf(key) === -1) return; list(g.files).forEach(function(f){ var t = String(f.name).replace(/\.md$/i, ''), s = t + ' ' + ((f.색인 || {}).요약 || ''); out.push({ id: f.id, g: g.name, t: t, x: (f.색인 || {}).요약 || '', n: words.filter(function(w){ return s.indexOf(w) !== -1; }).length }); }); });
+      out.sort(function(a, b){ return b.n - a.n; }); box = $('cdTips'); if (!box) return;
+      box.innerHTML = out.slice(0, 6).map(function(x){ return '<button type="button" class="cd-li" data-cd="tip"' + at('id', x.id) + '><b>' + esc(x.t) + '</b>' + (x.x ? '<br><span class="cd-sub">' + esc(x.x) + '</span>' : '') + '</button>'; }).join('') || '<p class="cd-sub">이 세목의 절세 글이 없습니다.</p>';
+    }).catch(function(e){ if ($('cdTips')) $('cdTips').innerHTML = '<p class="cd-sub">절세 글 목록을 받지 못했습니다. ' + esc(nxErrText_(e)) + '</p>'; });
+  }
+
+  // ── 그리기 ────────────────────────────────────────────
+  function head_(){
+    var bar = $('nxCaseBar'); if (!bar) return; var nm = bar.querySelector('.cb-name'), nx = $('cdNext');
+    if (nxCbActiveView_() === 'casedesk' && !CDK.cid){ var r = rooms().filter(function(x){ return x.pid === CDK.pid; })[0]; nm.textContent = r ? (r.name || '고객') : '사건을 골라 주세요'; bar.querySelector('.cb-meta').textContent = r ? '사건 없음' : ''; }
+    var noCase = nxCbActiveView_() === 'casedesk' && !CDK.cid; if (bar.classList.contains('cd-nocase') !== noCase){ bar.classList.toggle('cd-nocase', noCase); nxCbMeasure_(); }
+    if (!nx) return; var t = '';
+    if (CDK.on && nxCbCurId_() === CDK.cid && CDK.cid){ var n0 = list((D().V || {}).다음)[0]; t = qs_().length ? '정하실 것 ' + qs_().length + '가지에 답하기' : n0 ? (typeof n0 === 'string' ? n0 : n0.text || n0.글 || '') : ''; }
+    nx.textContent = t ? '다음: ' + t : ''; nx.title = t;
+  }
+  function draw_(){
+    var m = $('cdMain'); if (!m) return; head_(); drawList_();
+    if (nxCbActiveView_() !== 'casedesk') return;
+    var f = document.activeElement, keep = f && m.contains(f) && f.tagName === 'INPUT' ? { q: (f.closest('[data-q]') || { getAttribute: function(){ return ''; } }).getAttribute('data-q') } : null, typed = {};
+    m.querySelectorAll('[data-q] input').forEach(function(i){ if (i.value) typed[i.closest('[data-q]').getAttribute('data-q')] = i.value; });
+    var was = CDK.drawn; CDK.drawn = CDK.cid;
+    if (!CDK.cid){ m.innerHTML = CDK.pid ? '<h3>이 분에게 이어진 사건이 없습니다</h3><p>이음창에서 대화하고 넥스에게 물을 수 있습니다. 일을 맡으시면 사건을 만드세요.</p><div class="cd-a">' + btn('newcase', '새 사건 만들기', '', 'save-btn') + btn('joincase', '있는 사건에 잇기') + '</div>' : '<p class="cd-sub">왼쪽 목록에서 사건을 고르세요.</p>'; return; }
+    var d = D();
+    if (!d.L){ m.innerHTML = d.err ? '<p class="cd-red">' + esc(d.err) + '</p>' + btn('reload', '다시 읽기') : '<p class="cd-sub">사건 자료를 읽는 중…</p>'; return; }
+    m.innerHTML = (d.err ? '<div class="cd-band"><span>새로 읽지 못해 지난 내용을 보이고 있습니다. ' + esc(d.err) + '</span>' + btn('reload', '다시 읽기') + '</div>' : '') + (CDK.tab === 'law' ? law_() : CDK.tab === 'plan' ? plan_() : board_());
+    if (CDK.tab === 'plan') tips_();
+    if (was === CDK.cid) m.querySelectorAll('[data-q]').forEach(function(x){ var k = x.getAttribute('data-q'), i = x.querySelector('input'); if (typed[k]) i.value = typed[k]; if (keep && keep.q === k) i.focus(); });
+  }
+  window.cdDraw_ = draw_;
+  function nex_(t){ CDK.rfold = false; if (CDK.big === 'eum') CDK.big = ''; layout_(); return typeof window.nxAiAskCmd_ === 'function' && window.nxAiAskCmd_(t); }
+  function adv2_(p, ok){ var cid = CDK.cid; return callGas('case_proc', Object.assign({ caseId: cid, step: 'ledgerAdvice', by: '세무사님' }, p)).then(function(r){ if (!r || r.ok === false) throw new Error((r && r.error) || '저장하지 못했습니다'); say(ok, 'success'); CDK.data[cid].at = 0; return load_(cid); }).catch(function(e){ say(nxErrText_(e), 'error'); }); }
+
+  document.addEventListener('click', function(e){
+    var b = e.target.closest && e.target.closest('#view-casedesk [data-cd]'); if (!b) return;
+    var k = b.getAttribute('data-cd'), v = b.getAttribute('data-v') || '', id = b.getAttribute('data-id') || '', qb = b.closest('[data-q]'), key = qb && qb.getAttribute('data-q');
+    if (k === 'ans') answer_(key, v);
+    else if (k === 'ansin') answer_(key, qb.querySelector('input').value);
+    else if (k === 'askq'){ var x = qs_().filter(function(y){ return y.key === key; })[0]; if (x) askClient_(x.q); }
+    else if (k === 'issue'){ CDK.issue = id; CDK.tab = 'law'; nxCbSync_(); nxCbMarkTab_(); draw_(); $('view-casedesk').scrollTop = 0; }
+    else if (k === 'tab'){ CDK.tab = v; nxCbMarkTab_(); draw_(); $('view-casedesk').scrollTop = 0; }
+    else if (k === 'all'){ CDK.all = !CDK.all; draw_(); }
+    else if (k === 'calc') calc_(CDK.cid).then(function(){ D().at = 0; return load_(CDK.cid); });
+    else if (k === 'req') askClient_('「' + v + '」을(를) 보내 주시기 바랍니다.');
+    else if (k === 'reqall') askClient_('아래 서류를 보내 주시기 바랍니다.\n' + list(D().L.줄).filter(function(r){ return r.state === '증빙받을것'; }).map(function(r){ return '- ' + r.label; }).join('\n'));
+    else if (k === 'tonex'){ var a = CDK.answered[CDK.cid] || {}; if (nex_('제가 아래와 같이 정했습니다. 사건 장부에 적혀 있으니 이 답으로 이어서 처리해 주세요.\n' + Object.keys(a).map(function(q){ return '- ' + a[q].q + ' → ' + a[q].v; }).join('\n'))){ CDK.answered[CDK.cid] = {}; D().at = 0; load_(CDK.cid); } }
+    else if (k === 'reload') load_(CDK.cid);
+    else if (k === 'nexissue') nex_('이 사건의 쟁점을 찾아 쟁점마다 결론과 근거 법령, 확인할 사실을 자문 장부에 적어 주세요.');
+    else if (k === 'counter'){ var s = curIssue_(); if (s) nex_('쟁점 「' + s.t + '」에 대해 과세관청이 내세울 반대 논리와 그 근거 법령·예규·판례를 찾고, 우리 쪽 답도 함께 말해 주세요.'); }
+    else if (k === 'findlaw') findLaw_('');
+    else if (k === 'orig') findLaw_(v);
+    else if (k === 'dropref') nxConfirm_('「' + v + '」을(를) 이 사건에서 뺄까요?', '법령 빼기').then(function(ok){
+      if (!ok) return; var ad = b.getAttribute('data-adv'), aid = b.getAttribute('data-aid');
+      if (ad){ adv2_({ item: '근거', id: ad, remove: true }, '뺐습니다.'); return; }
+      var c = caseOf(CDK.cid), nl = list(c.법령예규판례).filter(function(y){ return String(y.id) !== aid; });
+      nxCaseSave_({ id: c.id, 법령예규판례: nl, 기대수정일: c.수정일 }).then(function(r){ if (!r || r.success === false || r.conflict){ say((r && r.message) || '빼지 못했습니다', 'error'); nxCbLoadCases_(); return; } c.법령예규판례 = nl; if (r.case && r.case.수정일) c.수정일 = r.case.수정일; say('뺐습니다.', 'success'); draw_(); });
+    });
+    else if (k === 'pick') nxConfirm_('「' + v + '」을(를) 이 사건의 안으로 정할까요?', '안 정하기').then(function(ok){
+      if (!ok) return; var old = adv_('대안').filter(function(y){ return y.상태 === '확정' && y.id !== id; });
+      var p = id ? { item: '대안', id: id, status: '확정' } : { item: '대안', title: v, calc: [b.getAttribute('data-calc')], status: '확정' };
+      old.reduce(function(pr, y){ return pr.then(function(){ return callGas('case_proc', { caseId: CDK.cid, step: 'ledgerAdvice', by: '세무사님', item: '대안', id: y.id, status: '잠정' }); }); }, Promise.resolve()).then(function(){ return adv2_(p, '이 안으로 정했습니다.'); });
+    });
+    else if (k === 'moreplan') nex_('이 사건에서 세금을 줄일 수 있는 다른 안을 찾아 안마다 세금을 계산하고, 조건과 위험을 자문 장부에 적어 주세요.');
+    else if (k === 'calcplan'){ nxCbGo_('taxplan', CDK.cid); if (window.nxTpCalc_) setTimeout(window.nxTpCalc_, 700); }
+    else if (k === 'tip'){ nxCbGo_('taxplan', CDK.cid); if (typeof window.nxTpOpenItem_ === 'function') setTimeout(function(){ window.nxTpOpenItem_(id); }, 700); }
+    else if (k === 'newcase' || k === 'joincase'){ if (EC_.pid !== CDK.pid || !EC_.data){ say('대화방을 여는 중입니다. 잠시 뒤 다시 눌러 주세요.'); return; } ecShowNewCase_(); }
+  });
+  document.addEventListener('keydown', function(e){ if (e.key !== 'Enter' || e.isComposing) return; var i = e.target.closest && e.target.closest('#view-casedesk [data-q] input'); if (i){ e.preventDefault(); answer_(i.closest('[data-q]').getAttribute('data-q'), i.value); } });
+
+  // ── 「직접 하기」 ───────────────────────────────────────
+  window.cdTabsHtml_ = function(){
+    var t = function(k, n){ return '<button type="button" class="cb-tab nx-tab" data-cb-tab="' + k + '">' + n + '</button>'; };
+    return t('casedesk:board', '상황판') + t('casedesk:law', '쟁점·법령') + t('casedesk:plan', '절세안') + t('docs', '서류') + t('reportwriter', '보고서') + '<button type="button" class="cb-tab nx-tab" id="cdMore" aria-haspopup="true" title="계산기·장부·판정을 손수 쓰실 때">직접 하기 ▾</button>';
+  };
+  window.cdMenu_ = function(desk){
+    var bar = $('nxCaseBar'), m = $('cdMoreMenu'); if (!bar) return;
+    if (!desk){ if (m) m.remove(); return; }
+    if (!m){ m = document.createElement('div'); m.id = 'cdMoreMenu'; m.hidden = true; bar.appendChild(m); }
+    m.innerHTML = '<button type="button" data-cb-tab="taxcalc">세액계산기</button><button type="button" id="cbJudge">판정</button><button type="button" data-cb-tab="ledger">사실 장부</button><button type="button" data-cb-tab="taxplan">비교 계산기</button><button type="button" data-cb-tab="casehandling">예전 개요 화면</button><hr><button type="button" id="cdOff">예전 사건창으로 되돌리기</button>';
+  };
+  document.addEventListener('click', function(e){
+    var t = e.target, m = $('cdMoreMenu');
+    if (t.closest && t.closest('#cdMore')){ var r = $('cdMore'); m.style.left = Math.max(8, r.offsetLeft) + 'px'; m.style.top = ($('nxCaseBar').offsetHeight - 2) + 'px'; m.hidden = !m.hidden; return; }
+    if (m && !m.hidden) m.hidden = true;
+    if (t.closest && t.closest('#cdOff')){ ls('nxDeskOff', '1'); apply_(); say('예전 사건창으로 돌아왔습니다. 머리줄의 「새 사건창으로」를 누르면 다시 바뀝니다.'); }
+    if (t.closest && t.closest('#cdOnBtn')){ var id = nxCbCurId_(); ls('nxDeskOff', null); apply_(); if (id) go_(id); }
+    if (t.closest && t.closest('#cdListOpen')) foldList_(false);
+  });
+  document.addEventListener('keydown', function(e){ var m = $('cdMoreMenu'); if (e.key === 'Escape' && m && !m.hidden) m.hidden = true; });
+
+  // ── 맞추기 ────────────────────────────────────────────
+  function tick_(){
+    if (typeof NX_CB_ === 'undefined' || document.hidden) return;
+    apply_(); if (!CDK.on) return;
+    var v = nxCbActiveView_(), cid = nxCbCurId_();
+    if (v !== 'casedesk' && cid && cid !== CDK.cid){ CDK.cid = cid; CDK.pid = ''; } // 계산기·서류 등에서 사건을 바꾸셨으면 사건창도 그 사건
+    if (v === 'lawsearch') lawBand_();
+    // 사건 없는 방에서 사건이 만들어지면 그 사건으로
+    if (!CDK.cid && CDK.pid && EC_.pid === CDK.pid){ var nc = window.ecScreenCaseId_ && window.ecScreenCaseId_(); if (nc){ nxCbLoadCases_(); go_(nc); return; } }
+    var key = CDK.cid || 'p:' + CDK.pid, ready = rooms().length > 0;
+    if (ready && (key !== CDK.lastSync || (CDK.none && roomsOf(CDK.cid).length))){
+      CDK.lastSync = key; CDK.none = '';
+      if (CDK.cid) window.ecShowCase_(CDK.cid); else if (CDK.pid) openRoom_(CDK.pid);
+      if (typeof window.nxAiSyncNow === 'function') try { window.nxAiSyncNow(); } catch (e) {}
+    }
+    var sig = JSON.stringify([NX_CB_.cases.length, NX_CB_.loading, cid, rooms().map(function(r){ return [r.pid, r.unread, r.at, list(r.cases).length]; })]);
+    if (sig !== CDK.sig){ CDK.sig = sig; drawList_(); head_(); }
+    drawBar_();
+    var d = D(); if (v === 'casedesk' && CDK.cid && d.L && !d.busy && Date.now() - d.at > 120000) load_(CDK.cid);
+  }
+  setInterval(function(){ try { tick_(); } catch (e) { if (window.console) console.warn('사건창', e); } }, 500);
+  window.addEventListener('resize', function(){ try { apply_(); } catch (e) {} });
+  document.addEventListener('nx-layout-change', function(){ try { apply_(); } catch (e) {} });
+})();
 </script>
 
       <!-- [2026.11.20] 💰 금융거래(1단계 결과 보기) — 세무사님 11-20 「권장대로 하자」(docs/_기록/금융거래_10년검토_계획서_20261120.html)
@@ -78522,7 +79163,7 @@ function bizAdjCalc(i) {
         <li><a href="#help-memo-text">메모(글·손글씨)</a></li>
         <li><a href="#help-judge">판정</a></li>
         <li><a href="#help-finmerge">💰 금융거래(상속)</a></li>
-        <li><a href="#help-reporthub">보고서들</a></li>
+        <li><a href="#help-reporthub">보고서 모음</a></li>
         <li><a href="#help-homepost">홈페이지 글</a></li>
         <li><a href="#help-google">구글 할 일·달력·메일 잇기</a></li>
         <li><a href="#help-orders">업무지시</a></li>
@@ -78818,7 +79459,7 @@ function bizAdjCalc(i) {
     </section>
 
     <section class="card" id="help-reporthub">
-      <h3>보고서들</h3>
+      <h3>보고서 모음</h3>
       <p>모든 사건 폴더의 보고서를 한곳에서 보고, 그 내용으로 블로그 글감·쇼츠를 만드는 화면입니다.</p>
       <ul>
         <li><b>보고서를 찾으려면</b>: 모아보기 탭에서 검색칸에 고객명·사건명·파일명을 넣습니다. 🔄 새로고침은 저장해 둔 목록을 다시 불러옵니다.</li>
@@ -80451,6 +81092,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   // true = 개별 사건·거래처 / false = 아님 / null = 여는 중이라 아직 모름(그대로 둠)
   function nxAiHome_(v){
     if (nxAiIsBoard_(v)) return false;
+    if (v === 'casedesk' || (typeof window.cdOn_ === 'function' && window.cdOn_())) return true; // [2027-01-02] 세 창 — 넥스창은 늘 오른쪽 위에
     var b = document.body.classList, split = typeof window.nxSplitOn_ === 'function' && window.nxSplitOn_();
     if (split && b.contains('nx-split-locked') && b.contains('nx-top-band')) return false; // 사건 없는 이음챗 방
     if (v === 'bookkeep') return typeof window.bkShown_ === 'function' ? window.bkShown_() : false;
@@ -80460,7 +81102,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       return typeof workSelectedCaseId !== 'undefined' && !!workSelectedCaseId && !!d && d.offsetParent !== null; // 목록만 보기면 카드가 안 보임
     }
     if (typeof nxCbIsCaseView_ === 'function' && nxCbIsCaseView_(v)){
-      if (v === 'lawsearch' && NX_CB_.lawFree) return false;
+      if ((v === 'lawsearch' || v === 'taxplan') && NX_CB_.lawFree) return false;
       return !!(nxCbCaseOf_(v) || NX_CB_.shownId);
     }
     return split ? nxAiRoomHome_() : false;
@@ -80995,6 +81637,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   window.nxTopCaseId_ = function(){ var v = document.querySelector('#centerWork > .view.active'); if (v && v.id === 'view-eumchat') return ''; var r = nxAiScreenCaseId_(); return r == null ? '' : r; };
   // 화면이 가리키는 넥스 대화 열쇠 — 사건 번호 / 'p:'+방 번호(사건 없는 이음챗 방) / ''(일반) / null(모름 — 그대로 둠)
   function nxAiScreenKey_(){
+    if (typeof window.cdOn_ === 'function' && (window.cdOn_() || (document.getElementById('view-casedesk') || { classList: { contains: function(){ return false; } } }).classList.contains('active'))) return window.cdNexKey_(); // [2027-01-02] 새 사건창 — 사건창이 든 사건(사건 없는 분이면 사람 대화)
     var split = typeof window.nxSplitOn_ === 'function' && window.nxSplitOn_();
     var pidNow = function(){ return typeof window.ecCurPid_ === 'function' ? (window.ecCurPid_() || '') : ''; };
     if (split){
@@ -82305,7 +82948,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   // ============================================================
   var NXAI_VIEW_LABELS_ = { dashboard: '대시보드(오늘)', week: '대시보드(주간)', booking: '예약·상담', workmanage: '사건 목록', clientmanage: '고객', collections: '수금',
     casehandling: '개요', ledger: '사실(장부)', lawsearch: '법령·서식', docs: '서류', taxcalc: '계산', print: '세액인쇄', taxplan: '절세', reportwriter: '보고서',
-    'memo-text': '메모', 'memo-hand': '메모(손글씨)', reporthub: '보고서들', settings: '설정', manual: '매뉴얼', homepost: '홈페이지 글', shortcuts: '바로가기', taxgap: '건전세정', eumchat: '이음챗' };
+    'memo-text': '메모', 'memo-hand': '메모(손글씨)', reporthub: '보고서 모음', settings: '설정', manual: '매뉴얼', homepost: '홈페이지 글', shortcuts: '바로가기', taxgap: '건전세정', eumchat: '이음챗' };
   // 각 화면의 "그 사건으로 열기" 함수(goTo*_)를 그대로 쓴다 — 화면 버튼이 하는 것과 같은 동작.
   function nxAiOpenJobView_(view, caseId, clientId, then, taxTab){
     var side = nxAiEl_('sideAI');
@@ -83484,7 +84127,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     [/^설정\s*(화면|창)?\s*(열어|열기|보여|띄워|가자|가\s*줘|이동|켜)/, 'settings'], [/사용자\s*메뉴얼|사용\s*설명서|매뉴얼|메뉴얼/, 'manual'],
     // [2026.11.15 명령 계획서 2절] 지금 메뉴 이름으로도 — 옛 이름(작업 관리·고객 관리·대시보드…)만 알아들어 "사건 목록 열어"가 넥스로 갔다
     [/사건\s*목록/, 'workmanage'], [/^고객\s*(화면|목록|창)?\s*(열어|열기|보여|띄워|가자|가\s*줘|이동|켜)/, 'clientmanage'], [/예약\s*[·.]?\s*상담|예약\s*(화면|창)/, 'booking'],
-    [/오늘\s*(화면|탭|창)/, 'dashboard'], [/고객\s*열람/, 'reportwriter'], [/보고서들/, 'reporthub'], [/사실\s*\(?\s*장부|장부\s*(화면|탭|창)/, 'ledger'],
+    [/오늘\s*(화면|탭|창)/, 'dashboard'], [/고객\s*열람/, 'reportwriter'], [/보고서들|보고서\s*모음/, 'reporthub'], [/사실\s*\(?\s*장부|장부\s*(화면|탭|창)/, 'ledger'],
     [/조직도|업무\s*분장|주간\s*업무\s*보고|주간\s*(화면|탭|창)/, 'week'], [/^현황\s*(화면|탭|창)?\s*(열어|열기|보여|띄워|가자|가\s*줘|이동|켜)/, 'dashboard'], [/절세\s*(화면|탭|창|플랜)/, 'taxplan'], [/건전\s*세정/, 'taxgap'], [/바로\s*가기/, 'shortcuts'], [/홈\s*페이지\s*글/, 'homepost'], [/이음\s*챗|고객\s*대화/, 'eumchat'], [/법령\s*[·.]?\s*서식/, 'lawsearch'], [/사건\s*작업|개요\s*(화면|탭|창)/, 'casehandling']
   ];
   var NXAI_LOCAL_OPEN_RE_ = /(열어|열기|보여|띄워|가자|가\s*줘|이동|켜\s*줘|들어가)/;
@@ -91510,8 +92153,10 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     ai: 'AI', dashboard: '대시보드(오늘)', coverqr: 'QR', consult: '상담 녹음', clientcard: '고객 카드', booking: '예약·상담', workmanage: '사건 목록', casehandling: '개요', ledger: '사실(장부)', lawsearch: '법령·서식', clientmanage: '고객',
     collections: '수금',
     docs: '서류', taxcalc: '계산', print: '세액인쇄', taxplan: '절세', reportwriter: '보고서',
-    'memo-text': '메모', 'memo-hand': '메모(손글씨)', reporthub: '보고서들', settings: '설정', manual: '매뉴얼',
+    'memo-text': '메모', 'memo-hand': '메모(손글씨)', reporthub: '보고서 모음', settings: '설정', manual: '매뉴얼',
     week: '대시보드(주간)', // [2026-12-31]
+    casedesk: '사건창', // [2027-01-02] casedesk.html
+    'reporthub-content': '글감만들기', 'reporthub-shorts': '쇼츠',
     homepost: '홈페이지 글', // [2026-12-23]
     shortcuts: '바로가기',
     taxgap: '건전세정', // [2026.11.12] 요청 R2611040743
@@ -91809,11 +92454,11 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
         var fromAct = document.querySelector('.menu-item.active[data-view]');
         var fromCase = fromAct ? nxScreenCaseIdOf_(fromAct.getAttribute('data-view')) : '';
         if (fromCase) nxLastCaseId_ = fromCase;
-        nxCbSetLawFree_(view === 'lawsearch'); // [2026.11.01] 자료 › 법령·서식은 사건 머리줄 없이
+        nxCbSetLawFree_(view === 'lawsearch' || view === 'taxplan'); // [2026.11.01] 자료 › 법령·서식은 사건 머리줄 없이
         showView(view);
         if (view === 'eumchat' && NX_SPLIT_ && NX_SPLIT_.on) return; // [2026-12-22] 나눈 화면 — 이음챗은 아래 칸을 크게만, 메뉴 불은 위 칸 화면 그대로
         items.forEach(function(i){ i.classList.remove('active'); });
-        item.classList.add('active');
+        item.classList.add('active'); nxMenuParent_();
         nxFollowCaseOnMenu_(view);
       });
     });
@@ -91828,6 +92473,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   var NX_CASE_FOLLOW_VIEWS_ = ['casehandling', 'ledger', 'lawsearch', 'docs', 'taxcalc', 'print', 'reportwriter'];
   function nxScreenCaseIdOf_(v){
     try {
+      if (v === 'casedesk') return window.cdCaseId_ ? window.cdCaseId_() : '';
       if (v === 'casehandling' && typeof chSelectedId !== 'undefined') return chSelectedId || '';
       if (v === 'ledger' && typeof lgSelectedId !== 'undefined') return lgSelectedId || ''; // [2026.10.31] 사실(장부) 탭
       if (v === 'workmanage' && typeof workSelectedCaseId !== 'undefined') return workSelectedCaseId || '';
@@ -91842,7 +92488,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   function nxFollowCaseOnMenu_(view){
     var old = document.getElementById('nxCaseFollowBar');
     if (old) old.remove();
-    if (!nxLastCaseId_ || NX_CASE_FOLLOW_VIEWS_.indexOf(view) === -1) return;
+    if (!nxLastCaseId_ || NX_CASE_FOLLOW_VIEWS_.indexOf(view) === -1 || nxCbFree_(view)) return; // 메뉴 「법령·서식」「절세」는 사건 없이
     var lastId = nxLastCaseId_;
     var cur = nxScreenCaseIdOf_(view);
     if (cur === lastId) return;
@@ -91936,10 +92582,12 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   }
 
   // [2026-12-08] 기장대행 묶음 — 메뉴 줄 셋(진행판·거래처·급여·보험)이 화면 하나(bookkeep.html)의 탭. 사건 세목 가운데 사업 계산기(bizcalc.html)로 가는 것
-  function nxBkAlias_(name){ if (name === 'bookkeep-board'){ window.nxBkWantTab_ = 'board'; return 'bookkeep'; } if (name === 'bookkeep-pay'){ window.nxBkWantTab_ = 'pay'; return 'bookkeep'; } if (name === 'bookkeep' && !window.nxBkWantTab_) window.nxBkWantTab_ = 'list'; return name; }
+  function nxBkAlias_(name){ if (/^reporthub/.test(name)){ window.nxRhWantTab_ = name.split('-')[1] || 'collect'; return 'reporthub'; } if (name === 'bookkeep-board'){ window.nxBkWantTab_ = 'board'; return 'bookkeep'; } if (name === 'bookkeep-pay'){ window.nxBkWantTab_ = 'pay'; return 'bookkeep'; } if (name === 'bookkeep' && !window.nxBkWantTab_) window.nxBkWantTab_ = 'list'; return name; }
   function nxBizSemok_(s){ return s === 'jong' || s === 'vat' || s === 'income' || s === 'corp' || s === 'business'; }
   function showView(name){
     name = nxBkAlias_(name);
+    // [2027-01-02] 사건 화면의 첫 자리는 새 사건창 — 메뉴·대시보드·넥스가 「사건 작업(개요)」을 열면 상황판으로(「직접 하기 › 예전 개요 화면」으로 여신 것은 그대로)
+    if (name === 'casehandling'){ var oldOv = window.nxOldOvOnce_; window.nxOldOvOnce_ = false; if (!oldOv && typeof window.cdDesk_ === 'function' && window.cdDesk_()) name = 'casedesk'; }
     if (NX_SPLIT_ && !NX_SPLIT_.inner && name !== 'eumchat') NX_SPLIT_.eumConn = false; // [2026-12-22] 다른 화면을 고르시면 이음챗 연결을 풂(방을 고르시면 다시 연결 — nxSplitFromRoom_, 사건이 이어진 화면은 사건으로 나뉨)
     // [2026-12-22 왼쪽 위아래 ㉤] 나눈 화면에서는 이음챗이 늘 아래 칸에 있다 — 메뉴 「💬 이음챗」은 위 칸을 한 줄로 줄이고 아래 칸을 크게(위 화면은 그대로)
     if (name === 'eumchat' && NX_SPLIT_ && NX_SPLIT_.on){ NX_SPLIT_.min = 'top'; nxSplitLayout_(); if (typeof initEumChat === 'function') initEumChat(); return; }
@@ -91980,13 +92628,14 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       if (name === 'booking' && typeof initBooking === 'function') initBooking();
       if (name === 'workmanage' && typeof initWorkManage === 'function') initWorkManage();
       if (name === 'casehandling' && typeof initCaseHandling === 'function') initCaseHandling();
+      if (name === 'casedesk' && typeof initCaseDesk === 'function') initCaseDesk(); // [2027-01-02] 사건창(casedesk.html)
       if (name === 'ledger' && typeof initLedger === 'function') initLedger();
       if (name === 'lawsearch' && typeof initLawSearch === 'function') initLawSearch();
       if (name === 'clientmanage' && typeof initClientManage === 'function') initClientManage();
       if (name === 'collections' && typeof initCollections === 'function') initCollections();
       if (name === 'docs' && typeof initDocs === 'function') initDocs();
       if (name === 'memo-text' && typeof initMemoText === 'function') initMemoText();
-      if (name === 'reporthub' && typeof initReportHub === 'function') initReportHub();
+      if (name === 'reporthub' && typeof initReportHub === 'function'){ initReportHub(); if (window.rhShowTab_) window.rhShowTab_(window.nxRhWantTab_ || 'collect'); }
       if (name === 'taxcalc' && typeof initTaxCalc === 'function') initTaxCalc();
       if (name === 'print' && typeof initPrintHub === 'function') initPrintHub();
       if (name === 'taxplan' && typeof initTaxPlan === 'function') initTaxPlan(); // [2026.10.21] 💡 절세플랜(taxplan.html) — 서버 호출 없음
@@ -92054,10 +92703,10 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       if (!p.view || p.view === 'dashboard' || /\|Claude/.test(String(p.device || ''))) return;
       var dash = document.getElementById('view-dashboard'); if (!dash || document.getElementById('nxPlaceBar')) return;
       var bar = document.createElement('div'); bar.id = 'nxPlaceBar';
-      bar.style.cssText = 'display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:0 0 10px; padding:8px 12px; border:1px solid var(--line); border-radius:8px;';
+      bar.style.cssText = 'margin-left:auto; display:flex; gap:4px; align-items:center; min-width:0;'; // [2027-01-02] 급한 일보다 위에 한 줄을 차지하던 것 → 제목 줄 작은 단추, 사건 이름까지
+      var pc = p.caseId ? nxFindCase_(p.caseId) : null, pcn = pc ? (pc.사건명 || pc.고객명 || '') : '';
       var mins = Math.max(1, Math.round((Date.now() - p.at) / 60000));
-      bar.innerHTML = '<span>' + (mins < 60 ? mins + '분' : Math.round(mins / 60) + '시간') + ' 전에 보던 「<b>' + escapeHtml(p.label || p.view) + '</b>」</span>'
-        + '<button type="button" class="save-btn sm" data-place="go">이어 열기</button><button type="button" class="ghost-btn sm" data-place="x">닫기</button>';
+      bar.innerHTML = '<button type="button" class="ghost-btn sm" data-place="go" style="max-width:340px; overflow:hidden; text-overflow:ellipsis;" title="' + (mins < 60 ? mins + '분' : Math.round(mins / 60) + '시간') + ' 전에 보던 화면">' + escapeHtml((pcn ? pcn + ' · ' : '') + (p.label || p.view)) + ' 이어 열기</button><button type="button" class="ghost-btn sm" data-place="x" aria-label="이어 열기 닫기">✕</button>';
       bar.addEventListener('click', function(e){
         var b = e.target.closest('[data-place]'); if (!b) return;
         bar.remove();
@@ -92067,7 +92716,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
         if (p.view) goToView_(p.view);
       });
       var head = dash.querySelector('.view-head');
-      if (head) head.insertAdjacentElement('afterend', bar); else dash.insertBefore(bar, dash.firstChild);
+      if (head) head.appendChild(bar); else dash.insertBefore(bar, dash.firstChild);
     }).catch(function(){});
   }
 
@@ -92083,11 +92732,14 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   //  · 폰·커버화면·왼쪽 폭 490 미만·고객에게 보여주기·이음챗 「새 창」은 나누지 않는다(㉧) · 인쇄 때는 아래 칸을 감춘다(style.html)
   var NX_SPLIT_ = { on: false, ratio: 0.4, min: '', topNone: '', eumNone: '', inited: false, eumStarted: false, lastTop: undefined, want: null, eumConn: false, inner: 0 };
   var NX_SPLIT_BAND_ = 28, NX_SPLIT_BAR_ = 6;
-  window.nxSplitOn_ = function(){ return NX_SPLIT_.on; };
+  window.nxSplitOn_ = function(){ return NX_SPLIT_.on || nxDeskOn_(); };
+  function nxDeskOn_(){ return typeof window.cdOn_ === 'function' && window.cdOn_(); }
   function nxSplitWanted_(){
+    if (typeof window.cdWant3_ === 'function' && window.cdWant3_()) return false; // [2027-01-02] 새 사건창 — 이음창은 오른쪽 아래(casedesk.html)
     var b = document.body, cw = document.getElementById('centerWork');
     if (!cw || b.classList.contains('lay-phone') || b.classList.contains('lay-cover') || b.classList.contains('nx-present') || document.documentElement.classList.contains('ec-solo')) return false;
     // [2026-12-22] 세무사님 「대시보드에서는 창을 나누면 안되지」 → 「내가 사건에 연결되거나 이음챗에 연결되었을때라고 했잖아」 — 위 칸에 사건이 이어졌거나 이음챗 방을 고르셨을 때만 나눈다(그 밖 화면은 왼쪽 통째)
+    if (nxCbFree_(nxCbActiveView_())) return false; // [2027-01-02] 사건 없이 찾는 화면은 통째로
     var tcase = typeof window.nxTopCaseId_ === 'function' ? window.nxTopCaseId_() : '';
     if (!tcase && !NX_SPLIT_.eumConn) return false;
     var w = cw.getBoundingClientRect().width;
@@ -92164,8 +92816,8 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   }
   window.nxSplitLayout_ = nxSplitLayout_;
   // 이음챗(eumchat.html)이 「이 사건은 방이 없다」를 알릴 때 — 아래 칸 회색 한 줄(까닭)
-  window.nxSplitEumNone_ = function(why, cid){ if (!NX_SPLIT_.on) return false; NX_SPLIT_.eumNoneCase = String(cid || ''); NX_SPLIT_.eumNone = String(why || '이 사건 고객은 이음챗 방이 없습니다'); nxSplitLayout_(); return true; };
-  window.nxSplitEumOk_ = function(){ if (NX_SPLIT_.eumNone){ NX_SPLIT_.eumNone = ''; nxSplitLayout_(); } };
+  window.nxSplitEumNone_ = function(why, cid){ if (nxDeskOn_()) return window.cdEumNone_(why, cid); if (!NX_SPLIT_.on) return false; NX_SPLIT_.eumNoneCase = String(cid || ''); NX_SPLIT_.eumNone = String(why || '이 사건 고객은 이음챗 방이 없습니다'); nxSplitLayout_(); return true; };
+  window.nxSplitEumOk_ = function(){ if (nxDeskOn_()) window.cdEumOk_(); if (NX_SPLIT_.eumNone){ NX_SPLIT_.eumNone = ''; nxSplitLayout_(); } };
   // 사건 목록 카드로 — ㉠ 넥스·이음챗 어디서 고르든 위 칸은 그 사건의 사건 목록 카드만
   function nxSplitShowCaseCard_(cid){
     cid = String(cid || ''); if (!cid) return;
@@ -92179,6 +92831,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   }
   // 이음챗에서 방을 고르셨을 때(eumchat.html이 부름) — 방의 사건 → 위 칸 사건 목록 카드 / 사건 없는 방 → 위 칸 회색 한 줄(넥스는 사람 대화)
   window.nxSplitFromRoom_ = function(){
+    if (nxDeskOn_()){ window.cdFromRoom_(); return; }
     NX_SPLIT_.eumConn = true; if (!NX_SPLIT_.on) nxSplitApply_(); // [2026-12-22] 이음챗 방을 고르셨다 = 이음챗에 연결
     if (!NX_SPLIT_.on || typeof window.ecScreenCaseId_ !== 'function') return;
     var cid = window.ecScreenCaseId_(); if (cid === null) return;
@@ -92188,6 +92841,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   };
   // 넥스에서 대화를 바꾸셨을 때(aichat.html nxAiTellScreen_) — 사건 대화면 위 칸 카드 + 그 고객 방 · 사람 대화면 그 방 · 일반 대화면 화면 그대로
   window.nxSplitFromNex_ = function(key){
+    if (nxDeskOn_()){ window.cdFromNex_(key); return; }
     if (!NX_SPLIT_.on) return;
     key = String(key || '');
     if (/^p:/.test(key)){ NX_SPLIT_.eumConn = true; if (typeof window.ecOpenPid_ === 'function') window.ecOpenPid_(key.slice(2)); return; }
@@ -92274,6 +92928,10 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   // 다른 화면의 버튼에서 메뉴를 직접 클릭한 것처럼 화면을 전환할 때 씀(예: 작업관리 사건
   // 상세의 "이 사건 처리하기" 버튼 → 사건처리 화면으로 이동). showView만 부르면 좌측 메뉴의
   // active 표시가 안 바뀌므로 같이 처리한다.
+  // [2027-01-02] 한 줄로 합친 메뉴 — 숨은 줄(data-into)에 불이 들어오면 합친 줄에도 불을 켠다
+  function nxMenuParent_(){
+    document.querySelectorAll('.menu-item[data-into]').forEach(function(m){ if (!m.classList.contains('active')) return; var p = document.querySelector('.menu-item[data-view="' + m.getAttribute('data-into') + '"]'); if (p) p.classList.add('active'); });
+  }
   function goToView_(name){
     if (name === 'memo-hand'){ window.nxMemoWantTab_ = 'hand'; name = 'memo-text'; } // [2026.11.14 메모 한 창] 메뉴 불도 「메모」에
     showView(name);
@@ -92283,8 +92941,9 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     var bkMenu = name === 'bookkeep' ? ({ board: 'bookkeep-board', pay: 'bookkeep-pay' }[(typeof BKB_ !== 'undefined' && BKB_.tab) || ''] || 'bookkeep') : (name === 'bizcalc' && !nxBzCaseId_() ? (window.nxBzFromTab_ === 'pay' ? 'bookkeep-pay' : 'bookkeep-board') : ''); // [2026-12-08] 기장대행 묶음의 메뉴 불
     if (typeof nxPhoneBarSync_ === 'function') nxPhoneBarSync_(name); // [2026.11.11] 폰 아래 탭 줄
     document.querySelectorAll('.menu-item[data-view]').forEach(function(i){
-      i.classList.toggle('active', i.getAttribute('data-view') === (bkMenu || (nxCbIsCaseView_(name) && !(name === 'lawsearch' && NX_CB_.lawFree) ? 'casehandling' : name))); // [2026.11.01] 사건 화면은 모두 사건 작업공간 안의 탭
+      i.classList.toggle('active', i.getAttribute('data-view') === (bkMenu || (nxCbIsCaseView_(name) && !nxCbFree_(name) ? 'casehandling' : name === 'reporthub' && window.nxRhWantTab_ && window.nxRhWantTab_ !== 'collect' && window.nxRhWantTab_ !== 'template' ? 'reporthub-' + window.nxRhWantTab_ : name))); // [2026.11.01] 사건 화면은 모두 사건 작업공간 안의 탭
     });
+    nxMenuParent_();
   }
 
   // [2026.10.15] 커버화면(nxApplyLayout_의 lay-cover) — 약식 대시보드와 AI 두 화면만 아래 버튼으로 오간다.
@@ -92687,6 +93346,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     ['print', '세액인쇄'], ['reportwriter', '보고서'], ['lawsearch', '근거(법령)']];
   function nxCaseJump_(view, caseId){
     NX_CB_.lawFree = false; // [2026.11.01] 사건을 들고 법령정보로 가면 작업공간의 근거 탭
+    if (view === 'casedesk'){ if (window.cdDesk_ && window.cdDesk_()){ window.cdGo_(caseId); return; } view = 'casehandling'; } // 폰·태블릿·예전 사건창에서는 개요로
     if (!caseId){ showToast('먼저 위에서 사건을 골라 주세요.'); return; }
     if (view === 'casehandling' && typeof goToCaseHandling_ === 'function'){ goToCaseHandling_(caseId); return; }
     if (view === 'ledger' && typeof goToLedger_ === 'function'){ goToLedger_(caseId); return; } // [2026.10.31] 사실(장부) 탭
@@ -92826,14 +93486,15 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   // [2026-12-04] 종부 사건 — 「계산」 탭이 세액계산(종합부동산세) 화면을 그 사건으로 연다(bizcalc.html bzOpenCase_). 그동안 그 화면도 사건 탭으로 친다
   function nxBzCaseId_(){ return (typeof BZ_ !== 'undefined' && BZ_ && BZ_.caseId) || ''; }
   function nxCbViewOf_(v){ return v === 'print' || (v === 'bizcalc' && nxBzCaseId_()) ? 'taxcalc' : v; }
-  function nxCbIsCaseView_(v){ return v === 'print' || (v === 'bizcalc' && !!nxBzCaseId_()) || NX_CB_TABS_.some(function(t){ return t[0] === v; }); }
+  function nxCbFree_(v){ return !!NX_CB_.lawFree && (v === 'lawsearch' || v === 'taxplan'); } // [2027-01-02] 메뉴 「법령·서식」「절세」 — 사건 없이 찾는 중
+  function nxCbIsCaseView_(v){ return v === 'casedesk' || v === 'print' || (v === 'bizcalc' && !!nxBzCaseId_()) || NX_CB_TABS_.some(function(t){ return t[0] === v; }); }
   function nxCbActiveView_(){ var a = document.querySelector('#centerWork > .view.active'); return a ? a.id.replace(/^view-/, '') : ''; }
   function nxCbCaseOf_(v){
     if (v === 'taxplan') v = 'taxcalc';
     if (v === 'taxcalc' && nxCbActiveView_() === 'bizcalc') v = 'bizcalc'; // [2026-12-04] 종부 사건 계산 — 머리줄은 「계산」, 사건은 세액계산 화면이 든 사건
     return nxScreenCaseIdOf_(v);
   }
-  function nxCbCurId_(){ var v = nxCbActiveView_(); return (nxCbIsCaseView_(v) && nxCbCaseOf_(v)) || NX_CB_.shownId || nxLastCaseId_ || ''; }
+  function nxCbCurId_(){ var v = nxCbActiveView_(); if (v === 'casedesk') return window.cdCaseId_ ? window.cdCaseId_() : ''; return (nxCbIsCaseView_(v) && nxCbCaseOf_(v)) || NX_CB_.shownId || nxLastCaseId_ || ''; }
   function nxCbLoadCases_(){
     var tok = null; try { tok = sessionStorage.getItem('nxManageSessionToken'); } catch (e) {}
     if (!tok || NX_CB_.loading) return;
@@ -92863,16 +93524,37 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     sel.innerHTML = buildCaseOptionsHtml_(list, { placeholder: '사건 선택' });
     sel.value = cur || '';
   }
+  // [2027-01-02] 탭 줄 — 새 사건창(casedesk.html)이면 상황판·쟁점·법령·절세안·서류·보고서·직접 하기, 아니면 예전 탭 그대로
+  function nxCbDrawTabs_(){
+    var bar = document.getElementById('nxCaseBar'); if (!bar) return;
+    var desk = typeof window.cdDesk_ === 'function' && window.cdDesk_();
+    bar.querySelector('.cb-tabs').innerHTML = desk ? window.cdTabsHtml_() : NX_CB_TABS_.map(function(t){ return '<button type="button" class="cb-tab nx-tab" data-cb-tab="' + t[0] + '">' + t[1] + '</button>' + (t[0] === 'taxcalc' ? '<button type="button" class="cb-tab nx-tab" id="cbJudge" title="비과세·감면·기한 등 판정 묶음을 골라 돌립니다">판정</button>' : ''); }).join('')
+      + (typeof window.cdAble_ === 'function' && window.cdAble_() ? '<button type="button" class="cb-tab nx-tab" id="cdOnBtn" style="margin-left:auto;">새 사건창으로</button>' : '');
+    if (typeof window.cdMenu_ === 'function') window.cdMenu_(desk);
+    nxCbMarkTab_(); nxCbMeasure_();
+  }
+  function nxCbMarkTab_(){
+    var bar = document.getElementById('nxCaseBar'); if (!bar) return;
+    var v = nxCbViewOf_(nxCbActiveView_()), key = v === 'casedesk' ? window.cdTabKey_() : (v === 'lawsearch' && window.cdDesk_ && window.cdDesk_()) ? 'casedesk:law' : v, hit = false;
+    bar.querySelectorAll('.cb-tabs [data-cb-tab]').forEach(function(b){ var on = b.getAttribute('data-cb-tab') === key; if (on) hit = true; b.classList.toggle('on', on); });
+    var more = document.getElementById('cdMore'); if (more){ var it = hit ? null : bar.querySelector('#cdMoreMenu [data-cb-tab="' + key + '"]'); more.classList.toggle('on', !!it); more.textContent = '직접 하기' + (it ? ' · ' + it.textContent : '') + ' ▾'; }
+  }
   function nxCbInit_(){
     if (NX_CB_.inited) return;
     var bar = document.getElementById('nxCaseBar'); if (!bar) return;
     NX_CB_.inited = true;
     // [2026.11.04 큰일 ④] 「판정」은 탭이 아니라 창 — 계산 바로 뒤에 두고 누르면 판정 창(manage/judgewin.html)
-    bar.querySelector('.cb-tabs').innerHTML = NX_CB_TABS_.map(function(t){ return '<button type="button" class="cb-tab nx-tab" data-cb-tab="' + t[0] + '">' + t[1] + '</button>' + (t[0] === 'taxcalc' ? '<button type="button" class="cb-tab nx-tab" id="cbJudge" title="비과세·감면·기한 등 판정 묶음을 골라 돌립니다">판정</button>' : ''); }).join('');
-    bar.addEventListener('click', function(e){
+    nxCbDrawTabs_();
+    bar.querySelector('.cb-row').insertAdjacentHTML('afterbegin', '<button type="button" class="ghost-btn sm" id="cdListOpen" title="사건 목록 펴기">☰ 목록</button>');
+    bar.querySelector('.cb-meta').insertAdjacentHTML('afterend', '<span id="cdNext"></span>');
+        bar.addEventListener('click', function(e){
       if (e.target.closest('#cbJudge')) { if (typeof nxJudgeOpen_ === 'function') nxJudgeOpen_(); return; }
       var b = e.target.closest('[data-cb-tab]'); if (!b) return;
-      nxCbGo_(b.getAttribute('data-cb-tab'), nxCbCurId_());
+      var ck = b.getAttribute('data-cb-tab');
+      if (/^casedesk:/.test(ck)){ NX_CB_.lawFree = false; window.cdTab_(ck, nxCbCurId_()); return; }
+      if (ck === 'casehandling') window.nxOldOvOnce_ = true; // 「예전 개요 화면」을 골라 여신 것
+      nxCbGo_(ck, nxCbCurId_());
+      if (ck === 'taxplan' && window.nxTpCalc_) setTimeout(window.nxTpCalc_, 700);
     });
     document.getElementById('cbCaseSelect').addEventListener('change', function(){
       var id = this.value; if (!id) return;
@@ -92948,18 +93630,20 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     // 로그인 게이트가 이 파일을 다 읽기 전에 첫 화면을 열 수 있어(아래 NX_LG_ 등이 아직 없음) 한 박자 뒤에 맞춘다
     if (typeof NX_LG_ === 'undefined' || !NX_LG_){ setTimeout(function(){ nxCbOnView_(name); }, 0); return; }
     nxCbInit_();
-    var on = nxCbIsCaseView_(name) && !(name === 'lawsearch' && NX_CB_.lawFree);
+    var on = nxCbIsCaseView_(name) && !nxCbFree_(name);
+    document.body.classList.toggle('nx-lawfree', nxCbFree_(name)); if (name === 'lawsearch' && window.lsSyncFree_) window.lsSyncFree_(nxCbFree_(name)); // [2027-01-02] 사건 없이 찾는 중 — 사건 고르기·장부 띠를 숨긴다
     document.body.classList.toggle('cb-on', on);
     var bar = document.getElementById('nxCaseBar'); if (bar) bar.hidden = !on;
     nxCbMeasure_();
     if (on) nxCbSync_();
+    if (typeof window.cdApply_ === 'function') window.cdApply_(); // [2027-01-02] 새 사건창 배치
   }
   function nxCbSync_(){
     var bar = document.getElementById('nxCaseBar'); if (!bar || bar.hidden) return;
     var v = nxCbViewOf_(nxCbActiveView_());
-    bar.querySelectorAll('[data-cb-tab]').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-cb-tab') === v); });
+    nxCbMarkTab_();
     // 화면이 아직 사건을 못 잡았으면(증빙확보가 폴더를 여는 중 등) 머리줄은 보던 사건을 그대로 둔다 — 사건이 비어 보이지 않게
-    var id = (nxCbIsCaseView_(v) ? (nxCbCaseOf_(v) || '') : '') || NX_CB_.shownId || '';
+    var id = v === 'casedesk' ? nxCbCurId_() : (nxCbIsCaseView_(v) ? (nxCbCaseOf_(v) || '') : '') || NX_CB_.shownId || '';
     if (id) nxLastCaseId_ = id;
     if (id === NX_CB_.shownId) return;
     NX_CB_.shownId = id;
@@ -93620,7 +94304,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     [].forEach.call(inner.children, function(el){
       if (el.classList.contains('menu-group-label')){ group = el.textContent.trim(); return; }
       var v = el.getAttribute('data-view'), f = el.getAttribute('data-field');
-      if (!el.classList.contains('menu-item') || (!v && !f)) return;
+      if (!el.classList.contains('menu-item') || el.classList.contains('nx-merged') || (!v && !f)) return;
       var key = v ? 'v:' + v : 'f:' + f; if (byKey[key]) return;
       var lab = el.querySelector('.mi-label'), full = el.textContent.trim().replace(/\s+/g, ' ');
       var name = lab ? lab.textContent.trim() : full.replace(/^\S+\s/, '');

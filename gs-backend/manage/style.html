@@ -340,6 +340,7 @@
   @media (max-width:600px){ #nxCaseBar{ padding:6px 10px 0; } #nxCaseBar .cb-pick{ margin-left:0; width:100%; } #nxCaseBar #cbCaseSelect{ flex:1 1 0 !important; min-width:0 !important; max-width:none !important; } }
   @media print{ #nxCaseBar{ display:none !important; } body.cb-on #centerWork > .view{ top:0; } }
   /* 작업공간 안에서는 화면마다 따로 있던 사건 고르기·장부 띠·화면 제목을 숨긴다(머리줄이 대신함, 기능은 그대로) */
+  body.nx-lawfree #view-lawsearch :is(#lsCaseSelect, .nx-case-jump, .nx-ledger-strip){ display:none !important; }
   body.cb-on #centerWork > .view .nx-ledger-strip,
   body.cb-on #centerWork > .view :is(#chCaseSelect, #chCaseFilterBox, #lgCaseSelect, #docsCaseSelect, #tcCaseSelect, #lsCaseSelect, #rwCaseSelect, .nx-case-jump),
   body.cb-on #tpCaseBar > span:first-child{ display:none !important; }
@@ -347,6 +348,7 @@
   body.cb-on #centerWork > .view .view-head > h2, body.cb-on #centerWork > .view .editor-toolbar > h2.tb-title{ position:absolute !important; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); clip-path:inset(50%); white-space:nowrap; margin:0 !important; padding:0 !important; }
   body.cb-on #centerWork > .view .view-head:not(:has(> :not(h2))){ height:0; min-height:0 !important; padding:0 !important; border:0 !important; overflow:hidden; }
   body.cb-on #centerWork > .view .tb-row:not(:has(> :not(:is(select[id$="CaseSelect"], #chCaseFilterBox, .nx-case-jump)))){ display:none !important; }
+  .menu-item.nx-merged{ display:none !important; } /* [2027-01-02] 한 줄로 합친 메뉴 */
   /* [2026.10.22] 원본 서류 나란히(계산기 오른쪽) — 폰에서는 단추 숨김 */
   body.lay-phone #tcDocPaneBtn{ display:none; }
   #tcDocPane{ position:fixed; top:0; right:0; bottom:0; width:44vw; z-index:60; background:var(--card, #fff); border-left:1px solid var(--line); display:flex; flex-direction:column; box-shadow:-4px 0 14px rgba(0,0,0,0.15); }

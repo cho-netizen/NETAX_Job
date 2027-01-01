@@ -122,10 +122,13 @@
         <div class="menu-item" data-view="booking" data-phone-more>📅 예약·상담</div>
         <div class="menu-item" data-view="memo-text" data-phone-more>📝 메모</div><!-- [2026.11.14] 세무사님 "<의뢰 메모> 탭을 <메모>로 변경하고, 일반메모와 필기메모를 하나의 창으로" — 글·손글씨 탭 -->
 
-        <div class="menu-group-label">사건</div>
-        <div class="menu-item" data-view="workmanage">📌 사건 목록</div>
-        <div class="menu-item" data-view="casehandling">🧭 사건 작업</div><!-- [2026.11.01] 세무사님 "<사건 작업공간>을 <사건 작업>으로" -->
-        <div class="menu-item" data-view="lawsearch" data-phone-more>⚖️ 법령·서식</div><!-- [2026-12-29 요청 R2612262100] 자료 묶음에서 사건 묶음으로 -->
+        <!-- [2027-01-02] 세무사님 「만들자」(메뉴·화면 구성 원점 검토) — 목록·작업을 「사건」 한 줄로, 기장대행 세 줄도 한 줄로. 숨은 줄(nx-merged)은 넥스·도움말·메뉴 불이 쓰므로 남긴다 -->
+        <div class="menu-group-label">일</div>
+        <div class="menu-item nx-merged" data-into="workmanage" data-view="casehandling">🧭 사건 작업</div><!-- [2026.11.01] 세무사님 "<사건 작업공간>을 <사건 작업>으로" -->
+        <div class="menu-item" data-view="workmanage">📌 사건</div>
+        <div class="menu-item nx-merged" data-into="bookkeep-board" data-view="bookkeep">📒 거래처</div>
+        <div class="menu-item nx-merged" data-into="bookkeep-board" data-view="bookkeep-pay">💵 급여·보험</div>
+        <div class="menu-item" data-view="bookkeep-board" data-phone-more>🗓 기장대행</div>
 
         <!-- [2026.11.11] 현장 묶음(폰·태블릿만, PC엔 안 보임) — 기기 3종 검토(10-22)에서 만든 휴대폰 창구 도구들을 앱 메뉴에서 바로 연다. script.html nxFieldOpen_ -->
         <!-- [2026-12-31] 고객에게 보여주기도 고객 앞에서 쓰는 도구라 이 묶음(PC에도 보임). QR 보기 줄은 뺌 — 세무사님 「폰에서 커버화면에 보이도록 했으니 이건 빼자」. 폰 커버화면과 아래 「도구」에 있음 -->
@@ -139,30 +142,31 @@
 
         <!-- [2026-12-08] 기장대행 — 세무사님 「4대보험을 포함한 기장대행은 완전히 별개로 구축해야 한다」 → 「권장대로 하고 커푸배하라」(계획서 세목서비스_기장대행_다시짜기_계획서_20261208). 사건 틀과 섞지 않는 따로 선 구역.
              줄 셋은 화면 하나(manage/bookkeep.html)의 탭(script.html nxBkAlias_). 옛 메뉴 줄 「기장 거래처」·「세액계산」은 걷음 — 계산기(bizcalc.html)는 사건 작업 「계산」 탭과 진행판 줄 「계산」에서 엶 -->
-        <div class="menu-group-label" data-phone-more>기장대행</div>
-        <div class="menu-item" data-view="bookkeep-board" data-phone-more>🗓 진행판</div>
-        <div class="menu-item" data-view="bookkeep" data-phone-more>📒 거래처</div>
-        <div class="menu-item" data-view="bookkeep-pay" data-phone-more>💵 급여·보험</div>
 
         <div class="menu-group-label">고객·돈</div>
         <div class="menu-item" data-view="clientmanage">🙋 고객</div>
         <div class="menu-item" data-view="collections" data-phone-more>💰 수금</div>
 
-        <div class="menu-group-label" data-phone-more>자료</div>
-        <div class="menu-item" data-view="reporthub" data-phone-more>📚 보고서들</div>
-        <div class="menu-item" data-view="homepost" data-phone-more>🌐 홈페이지 글</div><!-- [2026-12-23] netax.kr/글 쓰기·올리기(manage/homepost.html) -->
+        <div class="menu-group-label" data-phone-more>찾기</div>
+        <div class="menu-item" data-view="lawsearch" data-phone-more>⚖️ 법령·서식</div><!-- [2026-12-29 요청 R2612262100] 자료 묶음에서 사건 묶음으로 -->
+        <div class="menu-item" data-view="taxplan" data-phone-more>💡 절세</div><!-- 사건 없이 절세 글·비교 계산 -->
+        <div class="menu-item nx-merged" data-into="reporthub" data-view="taxgap" data-phone-more>🧾 건전세정</div><!-- [2026.11.12] 요청 R2611040743 — 세무행정 사각지대 사례 모음(manage/taxgap.html) -->
+        <div class="menu-item" data-view="reporthub" data-phone-more>📚 보고서 모음</div>
         <div class="menu-item" data-view="shortcuts" data-phone-more>🔗 바로가기</div><!-- [2026-12-24] 바깥 사이트 모음(manage/shortcuts.html) -->
-        <div class="menu-item" data-view="taxgap" data-phone-more>🧾 건전세정</div><!-- [2026.11.12] 요청 R2611040743 — 세무행정 사각지대 사례 모음(manage/taxgap.html) -->
-
-        <div class="menu-group-label">설정·도움말</div>
-        <div class="menu-item" data-view="settings">⚙️ 설정</div>
-        <!-- [2026-12-31] 매뉴얼·이 화면 도움말을 「자료」에서 옮김 — 일의 자료가 아니라 이 프로그램 쓰는 법(세무사님 「매뉴얼이 자료탭에 있는 것이 맞나?」) -->
         <div class="menu-item" data-view="manual" data-phone-more>❓ 매뉴얼</div>
+
+        <div class="menu-group-label" data-phone-more>홍보관리</div>
+        <div class="menu-item" data-view="homepost" data-phone-more>🌐 홈페이지 글</div><!-- [2026-12-23] netax.kr/글 쓰기·올리기(manage/homepost.html) -->
+        <div class="menu-item" data-view="reporthub-content" data-phone-more>✏️ 글감만들기</div>
+        <div class="menu-item" data-view="reporthub-shorts" data-phone-more>🎬 쇼츠</div>
+
+        <!-- [2026-12-31] 매뉴얼·이 화면 도움말을 「자료」에서 옮김 — 일의 자료가 아니라 이 프로그램 쓰는 법(세무사님 「매뉴얼이 자료탭에 있는 것이 맞나?」) -->
         <div class="menu-item" data-field="help" data-phone-more>💡 이 화면 도움말</div>
         <div class="menu-item" data-field="suggest" data-phone-more>📮 개선 건의 적기</div>
         <!-- [2026-12-31] 「화면」 묶음(손글씨 메모·보여주기·도움말·건의)을 걷고 제 묶음으로 — 세무사님 「메뉴판도 다시 정비해야 한다」. 손글씨는 「메모」 한 줄에(창 안 [글/손], 마지막에 쓰던 쪽이 열림).
              줄마다 메뉴판에 둘지 단추로 뺄지는 「메뉴·단추 고르기」(manage/menudock.html) — 여는 곳은 단추 묶음 「⋯」와 설정 › 기본 › 화면 -->
         <!-- [2026.11.11] 폰에서는 자주 쓰는 줄만 보이고 나머지는 여기로 펼친다(이 기기에 기억) -->
+        <div class="menu-item" data-view="settings">⚙️ 설정</div>
         <div class="menu-item" id="sideMenuMoreBtn">⋯ 더 보기</div>
       </div>
       <!-- [2026.11.01] 세무사님 "스크롤바를 … 두껍게 만들지 못할 것이라면 메뉴하단으로 그리고 상단으로 버튼" — 막대는 숨기고 더 갈 곳이 있을 때만 보임 -->
@@ -287,6 +291,7 @@
       <?!= include_('manage/bookkeep') ?>
       <?!= include_('manage/bizcalc') ?>
       <?!= include_('manage/eumchat') ?>
+      <?!= include_('manage/casedesk') ?>
       <?!= include_('manage/finmerge') ?>
 <?!= include_('manage/finledger') ?>
       <?!= include_('manage/receiptsms') ?>
