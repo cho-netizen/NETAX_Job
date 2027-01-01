@@ -105,6 +105,8 @@ api('set', { id: sc.id, on: false }); g = go('content', '종부세 쇼츠 대본
   const hit = L.filter(x => { fresh(); const a = ctx.gm_howAsk_({ team: ids[x.seat], text: x.t }); return !g.freeGateCheck_(a || H[x.id], { mode: 'issue', names: ['홍길동'] }).ok; });
   t('가림 검사에 걸리는 글이 없음', !hit.length, hit.map(x => x.id + ' ' + (fresh(), g.freeGateCheck_(ctx.gm_howAsk_({ team: ids[x.seat], text: x.t }) || H[x.id], { mode: 'issue', names: ['홍길동'] }).words || []).join(',')));
   go('content', '종부세 쇼츠 대본 써 줘'); t('나가는 글에 실림', /\[맡기는 법\][\s\S]*40초 안팎[\s\S]*\[지시\]/.test(JSON.stringify(out[0]).replace(/\\n/g, '\n')) && !/소리 내어 읽어/.test(JSON.stringify(out[0])), out[0]);
+  t('글 초안 물음: 오늘 날짜가 맨 앞, 매뉴얼도 실림', out[0][0] === 'general' && /^오늘은 /.test(out[0][1]) && /매뉴얼\]/.test(out[0][1]), out[0]);
+  go('hold', '부동산 정책과 규제지역 소식 모아 줘'); t('소식 모으기 물음: 오늘 날짜가 맨 앞, 매뉴얼은 빠지고 지시가 있음(2027-01-01 지시-0053)', out[0][0] === 'research' && /^오늘은 /.test(out[0][1]) && !/매뉴얼/.test(out[0][1]) && /\[지시\]\n부동산 정책/.test(out[0][1]), out[0]);
   go('review', '이 검토서의 빠진 단서와 예외 찾기'); t('담당에게도 실림', /물을 때 줄 것: 쟁점, 적용한 조문/.test(out[0][1]) && /받은 뒤 확인/.test(out[0][1]));
   t('화면에 하나씩 보임', api('list', { id: 'content5' }).how.form.includes('40초') && api('list', { id: 'my1' }).how.ask.length > 5);
 }

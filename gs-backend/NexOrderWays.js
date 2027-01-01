@@ -97,9 +97,9 @@ function or_wayStart_(job) {
 function or_ask_(o, manual, max, how) {
   var tail = '\n\n' + (how || '') + '[지시]\n' + String(o.text || '').slice(0, 2000) + '\n\n[내놓을 것]\n' + (/^파일/.test(o.out) ? '파일에 그대로 담을 글' : '답');
   if (o.result) tail += '\n\n[지난번에 낸 것]\n' + String(o.result).slice(0, 1200);
-  var head = '[' + o.team + ' 매뉴얼]\n', m = String(manual || '').trim(), cut = '\n(뒤 줄임)', room = Math.max(0, (max || 6000) - head.length - tail.length);
+  var m = String(manual || '').trim(), head = m ? '[' + o.team + ' 매뉴얼]\n' : '', cut = '\n(뒤 줄임)', room = Math.max(0, (max || 6000) - head.length - tail.length);
   if (m.length > room) m = m.slice(0, Math.max(0, room - cut.length)) + cut;
-  return (head + m + tail).slice(0, max || 6000);
+  return (head + m + tail).trim().slice(0, max || 6000);
 }
 
 // 바깥으로 나갈 글 — 말씀과 지난 결과에 하나라도 걸리면 '' (넥스가 한다). 매뉴얼은 고객 글이 아니라 「지워진」 같은 헛걸림만 [가림]으로 바꾸고, 합친 글은 보내기 전에 한 번 더 검사된다
@@ -147,10 +147,12 @@ function or_runFree_(o, manual) {
   return or_wayStuck_(o, r.why || r.error);
 }
 function or_runFlow_(o, manual) {
-  var ask = or_askSafe_(o, manual, 6000), cache = CacheService.getScriptCache();
+  // 오늘 날짜를 맨 앞에(없으면 지난해 명절 날짜를 적는다) · 소식과 자료 모으기엔 팀 매뉴얼을 빼고 지시만(매뉴얼이 지시보다 길어 그 차례대로 일반 보고서를 써 왔다 — 2027-01-01 지시-0053)
+  var rs = gm_isResearch_(o), day = '오늘은 ' + Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy년 M월 d일') + '이다. 날짜와 「최근」은 오늘을 기준으로 하고, 모르는 날짜는 지어내지 말고 비워 둔다(아래에 흔한 경우로 정하라고 되어 있어도 날짜는 정하지 않는다).\n\n';
+  var ask = or_askSafe_(o, rs ? '' : manual, 6000 - day.length), cache = CacheService.getScriptCache(); if (ask) ask = day + ask;
   if (!ask) return or_toNex_(OR_SAFE_WHY_);
   if (cache.get('or_flow_wait')) return { wait: true };
-  var r = geminiAsk_flow_(gm_isResearch_(o) ? 'research' : 'general', { question: ask, nowait: true });
+  var r = geminiAsk_flow_(rs ? 'research' : 'general', { question: ask, nowait: true });
   if (r.ok && r.번호) {
     var s = or_set_(o.id, o.job, function (x) { if (x.status !== '하는 중') return false; x.job = 'flow_' + r.번호 + '_' + String(x.job).split('_').pop(); or_log_(x, '자동 흐름에 물음 ' + r.번호); });
     return s && s.success ? { ok: true } : { ok: false, why: (s && s.error) || '그사이 지시가 바뀌었습니다' }; // 못 적었으면 번호 없는 채로 남아 10분 뒤 막힘
