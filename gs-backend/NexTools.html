@@ -387,12 +387,12 @@
   },
   {
     name: 'get_building_price_index_tables',
-    description: '건물 기준시가 계산에 필요한 구조지수·용도지수·개별건물 특성 조정률의 전체 목록을 가져온다. calculate_building_standard_price를 쓰기 전에, 이 도구로 목록을 확인해서 실제 건물의 구조·용도에 맞는 번호를 먼저 찾아야 한다. year(2001~2025)를 주면 그 해 국세청 고시 표(해마다 용도 번호·지수·위치 구간이 다름)를 준다 — 옛 날짜(취득당시) 기준시가를 셀 때는 반드시 그 해 표로 고른다.',
-    input_schema: { type: 'object', properties: { year: { type: 'integer', description: '선택 — 그 해 1.1. 시행 고시 표(2001~2025). 비우면 2026 고시' } } }
+    description: '건물 기준시가 계산에 필요한 구조지수·용도지수·개별건물 특성 조정률의 전체 목록을 가져온다. calculate_building_standard_price를 쓰기 전에, 이 도구로 목록을 확인해서 실제 건물의 구조·용도에 맞는 번호를 먼저 찾아야 한다. year(2001~2027)를 주면 그 해 국세청 고시 표(해마다 용도 번호·지수·위치 구간이 다름)를 준다 — 옛 날짜(취득당시) 기준시가를 셀 때는 반드시 그 해 표로 고른다.',
+    input_schema: { type: 'object', properties: { year: { type: 'integer', description: '선택 — 그 해 1.1. 시행 고시 표(2001~2027). 2027.1.1. 이후 양도·상속·증여는 2027. 비우면 2026 고시' } } }
   },
   {
     name: 'calculate_building_standard_price',
-    description: '국세청 건물 기준시가를 계산한다 — 기본은 2026 고시, baseDate(취득일·양도일·평가기준일)를 주면 그날이 속한 해의 고시(2001~2026, 조견표 2부-08)로, 2000.12.31. 이전 취득은 2001년 고시 값 × 기준율(소득세법 시행령 §164⑤, 1984년 이전 취득은 1985 의제취득)로 저절로 센다. 환산취득가액·개산공제의 「취득당시 기준시가」를 손으로 어림하지 말고 이 도구로 센다(양도코리아와 같은 방식). 공동주택·상업용건물·오피스텔·공시된 주택은 이 계산 대상이 아니다(별도 고시가액 — 주택 가격 공시 전 취득은 calculate_pre_notice_standard_price). structureName·useNo는 get_building_price_index_tables(옛 날짜면 그 year)로 확인한 정확한 값을 쓰고 추측하지 마라 — 옛 해는 useNo 대신 useKeyword(예: "단독주택")로 찾을 수도 있다.',
+    description: '국세청 건물 기준시가를 계산한다 — baseDate(취득일·양도일·평가기준일)를 반드시 주어 그날이 속한 해의 고시(2001~2027, 조견표 2부-08)로 센다(날짜를 안 주면 2026 고시), 2000.12.31. 이전 취득은 2001년 고시 값 × 기준율(소득세법 시행령 §164⑤, 1984년 이전 취득은 1985 의제취득)로 저절로 센다. 환산취득가액·개산공제의 「취득당시 기준시가」를 손으로 어림하지 말고 이 도구로 센다(양도코리아와 같은 방식). 공동주택·상업용건물·오피스텔·공시된 주택은 이 계산 대상이 아니다(별도 고시가액 — 주택 가격 공시 전 취득은 calculate_pre_notice_standard_price). structureName·useNo는 get_building_price_index_tables(옛 날짜면 그 year)로 확인한 정확한 값을 쓰고 추측하지 마라 — 옛 해는 useNo 대신 useKeyword(예: "단독주택")로 찾을 수도 있다.',
     input_schema: {
       type: 'object',
       properties: {
@@ -434,7 +434,8 @@
           }
         },
         officialLandPricePerSqm: { type: 'number', description: '건물 부속토지의 ㎡당 개별공시지가(원) — 건물 전체에 공통 적용.' },
-        taxType: { type: 'string', enum: ['transfer', 'inheritance_gift'], description: 'transfer=양도소득세(조정률 미적용), inheritance_gift=상속·증여세(조정률 적용 가능)' }
+        taxType: { type: 'string', enum: ['transfer', 'inheritance_gift'], description: 'transfer=양도소득세(조정률 미적용), inheritance_gift=상속·증여세(조정률 적용 가능)' },
+        baseDate: { type: 'string', description: '양도일·평가기준일(YYYY-MM-DD) — 2027년 이후면 그 해 고시로 셈. 2026년 전 날짜는 행마다 calculate_building_standard_price로 센다(해마다 용도번호가 다름)' }
       },
       required: ['rows', 'officialLandPricePerSqm', 'taxType']
     }
@@ -2909,7 +2910,7 @@
         disposalRatio: { type: 'number', description: '01일 때 가업용 자산 처분비율(0~1)' },
         farmDisposedValue: { type: 'number', description: '07일 때 처분한 영농상속재산 가액(서식 ㉔)' },
         farmInheritedValue: { type: 'number', description: '07일 때 영농상속받은 재산가액(서식 ㉕)' },
-        transferTaxEquivalent: { type: 'number', description: '가업 — §18의2⑩ 양도소득세 상당액(뺄 금액)' },
+        transferTaxEquivalent: { type: 'number', description: '가업 — §18의2⑩ 이월과세 양도소득세 상당액(뺄 금액). 2027.1.1. 이후 상속세를 부과하는 것부터는 그 주식의 의제배당 소득세(소득세법 §17⑤2호) 상당액도 더해 넣음' },
         foreignHeirNineMonths: { type: 'boolean', description: '피상속인·상속인 국외 주소로 신고기한 9개월이면 true' },
         assessmentDate: { type: 'string', description: '부과(신고) 당시 날짜 — 이자율 고를 때. 비우면 오늘' },
         justifiedReason: { type: 'string', description: '[2026.11.05] §18의2⑤ 「정당한 사유」(시행령 §15⑧) — 01: expropriation(수용·국가등 양도·시설 개체·사업장 이전 + 대체 취득)/state_gift/heir_death/reorg(조직변경 + 같은 업종)/useful_life_expired/business_change/rnd_use · 02: heir_death/state_gift/unavoidable(병역·질병) · 03: reorg/capital_increase(유상증자 제3자 배정)/heir_death_succeeded/state_gift/listing/even_free_reduction/court_reduction. 들면 추징 없음(괄호 조건은 사람이 확인). 04~09엔 목록 없음(영농은 시행령 §16 — 사람이 가름).' }
