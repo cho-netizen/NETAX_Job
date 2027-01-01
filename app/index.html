@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2027-01-01 13:36 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2027-01-01 15:39 UTC) -->
   <base target="_top">
   <!-- [2026-12-24] 공용 PC — 세무사님 「언제어디서든 항상 같은 환경」·전자책상 검토서에서 찾은 흠(남의 PC에서 넥스를 쓰고 창만 닫으면
      고객 이름·사건 내용 사본이 그 브라우저에 남음) → 「권커푸배」.
@@ -2814,7 +2814,7 @@
           var host = c.body.querySelector('.nxfp-host'); host.querySelector('.nxai-cp-tools').innerHTML = '';
           NXAI_PDFDOC_.openTidy({ caseId: k.id, case: { id: k.id, 폴더ID: k.folderId, 사건명: k.name, 고객명: k.client }, bubble: host, files: [] });
         });
-        if (/상속/.test(k.name || '') && typeof window.nxFinMergeOpen_ === 'function') put(g3, '💰 금융거래 다시 셈', '이 사건 금융거래 합치기·검토(0원)', function(){ closeCur_(); window.nxFinMergeOpen_(k.id, k.name); });
+        if (typeof window.nxFinMergeOpen_ === 'function') put(g3, '💰 금융거래 다시 셈', '이 사건 금융거래 합치기·검토(0원)', function(){ closeCur_(); window.nxFinMergeOpen_(k.id, k.name); });
       }
       var g4 = grp('넥스(AI)');
       if (typeof nxAiAddFileAttachment_ === 'function') put(g4, '🤖 넥스에게 묻기', '고른 파일을 넥스 창에 붙입니다 — 보내면 비용이 듭니다', function(){
@@ -73764,7 +73764,7 @@ function bizAdjCalc(i) {
       <!-- [2026.11.20] 💰 금융거래(1단계 결과 보기) — 세무사님 11-20 「권장대로 하자」(docs/_기록/금융거래_10년검토_계획서_20261120.html)
      세무사님 원문: "1단계로 의뢰인으로 부터 받은 다양한 금융기관의 거래내역을 하나의 파일로 합치는 것" / "일단 1단계만 하자"
      세무사님 11-20 "1단계 금융거래내역을 분석할 수 있는 준비상태로 만드는 것은 그냥 자동으로 gas가 하는 것이지 따로 명령하는 것이 아니다" → "맞다 고쳐라"
-     합치기는 job 서버가 밤에 한 번 저절로 한다(진행 중 상속 사건 전부, 0시부터 — gs-backend/FinProxy.js, 세무사님 12-24 「밤작업 한번으로 하되, 급할때 즉시」). 급하면 「지금 다시 셈」. 이 창은 명령 없이
+     합치기는 job 서버가 밤에 한 번 저절로 한다(진행 중 상속 사건 전부와 의뢰된 사건, 0시부터 — gs-backend/FinProxy.js, 세무사님 12-24 「밤작업 한번으로 하되, 급할때 즉시」). 급하면 「지금 다시 셈」. 이 창은 명령 없이
      합친 결과(시트·계좌·확인할 것)·파일마다 다룬 것을 보여 주고, 세무사님만 정할 수 있는 것(사건 암호·처음 보는 서식의 칸 짝)을 받는다 —
      정하면 금융거래 서버가 그 사건을 바로 다시 합친다. 넥스 도구 bank_merge도 같은 결과를 읽는다. -->
 <style>
@@ -73924,15 +73924,15 @@ function bizAdjCalc(i) {
   }
   // [2026.11.24] 2단계 — 사전증여·추정상속 선제 검토 요약(docs/_기록/금융거래_2단계_분석_계획서_20261124.html). 판단·소명은 시트의 ✎ 칸에서(이 창은 보기만)
   function fmReview(v){
-    if (!v) return '<div class="fm-row fm-sub" style="margin-top:8px">2단계(사전증여·추정상속 검토)는 밤에 한 번 저절로 셈합니다(급하면 위 「지금 다시 셈」).</div>';
-    var z = v.짚을곳 || {}, h = '<div style="margin-top:10px;border-top:1px solid var(--line,#ddd);padding-top:8px"><div class="fm-row"><b>2단계 — 과세관청이 볼 것을 먼저 추림</b> <span class="fm-sub">' + esc(v.at || '') + ' · 상속개시일 ' + esc(v.상속개시일 || '없음 — 시트 「사건 기준」 탭에 적어 주세요') + '</span></div>';
+    if (!v) return '<div class="fm-row fm-sub" style="margin-top:8px">2단계 검토는 밤에 한 번 저절로 셈합니다(급하면 위 「지금 다시 셈」).</div>';
+    var z = v.짚을곳 || {}, h = '<div style="margin-top:10px;border-top:1px solid var(--line,#ddd);padding-top:8px"><div class="fm-row"><b>2단계 — ' + (v.상속아님 ? '큰돈의 출처와 간 곳' : '과세관청이 볼 것을 먼저 추림') + '</b> <span class="fm-sub">' + esc(v.at || '') + (v.상속아님 ? ' · 기초 자료 — 의뢰한 목적에 맞춘 분석은 「보고서」 폴더에 따로 들어갑니다' : ' · 상속개시일 ' + esc(v.상속개시일 || '없음 — 시트 「사건 기준」 탭에 적어 주세요')) + '</span></div>';
     // [2026.11.26] 조사 사건 — 조사청이 묻는 곳(F)·신고와 다른 곳(E)을 앞에(시트 「조사청 제출용」·「신고와 맞대기」 탭)
     if (z.F || z.E || v.조사청) h += '<div class="fm-row fm-sub"><b>조사 사건</b> — F 조사청이 묻는 곳 ' + won(z.F) + ' · E 신고와 다른 곳 ' + won(z.E) + (v.조사청 ? ' · 조사관 지정 거래 ' + won(v.조사청.지정거래) + '줄 중 거래에서 찾음 ' + won(v.조사청.찾음) + '줄(시트 「조사청 제출용」 탭)' : '') + ((v.신고맞대기 || []).length ? ' · 신고와 맞대기 ' + won(v.신고맞대기.length) + '줄(시트 「신고와 맞대기」 탭)' : '') + '</div>';
-    h += '<div class="fm-row fm-sub">짚을 곳 — A 자료 빈틈 ' + won(z.A) + ' · B 추정상속 ' + won(z.B) + ' · C 사전증여 ' + won(z.C) + ' · D 큰돈 출처·행방 ' + won(z.D) + ' · 남은 것 ' + won(z.남은것) + ' · 받을 자료 ' + won(v.받을자료) + ' · 관련인 확정 ' + won((v.관련인 || {}).확정) + '/후보 ' + won((v.관련인 || {}).후보) + '</div>';
+    h += '<div class="fm-row fm-sub">짚을 곳 — A 자료 빈틈 ' + won(z.A) + (v.상속아님 ? ' · B 쓴 곳을 밝힐 돈 ' : ' · B 추정상속 ') + won(z.B) + (v.상속아님 ? ' · C 가까운 사람과 오간 돈 ' : ' · C 사전증여 ') + won(z.C) + ' · D 큰돈 출처·행방 ' + won(z.D) + ' · 남은 것 ' + won(z.남은것) + ' · 받을 자료 ' + won(v.받을자료) + ' · 관련인 확정 ' + won((v.관련인 || {}).확정) + '/후보 ' + won((v.관련인 || {}).후보) + '</div>';
     (v.추정상속 || []).forEach(function(s){ h += '<div class="fm-row fm-sub">추정상속(§15) ' + esc(s.기간) + ' 안 — 순인출 ' + won(s.순인출) + '원 · ' + (s.기준넘음 ? '<span class="fm-warn">기준 넘음</span>' : '기준 안 넘음') + ' · 소명 ' + won(s.소명액) + ' · 미소명 ' + won(s.미소명) + ' · 추정액 ' + won(s.추정액) + '원</div>'; });
     (v.사전증여 || []).slice(0, 8).forEach(function(s){ h += '<div class="fm-row fm-sub">사전증여(§13) ' + esc(s.관련인) + '(' + esc(s.갈래) + ', ' + esc(s.합산기간) + ') — 나감 ' + won(s.나감) + ' · 들어옴 ' + won(s.들어옴) + ' · 순액 ' + won(s.순액) + '원</div>'; });
     // [2026.11.25] 3단계 — 증감분석·분석대상자·보고서
-    var tg = v.분석대상자 || null; if (tg) h += '<div class="fm-row fm-sub">분석대상자 — ① 상속인·특수관계자 ' + won(tg.상속인특수관계자) + ' · ② 주요 거래대상자 ' + won(tg.주요거래대상자) + ' · ③ 살펴볼 ' + won(tg.살펴볼) + ' (시트 「분석대상자」 탭)</div>';
+    var tg = v.분석대상자 || null; if (tg) h += '<div class="fm-row fm-sub">분석대상자 — ① ' + (v.상속아님 ? '가족' : '상속인') + '·특수관계자 ' + won(tg.상속인특수관계자) + ' · ② 주요 거래대상자 ' + won(tg.주요거래대상자) + ' · ③ 살펴볼 ' + won(tg.살펴볼) + ' (시트 「분석대상자」 탭)</div>';
     if ((v.크게줄어든구간 || []).length) h += '<div class="fm-row fm-sub">예금이 크게 줄어든 구간 — ' + v.크게줄어든구간.map(esc).join(' · ') + ' (시트 「증감분석」 탭)</div>';
     if (v.보고서 && v.보고서.url) h += '<div class="fm-row fm-sub">보고서 — <a href="' + esc(v.보고서.url) + '" target="_blank" rel="noopener">' + esc(v.보고서.name) + '</a> (GAS 칸은 저절로 · 의견은 그 아래에)</div>';
     if ((v.큰것 || []).length) h += '<div class="fm-sub" style="margin:4px 0">짚을 곳 큰 것부터(전부는 시트 「짚을 곳」 탭):<ol style="margin:2px 0 0 18px;padding:0">' + v.큰것.slice(0, 8).map(function(x){ return '<li>' + esc(x) + '</li>'; }).join('') + '</ol></div>';
@@ -74092,7 +74092,7 @@ function bizAdjCalc(i) {
   function engine(){
     if (window.NX_FIN_ENGINE) { E = window.NX_FIN_ENGINE; return Promise.resolve(); }
     return new Promise(function(ok, no){
-      var s = document.createElement('script'); s.src = (window.NX_FIN_ENGINE_SRC || '/app/fin-engine.js?v=ad2e03de47');
+      var s = document.createElement('script'); s.src = (window.NX_FIN_ENGINE_SRC || '/app/fin-engine.js?v=02031e5e98');
       s.onload = function(){ E = window.NX_FIN_ENGINE; E ? ok() : no(new Error('셈하는 코드를 읽지 못했습니다')); };
       s.onerror = function(){ no(new Error('셈하는 코드를 받지 못했습니다 — 인터넷 연결을 확인해 주세요')); };
       document.head.appendChild(s);
@@ -74124,7 +74124,7 @@ function bizAdjCalc(i) {
     var f = L.f;
     $('flBar').innerHTML = '<input id="flQ" type="search" placeholder="글·이름·금액" style="width:100px" value="' + esc(f.q) + '">' +
       '<select id="flAcct" style="width:118px"><option value="">모든 통장</option>' + L.X.accts.map(function(a){ return '<option value="' + esc(a.acct) + '">' + esc(acctNm(a)) + ' (' + a.줄 + '줄)</option>'; }).join('') + '</select>' +
-      '<select id="flPer"><option value="">전체 기간</option><option value="1">사망 전 1년</option><option value="2">사망 전 2년</option><option value="x">직접 정하기</option></select>' +
+      '<select id="flPer"><option value="">전체 기간</option>' + (L.X.기준.상속아님 ? '' : '<option value="1">사망 전 1년</option><option value="2">사망 전 2년</option>') + '<option value="x">직접 정하기</option></select>' +
       '<span id="flDays" hidden><input id="flA" type="date"> ~ <input id="flB" type="date"></span>' +
       '<select id="flDir" style="width:112px"><option value="">들어온 돈·나간 돈</option><option value="out">나간 돈만</option><option value="in">들어온 돈만</option></select>' +
       '<select id="flBig"><option value="">큰돈·작은 돈</option><option value="y">큰돈만</option><option value="n">작은 돈만</option></select>' +
@@ -74141,7 +74141,7 @@ function bizAdjCalc(i) {
     });
     if (L.새) h += '<div class="fl-ask"><b>' + esc(L.새.글) + '</b><button type="button" class="fl-btn go" data-fl="take">새 셈으로 바꾸기</button><span class="fm-sub">누르시기 전에는 지금 표가 그대로입니다. 고치신 것은 새 표에도 남습니다.</span></div>';
     $('flAsk').innerHTML = h;
-    $('flSum').innerHTML = '<div class="fl-sum"><span>피상속인 <button type="button" class="fl-btn" data-fl="base" data-k="피상속인">' + esc(b.피상속인 || '적어 주세요') + '</button></span><span>사망일 <button type="button" class="fl-btn" data-fl="base" data-k="상속개시일">' + esc(b.상속개시일 || '적어 주세요') + '</button></span>' +
+    $('flSum').innerHTML = '<div class="fl-sum"><span>' + (b.상속아님 ? '계좌 주인' : '피상속인') + ' <button type="button" class="fl-btn" data-fl="base" data-k="피상속인">' + esc(b.피상속인 || '적어 주세요') + '</button></span>' + (b.상속아님 ? '' : '<span>사망일 <button type="button" class="fl-btn" data-fl="base" data-k="상속개시일">' + esc(b.상속개시일 || '적어 주세요') + '</button></span>') +
       '<span>큰돈 기준(이레 합쳐) <button type="button" class="fl-btn" data-fl="base" data-k="큰돈">' + esc(E.finFixWon_(b.큰돈)) + '</button></span>' +
       X.s15.map(function(s){ return '<span>사망 전 ' + s.y + '년 — 소명 안 된 돈 <b>' + n(s.미소명 || 0).concat(s.미소명 ? '' : '0') + '</b>원 · 추정상속재산 <b style="color:#c62828">' + (n(s.추정) || '0') + '</b>원</span>'; }).join('') +
       '<button type="button" class="fl-btn" data-fl="fixes"' + (mine().length ? '' : ' disabled') + '>고치신 것 ' + mine().length + '가지</button><button type="button" class="fl-btn" data-fl="words">낱말표</button><span id="flSave" class="fm-sub">' + (PEND ? '저장하는 중…' : '') + '</span></div><div id="flBase"></div>';
@@ -74443,6 +74443,7 @@ function bizAdjCalc(i) {
     if (!L.물음.some(function(q){ return q.무엇 === k; }) && String(L.X.기준[k] || '').replace(/,/g, '') === String(v).replace(/,/g, '')) return toast('지금 값과 같습니다.');
     L.물음 = L.물음.filter(function(q){ return q.무엇 !== k; }); apply([f]);
     var path = { 피상속인: 'i.deceasedName', 상속개시일: '기준일' }[k];
+    if (L.X.기준.상속아님) path = ''; // 상속이 아닌 사건의 장부에 피상속인을 적지 않는다
     if (path && typeof window.nxSaveLater_ === 'function') window.nxSaveLater_('case_proc', { caseId: L.caseId, by: '세무사님', step: 'ledgerSet', path: path, value: v, kind: '세무사님', estimate: false }, { key: 'ledger_' + L.caseId, label: k, onDone: function(res){ if (res && res.ok === false) toast('사건 장부에는 적지 못했습니다 — ' + (res.message || res.error || ''), 'error'); } });
   }
   function take(){
@@ -74475,7 +74476,7 @@ function bizAdjCalc(i) {
     else if (a === 'more') { L.show += 300; rows(true); } else if (a === 'take') take();
     else if (a === 'clear') { L.f = { q:'', acct:'', per:'', a:'', b:'', min:'', dir:'', big:'' }; L.pick = ''; L.mem = ''; draw(); }
     else if (a === 'ask') setBase(L.물음[+t.getAttribute('data-i')].무엇, v);
-    else if (a === 'base') { var k = t.getAttribute('data-k'), b = L.X.기준[k] || ''; $('flBase').innerHTML = '<form class="fl-ask" data-fl-base="' + k + '"><b>' + (k === '큰돈' ? '큰돈 기준 (3000 = 3,000만원)' : k === '상속개시일' ? '사망일' : '피상속인 이름') + '</b><input ' + (k === '상속개시일' ? 'type="date"' : '') + ' value="' + esc(k === '큰돈' ? n(b) : b) + '"><button type="submit" class="fl-btn go">정하기</button></form>'; $('flBase').querySelector('input').focus(); }
+    else if (a === 'base') { var k = t.getAttribute('data-k'), b = L.X.기준[k] || ''; $('flBase').innerHTML = '<form class="fl-ask" data-fl-base="' + k + '"><b>' + (k === '큰돈' ? '큰돈 기준 (3000 = 3,000만원)' : k === '상속개시일' ? '사망일' : L.X.기준.상속아님 ? '계좌 주인 이름' : '피상속인 이름') + '</b><input ' + (k === '상속개시일' ? 'type="date"' : '') + ' value="' + esc(k === '큰돈' ? n(b) : b) + '"><button type="submit" class="fl-btn go">정하기</button></form>'; $('flBase').querySelector('input').focus(); }
     else if (a === 'sel') { var key = t.closest('tr').getAttribute('data-k'); if (t.checked) L.sel[key] = 1; else delete L.sel[key]; multi(); }
     else if (a === 'all') { L.V.slice(0, L.show).forEach(function(r){ if (t.checked) L.sel[r.k] = 1; else delete L.sel[r.k]; }); Array.prototype.forEach.call(document.querySelectorAll('#flRows [data-fl="sel"]'), function(c){ c.checked = t.checked; }); multi(); }
   });
@@ -78843,7 +78844,7 @@ function bizAdjCalc(i) {
 
     <section class="card" id="help-finmerge">
       <h3>💰 금융거래(상속 사건)</h3>
-      <p>상속 사건 머리줄의 <b>💰 금융거래</b>를 누르면 열립니다. 사건 폴더에 넣은 은행 거래내역(엑셀·PDF·사진·암호 파일)을 GAS가 밤마다 한 번(0시부터) 저절로 한 구글 시트로 합치고, 사전증여·추정상속재산 검토까지 셈해 둡니다. 낮에 급하면 창 첫 줄의 <b>지금 다시 셈</b>을 누르거나 넥스 창에 <b>/금융지금</b>이라고 적으세요 — 그 사건만 곧바로 돌리고(0원), 창을 닫아도 뒤에서 끝까지 이어 돌립니다.</p>
+      <p>사건 머리줄의 <b>💰 금융거래</b>를 누르면 열립니다(사건 폴더가 이어진 모든 사건). 상속 사건은 밤마다 저절로, 그 밖의 사건은 담당자가 금융분석을 의뢰하거나 <b>지금 다시 셈</b>을 누른 뒤부터 돕니다. 상속이 아닌 사건은 합친 자료와 큰돈의 출처까지만 저절로 나오고, 의뢰한 목적에 맞춘 분석은 「보고서」 폴더에 따로 들어갑니다. 사건 폴더에 넣은 은행 거래내역(엑셀·PDF·사진·암호 파일)을 GAS가 밤마다 한 번(0시부터) 저절로 한 구글 시트로 합치고, 상속 사건은 사전증여·추정상속재산 검토까지 셈해 둡니다. 낮에 급하면 창 첫 줄의 <b>지금 다시 셈</b>을 누르거나 넥스 창에 <b>/금융지금</b>이라고 적으세요 — 그 사건만 곧바로 돌리고(0원), 창을 닫아도 뒤에서 끝까지 이어 돌립니다.</p>
       <ul>
         <li><b>무엇부터 할지</b>: 창 맨 위 「하실 일」 줄 — 정하실 것 몇 곳, <b>🤖 넥스로 채우기</b>, 처음 보는 은행 서식 정하기가 있습니다.</li>
         <li><b>거래장</b>(맨 앞 탭): 모든 통장 거래를 「누구」와 「왜」 두 칸으로 봅니다. 틀린 곳은 그 줄을 눌러 고치시면 곧바로 답(바뀐 줄 수와 금액)이 나오고, 옆의 <b>되돌리기</b>로 되돌립니다. 「은행 지점 이름」·「피상속인 본인」·「이 이름 모두」처럼 한 번에 고칠 수도 있습니다. 넥스 창에 「○○은 지점 이름이다」라고 말씀하셔도 같습니다. 보시는 동안에는 바뀌지 않고, 새로 셈한 결과가 있으면 알림만 뜹니다.</li>
@@ -92982,7 +92983,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     meta.innerHTML = bits.join(' · ');
     var eb = document.getElementById('cbEditCase'); if (eb) eb.hidden = !id;
     var tgb = document.getElementById('cbTaxGap'); if (tgb) tgb.hidden = !id; // [2026.11.12] 건전세정 사례로
-    var fmb = document.getElementById('cbFinMerge'); if (fmb) fmb.hidden = !id || !c || !/상속/.test(String(c.세목 || '') + ' ' + String(c.사건명 || '')); // [2026.11.20] 상속 사건만
+    var fmb = document.getElementById('cbFinMerge'); if (fmb) fmb.hidden = !id || !c || !String(c.폴더ID || '').trim(); // [2027-01-02] 폴더가 이어진 모든 사건(예전에는 상속 사건만)
   }
   // ============================================================
   // [2026.11.13 PC 여러 창 ②③] 세무사님 "피씨에서 새창으로 여러사건을 처리하는 것에 집중" → "권장대로 하자"

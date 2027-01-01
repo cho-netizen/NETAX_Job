@@ -27,9 +27,14 @@ function finProxyCall_(action, payload) {
 // [2026-12-24] 세무사님 「금융거래를 밤작업 한번으로 하되, 급할때 즉시 돌릴 수 있는 장치를 마련해 두라」
 //  · 밤: 0시~6시 사이 1분 틱이 진행 중 상속 사건을 하룻밤에 한 번만 줄에 세워 차례로(다 못 읽은 것은 그 밤 안에 이어서). 밤 검토서 갱신(1~5시)보다 먼저 시작.
 //  · 즉시: 「💰 금융거래」 창 「지금 다시 셈」 · 넥스 bank_merge now · 넥스 창 /금융지금 — 급한 줄(fin_now_queue)에 올라 낮에도 1분 틱이 맨 먼저 끝까지 이어 돌린다(창을 닫아도).
-function finAutoIsCase_(c) {
-  return !!c && String(c.상태 || '') === '진행' && !!String(c.폴더ID || '').trim()
-    && (String(c.세목 || '') === 'inheritance' || /_상속_/.test(String(c.사건명 || '')));
+// [2027-01-02] 세무사님 「상속사건이든 조사사건이든 금융분석이 필요하다고 판단되는 사건은 사건처리담당자가 금융분석을 의뢰해야 하는 것이다」
+//  어느 사건이나 의뢰하면 돌린다. 밤에는 상속 사건 전부와 한 번이라도 의뢰된 사건(fin_asked_cases)만 — 나머지 사건 폴더를 밤마다 뒤지지 않게.
+var FIN_ASKED_ = 'fin_asked_cases';
+function finIsInheritCase_(c) { return String(c.세목 || '') === 'inheritance' || /_상속_/.test(String(c.사건명 || '')); }
+function finAskedList_() { try { var l = JSON.parse(PropertiesService.getScriptProperties().getProperty(FIN_ASKED_) || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; } }
+function finAskedAdd_(id) { var l = finAskedList_(); if (l.indexOf(id) === -1) PropertiesService.getScriptProperties().setProperty(FIN_ASKED_, JSON.stringify(l.concat([id]).slice(-300))); }
+function finAutoIsCase_(c, asked) {
+  return !!c && String(c.상태 || '') === '진행' && !!String(c.폴더ID || '').trim() && (finIsInheritCase_(c) || (asked || finAskedList_()).indexOf(String(c.id)) !== -1);
 }
 function finNightKey_(now) { // 밤이면 그날 날짜, 아니면 ''
   var s = Utilities.formatDate(new Date(now), 'Asia/Seoul', 'yyyy-MM-dd H').split(' ');
@@ -82,13 +87,14 @@ function finQRun_(key, label, started, DEADLINE) {
 }
 // 급한 줄 — 1분 틱의 맨 앞에서(밤낮 없이)
 function finNowRun_(started, DEADLINE) { return FIN_SERVER_URL_ ? finQRun_(FIN_NOW_Q_, '금융거래 즉시', started, DEADLINE).join(' / ') : ''; }
-// 밤 줄 — 하룻밤 한 번 진행 중 상속 사건 전부를 세우고 차례로
+// 밤 줄 — 하룻밤 한 번 진행 중 상속 사건 전부와 의뢰된 사건을 세우고 차례로
 function finAutoRun_(started, DEADLINE) {
   var night = FIN_SERVER_URL_ ? finNightKey_(Date.now()) : ''; if (!night) return '';
   var P = PropertiesService.getScriptProperties();
   if (P.getProperty(FIN_NIGHT_AT_) !== night) {
     var cases = (work_getCases({}) || {}).cases; if (!Array.isArray(cases)) return '금융거래 밤 작업 — 사건 목록을 못 읽음(다음 틱에 다시)'; // 하룻밤을 통째로 건너뛰지 않게 표시는 읽은 뒤에
-    finQWrite_(FIN_AUTO_Q_, []); finQAdd_(FIN_AUTO_Q_, cases.filter(finAutoIsCase_).map(function (c) { return c.id; }));
+    var asked = finAskedList_();
+    finQWrite_(FIN_AUTO_Q_, []); finQAdd_(FIN_AUTO_Q_, cases.filter(function (c) { return finAutoIsCase_(c, asked); }).map(function (c) { return c.id; }));
     P.setProperty(FIN_NIGHT_AT_, night);
   }
   return finQRun_(FIN_AUTO_Q_, '금융거래 밤', started, DEADLINE).join(' / ');
@@ -100,7 +106,7 @@ function finNow_(body) {
   if (!FIN_SERVER_URL_) return { ok: false, error: '금융거래 서버가 아직 올라가지 않았습니다.' };
   var c = akReadCase_(id); if (!c) return { ok: false, error: '사건을 찾지 못했습니다.' };
   if (!String(c.폴더ID || '').trim()) return { ok: false, error: '사건 폴더가 이어져 있지 않습니다.' };
-  if (!(String(c.세목 || '') === 'inheritance' || /_상속_/.test(String(c.사건명 || '')))) return { ok: false, error: '금융거래 합치기는 상속 사건만 됩니다.' };
+  if (!finIsInheritCase_(c)) finAskedAdd_(id); // 의뢰된 사건 — 다음 밤부터 새 통장 파일도 저절로 이어서 합친다
   if (!body.run) { finQAdd_(FIN_NOW_Q_, [id]); return { ok: true, 줄: true }; }
   var o = finOne_(id);
   if (o.error || o.more) finQAdd_(FIN_NOW_Q_, [id]);
@@ -131,7 +137,7 @@ function finReviewLine_(rv) {
   if (!rv.changed || !rv.요약) return '';
   var v = rv.요약, z = v.짚을곳 || {}, won = function (n) { return Math.round(Number(n) || 0).toLocaleString('ko-KR'); };
   return '2단계 검토 바뀜 — 짚을 곳 ' + (z.F || z.E ? 'F' + (z.F || 0) + '·E' + (z.E || 0) + '·' : '') + 'A' + (z.A || 0) + '·B' + (z.B || 0) + '·C' + (z.C || 0) + '·D' + (z.D || 0) + '(남은 ' + (z.남은것 || 0) + ')'
-    + (v.상속개시일 ? ' · ' + (v.추정상속 || []).map(function (s) { return '추정상속 ' + s.기간 + ' 순인출 ' + won(s.순인출) + (s.기준넘음 ? '(기준 넘음, 추정액 ' + won(s.추정액) + ')' : ''); }).join(' · ') : ' · 상속개시일 없음');
+    + (v.상속개시일 ? ' · ' + (v.추정상속 || []).map(function (s) { return '추정상속 ' + s.기간 + ' 순인출 ' + won(s.순인출) + (s.기준넘음 ? '(기준 넘음, 추정액 ' + won(s.추정액) + ')' : ''); }).join(' · ') : v.상속아님 ? '' : ' · 상속개시일 없음');
 }
 
 // ---------- [2026.11.25] 넥스 도구 bank_note — 넥스가 쓰는 길(세무사님이 넥스를 부르실 때만 — 밤·자동 넥스 도구 목록 NR_READ_TOOLS_에 없음) ----------

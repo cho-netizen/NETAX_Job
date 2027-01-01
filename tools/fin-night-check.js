@@ -35,7 +35,7 @@ let b = fresh();
 ticks(b, '24T07:00', '24T23:59'); ok(calls.length === 0, '낮 17시간 — 저절로 부른 횟수 ' + calls.length + '(0이어야)');
 if (!b.finNow_) { console.log('  (고치기 전 판 — 즉시 장치 없음)'); process.exit(1); }
 ticks(b, '25T00:00', '25T06:30'); ok(n('c1') === 1 && n('c2') === 1, '밤 — 진행 상속 사건마다 한 번(' + n('c1') + '·' + n('c2') + ')');
-ok(n('c3') === 0 && n('c4') === 0, '양도 사건·완료 사건은 안 돌림');
+ok(n('c3') === 0 && n('c4') === 0, '의뢰 안 된 양도 사건·완료 사건은 안 돌림');
 const ask = JSON.parse(props.fin_ask_c1 || '{}'); ok(ask.n === 2 && ask.url === 'https://sheet/x', '개요 「지금 할 일」 정하실 것 수·시트 주소');
 ticks(b, '25T06:30', '26T00:00'); ok(n('c1') === 1, '그날 낮엔 더 안 돌림'); ticks(b, '26T00:00', '26T02:00'); ok(n('c1') === 2, '다음 밤 다시 한 번');
 
@@ -53,7 +53,8 @@ left = 2; const base = server; server = (a, id) => left-- > 0 ? { more: true, �
 ticks(b, '24T14:00', '24T14:20'); ok(n('c1') === 3 && n('c2') === 0 && JSON.parse(props.fin_now_queue).length === 0, '낮에 그 사건만 끝까지(' + n('c1') + '번) 뒤 줄 비움');
 b = fresh(); NOW = at('24T14:00'); r = b.finNow_({ caseId: 'c1', run: true }); ok(r.ok && r.끝 && r.시트.url && n('c1') === 1, '넥스 창 /금융지금 — 그 자리에서: ' + r.안내);
 server = () => ({ more: true, 읽음: 2, 전체: 9 }); r = b.finNow_({ caseId: 'c1', run: true }); ok(r.ok && !r.끝 && JSON.parse(props.fin_now_queue).length === 1, '다 못 끝내면 줄에: ' + r.안내);
-ok(b.finNow_({ caseId: 'c3', run: true }).ok === false && b.finNow_({}).ok === false && b.finNow_({ caseId: 'zz' }).ok === false, '양도 사건·사건 없음·모르는 사건은 거절');
+ok(b.finNow_({}).ok === false && b.finNow_({ caseId: 'zz' }).ok === false, '사건 없음·모르는 사건은 거절');
+b = fresh(); server = base; NOW = at('24T14:00'); r = b.finNow_({ caseId: 'c3', run: true }); ok(r.ok && r.끝 && n('c3') === 1, '양도 사건도 의뢰하면 돌림: ' + (r.안내 || r.error)); ticks(b, '25T00:00', '25T03:00'); ok(n('c3') === 2 && n('c4') === 0 && n('c1') === 1, '의뢰된 사건은 다음 밤부터 저절로(' + n('c3') + ')');
 b = fresh(); NOW = at('24T14:00'); server = a => a === 'fin_merge_list' ? { 파일: [], 최신: true, 지난결과: { name: 's', url: 'u', 계좌: [], 확인: [] } } : base();
 r = b.finProxyNex_('c1', { now: true }); ok(n('c1') === 1 && !!r.지금돌림, '넥스 도구 now=true — 돌린 뒤 결과'); b.finProxyNex_('c1', {}); ok(n('c1') === 1, '넥스 도구 그냥 부르면 읽기만');
 console.log(fail ? '실패 ' + fail : '모두 통과'); process.exit(fail ? 1 : 0);

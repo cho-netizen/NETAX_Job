@@ -3358,7 +3358,7 @@
     meta.innerHTML = bits.join(' · ');
     var eb = document.getElementById('cbEditCase'); if (eb) eb.hidden = !id;
     var tgb = document.getElementById('cbTaxGap'); if (tgb) tgb.hidden = !id; // [2026.11.12] 건전세정 사례로
-    var fmb = document.getElementById('cbFinMerge'); if (fmb) fmb.hidden = !id || !c || !/상속/.test(String(c.세목 || '') + ' ' + String(c.사건명 || '')); // [2026.11.20] 상속 사건만
+    var fmb = document.getElementById('cbFinMerge'); if (fmb) fmb.hidden = !id || !c || !String(c.폴더ID || '').trim(); // [2027-01-02] 폴더가 이어진 모든 사건(예전에는 상속 사건만)
   }
   // ============================================================
   // [2026.11.13 PC 여러 창 ②③] 세무사님 "피씨에서 새창으로 여러사건을 처리하는 것에 집중" → "권장대로 하자"

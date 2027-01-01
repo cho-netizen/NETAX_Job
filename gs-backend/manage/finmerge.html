@@ -1,7 +1,7 @@
 <!-- [2026.11.20] 💰 금융거래(1단계 결과 보기) — 세무사님 11-20 「권장대로 하자」(docs/_기록/금융거래_10년검토_계획서_20261120.html)
      세무사님 원문: "1단계로 의뢰인으로 부터 받은 다양한 금융기관의 거래내역을 하나의 파일로 합치는 것" / "일단 1단계만 하자"
      세무사님 11-20 "1단계 금융거래내역을 분석할 수 있는 준비상태로 만드는 것은 그냥 자동으로 gas가 하는 것이지 따로 명령하는 것이 아니다" → "맞다 고쳐라"
-     합치기는 job 서버가 밤에 한 번 저절로 한다(진행 중 상속 사건 전부, 0시부터 — gs-backend/FinProxy.js, 세무사님 12-24 「밤작업 한번으로 하되, 급할때 즉시」). 급하면 「지금 다시 셈」. 이 창은 명령 없이
+     합치기는 job 서버가 밤에 한 번 저절로 한다(진행 중 상속 사건 전부와 의뢰된 사건, 0시부터 — gs-backend/FinProxy.js, 세무사님 12-24 「밤작업 한번으로 하되, 급할때 즉시」). 급하면 「지금 다시 셈」. 이 창은 명령 없이
      합친 결과(시트·계좌·확인할 것)·파일마다 다룬 것을 보여 주고, 세무사님만 정할 수 있는 것(사건 암호·처음 보는 서식의 칸 짝)을 받는다 —
      정하면 금융거래 서버가 그 사건을 바로 다시 합친다. 넥스 도구 bank_merge도 같은 결과를 읽는다. -->
 <style>
@@ -161,15 +161,15 @@
   }
   // [2026.11.24] 2단계 — 사전증여·추정상속 선제 검토 요약(docs/_기록/금융거래_2단계_분석_계획서_20261124.html). 판단·소명은 시트의 ✎ 칸에서(이 창은 보기만)
   function fmReview(v){
-    if (!v) return '<div class="fm-row fm-sub" style="margin-top:8px">2단계(사전증여·추정상속 검토)는 밤에 한 번 저절로 셈합니다(급하면 위 「지금 다시 셈」).</div>';
-    var z = v.짚을곳 || {}, h = '<div style="margin-top:10px;border-top:1px solid var(--line,#ddd);padding-top:8px"><div class="fm-row"><b>2단계 — 과세관청이 볼 것을 먼저 추림</b> <span class="fm-sub">' + esc(v.at || '') + ' · 상속개시일 ' + esc(v.상속개시일 || '없음 — 시트 「사건 기준」 탭에 적어 주세요') + '</span></div>';
+    if (!v) return '<div class="fm-row fm-sub" style="margin-top:8px">2단계 검토는 밤에 한 번 저절로 셈합니다(급하면 위 「지금 다시 셈」).</div>';
+    var z = v.짚을곳 || {}, h = '<div style="margin-top:10px;border-top:1px solid var(--line,#ddd);padding-top:8px"><div class="fm-row"><b>2단계 — ' + (v.상속아님 ? '큰돈의 출처와 간 곳' : '과세관청이 볼 것을 먼저 추림') + '</b> <span class="fm-sub">' + esc(v.at || '') + (v.상속아님 ? ' · 기초 자료 — 의뢰한 목적에 맞춘 분석은 「보고서」 폴더에 따로 들어갑니다' : ' · 상속개시일 ' + esc(v.상속개시일 || '없음 — 시트 「사건 기준」 탭에 적어 주세요')) + '</span></div>';
     // [2026.11.26] 조사 사건 — 조사청이 묻는 곳(F)·신고와 다른 곳(E)을 앞에(시트 「조사청 제출용」·「신고와 맞대기」 탭)
     if (z.F || z.E || v.조사청) h += '<div class="fm-row fm-sub"><b>조사 사건</b> — F 조사청이 묻는 곳 ' + won(z.F) + ' · E 신고와 다른 곳 ' + won(z.E) + (v.조사청 ? ' · 조사관 지정 거래 ' + won(v.조사청.지정거래) + '줄 중 거래에서 찾음 ' + won(v.조사청.찾음) + '줄(시트 「조사청 제출용」 탭)' : '') + ((v.신고맞대기 || []).length ? ' · 신고와 맞대기 ' + won(v.신고맞대기.length) + '줄(시트 「신고와 맞대기」 탭)' : '') + '</div>';
-    h += '<div class="fm-row fm-sub">짚을 곳 — A 자료 빈틈 ' + won(z.A) + ' · B 추정상속 ' + won(z.B) + ' · C 사전증여 ' + won(z.C) + ' · D 큰돈 출처·행방 ' + won(z.D) + ' · 남은 것 ' + won(z.남은것) + ' · 받을 자료 ' + won(v.받을자료) + ' · 관련인 확정 ' + won((v.관련인 || {}).확정) + '/후보 ' + won((v.관련인 || {}).후보) + '</div>';
+    h += '<div class="fm-row fm-sub">짚을 곳 — A 자료 빈틈 ' + won(z.A) + (v.상속아님 ? ' · B 쓴 곳을 밝힐 돈 ' : ' · B 추정상속 ') + won(z.B) + (v.상속아님 ? ' · C 가까운 사람과 오간 돈 ' : ' · C 사전증여 ') + won(z.C) + ' · D 큰돈 출처·행방 ' + won(z.D) + ' · 남은 것 ' + won(z.남은것) + ' · 받을 자료 ' + won(v.받을자료) + ' · 관련인 확정 ' + won((v.관련인 || {}).확정) + '/후보 ' + won((v.관련인 || {}).후보) + '</div>';
     (v.추정상속 || []).forEach(function(s){ h += '<div class="fm-row fm-sub">추정상속(§15) ' + esc(s.기간) + ' 안 — 순인출 ' + won(s.순인출) + '원 · ' + (s.기준넘음 ? '<span class="fm-warn">기준 넘음</span>' : '기준 안 넘음') + ' · 소명 ' + won(s.소명액) + ' · 미소명 ' + won(s.미소명) + ' · 추정액 ' + won(s.추정액) + '원</div>'; });
     (v.사전증여 || []).slice(0, 8).forEach(function(s){ h += '<div class="fm-row fm-sub">사전증여(§13) ' + esc(s.관련인) + '(' + esc(s.갈래) + ', ' + esc(s.합산기간) + ') — 나감 ' + won(s.나감) + ' · 들어옴 ' + won(s.들어옴) + ' · 순액 ' + won(s.순액) + '원</div>'; });
     // [2026.11.25] 3단계 — 증감분석·분석대상자·보고서
-    var tg = v.분석대상자 || null; if (tg) h += '<div class="fm-row fm-sub">분석대상자 — ① 상속인·특수관계자 ' + won(tg.상속인특수관계자) + ' · ② 주요 거래대상자 ' + won(tg.주요거래대상자) + ' · ③ 살펴볼 ' + won(tg.살펴볼) + ' (시트 「분석대상자」 탭)</div>';
+    var tg = v.분석대상자 || null; if (tg) h += '<div class="fm-row fm-sub">분석대상자 — ① ' + (v.상속아님 ? '가족' : '상속인') + '·특수관계자 ' + won(tg.상속인특수관계자) + ' · ② 주요 거래대상자 ' + won(tg.주요거래대상자) + ' · ③ 살펴볼 ' + won(tg.살펴볼) + ' (시트 「분석대상자」 탭)</div>';
     if ((v.크게줄어든구간 || []).length) h += '<div class="fm-row fm-sub">예금이 크게 줄어든 구간 — ' + v.크게줄어든구간.map(esc).join(' · ') + ' (시트 「증감분석」 탭)</div>';
     if (v.보고서 && v.보고서.url) h += '<div class="fm-row fm-sub">보고서 — <a href="' + esc(v.보고서.url) + '" target="_blank" rel="noopener">' + esc(v.보고서.name) + '</a> (GAS 칸은 저절로 · 의견은 그 아래에)</div>';
     if ((v.큰것 || []).length) h += '<div class="fm-sub" style="margin:4px 0">짚을 곳 큰 것부터(전부는 시트 「짚을 곳」 탭):<ol style="margin:2px 0 0 18px;padding:0">' + v.큰것.slice(0, 8).map(function(x){ return '<li>' + esc(x) + '</li>'; }).join('') + '</ol></div>';

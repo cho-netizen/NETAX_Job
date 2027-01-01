@@ -316,6 +316,14 @@ function or_runNex_(got, manual, ai) {
   } catch (e) { return '시작하지 못했습니다 — ' + e.message; }
 }
 function or_caseName_(id) { try { var c = job_findCase_(id); return String((c && c.사건명) || id); } catch (e) { return String(id); } }
+// [2027-01-02] 금융분석을 맡은 팀이 받은 일 — 세무사님 「조사나 다른 목적으로 의뢰하는 것은 계좌를 합친 이후에 의뢰내용에 맞는 분석을 하여 제공하여야 한다」
+function or_bankLine_(o) {
+  if (o.team !== og_nm_('bank')) return '';
+  return '- [금융분석] 차례: ① 의뢰의 목적·밝힐 물음·기간·볼 사람을 먼저 한 줄씩 적는다. 빠진 것은 사건 장부와 조사청 안내문에서 찾고, 그래도 없으면 짐작한 목적을 밝힌다. ② bank_merge now=true로 통장을 합친다(어느 세목이든 된다). 검산이 안 맞거나 빠진 기간이 있으면 먼저 적는다. ③ 목적에 맞춰 분석한다.\n'
+    + '  · 상속세(신고·조사 대비): GAS가 셈한 추정상속·사전증여·짚을 곳을 쓴다. 지난 보고서와 서류를 읽고 여쭐것목록을 차례대로 bank_note answers로 채우고, ledger로 요약→상대별→일가→큰 줄을 읽어 상속인과 가족에게 간 돈의 흐름을 bank_note fixes flow로 적는다.\n'
+    + '  · 그 밖의 목적: 상속의 잣대(추정상속·사전증여·10년)로 보지 않는다. GAS의 짚을 곳은 기초 자료일 뿐이다. 물음마다 ledger(who·text·big·from·to)로 거래를 뽑아 답한다. 자금출처는 취득 때마다 들어온 돈과 그 출처를 날짜로 잇고 모자란 금액을, 매출누락은 들어온 돈을 신고 매출·계산서와 맞대 남는 것을, 빌린 돈은 주고받은 날·이자·남은 원금을, 조사청이 짚은 거래는 그 거래마다 상대·쓴 곳·증빙을 낸다.\n'
+    + '  ④ 금액은 GAS가 준 값만 쓰고, 근거를 못 찾은 것은 채우지 말고 여쭐 것으로 모은다. ⑤ 결과는 물음마다 「답 — 근거 거래(날짜·상대·금액) — 증빙 — 모자란 것」으로 쓰고, 상속세 목적이면 개별검토서_금융거래.md의 의견 자리에, 다른 목적이면 사건 「보고서」 폴더에 「개별검토서_금융거래_(목적).md」로 따로 저장한다. 과세 판정과 소명서는 쓰지 않고 의뢰한 팀에 넘긴다.\n';
+}
 function or_prompt_(o, manual) {
   var chief = or_isChief_(o.team), gas = String(o.log || '').indexOf(OR_ESC_LOG_) >= 0 || /에게 올림/.test(String(o.log || '').split('\n')[0]);
   return '[업무지시 ' + o.id + ' — ' + o.team + '이 맡음]\n당신은 지금 넥스의 ' + o.team + ' 자리에서 일한다. 아래 매뉴얼과 대표(세무사님)의 지시를 함께 읽고 끝까지 한다. 매뉴얼과 지시가 다르면 지시를 따른다.\n\n'
@@ -334,6 +342,7 @@ function or_prompt_(o, manual) {
       + '- 큰일을 나눌 때는 보고에 split을 넣는다: 팀마다 team·text(그 팀이 할 몫)·out, 이끄는 팀에 lead, 먼저 끝나야 하는 팀은 after. GAS가 그대로 맡긴다. 이끄는 팀은 after에 나머지 팀을 모두 넣어 마지막에 답 한 장을 내게 한다. 나눈 팀끼리는 돌려보내지 못한다. 한 팀이 끝낼 수 있는 일은 나누지 않는다.\n'
       + '- 올라온 막힌 일은 보고에 settle을 넣어 하나씩 푼다: id, how(이어하기 = 정한 것을 text에 적으면 그 팀이 이어 함 / 여쭘 = 대표께 여쭐 것을 text에 후보와 함께), why(근거 서류). 서류로 가려지는 것만 정한다. 세법 해석이 갈리는 것, 돈, 고객에게 할 말은 스스로 정하지 않고 의견을 나란히 적어 여쭘으로 한다.\n' : '')
     + (o.team === og_nm_('innov') && gas ? '- 고친 길이나 돌아갈 길이 있으면 보고에 settle(id, how=이어하기, text=어떻게 하면 되는지, why)을 넣는다. 지금은 안 되면 how=여쭘으로 무엇이 고장인지 적는다.\n' : '')
+    + or_bankLine_(o)
     + (typeof jt_line2_ === 'function' ? jt_line2_({ order: { id: o.id, team: o.team } }) : '')
     + gm_line_(o)
     + '- 여기 답은 대표의 채팅창에 뜨지 않는다. 보고한 것을 GAS가 지시하신 자리와 「오늘」 화면 「맡긴 일」에 올린다.\n\n■ ' + o.team + ' 매뉴얼\n' + String(manual).slice(0, 30000);
@@ -779,7 +788,7 @@ function cs_noteText_(caseId, brief) { // brief = 서버가 깨운 싼 길(도�
   if (brief) return '\n\n[사건 담당자 — ' + s.team + '] 너는 이 사건을 맡은 ' + s.team + ' 담당자 한 명이다. 아래는 네가 지킬 기준이다.\n' + page;
   return '\n\n[사건 담당자 — ' + s.team + '] 너는 이 사건을 맡은 ' + s.team + ' 담당자 한 명이다. 이 사건에 들어오는 말씀·서류·고객 글은 모두 네가 받아 끝까지 한다.\n'
     + '- 세무사님 말씀이 아래 기준보다 먼저다. 직접 시키신 일을 매뉴얼을 들어 거절하지 않는다. 걸리는 것은 한 줄로 알린다.\n'
-    + '- (앞의 [업무지시] 줄보다 이 글이 먼저) 이 사건 일을 work_order로 ' + s.team + '에 다시 맡기지 않는다. 다른 팀의 전문 일이고 여기서 끝낼 수 없을 때만 그 일 하나를 떼어 맡긴다(do=create, team). 결과는 이 대화로 돌아온다.\n'
+    + '- (앞의 [업무지시] 줄보다 이 글이 먼저) 이 사건 일을 work_order로 ' + s.team + '에 다시 맡기지 않는다. 다른 팀의 전문 일이고 여기서 끝낼 수 없을 때만 그 일 하나를 떼어 맡긴다(do=create, team). 결과는 이 대화로 돌아온다. 통장을 봐야 하는 일은 늘 ' + og_nm_('bank') + '에 목적과 물음을 적어 맡긴다.\n'
     + '- 다른 사건이나 다른 팀 일과 엇갈려 여기서 정할 수 없으면 work_order do=create, team ' + (or_coord_() || og_nm_('chief')) + '으로 그 엇갈림만 올린다. 정해진 것은 GAS가 너에게 돌려주고 네가 이어 한다.\n'
     + (typeof jt_line2_ === 'function' ? jt_line2_({ context: { aiPanel: 'chat', linkedCase: { id: caseId } } }) : '')
     + '- 서류 두 개 이상은 file_read의 files로 ' + og_nm_('facts') + '에 한 번에 맡기고, 세액은 계산 도구로 낸다.\n'

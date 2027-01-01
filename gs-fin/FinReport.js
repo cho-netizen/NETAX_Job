@@ -39,7 +39,12 @@ function finRpGiftDed_(x) {
 }
 
 // GAS 칸 글(순수) — 같은 분석이면 같은 글(시각 없음 — 바뀐 것이 없으면 파일을 다시 쓰지 않게)
-function finRpBlock_(A, U, sheetUrl) {
+function finRpBlock_(A, U, sheetUrl) { // [2027-01-02] 상속이 아닌 사건은 추정상속·사전증여 절과 상속인 줄을 빼고 기초 자료로 — 의뢰 목적에 맞춘 분석은 따로 쓴다
+  var t = finRpBlock0_(A, U, sheetUrl); if (!A.B.상속아님) return t;
+  t = t.replace(/## 4\. 추정상속재산[\s\S]*?(?=## 6\. )/, '').replace(/^- 상속인 .*\n/m, '').replace(/^- 상속개시일이 없어 구간표 없음.*\n/m, '- 해마다 표는 시트 「증감분석」 탭\n').replace(/ · 상속개시일 \[확인 필요[^\n]*/, '');
+  return finPlain_(t.replace('## 6. ', '## 4. ').replace('## 7. ', '## 5. ').replace('## 8. ', '## 6. ')) + '\n- 여기까지는 통장을 합친 기초 자료입니다. 의뢰한 목적에 맞춘 분석은 「개별검토서_금융거래_(목적)」으로 따로 냅니다.';
+}
+function finRpBlock0_(A, U, sheetUrl) {
   var B = A.B, s = [], sum = finRvSummary_(A), C = A.change || { segs: [], drops: [], quarters: [] };
   var own = A.accts.filter(function (a) { return a.own; }), dmin = '', dmax = '';
   A.R.forEach(function (r) { if (!dmin || r.d < dmin) dmin = r.d; if (!dmax || r.d > dmax) dmax = r.d; });
@@ -137,7 +142,7 @@ function finRpSave_(folder, A, U, sheetUrl) {
   for (var i = 0; i < names.length && !f; i++) { var fi = rf.getFilesByName(names[i]); if (fi.hasNext()) f = fi.next(); }
   var txt;
   if (!f) {
-    txt = '# 개별검토서 — 금융거래(추정상속재산·사전증여재산 선제 검토)\n\n> 아래 GAS 칸은 금융거래 분석 시트(1단계 합친 거래 → 증감분석 → 분석대상자 → 대상자별 거래 → §15·§13·짚을 곳)에서 저절로 채워집니다. 판단·의견은 맨 아래 「세무사님·넥스 의견」에 적습니다.\n\n' + block + '\n\n## 세무사님·넥스 의견\n\n(판단·소명 방향을 적는 곳 — GAS는 이 아래를 고치지 않습니다)\n';
+    txt = '# 개별검토서 — 금융거래(' + (A.B.상속아님 ? '기초 자료' : '추정상속재산·사전증여재산 선제 검토') + ')\n\n> 아래 GAS 칸은 금융거래 분석 시트(1단계 합친 거래 → 증감분석 → 분석대상자 → 대상자별 거래 → ' + (A.B.상속아님 ? '' : '§15·§13·') + '짚을 곳)에서 저절로 채워집니다. 판단·의견은 맨 아래 「세무사님·넥스 의견」에 적습니다.\n\n' + block + '\n\n## 세무사님·넥스 의견\n\n(판단·소명 방향을 적는 곳 — GAS는 이 아래를 고치지 않습니다)\n';
     f = rf.createFile(FIN_RP_NAME_, txt, 'text/markdown');
     U.rpHash = h; U.rpFile = f.getId(); U.rpName = f.getName();
     return { made: true, name: FIN_RP_NAME_ };

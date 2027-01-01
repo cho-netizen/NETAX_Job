@@ -49,7 +49,7 @@ var OR_TEAM_TOOLS_ = {
   inherit: { own: 1, calc: ['inheritance', 'gift'], t: OR_LAND_ + ' bank_merge calculate_burdened_gift_transfer' },
   stock: { t: 'lookup_business_status calculate_unlisted_stock_value calculate_goodwill_value calculate_adjusted_share_count' },
   advice: { own: 1, t: OR_LAND_ + ' gemini_ask calculate_tax_plan_compare calculate_burdened_gift_transfer' },
-  appeal: { own: 1, t: OR_LAND_ + ' bank_merge bank_note office_form poa_form gemini_ask' },
+  appeal: { own: 1, t: OR_LAND_ + ' bank_merge office_form poa_form gemini_ask' },
   review: { t: 'gemini_ask judge_tax_relief' },
   book: { t: 'wehago hometax wetax office_form biz_vat_calc biz_inc_calc biz_corp_calc biz_adj_calc verify_business_registration lookup_business_status' },
   pay: { t: 'wehago hometax biz_wht_calc biz_ye_calc biz_ins_calc biz_pay_collect' },

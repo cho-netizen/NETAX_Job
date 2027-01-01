@@ -227,7 +227,7 @@ function finFixRun_(D, fix) {
   var A = finRvAnalyze_(R, U, { taxpayer: D.taxpayer, notTx: finFixClone_(D.notTx || []), learn: finFixClone_(D.learn || null) });
   var rows = finFixRows_(A, U);
   var 사람표 = A.rels.map(function (x) { return { 이름: x.이름, 갈래: x.갈래 || x.짐작 || '', 정함: !!x.갈래, 관계: x.관계 || x.관계짐작 || '', 일가: finFixHouseOf_(x, U) }; });
-  var 기준 = { 피상속인: A.B.피상속인 || '', 상속개시일: A.B.D || '', 큰돈: A.B.T.큰돈, 시각: A.B.Dt || '' };
+  var 기준 = { 상속아님: A.B.상속아님 || undefined, 피상속인: A.B.피상속인 || '', 상속개시일: A.B.D || '', 큰돈: A.B.T.큰돈, 시각: A.B.Dt || '' };
   var F1 = finFixFlow_(rows, '누구', 기준, 사람표), F2 = finFixFlow_(rows, '일가', 기준, 사람표);
   rows.forEach(function (r) { r.큼 = !!(r.일가 ? F2 : F1).큰줄[r.k]; });
   return { rows: rows, 사람: F1.표, 일가: F2.표.filter(function (x) { return x.이름; }), s15: A.s15, s13: A.s13,

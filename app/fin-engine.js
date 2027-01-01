@@ -3084,7 +3084,7 @@ function finTgWrite_(ss, A, U) {
   var hdr = ['구간·해·분기·달', '시작 전체 잔액', '끝 전체 잔액', '실제 증감(자료 시작 뺌)', '바깥에서 들어옴', '바깥으로 나감', '경상 수입(이자·연금·임대)', '경상 지출(생활비·공과금·카드)', '쓰임 안 보이는 유출(현금·그 밖·본인 다른 계좌)', '관련인으로 간 돈', '안에서 옮김', '자료 시작 더함', '잔액 끊김'];
   var blank = hdr.map(function () { return ''; }), title = function (t) { var r = blank.slice(); r[0] = t; return r; };
   if (C.segs.length) { rows.push(title('■ 상속개시일(' + B.D + ') 기준 구간')); C.segs.forEach(function (f) { rows.push(fr(f)); }); rows.push(blank); }
-  else rows.push(title('■ 상속개시일이 없어 구간표를 못 만듦 — 「사건 기준」 탭에 적어 주세요(아래 해마다는 그대로)'));
+  else if (!B.상속아님) rows.push(title('■ 상속개시일이 없어 구간표를 못 만듦 — 「사건 기준」 탭에 적어 주세요(아래 해마다는 그대로)'));
   rows.push(title('■ 크게 줄어든 구간 — 최고점에서 ' + finRvWon_(B.T.큰돈 * 3) + '원 넘게 줄었다가 되오른 곳(' + C.drops.length + '곳)'));
   if (!C.drops.length) rows.push(title('  없음'));
   C.drops.forEach(function (d) {
@@ -3400,7 +3400,7 @@ function finDocsApply_(U, decedent) {
   if (fdChanged) changed = true;
   // [2026.11.26] 사건 폴더 이름의 고객(「고객명(피상속인)」의 앞) — 상속세 사건의 고객(신고인)은 대개 상속인. 가족관계증명서가 없을 때만 짐작
   //  (실사건: 증명서가 없어 고객에게 간 돈 약 2억 2천만원이 관련인으로 잡히지 않았음)
-  if (!fam && !U.heirsGuess && U.clientName && !finTgNameNear_(U.clientName, decedent)) { var cx = have[finRvNorm_(U.clientName)]; if (!cx || (!cx.갈래 && !cx.짐작)) upsert(U.clientName, { 짐작: '상속인', 관계짐작: '사건 고객(신고인) 짐작', 출처: '사건 폴더 이름의 고객 — 상속세 신고인은 대개 상속인(가족관계증명서로 확인)' }); }
+  if (!U.상속아님 && !fam && !U.heirsGuess && U.clientName && !finTgNameNear_(U.clientName, decedent)) { var cx = have[finRvNorm_(U.clientName)]; if (!cx || (!cx.갈래 && !cx.짐작)) upsert(U.clientName, { 짐작: '상속인', 관계짐작: '사건 고객(신고인) 짐작', 출처: '사건 폴더 이름의 고객 — 상속세 신고인은 대개 상속인(가족관계증명서로 확인)' }); }
   // 의뢰 메모의 사람 — 가족관계증명서로 정해진 사람은 관계만 보탬
   //  [2026.11.25 운영 확인] 가족관계증명서에 있는 사람은 메모·보고서 글이 갈래·관계를 덮지 않음(출처 글 순서가 아니라 증명서 명단으로 가름 —
   //  운영에서 지난 보고서의 「…세입자」 글이 출처 앞에 붙어 자녀를 세입자로 덮었음)
@@ -3495,14 +3495,14 @@ function finAnsAll_(A, U) {
   var asks = [], base = U.base || {};
   // [2026.11.26] 칸 하나 — 여쭐 것마다 「지금 답」(세무사님 값이 없을 때 넥스 > GAS)·「누가」(nex·gas·빈칸)·넥스 답 열쇠(nk — 넥스가 이 열쇠로 적음)
   A.rels.forEach(function (x) { x._ask = ''; }); A.bundles.forEach(function (b) { b._ask = false; }); A.flags.forEach(function (f) { f._ask = false; }); A._askD = false;
-  if (!finRvYmd_(base.상속개시일)) {
+  if (!B.상속아님 && !finRvYmd_(base.상속개시일)) {
     var dNex = B.D누가 === 'nex', dAns = B.D ? B.D + (B.Dt ? ' ' + B.Dt : '') : '';
     if (!U.guess || (U.guess.다른날 || []).length || dNex) A._askD = true;
     if (dNex) asks.push({ 무엇: '상속개시일', 답안: dAns, 누가: 'nex', 근거: B.D짐작 + (U.guess ? ' / 서류: ' + U.guess.D + ' ' + (U.guess.from || '') : ''), 곳: '사건 기준 탭 「값 ✎」', 열쇠: 'ask:D', nk: 'base:상속개시일' });
     else if (!U.guess) asks.push({ 무엇: '상속개시일', 답안: '', 누가: '', 근거: '사망진단서·기본증명서·초본이 사건 폴더에 없음 — 받을 자료', 곳: '사건 기준 탭 「값 ✎」', 열쇠: 'ask:D', nk: 'base:상속개시일' });
     else if ((U.guess.다른날 || []).length) asks.push({ 무엇: '상속개시일(서류끼리 다름)', 답안: U.guess.D + (U.guess.T ? ' ' + U.guess.T : ''), 누가: 'gas', 근거: U.guess.from + ' / 다른 날: ' + U.guess.다른날.join('; '), 곳: '사건 기준 탭 「값 ✎」', 열쇠: 'ask:D', nk: 'base:상속개시일' });
   }
-  if (U.heirsGuess && !A.rels.some(function (x) { return x.갈래 === '상속인'; })) {
+  if (!B.상속아님 && U.heirsGuess && !A.rels.some(function (x) { return x.갈래 === '상속인'; })) {
     var say = U.heirSay && U.heirsGuess.이름.join('') !== U.heirSay.이름 ? ' / ' + U.heirSay.from + ': 「' + U.heirSay.글 + '」(상속포기 등 확인)' : '';
     var hs = A.rels.filter(function (x) { return !x.갈래 && x.짐작 === '상속인'; }), hNex = hs.some(function (x) { return x._넥스갈래; });
     hs.forEach(function (x) { x._ask = 'heir'; });
@@ -3516,7 +3516,7 @@ function finAnsAll_(A, U) {
     if (!(t.구분 === 2 && !x.짐작) && !x._넥스갈래) return;
     if (x._ask) return;
     x._ask = 'who';
-    asks.push({ 무엇: x.이름 + ' — 누구인지(가족·친척·특수관계면 사전증여 합산, ' + (B.D ? t.yrs + '년' : '전체') + ' 안 나감 ' + finRvWon_(t.기간나감) + '원)', 답안: x._넥스갈래 ? x.짐작 : '', 누가: x._넥스갈래 ? 'nex' : '', 근거: x._넥스갈래 ? x._넥스갈래 : '서류·통장 글자로 관계를 찾지 못함 · ' + (x.출처 || ''), 곳: '분석대상자 탭 「갈래 ✎」(바탕이 노란 줄)', 열쇠: 'ask:who:' + finRvNorm_(x.이름), nk: 'rel:' + finRvNorm_(x.이름) + ':갈래' });
+    asks.push({ 무엇: x.이름 + ' — 누구인지(' + (B.상속아님 ? '전체' : '가족·친척·특수관계면 사전증여 합산, ' + (B.D ? t.yrs + '년' : '전체') + ' 안') + ' 나감 ' + finRvWon_(t.기간나감) + '원)', 답안: x._넥스갈래 ? x.짐작 : '', 누가: x._넥스갈래 ? 'nex' : '', 근거: x._넥스갈래 ? x._넥스갈래 : '서류·통장 글자로 관계를 찾지 못함 · ' + (x.출처 || ''), 곳: '분석대상자 탭 「갈래 ✎」(바탕이 노란 줄)', 열쇠: 'ask:who:' + finRvNorm_(x.이름), nk: 'rel:' + finRvNorm_(x.이름) + ':갈래' });
   });
   A.bundles.forEach(function (b) {
     var x = byName[finRvNorm_(b.상대 || '')];
@@ -3527,12 +3527,13 @@ function finAnsAll_(A, U) {
   A.flags.forEach(function (f) { if (/^B/.test(f.번호) && !f.상태 && f.상태답안 === '확인 전' && (f._ask = true)) asks.push({ 무엇: f.짚을것 + (f.금액 ? ' · ' + finRvWon_(f.금액) + '원' : ''), 답안: f.상태넥스 || f.상태답안, 누가: f.상태넥스 ? 'nex' : 'gas', 근거: f.상태넥스 ? f.상태넥스근거 : f.까닭 || '', 곳: '짚을 곳 탭 「상태 ✎」(바탕이 노란 줄 — 자동소명 밖에 더 소명되면 거래 탭 「소명 ✎」에 무엇으로 소명되는지)', 열쇠: 'ask:' + f.id, nk: 'flag:' + f.id }); });
   // [2026.11.26] ㉡ 성격 모름 글자 — 2년 안 나간 돈이 사건 기준 「큰돈」 이상인 글자(세무사님 글자째 성격이 없을 때)
   (A.unknown || []).forEach(function (u) {
-    if (u.user || u.who || u.out2 < T.큰돈) return; // 사람에게 간 돈은 「누구인지」 여쭐 것으로
+    if (u.user || u.who || (B.상속아님 ? u.out : u.out2) < T.큰돈) return; // 사람에게 간 돈은 「누구인지」 여쭐 것으로
     u._ask = true;
-    asks.push({ 무엇: '통장 글자 「' + u.k + '」의 성격 — 2년 안 ' + finRvWon_(u.out2) + '원(' + u.n + '줄)', 답안: u.nex || '', 누가: u.nex ? 'nex' : '', 근거: u.nex ? u.nexWhy || '넥스' : '예: ' + u.ex, 곳: '성격 모름 글자 탭 「성격 ✎」(바탕이 노란 줄)', 열쇠: 'ask:nw:' + u.k, nk: 'nw:' + u.k });
+    asks.push({ 무엇: '통장 글자 「' + u.k + '」의 성격 — ' + (B.상속아님 ? '나간 돈 ' + finRvWon_(u.out) : '2년 안 ' + finRvWon_(u.out2)) + '원(' + u.n + '줄)', 답안: u.nex || '', 누가: u.nex ? 'nex' : '', 근거: u.nex ? u.nexWhy || '넥스' : '예: ' + u.ex, 곳: '성격 모름 글자 탭 「성격 ✎」(바탕이 노란 줄)', 열쇠: 'ask:nw:' + u.k, nk: 'nw:' + u.k });
   });
   // 분석대상자 상태 — 적으셔야 할 줄 · 답안 있는 줄 · 묻지 않는 줄을 글로도 가름
   A.rels.forEach(function (x) { x.답안상태 = x.갈래 ? '확정(세무사님)' : x._ask ? '적으셔야 함 — 여쭐 것' : x._넥스갈래 ? '넥스 답 — 맞으면 안 적으셔도 됨' : x.짐작 ? 'GAS 답 — 맞으면 안 적으셔도 됨' : '모름 — 큰돈 아님, 안 적으셔도 됨'; });
+  if (B.상속아님) { asks.forEach(function (q) { q.무엇 = finPlain_(q.무엇); q.근거 = finPlain_(q.근거); }); A.flags.forEach(function (f) { f.답안근거 = finPlain_(f.답안근거); }); }
   A.asks = asks;
 }
 
@@ -4131,7 +4132,36 @@ function finRvWon_(n) { return (Math.round(Number(n) || 0)).toLocaleString('ko-K
 function finRvKrw_(r) { return !r.cur || r.cur === '원' || r.cur === 'KRW'; }
 
 // ---------- 사건 기준 ----------
+// [2027-01-02] 세무사님 「상속사건이든 조사사건이든 금융분석이 필요하다고 판단되는 사건은 사건처리담당자가 금융분석을 의뢰해야 하는 것이다」
+//  상속이 아닌 사건(U.상속아님)은 사망일·상속인을 묻지 않고, 추정상속(§15)·사전증여(§13) 셈 없이 큰돈의 출처와 쓴 곳만 짚는다.
+//  세무사님 「조사나 다른 목적으로 의뢰하는 것은 계좌를 합친 이후에 의뢰내용에 맞는 분석을 하여 제공하여야 한다」 — 여기까지는 기초 자료고, 의뢰 목적에 맞춘 분석은 업무지시로 한다(NexOrders.js or_prompt_). 표시가 없으면 예전 그대로(상속).
+function finIsInherit_(c, folderName, U) {
+  var t = String((c || {}).세목 || ''), n = String((c || {}).사건명 || '') + ' ' + String(folderName || '');
+  return /inheritance|상속/.test(t) || (t ? /_상속_|상속세/ : /상속/).test(n) || !!(U || {}).filed;
+}
+function finKindSet_(c, folderName, U) { if (finIsInherit_(c, folderName, U)) delete U.상속아님; else U.상속아님 = true; return !U.상속아님; }
+/** 상속 사건에 맞춰 쓴 글을 상속이 아닌 사건의 글로 */
+function finPlain_(s) {
+  return typeof s !== 'string' ? s : s.replace(/상속인·특수관계자/g, '가족·특수관계자').replace(/피상속인/g, '납세자').replace(/B 추정상속\(§15\)/g, 'B 쓴 곳을 밝힐 돈').replace(/C 사전증여\(§13\)/g, 'C 가까운 사람과 오간 돈')
+    .replace(/B 추정상속/g, 'B 쓴 곳을 밝힐 돈').replace(/C 사전증여/g, 'C 가까운 사람과 오간 돈').replace(/\(상속재산 채권\)/g, '').replace(/상속재산이거나 /g, '').replace(/§13 (합산 )?기간/g, '본 기간').replace(/→ §15·§13·짚을 곳/g, '→ 짚을 곳');
+}
+var FIN_PLAIN_WHY_ = {
+  B5: ['처분대금이 어디에 쓰였는지 본다', ''], C1: ['', '차용증·이자·상환 내역, 생활비라면 쓰임'], C2: ['되풀이해 보낸 까닭을 본다 — 생활비·부양인지', ''],
+  C6: ['수표·현금은 누가 받았는지 추적된다 — 쓴 곳을 밝혀야 한다', ''], C7: ['누구인지와 준 까닭을 밝혀야 한다 — 가족·친척이면 증여인지 본다', '분석대상자 탭에서 갈래(가족·남)를 골라 주세요']
+};
+/** 상속이 아닌 사건의 짚을 곳 — 상속에만 있는 것(보험료 A5·사망일 A6·상속인 A7·사회통념 한도 C8)은 빼고 글을 바꾼다 */
+function finPlainFlags_(flags) {
+  var drop = flags.filter(function (f) { return /^(A5|A6|A7|C8)$/.test(f.번호); });
+  drop.forEach(function (f) { (f.rows || []).forEach(function (r) { r.flags = (r.flags || []).filter(function (c) { return c !== f.번호; }); }); });
+  return flags.filter(function (f) { return drop.indexOf(f) === -1; }).map(function (f) {
+    var w = FIN_PLAIN_WHY_[f.번호] || []; if (w[0]) f.까닭 = w[0]; if (w[1]) f.준비 = w[1];
+    ['갈래', '짚을것', '까닭', '준비'].forEach(function (k) { f[k] = finPlain_(f[k]); });
+    if (f.want) f.want = Object.assign({}, f.want, { 무엇: finPlain_(f.want.무엇), 왜: finPlain_(f.want.왜) });
+    return f;
+  });
+}
 function finRvBase_(U, taxpayer) {
+  if (U.상속아님) { var bb = Object.assign({}, U.base || {}); delete bb.상속개시일; delete bb.상속개시시각; var BB = finRvBase_({ base: bb }, taxpayer); BB.상속아님 = true; return BB; }
   var b = U.base || {}, num = function (k) { var v = finRvNum_(b[k]); return v != null && v > 0 ? v : FIN_RV_DEF_[k]; };
   // 상속개시일 — 세무사님 값 > 사건 서류에서 짐작한 값(U.guess — FinDocs.js: 사망진단서 → 기본증명서 → 초본 → 분할협의서 → 넥스 보고서 → 의뢰 메모)
   //  [2026.11.26] 세무사님 값 > 넥스 답(U.nexV 「base:상속개시일」) > 서류 짐작
@@ -4318,6 +4348,7 @@ function finRvAnalyze_(R, U, opt) {
     if (m[2] === '갈래' && !x.갈래) { if (!x._넥스갈래) x._짐작GAS = x.짐작 || ''; x.짐작 = String(o.v); x._넥스갈래 = o.why || '넥스'; }
     if (m[2] === '관계' && !x.관계) { if (!x._넥스관계) x._관계GAS = x.관계짐작 || ''; x.관계짐작 = String(o.v); x._넥스관계 = o.why || '넥스'; }
   });
+  if (B.상속아님) rels.forEach(function (x) { if (!x.갈래 && x.짐작 === '상속인') x.짐작 = '상속인 아닌 가족·친척'; }); // 상속 사건이 아니면 상속인 짐작은 가족일 뿐이다
   R.forEach(function (r) {
     var u = urow(r); if (!u.상대 || relBy(u.상대)) return;
     rels.push({ 이름: String(u.상대).trim(), 갈래: '', 짐작: '', 관계: '', 별칭: [], 계좌: [], 출처: '세무사님이 거래 칸에 적으심', 상태: '갈래를 골라 주세요' });
@@ -4545,7 +4576,7 @@ function finRvAnalyze_(R, U, opt) {
   var s13 = [];
   fam.forEach(function (x) {
     var heir = lane(x) === '상속인', yrs = heir ? 10 : 5, L = R.filter(function (r) { return r.party === x && r.own && !r.inner; });
-    var inWin = L.filter(function (r) { return finRvBefore_(r, B, yrs); });
+    var inWin = B.상속아님 ? L : L.filter(function (r) { return finRvBefore_(r, B, yrs); });
     var by = {}; L.forEach(function (r) { var y = r.d.slice(0, 4), o = by[y] || (by[y] = { 나감: 0, 들어옴: 0, 줄: 0 }); o.나감 += r.out || 0; o.들어옴 += r.in || 0; o.줄++; });
     var outW = inWin.reduce(function (s, r) { return s + (r.out || 0); }, 0), inW = inWin.reduce(function (s, r) { return s + (r.in || 0); }, 0);
     // [2026.11.25] 그 가운데 생계비·가족비·경조비(사회통념 범위면 증여 아님 — §46 5호·시행령 §35④) — 해마다 합계도
@@ -4555,8 +4586,8 @@ function finRvAnalyze_(R, U, opt) {
     s13.push({ x: x, heir: heir, yrs: yrs, by: by, 나감: outW, 들어옴: inW, 순액: outW - inW, 줄: inWin.length, 확정: !!x.갈래, rows: L, 사회통념: normW, 사회통념해마다: normBy });
     if (T.사회통념한도) Object.keys(normBy).forEach(function (y) { if (normBy[y] > T.사회통념한도) fl('C8', 'norm:' + x.이름 + ':' + y, { 갈래: 'C 사전증여(§13)', 짚을것: x.이름 + ' ' + y + '년 생계비·가족비·경조비 ' + finRvWon_(normBy[y]) + '원 — 정하신 사회통념 한도(' + finRvWon_(T.사회통념한도) + '원) 넘음', 날짜: y, 금액: normBy[y], 상대: x.이름, 까닭: '넘는 몫은 사회통념상 인정되는 생활비·교육비로 보기 어려울 수 있다(§46 5호)', 준비: '그 해 쓰임(교육비 영수증·생활 사정)', rows: L.filter(function (r) { return isNorm(r) && r.d.slice(0, 4) === y; }) }); });
     if (!L.length) return;
-    if (outW >= T.큰돈) fl('A3', 'rel:' + x.이름, { 갈래: 'A 자료 빈틈', 짚을것: x.이름 + '(' + lane(x) + ') 쪽 계좌 자료', 날짜: '', 금액: outW, 상대: x.이름, 까닭: '도착한 쪽(관련인 계좌)은 납세자가 내지 않지만 조사에서 볼 수 있다[확인 필요 — 조회 근거 조문]', 준비: x.이름 + ' 계좌의 받은 날 전후 내역·쓰임', want: { 무엇: x.이름 + ' 계좌 — 피상속인에게서 받은 날 전후 내역·쓰임', 왜: yrs + '년 안 ' + finRvWon_(outW) + '원 받음', 고를것: true } });
-    fl('C1', 'rel:' + x.이름, { 갈래: 'C 사전증여(§13)', 짚을것: x.이름 + '(' + lane(x) + (x.갈래 ? '' : ' — 짐작') + ')에게 간 돈 — ' + yrs + '년 안', 날짜: inWin.length ? inWin[0].d + ' ~ ' + inWin[inWin.length - 1].d : '', 금액: outW, 상대: x.이름, 까닭: '나감 ' + finRvWon_(outW) + ' · 들어옴 ' + finRvWon_(inW) + ' · 순액 ' + finRvWon_(outW - inW) + '원(' + inWin.length + '줄) — 증여·대여·생활비 판단', 준비: '차용증·이자·상환 내역, 생활비라면 쓰임', rows: inWin });
+    if (outW >= T.큰돈) fl('A3', 'rel:' + x.이름, { 갈래: 'A 자료 빈틈', 짚을것: x.이름 + '(' + lane(x) + ') 쪽 계좌 자료', 날짜: '', 금액: outW, 상대: x.이름, 까닭: '도착한 쪽(관련인 계좌)은 납세자가 내지 않지만 조사에서 볼 수 있다[확인 필요 — 조회 근거 조문]', 준비: x.이름 + ' 계좌의 받은 날 전후 내역·쓰임', want: { 무엇: x.이름 + ' 계좌 — 피상속인에게서 받은 날 전후 내역·쓰임', 왜: (B.상속아님 ? '전체 기간 ' : yrs + '년 안 ') + finRvWon_(outW) + '원 받음', 고를것: true } });
+    fl('C1', 'rel:' + x.이름, { 갈래: 'C 사전증여(§13)', 짚을것: x.이름 + '(' + lane(x) + (x.갈래 ? '' : ' — 짐작') + ')에게 간 돈 — ' + (B.상속아님 ? '전체 기간' : yrs + '년 안'), 날짜: inWin.length ? inWin[0].d + ' ~ ' + inWin[inWin.length - 1].d : '', 금액: outW, 상대: x.이름, 까닭: '나감 ' + finRvWon_(outW) + ' · 들어옴 ' + finRvWon_(inW) + ' · 순액 ' + finRvWon_(outW - inW) + '원(' + inWin.length + '줄) — 증여·대여·생활비 판단', 준비: '차용증·이자·상환 내역, 생활비라면 쓰임', rows: inWin });
     var rp = L.filter(function (r) { return r.repeat && r.out > 0; });
     if (rp.length >= 3) fl('C2', 'rel:' + x.이름, { 갈래: 'C 사전증여(§13)', 짚을것: x.이름 + '에게 매달 같은 금액', 날짜: rp[0].d + ' ~ ' + rp[rp.length - 1].d, 금액: rp.reduce(function (s, r) { return s + r.out; }, 0), 상대: x.이름, 까닭: '나눠 준 증여로 볼 수 있다 — 생활비·부양인지', 준비: '생활비·부양 사정', rows: rp });
     L.filter(function (r) { return r.in >= T.큰돈; }).forEach(function (r) { fl('C5', r.k, { 갈래: 'C 사전증여(§13)', 짚을것: x.이름 + '에게서 들어온 돈', 날짜: r.d, 금액: r.in, 상대: x.이름, 까닭: '빌려준 돈을 돌려받은 것인지, 거꾸로 준 것인지', 준비: '성격', rows: [r] }); });
@@ -4706,6 +4737,7 @@ function finRvAnalyze_(R, U, opt) {
   var fdx = { B: B, R: R, accts: acctList, rels: rels, s13: s13, s15: s15 };
   finFdFlags_(fl, fdx, U);
   finDocFlags_(fl, B, U, rels, acctList);
+  if (B.상속아님) { flags = finPlainFlags_(flags); s15 = []; s13 = []; s15d = []; }
   // 짚을 곳 중요도(금액 × 배운 성적)
   flags.forEach(function (f) { var r0 = (f.rows || [])[0]; f.성격열쇠 = r0 ? (r0.nature || '') : ''; var sc = finLnScore_(f, opt.learn); f.중요도 = sc.점수; f.배움 = sc.배움; if (sc.배움) learnUsed.flags++; });
   var order2 = finFdAuditCase_(U) ? { F: 0, E: 1, A: 2, B: 3, C: 4, D: 5 } : { A: 0, B: 1, C: 2, D: 3, E: 4, F: 5 }; // [2026.11.26] 조사 사건은 조사청이 묻는 곳·신고와 다른 곳이 맨 위
@@ -4870,8 +4902,14 @@ function finRvNameGuess_(w) {
   return /카드|보험|생명|화재|손해|증권|투자|은행|금고|신협|저축|캐피탈|공제|적금|예금|펀드|신탁|뱅크|페이/.test(w) ? '금융기관·보험' : /병원|의원|요양|약국|치과|한의|메디|의료/.test(w) ? '병원·요양' : /세무서|구청|시청|군청|국세|지방세|한전|전기|가스|수도|관리비|통신|KT|SKT|LGU|건강보험|국민연금|지로/.test(w) ? '공과금·세금' : /급여|보수|수당|휴가비|성과급|퇴직|연금/.test(w) ? '그 밖 거래처' : /교회|성당|사찰|선교|교구|수녀원|불교|교당/.test(w) ? '그 밖 거래처' : /^[가-힣]{1,4}(비|료|값)$/.test(w) || /자산|입금|출금|이체|해지|결산/.test(w) ? '그 밖' : '';   // 쓰임 글자·거래 글자(글자인식 찌꺼기 「3. 자산입」 등)
 }
 // ---------- 시트 쓰기 ----------
+var FIN_PLAIN_ON_ = false; // 지금 쓰는 시트가 상속 아닌 사건인가(finRvWrite_가 정함)
 function finRvTab_(ss, title, hdr, data, o) {
   o = o || {};
+  if (FIN_PLAIN_ON_) {
+    if (o.note) o = Object.assign({}, o, { note: finPlain_(o.note) });
+    var keep = hdr.map(function (h) { return h === '열쇠' || /✎$/.test(h); }); // 열쇠와 적는 칸은 다시 읽으므로 그대로
+    data = data.map(function (r) { return r.map(function (v, i) { return keep[i] ? v : finPlain_(v); }); }); hdr = hdr.map(function (h, i) { return keep[i] ? h : finPlain_(h); });
+  }
   var sh = ss.getSheetByName(title);
   if (sh) { try { sh.getRange(1, 1, sh.getMaxRows(), sh.getMaxColumns()).breakApart(); } catch (e) {} sh.clear(); try { sh.getDataRange().clearDataValidations(); } catch (e) {} }
   else {
@@ -4903,6 +4941,7 @@ function finRvTab_(ss, title, hdr, data, o) {
   return sh;
 }
 function finRvWrite_(ss, A, U, ctx) {
+  FIN_PLAIN_ON_ = !!A.B.상속아님;
   var X = ctx.X, sh = X.sh, I = X.I, nRow = X.V.length - 1;
   // 읽은 뒤 세무사님이 줄 차례를 바꾸셨으면(정렬) 칸이 어긋나므로 쓰지 않고 다음 번에 다시
   if (sh.getLastRow() - 1 !== nRow) return { moved: true };
@@ -5046,7 +5085,7 @@ function finRvWrite_(ss, A, U, ctx) {
   var big = list.filter(function (r) { return r.out >= B.T.목록기준; }), small = list.filter(function (r) { return r.out < B.T.목록기준; });
   var t15 = s15rows.concat([['날짜 · 계좌 · 상대 · 성격 · 기간', '금액', '소명(자동·추가) · 메모']]).concat(big.map(function (r) { var u = U.rows[r.k] || {}; return [[r.d, r.acct, r.party ? r.party.이름 : r.best ? r.best.raw : '', u.성격 || r.nature || '', r.period].filter(String).join(' · '), r.out, [r.smNo ? '소명 아님' : r.smText ? (r.smWho === 'nex' ? '넥스(잠정): ' : '추가: ') + r.smText : r.smWhy ? 'GAS: ' + r.smWhy : '소명 없음', u.메모 || ''].filter(String).join(' · ')]; }));
   if (small.length) t15.push(['그 밖 ' + small.length + '줄(' + finRvWon_(B.T.목록기준) + '원 아래)', small.reduce(function (s, r) { return s + r.out; }, 0), '']);
-  finRvTab_(ss, '추정상속(§15)', ['항목', '금액', '설명'], t15, { money: [1], note: '근거 지침: 상속_추정상속재산_처분인출.md · 계좌거래내역_분석.md 5절. 거래 탭 「소명 ✎」 한 칸 — 파란 「GAS · …」은 GAS 자동소명, 보라 「넥스 · …」은 넥스 답(잠정), 세무사님이 적으신 검정 글은 추가소명, 「아님」이면 뺌. 소명 여부의 최종 판단은 세무사님.' });
+  if (!B.상속아님) finRvTab_(ss, '추정상속(§15)', ['항목', '금액', '설명'], t15, { money: [1], note: '근거 지침: 상속_추정상속재산_처분인출.md · 계좌거래내역_분석.md 5절. 거래 탭 「소명 ✎」 한 칸 — 파란 「GAS · …」은 GAS 자동소명, 보라 「넥스 · …」은 넥스 답(잠정), 세무사님이 적으신 검정 글은 추가소명, 「아님」이면 뺌. 소명 여부의 최종 판단은 세무사님.' });
 
   // 사전증여(§13)
   var t13 = [];
@@ -5057,7 +5096,7 @@ function finRvWrite_(ss, A, U, ctx) {
     Object.keys(s.by).sort().forEach(function (y) { var o = s.by[y]; t13.push(['', '', '', y + '년', o.나감, o.들어옴, o.나감 - o.들어옴, o.줄]); });
     A.bundles.filter(function (b) { return b.상대 === s.x.이름; }).forEach(function (b) { t13.push(['', '', '', '묶음: ' + b.이름 + (b.판단 ? ' — ' + b.판단 : b.판단넥스 ? ' — ' + b.판단넥스 + '(넥스, 잠정)' : ' — 판단 전'), b.나감, b.들어옴, b.순액, b.줄]); });
   });
-  finRvTab_(ss, '사전증여(§13)', ['관련인', '갈래', '합산 기간', '해·묶음', '나감', '들어옴', '순액(나감−들어옴)', '줄'], t13, { money: [4, 5, 6], text: [3], note: '상증법 §13① — 상속인 10년·그 밖 5년(신고 여부 무관). 증여·대여·생활비 판단은 세무사님(묶음 탭 판단 ✎). 지침: 상속_사전증여재산_합산.md · 계좌거래내역_분석.md 6절.' });
+  if (!B.상속아님) finRvTab_(ss, '사전증여(§13)', ['관련인', '갈래', '합산 기간', '해·묶음', '나감', '들어옴', '순액(나감−들어옴)', '줄'], t13, { money: [4, 5, 6], text: [3], note: '상증법 §13① — 상속인 10년·그 밖 5년(신고 여부 무관). 증여·대여·생활비 판단은 세무사님(묶음 탭 판단 ✎). 지침: 상속_사전증여재산_합산.md · 계좌거래내역_분석.md 6절.' });
 
   // [2026.11.25] 증감분석·분석대상자·대상자별 거래(옛 「흐름」·「관련인」을 바꿈 — FinTarget.js)
   finTgWrite_(ss, A, U);
@@ -5102,6 +5141,7 @@ function finRvWrite_(ss, A, U, ctx) {
     ['사회통념한도', b0.사회통념한도 || '', '', B.T.사회통념한도 || '', '한 사람에게 한 해 생계비·가족비 합계가 이 금액을 넘으면 짚을 곳 C8로(상증법 §46 5호 「사회통념상 인정되는」 — 법에 정한 금액 없음). 비워 두시면 사람별·해마다 합계만 보임'],
     ['보고서저절로', b0.보고서저절로 || '', '', /^(아니오|아니요|끔)$/.test(String(b0.보고서저절로 || '').trim()) ? '' : '예', '「아니오」면 보고서/개별검토서_금융거래.md를 저절로 만들거나 고치지 않음(GAS 칸만 고치고 세무사님·넥스 문단은 안 건드림)']
   ];
+  if (B.상속아님) baseRows = baseRows.filter(function (r) { return !/^(상속개시일|상속개시시각|목록기준|직전일|사회통념한도)$/.test(r[0]); });
   var cWho = [], needC = A._askD ? [[1, 1]] : []; needLog['사건 기준'] = needC.length; if (A._askD) pos['ask:D'] = ['사건 기준', 3, 2];
   var cRows = baseRows.map(function (r) { var g = typeof r[3] === 'number' ? finRvWon_(r[3]) : r[3], sv = finCellShow_(r[1], r[2], g); cWho.push(sv.who); return [r[0], sv.t, r[4], r[0]]; });
   finRvTab_(ss, '사건 기준', ['항목', '값 ✎', '설명', '열쇠'], cRows, { text: [1, 3], need: needC, who: [{ col: 1, whos: cWho }], note: '바탕이 노란 「값 ✎」만 정하실 곳입니다(「여쭐 것」에 오른 곳). 파란 「GAS · 」 값은 GAS가 지금 쓰는 값(서류에서 짐작하거나 정해 둔 기준) — 바꾸실 때만 고쳐 적으십시오.' + whoNote2 });
@@ -5265,6 +5305,7 @@ function finRvRun_(c, folder, st, opt) {
   var decedent = String((U.base || {}).피상속인 || '').trim() || finTaxpayer_(folder.getName(), c);
   // [2026.11.25] 사건 서류(사망진단서·가족관계증명서·초본·분할협의서·차용증·의뢰 메모·넥스 보고서) → 상속개시일·상속인 짐작·관계·빌려준 돈(FinDocs.js)
   //  계약서 짐작보다 먼저 — 가족으로 정해진 사람은 계약서 서명란 짐작이 덮지 않는다(finTgContractRels_가 가족 짐작은 건드리지 않음)
+  finKindSet_(c, folder.getName(), U);
   U.clientName = ((/^([^(]+)\(/.exec(folder.getName()) || [])[1] || '').trim(); U.caseFolder = folder.getName(); // [2026.11.26] 조사·경정·불복 사건 가름(FinFiled.js)
   try { if (finDocsScan_(folder, U, budgetAt)) famChanged = true; if (finDocsApply_(U, decedent)) famChanged = true; } catch (e) {}
   // [2026.11.25] 사건 폴더 계약서(임대차·매매)에서 주요 거래대상자 · 다른 사건에서 배운 것(자체 학습)
@@ -5282,7 +5323,7 @@ function finRvRun_(c, folder, st, opt) {
   var X = finRvRead_(ss); if (!X) return { skip: (st && st.s && st.s.writing ? '합친 시트를 새로 쓰는 중(다 쓴 탭 ' + (st.s.writing.다쓴탭 || 0) + '개) — 다 쓰면 이어서 다시 셈' : '합친 시트에 「거래」 탭이 없음 — 다음에 돌 때 시트를 다시 씀(밤 0시 또는 「지금 다시 셈」)') + ' · 적은 답은 보관됨(사라지지 않음)' };
   finRvExcelApply_(X.R, U);
   var notTx = (last.확인 || []).filter(function (k) { return k.종류 === '거래내역 아님'; });
-  var who = finLgWho_(finLgBook_(c.id || c.고객ID), folder.getName(), c.고객명 || c.사건명, X.R), day = finLgDay_(c, U), ro = { taxpayer: who.이름, notTx: notTx, learn: LN };
+  var who = finLgWho_(finLgBook_(c.id || c.고객ID), folder.getName(), c.고객명 || c.사건명, X.R, U.상속아님), day = finLgDay_(c, U), ro = { taxpayer: who.이름, notTx: notTx, learn: LN };
   var raw = finFixClone_(X.R), V = U, A;
   var A0 = finRvAnalyze_((FX.length || WD.length) ? finFixClone_(X.R) : X.R, U, ro); // 고침 없는 셈 — 보관할 사람 표와 배울 것은 이것으로
   if (FX.length || WD.length) { V = finFixApply_(finFixClone_(U), FX, X.R, WD); A = finRvAnalyze_(X.R, V, ro); } else A = A0;
@@ -5316,7 +5357,7 @@ function finRvSummary_(A) {
   var cnt = {}; A.flags.forEach(function (f) { var g = f.번호.charAt(0); cnt[g] = (cnt[g] || 0) + 1; });
   var open = A.flags.filter(function (f) { return !/소명 됨|해당 없음/.test(f.상태 || f.상태넥스 || f.상태답안 || ''); /* 세무사님 칸이 비면 GAS 답안대로 */ });
   return {
-    상속개시일: A.B.D || '', 피상속인: A.B.피상속인,
+    상속개시일: A.B.D || '', 피상속인: A.B.피상속인, 상속아님: A.B.상속아님 || undefined,
     추정상속: A.s15.map(function (s) { return { 기간: s.y + '년', 순인출: s.순, 기준넘음: s.넘음, 자동소명액: s.자동, 추가소명액: s.추가, 소명액: s.소명, 미소명: s.미소명, 추정액: s.추정 }; }),
     사전증여: A.s13.map(function (s) { return { 관련인: s.x.이름, 갈래: (s.x.갈래 || s.x.짐작 || '') + (s.확정 ? '' : '(짐작)'), 합산기간: s.yrs + '년', 나감: s.나감, 들어옴: s.들어옴, 순액: s.순액 }; }),
     짚을곳: { A: cnt.A || 0, B: cnt.B || 0, C: cnt.C || 0, D: cnt.D || 0, E: cnt.E || 0, F: cnt.F || 0, 남은것: open.length },
@@ -5626,7 +5667,7 @@ function finFixRun_(D, fix) {
   var A = finRvAnalyze_(R, U, { taxpayer: D.taxpayer, notTx: finFixClone_(D.notTx || []), learn: finFixClone_(D.learn || null) });
   var rows = finFixRows_(A, U);
   var 사람표 = A.rels.map(function (x) { return { 이름: x.이름, 갈래: x.갈래 || x.짐작 || '', 정함: !!x.갈래, 관계: x.관계 || x.관계짐작 || '', 일가: finFixHouseOf_(x, U) }; });
-  var 기준 = { 피상속인: A.B.피상속인 || '', 상속개시일: A.B.D || '', 큰돈: A.B.T.큰돈, 시각: A.B.Dt || '' };
+  var 기준 = { 상속아님: A.B.상속아님 || undefined, 피상속인: A.B.피상속인 || '', 상속개시일: A.B.D || '', 큰돈: A.B.T.큰돈, 시각: A.B.Dt || '' };
   var F1 = finFixFlow_(rows, '누구', 기준, 사람표), F2 = finFixFlow_(rows, '일가', 기준, 사람표);
   rows.forEach(function (r) { r.큼 = !!(r.일가 ? F2 : F1).큰줄[r.k]; });
   return { rows: rows, 사람: F1.표, 일가: F2.표.filter(function (x) { return x.이름; }), s15: A.s15, s13: A.s13,

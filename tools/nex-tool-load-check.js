@@ -31,23 +31,23 @@ const LATER = ev('NX_TOOL_LATER_');
 
 // ── ① 가상 사건마다 꼭 있어야 할 도구 · 이름만 둬야 할 도구
 const ALWAYS = 'case_ledger case_files file_read ledger_read case_status case_view case_read doc_facts calc_fill calc_scenario case_link read_drive_file list_drive_folder search_drive_text save_file_to_folder edit_drive_file export_to_google_doc report_parts lookup_statute_article law_lookup search_tax_precedent find_tax_cases lookup_nts_ruling find_judgment job_lookup job_propose_action screen_action filing_chain report_capability_gap browse_tax_calculators load_business_manager close_question update_work_case_status tool_search_tool_bm25 web_search'.split(' ');
-const LAND = 'judge_tax_relief lookup_official_price lookup_real_estate_price lookup_building_register lookup_land_info lookup_adjusted_area', FILE = 'yangdo_korea hometax wetax office_form', BANK = 'bank_merge bank_note', BIZ = 'biz_vat_calc biz_inc_calc biz_corp_calc biz_adj_calc biz_wht_calc biz_ye_calc biz_ins_calc biz_pay_collect wehago';
+const LAND = 'judge_tax_relief lookup_official_price lookup_real_estate_price lookup_building_register lookup_land_info lookup_adjusted_area', FILE = 'yangdo_korea hometax wetax office_form', BANK = 'bank_merge bank_note', /* [2027-01-02] 통장을 보는 사건 — 읽기와 의뢰만, 답 적기는 맡은 팀 */ ASK = 'bank_merge work_order', BIZ = 'biz_vat_calc biz_inc_calc biz_corp_calc biz_adj_calc biz_wht_calc biz_ye_calc biz_ins_calc biz_pay_collect wehago';
 const rows = [
   // 이름, 세목, 업무유형, 말씀, 있어야, 없어야, 글자 한도
   ['양도 신고', 'transfer', '신고', '이 사건 처리하자', 'calculate_transfer_tax ' + LAND + ' ' + FILE, BIZ + ' ' + BANK, 105000],
   ['양도 신고(물음)', '양도', '신고', '취득가액 근거가 뭐냐', 'calculate_transfer_tax ' + LAND, BIZ + ' ' + BANK + ' yangdo_korea', 95000],
-  ['상속 신고', 'inheritance', '신고', '이 사건 처리하자', 'calculate_inheritance_tax ' + LAND + ' ' + FILE + ' ' + BANK, BIZ, 110000],
+  ['상속 신고', 'inheritance', '신고', '이 사건 처리하자', 'calculate_inheritance_tax ' + LAND + ' ' + FILE + ' ' + ASK, BIZ + ' bank_note', 110000],
   ['증여 신고', 'gift', '신고', '이 사건 처리하자', 'calculate_gift_tax ' + LAND + ' ' + FILE, BIZ + ' ' + BANK, 90000],
   ['기장 종소', 'income', '신고', '이 사건 처리하자', BIZ + ' hometax wetax office_form', 'yangdo_korea calculate_transfer_tax ' + BANK, 82000],
   ['기장 사업', '사업', '', '이번 달 급여 봐라', BIZ + ' hometax', 'yangdo_korea ' + BANK, 82000],
   ['양도 자문', 'transfer', '자문', '이 사건 검토하자', 'calculate_transfer_tax calculate_tax_plan_compare ' + LAND, BIZ + ' yangdo_korea gemini_ask', 98000],
-  ['양도 세무조사', 'transfer', '세무조사', '이 사건 검토하자', 'calculate_transfer_tax poa_form office_form ' + LAND + ' ' + BANK, BIZ + ' yangdo_korea', 104000],
-  ['불복', '불복', '이의신청', '이 사건 검토하자', 'poa_form office_form ' + LAND + ' ' + BANK, BIZ + ' yangdo_korea gemini_ask', 78000],
+  ['양도 세무조사', 'transfer', '세무조사', '이 사건 검토하자', 'calculate_transfer_tax poa_form office_form ' + LAND + ' ' + ASK, BIZ + ' yangdo_korea bank_note', 104000],
+  ['불복', '불복', '이의신청', '이 사건 검토하자', 'poa_form office_form ' + LAND + ' ' + ASK, BIZ + ' yangdo_korea gemini_ask bank_note', 78000],
   ['종부', '종부', '신고', '이 사건 처리하자', 'biz_jong_calc hometax office_form ' + LAND, 'wehago biz_vat_calc yangdo_korea ' + BANK, 75000],
   // 말씀으로 꺼내기 — 실제 쓰임(12월)에서 나온 것
   ['양도 + 위하고', 'transfer', '자문', '위하고에서 전표 찾아 봐라', 'wehago', '', 0],
   ['양도 + 부가세', 'transfer', '신고', '오피스텔 건물분 부가가치세를 검토하라', 'biz_vat_calc hometax', '', 0],
-  ['양도 + 통장', 'transfer', '신고', '통장에서 잔금 받은 날을 찾아라', BANK, '', 0],
+  ['양도 + 통장', 'transfer', '신고', '통장에서 잔금 받은 날을 찾아라', BANK + ' work_order', '', 0],
   ['증여 + 양코', 'gift', '상담', '양코 입력해라', 'yangdo_korea', '', 0],
   ['상속 + 메일', 'inheritance', '신고', '메일에서 받은 서류 찾아라', 'search_emails', '', 0]
 ];

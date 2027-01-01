@@ -106,7 +106,7 @@
     var f = L.f;
     $('flBar').innerHTML = '<input id="flQ" type="search" placeholder="글·이름·금액" style="width:100px" value="' + esc(f.q) + '">' +
       '<select id="flAcct" style="width:118px"><option value="">모든 통장</option>' + L.X.accts.map(function(a){ return '<option value="' + esc(a.acct) + '">' + esc(acctNm(a)) + ' (' + a.줄 + '줄)</option>'; }).join('') + '</select>' +
-      '<select id="flPer"><option value="">전체 기간</option><option value="1">사망 전 1년</option><option value="2">사망 전 2년</option><option value="x">직접 정하기</option></select>' +
+      '<select id="flPer"><option value="">전체 기간</option>' + (L.X.기준.상속아님 ? '' : '<option value="1">사망 전 1년</option><option value="2">사망 전 2년</option>') + '<option value="x">직접 정하기</option></select>' +
       '<span id="flDays" hidden><input id="flA" type="date"> ~ <input id="flB" type="date"></span>' +
       '<select id="flDir" style="width:112px"><option value="">들어온 돈·나간 돈</option><option value="out">나간 돈만</option><option value="in">들어온 돈만</option></select>' +
       '<select id="flBig"><option value="">큰돈·작은 돈</option><option value="y">큰돈만</option><option value="n">작은 돈만</option></select>' +
@@ -123,7 +123,7 @@
     });
     if (L.새) h += '<div class="fl-ask"><b>' + esc(L.새.글) + '</b><button type="button" class="fl-btn go" data-fl="take">새 셈으로 바꾸기</button><span class="fm-sub">누르시기 전에는 지금 표가 그대로입니다. 고치신 것은 새 표에도 남습니다.</span></div>';
     $('flAsk').innerHTML = h;
-    $('flSum').innerHTML = '<div class="fl-sum"><span>피상속인 <button type="button" class="fl-btn" data-fl="base" data-k="피상속인">' + esc(b.피상속인 || '적어 주세요') + '</button></span><span>사망일 <button type="button" class="fl-btn" data-fl="base" data-k="상속개시일">' + esc(b.상속개시일 || '적어 주세요') + '</button></span>' +
+    $('flSum').innerHTML = '<div class="fl-sum"><span>' + (b.상속아님 ? '계좌 주인' : '피상속인') + ' <button type="button" class="fl-btn" data-fl="base" data-k="피상속인">' + esc(b.피상속인 || '적어 주세요') + '</button></span>' + (b.상속아님 ? '' : '<span>사망일 <button type="button" class="fl-btn" data-fl="base" data-k="상속개시일">' + esc(b.상속개시일 || '적어 주세요') + '</button></span>') +
       '<span>큰돈 기준(이레 합쳐) <button type="button" class="fl-btn" data-fl="base" data-k="큰돈">' + esc(E.finFixWon_(b.큰돈)) + '</button></span>' +
       X.s15.map(function(s){ return '<span>사망 전 ' + s.y + '년 — 소명 안 된 돈 <b>' + n(s.미소명 || 0).concat(s.미소명 ? '' : '0') + '</b>원 · 추정상속재산 <b style="color:#c62828">' + (n(s.추정) || '0') + '</b>원</span>'; }).join('') +
       '<button type="button" class="fl-btn" data-fl="fixes"' + (mine().length ? '' : ' disabled') + '>고치신 것 ' + mine().length + '가지</button><button type="button" class="fl-btn" data-fl="words">낱말표</button><span id="flSave" class="fm-sub">' + (PEND ? '저장하는 중…' : '') + '</span></div><div id="flBase"></div>';
@@ -425,6 +425,7 @@
     if (!L.물음.some(function(q){ return q.무엇 === k; }) && String(L.X.기준[k] || '').replace(/,/g, '') === String(v).replace(/,/g, '')) return toast('지금 값과 같습니다.');
     L.물음 = L.물음.filter(function(q){ return q.무엇 !== k; }); apply([f]);
     var path = { 피상속인: 'i.deceasedName', 상속개시일: '기준일' }[k];
+    if (L.X.기준.상속아님) path = ''; // 상속이 아닌 사건의 장부에 피상속인을 적지 않는다
     if (path && typeof window.nxSaveLater_ === 'function') window.nxSaveLater_('case_proc', { caseId: L.caseId, by: '세무사님', step: 'ledgerSet', path: path, value: v, kind: '세무사님', estimate: false }, { key: 'ledger_' + L.caseId, label: k, onDone: function(res){ if (res && res.ok === false) toast('사건 장부에는 적지 못했습니다 — ' + (res.message || res.error || ''), 'error'); } });
   }
   function take(){
@@ -457,7 +458,7 @@
     else if (a === 'more') { L.show += 300; rows(true); } else if (a === 'take') take();
     else if (a === 'clear') { L.f = { q:'', acct:'', per:'', a:'', b:'', min:'', dir:'', big:'' }; L.pick = ''; L.mem = ''; draw(); }
     else if (a === 'ask') setBase(L.물음[+t.getAttribute('data-i')].무엇, v);
-    else if (a === 'base') { var k = t.getAttribute('data-k'), b = L.X.기준[k] || ''; $('flBase').innerHTML = '<form class="fl-ask" data-fl-base="' + k + '"><b>' + (k === '큰돈' ? '큰돈 기준 (3000 = 3,000만원)' : k === '상속개시일' ? '사망일' : '피상속인 이름') + '</b><input ' + (k === '상속개시일' ? 'type="date"' : '') + ' value="' + esc(k === '큰돈' ? n(b) : b) + '"><button type="submit" class="fl-btn go">정하기</button></form>'; $('flBase').querySelector('input').focus(); }
+    else if (a === 'base') { var k = t.getAttribute('data-k'), b = L.X.기준[k] || ''; $('flBase').innerHTML = '<form class="fl-ask" data-fl-base="' + k + '"><b>' + (k === '큰돈' ? '큰돈 기준 (3000 = 3,000만원)' : k === '상속개시일' ? '사망일' : L.X.기준.상속아님 ? '계좌 주인 이름' : '피상속인 이름') + '</b><input ' + (k === '상속개시일' ? 'type="date"' : '') + ' value="' + esc(k === '큰돈' ? n(b) : b) + '"><button type="submit" class="fl-btn go">정하기</button></form>'; $('flBase').querySelector('input').focus(); }
     else if (a === 'sel') { var key = t.closest('tr').getAttribute('data-k'); if (t.checked) L.sel[key] = 1; else delete L.sel[key]; multi(); }
     else if (a === 'all') { L.V.slice(0, L.show).forEach(function(r){ if (t.checked) L.sel[r.k] = 1; else delete L.sel[r.k]; }); Array.prototype.forEach.call(document.querySelectorAll('#flRows [data-fl="sel"]'), function(c){ c.checked = t.checked; }); multi(); }
   });

@@ -774,7 +774,7 @@
           var host = c.body.querySelector('.nxfp-host'); host.querySelector('.nxai-cp-tools').innerHTML = '';
           NXAI_PDFDOC_.openTidy({ caseId: k.id, case: { id: k.id, 폴더ID: k.folderId, 사건명: k.name, 고객명: k.client }, bubble: host, files: [] });
         });
-        if (/상속/.test(k.name || '') && typeof window.nxFinMergeOpen_ === 'function') put(g3, '💰 금융거래 다시 셈', '이 사건 금융거래 합치기·검토(0원)', function(){ closeCur_(); window.nxFinMergeOpen_(k.id, k.name); });
+        if (typeof window.nxFinMergeOpen_ === 'function') put(g3, '💰 금융거래 다시 셈', '이 사건 금융거래 합치기·검토(0원)', function(){ closeCur_(); window.nxFinMergeOpen_(k.id, k.name); });
       }
       var g4 = grp('넥스(AI)');
       if (typeof nxAiAddFileAttachment_ === 'function') put(g4, '🤖 넥스에게 묻기', '고른 파일을 넥스 창에 붙입니다 — 보내면 비용이 듭니다', function(){

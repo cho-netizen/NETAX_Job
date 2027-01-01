@@ -202,7 +202,7 @@ function finTgWrite_(ss, A, U) {
   var hdr = ['구간·해·분기·달', '시작 전체 잔액', '끝 전체 잔액', '실제 증감(자료 시작 뺌)', '바깥에서 들어옴', '바깥으로 나감', '경상 수입(이자·연금·임대)', '경상 지출(생활비·공과금·카드)', '쓰임 안 보이는 유출(현금·그 밖·본인 다른 계좌)', '관련인으로 간 돈', '안에서 옮김', '자료 시작 더함', '잔액 끊김'];
   var blank = hdr.map(function () { return ''; }), title = function (t) { var r = blank.slice(); r[0] = t; return r; };
   if (C.segs.length) { rows.push(title('■ 상속개시일(' + B.D + ') 기준 구간')); C.segs.forEach(function (f) { rows.push(fr(f)); }); rows.push(blank); }
-  else rows.push(title('■ 상속개시일이 없어 구간표를 못 만듦 — 「사건 기준」 탭에 적어 주세요(아래 해마다는 그대로)'));
+  else if (!B.상속아님) rows.push(title('■ 상속개시일이 없어 구간표를 못 만듦 — 「사건 기준」 탭에 적어 주세요(아래 해마다는 그대로)'));
   rows.push(title('■ 크게 줄어든 구간 — 최고점에서 ' + finRvWon_(B.T.큰돈 * 3) + '원 넘게 줄었다가 되오른 곳(' + C.drops.length + '곳)'));
   if (!C.drops.length) rows.push(title('  없음'));
   C.drops.forEach(function (d) {

@@ -28,11 +28,12 @@ function finLgSame_(a, b) {
   return true;
 }
 /** @returns {이름, 어디서, 물음} — 서로 다르면 물음을 붙인다(통장 예금주와 맞는 쪽을 먼저 쓴다) */
-function finLgWho_(book, folderName, client, R) {
-  var paren = (/\(([^)]+)\)/.exec(String(folderName || '')) || [])[1] || '', cnt = {};
+function finLgWho_(book, folderName, client, R, 남) {
+  if (남) book = finLgName_(client); // 상속이 아닌 사건은 고객이 곧 계좌 주인
+  var paren = 남 ? '' : (/\(([^)]+)\)/.exec(String(folderName || '')) || [])[1] || '', cnt = {};
   (R || []).forEach(function (r) { var h = finLgName_(r.holder); if (/^[가-힣*○＊]{2,5}$/.test(h)) cnt[h] = (cnt[h] || 0) + 1; });
   var hold = Object.keys(cnt).sort(function (a, b) { return cnt[b] - cnt[a]; });
-  var L = [{ v: finLgName_(book), s: '사건 장부' }, { v: finLgName_(paren), s: '사건 폴더 이름' }].filter(function (x) { return x.v; });
+  var L = [{ v: finLgName_(book), s: 남 ? '사건 고객' : '사건 장부' }, { v: finLgName_(paren), s: '사건 폴더 이름' }].filter(function (x) { return x.v; });
   // 서류를 잘못 읽어 사람 이름이 아닌 글자가 장부에 든 때(「재발급」 등) — 뒤로 돌리고 고를 것에서 뺀다
   var odd = function (v) { return /^(재발급|발급|원본|사본|등본|초본|성명|이름|피상속인|망인|고인|상속인|본인|미상|확인|모름)$/.test(v); };
   L.sort(function (a, b) { return (odd(a.v) ? 1 : 0) - (odd(b.v) ? 1 : 0); });
@@ -47,6 +48,7 @@ function finLgWho_(book, folderName, client, R) {
     ask = { 무엇: '피상속인', 글: '피상속인이 누구인지 서류마다 다릅니다. 지금은 「' + pick.v + '」(' + pick.s + ')으로 셈했습니다.' + other.map(function (o) { return ' ' + o.s + '에는 「' + o.v + '」.'; }).join(''),
       지금: pick.v, 고를것: [pick.v].concat(other.map(function (o) { return o.v; })).filter(function (v) { return !odd(v); }) };
   if (ask && pick.s === '고객 이름') ask.글 = '피상속인 이름을 서류에서 찾지 못했습니다. 지금은 고객 이름 「' + pick.v + '」으로 셈했습니다.';
+  if (남) ask = hit || !hold.length ? null : { 무엇: '피상속인', 글: '통장 예금주(' + hold.slice(0, 3).join(' · ') + ')가 사건 고객 「' + finLgName_(client) + '」과 다릅니다. 지금은 「' + pick.v + '」의 계좌로 보고 셈했습니다. 누구의 계좌를 볼지 정해 주세요.', 지금: pick.v, 고를것: [pick.v].concat(other.map(function (o) { return o.v; })) };
   return { 이름: pick.v, 어디서: pick.s, 물음: ask };
 }
 /** 사건 장부에 적힌 피상속인(확정·잠정) — 장부가 없으면 빈 글 */
@@ -59,6 +61,7 @@ function finLgBook_(caseId) {
 }
 /** 사망일 — 사건에 적힌 상속개시일이 서류 짐작보다 먼저. 서로 다르면 묻는다 */
 function finLgDay_(c, U) {
+  if (U.상속아님) return null;
   var d = String((c || {}).기준일 || '').slice(0, 10); if (!/상속/.test(String((c || {}).세목 || '')) || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return null;
   var g = U.guess || {}, was = String(g.D || '').slice(0, 10), base = String((U.base || {}).상속개시일 || '').trim();
   if (!was) U.guess = Object.assign({}, g, { D: d, from: '사건에 적힌 상속개시일' });
@@ -102,7 +105,7 @@ function finLgKeep_(U) { var o = {}; Object.keys(U).forEach(function (k) { if (!
 function finLgPack_(R, U, taxpayer, notTx, learn, asks) {
   var o = { R: R, U: finLgKeep_(U), taxpayer: taxpayer, notTx: notTx || [], learn: learn || null, 물음: (asks || []).filter(Boolean) };
   // 사람 후보는 셈할 때마다 차례가 달라질 수 있어, 달라졌는지는 줄과 정해진 값으로만 본다
-  o.지문 = finHash32_(JSON.stringify([R.map(function (r) { return [r.k, r.in, r.out, r.acct, r.상대, r.내용]; }), o.U.rows || {}, o.U.base || {}, (o.U.guess || {}).D || '', (o.U.rel || []).filter(function (x) { return x.갈래 || x.관계; }).map(function (x) { return [x.이름, x.갈래, x.관계, x.별칭]; }), taxpayer, FIN_RV_VER_, FIN_FIX_VERSION_]));
+  o.지문 = finHash32_(JSON.stringify([R.map(function (r) { return [r.k, r.in, r.out, r.acct, r.상대, r.내용]; }), o.U.rows || {}, o.U.base || {}, (o.U.guess || {}).D || '', (o.U.rel || []).filter(function (x) { return x.갈래 || x.관계; }).map(function (x) { return [x.이름, x.갈래, x.관계, x.별칭]; }), taxpayer, FIN_RV_VER_, FIN_FIX_VERSION_ + (U.상속아님 ? '·상속아님' : '')]));
   o.판 = FIN_FIX_VERSION_; o.at = new Date().toISOString(); return o;
 }
 /** B에만 있는 거래 수 — 앞에 거래가 끼어들면 뒷줄 잔액이 바뀌므로 잔액·번호를 떼고 통장·날짜·시각·금액으로 견준다 */
@@ -126,7 +129,8 @@ function finLgBuild_(c, folder) {
   var last = finStateLoad_(folder).s.last; if (!last || !last.url) return null;
   var id = (/\/d\/([\w-]+)/.exec(last.url) || [])[1]; if (!id) return null;
   var X = finRvRead_(SpreadsheetApp.openById(id)); if (!X) return null;
-  var U = finRvLoad_(folder).U, who = finLgWho_(finLgBook_(c.id), folder.getName(), c.고객명 || c.사건명, X.R), day = finLgDay_(c, U), LN = null;
+  var U = finRvLoad_(folder).U; finKindSet_(c, folder.getName(), U);
+  var who = finLgWho_(finLgBook_(c.id), folder.getName(), c.고객명 || c.사건명, X.R, U.상속아님), day = finLgDay_(c, U), LN = null;
   try { LN = finLnLoad_().agg; } catch (e) { console.warn('배운 것을 읽지 못함: ' + (e && e.message)); }
   var P = finLgPack_(finFixClone_(X.R), U, who.이름, (last.확인 || []).filter(function (k) { return k.종류 === '거래내역 아님'; }), LN, [who.물음, day]);
   finLgWrite_(folder, FIN_LG_NOW_, P); return P;

@@ -264,7 +264,7 @@ function finDocsApply_(U, decedent) {
   if (fdChanged) changed = true;
   // [2026.11.26] 사건 폴더 이름의 고객(「고객명(피상속인)」의 앞) — 상속세 사건의 고객(신고인)은 대개 상속인. 가족관계증명서가 없을 때만 짐작
   //  (실사건: 증명서가 없어 고객에게 간 돈 약 2억 2천만원이 관련인으로 잡히지 않았음)
-  if (!fam && !U.heirsGuess && U.clientName && !finTgNameNear_(U.clientName, decedent)) { var cx = have[finRvNorm_(U.clientName)]; if (!cx || (!cx.갈래 && !cx.짐작)) upsert(U.clientName, { 짐작: '상속인', 관계짐작: '사건 고객(신고인) 짐작', 출처: '사건 폴더 이름의 고객 — 상속세 신고인은 대개 상속인(가족관계증명서로 확인)' }); }
+  if (!U.상속아님 && !fam && !U.heirsGuess && U.clientName && !finTgNameNear_(U.clientName, decedent)) { var cx = have[finRvNorm_(U.clientName)]; if (!cx || (!cx.갈래 && !cx.짐작)) upsert(U.clientName, { 짐작: '상속인', 관계짐작: '사건 고객(신고인) 짐작', 출처: '사건 폴더 이름의 고객 — 상속세 신고인은 대개 상속인(가족관계증명서로 확인)' }); }
   // 의뢰 메모의 사람 — 가족관계증명서로 정해진 사람은 관계만 보탬
   //  [2026.11.25 운영 확인] 가족관계증명서에 있는 사람은 메모·보고서 글이 갈래·관계를 덮지 않음(출처 글 순서가 아니라 증명서 명단으로 가름 —
   //  운영에서 지난 보고서의 「…세입자」 글이 출처 앞에 붙어 자녀를 세입자로 덮었음)
@@ -359,14 +359,14 @@ function finAnsAll_(A, U) {
   var asks = [], base = U.base || {};
   // [2026.11.26] 칸 하나 — 여쭐 것마다 「지금 답」(세무사님 값이 없을 때 넥스 > GAS)·「누가」(nex·gas·빈칸)·넥스 답 열쇠(nk — 넥스가 이 열쇠로 적음)
   A.rels.forEach(function (x) { x._ask = ''; }); A.bundles.forEach(function (b) { b._ask = false; }); A.flags.forEach(function (f) { f._ask = false; }); A._askD = false;
-  if (!finRvYmd_(base.상속개시일)) {
+  if (!B.상속아님 && !finRvYmd_(base.상속개시일)) {
     var dNex = B.D누가 === 'nex', dAns = B.D ? B.D + (B.Dt ? ' ' + B.Dt : '') : '';
     if (!U.guess || (U.guess.다른날 || []).length || dNex) A._askD = true;
     if (dNex) asks.push({ 무엇: '상속개시일', 답안: dAns, 누가: 'nex', 근거: B.D짐작 + (U.guess ? ' / 서류: ' + U.guess.D + ' ' + (U.guess.from || '') : ''), 곳: '사건 기준 탭 「값 ✎」', 열쇠: 'ask:D', nk: 'base:상속개시일' });
     else if (!U.guess) asks.push({ 무엇: '상속개시일', 답안: '', 누가: '', 근거: '사망진단서·기본증명서·초본이 사건 폴더에 없음 — 받을 자료', 곳: '사건 기준 탭 「값 ✎」', 열쇠: 'ask:D', nk: 'base:상속개시일' });
     else if ((U.guess.다른날 || []).length) asks.push({ 무엇: '상속개시일(서류끼리 다름)', 답안: U.guess.D + (U.guess.T ? ' ' + U.guess.T : ''), 누가: 'gas', 근거: U.guess.from + ' / 다른 날: ' + U.guess.다른날.join('; '), 곳: '사건 기준 탭 「값 ✎」', 열쇠: 'ask:D', nk: 'base:상속개시일' });
   }
-  if (U.heirsGuess && !A.rels.some(function (x) { return x.갈래 === '상속인'; })) {
+  if (!B.상속아님 && U.heirsGuess && !A.rels.some(function (x) { return x.갈래 === '상속인'; })) {
     var say = U.heirSay && U.heirsGuess.이름.join('') !== U.heirSay.이름 ? ' / ' + U.heirSay.from + ': 「' + U.heirSay.글 + '」(상속포기 등 확인)' : '';
     var hs = A.rels.filter(function (x) { return !x.갈래 && x.짐작 === '상속인'; }), hNex = hs.some(function (x) { return x._넥스갈래; });
     hs.forEach(function (x) { x._ask = 'heir'; });
@@ -380,7 +380,7 @@ function finAnsAll_(A, U) {
     if (!(t.구분 === 2 && !x.짐작) && !x._넥스갈래) return;
     if (x._ask) return;
     x._ask = 'who';
-    asks.push({ 무엇: x.이름 + ' — 누구인지(가족·친척·특수관계면 사전증여 합산, ' + (B.D ? t.yrs + '년' : '전체') + ' 안 나감 ' + finRvWon_(t.기간나감) + '원)', 답안: x._넥스갈래 ? x.짐작 : '', 누가: x._넥스갈래 ? 'nex' : '', 근거: x._넥스갈래 ? x._넥스갈래 : '서류·통장 글자로 관계를 찾지 못함 · ' + (x.출처 || ''), 곳: '분석대상자 탭 「갈래 ✎」(바탕이 노란 줄)', 열쇠: 'ask:who:' + finRvNorm_(x.이름), nk: 'rel:' + finRvNorm_(x.이름) + ':갈래' });
+    asks.push({ 무엇: x.이름 + ' — 누구인지(' + (B.상속아님 ? '전체' : '가족·친척·특수관계면 사전증여 합산, ' + (B.D ? t.yrs + '년' : '전체') + ' 안') + ' 나감 ' + finRvWon_(t.기간나감) + '원)', 답안: x._넥스갈래 ? x.짐작 : '', 누가: x._넥스갈래 ? 'nex' : '', 근거: x._넥스갈래 ? x._넥스갈래 : '서류·통장 글자로 관계를 찾지 못함 · ' + (x.출처 || ''), 곳: '분석대상자 탭 「갈래 ✎」(바탕이 노란 줄)', 열쇠: 'ask:who:' + finRvNorm_(x.이름), nk: 'rel:' + finRvNorm_(x.이름) + ':갈래' });
   });
   A.bundles.forEach(function (b) {
     var x = byName[finRvNorm_(b.상대 || '')];
@@ -391,12 +391,13 @@ function finAnsAll_(A, U) {
   A.flags.forEach(function (f) { if (/^B/.test(f.번호) && !f.상태 && f.상태답안 === '확인 전' && (f._ask = true)) asks.push({ 무엇: f.짚을것 + (f.금액 ? ' · ' + finRvWon_(f.금액) + '원' : ''), 답안: f.상태넥스 || f.상태답안, 누가: f.상태넥스 ? 'nex' : 'gas', 근거: f.상태넥스 ? f.상태넥스근거 : f.까닭 || '', 곳: '짚을 곳 탭 「상태 ✎」(바탕이 노란 줄 — 자동소명 밖에 더 소명되면 거래 탭 「소명 ✎」에 무엇으로 소명되는지)', 열쇠: 'ask:' + f.id, nk: 'flag:' + f.id }); });
   // [2026.11.26] ㉡ 성격 모름 글자 — 2년 안 나간 돈이 사건 기준 「큰돈」 이상인 글자(세무사님 글자째 성격이 없을 때)
   (A.unknown || []).forEach(function (u) {
-    if (u.user || u.who || u.out2 < T.큰돈) return; // 사람에게 간 돈은 「누구인지」 여쭐 것으로
+    if (u.user || u.who || (B.상속아님 ? u.out : u.out2) < T.큰돈) return; // 사람에게 간 돈은 「누구인지」 여쭐 것으로
     u._ask = true;
-    asks.push({ 무엇: '통장 글자 「' + u.k + '」의 성격 — 2년 안 ' + finRvWon_(u.out2) + '원(' + u.n + '줄)', 답안: u.nex || '', 누가: u.nex ? 'nex' : '', 근거: u.nex ? u.nexWhy || '넥스' : '예: ' + u.ex, 곳: '성격 모름 글자 탭 「성격 ✎」(바탕이 노란 줄)', 열쇠: 'ask:nw:' + u.k, nk: 'nw:' + u.k });
+    asks.push({ 무엇: '통장 글자 「' + u.k + '」의 성격 — ' + (B.상속아님 ? '나간 돈 ' + finRvWon_(u.out) : '2년 안 ' + finRvWon_(u.out2)) + '원(' + u.n + '줄)', 답안: u.nex || '', 누가: u.nex ? 'nex' : '', 근거: u.nex ? u.nexWhy || '넥스' : '예: ' + u.ex, 곳: '성격 모름 글자 탭 「성격 ✎」(바탕이 노란 줄)', 열쇠: 'ask:nw:' + u.k, nk: 'nw:' + u.k });
   });
   // 분석대상자 상태 — 적으셔야 할 줄 · 답안 있는 줄 · 묻지 않는 줄을 글로도 가름
   A.rels.forEach(function (x) { x.답안상태 = x.갈래 ? '확정(세무사님)' : x._ask ? '적으셔야 함 — 여쭐 것' : x._넥스갈래 ? '넥스 답 — 맞으면 안 적으셔도 됨' : x.짐작 ? 'GAS 답 — 맞으면 안 적으셔도 됨' : '모름 — 큰돈 아님, 안 적으셔도 됨'; });
+  if (B.상속아님) { asks.forEach(function (q) { q.무엇 = finPlain_(q.무엇); q.근거 = finPlain_(q.근거); }); A.flags.forEach(function (f) { f.답안근거 = finPlain_(f.답안근거); }); }
   A.asks = asks;
 }
 

@@ -109,4 +109,17 @@ E6.box.finWordsAdd_({ word: { 갈래: '성격', 글자: '현금', 성격: '병�
 ok(ch.ok && ch.words.length === 2, '같은 낱말의 쓰임을 바꾸면 한 줄만 남는다 ' + S(ch.error || '')); ok(E6.box.finWordsUndo_({ id: ch.word.id }).words.some(w => w.성격 === '병원비'), '되돌리면 앞 쓰임이 돌아온다');
 E6.box.finWordsLoad_().words.slice().forEach(w => E6.box.finWordsUndo_({ id: w.id })); ok(S(wv()) === w0, '모두 되돌리면 처음과 같다');
 E6.BM.files[WF] = '{깨짐'; let bk = ''; try { E6.box.finWordsAdd_({ word }); } catch (e) { bk = e.message; } ok(/읽지 못/.test(bk) && E6.BM.files[WF] === '{깨짐', '표가 깨졌으면 덮어쓰지 않고 멈춘다');
+// ── 6. 상속이 아닌 사건 — 합치기와 기초 셈은 되고, 상속에만 있는 것은 나오지 않는다 [2027-01-02]
+{ const E = setup('', '가나다_양도_신고'); E.c.고객명 = '가나다'; E.c.세목 = 'transfer'; E.c.사건명 = '가나다_양도_신고'; E.c.기준일 = '2025-12-01';
+  let rp = ''; E.box.finRpSave_ = (f, A, U, u) => { rp = E.box.finRpBlock_(A, U, u); return null; };
+  const r = E.run(), q = r.요약 || {}; ok(r.ok && q.상속아님 === true && !q.상속개시일, '양도 사건도 셈이 끝난다 ' + S(r.error || r.skip || ''));
+  ok(!q.추정상속.length && !q.사전증여.length, '추정상속·사전증여 셈이 없다'); ok(q.짚을곳.D > 0, '큰돈의 출처와 간 곳은 짚는다 ' + S(q.짚을곳));
+  const tabs = E.ss.L.map(s => s.name); ok(!tabs.some(t => /추정상속|사전증여/.test(t)) && tabs.includes('증감분석') && tabs.includes('대상자별 거래'), '시트에 상속 탭이 없다 ' + tabs.join('·'));
+  const bad = []; E.ss.L.filter(s => s.name !== '거래').forEach(s => { const keep = (s.g[0] || []).map(h => h === '열쇠' || /✎$/.test(h)); s.g.forEach(row => row.forEach((v, i) => { if (!keep[i] && /피상속인|상속개시|추정상속|사망|§1[35]/.test(String(v))) bad.push(s.name + ': ' + v); })); });
+  ok(!bad.length, '시트에 상속 글이 없다 ' + bad.slice(0, 8).join(' / ')); ok(rp && !/피상속인|상속개시|추정상속|사망|§1[35]/.test(rp) && /기초 자료/.test(rp), '보고서에 상속 글이 없다 ' + (rp.match(/.*(피상속인|상속개시|추정상속|사망|§1[35]).*/g) || []).slice(0, 5).join(' / '));
+  ok(!/상속|사망/.test(S([q.여쭐것, q.큰것]).replace(/상속인 아닌 가족/g, '')), '여쭐 것과 큰 것에 상속 글이 없다 ' + S([q.여쭐것, q.큰것]).slice(0, 500));
+  const g = E.box.finLedgerGet_({ caseId: 'C1' }), v = E.view(); ok(g.ok && !g.물음.length && v.기준.상속아님 && v.기준.피상속인 === '가나다' && !v.s15.length, '거래장이 열리고 사망일을 묻지 않는다 ' + S(g.물음));
+  ok(post(E, { id: 'z1', 종류: '이름모두', 글자: '바사아', 누구: '가라마' }).ok && out(E.view(), '바사아') === 0, '고치기도 된다'); const a = S(E.view()); E.run(); E.run(); ok(S(E.view()) === a, '다시 셈해도 그대로다');
+  const H = (세목, 이름, 폴더, U) => E.box.finIsInherit_({ 세목, 사건명: 이름 }, 폴더, U); ok(H('inheritance', '', '') && H('objection', '가_상속_조사', '') && H('objection', '상속세 조사', '') && H('', '가라마 상속', '') && H('objection', '', '', { filed: {} }) && !H('transfer', '상속받은 땅 양도', '') && !H('objection', '자금출처 조사', '가나다_세무조사'), '상속 사건 가르기');
+  const E7 = setup('', '마바사_자금출처_조사'); E7.c.고객명 = '마바사'; E7.c.세목 = 'objection'; E7.c.사건명 = '마바사_자금출처_조사'; E7.ss.L.forEach(s => s.g.forEach((w, i) => { const h = s.g[0].indexOf('예금주'); if (i && h >= 0) w[h] = '가나다'; })); ok(E7.run().ok, '자금출처 조사 사건도 돈다'); }
 console.log(fail ? '실패 ' + fail + ' / ' + n : '모두 통과 ' + n); process.exitCode = fail ? 1 : 0;
