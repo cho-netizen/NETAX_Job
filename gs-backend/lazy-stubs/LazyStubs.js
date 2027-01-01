@@ -5,7 +5,7 @@ var LAZY_BASE_ = "https://job.netax.kr/app/lazy/";
 var LAZY_MODS_ = {
   nextools: {"k":"text","h":"039f5d96e5de9825f0899e42b4d0b928d468a8846692d040cc2785db2f3bce88","f":"nextools.039f5d96e5de9825.txt","c":471762},
   engine: {"k":"text","h":"79efaa669ebe3ed67f770bab379e3a02946a7d35c4e7b5184309c5b6f1868d73","f":"engine.79efaa669ebe3ed6.txt","c":1254781},
-  night: {"k":"js","h":"29b445dc6734d926257591d610230d106c3f8d7879985c850576a40755a484fa","f":"night.29b445dc6734d926.txt","c":699929},
+  night: {"k":"js","h":"60270fcbc89e4d50e10640b08e889fad8652b5879d9da55b38d9cfc7bb3b2476","f":"night.60270fcbc89e4d50.txt","c":700019},
   docread: {"k":"js","h":"21ed87401f4e6853a359d302b7b7933925538a7d85c84bd39fa52699d9a4dc6e","f":"docread.21ed87401f4e6853.txt","c":608940},
   caseproc: {"k":"js","h":"ed719ef36a0bcfbc2a9cdd4919f43002af87c26a49e07c0c26bd1bb571555e37","f":"caseproc.ed719ef36a0bcfbc.txt","c":1772782},
   rare: {"k":"js","h":"732c6815b017111a057f47e25adfd5a42b636b5e4700a0c38480a336da3254c0","f":"rare.732c6815b017111a.txt","c":251660},
