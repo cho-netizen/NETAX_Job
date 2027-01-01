@@ -7345,24 +7345,24 @@ function improveReportRebuildSoon() {
  */
 var NX_NIGHT_T0_ = 0; // [2026.11.13 5차 재점검 C] 새벽 2시 묶음이 시작한 때 — 맨 끝 단계(장부 건강표)가 구글 실행 한도 6분 안에서만 돌게
 function runNightlyChiefManager() {
-  NX_NIGHT_T0_ = Date.now(); const uwT0 = NX_NIGHT_T0_; try { PropertiesService.getScriptProperties().setProperty('SV_START_밤 점검(2시)', Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyyMMdd')); } catch (e) {} // [2026-12-24] 시작 표시 — 끝 기록이 없으면 도중에 끊긴 것(SelfInnov.js sv_beats_)
-  try { runNightlySystemAudit(); } catch (err) { console.error('야간 점검 실패: ' + err.message); }
-  try { processImprovementRequests(); } catch (err) { console.error('개선요구사항 처리 실패: ' + err.message); }
-  try { runCashReceiptScan_(); } catch (err) { console.error('현금영수증 자동 인식 실패: ' + err.message); }
-  try { booking_nightlyLinkReview_(); } catch (err) { console.error('예약 연결 후보 점검 실패: ' + err.message); } // [2026.10.30] 사건에 안 이은 확정 예약 ↔ 같은 고객 새 사건 짝(토큰 0)
-  try { ensureDailyReminderTrigger_(); } catch (err) { console.error('아침 알림 트리거 확인 실패: ' + err.message); } // [2026.10.22]
-  try { runSelfCheck_(); } catch (err) { console.error('자가점검 실패: ' + err.message); }
-  try { docRegressRunNightly_(false); } catch (err) { console.error('서류 회귀시험 실패: ' + err.message); }
-  try { envEnsureTrigger_(); } catch (err) { console.error('환경 감시 트리거 확인 실패: ' + err.message); }
-  try { cpPrereadEnsureTrigger_(); } catch (err) { console.error('서류 미리 읽기 트리거 확인 실패: ' + err.message); } // [2026.10.23 속도 S4]
-  try { aiFedEnsureTrigger_(); } catch (err) { console.error('AI 회의 트리거 확인 실패: ' + err.message); }
-  try { sysAuditEnsureTrigger_(); } catch (err) { console.error('지침 AI 점검 트리거 확인 실패: ' + err.message); }
-  try { if (typeof knhNightly_ === 'function') knhNightly_(); } catch (err) { console.error('지침·템플릿 정비 판정 실패: ' + err.message); }
-  try { if (typeof knhIdxNightly_ === 'function') knhIdxNightly_({ budgetMs: 40000 }); } catch (err) { console.error('노하우 색인 맞추기 실패: ' + err.message); }
-  try { bgEnqueue_('improve_report', {}, 'improve_report', '밤 점검 뒤 보고서'); } catch (err) { console.error('개선 후보 보고서 예약 실패: ' + err.message); }
-  try { receipt_importHometaxExports_(); } catch (err) { console.error('홈택스 수금 가져오기 실패: ' + err.message); }
-  try { rh_rebuildReportIndexFull_(); } catch (err) { console.error('보고서 인덱스 재구성 실패: ' + err.message); }
-  try { if (typeof awNightly_ === 'function') awNightly_(); } catch (err) { console.error('혼자 도는 점검 실패: ' + err.message); }
+  OG_NIGHT_BAD_ = []; og_nightSave_(); NX_NIGHT_T0_ = Date.now(); const uwT0 = NX_NIGHT_T0_; try { PropertiesService.getScriptProperties().setProperty('SV_START_밤 점검(2시)', Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyyMMdd')); } catch (e) {} // [2026-12-24] 시작 표시 — 끝 기록이 없으면 도중에 끊긴 것(SelfInnov.js sv_beats_)
+  try { runNightlySystemAudit(); } catch (err) { og_nightFail_('야간 점검', err); }
+  try { processImprovementRequests(); } catch (err) { og_nightFail_('개선요구사항 처리', err); }
+  try { runCashReceiptScan_(); } catch (err) { og_nightFail_('현금영수증 자동 인식', err); }
+  try { booking_nightlyLinkReview_(); } catch (err) { og_nightFail_('예약 연결 후보 점검', err); } // [2026.10.30] 사건에 안 이은 확정 예약 ↔ 같은 고객 새 사건 짝(토큰 0)
+  try { ensureDailyReminderTrigger_(); } catch (err) { og_nightFail_('아침 알림 트리거 확인', err); } // [2026.10.22]
+  try { runSelfCheck_(); } catch (err) { og_nightFail_('자가점검', err); }
+  try { docRegressRunNightly_(false); } catch (err) { og_nightFail_('서류 회귀시험', err); }
+  try { envEnsureTrigger_(); } catch (err) { og_nightFail_('환경 감시 트리거 확인', err); }
+  try { cpPrereadEnsureTrigger_(); } catch (err) { og_nightFail_('서류 미리 읽기 트리거 확인', err); } // [2026.10.23 속도 S4]
+  try { aiFedEnsureTrigger_(); } catch (err) { og_nightFail_('AI 회의 트리거 확인', err); }
+  try { sysAuditEnsureTrigger_(); } catch (err) { og_nightFail_('지침 AI 점검 트리거 확인', err); }
+  try { if (typeof knhNightly_ === 'function') knhNightly_(); } catch (err) { og_nightFail_('지침·템플릿 정비 판정', err); }
+  try { if (typeof knhIdxNightly_ === 'function') knhIdxNightly_({ budgetMs: 40000 }); } catch (err) { og_nightFail_('노하우 색인 맞추기', err); }
+  try { bgEnqueue_('improve_report', {}, 'improve_report', '밤 점검 뒤 보고서'); } catch (err) { og_nightFail_('개선 후보 보고서 예약', err); }
+  try { receipt_importHometaxExports_(); } catch (err) { og_nightFail_('홈택스 수금 가져오기', err); }
+  try { rh_rebuildReportIndexFull_(); } catch (err) { og_nightFail_('보고서 인덱스 재구성', err); }
+  try { if (typeof awNightly_ === 'function') awNightly_(); } catch (err) { og_nightFail_('혼자 도는 점검', err); }
   try { if (typeof uwAddRun_ === 'function') uwAddRun_('밤 점검(2시)', Date.now() - uwT0); } catch (e) {}
 }
 
@@ -7491,6 +7491,8 @@ function handleGetNightlyStatus(body) {
   });
 
 
+  try { const nf = og_nightItem_(); if (nf) items.push(nf); } catch (e) {}
+  items.forEach(function (i) { if (!i.team && !/^밤 일 실패/.test(i.label)) i.team = og_nightRow_(i.label); });
   return { items: items, allOk: items.every(function (i) { return i.ok; }) };
 }
 

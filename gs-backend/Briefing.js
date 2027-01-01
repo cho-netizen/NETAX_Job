@@ -38,14 +38,14 @@ function brfNight_(today, yest) {
     if (it.ok) { okN++; return; }
     // 무엇이 이상인지 알 수 있게 — 이름: 판정(확인 1건 등) — 내용 첫 줄
     var first = String(it.message || '').split('\n')[0].trim(), fl = String(it.failLabel || '').trim();
-    bad.push('· ⚠ ' + brfLabel_(it.label) + ': ' + ((fl || first || '이상') + (fl && first && first.indexOf(fl) === -1 ? ' — ' + first : '')).slice(0, 110));
+    bad.push('· ⚠ ' + brfLabel_(it.label) + (it.team ? '(' + it.team + ')' : '') + ': ' + ((fl || first || '이상') + (fl && first && first.indexOf(fl) === -1 ? ' — ' + first : '')).slice(0, 110));
   });
   // ② 혼자 도는 점검(기한·미수·멈춘 사건·질문 정리·공유 정리·장부 건강)
   var aw = typeof awNightlyLast_ === 'function' ? awNightlyLast_() : null;
   if (!aw || !aw.at || String(aw.at).slice(0, 10) < yest) bad.push('· ⚠ 혼자 도는 점검: 어젯밤 돌지 않음(마지막 ' + (aw && aw.at ? String(aw.at).slice(0, 16) : '기록 없음') + ')');
   else {
     var errs = Object.keys(aw).filter(function (k) { return /오류$/.test(k); });
-    if (errs.length) errs.forEach(function (k) { bad.push('· ⚠ 혼자 도는 점검(' + k.replace(/오류$/, '') + '): ' + String(aw[k]).slice(0, 80)); });
+    if (errs.length) errs.forEach(function (k) { bad.push('· ⚠ 혼자 도는 점검(' + k.replace(/오류$/, '') + ', ' + og_nm_(OG_NIGHT_AW_[k.replace(/오류$/, '')] || 'cases') + '): ' + String(aw[k]).slice(0, 80)); });
     else okN++;
   }
   // ②-2 [2026-12-01 📊 무료 몫] 70% 넘은 몫·몫 오류만 한 줄씩(㉠), 모두 괜찮으면 「점검 n가지 정상」에 한 가지로 — 여유 요약(㉨)은 예산실 주간보고로 옮김(12-31)

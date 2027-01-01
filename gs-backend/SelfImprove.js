@@ -63,7 +63,33 @@ function si_write_(sh, rows) {
 function si_nextId_(rows) { var m = 0; rows.forEach(function (o) { var x = /^S-(\d+)$/.exec(o.id); if (x) m = Math.max(m, +x[1]); }); return 'S-' + ('000' + (m + 1)).slice(-4); }
 
 // ---- 급함 기준표(GAS, 0원) — 1 급함: 세액·신고 결과·배포 직후 점검·긴급 건의 · 2 보통 · 3 나중(화면 속도·글 다듬기) ----
-// ---- 누가: Claude 고칠 것 / 세무사님 정하실 것 / 지침(세무사님) / 바깥 탓(기다림) ----
+// ---- 누가 [2027-01-02 고침] — 일마다 맡은 자리 하나(업무분장표). 전에는 「Claude」로만 적혀 담당이 없었다 ----
+//  「세무사님」 = 정하실 것, 「바깥 · 자리」 = 바깥 탓이라 그 자리가 지켜보며 기다림, 그 밖은 자리 이름. 이름은 이름표에서 읽는다(OrgSeat.js)
+//  잘못 갈린 줄은 밤 작업(혁신실 몫)이 준비 파일 ledger의 do:'담당'으로 옮긴다 — 옮긴 것은 다시 바꾸지 않는다
+function si_teamId_(o) {
+  var fp = String(o.fp || ''), t = String(o.text || '');
+  if (/^(audit|knh):/.test(fp)) return 'law';
+  if (/^tpl:/.test(fp)) return 'report';
+  if (/^env:/.test(fp)) return /열쇠|API 키|키 만료/.test(t) ? 'security' : /모델 ID|새 모델|AI 모델/.test(t) ? 'hr' : /^(🔧|🛰️)/.test(t) ? 'maint' : 'taxlaw';
+  if (/^(sv:word|nxgate:)/.test(fp)) return 'innov';
+  if (/^(perf:|sv:hb:perf|paid:|cxrule:|cxrev:|corr:|leadrule:|leadstall|leadgap:|gap:|grp:docrule|man:gasify:)/.test(fp)) return 'perf';
+  if (/^req:/.test(fp)) return /세법 ?개정|법령 ?개정|개정(된|법|안|세법)|부칙|조견표|세율표/.test(t) ? 'taxlaw' : /로그인|비밀번호|권한|개인정보|백업/.test(t) ? 'security' : /지침|예규|판례/.test(t) ? 'law' : /새 기능|기능을? ?(추가|만들)|만들어 ?(줘|주|라|달)|추가(해|하)|신설|빠르게/.test(t) ? 'perf' : 'maint';
+  return 'maint';
+}
+function si_team_(o) { var n = typeof og_nm_ === 'function' ? og_nm_(si_teamId_(o)) : ''; return !n || n === OG_NONAME_ ? 'Claude' : n; } // 이름표를 못 읽은 밤에는 옛 표시로 두고 다음 밤에 바꾼다
+function si_isOut_(w) { return /^바깥/.test(String(w || '')); }
+function si_who_(o) { return o.who === '세무사님' ? '세무사님' : si_isOut_(o.who) ? (si_team_(o) === 'Claude' ? '바깥' : '바깥 · ' + si_team_(o)) : si_team_(o); }
+// 옛 표시(Claude·지침·바깥·빈칸)와 바뀐 팀 이름을 지금 자리로 — 끝난 줄은 그때 기록 그대로
+function si_owners_(rows) {
+  var n = 0;
+  rows.forEach(function (o) {
+    if (o.status === '닫음' || o.status === '넘김' || o.status === '효과 확인') return;
+    var w = String(o.who || ''), v = /^(Claude|지침|바깥|)$/.test(w) ? si_who_(o) : typeof og_now_ === 'function' ? (/^바깥 · /.test(w) ? '바깥 · ' + og_now_(w.slice(5)) : og_now_(w)) : w;
+    if (v !== w) { o.who = v; n++; }
+  });
+  return n;
+}
+function si_manual_(who) { return /^(Claude|세무사님|)$/.test(who) || si_isOut_(who) ? '' : '넥스_팀매뉴얼_' + who + '.md'; }
 var SI_OUTSIDE_RE_ = /\b5\d\d\b|unavailable|timed? ?out|시간 초과|한도|quota|Service invoked too many|브이월드|vworld|일시적|점검 중입니다/i;
 // 보고서(가린 판) → 장부 후보 줄
 function si_cands_(rep) {
@@ -134,7 +160,7 @@ function si_cands_(rep) {
   // [2026-12-08 넥스 답 검문] 사흘 내리 30% 넘게 걸리면 한 줄(NexGate.js)
   try { if (typeof nxGate_siCand_ === 'function') add(nxGate_siCand_()); } catch (e) {}
   // 같은 지문 두 번 들어오면 앞 것(요청 열린 줄이 확인 대기 줄보다 먼저)
-  var seen = {}; return si_group_(out).filter(function (o) { if (seen[o.fp]) return false; seen[o.fp] = 1; return true; });
+  var seen = {}; return si_group_(out).filter(function (o) { if (seen[o.fp]) return false; seen[o.fp] = 1; o.who = si_who_(o); return true; });
 }
 // [2026-12-23 조치 흐름 — 세무사님 「무조건 쌓이지 않는 것이 좋은 것이 아니라 적절히 조치가 되는 것이 중요하다」]
 //  알림 줄을 장부에서 빼지 않는다(말씀 대장·주간 소식도 할 일의 신호). 쌓임은 ② 원인 묶기로만 줄이고, 조치는 아래 「기한 넘김」 알림이 끌고 간다.
@@ -238,12 +264,12 @@ function si_proved_(o) { return o.status === '효과 확인' && (/효과 잼:/.t
 function si_skipMap_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('SELFIMP_SKIP') || '{}') || {}; } catch (e) { return {}; } }
 function si_work_(rows, today) {
   var skip = si_skipMap_();
-  return rows.filter(function (o) { return SI_OPEN_[o.status] && o.who === 'Claude' && !/^sv:(word|loop):|^sv:hb:pc$/.test(o.fp) && !(skip[o.id] && skip[o.id] > today); })
+  return rows.filter(function (o) { return SI_OPEN_[o.status] && o.who !== '세무사님' && !si_isOut_(o.who) && !/^sv:(word|loop):|^sv:hb:pc$|^(audit|knh):/.test(o.fp) && !(skip[o.id] && skip[o.id] > today); })
     .sort(function (a, b) { return (+a.pri - +b.pri) || ((b.status === '다시 생김') - (a.status === '다시 생김')) || ((+b.seen || 0) - (+a.seen || 0)) || (a.id < b.id ? -1 : 1); })
-    .slice(0, 10).map(function (o) { return { id: o.id, pri: +o.pri, status: o.status, src: o.src, text: String(o.text).slice(0, 140), why: String(o.why || '').slice(0, 80), days: si_days_(o.first, today), seen: +o.seen || 0 }; });
+    .slice(0, 10).map(function (o) { return { id: o.id, team: o.who, manual: si_manual_(o.who), pri: +o.pri, status: o.status, src: o.src, text: String(o.text).slice(0, 140), why: String(o.why || '').slice(0, 80), days: si_days_(o.first, today), seen: +o.seen || 0 }; });
 }
 // 밤 작업이 준비 파일 ledger에 적은 처리 — 건너뛴 줄을 누구 몫으로 넘기고, 반영 7일 뒤 다시 잰 값을 받는다(sv_tick_이 부름)
-//  { sid, do:'세무사님'|'바깥'|'미룸'|'닫음'|'효과', why, before, after, up } — 건의·급함 1은 닫지 못하고, 효과는 전·후 숫자가 있어야 한다
+//  { sid, do:'담당'|'세무사님'|'바깥'|'미룸'|'닫음'|'효과', team, why, before, after, up } — 건의·급함 1은 닫지 못하고, 효과는 전·후 숫자가 있어야 한다
 function si_night_(entries) {
   entries = (entries || []).filter(function (e) { return e && /^S-\d+$/.test(String(e.sid || '')); }).slice(0, 30);
   if (!entries.length) return { n: 0, refused: [] };
@@ -264,7 +290,10 @@ function si_night_(entries) {
       }
       if (!SI_OPEN_[o.status]) return no('열린 줄이 아님');
       if (why.length < 8) return no('까닭 없음');
-      if (e.do === '세무사님' || e.do === '바깥') { o.who = e.do; o.why = '밤 작업: ' + why; o.changed = today; n++; }
+      if (e.do === '담당') { // [2027-01-02] 잘못 갈린 줄을 맞는 팀으로 — 이름표에 있는 자리만
+        var tid = typeof og_idOf_ === 'function' ? og_idOf_(String(e.team || '').trim()) : ''; if (!tid) return no('모르는 팀');
+        o.who = og_nm_(tid); o.why = '담당 옮김: ' + why; o.changed = today; n++;
+      } else if (e.do === '세무사님' || e.do === '바깥') { o.who = e.do; o.who = si_who_(o); o.why = '밤 작업: ' + why; o.changed = today; n++; }
       else if (e.do === '미룸') { var d = new Date(today + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + 7); skip[o.id] = d.toISOString().slice(0, 10); o.why = '미룸(' + skip[o.id] + '까지): ' + why; n++; }
       else if (e.do === '닫음') {
         if (/^req:/.test(o.fp) || +o.pri === 1) return no('건의·급함 1은 밤 작업이 닫지 못함');
@@ -296,6 +325,7 @@ function si_sync_(rep, opt) {
   var newest = {}; cands.forEach(function (c) { if (c.seenAt && (!newest[c.fp] || c.seenAt > newest[c.fp])) newest[c.fp] = c.seenAt; });
   var set = function (o, st, why) { if (o.status === st) return; o.status = st; o.changed = today; if (why !== undefined) o.why = why; };
   var newIds = [];
+  si_owners_(rows);
   cands.forEach(function (c) {
     seenFp[c.fp] = 1;
     var o = byFp[c.fp];
@@ -442,19 +472,20 @@ function si_summarize_(rows, today, url, newIds) {
   var loopMonth = loops.filter(function (o) { return String(o.confirmed).slice(0, 7) === month; }).length;
   var effectN = rows.filter(function (o) { return si_proved_(o) && si_days_(o.confirmed, today) <= 7; }).length;
   var effectDue = rows.filter(function (o) { return o.status === '반영됨' && !/^(man|req):/.test(o.fp) && o.shipped && si_days_(o.shipped, today) > SI_EFFECT_DAYS_ + 3; }).length;
-  var top = open.filter(function (o) { return o.who === 'Claude'; }).slice(0, 3).map(function (o) { return { id: o.id, pri: +o.pri, status: o.status, src: o.src, text: String(o.text).slice(0, 120), days: si_days_(o.first, today) }; });
+  var top = open.filter(function (o) { return o.who !== '세무사님' && !si_isOut_(o.who) && !/^(audit|knh):/.test(o.fp); }).slice(0, 3).map(function (o) { return { id: o.id, team: o.who, pri: +o.pri, status: o.status, src: o.src, text: String(o.text).slice(0, 120), days: si_days_(o.first, today) }; });
   // [2026-12-22 고리 고침] 고리 한 바퀴 점검(SelfInnov.js sv_loop_)용 — 반영 뒤 21일 넘게 「반영됨」에 머문 줄·마지막 효과 확인 날
   // [2026.12.29 S-0231] 개선요구(req:) 줄은 세무사님이 「잘 됨 — 끝」을 누르셔야 닫힌다 — 고리가 막힌 것으로 세지 않고 따로 센다(reqWait)
   var over21 = rows.filter(function (o) { return o.status === '반영됨' && !/^man:/.test(o.fp) && o.shipped && si_days_(o.shipped, today) > 21; });
   var reqWait = over21.filter(function (o) { return /^req:/.test(o.fp); }).length, stuckShip = over21.length - reqWait;
   var lastConfirm = rows.reduce(function (m, o) { return o.confirmed && o.confirmed > m ? o.confirmed : m; }, '');
-  // [2026-12-23 조치 흐름] 고칠 것(누가 Claude·바깥)이 정해진 날 안에 움직이지 않으면 「기한 넘김」 — 급함 1은 3일, 2는 7일, 그 밖은 14일(처음 본 날 또는 다시 생긴 날부터)
+  // [2026-12-23 조치 흐름] 고칠 것(누가 = 팀·바깥)이 정해진 날 안에 움직이지 않으면 「기한 넘김」 — 급함 1은 3일, 2는 7일, 그 밖은 14일(처음 본 날 또는 다시 생긴 날부터)
   var due = function (o) { return +o.pri === 1 ? SI_URGENT_DAYS_ : +o.pri === 2 ? 7 : 14; };
-  var overdue = open.filter(function (o) { return o.who !== '세무사님' && si_days_(o.status === '다시 생김' ? o.changed : o.first, today) > due(o); }).map(function (o) { return o.id + ' ' + String(o.text).slice(0, 60); });
+  var overdue = open.filter(function (o) { return o.who !== '세무사님' && si_days_(o.status === '다시 생김' ? o.changed : o.first, today) > due(o); }).map(function (o) { return o.id + ' ' + o.who + ' — ' + String(o.text).slice(0, 60); });
+  var teams = {}; open.forEach(function (o) { var k = o.who || '담당 없음'; teams[k] = (teams[k] || 0) + 1; }); // 자리마다 열린 것
   var mine = open.filter(function (o) { return o.who === '세무사님'; }).length;
-  var newUrgent = rows.filter(function (o) { return (newIds || []).indexOf(o.id) !== -1 && +o.pri === 1; }).map(function (o) { return o.id + ' ' + String(o.text).slice(0, 60); });
+  var newUrgent = rows.filter(function (o) { return (newIds || []).indexOf(o.id) !== -1 && +o.pri === 1; }).map(function (o) { return o.id + ' ' + o.who + ' — ' + String(o.text).slice(0, 60); });
   return { at: Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm'), url: url || '', count: cnt, open: open.length, urgent: urgent.length, again: cnt['다시 생김'] || 0,
-    oldest: oldest, okMonth: okMonth, top: top, newUrgent: newUrgent, total: rows.length, stuckShip: stuckShip, lastConfirm: lastConfirm, overdue: overdue, mine: mine,
+    oldest: oldest, okMonth: okMonth, top: top, newUrgent: newUrgent, total: rows.length, stuckShip: stuckShip, lastConfirm: lastConfirm, overdue: overdue, mine: mine, teams: teams,
     work: si_work_(rows, today), loopMonth: loopMonth, loopLast: loops.slice(0, 3).map(function (o) { return o.id; }), effectN: effectN, effectDue: effectDue, reqWait: reqWait };
 }
 function si_summary_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('SELFIMP_SUM') || 'null'); } catch (e) { return null; } }

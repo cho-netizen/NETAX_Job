@@ -96,6 +96,11 @@ function bkTick_(started, DEADLINE) {
 }
 // 새벽 2시(기장 서버 예약) — 기장 거래처 사업자 상태(휴·폐업·과세유형). 국세청 공공데이터 0원, 바뀌면 「답하실 것」
 function bkNight_() {
-  try { bk_nightStatus_(); } catch (err) { console.error('기장 사업자 상태 확인 실패: ' + err.message); return '실패: ' + err.message; }
-  return '';
+  // [2027-01-02] 실패하면 맡은 자리(기장) 이름과 함께 「답하실 것」에 — 전에는 서버 기록에만 남고, 국세청이 답하지 않은 것은 그마저 없었다
+  var bad = '';
+  try { var r = bk_nightStatus_(); if (r && r.error) bad = String(r.error).slice(0, 120); } catch (err) { bad = String(err && err.message || err).slice(0, 120); }
+  if (!bad) return '';
+  console.error('기장 사업자 상태 확인 실패: ' + bad);
+  try { awNoticeAdd_('기장 사업자 상태', '밤 일 실패(' + og_nm_('book') + ') — 거래처 사업자 상태를 확인하지 못함: ' + bad, '', 'bknight|' + bk_today_()); } catch (e) { console.error('알림을 못 남김: ' + (e && e.message || e)); }
+  return '실패: ' + bad;
 }

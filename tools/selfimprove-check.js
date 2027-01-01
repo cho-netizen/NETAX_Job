@@ -30,7 +30,7 @@ function env() {
     ai_convFolder_: () => ({ getFilesByName: n => ({ hasNext: () => n in files, next: () => ({ setContent: t => { if (ctx._noWrite) throw new Error('드라이브'); files[n] = t; }, getBlob: () => ({ getDataAsString: () => files[n] }) }) }), createFile: (n, t) => { files[n] = t; } }),
     withLock_: (ms, fn) => fn(), withLockStrict_: (ms, fn) => fn(), tg_ready_: () => true, tg_send_: t => { tg.push(t); return { ok: true }; }
   };
-  vm.createContext(ctx); vm.runInContext(SRC, ctx);
+  vm.createContext(ctx); require('./org-seat-fix.js').put(ctx); vm.runInContext(SRC, ctx);
   return { ctx, props, tg, files, grid: () => grid, day: d => { today = d; }, rows: () => ctx.si_read_(ctx.si_book_().sh), patch: (fp, ch) => { const sh = ctx.si_book_().sh, rs = ctx.si_read_(sh); rs.forEach(o => { if (o.fp === fp) Object.assign(o, ch); }); ctx.si_write_(sh, rs); } };
 }
 const byFp = (e, fp) => e.rows().filter(o => o.fp === fp)[0];
@@ -85,7 +85,7 @@ ok(/효과 잼: 반영 전 [\d.]+ → 반영 뒤 0/.test(byFp(e, errFp).why), '�
 { const T = e.rows().filter(o => /^man:gasify:T/.test(o.fp)); ok(T.length === 4 && T.every(o => o.status === '반영됨' && /효과 못 잼/.test(o.why)), '손 줄은 못 쟀다고 적고 그대로'); }
 { const S = e.ctx.si_summary_(); ok(S.okMonth === e.rows().filter(o => o.status === '효과 확인' && /효과 잼:/.test(o.why)).length && S.loopMonth === 0, '끝까지 간 수는 잰 것만 · 고리로 끝난 것 0'); }
 // 일감 열 줄 — 말씀 집계·다른 분 몫 없음
-{ const W = e.ctx.si_summary_().work; ok(Array.isArray(W) && W.length <= 10 && W.every(w => { const o = e.rows().filter(x => x.id === w.id)[0]; return o.who === 'Claude' && !/^sv:(word|loop):/.test(o.fp); }), '일감은 고칠 수 있는 줄만 ' + W.length); }
+{ const W = e.ctx.si_summary_().work; ok(Array.isArray(W) && W.length <= 10 && W.every(w => { const o = e.rows().filter(x => x.id === w.id)[0]; return o.who !== '세무사님' && !/^바깥/.test(o.who) && w.team === o.who && w.manual && !/^sv:(word|loop):/.test(o.fp); }), '일감은 고칠 수 있는 줄만 ' + W.length); }
 // 8. 효과 확인 뒤 또 보이면 다시 생김
 e.day('2026-12-14'); e.ctx.si_sync_(R({ errors: [err('표가 없음 3')], requests: [{ id: 'R2611161717', text: '증여세', urgent: true, status: '접수' }] }));
 { // 출처를 못 잰 보고서면 효과로 세지 않음
@@ -133,9 +133,9 @@ let e3 = env(); e3.ctx.si_sync_(R({ deployCheck: { ok: false, items: [{ name: '�
 const all = e3.rows().filter(o => !/^man:/.test(o.fp));
 const f = (re) => all.filter(o => re.test(o.fp))[0] || {};
 ok(f(/^deploy:/).pri === 1 && f(/^self:/).pri === 1, '배포 직후 점검·자가점검 급함 1');
-ok(f(/^grp:vworld/).who === '바깥', '바깥 서비스 오류는 바깥(브이월드 묶음)');
+ok(/^바깥 · 유지보수팀$/.test(f(/^grp:vworld/).who), '바깥 서비스 오류는 바깥(브이월드 묶음)');
 ok(f(/^perf:/).pri === 3, '화면 속도 나중');
-ok(f(/^audit:/).who === '지침' && f(/^knh:/).who === '지침', '지침 정비는 지침(세무사님) — 알림 줄도 장부에 남김');
+ok(f(/^audit:/).who === '법령지침팀' && f(/^knh:/).who === '법령지침팀', '지침 정비는 법령지침팀 — 알림 줄도 장부에 남김');
 ok(f(/^paid:caseproc-ai/).src === '넥스작업 GAS화', '모든 넥스 일 그물 — 사건처리 AI 줄');
 ok(!all.some(o => /정답지/.test(o.text)), '정답지 점검은 장부에 안 들어감(㉤)');
 ok(f(/^env:/).pri === 1, '모델 ID 없어짐 급함 1');
@@ -211,7 +211,7 @@ if (real && fs.existsSync(real)) {
   ok(has(/^📜|^🛰️/) && has(/산업재해/) && has(/소득세법 공포/), '주간 소식·법 공포 줄도 남김');
   ok(has(/전월세 전환율/), '고칠 일인 감시 줄은 그대로');
   const vw = rs.filter(o => o.fp === 'grp:vworld');
-  ok(vw.length === 1 && /3가지/.test(vw[0].text) && vw[0].who === '바깥', '브이월드 셋이 한 줄 — ' + (vw[0] || {}).text);
+  ok(vw.length === 1 && /3가지/.test(vw[0].text) && /^바깥 · /.test(vw[0].who), '브이월드 셋이 한 줄 — ' + (vw[0] || {}).text);
   const lf = rs.filter(o => o.fp === 'grp:light-fallback');
   ok(lf.length === 1 && /2가지/.test(lf[0].text), '빠른 서버 넘김 둘이 한 줄');
   ok(!rs.some(o => /브이월드|관리 서버 —/.test(o.text) && !/^grp:/.test(o.fp)), '묶인 것의 낱줄 없음');
@@ -272,7 +272,9 @@ if (real && fs.existsSync(real)) {
   const W = e.ctx.si_summary_().work, a = W[0].id, b = W[1].id, tm = e.rows().filter(o => /^man:gasify:T/.test(o.fp)).map(o => o.id);
   const get = id => e.rows().filter(o => o.id === id)[0];
   let r = e.ctx.si_night_([{ sid: a, do: '바깥', why: '짧음' }, { sid: 'S-9999', do: '미룸', why: '없는 줄을 미뤄 봄' }]); ok(r.n === 0 && r.refused.length === 2, '까닭 없음·없는 줄 거절');
-  r = e.ctx.si_night_([{ sid: a, do: '바깥', why: '구글 서버 탓이라 우리 코드로 못 고침' }]); ok(r.n === 1 && get(a).who === '바깥' && !e.ctx.si_summary_().work.some(w => w.id === a), '넘긴 줄은 일감에서 빠짐');
+  r = e.ctx.si_night_([{ sid: a, do: '바깥', why: '구글 서버 탓이라 우리 코드로 못 고침' }]); ok(r.n === 1 && /^바깥 · /.test(get(a).who) && !e.ctx.si_summary_().work.some(w => w.id === a), '넘긴 줄은 일감에서 빠짐');
+  r = e.ctx.si_night_([{ sid: b, do: '담당', team: '없는팀', why: '이름표에 없는 팀으로 옮겨 봄' }]); ok(r.n === 0, '모르는 팀으로는 못 옮김');
+  r = e.ctx.si_night_([{ sid: b, do: '담당', team: '세법개정팀', why: '개정된 법이 빠져서 난 오류' }]); ok(r.n === 1 && get(b).who === '세법개정팀' && e.ctx.si_summary_().work.some(w => w.id === b && w.team === '세법개정팀'), '담당을 옮기면 일감에도 그 팀');
   r = e.ctx.si_night_([{ sid: b, do: '미룸', why: '다음 주 배포 뒤에 다시 봄' }]); ok(r.n === 1 && !e.ctx.si_summary_().work.some(w => w.id === b), '미룬 줄은 이레 동안 빠짐');
   r = e.ctx.si_night_([{ sid: tm[0], do: '효과', why: '횟수를 다시 셈' }]); ok(r.n === 0 && /숫자 없음/.test(r.refused[0]), '숫자 없는 효과 거절');
   r = e.ctx.si_night_([{ sid: tm[0], do: '효과', before: 12, after: 12 }]); ok(get(tm[0]).status === '다시 생김' && /효과 없음/.test(get(tm[0]).why), '효과 없는 고침 → 다시 생김');
