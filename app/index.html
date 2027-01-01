@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2027-01-01 16:29 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2027-01-01 16:33 UTC) -->
   <base target="_top">
   <!-- [2026-12-24] 공용 PC — 세무사님 「언제어디서든 항상 같은 환경」·전자책상 검토서에서 찾은 흠(남의 PC에서 넥스를 쓰고 창만 닫으면
      고객 이름·사건 내용 사본이 그 브라우저에 남음) → 「권커푸배」.
@@ -81366,7 +81366,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
         nxAiPinWait_ = false;
         if (sp){ try { sp.classList.toggle('pinned', localStorage.getItem('nx_side_pin') === '1'); } catch (e) {} }
         if (sp && !sp.classList.contains('nxai-away')) sp.classList.add('expanded');
-        if (nxAiLs_('nxSideBig') === '1'){ nxAiBigOn_ = true; if (nxAiMode === 'side') nxAiApplyBig_(); }
+        if (nxAiLs_('nxSideBig') === '1' && !(window.cdDesk_ && window.cdDesk_())){ nxAiBigOn_ = true; if (nxAiMode === 'side') nxAiApplyBig_(); } // [2027-01-02] 새 사건창을 쓰는 PC에서는 예전에 눌러 둔 「크게」를 되살리지 않는다 — 사건을 열자마자 세 창이 꺼졌다. 직접 누르시면 그때만 넓어진다
       }
       return;
     }
