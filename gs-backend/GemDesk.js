@@ -29,7 +29,7 @@ function gd_urgent_(o) { return !!(o && ((o.pri && o.pri !== '보통') || (o.due
 function gd_put_(e) {
   e.h = cs_hash_(e.text + '|' + e.kind + (e.fileId || ''));
   var r = gd_edit_(function (b, now) {
-    var old = b.q.filter(function (x) { return x.h === e.h && (x.caseId || '') === (e.caseId || '') && x.kind !== 'order' && e.kind !== 'order' && x.st !== 'no'; }).pop();
+    var old = b.q.filter(function (x) { return x.h === e.h && (x.caseId || '') === (e.caseId || '') && x.kind !== 'order' && e.kind !== 'order' && x.st !== 'no' && !gd_err_(x.ans); }).pop();
     if (old) return { old: old };
     e.id = gd_id_(); e.at = now; e.st = 'wait'; e.until = now + (e.mode === 'save' ? 15 : e.mode === 'up' ? (e.urgent ? 90 : 620) : e.urgent ? 30 : e.want === 'C' ? 310 : 120) * GD_MIN_; b.q.push(e); return { id: e.id };
   });
@@ -42,6 +42,13 @@ function gd_model_(b, e, now) {
   if (w === 'N' && !gd_left_(b, 'N', now)) w = 'H';
   if (w === 'C' && !e.urgent && !e.caseId && gd_left_(b, 'C', now) <= GD_KEEP_) return ''; // 급한 일과 사건의 몫을 남긴다
   return gd_left_(b, w, now) ? w : '';
+}
+// 답이 아니라 제미나이의 오류 안내문인가 — 짧은 글만 본다(긴 답 속의 「오류」는 답이다)
+function gd_err_(s) { s = String(s || '').trim(); return s.length < 160 && /오류가 발생|문제가 발생|잠시 후 다시|나중에 다시 시도|something went wrong|encountered an error|try again later/i.test(s); }
+// 거두신 지시의 물음은 바로 접는다 — 다음 물음이 기다리지 않게
+function gd_drop_(orderId) {
+  try { if (+PropertiesService.getScriptProperties().getProperty(GD_OPEN_) > 0) gd_edit_(function (b) { b.q.forEach(function (e) { if (e.orderId === orderId && gd_open_(e)) gd_no_(e, '지시를 거두심'); }); return true; }); }
+  catch (x) { console.error('거두신 지시의 물음을 못 접음: ' + (x && x.message || x)); }
 }
 function gd_no_(e, why) { e.st = 'no'; e.why = String(why || '까닭 모름').slice(0, 200); e.text = ''; }
 // 때가 지난 것을 접는다 — 접은 줄을 돌려준다
@@ -177,16 +184,19 @@ function gd_connGo_(body) {
       var e0 = gd_book_().q.filter(function (x) { return x.id === id && x.st === 'out'; })[0]; if (!e0) return { ok: false, message: '이미 접은 일이라 답을 받지 않음' };
       var mode = String(body.mode || ''), u = /carbon/i.test(mode) ? 'C' : /neon/i.test(mode) ? 'N' : /helium/i.test(mode) ? 'H' : '', by = u ? GD_KO_[u] : '모델을 알 수 없음', ans = String(body.answer || '').trim().slice(0, 40000), bad = '', file = '';
       if (e0.m === 'C' && u !== 'C') by += '(카본에 물었으나 바뀜)'; // 몫을 다 쓰면 제미나이가 말없이 다른 모델로 바꾼다
-      if (ans.length < (e0.pic ? 0 : 20)) bad = '받은 답이 비어 있음';
+      var er = gd_err_(ans); if (er) bad = '제미나이가 오류로 답하지 못함';
+      else if (ans.length < (e0.pic ? 0 : 20)) bad = '받은 답이 비어 있음';
       else if (e0.kind === 'review') { var g = gk_({ action: 'gk_save', caseId: e0.caseId, fileId: e0.fileId, answer: ans, mode: u ? GD_NM_[u] : '' }); if (g && g.success) { ans = g.text; file = g.name; } else bad = (g && g.message) || '사건에 저장하지 못함'; }
       else if (e0.caseId) { var k = gk_caseBack_(e0.caseId, ans); if (k.ok) ans = k.text; else bad = k.why; }
       var d = gd_edit_(function (b, now) {
         var e = b.q.filter(function (x) { return x.id === id && x.st === 'out'; })[0]; if (!e) return { gone: 1 };
         if (e.m === 'C' && u !== 'C') b.stop.C = now + 60 * GD_MIN_;
+        if (er && !e.err) { e.err = 1; e.st = 'wait'; e.sent = 0; e.why = bad; e.rest = now + 2 * GD_MIN_; e.until = Math.max(e.until, now + 15 * GD_MIN_); return { again: 1 }; } // 오류는 한 번만 다시 묻는다
         if (bad) gd_no_(e, bad); else { e.st = 'done'; e.by = by; e.ans = ans.slice(0, 20000); e.file = file; e.url = /^https:\/\/gemini\.google\.com\/app\/[\w-]+$/.test(String(body.url || '')) ? body.url : ''; e.text = ''; }
         return { e: e };
       });
       if (!d || d.error || d.gone) return { ok: false, message: (d && d.error) || '이미 접은 일' };
+      if (d.again) return { ok: false, done: true, message: '제미나이가 오류를 내어 조금 뒤 한 번 더 묻습니다.' };
       gd_end_(d.e); return bad ? { ok: false, done: true, message: bad } : { ok: true, message: d.e.pic ? '업무지시에 올렸습니다.' : '담당에게 돌려주었습니다.' };
     }
   } catch (x) { console.error('제미나이 전용창: ' + (x && x.stack || x)); return { ok: false, message: '서버에서 막힘: ' + String((x && x.message) || x).slice(0, 200) }; }

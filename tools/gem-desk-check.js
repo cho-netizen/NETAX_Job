@@ -100,6 +100,13 @@ t('법령 답을 받지 않은 일은 그대로', !Object.keys(ctx.jt_gem_({}, {
   turns = [rep(undefined), rep([P({ source: '없음' })]), end]; run(); run();
   t('진짜 흐름 — 빈 보고는 돌려보내고 적으면 받음', got.length === 2 && got[0].ok === false && /gem이 비었다/.test(got[0].error) && got[1].ok === true, [got, errs.slice(-3)]);
   t('진짜 흐름 — 결과 끝에 받고 버린 것이 남음', /\[제미나이 반박을 다룬 것\]\n- 버림 · 원문 없음 · 결론이 바뀜/.test(o.result), o.result); closeAll(); }
+// ⑧-2 오류 안내문은 답이 아니다 · 거두신 지시는 자리를 바로 비운다 [2027-01-01 지시-0050]
+{ min(301); gw('seen'); const ERR = '오류가 발생한 것 같습니다. 다른 작업을 도와드릴까요?'; o = Q('appeal', '세무서가 할 반박 미리 뽑기', { pri: '긴급' }); let a = gw('take').job; gw('sent', { id: a.id }); let r = gw('give', { id: a.id, answer: ERR, mode: 'Carbon' });
+  t('오류 안내문은 답으로 안 받고 창은 닫게 함', !r.ok && r.done && book().q.slice(-1)[0].st === 'wait' && !book().q.slice(-1)[0].ans, [r, book().q.slice(-1)]); t('바로는 안 내줌', gw('take').job === null); min(3); const b2 = gw('take').job; t('조금 뒤 한 번 더 물음', b2 && b2.id === a.id, b2);
+  gw('sent', { id: a.id }); turns = [use('work_order', { do: 'report', result: '오류라 혼자 했습니다' }), end]; gw('give', { id: a.id, answer: ERR, mode: 'Carbon' }); run(); t('두 번째도 오류면 담당이 혼자, 까닭을 적음', o.status === '확인 기다림' && /오류로 답하지 못함/.test(o.result), [o, errs.slice(-2)]); closeAll();
+  t('긴 답 속의 오류라는 말은 답', !ctx.gd_err_('오류가 발생한 신고서를 고친 사례를 살핀다. '.repeat(8)) && !ctx.gd_err_('세액 계산의 오류는 경정청구로 바로잡는다는 반박입니다.'));
+  const x = Q('appeal', '세무서가 할 반박 미리 뽑기', { pri: '긴급' }), y = Q('appeal', '세무서가 할 반박 미리 뽑기', { pri: '긴급' }); a = gw('take').job; gw('sent', { id: a.id }); t('하는 중에는 그대로', !gw('seen', { id: a.id }).gone && gw('take').job === null); const own = [x, y].find(z => z.id === book().q.find(e => e.id === a.id).orderId);
+  ctx.gd_drop_(own.id); t('거두면 커넥터에 접은 일이라 알림', gw('seen', { id: a.id }).gone === 1); const c = gw('take').job; t('거두면 다음 물음이 바로 나감', c && c.id !== a.id, c); t('거둔 일의 늦은 답은 안 받음', !gw('give', { id: a.id, answer: '이만하면 충분히 긴 반박의 글입니다. 끝.', mode: 'Carbon' }).ok); closeAll(); }
 // ⑨ 모드와 한도
 const A = (seat, text) => ctx.gm_askWhy_('rebut', { id: 'q', team: ids[seat], text: text || '쟁점 봐 줘' }), M = (m, cap) => ctx.gm_({ action: 'gm_mode', mode: m, cap });
 t('보통 — 켜지 않은 양도팀은 못 물음', !!A('transfer')); t('지시에 적은 모드가 먼저', A('transfer', '능력 우선으로 봐 줘') === '' && /비용 우선/.test(A('appeal', '비용 우선으로 해 줘'))); t('능력 우선 — 세금 팀만 열림', M('up').success && A('transfer') === '' && !!A('content'));

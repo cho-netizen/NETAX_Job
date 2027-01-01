@@ -564,7 +564,7 @@ function gd_conn_(body) {
   try {
     if (!gd_keyOk_(body.ckey)) return { ok: false, message: '열쇠가 맞지 않음' };
     CacheService.getScriptCache().put('gd_seen', String(Date.now()), 1800);
-    if (op === 'seen') return { ok: true };
+    if (op === 'seen') return body.id && !gd_book_().q.some(function (e) { return e.id === body.id && e.st === 'out'; }) ? { ok: true, gone: 1 } : { ok: true }; // gone = 접은 일 — 커넥터가 창을 닫고 자리를 비운다
     if (op === 'take' && !(+PropertiesService.getScriptProperties().getProperty(GD_OPEN_) > 0)) return { ok: true, job: null };
     return gd_connGo_(body);
   } catch (e) { console.error('제미나이 전용창: ' + (e && e.message || e)); return { ok: false, message: '서버에서 막힘: ' + String((e && e.message) || e).slice(0, 200) }; }

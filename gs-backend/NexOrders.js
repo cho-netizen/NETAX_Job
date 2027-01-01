@@ -428,7 +428,7 @@ function or_move_(id, team) {
 function or_drop_(id) {
   var old = '';
   var r = or_set_(id, null, function (o) { if (!or_isOpen_(o)) return false; old = o.job; o.job = ''; o.status = '거둠'; or_log_(o, '거두심'); });
-  if (r && r.success) { or_stopJob_(old); or_dropKids_(r.row.id); or_kick_(); if (r.row.par) or_join_(r.row.par); }
+  if (r && r.success) { or_stopJob_(old); gd_drop_(r.row.id); or_dropKids_(r.row.id); or_kick_(); if (r.row.par) or_join_(r.row.par); }
   return or_out2_(r, '이미 닫힌 지시입니다.');
 }
 function or_go_() { try { or_startNext_(true); } catch (e) { or_kick_(); } }
@@ -1145,7 +1145,7 @@ function or_join_(pid) {
 }
 function or_dropKids_(id) {
   var b = or_book_(false); if (!b) return;
-  or_read_(b.sh).filter(function (o) { return o.par === id && or_isOpen_(o); }).forEach(function (o) { var old = o.job, r = or_set_(o.id, null, function (x) { if (!or_isOpen_(x)) return false; x.status = '거둠'; x.job = ''; or_log_(x, '윗일을 거두심'); }); if (r && r.success) or_stopJob_(old); });
+  or_read_(b.sh).filter(function (o) { return o.par === id && or_isOpen_(o); }).forEach(function (o) { var old = o.job, r = or_set_(o.id, null, function (x) { if (!or_isOpen_(x)) return false; x.status = '거둠'; x.job = ''; or_log_(x, '윗일을 거두심'); }); if (r && r.success) { or_stopJob_(old); gd_drop_(o.id); } });
 }
 
 // ---------- 총괄실장 접수 — 사건 없는 말씀 ----------
