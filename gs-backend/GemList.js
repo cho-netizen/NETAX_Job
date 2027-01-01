@@ -402,7 +402,7 @@ function gm_win_(o) {
 }
 function gm_isResearch_(o) { var x = gm_whole_(o); return !!(x && x.w === 'rs'); }
 
-// 일하다 묻기(gemini_ask) — 그 팀에 켜 두신 그 방법의 일이 없으면 보내지 않는다. order가 없으면(대화·사건 지휘) 모든 팀의 것을 본다. 말씀에 제미나이를 짚으셨으면 그대로 묻는다
+// 일하다 묻기(gemini_ask) — 그 팀에 켜 두신 그 방법의 일이 없으면 보내지 않는다. 말씀에 제미나이를 짚으셨으면 그대로 묻는다
 function gm_askWhy_(what, order) {
   if (!/^(issue|rebut|research|general)$/.test(what) || (order && /제미나이|제미니/.test(String(order.text || '')))) return '';
   var md = gm_mode_(order), op = /^(issue|rebut)$/.test(what); if (op && md === 'save') return '비용 우선 모드라 의견과 반박은 묻지 않습니다(검토서 반박만 저절로 나갑니다). 자문 없이 끝내세요.';
@@ -415,6 +415,7 @@ function gm_askItem_(what, order) {
   return gm_items_().filter(function (y) { return (!seat || y.seat === seat) && y.on && GM_DO_[y.w] === what; })[0] || null;
 }
 function gm_ask_(input, order) {
+  if (!order) return { ok: false, 보냄: false, why: '넥스창에서는 제미나이를 쓰지 않습니다. 제미나이의 의견이 필요한 일은 업무지시로 팀에 맡기세요(work_order).' }; // [2027-01-01] 세무사님 「끊어라」
   var what = String((input && input.do) || ''), why = gm_askWhy_(what, order);
   if (!why && order && order.job && /^(issue|rebut)$/.test(what) && gd_live_()) return gd_ask_(what, input || {}, order); // 전용창(GemDesk.js). PC가 꺼져 있으면 예전 길로
   if (!why && what === 'research') { var y = gm_askItem_(what, order), law = gm_lawAsk_(y, input.question); if (law) input = Object.assign({}, input, { question: law + '[물음]\n' + String(input.question || '') }); }

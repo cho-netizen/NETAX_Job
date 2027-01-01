@@ -62,7 +62,8 @@ t('지우기', api('drop', { id: my.id }).success && !byT('회계사 모임 인�
 
 // 5. 일하다 묻기
 const ask = (what, seat, text) => { fresh(); return ctx.gm_ask_({ do: what }, seat && { team: ids[seat], text: text || '' }); };
-t('켜 두면 묻는다', ask('rebut', 'review').ok && ask('result', 'review').ok && ask('night', 'pr').ok && ask('issue').ok);
+t('켜 두면 묻는다', ask('rebut', 'review').ok && ask('result', 'review').ok && ask('night', 'pr').ok && ask('issue', 'review').보냄 !== false);
+t('넥스창(업무지시 아님)에서는 무엇도 묻지 않는다', ['issue', 'rebut', 'general', 'research', 'result', 'night'].every(w => ask(w).보냄 === false && /업무지시로 팀에/.test(ask(w).why)));
 t('켠 일이 없는 팀은 묻지 않는다', ask('issue', 'calc').보냄 === false && ask('rebut', 'transfer').보냄 === false);
 t('제미나이를 짚으시면 묻는다', ask('issue', 'transfer', '제미나이에게 물어보고 답해').ok);
 t('켜면 묻는다', api('set', { id: byT('양도 쟁점에 반대 의견').id, on: true }).success && ask('rebut', 'transfer').ok);

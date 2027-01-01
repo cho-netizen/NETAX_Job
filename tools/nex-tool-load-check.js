@@ -40,9 +40,9 @@ const rows = [
   ['증여 신고', 'gift', '신고', '이 사건 처리하자', 'calculate_gift_tax ' + LAND + ' ' + FILE, BIZ + ' ' + BANK, 90000],
   ['기장 종소', 'income', '신고', '이 사건 처리하자', BIZ + ' hometax wetax office_form', 'yangdo_korea calculate_transfer_tax ' + BANK, 82000],
   ['기장 사업', '사업', '', '이번 달 급여 봐라', BIZ + ' hometax', 'yangdo_korea ' + BANK, 82000],
-  ['양도 자문', 'transfer', '자문', '이 사건 검토하자', 'calculate_transfer_tax calculate_tax_plan_compare gemini_ask ' + LAND, BIZ + ' yangdo_korea', 98000],
+  ['양도 자문', 'transfer', '자문', '이 사건 검토하자', 'calculate_transfer_tax calculate_tax_plan_compare ' + LAND, BIZ + ' yangdo_korea gemini_ask', 98000],
   ['양도 세무조사', 'transfer', '세무조사', '이 사건 검토하자', 'calculate_transfer_tax poa_form office_form ' + LAND + ' ' + BANK, BIZ + ' yangdo_korea', 104000],
-  ['불복', '불복', '이의신청', '이 사건 검토하자', 'poa_form office_form gemini_ask ' + LAND + ' ' + BANK, BIZ + ' yangdo_korea', 78000],
+  ['불복', '불복', '이의신청', '이 사건 검토하자', 'poa_form office_form ' + LAND + ' ' + BANK, BIZ + ' yangdo_korea gemini_ask', 78000],
   ['종부', '종부', '신고', '이 사건 처리하자', 'biz_jong_calc hometax office_form ' + LAND, 'wehago biz_vat_calc yangdo_korea ' + BANK, 75000],
   // 말씀으로 꺼내기 — 실제 쓰임(12월)에서 나온 것
   ['양도 + 위하고', 'transfer', '자문', '위하고에서 전표 찾아 봐라', 'wehago', '', 0],
@@ -69,7 +69,8 @@ rows.forEach(r => {
 {
   cases.c = { id: 'c', 세목: 'transfer', 업무유형: '신고' }; props.NX_TOOL_PICK = '끄기';
   const full = send(newJob('c', '이 사건 처리하자')); delete props.NX_TOOL_PICK;
-  const fn = names(full), gone = Object.keys(LATER).filter(n => !fn.includes(n));
+  const fn = names(full), gone = Object.keys(LATER).filter(n => n !== 'gemini_ask' && !fn.includes(n)); // 제미나이는 업무지시 팀에만(2027-01-01 「끊어라」)
+  ok(!full.tools.concat(send(newJob('c', '제미나이에게 반박을 물어봐라')).tools, send(newJob('', '제미나이에게 물어봐라')).tools).some(t => t.name === 'gemini_ask'), '넥스창에 제미나이 묻기가 남아 있음');
   ok(!gone.length, '표에 있으나 없는 도구: ' + gone.join(', ')); ok(!ALWAYS.some(n => LATER[n]), '늘 실을 도구가 표에 들어감');
   ok(fn.length > 110 && !JSON.stringify(full.system).includes('이름만 둔 도구'), '끄기를 했는데 예전처럼 모두 싣지 않음: ' + fn.length + '개');
   const now = send(newJob('c', '이 사건 처리하자')), all = new Set(now.tools.map(t => t.name)), lost = full.tools.filter(t => !all.has(t.name));

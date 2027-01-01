@@ -89,11 +89,6 @@
       <button type="button" class="nxai-tool" id="nxAiAttachBtn" title="파일 첨부 (사건 자료 또는 내 컴퓨터)" style="order:1" data-g="1">📎</button>
       <button type="button" class="nxai-tool" id="nxAiPasteBtn" title="클립보드 내용을 입력창에 붙여넣기 (외부조회 사이트에서 복사한 값을 바로 가져올 때)" style="order:2" data-g="1">📋</button>
       <button type="button" class="nxai-tool" id="nxAiStrategyBtn" title="🧠 전략 검토 — 연결된 사건을 최고급 AI가 경우의 수별로 비교하고 더 나은 대안을 제시합니다(세액은 계산엔진으로 계산, 실행 전 예상 비용 확인)" style="order:3" data-g="2">🧠</button>
-      <select id="nxAiGemTurns" class="nxai-model" title="🔮·⚖로 제미니에게 물어볼 때 직전 대화를 몇 개(턴) 같이 보낼지 (0=입력창 내용만)" style="order:5" data-g="2">
-        <option value="0">0턴</option><option value="1">1턴</option><option value="2">2턴</option><option value="3">3턴</option><option value="4">4턴</option><option value="5">5턴</option>
-      </select>
-      <button type="button" class="nxai-tool" id="nxAiGemBtn" title="입력창 내용을 제미니(무료)에게 물어보기 — NX 외부조회 커넥터 확장프로그램 필요. 고객 개인정보는 넣지 마세요" style="order:6" data-g="2">🔮</button>
-      <button type="button" class="nxai-tool" id="nxAiBothBtn" title="같은 질문을 AI와 제미니에게 동시에 묻습니다 — 서로 답을 보지 않은 독립 의견을 받고 싶을 때(AI 쪽은 토큰 사용, NX 외부조회 커넥터 필요)" style="order:7" data-g="2">⚖</button>
       <button type="button" class="nxai-tool" id="nxAiExtBtn" title="NX 외부조회 커넥터 미연결 — 클릭하면 다시 연결합니다" style="order:8" data-g="3">🔌</button>
       <button type="button" class="nxai-tool" id="nxAiCaptureBtn" title="화면 캡처해서 첨부 — 다른 프로그램 창(한글·엑셀 등)도 고를 수 있음(안 되면 Win+Shift+S 후 입력창에 Ctrl+V)" style="order:9" data-g="1">📷</button>
       <select id="nxAiModel" class="nxai-model" title="AI 모델 — F(고정)가 아니면 질문 내용에 따라 자동으로 바뀝니다(지금 값은 마지막으로 실제 쓰인 모델)" style="order:11" data-g="3">
@@ -346,8 +341,6 @@
   .nxai-usage-table{ width:100%; border-collapse:collapse; font-size:12px; margin:4px 0; }
   .nxai-usage-table th, .nxai-usage-table td{ padding:3px 4px; border-bottom:1px solid rgba(127,127,127,.2); text-align:left; }
   .nxai-usage-table td:nth-child(2), .nxai-usage-table th:nth-child(2), .nxai-usage-table td:nth-child(3), .nxai-usage-table th:nth-child(3){ text-align:right; white-space:nowrap; }
-  .nxai-local-badge.gem{ color:#7a5c14; background:#eef1f7; }
-  html.nx-dark .nxai-local-badge.gem{ background:#2a2240; color:#c9d2e6; }
   .nxai-cp-head{ margin:2px 0 6px; }
   /* [2026.10.22] 세무사님↔넥스 대화가 주 — 넥스가 하는 말·여쭐 질문(위), 넥스↔GAS 진행은 접힌 한 줄(아래) */
   .nxai-cp-say{ white-space:pre-wrap; font-size:13px; line-height:1.55; margin:4px 0 8px; }
@@ -1106,7 +1099,7 @@
   //  그때는 화면이 떠나면 일이 죽었다). 11-27부터 넥스 일은 서버 일감이라 화면이 떠나도 이어 간다 — 막을 까닭이 없어졌다.
   //  이제 nxAiAbort는 「지금 보이는 대화」의 답 받기만 뜻한다. 답하는 중에 다른 대화로 가면 그 답 받기를 뒤로 보낸다(nxAiBg_):
   //  지켜보기는 그대로 돌고, 끝나면 답을 그 대화에 넣어 저장하고 알림 한 줄. 돌아오면 진행 말풍선(또는 답)을 그 자리에 되붙인다.
-  //  무료 확인(제미니) 단계는 서버 일감이 아니라 그동안만은 예전처럼 기다린다(_noPark).
+  //  붙임 읽는 동안은 서버 일감이 아니라 그동안만은 예전처럼 기다린다(_noPark).
   var nxAiBg_ = []; // { conv, abort, nodes, done, ok, late, keepNodes }
   function nxAiBgFind_(conv){ for (var i = 0; i < nxAiBg_.length; i++) if (nxAiBg_[i].conv === conv) return nxAiBg_[i]; return null; }
   function nxAiBgById_(id){ return id ? (nxAiBg_.filter(function(e){ return e.conv.id === id; })[0] || null) : null; }
@@ -1184,7 +1177,7 @@
     var c0 = c, key = caseId, pid = /^p:/.test(caseId) ? caseId.slice(2) : '';
     if (pid){ caseId = ''; c = null; }
     if (nxAiKey_(nxAiConv) === key && (nxAiConv.id || nxAiConv.messages.length || nxAiConv._resolved)) return Promise.resolve(true); // 빈 대화면 그 사건(일반) 대화가 이미 있는지 한 번 찾아본다
-    if (!nxAiCanLeave_() || nxAiGoBusy_) return Promise.resolve(false); // [2026-12-08] 답하는 중이어도 간다 — 무료 확인(제미니) 단계만 기다림
+    if (!nxAiCanLeave_() || nxAiGoBusy_) return Promise.resolve(false); // [2026-12-08] 답하는 중이어도 간다 — 붙임 읽는 동안만 기다림
     nxAiGoBusy_ = true;
     var rowP = caseId && !c ? nxAiCaseRow_(caseId) : Promise.resolve(c || null);
     return nxAiLeaveOk_().then(function(ok){
@@ -3330,7 +3323,7 @@
   //  ① 낱말 목록에 양도세 판단의 핵심 낱말(중과·다주택·조정대상지역·1세대1주택 등)이 없었다 — "군포 주택이면 다주택자 중과에는 문제가 없나?"가 Haiku로 가서 종부세 이야기를 함.
   //     위 NXAI_COMPLEX_RE는 work와 같게 두고, job에서만 이 낱말을 더 본다(단순 조회 낱말은 넣지 않음 — 2026-10-08 "계산" 추가로 낭비가 늘었던 일).
   //  ② 질문 한 줄만 보고 골랐다 — 세법 검토 중인 대화의 짧은 후속 질문("등기부등본 확인해봐", "그럼 이건?")이 Haiku로 갔다.
-  //     이 대화의 최근 사용자 질문 3개 중 하나라도 세법 판단이면 그 대화는 판단 중으로 보고 같은 모델을 쓴다. ⚡바로 처리·🔮제미니로 가는 단순 요청은 이 앞에서 이미 걸러진다.
+  //     이 대화의 최근 사용자 질문 3개 중 하나라도 세법 판단이면 그 대화는 판단 중으로 보고 같은 모델을 쓴다. ⚡바로 처리로 가는 단순 요청은 이 앞에서 이미 걸러진다.
   var NXAI_JUDGE_EXTRA_RE = /(중과|다주택|조정\s*대상|1세대\s*1주택|일시적\s*2주택|장기\s*보유|거주\s*요건|보유\s*기간|주택\s*수)/;
   function nxAiIsJudgeText_(t){ return NXAI_COMPLEX_RE.test(t || '') || NXAI_JUDGE_EXTRA_RE.test(t || ''); }
   function nxAiConvInJudgement_(){
@@ -3339,7 +3332,7 @@
   }
   // 자동(V)일 때만 부른다 — 세무사님이 고정(F)으로 고른 모델은 nxAiBuildSettingsPayload_가 그대로 쓴다.
   // [2026.10.20 기본기 3] 사건이 연결된 대화는 기본 Sonnet — 새 대화 첫 질문 "등기부·공시가격·취득일 확인해줘"처럼 판단 낱말이 없어도
-  //  사건 자료를 읽고 따지는 일이라 Haiku로 보내면 놓친다. Haiku(저가)는 사건 없는 단순 질문에만(일정·메일 등은 ⚡·🔮가 먼저 받는다).
+  //  사건 자료를 읽고 따지는 일이라 Haiku로 보내면 놓친다. Haiku(저가)는 사건 없는 단순 질문에만(일정 등은 ⚡가 먼저 받는다).
   // [2026.10.21 모델 맞추기] 세무사님 "8번 모델 맞추기도 비교해서 진행하라" — 10-20 실제 대화의 질문 두 개(중과 여부·예비며느리 직접 취득)를
   //  같은 대화로 네 모델에 보낸 비교에서 소넷 5.5만 둘 다 바르게 알아듣고 앞 답의 계산 잘못까지 짚음(소넷 5는 하나 답 못 함, 하이쿠 4.5는 둘 다 답 없음,
   //  하이쿠 5.5는 하나 잘못 알아들음). 소넷 5.5는 소넷 5와 가격이 같고 사건 지휘 넥스와 같은 모델 → 판단·사건 대화는 소넷 5.5.
@@ -3364,9 +3357,9 @@
     nxAiEl_('nxAiAdvisorLabel').className = 'nxai-adv' + (nxAiSettings.enableAdvisor ? ' on' : '');
   }
   // ============================================================
-  // AI 사용 단계 표시·이번 달 사용량 — 세무사님 원칙: 토큰 0(⚡) → 무료(🔮) → 저가 → 고급 순으로 쓰고,
+  // AI 사용 단계 표시·이번 달 사용량 — 세무사님 원칙: 토큰 0(⚡) → 저가 → 고급 순으로 쓰고,
   // 어디에 얼마 들었는지 눈에 보이게. 유료 AI는 서버가 모델별로 쌓고(job·work·모든 기기 합계),
-  // ⚡·🔮(무료)는 이 기기 브라우저에만 횟수를 센다.
+  // ⚡와 🔮(제미나이 전용창)는 이 기기 브라우저에만 횟수를 센다.
   // ============================================================
   var NXAI_KRW_PER_USD = 1400; // 대략 환산(표시용)
   function nxAiModelLabel_(m){
@@ -3423,7 +3416,7 @@
     box.innerHTML = '<div class="nxai-muted">이번 달 사용량 불러오는 중…</div>';
     nxCacheFirstOnce_('ai_usage_month', {}).then(function(res){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
       if (!res || !res.data) throw new Error('응답 이상');
-      var rows = [['⚡ 바로 처리 (토큰 0, 이 기기)', free.local || 0, '0원'], ['🔮 제미니 (무료, 이 기기)', free.gem || 0, '0원']];
+      var rows = [['⚡ 바로 처리 (토큰 0, 이 기기)', free.local || 0, '0원'], ['🔮 제미나이 전용창 (이 기기)', free.gem || 0, '0원']];
       /* [2026-12-10] NX 커넥터로 가져온 것(이 기기) — 한 번이라도 쓴 달에만 줄을 보인다 */
       [['🔌 커넥터 글자 캡처', 'ext_text'], ['🔌 커넥터 화면·범위 캡처', 'ext_img'], ['🔌 커넥터 PDF 자동 전송', 'ext_pdf']].forEach(function(x){ if (free[x[1]]) rows.push([x[0] + ' (이 기기)', free[x[1]], '0원']); });
       var total = 0;
@@ -3749,7 +3742,7 @@
   function nxAiToolsPri_(){ // 중요한 차례 — 앞일수록 줄에 오래 남는다
     var lab = function(id){ var x = nxAiEl_(id); return x ? x.closest('label') : null; };
     return [nxAiEl_('nxAiAttachBtn'), nxAiEl_('nxAiModel'), lab('nxAiModelLock'), nxAiEl_('nxAiSettingsBtn'), nxAiEl_('nxAiPasteBtn'), nxAiEl_('nxAiStrategyBtn'),
-      nxAiEl_('nxAiCaptureBtn'), nxAiEl_('nxAiGemBtn'), nxAiEl_('nxAiBothBtn'), nxAiEl_('nxAiGemTurns'), lab('nxAiAdvisor'), nxAiEl_('nxAiExtBtn')].concat(nxAiEl_('nxAiFontDown').hasAttribute('data-g') ? [nxAiEl_('nxAiFontDown'), nxAiEl_('nxAiFontUp')] : []).filter(Boolean);
+      nxAiEl_('nxAiCaptureBtn'), lab('nxAiAdvisor'), nxAiEl_('nxAiExtBtn')].concat(nxAiEl_('nxAiFontDown').hasAttribute('data-g') ? [nxAiEl_('nxAiFontDown'), nxAiEl_('nxAiFontUp')] : []).filter(Boolean);
   }
   function nxAiToolsWraps_(row){
     var lo = Infinity, hi = -Infinity;
@@ -4280,7 +4273,7 @@
             var say = f0 ? nxAiSayFile_(f0.name) + '이 ' + String(f0.at || '') + '에 저장되어 있습니다.' + (r.files.length > 1 ? ' 최근 고친 문서는 모두 ' + nxAiSayCnt_(r.files.length) + '개입니다.' : '') : '최근 고친 문서가 없습니다.';
             return { say: say, md: md, note: '[⚡명령] ' + nm + ' 저장 확인 — 최근 ' + r.files.length + '개, 같은 이름 ' + ((r.dups || []).length) + '가지',
               choices: [{ label: '서류 화면에서 열기', run: function(){ nxAiOpenJobView_('docs', k.id); return null; } },
-                { label: '넥스에게 다시 저장시키기', run: function(){ if (!nxAiAbort) nxAiSendAI_('방금 쓴 문서가 저장되지 않았다. 다시 저장하고, 저장된 파일 이름과 자리를 알려 달라.', { noGem: true }); return null; } }] };
+                { label: '넥스에게 다시 저장시키기', run: function(){ if (!nxAiAbort) nxAiSendAI_('방금 쓴 문서가 저장되지 않았다. 다시 저장하고, 저장된 파일 이름과 자리를 알려 달라.'); return null; } }] };
           });
           if (intent.kind === 'folder') return callGas('nx_cmd_folder_check', { caseId: k.id }).then(function(r){
             if (!r || r.success === false) throw new Error((r && (r.message || r.error)) || '폴더 연결을 확인하지 못했습니다.');
@@ -4338,7 +4331,7 @@
     var ask = document.createElement('button');
     ask.type = 'button'; ask.className = 'nxai-btn'; ask.textContent = 'AI에게 묻기';
     ask.title = '같은 질문을 AI에게 넘깁니다(토큰 사용)';
-    ask.addEventListener('click', function(){ if (!nxAiAbort) nxAiSendAI_(text, { noGem: true }); });
+    ask.addEventListener('click', function(){ if (!nxAiAbort) nxAiSendAI_(text); });
     links.appendChild(ask);
     bubble.appendChild(links);
     // 대화기록에는 요약 한 줄 + 결과표(최대 3천 자)를 남긴다 — 이어서 "이 중 ○○ 건 검토해줘"라고 AI에게 물으면
@@ -4700,7 +4693,7 @@
       var send = function(){
         var said = args || ('이 사건 ' + c.desc);
         input.value = ''; nxAiCmdPopHide_();
-        return nxAiSendAI_(said, { noGem: true, displayText: raw, cmdHint: { name: c.name, steps: c.steps || c.desc, via: via } });
+        return nxAiSendAI_(said, { displayText: raw, cmdHint: { name: c.name, steps: c.steps || c.desc, via: via } });
       };
       if (c.need !== 'case' || nxAiConv.caseId) return send();
       return nxAiCmdCaseFor_(args).then(function(found){
@@ -5034,7 +5027,7 @@
     var go = function(c){
       return casesP.then(function(list){
         var full = (list || []).filter(function(k){ return k.id === c.id; })[0] || c;
-        var send = function(){ nxAiSendAI_(text, { noGem: true }); };
+        var send = function(){ nxAiSendAI_(text); };
         if ((nxAiConv.caseId || '') === full.id) return send();
         // [2026.11.14] 일반 대화·다른 사건 대화에서 사건을 맡기시면 그 사건의 하나뿐인 대화로 옮겨 가서 받는다(지금 대화엔 옮겼다는 한 줄만) — 옆 창이면 화면도 그 사건 개요로
         var nm = full.사건명 || full.고객명 || '';
@@ -6446,7 +6439,7 @@
       if (!unparsed.length) return;
       var joined = unparsed.join(' / ');
       if (nxAiAbort){ lines.push('⚠ 못 알아들은 말("' + joined.slice(0, 80) + '")은 넥스가 앞 말씀에 답하는 중이라 넘기지 못했습니다 — 끝난 뒤 다시 말씀해 주세요.'); return; }
-      setTimeout(function(){ nxAiSendAI_(joined, { noGem: true, displayText: '(넥스에게) ' + joined, cpHint: nxAiCpHint_(st, unparsed) }); }, 0);
+      setTimeout(function(){ nxAiSendAI_(joined, { displayText: '(넥스에게) ' + joined, cpHint: nxAiCpHint_(st, unparsed) }); }, 0);
     };
     var refreshKeys = ['basic', 'overview', 'calc', 'output'];
     var afterAll = function(){
@@ -6818,7 +6811,7 @@
           nxAiToast_('답을 기록했습니다 — 넥스에게 넘깁니다.');
           // 넥스(채팅)에게 질문 글과 답을 함께 넘긴다 — 열린 질문 목록(cpHint)도 같이 가서 어느 칸인지 풀어 caseproc_fix 카드를 낸다
           var said = '넥스 질문 "' + String(it.text || '').replace(/^🤖 넥스가 여쭙니다:\s*/, '').slice(0, 200) + '"에 대한 답: ' + v;
-          setTimeout(function(){ nxAiSendAI_(said, { noGem: true, displayText: '(넥스에게) ' + said, cpHint: nxAiCpHint_(st, [said]) }); }, 0);
+          setTimeout(function(){ nxAiSendAI_(said, { displayText: '(넥스에게) ' + said, cpHint: nxAiCpHint_(st, [said]) }); }, 0);
         }).catch(function(err){ pane.innerHTML = ''; p('기록하지 못했습니다: ' + (err && err.message || err), 'nxai-warn'); });
       }, true, r7);
       btn('답 없이 확인만', function(){ nxAiCaseProcDecide_(st, it, 'done', '확인함(답 없음)'); }, false, r7);
@@ -8022,7 +8015,7 @@
     if (cpSt && !/처리\s*(하자|합시다|해\s*줘|해\s*주세요)/.test(text)){ try { if (nxAiCaseProcReply_(cpSt, text)) return; } catch (e) { if (typeof nxLogBug_ === 'function') nxLogBug_({ kind: 'local', where: '사건처리 말로 답하기', message: String(e && e.message || e), detail: text }); } }
     var cpWait = !!(cpSt && (cpSt.waiting || cpSt.paused));
     // [2026.11.15 명령] ② 넥스가 바로 앞에 묻거나 제안했는데 「ㅇ·ㅇㅋ·네·진행」 — 그대로 진행하라는 뜻으로 넥스에게(다시 묻지 않게)
-    if (nxAiCmdIsAff_(text)) return nxAiSendAI_(text, Object.assign({ noGem: true, cmdHint: { name: '그대로 진행', via: 'aff', steps: '짧은 긍정(ㅇ·ㅇㅋ·o·네·진행 등)은 「네, 그대로 진행하라」는 뜻이다(세무사님 10-29 "한글로 ㅇ이나 영어의 o이나 모두 동그라미이면 앞으로 긍정으로 받아들여라"). 바로 앞에 네가 묻거나 제안한 것을 그대로 진행하고, 같은 것을 다시 묻지 마라.' } }, cpWait ? { cpHint: nxAiCpHint_(cpSt, [text]) } : {}));
+    if (nxAiCmdIsAff_(text)) return nxAiSendAI_(text, Object.assign({ cmdHint: { name: '그대로 진행', via: 'aff', steps: '짧은 긍정(ㅇ·ㅇㅋ·o·네·진행 등)은 「네, 그대로 진행하라」는 뜻이다(세무사님 10-29 "한글로 ㅇ이나 영어의 o이나 모두 동그라미이면 앞으로 긍정으로 받아들여라"). 바로 앞에 네가 묻거나 제안한 것을 그대로 진행하고, 같은 것을 다시 묻지 마라.' } }, cpWait ? { cpHint: nxAiCpHint_(cpSt, [text]) } : {}));
     var intent = nxAiDetectLocal_(text);
     // [2026.11.15 명령] 설정에서 끈 명령이면 그 바로 처리도 하지 않는다(같은 명령표 한 장)
     if (intent && NXAI_CMD_KIND_ID_[intent.kind]){ var offC = nxAiCmdById_(NXAI_CMD_KIND_ID_[intent.kind]); if (offC && !offC.on) intent = null; }
@@ -8033,11 +8026,11 @@
     //  0원 명령은 넥스가 묻는 중이면 짐작하지 않는다(질문에 대한 답을 조회가 가로채지 않게)
     if (!intent){
       var g = nxAiCmdGuess_(text);
-      if (g && g.cmd && g.cmd.kind === 'nex'){ nxAiCmdUse_(g.cmd, 'guess'); return nxAiSendAI_(text, Object.assign({ noGem: true, cmdHint: { name: g.cmd.name, steps: g.cmd.steps || g.cmd.desc, via: 'guess' } }, cpWait ? { cpHint: nxAiCpHint_(cpSt, [text]) } : {})); }
+      if (g && g.cmd && g.cmd.kind === 'nex'){ nxAiCmdUse_(g.cmd, 'guess'); return nxAiSendAI_(text, Object.assign({ cmdHint: { name: g.cmd.name, steps: g.cmd.steps || g.cmd.desc, via: 'guess' } }, cpWait ? { cpHint: nxAiCpHint_(cpSt, [text]) } : {})); }
       if (g && g.cmd && !cpWait) return nxAiCmdRun_(g.cmd, g.args, 'guess', text);
     }
     // [2026.10.23 ㅅ12차 — 점검표 142] 넥스가 묻는 중·단추 대기 중에 온 말을 GAS 규칙이 못 알아들으면 넥스(AI)에게 열린 질문 목록과 함께 넘긴다(무료 제미니는 거치지 않음 — 사건 답은 제미니 몫이 아니고, 150초 기다리는 동안 보내기가 잠겼다)
-    if (!intent && cpWait) return nxAiSendAI_(text, { noGem: true, cpHint: nxAiCpHint_(cpSt, [text]) });
+    if (!intent && cpWait) return nxAiSendAI_(text, { cpHint: nxAiCpHint_(cpSt, [text]) });
     if (!intent) return nxAiSendAI_();
     if (NXAI_CMD_KIND_ID_[intent.kind]) nxAiCmdUse_(nxAiCmdById_(NXAI_CMD_KIND_ID_[intent.kind]), 'guess');
     if (intent.kind === 'caseproc') return nxAiCaseProc_(text);
@@ -8101,55 +8094,10 @@
     var editTarget = nxAiEditTarget_(openFileCtx);
     var thinking = nxAiAppendBubble_('assistant', '생각 중…');
     var myAb = nxAiAbort = new AbortController();
-    myAb._noPark = true; // [2026-12-08] 무료 확인(제미니)·붙임 읽기 동안은 대화를 바꾸지 않는다 — 넥스 일감으로 넘긴 뒤부터 뒤로 보낼 수 있다
+    myAb._noPark = true; // [2026-12-08] 붙임 읽기 동안은 대화를 바꾸지 않는다 — 넥스 일감으로 넘긴 뒤부터 뒤로 보낼 수 있다
     nxAiSetBusy_(true);
 
-    // 1단계(무료) — 정말 간단하고 NX 자료가 필요 없는 질문, 또는 구글 캘린더·Gmail·드라이브 조회는
-    // 유료 AI보다 먼저 제미니에게 물어본다(work와 같은 규칙). 실패하면 조용히 원래 AI로 넘어간다.
-    var gemRoute = nxAiDetectGemRoute_(text);
-    var gemModelOk = nxAiSettings.model === 'auto' || nxAiSettings.model === 'claude-haiku-4-5-20251001' || nxAiSettings.model === 'claude-haiku-5-5'; // [2026.10.21] 하이쿠 5.5로 고정해도 무료 제미니 먼저
-    var gemEligible = !opts.noGem && !files.length && !images.length && !openFileCtx
-      && ((gemModelOk && nxAiIsGemSafe_(text)) || !!gemRoute);
-    var gemFail = ''; // 제미니를 시도했다가 실패한 이유 — 유료 AI 답변 위에 표시한다(조용히 넘어가면 토큰이 든 줄 모름)
-    var gemStep = !gemEligible ? Promise.resolve(false) : (function(){
-      // 제미니가 오래 생각해도 중간에 끊지 않는다(50초에 끊었더니 제미니가 답을 준비하는 동안 Haiku가 대신 답해버림 —
-      // 2026-10-08 실사용 지적). 대신 경과 시간과 "유료 AI로 바로 받기" 버튼을 보여주고 기다릴지는 세무사님이 정한다.
-      var gemLabel = gemRoute ? ('🔮 먼저 무료로 확인 중 (Gemini·' + gemRoute.label + ')') : '🔮 먼저 무료로 확인 중 (Gemini)';
-      var gemId = null, gemSec = 0;
-      thinking.innerHTML = '<span class="nxai-gem-wait">' + nxAiEsc_(gemLabel) + '…</span> <button type="button" class="nxai-btn nxai-gem-skip" title="제미니를 기다리지 않고 유료 AI에게 바로 묻습니다(토큰 사용)">유료 AI로 바로 받기</button>';
-      var waitEl = thinking.querySelector('.nxai-gem-wait');
-      thinking.querySelector('.nxai-gem-skip').addEventListener('click', function(){ nxAiGemSkip_(gemId); });
-      var gemTick = setInterval(function(){ gemSec++; if (waitEl) waitEl.textContent = gemLabel + '… ' + gemSec + '초 (제미니가 생각 중)'; }, 1000);
-      myAb.signal.addEventListener('abort', function(){ nxAiGemSkip_(gemId); });
-      var convAtGem = nxAiConv;
-      return nxAiAskGemSilent_(gemRoute ? ('@' + text) : text, 150000, function(id){ gemId = id; }).then(function(r){
-        var ans = r && r.answer, src = (r && r.sources) || [];
-        // 캘린더·메일·드라이브 조회인데 실제 출처가 확인 안 되면 지어낸 답일 수 있다 — 실패로 보고 AI로 넘긴다.
-        if (!ans || !ans.trim()){ gemFail = '빈 응답'; return false; }
-        if (gemRoute && !src.length){ gemFail = '구글 앱 출처 확인 안 됨'; return false; }
-        if (myAb.signal.aborted) return true;
-        var label = gemRoute ? ('🔮 Gemini · ' + gemRoute.label + ' 조회 · 무료 — ✅ ' + src.join(', ') + ' 확인됨') : '🔮 Gemini · 무료 답변(토큰 0)';
-        thinking.innerHTML = '<div class="nxai-local-badge gem">' + nxAiEsc_(label) + '</div><div class="nxai-md">' + nxAiMd_(ans) + '</div>';
-        nxAiCountFree_('gem');
-        var aiMsg = { role: 'assistant', content: ans };
-        convAtGem.messages.push(aiMsg);
-        thinking._nxMsgRef = aiMsg;
-        if (convAtGem === nxAiConv) nxAiScheduleSave_();
-        return true;
-      }).catch(function(err){
-        var m = err && err.message;
-        gemFail = m === 'not_connected' ? '' : m === 'timeout' ? '시간 초과' : m === 'skipped' ? '기다리지 않고 건너뜀' : (m || '오류'); // 확장프로그램이 없는 기기(휴대폰 등)는 시도 자체를 안 한 것이라 표시하지 않음
-        return false;
-      }).then(function(done){
-        clearInterval(gemTick);
-        if (!done) thinking.textContent = gemFail ? ('🔮 제미니 실패(' + gemFail + ') — 유료 AI가 대신 답하는 중…') : '생각 중…';
-        return done;
-      });
-    })();
-
-    gemStep.then(function(gemDone){
-    if (gemDone) return;
-    return nxAiOpenFileMediaBlock_().then(function(mediaBlock){
+    nxAiOpenFileMediaBlock_().then(function(mediaBlock){
       var imageBlocks = images.map(function(img){ return nxAiParseDataUrl_(img.dataUrl); }).filter(Boolean)
         .map(function(p){ return { type: 'image', source: { type: 'base64', media_type: p.mimeType, data: p.base64 } }; });
       var extra = [].concat(mediaBlock ? [mediaBlock] : [], imageBlocks);
@@ -8169,7 +8117,6 @@
           nxAiUsageFooter_(thinking, usage);
           if (usage && usage.usd && convAtSend && convAtSend.caseId) nxAiCaseCostAlert_(thinking, convAtSend.caseId); // [2026.10.30 비용] 사건당 5,000원 넘으면 알림만
           // [2026.11.27 넥스 일감] 유료 질문 기록은 이제 서버가 적는다(멈춘 차례도 쓴 만큼) — 화면에서 또 적지 않음
-          if (gemFail) thinking.insertAdjacentHTML('afterbegin', '<div class="nxai-local-badge" style="color:var(--nxai-warn-ink,#7a5c14);background:var(--nxai-warn-bg,#fff3e0)">🔮 제미니 실패(' + nxAiEsc_(gemFail) + ') → 유료 AI 답변</div>');
           var aiMsg = { role: 'assistant', content: reply, stat: nxAiGateStat_(nxAiReplyStat_(reply), meta && meta.gate) }; // [2026.11.28 채팅 기조] 답 성적
           var gm1 = nxAiGateMsg_(meta && meta.gate); if (gm1){ aiMsg.gate = gm1; nxAiGateRow_(thinking, gm1); } // [2026-12-08 넥스 답 검문] 회색 GAS 줄·원래 답 보기
           if (meta && meta.jobId) aiMsg.nxJob = meta.jobId; // 서버가 넣은 줄과 같은 답임을 알게(두 번 들어가지 않게)
@@ -8188,7 +8135,6 @@
           var i = convAtSend.messages.indexOf(userMsg); if (i !== -1) convAtSend.messages.splice(i, 1);
         }
       });
-    });
     }).then(function(){
       var wasFront = nxAiAbort === myAb;
       nxAiTurnEnd_(myAb);
@@ -8329,20 +8275,19 @@
   }
 
   // ============================================================
-  // NX 외부조회 커넥터(크롬 확장프로그램) 연결 — 제미니(무료) 질문 + 외부 사이트 캡처 받기.
+  // NX 외부조회 커넥터(크롬 확장프로그램) 연결 — 제미나이 전용창 열기 + 외부 사이트 캡처 받기. [2027-01-01] 넥스창에서 제미나이에 묻던 길(먼저 물어보기·🔮·⚖)은 끊었다(세무사님 「다 끊어라」)
   // job은 구글 틀(googleusercontent) 안에서 돌아서 work처럼 확장프로그램에 직접 연결할 수 없다 —
   // 확장프로그램이 이 틀에 심는 다리(bridge-job.js)와 window.postMessage로 주고받는다.
   // 봉투: 페이지→확장 { source:'nx-page', type }, 확장→페이지 { source:'nx-bridge', type } (work와 동일)
   // ============================================================
   var nxAiExtConnected = false;
   var nxAiBridgeVer = null;  // 확장프로그램 다리가 이 화면에 있으면 그 버전(진단용)
-  var nxAiGemPending = {};   // requestId → { resolve, reject, bubble }
   var nxAiCaptureCount = 0;
   function nxAiExtUi_(){
     var b = nxAiEl_('nxAiExtBtn'); if (!b) return;
     b.textContent = nxAiExtConnected ? '🟢' : '🔌';
     b.title = nxAiExtConnected
-      ? 'NX 외부조회 커넥터 연결됨 — 🔮 제미니(무료) 질문, 다른 사이트에서 Alt+Shift+C(글자)·Alt+Shift+S(화면) 캡처가 이 입력창으로 들어옵니다'
+      ? 'NX 외부조회 커넥터 연결됨 — 다른 사이트에서 Alt+Shift+C(글자)·Alt+Shift+S(화면) 캡처가 이 입력창으로 들어옵니다'
       : 'NX 외부조회 커넥터 미연결(확장프로그램 미설치 또는 갱신 필요) — 클릭하면 다시 연결합니다';
   }
   // 다리는 job 화면 자기 창(안쪽 틀) 또는 바로 바깥 구글 틀에 있을 수 있다 — 연결 전엔 둘 다에 보내고,
@@ -8363,29 +8308,6 @@
     return new Promise(function(resolve){
       var n = 0;
       (function tick(){ if (nxAiExtConnected || ++n > 20) return resolve(nxAiExtConnected); setTimeout(tick, 100); })();
-    });
-  }
-  // 제미니에게 조용히 묻기 — 성공하면 { answer, sources }, 미연결·시간초과·오류면 실패.
-  // 기다리는 중인 제미니 질문을 그만 기다린다(⏭ 버튼·⏹ 중단) — 제미니 창의 답은 그대로 두고 job만 다음 단계로.
-  function nxAiGemSkip_(id){
-    var p = id && nxAiGemPending[id];
-    if (!p) return;
-    delete nxAiGemPending[id];
-    p.reject(new Error('skipped'));
-  }
-  function nxAiAskGemSilent_(question, timeoutMs, onId){
-    return nxAiEnsureExt_().then(function(ok){
-      if (!ok) throw new Error('not_connected');
-      return new Promise(function(resolve, reject){
-        var id = 'jobgem_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
-        if (onId) onId(id);
-        var timer = setTimeout(function(){ delete nxAiGemPending[id]; reject(new Error('timeout')); }, timeoutMs || 20000);
-        nxAiGemPending[id] = {
-          resolve: function(v){ clearTimeout(timer); resolve(v); },
-          reject: function(e){ clearTimeout(timer); reject(e); }
-        };
-        nxAiExtPost_({ type: 'NX_GEM_ASK', requestId: id, question: question });
-      });
     });
   }
   // [2027-01-01] 제미나이 전용창 — 진짜 제미나이 창을 열고 커넥터가 「넥스 띠」를 붙인다(커넥터 gemini-band.js). 세무사님 「넥스창이 아니고 제미나이 전용창」
@@ -8427,61 +8349,6 @@
         wait: r.n + '가지를 가린 글입니다. 덜 가린 말이 있으면 고치고 「보내기」를 누르세요.', chk: '조문과 판례를 원문으로 보기' });
     });
   };
-  // 🔮 버튼 — 입력창 내용을 제미니에게 직접 물어본다(자동 판단 없이, 세무사님이 고른 경우).
-  var NXAI_GEM_TURNS_KEY = 'nx_ai_gem_turns';
-  // 직전 대화 N턴을 "[참고 — 직전 대화]" 형태로 붙인다 — work chat.js buildRecentContextText_와 같은 형식.
-  function nxAiGemContext_(turns){
-    if (!turns) return '';
-    var cleaned = nxAiConv.messages.filter(function(m){
-      var c = typeof m.content === 'string' ? m.content.trim() : '';
-      return c && !/^(오류|네트워크 오류|⏹ 중단됨)/.test(c);
-    });
-    var recent = cleaned.slice(-(turns * 2));
-    if (!recent.length) return '';
-    return '[참고 — 직전 대화 ' + turns + '개]\n' + recent.map(function(m){ return (m.role === 'user' ? '나: ' : 'NX: ') + m.content.trim(); }).join('\n') + '\n\n[실제 질문]\n';
-  }
-  function nxAiAskGemManual_(q, opts){
-    opts = opts || {};
-    var input = nxAiEl_('nxAiInput');
-    if (q == null){
-      q = input.value.trim();
-      if (!q){ nxAiToast_('제미니에게 물어볼 내용을 입력창에 먼저 쓰세요.'); input.focus(); return; }
-      if (nxAiAbort) return;
-      input.value = ''; input.style.height = 'auto';
-    }
-    var turns = parseInt(nxAiEl_('nxAiGemTurns').value, 10) || 0;
-    var fullQ = nxAiGemContext_(turns) + q;
-    var label = (opts.compare ? '⚖ 동시비교 — 제미니에게' : '🔮') + (turns ? ' (직전 대화 ' + turns + '턴 포함)' : '');
-    nxAiPhoneTab_('chat');
-    // 동시비교는 질문 기록을 AI 쪽이 남기므로 여기선 말풍선만(같은 질문이 기록에 두 번 들어가지 않게).
-    var userMsg = null;
-    if (opts.compare) nxAiAppendBubble_('user', label + ': ' + q);
-    else {
-      userMsg = { role: 'user', content: '🔮 ' + q };
-      nxAiConv.messages.push(userMsg);
-      nxAiAppendBubble_('user', label + ' ' + q)._nxMsgRef = userMsg;
-    }
-    var bubble = nxAiAppendBubble_('assistant', '🔮 확장프로그램 연결 확인 중…');
-    var conv = nxAiConv;
-    nxAiEnsureExt_().then(function(ok){
-      if (!ok) throw new Error('NX 외부조회 커넥터 확장프로그램과 연결하지 못했습니다 — 🔌 버튼으로 다시 연결해보세요(확장프로그램을 갱신했다면 이 화면을 새로고침).');
-      bubble.textContent = '🔮 제미니에게 물어보는 중… (제미니 창에서 답이 끝날 때까지 잠시 기다려주세요)';
-      return nxAiAskGemSilent_(fullQ, 150000);
-    }).then(function(r){
-      var ans = (r && r.answer) || '(빈 응답)';
-      var src = (r && r.sources) || [];
-      var note = src.length ? ('✅ 실제 ' + src.join(', ') + ' 데이터 확인됨') : '⚠️ 출처 확인 안 됨 — 일반 지식으로 답했을 수 있습니다';
-      nxAiCountFree_('gem');
-      bubble.innerHTML = '<div class="nxai-local-badge gem">🔮 Gemini · 무료(토큰 0)</div><div class="nxai-md">' + nxAiMd_(ans) + '</div><div style="font-size:11.5px;opacity:.75;margin-top:6px">' + nxAiEsc_(note) + '</div>';
-      var aiMsg = { role: 'assistant', content: (opts.compare ? '[⚖ 동시비교 — 🔮 Gemini 의견]\n' : '[🔮 Gemini 답변]\n') + ans };
-      conv.messages.push(aiMsg); bubble._nxMsgRef = aiMsg;
-      if (conv === nxAiConv) nxAiScheduleSave_();
-    }).catch(function(err){
-      var m = err && err.message;
-      bubble.textContent = '🔮 제미니 자문 실패: ' + (m === 'timeout' ? '시간 초과(제미니 창을 확인해보세요)' : m === 'not_connected' ? '확장프로그램 미연결' : (m || err));
-      if (userMsg){ var i = conv.messages.indexOf(userMsg); if (i !== -1) conv.messages.splice(i, 1); }
-    });
-  }
   // ============================================================
   // 🧠 전략 검토 — AI 사용 전략 최상위 단계. 사건자료 정리는 화면이 토큰 0으로 하고(서버 조회),
   // 최고급 AI는 "어떤 경우의 수를 비교할지 정하고, 계산엔진 결과를 비교·판단"하는 데만 쓴다.
@@ -8535,22 +8402,11 @@
         if (extra){ var inp = nxAiEl_('nxAiInput'); inp.value = ''; inp.style.height = 'auto'; }
         var settings = { model: model, effort: 'high', maxTokens: 16000 };
         if (nxAiSettings.systemPrompt) settings.systemPrompt = nxAiSettings.systemPrompt;
-        nxAiSendAI_(prompt, { noGem: true, settings: settings, displayText: '🧠 전략 검토 — ' + (k.사건명 || nxAiConv.caseName || '') + (extra ? ' (추가 요청: ' + extra.slice(0, 60) + ')' : '') });
+        nxAiSendAI_(prompt, { settings: settings, displayText: '🧠 전략 검토 — ' + (k.사건명 || nxAiConv.caseName || '') + (extra ? ' (추가 요청: ' + extra.slice(0, 60) + ')' : '') });
       });
     }).catch(function(err){ nxAiToast_('전략 검토를 시작하지 못했습니다: ' + nxErrText_(err)); });
   }
 
-  // ⚖ 동시비교 — 같은 질문을 제미니와 AI에게 "동시에" 보낸다(한쪽 답을 먼저 보고 질문을 다듬지 않게 — work와 같음).
-  // AI 요청은 보내는 순간의 대화기록으로 나가므로 제미니 답을 보지 않는다(제미니 답은 나중에 기록에 붙음).
-  function nxAiAskBoth_(){
-    var input = nxAiEl_('nxAiInput');
-    var q = input.value.trim();
-    if (!q){ nxAiToast_('AI와 제미니에게 동시에 물어볼 내용을 입력창에 먼저 쓰세요.'); input.focus(); return; }
-    if (nxAiAbort) return;
-    nxAiAskGemManual_(q, { compare: true });
-    nxAiSendAI_(q, { noGem: true });
-    input.value = ''; input.style.height = 'auto';
-  }
   // 다른 사이트(등기부·실거래가·홈택스 등)에서 Alt+Shift+C로 보낸 글자 → 입력창에 이어 붙인다.
   // [2026.10.22] 확장프로그램으로 가져온 화면 글을 사건 기록에도(기기 3종 2차 #11) — 대화가 사건에 연결돼 있으면
   //  사건 폴더에 "화면캡처_제목_날짜.txt"로 조용히 저장(첨부 칸에는 안 붙임 — 대화엔 이미 들어감). 사건 없는 대화면 저장하지 않음.
@@ -8606,14 +8462,6 @@
     if (d.type === 'NX_BRIDGE_PONG'){ nxAiBridgeVer = (d.version || '?') + (d.where === 'parent' ? '·바깥 틀' : ''); return; }
     if (d.type === 'NX_GEM_TASK_RESULT'){ if (nxGemWinWait_[d.requestId]) nxGemWinWait_[d.requestId](d); return; }
     if (d.type === 'NX_BAND_SAVE'){ nxGemWinSave_(d); return; }
-    if (d.type === 'NX_GEM_PROGRESS') return; // 진행 문구는 생략(말풍선은 "물어보는 중" 그대로)
-    if (d.type === 'NX_GEM_ANSWER' || d.type === 'NX_GEM_ERROR'){
-      var p = nxAiGemPending[d.requestId]; if (!p) return;
-      delete nxAiGemPending[d.requestId];
-      if (d.type === 'NX_GEM_ANSWER') p.resolve({ answer: d.answer || '', sources: d.sources || [] });
-      else p.reject(new Error(d.error || 'gem_error'));
-      return;
-    }
     // [2026.10.11 토큰0] 화면 글자가 규칙으로 정리되는 서류(등기부·홈택스·정부24·공시가격 화면 등)면 AI에 보내지 않고 ⚡ 표로 바로 보여 준다.
     // 못 알아보면(또는 서버 응답이 늦거나 실패하면) 예전처럼 입력창에 넣는다 — 캡처가 사라지는 일은 없다.
     // [2026-12-10] 커넥터로 가져온 것을 이 기기에서 센다(0원) — 「이번 달 AI 사용」 표에서 쓰임을 보고 안 쓰는 길을 정리하려고(세무사님 12-10 「정리할 것부터 정리하자」)
@@ -8655,30 +8503,6 @@
       return;
     }
   });
-
-  // 제미니(무료)에 자동으로 먼저 물어볼 질문인지 — work chat.js와 같은 규칙(그대로 유지할 것).
-  // 사건·고객·세금처럼 NX 자료가 필요한 질문은 제미니가 그럴싸하게 지어낼 위험이 있어 전부 뺀다.
-  // 고객 개인정보가 무료 제미니로 나가지 않게 하는 장치이기도 하다.
-  var NXAI_GEM_UNSAFE_RE = /(파일|폴더|저장|불러|읽어|열어|찾아|검색|조회|일정|캘린더|할일|메일|이메일|보내|발송|사건|고객|상담|기억해|등록|계산|세액|세금|양도|증여|상속|취득세|재산세|법인세|소득세|부가가치세|세법|시행령|시행규칙|판례|예규|조문|비과세|감면|공제|세율|공시가격|시세|등기|사업자|주소|건축물|첨부|반영|수정|고쳐|삭제)/;
-  function nxAiIsGemSafe_(text){
-    if (!text || text.length > 200) return false;
-    if (!NXAI_GEM_OK_RE.test(text)) return false; // [2026-12-31] 바깥 상식만 — 사무소 일과 의견은 제미니가 받지 않는다
-    if (NXAI_GEM_UNSAFE_RE.test(text)) return false;
-    if (NXAI_COMPLEX_RE.test(text)) return false;
-    return true;
-  }
-  var NXAI_GEM_OK_RE = /(날씨|기온|비\s*(가\s*)?(오|와|올)|눈\s*(이\s*)?(오|와|올)|미세\s*먼지|환율|유가|기름\s*값|주가|코스피|코스닥|뉴스|맛집|길\s*막|번역|영어로|한자로|무슨\s*뜻|뜻이\s*뭐)/;
-  var NXAI_GEM_ROUTES = [ // [2026-12-31] 메일 조회만 — 일정은 서버가 0원으로 바로, 드라이브는 넥스가 찾는다
-    { app: 'gmail', label: 'Gmail', re: /(메일|이메일|편지함|받은편지)/ }
-  ];
-  var NXAI_GEM_WRITE_RE = /(추가|등록|삭제|취소|변경|수정|만들어|잡아|저장|고쳐|반영|보내|발송|답장|이동|복사|공유|이름\s*바꿔)/;
-  var NXAI_GEM_STRUCT_RE = /(사건|고객|상담|기억해|계산|세액|세금|양도|증여|상속|취득세|재산세|법인세|소득세|부가가치세|세법|시행령|시행규칙|판례|예규|조문|비과세|감면|공제|세율|공시가격|시세|등기|사업자|주소|건축물|첨부)/;
-  function nxAiDetectGemRoute_(text){
-    if (!text || text.length > 200) return null;
-    if (NXAI_GEM_WRITE_RE.test(text) || NXAI_GEM_STRUCT_RE.test(text) || NXAI_COMPLEX_RE.test(text)) return null;
-    for (var i = 0; i < NXAI_GEM_ROUTES.length; i++) if (NXAI_GEM_ROUTES[i].re.test(text)) return NXAI_GEM_ROUTES[i];
-    return null;
-  }
 
   // ============================================================
   // 이벤트 연결
@@ -8978,16 +8802,9 @@
       d.cap = setTimeout(function(){ if (nxAiDict_ === d) nxAiDictStop_('🎤 1분이 지나 받아쓰기를 끝냈습니다 — 확인 후 보내세요.'); }, 60000);
       quiet(); nxAiToast_('🎤 듣는 중 — 말씀하시면 입력창에 들어갑니다. 끝나면 ⏹를 누르세요.');
     });
-    nxAiEl_('nxAiGemBtn').addEventListener('click', function(){ nxAiAskGemManual_(); });
-    nxAiEl_('nxAiBothBtn').addEventListener('click', nxAiAskBoth_);
     nxAiEl_('nxAiStrategyBtn').addEventListener('click', nxAiStrategyReview_);
     // [2026.11.12] 채팅창 「개선 후보 처리」 단추는 뺐다 — 대시보드 「개선요구」 카드(🚨 긴급)·월요일 자동 루틴과 중복(세무사님 "지우자")
     nxAiEl_('nxAiClearBtn').addEventListener('click', function(){ var i = nxAiEl_('nxAiInput'); i.value = ''; i.style.height = 'auto'; i.focus(); });
-    (function(){
-      var sel = nxAiEl_('nxAiGemTurns');
-      var saved = nxAiLs_(NXAI_GEM_TURNS_KEY); if (saved) sel.value = saved;
-      sel.addEventListener('change', function(){ nxAiLs_(NXAI_GEM_TURNS_KEY, sel.value); });
-    })();
     // 🔌 — 다시 연결 + 어디서 끊겼는지 진단(다리가 이 화면에 없음 / 다리는 있는데 확장프로그램 응답 없음)
     nxAiEl_('nxAiExtBtn').addEventListener('click', function(){
       nxAiExtConnected = false; nxAiBridgeVer = null; nxAiExtUi_();

@@ -7782,6 +7782,7 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
     try { nxCaseChatTools_(tools.map(function (t) { return t.name; })).forEach(function (t) { tools.push(t); }); } catch (e) { console.log('사건 도구 붙이기 실패: ' + e.message); }
   }
 
+  if (!body.order) { const gi = tools.findIndex(function (t) { return t.name === 'gemini_ask'; }); if (gi >= 0) tools.splice(gi, 1); } // [2027-01-01] 넥스창에서는 제미나이를 쓰지 않는다(「끊어라」) — 업무지시를 맡은 팀만
   // [2026-12-30 가-4] 늘 싣는 것(받아 둘 경계는 그 끝 — 모든 사건이 같은 앞부분을 나눠 쓴다) → 이번 일에 꺼낸 것 → 이름만 둔 것
   if (toolPick_) {
     const sp = nxToolSplit_(tools, toolPick_), lb = sp.base.length - 1;

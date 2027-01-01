@@ -43,6 +43,7 @@ w(NUM).concat('새로만든팀').forEach(t => { const a = ev('or_aiFor_')(t, '�
 const NM = require('./org-seat-fix.js').ids;
 Object.keys(T).filter(t => T[t].low).forEach(t => ok(!T[t].own && !/calculate_|biz_|bank_|yangdo|tax_relief/.test(T[t].t), t + ': 클AP저를 받는 팀의 도구에 계산기·통장이 있음'));
 
+ok(['review', 'appeal', 'advice'].every(t => names(send(order(NM[t], '클AP', '검토하라', 'y'))).includes('gemini_ask')), '업무지시를 맡은 팀에 제미나이 묻기가 없음');
 // ③ 팀 도구 — 표의 이름이 진짜이고, 실리고, 늘 싣는 도구가 빠지지 않는다
 const ALWAYS = 'work_order case_ledger case_files file_read case_status doc_facts calc_scenario case_link read_drive_file save_file_to_folder edit_drive_file law_lookup search_tax_precedent lookup_nts_ruling job_lookup screen_action load_business_manager tool_search_tool_bm25 web_search', table = [];
 const all = new Set(send(order('고객팀', '', 'x')).tools.map(t => t.name));
