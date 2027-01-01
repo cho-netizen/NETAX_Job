@@ -2203,7 +2203,7 @@ function dispatchClientAction0_(body) {
   if (body.action === 'sc_list' || body.action === 'sc_save' || body.action === 'sc_use') return jsonResponse(sc_(body));
   if (body.action === 'order_list' || body.action === 'order_add' || body.action === 'order_seen' || body.action === 'order_again' || body.action === 'order_answer' || body.action === 'order_move' || body.action === 'order_drop' || body.action === 'order_week' || body.action === 'order_paste') return jsonResponse(or_(body)); // [2026-12-25 업무지시] 업무지시 장부(NexOrders.js)
   // [2026.11.12] 건전세정 사례 모음(TaxGap.js) — 요청 R2611040743, 계획서 "모두 권장대로"
-  if (body.action === 'gk_ready' || body.action === 'gk_save') return jsonResponse(gk_(body)); // [2027-01-01] 사건 검토서 → 제미나이 전용창(GemMask.js)
+  if (body.action === 'gk_ready' || body.action === 'gk_ask' || body.action === 'gk_save') return jsonResponse(gk_(body)); // [2027-01-01] 사건 검토서 → 제미나이 전용창(GemMask.js)
   if (body.action === 'gm_list' || body.action === 'gm_set' || body.action === 'gm_mode' || body.action === 'gm_add' || body.action === 'gm_drop' || body.action === 'gm_reset') return jsonResponse(gm_(body)); // [2027-01-01] 설정 › 조직·지침 › 「제미나이 자문」(GemList.js)
   if (body.action === 'tax_gap_list') return jsonResponse(taxGapList_());
   if (body.action === 'tax_gap_read') return jsonResponse(taxGapRead_(body));

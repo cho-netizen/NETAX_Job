@@ -417,12 +417,12 @@ function gm_askItem_(what, order) {
 function gm_ask_(input, order) {
   if (!order) return { ok: false, 보냄: false, why: '넥스창에서는 제미나이를 쓰지 않습니다. 제미나이의 의견이 필요한 일은 업무지시로 팀에 맡기세요(work_order).' }; // [2027-01-01] 세무사님 「끊어라」
   var what = String((input && input.do) || ''), why = gm_askWhy_(what, order);
-  if (!why && order && order.job && /^(issue|rebut)$/.test(what) && gd_live_()) return gd_ask_(what, input || {}, order); // 전용창(GemDesk.js). PC가 꺼져 있으면 예전 길로
+  var lawQ = !why && /^(issue|rebut)$/.test(what) && gm_isLaw_(gm_askItem_(what, order), [(input || {}).question, (input || {}).issue, (input || {}).laws].join(' '));
+  if (!why && order.job && /^(issue|rebut)$/.test(what) && (lawQ || gd_live_())) return gd_ask_(what, input || {}, order); // 전용창(GemDesk.js). 법령 일은 PC가 꺼져 있어도 검색 못 하는 무료 길로 보내지 않고 기다린다(2027-01-01)
+  if (lawQ) why = '법령 일은 검색하지 못하는 무료 제미나이에 묻지 않습니다. 자문 없이 끝내세요.';
   if (!why && what === 'research') { var y = gm_askItem_(what, order), law = gm_lawAsk_(y, input.question); if (law) input = Object.assign({}, input, { question: law + '[물음]\n' + String(input.question || '') }); }
   if (why) return { ok: false, 보냄: false, why: why };
-  var r = geminiAsk_(input); // 무료 길의 의견·반박은 검색하지 못한다 — 법령 일이면 그렇게 알린다
-  if (r && r.ok && /^(issue|rebut)$/.test(what) && gm_isLaw_(gm_askItem_(what, order), [input.question, input.issue, input.laws].join(' '))) r.알림 = '⚠ 검색하지 않고 답한 것입니다. 근거로 쓰지 말고 확인할 거리로만 보세요. ' + (r.알림 || '');
-  return r;
+  return geminiAsk_(input);
 }
 // 이 팀이 일하다 물을 수 있는 일
 function gm_asks_(team) { var seat = og_idOf_(team); return !seat ? [] : gm_items_().filter(function (x) { return x.seat === seat && x.on && GM_DO_[x.w] && x.st === 'go'; }); }
@@ -467,7 +467,7 @@ function gm_view_() {
       rows: mine.filter(function (x) { return x.can; }).map(function (x) { return { id: x.id, t: x.t, on: x.on, w: x.w, w0: x.w0, ways: gm_ways_(x), g: x.g, m: x.m, m0: x.m0, hm: gm_hasM_(x), rec: x.rec, st: x.st, mine: !!x.mine, s: st[seat + '|' + x.t] || null }; }),
       rest: mine.filter(function (x) { return !x.can; }).map(function (x) { return { t: x.t, c: x.st === 'no' && x.c === 1 ? 0 : x.c, why: x.c === 3 ? x.why : '' }; }) };
   });
-  var use = ''; try { use = gd_useLine_(); } catch (e) { use = '쓴 몫을 읽지 못함'; }
+  var use = ''; try { use = gd_useLine_() + gd_downLine_(); } catch (e) { use = '쓴 몫을 읽지 못함'; }
   var d = {}; try { d = gm_load_(); } catch (e) {}
   return { success: true, groups: groups, warn: warn, use: use, mode: d.mode || '', cap: { C: gd_cap_('C'), N: gd_cap_('N'), H: gd_cap_('H') }, pace: gm_pace_() };
 }
@@ -530,8 +530,33 @@ function gm_mode_(o) {
 }
 var GM_SRC_ = '. 찾은 곳의 주소와 옮긴 문장이 없는 것은 근거로 쓰지 않기';
 var GD_HEAD_ = '[제미나이 자문 — ', GD_NONE_ = '[제미나이를 거치지 못함] ', GD_CAME_ = '제미나이 반박이 왔다';
-var GD_MIN_ = 60000;
-function gd_seen_() { var t = +CacheService.getScriptCache().get('gd_seen') || 0; return t ? Date.now() - t : Infinity; }
+var GD_MIN_ = 60000, GD_WAIT_ = 360, GD_DEADWHY_ = 'PC의 크롬이 꺼져 있음'; // 데스크톱이 멈췄을 때 급하지 않은 물음은 여섯 시간까지 기다린다(2027-01-01)
+// 마지막으로 물으러 온 때 — 캐시는 갑자기 비기도 하므로 10분마다 속성에도 적어 둔다
+function gd_seen_() { var t = Math.max(+CacheService.getScriptCache().get('gd_seen') || 0, +PropertiesService.getScriptProperties().getProperty('GD_SEEN') || 0); return t ? Date.now() - t : Infinity; }
+function gd_dead_() { return gd_seen_() > 29 * GD_MIN_; }
+function gd_beat_() {
+  var c = CacheService.getScriptCache(), now = String(Date.now()); c.put('gd_seen', now, 1800);
+  if (!c.get('gd_seenp')) { c.put('gd_seenp', '1', 600); PropertiesService.getScriptProperties().setProperty('GD_SEEN', now); }
+}
+// 데스크톱 멈춤 알림 — 30분 소식이 없으면 한 번, 살아나면 한 번. 밤 10시~아침 8시의 것은 8시에. 멈춘 기록은 GD_DOWN에 남긴다(유료를 다시 넣을지 보는 숫자)
+function gd_watch_() {
+  var P = PropertiesService.getScriptProperties(), last = +P.getProperty('GD_SEEN') || 0; if (!last) return; // 커넥터가 온 적이 없으면 보지 않는다
+  var d; try { d = JSON.parse(P.getProperty('GD_DOWN') || '{}'); } catch (e) { d = {}; } var was = JSON.stringify(d), age = gd_seen_(), now = Date.now();
+  var hm = function (t) { return Utilities.formatDate(new Date(t), 'Asia/Seoul', 'M월 d일 HH:mm'); }, h = +Utilities.formatDate(new Date(), 'Asia/Seoul', 'HH'), day = h >= 8 && h < 22;
+  if (!d.from && age > 30 * GD_MIN_) { d.from = now - age; d.told = 0; }
+  if (d.from && !d.to && age < 10 * GD_MIN_) { d.to = now; d.log = (d.log || []).concat([[d.from, d.to]]).slice(-40); }
+  if (d.from && day) {
+    if (!d.to && !d.told) { if (gd_say1_('사무실 데스크톱의 커넥터가 ' + hm(d.from) + '부터 소식이 없습니다. 크롬이 꺼졌는지 봐 주세요. 제미나이에 물을 것은 여섯 시간까지 기다립니다.')) d.told = 1; }
+    else if (d.to && gd_say1_(d.told ? '데스크톱의 커넥터가 ' + hm(d.to) + '에 살아났습니다. 기다리던 물음을 이어서 묻습니다.' : '데스크톱의 커넥터가 ' + hm(d.from) + '부터 ' + hm(d.to) + '까지 멈췄다가 살아났습니다.')) d = { log: d.log };
+  }
+  if (JSON.stringify(d) !== was) P.setProperty('GD_DOWN', JSON.stringify(d));
+}
+function gd_say1_(s) { var r = ownerAlert_(s, null, {}); return !!(r && r.ok); }
+function gd_downLine_() {
+  var d = {}; try { d = JSON.parse(PropertiesService.getScriptProperties().getProperty('GD_DOWN') || '{}'); } catch (e) {}
+  var l = (d.log || []).filter(function (x) { return Date.now() - x[1] < 30 * 86400000; }), m = 0; l.forEach(function (x) { m += (x[1] - x[0]) / GD_MIN_; });
+  return ' · 지난 30일에 데스크톱이 멈춘 적 ' + l.length + '번' + (l.length ? '(모두 ' + (m < 60 ? Math.round(m) + '분' : Math.round(m / 6) / 10 + '시간') + ')' : '') + (d.from && !d.to ? ', 지금 멈춰 있음' : '');
+}
 function gd_live_() { return gd_seen_() < 10 * GD_MIN_; } // 커넥터가 요즘 물으러 왔나(PC의 크롬이 켜져 있나)
 function gd_has_(o) { var s = String((o && o.result) || ''); return s.indexOf(GD_HEAD_) === 0 || s.indexOf(GD_NONE_) === 0; }
 function gd_parked_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty(GD_PARK_) || '{}'); } catch (e) { return {}; } }
@@ -548,7 +573,8 @@ function gd_hold_(job) { // 아직 기다리나 — 5분에 한 번만 파일을
   try { var on = gd_book_().q.some(function (e) { return job.gd.indexOf(e.id) >= 0 && gd_open_(e); }); if (!on) c.remove(k); return on; } catch (e) { console.error(e.message); return true; }
 }
 function gd_tick_() {
-  var c = CacheService.getScriptCache(); if (!(+PropertiesService.getScriptProperties().getProperty(GD_OPEN_) > 0) || c.get('gd_tick')) return;
+  var c = CacheService.getScriptCache(); if (!c.get('gd_watch')) { c.put('gd_watch', '1', 290); try { gd_watch_(); } catch (e) { console.error('데스크톱 멈춤 점검 실패: ' + e.message); } }
+  if (!(+PropertiesService.getScriptProperties().getProperty(GD_OPEN_) > 0) || c.get('gd_tick')) return;
   c.put('gd_tick', '1', 290); var r = gd_edit_(gd_expire_); if (Array.isArray(r)) r.forEach(gd_end_);
 }
 function gd_keyOk_(k) {
@@ -563,7 +589,7 @@ function gd_conn_(body) {
   body = body || {}; var op = String(body.op || '');
   try {
     if (!gd_keyOk_(body.ckey)) return { ok: false, message: '열쇠가 맞지 않음' };
-    CacheService.getScriptCache().put('gd_seen', String(Date.now()), 1800);
+    gd_beat_();
     if (op === 'seen') return body.id && !gd_book_().q.some(function (e) { return e.id === body.id && e.st === 'out'; }) ? { ok: true, gone: 1 } : { ok: true }; // gone = 접은 일 — 커넥터가 창을 닫고 자리를 비운다
     if (op === 'take' && !(+PropertiesService.getScriptProperties().getProperty(GD_OPEN_) > 0)) return { ok: true, job: null };
     return gd_connGo_(body);

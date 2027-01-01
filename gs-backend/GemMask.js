@@ -210,12 +210,14 @@ function gk_caseBack_(caseId, answer) {
   return t ? gk_back_(answer, t) : { ok: false, why: '이 사건의 이름표가 없습니다' };
 }
 
-// ---------- 사건 화면 「제미나이 전용창」 — gk_ready(가린 글 마련) · gk_save(답을 되돌려 사건에 저장) ----------
+// ---------- 사건 화면 「제미나이 전용창」 — gk_ready(가린 글 마련) · gk_ask(읽어 보신 글을 차례에 세움) · gk_save(답을 되돌려 사건에 저장) ----------
 //  검토서는 고치지 않는다. 의견은 「보고서」 폴더의 「제미나이의견_○○.md」에 새것이 위로 쌓인다(고객 창구에는 안 보임 — 거기는 .html만).
 var GK_ASK_ = '아래 [검토서]를 반박하라. 결론이 무너질 수 있는 곳을 센 것부터 다섯까지 적고, 숫자나 사실의 앞뒤가 맞지 않는 곳이 있으면 따로 적어라. 글솜씨는 보지 마라.\n'
   + '조문과 판례는 확실한 것만 적고, 확실하지 않으면 「확인 필요」라고 적어라. 번호를 지어내지 마라.\n'
   + '곳마다 제목 한 줄, 까닭, 확인할 것을 적어라. 맨 끝에 반박할 것이 없는 결론을 한 줄로 적어라.\n\n[검토서]\n';
 var GK_MAX_ = 60000;
+// 가린 글 앞에 누가 누구인지와 물을 말을 붙인다
+function gk_wrap_(m) { return m.text.slice(0, m.text.length - m.body.length) + GM_LAW_TEXT_ + GK_ASK_ + m.body; }
 function gk_docs_(caseId) {
   var c = job_findCase_(String(caseId || '')); if (!c || !String(c.폴더ID || '').trim()) return { error: '사건 폴더를 찾지 못했습니다' };
   var dir = reportFolderOf_(DriveApp.getFolderById(String(c.폴더ID).trim()), false), out = []; if (!dir) return { error: '이 사건에 「보고서」 폴더가 없습니다' };
@@ -229,17 +231,24 @@ function gk_docs_(caseId) {
 function gk_(body) {
   body = body || {}; var a = String(body.action || ''), id = String(body.caseId || '');
   try {
-    if (a !== 'gk_ready' && a !== 'gk_save') return { success: false, message: '모르는 일입니다' };
+    if (a !== 'gk_ready' && a !== 'gk_save' && a !== 'gk_ask') return { success: false, message: '모르는 일입니다' };
     var d = gk_docs_(id); if (d.error) return { success: false, message: d.error };
     var doc = d.docs.filter(function (x) { return body.fileId ? x.id === String(body.fileId) : x.rev; })[0];
     if (!doc) return { success: false, message: body.fileId ? '그 문서가 이 사건의 「보고서」 폴더에 없습니다' : '이 사건에 검토서가 없습니다' };
+    // [2027-01-01] 가린 글을 읽어 보고 「보내기」를 누르심 — 고치신 글도 한 번 더 가려 차례에 세운다. 어느 기기에서나 데스크톱의 커넥터가 대신 묻는다(GemDesk.js gd_direct_)
+    if (a === 'gk_ask') {
+      var said = String(body.text || '').trim(); if (said.length < 30) return { success: false, message: '보낼 글이 없습니다' };
+      if (said.length > GK_MAX_ + 2000) return { success: false, message: '글이 너무 깁니다(' + said.length + '자)' };
+      var k = gk_case_(id, '', said, { allow: (Array.isArray(body.allow) ? body.allow.slice(0, 60) : []).map(String) });
+      return k.ok ? gd_direct_(id, d.c, doc, gk_wrap_(k)) : { success: false, message: '보내지 않았습니다: ' + k.why };
+    }
     if (a === 'gk_ready') {
       var text = doc.f.getBlob().getDataAsString('UTF-8').trim(), base = { success: true, doc: { id: doc.id, name: doc.name } };
       if (text.length < 30) return Object.assign(base, { ok: false, why: '검토서에 글이 없습니다' });
       if (text.length > GK_MAX_) return Object.assign(base, { ok: false, why: '글이 너무 깁니다(' + text.length + '자, 한 번에 ' + GK_MAX_ + '자까지)' });
       var m = gk_case_(id, '', text, { allow: (Array.isArray(body.allow) ? body.allow.slice(0, 60) : []).map(String) });
-      var send = m.ok ? m.text.slice(0, m.text.length - m.body.length) + GM_LAW_TEXT_ + GK_ASK_ + m.body : '';
-      return Object.assign(base, { ok: !!m.ok, why: m.why || '', stop: m.stop || [], n: (m.list || []).length, send: send });
+      var send = m.ok ? gk_wrap_(m) : '';
+      return Object.assign(base, { ok: !!m.ok, why: m.why || '', stop: m.stop || [], n: (m.list || []).length, send: send, text: m.ok ? m.body : '', head: m.ok ? send.slice(0, send.length - m.body.length) : '' });
     }
     var ans = String(body.answer || '').trim(); if (ans.length < 20) return { success: false, message: '받은 답이 비어 있어 저장하지 않았습니다' };
     var r = gk_caseBack_(id, ans); if (!r.ok) return { success: false, message: r.why };

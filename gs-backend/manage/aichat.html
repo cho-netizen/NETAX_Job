@@ -8339,16 +8339,46 @@
       nxAiCountFree_('gem'); if (s.to === 'order' && typeof window.nxOrderReload_ === 'function') window.nxOrderReload_();
     }, function(e){ back(false, String((e && e.message) || e)); });
   }
-  // 사건 검토서 — 가린 글을 전용창에 넣어 두기만 한다. 읽어 보고 「보내기」를 누르셔야 나간다
+  // 사건 검토서 — 가린 글을 이 화면에서 읽어 보고 「보내기」를 누르시면 사무실 데스크톱의 커넥터가 대신 묻는다(서버 gk_ask). 이 기기에는 커넥터가 없어도 된다
+  //  [2027-01-01] 세무사님 「이 방법은 태블릿&스마트폰 문제도 해결되는 거지?」
   window.nxGemCase_ = function(caseId, name, fileId, allow){
     return callGas('gk_ready', { caseId: caseId, fileId: fileId || '', allow: allow || [] }).then(function(r){
       if (!r || !r.success) throw new Error((r && (r.message || r.error)) || '가린 글을 만들지 못했습니다.');
       if (!r.ok && r.stop && r.stop.length && !allow) return nxAiConfirm_('보내기 전에 보실 것이 있습니다.\n' + r.why + '\n\n그래도 가린 글을 만들까요?').then(function(y){ return y ? window.nxGemCase_(caseId, name, r.doc.id, r.stop) : null; });
       if (!r.ok) throw new Error('보낼 수 없습니다: ' + r.why);
-      return window.nxGemWin_({ key: 'case:' + caseId + ':' + r.doc.id, title: (name || '사건') + ' 검토서 반박', text: r.send, auto: false, save: { to: 'case', caseId: caseId, fileId: r.doc.id },
-        wait: r.n + '가지를 가린 글입니다. 덜 가린 말이 있으면 고치고 「보내기」를 누르세요.', chk: '조문과 판례를 원문으로 보기' });
+      return nxGemRead_(caseId, name || '사건', r, allow || []);
     });
   };
+  // 가린 글을 읽고 고치는 창 — 닫기 전까지는 아무것도 나가지 않는다
+  function nxGemRead_(caseId, name, r, allow){
+    return new Promise(function(done){
+      var old = document.getElementById('nxGemRead'); if (old) old.remove();
+      var o = document.createElement('div'); o.id = 'nxGemRead'; o.className = 'modal-overlay'; o.style.zIndex = '9990';
+      o.innerHTML = '<div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="nxGemReadT" style="width:min(760px, 94vw); max-height:92vh; display:flex; flex-direction:column;">'
+        + '<div class="modal-head"><span id="nxGemReadT">' + escapeHtml(name) + ' 검토서 반박</span></div>'
+        + '<div class="modal-body" style="display:flex; flex-direction:column; gap:8px; min-height:0; overflow-y:auto;">'
+        + '<div style="font-size:13.5px; line-height:1.5;">' + Number(r.n || 0) + '가지를 가린 글입니다. 덜 가린 말이 있으면 고치고 「보내기」를 누르세요.</div>'
+        + '<textarea id="nxGemReadX" aria-label="제미나이에 보낼 가린 글" spellcheck="false" style="width:100%; box-sizing:border-box; height:50vh; min-height:180px; flex:none; resize:vertical; font-size:16px; line-height:1.6; padding:10px;"></textarea>'
+        + '<details style="font-size:12.5px; color:var(--sub);"><summary style="cursor:pointer;">앞에 함께 나가는 말</summary><div style="white-space:pre-wrap; margin-top:4px;">' + escapeHtml(r.head || '') + '</div></details>'
+        + '<div id="nxGemReadM" role="status" style="font-size:13px; line-height:1.5; white-space:pre-wrap;"></div>'
+        + '<div style="display:flex; justify-content:flex-end; gap:8px;"><button type="button" class="save-btn" id="nxGemReadS">보내기</button><button type="button" class="ghost-btn" id="nxGemReadC">닫기</button></div>'
+        + '</div></div>';
+      document.body.appendChild(o);
+      var x = o.querySelector('#nxGemReadX'), m = o.querySelector('#nxGemReadM'), s = o.querySelector('#nxGemReadS'), c = o.querySelector('#nxGemReadC'), busy = false, sent = false;
+      x.value = r.text || '';
+      var top = function(){ if (x.value === (r.text || '')){ x.setSelectionRange(0, 0); x.scrollTop = 0; } }; top(); setTimeout(top, 60); setTimeout(top, 400); // 이름은 위쪽에 있다 — 창이 글칸을 잡으며 맨 아래로 내려가지 않게
+      var close = function(){ if (busy) return; if (!sent && x.value !== (r.text || '') && !o.dataset.ask){ o.dataset.ask = '1'; m.style.color = ''; m.textContent = '고치신 글이 있습니다. 버리고 닫으시려면 「닫기」를 한 번 더 누르세요.'; return; } document.removeEventListener('keydown', key); o.remove(); done(sent); };
+      var key = function(e){ if (e.key === 'Escape'){ e.preventDefault(); close(); } };
+      document.addEventListener('keydown', key); c.addEventListener('click', close); x.addEventListener('input', function(){ delete o.dataset.ask; m.textContent = ''; });
+      s.addEventListener('click', function(){
+        if (busy || sent) return; busy = true; s.disabled = true; x.readOnly = true; m.style.color = ''; m.textContent = '보내는 중…';
+        callGas('gk_ask', { caseId: caseId, fileId: r.doc.id, text: x.value, allow: allow }).then(function(k){
+          busy = false; if (!k || !k.success) throw new Error((k && (k.message || k.error)) || '보내지 못했습니다.');
+          sent = true; m.textContent = k.message; s.style.display = 'none'; c.focus();
+        }).catch(function(e){ busy = false; s.disabled = false; x.readOnly = false; m.style.color = '#b3261e'; m.textContent = String((e && e.message) || e); });
+      });
+    });
+  }
   // ============================================================
   // 🧠 전략 검토 — AI 사용 전략 최상위 단계. 사건자료 정리는 화면이 토큰 0으로 하고(서버 조회),
   // 최고급 AI는 "어떤 경우의 수를 비교할지 정하고, 계산엔진 결과를 비교·판단"하는 데만 쓴다.

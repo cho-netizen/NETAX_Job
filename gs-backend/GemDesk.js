@@ -31,7 +31,7 @@ function gd_put_(e) {
   var r = gd_edit_(function (b, now) {
     var old = b.q.filter(function (x) { return x.h === e.h && (x.caseId || '') === (e.caseId || '') && x.kind !== 'order' && e.kind !== 'order' && x.st !== 'no' && !gd_err_(x.ans); }).pop();
     if (old) return { old: old };
-    e.id = gd_id_(); e.at = now; e.st = 'wait'; e.until = now + (e.mode === 'save' ? 15 : e.mode === 'up' ? (e.urgent ? 90 : 620) : e.urgent ? 30 : e.want === 'C' ? 310 : 120) * GD_MIN_; b.q.push(e); return { id: e.id };
+    e.id = gd_id_(); e.at = now; e.st = 'wait'; e.until = now + (e.mode === 'save' ? 15 : e.mode === 'up' ? (e.urgent ? 90 : 620) : e.urgent ? 30 : e.want === 'C' ? 310 : 120) * GD_MIN_; if (e.direct) e.until = now + GD_WAIT_ * GD_MIN_; b.q.push(e); return { id: e.id };
   });
   if (!r || r.error) throw new Error((r && r.error) || '차례에 세우지 못함'); return r;
 }
@@ -53,13 +53,14 @@ function gd_drop_(orderId) {
 function gd_no_(e, why) { e.st = 'no'; e.why = String(why || '까닭 모름').slice(0, 200); e.text = ''; }
 // 때가 지난 것을 접는다 — 접은 줄을 돌려준다
 function gd_expire_(b, now) {
-  var out = [], dead = gd_seen_() > 29 * GD_MIN_;
+  var out = [], dead = gd_dead_();
   b.q.forEach(function (e) {
     if (e.st === 'out' && !e.sent && now - e.outAt > 20 * GD_MIN_) { e.st = 'wait'; e.tries = (e.tries || 0) + 1; }
     if (e.st === 'out' && now - e.outAt > 45 * GD_MIN_) gd_no_(e, '답이 끝나지 않음');
     else if (e.st === 'wait' && (e.tries || 0) >= 3) gd_no_(e, e.why || '세 번 해도 보내지 못함');
-    else if (e.st === 'wait' && now > e.until) gd_no_(e, gd_left_(b, e.want, now) ? '차례가 오지 않음' : GD_KO_[e.want] + ' 몫이 없음');
-    else if (e.st === 'wait' && dead && now - e.at > 30 * GD_MIN_) gd_no_(e, 'PC의 크롬이 꺼져 있음');
+    else if (e.st === 'wait' && dead && !e.urgent && e.mode !== 'save' && e.until < e.at + GD_WAIT_ * GD_MIN_) { e.until = e.at + GD_WAIT_ * GD_MIN_; return; } // 급하지 않으면 데스크톱이 살아날 때까지 기다린다
+    else if (e.st === 'wait' && now > e.until) gd_no_(e, dead ? GD_DEADWHY_ : gd_left_(b, e.want, now) ? '차례가 오지 않음' : GD_KO_[e.want] + ' 몫이 없음');
+    else if (e.st === 'wait' && dead && e.urgent && !e.direct && now - e.at > 30 * GD_MIN_) gd_no_(e, GD_DEADWHY_);
     else return; out.push(e);
   });
   return out;
@@ -70,6 +71,7 @@ function gd_end_(e) {
   try {
     if (e.nx) CacheService.getScriptCache().remove('gd_look_' + e.nx);
     if (e.kind === 'order') gd_orderBack_(e);
+    if (e.direct) gd_tell_(e);
     if (e.kind === 'review' && e.then && e.st === 'done') {
       var r = or_add_({ caseId: e.caseId, team: cs_teamOf_(e.caseId), text: '「' + e.doc + '」에 대한 ' + GD_CAME_ + '(' + e.by + '). 「보고서」 폴더의 「' + e.file + '」 맨 위 것을 읽고, 조문과 서류의 원문으로 확인해 맞는 것만 검토서에 반영하라. 받아들인 것과 버린 것을 까닭과 함께 보고하고, 제미나이에 다시 묻지 않는다.' });
       if (!r || !r.success) console.error('제미나이 반박을 담당에게 못 넘김: ' + ((r && r.message) || ''));
@@ -105,6 +107,7 @@ function gd_handTick_(o, age) { if (age > 360 * GD_MIN_ && /^(go|pic)$/.test(gm_
 // ---------- 담당이 일하다 묻기(gemini_ask do=issue·rebut) ----------
 function gd_ask_(what, q, order) {
   var b = or_book_(false), o = (b && or_find_(or_read_(b.sh), order.id)) || {}, cid = String(o.caseId || ''), x = gm_askItem_(what, order);
+  if (!gd_live_() && gd_urgent_(o)) return { ok: false, why: '제미나이를 거치지 못함 — ' + GD_DEADWHY_, 할것: '급한 일이라 기다리지 않습니다. 다시 묻지 말고 네가 반대쪽에서 한 번 따져 본 뒤 끝내고, 결과에 「제미나이를 거치지 못함」이라고 적으세요.' };
   var made = geminiAsk_make_(what, q, cid ? function (t) { var m = gk_case_(cid, order.team, t, {}); return m.ok ? { ok: true, text: m.text } : { ok: false, out: { ok: false, 보냄: false, why: '보내지 않음 — ' + m.why, 할것: '그 말을 빼거나 「갑」처럼 바꾸지 말고, 사건에 적힌 이름 그대로 다시 적어 물으세요.' } }; } : null);
   if (made.out) return made.out;
   var law = gm_isLaw_(x, made.text); if (law) made.prompt = GM_LAW_TEXT_ + (cid ? '' : GM_LAW_DAY_) + made.prompt;
@@ -127,10 +130,10 @@ function gd_review_(job) {
   var od = job.kind === 'order' && job.base && job.base.order, cid = nxJob_caseId_(job), it = cid && gd_reviewItem_(); if (!it || (od && String(od.text).indexOf(GD_CAME_) >= 0)) return '';
   job.gdr = 1;
   var c = akReadCase_(cid), f = c && cs_reviewFile_(job, c); if (!f) return '';
-  if (!gd_live_()) return gd_note_(job, '검토서 반박은 PC의 크롬이 꺼져 있어 거치지 못함');
+  var b = od && or_book_(false), o = (b && or_find_(or_read_(b.sh), od.id)) || {};
+  if (!gd_live_() && (gd_urgent_(o) || gm_mode_(od) === 'save')) return gd_note_(job, '검토서 반박은 ' + GD_DEADWHY_ + '이라 거치지 못함');
   if (od && (job.round || 0) + 4 >= (job.maxRounds || 0)) return gd_note_(job, '검토서 반박은 고칠 단계가 모자라 거치지 못함');
   var r = gk_({ action: 'gk_ready', caseId: cid, fileId: f.id }); if (!r || !r.success || !r.ok) return gd_note_(job, '검토서 반박은 보내지 않음(' + String((r && (r.why || r.message)) || '까닭 모름').slice(0, 120) + ')');
-  var b = od && or_book_(false), o = (b && or_find_(or_read_(b.sh), od.id)) || {};
   var p = gd_put_({ kind: 'review', caseId: cid, fileId: r.doc.id, doc: r.doc.name, nx: od ? job.id : '', then: od ? 0 : 1, orderId: od ? od.id : '', team: od ? od.team : '', title: '검토서 반박', text: r.send, law: 1, mode: gm_mode_(od), real: 1, want: gm_modelOf_(it), rank: o.id ? or_rank_(o) : '1', urgent: gd_urgent_(o) });
   if (p.old) return gd_note_(job, '검토서가 그대로라 다시 묻지 않음');
   return od ? '{"gd":"' + p.id + '"}' : gd_note_(job, '검토서 반박을 청함 — 오면 담당이 이어 봄');
@@ -138,6 +141,20 @@ function gd_review_(job) {
 function gd_reviewSay_(e) {
   return e.st === 'done' ? '[제미나이 ' + e.by + '의 검토서 반박 — GAS 자동, 넥스만 보는 줄] 이름을 가린 「' + e.doc + '」만 보고 낸 의견이다. ' + gd_noSrc_(e) + '\n' + String(e.ans).slice(0, 14000) + '\n\n네가 이 검토서의 담당이다. 하나씩 조문과 서류의 원문으로 확인해 맞는 것만 edit_drive_file로 그 자리에 반영하고(장부도 틀렸으면 함께), 아닌 것은 버린다. 그런 뒤 work_order do=report의 gem에 반박마다 받고 버린 것을 적어 결과 전체를 다시 보고하면서 받아들인 것과 버린 것을 까닭과 함께 적는다.'
     : '[GAS 자동] 제미나이의 검토서 반박을 받지 못했다(' + (e.why || '줄이 사라짐') + '). 네가 세무서 눈으로 결론의 가장 약한 곳을 한 번 따져 보고, 고칠 것이 있으면 고친 뒤 work_order do=report로 결과 전체를 다시 보고한다.';
+}
+
+// ---------- 세무사님이 직접 누르신 「제미나이로 반박」(GemMask.js gk_ask) — 답은 저장하고 알리기만 한다(클로드를 부르지 않는다) ----------
+function gd_direct_(cid, c, doc, send) {
+  var nm = String((c && (c.사건명 || c.고객명)) || '사건').slice(0, 40);
+  var p = gd_put_({ kind: 'review', direct: 1, caseId: cid, caseName: nm, fileId: doc.id, doc: doc.name, title: '검토서 반박', text: send, law: 1, real: 1, want: 'C', rank: '0', urgent: true });
+  if (p.old && p.old.st === 'done') return { success: true, done: 1, name: p.old.file || '', message: '같은 글의 답이 이미 있습니다. 「보고서」 폴더의 「' + p.old.file + '」를 보세요.' };
+  if (p.old) gd_edit_(function (b) { var e = b.q.filter(function (x) { return x.id === p.old.id && gd_open_(x); })[0]; if (e) { e.direct = 1; e.caseName = nm; e.rank = '0'; e.urgent = true; e.until = Math.max(e.until, Date.now() + GD_WAIT_ * GD_MIN_); } return true; });
+  var q = gd_book_().q.filter(gd_open_), n = q.filter(function (e) { return e.st === 'out'; }).length;
+  return { success: true, id: p.id || p.old.id, live: gd_live_(), message: !gd_live_() ? '차례에 세웠습니다. 지금은 사무실 데스크톱이 쉬고 있어, 살아나면 바로 묻습니다(여섯 시간까지 기다림).' : (n && !p.old ? '앞 물음이 끝나는 대로' : '곧') + ' 데스크톱이 제미나이에 묻습니다. 답이 오면 사건에 저장하고 텔레그램으로 알려 드립니다. 이 화면은 꺼도 됩니다.' };
+}
+function gd_tell_(e) {
+  var s = e.st === 'done' ? '제미나이 반박이 왔습니다 — ' + e.caseName + '\n「보고서」 폴더의 「' + e.file + '」(' + e.by + ')' : '제미나이 반박을 받지 못했습니다 — ' + e.caseName + '\n' + (e.why || '까닭 모름') + '. 사건 화면에서 다시 누르시면 됩니다.';
+  var r = ownerAlert_(s, null, { buttons: [[tg_openBtn_(e.caseId)]] }); if (!r || !r.ok) console.error('제미나이 반박 알림을 못 보냄 ' + e.id);
 }
 
 // ---------- 기다리는 일감 — 돈 드는 단계를 돌리지 않고 세워 둔다(NexJob.js) ----------
