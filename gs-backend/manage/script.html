@@ -3700,7 +3700,7 @@
                 '<span class="nx-phone-hide" style="font-size:11.5px; color:var(--sub);">캡처한 그림은 이 창에서 Ctrl+V로도 붙습니다</span>' +
                 '<input type="file" id="nxSuggestFile" accept="image/*" multiple hidden>' +
               '</div>') +
-            '<div style="font-size:12px; color:var(--sub); margin-top:6px;">' + (reopenId ? '저장하면 이 요청이 "재오픈"으로 바뀌고 다음 개발자 실행 때 먼저 고칩니다.' : noteId ? '저장하면 이 요청 글 끝에 보탬 줄이 붙습니다(상태는 그대로).' :'저장하면 개선 후보에 올라가고, 웹 Claude Code가 정하신 주기(설정 › 점검·쓰임 탭 「셀프개선 장부」 카드 「일괄처리 주기」)에 수정안으로 올립니다. 🚨 긴급이면 저장 직후 처리 실행 화면을 바로 엽니다.') + '<span class="nx-phone-hide"> Ctrl+Enter로도 저장.</span></div>' +
+            '<div style="font-size:12px; color:var(--sub); margin-top:6px;">' + (reopenId ? '저장하면 이 요청이 "재오픈"으로 바뀌고 다음 밤 작업이 먼저 고칩니다.' : noteId ? '저장하면 이 요청 글 끝에 보탬 줄이 붙습니다(상태는 그대로).' :'저장하면 셀프개선 장부에 올라가고, 이 PC의 밤 작업이 고쳐 텔레그램 [반영] 단추로 여쭙니다. 🚨 긴급이면 오늘 밤 맨 먼저 합니다.') + '<span class="nx-phone-hide"> Ctrl+Enter로도 저장.</span></div>' +
             '<div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px;">' +
               '<button type="button" class="save-btn" data-nx-val="ok">저장</button>' +
               '<button type="button" class="ghost-btn" data-nx-val="cancel">닫기</button>' +
@@ -3744,10 +3744,10 @@
         var req = reopenId ? callGas('comm_request_confirm', { id: reopenId, ok: false, mode: 'reopen', note: text }) : noteId ? callGas('comm_request_confirm', { id: noteId, ok: false, mode: 'note', note: text }) : callGas('improve_request_add', { text: text, where: where, urgent: urgent, images: images });
         req.then(function(r){
           if (r && r.success){
-            toast(reopenId ? '↩ 다시 요구를 남겼습니다 — 다음 개발자 실행 때 먼저 고칩니다' : noteId ? '✍ 내용을 보탰습니다' : '✅ 건의를 적었습니다 — 개선 후보에 올라갔습니다' + (images.length ? ' (캡처 ' + images.length + '장 첨부)' : ''));
+            toast(reopenId ? '↩ 다시 요구를 남겼습니다 — 다음 밤 작업이 먼저 고칩니다' : noteId ? '✍ 내용을 보탰습니다' : '✅ 건의를 적었습니다 — 개선 후보에 올라갔습니다' + (images.length ? ' (캡처 ' + images.length + '장 첨부)' : ''));
             close(r);
-            // 🚨 긴급 — 세무사님 "긴급을 체크하면 언제 처리하는가?": 기다리지 않도록 저장 직후 처리 실행 화면(웹 Claude Code 루틴)을 바로 연다. 열린 화면에서 "실행"을 한 번 누르면 그 자리에서 고치기 시작.
-            if (!special && urgent) nxConfirm_('🚨 긴급으로 올렸습니다.\n지금 바로 처리 실행 화면(웹 Claude Code)을 열까요?\n열린 화면에서 "실행"을 한 번 누르면 바로 고치기 시작합니다.', '긴급 처리').then(function(ok){ if (ok) window.open('https://claude.ai/code/routines/trig_01K6EHE36YV1H7sAUsNzguY3', '_blank'); });
+            // 🚨 긴급 — 세무사님 "긴급을 체크하면 언제 처리하는가?": 오늘 밤 작업이 맨 먼저. [2027-01-02] 웹 예약 실행 화면을 열던 것은 걷음
+            if (!special && urgent) toast('🚨 긴급으로 올렸습니다 — 오늘 밤 작업이 맨 먼저 고칩니다. 더 급하면 PC Claude에게 「셀프개선 처리하라」고 하세요');
           }
           else { okBtn.disabled = false; okBtn.textContent = '저장'; toast('저장하지 못했습니다: ' + ((r && r.error) || '')); }
         }).catch(function(err){ okBtn.disabled = false; okBtn.textContent = '저장'; toast('저장 중 오류: ' + nxErrText_(err)); });
@@ -3784,7 +3784,7 @@
 
   // [2026.10.13 자가치유] 화면 배선 자가점검 — job을 열고 잠시 뒤(화면이 한가할 때) 한 번만, 하루 한 번:
   // 왼쪽 메뉴마다 그 화면 틀(#view-이름)과 여는 함수(init…)가 실제로 있는지, 주요 화면의 핵심 함수가 정의돼 있는지 본다.
-  // 빠진 것이 있으면 오류 기록에 남긴다(→ 개선 후보 보고서 → 주간 루틴이 고침). 서버 호출은 문제가 있을 때 한 번뿐, 토큰 0.
+  // 빠진 것이 있으면 오류 기록에 남긴다(→ 개선 후보 보고서 → 밤 작업이 고침). 서버 호출은 문제가 있을 때 한 번뿐, 토큰 0.
   (function(){
     var INIT_BY_VIEW_ = { booking: 'initBooking', workmanage: 'initWorkManage', casehandling: 'initCaseHandling', lawsearch: 'initLawSearch',
       clientmanage: 'initClientManage', collections: 'initCollections', docs: 'initDocs', 'memo-text': 'initMemoText', // [2026.11.14] 손글씨(initMemoHand)는 「메모」 창 안의 탭이라 따로 화면 틀이 없음

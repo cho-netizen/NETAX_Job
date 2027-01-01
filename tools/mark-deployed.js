@@ -4,6 +4,7 @@
 //   node tools/mark-deployed.js --msg "요약"     ← 반영 기록에 남길 한 줄(없으면 main 최신 커밋 제목)
 //   node tools/mark-deployed.js --start "요약"   ← [2026.10.20] clasp push 전에: job 화면에 "PC에서 올리는 중"을 띄운다 · [2026.11.04] 그 전에 회귀 세 가지 자동(실패면 멈춤, --skip-regress)
 // [2026.10.20] 세무사님 "잘난 너만 알면 되냐? 나도 알 수 있어야지" — PC 배포도 대시보드·설정 › 운영·개발 탭 「운영 버전·반영」 카드의 반영 기록·진행 중 표시에 나오게.
+// [2027-01-02] 이번에 templates/·knowhow/가 바뀌었으면 드라이브에도 넣는다(gh_sync_docs) — 예전엔 「수정 반영」 단추로 올릴 때만 들어가 밤 작업의 템플릿·지침 초안이 갈 길이 없었다.
 // 주의: 반드시 clasp deploy와 git push가 둘 다 끝난 뒤에만 실행할 것(운영과 main이 실제로 같을 때). --start는 그 전에.
 const { execSync } = require('child_process');
 // [2026.10.19 보안] 열쇠는 저장소 밖 개인 파일(tools/nx-secret.js 설명)에서 — 공개 저장소의 NETAX_Work/config.js는 더 이상 안 읽는다
@@ -47,9 +48,10 @@ if (start !== null) {
     } catch (e) { return null; }
   };
   //  --since <sha>: 한 번만 더 넓게(예전 배포에서 놓친 표시를 다시 읽힐 때). 이미 반영됨인 줄은 서버가 다시 안 찍는다.
+  let prevSha = '';
   const since = argOf('--since');
   (since ? Promise.resolve(commitsSince(execSync('git rev-parse ' + since, { cwd }).toString().trim()))
-    : post({ action: 'gh_deploy_status' }).then(t => { let s = null; try { s = JSON.parse(t); } catch (e) {} return commitsSince(s && s.deployed); }).catch(() => null))
+    : post({ action: 'gh_deploy_status' }).then(t => { let s = null; try { s = JSON.parse(t); } catch (e) {} prevSha = (s && s.deployed) || ''; return commitsSince(prevSha); }).catch(() => null))
     .then(commits => { if (commits) console.log('지난 배포 뒤 커밋 ' + commits.length + '개를 함께 넘김'); return post(Object.assign({ action: 'gh_mark_deployed', sha, msg }, commits ? { commits } : {})); })
     .then(t => {
     let o = null; try { o = JSON.parse(t); } catch (e) {}
@@ -58,5 +60,12 @@ if (start !== null) {
     console.log((o.success ? '기준 맞춤 ' : '실패 ') + sha.slice(0, 7) + (o.recorded && o.recorded.ver ? ' · 운영 @' + o.recorded.ver + ' 반영 기록' : ' · 반영 기록 못 남김')
       + ' · 배포 직후 점검 ' + (o.check ? (o.check.ok ? '정상' : '이상 ' + bad.length + '건') : '결과 없음') + (o.error ? ' · ' + o.error : ''));
     bad.forEach(x => console.log('  ⚠ ' + x.name + ' — ' + x.msg));
+    let docs = ''; try { docs = /^[0-9a-f]{40}$/.test(prevSha) && prevSha !== sha ? execSync('git diff --name-only ' + prevSha + '..' + sha + ' -- gs-backend/templates gs-backend/knowhow', { cwd }).toString().trim() : ''; } catch (e) { docs = '?'; } // 비교를 못 하면 넣어 본다(같은 것은 서버가 건너뜀)
+    if (!docs) return;
+    return post({ action: 'gh_sync_docs', sha }).then(x => {
+      let r = null; try { r = JSON.parse(x); } catch (e) {}
+      const tp = (r && r.templates) || {}, kn = (r && r.knowhow) || {}, len = a => (a || []).length;
+      console.log('드라이브에 넣기 ' + (r && r.success ? '— 템플릿 갱신 ' + len(tp.덮어씀) + '·새로 ' + len(tp.새로만듦) + (len(tp.충돌) ? ' · ⚠ 직접 고치신 파일이라 안 덮음 ' + len(tp.충돌) : '') + ' · 지침 제안 ' + len(kn.넣음) + (len(kn.오류) ? ' · ⚠ ' + kn.오류.join(' / ') : '') : '실패 — ' + ((r && r.error) || x.slice(0, 160))));
+    });
   });
 }

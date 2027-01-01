@@ -59,8 +59,8 @@ function commSeamList_() {
     // [2026-12-03 셀프개선 장부] 세무사님 「셀프개선 항목을 효율적으로 관리하는 방안을 강구하라」 — 밤 보고서 → 장부(시트) 맞추기 → 커밋 [개선#S-] 반영됨 → 대시보드·설정 카드·아침 브리핑·PC 세션 시작
     { 길: '셀프개선 장부(밤 개선후보 보고서 → 장부 시트 맞추기 → 배포 기록 [개선#S-…] 반영됨 → 설정 「셀프개선 장부」 카드·대시보드 한 줄·아침 브리핑·PC 세션 시작 위 3줄)', fn: function () {
       if (typeof si_sync_ !== 'function' || typeof si_markShipped_ !== 'function' || typeof si_get_ !== 'function' || typeof si_set_ !== 'function') return '셀프개선 장부 함수가 이 판에 없음';
-      if (typeof si_cycle_ !== 'function' || !si_cycle_().label) return '일괄처리 주기(설정 › 점검·쓰임 탭 「셀프개선 장부」 카드)를 읽지 못함';
-    if (typeof si_fireTick_ !== 'function' || String(typeof cpPrereadTickBody_ === 'function' ? cpPrereadTickBody_ : cpPrereadTick).indexOf('si_fireTick_') === -1) return '정하신 처리 시각에 일괄처리를 깨우는 길이 1분 틱에 없음';
+      if (typeof si_cycle_ !== 'function' || !si_cycle_().label) return '밤 작업 주기(설정 › 점검·쓰임 탭 「셀프개선 장부」 카드)를 읽지 못함';
+      if (String(si_writeTop_).indexOf('cycle') === -1) return '고르신 밤 작업 주기가 밤 작업이 읽는 파일에 안 실림';
       if (String(buildImprovementReport_).indexOf('si_sync_') === -1) return '밤 개선후보 보고서가 장부를 맞추지 않음';
       if (String(commRecordChanges_).indexOf('si_markShipped_') === -1) return '배포 기록이 [개선#S-…]를 반영됨으로 바꾸지 않음';
       if (String(commStatus_).indexOf('si_summary_') === -1) return '대시보드 소통 상태에 장부 요약이 없음';
@@ -557,9 +557,9 @@ function commSeamList_() {
     { 길: 'GAS 도구 고쳐 쓰기(묶음 PDF 분리선·서류 규칙표·자산 지우기·수도권 권역 — 화면과 넥스 같은 입구)', fn: function () { if (typeof slRedo_ !== 'function' || typeof docRulesStep_ !== 'function' || typeof ledgerAssetDrop_ !== 'function' || typeof cpZone_ !== 'function') return '함수가 이 판에 없음'; var o = docRulesLoad_(true); return o.broken ? o.broken : ''; } },
     { 길: '신고 처리 장부(처리됨·다시 신고)', fn: function () { return Array.isArray(commGapsResolved_()) ? '' : '장부를 못 읽음'; } },
     { 길: '개발자 → 넥스(최근 바뀐 기능)', fn: function () { return commRecentChangesPrompt_() ? '' : '최근 바뀐 기능 기록이 비어 있음'; } },
-    { 길: '세무사님 원칙 → 웹 Claude(보고서 공통원칙)', fn: function () { return getCommonPrinciplesText_() ? '' : '공통원칙.md를 못 읽음'; } },
-    { 길: '웹 Claude 실행 기록 → job', fn: function () { var r = commRoutineLog_(); return r && r.last ? '' : '실행 기록을 못 읽음'; } },
-    // [2026.10.28] 세무사님 "화면 어디서라도 수시로 기재할 수 있도록 하자" — 어느 화면에서든 ✍ 건의(자리·긴급 포함) → 개선요구사항 원장 → 요청 번호(R…) → 웹 Claude. 자리·🚨 머리가 붙어도 원장 읽기가 그대로 되는지
+    { 길: '세무사님 원칙 → 밤 작업(보고서 공통원칙)', fn: function () { return getCommonPrinciplesText_() ? '' : '공통원칙.md를 못 읽음'; } },
+    { 길: '이 PC의 밤 작업 실행 기록 → job(대시보드·설정 카드)', fn: function () { var r = commNightRun_(); return r && r.at ? '' : '밤 작업 기록(_셀프혁신_준비.json)을 못 읽음'; } },
+    // [2026.10.28] 세무사님 "화면 어디서라도 수시로 기재할 수 있도록 하자" — 어느 화면에서든 ✍ 건의(자리·긴급 포함) → 개선요구사항 원장 → 요청 번호(R…) → 밤 작업. 자리·🚨 머리가 붙어도 원장 읽기가 그대로 되는지
     { 길: '세무사님 건의(어느 화면에서든 ✍·Alt+Q, 자리·🚨 포함) → 개선요구사항 원장 → 요청 번호', fn: function () {
       if (typeof improve_addRequest_ !== 'function') return '건의 저장 함수가 이 판에 없음';
       var it = commLedgerItems_('- [2026-10-28 09:00] 🚨 긴급 — (세액계산 · 사건: 시험 · 세목: 양도소득세) 글\n  둘째 줄\n')[0];
