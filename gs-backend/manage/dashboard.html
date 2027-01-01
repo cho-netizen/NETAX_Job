@@ -267,7 +267,7 @@
   function orWin_(o){ return o.win && o.win.k !== 'nt' ? o.win : null; } // 제미나이 전용창에서 할 수 있는 일(노트북은 다른 화면이라 붙여 넣기)
   function orAuto_(o){ var w = orWin_(o); return orHand_(o) && !!w && !!w.auto; } // 커넥터가 저절로 묻는 일(누르실 것 없음)
   // 하는 중인 일을 누가 하는지 한 줄(팀마다 길이 다르다 — 서버 NexOrderWays.js)
-  var orWayText_ = { nex: '넥스가 하고 있습니다.', app: '클로드 앱이 이 PC에서 밤 작업 때 합니다.', sub: '여러 팀이 나눠 하고 있습니다. 모두 끝나면 한 장으로 묶어 드립니다.', free: '무료 제미니가 합니다.', flow: '제미나이 자동 흐름이 하고 있습니다.' };
+  var orWayText_ = { nex: '넥스가 하고 있습니다.', app: '클로드 앱이 이 PC에서 바로 합니다. 고친 것은 텔레그램 [반영]으로 여쭙습니다. 하루 세 건이 넘거나 못 끝낸 것은 밤 작업이 합니다.', sub: '여러 팀이 나눠 하고 있습니다. 모두 끝나면 한 장으로 묶어 드립니다.', free: '무료 제미니가 합니다.', flow: '제미나이 자동 흐름이 하고 있습니다.' };
   function orDue_(d){ d = String(d || ''); if (!/^\d{4}-\d\d-\d\d$/.test(d)) return d; return d.slice(5) + '(' + '일월화수목금토'.charAt(new Date(d + 'T12:00:00Z').getUTCDay()) + ')'; }
   function orKind_(o){
     if (o.status === '막힘') return { n: 0, t: '여쭐 것', c: '#c62828' };

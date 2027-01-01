@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2027-01-01 16:31 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2027-01-01 16:40 UTC) -->
   <base target="_top">
   <!-- [2026-12-24] 공용 PC — 세무사님 「언제어디서든 항상 같은 환경」·전자책상 검토서에서 찾은 흠(남의 PC에서 넥스를 쓰고 창만 닫으면
      고객 이름·사건 내용 사본이 그 브라우저에 남음) → 「권커푸배」.
@@ -6487,7 +6487,7 @@ function nxMdOpenWindow(title, src, opts){
   function orWin_(o){ return o.win && o.win.k !== 'nt' ? o.win : null; } // 제미나이 전용창에서 할 수 있는 일(노트북은 다른 화면이라 붙여 넣기)
   function orAuto_(o){ var w = orWin_(o); return orHand_(o) && !!w && !!w.auto; } // 커넥터가 저절로 묻는 일(누르실 것 없음)
   // 하는 중인 일을 누가 하는지 한 줄(팀마다 길이 다르다 — 서버 NexOrderWays.js)
-  var orWayText_ = { nex: '넥스가 하고 있습니다.', app: '클로드 앱이 이 PC에서 밤 작업 때 합니다.', sub: '여러 팀이 나눠 하고 있습니다. 모두 끝나면 한 장으로 묶어 드립니다.', free: '무료 제미니가 합니다.', flow: '제미나이 자동 흐름이 하고 있습니다.' };
+  var orWayText_ = { nex: '넥스가 하고 있습니다.', app: '클로드 앱이 이 PC에서 바로 합니다. 고친 것은 텔레그램 [반영]으로 여쭙습니다. 하루 세 건이 넘거나 못 끝낸 것은 밤 작업이 합니다.', sub: '여러 팀이 나눠 하고 있습니다. 모두 끝나면 한 장으로 묶어 드립니다.', free: '무료 제미니가 합니다.', flow: '제미나이 자동 흐름이 하고 있습니다.' };
   function orDue_(d){ d = String(d || ''); if (!/^\d{4}-\d\d-\d\d$/.test(d)) return d; return d.slice(5) + '(' + '일월화수목금토'.charAt(new Date(d + 'T12:00:00Z').getUTCDay()) + ')'; }
   function orKind_(o){
     if (o.status === '막힘') return { n: 0, t: '여쭐 것', c: '#c62828' };
@@ -76781,7 +76781,7 @@ function bizAdjCalc(i) {
       cyDays.style.display = p.mode === 'week' ? 'inline-flex' : 'none';
       cySave.disabled = !dirty || none;
       cyNote.textContent = none ? '고침을 만들 요일을 하나 이상 골라 주세요.' : dirty ? '아직 저장하지 않았습니다.' : cyNow.mode === 'off' ? '새 고침 만들기를 쉽니다 — 🚨 긴급 건의를 고치는 것과, [반영] 누르신 고침을 올리는 것은 그대로 합니다.'
-        : cyNow.label + ' 새벽 2시쯤 이 PC의 밤 작업이 장부에서 골라 고치고 시험까지 한 뒤 텔레그램 [반영] 단추로 여쭙니다. 누르신 것은 다음 밤에 올립니다 · 다음 ' + String(cyNow.next).slice(5) + '(' + cyNow.nextDay + ')' + (cyNow.mode === 'week' ? ' · 다른 밤에는 🚨 긴급 건의만 고칩니다' : '');
+        : cyNow.label + ' 새벽 2시쯤 이 PC의 밤 작업이 장부에서 골라 고치고 시험까지 한 뒤 텔레그램 [반영] 단추로 여쭙니다. 누르신 것은 다음 밤에 올립니다 · 다음 ' + String(cyNow.next).slice(5) + '(' + cyNow.nextDay + ')' + (cyNow.mode === 'week' ? ' · 다른 밤에는 🚨 긴급 건의만 고칩니다' : '') + ' · 업무지시로 시키신 일과 🚨 긴급 건의는 이 주기와 상관없이 바로 시작합니다';
       if (cyNight) { var ln = cyNote.appendChild(document.createElement('div')); ln.textContent = nightText(cyNight); if (cyNight.missing || cyNight.problem) ln.style.color = '#b3261e'; }
     }
     // 마지막 밤 작업이 무엇을 했나 — 이 PC의 밤 작업이 남긴 기록(Federation.js commNightRun_)
@@ -81415,7 +81415,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
         nxAiPinWait_ = false;
         if (sp){ try { sp.classList.toggle('pinned', localStorage.getItem('nx_side_pin') === '1'); } catch (e) {} }
         if (sp && !sp.classList.contains('nxai-away')) sp.classList.add('expanded');
-        if (nxAiLs_('nxSideBig') === '1'){ nxAiBigOn_ = true; if (nxAiMode === 'side') nxAiApplyBig_(); }
+        if (nxAiLs_('nxSideBig') === '1' && !(window.cdDesk_ && window.cdDesk_())){ nxAiBigOn_ = true; if (nxAiMode === 'side') nxAiApplyBig_(); } // [2027-01-02] 새 사건창을 쓰는 PC에서는 예전에 눌러 둔 「크게」를 되살리지 않는다 — 사건을 열자마자 세 창이 꺼졌다. 직접 누르시면 그때만 넓어진다
       }
       return;
     }
@@ -94316,8 +94316,8 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
           if (r && r.success){
             toast(reopenId ? '↩ 다시 요구를 남겼습니다 — 다음 밤 작업이 먼저 고칩니다' : noteId ? '✍ 내용을 보탰습니다' : '✅ 건의를 적었습니다 — 개선 후보에 올라갔습니다' + (images.length ? ' (캡처 ' + images.length + '장 첨부)' : ''));
             close(r);
-            // 🚨 긴급 — 세무사님 "긴급을 체크하면 언제 처리하는가?": 오늘 밤 작업이 맨 먼저. [2027-01-02] 웹 예약 실행 화면을 열던 것은 걷음
-            if (!special && urgent) toast('🚨 긴급으로 올렸습니다 — 오늘 밤 작업이 맨 먼저 고칩니다. 더 급하면 PC Claude에게 「셀프개선 처리하라」고 하세요');
+            // 🚨 긴급 — 세무사님 "긴급을 체크하면 언제 처리하는가?": 이 PC의 클로드가 바로(하루 세 건), 못 끝내면 그날 밤 작업이 맨 먼저. [2027-01-02] 웹 예약 실행 화면을 열던 것은 걷음
+            if (!special && urgent) toast('🚨 긴급으로 올렸습니다 — 이 PC의 클로드가 몇 분 안에 시작합니다. 못 끝내면 오늘 밤 작업이 맨 먼저 고칩니다');
           }
           else { okBtn.disabled = false; okBtn.textContent = '저장'; toast('저장하지 못했습니다: ' + ((r && r.error) || '')); }
         }).catch(function(err){ okBtn.disabled = false; okBtn.textContent = '저장'; toast('저장 중 오류: ' + nxErrText_(err)); });

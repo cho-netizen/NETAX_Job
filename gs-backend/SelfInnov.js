@@ -33,7 +33,9 @@ var SV_WORD_HOT_ = 8, SV_WORD_RISE_ = 1.5; // 최근 7일 같은 갈래 방향 �
 function sv_now_() { return Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm'); }
 function sv_ymd_(d) { return Utilities.formatDate(d || new Date(), 'Asia/Seoul', 'yyyyMMdd'); }
 function sv_file_(name) { var it = ai_convFolder_().getFilesByName(name); return it.hasNext() ? it.next() : null; }
-function sv_readJson_(name) { var f = sv_file_(name); if (!f) return null; try { return { j: JSON.parse(f.getBlob().getDataAsString('UTF-8') || 'null'), at: f.getLastUpdated() }; } catch (e) { return { j: null, at: f.getLastUpdated(), bad: true }; } }
+// [2027-01-02] 준비 파일은 낮에 「NX 클로드 손」도 한 줄 더한다(now) — 그때는 파일 바뀐 때가 아니라 밤 작업이 적은 때(at)를 본다(밤 작업이 멈춘 것을 가리지 않게)
+function sv_ranAt_(name, j, f) { var t = name === SV_DIR_FILES_.ready && j && (j.items || []).some(function (x) { return x && x.now; }) ? Date.parse(String(j.at || '').replace(' ', 'T') + ':00+09:00') : NaN; return isNaN(t) ? f.getLastUpdated() : new Date(t); }
+function sv_readJson_(name) { var f = sv_file_(name); if (!f) return null; try { var j = JSON.parse(f.getBlob().getDataAsString('UTF-8') || 'null'); return { j: j, at: sv_ranAt_(name, j, f) }; } catch (e) { return { j: null, at: f.getLastUpdated(), bad: true }; } }
 function sv_writeJson_(name, obj) { var f = sv_file_(name), t = JSON.stringify(obj); if (f) f.setContent(t); else ai_convFolder_().createFile(name, t, 'application/json'); }
 
 // ---- ① 심장박동 ----
@@ -195,6 +197,12 @@ function sv_tick_(force) {
   // 묻는 것 — 하루 한 통. 새로 준비됐거나, 물은 지 3일이 또 지났거나, 고리가 멈춘 날만(고리 멈춤은 이 묶음의 첫 줄)
   var day = Utilities.formatDate(now, 'Asia/Seoul', 'yyyy-MM-dd'), stalled = []; try { stalled = sv_loop_(now).stalled || []; } catch (e) { stalled = []; }
   var asks = (r.j.items || []).filter(function (it) { return it && it.key && !dec[it.key] && !sv_autoOk_(it); }); // ㉡ (가) 저절로 반영하는 고침은 묻지 않음
+  // [2027-01-02] 세무사님 「고치는 일도 바로 하도록 하라」 — 시키신 일을 낮에 바로 고친 것(now)은 하루 한 통을 기다리지 않고 준비되는 대로 여쭙는다
+  var quick = asks.filter(function (it) { return it.now && !sent['i:' + it.key]; });
+  if (quick.length) {
+    var qb = sv_bundle_(quick, sent, [], now), qs = tg_send_(qb.text.replace(/^[^\n]*/, '🛠 시키신 고침이 준비됐습니다 — ' + quick.length + '건'), { topic: 'sys', buttons: qb.buttons, alert: { lines: 10, chars: 700 } });
+    if (qs && qs.ok !== false) { n++; qb.shown.forEach(function (it) { sent['i:' + it.key] = sv_now_(); }); }
+  }
   var due = asks.filter(function (it) { var last = sent['r:' + it.key] || sent['i:' + it.key]; return !last || (sv_days_(last, now) || 0) >= SV_RENOTIFY_D_; });
   // 같은 멈춤은 날마다 되풀이하지 않는다 — 멈춘 곳이 바뀌었거나 3일이 지났을 때만(12-24)
   var stKey = 'st:' + stalled.map(function (s) { return s.k; }).join('+'), stNew = stalled.length && (!sent[stKey] || (sv_days_(sent[stKey], now) || 0) >= SV_RENOTIFY_D_);
