@@ -10,6 +10,8 @@
 //  지금: run 밤마다 돎 · go 됨 · me 직접 물으심만 됨 · no 프로그램이 아직 없음(체크리스트에 안 올림)
 //  번호는 자리+차례(pr3)다. 고르신 것이 번호로 저장되므로 줄을 지우거나 사이에 끼우지 말고 맨 뒤에만 더한다.
 // ═══════════════════════════════════════════════════════════════
+// [2027-01-02] 맡는 자리가 바뀐 일 — 번호는 그대로 두어 고르신 것이 살아 있다(새 기술 찾기: 혁신실 → 성능개발팀)
+var GM_SEAT_ = { innov1: 'perf', innov3: 'perf' };
 var GM_BASE_ = {
   secretary: [
     '이달의 신고와 납부 일정을 안내 글로 정리|df|0|1|go|1',
@@ -352,7 +354,7 @@ function gm_items_() {
     var s = d.v[x.id], ways = gm_ways_(x), can = x.c === 1 && x.st !== 'no';
     x.can = can; x.on = !bad && can && (s ? !!s[0] : x.rec); x.w = can && s && ways.indexOf(s[1]) >= 0 ? s[1] : x.w0; x.m0 = gm_m0_(x); x.m = can && s && GD_NM_[s[2]] ? s[2] : x.m0; out.push(x);
   };
-  Object.keys(GM_BASE_).forEach(function (seat) { GM_BASE_[seat].forEach(function (l, i) { var p = l.split('|'), g = +p[2]; put({ id: seat + (i + 1), seat: seat, t: p[0], w0: p[1], g: g, rec: p[3] === '1', st: p[4], c: g >= 2 && p[6] !== '검토서' ? 3 : +p[5] || 1, why: p[6] || '' }); }); });
+  Object.keys(GM_BASE_).forEach(function (seat) { GM_BASE_[seat].forEach(function (l, i) { var p = l.split('|'), g = +p[2]; put({ id: seat + (i + 1), seat: GM_SEAT_[seat + (i + 1)] || seat, t: p[0], w0: p[1], g: g, rec: p[3] === '1', st: p[4], c: g >= 2 && p[6] !== '검토서' ? 3 : +p[5] || 1, why: p[6] || '' }); }); });
   d.add.forEach(function (a) { put({ id: a.id, seat: a.s, t: a.t, w0: a.w, g: +a.g, rec: false, st: 'go', c: +a.g >= 2 ? 3 : 1, why: '', mine: true }); });
   out.bad = bad;
   return (GM_MEMO_ = out);
