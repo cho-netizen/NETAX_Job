@@ -2198,6 +2198,8 @@ function dispatchClientAction0_(body) {
   // [2026-12-23 차례 8] 홈페이지 글(HomePost.js) — 이름을 목록으로 적어 배포 직후 점검이 셀 수 있게(앞글자 규칙으로 받으면 「서버에 없음」으로 헛경고, @1640)
   const HPOST_ACTIONS_ = ['hpost_list', 'hpost_get', 'hpost_save', 'hpost_check', 'hpost_publish', 'hpost_unpublish', 'hpost_live', 'hpost_out_save', 'hpost_out_write', 'hpost_out_mark', 'hpost_key'];
   if (HPOST_ACTIONS_.indexOf(body.action) !== -1) return jsonResponse(hpost_(body));
+  // [2027-01-02] 글감 창고(TopicBox.js) — 바깥 세법 책·기고문·블로그 글감
+  if (body.action === 'topic_list' || body.action === 'topic_add' || body.action === 'topic_mark' || body.action === 'topic_fix' || body.action === 'topic_source') return jsonResponse(topic_(body));
   // [2026-12-24] 바로가기(Shortcuts.js)
   if (body.action === 'gl_status' || body.action === 'gl_preview' || body.action === 'gl_set') return jsonResponse(gl_(body)); // [2026-12-24] 구글 잇기(GoogleLink.js)
   if (body.action === 'sc_list' || body.action === 'sc_save' || body.action === 'sc_use') return jsonResponse(sc_(body));

@@ -27,7 +27,7 @@ const MODS = {
   // ⑤ 사건처리·교차검증 — Code.js 안의 사건처리 함수(이름으로 가름)는 원본을 그대로 두고 job 서버에 올리는 사본(code-core/CodeCore.js)에서만 뺀다.
   caseproc: { k: 'js', files: ['CrossCheck.js', 'CrossCheckGraph.js', 'CrossCheckBind.js', 'CrossCheckMoneyTime.js', 'CrossCheckAsk.js', 'FamilyMap.js', 'AnswerKey.js'], carve: true, label: '⑤ 사건처리·교차검증' },
   // ⑥ 가끔 쓰는 것 — 양도코리아 일감·조정지역·상담 녹음·위임장·판정 서식·국세 신고서·건전세정·납세자 고침·예산 지켜보기(2027-01-01)
-  rare: { k: 'js', files: ['YdkJob.js', 'AdjArea.js', 'Consult.js', 'Poa.js', 'JudgeForm.js', 'NexTaxReturn.js', 'TaxGap.js', 'TaxpayerFix.js', 'HomePage.js', 'HomePost.js', 'BudgetWatch.js'], label: '⑥ 가끔 쓰는 것' },
+  rare: { k: 'js', files: ['YdkJob.js', 'AdjArea.js', 'Consult.js', 'Poa.js', 'JudgeForm.js', 'NexTaxReturn.js', 'TaxGap.js', 'TaxpayerFix.js', 'HomePage.js', 'HomePost.js', 'TopicBox.js', 'BudgetWatch.js'], label: '⑥ 가끔 쓰는 것' },
   // [2026-12-24] ⑦ 무료 제미나이로 나가는 글의 가림 검사·이름이 될 수 없는 낱말 — 못 받으면 보내지 않는다(aiFreeGate_)
   gate: { k: 'js', files: ['NameWords.js', 'FreeGate.js', 'FreeAi.js', 'GemHow.js', 'GemMask.js', 'GemDesk.js'], label: '⑦ 가림 검사·제미나이에게 맡기는 법' },
   // [2027-01-01 성능정비 01] ⑧ 화면·넥스가 가끔 부르는 것 — 영수증 문자 목록·보내기, 압축 풀기·메일·달력, 예규 찾기, 신고 차례표, 서식 채우기, 관할 세무서, 오피스텔 시가, 지침 파일 목록.
