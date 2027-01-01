@@ -381,8 +381,8 @@ function geminiAsk_(input) {
   return { error: 'do는 issue·rebut·general·research·result·night 가운데 하나' };
 }
 // 이름·주소·번호를 빼고 금액·날짜를 바꾼 글. 그래도 걸리면 보내지 않고 걸린 낱말을 돌려준다(넥스가 고쳐 다시 물음)
-function geminiAsk_clean_(text) {
-  const r = freeGateBlur_(String(text || ''), { names: freeGateNames_() });
+function geminiAsk_clean_(text, law) {
+  const r = freeGateBlur_(String(text || ''), { names: freeGateNames_(), law: law });
   return r.ok ? { ok: true, text: r.text } : { ok: false, out: { ok: false, 보냄: false, why: '보내지 않음 — ' + r.why, 걸린것: (r.words || []).slice(0, 10), 할것: '누구인지 알 수 있는 말을 빼고 쟁점만 다시 적어 물으세요.' } };
 }
 // 묻는 글을 짓는다 — { prompt, text, law } 또는 { out }. safe = 이름을 가리는 다른 법(사건 이름표, GemMask.js)
@@ -391,8 +391,8 @@ function geminiAsk_make_(what, q, safe) {
   const body = one ? String(q.question || '') : ['쟁점: ' + String(q.issue || ''), '결론: ' + String(q.conclusion || ''), '근거 조문: ' + String(q.laws || '')].join('\n');
   if (one ? body.trim().length < 10 : !(q.issue && q.conclusion)) return { out: { error: team ? '팀에 시킬 글이 없음' : one ? 'question에 쟁점을 적으세요' : 'issue(쟁점)와 conclusion(결론)이 있어야 합니다' } };
   if (body.length > 6000) return { out: { error: '6,000자까지 — 쟁점만 떼어 적으세요' } };
-  const c = (safe || geminiAsk_clean_)(body); if (!c.ok) return { out: c.out };
-  const law = team ? { text: '', used: [], missing: [] } : freeAi_law_(body + '\n' + String(q.laws || ''));
+  const law = team ? { text: '', used: [], missing: [] } : freeAi_law_(body + '\n' + String(q.laws || '')); // 가리기 전에 — 법에 정해진 날짜는 옮기지 않는다
+  const c = (safe || geminiAsk_clean_)(body, law.text); if (!c.ok) return { out: c.out };
   const head = team
     ? '아래 팀 매뉴얼과 지시대로 일하고 결과만 적어라. 모르는 것은 지어내지 말고 「확인 필요」라고 적어라.\n\n'
     : what === 'issue'

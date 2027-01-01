@@ -191,6 +191,13 @@ function freeGateDates_(t) {
   while ((m = re.exec(t))) { var d = new Date(Date.UTC(+m[1], +m[3] - 1, +m[5])); if (d.getUTCMonth() === +m[3] - 1) out.push({ at: m.index, m: m, d: d }); }
   return out;
 }
+// [2027-01-01] 법에 정해진 날짜 — 붙일 조문의 본문에 있는 날짜. 개정·시행 표시(<개정 …>)에만 있는 날짜는 「개정·시행·공포」라고 적은 것만
+function freeGateLawDays_(law, t, ds) {
+  law = String(law || ''); if (!law) return [];
+  var key = function (x) { return x.d.getTime(); }, body = {}, tag = {};
+  freeGateDates_(law).forEach(function (x) { tag[key(x)] = 1; }); freeGateDates_(law.replace(/<[^>]*>|\[[^\]]*\]/g, ' ')).forEach(function (x) { body[key(x)] = 1; });
+  return ds.filter(function (x) { return body[key(x)] || (tag[key(x)] && /^\s?일?[.\s]*(?:자로?\s?)?(?:개정|시행|공포)/.test(t.slice(x.at + x.m[0].length, x.at + x.m[0].length + 12))); });
+}
 function freeGateRound_(v) { if (!(v >= 1000000)) return v; var p = Math.pow(10, Math.floor(Math.log(v) / Math.LN10 + 1e-9) - 1); return Math.round(v / p) * p; }
 function freeGateWon_(v) {
   var e = Math.floor(v / 1e8), r = Math.round((v % 1e8) / 1e4);
@@ -207,9 +214,14 @@ function freeGateBlur_(text, opts) {
     var a = k < al.length ? al[k] : '제' + (k + 1) + '인'; k++; used[a] = n; re.lastIndex = 0; t = t.replace(re, a);
   });
   // 날짜 — 간격은 그대로. 해가 바뀌면 적용 법이 달라지므로 모두 같은 해에 남는 날수만 쓴다
-  var ds = freeGateDates_(t), shift = 0;
+  //  법에 정해진 날짜는 그대로 두되, 사건 날짜와 앞뒤가 뒤집히지 않는 날수만 쓴다. 그런 날수가 없으면 예전처럼 모두 함께 옮긴다
+  var all = freeGateDates_(t), fix = freeGateLawDays_(opts.law, t, all), ds = all.filter(function (x) { return fix.indexOf(x) < 0; }), shift = 0;
+  var days = function () {
+    var cand = []; for (var s = -12; s <= 12; s++) if (Math.abs(s) >= 3 && ds.every(function (x) { var n = x.d.getTime() + s * 864e5; return new Date(n).getUTCFullYear() === x.d.getUTCFullYear() && fix.every(function (f) { var g = f.d.getTime(); return (x.d.getTime() < g) === (n < g) && (x.d.getTime() > g) === (n > g); }); })) cand.push(s);
+    return cand;
+  };
   if (ds.length) {
-    var cand = []; for (var s = -12; s <= 12; s++) if (Math.abs(s) >= 3 && ds.every(function (x) { return new Date(x.d.getTime() + s * 864e5).getUTCFullYear() === x.d.getUTCFullYear(); })) cand.push(s);
+    var cand = days(); if (!cand.length && fix.length) { ds = all; fix = []; cand = days(); }
     if (!cand.length) return { ok: false, text: '', why: '날짜를 바꿀 수 없음(해의 처음과 끝이 함께 있음) — 날짜를 달까지만 적을 것', words: [] };
     shift = cand[Math.floor((opts.rand || Math.random)() * cand.length)];
     ds.reverse().forEach(function (x) { var n = new Date(x.d.getTime() + shift * 864e5), m = x.m; t = t.slice(0, x.at) + n.getUTCFullYear() + m[2] + ('0' + (n.getUTCMonth() + 1)).slice(m[3].length === 2 ? -2 : (n.getUTCMonth() + 1 > 9 ? -2 : -1)) + m[4] + ('0' + n.getUTCDate()).slice(m[5].length === 2 ? -2 : (n.getUTCDate() > 9 ? -2 : -1)) + t.slice(x.at + m[0].length); });

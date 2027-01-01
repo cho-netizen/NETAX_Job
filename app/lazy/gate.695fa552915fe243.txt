@@ -219,6 +219,13 @@ function freeGateDates_(t) {
   while ((m = re.exec(t))) { var d = new Date(Date.UTC(+m[1], +m[3] - 1, +m[5])); if (d.getUTCMonth() === +m[3] - 1) out.push({ at: m.index, m: m, d: d }); }
   return out;
 }
+// [2027-01-01] 법에 정해진 날짜 — 붙일 조문의 본문에 있는 날짜. 개정·시행 표시(<개정 …>)에만 있는 날짜는 「개정·시행·공포」라고 적은 것만
+function freeGateLawDays_(law, t, ds) {
+  law = String(law || ''); if (!law) return [];
+  var key = function (x) { return x.d.getTime(); }, body = {}, tag = {};
+  freeGateDates_(law).forEach(function (x) { tag[key(x)] = 1; }); freeGateDates_(law.replace(/<[^>]*>|\[[^\]]*\]/g, ' ')).forEach(function (x) { body[key(x)] = 1; });
+  return ds.filter(function (x) { return body[key(x)] || (tag[key(x)] && /^\s?일?[.\s]*(?:자로?\s?)?(?:개정|시행|공포)/.test(t.slice(x.at + x.m[0].length, x.at + x.m[0].length + 12))); });
+}
 function freeGateRound_(v) { if (!(v >= 1000000)) return v; var p = Math.pow(10, Math.floor(Math.log(v) / Math.LN10 + 1e-9) - 1); return Math.round(v / p) * p; }
 function freeGateWon_(v) {
   var e = Math.floor(v / 1e8), r = Math.round((v % 1e8) / 1e4);
@@ -235,9 +242,14 @@ function freeGateBlur_(text, opts) {
     var a = k < al.length ? al[k] : '제' + (k + 1) + '인'; k++; used[a] = n; re.lastIndex = 0; t = t.replace(re, a);
   });
   // 날짜 — 간격은 그대로. 해가 바뀌면 적용 법이 달라지므로 모두 같은 해에 남는 날수만 쓴다
-  var ds = freeGateDates_(t), shift = 0;
+  //  법에 정해진 날짜는 그대로 두되, 사건 날짜와 앞뒤가 뒤집히지 않는 날수만 쓴다. 그런 날수가 없으면 예전처럼 모두 함께 옮긴다
+  var all = freeGateDates_(t), fix = freeGateLawDays_(opts.law, t, all), ds = all.filter(function (x) { return fix.indexOf(x) < 0; }), shift = 0;
+  var days = function () {
+    var cand = []; for (var s = -12; s <= 12; s++) if (Math.abs(s) >= 3 && ds.every(function (x) { var n = x.d.getTime() + s * 864e5; return new Date(n).getUTCFullYear() === x.d.getUTCFullYear() && fix.every(function (f) { var g = f.d.getTime(); return (x.d.getTime() < g) === (n < g) && (x.d.getTime() > g) === (n > g); }); })) cand.push(s);
+    return cand;
+  };
   if (ds.length) {
-    var cand = []; for (var s = -12; s <= 12; s++) if (Math.abs(s) >= 3 && ds.every(function (x) { return new Date(x.d.getTime() + s * 864e5).getUTCFullYear() === x.d.getUTCFullYear(); })) cand.push(s);
+    var cand = days(); if (!cand.length && fix.length) { ds = all; fix = []; cand = days(); }
     if (!cand.length) return { ok: false, text: '', why: '날짜를 바꿀 수 없음(해의 처음과 끝이 함께 있음) — 날짜를 달까지만 적을 것', words: [] };
     shift = cand[Math.floor((opts.rand || Math.random)() * cand.length)];
     ds.reverse().forEach(function (x) { var n = new Date(x.d.getTime() + shift * 864e5), m = x.m; t = t.slice(0, x.at) + n.getUTCFullYear() + m[2] + ('0' + (n.getUTCMonth() + 1)).slice(m[3].length === 2 ? -2 : (n.getUTCMonth() + 1 > 9 ? -2 : -1)) + m[4] + ('0' + n.getUTCDate()).slice(m[5].length === 2 ? -2 : (n.getUTCDate() > 9 ? -2 : -1)) + t.slice(x.at + m[0].length); });
@@ -637,8 +649,8 @@ function geminiAsk_(input) {
   return { error: 'do는 issue·rebut·general·research·result·night 가운데 하나' };
 }
 // 이름·주소·번호를 빼고 금액·날짜를 바꾼 글. 그래도 걸리면 보내지 않고 걸린 낱말을 돌려준다(넥스가 고쳐 다시 물음)
-function geminiAsk_clean_(text) {
-  const r = freeGateBlur_(String(text || ''), { names: freeGateNames_() });
+function geminiAsk_clean_(text, law) {
+  const r = freeGateBlur_(String(text || ''), { names: freeGateNames_(), law: law });
   return r.ok ? { ok: true, text: r.text } : { ok: false, out: { ok: false, 보냄: false, why: '보내지 않음 — ' + r.why, 걸린것: (r.words || []).slice(0, 10), 할것: '누구인지 알 수 있는 말을 빼고 쟁점만 다시 적어 물으세요.' } };
 }
 // 묻는 글을 짓는다 — { prompt, text, law } 또는 { out }. safe = 이름을 가리는 다른 법(사건 이름표, GemMask.js)
@@ -647,8 +659,8 @@ function geminiAsk_make_(what, q, safe) {
   const body = one ? String(q.question || '') : ['쟁점: ' + String(q.issue || ''), '결론: ' + String(q.conclusion || ''), '근거 조문: ' + String(q.laws || '')].join('\n');
   if (one ? body.trim().length < 10 : !(q.issue && q.conclusion)) return { out: { error: team ? '팀에 시킬 글이 없음' : one ? 'question에 쟁점을 적으세요' : 'issue(쟁점)와 conclusion(결론)이 있어야 합니다' } };
   if (body.length > 6000) return { out: { error: '6,000자까지 — 쟁점만 떼어 적으세요' } };
-  const c = (safe || geminiAsk_clean_)(body); if (!c.ok) return { out: c.out };
-  const law = team ? { text: '', used: [], missing: [] } : freeAi_law_(body + '\n' + String(q.laws || ''));
+  const law = team ? { text: '', used: [], missing: [] } : freeAi_law_(body + '\n' + String(q.laws || '')); // 가리기 전에 — 법에 정해진 날짜는 옮기지 않는다
+  const c = (safe || geminiAsk_clean_)(body, law.text); if (!c.ok) return { out: c.out };
   const head = team
     ? '아래 팀 매뉴얼과 지시대로 일하고 결과만 적어라. 모르는 것은 지어내지 말고 「확인 필요」라고 적어라.\n\n'
     : what === 'issue'
@@ -838,6 +850,24 @@ var GM_HOW_ = {
   security2: '동의서와 처리방침 틀(이름 없이)|빠진 항목, 두 가지로 읽히는 문장, 실제와 다를 수 있는 문장을 짚어라|항목·지금 문장·까닭·고칠 문장 표|개인정보 보호법 원문과 실제로 하는 일에 맞대기'
 };
 var GM_HOW_MY_ = '맡기는 일의 목적, 읽을 분, 꼭 넣을 것(이름·금액 없이)|준 것만으로 하고, 모르는 것은 지어내지 말고 확인 필요라고 적어라|결과를 먼저, 까닭은 짧게|숫자와 사실을 원문으로 보고 아닌 것은 버리기'; // 세무사님이 더하신 일
+
+// [2027-01-01] 법령 일에만 붙이는 조건 — 세무사님 「법령과 관련된 것은 반드시 <검색하여>라는 조건을 붙여주어야 한다」 「컨텐츠와 같은 법령외에는 그렇게 할 필요가 없다」
+//  원문을 함께 주는 일(지침 맞대기·개정 전후 견주기·판결문 요지)과 준 자료에서만 찾는 노트북은 빼 둔다
+var GM_LAW_SEAT_ = ' hold transfer inherit stock advice appeal review judge value law taxlaw ', GM_LAW_ID_ = ' book1 pay3 ', GM_LAW_NOT_ = ' stock1 law4 law7 law8 law9 taxlaw4 taxlaw5 ';
+var GM_LAW_TEXT_ = '[찾는 법] 반드시 검색하여 답하라. 외운 것으로 답하지 마라.\n'
+  + '1. 국가법령정보센터, 국세법령정보시스템, 조세심판원, 대법원, 국세청의 자료를 먼저 보라. 블로그와 카페의 글은 근거로 대지 마라.\n'
+  + '2. 일이 일어난 때에 시행되던 조문을 찾고, 부칙의 적용례와 경과조치까지 보라. 때가 적혀 있지 않으면 오늘 시행되는 것으로 보고 그렇게 적어라.\n'
+  + '3. 본문만 보지 말고 단서, 각 호, 시행령, 시행규칙까지 보라.\n'
+  + '4. 근거마다 조문이나 문서의 번호, 시행일이나 선고한 날, 찾은 곳의 주소를 적고 그 문장을 그대로 짧게 옮겨라. 주소는 링크로 걸지 말고 글자로 적어라.\n'
+  + '5. 결론에 불리한 것도 찾아 적어라.\n'
+  + '6. 찾지 못한 것은 「검색했으나 못 찾음」이라고 적고 짐작으로 채우지 마라.\n\n';
+// 날짜를 며칠 옮겨 보내는 물음(사건에 묶이지 않은 것)에만 — 그 며칠 사이에 시행일이 끼면 다른 법을 찾아온다
+var GM_LAW_DAY_ = '글 속 사건의 날짜는 앞뒤 열이틀 안에서 옮겨 적은 것이고, 아래 붙인 조문에 똑같이 있는 날짜는 옮기지 않은 것이다. 그 사이에 시행일이 있으면 바뀌기 전과 뒤를 모두 적어라.\n\n';
+function gm_isLaw_(x, text) {
+  if (!x) return /세법|조문|법령|시행령|시행규칙|부칙|판례|예규|심판례|과세|세율|공제|감면|제\s?\d+조/.test(String(text || ''));
+  var id = ' ' + x.id + ' '; return /^(op|rb|rs|hd)$/.test(x.w) && GM_LAW_NOT_.indexOf(id) < 0 && (GM_LAW_ID_.indexOf(id) >= 0 || GM_LAW_SEAT_.indexOf(' ' + x.seat + ' ') >= 0);
+}
+function gm_lawAsk_(x, text) { return gm_isLaw_(x, text) ? GM_LAW_TEXT_ : ''; }
 
 // 번호 → {give 줄 것, ask 시킬 말, form 받을 모양, chk 받은 뒤 확인}
 function gm_howOf_(id) {
@@ -1086,7 +1116,7 @@ function gk_(body) {
       if (text.length < 30) return Object.assign(base, { ok: false, why: '검토서에 글이 없습니다' });
       if (text.length > GK_MAX_) return Object.assign(base, { ok: false, why: '글이 너무 깁니다(' + text.length + '자, 한 번에 ' + GK_MAX_ + '자까지)' });
       var m = gk_case_(id, '', text, { allow: (Array.isArray(body.allow) ? body.allow.slice(0, 60) : []).map(String) });
-      var send = m.ok ? m.text.slice(0, m.text.length - m.body.length) + GK_ASK_ + m.body : '';
+      var send = m.ok ? m.text.slice(0, m.text.length - m.body.length) + GM_LAW_TEXT_ + GK_ASK_ + m.body : '';
       return Object.assign(base, { ok: !!m.ok, why: m.why || '', stop: m.stop || [], n: (m.list || []).length, send: send });
     }
     var ans = String(body.answer || '').trim(); if (ans.length < 20) return { success: false, message: '받은 답이 비어 있어 저장하지 않았습니다' };
@@ -1136,15 +1166,16 @@ function gd_put_(e) {
   var r = gd_edit_(function (b, now) {
     var old = b.q.filter(function (x) { return x.h === e.h && (x.caseId || '') === (e.caseId || '') && x.kind !== 'order' && e.kind !== 'order' && x.st !== 'no'; }).pop();
     if (old) return { old: old };
-    e.id = gd_id_(); e.at = now; e.st = 'wait'; e.until = now + (e.urgent ? 30 : e.want === 'C' ? 310 : 120) * GD_MIN_; b.q.push(e); return { id: e.id };
+    e.id = gd_id_(); e.at = now; e.st = 'wait'; e.until = now + (e.mode === 'save' ? 15 : e.mode === 'up' ? (e.urgent ? 90 : 620) : e.urgent ? 30 : e.want === 'C' ? 310 : 120) * GD_MIN_; b.q.push(e); return { id: e.id };
   });
   if (!r || r.error) throw new Error((r && r.error) || '차례에 세우지 못함'); return r;
 }
-function gd_left_(b, m, now) { return (b.stop[m] || 0) > now ? 0 : Math.max(0, GD_CAP_[m] - b.use.filter(function (u) { return u.m === m && now - u.at < GD_SPAN_; }).length); }
+function gd_left_(b, m, now) { return (b.stop[m] || 0) > now ? 0 : Math.max(0, gd_cap_(m) - b.use.filter(function (u) { return u.m === m && now - u.at < GD_SPAN_; }).length); }
 // 지금 쓸 모델 — 무거운 일(카본)은 낮은 모델로 돌리지 않고 기다린다. 한 사건에 카본은 한 번(검토서를 고쳐 다시 반박받는 것은 따로)
 function gd_model_(b, e, now) {
-  var w = e.want; if (w === 'C' && e.caseId && e.kind !== 'review' && b.q.some(function (x) { return x !== e && x.caseId === e.caseId && x.m === 'C' && x.sent; })) w = 'N';
+  var w = e.want; if (w === 'C' && e.caseId && e.kind !== 'review' && e.mode !== 'up' && b.q.some(function (x) { return x !== e && x.caseId === e.caseId && x.m === 'C' && x.sent; })) w = 'N';
   if (w === 'N' && !gd_left_(b, 'N', now)) w = 'H';
+  if (w === 'C' && !e.urgent && !e.caseId && gd_left_(b, 'C', now) <= GD_KEEP_) return ''; // 급한 일과 사건의 몫을 남긴다
   return gd_left_(b, w, now) ? w : '';
 }
 function gd_no_(e, why) { e.st = 'no'; e.why = String(why || '까닭 모름').slice(0, 200); e.text = ''; }
@@ -1176,7 +1207,7 @@ function gd_end_(e) {
 function gd_orderBack_(e) {
   var done = e.st === 'done';
   if (done && e.pic) { or_finish_(e.orderId, e.job, { result: '제미나이가 만들어 두었습니다. 여기서 보고 내려받으세요: ' + (e.url || 'https://gemini.google.com/app') + (e.ans ? '\n\n' + e.ans : '') }); return; }
-  var r = or_set_(e.orderId, e.job, function (x) { if (x.status !== '하는 중') return false; gd_handOver_(x, done ? e.by : '', done ? e.ans : e.why); });
+  var r = or_set_(e.orderId, e.job, function (x) { if (x.status !== '하는 중') return false; gd_handOver_(x, done ? e.by : '', done ? gd_noSrc_(e) + e.ans : e.why); });
   if (r && r.success) or_kick_();
 }
 // 통째로 맡긴 일의 답을 담당에게 — 「받음」으로 돌려 담당이 차례대로 이어 한다
@@ -1194,7 +1225,7 @@ function gd_say_(s) {
 // ---------- 통째로 맡긴 지시(전용창) ----------
 function gd_order_(o) {
   var w = gm_win_(o), x = gm_whole_(o); if (w.k !== 'go' && w.k !== 'pic') return; // 자료를 올려야 하는 일과 노트북은 세무사님이 여신다
-  gd_put_({ kind: 'order', orderId: o.id, job: o.job, team: o.team, title: w.t || o.text.slice(0, 60), text: o.result, pic: w.k === 'pic' ? 1 : 0, want: gm_modelOf_(x), rank: or_rank_(o), urgent: gd_urgent_(o) });
+  gd_put_({ kind: 'order', orderId: o.id, job: o.job, team: o.team, title: w.t || o.text.slice(0, 60), text: o.result, law: gm_isLaw_(x) ? 1 : 0, pic: w.k === 'pic' ? 1 : 0, mode: gm_mode_(o), want: gm_isLaw_(x) && gm_mode_(o) === 'up' ? 'C' : gm_modelOf_(x), rank: or_rank_(o), urgent: gd_urgent_(o) });
 }
 // 차례에 못 섰거나 줄이 사라진 지시 — 여섯 시간 넘으면 담당이 혼자
 function gd_handTick_(o, age) { if (age > 360 * GD_MIN_ && /^(go|pic)$/.test(gm_win_(o).k)) gd_orderBack_({ orderId: o.id, job: o.job, st: 'no', why: '차례가 오지 않음' }); }
@@ -1204,12 +1235,15 @@ function gd_ask_(what, q, order) {
   var b = or_book_(false), o = (b && or_find_(or_read_(b.sh), order.id)) || {}, cid = String(o.caseId || ''), x = gm_askItem_(what, order);
   var made = geminiAsk_make_(what, q, cid ? function (t) { var m = gk_case_(cid, order.team, t, {}); return m.ok ? { ok: true, text: m.text } : { ok: false, out: { ok: false, 보냄: false, why: '보내지 않음 — ' + m.why, 할것: '그 말을 빼거나 「갑」처럼 바꾸지 말고, 사건에 적힌 이름 그대로 다시 적어 물으세요.' } }; } : null);
   if (made.out) return made.out;
+  var law = gm_isLaw_(x, made.text); if (law) made.prompt = GM_LAW_TEXT_ + (cid ? '' : GM_LAW_DAY_) + made.prompt;
   if (!cid) { var g = aiFreeGate_(made.prompt, { mode: 'issue', law: made.law.text }); if (!g.ok) return { ok: false, 보냄: false, why: '보내지 않음 — ' + g.why }; }
-  var r = gd_put_({ kind: 'ask', what: what, caseId: cid, orderId: order.id, nx: order.job, team: order.team, title: order.team + ' ' + (what === 'rebut' ? '반박' : '의견'), text: made.prompt, real: cid ? 1 : 0, want: gm_modelOf_(x), rank: o.id ? or_rank_(o) : '9', urgent: gd_urgent_(o) });
+  var r = gd_put_({ kind: 'ask', what: what, caseId: cid, orderId: order.id, nx: order.job, team: order.team, title: order.team + ' ' + (what === 'rebut' ? '반박' : '의견'), text: made.prompt, law: law ? 1 : 0, real: cid ? 1 : 0, mode: gm_mode_(order), want: law && gm_mode_(order) === 'up' ? 'C' : gm_modelOf_(x), rank: o.id ? or_rank_(o) : '9', urgent: gd_urgent_(o) });
   return r.old && r.old.st === 'done' ? gd_answer_(r.old) : { gd: r.id || r.old.id, 기다림: 1 };
 }
+// 법령 일인데 찾은 곳의 주소가 하나도 없으면 외워서 답한 것으로 본다
+function gd_noSrc_(e) { return e.law && !/https?:\/\/|www\.|[a-z]\.(?:go|or)\.kr/i.test(String(e.ans || '')) ? '⚠ 이 답에는 찾은 곳의 주소가 없습니다. 검색하지 않고 외워서 답한 것일 수 있으니 근거로 쓰지 말고 확인할 거리로만 보세요. ' : ''; }
 function gd_answer_(e) {
-  return e.st === 'done' ? { ok: true, 누가: '제미나이 ' + e.by, 답: e.ans, 알림: '의견일 뿐입니다. ' + (e.real ? '' : '금액·날짜는 바꿔 보냈으니 답 속 숫자를 쓰지 말고, ') + '조문은 lookup_statute_article로 원문을 확인한 뒤에만 근거로 쓰세요. 받아들인 것과 버린 것을 한 줄로 적으세요.' }
+  return e.st === 'done' ? { ok: true, 누가: '제미나이 ' + e.by, 법령: e.law ? 1 : undefined, 답: e.ans, 알림: gd_noSrc_(e) + '의견일 뿐입니다. ' + (e.real ? '' : '금액·날짜는 바꿔 보냈으니 답 속 숫자를 쓰지 말고, ') + '조문은 lookup_statute_article로 원문을 확인한 뒤에만 근거로 쓰세요. 원문에서 근거를 찾은 것만으로 결론을 바꾸고, 받아들인 것과 버린 것을 까닭과 함께 적으세요.' }
     : { ok: false, why: '제미나이를 거치지 못함 — ' + (e.why || '줄이 사라짐'), 할것: '다시 묻지 말고, 네가 반대쪽에서 한 번 따져 본 뒤 끝내세요.' };
 }
 
@@ -1225,12 +1259,12 @@ function gd_review_(job) {
   if (od && (job.round || 0) + 4 >= (job.maxRounds || 0)) return gd_note_(job, '검토서 반박은 고칠 단계가 모자라 거치지 못함');
   var r = gk_({ action: 'gk_ready', caseId: cid, fileId: f.id }); if (!r || !r.success || !r.ok) return gd_note_(job, '검토서 반박은 보내지 않음(' + String((r && (r.why || r.message)) || '까닭 모름').slice(0, 120) + ')');
   var b = od && or_book_(false), o = (b && or_find_(or_read_(b.sh), od.id)) || {};
-  var p = gd_put_({ kind: 'review', caseId: cid, fileId: r.doc.id, doc: r.doc.name, nx: od ? job.id : '', then: od ? 0 : 1, orderId: od ? od.id : '', team: od ? od.team : '', title: '검토서 반박', text: r.send, real: 1, want: gm_modelOf_(it), rank: o.id ? or_rank_(o) : '1', urgent: gd_urgent_(o) });
+  var p = gd_put_({ kind: 'review', caseId: cid, fileId: r.doc.id, doc: r.doc.name, nx: od ? job.id : '', then: od ? 0 : 1, orderId: od ? od.id : '', team: od ? od.team : '', title: '검토서 반박', text: r.send, law: 1, mode: gm_mode_(od), real: 1, want: gm_modelOf_(it), rank: o.id ? or_rank_(o) : '1', urgent: gd_urgent_(o) });
   if (p.old) return gd_note_(job, '검토서가 그대로라 다시 묻지 않음');
   return od ? '{"gd":"' + p.id + '"}' : gd_note_(job, '검토서 반박을 청함 — 오면 담당이 이어 봄');
 }
 function gd_reviewSay_(e) {
-  return e.st === 'done' ? '[제미나이 ' + e.by + '의 검토서 반박 — GAS 자동, 넥스만 보는 줄] 이름을 가린 「' + e.doc + '」만 보고 낸 의견이다.\n' + String(e.ans).slice(0, 14000) + '\n\n네가 이 검토서의 담당이다. 하나씩 조문과 서류의 원문으로 확인해 맞는 것만 edit_drive_file로 그 자리에 반영하고(장부도 틀렸으면 함께), 아닌 것은 버린다. 그런 뒤 work_order do=report로 결과 전체를 다시 보고하면서 받아들인 것과 버린 것을 까닭과 함께 적는다.'
+  return e.st === 'done' ? '[제미나이 ' + e.by + '의 검토서 반박 — GAS 자동, 넥스만 보는 줄] 이름을 가린 「' + e.doc + '」만 보고 낸 의견이다. ' + gd_noSrc_(e) + '\n' + String(e.ans).slice(0, 14000) + '\n\n네가 이 검토서의 담당이다. 하나씩 조문과 서류의 원문으로 확인해 맞는 것만 edit_drive_file로 그 자리에 반영하고(장부도 틀렸으면 함께), 아닌 것은 버린다. 그런 뒤 work_order do=report의 gem에 반박마다 받고 버린 것을 적어 결과 전체를 다시 보고하면서 받아들인 것과 버린 것을 까닭과 함께 적는다.'
     : '[GAS 자동] 제미나이의 검토서 반박을 받지 못했다(' + (e.why || '줄이 사라짐') + '). 네가 세무서 눈으로 결론의 가장 약한 곳을 한 번 따져 보고, 고칠 것이 있으면 고친 뒤 work_order do=report로 결과 전체를 다시 보고한다.';
 }
 
@@ -1294,7 +1328,29 @@ function gd_connGo_(body) {
   return { ok: false, message: '모르는 동작' };
 }
 // 설정 카드에 보일 한 줄
-function gd_useLine_() { var b = gd_book_(), now = Date.now(); return '지난 5시간에 넥스가 쓴 몫: ' + ['C', 'N', 'H'].map(function (m) { var n = b.use.filter(function (u) { return u.m === m && now - u.at < GD_SPAN_; }).length; return GD_KO_[m] + ' ' + n + '/' + GD_CAP_[m] + ((b.stop[m] || 0) > now ? '(쉬는 중)' : ''); }).join(' · ') + (gd_live_() ? '' : ' · 지금은 PC의 크롬이 물으러 오지 않음'); }
+function gd_useLine_() { var b = gd_book_(), now = Date.now(); return '지난 5시간에 넥스가 쓴 몫: ' + ['C', 'N', 'H'].map(function (m) { var n = b.use.filter(function (u) { return u.m === m && now - u.at < GD_SPAN_; }).length; return GD_KO_[m] + ' ' + n + '/' + gd_cap_(m) + ((b.stop[m] || 0) > now ? '(쉬는 중)' : ''); }).join(' · ') + (gd_live_() ? '' : ' · 지금은 PC의 크롬이 물으러 오지 않음'); }
+
+// 모든 팀이 같은 지침(업무관리자/넥스_자문지침.md) 가운데 일할 때 쓰는 절만 — 세법 결론을 내거나 살피는 팀에만 싣는다. 파일이 없으면 싣지 않는다
+function gm_guide_(o) {
+  if (typeof jt_on_ !== 'function' || !jt_on_({ order: { team: o.team } })) return '';
+  var c = CacheService.getScriptCache(), s = c.get('gm_guide');
+  if (s === null) { s = ''; try { var d = toolLoadBusinessManager('넥스_자문지침'); s = String((d && d.content) || '').split(/\n(?=## )/).filter(function (x) { return /^## [2348]\./.test(x); }).join('\n').slice(0, 5000); } catch (e) { console.error('자문 지침을 못 읽음: ' + e.message); } c.put('gm_guide', s || '-', 600); }
+  return s && s !== '-' ? '\n■ 제미나이 자문과 판단 쪽지 지침\n' + s + '\n' : '';
+}
+// 달마다 물은 수·받은 수·버린 수·판단팀에 간 수 — 끌 일을 가리고 창구로 몰리는지 본다
+function gm_count_(x) {
+  try { withLockStrict_(8000, function () { var P = PropertiesService.getScriptProperties(), ym = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM'), d = JSON.parse(P.getProperty('GM_COUNT') || '{}'); if (d.ym !== ym) d = { ym: ym, prev: d.ym ? { ym: d.ym, n: d.n, take: d.take, drop: d.drop, slip: d.slip } : undefined }; ['n', 'take', 'drop', 'slip'].forEach(function (k) { d[k] = (d[k] || 0) + (x[k] || 0); }); P.setProperty('GM_COUNT', JSON.stringify(d)); }); } catch (e) { console.error('자문 횟수를 못 적음: ' + e.message); }
+}
+// 남은 양으로 본 속도 — 이달 API에 쓴 돈과 요금제에 딸린 크레딧(예산실 기록). 모르는 값은 적지 않는다
+function gm_pace_() {
+  var out = [];
+  try { var d = JSON.parse(PropertiesService.getScriptProperties().getProperty('GM_COUNT') || '{}'); if (d.n && d.ym === Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM')) out.push('이달 법령 자문 ' + d.n + '건: 반박 받음 ' + (d.take || 0) + ' · 버림 ' + (d.drop || 0) + ' · ' + og_nm_('judge') + '에 물은 일 ' + (d.slip || 0) + '건(' + Math.round((d.slip || 0) / d.n * 100) + '%' + (d.n >= 10 && d.slip / d.n > 0.2 ? ', 다섯에 하나를 넘음' : '') + ')'); } catch (e) {}
+  try {
+    var b = uwBudget_(), now = new Date(), day = Number(Utilities.formatDate(now, 'Asia/Seoul', 'd')), last = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate(), cr = (UW_PLANS_[b.plan] || {}).credit, used = uwUsd_(b.used);
+    if (cr && b.used != null) { var end = day >= 3 && used > 0 ? Math.floor(cr / (used / day)) : 0; out.push('이달 API에 쓴 돈 ' + used + '달러 / ' + b.plan + ' 크레딧 ' + cr + '달러' + (!end ? '' : end < last ? ' · ⚠ 이 속도면 ' + Math.max(end, day) + '일쯤 바닥남' : ' · 이 속도면 이달은 넘지 않음')); }
+  } catch (e) { out.push('이달 쓴 돈을 읽지 못함'); }
+  return out.join('\n');
+}
 
 return {
   "freeAi_engine_": freeAi_engine_,
@@ -1326,6 +1382,7 @@ return {
   "freeGateEsc_": freeGateEsc_,
   "freeGateFind_": freeGateFind_,
   "freeGateJo_": freeGateJo_,
+  "freeGateLawDays_": freeGateLawDays_,
   "freeGateMask_": freeGateMask_,
   "freeGateNameShape_": freeGateNameShape_,
   "freeGateNames_": freeGateNames_,
@@ -1368,6 +1425,7 @@ return {
   "gd_id_": gd_id_,
   "gd_left_": gd_left_,
   "gd_model_": gd_model_,
+  "gd_noSrc_": gd_noSrc_,
   "gd_no_": gd_no_,
   "gd_note_": gd_note_,
   "gd_open_": gd_open_,
@@ -1405,7 +1463,12 @@ return {
   "gk_sidoOf_": gk_sidoOf_,
   "gk_swap_": gk_swap_,
   "gk_town_": gk_town_,
+  "gm_count_": gm_count_,
+  "gm_guide_": gm_guide_,
   "gm_howOf_": gm_howOf_,
+  "gm_isLaw_": gm_isLaw_,
+  "gm_lawAsk_": gm_lawAsk_,
+  "gm_pace_": gm_pace_,
   "nameWordIs_": nameWordIs_,
   "nameWordPart_": nameWordPart_
 };
