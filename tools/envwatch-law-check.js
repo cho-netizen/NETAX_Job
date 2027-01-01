@@ -14,7 +14,7 @@ function run(today, pages, arts, ledger, state, dbTags) {
   vm.createContext(ctx); vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'gs-backend', 'EnvWatch.js'), 'utf8'), ctx);
   ctx.envDbJson_ = (d, n, df) => n === '감시목록_법령.json' ? { 항목: [{ 이름: '소득세법' }] } : n === '개정대조_장부.json' ? { 항목: ledger || [] } : df;
   const r = ctx.envWatchLaws_(state, Date.now() + 60000).items[0]; ctx.envWatchLast_ = () => ({ laws: { items: [r] } });
-  return { r, head: ctx.envWatchForReport_().head, asked };
+  return { r, head: ctx.envWatchForReport_().head, asked, ctx };
 }
 let bad = 0; const ok = (n, c, x) => { if (!c) bad++; console.log((c ? '✓ ' : '✗ ') + n + (c ? '' : ' → ' + JSON.stringify(x))); };
 const N = '소득세법', old = { 이름: N, mst: 'A', ef: '20260701', prom: '20260101', no: '21221', cur: 1 }, nw = { 이름: N, mst: 'B', ef: '20270101', prom: '20261222', no: '22151' };
@@ -37,4 +37,16 @@ t = run('20261223', [fill, [law(nw), law(old)]], { A, B }, [], {});
 ok('검색 둘째 쪽에 있는 법도 찾음', !t.r.오류 && t.asked === 2, t.r);
 const mut = run('20270101', [[law(old)]], { A }, [], {});
 ok('새 판이 없으면 옛 판을 현행으로 둠', mut.r.현행.공포번호 === '21221', mut.r);
+{
+  const s0 = { laws: { [N]: { mst: 'A', hashes: { 1: { h: 'x', t: '', y: 0 } } } }, lawsV: 2 };
+  const c = run('20270101', [[law(nw), law(old)]], { A, B }, [], JSON.parse(JSON.stringify(s0))).ctx;
+  const files = {}; c.deployJobTrigger_ = (f) => { files.예약 = f; }; c.deployJobClearTrigger_ = () => {}; c.buildImprovementReport_ = () => { files.보고 = 1; };
+  c.envReadJson_ = (n, d) => files[n] ? JSON.parse(files[n]) : d; c.envWriteJson_ = (n, o) => { files[n] = JSON.stringify(o); };
+  const s1 = JSON.parse(JSON.stringify(s0)), r1 = c.envWatchLaws_(s1, Date.now() - 1);
+  ok('시간이 다 되면 이어볼 목록에 남고 본 판은 그대로', s1.lawMore[0] === N && s1.laws[N].mst === 'A' && /이어서/.test(r1.items[0].상태), s1.lawMore);
+  c.envMoreSoon_(s1); ok('이어보기 예약이 걸림', files.예약 === 'runEnvWatchMore', files.예약);
+  files[vm.runInContext('ENV_WATCH_STATE_NAME_', c)] = JSON.stringify(s1); files[vm.runInContext('ENV_WATCH_RESULT_NAME_', c)] = JSON.stringify({ laws: r1 });
+  const m = c.runEnvWatchMoreBody_(), fin = JSON.parse(files[vm.runInContext('ENV_WATCH_RESULT_NAME_', c)]).laws.items[0];
+  ok('이어보면 새 시행·바뀐 조문이 그날 결과에 들어가고 보고서를 다시 만듦', m.남음 === 0 && fin.새로시행 && fin.바뀐조문.length === 120 && files.보고, fin.상태);
+}
 console.log(bad ? '\n✗ ' + bad + '건 틀림' : '\n모두 맞음'); process.exit(bad ? 1 : 0);

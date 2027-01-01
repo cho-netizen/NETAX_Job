@@ -142,7 +142,7 @@ function envLawGaps_(item, v, st) {
     return { 판: tag(x), 남은날: day(x.ef), 상태: g ? g.상태 + ' ' + (g.대조조문수 || 0) + '/' + (g.바뀐조문수 || '?') : '대조 기록 없음', 남은것: g && g.남은것 || '' };
   }).filter(Boolean);
 }
-function envWatchLaws_(state, deadline) {
+function envWatchLaws_(state, deadline, only) {
   var oc = PropertiesService.getScriptProperties().getProperty('LAW_OC');
   if (!oc) return { error: 'LAW_OC 인증키 없음' };
   // 지문 방식이 바뀌면(v2: 내용만) 옛 기준을 버리고 다시 만든다
@@ -150,8 +150,12 @@ function envWatchLaws_(state, deadline) {
   state.laws = state.laws || {};
   var items = [], pendingBaseline = 0;
   var wl = envWatchList_('법령'), corr = envDbJson_('산식보정', '산식보정.json', { 항목: [] }).항목 || [];
-  (wl ? wl.map(function (x) { return x.이름; }) : ENV_WATCH_LAWS_).forEach(function (name) {
-    if (Date.now() > deadline) { items.push({ 법령: name, 상태: '시간 부족으로 다음 밤에 확인' }); return; }
+  // [2027-01-01] 개정이 몰린 날(1월 1일) 앞의 8개 법만에 시간이 다 돼 나머지를 놓쳤다 — 못 본 법은 state.lawMore에 적어 몇 분 뒤 이어서 보고(runEnvWatchMoreBody_), 그래도 남으면 다음 밤에 맨 먼저 본다
+  var left = state.lawMore || [], late = [], skip = function (name) { late.push(name); items.push({ 법령: name, 상태: '시간 부족 — 이어서 확인' }); };
+  var names = (wl ? wl.map(function (x) { return x.이름; }) : ENV_WATCH_LAWS_).filter(function (n) { return !only || only.indexOf(n) !== -1; });
+  names = names.filter(function (n) { return left.indexOf(n) !== -1; }).concat(names.filter(function (n) { return left.indexOf(n) === -1; }));
+  names.forEach(function (name) {
+    if (Date.now() > deadline) { skip(name); return; }
     var v = envLawVersions_(oc, name);
     if (v.error) { items.push({ 법령: name, 오류: v.error }); return; }
     var st = state.laws[name] || {};
@@ -160,6 +164,7 @@ function envWatchLaws_(state, deadline) {
     if (st.mst && st.mst !== v.cur.mst) {
       item.새로시행 = true;
       var nh = Date.now() < deadline ? envLawArticleHashes_(oc, v.cur.mst, v.cur.ef) : null;
+      if (!nh) { skip(name); return; } // 새 판 조문을 못 받았는데 「본 판」으로 넘기면 바뀐 조문 알림이 영영 사라진다
       if (nh) { var fl = envFlagged_(nh); item.바뀐조문 = fl.length ? fl : (st.hashes ? envDiffArticles_(st.hashes, nh) : []); item.영향함수 = envImpactedFns_(name, item.바뀐조문); }
       // [2026.11.04 혼자 도는 ②] 바뀐 조문을 근거로 쓴 진행 사건 → 「답하실 것」·사건 알림·낮에 넥스 한 줄
       try { if (item.바뀐조문 && item.바뀐조문.length && typeof awLawImpact_ === 'function') item.영향사건 = awLawImpact_(name, item.바뀐조문, '개정 시행(' + v.cur.ef + ')').cases; } catch (e) { item.영향사건오류 = String(e && e.message || e).slice(0, 100); }
@@ -192,6 +197,7 @@ function envWatchLaws_(state, deadline) {
     state.laws[name] = st;
     items.push(item);
   });
+  state.lawMore = late;
   return { items: items, baselinePending: pendingBaseline };
 }
 
@@ -769,6 +775,26 @@ function envWatchCapabilities_(state, deadline) {
 
 // ---------- 묶음 실행 ----------
 // 매일 밤: 법령·기술·달력 / 매주(일요일 밤 또는 지난 실행 후 6일 경과): 예규판례·능력정찰
+// [2027-01-01] 못 본 법만 이어서 — 결과는 그날 감시 결과의 같은 법 줄에 끼워 넣는다. 하루 12번까지
+function envMoreSoon_(state) {
+  if (!(state.lawMore || []).length) return;
+  var d = envToday_(); if (state.lawMoreDay !== d) { state.lawMoreDay = d; state.lawMoreN = 0; }
+  if (state.lawMoreN >= 12) return;
+  state.lawMoreN++;
+  try { deployJobTrigger_('runEnvWatchMore', 120000); } catch (e) { console.error('감시 이어보기 예약 실패: ' + (e && e.message)); }
+}
+function runEnvWatchMoreBody_() {
+  try { deployJobClearTrigger_('runEnvWatchMore'); } catch (e) {}
+  var state = envReadJson_(ENV_WATCH_STATE_NAME_, {}), res = envReadJson_(ENV_WATCH_RESULT_NAME_, {}), only = state.lawMore || [];
+  if (!only.length || !res.laws || !res.laws.items) return { ok: true, 남음: 0 };
+  var r = envWatchLaws_(state, Date.now() + 200000, only);
+  if (r.error) return { ok: false, error: r.error };
+  res.laws.items = res.laws.items.map(function (x) { return r.items.filter(function (y) { return y.법령 === x.법령; })[0] || x; });
+  envMoreSoon_(state);
+  envWriteJson_(ENV_WATCH_STATE_NAME_, state); envWriteJson_(ENV_WATCH_RESULT_NAME_, res);
+  if (!state.lawMore.length) { try { buildImprovementReport_(); } catch (e) { console.error('개선 후보 보고서 실패: ' + (e && e.message)); } }
+  return { ok: true, 남음: state.lawMore.length };
+}
 function runEnvWatch_(opts) {
   opts = opts || {};
   var started = Date.now(), deadline = started + (opts.budgetMs || 150000);
@@ -794,8 +820,9 @@ function runEnvWatch_(opts) {
     // 주간 결과는 다음 주간 실행 때까지 그대로 보여 준다
     res.precedents = prev.precedents || null; res.capabilities = prev.capabilities || null; res.weeklyAt = prev.weeklyAt || null;
   }
-  try { res.lawVision = lawVisionRun_(Date.now() + 60000); } catch (e) { res.lawVision = { error: String(e && e.message || e) }; }
+  try { res.lawVision = lawVisionRun_(Math.min(Date.now() + 60000, started + 310000)); } catch (e) { res.lawVision = { error: String(e && e.message || e) }; }
   res.secs = Math.round((Date.now() - started) / 1000);
+  envMoreSoon_(state);
   try { envWriteJson_(ENV_WATCH_STATE_NAME_, state); } catch (e) {}
   try { envWriteJson_(ENV_WATCH_RESULT_NAME_, res); } catch (e) {}
   return res;

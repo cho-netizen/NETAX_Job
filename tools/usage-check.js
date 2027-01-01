@@ -214,7 +214,7 @@ for (const [mins, want] of [[248, '정상'], [256, '주의'], [328, '경고'], [
   ok((code.match(/uwCount_\('molit'\)/g) || []).length === 2, '실거래가 호출 두 곳 모두 셈');
   // 감싼 이름과 본체가 하나씩만(같은 이름 함수가 두 번이면 뒤 것이 이김)
   const all = fs.readdirSync(path.join(root, 'gs-backend')).filter(f => /\.js$/.test(f)).map(f => fs.readFileSync(path.join(root, 'gs-backend', f), 'utf8')).join('\n');
-  for (const n of ['booking_checkCalendarSync', 'cpOcrBatchTick', 'nrNightTick', 'bgqRunSoon', 'tgJobKick', 'aiFederationNightly', 'runSysAuditAiNightly', 'runSysAuditAiRetry', 'runEnvWatchNightly']) {
+  for (const n of ['booking_checkCalendarSync', 'cpOcrBatchTick', 'nrNightTick', 'bgqRunSoon', 'tgJobKick', 'aiFederationNightly', 'runSysAuditAiNightly', 'runSysAuditAiRetry', 'runEnvWatchNightly', 'runEnvWatchMore']) {
     const w = (all.match(new RegExp('^function ' + n + '\\(', 'gm')) || []).length, bd = (all.match(new RegExp('^function ' + n + 'Body_\\(', 'gm')) || []).length;
     ok(w === 1 && bd === 1, n + ' 감싼 이름 ' + w + '·본체 ' + bd);
   }

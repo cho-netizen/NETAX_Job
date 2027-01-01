@@ -573,6 +573,7 @@ function tgJobKick() { return uwTimed_('텔레그램 넥스 일', tgJobKickBody_
 function aiFederationNightly() { return uwTimed_('AI 명단 점검', aiFederationNightlyBody_, this, arguments); }
 function runSysAuditAiNightly() { return uwTimed_('규칙·AI 점검', runSysAuditAiNightlyBody_, this, arguments); }
 function runSysAuditAiRetry() { return uwTimed_('규칙·AI 점검 다시', runSysAuditAiRetryBody_, this, arguments); }
+function runEnvWatchMore() { return uwTimed_('밤 감시 이어서', runEnvWatchMoreBody_, this, arguments); }
 // 밤 감시(4시) — 무료 몫 재기를 먼저(빠름, 0원) 하고 환경 감시를 돈다
 function runEnvWatchNightly() {
   return uwTimed_('밤 감시(4시)', function () {
