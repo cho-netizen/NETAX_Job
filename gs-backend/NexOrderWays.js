@@ -1,6 +1,6 @@
 // ═══════════════════════════════════════════════════════════════
 // 업무지시 — 넥스가 아닌 구성원의 길 넷 [2026.12.29]
-//   app  = 클로드 앱(클외저·클외중·클외고) — 드라이브 목록에 적어 두면 PC의 밤 작업이 가져가 하고 결과 파일을 남긴다
+//   app  = 클로드 앱(클외저·클외중·클외고) — 드라이브 목록에 적어 두면 이 PC의 「NX 클로드 손」이 바로 가져가 읽고 고치고, 못 끝낸 것은 밤 작업이 한다. 결과 파일을 남긴다
 //   free = 무료 제미니(젬내무)        — 그 자리에서 답까지 받아 마친다
 //   flow = 자동 흐름(젬웤)          — 시트에 물음을 넣고 1분 점검이 답을 맞춘다
 //   hand = 제미나이 앱(젬외고)        — 붙여 넣을 글을 마련해 두고 대표가 답을 올리신다
@@ -202,7 +202,7 @@ function or_tickApp_(o, age) {
   var d = sv_readJson_(OR_APP_DONE_), rows = (d && !d.bad && d.j && d.j.rows) || [];
   var hit = rows.filter(function (x) { return x && x.id === o.id && x.job === o.job; }).pop();
   if (hit) { or_finish_(o.id, o.job, { result: hit.result, files: hit.files, why: hit.blocked }); return; }
-  if (late) { or_wayStuck_(o, '클로드 앱의 밤 작업이 나흘 넘게 가져가지 않았습니다'); or_appWrite_(); }
+  if (late) { or_wayStuck_(o, '클로드 앱이 나흘 넘게 가져가지 않았습니다(이 PC가 꺼졌거나 사용 한도)'); or_appWrite_(); }
 }
 
 // 클로드 앱이 할 지시 목록 — 통째로 다시 쓴다(끝난 줄은 저절로 빠진다)
