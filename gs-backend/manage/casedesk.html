@@ -1,7 +1,7 @@
 <!-- [2027-01-02] 사건창 — 세무사님 「이렇게 되면 사건창을 좌측에 전부 배치하고 우측에 넥스창과 이음창이 상하로 나누어서」 / 「사건하나에 이음창이 여러개인 것도 있다」 → 「만들자」
      (넥스_사건창_견본_20270101.html 넷째 판 그대로)
      · 맨 왼쪽: 사건 목록 하나 · 가운데: 사건창(상황판·쟁점·법령·절세안·서류·보고서·직접 하기) · 오른쪽 위: 넥스 · 오른쪽 아래: 이음창(사람마다 탭)
-     · PC 폭 1200 이상에서만. 태블릿·폰·좁은 창·넥스를 크게 펼친 동안은 예전 모양 그대로다.
+     · PC·노트북 폭 900 이상(손가락으로 쓰는 기기는 1200 이상)에서만. 태블릿·폰·좁은 창·넥스를 크게 펼친 동안은 예전 모양 그대로다.
      · 예전 화면은 하나도 지우지 않았다 — 「직접 하기」에서 열고, 「예전 사건창으로」로 통째로 되돌린다(이 기기에 기억, nxDeskOff).
      · 이 화면은 AI를 부르지 않는다. 읽기는 case_proc ledger·view, 쓰기는 이미 있는 장부 길(ledgerSet·ledgerDecide·ledgerAdvice·ledgerCalc)만 쓴다. -->
 <style>
@@ -68,6 +68,7 @@
   #cdNext{ font-size:13px; color:var(--ink); min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   #cdMoreMenu{ position:absolute; z-index:60; background:var(--panel); border:1px solid var(--line); border-radius:8px; box-shadow:0 8px 22px rgba(13,27,61,.22); padding:6px; width:240px; }
   #cdMoreMenu[hidden]{ display:none; }
+  #nxCaseBar:has(#cdMoreMenu:not([hidden])){ z-index:90; }   /* 펼친 메뉴가 보고서 도구줄(50)·확대 조각(80) 밑에 깔리지 않게 */
   #cdMoreMenu button{ display:block; width:100%; text-align:left; border:0; background:none; font:inherit; font-size:13.5px; padding:7px 10px; border-radius:5px; cursor:pointer; color:var(--ink); }
   #cdMoreMenu button:hover{ background:var(--bg); }
   #cdMoreMenu hr{ border:0; border-top:1px solid var(--line); margin:5px 0; }
@@ -167,7 +168,9 @@
   var at = function(k, v){ return ' data-' + k + '="' + esc(v) + '"'; };
 
   // ── 켜고 끄기 ─────────────────────────────────────────
-  function able_(){ var b = document.body.classList; return b.contains('lay-pc') && !b.contains('nx-present') && !document.documentElement.classList.contains('ec-solo') && window.innerWidth >= 1200; }
+  // [2027-01-02] 세무사님 「계속 종전대로 열리는데」 「노트북이다」 — 화면 배율이 큰 노트북은 폭이 1200에 못 미쳐 늘 예전 모양이었다. 마우스·터치패드를 쓰는 기기는 PC 배치(900)부터 켠다. 손가락으로 쓰는 태블릿은 그대로 1200
+  function minW_(){ try { return window.matchMedia('(pointer: fine)').matches ? 900 : 1200; } catch (e) { return 1200; } }
+  function able_(){ var b = document.body.classList; return b.contains('lay-pc') && !b.contains('nx-present') && !document.documentElement.classList.contains('ec-solo') && window.innerWidth >= minW_(); }
   function wantDesk_(){ return able_() && ls('nxDeskOff') !== '1'; }
   function isBig_(){ var s = $('sideAI'); return !!(s && s.classList.contains('nx-big') && s.classList.contains('expanded')); }
   function want3_(){
@@ -184,7 +187,15 @@
   // 넥스 대화가 따라갈 열쇠(aichat.html nxAiScreenKey_) — 사건 / 'p:'방 / null(그대로)
   window.cdNexKey_ = function(){ if (nxCbActiveView_() !== 'casedesk') return nxCbCurId_() || null; return CDK.cid || (CDK.pid ? 'p:' + CDK.pid : null); };
 
+  // [2027-01-02] 세무사님 「노트북도 작긴해도 풀버젼으로 열려야한다」 — 사건 화면에서는 폭 1440 화면과 같은 전체 모양(목록·세 칸·넥스·이음창)을 통째로 줄여 담는다.
+  //  글자 크기 설정(--nx-font-zoom)과 같은 자리(body zoom)를 쓴다. 넥스를 크게 편 동안에도 그대로 두어 모양이 오락가락하지 않게 한다.
+  function fit_(){
+    var v = nxCbActiveView_(), st = document.documentElement.style, go = wantDesk_() && tok() && minW_() === 900 && nxCbIsCaseView_(v) && !nxCbFree_(v);
+    var fz = nxFontZoomGet_() / 100, z = go ? Math.max(.65, Math.min(fz, window.innerWidth / 1440)) : fz, t = z < fz - .005 ? z.toFixed(3) : '';
+    if (st.getPropertyValue('--cd-fit') !== t){ if (t) st.setProperty('--cd-fit', t); else st.removeProperty('--cd-fit'); }
+  }
   function apply_(){
+    fit_();
     var desk = wantDesk_(), on = want3_(), b = document.body, side = $('sideAI');
     if (desk !== CDK.desk){
       CDK.desk = desk; b.classList.toggle('cd-desk', desk);
@@ -194,7 +205,7 @@
     if (on !== CDK.on){
       CDK.on = on; b.classList.toggle('cd3', on);
       if (on){
-        if (CDK.lfold === undefined) CDK.lfold = ls('nxCdListFold') ? ls('nxCdListFold') === '1' : window.innerWidth < 1500;
+        if (CDK.lfold === undefined) CDK.lfold = ls('nxCdListFold') ? ls('nxCdListFold') === '1' : minW_() === 1200 && window.innerWidth < 1500;
         ensure_(); CDK.lastSync = null; CDK.sig = '';
         if (!NX_CB_.cases.length) nxCbLoadCases_();
       } else {

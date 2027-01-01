@@ -3094,7 +3094,7 @@ document.getElementById('btnLayoutToggle').addEventListener('dblclick', (e) => {
   document.addEventListener('mousemove', (e) => {
     if (!dragging) return;
     const rect = workspace.getBoundingClientRect();
-    const newWidth = e.clientX - rect.left;
+    const z = rwZoom_(), newWidth = (e.clientX - rect.left) / z;
 
     // "더 이상 못 줄어드는 최소폭"과 "자동전환 지점"을 같은 값으로 맞춰서,
     // 끌다가 멈칫하는 죽은 구간 없이 곧바로 이어지게 함
@@ -3105,7 +3105,7 @@ document.getElementById('btnLayoutToggle').addEventListener('dblclick', (e) => {
       setLayoutMode('preview');
       return;
     }
-    if (newWidth > rect.width - MIN_PREVIEW) {
+    if (newWidth > rect.width / z - MIN_PREVIEW) {
       dragging = false;
       divider.classList.remove('dragging');
       document.body.style.userSelect = '';
@@ -3322,11 +3322,14 @@ async function downloadAsPdf(){
 //  그 칸은 안에서 스크롤되는 상자라 그 순간 화면에 보이던 높이만 찍혔다(긴 보고서가 1절 중간에서 끊긴 한 장짜리 그림 → 1~2쪽 PDF).
 //  → 인쇄용 PDF처럼 문서(#renderOut) 사본을 화면과 같은 폭으로 따로 떠서 처음부터 끝까지 찍고, 글줄이 걸치지 않는 자리에서 쪽을 나눈다(rwPdfPageCuts_).
 //  모양은 화면 그대로(여백 없음) — 쪽 폭 가득.
+// [2027-01-02] 노트북은 새 사건창 전체를 줄여 담는다(casedesk.html fit_, --cd-fit). 만드는 파일(PDF·한글)은 그 배율과 상관없이 큰 화면과 똑같아야 하므로 줄인 만큼 되돌려 그린다.
+function rwZoom_(){ return parseFloat(getComputedStyle(document.body).zoom) || 1; }
+function rwFit_(){ const f = parseFloat(document.documentElement.style.getPropertyValue('--cd-fit')); return f > 0 ? f / (nxFontZoomGet_() / 100) : 1; }
 async function rwPageShots_(){
   const src = document.getElementById('renderOut');
   if (!src) throw new Error('미리보기를 찾지 못했습니다');
   const holder = document.createElement('div');
-  holder.style.cssText = 'position:absolute; left:0; top:0; z-index:-1; pointer-events:none; background:#fff;';
+  holder.style.cssText = 'position:absolute; left:0; top:0; z-index:-1; pointer-events:none; background:#fff; zoom:' + (1 / rwFit_()) + ';';
   document.body.appendChild(holder);
   try {
     try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch (e) {}
@@ -3346,7 +3349,7 @@ async function rwPageShots_(){
     const doc = src.cloneNode(true);
     doc.removeAttribute('id');
     doc.style.boxShadow = 'none'; doc.style.margin = '0'; doc.style.maxWidth = 'none';
-    doc.style.width = Math.max(src.getBoundingClientRect().width ? 320 : 780, Math.round(src.getBoundingClientRect().width)) + 'px';
+    doc.style.width = Math.max(src.getBoundingClientRect().width ? 320 : 780, Math.round(src.getBoundingClientRect().width / rwFit_())) + 'px';
     holder.appendChild(doc);
     const box = doc.getBoundingClientRect();
     const pxPerMm = box.width / 210;
@@ -3558,7 +3561,7 @@ async function rwFormPdf_(label){
   if (!pages.length) return false;
   showToast(label + ' 만드는 중…', 'info');
   const holder = document.createElement('div');
-  holder.style.cssText = 'position:absolute; left:0; top:0; z-index:-1; pointer-events:none; background:#fff;';
+  holder.style.cssText = 'position:absolute; left:0; top:0; z-index:-1; pointer-events:none; background:#fff; zoom:' + (1 / rwFit_()) + ';';
   const wrap = document.createElement('div');
   wrap.className = src.classList.contains('doc-sform') ? 'doc-form doc-sform sf-paper' : 'doc-form'; // [2026-12-17 sf-paper = 종이엔 빈 칸 이름 안 찍음] 관청 서식은 서식표 모양(.doc-sform)까지
   holder.appendChild(wrap);
@@ -3651,7 +3654,7 @@ async function downloadAsPrintPdf(){
   const M = RW_PRINT_PDF_MARGIN_MM_, PW = 210, PH = 297;
   const CW = PW - M.left - M.right, CH = PH - M.top - M.bottom;
   const holder = document.createElement('div');
-  holder.style.cssText = 'position:absolute; left:0; top:0; z-index:-1; pointer-events:none; background:#fff;';
+  holder.style.cssText = 'position:absolute; left:0; top:0; z-index:-1; pointer-events:none; background:#fff; zoom:' + (1 / rwFit_()) + ';';
   const doc = src.cloneNode(true);
   doc.removeAttribute('id');
   doc.classList.add('nx-pdfprint');
@@ -3819,7 +3822,7 @@ async function rwSignPackForm_(){
   const src = document.getElementById('renderOut');
   const pages = src.querySelectorAll('.nxf-page');
   const holder = document.createElement('div');
-  holder.style.cssText = 'position:absolute; left:0; top:0; z-index:-1; pointer-events:none; background:#fff;';
+  holder.style.cssText = 'position:absolute; left:0; top:0; z-index:-1; pointer-events:none; background:#fff; zoom:' + (1 / rwFit_()) + ';';
   const wrap = document.createElement('div'); wrap.className = src.classList.contains('doc-sform') ? 'doc-form doc-sform sf-paper' : 'doc-form'; holder.appendChild(wrap);
   document.body.appendChild(holder);
   const out = { pages: [], spots: [] };
@@ -3875,7 +3878,7 @@ async function rwSignPackContract_(seal){
   const M = RW_PRINT_PDF_MARGIN_MM_, PW = 210, PH = 297;
   const CW = PW - M.left - M.right, CH = PH - M.top - M.bottom;
   const holder = document.createElement('div');
-  holder.style.cssText = 'position:absolute; left:0; top:0; z-index:-1; pointer-events:none; background:#fff;';
+  holder.style.cssText = 'position:absolute; left:0; top:0; z-index:-1; pointer-events:none; background:#fff; zoom:' + (1 / rwFit_()) + ';';
   const doc = src.cloneNode(true);
   doc.removeAttribute('id'); doc.classList.add('nx-pdfprint');
   doc.style.boxShadow = 'none'; doc.style.margin = '0'; doc.style.maxWidth = 'none'; doc.style.padding = '0';
@@ -4550,7 +4553,7 @@ function updatePreviewControlsPosition(){
   }
   // [2026.11.01] 사건 작업공간 머리줄 아래로 화면이 내려가므로 높이가 아니라 도구줄의 실제 아래 끝(화면 기준)으로 잡는다
   const tb = document.getElementById('toolbar');
-  pc.style.top = (Math.max(tb.getBoundingClientRect().bottom, tb.offsetHeight) + 12) + 'px';
+  pc.style.top = (Math.max(tb.getBoundingClientRect().bottom / rwZoom_(), tb.offsetHeight) + 12) + 'px';
 }
 window.addEventListener('resize', updatePreviewControlsPosition);
 document.addEventListener('fullscreenchange', updatePreviewControlsPosition);
@@ -4904,7 +4907,7 @@ async function rwHwpxBuild_(root, title){
   const pseudo = function(el, w){ const p = getComputedStyle(el, w), m = /^"((?:[^"\\]|\\.)*)"$/.exec(p.content || ''); return m && p.display !== 'none' && m[1].trim() ? { t: m[1].replace(/\\(.)/g, '$1'), cs: p } : null; };
   const run = function(cp, inner){ return '<hp:run charPrIDRef="' + cp + '">' + inner + '</hp:run>'; };
   const picture = async function(el, maxW){
-    const r = el.getBoundingClientRect(); let cv, w = r.width, h = r.height;
+    const r = el.getBoundingClientRect(); let cv, w = r.width / rwFit_(), h = r.height / rwFit_();
     try {
       let im = el;
       if (/^svg$/i.test(el.tagName)){ im = new Image(); const s = new XMLSerializer().serializeToString(el); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s); await im.decode(); }
@@ -5000,12 +5003,12 @@ async function rwHwpxBuild_(root, title){
     });
     if (!cells.length) return out;
     for (let r = 0; r < rows.length; r++) for (let c = 0; c < nc; c++) if (!occ[r][c]) cells.push({ td: null, r: r, c: c, rs: 1, cs: 1 }); // 줄마다 칸 수가 다른 표 — 빈 칸을 채워야 한글이 연다
-    const tr0 = tb.getBoundingClientRect(), rw = root.getBoundingClientRect().width || 1, full = ctx.w - ctx.left;
-    const W = Math.round(ctx.cell || !tr0.width ? full : Math.min(full, Math.max(full * 0.2, full * tr0.width / Math.max(1, rw - px(BODY.paddingLeft) - px(BODY.paddingRight)))));
+    const ft = rwFit_(), tr0 = tb.getBoundingClientRect(), rw = root.getBoundingClientRect().width / ft || 1, full = ctx.w - ctx.left;
+    const W = Math.round(ctx.cell || !tr0.width ? full : Math.min(full, Math.max(full * 0.2, full * tr0.width / ft / Math.max(1, rw - px(BODY.paddingLeft) - px(BODY.paddingRight)))));
     const ed = new Array(nc + 1); ed[0] = 0; ed[nc] = 1;
     if (tr0.width) cells.forEach(function(k){ if (!k.td) return; const b = k.td.getBoundingClientRect(); if (k.c) ed[k.c] = (b.left - tr0.left) / tr0.width; if (k.c + k.cs < nc) ed[k.c + k.cs] = (b.right - tr0.left) / tr0.width; });
     for (let i = 1; i < nc; i++) if (!(ed[i] > ed[i - 1])){ let j = i + 1; while (j < nc && !(ed[j] > ed[i - 1])) j++; ed[i] = ed[i - 1] + (ed[j] - ed[i - 1]) / (j - i + 1); }
-    const X0 = ed.map(function(e){ return Math.round(e * W); }), H = rows.map(function(r){ return Math.max(1000, Math.min(60000, Math.round((r.getBoundingClientRect().height || 20) * 75))); });
+    const X0 = ed.map(function(e){ return Math.round(e * W); }), H = rows.map(function(r){ return Math.max(1000, Math.min(60000, Math.round((r.getBoundingClientRect().height / ft || 20) * 75))); });
     cells.sort(function(a, b){ return a.r - b.r || a.c - b.c; });
     let trs = '';
     for (let r = 0; r < rows.length; r++){
