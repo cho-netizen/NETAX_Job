@@ -8,10 +8,10 @@
 //           반복된 유료 AI 질문 / 법령 개정(EnvWatch 결과 → 그 조문을 인용한 파일) / 쓰인 횟수(템플릿)·읽힌 횟수(지침).
 //     틀린 경로·도구·조문·옛 방식은 시스템 자기점검(SysAudit.js sysAuditRules_)과 **같은 함수**로 본다 — 지침은 그 점검 결과를 그대로 읽고,
 //     템플릿은 같은 함수에 템플릿 본문을 넣어 돌린다(그 파일이 서버에 없으면 이 부분만 건너뛰고 "자기점검 결과 없음"으로 적는다).
-//  ② 주간 웹 Claude Code 루틴(구독): 개선 후보 보고서의 knowhow(knhForReport_)를 읽어 신규·수정 초안·폐기 제안을
-//     gs-backend/knowhow/ 아래 파일 + _index.txt 한 줄로 PR에 올린다(루틴은 드라이브에 직접 못 씀).
-//  ③ 세무사님이 PR 승인 → 「수정 반영」 때 gh_deployApply_가 knhSyncFromGithub_로 그 제안 파일을 드라이브 각 폴더의 "_제안함"에 넣는다(바로 쓰이지 않음).
-//  ④ 설정 › 점검·쓰임 탭 「어젯밤 점검」 카드 「지침·템플릿 제안 대기」(manage/knowhow.html)에서 보기·차이 보기 → ✅ 채택(이전 판은 "_이전판") / ✏ 작성관리에서 고쳐서 채택 / ✖ 반려(사유 → 다음 루틴이 읽음),
+//  ② 이 PC의 밤 작업(구독, 월요일 밤 — tools/selfinnov-night.md 4절): 개선 후보 보고서의 knowhow(knhForReport_)를 읽어 신규·수정 초안·폐기 제안을
+//     gs-backend/knowhow/ 아래 파일 + _index.txt 한 줄로 가지에 올린다.
+//  ③ 세무사님이 [반영] → main에 올린 뒤 배포 기록(tools/mark-deployed.js → gh_sync_docs, 단추로는 gh_deployApply_)이 knhSyncFromGithub_로 그 제안 파일을 드라이브 각 폴더의 "_제안함"에 넣는다(바로 쓰이지 않음).
+//  ④ 설정 › 점검·쓰임 탭 「어젯밤 점검」 카드 「지침·템플릿 제안 대기」(manage/knowhow.html)에서 보기·차이 보기 → ✅ 채택(이전 판은 "_이전판") / ✏ 작성관리에서 고쳐서 채택 / ✖ 반려(사유 → 다음 밤 작업이 읽음),
 //     폐기 제안은 ✅ 폐기(지우지 않고 그 폴더 "_폐기"로 옮김) / ✖ 유지. 처리한 제안 파일은 "_제안함/_처리됨"으로 옮긴다(지우지 않음).
 // 저장: 총괄관리자/_지침정비/ — 정비판정_최신.json(판정·현황판), _정비상태.json(법령 개정 누적·본 사건), _제안목록.json(제안 원장), _제안결정기록.json(결정)
 // 순수 함수(knhCoverage_·knhJudge_·knhParseIndex_·knhMask_·knhChangeRatio_)는 드라이브를 모른다 — tools/knowhow-check.js가 node에서 실제 드라이브 목록으로 같은 함수를 돌린다.
@@ -543,7 +543,7 @@ function knhNightly_(opts) {
 }
 
 // [2026-11-12] 판정 결과 중 세무사님 결정이 필요한 것 → 확인조치사항 「결정할 것」(대시보드 「답하실 것」 카드) — 같은 줄이 있으면(끝난 것 포함) 다시 올리지 않는다.
-//  올리는 것: ① [판단 대기] 표시가 남은 파일 ② 지침이 하나도 없는 업무(세목 범위를 넣을지 — 사업 세목 등). 고칠 것·폐기 후보·빈 템플릿은 Claude·주간 루틴 몫이라 올리지 않는다.
+//  올리는 것: ① [판단 대기] 표시가 남은 파일 ② 지침이 하나도 없는 업무(세목 범위를 넣을지 — 사업 세목 등). 고칠 것·폐기 후보·빈 템플릿은 밤 작업 몫이라 올리지 않는다.
 function knhRaiseDecisions_(res) {
   if (typeof followupGet_ !== 'function' || typeof followupChange_ !== 'function') return { skipped: '확인조치사항 함수 없음' };
   var want = [];
@@ -579,7 +579,7 @@ function knhJudgeDecisions_() { var d = knhReadJson_(KNH_JUDGE_DEC_, { items: []
 function knhJudgeDecide_(body) {
   var kind = String(body && body.kind || ''), name = String(body && body.name || ''), md5 = String(body && body.md5 || ''), decision = String(body && body.decision || ''), reason = String(body && body.reason || '').trim().slice(0, 500);
   if (KNH_KINDS_.indexOf(kind) === -1 || !name || ['keep', 'retire'].indexOf(decision) === -1) return { error: '무엇을 할지 알 수 없습니다.' };
-  if (decision === 'keep' && !reason) return { error: '바꾸지 않는 사유를 한 줄 적어 주세요 — 판정 줄에 남고 주간 루틴이 읽습니다.' };
+  if (decision === 'keep' && !reason) return { error: '바꾸지 않는 사유를 한 줄 적어 주세요 — 판정 줄에 남고 밤 작업이 읽습니다.' };
   return withLock_(15000, function () {
     var at = knhNow_(), folder = knhFolder_(kind);
     if (!folder) return { error: kind + ' 폴더를 찾지 못했습니다.' };
@@ -723,7 +723,7 @@ function knhSyncFromGithub_(sha) {
       if (old) { old.setContent(text); fileId = old.getId(); }
       else fileId = inbox.createFile(Utilities.newBlob(text, 'text/markdown', e.대상)).getId();
     }
-    led.items.push({ id: e.id, 종류: e.종류, 작업: e.작업, 대상: e.대상, 이유: e.이유, 기준md5: e.기준md5, fileId: fileId, at: at, sha: String(sha).slice(0, 7), 출처: '주간 루틴', 상태: '대기' });
+    led.items.push({ id: e.id, 종류: e.종류, 작업: e.작업, 대상: e.대상, 이유: e.이유, 기준md5: e.기준md5, fileId: fileId, at: at, sha: String(sha).slice(0, 7), 출처: '밤 작업', 상태: '대기' });
     out.넣음.push(e.id + ' ' + e.작업 + ' ' + e.대상);
   });
   if (out.넣음.length) knhWriteJson_(KNH_LEDGER_, led);
@@ -731,7 +731,7 @@ function knhSyncFromGithub_(sha) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// 개선 후보 보고서(주간 루틴이 읽음) — Code.js buildImprovementReport_가 부른다
+// 개선 후보 보고서(밤 작업이 읽음) — Code.js buildImprovementReport_가 부른다
 // ---------------------------------------------------------------------------------------------
 function knhForReport_() {
   var r = knhReadJson_(KNH_RESULT_, null);
@@ -740,7 +740,7 @@ function knhForReport_() {
   try { pend = knhProposals_(); } catch (e) { }
   var t = r.totals || {};
   if (!r.ran) head.push('📚 지침·템플릿 정비 판정 안 됨 — ' + (r.reason || '이유 모름'));
-  else head.push('📚 지침·템플릿 정비 — 수정 필요 ' + (t['수정 필요'] || 0) + '(급함 ' + (t.급함 || 0) + ', [확인 필요]만 ' + (t.보완만 || 0) + ') · 폐기 후보 ' + (t['폐기 후보'] || 0) + ' · 빈칸(신규 필요) ' + (t.신규필요 || 0) + (pend.length ? ' · 세무사님 승인 대기 ' + pend.length : '') + ' — 주간 루틴이 초안 PR');
+  else head.push('📚 지침·템플릿 정비 — 수정 필요 ' + (t['수정 필요'] || 0) + '(급함 ' + (t.급함 || 0) + ', [확인 필요]만 ' + (t.보완만 || 0) + ') · 폐기 후보 ' + (t['폐기 후보'] || 0) + ' · 빈칸(신규 필요) ' + (t.신규필요 || 0) + (pend.length ? ' · 세무사님 승인 대기 ' + pend.length : '') + ' — 밤 작업이 초안을 만듦');
   var cutoff = Utilities.formatDate(new Date(Date.now() - 90 * 86400000), 'Asia/Seoul', 'yyyy-MM-dd');
   var decisions = knhDecisions_().items.filter(function (d) { return String(d.at) >= cutoff; });
   var led = knhLedger_().items.map(function (x) { return { id: x.id, 종류: x.종류, 작업: x.작업, 대상: x.대상, 상태: x.상태 }; });

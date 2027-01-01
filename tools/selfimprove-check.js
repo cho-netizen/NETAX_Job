@@ -10,7 +10,7 @@ const SRC = fs.readFileSync(path.join(root, 'gs-backend/SelfImprove.js'), 'utf8'
 function env() {
   const props = {}, tg = [], files = {};
   let grid = []; // 시트 값(머리줄 포함)
-  let today = '2026-12-03', routineLast = { date: '2026-11-30' };
+  let today = '2026-12-03';
   const range = (r, c, nr, nc) => ({
     setValues: v => { for (let i = 0; i < nr; i++) { grid[r - 1 + i] = grid[r - 1 + i] || []; for (let j = 0; j < nc; j++) grid[r - 1 + i][c - 1 + j] = v[i][j]; } return range(r, c, nr, nc); },
     getDisplayValues: () => { const o = []; for (let i = 0; i < nr; i++) { const row = []; for (let j = 0; j < nc; j++) row.push(String(((grid[r - 1 + i] || [])[c - 1 + j]) ?? '')); o.push(row); } return o; },
@@ -27,12 +27,11 @@ function env() {
     DriveApp: { getFileById: () => ({ moveTo() {} }) },
     or_actor_: () => null, // 업무지시 자리에서 부른 것이 아님 — 그 갈래는 delegate-check.js
     getChiefManagerFolder_: () => ({}),
-    ai_convFolder_: () => ({ getFilesByName: n => ({ hasNext: () => n in files, next: () => ({ setContent: t => { files[n] = t; } }) }), createFile: (n, t) => { files[n] = t; } }),
-    commRoutineLog_: () => ({ last: routineLast }),
+    ai_convFolder_: () => ({ getFilesByName: n => ({ hasNext: () => n in files, next: () => ({ setContent: t => { if (ctx._noWrite) throw new Error('드라이브'); files[n] = t; }, getBlob: () => ({ getDataAsString: () => files[n] }) }) }), createFile: (n, t) => { files[n] = t; } }),
     withLock_: (ms, fn) => fn(), withLockStrict_: (ms, fn) => fn(), tg_ready_: () => true, tg_send_: t => { tg.push(t); return { ok: true }; }
   };
   vm.createContext(ctx); vm.runInContext(SRC, ctx);
-  return { ctx, props, tg, files, grid: () => grid, day: d => { today = d; }, rows: () => ctx.si_read_(ctx.si_book_().sh), patch: (fp, ch) => { const sh = ctx.si_book_().sh, rs = ctx.si_read_(sh); rs.forEach(o => { if (o.fp === fp) Object.assign(o, ch); }); ctx.si_write_(sh, rs); }, routine: r => { routineLast = r; } };
+  return { ctx, props, tg, files, grid: () => grid, day: d => { today = d; }, rows: () => ctx.si_read_(ctx.si_book_().sh), patch: (fp, ch) => { const sh = ctx.si_book_().sh, rs = ctx.si_read_(sh); rs.forEach(o => { if (o.fp === fp) Object.assign(o, ch); }); ctx.si_write_(sh, rs); } };
 }
 const byFp = (e, fp) => e.rows().filter(o => o.fp === fp)[0];
 const err = (m, n) => ({ kind: 'js', where: 'dashboard', message: m, count: n || 2 });
@@ -143,8 +142,8 @@ ok(f(/^env:/).pri === 1, '모델 ID 없어짐 급함 1');
 // 14. 브리핑 줄 — 오늘 새로 생긴 급함만
 ok(/셀프개선 급함 새로/.test(e3.ctx.si_briefLine_()), '브리핑 줄 ' + e3.ctx.si_briefLine_());
 e3.day('2026-12-04'); e3.ctx.si_sync_(R({})); ok(e3.ctx.si_briefLine_() === '', '다음 날엔 새 급함 없으면 줄 없음');
-// 15. 주간 루틴 안 돎 주 수
-let e4 = env(); e4.routine({ date: '2026-11-12' }); s = e4.ctx.si_sync_(R({})); ok(s.routine && s.routine.weeks === 3, '주간 루틴 3주째 ' + JSON.stringify(s.routine));
+// 15. 요약 파일에 밤 작업 주기가 실린다 — 밤 작업은 이것으로 오늘 할지 정한다
+let e4 = env(); e4.ctx.si_sync_(R({})); { const j = JSON.parse(e4.files['_셀프개선_요약.json']); ok(j.cycle && j.cycle.mode === 'day' && j.cycle.days.length === 7 && !('routine' in j), '요약 파일의 주기 ' + JSON.stringify(j.cycle)); }
 // 15-2. 씨앗 — 그 커밋이 이미 운영에 반영됐으면 처음부터 반영됨
 let e8 = env(); e8.ctx.commRecentChanges_ = () => [{ at: '2026-12-03', sha: 'aea0334', msg: '넥스작업의 GAS화' }];
 e8.ctx.si_sync_(R({})); ok(e8.rows().filter(o => /^man:gasify:[TB]/.test(o.fp) && o.status === '반영됨' && o.shipped === '2026-12-03').length === 9, '이미 반영된 커밋 씨앗은 반영됨');
@@ -301,54 +300,32 @@ if (real && fs.existsSync(real)) {
   e.patch(P().fp, { status: '반영됨', why: '' }); e.day('2026-12-31'); e.ctx.si_sync_(rep([]));
   ok(P().status === '다시 생김', '이레가 지나도 되풀이면 다시 생김 — ' + P().status);
 }
-// [2026-12-29 일괄처리 주기] 설정에서 고른 주기 — 기본 월요일·요일 여럿·매일·쉬기·아침 8시 앞뒤·저장 검증·실행 기록 없음 판정
+// [2027-01-02 밤 작업 주기] 고른 적 없으면 매일 · 요일 여럿 · 쉬기 · 새벽 2시 앞뒤 · 저장과 밤 작업이 읽는 파일 · 마지막 밤 작업 기록
 {
-  const ec = env(), C = ec.ctx, at = (s) => new Date(s + '+09:00').getTime();
-  const c0 = C.si_cycleOf_('', at('2026-12-29T21:00')); // 화요일 밤
-  ok(c0.label === '매주 월요일' && !c0.saved && !c0.due && c0.next === '2027-01-04' && c0.lastDue === '2026-12-28', '고른 적 없으면 매주 월요일 ' + JSON.stringify(c0));
-  const m = C.si_cycleOf_('', at('2027-01-04T07:59')), m2 = C.si_cycleOf_('', at('2027-01-04T08:01')), m3 = C.si_cycleOf_('', at('2027-01-04T10:00'));
-  ok(m.due && m.next === '2027-01-04' && m2.next === '2027-01-11' && m2.lastDue === '2026-12-28' && m3.lastDue === '2027-01-04', '월요일 8시·10시 앞뒤');
+  const ec = env(), C = ec.ctx, at = (s) => new Date(s + '+09:00').getTime(), F = '_셀프개선_요약.json';
+  const c0 = C.si_cycleOf_('', at('2026-12-29T21:00'));
+  ok(c0.label === '매일' && !c0.saved && c0.due && c0.next === '2026-12-30', '고른 적 없으면 매일 ' + JSON.stringify(c0));
   const w = C.si_cycleOf_({ mode: 'week', days: [4, 1] }, at('2026-12-29T09:00'));
   ok(w.label === '매주 월·목요일' && w.next === '2026-12-31' && w.nextDay === '목' && !w.due, '요일 여럿 ' + JSON.stringify(w));
-  const d = C.si_cycleOf_({ mode: 'day' }, at('2026-12-29T09:00')); ok(d.label === '매일' && d.due && d.next === '2026-12-30', '매일');
-  const o = C.si_cycleOf_({ mode: 'off' }, at('2026-12-28T09:00')); ok(o.label === '쉬기' && !o.due && !o.next && !o.lastDue, '쉬기');
-  ok(C.si_cycleOf_('{깨진 글', at('2026-12-29T09:00')).label === '매주 월요일', '저장 글이 깨지면 매주 월요일');
+  const a = C.si_cycleOf_({ mode: 'week', days: [1] }, at('2027-01-04T01:48')), b = C.si_cycleOf_({ mode: 'week', days: [1] }, at('2027-01-04T02:01'));
+  ok(a.due && a.next === '2027-01-04' && b.next === '2027-01-11', '그날 밤 작업이 시작하는 새벽 2시 앞뒤');
+  const o = C.si_cycleOf_({ mode: 'off' }, at('2026-12-28T09:00')); ok(o.label === '쉬기' && !o.due && !o.next, '쉬기');
+  ok(C.si_cycleOf_('{깨진 글', at('2026-12-29T09:00')).label === '매일', '저장 글이 깨지면 매일');
   ok(!C.si_set_({ cycle: { mode: 'week', days: [] } }).ok && !C.si_set_({ cycle: { mode: '아무거나' } }).ok && !ec.props.IMPROVE_CYCLE, '빈 요일·모르는 주기는 저장 안 함');
-  const sv = C.si_set_({ cycle: { mode: 'week', days: [3, 3, 9, 5] } });
+  ec.ctx.si_sync_(R({})); const top0 = JSON.stringify(JSON.parse(ec.files[F]).top);
+  const sv = C.si_set_({ cycle: { mode: 'week', days: [3, 3, 9, 5] } }), j = JSON.parse(ec.files[F]);
   ok(sv.ok && sv.cycle.label === '매주 수·금요일' && sv.cycle.saved && C.si_get_({}).cycle.label === '매주 수·금요일', '저장하고 다시 읽음 ' + JSON.stringify(sv));
-  // 실행 기록 없음 판정 — Federation.js 본체를 그대로
-  const fed = fs.readFileSync(path.join(root, 'gs-backend/Federation.js'), 'utf8').replace(/\r/g, ''), i = fed.indexOf('function commRoutineLog_('), body = fed.slice(i, fed.indexOf('\n}', i) + 2);
-  const run = (cy, date) => { const X = { GH_REPO_: 'x/y', si_cycle_: () => cy, UrlFetchApp: { fetch: () => ({ getResponseCode: () => 200, getContentText: () => JSON.stringify([{ date }]) }) }, CacheService: { getScriptCache: () => ({ get: () => null, put() {} }) }, PropertiesService: { getScriptProperties: () => ({ getProperty: () => '' }) }, Utilities: {}, console }; vm.createContext(X); vm.runInContext(body, X); return X.commRoutineLog_(); };
-  const thu = C.si_cycleOf_({ mode: 'week', days: [4], at: '2026-12-29' }, at('2026-12-31T11:00'));
-  ok(run(thu, '2026-12-28').missing === true && run(thu, '2026-12-31').missing === false, '고른 날 10시가 지났는데 기록이 없으면 알림');
-  ok(run(C.si_cycleOf_({ mode: 'week', days: [1], at: '2026-12-29' }, at('2026-12-30T11:00')), '2026-11-30').missing === false, '주기를 바꾸기 전 날짜는 새 주기로 안 따짐');
-  const of = run(C.si_cycleOf_({ mode: 'off', at: '2026-12-29' }, at('2027-01-20T11:00')), '2026-11-30'); ok(of.off === '2026-12-29' && !of.missing, '쉬기면 안 알림');
-  // 클라우드 실행자가 부르는 도구 — 정한 날이 아니면 끝냄
-  process.env.NX_IMPROVE_TEST = '1'; const { notDue } = require('./improve-report.js'); const n = (c, s, f) => notDue(c, new Date(at(s)), f);
-  ok(/처리하는 날이 아닙니다/.test(n(w, '2026-12-29T08:05')) && !n(w, '2026-12-29T18:00') && !n(w, '2026-12-29T08:05', true) && !n(d, '2026-12-29T08:05') && !n(undefined, '2026-12-29T08:05') && !!n(o, '2026-12-28T08:05'), '정한 날이 아니면 바로 끝냄(직접 돌림·--now·옛 서버 답은 그대로)');
-  // 처리 시각·열쇠·「지금 처리」 — Claude 쪽은 가짜(실제로 부르지 않음)
-  const e2 = env(), T = e2.ctx || e2.C || e2, P = T.PropertiesService.getScriptProperties(), g = k => P.getProperty(k), hh = (h, t, days) => T.si_cycleOf_({ mode: 'week', days: days || [2], hour: h }, at(t));
-  ok(hh(14, '2026-12-29T13:59').next === '2026-12-29' && hh(14, '2026-12-29T14:00').next === '2027-01-05' && hh(14, '2026-12-29T15:59').lastDue === '2026-12-22' && hh(14, '2026-12-29T16:00').lastDue === '2026-12-29', '시각마다 다음·지난 처리일');
-  ok(hh(23, '2026-12-30T00:30').lastDue === '2026-12-22' && hh(23, '2026-12-30T01:00').lastDue === '2026-12-29' && hh(22, '2026-12-30T00:00').lastDue === '2026-12-29', '밤 시각은 자정 넘겨 셈');
-  ok(!T.si_set_({ cycle: { mode: 'day', hour: 14 } }).ok && T.si_set_({ cycle: { mode: 'day', hour: 8 } }).ok && !T.si_set_({ cycle: { mode: 'day', hour: 24 } }).ok, '열쇠 없으면 아침 8시만');
-  ok(T.si_set_({ fireNow: 1 }).needKey === true, '열쇠 없이 「지금 처리」는 안 부름');
-  const key = 'sk-ant-' + 'oat01-' + 'x'.repeat(24);
-  ok(!T.si_set_({ fireToken: 'abc' }).ok && !g('ROUTINE_FIRE_TOKEN'), '열쇠 모양이 아니면 거절');
-  const kr = T.si_set_({ fireToken: ' ' + key + ' ' }); ok(kr.ok && g('ROUTINE_FIRE_TOKEN') === key && kr.cycle.hasKey === true && !JSON.stringify([kr, T.si_get_({})]).includes(key), '열쇠는 넣기만 하고 돌려주지 않음');
-  const pub = T.si_cycle_(1); ok(!('hasKey' in pub) && !('fire' in pub), '로그인 없는 보고서 답에는 열쇠 유무·시작 기록 없음');
-  let calls = [], code = 200; T.UrlFetchApp = { fetch: (u, q) => { calls.push([u, q]); return { getResponseCode: () => code, getContentText: () => JSON.stringify({ claude_code_session_url: 'https://claude.ai/code/s1' }) }; } };
-  const f1 = T.si_set_({ fireNow: 1 }), f2 = T.si_set_({ fireNow: 1 });
-  ok(f1.ok && f1.url === 'https://claude.ai/code/s1' && calls.length === 1 && /\/fire$/.test(calls[0][0]) && calls[0][1].headers.Authorization === 'Bearer ' + key && !f2.ok && /이미 시작/.test(f2.error), '「지금 처리」 한 번 시작·10분 겹침 막음 ' + JSON.stringify(f2));
-  const set = (o, t) => { P.setProperty('IMPROVE_CYCLE', JSON.stringify(Object.assign({ ts: at(t || '2026-12-01T00:00') }, o))); P.deleteProperty('ROUTINE_FIRE_DAY'); P.deleteProperty('ROUTINE_FIRE'); calls = []; }, tick = t => T.si_fireTick_(at(t));
-  set({ mode: 'week', days: [2], hour: 14 });
-  ok(tick('2026-12-29T13:59') === '' && tick('2026-12-29T14:00') === 'fired' && tick('2026-12-29T14:01') === '' && tick('2026-12-30T14:00') === '' && calls.length === 1, '고른 날 고른 시각에 한 번만');
-  set({ mode: 'day', hour: 14 }, '2026-12-29T14:30'); ok(tick('2026-12-29T14:31') === '' && tick('2026-12-30T14:00') === 'fired', '시각이 지난 뒤 고르면 다음 처리일부터');
-  set({ mode: 'day', hour: 8 }); ok(tick('2026-12-29T08:00') === '' && !calls.length, '아침 8시는 Claude 쪽 예약 몫');
-  set({ mode: 'off', hour: 14 }); ok(tick('2026-12-29T14:00') === '' && !calls.length, '쉬기면 안 부름');
-  set({ mode: 'day', hour: 14 }); P.setProperty('ROUTINE_FIRE', JSON.stringify({ ms: at('2026-12-29T13:50'), ok: true })); ok(tick('2026-12-29T14:00') === 'skip' && !calls.length, '방금 「지금 처리」 했으면 겹치지 않음');
-  set({ mode: 'day', hour: 14 }); code = 401; const tg0 = (e2.tg || []).length; ok(tick('2026-12-29T14:00') === 'fail' && /열쇠가 맞지/.test(T.si_fireLast_().err) && (!e2.tg || e2.tg.length === tg0 + 1) && tick('2026-12-29T14:01') === '', '실패하면 알리고 되풀이 안 함');
-  ok(T.si_set_({ fireToken: '' }).cleared && !g('ROUTINE_FIRE_TOKEN'), '열쇠 지움');
-  const c14 = hh(14, '2026-12-29T08:05'); ok(/시각이 아닙니다/.test(n(c14, '2026-12-29T08:05')) && !n(c14, '2026-12-29T14:01') && !n(c14, '2026-12-29T08:05', true), '다른 시각이면 아침 예약은 바로 끝, 그 시각·--now는 진행');
+  ok(j.cycle.mode === 'week' && j.cycle.days.join() === '3,5' && JSON.stringify(j.top) === top0, '저장하는 즉시 밤 작업이 읽는 파일에도 — 다른 칸은 그대로');
+  C._noWrite = true; const nf = C.si_set_({ cycle: { mode: 'off' } }); C._noWrite = false;
+  ok(!nf.ok && C.si_cycle_().label === '매주 수·금요일', '파일에 못 적으면 저장도 물림');
+  ok(typeof C.si_fireTick_ === 'undefined' && !/si_fireTick_|improve_report_public|IMPROVE_READ_TOKEN'/.test(fs.readFileSync(path.join(root, 'gs-backend/Code.js'), 'utf8')), '1분마다 시각 보기·웹 예약 입구가 없음');
+  // 마지막 밤 작업 — Federation.js 본체를 그대로
+  const fed = fs.readFileSync(path.join(root, 'gs-backend/Federation.js'), 'utf8').replace(/\r/g, ''), i = fed.indexOf('function commNightRun_('), body = fed.slice(i, fed.indexOf('\n}', i) + 2);
+  const run = (r, dec) => { const X = { SV_DIR_FILES_: { ready: 'r' }, SV_PC_LATE_H_: 30, sv_readJson_: () => r, sv_decisions_: () => dec || {}, Date, Utilities: { formatDate: d => new Date(d.getTime() + 9 * 3600000).toISOString().slice(0, 16).replace('T', ' ') } }; vm.createContext(X); vm.runInContext(body, X); return X.commNightRun_(); };
+  const now = new Date(Date.now() - 3600000), day = new Date(now.getTime() + 9 * 3600000).toISOString().slice(0, 10);
+  const n1 = run({ at: now, j: { items: [{ key: 'a' }, { key: 'b', auto: true }, { key: 'c' }], applied: [{ ok: true, at: day + ' 01:50' }, { ok: true, by: 'pc', at: day + ' 01:50' }, { ok: false, at: day + ' 01:50' }, { ok: true, at: '2020-01-01 01:50' }], problem: '막힘' } }, { c: { d: '반영' } });
+  ok(!n1.missing && n1.shipped === 1 && n1.waiting === 1 && n1.auto === 1 && n1.problem === '막힘', '밤 작업 기록 셈 ' + JSON.stringify(n1));
+  ok(run({ at: new Date(Date.now() - 31 * 3600000), j: {} }).missing && run(null).missing, '30시간 넘거나 기록이 없으면 안 돎');
 }
 console.log(fail ? '실패 ' + fail + ' · 통과 ' + pass : '모두 통과 ' + pass);
 process.exit(fail ? 1 : 0);

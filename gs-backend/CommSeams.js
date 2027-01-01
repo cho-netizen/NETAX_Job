@@ -59,8 +59,8 @@ function commSeamList_() {
     // [2026-12-03 셀프개선 장부] 세무사님 「셀프개선 항목을 효율적으로 관리하는 방안을 강구하라」 — 밤 보고서 → 장부(시트) 맞추기 → 커밋 [개선#S-] 반영됨 → 대시보드·설정 카드·아침 브리핑·PC 세션 시작
     { 길: '셀프개선 장부(밤 개선후보 보고서 → 장부 시트 맞추기 → 배포 기록 [개선#S-…] 반영됨 → 설정 「셀프개선 장부」 카드·대시보드 한 줄·아침 브리핑·PC 세션 시작 위 3줄)', fn: function () {
       if (typeof si_sync_ !== 'function' || typeof si_markShipped_ !== 'function' || typeof si_get_ !== 'function' || typeof si_set_ !== 'function') return '셀프개선 장부 함수가 이 판에 없음';
-      if (typeof si_cycle_ !== 'function' || !si_cycle_().label) return '일괄처리 주기(설정 › 점검·쓰임 탭 「셀프개선 장부」 카드)를 읽지 못함';
-    if (typeof si_fireTick_ !== 'function' || String(typeof cpPrereadTickBody_ === 'function' ? cpPrereadTickBody_ : cpPrereadTick).indexOf('si_fireTick_') === -1) return '정하신 처리 시각에 일괄처리를 깨우는 길이 1분 틱에 없음';
+      if (typeof si_cycle_ !== 'function' || !si_cycle_().label) return '밤 작업 주기(설정 › 점검·쓰임 탭 「셀프개선 장부」 카드)를 읽지 못함';
+      if (String(si_writeTop_).indexOf('cycle') === -1) return '고르신 밤 작업 주기가 밤 작업이 읽는 파일에 안 실림';
       if (String(buildImprovementReport_).indexOf('si_sync_') === -1) return '밤 개선후보 보고서가 장부를 맞추지 않음';
       if (String(commRecordChanges_).indexOf('si_markShipped_') === -1) return '배포 기록이 [개선#S-…]를 반영됨으로 바꾸지 않음';
       if (String(commStatus_).indexOf('si_summary_') === -1) return '대시보드 소통 상태에 장부 요약이 없음';
@@ -130,7 +130,7 @@ function commSeamList_() {
     { 길: '넥스 → 금융거래 거래장 고치기(bank_note fixes, 12-25)', fn: function () { if (typeof finProxyNexFix_ !== 'function') return 'FinProxy.js finProxyNexFix_ 없음'; if (/12345678901234/.test(cxMask_('국민은행 12345678901234 이체')) || /12345678901234/.test(cxMask_('12345678901234'))) return '숫자만 붙여 쓴 계좌번호가 안 가려짐(cxMask_)'; var r = finProxyCall_('fin_ledger_get', { caseId: '_없는사건_', 목록만: true }); return r && /받지 않는 요청/.test(String(r.error || '')) ? '금융거래 서버에 거래장 입구 없음: ' + r.error : ''; } },
     { 길: '넥스 → 금융거래 거래장 읽기·돈 흐름 추정(bank_merge ledger, 12-29)', fn: function () { var r = finProxyCall_('fin_nex_ledger', { caseId: '_없는사건_', q: { view: '요약' } }); return r && /받지 않는 요청/.test(String(r.error || '')) ? '금융거래 서버에 거래장 읽기 입구 없음: ' + r.error : ''; } },
     // [2026.11.27] 상속 사건 「이 사건 처리하자」 → 맨 먼저 금융분석 → 종합검토서 반영(세무사님 11-27). [2027-01-02] 어느 사건이든 담당자가 금융분석을 의뢰하고 결과를 받아 반영
-    { 길: '사건 담당자 → 금융분석 의뢰 → 목적에 맞춘 분석 → 종합검토서(11-27·01-02)', fn: function () { if (typeof nxCaseChatGuide_ !== 'function') return 'AiLeadLive.js nxCaseChatGuide_ 없음'; var g = nxCaseChatGuide_('x'); if (g.indexOf('[금융분석 의뢰]') === -1) return '사건 지시문에 금융분석 의뢰 줄 없음'; if (typeof or_bankLine_ !== 'function' || String(or_prompt_).indexOf('or_bankLine_') === -1) return '금융분석 업무지시에 목적별 분석 줄이 안 붙음'; var t = typeof nxCaseChatToolNames_ === 'function' ? nxCaseChatToolNames_() : leadTools(); var miss = ['work_order', 'bank_merge', 'bank_note', 'file_read', 'report_parts'].filter(function (n) { return t.indexOf(n) === -1; }); return miss.length ? '사건 대화 도구에 ' + miss.join('·') + ' 없음' : ''; } },
+    { 길: '사건 담당자 → 금융분석 의뢰 → 목적에 맞춘 분석 → 종합검토서(11-27·01-02)', fn: function () { if (typeof nxCaseChatGuide_ !== 'function') return 'AiLeadLive.js nxCaseChatGuide_ 없음'; var g = nxCaseChatGuide_('x'); if (g.indexOf('[금융분석 의뢰]') === -1) return '사건 지시문에 금융분석 의뢰 줄 없음'; if (typeof or_bankLine_ !== 'function' || String(or_prompt_).indexOf('or_bankLine_') === -1) return '금융분석 업무지시에 목적별 분석 줄이 안 붙음'; var t = (typeof nxCaseChatToolNames_ === 'function' ? nxCaseChatToolNames_() : leadTools()).concat(getClientActionTools_({ aiPanel: 'chat' }).map(function (x) { return x.name; })); var miss = ['work_order', 'bank_merge', 'bank_note', 'file_read', 'report_parts'].filter(function (n) { return t.indexOf(n) === -1; }); return miss.length ? '사건 대화 도구에 ' + miss.join('·') + ' 없음' : ''; } },
     // [2026.11.24] 금융거래 2단계 — 1분 틱이 1단계를 본 뒤 금융거래 서버가 같은 시트에 사전증여·추정상속 선제 검토를 더하고(finRvRun_), 바뀌면 사건 기록부에 한 줄 → 넥스 bank_merge·「💰 금융거래」 창이 요약을 읽는다
     { 길: '금융거래 2단계 — 1분 틱(밤 한 번·급한 줄) → 금융거래 서버 추려내기(짚을 곳 A~D·§15·§13) → 사건 기록부 한 줄 · 넥스 bank_merge·💰 요약(11-24)', fn: function () { if (typeof finReviewLine_ !== 'function') return 'FinProxy.js finReviewLine_ 없음'; if (String(finOne_).indexOf('finReviewLine_') === -1) return '1분 틱이 2단계 결과를 기록하지 않음'; if (String(finProxyNex_).indexOf('검토') === -1) return '넥스 bank_merge가 2단계 요약을 안 돌려줌'; var t = finReviewLine_({ changed: true, 요약: { 짚을곳: { A: 1, B: 0, C: 0, D: 0, 남은것: 1 }, 상속개시일: '', 추정상속: [] } }); return /짚을 곳 A1/.test(t) ? '' : '2단계 기록 줄 모양 이상'; } },
     // [2026.11.25] 금융거래 3단계 — 금융거래 서버가 증감분석·분석대상자·자체 학습 뒤 사건 폴더 「보고서/개별검토서_금융거래.md」의 GAS 칸을 채우고, 밤 내부검토서 갱신(넥스)이 같은 파일의 의견 문단을 다듬는다(GAS 칸은 넥스가 손대지 않는 문단으로 잡힘)
@@ -557,9 +557,9 @@ function commSeamList_() {
     { 길: 'GAS 도구 고쳐 쓰기(묶음 PDF 분리선·서류 규칙표·자산 지우기·수도권 권역 — 화면과 넥스 같은 입구)', fn: function () { if (typeof slRedo_ !== 'function' || typeof docRulesStep_ !== 'function' || typeof ledgerAssetDrop_ !== 'function' || typeof cpZone_ !== 'function') return '함수가 이 판에 없음'; var o = docRulesLoad_(true); return o.broken ? o.broken : ''; } },
     { 길: '신고 처리 장부(처리됨·다시 신고)', fn: function () { return Array.isArray(commGapsResolved_()) ? '' : '장부를 못 읽음'; } },
     { 길: '개발자 → 넥스(최근 바뀐 기능)', fn: function () { return commRecentChangesPrompt_() ? '' : '최근 바뀐 기능 기록이 비어 있음'; } },
-    { 길: '세무사님 원칙 → 웹 Claude(보고서 공통원칙)', fn: function () { return getCommonPrinciplesText_() ? '' : '공통원칙.md를 못 읽음'; } },
-    { 길: '웹 Claude 실행 기록 → job', fn: function () { var r = commRoutineLog_(); return r && r.last ? '' : '실행 기록을 못 읽음'; } },
-    // [2026.10.28] 세무사님 "화면 어디서라도 수시로 기재할 수 있도록 하자" — 어느 화면에서든 ✍ 건의(자리·긴급 포함) → 개선요구사항 원장 → 요청 번호(R…) → 웹 Claude. 자리·🚨 머리가 붙어도 원장 읽기가 그대로 되는지
+    { 길: '세무사님 원칙 → 밤 작업(보고서 공통원칙)', fn: function () { return getCommonPrinciplesText_() ? '' : '공통원칙.md를 못 읽음'; } },
+    { 길: '이 PC의 밤 작업 실행 기록 → job(대시보드·설정 카드)', fn: function () { var r = commNightRun_(); return r && r.at ? '' : '밤 작업 기록(_셀프혁신_준비.json)을 못 읽음'; } },
+    // [2026.10.28] 세무사님 "화면 어디서라도 수시로 기재할 수 있도록 하자" — 어느 화면에서든 ✍ 건의(자리·긴급 포함) → 개선요구사항 원장 → 요청 번호(R…) → 밤 작업. 자리·🚨 머리가 붙어도 원장 읽기가 그대로 되는지
     { 길: '세무사님 건의(어느 화면에서든 ✍·Alt+Q, 자리·🚨 포함) → 개선요구사항 원장 → 요청 번호', fn: function () {
       if (typeof improve_addRequest_ !== 'function') return '건의 저장 함수가 이 판에 없음';
       var it = commLedgerItems_('- [2026-10-28 09:00] 🚨 긴급 — (세액계산 · 사건: 시험 · 세목: 양도소득세) 글\n  둘째 줄\n')[0];

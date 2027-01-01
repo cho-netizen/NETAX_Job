@@ -326,7 +326,7 @@ function commRequestsAll_() {
 function commRequestsSave_(st) { writeFileOverwrite_(st.folder, IMPROVEMENT_TRACKING_FILE, JSON.stringify(st.tracking), 'application/json'); }
 // [2026.10.28] 처리 내역 — 세무사님 "처리가 되었으면서 거기에 남아있는것도 이해가 되지 않고, 각각 어떻게 처리되었는지 확인할 수도 없다".
 //  요청마다 history[{at, who, what, commit, ver}]를 쌓아 화면(대시보드 「개선요구」 카드)에서 펼쳐 본다. 어느 길로 고쳐졌든 한 줄은 남는다:
-//  ① 주간 루틴 수정안·커밋 제목 [요청#R…] → 「수정 반영」·PC 배포 때 commSetRequestStatus_  ② PC Claude가 대화에서 고침 → tools/request-done.js(comm_request_done)
+//  ① 밤 작업의 고침·커밋 제목 [요청#R…] → 「수정 반영」·PC 배포 때 commSetRequestStatus_  ② PC Claude가 대화에서 고침 → tools/request-done.js(comm_request_done)
 //  ③ 배포(deployRecord_) 때 commAfterDeploy_가 "고침(배포 대기)"을 "반영됨"으로 바꾸고 운영 판 번호를 붙임  ④ 세무사님 👍 확인 / ↩ 다시 요구(commRequestConfirm_)
 function commHistPush_(x, who, what, commit, ver) {
   x.history = (x.history || []).concat([{ at: Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm'), who: String(who || '').slice(0, 40), what: String(what || '').slice(0, 600), commit: String(commit || '').slice(0, 12), ver: ver ? String(ver) : '' }]).slice(-30);
@@ -544,7 +544,7 @@ function commStatus_() {
     return { success: true, changes: commRecentChanges_().slice(0, 12), requests: reqs, openRequests: ra.open, doneRequests: ra.done,
     oldestDays: ra.open.length ? ra.open[0].days : 0, urgent: ra.open.filter(function (r) { return r.urgent && /접수|재오픈/.test(r.status); }).length,
     toConfirm: ra.open.filter(function (r) { return r.status === '반영됨'; }).length, questions: commDevQuestions_(), registry: aiRegistryList_(), dispatch: AI_DISPATCH_TABLE_,
-    routine: commRoutineLog_(), selfImp: (function () { try { return typeof si_summary_ === 'function' ? si_summary_() : null; } catch (e) { return null; } })(), /* [2026-12-03] 셀프개선 장부 요약(대시보드 한 줄) */ uploads: (function () { try { return typeof custUploadsRecent_ === 'function' ? custUploadsRecent_(7) : []; } catch (e) { return []; } })(), // [2026.10.22] 고객이 올린 서류(최근 7일)
+    night: commNightRun_(), selfImp: (function () { try { return typeof si_summary_ === 'function' ? si_summary_() : null; } catch (e) { return null; } })(), /* [2026-12-03] 셀프개선 장부 요약(대시보드 한 줄) */ uploads: (function () { try { return typeof custUploadsRecent_ === 'function' ? custUploadsRecent_(7) : []; } catch (e) { return []; } })(), // [2026.10.22] 고객이 올린 서류(최근 7일)
     kakaoErrors: (function () { try { return kakaoErrorsRecent_(7); } catch (e) { return []; } })(), // [2026.10.22] 카카오 봇 오류(최근 7일)
     bgFailed: (function () { try { return bgqFailedList_(); } catch (e) { return []; } })(),
     autoNotices: (function () { try { return typeof awNoticeList_ === 'function' ? awNoticeList_() : []; } catch (e) { return []; } })(), autoNightly: (function () { try { return typeof awNightlyLast_ === 'function' ? awNightlyLast_() : null; } catch (e) { return null; } })() }; // [2026.11.04 혼자 도는] 법령 개정 영향·기한·미수·멈춘 사건·공유 정리 // [2026.11.03] 뒤에서 할 일(문자·달력 등) 세 번 실패한 것
@@ -579,25 +579,18 @@ function kakaoCaseMessages_(c, max) {
   return out.slice(-(max || 30));
 }
 
-// ⑦ [2026.10.21] 주간 개발자 실행 기록 — 웹 Claude 루틴이 끝날 때 tools/routine-log.js로 깃허브 routine-log 가지 docs/routine-log.json에 남긴다.
-//  세무사님 결정(2026-10-21 "진행하고 다음항목으로 넘어가자"): 10-12 실행이 주간 한도로 멈췄는데 "성공"으로 남아 아무도 몰랐고, 10-19 실행이 넘긴 38건의 사유가 수정안 글에만 있었다.
-//  job은 읽기만 한다. 설정에서 고르신 일괄처리 날(기본 매주 월요일) 고르신 시각 두 시간 뒤가 지났는데 그날부터의 기록이 없으면 missing — 실행이 안 됐거나 기록 전에 멈춘 것.
-function commRoutineLog_() {
-  var cache = CacheService.getScriptCache(), hit = cache.get('routine_log_json'), txt = hit;
-  if (hit === null) {
-    try { var r = UrlFetchApp.fetch('https://raw.githubusercontent.com/' + GH_REPO_ + '/routine-log/docs/routine-log.json?t=' + Date.now(), { muteHttpExceptions: true }); txt = r.getResponseCode() === 200 ? r.getContentText('UTF-8') : ''; } catch (e) { txt = ''; }
-    try { cache.put('routine_log_json', txt, 1800); } catch (e) {}
-  }
-  var arr = []; try { arr = JSON.parse(txt || '[]'); } catch (e) { arr = []; }
-  if (!Array.isArray(arr)) arr = [];
-  var last = arr.length ? arr[arr.length - 1] : null;
-  var pcTodo = last ? (last.skipped || []).filter(function (s) { return s && s.pc; }) : [];
-  // [2026-12-29 일괄처리 주기] 요일을 코드에 박지 않고 설정에서 고르신 주기(SelfImprove.js si_cycle_)로 본다. 「쉬기」를 고르셨을 때만 off.
-  //  주기를 바꾸신 날과 그 전 날짜는 새 주기로 따지지 않는다.
-  var cy = si_cycle_(), off = cy.mode === 'off' ? (cy.at || '-') : '';
-  var due = cy.lastDue && (!cy.at || cy.lastDue > cy.at) ? cy.lastDue : '';
-  var missing = !!due && !arr.some(function (e) { return e && String(e.date || '').slice(0, 10) >= due; });
-  return { last: last, recent: arr.slice(-6).reverse(), missing: missing, pcTodo: off ? [] : pcTodo, off: off, cycle: cy.label, cycleSaved: cy.saved };
+// ⑦ [2027-01-02] 밤 작업 실행 기록 — 이 PC의 밤 작업이 끝날 때 쓰는 _셀프혁신_준비.json(at·items·applied·problem)을 읽는다.
+//  예전엔 웹 예약이 깃허브 routine-log 가지에 남긴 기록을 봤는데, 그 길은 걷었다(세무사님 「종전 일하는 방식을 모두 새로운 일하는 방식으로 변경하라」).
+//  missing = 30시간 넘게 안 돎(SelfInnov.js SV_PC_LATE_H_) · shipped = 마지막으로 돈 날 올린 것 · waiting = [반영]/[보류] 답을 기다리는 것(저절로 올리는 것·답하신 것 뺌)
+function commNightRun_() {
+  var r = null; try { r = sv_readJson_(SV_DIR_FILES_.ready); } catch (e) { r = null; }
+  if (!r || !r.j || !r.at) return { at: '', missing: true, shipped: 0, waiting: 0, auto: 0, problem: '' };
+  var at = Utilities.formatDate(r.at, 'Asia/Seoul', 'yyyy-MM-dd HH:mm'), day = at.slice(0, 10), dec = {};
+  try { dec = sv_decisions_(); } catch (e) { dec = {}; }
+  var items = (r.j.items || []).filter(function (x) { return x && !dec[x.key]; });
+  return { at: at, missing: Date.now() - r.at.getTime() > SV_PC_LATE_H_ * 3600000,
+    shipped: (r.j.applied || []).filter(function (x) { return x && x.ok && x.by !== 'pc' && String(x.at || '').slice(0, 10) === day; }).length,
+    waiting: items.filter(function (x) { return !x.auto; }).length, auto: items.filter(function (x) { return x.auto; }).length, problem: String(r.j.problem || '').slice(0, 160) };
 }
 // OpenRouter 키 넣기(「위원 상태」 목록의 「넣기」 단추)(세무사님이 직접 입력 — 값은 되돌려 주지 않음)
 var AI_KEY_NAMES_ = ['OPENROUTER_API_KEY'];

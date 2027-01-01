@@ -29,6 +29,10 @@ const send = (job, more) => {
 const on = p => p.tools.filter(t => !t.defer_loading), names = p => on(p).map(t => t.name), len = l => l.reduce((s, t) => s + JSON.stringify(t).length, 0);
 const LATER = ev('NX_TOOL_LATER_');
 
+{ // 배포 직후 이음매 점검의 「금융분석 의뢰」 줄이 여기서도 통과하나 [2027-01-02 — 점검 줄이 도구 표를 잘못 짚어 배포 뒤에야 걸렸다]
+  const cs = fs.readFileSync(path.join(GS, 'CommSeams.js'), 'utf8').split('\n').find(l => l.includes("길: '사건 담당자 → 금융분석 의뢰"));
+  const r = ev('(' + cs.trim().replace(/,$/, '') + ').fn()'); ok(r === '', '금융분석 의뢰 이음매: ' + r);
+}
 // ── ① 가상 사건마다 꼭 있어야 할 도구 · 이름만 둬야 할 도구
 const ALWAYS = 'case_ledger case_files file_read ledger_read case_status case_view case_read doc_facts calc_fill calc_scenario case_link read_drive_file list_drive_folder search_drive_text save_file_to_folder edit_drive_file export_to_google_doc report_parts lookup_statute_article law_lookup search_tax_precedent find_tax_cases lookup_nts_ruling find_judgment job_lookup job_propose_action screen_action filing_chain report_capability_gap browse_tax_calculators load_business_manager close_question update_work_case_status tool_search_tool_bm25 web_search'.split(' ');
 const LAND = 'judge_tax_relief lookup_official_price lookup_real_estate_price lookup_building_register lookup_land_info lookup_adjusted_area', FILE = 'yangdo_korea hometax wetax office_form', BANK = 'bank_merge bank_note', /* [2027-01-02] 통장을 보는 사건 — 읽기와 의뢰만, 답 적기는 맡은 팀 */ ASK = 'bank_merge work_order', BIZ = 'biz_vat_calc biz_inc_calc biz_corp_calc biz_adj_calc biz_wht_calc biz_ye_calc biz_ins_calc biz_pay_collect wehago';

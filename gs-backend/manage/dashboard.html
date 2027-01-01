@@ -118,9 +118,9 @@
       <h3 style="margin-bottom:0;"><button type="button" id="dashImproveHead" style="all:unset; cursor:pointer; display:block; width:100%;">개선요구 <span id="dashImproveSum" style="font-size:12.5px; font-weight:600; color:var(--sub);">불러오는 중…</span> <span id="dashImproveArrow" style="float:right; font-size:12px; color:var(--sub);">▾</span></button></h3>
       <div id="dashImproveList" style="display:none; margin-top:8px;"></div>
     </div>
-    <!-- [2026.10.20] 지침·템플릿 정비 — 밤 판정(고칠 것·폐기 후보·빈칸·[확인 필요] 보완 대기)과 주간 루틴 제안 대기 수 한 줄. 누르면 설정 › 점검·쓰임 탭 「어젯밤 점검」 카드 「지침·템플릿 정비 판정」으로(manage/knowhow.html).
+    <!-- [2026.10.20] 지침·템플릿 정비 — 밤 판정(고칠 것·폐기 후보·빈칸·[확인 필요] 보완 대기)과 밤 작업 제안 대기 수 한 줄. 누르면 설정 › 점검·쓰임 탭 「어젯밤 점검」 카드 「지침·템플릿 정비 판정」으로(manage/knowhow.html).
          [2026-11-12] 이름을 "제안"에서 "정비"로 — 세무사님 "지침템플릿제안을 클릭하면 무지많이 나오는데" → 보여 주던 것이 제안(0건)이 아니라 밤 판정 결과였다. -->
-    <!-- [2026-11-12] 카드 없앰 — 세무사님 "모두 처리하는 것이 우선이고, 내가 직접 처리해야 할 일이라면 <답해야할 것>처럼 관리해야 하는 것 아닌가?": 판정 목록은 Claude·주간 루틴 몫(설정 › 점검·쓰임), 세무사님 결정은 밤 판정이 확인조치사항 「결정할 것」에 올려 「답하실 것」 카드로(KnowHow.js knhRaiseDecisions_) -->
+    <!-- [2026-11-12] 카드 없앰 — 세무사님 "모두 처리하는 것이 우선이고, 내가 직접 처리해야 할 일이라면 <답해야할 것>처럼 관리해야 하는 것 아닌가?": 판정 목록은 밤 작업 몫(설정 › 점검·쓰임), 세무사님 결정은 밤 판정이 확인조치사항 「결정할 것」에 올려 「답하실 것」 카드로(KnowHow.js knhRaiseDecisions_) -->
     <!-- [2026.10.31] 세무사님 "확인조치사항 … 위치를 야간자동점검상태 앞으로 옮겨라" — 할일 아래에서 야간 자동점검 바로 앞으로 -->
     <!-- [2026.10.20] 세무사님 "시스템이 띄워줘야지 내가 일일이 어떻게 파일을 찾아서 확인수정을 하겠나? … 대시보드에 할일에 포함하든 새로운 항목을 만들든 어쨌든 띄워라".
          원본은 드라이브 0 NETAX/_확인조치사항.md 하나 — 이 카드는 그 파일을 읽고 쓰기만 한다(Followup.js). 할일 카드 안에 넣지 않고 따로 둔 이유:
@@ -178,7 +178,7 @@
       <div id="dashExtList" style="font-size:12.5px;"></div>
     </div>
     <!-- [2026.10.31] 세무사님 "권장안대로" — "새 기능·개발자 소통·AI 회의" 카드 없앰: 세무사님이 하실 일(개발자 질문·법령 판단 대기 결정·고객 서류·카카오 오류)은
-         「답하실 것」 카드로, 주간 개발자 실행·최근 바뀐 기능은 「야간 자동점검 상태」 카드 운영 버전 줄 아래 한두 줄로, 반영 확인·긴급 요청은 「개선요구」 카드(원래 거기서 처리) -->
+         「답하실 것」 카드로, 밤 작업·최근 바뀐 기능은 「야간 자동점검 상태」 카드 운영 버전 줄 아래 한두 줄로, 반영 확인·긴급 요청은 「개선요구」 카드(원래 거기서 처리) -->
     <!-- [2026.10.20] "📋 사건 경과·마감 현황" 카드 제거 — 세무사님 "사건경과 마감현황도 실제 내용과 다른데"·"중복이면 정리하자".
          옛 증빙관리 경과지 모음(_NX_전체일지.json, 9/12 이후 갱신 없음)을 읽어 실제 사건 진행(사건 기록)과 달랐다 — 마감은 "⏰ 마감임박 작업" 카드가 본다. -->
   </div>
@@ -1436,7 +1436,7 @@
   // 안 들어가도 여기서 바로 보임).
   // [2026.10.31] 세무사님 "권장안대로" — 소통 카드를 없애고 둘로 나눔(같은 comm_status 한 번만 받아 「개선요구」 카드와 함께 씀):
   //  ① 세무사님이 하실 일 → 「답하실 것」 카드(dashFedStatus): 개발자 질문(그 자리에서 답하기)·법령 판단 대기 결정·고객이 보낸 서류·카카오 오류
-  //  ② 주간 개발자 실행·최근 바뀐 기능 → 「야간 자동점검 상태」 카드 운영 버전 줄 아래 한두 줄(dashRoutineLine)
+  //  ② 밤 작업·최근 바뀐 기능 → 「야간 자동점검 상태」 카드 운영 버전 줄 아래 한두 줄(dashRoutineLine)
   //  반영 확인·🚨 긴급 요청은 「개선요구」 카드가 원래 처리한다(겹쳐 보이지 않게 여기서는 뺌).
   // [2026.11.01 화면구조 개편 ③] 개발자 일 카드 둘을 설정 › 점검·쓰임(탭 ②) 맨 아래로 옮긴다 — 카드 노드를 통째로 옮기므로 단추 배선(getElementById로 직접 붙임)은 그대로.
   //  불러오기도 그대로(대시보드를 열 때 함께 받음 — 대시보드가 첫 화면이라 설정을 열 때는 이미 채워져 있다)
@@ -1516,16 +1516,14 @@
         if (n) box.insertAdjacentHTML('afterbegin', row('⚖️ <b style="color:#b3261e;">법령 판단 대기 — 세무사님 결정 필요 ' + n + '건</b> <a href="#" data-dashgo="dashboard" data-dashgo-card="stFedCard">법령 판단 기록 열기</a>', true));
       }).catch(function(){});
       // 「야간 자동점검 상태」 카드 한두 줄
-      var rt = r.routine || {}, rl = rt.last, parts = [];
-      if (rt.off) parts.push('<span style="color:var(--sub);">🛠 일괄처리 쉬는 중(' + esc(String(rt.off).slice(5)) + '부터)</span>');
-      else if (rt.missing) parts.push('<span style="color:#b3261e;">⚠ 일괄처리(' + esc(rt.cycle || '매주 월요일') + ') 실행 기록 없음' + (rl ? '(마지막 ' + esc(String(rl.date).slice(5)) + ')' : '') + '</span>');
-      else if (rl) parts.push('🛠 개발자 실행 ' + esc(String(rl.date).slice(5)) + ' — ' + (rl.status === 'error' ? '⚠ 멈춤' : rl.status === 'none' ? '후보 없음' : '고침 ' + (rl.fixed || []).length + '건 · 넘김 ' + (rl.skipped || []).length + '건') + (/^https:\/\/github\.com\//.test(String(rl.pr || '')) ? ' <a href="' + esc(rl.pr) + '" target="_blank" rel="noopener">수정안</a>' : ''));
+      var nt = r.night || {}, parts = [];
+      if (nt.at) parts.push((nt.missing ? '<span style="color:#b3261e;">⚠ 밤 작업이 안 돌고 있음(마지막 ' + esc(nt.at.slice(5)) + ')</span>' : '🛠 밤 작업 ' + esc(nt.at.slice(5)) + ' — 올림 ' + (nt.shipped || 0) + '건 · [반영] 기다림 ' + (nt.waiting || 0) + '건') + (nt.problem ? ' · <span style="color:#b3261e;">막힌 것: ' + esc(nt.problem) + '</span>' : ''));
       // [2026-12-03 셀프개선 장부] 한 줄 — 급함·다시 생김·가장 오래 묵은 것(누르면 설정 › 점검·쓰임 탭 「셀프개선 장부」 카드)
       var si = r.selfImp;
       if (si && si.count) parts.push('<a href="#" data-dashgo="settings" data-dashgo-card="stSelfImpCard" style="color:inherit;">🛠 셀프개선</a> ' + (si.urgent ? '<span style="color:#b3261e;">급함 ' + si.urgent + '</span> · ' : '') + '열린 것 ' + (si.open || 0) + (si.again ? ' · <span style="color:#b3261e;">다시 생김 ' + si.again + '</span>' : '') + (si.overdue && si.overdue.length ? ' · <span style="color:#b3261e;" title="' + String(si.overdue.slice(0,5).join(' / ')).replace(/"/g,'') + '">기한 넘김 ' + si.overdue.length + '</span>' : '') + (si.mine ? ' · 세무사님 몫 ' + si.mine : '') + (si.oldest ? ' · 가장 오래 묵은 것 ' + si.oldest + '일' : '') + ((si.count['반영됨'] || 0) ? ' · 반영됨(확인 기다림) ' + si.count['반영됨'] : ''));
       var ch = (r.changes || [])[0];
       if (ch) parts.push('✨ 최근 바뀐 기능 ' + esc(String(ch.at).slice(5, 10)) + ' · ' + esc(String(ch.msg).slice(0, 70)));
-      line.innerHTML = parts.join('<br>') || '<span style="color:var(--sub);">개발자 실행 기록 없음</span>';
+      line.innerHTML = parts.join('<br>') || '<span style="color:var(--sub);">밤 작업 기록 없음</span>';
     }).catch(function(e){ var l = document.getElementById('dashRoutineLine'); if (l) l.textContent = '오류: ' + e.message; });
   }
   document.addEventListener('click', function(ev){
