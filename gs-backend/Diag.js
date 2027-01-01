@@ -402,9 +402,11 @@ var DG_M_ = {
   },
   '진단-0512': function (c, k) { return dg_deploy_(c, k, /^변경 점검/); },
   '진단-0541': function (c, k) {
-    var f = c.file('_환경감시결과.json'), cap = dg_list_(f.j.capabilities && f.j.capabilities.items, 'capabilities.items'), w = f.j.wehago, wl = Array.isArray(w) ? w : (w && Array.isArray(w.items) ? w.items : []);
+    var f = c.file('_환경감시결과.json'), p = c.file('_성능찾기.json'), cap = dg_list_(p.j.news, '_성능찾기.json news'), w = f.j.wehago, wl = Array.isArray(w) ? w : (w && Array.isArray(w.items) ? w.items : []);
+    if (!w) throw dg_no_('_환경감시결과.json 에 wehago 칸이 없음');
+    c.fresh(dg_ms_(p.j.at), 9 * 24, '_성능찾기.json'); // 주마다 도는 일
     var hit = cap.concat(wl).filter(function (x) { return /유출|침해|해킹|보안 사고|breach|security incident/i.test(JSON.stringify(x)); }).length;
-    return { v: hit ? '주의' : '정상', 값: hit + '건', at: c.fresh(f.at, k.묵음시간, '_환경감시결과.json'), 근거: '_환경감시결과.json 새 소식 ' + (cap.length + wl.length) + '건 가운데 사고 낱말 ' + hit + '건' };
+    return { v: hit ? '주의' : '정상', 값: hit + '건', at: c.fresh(f.at, k.묵음시간, '_환경감시결과.json'), 근거: '_성능찾기.json·_환경감시결과.json 새 소식 ' + (cap.length + wl.length) + '건 가운데 사고 낱말 ' + hit + '건' };
   },
   '진단-0623': function (c, k) {
     var f = c.file('_셀프혁신_성적표.json'), d = dg_list_(f.j.days, '성적표 days'), x = d.slice().sort(function (a, b) { return String(a.at) < String(b.at) ? -1 : 1; }).pop(); if (!x) throw dg_no_('성적표에 날짜 줄이 없음');

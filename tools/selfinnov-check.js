@@ -56,6 +56,15 @@ const putFile = (e, n, o) => { e.files[n] = JSON.stringify(o); e.upd[n] = new Da
   ok(b.miss.length === 0, '다 돈 날 빠짐 0 — ' + JSON.stringify(b.miss));
   ok(b.pc && !b.pc.late, 'PC 밤 작업 7시간 전 = 돎');
 }
+// 1-2. [2027-01-02] 성능 찾기 — 여드레 넘게 결과가 없으면 브리핑과 장부에, 쉬게 하신 동안은 조용히
+{
+  const e = env(), P = at => putFile(e, '_성능찾기.json', { at, broken: at ? ['긱뉴스'] : [], problem: at ? '' : '원문 읽기를 못 끝냄' }); e.at('2026-12-14T08:10:00+09:00');
+  ok(e.ctx.sv_perf_().late && /성능 찾기 멈춤 — 끝까지 돈 적 없음/.test(e.ctx.sv_briefLine_()), '성능 찾기 — 파일이 없으면 멈춤');
+  P(''); ok(/못 끝냄/.test(e.ctx.sv_perf_().note) && e.ctx.sv_perf_().late, '끝까지 못 간 것도 멈춤이고 까닭이 보임');
+  P('2026-12-05 02:00'); ok(e.ctx.sv_perf_().late && e.ctx.sv_cands_().some(o => o.fp === 'sv:hb:perf'), '아흐레째 → 장부 줄');
+  P('2026-12-07 02:00'); ok(!e.ctx.sv_perf_().late && !e.ctx.sv_cands_().some(o => o.fp === 'sv:hb:perf') && /못 읽은 곳 긱뉴스/.test(e.ctx.sv_briefLine_()), '이레 전이면 정상, 못 읽은 곳은 알림');
+  P(''); e.props.IMPROVE_CYCLE = JSON.stringify({ mode: 'off', days: [], at: '2026-12-01' }); ok(!e.ctx.sv_perf_().late, '밤 작업을 쉬게 하신 동안은 알리지 않음');
+}
 // 2. 빠진 밤 일·PC 안 돎 → 장부 급함 1·세무사님 줄
 {
   const e = env();

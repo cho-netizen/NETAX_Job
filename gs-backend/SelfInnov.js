@@ -11,7 +11,7 @@
 //  ④ 성적표 한 줄 — 위 셋과 장부를 모아 _셀프혁신_성적표.json(30일)·아침 브리핑 한 줄·속성 SV_CARD.
 // 세법 문장·세액 값·고객 자료는 이 고리가 고치지 않는다(PC 밤 작업 지시문에 ✕로 박음 — 검토서 9절 처방 네 단계).
 // ============================================================
-var SV_DIR_FILES_ = { words: '_말씀대장.json', ready: '_셀프혁신_준비.json', decide: '_셀프혁신_반영.json', card: '_셀프혁신_성적표.json' };
+var SV_DIR_FILES_ = { words: '_말씀대장.json', ready: '_셀프혁신_준비.json', decide: '_셀프혁신_반영.json', card: '_셀프혁신_성적표.json', perf: '_성능찾기.json' };
 // 밤에 꼭 돌아야 하는 일 — 이름표는 UsageWatch.js uwAddRun_ 이름 그대로. today = 5시 맞추기 때 이미 돈 것, yday = 어제 돈 것
 // [2026-12-22 고리 고침] due = 그 일이 오늘 끝났어야 하는 시각 — 아침 6시 브리핑 전에 셈하면(2시 밤 점검·4시 밤 감시 안·5시대 성적표) 어제 기록을 본다.
 //  원인: 개선 후보 보고서(이 셈이 함께 돎)는 새벽 2시 밤 점검·4시 밤 감시 「안에서」, 그 일이 끝났다고 적기 전에 다시 만들어진다 →
@@ -54,6 +54,15 @@ function sv_beats_(now) {
   return { ok: ok, miss: miss, cut: cut, pc: pc };
 }
 
+// [2027-01-02] 성능 찾기(성능개발팀, tools/perf-scout.js) — 주마다 끝까지 돌았나. 전에는 밤 작업이 「이번 주 찾지 않음」으로 넘겨도 아무도 몰랐다
+var SV_PERF_LATE_D_ = 8;
+function sv_perf_(now) {
+  try { if (si_cycle_().mode === 'off') return { late: false, off: true }; } catch (e) {} // 밤 작업을 쉬게 하신 동안
+  var r = null; try { r = sv_readJson_(SV_DIR_FILES_.perf); } catch (e) { return { late: true, note: '결과 파일을 못 읽음' }; }
+  var j = r && r.j, d = j && j.at ? sv_days_(j.at, now) : null;
+  return { late: d == null || d > SV_PERF_LATE_D_, note: (d == null ? '끝까지 돈 적 없음' : d + '일째 결과 없음') + (j && j.problem ? ' — ' + String(j.problem).slice(0, 80) : ''), broken: (j && j.broken) || [] };
+}
+
 // ---- ② 말씀 대장 ----
 function sv_words_() {
   var r = null; try { r = sv_readJson_(SV_DIR_FILES_.words); } catch (e) { r = null; }
@@ -70,6 +79,7 @@ function sv_cands_() {
     out.push({ src: '셀프혁신 심장박동', fp: 'sv:hb:' + l, text: '밤 일 「' + l + (b.cut.indexOf(l) !== -1 ? '」이 시작은 했으나 끝까지 못 감(실행 한도 6분에 끊긴 것으로 보임)' : '」이 제때 돌지 않음(예약 실행 기록 없음)'), who: 'Claude', pri: 1, effect: '그 일 7일 동안 날마다 돎' });
   });
   if (b.pc && b.pc.late) out.push({ src: '셀프혁신 심장박동', fp: 'sv:hb:pc', text: 'PC 밤 셀프혁신 작업이 ' + (b.pc.hours == null ? '한 번도' : b.pc.hours + '시간째') + ' 안 돎 — 까닭: 노트북·Claude 앱이 밤에 꺼져 있음 또는 Claude 사용 한도(주간 한도)', who: '세무사님', pri: (b.pc.hours == null || b.pc.hours > SV_LOOP_PC_H_) ? 1 : 2, effect: 'PC 밤 작업 날마다 돎' });
+  var pf = sv_perf_(); if (pf.late) out.push({ src: '셀프혁신 심장박동', fp: 'sv:hb:perf', text: '성능 찾기 멈춤 — ' + pf.note, who: 'Claude', pri: 2, effect: '주마다 결과가 남음' });
   // [2026-12-22 고리 고침] 고리 단계가 멈추면 장부 급함 1(재기·고칠 준비는 위 줄이 맡음)
   try {
     (sv_loop_().stalled || []).forEach(function (s) {
@@ -284,6 +294,7 @@ function sv_briefLine_() {
   var stop = [], lpB = null; try { lpB = sv_loop_(now); stop = lpB.stalled; } catch (e) { stop = []; }
   var turns = lpB ? '저절로 끝난 고침 이번 달 ' + lpB.turnsMonth + '건' + (lpB.turnsLast.length ? '(최근 ' + lpB.turnsLast[0] + ')' : '') : ''; // 0건이면 0건이라고 날마다
   if (stop.length) bits.unshift('⛔ 고리 멈춤 — ' + stop.map(function (s) { return s.label + ' ' + s.note; }).join(' / '));
+  var pf = sv_perf_(now); if (pf.late) bits.push('성능 찾기 멈춤 — ' + pf.note); else if ((pf.broken || []).length) bits.push('성능 찾기가 못 읽은 곳 ' + pf.broken.slice(0, 3).join(', '));
   if (turns) bits.push(turns);
   if (!c || String(c.at).slice(0, 10) !== d0) return bits.length ? '· 🌱 셀프혁신: ' + bits.join(' · ') : '';
   if (c.beatsMiss && c.beatsMiss.length) bits.push('밤 일 빠짐 ' + c.beatsMiss.join('·'));
