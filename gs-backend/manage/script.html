@@ -213,7 +213,7 @@
   var NX_SWR_TOUCH_ = { ai_conv_save: 'gas_ai_conv', place_save: 'gas_place', nx_cmd_use: 'gas_nx_cmd' };
   // [2026-12-03 연 뒤 속도 A1] 사건처리(case_proc)에서 「보기만 하는」 단계 — 서버 코드(Code.js caseProc 입구·CaseLedger.js ledgerApi_)에서 사건 줄을 고치지 않는 것을 확인한 것만.
   //  예전엔 판단 재료·사실 지도·판정 목록·가계도 보기 같은 읽기도 저장으로 세어, 그 뒤에 여는 화면이 사건 목록을 다시 받느라 기다리고(목록 기억 지움) 지난 값 먼저도 꺼졌다.
-  var NX_CASEPROC_READ_RE_ = /^(view|ledger|ledgerFlow|ledgerAdviceView|ledgerObjects|ledgerFamily|ledgerJudgeList|ledgerJudgePrefill|autoTidyStatus|autoTidyGet|aiCost|readList|facts|fixView|reviewNotes|factMap|docFind|issueBundle|calcin|scopeView|record|preread|readerToken|autoTidyJob|autoTidySeen|status)$/;
+  var NX_CASEPROC_READ_RE_ = /^(view|ledger|ledgerSpots|ledgerFlow|ledgerAdviceView|ledgerObjects|ledgerFamily|ledgerJudgeList|ledgerJudgePrefill|autoTidyStatus|autoTidyGet|aiCost|readList|facts|fixView|reviewNotes|factMap|docFind|issueBundle|calcin|scopeView|record|preread|readerToken|autoTidyJob|autoTidySeen|status)$/;
   function nxIsWrite_(action, payload){
     if (NX_SWR_TOUCH_[action]) Object.keys(nxSwrSeq_).forEach(function(k){ if (k.indexOf(NX_SWR_TOUCH_[action]) === 0) nxSwrSeq_[k] = -1; });
     if (NX_SWR_READ_RE_.test(action) || NX_SWR_QUIET_WRITE_RE_.test(action)) return false;

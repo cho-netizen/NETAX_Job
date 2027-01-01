@@ -1238,6 +1238,7 @@
         if (fo2) docsOpenFileViewer_(fo2);
       });
     });
+    if (typeof window.cdDocMarks_ === 'function') docsCaseOfCurrentFolder_().then(function(cid){ if (!cid && !docsPath.length && typeof nxCbCurId_ === 'function') cid = nxCbCurId_(); if (cid) window.cdDocMarks_(listEl, cid); }); // [2027-01-02] 파일마다 「읽은 값 N」 — 누르면 원본에 그 자리를 표시
   }
 
   // ============================================================

@@ -2188,6 +2188,7 @@
   }
   function nxAiOpenPreview_(f, opts){
     opts = opts || {};
+    if (!nxAiPanes_() && window.cdOn_ && window.cdOn_()){ window.cdDocOpen_(f); return Promise.resolve(); } // [2027-01-02] 세 창으로 볼 때는 사건창 옆 원본 칸 하나로(넥스창에 따로 열지 않음)
     if (!nxAiPanes_()){
       // [2026.10.20] .md는 드라이브 원문 대신 보고서 모양 완성본으로(공용 렌더러 nxMdOpenWindow)
       if (/\.md$/i.test(f.name || '')){
@@ -2372,6 +2373,8 @@
   // ============================================================
   // 첨부
   // ============================================================
+  window.nxAiAttachFile_ = function(f){ nxAiAddFileAttachment_(f); };
+  window.nxAiFileToEum_ = function(f){ nxAiSendToEum_(f); };
   function nxAiAddFileAttachment_(f){
     if (!f || !f.id) return;
     if (nxAiPendingFiles.some(function(a){ return a.id === f.id; })) return;
@@ -3129,7 +3132,8 @@
     var nav = actions.find(function(a){ return a && a.type === 'navigate_to'; });
     if (nav && Array.isArray(nav.path)){
       nxAiPvNavigate_({ path: nav.path }).then(function(){ if (nxAiPanes_()) nxAiPvShowTab_('files'); });
-      addLink('📂 ' + (nav.path[nav.path.length - 1] || '최상위') + ' 폴더 보기', function(){
+      addLink('📂 ' + (nav.path[nav.path.length - 1] || '최상위') + ' 폴더 보기', async function(){
+        if (!nxAiPanes_() && window.cdOn_ && window.cdOn_() && await window.cdDocFolder_(nav.path[nav.path.length - 1])) return;
         if (!nxAiPanes_()) nxAiOpenBig_();
         nxAiPvNavigate_({ path: nav.path }); nxAiPvShowTab_('files');
       });
@@ -3252,7 +3256,7 @@
       bubbleEl.appendChild(badge);
       var fid = nxAiFileIdFromUrl_(a.url);
       if (fid) addLink('👁 ' + (a.name || '저장한 파일') + ' 미리보기', function(){
-        if (!nxAiPanes_()) nxAiOpenBig_();
+        if (!nxAiPanes_() && !(window.cdOn_ && window.cdOn_())) nxAiOpenBig_();
         nxAiOpenPreview_({ id: fid, name: a.name, url: a.url, mimeType: /\.(md|txt|json|csv|html?)$/i.test(a.name || '') ? 'text/plain' : '' });
       });
     });
@@ -8783,6 +8787,7 @@
       var r = e.currentTarget.getBoundingClientRect();
       var items = [{ label: '💻 내 컴퓨터에서 올리기' + (nxAiConv.caseName ? ' (사건 폴더에 저장)' : ''), action: function(){ nxAiEl_('nxAiFileInput').click(); } }];
       if (nxAiConv.caseFolderId) items.unshift({ label: '📂 사건 자료에서 고르기', action: function(){
+        if (!nxAiPanes_() && window.cdOn_ && window.cdOn_()){ window.cdDocOpen_(null); return; }
         if (!nxAiPanes_()) nxAiOpenBig_();
         nxAiPvShowTab_('files');
         nxAiToast_('사건 자료 칸에서 파일 옆 📎를 누르면 첨부됩니다.');

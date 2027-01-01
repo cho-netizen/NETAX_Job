@@ -1750,6 +1750,45 @@ function ledgerBlurAsk_(c, lines) {
   if (lines && r && r.asked) lines.push('🔍 흐린 숫자 확인: 서류 글자가 흐려 확실하지 않은 금액·날짜·지분 ' + r.asked + '건을 「확인할 것」에 올림(칸 값은 그대로)');
   return r;
 }
+// [2027-01-02] 서류에서 읽은 자리 — 파일마다 읽은 값 수(file 없이) / 그 파일에서 읽은 값 목록과 쪽·줄·자리(file). 새로 읽지 않는다(기억된 글자만, 0원).
+//  또렷한 글자는 쪽·줄까지만 저장돼 있다. 네모 자리(b)는 흐린 글자에만 있어 그때만 준다 — 글자가 든 PDF는 화면이 스스로 찾는다
+var LEDGER_SPOT_SKIP_ = /^(글자 줄|항목|등기 순위|순위번호|접수번호|법무사 비용 항목|서류)$|^기타:/;
+function ledgerSpotItems_(L) {
+  const out = [], seen = {};
+  const add = function (file, label, v, 값, own, page, quote) {
+    if (!file || v === '' || v == null || typeof v === 'object') return;
+    const n = ledgerKbNorm_('', v) || String(v), k = file + '|' + n; if (!n || (!own && n.length < 2) || seen[k]) return; seen[k] = 1;
+    out.push({ file: file, 이름: String(label || '').slice(0, 40), n: n, 값: String(값 == null ? v : 값).slice(0, 80), 장부: !!own, page: Number(page) || 0, quote: String(quote || '').slice(0, 120) });
+  };
+  Object.keys(L.rows || {}).forEach(function (p) { const r = L.rows[p]; if (!r || !r.src || !r.src.file || /^(q|doc|chk):/.test(p) || /^(무시)$/.test(r.state)) return; const o = ledgerRowOut_(p, r); add(r.src.file, o.label, r.v, o.값, true, r.src.page, r.src.quote); });
+  ((L.kb && L.kb.facts) || []).forEach(function (f) { if (f && f.f && !LEDGER_SPOT_SKIP_.test(String(f.k || ''))) add(String(f.f).slice(0, 80), f.k, f.v, null, false, 0, ''); });
+  return out;
+}
+// 기억된 쪽 글에서 그 값이 적힌 줄 — {page, line, b, rot}. 없으면 null
+function ledgerSpotFind_(vis, it) {
+  const pages = (vis && vis.pages) || {}, ks = Object.keys(pages).sort(function (a, b) { return a - b; });
+  const kind = /^\d{4}-\d{2}-\d{2}$/.test(it.n) ? '날짜' : /^\d+\/\d+$/.test(it.n) ? '지분' : /^\d{3,}$/.test(it.n) ? '금액' : '', bare = function (s) { return String(s || '').replace(/\s+/g, ''); }, want = bare(it.값);
+  if (!kind && want.length < 2) return null;
+  for (let x = 0; x < ks.length; x++) {
+    const pg = pages[ks[x]]; if (!pg) continue; const lines = String(pg.text || '').split('\n');
+    for (let i = 0; i < lines.length; i++) {
+      const sp = kind ? ledgerBlurSpans_(lines[i], kind).filter(function (s) { return s.n === it.n; })[0] : (bare(lines[i]).indexOf(want) !== -1 ? {} : null); if (!sp) continue;
+      const low = sp.e ? (pg.low || []).filter(function (l) { return l && l.line === i + 1 && l.at != null && l.b && l.at < sp.e && l.at + String(l.t).length > sp.s; })[0] : null;
+      return { page: Number(ks[x]), line: lines[i].replace(/\s+/g, ' ').trim().slice(0, 120), b: low ? low.b : null, rot: pg.rot || 0 };
+    }
+  }
+  return null;
+}
+function ledgerSpots_(c, body) {
+  const all = ledgerSpotItems_(ledgerLoad_(c.id)), file = String((body && body.file) || '').slice(0, 80);
+  if (!file) { const n = {}; all.forEach(function (x) { n[x.file] = (n[x.file] || 0) + 1; }); return { ok: true, 수: n }; }
+  const mine = all.filter(function (x) { return x.file === file; }).slice(0, 80); let vis = null;
+  if (mine.length && typeof caseProcFiles_ === 'function' && typeof tcOcrStoreGet_ === 'function') {
+    const f = (caseProcFiles_(c, { includeFiled: true }) || []).filter(function (y) { return y && String(y.name || '').slice(0, 80) === file; })[0];
+    if (f) { try { vis = JSON.parse(tcOcrStoreGet_('ocrvis1_' + String(f.id).replace(/#.*$/, '') + '_' + f.modified) || 'null'); } catch (e) { vis = null; } }
+  }
+  return { ok: true, 읽은것: mine.map(function (x) { const h = vis ? ledgerSpotFind_(vis, x) : null; return Object.assign({}, x, h ? { page: h.page, line: h.line, b: h.b, rot: h.rot } : {}); }) };
+}
 // 답 — 칸 값 물음이면 그 칸에(세무사님 값), 합계의 한 줄·근거 숫자면 「맞음」만 받는다(다르면 그 칸에서 고치시게)
 function ledgerBlurAnswer_(caseId, input) {
   const r = ledgerLoad_(caseId).rows[input.path], b = r && r.blur;
@@ -2109,6 +2148,7 @@ function ledgerApi_(c, body) {
   }
   switch (body.step) {
     case 'ledger': return ledgerView_(c);
+    case 'ledgerSpots': return ledgerSpots_(c, body); // [2027-01-02] 서류 한 장에서 읽은 값과 그 자리(기억된 글자만, 0원)
     case 'ledgerAsk': return ledgerAsk_(c.id, Object.assign({}, body, { by: body.by || who }));
     case 'ledgerCalc': return ledgerCalcRun_(c, { by: body.by || who, name: body.name, over: body.over, why: body.why, chainFrom: body.chainFrom, chainHeir: body.chainHeir, chainShare: body.chainShare, priorPaidTax: body.priorPaidTax /* [2026-11-12 3차 ②] 경정청구 당초 낸 세액 — 예전엔 이 입구가 넘기지 않아 돌려받을 세액 줄이 안 나왔다 */, tax: body.tax ? ledgerTaxCode_(body.tax) || String(body.tax) : '' });
     case 'ledgerTaxes': return ledgerTaxesSet_(c, body, body.by || who); // [2026.10.30 복합 자문] 「사실(장부)」 화면 「자문」 탭 함께 보는 세목 — 넥스 case_ledger do=taxes와 같은 함수
