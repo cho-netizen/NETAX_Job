@@ -162,6 +162,11 @@
   // 유형). 다른 화면들처럼 최초 1회만 자동 로드하고, 재방문 시 목록 새로고침은
   // goToLawSearch_가 필요할 때만 명시적으로 하게 한다.
   var lsLoaded = false;
+  // [2027-01-02] 사건 없이 찾기 ↔ 사건에서 찾기를 오갈 때 지금 화면이 다른 쪽이면 다시 그린다
+  window.lsSyncFree_ = function(free){
+    var nowFree = !!(lsCurrentCase && lsCurrentCase._free);
+    if (free ? !nowFree : (nowFree && lsSelectedId)) renderLsBody_();
+  };
   function initLawSearch(){
     if (lsLoaded) return;
     lsLoaded = true;
@@ -263,12 +268,8 @@
   function renderLsBody_(){
     lsGeneration_++;
     lsResultItems = [];
-    if (!lsSelectedId){
-      lsBodyEl.innerHTML = '<div class="explorer-status">위에서 사건을 선택해주세요.</div>';
-      lsCurrentCase = null;
-      return;
-    }
-    var c = lsCases.filter(function(x){ return x.id === lsSelectedId; })[0];
+    var free_ = !lsSelectedId || (typeof NX_CB_ !== 'undefined' && NX_CB_.lawFree); // [2027-01-02] 메뉴 「법령·서식」 — 사건 없이도 찾는다(붙이기만 사건이 있어야 함)
+    var c = free_ ? { id: '', 사건명: '사건 없이 찾기', 법령예규판례: [], _free: true } : lsCases.filter(function(x){ return x.id === lsSelectedId; })[0];
     if (!c){
       lsBodyEl.innerHTML = '<div class="explorer-status">사건을 찾을 수 없습니다.</div>';
       lsCurrentCase = null;
@@ -425,9 +426,11 @@
 
   function attachSelected_(){
     var checked = Array.prototype.map.call(document.querySelectorAll('.lsResultChk:checked'), function(el){ return Number(el.dataset.idx); });
+    if (!lsCurrentCase || lsCurrentCase._free){ showToast('사건에 붙이려면 사건창의 「쟁점·법령」에서 찾아 주세요.', 'warning'); return; }
     if (!checked.length){ showToast('첨부할 항목을 체크해주세요.', 'warning'); return; }
+    var cdFor = window.cdLawFor_ && String(window.cdLawFor_.cid) === String(lsCurrentCase.id) ? window.cdLawFor_ : null; // [2027-01-02] 쟁점에서 찾으러 온 것 — 그 쟁점에 붙이고 돌아간다
     // [2026.10.19] 어디에 쓸지 한 줄 — 관련법령 파일·검토서 근거·AI 지휘가 이것으로 쓴다(비워도 됨, 취소하면 첨부 안 함)
-    var use = window.prompt('어디에 쓸 자료인가요? 쟁점이나 계산 칸을 적어 주세요(비워도 됩니다).', '');
+    var use = cdFor ? cdFor.t : window.prompt('어디에 쓸 자료인가요? 쟁점이나 계산 칸을 적어 주세요(비워도 됩니다).', '');
     if (use === null) return;
     var btn = document.getElementById('lsAttachSelectedBtn');
     btn.disabled = true;
@@ -459,6 +462,7 @@
       lsSaveAttachments_(newList, targetCase).then(function(ok){
         btn.disabled = false;
         btn.textContent = '선택한 항목 첨부';
+        if (ok && cdFor && window.cdLawFor_ === cdFor){ showToast(newEntries.length + '건 붙였습니다.', 'success'); window.cdLawBack_(); return; }
         if (ok){
           showToast((targetCase === lsCurrentCase ? '' : ('(' + (targetCase.사건명 || '') + ') ')) + newEntries.length + '건 첨부했습니다.', 'success');
           // [2026.09 버그수정] 그 사이 다른 사건으로 넘어갔으면 지금 화면(#lsResults)은 이미
@@ -771,10 +775,12 @@
       var b = ev.target.closest('[data-lspa]'); if (!b || !cur) return; var x = cur, say = function(t, bad){ if (typeof showToast === 'function') showToast(t, bad ? 'error' : undefined); };
       if (b.dataset.lspa === 'back'){ $('lspWrap').classList.remove('doc'); return; }
       if (b.dataset.lspa === 'nex'){ if (typeof window.nxAiAskCmd_ === 'function') window.nxAiAskCmd_('국세법령정보시스템 ' + x.번호 + '(' + x.제목.slice(0, 80) + ') 원문을 읽고, 이 사건에 쓸 수 있는지와 사실관계가 다른 점을 말해 줘'); return; }
+      if (typeof NX_CB_ !== 'undefined' && NX_CB_.lawFree){ say('사건에 붙이려면 사건창의 「쟁점·법령」에서 찾아 주세요', true); return; } // 사건 없이 찾는 중 — 숨은 사건에 붙지 않게
       if (!lsSelectedId){ say('위에서 사건을 먼저 고르세요', true); $('lsCaseSelect').focus(); return; }
       b.disabled = true;
-      callGas('case_proc', { caseId: lsSelectedId, step: 'ledgerAdvice', by: '세무사님', item: '근거', title: x.번호 + ' ' + x.제목.slice(0, 70), text: (x.결과 ? '결과 ' + x.결과 + ' — ' : '') + x.요지, refs: [x.번호] }).then(function(r){
+      callGas('case_proc', { caseId: lsSelectedId, step: 'ledgerAdvice', by: '세무사님', item: '근거', title: x.번호 + ' ' + x.제목.slice(0, 70), text: (x.결과 ? '결과 ' + x.결과 + ' — ' : '') + x.요지, refs: [x.번호], links: window.cdLawFor_ && window.cdLawFor_.id && String(window.cdLawFor_.cid) === String(lsSelectedId) ? [window.cdLawFor_.id] : undefined }).then(function(r){
         if (!r || !r.ok){ b.disabled = false; say(r && r.error || '붙이지 못했습니다', true); return; }
+        if (window.cdLawFor_ && String(window.cdLawFor_.cid) === String(lsSelectedId)){ say('붙였습니다.'); window.cdLawBack_(); return; }
         b.textContent = '붙임'; say('사건 자문 장부의 근거로 붙였습니다 — 「사실(장부)」 화면 「자문」에서 보입니다');
       }).catch(function(e){ b.disabled = false; say(err(e), true); });
     });

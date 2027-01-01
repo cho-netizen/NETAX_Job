@@ -823,6 +823,17 @@
     });
   }
 
+  // [2027-01-02] 사건창 「절세안」에서 — 그 절세 글을 바로 열고(목록을 읽는 중이면 기다림), 「비교 계산기」는 계산 쪽으로
+  window.nxTpOpenItem_ = function(id){
+    setMode_('items'); var n = 0;
+    (function go(){
+      var hit = null; (groups_ || []).forEach(function(g){ (g.files || []).forEach(function(f){ if (f.id === id) hit = { id: f.id, name: f.name, group: g.name }; }); });
+      if (!hit){ if (++n < 40) setTimeout(go, 300); return; }
+      if (editing_) return; // 고치던 글이 있으면 그대로 둔다
+      cur_ = hit; render_(); renderDoc_();
+    })();
+  };
+  window.nxTpCalc_ = function(){ setMode_('calc'); };
   window.nxTaxPlanItems_ = { init: function(){ bind_(); setMode_(mode_); }, meta_: meta_, title_: title_ };
 })();
 </script>

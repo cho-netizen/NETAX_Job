@@ -419,7 +419,7 @@
   function ecLive_(){ // 로그인했고, 이음챗 화면이 지금 보이는 때만
     var tok = null; try { tok = sessionStorage.getItem('nxManageSessionToken'); } catch (e) {}
     var v = ecEl_('view-eumchat');
-    return !!(tok && !document.hidden && v && v.offsetParent !== null && !document.body.classList.contains('nx-eum-band')); // [2026-12-22] 나눈 화면에서 아래 칸을 한 줄로 줄여 두면 기다리지 않는다
+    return !!(tok && !document.hidden && v && v.getClientRects().length && (!document.body.classList.contains('nx-eum-band') || document.body.classList.contains('cd3'))); // [2026-12-22] 나눈 화면에서 아래 칸을 한 줄로 줄여 두면 기다리지 않는다
   }
   function ecWait_(){
     if (EC_.waiting || !ecLive_() || Date.now() < EC_.lightOffUntil) return;
@@ -574,7 +574,8 @@
   window.ecShowCase_ = function(cid){
     cid = String(cid || '');
     if (!cid){ if (EC_.pid) ecCloseRoom_(); return; }
-    var room = (EC_.rooms || []).filter(function(r){ return (r.cases || []).some(function(c){ return String(c.id) === cid; }); })[0];
+    var rs_ = (EC_.rooms || []).filter(function(r){ return (r.cases || []).some(function(c){ return String(c.id) === cid; }); });
+    var room = typeof window.cdPickRoom_ === 'function' ? window.cdPickRoom_(rs_) : rs_[0]; // [2027-01-02] 사건 하나에 방이 여럿 — 새 사건창에서는 열어 둔 방 → 새 글 있는 방부터
     // [2026-12-17] 보류·완료 사건이거나 다른 역할로 걸린 사건이면 방 목록 줄에 없다 — 그 사건 주 고객의 방으로 찾는다
     if (!room && typeof window.nxAiCaseClient_ === 'function'){ var cl = window.nxAiCaseClient_(cid); if (cl) room = (EC_.rooms || []).filter(function(r){ return String(r.clientId || '') === cl; })[0]; }
     if (!room){
