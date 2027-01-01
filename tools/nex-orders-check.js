@@ -18,13 +18,13 @@ const sheet = {
 const book = { getId: () => 'BOOK', getUrl: () => 'https://docs.google.com/spreadsheets/d/BOOK', getSheetByName: n => (n === sheetName ? sheet : null), getSheets: () => [sheet] };
 
 const props = {}, cache = {}, jobs = {}, files = {}, sent = [], manuals = ['넥스_팀매뉴얼_나팀.md', '넥스_팀매뉴얼_라팀.md'];
-let locked = false, lockFail = false, manualBroken = false;
+const flushed = []; let locked = false, lockFail = false, manualBroken = false;
 let TABLE = '| 팀 | 맡는 일 | 내놓는 것 | 맡지 않는 일 |\n|---|---|---|---|\n| 나팀 [GAS+클AP] | 예규와 판례 찾기, 지침 고치기 | 원문과 근거 | 없음 |\n| 다팀 [GAS+젬AP] | 홍보 문구, 안내장 | 안내장 | 없음 |\n| 라팀 [GAS+클AP] | 서식 양식 점검, 계산 견주기 | 점검표 | 없음 |\n';
 const ctx = {
   DEFAULT_MODEL: 'S', HIGH_MODEL: 'O', CASEPROC_AI_LIGHT_MODEL_: 'H',   console: { log() {}, error() {} }, Date: D, Utilities: { formatDate: (d, z, f) => fmt(d, f), sleep() {} },
   PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] || null, setProperty: (k, v) => { props[k] = v; } }) },
   CacheService: { getScriptCache: () => ({ get: k => (cache[k] && cache[k].t > now ? cache[k].v : null), put: (k, v, s) => { cache[k] = { v, t: now + s * 1000 }; }, remove: k => { delete cache[k]; } }) },
-  SpreadsheetApp: { create: () => { created++; return book; }, openById: () => { if (openFail) throw new Error('못 엶'); return book; }, newDataValidation: () => chain({}) },
+  SpreadsheetApp: { flush: () => { flushed.push(locked); }, create: () => { created++; return book; }, openById: () => { if (openFail) throw new Error('못 엶'); return book; }, newDataValidation: () => chain({}) },
   DriveApp: { getFileById: id => { if (id === 'BOOK') return { moveTo() {} }; if (!files[id]) throw new Error('없음'); return files[id]; } },
   getChiefManagerFolder_: () => ({}), job_findCase_: id => ({ 사건명: '가상사건 ' + id }),
   getBusinessManagerFolder_: () => ({ getFiles: () => { let i = 0; return { hasNext: () => i < manuals.length, next: () => ({ getName: () => manuals[i++] }) }; } }),
@@ -53,6 +53,7 @@ t('빈 말씀', !api('add', { text: ' ' }).success);
 
 // 2. 말씀 → 배정 → 일 → 확인 → 보고 → 닫힘
 let r = api('add', { text: '일시적 2주택 예규와 판례 찾기' });
+t('잠금을 풀기 전에 시트에 다 씀(둘이 겹쳐 사라지지 않게 — 2027-01-01)', flushed.length > 0 && flushed.every(x => x === true), flushed);
 t('맡는 일로 배정', r.success && r.row.team === '나팀' && r.row.id === '지시-0001', r);
 t('맡은 팀 한 줄', /나팀/.test(r.message) && /지시-0001/.test(r.message));
 t('바로 시작', row('지시-0001').status === '하는 중' && !!jobOf('지시-0001'));

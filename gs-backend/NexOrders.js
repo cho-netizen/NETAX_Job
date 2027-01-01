@@ -68,6 +68,7 @@ function or_edit_(make, fn) {
     if (!b) return { error: '업무지시 장부가 아직 없습니다.' };
     var rows = or_read_(b.sh), r = fn(rows, b);
     or_openSet_(rows);
+    SpreadsheetApp.flush(); // 잠금을 풀기 전에 시트에 다 쓴다 — 안 그러면 바로 뒤에 온 지시가 같은 줄에 겹쳐 써진다(2027-01-01 시험 지시 둘이 지시-0052로 겹침)
     return r;
   });
 }

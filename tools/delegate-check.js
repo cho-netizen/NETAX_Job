@@ -16,7 +16,7 @@ const TABLE = '## 대표 직속\n' + H4 + '| 혁신실 [GAS+클고] | 불편 찾
 const ctx = { console: { log() {}, error() {} }, Date: D, Utilities: { formatDate: (d, z, f) => fmt(d, f) }, DEFAULT_MODEL: 'S', HIGH_MODEL: 'O', CASEPROC_AI_LIGHT_MODEL_: 'H',
   PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] || null, setProperty: (k, v) => { props[k] = v; } }) },
   CacheService: { getScriptCache: () => ({ get: k => cache[k] || null, put: (k, v) => { cache[k] = v; }, remove: k => { delete cache[k]; } }) },
-  SpreadsheetApp: { openById: () => book, newDataValidation: () => chain({}) }, DriveApp: { getFileById: id => FILES[id] },
+  SpreadsheetApp: { flush() {}, openById: () => book, newDataValidation: () => chain({}) }, DriveApp: { getFileById: id => FILES[id] },
   getBusinessManagerFolder_: () => ({ getFiles: () => { const l = ['혁신실', '인사실', '총괄실장', '양도팀', '자문팀'].map(x => '넥스_팀매뉴얼_' + x + '.md'); let i = 0; return { hasNext: () => i < l.length, next: () => ({ getName: () => l[i++] }) }; } }),
   toolLoadBusinessManager: n => (n === '넥스_업무분장표' ? { content: TABLE } : { content: '# 매뉴얼' }), withLock_: (ms, fn) => { if (locked) throw new Error('잠금 안에서 또 잠금'); locked = true; try { return fn(); } finally { locked = false; } },
   caseProcAiMask_: s => s, tg_jobsAdd_() {}, tg_kickSoon_() {}, tg_openBtn_: () => ({}), tg_send_() {}, job_findCase_: () => ({ 사건명: '가상' }), awNoticeAdd_: (k, t) => notices.push(k + ' ' + t), uwUsd_: w => w,
