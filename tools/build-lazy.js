@@ -29,7 +29,10 @@ const MODS = {
   // ⑥ 가끔 쓰는 것 — 양도코리아 일감·조정지역·상담 녹음·위임장·판정 서식·국세 신고서·건전세정·납세자 고침·예산 지켜보기(2027-01-01)
   rare: { k: 'js', files: ['YdkJob.js', 'AdjArea.js', 'Consult.js', 'Poa.js', 'JudgeForm.js', 'NexTaxReturn.js', 'TaxGap.js', 'TaxpayerFix.js', 'HomePage.js', 'HomePost.js', 'BudgetWatch.js'], label: '⑥ 가끔 쓰는 것' },
   // [2026-12-24] ⑦ 무료 제미나이로 나가는 글의 가림 검사·이름이 될 수 없는 낱말 — 못 받으면 보내지 않는다(aiFreeGate_)
-  gate: { k: 'js', files: ['NameWords.js', 'FreeGate.js', 'FreeAi.js', 'GemHow.js', 'GemMask.js', 'GemDesk.js'], label: '⑦ 가림 검사·제미나이에게 맡기는 법' }
+  gate: { k: 'js', files: ['NameWords.js', 'FreeGate.js', 'FreeAi.js', 'GemHow.js', 'GemMask.js', 'GemDesk.js'], label: '⑦ 가림 검사·제미나이에게 맡기는 법' },
+  // [2027-01-01 성능정비 01] ⑧ 화면·넥스가 가끔 부르는 것 — 영수증 문자 목록·보내기, 압축 풀기·메일·달력, 예규 찾기, 신고 차례표, 서식 채우기, 관할 세무서, 오피스텔 시가, 지침 파일 목록.
+  //  1분 틱이 매번 부르는 것(ReceiptSmsTrack·OrgSync)과 넥스가 도구를 쓸 때마다 거치는 것(NtsSets의 ntxToolGate_)은 넣지 않는다 — 넣으면 그때마다 묶음을 푼다.
+  desk: { k: 'js', files: ['ReceiptSms.js', 'Standalone.js', 'NtsFind.js', 'FilingChain.js', 'SformFill.js', 'NexForm.js', 'TaxOffice.js', 'OfficetelPrice.js', 'SysAdmin.js'], label: '⑧ 화면·넥스가 가끔 부르는 것' }
 };
 // ⑤에서 Code.js의 어느 선언을 빼나 — 사건처리 이름이면 빼되, 1분 틱이 매번 부르는 것·묶음 밖에서 부르는 작은 도우미(4KB 아래)·
 //  묶음 밖에서 이름이 나오는 값(상수)은 남긴다(남긴 작은 도우미가 큰 함수를 부르면 그때만 묶음을 받음).
@@ -51,6 +54,18 @@ function chunks(src) {
   st.forEach((c, k) => { let s = c.i; while (s > 0 && /^\/\//.test(L[s - 1]) && (k === 0 || s - 1 > st[k - 1].i)) s--; c.s = s; });
   st.forEach((c, k) => { c.e = k + 1 < st.length ? st[k + 1].s : L.length; c.text = L.slice(c.s, c.e).join('\n'); });
   return { L, st };
+}
+// [2027-01-01 성능정비 01] 올림 사본(CodeCore.js)에서 설명글 줄(줄 전체가 //인 것)만 뺀다 — 원본 Code.js에는 그대로 있다. 구글 서버는 부를 때마다 올린 글 전체를 읽는다.
+//  코드 줄은 한 글자도 안 건드린다. 줄이 글 안쪽일 수 있는 덩어리(백틱이 든 함수)와 여러 줄 설명(/* */) 끝 줄·이어 쓰는 줄(\) 다음은 그대로 둔다.
+//  뺀 뒤에도 같은 코드인지는 tools/core-notes-check.js가 낱말 단위로 맞대 본다.
+function dropNotes(src) {
+  const { L, st } = chunks(src), out = L.slice(0, st.length ? st[0].s : L.length);
+  st.forEach((c) => {
+    const a = L.slice(c.s, c.e), isNote = (l) => /^\s*\/\//.test(l);
+    if (a.some((l) => !isNote(l) && l.indexOf('`') >= 0)) { a.forEach((l) => out.push(l)); return; }
+    a.forEach((l, i) => { if (isNote(l) && l.indexOf('*/') < 0 && !(i > 0 && /\\$/.test(a[i - 1]))) return; out.push(l); });
+  });
+  return out.join('\n');
 }
 // job 서버에 올라가는 .js(켠 묶음 원본 빼고) — 묶음 밖에서 어떤 이름을 쓰는지 보려고
 const onFiles = new Set([].concat.apply([], ON.map((m) => MODS[m].files)));
@@ -86,8 +101,9 @@ if (CARVE_ON) {
   }
   const keep = new Array(L.length).fill(true);
   st.forEach((c) => { if (cand.has(c.name)) for (let i = c.s; i < c.e; i++) keep[i] = false; });
-  const coreText = '// 자동 생성 — 직접 고치지 말 것. 원본 gs-backend/Code.js에서 사건처리 함수(쓸 때 받아오는 묶음 ⑤)를 뺀 job 서버 올림 사본. 생성: tools/build-lazy.js\n' +
+  const coreFull = '// 자동 생성 — 직접 고치지 말 것. 원본 gs-backend/Code.js에서 사건처리 함수(쓸 때 받아오는 묶음 ⑤)를 뺀 job 서버 올림 사본. 생성: tools/build-lazy.js\n' +
     L.filter((_, i) => keep[i]).join('\n');
+  const coreText = dropNotes(coreFull);
   const carvedText = '// ── Code.js(사건처리) ──\n' + st.filter((c) => cand.has(c.name)).map((c) => c.text).join('\n');
   // 남긴 값의 첫 줄(초기값)이 뺀 함수를 부르면 서버를 열 때마다 묶음을 받게 됨 — 알림
   const fnCand = [...cand].filter((n) => byName[n].fn);

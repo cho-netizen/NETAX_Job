@@ -122,11 +122,11 @@ if (ON.docread) {
 // ⑤ 사건처리·교차검증(Code.js에서 뺀 것 + CrossCheck 등) · ⑥ 가끔 쓰는 것 — [12-17 묶음 셋째 판]
 if (ON.caseproc || ON.rare) {
   const A0 = makeCtx(pushJs, true);
-  ok(!A0.LAZY_EXPORTS_.caseproc && !A0.LAZY_EXPORTS_.rare && !A0.__stats.fetch, '⑤⑥ 서버를 열기만 해서는 묶음을 안 받음(올림 파일 차례대로 실음 — 받기 ' + A0.__stats.fetch + ')');
+  ok(!A0.LAZY_EXPORTS_.caseproc && !A0.LAZY_EXPORTS_.rare && !A0.LAZY_EXPORTS_.desk && !A0.__stats.fetch, '⑤⑥ 서버를 열기만 해서는 묶음을 안 받음(올림 파일 차례대로 실음 — 받기 ' + A0.__stats.fetch + ')');
   ok(pushJs.indexOf('Code.js') < 0 === !!ON.caseproc && (!ON.caseproc || pushJs.indexOf('code-core/CodeCore.js') === pushJs.indexOf('CiteCheck.js') + 1), '⑤ 원본 Code.js 대신 올림 사본이 Code.js 자리(CiteCheck.js 다음)에');
-  ['caseproc', 'rare'].filter((m) => ON[m]).forEach((m) => {
+  ['caseproc', 'rare', 'desk'].filter((m) => ON[m]).forEach((m) => {
     const names = A.LAZY_NAMES_[m] || [], bad = names.filter((n) => typeof B[n] !== 'function' || NR(A[n]) !== NR(B[n]));
-    ok(names.length > 20 && !bad.length, (m === 'caseproc' ? '⑤' : '⑥') + ' 대리 ' + names.length + '개 모두 원본 함수 글과 같음' + (bad.length ? ' — 다름 ' + bad.slice(0, 5).join(',') : ''));
+    ok(names.length > 20 && !bad.length, ({ caseproc: '⑤', rare: '⑥', desk: '⑧' })[m] + ' 대리 ' + names.length + '개 모두 원본 함수 글과 같음' + (bad.length ? ' — 다름 ' + bad.slice(0, 5).join(',') : ''));
   });
 }
 if (ON.caseproc) {
@@ -153,6 +153,14 @@ if (ON.caseproc) {
     const bad = [...valNames(T[m])].filter((n) => new RegExp('(^|[^\\w$.])' + esc(n) + '(?![\\w$])').test(outside));
     ok(!bad.length, '묶음 「' + m + '」 안에만 있는 값을 밖·다른 묶음이 쓰지 않음' + (bad.length ? ' — ' + bad.join(', ') : ''));
   });
+}
+// ⑧ 가끔 부르는 것 — [2027-01-01 성능정비 01]
+if (ON.desk) {
+  ['경기도 안양시 동안구 평촌동 100', '서울특별시 강남구 역삼동 1', '부산광역시 해운대구 우동 2', '없는 곳'].forEach((a) => ok(J(A.taxOfficeFromAddress_(a)) === J(B.taxOfficeFromAddress_(a)), '⑧ 관할 세무서 찾기 「' + a + '」 같음'));
+  ok(!!B.taxOfficeFromAddress_('서울특별시 강남구 역삼동 1'), '⑧ 관할 세무서가 실제로 나옴');
+  ok(J(A.nxfGate_('위임장', '# 위임장')) === J(B.nxfGate_('위임장', '# 위임장')), '⑧ 서식 흉내 막기 같음');
+  ok(J(A.ntfTokens_('일시적 2주택 비과세 중복보유 기간')) === J(B.ntfTokens_('일시적 2주택 비과세 중복보유 기간')), '⑧ 예규 찾기 낱말 가르기 같음');
+  ok(['receiptSms_trackTick_', 'og_tick_', 'ntxToolGate_'].every((n) => typeof A[n] === 'function' && (A.LAZY_NAMES_.desk || []).indexOf(n) < 0), '⑧ 1분 틱·도구마다 거치는 것은 job 서버에 그대로');
 }
 // 모든 묶음 — 받아와 풀리고 대리 이름이 모두 진짜 함수로 있음
 const chk = A.lazyCheck_();

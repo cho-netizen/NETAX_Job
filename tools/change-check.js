@@ -206,6 +206,8 @@ try { require('./settings-check.js').run().bad.forEach((b) => block.push('설정
 try { require('child_process').execFileSync(process.execPath, [require('path').join(__dirname, 'build-lazy.js'), '--check'], { stdio: 'pipe' }); } catch (e) { block.push('코드 묶음 검문: ' + String((e.stdout || '') + (e.stderr || '')).trim().split('\n').slice(0, 3).join(' / ') + ' — node tools/build-lazy.js'); }
 // [2026-12-25] 금융거래 거래장 — 말씀(고침)이 금액에 닿는지. 하나라도 안 닿으면 올리지 못한다
 ['fin-fix-check.js', 'fin-fix-run-check.js', 'mask-check.js'].forEach((f) => { try { require('child_process').execFileSync(process.execPath, [require('path').join(__dirname, f)], { stdio: 'pipe' }); } catch (e) { block.push('금융거래 고치기 시험(' + f + '): ' + String((e.stdout || '') + (e.stderr || '')).trim().split('\n').slice(-3).join(' / ').slice(0, 300)); } });
+// [2027-01-01 성능정비 01] 올림 사본에서 설명글 말고 코드가 한 글자라도 달라졌으면 올리지 못한다
+try { require('child_process').execFileSync(process.execPath, [require('path').join(__dirname, 'core-notes-check.js')], { stdio: 'pipe' }); } catch (e) { block.push('올림 사본 맞대기: ' + String((e.stdout || '') + (e.stderr || '')).trim().slice(0, 300)); }
 if (bytes > 9800000) warn.push('서버 용량 ' + (bytes / 1e6).toFixed(2) + 'MB — 10MB 한도 근처(큰 자료는 화면 쪽으로)');
 // [2026-11-13 크기 지킴이] job 서버는 부를 때마다 코드 전체를 싣는다 — 크기가 곧 바닥 시간(11-13 실측: 0.05MB 1.4초 · 1.7MB 2.8초 · 8.8MB 7.5초 넘음,
 //  10-17엔 3MB에 3~5초). 지난 속도 검토들이 서버 안 일만 줄이는 사이 코드가 3배로 늘어 바닥이 두 배가 됐다. 기준(tools/server-size-baseline.json)보다
