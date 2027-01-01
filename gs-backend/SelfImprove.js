@@ -65,6 +65,11 @@ function si_nextId_(rows) { var m = 0; rows.forEach(function (o) { var x = /^S-(
 // ---- 급함 기준표(GAS, 0원) — 1 급함: 세액·신고 결과·배포 직후 점검·긴급 건의 · 2 보통 · 3 나중(화면 속도·글 다듬기) ----
 // ---- 누가: Claude 고칠 것 / 세무사님 정하실 것 / 지침(세무사님) / 바깥 탓(기다림) ----
 var SI_OUTSIDE_RE_ = /\b5\d\d\b|unavailable|timed? ?out|시간 초과|한도|quota|Service invoked too many|브이월드|vworld|일시적|점검 중입니다/i;
+// [2027-01-02 개선#S-0085] 「빠진 기능 감시」가 알린 것이 서버·화면에서 걷은 이름뿐이면 급함이 아니다 — 화면이 부르는데 서버에 없는 것(「새로 끊긴 화면 연결」)과 AI 도구가 빠진 것은 그대로 급함 1
+function si_onlyRetired_(x) {
+  var m = String((x && x.msg) || '');
+  return /^빠진 기능 감시/.test(String((x && x.name) || '')) && /^이번 반영으로 빠진 기능 \d+개 — (?:화면이 더는 부르지 않는 서버 동작|서버가 더는 받지 않는 동작) /.test(m) && !/새로 끊긴|도구 |…$/.test(m);
+}
 // 보고서(가린 판) → 장부 후보 줄
 function si_cands_(rep) {
   rep = rep || {};
@@ -80,7 +85,7 @@ function si_cands_(rep) {
   });
   var dc = rep.deployCheck;
   if (dc && !dc.ok) (dc.items || []).filter(function (x) { return !x.ok; }).forEach(function (x) {
-    add({ src: '배포 직후 점검', fp: 'deploy:' + si_norm_(x.name, 50), text: '배포 직후 점검 — ' + x.name + ': ' + String(x.msg || '').slice(0, 120), who: 'Claude', pri: 1, effect: '다음 배포 직후 점검 통과' });
+    add({ src: '배포 직후 점검', fp: 'deploy:' + si_norm_(x.name, 50), text: '배포 직후 점검 — ' + x.name + ': ' + String(x.msg || '').slice(0, 120), who: 'Claude', pri: si_onlyRetired_(x) ? 3 : 1, effect: '다음 배포 직후 점검 통과' });
   });
   ((rep.selfCheck && rep.selfCheck.fails) || []).forEach(function (s) {
     var name = String(s).split(':')[0];

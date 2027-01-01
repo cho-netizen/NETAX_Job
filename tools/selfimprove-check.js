@@ -133,6 +133,12 @@ let e3 = env(); e3.ctx.si_sync_(R({ deployCheck: { ok: false, items: [{ name: '�
 const all = e3.rows().filter(o => !/^man:/.test(o.fp));
 const f = (re) => all.filter(o => re.test(o.fp))[0] || {};
 ok(f(/^deploy:/).pri === 1 && f(/^self:/).pri === 1, '배포 직후 점검·자가점검 급함 1');
+// [2027-01-02 개선#S-0085] 걷은 입구만 알린 것은 나중, 끊긴 연결·빠진 도구가 섞이면 급함 그대로
+{ const pri = (msg) => e3.ctx.si_cands_({ deployCheck: { ok: false, items: [{ name: '빠진 기능 감시(AI 도구·화면 연결)', ok: false, msg: msg }] } })[0].pri, H = '이번 반영으로 빠진 기능 2개 — ';
+  ok(pri(H + '서버가 더는 받지 않는 동작 improve_report_public·improve_token_get') === 3, '일부러 걷은 입구는 급함이 아님');
+  ok(pri(H + '화면이 더는 부르지 않는 서버 동작 a_b / 서버가 더는 받지 않는 동작 a_b') === 3, '화면과 서버에서 함께 걷은 것도 급함이 아님');
+  ok(pri(H + '서버가 더는 받지 않는 동작 a_b / 새로 끊긴 화면 연결(화면은 부르는데 서버에 없음) a_b') === 1, '화면이 부르는데 서버에 없으면 급함 그대로');
+  ok(pri(H + 'job AI 도구 a_b / 서버가 더는 받지 않는 동작 a_b') === 1 && pri('기능 목록 일부를 못 읽음 — x') === 1, 'AI 도구가 빠지거나 못 읽으면 급함 그대로'); }
 ok(f(/^grp:vworld/).who === '바깥', '바깥 서비스 오류는 바깥(브이월드 묶음)');
 ok(f(/^perf:/).pri === 3, '화면 속도 나중');
 ok(f(/^audit:/).who === '지침' && f(/^knh:/).who === '지침', '지침 정비는 지침(세무사님) — 알림 줄도 장부에 남김');
