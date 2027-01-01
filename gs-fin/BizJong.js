@@ -111,7 +111,9 @@ function bjHouseYear_(H, o) {
     else { var liveP = 0; H.forEach(function (h) { if (h.거주) liveP += h.공시; }); ded = A > 0 ? Math.floor(4e8 + 5e8 * liveP / A) : 4e8; }
   }
   var fair = (nu && bjFairIn_(o.공정)) || bjFair_(o.연도, '주택');
-  var tb = bjFl_(Math.max(0, A - ded) * fair / 100); // ③
+  // [2027-01-02] 납세의무 기준금액(2027년 귀속부터 — 종부세법 §7①, 법률 제22153호 부칙 §2): 공시가격 합계가 1세대 1주택자 14억원·그 밖의 개인 9억원 이하면 납세의무 없음(공제금액과 따로 봄)
+  var duty = nu && o.납세자 === '개인' ? (one ? 14e8 : 9e8) : 0, noDuty = duty > 0 && A <= duty;
+  var tb = noDuty ? 0 : bjFl_(Math.max(0, A - ded) * fair / 100); // ③
   var many = o.주택수 >= 3, rate = single ? (many || o.연도 >= 2028 ? 50 : nu ? 35 : 27) : null; // 2027년 뒤 §9②3호
   var tax = bjFl_(single ? tb * rate / 1000 : bjProg_(tb, nu ? (many || o.연도 >= 2028 ? BJ_HOUSE28_ : BJ_HOUSE27_) : many ? BJ_HOUSE3_ : BJ_HOUSE2_)); // ⑤
   var rAvg = A > 0 ? ptBase / A * 100 : 60;
@@ -126,7 +128,7 @@ function bjHouseYear_(H, o) {
   if (creditMax && credit > creditMax) credit = creditMax; // 2027년 뒤 §9⑤ 단서 — 600만원(2027년 800만원)
   return { 공시가격: A, 공제금액: ded, 공정시장가액비율: fair, 과세표준: tb, 세율: single ? (rate / 10) + '%' : (o.연도 >= 2028 ? '누진(주택 수 무관)' : many ? '3주택 이상 누진' : '2주택 이하 누진'), 주택수: o.주택수,
     종부세액: tax, 재산세과세표준: bjFl_(ptBase), 과세표준표준세율재산세액: bjFl_(std7), 총표준세율재산세액: bjFl_(std8), 해당재산세액: pt, 공제할재산세액: ptDed,
-    산출세액: calc, 고령공제율: ageR, 장기공제율: holdR, 공제율: cr, 안분비율: Math.round(share * 10000) / 10000, 일세대공제액: credit, 일세대공제한도: creditMax, 일세대공제한도전: creditRaw, 상한전: Math.max(0, calc - credit) };
+    산출세액: calc, 고령공제율: ageR, 장기공제율: holdR, 공제율: cr, 안분비율: Math.round(share * 10000) / 10000, 일세대공제액: credit, 일세대공제한도: creditMax, 일세대공제한도전: creditRaw, 상한전: Math.max(0, calc - credit), 납세의무기준금액: duty, 납세의무없음: noDuty };
 }
 // 토지 한 해 셈 — kind '종합합산'·'별도합산'
 function bjLandYear_(L, kind, y, pt) {
@@ -168,6 +170,7 @@ function bjCore_(i) {
     if (hPtMissing) note.push('주택분 재산세 부과액이 빈 주택은 표준세율로 셈한 재산세(잠정)로 공제했습니다 — 7·9월 재산세 고지서의 주택분 금액(지방교육세·도시지역분 빼고)을 넣으세요(서식 32호 작성방법 16)');
     house = bjHouseYear_(cur, { 연도: y, 납세자: who, 일세대: one, 나이: i.나이, 보유: i.보유연수, 주택수: cnt, 재산세: ptGuess, 거주: live, 거주연수: i.거주연수, 공동각자: !!i.공동명의각자, 공정: i.주택공정비율 });
     house.재산세잠정 = hPtMissing;
+    if (house.납세의무없음) note.push('주택 공시가격 합계 ' + house.공시가격.toLocaleString() + '원이 납세의무 기준금액 ' + (house.납세의무기준금액 / 1e8) + '억원 이하라 주택분 종합부동산세가 없습니다(종부세법 §7① — 2027년 귀속부터)');
   }
   // 토지 행
   function landRows(arr) { return (arr || []).filter(function (l) { return l && (n(l.공시가격) > 0 || n(l.직전공시가격) > 0); }).map(function (l, k) {
@@ -424,7 +427,7 @@ function bjMain_(i) {
     T.두사람합계 = true;
   }
   R.공동명의비교 = cmp;
-  if (y >= 2027) R.메모.push('2027년부터는 신청하지 않아도 세무서장이 적은 쪽으로 결정·부과할 수 있습니다(§10의2) — 고지서를 두 값과 맞대 보세요');
+  if (y >= 2027) R.메모.push('2027년부터는 9월 16일~30일에 신청하면 세무서장이 두 값 가운데 적은 쪽으로 결정·부과할 수 있습니다(§10의2②③) — 고지서를 두 값과 맞대 보세요');
   if (!(n(h0.재산세부과액) > 0)) R.메모.push('재산세 부과액을 비워 두어 각자 과세 쪽 공제할 재산세는 집 전체 재산세(잠정 — 공시가격 × 1세대1주택 공정비율, 직전 공시가격이 있으면 지방세법 §110③ 과세표준상한까지)를 지분으로 나눠 셈했습니다 — 9월 재산세 고지서 금액(집 전체)을 넣으면 그 값으로 다시 셈합니다.');
   return R;
 }
