@@ -1476,6 +1476,8 @@ function docParseFiledReturn_(text) {
   var pcts = (t.match(/\d{1,2}(?=\s*%)/g) || []).map(Number).filter(function (p) { return p >= 6 && p <= 70; });
   var C = r.칸, W = r.근거, won = function (v) { return Number(v).toLocaleString('ko-KR'); };
   var set = function (k, v, why) { if (C[k] === undefined) { C[k] = v; W[k] = why; } };
+  // [2027-01-02 소득세법 §103①단서 — 법률 제22151호 부칙 §13] 2027.1.1. 이후 양도한 장기거주주택은 기본공제가 연 2,500만원. 2027년 뒤 날짜가 있는 서류에서만 250만원 다음으로 맞춰 본다
+  var bds = /20(?:2[7-9]|[3-9]\d)\s*[.\-\/년]/.test(t) ? [2500000, 25000000] : [2500000];
   // 1) 과세표준·산출세액 — 서류 안 금액 B와 세율표로 계산한 B의 세액이 둘 다 서류에 있는 조합
   if (fk.doc !== '양도소득금액 계산명세서') {
     var cands = [];
@@ -1488,7 +1490,7 @@ function docParseFiledReturn_(text) {
     });
     var pick = null, uniq = function (list) { return list.length && list.every(function (c) { return c.b === list[0].b && c.tax === list[0].tax; }) ? list[0] : null; };
     if (Number.isFinite(L.과세표준)) pick = uniq(cands.filter(function (c) { return c.b === L.과세표준; }));
-    if (!pick && kind === 'transfer' && Number.isFinite(L.양도소득금액)) { var tg = L.양도소득금액 + (L.기신고소득금액 || 0) - (L.감면대상소득금액 || 0); pick = uniq(cands.filter(function (c) { return c.b === tg - 2500000; })) || uniq(cands.filter(function (c) { return c.b === tg; })); }
+    if (!pick && kind === 'transfer' && Number.isFinite(L.양도소득금액)) { var tg = L.양도소득금액 + (L.기신고소득금액 || 0) - (L.감면대상소득금액 || 0); bds.forEach(function (bd) { if (!pick && (bd === 2500000 || has(bd))) pick = uniq(cands.filter(function (c) { return c.b === tg - bd; })); }); pick = pick || uniq(cands.filter(function (c) { return c.b === tg; })); }
     if (!pick && kind !== 'transfer' && Number.isFinite(L.과세가액)) pick = uniq(cands.filter(function (c) { return c.b <= L.과세가액 && (c.b === L.과세가액 || has(L.과세가액 - c.b - (L.감정평가수수료 || 0))); }));
     if (!pick) pick = uniq(cands);
     // 후보가 여럿이면(공제액 50,000,000원이 다른 과세표준의 세액과 우연히 같은 경우 등) 그 아래 칸까지 맞는 쪽 — 이름표가 읽힌 산출세액, 신고세액공제(3·5·7·10%)와 공제 뒤 납부세액이 서류에 있는지
@@ -1510,9 +1512,10 @@ function docParseFiledReturn_(text) {
   // 2) 과세표준 앞 칸
   if (kind === 'transfer' && Number.isFinite(B)) {
     var I0 = L.양도소득금액, adj = (L.기신고소득금액 || 0) - (L.감면대상소득금액 || 0);
-    if (Number.isFinite(I0) && I0 + adj - 2500000 === B && has(2500000)) { set('양도소득금액', I0, '− 기본공제 2,500,000 = 과세표준'); set('기본공제', 2500000, '양도소득금액 − 기본공제 = 과세표준'); }
+    var bd1 = bds.filter(function (v) { return Number.isFinite(I0) && I0 + adj - v === B && has(v); })[0], bd2 = bds.filter(function (v) { return has(v) && has(B + v - adj); })[0];
+    if (bd1) { set('양도소득금액', I0, '− 기본공제 ' + won(bd1) + ' = 과세표준'); set('기본공제', bd1, '양도소득금액 − 기본공제 = 과세표준'); }
     else if (Number.isFinite(I0) && I0 + adj === B) { set('양도소득금액', I0, '= 과세표준(기본공제 없음)'); set('기본공제', 0, '양도소득금액 = 과세표준'); }
-    else if (has(2500000) && has(B + 2500000 - adj)) { set('양도소득금액', B + 2500000 - adj, '− 기본공제 2,500,000 = 과세표준(칸 이름은 못 읽음)'); set('기본공제', 2500000, '양도소득금액 − 기본공제 = 과세표준'); }
+    else if (bd2) { set('양도소득금액', B + bd2 - adj, '− 기본공제 ' + won(bd2) + ' = 과세표준(칸 이름은 못 읽음)'); set('기본공제', bd2, '양도소득금액 − 기본공제 = 과세표준'); }
     if (C.양도소득금액 !== undefined && adj) { if (L.기신고소득금액) set('기신고소득금액', L.기신고소득금액, '과세표준 식에 맞음'); if (L.감면대상소득금액) set('감면대상소득금액', L.감면대상소득금액, '과세표준 식에 맞음'); }
   }
   if (kind !== 'transfer' && Number.isFinite(B)) {

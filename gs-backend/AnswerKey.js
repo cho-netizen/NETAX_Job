@@ -891,7 +891,8 @@ function akTransferInputs_(nums, base) {
   const seen = {}; nums.forEach(function (v) { seen[v] = true; });
   const has = function (v) { return !!seen[v]; };
   let best = null;
-  [base + 2500000, base].forEach(function (inc) {
+  // [2027-01-02 §103①단서] 2027.1.1. 이후 장기거주주택은 기본공제 2,500만원 — 서류에 그 금액이 있고 250만원으로 안 맞을 때만
+  [base + 2500000].concat(has(25000000) ? [base + 25000000] : [], [base]).forEach(function (inc) {
     if (best || !has(inc)) return;
     nums.filter(function (g) { return g >= inc && (g === inc || has(g - inc)); }).forEach(function (g) {
       nums.forEach(function (tp) {
@@ -899,7 +900,7 @@ function akTransferInputs_(nums, base) {
         nums.forEach(function (ap) {
           if (ap >= tp) return;
           // [2026.10.16] "양도소득금액 − 기본공제 250만 = 과세표준"을 "양도가액 − 취득가액 = 양도차익"으로 짝짓던 것(고객Z·고객W·고객Q 정답지의 취득가액 250만원)
-          if (ap === 2500000 && tp === base + 2500000) return;
+          if ((ap === 2500000 || ap === 25000000) && tp === base + ap) return;
           const ex = tp - ap - g;
           if (ex < 0 || (ex > 0 && !has(ex))) return;
           if (!best || tp > best.tp || (tp === best.tp && ap > best.ap)) best = { tp: tp, ap: ap, ex: ex, g: g };
