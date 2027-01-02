@@ -2,6 +2,15 @@
   /* 세무사님 지적 — "날짜색상을 검정으로, 가독성이 떨어진다." .log-date는 여러 화면이
      같이 쓰는 공용 클래스(작업일지 등)라 여기서는 수금관리 화면 안에서만 덮어쓴다. */
   #view-collections .log-date{ color:var(--ink); }
+  /* [2027-01-02] 휴대폰 — 찾기·새 수금만 보이고 기간·거르기·나머지 단추는 「더 보기」로 편다(머리가 화면 절반을 차지하던 것) */
+  #colMore{ display:none; }
+  body.lay-phone #colMore{ display:inline-flex; }
+  body.lay-phone #view-collections .editor-toolbar:not(.more) .col-fold{ display:none !important; }
+  body.lay-phone #colSummary{ white-space:normal; overflow:visible; }
+  body.lay-phone #view-collections :is(#colMore, #btnColNew, .col-link-btn, .colEditSave, .colEditCancel){ min-height:44px; }
+  body.lay-phone #view-collections .log-entry :is(.log-edit, .log-del){ min-width:44px; min-height:44px; margin:0 !important; display:inline-flex; align-items:center; justify-content:center; }
+  #view-collections :is(#colNewAmount, .colEditAmount){ width:120px; text-align:right; }
+  #view-collections :is(#colNewCustomer, .colEditCustomer){ width:120px; }
 </style>
 <div class="view" id="view-collections">
   <div class="editor-toolbar">
@@ -9,35 +18,36 @@
     <!-- [2026.11.01] 세무사님 "정보가 유기적으로 배치 … 관련 버튼이나 콤보박스와 같은 도구들도 마찬가지" — 찾기·기간·거르기는 제목 바로 옆 한 묶음(기간 두 칸이 갈라지지 않게), 하는 일 단추는 오른쪽 끝 -->
     <span class="tb-group" style="display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap;">
       <input type="text" id="colSearchInput" class="nx-find" list="clientNameOptions" placeholder="고객 찾기" title="고객명으로 찾기">
-      <span style="display:inline-flex; align-items:center; gap:4px; white-space:nowrap;"><label for="colFromDate" class="nx-vlabel">기간</label><select id="colQuick" aria-label="기간 고르기" title="기간을 골라 바로 바꿉니다"><option value="">모든 기간</option><option value="m">이번 달</option><option value="p">지난달</option><option value="y">올해</option><option value="x" hidden>직접</option></select><input type="date" id="colFromDate" title="시작일">
+      <button type="button" id="colMore" class="ghost-btn" aria-expanded="false">기간·거르기 ▾</button>
+      <span class="col-fold" style="display:inline-flex; align-items:center; gap:4px; white-space:nowrap;"><label for="colFromDate" class="nx-vlabel">기간</label><select id="colQuick" aria-label="기간 고르기" title="기간을 골라 바로 바꿉니다"><option value="">모든 기간</option><option value="m">이번 달</option><option value="p">지난달</option><option value="y">올해</option><option value="x" hidden>직접</option></select><input type="date" id="colFromDate" title="시작일">
       <span style="color:var(--sub); font-size:12px;">~</span>
       <input type="date" id="colToDate" title="종료일"></span>
       <!-- [2026.11.02] 세무사님 "미연결만이라는 체크박스뒤에 별도로 콤보박스가 있는데 합쳐야 하는 거 아닌가?" — 거르기 하나(연결 여부·자료 종류를 함께 고름, 두 조건을 같이 거는 경우도 남김) -->
-      <select id="colSourceFilter" title="발행자료(승인번호 없음)·다운자료(홈택스, 승인번호 있음)와 사건 미연결로 거릅니다 — 사건 하나에 이론상 발행자료 1건+다운자료 1건, 총 2건이 있어야 합니다">
+      <select id="colSourceFilter" class="col-fold" title="발행자료(승인번호 없음)·다운자료(홈택스, 승인번호 있음)와 미연결로 거릅니다 — 사건 하나에 이론상 발행자료 1건+다운자료 1건, 총 2건이 있어야 합니다">
         <option value="" selected>모든 자료</option>
-        <option value="unlinked">미연결만</option>
-        <option value="issued">발행자료만</option>
-        <option value="download">다운자료만</option>
+        <option value="unlinked">미연결</option>
+        <option value="issued">발행자료</option>
+        <option value="download">다운자료</option>
         <option value="download-unlinked">다운자료 미연결</option>
       </select>
     </span>
     <span style="display:inline-flex; gap:6px; margin-left:auto; flex-wrap:wrap;">
       <button type="button" id="btnColNew" class="save-btn">새 수금</button>
       <!-- [2026-11-25] 📱 영수증 문자(receiptsms.html) — 저장한 바로 그때 보낼 수 있게 수금 줄이 아니라 폴더의 영수증 파일에서 시작한다 -->
-      <button type="button" class="ghost-btn" onclick="goToView_('eumchat'); window.ecRcptSheet_();" title="받은 착수금·정산 가운데 현금영수증을 아직 발급하지 않은 것">안 뗀 현금영수증</button>
-      <button type="button" class="ghost-btn" onclick="nxReceiptSmsOpen_()" title="「1 상담사건」 폴더·사건 폴더의 현금영수증을 고객 휴대폰에 사진 문자로 보내고, 보내는 순간 수금에 적습니다">📱 영수증 문자</button>
-      <button type="button" id="btnColImportHometax" class="ghost-btn" title="고객사건/0_NX_0 폴더에 내려받아 둔 홈택스 매출내역 엑셀을 읽어, 아직 목록에 없는 현금영수증만 수금 내역에 더합니다(밤에도 한 번 자동으로 돕니다)">홈택스 매출내역</button>
-      <button type="button" id="btnColStats" class="ghost-btn" title="지금 걸린 조건(고객명·기간·미연결·종류) 그대로 월별·분기별·반기별·연도별 합계를 봅니다">기간별 통계</button>
+      <button type="button" class="ghost-btn col-fold" onclick="bookingEumSheet_('ecRcptSheet_')" title="받은 착수금·정산 가운데 현금영수증을 아직 발급하지 않은 것">안 뗀 현금영수증</button>
+      <button type="button" class="ghost-btn col-fold" onclick="nxReceiptSmsOpen_()" title="「1 상담사건」 폴더·사건 폴더의 현금영수증을 고객 휴대폰에 사진 문자로 보내고, 보내는 순간 수금에 적습니다">📱 영수증 문자</button>
+      <button type="button" id="btnColImportHometax" class="ghost-btn col-fold" title="고객사건/0_NX_0 폴더에 내려받아 둔 홈택스 매출내역 엑셀을 읽어, 아직 목록에 없는 현금영수증만 수금 내역에 더합니다(밤에도 한 번 자동으로 돕니다)">홈택스 매출내역</button>
+      <button type="button" id="btnColStats" class="ghost-btn col-fold" title="지금 걸린 조건(고객명·기간·미연결·종류) 그대로 월별·분기별·반기별·연도별 합계를 봅니다">기간별 통계</button>
     </span>
   </div>
   <div class="view-body">
     <div class="card" id="colNewFormCard" style="display:none;">
       <h3>새 수금 추가</h3>
       <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-        <input title="고객명" type="text" id="colNewCustomer" list="clientNameOptions" placeholder="고객명" size="6" style="flex:0 0 auto;">
+        <input title="고객명" type="text" id="colNewCustomer" list="clientNameOptions" placeholder="고객명" style="flex:0 0 auto;">
         <select title="사건" id="colNewCase"><option value="">사건 선택 안 함</option></select>
-        <input type="date" id="colNewDate" title="날짜(생략하면 오늘)">
-        <input title="금액(원)" type="number" id="colNewAmount" placeholder="금액" size="7" style="flex:0 0 auto;">
+        <input type="date" id="colNewDate" title="날짜">
+        <input title="금액(원)" type="number" id="colNewAmount" placeholder="금액" style="flex:0 0 auto;">
         <select title="증빙" id="colNewReceipt">
           <option value="">수취증빙 선택</option>
           <option value="현금영수증">현금영수증</option>
@@ -163,9 +173,33 @@
   }
   // 고객명 입력칸에 방금 타이핑/자동완성된 이름과 정확히 일치하는 실제 고객의 ID를 찾는다
   // (전역 clients 배열은 clientmanage.html이 이미 불러다 둔 것을 그대로 재사용).
+  //  [2027-01-02] 같은 이름이 둘 이상이면 아무나 고르지 않는다 — 비워 두고(사건 목록은 이름으로), 저장할 때 전화번호와 함께 여쭌다(colClientFor_)
   function colFindClientIdByName_(name){
-    var found = (typeof clients !== 'undefined' ? clients : []).filter(function(c){ return c.성명 === name; })[0];
-    return found ? found.id : '';
+    var found = (typeof clients !== 'undefined' ? clients : []).filter(function(c){ return String(c.성명 || '').trim() === name; });
+    return found.length === 1 ? found[0].id : '';
+  }
+  // 저장할 고객 — 이어져 있던 분 그대로면 그분, 고른 사건이 있으면 그 사건의 고객, 아니면 이름으로(같은 이름이면 고르시게). null이면 그만둠
+  function colClientFor_(name, caseId, prev){
+    var c = caseId && colAllCasesCache_.filter(function(x){ return x.id === caseId; })[0];
+    if (c && c.고객ID && String(c.고객명 || '').trim() === name) return Promise.resolve(c.고객ID);
+    if (prev && prev.고객ID && colClientDisplayName_(prev).trim() === name) return Promise.resolve(prev.고객ID);
+    return nxPickClient_(name);
+  }
+  // 고치던 줄(적은 것이 있는 것만) — 다시 그려도 잃지 않고, 다른 줄·다른 고객으로 옮기기 전에 여쭌다
+  function colDirtyRow_(){
+    var b = colList.querySelector('.colEditSave'), r = b && b.closest('.log-entry');
+    return r && !r._done && nxBoxSig_(r) !== r._sig ? r : null;
+  }
+  function colLeave_(go){
+    var r = colDirtyRow_(); if (!r){ go(); return; }
+    nxAsk3_('「' + (r._log.고객명 || '이름 없음') + '」 수금 줄에 고치던 것이 있습니다.').then(function(v){
+      if (v === 'save') r._save().then(function(ok){ if (ok) go(); });
+      else if (v === 'drop'){ colRenderRowView_(r, r._log); go(); }
+    });
+  }
+  function colFail_(msg){
+    colDrawnSig_ = ''; if (colLogsCache_.length){ showToast('수금 내역을 새로 읽지 못했습니다 — 지난번에 읽은 것을 보입니다.', 'error'); return; }
+    colList.innerHTML = '<div class="empty-row" data-nxfail>수금 내역을 읽지 못했습니다.' + (msg ? ' ' + escapeHtml(msg) : '') + ' <button type="button" class="ghost-btn" onclick="initCollections()">다시 읽기</button></div>';
   }
 
   // [2026.11.03 전수조사 다시] 세무사님 "답답해서 사용하지 못하는 일이 생기면 안된다" — 수금 줄 추가·고치기·지우기는 화면 목록에 바로 넣고(서버 답 안 기다림),
@@ -202,11 +236,11 @@
     fetchPayload.includeMerged = true;
     nxSwr_('client_get_consult_logs', fetchPayload, function(){ colReloadQuiet_(); }).then(function(res){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
       if (res.error || res.success === false){
-        colDrawnSig_ = ''; colList.innerHTML = '<div class="empty-row">' + escapeHtml(res.error || res.message || '불러오지 못했습니다.') + '</div>';
+        colFail_(res.error || res.message);
         return;
       }
       colSetLogs_(res.logs || []);
-    }).catch(function(){ colDrawnSig_ = ''; colList.innerHTML = '<div class="empty-row">불러오지 못했습니다.</div>'; });
+    }).catch(function(e){ colFail_(e && nxErrText_(e)); });
   }
 
   // [2026-12-03 체감속도 5차] 받은 목록이 화면에 그려 둔 것과 같으면 다시 그리지 않는다 — 이 화면에 들어올 때마다(지난 값 한 번 + 새 값 한 번) 수백 줄을 통째로
@@ -227,6 +261,11 @@
     if (h > 4) colList.style.setProperty('--col-row-h', (Math.round(h * 10) / 10) + 'px');
   }
   function colRenderList_(){
+    var keep = colDirtyRow_(), id = keep && String(keep._log.id); colRenderRows_(); if (!keep) return;
+    var old = Array.prototype.filter.call(colList.querySelectorAll('.log-entry'), function(r){ return r._log && String(r._log.id) === id; })[0];
+    if (old) old.replaceWith(keep); else colList.insertBefore(keep, colList.firstChild);
+  }
+  function colRenderRows_(){
     requestAnimationFrame(function(){ requestAnimationFrame(colRowH_); });
     // [2026-12-03 연 뒤 속도 C1] 글자를 칠 때마다 서버를 부르던 찾기(글자마다 목록이 「불러오는 중」으로 비고 4~7초)를 받은 목록에서 바로 거른다.
     //  서버의 찾기와 같은 규칙: 고객명에 그 글자가 들어 있는 줄만.
@@ -396,7 +435,7 @@
     // [2026.09.15 신규] 고객명을 누르면 고객관리로, 사건명을 누르면 작업관리/처리개요 중
     // 고를 수 있게 — 세무사님 지적: "사건과 연결했다면서 어디로도 못 가면 무슨 소용이냐."
     var nameHtml = unlinked
-      ? '<b style="color:#b3261e;">⚠ 미연결</b>'
+      ? '<b style="color:#b3261e;">' + escapeHtml(String(l.고객명 || '').trim() ? l.고객명 + ' (미연결)' : '⚠ 미연결') + '</b>'
       : '<b class="col-goto-client" style="cursor:pointer; text-decoration:underline dotted; text-underline-offset:2px;" title="클릭하면 고객으로 이동">' + escapeHtml(colClientDisplayName_(l)) + '</b>';
     var caseName = colCaseName_(l.사건ID);
     // [2026.09.16 신규] 세무사님 지적 — "사건명이 왜 안 보이나, 연결여부는 어떻게 아나?"
@@ -418,8 +457,8 @@
       '<span class="col-c col-c-case">' + caseHtml + '</span>' +
       '<span class="col-c col-c-memo">' + memoHtml + '</span>' +
       (unlinked ? '<button type="button" class="ghost-btn col-link-btn sm" style="flex:0 0 auto;">고객 연결</button>' : '') +
-      '<span class="log-edit" title="수정" style="cursor:pointer; margin-right:6px; margin-left:6px; flex:0 0 auto;">✏️</span>' +
-      '<span class="log-del" title="삭제" style="flex:0 0 auto;">✕</span>';
+      '<span class="log-edit" title="고치기" style="cursor:pointer; margin-right:6px; margin-left:6px; flex:0 0 auto;">✏️</span>' +
+      '<span class="log-del" title="지우기" style="flex:0 0 auto;">✕</span>';
     var linkBtn = row.querySelector('.col-link-btn');
     if (linkBtn) linkBtn.addEventListener('click', function(){ colRenderRowEdit_(row, l); });
     var memoEl = row.querySelector('.col-memo');
@@ -432,9 +471,9 @@
     if (linkCaseEl) linkCaseEl.addEventListener('click', function(){ colRenderRowEdit_(row, l); });
     row.querySelector('.log-edit').addEventListener('click', function(){ colRenderRowEdit_(row, l); });
     row.querySelector('.log-del').addEventListener('click', function(){
-      nxConfirm_(l.고객명 + '님의 ' + colAmountText_(l.금액) + ' 수금 내역을 삭제할까요?').then(function(ok){
+      nxConfirm_('「' + (l.고객명 || '이름 없음') + '」 님의 ' + fmtDateShort_(l.날짜) + ' ' + (colAmountText_(l.금액) || '금액 없는') + ' 수금 내역을 지울까요?\n\n되돌릴 수 없습니다.', '수금 지우기', { ok: '지우기', danger: true }).then(function(ok){
         if (!ok) return;
-        colSave_('client_delete_consult_log', { id: l.id }, null, l, (l.고객명 || '') + ' 수금 삭제');
+        colSave_('client_delete_consult_log', { id: l.id }, null, l, (l.고객명 || '') + ' 수금 지우기');
       });
     });
     // [2026.09.16 버그수정] 세무사님 지적 — "좁은 화면에서는 오히려 상세보기가 더 잘 돼야
@@ -451,7 +490,7 @@
       // 여기 나열된 보기모드 전용 클래스 어디에도 안 걸려서, 편집 폼을 클릭할 때마다 이 폴백이
       // 걸려 상세 팝업이 뜨며 연결 작업을 방해했다. 지금 편집 폼이 떠 있는지(저장 버튼 존재로
       // 판단)부터 먼저 확인해서, 편집 중에는 이 폴백 자체를 완전히 건너뛴다.
-      if (row.querySelector('.colEditSave')) return;
+      if (row.querySelector('.colEditSave') || !e.target.isConnected) return; // 방금 누른 「취소」가 이미 걷힌 칸이면 줄을 누른 것이 아니다(취소하면 상세 창이 뜨던 것)
       if (e.target.closest('.col-goto-client, .col-goto-case, .col-link-case, .col-memo, .log-edit, .log-del, .col-link-btn')) return;
       colShowDetail_(l);
     });
@@ -494,14 +533,19 @@
     if (typeof goToCaseHandling_ === 'function') goToCaseHandling_(colCaseNavTargetId_);
   });
 
-  function colRenderRowEdit_(row, l){
+  function colRenderRowEdit_(row, l){ colLeave_(function(){
+    var was = colList.querySelector('.colEditSave'); was = was && was.closest('.log-entry'); if (was && was !== row) colRenderRowView_(was, was._log); // 고치는 줄은 한 번에 하나
+    if (!row.isConnected) row = Array.prototype.filter.call(colList.querySelectorAll('.log-entry'), function(r){ return r._log && String(r._log.id) === String(l.id); })[0] || row; // 앞 줄을 저장하면서 목록이 새로 그려졌으면 그 줄로
+    colRenderRowForm_(row, l);
+  }); }
+  function colRenderRowForm_(row, l){
     var receiptOptions = ['', '현금영수증', '세금계산서', '신용카드'];
     row.innerHTML =
       '<div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; width:100%;">' +
-      '<input type="text" class="colEditCustomer" list="clientNameOptions" placeholder="고객명" value="' + escapeHtml(colClientDisplayName_(l)) + '" size="' + Math.max(4, String(colClientDisplayName_(l)).length) + '" style="font-size:12px;">' +
+      '<input type="text" class="colEditCustomer" list="clientNameOptions" placeholder="고객명" value="' + escapeHtml(colClientDisplayName_(l)) + '">' +
       '<select title="사건" class="colEditCase" style="font-size:12px;"><option value="">사건 선택 안 함</option></select>' +
       '<input title="날짜" type="date" class="colEditDate" value="' + escapeHtml(l.날짜 || '') + '" style="font-size:12px;">' +
-      '<input title="금액(원)" type="number" class="colEditAmount" placeholder="금액" value="' + (l.금액 || '') + '" size="' + Math.max(5, String(l.금액 || '').length + 1) + '" style="font-size:12px;">' +
+      '<input title="금액(원)" type="number" class="colEditAmount" placeholder="금액" value="' + (l.금액 || '') + '">' +
       '<select title="증빙" class="colEditReceipt" style="font-size:12px;">' +
       receiptOptions.map(function(o){ return '<option value="' + o + '"' + (o === (l.수취증빙 || '') ? ' selected' : '') + '>' + (o || '수취증빙 선택') + '</option>'; }).join('') +
       '</select>' +
@@ -517,12 +561,15 @@
       var typedName = e.target.value.trim();
       colPopulateCaseSelect_(editCaseSelect, typedName, '', colFindClientIdByName_(typedName));
     });
+    nxMoneyBox_(row.querySelector('.colEditAmount')); row._done = false; row._sig = nxBoxSig_(row);
     row.querySelector('.colEditCancel').addEventListener('click', function(){ colRenderRowView_(row, l); });
-    row.querySelector('.colEditSave').addEventListener('click', function(){
-      var amount = row.querySelector('.colEditAmount').value;
+    row._save = function(){
       var 고객명 = row.querySelector('.colEditCustomer').value.trim();
-      if (!amount){ showToast('금액을 입력해주세요.', 'warning'); return; }
-      if (!고객명){ showToast('고객명을 입력해주세요.', 'warning'); return; }
+      if (!고객명){ showToast('고객명을 적어 주세요.', 'warning'); return Promise.resolve(false); }
+      return nxMoneyAsk_(row.querySelector('.colEditAmount')).then(function(amount){ return amount === null ? false : colClientFor_(고객명, editCaseSelect.value, l).then(function(cid){ if (cid === null) return false; put_(고객명, amount, cid); return true; }); });
+    };
+    row.querySelector('.colEditSave').addEventListener('click', function(){ row._save(); });
+    function put_(고객명, amount, matchedClientId_){
       var editPayload = {
         id: l.id,
         고객명: 고객명,
@@ -536,19 +583,19 @@
       // [2026.09.18] 이미 등록된 고객이면 그 고객ID를 그대로 실어보내 서버가 이름만으로 다시
       // 찾거나(자칫 새 고객을 만들어버릴 위험) 하지 않게 한다 — 진짜 신규 고객명일 때만 비워서
       // 서버의 이름 기반 찾기/생성 경로를 그대로 탄다.
-      var matchedClientId_ = colFindClientIdByName_(고객명);
       if (matchedClientId_) editPayload.고객ID = matchedClientId_;
       // "미연결만" 필터를 켜둔 채로 방금 연결한 항목도, 제대로 연결됐는지 바로 눈으로
       // 확인할 수 있도록 이번 방문 동안은 그 필터에서 예외로 계속 보여준다.
-      colJustEditedIds_[l.id] = true;
+      colJustEditedIds_[l.id] = true; row._done = true;
       colSave_('client_update_consult_log', editPayload, Object.assign({}, l, editPayload, { 금액: Number(amount) || 0, 고객ID: editPayload.고객ID || (고객명 === l.고객명 ? l.고객ID : '') }), l, 고객명 + ' 수금 고침');
       showToast('저장했습니다.', 'success');
-    });
+    }
   }
 
   var colNewFormCard = document.getElementById('colNewFormCard');
   document.getElementById('btnColNew').addEventListener('click', function(){
     colNewFormCard.style.display = colNewFormCard.style.display === 'none' ? 'block' : 'none';
+    nxMoneyBox_(document.getElementById('colNewAmount')); if (!document.getElementById('colNewDate').value) document.getElementById('colNewDate').value = nxLocalDateStr_();
     if (colNewFormCard.style.display === 'block') document.getElementById('colNewCustomer').focus();
   });
   document.getElementById('colNewCustomer').addEventListener('input', function(e){
@@ -562,9 +609,9 @@
   });
   document.getElementById('colNewSave').addEventListener('click', function(){
     var 고객명 = document.getElementById('colNewCustomer').value.trim();
-    var amount = document.getElementById('colNewAmount').value;
-    if (!고객명){ showToast('고객명을 입력해주세요.', 'warning'); return; }
-    if (!amount){ showToast('금액을 입력해주세요.', 'warning'); return; }
+    if (!고객명){ showToast('고객명을 적어 주세요.', 'warning'); return; }
+    nxMoneyAsk_(document.getElementById('colNewAmount')).then(function(amount){ if (amount === null) return;
+    colClientFor_(고객명, document.getElementById('colNewCase').value).then(function(matchedNewClientId_){ if (matchedNewClientId_ === null) return;
     var newPayload = {
       고객명: 고객명,
       날짜: document.getElementById('colNewDate').value,
@@ -575,14 +622,15 @@
     };
     // [2026.09.18] 이미 등록된 고객이면 그 고객ID를 그대로 실어보낸다(진짜 신규 고객명일 때만
     // 비워서 서버의 이름 기반 찾기/생성 경로를 그대로 탄다) — colEditSave와 같은 원칙.
-    var matchedNewClientId_ = colFindClientIdByName_(고객명);
     if (matchedNewClientId_) newPayload.고객ID = matchedNewClientId_;
     newPayload.id = nxNewId_();
-    if (!newPayload.날짜) newPayload.날짜 = new Date().toISOString().slice(0, 10);
+    if (!newPayload.날짜) newPayload.날짜 = nxLocalDateStr_();
     colSave_('client_add_consult_log', newPayload, Object.assign({}, newPayload, { 금액: Number(amount) || 0, 유형: '수금' }), null, 고객명 + ' 수금 추가');
     showToast('수금 내역을 추가했습니다.', 'success');
     document.getElementById('colNewCancel').click();
+    }); });
   });
+  document.getElementById('colMore').addEventListener('click', function(){ var on = this.closest('.editor-toolbar').classList.toggle('more'); this.setAttribute('aria-expanded', on); this.textContent = on ? '접기 ▴' : '기간·거르기 ▾'; });
 
   document.getElementById('colSearchInput').addEventListener('input', function(){ if (colLogsCache_.length) colRenderList_(); else loadCollections_(); }); // [2026-12-03 C1] 받은 목록에서 바로
   document.getElementById('colQuick').addEventListener('change', function(){

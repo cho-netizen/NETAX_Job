@@ -22,13 +22,14 @@
         <button type="button" class="nx-tab" data-bk-mode="all">전체</button>
       </div>
       <div id="bkAdminForm" style="display:none; flex-direction:column; gap:8px; max-width:420px; margin:12px 0;">
+        <div style="display:flex; align-items:center; gap:8px;"><b style="font-size:15px;">예약 직권등록</b><span style="font-size:12px; color:var(--sub);">* 는 꼭 적는 칸</span><button type="button" id="bkAdminClose" class="ghost-btn sm" style="margin-left:auto;">닫기</button></div>
         <label style="font-size:12px; color:var(--sub);">이름 *<br><input title="예: 홍길동" type="text" id="bkNewName" size="10"></label>
         <label style="font-size:12px; color:var(--sub);">연락처<br><input type="text" id="bkNewPhone" size="14" placeholder="010-0000-0000"></label>
         <label style="font-size:12px; color:var(--sub);">유형<br><input title="예: 양도소득세 상담" type="text" id="bkNewType" size="16"></label>
         <label style="font-size:12px; color:var(--sub);">관련분야(선택)<br><input title="예: 부동산" type="text" id="bkNewField" size="10"></label>
         <div style="display:flex; gap:8px;">
-          <label style="font-size:12px; color:var(--sub);">날짜<br><input type="date" id="bkNewDate"></label>
-          <label style="font-size:12px; color:var(--sub);">시간<br><input type="time" id="bkNewTime" style="width:100px;"></label>
+          <label style="font-size:12px; color:var(--sub);">날짜 *<br><input type="date" id="bkNewDate"></label>
+          <label style="font-size:12px; color:var(--sub);">시간 *<br><input type="time" id="bkNewTime" style="width:100px;"></label>
         </div>
         <label style="font-size:12px; color:var(--sub);">상황(의뢰 내용)<br><textarea id="bkNewSituation" rows="3" style="width:100%; font-family:inherit; box-sizing:border-box;" placeholder="상담 내용을 적어두면 사건 시작 시 그대로 넘어갑니다"></textarea></label>
         <label style="font-size:12px; color:var(--sub);"><input type="checkbox" id="bkNewRoom"> 이음챗 방도 열기(들어오시는 길을 안내 문자로 보냅니다)</label>
@@ -45,9 +46,16 @@
   try { bookingMode_ = localStorage.getItem('nxBookingMode') || 'todo'; } catch (e) {}
   if (['todo', 'past', 'all'].indexOf(bookingMode_) === -1) bookingMode_ = 'todo';
   function initBooking(force){
-    if (bookingLoaded && !force) return;
+    // [2027-01-02] 들어올 때마다 — 보이던 목록은 그대로 두고 뒤에서 다시 읽는다(왼쪽 목록도 같은 자료). 아직 못 보낸 예약 저장이 있으면 그 저장이 끝난 뒤 읽는다(방금 적은 결과가 옛 값으로 되돌아 보이지 않게)
+    if (bookingLoaded && !force && window._bookingAll){ if (!nxOutboxRead_().some(function(j){ return j.action === 'booking_set_result'; })) bookingQuietReload_(); return; }
     bookingLoaded = true;
     loadBookingList();
+  }
+  function bookingIsToday_(b){ return b.reservedDate === bookingTodayStr_() && b.status === '확정' && !b.result && !b.caseId; }
+  // 처리할 것의 차례 — 오늘 오실 분이 맨 위, 그다음은 처지 순, 같으면 이른 날부터
+  function bookingOrder_(a, b){
+    var t = (bookingIsToday_(a) ? 0 : 1) - (bookingIsToday_(b) ? 0 : 1); if (t) return t;
+    return BOOKING_KIND_ORDER_[a._kind] - BOOKING_KIND_ORDER_[b._kind] || (String(a.reservedDate || '') + String(a.reservedTime || '')).localeCompare(String(b.reservedDate || '') + String(b.reservedTime || ''));
   }
 
   // [2026.09 버그수정] 실제 확정 상태값은 '승인'이 아니라 '확정'이다.
@@ -113,18 +121,24 @@
         return b;
       });
       bookingRender_();
-    }).catch(function(e){ box.innerHTML = '<div class="empty-row">오류: '+esc(e.message)+'</div>'; });
+    }).catch(function(e){
+      if ((window._bookingAll || []).length){ toast('예약을 새로 읽지 못했습니다 — 지난번에 읽은 것을 보입니다.'); return; }
+      window._bookingAll = null; window._bookingShown = []; box.innerHTML = '<div class="empty-row" data-nxfail>예약을 읽지 못했습니다. ' + esc(nxErrText_(e)) + ' <button type="button" class="ghost-btn" onclick="initBooking(true)">다시 읽기</button></div>';
+    });
   }
 
   // [2026.11.03] 뒤에서 저장이 끝난 뒤 목록을 조용히 맞춘다(「불러오는 중」으로 화면을 비우지 않음)
+  var bookingWait_ = false;
   function bookingQuietReload_(){
     callGas('list_bookings', {}).then(function(res){
       if (!res || !Array.isArray(res.bookings)) return;
+      if (document.getElementById('bkModal')){ bookingWait_ = true; return; } // 창에 적는 중이면 덮지 않고, 닫힌 뒤 다시 읽는다
       window._bookingAll = res.bookings.map(function(b, idx){ b._rowIndex = idx + 2; return b; });
       if (document.getElementById('bookingList')) bookingRender_();
     }).catch(function(){});
   }
   function bookingRender_(){
+    if (!window._bookingAll) return; // 아직 못 읽었으면 「불러오는 중」·「읽지 못했습니다」를 그대로 둔다(0건으로 보이지 않게)
     var box = document.getElementById('bookingList');
     var today = bookingTodayStr_();
     var all = window._bookingAll || [];
@@ -141,6 +155,7 @@
     list.sort(function(a, b){
       if (mode === 'past') return when(b).localeCompare(when(a)); // 지난 기록은 최근 것부터
       var oa = BOOKING_KIND_ORDER_[a._kind], ob = BOOKING_KIND_ORDER_[b._kind];
+      if (mode === 'todo') return bookingOrder_(a, b);
       if (oa !== ob) return oa - ob;
       // [2026.09 버그수정] 임박한 것이 먼저(오름차순). 끝난 것만 최근 것부터
       return a._kind === 'done' ? when(b).localeCompare(when(a)) : when(a).localeCompare(when(b));
@@ -160,7 +175,7 @@
     var th = function(px){ return 'style="max-width:' + px + 'px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"'; };
     // [2026.10.31] 세무사님 "상황란의 필드길이가 너무 길다 현재 길이의 70% 정도로" — 상황 칸 400→280px(넘치는 글은 … + 마우스 올리면 전체). [2026.09.16] 유형 칸 80px, 상황 칸 450px. [2026.10.30] 사건처리 칸에 "사건 연결"이 붙어 250px로. [2026.11.01] 세무사님 "데이타길이에 맞지 않는 필드" — 실제 자료 폭을 재서(일시 101·이름 36·상태 73·예약처리 79·사건처리 245) 일시 115·이름 62·상태 92·예약처리 95·사건처리 265(상황 280은 세무사님 지정 그대로)
     var html = '<div style="overflow-x:auto;"><table class="list-table" style="table-layout:fixed; width:auto; min-width:1052px;"><colgroup>'
-      + '<col style="width:115px"><col style="width:62px"><col style="width:100px"><col style="width:90px"><col style="width:70px">'
+      + '<col style="width:115px"><col style="width:62px"><col style="width:122px"><col style="width:90px"><col style="width:70px">'
       + '<col style="width:280px"><col style="width:124px"><col style="width:95px"><col style="width:355px">'
       + '</colgroup><tr><th ' + th(140) + '>희망일시</th><th ' + th(70) + '>이름</th><th ' + th(110) + '>연락처</th><th ' + th(80) + '>유형</th><th ' + th(70) + '>관련분야</th>' +
       '<th ' + th(280) + '>상황</th><th ' + th(130) + '>상태</th><th ' + th(120) + '>예약처리</th><th ' + th(250) + '>사건처리</th></tr>';
@@ -168,7 +183,7 @@
       // [2026.09.16 버그수정] 배지·버튼 글자 자체에 직접 줄바꿈 금지를 건다.
       var hasMemo = !!(b.resultMemo || b.resultDate);
       var badge = '<span style="white-space:nowrap;' + (hasMemo ? ' cursor:pointer; text-decoration:underline dotted;' : '') + '"' + (hasMemo ? ' onclick="bookingShowResultMemo_(' + b._rowIndex + ')" title="눌러서 결과 기록 보기"' : '') + '>' + bookingBadge_(b) + '</span>';
-      var actions = '-';
+      var actions = '';
       if (b.status === '의뢰'){
         // [2026-12-23 차례 2·3] 날짜 없는 의뢰 — 승인 단추를 두면 빈 날짜로 확정되어 달력이 깨지므로 안 둔다. 입금 확인·방문 일정 제안·정산은 그 분 이음챗 방에서
         actions = '';
@@ -183,9 +198,10 @@
         actions = '<button type="button" class="' + (b._kind === 'needResult' ? 'save-btn' : 'btn') + '" style="white-space:nowrap;" onclick="bookingOpenResult_(' + b._rowIndex + ')"' + (upcoming_ ? ' title="아직 오지 않은 예약 — 고객취소·사무소취소·일정변경을 적습니다"' : '') + '>' + (upcoming_ ? '취소·변경' : '결과 적기') + '</button>';
       }
       // [2026-12-23 차례 3] 「방 열기」 — 이음챗 방이 있으면 그 방, 없으면 이 이름·번호로 새로 연다
-      if (b._kind !== 'stale' && !/^(거절|취소)$/.test(b.status) && (b.pid || b.phone)) actions = (actions === '-' || !actions ? '' : actions + ' ') + '<button type="button" class="' + (b.status === '의뢰' ? 'save-btn' : 'ghost-btn') + '" style="white-space:nowrap;" title="' + (b.pid ? '이 분 이음챗 방으로' : '이 이름·번호로 이음챗 방을 엽니다(안내 문자가 갑니다)') + '" onclick="bookingOpenRoom_(' + b._rowIndex + ')">' + (b.pid ? '이음챗' : '방 열기') + '</button>';
-      if (b._kind !== 'stale' && !/^(거절|취소)$/.test(b.status) && /^01/.test(String(b.phone || '').replace(/\D/g, ''))) actions = (actions === '-' || !actions ? '' : actions + ' ') + '<button type="button" class="ghost-btn" style="white-space:nowrap;" title="이 분께 전자명함을 문자로 보냅니다" onclick="bookingSendCard_(' + b._rowIndex + ', this)">명함</button>';
-      var caseCell = '-';
+      if (b._kind !== 'stale' && !/^(거절|취소)$/.test(b.status) && (b.pid || b.phone)) actions = (actions ? actions + ' ' : '') + '<button type="button" class="' + (b.status === '의뢰' ? 'save-btn' : 'ghost-btn') + '" style="white-space:nowrap;" title="' + (b.pid ? '이 분 이음챗 방으로' : '이 이름·번호로 이음챗 방을 엽니다(안내 문자가 갑니다)') + '" onclick="bookingOpenRoom_(' + b._rowIndex + ')">' + (b.pid ? '이음챗' : '방 열기') + '</button>';
+      if (b._kind !== 'stale' && !/^(거절|취소)$/.test(b.status) && /^01/.test(String(b.phone || '').replace(/\D/g, ''))) actions = (actions ? actions + ' ' : '') + '<button type="button" class="ghost-btn" style="white-space:nowrap;" title="이 분께 전자명함을 문자로 보냅니다" onclick="bookingSendCard_(' + b._rowIndex + ', this)">명함</button>';
+      if (!one_ && b.phone) actions = (actions ? actions + ' ' : '') + nxTelBtn_(b.phone, 'ghost-btn bk-telb'); // PC 표에서는 자리가 좁아 연락처 글자를 누르게 하고 이 단추는 숨긴다
+      var caseCell = '';
       if (b.caseId){
         caseCell = '<button type="button" class="btn" style="white-space:nowrap;" onclick="bookingGoToCase(\'' + esc(b.caseId) + '\')">사건 연결됨</button>';
       } else if (b.status === '확정'){
@@ -194,16 +210,16 @@
           '<button type="button" class="' + (nC ? 'save-btn' : 'ghost-btn') + '" style="white-space:nowrap;" onclick="bookingOpenLink_(' + b._rowIndex + ')"' + (nC ? ' title="같은 고객으로 만든 사건이 있습니다 — 눌러서 확인"' : '') + '>사건 연결' + (nC ? ' (후보 ' + nC + ')' : '') + '</button>';
       }
       // [2026-12-09] 상담확인서 — 그 예약 고객 이름·연락처를 채워 보고서 탭에 바로 연다(사건이 이어져 있으면 그 사건으로). 세무사님 「어제 여의치 않아서 그냥 백지에 자필로 받았다」 → 계획서 마 「권커푸배」
-      if (b.status === '확정') caseCell = (caseCell === '-' ? '' : caseCell + ' ') + '<button type="button" class="ghost-btn" style="white-space:nowrap;" title="이 고객의 상담확인서를 보고서 탭에 엽니다 — 1세대 1주택 비과세 상담이면 다른 주택·세대·보유와 거주를 체크로 받는 칸이 들어가고, 마주 앉아 그 화면에서 바로 서명을 받습니다" onclick="bookingConsultDoc_(' + b._rowIndex + ')">상담확인서</button>';
+      if (b.status === '확정') caseCell = (caseCell ? caseCell + ' ' : '') + '<button type="button" class="ghost-btn" style="white-space:nowrap;" title="이 고객의 상담확인서를 보고서 탭에 엽니다 — 1세대 1주택 비과세 상담이면 다른 주택·세대·보유와 거주를 체크로 받는 칸이 들어가고, 마주 앉아 그 화면에서 바로 서명을 받습니다" onclick="bookingConsultDoc_(' + b._rowIndex + ')">상담확인서</button>';
       // [2026.09.16 버그수정(2차)] 각 <td>에 실제 폭(px)을 직접 못박는다(colgroup과 별개인 이중 안전장치).
       if (one_){ html = window.frBkCard_(b, badge, actions, caseCell); return; }
       var td = function(px, extra){ return 'style="max-width:' + px + 'px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;' + (extra || '') + '"'; };
       html += '<tr data-bk-row="' + b._rowIndex + '">' +
-        '<td ' + td(140) + '>' + (b.reservedDate ? esc(b.reservedDate) + ' ' + esc(b.reservedTime) : '<span class="muted">검토 뒤 정함</span>') + '</td>' +
+        '<td ' + td(140) + '>' + (b.reservedDate ? (bookingIsToday_(b) ? '<b style="color:#b3261e;">오늘</b> ' + esc(b.reservedTime) : esc(b.reservedDate) + ' ' + esc(b.reservedTime)) : '<span class="muted">검토 뒤 정함</span>') + '</td>' +
         '<td ' + td(70) + '>' + esc(b.name) + '</td>' +
-        '<td ' + td(110) + '>' + esc(b.phone) + '</td>' +
+        '<td ' + td(130) + '>' + (nxTelBtn_(b.phone) ? '<a href="tel:' + String(b.phone).replace(/\D/g, '') + '" title="전화 걸기" style="color:inherit;">' + esc(b.phone) + '</a>' : esc(b.phone)) + '</td>' +
         '<td ' + td(80, ' cursor:pointer;') + ' onclick="bookingShowSituation_(' + idx + ', \'type\')">' + esc(b.type) + '</td>' +
-        '<td ' + td(70, ' cursor:pointer;') + ' onclick="bookingShowSituation_(' + idx + ', \'field\')">' + esc(b.field || '-') + '</td>' +
+        '<td ' + td(70, ' cursor:pointer;') + ' onclick="bookingShowSituation_(' + idx + ', \'field\')">' + esc(b.field || '') + '</td>' +
         '<td ' + td(280, ' cursor:pointer;') + ' title="' + esc(b.situation) + '" onclick="bookingShowSituation_(' + idx + ', \'situation\')">' + esc(b.situation) + '</td>' +
         '<td ' + td(130) + '>' + badge + '</td>' +
         '<td style="white-space:nowrap;">' + actions + '</td>' +
@@ -228,7 +244,7 @@
 
   // ---- 공용 창(이 화면 전용 — 공용 nxDialog_는 글자만 받아 단추·입력칸을 못 넣는다) ----
   function bookingOpenModal_(title, bodyHtml, width){
-    bookingCloseModal_();
+    bookingCloseModal_(); bookingWait_ = false;
     var overlay = document.createElement('div');
     overlay.id = 'bkModal';
     overlay.className = 'modal-overlay';
@@ -237,11 +253,22 @@
       '<div class="modal-head"><span>' + esc(title) + '</span><span class="modal-close" title="닫기" role="button" tabindex="0" data-bk-close="1">✕</span></div>' + // [2026.11.27] 다른 창과 같은 흰 ✕(남색 위 남색 「닫기」는 안 보였음)
       '<div class="modal-body" id="bkModalBody">' + bodyHtml + '</div></div>';
     document.body.appendChild(overlay);
-    overlay.addEventListener('click', function(e){ if (e.target === overlay || e.target.closest('[data-bk-close]')) bookingCloseModal_(); });
+    overlay.addEventListener('click', function(e){
+      if (e.target.closest('[data-bk-close]')) bookingAskClose_();
+      else if (e.target === overlay){ if (bookingModalDirty_()) toast('적은 것이 있어 닫지 않았습니다 — 「저장」이나 「닫기」를 눌러 주세요.'); else bookingAskClose_(); }
+    });
+    overlay._sig = nxBoxSig_(overlay);
     return overlay;
   }
+  function bookingModalDirty_(){ var o = document.getElementById('bkModal'); return !!o && !!document.getElementById('bkResSave') && nxBoxSig_(o) !== o._sig; }
+  // 닫기·✕·Esc — 적은 것이 있으면 저장할지 여쭌다
+  function bookingAskClose_(){
+    var shut = function(){ bookingCloseModal_(); if (bookingWait_){ bookingWait_ = false; bookingQuietReload_(); } };
+    if (!bookingModalDirty_()){ shut(); return; }
+    nxAsk3_('예약 결과 창에 적은 것이 있습니다.').then(function(v){ if (v === 'save') document.getElementById('bkResSave').click(); else if (v === 'drop') shut(); });
+  }
   function bookingCloseModal_(){ var o = document.getElementById('bkModal'); if (o) o.remove(); }
-  document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && document.getElementById('bkModal') && !document.getElementById('nxDialogOverlay')) bookingCloseModal_(); });
+  document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && document.getElementById('bkModal') && !document.getElementById('nxDialogOverlay')) bookingAskClose_(); });
   function bookingAfterChange_(){ bookingLoaded = true; loadBookingList(true); if (typeof dashboardLoaded !== 'undefined') { dashboardLoaded = false; } }
 
   // ---- 결과 적기 ----
@@ -482,7 +509,7 @@
   function bookingReject(rowIndex){
     var b = (window._bookingCache||[]).filter(function(x){ return x._rowIndex === rowIndex; })[0];
     if (!b) return;
-    nxConfirm_(b.name + '님의 신청을 거절할까요?\n\n거절하면 고객에게 거절 안내 문자가 바로 발송됩니다.').then(function(ok){
+    nxConfirm_('「' + b.name + '」 님의 ' + [b.reservedDate, b.reservedTime].filter(Boolean).join(' ') + ' 신청을 거절할까요?\n\n거절하면 고객께 거절 안내 문자가 바로 갑니다. 되돌릴 수 없습니다.', '예약 거절', { ok: b.phone ? '거절하고 문자 보내기' : '거절하기', danger: true }).then(function(ok){
       if (!ok) return;
       var prevSt = b.status; b.status = '거절'; bookingRender_();
       toast('거절했습니다 — 안내 문자는 뒤에서 보냅니다.');
@@ -503,15 +530,24 @@
   document.getElementById('bkAdminToggle').addEventListener('click', function(){
     var form = document.getElementById('bkAdminForm');
     form.style.display = form.style.display === 'none' ? 'flex' : 'none';
+    if (form.style.display === 'flex'){ form.scrollIntoView({ block: 'nearest' }); document.getElementById('bkNewName').focus(); }
   });
+  document.getElementById('bkAdminClose').addEventListener('click', function(){ document.getElementById('bkAdminForm').style.display = 'none'; });
+  // [2027-01-02] 현장접수·현금영수증 창은 이음챗 화면에 뜬다 — 아무 방도 새로 열지 않고 닫으면 누르기 전 화면으로 돌아온다
+  function bookingEumSheet_(fn){
+    var from = nxCbActiveView_(); goToView_('eumchat'); var pid = EC_.pid; window[fn]();
+    var v = document.getElementById('ecVeil'); if (!v || !from || from === 'eumchat') return;
+    var ob = new MutationObserver(function(){ if (!v.hidden) return; ob.disconnect(); setTimeout(function(){ if (v.hidden && EC_.pid === pid && nxCbActiveView_() === 'eumchat') goToView_(from); }, 0); });
+    ob.observe(v, { attributes: true, attributeFilter: ['hidden'] });
+  }
 
-  document.getElementById('bkRcpt').addEventListener('click', function(){ goToView_('eumchat'); window.ecRcptSheet_(); });
-  document.getElementById('bkWalk').addEventListener('click', function(){ goToView_('eumchat'); window.ecWalkSheet_(); });
+  document.getElementById('bkRcpt').addEventListener('click', function(){ bookingEumSheet_('ecRcptSheet_'); });
+  document.getElementById('bkWalk').addEventListener('click', function(){ bookingEumSheet_('ecWalkSheet_'); });
   document.getElementById('bkNewSubmit').addEventListener('click', function(){
     var name = document.getElementById('bkNewName').value.trim();
     var date = document.getElementById('bkNewDate').value;
     var time = document.getElementById('bkNewTime').value;
-    if (!name || !date || !time){ toast('이름·날짜·시간은 필수입니다.'); return; }
+    if (!name || !date || !time){ toast(!name ? '이름을 적어 주세요.' : !date ? '날짜를 골라 주세요.' : '시간을 골라 주세요.'); document.getElementById(!name ? 'bkNewName' : !date ? 'bkNewDate' : 'bkNewTime').focus(); return; }
     var payload = {
       name: name,
       phone: document.getElementById('bkNewPhone').value.trim(),

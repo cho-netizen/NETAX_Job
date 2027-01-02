@@ -47,6 +47,7 @@
           <button type="button" class="save-btn" id="tgSaveBtn">저장</button>
           <a id="tgOpenLink" class="ghost-btn" target="_blank" rel="noopener" hidden>드라이브에서 열기</a>
         </div>
+        <p id="tgDelHint" class="tg-meta" style="margin:8px 0 0;" hidden>이 사례를 지우시려면 「드라이브에서 열기」를 눌러 드라이브에서 지우세요.</p>
       </div>
     </div>
   </div>
@@ -55,16 +56,23 @@
   // 서버는 로그인 뒤에만(10-14 원칙) — initTaxGap은 showView에서만 불린다
   var TG_ = { items: [], fields: [], sections: [], cur: null, loaded: false };
   function tgEsc_(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(ch){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]; }); }
+  // 적다 만 사례가 있으면 다른 사례로 옮기기 전에 여쭌다
+  function tgMark_(){ TG_.sig = nxBoxSig_(document.getElementById('tgForm')); }
+  function tgLeave_(go){
+    var f = document.getElementById('tgForm');
+    if (f.hidden || TG_.sig === undefined || nxBoxSig_(f) === TG_.sig){ go(); return; }
+    nxAsk3_('「' + (document.getElementById('tgTitle').value.trim() || '새 사례') + '」에 저장하지 않은 내용이 있습니다.').then(function(v){ if (v === 'save') tgSave_(go); else if (v === 'drop') go(); });
+  }
   function initTaxGap(){
     if (!TG_.loaded){
       TG_.loaded = true;
-      document.getElementById('tgNewBtn').addEventListener('click', function(){ tgOpen_(null); });
+      document.getElementById('tgNewBtn').addEventListener('click', function(){ tgLeave_(function(){ tgOpen_(null); }); });
       document.getElementById('tgReloadBtn').addEventListener('click', function(){ tgLoad_(); });
       document.getElementById('tgFieldFilter').addEventListener('change', function(){ tgRender_(); });
-      document.getElementById('tgSaveBtn').addEventListener('click', tgSave_);
+      document.getElementById('tgSaveBtn').addEventListener('click', function(){ tgSave_(); });
       document.getElementById('tgRows').addEventListener('click', function(e){
         var tr = e.target.closest && e.target.closest('tr[data-tg-id]'); if (!tr) return;
-        tgOpen_(tr.getAttribute('data-tg-id'));
+        var id = tr.getAttribute('data-tg-id'); tgLeave_(function(){ tgOpen_(id); });
       });
     }
     tgLoad_();
@@ -83,7 +91,7 @@
   function tgRender_(){
     var f = document.getElementById('tgFieldFilter').value, list = TG_.items.filter(function(x){ return !f || x.분야 === f; });
     var tb = document.getElementById('tgRows');
-    if (!list.length){ tb.innerHTML = '<tr><td colspan="3" style="color:var(--sub); white-space:normal;">사례가 없습니다 — 「새 사례」로 적거나, 사건 작업 머리줄 「건전세정 사례로」로 보내세요.</td></tr>'; return; }
+    if (!list.length){ tb.innerHTML = '<tr><td colspan="3" style="color:var(--sub); white-space:normal;">사례가 없습니다 — 「새 사례」로 적거나, 사건창 「직접 하기 ▾」 안의 「건전세정 사례로」로 보내세요.</td></tr>'; return; }
     tb.innerHTML = list.map(function(x){
       return '<tr data-tg-id="' + tgEsc_(x.id) + '" class="' + (TG_.cur && TG_.cur.id === x.id ? 'on' : '') + '"><td title="' + tgEsc_(x.제목) + '">' + tgEsc_(x.제목) + '</td><td>' + tgEsc_(x.분야) + '</td><td title="' + tgEsc_(x.적은날 + (x.적은이 ? ' · ' + x.적은이 : '')) + '">' + tgEsc_(String(x.적은날).slice(0, 10)) + '</td></tr>';
     }).join('');
@@ -100,8 +108,8 @@
       document.getElementById('tgMeta').textContent = '새 사례';
       document.getElementById('tgTitle').value = ''; fsel.value = '기타'; document.getElementById('tgCase').value = '';
       document.getElementById('tgSections').innerHTML = tgSectionsHtml_({});
-      document.getElementById('tgOpenLink').hidden = true;
-      empty.hidden = true; form.hidden = false; tgRender_(); document.getElementById('tgTitle').focus();
+      document.getElementById('tgOpenLink').hidden = true; document.getElementById('tgDelHint').hidden = true;
+      empty.hidden = true; form.hidden = false; tgMark_(); tgRender_(); document.getElementById('tgTitle').focus();
       return;
     }
     callGas('tax_gap_read', { id: id }).then(function(r){
@@ -111,10 +119,11 @@
       document.getElementById('tgTitle').value = r.제목 || ''; fsel.value = r.분야 || '기타'; document.getElementById('tgCase').value = r.관련사건 || '';
       document.getElementById('tgSections').innerHTML = tgSectionsHtml_(r.절 || {});
       var ol = document.getElementById('tgOpenLink'); if (r.url){ ol.href = r.url; ol.hidden = false; } else ol.hidden = true;
-      empty.hidden = true; form.hidden = false; tgRender_();
+      document.getElementById('tgDelHint').hidden = !r.url;
+      empty.hidden = true; form.hidden = false; tgMark_(); tgRender_();
     }).catch(function(err){ toast('오류: ' + (err && err.message || err)); });
   }
-  function tgSave_(){
+  function tgSave_(go){ // go — 저장이 되면 이어서 할 일(없으면 저장한 사례를 그대로 보인다)
     var title = String(document.getElementById('tgTitle').value || '').trim();
     if (!title){ toast('제목을 적어 주세요'); document.getElementById('tgTitle').focus(); return; }
     var sec = {};
@@ -124,8 +133,8 @@
     callGas('tax_gap_save', body).then(function(r){
       btn.disabled = false; btn.textContent = '저장';
       if (!r || !r.success){ toast((r && r.error) || '저장하지 못했습니다'); return; }
-      toast('저장했습니다 — ' + r.파일);
-      tgLoad_().then(function(){ tgOpen_(r.id); });
+      toast('저장했습니다 — ' + r.파일); tgMark_();
+      tgLoad_().then(function(){ if (go) go(); else tgOpen_(r.id); });
     }).catch(function(err){ btn.disabled = false; btn.textContent = '저장'; toast('저장 중 오류: ' + (err && err.message || err)); });
   }
   // 사건 작업공간 머리줄 「건전세정 사례로」 — 사건 요약으로 사례 초안을 만들고(고객 실명은 ○○) 이 탭을 연다
@@ -138,7 +147,7 @@
         if (!r || !r.success){ toast((r && r.error) || '사례를 만들지 못했습니다'); return; }
         toast('건전세정 사례 초안을 만들었습니다 — ' + r.파일);
         showView('taxgap');
-        tgLoad_().then(function(){ tgOpen_(r.id); });
+        tgLoad_().then(function(){ tgLeave_(function(){ tgOpen_(r.id); }); });
       }).catch(function(err){ toast('오류: ' + (err && err.message || err)); });
     });
   }

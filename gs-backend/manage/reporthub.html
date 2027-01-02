@@ -195,14 +195,14 @@
           var fileId = btn.dataset.fileId;
           var f = rhAllFiles_.filter(function(x){ return x.id === fileId; })[0];
           if (!f) return;
-          nxConfirm_('"' + f.name + '" 파일을 휴지통으로 보냅니다. 계속할까요?').then(function(ok){
+          nxConfirm_('「' + f.name + '」 파일을 지울까요?\n\n휴지통으로 갑니다.', '파일 지우기', { ok: '지우기', danger: true }).then(function(ok){
             if (!ok) return;
             // [2026.11.03 전수조사 다시] 줄은 바로 빼고 서버엔 보낼 함으로 뒤에서 — 실패하면 줄을 되살린다
             var before = rhAllFiles_.slice();
             rhAllFiles_ = rhAllFiles_.filter(function(x){ return x.id !== fileId; });
             rhRenderFileList_(rhAllFiles_);
             showToast('휴지통으로 보냈습니다.', 'success');
-            nxSaveLater_('delete_report_file', { fileId: fileId }, { key: 'rh_' + fileId, label: '파일 삭제 — ' + f.name,
+            nxSaveLater_('delete_report_file', { fileId: fileId }, { key: 'rh_' + fileId, label: '파일 지우기 — ' + f.name,
               onFail: function(){ rhAllFiles_ = before; rhRenderFileList_(rhAllFiles_); },
               redo: function(){ rhAllFiles_ = rhAllFiles_.filter(function(x){ return x.id !== fileId; }); rhRenderFileList_(rhAllFiles_); } });
           });

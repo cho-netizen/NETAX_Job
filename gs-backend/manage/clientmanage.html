@@ -2,7 +2,7 @@
   <div class="editor-toolbar">
     <h2 class="tb-title">고객</h2>
     <button type="button" id="btnClientNew" class="save-btn">새 고객</button>
-    <input type="text" id="clientSearchInput" class="nx-find" placeholder="고객 찾기" title="이름으로 찾기">
+    <input type="text" id="clientSearchInput" class="nx-find" placeholder="고객 찾기" title="이름이나 전화번호(숫자만도 됨)로 찾기">
   </div>
   <div class="manage-split">
     <div class="manage-split-list" id="clientSplitList"><div id="clientList" class="log-list"></div><div id="clientTestWrap"><label class="nx-test-toggle" data-nx-testtoggle="client" hidden title="이름이 「가상」으로 시작하는 시험 자료를 보입니다"><input type="checkbox"> 시험 자료 <span class="nx-test-n"></span></label></div></div>
@@ -59,9 +59,38 @@
   }
 
   function initClientManage(){
-    if (clientManageLoaded) return;
+    nxFindKeys_(clientSearchInput, clientList, '[data-ms-id]');
+    if (clientManageLoaded && !clientList.querySelector('[data-nxfail]')) return; // 지난번에 못 읽었으면 들어올 때 다시 읽는다
     clientManageLoaded = true;
     loadClients();
+  }
+  // 이 화면을 떠나면 찾던 글자는 비운다(다시 왔을 때 걸러진 목록만 보이지 않게)
+  new MutationObserver(function(){ if (clientSearchInput.value && !document.getElementById('view-clientmanage').classList.contains('active')){ clientSearchInput.value = ''; loadClients(); } }).observe(document.getElementById('view-clientmanage'), { attributes: true, attributeFilter: ['class'] });
+
+  // [2027-01-02] 금액 칸 — 치는 대로 쉼표를 찍고(계산 화면과 같은 도우미) 바퀴로 값이 바뀌지 않는다. 앞에 적은 「-」는 지우지 않고 남겨 저장 전에 여쭌다
+  function nxMoneyBox_(el){
+    if (!el || el.dataset.nxMoney) return el; el.dataset.nxMoney = '1';
+    var neg = /^\s*-/.test(el.value);
+    el.addEventListener('input', function(){ neg = /^\s*-/.test(el.value); }, true);
+    el.type = 'number'; enhanceNumberInputs(el.parentNode);
+    var put = function(){ if (!neg || el.value.charAt(0) === '-') return; var p = el.selectionStart; el.value = '-' + el.value; try { el.setSelectionRange(p + 1, p + 1); } catch (e) {} };
+    el.addEventListener('input', put); put(); return el;
+  }
+  // 저장할 금액 — 쉼표 없는 숫자 글자. 비었거나 숫자가 아니면 알리고 null, 음수면 한 번 여쭌다
+  function nxMoneyAsk_(el){
+    var v = String(el.value || '').replace(/[,\s원]/g, '');
+    if (!v || v === '-' || isNaN(Number(v))){ showToast('금액을 숫자로 적어 주세요.', 'warning'); el.focus(); return Promise.resolve(null); }
+    if (Number(v) >= 0) return Promise.resolve(v);
+    return nxConfirm_('금액이 ' + Number(v).toLocaleString('ko-KR') + '원(빼는 금액)입니다. 돌려드린 돈으로 적을까요?', '금액 확인', { ok: '이대로 저장' }).then(function(ok){ return ok ? v : null; });
+  }
+  // [2027-01-02] 이름으로 고객 고르기 — 같은 이름이 둘 이상이면 전화번호와 함께 고르시게 한다. 답: 고객 번호 · ''(없는 이름) · null(그만둠)
+  function nxPickClient_(name){
+    return callGas('client_get_clients', {}).then(function(r){ return r && r.clients || clients; }, function(){ return clients; }).then(function(all){
+      var same = all.filter(function(c){ return String(c.성명 || '').trim() === name; });
+      if (same.length < 2) return same.length ? same[0].id : '';
+      return nxDialog_({ title: '어느 분입니까', message: '「' + name + '」 님이 ' + same.length + '분 계십니다. 맞는 분을 눌러 주세요.', stack: true, buttons: same.map(function(c){
+        return { label: c.성명 + ' · ' + (c.전화번호 || '전화번호 없음') + (c.주소 ? ' · ' + String(c.주소).split(/\s+/).slice(0, 2).join(' ') : ''), value: c.id, className: 'ghost-btn' }; }).concat([{ label: '그만두기', value: null, className: 'btn', isCancel: true, primary: true }]) });
+    });
   }
 
   function loadClientsQuiet_(){ updateClientNameOptions_(); }
@@ -69,7 +98,7 @@
   // [2026.11.03 전수조사 다시] 화면 먼저 반영 도우미 — 보낸 칸으로 목록 줄을 만들고(주민번호 글자는 목록에 안 둠), 목록·상세를 바로 다시 그린다
   function ccLocalRow_(p, extra){
     var row = {}; ['id', '성명', '전화번호', '구분', '주소', '메모', '추가연락처'].forEach(function(k){ if (p[k] !== undefined) row[k] = p[k]; });
-    row.수정일 = new Date().toISOString().slice(0, 10);
+    row.수정일 = nxLocalDateStr_();
     return Object.assign(row, extra || {});
   }
   function ccLocalUpsert_(row, isNew){
@@ -96,7 +125,7 @@
     var ccSeqNow_ = ++ccLoadSeq_;
     callGas('client_get_clients', {}).then(function(res){
       if (ccSeqNow_ !== ccLoadSeq_) return; // 그사이 다시 불러옴 — 늦게 온 답이 새 목록을 덮지 않게
-      if (res && res.clients && ccSearch_) res.clients = res.clients.filter(function(c){ return String(c.성명 || '').indexOf(ccSearch_) !== -1; }); // [2026-12-02 여는 속도] 찾는 글자가 없으면 함께 쓰는 명단(기기 사본 먼저, 새 값은 뒤에서 — script.html callGas)
+      if (res && res.clients && ccSearch_) res.clients = res.clients.filter(function(c){ return String(c.성명 || '').indexOf(ccSearch_) !== -1 || nxTelHit_(c.전화번호, ccSearch_); }); // [2026-12-02 여는 속도] 찾는 글자가 없으면 함께 쓰는 명단(기기 사본 먼저, 새 값은 뒤에서 — script.html callGas)
       if (res.error || res.success === false){
         clientList.innerHTML = '<div class="log-empty" data-nxfail>' + escapeHtml(res.error || res.message || '불러오지 못했습니다.') + '</div>';
         return;
@@ -245,7 +274,7 @@
       listEl.innerHTML = listEl._contacts.map(function(p, i){
         return '<div style="display:flex; align-items:center; gap:6px; padding:2px 0;">' +
           '<span>' + escapeHtml(p.이름 || '(이름없음)') + ' · ' + escapeHtml(p.전화번호) + '</span>' +
-          '<span class="cc-extra-del" data-idx="' + i + '" style="cursor:pointer; color:var(--sub);" title="삭제">✕</span>' +
+          '<span class="cc-extra-del" data-idx="' + i + '" style="cursor:pointer; color:var(--sub);" title="지우기">✕</span>' +
           '</div>';
       }).join('');
       listEl.querySelectorAll('.cc-extra-del').forEach(function(el){
@@ -352,7 +381,7 @@
         주민등록번호: document.getElementById('ccNewRrn').value.trim(),
         메모: document.getElementById('ccNewMemo').value.trim()
       };
-      var newRow = ccLocalRow_(newPayload, { 등록일: new Date().toISOString().slice(0, 10), 주민번호등록됨: !!newPayload.주민등록번호 });
+      var newRow = ccLocalRow_(newPayload, { 등록일: nxLocalDateStr_(), 주민번호등록됨: !!newPayload.주민등록번호 });
       nxSaveLater_('client_create_client', newPayload, { key: 'client_' + newPayload.id, label: 성명 + ' 고객 등록', patch: [{ list: 'clients', op: 'upsert', id: newPayload.id, row: newRow }],
         onFail: function(){ ccLocalDrop_(newPayload.id); }, redo: function(){ ccLocalUpsert_(newRow, false); } });
       showToast('고객을 등록했습니다.', 'success');
@@ -385,12 +414,15 @@
       // [2026.11.01 화면 정비] 세무사님 "정보·도구 유기적 배치" — 이름표 없이 칸만 늘어서 무엇이 무슨 칸인지 몰랐던 것을
       //  이름표 붙은 두 줄로(① 성명·구분 + 저장·문자·삭제 ② 전화·주소·주민번호), 추가 연락처는 그 아래. 칸 id는 그대로.
       // [2026.11.01 화면구조 개편 ④] 세무사님 "권장안대로 하마"(견본 ② 고객 한 사람 화면) — 넓으면 두 칸: 왼쪽 기본, 오른쪽 사건·흐름·돈. 칸 id·배선은 그대로
+      // [2027-01-02] 넓은 화면에서 기본 칸을 접어 두는 동안 누구인지·전화·메모 첫 줄이 맨 위에 보이게(framedesk.html 모양)
+      '<div class="cc-top"><b>' + escapeHtml(c.성명 || '') + '</b>' + (c.전화번호 ? '<span>' + escapeHtml(c.전화번호) + '</span>' + nxTelBtn_(c.전화번호) : '') + (String(c.메모 || '').trim() ? '<span class="m" title="' + escapeHtml(c.메모) + '">' + escapeHtml(String(c.메모).trim().split('\n')[0]) + '</span>' : '') + '</div>' +
       '<div class="cc-board"><div class="cc-col"><div class="ch-col-h">기본</div>' +
       '<div class="nx-form-row" style="margin-top:0;">' +
       '<input type="text" id="ccEditName" placeholder="성명" value="' + escapeHtml(c.성명 || '') + '" size="' + Math.max(6, String(c.성명 || '').length + 2) + '" style="font-weight:700; font-size:15px;">' +
       '<span class="nx-fl">구분 <select id="ccEditType">' + CLIENT_TIER_OPTIONS_.map(function(t){ return '<option value="' + t + '"' + (t === (c.구분 || '보통') ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select></span>' +
-      '<span style="margin-left:auto; display:inline-flex; gap:6px;">' +
+      '<span style="margin-left:auto; display:inline-flex; flex-wrap:wrap; gap:6px;">' +
       '<button type="button" id="ccSaveClient" class="save-btn">저장</button>' +
+      nxTelBtn_(c.전화번호, 'ghost-btn') +
       '<button type="button" id="ccSendSms" class="ghost-btn" title="이 고객에게 문자를 보냅니다(현금영수증 등 파일 링크를 메시지에 붙여넣어 같이 보낼 수 있습니다)">문자</button>' +
       '<button type="button" id="ccSendCard" class="ghost-btn" title="전자명함 주소를 적은 문자 창을 엽니다 — 보내기는 직접 누르십니다">명함</button>' +
       '<button type="button" id="ccEumOpen" class="ghost-btn" title="이 고객의 이음챗 대화방을 엽니다 — 아직 방이 없으면 이 이름·번호로 먼저 엽니다(고객은 홈페이지 이음챗에서 같은 이름·번호로 본인 확인을 하면 이 방으로 들어옵니다)">이음챗</button>' + // [2026-12-01] 세무사님이 고객 방을 먼저 연다
@@ -477,17 +509,17 @@
     });
 
     container.querySelector('#ccDeleteClient').addEventListener('click', function(){
-      nxConfirm_('"' + c.성명 + '" 고객을 삭제할까요? 수금 내역은 남아있지만 이 고객과의 연결은 끊어집니다.').then(function(ok){
+      nxConfirm_('「' + c.성명 + '」 고객을 지울까요?\n\n되돌릴 수 없습니다. 수금 내역은 남지만 이 고객과 이어진 것은 끊어집니다.', '고객 지우기', { ok: '지우기', danger: true }).then(function(ok){
       if (!ok) return;
       // [2026.11.03 전수조사 다시] 진행 중 사건 확인은 화면이 이미 가진 사건 목록으로(서버 확인과 같은 기준: 고객ID 같고 상태 ≠ 완료),
       //  확인을 받으면 화면에서 바로 빼고 서버엔 뒤에서 보낸다(실패하면 다시 넣고 붉은 띠)
       function sendDelete_(){
         var before = Object.assign({}, c);
-        nxSaveLater_('client_delete_client', { id: c.id, force: true }, { key: 'client_' + c.id, label: (c.성명 || '고객') + ' 삭제', patch: [{ list: 'clients', op: 'delete', id: c.id }],
+        nxSaveLater_('client_delete_client', { id: c.id, force: true }, { key: 'client_' + c.id, label: (c.성명 || '고객') + ' 지우기', patch: [{ list: 'clients', op: 'delete', id: c.id }],
           onFail: function(){ ccLocalUpsert_(before, false); }, redo: function(){ ccLocalDrop_(before.id); } });
         clients = clients.filter(function(x){ return x.id !== c.id; });
         renderClientList(); updateClientNameOptions_();
-        showToast('삭제했습니다.', 'success');
+        showToast('지웠습니다.', 'success');
         if (container === clientDetail){
           selectedClientId = null;
           clientDetail.innerHTML = '<div class="explorer-status">목록에서 고객을 고르거나 「새 고객」을 눌러주세요.</div>';
@@ -498,8 +530,8 @@
         if (!active.length) { sendDelete_(); return; }
         // [2026.09 버그수정] 진행 중인 사건이 있는 고객을 경고 없이 지우면 그 사건의
         // 고객 연결이 끊겨 "빠른보기"가 에러를 냈다 — 한 번 더 명확히 확인받는다.
-        nxConfirm_('진행 중인 사건이 있습니다: ' + active.join(', ') + '\n\n그래도 삭제할까요?').then(function(ok2){ if (ok2) sendDelete_(); });
-      }).catch(function(){ showToast('사건 목록을 받지 못해 삭제를 멈췄습니다 — 잠시 뒤 다시 눌러 주세요.', 'error'); });
+        nxConfirm_('「' + c.성명 + '」 님은 진행 중인 사건이 있습니다: ' + active.join(', ') + '\n\n그래도 지울까요?', '고객 지우기', { ok: '그래도 지우기', danger: true }).then(function(ok2){ if (ok2) sendDelete_(); });
+      }).catch(function(){ showToast('사건 목록을 받지 못해 지우기를 멈췄습니다 — 잠시 뒤 다시 눌러 주세요.', 'error'); });
       });
     });
 
@@ -508,7 +540,7 @@
       if (newPaymentFormWrap.style.display === 'none'){
         newPaymentFormWrap.style.display = 'flex';
         newPaymentFormWrap.innerHTML =
-          '<input type="date" id="ccNewPayDate" title="날짜(생략하면 오늘)">' +
+          '<input type="date" id="ccNewPayDate" title="날짜" value="' + nxLocalDateStr_() + '">' +
           '<input title="금액(원)" type="number" id="ccNewPayAmount" placeholder="금액" size="8">' +
           '<select title="증빙" id="ccNewPayReceipt">' +
           '<option value="">수취증빙 선택</option>' +
@@ -519,6 +551,7 @@
           '<select id="ccNewPayCase"><option value="">사건 선택 안 함</option></select>' +
           '<button type="button" id="ccAddPayment" class="save-btn">추가</button>' +
           '<button type="button" id="ccAddPaymentCancel" class="ghost-btn">취소</button>';
+        nxMoneyBox_(newPaymentFormWrap.querySelector('#ccNewPayAmount'));
         callGas('work_get_cases', {}).then(function(res){
           var mine = (res.cases || []).filter(function(wc){ return wc.고객ID === c.id; });
           var sel = newPaymentFormWrap.querySelector('#ccNewPayCase');
@@ -526,12 +559,11 @@
         }).catch(function(){});
         newPaymentFormWrap.querySelector('#ccAddPaymentCancel').addEventListener('click', function(){ newPaymentFormWrap.style.display = 'none'; newPaymentFormWrap.innerHTML = ''; });
         newPaymentFormWrap.querySelector('#ccAddPayment').addEventListener('click', function(){
-          var amount = newPaymentFormWrap.querySelector('#ccNewPayAmount').value;
-          if (!amount){ showToast('금액을 입력해주세요.', 'warning'); return; }
+          nxMoneyAsk_(newPaymentFormWrap.querySelector('#ccNewPayAmount')).then(function(amount){ if (amount === null) return;
           // [2026.11.03 전수조사 다시] 화면 먼저 — 번호를 화면이 정해 수금 줄을 바로 넣고 서버엔 뒤에서(같은 번호는 한 번만 들어감)
           var payNew = {
             id: nxNewId_(), 고객ID: c.id, 고객명: c.성명,
-            날짜: newPaymentFormWrap.querySelector('#ccNewPayDate').value || new Date().toISOString().slice(0, 10),
+            날짜: newPaymentFormWrap.querySelector('#ccNewPayDate').value || nxLocalDateStr_(),
             금액: amount,
             수취증빙: newPaymentFormWrap.querySelector('#ccNewPayReceipt').value,
             사건ID: newPaymentFormWrap.querySelector('#ccNewPayCase').value
@@ -540,6 +572,7 @@
           showToast('수금 내역을 추가했습니다.', 'success');
           newPaymentFormWrap.style.display = 'none';
           newPaymentFormWrap.innerHTML = '';
+          });
         });
       } else {
         newPaymentFormWrap.style.display = 'none';
@@ -822,13 +855,13 @@
     row.innerHTML =
       '<div class="log-date">' + escapeHtml(fmtDateShort_(pay.날짜)) + '</div>' +
       '<div class="log-text">' + escapeHtml(amountText) + (pay.수취증빙 ? ' · ' + escapeHtml(pay.수취증빙) : '') + (caseName ? ' · 🗂 ' + escapeHtml(caseName) : '') + '</div>' +
-      '<span class="log-edit" title="수정" style="cursor:pointer; margin-right:6px;">✏️</span>' +
-      '<span class="log-del" title="삭제">✕</span>';
+      '<span class="log-edit" title="고치기" style="cursor:pointer; margin-right:6px;">✏️</span>' +
+      '<span class="log-del" title="지우기">✕</span>';
     row.querySelector('.log-edit').addEventListener('click', function(){ renderPaymentRowEdit_(row, c, pay, container, cases); });
     row.querySelector('.log-del').addEventListener('click', function(){
-      nxConfirm_('이 수금 내역을 삭제할까요?').then(function(ok){
+      nxConfirm_('「' + (c.성명 || '') + '」 님의 ' + fmtDateShort_(pay.날짜) + ' ' + amountText + ' 기록을 지울까요?\n\n되돌릴 수 없습니다.', '수금 지우기', { ok: '지우기', danger: true }).then(function(ok){
         if (!ok) return;
-        ccPaySave_(c, container, 'client_delete_consult_log', { id: pay.id }, null, '수금 삭제', pay);
+        ccPaySave_(c, container, 'client_delete_consult_log', { id: pay.id }, null, '수금 지우기', pay);
       });
     });
   }
@@ -848,10 +881,10 @@
       '<button type="button" class="save-btn payEditSave sm">저장</button>' +
       '<button type="button" class="ghost-btn payEditCancel sm">취소</button>' +
       '</div>';
+    nxMoneyBox_(row.querySelector('.payEditAmount'));
     row.querySelector('.payEditCancel').addEventListener('click', function(){ renderPaymentRowView_(row, c, pay, container, cases); });
     row.querySelector('.payEditSave').addEventListener('click', function(){
-      var amount = row.querySelector('.payEditAmount').value;
-      if (!amount){ showToast('금액을 입력해주세요.', 'warning'); return; }
+      nxMoneyAsk_(row.querySelector('.payEditAmount')).then(function(amount){ if (amount === null) return;
       var payUp = {
         id: pay.id,
         날짜: row.querySelector('.payEditDate').value,
@@ -861,6 +894,7 @@
       };
       ccPaySave_(c, container, 'client_update_consult_log', payUp, Object.assign({}, pay, payUp, { 금액: Number(amount) || 0 }), '수금 고침', pay);
       showToast('저장했습니다.', 'success');
+      });
     });
   }
 
@@ -904,7 +938,7 @@
     function renderGroups(groups){
       var body = overlay.querySelector('#cdaBody');
       if (!groups.length){ body.innerHTML = '<div class="log-empty">이름·전화번호가 겹치는 중복 고객이 없습니다.</div>'; return; }
-      var html = '<div class="taxcalc-result-note" style="margin-bottom:8px;">이름 또는 전화번호가 겹치는 고객 ' + groups.length + '개 그룹입니다. 실제로 같은 사람이 맞으면, 남길 고객을 고르고(라디오) "합치기"를 누르세요 — 나머지 고객에 연결된 사건·자문내역·사건별 관계자 등록이 전부 남긴 고객으로 옮겨지고(my.netax.kr에 보이는 고객명도 같이 정리, 주소·주민등록번호·메모는 남긴 쪽이 비어있으면 합쳐지는 쪽 값으로 채움) 나머지 고객 레코드는 삭제됩니다.</div>';
+      var html = '<div class="taxcalc-result-note" style="margin-bottom:8px;">이름 또는 전화번호가 겹치는 고객 ' + groups.length + '개 그룹입니다. 실제로 같은 사람이 맞으면, 남길 고객을 고르고(라디오) "합치기"를 누르세요 — 나머지 고객에 연결된 사건·자문내역·사건별 관계자 등록이 전부 남긴 고객으로 옮겨지고(my.netax.kr에 보이는 고객명도 같이 정리, 주소·주민등록번호·메모는 남긴 쪽이 비어있으면 합쳐지는 쪽 값으로 채움) 나머지 고객 줄은 지워집니다.</div>';
       groups.forEach(function(g, gi){
         html += '<div style="border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin-bottom:10px;">';
         g.members.forEach(function(m, mi){
@@ -925,7 +959,7 @@
           var keepId = body.querySelector('input[name="cdaKeep' + gi + '"]:checked').value;
           var mergeIds = g.members.map(function(m){ return m.id; }).filter(function(id){ return id !== keepId; });
           var keepMember = g.members.filter(function(m){ return m.id === keepId; })[0];
-          nxConfirm_('"' + keepMember.성명 + '" 하나만 남기고 나머지 ' + mergeIds.length + '명의 사건을 전부 옮긴 뒤 그 고객 레코드를 삭제합니다.\n(되돌릴 수 없습니다.) 계속할까요?').then(function(ok){
+          nxConfirm_('"' + keepMember.성명 + '" 하나만 남기고 나머지 ' + mergeIds.length + '명의 사건을 전부 옮긴 뒤 그 고객 줄을 지웁니다.\n(되돌릴 수 없습니다.) 계속할까요?').then(function(ok){
             if (!ok) return;
             btn.disabled = true;
             callGas('client_merge_clients', { keepId: keepId, mergeIds: mergeIds }).then(function(res){
@@ -985,18 +1019,18 @@
       body.innerHTML =
         '<div class="taxcalc-result-note" style="margin-bottom:8px;">이름이 숫자로만 된 고객 ' + items.length + '명입니다(진행 중인 사건이 연결된 고객은 자동으로 건너뜁니다).</div>' +
         '<ul style="margin:0 0 10px; padding-left:20px; font-size:13.5px;">' + rows + '</ul>' +
-        '<button type="button" id="cdnApplyBtn" class="btn danger">⚠ 위 ' + items.length + '명 삭제(되돌리기 어려움)</button>';
+        '<button type="button" id="cdnApplyBtn" class="btn danger">⚠ 위 ' + items.length + '명 지우기(되돌리기 어려움)</button>';
       body.querySelector('#cdnApplyBtn').addEventListener('click', function(){
-        nxConfirm_(items.length + '명을 고객명단에서 삭제합니다. 계속할까요?').then(function(ok){
+        nxConfirm_(items.length + '명을 고객 명단에서 지울까요?\n\n되돌리기 어렵습니다.', '고객 지우기', { ok: '지우기', danger: true }).then(function(ok){
           if (!ok) return;
-          body.innerHTML = '삭제 중…';
+          body.innerHTML = '지우는 중…';
           callGas('client_delete_numeric_name_clients', { apply: true }).then(function(res){
-            if (res.success === false){ body.innerHTML = '<div class="taxcalc-error">' + (res.message || '삭제 실패') + '</div>'; return; }
-            body.innerHTML = '<div class="taxcalc-result-note">' + res.applied + '명을 삭제했습니다' + (res.skipped ? ' (진행 중인 사건이 있어 ' + res.skipped + '명은 건너뜀)' : '') + '.</div>';
-            showToast(res.applied + '명을 삭제했습니다.' + (res.skipped ? ' ' + res.skipped + '명은 진행 중인 사건이 있어 건너뛰었습니다.' : ''), 'success');
+            if (res.success === false){ body.innerHTML = '<div class="taxcalc-error">' + (res.message || '지우지 못했습니다') + '</div>'; return; }
+            body.innerHTML = '<div class="taxcalc-result-note">' + res.applied + '명을 지웠습니다' + (res.skipped ? ' (진행 중인 사건이 있어 ' + res.skipped + '명은 건너뜀)' : '') + '.</div>';
+            showToast(res.applied + '명을 지웠습니다.' + (res.skipped ? ' ' + res.skipped + '명은 진행 중인 사건이 있어 건너뛰었습니다.' : ''), 'success');
             loadClients();
           }).catch(function(err){
-            body.innerHTML = '<div class="taxcalc-error">삭제 중 오류: ' + (err && err.message ? err.message : err) + '</div>';
+            body.innerHTML = '<div class="taxcalc-error">지우는 중 오류: ' + (err && err.message ? err.message : err) + '</div>';
           });
         });
       });

@@ -465,6 +465,13 @@
   });
 
   var dashDeadlineCases_ = {}; // id → 사건(✓ 완료 단추가 완료 전 점검·저장에 씀)
+  // [2027-01-02] 휴대폰은 마감임박을 카드로 — 사건 이름이 한 줄을 다 쓰고, 기한·유형·상태와 「완료」가 그 아래 한 줄(표는 옆으로 밀어야 완료 단추가 보였다)
+  (function(){ var s = document.createElement('style'); s.textContent =
+    'body.lay-phone #dashDeadlines .list-table, body.lay-phone #dashDeadlines .list-table tbody{ display:block; width:100% !important; }'
+    + 'body.lay-phone #dashDeadlines tr{ display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; padding:10px 2px; border-bottom:1px solid var(--line); } body.lay-phone #dashDeadlines tr:not([data-case-id]){ display:none; }'
+    + 'body.lay-phone #dashDeadlines td{ padding:0; border:0; white-space:normal !important; overflow:visible !important; } body.lay-phone #dashDeadlines td:nth-child(2){ order:-1; flex:0 0 100%; font-weight:700; }'
+    + 'body.lay-phone #dashDeadlines td:nth-child(1):empty::before{ content:attr(data-d); } body.lay-phone #dashDeadlines td:last-child{ margin-left:auto; } body.lay-phone #dashDeadlines [data-dash-done]{ min-height:44px; min-width:64px; }';
+    document.head.appendChild(s); })();
   function loadDashDeadlines(){
     dashCases_().then(function(res){
       var todayStr = dashYmd_(new Date());
@@ -525,7 +532,7 @@
         // [2026.10.31] 기한 지남은 빨간 굵은 글자로만(⏰ 아이콘은 같은 뜻을 되풀이)
         var dateCell = (c.법정일 === prevDeadlineDate) ? '' : esc(dashYmdWd_(c.법정일));
         prevDeadlineDate = c.법정일;
-        html += '<tr data-case-id="' + esc(c.id) + '" style="cursor:pointer;' + (isHold ? ' opacity:0.55;' : '') + '" title="눌러서 개요로 이동"><td style="' + nowrap + (overdue ? ' color:#b3261e; font-weight:700;' : '') + '">' + dateCell + '</td><td style="' + ellipsis + '" title="' + esc(c.사건명) + '">' + esc(c.사건명) +
+        html += '<tr data-case-id="' + esc(c.id) + '" style="cursor:pointer;' + (isHold ? ' opacity:0.55;' : '') + '" title="눌러서 개요로 이동"><td style="' + nowrap + (overdue ? ' color:#b3261e; font-weight:700;' : '') + '" data-d="' + esc(dashYmdWd_(c.법정일)) + '">' + dateCell + '</td><td style="' + ellipsis + '" title="' + esc(c.사건명) + '">' + esc(c.사건명) +
           '</td><td style="' + ellipsis + '">' + esc(c.업무유형||c.세목||'') + '</td><td style="' + nowrap + '">' + (isHold ? '⏸ ' : '') + esc(c.상태) + '</td>' +
           // [2026.10.29] 세무사님 "대시보드에서 진행을 즉시 완료로 변경할 수 있거나…" — 줄 누르기(처리개요로 이동)와 따로, 이 단추는 그 자리에서 완료 처리
           '<td style="' + nowrap + '"><button type="button" class="ghost-btn sm" data-dash-done="' + esc(c.id) + '" title="사건 목록으로 가지 않고 이 자리에서 완료로 바꿉니다(완료 전 점검·완료일 입력은 사건 목록과 같음)">완료</button></td></tr>';
@@ -558,10 +565,13 @@
     if (doneBtn){
       var dc = dashDeadlineCases_[doneBtn.getAttribute('data-dash-done')];
       if (!dc || typeof nxCompleteCaseQuick_ !== 'function') return;
-      doneBtn.disabled = true; doneBtn.textContent = '확인 중…';
-      nxCompleteCaseQuick_(dc).then(function(updated){
-        if (updated){ loadDashDeadlines(); return; }
-        doneBtn.disabled = false; doneBtn.textContent = '완료';
+      nxConfirm_('「' + (dc.사건명 || dc.고객명) + '」 사건을 완료로 바꿀까요?\n\n다음 창에서 완료한 날짜를 적습니다.', '사건 완료', { ok: '완료로 바꾸기' }).then(function(ok){
+        if (!ok) return;
+        doneBtn.disabled = true; doneBtn.textContent = '확인 중…';
+        nxCompleteCaseQuick_(dc).then(function(updated){
+          if (updated){ loadDashDeadlines(); return; }
+          doneBtn.disabled = false; doneBtn.textContent = '완료';
+        });
       });
       return;
     }
@@ -902,7 +912,7 @@
   });
   document.getElementById('dashEvDel').addEventListener('click', function(){
     var id = document.getElementById('dashEvId').value; if (!id) return;
-    nxConfirm_('「' + document.getElementById('dashEvTitle').value + '」 일정을 지울까요?', '일정 지우기').then(function(ok){
+    nxConfirm_('「' + document.getElementById('dashEvTitle').value + '」 일정을 지울까요?', '일정 지우기', { ok: '지우기', danger: true }).then(function(ok){
       if (!ok) return;
       // [2026-12-03 체감속도 4차] 줄을 바로 빼고 서버는 뒤에서 — 실패하면 되돌린다
       var before = dashCalItems_.slice(), seq = ++dashCalSeq_;
@@ -959,7 +969,7 @@
     return '<div class="log-entry" data-task-id="' + esc(t.id) + '" style="align-items:flex-start;">'
       // [2026-11-14] 세무사님 "엑스버튼을 완료버튼 옆으로 옮기자" — 완료(체크)·삭제(✕)를 줄 맨 앞에 나란히(제목 길이 따라 ✕ 자리가 움직이지 않게).
       + '<div style="flex:0 0 auto; display:flex; align-items:center; gap:2px;"><input type="checkbox" class="dashTaskDone" title="완료" ' + (done ? 'checked' : '') + '>'
-      + '<button type="button" class="log-del dashTaskDel" title="삭제">✕</button></div>'
+      + '<button type="button" class="log-del dashTaskDel" title="지우기">✕</button></div>'
       + '<div class="log-text" style="flex:0 1 auto; cursor:pointer; display:flex; flex-wrap:wrap; align-items:baseline; gap:0 8px;" title="눌러서 수정">'
       + '<span style="' + (done ? 'text-decoration:line-through; color:var(--sub);' : '') + '">' + esc(t.제목) + '</span>'
       + (t.마감일 ? '<span style="font-size:12px; white-space:nowrap; ' + (overdue ? 'color:#b3261e; font-weight:700;' : 'color:var(--sub);') + '">📌 ' + esc(t.마감일) + '</span>' : '')
@@ -1091,9 +1101,9 @@
       return;
     }
     if (e.target.classList.contains('dashTaskDel')){
-      nxConfirm_('"' + t.제목 + '" 할일을 삭제할까요?').then(function(ok){
+      nxConfirm_('「' + t.제목 + '」 할일을 지울까요?\n\n되돌릴 수 없습니다.', '할일 지우기', { ok: '지우기', danger: true }).then(function(ok){
         if (!ok) return;
-        dashTaskSave_(taskId, {}, null, '할일 삭제 — ' + t.제목);
+        dashTaskSave_(taskId, {}, null, '할일 지우기 — ' + t.제목);
       });
       return;
     }

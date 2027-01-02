@@ -11,7 +11,7 @@
        찾기·새 메모·양식·보기는 글일 때만(memo-text-only). 태그 칩은 따로 줄 없이 찾기 목록 맨 위(#memoTagChips). 서식 줄·펜 도구 줄(편집 메뉴)은 그대로.
        글자 숨김 장치(tb-row의 tb-tx-off)는 이 줄에 걸지 않는다 — 단추가 글자뿐이라 숨기면 빈 단추가 된다. -->
   <div class="memo-toolbar" id="memoTopBar">
-    <button type="button" id="memoModeBtn" class="memo-mode-btn" title="글로 적는 중 — 누르면 손글씨로">글</button>
+    <span id="memoModeSeg" role="group" aria-label="적는 방법"><button type="button" data-memo-mode="text">글</button><button type="button" data-memo-mode="hand">손글씨</button></span>
     <div class="memo-search-wrap memo-text-only">
       <input type="text" id="memoSearch" class="nx-find" placeholder="일반메모 찾기" title="저장된 일반메모 찾아 열기(누르면 목록·#태그)" autocomplete="off">
       <div class="memo-search-dropdown" id="memoSearchDropdown">
@@ -22,9 +22,28 @@
     <button type="button" id="memoBtnNew" class="ghost-btn memo-text-only" title="적던 글을 비우고 새로 적기">새 메모</button>
     <select id="memoTplSelect" class="memo-text-only" title="의뢰서 양식을 이 칸에 불러옵니다"><option value="">양식</option></select>
     <button type="button" id="memoBtnPreview" class="ghost-btn memo-view-btn memo-text-only" title="창보기: 편집창 (누르면 미리보기)">◧</button>
+    <button type="button" id="memoBtnDel" class="ghost-btn memo-text-only" title="불러온 메모를 휴지통으로 보냅니다" hidden>지우기</button>
     <span style="flex:1"></span>
     <button type="button" id="memoBtnSave" class="save-btn" title="저장 — 누르면 「사건에 넣기 / 일반메모로」 중에서 고릅니다(불러온 일반메모를 고치는 중이면 그 메모에 바로 저장)">저장</button>
   </div>
+  <div id="memoFail" hidden></div>
+  <style>
+    /* [2027-01-02] 「글 | 손글씨」 두 칸 단추 · 손글씨 도구 이름 · 종이(돌려도 비율이 그대로인 그림판) */
+    #memoModeSeg{ display:inline-flex; flex:none; border:1.5px solid var(--navy); border-radius:6px; overflow:hidden; }
+    #memoModeSeg button{ font:inherit; font-size:13.5px; font-weight:700; height:var(--ctl-h); min-width:44px; padding:0 10px; border:0; background:var(--panel); color:var(--navy); cursor:pointer; white-space:nowrap; }
+    #memoModeSeg button.on{ background:var(--navy); color:#fff; }
+    body:is(.lay-phone, .lay-tablet) #memoModeSeg button{ height:44px; }
+    #memoFail{ padding:8px 12px; }
+    #noteTb .note-tb-btn{ width:auto !important; min-width:46px; height:46px !important; padding:3px 4px; flex-direction:column; gap:4px; font-size:15px; font-weight:400; }
+    #noteTb .note-tb-btn[data-nm]::before{ content:attr(data-nm); order:2; font-size:12px; white-space:nowrap; }
+    #btnNoteFinger{ font-size:13.5px !important; padding:3px 10px !important; } #btnNoteFinger[hidden]{ display:none; }
+    #noteCanvasWrap{ background:#d9dee7; }
+    #noteZoomInner{ background:#fff; }
+    #noteZoomInner.note-bg-dot{ background-image:radial-gradient(#b8c3d6 1.2px, transparent 1.4px); background-size:20px 20px; }
+    #noteZoomInner.note-bg-ruled{ background-image:repeating-linear-gradient(to bottom, transparent, transparent 27px, #cfd8e8 28px); }
+    #noteZoomInner.note-bg-grid{ background-image:repeating-linear-gradient(to bottom, transparent, transparent 27px, #dfe6f2 28px), repeating-linear-gradient(to right, transparent, transparent 27px, #dfe6f2 28px); }
+    #memoReqNow:empty{ display:none; } #memoReqNow button{ width:100%; white-space:normal; }
+  </style>
   <div id="memoTextPane" class="memo-pane">
   <!-- [2026.09 신규] 서식 빠른삽입 툴바 + 마크다운 문법 도움말 — reportwriter.html(작성관리)의
        #mdHelpBar/#mdHelpModal과 같은 방식(떠다니는 도움말 패널)이지만, 같은 페이지에 두 화면이
@@ -82,22 +101,23 @@
        묶음 단추(.note-grp): 몸을 누르면 그 묶음에서 마지막에 쓴 도구를 쥠 · 오른쪽 아래 ▾ 자리를 누르거나 쥔 묶음을 한 번 더 누르면 목록(#notePop).
        왼쪽 고치는 도구(쓰기·지우기·도형·선택·넣기·색·굵기·↩↪) …… 오른쪽 보기 도구(배경·확대·쪽). 단추는 글 편집 줄과 같은 한 크기. -->
   <div class="note-tb" id="noteTb">
-    <button type="button" class="note-tb-btn note-grp" data-grp="write" title="쓰기">✏️</button>
-    <button type="button" class="note-tb-btn note-grp" data-grp="erase" title="지우기">🧽</button>
-    <button type="button" class="note-tb-btn note-grp" data-grp="shape" title="도형">╱</button>
-    <button type="button" class="note-tb-btn note-grp" data-grp="select" title="선택">⬚</button>
-    <button type="button" class="note-tb-btn note-grp" data-grp="insert" title="넣기">T</button>
-    <button type="button" class="note-tb-btn note-grp" data-grp="color" title="색"><span class="note-color-dot" id="noteColorDot"></span></button>
-    <button type="button" class="note-tb-btn note-grp" data-grp="width" title="굵기"><span class="note-width-bar" id="noteWidthBar"></span></button>
-    <button type="button" id="btnNoteUndo" class="note-tb-btn" title="되돌리기">↩</button>
-    <button type="button" id="btnNoteRedo" class="note-tb-btn" title="다시실행">↪</button>
+    <button type="button" class="note-tb-btn note-grp" data-grp="write" data-nm="쓰기" title="쓰기">✏️</button>
+    <button type="button" class="note-tb-btn note-grp" data-grp="erase" data-nm="지우기" title="지우기">🧽</button>
+    <button type="button" class="note-tb-btn note-grp" data-grp="shape" data-nm="도형" title="도형">╱</button>
+    <button type="button" class="note-tb-btn note-grp" data-grp="select" data-nm="선택" title="선택">⬚</button>
+    <button type="button" class="note-tb-btn note-grp" data-grp="insert" data-nm="넣기" title="넣기">T</button>
+    <button type="button" class="note-tb-btn note-grp" data-grp="color" data-nm="색" title="색"><span class="note-color-dot" id="noteColorDot"></span></button>
+    <button type="button" class="note-tb-btn note-grp" data-grp="width" data-nm="굵기" title="굵기"><span class="note-width-bar" id="noteWidthBar"></span></button>
+    <button type="button" id="btnNoteUndo" class="note-tb-btn" data-nm="되돌리기" title="되돌리기">↩</button>
+    <button type="button" id="btnNoteRedo" class="note-tb-btn" data-nm="다시" title="되돌린 것을 다시 하기">↪</button>
+    <button type="button" id="btnNoteFinger" class="note-tb-btn" aria-pressed="false" hidden>손가락으로도 쓰기</button>
     <span class="note-tb-right"><!-- 보기 도구 한 덩어리 — 좁아서 꺾여도 함께 오른쪽 -->
-    <button type="button" class="note-tb-btn note-grp" data-grp="bg" title="배경">▦</button>
-    <button type="button" class="note-tb-btn note-grp" data-grp="zoom" title="확대">🔍</button>
-    <button type="button" id="btnNotePrevPage" class="note-tb-btn" title="이전 쪽">◀</button>
+    <button type="button" class="note-tb-btn note-grp" data-grp="bg" data-nm="배경" title="배경">▦</button>
+    <button type="button" class="note-tb-btn note-grp" data-grp="zoom" data-nm="확대" title="확대">🔍</button>
+    <button type="button" id="btnNotePrevPage" class="note-tb-btn" data-nm="이전" title="이전 쪽">◀</button>
     <span id="notePageIndicator" class="note-tb-page">1/1</span>
-    <button type="button" id="btnNoteNextPage" class="note-tb-btn" title="다음 쪽(마지막 쪽에서는 새 쪽)">▶</button>
-    <button type="button" class="note-tb-btn note-grp" data-grp="page" title="쪽 — 넣기·복사·지우기">📄</button>
+    <button type="button" id="btnNoteNextPage" class="note-tb-btn" data-nm="다음" title="다음 쪽(마지막 쪽에서는 새 쪽)">▶</button>
+    <button type="button" class="note-tb-btn note-grp" data-grp="page" data-nm="쪽" title="쪽 — 넣기·복사·지우기">📄</button>
     </span>
     <input type="color" id="notePenColor" value="#1a1a2e" tabindex="-1" aria-hidden="true" style="position:absolute; width:0; height:0; opacity:0; pointer-events:none; border:0; padding:0;">
     <input type="file" id="noteBgFileInput" accept="image/*" style="display:none;">
@@ -139,7 +159,14 @@
     <span class="modal-close" id="memoReqApplyClose" title="닫기" style="position:absolute; top:10px; right:10px; color:var(--sub); background:var(--panel);">✕</span>
     <div style="font-weight:700; color:var(--navy); font-size:13.5px; padding-right:24px;">사건에 넣기</div>
     <div id="memoReqApplyDesc" style="font-size:12px; color:var(--sub);">새 사건으로 등록하거나 이미 있는 사건을 고르면, 적은 내용을 그 사건의 의뢰서 파일 맨 앞에 상담기록으로 쌓습니다.</div>
-    <div style="font-weight:700; color:var(--navy); font-size:13.5px;">새 사건으로 등록</div>
+    <div id="memoReqNow"></div>
+    <div style="font-weight:700; color:var(--navy); font-size:13.5px;">이미 있는 사건에 넣기</div>
+    <input type="search" id="memoReqCaseFind" placeholder="사건·고객 이름으로 찾기" aria-label="사건 찾기" autocomplete="off" style="box-sizing:border-box; min-height:36px;">
+    <select id="memoReqApplyCaseSelect" aria-label="넣을 사건" style="box-sizing:border-box;"><option value="">사건 선택</option></select>
+    <div style="display:flex; gap:8px; justify-content:flex-end;">
+      <button type="button" id="memoReqApplyConfirm" class="save-btn">이 사건에 넣기</button>
+    </div>
+    <div style="border-top:1px dashed var(--line); margin:6px 0 2px; padding-top:10px; font-weight:700; color:var(--navy); font-size:13.5px;">또는 — 새 사건으로 등록</div>
     <label style="font-size:12px; color:var(--sub); align-self:flex-start;">고객명(의뢰인) *<br><input type="text" id="memoReqNewCustomer" size="10" placeholder="필수"></label>
     <label style="font-size:12px; color:var(--sub); align-self:flex-start;">납세자<br><input type="text" id="memoReqNewTaxpayer" size="10" placeholder="의뢰인과 다른 경우만"></label>
     <select title="세목" id="memoReqNewSemok" style="box-sizing:border-box;">
@@ -155,11 +182,6 @@
     <div style="display:flex; gap:8px; justify-content:flex-end;">
       <button type="button" id="memoReqNewCaseConfirm" class="save-btn">등록하고 넣기</button>
       <button type="button" id="memoReqApplyCancel" class="ghost-btn">취소</button>
-    </div>
-    <div style="border-top:1px dashed var(--line); margin:6px 0 2px; padding-top:10px; font-weight:700; color:var(--navy); font-size:13.5px;">또는 — 이미 있는 사건에 넣기</div>
-    <select id="memoReqApplyCaseSelect" style="box-sizing:border-box;"><option value="">사건 선택</option></select>
-    <div style="display:flex; gap:8px; justify-content:flex-end;">
-      <button type="button" id="memoReqApplyConfirm" class="save-btn">이 사건에 넣기</button>
     </div>
   </div>
 </div>
@@ -384,10 +406,36 @@
 
   function initMemoText(){
     if (typeof memoEnsureTemplates_ === 'function') memoEnsureTemplates_(); // [2026.11.14] 「양식」 목록(처음 한 번)
-    if (memoTextLoaded) return;
     memoTextLoaded = true;
-    refreshGeneralMemoList();
+    refreshGeneralMemoList(); // 들어올 때마다 — 지난 목록이 먼저 보이고 뒤에서 다시 읽는다(적는 글에는 손대지 않음)
   }
+  // [2027-01-02] 적던 메모가 있으면 다른 메모·새 메모로 옮기기 전에 여쭌다. memoBase_ = 불러오거나 저장한 그대로의 글
+  var memoBase_ = '';
+  function memoDirty_(){ var t = memoText.value; return t !== memoBase_ && !!(t.trim() || editingGeneralMemoFile); }
+  function memoLeave_(go){
+    if (!memoDirty_()){ go(); return; }
+    nxAsk3_(editingGeneralMemoFile ? '「' + editingGeneralMemoFile.name.replace(/\.md$/i, '') + '」 메모에 고친 것이 있습니다.' : '저장하지 않은 메모가 있습니다.').then(function(v){
+      if (v === 'drop') go();
+      else if (v === 'save'){ if (editingGeneralMemoFile) saveOverExistingGeneralMemo_().then(function(ok){ if (ok) go(); }); else document.getElementById('memoBtnSave').click(); }
+    });
+  }
+  // 불러온 메모를 고치는 중일 때만 「지우기」가 보인다
+  function memoEditing_(file){ editingGeneralMemoFile = file || null; document.getElementById('memoBtnDel').hidden = !file; }
+  function memoDelete_(file, row){
+    nxConfirm_('「' + file.name.replace(/\.md$/i, '') + '」 메모를 지울까요?\n\n휴지통으로 갑니다(드라이브 휴지통에서 30일 안에 되돌릴 수 있습니다).', '메모 지우기', { ok: '지우기', danger: true }).then(function(ok){
+      if (!ok) return;
+      // [2026.11.03 전수조사 다시] 줄은 바로 빼고 휴지통 보내기는 보낼 함으로 뒤에서 — 받으면 목록을 다시 받고, 실패하면 줄이 다시 보인다
+      var gone = comboEntries.filter(function(x){ return x.file.id === file.id; }), hide = function(){ if (row) row.style.display = 'none'; comboEntries = comboEntries.filter(function(x){ return x.file.id !== file.id; }); };
+      hide();
+      // [2026.09 버그수정] 지금 편집 중인 메모를 지우면 편집 상태도 비운다(휴지통 파일에 조용히 다시 쓰이던 것)
+      if (editingGeneralMemoFile && editingGeneralMemoFile.id === file.id){ memoEditing_(null); memoText.value = ''; memoBase_ = ''; }
+      toast('휴지통으로 보냈습니다.');
+      nxSaveLater_('deleteItem', { id: file.id, type: 'file' }, { key: 'drive_' + file.id, label: '메모 지우기 — ' + file.name,
+        onDone: function(){ refreshGeneralMemoList(); },
+        onFail: function(){ if (row) row.style.display = ''; comboEntries = gone.concat(comboEntries); }, redo: hide });
+    });
+  }
+  document.getElementById('memoBtnDel').addEventListener('click', function(){ if (editingGeneralMemoFile) memoDelete_(editingGeneralMemoFile); });
 
   function memoPreviewLine_(content){
     var line = (content || '').split('\n').map(function(l){ return l.replace(/^#+\s*/, '').trim(); }).find(function(l){ return l; }) || '';
@@ -459,10 +507,12 @@
   }
 
   function refreshGeneralMemoList(){
-    comboEntries = [];
+    var failEl = document.getElementById('memoFail');
     return generalMemoPath_().then(function(path){
       return nxSwr_('listGeneralMemos', { path: path }, function(){ refreshGeneralMemoList(); }); /* [2026-12-02 여는 속도] 지난 값 먼저 */
     }).then(function(listing){
+      if (!listing || listing.error) throw new Error((listing && listing.error) || '답이 비어 있음');
+      failEl.hidden = true; failEl.innerHTML = ''; comboEntries = [];
       allNotebooks = listing.notebooks || [];
       (listing.files || []).forEach(function(f){
         var parsed = parseFrontMatterTags_(f.content);
@@ -479,7 +529,9 @@
       });
       renderNotebookSelect_();
       renderTagChips_();
-    }).catch(function(){ /* 폴더가 아직 없으면 빈 목록 */ });
+    }).catch(function(e){ // 못 읽은 것을 「메모 없음」으로 보이지 않는다(폴더가 아직 없으면 서버가 빈 목록을 준다)
+      failEl.hidden = false; failEl.innerHTML = '<span data-nxfail style="color:var(--danger);">저장된 메모 목록을 읽지 못했습니다. ' + escapeHtml(nxErrText_(e)) + '</span> <button type="button" class="ghost-btn" onclick="refreshGeneralMemoList()">다시 읽기</button>';
+    });
   }
 
   function renderMemoSearchDropdown_(results){
@@ -491,7 +543,7 @@
       if (!hasTags_){ memoSearchDropdown.style.display = 'none'; return; }
       var none = document.createElement('div');
       none.className = 'memo-search-row'; none.style.cssText = 'color:var(--sub); cursor:default;';
-      none.textContent = (activeTagFilter || memoSearch.value.trim()) ? '맞는 메모가 없습니다.' : '저장된 일반메모가 없습니다.';
+      none.textContent = !document.getElementById('memoFail').hidden ? '메모 목록을 읽지 못했습니다 — 위의 「다시 읽기」를 누르세요.' : (activeTagFilter || memoSearch.value.trim()) ? '맞는 메모가 없습니다.' : '저장된 일반메모가 없습니다.';
       memoSearchList.appendChild(none);
       memoSearchDropdown.style.display = 'block';
       return;
@@ -511,25 +563,15 @@
         previewSpan.textContent = entry.preview;
         labelWrap.appendChild(previewSpan);
       }
-      labelWrap.addEventListener('click', function(){ selectMemoEntry_(entry); });
+      labelWrap.addEventListener('click', function(){ memoLeave_(function(){ selectMemoEntry_(entry); }); });
       row.appendChild(labelWrap);
       var delBtn = document.createElement('button');
-      delBtn.type = 'button'; delBtn.textContent = '🗑'; delBtn.title = '이 메모 삭제(휴지통으로 이동)';
+      delBtn.type = 'button'; delBtn.textContent = '🗑'; delBtn.title = '이 메모 지우기(휴지통으로)';
       delBtn.style.cssText = 'flex-shrink:0; border:none; background:none; cursor:pointer; font-size:13.5px; color:var(--sub);';
       delBtn.addEventListener('mousedown', function(e){ e.preventDefault(); });
       delBtn.addEventListener('click', function(e){
         e.stopPropagation();
-        nxConfirm_('"' + entry.file.name + '" 메모를 삭제할까요?(휴지통으로 이동)').then(function(ok){
-        if (!ok) return;
-        // [2026.11.03 전수조사 다시] 줄은 바로 빼고 휴지통 보내기는 보낼 함으로 뒤에서 — 받으면 목록을 다시 받고, 실패하면 줄이 다시 보인다
-        row.style.display = 'none';
-        if (editingGeneralMemoFile && editingGeneralMemoFile.id === entry.file.id) editingGeneralMemoFile = null;
-        toast('삭제했습니다.');
-        nxSaveLater_('deleteItem', { id: entry.file.id, type: 'file' }, { key: 'drive_' + entry.file.id, label: '메모 삭제 — ' + entry.file.name,
-          onDone: function(){ refreshGeneralMemoList().then(function(){ memoSearch.dispatchEvent(new Event('input')); }).catch(function(){}); },
-          onFail: function(){ row.style.display = ''; }, redo: function(){ row.style.display = 'none'; } });
-        // [2026.09 버그수정] 지금 편집 중인 메모를 지우면 편집 상태도 비운다(휴지통 파일에 조용히 다시 쓰이던 것) — 위에서 바로 비움
-        });
+        memoDelete_(entry.file, row);
       });
       row.appendChild(delBtn);
       memoSearchList.appendChild(row);
@@ -569,8 +611,8 @@
     memoSearchDropdown.style.display = 'none';
     if (!entry) return;
     exitMemoPreview_();
-    memoText.value = entry.content || '';
-    editingGeneralMemoFile = entry.file;
+    memoText.value = entry.content || ''; memoBase_ = memoText.value;
+    memoEditing_(entry.file);
     // [2026.09 신규] 다른 노트북의 메모를 열면 "저장 위치"도 그 노트북으로 맞춰준다 —
     // 이 메모를 계속 고쳐 쓰는 동안 새로 캡처하는 메모도 자연스럽게 같은 자리에 쌓이게.
     currentNotebookPath = entry.notebookPath || [];
@@ -581,33 +623,30 @@
   document.getElementById('memoBtnNew').addEventListener('click', function(){
     var proceedNewMemo_ = function(){
       exitMemoPreview_();
-      memoText.value = '';
-      editingGeneralMemoFile = null;
+      memoText.value = ''; memoBase_ = '';
+      memoEditing_(null);
       if (typeof memoReqSelectedTemplate_ !== 'undefined') memoReqSelectedTemplate_ = null; // [2026.11.14] 불러온 양식도 비움
       var tplSel_ = document.getElementById('memoTplSelect'); if (tplSel_) tplSel_.value = '';
       memoSearch.value = '';
       memoSearchDropdown.style.display = 'none';
       memoText.focus();
     };
-    if (memoText.value.trim()){
-      nxConfirm_('저장하지 않은 내용이 있습니다. 새 메모를 시작할까요?').then(function(ok){ if (ok) proceedNewMemo_(); });
-    } else {
-      proceedNewMemo_();
-    }
+    memoLeave_(proceedNewMemo_);
   });
 
   function saveOverExistingGeneralMemo_(){
     var btn = document.getElementById('memoBtnSave');
-    btn.disabled = true;
+    btn.disabled = true; var sent = memoText.value;
     return callGas('uploadFile', { fileId: editingGeneralMemoFile.id, name: editingGeneralMemoFile.name, mimeType: 'text/markdown', base64Data: utf8ToBase64(memoText.value.trim() + '\n') })
       .then(function(res){
         if (res.error) throw new Error(res.error);
-        toast('"' + editingGeneralMemoFile.name + '"에 저장했습니다.');
+        toast('저장했습니다.'); memoBase_ = sent;
         // [2026.09 버그수정] 기존엔 새 메모 저장(saveAsGeneralMemo_)만 목록을 새로고침하고
         // 기존 메모 수정저장은 안 해서, 고친 내용이 검색·미리보기 줄에 반영 안 되고 다음
         // 새로고침 전까지 옛날 내용으로 계속 검색됐다.
         if (typeof refreshGeneralMemoList === 'function') refreshGeneralMemoList();
-      }).catch(function(err){ toast('저장 중 오류: ' + nxErrText_(err)); })
+        return true;
+      }).catch(function(err){ toast('저장 중 오류: ' + nxErrText_(err)); return false; })
       .finally(function(){ btn.disabled = false; });
   }
 
@@ -1211,6 +1250,15 @@
 
     var drawing = false, lastX = 0, lastY = 0, lastT = 0;
     var lastPenTime = 0, PALM_REJECT_WINDOW_MS = 600;
+    // [2027-01-02] 펜을 한 번이라도 쓴 기기에서는 손가락·손바닥으로 그려지지 않는다(「손가락으로도 쓰기」를 켜면 그려짐)
+    var penSeen = false, fingerOn = false, fingerTold = false, actId = null, pan = null;
+    try { penSeen = localStorage.getItem('nxNotePen') === '1'; fingerOn = localStorage.getItem('nxNoteFinger') === '1'; } catch (e) {}
+    var btnNoteFinger = document.getElementById('btnNoteFinger');
+    function fingerSync_(){ btnNoteFinger.hidden = !penSeen; btnNoteFinger.classList.toggle('on', fingerOn); btnNoteFinger.setAttribute('aria-pressed', fingerOn); btnNoteFinger.textContent = (fingerOn ? '☑ ' : '☐ ') + '손가락으로도 쓰기'; }
+    btnNoteFinger.addEventListener('click', function(){ fingerOn = !fingerOn; try { localStorage.setItem('nxNoteFinger', fingerOn ? '1' : '0'); } catch (e) {} fingerSync_(); });
+    fingerSync_();
+    // 종이 — 처음 쓰기 시작할 때의 크기(PW×PH)와 점 촘촘함(PD)을 끝까지 지킨다. 화면을 돌리거나 창이 바뀌면 그림을 다시 그리지 않고 종이째 같은 비율로 줄이고 키워 보인다
+    var PW = 0, PH = 0, PD = 1, fitScale = 1, inked = false;
     var undoStack = [], redoStack = [];
     var shapeSnapshotImageData = null, shapeStartPoint = null, shapeCurrentPoint = null;
     var strokePoints = [], strokeBaseImage = null, holdTimer = null, strokeSnapped = false;
@@ -1220,7 +1268,7 @@
     var noteInited = false;
     var floatObj = null; // 놓기 전인 조각(선택한 조각·사진·글자 상자)
 
-    function dprNow(){ return window.devicePixelRatio || 1; }
+    function dprNow(){ return (window.devicePixelRatio || 1) * Math.max(1, (typeof nxFontZoomGet_ === 'function' ? nxFontZoomGet_() : 100) / 100); } // 글자 크기 배율(태블릿 115%)만큼 더 촘촘히 — 안 그러면 늘려 보여 흐려진다
     function updatePageIndicator(){ notePageIndicator.textContent = (noteCurrentPageIndex + 1) + '/' + notePages.length; }
     function saveCurrentPageSnapshot(){ notePages[noteCurrentPageIndex] = noteCanvas.toDataURL('image/png'); }
 
@@ -1229,12 +1277,12 @@
       var bg = notePageBackgrounds[noteCurrentPageIndex];
       if (bg){
         var img = new Image();
-        img.onload = function(){ bgCtx.drawImage(img, 0, 0, noteCanvasWrap.clientWidth, noteCanvasWrap.clientHeight); };
+        img.onload = function(){ var k = Math.min(PW / img.naturalWidth, PH / img.naturalHeight), iw = img.naturalWidth * k, ih = img.naturalHeight * k; bgCtx.drawImage(img, (PW - iw) / 2, (PH - ih) / 2, iw, ih); };
         img.src = bg;
       }
     }
     function drawInkFromUrl_(url){
-      var w = noteCanvasWrap.clientWidth, h = noteCanvasWrap.clientHeight;
+      var w = PW, h = PH;
       ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
       ctx.clearRect(0, 0, noteCanvas.width, noteCanvas.height);
       ctx.restore();
@@ -1257,33 +1305,28 @@
       showPage_(index);
     }
     function resizeCanvasToWrap(){
-      var prevInk = noteCanvas.toDataURL ? noteCanvas.toDataURL('image/png') : null;
-      var dpr = dprNow();
-      var w = noteCanvasWrap.clientWidth, h = noteCanvasWrap.clientHeight;
-      noteCanvas.width = Math.max(1, Math.round(w * dpr));
-      noteCanvas.height = Math.max(1, Math.round(h * dpr));
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-      if (prevInk && prevInk.length > 100){
-        var img = new Image();
-        img.onload = function(){ ctx.drawImage(img, 0, 0, w, h); };
-        img.src = prevInk;
+      var W = noteCanvasWrap.clientWidth, H = noteCanvasWrap.clientHeight; if (!W || !H) return;
+      if (!PW || (!inked && !floatObj)){ // 아직 쓴 것이 없으면 지금 화면 크기가 새 종이
+        PW = W; PH = H; PD = dprNow();
+        [[noteCanvas, ctx], [noteBgCanvas, bgCtx]].forEach(function(x){ x[0].width = Math.max(1, Math.round(PW * PD)); x[0].height = Math.max(1, Math.round(PH * PD)); x[1].setTransform(PD, 0, 0, PD, 0, 0); });
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        noteZoomInner.style.width = PW + 'px'; noteZoomInner.style.height = PH + 'px';
+        renderCurrentBackground();
       }
-      noteBgCanvas.width = Math.max(1, Math.round(w * dpr));
-      noteBgCanvas.height = Math.max(1, Math.round(h * dpr));
-      bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      renderCurrentBackground();
+      fitScale = Math.min(W / PW, H / PH);
+      noteZoomInner.style.transform = 'scale(' + fitScale * zoomLevel + ')';
+      noteZoomInner.style.marginLeft = zoomLevel > 1 ? '' : Math.max(0, (W - PW * fitScale) / 2) + 'px';
       placeFloat_();
     }
-    // 그림판 단위(확대 1배 기준 CSS px) ↔ 화면 좌표
-    function unitsPerClientPx_(){ var r = noteCanvas.getBoundingClientRect(); return r.width ? (noteCanvasWrap.clientWidth / r.width) : 1; }
-    function innerPxPerUnit_(){ return noteCanvasWrap.clientWidth ? (noteZoomInner.offsetWidth / noteCanvasWrap.clientWidth) : 1; }
+    // 종이 단위 ↔ 화면 좌표(종이 안쪽 조각은 종이와 함께 커지고 줄어 따로 셈하지 않는다)
+    function unitsPerClientPx_(){ var r = noteCanvas.getBoundingClientRect(); return r.width ? (PW / r.width) : 1; }
     function getPoint(e){
       var rect = noteCanvas.getBoundingClientRect();
       var s = unitsPerClientPx_();
       return { x: (e.clientX - rect.left) * s, y: (e.clientY - rect.top) * s, pressure: (e.pressure && e.pressure > 0) ? e.pressure : 0.5 };
     }
     function pushUndoSnapshot(){
+      inked = true;
       undoStack.push(noteCanvas.toDataURL('image/png'));
       if (undoStack.length > 30) undoStack.shift();
       redoStack = [];
@@ -1435,7 +1478,7 @@
     }
     function placeFloat_(){
       if (!floatObj) return;
-      var k = innerPxPerUnit_(), el = floatObj.el;
+      var k = 1, el = floatObj.el;
       el.style.left = (floatObj.x * k) + 'px'; el.style.top = (floatObj.y * k) + 'px';
       el.style.width = (floatObj.w * k) + 'px'; el.style.height = (floatObj.h * k) + 'px';
       if (floatObj.kind === 'text'){ floatObj.body.style.fontSize = (floatObj.fontPx * k) + 'px'; floatObj.body.style.lineHeight = '1.3'; }
@@ -1499,9 +1542,9 @@
       toast('지금 자리에 하나 놓고, 옆에 하나 더 들었습니다');
     }
     function selectionToFloat_(rect, lassoPts){
-      var dpr = dprNow();
+      var dpr = PD;
       var bx = Math.max(0, Math.floor(rect.x)), by = Math.max(0, Math.floor(rect.y));
-      var bw = Math.min(noteCanvasWrap.clientWidth - bx, Math.ceil(rect.w)), bh = Math.min(noteCanvasWrap.clientHeight - by, Math.ceil(rect.h));
+      var bw = Math.min(PW - bx, Math.ceil(rect.w)), bh = Math.min(PH - by, Math.ceil(rect.h));
       if (bw < 3 || bh < 3) return false;
       var c = document.createElement('canvas');
       c.width = Math.max(1, Math.round(bw * dpr)); c.height = Math.max(1, Math.round(bh * dpr));
@@ -1526,13 +1569,19 @@
 
     // ---- 그리기 ----
     noteCanvas.addEventListener('pointerdown', function(e){
-      if (e.pointerType === 'touch' && (Date.now() - lastPenTime) < PALM_REJECT_WINDOW_MS) return;
-      if (e.pointerType === 'pen') lastPenTime = Date.now();
+      if (e.pointerType === 'touch'){
+        if ((Date.now() - lastPenTime) < PALM_REJECT_WINDOW_MS) return;
+        if (zoomLevel > 1){ if (!pan){ pan = { id: e.pointerId, x: e.clientX, y: e.clientY, l: noteCanvasWrap.scrollLeft, t: noteCanvasWrap.scrollTop }; noteCanvas.setPointerCapture(e.pointerId); } return; } // 확대 중 손가락은 종이 옮기기
+        if (penSeen && !fingerOn){ if (!fingerTold){ fingerTold = true; toast('펜을 쓰시는 기기라 손가락으로는 그려지지 않습니다 — 위의 「손가락으로도 쓰기」를 켜면 그려집니다.'); } return; }
+        if (drawing) return; // 두 번째 손가락은 선을 잇지 않는다
+      }
+      if (e.pointerType === 'pen'){ lastPenTime = Date.now(); if (!penSeen){ penSeen = true; try { localStorage.setItem('nxNotePen', '1'); } catch (x) {} fingerSync_(); } }
+      actId = e.pointerId;
       closePop_();
       var p = getPoint(e);
       if (floatObj){ commitFloat_(); if (toolMode !== 'text') return; } // 놓기 전 조각이 있으면 그림판을 누르는 것 = 놓기
       if (toolMode === 'text'){
-        makeFloat_('text', p.x, p.y, Math.max(120, Math.min(320, noteCanvasWrap.clientWidth - p.x - 10)), 30, { text: '', color: penColor, fontPx: 12 + penSize * 2 });
+        makeFloat_('text', p.x, p.y, Math.max(120, Math.min(320, PW - p.x - 10)), 30, { text: '', color: penColor, fontPx: 12 + penSize * 2 });
         return;
       }
       drawing = true;
@@ -1550,8 +1599,9 @@
       strokeBaseImage = (snapOn && toolMode !== 'eraser') ? ctx.getImageData(0, 0, noteCanvas.width, noteCanvas.height) : null;
     });
     noteCanvas.addEventListener('pointermove', function(e){
-      if (!drawing) return;
-      if (e.pointerType === 'touch' && (Date.now() - lastPenTime) < PALM_REJECT_WINDOW_MS) return;
+      if (pan && pan.id === e.pointerId){ noteCanvasWrap.scrollLeft = pan.l - (e.clientX - pan.x); noteCanvasWrap.scrollTop = pan.t - (e.clientY - pan.y); return; }
+      if (!drawing || e.pointerId !== actId) return;
+      if (e.pointerType === 'pen') lastPenTime = Date.now();
       var p = getPoint(e);
       if (toolMode === 'areaErase' || toolMode === 'selRect'){
         if (!shapeSnapshotImageData) return;
@@ -1593,8 +1643,10 @@
         holdTimer = setTimeout(trySnap_, 600);
       }
     });
-    function endStroke(){
-      if (!drawing) return;
+    function endStroke(e){
+      if (e && pan && pan.id === e.pointerId){ pan = null; return; }
+      if (!drawing || (e && e.pointerId !== actId)) return;
+      if (e && e.pointerType === 'pen') lastPenTime = Date.now();
       clearTimeout(holdTimer);
       var a = shapeStartPoint, b = shapeCurrentPoint;
       if ((toolMode === 'areaErase' || toolMode === 'selRect') && shapeSnapshotImageData && a && b){
@@ -1620,7 +1672,7 @@
     }
     noteCanvas.addEventListener('pointerup', endStroke);
     noteCanvas.addEventListener('pointercancel', endStroke);
-    noteCanvas.addEventListener('pointerleave', function(e){ if (!noteCanvas.hasPointerCapture || !noteCanvas.hasPointerCapture(e.pointerId)) endStroke(); });
+    noteCanvas.addEventListener('pointerleave', function(e){ if (!noteCanvas.hasPointerCapture || !noteCanvas.hasPointerCapture(e.pointerId)) endStroke(e); });
 
     // ---- 도구 고르기·묶음 단추 ----
     function setTool_(t){
@@ -1769,19 +1821,17 @@
 
     function setBgPattern_(m){
       bgPatternMode = m;
-      noteCanvasWrap.classList.remove('note-bg-ruled', 'note-bg-grid', 'note-bg-dot');
-      if (m !== 'none') noteCanvasWrap.classList.add('note-bg-' + m);
+      noteZoomInner.classList.remove('note-bg-ruled', 'note-bg-grid', 'note-bg-dot');
+      if (m !== 'none') noteZoomInner.classList.add('note-bg-' + m);
       refreshToolbar_();
     }
     function setZoom_(z){
       zoomLevel = z;
-      noteZoomInner.style.transform = 'scale(' + zoomLevel + ')';
-      noteZoomInner.style.width = (100 / zoomLevel) + '%';
-      noteZoomInner.style.height = (100 / zoomLevel) + '%';
       noteCanvasWrap.classList.toggle('note-zoomed', zoomLevel > 1);
-      noteCanvas.style.touchAction = zoomLevel > 1 ? 'pan-x pan-y' : 'none';
+      if (zoomLevel === 1){ noteCanvasWrap.scrollLeft = 0; noteCanvasWrap.scrollTop = 0; }
+      resizeCanvasToWrap();
       if (zoomLevel > 1) toast('확대됨 — 손가락으로는 화면만 이동됩니다.');
-      placeFloat_(); refreshToolbar_();
+      refreshToolbar_();
     }
     function insertPage_(copy){
       commitFloat_();
@@ -1833,7 +1883,7 @@
       if (!file) return;
       var reader = new FileReader();
       reader.onload = function(){
-        notePageBackgrounds[noteCurrentPageIndex] = reader.result;
+        notePageBackgrounds[noteCurrentPageIndex] = reader.result; inked = true;
         renderCurrentBackground();
         toast('배경 이미지를 불러왔습니다.');
       };
@@ -1848,7 +1898,7 @@
       reader.onload = function(){
         var img = new Image();
         img.onload = function(){
-          var W = noteCanvasWrap.clientWidth, H = noteCanvasWrap.clientHeight;
+          var W = PW, H = PH;
           var sc = Math.min(1, (W * 0.6) / img.naturalWidth, (H * 0.6) / img.naturalHeight);
           var w = Math.max(20, img.naturalWidth * sc), h = Math.max(20, img.naturalHeight * sc);
           makeFloat_('img', (W - w) / 2, Math.max(10, (H - h) / 3), w, h, { source: img });
@@ -1890,8 +1940,7 @@
         resetUi();
         updatePageIndicator();
         requestAnimationFrame(function(){
-          ctx.setTransform(1, 0, 0, 1, 0, 0);
-          noteCanvas.width = 0; noteCanvas.height = 0;
+          PW = 0; inked = false; // 새 종이
           resizeCanvasToWrap();
         });
       }
@@ -1905,16 +1954,24 @@
     });
     // 손글씨 탭으로 돌아왔을 때 — 숨어 있던 사이 창 크기가 바뀌었으면 그린 것을 지키며 맞춘다
     window.memoHandFit_ = function(){
-      if (!memoHandVisible_()) return;
-      var dpr = dprNow();
-      if (noteCanvas.width !== Math.max(1, Math.round(noteCanvasWrap.clientWidth * dpr)) || noteCanvas.height !== Math.max(1, Math.round(noteCanvasWrap.clientHeight * dpr))) resizeCanvasToWrap();
+      if (memoHandVisible_()) resizeCanvasToWrap();
     };
+    new ResizeObserver(function(){ if (memoHandVisible_()) resizeCanvasToWrap(); }).observe(noteCanvasWrap); // 도구 줄이 꺾이거나 옆 창을 끌어도 종이를 다시 맞춘다
+    // 그 쪽에 실제로 쓴 것이 있나 — 빈 쪽은 PDF에 넣지 않는다
+    function hasInk_(url){
+      return new Promise(function(done){
+        if (!url || url.length < 100){ done(false); return; }
+        var img = new Image(); img.onerror = function(){ done(false); };
+        img.onload = function(){ var c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; var x = c.getContext('2d'); x.drawImage(img, 0, 0); var d = x.getImageData(0, 0, c.width, c.height).data; for (var i = 3; i < d.length; i += 4) if (d[i]){ done(true); return; } done(false); };
+        img.src = url;
+      });
+    }
     // 글 탭으로 바꿀 때 — 펼친 목록은 닫고, 놓기 전 조각은 그림에 붙인다
     window.memoHandLeave_ = function(){ closePop_(); commitFloat_(); };
 
     function flattenPage(inkDataUrl, bgDataUrl, w, h){
       return new Promise(function(resolve){
-        var dpr = dprNow();
+        var dpr = PD;
         var off = document.createElement('canvas');
         off.width = Math.max(1, Math.round(w * dpr)); off.height = Math.max(1, Math.round(h * dpr));
         var octx = off.getContext('2d');
@@ -1929,7 +1986,7 @@
         }
         if (bgDataUrl){
           var bgImg = new Image();
-          bgImg.onload = function(){ octx.drawImage(bgImg, 0, 0, w, h); drawInkThenResolve(); };
+          bgImg.onload = function(){ var k = Math.min(w / bgImg.naturalWidth, h / bgImg.naturalHeight), iw = bgImg.naturalWidth * k, ih = bgImg.naturalHeight * k; octx.drawImage(bgImg, (w - iw) / 2, (h - ih) / 2, iw, ih); drawInkThenResolve(); };
           bgImg.src = bgDataUrl;
         } else { drawInkThenResolve(); }
       });
@@ -1940,10 +1997,10 @@
     window.memoHandBuildPdf_ = async function(){
       commitFloat_(); closePop_();
       saveCurrentPageSnapshot();
-      var w = noteCanvasWrap.clientWidth, h = noteCanvasWrap.clientHeight;
+      var w = PW, h = PH;
       var pageIndexesToInclude = [];
       for (var i = 0; i < notePages.length; i++){
-        var hasInk = notePages[i] && notePages[i].length > 100;
+        var hasInk = await hasInk_(notePages[i]);
         var hasBg = !!notePageBackgrounds[i];
         if (hasInk || hasBg) pageIndexesToInclude.push(i);
       }
@@ -2065,7 +2122,7 @@
       memoText.disabled = true;
       callGas('getCaseTemplateContent', { fileId: tpl.id }).then(function(res){
         if (res.error){ toast(res.error); memoText.value = prev; backTo_(); return; }
-        memoText.value = lead + (res.content || '');
+        memoText.value = lead + (res.content || ''); if (!append) memoBase_ = memoText.value; // 손대지 않은 양식은 적은 것으로 치지 않는다
         memoReqSelectedTemplate_ = tpl;
         sel.value = ''; sel.title = '불러온 양식: ' + String(tpl.name).replace(/^의뢰서_/, '') + ' — 다른 양식을 고르면 이 칸에 불러옵니다';
         memoText.focus();
@@ -2090,11 +2147,9 @@
     document.getElementById('memoTextPane').style.display = hand ? 'none' : '';
     document.getElementById('memoHandPane').style.display = hand ? '' : 'none';
     // [2026.11.14 한 줄 관리 메뉴] 탭 둘 → 단추 하나 [글]↔[손](지금 쪽 한 글자), 찾기·새 메모·양식·보기는 글일 때만
-    var modeBtn = document.getElementById('memoModeBtn');
-    if (modeBtn){
-      modeBtn.textContent = hand ? '손' : '글';
-      modeBtn.title = hand ? '손글씨로 적는 중 — 누르면 글로' : '글로 적는 중 — 누르면 손글씨로';
-    }
+    document.querySelectorAll('#memoModeSeg [data-memo-mode]').forEach(function(b){ var on = (b.getAttribute('data-memo-mode') === 'hand') === hand; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+    // 열면 바로 적게 커서를 둔다 — 손가락으로 쓰는 기기는 글자판이 저절로 올라오므로 두지 않는다
+    if (!hand && window.matchMedia('(hover:hover) and (pointer:fine)').matches) setTimeout(function(){ var v = document.getElementById('view-memo-text'), a = document.activeElement; if (v.classList.contains('active') && (!a || a === document.body || !/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) memoText.focus(); }, 0);
     document.querySelectorAll('#memoTopBar .memo-text-only').forEach(function(el){ el.style.display = hand ? 'none' : ''; });
     if (hand){ var dd_ = document.getElementById('memoSearchDropdown'); if (dd_) dd_.style.display = 'none'; }
     if (!hand && window.memoHandLeave_) window.memoHandLeave_(); // [2026.11.15] 글로 바꿀 때 손 메모의 펼친 목록 닫고 놓기 전 조각은 그림에 붙임
@@ -2106,9 +2161,7 @@
   }
   window.memoSetTab_ = memoSetTab_;
   window.memoCurrentTab_ = function(){ return memoTab_; };
-  document.getElementById('memoModeBtn').addEventListener('click', function(){
-    memoSetTab_(memoTab_ === 'hand' ? 'text' : 'hand');
-  });
+  document.getElementById('memoModeSeg').addEventListener('click', function(e){ var b = e.target.closest('[data-memo-mode]'); if (b) memoSetTab_(b.getAttribute('data-memo-mode')); });
 
   // ---- [저장] 하나 — 글·손글씨 공통. 누르면 「사건에 넣기 / 일반메모로」 고르기(세무사님 11-14 "권장대로 하자") ----
   //  찾기로 불러온 일반메모를 고치는 중이면 묻지 않고 그 메모에 바로 덮어쓴다(어디 둘지 이미 정해져 있으므로)
@@ -2146,9 +2199,9 @@
     var content = memoText.value.trim();
     if (!content){ toast('적은 내용이 없습니다.'); return; }
     memoAskWhere_().then(function(where){
-      if (where === 'case') memoOpenCaseDialog_({ content: content, origin: '메모', template: memoReqSelectedTemplate_ });
+      if (where === 'case') memoOpenCaseDialog_({ content: content, origin: '메모', template: memoReqSelectedTemplate_, onDone: function(){ memoBase_ = memoText.value; } }); // 넣은 글은 그대로 두되 「저장하지 않은 것」으로 다시 여쭙지 않는다
       else if (where === 'gen') memoOpenGeneralSave_({ content: content, onDone: function(){
-        memoText.value = ''; memoReqSelectedTemplate_ = null; memoReqTemplateSelectEl.value = '';
+        memoText.value = ''; memoBase_ = ''; memoReqSelectedTemplate_ = null; memoReqTemplateSelectEl.value = '';
       } });
     });
   });
@@ -2175,16 +2228,29 @@
     refreshUptypeOptions();
     if (guess && guess.uptype) uptypeSel.value = guess.uptype;
 
-    var applySel = document.getElementById('memoReqApplyCaseSelect');
+    var applySel = document.getElementById('memoReqApplyCaseSelect'), now = document.getElementById('memoReqNow'), find = document.getElementById('memoReqCaseFind');
+    now.innerHTML = ''; find.value = '';
     applySel.innerHTML = '<option value="">불러오는 중…</option>';
     callGas('work_get_cases', {}).then(function(res){
       memoReqAllCases_ = res.cases || [];
-      applySel.innerHTML = buildCaseOptionsHtml_(memoReqAllCases_, { placeholder: '사건 선택' });
+      memoReqFill_();
+      // 보던 사건이 있으면 첫 단추로
+      var cid = String((window.cdCaseId_ && window.cdCaseId_()) || (window.NX_NOW_ || {}).cid || nxCbCurId_() || ''), c = cid && memoReqAllCases_.filter(function(x){ return String(x.id) === cid; })[0];
+      if (c) now.innerHTML = '<button type="button" class="save-btn" data-c="' + escapeHtml(c.id) + '">보던 사건 「' + escapeHtml(c.사건명 || c.고객명 || '') + '」에 넣기</button>';
     }).catch(function(){ applySel.innerHTML = '<option value="">불러오지 못함</option>'; });
 
     memoReqApplyStepEl.style.display = 'flex';
-    setTimeout(function(){ document.getElementById('memoReqNewCustomer').focus(); }, 50);
+    if (window.matchMedia('(hover:hover) and (pointer:fine)').matches) setTimeout(function(){ find.focus(); }, 50);
   }
+  function memoReqFill_(){
+    var q = document.getElementById('memoReqCaseFind').value.replace(/\s+/g, ''), sel = document.getElementById('memoReqApplyCaseSelect');
+    var hit = memoReqAllCases_.filter(function(c){ return !q || [c.사건명, c.고객명, c.납세자].join('').replace(/\s+/g, '').indexOf(q) !== -1; });
+    sel.innerHTML = buildCaseOptionsHtml_(hit, { placeholder: q ? (hit.length ? '찾은 사건 ' + hit.length + '건 — 고르기' : '찾은 사건이 없습니다') : '사건 선택' });
+    if (q && hit.length === 1) sel.value = hit[0].id;
+  }
+  document.getElementById('memoReqCaseFind').addEventListener('input', memoReqFill_);
+  document.getElementById('memoReqCaseFind').addEventListener('keydown', function(e){ if (e.key !== 'Enter' || e.isComposing) return; e.preventDefault(); var s = document.getElementById('memoReqApplyCaseSelect'); if (s.value) document.getElementById('memoReqApplyConfirm').focus(); else s.focus(); });
+  document.getElementById('memoReqNow').addEventListener('click', function(e){ var b = e.target.closest('[data-c]'); if (!b) return; document.getElementById('memoReqCaseFind').value = ''; memoReqFill_(); document.getElementById('memoReqApplyCaseSelect').value = b.getAttribute('data-c'); document.getElementById('memoReqApplyConfirm').click(); });
   window.memoOpenCaseDialog_ = memoOpenCaseDialog_;
   document.getElementById('memoReqApplyCancel').addEventListener('click', function(){ memoReqApplyStepEl.style.display = 'none'; });
   document.getElementById('memoReqApplyClose').addEventListener('click', function(){ memoReqApplyStepEl.style.display = 'none'; });
@@ -2301,9 +2367,12 @@
 
   // 「사건에 넣기」 — 새 사건 등록
   document.getElementById('memoReqNewCaseConfirm').addEventListener('click', function(){
-    var ctx = memoCaseCtx_ || {};
     var 고객명 = document.getElementById('memoReqNewCustomer').value.trim();
-    if (!고객명){ toast('고객명을 입력해주세요.'); return; }
+    if (!고객명){ toast('고객명을 적어 주세요.'); document.getElementById('memoReqNewCustomer').focus(); return; }
+    nxPickClient_(고객명).then(function(cid){ if (cid !== null) memoReqCreate_(고객명, cid); }); // 같은 이름이 둘 이상이면 고르시게
+  });
+  function memoReqCreate_(고객명, 고객ID){
+    var ctx = memoCaseCtx_ || {};
     var semok = document.getElementById('memoReqNewSemok').value;
     var uptype = document.getElementById('memoReqNewUptype').value;
     if (ctx.extraFile && uptype === '상담'){ toast('상담 사건은 사건 폴더가 없어 손글씨 PDF를 넣을 수 없습니다 — 업무유형을 신고·자문 등으로 골라 주세요.'); return; }
@@ -2319,6 +2388,7 @@
       업무유형: uptype,
       의뢰일: document.getElementById('memoReqNewRequestDate').value
     };
+    if (고객ID) createPayload.고객ID = 고객ID;
     if (content && memoReqBaseDate_) createPayload.기준일 = memoReqBaseDate_; // [2026.10.22 묶음 ㅁ2] 의뢰서의 양도일·증여일·상속개시일을 기준일로
     var tpl = ctx.template || null;
     if (uptype === '상담'){
@@ -2348,7 +2418,7 @@
     toast('"' + tmpCase_.사건명 + '" 사건을 등록했습니다' + (overview ? '(사건개요도 같이 채움)' : '') + (uptype === '상담' ? ' — 상담 사건이라 적은 글은 「의뢰 요약」 칸에 넣었습니다.' : ' — 폴더·의뢰서는 뒤에서 저장합니다.'));
     memoReqApplyStepEl.style.display = 'none';
     memoReqShowRegisteredBar_(tmpCase_);
-  });
+  }
 
   // 기존 사건에 넣기 — 그 사건 의뢰서 파일(없으면 「의뢰서_상담_고객명.md」 새로) 맨 앞에 상담기록을 쌓고,
   //  글에서 뽑은 값은 사건개요의 빈 칸만 가설로 채운다(세무사님이 넣은 값은 바꾸지 않음 — 공통원칙 1절)

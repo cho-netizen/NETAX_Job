@@ -85,13 +85,13 @@
     <button type="button" id="docsBtnPdfMgrSelected" class="ghost-btn sm"><span class="btn-ic">📑</span><span class="btn-tx"> PDF관리에 추가</span></button>
     <!-- [2026.09 이식] work.netax.kr 참고화면과 같은 방식 — 체크한 항목에 바로 쓸 수 있는
          이름변경·공유·삭제·이동. 이름변경은 한 번에 하나만 뜻이 있어 1개 선택했을 때만 보인다. -->
-    <button type="button" id="docsBtnRenameSelected" class="ghost-btn sm"><span class="btn-ic">✏️</span><span class="btn-tx"> 이름변경</span></button>
+    <button type="button" id="docsBtnRenameSelected" class="ghost-btn sm"><span class="btn-ic">✏️</span><span class="btn-tx"> 이름 고치기</span></button>
     <button type="button" id="docsBtnShareSelected" class="ghost-btn sm"><span class="btn-ic">🔗</span><span class="btn-tx"> 공유</span></button>
-    <button type="button" id="docsBtnMoveSelected" class="ghost-btn sm"><span class="btn-ic">📂</span><span class="btn-tx"> 이동</span></button>
+    <button type="button" id="docsBtnMoveSelected" class="ghost-btn sm"><span class="btn-ic">📂</span><span class="btn-tx"> 옮기기</span></button>
     <!-- [2026-11-27 독립 업무처리 C3·C4·B4] 고른 파일 내려받기(여럿이면 zip 하나)·묶어 압축해 이 폴더에 넣기 -->
     <button type="button" id="docsBtnDownloadSelected" class="ghost-btn sm" title="고른 파일을 이 기기로 내려받습니다(여럿이면 zip 하나로)"><span class="btn-ic">⬇</span><span class="btn-tx"> 내려받기</span></button>
     <button type="button" id="docsBtnZipSelected" class="ghost-btn sm" title="고른 파일을 zip 하나로 묶어 이 폴더에 넣습니다(고객·세무서 제출용)"><span class="btn-ic">🗜</span><span class="btn-tx"> 묶어 압축</span></button>
-    <button type="button" id="docsBtnDeleteSelected" class="btn danger sm"><span class="btn-ic">🗑</span><span class="btn-tx"> 삭제</span></button>
+    <button type="button" id="docsBtnDeleteSelected" class="btn danger sm"><span class="btn-ic">🗑</span><span class="btn-tx"> 지우기</span></button>
     <button type="button" id="docsBtnClearSelection" class="ghost-btn sm" style="margin-left:auto;">선택 해제</button>
   </div>
   <div style="position:relative; flex:1; min-height:0; display:flex;">
@@ -170,14 +170,14 @@
 <div class="modal-overlay" id="docsMoveOverlay" style="display:none;">
   <div class="modal-panel" style="max-width:480px;">
     <div class="modal-head">
-      <span>📂 이동할 위치 선택 — <span id="docsMoveItemName"></span></span>
+      <span>📂 옮길 자리 고르기 — <span id="docsMoveItemName"></span></span>
       <span class="modal-close" id="btnCloseDocsMove" title="닫기">✕</span>
     </div>
     <div class="modal-body">
       <div class="docs-breadcrumb" id="docsMoveBreadcrumb" style="margin-bottom:8px;"></div>
       <div id="docsMoveList" style="max-height:300px; overflow-y:auto;"></div>
       <div style="margin-top:14px; display:flex; justify-content:flex-end;">
-        <button type="button" id="docsMoveConfirmBtn" class="save-btn">여기로 이동</button>
+        <button type="button" id="docsMoveConfirmBtn" class="save-btn">여기로 옮기기</button>
       </div>
     </div>
   </div>
@@ -242,7 +242,7 @@
         <div class="tb-row" style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center;">
           <button type="button" id="btnSigManageFromFile" class="ghost-btn"><span class="btn-ic">📁</span><span class="btn-tx"> 파일에서 불러오기</span></button>
           <button type="button" id="btnSigManageDraw" class="ghost-btn"><span class="btn-ic">✍</span><span class="btn-tx"> 직접 그리기</span></button>
-          <button type="button" id="btnSigManageDelete" class="btn danger"><span class="btn-ic">🗑</span><span class="btn-tx"> 삭제</span></button>
+          <button type="button" id="btnSigManageDelete" class="btn danger"><span class="btn-ic">🗑</span><span class="btn-tx"> 지우기</span></button>
         </div>
       </div>
       <div id="sigManageDrawWrap" style="display:none; flex-direction:column; gap:8px;">
@@ -932,9 +932,9 @@
         (entry.note ? '<br><span style="color:var(--sub); font-size:12px;">' + escapeHtml(entry.note) + '</span>' : '') +
         '</div>' +
         (source !== 'auto' ? '<button type="button" class="ghost-btn docsEvToggleBtn sm">' + (got ? '미확보로' : '확보완료') + '</button>' : '') +
-        (source === 'requested' ? '<button type="button" class="ghost-btn docsEvRenameBtn sm">이름변경</button>' : '') +
+        (source === 'requested' ? '<button type="button" class="ghost-btn docsEvRenameBtn sm">이름 고치기</button>' : '') +
         (source === 'requested' && entry.제안 ? '<button type="button" class="ghost-btn docsEvShowBtn sm" title="제안 표시를 떼고 요청자료로 둡니다 — 고객에게는 이음챗으로 말씀하십니다">요청으로 넣기</button>' : '') + // [2026.11.12 계획서 ② → 11.30 고객창구 걷음]
-        '<span class="log-del" title="삭제">✕</span>';
+        '<span class="log-del" title="지우기">✕</span>';
       if (source !== 'auto'){
         row.querySelector('.docsEvToggleBtn').addEventListener('click', function(){
           var nowGot = entry.status !== '확보됨';
@@ -1568,25 +1568,25 @@
       items.push({ label: '📄 사본 만들기', onClick: function(){ var fo = fileOf(); if (fo) nxFV.copy(fo).then(function(r){ if (r) docsReloadQuiet_(); }); } });
     }
     if (items.length) items.push({ sep: true });
-    items.push({ label: '✏️ 이름변경', onClick: function(){
+    items.push({ label: '✏️ 이름 고치기', onClick: function(){
       nxPrompt_('새 이름을 입력하세요:', label).then(function(newName){
         if (!newName || !newName.trim() || newName.trim() === label) return;
         var snap = docsListSnap_(), nn = newName.trim();
         docsListEdit_([id], function(x){ x.name = nn; return x; });
         docsSendLater_('renameItem', { id: id, type: type, newName: nn }, '이름 바꾸기 — ' + nn, snap);
-        toast('이름을 변경했습니다.');
+        toast('이름을 고쳤습니다.');
       });
     } });
     items.push({ label: '🔗 공유', onClick: function(){ docsShareItem_(id, type, label); } });
-    items.push({ label: '📂 이동', onClick: function(){ docsOpenMoveModal_(id, type, label); } });
+    items.push({ label: '📂 옮기기', onClick: function(){ docsOpenMoveModal_(id, type, label); } });
     items.push({ sep: true });
-    items.push({ label: '🗑 삭제', danger: true, onClick: function(){
-      nxConfirm_('"' + label + '"을(를) 삭제할까요? (휴지통으로 이동)').then(function(ok){
+    items.push({ label: '🗑 지우기', danger: true, onClick: function(){
+      nxConfirm_('「' + label + '」을(를) 지울까요?\n\n휴지통으로 갑니다.', '지우기', { ok: '지우기', danger: true }).then(function(ok){
         if (!ok) return;
         var snap = docsListSnap_();
         docsListEdit_([id], function(){ return null; });
-        docsSendLater_('deleteItem', { id: id, type: type }, '삭제 — ' + label, snap);
-        toast('삭제했습니다.');
+        docsSendLater_('deleteItem', { id: id, type: type }, '지우기 — ' + label, snap);
+        toast('휴지통으로 보냈습니다.');
       });
     } });
     return items;
@@ -1722,9 +1722,9 @@
     document.getElementById('docsMoveOverlay').style.display = 'none';
   });
   document.getElementById('docsMoveConfirmBtn').addEventListener('click', function(){
-    if (!docsMoveBrowseFolderId_){ toast('이동할 위치를 확인하지 못했습니다.', 'error'); return; }
+    if (!docsMoveBrowseFolderId_){ toast('옮길 자리를 확인하지 못했습니다.', 'error'); return; }
     var blocked = docsMoveTargets_.some(function(t){ return t.type === 'folder' && t.id === docsMoveBrowseFolderId_; });
-    if (blocked){ toast('같은 폴더로는 이동할 수 없습니다.', 'warning'); return; }
+    if (blocked){ toast('같은 폴더로는 옮길 수 없습니다.', 'warning'); return; }
     var snap = docsListSnap_(), dest = docsMoveBrowseFolderId_;
     var movedIds = docsMoveTargets_.map(function(t){ return t.id; });
     docsSelectedIds = {};
@@ -1733,7 +1733,7 @@
     docsMoveTargets_.forEach(function(t){
       docsSendLater_('moveItem', { id: t.id, type: t.type, destFolderId: dest }, '옮기기 — ' + (t.name || ''), snap);
     });
-    toast('이동했습니다.');
+    toast('옮겼습니다.');
     document.getElementById('docsMoveOverlay').style.display = 'none';
   });
 
@@ -1794,7 +1794,7 @@
     nxSwr_('listTrash', { folderId: docsCurrentListing.folderId }, function(){ if (document.getElementById('docsTrashOverlay').style.display !== 'none') docsLoadTrash_(); }).then(function(res){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
       if (res.error){ listEl.innerHTML = '<div class="log-empty">' + escapeHtml(res.error) + '</div>'; return; }
       var items = res.items || [];
-      if (!items.length){ listEl.innerHTML = '<div class="log-empty">이 폴더에는 삭제된 항목이 없습니다.</div>'; return; }
+      if (!items.length){ listEl.innerHTML = '<div class="log-empty">이 폴더에서 지운 것이 없습니다.</div>'; return; }
       listEl.innerHTML = items.map(function(it, i){
         return '<div class="docs-trash-row" data-i="' + i + '">' +
           '<span class="docs-icon">' + (it.type === 'folder' ? '📁' : '📄') + '</span>' +
@@ -1887,7 +1887,7 @@
     updateDocsSelectionBar_();
     docsListEdit_([it.id], function(x){ x.name = nn; return x; });
     docsSendLater_('renameItem', { id: it.id, type: it.type, newName: nn }, '이름 바꾸기 — ' + nn, snap);
-    toast('이름을 변경했습니다.');
+    toast('이름을 고쳤습니다.');
     });
   });
   document.getElementById('docsBtnShareSelected').addEventListener('click', function(){
@@ -1897,15 +1897,15 @@
   document.getElementById('docsBtnDeleteSelected').addEventListener('click', function(){
     var items = docsSelectedItemObjs_();
     if (!items.length) return;
-    var label = items.length === 1 ? ('"' + items[0].name + '"') : (items.length + '개 항목');
-    nxConfirm_(label + '을(를) 삭제할까요? (휴지통으로 이동)').then(function(ok){
+    var label = items.length === 1 ? ('「' + items[0].name + '」') : (items.length + '개(' + items.slice(0, 3).map(function(x){ return x.name; }).join(', ') + (items.length > 3 ? ' …' : '') + ')');
+    nxConfirm_(label + '을(를) 지울까요?\n\n휴지통으로 갑니다.', '지우기', { ok: '지우기', danger: true }).then(function(ok){
       if (!ok) return;
       var snap = docsListSnap_();
       docsSelectedIds = {};
       updateDocsSelectionBar_();
       docsListEdit_(items.map(function(it){ return it.id; }), function(){ return null; });
-      items.forEach(function(it){ docsSendLater_('deleteItem', { id: it.id, type: it.type }, '삭제 — ' + it.name, snap); });
-      toast('삭제했습니다.');
+      items.forEach(function(it){ docsSendLater_('deleteItem', { id: it.id, type: it.type }, '지우기 — ' + it.name, snap); });
+      toast('휴지통으로 보냈습니다.');
     });
   });
   document.getElementById('docsBtnMoveSelected').addEventListener('click', function(){
@@ -2440,7 +2440,7 @@
 
   document.getElementById('btnSigManageDelete').addEventListener('click', function(){
     if (!pdfMgrSignatureBytes) return;
-    nxConfirm_('등록된 서명을 삭제할까요?').then(function(ok){ if (ok) clearSignature_(); });
+    nxConfirm_('등록된 서명을 지울까요?\n\n되돌릴 수 없습니다. 다시 쓰려면 서명을 새로 올리셔야 합니다.', '서명 지우기', { ok: '지우기', danger: true }).then(function(ok){ if (ok) clearSignature_(); });
   });
 
   // 화면(터치·마우스)에 직접 그려서 그 자리에서 바로 서명을 받는 서명패드.
@@ -2702,10 +2702,11 @@
         val = Number.isFinite(n) ? n : NaN;
       }
       results[ref] = Number.isFinite(val) ? val : 0;
-      row.result = val;
+      row.result = val; row.blank = raw === ''; // 아직 안 적은 칸 — 「오류」가 아니라 빈칸
     });
   }
 
+  function docsCalcShow_(row){ return Number.isFinite(row.result) ? row.result.toLocaleString('ko-KR') : row.blank ? '' : '오류'; }
   function docsRenderCalcRows_(){
     docsEvalCalcRows_();
     var body = document.getElementById('docsCalcRowsBody');
@@ -2745,14 +2746,14 @@
 
       var tdResult = document.createElement('td');
       tdResult.style.cssText = 'padding:4px 6px; text-align:right; font-weight:600;' + (Number.isFinite(row.result) ? '' : 'color:#b3261e;');
-      tdResult.textContent = Number.isFinite(row.result) ? row.result.toLocaleString('ko-KR') : '오류';
+      tdResult.textContent = docsCalcShow_(row);
 
       var tdDel = document.createElement('td');
       tdDel.style.padding = '4px 6px';
       var delBtn = document.createElement('button');
       delBtn.type = 'button';
       delBtn.textContent = '✕';
-      delBtn.title = '이 행 삭제';
+      delBtn.title = '이 줄 지우기';
       delBtn.style.cssText = 'border:none; background:none; color:var(--sub); cursor:pointer; font-size:13.5px;';
       delBtn.addEventListener('click', function(){
         docsCalcRows_ = docsCalcRows_.filter(function(r){ return r.id !== row.id; });
@@ -2774,7 +2775,7 @@
       if (!tr) return;
       var tdResult = tr.children[3];
       tdResult.style.color = Number.isFinite(row.result) ? '' : '#b3261e';
-      tdResult.textContent = Number.isFinite(row.result) ? row.result.toLocaleString('ko-KR') : '오류';
+      tdResult.textContent = docsCalcShow_(row);
     });
   }
 
@@ -2959,8 +2960,12 @@
           docsSaveCalc_();
         };
         if (hasContent){
-          nxConfirm_('기존 계산기 내용이 있습니다.\n확인 = 지우고 이 템플릿으로 새로 시작\n취소 = 기존 행 뒤에 이어붙이기').then(function(ok){
-            if (ok) docsCalcRows_ = [];
+          nxDialog_({ title: tpl.name, message: '계산기에 적어 둔 것이 있습니다. 어떻게 할까요?', stack: true, buttons: [
+            { label: '뒤에 붙이기', value: 'add', className: 'save-btn', primary: true },
+            { label: '지우고 새로', value: 'new', className: 'btn danger' },
+            { label: '그만두기', value: null, className: 'ghost-btn', isCancel: true }] }).then(function(v){
+            if (!v) return;
+            if (v === 'new') docsCalcRows_ = [];
             proceedTemplate_();
           });
         } else {
@@ -2977,7 +2982,7 @@
     docsEvalCalcRows_();
     var header = '| 항목 | 값/계산식 | 결과 |\n|---|---|---|';
     var lines = docsCalcRows_.map(function(r){
-      var result = Number.isFinite(r.result) ? r.result.toLocaleString('ko-KR') : '오류';
+      var result = docsCalcShow_(r);
       return '| ' + (r.label || '') + ' | ' + (r.formula || '') + ' | ' + result + ' |';
     });
     var md = [header].concat(lines).join('\n');
@@ -3131,7 +3136,7 @@
       }
       row.innerHTML = '<div class="log-date">' + escapeHtml(fmtDateShort_(entry.date)) + dueBadge + '</div>'
         + '<div class="log-text">' + escapeHtml(entry.text || '') + '</div>'
-        + '<button type="button" class="log-del" title="삭제">✕</button>';
+        + '<button type="button" class="log-del" title="지우기">✕</button>';
       row.querySelector('.log-del').addEventListener('click', function(){
         docsLogEntries_ = docsLogEntries_.filter(function(e){ return e.id !== entry.id; });
         docsRenderLogList_();

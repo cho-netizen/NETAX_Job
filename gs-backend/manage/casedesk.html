@@ -310,7 +310,7 @@
       root.insertBefore(l, cw);
       var dv = document.createElement('div'); dv.id = 'cdVeil'; dv.addEventListener('click', function(){ drawer_(false); }); root.appendChild(dv);
       var sd = $('sideAI'); if (sd) sd.addEventListener('click', function(e){ if (CDK.on && big_() === 'eum'){ e.preventDefault(); e.stopPropagation(); CDK.big = document.body.classList.contains('lay-short') ? 'nex' : ''; layout_(); drawBar_(true); } }, true); // 제목 줄만 남은 넥스창 — 누르면 펴진다
-      $('cdFind').addEventListener('input', function(){ CDK.q = this.value.trim(); drawList_(); });
+      $('cdFind').addEventListener('input', function(){ CDK.q = this.value.trim(); drawList_(); }); nxFindKeys_($('cdFind'), $('cdListBody'), '[data-cdl="go"]'); // [2027-01-02] ↑↓로 옮기고 Enter로 연다(framedesk.html)
       l.addEventListener('click', listClick_);
       var g = document.createElement('div'); g.id = 'cdVGrip'; g.title = '끌어서 오른쪽 두 창의 폭을 바꿉니다'; root.appendChild(g); drag_(g, function(x){ var W = root.clientWidth; CDK.wr = Math.min(.46, Math.max(340 / W, (W - x) / W)); ls('nxCdW', CDK.wr.toFixed(3)); });
       var s = document.createElement('button'); s.type = 'button'; s.id = 'cdRStrip'; s.addEventListener('click', function(){ rf_(false); layout_(); }); root.appendChild(s);

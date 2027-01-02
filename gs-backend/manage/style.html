@@ -777,8 +777,8 @@
   #colList > .log-entry{ content-visibility:auto; contain-intrinsic-size:auto var(--col-row-h, 22px); }
   #colList .log-date{ width:58px; }
   #colList .col-c{ flex:0 0 auto; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:13.5px; }
-  #colList .col-c-name{ width:60px; } /* [2026.11.01] 실제 자료 최대 폭(이름 55·금액 74·증빙 60·사건 162)에 맞춤 — 세무사님 "수금내역의 이름필드와 수수료 필드의 간격이 너무 큰 것" */
-  #colList .col-c-amt{ width:78px; text-align:right; font-variant-numeric:tabular-nums; }
+  #colList .col-c-name{ width:104px; } /* [2026.11.01] 실제 자료 최대 폭(이름 55·금액 74·증빙 60·사건 162)에 맞춤 — 세무사님 "수금내역의 이름필드와 수수료 필드의 간격이 너무 큰 것" */
+  #colList .col-c-amt{ width:112px; text-align:right; font-variant-numeric:tabular-nums; }
   #colList .col-c-rcpt{ width:64px; }
   #colList .col-c-case{ width:170px; }
   #colList .col-c-memo{ flex:1 1 0; min-width:140px; max-width:420px; }
@@ -822,9 +822,12 @@
      목록만: 목록이 화면 전체(넓으면 여러 칸으로 나란히, 좁으면 한 칸) · 카드만: 카드가 화면 전체 + 맨 위 ◀ 이전·n / 전체·다음 ▶·☰ 목록으로 · 같이: 예전 그대로 */
   .ms-modes{ display:inline-flex; gap:2px; margin-left:auto; }
   .ms-modes [aria-pressed="true"]{ background:var(--navy); color:#fff; border-color:var(--navy); }
-  .manage-split.ms-mode-list > .manage-split-list, .manage-split.ms-mode-list > #clientSplitList{ width:auto; min-width:0; flex:1 1 auto; max-height:none; border-right:none; border-bottom:none; }
+  .manage-split.ms-mode-list > .manage-split-list, .manage-split.ms-mode-list > #clientSplitList, #centerWork.cw700 .manage-split.ms-mode-list > .manage-split-list, #centerWork.cw700 .manage-split.ms-mode-list > #clientSplitList{ width:auto; min-width:0; flex:1 1 auto; max-height:none; border-right:none; border-bottom:none; }
   .manage-split.ms-mode-list > .manage-split-detail{ display:none; }
-  .manage-split.ms-mode-list .log-list{ display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); align-content:start; }
+  /* [2027-01-02] 좁은 화면 「같이」에서 아직 아무것도 안 골랐으면 목록이 끝까지(위 3분의 1만 차고 아래가 비던 것) */
+  #centerWork.cw700 .manage-split:not(.ms-mode-card):has(:is(#clientDetail, #workCaseDetail) > .explorer-status:only-child) > .manage-split-list{ max-height:none; flex:1 1 auto; min-height:0; }
+  #centerWork.cw700 .manage-split:not(.ms-mode-card):has(:is(#clientDetail, #workCaseDetail) > .explorer-status:only-child) > .manage-split-detail{ flex:0 0 auto; }
+  .manage-split.ms-mode-list .log-list{ display:grid; grid-template-columns:repeat(auto-fill, minmax(min(300px, 100%), 1fr)); align-content:start; }
   .manage-split.ms-mode-card > .manage-split-list{ display:none; }
   .ms-nav{ display:none; }
   .manage-split.ms-mode-card .ms-nav{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; position:sticky; top:-16px; z-index:3; margin:-16px -16px 12px; padding:8px 16px; background:#f9fafb; border-bottom:1px solid var(--line); }
