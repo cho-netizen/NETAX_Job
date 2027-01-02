@@ -332,6 +332,9 @@ function commSeamList_() {
       if (!x) return og_nm_('hr') + ' 매뉴얼을 읽지 못함';
       return x.bad.length ? '「저절로 시작」 줄을 읽지 못함: ' + x.bad[0] : x.list.length ? '' : og_nm_('hr') + ' 매뉴얼에 「저절로 시작」 줄이 없음';
     } },
+    { 길: '고객 주민번호 잠그기 — 저장 → 새 방식 → 서식·위임장에서 풀기(RrnSeal.js)', fn: function () { // [2027-01-02 성능정비 09]
+      return typeof rrnSeam_ === 'function' ? rrnSeam_() : '받칠 서버 함수(RrnSeal.js)가 없음';
+    } },
     { 길: '오래 쓰기 — 화면 헛돌기 알림·시트 사본·칸 한도·공휴일 표 → 밤 점검 → 「답하실 것」·설정 카드(LongRun.js)', fn: function () { // [2027-01-02 성능정비 08]
       if (typeof lrCheck_ !== 'function' || typeof work_cellStore_ !== 'function') return '받칠 서버 함수(LongRun.js)가 없음';
       if (String(runNightlyChiefManager).indexOf('longrun_night') < 0) return '밤 점검이 시트 사본·오래 쓰기 점검을 부르지 않음';

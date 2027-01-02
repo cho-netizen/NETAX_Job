@@ -200,6 +200,8 @@ try { require('child_process').execFileSync(process.execPath, [require('path').j
 try { const ss = require('./screen-server-check.js'); ss.check(ss.load()).warn.forEach((w) => warn.push('화면↔서버 입구: ' + w)); } catch (e) { warn.push('화면↔서버 입구 맞대기를 못 돌림: ' + String(e && e.message || e).slice(0, 120)); }
 // [2026-12-25] 구조 점검(재발 방지) — 정의 없는 이름·같은 이름 둘·겹친 칸·저장 실패를 버리는 줄·세액 계산 두 벌이면 🚫, 안 불리는 함수는 알림(tools/structure-check.js, 예외는 까닭과 함께 structure-allow.json)
 try { const st = require('./structure-check.js').check(require('path').join(__dirname, '..')); st.block.forEach((b) => block.push('구조 점검: ' + b)); st.warn.forEach((w) => warn.push('구조 점검: ' + w)); } catch (e) { block.push('구조 점검을 못 돌림: ' + String((e && e.message) || e).slice(0, 200)); }
+// [2027-01-02 성능정비 09] 보안 검문 — 주민번호 잠그기·로그인 잠김·모두 로그아웃·바깥 부품 변조 확인(tools/seal-check.js)
+try { require('child_process').execFileSync(process.execPath, [require('path').join(__dirname, 'seal-check.js')], { stdio: 'pipe' }); } catch (e) { block.push('보안 검문: ' + String((e.stdout || '') + (e.stderr || '')).trim().slice(0, 600)); }
 // [2027-01-02 성능정비 08] 오래 쓰기 검문(재발 방지) — 긴 글 칸·끝없이 도는 감시 장치·미수 셈·공휴일 표·보관함·시트 사본(tools/longrun-check.js)
 try { require('child_process').execFileSync(process.execPath, [require('path').join(__dirname, 'longrun-check.js')], { stdio: 'pipe' }); } catch (e) { block.push('오래 쓰기 검문: ' + String((e.stdout || '') + (e.stderr || '')).trim().split('\n').slice(0, 6).join(' / ')); }
 // [2026-12-30] 설정 화면 점검(재발 방지) — 탭마다 카드 여섯 장까지, 상태 한 줄·찾기 낱말, 같은 이름 단추, 안내 글이 없는 탭·카드를 가리키는지(tools/settings-check.js)

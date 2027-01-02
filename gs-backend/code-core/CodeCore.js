@@ -6864,10 +6864,19 @@ function notifyDigestTake_() {
 function sessRevokeAll_() {
   const bytes = Utilities.computeHmacSha256Signature(Utilities.getUuid() + Date.now(), Utilities.getUuid());
   const key = bytes.map(function (b) { return ((b < 0 ? b + 256 : b)).toString(16).padStart(2, '0'); }).join('');
-  PropertiesService.getScriptProperties().setProperty('SESSION_SIGN_KEY', key);
+  PropertiesService.getScriptProperties().setProperties({ SESSION_SIGN_KEY: key, SESSION_REVOKED_AT: String(Date.now()) }, false);
+  bgEnqueue_('sess_tell', {}, 'sess_tell', '곁 서버에도 로그인 끊기 알리기');
   try { if (typeof fmPut_ === 'function') fmPut_({ op: 'beat', revokeAt: Date.now() }); } catch (e) {} // [2026-12-24] 빠른 자리도 옛 로그인 표를 곧바로 거절
   return { success: true, message: '모든 기기에서 로그아웃했습니다. 이 기기도 다시 로그인해야 합니다(지문 로그인도 다시 켜야 함).' };
 }
+function sessTell_() {
+  const token = manageApp_issueSessionToken_(), to = [UW_LIGHT_URL_, SESS_EXTRA_URL_, BK_SERVER_URL_, FIN_SERVER_URL_];
+  const res = UrlFetchApp.fetchAll(to.map(function (u) { return { url: u, method: 'post', contentType: 'text/plain;charset=utf-8', muteHttpExceptions: true, payload: JSON.stringify({ __manageBatch: [{ fn: 'manageApp_call', args: ['bk_sess_ping', {}, token] }] }) }; }));
+  const bad = res.filter(function (r) { let ok = false; try { const x = JSON.parse(r.getContentText()).__results[0].__result; ok = x && x.sess === true; } catch (e) {} return !ok; }).length;
+  if (bad) throw new Error('로그인 끊기를 못 받은 곁 서버 ' + bad + '곳');
+}
+const SESS_EXTRA_URL_ = 'https://script.google.com/macros/s/AKfycbxZhdrTsjYg5NaX1lg3YnLozI0d3pGcLmXVVfZTC52qkmIhMSiujgfwo3IoxXO-6SPB/exec'; // 부가서비스 서버(gs-extra)
+function sessRevokedAt_() { return Number(PropertiesService.getScriptProperties().getProperty('SESSION_REVOKED_AT') || 0); }
 const DEVICE_TOKEN_TTL_MS_ = 90 * 86400000;
 function deviceTokenSign_(exp) {
   const secret = manageApp_sessionSignKey_(); if (!secret) return '';
@@ -7591,18 +7600,18 @@ function manageApp_verifySessionToken_(token) {
 }
 
 const MANAGE_APP_HTTP_FUNCS_ = {
-  manageApp_checkPassword: function (a) { return manageApp_checkPasswordThrottled_(a[0]); },
+  manageApp_checkPassword: function (a) { return manageApp_checkPasswordThrottled_(a[0], a[1]); },
   manageApp_deviceLogin: function (a) { return manageApp_deviceLogin(a[0]); }, // [2026.10.22] 지문 로그인(기기 열쇠 → 로그인 표)
   manageApp_tgLogin: function (a) { return typeof tg_webappLogin_ === 'function' ? tg_webappLogin_(a[0]) : { ok: false, message: '비밀번호로 들어와 주세요.' }; },
   manageApp_changePassword: function (a) { return manageApp_changePassword(a[0], a[1]); },
   manageApp_call: function (a) { return manageApp_call(a[0], a[1], a[2], a[3]); },
-  manageApp_checkToken: function (a) { return { ok: manageApp_verifySessionToken_(a[0]) }; },
+  manageApp_checkToken: function (a) { return { ok: manageApp_verifySessionToken_(a[0]), revokedAt: sessRevokedAt_() }; },
   manageApp_extraConfig: function (a) {
     if (!manageApp_verifySessionToken_(a[0])) return { ok: false };
     const p = PropertiesService.getScriptProperties();
     const props = {};
     [DEFAULT_FOLDER_ID_PROPERTY, BUSINESS_MANAGER_FOLDER_ID_PROPERTY, NETAX_ROOT_FOLDER_ID_PROPERTY, CHIEF_MANAGER_FOLDER_ID_PROPERTY].forEach(function (k) { props[k] = p.getProperty(k) || ''; });
-    return { ok: true, props: props };
+    return { ok: true, props: props, revokedAt: sessRevokedAt_() };
   }
 };
 function manageApp_dispatchHttp_(req) {
@@ -7707,18 +7716,26 @@ function manageApp_dispatchHttpBatch_(items, rid, poll) {
   return { __results: results };
 }
 
-function manageApp_checkPasswordThrottled_(pw) {
-  const cache = CacheService.getScriptCache();
-  if (cache.get('manage_login_locked')) {
+function loginKnownMake_() {
+  const id = Utilities.getUuid().replace(/-/g, ''), sig = deviceTokenSign_('known:' + id);
+  return sig ? 'k' + id + '.' + sig : '';
+}
+function loginKnownId_(known) {
+  const m = /^k([0-9a-f]{32})\.([0-9a-f]{64})$/.exec(String(known || ''));
+  return m && deviceTokenSign_('known:' + m[1]) === m[2] ? m[1] : '';
+}
+function manageApp_checkPasswordThrottled_(pw, known) {
+  const cache = CacheService.getScriptCache(), kid = loginKnownId_(known), sfx = kid ? '_' + kid : '';
+  if (cache.get('manage_login_locked' + sfx)) {
     return { ok: false, token: '', locked: true, message: '로그인 시도가 너무 많아 10분간 잠겼습니다. 잠시 후 다시 시도하세요.' };
   }
   const res = manageApp_checkPasswordRaw_(pw);
   if (!res.ok) {
-    const fails = Number(cache.get('manage_login_fails') || 0) + 1;
-    cache.put('manage_login_fails', String(fails), 600);
-    if (fails >= 30) cache.put('manage_login_locked', '1', 600);
+    const fails = Number(cache.get('manage_login_fails' + sfx) || 0) + 1;
+    cache.put('manage_login_fails' + sfx, String(fails), 600);
+    if (fails >= 30) cache.put('manage_login_locked' + sfx, '1', 600);
     Utilities.sleep(1500);
-  }
+  } else if (!kid) res.known = loginKnownMake_();
   return res;
 }
 
@@ -7740,7 +7757,8 @@ function manageApp_changePassword(currentPw, newPw) {
   const props = PropertiesService.getScriptProperties();
   if (!newPw || String(newPw).length < 8) return { success: false, message: '새 비밀번호는 8자 이상이어야 합니다.' };
   props.setProperty('MANAGE_APP_PASSWORD', String(newPw));
-  return { success: true };
+  sessRevokeAll_();
+  return { success: true, token: manageApp_issueSessionToken_(), known: loginKnownMake_() };
 }
 
 const MANAGE_APP_MY_ADMIN_ACTIONS_ = ['admin_create_case']; // [2026.11.30] 체크리스트 관리 입구는 옛 고객창구와 함께 걷음
@@ -8857,6 +8875,8 @@ function client_xorWithKey_(bytes, keyBytes) {
 function client_encryptRRN_(plain) {
   const trimmed = String(plain || '').trim();
   if (!trimmed) return '';
+  const key2 = rrnKey_();
+  if (key2) return rrnSeal_(trimmed, key2);
   const keyBytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, client_getRRNEncKey_());
   const plainBytes = Utilities.newBlob(trimmed).getBytes();
   return Utilities.base64Encode(client_xorWithKey_(plainBytes, keyBytes));
@@ -8864,6 +8884,7 @@ function client_encryptRRN_(plain) {
 function client_decryptRRN_(encoded) {
   const trimmed = String(encoded || '').trim();
   if (!trimmed) return '';
+  if (rrnIsNew_(trimmed)) return rrnOpen_(trimmed, rrnKey_());
   try {
     const keyBytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, client_getRRNEncKey_());
     const cipherBytes = Utilities.base64Decode(trimmed);

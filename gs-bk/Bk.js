@@ -161,6 +161,7 @@ function bkScreen_(req) {
   if (!req || req.fn !== 'manageApp_call' || !Array.isArray(req.args)) return { error: '허용되지 않은 요청입니다.' };
   var action = String(req.args[0] || ''), payload = req.args[1] || {}, token = req.args[2];
   if (!/^bk[a-z]*_/.test(action)) return { error: '기장 서버가 받지 않는 요청입니다: ' + action };
+  if (action === 'bk_sess_ping') return { __result: { sess: bkTokenOk_(token) } }; // job 서버가 로그인을 끊은 뒤 알림(Code.js sessTell_)
   if (!bkTokenOk_(token)) return { __result: { error: 'AUTH_REQUIRED' } };
   if (!PropertiesService.getScriptProperties().getProperty('BK_LINK_KEY')) return { error: '기장 서버가 job 서버와 아직 연결되지 않았습니다 — 잠시 뒤 다시(job 서버 배포 직후 점검이 연결함)' };
   try { bkReady_(); } catch (e) { return { error: '기장 서버 준비 실패: ' + String(e && e.message || e).slice(0, 200) }; }
@@ -174,9 +175,11 @@ function bkTokenOk_(token) {
   var expiresAt = Number(token.split('.')[0]);
   if (!expiresAt || Date.now() > expiresAt) return false;
   var cache = CacheService.getScriptCache(), key = 'btok_' + bkHash_(token).slice(0, 40);
+  if (expiresAt - 43200000 < Number(cache.get('sess_rev') || 0)) return false; // [2027-01-02] 모두 로그아웃·비밀번호 바꾸기 전에 만든 표(로그인 12시간)
   if (cache.get(key) === '1') return true;
   var d = bkJobPost_({ __manage: { fn: 'manageApp_checkToken', args: [token] } });
   var ok = !!(d && d.__result && d.__result.ok === true);
+  if (ok && d.__result.revokedAt) cache.put('sess_rev', String(d.__result.revokedAt), 21600);
   if (ok) { var sec = Math.floor(Math.min(21600, (expiresAt - Date.now()) / 1000)); if (sec > 60) cache.put(key, '1', sec); }
   return ok;
 }

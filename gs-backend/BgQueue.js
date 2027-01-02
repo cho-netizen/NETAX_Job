@@ -48,6 +48,8 @@ var BGQ_HANDLERS_ = {
   // 주간 개선 후보 보고서 다시 만들기(11-03 개선요구 저장 지연을 풀며 1분 트리거로 미루던 것을 이 장치로 옮김)
   improve_report: function () { buildImprovementReport_(); },
   longrun_night: function () { lrNight_(); }, // [2027-01-02] 시트 사본·오래 쓰기 점검(LongRun.js)
+  sess_tell: function () { sessTell_(); }, // [2027-01-02] 모두 로그아웃을 곁 서버에도(Code.js)
+  rrn_reseal: function () { rrnReseal_(); }, // [2027-01-02] 주민번호 잠금을 새 방식으로(RrnSeal.js)
   // [2026.11.03 전수조사 다시] 사건 폴더·의뢰서 원문·고객창구 연결 — 작업관리 새 사건(폴더뒤로)·상담→자문/신고 저장에서 뒤로 미룬 드라이브 일.
   //  드라이브 일은 잠금 밖에서, 시트에는 짧은 잠금 안에서 폴더ID·my_report_id 두 칸만 쓴다(수정일은 건드리지 않음 — 화면이 들고 있는 기대수정일과 어긋나지 않게)
   case_folder: function (a) {
@@ -160,7 +162,7 @@ function bgqCaseRow_(caseId) {
   for (let i = 1; i < data.length; i++) if (String(data[i][col.id]) === String(caseId)) return { col: col, row: data[i] };
   return null;
 }
-var BGQ_LABELS_ = { nx_compare: '두 답 견주기', sms: '문자 보내기', cal_delete: '예약 일정 지우기', cal_confirm: '예약 일정 확정 색', case_calendar: '사건 달력 맞추기', longrun_night: '시트 사본·오래 쓰기 점검', improve_report: '개선 후보 보고서 다시 만들기', case_folder: '사건 폴더 만들기', case_names: '사건 이름 맞추기(폴더·고객창구·보고서 목록)', case_std_subfolders: '신고제출 폴더 만들기', case_deleted: '지운 사건 달력·보고서 목록 정리(가상사건은 넥스 대화도)', portal_sync: '고객창구 점검표 맞추기', case_ledger: '새 사건 장부 첫 칸', report_notice: '발행 문서 고객 알림 문자' };
+var BGQ_LABELS_ = { nx_compare: '두 답 견주기', sms: '문자 보내기', cal_delete: '예약 일정 지우기', cal_confirm: '예약 일정 확정 색', case_calendar: '사건 달력 맞추기', sess_tell: '곁 서버 로그인 끊기', rrn_reseal: '주민번호 잠금 바꾸기', longrun_night: '시트 사본·오래 쓰기 점검', improve_report: '개선 후보 보고서 다시 만들기', case_folder: '사건 폴더 만들기', case_names: '사건 이름 맞추기(폴더·고객창구·보고서 목록)', case_std_subfolders: '신고제출 폴더 만들기', case_deleted: '지운 사건 달력·보고서 목록 정리(가상사건은 넥스 대화도)', portal_sync: '고객창구 점검표 맞추기', case_ledger: '새 사건 장부 첫 칸', report_notice: '발행 문서 고객 알림 문자' };
 
 // 적기 — key를 주면 같은 열쇠의 일은 하나만 남는다(같은 사건을 연달아 고쳐도 달력은 마지막 값으로 한 번). why는 실패 목록에 보일 짧은 설명.
 function bgEnqueue_(kind, args, key, why) {

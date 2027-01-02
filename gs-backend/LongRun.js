@@ -176,7 +176,7 @@ function lrCheck_() {
   return out;
 }
 // 밤 한 번(뒤에서 따로 — BgQueue.js longrun_night): 사본 → 점검
-function lrNight_() { try { lrBackupRun_(); } catch (e) { awNoticeAdd_('오래 쓰기', '시트 사본을 못 만듦: ' + String(e && e.message || e).slice(0, 160), '', 'lr:backup:' + lrNow_().slice(0, 10)); } return lrCheck_(); }
+function lrNight_() { try { rrnReseal_(); } catch (e) { awNoticeAdd_('보안', '주민번호 잠금 점검을 못 함: ' + String(e && e.message || e).slice(0, 160), '', 'rrn:run'); } try { lrBackupRun_(); } catch (e) { awNoticeAdd_('오래 쓰기', '시트 사본을 못 만듦: ' + String(e && e.message || e).slice(0, 160), '', 'lr:backup:' + lrNow_().slice(0, 10)); } return lrCheck_(); }
 
 // 화면이 스스로 알린 헛돌기(manage/longrun.html) — 같은 자리는 하루 한 번만 남긴다
 function lrScreenReport_(body) {

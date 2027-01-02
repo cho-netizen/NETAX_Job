@@ -397,18 +397,17 @@
   </div>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js" integrity="sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI" crossorigin="anonymous"></script>
 <!-- 스캔(원근보정·자동인식·문서구분) 공용 도구 — netax.kr에 둔 공용 모듈을 그대로 불러 쓴다(2026.09).
      함께 쓰던 옛 고객창구 자료제출함은 2026-11-30 이음챗으로 바뀌며 걷었다. -->
 <script src="https://netax.kr/shared/scan-tool.js"></script>
 <!-- [2026.10.19 3번] 4.0.379 pdf.min.js는 cdnjs에 없어(404 — 4.x는 .mjs만) pdfjsLib가 늘 비어 있었다. 같은 API의 3.11.174 UMD 판으로 -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.1.1/tesseract.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" integrity="sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.1.1/tesseract.min.js" integrity="sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F" crossorigin="anonymous"></script>
 <!-- [2026.09 이식] work.netax.kr excel-viewer.html이 쓰던 것과 같은 버전 — 엑셀/CSV를
      새 탭으로 안 나가고 바로 표로 보여준다. -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<!-- [2026.09 이식] 계산기의 "신고기한 계산" 기능용 — work.netax.kr index.html과 같은 버전. -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/date-fns/2.30.0/date_fns.min.js"></script>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" integrity="sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT" crossorigin="anonymous"></script>
+<!-- [2027-01-02] 「신고기한 계산」이 쓰던 date-fns는 그 주소가 없어(404) 늘 안 되던 것 — 아래 계산을 직접 한다 -->
 <script>
   // [2026.10.09 버그수정] work(document-tools.js)에서 옮겨오며 이 함수가 빠져, 저장해둔 서명이 안 불러와지고
   // 서명 정밀배치 페이지가 있는 PDF 내보내기가 "dataUrlToUint8 is not defined"로 실패했다(정의 안 된 이름 일괄 검사로 발견).
@@ -440,7 +439,7 @@
     pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER_URL_;
     // [2026.10.19 3번] 다른 주소(cdnjs)의 일꾼은 브라우저가 띄우지 않아 pdf.js가 화면에서 대신 돌며 큰 스캔 PDF에서 화면이 멈춘다 —
     //  일꾼 글을 받아 같은 주소(blob:)로 띄운다(받기 전·실패하면 위 주소 그대로 — 그래도 동작은 함)
-    try { fetch(PDFJS_WORKER_URL_).then(function(r){ return r.ok ? r.text() : null; }).then(function(src){ if (src) pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([src], { type: 'text/javascript' })); }).catch(function(){}); } catch (e) {}
+    try { fetch(PDFJS_WORKER_URL_, { integrity: 'sha384-SnzOobpRMLXZ52iJvZm/C0fYw0OQemTXzTjIsdsfMcrCtCEe9qgzxTd3RSklO5x2' }).then(function(r){ return r.ok ? r.text() : null; }).then(function(src){ if (src) pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([src], { type: 'text/javascript' })); }).catch(function(){}); } catch (e) {}
   }
 
   function initDocs(){
@@ -2989,19 +2988,15 @@
     navigator.clipboard.writeText(md).then(function(){ toast('마크다운 표를 클립보드에 복사했습니다.'); }).catch(function(){ toast('복사에 실패했습니다.'); });
   });
 
-  // ---- 세법 기한계산 — date-fns로 "그 달 말일부터 N개월" 신고기한을 계산 (참고용) ----
+  // ---- 세법 기한계산 — "그 달 말일부터 N개월" 신고기한을 계산 (참고용) ----
   document.getElementById('docsBtnCalcDeadlineRun').addEventListener('click', function(){
     var baseVal = document.getElementById('docsCalcDeadlineBaseDate').value;
     if (!baseVal){ toast('기준일을 먼저 선택하세요.'); return; }
-    if (typeof dateFns === 'undefined'){ toast('날짜 계산 라이브러리를 불러오지 못했습니다.'); return; }
     var months = { transfer: 2, gift: 3, inheritance: 6, inheritance_overseas: 9 }[document.getElementById('docsCalcDeadlineType').value] || 0;
     var base = new Date(baseVal + 'T00:00:00');
-    var monthEnd = dateFns.endOfMonth(base);
-    var rough = dateFns.addMonths(monthEnd, months);
-    // addMonths는 day-of-month를 유지하며 더하므로 도착한 달이 더 길면 말일이 아닐 수 있다 — 한 번 더 말일로 보정.
-    var deadline = dateFns.endOfMonth(rough);
+    var deadline = new Date(base.getFullYear(), base.getMonth() + months + 1, 0); // N개월 뒤 달의 말일
     var weekdayKo = ['일','월','화','수','목','금','토'][deadline.getDay()];
-    document.getElementById('docsCalcDeadlineResult').textContent = '신고기한: ' + dateFns.format(deadline, 'yyyy-MM-dd') + ' (' + weekdayKo + ')';
+    document.getElementById('docsCalcDeadlineResult').textContent = '신고기한: ' + deadline.getFullYear() + '-' + ('0' + (deadline.getMonth() + 1)).slice(-2) + '-' + ('0' + deadline.getDate()).slice(-2) + ' (' + weekdayKo + ')';
   });
 
   document.getElementById('btnCloseDocsCalc').addEventListener('click', docsCloseCalcModal_);

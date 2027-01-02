@@ -241,6 +241,7 @@ function light_doPostCore_(e) {
 function light_dispatch_(req) {
   if (!req || req.fn !== 'manageApp_call' || !Array.isArray(req.args)) return { error: '허용되지 않은 요청입니다.' };
   const action = req.args[0], payload = req.args[1], token = req.args[2];
+  if (action === 'bk_sess_ping') return { __result: { sess: light_tokenOk_(token) } }; // job 서버가 로그인을 끊은 뒤 알림(Code.js sessTell_)
   const run = LIGHT_ACTIONS_[action];
   if (!run) return { error: '관리 서버가 받지 않는 요청입니다: ' + action };
   // 토큰을 확인하지 못하면(틀렸든 job 서버에 못 물어봤든) 오류로 답한다 — 화면은 오류를 받으면 같은 요청을 job 서버로
@@ -266,6 +267,7 @@ function light_tokenOk_(token) {
   if (!expiresAt || Date.now() > expiresAt) return false;
   const cache = CacheService.getScriptCache();
   const key = 'ltok_' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, token)).slice(0, 40);
+  if (expiresAt - 43200000 < Number(cache.get('sess_rev') || 0)) return false; // [2027-01-02] 모두 로그아웃·비밀번호 바꾸기 전에 만든 표(로그인 12시간)
   if (cache.get(key) === '1') return true;
   let ok = false;
   try {
@@ -275,6 +277,7 @@ function light_tokenOk_(token) {
     });
     const data = JSON.parse(res.getContentText());
     ok = !!(data && data.__result && data.__result.ok === true);
+    if (ok && data.__result.revokedAt) cache.put('sess_rev', String(data.__result.revokedAt), 21600);
   } catch (err) { ok = false; }
   if (ok) {
     const sec = Math.floor(Math.min(21600, (expiresAt - Date.now()) / 1000));

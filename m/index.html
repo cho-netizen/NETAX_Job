@@ -167,7 +167,8 @@
       form.addEventListener('submit', function (ev) {
         ev.preventDefault();
         btn.disabled = true; out.innerHTML = msg('info', '확인 중…(구글 서버라 몇 초~30초 걸릴 수 있습니다)');
-        gas('manageApp_checkPassword', [input.value]).then(function (r) {
+        gas('manageApp_checkPassword', [input.value, lsGet('nxKnownDev') || '']).then(function (r) {
+          if (r && r.ok && r.known) lsSet('nxKnownDev', r.known); // 아는 기기 표 — 남이 틀려 잠겨도 이 기기는 따로 센다
           if (r && r.ok && r.token) { lsSet(TOKEN_KEY, r.token); box.remove(); resolve(); return; }
           out.innerHTML = msg('err', esc((r && r.message) || '비밀번호가 맞지 않습니다.'));
           btn.disabled = false; input.select();
@@ -270,6 +271,7 @@
     if (!jsPdfPromise) jsPdfPromise = new Promise(function (resolve, reject) {
       var s = document.createElement('script');
       s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+      s.crossOrigin = 'anonymous'; s.integrity = 'sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk'; // 변조 확인
       s.onload = function () { window.jspdf ? resolve(window.jspdf.jsPDF) : reject(new Error('PDF 도구를 불러오지 못했습니다.')); };
       s.onerror = function () { jsPdfPromise = null; reject(new Error('PDF 도구를 불러오지 못했습니다(인터넷 확인).')); };
       document.head.appendChild(s);

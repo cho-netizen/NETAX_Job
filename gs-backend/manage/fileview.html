@@ -74,6 +74,11 @@
   var ZIPJS_ = 'https://cdn.jsdelivr.net/npm/@zip.js/zip.js@2.7.52/dist/zip-full.min.js';
   var RHWP_ = 'https://cdn.jsdelivr.net/npm/@rhwp/core@0.9.1/rhwp.js';
   var RHWP_WASM_ = 'https://cdn.jsdelivr.net/npm/@rhwp/core@0.9.1/rhwp_bg.wasm';
+  // [2027-01-02 보안] 변조 확인값 — 받은 것이 이 값과 다르면 브라우저가 쓰지 않는다. 판을 올리면 값도 새로 적는다
+  var SRI_ = {};
+  SRI_[ZIPJS_] = 'sha384-zGEY8XQ+zo+3ItEKldF+10B3U9LS3RaAuVPvN0/vh1CD98M0lNBhi1LE163c3lcr';
+  SRI_[RHWP_] = 'sha384-x7Qs0AY17Y6D3cBwuZ3vyFTJIe7QdANXMy2jf20QIOvG7Pblt9oH2no+hg5L4Sre';
+  SRI_[RHWP_WASM_] = 'sha384-tArOALm1P0yEw3V8BHza7RoZBbaUeB07zpvClYw71rhFXmHuqCRwMd11FoALdsuv';
   function esc(s){ return typeof escapeHtml === 'function' ? escapeHtml(String(s == null ? '' : s)) : String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]; }); }
   function say(m, t){ if (typeof toast === 'function') toast(m, t); }
   function fsize(n){ if (typeof formatFileSize === 'function') return formatFileSize(n); n = Number(n) || 0; return n > 1048576 ? (n / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1024)) + 'KB'; }
@@ -124,7 +129,7 @@
   function loadScript_(src, globalName){
     if (globalName && window[globalName]) return Promise.resolve(window[globalName]);
     return new Promise(function(ok, no){
-      var s = document.createElement('script'); s.src = src; s.async = true;
+      var s = document.createElement('script'); s.src = src; s.async = true; if (SRI_[src]){ s.crossOrigin = 'anonymous'; s.integrity = SRI_[src]; }
       s.onload = function(){ ok(globalName ? window[globalName] : true); };
       s.onerror = function(){ no(new Error('도구를 불러오지 못했습니다(인터넷 연결 확인): ' + src.split('/').slice(-3, -1).join('/'))); };
       document.head.appendChild(s);
@@ -135,7 +140,9 @@
   function rhwp_(){
     if (rhwpP_) return rhwpP_;
     if (!globalThis.measureTextWidth){ var cx = null; globalThis.measureTextWidth = function(font, text){ if (!cx) cx = document.createElement('canvas').getContext('2d'); cx.font = font; return cx.measureText(text).width; }; }
-    rhwpP_ = import(RHWP_).then(function(m){ return m.default({ module_or_path: RHWP_WASM_ }).then(function(){ return m; }); }).catch(function(e){ rhwpP_ = null; throw e; });
+    rhwpP_ = fetch(RHWP_, { integrity: SRI_[RHWP_] }).then(function(r){ if (!r.ok) throw new Error('한글 파일 도구를 받지 못함'); return r.text(); })
+      .then(function(t){ return import(URL.createObjectURL(new Blob([t], { type: 'text/javascript' }))); })
+      .then(function(m){ return m.default({ module_or_path: fetch(RHWP_WASM_, { integrity: SRI_[RHWP_WASM_] }) }).then(function(){ return m; }); }).catch(function(e){ rhwpP_ = null; throw e; });
     return rhwpP_;
   }
 

@@ -10052,10 +10052,21 @@ function notifyDigestTake_() {
 function sessRevokeAll_() {
   const bytes = Utilities.computeHmacSha256Signature(Utilities.getUuid() + Date.now(), Utilities.getUuid());
   const key = bytes.map(function (b) { return ((b < 0 ? b + 256 : b)).toString(16).padStart(2, '0'); }).join('');
-  PropertiesService.getScriptProperties().setProperty('SESSION_SIGN_KEY', key);
+  PropertiesService.getScriptProperties().setProperties({ SESSION_SIGN_KEY: key, SESSION_REVOKED_AT: String(Date.now()) }, false);
+  bgEnqueue_('sess_tell', {}, 'sess_tell', '곁 서버에도 로그인 끊기 알리기');
   try { if (typeof fmPut_ === 'function') fmPut_({ op: 'beat', revokeAt: Date.now() }); } catch (e) {} // [2026-12-24] 빠른 자리도 옛 로그인 표를 곧바로 거절
   return { success: true, message: '모든 기기에서 로그아웃했습니다. 이 기기도 다시 로그인해야 합니다(지문 로그인도 다시 켜야 함).' };
 }
+// [2027-01-02 보안] 곁 서버(관리·부가서비스·기장·금융)는 맞는 로그인 표를 최대 6시간 기억해, 모두 로그아웃한 뒤에도 옛 표를 받았다.
+//  새 표로 한 번씩 불러 주면 그 서버가 job 서버에 표를 묻다가 끊은 때(revokedAt)를 받아 가고, 그보다 먼저 만든 표를 거절한다.
+function sessTell_() {
+  const token = manageApp_issueSessionToken_(), to = [UW_LIGHT_URL_, SESS_EXTRA_URL_, BK_SERVER_URL_, FIN_SERVER_URL_];
+  const res = UrlFetchApp.fetchAll(to.map(function (u) { return { url: u, method: 'post', contentType: 'text/plain;charset=utf-8', muteHttpExceptions: true, payload: JSON.stringify({ __manageBatch: [{ fn: 'manageApp_call', args: ['bk_sess_ping', {}, token] }] }) }; }));
+  const bad = res.filter(function (r) { let ok = false; try { const x = JSON.parse(r.getContentText()).__results[0].__result; ok = x && x.sess === true; } catch (e) {} return !ok; }).length;
+  if (bad) throw new Error('로그인 끊기를 못 받은 곁 서버 ' + bad + '곳');
+}
+const SESS_EXTRA_URL_ = 'https://script.google.com/macros/s/AKfycbxZhdrTsjYg5NaX1lg3YnLozI0d3pGcLmXVVfZTC52qkmIhMSiujgfwo3IoxXO-6SPB/exec'; // 부가서비스 서버(gs-extra)
+function sessRevokedAt_() { return Number(PropertiesService.getScriptProperties().getProperty('SESSION_REVOKED_AT') || 0); }
 // ② 지문 로그인 — 기기 열쇠(90일). 기기 잠금(지문)을 통과해야 화면이 이 열쇠를 꺼내 로그인 표로 바꾼다.
 //  지문 서명 자체는 서버가 검사하지 못해(구글 서버에 그 암호 계산이 없음) 화면 쪽에서 기기 잠금으로 막는다 — 세무사님 "지문으로"(10-22).
 const DEVICE_TOKEN_TTL_MS_ = 90 * 86400000;
@@ -10907,14 +10918,14 @@ function manageApp_verifySessionToken_(token) {
 // [2026.10.08] job.netax.kr 직접 서빙용 입구(doPost의 __manage 분기). google.script.run과 같은 함수를
 // 같은 인자로 부른다 — 화면 쪽 코드는 그대로 두고 통신 방식만 바뀐다.
 const MANAGE_APP_HTTP_FUNCS_ = {
-  manageApp_checkPassword: function (a) { return manageApp_checkPasswordThrottled_(a[0]); },
+  manageApp_checkPassword: function (a) { return manageApp_checkPasswordThrottled_(a[0], a[1]); },
   manageApp_deviceLogin: function (a) { return manageApp_deviceLogin(a[0]); }, // [2026.10.22] 지문 로그인(기기 열쇠 → 로그인 표)
   // [2026.11.30 미니앱] 텔레그램 안에서 연 넥스 화면 — 텔레그램이 서명한 실행 값이 맞고 세무사님일 때만 로그인 표(Telegram.js)
   manageApp_tgLogin: function (a) { return typeof tg_webappLogin_ === 'function' ? tg_webappLogin_(a[0]) : { ok: false, message: '비밀번호로 들어와 주세요.' }; },
   manageApp_changePassword: function (a) { return manageApp_changePassword(a[0], a[1]); },
   manageApp_call: function (a) { return manageApp_call(a[0], a[1], a[2], a[3]); },
   // [2026.10.17] 관리 서버(gs-light)가 화면의 세션 토큰이 맞는지 물을 때 — 맞다/아니다만 답한다(비밀값은 안 내보냄).
-  manageApp_checkToken: function (a) { return { ok: manageApp_verifySessionToken_(a[0]) }; },
+  manageApp_checkToken: function (a) { return { ok: manageApp_verifySessionToken_(a[0]), revokedAt: sessRevokedAt_() }; },
   // [2026.10.17] 부가서비스 서버(gs-extra)용 — 토큰이 맞으면 폴더 위치 설정(비밀값 아님)만 함께 준다. 부가서비스 서버는 이 값이
   // 없으면 기본 폴더 대신 드라이브 맨 위에 새 폴더를 만들 수 있어서, 받기 전에는 아무 조회도 하지 않는다.
   manageApp_extraConfig: function (a) {
@@ -10922,7 +10933,7 @@ const MANAGE_APP_HTTP_FUNCS_ = {
     const p = PropertiesService.getScriptProperties();
     const props = {};
     [DEFAULT_FOLDER_ID_PROPERTY, BUSINESS_MANAGER_FOLDER_ID_PROPERTY, NETAX_ROOT_FOLDER_ID_PROPERTY, CHIEF_MANAGER_FOLDER_ID_PROPERTY].forEach(function (k) { props[k] = p.getProperty(k) || ''; });
-    return { ok: true, props: props };
+    return { ok: true, props: props, revokedAt: sessRevokedAt_() };
   }
 };
 function manageApp_dispatchHttp_(req) {
@@ -11054,18 +11065,28 @@ function manageApp_dispatchHttpBatch_(items, rid, poll) {
 // 30번 넘게 틀리면 10분간 로그인 자체를 막는다(맞는 비밀번호여도).
 // [2026.10.19 보안] 구글 틀 방식(google.script.run → manageApp_checkPassword)도 이제 같은 제한을 거친다 — 예전엔 그 길로는
 // 횟수 제한 없이 대입할 수 있었다(옛 구글 주소 .../exec?app=manage도 누구나 열 수 있음).
-function manageApp_checkPasswordThrottled_(pw) {
-  const cache = CacheService.getScriptCache();
-  if (cache.get('manage_login_locked')) {
+// [2027-01-02 보안] 남이 비밀번호를 30번 틀리면 세무사님 로그인도 함께 잠기던 것 — 한 번이라도 비밀번호로 들어온 기기는 「아는 기기 표」(known)를
+//  함께 보내고, 그 기기는 따로 센다. 표만으로는 들어올 수 없다(비밀번호가 맞아야 함). 공용 PC에는 남기지 않는다(화면이 저장하지 않음).
+function loginKnownMake_() {
+  const id = Utilities.getUuid().replace(/-/g, ''), sig = deviceTokenSign_('known:' + id);
+  return sig ? 'k' + id + '.' + sig : '';
+}
+function loginKnownId_(known) {
+  const m = /^k([0-9a-f]{32})\.([0-9a-f]{64})$/.exec(String(known || ''));
+  return m && deviceTokenSign_('known:' + m[1]) === m[2] ? m[1] : '';
+}
+function manageApp_checkPasswordThrottled_(pw, known) {
+  const cache = CacheService.getScriptCache(), kid = loginKnownId_(known), sfx = kid ? '_' + kid : '';
+  if (cache.get('manage_login_locked' + sfx)) {
     return { ok: false, token: '', locked: true, message: '로그인 시도가 너무 많아 10분간 잠겼습니다. 잠시 후 다시 시도하세요.' };
   }
   const res = manageApp_checkPasswordRaw_(pw);
   if (!res.ok) {
-    const fails = Number(cache.get('manage_login_fails') || 0) + 1;
-    cache.put('manage_login_fails', String(fails), 600);
-    if (fails >= 30) cache.put('manage_login_locked', '1', 600);
+    const fails = Number(cache.get('manage_login_fails' + sfx) || 0) + 1;
+    cache.put('manage_login_fails' + sfx, String(fails), 600);
+    if (fails >= 30) cache.put('manage_login_locked' + sfx, '1', 600);
     Utilities.sleep(1500);
-  }
+  } else if (!kid) res.known = loginKnownMake_();
   return res;
 }
 
@@ -11082,6 +11103,7 @@ function manageApp_checkPasswordRaw_(pw) {
 
 // [2026.09] 설정 화면 — 비밀번호 변경. 이미 로그인된 상태라도 현재 비밀번호를 한 번 더 확인해서,
 // 자리를 비운 사이 누가 열려있는 화면으로 바로 비밀번호를 바꿔버리는 것을 막는다.
+// [2027-01-02 보안] 바꾸면 다른 기기의 로그인·지문·워치 열쇠를 모두 끊는다 — 예전엔 비밀번호를 바꿔도 이미 들어온 기기가 최대 12시간 열려 있었다. 바꾼 이 기기에는 새 표를 준다.
 function manageApp_changePassword(currentPw, newPw) {
   // [2026.10.19 보안] 이 입구도 누구나 부를 수 있어, 예전엔 "현재 비밀번호"를 횟수 제한 없이 맞춰 볼 수 있었다 — 로그인과 같은 제한을 건다
   const check = manageApp_checkPasswordThrottled_(currentPw);
@@ -11090,7 +11112,8 @@ function manageApp_changePassword(currentPw, newPw) {
   const props = PropertiesService.getScriptProperties();
   if (!newPw || String(newPw).length < 8) return { success: false, message: '새 비밀번호는 8자 이상이어야 합니다.' };
   props.setProperty('MANAGE_APP_PASSWORD', String(newPw));
-  return { success: true };
+  sessRevokeAll_();
+  return { success: true, token: manageApp_issueSessionToken_(), known: loginKnownMake_() };
 }
 
 // [2026.09] my 모듈(my.netax.kr)의 관리자 전용 액션 — 세션 토큰으로 이미 확인된 화면이라 서버가 스크립트 속성 ADMIN_CODE를 대신 채운다.
@@ -12352,9 +12375,13 @@ function client_xorWithKey_(bytes, keyBytes) {
     return r > 127 ? r - 256 : r; // Apps Script 바이트 배열은 부호 있는 -128~127 범위
   });
 }
+// [2027-01-02 보안] 위 XOR은 누구에게나 같은 열쇠 무늬를 써서, 한 사람의 번호를 알면 나머지를 풀 수 있다 — 새 방식(RrnSeal.js)으로 잠그고
+//  옛 방식은 아직 안 바뀐 값과 시트 사본을 읽을 때만 쓴다. 새 열쇠가 아직 없을 때(첫 배포 직후 몇 분)만 옛 방식으로 잠그며, 뒷일 rrn_reseal이 곧 바꾼다.
 function client_encryptRRN_(plain) {
   const trimmed = String(plain || '').trim();
   if (!trimmed) return '';
+  const key2 = rrnKey_();
+  if (key2) return rrnSeal_(trimmed, key2);
   const keyBytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, client_getRRNEncKey_());
   const plainBytes = Utilities.newBlob(trimmed).getBytes();
   return Utilities.base64Encode(client_xorWithKey_(plainBytes, keyBytes));
@@ -12362,6 +12389,7 @@ function client_encryptRRN_(plain) {
 function client_decryptRRN_(encoded) {
   const trimmed = String(encoded || '').trim();
   if (!trimmed) return '';
+  if (rrnIsNew_(trimmed)) return rrnOpen_(trimmed, rrnKey_());
   try {
     const keyBytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, client_getRRNEncKey_());
     const cipherBytes = Utilities.base64Decode(trimmed);

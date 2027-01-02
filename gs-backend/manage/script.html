@@ -2183,6 +2183,7 @@
           btn.disabled = false; btn.textContent = btnText0;
           if (res && res.ok && res.token){
             input.value = '';
+            if (res.known && !(pub && pub.on)) try { localStorage.setItem('nxKnownDev', res.known); } catch (e) {} // [2027-01-02] 아는 기기 표 — 남이 틀려 잠겨도 이 기기는 따로 센다
             in_(res.token);
           } else {
             err.textContent = (res && res.locked && res.message) || '비밀번호가 올바르지 않습니다.';
@@ -2194,7 +2195,7 @@
           btn.disabled = false; btn.textContent = btnText0;
           err.textContent = /인터넷/.test(e && e.message || '') ? e.message : '확인 중 오류: ' + (e && e.message ? e.message : e);
         })
-        .manageApp_checkPassword(pw);
+        .manageApp_checkPassword(pw, (function(){ try { return localStorage.getItem('nxKnownDev') || ''; } catch (e) { return ''; } })());
     }
     function in_(tok){
       if (nxRe_.on){ nxReDone_(tok); return; }

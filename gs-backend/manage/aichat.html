@@ -7654,10 +7654,10 @@
       if (typeof pdfjsLib !== 'undefined') return pdfjsLib;
       if (PDFJS_) return PDFJS_;
       var base = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.0.379/';
-      var m = await import(base + 'pdf.min.mjs');
+      var get = async function(f, sri){ var r = await fetch(base + f, { integrity: sri }); if (!r.ok) throw new Error('PDF 도구를 받지 못함'); return URL.createObjectURL(new Blob([await r.text()], { type: 'text/javascript' })); }; // 변조 확인을 지난 것만
+      var m = await import(await get('pdf.min.mjs', 'sha384-uwJM5C0hGZH5Ed/vHx4Ht1PUd8ABIDVIcLbHydZOdFL5eTUG8Jdr32xNVIyn0kYH'));
       // 일꾼(worker)은 다른 주소(cdnjs)에서는 못 띄워 pdf.js가 화면 일꾼으로 대신 돌며 화면이 멈춘다 — 받아서 같은 주소(blob:)로 띄움
-      var src = await (await fetch(base + 'pdf.worker.min.mjs')).text();
-      m.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+      m.GlobalWorkerOptions.workerSrc = await get('pdf.worker.min.mjs', 'sha384-NVnhtZrGsIwDcnD5XVrDINOVzrQT0KzaOPpVmavjhwAaVWUtLcgQW7Cua6BKLsEA');
       return (PDFJS_ = m);
     }
     async function bundleTexts(st, c, bytes, say){

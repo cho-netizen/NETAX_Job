@@ -1399,7 +1399,8 @@
         .withSuccessHandler(function(res){
           btn.disabled = false;
           if (res && res.success){
-            settingsRenderPwForm_('변경했습니다.');
+            if (res.token){ manageAppSessionToken_ = res.token; try { sessionStorage.setItem('nxManageSessionToken', res.token); if (res.known && !(window.nxPub_ && nxPub_.on)) localStorage.setItem('nxKnownDev', res.known); } catch (e) {} }
+            settingsRenderPwForm_('변경했습니다. 다른 기기는 모두 로그아웃됩니다. 지문과 워치 로그인은 다시 켜 주세요.');
           } else {
             msg.textContent = (res && res.message) || '변경 실패';
           }

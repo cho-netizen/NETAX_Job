@@ -608,7 +608,8 @@ var ENV_KEY_CATALOG_ = [
   { k: 'SESSION_SIGN_KEY', use: '로그인 표 서명 열쇠', sys: 1, opt: 1 },
   { k: 'MANAGE_APP_PASSWORD', use: 'job 로그인 비밀번호', sys: 1, need: 1 },
   { k: 'DESK_EDIT_PASSWORD', use: '데스크 고치기 비밀번호', sys: 1, opt: 1 },
-  { k: 'CLIENT_RRN_ENC_KEY', use: '주민번호 감추기 열쇠', sys: 1, opt: 1 },
+  { k: 'CLIENT_RRN_ENC_KEY', use: '주민번호 감추기 열쇠(옛 방식 — 시트 사본 읽을 때만)', sys: 1, opt: 1 },
+  { k: 'CLIENT_RRN_KEY2', use: '주민번호 잠그기 열쇠(지우면 저장된 주민번호를 못 읽음)', sys: 1, opt: 1 },
   { k: 'PUBLIC_PAGE_KEY', use: '공개 화면 열쇠', sys: 1, opt: 1 }
 ];
 // 시스템이 유지할 수 없는 접근(본인 인증) — 표에 줄로만 보인다

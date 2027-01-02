@@ -67,6 +67,7 @@ function doPost(e) {
 function fin_dispatch_(req) {
   if (!req || req.fn !== 'manageApp_call' || !Array.isArray(req.args)) return { error: '허용되지 않은 요청입니다.' };
   var action = req.args[0], payload = req.args[1] || {}, token = req.args[2];
+  if (action === 'bk_sess_ping') return { __result: { sess: fin_tokenOk_(token) } }; // job 서버가 로그인을 끊은 뒤 알림(Code.js sessTell_)
   var run = FIN_ACTIONS_[action];
   if (!run) return { error: '금융거래 서버가 받지 않는 요청입니다: ' + action };
   if (!fin_tokenOk_(token)) return { error: '로그인이 확인되지 않았습니다(다시 로그인해 주세요).' };
@@ -91,6 +92,7 @@ function fin_tokenOk_(token) {
   if (!expiresAt || Date.now() > expiresAt) return false;
   var cache = CacheService.getScriptCache();
   var key = 'ftok_' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, token)).slice(0, 40);
+  if (expiresAt - 43200000 < Number(cache.get('sess_rev') || 0)) return false; // [2027-01-02] 모두 로그아웃·비밀번호 바꾸기 전에 만든 표(로그인 12시간)
   if (cache.get(key) === '1') return true;
   var ok = false;
   try {
@@ -100,6 +102,7 @@ function fin_tokenOk_(token) {
     });
     var data = JSON.parse(res.getContentText());
     ok = !!(data && data.__result && data.__result.ok === true);
+    if (ok && data.__result.revokedAt) cache.put('sess_rev', String(data.__result.revokedAt), 21600);
   } catch (err) { ok = false; }
   if (ok) { var sec = Math.floor(Math.min(21600, (expiresAt - Date.now()) / 1000)); if (sec > 60) cache.put(key, '1', sec); }
   return ok;

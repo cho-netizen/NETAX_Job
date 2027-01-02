@@ -43,6 +43,7 @@ function doPost(e) {
 function extra_dispatch_(req) {
   if (!req || req.fn !== 'manageApp_call' || !Array.isArray(req.args)) return { error: '허용되지 않은 요청입니다.' };
   const action = req.args[0], payload = req.args[1], token = req.args[2];
+  if (action === 'bk_sess_ping') return { __result: { sess: extra_ready_(token) } }; // job 서버가 로그인을 끊은 뒤 알림(Code.js sessTell_)
   const run = EXTRA_ACTIONS_[action];
   if (!run) return { error: '부가서비스 서버가 받지 않는 요청입니다: ' + action };
   // 토큰·폴더 설정을 확인하지 못하면 오류로만 답한다 — 화면이 같은 요청을 job 서버로 다시 보내므로 로그인 만료 판단은 job 서버가 한다.
@@ -62,6 +63,7 @@ function extra_ready_(token) {
   const cache = CacheService.getScriptCache();
   const key = 'xtok_' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, token)).slice(0, 40);
   const props = PropertiesService.getScriptProperties();
+  if (expiresAt - 43200000 < Number(cache.get('sess_rev') || 0)) return false; // [2027-01-02] 모두 로그아웃·비밀번호 바꾸기 전에 만든 표(로그인 12시간)
   if (cache.get(key) === '1' && props.getProperty('__extra_synced_at')) return true;
   let data = null;
   try {
@@ -73,6 +75,7 @@ function extra_ready_(token) {
   } catch (err) { data = null; }
   const r = data && data.__result;
   if (!r || r.ok !== true || !r.props) return false;
+  if (r.revokedAt) cache.put('sess_rev', String(r.revokedAt), 21600);
   // 기본 폴더 설정이 비어 오면(설정 전) 아무것도 하지 않는다
   if (!r.props[DEFAULT_FOLDER_ID_PROPERTY]) return false;
   const next = {};

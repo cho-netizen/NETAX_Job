@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2027-01-02 10:47 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2027-01-02 11:04 UTC) -->
   <base target="_top">
   <!-- [2026-12-24] 공용 PC — 세무사님 「언제어디서든 항상 같은 환경」·전자책상 검토서에서 찾은 흠(남의 PC에서 넥스를 쓰고 창만 닫으면
      고객 이름·사건 내용 사본이 그 브라우저에 남음) → 「권커푸배」.
@@ -2333,6 +2333,11 @@ document.addEventListener('click', function(ev){
   var ZIPJS_ = 'https://cdn.jsdelivr.net/npm/@zip.js/zip.js@2.7.52/dist/zip-full.min.js';
   var RHWP_ = 'https://cdn.jsdelivr.net/npm/@rhwp/core@0.9.1/rhwp.js';
   var RHWP_WASM_ = 'https://cdn.jsdelivr.net/npm/@rhwp/core@0.9.1/rhwp_bg.wasm';
+  // [2027-01-02 보안] 변조 확인값 — 받은 것이 이 값과 다르면 브라우저가 쓰지 않는다. 판을 올리면 값도 새로 적는다
+  var SRI_ = {};
+  SRI_[ZIPJS_] = 'sha384-zGEY8XQ+zo+3ItEKldF+10B3U9LS3RaAuVPvN0/vh1CD98M0lNBhi1LE163c3lcr';
+  SRI_[RHWP_] = 'sha384-x7Qs0AY17Y6D3cBwuZ3vyFTJIe7QdANXMy2jf20QIOvG7Pblt9oH2no+hg5L4Sre';
+  SRI_[RHWP_WASM_] = 'sha384-tArOALm1P0yEw3V8BHza7RoZBbaUeB07zpvClYw71rhFXmHuqCRwMd11FoALdsuv';
   function esc(s){ return typeof escapeHtml === 'function' ? escapeHtml(String(s == null ? '' : s)) : String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]; }); }
   function say(m, t){ if (typeof toast === 'function') toast(m, t); }
   function fsize(n){ if (typeof formatFileSize === 'function') return formatFileSize(n); n = Number(n) || 0; return n > 1048576 ? (n / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1024)) + 'KB'; }
@@ -2383,7 +2388,7 @@ document.addEventListener('click', function(ev){
   function loadScript_(src, globalName){
     if (globalName && window[globalName]) return Promise.resolve(window[globalName]);
     return new Promise(function(ok, no){
-      var s = document.createElement('script'); s.src = src; s.async = true;
+      var s = document.createElement('script'); s.src = src; s.async = true; if (SRI_[src]){ s.crossOrigin = 'anonymous'; s.integrity = SRI_[src]; }
       s.onload = function(){ ok(globalName ? window[globalName] : true); };
       s.onerror = function(){ no(new Error('도구를 불러오지 못했습니다(인터넷 연결 확인): ' + src.split('/').slice(-3, -1).join('/'))); };
       document.head.appendChild(s);
@@ -2394,7 +2399,9 @@ document.addEventListener('click', function(ev){
   function rhwp_(){
     if (rhwpP_) return rhwpP_;
     if (!globalThis.measureTextWidth){ var cx = null; globalThis.measureTextWidth = function(font, text){ if (!cx) cx = document.createElement('canvas').getContext('2d'); cx.font = font; return cx.measureText(text).width; }; }
-    rhwpP_ = import(RHWP_).then(function(m){ return m.default({ module_or_path: RHWP_WASM_ }).then(function(){ return m; }); }).catch(function(e){ rhwpP_ = null; throw e; });
+    rhwpP_ = fetch(RHWP_, { integrity: SRI_[RHWP_] }).then(function(r){ if (!r.ok) throw new Error('한글 파일 도구를 받지 못함'); return r.text(); })
+      .then(function(t){ return import(URL.createObjectURL(new Blob([t], { type: 'text/javascript' }))); })
+      .then(function(m){ return m.default({ module_or_path: fetch(RHWP_WASM_, { integrity: SRI_[RHWP_WASM_] }) }).then(function(){ return m; }); }).catch(function(e){ rhwpP_ = null; throw e; });
     return rhwpP_;
   }
 
@@ -3707,20 +3714,20 @@ document.addEventListener('click', function(ev){
      ============================================================ -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js" integrity="sha384-/TQbtLCAerC3jgaim+N78RZSDYV7ryeoBCVqTuzRrFec2akfBkHS7ACQ3PQhvMVi" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js" integrity="sha384-WmdflGW9aGfoBdHc4rRyWzYuAjEmDwMdGdiPNacbwfGKxBW/SO6guzuQ76qjnSlr" crossorigin="anonymous"></script>
 <!-- [2026.09] mermaid SVG는 사용자가 입력하거나 다른 사람이 만든 폴더를 통해 들어올 수 있어
      DOMPurify로 한 번 더 거른다(아래 여러 곳의 typeof DOMPurify 체크가 실제로 동작하도록,
      이전에는 스크립트 자체가 없어서 항상 건너뛰고 있었음). -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-python.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js" integrity="sha384-+VfUPEb0PdtChMwmBcBmykRMDd+v6D/oFmB3rZM/puCMDYcIvF968OimRh4KQY9a" crossorigin="anonymous"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css" integrity="sha384-n8MVd4RsNIU0tAv4ct0nTaAbDJwPJzDEaqSD1odI+WdtXRGWt2kTvGFasHpSy3SV" crossorigin="anonymous">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js" integrity="sha384-XjKyOOlGwcjNTAIQHIpgOno0Hl1YQqzUOEleOLALmuqehneUG+vnGctmUb0ZY0l8" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js" integrity="sha384-+VBxd3r6XgURycqtZ117nYw44OOcIax56Z4dCRWbxyPt0Koah1uHoK0o4+/RRE05" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" integrity="sha384-bs/nf9FbdNouRbMiFcrcZfLXYPKiPaGVGplVbv7dLGECccEXDW+S3zjqSKR5ZEaD" crossorigin="anonymous"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" integrity="sha384-wFjoQjtV1y5jVHbt0p35Ui8aV8GVpEZkyF99OXWqP/eNJDU93D3Ugxkoyh6Y2I4A" crossorigin="anonymous">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js" integrity="sha384-06z5D//U/xpvxZHuUz92xBvq3DqBBFi7Up53HRrbV7Jlv7Yvh/MZ7oenfUe9iCEt" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js" integrity="sha384-D44bgYYKvaiDh4cOGlj1dbSDpSctn2FSUj118HZGmZEShZcO2v//Q5vvhNy206pp" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-python.min.js" integrity="sha384-WJdEkJKrbsqw0evQ4GB6mlsKe5cGTxBOw4KAEIa52ZLB7DDpliGkwdme/HMa5n1m" crossorigin="anonymous"></script>
 <style id="nxMdCss">
   /* =========================================================
      테마 1 : 불복청구서 / 심판청구서 (법정서식형)
@@ -6250,8 +6257,8 @@ function nxMdStandaloneHtml(liveRoot, title, opts){
   // 함께 담아 보낸다(둘 다 이전에는 head에 빠져 있어 완성본에서 수식·코드블록이 깨지는 버그가 있었음).
   const fonts = '<link rel="preconnect" href="https://fonts.googleapis.com">\n'
     + '<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet">\n'
-    + '<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">\n'
-    + '<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css">';
+    + '<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css" integrity="sha384-n8MVd4RsNIU0tAv4ct0nTaAbDJwPJzDEaqSD1odI+WdtXRGWt2kTvGFasHpSy3SV" crossorigin="anonymous">\n'
+    + '<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" integrity="sha384-wFjoQjtV1y5jVHbt0p35Ui8aV8GVpEZkyF99OXWqP/eNJDU93D3Ugxkoyh6Y2I4A" crossorigin="anonymous">';
   return '<!DOCTYPE html>\n<html lang="ko">\n<head>\n<meta charset="UTF-8">\n'
     + '<meta name="viewport" content="width=device-width, initial-scale=1.0">\n'
     + '<meta name="color-scheme" content="light">\n'
@@ -17996,18 +18003,17 @@ function nxMdOpenWindow(title, src, opts){
   </div>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js" integrity="sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI" crossorigin="anonymous"></script>
 <!-- 스캔(원근보정·자동인식·문서구분) 공용 도구 — netax.kr에 둔 공용 모듈을 그대로 불러 쓴다(2026.09).
      함께 쓰던 옛 고객창구 자료제출함은 2026-11-30 이음챗으로 바뀌며 걷었다. -->
 <script src="https://netax.kr/shared/scan-tool.js"></script>
 <!-- [2026.10.19 3번] 4.0.379 pdf.min.js는 cdnjs에 없어(404 — 4.x는 .mjs만) pdfjsLib가 늘 비어 있었다. 같은 API의 3.11.174 UMD 판으로 -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.1.1/tesseract.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" integrity="sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.1.1/tesseract.min.js" integrity="sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F" crossorigin="anonymous"></script>
 <!-- [2026.09 이식] work.netax.kr excel-viewer.html이 쓰던 것과 같은 버전 — 엑셀/CSV를
      새 탭으로 안 나가고 바로 표로 보여준다. -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<!-- [2026.09 이식] 계산기의 "신고기한 계산" 기능용 — work.netax.kr index.html과 같은 버전. -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/date-fns/2.30.0/date_fns.min.js"></script>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" integrity="sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT" crossorigin="anonymous"></script>
+<!-- [2027-01-02] 「신고기한 계산」이 쓰던 date-fns는 그 주소가 없어(404) 늘 안 되던 것 — 아래 계산을 직접 한다 -->
 <script>
   // [2026.10.09 버그수정] work(document-tools.js)에서 옮겨오며 이 함수가 빠져, 저장해둔 서명이 안 불러와지고
   // 서명 정밀배치 페이지가 있는 PDF 내보내기가 "dataUrlToUint8 is not defined"로 실패했다(정의 안 된 이름 일괄 검사로 발견).
@@ -18039,7 +18045,7 @@ function nxMdOpenWindow(title, src, opts){
     pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER_URL_;
     // [2026.10.19 3번] 다른 주소(cdnjs)의 일꾼은 브라우저가 띄우지 않아 pdf.js가 화면에서 대신 돌며 큰 스캔 PDF에서 화면이 멈춘다 —
     //  일꾼 글을 받아 같은 주소(blob:)로 띄운다(받기 전·실패하면 위 주소 그대로 — 그래도 동작은 함)
-    try { fetch(PDFJS_WORKER_URL_).then(function(r){ return r.ok ? r.text() : null; }).then(function(src){ if (src) pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([src], { type: 'text/javascript' })); }).catch(function(){}); } catch (e) {}
+    try { fetch(PDFJS_WORKER_URL_, { integrity: 'sha384-SnzOobpRMLXZ52iJvZm/C0fYw0OQemTXzTjIsdsfMcrCtCEe9qgzxTd3RSklO5x2' }).then(function(r){ return r.ok ? r.text() : null; }).then(function(src){ if (src) pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([src], { type: 'text/javascript' })); }).catch(function(){}); } catch (e) {}
   }
 
   function initDocs(){
@@ -20588,19 +20594,15 @@ function nxMdOpenWindow(title, src, opts){
     navigator.clipboard.writeText(md).then(function(){ toast('마크다운 표를 클립보드에 복사했습니다.'); }).catch(function(){ toast('복사에 실패했습니다.'); });
   });
 
-  // ---- 세법 기한계산 — date-fns로 "그 달 말일부터 N개월" 신고기한을 계산 (참고용) ----
+  // ---- 세법 기한계산 — "그 달 말일부터 N개월" 신고기한을 계산 (참고용) ----
   document.getElementById('docsBtnCalcDeadlineRun').addEventListener('click', function(){
     var baseVal = document.getElementById('docsCalcDeadlineBaseDate').value;
     if (!baseVal){ toast('기준일을 먼저 선택하세요.'); return; }
-    if (typeof dateFns === 'undefined'){ toast('날짜 계산 라이브러리를 불러오지 못했습니다.'); return; }
     var months = { transfer: 2, gift: 3, inheritance: 6, inheritance_overseas: 9 }[document.getElementById('docsCalcDeadlineType').value] || 0;
     var base = new Date(baseVal + 'T00:00:00');
-    var monthEnd = dateFns.endOfMonth(base);
-    var rough = dateFns.addMonths(monthEnd, months);
-    // addMonths는 day-of-month를 유지하며 더하므로 도착한 달이 더 길면 말일이 아닐 수 있다 — 한 번 더 말일로 보정.
-    var deadline = dateFns.endOfMonth(rough);
+    var deadline = new Date(base.getFullYear(), base.getMonth() + months + 1, 0); // N개월 뒤 달의 말일
     var weekdayKo = ['일','월','화','수','목','금','토'][deadline.getDay()];
-    document.getElementById('docsCalcDeadlineResult').textContent = '신고기한: ' + dateFns.format(deadline, 'yyyy-MM-dd') + ' (' + weekdayKo + ')';
+    document.getElementById('docsCalcDeadlineResult').textContent = '신고기한: ' + deadline.getFullYear() + '-' + ('0' + (deadline.getMonth() + 1)).slice(-2) + '-' + ('0' + deadline.getDate()).slice(-2) + ' (' + weekdayKo + ')';
   });
 
   document.getElementById('btnCloseDocsCalc').addEventListener('click', docsCloseCalcModal_);
@@ -56759,8 +56761,8 @@ document.addEventListener('click', function(e){ var x = e.target.closest && e.ta
 </div><!-- /#view-reportwriter -->
 
 <!-- [2026.10.20] marked·mermaid·DOMPurify·KaTeX·Chart.js·Prism·글꼴은 공용 렌더러 mdrender.html이 불러온다(한 번만) -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" integrity="sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk" crossorigin="anonymous"></script>
 
 <script>
 const IMG = {
@@ -62856,7 +62858,7 @@ async function rwOpenParaLock_(){
 
 <!-- [2026.11.14] 사건개요 초안(📋 사건) 모드 걷음 — 계획서 ㉡(초안 0개, 같은 칸은 「사건에 넣기」가 글에서 뽑아 가설로) -->
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js" integrity="sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI" crossorigin="anonymous"></script>
 <script>
   // ============================================================
   // 필기메모 — document-tools.js의 noteOverlay 캔버스 필기 로직을 그대로 이식.
@@ -79287,7 +79289,8 @@ function bizAdjCalc(i) {
         .withSuccessHandler(function(res){
           btn.disabled = false;
           if (res && res.success){
-            settingsRenderPwForm_('변경했습니다.');
+            if (res.token){ manageAppSessionToken_ = res.token; try { sessionStorage.setItem('nxManageSessionToken', res.token); if (res.known && !(window.nxPub_ && nxPub_.on)) localStorage.setItem('nxKnownDev', res.known); } catch (e) {} }
+            settingsRenderPwForm_('변경했습니다. 다른 기기는 모두 로그아웃됩니다. 지문과 워치 로그인은 다시 켜 주세요.');
           } else {
             msg.textContent = (res && res.message) || '변경 실패';
           }
@@ -90192,10 +90195,10 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       if (typeof pdfjsLib !== 'undefined') return pdfjsLib;
       if (PDFJS_) return PDFJS_;
       var base = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.0.379/';
-      var m = await import(base + 'pdf.min.mjs');
+      var get = async function(f, sri){ var r = await fetch(base + f, { integrity: sri }); if (!r.ok) throw new Error('PDF 도구를 받지 못함'); return URL.createObjectURL(new Blob([await r.text()], { type: 'text/javascript' })); }; // 변조 확인을 지난 것만
+      var m = await import(await get('pdf.min.mjs', 'sha384-uwJM5C0hGZH5Ed/vHx4Ht1PUd8ABIDVIcLbHydZOdFL5eTUG8Jdr32xNVIyn0kYH'));
       // 일꾼(worker)은 다른 주소(cdnjs)에서는 못 띄워 pdf.js가 화면 일꾼으로 대신 돌며 화면이 멈춘다 — 받아서 같은 주소(blob:)로 띄움
-      var src = await (await fetch(base + 'pdf.worker.min.mjs')).text();
-      m.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+      m.GlobalWorkerOptions.workerSrc = await get('pdf.worker.min.mjs', 'sha384-NVnhtZrGsIwDcnD5XVrDINOVzrQT0KzaOPpVmavjhwAaVWUtLcgQW7Cua6BKLsEA');
       return (PDFJS_ = m);
     }
     async function bundleTexts(st, c, bytes, say){
@@ -94840,6 +94843,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
           btn.disabled = false; btn.textContent = btnText0;
           if (res && res.ok && res.token){
             input.value = '';
+            if (res.known && !(pub && pub.on)) try { localStorage.setItem('nxKnownDev', res.known); } catch (e) {} // [2027-01-02] 아는 기기 표 — 남이 틀려 잠겨도 이 기기는 따로 센다
             in_(res.token);
           } else {
             err.textContent = (res && res.locked && res.message) || '비밀번호가 올바르지 않습니다.';
@@ -94851,7 +94855,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
           btn.disabled = false; btn.textContent = btnText0;
           err.textContent = /인터넷/.test(e && e.message || '') ? e.message : '확인 중 오류: ' + (e && e.message ? e.message : e);
         })
-        .manageApp_checkPassword(pw);
+        .manageApp_checkPassword(pw, (function(){ try { return localStorage.getItem('nxKnownDev') || ''; } catch (e) { return ''; } })());
     }
     function in_(tok){
       if (nxRe_.on){ nxReDone_(tok); return; }
