@@ -2256,7 +2256,8 @@
       return (chk.ok ? '배포 직후 점검 정상' : '<span style="color:#b3261e; font-weight:700;">배포 직후 점검 이상 ' + bad.length + '건</span>') + ' (' + escapeHtml(djAt_(chk.at)) + ')'; // [2026.10.31] 줄 앞 아이콘 뗌 — 이상은 빨간 글자로만
     }
     function djRenderInfo_(st){
-      if (!djInfoBox || !st || !st.success) return;
+      if (!djInfoBox) return;
+      if (!st || !st.success){ if (/확인 중…$/.test(djInfoBox.textContent)) djInfoBox.textContent = '운영 버전을 확인하지 못했습니다.' + (st && st.error ? ' ' + st.error : ''); return; }
       var h = st.history || [], h0 = h[0], live = st.live, j = st.job;
       var ver = (live && live.ver) || (h0 && h0.ver);
       var line = '<b>운영 @' + escapeHtml(ver || '?') + '</b>';

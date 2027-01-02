@@ -292,7 +292,7 @@
   function bkErrHtml_(e){ var m = bkErr_(e); return '<div style="color:#c62828;">' + bkEsc_(m) + '</div>' + (m === BK_WH_DEAD_ ? '<button type="button" class="ghost-btn sm" style="margin-top:6px;" onclick="location.reload()" title="이 화면을 새로 엽니다(F5와 같음)">새로 고침</button>' : ''); }
   function bkLoad_(){
     return BK_.loading = bkGas_('bk_list', {}).then(function(r){
-      if (!r || !r.ok) { document.getElementById('bkRows').innerHTML = '<tr><td colspan="4">' + bkEsc_((r && r.error) || '불러오지 못했습니다') + '</td></tr>'; return; }
+      if (!r || !r.ok) { document.getElementById('bkRows').innerHTML = '<tr><td data-nxfail colspan="4">' + bkEsc_((r && r.error) || '불러오지 못했습니다') + '</td></tr>'; return; }
       BK_.rows = r.rows || []; BK_.choices = r.choices || {}; BK_.histTypes = r.histTypes || [];
       var sel = document.getElementById('bkKindFilter'), v = sel.value;
       sel.innerHTML = '<option value="">모든 갈래</option>' + (BK_.choices.kind || []).map(function(k){ return '<option>' + bkEsc_(k) + '</option>'; }).join('') + '<option value="해임">해임·보류</option>';
@@ -301,7 +301,7 @@
       document.getElementById('bkCounts').innerHTML = Object.keys(r.counts || {}).map(function(k){ return '<span class="bk-pill">' + bkEsc_(k) + ' ' + r.counts[k] + '</span>'; }).join('') || '<span>아직 올린 거래처가 없습니다.</span>';
       document.getElementById('bkHType').innerHTML = BK_.histTypes.map(function(t){ return '<option>' + bkEsc_(t) + '</option>'; }).join('');
       bkRenderList_();
-    }).catch(function(e){ BK_.loading = null; document.getElementById('bkRows').innerHTML = '<tr><td colspan="4">' + bkEsc_(e && e.message || e) + '</td></tr>'; });
+    }).catch(function(e){ BK_.loading = null; document.getElementById('bkRows').innerHTML = '<tr><td data-nxfail colspan="4">' + bkEsc_(e && e.message || e) + '</td></tr>'; });
   }
   function bkRenderList_(){
     var f = document.getElementById('bkKindFilter').value, q = document.getElementById('bkSearch').value.trim().replace(/-/g, '');

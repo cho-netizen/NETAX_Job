@@ -268,6 +268,8 @@
   /* 누르는 자리 — 손가락 화면 40, 마우스 화면 24(노트북은 줄여 그리므로 27) */
   :where(body:not(.lay-touch) #appRoot) :is(button, .ghost-btn, .btn):where(:not(.nx-help-btn, .sm-scroll, #sideMenuToggle, .lsi-link)){ min-height:27px; min-width:27px; }
   body.lay-touch #appRoot :is(button, .ghost-btn, .btn, select):not(.nx-help-btn, .sm-scroll, .mb-btn, .lsi-link):where(:not(#sideMenuToggle)){ min-height:40px; min-width:40px; }
+  body.lay-touch #appRoot #nxCaseBar .nx-tab, body.lay-touch #appRoot #nxCaseBar #cdListOpen{ min-width:max-content; flex-shrink:0; } /* [2027-01-02] 위 줄의 최소 폭 40이 탭을 글자보다 좁게 눌러 「직접 …」으로 잘렸다 */
+  body.lay-phone #appRoot #nxCaseBar .nx-tab{ padding-left:4px; padding-right:4px; }
   body:not(.lay-touch) #view-eumchat button{ min-height:24px; } body.lay-touch #appRoot #stScreenCard button{ min-height:44px; min-width:44px; }
   #centerWork.cw640 #view-collections .tb-group > span{ flex-wrap:wrap; }
   body.lay-touch .nx-help-btn{ min-width:0; min-height:0; } body.lay-touch .nx-help-btn::after{ inset:-12px; } body.lay-touch .nx-help-lone{ min-width:40px; min-height:40px; }

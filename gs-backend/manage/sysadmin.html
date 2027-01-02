@@ -175,14 +175,14 @@
     if (!saState_.items.length) box.innerHTML = '<div class="settings-tool-desc">불러오는 중…</div>';
     nxCacheFirstOnce_('sysadmin_list', {}).then(function(res){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
       saState_.loading = false;
-      if (!res || res.error){ box.innerHTML = '<div class="sa-warn">목록을 불러오지 못했습니다: ' + saEsc_(res && res.error || '응답 없음') + '</div><div class="sa-tools"><button type="button" class="ghost-btn" data-sa-act="reload">새로고침</button></div>'; return; }
+      if (!res || res.error){ saAuditLoad_(); box.innerHTML = '<div class="sa-warn">목록을 불러오지 못했습니다: ' + saEsc_(res && res.error || '응답 없음') + '</div><div class="sa-tools"><button type="button" class="ghost-btn" data-sa-act="reload">새로고침</button></div>'; return; }
       saState_.loadedAt = Date.now();
       saRender_(res);
       saAuditLoad_();
       saFreeLoad_();
       saKeyLoad_();
     }).catch(function(err){
-      saState_.loading = false;
+      saState_.loading = false; saAuditLoad_();
       box.innerHTML = '<div class="sa-warn">목록을 불러오지 못했습니다: ' + saEsc_(err && err.message || String(err)) + '</div><div class="sa-tools"><button type="button" class="ghost-btn" data-sa-act="reload">새로고침</button></div>';
     });
   }

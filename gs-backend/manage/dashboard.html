@@ -1608,7 +1608,8 @@
     // [2026.11.13 5차 사] 배포 상태는 10분 안에 받은 값이면 서버를 부르지 않는다(반영이 진행 중일 때만 10초마다 새로)
     (dashDeployLive ? callGas('deploy_job_status', {}) : nxCacheRecent_('deploy_job_status', {}, '', 600000)).then(function(st){
       var el = document.getElementById('dashDeployLine');
-      if (!el || !st || !st.success) return;
+      if (!el) return;
+      if (!st || !st.success){ if (/확인 중…$/.test(el.textContent)) el.textContent = '운영 버전을 확인하지 못했습니다.'; return; }
       var h0 = (st.history || [])[0], live = st.live, chk = st.check, j = st.job;
       var ver = (live && live.ver) || (h0 && h0.ver);
       var today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);

@@ -121,10 +121,10 @@
   }
   function hwLoad_(){
     return callGas('hpost_list', {}).then(function(r){
-      if (!r || !r.success){ hw_('hwRows').innerHTML = '<tr><td colspan="3" style="white-space:normal; color:var(--danger,#b3261e);">' + hpEsc_(hwErr_(r)) + '</td></tr>'; return; }
+      if (!r || !r.success){ hw_('hwRows').innerHTML = '<tr><td data-nxfail colspan="3" style="white-space:normal; color:var(--danger,#b3261e);">' + hpEsc_(hwErr_(r)) + '</td></tr>'; return; }
       HW_.items = r.items || []; if (r.folderUrl){ hw_('hwFolder').href = r.folderUrl; hw_('hwFolder').hidden = false; }
       hw_('hwKey').textContent = r.hasKey ? '열쇠 바꾸기' : '열쇠 넣기'; hw_('hwKey').className = r.hasKey ? 'ghost-btn sm' : 'save-btn sm'; HW_.hasKey = r.hasKey; hwRows_();
-    }).catch(function(e){ hw_('hwRows').innerHTML = '<tr><td colspan="3">' + hpEsc_(e && e.message || e) + '</td></tr>'; });
+    }).catch(function(e){ hw_('hwRows').innerHTML = '<tr><td data-nxfail colspan="3">' + hpEsc_(e && e.message || e) + '</td></tr>'; });
   }
   var HW_STATE_ = { '올림': '올라감', '고침': '고침 · 올리기 전', '내림': '내림', '초안': '초안' };
   function hwRows_(){

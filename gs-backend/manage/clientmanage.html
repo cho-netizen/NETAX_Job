@@ -98,7 +98,7 @@
       if (ccSeqNow_ !== ccLoadSeq_) return; // 그사이 다시 불러옴 — 늦게 온 답이 새 목록을 덮지 않게
       if (res && res.clients && ccSearch_) res.clients = res.clients.filter(function(c){ return String(c.성명 || '').indexOf(ccSearch_) !== -1; }); // [2026-12-02 여는 속도] 찾는 글자가 없으면 함께 쓰는 명단(기기 사본 먼저, 새 값은 뒤에서 — script.html callGas)
       if (res.error || res.success === false){
-        clientList.innerHTML = '<div class="log-empty">' + escapeHtml(res.error || res.message || '불러오지 못했습니다.') + '</div>';
+        clientList.innerHTML = '<div class="log-empty" data-nxfail>' + escapeHtml(res.error || res.message || '불러오지 못했습니다.') + '</div>';
         return;
       }
       // [2026.09.16 버그수정] "고객관리 탭이 안 뜬다"는 반복 지적 — 원인을 못 찾은 채 이전에
@@ -132,7 +132,7 @@
         clientList.innerHTML = '<div class="log-empty">화면을 그리는 중 오류: ' + escapeHtml(renderErr && renderErr.message ? renderErr.message : String(renderErr)) + '</div>';
       }
     }).catch(function(err){
-      clientList.innerHTML = '<div class="log-empty">불러오지 못했습니다' + (err && err.message ? (': ' + escapeHtml(err.message)) : '') + '</div>';
+      clientList.innerHTML = '<div class="log-empty" data-nxfail>불러오지 못했습니다' + (err && err.message ? (': ' + escapeHtml(err.message)) : '') + '</div>';
     });
   }
 

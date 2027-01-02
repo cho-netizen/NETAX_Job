@@ -1221,6 +1221,7 @@
         + (bill > paid ? '<span class="ch-bill-due">미수 ' + w(bill - paid) + '</span>' : '<span>미수 없음</span>')
         + '<button type="button" class="ghost-btn" data-ch-bill="edit">청구액 고치기</button>'
       : '<button type="button" class="ghost-btn" data-ch-bill="edit">청구액 적기</button>';
+    var billEl_ = el; setTimeout(function(){ if (window.cdBillBack_ && billEl_.isConnected) window.cdBillBack_(String(c.id), billEl_); }, 0); // 적던 청구액이 있으면 되살린다
     el.onclick = function(ev){
       var b = ev.target.closest('[data-ch-bill]'); if (!b) return;
       var act = b.getAttribute('data-ch-bill');

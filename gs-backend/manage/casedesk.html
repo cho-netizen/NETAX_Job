@@ -77,8 +77,8 @@
   /* 사건 머리줄 */
   body.cd-desk:not(.nx-lawfree):not(.cd-fr) #tpModes{ display:none; }
   body.cd-desk #nxCaseBar #cbTaxGap, body.cd-desk:is(.lay-phone, .lay-short) #nxCaseBar :is(#cbEditCase, #cbFinMerge, #cdDocBtn, #cdNext){ display:none !important; }
-  body.cd-desk.lay-phone #nxCaseBar .cb-row{ flex-wrap:nowrap; }
-  body.cd-desk.lay-phone #nxCaseBar .cb-name{ flex:1 1 auto; }
+  body.cd-desk.lay-phone #nxCaseBar .cb-row{ flex-wrap:wrap; gap:2px 10px; } /* [2027-01-02] 한 줄에 다 넣느라 사건 이름이 눌리고 「거래처」 글자가 단추 밖으로 나왔다 — 모자라면 진행·기한과 거래처가 아랫줄로 */
+  body.cd-desk.lay-phone #nxCaseBar .cb-name{ flex:1 1 140px; }
   body.cd-desk.lay-short #nxCaseBar{ display:flex; align-items:center; gap:10px; padding:0 10px; }
   body.cd-desk.lay-short #nxCaseBar[hidden]{ display:none; }
   body.cd-desk.lay-short #nxCaseBar .cb-row{ flex:0 1 auto; flex-wrap:nowrap; min-width:0; max-width:46%; }
@@ -1009,6 +1009,24 @@
 
   // ── 상황판 아래: 돈 · 기한과 완료 · 메모 · 작업일지 · 사후관리 ───────────
   // 예전 개요 화면의 칸을 그대로 쓴다(casehandling.html 함수, 같은 저장 길). 같은 이름의 칸이 두 벌 있지 않게 예전 화면 쪽은 비워 둔다
+  // [2027-01-02] 적던 수금·일지·청구액은 사건마다 간직한다 — 다른 사건을 보거나 「사건 정보 고치기」를 열어도 돌아오면 그대로(저장·취소하면 지워짐)
+  var EXF_ = { pay: ['chNewPayDate', 'chNewPayAmount', 'chNewPayReceipt'], log: ['chNewLogDate', 'chNewLogText', 'chNewLogDue'] }, exKept_ = {};
+  function exKeep_(){
+    var b = $('cdExtra'), id = CDK.exCid; if (!b || !id) return; var k = {}, v = function(i){ var e = b.querySelector('#' + i); return e ? e.value : ''; };
+    if (EXF_.pay.some(v)) k.pay = EXF_.pay.map(v);
+    if (v('chNewLogText').trim() || v('chNewLogDue')) k.log = EXF_.log.map(v);
+    var bi = b.querySelector('#chBillInput'); if (bi && bi.value !== bi.defaultValue) k.bill = bi.value; else if (!bi && exKept_[id] && exKept_[id].bill !== undefined && !b.querySelector('[data-ch-bill]')) k.bill = exKept_[id].bill; // 청구액 칸이 아직 안 그려졌다
+    if (Object.keys(k).length) exKept_[id] = k; else delete exKept_[id];
+    CDK.exCid = '';
+  }
+  function exBack_(id){
+    var k = exKept_[id]; if (!k) return;
+    [['pay', 'chPaymentToggle'], ['log', 'chLogToggle']].forEach(function(x){ if (!k[x[0]] || !$(x[1])) return; $(x[1]).click(); EXF_[x[0]].forEach(function(i, n){ var e = $(i); if (e){ e.value = k[x[0]][n]; e.dispatchEvent(new Event('input', { bubbles: true })); } }); });
+  }
+  window.cdBillBack_ = function(id, el){ // 청구액 칸은 수금을 받은 뒤에 그려진다(casehandling.html chRenderBill_)
+    var k = exKept_[id], b = $('cdExtra'); if (!k || k.bill === undefined || !b || !b.contains(el) || CDK.exCid !== String(id)) return;
+    var v = k.bill; delete k.bill; var e = el.querySelector('[data-ch-bill="edit"]'), f = document.activeElement; if (!e) return; e.click(); var i = $('chBillInput'); if (i){ i.value = v; i.blur(); } if (f && f.focus && f !== document.body) f.focus();
+  };
   function extra_(force){
     var v = $('view-casedesk'), box = $('cdExtra'); if (!v || typeof chRenderPayments_ !== 'function') return;
     if (!box){ box = document.createElement('div'); box.id = 'cdExtra'; v.appendChild(box); }
@@ -1016,7 +1034,7 @@
     var key = [c.id, c.수정일, c.상태, list(c.작업일지).length].join('|'), f = document.activeElement;
     if (!force && (key === CDK.exKey || (f && box.contains(f) && /INPUT|SELECT|TEXTAREA/.test(f.tagName)))) return;
     if (!force && CDK.exKey && CDK.exKey.split('|')[0] === String(c.id) && box.querySelector('.cdx-form:not([style*="none"])')) return; // 적는 중
-    CDK.exKey = key;
+    exKeep_(); CDK.exKey = key; CDK.exCid = String(c.id);
     if (typeof chBodyEl !== 'undefined' && chBodyEl && !document.querySelector('#view-casehandling.active')) chBodyEl.innerHTML = '';
     var t = nxLocalDateStr_(), nexts = list(c.작업일지).filter(function(x){ return x.dueDate && String(x.dueDate) >= t; }).sort(function(a, b){ return a.dueDate < b.dueDate ? -1 : 1; });
     box.innerHTML = '<div><h3>돈<span class="sp"></span><button type="button" id="chPaymentToggle" class="ghost-btn sm">수금 적기</button></h3><div id="chPaymentCount" class="cd-sub">불러오는 중…</div><div id="chBillFormWrap" class="ch-bill"></div><div id="chNewPaymentFormWrap" class="cdx-form" style="display:none; gap:6px; margin:8px 0; flex-wrap:wrap;"></div><div id="chPaymentList"></div></div>' +
@@ -1027,6 +1045,7 @@
     chSelectedId = c.id;
     [chRenderPayments_, chRenderProgress_, chRenderLog_, chRenderMemoSummary_].forEach(function(fn){ try { fn(c); } catch (e) { if (window.console) console.warn('상황판 아래 칸', e); } });
     if (typeof enhanceDateInputs === 'function') try { enhanceDateInputs(box); } catch (e) {}
+    exBack_(String(c.id));
   }
   window.cdExtraOn_ = function(){ var b = $('cdExtra'); return !!(b && !b.hidden && nxCbActiveView_() === 'casedesk'); };
   window.cdExtraReload_ = function(){ CDK.exKey = ''; nxCbLoadCases_(); };
@@ -1036,10 +1055,10 @@
   function editOpen_(tab){
     var id = nxCbCurId_(); if (!id || typeof workCaseDetail === 'undefined' || !workCaseDetail) return;
     if ($('cdEdit')) return;
-    var o = document.createElement('div'); o.id = 'cdEdit'; o.innerHTML = '<div class="cde-box" role="dialog" aria-label="사건 정보 고치기"><div class="cde-head"><b>사건 정보 고치기</b><button type="button" data-cde="info">기본 정보</button><button type="button" data-cde="ov">사건개요서</button><span class="sp"></span><button type="button" class="ghost-btn sm" data-cde="close">닫기</button></div><div class="cde-body"></div></div>';
+    var o = document.createElement('div'); o.id = 'cdEdit'; o.innerHTML = '<div class="cde-box" role="dialog" aria-label="사건 정보 고치기"><div class="cde-head"><b>사건 정보 고치기' + (caseOf(id) ? ' · ' + esc(caseOf(id).사건명 || caseOf(id).고객명 || '') : '') + '</b><button type="button" data-cde="info">기본 정보</button><button type="button" data-cde="ov">사건개요서</button><span class="sp"></span><button type="button" class="ghost-btn sm" data-cde="close">닫기</button></div><div class="cde-body"></div></div>';
     document.body.appendChild(o); CDK.editId = id; CDK.editView = nxCbActiveView_();
     o.addEventListener('click', function(e){ var b = e.target.closest('[data-cde]'); if (!b) return; var k = b.getAttribute('data-cde'); if (k === 'close') editClose_(); else if (k !== CDK.editTab) wcLeaveGuard_(function(){ editTab_(k); }); });
-    var ex = $('cdExtra'); if (ex){ ex.hidden = true; ex.innerHTML = ''; CDK.exKey = ''; }
+    var ex = $('cdExtra'); if (ex){ exKeep_(); ex.hidden = true; ex.innerHTML = ''; CDK.exKey = ''; }
     editTab_(tab || 'info');
   }
   function editHome_(){ [['workCaseDetail', typeof workCaseDetail !== 'undefined' && workCaseDetail], ['chBody', typeof chBodyEl !== 'undefined' && chBodyEl]].forEach(function(x){ var h = CDK['home' + x[0]]; if (x[1] && h && h.parentNode){ h.parentNode.replaceChild(x[1], h); CDK['home' + x[0]] = null; } }); }
@@ -1056,6 +1075,8 @@
     if (now) go(); else if (CDK.editTab === 'ov' && typeof chTyped_ !== 'undefined' && Object.keys(chTyped_).length) nxConfirm_('사건개요서에 저장하지 않은 내용이 있습니다. 저장하지 않고 닫을까요?', '저장하지 않은 입력').then(function(ok){ if (ok){ chTyped_ = {}; go(); } });
     else wcLeaveGuard_(go);
   }
+  function editDirty_(){ return CDK.editTab === 'ov' ? typeof chTyped_ !== 'undefined' && Object.keys(chTyped_).length > 0 : typeof wcDirty_ !== 'undefined' && wcDirty_.dirty(); }
+  window.cdEditBack_ = function(){ if (!$('cdEdit')) return false; if (!$('nxDialogOverlay')) editClose_(); return true; }; // 뒤로 가기는 이 창만 닫는다(적던 글이 있으면 먼저 여쭌다)
   window.cdEditCase_ = function(){ if (!CDK.desk) return false; editOpen_('info'); return true; };
   document.addEventListener('nx-lists-fresh', function(e){ if (e.detail && e.detail.list === 'cases') setTimeout(function(){ try { extra_(); } catch (x) {} }, 0); });
 
@@ -1065,7 +1086,7 @@
     apply_(); if (CDK.wait && !typing_() && !CDK.down) draw_();
     if (CDK.desk && !CDK.fr && nxCbActiveView_() === 'taxplan' && !nxCbFree_('taxplan')){ var tpc = document.querySelector('#tpModes [data-tp-mode="calc"]'); if (tpc && !tpc.classList.contains('on')) tpc.click(); } // 사건 안에서는 비교 계산만 — 절세 글은 「절세안」에 있다
     var db = $('cdDocBtn'); if (db) db.setAttribute('aria-pressed', $('cdDoc') ? 'true' : 'false');
-    if ($('cdEdit') && nxCbActiveView_() !== CDK.editView) editClose_(true); // 창 안의 단추로 다른 화면에 가셨다
+    if ($('cdEdit') && nxCbActiveView_() !== CDK.editView){ if (editDirty_()) CDK.editView = nxCbActiveView_(); else editClose_(true); } // 창 안의 단추로 다른 화면에 가셨다. 저장 안 한 글이 있으면 창을 그대로 둔다
     if (!CDK.on){ if (CDK.desk) tickFlat_(); return; }
     if (CDK.fr){ if (window.frTick_) frTick_(); drawList_(); return; }
     var v = nxCbActiveView_(), cid = nxCbCurId_();

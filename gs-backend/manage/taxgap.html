@@ -71,14 +71,14 @@
   }
   function tgLoad_(){
     return nxSwr_('tax_gap_list', {}, function(){ tgLoad_(); }).then(function(r){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
-      if (!r || !r.success){ document.getElementById('tgRows').innerHTML = '<tr><td colspan="3" style="color:var(--danger,#b3261e);">' + tgEsc_((r && r.error) || '불러오지 못함') + '</td></tr>'; return; }
+      if (!r || !r.success){ document.getElementById('tgRows').innerHTML = '<tr><td data-nxfail colspan="3" style="color:var(--danger,#b3261e);">' + tgEsc_((r && r.error) || '불러오지 못함') + '</td></tr>'; return; }
       TG_.items = r.items || []; TG_.fields = r.분야들 || []; TG_.sections = r.절들 || [];
       var fs = document.getElementById('tgFieldFilter'), keep = fs.value;
       fs.innerHTML = '<option value="">모든 분야</option>' + TG_.fields.map(function(f){ return '<option value="' + tgEsc_(f) + '">' + tgEsc_(f) + '</option>'; }).join('');
       fs.value = keep;
       var fl = document.getElementById('tgFolderLink'); if (r.폴더){ fl.href = r.폴더; fl.hidden = false; }
       tgRender_();
-    }).catch(function(err){ document.getElementById('tgRows').innerHTML = '<tr><td colspan="3" style="color:var(--danger,#b3261e);">오류: ' + tgEsc_(err && err.message || err) + '</td></tr>'; });
+    }).catch(function(err){ document.getElementById('tgRows').innerHTML = '<tr><td data-nxfail colspan="3" style="color:var(--danger,#b3261e);">오류: ' + tgEsc_(err && err.message || err) + '</td></tr>'; });
   }
   function tgRender_(){
     var f = document.getElementById('tgFieldFilter').value, list = TG_.items.filter(function(x){ return !f || x.분야 === f; });

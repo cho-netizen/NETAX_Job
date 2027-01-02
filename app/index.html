@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2027-01-02 05:41 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2027-01-02 06:57 UTC) -->
   <base target="_top">
   <!-- [2026-12-24] 공용 PC — 세무사님 「언제어디서든 항상 같은 환경」·전자책상 검토서에서 찾은 흠(남의 PC에서 넥스를 쓰고 창만 닫으면
      고객 이름·사건 내용 사본이 그 브라우저에 남음) → 「권커푸배」.
@@ -738,6 +738,8 @@
   /* 누르는 자리 — 손가락 화면 40, 마우스 화면 24(노트북은 줄여 그리므로 27) */
   :where(body:not(.lay-touch) #appRoot) :is(button, .ghost-btn, .btn):where(:not(.nx-help-btn, .sm-scroll, #sideMenuToggle, .lsi-link)){ min-height:27px; min-width:27px; }
   body.lay-touch #appRoot :is(button, .ghost-btn, .btn, select):not(.nx-help-btn, .sm-scroll, .mb-btn, .lsi-link):where(:not(#sideMenuToggle)){ min-height:40px; min-width:40px; }
+  body.lay-touch #appRoot #nxCaseBar .nx-tab, body.lay-touch #appRoot #nxCaseBar #cdListOpen{ min-width:max-content; flex-shrink:0; } /* [2027-01-02] 위 줄의 최소 폭 40이 탭을 글자보다 좁게 눌러 「직접 …」으로 잘렸다 */
+  body.lay-phone #appRoot #nxCaseBar .nx-tab{ padding-left:4px; padding-right:4px; }
   body:not(.lay-touch) #view-eumchat button{ min-height:24px; } body.lay-touch #appRoot #stScreenCard button{ min-height:44px; min-width:44px; }
   #centerWork.cw640 #view-collections .tb-group > span{ flex-wrap:wrap; }
   body.lay-touch .nx-help-btn{ min-width:0; min-height:0; } body.lay-touch .nx-help-btn::after{ inset:-12px; } body.lay-touch .nx-help-lone{ min-width:40px; min-height:40px; }
@@ -7854,7 +7856,8 @@ function nxMdOpenWindow(title, src, opts){
     // [2026.11.13 5차 사] 배포 상태는 10분 안에 받은 값이면 서버를 부르지 않는다(반영이 진행 중일 때만 10초마다 새로)
     (dashDeployLive ? callGas('deploy_job_status', {}) : nxCacheRecent_('deploy_job_status', {}, '', 600000)).then(function(st){
       var el = document.getElementById('dashDeployLine');
-      if (!el || !st || !st.success) return;
+      if (!el) return;
+      if (!st || !st.success){ if (/확인 중…$/.test(el.textContent)) el.textContent = '운영 버전을 확인하지 못했습니다.'; return; }
       var h0 = (st.history || [])[0], live = st.live, chk = st.check, j = st.job;
       var ver = (live && live.ver) || (h0 && h0.ver);
       var today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
@@ -11639,6 +11642,7 @@ function nxMdOpenWindow(title, src, opts){
         + (bill > paid ? '<span class="ch-bill-due">미수 ' + w(bill - paid) + '</span>' : '<span>미수 없음</span>')
         + '<button type="button" class="ghost-btn" data-ch-bill="edit">청구액 고치기</button>'
       : '<button type="button" class="ghost-btn" data-ch-bill="edit">청구액 적기</button>';
+    var billEl_ = el; setTimeout(function(){ if (window.cdBillBack_ && billEl_.isConnected) window.cdBillBack_(String(c.id), billEl_); }, 0); // 적던 청구액이 있으면 되살린다
     el.onclick = function(ev){
       var b = ev.target.closest('[data-ch-bill]'); if (!b) return;
       var act = b.getAttribute('data-ch-bill');
@@ -15511,7 +15515,7 @@ function nxMdOpenWindow(title, src, opts){
       if (ccSeqNow_ !== ccLoadSeq_) return; // 그사이 다시 불러옴 — 늦게 온 답이 새 목록을 덮지 않게
       if (res && res.clients && ccSearch_) res.clients = res.clients.filter(function(c){ return String(c.성명 || '').indexOf(ccSearch_) !== -1; }); // [2026-12-02 여는 속도] 찾는 글자가 없으면 함께 쓰는 명단(기기 사본 먼저, 새 값은 뒤에서 — script.html callGas)
       if (res.error || res.success === false){
-        clientList.innerHTML = '<div class="log-empty">' + escapeHtml(res.error || res.message || '불러오지 못했습니다.') + '</div>';
+        clientList.innerHTML = '<div class="log-empty" data-nxfail>' + escapeHtml(res.error || res.message || '불러오지 못했습니다.') + '</div>';
         return;
       }
       // [2026.09.16 버그수정] "고객관리 탭이 안 뜬다"는 반복 지적 — 원인을 못 찾은 채 이전에
@@ -15545,7 +15549,7 @@ function nxMdOpenWindow(title, src, opts){
         clientList.innerHTML = '<div class="log-empty">화면을 그리는 중 오류: ' + escapeHtml(renderErr && renderErr.message ? renderErr.message : String(renderErr)) + '</div>';
       }
     }).catch(function(err){
-      clientList.innerHTML = '<div class="log-empty">불러오지 못했습니다' + (err && err.message ? (': ' + escapeHtml(err.message)) : '') + '</div>';
+      clientList.innerHTML = '<div class="log-empty" data-nxfail>불러오지 못했습니다' + (err && err.message ? (': ' + escapeHtml(err.message)) : '') + '</div>';
     });
   }
 
@@ -64526,14 +64530,14 @@ async function rwOpenParaLock_(){
   }
   function tgLoad_(){
     return nxSwr_('tax_gap_list', {}, function(){ tgLoad_(); }).then(function(r){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
-      if (!r || !r.success){ document.getElementById('tgRows').innerHTML = '<tr><td colspan="3" style="color:var(--danger,#b3261e);">' + tgEsc_((r && r.error) || '불러오지 못함') + '</td></tr>'; return; }
+      if (!r || !r.success){ document.getElementById('tgRows').innerHTML = '<tr><td data-nxfail colspan="3" style="color:var(--danger,#b3261e);">' + tgEsc_((r && r.error) || '불러오지 못함') + '</td></tr>'; return; }
       TG_.items = r.items || []; TG_.fields = r.분야들 || []; TG_.sections = r.절들 || [];
       var fs = document.getElementById('tgFieldFilter'), keep = fs.value;
       fs.innerHTML = '<option value="">모든 분야</option>' + TG_.fields.map(function(f){ return '<option value="' + tgEsc_(f) + '">' + tgEsc_(f) + '</option>'; }).join('');
       fs.value = keep;
       var fl = document.getElementById('tgFolderLink'); if (r.폴더){ fl.href = r.폴더; fl.hidden = false; }
       tgRender_();
-    }).catch(function(err){ document.getElementById('tgRows').innerHTML = '<tr><td colspan="3" style="color:var(--danger,#b3261e);">오류: ' + tgEsc_(err && err.message || err) + '</td></tr>'; });
+    }).catch(function(err){ document.getElementById('tgRows').innerHTML = '<tr><td data-nxfail colspan="3" style="color:var(--danger,#b3261e);">오류: ' + tgEsc_(err && err.message || err) + '</td></tr>'; });
   }
   function tgRender_(){
     var f = document.getElementById('tgFieldFilter').value, list = TG_.items.filter(function(x){ return !f || x.분야 === f; });
@@ -65076,10 +65080,10 @@ function hpShort_(p, k) {
   }
   function hwLoad_(){
     return callGas('hpost_list', {}).then(function(r){
-      if (!r || !r.success){ hw_('hwRows').innerHTML = '<tr><td colspan="3" style="white-space:normal; color:var(--danger,#b3261e);">' + hpEsc_(hwErr_(r)) + '</td></tr>'; return; }
+      if (!r || !r.success){ hw_('hwRows').innerHTML = '<tr><td data-nxfail colspan="3" style="white-space:normal; color:var(--danger,#b3261e);">' + hpEsc_(hwErr_(r)) + '</td></tr>'; return; }
       HW_.items = r.items || []; if (r.folderUrl){ hw_('hwFolder').href = r.folderUrl; hw_('hwFolder').hidden = false; }
       hw_('hwKey').textContent = r.hasKey ? '열쇠 바꾸기' : '열쇠 넣기'; hw_('hwKey').className = r.hasKey ? 'ghost-btn sm' : 'save-btn sm'; HW_.hasKey = r.hasKey; hwRows_();
-    }).catch(function(e){ hw_('hwRows').innerHTML = '<tr><td colspan="3">' + hpEsc_(e && e.message || e) + '</td></tr>'; });
+    }).catch(function(e){ hw_('hwRows').innerHTML = '<tr><td data-nxfail colspan="3">' + hpEsc_(e && e.message || e) + '</td></tr>'; });
   }
   var HW_STATE_ = { '올림': '올라감', '고침': '고침 · 올리기 전', '내림': '내림', '초안': '초안' };
   function hwRows_(){
@@ -65512,7 +65516,7 @@ function hpShort_(p, k) {
   function bkErrHtml_(e){ var m = bkErr_(e); return '<div style="color:#c62828;">' + bkEsc_(m) + '</div>' + (m === BK_WH_DEAD_ ? '<button type="button" class="ghost-btn sm" style="margin-top:6px;" onclick="location.reload()" title="이 화면을 새로 엽니다(F5와 같음)">새로 고침</button>' : ''); }
   function bkLoad_(){
     return BK_.loading = bkGas_('bk_list', {}).then(function(r){
-      if (!r || !r.ok) { document.getElementById('bkRows').innerHTML = '<tr><td colspan="4">' + bkEsc_((r && r.error) || '불러오지 못했습니다') + '</td></tr>'; return; }
+      if (!r || !r.ok) { document.getElementById('bkRows').innerHTML = '<tr><td data-nxfail colspan="4">' + bkEsc_((r && r.error) || '불러오지 못했습니다') + '</td></tr>'; return; }
       BK_.rows = r.rows || []; BK_.choices = r.choices || {}; BK_.histTypes = r.histTypes || [];
       var sel = document.getElementById('bkKindFilter'), v = sel.value;
       sel.innerHTML = '<option value="">모든 갈래</option>' + (BK_.choices.kind || []).map(function(k){ return '<option>' + bkEsc_(k) + '</option>'; }).join('') + '<option value="해임">해임·보류</option>';
@@ -65521,7 +65525,7 @@ function hpShort_(p, k) {
       document.getElementById('bkCounts').innerHTML = Object.keys(r.counts || {}).map(function(k){ return '<span class="bk-pill">' + bkEsc_(k) + ' ' + r.counts[k] + '</span>'; }).join('') || '<span>아직 올린 거래처가 없습니다.</span>';
       document.getElementById('bkHType').innerHTML = BK_.histTypes.map(function(t){ return '<option>' + bkEsc_(t) + '</option>'; }).join('');
       bkRenderList_();
-    }).catch(function(e){ BK_.loading = null; document.getElementById('bkRows').innerHTML = '<tr><td colspan="4">' + bkEsc_(e && e.message || e) + '</td></tr>'; });
+    }).catch(function(e){ BK_.loading = null; document.getElementById('bkRows').innerHTML = '<tr><td data-nxfail colspan="4">' + bkEsc_(e && e.message || e) + '</td></tr>'; });
   }
   function bkRenderList_(){
     var f = document.getElementById('bkKindFilter').value, q = document.getElementById('bkSearch').value.trim().replace(/-/g, '');
@@ -74126,8 +74130,8 @@ function bizAdjCalc(i) {
   /* 사건 머리줄 */
   body.cd-desk:not(.nx-lawfree):not(.cd-fr) #tpModes{ display:none; }
   body.cd-desk #nxCaseBar #cbTaxGap, body.cd-desk:is(.lay-phone, .lay-short) #nxCaseBar :is(#cbEditCase, #cbFinMerge, #cdDocBtn, #cdNext){ display:none !important; }
-  body.cd-desk.lay-phone #nxCaseBar .cb-row{ flex-wrap:nowrap; }
-  body.cd-desk.lay-phone #nxCaseBar .cb-name{ flex:1 1 auto; }
+  body.cd-desk.lay-phone #nxCaseBar .cb-row{ flex-wrap:wrap; gap:2px 10px; } /* [2027-01-02] 한 줄에 다 넣느라 사건 이름이 눌리고 「거래처」 글자가 단추 밖으로 나왔다 — 모자라면 진행·기한과 거래처가 아랫줄로 */
+  body.cd-desk.lay-phone #nxCaseBar .cb-name{ flex:1 1 140px; }
   body.cd-desk.lay-short #nxCaseBar{ display:flex; align-items:center; gap:10px; padding:0 10px; }
   body.cd-desk.lay-short #nxCaseBar[hidden]{ display:none; }
   body.cd-desk.lay-short #nxCaseBar .cb-row{ flex:0 1 auto; flex-wrap:nowrap; min-width:0; max-width:46%; }
@@ -75058,6 +75062,24 @@ function bizAdjCalc(i) {
 
   // ── 상황판 아래: 돈 · 기한과 완료 · 메모 · 작업일지 · 사후관리 ───────────
   // 예전 개요 화면의 칸을 그대로 쓴다(casehandling.html 함수, 같은 저장 길). 같은 이름의 칸이 두 벌 있지 않게 예전 화면 쪽은 비워 둔다
+  // [2027-01-02] 적던 수금·일지·청구액은 사건마다 간직한다 — 다른 사건을 보거나 「사건 정보 고치기」를 열어도 돌아오면 그대로(저장·취소하면 지워짐)
+  var EXF_ = { pay: ['chNewPayDate', 'chNewPayAmount', 'chNewPayReceipt'], log: ['chNewLogDate', 'chNewLogText', 'chNewLogDue'] }, exKept_ = {};
+  function exKeep_(){
+    var b = $('cdExtra'), id = CDK.exCid; if (!b || !id) return; var k = {}, v = function(i){ var e = b.querySelector('#' + i); return e ? e.value : ''; };
+    if (EXF_.pay.some(v)) k.pay = EXF_.pay.map(v);
+    if (v('chNewLogText').trim() || v('chNewLogDue')) k.log = EXF_.log.map(v);
+    var bi = b.querySelector('#chBillInput'); if (bi && bi.value !== bi.defaultValue) k.bill = bi.value; else if (!bi && exKept_[id] && exKept_[id].bill !== undefined && !b.querySelector('[data-ch-bill]')) k.bill = exKept_[id].bill; // 청구액 칸이 아직 안 그려졌다
+    if (Object.keys(k).length) exKept_[id] = k; else delete exKept_[id];
+    CDK.exCid = '';
+  }
+  function exBack_(id){
+    var k = exKept_[id]; if (!k) return;
+    [['pay', 'chPaymentToggle'], ['log', 'chLogToggle']].forEach(function(x){ if (!k[x[0]] || !$(x[1])) return; $(x[1]).click(); EXF_[x[0]].forEach(function(i, n){ var e = $(i); if (e){ e.value = k[x[0]][n]; e.dispatchEvent(new Event('input', { bubbles: true })); } }); });
+  }
+  window.cdBillBack_ = function(id, el){ // 청구액 칸은 수금을 받은 뒤에 그려진다(casehandling.html chRenderBill_)
+    var k = exKept_[id], b = $('cdExtra'); if (!k || k.bill === undefined || !b || !b.contains(el) || CDK.exCid !== String(id)) return;
+    var v = k.bill; delete k.bill; var e = el.querySelector('[data-ch-bill="edit"]'), f = document.activeElement; if (!e) return; e.click(); var i = $('chBillInput'); if (i){ i.value = v; i.blur(); } if (f && f.focus && f !== document.body) f.focus();
+  };
   function extra_(force){
     var v = $('view-casedesk'), box = $('cdExtra'); if (!v || typeof chRenderPayments_ !== 'function') return;
     if (!box){ box = document.createElement('div'); box.id = 'cdExtra'; v.appendChild(box); }
@@ -75065,7 +75087,7 @@ function bizAdjCalc(i) {
     var key = [c.id, c.수정일, c.상태, list(c.작업일지).length].join('|'), f = document.activeElement;
     if (!force && (key === CDK.exKey || (f && box.contains(f) && /INPUT|SELECT|TEXTAREA/.test(f.tagName)))) return;
     if (!force && CDK.exKey && CDK.exKey.split('|')[0] === String(c.id) && box.querySelector('.cdx-form:not([style*="none"])')) return; // 적는 중
-    CDK.exKey = key;
+    exKeep_(); CDK.exKey = key; CDK.exCid = String(c.id);
     if (typeof chBodyEl !== 'undefined' && chBodyEl && !document.querySelector('#view-casehandling.active')) chBodyEl.innerHTML = '';
     var t = nxLocalDateStr_(), nexts = list(c.작업일지).filter(function(x){ return x.dueDate && String(x.dueDate) >= t; }).sort(function(a, b){ return a.dueDate < b.dueDate ? -1 : 1; });
     box.innerHTML = '<div><h3>돈<span class="sp"></span><button type="button" id="chPaymentToggle" class="ghost-btn sm">수금 적기</button></h3><div id="chPaymentCount" class="cd-sub">불러오는 중…</div><div id="chBillFormWrap" class="ch-bill"></div><div id="chNewPaymentFormWrap" class="cdx-form" style="display:none; gap:6px; margin:8px 0; flex-wrap:wrap;"></div><div id="chPaymentList"></div></div>' +
@@ -75076,6 +75098,7 @@ function bizAdjCalc(i) {
     chSelectedId = c.id;
     [chRenderPayments_, chRenderProgress_, chRenderLog_, chRenderMemoSummary_].forEach(function(fn){ try { fn(c); } catch (e) { if (window.console) console.warn('상황판 아래 칸', e); } });
     if (typeof enhanceDateInputs === 'function') try { enhanceDateInputs(box); } catch (e) {}
+    exBack_(String(c.id));
   }
   window.cdExtraOn_ = function(){ var b = $('cdExtra'); return !!(b && !b.hidden && nxCbActiveView_() === 'casedesk'); };
   window.cdExtraReload_ = function(){ CDK.exKey = ''; nxCbLoadCases_(); };
@@ -75085,10 +75108,10 @@ function bizAdjCalc(i) {
   function editOpen_(tab){
     var id = nxCbCurId_(); if (!id || typeof workCaseDetail === 'undefined' || !workCaseDetail) return;
     if ($('cdEdit')) return;
-    var o = document.createElement('div'); o.id = 'cdEdit'; o.innerHTML = '<div class="cde-box" role="dialog" aria-label="사건 정보 고치기"><div class="cde-head"><b>사건 정보 고치기</b><button type="button" data-cde="info">기본 정보</button><button type="button" data-cde="ov">사건개요서</button><span class="sp"></span><button type="button" class="ghost-btn sm" data-cde="close">닫기</button></div><div class="cde-body"></div></div>';
+    var o = document.createElement('div'); o.id = 'cdEdit'; o.innerHTML = '<div class="cde-box" role="dialog" aria-label="사건 정보 고치기"><div class="cde-head"><b>사건 정보 고치기' + (caseOf(id) ? ' · ' + esc(caseOf(id).사건명 || caseOf(id).고객명 || '') : '') + '</b><button type="button" data-cde="info">기본 정보</button><button type="button" data-cde="ov">사건개요서</button><span class="sp"></span><button type="button" class="ghost-btn sm" data-cde="close">닫기</button></div><div class="cde-body"></div></div>';
     document.body.appendChild(o); CDK.editId = id; CDK.editView = nxCbActiveView_();
     o.addEventListener('click', function(e){ var b = e.target.closest('[data-cde]'); if (!b) return; var k = b.getAttribute('data-cde'); if (k === 'close') editClose_(); else if (k !== CDK.editTab) wcLeaveGuard_(function(){ editTab_(k); }); });
-    var ex = $('cdExtra'); if (ex){ ex.hidden = true; ex.innerHTML = ''; CDK.exKey = ''; }
+    var ex = $('cdExtra'); if (ex){ exKeep_(); ex.hidden = true; ex.innerHTML = ''; CDK.exKey = ''; }
     editTab_(tab || 'info');
   }
   function editHome_(){ [['workCaseDetail', typeof workCaseDetail !== 'undefined' && workCaseDetail], ['chBody', typeof chBodyEl !== 'undefined' && chBodyEl]].forEach(function(x){ var h = CDK['home' + x[0]]; if (x[1] && h && h.parentNode){ h.parentNode.replaceChild(x[1], h); CDK['home' + x[0]] = null; } }); }
@@ -75105,6 +75128,8 @@ function bizAdjCalc(i) {
     if (now) go(); else if (CDK.editTab === 'ov' && typeof chTyped_ !== 'undefined' && Object.keys(chTyped_).length) nxConfirm_('사건개요서에 저장하지 않은 내용이 있습니다. 저장하지 않고 닫을까요?', '저장하지 않은 입력').then(function(ok){ if (ok){ chTyped_ = {}; go(); } });
     else wcLeaveGuard_(go);
   }
+  function editDirty_(){ return CDK.editTab === 'ov' ? typeof chTyped_ !== 'undefined' && Object.keys(chTyped_).length > 0 : typeof wcDirty_ !== 'undefined' && wcDirty_.dirty(); }
+  window.cdEditBack_ = function(){ if (!$('cdEdit')) return false; if (!$('nxDialogOverlay')) editClose_(); return true; }; // 뒤로 가기는 이 창만 닫는다(적던 글이 있으면 먼저 여쭌다)
   window.cdEditCase_ = function(){ if (!CDK.desk) return false; editOpen_('info'); return true; };
   document.addEventListener('nx-lists-fresh', function(e){ if (e.detail && e.detail.list === 'cases') setTimeout(function(){ try { extra_(); } catch (x) {} }, 0); });
 
@@ -75114,7 +75139,7 @@ function bizAdjCalc(i) {
     apply_(); if (CDK.wait && !typing_() && !CDK.down) draw_();
     if (CDK.desk && !CDK.fr && nxCbActiveView_() === 'taxplan' && !nxCbFree_('taxplan')){ var tpc = document.querySelector('#tpModes [data-tp-mode="calc"]'); if (tpc && !tpc.classList.contains('on')) tpc.click(); } // 사건 안에서는 비교 계산만 — 절세 글은 「절세안」에 있다
     var db = $('cdDocBtn'); if (db) db.setAttribute('aria-pressed', $('cdDoc') ? 'true' : 'false');
-    if ($('cdEdit') && nxCbActiveView_() !== CDK.editView) editClose_(true); // 창 안의 단추로 다른 화면에 가셨다
+    if ($('cdEdit') && nxCbActiveView_() !== CDK.editView){ if (editDirty_()) CDK.editView = nxCbActiveView_(); else editClose_(true); } // 창 안의 단추로 다른 화면에 가셨다. 저장 안 한 글이 있으면 창을 그대로 둔다
     if (!CDK.on){ if (CDK.desk) tickFlat_(); return; }
     if (CDK.fr){ if (window.frTick_) frTick_(); drawList_(); return; }
     var v = nxCbActiveView_(), cid = nxCbCurId_();
@@ -75514,7 +75539,8 @@ function bizAdjCalc(i) {
     var seg = d.seg ? d.seg() : S.seg[S.v] || 'all', segs = typeof d.segs === 'function' ? d.segs() : d.segs || [], q = sq(S.q[S.v]).toLowerCase(), its = [];
     try { its = d.items(seg); } catch (e) { if (window.console) console.warn('목록', S.v, e); }
     if (d.find) d.find(S.q[S.v] || ''); if (q && !d.enterKey && !d.find) its = its.filter(function(x){ return x.keep || sq(x.nm + x.mt.replace(/<[^>]*>/g, '') + (x.f || '')).toLowerCase().indexOf(q) !== -1; });
-    var g = '', h = its.map(function(x){ var t = x.g && x.g !== g ? '<div class="frl-g">' + esc(x.g) + '</div>' : ''; if (x.g) g = x.g; return t + '<button type="button" class="cdl-it' + (x.on ? ' on' : '') + '" data-frk="' + esc(x.k) + '" title="' + esc(x.nm) + '"><span class="nm">' + esc(x.nm) + '</span>' + (x.mt || x.n ? '<span class="mt">' + (x.mt ? '<span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">' + x.mt + '</span>' : '') + (x.n ? '<span class="cd-new" style="flex:none;">새 글 ' + x.n + '</span>' : '') + '</span>' : '') + '</button>'; }).join('') || '<p class="fr-sub" style="padding:10px;">' + (q ? '찾은 것이 없습니다.' : '보일 것이 없습니다.') + '</p>';
+    var fsrc = $({ clientmanage: 'clientList', taxgap: 'tgRows', homepost: 'hwRows', bookkeep: 'bkRows' }[S.v] || ''), fel = fsrc && fsrc.querySelector('[data-nxfail]'); // [2027-01-02] 못 읽은 것을 「없음」으로 보이지 않는다
+    var g = '', h = its.map(function(x){ var t = x.g && x.g !== g ? '<div class="frl-g">' + esc(x.g) + '</div>' : ''; if (x.g) g = x.g; return t + '<button type="button" class="cdl-it' + (x.on ? ' on' : '') + '" data-frk="' + esc(x.k) + '" title="' + esc(x.nm) + '"><span class="nm">' + esc(x.nm) + '</span>' + (x.mt || x.n ? '<span class="mt">' + (x.mt ? '<span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">' + x.mt + '</span>' : '') + (x.n ? '<span class="cd-new" style="flex:none;">새 글 ' + x.n + '</span>' : '') + '</span>' : '') + '</button>'; }).join('') + (fel ? '<p class="cd-red" style="padding:10px; margin:0;">목록을 읽지 못했습니다. ' + esc(fel.textContent.trim()) + '</p>' : '') || '<p class="fr-sub" style="padding:10px;">' + (q ? '찾은 것이 없습니다.' : '보일 것이 없습니다.') + '</p>';
     var s = segs.map(function(x){ return '<button type="button" data-frs="' + x[0] + '" class="' + (x[0] === seg ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '<button type="button" class="fold" data-frs="_fold" title="목록 접기" aria-label="목록 접기">«</button>';
     var f = arr(d.foot).filter(function(x){ return $(x[0]); }).map(function(x){ return '<button type="button" class="' + (/^새 /.test(x[1]) ? 'save-btn' : 'ghost-btn') + ' sm" data-frf="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '<button type="button" class="old" data-frf="_old" title="이 화면만 예전 배치로 봅니다">예전 모양으로</button>';
     var sig = S.v + s + f + h; if (sig === S.sig || S.down) return; S.sig = sig;
@@ -79094,7 +79120,8 @@ function bizAdjCalc(i) {
       return (chk.ok ? '배포 직후 점검 정상' : '<span style="color:#b3261e; font-weight:700;">배포 직후 점검 이상 ' + bad.length + '건</span>') + ' (' + escapeHtml(djAt_(chk.at)) + ')'; // [2026.10.31] 줄 앞 아이콘 뗌 — 이상은 빨간 글자로만
     }
     function djRenderInfo_(st){
-      if (!djInfoBox || !st || !st.success) return;
+      if (!djInfoBox) return;
+      if (!st || !st.success){ if (/확인 중…$/.test(djInfoBox.textContent)) djInfoBox.textContent = '운영 버전을 확인하지 못했습니다.' + (st && st.error ? ' ' + st.error : ''); return; }
       var h = st.history || [], h0 = h[0], live = st.live, j = st.job;
       var ver = (live && live.ver) || (h0 && h0.ver);
       var line = '<b>운영 @' + escapeHtml(ver || '?') + '</b>';
@@ -79426,14 +79453,14 @@ function bizAdjCalc(i) {
     if (!saState_.items.length) box.innerHTML = '<div class="settings-tool-desc">불러오는 중…</div>';
     nxCacheFirstOnce_('sysadmin_list', {}).then(function(res){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
       saState_.loading = false;
-      if (!res || res.error){ box.innerHTML = '<div class="sa-warn">목록을 불러오지 못했습니다: ' + saEsc_(res && res.error || '응답 없음') + '</div><div class="sa-tools"><button type="button" class="ghost-btn" data-sa-act="reload">새로고침</button></div>'; return; }
+      if (!res || res.error){ saAuditLoad_(); box.innerHTML = '<div class="sa-warn">목록을 불러오지 못했습니다: ' + saEsc_(res && res.error || '응답 없음') + '</div><div class="sa-tools"><button type="button" class="ghost-btn" data-sa-act="reload">새로고침</button></div>'; return; }
       saState_.loadedAt = Date.now();
       saRender_(res);
       saAuditLoad_();
       saFreeLoad_();
       saKeyLoad_();
     }).catch(function(err){
-      saState_.loading = false;
+      saState_.loading = false; saAuditLoad_();
       box.innerHTML = '<div class="sa-warn">목록을 불러오지 못했습니다: ' + saEsc_(err && err.message || String(err)) + '</div><div class="sa-tools"><button type="button" class="ghost-btn" data-sa-act="reload">새로고침</button></div>';
     });
   }
@@ -93069,13 +93096,13 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     } catch (e) {}
   }
   // [2026-11-17] 로그인한 뒤에 할 일 — 화면을 열 때(로그인 전) 서버를 부르던 것은 여기에 맡긴다. 이미 로그인돼 있으면 바로 한다.
-  var nxAfterLogin_ = [];
+  var nxAfterLogin_ = [], nxInDone_ = false; // [2027-01-02] 새로 고침으로 들어오면 enterApp이 뒤에 감싸여 _inited 표시가 사라졌고, 미룬 일(운영 버전 줄)이 영영 안 돌았다 — 따로 표시한다
   window.nxWhenLoggedIn_ = function(fn){
     var tok = null; try { tok = sessionStorage.getItem('nxManageSessionToken'); } catch (e) {}
-    if (tok && enterApp._inited) { try { fn(); } catch (e) {} return; }
+    if (tok && nxInDone_) { try { fn(); } catch (e) {} return; }
     nxAfterLogin_.push(fn);
   };
-  function nxRunAfterLogin_(){ var q = nxAfterLogin_.splice(0); q.forEach(function(fn){ try { fn(); } catch (e) {} }); }
+  function nxRunAfterLogin_(){ nxInDone_ = true; var q = nxAfterLogin_.splice(0); q.forEach(function(fn){ try { fn(); } catch (e) {} }); }
 
   function callGasRaw_(action, payload){
     // 보낼 함 저장(_ob)은 뒤에서 — 단추를 막거나 위 진행 막대를 켜지 않는다(아래 띠 「저장 중」이 대신 알림)
@@ -93885,7 +93912,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     if (s.cid && nxCbIsCaseView_(s.v)){ nxCbGo_(nxCbViewOf_(s.v), s.cid, true); return; }
     goToView_(s.v === 'settings' && s.tab === 'sys' ? 'settings-sys' : s.v);
   }
-  window.addEventListener('popstate', function(e){ var s = e.state && e.state.nxHere; if (!s || !nxHere_.on) return; nxHere_.back = true; nxHereGo_(s); });
+  window.addEventListener('popstate', function(e){ var s = e.state && e.state.nxHere; if (!s || !nxHere_.on) return; if (window.cdEditBack_ && window.cdEditBack_()){ try { history.pushState({ nxHere: nxHereNow_() }, ''); } catch (x) {} return; } nxHere_.back = true; nxHereGo_(s); });
   function nxHereStart_(){ // 로그인 뒤 한 번 — 새로고침이면 보던 자리로
     var s = null, re = false; try { s = JSON.parse(sessionStorage.getItem('nxHere') || 'null'); re = (performance.getEntriesByType('navigation')[0] || {}).type === 'reload'; } catch (e) {}
     if (re && s && !window.nxCover && !nxTalkForced_() && !/^(dashboard)$/.test(s.v)) nxHereGo_(s);

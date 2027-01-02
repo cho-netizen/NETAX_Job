@@ -1498,13 +1498,13 @@
     } catch (e) {}
   }
   // [2026-11-17] 로그인한 뒤에 할 일 — 화면을 열 때(로그인 전) 서버를 부르던 것은 여기에 맡긴다. 이미 로그인돼 있으면 바로 한다.
-  var nxAfterLogin_ = [];
+  var nxAfterLogin_ = [], nxInDone_ = false; // [2027-01-02] 새로 고침으로 들어오면 enterApp이 뒤에 감싸여 _inited 표시가 사라졌고, 미룬 일(운영 버전 줄)이 영영 안 돌았다 — 따로 표시한다
   window.nxWhenLoggedIn_ = function(fn){
     var tok = null; try { tok = sessionStorage.getItem('nxManageSessionToken'); } catch (e) {}
-    if (tok && enterApp._inited) { try { fn(); } catch (e) {} return; }
+    if (tok && nxInDone_) { try { fn(); } catch (e) {} return; }
     nxAfterLogin_.push(fn);
   };
-  function nxRunAfterLogin_(){ var q = nxAfterLogin_.splice(0); q.forEach(function(fn){ try { fn(); } catch (e) {} }); }
+  function nxRunAfterLogin_(){ nxInDone_ = true; var q = nxAfterLogin_.splice(0); q.forEach(function(fn){ try { fn(); } catch (e) {} }); }
 
   function callGasRaw_(action, payload){
     // 보낼 함 저장(_ob)은 뒤에서 — 단추를 막거나 위 진행 막대를 켜지 않는다(아래 띠 「저장 중」이 대신 알림)
@@ -2314,7 +2314,7 @@
     if (s.cid && nxCbIsCaseView_(s.v)){ nxCbGo_(nxCbViewOf_(s.v), s.cid, true); return; }
     goToView_(s.v === 'settings' && s.tab === 'sys' ? 'settings-sys' : s.v);
   }
-  window.addEventListener('popstate', function(e){ var s = e.state && e.state.nxHere; if (!s || !nxHere_.on) return; nxHere_.back = true; nxHereGo_(s); });
+  window.addEventListener('popstate', function(e){ var s = e.state && e.state.nxHere; if (!s || !nxHere_.on) return; if (window.cdEditBack_ && window.cdEditBack_()){ try { history.pushState({ nxHere: nxHereNow_() }, ''); } catch (x) {} return; } nxHere_.back = true; nxHereGo_(s); });
   function nxHereStart_(){ // 로그인 뒤 한 번 — 새로고침이면 보던 자리로
     var s = null, re = false; try { s = JSON.parse(sessionStorage.getItem('nxHere') || 'null'); re = (performance.getEntriesByType('navigation')[0] || {}).type === 'reload'; } catch (e) {}
     if (re && s && !window.nxCover && !nxTalkForced_() && !/^(dashboard)$/.test(s.v)) nxHereGo_(s);
