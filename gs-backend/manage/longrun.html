@@ -1,0 +1,100 @@
+<!-- [2027-01-02 성능정비 08] 오래 쓰기 — ① 화면 헛돌기 지킴이 ② 날이 바뀌면 기한(D-n) 다시 쓰기 ③ 설정 「오래 쓰기 점검」 카드(밤 점검 결과·시트 사본·지운 사건 되살리기)
+     서버 짝: gs-backend/LongRun.js. 이 파일은 다른 스크립트보다 먼저 실려야 한다(지킴이가 MutationObserver를 감싼다). -->
+<script>
+(function(){
+  // ① 헛돌기 지킴이 — 화면 변화를 지켜보는 장치가 제 변화에 제가 깨어나 쉬지 않고 도는 고장을 스스로 찾는다.
+  //  아무도 만지지 않는 동안(20초) 10초에 100번 넘게 깨어나기를 세 번 잇달아 하면 그 자리를 서버에 한 번 알린다(밤 점검 → 아침 「답하실 것」).
+  var W = window, Real = W.MutationObserver; if (!Real || W.nxLoopGuard_) return;
+  var last = Date.now(), seen = [], sent = {};
+  ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart', 'input'].forEach(function(t){ W.addEventListener(t, function(){ last = Date.now(); }, { capture: true, passive: true }); });
+  function spot_(){ var s = String(new Error().stack || '').split('\n').slice(3, 6).map(function(x){ return x.replace(/\(?https?:\/\/[^)\s]*?([^\/)\s]*)\)?$/, '$1').replace(/^\s*at\s*/, '').trim(); }).filter(Boolean); return s.join(' < ').slice(0, 160) || '자리 모름'; }
+  function Guard(cb){
+    var rec = { n: 0, hot: 0, at: spot_() }; seen.push(rec);
+    return new Real(function(list, ob){ rec.n++; return cb.call(ob, list, ob); });
+  }
+  Guard.prototype = Real.prototype; W.MutationObserver = Guard;
+  function check_(ms){
+    var idle = Date.now() - last > 20000, sec = (ms || 10000) / 1000, out = [];
+    seen.forEach(function(r){
+      r.hot = idle && !document.hidden && r.n / sec >= 10 ? r.hot + 1 : 0;
+      if (r.hot >= 3 && !sent[r.at]) { sent[r.at] = 1; out.push({ 자리: r.at, 번: Math.round(r.n / sec) }); }
+      r.n = 0;
+    });
+    return out;
+  }
+  W.nxLoopGuard_ = { check: check_, seen: seen, idle: function(){ last = 0; } };
+  setInterval(function(){
+    var bad = check_(10000); if (!bad.length) return;
+    try { if (!sessionStorage.getItem('nxManageSessionToken') || typeof callGas !== 'function') return; } catch (e) { return; } // 로그인 전에는 서버를 부르지 않는다
+    bad.forEach(function(b){ callGas('lr_screen_report', { 화면: typeof nxCbActiveView_ === 'function' ? nxCbActiveView_() : '', 자리: b.자리, 번: b.번 }).catch(function(e){ console.warn('헛돌기 알림 실패', e); }); });
+  }, 10000);
+})();
+
+// ② 기한까지 남은 날 — 쓰는 곳은 <span data-nx-due="2027-01-15" data-nx-fmt="…">로 적고, 켜 둔 채 날이 바뀌면 여기서 다시 쓴다
+function nxDueDays_(ymd, now){ var d = new Date(String(ymd).slice(0, 10) + 'T00:00:00'), t = now ? new Date(now) : new Date(); t.setHours(0, 0, 0, 0); return isNaN(d.getTime()) ? null : Math.round((d - t) / 86400000); }
+function nxDueText_(fmt, n){
+  if (fmt === 'progress') return n > 0 ? '(D-' + n + ')' : n === 0 ? '(오늘 마감)' : '(' + (-n) + '일 지남)';
+  return n === 0 ? '오늘' : n > 0 ? 'D-' + n : (-n) + '일 지남';
+}
+function nxDueHtml_(ymd, fmt){
+  var n = nxDueDays_(ymd); if (n === null) return '';
+  return '<span data-nx-due="' + String(ymd).slice(0, 10).replace(/[^0-9-]/g, '') + '" data-nx-fmt="' + fmt + '"' + (fmt === 'progress' ? ' style="font-weight:700;' + (n <= 0 ? 'color:#b3261e;' : '') + '"' : '') + '>' + nxDueText_(fmt, n) + '</span>';
+}
+function nxDueRefresh_(now){
+  document.querySelectorAll('[data-nx-due]').forEach(function(el){
+    var n = nxDueDays_(el.getAttribute('data-nx-due'), now), f = el.getAttribute('data-nx-fmt'); if (n === null) return;
+    var s = nxDueText_(f, n); if (el.textContent !== s) el.textContent = s;
+    if (f === 'progress') el.style.color = n <= 0 ? '#b3261e' : '';
+    var near = el.parentElement; if (f === 'bar' && near) near.classList.toggle('cb-due-near', n <= 7);
+  });
+}
+(function(){ var day = new Date().toDateString(); setInterval(function(){ var d = new Date().toDateString(); if (d !== day){ day = d; nxDueRefresh_(); } }, 30000); })();
+
+// 미수 셈 한 곳 — 사건마다 (청구액 − 그 사건에 이은 수금), 0보다 작으면 0. 사건에 안 이은 수금과 기장료는 미수에서 빼지 않고 따로 보여 준다.
+//  서버 짝 = AutoWatch.js awDue_(같은 셈 — tools/longrun-check.js가 두 셈을 같은 자료로 맞댄다)
+function nxDue_(cases, logs){
+  var num = function(v){ return Number(String(v == null ? '' : v).replace(/[^\d.-]/g, '')) || 0; }, paid = {}, out = { 청구: 0, 받음: 0, 미수: 0, 안이음: 0, 기장료: 0, 사건: {} }, ids = {};
+  (cases || []).forEach(function(c){ ids[String(c.id)] = 1; });
+  (logs || []).forEach(function(l){
+    var n = num(l.금액), id = String(l.사건ID || '').trim(); if (n <= 0) return;
+    if (id && ids[id]) paid[id] = (paid[id] || 0) + n; else if (id) return; else if (/기장료|조정료|기장/.test(String(l.내용 || ''))) out.기장료 += n; else out.안이음 += n;
+  });
+  (cases || []).forEach(function(c){
+    if (String(c.상태 || '').trim() === '취소') return;
+    var ov = c.사건개요; if (typeof ov === 'string'){ try { ov = JSON.parse(ov); } catch (e) { ov = {}; } }
+    var b = num((ov || {}).청구액); if (b <= 0) return;
+    var p = paid[String(c.id)] || 0, d = Math.max(0, b - p);
+    out.청구 += b; out.받음 += p; out.미수 += d; out.사건[String(c.id)] = d;
+  });
+  return out;
+}
+
+// ③ 설정 카드
+function lrEsc_(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]; }); }
+function lrHtml_(r){
+  var s = r.점검 || {}, bad = s.문제 || [], b = r.사본 || {}, bin = r.지운사건 || [], warn = r.멈춤 || bad.length;
+  var h = '<details class="kh-sec"' + (warn ? ' open' : '') + '><summary class="nx-l3"><span>오래 쓰기 점검 — ' + (r.멈춤 ? '⚠ ' + lrEsc_(r.멈춤) : bad.length ? '<span class="sa-a-bad">고칠 것 ' + bad.length + '</span>' : '이상 없음 · ' + lrEsc_(String(s.at || '').slice(5))) + '</span></summary><div class="nx-help">매일 밤 시트 사본을 만들고, 칸 한도·공휴일 표·화면 헛돌기를 봅니다(0원).</div>';
+  bad.forEach(function(p){ h += '<div class="sa-a-line sa-a-bad">⚠ ' + lrEsc_(p.글) + '</div>'; });
+  (s.본것 || []).forEach(function(t){ h += '<div class="sa-a-line">' + lrEsc_(t) + '</div>'; });
+  if (b.at) h += '<div class="sa-a-line">사본 ' + lrEsc_(b.at) + ' — ' + lrEsc_((b.됨 || []).join(', ') || '없음') + (b.안됨 && b.안됨.length ? ' <span class="sa-a-bad">· 못 만듦: ' + lrEsc_(b.안됨.join(' / ')) + '</span>' : '') + '</div>';
+  h += '<div class="sa-tools" style="margin-top:8px;"><button type="button" class="ghost-btn" data-lr="run">지금 점검·사본 만들기</button></div></details>';
+  h += '<details class="kh-sec"><summary class="nx-l3"><span>지운 사건 보관함 — ' + (bin.length ? bin.length + '건' : '비어 있음') + '</span></summary>';
+  bin.forEach(function(c){ h += '<div class="sa-a-line" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;"><span style="flex:1;min-width:180px;">' + lrEsc_(c.사건명 || c.고객명 || c.id) + ' <span class="cd-sub">지운 때 ' + lrEsc_(c.지운때) + '</span></span><button type="button" class="ghost-btn" data-lr="back" data-id="' + lrEsc_(c.id) + '">되살리기</button></div>'; });
+  return h + '</details>';
+}
+function lrLoad_(){
+  var b = document.getElementById('lrBox'); if (!b) return;
+  callGas('lr_status', {}).then(function(r){ b.innerHTML = r && r.success ? lrHtml_(r) : '<div class="sa-warn">오래 쓰기 점검 결과를 못 불러왔습니다 — ' + lrEsc_(r && (r.message || r.error) || '응답 없음') + '</div>'; })
+    .catch(function(e){ b.innerHTML = '<div class="sa-warn">오래 쓰기 점검 결과를 못 불러왔습니다 — ' + lrEsc_(e && e.message || e) + '</div>'; });
+}
+document.addEventListener('click', function(ev){
+  var b = ev.target.closest && ev.target.closest('#lrBox [data-lr]'); if (!b || b.disabled) return;
+  b.disabled = true;
+  var back = b.getAttribute('data-lr') === 'back';
+  callGas(back ? 'lr_restore_case' : 'lr_run_now', back ? { id: b.getAttribute('data-id') } : {}).then(function(r){
+    var ok = r && r.success; if (typeof showToast === 'function') showToast(r && (r.message || r.error) || (ok ? '됐습니다.' : '하지 못했습니다.'), ok ? 'success' : 'error');
+    if (!ok){ b.disabled = false; return; }
+    if (back){ if (typeof nxCbLoadCases_ === 'function') nxCbLoadCases_(); if (typeof loadWorkCases_ === 'function') loadWorkCases_(); lrLoad_(); }
+  }).catch(function(e){ b.disabled = false; if (typeof showToast === 'function') showToast('하지 못했습니다 — ' + (e && e.message || e), 'error'); });
+});
+</script>

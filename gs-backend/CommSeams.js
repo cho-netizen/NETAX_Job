@@ -332,6 +332,11 @@ function commSeamList_() {
       if (!x) return og_nm_('hr') + ' 매뉴얼을 읽지 못함';
       return x.bad.length ? '「저절로 시작」 줄을 읽지 못함: ' + x.bad[0] : x.list.length ? '' : og_nm_('hr') + ' 매뉴얼에 「저절로 시작」 줄이 없음';
     } },
+    { 길: '오래 쓰기 — 화면 헛돌기 알림·시트 사본·칸 한도·공휴일 표 → 밤 점검 → 「답하실 것」·설정 카드(LongRun.js)', fn: function () { // [2027-01-02 성능정비 08]
+      if (typeof lrCheck_ !== 'function' || typeof work_cellStore_ !== 'function') return '받칠 서버 함수(LongRun.js)가 없음';
+      if (String(runNightlyChiefManager).indexOf('longrun_night') < 0) return '밤 점검이 시트 사본·오래 쓰기 점검을 부르지 않음';
+      var s = lrStatus_(); return s.멈춤 && s.멈춤.indexOf('아직') < 0 ? '오래 쓰기 점검이 ' + s.멈춤 : '';
+    } },
     { 길: '업무지시 ↔ 팀마다 일하는 길 — 넥스·클로드 앱·무료 제미니·자동 흐름·붙여 넣기(NexOrderWays.js)', fn: function () { // [2026-12-29]
       if (typeof or_runWay_ !== 'function' || typeof or_tickWay_ !== 'function') return '받칠 서버 함수(NexOrderWays.js)가 없음';
       if (or_viaOf_('클내저') !== 'nex' || or_viaOf_('클내고') !== 'nex' || or_aiFor_(og_nm_('client'), '클내저').model !== CASEPROC_AI_LIGHT_MODEL_ || or_aiFor_(og_nm_('client'), '클내중').model !== DEFAULT_MODEL || or_markOf_('클내중') !== 'mid' || or_aiFor_(og_nm_('transfer'), '클내고').model !== HIGH_MODEL) return '팀 AI 표시(클내저·클내중·클내고)와 모델이 어긋남';

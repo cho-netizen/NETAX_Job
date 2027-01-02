@@ -15,7 +15,8 @@ const set = {};
 const dates = Object.keys(set).sort();
 const out = '// 자동 생성 — tools/build-holidays.js가 조견표 1부-02(reftables/1부-02.json)에서 뽑음. 직접 고치지 말 것.\n' +
   '// ' + (t.이름 || '') + ' · 날짜 ' + dates.length + '개(' + dates[0] + '~' + dates[dates.length - 1] + ')\n' +
-  'var NX_HOLIDAY_DATES_ = ' + JSON.stringify(dates) + ';\n';
+  'var NX_HOLIDAY_DATES_ = ' + JSON.stringify(dates) + ';\n' +
+  'var NX_HOLIDAY_CALC_YEARS_ = ' + JSON.stringify(t.계산해 || []) + '; // 월력요항과 아직 맞춰 보지 않은 해(tools/holiday-extend.js)\n';
 const f = path.join(__dirname, '..', 'gs-backend', 'HolidayDates.js');
 if (!fs.existsSync(f) || fs.readFileSync(f, 'utf8') !== out) fs.writeFileSync(f, out);
 console.log('공휴일 날짜 ' + dates.length + '개 → gs-backend/HolidayDates.js');

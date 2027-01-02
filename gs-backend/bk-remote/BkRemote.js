@@ -221,11 +221,16 @@ function bkcal_holidays_() {
   return bkcal_holidays_.set;
 }
 // 토·일·공휴일·대체공휴일·노동절이면 다음 날로(국세기본법 §5① · 지방세기본법 §24①). 공휴일 목록은 조견표 1부-02에서 뽑은 것 — 2027년까지
+// [2027-01-02] 표가 끝난 해 뒤에도 양력 고정 공휴일은 안다(설·추석·대체공휴일은 표에만 — 표가 끝나기 전에 밤 점검이 알린다)
+function bkcal_fixedBeyond_(s) {
+  var D = typeof NX_HOLIDAY_DATES_ !== 'undefined' ? NX_HOLIDAY_DATES_ : [], last = D.length ? String(D[D.length - 1]).slice(0, 4) : '0000';
+  return s.slice(0, 4) > last && ['01-01', '03-01', '05-01', '05-05', '06-06', '07-17', '08-15', '10-03', '10-09', '12-25'].indexOf(s.slice(5)) !== -1;
+}
 function bkcal_roll_(ymd) {
   var h = bkcal_holidays_(), p = ymd.split('-'), t = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])), moved = 0;
   for (var i = 0; i < 15; i++) {
     var s = t.getUTCFullYear() + '-' + bkcal_pad_(t.getUTCMonth() + 1) + '-' + bkcal_pad_(t.getUTCDate()), w = t.getUTCDay();
-    if (w !== 0 && w !== 6 && !h[s]) return { ymd: s, moved: moved };
+    if (w !== 0 && w !== 6 && !h[s] && !bkcal_fixedBeyond_(s)) return { ymd: s, moved: moved };
     t = new Date(t.getTime() + 86400000); moved++;
   }
   return { ymd: ymd, moved: 0 };
@@ -243,7 +248,7 @@ var BK_SEAM_NAMES_ = ["기장대행 × 이음챗(BookkeepEum.js) — 거래처 �
 function bkSeamFilter_(list) {
   var memo = null;
   var get = function () { if (!memo) { try { memo = { r: bkRemote_('__seams', []) || [] }; } catch (e) { memo = { err: e.message }; } } return memo; };
-  var ver = { 길: 'job 서버 → 기장 서버(닿는지·같은 판인지·연결 열쇠)', fn: function () { var v; try { v = bkRemote_('__ver', []); } catch (e) { return e.message; } return v === "8071dc5e09b3" ? '' : '기장 서버 판이 다름(' + v + ' ≠ 8071dc5e09b3) — node tools/build-bk.js 뒤 gs-bk 를 clasp push·deploy -i 로 다시 올릴 것'; } };
+  var ver = { 길: 'job 서버 → 기장 서버(닿는지·같은 판인지·연결 열쇠)', fn: function () { var v; try { v = bkRemote_('__ver', []); } catch (e) { return e.message; } return v === "a4eb00d27508" ? '' : '기장 서버 판이 다름(' + v + ' ≠ a4eb00d27508) — node tools/build-bk.js 뒤 gs-bk 를 clasp push·deploy -i 로 다시 올릴 것'; } };
   var tick = { 길: '기장 서버 5분 예약(서류 읽기·기장 이음챗·대장 서류)', fn: function () { var m = get(); if (m.err) return m.err; var x = m.r.filter(function (y) { return y.길 === tick.길; })[0]; return x ? x.msg : '기장 서버에 이 줄이 없음(기장 서버를 다시 올릴 것)'; } };
   return [ver, tick].concat(list.map(function (s) {
     if (BK_SEAM_NAMES_.indexOf(s.길) === -1) return s;

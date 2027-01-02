@@ -60,12 +60,12 @@ function glApply_(caseId, p) {
     var sheet = work_getSheet_(), col = work_colMap_(sheet.getDataRange().getValues()[0]), found = work_findCaseRow_(sheet, col, caseId);
     if (!found) return { success: true, gone: true };
     var before; try { before = work_calSig_(work_readRow_(col, found.row.slice())); } catch (e) { before = undefined; }
-    var tree = work_loadTree_(found.row, col), log = []; try { log = JSON.parse(found.row[col.작업일지] || '[]'); } catch (e) { return { success: false, message: '작업일지를 읽지 못했습니다' }; }
-    if (!Array.isArray(log)) log = [];
+    var tree = work_loadTree_(found.row, col), log = work_cellRead_(caseId, '작업일지', found.row[col.작업일지], true);
     (p.nodes || []).forEach(function (x) { work_walkTree_(tree, x.id, function (ns, i) { Object.keys(x.set).forEach(function (k) { ns[i][k] = x.set[k]; }); return true; }); });
     (p.dues || []).forEach(function (x) { log.forEach(function (e) { if (glLogKey_(e) === x.id) e.dueDate = x.dueDate; }); });
     (p.logs || []).forEach(function (t, i) { log.push({ id: 'log_' + (Date.now() + i), date: caseProcToday_(), text: t, dueDate: '' }); });
-    sheet.getRange(found.rowIndex, col.작업일지 + 1).setValue(JSON.stringify(log));
+    var st = work_cellStore_(caseId, '작업일지', log, found.row[col.작업일지]); if (st.error) return { success: false, message: st.error };
+    sheet.getRange(found.rowIndex, col.작업일지 + 1).setValue(st.text);
     work_calLater_(work_readRow_(col, work_saveTree_(sheet, found.rowIndex, col, tree)), before);
     return { success: true };
   });

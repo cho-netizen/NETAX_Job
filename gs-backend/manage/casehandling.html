@@ -1567,10 +1567,8 @@
     if (String(c.상태 || '').trim() === '취소') dday = ' <span style="color:var(--sub);">(취소한 사건 — 기한 알림·달력에서 빠짐)</span>'; // [2026.12.04 취소]
     if (provisional) dday = ' <span style="color:var(--sub);">(임시 — 양도일·증여일·사망일이 정해지면 다시 계산됩니다)</span>';
     if (c.법정일 && !nxCaseClosed_(c) && !provisional){
-      var d = new Date(String(c.법정일).slice(0, 10) + 'T00:00:00'), t = new Date(); t.setHours(0, 0, 0, 0);
-      if (!isNaN(d.getTime())){
-        var n = Math.round((d - t) / 86400000);
-        dday = n > 0 ? ' <b>(D-' + n + ')</b>' : (n === 0 ? ' <b style="color:#b3261e;">(오늘 마감)</b>' : ' <b style="color:#b3261e;">(' + (-n) + '일 지남)</b>');
+      if (nxDueDays_(c.법정일) !== null){
+        dday = ' ' + nxDueHtml_(c.법정일, 'progress');
       }
     }
     var rows = [];

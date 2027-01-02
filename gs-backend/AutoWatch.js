@@ -196,25 +196,39 @@ function awDeadlineLines_(days) { // 아침 문자용: 오늘~days일 안 기한
 
 // ---------- ④ 미수 수금 ----------
 // 청구 = 사건개요.청구액(처리개요 수금 카드) · 받음 = 상담 기록의 금액(화면 수금 셈과 같은 자료). 고객 단위로 세고, 청구 적은 사건 중 가장 늦게 고친 날부터 30일 넘으면 알림.
+// [2027-01-02 성능정비 08] 미수 셈 한 곳 — 사건마다 (청구액 − 그 사건에 이은 수금). 화면 짝 = manage/longrun.html nxDue_(두 셈이 같은지 tools/longrun-check.js가 맞댄다)
+function awDue_(cases, logs) {
+  const num = function (v) { return Number(String(v == null ? '' : v).replace(/[^\d.-]/g, '')) || 0; }, paid = {}, out = { 청구: 0, 받음: 0, 미수: 0, 사건: {} };
+  (logs || []).forEach(function (l) { const n = num(l.금액), id = String(l.사건ID || '').trim(); if (n > 0 && id) paid[id] = (paid[id] || 0) + n; });
+  (cases || []).forEach(function (c) {
+    if (String(c.상태 || '').trim() === '취소') return;
+    let ov = c.사건개요; if (typeof ov === 'string') { try { ov = JSON.parse(ov); } catch (e) { ov = {}; } }
+    const b = num((ov || {}).청구액); if (b <= 0) return;
+    const p = paid[String(c.id)] || 0, d = Math.max(0, b - p);
+    out.청구 += b; out.받음 += p; out.미수 += d; out.사건[String(c.id)] = d;
+  });
+  return out;
+}
 function awUnpaidCheck_(cases, days) {
   const lim = days || 30, today = awToday_();
   let logs = []; try { logs = (client_getConsultLogs({}) || {}).logs || []; } catch (e) { logs = []; }
-  const paid = {}; logs.forEach(function (l) { const n = Number(l.금액) || 0; if (n > 0 && l.고객ID) paid[l.고객ID] = (paid[l.고객ID] || 0) + n; });
+  const paid = {}, due = awDue_(cases || (cases = awCases_()), logs).사건; // [2027-01-02] 사건에 이은 수금만 뺀다 — 기장료·안 이은 수금이 사건 보수로 섞였다
+  logs.forEach(function (l) { const n = Number(l.금액) || 0, id = String(l.사건ID || '').trim(); if (n > 0 && id) paid[id] = (paid[id] || 0) + n; });
   const bill = {};
   (cases || awCases_()).forEach(function (c) {
     if (!c.고객ID || awVirtual_(c)) return; // [2026.11.12] 가상·모의 사건의 청구액은 미수가 아니다
     if (String(c.상태 || '').trim() === '취소') return; // [2026.12.04 취소 ㉣] 취소 사건의 청구액은 미수가 아니다(이미 받은 돈은 수금 기록 그대로)
     let ov = c.사건개요; if (typeof ov === 'string') { try { ov = JSON.parse(ov); } catch (e) { ov = {}; } }
     const amt = Number(String((ov || {}).청구액 || '').replace(/[^\d]/g, '')) || 0; if (!amt) return;
-    const b = bill[c.고객ID] = bill[c.고객ID] || { 고객명: c.고객명, 청구: 0, 사건: [], 마지막: '' };
-    b.청구 += amt; b.사건.push(String(c.사건명 || '')); const d = awYmd_(c.수정일) || awYmd_(c.의뢰일); if (d > b.마지막) b.마지막 = d;
+    const b = bill[c.고객ID] = bill[c.고객ID] || { 고객명: c.고객명, 청구: 0, 받음: 0, 미수: 0, 사건: [], 마지막: '' };
+    b.청구 += amt; b.받음 += paid[c.id] || 0; b.미수 += due[c.id] || 0; b.사건.push(String(c.사건명 || '')); const d = awYmd_(c.수정일) || awYmd_(c.의뢰일); if (d > b.마지막) b.마지막 = d;
   });
   const out = [];
   Object.keys(bill).forEach(function (cid) {
-    const b = bill[cid], due = b.청구 - (paid[cid] || 0);
+    const b = bill[cid], due = b.미수;
     if (due <= 0 || !b.마지막 || awDaysBetween_(b.마지막, today) < lim) return;
     out.push({ 고객ID: cid, 고객명: b.고객명, 미수: due });
-    awNoticeAdd_('미수', '「' + b.고객명 + '」 미수 ' + due.toLocaleString('ko-KR') + '원(청구 ' + b.청구.toLocaleString('ko-KR') + ' − 받음 ' + (paid[cid] || 0).toLocaleString('ko-KR') + ') — ' + b.사건.slice(0, 2).join(', ') + ', 마지막 고침 ' + b.마지막, '', 'unpaid:' + cid + ':' + due);
+    awNoticeAdd_('미수', '「' + b.고객명 + '」 미수 ' + due.toLocaleString('ko-KR') + '원(청구 ' + b.청구.toLocaleString('ko-KR') + ' − 받음 ' + b.받음.toLocaleString('ko-KR') + ') — ' + b.사건.slice(0, 2).join(', ') + ', 마지막 고침 ' + b.마지막, '', 'unpaid:' + cid + ':' + due);
   });
   return out;
 }
@@ -320,7 +334,7 @@ function awQuestionsNightly_(cases) {
       if (typeof ledgerNexTurnCount_ === 'function' && ledgerNexTurnCount_(c.id) > 0 && typeof nfNoteQ_ === 'function') { nfNoteQ_(c.id); out.줄세움++; }
     } catch (e) {}
   });
-  try { if (typeof ledgerOrphanTrash_ === 'function' && (cases || []).length) { const r = ledgerOrphanTrash_((cases || []).map(function (c) { return c.id; })); out.휴지통 = (r && r.trashed) || 0; if (out.휴지통) awNoticeAdd_('장부 정리', '사건 목록에 없는 장부 파일 ' + out.휴지통 + '개를 드라이브 휴지통으로 보냈습니다(가상·모의·지운 사건 — 되살릴 수 있음).', '', 'ledger_orphan_' + caseProcToday_(), true); } } catch (e) { out.휴지통오류 = String(e && e.message || e).slice(0, 80); }
+  try { if (typeof ledgerOrphanTrash_ === 'function' && (cases || []).length) { const r = ledgerOrphanTrash_((cases || []).map(function (c) { return c.id; }).concat(lrBinIds_())); out.휴지통 = (r && r.trashed) || 0; if (out.휴지통) awNoticeAdd_('장부 정리', '사건 목록에 없는 장부 파일 ' + out.휴지통 + '개를 드라이브 휴지통으로 보냈습니다(가상·모의·지운 사건 — 되살릴 수 있음).', '', 'ledger_orphan_' + caseProcToday_(), true); } } catch (e) { out.휴지통오류 = String(e && e.message || e).slice(0, 80); }
   return out;
 }
 function awNightlyLast_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty(AW_NIGHT_PROP_) || 'null'); } catch (e) { return null; } }

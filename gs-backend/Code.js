@@ -2220,6 +2220,7 @@ function dispatchClientAction0_(body) {
   if (body.action === 'sysadmin_new_bm') return jsonResponse(sysAdminNewBm_(body));
   // [2026.10.20] 설정 › 점검·쓰임 탭 「어젯밤 점검」 카드 「규칙·AI 점검」 — 규칙 점검(0원)·무료 AI 점검(SysAudit.js)
   if (body.action === 'sysaudit_result') return jsonResponse(sysAuditResult_());
+  if (body.action === 'lr_status' || body.action === 'lr_restore_case' || body.action === 'lr_screen_report' || body.action === 'lr_run_now') return jsonResponse(lrServe_(body)); // [2027-01-02] 오래 쓰기(LongRun.js)
   if (body.action === 'free_night_result') return jsonResponse(freeNight_view_()); // [2026.12.24] 무료 제미니 밤일 결과(FreeAi.js)
   if (body.action === 'sysaudit_run') return jsonResponse(sysAuditRunNow_());
   if (body.action === 'sysaudit_ai_run') return jsonResponse(sysAuditAiRunNow_());
@@ -8916,7 +8917,7 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
         const resolved = work_resolveCase_(input, targetPath);
         if (resolved.error) return { type: 'tool_result', tool_use_id: block.id, content: JSON.stringify(resolved) };
         const caseId = resolved.row[resolved.col.id];
-        return aiConfirmToolCard_(block, clientActions, 'case_delete', '사건 삭제(되돌릴 수 없음)', 'work_delete_case', { id: caseId },
+        return aiConfirmToolCard_(block, clientActions, 'case_delete', '사건 삭제(설정 › 점검·쓰임 「어젯밤 점검」 카드의 지운 사건 보관함에서 되살림)', 'work_delete_case', { id: caseId },
           '사건 「' + String(resolved.row[resolved.col.사건명] || caseId) + '」을(를) 삭제합니다.');
       }
 
@@ -10624,6 +10625,8 @@ function runNightlyChiefManager() {
   // [2026.11.04 혼자 도는 ③④⑤⑥] 법정기한 모으기·미수·멈춘 사건·완료 사건 공유 정리 — AutoWatch.js, 결과는 대시보드 「답하실 것」
   // [2026-12-10 기장 서버 나누기] 기장 거래처 사업자 상태(밤)는 기장 서버 자기 예약(새벽 2시)으로 옮김 — gs-backend/BookkeepRoutes.js bkNight_
   try { if (typeof awNightly_ === 'function') awNightly_(); } catch (err) { og_nightFail_('혼자 도는 점검', err); }
+  // [2027-01-02 성능정비 08] 시트 사본·오래 쓰기 점검(LongRun.js) — 뒤에서 따로 한 번(자기 6분)
+  try { bgEnqueue_('longrun_night', {}, 'longrun_night', '오래 쓰기 점검·시트 사본'); } catch (err) { og_nightFail_('시트 사본·오래 쓰기 점검 예약', err); }
   try { if (typeof uwAddRun_ === 'function') uwAddRun_('밤 점검(2시)', Date.now() - uwT0); } catch (e) {}
 }
 
@@ -11201,7 +11204,7 @@ function booking_validateSlot_(dateStr, timeStr) {
 
 // ===== 예약 가능 시간 조회 (신청 시점 기준 24시간 이후만 노출) =====
 // [2026-12-23 차례 3] 공휴일(대체공휴일 포함, HolidayDates.js)은 빈 시간으로 내지 않는다 — 전에는 토·일만 뺐다
-function booking_isHoliday_(day) { return typeof NX_HOLIDAY_DATES_ !== 'undefined' && NX_HOLIDAY_DATES_.indexOf(String(day)) !== -1; }
+function booking_isHoliday_(day) { return typeof NX_HOLIDAY_DATES_ !== 'undefined' && (NX_HOLIDAY_DATES_.indexOf(String(day)) !== -1 || (String(day).slice(0, 4) > work_holidayLastYear_() && WORK_FIXED_HOLIDAYS_.indexOf(String(day).slice(5)) !== -1)); }
 function booking_getAvailability(dateStr) {
   const cal = CalendarApp.getCalendarById(BOOKING_CALENDAR_ID);
   const date = new Date(dateStr + 'T00:00:00+09:00');
@@ -16057,19 +16060,82 @@ function work_calcStoreText_(caseId, list) {
   } catch (e) { return { error: '계산 저장본 본문 파일에 쓰지 못해 저장하지 않았습니다: ' + (e && e.message || e) }; }
   return { text: text, spilled: Object.keys(next).length };
 }
+// [2027-01-02 성능정비 08] 긴 글 나눠 담기 — 작업일지·증빙목록·법령예규판례가 한 칸(5만 자)을 넘으면 저장이 막혀, 저절로 적는 일지가 말없이 빠질 뻔했다.
+//  3만8천 자를 넘으면 글 전체를 같은 시트 「긴글보관」 탭에 4만 자씩 나눠 담고 칸에는 표시 한 줄만 둔다. 읽는 곳은 work_cellRead_ 하나가 다시 붙이므로 화면·넥스는 모른다.
+//  새 판을 먼저 적고 → 칸을 바꾸고 → 다음 저장 때 그 전전 판을 지운다(중간에 멈추거나 다른 실행이 읽는 중이어도 칸이 가리키는 판은 늘 있다). 이 세 칸은 반드시 이 두 함수로만 읽고 쓴다(tools/longrun-check.js가 막음).
+var WORK_LONG_AT_ = 38000, WORK_LONG_CHUNK_ = 40000, WORK_LONG_TAB_ = '긴글보관', WORK_LONG_ID_ = '_긴글', WORK_LONG_MEMO_ = null;
+var WORK_LONG_HEAD_ = ['사건ID', '칸', '판', '조각', '모두', '글', '적은때'];
+function work_longSheet_(create) {
+  const ss = SpreadsheetApp.openById(WORK_SHEET_ID);
+  let sh = ss.getSheetByName(WORK_LONG_TAB_);
+  if (!sh && create) { sh = ss.insertSheet(WORK_LONG_TAB_); sh.appendRow(WORK_LONG_HEAD_); }
+  return sh;
+}
+function work_longMap_(fresh) {
+  if (!fresh && WORK_LONG_MEMO_) return WORK_LONG_MEMO_;
+  const sh = work_longSheet_(false), m = {};
+  if (sh && sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, WORK_LONG_HEAD_.length).getValues().forEach(function (r) {
+    const k = r[0] + '|' + r[1] + '|' + r[2], o = m[k] = m[k] || { 모두: Number(r[4]), 글: [] };
+    o.글[Number(r[3])] = String(r[5]).slice(1); // 맨 앞 「§」는 시트가 글을 수식·숫자로 바꾸지 않게 붙인 것
+  });
+  WORK_LONG_MEMO_ = m;
+  return m;
+}
+function work_longText_(caseId, 칸, mark, fresh) {
+  const o = work_longMap_(fresh)[String(caseId) + '|' + 칸 + '|' + mark.판];
+  if (!o) return null;
+  for (let i = 0; i < o.모두; i++) if (typeof o.글[i] !== 'string') return null;
+  const t = o.글.join('');
+  return t.length === Number(mark.글자) ? t : null;
+}
+// 칸 글 → 목록. 나눠 담은 글을 못 읽으면 표시 줄을 그대로 남긴다 — 그 목록을 다시 저장해도 work_cellStore_가 표시 줄을 원래 글로 되돌려 놓으므로 지워지지 않는다
+function work_cellRead_(caseId, 칸, text, fresh) {
+  let list = [];
+  try { list = JSON.parse(text || '[]'); } catch (e) { list = []; }
+  if (!Array.isArray(list)) return [];
+  const at = list.findIndex(function (e) { return e && e.id === WORK_LONG_ID_; });
+  if (at === -1) return list;
+  let full = null;
+  try {
+    full = work_longText_(caseId, 칸, list[at], !!fresh);
+    if (full === null && !fresh) full = work_longText_(caseId, 칸, list[at], true); // 이 실행이 기억한 뒤에 바뀐 판
+  } catch (e) { console.error('긴 글을 못 읽음(' + 칸 + '): ' + (e && e.message || e)); }
+  if (full === null) { console.error('긴 글이 온전하지 않음: ' + caseId + ' ' + 칸); return list; }
+  return list.slice(0, at).concat(JSON.parse(full), list.slice(at + 1));
+}
+// 목록 → 칸에 넣을 글({text} 또는 {error}). prevText = 지금 칸에 든 글. 사건 잠금 안에서 부른다
+function work_cellStore_(caseId, 칸, list, prevText) {
+  const isMark = function (e) { return e && e.id === WORK_LONG_ID_; };
+  if (list.some(isMark)) {
+    list = work_cellRead_(caseId, 칸, JSON.stringify(list), true);
+    if (list.some(isMark)) return { error: 칸 + '의 긴 글을 읽지 못해 저장하지 않았습니다(먼저 적은 글을 지키려고) — 잠시 뒤 다시 저장해 주세요.' };
+  }
+  const text = JSON.stringify(list);
+  if (text.length <= WORK_LONG_AT_) return { text: text };
+  let prev = null; try { prev = (JSON.parse(prevText || '[]') || []).filter(isMark)[0] || null; } catch (e) { prev = null; }
+  try {
+    if (prev && work_longText_(caseId, 칸, prev, true) === text) return { text: prevText }; // 글이 그대로면 다시 적지 않는다
+    const sh = work_longSheet_(true), ver = Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36), now = new Date(), rows = [];
+    const n = Math.ceil(text.length / WORK_LONG_CHUNK_);
+    for (let i = 0; i < n; i++) rows.push([String(caseId), 칸, ver, i, n, '§' + text.slice(i * WORK_LONG_CHUNK_, (i + 1) * WORK_LONG_CHUNK_), now]);
+    const last = sh.getLastRow();
+    if (last + n > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), n + 20);
+    sh.getRange(last + 1, 1, n, WORK_LONG_HEAD_.length).setValues(rows);
+    SpreadsheetApp.flush();
+    const mark = { id: WORK_LONG_ID_, 판: ver, 글자: text.length, 줄: list.length, date: '', dueDate: '', text: '(긴 기록을 불러오지 못했습니다 — 잠시 뒤 다시 열어 주세요)', label: '(긴 목록을 불러오지 못했습니다)' };
+    if (work_longText_(caseId, 칸, mark, true) !== text) throw new Error('적은 글이 원래 글과 다름');
+    const all = sh.getRange(2, 1, sh.getLastRow() - 1, 3).getValues();
+    for (let r = all.length - 1; r >= 0; r--) if (String(all[r][0]) === String(caseId) && all[r][1] === 칸 && String(all[r][2]) !== ver && !(prev && String(all[r][2]) === String(prev.판))) sh.deleteRow(r + 2);
+    return { text: JSON.stringify([mark]), spilled: n };
+  } catch (e) { return { error: 칸 + '의 긴 글을 나눠 담지 못해 저장하지 않았습니다: ' + (e && e.message || e) }; }
+}
 function work_readRow_(col, rowValues) {
   let subtasks = [];
   try { subtasks = JSON.parse(rowValues[col.하위업무] || '[]'); } catch (e) { subtasks = []; }
   if (!Array.isArray(subtasks)) subtasks = [];
-  let workLog = [];
-  try { workLog = JSON.parse(rowValues[col.작업일지] || '[]'); } catch (e) { workLog = []; }
-  if (!Array.isArray(workLog)) workLog = [];
-  let precedents = [];
-  try { precedents = JSON.parse(rowValues[col.법령예규판례] || '[]'); } catch (e) { precedents = []; }
-  if (!Array.isArray(precedents)) precedents = [];
-  let evidenceList = [];
-  try { evidenceList = JSON.parse(rowValues[col.증빙목록] || '[]'); } catch (e) { evidenceList = []; }
-  if (!Array.isArray(evidenceList)) evidenceList = [];
+  const workLog = work_cellRead_(rowValues[col.id], '작업일지', rowValues[col.작업일지]);
+  const precedents = work_cellRead_(rowValues[col.id], '법령예규판례', rowValues[col.법령예규판례]);
+  const evidenceList = work_cellRead_(rowValues[col.id], '증빙목록', rowValues[col.증빙목록]);
   let taxCalcResults = [];
   try { taxCalcResults = JSON.parse(rowValues[col.세액계산결과] || '[]'); } catch (e) { taxCalcResults = []; }
   if (!Array.isArray(taxCalcResults)) taxCalcResults = [];
@@ -16792,29 +16858,42 @@ function work_updateCase0_(params) {
     if (params.작업일지 !== undefined) {
       let workLog = params.작업일지;
       if (typeof workLog === 'string') { try { workLog = JSON.parse(workLog); } catch (e) { workLog = null; } }
-      if (Array.isArray(workLog)) row[col.작업일지] = JSON.stringify(workLog);
+      if (Array.isArray(workLog)) {
+        const st = work_cellStore_(params.id, '작업일지', workLog, row[col.작업일지]);
+        if (st.error) return { success: false, message: st.error };
+        row[col.작업일지] = st.text;
+      }
     }
     // [2026.12.04 취소 ㉢] 취소로 바꾸는 순간 — 남은 질문을 닫고(완료와 같게), 작업일지에 「사건 취소 — 사유」 한 줄. 취소에서 되돌리면 그것도 한 줄.
     if (params.상태 !== undefined && String(row[col.상태] || '').trim() !== oldStatus && (oldStatus === '취소' || String(row[col.상태] || '').trim() === '취소')) {
       const toCancel = String(row[col.상태] || '').trim() === '취소';
       if (toCancel) { try { if (typeof ledgerCloseAllOpen_ === 'function') ledgerCloseAllOpen_(params.id, '사건 취소', WORK_WRITE_BY_); } catch (e) {} }
       try {
-        let lg = []; try { lg = JSON.parse(row[col.작업일지] || '[]') || []; } catch (e) { lg = []; }
-        if (!Array.isArray(lg)) lg = [];
+        const lg = work_cellRead_(params.id, '작업일지', row[col.작업일지], true);
         const why = String(params.취소사유 || '').replace(/\s+/g, ' ').trim().slice(0, 200);
         lg.push({ id: 'log_' + Date.now(), date: Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd'), text: toCancel ? '사건 취소' + (why ? ' — ' + why : '') : '취소 되돌림 → ' + String(row[col.상태] || '').trim(), dueDate: '' });
-        row[col.작업일지] = JSON.stringify(lg);
+        const stLg = work_cellStore_(params.id, '작업일지', lg, row[col.작업일지]);
+        if (stLg.error) return { success: false, message: stLg.error };
+        row[col.작업일지] = stLg.text;
       } catch (e) { console.log('취소 작업일지 실패: ' + (e && e.message || e)); }
     }
     if (params.법령예규판례 !== undefined) {
       let precedents = params.법령예규판례;
       if (typeof precedents === 'string') { try { precedents = JSON.parse(precedents); } catch (e) { precedents = null; } }
-      if (Array.isArray(precedents)) row[col.법령예규판례] = JSON.stringify(precedents);
+      if (Array.isArray(precedents)) {
+        const st = work_cellStore_(params.id, '법령예규판례', precedents, row[col.법령예규판례]);
+        if (st.error) return { success: false, message: st.error };
+        row[col.법령예규판례] = st.text;
+      }
     }
     if (params.증빙목록 !== undefined) {
       let evidenceList = params.증빙목록;
       if (typeof evidenceList === 'string') { try { evidenceList = JSON.parse(evidenceList); } catch (e) { evidenceList = null; } }
-      if (Array.isArray(evidenceList)) row[col.증빙목록] = JSON.stringify(evidenceList);
+      if (Array.isArray(evidenceList)) {
+        const st = work_cellStore_(params.id, '증빙목록', evidenceList, row[col.증빙목록]);
+        if (st.error) return { success: false, message: st.error };
+        row[col.증빙목록] = st.text;
+      }
     }
     if (params.세액계산결과 !== undefined) {
       let taxCalcResults = params.세액계산결과;
@@ -16869,9 +16948,7 @@ function work_updateCase0_(params) {
         // 정정"과 같은 원칙 — 나중에 확실해진 정보를 반영), "완전히 비어있을 때만"이 아니라
         // 매번 템플릿을 계산해서 "라벨이 아직 없는 항목만" 추가한다. 이미 있는 항목(직접
         // 추가했든 이전에 템플릿으로 들어왔든, 확보 상태까지)은 절대 건드리지 않는다.
-        let currentEvidence = [];
-        try { currentEvidence = JSON.parse(row[col.증빙목록] || '[]'); } catch (e) { currentEvidence = []; }
-        if (!Array.isArray(currentEvidence)) currentEvidence = [];
+        const currentEvidence = work_cellRead_(params.id, '증빙목록', row[col.증빙목록], true);
         const seMokForTemplate = params.세목 !== undefined ? String(params.세목).trim() : row[col.세목];
         const upTypeForTemplate = params.업무유형 !== undefined ? String(params.업무유형).trim() : row[col.업무유형];
         const templateItems = work_buildEvidenceFromTemplate_(seMokForTemplate, upTypeForTemplate, overview.사건분류, overview.물건목록, overview.취득계약일괄, overview.양도계약일괄, (col.폴더ID != null && !currentEvidence.some(function (e) { return e && /^ck:/.test(String(e.slotKey || '')); }) ? row[col.폴더ID] : '') /* [2026-11-27 ①] 의뢰서 구비서류는 아직 안 깔렸을 때만 읽음(저장마다 드라이브를 읽지 않게) */);
@@ -16892,7 +16969,11 @@ function work_updateCase0_(params) {
           if (!item.slotKey && existingLabels.indexOf(item.label) !== -1) return;
           newItems.push(item);
         });
-        if (newItems.length || labelsChanged) row[col.증빙목록] = JSON.stringify(currentEvidence.concat(newItems));
+        if (newItems.length || labelsChanged) {
+          const st = work_cellStore_(params.id, '증빙목록', currentEvidence.concat(newItems), row[col.증빙목록]);
+          if (st.error) return { success: false, message: st.error };
+          row[col.증빙목록] = st.text;
+        }
         if (overviewProvided || shouldWipeOverview) {
           work_linkPartyClientIds_(overview, seMokForTemplate);
           row[col.사건개요] = JSON.stringify(overview);
@@ -17114,6 +17195,11 @@ function work_deleteCase(params) {
     // 하므로, 여기서도 만료일을 어제 날짜로 확정해 즉시 막는다(my_setExpiryByReportId_).
     const myReportId = found.row[col.my_report_id];
     const deletedCaseName = String(found.row[col.사건명] || '');
+    // [2027-01-02 성능정비 08] 지우기 전에 「지운사건」 탭에 그대로 옮겨 적는다(설정 › 점검·쓰임에서 되살림 — LongRun.js). 못 적으면 지우지 않는다
+    try {
+      const ld = client_getSheets_().log.getDataRange().getValues(), li = ld[0].indexOf('id'), lc = ld[0].indexOf('사건ID');
+      lrBinPut_(col, found.row, lc === -1 ? [] : ld.slice(1).filter(function (r) { return String(r[lc]) === String(params.id); }).map(function (r) { return String(r[li]); }));
+    } catch (err) { return { success: false, message: '보관함에 옮기지 못해 지우지 않았습니다: ' + (err && err.message || err) }; }
     sheet.deleteRow(found.rowIndex);
     // [2026.10.18 탭연결 13번] 지운 사건의 수금(자문내역) 기록은 사건ID가 죽은 값으로 남아 수금관리에서 "사건 없음"처럼 보였다 —
     // 돈 기록은 그대로 두고, 내용 끝에 "[삭제된 사건: 사건명]"을 붙인 뒤 연결만 푼다(수금관리에서 다른 사건으로 다시 연결할 수 있음).
@@ -17955,6 +18041,7 @@ function work_reassignCaseFolder(params) {
     const folderId = String(fromFound.row[col.폴더ID] || '').trim();
     if (!folderId) return { success: false, message: '옛 사건에 연결된 폴더가 없습니다.' };
     if (String(toFound.row[col.폴더ID] || '').trim()) return { success: false, message: '새 사건에는 이미 폴더가 연결되어 있습니다.' };
+    lrBinPut_(col, fromFound.row, []); // 못 적으면 예외 — 지우지 않는다
     sheet.getRange(toFound.rowIndex, col.폴더ID + 1).setValue(folderId);
     sheet.deleteRow(fromFound.rowIndex);
     return { success: true, folderId: folderId };
@@ -33042,9 +33129,7 @@ function caseProcSave_(caseId, body) {
     const col = work_colMap_(work_values_(sheet)[0]); // [2026.10.23 속도 ㅅ6차] 시트 메모
     const found = work_findCaseRow_(sheet, col, caseId);
     if (found) {
-      let log = [];
-      try { log = JSON.parse(found.row[col.작업일지] || '[]'); } catch (e) { log = []; }
-      if (!Array.isArray(log)) log = [];
+      let log = work_cellRead_(caseId, '작업일지', found.row[col.작업일지], true);
       const old = log.filter(function (x) { return x && x.id === 'caseproc'; })[0];
       const norm = function (s) { return String(s || '').replace(/^\[사건처리[^\]]*\]/, ''); };
       if (!old || norm(old.text) !== norm(text)) {

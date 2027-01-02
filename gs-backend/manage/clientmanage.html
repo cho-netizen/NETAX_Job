@@ -803,9 +803,9 @@
       // [2026.11.01 사실 입력 한 곳 5] 청구 = 이 고객 사건들의 청구액(사건개요.청구액, 처리개요 수금 카드에서 적음) 합 · 미수 = 청구 − 받은 금액
       if (sumEl){
         var paid = payments.filter(function(p){ return Number(p.금액) || 0; }), paidSum = paid.reduce(function(t, p){ return t + (Number(p.금액) || 0); }, 0);
-        var billSum = cases.reduce(function(t, wc){ if (String(wc.상태 || '').trim() === '취소') return t; /* [2026.12.04 취소 ㉣] 취소 사건 청구액은 미수에 안 넣음 */ var ov = wc.사건개요; if (typeof ov === 'string') { try { ov = JSON.parse(ov); } catch (e) { ov = {}; } } return t + (Number(String((ov || {}).청구액 || '').replace(/[^\d]/g, '')) || 0); }, 0);
+        var due = nxDue_(cases, payments), billSum = due.청구; // [2027-01-02] 미수 셈 한 곳(longrun.html) — 사건에 이은 수금만 뺀다
         var wn = function(n){ return n.toLocaleString('ko-KR') + '원'; };
-        sumEl.textContent = (billSum ? '청구 ' + wn(billSum) + ' · ' : '') + (paid.length ? '받은 금액 ' + wn(paidSum) + ' · ' + paid.length + '건' : (billSum ? '받은 금액 0원' : '')) + (billSum ? ' · ' + (billSum > paidSum ? '미수 ' + wn(billSum - paidSum) : '미수 없음') : '');
+        sumEl.textContent = (billSum ? '청구 ' + wn(billSum) + ' · ' : '') + (paid.length ? '받은 금액 ' + wn(paidSum) + ' · ' + paid.length + '건' : (billSum ? '받은 금액 0원' : '')) + (billSum ? ' · ' + (due.미수 ? '미수 ' + wn(due.미수) : '미수 없음') + (due.안이음 ? ' · 사건에 안 이은 수금 ' + wn(due.안이음) : '') : '');
       }
       if (!payments.length){
         listEl.innerHTML = '<div class="log-empty">아직 수금 내역이 없습니다.</div>';

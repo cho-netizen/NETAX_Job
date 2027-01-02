@@ -482,14 +482,14 @@ function apAddM_(d, n) { // 민법 §160 — 다음 날부터 n개월: 끝 = n�
   y += Math.floor((m - 1) / 12); m = (m - 1) % 12 + 1; const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
   return y + '-' + String(m).padStart(2, '0') + '-' + String(Math.min(dd, last)).padStart(2, '0');
 }
-var AP_FIXED_ = ['01-01', '03-01', '05-05', '06-06', '08-15', '10-03', '10-09', '12-25'];
+var AP_FIXED_ = ['01-01', '03-01', '05-05', '06-06', '08-15', '10-03', '10-09', '12-25']; // 제헌절은 2008~2025년에 공휴일이 아니어서 apShift_에서 따로(2026년부터 다시 — 조견표 1부-02)
 // §5① 기한이 토·일·공휴일·대체공휴일·노동절이면 그 다음 날 — 양력 고정 공휴일·노동절은 스스로, 설·추석·대체·임시 공휴일은 받은 목록으로
 function apShift_(d, hol, why) {
   // [2026.11.04 공휴일 표 하나] 받은 목록 + 조견표 1부-02에서 뽑은 날짜(HolidayDates.js, 엔진과 같은 원본). 양력 고정 공휴일은 표 밖 해를 위해 그대로 둠.
   let x = d; const list = (hol || []).map(jmYmd_).filter(Boolean).concat(typeof NX_HOLIDAY_DATES_ !== 'undefined' ? NX_HOLIDAY_DATES_ : []), moved = [];
   for (let i = 0; i < 20; i++) {
     const w = apDay_(x), md = x.slice(5);
-    const r = w === 6 ? '토요일' : w === 0 ? '일요일' : md === '05-01' ? '노동절' : AP_FIXED_.indexOf(md) >= 0 ? '공휴일' : list.indexOf(x) >= 0 ? '공휴일' : '';
+    const r = w === 6 ? '토요일' : w === 0 ? '일요일' : md === '05-01' ? '노동절' : AP_FIXED_.indexOf(md) >= 0 || (md === '07-17' && x >= '2026') ? '공휴일' : list.indexOf(x) >= 0 ? '공휴일' : '';
     if (!r) break; moved.push(x + ' ' + r); x = famAddD_(x, 1);
   }
   if (moved.length && why) why.push(moved.join(', ') + ' → ' + x + '(국세기본법 §5①)');

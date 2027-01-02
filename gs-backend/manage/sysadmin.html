@@ -180,6 +180,7 @@
       saRender_(res);
       saAuditLoad_();
       saFreeLoad_();
+      lrLoad_(); // 오래 쓰기 점검·지운 사건 보관함(longrun.html)
       saKeyLoad_();
     }).catch(function(err){
       saState_.loading = false; saAuditLoad_();

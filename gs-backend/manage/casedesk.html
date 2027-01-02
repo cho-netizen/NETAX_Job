@@ -620,7 +620,7 @@
   }
   function opts_(x){
     if (x.k === 'fact'){ if (x.v) return [[x.v, '「' + x.v + '」 맞음']]; return /습니까|했나|있나|인가|여부|는지/.test(x.q) && !/언제|얼마|몇|누구|어디|무엇|어느/.test(x.q) ? [['예', '예'], ['아니오', '아니오']] : []; }
-    if (x.cands.length) return x.cands.slice(0, 4).map(function(c){ return [String(c.v), (c.값 || c.v) + (c.src ? ' <span class="cd-sub">(' + esc(String(c.src).slice(0, 24)) + ')</span>' : ''), 1]; });
+    if (x.cands.length) return x.cands.slice(0, 4).map(function(c){ return [String(c.v), esc(String(c.값 || c.v)) + (c.src ? ' <span class="cd-sub">(' + esc(String(c.src).slice(0, 24)) + ')</span>' : ''), 1]; });
     var tail = x.path.split('.').pop(), en = ((D().L || {}).칸코드 || {})[tail];
     if (en && list(en.codes).length && en.codes.length <= 7) return en.codes.map(function(c){ return [c, (en.ko && en.ko[c]) || c]; });
     return /^is[A-Z]/.test(tail) ? [['예', '예'], ['아니오', '아니오']] : [];
