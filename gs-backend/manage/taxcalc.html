@@ -1057,18 +1057,37 @@ function formatDateInputValue_(raw){
   if (digits.length <= 6) return digits.slice(0, 4) + '-' + digits.slice(4);
   return digits.slice(0, 4) + '-' + digits.slice(4, 6) + '-' + digits.slice(6);
 }
+// [2027-01-02] 진짜 있는 날짜인가(윤년·월말까지) — 세무사님 자리 검토: 취득일에 금액을 잘못 쳐 「7000-00-00」이 되어도 그대로 계산돼 납부세액 0원이 나왔다
+function tcDateReal_(v){
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v || ''));
+  if (!m || +m[1] < 1800 || +m[1] > 2199) return false;
+  const d = new Date(+m[1], +m[2] - 1, +m[3]);
+  return d.getMonth() === +m[2] - 1 && d.getDate() === +m[3];
+}
+// 비운 칸은 잘못이 아니다. 브라우저 날짜 칸은 덜 친 값을 빈칸으로 주므로 validity도 본다
+function tcDateBad_(el){ return !el.readOnly && !el.disabled && (!!(el.validity && el.validity.badInput) || (!!el.value && !tcDateReal_(el.value))); }
+// 표시만 한다(적기·저장은 막지 않음). 계산을 멈추는 일은 맨 아래 「세액 계산을 눌렀을 때」에서. 계산기 칸만 — 다른 화면의 날짜 칸은 그대로
+function tcDateMark_(el, typing){
+  if (!el.closest || !el.closest('.taxcalc-field')) return;
+  if (typing && !el.classList.contains('tc-date-bad')) return; // 치는 도중에는 붉히지 않고, 붉던 칸이 바르게 되면 바로 푼다
+  const bad = tcDateBad_(el);
+  el.classList.toggle('tc-date-bad', bad);
+  if (bad) el.setAttribute('aria-invalid', 'true'); else el.removeAttribute('aria-invalid');
+}
+['input', 'focusout'].forEach(function(t){ document.addEventListener(t, function(e){ const el = e.target; if (el && el.matches && el.matches('input.taxcalc-date, .taxcalc-field > input[type=date]')) tcDateMark_(el, t === 'input'); }); });
 function enhanceDateInputs(container){
   if (!container) return;
   container.querySelectorAll('input[type="date"]').forEach(function(el){
     if (el.dataset.dateGuarded) return;
     el.dataset.dateGuarded = '1';
-    const initialValue = el.value;
+    const initialValue = el.value || el.getAttribute('value') || ''; // [2027-01-02] 다시 그릴 때 브라우저가 없는 날짜(2023-02-29)를 빈칸으로 버려, 자료에는 남고 화면에는 안 보였다 — 적은 대로 보이고 붉게
     el.type = 'text';
     el.setAttribute('inputmode', 'numeric');
     el.setAttribute('placeholder', 'YYYY-MM-DD');
     el.setAttribute('maxlength', '10');
     el.classList.add('taxcalc-date');
     if (initialValue) el.value = formatDateInputValue_(initialValue);
+    tcDateMark_(el); // 다시 그려도 없는 날짜는 붉은 채로
   });
   // 캡처 단계 위임 리스너: 개별 입력요소에 나중에 등록되는 상태동기화([data-field] 등) 리스너보다
   // 항상 먼저 실행되어야 el.value가 하이픈 포맷된 채로 상태에 반영된다(등록 순서에 의존하지 않음).
@@ -19315,4 +19334,147 @@ var TC_TIDY_ = ['view-taxcalc', 'view-casehandling', 'view-ledger'].map(function
 })(document.getElementById(vid)); });
 // 다른 화면에 손으로 붙인 「?」(.tc-x)도 누르면 전체 글이 뜨게
 document.addEventListener('click', function(e){ var x = e.target.closest && e.target.closest('.tc-x'); if (!x || x.closest('#view-taxcalc, #view-casehandling, #view-ledger')) return; e.preventDefault(); e.stopPropagation(); if (typeof showToast === 'function') showToast(x.title || x.textContent, 'info'); }, true);
+</script>
+<script>
+// [2027-01-02] 사용자 자리 검토 2·3·18·19번 — 계산기에서 적는 동안 커서·없는 날짜·결과 자리·낮은 화면.
+(function(){
+  var view = document.getElementById('view-taxcalc'); if (!view) return;
+  var $q = function(r, s){ return Array.prototype.slice.call(r.querySelectorAll(s)); };
+  var seen = function(e){ return !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden'; };
+
+  /* ── ① 커서 지키기 — 값이 바뀌면 화면을 통째로 다시 그려(renderTransferPane 등 수십 곳) 지금 칸과 다음 칸이 함께 사라진다.
+        그리는 쪽을 하나하나 고치지 않고, 커서 있던 칸이 사라진 순간 새로 그려진 같은 칸(Tab이면 그 다음 칸, 눌렀으면 누른 칸)에 커서를 돌려준다. ── */
+  var FOC = 'a[href],button,input,select,textarea,summary,[tabindex]', ATTR = /^data-(.*field|.*idx|.*id|.*kind|action|.*list|.*tab|subpane|tier|key|.*row|.*sales.*|.*year|group|chip|name|pick)$/;
+  var rootOf = function(e){ return e && e.closest ? (view.contains(e) ? view : (function(o){ return o && o.querySelector('.taxcalc-field') ? o : null; })(e.closest('.modal-overlay'))) : null; };
+  function mark(e, up){ return (up ? '' : e.tagName) + '#' + e.id + Array.prototype.filter.call(e.attributes, function(a){ return ATTR.test(a.name); }).map(function(a){ return a.name + '=' + a.value; }).sort().join(); }
+  function own(e){ var m = mark(e); if (m !== e.tagName + '#') return m; var f = e.closest('.taxcalc-field'), l = f && f.querySelector('label'); return m + (l ? l.textContent : e.textContent.slice(0, 20)) + (e.type || ''); }
+  function full(e, root){ var s = own(e); for (var p = e.parentElement; p && p !== root; p = p.parentElement){ var m = mark(p, true); if (m !== '#') s += '<' + m; } return s; }
+  // 그 칸을 새 화면에서 다시 찾을 표 — 겹치는 표는 몇 번째인지로 가른다
+  function tag(e){ var r = rootOf(e); if (!r) return null; var k = own(e), f = full(e, r), a = $q(r, e.tagName).filter(function(x){ return own(x) === k; }); return { r: r, t: e.tagName, k: k, f: f, n: a.filter(function(x){ return full(x, r) === f; }).indexOf(e), m: a.indexOf(e) }; }
+  function find(g){ if (!g || !g.r.isConnected) return null; var a = $q(g.r, g.t).filter(function(x){ return own(x) === g.k; }); return a.filter(function(x){ return full(x, g.r) === g.f; })[g.n] || a[g.m] || null; }
+  function after(e, root, d){ var a = $q(root, FOC).filter(function(x){ return x === e || (!x.disabled && x.tabIndex >= 0 && seen(x) && !(x.type === 'radio' && !x.checked && x.name && root.querySelector('input[type=radio][name="' + x.name + '"]:checked'))); }); return a[a.indexOf(e) + d] || null; }
+  var cur = null, curTag = null, go = null, typed = null;
+  var obs = new MutationObserver(function(){ if (cur && !cur.isConnected) back(); });
+  obs.observe(view, { childList: true, subtree: true });
+  function back(){
+    var old = cur, g = go && !go.used ? go : null, to = null, a = document.activeElement; cur = null;
+    if (a && a !== document.body && a !== old) return; // 다른 곳(창·다른 칸)으로 이미 옮겨 간 것
+    if (old.tagName === 'BUTTON' && !(g && g.tab)) return; // 단추는 제 일로 다시 그린 것 — 지우기(✕)였다면 커서가 다음 줄 ✕로 가 Enter에 또 지워진다
+    if (g) g.used = true;
+    if (g && g.tab){
+      if (typeof tcSimple_ !== 'undefined' && g.from.r === view) tcSimple_.refresh(); // 간편계산에서 숨길 칸부터 숨기고 나서 「다음 칸」을 센다
+      var b = find(g.from); to = b ? after(b, g.from.r, g.tab) : find(g.to);
+    } else if (g) to = find(g.to); // 빈 자리를 눌렀으면 to가 없어 커서를 두지 않는다
+    else to = find(curTag);
+    if (!to) return;
+    to.focus({ preventScroll: !(g && g.tab) });
+    if (!/^(text|tel|search|)$/.test(to.type || '') || to.tagName !== 'INPUT') return;
+    try {
+      if (g && g.tab) to.select();
+      else if (!g && typed === old && old.value !== to.value){ var s = old.selectionStart; to.value = old.value; to.dispatchEvent(new Event('input', { bubbles: true })); try { to.setSelectionRange(s, s); } catch (e) {} typed = to; late = to; } // 치는 도중에 다른 까닭으로 다시 그려진 것 — 친 글자를 옮겨 담는다
+      else to.setSelectionRange(to.value.length, to.value.length);
+    } catch (e) {}
+  }
+  var late = null;
+  document.addEventListener('focusin', function(e){ var r = rootOf(e.target); cur = r ? e.target : null; curTag = r ? tag(e.target) : null; if (r && r !== view) obs.observe(r, { childList: true, subtree: true }); });
+  document.addEventListener('focusout', function(e){
+    var t = e.target; if (late === t && t.isConnected){ late = null; t.dispatchEvent(new Event('change', { bubbles: true })); }
+    setTimeout(function(){ if (cur === t && t.isConnected && document.activeElement !== t) cur = null; }, 0);
+  });
+  document.addEventListener('input', function(e){ if (e.isTrusted) typed = e.target; }, true);
+  document.addEventListener('change', function(e){ if (typed === e.target) typed = null; if (late === e.target) late = null; if (cur === e.target) curTag = tag(cur); }, true);
+  document.addEventListener('keydown', function(e){
+    if ((e.key !== 'Tab' && e.code !== 'Tab') || e.ctrlKey || e.altKey || !cur || !cur.isConnected) return;
+    var d = e.shiftKey ? -1 : 1, r = rootOf(cur), n = r && after(cur, r, d), g = go = { tab: d, from: tag(cur), to: n ? tag(n) : null };
+    setTimeout(function(){ if (go === g) go = null; }, 0);
+  }, true);
+  // 누른 칸·단추가 누르는 사이(먼저 적던 칸이 확정되며) 다시 그려지면 누름이 허공에 떨어진다 — 새로 그려진 그 단추를 대신 눌러 준다
+  document.addEventListener('mousedown', function(e){
+    if (!cur || !cur.isConnected || e.button){ go = null; return; }
+    var t = e.target.closest && e.target.closest(FOC + ',label'), l = t && t.tagName === 'LABEL' ? t.control : t;
+    go = { to: l && rootOf(l) ? tag(l) : null, x: e.clientX, y: e.clientY };
+  }, true);
+  document.addEventListener('mouseup', function(e){
+    var g = go; if (!g || g.tab) return;
+    var to = g.used && g.to && Math.abs(e.clientX - g.x) + Math.abs(e.clientY - g.y) < 12 ? find(g.to) : null, hit = false;
+    var see = function(c){ if (to && (to === c.target || to.contains(c.target))) hit = true; };
+    window.addEventListener('click', see, true);
+    setTimeout(function(){
+      window.removeEventListener('click', see, true); if (go === g) go = null;
+      if (!to || hit || !to.isConnected || to.disabled) return;
+      if (to.tagName === 'SELECT'){ to.focus(); try { to.showPicker(); } catch (x) {} }
+      else if (/^(BUTTON|A|SUMMARY)$/.test(to.tagName) || /^(checkbox|radio)$/.test(to.type)){ byHand = true; try { to.click(); } finally { byHand = false; } }
+      else { to.focus(); try { to.setSelectionRange(to.value.length, to.value.length); } catch (x) {} } // 누르는 사이 브라우저가 글자 자리를 지워 둔다 — 커서는 있어도 글자가 안 들어간다
+    }, 0);
+  }, true);
+
+  /* ── ② 「계산」을 눌렀을 때 — 없는 날짜가 있으면 계산만 멈추고 그 칸으로, 끝나면 결과나 첫 빠진 칸으로 ── */
+  var byHand = false, RUN = '.taxcalc-run-btn, [data-action^="run-"]';
+  var nameOf = function(x){ var f = x.closest('.taxcalc-field') || x.parentElement, l = f && f.querySelector('label'); if (!l) return ''; var c = l.cloneNode(true); $q(c, '.tc-x, .taxcalc-field-help, button').forEach(function(n){ n.remove(); }); return c.textContent.replace(/\s+/g, ' ').trim(); };
+  function cardOf(x){ var c = x.closest('.taxcalc-asset'), h = c && c.querySelector('.taxcalc-asset-head b'); return h && seen(h) ? h.textContent.replace(/\s+/g, ' ').trim() : ''; }
+  function goField(x){ x.scrollIntoView({ block: 'center' }); x.focus({ preventScroll: true }); if (x.select) try { x.select(); } catch (e) {} }
+  function boxAfter(btn, sc){ return $q(sc, '[id$="Result"]').filter(function(b){ return btn.compareDocumentPosition(b) & 4; })[0] || null; }
+  document.addEventListener('click', function(e){
+    var btn = e.target.closest && e.target.closest(RUN); if (!btn || !rootOf(btn)) return;
+    var sc = btn.closest((/^run-(transfer|gift|inheritance|acquisition-tax|registration-license-tax|stock-transfer)$/.test(btn.dataset.action) ? '' : '.taxcalc-asset, ') + '.taxcalc-subpane, .taxcalc-pane, .modal-overlay'); if (!sc) return; // 본계산은 그 탭 전체, 작은 도구는 제 카드만 본다
+    var bad = $q(sc, 'input.taxcalc-date, input[type=date]').filter(function(x){ return seen(x) && tcDateBad_(x); });
+    if (bad.length){
+      e.preventDefault(); e.stopImmediatePropagation();
+      var who = bad.map(function(x){ tcDateMark_(x); var c = cardOf(x); return (c ? c + ' ' : '') + '「' + (nameOf(x) || '날짜') + '」' + (x.value ? ' ' + x.value : ''); });
+      var msg = who.join(', ') + ' — 없는 날짜라 계산을 멈췄습니다. 날짜를 고친 뒤 다시 누르세요.', box = boxAfter(btn, sc);
+      if (box) box.innerHTML = '<div class="taxcalc-error">' + escapeHtml(msg) + '</div>'; // 앞서 계산한 세액이 지금 값의 것으로 보이지 않게
+      showToast(msg, 'warning'); goField(bad[0]); return;
+    }
+    if (!e.isTrusted && !byHand) return; // 넥스·자동계산이 누른 것은 화면을 옮기지 않는다
+    var hit = [], w = new MutationObserver(function(rs){ take(rs); });
+    function take(rs){ rs.forEach(function(r){ var b = r.target.closest && r.target.closest('[id$="Result"]'); if (b && hit.indexOf(b) < 0) hit.push(b); }); }
+    w.observe(sc, { childList: true, subtree: true });
+    setTimeout(function(){
+      take(w.takeRecords()); w.disconnect();
+      hit = hit.filter(function(b){ return b.isConnected && seen(b) && b.textContent.trim(); });
+      var box = boxAfter(btn, sc); if (hit.indexOf(box) < 0) box = hit[0]; if (box) show(box, sc);
+    }, 0);
+  }, true);
+  function show(box, sc){
+    var er = box.querySelector('.taxcalc-error'), tot = $q(box, '.taxcalc-result-row.total').pop();
+    if (!er && !tot && /^⚠/.test(box.textContent.trim())) er = box; // 「⚠ 계산할 증여 금액이 없습니다 …」
+    if (er && !tot){
+      var x = missing(er.textContent, sc);
+      if (x){ showToast(er.textContent.trim(), 'warning'); goField(x); } else er.scrollIntoView({ block: 'center' });
+      return;
+    }
+    box.scrollIntoView({ block: 'start' });
+    var s = scroller().getBoundingClientRect(); if (tot && tot.getBoundingClientRect().bottom > s.bottom - 10) tot.scrollIntoView({ block: 'center' }); // 결과가 길면 세액 합계 줄이 보이게
+  }
+  // 「취득일과 양도일이 필요합니다」에서 아직 빈 그 칸을 찾는다 — 못 찾으면 오류 글로 데려간다
+  function missing(msg, sc){
+    if (!/필요합니다|입력하세요|입력해야|선택하세요|고르세요|입력해 주세요/.test(msg)) return null;
+    var ws = msg.replace(/^.*?: /, '').split(/[^가-힣0-9]+/).map(function(w){ return w.replace(/(으로|과|와|을|를|이|가|은|는|의)$/, ''); }).filter(function(w){ return w.length >= 2 && !/필요|입력|선택|계산|하려/.test(w); });
+    var fs = $q(sc, '.taxcalc-field > input:not([type=checkbox]):not([type=radio]), .taxcalc-field > select, .taxcalc-field-inline > input').filter(function(x){ return seen(x) && !x.readOnly && !x.disabled && !x.value; });
+    ws.unshift(msg.replace(/^.*?: /, '').split(/(?:을|를|이|가) (?:필요|입력|선택|고르)/)[0].replace(/\s/g, '')); // 「상속세 과세가액」처럼 띄어 쓴 이름은 통째로 먼저
+    ws = (msg.match(/["「][^"」]+["」]/g) || []).map(function(w){ return w.slice(1, -1).replace(/\s/g, ''); }).concat(ws); // 따옴표로 이름을 짚어 준 글
+    for (var i = 0; i < ws.length; i++) for (var j = 0; j < fs.length; j++) if (nameOf(fs[j]).replace(/\s/g, '').indexOf(ws[i]) >= 0) return fs[j];
+    return null;
+  }
+
+  /* ── ③ 낮은 화면 — 위 단추 줄들이 자리를 다 차지하면(글자판·눕힌 휴대폰·반 나누기) 세목 줄만 붙이고 나머지는 밀면 함께 올라가게(tc-flow),
+        적는 동안에는 사건 머리줄·아래 메뉴까지 접는다(tc-typing). 모양은 style.html ── */
+  var body = view.querySelector('.taxcalc-body'), heads = $q(view, '.editor-toolbar, #taxCalcCaseBar, .taxcalc-tabs'), winH = 0, offT = 0, byTab = false; // byTab: Tab으로 단추를 지나가는 동안에는 펴지 않는다
+  document.addEventListener('keydown', function(e){ byTab = e.key === 'Tab'; }, true); document.addEventListener('mousedown', function(){ byTab = false; }, true);
+  function scroller(){ return view.classList.contains('tc-flow') ? view : body; }
+  var on = function(){ return document.body.classList.contains('tc-typing'); };
+  function writing(){ var a = document.activeElement; return a && body.contains(a) && (a.tagName === 'SELECT' || a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && !/^(checkbox|radio|button|file)$/.test(a.type))); }
+  function fit(){
+    if (!view.clientHeight){ if (on()) document.body.classList.remove('tc-typing'); return; }
+    var was = on(); if (was && innerHeight > winH + 120){ document.body.classList.remove('tc-typing'); was = false; } // 글자판이 내려감
+    if (!was && writing() && view.clientHeight < 460){ winH = innerHeight; document.body.classList.add('tc-typing'); } else if (was) winH = Math.min(winH, innerHeight);
+    var h = heads.reduce(function(s, x){ return s + x.offsetHeight; }, 0), flow = view.clientHeight - h < 360, old = scroller(), top = old.scrollTop;
+    if (!on() || flow) if (flow !== (old === view)){ view.classList.toggle('tc-flow', flow); scroller().scrollTop = Math.max(0, flow ? (top ? top + h : 0) : top - h); }
+    if (on() && writing()){ var r = document.activeElement.getBoundingClientRect(), s = scroller().getBoundingClientRect(); if (r.top < s.top + 60 || r.bottom > s.bottom - 10) document.activeElement.scrollIntoView({ block: 'center' }); }
+  }
+  view.addEventListener('focusin', function(){ clearTimeout(offT); fit(); });
+  view.addEventListener('focusout', function(){ if (!on()) return; clearTimeout(offT); offT = setTimeout(function(){ var a = document.activeElement; if (!writing() && !(byTab && a && body.contains(a))){ document.body.classList.remove('tc-typing'); fit(); } }, 400); }); // 누르는 도중에 화면이 밀리지 않게 잠깐 뒤에 편다
+  if (window.ResizeObserver){ var ro = new ResizeObserver(function(){ requestAnimationFrame(fit); }); ro.observe(view); heads.forEach(function(x){ ro.observe(x); }); }
+  window.addEventListener('resize', fit); if (window.visualViewport) visualViewport.addEventListener('resize', fit);
+})();
 </script>
