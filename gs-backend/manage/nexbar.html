@@ -1,17 +1,28 @@
 <!-- [2027-01-02] 넥스 막대 — 세무사님 「커버화면 보다도 작은 크기 즉 작업표시줄에 내려놓고도 진행할 수 있는 것은 가능한가?」 → 「권장대로 계획서에 반영하라」
      크롬·엣지의 늘 위에 뜨는 작은 창(Document Picture-in-Picture). 원래 넥스 창이 받은 값을 보여 줄 뿐 서버를 새로 부르지 않는다.
+     [2027-01-02] 내려놓은 대화(nexdown.html) 중에는 듣는 중·일하는 중과 들은 말, 답을 보인다. 마이크가 없을 때는 여기에 글로 지시하신다.
      누르면 말하기와 한 줄 쓰기가 나온다. 고객에게 보내기는 두지 않는다(받는 분을 잘못 보기 쉬움). 한 번에 하나, 넥스 창을 닫으면 함께 사라진다. -->
 <script>
 (function(){
-  var W = null, open = false, last = '', rec = null;
+  var W = null, open = false, last = '', noteAt = 0, rec = null;
   function can_(){ return 'documentPictureInPicture' in window; }
   function $(id){ return W && W.document.getElementById(id); }
+  function live_(){ return typeof nxAiLive_ !== 'undefined' && nxAiLive_.on && nxAiLive_.down; }
+  // 대화 중 막대에 보일 글 — 듣는 중(들은 말)·일하는 중·읽는 중·쉬는 중
+  function liveText_(){
+    var t = nxAiLiveShown_text_();
+    if (t) return '「' + t.slice(-40) + '」';
+    if (Date.now() - noteAt < 15000 && last) return last;
+    return nxDownState_();
+  }
   function paint_(){
     if (!W) return;
+    var lv = live_();
     var busy = typeof nxAiAbort !== 'undefined' && !!nxAiAbort, un = 0;
     try { un = (EC_.rooms || []).reduce(function(a, r){ return a + Number(r.unread || 0); }, 0); } catch (e) {}
     $('nm').textContent = (typeof nxAiConv !== 'undefined' && (nxAiConv.caseName || nxAiConv.roomName)) || '일반 대화';
-    $('st').textContent = busy ? '넥스가 일하는 중' : last; $('st').className = busy ? 'busy' : '';
+    $('st').textContent = lv ? liveText_() : busy ? '넥스가 일하는 중' : last; $('st').className = lv ? 'live' : busy ? 'busy' : '';
+    $('ms').hidden = lv;
     $('un').textContent = un ? '새 글 ' + un : '';
     $('ms').textContent = rec ? '멈춤' : '말하기';
     if (open){ var a = document.querySelectorAll('#nxAiBody .nxai-msg.ai'), t = a.length ? a[a.length - 1].innerText : ''; if ($('an').textContent !== t){ $('an').textContent = t; $('an').scrollTop = $('an').scrollHeight; } }
@@ -19,6 +30,7 @@
   function size_(){ try { W.resizeTo(open ? 420 : 380, (open ? 230 : 46) + Math.max(0, W.outerHeight - W.innerHeight)); } catch (e) {} W.document.body.className = open ? 'open' : ''; paint_(); }
   function send_(){
     var i = $('tx'), t = i.value.trim(); if (!t) return;
+    if (live_()){ i.value = ''; nxAiLiveUtter_(t); paint_(); return; } // 대화 중에 적은 글도 말씀처럼 — 답을 소리로
     if (typeof nxAiAbort !== 'undefined' && nxAiAbort){ last = '앞 답이 끝난 뒤에 보내 주세요'; paint_(); return; }
     if (window.nxAiAskCmd_ && window.nxAiAskCmd_(t)){ i.value = ''; last = ''; paint_(); }
   }
@@ -38,7 +50,7 @@
     window.documentPictureInPicture.requestWindow({ width: 380, height: 46 }).then(function(w){
       W = w; open = false; last = '';
       var d = w.document; d.title = '넥스';
-      d.head.innerHTML = '<style>body{margin:0;font:13.5px "Pretendard","Malgun Gothic",sans-serif;color:#1b2333;background:#fff;display:flex;flex-direction:column;height:100vh;box-sizing:border-box}#top{flex:none;display:flex;align-items:center;gap:8px;min-height:46px;padding:0 10px;background:#dbe3f0;border:0;width:100%;box-sizing:border-box;font:inherit;text-align:left;cursor:pointer;color:#0d1b3d}#nm{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}#st{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#4b566e;font-size:12px}#st.busy{color:#7a5c14;font-weight:700}#un{flex:none;color:#b3261e;font-weight:700}#mo{display:none;flex:1 1 auto;min-height:0;flex-direction:column;padding:8px 10px;gap:6px}body.open #mo{display:flex}#an{flex:1 1 auto;min-height:0;overflow-y:auto;white-space:pre-wrap;line-height:1.5}.r{display:flex;gap:6px}#tx{flex:1 1 auto;min-width:0;height:32px;border:1px solid #cfd6e2;border-radius:6px;padding:0 8px;font:inherit;box-sizing:border-box}.r button{flex:none;height:32px;border:1px solid #cfd6e2;border-radius:6px;background:#fff;font:inherit;padding:0 10px;cursor:pointer}#go{background:#0d1b3d;color:#fff}</style>';
+      d.head.innerHTML = '<style>body{margin:0;font:13.5px "Pretendard","Malgun Gothic",sans-serif;color:#1b2333;background:#fff;display:flex;flex-direction:column;height:100vh;box-sizing:border-box}#st.live{color:#1d6b3a;font-weight:700}[hidden]{display:none!important}#top{flex:none;display:flex;align-items:center;gap:8px;min-height:46px;padding:0 10px;background:#dbe3f0;border:0;width:100%;box-sizing:border-box;font:inherit;text-align:left;cursor:pointer;color:#0d1b3d}#nm{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}#st{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#4b566e;font-size:12px}#st.busy{color:#7a5c14;font-weight:700}#un{flex:none;color:#b3261e;font-weight:700}#mo{display:none;flex:1 1 auto;min-height:0;flex-direction:column;padding:8px 10px;gap:6px}body.open #mo{display:flex}#an{flex:1 1 auto;min-height:0;overflow-y:auto;white-space:pre-wrap;line-height:1.5}.r{display:flex;gap:6px}#tx{flex:1 1 auto;min-width:0;height:32px;border:1px solid #cfd6e2;border-radius:6px;padding:0 8px;font:inherit;box-sizing:border-box}.r button{flex:none;height:32px;border:1px solid #cfd6e2;border-radius:6px;background:#fff;font:inherit;padding:0 10px;cursor:pointer}#go{background:#0d1b3d;color:#fff}</style>';
       d.body.innerHTML = '<button id="top" type="button" title="누르면 말하기와 한 줄 쓰기가 나옵니다"><span id="nm"></span><span id="st"></span><span id="un"></span></button><div id="mo"><div id="an"></div><div class="r"><button id="ms" type="button">말하기</button><input id="tx" placeholder="넥스에게 한 줄" aria-label="넥스에게 한 줄"><button id="go" type="button">보내기</button></div></div>';
       $('top').onclick = function(){ open = !open; size_(); if (open) $('tx').focus(); };
       $('go').onclick = send_; $('ms').onclick = talk_;
@@ -47,8 +59,10 @@
       paint_();
     }).catch(function(e){ showToast('막대를 띄우지 못했습니다. ' + nxErrText_(e), 'error'); });
   };
-  window.nxBarNote_ = function(t){ last = t; paint_(); };
-  setInterval(paint_, 1000);
+  window.nxBarNote_ = function(t){ last = t; noteAt = Date.now(); paint_(); };
+  window.nxBarOn_ = function(){ return !!W; };
+  window.nxBarMicOff_ = function(){ if (rec) try { rec.abort(); } catch (e) {} }; // 내려놓은 대화가 마이크를 쓸 때 받아쓰기는 비킨다
+  setInterval(paint_, 500);
   document.addEventListener('DOMContentLoaded', function(){ var b = document.getElementById('nxAiBarBtn'); if (b){ b.hidden = !can_() || !nxPcOs_(); b.addEventListener('click', function(e){ e.stopPropagation(); window.nxBarOpen_(); }); } });
 })();
 </script>

@@ -1481,6 +1481,7 @@
   // [2027-01-02] 맡긴 일이 끝났을 때 — 넥스를 내려놓으셨으면 윈도 알림과 앱 아이콘 건수(설정 › 기본 › 화면에서 켬, 이 기기)
   var nxUnseen_ = 0;
   window.nxNotify_ = function(title, body, go){
+    if (window.nxDownNotice_ && window.nxDownNotice_(title, body)) return; // [2027-01-02] 내려놓은 대화가 대신 알린다(nexdown.html)
     if (window.nxBarNote_) window.nxBarNote_(title + (body ? ' · ' + body : ''));
     if (!document.hidden && document.hasFocus()) return;
     nxUnseen_++; nxBadge_();
@@ -3660,7 +3661,7 @@
     var tok = null; try { tok = sessionStorage.getItem('nxManageSessionToken'); } catch (e) {}
     var cur = tok ? nxWinCurCase_() : { id: '', name: '' };
     if (!nxWait_.title0){ // 기다림 알림이 제목을 잠시 바꿔 둔 동안은 건드리지 않는다(돌아올 때 그쪽이 되돌림)
-      var t = (cur.name ? cur.name + ' · ' : '') + NX_WIN_.title0;
+      var t = (window.nxDownTitle_ && nxDownTitle_()) || (cur.name ? cur.name + ' · ' : '') + NX_WIN_.title0; // 내려놓은 대화 중이면 「듣는 중 · 넥스」
       if (document.title !== t) document.title = t;
     }
     var all = {}; try { all = JSON.parse(localStorage.getItem('nxOpenWins') || '{}') || {}; } catch (e) { all = {}; }

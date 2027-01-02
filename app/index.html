@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2027-01-02 07:42 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2027-01-02 08:13 UTC) -->
   <base target="_top">
   <!-- [2026-12-24] 공용 PC — 세무사님 「언제어디서든 항상 같은 환경」·전자책상 검토서에서 찾은 흠(남의 PC에서 넥스를 쓰고 창만 닫으면
      고객 이름·사건 내용 사본이 그 브라우저에 남음) → 「권커푸배」.
@@ -75660,18 +75660,29 @@ function bizAdjCalc(i) {
 
       <!-- [2027-01-02] 넥스 막대 — 세무사님 「커버화면 보다도 작은 크기 즉 작업표시줄에 내려놓고도 진행할 수 있는 것은 가능한가?」 → 「권장대로 계획서에 반영하라」
      크롬·엣지의 늘 위에 뜨는 작은 창(Document Picture-in-Picture). 원래 넥스 창이 받은 값을 보여 줄 뿐 서버를 새로 부르지 않는다.
+     [2027-01-02] 내려놓은 대화(nexdown.html) 중에는 듣는 중·일하는 중과 들은 말, 답을 보인다. 마이크가 없을 때는 여기에 글로 지시하신다.
      누르면 말하기와 한 줄 쓰기가 나온다. 고객에게 보내기는 두지 않는다(받는 분을 잘못 보기 쉬움). 한 번에 하나, 넥스 창을 닫으면 함께 사라진다. -->
 <script>
 (function(){
-  var W = null, open = false, last = '', rec = null;
+  var W = null, open = false, last = '', noteAt = 0, rec = null;
   function can_(){ return 'documentPictureInPicture' in window; }
   function $(id){ return W && W.document.getElementById(id); }
+  function live_(){ return typeof nxAiLive_ !== 'undefined' && nxAiLive_.on && nxAiLive_.down; }
+  // 대화 중 막대에 보일 글 — 듣는 중(들은 말)·일하는 중·읽는 중·쉬는 중
+  function liveText_(){
+    var t = nxAiLiveShown_text_();
+    if (t) return '「' + t.slice(-40) + '」';
+    if (Date.now() - noteAt < 15000 && last) return last;
+    return nxDownState_();
+  }
   function paint_(){
     if (!W) return;
+    var lv = live_();
     var busy = typeof nxAiAbort !== 'undefined' && !!nxAiAbort, un = 0;
     try { un = (EC_.rooms || []).reduce(function(a, r){ return a + Number(r.unread || 0); }, 0); } catch (e) {}
     $('nm').textContent = (typeof nxAiConv !== 'undefined' && (nxAiConv.caseName || nxAiConv.roomName)) || '일반 대화';
-    $('st').textContent = busy ? '넥스가 일하는 중' : last; $('st').className = busy ? 'busy' : '';
+    $('st').textContent = lv ? liveText_() : busy ? '넥스가 일하는 중' : last; $('st').className = lv ? 'live' : busy ? 'busy' : '';
+    $('ms').hidden = lv;
     $('un').textContent = un ? '새 글 ' + un : '';
     $('ms').textContent = rec ? '멈춤' : '말하기';
     if (open){ var a = document.querySelectorAll('#nxAiBody .nxai-msg.ai'), t = a.length ? a[a.length - 1].innerText : ''; if ($('an').textContent !== t){ $('an').textContent = t; $('an').scrollTop = $('an').scrollHeight; } }
@@ -75679,6 +75690,7 @@ function bizAdjCalc(i) {
   function size_(){ try { W.resizeTo(open ? 420 : 380, (open ? 230 : 46) + Math.max(0, W.outerHeight - W.innerHeight)); } catch (e) {} W.document.body.className = open ? 'open' : ''; paint_(); }
   function send_(){
     var i = $('tx'), t = i.value.trim(); if (!t) return;
+    if (live_()){ i.value = ''; nxAiLiveUtter_(t); paint_(); return; } // 대화 중에 적은 글도 말씀처럼 — 답을 소리로
     if (typeof nxAiAbort !== 'undefined' && nxAiAbort){ last = '앞 답이 끝난 뒤에 보내 주세요'; paint_(); return; }
     if (window.nxAiAskCmd_ && window.nxAiAskCmd_(t)){ i.value = ''; last = ''; paint_(); }
   }
@@ -75698,7 +75710,7 @@ function bizAdjCalc(i) {
     window.documentPictureInPicture.requestWindow({ width: 380, height: 46 }).then(function(w){
       W = w; open = false; last = '';
       var d = w.document; d.title = '넥스';
-      d.head.innerHTML = '<style>body{margin:0;font:13.5px "Pretendard","Malgun Gothic",sans-serif;color:#1b2333;background:#fff;display:flex;flex-direction:column;height:100vh;box-sizing:border-box}#top{flex:none;display:flex;align-items:center;gap:8px;min-height:46px;padding:0 10px;background:#dbe3f0;border:0;width:100%;box-sizing:border-box;font:inherit;text-align:left;cursor:pointer;color:#0d1b3d}#nm{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}#st{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#4b566e;font-size:12px}#st.busy{color:#7a5c14;font-weight:700}#un{flex:none;color:#b3261e;font-weight:700}#mo{display:none;flex:1 1 auto;min-height:0;flex-direction:column;padding:8px 10px;gap:6px}body.open #mo{display:flex}#an{flex:1 1 auto;min-height:0;overflow-y:auto;white-space:pre-wrap;line-height:1.5}.r{display:flex;gap:6px}#tx{flex:1 1 auto;min-width:0;height:32px;border:1px solid #cfd6e2;border-radius:6px;padding:0 8px;font:inherit;box-sizing:border-box}.r button{flex:none;height:32px;border:1px solid #cfd6e2;border-radius:6px;background:#fff;font:inherit;padding:0 10px;cursor:pointer}#go{background:#0d1b3d;color:#fff}</style>';
+      d.head.innerHTML = '<style>body{margin:0;font:13.5px "Pretendard","Malgun Gothic",sans-serif;color:#1b2333;background:#fff;display:flex;flex-direction:column;height:100vh;box-sizing:border-box}#st.live{color:#1d6b3a;font-weight:700}[hidden]{display:none!important}#top{flex:none;display:flex;align-items:center;gap:8px;min-height:46px;padding:0 10px;background:#dbe3f0;border:0;width:100%;box-sizing:border-box;font:inherit;text-align:left;cursor:pointer;color:#0d1b3d}#nm{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}#st{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#4b566e;font-size:12px}#st.busy{color:#7a5c14;font-weight:700}#un{flex:none;color:#b3261e;font-weight:700}#mo{display:none;flex:1 1 auto;min-height:0;flex-direction:column;padding:8px 10px;gap:6px}body.open #mo{display:flex}#an{flex:1 1 auto;min-height:0;overflow-y:auto;white-space:pre-wrap;line-height:1.5}.r{display:flex;gap:6px}#tx{flex:1 1 auto;min-width:0;height:32px;border:1px solid #cfd6e2;border-radius:6px;padding:0 8px;font:inherit;box-sizing:border-box}.r button{flex:none;height:32px;border:1px solid #cfd6e2;border-radius:6px;background:#fff;font:inherit;padding:0 10px;cursor:pointer}#go{background:#0d1b3d;color:#fff}</style>';
       d.body.innerHTML = '<button id="top" type="button" title="누르면 말하기와 한 줄 쓰기가 나옵니다"><span id="nm"></span><span id="st"></span><span id="un"></span></button><div id="mo"><div id="an"></div><div class="r"><button id="ms" type="button">말하기</button><input id="tx" placeholder="넥스에게 한 줄" aria-label="넥스에게 한 줄"><button id="go" type="button">보내기</button></div></div>';
       $('top').onclick = function(){ open = !open; size_(); if (open) $('tx').focus(); };
       $('go').onclick = send_; $('ms').onclick = talk_;
@@ -75707,9 +75719,185 @@ function bizAdjCalc(i) {
       paint_();
     }).catch(function(e){ showToast('막대를 띄우지 못했습니다. ' + nxErrText_(e), 'error'); });
   };
-  window.nxBarNote_ = function(t){ last = t; paint_(); };
-  setInterval(paint_, 1000);
+  window.nxBarNote_ = function(t){ last = t; noteAt = Date.now(); paint_(); };
+  window.nxBarOn_ = function(){ return !!W; };
+  window.nxBarMicOff_ = function(){ if (rec) try { rec.abort(); } catch (e) {} }; // 내려놓은 대화가 마이크를 쓸 때 받아쓰기는 비킨다
+  setInterval(paint_, 500);
   document.addEventListener('DOMContentLoaded', function(){ var b = document.getElementById('nxAiBarBtn'); if (b){ b.hidden = !can_() || !nxPcOs_(); b.addEventListener('click', function(e){ e.stopPropagation(); window.nxBarOpen_(); }); } });
+})();
+</script>
+
+      <!-- [2027-01-02] 내려놓으면 대화 — 세무사님 「넥스창을 최소화버튼을 누르는 순간 대화를 켜면서 내려가면 되지 않나?」 → 「만커푸배」
+     켜 두면(이 PC에서 기억, 처음엔 끔) 넥스 창을 최소화할 때 대화가 켜지고 다시 열면 꺼진다. 듣고 답하는 일은 aichat.html의 nxAiLive*·nxAiTalk*가 그대로 한다.
+     · 최소화만 알아본다 — 다른 탭으로 옮기거나 다른 창에 가려진 것은 아니다(윈도가 최소화한 창을 화면 밖 -32000 자리에 둔다).
+     · 세무사님 「있는데 없다고 잘못알고 대화를 켜주지 않을때이다」 — 마이크는 목록으로 정하지 않고 실제로 켜 본다. 안 되면 10초 동안 다시, 그 뒤에도 연결되면 저절로 켠다.
+     · 답은 소리로, 안 되면 막대로, 막대가 없으면 윈도 알림으로. 마이크가 없으면 소리로는 「맡기신 일이 끝났습니다」까지만(옆에 고객이 계실 수 있음).
+     · 크롬은 숨은 창을 5분 30초쯤 뒤부터 1분에 한 번만 돌린다 — 안 들리는 작은 소리를 틀어 두어 막는다(01-02에 7분 재어 확인). -->
+<script>
+(function(){
+  var KEY = 'nxDownTalk', D = { on: false, mic: '', failAt: 0, release: null, ac: null, title: '', tick: null }, DEV = { mic: null, spk: null, sure: true, micName: '', spkName: '', deny: false };
+  function $(id){ return document.getElementById(id); }
+  function set_(){ try { return localStorage.getItem(KEY) === '1'; } catch (e) { return false; } }
+  function login_(){ try { return !!sessionStorage.getItem('nxManageSessionToken'); } catch (e) { return false; } }
+  function can_(){ return nxPcOs_() && !window.nxCover && typeof nxAiLiveCan_ === 'function' && nxAiLiveCan_(); }
+  function mini_(){ return document.hidden && window.screenX < -10000; }
+  function recording_(){ try { return /^(starting|rec|paused|up|wait)$/.test(nxCm_.st); } catch (e) { return false; } }
+  // ---- 마이크·스피커 ----
+  function name_(l){
+    l = String(l || '').replace(/^(기본값|커뮤니케이션|Default|Communications) - /, '').replace(/\s*\((Bluetooth|[0-9a-f]{4}:[0-9a-f]{4})\)\s*$/i, '');
+    var m = /^(.*?)\s*\((.+)\)$/.exec(l); if (!m) return l;
+    return /^(\d+ ?- ?)?(헤드셋 ?마이크|헤드셋|마이크( 배열)?|스피커|헤드폰|이어폰|Microphone( Array)?|Headset( Microphone)?|Speakers?|Headphones?)$/i.test(m[1].trim()) ? m[2] : m[1].replace(/^\d+ ?- ?/, '');
+  }
+  function look_(){
+    if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return Promise.resolve();
+    var perm = navigator.permissions ? navigator.permissions.query({ name: 'microphone' }).then(function(p){ return p.state; }).catch(function(){ return ''; }) : Promise.resolve('');
+    return Promise.all([navigator.mediaDevices.enumerateDevices(), perm]).then(function(r){
+      var pick = function(k){ var a = r[0].filter(function(d){ return d.kind === k; }); return a.filter(function(d){ return d.deviceId === 'default'; })[0] || a[0] || null; };
+      var m = pick('audioinput'), s = pick('audiooutput');
+      DEV.mic = !!m; DEV.spk = !!s; DEV.micName = m ? name_(m.label) : ''; DEV.spkName = s ? name_(s.label) : ''; DEV.perm = r[1]; DEV.deny = r[1] === 'denied';
+      // 모니터로 나가는 소리는 스피커가 없어도 「있다」고 나온다 — 그때는 글로도 알린다
+      DEV.sure = !!(s && s.label) && !/(AMD|NVIDIA|Intel|인텔).*(High Definition Audio|Display|디스플레이)|HDMI|DisplayPort/i.test(s.label);
+      row_();
+    }).catch(function(){});
+  }
+  function row_(){
+    var b = $('nxAiDownBtn'), r = $('nxAiDownRow'); if (!b || !r) return;
+    var on = set_(); b.hidden = !can_(); b.textContent = '내려놓으면 대화 ' + (on ? '켬' : '끔'); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    r.hidden = !on || b.hidden; if (r.hidden) return;
+    var noMic = DEV.mic === false || DEV.deny;
+    $('nxAiDownTx').textContent = (DEV.deny ? '마이크 사용이 막혀 있음(주소줄 왼쪽에서 허용)' : DEV.mic === false ? '마이크를 못 찾음' : '마이크 ' + (DEV.micName || '있음')) + ' · ' + (DEV.spk === false ? '스피커를 못 찾음' : '스피커 ' + (DEV.spkName || '있음')) + (noMic ? ' · 글로 지시하시려면 막대를 띄우세요' : '');
+    $('nxAiDownBar').hidden = !noMic || !('documentPictureInPicture' in window);
+  }
+  // ---- 알리기 ----
+  function speak_(t){
+    try { var u = new SpeechSynthesisUtterance(t); u.lang = 'ko-KR'; u.rate = 1.1; var ko = (speechSynthesis.getVoices() || []).filter(function(v){ return /^ko/i.test(v.lang); })[0]; if (ko) u.voice = ko; nxAiLive_.shortSay = t; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) {}
+  }
+  function textOnly_(){ try { return localStorage.getItem('nxAiTalkMode') === 'text'; } catch (e) { return false; } }
+  function loud_(){ return DEV.spk !== false && !textOnly_(); }
+  function text_(t){
+    if (window.nxBarOn_ && nxBarOn_()){ nxBarNote_(t); return; }
+    try {
+      if (!('Notification' in window) || Notification.permission !== 'granted') return;
+      var n = new Notification('넥스', { body: String(t).slice(0, 220), icon: 'https://job.netax.kr/icon-192.png', tag: 'nx-down', renotify: true, silent: true });
+      n.onclick = function(){ window.focus(); n.close(); };
+    } catch (e) {}
+  }
+  function tell_(t){ if (loud_()) speak_(t); if (!loud_() || !DEV.sure) text_(t); else if (window.nxBarOn_ && nxBarOn_()) nxBarNote_(t); }
+  // 넥스가 말하려는 것 — true면 부른 쪽이 소리로 읽고, false면 여기서 알렸다
+  window.nxDownSay_ = function(t, short){
+    if (D.mic === 'no' || D.mic === 'deny'){
+      if (short) return false;
+      if (loud_()) speak_('맡기신 일이 끝났습니다');
+      if (!loud_() || !DEV.sure || (window.nxBarOn_ && nxBarOn_())) text_(t);
+      return false;
+    }
+    if (loud_()){ if (!short && !DEV.sure) text_(t); return true; }
+    if (!short){ var q = ($('nxAiTalkQ').textContent || '').trim(); text_((q ? '「' + q.slice(0, 50) + '」\n' : '') + t); }
+    else if (t.length > 8) text_(t);
+    return false;
+  };
+  window.nxDownState_ = function(){
+    var s = nxAiTalk_.state;
+    if (nxAiAbort || s === 'busy') return '일하는 중' + (nxAiLive_.queue.length ? ' · 이어서 할 말 ' + nxAiLive_.queue.length : '');
+    if (D.mic === 'deny') return '마이크 막힘';
+    if (D.mic === 'no') return '마이크 없음';
+    if (D.mic !== 'ok') return '마이크 찾는 중';
+    return nxAiLive_.paused ? '쉬는 중' : s === 'speak' ? '읽는 중' : '듣는 중';
+  };
+  window.nxDownTitle_ = function(){ return D.on ? nxDownState_() + ' · 넥스' : ''; };
+  // 글로 시켜 두신 일이 내려가 있는 동안 끝남 — true면 여기서 알렸으니 윈도 알림을 따로 띄우지 않는다
+  window.nxDownNotice_ = function(title, body){
+    if (!D.on) return false;
+    if (/^넥스 답이 왔습니다/.test(title) && body === (nxAiConv.caseName || '넥스 대화')){
+      if (nxAiTalk_.state === 'busy') return true; // 말씀으로 시키신 일 — 곧 답을 읽는다
+      setTimeout(function(){
+        if (!D.on) return;
+        var a = nxAiTalkSentences_(nxAiTalkSpeechText_(nxAiTalkReplyText_(-1, ''))), two = a.slice(0, 2).join(' ') || '맡기신 일이 끝났습니다';
+        if (D.mic === 'ok' && loud_() && nxAiTalk_.state === 'idle'){ nxAiTalk_.notes = [a.join('\n')]; nxAiTalkSpeakList_(['맡기신 일이 끝났습니다. 들으시겠습니까?'], 0); }
+        else nxDownSay_(two);
+      }, 1200);
+      return true;
+    }
+    if (loud_() && nxAiTalk_.state === 'idle') speak_(/멈췄|안 됨/.test(title) ? '맡기신 일이 멈췄습니다' : '맡기신 일이 끝났습니다');
+    return false;
+  };
+  // ---- 마이크를 켜 본 결과(aichat.html 듣기가 부른다) ----
+  window.nxDownMicOk_ = function(){
+    if (!D.on || D.mic === 'ok') return;
+    var was = D.mic; D.mic = 'ok'; D.failAt = 0; nxAiLive_.lastAct = Date.now(); hum_(true);
+    look_().then(function(){
+      if (!D.on || D.mic !== 'ok') return;
+      tell_(was === 'no' ? '마이크를 찾았습니다. 이제 말씀하셔도 됩니다' : '대화를 켰습니다. ' + (DEV.spk === false ? '스피커를 못 찾아 답은 글로 남깁니다' : textOnly_() ? '답은 글로 남깁니다' : '말씀하세요'));
+    });
+  };
+  window.nxDownMicFail_ = function(e){
+    var now = Date.now(); nxAiLive_.lastAct = now;
+    if (e !== 'audio-capture'){ if (D.mic !== 'deny'){ D.mic = 'deny'; hum_(false); tell_('마이크 사용이 막혀 있습니다. 넥스 창에서 허용해 주세요'); } return 3600000; }
+    if (D.mic === 'no') return 30000;
+    if (!D.failAt){ D.failAt = now; tell_(D.mic === 'ok' ? '마이크가 끊겼습니다. 다시 찾고 있습니다' : '마이크를 찾고 있습니다. 연결되면 대화를 켭니다'); D.mic = 'try'; }
+    else if (now - D.failAt >= 10000){ D.mic = 'no'; hum_(false); tell_('마이크를 찾지 못했습니다. 맡기신 일이 끝나면 알려 드립니다'); return 30000; }
+    return 2000;
+  };
+  // 안 들리는 작은 소리 — 크롬이 숨은 창을 늦추지 않게
+  function hum_(on){
+    try {
+      if (!on){ if (D.ac) D.ac.close(); D.ac = null; return; }
+      if (D.ac) return;
+      var c = D.ac = new AudioContext(), o = c.createOscillator(), g = c.createGain(); o.frequency.value = 40; g.gain.value = 0.0006; o.connect(g); g.connect(c.destination); o.start(); if (c.state === 'suspended') c.resume();
+    } catch (e) {}
+  }
+  // ---- 켜고 끄기 ----
+  function start_(){
+    if (D.on || !set_() || !can_() || !login_() || !mini_() || recording_()) return;
+    D.on = true; D.mic = 'try'; D.failAt = 0; D.title = document.title;
+    var go = function(){
+      if (!D.on) return;
+      look_().then(function(){
+        if (!D.on) return;
+        if (window.nxBarMicOff_) nxBarMicOff_();
+        if (DEV.deny || DEV.perm === 'prompt'){ nxAiLiveOn_(true, true); nxAiLive_.retryAt = Date.now() + nxDownMicFail_('not-allowed'); }
+        else { hum_(true); nxAiLiveOn_(true); }
+        clearInterval(D.tick); D.tick = setInterval(tick_, 500); tick_();
+      });
+    };
+    // 넥스 창이 여럿이면 하나만 듣는다
+    if (!navigator.locks) return go();
+    navigator.locks.request('nxDownTalk', { ifAvailable: true }, function(l){ if (!l || !D.on){ D.on = false; return; } go(); return new Promise(function(res){ D.release = res; }); });
+  }
+  function tick_(){ if (!D.on) return; var t = nxDownTitle_(); if (document.title !== t) document.title = t; }
+  // aichat.html 대화 끄기가 부른다 — 「대화 끝」·5분 조용함·창을 다시 엶
+  window.nxDownEnd_ = function(msg){
+    if (!D.on) return;
+    if (msg) tell_(msg);
+    D.on = false; clearInterval(D.tick); hum_(false); document.title = D.title; if (D.release) D.release(); D.release = null;
+  };
+  function open_(){ if (!D.on) return; if (nxAiLive_.on) nxAiLiveOff_(''); nxDownEnd_(''); }
+  document.addEventListener('visibilitychange', function(){
+    if (!document.hidden){ open_(); if (set_()) look_(); return; }
+    start_(); setTimeout(start_, 300);
+  });
+  if (navigator.mediaDevices) navigator.mediaDevices.addEventListener('devicechange', function(){
+    if (!set_()) return;
+    var had = loud_();
+    look_().then(function(){
+      if (!D.on) return;
+      if (D.mic !== 'ok' && D.mic !== 'deny') nxAiLive_.retryAt = 0;
+      if (had && !loud_() && nxAiTalk_.state === 'speak'){ nxAiTalk_.sayRun++; try { speechSynthesis.cancel(); } catch (e) {} text_((nxAiTalk_.lastSay || []).slice(nxAiTalk_.sayAt).join(' ')); nxAiTalkSet_('idle'); }
+    });
+  });
+  document.addEventListener('DOMContentLoaded', function(){
+    var b = $('nxAiDownBtn'); if (!b) return;
+    b.addEventListener('click', function(e){
+      e.stopPropagation();
+      var on = !set_(); try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (x) {}
+      row_(); if (!on) return;
+      showToast('이제 넥스 창을 최소화하면 대화가 켜집니다. 상담이나 통화 때는 꺼 주세요.', 'success');
+      if ('Notification' in window && Notification.permission === 'default') try { Notification.requestPermission(); } catch (x) {}
+      if (navigator.mediaDevices) navigator.mediaDevices.getUserMedia({ audio: true }).then(function(s){ s.getTracks().forEach(function(t){ t.stop(); }); }).catch(function(){}).then(look_); // 처음 한 번 마이크 허용을 받아 둔다
+    });
+    $('nxAiDownBar').addEventListener('click', function(e){ e.stopPropagation(); if (window.nxBarOpen_) nxBarOpen_(); });
+    row_(); if (set_()) look_();
+  });
 })();
 </script>
 
@@ -81038,6 +81226,7 @@ function bizAdjCalc(i) {
 
     <section class="card" id="help-aisidebar">
       <h3>넥스 (오른쪽 옆 창 · 크게)</h3>
+      <p><b>내려놓으면 대화</b>(PC): 넥스창의 「내려놓으면 대화」를 켜 두면, 넥스 창을 최소화할 때 대화가 켜지고 다시 열면 꺼집니다. 말씀만 하시면 넥스가 듣고 소리로 답합니다. 「잠깐」 = 쉬기, 「넥스야」 = 다시 듣기, 「대화 끝」 = 끄기. 5분 동안 말씀이 없으면 꺼집니다. 스피커가 없으면 답을 막대나 윈도 알림으로 드리고, 마이크가 없으면 막대에 글로 지시하시면 됩니다. 켜 둔 채 창을 내리면 옆 사람 말이나 통화 소리도 넥스에게 갈 수 있으니 상담이나 통화 때는 꺼 주세요.</p>
       <p><b>넥스 막대</b>: 넥스창의 「막대」를 누르면 다른 프로그램 위에 늘 떠 있는 작은 막대가 나옵니다. 넥스 창을 작업표시줄에 내려 두고도 묻고 답을 볼 수 있습니다(PC의 크롬·엣지). 답이 끝나거나 새 글이 오면 윈도 알림으로 알려 드립니다 — 기본 설정 › 기본 「화면」에서 한 번 켜 주세요.</p>
       <p>넥스 창은 <b>개별 사건·개별 거래처</b>(사건이 있는 이음챗 방 포함)를 보고 계실 때만 고정(📌)·크게 해 두신 대로 펼쳐집니다. 그 밖의 화면(대시보드·목록·수금·설정 등)에서는 고정해 두셨어도 접혀 있고, 띠를 눌러 꺼내신 창도 다른 화면으로 가면 접힙니다. 화면 오른쪽 끝의 남색 띠를 누르면 넥스 창이 펼쳐집니다(태블릿은 오른쪽 끝을 안쪽으로 밉니다, 휴대폰은 아래 탭 줄 「넥스」). 창 머리 <b>⤢ 크게</b>를 누르면 가운데에 크게 열려 대화 목록·미리보기까지 보입니다. 와이드 모니터처럼 넓은 화면(가로로 쓰면 옆으로, 세로로 세우면 위아래로)에서는 보던 화면(이음챗 등)을 그대로 두고 넥스 창만 넓혀 대화 목록·미리보기를 보여 줍니다 — <b>⤡ 작게</b>로 좁은 옆 창으로 돌아갑니다. 넓은 창의 경계·미리보기 칸 경계는 끌어서 크기를 바꾸면 이 기기에 기억되고, 경계를 두 번 누르면 기본 크기로 돌아갑니다. 넥스는 사건 목록·고객·계산·사건 폴더 같은 job 기능(GAS 도구)을 세무사님 대신 씁니다.</p>
       <ul>
@@ -81599,12 +81788,15 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       <button type="button" class="nxai-size" id="nxAiToSide" title="크게 열기 전에 보던 화면으로 돌아가고, 넥스는 오른쪽 곁 창으로">⤡ 작게</button>
       <button type="button" class="nxai-size" id="nxAiHide" title="크게 열기 전에 보던 화면으로 돌아가고, 넥스는 오른쪽 끝 띠로 숨김(띠를 누르면 다시 펼침)">≫ 숨기기</button>
       <button type="button" class="nxai-size" id="nxAiBarBtn" hidden title="다른 프로그램을 쓰는 동안에도 늘 위에 뜨는 작은 막대를 띄웁니다">막대</button>
+      <button type="button" class="nxai-size" id="nxAiDownBtn" hidden title="켜 두면 넥스 창을 최소화할 때 대화가 켜집니다. 말씀만 하시면 넥스가 듣고 답합니다. 창을 다시 열면 꺼집니다(이 PC에서 기억)">내려놓으면 대화 끔</button>
       <button type="button" class="nxai-icon" id="nxAiPin" title="사이드바 고정 — 켜면 바깥을 눌러도 접히지 않고, 화면을 새로 열어도 펼쳐진 채로 시작합니다(이 기기에 기억)">📌</button>
       <button type="button" class="nxai-icon" id="nxAiCollapse" title="접기">≫</button>
       <button type="button" class="nxai-icon nxai-fold" id="nxAiPvShow" title="미리보기 칸 열기">«</button>
     </div>
     <!-- [2026-12-08] 다른 대화에서 넥스가 일하는 중·답이 온 것 — 누르면 그 대화로(nxAiBgChip_) -->
     <div class="nxai-bgband" id="nxAiBgBand" hidden></div>
+    <!-- [2027-01-02] 내려놓으면 대화 — 켜 두었을 때 마이크·스피커가 있는지 늘 보인다(nexdown.html) -->
+    <div class="nxai-downrow" id="nxAiDownRow" hidden><span id="nxAiDownTx"></span><button type="button" class="nxai-size" id="nxAiDownBar" hidden>막대</button></div>
     <div class="nxai-body" id="nxAiBody">
       <div class="nxai-empty" id="nxAiEmpty">무엇이든 지시하세요 — 사건 자료 확인, 세액계산, 작업·고객 등록, 보고서 작성까지 job의 기능을 대신 실행합니다.<br>사건 화면을 열면 그 사건 대화로 저절로 바뀌고, 그 사건 폴더를 기준으로 일합니다.</div>
     </div>
@@ -82098,6 +82290,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   .nxai.mode-tab{ background:var(--panel); color:var(--ink); }
   .nxai.mode-tab .nxai-list, .nxai.mode-tab .nxai-preview{ display:flex; }
   #nxAiPin.on{ background:var(--gold, #C8A244); color:#111; border-radius:6px; }
+  .nxai-downrow{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:5px 10px; font-size:12px; border-bottom:1px solid var(--line); flex-shrink:0; } .nxai-downrow[hidden]{ display:none; }
   .nxai-size{ border:1px solid currentColor; background:none; color:inherit; border-radius:6px; padding:2px 8px; font-size:12px; font-weight:600; cursor:pointer; white-space:nowrap; opacity:.85; }
   .nxai-size:hover{ opacity:1; }
   .nxai.mode-side #nxAiToSide, .nxai.mode-side #nxAiHide{ display:none; }
@@ -85453,8 +85646,8 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   function nxAiBuildContext_(extra){
     return Object.assign({
       currentView: nxAiCurrentViewLabel_(),
-      aiPanel: window.nxCover ? 'side' : (nxAiPanes_() ? 'tab' : nxAiMode), // [2026.12.03] 넓은 화면 「크게」 옆 창은 넓은 답 // 커버화면 토킹모드는 짧은 답(사이드바 규칙)
-      voiceTalk: !!(window.nxCover && typeof nxAiTalkMode_ === 'function' && nxAiTalkMode_() === 'voice'), // [2026.11.27 플립 보완 G5] 첫 단락을 소리로 읽을 결론으로(Code.js [소리 답])
+      aiPanel: (window.nxCover || (typeof nxAiLive_ !== 'undefined' && nxAiLive_.down)) ? 'side' : (nxAiPanes_() ? 'tab' : nxAiMode), // [2026.12.03] 넓은 화면 「크게」 옆 창은 넓은 답 // 커버화면 토킹모드는 짧은 답(사이드바 규칙)
+      voiceTalk: !!((window.nxCover || (typeof nxAiLive_ !== 'undefined' && nxAiLive_.down)) && typeof nxAiTalkMode_ === 'function' && nxAiTalkMode_() === 'voice'), // [2026.11.27 플립 보완 G5] 첫 단락을 소리로 읽을 결론으로(Code.js [소리 답])
       currentPath: nxAiCurrentPath_(),
       linkedCase: nxAiConv.caseId ? { id: nxAiConv.caseId, name: nxAiConv.caseName } : null,
       linkedPerson: (!nxAiConv.caseId && nxAiConv.roomPid) ? { pid: nxAiConv.roomPid, name: nxAiConv.roomName || '' } : null, // [2026-12-22] 사건 없는 이음챗 방의 사람 대화 — 서버가 그 방 사정(eumNexPersonHint_)을 붙인다
@@ -90562,7 +90755,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   // ============================================================
   var nxAiTalk_ = { state: 'idle', rec: null, watch: null, seq: 0, sayRun: 0, sayAt: 0, lastSay: null, rest: null, notes: null }; // [2026.11.28] 문장 단위 읽기·이어서·먼저 알림
   // [2026-12-08 대화 켜 두기] 한 번 켜면 끝낼 때까지 누르지 않고 말한다 — 상태 묶음(함수는 아래 nxAiLive*)
-  var nxAiLive_ = { on: false, paused: false, rec: null, finalText: '', interim: '', lastFinal: '', timer: null, queue: [], lastAct: 0, wake: null, tick: null, needTap: false, retryAt: 0, quick: 0, startedAt: 0, lock: false, touchAt: 0, shortSay: '', spokeAt: 0 };
+  var nxAiLive_ = { on: false, paused: false, rec: null, finalText: '', interim: '', lastFinal: '', timer: null, queue: [], lastAct: 0, wake: null, tick: null, needTap: false, retryAt: 0, quick: 0, startedAt: 0, lock: false, touchAt: 0, shortSay: '', spokeAt: 0, down: false }; // down: [2027-01-02] 넥스 창을 최소화해 켜진 대화(nexdown.html)
   // 답변 방식 — 'voice'(핵심만 한두 문장으로 줄여 소리로) / 'text'(글자 답을 화면에, 읽지 않음). 이 기기에 기억.
   // [2026.11.29 워치] 세무사님 "일단 두군데 고치고 커푸배하라" — 워치는 플립 커버화면과 같은 말하기 화면이지만 화면이 아주 작고 크롬이 없다.
   //  워치로 보는 때: 갤럭시워치 기종(SM-R…·SM-L…)이거나, 손가락 기기에서 창 짧은 쪽 240 미만·거의 정사각(플립 커버는 짧은 쪽 330 넘음).
@@ -90574,7 +90767,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       return !!touch && a > 0 && a < 240 && b / a <= 1.3;
     } catch (e) { return false; }
   }
-  function nxAiTalkMode_(){ return nxAiLs_('nxAiTalkMode') === 'text' ? 'text' : 'voice'; }
+  function nxAiTalkMode_(){ if (nxAiLive_.down) return 'voice'; /* 내려놓은 대화는 늘 짧은 답 — 소리로 할지 글로 할지는 nxDownSay_가 정한다 */ return nxAiLs_('nxAiTalkMode') === 'text' ? 'text' : 'voice'; }
   // [2026.11.27 플립 보완 G2] 지금 방식을 작은 아이콘(🔊/📝) 대신 글자로 늘 보인다 — 왼쪽 밀기로 말 없이 글 답으로 바뀌어
   //  「말로 대답하라」 해도 글로만 답하던 일(11-27). 밀기는 그대로 두고 바뀔 때 화면 가운데 큰 글자 + 소리로 알린다.
   function nxAiTalkSyncMode_(){
@@ -90584,6 +90777,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   // 바뀐 방식을 알린다 — 큰 글자(script.html nxCoverFlash_)와 짧은 소리(글 답으로 바꿀 때도 「글로 답합니다」 한 마디는 소리로)
   function nxAiTalkSayShort_(text){
     try {
+      if (nxAiLive_.down && window.nxDownSay_ && !nxDownSay_(text, true)) return; // 소리가 안 되면 글로 알리고 끝
       if (!window.speechSynthesis) return;
       nxAiTalkStopRec_();
       nxAiLive_.shortSay = text; // [2026-12-08 대화 켜 두기] 스피커로 들을 때 이 말이 마이크로 되들어오면 넥스에게 한 말로 보지 않게(nxAiLiveEcho_)
@@ -90981,6 +91175,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     if (!window.speechSynthesis || !list || !list.length){ nxAiTalkSet_('idle'); return; }
     nxAiTalkStopRec_(); // 읽기 직전 마이크를 확실히 끈다 — AI 목소리를 다시 듣는 사고 방지(work 버그#6)
     nxAiTalk_.lastSay = list; nxAiTalk_.sayAt = from || 0;
+    if (nxAiLive_.down && window.nxDownSay_ && !nxDownSay_(list.slice(from || 0).join(' '))){ nxAiTalk_.sayAt = list.length; nxAiEl_('nxAiTalkA').textContent = list.join(' '); nxAiTalkSet_('idle'); return; } // 내려놓은 대화인데 소리가 안 됨 — 막대나 윈도 알림으로
     var my = ++nxAiTalk_.sayRun;
     var rate = Number(nxAiLs_('nxAiTalkRate')) || 1.05;
     var ko = (speechSynthesis.getVoices() || []).filter(function(v){ return /^ko/i.test(v.lang); })[0];
@@ -91066,31 +91261,41 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     } catch (e) {}
   }
   function nxAiLiveLock_(on){ nxAiLive_.lock = !!on && !!window.nxCover; nxAiLive_.touchAt = Date.now(); nxAiLiveSync_(); }
-  function nxAiLiveOn_(){
+  // down: [2027-01-02] 넥스 창을 최소화하며 켜진 대화(nexdown.html) — 세무사님 「최소화버튼을 누르는 순간 대화를 켜면서 내려가면 되지 않나?」 → 「만커푸배」.
+  //  이때는 화면이 숨어 있어도(document.hidden) 계속 듣고 답한다. 창을 다시 열면 끈다.
+  function nxAiLiveOn_(down, noMic){
     var L = nxAiLive_;
+    L.down = !!down;
     if (!nxAiLiveCan_()){ nxAiTalkSet_('idle', '이 기기는 음성 인식이 안 됩니다'); return; }
     nxAiTalkStopRec_();
     L.on = true; L.paused = false; L.needTap = false; L.queue = []; L.lastAct = Date.now(); L.quick = 0; L.retryAt = 0;
     nxAiLiveClear_(); L.lastFinal = '';
-    nxAiLiveWake_(true);
+    if (!L.down) nxAiLiveWake_(true);
     clearInterval(L.tick); L.tick = setInterval(nxAiLiveTick_, 500);
     nxAiLiveBtnSync_();
-    nxAiTalkSet_(nxAiAbort ? 'busy' : (nxAiTalk_.state === 'speak' ? 'speak' : 'idle'));
-    nxAiLiveRecStart_();
-    if (nxAiTalk_.state === 'idle') nxAiTalkSayShort_('듣고 있습니다');
+    nxAiTalkSet_(nxAiAbort && !L.down ? 'busy' : (nxAiTalk_.state === 'speak' ? 'speak' : 'idle'));
+    if (!noMic) nxAiLiveRecStart_(); // noMic: 마이크가 막혀 있을 때 — 글 지시와 알림만
+    if (nxAiTalk_.state === 'idle' && !L.down) nxAiTalkSayShort_('듣고 있습니다'); // 내려놓은 대화는 마이크가 정말 켜진 뒤에 알린다
     nxAiLiveLock_(true);
   }
   function nxAiLiveOff_(msg){
     var L = nxAiLive_;
     if (!L.on) return;
-    L.on = false; L.paused = false; L.needTap = false; L.queue = [];
+    var wasDown = L.down;
+    if (L.down){ // 내려놓은 대화를 끝내면 읽기·답 기다리기도 함께 멈춘다 — 그대로 두면 다 읽은 뒤 마이크가 한 번 더 켜진다(넥스가 하던 일은 계속되고 답은 넥스 창에 남는다)
+      clearInterval(nxAiTalk_.watch); nxAiTalk_.seq++; nxAiTalk_.sayRun++; nxAiTalk_.askQ = null;
+      try { speechSynthesis.cancel(); } catch (e) {}
+      nxAiTalkSet_('idle');
+    }
+    L.on = false; L.paused = false; L.needTap = false; L.queue = []; L.down = false;
     clearInterval(L.tick); L.tick = null; nxAiLiveClear_();
     var r = L.rec; L.rec = null; try { r && r.abort(); } catch (e) {}
     nxAiLiveWake_(false); L.lock = false;
     nxAiLiveBtnSync_();
     if (nxAiTalk_.state === 'idle' || nxAiTalk_.state === 'listen') nxAiTalkSet_('idle', msg || '');
     else nxAiTalkSet_(nxAiTalk_.state);
-    if (msg && nxAiTalk_.state === 'idle') nxAiTalkSayShort_(msg);
+    if (wasDown && window.nxDownEnd_) nxDownEnd_(msg);
+    else if (msg && nxAiTalk_.state === 'idle') nxAiTalkSayShort_(msg);
     nxAiLiveSync_();
   }
   function nxAiLivePause_(on){
@@ -91102,7 +91307,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   // 늘 듣는 쪽 — 브라우저가 듣기를 혼자 끝내면 곧바로 다시 켠다. 곧바로 끝나기를 되풀이하면 간격을 늘린다(최대 3초)
   function nxAiLiveRecStart_(){
     var L = nxAiLive_;
-    if (!L.on || L.rec || document.hidden) return;
+    if (!L.on || L.rec || (document.hidden && !L.down)) return;
     var SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return;
     var rec = new SR();
     rec.lang = 'ko-KR'; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
@@ -91131,6 +91336,10 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     rec.onerror = function(ev){
       var e = ev && ev.error;
       if (L.rec !== rec) return;
+      if (L.down && window.nxDownMicFail_ && (e === 'not-allowed' || e === 'service-not-allowed' || e === 'audio-capture')){ // 없다고 단정하지 않고 다시 켜 본다
+        if (L.interim){ L.finalText += L.interim + ' '; L.interim = ''; } L.lastFinal = ''; // 끊기기 전 말씀은 그대로 처리
+        L.rec = null; L.retryAt = Date.now() + nxDownMicFail_(e); return;
+      }
       if (e === 'not-allowed' || e === 'service-not-allowed' || e === 'audio-capture'){
         // 화면을 껐다 켠 뒤처럼 브라우저가 누름 없이는 마이크를 안 줄 때 — 대화는 켠 채로 두고 한 번 눌러 달라고 알린다
         L.rec = null; L.needTap = true; nxAiTalkSet_(nxAiTalk_.state);
@@ -91146,6 +91355,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
       L.quick = (Date.now() - L.startedAt < 400) ? L.quick + 1 : 0;
       L.retryAt = Date.now() + Math.min(3000, 200 * Math.pow(2, Math.min(L.quick, 4)));
     };
+    if (L.down) rec.onaudiostart = function(){ if (L.rec === rec && window.nxDownMicOk_) nxDownMicOk_(); };
     L.rec = rec; L.startedAt = Date.now();
     try { rec.start(); } catch (e) { L.rec = null; L.retryAt = Date.now() + 800; }
   }
@@ -91234,10 +91444,10 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     if (!L.on) return;
     var speaking = false; try { speaking = !!(window.speechSynthesis && speechSynthesis.speaking); } catch (e) {}
     if (speaking) L.spokeAt = now;
-    if (!window.nxCover || (typeof nxCoverActiveView_ === 'function' && nxCoverActiveView_() !== 'ai')){ nxAiLiveOff_(''); if (typeof nxCoverFlash_ === 'function' && window.nxCover) nxCoverFlash_('대화를 껐습니다'); return; } // 말하기 화면을 떠나면(요약·상담 녹음·고객 카드) 끈다
-    if (document.hidden) return;
+    if (!L.down && (!window.nxCover || (typeof nxCoverActiveView_ === 'function' && nxCoverActiveView_() !== 'ai'))){ nxAiLiveOff_(''); if (typeof nxCoverFlash_ === 'function' && window.nxCover) nxCoverFlash_('대화를 껐습니다'); return; } // 말하기 화면을 떠나면(요약·상담 녹음·고객 카드) 끈다
+    if (document.hidden && !L.down) return;
     if (!L.rec && !L.needTap && now >= L.retryAt) nxAiLiveRecStart_();
-    if (!L.wake || L.wake.released) nxAiLiveWake_(true);
+    if (!L.down && (!L.wake || L.wake.released)) nxAiLiveWake_(true); // 내려놓은 대화는 화면을 붙잡지 않는다
     var busy = !!nxAiAbort || nxAiTalk_.state === 'busy';
     if (busy || speaking || nxAiTalk_.state !== 'idle') L.lastAct = now;
     if (!busy && !speaking && nxAiTalk_.state === 'idle' && !L.timer && !L.paused && L.queue.length){ nxAiTalkAsk_(L.queue.shift()); return; }
@@ -91285,7 +91495,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     lock.addEventListener('pointercancel', function(){ clearTimeout(pressT); });
     document.addEventListener('pointerdown', function(){ nxAiLive_.touchAt = Date.now(); }, true);
     var b = nxAiEl_('nxAiLiveBtn');
-    if (b) b.addEventListener('click', function(){ if (nxAiLive_.on) nxAiLiveOff_('대화를 끝냅니다'); else nxAiLiveOn_(); });
+    if (b) b.addEventListener('click', function(){ if (nxAiLive_.on) nxAiLiveOff_('대화를 끝냅니다'); else nxAiLiveOn_(false); });
     var lb = nxAiEl_('nxAiLiveLockBtn');
     if (lb) lb.addEventListener('click', function(){ nxAiLiveLock_(true); });
     var bg = nxAiEl_('nxAiLiveBarge');
@@ -91348,6 +91558,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     document.addEventListener('visibilitychange', function(){
       // [2026-12-08 대화 켜 두기] 세무사님 「화면이 꺼져도 끊기지 않아야 한다. 아니면 화면이 꺼지지 않게 하던가」 — 켜 둔 동안은 화면을 붙잡아 두고,
       //  그래도 꺼지면(전원 단추) 듣기만 쉬었다가 다시 켜지는 순간 저절로 이어 듣는다(대화를 끄지 않는다 · 넥스 답 지켜보기도 그대로)
+      if (nxAiLive_.on && nxAiLive_.down) return; // 내려놓은 대화 — 켜고 끄기는 nexdown.html이 맡는다
       if (nxAiLive_.on){ if (document.hidden) nxAiLiveHidden_(); else nxAiLiveShown_(); return; }
       if (!document.hidden) return;
       nxAiTalkStopRec_();
@@ -91358,6 +91569,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     // 커버화면을 벗어나면(펼침) 듣기·읽기를 멈춘다
     document.addEventListener('nx-cover-change', function(){
       if (window.nxCover){ nxAiLiveBtnSync_(); setTimeout(nxAiTalkNotice_, 1500); return; } // [2026.11.28 말하기 7-8] 들어오면 넥스가 먼저 남긴 것 한 문장
+      if (nxAiLive_.on && nxAiLive_.down) return; // 내려놓은 대화 중에는 그대로
       if (nxAiLive_.on) nxAiLiveOff_(''); // [2026-12-08] 말하기 화면을 벗어나면 대화도 끈다(마이크가 몰래 켜져 있지 않게)
       nxAiTalkStopRec_();
       try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) {}
@@ -93110,6 +93322,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
   // [2027-01-02] 맡긴 일이 끝났을 때 — 넥스를 내려놓으셨으면 윈도 알림과 앱 아이콘 건수(설정 › 기본 › 화면에서 켬, 이 기기)
   var nxUnseen_ = 0;
   window.nxNotify_ = function(title, body, go){
+    if (window.nxDownNotice_ && window.nxDownNotice_(title, body)) return; // [2027-01-02] 내려놓은 대화가 대신 알린다(nexdown.html)
     if (window.nxBarNote_) window.nxBarNote_(title + (body ? ' · ' + body : ''));
     if (!document.hidden && document.hasFocus()) return;
     nxUnseen_++; nxBadge_();
@@ -95289,7 +95502,7 @@ document.getElementById('manualExportBtn').addEventListener('click', function(){
     var tok = null; try { tok = sessionStorage.getItem('nxManageSessionToken'); } catch (e) {}
     var cur = tok ? nxWinCurCase_() : { id: '', name: '' };
     if (!nxWait_.title0){ // 기다림 알림이 제목을 잠시 바꿔 둔 동안은 건드리지 않는다(돌아올 때 그쪽이 되돌림)
-      var t = (cur.name ? cur.name + ' · ' : '') + NX_WIN_.title0;
+      var t = (window.nxDownTitle_ && nxDownTitle_()) || (cur.name ? cur.name + ' · ' : '') + NX_WIN_.title0; // 내려놓은 대화 중이면 「듣는 중 · 넥스」
       if (document.title !== t) document.title = t;
     }
     var all = {}; try { all = JSON.parse(localStorage.getItem('nxOpenWins') || '{}') || {}; } catch (e) { all = {}; }
