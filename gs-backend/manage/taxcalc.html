@@ -14780,13 +14780,13 @@ function handleTaxCalcClick_(e){
     const listKey = btn.dataset.costList;
     if (propertyCard){
       const idx = numVal(propertyCard.dataset.idx);
-      if (!Array.isArray(transferAssets[idx][listKey])) transferAssets[idx][listKey] = [{}];
+      if (!Array.isArray(transferAssets[idx][listKey]) || !transferAssets[idx][listKey].length) transferAssets[idx][listKey] = [{}];
       if (action === 'add-cost-item') transferAssets[idx][listKey].push({});
       else transferAssets[idx][listKey].splice(numVal(btn.dataset.idx), 1);
     } else {
       const contractCard = btn.closest('.taxcalc-contract');
       const contract = contractList_(contractCard.dataset.contractKind).find(function(c){ return c.id === contractCard.dataset.contractId; });
-      if (!Array.isArray(contract[listKey])) contract[listKey] = [{}];
+      if (!Array.isArray(contract[listKey]) || !contract[listKey].length) contract[listKey] = [{}]; // 빈 목록도 화면엔 한 줄이 그려져 있다
       if (action === 'add-cost-item') contract[listKey].push({});
       else contract[listKey].splice(numVal(btn.dataset.idx), 1);
     }
