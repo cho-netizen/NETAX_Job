@@ -89,11 +89,16 @@ t('파일이 필요 없다고 답하시면 글로 끝남', /^답/.test(at(F1).ou
 { const nj = GS('NexJob.js').replace(/\r\n/g, '\n'), cut = n => { const i = nj.indexOf('\nfunction ' + n + '('); return nj.slice(i, nj.indexOf('\n}', i) + 2); }, J = {}, ord = []; let die = { a: 1 }, tnow = 1e12;
   const M = vm.createContext({ console: { log() {}, error() {} }, Date: class extends REAL { static now() { return tnow; } }, NXJOB_LEASE_MS_: 380000, NXJOB_APPEND_AFTER_MS_: 1e9, CacheService: { getScriptCache: () => ({ get: () => null }) }, nxJob_cleanId_: x => x, withLock_: (w, f) => f(), nxJob_load_: id => (J[id] ? JSON.parse(JSON.stringify(J[id])) : null), nxJob_save_: j => { j.updated = String(tnow); J[j.id] = JSON.parse(JSON.stringify(j)); }, nxJob_snap_: j => ({ id: j.id, status: j.status }), nxJob_now_: () => '', nxJob_openList_: () => Object.keys(J), nxJob_openSet_() {},
     nxJob_body_: j => j, nxJob_end_: j => { j.lease = null; M.nxJob_save_(j); }, nxChatRound_: b => b, nxJob_applyRes_: j => { ord.push(j.id); if (die[j.id]) { throw new Error('죽음'); } j.round++; j.status = 'done'; return 'done'; } });
-  vm.runInContext('var NXJOB_DIE_MAX_ = 3;' + ['nxJob_died_', 'nxJob_run_', 'nxJob_tick_'].map(cut).join('\n'), M);
+  vm.runInContext('var NXJOB_DIE_MAX_ = 3, NXJOB_TOOLS_MS_ = 120000;' + ['nxJob_sig_', 'nxJob_mark_', 'nxJob_died_', 'nxJob_run_', 'nxJob_tick_'].map(cut).join('\n'), M);
   const mk = (id, up) => { J[id] = { id, status: 'run', round: 0, toolN: 0, messages: [1], lease: null, updated: up, createdMs: tnow }; }; mk('a', '1');
   const kill = () => { J.a.lease = { until: tnow - 1 }; J.a.updated = String(tnow); }; // 말없이 죽은 자리
   J.a.lease = { until: tnow - 1 }; const j1 = M.nxJob_load_('a'); t('한 번 죽은 것은 다시 해 봄', !M.nxJob_died_(j1) && j1.status === 'run'); J.a = j1; J.a.lease = { until: 1 }; const j2 = M.nxJob_load_('a'); M.nxJob_died_(j2); J.a = j2; J.a.lease = { until: 1 }; die = {}; const r = M.nxJob_run_('a', 'tick', 1e5); t('같은 자리에서 세 번 죽으면 멈춤', r.status === 'error' && /세 번|3번/.test(J.a.error) && !ord.length, J.a);
   const j3 = { round: 2, toolN: 5, messages: [1, 2], lease: { until: 1 }, died: { at: '1:3:1', n: 2 }, status: 'run' }; t('한 걸음이라도 나갔으면 새로 셈', !M.nxJob_died_(j3) && j3.died.n === 1); t('제대로 쉰 것은 세지 않음', !M.nxJob_died_({ lease: null, status: 'run' }));
-  delete J.a; mk('b', '5'); mk('c', '2'); M.nxJob_tick_(1e5); t('오래 못 돈 것부터', ord.join() === 'c,b', ord); }
+  delete J.a; mk('b', '5'); mk('c', '2'); M.nxJob_tick_(1e5); t('오래 못 돈 것부터', ord.join() === 'c,b', ord);
+  // 죽은 자리 남기기
+  const kc = {}; M.CacheService = { getScriptCache: () => ({ get: k => kc[k] || null, put: (k, v) => { kc[k] = v; } }) }; M.nxJob_toolLabel_ = b => '이름 ' + b.name;
+  const jb = { id: 'z', round: 0, toolN: 0, messages: [1], status: 'run' }, mail = { name: 'job_lookup', input: { kind: 'recent_work' } }; let mk1 = M.nxJob_mark_(jb); t('도구를 부르기 직전에 적음', mk1('AI 답 기다리기') === '' && mk1(mail) === '' && JSON.parse(kc.nxjob_at_z).sig === 'job_lookup:recent_work');
+  jb.lease = { until: 1 }; M.nxJob_died_(jb); mk1 = M.nxJob_mark_(jb); t('죽은 도구는 다음번에 건너뜀(같은 도구의 다른 갈래는 됨)', /끊겼다/.test(mk1(mail)) && mk1({ name: 'job_lookup', input: { kind: 'todo' } }) === '' && jb.died.where === '이름 job_lookup', jb);
+  tnow += 121000; t('한 단계 도구가 2분을 넘기면 나머지는 다음 단계로', /시간이 차서/.test(mk1({ name: 'memo', input: {} }))); mk1('AI 답 기다리기'); jb.lease = { until: 1 }; M.nxJob_died_(jb); M.nxJob_died_(jb); t('AI를 기다리다 죽으면 도구를 탓하지 않고 까닭에 적음', jb.slow.length === 1 && /AI 답 기다리기/.test(jb.error), jb); }
 module.exports = { bad };
 if (require.main === module) { console.log((bad.length ? '실패 ' + bad.length + ' / ' : '✓ 부탁·판단·값 바뀜 시험 ') + '통과 ' + ok); process.exit(bad.length ? 1 : 0); }

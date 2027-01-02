@@ -130,13 +130,29 @@ function nxJob_create_(body) {
 
 // 이어 돌리기 — 다른 실행이 쥐고 있으면 기다리지 않고 진행만 돌려준다(busy)
 // [2027-01-02] 쥔 실행이 말없이 죽으면(lease가 남은 채 시각이 지남) 같은 단계를 끝없이 되풀이하며 뒤 일감까지 막았다(지시-0061 — 74분 동안 0단계). 같은 자리에서 세 번 죽으면 멈추고 까닭을 남긴다
-var NXJOB_DIE_MAX_ = 3;
+var NXJOB_DIE_MAX_ = 3, NXJOB_TOOLS_MS_ = 120000;
+// [2027-01-02] 어느 자리에서 죽었는지 — 서버가 6분 한도로 끊으면 오류도 못 남기므로, 하기 직전에 캐시에 적어 둔다. 죽은 도구는 다음번에 건너뛰고, 한 단계의 도구가 2분을 넘기면 나머지는 다음 단계로 넘긴다
+function nxJob_sig_(b) { const i = (b && b.input) || {}; return String((b && b.name) || '') + (i.kind || i.do ? ':' + String(i.kind || i.do).slice(0, 30) : ''); }
+function nxJob_mark_(job) { // 돌려준 함수: 글 = 지금 하는 자리만 적음 · 도구 = 적고 '' 또는 하지 않을 까닭
+  const key = 'nxjob_at_' + job.id; let t0 = 0;
+  const put = function (o) { try { CacheService.getScriptCache().put(key, JSON.stringify(o), 21600); } catch (e) {} };
+  put({ say: '지시문 꾸리기' });
+  return function (b) {
+    if (typeof b === 'string') { put({ say: b }); return ''; }
+    const sig = nxJob_sig_(b), now = Date.now();
+    if ((job.slow || []).indexOf(sig) >= 0) return '이 도구는 앞서 너무 오래 걸려 서버가 끊겼다(' + sig + '). 이 일에서는 쓰지 말고 다른 길로 하고, 못 본 것은 결과에 「읽지 못함」이라고 적는다';
+    if (t0 && now - t0 > NXJOB_TOOLS_MS_) return '이번 단계의 시간이 차서 아직 하지 않았다. 꼭 필요하면 다음 단계에서 다시 부르고, 한 번에 적게 부른다';
+    t0 = t0 || now; put({ say: nxJob_toolLabel_(b), sig: sig }); return '';
+  };
+}
 function nxJob_died_(job) { // 새로 쥐기 앞에 부른다(잠금 안). true = 이제 그만
   if (!job.lease) return false; // 제대로 끝낸 묶음은 lease를 비운다
   const at = (job.round || 0) + ':' + (job.toolN || 0) + ':' + (job.messages || []).length;
-  job.died = { at: at, n: job.died && job.died.at === at ? job.died.n + 1 : 1 };
+  let m = {}; try { m = JSON.parse(CacheService.getScriptCache().get('nxjob_at_' + job.id) || '{}'); } catch (e) {}
+  job.died = { at: at, n: job.died && job.died.at === at ? job.died.n + 1 : 1, where: m.say || '모름', sig: m.sig || '' };
+  if (m.sig && (job.slow = job.slow || []).indexOf(m.sig) < 0) { job.slow.push(m.sig); console.error('넥스 일감 ' + job.id + ' — ' + m.sig + '에서 끊겨 이 일에서는 건너뜀'); }
   if (job.died.n < NXJOB_DIE_MAX_) return false;
-  job.status = 'error'; job.error = '같은 단계에서 실행이 ' + job.died.n + '번 끊겨 멈췄습니다(' + ((job.round || 0) + 1) + '번째 단계)'; return true;
+  job.status = 'error'; job.error = '같은 단계에서 실행이 ' + job.died.n + '번 끊겨 멈췄습니다(' + ((job.round || 0) + 1) + '번째 단계, 마지막 자리: ' + job.died.where + ')'; return true;
 }
 function nxJob_run_(id, who, budgetMs) {
   id = nxJob_cleanId_(id);
@@ -178,7 +194,7 @@ function nxJob_run_(id, who, budgetMs) {
 }
 // 이번 단계 요청 몸 — 지금 길(nxJob_run_)과 Cloud Run 길(NexTalk.js)이 같은 것을 쓴다
 function nxJob_body_(job) {
-  return Object.assign({}, job.base, { solo: job.kind === 'follow', messages: job.messages, forceWrapUp: job.round >= job.maxRounds, dynLog: job.dynLog || (job.dynLog = []), toolPick: job.toolPick || (job.toolPick = {}), jslip: job.jslip || (job.jslip = {}), // 도구는 일감이 시작될 때 정해 끝까지(Code.js nxToolPick_)
+  return Object.assign({}, job.base, { mark: nxJob_mark_(job), solo: job.kind === 'follow', messages: job.messages, forceWrapUp: job.round >= job.maxRounds, dynLog: job.dynLog || (job.dynLog = []), toolPick: job.toolPick || (job.toolPick = {}), jslip: job.jslip || (job.jslip = {}), // 도구는 일감이 시작될 때 정해 끝까지(Code.js nxToolPick_)
     costMeta: { round: job.round + 1, convId: job.convId } });
 }
 // 총괄실장이 넘긴 물음 — 싼 넥스를 내려놓고 중간 넥스가 받는다. 도구도 다시 고른다
