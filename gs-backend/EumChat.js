@@ -606,7 +606,7 @@ function eumFiledToCase_(c, fileId, fileName) {
 var EUM_UP_DAY_ = 50, EUM_UP_DAY_ALL_ = 600;
 function eumUpFull_(pid) {
   var c = CacheService.getScriptCache(), day = eumDayKey_(eumNow_()), mine = 'eum_uf_' + pid + day, all = 'eum_uf_all' + day;
-  var no = { ok: false, limit: 1, message: '하루에 보낼 수 있는 파일 50개를 넘었습니다. 종이 서류 여러 장은 「촬영 제출」로 찍으시면 한 파일로 묶입니다. 나머지는 내일 보내 주시거나 사무실로 전화 주십시오.' };
+  var no = { ok: false, limit: 1, message: '하루에 보낼 수 있는 파일 50개를 넘었습니다. 나머지는 내일 보내 주시거나 사무실로 전화 주십시오.' };
   if (c.get(mine) || c.get(all)) return no;
   var a = eumDayBump_('ul', pid) > EUM_UP_DAY_, b = !a && eumDayBump_('ua', 'all') > EUM_UP_DAY_ALL_;
   if (!a && !b) return null;
