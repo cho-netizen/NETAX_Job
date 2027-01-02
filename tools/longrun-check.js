@@ -27,9 +27,10 @@ function Sheet(name, rows) {
   const put = (r, c, v) => { if (r > s.max) throw new Error('범위 밖 줄'); while (s.d.length < r) s.d.push([]); while (s.d[r - 1].length < c) s.d[r - 1].push(''); s.d[r - 1][c - 1] = chk(v); };
   return Object.assign(s, {
     getName: () => name, getSheetId: () => name, getLastRow: () => s.d.length, getLastColumn: () => (s.d[0] || []).length, getMaxRows: () => s.max, insertRowsAfter: (a, k) => { s.max += k; },
-    appendRow: (r) => { const at = s.d.length + 1; r.forEach((v, i) => put(at, i + 1, v)); }, deleteRow: (r) => { s.d.splice(r - 1, 1); },
+    getMaxColumns: () => 60, insertColumnsAfter() {},
+    appendRow: (r) => { const at = s.d.length + 1; r.forEach((v, i) => put(at, i + 1, v instanceof Date ? new Date(v.getTime() - 8 * 3600000) : v)); } /* 구글처럼 날짜가 밀린다 */, deleteRow: (r) => { s.d.splice(r - 1, 1); },
     getDataRange: () => s.getRange(1, 1, s.d.length, (s.d[0] || []).length),
-    getRange: (r, c, h, w) => ({ getValues: () => Array.from({ length: h || 1 }, (_, i) => Array.from({ length: w || 1 }, (_, j) => { const v = (s.d[r - 1 + i] || [])[c - 1 + j]; return v === undefined ? '' : v; })), getValue: () => s.d[r - 1][c - 1], setValue: (v) => put(r, c, v), setValues: (a) => a.forEach((x, i) => x.forEach((v, j) => put(r + i, c + j, v))) })
+    getRange: (r, c, h, w) => ({ setNumberFormat() { return this; }, copyTo(t) { this.getValues().forEach((x, i) => x.forEach((v, j) => t.put(i, j, v))); }, put: (i, j, v) => put(r + i, c + j, v), getValues: () => Array.from({ length: h || 1 }, (_, i) => Array.from({ length: w || 1 }, (_, j) => { const v = (s.d[r - 1 + i] || [])[c - 1 + j]; return v === undefined ? '' : v; })), getValue: () => s.d[r - 1][c - 1], setValue: (v) => put(r, c, v), setValues: (a) => a.forEach((x, i) => x.forEach((v, j) => put(r + i, c + j, v))) })
   });
 }
 function Book() { const t = {}; return { t, getSheetByName: (x) => t[x] || null, insertSheet: (x) => (t[x] = Sheet(x)), getSheets: () => Object.values(t) }; }
@@ -112,9 +113,9 @@ vm.runInContext(/<script>([\s\S]*)<\/script>/.exec(rd('manage/longrun.html'))[1]
 
 // ⑧ 지우기 → 보관함 → 되살리기(긴 일지·수금 포함)
 { const L = books.C.t.자문; L.appendRow(['g1', 'k', '착수금', 100, 'c1']); L.appendRow(['g2', 'k', '다른 것', 50, 'c2']);
-  const before = JSON.stringify(read('c1')); const d = C.work_deleteCase({ id: 'c1' });
+  W.사건.getRange(2, col.수정일 + 1).setValue(new Date('2027-01-02T10:57:49Z')); const before = JSON.stringify(read('c1')); const d = C.work_deleteCase({ id: 'c1' });
   ok(d.success && !C.work_findCaseRow_(W.사건, col, 'c1') && L.d[1][4] === '' && C.lrBinIds_().join() === 'c1', '지우기·보관함');
-  const r = C.lrRestoreCase_({ id: 'c1' }); ok(r.success && JSON.stringify(read('c1')) === before && L.d[1][4] === 'c1' && L.d[1][2] === '착수금' && L.d[2][4] === 'c2', '되살린 사건이 지우기 전과 다름'); ok(!C.lrRestoreCase_({ id: 'c1' }).success && !C.lrBinIds_().length, '두 번 되살아남');
+  const r = C.lrRestoreCase_({ id: 'c1' }); ok(r.success && JSON.stringify(read('c1')) === before && L.d[1][4] === 'c1' && L.d[1][2] === '착수금' && L.d[2][4] === 'c2', '되살린 사건이 지우기 전과 다름'); ok(!C.lrRestoreCase_({ id: 'c1' }).success && !C.lrBinIds_().length, '두 번 되살아남'); ok(C.lrBinPrune_() === 1 && read('c1').작업일지.length > 1000, '시험 사건 치우기가 살아 있는 사건의 긴 글까지 지움');
   const ins = books.W.insertSheet, tab = W.지운사건; delete W.지운사건; books.W.insertSheet = () => { throw new Error('고장'); }; ok(!C.work_deleteCase({ id: 'c2' }).success && !!C.work_findCaseRow_(W.사건, col, 'c2'), '보관함에 못 적었는데 지움'); books.W.insertSheet = ins; W.지운사건 = tab;
   ok(/lrBinIds_\(\)/.test(cut(rd('AutoWatch.js'), 'awQuestionsNightly_')), '지운 사건의 장부 파일을 밤 정리가 버림');
   const raw = code.split('\n').map((l, i) => [l, i]).filter(([l]) => /\bsheet\.deleteRow\(/.test(l)); raw.forEach(([l, i]) => { if (!/lrBinPut_\(/.test(code.split('\n').slice(Math.max(0, i - 6), i).join('\n')) && /(found|fromFound)\.rowIndex/.test(l)) bad.push('Code.js:' + (i + 1) + ' 사건 줄을 보관함 없이 지움'); }); }

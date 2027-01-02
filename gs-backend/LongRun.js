@@ -65,20 +65,23 @@ function lrBackupPrune_(folder, today) {
 
 // ---------- ② 지운 사건 보관함 ----------
 // 지우기 바로 앞에서 그 줄을 그대로 옮겨 적는다(잠금 안에서 불린다). 못 적으면 예외 — 부르는 쪽은 지우지 않는다
+//  칸은 값을 읽어 다시 적지 않고 그대로 복사한다(copyTo) — 다시 적으면 구글이 시간대를 바꿔 날짜가 밀린다(2027-01-02 운영 시험에서 16시간 밀림)
+var LR_BIN_LEAD_ = ['지운때', '되살린때', '수금번호'];
 function lrBinSheet_(create) {
   var ss = SpreadsheetApp.openById(WORK_SHEET_ID), sh = ss.getSheetByName(LR_BIN_TAB_);
-  if (!sh && create) { sh = ss.insertSheet(LR_BIN_TAB_); sh.appendRow(['지운때', '되살린때', '수금번호'].concat(WORK_HEADERS)); }
+  if (!sh && create) { sh = ss.insertSheet(LR_BIN_TAB_); sh.appendRow(LR_BIN_LEAD_); }
   return sh;
 }
-function lrBinPut_(col, row, logIds) {
-  var sh = lrBinSheet_(true), head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
-  sh.appendRow(head.map(function (h) {
-    if (h === '지운때') return lrNow_();
-    if (h === '되살린때') return '';
-    if (h === '수금번호') return (logIds || []).join(',');
-    return col[h] >= 0 && row[col[h]] !== undefined ? row[col[h]] : '';
-  }));
+function lrBinPut_(sheet, rowIndex, logIds) {
+  var sh = lrBinSheet_(true), w = sheet.getLastColumn(), at = sh.getLastRow() + 1, lead = LR_BIN_LEAD_.length;
+  if (at > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), 20);
+  if (lead + w > sh.getMaxColumns()) sh.insertColumnsAfter(sh.getMaxColumns(), lead + w - sh.getMaxColumns());
+  sheet.getRange(1, 1, 1, w).copyTo(sh.getRange(1, lead + 1, 1, w)); // 칸 이름 줄도 지금 것으로(칸은 뒤에만 늘어난다)
+  sheet.getRange(rowIndex, 1, 1, w).copyTo(sh.getRange(at, lead + 1, 1, w));
+  sh.getRange(at, 1, 1, lead).setNumberFormat('@').setValues([[lrNow_(), '', (logIds || []).join(',')]]);
   SpreadsheetApp.flush();
+  var a = sheet.getRange(rowIndex, 1, 1, w).getValues()[0], b = sh.getRange(at, lead + 1, 1, w).getValues()[0];
+  if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error('옮긴 줄이 원래 줄과 다름');
 }
 function lrBinRows_() {
   var sh = lrBinSheet_(false); if (!sh || sh.getLastRow() < 2) return { sh: sh, head: [], rows: [] };
@@ -92,6 +95,14 @@ function lrBinList_() {
     return { id: String(o.id), 사건명: String(o.사건명 || ''), 고객명: String(o.고객명 || ''), 지운때: o.지운때 instanceof Date ? Utilities.formatDate(o.지운때, 'Asia/Seoul', 'yyyy-MM-dd HH:mm') : String(o.지운때 || '') };
   });
 }
+// 시험 사건(이름이 「가상」으로 시작)은 보관하지 않는다 — 밤에 보관함과 긴 글에서 치운다
+function lrBinPrune_() {
+  var bin = lrBinRows_(), ids = {}, n = 0;
+  bin.rows.slice().reverse().forEach(function (o) { if (/^가상/.test(String(o.사건명 || ''))) { if (!o.되살린때) ids[String(o.id)] = 1; bin.sh.deleteRow(o._r); n++; } });
+  var lg = Object.keys(ids).length ? work_longSheet_(false) : null;
+  if (lg && lg.getLastRow() > 1) { var v = lg.getRange(2, 1, lg.getLastRow() - 1, 1).getValues(); for (var i = v.length - 1; i >= 0; i--) if (ids[String(v[i][0])]) lg.deleteRow(i + 2); }
+  return n;
+}
 function lrRestoreCase_(body) {
   var id = String(body && body.id || '').trim(); if (!id) return { success: false, message: '되살릴 사건을 고르지 않았습니다.' };
   return withLock_(15000, function () {
@@ -99,10 +110,13 @@ function lrRestoreCase_(body) {
     if (!o) return { success: false, message: '보관함에 없는 사건입니다.' };
     var sheet = work_getSheet_(), head = sheet.getDataRange().getValues()[0], col = work_colMap_(head);
     if (work_findCaseRow_(sheet, col, id)) return { success: false, message: '같은 번호의 사건이 이미 목록에 있습니다.' };
-    sheet.appendRow(head.map(function (h) { return o[h] === undefined ? '' : o[h]; }));
+    var kept = bin.head.slice(LR_BIN_LEAD_.length), at = sheet.getLastRow() + 1;
+    if (kept.some(function (h, i) { return String(h) !== String(head[i]); })) return { success: false, message: '사건 시트의 칸 차례가 바뀌어 되살리지 못했습니다.' };
+    if (at > sheet.getMaxRows()) sheet.insertRowsAfter(sheet.getMaxRows(), 20);
+    bin.sh.getRange(o._r, LR_BIN_LEAD_.length + 1, 1, kept.length).copyTo(sheet.getRange(at, 1, 1, kept.length));
     work_valuesDirty_();
+    bin.sh.getRange(o._r, 2).setNumberFormat('@').setValue(lrNow_());
     SpreadsheetApp.flush();
-    bin.sh.getRange(o._r, bin.head.indexOf('되살린때') + 1).setValue(lrNow_());
     var back = 0, want = String(o.수금번호 || '').split(',').filter(Boolean), note = '';
     if (want.length) {
       try {
@@ -145,7 +159,8 @@ function lrCheck_() {
   var step = function (name, fn) { try { out.본것.push(name + ': ' + fn()); } catch (e) { out.문제.push({ 무엇: name, 글: name + ' 점검을 못 함 — ' + String(e && e.message || e).slice(0, 140), key: 'fail:' + name + ':' + today }); } };
   step('칸 글자 수', function () {
     var top = [], cs = client_getSheets_();
-    [['사건', work_getSheet_()], ['고객', cs.clients], ['수금', cs.log]].forEach(function (x) { var r = lrCellIssues_(x[0], x[1].getDataRange().getValues(), []); out.문제 = out.문제.concat(r.문제); top.push(x[0] + ' ' + r.가장긴.toLocaleString('ko-KR') + '자'); });
+    // 세액계산결과는 다음에 저장할 때 본문이 저절로 파일로 옮겨진다(work_calcStoreText_) — 알리지 않음
+    [['사건', work_getSheet_()], ['고객', cs.clients], ['수금', cs.log]].forEach(function (x) { var r = lrCellIssues_(x[0], x[1].getDataRange().getValues(), ['세액계산결과']); out.문제 = out.문제.concat(r.문제); top.push(x[0] + ' ' + r.가장긴.toLocaleString('ko-KR') + '자'); });
     return '가장 긴 칸 ' + top.join(' · ');
   });
   step('나눠 담은 긴 글', function () {
@@ -176,7 +191,7 @@ function lrCheck_() {
   return out;
 }
 // 밤 한 번(뒤에서 따로 — BgQueue.js longrun_night): 사본 → 점검
-function lrNight_() { try { rrnReseal_(); } catch (e) { awNoticeAdd_('보안', '주민번호 잠금 점검을 못 함: ' + String(e && e.message || e).slice(0, 160), '', 'rrn:run'); } try { lrBackupRun_(); } catch (e) { awNoticeAdd_('오래 쓰기', '시트 사본을 못 만듦: ' + String(e && e.message || e).slice(0, 160), '', 'lr:backup:' + lrNow_().slice(0, 10)); } return lrCheck_(); }
+function lrNight_() { try { rrnReseal_(); } catch (e) { awNoticeAdd_('보안', '주민번호 잠금 점검을 못 함: ' + String(e && e.message || e).slice(0, 160), '', 'rrn:run'); } try { lrBackupRun_(); } catch (e) { awNoticeAdd_('오래 쓰기', '시트 사본을 못 만듦: ' + String(e && e.message || e).slice(0, 160), '', 'lr:backup:' + lrNow_().slice(0, 10)); } try { lrBinPrune_(); } catch (e) { console.error('보관함의 시험 사건 치우기 실패: ' + (e && e.message || e)); } return lrCheck_(); }
 
 // 화면이 스스로 알린 헛돌기(manage/longrun.html) — 같은 자리는 하루 한 번만 남긴다
 function lrScreenReport_(body) {

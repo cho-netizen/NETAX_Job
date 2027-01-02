@@ -12686,7 +12686,7 @@ function work_deleteCase(params) {
     const deletedCaseName = String(found.row[col.사건명] || '');
     try {
       const ld = client_getSheets_().log.getDataRange().getValues(), li = ld[0].indexOf('id'), lc = ld[0].indexOf('사건ID');
-      lrBinPut_(col, found.row, lc === -1 ? [] : ld.slice(1).filter(function (r) { return String(r[lc]) === String(params.id); }).map(function (r) { return String(r[li]); }));
+      lrBinPut_(sheet, found.rowIndex, lc === -1 ? [] : ld.slice(1).filter(function (r) { return String(r[lc]) === String(params.id); }).map(function (r) { return String(r[li]); }));
     } catch (err) { return { success: false, message: '보관함에 옮기지 못해 지우지 않았습니다: ' + (err && err.message || err) }; }
     sheet.deleteRow(found.rowIndex);
     try {
@@ -13388,7 +13388,7 @@ function work_reassignCaseFolder(params) {
     const folderId = String(fromFound.row[col.폴더ID] || '').trim();
     if (!folderId) return { success: false, message: '옛 사건에 연결된 폴더가 없습니다.' };
     if (String(toFound.row[col.폴더ID] || '').trim()) return { success: false, message: '새 사건에는 이미 폴더가 연결되어 있습니다.' };
-    lrBinPut_(col, fromFound.row, []); // 못 적으면 예외 — 지우지 않는다
+    lrBinPut_(sheet, fromFound.rowIndex, []); // 못 적으면 예외 — 지우지 않는다
     sheet.getRange(toFound.rowIndex, col.폴더ID + 1).setValue(folderId);
     sheet.deleteRow(fromFound.rowIndex);
     return { success: true, folderId: folderId };
