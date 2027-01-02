@@ -7140,7 +7140,7 @@ function renderTransferPane(){
         const listKey = el.closest('[data-cost-list]').dataset.costList;
         const itemIdx = numVal(el.closest('[data-cost-idx]').dataset.costIdx);
         if (!Array.isArray(contract[listKey])) contract[listKey] = [{}];
-        if (!contract[listKey][itemIdx]) return; // 사건이 바뀌어 사라진 줄의 늦은 알림
+        if (!contract[listKey][itemIdx]) contract[listKey][itemIdx] = {}; // [2027-01-02] 새 계약은 비용 목록이 빈 채 첫 줄만 그려진다 — 줄을 만들어 담는다(안 그러면 첫 비용이 세액에서 빠진다)
         contract[listKey][itemIdx][el.dataset.costfield] = el.value;
         renderTransferPane();
       });
