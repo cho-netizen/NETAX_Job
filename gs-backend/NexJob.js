@@ -129,6 +129,15 @@ function nxJob_create_(body) {
 }
 
 // 이어 돌리기 — 다른 실행이 쥐고 있으면 기다리지 않고 진행만 돌려준다(busy)
+// [2027-01-02] 쥔 실행이 말없이 죽으면(lease가 남은 채 시각이 지남) 같은 단계를 끝없이 되풀이하며 뒤 일감까지 막았다(지시-0061 — 74분 동안 0단계). 같은 자리에서 세 번 죽으면 멈추고 까닭을 남긴다
+var NXJOB_DIE_MAX_ = 3;
+function nxJob_died_(job) { // 새로 쥐기 앞에 부른다(잠금 안). true = 이제 그만
+  if (!job.lease) return false; // 제대로 끝낸 묶음은 lease를 비운다
+  const at = (job.round || 0) + ':' + (job.toolN || 0) + ':' + (job.messages || []).length;
+  job.died = { at: at, n: job.died && job.died.at === at ? job.died.n + 1 : 1 };
+  if (job.died.n < NXJOB_DIE_MAX_) return false;
+  job.status = 'error'; job.error = '같은 단계에서 실행이 ' + job.died.n + '번 끊겨 멈췄습니다(' + ((job.round || 0) + 1) + '번째 단계)'; return true;
+}
 function nxJob_run_(id, who, budgetMs) {
   id = nxJob_cleanId_(id);
   if (/^tg/.test(id) && typeof tg_waitPrev_ === 'function' && tg_waitPrev_(id)) return { id: id, status: 'run', busy: true }; // [2026-12-31] 같은 대화의 앞 말씀이 끝난 뒤에
@@ -138,6 +147,7 @@ function nxJob_run_(id, who, budgetMs) {
     if (job.status !== 'run') return { snap: nxJob_snap_(job) };
     if (job.gd && gd_hold_(job)) return { snap: nxJob_snap_(job, { busy: true }) }; // [2027-01-01] 제미나이 답을 기다리는 중(GemDesk.js)
     if (job.lease && job.lease.until > Date.now()) return { snap: nxJob_snap_(job, { busy: true }) };
+    nxJob_died_(job);
     job.lease = { by: who, at: nxJob_now_(), until: Date.now() + NXJOB_LEASE_MS_ };
     nxJob_save_(job);
     return { job: job };
@@ -499,9 +509,11 @@ function nxJob_tick_(budgetMs) {
   const t0 = Date.now(), ids = nxJob_openList_();
   if (!ids.length) return { n: 0 };
   let ran = 0;
+  const got = {}; ids.forEach(function (id) { got[id] = nxJob_load_(id); });
+  ids.sort(function (a, b) { const x = String((got[a] || {}).updated || ''), y = String((got[b] || {}).updated || ''); return x < y ? -1 : x > y ? 1 : 0; }); // [2027-01-02] 오래 못 돈 것부터 — 죽는 일감 하나가 뒤를 막지 않게
   ids.forEach(function (id) {
     if (Date.now() - t0 > budgetMs) return;
-    let job = nxJob_load_(id);
+    let job = ran ? nxJob_load_(id) : got[id];
     if (!job) { nxJob_openSet_(id, false); return; }
     if (job.createdMs && Date.now() - job.createdMs > 2 * 86400000) { nxJob_openSet_(id, false); return; } // 이틀 지난 것은 목록에서만 뺌(파일은 남김)
     if (job.status === 'run') {

@@ -208,10 +208,10 @@ function or_tickApp_(o, age) {
 // 클로드 앱이 할 지시 목록 — 통째로 다시 쓴다(끝난 줄은 저절로 빠진다)
 function or_appWrite_() {
   var b = or_book_(false), ai = {}; if (!b) return 0;
-  var mine = or_read_(b.sh).filter(function (o) { return o.status === '하는 중' && or_jobWay_(o.job) === 'app'; });
+  var rows = or_read_(b.sh), mine = rows.filter(function (o) { return o.status === '하는 중' && or_jobWay_(o.job) === 'app'; });
   if (mine.length) or_teams_().forEach(function (t) { ai[t.name] = t.ai || ''; });
   sv_writeJson_(OR_APP_FILE_, { at: or_now_(), rows: mine.map(function (o) {
-    return { id: o.id, job: o.job, team: o.team, ai: ai[o.team] || '', text: caseProcAiMask_(o.text), out: o.out, due: o.due, pri: o.pri, manual: OR_MANUAL_ + o.team + '.md', prev: caseProcAiMask_(String(o.result || '').slice(0, 4000)) };
+    return { id: o.id, job: o.job, team: o.team, ai: ai[o.team] || '', text: caseProcAiMask_(o.text + or_factsFor_(o, rows)), out: o.out, due: o.due, pri: o.pri, manual: OR_MANUAL_ + o.team + '.md', prev: caseProcAiMask_(String(o.result || '').slice(0, 4000)) };
   }) });
   return mine.length;
 }

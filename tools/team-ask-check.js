@@ -15,7 +15,7 @@ const ctx = vm.createContext({ console: { log() {}, error() {} }, Date: D, Utili
   caseProcAiMask_: s => s, tg_jobsAdd_() {}, tg_kickSoon_() {}, tg_send_() {}, tg_openBtn_: () => ({}), job_findCase_: () => ({ 사건명: '가상' }), nfChatBusy_: () => false, nfPut_() {}, akReadCase_: () => cs, caseProcLoad_: () => ({ csr: { f1: 1 } }), caseProcPatch_() {},
   cpNexChatNote_: (c, x, g) => notes.push(g + '|' + x), awNoticeAdd_: (k, x) => alarms.push(k + '|' + x), ledgerLoad_: () => L, ledgerLabel_: p => p, ledgerValueText_: (p, v) => (typeof v === 'number' ? v.toLocaleString('en-US') + '원' : String(v)),
   nxJob_create_: b => { jobs[b.jobId] = { id: b.jobId, status: 'run', createdMs: now, base: { order: b.order }, text: b.messages[0].content, actions: [] }; return { success: true }; }, nxJob_load_: id => jobs[id] || null, nxJob_stop_() {} });
-S.put(ctx); ['OrgSync.js', 'NexOrders.js', 'NexOrderWays.js', 'GemHow.js', 'GemList.js', 'GemDesk.js', 'NexJudge.js', 'ValueWatch.js'].forEach(f => vm.runInContext(GS(f), ctx));
+S.put(ctx); ['OrgSync.js', 'OrgClock.js', 'NexOrders.js', 'NexOrderWays.js', 'GemHow.js', 'GemList.js', 'GemDesk.js', 'NexJudge.js', 'ValueWatch.js'].forEach(f => vm.runInContext(GS(f), ctx));
 const rows = () => ctx.or_read_(sh), at = id => rows().filter(o => o.id === id)[0], run = () => { let x, n = 0; while ((x = ctx.or_startNext_()) && n++ < 9); }, body = id => ({ order: { id, job: at(id).job, team: at(id).team, text: at(id).text } });
 const end = (id, res, more) => { const b = body(id), r = ctx.or_tool_(Object.assign({ do: 'report', result: res }, more), b); jobs[b.order.job].status = 'done'; ctx.or_jobDone_(jobs[b.order.job]); return r; };
 const ask = (id, o) => ctx.or_tool_(Object.assign({ do: 'ask', team: '재산평가팀', text: '가상 토지의 증여일 시가를 표로 내 달라', why: '평가는 그 팀 일' }, o), body(id));
@@ -57,5 +57,43 @@ t('파일이 필요 없다고 답하시면 글로 끝남', /^답/.test(at(F1).ou
   t('되돌리면 출처도 돌아옴', r1.v === 620 && r1.src.file === '가상 계약서.pdf' && r1.src.quote === '금 620' && r1.src.kind === '넥스', r1.src);
   t('처음 값으로 만든 계산은 알리지 않음', ctx.vw_calcSame_({ id: 'tc_' + t0 }, r1) && !ctx.vw_calcSame_({ id: 'tc_' + mid }, r1) && !ctx.vw_calcSame_({ id: 'tc_' + (chg + 1000) }, r1) && !ctx.vw_calcSame_({ id: 'tc_' + t0 }, { v: 620 }));
   for (let i = 0; i < 9; i++) { now += 60000; S0(700 + i, '세무사님', { why: 'x' }); } t('앞 출처는 마지막 세 줄만', R0.rows['a0.acquisitionPrice'].hist.filter(h => h.prev && h.prev.src).length === 3); }
+// ---------- [2027-01-02] 인사실의 점검 지시 ----------
+{ TEAMS.push('인사실', '서류팀'); delete cache.or_teams3; rows().filter(o => ctx.or_isOpen_(o)).forEach(o => ctx.or_drop_(o.id)); const aud = () => rows().filter(o => ctx.or_isAudit_(o));
+  const hr = res => { const id = ctx.or_add_({ text: '가상 점검 ' + rows().length, team: '인사실', from: 'screen' }).row.id; ctx.or_set_(id, null, o => { o.status = '확인 기다림'; o.result = res; }); ctx.or_after_(at(id)); return at(id); };
+  hr('점검할 팀이 없음'); t('그 줄이 없으면 내지 않음', aud().length === 0);
+  const h1 = hr('결론\n[점검 지시] 양도팀, 서류팀, 판단팀, 없는팀, 인사실'); t('적은 팀에만', aud().map(o => o.team).join() === '양도팀,서류팀' && /점검 지시 2곳.*판단팀, 없는팀, 인사실/.test(h1.log), h1.log);
+  const o1 = aud()[0], pr = ctx.or_prompt_(o1, '# 매뉴얼'); t('정해진 글로만, 대표 말씀이 아님', o1.text === ctx.OR_AUDIT_TEXT_ && /^답/.test(o1.out) && !o1.src && pr.includes('인사실의 점검 지시') && !pr.includes('■ 대표의 말씀') && ctx.or_from_(o1) === '인사실', o1);
+  hr('[점검 지시] 모든 팀'); t('모든 팀은 이미 낸 곳·인사실·판단팀을 빼고 한 번씩', aud().length === TEAMS.length - 2 && new Set(aud().map(o => o.team)).size === aud().length && !aud().some(o => /인사실|판단팀/.test(o.team)), aud().map(o => o.team));
+  aud().forEach(o => ctx.or_set_(o.id, null, x => { x.status = '끝'; })); const n = aud().length; hr('[점검 지시] 모든 팀'); t('이레 안에는 다시 내지 않음', aud().length === n); now += 8 * 86400000; hr('**[점검 지시] 양도팀**'); t('이레가 지나면 다시', aud().length === n + 1);
+  const x = ctx.or_add_({ text: '가상 세액을 견주어라', team: '양도팀', from: 'screen' }).row.id; ctx.or_set_(x, null, o => { o.status = '확인 기다림'; o.result = '[점검 지시] 모든 팀'; }); ctx.or_after_(at(x)); t('다른 팀은 못 냄', aud().length === n + 1); }
+// ---------- [2027-01-02] 때가 되면 스스로 시작하기(OrgClock.js) ----------
+{ const P = ctx.oc_parse_, man = {}, keep = ctx.toolLoadBusinessManager, clock = () => rows().filter(o => ctx.oc_isClock_(o)), day = d => { now = REAL.parse(d); delete cache.oc_try; };
+  ctx.awNoticeAdd_ = (k, x) => alarms.push(k + '|' + x);
+  const p1 = P('시작하는 때: 한 달에 한 번.\n저절로 시작: 매달 1일 — 성적표를 내라\n저절로 시작: 9월 1일, 12월 1일 — 보유세를 챙겨라'); t('줄을 읽음', p1.list.length === 2 && p1.list[1].when.length === 2 && !p1.gap && !p1.bad.length, p1);
+  t('없는 날과 모르는 말은 못 읽은 줄', P('저절로 시작: 매달 31일 — 가나다라마').bad.length === 1 && P('저절로 시작: 2월 30일 — 가나다라마').bad.length === 1 && P('저절로 시작: 가끔 — 가나다라마').bad.length === 1);
+  t('때만 적힌 팀을 찾음', P('시작하는 때: 달마다 급여 때').gap && P('시작하는 때: 12월 종부세 때').gap && !P('시작하는 때: 의뢰가 들어올 때').gap && !P('시작하는 때: 아침 6시 브리핑\n프로그램이 시작: 아침 브리핑').gap);
+  ctx.toolLoadBusinessManager = n => (/팀매뉴얼_/.test(n) && man[n.replace('넥스_팀매뉴얼_', '')] ? { content: man[n.replace('넥스_팀매뉴얼_', '')] } : keep(n));
+  man['인사실'] = '# 매뉴얼\n시작하는 때: 한 달에 한 번.\n저절로 시작: 매달 1일 — 지난달 팀별 성적표를 올려라\n저절로 시작: 매주 월요일 — 대화법 성적을 세어 올려라'; man['서류팀'] = '시작하는 때: 달마다 한 번';
+  day('2027-02-01T05:30:00+09:00'); t('아침 6시 전에는 안 함', ctx.oc_tick_() === null && !clock().length); day('2027-02-01T06:10:00+09:00'); const a = ctx.oc_tick_();
+  t('월요일이자 1일이면 둘 다 시작', a.made.length === 2 && clock().length === 2 && a.gap.join() === '서류팀' && alarms.some(x => /저절로 시작되지 않는 팀: 서류팀/.test(x)), a); t('하루 한 번만', ctx.oc_tick_() === null);
+  delete props.NEXORG_CLOCK_DAY; delete cache.oc_try; ctx.oc_tick_(); t('다시 돌아도 겹치지 않음', clock().length === 2); const pr = ctx.or_prompt_(clock()[0], '# 매뉴얼'); t('대표 말씀이 아님 + 장부 숫자가 붙음', pr.includes('매뉴얼에 적힌 때가 되어') && !pr.includes('■ 대표의 말씀') && /\| 양도팀 \| \d+ \|/.test(pr) && ctx.or_from_(clock()[0]) === '매뉴얼의 때', pr.slice(0, 500));
+  t('다른 팀에는 장부 숫자를 붙이지 않음', ctx.or_factsFor_({ team: '양도팀' }) === ''); clock().forEach(o => ctx.or_set_(o.id, null, x => { x.status = '끝'; }));
+  day('2027-02-10T07:00:00+09:00'); const b = ctx.oc_tick_(); t('멈췄던 사이의 월요일을 한 번 챙김', b.made.length === 1 && clock().length === 3 && /2027-02-08/.test(clock()[2].log), b); day('2027-02-15T07:00:00+09:00'); t('앞 일이 아직 열려 있으면 또 내지 않음', ctx.oc_tick_().skip.length === 1 && clock().length === 3);
+  ctx.toolLoadBusinessManager = n => (/서류팀/.test(n) ? { error: '바쁨' } : keep(n)); day('2027-02-22T07:00:00+09:00'); t('매뉴얼을 못 읽으면 그날을 닫지 않음', !!ctx.oc_tick_().error && props.NEXORG_CLOCK_DAY === '2027-02-15'); ctx.toolLoadBusinessManager = keep;
+  // 저절로 시작한 점검은 다섯 곳까지
+  const n0 = rows().filter(o => ctx.or_isAudit_(o)).length, hc = clock()[2]; TEAMS.push('고객팀', '홍보팀'); delete cache.or_teams3; now += 20 * 86400000; rows().filter(o => ctx.or_isAudit_(o)).forEach(o => ctx.or_set_(o.id, null, x => { x.status = '끝'; })); ctx.or_set_(hc.id, null, o => { o.status = '확인 기다림'; o.result = '[점검 지시] 모든 팀'; }); ctx.or_after_(at(hc.id)); t('저절로 시작한 점검은 다섯 곳까지', rows().filter(o => ctx.or_isAudit_(o)).length === n0 + 5);
+  // 번호 겹침
+  const u = ctx.or_add_({ text: '가상 계약을 보아라', team: '고객팀', from: 'screen' }).row.id, v = ctx.or_add_({ text: '가상 예산을 보아라', team: '홍보팀', from: 'screen' }).row.id; ctx.or_edit_(false, (rs, b) => { const x = rs.filter(o => o.id === u)[0], y = rs.filter(o => o.id === v)[0]; x.status = '받음'; x.job = ''; ctx.or_put_(b.sh, x); y.id = u; y.status = '하는 중'; y.job = 'app_1'; y.par = '지시-0001'; ctx.or_put_(b.sh, y); return {}; });
+  ctx.or_edit_(false, (rs, b) => ctx.or_twin_(rs, b)); const tw = rows().filter(o => o.id === u), nw = rows().filter(o => o.text === '가상 계약을 보아라')[0]; t('겹친 번호는 시작 안 한 줄만 바꿈', tw.length === 1 && tw[0].team === '홍보팀' && nw.id !== u && /겹쳐/.test(nw.log) && new Set(rows().map(o => o.id)).size === rows().length, tw); }
+// ---------- [2027-01-02] 죽는 일감이 줄을 막지 않게(NexJob.js) ----------
+{ const nj = GS('NexJob.js').replace(/\r\n/g, '\n'), cut = n => { const i = nj.indexOf('\nfunction ' + n + '('); return nj.slice(i, nj.indexOf('\n}', i) + 2); }, J = {}, ord = []; let die = { a: 1 }, tnow = 1e12;
+  const M = vm.createContext({ console: { log() {}, error() {} }, Date: class extends REAL { static now() { return tnow; } }, NXJOB_LEASE_MS_: 380000, NXJOB_APPEND_AFTER_MS_: 1e9, CacheService: { getScriptCache: () => ({ get: () => null }) }, nxJob_cleanId_: x => x, withLock_: (w, f) => f(), nxJob_load_: id => (J[id] ? JSON.parse(JSON.stringify(J[id])) : null), nxJob_save_: j => { j.updated = String(tnow); J[j.id] = JSON.parse(JSON.stringify(j)); }, nxJob_snap_: j => ({ id: j.id, status: j.status }), nxJob_now_: () => '', nxJob_openList_: () => Object.keys(J), nxJob_openSet_() {},
+    nxJob_body_: j => j, nxJob_end_: j => { j.lease = null; M.nxJob_save_(j); }, nxChatRound_: b => b, nxJob_applyRes_: j => { ord.push(j.id); if (die[j.id]) { throw new Error('죽음'); } j.round++; j.status = 'done'; return 'done'; } });
+  vm.runInContext('var NXJOB_DIE_MAX_ = 3;' + ['nxJob_died_', 'nxJob_run_', 'nxJob_tick_'].map(cut).join('\n'), M);
+  const mk = (id, up) => { J[id] = { id, status: 'run', round: 0, toolN: 0, messages: [1], lease: null, updated: up, createdMs: tnow }; }; mk('a', '1');
+  const kill = () => { J.a.lease = { until: tnow - 1 }; J.a.updated = String(tnow); }; // 말없이 죽은 자리
+  J.a.lease = { until: tnow - 1 }; const j1 = M.nxJob_load_('a'); t('한 번 죽은 것은 다시 해 봄', !M.nxJob_died_(j1) && j1.status === 'run'); J.a = j1; J.a.lease = { until: 1 }; const j2 = M.nxJob_load_('a'); M.nxJob_died_(j2); J.a = j2; J.a.lease = { until: 1 }; die = {}; const r = M.nxJob_run_('a', 'tick', 1e5); t('같은 자리에서 세 번 죽으면 멈춤', r.status === 'error' && /세 번|3번/.test(J.a.error) && !ord.length, J.a);
+  const j3 = { round: 2, toolN: 5, messages: [1, 2], lease: { until: 1 }, died: { at: '1:3:1', n: 2 }, status: 'run' }; t('한 걸음이라도 나갔으면 새로 셈', !M.nxJob_died_(j3) && j3.died.n === 1); t('제대로 쉰 것은 세지 않음', !M.nxJob_died_({ lease: null, status: 'run' }));
+  delete J.a; mk('b', '5'); mk('c', '2'); M.nxJob_tick_(1e5); t('오래 못 돈 것부터', ord.join() === 'c,b', ord); }
 module.exports = { bad };
 if (require.main === module) { console.log((bad.length ? '실패 ' + bad.length + ' / ' : '✓ 부탁·판단·값 바뀜 시험 ') + '통과 ' + ok); process.exit(bad.length ? 1 : 0); }

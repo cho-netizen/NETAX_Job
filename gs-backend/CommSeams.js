@@ -326,6 +326,12 @@ function commSeamList_() {
       var d = toolLoadBusinessManager(OR_TABLE_), s = d && d.content ? og_seats_(d.content) : {}, no = k.filter(function (x) { return !s[m[x]]; });
       return no.length ? '업무분장표에 없는 자리를 프로그램이 찾고 있음: ' + no.map(function (x) { return m[x]; }).join('·') : '';
     } },
+    { 길: '팀 매뉴얼 「저절로 시작」 → 때가 되면 업무지시 · 장부 숫자 → 인사실(OrgClock.js)', fn: function () { // [2027-01-02]
+      if (typeof oc_tick_ !== 'function' || String(or_tick_).indexOf('oc_tick_') < 0) return '때가 되어도 지시를 만들지 않음';
+      var d = toolLoadBusinessManager(OR_MANUAL_ + og_nm_('hr')), x = d && d.content ? oc_parse_(d.content) : null;
+      if (!x) return og_nm_('hr') + ' 매뉴얼을 읽지 못함';
+      return x.bad.length ? '「저절로 시작」 줄을 읽지 못함: ' + x.bad[0] : x.list.length ? '' : og_nm_('hr') + ' 매뉴얼에 「저절로 시작」 줄이 없음';
+    } },
     { 길: '업무지시 ↔ 팀마다 일하는 길 — 넥스·클로드 앱·무료 제미니·자동 흐름·붙여 넣기(NexOrderWays.js)', fn: function () { // [2026-12-29]
       if (typeof or_runWay_ !== 'function' || typeof or_tickWay_ !== 'function') return '받칠 서버 함수(NexOrderWays.js)가 없음';
       if (or_viaOf_('클내저') !== 'nex' || or_viaOf_('클내고') !== 'nex' || or_aiFor_(og_nm_('client'), '클내저').model !== CASEPROC_AI_LIGHT_MODEL_ || or_aiFor_(og_nm_('client'), '클내중').model !== DEFAULT_MODEL || or_markOf_('클내중') !== 'mid' || or_aiFor_(og_nm_('transfer'), '클내고').model !== HIGH_MODEL) return '팀 AI 표시(클내저·클내중·클내고)와 모델이 어긋남';

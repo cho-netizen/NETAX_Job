@@ -13,7 +13,7 @@ const ctx = { Date: D, console: { log() {}, error: (...a) => errs.push(a.join(' 
   CacheService: { getScriptCache: () => ({ get: k => (cache[k] && cache[k].t > now ? cache[k].v : null), put: (k, v, s) => { cache[k] = { v, t: now + s * 1000 }; }, remove: k => { delete cache[k]; } }) } };
 const errs = [];  vm.createContext(ctx); S.put(ctx); const C = fs.readFileSync(path.join(__dirname, '../gs-backend/Code.js'), 'utf8');
 vm.runInContext(['CPF_SURNAME_', 'CPF_SURNAME2_'].map(n => new RegExp('^var ' + n + ' = .*$', 'm').exec(C)[0]).join('\n'), ctx);
-['NameWords', 'FreeGate', 'Federation', 'OrgSync', 'FreeAi', 'GemMask', 'NexJob', 'NexOrders', 'NexOrderWays', 'NexOrderGuard', 'GemList', 'GemHow', 'GemDesk', 'NexJudge'].forEach(f => vm.runInContext(src(f), ctx));
+['NameWords', 'FreeGate', 'Federation', 'OrgSync', 'FreeAi', 'GemMask', 'NexJob', 'OrgClock', 'NexOrders', 'NexOrderWays', 'NexOrderGuard', 'GemList', 'GemHow', 'GemDesk', 'NexJudge'].forEach(f => vm.runInContext(src(f), ctx));
 const withLock = (ms, fn) => { if (locked) throw new Error('잠금 안에서 또 잠금'); locked = true; try { return fn(); } finally { locked = false; } };
 const review = { id: 'DOC1', name: '종합검토서.md', text: '# 종합검토서\n한도윤은 서지안에게 아파트를 18억원에 양도하였다. 거주요건을 채워 비과세로 본다.\n'.repeat(3), mod: 0 };
 const mk = f => ({ getId: () => f.id, getName: () => f.name, getLastUpdated: () => new D(f.mod), isTrashed: () => false, getBlob: () => ({ getDataAsString: () => f.text }) });

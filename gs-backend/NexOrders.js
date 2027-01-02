@@ -324,14 +324,18 @@ function or_bankLine_(o) {
     + '  · 그 밖의 목적: 상속의 잣대(추정상속·사전증여·10년)로 보지 않는다. GAS의 짚을 곳은 기초 자료일 뿐이다. 물음마다 ledger(who·text·big·from·to)로 거래를 뽑아 답한다. 자금출처는 취득 때마다 들어온 돈과 그 출처를 날짜로 잇고 모자란 금액을, 매출누락은 들어온 돈을 신고 매출·계산서와 맞대 남는 것을, 빌린 돈은 주고받은 날·이자·남은 원금을, 조사청이 짚은 거래는 그 거래마다 상대·쓴 곳·증빙을 낸다.\n'
     + '  ④ 금액은 GAS가 준 값만 쓰고, 근거를 못 찾은 것은 채우지 말고 여쭐 것으로 모은다. ⑤ 결과는 물음마다 「답 — 근거 거래(날짜·상대·금액) — 증빙 — 모자란 것」으로 쓰고, 상속세 목적이면 개별검토서_금융거래.md의 의견 자리에, 다른 목적이면 사건 「보고서」 폴더에 「개별검토서_금융거래_(목적).md」로 따로 저장한다. 과세 판정과 소명서는 쓰지 않고 의뢰한 팀에 넘긴다.\n';
 }
+function or_factsFor_(o, rows) { // 인사실에만 — 장부 숫자(OrgClock.js)
+  if (o.team !== og_nm_('hr')) return '';
+  try { if (!rows) { var b = or_book_(false); rows = b ? or_read_(b.sh) : []; } return '\n\n' + oc_facts_(rows); } catch (e) { return '\n\n■ 업무지시 장부 숫자: 값 없음(' + String(e && e.message || e).slice(0, 80) + ')'; }
+}
 function or_prompt_(o, manual) {
   var chief = or_isChief_(o.team), gas = String(o.log || '').indexOf(OR_ESC_LOG_) >= 0 || /에게 올림/.test(String(o.log || '').split('\n')[0]);
   return '[업무지시 ' + o.id + ' — ' + o.team + '이 맡음]\n당신은 지금 넥스의 ' + o.team + ' 자리에서 일한다. 아래 매뉴얼과 대표(세무사님)의 지시를 함께 읽고 끝까지 한다. 매뉴얼과 지시가 다르면 지시를 따른다.\n\n'
-    + '■ ' + (o.par && or_isAsk_(o) ? '다른 팀의 부탁 — 네가 할 몫(결과는 부탁한 팀에 그대로 간다. 값, 단위, 출처, 기준일, 확실한지 짐작인지를 적는다)' : o.par ? '큰일에서 나눈 일 — 네가 할 몫' : gas ? 'GAS가 올린 일 — 대표의 말씀이 아님' : '대표의 말씀(그대로)') + '\n' + o.text + (o.par && o.top ? (or_isAsk_(o) ? '\n\n■ 부탁한 팀이 받은 말씀(참고만)\n' : '\n\n■ 큰일에 대한 대표의 말씀(그대로)\n') + o.top.slice(0, 2000) : '') + (o.prev ? '\n\n■ 먼저 끝난 일의 결과\n' + o.prev : '') + '\n\n■ 내놓을 것: ' + o.out + '\n■ 기한: ' + o.due + ' (' + o.pri + ')' + (o.help ? '\n■ 돕는 팀: ' + o.help : '')
+    + '■ ' + (o.par && or_isAsk_(o) ? '다른 팀의 부탁 — 네가 할 몫(결과는 부탁한 팀에 그대로 간다. 값, 단위, 출처, 기준일, 확실한지 짐작인지를 적는다)' : o.par ? '큰일에서 나눈 일 — 네가 할 몫' : gas ? 'GAS가 올린 일 — 대표의 말씀이 아님' : or_isAudit_(o) ? og_nm_('hr') + '의 점검 지시 — 대표의 말씀이 아님. 점검과 보고만 한다' : oc_isClock_(o) ? '매뉴얼에 적힌 때가 되어 GAS가 시작한 일 — 대표의 말씀이 아님. 매뉴얼의 권한 안에서만 한다' : '대표의 말씀(그대로)') + '\n' + o.text + (o.par && o.top ? (or_isAsk_(o) ? '\n\n■ 부탁한 팀이 받은 말씀(참고만)\n' : '\n\n■ 큰일에 대한 대표의 말씀(그대로)\n') + o.top.slice(0, 2000) : '') + (o.prev ? '\n\n■ 먼저 끝난 일의 결과\n' + o.prev : '') + '\n\n■ 내놓을 것: ' + o.out + '\n■ 기한: ' + o.due + ' (' + o.pri + ')' + (o.help ? '\n■ 돕는 팀: ' + o.help : '')
     + (o.par && o.wait && /이끄는 팀/.test(String(o.log).split('\n')[0]) ? '\n\n■ 네가 이끄는 팀이고 마지막이다 — 대표의 말씀에 대한 답 한 장을 네가 낸다. 결론부터 적고, 다른 팀 결과와 어긋난 곳은 돌려보내지 말고(돌려보낼 길이 없다) 근거가 확인된 쪽으로 네가 고친 뒤 무엇을 고쳤는지 적는다. 근거로 가려지지 않는 것만 여쭐 것으로 남긴다.' : '')
     + (o.result || o.why ? (/부탁한 결과를 기다림[^\n]*(\n[^\n]*시작[^\n]*)?$/.test(o.log) ? '\n\n■ 네가 부탁하기 전까지 해 둔 것 — 부탁한 결과는 위 「먼저 끝난 일의 결과」에 있다. 둘을 합쳐 끝내고 결과 전체를 다시 보고한다\n' + (o.result || o.why).slice(0, 20000) : '\n\n■ 지난번에 내놓은 것(다시 시키심)\n' + (o.result || o.why).slice(0, 3000)) : '')
     + (o.gm ? gd_say_(o.gm) : '')
-    + '\n\n■ 끝내는 법\n- 보고 있는 분이 없다. 「이어서 하겠습니다」로 멈추거나 되묻지 말고 도구로 끝까지 한 뒤 보고한다. 채팅 답을 짧게 쓰라는 규칙은 이 보고에 쓰지 않는다.\n- 다 했으면 work_order do=report에 result(결과 전체)를 넣어 보고한다. 문서를 만들었으면 files에 그 파일 주소를 넣는다 — GAS가 그 파일이 정말 있는지 본다.\n'
+    + or_factsFor_(o) + '\n\n■ 끝내는 법\n- 보고 있는 분이 없다. 「이어서 하겠습니다」로 멈추거나 되묻지 말고 도구로 끝까지 한 뒤 보고한다. 채팅 답을 짧게 쓰라는 규칙은 이 보고에 쓰지 않는다.\n- 다 했으면 work_order do=report에 result(결과 전체)를 넣어 보고한다. 문서를 만들었으면 files에 그 파일 주소를 넣는다 — GAS가 그 파일이 정말 있는지 본다.\n'
     + '- 더 할 수 없으면 work_order do=report에 blocked(무엇이 없어서 못 하는지, 대표가 무엇을 정하거나 주시면 되는지)와 blocked_kind를 넣는다 — 답(대표의 답이 있어야 함)·서류(서류를 받아야 함)·도구(도구가 고장 나거나 없음)·엇갈림(다른 팀 결과나 서류와 어긋남)·정함(누가 어떤 차례로 할지 정해야 함). 억지로 채우지 않는다.\n'
     + '- 서식(office_form)·장부(case_ledger) 같은 사건 도구는 사건을 이어야 돈다. 사건이 없다고 나오거나 목록에 없으면 「도구가 없다」고 멈추지 말고 case_link로 그 사건을 이은 뒤 쓴다. 이을 사건이 없는 일이면 그렇게 적는다.\n'
     + '- 신고 제출·고객에게 보내기·돈·지우기·사건 완료와 취소·운영 반영은 대표만 한다. 준비까지만 하고, 무엇이 남았는지 result에 적는다. 이 자리에는 [실행] 카드를 누를 분이 없으니 카드로 넘기지 않는다.\n'
@@ -591,6 +595,34 @@ function or_tool_(input, body) {
   if (d === 'move' || d === 'drop') { var x = d === 'move' ? or_move_(i.id, i.team) : or_drop_(i.id); return x.success ? { ok: true, 지시: or_view_(x.row) } : { ok: false, error: x.message }; }
   return { ok: false, error: 'do는 create·list·report·answer·move·drop·seat 가운데 하나(due는 ' + og_nm_('chief') + ' 자리에서만)' };
 }
+// [2027-01-02] 인사실의 점검 지시(대표 결정) — 인사실은 보고에 「[점검 지시] 모든 팀」이나 「[점검 지시] 양도팀, 서류팀」 한 줄만 적고, 지시는 GAS가 정해진 글로 낸다.
+//  팀만 고를 수 있어 사건 처리 같은 다른 지시는 내지 못한다. 이레 안에 점검을 받은 팀과 점검이 열려 있는 팀은 건너뛴다(돈이 드니 되풀이하지 않게)
+var OR_AUDIT_LOG_ = '점검 지시로 받음', OR_AUDIT_DAYS_ = 7, OR_AUDIT_MAX_ = 5, OR_AUDIT_RE_ = /^[ \t>*-]*\[점검 지시\][ \t]*(.+)$/m;
+var OR_AUDIT_TEXT_ = '매뉴얼의 「맡는 일」을 하나씩 짚어 실제로 한 것, 안 한 것, 시작되지 않는 것을 기록을 근거로 보고하라. 밀린 일은 지금 하지 말고 무엇이 왜 밀렸는지 적어라. 고치기, 보내기, 신고는 하지 말고 보고 글로만 내라.';
+function or_isAudit_(o) { return String((o && o.log) || '').split('\n')[0].indexOf(OR_AUDIT_LOG_) >= 0; }
+function or_hrAudit_(o) {
+  if (o.team !== og_nm_('hr') || o.par || or_isAudit_(o)) return null;
+  var m = OR_AUDIT_RE_.exec(String(o.result || '')); if (!m) return null;
+  var said = m[1].replace(/[*.]+\s*$/, '').trim(), no = [], pick = [], skip = [], sent = [];
+  var can = function (t) { return t.ready && t.name !== o.team && t.name !== og_nm_('judge'); };
+  if (/^(모든|전체)\s*(팀|부서|자리)$/.test(said)) pick = or_teams_().filter(can);
+  else said.split(/[,、·]/).forEach(function (n) { n = n.trim(); if (!n) return; var t = or_teamByName_(n); if (!t || !can(t)) no.push(n); else if (!pick.some(function (p) { return p.name === t.name; })) pick.push(t); });
+  if (oc_isClock_(o) && pick.length > OR_AUDIT_MAX_) { pick.slice(OR_AUDIT_MAX_).forEach(function (t) { no.push(t.name); }); pick = pick.slice(0, OR_AUDIT_MAX_); } // 저절로 시작한 점검은 다섯 곳까지 — 모든 팀은 대표가 시키셨을 때만(돈)
+  var since = or_day_(-OR_AUDIT_DAYS_);
+  var r = or_edit_(false, function (rows, b) {
+    pick.forEach(function (t) {
+      if (rows.some(function (x) { return x.team === t.name && or_isAudit_(x) && x.status !== '거둠' && (or_isOpen_(x) || String(x.at).slice(0, 10) > since); })) { skip.push(t.name); return; }
+      var k = { id: or_nextId_(rows), at: or_now_(), text: OR_AUDIT_TEXT_, team: t.name, help: '', out: or_out_(OR_AUDIT_TEXT_), due: or_due_(OR_AUDIT_TEXT_, '보통'), pri: '보통', status: '받음', result: '', files: '', why: '', caseId: '', job: '', log: '', src: '', par: '', wait: '' };
+      or_log_(k, OR_AUDIT_LOG_ + ' — ' + o.team + ' ' + o.id); rows.push(k); or_put_(b.sh, k); sent.push(t.name);
+    });
+    var me = or_find_(rows, o.id);
+    if (me) { or_log_(me, '점검 지시 ' + sent.length + '곳' + (skip.length ? ' · 점검 중이거나 이레 안에 한 곳 ' + skip.length : '') + (no.length ? ' · 못 낸 곳 ' + no.join(', ').slice(0, 200) : '')); or_put_(b.sh, me); }
+    return { success: true };
+  });
+  if (r && r.error) console.error('점검 지시를 못 냄 ' + o.id + ': ' + r.error);
+  if (sent.length) or_kick_();
+  return { sent: sent, skip: skip, no: no };
+}
 // [2026-12-31] 팀끼리 바로 부탁하기(업무분장표 「협조하는 법」·위임전결규정 5절) — 부탁받은 팀이 끝내면 그 결과를 들고 부탁한 일이 이어진다
 //  한 지시에 두 번까지, 부탁받은 일에서 또 부탁하지는 않는다(일이 끝없이 불어나 돈이 드는 것을 막음)
 var OR_ASK_MAX_ = 2, OR_ASK_LOG_ = '에서 부탁';
@@ -674,16 +706,29 @@ function or_lawStuck_() {
   return or_list_().rows.filter(function (o) { return o.status === '막힘' && o.pri === '법정기한'; }).map(function (o) { return o.id + ' ' + o.team + '(기한 ' + o.due.slice(5) + ')'; });
 }
 
+// [2027-01-02] 같은 번호가 둘이면(지시-0067 — 계약수금팀과 성능개발팀) 뒤 줄의 결과가 앞 줄로 가거나 버려진다. 아직 시작하지 않은 줄에 새 번호를 준다.
+//  부탁받은 줄(par)은 부탁한 지시가 그 번호를 기다리므로 그대로 둔다. 고를 수 없으면 세무사님께 알린다
+function or_twin_(rows, b) {
+  var by = {}, n = 0; rows.forEach(function (o) { if (o.id) (by[o.id] = by[o.id] || []).push(o); });
+  Object.keys(by).forEach(function (id) {
+    var l = by[id], left = l.length - 1; if (!left) return;
+    l.slice().reverse().forEach(function (o) { if (!left || o.status !== '받음' || o.job || o.par) return; o.id = or_nextId_(rows); or_log_(o, '번호가 ' + id + '와 겹쳐 ' + o.id + '로 바꿈'); or_put_(b.sh, o); left--; n++; });
+    if (left && l.filter(or_isOpen_).length) { try { awNoticeAdd_('업무지시', id + ' 번호가 두 줄에 있습니다(' + l.map(function (o) { return o.team; }).join(', ') + ') — 장부에서 한 줄의 번호를 바꿔 주세요', '', 'or_twin' + id, false); } catch (e) {} }
+  });
+  return n;
+}
 // ---------- 1분 점검에 얹음(새 예약 없음) — 열린 지시가 있으면 10분마다, 없으면 한 시간마다(시트에 직접 적으신 줄), 방금 바뀌었으면 바로 ----------
 function or_tick_() {
   var p = or_props_();
   if (!p.getProperty(OR_PROP_)) return null;
+  if (typeof oc_tick_ === 'function') try { var oc = oc_tick_(); if (oc && oc.error) console.error('때맞춰 시작 실패: ' + oc.error); } catch (e) { console.error('때맞춰 시작 실패: ' + e.message); } // [2027-01-02] OrgClock.js
   var c = CacheService.getScriptCache(), kick = c.get('or_kick');
   if (!kick && c.get('or_tick')) return null;
   c.put('or_tick', '1', +p.getProperty(OR_OPEN_PROP_) > 0 ? 600 : 3600);
   if (kick) c.remove('or_kick');
   var ended = [], stop = [], ways = [], after = [], n = 0;
   var r = or_edit_(false, function (rows, b) {
+    n += or_twin_(rows, b);
     rows.forEach(function (o) {
       var ch = false;
       if (!o.id) { // 시트에 직접 적으신 줄
@@ -1006,6 +1051,8 @@ function or_from_(o) {
   var first = String(o.log || '').split('\n')[0];
   if (o.par) return o.par + (or_isAsk_(o) ? OR_ASK_LOG_ : '에서 나눔');
   if (first.indexOf(OR_ESC_LOG_) >= 0) return 'GAS가 올림';
+  if (or_isAudit_(o)) return og_nm_('hr');
+  if (oc_isClock_(o)) return '매뉴얼의 때';
   if (first.indexOf(OR_SEAT_LOG_) >= 0) return '사건 담당자';
   return /^tg:/.test(o.src) ? '넥스 봇' : /^conv:/.test(o.src) ? '넥스 창' : '화면·장부';
 }
@@ -1017,6 +1064,7 @@ function or_after_(o) {
   catch (e) { console.error('업무지시 돌려주기 실패 ' + o.id + ': ' + (e && e.message || e)); }
 }
 function or_done_(o) {
+  or_hrAudit_(o);
   if (/^plan:/.test(o.wait) && or_isChief_(o.team)) return or_splitGo_(o, false);
   var gas = String(o.log).split('\n')[0].indexOf(OR_ESC_LOG_) >= 0;
   if (gas) { // 올린 일 가운데 풀지 못한 것은 의견을 붙여 세무사님께
