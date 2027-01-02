@@ -712,7 +712,7 @@
   var NXAI_REQUEST_MAX_MESSAGES = 60;
   function nxAiTrimForRequest_(msgs){
     // [2026-12-01 짐 줄이기 ㉣] 세무사님 「권장대로 만들고 커푸배하라」 — 넥스 미리 읽기·물음 풀기·중요한 순간·GAS 저절로 정리 같은 자동 알림은
-    //  넥스에게 최근 3개만 싣는다(조주형 사건은 지난 대화 59개 중 31개가 자동 알림이었다). 화면·대화 기록에는 그대로 둔다.
+    //  넥스에게 최근 3개만 싣는다(고객N26 사건은 지난 대화 59개 중 31개가 자동 알림이었다). 화면·대화 기록에는 그대로 둔다.
     //  알림 속 사실은 장부·검토서에 있고 넥스는 필요하면 장부로 본다. [⚡ 사건 처리] 요약 줄은 자동 알림이 아니라 그대로 싣는다.
     //  최근 말 묶음(NXAI_REQUEST_MAX_MESSAGES)을 먼저 자른 뒤 그 안에서 거른다 — 먼저 거르면 더 오래된 긴 말이 딸려 들어와 오히려 늘었다(시험에서 찾음).
     var out = msgs.slice(-NXAI_REQUEST_MAX_MESSAGES);
@@ -1284,7 +1284,7 @@
     return callGas('ai_conv_save', { conversation: {
       id: convAtSave.id, title: convAtSave.title, caseId: convAtSave.caseId, caseName: convAtSave.caseName, roomPid: convAtSave.roomPid || '', roomName: convAtSave.roomName || '',
       caseFolderId: convAtSave.caseFolderId, casePath: convAtSave.casePath, sourceFileId: convAtSave.sourceFileId || '', messages: convAtSave.messages.slice(-NXAI_MAX_MESSAGES),
-      browsed: convAtSave.browsed || [], // [2026.11.04 전용택 — 넥스 암산 원인] 열람한 계산기 분야를 대화와 함께 저장
+      browsed: convAtSave.browsed || [], // [2026.11.04 고객N11 — 넥스 암산 원인] 열람한 계산기 분야를 대화와 함께 저장
       baseUpdatedAt: convAtSave.updatedAt || '' // [2026.11.13 PC 여러 창 ④] 이 창이 마지막으로 불러오거나 저장한 시각 — 서버가 그 뒤 다른 창이 저장했으면 덮어쓰지 않는다
     } }).then(function(res){
       if (res && res.conflict) return nxAiMergeServerAndResave_(convAtSave);
@@ -3293,7 +3293,7 @@
       nxAiPvNavigate_({ folderId: nxAiPvFolder.folderId });
     }
 
-    // [2026.11.04 전용택 — 넥스 암산 원인] 서버가 알린 열람 분야를 대화에 기억(다음 요청에도 계산기가 열림) · 기능 부족 신고가 실제로 기록됐을 때만 📣 표 · 보고서 세액이 저장본에 없으면 붉은 표
+    // [2026.11.04 고객N11 — 넥스 암산 원인] 서버가 알린 열람 분야를 대화에 기억(다음 요청에도 계산기가 열림) · 기능 부족 신고가 실제로 기록됐을 때만 📣 표 · 보고서 세액이 저장본에 없으면 붉은 표
     actions.forEach(function(a){
       if (!a) return;
       if (a.type === 'calc_browsed' && a.category){

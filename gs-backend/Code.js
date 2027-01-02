@@ -227,7 +227,7 @@ const TAX_TOOL_TO_CATEGORY_ = (function () {
 // 분야를 모은다 — 한 번 열람한 분야는 같은 턴의 다음 라운드부터 그 분야 계산기가 실제로
 // 호출 가능해진다(반대로 다음 "턴"이 되면, 즉 최종 응답이 나가고 새 질문이 시작되면 초기화됨
 // — body.messages는 그 턴에서 새로 시작하는 배열이라 자연히 리셋된다).
-// [2026.11.04 전용택 사건 — 넥스 암산 원인] 화면은 대화를 저장할 때 넥스 답의 글자만 남기고 도구 호출 기록을 버린다 → 다음 요청엔 열람 기록이 없어
+// [2026.11.04 고객N11 사건 — 넥스 암산 원인] 화면은 대화를 저장할 때 넥스 답의 글자만 남기고 도구 호출 기록을 버린다 → 다음 요청엔 열람 기록이 없어
 //  계산기가 다시 빠졌고, 넥스는 "다음 요청부터 계산 가능"이라 약속해 놓고 도구가 없자 암산 표를 "계산기 실행값"이라 적었다(10-22·11-03 두 번).
 //  → ② 화면이 열람한 분야를 대화에 기억해 문맥(context.browsedCategories)으로 보내면 그대로 연다(같은 대화에선 다시 열람할 필요 없음)
 //  → ③ 사건이 연결된 대화는 그 사건 세목의 계산기 분야를 처음부터 연다(양도 사건 → 양도소득세 분야 — 열람 단계 없이 바로 계산)
@@ -901,7 +901,7 @@ function ai_convSave(body) {
       roomPid: c.caseId ? '' : String(c.roomPid || ''),
       roomName: c.caseId ? '' : String(c.roomName || '').slice(0, 40),
       updatedAt: now,
-      // [2026.11.04 전용택 — 넥스 암산 원인] 이 대화에서 열람한 계산기 분야 — 다음 요청에도 계산기가 열려 있게 화면이 문맥으로 보낸다
+      // [2026.11.04 고객N11 — 넥스 암산 원인] 이 대화에서 열람한 계산기 분야 — 다음 요청에도 계산기가 열려 있게 화면이 문맥으로 보낸다
       browsed: (Array.isArray(c.browsed) ? c.browsed : []).map(String).filter(function (k, i, a) { return k && a.indexOf(k) === i; }).slice(0, 10),
       messages: c.messages.slice(-AI_CONV_MAX_MESSAGES_)
     };
@@ -4065,9 +4065,9 @@ function withLock_(waitMs, fn) {
     lock.releaseLock();
   }
 }
-// [2026.11.12 박영랑 사건] 잠금을 못 얻으면 예외를 던지는 판 — 돌려주는 값을 보지 않고 "하고 끝" 식으로 부르는 자리용.
+// [2026.11.12 고객N8 사건] 잠금을 못 얻으면 예외를 던지는 판 — 돌려주는 값을 보지 않고 "하고 끝" 식으로 부르는 자리용.
 //  withLock_는 잠금 실패를 { error }로 돌려주기만 해서, 결과를 안 보는 호출(뒷일 case_folder의 폴더ID 적기 등)은 실패를 "잘 끝남"으로
-//  넘겼다 — 박영랑 사건의 폴더·고객창구는 만들어졌는데 사건 줄에 폴더ID가 안 적혀 채팅창에 폴더가 뜨지 않았고 실패 목록에도 안 남음.
+//  넘겼다 — 고객N8 사건의 폴더·고객창구는 만들어졌는데 사건 줄에 폴더ID가 안 적혀 채팅창에 폴더가 뜨지 않았고 실패 목록에도 안 남음.
 function withLockStrict_(waitMs, fn) {
   const r = withLock_(waitMs, function () { return { __ok: true, v: fn() }; });
   if (!r || r.__ok !== true) { const why = (r && r.error) || '저장 잠금을 얻지 못했습니다.'; console.error('withLockStrict_: ' + why); throw new Error(why); }
@@ -7942,7 +7942,7 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
 
   // [2026.10.29 넥스 도구 결과 보장 — 세무사님 "땜질하지 말고 근본적으로 수정하라"] 예전엔 결과를 만들 도구를 손으로 적은 이름 명단(147개)으로 골랐다.
   //  10-28에 넣은 사건 장부(case_ledger)·토지 정보(lookup_land_info)·카카오 주소(search_address_kakao)가 명단에서 빠져, 넥스가 부르면 결과 없이
-  //  다음 요청이 나가 AI 서버가 "tool_use … without tool_result"로 거절했다(10-29 강문영 사건 "이 사건 검토하자"). 이제 명단 없이 넥스가 부른 도구는 전부
+  //  다음 요청이 나가 AI 서버가 "tool_use … without tool_result"로 거절했다(10-29 고객N4 사건 "이 사건 검토하자"). 이제 명단 없이 넥스가 부른 도구는 전부
   //  아래로 가고, 처리 코드가 없는 이름은 실패 결과가 돌아간다. (웹 검색 등 AI 서버가 직접 돌리는 도구는 server_tool_use라 여기 해당 없음)
   const cmpOn_ = typeof NX_CMP_ !== 'undefined' && !!NX_CMP_; // [2026-12-30 나-2] 두 답 견주기
   const toolUseBlocks = (result.content || []).filter(function (b) {
@@ -8127,7 +8127,7 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
 
       if (block.name === 'browse_tax_calculators') {
         const resultObj = toolBrowseTaxCalculators(block.input && block.input.category, !!toolPick_);
-        // [2026.11.04 전용택 — 넥스 암산 원인] 열람한 분야를 화면이 대화에 기억하게 알린다(다음 요청에도 context.browsedCategories로 돌아와 계산기가 계속 열림)
+        // [2026.11.04 고객N11 — 넥스 암산 원인] 열람한 분야를 화면이 대화에 기억하게 알린다(다음 요청에도 context.browsedCategories로 돌아와 계산기가 계속 열림)
         if (resultObj && resultObj.success) clientActions.push({ type: 'calc_browsed', category: resultObj.category, label: resultObj.label });
         return { type: 'tool_result', tool_use_id: block.id, content: JSON.stringify(resultObj) };
       }
@@ -8323,7 +8323,7 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
 
       if (block.name === 'report_capability_gap') {
         const resultObj = commReportGap_(block.input || {});
-        // [2026.11.04 전용택 — 넥스 "신고해 두었다"고 말만 함] 파일 저장(file_saved)처럼 실제로 신고가 기록됐을 때만 서버가 화면에 표를 보낸다 — 넥스 말이 아니라 이 표가 근거
+        // [2026.11.04 고객N11 — 넥스 "신고해 두었다"고 말만 함] 파일 저장(file_saved)처럼 실제로 신고가 기록됐을 때만 서버가 화면에 표를 보낸다 — 넥스 말이 아니라 이 표가 근거
         if (resultObj && resultObj.success) clientActions.push({ type: 'gap_reported', want: String((block.input || {}).userWanted || '').slice(0, 120), urgent: !!(block.input || {}).urgent });
         // [2026.10.30 1단계 신고 한 길] 사건이 연결된 대화면 사건처리 주간 점검표가 읽는 빠진 도구 기록에도 함께 남긴다(옛 지휘의 report_tool_gap 자리)
         if (nxCaseId_ && typeof caseProcAiLogGaps_ === 'function') { try { const cg = job_findCase_(nxCaseId_); const gi = block.input || {}; if (cg) caseProcAiLogGaps_(cg, [{ want: String(gi.userWanted || '').slice(0, 200), kind: '대화창 넥스 신고', tool: String(gi.neededTool || '').slice(0, 120), situation: String(gi.whyBlocked || '').slice(0, 200) }]); } catch (e) { resultObj.사건기록 = '사건처리 빠진 도구 기록 실패: ' + e.message; } }
@@ -9097,7 +9097,7 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
           try {
             const cc = job_findCase_(nxCaseId_);
             if (cc) citeRes = citeCheck_(cc, citeStripTable_(block.input.content));
-            // [2026.11.04 전용택 — 암산 검문] 조문·판례만 보던 근거 확인에 세액 숫자 대조를 붙인다 — 보고서 속 세액이 이 사건 계산 저장본에 없으면 ❌(넥스가 암산한 숫자)
+            // [2026.11.04 고객N11 — 암산 검문] 조문·판례만 보던 근거 확인에 세액 숫자 대조를 붙인다 — 보고서 속 세액이 이 사건 계산 저장본에 없으면 ❌(넥스가 암산한 숫자)
             if (cc && citeRes && !citeRes.error && typeof citeTaxFigures_ === 'function') { try { citeRes.tax = citeTaxFigures_(cc, block.input.content); } catch (e2) { citeRes.tax = null; } }
           } catch (e) { citeRes = { error: String(e && e.message || e) }; }
         }
@@ -9166,7 +9166,7 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
       try {
         ledgerToolLogPut_(nxCaseId_, toolUseBlocks.map(function (b, i) {
           const r = toolResults[i] || {}, s = typeof r.content === 'string' ? r.content : '';
-          const bad = !!r.is_error || /^\s*\{\s*"(error|오류)"/.test(s) || /"ok"\s*:\s*false|"refused"\s*:\s*true|"반영"\s*:\s*"(넣지 않음|거절|바꾸지 않음)/.test(s.slice(0, 600)); // [2026.11.04 한 길] 거절·실패도 실패로 센다(전용택 15:03 file_read 실패 4건이 ok로 남았음)
+          const bad = !!r.is_error || /^\s*\{\s*"(error|오류)"/.test(s) || /"ok"\s*:\s*false|"refused"\s*:\s*true|"반영"\s*:\s*"(넣지 않음|거절|바꾸지 않음)/.test(s.slice(0, 600)); // [2026.11.04 한 길] 거절·실패도 실패로 센다(고객N11 15:03 file_read 실패 4건이 ok로 남았음)
           const gi = b.input || {};
           return { tool: b.name, ok: !bad, why: bad ? s.replace(/^\s*\{\s*"(error|오류)"\s*:\s*"?/, '').slice(0, 140) : '', gap: /^(report_capability_gap|report_tool_gap)$/.test(b.name) ? [gi.userWanted || gi.want, gi.neededTool || gi.whyBlocked].filter(Boolean).join(' — ').slice(0, 160) : '' };
         }));
@@ -16587,7 +16587,7 @@ function work_createCase0_(params) {
     //  화면 작업관리 새 사건이 이 길을 쓴다. 넥스·의뢰메모처럼 만든 뒤 바로 폴더에 파일을 넣는 길은 예전처럼 기다린다(폴더뒤로 없음)
     const reqLater_ = (params.의뢰서 && typeof params.의뢰서 === 'object') ? params.의뢰서 : null;
     const folderLater = !!params.폴더뒤로 && upType !== '상담' && (!reqLater_ || JSON.stringify(reqLater_).length < 8000); // [2026.11.03] 의뢰서 글이 크면(뒷일 적는 칸 9KB 한도) 예전처럼 바로
-    // [2026.11.04 넥스 운영 시험 E] 이미 있는 폴더(params.폴더ID — 넥스가 의뢰서를 읽은 그 폴더)를 주면 새 폴더를 만들지 않고 그 폴더에 표준 하위 폴더만 갖춘다(「임채원(임채원)_양도_자문」 빈 폴더가 또 생기던 것)
+    // [2026.11.04 넥스 운영 시험 E] 이미 있는 폴더(params.폴더ID — 넥스가 의뢰서를 읽은 그 폴더)를 주면 새 폴더를 만들지 않고 그 폴더에 표준 하위 폴더만 갖춘다(「홍길동(홍길동)_양도_자문」 빈 폴더가 또 생기던 것)
     const givenFolderId_ = sanitizeDriveId_(String(params.폴더ID || '').trim());
     newRow[col.폴더ID] = (upType === '상담' || folderLater) ? '' : givenFolderId_ ? work_adoptCaseFolder_(givenFolderId_, upType) : work_getOrCreateCaseFolder_(사건명, upType);
     newRow[col.생성일] = now;
@@ -17895,7 +17895,7 @@ function work_linkCaseFolder(params) {
     const found = work_findCaseRow_(sheet, col, caseId);
     if (!found) return { success: false, message: '존재하지 않는 사건입니다.' };
     if (String(found.row[col.폴더ID] || '').trim()) {
-      // [2026.11.12 박영랑 사건] 같은 폴더가 이미 이어져 있고 접속코드만 빈 줄이면 그 폴더의 고객창구를 잇는다(다른 폴더면 예전처럼 거절)
+      // [2026.11.12 고객N8 사건] 같은 폴더가 이미 이어져 있고 접속코드만 빈 줄이면 그 폴더의 고객창구를 잇는다(다른 폴더면 예전처럼 거절)
       if (String(found.row[col.폴더ID]).trim() === folderId && !String(found.row[col.my_report_id] || '').trim()) {
         const rid = my_reportIdByFolder_(folderId);
         if (rid) { sheet.getRange(found.rowIndex, col.my_report_id + 1).setValue(rid); try { work_valuesDirty_(); } catch (e) {} return { success: true, folderId: folderId, my_report_id: rid, note: '접속코드만 이음' }; }
@@ -17912,7 +17912,7 @@ function work_linkCaseFolder(params) {
     }
     try { DriveApp.getFolderById(folderId); } catch (err) { return { success: false, message: '폴더를 찾을 수 없습니다: ' + err.message }; }
     sheet.getRange(found.rowIndex, col.폴더ID + 1).setValue(folderId);
-    // [2026.11.12 박영랑 사건] 그 폴더로 이미 만들어진 고객창구(접속코드)가 있으면 같이 잇는다 — 뒷일이 폴더·창구를 만들고 사건 줄만 못 적은 경우,
+    // [2026.11.12 고객N8 사건] 그 폴더로 이미 만들어진 고객창구(접속코드)가 있으면 같이 잇는다 — 뒷일이 폴더·창구를 만들고 사건 줄만 못 적은 경우,
     //  창구를 새로 만들지 않고 있는 것을 그대로 쓴다(둘이면 고객이 받은 접속코드가 어긋남).
     let reportId = '';
     if (!String(found.row[col.my_report_id] || '').trim()) {
@@ -18067,7 +18067,7 @@ function toolCreateWorkCase(input, contextPath) {
   const 사건명 = String(input.caseName || (contextPath && contextPath[1]) || '').trim();
   if (!고객명 || !사건명) return { error: '고객명과 사건명이 필요합니다. 사용자에게 확인해주세요.' };
   // [2026.11.04 넥스 운영 시험] 서버는 사건명을 「고객명(납세자)_세목_업무유형」으로 스스로 만들고 그 이름의 폴더를 찾거나 새로 만든다 —
-  //  넥스가 준 caseName(이미 있는 폴더 이름)·업무유형·납세자가 안 넘어가 「윤정애(윤정애)_상속」 같은 빈 폴더가 따로 생겼다(가상사건 넷 모두).
+  //  넥스가 준 caseName(이미 있는 폴더 이름)·업무유형·납세자가 안 넘어가 「홍길동(홍길동)_상속」 같은 빈 폴더가 따로 생겼다(가상사건 넷 모두).
   //  → caseName이 「고객명(납세자)_세목_업무유형」 꼴이면 거기서 납세자·업무유형(·고객명)을 읽어 넘기고, 그 이름의 폴더가 이미 있으면 그 폴더를 사건에 잇는다.
   let 납세자 = String(input.taxpayer || '').trim(), 업무유형 = String(input.workType || '').trim();
   const m = 사건명.match(/^(.+?)\((.+?)\)_(양도|증여|상속|불복|사업)(?:_(자문|신고|상담|불복|경정|조사|기타))?$/);
@@ -25613,7 +25613,7 @@ function caseProcParsed_(f, cache, canParse) {
     const text = tc_docText_(f);
     if (TC_NO_NEW_OCR_ && !text) return null; // 새 글자인식을 멈춘 동안의 빈 글자를 "글자 없음"으로 기억하지 않는다
     if (!text || !String(text).trim()) s.nt = true; // 글자를 하나도 못 읽음(그림만·흐린 사진)
-    // [2026.10.28] 읽은 글자 수·첫 줄을 남긴다 — 장부의 서류 역할 줄에 "무엇을 얼마나 읽었나"가 보이게(배애란: 암호 잠긴 PDF를 "글자는 읽음"으로 보고한 사건 — 읽은 것이 무엇인지 아무도 볼 수 없었다)
+    // [2026.10.28] 읽은 글자 수·첫 줄을 남긴다 — 장부의 서류 역할 줄에 "무엇을 얼마나 읽었나"가 보이게(고객N2: 암호 잠긴 PDF를 "글자는 읽음"으로 보고한 사건 — 읽은 것이 무엇인지 아무도 볼 수 없었다)
     s.n = text ? String(text).length : 0; s.head = text ? String(text).replace(/\s+/g, ' ').trim().slice(0, 120) : '';
     if (text) {
       if (docIsChecklist_(text)) s.checklist = true; // [2026.10.17 묶음11] 준비서류 안내 목록 — 장부에 '제외(안내)'로
@@ -26170,7 +26170,7 @@ function cpfPageMarks_(t) {
 }
 function cpfPageAt_(marks, at) { let p = null; for (let i = 0; i < marks.length && marks[i].at <= at; i++) p = marks[i].p; return p; }
 // [2026.11.01 종합 컨설팅 점검 ②] job이 만든 의뢰서 틀(첫머리 "<!-- 바탕 템플릿")의 괄호 안내·> 안내 줄·주석·값 없는 칸은 사실이 아니다 —
-//  같은 길이 빈칸으로 지워(글자 위치 그대로) 칸 이름과 적힌 값만 남긴다. 예전엔 빈 틀의 「증여재산공제 해당 구분(배우자 6억원/…)」이 사실 「배우자 6억원」으로 들어갔다(강문영 10-30)
+//  같은 길이 빈칸으로 지워(글자 위치 그대로) 칸 이름과 적힌 값만 남긴다. 예전엔 빈 틀의 「증여재산공제 해당 구분(배우자 6억원/…)」이 사실 「배우자 6억원」으로 들어갔다(고객N4 10-30)
 function cpfBlankTemplateHelp_(t) {
   if (!/<!--\s*바탕 템플릿/.test(t.slice(0, 400))) return t;
   const sp = function (s) { return s.replace(/[^\n]/g, ' '); };
@@ -26985,7 +26985,7 @@ function caseProcEvidence_(c, body) {
   const vatDocs0 = docs.filter(function (f) { return f.p && !f.p.t && f.p.vat; }); // [2026.10.16 1:1 고객W]
   if (vatDocs0.length) lines.push('부가가치세 신고 자료 ' + vatDocs0.length + '개(매입세액 공제·환급 여부 — 분양 취득가액의 부가세 판단 근거): ' + vatDocs0.map(function (f) { return f.name; }).join(', '));
   // [2026.10.28] 서류 → 역할 → 칸: 모든 서류의 역할을 장부에 적는다. 종류를 못 정한 서류는 "이 서류가 무엇인지"가 물어볼 것으로 서고(넥스가 읽어 정하거나 세무사님이 고름),
-  //  그것이 풀리기 전엔 칸 질문(미확보)을 내지 않는다(배애란: 못 정한 서류 1개를 조용히 버리고 칸 질문 8개를 낸 것이 원인)
+  //  그것이 풀리기 전엔 칸 질문(미확보)을 내지 않는다(고객N2: 못 정한 서류 1개를 조용히 버리고 칸 질문 8개를 낸 것이 원인)
   try { ledgerDocRoles_(c, docs, unkind.concat(noText)); } catch (e) { console.error('장부 서류 역할 반영 실패: ' + (e && e.message || e)); }
   if (unkind.length) lines.push('종류를 정하지 못한 서류 ' + unkind.length + '개(서류 규칙에 맞는 모양이 없음 — 칸에 자동으로 넣지 않음, 장부 "서류 역할"에서 정하거나 넥스가 읽어 정함): ' + unkind.slice(0, 10).map(function (f) { return f.name + (f.p && typeof f.p.n === 'number' ? '(읽은 글자 ' + f.p.n + '자' + (f.p.head ? ' · "' + String(f.p.head).slice(0, 40) + '…"' : '') + ')' : ''); }).join(', ') + (unkind.length > 10 ? ' 외 ' + (unkind.length - 10) + '개' : ''));
   // [2026.10.15 1:1] 그 밖의 파일도 전부 — 읽은 것·못 읽은 것을 이름으로(말없이 건너뛰지 않음)

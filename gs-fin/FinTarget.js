@@ -116,7 +116,7 @@ function finTgContractParse_(text, name) {
   while ((am = reA.exec(t)) && amts.length < 8) { var v = Number(String(am[1] || am[2]).replace(/,/g, '')); if (v >= 1000000 && amts.indexOf(v) === -1) amts.push(v); }
   return { 종류: kind, 당사자: parties, 날짜: dates, 금액: amts, 차례짐작: orderGuess };
 }
-// 같은 사람인가 — 글자인식이 한 글자를 틀린 이름(「조만덕」 → 「조만먹」)도 같은 사람 후보로(세 글자 이상·한 글자만 다름)
+// 같은 사람인가 — 글자인식이 한 글자를 틀린 이름(「고객BB」 → 「한 글자 다른 이름」)도 같은 사람 후보로(세 글자 이상·한 글자만 다름)
 function finTgNameNear_(a, b) {
   if (finRvNameLike_(a, b)) return true;
   a = finRvNorm_(a); b = finRvNorm_(b); if (a.length < 3 || a.length !== b.length) return false;

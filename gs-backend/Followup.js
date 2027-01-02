@@ -176,7 +176,7 @@ function followupReadText_(file) {
   return file.getBlob().getDataAsString('UTF-8').replace(/^﻿/, '');
 }
 
-// [2026.12.31] 세무사님 "조주형사건은 보류사건이잖아?" → "보류 사건 메모도 빼고" — 넥스 줄이 가리키는 사건이 보류·완료·취소면 rest(화면·건수에서 뺌). 파일의 줄은 그대로라 다시 진행으로 바꾸면 도로 나온다.
+// [2026.12.31] 세무사님 "고객N26사건은 보류사건이잖아?" → "보류 사건 메모도 빼고" — 넥스 줄이 가리키는 사건이 보류·완료·취소면 rest(화면·건수에서 뺌). 파일의 줄은 그대로라 다시 진행으로 바꾸면 도로 나온다.
 //  사건 찾기: 절 제목이 사건명과 같으면 그 사건, 아니면 절 제목·글에 고객 이름(괄호 앞, 세 글자부터)이 든 사건들 — 하나라도 진행 중이거나 사건을 못 찾으면 빼지 않는다.
 function followupRest_(items) {
   var nex = items.filter(function (x) { return !x.done && /^\[넥스\]/.test(x.text) && x.waiting !== 'claude'; });

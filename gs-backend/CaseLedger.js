@@ -5,7 +5,7 @@
 //   부족한 정보는 물어보거나 확보할 증빙으로 분류하자는 거 아닌가? 확인되지 않은 정보중에 추정치나 가정치를 넣어서 진행할 수도 있고 말야."
 // 세무사님 원문(10-19): "변수담당은 ai이고 상수담당은 gas라고 생각하자."
 // 세무사님 원문(10-15): 수집·반영·소통 3대 약점 → "사실 장부·칸 연결·한곳에서 묻기" 구조 — 그동안 만들지 않고 저장소 7곳(trCalc·trAns·filled·remaining·decisions·valueHist·사건개요)에
-//   땜질만 하다 10-28 김향숙 사건(물건 1건·서류 7장)이 실패("그걸 알면서도 안 만들었다고?"). 이 파일이 그 장부다.
+//   땜질만 하다 10-28 고객N25 사건(물건 1건·서류 7장)이 실패("그걸 알면서도 안 만들었다고?"). 이 파일이 그 장부다.
 //
 // 구조 — 계산기 칸 하나 = 장부 한 줄. 칸 경로는 세액계산기 입력 경로 그대로(서식이 기준):
 //   seller.name · seller.regNo · seller.address · seller.multiHouseCount · seller.isTransferorResident
@@ -629,7 +629,7 @@ function ledgerCalcState_(caseId, over) {
 // 사건분류 글 → 계산기 체크(1세대1주택·비사업용·미등기·주택 수) — 서식의 체크 칸과 같다
 function ledgerApplyClass_(st, cls) {
   const a0 = st.transferAssets[0] || (st.transferAssets.push({ id: 'trc_a1_1', transferContractId: 'trc_c1' }), st.transferAssets[0]);
-  // [2026.11.04 전용택 사건] "비과세"라는 글자만 보고 1세대1주택을 켜던 것 — 사건분류 「수용 등 공익사업 비과세·감면」(토지)에도 1세대1주택이 붙어 양도세가 0원으로 저장됐다.
+  // [2026.11.04 고객N11 사건] "비과세"라는 글자만 보고 1세대1주택을 켜던 것 — 사건분류 「수용 등 공익사업 비과세·감면」(토지)에도 1세대1주택이 붙어 양도세가 0원으로 저장됐다.
   //  1세대1주택 비과세는 그 낱말이 있을 때만, 그리고 수용·공익사업·농지 같은 다른 분류 낱말이 없을 때만 켠다(수용감면은 compensationType 칸이 따로 받는다)
   if (/1세대\s*1주택/.test(cls) || (/비과세/.test(cls) && !/수용|공익|농지|교환|분합|파산/.test(cls))) a0.isOneHouseOneFamily = true;
   // [2026.10.30 E] 사건분류가 주택·입주권·분양권을 말하면 과세대상 구분 칸도 그렇게 — 예전엔 1세대1주택 체크만 하고 구분 칸이 비어 엔진 기본(그 밖 자산)으로
@@ -1041,7 +1041,7 @@ function ledgerTargetPath_(target) {
   return '';
 }
 // GAS 서류 읽기·규칙 정리가 만든 계산기 입력(S.state·S.src·S.cands) → 장부. 값은 서류/규칙(확실), 후보가 갈리는 칸은 물어볼 것.
-//  서류 모순(양도일이 취득일보다 앞섬·양수인 이름 = 양도인)은 값을 믿지 않고 물어볼 것으로 — 혼자 정하지 않는다(10-28 김향숙: 취득계약서가 양도계약 01로 서서 양도일 2019 < 취득일 2022)
+//  서류 모순(양도일이 취득일보다 앞섬·양수인 이름 = 양도인)은 값을 믿지 않고 물어볼 것으로 — 혼자 정하지 않는다(10-28 고객N25: 취득계약서가 양도계약 01로 서서 양도일 2019 < 취득일 2022)
 function ledgerFromGas_(c, S) {
   if (!S || !S.state) return { ok: false, error: '계산기 입력 없음' };
   const st = S.state, src = S.src || {}, cands = S.cands || {}, ops = [];
@@ -1051,7 +1051,7 @@ function ledgerFromGas_(c, S) {
     if (v === '' || v === undefined || v === null || (typeof v === 'object' && !Array.isArray(v) && !Object.keys(v).length)) return;
     if (/^(seller\d*\.|c\d+\.|a\d+\.)/.test(path) && /(^|\.)(id|transferContractId|acquisitionExpenseItems|totalExpenseItems|externalMembers|buyers|provisional|_\w+)$/.test(path)) return;
     const s = String(src[path] || '');
-    if (!s) return; // 출처 없는 값은 계산기 입력의 기본값(양도가액 0·양도 원인 '매매' 등)이지 서류에서 읽은 사실이 아니다 — 장부에 적지 않는다(10-28 배애란: 양도가액 0원이 서류 값으로 섰던 것)
+    if (!s) return; // 출처 없는 값은 계산기 입력의 기본값(양도가액 0·양도 원인 '매매' 등)이지 서류에서 읽은 사실이 아니다 — 장부에 적지 않는다(10-28 고객N2: 양도가액 0원이 서류 값으로 섰던 것)
     if (v === 0 || v === '0') return;
     if (/^(세무사님|🤖|AI 판단|넥스)/.test(s)) return; // 답 저장소에서 온 값은 그 주인이 이미 장부에 적었다
     if (cands[path] && cands[path].length) return; // 후보가 갈리는 칸은 아래에서 물어볼 것으로
@@ -1195,7 +1195,7 @@ function ledgerDocGone_(caseId, files, moved) {
 }
 // ── 질문 = 장부 줄 [2026.10.28 시정 2단계 — 질문 목록 단일화] ──
 // 예전: GAS가 낸 질문은 화면이 받아 서버에 "남은 질문(remaining)"으로 저장해야만 남았고(화면 없이 도는 길 — 넥스 지휘·점검 — 에선 질문이 사라짐),
-//  질문 결정(decisions)은 또 따로, 장부에는 그 일부를 베껴 적었다(ledgerFromQuestions_·ledgerMirrorDecide_). 셋이 어긋나 "답했는데 질문이 안 닫힘"·"같은 답 세 번"이 났다(10-28 김향숙).
+//  질문 결정(decisions)은 또 따로, 장부에는 그 일부를 베껴 적었다(ledgerFromQuestions_·ledgerMirrorDecide_). 셋이 어긋나 "답했는데 질문이 안 닫힘"·"같은 답 세 번"이 났다(10-28 고객N25).
 // 이제: 질문 하나 = 장부 줄. 넣을 칸이 있으면 그 칸 줄(rows[칸].qs[질문id]), 칸이 없는 판단·서류 확인 질문은 질문 줄(rows['q:'+질문id]). 결정은 그 줄의 qd[질문id]와 줄 상태.
 //  사건 처리 저장 파일은 질문·결정을 갖지 않는다 — 저장 입구(caseProcStore_·caseProcPatch_)가 장부로 보내고, 불러오기(caseProcLoad_)는 ledgerQRead_로 붙인다.
 //  칸 값이 세무사님·넥스로 정해지면 그 칸의 질문은 닫힌다(규칙 ⑥ — 질문 목록이 따로 없으니 어긋날 수 없다).

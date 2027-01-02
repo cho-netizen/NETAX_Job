@@ -3356,7 +3356,7 @@ function docBankStmtKindAmtRows_(t, r) {
   if (!/구\s*분/.test(hseg) || !/잔\s*액/.test(hseg) || !/거\s*래\s*일/.test(hseg)) return false;
   var accts = [], ar = /계\s*좌\s*번\s*호\s*[:：]?\s*\[?\s*(\d[\d-]{7,20}\d)/g, a;
   while ((a = ar.exec(flat))) accts.push({ at: a.index, no: a[1] });
-  // 글자인식이 「계좌번호」 낱말을 번호 뒤로 밀어낸 머리글("계좌별거래명세표 285-039996-02-011 구계좌번호 …")도 계좌 경계로
+  // 글자인식이 「계좌번호」 낱말을 번호 뒤로 밀어낸 머리글("계좌별거래명세표 000-000000-00-000 구계좌번호 …")도 계좌 경계로
   var ar2 = /명\s*세\s*(?:표|조\s*회)\s+(\d{2,6}-\d{2,8}-\d{2,8}(?:-\d{1,6})?)/g;
   while ((a = ar2.exec(flat))) if (!accts.some(function (q) { return Math.abs(q.at - a.index) < 200 && q.no === a[1]; })) accts.push({ at: a.index, no: a[1] });
   accts.sort(function (p, q) { return p.at - q.at; });
