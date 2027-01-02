@@ -613,7 +613,7 @@
   body.lay-phone .nxai-head :is(#nxAiToSide, #nxAiHide, #nxAiBarBtn){ display:none !important; }
   /* 세운 태블릿 — 접힌 넥스창 띠에 이름을 쓴다 */
   body.lay-touch:not(.lay-phone):not(.lay-cover) #sideAI:not(.expanded):not(.nxai-away){ width:30px; }
-  body.lay-touch:not(.lay-phone):not(.lay-cover) #sideAI:not(.expanded):not(.nxai-away)::before{ content:"◂ 넥스 펴기"; position:absolute; left:0; right:0; top:50%; transform:translateY(-50%); writing-mode:vertical-rl; margin:auto; width:max-content; color:#f2dfae; font-size:13.5px; font-weight:700; letter-spacing:.06em; }
+  body.lay-touch:not(.lay-phone):not(.lay-tablet):not(.lay-cover) #sideAI:not(.expanded):not(.nxai-away)::before{ content:"◂ 넥스 펴기"; position:absolute; left:0; right:0; top:50%; transform:translateY(-50%); writing-mode:vertical-rl; margin:auto; width:max-content; color:#f2dfae; font-size:13.5px; font-weight:700; letter-spacing:.06em; }
 
   /* [2026.11.01] left:-10px이면 넥스 창 바깥(가려지는 곳)에 놓여 끌리지 않았음 → 창 왼쪽 끝 안으로 */
   .nxai-resize{ position:absolute; left:0; top:0; bottom:-2000px; width:6px; cursor:ew-resize; z-index:2; }

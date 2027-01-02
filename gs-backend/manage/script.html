@@ -1210,15 +1210,16 @@
     bar.style.zIndex = down ? 10001 : 9000; bar.style.pointerEvents = failed.length ? 'auto' : 'none'; // 보내는 동안은 누름이 통과한다(뒤의 단추가 눌리게)
     if (failed.length){
       bar.style.background = '#fff4f3'; bar.style.border = '1px solid #b3261e'; bar.style.color = '#4a1410';
-      bar.innerHTML = (down ? '<div><b>인터넷이 끊겼습니다</b> — 이어지면 저절로 보냅니다</div>' : '') + '<b style="color:#b3261e;">저장 안 됨 ' + failed.length + '건</b>' + (sending.length ? ' · 저장 중 ' + sending.length + '건' : '')
+      var html = (down ? '<div><b>인터넷이 끊겼습니다</b> — 이어지면 저절로 보냅니다</div>' : '') + '<b style="color:#b3261e;">저장 안 됨 ' + failed.length + '건</b>' + (sending.length ? ' · 저장 중 ' + sending.length + '건' : '')
         + failed.slice(0, 4).map(function(j){ return '<div style="overflow-wrap:anywhere;">▪ ' + esc(j.label) + ' — ' + esc(j.err || '') + '</div>'; }).join('')
         + (failed.length > 4 ? '<div>그 밖 ' + (failed.length - 4) + '건</div>' : '')
         + '<div style="margin-top:4px; display:flex; gap:6px;"><button type="button" class="save-btn sm" data-ob-act="retry">다시 보내기</button><button type="button" class="ghost-btn sm" data-ob-act="drop">지우기</button></div>';
+      if (bar._html !== html) bar.innerHTML = bar._html = html; // [2027-01-02] 글이 같으면 다시 그리지 않는다 — 「다시 보내기」를 누르고 떼는 사이에 단추가 바뀌면 누름이 사라졌다
     } else if (down){
-      bar.style.background = '#fff6dd'; bar.style.border = '1px solid #b98a1e'; bar.style.color = '#4a3508';
+      bar._html = ''; bar.style.background = '#fff6dd'; bar.style.border = '1px solid #b98a1e'; bar.style.color = '#4a3508';
       bar.innerHTML = '<b>인터넷이 끊겼습니다</b> — 이어지면 저절로 ' + (sending.length ? '보냅니다(보낼 것 ' + sending.length + '건)' : '보냅니다');
     } else {
-      bar.style.background = '#fff'; bar.style.border = '1px solid var(--line, #d9dde5)'; bar.style.color = 'inherit';
+      bar._html = ''; bar.style.background = '#fff'; bar.style.border = '1px solid var(--line, #d9dde5)'; bar.style.color = 'inherit';
       bar.textContent = '저장 중 ' + sending.length + '건 — 다른 일을 하셔도 됩니다';
     }
     nxOutboxPlace_();
