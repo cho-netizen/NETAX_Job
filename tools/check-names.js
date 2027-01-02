@@ -32,7 +32,8 @@ const TARGETS = [
   { dir: 'gs-backend/manage', re: /\.html$/ },
   { dir: 'app-only', re: /\.(html|js|json|md)$/ },
   { dir: 'm', re: /\.(html|js|json)$/ },
-  { dir: 'docs', re: /\.md$/ },
+  // [2027-01-02] 예전엔 docs 바로 아래 .md만 봐서, docs/_기록 의 .html 문서에 든 고객 실명이 공개 저장소에 그대로 올라갔다 — 아래 폴더까지·글 파일 전부
+  { dir: 'docs', re: /\.(html?|md|txt|json|csv)$/i, deep: true },
   { dir: 'tools', re: /\.(js|json)$/ },
   { dir: 'reftables', re: /\.(json|md)$/ },
   { dir: '.', re: /^index\.html$/ },
@@ -50,7 +51,7 @@ function listFiles() {
   for (const t of TARGETS) {
     const d = path.join(ROOT, t.dir);
     if (!fs.existsSync(d)) continue;
-    for (const f of fs.readdirSync(d)) {
+    for (const f of fs.readdirSync(d, t.deep ? { recursive: true } : undefined)) {
       const rel = path.join(t.dir, f);
       if (rel === SELF || path.normalize(rel) === path.normalize(SELF)) continue;
       const full = path.join(d, f);
