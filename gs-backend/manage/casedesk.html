@@ -100,7 +100,25 @@
   #view-casedesk.slim #cdExtra{ grid-template-columns:repeat(2, minmax(0,1fr)); }
   #view-casedesk.thin #cdExtra{ grid-template-columns:minmax(0,1fr); }
   #cdExtra .cdx-log{ max-height:260px; overflow-y:auto; }
-  #cdExtra input{ max-width:100%; box-sizing:border-box; }
+  #cdExtra :is(input, textarea){ max-width:100%; box-sizing:border-box; }
+  #view-casedesk:not(.thin) #cdExtra > div:has(> #chNewLogFormWrap:not([style*="none"])){ grid-column:span 2; } /* 일지를 적는 동안은 두 칸을 쓴다 */
+  #cdExtra textarea{ font:inherit; font-size:13.5px; line-height:1.5; padding:6px 8px; border:1px solid var(--line); border-radius:6px; background:var(--panel); color:var(--ink); }
+  /* 고객에게 보여주는 동안 — 보던 탭만 크게. 사건 고르기·알림·안쪽 단추·다른 고객 이름은 감춘다 */
+  body.nx-present :is(#cdList, #frList, #cdVGrip, #cdRStrip, #cdVeil, #cdDoc, #cdEdit, #nxSplitBar, #nxTopBand, #nxEumBand, #toast, #cdExtra, #nxOutboxBar, [id*="utboxB"]){ display:none !important; }
+  body.nx-present #view-eumchat:not(.active){ display:none !important; }
+  body.nx-present #nxCaseBar :is(button, a, .cb-pick, .cb-tabs, .cb-strip-host, .cb-meta, #cdNext, #cdMoreMenu){ display:none !important; }
+  body.nx-present #view-casedesk :is(.cd-in, .cd-a, .cd-band, .cd-ans, [data-cd]:not(.cd-doclink)){ display:none !important; }
+  body.nx-present #view-casedesk .cd-doclink{ pointer-events:none; text-decoration:none; }
+  body.nx-present :is(#docsBtnNewFolder, #docsBtnUpload, #docsBtnPdfManager, #docsBtnScan, #docsFab, #docsToolBox, #rwCaseBar, #rwRoot > #toolbar, #docStepper, #taxCalcCaseBar){ display:none !important; } /* 서류·보고서·계산기의 저장·올리기 단추 */
+  /* 글자판이 올라와 낮아진 동안 */
+  body.cd-kbh #nxCaseBar{ display:none !important; }
+  #cdTel{ text-decoration:none; flex:none; align-self:center; } #cdTel[hidden]{ display:none; }
+  body:is(.lay-touch, .lay-phone) #cdTel{ min-height:40px; min-width:52px; display:inline-flex; align-items:center; justify-content:center; box-sizing:border-box; } body:is(.lay-touch, .lay-phone) #cdTel[hidden]{ display:none; }
+  /* 예전 사건창에서 돌아오는 단추 — 휴대폰은 탭 줄이 옆으로 길어 끝에 있으면 안 보인다. 첫 줄로 옮긴다(oldBtn_) */
+  #nxCaseBar .cb-row > #cdOnBtn{ flex:1 0 100%; margin:0 0 4px !important; border-radius:8px; background:var(--navy); color:#fff; }
+  body:not(.cd-desk) #nxCaseBar :is(#cdTel, #cdNext){ display:none; }
+  /* 위아래로 나눈 화면에서 한 줄로 접힌 사건창이 이음챗 위에 비쳤다 */
+  body.nx-split.nx-top-band #view-casedesk{ visibility:hidden; }
   #view-casedesk.thin .cd-stack, #view-casedesk.thin .cd-stack :is(tbody, tr, td){ display:block; width:auto; }
   #view-casedesk.thin .cd-stack tr:first-child{ display:none; }
   #view-casedesk.thin .cd-stack tr{ padding:8px 0; border-bottom:1px solid var(--line); }
@@ -165,6 +183,12 @@
   /* 원본 칸 — 사건창·보고서·계산기 옆에 나란히. 세 창이 아닐 때(폰·태블릿·넥스 크게)는 화면 가득 */
   #cdDoc{ position:fixed; inset:0; z-index:9400; display:flex; flex-direction:column; background:var(--panel); color:var(--ink); font-size:13.5px; box-sizing:border-box; }
   body.cd3 #cdDoc{ left:auto; top:var(--cd-dt, 0px); right:var(--cd-w, 420px); width:var(--cd-dw, 420px); z-index:23; border-left:3px solid #7a8aa6; }
+  body.cd-docv #cdDoc{ left:var(--cd-dvl, 0px); right:auto; width:var(--cd-dvw, 100%); bottom:auto; height:var(--cd-dvh, 48%); z-index:23; border-bottom:3px solid #7a8aa6; }
+  body.cd-docv #centerWork{ margin-top:var(--cd-dvh, 48%); height:calc(100% - var(--cd-dvh, 48%)); }
+  #cdDoc .cdd-vgrip{ display:none; position:absolute; left:0; right:0; bottom:-9px; height:16px; cursor:ns-resize; touch-action:none; z-index:3; } body.cd-docv #cdDoc .cdd-vgrip{ display:block; }
+  #cdDoc .cdd-vgrip::after{ content:""; position:absolute; left:50%; top:6px; width:48px; height:4px; margin-left:-24px; border-radius:2px; background:#7a8aa6; }
+  #cdDoc .cdd-vgrip.dragging{ background:rgba(200,162,68,.45); }
+  body.cd-docv #cdDoc .cdd-rows{ max-height:84px; } body.lay-touch.cd-docv #cdDoc .cdd-head{ padding-left:18px; }
   body.cd3.cd-rfold #cdDoc{ right:28px; }
   body.cd3.cd-docr #cdDoc{ top:0; right:0; width:var(--cd-w, 420px); z-index:25; }
   body.cd3.cd-doc:not(.cd-docr) #centerWork > .view:not(#view-eumchat){ right:var(--cd-dw, 420px); }
@@ -227,18 +251,18 @@
   // ── 켜고 끄기 ─────────────────────────────────────────
   // [2027-01-02] 세무사님 「계속 종전대로 열리는데」 「노트북이다」 — 화면 배율이 큰 노트북은 폭이 1200에 못 미쳐 늘 예전 모양이었다. 마우스·터치패드를 쓰는 기기는 PC 배치(900)부터 켠다. 손가락으로 쓰는 태블릿은 그대로 1200
   // [2027-01-02 정비] 새 상황판은 모든 기기에서 쓴다(커버화면·고객에게 보여주기·이음챗 새 창만 뺌). 세 창으로 펴는 것만 폭을 본다 — PC 배치(900부터)와 눕힌 태블릿(1200부터)
-  function able_(){ var b = document.body.classList; return !b.contains('lay-cover') && !b.contains('nx-present') && !document.documentElement.classList.contains('ec-solo'); }
+  function able_(){ var b = document.body.classList; return !b.contains('lay-cover') && !document.documentElement.classList.contains('ec-solo'); }
   function wide_(){ var b = document.body.classList; return b.contains('lay-pc') || b.contains('lay-wide'); }
   // PC 창이 900~1090이면 글자를 줄이지 않고 목록과 오른쪽 두 창을 접어 둔다. 펴면 하나만 펴진다(CDK.nOpen). 넓히면 직접 접고 펴 두신 대로 돌아간다
   function narrow_(){ CDK.narrow = document.body.classList.contains('lay-pc') && nxStep_(window.innerWidth, 1085, !!CDK.narrow); if (!CDK.narrow) CDK.nOpen = ''; return CDK.narrow; }
   function lf_(){ return CDK.narrow ? CDK.nOpen !== 'list' : !!CDK.lfold; }
   function rfNow_(){ return CDK.narrow ? CDK.nOpen !== 'right' : !!CDK.rfold; }
   // 세로가 낮은 창 — 넥스창과 이음창 가운데 하나만 편다(다른 하나는 제목 줄). 직접 고르신 것이 먼저
-  function big_(){ return CDK.big || (document.body.classList.contains('lay-short') ? 'nex' : ''); }
+  function big_(){ return (CDK.kb === 'nex' || CDK.kb === 'eum' ? CDK.kb : '') || CDK.big || (document.body.classList.contains('lay-short') ? 'nex' : ''); }
   function wantDesk_(){ return able_() && ls('nxDeskOff') !== '1'; }
   function isBig_(){ var s = $('sideAI'); return !!(s && s.classList.contains('nx-big') && s.classList.contains('expanded')); }
   function want3_(){
-    if (!wantDesk_() || !wide_() || isBig_() || !tok()) return false;
+    if (!wantDesk_() || !wide_() || isBig_() || !tok() || document.body.classList.contains('nx-present')) return false; // 고객에게 보여주는 동안은 가운데만
     var v = nxCbActiveView_();
     return (nxCbIsCaseView_(v) && !nxCbFree_(v)) || !!frOf_();
   }
@@ -276,7 +300,7 @@
       if (!desk && !b.classList.contains('lay-cover') && nxCbActiveView_() === 'casedesk'){ var id = CDK.cid; if (id) goToCaseHandling_(id); else goToView_('workmanage'); on = false; }
     }
     var fr = on ? frOf_() : '', moved = on && CDK.on && fr !== CDK.fr;
-    if (moved || on !== CDK.on){ if (CDK.fr !== fr) docClose_(); CDK.fr = fr; CDK.none = ''; CDK.ask = null; CDK.barSig = ''; CDK.big = ''; CDK.rfold = fr ? (ls('nxFrRf_' + fr) || (FR_[fr].rf ? '1' : '0')) === '1' : !!CDK.rfCase; }
+    if (moved || on !== CDK.on){ if (moved) docClose_(); CDK.fr = fr; CDK.none = ''; CDK.ask = null; CDK.barSig = ''; CDK.big = ''; CDK.rfold = fr ? (ls('nxFrRf_' + fr) || (FR_[fr].rf ? '1' : '0')) === '1' : !!CDK.rfCase; }
     if (on !== CDK.on){
       CDK.on = on; b.classList.toggle('cd3', on);
       if (on){
@@ -284,7 +308,8 @@
         ensure_(); CDK.lastSync = null; CDK.sig = '';
         if (!NX_CB_.cases.length) nxCbLoadCases_();
       } else {
-        docClose_();
+        if (isBig_()) docClose_(); // 화면을 돌리신 것이면 보던 원본은 그대로 둔다(자리는 docv_가 정함)
+        if (side && b.classList.contains('lay-touch') && !wide_() && !side.classList.contains('pinned')) side.classList.remove('expanded'); // 세로로 돌리면 가로에서 펴져 있던 넥스창이 사건창을 덮었다
         ['cd-rfold', 'nx-eum-band', 'cd-noeum'].forEach(function(c){ b.classList.remove(c); });
         $('cdNoRoom') && $('cdNoRoom').classList.remove('show');
       }
@@ -293,6 +318,8 @@
     }
     if (window.frApply_) frApply_(fr, moved);
     if (on){ drawer_(false); layout_(); }
+    var dv = nxCbActiveView_(); if (!on && CDK.doc && CDK.doc.view && dv !== CDK.doc.view && !(nxCbIsCaseView_(dv) && nxCbIsCaseView_(CDK.doc.view))) docClose_(); // 사건 밖 화면으로 가셨다
+    docv_(); tuck_(); eumOnly_(); oldBtn_();
     b.classList.toggle('cd-pick', desk && !on && nxCbActiveView_() === 'casedesk' && !CDK.cid && !CDK.pid);
     size_();
   }
@@ -319,9 +346,63 @@
       var bar = document.createElement('div'); bar.id = 'cdEumBar'; bar.title = '위아래로 끌면 넥스창과 이음창의 높이가 바뀝니다'; ev.appendChild(bar);
       var no = document.createElement('div'); no.id = 'cdNoRoom'; ev.appendChild(no);
       bar.addEventListener('click', barClick_); no.addEventListener('click', function(e){ var b = e.target.closest('[data-i]'); if (b && CDK.acts && CDK.acts[b.getAttribute('data-i')]) CDK.acts[b.getAttribute('data-i')].fn(); });
-      drag_(bar, function(x, y){ var H = root.clientHeight; CDK.big = document.body.classList.contains('lay-short') ? CDK.big : ''; CDK.er = Math.min(.85, Math.max(.15, (H - y) / H)); ls('nxCdEh', CDK.er.toFixed(3)); });
+      drag_(bar, function(x, y){ var H = root.clientHeight; CDK.big = document.body.classList.contains('lay-short') ? CDK.big : ''; CDK.er = Math.min(Math.max(.2, 1 - 150 / H), Math.max(eumMin_() / H, (H - y) / H)); ls('nxCdEh', CDK.er.toFixed(3)); });
     }
   }
+  function eumMin_(){ return document.body.classList.contains('lay-touch') ? 250 : 200; } // 적는 칸과 「보내기」가 늘 보이는 높이 — 더 줄이시려면 「접기」
+  // [2027-01-02] 글자판이 올라와 세로가 모자란 동안 — 사건 머리줄을 접고, 적는 쪽만 남기고 다른 창은 한 줄로. 글자판이 내려가면 그대로 돌아온다
+  var KB_ = { max: {}, at: 0 };
+  function kb_(){
+    var w = window.innerWidth, h = window.innerHeight, a = document.activeElement, b = document.body.classList;
+    var ty = !!a && (a.isContentEditable || a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && !/^(checkbox|radio|button|submit|range|file|color|date)$/.test(a.type)));
+    if (ty) KB_.at = Date.now();
+    if (h > (KB_.max[w] || 0) || (!ty && Date.now() - KB_.at > 1500)) KB_.max[w] = h;
+    var up = ty && (b.contains('lay-touch') || b.contains('lay-phone')) && KB_.max[w] - h > 120;
+    var where = !up || h >= 800 ? '' : a.closest('#sideAI') ? 'nex' : a.closest('#view-eumchat') ? 'eum' : a.closest('#centerWork') && !a.closest('#nxCaseBar') ? 'mid' : '';
+    b.toggle('nx-kb', up);
+    var hide = !!where && h < 620; if (b.contains('cd-kbh') !== hide){ b.toggle('cd-kbh', hide); nxCbMeasure_(); }
+    if (where === (CDK.kb || '')) return; CDK.kb = where;
+    if (CDK.on){ layout_(); drawBar_(true); }
+    tuck_(); [80, 400].forEach(function(ms){ setTimeout(nexTop_, ms); });
+    if (up && where === 'eum'){ var l = $('ecList'); if (l) setTimeout(function(){ l.scrollTop = l.scrollHeight; }, 60); }
+    else if (up && where === 'mid' && a.scrollIntoView) setTimeout(function(){ if (document.activeElement === a) a.scrollIntoView({ block: 'nearest' }); }, 60);
+  }
+  // 낮아진 넥스창에서 적는 칸에 커서가 가면 창 속이 통째로 밀려 올라가 머리 줄이 사라지고 밑이 비었다 — 굴리지 않는 칸은 제자리로
+  function nexTop_(){ for (var p = $('nxAiInput'); p && p.id !== 'appRoot'; p = p.parentElement) if (p.scrollTop && p.tagName !== 'TEXTAREA' && getComputedStyle(p).overflowY !== 'auto') p.scrollTop = 0; }
+  ['focusin', 'focusout'].forEach(function(t){ document.addEventListener(t, function(){ setTimeout(kb_, 30); }); });
+  // 위아래로 나눈 화면에서 잠깐 한 줄로 접는 쪽(원본을 위에 둔 동안·글자판) — 끝나면 접기 전 모양으로
+  function oldBtn_(){
+    var bar = $('nxCaseBar'), row = bar && bar.querySelector('.cb-row'), t = bar && bar.querySelector('.cb-tabs #cdOnBtn'), up = row && row.querySelector('#cdOnBtn');
+    var b = document.body.classList, go = !CDK.desk && b.contains('lay-phone');
+    if (up && (t || !go)){ up.remove(); if (!t && !CDK.desk) nxCbDrawTabs_(); nxCbMeasure_(); }
+    if (t && go){ row.insertBefore(t, row.firstChild); nxCbMeasure_(); }
+  }
+  function tuck_(){
+    if (typeof NX_SPLIT_ === 'undefined' || typeof nxSplitLayout_ !== 'function') return;
+    var want = CDK.on || !NX_SPLIT_.on ? '' : CDK.kb === 'eum' ? 'top' : CDK.kb || document.body.classList.contains('cd-docv') ? 'eum' : '';
+    if (want === (CDK.tuck || '')) return;
+    if (!CDK.tuck) CDK.tuckWas = NX_SPLIT_.min || '';
+    CDK.tuck = want; NX_SPLIT_.min = want || CDK.tuckWas || ''; if (NX_SPLIT_.on) nxSplitLayout_();
+  }
+  // 세워서 사건을 연 동안 이음챗은 그 고객 대화만(다른 고객 이름이 늘 보이지 않게) — 목록은 「목록」을 누르셔야
+  function eumOnly_(){
+    var k = !CDK.on && CDK.desk && document.body.classList.contains('nx-split') && CDK.cid && nxCbIsCaseView_(nxCbActiveView_()) ? CDK.cid : '';
+    if (k === (CDK.eumFor || '') || (k && typeof EC_ !== 'undefined' && !EC_.loaded)) return; CDK.eumFor = k;
+    if (window.ecFoldReapply_) window.ecFoldReapply_();
+  }
+  window.cdEumOnly_ = function(){ return !!CDK.eumFor; };
+  // 세운 화면 — 원본은 위, 하던 일(계산기 등)은 아래
+  function docv_(){
+    var b = document.body, root = $('appRoot'), cw = $('centerWork'), v = nxCbActiveView_();
+    var go = !!$('cdDoc') && !CDK.on && CDK.desk && !wide_() && !b.classList.contains('lay-phone') && !b.classList.contains('lay-cover') && !b.classList.contains('nx-present') && nxCbIsCaseView_(v) && root.clientWidth >= 600 && (root.clientHeight >= 700 || (CDK.kb && b.classList.contains('cd-docv')));
+    b.classList.toggle('cd-docv', go); if (!go) return;
+    var H = root.clientHeight; if (!CDK.dv) CDK.dv = parseFloat(ls('nxCdDv')) || .48;
+    b.style.setProperty('--cd-dvh', Math.round(CDK.kb ? H * .34 : Math.min(Math.max(CDK.dv * H, 220), H - 300)) + 'px');
+    b.style.setProperty('--cd-dvl', cw.offsetLeft + 'px'); b.style.setProperty('--cd-dvw', cw.offsetWidth + 'px');
+  }
+  // 보던 쪽을 적어 두었다가 폭이 바뀌면(돌리기·경계 끌기) 그 자리로
+  function posKeep_(bd){ var D0 = CDK.doc, w = bd.clientWidth; if (!D0) return; if (D0.pw == null) D0.pw = w; if (w !== D0.pw || Date.now() - (CDK.rz || 0) < 1200) return; var t = bd.scrollTop; (D0.pages || []).some(function(p, i){ var e = p.el, h = e.offsetHeight; if (!h || e.offsetTop + h <= t) return false; D0.pos = [i, (t - e.offsetTop) / h]; return true; }); }
+  function posBack_(bd){ var D0 = CDK.doc, w = bd.clientWidth; if (!D0 || !w) return; if (D0.pw == null){ D0.pw = w; return; } if (w === D0.pw && Date.now() - (CDK.rz || 0) > 1200) return; if (w !== D0.pw) CDK.rz = Date.now(); D0.pw = w; var p = D0.pos && D0.pages && D0.pages[D0.pos[0]]; if (p) bd.scrollTop = p.el.offsetTop + D0.pos[1] * p.el.offsetHeight; }
   function rf_(f){ if (CDK.narrow){ CDK.nOpen = f ? '' : 'right'; return; } CDK.rfold = f; if (CDK.fr) ls('nxFrRf_' + (window.frRfKey_ ? frRfKey_(CDK.fr) : CDK.fr), f ? '1' : '0'); else CDK.rfCase = f; } // 접고 편 것은 화면마다 따로 기억
   function drag_(el, move){
     el.addEventListener('pointerdown', function(e){
@@ -340,7 +421,7 @@
     if (!CDK.er) CDK.er = parseFloat(ls('nxCdEh')) || .48;
     var W = root.clientWidth, H = root.clientHeight;
     var w = Math.round(Math.min(Math.max(CDK.wr * W, 340), W * .46)); if (!ls('nxCdW')) w = Math.min(w, 520);
-    var eh = big === 'nex' ? 34 : big === 'eum' ? H - 40 : Math.round(CDK.er * H); b.classList.toggle('cd-bnex', big === 'nex'); b.classList.toggle('cd-beum', big === 'eum');
+    var eh = big === 'nex' ? 34 : big === 'eum' ? H - 40 : Math.round(Math.max(Math.min(eumMin_(), H * .6), Math.min(CDK.er * H, H - 120))); b.classList.toggle('cd-bnex', big === 'nex'); b.classList.toggle('cd-beum', big === 'eum');
     var noEum = !!CDK.fr && !(window.frEum_ && frEum_()); b.classList.toggle('cd-noeum', noEum); if (noEum) eh = 0; // 고객과 상관없는 화면 — 넥스창이 오른쪽을 다 쓴다
     var doc = !!$('cdDoc'), dw = 0;
     b.style.setProperty('--cd-w', w + 'px'); b.style.setProperty('--cd-eh', eh + 'px');
@@ -479,7 +560,7 @@
     var tabs = rs.length > 1 ? rs.map(function(r){ return '<button type="button" data-room="' + esc(r.pid) + '" class="' + (!CDK.ask && r.pid === EC_.pid ? 'on' : '') + '">' + esc(r.name || '(이름 없음)') + (r.unread ? ' <span class="cd-new">' + r.unread + '</span>' : '') + '</button>'; }).join('') : '';
     $('view-eumchat').classList.toggle('cd-many', rs.length > 1);
     bar.innerHTML = '<b>' + (CDK.ask ? '누구에게 보낼까요?' : '이음창') + '</b><span class="gap"></span><span class="rt">' + tabs + '</span>' + (CDK.ask ? '<button type="button" data-bar="cancel">그만두기</button>' :
-      (document.body.classList.contains('lay-short') ? '' : '<button type="button" data-bar="half" title="넥스창과 이음창을 반반으로">반반으로</button>') + '<button type="button" data-bar="fold" title="오른쪽 두 창을 한꺼번에 접습니다">접기 ▸</button>');
+      (document.body.classList.contains('lay-short') ? '' : '<button type="button" data-bar="half" title="넥스창과 이음창을 반반으로">반반으로</button>' + (big_() === 'nex' ? '' : '<button type="button" data-bar="low" title="이음창만 한 줄로 접습니다. 그 줄을 누르면 다시 펴집니다">접기 ▾</button>')) + '<button type="button" data-bar="fold" title="넥스창과 이음창을 한꺼번에 접습니다">오른쪽 창 접기 ▸</button>');
     if (no){
       var st = CDK.fr && window.frRoomState_ ? frRoomState_() : '', show = CDK.fr ? st !== 'ok' : !!(cid && CDK.none && !rs.length); if (sh) show = false; no.classList.toggle('show', show); // 사건 밖 화면 — 열린 방이 고른 분의 방이 아니면 무조건 가린다(다른 분께 글이 가지 않게)
       if (show && st === 'wait'){ CDK.acts = []; no.innerHTML = '<p class="cd-sub">이 분의 대화방을 여는 중입니다.</p>'; return; }
@@ -490,7 +571,7 @@
     var r = e.target.closest('[data-room]'), b = e.target.closest('[data-bar]');
     if (r){ var pid = r.getAttribute('data-room'); if (CDK.ask){ var t = CDK.ask; CDK.ask = null; put_(pid, t); } else if (CDK.fr && window.frPickRoom_) frPickRoom_(pid); else openRoom_(pid); drawBar_(true); return; }
     if (!b){ if (big_() === 'nex'){ CDK.big = document.body.classList.contains('lay-short') ? 'eum' : ''; layout_(); drawBar_(true); } return; } var k = b.getAttribute('data-bar');
-    if (k === 'cancel') CDK.ask = null; else if (k === 'fold') rf_(true); else CDK.big = '';
+    if (k === 'cancel') CDK.ask = null; else if (k === 'fold') rf_(true); else CDK.big = k === 'low' ? 'nex' : '';
     if (k === 'half'){ CDK.er = .5; ls('nxCdEh', '0.5'); }
     layout_(); drawBar_(true); drawList_();
   }
@@ -638,7 +719,7 @@
   var KEYNUM = /양도가액|취득가액|필요경비|증여재산|상속재산|채무|보유기간|거주(기간|연수)|주택 ?수|기준시가|공제/;
   function board_(){
     var d = D(), L = d.L, qs = qs_(), sh = CDK.all ? qs : qs.slice(0, 3), b = base_(), V = d.V || {};
-    var h = '<div class="cd-g"><div><h3>정하실 것 ' + (qs.length ? '<span class="cd-red">' + qs.length + '</span>' : '') + '</h3>' +
+    var h = '<div class="cd-g"><div class="cd-in"><h3>정하실 것 ' + (qs.length ? '<span class="cd-red">' + qs.length + '</span>' : '') + '</h3>' +
       (sh.map(function(x){ return qHtml_(x); }).join('') || '<p class="cd-sub">지금 정하실 것이 없습니다.</p>') +
       (qs.length > 3 ? btn('all', CDK.all ? '급한 셋만 보기' : '나머지 ' + (qs.length - 3) + '가지 펼치기') : '') +
       doneHtml_() + '</div>';
@@ -653,7 +734,7 @@
     var docs = list(L.줄).filter(function(r){ return r.state === '증빙받을것'; });
     var diff = list(((L.흐름 || {}).마지막 || {}).diff), news = list(V.알림).concat(list(V.넥스알림)).map(function(x){ return typeof x === 'string' ? x : x.text || x.글 || ''; }).filter(Boolean).concat(diff.map(function(x){ return String(x).replace(/^칸 (\d+) /, '계산에 쓰는 값 $1개 ').replace(/^질문 (\d+) /, '물어볼 것 $1개 '); }));
     h += '<div><div class="cd-sec"><h3>받을 서류 ' + (docs.length || '') + (docs.length > 1 ? '<span class="sp"></span>' + btn('reqall', '모두 요청') : '') + '</h3>' + (docs.map(function(r){ return '<div class="cd-q"><div>' + esc(r.label) + '</div>' + (r.ask ? '<div class="cd-sub">' + esc(r.ask) + '</div>' : '') + '<div class="cd-a">' + btn('req', '고객에게 요청', at('v', r.label)) + '</div></div>'; }).join('') || '<p class="cd-sub">받을 서류가 없습니다.</p>') + '</div>' +
-      '<div class="cd-sec"><h3>새로 바뀐 것</h3>' + (news.slice(0, 6).map(function(t){ return '<p>' + esc(t) + '</p>'; }).join('') || '<p class="cd-sub">없습니다.</p>') + '</div></div></div>';
+      '<div class="cd-sec cd-in"><h3>새로 바뀐 것</h3>' + (news.slice(0, 6).map(function(t){ return '<p>' + esc(t) + '</p>'; }).join('') || '<p class="cd-sub">없습니다.</p>') + '</div></div></div>';
     return h;
   }
 
@@ -675,7 +756,7 @@
     var mine = qOf_(s, qs), j = s.j;
     var h = '<div class="cd-g2"><div><h3>쟁점</h3>' + a.map(function(x){ var n = qOf_(x, qs).length; return '<button type="button" class="cd-li' + (x === s ? ' on' : '') + '" data-cd="issue"' + at('id', x.id) + '>' + esc(x.t) + (n ? '<br><span class="cd-red" style="font-size:12px;">정하실 것 ' + n + '</span>' : '') + '</button>'; }).join('') + '</div><div>';
     h += '<div class="cd-sec"><h3>' + esc(s.t) + (s.st ? '<span class="cd-sub">' + esc(s.st) + '</span>' : '') + '</h3>' + (j ? '<p><b class="' + (j.결론 === '충족' ? 'cd-grn' : j.결론 === '안 됨' ? 'cd-red' : '') + '">' + esc(j.결론 || '') + (j.잠정 ? ' (잠정)' : '') + '</b> ' + esc(j.표시 || '') + '</p>' : '') + (s.txt ? '<p class="cd-txt">' + esc(s.txt) + '</p>' : j ? '' : '<p class="cd-sub">아직 적힌 결론이 없습니다.</p>') + '</div>';
-    if (mine.length) h += '<div class="cd-sec"><h3>이 쟁점에서 정하실 것</h3>' + mine.map(function(x){ return qHtml_(x, true); }).join('') + '</div>';
+    if (mine.length) h += '<div class="cd-sec cd-in"><h3>이 쟁점에서 정하실 것</h3>' + mine.map(function(x){ return qHtml_(x, true); }).join('') + '</div>';
     if (j && list(j.요건).length) h += '<div class="cd-sec"><h3>법이 요구하는 것과 이 사건</h3><div class="cd-tw"><table><tr><th>법이 요구하는 것</th><th>이 사건의 사실</th><th>판단</th><th>근거</th></tr>' + j.요건.map(function(r){ var v = r.결과; return '<tr><td>' + esc(r.이름) + '</td><td>' + esc(r.왜) + '</td><td style="white-space:nowrap;">' + (v === '✔' ? '<span class="cd-grn">맞음</span>' : v === '✘' ? '<span class="cd-red">안 맞음</span>' : v === '?' ? '모름' : esc(v)) + '</td><td>' + esc(r.근거) + '</td></tr>'; }).join('') + '</table></div></div>';
     else if (s.facts.some(function(f){ return f.v; })) h += '<div class="cd-sec"><h3>확인한 사실</h3><div class="cd-tw"><table><tr><th>확인할 사실</th><th>이 사건</th><th>달라지면</th></tr>' + s.facts.filter(function(f){ return f.v; }).map(function(f){ return '<tr><td>' + esc(f.q) + '</td><td>' + (f.v ? esc(f.v) + (f.st === '잠정' ? ' <span class="cd-sub">잠정</span>' : '') : '<span class="cd-red">모름</span>') + (f.src ? '<div class="cd-sub">' + srcHtml_(f.src) + '</div>' : '') + '</td><td>' + esc(f.alt || '') + '</td></tr>'; }).join('') + '</table></div></div>';
     h += '<div class="cd-sec">' + attHtml_(att, s) + '</div>';
@@ -740,12 +821,31 @@
     var bar = $('nxCaseBar'); if (!bar) return; var nm = bar.querySelector('.cb-name'), nx = $('cdNext'); nm.toggleAttribute('data-none', !CDK.cid);
     if (nxCbActiveView_() === 'casedesk' && !CDK.cid){ var r = rooms().filter(function(x){ return x.pid === CDK.pid; })[0]; nm.textContent = r ? (r.name || '고객') : '사건을 골라 주세요'; bar.querySelector('.cb-meta').textContent = r ? '사건 없음' : ''; }
     var noCase = nxCbActiveView_() === 'casedesk' && !CDK.cid; if (bar.classList.contains('cd-nocase') !== noCase){ bar.classList.toggle('cd-nocase', noCase); nxCbMeasure_(); }
+    tel_(bar);
     if (!nx) return; var t = '';
     if (CDK.desk && nxCbCurId_() === CDK.cid && CDK.cid){ var n0 = list((D().V || {}).다음)[0]; t = qs_().length ? '정하실 것 ' + qs_().length + '가지에 답하기' : n0 ? (typeof n0 === 'string' ? n0 : n0.text || n0.글 || '') : ''; }
     nx.textContent = t ? '다음: ' + t : ''; nx.title = t;
   }
+  // 머리줄 「전화」 — 이 사건 고객의 번호로 바로 건다. 번호가 없으면 안 보인다
+  var TEL_ = { at: 0, by: {} };
+  function tel_(bar){
+    var id = nxCbCurId_() || CDK.cid, c = id && caseOf(id), r = rooms().filter(function(x){ return x.pid === CDK.pid; })[0], k = String((c && c.고객ID) || (!id && r && r.clientId) || '');
+    if (k && tok() && Date.now() - TEL_.at > 300000){ TEL_.at = Date.now(); nxCacheFirstOnce_('client_get_clients', {}).then(function(x){ list(x && x.clients).forEach(function(y){ TEL_.by[String(y.id)] = y.전화번호 || ''; }); head_(); }).catch(function(){ TEL_.at = Date.now() - 240000; }); }
+    var n = ((String(k && TEL_.by[k] || '').match(/[+\d][\d\-\s.]{6,}\d/) || [''])[0]).replace(/[^\d+]/g, ''), a = $('cdTel');
+    if (!a){ var m = bar.querySelector('.cb-meta'); if (!m) return; a = document.createElement('a'); a.id = 'cdTel'; a.className = 'ghost-btn sm'; a.textContent = '전화'; m.insertAdjacentElement('afterend', a); }
+    var hid = !n || !CDK.desk; if (a.hidden !== hid) { a.hidden = hid; nxCbMeasure_(); } if (n){ a.href = 'tel:' + n; a.title = (c ? c.고객명 || '고객' : '고객') + ' ' + TEL_.by[k] + ' — 전화 걸기'; a.setAttribute('aria-label', a.title); }
+  }
   // 뒤에서 새로 읽은 것은 답을 적으시는 동안 그리지 않고 기다린다(한글이 끊기지 않게) — 칸에서 나오시면 tick_이 그린다
-  function typing_(){ var f = document.activeElement, m = $('cdMain'); return !!(f && m && f.tagName === 'INPUT' && m.contains(f) && CDK.drawn === CDK.cid); }
+  function typing_(){ var f = document.activeElement, m = $('cdMain'); return !!(f && m && f.tagName === 'INPUT' && m.contains(f) && CDK.drawn === CDK.cid && !(f === CDK.autoF && !f.value)); } // 저절로 커서만 둔 빈 칸은 적으시는 중이 아니다
+  // [2027-01-02] 답하신 바로 뒤 — 0.7초 동안은 두 번 눌린 것으로 보아 다음 물음에 답이 들어가지 않게 하고, 커서는 다음 물음 칸에(손가락 기기는 글자판이 저절로 뜨지 않게 두지 않음)
+  function answerGo_(key, v){
+    var boxes = function(){ return [].slice.call(document.querySelectorAll('#cdMain [data-q]')).filter(function(x){ return x.querySelector('input') && !x.closest('.cd-ans'); }); };
+    var n = boxes().map(function(x){ return x.getAttribute('data-q'); }).indexOf(key), full = String(v || '').trim();
+    answer_(key, v); if (!full) return; CDK.ansAt = Date.now();
+    var b = document.body.classList; if (n < 0 || b.contains('lay-touch') || b.contains('lay-phone')) return;
+    var all = boxes(), nx = all[Math.min(n, all.length - 1)], i = nx && nx.querySelector('input'); if (i){ CDK.autoF = i; i.focus({ preventScroll: true }); nx.scrollIntoView({ block: 'nearest' }); }
+  }
+  function justAns_(){ return Date.now() - (CDK.ansAt || 0) < 700; }
   function soft_(){ if (typing_() || CDK.down){ CDK.wait = true; head_(); drawList_(); return; } draw_(); }
   document.addEventListener('pointerdown', function(){ CDK.down = true; }, true);
   ['pointerup', 'pointercancel'].forEach(function(t){ document.addEventListener(t, function(){ setTimeout(function(){ CDK.down = false; }, 60); }, true); });
@@ -754,7 +854,7 @@
     CDK.wait = false;
     var m = $('cdMain'); if (!m) return; head_(); drawList_();
     extra_(); if (nxCbActiveView_() !== 'casedesk') return;
-    var f = document.activeElement, keep = f && m.contains(f) && f.tagName === 'INPUT' ? { q: (f.closest('[data-q]') || { getAttribute: function(){ return ''; } }).getAttribute('data-q') } : null, was = CDK.drawn, kb = was ? (typedKept_[was] = typedKept_[was] || {}) : {};
+    var f = document.activeElement, keep = f && m.contains(f) && f.tagName === 'INPUT' ? { q: (f.closest('[data-q]') || { getAttribute: function(){ return ''; } }).getAttribute('data-q'), auto: f === CDK.autoF } : null, was = CDK.drawn, kb = was ? (typedKept_[was] = typedKept_[was] || {}) : {};
     m.querySelectorAll('[data-q] input').forEach(function(i){ var k = i.closest('[data-q]').getAttribute('data-q'); if (i.value) kb[k] = i.value; else delete kb[k]; });
     CDK.drawn = CDK.cid;
     if (!CDK.cid){ m.innerHTML = CDK.pid ? '<h3>이 분에게 이어진 사건이 없습니다</h3><p>이음창에서 대화하고 넥스에게 물을 수 있습니다. 일을 맡으시면 사건을 만드세요.</p><div class="cd-a">' + btn('newcase', '새 사건 만들기', '', 'save-btn') + btn('joincase', '있는 사건에 잇기') + '</div>' : urgent_(); return; }
@@ -762,7 +862,7 @@
     if (!d.L){ m.innerHTML = d.err ? '<p class="cd-red">' + esc(d.err) + '</p>' + btn('reload', '다시 읽기') : '<p class="cd-sub">사건 자료를 읽는 중…</p>'; return; }
     m.innerHTML = (CDK.ask && !CDK.on ? '<div class="cd-band"><b>누구에게 보낼까요?</b>' + roomsOf(CDK.cid).map(function(r){ return btn('askto', esc(r.name || '(이름 없음)'), at('id', r.pid)); }).join('') + btn('askno', '그만두기') + '</div>' : '') + (d.err ? '<div class="cd-band"><span>새로 읽지 못해 지난 내용을 보이고 있습니다. ' + esc(d.err) + '</span>' + btn('reload', '다시 읽기') + '</div>' : '') + (CDK.tab === 'law' ? law_() : CDK.tab === 'plan' ? plan_() : board_());
     if (CDK.tab === 'plan') tips_();
-    var typed = typedKept_[CDK.cid] || {}; m.querySelectorAll('[data-q]').forEach(function(x){ var k = x.getAttribute('data-q'), i = x.querySelector('input'); if (!i) return; if (typed[k]) i.value = typed[k]; if (was === CDK.cid && keep && keep.q === k) i.focus(); });
+    var typed = typedKept_[CDK.cid] || {}; m.querySelectorAll('[data-q]').forEach(function(x){ var k = x.getAttribute('data-q'), i = x.querySelector('input'); if (!i) return; if (typed[k]) i.value = typed[k]; if (was === CDK.cid && keep && keep.q === k){ if (keep.auto) CDK.autoF = i; i.focus(); } });
   }
   // 고른 사건이 없을 때 — 빈 화면 대신 급한 사건부터
   function urgent_(){
@@ -777,11 +877,12 @@
   document.addEventListener('click', function(e){
     var b = e.target.closest && e.target.closest('#view-casedesk [data-cd]'); if (!b) return;
     var k = b.getAttribute('data-cd'), v = b.getAttribute('data-v') || '', id = b.getAttribute('data-id') || '', qb = b.closest('[data-q]'), key = qb && qb.getAttribute('data-q');
+    if (qb && justAns_()) return;
     if (k === 'open') go_(id);
     else if (k === 'askto'){ var tx = CDK.ask; CDK.ask = null; draw_(); put_(id, tx); }
     else if (k === 'askno'){ CDK.ask = null; draw_(); }
-    else if (k === 'ans') answer_(key, v);
-    else if (k === 'ansin') answer_(key, qb.querySelector('input').value);
+    else if (k === 'ans') answerGo_(key, v);
+    else if (k === 'ansin') answerGo_(key, qb.querySelector('input').value);
     else if (k === 'askq'){ var x = qs_().filter(function(y){ return y.key === key; })[0]; if (x) askClient_(askText_(x.q)); }
     else if (k === 'edit'){ CDK.edit = key; CDK.ansOpen = true; draw_(); var ei = $('cdMain').querySelector('[data-q="' + CSS.escape(key) + '"] input'); if (ei) ei.focus(); }
     else if (k === 'editno'){ CDK.edit = ''; draw_(); }
@@ -816,7 +917,7 @@
     else if (k === 'newcase' || k === 'joincase'){ if (EC_.pid !== CDK.pid || !EC_.data){ say('대화방을 여는 중입니다. 잠시 뒤 다시 눌러 주세요.'); return; } ecShowNewCase_(); }
   });
   document.addEventListener('toggle', function(e){ if (e.target.classList && e.target.classList.contains('cd-ans')) CDK.ansOpen = e.target.open; }, true);
-  document.addEventListener('keydown', function(e){ if (e.key !== 'Enter' || e.isComposing) return; var i = e.target.closest && e.target.closest('#view-casedesk [data-q] input'); if (i){ e.preventDefault(); answer_(i.closest('[data-q]').getAttribute('data-q'), i.value); } });
+  document.addEventListener('keydown', function(e){ if (e.key !== 'Enter' || e.isComposing) return; var i = e.target.closest && e.target.closest('#view-casedesk [data-q] input'); if (i){ e.preventDefault(); if (e.keyCode === 229 || e.repeat || (justAns_() && !i.value.trim())) return; answerGo_(i.closest('[data-q]').getAttribute('data-q'), i.value); } });
 
   // ── 원본 칸(나란히) ────────────────────────────────────
   // 파일 목록 → 파일 하나(PDF·사진·글은 여기서 그리고 읽은 자리에 표시, 나머지는 드라이브 미리보기). 보기만 한다 — 고치기는 서류·보고서 화면에서
@@ -836,7 +937,7 @@
     TREE[cid] = { at: Date.now(), p: p }; p.catch(function(){ delete TREE[cid]; }); return p;
   }
   function docCase_(){ return String(nxCbCurId_() || CDK.cid || ''); }
-  function docClose_(){ var p = $('cdDoc'); if (!p) return; docDrop_(); p.remove(); CDK.doc = null; CDK.docKeep = false; if (CDK.rwOne === 2 && currentLayoutMode === 'preview') setLayoutMode('both'); CDK.rwOne = 0; document.body.classList.remove('cd-doc', 'cd-docr'); if (CDK.on) layout_(); }
+  function docClose_(){ var p = $('cdDoc'); if (!p) return; docDrop_(); p.remove(); CDK.doc = null; CDK.docKeep = false; if (CDK.rwOne === 2 && currentLayoutMode === 'preview') setLayoutMode('both'); CDK.rwOne = 0; document.body.classList.remove('cd-doc', 'cd-docr', 'cd-docv'); if (CDK.on) layout_(); else tuck_(); }
   function docDrop_(){ var d = CDK.doc; if (d && d.clean) d.clean(); if (d){ d.clean = null; d.n = (d.n || 0) + 1; } }
   function docPane_(cid){
     var p = $('cdDoc'); cid = cid || docCase_();
@@ -845,8 +946,10 @@
       p.innerHTML = '<div class="cdd-grip" title="끌어서 폭을 바꿉니다"></div><div class="cdd-head"></div><div class="cdd-note"></div><details class="cdd-read" open hidden><summary></summary><div class="cdd-rows"></div></details><div class="cdd-body"></div>';
       $('appRoot').appendChild(p); p.addEventListener('click', docClick_);
       drag_(p.querySelector('.cdd-grip'), function(x){ var cw = $('centerWork'), r = cw.offsetLeft + cw.clientWidth; CDK.dr = Math.min(.8, Math.max(.2, (r - x) / cw.clientWidth)); ls('nxCdDr', CDK.dr.toFixed(3)); });
+      var vg = document.createElement('div'); vg.className = 'cdd-vgrip'; vg.title = '끌어서 높이를 바꿉니다'; p.appendChild(vg); drag_(vg, function(x, y){ CDK.dv = Math.min(.75, Math.max(.2, y / $('appRoot').clientHeight)); ls('nxCdDv', CDK.dv.toFixed(3)); docv_(); });
+      var bd = p.querySelector('.cdd-body'); bd.addEventListener('scroll', function(){ posKeep_(bd); }); try { new ResizeObserver(function(){ posBack_(bd); }).observe(bd); } catch (x) {}
     }
-    if (!CDK.doc) CDK.doc = { n: 0 }; CDK.doc.cid = cid; if (CDK.on) layout_(); return p;
+    if (!CDK.doc) CDK.doc = { n: 0 }; CDK.doc.cid = cid; CDK.doc.view = nxCbActiveView_(); if (CDK.on) layout_(); else { docv_(); tuck_(); } return p;
   }
   function docHead_(title, f){
     var b = function(k, t, tip){ return '<button type="button" class="ghost-btn sm" data-doc="' + k + '" title="' + tip + '">' + t + '</button>'; };
@@ -886,7 +989,7 @@
   }
   function docFile_(f, hint, cid){
     var p = docPane_(cid); docDrop_(); var D0 = CDK.doc, n = D0.n, body = p.querySelector('.cdd-body'), rd = p.querySelector('.cdd-read'), live = function(){ return CDK.doc === D0 && D0.n === n; };
-    D0.f = f; D0.spots = []; D0.sel = -1; D0.pages = []; D0.hint = hint; docHead_(f.name, f); note_(''); rd.hidden = true; body.scrollTop = 0; body.innerHTML = '<p class="cd-sub" style="padding:10px;">원본을 여는 중…</p>';
+    D0.pos = null; D0.f = f; D0.spots = []; D0.sel = -1; D0.pages = []; D0.hint = hint; docHead_(f.name, f); note_(''); rd.hidden = true; body.scrollTop = 0; body.innerHTML = '<p class="cd-sub" style="padding:10px;">원본을 여는 중…</p>';
     var kind = typeof nxFV !== 'undefined' ? nxFV.kindOf(f) : 'drive', ready;
     if (kind === 'pdf' && typeof pdfjsLib !== 'undefined' && !(f.sizeBytes > 15728640)) ready = docPdf_(D0, f, body, live).catch(function(e){ if (live()){ docFrame_(f, body); D0.pages = []; D0.noMark = '이 칸에서 그리지 못해 드라이브 미리보기로 보입니다(' + nxErrText_(e) + '). 자리 표시는 없습니다.'; } });
     else if (kind === 'image') ready = nxFV.readBin(f).then(function(u){
@@ -1002,7 +1105,7 @@
     if (t.closest && t.closest('#cdMore')){ var r = $('cdMore'), bx = $('nxCaseBar'); if (m.hidden) window.cdMenu_(true); nxCbMarkTab_(); m.style.left = Math.max(8, Math.min(r.getBoundingClientRect().left - bx.getBoundingClientRect().left, bx.clientWidth - 250)) + 'px'; m.style.top = ($('nxCaseBar').offsetHeight - 2) + 'px'; m.hidden = !m.hidden; return; }
     if (m && !m.hidden) m.hidden = true;
     var px = t.closest && t.closest('[data-cdm]'); if (px && $(px.getAttribute('data-cdm'))){ $(px.getAttribute('data-cdm')).click(); return; }
-    if (t.closest && t.closest('#cdOff')){ ls('nxDeskOff', '1'); apply_(); say('예전 사건창으로 돌아왔습니다. 머리줄의 「새 사건창으로」를 누르면 다시 바뀝니다.'); }
+    if (t.closest && t.closest('#cdOff')) nxConfirm_('예전 사건창으로 되돌릴까요?\n\n이 기기의 사건 화면이 모두 예전 모양으로 바뀝니다. 적어 두신 내용은 그대로이고, 머리줄의 「새 사건창으로」를 누르면 언제든 다시 바뀝니다.', '예전 사건창', { ok: '되돌리기' }).then(function(ok){ if (!ok) return; ls('nxDeskOff', '1'); apply_(); say('예전 사건창으로 돌아왔습니다. 머리줄의 「새 사건창으로」를 누르면 다시 바뀝니다.'); });
     if (t.closest && t.closest('#cdOnBtn')){ var id = nxCbCurId_(); ls('nxDeskOff', null); apply_(); if (id) go_(id); }
     if (t.closest && t.closest('#cdListOpen')) foldList_(false);
     if (t.closest && t.closest('#cdDocBtn')){ if ($('cdDoc')) docClose_(); else docOpen_(null); }
@@ -1015,9 +1118,9 @@
   var EXF_ = { pay: ['chNewPayDate', 'chNewPayAmount', 'chNewPayReceipt'], log: ['chNewLogDate', 'chNewLogText', 'chNewLogDue'] }, exKept_ = {};
   function exKeep_(){
     var b = $('cdExtra'), id = CDK.exCid; if (!b || !id) return; var k = {}, v = function(i){ var e = b.querySelector('#' + i); return e ? e.value : ''; };
-    if (EXF_.pay.some(v)) k.pay = EXF_.pay.map(v);
+    if (v('chNewPayAmount') || v('chNewPayReceipt') || (v('chNewPayDate') && v('chNewPayDate') !== nxLocalDateStr_())) k.pay = EXF_.pay.map(v);
     if (v('chNewLogText').trim() || v('chNewLogDue')) k.log = EXF_.log.map(v);
-    var bi = b.querySelector('#chBillInput'); if (bi && bi.value !== bi.defaultValue) k.bill = bi.value; else if (!bi && exKept_[id] && exKept_[id].bill !== undefined && !b.querySelector('[data-ch-bill]')) k.bill = exKept_[id].bill; // 청구액 칸이 아직 안 그려졌다
+    var bi = b.querySelector('#chBillInput'); var nc = function(s){ return String(s || '').replace(/,/g, ''); }; if (bi && nc(bi.value) !== nc(bi.defaultValue)) k.bill = bi.value; else if (!bi && exKept_[id] && exKept_[id].bill !== undefined && !b.querySelector('[data-ch-bill]')) k.bill = exKept_[id].bill; // 청구액 칸이 아직 안 그려졌다
     if (Object.keys(k).length) exKept_[id] = k; else delete exKept_[id];
     CDK.exCid = '';
   }
@@ -1027,7 +1130,7 @@
   }
   window.cdBillBack_ = function(id, el){ // 청구액 칸은 수금을 받은 뒤에 그려진다(casehandling.html chRenderBill_)
     var k = exKept_[id], b = $('cdExtra'); if (!k || k.bill === undefined || !b || !b.contains(el) || CDK.exCid !== String(id)) return;
-    var v = k.bill; delete k.bill; var e = el.querySelector('[data-ch-bill="edit"]'), f = document.activeElement; if (!e) return; e.click(); var i = $('chBillInput'); if (i){ i.value = v; i.blur(); } if (f && f.focus && f !== document.body) f.focus();
+    var v = k.bill; delete k.bill; var e = el.querySelector('[data-ch-bill="edit"]'), f = document.activeElement; if (!e) return; e.click(); var i = $('chBillInput'); if (i){ i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); i.blur(); } if (f && f.focus && f !== document.body) f.focus();
   };
   function extra_(force){
     var v = $('view-casedesk'), box = $('cdExtra'); if (!v || typeof chRenderPayments_ !== 'function') return;
@@ -1092,7 +1195,7 @@
   // ── 맞추기 ────────────────────────────────────────────
   function tick_(){
     if (typeof NX_CB_ === 'undefined' || document.hidden) return;
-    apply_(); if (CDK.wait && !typing_() && !CDK.down) draw_();
+    kb_(); apply_(); if (CDK.wait && !typing_() && !CDK.down) draw_();
     if (CDK.desk && !CDK.fr && nxCbActiveView_() === 'taxplan' && !nxCbFree_('taxplan')){ var tpc = document.querySelector('#tpModes [data-tp-mode="calc"]'); if (tpc && !tpc.classList.contains('on')) tpc.click(); } // 사건 안에서는 비교 계산만 — 절세 글은 「절세안」에 있다
     var db = $('cdDocBtn'); if (db) db.setAttribute('aria-pressed', $('cdDoc') ? 'true' : 'false');
     if ($('cdEdit') && nxCbActiveView_() !== CDK.editView){ if (editDirty_()) CDK.editView = nxCbActiveView_(); else editClose_(true); } // 창 안의 단추로 다른 화면에 가셨다. 저장 안 한 글이 있으면 창을 그대로 둔다
@@ -1125,7 +1228,18 @@
     var d = D(); if (v === 'casedesk' && CDK.cid && d.L && !d.busy && Date.now() - d.at > 120000) load_(CDK.cid);
   }
   setInterval(function(){ try { tick_(); } catch (e) { if (window.console) console.warn('사건창', e); } }, 500);
-  window.addEventListener('resize', function(){ try { apply_(); } catch (e) {} });
+  window.addEventListener('resize', function(){ try { CDK.rz = Date.now(); kb_(); apply_(); } catch (e) {} });
+  // 고객에게 보여주기 — 끝내면 보던 탭·보던 자리로. 보여주는 동안의 굴림은 기억하지 않는다
+  (function(){
+    var tops = new Map(), was = false;
+    document.addEventListener('scroll', function(e){ var t = e.target; if (document.body.classList.contains('nx-present') || !t.closest || !t.closest('#centerWork, #cdDoc')) return; tops.set(t, t.scrollTop); if (tops.size > 40) tops.delete(tops.keys().next().value); }, true);
+    new MutationObserver(function(){
+      var on = document.body.classList.contains('nx-present'); if (on === was) return; was = on;
+      var at = []; tops.forEach(function(v, t){ if (t.isConnected) at.push([t, v]); });
+      try { apply_(); } catch (e) {}
+      if (!on) [0, 250].forEach(function(ms){ setTimeout(function(){ at.forEach(function(x){ x[0].scrollTop = x[1]; }); }, ms); });
+    }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  })();
   document.addEventListener('nx-layout-change', function(){ try { apply_(); } catch (e) {} });
 })();
 </script>

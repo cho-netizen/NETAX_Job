@@ -61,7 +61,7 @@
       <button type="button" class="nxai-size" id="nxAiBarBtn" hidden title="다른 프로그램을 쓰는 동안에도 늘 위에 뜨는 작은 막대를 띄웁니다">막대</button>
       <button type="button" class="nxai-size" id="nxAiDownBtn" hidden title="켜 두면 넥스 창을 최소화할 때 대화가 켜집니다. 말씀만 하시면 넥스가 듣고 답합니다. 창을 다시 열면 꺼집니다(이 PC에서 기억)">내려놓으면 대화 끔</button>
       <button type="button" class="nxai-icon" id="nxAiPin" title="사이드바 고정 — 켜면 바깥을 눌러도 접히지 않고, 화면을 새로 열어도 펼쳐진 채로 시작합니다(이 기기에 기억)">📌</button>
-      <button type="button" class="nxai-icon" id="nxAiCollapse" title="접기">≫</button>
+      <button type="button" class="nxai-icon" id="nxAiCollapse" title="넥스 창 접기">접기 ≫</button>
       <button type="button" class="nxai-icon nxai-fold" id="nxAiPvShow" title="미리보기 칸 열기">«</button>
     </div>
     <!-- [2026-12-08] 다른 대화에서 넥스가 일하는 중·답이 온 것 — 누르면 그 대화로(nxAiBgChip_) -->
@@ -606,7 +606,14 @@
   .nxai.mode-side .nxai-body{ padding:12px; }
   .nxai.mode-side .nxai-msg.ai{ background:#f0f2f6; }
   .nxai.mode-side .nxai-msg.me{ background:rgba(200,162,68,.22); color:var(--ink); max-width:100%; }
-  .nxai.mode-side .nxai-empty, .nxai.mode-side .nxai-history-hint{ color:#687080; }
+  .nxai.mode-side .nxai-empty, .nxai.mode-side .nxai-history-hint{ color:#5b6474; }
+  html.nx-dark .nxai :is(.nxai-empty, .nxai-history-hint, .nxai-muted){ color:#b4bfd1; } /* 어두운 화면에서 안내 글이 흐려 안 읽혔다 */
+  #nxAiCollapse{ white-space:nowrap; font-size:13.5px; }
+  /* 휴대폰은 아래 메뉴로 오가므로 「작게·숨기기·막대」가 없다(글자가 겹치고, 「작게」는 아래 메뉴까지 덮었다) */
+  body.lay-phone .nxai-head :is(#nxAiToSide, #nxAiHide, #nxAiBarBtn){ display:none !important; }
+  /* 세운 태블릿 — 접힌 넥스창 띠에 이름을 쓴다 */
+  body.lay-touch:not(.lay-phone):not(.lay-cover) #sideAI:not(.expanded):not(.nxai-away){ width:30px; }
+  body.lay-touch:not(.lay-phone):not(.lay-cover) #sideAI:not(.expanded):not(.nxai-away)::before{ content:"◂ 넥스 펴기"; position:absolute; left:0; right:0; top:50%; transform:translateY(-50%); writing-mode:vertical-rl; margin:auto; width:max-content; color:#f2dfae; font-size:13.5px; font-weight:700; letter-spacing:.06em; }
 
   /* [2026.11.01] left:-10px이면 넥스 창 바깥(가려지는 곳)에 놓여 끌리지 않았음 → 창 왼쪽 끝 안으로 */
   .nxai-resize{ position:absolute; left:0; top:0; bottom:-2000px; width:6px; cursor:ew-resize; z-index:2; }

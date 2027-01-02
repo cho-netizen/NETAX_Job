@@ -290,7 +290,7 @@
       return '<input type="date" ' + idAttr + ' style=" box-sizing:border-box;" value="' + v + '">';
     }
     if (field.type === 'number'){
-      return '<input type="number" ' + idAttr + ' style="width:70px; box-sizing:border-box;" value="' + v + '">';
+      return '<input type="text" inputmode="decimal" ' + idAttr + ' oninput="this.value = this.value.replace(/[^0-9.]/g, \'\')" style="width:70px; box-sizing:border-box;" value="' + v + '">';
     }
     var sizeAttr = Math.max(String(value || '').length, 6) + 2;
     return '<input type="' + field.type + '" ' + idAttr + ' size="' + sizeAttr + '" style="box-sizing:border-box;" value="' + v + '">';
@@ -325,7 +325,7 @@
     var showDongHo = asset.assetKind === 'building' || (Array.isArray(asset.assetDongList) && asset.assetDongList.length > 0);
     var dongOptions = Array.isArray(asset.assetDongList) ? asset.assetDongList : [];
     return '<div class="chAssetCard" data-idx="' + idx + '" style="grid-column:1/-1; border:1px solid var(--line); border-radius:8px; padding:10px; display:grid; grid-template-columns:repeat(auto-fill, minmax(160px, 1fr)); gap:8px 12px; position:relative;">' +
-      (showDelete ? '<button type="button" class="chAssetDelBtn ghost-btn sm" data-idx="' + idx + '" style="position:absolute; top:6px; right:6px;" title="이 물건 삭제">✕</button>' : '') +
+      (showDelete ? '<button type="button" class="chAssetDelBtn ghost-btn sm" data-idx="' + idx + '" style="position:absolute; top:6px; right:6px;" title="이 물건 지우기">✕</button>' : '') +
       '<div><label style="font-size:12px; color:var(--sub); display:block; margin-bottom:3px;">자산종류</label>' +
       '<select class="chAssetField" data-field="assetType" style="box-sizing:border-box;"><option value="">선택</option>' +
       CH_ASSET_TYPE_OPTIONS_.map(function(o){ return '<option value="' + o.value + '"' + (o.value === asset.assetType ? ' selected' : '') + '>' + escapeHtml(o.label) + '</option>'; }).join('') +
@@ -544,7 +544,7 @@
       var delBtn = e.target.closest('.chAssetDelBtn');
       if (delBtn){
         var delIdx = Number(delBtn.dataset.idx);
-        nxConfirm_('이 물건을 목록에서 삭제할까요?').then(function(ok){
+        nxConfirm_('이 물건을 목록에서 지울까요?').then(function(ok){
           if (!ok) return;
           list.splice(delIdx, 1);
           rerender();
@@ -579,7 +579,7 @@
     var showDongHo = asset.assetKind === 'building' || (Array.isArray(asset.assetDongList) && asset.assetDongList.length > 0);
     var dongOptions = Array.isArray(asset.assetDongList) ? asset.assetDongList : [];
     return '<div class="chAssetCard" data-idx="' + idx + '" style="grid-column:1/-1; border:1px solid var(--line); border-radius:8px; padding:10px; display:grid; grid-template-columns:repeat(auto-fill, minmax(160px, 1fr)); gap:8px 12px; position:relative;">' +
-      (showDelete ? '<button type="button" class="chAssetDelBtn ghost-btn sm" data-idx="' + idx + '" style="position:absolute; top:6px; right:6px;" title="이 물건 삭제">✕</button>' : '') +
+      (showDelete ? '<button type="button" class="chAssetDelBtn ghost-btn sm" data-idx="' + idx + '" style="position:absolute; top:6px; right:6px;" title="이 물건 지우기">✕</button>' : '') +
       '<div><label style="font-size:12px; color:var(--sub); display:block; margin-bottom:3px;">유형</label>' +
       '<select class="chAssetField chAssetKindSel" data-field="assetKind" style="box-sizing:border-box;"><option value="">선택</option>' +
       CH_ASSET_KIND_OPTIONS_.map(function(o){ return '<option value="' + o.value + '"' + (o.value === asset.assetKind ? ' selected' : '') + '>' + escapeHtml(o.label) + '</option>'; }).join('') +
@@ -1125,15 +1125,37 @@
   // 통째로 날아갔다(실사용 감사에서 확인된 데이터유실 버그) — c는 chCases 배열 속 항목과
   // 같은 객체 참조이므로, 성공 시에는 그 자리에서 필드만 갱신하고 로그 목록 영역만 다시
   // 그린다. 충돌(다른 곳에서 먼저 저장됨)일 때만 전체 새로고침이 안전하므로 그 경로는 유지.
-  function chSaveLog_(c, newLog, onSuccess){
+  // [2027-01-02] 일지·수금 적는 칸 — Enter 저장(한글 글자를 맞추는 중의 Enter는 빼고), Esc 닫기(적던 글이 있으면 여쭘). 손가락 기기의 여러 줄 칸에서는 Enter가 줄바꿈
+  function chFormKeys_(wrap, saveId, cancelId, typed){
+    wrap.onkeydown = function(e){
+      if (e.isComposing || e.keyCode === 229) return;
+      if (e.key === 'Escape'){
+        e.preventDefault(); e.stopPropagation();
+        var close = function(){ var b = document.getElementById(cancelId); if (b) b.click(); };
+        if (!typed()) { close(); return; }
+        var back = document.activeElement;
+        nxConfirm_('적던 글이 있습니다. 저장하지 않고 닫을까요?', '저장 안 한 글', { ok: '저장 안 하고 닫기', danger: true }).then(function(ok){ if (ok) close(); else if (back && back.isConnected) back.focus(); });
+        return;
+      }
+      if (e.key !== 'Enter' || !/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+      if (e.target.tagName === 'TEXTAREA' && (e.shiftKey || document.body.classList.contains('lay-touch') || document.body.classList.contains('lay-phone'))) return;
+      e.preventDefault();
+      var s = document.getElementById(saveId); if (s && !s.disabled && !e.repeat) s.click();
+    };
+  }
+  // 지울 것이 무엇인지 첫 줄을 보인다
+  function chFirstLine_(t){ var s = String(t || '').split(/\r?\n/).filter(function(x){ return x.trim(); })[0] || ''; s = s.trim(); return s.length > 60 ? s.slice(0, 60) + '…' : s; }
+
+  function chSaveLog_(c, newLog, onSuccess, onFail){
+    var fail_ = function(){ if (typeof onFail === 'function') onFail(); };
     nxCaseSave_({ id: c.id, 작업일지: newLog, 기대수정일: c.수정일 }, { base: c }).then(function(res){
-      if (res.conflict){ showToast(res.message || '충돌이 발생했습니다. 새로고침합니다.', 'warning'); loadChCases_(); return; }
-      if (res.success === false){ showToast(res.message || '저장 실패', 'error'); return; }
+      if (res.conflict){ showToast(res.message || '충돌이 발생했습니다. 새로고침합니다.', 'warning'); fail_(); loadChCases_(); return; }
+      if (res.success === false){ showToast(res.message || '저장 실패', 'error'); fail_(); return; }
       if (res.case) Object.assign(c, res.case); else c.작업일지 = newLog;
       chRenderLog_(c);
       if (typeof onSuccess === 'function') onSuccess();
       if (typeof loadWorkCases === 'function') loadWorkCases();
-    }).catch(function(err){ showToast('저장 중 오류: ' + nxErrText_(err), 'error'); });
+    }).catch(function(err){ showToast('저장 중 오류: ' + nxErrText_(err), 'error'); fail_(); });
   }
 
   function chRenderLog_(c){
@@ -1154,12 +1176,15 @@
         row.className = 'log-entry';
         row.innerHTML =
           '<div class="log-date">' + escapeHtml(fmtDateShort_(entry.date) || entry.date || '') + '</div>' +
-          '<div class="log-text">' + escapeHtml(entry.text || '') +
+          '<div class="log-text" style="white-space:pre-line;">' + escapeHtml(entry.text || '') +
           (entry.dueDate ? ' <span style="color:var(--sub); font-size:12px;">— 다음: ' + escapeHtml(fmtDateShort_(entry.dueDate)) + '</span>' : '') + '</div>' +
-          '<span class="log-del" title="삭제">✕</span>';
+          '<span class="log-del" title="지우기">✕</span>';
         row.querySelector('.log-del').addEventListener('click', function(){
-          var newLog = (c.작업일지 || []).filter(function(e){ return e.id !== entry.id; });
-          chSaveLog_(c, newLog);
+          // [2027-01-02] 한 번 누르면 바로 지워졌다 — 무엇을 지우는지 첫 줄을 보이고 여쭌다
+          nxConfirm_('이 일지를 지울까요?\n\n' + (fmtDateShort_(entry.date) || entry.date || '') + ' 「' + chFirstLine_(entry.text) + '」\n\n되돌릴 수 없습니다.', '일지 지우기', { ok: '지우기', danger: true }).then(function(ok){
+            if (!ok) return;
+            chSaveLog_(c, (c.작업일지 || []).filter(function(e){ return e.id !== entry.id; }));
+          });
         });
         list.appendChild(row);
       });
@@ -1178,12 +1203,15 @@
         var todayStr = nxLocalDateStr_();
         newLogFormWrap.innerHTML =
           '<input title="날짜" type="date" id="chNewLogDate" value="' + todayStr + '">' +
-          '<input title="진행 내용" type="text" id="chNewLogText" placeholder="진행 내용 · 다음 할일" style="flex:1; min-width:160px;">' +
-          '<input type="date" id="chNewLogDue" title="다음 일정(선택) — 입력하면 캘린더에 등록됩니다">' +
-          '<button type="button" id="chAddLog" class="save-btn">추가</button>' +
+          '<textarea title="진행 내용" id="chNewLogText" rows="3" placeholder="진행 내용 · 다음 할일" style="flex:1 1 100%; width:100%; min-width:0; box-sizing:border-box; resize:vertical;"></textarea>' +
+          '<label style="display:inline-flex; align-items:center; gap:6px; white-space:nowrap;" title="적으면 달력에 들어갑니다(비워도 됩니다)">다음 일정 <input type="date" id="chNewLogDue"></label>' +
+          '<button type="button" id="chAddLog" class="save-btn">저장</button>' +
           '<button type="button" id="chAddLogCancel" class="ghost-btn">취소</button>';
         document.getElementById('chAddLogCancel').addEventListener('click', function(){ newLogFormWrap.style.display = 'none'; newLogFormWrap.innerHTML = ''; });
+        chFormKeys_(newLogFormWrap, 'chAddLog', 'chAddLogCancel', function(){ var t = document.getElementById('chNewLogText'), d = document.getElementById('chNewLogDue'); return !!((t && t.value.trim()) || (d && d.value)); });
+        document.getElementById('chNewLogText').focus();
         document.getElementById('chAddLog').addEventListener('click', function(){
+          var addBtn = this;
           var text = document.getElementById('chNewLogText').value.trim();
           if (!text){ showToast('내용을 입력해주세요.', 'warning'); return; }
           var entry = {
@@ -1195,7 +1223,8 @@
           var newLog = (c.작업일지 || []).concat([entry]);
           // [2026.09 버그수정] 예전엔 저장 성공 시 loadChCases_()의 전체 재구성이 이 입력폼을
           // 자동으로 닫아줬는데, 이제 로그 목록만 갱신하므로 성공 콜백에서 직접 닫아준다.
-          chSaveLog_(c, newLog, function(){ newLogFormWrap.style.display = 'none'; newLogFormWrap.innerHTML = ''; });
+          addBtn.disabled = true; // 저장이 끝나기 전에 또 누르면 같은 일지가 둘 들어갔다
+          chSaveLog_(c, newLog, function(){ newLogFormWrap.style.display = 'none'; newLogFormWrap.innerHTML = ''; }, function(){ addBtn.disabled = false; });
         });
       } else {
         newLogFormWrap.style.display = 'none';
@@ -1224,6 +1253,11 @@
         + '<button type="button" class="ghost-btn" data-ch-bill="edit">청구액 고치기</button>'
       : '<button type="button" class="ghost-btn" data-ch-bill="edit">청구액 적기</button>';
     var billEl_ = el; setTimeout(function(){ if (window.cdBillBack_ && billEl_.isConnected) window.cdBillBack_(String(c.id), billEl_); }, 0); // 적던 청구액이 있으면 되살린다
+    el.onkeydown = function(ev){
+      if (ev.isComposing || ev.keyCode === 229 || ev.target.id !== 'chBillInput' || (ev.key !== 'Enter' && ev.key !== 'Escape')) return;
+      ev.preventDefault(); ev.stopPropagation();
+      var k = el.querySelector('[data-ch-bill="' + (ev.key === 'Enter' ? 'save' : 'cancel') + '"]'); if (k && !k.disabled && !ev.repeat) k.click();
+    };
     el.onclick = function(ev){
       var b = ev.target.closest('[data-ch-bill]'); if (!b) return;
       var act = b.getAttribute('data-ch-bill');
@@ -1231,7 +1265,8 @@
       if (act === 'edit'){
         el.innerHTML = '<input type="number" id="chBillInput" placeholder="청구액(원)" min="0" style="width:140px;" value="' + (bill || '') + '">'
           + '<button type="button" class="save-btn" data-ch-bill="save">저장</button><button type="button" class="ghost-btn" data-ch-bill="cancel">취소</button>';
-        var inp = document.getElementById('chBillInput'); if (inp) inp.focus();
+        if (typeof enhanceNumberInputs === 'function') enhanceNumberInputs(el); // 쉼표 금액 칸(바퀴로 안 바뀜) — 저장은 숫자만
+        var inp = document.getElementById('chBillInput'); if (inp){ inp.focus(); inp.select(); } // 고칠 때는 적혀 있던 금액을 바로 바꿔 친다
         return;
       }
       if (act === 'save'){
@@ -1267,7 +1302,7 @@
       if (!ch) { if (i >= 0) pays.splice(i, 1); } else if (i >= 0) pays[i] = Object.assign({}, pays[i], ch); else pays.unshift(ch);
       chPayDraw_(c, pays);
     }
-    nxSaveLater_(action, payload, { key: 'log_' + id, label: (c.사건명 || '사건') + (row ? ' 수금 추가' : ' 수금 삭제'),
+    nxSaveLater_(action, payload, { key: 'log_' + id, label: (c.사건명 || '사건') + (row ? ' 수금 추가' : ' 수금 지우기'),
       patch: [row ? { list: 'logs', op: 'upsert', id: id, row: row } : { list: 'logs', op: 'delete', id: id }],
       onDone: function(){ if (chPayShown_.caseId === c.id) chRenderPayments_(c); },
       onFail: function(){ apply_(prev || null); }, redo: function(){ apply_(row || null); } });
@@ -1289,9 +1324,9 @@
         row.innerHTML =
           '<div class="log-date">' + escapeHtml(fmtDateShort_(pay.날짜)) + '</div>' +
           '<div class="log-text">' + escapeHtml(amountText) + (pay.수취증빙 ? ' · ' + escapeHtml(pay.수취증빙) : '') + '</div>' +
-          '<span class="log-del" title="삭제">✕</span>';
+          '<span class="log-del" title="지우기">✕</span>';
         row.querySelector('.log-del').addEventListener('click', function(){
-          nxConfirm_('이 수금 내역을 삭제할까요?').then(function(ok){
+          nxConfirm_('이 수금을 지울까요?\n\n' + [pay.날짜 || '날짜 없음', amountText || '금액 없음', pay.수취증빙 || ''].filter(Boolean).join(' · ') + '\n\n되돌릴 수 없습니다.', '수금 지우기', { ok: '지우기', danger: true }).then(function(ok){
             if (!ok) return;
             chPaySave_(c, 'client_delete_consult_log', { id: pay.id }, null, pay);
           });
@@ -1313,7 +1348,7 @@
       if (newPaymentFormWrap.style.display === 'none'){
         newPaymentFormWrap.style.display = 'flex';
         newPaymentFormWrap.innerHTML =
-          '<input type="date" id="chNewPayDate" title="날짜(생략하면 오늘)">' +
+          '<input type="date" id="chNewPayDate" title="받은 날" value="' + nxLocalDateStr_() + '">' +
           '<input title="금액(원)" type="number" id="chNewPayAmount" placeholder="금액" size="8">' +
           '<select title="증빙" id="chNewPayReceipt">' +
           '<option value="">수취증빙 선택</option>' +
@@ -1321,16 +1356,19 @@
           '<option value="세금계산서">세금계산서</option>' +
           '<option value="신용카드">신용카드</option>' +
           '</select>' +
-          '<button type="button" id="chAddPayment" class="save-btn">추가</button>' +
+          '<button type="button" id="chAddPayment" class="save-btn">저장</button>' +
           '<button type="button" id="chAddPaymentCancel" class="ghost-btn">취소</button>';
         document.getElementById('chAddPaymentCancel').addEventListener('click', function(){ newPaymentFormWrap.style.display = 'none'; newPaymentFormWrap.innerHTML = ''; });
+        if (typeof enhanceNumberInputs === 'function') enhanceNumberInputs(newPaymentFormWrap); // 쉼표 금액 칸(바퀴로 안 바뀜)
+        chFormKeys_(newPaymentFormWrap, 'chAddPayment', 'chAddPaymentCancel', function(){ return !!(document.getElementById('chNewPayAmount') || {}).value || !!(document.getElementById('chNewPayReceipt') || {}).value; });
+        document.getElementById('chNewPayAmount').focus();
         document.getElementById('chAddPayment').addEventListener('click', function(){
-          var amount = document.getElementById('chNewPayAmount').value;
+          var amount = document.getElementById('chNewPayAmount').value.replace(/,/g, ''); // 저장 값은 예전처럼 숫자 그대로
           if (!amount){ showToast('금액을 입력해주세요.', 'warning'); return; }
           var c = chPayFormCase_ || c0;
           var payNew = {
             id: nxNewId_(), 고객ID: c.고객ID, 고객명: c.고객명, 사건ID: c.id,
-            날짜: document.getElementById('chNewPayDate').value || new Date().toISOString().slice(0, 10),
+            날짜: document.getElementById('chNewPayDate').value || nxLocalDateStr_(),
             금액: amount,
             수취증빙: document.getElementById('chNewPayReceipt').value
           };
